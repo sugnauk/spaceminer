@@ -52,7 +52,7 @@ const C_STAIRS := Color(0.3, 0.42, 0.5)
 ## Icons and colours of points of interest by kind (drawn by the views).
 const POI_COL := {"lift": Color("#56d8ff"), "exit": Color("#8fe07a"), "stairs": Color("#8d99a8"), "door": Color("#f6e3a6"),
 	"desk": Color("#f6e3a6"), "shop": Color("#f6e3a6"), "ship": Color("#8fe07a"), "seat": Color("#8fe07a"), "bench": Color("#dff2fa"),
-	"objective": Color("#ff5468"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6")}
+	"objective": Color("#ff5468"), "box": Color("#4dffe6"), "pad": Color("#e1cf82"), "service": Color("#bc9ef9"), "kiosk": Color("#f6e3a6")}
 ## Room colours by the exchange's sectors (shop_items.gd SECTORS order).
 const SECTOR_COL := [Color("#ff7ab8"), Color("#ff6a4a"), Color("#ffb04a"), Color("#56d8ff"), Color("#8fe07a"), Color("#c9a6ff"), Color("#7ce08a")]
 const SECTOR_NAME := ["Looks", "Arms and armour", "Food and supplies", "Ship parts", "Fleet and base", "Services", "Decor"]
@@ -61,7 +61,7 @@ const SHOP_ICON := {"contracts": "jobs", "hidden": "backroom", "yard": "ship", "
 	"outfit": "gear", "outfit2": "ore", "gear": "industry", "systems": "module", "ordnance": "combat", "fleet": "fleet", "modules": "home", "haulers": "crate",
 	"bots": "chip", "decor": "leaf", "paint": "drop"}
 const POI_ICON := {"lift": "exchange", "exit": "ship", "ship": "ship", "seat": "play", "door": "fleet", "stairs": "exchange", "desk": "coin", "shop": "coin", "bench": "craft",
-	"objective": "alert", "pad": "ship", "service": "gear", "kiosk": "cell"}
+	"objective": "alert", "box": "armour", "pad": "ship", "service": "gear", "kiosk": "cell"}
 const ROOM_ICON := {"cargo": "crate", "med": "medpen", "hangar": "ship", "bay": "ship", "hold": "crate", "armoury": "gun", "workshop": "craft", "quarters": "home", "cabin": "home", "common": "people",
 	"crew": "people", "hub": "overlay", "bridge": "play", "cockpit": "play", "hydro": "leaf", "trophy": "trophy", "cells": "cuffs", "engine": "power", "pad": "ship", "airlock": "ship",
 	"observ": "galaxy", "refin": "ingot", "hire": "people", "market": "coin", "district": "map"}
@@ -77,7 +77,9 @@ var dest := {}                  # {venue, floor, p, name}
 var _cache := {}                # venue -> {floor id: floor} (static floors, built once a visit)
 var _node_id := 0               # the scene the cache was built for
 var _fog := {}                  # floor id -> PackedByteArray (1 = seen)
-var _fog_img := {}              # floor id -> Image (the plan with fog applied)
+var _fog_img := {}              # floor id -> its texture (the plan with fog applied; "~": the dark over it)
+var _fog_pic := {}              # floor id -> [plan with fog, dark, the plain plan] they are painted on
+var _fog_at := {}               # floor id -> where you stood when it was last uncovered
 var view_venue := ""            # the Area page's floor tab: which map, which floor
 var view_floor := -1
 var view_group := ""            # and the kind of place it is filtered to
@@ -574,8 +576,15 @@ func _tiles_floor(n: Node) -> Dictionary:
 	var ob: Dictionary = n.get("objective") if n.get("objective") is Dictionary else {}
 	if ob.has("p") and str(ob.get("kind", "none")) != "none":
 		pois.append({"p": ob.p, "kind": "objective", "name": "Objective", "live": true})
+	_boxes(n, pois)
 	return {"id": "site", "name": "DECK", "label": "Deck", "short": "Deck", "sub": "", "rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img,
 		"rooms": rooms, "pois": pois}
+
+## The gear you died with, while it waits here.
+func _boxes(n: Node, pois: Array):
+	for d in n.drops:
+		if str(d.kind) == "box" and not (d.items as Array).is_empty():
+			pois.append({"p": d.p, "kind": "box", "name": "Your gear", "live": true})
 
 ## Planet sites (capital cities, landing zones, outposts, camps): terraces
 ## shaded by height, paths, pads and plazas, every shop and kiosk.
@@ -660,6 +669,7 @@ func _surface(n: Node) -> Dictionary:
 	var ob: Dictionary = n.get("objective") if n.get("objective") is Dictionary else {}
 	if ob.has("p") and str(ob.get("kind", "none")) != "none" and not ob.get("done", false):
 		pois.append({"p": ob.p, "kind": "objective", "name": "Contract objective", "live": true})
+	_boxes(n, pois)
 	return {"id": "site", "name": "SITE", "label": "Site", "short": "Site", "sub": "", "rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img,
 		"rooms": rooms, "pois": pois}
 
@@ -677,11 +687,20 @@ func _reveal(info: Dictionary):
 		var b := PackedByteArray()
 		b.resize(w * h)
 		_fog[key] = b
+		_fog_at.erase(key)
+		_fog_img.erase(key)
+	if _fog_at.get(key) == info.player and _fog_img.has(key) and is_same(_fog_pic[key][2], img):
+		# asked for several times a frame, and you have not moved
+		f.tex_dark = _fog_img[key + "~"]
+		f.tex_fog = _fog_img[key]
+		info.seen = _fog[key]
+		return
+	_fog_at[key] = info.player
 	var seen: PackedByteArray = _fog[key]
+	var fresh := PackedInt32Array()       # what you uncover now
 	var cell: float = f.cell
 	var pc: Vector2 = (Vector2(info.player) - (f.rect as Rect2).position) / cell
 	var rad := FOG_R * T / cell
-	var changed := false
 	var x0 := maxi(0, int(pc.x - rad))
 	var x1 := mini(w - 1, int(pc.x + rad))
 	var y0 := maxi(0, int(pc.y - rad))
@@ -691,7 +710,7 @@ func _reveal(info: Dictionary):
 			var i := y * w + x
 			if seen[i] == 0 and Vector2(x, y).distance_to(pc) <= rad:
 				seen[i] = 1
-				changed = true
+				fresh.append(i)
 	for rm in f.rooms:
 		var rr: Rect2 = rm.r
 		if rr.grow(T * 0.5).has_point(info.player):
@@ -701,20 +720,30 @@ func _reveal(info: Dictionary):
 				for x in range(maxi(0, int(a.x) - 1), mini(w, int(e.x) + 1)):
 					if seen[y * w + x] == 0:
 						seen[y * w + x] = 1
-						changed = true
-	if changed or not _fog_img.has(key):
+						fresh.append(y * w + x)
+	if not _fog_img.has(key) or not is_same(_fog_pic[key][2], img):
 		var out := img.duplicate() as Image
-		for y in range(h):
-			for x in range(w):
-				if seen[y * w + x] == 0:
-					out.set_pixel(x, y, Color(0, 0, 0, 0))
-		_fog_img[key] = ImageTexture.create_from_image(out)
 		# the dark over the picture: soft at the edge of what you have seen
 		var dark := Image.create(w, h, false, Image.FORMAT_RGBA8)
 		for y in range(h):
 			for x in range(w):
-				dark.set_pixel(x, y, Color(DARK, 0.0 if seen[y * w + x] != 0 else 1.0))
+				var on := seen[y * w + x] != 0
+				if not on:
+					out.set_pixel(x, y, Color(0, 0, 0, 0))
+				dark.set_pixel(x, y, Color(DARK, 0.0 if on else 1.0))
+		_fog_pic[key] = [out, dark, img]
+		_fog_img[key] = ImageTexture.create_from_image(out)
 		_fog_img[key + "~"] = ImageTexture.create_from_image(dark)
+	elif not fresh.is_empty():
+		# only the new pixels are painted; the pictures are kept
+		var pic: Array = _fog_pic[key]
+		for i in fresh:
+			var at := Vector2i(i % w, i / w)
+			pic[0].set_pixelv(at, img.get_pixelv(at))
+			pic[1].set_pixelv(at, Color(DARK, 0.0))
+		(_fog_img[key] as ImageTexture).update(pic[0])
+		(_fog_img[key + "~"] as ImageTexture).update(pic[1])
+	_fog[key] = seen
 	f.tex_dark = _fog_img[key + "~"]
 	f.tex_fog = _fog_img[key]
 	info.seen = seen

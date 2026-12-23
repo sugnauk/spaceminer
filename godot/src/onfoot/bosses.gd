@@ -157,7 +157,7 @@ func missing(key: String) -> Array:
 
 func _carried(k: String) -> bool:
 	var lo = g.loadout
-	return lo.pack_count(k) > 0 or int(lo.locker().get(k, 0)) > 0 or lo.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k) == k))
+	return lo.pack_count(k) > 0 or int(lo.locker().get(k, 0)) > 0 or int(g.losses.safe().get(k, 0)) > 0 or lo.boxes().any(func(b): return (b.items as Array).any(func(it): return str(it.k) == k))
 
 func has_gun(key: String) -> bool:
 	var gun := str(TABLE[key].gun)

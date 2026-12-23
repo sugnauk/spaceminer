@@ -26,9 +26,19 @@ extends RefCounted
 ##    goes through pilot.take_hit like gunfire, so shields, hull, structural
 ##    damage and subsystem failures all apply.
 ##
-## State: S.damage (store): {"scar": 0..SCAR_MAX}. Repairs in progress and
-## particles are runtime only.
+##  * Wounds: structural damage is holes torn where the shots landed
+##    (art/hull_marks.gd cuts them into the hull's own voxels). Each holds a
+##    share of the scar: a hit on or by one makes it bigger, one elsewhere
+##    opens another, up to MAX_WOUNDS. They vent air, then smoke and burn
+##    while the hull is low. Mended in space (your own hands, repair in a
+##    fleet battle) a wound gets a riveted plate; a station yard or your base
+##    makes the hull like new.
+##
+## State: S.damage (store): {"scar": 0..SCAR_MAX, "wounds": [{x, y, k, s, t,
+## c, p}]} (hull_marks.gd; c = its share of the scar). Repairs in progress
+## and particles are runtime only.
 
+const HullMarks := preload("res://src/art/hull_marks.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 
 var g
@@ -44,6 +54,11 @@ const FIX_TIME := 2.5           # seconds per repair spot
 const SPOT_R := 20.0            # how close you stand to work on a spot
 const BREACH_TWO := 0.15        # structural damage past this shows two breaches
 const MAX_PUFFS := 220
+const MAX_WOUNDS := 8
+const WOUND_FULL := SCAR_MAX / 8.0      # scar that makes a wound as big as they get
+const WOUND_MIN := 0.012        # scar it takes to tear a new one
+const PLATE_PRICE := 60.0       # CR a yard asks to swap a field plate for new plating
+const VENT_T := 7.0             # seconds air streams out of a new hole
 
 ## Repair spots fore to aft: each subsystem has one, the hull up to two.
 const SPOT_ORDER := ["power", "weapons", "hull0", "shields", "hull1", "engines"]
@@ -54,10 +69,13 @@ var smoke_t := 0.0
 var spark_t := 0.0
 var fixing := {}                # {id, t}: the repair you are working on
 var rng := RandomNumberGenerator.new()
+var marks                       # art/hull_marks.gd
+var pend := 0.0                 # scar from hits too light to tear a hole yet
 
 func _init(game):
 	g = game
 	rng.seed = 4407
+	marks = HullMarks.new(game)
 
 func connect_bus():
 	g.bus.ship_destroyed.connect(_on_destroyed)
@@ -65,12 +83,18 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"scar": 0.0}
+	return {"scar": 0.0, "wounds": []}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	var d = s.get(store_key)
 	if d is Dictionary:
 		d.scar = clampf(float(d.get("scar", 0.0)), 0.0, SCAR_MAX)
+		var keep: Array = []
+		for w in (d.wounds if d.get("wounds") is Array else []):
+			if w is Dictionary and w.has_all(["x", "y", "k", "s", "t", "c", "p"]) and keep.size() < MAX_WOUNDS:
+				w.s = int(w.s)
+				keep.append(w)
+		d.wounds = keep
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -78,6 +102,8 @@ func st() -> Dictionary:
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) == "player":
 		st().scar = 0.0
+		wounds().clear()
+		pend = 0.0
 		fixing = {}
 
 # --------------------------------------------------------------- failures
@@ -137,11 +163,17 @@ func hull_cap() -> float:
 	return g.combat.flag_max() * (1.0 - scar())
 
 ## Hit past the shields: part of it is structural. Sparks fly either way.
-func on_hull_hit(amt: float):
+func on_hull_hit(amt: float, from := Vector2.INF):
 	var mx: float = g.combat.flag_max()
 	if amt <= 0.0 or mx <= 0.0:
 		return
-	st().scar = minf(SCAR_MAX, scar() + amt * SCAR_SHARE / mx)
+	var was := scar()
+	sync()
+	st().scar = minf(SCAR_MAX, was + amt * SCAR_SHARE / mx)
+	pend += scar() - was
+	if pend >= WOUND_MIN:
+		tear(pend, from)
+		pend = 0.0
 	if g.get("smoke") != true:
 		var p: Vector2 = g.S.player
 		for i in range(clampi(int(amt / 6.0), 2, 10)):
@@ -168,6 +200,109 @@ func wear() -> float:
 ## Station repairs clear the structural damage too (pilot.repair_all).
 func repaired():
 	st().scar = 0.0
+	wounds().clear()
+	pend = 0.0
+
+# ---------------------------------------------------------------- wounds
+
+func wounds() -> Array:
+	var d := st()
+	if not (d.get("wounds") is Array):
+		d.wounds = []
+	return d.wounds
+
+func open_wounds() -> Array:
+	return wounds().filter(func(w): return not w.p)
+
+## Station price of swapping the plates you welded on for new plating.
+func plate_cost() -> float:
+	return (wounds().size() - open_wounds().size()) * PLATE_PRICE * g.pay.cost_mult()
+
+## A hit worth `share` of scar lands: from is where it came from (a world
+## position; INF: anywhere). It opens a new hole there or tears an old one.
+func tear(share: float, from := Vector2.INF):
+	var way := Vector2.from_angle(rng.randf() * TAU)
+	if from != Vector2.INF and from.distance_to(g.S.player) > 0.1:
+		way = (from - (g.S.player as Vector2)).rotated(-float(g.S.facing))
+	var side := rng.randf_range(-1.0, 1.0)
+	var at := Vector2.ZERO
+	var body := body_name()
+	if body != "" and marks.ready(body):
+		at = HullMarks.entry(marks.src[body], way, side, rng.randf_range(0.2, 0.6))
+	else:
+		at = (way.normalized() * 0.6 + way.normalized().orthogonal() * side * 0.4).limit_length(0.9)
+	var list := wounds()
+	var best = null
+	var bd := 0.3
+	for w in list:
+		var d := Vector2(float(w.x), float(w.y)).distance_to(at)
+		if d < bd:
+			bd = d
+			best = w
+	if best == null and list.size() >= MAX_WOUNDS:
+		bd = INF
+		for w in list:                       # nowhere left whole: the nearest one takes it
+			var d2 := Vector2(float(w.x), float(w.y)).distance_to(at)
+			if d2 < bd:
+				bd = d2
+				best = w
+	if best == null:
+		best = {"x": at.x, "y": at.y, "k": 0.0, "s": rng.randi() % 100000, "t": 0.0, "c": 0.0, "p": false}
+		list.append(best)
+	elif best.p:
+		best.p = false                       # the plate is blown off
+		best.c = 0.0
+	best.c = float(best.c) + share
+	best.k = clampf(maxf(float(best.k), float(best.c) / WOUND_FULL), 0.0, 1.0)
+	best.t = 0.0
+
+## Keep the wounds' shares in step with the scar, which others change too
+## (a repair in battle, a hull worn down by the Crucible, an old save).
+func sync():
+	var sum := 0.0
+	for w in wounds():
+		if not w.p:
+			sum += float(w.c)
+	var off := scar() - pend - sum
+	if off > WOUND_MIN:
+		while off > 0.001:
+			var n := minf(off, WOUND_FULL)
+			tear(n)
+			off -= n
+	elif off < -0.0005:
+		pend = maxf(0.0, minf(pend, scar()))
+		off = -off
+		var list := wounds()
+		for i in range(list.size() - 1, -1, -1):
+			var w: Dictionary = list[i]
+			if w.p or off <= 0.0:
+				continue
+			var n2 := minf(off, float(w.c))
+			w.c = float(w.c) - n2
+			off -= n2
+			if float(w.c) <= 0.0005:
+				w.p = true                   # a plate goes over it
+				w.c = 0.0
+
+## The model your hull is drawn from ("" with nothing to draw it).
+func body_name() -> String:
+	if g.get("vworld") == null or g.vworld == null or not g.vworld.has_hull():
+		return ""
+	return g.vworld.fit.parts.body_of(g.vworld.layer, g.vworld.hull_name())
+
+## Open wounds in the world, where they show on screen: [place, wound, how wide].
+func wound_spots() -> Array:
+	var out: Array = []
+	var body := body_name()
+	if body == "":
+		return out
+	var sc: float = g.vworld.hull_scale()
+	for w in wounds():
+		if not w.p:
+			var q: Vector3 = marks.spot(body, w) * sc
+			var up: float = (q.z - 9.0) * g.vworld.layer.view_tan      # the effects draw 9 above the plane
+			out.append([(g.S.player as Vector2) + Vector2(q.x, q.y).rotated(float(g.S.facing)) - Vector2(0, up), w, marks.width(body, w) * sc])
+	return out
 
 # ------------------------------------------------------------- collisions
 
@@ -208,6 +343,20 @@ func crash(into: float, k: float, at: Vector2) -> float:
 	if amt > mx * 0.12 and not g.combat.flag_down():
 		g.notify("Hard impact: hull %d%%" % roundi(hull_frac() * 100.0), Color("#ff9a4a"))
 	return amt
+
+## Real plating in place of wounds until only `after` of scar is left open.
+func _mend_like_new(after: float):
+	var list := wounds()
+	var sum := 0.0
+	for w in open_wounds():
+		sum += float(w.c)
+	for i in range(list.size() - 1, -1, -1):
+		if list[i].p or after <= 0.0:
+			list.remove_at(i)
+		elif sum - float(list[i].c) >= after - 0.0005:
+			sum -= float(list[i].c)
+			list.remove_at(i)
+	pend = 0.0
 
 # ----------------------------------------------------------- repair spots
 
@@ -296,8 +445,14 @@ func start_fix(id: String) -> bool:
 	g.audio.play("clamp", Vector2.ZERO, -6.0)
 	return true
 
+## The holes cool and run out of air.
+func _age(dt: float):
+	for w in wounds():
+		w.t = minf(float(w.t) + dt, 1000.0)
+
 ## Work on the current repair; true on the frame it finishes.
 func step_fix(dt: float) -> bool:
+	_age(dt)
 	if fixing.is_empty():
 		return false
 	fixing.t = float(fixing.t) + dt
@@ -324,6 +479,9 @@ func fix(id: String) -> bool:
 		var before := scar()
 		var after := 0.0 if breaches() <= 1 else before * 0.5
 		st().scar = after
+		if g.get("aboard") == null or not g.aboard.active():
+			_mend_like_new(after)     # in a hangar the plating is replaced
+		sync()
 		var mx: float = g.combat.flag_max()
 		g.S.flag_hp = minf(mx * (1.0 - after), g.combat.flag_hp() + (before - after) * mx)
 	else:
@@ -350,7 +508,9 @@ func half_size() -> Vector2:
 	return Vector2(14, 9)
 
 func hot_points() -> Array:
-	var out: Array = []
+	var out: Array = wound_spots().map(func(q): return q[0])
+	if not out.is_empty():
+		return out
 	var hs := half_size()
 	var a := float(g.S.facing)
 	var n := clampi(int(ceil(wear() * HOT.size())), 0, HOT.size())
@@ -384,6 +544,9 @@ func lamp_k(i: int) -> float:
 
 ## Per frame (game.sim_step): emit and move the ship's damage particles.
 func step(dt: float):
+	sync()
+	marks.step()
+	_age(dt)
 	if g.get("smoke") == true:
 		puffs.clear()
 		return
@@ -428,7 +591,10 @@ func step(dt: float):
 func draw_voxel(v):
 	var w := wear()
 	if not g.combat.flag_down():
-		g.strikes.damage(v, puffs, hot_points(), w)
+		var holes := wound_spots()
+		g.strikes.damage(v, puffs, holes.map(func(q): return q[0]) if not holes.is_empty() else hot_points(), w, holes.map(func(q): return q[2]))
+		if g.strikes.on():
+			_vent(v)
 	if w <= 0.35:
 		return
 	var t := float(g.time)
@@ -438,11 +604,26 @@ func draw_voxel(v):
 		v.add_light(q, 8.0, 26.0 + 20.0 * w, Color(1.0, 0.45, 0.15), fl * w * 1.4)
 		k += 1
 
+## Air streaming out of new holes, thinning as the compartment empties.
+func _vent(v):
+	var me: Vector2 = g.S.player
+	var i := 0
+	for q in wound_spots():
+		var t := float(q[1].t)
+		i += 1
+		if t >= VENT_T:
+			continue
+		var out: Vector2 = (q[0] as Vector2) - me
+		var a := out.angle() if out.length() > 2.0 else float(g.S.facing) + PI
+		var k: float = float(q[2]) / 26.0 * (1.0 - t / VENT_T)
+		if k > 0.08:
+			v.put("vx_fx_vent_%d" % (2 + posmod(int(float(g.time) * 12.0) + i, 3)), (q[0] as Vector2) + Vector2.from_angle(a) * 22.0 * k, a, k, Color(0, 0, 0, 1), 9.0, me.y + 41.0)
+
 ## Normal-blend overlay just above the hull: soot on the plating and the
 ## smoke trail (dark smoke can't be drawn in the additive layer).
 func draw_over(ci: CanvasItem, vw):
 	var w := wear()
-	if w > 0.0 and vw.has_hull() and not g.combat.flag_down():
+	if w > 0.0 and vw.has_hull() and not g.combat.flag_down() and not marks.shown(body_name()):
 		var hs := half_size()
 		var a := float(g.S.facing)
 		var tex: Texture2D = vw.disc_tex()

@@ -140,8 +140,12 @@ func data() -> Dictionary:
 func keys() -> Array:
 	return data().keys()
 
+## Chain k, as it reads after what you have already done (`later`).
 func def(k: String) -> Dictionary:
-	return data().get(k, {})
+	var d: Dictionary = data().get(k, {})
+	if d.has("later") and d.later["if"].any(func(f): return flag(str(f))):
+		return d.later.chain
+	return d
 
 func steps(k: String) -> Array:
 	return def(k).get("steps", [])
@@ -182,6 +186,9 @@ func lock_text(k: String) -> String:
 	for a in d.get("after", []):
 		if not bool(rec(str(a)).closed):
 			return "After %s" % str(def(str(a)).get("name", a))
+	for u in d.get("unless", []):
+		if bool(rec(str(u[0])).closed):
+			return str(u[1])
 	var side := str(d.side)
 	if g.get("guided") != null and g.guided.active():      # no contact rings during the tutorial
 		return "After the guided start"
@@ -451,6 +458,8 @@ func ally_for(o: Dictionary) -> String:
 		return "lantern"
 	if a.get("oruun", false) and foe == "vharr":
 		return "oruun"
+	if a.get("vharr", false) and foe in ["concord", "rust"]:
+		return "vharr"
 	return ""
 
 func r_help(k: String) -> String:
@@ -743,11 +752,13 @@ func promises(b: Dictionary) -> Array:
 		var who: String = g.jobs.help_name(str(b.help))
 		out.append("%s fl%s with you next" % [who, "ies" if g.factions.is_ai(str(b.help)) else "y"])
 	out.append_array(crossings(b))
+	if b.get("peace", false):
+		out.append("The war is over, at no cost to you")
 	if int(b.get("vote", 0)) > 0:
 		out.append("Wins this voice in the moot")
 	for a in b.get("ally", {}):
 		if bool(b.ally[a]):
-			out.append({"marr": "Marr flies with you on bounties from now on", "customs": "A police ship joins your Concord jobs from now on", "lantern": "A pirate ship joins your raids from now on", "oruun": "An Oruun ship flies with you against the Vharr from now on"}[str(a)])
+			out.append({"marr": "Marr flies with you on bounties from now on", "customs": "A police ship joins your Concord jobs from now on", "lantern": "A pirate ship joins your raids from now on", "oruun": "An Oruun ship flies with you against the Vharr from now on", "vharr": "A Vharr ship flies with you against the Concord and the Clans from now on"}[str(a)])
 	return out
 
 ## What a decision's points turn into: the ranks it takes you over, and what

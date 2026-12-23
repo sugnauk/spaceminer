@@ -67,6 +67,7 @@ var started := false
 var finished := false
 var stats := {"hp_lost": 0.0, "shield_lost": 0.0, "medpens": 0, "nades": 0, "strikes": 0, "kills": 0, "shots": 0, "hits": 0, "rolls": 0, "min_hp": 9999.0}
 var last_hp := -1.0
+var only_arena := false        # it only knows its way about a boss's arena yet
 var last_shield := -1.0
 var last_ammo := -1
 var last_hit := -9.0
@@ -125,6 +126,31 @@ static func dev_mission(g, base: Dictionary) -> Dictionary:
 				base.sv = args[i + 1]
 	base.desc = str(base.get("desc", ""))
 	return base
+
+## dev: --derelict --g-named for a boss who isn't in a derelict: on a planet, or
+## inside a war base. False: they are, carry on.
+static func dev_boss(g) -> bool:
+	var args := OS.get_cmdline_user_args()
+	var i := args.find("--g-named")
+	if i < 0 or not ["warbase", "kinds"].any(func(k): return g.bosses.TABLE[args[i + 1]].has(k)):
+		return false
+	g.S.unlocked = g.db.planets.size()
+	for si in range(g.db.systems.size()):
+		g.progress.open_system(si)
+	for si in g.bosses.homes(args[i + 1]):
+		var m: Dictionary = g.bosses.make(args[i + 1], si)
+		if m.is_empty():
+			continue
+		if "--g-seed" in args:
+			m.seed = int(args[args.find("--g-seed") + 1])
+		g.S.current = int(m.wi)
+		g.ground.st().active = m
+		if m.has("site_key"):
+			g.sites.enter(str(m.site_key))
+		else:
+			g.ground.board()
+		return true
+	return false
 
 ## dev: a surface contract at a landing site (needs --g-type).
 static func dev_surface(g, site_key: String):
@@ -264,6 +290,10 @@ func _bind(n: Node):
 
 func _track():
 	var p: Dictionary = room.player
+	if debug and room.duel.on() and float(p.hp) + float(p.shield) < last_hp + last_shield - 1.0:
+		print("   hit %d by %s/%s at %.2f" % [int(last_hp + last_shield - float(p.hp) - float(p.shield)), room.duel.mv, room.duel.opened, room.duel.mt])
+	if only_arena and room.duel.ph == "won":
+		_build_nav()
 	if last_hp >= 0.0 and float(p.hp) < last_hp:
 		stats.hp_lost += last_hp - float(p.hp)
 		last_hit = t
@@ -349,9 +379,16 @@ func _build_nav():
 	else:
 		nav_w = room.mw
 		nav_h = room.mh
+	# straight to a boss: their arena is all of the ground there is
+	var only := Rect2(0, 0, nav_w * T, nav_h * T)
+	only_arena = "--g-duel" in OS.get_cmdline_user_args() and room.duel.on() and room.duel.ph != "won"
+	if only_arena:
+		only = (room.duel.box as Rect2).grow(T)
 	for y in range(nav_h):
 		for x in range(nav_w):
 			var c := Vector2((x + 0.5) * T, (y + 0.5) * T)
+			if not only.has_point(c):
+				continue
 			if room.floor_at(c) and not room.blocked(c, 7.0):
 				nav.add_point(y * nav_w + x, c)
 	for y in range(nav_h):
@@ -646,6 +683,8 @@ func _think(dt: float):
 	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
 	if dry and not e.is_empty() and str(e.get("role", "")) == "turret" and e.p.distance_to(p) > 60.0:
 		e = {}                 # nothing to shoot it with: run past
+	if dry and room.mission.has("last") and not e.is_empty() and e.p.distance_to(p) > 60.0:
+		e = {}                 # on to the next lock: it has rounds
 	if "nav_rev" in room and not e.is_empty() and (dry or e.p.distance_to(p) > float(gs.range) * 0.75) and not room.bot_reach(e.p):
 		e = {}                 # nothing to shoot it with, or too far, and no way to it
 	if not e.is_empty():
@@ -735,6 +774,8 @@ func _think(dt: float):
 				want = true
 			"warbase":
 				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
+			"read":
+				want = true
 			"use":
 				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":
@@ -751,7 +792,8 @@ func _think(dt: float):
 
 ## Moves that come down a line: out of it sideways.
 const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl",
-	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall"]
+	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall",
+	"gore", "saw", "fan", "carom", "spray", "strafe", "whistle", "snare", "lurk", "bite", "guns", "broadside", "beam"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow
@@ -795,6 +837,9 @@ func _duel(dt: float):
 		room.fire()
 	elif int(pl.ammo) < int(room.stats().mag) * 0.6 and float(pl.reload) <= 0.0 and not open:
 		room.reload()
+	var hide := _shelter(d, p)
+	if hide != Vector2.INF:
+		move_dir = _go(hide, dt) if p.distance_to(hide) > 7.0 else Vector2.ZERO
 	var due: float = d.due(p)
 	var k := "%s%d%d" % [d.mv, d.si, int(d.falls)]
 	if due < 9.0 and str(read.get("k", "")) != k:
@@ -806,7 +851,31 @@ func _duel(dt: float):
 		move_dir = out
 		room.roll()
 		stats.rolls += 1
-	_unstick(dt, d.at)
+	if hide == Vector2.INF or p.distance_to(hide) > 7.0:
+		_unstick(dt, d.at)
+
+## What only a wall stops (the Admiral's broadside and the turning Light): the
+## far side of the nearest blast door that is up. Read right as often as a blow.
+func _shelter(d, p: Vector2) -> Vector2:
+	if not d.mv in ["broadside", "beam"]:
+		return Vector2.INF
+	var k := "hide%s%d%d" % [d.mv, d.si, int(d.falls)]
+	if str(hidden.get("k", "")) != k:
+		hidden = {"k": k, "ok": rng.randf() < sharp}
+	if not bool(hidden.ok):
+		return Vector2.INF
+	var best := Vector2.INF
+	for bl in d.b.blocks:
+		if not bl.up:
+			continue
+		var c: Vector2 = Rect2(bl.r).get_center()
+		var away: Vector2 = Vector2.DOWN if d.mv == "broadside" else (c - (d.b.centre as Vector2)).normalized()
+		var q: Vector2 = c + away * (absf(away.x) * Rect2(bl.r).size.x * 0.5 + absf(away.y) * Rect2(bl.r).size.y * 0.5 + 12.0)
+		if not room.blocked(q, 7.0) and p.distance_to(q) < p.distance_to(best):
+			best = q
+	return best
+
+var hidden := {}
 
 var t0 := -1.0
 

@@ -23,6 +23,8 @@ extends RefCounted
 ## `areas` only.
 
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
+const Loadout := preload("res://src/onfoot/loadout.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 
 var g
 var store_key := "floor"
@@ -272,6 +274,16 @@ static func model_of(k: String) -> String:
 						return "vx_chr_helmet_" + parts[2]
 					"pack":
 						return "vx_chr_pack_" + parts[2]
+		"boost":
+			return "vx_boost_" + parts[1]
+		"grenade":
+			return "vx_boost_frag"
+		"food":
+			return "vx_int_food_" + parts[1]
+		"mag", "medpen", "cr":
+			return "vx_find_" + parts[0]
+	if parts.size() == 1 and Loadout.LOOT.has(k):
+		return "vx_find_" + k       # loot_finds.py; the pouch for what has no model
 	return "vx_int_loot_drop"
 
 ## Draw an area's items into a scene's voxel layer. z: the floor height
@@ -288,5 +300,9 @@ func draw(v, area: String, z, hl = null, vis := Callable()):
 			mdl = "vx_int_loot_drop"
 		var lit := 0.3 if hl is Dictionary and hl == it else 0.0
 		v.put(mdl, p, float(it.get("a", 0.0)), 1.0, Color(0, 0, lit, 1), fz, p.y - 1.0)
+		var tier := Rarity.of(str(it.k))
+		if tier >= Rarity.EPIC:
+			Rarity.light(v, p, fz + 12.0, tier, t)
+			continue
 		var col: Color = g.loadout.item_col(str(it.k))
 		v.add_light(p, fz + 6.0, 26.0, col.lightened(0.3), 0.35 + 0.15 * sin(t * 3.0 + p.x))

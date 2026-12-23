@@ -1,6 +1,6 @@
 extends Control
 ## Decorate mode for your ship interior in the hangar (v0.25). While you
-## walk aboard, a "Decorate" button shows bottom right. In the mode:
+## walk aboard, a "Decorate" button shows bottom right, beside the Wristlink's. In the mode:
 ##  * pick a piece you own from the list on the right: a ghost follows the
 ##    tile under the cursor (outlined green where it fits, red where it
 ##    doesn't); click to place it, R to turn it;
@@ -12,7 +12,7 @@ extends Control
 ## Pieces stand on the deck's side tiles: never on the bridge or the centre
 ## aisle (rugs may cover the aisle), never on fittings, crates or you.
 ## Placed decor is drawn by draw() (the hangar calls it after the ship) and
-## blocks walking (blocks()).
+## blocks walking (blocks()). base_decor.gd is the same mode in your home base.
 
 const Decor := preload("res://src/stations/decor.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -43,7 +43,7 @@ func _init(r):
 		theme = g.ui.theme_res
 	deco_btn = Button.new()
 	deco_btn.text = "Decorate"
-	deco_btn.tooltip_text = "Place plants, furniture and decor in your ship"
+	deco_btn.tooltip_text = "Place plants, furniture and decor here"
 	deco_btn.custom_minimum_size = Vector2(120, 34)
 	deco_btn.pressed.connect(enter)
 	add_child(deco_btn)
@@ -62,7 +62,7 @@ func _init(r):
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 4)
 	sc.add_child(list)
-	if OS.get_cmdline_user_args().has("--decor-demo"):
+	if OS.get_cmdline_user_args().has("--decor-demo") and here():
 		demo.call_deferred()
 
 func decor():
@@ -73,6 +73,32 @@ func space() -> String:
 
 func ship():
 	return room.ship
+
+# What the home base answers in its own way (base_decor.gd):
+
+## There is somewhere to decorate.
+func here() -> bool:
+	return ship() != null
+
+## A placed piece is in this place.
+func mine(e: Dictionary) -> bool:
+	return str(e.space) == space()
+
+## The tile grid a piece stands on.
+func tiles_of(_e: Dictionary) -> Callable:
+	return tile_fn()
+
+## Floor height at a point.
+func lift(_p: Vector2) -> float:
+	return float(ship().DECK_Z)
+
+## Something that ends the mode has begun.
+func busy() -> bool:
+	return room.launch >= 0.0 or bool(room.player.seated)
+
+## Step the tile cursor (a pad's stick).
+func nudge(d: Vector2i):
+	hover = Vector2i(clampi(hover.x + d.x, -2, 64), clampi(hover.y + d.y, -1, int(ship().deck)))
 
 ## The Decorate button shows while you walk aboard your ship.
 func can_decorate() -> bool:
@@ -88,7 +114,7 @@ func enter():
 	sel_key = ""
 	carry = -1
 	rot = 0
-	if ship() != null:
+	if here():
 		hover = player_tile()
 	rebuild()
 
@@ -120,7 +146,7 @@ func rebuild():
 		list.add_child(_wrap(g.controls.fill("Pick a piece, click a tile to place it. {decor_turn} turns it. Click a placed piece to move it, {decor_remove} takes it back. Esc to finish.") if g != null and g.get("controls") != null else "Pick a piece, click a tile to place it. R turns it. Click a placed piece to move it, X takes it back. Esc to finish."))
 	var inv: Array = decor().inventory()
 	if inv.is_empty():
-		list.add_child(_wrap("You have nothing left to place. Buy plants and furniture at GREEN THUMB on Industrial Row."))
+		list.add_child(_wrap("You have nothing left to place. Buy plants and furniture at GREEN THUMB on Industrial Row, and each station's own special at HABITAT WORKS."))
 	for it in inv:
 		var k: String = it[0]
 		var b := Button.new()
@@ -215,7 +241,7 @@ func click():
 	if k != "":
 		var a := anchor_for(k, rot)
 		if carry >= 0:
-			if d.move(carry, a.x, a.y, rot, ok_tile):
+			if d.move(carry, a.x, a.y, rot, ok_tile, space()):
 				carry = -1
 				_changed()
 				_tick()
@@ -314,8 +340,7 @@ func pad_cursor(dt: float):
 		if pad_t > 0.0:
 			return
 		pad_t = 0.14
-	var s = ship()
-	hover = Vector2i(clampi(hover.x + d.x, -2, 64), clampi(hover.y + d.y, -1, int(s.deck)))
+	nudge(d)
 
 func player_tile() -> Vector2i:
 	var s = ship()
@@ -329,11 +354,11 @@ func _process(dt: float):
 	var vs := get_viewport_rect().size
 	var show := can_decorate() and not active
 	deco_btn.visible = show
-	deco_btn.position = Vector2(vs.x - deco_btn.size.x - 18.0, vs.y - 64.0)
+	deco_btn.position = Vector2(vs.x - deco_btn.size.x - 168.0, vs.y - 54.0)      # left of the Wristlink button
 	panel.position = Vector2(vs.x - panel.size.x - 18.0, 70.0)
-	if active and (ship() == null or room.launch >= 0.0 or bool(room.player.seated)):
+	if active and (not here() or busy()):
 		leave()
-	if active and not hover_lock and ship() != null:
+	if active and not hover_lock and here():
 		if g != null and g.get("controls") != null and g.controls.device == "pad":
 			pad_cursor(dt)
 		else:
@@ -342,16 +367,16 @@ func _process(dt: float):
 
 ## Blockers of the placed pieces (rebuilt when they change).
 func blocks(box: Rect2) -> bool:
-	if decor() == null or ship() == null:
+	if decor() == null or not here():
 		return false
 	var st: Dictionary = decor().st()
 	var sig := "%d:%d:%d" % [(st.placed as Array).size(), int(st.next), carry]
 	if solids_dirty or sig != solids_sig:
 		solids.clear()
-		for e in decor().placed_in(space()):
-			if int(e.id) == carry:
+		for e in decor().st().placed:
+			if not mine(e) or int(e.id) == carry:
 				continue
-			var r := Decor.solid(e, tile_fn())
+			var r := Decor.solid(e, tiles_of(e))
 			if r.size != Vector2.ZERO:
 				solids.append(r)
 		solids_sig = sig
@@ -366,17 +391,16 @@ func blocks(box: Rect2) -> bool:
 ## Placed decor and the ghost (into the hangar's voxel layer).
 func draw(v):
 	var d = decor()
-	if d == null or ship() == null:
+	if d == null or not here():
 		return
-	var lift: float = float(ship().DECK_Z)
 	var lit := 0
 	for e in d.st().placed:
-		if str(e.space) != space() or int(e.id) == carry:
+		if not mine(e) or int(e.id) == carry:
 			continue
-		var p := Decor.centre(e, tile_fn())
-		if not room.visible_at(p, 80.0, lift):
+		var p := Decor.centre(e, tiles_of(e))
+		if not room.visible_at(p, 80.0, lift(p)):
 			continue
-		if Decor.draw_entry(v, e, p, lift, room.t, Color(0, 0, 0, 1), 0.0, lit < 4):
+		if Decor.draw_entry(v, e, p, lift(p), room.t, Color(0, 0, 0, 1), 0.0, lit < 4):
 			lit += 1
 	if not active:
 		return
@@ -385,12 +409,12 @@ func draw(v):
 		return
 	var a := anchor_for(k, rot)
 	var ge := {"key": k, "x": a.x, "y": a.y, "rot": rot}
-	var gp := Decor.centre(ge, tile_fn())
-	Decor.draw_entry(v, ge, gp, lift, room.t, Color(0, 0, 0, 1), 0.5, false)
+	var gp := Decor.centre(ge, tiles_of(ge))
+	Decor.draw_entry(v, ge, gp, lift(gp), room.t, Color(0, 0, 0, 1), 0.5, false)
 
 ## Tile outlines under the ghost (screen space).
 func _draw():
-	if not active or ship() == null:
+	if not active or not here():
 		return
 	var k := held_key()
 	var tl: Array = []
@@ -403,12 +427,13 @@ func _draw():
 	else:
 		tl = [hover]
 		col = Color(0.5, 0.9, 1.0, 0.6)
-	var lift: float = float(ship().DECK_Z)
+	var grid := tiles_of({})
 	for c in tl:
 		var cv: Vector2i = c
 		var pts := PackedVector2Array()
 		for o in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1), Vector2(0, 0)]:
-			pts.append(room.to_screen(ship().tile(cv.x + o.x, cv.y + o.y), lift))
+			var q: Vector2 = grid.call(cv.x + o.x, cv.y + o.y)
+			pts.append(room.to_screen(q, lift(q)))
 		draw_polyline(pts, col, 2.0)
 
 # ------------------------------------------------------------------ dev

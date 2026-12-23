@@ -16,8 +16,9 @@ extends Control
 ##   spec: {cols, cells, tiles, ghosts, cell, read_only, accent}
 ##     cols   grid width in slots (default: as many as fit, max 9)
 ##     cells  how many slots exist (the rest of the last row is left out)
-##     tiles  [{key, name, n, col, icon, tex, w, h, x, y, tip, sub}] (tex: a
-##            picture to show instead of the icon): x/y place a
+##     tiles  [{key, name, n, col, icon, tex, w, h, x, y, tip, sub, tier}] (tex: a
+##            picture to show instead of the icon; tier: 0..3, how rare it
+##            is: it glows): x/y place a
 ##            tile by hand (cargo crates); without them tiles pack in
 ##            reading order. w/h: slots a tile spans (default 1).
 ##     ghosts icon names shown faintly in empty slots, by slot index
@@ -162,7 +163,6 @@ func _rect(x: int, y: int, w := 1, h := 1) -> Rect2:
 
 func _tile(t: Dictionary, read_only: bool) -> Control:
 	var b := Button.new()
-	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	var r := _rect(int(t.x), int(t.y), int(t.w), int(t.h)).grow(-2.0)
 	b.position = r.position
@@ -179,6 +179,9 @@ func _tile(t: Dictionary, read_only: bool) -> Control:
 		sb.border_color = Color.WHITE if sel else (Style.BAD if over else Color(col.r, col.g, col.b, 0.8 if st == "hover" else 0.6))
 		sb.set_border_width_all(2 if sel else 1)
 		sb.set_corner_radius_all(3)
+		if t.has("tier"):            # it glows in the colour of its rarity
+			sb.shadow_color = Color(col, 0.22 + 0.07 * int(t.tier))
+			sb.shadow_size = 3 + int(t.tier)
 		b.add_theme_stylebox_override(st, sb)
 	var ic := TextureRect.new()
 	# a tile may bring its own picture (a gun's model in the backpack)

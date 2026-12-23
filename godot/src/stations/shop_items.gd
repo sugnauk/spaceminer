@@ -30,12 +30,14 @@ extends RefCounted
 ## (kind "catalogue") listing everything they stock here (catalogue()); the
 ## pedestals feature the local specialities first, then the next upgrades.
 
+const Keepsakes := preload("res://src/stations/keepsakes.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 
 ## Sectors: name and the colour shops in it are carpeted and signed in.
 const SECTORS := [
@@ -179,6 +181,13 @@ func house() -> String:
 		return up
 	return GunData.city_house(g.sites.capitals.maker(g.db.system_of(int(g.S.current))), up)
 
+## The special only this station sells (keepsakes.gd, a decor key), or "" in a
+## city, an outpost, a criminal base or aboard a warship.
+func keepsake() -> String:
+	if city or outpost or (g.get("exchange") != null and g.exchange.at_den()):
+		return ""
+	return Keepsakes.of(str(g.db.systems[g.db.system_of(int(g.S.current))].key))
+
 ## A shop's name and line on its sign, wherever you are now: the gun shop
 ## trades under its house's name.
 static func title(game, z: int) -> Array:
@@ -314,6 +323,7 @@ func stock(zone: String) -> Array:
 				if str(cu.get("law", "")) == "strict" and p.WEAPONS[k].get("heavy", false) and g.get("factions") != null and g.factions.standing("concord") < GunData.TRUSTED:
 					continue
 				out.append({"kind": "gun", "key": k})
+			out = graded(out)
 		"pharmacy":
 			out.append({"kind": "medpen", "key": "medpen"})
 		"cafe", "noodles", "grill", "bar":
@@ -374,6 +384,11 @@ func stock(zone: String) -> Array:
 		cap = 9
 	elif zone in ["food2", "rations"]:
 		cap = maxi(cap, 5)                     # what this region alone sells has the fifth stand
+	# the one thing only this station sells stands at the front of Habitat Works
+	var special := keepsake() if zone == Keepsakes.ZONE else ""
+	if special != "":
+		out.insert(mini(1, out.size()), {"kind": "decor", "key": special})
+		cap = maxi(cap, 5)
 	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
@@ -414,6 +429,39 @@ func gun_stock() -> Array:
 	if b != a:
 		out.append(b)
 	return out
+
+## Better copies on show (onfoot/rarity.gd): one gun of the range is a Rare
+## and, at two shops in three, another is an Epic. They change every FINE_T
+## of play. Never the cheapest gun, and never a Relic: those are found or won.
+## The shop's list (city_shop.gd) has the plain ones of these guns as well.
+const FINE_T := 2700.0
+const FINE_EPIC := 0.67
+func graded(out: Array) -> Array:
+	var guns: Array = out.filter(func(i): return str(i.kind) == "gun")
+	guns.sort_custom(func(a, b): return float(GunData.WEAPONS[str(a.key)].price) < float(GunData.WEAPONS[str(b.key)].price))
+	var pick: Array = guns.slice(1)
+	if pick.is_empty():
+		return out
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("fine|%d|%s|%s|%d" % [int(g.S.current), house(), city, int(float(g.S.get("play_time", 0.0)) / FINE_T)])
+	var fine: Dictionary = pick.pop_at(rng.randi() % pick.size())
+	fine["r"] = 1
+	if not pick.is_empty() and rng.randf() < FINE_EPIC:
+		pick[rng.randi() % pick.size()]["r"] = Rarity.EPIC
+	return out
+
+## The plain copies of what stock() shows as a better one, for a shop's list.
+static func plain(l: Array) -> Array:
+	var out: Array = []
+	for it in l:
+		if str(it.kind) == "gun" and int(it.get("r", 0)) > 0:
+			out.append({"kind": "gun", "key": it.key})
+		out.append(it)
+	return out
+
+## What this shop asks for a gun, by its tier.
+func gun_price(key: String, r: int) -> float:
+	return round(float(GunData.WEAPONS[key].get("price", 0)) * float(Rarity.PRICE[clampi(r, 0, 3)]) * markup("gun"))
 
 func sellable(item: Dictionary) -> bool:
 	if not AWAY_LOCKS.has(str(item.kind)):
@@ -511,7 +559,7 @@ func decor_featured(n: int) -> Array:
 	var plants: Array = Decor.keys_in("plant")
 	var rest: Array = []
 	for k in Decor.CATALOGUE:
-		if str(Decor.CATALOGUE[k].cat) != "plant" or k == "tree_big":
+		if not str(Decor.CATALOGUE[k].cat) in ["plant", "keepsake"] or k == "tree_big":
 			rest.append(k)
 	var out: Array = [plants[rng.randi() % plants.size()]]
 	while out.size() < n and not rest.is_empty():
@@ -704,20 +752,19 @@ func info(item: Dictionary) -> Dictionary:
 				d.price = 0.0
 		"gun":
 			var w: Dictionary = p.WEAPONS.get(str(item.key), {})
-			d.name = str(w.get("name", item.key))
+			var gr2 := int(item.get("r", 0))
+			d.name = p.gun_name({"key": str(item.key), "r": gr2})
 			var big: bool = str(w.get("cls", "big")) == "big"
 			d.desc = "%s %s by %s. %s %d damage%s, %s, %d rounds. Range %dm." % [("Big gun" if big else "Sidearm"),
 				("(slung on your back)" if big else "(thigh holster)"), str(w.get("maker", "Kessler Arms")), str(w.get("desc", "")),
-				int(w.dmg), (" x%d pellets" % int(w.pellets)) if int(w.pellets) > 1 else "", fire_text(w), int(w.mag), int(float(w.range) / 10.0)]
+				roundi(float(w.dmg) * float(p.RARITY_MULT[gr2])), (" x%d pellets" % int(w.pellets)) if int(w.pellets) > 1 else "", fire_text(w), roundi(float(w.mag) * p.mag_mult(gr2)), int(float(w.range) / 10.0)]
 			d.trick = str(GunTricks.TRICKS.get(str(w.get("trick", "")), ""))
-			d.price = float(w.get("price", 0)) * markup("gun")
-			for gd in p.st().guns:
-				if str(gd.key) == str(item.key):
-					d.owned = true
+			d.price = gun_price(str(item.key), gr2)
+			d.owned = p.has_gun(str(item.key), gr2) >= 0
 			if d.owned:
 				d.verb = "Equip"
 				d.price = 0.0
-				d.lock = "Equipped" if str(p.gun().key) == str(item.key) else ""
+				d.lock = "Equipped" if str(p.gun().key) == str(item.key) and int(p.gun().get("r", 0)) >= gr2 else ""
 			d.model = "vx_gun_" + str(item.key)
 			d.scale = -18.0 if big else -11.0
 		"gunmod":
@@ -870,7 +917,10 @@ func info(item: Dictionary) -> Dictionary:
 			var dc = g.get("decor")
 			var di: Dictionary = dc.info(str(item.key)) if dc != null else {}
 			d.name = str(di.get("name", item.key))
-			d.desc = str(di.get("desc", "")) + " Place it from Decorate aboard your ship."
+			d.desc = str(di.get("desc", "")) + " Place it with Decorate in your ship or home base."
+			if di.has("system"):
+				d.desc = "Sold only at %s. " % dc.sold_at(str(item.key)) + str(d.desc)
+				d.lock = dc.buy_lock(str(item.key))
 			d.price = float(di.get("price", 0))
 			if dc != null and dc.total(str(item.key)) > 0:
 				d.desc += " You own %d." % dc.total(str(item.key))
@@ -1177,8 +1227,8 @@ func _buy_to_ship(item: Dictionary) -> bool:
 			var w: Dictionary = p.WEAPONS.get(key, {})
 			if w.is_empty() or w.get("rare", false):
 				return false
-			price = float(w.price)
-			nm = str(w.name)
+			price = gun_price(key, int(item.get("r", 0)))
+			nm = p.gun_name({"key": key, "r": int(item.get("r", 0))})
 			where = "weapon wall"
 		"helmet", "torso", "legs", "pack":
 			var it: Dictionary = p.catalogue(k).get(key, {})
@@ -1212,7 +1262,7 @@ func _buy_to_ship(item: Dictionary) -> bool:
 	g.S.credits = float(g.S.credits) - price
 	match k:
 		"gun":
-			gr.rack().append({"key": key, "r": 0})
+			gr.rack().append({"key": key, "r": int(item.get("r", 0))})
 		"helmet", "torso", "legs", "pack":
 			p.grant(k, key)
 		"suitset":
@@ -1269,7 +1319,7 @@ func _buy(item: Dictionary) -> bool:
 		"suitset":
 			return buy_set(str(item.key))
 		"gun":
-			return p.buy_gun(str(item.key))
+			return p.buy_gun(str(item.key), int(item.get("r", 0)), gun_price(str(item.key), int(item.get("r", 0))))
 		"gunmod":
 			return g.gmods.buy(str(item.key), g.gmods.price(str(item.key)) * markup("gun"))
 		"medpen":

@@ -1,0 +1,11 @@
+{
+ "name": "vx_vn_nest",
+ "voxel": 1.5,
+ "w": 174,
+ "h": 146,
+ "pad": 1,
+ "depth": 78,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

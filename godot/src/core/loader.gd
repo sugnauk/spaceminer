@@ -29,6 +29,7 @@ var later_rocks := -1         # planet whose remaining rock images load in play
 
 var g
 var threads := false
+var until := 0                # when this frame's share of the work is used up (usec)
 var budget_ms := 2.0          # main-thread work per frame in play
 var boost := 0                # > 0 while a loading screen or sequence covers the view
 var jobs: Array = []          # main-thread jobs (Callables), oldest first
@@ -230,7 +231,17 @@ func want_rock(k: int, s: float, n: int):
 		var id := WorkerThreadPool.add_task(func(): box[0] = vw.build_rock_image(vd, s, n), false, "rock image")
 		rock_wait[key] = {"id": id, "box": box}
 	else:
-		jobs.append(func(): vw.keep_rock(key, vw.build_rock_image(vd, s, n)); stats.rocks += 1)
+		jobs.append(_rock_rows.bind(key, {"vd": vd, "s": s, "n": n, "j": 0, "px": null}))
+
+## A few rows of a rock's image, for as long as this frame has time to spare;
+## the rest goes to the front of the queue for the next frame.
+func _rock_rows(key: String, job: Dictionary):
+	if g.vworld.rock_rows(job, until):
+		g.vworld.keep_rock(key, job.img)
+		stats.rocks += 1
+	else:
+		jobs.push_front(_rock_rows.bind(key, job))
+		yield_frame = true
 
 # ---------------------------------------------------------------- shaders
 
@@ -300,6 +311,7 @@ func _process(dt: float):
 	# a loading screen can spend most of the frame (it still animates at
 	# 20+ fps); a sequence keeps its animation smooth; play gets a sliver
 	var limit := (40.0 if g.get("loading") != null and is_instance_valid(g.loading) else (12.0 if covered() else budget_ms)) * 1000.0
+	until = t0 + int(limit)
 	# finished threaded texture loads: hand them to the voxel layer
 	for name_ in tex_wait.keys():
 		var path: String = tex_wait[name_]

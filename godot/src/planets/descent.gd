@@ -649,9 +649,13 @@ func _ship_angle_persp() -> float:
 		return PI * 0.5                      # flipped: engines ahead, burning
 	return -PI * 0.5 + steer_v * 0.25
 
+## Your hull with the holes in it (art/hull_marks.gd).
+func _skin(v) -> String:
+	return g.damage.marks.of(v, model) if model.begins_with("vx_ship_") and g != null and g.get("damage") != null else model
+
 func _draw_ship_persp(v):
 	var a := _ship_angle_persp()
-	v.put(model, Vector2.ZERO, a, mscale, paint)
+	v.put(_skin(v), Vector2.ZERO, a, mscale, paint)
 	if heat > 0.02:
 		v.add_light(Vector2.from_angle(a) * ship_len * 0.7, 20.0, ship_len * 1.1, Color(1.0, 0.5, 0.2), heat * 2.2)
 	var thrust := 0.0
@@ -797,7 +801,7 @@ func _draw_site(v):
 	if world.visible:
 		var order := sp.y + ship_len * 0.5 + (2000.0 if sz > 30.0 else 0.0)
 		var sc := mscale * (1.0 + sz / 420.0)
-		v.put(model, sp, heading, sc, paint, sz, order)
+		v.put(_skin(v), sp, heading, sc, paint, sz, order)
 		var th := 1.0 if stage in ["approach", "lift"] else (0.4 if stage == "settle" else 0.0)
 		if th > 0.0:
 			for e in v.anchor(model, "engine", sp, heading, sc):

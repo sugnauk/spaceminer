@@ -23,12 +23,16 @@ func region() -> String:
 func house() -> String:
 	return {"concord": "atlas"}.get(fleet, fleet)
 
+## Station specials are a station's own.
+func keepsake() -> String:
+	return ""
+
 func stock(zone: String) -> Array:
 	var out: Array = super(zone)
 	if zone == "guns":
 		var mags: Array = out.filter(func(i): return str(i.kind) == "mag")
 		out = GUNS[fleet].map(func(k): return {"kind": "gun", "key": k})
-		return out + mags
+		return graded(out) + mags
 	if zone == "pharmacy" and not open.has("rations"):
 		out.append({"kind": "grenade", "key": "grenade"})     # no field supplies shop on this deck
 	if zone == "armour":

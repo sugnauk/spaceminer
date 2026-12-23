@@ -63,7 +63,7 @@ func _place(now: Array):
 			"oruun":
 				var r := RandomNumberGenerator.new()
 				r.seed = hash(str(sp.key))
-				x.who = Oruun.make("singer", r) if str(sp.key) in ["solune", "ilu"] else Oruun.worker(str(sp.look[1]), r)
+				x.who = Oruun.make("singer", r) if not Oruun.JOBS.has(str(sp.look[1])) or str(sp.key) in ["solune", "ilu"] else Oruun.worker(str(sp.look[1]), r)
 		spots.append(x)
 
 ## What the prompt says of a stop (mother_items.gd info()).

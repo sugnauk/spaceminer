@@ -41,6 +41,7 @@ const LiftPanel := preload("res://src/stations/lift_panel.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
+const StationAds := preload("res://src/stations/station_ads.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
 const ContractBoard := preload("res://src/stations/contract_board.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
@@ -149,6 +150,7 @@ var spots: Array = []           # per floor: crowd activity spots (station_crowd
 var queues: Array = []          # per floor: counter queues
 var signs: Array = []           # wayfinding pylons: {p, fl}
 var shop_signs                  # the shops' signs (shop_signs.gd)
+var ads                         # what only this station sells (station_ads.gd)
 var hub = null                  # the Contract Hub's own people and holograms (contract_hub.gd)
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
@@ -568,6 +570,8 @@ func build():
 			build_shutter(z)
 	shop_signs = ShopSigns.new(self)
 	shop_signs.build()
+	ads = StationAds.new(self)
+	ads.build()
 	for l in lifts:
 		LIFTS.append(l.p / T)
 	door = hangar_lift().p
@@ -1078,7 +1082,8 @@ func build_shop(z: int):
 		kp = till + Vector2(0, -2 if north else 2)
 	keepers.append({"p": kp, "zone": z, "fl": f, "room": r.grow(-2.0), "face": PI * 0.5 if north else -PI * 0.5, "state": "idle", "st": 0.0, "inside": false, "z": fz})
 	solids.append(Rect2(kp - Vector2(10, 6), Vector2(20, 12)))
-	if ctr == "vx_int_counter":
+	# not where the ONLY SOLD HERE strip stands (station_ads.gd)
+	if ctr == "vx_int_counter" and not (str(Items.ZONES[z].id) == "modules" and items.keepsake() != ""):
 		add_prop("vx_int_kiosk_brand", till + Vector2(-3.0 * T, 0), slot, 0.0, Vector2(12, 10), fz)
 	lamp(r.get_center())
 	var lc: Color = Items.livery(z)
@@ -1386,7 +1391,7 @@ func update_near():
 	var best := REACH
 	var pz := floor_z(player.p)
 	for d in displays:
-		if int(d.fl) != fl or absf(floor_z(d.p) - pz) > STEP or d.get("gone", false):
+		if int(d.fl) != fl or absf(display_z(d) - pz) > STEP or d.get("gone", false):
 			continue
 		var dist: float = player.p.distance_to(d.get("ap", d.p + Vector2(0, 10)))
 		if dist < best:
@@ -1681,6 +1686,14 @@ func _draw_pools():
 func draw_statics(v):
 	draw_statics_chunk(v, fl, Rect2(-40, oy(fl) - 90, floor_w(fl) * T + 80, H * T + 130))
 
+## floor_z() where a display stands. It never moves, and a big hall asks this of
+## a hundred displays three times a frame.
+func display_z(d: Dictionary) -> float:
+	if d.get("z_at") != d.p:
+		d.z_at = d.p
+		d.z_is = floor_z(d.p)
+	return d.z_is
+
 func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	var q := p - Vector2(0, h * vox.view_tan)
 	return view_rect.grow(r).has_point(q)
@@ -1692,6 +1705,8 @@ func draw_room(v):
 		if visible_at(pr[1], 140.0, pr[4]):
 			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
 	shop_signs.draw(v, t0, still)
+	if ads != null:
+		ads.draw(v)
 	# spinning hulls on the shipworks platforms
 	for hd in holos:
 		if int(hd.fl) != fl or not visible_at(hd.p, 80.0):
@@ -1706,11 +1721,11 @@ func draw_room(v):
 			v.put(m, hd.p, t0 * 0.35, 36.0 / maxf(Voxel.dims(s).x, Voxel.dims(s).y), Color(0, 0, 0, 1), 4.0 * V + sin(t0 * 1.3) * 1.5, hd.p.y + 0.3)
 	# displays
 	for d in displays:
-		if int(d.fl) != fl or not visible_at(d.p, 60.0, floor_z(d.p)):
+		if int(d.fl) != fl or not visible_at(d.p, 60.0, display_z(d)):
 			continue
 		var inf: Dictionary = items.info(d.item)
 		d.info = inf
-		var dz := floor_z(d.p)
+		var dz := display_z(d)
 		if Showroom.BASES.has(str(d.base)):
 			if not d.get("gone", false):
 				Showroom.draw(self, v, d, inf, dz, near is Dictionary and is_same(near, d))

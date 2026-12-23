@@ -77,6 +77,10 @@ static func biomes():
 static func field_gen():
 	return load("res://src/planets/field_gen.gd")
 
+## The ground of a named boss who has to be learned.
+static func lair_gen():
+	return load("res://src/planets/lair_gen.gd")
+
 ## Pad sizes in tiles (ships stand on them at true scale, ship_layout.gd).
 const PAD := 15
 const PAD_L := 24
@@ -284,6 +288,8 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			_landing_patch(m, Rect2i(cx - 12, 68, 24, 20), 1)
 		"settlement", "gorge", "fortress", "fallen":
 			field_gen().plan(m, site, rng)
+		"lair":
+			lair_gen().plan(m, site)
 		"cave":
 			# v0.57: a rock basin tucked under the back cliffs
 			m.cave = Rect2i(cx - 26 + rng.randi_range(-8, 8), 15, 52, 22)
@@ -458,6 +464,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			pass
 		"settlement", "gorge", "fortress", "fallen":
 			field_gen().content(m, site, rng)
+		"lair":
+			lair_gen().content(m, rng)
 		"cave":
 			_cave(m, site, rng)
 			wild_depth().cave(m, rng)
@@ -490,6 +498,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 	m.landing = p0.c
 	m.spawn = p0.c + Vector2(float(p0.size) * T * 0.5 + 30.0, 0)
 	m.focus = Vector2(cx, 40) * T
+	if m.has("lair"):
+		m.focus = Vector2(m.camp.get_center()) * T
 	if m.has("train_p"):
 		m.focus = m.train_p
 

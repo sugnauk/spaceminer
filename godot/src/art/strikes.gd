@@ -497,7 +497,8 @@ func _smoke(v, p: Vector2, u: float, r: float, order = null):
 	Energy.puff(v, p, 0.45 + 0.54 * u, r / 12.0, Energy.NONE, 6.0, order)
 
 ## Battle damage on your hull (damage.gd draw_voxel): smoke, sparks, fires.
-func damage(v, puffs: Array, spots: Array, wear: float):
+## wide: how wide each hole in the hull is (world px), for the fires in them.
+func damage(v, puffs: Array, spots: Array, wear: float, wide: Array = []):
 	if not on():
 		return
 	var t: float = g.time
@@ -511,7 +512,7 @@ func damage(v, puffs: Array, spots: Array, wear: float):
 			_cube(v, pf.p, FLARE if int(pf.k) == 1 else HOT, true, 1 if int(pf.k) == 1 else 2, 0.4 + 0.9 * k, k * 9.0, 9.0)
 	if wear > 0.35:
 		for i in range(spots.size()):
-			g.blasts.flame(v, spots[i], t + i * 0.23, (0.16 + 0.2 * wear) * (0.85 + 0.15 * sin(t * 5.0 + i)), i * 1.9, 9.0, top + 1.0)
+			g.blasts.flame(v, spots[i], t + i * 0.23, (maxf(0.16, float(wide[i]) / 60.0) * (0.5 + 0.6 * wear) if i < wide.size() else 0.16 + 0.2 * wear) * (0.85 + 0.15 * sin(t * 5.0 + i)), i * 1.9, 9.0, top + 1.0)
 
 ## Beams the ships of the local traffic use, and their engines (traffic.gd).
 func _traffic(v, t: float):

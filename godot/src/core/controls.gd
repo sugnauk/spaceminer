@@ -1025,7 +1025,7 @@ func quick_entries() -> Array:
 			out.append(["Grenade: " + bo.nade_name(bo.nade()), func(): mn.nade_next(), "nade_next", "ship", true])
 	var node = g.exchange.node if g.exchange != null else null
 	if node != null and node.get("decor_ui") != null and node.decor_ui.can_decorate() and not node.decor_ui.active:
-		out.append(["Decorate your ship", func(): node.decor_ui.enter(), "", "flight", false])
+		out.append(["Decorate", func(): node.decor_ui.enter(), "", "flight", false])
 	# the Wristlink's apps (v0.28: every screen lives there)
 	var keys := {"map": "win_map", "inventory": "win_inventory", "contracts": "win_contracts", "records": "win_codex"}
 	for a in preload("res://src/ui/routes.gd").APPS:
