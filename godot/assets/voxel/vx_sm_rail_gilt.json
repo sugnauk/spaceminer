@@ -2,7 +2,7 @@
  "name": "vx_sm_rail_gilt",
  "voxel": 1.5,
  "w": 18,
- "h": 22,
+ "h": 46,
  "pad": 1,
  "depth": 3,
  "volume_atlas": true,

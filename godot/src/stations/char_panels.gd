@@ -37,6 +37,9 @@ class Base extends Control:
 	var want_w := 0.0               # width a subclass asked for (panel min size)
 	var foot_dev := ""
 
+	func leave_text() -> String:
+		return "Leave counter"
+
 	func _init(game, r):
 		g = game
 		room = r
@@ -237,10 +240,10 @@ class Base extends Control:
 			c.queue_free()
 		var tint := accent()
 		if g.touch:
-			footer.add_child(Kiosk.action_bar(g, "Leave counter", close, tint, "", false))
+			footer.add_child(Kiosk.action_bar(g, leave_text(), close, tint, "", false))
 			return
 		var pad: bool = g.controls.shown_device() == "pad"
-		var leave: Button = g.ui.btn("Leave counter", close, false, "", 8)
+		var leave: Button = g.ui.btn(leave_text(), close, false, "", 8)
 		leave.flat = true
 		leave.add_theme_color_override("font_color", g.ui.C_DIM)
 		footer.add_child(Kiosk.key_chip(g, "B" if pad else "Esc", Style.WHITE))

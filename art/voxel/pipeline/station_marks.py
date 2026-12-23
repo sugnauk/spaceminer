@@ -20,8 +20,12 @@ stations and have one.
 | vx_sm_house, _v2.._v6 | 16x6x32 | a storey of housing, a tile wide: door, window, balcony, blank plate, arcade, sign |
 | vx_sm_roof, _v2.._v5 | 16x16x14 | housing roof, a tile |
 | vx_sm_parapet | 16x4x7 | its edge |
-| vx_sm_tram | 156x38x46 | street tram, faces +x |
-| vx_sm_rail | 16x20x2 | its track |
+| vx_sm_tram | 156x38x46 | street tram, faces +x, hollow, doorways open |
+| vx_sm_tramdoor | 10x4x28 | one leaf of its doors |
+| vx_sm_rail | 16x44x3 | its track, let into the paving |
+| vx_sm_railend | 44x46x22 | the end of a track: round kerb and buffer, track to -x |
+| vx_sm_stop, vx_sm_stopend, vx_sm_stopendw | 16x26x4 | a tile of platform, track to +y; its east and west ends |
+| vx_sm_stoppost | 22x8x58 | the stop's sign |
 | vx_sm_pit | 16x4x18 | wall of a sunken floor, faces south |
 | vx_sm_block | 22x34x12 | keel block a hull rests on |
 | vx_sm_leg | 34x48x150 | portal crane leg |
@@ -388,12 +392,16 @@ def build_lawn(v):
 
 
 def build_tram(st):
-    """Two cars and a bellows: a person comes up to its window sills."""
+    """Two cars and a bellows: a person comes up to its window sills. Hollow,
+    with a floor and seats, so the game can cut the roof away (voxel.gd cut)
+    while you are aboard. Its four doorways are open holes; the leaves are
+    vx_sm_tramdoor, hung outside and slid along the car (stations/carriage.gd
+    knows where the doorways, the floor and the sills are)."""
     s = STYLES[st]
     m = V.Model(156, 38, 46)
     paint = {"": "opt_yellow", "white": "ivory", "clan": "olive", "hive": "red", "gilt": "teal2"}[st]
     X, Y = K.xy(m)
-    ax = np.abs(X)
+    ax, ay = np.abs(X), np.abs(Y)
     m.box(-70, -12, 1, 70, 12, 5, "dark")
     for x in (-56, -22, 22, 56):                             # bogies
         for y in (-12, 12):
@@ -401,7 +409,7 @@ def build_tram(st):
     for z in range(5, 39):
         nose = 76 - (0 if z < 14 else (z - 14) * 0.7)
         w = 17 if z < 33 else 17 - (z - 32) * 0.9
-        body = (ax < nose) & (np.abs(Y) < w) & (ax + np.abs(Y) * 0.7 < nose + 6)
+        body = (ax < nose) & (ay < w) & (ax + ay * 0.7 < nose + 6)
         m.g[body, z] = M[paint if z < 19 or z > 31 else "glass"]
         m.g[body & (ax < 4), z] = M["dark" if int(z) % 2 else "gunmetal"]
     KI.shell_paint(m, 5, 7, s["dark"])
@@ -416,11 +424,27 @@ def build_tram(st):
                 if (k + (sx > 0)) % 2:
                     m.box(x - 1.5, y - 0.5, 20, x + 1.5, y + 0.5, 25, "dark")
             m.box(x - 6.5, -17, 19, x - 5, 17, 32, paint)
-        for y in (-16.5, 16.5):                              # a pair of doors to a car
-            m.box(sx * 36 - 8, y - 0.5, 5, sx * 36 + 8, y + 0.5, 32, s["dark"])
-            for q in (-6.5, 1):
-                m.box(sx * 36 + q, y - 0.5, 7, sx * 36 + q + 5.5, y + 0.5, 30, s["trim"])
-                m.box(sx * 36 + q + 1, y - 0.5, 14, sx * 36 + q + 4.5, y + 0.5, 28, "window")
+    # inside: a floor, a cab wall at each end, benches along the sides, poles
+    room = (ax < 60) & (ay < 15)
+    m.g[room, 6:33] = 0
+    m.g[room, 5] = M["wood_warm2" if st in ("", "gilt") else "rock2" if st == "white" else s["dark"]]
+    m.g[room & (np.mod(np.floor(X), 12) == 0), 5] = M[s["joint"]]
+    m.g[(ax < 62) & (ax >= 60) & (ay < 15), 6:33] = M[s["trim"]]
+    for sx in (-1, 1):
+        m.g[(np.abs(X - sx * 36) < 9) & (ay < 15) & (ay > 13), 5] = M["opt_yellow"]
+        for x0, x1 in ((10, 26), (46, 59)):
+            for y in (-1, 1):
+                a, b = sorted((sx * x0, sx * x1))
+                m.box(a, min(y * 15, y * 10), 6, b, max(y * 15, y * 10), 10, s["dark"])
+                m.box(a, min(y * 15, y * 10), 10, b, max(y * 15, y * 10), 11, "fabric_oat2" if st == "white" else "war_red2" if st == "clan" else "teal2")
+                m.box(a, min(y * 15, y * 13.5), 11, b, max(y * 15, y * 13.5), 17, "fabric_oat2" if st == "white" else "war_red2" if st == "clan" else "teal2")
+        for x in (24, 48):
+            m.box(sx * x - 0.5, -0.5, 6, sx * x + 0.5, 0.5, 33, "brass")
+    for sx in (-1, 1):
+        for y in (-16.5, 16.5):                              # a doorway to a car on each side, its frame
+            m.box(sx * 36 - 9, y - 1.5, 5, sx * 36 + 9, y + 1.5, 33, s["dark"])
+            m.box(sx * 36 - 8, y - 2.5, 6, sx * 36 + 8, y + 2.5, 32, 0)
+            m.box(sx * 36 - 8, y - 0.5, 5, sx * 36 + 8, y + 0.5, 6, "opt_yellow")
         KI.round_box(m, sx * 40 - 14, -9, 38, sx * 40 + 14, 9, 42, "steel2")
         for q in range(-10, 11, 4):
             m.box(sx * 40 + q, -7, 41, sx * 40 + q + 1.4, 7, 42, "dark")
@@ -432,21 +456,104 @@ def build_tram(st):
         m.box(-77, y - 2.4, 9, -73, y + 2.4, 13, "lamp_red")
     if st == "clan":
         for x in (-62, 62):
-            m.box(x - 3, -17, 19, x + 3, 17, 31, "opt_iron")
+            m.box(x - 3, -17, 19, x + 3, -15, 31, "opt_iron")
+            m.box(x - 3, 15, 19, x + 3, 17, 31, "opt_iron")
     return KR.finish(m, seed=6, dapple=0.1, light=0.4)
 
 
-def build_rail(st):
+def build_tramdoor(st):
+    """One leaf of a tram's door: frame, tall lit window, a lit edge."""
     s = STYLES[st]
-    m = V.Model(16, 20, 3)
-    m.box(-8, -10, 0, 8, 10, 1, s["dark"])
-    for y in (-8.5, 8.5):
-        m.box(-8, y - 0.5, 1, 8, y + 0.5, 2, "steel")
-        m.box(-8, y + (0.5 if y < 0 else -1.5), 0, 8, y + (1.5 if y < 0 else -0.5), 1, "dark")
-    m.box(-8, -0.5, 1, -2, 0.5, 2, s["dim"])
-    for x in (-6, 2):
-        m.box(x, -7, 0, x + 2, -1, 1, s["body"])
-        m.box(x, 1, 0, x + 2, 7, 1, s["body"])
+    m = V.Model(10, 4, 28)
+    m.box(-4.5, -1, 0, 4.5, 1, 27, s["trim"])
+    m.box(-4.5, -1, 0, 4.5, 1, 2, s["dark"])
+    for y in (-0.5, 0.5):
+        m.box(-3, y - 0.5, 8, 3, y + 0.5, 24, "window")
+        m.box(-3, y - 0.5, 15, 3, y + 0.5, 16, s["dark"])
+        m.box(-4.5, y - 0.5, 2, -3.5, y + 0.5, 27, s["dim"])
+    return m
+
+
+BED = 21                                                     # half the width of the track's bed
+
+
+def build_rail(st):
+    """A tile of tram track let into the paving: a kerb each side, grooved
+    rails, a lit strip down the middle. Laid closer than a tile in a bend."""
+    s = STYLES[st]
+    m = V.Model(16, 44, 3)
+    m.box(-8, -BED, 0, 8, BED, 1, s["dark"])
+    for y in (-1, 1):
+        m.box(-8, y * (BED - 1.5) - 1.5, 0, 8, y * (BED - 1.5) + 1.5, 2, s["slab"][0])
+        m.box(-8, y * 9 - 2, 1, 8, y * 9 + 2, 2, "gunmetal2")
+        m.box(-8, y * 9 - 1, 1, 8, y * 9 + 1, 2, "steel")
+        m.box(-8, y * 9 - 0.5 - y, 1, 8, y * 9 + 0.5 - y, 2, "dark")
+    m.box(-3, -1, 0, 3, 1, 2, s["dim"])
+    return m
+
+
+def build_railend(st):
+    """Where a track stops: the bed closes in a round kerb, and a sprung
+    buffer with red lamps stands across the rails. Its track is to -x."""
+    s = STYLES[st]
+    m = V.Model(44, 46, 22)
+    X, Y = K.xy(m)
+    r = np.hypot(np.maximum(X + 1, 0), Y)
+    on = (X > -22) & (np.abs(Y) < BED) & (r < BED)
+    m.g[on, 0:1] = M[s["dark"]]
+    m.g[on & ((np.abs(Y) > BED - 3) | (r > BED - 3)), 0:2] = M[s["slab"][0]]
+    KI.stripes(m, on & (X > 6) & (r < BED - 3), "hazard", "hazard_k", z=0)
+    for y in (-1, 1):
+        m.box(-22, y * 9 - 2, 1, 2, y * 9 + 2, 2, "gunmetal2")
+        m.box(-22, y * 9 - 1, 1, 2, y * 9 + 1, 2, "steel")
+        line3(m, (10, y * 9, 1), (1, y * 9, 11), "steel2", r=1.2)
+        m.box(-6, y * 8 - 2.5, 7, -3, y * 8 + 2.5, 12, "dark")
+        m.box(-3, y * 8 - 1.5, 8, 0, y * 8 + 1.5, 11, "steel")
+    KI.round_box(m, 0, -15, 5, 5, 15, 15, s["body"], r=0)
+    m.box(0, -15, 9, 5, 15, 10, s["trim"])
+    KI.stripes(m, K.rect_mask(m, 0, -15, 5, 15), "hazard", "hazard_k")
+    for y in (-12, 12):
+        m.box(1, y - 1.5, 15, 4, y + 1.5, 19, "gunmetal2")
+        m.box(0, y - 1, 16, 5, y + 1, 18, "lamp_red")
+    return m
+
+
+def build_stop(st, end):
+    """A tile of tram platform, the track to +y: paving, studs along the edge,
+    a lit line. The end tiles have a corner cut off and a kerb."""
+    s = STYLES[st]
+    m = V.Model(16, 26, 4)
+    m.box(-8, -13, 0, 8, 13, 2, s["slab"][0])
+    for x in (-8, 0):
+        m.box(x, -11, 1, x + 0.6, 8, 2, s["joint"])
+    m.box(-8, -2, 1, 8, -1, 2, s["joint"])
+    m.box(-8, -13, 0, 8, -11, 3, s["trim"])
+    m.box(-8, 8, 0, 8, 11, 2, "opt_yellow")
+    X, Y = K.xy(m)
+    m.g[(np.mod(np.floor(X), 2) == 0) & (np.floor(Y) == 9), 2] = M["opt_yellow"]
+    m.box(-8, 11, 0, 8, 12, 2, s["glow"])
+    m.box(-8, 12, 0, 8, 13, 2, s["dark"])
+    if end:                                                  # 1 the east end, -1 the west
+        m.box(min(end * 6, end * 8), -13, 0, max(end * 6, end * 8), 13, 3, s["trim"])
+        m.g[end * X + np.abs(Y) > 17, :] = 0
+    return m
+
+
+def build_stoppost(st):
+    """The stop's sign: a slim post with the line's round mark, both faces."""
+    s = STYLES[st]
+    m = V.Model(22, 8, 58)
+    KI.round_box(m, -5, -3, 0, 5, 3, 3, s["dark"], r=0)
+    m.box(-1.5, -1.5, 3, 1.5, 1.5, 40, s["body"])
+    m.box(-1.5, -1.5, 14, 1.5, 1.5, 15, s["glow"])
+    KI.round_box(m, -9, -2, 38, 9, 2, 56, s["dark"], r=0)
+    for y in (-2.5, 2.5):
+        for i in range(-8, 8):
+            for z in range(39, 55):
+                d = math.hypot(i + 0.5, z + 0.5 - 47)
+                if d < 7.5:
+                    m.box(i, y - 0.5, z, i + 1, y + 0.5, z + 1, "steel2" if d > 5.7 or abs(z + 0.5 - 47) < 1.2 and d < 4.5 else "corv_navy2" if st == "white" else s["dim"])
+    m.box(-10, -3, 56, 10, 3, 57, s["trim"])
     return m
 
 
@@ -885,7 +992,9 @@ def build_clamp():
 MODELS = {}
 for _st in STYLES:
     _x = "_" + _st if _st else ""
-    for _n, _b in (("core", build_core), ("gate", build_gate), ("tram", build_tram), ("rail", build_rail)):
+    for _n, _b in (("core", build_core), ("gate", build_gate), ("tram", build_tram), ("tramdoor", build_tramdoor), ("rail", build_rail),
+                   ("railend", build_railend), ("stop", lambda s: build_stop(s, 0)), ("stopend", lambda s: build_stop(s, 1)), ("stopendw", lambda s: build_stop(s, -1)),
+                   ("stoppost", build_stoppost)):
         MODELS["vx_sm_%s%s" % (_n, _x)] = lambda s=_st, b=_b: b(s)
     for _v in range(6):
         MODELS["vx_sm_house%s%s" % ("_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, v=_v: build_house(s, v)
@@ -924,7 +1033,7 @@ def main():
         sys.exit("unknown model (choose from %s)" % ", ".join(MODELS))
     for n in names:
         m = MODELS[n]()
-        if not n.startswith(("vx_sm_roof", "vx_sm_house", "vx_sm_pit", "vx_sm_rail", "vx_sm_block", "vx_sm_lawn", "vx_sm_parapet")):
+        if not n.startswith(("vx_sm_roof", "vx_sm_house", "vx_sm_pit", "vx_sm_rail", "vx_sm_stop", "vx_sm_block", "vx_sm_lawn", "vx_sm_parapet")):
             m.extra["true_shade"] = True                     # arms, crowns and arches: light passes under them
         if n.startswith(("vx_sm_core", "vx_sm_dish")):
             strips(m, n, "lmr" if "core" in n else "lr", fast)
