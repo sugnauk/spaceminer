@@ -317,6 +317,20 @@ M.update({name: LIQ0 + i for i, (name, *_r) in enumerate(LIQUIDS)})
 # colour of the draw's tint slot. No row in the palette of its own.
 M["aqua"] = 234
 M.update({"vein": TINT_VEIN, "crystal": TINT_CRYSTAL, "vein2": TINT_VEIN2, "core": TINT_CORE})
+AD_COLOURS = [
+    ("black", "#07080f"), ("night", "#141a35"), ("coal", "#2b2f3c"), ("grey", "#5d6577"), ("silver", "#a3adbd"), ("white", "#f4f7fb"),
+    ("cream", "#ecdcb4"), ("sand", "#b99a68"), ("brown", "#6e4a30"), ("bark", "#38241c"), ("maroon", "#4d1020"), ("red", "#d8232f"),
+    ("coral", "#ff6b57"), ("rust", "#a8481f"), ("orange", "#ff8a1f"), ("yellow", "#ffd23c"), ("olive", "#5f6b2c"), ("green", "#2f9a4a"),
+    ("lime", "#a6ea4e"), ("pine", "#103d33"), ("teal", "#14808a"), ("cyan", "#3fe6f5"), ("ice", "#b5f0ff"), ("blue", "#2360d8"),
+    ("navy", "#0f2b63"), ("sky", "#5aa6ff"), ("violet", "#7a3bea"), ("plum", "#35145e"), ("pink", "#ff4fae"), ("lilac", "#c9a0ff"),
+    ("skin", "#d99a72"), ("void", "#0d0e16"),        # void: where art/adverts.gd puts the picture
+]
+
+
+def _ad_book(pre, emit):
+    return [(pre + n, c, emit, 0) for n, c in AD_COLOURS]
+
+
 # Books: colours that belong to one kit alone. A model that says
 # `m.book = "kraken"` reads rows BOOK0 .. BOOK0 + 31 from its book instead of
 # from MATERIALS; everything below BOOK0, the liquids and the tints stay
@@ -500,6 +514,11 @@ BOOKS = {
         ("ck_cape", "#5a131a", 0, 0),
         ("ck_void", "#9558ff", 1.0, 0),
     ],
+    # Adverts, posters and news screens (adverts.py). One set of colours twice,
+    # in the same order: lit from behind, and printed on paper or sprayed on
+    # a wall. art/adverts.gd paints with their numbers.
+    "ads": _ad_book("ad_", 0.62),
+    "prints": _ad_book("pr_", 0.0),
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

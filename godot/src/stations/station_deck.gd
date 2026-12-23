@@ -50,6 +50,7 @@ const SCATTER := {"a": ["planter", "bench", "vend", "tree", "planter", "bench", 
 var shape := "colony"
 var plan: Dictionary = {}
 var marks
+var fronts: Array = []          # the houses' fronts: [south-west corner, width] (hall_adverts.gd)
 var trams: Array = []           # {pts, len, lo, hi (where it halts), at, dir, wait, dock, car (carriage.gd), sides}
 var bigs: Array = []            # add_big: [model, p, angle, z, order, west, east, how far north it covers]
 var riding := -1                # the tram you are on, or getting on or off
@@ -457,6 +458,7 @@ func _housing(b: Rect2i, n: int):
 
 ## One house: foot is its south-west corner; w, deep in tiles.
 func _house(foot: Vector2, w: int, deep: int, n: int, salt: int):
+	fronts.append([foot, w * T])
 	var arcade := salt % 3 == 0
 	var pipe := (salt / 3) % w                                 # one run of pipes from roof to street
 	var sign_at := (salt / 11) % maxi(1, w - 1) if n > 2 and salt % 4 == 1 else -9

@@ -115,6 +115,7 @@ func build():
 		furnish(f)
 	shop_signs = ShopSigns.new(self)
 	shop_signs.build()
+	HallAdverts.new(self).build()
 	door = hangar_lift().p
 	_sort_cells()
 

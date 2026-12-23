@@ -10,12 +10,15 @@ const Cloth := preload("res://src/onfoot/cloth.gd")
 const Layers := preload("res://src/art/layers.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
+const Adverts := preload("res://src/art/adverts.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
 
 var g                      # game node (may be null in tools)
 var sprites := {}          # name -> {tex, w, h, anchors, parts, ...}
+var ads := {}              # adverts painted for this layer (art/adverts.gd)
+var ad_strip := {}         # the news ticker's running text
 var lights: Array = []     # [Vector2 pos, height, radius, Color, intensity]
 var draw_fn: Callable      # set by the owner: draws the frame's voxel objects
 var queue: Array = []     # pending draws, sorted far-to-near before drawing
@@ -129,6 +132,8 @@ func sprite(name: String):
 	var s = null
 	if name.contains("+") or name.begins_with("vx_gmod_"):
 		s = GunMods.model(self, name)            # a gun with attachments on it
+	elif name.begins_with(Adverts.PRE):
+		s = Adverts.model(self, name)            # an advert, poster or news screen
 	elif ResourceLoader.exists(DIR + name + ".png"):
 		var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
 		if f != null:
@@ -175,6 +180,10 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	var s = sprite(name)
 	if s == null:
 		return
+	if s.has("ad"):
+		s = Adverts.now(self, s)
+		if s.is_empty():
+			return
 	if rise.is_valid():
 		lift += rise.call(pos)
 	scale *= float(s.get("fine", 1.0))
@@ -186,6 +195,8 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		if absf(tint.g - Wardrobe.WORN) > 0.01:
 			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
+	if s.has("ticker"):
+		Adverts.ticker(self, s, pos, scale, lift, order)
 	if group != null and pos.y >= gone_y:
 		group.append([name, s, queue.back()])
 

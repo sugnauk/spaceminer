@@ -40,6 +40,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 const LiftPanel := preload("res://src/stations/lift_panel.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
+const HallAdverts := preload("res://src/stations/hall_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopPanel := preload("res://src/stations/shop_panel.gd")
 const ContractBoard := preload("res://src/stations/contract_board.gd")
@@ -568,6 +569,7 @@ func build():
 			build_shutter(z)
 	shop_signs = ShopSigns.new(self)
 	shop_signs.build()
+	HallAdverts.new(self).build()
 	for l in lifts:
 		LIFTS.append(l.p / T)
 	door = hangar_lift().p
@@ -1690,7 +1692,7 @@ func draw_room(v):
 	var still: bool = g != null and g.settings.get("motion", false)      # reduced motion
 	for pr in near_props():
 		if visible_at(pr[1], 140.0, pr[4]):
-			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, tint(pr[3]), pr[4], pr[5])
 	shop_signs.draw(v, t0, still)
 	# spinning hulls on the shipworks platforms
 	for hd in holos:

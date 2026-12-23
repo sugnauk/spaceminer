@@ -142,6 +142,8 @@ static func generate(site: Dictionary) -> Dictionary:
 		flora().grow(m, site)
 	else:
 		flora().greens(m, site, city_gen().keep_clear(m))
+	if str(m.kind) == "outpost" and bool(m.shops):
+		load("res://src/planets/city_adverts.gd").outpost(m, site)
 	return m
 
 # ------------------------------------------------------------------ access

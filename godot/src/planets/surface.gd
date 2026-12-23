@@ -42,6 +42,7 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const CityAdverts := preload("res://src/planets/city_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
 const ShopCard := preload("res://src/stations/shop_card.gd")
@@ -824,6 +825,7 @@ func generate():
 		kiosks.append(k)
 		if k.has("zone") and g != null:
 			props.append_array(ShopSigns.city(g, k, site))
+	CityAdverts.put(self)
 	for o in map.ore:
 		ore_nodes.append((o as Dictionary).duplicate())
 	var strip: bool = g.sites.stripped(str(site.key))

@@ -1,0 +1,152 @@
+extends RefCounted
+## Adverts, campaign posters, news screens and graffiti (art/adverts.gd,
+## art/ad_picks.gd): that every sheet can be painted, that the words fit, and
+## that what hangs in a city or a station is real and out of the way.
+
+const Adverts := preload("res://src/art/adverts.gd")
+const Copy := preload("res://src/art/ad_copy.gd")
+const Picks := preload("res://src/art/ad_picks.gd")
+const Items := preload("res://src/stations/shop_items.gd")
+const Signs := preload("res://src/stations/shop_signs.gd")
+const Bosses := preload("res://src/onfoot/bosses.gd")
+const CityForm := preload("res://src/planets/city_form.gd")
+const Gen := preload("res://src/planets/surface_gen.gd")
+const T := 24.0
+
+var t
+var g
+
+func _init(tests):
+	t = tests
+	g = tests.g
+
+func ok(c: bool, m: String):
+	t.ok(c, m)
+
+func suites() -> Array:
+	return [test_advert_pictures, test_advert_frames, test_advert_news, test_advert_city, test_advert_station]
+
+## Everything on sale has a picture, everyone who campaigns a face or a crest.
+func test_advert_pictures():
+	var gone: Array = []
+	for h in g.db.data.HULLS:
+		if int(h.get("price", 0)) > 0 and not Adverts.has("ship:" + str(h.key)):
+			gone.append(h.key)
+	for reg in Items.REGION_MENU:
+		for z in Items.STAPLE:
+			for k in Items.menu(z, reg):
+				if not Adverts.has("food:" + str(k)):
+					gone.append(k)
+	for k in Items.GunData.for_sale():
+		if not Adverts.has("gun:" + str(k)):
+			gone.append(k)
+	for z in Items.ZONES:
+		if Copy.SHOPS.has(str(z.id)) and str(z.id) != "guns" and not Adverts.has("shop:" + Signs.slug(str(z.name))):
+			gone.append(z.name)
+	for k in Bosses.TABLE:
+		if not Adverts.has("bill:" + str(Bosses.TABLE[k].set)):
+			gone.append(k)
+	ok(gone.is_empty(), "every ship, dish, gun, shop and named outlaw has its picture %s" % str(gone))
+	var strangers: Array = []
+	for r in Copy.CAMPAIGNS:
+		for c in Copy.CAMPAIGNS[r]:
+			if not g.people.keys().has(c.who):
+				strangers.append(c.who)
+			for col in c.col:
+				if not Adverts.inks().has(col):
+					strangers.append(col)
+	ok(strangers.is_empty(), "only people of the galaxy run for office %s" % str(strangers))
+
+## Each frame takes each kind of sheet, and the picture lands on it.
+func test_advert_frames():
+	var p = Picks.new(g, 5, {"city": true, "shops": [{"zone": "cafe", "name": "LONG HAUL ROASTERS", "p": Vector2(900, 0)}]})
+	var kinds := {}
+	for s in p.goods + p.votes + p.notices + p.bills + [p.shop_near(Vector2.ZERO)]:
+		kinds[s.t] = s
+	ok(kinds.has("ship") and kinds.has("food") and kinds.has("gun") and kinds.has("vote") and kinds.has("shop"), "a city advertises ships, food, guns, shops and people %s" % str(kinds.keys()))
+	ok((kinds.shop.dir as Vector2) == Vector2.RIGHT and str(kinds.shop.far) == "55 M", "a shop's advert points the way there (%s)" % str(kinds.shop.far))
+	var bad: Array = []
+	for f in ["board", "wall", "banner", "poster", "easel"]:
+		var n := Adverts.size_of(f)
+		for k in kinds:
+			var c := Adverts.paint(kinds[k], n.x, n.y)
+			var used := {}
+			for q in c.px:
+				used[q] = true
+			if used.size() < 3 or Adverts.compose(f, kinds[k]).is_empty():
+				bad.append([f, k])
+	ok(bad.is_empty(), "every frame can carry every sheet %s" % str(bad))
+	var ship: Dictionary = kinds.ship
+	var i := 0
+	for h in g.db.data.HULLS:
+		if str(h.key) == ship.key:
+			ok(str(ship.price) == g.fmt(float(g.purchases.buy_cost(i)) * (1.0 - g.sites.capitals.hull_discount(i))), "at the price the showroom asks (%s: %s)" % [ship.name, ship.price])
+		i += 1
+
+## The screens carry the galaxy's own news.
+func test_advert_news():
+	Adverts.reset_news()
+	var plain: Array = Adverts.bulletin()
+	ok(plain.size() >= 3 and plain[0].t == "news", "there is always something on (%d stories)" % plain.size())
+	var si: int = g.db.system_of(int(g.S.current))
+	g.news.report("you", "A freelancer did something remarkable", [si], {"delay": 0.0})
+	Adverts.reset_news()
+	var told: bool = Adverts.bulletin().any(func(s): return str(s.text).contains("something remarkable"))
+	ok(told == g.news.feed(5).any(func(e): return str(e.text).contains("something remarkable")), "the screens show what the news feed shows")
+	ok(str(Adverts.bulletin()[0].outlet) == str(g.news.outlet(si)[0]).to_upper(), "read out by the station of whoever rules here")
+
+## In the capitals: plenty of it, on the walls, nothing in the way.
+func test_advert_city():
+	var m: Dictionary = CityForm.generate({"kind": "city", "seed": 77, "ptype": "temperate", "key": "city_terra"})
+	var n := {}
+	for a in m.ads:
+		n[a.kind] = int(n.get(a.kind, 0)) + 1
+	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 20 and int(n.get("poster", 0)) > 20 and int(n.get("banner", 0)) + int(n.get("wall", 0)) >= 40, "a city is covered in it %s" % str(n))
+	var wrong := 0
+	var avoid: Array = load("res://src/planets/city_gen.gd").keep_clear(m)
+	for a in m.ads:
+		if a.kind in ["news", "easel"]:
+			var p: Vector2 = a.p
+			var i := Gen.idx(int(p.x / T), int(p.y / T))
+			if m.block[i] != 0 or avoid.any(func(r): return (r as Rect2).has_point(p)):
+				wrong += 1
+	ok(wrong == 0, "nothing stands before a counter, on a stair or on a pad")
+	var again: Dictionary = CityForm.generate({"kind": "city", "seed": 77, "ptype": "temperate", "key": "city_terra"})
+	ok(str(again.ads) == str(m.ads), "and it is the same each time you come")
+
+func _count(room) -> Dictionary:
+	var n := {}
+	for f in room.props:
+		for pr in f:
+			if Adverts.is_ad(str(pr[0])):
+				var k := Adverts.frame_of(str(pr[0]))
+				n[k] = int(n.get(k, 0)) + 1
+	return n
+
+func _dock(scene, o: Dictionary):
+	if g.exchange.node != null:
+		g.exchange._unmount()
+	g.exchange._swap(scene, o)
+	return g.exchange.node
+
+## In the stations, on a fleet's own ship and among criminals.
+func test_advert_station():
+	var ex = g.exchange
+	var si: int = g.db.system_by_key("free_port")
+	var wi: int = g.db.capital_planet(si)
+	g.S.current = wi
+	var room = _dock(ex.SCENE, {"wi": wi, "label": "X", "region": ex.FStyle.station_key(g, si)})
+	var n := _count(room)
+	ok(int(n.get("tv", 0)) + int(n.get("news", 0)) >= 2 and int(n.get("wall", 0)) + int(n.get("banner", 0)) + int(n.get("poster", 0)) >= 6, "a station has news and adverts %s" % str(n))
+	var o: Dictionary = g.mothers.dock_opts("ship:vharr")
+	o["wi"] = int(g.mothers.by_id("ship:vharr").wi)
+	g.S.current = o.wi
+	room = _dock(ex.MOTHER, o)
+	var sold := 0
+	for f in room.props:
+		for pr in f:
+			if Adverts.is_ad(str(pr[0])) and (Adverts.slots[pr[0]].list as Array).any(func(s): return s.t in ["ship", "food", "gun", "shop"]):
+				sold += 1
+	ok(not _count(room).is_empty() and sold == 0, "nobody sells anything on a fleet's walls %s" % str(_count(room)))
+	ex._unmount()
+	g.S.current = 0
