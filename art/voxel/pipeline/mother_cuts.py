@@ -5,7 +5,7 @@ down to SQUASH of its height, so the hull lies round the deck you walk on
 instead of standing in front of it.
 
 Run from the repo root (slow: it builds the whole ship first):
-    python3 art/voxel/pipeline/mother_cuts.py [mother_concord warbase_rust den_kitchens ...]
+    python3 art/voxel/pipeline/mother_cuts.py [mother_concord warbase_rust den_split ...]
 
 Out: vx_cut_<name>_0..7, the same eight pieces, scale and layout as the model
 they come from.
@@ -61,5 +61,5 @@ def cut(kind, f):
 
 
 if __name__ == "__main__":
-    for a in sys.argv[1:] or [k + "_" + f for k in ("mother", "warbase") for f in ("concord", "vharr", "rust")] + ["den_kitchens"]:
+    for a in sys.argv[1:] or [k + "_" + f for k in ("mother", "warbase") for f in ("concord", "vharr", "rust")] + ["den_kitchens", "den_split"]:
         cut(*a.split("_"))

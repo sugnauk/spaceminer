@@ -54,6 +54,7 @@ func fresh():
 		g.msiege.clear()
 	g.mothers.clear()
 	g.dens.clear()
+	g.chop.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
 	g.legacy.clear()
 	g.entrances.clear()

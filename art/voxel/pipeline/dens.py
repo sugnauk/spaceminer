@@ -1,7 +1,7 @@
 """Criminal bases from space (galaxy/dens.gd), built on warbases.py's Mother:
 eight pieces each and a json that says where the harbour, lights and solid
 parts are. Black iron, soot and few lights.
-    python3 dens.py [kitchens]
+    python3 dens.py [kitchens split]
 Run lair_decks.py and lair_cuts.py for what is inside them."""
 import sys
 
@@ -94,7 +94,11 @@ def wreck(b, cx, cy, a, L, w, z, up, skin, stripe, gone, seed):
 DARK = {   # each base's colours, gone to iron and soot
     "kitchens": {"ivory2": "grime", "teal2": "soot", "steel2": "gunmetal2", "ochre2": "rust_streak", "ochre": "rusty", "wood_warm2": "bark2", "copper": "rust_streak", "bare_metal": "opt_iron2",
                  "rusty": "rust_streak", "hazard": "ochre2", "hdeck2": "floor3", "hdeck3": "floor2", "opt_iron": "opt_iron2", "gunmetal": "floor2", "fabric_oat": "ter_scorch", "fabric_oat2": "red_dark",
-                 "fabric_rust": "red2", "banner": "soot", "red2": "red2", "liq_acid": "hb_sap2", "st_acid": "hb_sap", "fire_orange": "hb_sap", "fire_deep": "hb_sap2", "stencil": "ter_rego2"}}
+                 "fabric_rust": "red2", "banner": "soot", "red2": "red2", "liq_acid": "hb_sap2", "st_acid": "hb_sap", "fire_orange": "hb_sap", "fire_deep": "hb_sap2", "stencil": "ter_rego2"},
+    "split": {"rock1": "ter_basalt", "rock2": "smoke", "rock3": "smoke_dark", "rock4": "rock3", "rock_metal": "soot", "ochre": "opt_iron", "ochre2": "opt_iron2", "steel2": "gunmetal2", "steel": "opt_iron",
+              "hazard": "war_red2", "hdeck2": "floor3", "hdeck3": "floor2", "opt_iron": "opt_iron2", "gunmetal": "floor2", "rusty": "rust_streak", "war_gun": "war_gun2", "bare_metal": "opt_iron",
+              "corv_gold": "ochre2", "helix_white2": "ter_rego2", "helix_cyan": "soot", "atlas_green": "olive2", "atlas_cream": "grime", "opt_yellow": "grime", "opt_yellow2": "ochre2", "ivory2": "ter_basalt",
+              "umbra_violet": "umbra_black", "blue2": "corv_navy2", "teal": "gunmetal2", "neon_cyan": "dark", "neon_amber": "dark", "neon_violet": "dark", "neon_red": "neon_red", "stencil": "grime"}}
 
 
 def spar(b, x0, y0, x1, y1, r, z0, z1, mat="opt_iron2", tip="bare_metal"):
@@ -146,8 +150,8 @@ def ominous(b, kind):
     b.g[:] = lut[b.g]
     on = lit & awake[:, :, None]
     b.g[lit] = V.M["dark"]
-    b.g[on] = V.M["lamp_red_dim"]
-    lane = {"kitchens": (-104, 40, -30, 236)}[kind]
+    b.g[on] = V.M["lamp_red_dim" if kind == "kitchens" else "neon_red2"]
+    lane = {"kitchens": (-104, 40, -30, 236), "split": (-40, 44, -226, 250)}[kind]
     dy, half, x0, x1 = lane
     # the way in: a line of red lamps and nothing else
     b.top(b.rect(x0, x1, dy - half, dy + half) & (np.abs(np.abs(b.y - dy) - half + 3) < 1.4) & (np.mod(b.x, 14) < 5), "neon_red")
@@ -157,6 +161,19 @@ def ominous(b, kind):
         victim(b, 300, 140, 0.4, 104, 40, 24, ((170, 120), (262, 40)), "grime")
         victim(b, -150, -140, -0.15, 96, 38, 20, ((-190, -30), (-110, -30)), "soot")
         victim(b, -330, 172, 0.2, 84, 34, 20, ((-240, 90),), "rust_streak")
+    if kind == "split":
+        for x, y, u, v in ((-330, 60, -410, 96), (-346, 20, -430, 26), (-352, -40, -430, -62), (-300, 120, -350, 178), (-190, 186, -214, 214), (270, 110, 340, 150), (284, 60, 370, 76), (-330, -110, -392, -158), (250, -160, 320, -196)):
+            spar(b, x, y, u, v, 8, 28, 52)
+        # the noses of ships they took, mounted along the top of the crack
+        for k in range(9):
+            cx, cy = -140 + k * 32, 104 + (k % 2) * 4
+            z = int(b.h()[b.disc(cx, cy, 6)].max())
+            u, v = turn(b, cx, cy, -np.pi / 2)
+            m = hull(u, v, 32, 19, 0.6, 0.05)
+            b.raise_to(m, max(20, z - 10), z + 13 - np.abs(v) * 0.7, ["grime", "olive2", "corv_navy2", "ter_basalt", "red_dark"][k % 5])
+            b.top(m & (u > 0) & (u < 6) & (np.abs(v) < 5), "neon_red2" if k % 3 == 0 else "dark")
+            b.slab(b.rect(cx - 12, cx + 12, cy + 12, cy + 16), max(20, z - 12), z + 6, "opt_iron2")
+        victim(b, 296, 172, 0.3, 104, 40, 26, ((190, 110), (250, 74)), "ter_basalt")
     b.grime("soot", "opt_iron", 1.3)
 
 
@@ -256,9 +273,89 @@ def kitchens():
 
 # ---------------------------------------------------------------- the ship thieves
 
+def split():
+    """One asteroid cracked in two. The crack is the dock: stolen ships go in
+    whole at the mouth and come apart berth by berth on the ledges."""
+    b = Mother(202)
+    x, y = b.x, b.y
+    dy = -40.0
+    north = b.rock([(-120, 96, 190, 104, 62), (80, 104, 150, 92, 54), (210, 70, 90, 74, 40), (-270, 60, 90, 90, 44)], rough=30, tones=("rock1", "rock2", "rock4", "rock3"))
+    south = b.rock([(-170, -128, 170, 56, 26), (60, -140, 180, 50, 24), (-300, -50, 84, 100, 46), (220, -134, 80, 40, 18)], rough=16, tones=("rock1", "rock2", "rock4", "rock3"))
+    m = north | south
+    b.craters(north, 7, 7, 14, "rock2", "rock4")
+    b.craters(south, 5, 5, 10, "rock2", "rock4")
+    b.top(m & (np.abs(smooth(b.rng, x.shape, 60, 3) - 0.5) < 0.010), "rock_metal")
+    # ledges stepping up the north wall
+    for y0, y1, z, x0, x1 in ((8, 62, 26, -250, 236), (62, 96, 44, -230, 190)):
+        wob = (smooth(b.rng, x.shape, 40) - 0.5) * 14
+        q = (y > y0) & (y + (wob if z > 30 else 0) < y1) & (x > x0) & (x < x1) & north
+        b.level(q, z, "rock3", "opt_iron")
+        b.patches(b.inset(q, 2), 170, (7, 24, 5, 13), ["hdeck2", "opt_iron", "rusty", "hdeck3", "gunmetal", "ochre2"])
+        b.top(q & ~b.inset(q, 2) & (np.mod(x, 9) < 3), "lamp_amber")
+    q = (y < -86) & (y > -126) & (x > -230) & (x < 200) & south
+    b.level(q, 22, "rock3", "opt_iron")
+    b.patches(b.inset(q, 2), 120, (7, 24, 5, 13), ["hdeck2", "opt_iron", "rusty", "hdeck3", "gunmetal"])
+    b.slipway(-226, 250, dy, 44, "opt_iron", "hdeck2", ["hdeck2", "hdeck3", "opt_iron", "gunmetal", "rust_streak"], "hazard_k", "lamp_white", "lamp_amber", 24)
+    for px in (206, 132):
+        b.pad(px, dy, 31, 9, "opt_iron", "hazard", "lamp_white")
+    # stolen ships in the slip, each further gone than the last
+    wreck(b, 34, dy, np.pi, 92, 46, 13, 17, "corv_navy", "corv_gold", 0.34, 1)
+    wreck(b, -70, dy, np.pi, 92, 50, 13, 17, "helix_white2", "helix_cyan", 0.56, 2)
+    wreck(b, -168, dy, np.pi, 84, 50, 13, 16, "atlas_green", "atlas_cream", 0.8, 3)
+    # sorted parts on the ledges: engine bells, wings, plates, by the row
+    r = b.rng
+    for k in range(9):
+        cx = -226 + k * 15
+        q = b.disc(cx, 38, 5.6)
+        b.slab(q, 26, 38, "gunmetal", rim="bare_metal")
+        b.g[b.disc(cx, 38, 3.6), 33:] = 0
+        b.top(b.disc(cx, 38, 3.6), "heat_blue" if k % 3 else "ember")
+    skins = ["corv_navy", "helix_white2", "atlas_green", "war_red2", "opt_yellow2", "ivory2", "umbra_violet", "blue2"]
+    for k in range(11):
+        cx = -78 + k * 13
+        u, v = turn(b, cx, 38, 0.35)
+        b.slab((np.abs(u) < 4 + (v + 12) * 0.12) & (np.abs(v) < 12), 26, 31 + k % 3 * 2, skins[k % 8], rim="bare_metal")
+    for k in range(26):
+        cx, cy = r.uniform(-205, 175), r.uniform(68, 82)
+        b.slab(b.rect(cx, cx + r.integers(8, 15), cy, cy + r.integers(6, 10)), 44, 46 + r.integers(1, 9), skins[int(r.integers(8))], rim="gunmetal")
+    # four paint bays, each with a fresh coat drying
+    for k, (c, e) in enumerate((("war_red", "neon_red"), ("teal", "neon_cyan"), ("opt_yellow", "neon_amber"), ("umbra_violet", "neon_violet"))):
+        cx = 84 + k * 38
+        q = b.rect(cx - 17, cx + 17, 22, 56)
+        b.slab(q, 26, 46, "steel2", rim="hazard_k")
+        b.g[b.rect(cx - 14, cx + 14, 19, 52), 27:] = 0
+        b.top(b.rect(cx - 14, cx + 14, 19, 52), "hdeck3")
+        b.top(b.rect(cx - 14, cx + 14, 19, 52) & (smooth(r, x.shape, 9) > 0.55), c)
+        b.g[(np.abs(np.abs(x - cx) - 15) < 1) & (y > 22) & (y < 54), 46:48] = V.M[e]
+        u, v = turn(b, cx, 38, -np.pi / 2)
+        h = hull(u, v, 28, 17)
+        b.raise_to(h, 29, 38 - np.abs(v) * 0.5, c)
+        b.top(h & (np.abs(v) < 1), "stencil")
+    b.scatter(m & ((y > 92) | (y < -126) | (x < -236)), 5200, (6, 14), lambda px, py: 9, ["rusty", "opt_iron", "gunmetal", "steel2", "war_gun", "ochre2"], ["hazard_k", "steel", "war_red2"], "lamp_amber",
+              lambda px, py: r.uniform(0, 3.1), flat=3)
+    for cx, way, cy in ((84, -1, 16), (-22, -1, 16), (-124, -1, 16), (160, 1, -98)):
+        crane(b, cx, cy, 58, way, 82)
+    for p, q, z in (((-150, 60), (-150, -96), 60), ((236, 40), (222, -110), 40)):
+        b.girder(p, q, 6, z, z + 8, "ochre2", "lamp_white")
+    # the yard office: a stolen bridge tower set up over the crack
+    b.block(-196, 104, 54, 34, 40, 88, "war_gun", "war_red2")
+    b.block(-196, 104, 38, 22, 88, 100, "steel2", "war_red2")
+    b.g[(np.abs(x + 196) < 17) & (np.abs(y - 93) < 1.6), 91:97] = V.M["window"]
+    b.slab(b.disc(-210, 108, 1.6), 100, 124, "steel")
+    for px, py in ((-120, 150), (60, 160), (190, 104), (-300, 100), (-318, -60), (100, -160), (-120, -160)):
+        b.gun(px, py, 8, ("war_gun", "hazard_k", "war_red2", "neon_red"), 0.7 * np.sign(py))
+    b.ports([12, 17, 22, 30, 35, 40, 50, 56, 62, 68, 74, 80], ("rusty", "opt_iron", "steel2", "war_gun", "gunmetal", "ochre2"), "lamp_amber", "window_dim", every=4)
+    b.cliff_lights(("rock1", "rock2", "rock3", "rock4"), "window", 14, 60, 0.42)
+    b.grime("rust_streak", "bare_metal", 0.9)
+    b.grime("grime", "soot", 0.7)
+    ominous(b, "split")
+    b.prune()
+    b.write("vx_den_split", (250, 132, dy, 44, 9))
+    return b
+
 
 def main():
-    for f in sys.argv[1:] or ["kitchens"]:
+    for f in sys.argv[1:] or ["kitchens", "split"]:
         den = globals()[f]()
         for k in range(den.g.shape[0] // 120):       # export() wants something in every piece
             if not den.g[k * 120:(k + 1) * 120].any():

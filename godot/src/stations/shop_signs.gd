@@ -64,7 +64,7 @@ func _covers(s: Dictionary) -> Array:
 		if room.zone_open(z) and room.zone_floor(z) == int(s.fl):
 			var r: Rect2 = room.shop_rect(z)
 			var up: float = (float(s.z) - room.shop_z(z) + HIGH) * VIEW + LEAN
-			if r.end.y <= p.y + 1.0 and r.intersects(Rect2(p.x - HALF, p.y - up, HALF * 2.0, up)):
+			if up > 0.0 and r.end.y <= p.y + 1.0 and r.intersects(Rect2(p.x - HALF, p.y - up, HALF * 2.0, up)):
 				out.append(r.grow(6.0))
 	return out
 

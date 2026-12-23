@@ -8932,6 +8932,13 @@
    "hint": "Find Slake's Kitchens."
   },
   {
+   "key": "den_split",
+   "cat": "places",
+   "title": "Splitrock",
+   "text": "An asteroid cracked in two off Ironwake. The crack is a dock with no lights on the outside, and ships go into it that never come out. Ada Cutler and the Shears cut them up on the floor and sell the pieces by the shelf.",
+   "hint": "Find Splitrock."
+  },
+  {
    "key": "sys_eidolon",
    "cat": "places",
    "title": "Eidolon Rift",
@@ -13741,6 +13748,16 @@
     "burnrush"
    ],
    "line": "Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."
+  },
+  "tallow": {
+   "name": "Sim Tallow",
+   "system": "ironwake",
+   "org": "shears",
+   "goods": [
+    "cindrite",
+    "starsalt"
+   ],
+   "line": "Weighs ore for the Clans by day and other people's ships by night. Never asks whose."
   }
  },
  "TRUST_MAX": 4,
@@ -14118,6 +14135,34 @@
      "Its fixers offer runs a tier harder"
     ]
    ]
+  },
+  "shears": {
+   "name": "Shears",
+   "kind": "syndicate",
+   "faction": "",
+   "docks": [],
+   "reach": [
+    "ironwake",
+    "foundry"
+   ],
+   "line": "Ship thieves. A hull goes into their rock whole and comes out as parts nobody can trace.",
+   "trade": [
+    "fence"
+   ],
+   "earns": [
+    "run",
+    "fence"
+   ],
+   "minds": [
+    "betrayal"
+   ],
+   "access": [
+    [
+     3,
+     "inner_circle",
+     "Its fixers offer runs a tier harder"
+    ]
+   ]
   }
  },
  "PEOPLE": {
@@ -14278,6 +14323,14 @@
    "title": "Mother of the Cinder Hand",
    "line": "Cooks for half the Clans and sells the rest, out of three dead freighters nobody will admit to having seen."
   },
+  "cutler": {
+   "name": "Ada Cutler",
+   "role": "boss",
+   "side": "shears",
+   "home": "ironwake",
+   "title": "Foreman of the Shears",
+   "line": "Built ships for thirty years until the yard threw her out. Now she takes them apart, and she is faster at it."
+  },
   "crowe": {
    "name": "Vesna Crowe",
    "role": "dealer",
@@ -14331,6 +14384,15 @@
    "title": "Fixer",
    "contact": "listener",
    "line": "Hears every ship that crosses the Gulf. Buys Vharr glass and sells it west."
+  },
+  "tallow": {
+   "name": "Sim Tallow",
+   "role": "dealer",
+   "side": "shears",
+   "home": "ironwake",
+   "title": "Fixer",
+   "contact": "tallow",
+   "line": "Weighs ore for the Clans by day and other people's ships by night. Never asks whose."
   },
   "ash": {
    "name": "Corvin Ash",
