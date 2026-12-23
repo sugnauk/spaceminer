@@ -5,8 +5,8 @@ of them fits any gun, in the hands, on the back, on a wall and in a shop.
 
     python3 art/voxel/pipeline/gun_mods.py            rewrites gun_mods.json
 
-The two "orange" materials are the house colours: they turn into the livery of
-the gun it is fitted to (LIVERY).
+The two "orange" materials and the ivory are stand-ins: they turn into the
+colours of the gun it is fitted to (livery()), so nothing clashes with it.
 """
 import json
 import os
@@ -22,7 +22,7 @@ import guns as G  # noqa: E402
 import voxlib as V  # noqa: E402
 
 M = V.M
-A, A2 = "orange", "orange2"
+A, A2, BONE = "orange", "orange2", "ivory"
 INK = {"A": (A, 5), "a": (A, 3), "B": (A2, 5), "b": (A2, 3), "O": (A, 7), "P": (A2, 7), "f": ("gunmetal2", 5), "F": ("gunmetal2", 7), "h": ("gunmetal", 3),
        "H": ("gunmetal", 5), "J": ("gunmetal", 7), "s": ("steel", 3), "S": ("steel", 5), "T": ("steel2", 7), "t": ("steel2", 5), "u": ("steel2", 3),
        "k": ("dark", 3), "K": ("dark", 5), "i": ("ivory", 3), "I": ("ivory", 7), "v": ("ivory2", 5), "w": ("bare_metal", 1)}
@@ -31,6 +31,28 @@ INK = {"A": (A, 5), "a": (A, 3), "B": (A2, 5), "b": (A2, 3), "O": (A, 7), "P": (
 def art(rows, at, **ink):
     """at: the cell (x, z from the bottom) that sits on the gun's mount."""
     s = G.draw(rows, "", (0, 0), 0, **dict(INK, **ink))
+    s.at = at
+    return s
+
+
+def turned(s, x0, z, rings, y=0):
+    """Something round, as if turned on a lathe: a disc a cell, along x from
+    x0, about the line through (y, z). rings: (cells, radius, material), and
+    a (radius, material) after it for what fills the middle (a bore, a lens);
+    material None hollows it out."""
+    yy, zz = np.mgrid[0:s.g.shape[1], 0:s.g.shape[2]]
+    far = (yy - G.GC - y) ** 2 + (zz - z) ** 2
+    for n, r, mat, *core in rings:
+        for x in range(x0, x0 + n):
+            s.g[x][far <= (r + 0.5) ** 2] = M[mat]
+            for cr, cm in core:
+                s.g[x][far <= (cr + 0.5) ** 2] = M[cm] if cm else 0
+        x0 += n
+    return s
+
+
+def blank(length, height, at):
+    s = G.Gun(length, height)
     s.at = at
     return s
 
@@ -56,32 +78,24 @@ KKKKKKKK
 
 
 def hunter():
-    """Hunter scope: short and fat, a tall dial, shell loops on the side."""
-    return art("""
-.....hh.....
-....KAAK....
-ffHHHHHHHAAF
-qfHkHHHkHAAx
-ffHHHHHHHAAF
-...hh..hh...
-...kk..kk...
-""", (5, 0), x=("gunmetal2", 7, "neon_cyan", 3), q=("gunmetal2", 5, "glass", 3))
+    """Hunter scope: short, fat and round, a tall dial, two rings to hold it."""
+    s = blank(13, 10, (5, 0))
+    for x in (3, 7):
+        s.box(x, x + 2, 0, 3, 3, "dark")
+    turned(s, 0, 5, [(1, 3, "gunmetal2", (2, "glass")), (2, 3, "gunmetal2"), (1, 2, "gunmetal"), (1, 3, "dark"), (2, 2, "gunmetal"), (1, 3, "dark"),
+                     (1, 2, "gunmetal"), (2, 3, A), (1, 3, "gunmetal2"), (1, 3, "gunmetal2", (1, "neon_cyan"))])
+    return s.box(5, 7, 7, 9, 3, A).box(5, 7, 9, 10, 1, "gunmetal")
 
 
 def farglass():
-    """Farglass: a scope as long as a forearm, two banded bells and three
-    dials, the front lens hooded."""
-    s = art("""
-........ss..........
-ff.....hAAh.....FFFF
-fffAhhhhHHhhhhAFFFFF
-qfqAhkhhHHhhkhAFFFFx
-fffAhhhhHHhhhhAFFFF.
-ff...h.hAAh.h...FF..
-.....hh....hh.......
-.....kk....kk.......
-""", (9, 0), x=("gunmetal2", 7, "neon_cyan2", 5), q=("gunmetal2", 5, "neon_cyan2", 3))
-    s.box(8, 10, 3, 5, 9, "steel")                            # the side dials
+    """Farglass: a scope as long as a forearm, a slim round tube between two
+    bells, three dials."""
+    s = blank(20, 11, (9, 0))
+    for x in (5, 11):
+        s.box(x, x + 2, 0, 4, 3, "dark")
+    turned(s, 0, 6, [(1, 3, "gunmetal2", (2, "neon_cyan2")), (2, 3, "gunmetal2"), (1, 2, A), (1, 2, "gunmetal"), (2, 2, "dark"), (1, 2, "gunmetal"), (2, 2, A),
+                     (1, 2, "gunmetal"), (2, 2, "dark"), (1, 2, A), (1, 3, "gunmetal2"), (4, 4, "gunmetal2"), (1, 4, "gunmetal2", (3, "neon_cyan2"))])
+    s.box(8, 10, 5, 8, 7, "steel").box(8, 10, 8, 10, 3, "steel")   # the dials
     return s
 
 
@@ -96,7 +110,7 @@ def owl():
 .JaaJaaJJ.
 ..JJJJJJ..
 ..kk..kk..
-""", (5, 0), a=(A2, 9), x=("neon_amber", 9), i=("ivory", 3))
+""", (5, 0), a=(A2, 9), x=("neon_amber", 9), i=(BONE, 3))
     s.box(0, 10, 6, 8, 3, None)                               # the ears stand apart
     for y in (2, -2):
         s.box(8, 10, 3, 6, 3, A2, y).box(9, 11, 4, 5, 1, "neon_amber", y)
@@ -108,58 +122,31 @@ def owl():
 
 
 def hush():
-    """Hush silencer: a long ribbed can with the maker's band round it."""
-    return art("""
-.fffffffffff.
-fFFfFfFfAAFFf
-uFFfFfFfAAFFk
-fFFfFfFfAAFFf
-.fffffffffff.
-""", (0, 2), k=("gunmetal2", 5, "dark", 3))
+    """Hush silencer: a long round can, vented, with the maker's band."""
+    s = blank(14, 7, (0, 3))
+    return turned(s, 0, 3, [(1, 2, "steel2"), (3, 3, "gunmetal2"), (1, 3, "dark"), (1, 3, "gunmetal2"), (1, 3, "dark"), (1, 3, "gunmetal2"), (2, 3, A),
+                            (3, 3, "gunmetal2"), (1, 2, "gunmetal2", (1, "dark"))])
 
 
 def longbarrel():
-    """Long barrel: a fluted sleeve and a bright new length of steel."""
-    return art("""
-............h..
-.AA........hh..
-AAAsSsSsSsSsHH.
-BBBSSSSSSSSSHHk
-AAAsSsSsSsSsHH.
-.AA.........h..
-""", (0, 2), k=("gunmetal", 3, "dark", 1))
+    """Long barrel: a collar and a bright new length of round steel, ringed,
+    with a crown at the end."""
+    s = blank(15, 7, (0, 3))
+    turned(s, 0, 3, [(3, 3, A), (1, 2, A2)] + [(1, 2, "steel2"), (1, 2, "steel")] * 3 + [(2, 2, "steel2"), (2, 3, "gunmetal"), (1, 2, "gunmetal", (1, "dark"))])
+    return s.box(12, 14, 6, 8, 1, "gunmetal")
 
 
 def howler():
-    """Howler brake: an iron skull that screams the gas out sideways, so the
-    gun stays down."""
-    s = art("""
-.IIIII...
-IIIIIII..
-IIKKIII..
-uIKKIIKi.
-IIIIIIKi.
-.vIvIv...
-.i.i.i...
-""", (0, 3), K=("dark", 9), i=("ivory", 5))
-    s.box(6, 9, 2, 5, 3, "gunmetal2").box(7, 9, 3, 4, 1, "dark")
-    s.box(0, 1, 1, 6, 7, A)
-    return s
+    """Howler brake: a round pale muzzle, slotted all round, that screams the
+    gas out sideways, so the gun stays down."""
+    s = blank(10, 7, (0, 3))
+    return turned(s, 0, 3, [(1, 3, A), (1, 3, BONE), (1, 2, "dark"), (2, 3, BONE), (1, 2, "dark"), (2, 3, BONE), (1, 3, A), (1, 2, "gunmetal2", (1, "dark"))])
 
 
 def bell():
-    """Bell mouth: a flared horn, wide as a fist."""
-    return art("""
-.......OO
-.....SOOO
-...sSSTTk
-AAuSSTTkk
-AAuSSTTkk
-AAuSSTTkk
-...sSSTTk
-.....SOOO
-.......OO
-""", (0, 4), k=("steel2", 9, "dark", 7), O=(A, 9), T=("steel2", 7))
+    """Bell mouth: a round flared horn, wide as a fist and hollow."""
+    s = blank(9, 11, (0, 5))
+    return turned(s, 0, 5, [(2, 2, A), (1, 2, "steel2"), (2, 3, "steel2"), (2, 4, "steel2"), (1, 5, A), (1, 5, A, (4, "dark"))])
 
 
 # ------------------------------------------------------------- under the barrel
@@ -167,16 +154,14 @@ AAuSSTTkk
 
 
 def post():
-    """Post grip: a wrapped wooden handle with a bone cap."""
-    return art("""
-.KKKK.
-..WW..
-..aa..
-..WW..
-..aa..
-..WW..
-..II..
-""", (2, 6), W=("wood_warm2", 3), I=("ivory", 5))
+    """Post grip: a round ribbed handle with the maker's band."""
+    s = blank(5, 8, (2, 7))
+    s.box(0, 5, 7, 8, 5, "dark")
+    xx, yy = np.mgrid[0:s.g.shape[0], 0:s.g.shape[1]]
+    pole = ((xx - 2) / 2) ** 2 + ((yy - G.GC) / 1.4) ** 2 <= 1.1    # an oval, narrow across
+    for z, mat in enumerate((BONE, "gunmetal2", A, "gunmetal2", "dark", "gunmetal2", "gunmetal2")):
+        s.g[:, :, z][pole] = M[mat]
+    return s
 
 
 def claw():
@@ -189,7 +174,7 @@ KKKKKKKK
 .HAAH...
 .ii.....
 .i......
-""", (4, 6), i=("ivory", 3))
+""", (4, 6), i=(BONE, 3))
 
 
 def bipod():
@@ -210,15 +195,11 @@ KKKKK
 
 
 def lamp():
-    """Lamp and laser: a stubby torch with a red eye beside it."""
-    s = art("""
-.KKKKKK..
-fHHHHAAF.
-fHkHHAAFx
-fHHHHAAF.
-""", (3, 3), x=("lamp_white", 3))
-    s.box(5, 9, 0, 1, 1, "gunmetal2").box(9, 10, 0, 1, 1, "neon_red")
-    return s
+    """Lamp and laser: a stubby round torch with a red eye beneath it."""
+    s = blank(10, 8, (4, 7))
+    s.box(1, 7, 6, 8, 3, "dark")
+    turned(s, 0, 4, [(1, 2, "gunmetal2"), (2, 2, "gunmetal"), (1, 2, "dark"), (2, 2, "gunmetal"), (1, 2, A), (1, 3, A), (1, 3, "gunmetal2"), (1, 3, "gunmetal2", (1, "lamp_white"))])
+    return s.box(4, 8, 0, 2, 1, "gunmetal2").box(8, 9, 0, 1, 1, "neon_red")
 
 
 MODS = {"spark": ("sight", spark), "hunter": ("sight", hunter), "farglass": ("sight", farglass), "owl": ("sight", owl),
@@ -303,6 +284,20 @@ OF = {"kessler": "pistol revolver smg gravedigger rifle", "atlas": "oathkeeper r
       "optimus": "machpistol arcwelder piledriver launcher sapper", "helix": "volt echo frostline prism coilstorm arc9 clearday",
       "corvane": "magistrate verdict gavel nightjar dmr caromel", "relic": "energy reliquary"}
 HOUSE = {k: h for h, ks in OF.items() for k in ks.split()}
+# guns that don't wear their house's colours: (light, dark) off the gun itself
+OWN = {"rifle": ("atlas_green", "atlas_green2"), "revolver": ("brass", "copper"), "gravedigger": ("wood_warm2", "wood_warm"), "shotgun": ("rusty", "brass"),
+       "stubhorn": ("rust2", "rusty"), "rivetdog": ("rust2", "rusty"), "flywheel": ("rust2", "rusty"), "turncoat": ("rust2", "rusty"),
+       "caromel": ("copper", "corv_gold"), "highroller": ("gold", "teal2"), "jadefang": ("teal", "teal2"), "lastrites": ("gold2", "umbra_black"),
+       "hushmoney": ("gold2", "umbra_black"), "longodds": ("gold", "umbra_black"), "clearday": ("helix_white", "helix_white2"), "reliquary": ("corv_gold", "umbra_violet")}
+PALE = ("ivory", "atlas_cream", "ivory2", "helix_white")
+
+
+def livery(key):
+    """What A, A2 and BONE turn into on this gun. Bone is the pale trim it has
+    already; a gun without any gets steel."""
+    g = G.GUNS[key]().g
+    pale = max(PALE, key=lambda c: int((g == M[c]).sum()))
+    return [M[c] for c in OWN.get(key, LIVERY[HOUSE[key]])] + [M[pale] if (g == M[pale]).sum() > 8 else M["steel"]]
 
 
 def cells(mod):
@@ -316,7 +311,7 @@ def fitted(key, mods):
     pictures); the grid is PAD cells bigger all round."""
     s = G.GUNS[key]()
     g = np.pad(s.g, ((PAD, PAD), (0, 0), (PAD, PAD)))
-    light, dark = (M[c] for c in LIVERY[HOUSE[key]])
+    own = dict(zip((M[A], M[A2], M[BONE]), livery(key)))
     for m in mods:
         slot = MODS[m][0]
         x, z, *off = MOUNTS[key][slot]
@@ -330,7 +325,7 @@ def fitted(key, mods):
         if slot == "under":
             z -= 1
         for a, b, c, mat in cells(m):
-            g[x + a + PAD, b + G.GC, z + c + PAD] = {M[A]: light, M[A2]: dark}.get(mat, mat)
+            g[x + a + PAD, b + G.GC, z + c + PAD] = own.get(mat, mat)
     return g
 
 
@@ -367,9 +362,9 @@ def poses(key):
 
 def main():
     mods = {k: {"slot": slot, "long": max(c[0] for c in cells(k)) + 1, "cells": [v for c in cells(k) for v in c]} for k, (slot, _) in MODS.items()}
-    guns = {k: {"size": [G.GUNS[k]().L, G.GUNS[k]().H], "livery": [M[c] for c in LIVERY[HOUSE[k]]],
+    guns = {k: {"size": [G.GUNS[k]().L, G.GUNS[k]().H], "livery": livery(k),
                 "mounts": {s: [v[0], v[1], [list(b) for b in v[2:]]] for s, v in m.items()}, "poses": poses(k)} for k, m in MOUNTS.items()}
-    out = {"mid": G.GC, "thick": G.GW, "house": [M[A], M[A2]], "skip": G.MASK, "mods": mods, "guns": guns}
+    out = {"mid": G.GC, "thick": G.GW, "house": [M[A], M[A2], M[BONE]], "skip": G.MASK, "mods": mods, "guns": guns}
     path = os.path.join(V.OUT, "gun_mods.json")
     with open(path, "w") as f:
         json.dump(out, f, separators=(",", ":"), sort_keys=True)
