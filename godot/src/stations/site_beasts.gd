@@ -85,9 +85,10 @@ func _den(e: Array, n: int):
 	if rooms.is_empty():
 		return
 	var i: int = rooms[rng.randi() % mini(2, rooms.size())]
-	var at := _in_room(i, 20.0)
-	if at == Vector2.INF:
-		at = _in_room(i, float(SPEC[e[0]][6]))
+	var at := Vector2.INF
+	for r in [40.0, 32.0, 24.0, 14.0, 7.0]:        # as much open floor round the nest as the room has
+		if at == Vector2.INF:
+			at = _in_room(i, r)
 	if at == Vector2.INF:
 		return
 	_clear(i, rooms)
