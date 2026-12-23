@@ -2280,7 +2280,7 @@ func draw_trophies(v):
 		if str(tp.kind) == "kills":
 			m = "vx_ship_hound"
 		elif str(tp.kind) == "giant":
-			m = "vx_gb_worm_jaw"
+			m = str(tp.get("model", "vx_gb_worm_jaw"))
 		elif str(tp.kind) == "contracts":
 			m = "vx_int_loot_crate_rare"
 		var s = v.sprite(m)

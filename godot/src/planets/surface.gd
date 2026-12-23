@@ -132,6 +132,7 @@ func setup(game, o := {}):
 	if giant_job():
 		gsite = site.duplicate()
 		gsite.kind = "den"
+		gsite.beast = str(contract.hunt.get("kind", ""))
 	map = Gen.generate(gsite)
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"

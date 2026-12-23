@@ -216,7 +216,7 @@ func _make(c: Vector2i) -> Dictionary:
 	mt.set_shader_parameter("base_h", Gen.BASE_H)
 	mt.set_shader_parameter("level_h", Gen.LEVEL_H)
 	mt.set_shader_parameter("tile_tx", 16)
-	if str(map.get("kind", "")) == "den":
+	if str(map.get("kind", "")) == "den" and str(map.get("beast", "")) != "hill":      # swept sand
 		var f := Rect2(map.field)
 		mt.set_shader_parameter("dune", Vector4(f.get_center().x, f.get_center().y, f.size.x * 0.5 + 1.0, f.size.y * 0.5 + 1.0) * 16.0)
 	mt.set_shader_parameter("res", float(RES))
