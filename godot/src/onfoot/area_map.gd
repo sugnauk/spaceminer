@@ -243,7 +243,7 @@ func _station(n: Node, k: String) -> Dictionary:
 	floors.append_array(c._up)
 	var label: String = str(o.get("label", ""))
 	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION", "deck": not den,
-		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "One deck, a street to every dock"}
+		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "Five areas joined by the tube" if not floors[-1].get("areas", []).is_empty() else "One deck, a street to every dock"}
 
 ## The plan of the station you're docked at (station_deck.gd chart()).
 func _chart(o: Dictionary, wi: int) -> Dictionary:

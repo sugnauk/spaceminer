@@ -131,6 +131,15 @@ func make_plan() -> Dictionary:
 	return {"floors": [{"id": "deck", "name": "CONCOURSE", "lv": 1, "crowd": 220, "sub": "Five areas on the tube", "grid": gr}],
 		"shops": shops, "lifts": _ways_out(gr), "outside": {}}
 
+func setup(game, o := {}):
+	var hall := bool(o.get("from_hall", false))
+	o.erase("from_hall")
+	super(game, o)
+	if hall:                          # out of the hall of big ships, through its gate
+		player.p = gate_point() + Vector2(0, 1.6 * T)
+		player.face = PI * 0.5
+		cam = player.p
+
 func floor_name(_f: int) -> String:
 	return str(AREAS[maxi(0, area_here())].long).to_upper() if player != null else "ARRIVALS HALL"
 

@@ -713,6 +713,32 @@ def build_arch(st):
     return m
 
 
+def build_loop():
+    """A piece of the tube as space sees it: white ribs over glass, lit inside."""
+    m = V.Model(20, 14, 9)
+    m.box(-10, -7, 0, 10, 7, 2, "ivory2")
+    m.box(-10, -6, 2, 10, 6, 3, "teal_glow_dim")
+    for y in (-1, 1):
+        m.box(-10, y * 6 - 1, 2, 10, y * 6 + 1, 5, "ivory")
+        m.box(-10, y * 6 - 0.5, 5, 10, y * 6 + 0.5, 6, "gold2")
+    for x in (-9, 0):
+        for y, z in ((-5, 5), (-3, 7), (0, 8), (3, 7), (5, 5)):
+            m.box(x, y - 2, z - 1, x + 2, y + 2, z, "ivory")
+    return m
+
+
+def build_train():
+    """One car of its trains, from space."""
+    m = V.Model(18, 7, 7)
+    m.box(-9, -3, 0, 9, 3, 5, "ivory")
+    m.box(-8, -2, 5, 8, 2, 6, "ivory2")
+    m.box(-8, -3, 2, 8, 3, 4, "gold2")
+    for x in range(-7, 8, 4):
+        m.box(x, -3, 2, x + 2, 3, 4, "lamp_amber")
+    m.box(-6, -1, 6, 6, 1, 7, "lamp_white")
+    return m
+
+
 def build_pane():
     m = V.Model(32, 4, 34)
     m.box(-16, -2, 0, 16, 2, 5, "ivory2")
@@ -1025,7 +1051,7 @@ for _st in STYLES:
     for _v in range(5):
         MODELS["vx_sm_roof%s%s" % ("_v%d" % (_v + 1) if _v else "", _x)] = lambda s=_st, v=_v: build_roof(s, v)
 for _n, _b in (("pit", build_pit), ("block", build_block), ("leg", build_leg), ("girder", build_girder), ("hoist", build_hoist),
-               ("scaffold", build_scaffold), ("rib", build_rib), ("pane", build_pane), ("pond", build_pond), ("dish", build_dish),
+               ("scaffold", build_scaffold), ("rib", build_rib), ("pane", build_pane), ("loop", build_loop), ("train", build_train), ("pond", build_pond), ("dish", build_dish),
                ("claw", build_claw), ("clamp", build_clamp)):
     MODELS["vx_sm_" + _n] = _b
 for _n, _b, _c in (("bed", build_bed, 4), ("lawn", build_lawn, 3), ("scrap", build_scrap, 2), ("vat", build_vat, 2), ("eggs", build_eggs, 2)):

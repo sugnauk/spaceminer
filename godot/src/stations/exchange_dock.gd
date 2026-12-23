@@ -1031,17 +1031,18 @@ func _draw_tube(v, c: Vector2, tint: Color, key: String):
 		var u := i * float(n) / m
 		var p: Vector2 = at.call(u)
 		if g.drawer.visible(p, 40.0):
-			v.put("vx_link_tube", p, ((at.call(u + 3.0) as Vector2) - (at.call(u - 3.0) as Vector2)).angle(), 0.8, tint, TRAM_LIFT, UNDER * 0.45 + p.y)
+			v.put("vx_sm_loop", p, ((at.call(u + 3.0) as Vector2) - (at.call(u - 3.0) as Vector2)).angle(), 1.0, tint, TUBE_LIFT, UNDER * 0.45 + 60.0 + p.y * 0.01)
 	for i in range(6):
 		var way := 1.0 if i % 2 == 0 else -1.0
 		for e in [-1.0, 0.0, 1.0]:
-			var u: float = way * g.time * 11.0 + i * n / 6.0 + e * 5.2
+			var u: float = way * g.time * 11.0 + i * n / 6.0 + e * 6.6
 			var p: Vector2 = at.call(u)
 			if g.drawer.visible(p, 40.0):
 				var a := ((at.call(u + 1.5) as Vector2) - (at.call(u - 1.5) as Vector2)).angle()
-				v.put("vx_link_tram", p + Vector2.from_angle(a).orthogonal() * way * 5.0, a, 0.9, tint, TRAM_LIFT + 26.0, UNDER * 0.45 + p.y + 60.0)
+				v.put("vx_sm_train", p + Vector2.from_angle(a).orthogonal() * way * 5.0, a, 1.0, tint, TUBE_LIFT + 9.0, UNDER * 0.45 + 90.0 + p.y * 0.01)
 
-const TUBE_SEG := 38.0         # a piece of the tube's length from space
+const TUBE_SEG := 27.0         # a piece of the tube's length from space, a little under its model's
+const TUBE_LIFT := 44.0
 
 ## Trams run between the tower and the docks, two to a line, and wait at
 ## each end.
