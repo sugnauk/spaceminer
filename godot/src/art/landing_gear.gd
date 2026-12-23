@@ -36,6 +36,11 @@ const ENGINE_MATS := [12, 13, 98, 99, 100, 108, 109, 110, 111, 112, 113]
 const STYLES := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
 	"tidewright": "tid", "halcyon": "hal", "security": "sec", "unregistered": "gaf"}
 const DEFAULT := "opt"
+## Designs that come down out of the belly instead of reaching out from the
+## flanks: how far inside the hull's edge the foot's middle stands (leg voxels).
+const UNDER := {"opt": 1.5, "war": 1.5, "hlx": 1.5, "atl": 1.5, "crv": 1.5, "tid": 1.5, "hal": 1.5, "sec": 1.5, "gaf": 1.5}
+const BELLY := [1.0, 4.0, 7.0, 10.0, 13.0]       # where the hull must cover one: in from its edge,
+const BELLY_ALONG := [-11.0, -5.5, 0.0, 5.5, 11.0]      # and along it (leg voxels)
 const HEAVY := ["L", "XL", "X"]  # size classes on six legs
 const SPANS := [Vector2(0.12, 0.27), Vector2(-0.34, -0.16)]      # bow and stern pairs, shares of the length
 const SPANS_HEAVY := [Vector2(0.14, 0.27), Vector2(-0.07, 0.03), Vector2(-0.36, -0.24)]     # and a pair amidships
@@ -77,7 +82,7 @@ static func spec(v, model: String) -> Dictionary:
 	if legs.is_empty():
 		for span in SPANS_HEAVY if made.heavy else SPANS:
 			for side: float in [-1.0, 1.0]:
-				legs.append(_flank(img, s, u, span, side, sz))
+				legs.append(_belly(img, s, u, span, side, sz, LEG_FINE * k) if UNDER.has(made.style) else _flank(img, s, u, span, side, sz))
 	var out := {"legs": legs, "engines": _bells(img, s, u, sz), "k": k, "style": made.style}
 	specs[model] = out
 	return out
@@ -112,6 +117,37 @@ static func _flank(img: Image, s: Dictionary, u: float, span: Vector2, side: flo
 					break
 			if found:
 				break
+	return best
+
+## The outermost edge of the hull along a stretch of its length with enough
+## of it above to hide the inner half of a belly foot (lf: a leg voxel in
+## world units), so none hangs off a gun barrel or an aerial. Read from the
+## plan of the hull, the atlas's first tile.
+static func _belly(img: Image, s: Dictionary, u: float, span: Vector2, side: float, sz: Vector2, lf: float) -> Array:
+	var w := int(s.w)
+	var h := int(s.h)
+	if img == null or img.is_empty():
+		return [sz.x * (span.x + span.y) * 0.5, side * sz.y * 0.36, 9.0]
+	var best := []
+	var most := 0
+	var reach := -1.0
+	var step := maxi(1, int(2.0 / u))
+	for x in range(int(w * (0.5 + span.x)), int(w * (0.5 + span.y)), step):
+		for j in range(0, int(h * 0.44), 2):
+			var r := (h * 0.5 - j) * u
+			if most == BELLY.size() * BELLY_ALONG.size() and r <= reach:
+				break            # already as good, further out
+			var n := 0
+			for i: float in BELLY:
+				for a: float in BELLY_ALONG:
+					var px := x + int(a * lf / u)
+					var py := j + int(i * lf / u)
+					if px >= 0 and px < w and py < h and img.get_pixel(px, h - 1 - py if side > 0.0 else py).a > 0.5:
+						n += 1
+			if n > most or n == most and r > reach:
+				most = n
+				reach = r
+				best = [(x + 0.5 - w * 0.5) * u, side * r, 9.0]
 	return best
 
 ## The engine bells: the "engine" anchors, with the height and size of the
@@ -156,6 +192,14 @@ static func stand(v, model: String, pos: Vector2, ang: float, sc: float, clear :
 	var sp := spec(v, model)
 	var u: float = LEG_FINE * sc * float(sp.k)
 	var out: Array = []
+	if UNDER.has(sp.style):
+		for l in sp.legs:
+			var way := Vector2(0.0, signf(float(l[1]))).rotated(ang)
+			var hip: Vector2 = pos + (Vector2(l[0], l[1]) * sc).rotated(ang)
+			var foot: Vector2 = hip - way * float(UNDER[sp.style]) * u
+			if not (clear.has_area() and clear.grow(9.0 * u).has_point(foot)):
+				out.append([foot, way.angle(), foot, hip])
+		return out
 	for l in sp.legs:
 		var side := signf(float(l[1]))
 		var end := signf(float(l[0])) if absf(float(l[0])) > v.size_of(model).x * 0.1 else 0.0     # a middle leg points straight out
@@ -189,13 +233,16 @@ static func draw(v, model: String, pos: Vector2, ang: float, sc: float, k: float
 		load = float(n) / (LOADED - DOWN)
 	var lift := base + maxf(0.0, up - s * (1.0 - load))
 	for l in stand(v, model, pos, ang, sc, clear):
+		if UNDER.has(sp.style):
+			v.put(leg % f, l[0], float(l[1]), sc_l, tint, lift, order - 0.5)
+			continue
 		var out := Vector2.from_angle(float(l[1]))
 		v.put(leg % f, l[0], float(l[1]), sc_l, tint, lift, order + (0.4 if out.y > 0.5 else -0.4))
 
 ## The deck clamps on the feet: k 0 open (flush in the deck) .. 1 shut.
 static func clamps(v, model: String, pos: Vector2, ang: float, sc: float, k: float, base: float, order: float, tint := Color(0, 0, 0, 1), clear := Rect2()):
-	if not v.has_sprite("vx_gear_clamp_0"):
-		return
+	if UNDER.has(spec(v, model).style) or not v.has_sprite("vx_gear_clamp_0"):
+		return                   # belly gear holds on by itself
 	var cs: float = sc * float(spec(v, model).k)
 	var f := clampi(int(round(k * (CLAMP_F - 1))), 0, CLAMP_F - 1)
 	for l in stand(v, model, pos, ang, sc, clear):
