@@ -11,6 +11,7 @@ const SpaceSprites = preload("res://src/galaxy/space_sprites.gd")
 static var rock_tex: Array = []
 const ROCK_PX := 48               # sprite resolution; drawn at 10 to 22 world px
 const PlanetHD = preload("res://src/galaxy/planet_hd.gd")
+const GroundPlaces = preload("res://src/planets/ground_places.gd")
 const RING_SHADER := preload("res://shaders/ring.gdshader")
 const PX := 2.0
 const BODY := 0.88          # planet radius / planet quad half-size
@@ -32,6 +33,7 @@ var debris_tint: Array = []    # per tex index: mineral tint and drawn size
 var debris_tex: Array = []
 var planet_i := -1
 var hd                      # PlanetHD: the HD look (baked atlases, smooth light)
+var places                  # GroundPlaces: cities, bases and camps on the globe
 var radius := 460.0
 
 func _init(game):
@@ -40,6 +42,7 @@ func _init(game):
 	hd = PlanetHD.new()
 	hd.name = "PlanetHD"
 	add_child(hd)
+	places = GroundPlaces.new(game)
 	planet_rect = ColorRect.new()
 	planet_rect.material = hd.material
 	planet_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -143,6 +146,7 @@ func step():
 	pm.set_shader_parameter("lights", clampf((dev - 0.05) * 1.25, 0.0, 1.0))
 	ring_rect.material.set_shader_parameter("clear", 0.0)
 	pm.set_shader_parameter("clear", dev)
+	places.step()
 	orbit.queue_redraw()
 	debris.queue_redraw()
 
