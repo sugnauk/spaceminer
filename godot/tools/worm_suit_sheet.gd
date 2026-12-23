@@ -1,4 +1,8 @@
 extends SceneTree
+## Dev tool: one armour set, large. Run under xvfb-run:
+##   godot --path godot -s res://tools/worm_suit_sheet.gd -- out.png greatworm look,bare,load 16
+## Rows: look (helmet on, five sides), bare (helmet off), load (guns, packs).
+
 const Voxel = preload("res://src/art/voxel.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 # [turn, helmet, pack, guns, pose]
