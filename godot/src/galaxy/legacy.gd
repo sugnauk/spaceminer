@@ -155,6 +155,8 @@ const STORY_TALK := {
 	"hunt_kept": [["Holt asked for the recorder and got told no.", "By a freelancer? To her face?"]],
 	"clans_pledged": [["The moot pledged its guns. First time in years!", "That's who talked them round."]],
 	"clans_wait": [["The moot's sitting this one out.", "Can't blame them. Did you hear the pitch?"]],
+	"worm_led": [["They fed a whole Vharr pack to a worm on Pithead.", "You sing to it, I heard. That's all it wants."]],
+	"worm_slain": [["The miners on Pithead can walk the sand again.", "Killed the Undersong on foot, that one there."]],
 	"hunt_guest": [["Walked into the Hollow Brood by the front door. As a guest!", "And walked out again?"]],
 	"hunt_force": [["Told the Swarm's commander where to put the invitation.", "I'd have paid to hear that."]],
 	"crown_warned": [["Both fleets are moving to Crossroads. Someone tipped them off.", "Someone. Right there. Don't stare."]],

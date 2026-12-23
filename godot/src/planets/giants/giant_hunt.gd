@@ -65,6 +65,7 @@ var wall: Array = []             # [place, model, size]
 var falls: Array = []            # rocks off the cliff: {p, a, k}
 var work := {}                   # {ref, t, need}: what you are reading or setting
 var bars_t := 0.0
+var stores := "the old hunter's"  # whose ammunition stands at the camp
 
 func _init(scene, at: Node):
 	sc = scene
@@ -81,7 +82,7 @@ func _init(scene, at: Node):
 	floor_z = sc.site_lift(lair)
 	if not icy:
 		bed = SandBed.new(self, at, sc.look, sc.map.land.get("pal", {}), plain)
-	beast = BEASTS[str(terms.kind)].new(self)
+	beast = _make_beast()
 	if bool(terms.get("gone", false)):
 		phase = "gone"
 	elif bool(terms.get("done", false)):
@@ -89,6 +90,9 @@ func _init(scene, at: Node):
 	elif (terms.get("read", []) as Array).size() >= signs.size():
 		phase = "bait"
 	sc.objective.p = _next()
+
+func _make_beast():
+	return BEASTS[str(terms.kind)].new(self)
 
 func _at(x: float, y: float, off := 0.0) -> Vector2:
 	return field.position + field.size * Vector2(x, y) + Vector2(rng.randf_range(-off, off), rng.randf_range(-off, off) * 0.5)
@@ -335,7 +339,7 @@ func step(dt: float):
 	for x in trees:
 		if float(x.fell) >= 0.0:
 			x.fell = minf(1.0, float(x.fell) + dt / 0.7)
-	cam_k = move_toward(cam_k, 1.0 if awake() or (phase == "dead" and t < 6.0) else 0.0, dt * 0.45)
+	cam_k = move_toward(cam_k, _wide(), dt * 0.45)
 	_work(dt)
 	match phase:
 		"signs":
@@ -351,6 +355,10 @@ func step(dt: float):
 	if pit.d > 1.0 and float(pit.pull) > 0.0:
 		_drag(dt)
 	sc.objective.p = _next()
+
+## How far back the camera stands, 0..1.
+func _wide() -> float:
+	return 1.0 if awake() or (phase == "dead" and t < 6.0) else 0.0
 
 func _beast(dt: float, off: bool):
 	if bed != null:
@@ -476,7 +484,7 @@ func near() -> bool:
 	var key: String = g.controls.prompt("interact")
 	if not work.is_empty():
 		sc.near = {"kind": "giant", "ref": work.ref, "at": work.ref.p}
-		sc.prompt = "%s... %d%%" % ["Reading" if signs.has(work.ref) else "Setting the bait", int(100.0 * work.t / work.need)]
+		sc.prompt = "%s... %d%%" % [str(work.ref.get("doing", "Reading" if signs.has(work.ref) else "Setting the bait")), int(100.0 * work.t / work.need)]
 		return true
 	if phase == "signs":
 		for s in signs:
@@ -492,7 +500,7 @@ func near() -> bool:
 				return true
 	if p.distance_to(camp) < NEAR and not refilled and phase != "gone":
 		sc.near = {"kind": "giant", "camp": true, "at": camp}
-		sc.prompt = key + " Take the old hunter's ammunition and medpens"
+		sc.prompt = "%s Take %s ammunition and medpens" % [key, stores]
 		return true
 	if phase == "dead" and not beast.loot_at().is_empty():
 		var l: Dictionary = beast.loot_at()
@@ -500,6 +508,15 @@ func near() -> bool:
 			sc.near = {"kind": "giant", "loot": true, "at": l.p}
 			sc.prompt = key + " Take your parts from %s" % str(terms.name)
 			return true
+	return false
+
+## The same once nothing else is in reach.
+func near_last() -> bool:
+	return false
+
+## A scene round the hunt can have people of its own in it: true when it moves
+## this one now.
+func drives(_e: Dictionary, _dt: float) -> bool:
 	return false
 
 func use(n: Dictionary):
@@ -525,7 +542,7 @@ func _refill():
 			"pens":
 				g.personal.st().medpens = maxi(int(g.personal.st().get("medpens", 0)), 2)
 	sound("collect", -2.0)
-	g.notify("The old hunter left full magazines, grenades and medpens", Color("#8fe07a"))
+	g.notify("Full magazines, grenades and medpens", Color("#8fe07a"))
 
 # ----------------------------------------------------------------- hitting
 

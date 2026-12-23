@@ -750,9 +750,9 @@ func pod_mounts() -> Array:
 	var out: Array = []
 	if s == null or not layer.has_sprite("vx_cargo_pod"):
 		return out
-	var mounts: Array = s.anchors.get("cargo", [])
+	var mounts: Array = fit.parts.ride(layer, hull_name(), "cargo", fit.parts.me)
 	for i in range(mini(pod_count(), mounts.size())):
-		out.append(Vector2(mounts[i][0], mounts[i][1]))
+		out.append(mounts[i])
 	return out
 
 func draw_cargo_pods(v):
@@ -1769,7 +1769,8 @@ func _draw_fx():
 	# ship nav lamps
 	if ship_shown():
 		var i2 := 0
-		for l in layer.anchor(hull_name(), "lights", g.S.player, float(g.S.facing)):
+		for lamp in fit.parts.ride(layer, hull_name(), "lights", fit.parts.me):
+			var l: Vector2 = g.S.player + (lamp as Vector2).rotated(float(g.S.facing))
 			var on := fmod(t + i2 * 0.45, 1.3) < 0.2
 			# battle damage: lamps flicker and drop out
 			var lk: float = g.damage.lamp_k(i2) if g.get("damage") != null else 1.0

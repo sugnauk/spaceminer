@@ -78,8 +78,30 @@ func _init(game):
 func store_default() -> Dictionary:
 	return {"chains": {}, "flags": {}, "allies": {}}
 
-func store_migrate(_s: Dictionary, _from_version: int):
-	pass
+## Version 14: The Hunt has a new fourth mission (the desert relay). Whoever is
+## past the old fourth, or in the middle of it, stays where they were.
+func store_migrate(s: Dictionary, from_version: int):
+	var r = s.story.get("chains", {}).get("the_hunt")
+	if from_version >= 14 or not r is Dictionary:
+		return
+	var at := int(r.get("step", 0))
+	var jobs: Dictionary = s.contracts if s.get("contracts") is Dictionary else {}
+	for list in ["offers", "active"]:
+		if not jobs.get(list) is Array:
+			continue
+		for o in jobs[list].duplicate():
+			if str(o.get("story", "")) != "the_hunt" or int(o.get("sstep", 0)) < 3:
+				continue
+			if list == "offers":
+				jobs[list].erase(o)          # posted again with its new number
+			else:
+				o.sstep = int(o.sstep) + 1
+				if at == 3:
+					r.step = 4
+	if at > 3:
+		r.step = at + 1
+	if int(r.get("ask", -1)) >= 3:
+		r.ask = int(r.ask) + 1
 
 func st() -> Dictionary:
 	var s: Dictionary = g.stores.section(self)
@@ -493,6 +515,12 @@ func settle(o: Dictionary, hurt: String) -> Dictionary:
 		if sd.has("moot"):
 			_moot(k, o, sd.moot, si)
 		speak(sd.get("done", []))
+		if sd.has("ways"):                     # how the scene ended (on_ground)
+			var w: Dictionary = sd.ways[str(o.way) if sd.ways.has(str(o.get("way", ""))) else sd.ways.keys()[0]]
+			outcome(k, w, si)
+			speak(w.done)
+			if not g.smoke:
+				g.notify("%s: %s" % [str(d.name), effect_text(w)], COL)
 		if sd.has("ask"):
 			if str(sd.ask.get("when", "")) == "alive" and not o.get("alive", false):
 				outcome(k, sd.ask.other, si)
@@ -882,6 +910,8 @@ func on_ground(m: Dictionary, done: bool):
 	if o.is_empty():
 		return
 	if done:
+		if m.get("hunt") is Dictionary and m.hunt.has("way"):
+			o.way = str(m.hunt.way)
 		g.economy.complete(o)
 	else:
 		g.economy.abandon(int(o.id))

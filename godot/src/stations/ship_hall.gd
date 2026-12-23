@@ -1069,6 +1069,7 @@ func build_tiles():
 		st["shot"] = Shot.new(b4, st.rect)
 		shots.append(st.shot)
 	cut = HullCut.new(vox, world)
+	cut.fold = 0.0
 
 var laid: Array = []            # {shot, polys: [[points, uvs]]}
 

@@ -62,7 +62,7 @@ const BaseLook := preload("res://src/stations/base_look.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
-const Thrusters := preload("res://src/art/thrusters.gd")
+const Parts := preload("res://src/art/ship_parts.gd")
 const BaseMenu := preload("res://src/stations/base_menu.gd")
 const Reach := preload("res://src/stations/base_reach.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
@@ -2140,8 +2140,8 @@ func draw_room(v):
 			var ord := float(bp.y) + up
 			if lk > 0.0 and int(b.hull) == int(g.S.hull_id) and up > IRIS_Z:
 				ord = 1.0e6 + 1.0        # out through the roof
-			v.put(str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord)
-			Thrusters.fit(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, tint(int(b.slot)), 4.0 + up, ord)
+			var wings := 1.0 - smoothstep(0.02, 0.3, lk) if int(b.hull) == int(g.S.hull_id) else 1.0      # folded in the bay, out as it lifts
+			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord, Parts.state(wings))
 			if hub and ship != null and (launch >= 0.0 or arrive >= 0.0) and int(b.hull) == int(g.S.hull_id):
 				draw_lift(v, b, bp, sc, up, ord)
 			else:
@@ -2164,7 +2164,7 @@ func draw_room(v):
 			var m2 := "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
 			var s2 = v.sprite(m2)
 			if s2 != null:
-				v.put(m2, pp, PI * 0.5 + sin(t * 0.25) * 0.5, minf(90.0 / (Voxel.dims(s2).x * V), 1.0), tint(PAINT_SLOT), 8.0 + depth.rise(pp), pp.y + 0.5)
+				Parts.put_hull(v, m2, pp, PI * 0.5 + sin(t * 0.25) * 0.5, minf(90.0 / (Voxel.dims(s2).x * V), 1.0), tint(PAINT_SLOT), 8.0 + depth.rise(pp), pp.y + 0.5, Parts.state())
 			v.add_light(pp, 30.0, 100.0, paint_col(), 0.7)
 	if bench != null and visible_at(bench.p, 90.0, 30.0):
 		bench.draw(v, t, depth.rise(bench.p), tint(bench.slot))

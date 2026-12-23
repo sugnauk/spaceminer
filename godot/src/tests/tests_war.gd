@@ -337,6 +337,11 @@ func _play(b: int, war: int):
 	_round("ship:rust", [b, b, b])
 	ok(not _on(o) and g.story.flag("clans_pledged" if b == 0 else "clans_wait"), "the moot %s" % ("pledges its guns" if b == 0 else "says wait"))
 	o = _next(4)
+	ok(str(o.kind) == "land" and preload("res://src/planets/giants/giants.gd").on(g.ground.active()), "a landing at the desert relay")
+	g.ground.active().hunt.way = "led" if b == 0 else "slain"
+	g.ground.complete("test")
+	ok(not _on(o) and g.story.flag("worm_led" if b == 0 else "worm_slain"), "the relay is silent")
+	o = _next(5)
 	ok(int(o.escorts) == (1 if b == 0 else 3), "%d hunters fly with their leader" % int(o.escorts))
 	_go(int(o.planet), (o.site as Vector2) + Vector2(3000, 0))
 	_step(0.2)
@@ -349,7 +354,7 @@ func _play(b: int, war: int):
 	_step(0.2)
 	ok(not _on(o), "the pack is broken")
 	_decide(b)
-	o = _next(5)
+	o = _next(6)
 	if b == 0:
 		ok(str(o.kind) == "talk" and g.story.guest("base:vharr"), "a guest walks in by the front door")
 		_round("base:vharr", [])
@@ -375,7 +380,7 @@ func test_hunt_guest():
 func test_decks_reach():
 	# everyone a story sends you to can be reached on foot
 	_open()
-	for x in [["ship:concord", 1, []], ["ship:rust", 2, []], ["base:vharr", 4, ["hunt_guest"]]]:
+	for x in [["ship:concord", 1, []], ["ship:rust", 2, []], ["base:vharr", 5, ["hunt_guest"]]]:
 		_open(x[2])
 		_at_step(x[1])
 		g.story.sync()
@@ -408,7 +413,7 @@ func test_war_choice():
 	g.S.credits = 90000.0
 	g.story.rec(HUNT).closed = true
 	g.story.rec(HUNT).opened = true
-	g.story.rec(HUNT).step = 5
+	g.story.rec(HUNT).step = 6
 	ok(g.war.truce() and g.war.foe() == "" and g.factions.standing("vharr") > -50.0, "and ends it")
 	ok(int(g.story.pending(HUNT).get("step", 0)) == -1, "the choice is open again")
 	_setup()
@@ -431,7 +436,7 @@ func test_story_music():
 		for i in range(st.stream_count):
 			ok(is_equal_approx(st.get_sync_stream(i).get_length(), st.get_length()), "%s: part %d is as long as the rest" % [k, i + 1])
 	ok(absf(sc.length("escape") - Raid.FUSE) < 0.1, "the escape music lasts as long as the charges burn")
-	for x in [["ship:concord", 1, [], "song"], ["ship:rust", 2, [], "moot"], ["base:vharr", 4, ["hunt_guest"], "brood"]]:
+	for x in [["ship:concord", 1, [], "song"], ["ship:rust", 2, [], "moot"], ["base:vharr", 5, ["hunt_guest"], "brood"]]:
 		_open(x[2])
 		_at_step(x[1])
 		g.story.sync()
@@ -451,9 +456,9 @@ func test_story_music():
 	ok(sc.read() == {"heat": 3.0, "foe": "concord"}, "the Concord's theme at full force on the shell run (%s)" % str(sc.read()))
 	g.S.worlds[int(o.planet)].warships = []
 	_open()
-	_at_step(3)
+	_at_step(4)
 	g.story.sync()
-	o = _next(4)
+	o = _next(5)
 	_go(int(o.planet), (o.site as Vector2) + Vector2(3000, 0))
 	_step(0.2)
 	var s: Dictionary = g.jobs.target_ship(o)
