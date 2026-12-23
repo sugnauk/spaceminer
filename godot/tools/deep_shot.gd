@@ -1,0 +1,153 @@
+extends SceneTree
+## Dev tool: the prison ship and the refinery (stations/prison_ship.gd,
+## refinery.gd), staged and saved as screenshots. Run under xvfb-run:
+##   godot --path godot --fixed-fps 20 -s res://tools/deep_shot.gd -- out_dir hulk|refinery sv seed spot [spot ...] [bench]
+## Spots:
+##   all        the whole map, small       space   the outside, from your ship
+##   0 .. 16    in that room               <use>   at the first use of that kind (cell, crank, lever, valve ...)
+##   alarm      the gates coming down      open    a wing with its cells open
+##   watch      in the watch post's light  dark    after the lights lever
+##   cool       a channel gone solid       steam   a room full of steam
+##   tank       a red tank going up        tip     the crucible pouring
+##   boss       by whoever is in charge
+## "bench" prints what a frame costs the game.
+const HOLD := 34
+var game: Node
+var out := "/tmp"
+var a: PackedStringArray
+var spots: Array = []
+var bench := false
+var frame := 0
+var at := -1
+var since := 0
+var sc = null
+var job := {}
+var us := 0.0
+var n := 0
+
+func _initialize():
+	a = OS.get_cmdline_user_args()
+	out = a[0]
+	for x in a.slice(4):
+		if x == "bench":
+			bench = true
+		else:
+			spots.append(x)
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func _process(_dt: float) -> bool:
+	var g = game
+	if g.loading != null and is_instance_valid(g.loading):
+		return false
+	frame += 1
+	if frame < 10 or g.scenes.busy():
+		return false
+	if sc == null:
+		if g.scenes.in_mode() and g.scenes.mode == a[1]:
+			sc = g.scenes.mode_node
+			at = 0
+		elif g.scenes.in_mode():
+			g.scenes.exit({})
+		else:
+			_enter()
+		return false
+	RenderingServer.viewport_set_active(root.get_viewport_rid(), since >= HOLD - 4)
+	since += 1
+	if since == 1:
+		_set_up(spots[at])
+	sc.player.hp = 9999.0
+	if bench and since > 12:
+		us += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		n += 1
+	if since < HOLD:
+		return false
+	if bench:
+		print("%s: %.1f ms of game code a frame, %d quads, %d enemies" % [spots[at], us / n, sc.vox.drawn, sc.enemies.size()])
+	root.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [out, a[1], a[2], spots[at]])
+	at += 1
+	since = 0
+	us = 0.0
+	n = 0
+	if at >= spots.size():
+		OS.kill(OS.get_process_id())
+		return true
+	return false
+
+func _enter():
+	var g = game
+	if spots[0] == "space" and not job.is_empty():
+		_space(job)
+		return
+	g.ui.menu = false
+	if g.ui.get("front") != null:
+		g.ui.front.visible = false
+	g.S = g.new_state(true)
+	g.rebuild_all()
+	var m: Dictionary = g.ground.deep_offer(g.ground.system_here(), 1, a[1], false, a[2])
+	m.merge({"tier": 2, "seed": int(a[3])}, true)
+	m.erase("dil")
+	m.wi = int(g.S.current)
+	g.ground.st().active = m
+	job = m
+	if spots[0] == "space":
+		_space(m)
+		return
+	g.ground.board()
+
+## From outside: your ship beside it.
+func _space(m: Dictionary):
+	var g = game
+	g.S.player = g.ground.site_pos(m) + Vector2(-60, 200)
+	g.S.velocity = Vector2.ZERO
+	g.S.fuel = 50.0
+	g.ui.visible = false
+	g.S.raiders = []
+	g.ground.armed = false
+	since += 1
+	if since > 45:
+		root.get_texture().get_image().save_png("%s/%s_space.png" % [out, a[1]])
+		OS.kill(OS.get_process_id())
+
+func _go(p: Vector2, look := Vector2.INF):
+	sc.player.p = sc.clear_spot(p)
+	sc.cam = sc.player.p
+	if look != Vector2.INF:
+		sc.aim = (look - sc.player.p).normalized()
+
+func _set_up(spot: String):
+	sc.overview = 0.0
+	match spot:
+		"all":
+			sc.overview = 0.17 if a[1] == "refinery" else 0.13
+			sc.cam = Vector2(sc.mw, sc.mh) * sc.T * 0.5
+		"alarm":
+			_go(Vector2(float(sc.gates[1].x) - 60.0, 28.5 * sc.T), Vector2(float(sc.gates[1].x), 28.5 * sc.T))
+			sc.raise_alarm()
+		"open":
+			_go(sc.wings[1].path[3] + Vector2(0, 20))
+			for i in range(sc.cells.size()):
+				if int(sc.cells[i].n) == 1:
+					sc.unlock(i)
+		"watch":
+			_go(sc.eyes[0].p + Vector2(0, 20))
+			sc.t = 0.0
+		"dark":
+			_go(sc.wings[4].path[2])
+			sc._lever("lights")
+		"boss":
+			_go(sc.boss.p + Vector2(20, 90), sc.boss.p)
+		"cool", "steam", "tank", "tip":
+			sc.stage(spot)
+			_go(sc.stage_p)
+			since = HOLD - 14
+		_:
+			if spot.is_valid_int():
+				_go(sc.room_centre(int(spot)) + Vector2(0, 50))
+				return
+			for u in sc.uses:
+				if str(u.k) == spot and not u.shut:
+					_go(u.p + Vector2(0, 6), u.p + Vector2(0, -20))
+					return

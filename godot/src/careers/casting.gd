@@ -40,7 +40,7 @@ const WAR_WORDS := ["fighter", "interceptor", "gunship", "bomber", "escort", "st
 	"carrier", "flagship", "fortress", "assault", "war "]
 ## Contracts whose client sends you in with something, and how often (percent).
 const KIT_JOBS := ["clear", "rescue", "bounty", "core", "vault", "raid", "defend", "hostage", "escort", "strike", "assassin", "salvage", "hunt", "survey",
-	"rooftop", "afterhours", "settle", "convoy", "ride"]
+	"rooftop", "afterhours", "settle", "convoy", "ride", "hulk", "refinery"]
 const KIT_ODDS := 50
 const FED := ["hunt", "survey", "settle", "ride"]      # these may pack you a meal instead
 ## Convoy goods besides the freight every market trades: how often (percent) it
@@ -49,7 +49,6 @@ const LOCAL_ODDS := 45
 const THANKS := {"food": 2, "boost": 1, "suit": 1}
 const SUIT_TIER := 2             # armour is worth a convoy from this board tier up
 const CRATE_ODDS := 0.16         # a crate holds something of the region's own
-const HOUSE_GUN := 0.25          # a gun in a crate is one the region's shop sells
 
 var g
 

@@ -44,6 +44,14 @@ const LOOT := {
 	"meds": {"name": "Med supplies", "size": 1, "stack": 5, "value": 110.0, "col": "#ff8a8a"},
 	"relic": {"name": "Relic shard", "size": 1, "stack": 3, "value": 1200.0, "col": "#ffcf4a"},
 	"husk": {"name": "Husk gland", "size": 1, "stack": 6, "value": 260.0, "col": "#ff5a4a"},
+	# out of crates (crate_loot.gd): only good for selling
+	"watch": {"name": "Antique clockwork", "size": 1, "stack": 4, "value": 480.0, "col": "#f6e3a6", "icon": "gear"},
+	"gold": {"name": "Gold bar", "size": 1, "stack": 4, "value": 750.0, "col": "#ffd75a", "icon": "ingot"},
+	"codes": {"name": "Bank access codes", "size": 1, "stack": 4, "value": 1600.0, "col": "#6ae8ff", "icon": "chip"},
+	"diamond": {"name": "Void diamond", "size": 1, "stack": 3, "value": 2600.0, "col": "#c78bff", "icon": "gem"},
+	"core": {"name": "Prototype reactor core", "size": 2, "stack": 1, "value": 3600.0, "col": "#7ff0ff", "icon": "module"},
+	"deed": {"name": "Deed to a small moon", "size": 1, "stack": 1, "value": 7000.0, "col": "#e8eef4", "icon": "chip"},
+	"jewel": {"name": "The Blind Star", "size": 1, "stack": 1, "value": 9000.0, "col": "#ffcf4a", "icon": "gem"},
 	# from the animals you hunt (src/planets/hunting.gd): for the crafting
 	# bench and the galley (tools/content.py HUNT_VALUE keeps the same values)
 	"hide": {"name": "Animal hide", "size": 1, "stack": 5, "value": 60.0, "col": "#c58a52", "icon": "hide"},
@@ -660,7 +668,7 @@ func drop_into(items: Array, k: String, n: int) -> int:
 func at_ship() -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
-		return not str(sc.get("mode")) in ["derelict", "warbase", "heart", "roofs", "afterhours", "pit"]
+		return not str(sc.get("mode")) in ["derelict", "warbase", "heart", "roofs", "afterhours", "hulk", "refinery", "pit"]
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") != null:
 		return false
@@ -672,7 +680,7 @@ func at_market() -> bool:
 	if ex != null and ex.get("node") != null:
 		return true
 	var sc = g.get("scenes")
-	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart", "roofs", "afterhours", "pit"]:
+	if sc != null and sc.in_mode() and str(sc.get("mode")) in ["derelict", "warbase", "heart", "roofs", "afterhours", "hulk", "refinery", "pit"]:
 		return false
 	return g.get("merchant") != null and g.merchant.docked()
 

@@ -50,6 +50,7 @@ var marks_t := {}               # a flagship's phases: [seconds, health, medpens
 var heart_ph := ""             # heart_raid.gd: the part of it and the cuts, for new paths
 var pick := 0                   # the ending it chooses there
 var fin_doors := -1             # a flagship's pressure doors cut so far
+var nav_rev := 0                # a site whose floor comes and goes (deep_site.gd)
 var doors_open := false          # a deserted station's blast doors (site_power.gd): new paths when they open
 var path_t := 0.0
 var stuck_t := 0.0
@@ -146,6 +147,18 @@ static func dev_high(g, way: String):
 	g.ground.ensure_mode()
 	g.scenes.enter("roofs" if str(m.type) == "rooftop" else "afterhours", {"mission": m, "way": way})
 
+## dev: aboard a prison ship or a refinery (prison_ship.gd, refinery.gd).
+static func dev_deep(g, ty: String):
+	var sv := ""
+	var args := OS.get_cmdline_user_args()
+	if "--g-sv" in args:
+		sv = args[args.find("--g-sv") + 1]
+	var m: Dictionary = g.ground.deep_offer(g.ground.system_here(), 1, ty, false, sv)
+	m.erase("dil")
+	m.tier = 1
+	g.ground.st().active = dev_mission(g, m)
+	g.ground.board()
+
 ## dev: a gear set for the playtest (starter, mid or late game).
 static func dev_kit(g, kit: String):
 	var ps: Dictionary = g.personal.st()
@@ -241,6 +254,7 @@ func _bind(n: Node):
 		for e in room.enemies:
 			e.dead = not room.duel.owns(e)
 		room.SiteBunker.quiet(room)
+		room.SitePower.restore(room, true)
 		room.player.p = room.duel.box.get_center() + Vector2(0, room.duel.box.size.y * 0.4)
 	last_p = room.player.p
 	_build_nav()
@@ -374,6 +388,8 @@ func _walks(a: Vector2, b: Vector2) -> bool:
 	return true
 
 func _path_to(to: Vector2) -> PackedVector2Array:
+	if "nav_rev" in room:                    # it keeps its own grid up to date
+		return PackedVector2Array(room.foot_path(room.player.p, to))
 	var a := nav.get_closest_point(room.player.p)
 	var b := nav.get_closest_point(to)
 	if a < 0 or b < 0:
@@ -461,6 +477,9 @@ func _goal() -> Vector2:
 		if room.ph == "out":
 			return room.exit_p
 		return room.goals[2].p + Vector2(0, 60)
+	# a prison ship or a refinery (deep_site.gd) says itself what is next
+	if room.has_method("bot_goal"):
+		return room.bot_goal()
 	# over a city (rooftops.gd, after_hours.gd): the work or the leader, then
 	# the nearest way down; a facility's locks are further on
 	if "way_out" in room and (bool(ob.done) or room.gone if "gone" in room else bool(ob.done)):
@@ -577,6 +596,9 @@ func _think(dt: float):
 		doors_open = bool(sc.open)
 		_build_nav()
 		path = PackedVector2Array()
+	if "nav_rev" in room and room.nav_rev != nav_rev:
+		nav_rev = room.nav_rev
+		path = PackedVector2Array()
 	var bk = room.get("bunker")
 	if bk is Dictionary and not bk.is_empty() and bool(bk.open) != bunker_open:
 		bunker_open = bool(bk.open)
@@ -608,6 +630,8 @@ func _think(dt: float):
 	# job in progress (cutting salvage): stand still unless shot at
 	if not (room.get("work") as Dictionary if room.get("work") != null else {}).is_empty() and t - last_hit > 0.6:
 		return
+	if room.has_method("using") and not room.using().is_empty() and t - last_hit > 0.6:
+		return
 	if room.duel.on() and room.duel.ph in ["intro", "fight", "turn", "fell"]:
 		_duel(dt)
 		return
@@ -617,6 +641,8 @@ func _think(dt: float):
 	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
 	if dry and not e.is_empty() and str(e.get("role", "")) == "turret" and e.p.distance_to(p) > 60.0:
 		e = {}                 # nothing to shoot it with: run past
+	if "nav_rev" in room and not e.is_empty() and (dry or e.p.distance_to(p) > float(gs.range) * 0.75) and not room.bot_reach(e.p):
+		e = {}                 # nothing to shoot it with, or too far, and no way to it
 	if not e.is_empty():
 		var d: Vector2 = e.p - p
 		var dist := d.length()
@@ -704,6 +730,8 @@ func _think(dt: float):
 				want = true
 			"warbase":
 				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
+			"use":
+				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":
 				want = room.street.job.has_method("bot_wants") and room.street.job.bot_wants(str(room.near.do))
 			"exit", "sf_ship":
@@ -715,6 +743,9 @@ func _think(dt: float):
 	_unstick(dt, goal)
 	_heed(fin)
 	_heed_heart()
+
+## Moves that come down a line: out of it sideways.
+const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow
@@ -763,7 +794,7 @@ func _duel(dt: float):
 	if due < 9.0 and str(read.get("k", "")) != k:
 		read = {"k": k, "ok": rng.randf() < sharp, "at": rng.randf_range(0.06, 0.20)}
 	if due < float(read.get("at", 0.0)) and bool(read.get("ok", false)) and float(pl.roll) <= 0.0:
-		var out := side if d.mv in ["charge", "blast", "roar"] else (to.normalized() if dist < 60.0 and rng.randf() < 0.4 else side)
+		var out := side if d.mv in STRAIGHT else (to.normalized() if dist < 60.0 and rng.randf() < 0.4 else side)
 		if room.blocked(p + out * 60.0, 7.0):
 			out = -out
 		move_dir = out

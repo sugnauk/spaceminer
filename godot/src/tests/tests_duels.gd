@@ -17,7 +17,8 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win]
+	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win,
+		test_duel_ivy, test_duel_dax, test_duel_keeper]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -298,3 +299,150 @@ func test_duel_win():
 	run(3.0)
 	ok(bool(room.objective.done), "and the contract is done")
 	leave()
+
+# ---------------------------------------------------- the ones built on fighter.gd
+
+## Every move ends and costs whoever stands there; a full fight can be won.
+func _all_moves(key: String, far: Dictionary, near := 70.0):
+	for mv in d.b.MOVES:
+		room.player.hp = 9999.0
+		d.phase = 2
+		d.b.reset()
+		for bl in d.b.blocks:
+			d.b.smash(bl)
+		d.at = d.box.get_center() - Vector2(0, 50)
+		var was: float = float(room.player.hp) + float(room.player.shield)
+		d.stop()
+		d.rest = 99.0
+		room.player.p = d.at + Vector2(0, float(far.get(mv, near)))
+		d.yaw = PI * 0.5
+		d.seq = [mv]
+		d.ending = ""
+		run(8.0, func(): return d.mv == "" and d.seq.is_empty())
+		ok(d.mv == "", "%s: %s ends" % [key, mv])
+		run(2.5, func(): return float(room.player.hp) + float(room.player.shield) < was - 8.0)
+		ok(float(room.player.hp) + float(room.player.shield) < was - 8.0, "%s: %s hurts whoever stands there" % [key, mv])
+	d.b.reset()
+
+func _ground(key: String):
+	for sd in [11, 22]:
+		enter(key, sd)
+		var r: Rect2i = room.rooms[room.goal_room]
+		ok(r.size == Duel.ARENAS[key] and d.on() and d.ph == "wait" and not d.gates.is_empty(), "%s, seed %d: the arena, with doors to shut" % [key, sd])
+		room.SitePower.restore(room, true)      # a dead station: its breaker first
+		ok(room.path_to(room.exit_p, d.box.get_center()).size() > 1, "%s, seed %d: you can walk in" % [key, sd])
+		ok(not room.blocked(d.at, 10.0) and d.b.blocks.size() >= 3, "%s, seed %d: room to stand, and things to stand behind" % [key, sd])
+		ok(room.power.is_empty() or not room.power.vac.keys().any(func(q): return d.box.has_point((Vector2(q) + Vector2(0.5, 0.5)) * room.T)), "%s, seed %d: and air to breathe" % [key, sd])
+		if sd != 22:
+			leave()
+
+func _win(key: String):
+	for k in range(3):
+		d.open_up(str(d.b.CRACKED))
+		var n := 0
+		while d.ph == "fight" and not d.e.dead and n < 120:
+			room.hurt_enemy(d.e, 100.0, room.player.p, false)
+			n += 1
+		if not d.e.dead:
+			ok(d.ph == "turn" and d.phase == k + 1, "%s: phase %d" % [key, k + 2])
+			run(4.0, func(): return d.ph == "fight")
+	run(4.0)
+	ok(d.e.dead and d.ph == "won" and bool(room.objective.done) and not room.solids.has(d.gates[0].r), "%s falls, the doors open, the contract is done" % key)
+	leave()
+
+func test_duel_ivy():
+	_ground("ivy")
+	begin()
+	_all_moves("ivy", {"leech": 130.0})
+	# down she goes, and nothing finds her there
+	d.stop()
+	d.rest = 99.0
+	room.player.hp = 9999.0
+	room.player.p = d.at + Vector2(0, 120)
+	d.seq = ["under"]
+	run(3.0, func(): return d.b.away())
+	var hp := float(d.e.hp)
+	room.hurt_enemy(d.e, 200.0, room.player.p, false)
+	ok(d.b.away() and float(d.e.hp) == hp, "ivy: no shot reaches her under the floor")
+	run(4.0, func(): return not d.b.away())
+	ok(not d.b.away(), "ivy: and up she comes")
+	# the Leech: it heals her, and shooting her while she drinks spills it
+	d.b.reset()
+	d.phase = 0
+	d.e.hp = float(d.e.max_hp) * 0.8
+	for bl in d.b.blocks:
+		d.b.smash(bl)
+	d.stop()
+	d.rest = 99.0
+	d.at = d.box.get_center() - Vector2(0, 60)
+	room.player.p = d.at + Vector2(0, 120)
+	d.yaw = PI * 0.5
+	d.seq = ["leech"]
+	hp = float(d.e.hp)
+	run(3.0, func(): return float(d.b.drain.get("t", 0.0)) > 0.8)
+	ok(not d.b.drain.is_empty() and float(d.e.hp) > hp, "ivy: what it takes from you she keeps")
+	for i in range(3):
+		room.hurt_enemy(d.e, 60.0, room.player.p, false)
+	ok(str(d.opened.get("k", "")) == "spill" and d.b.drain.is_empty(), "ivy: shot while she drinks, it all comes out")
+	room.player.p = d.box.get_center() + Vector2(0, 90)
+	_win("ivy")
+
+func test_duel_dax():
+	_ground("dax")
+	begin()
+	_all_moves("dax", {"rail": 110.0, "snap": 110.0, "arc": 110.0, "dash": 110.0, "toll": 110.0})
+	# a crate stops the rail, once
+	d.stop()
+	d.rest = 99.0
+	var bl: Dictionary = d.b.blocks[0]
+	d.at = bl.p + Vector2(130, 0)
+	room.player.p = bl.p - Vector2(50, 0)
+	d.yaw = PI
+	room.player.hp = 9999.0
+	var was := float(room.player.hp) + float(room.player.shield)
+	d.seq = ["rail"]
+	run(3.0, func(): return d.mv == "" and d.seq.is_empty())
+	ok(float(room.player.hp) + float(room.player.shield) >= was and not bl.up and not room.solids.has(bl.r), "dax: freight stops his rail, and is gone")
+	# into the open capacitor
+	d.b.reset()
+	d.phase = 2
+	d.stop()
+	d.rest = 99.0
+	d.at = d.box.get_center() - Vector2(0, 60)
+	room.player.p = d.at + Vector2(0, 100)
+	d.yaw = PI * 0.5
+	d.seq = ["arc"]
+	run(3.0, func(): return not d.b.arc.is_empty())
+	for i in range(8):
+		room.hurt_enemy(d.e, 60.0, room.player.p, false)
+	ok(str(d.opened.get("k", "")) == "fuse" and d.b.arc.is_empty(), "dax: enough into the open pack and it goes")
+	d.b.reset()
+	d.phase = 0
+	d.e.hp = d.e.max_hp
+	_win("dax")
+
+func test_duel_keeper():
+	_ground("keeper")
+	begin()
+	_all_moves("keeper", {"swing": 90.0, "haul": 90.0, "whirl": 90.0, "drop": 100.0, "butt": 36.0, "rites": 110.0, "bowl": 130.0, "toll": 110.0, "souls": 110.0, "burial": 110.0}, 90.0)
+	# up close the coffin goes over you
+	d.b.reset()
+	d.stop()
+	d.rest = 99.0
+	d.at = d.box.get_center() - Vector2(0, 30)
+	room.player.p = d.at + Vector2(0, 34)
+	d.yaw = PI * 0.5
+	var was := float(room.player.hp) + float(room.player.shield)
+	d.seq = ["swing"]
+	run(3.0, func(): return d.mv == "" and d.seq.is_empty())
+	ok(float(room.player.hp) + float(room.player.shield) >= was, "keeper: beside him the coffin goes over your head")
+	# what he lets out can be shot
+	d.b.wisps = [{"p": d.at + Vector2(0, 90), "v": Vector2.ZERO, "t": 1.0}]
+	room.player.p = d.at + Vector2(0, 150)
+	room.bullets.append({"p": d.at + Vector2(0, 96), "v": Vector2(0, -300), "dmg": 10.0, "player": true, "life": 1.0, "col": Color.WHITE})
+	run(0.1)
+	ok(d.b.wisps.is_empty(), "keeper: a shot puts one of them out")
+	d.phase = 0
+	d.e.hp = d.e.max_hp
+	room.player.p = d.box.get_center() + Vector2(0, 90)
+	_win("keeper")

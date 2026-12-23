@@ -429,6 +429,41 @@ BOOKS = {
         ("tn_red", "#a32d22", 0, 0.1),
         ("tn_pipe", "#2f2b2a", 0, 0.3),
     ],
+    # three bosses you have to learn (boss_ivy.py, boss_dax.py, boss_keeper.py)
+    # and what stands in their arenas: dark cloth and plate, one light each
+    "bosses": [
+        ("iv_lac", "#232a47", 0, 0.35),        # Ivy: lacquered plate
+        ("iv_lac2", "#13172a", 0, 0.30),
+        ("iv_gold", "#c0923f", 0, 0.55),
+        ("iv_red", "#b0262a", 0.10, 0.10),     # her mask
+        ("iv_red2", "#6e1519", 0.04, 0.05),
+        ("iv_hair", "#ddd8cb", 0.04, 0),
+        ("iv_hair2", "#a39b8d", 0, 0),
+        ("iv_blood", "#ff2f45", 1.0, 0),
+        ("iv_cloth", "#2b2338", 0, 0),
+        ("iv_steel", "#939ba8", 0, 0.55),
+        ("dx_white", "#b4bfcc", 0, 0.18),      # Dax
+        ("dx_grey", "#828e9d", 0, 0.30),
+        ("dx_dark", "#262e3a", 0, 0.25),
+        ("dx_black", "#12161e", 0, 0.30),
+        ("dx_cyan", "#4fe6ff", 1.0, 0),
+        ("dx_cyan2", "#1c7f9e", 0.5, 0),
+        ("gk_cloth", "#1a1920", 0, 0),         # the Gravekeeper
+        ("gk_cloth2", "#2a2833", 0, 0),
+        ("gk_bone", "#d9d0b9", 0.04, 0),
+        ("gk_bone2", "#988d76", 0, 0),
+        ("gk_iron", "#474952", 0, 0.35),
+        ("gk_iron2", "#2b2c33", 0, 0.30),
+        ("gk_wood", "#49321f", 0, 0),
+        ("gk_wood2", "#2f2015", 0, 0),
+        ("gk_soul", "#8dffd0", 1.0, 0),
+        ("gk_soul2", "#2d9a78", 0.6, 0),
+        ("gv_stone", "#74727a", 0, 0),         # graves
+        ("gv_stone2", "#504e57", 0, 0),
+        ("gv_earth", "#4a3529", 0, 0),
+        ("gv_earth2", "#30221b", 0, 0),
+        ("gv_moss", "#4d5a34", 0, 0),
+    ],
     # the Storm ray (giant_ray.py): deep blue hide, one light. The first six
     # are its three veins, a core and a halo each: the game turns every one up,
     # down or off by itself, a wing at a time (voxel.gdshader, skins)

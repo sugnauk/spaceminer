@@ -8,6 +8,7 @@ extends RefCounted
 ##    the descent has set you down;
 ##  * the hand-mining backpack you carry on foot and stow in your ship's hold;
 ##  * crash sites you have stripped (they fill up again after a while).
+##  * crates you have opened there without a contract (opened(): the same).
 ##
 ## Store "surface": {backpack: {res index (String): units}, stripped:
 ## {site key: time stripped}, visits: {site key: count}, mined, stowed,
@@ -216,3 +217,17 @@ func stripped(key: String) -> bool:
 
 func mark_stripped(key: String):
 	st().stripped[key] = float(g.S.get("play_time", 0.0))
+
+## Crates you have opened at a site on your own account, with what you left in
+## them: {crate number: items}. New ones stand there after RESTOCK.
+func opened(key: String) -> Dictionary:
+	var now := float(g.S.get("play_time", 0.0))
+	if not st().has("opened"):
+		st()["opened"] = {}
+	var all_: Dictionary = st().opened
+	for k in all_.keys():
+		if now - float(all_[k].t) >= RESTOCK or (k != key and (all_[k].crates as Dictionary).is_empty()):
+			all_.erase(k)
+	if not all_.has(key):
+		all_[key] = {"t": now, "crates": {}}
+	return all_[key].crates

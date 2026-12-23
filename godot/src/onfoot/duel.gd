@@ -23,20 +23,23 @@ extends RefCounted
 ##   t        s it takes; link: when the next one may cut in
 ##   keys     [[s, pose, ease]]: smooth, "in" (a blow) or "out"
 ##   hits     [{at, to, k: arc|disc|ring, r, a: [from, to], d: how far in
-##            front, dmg, push}]: where it lands and when. Rolling through one
+##            front, dmg, push, safe: this near it goes over you}]: where it lands and when. Rolling through one
 ##            is a dodge, and a dodge pays (EDGE_T)
 ##   track    s it goes on turning to you; rate: how fast (rad/s)
 ##   go       [from s, to s, how far] a lunge
 ##   do       [[s, name]]: told to the moveset's event()
 ##   cue      the sound that says which one is coming
 ##
-## A moveset has: POSES, MOVES, SEQS, OPENS, SAY, setup(), reset(), event(),
+## A moveset has: HP, HARD, POSES, MOVES, SEQS, OPENS, SAY, setup(), reset(), event(),
 ## tick() (true: it runs this move itself), pose(), step(), draw(), draw_fx(),
-## turned(phase), fell().
+## turned(phase), over(), gate (the model that shuts you in), col (its voice)
+## and, if it likes, away() (nowhere to be hit) and light() (the lamps in its
+## arena). duels/fighter.gd has most of that for bosses built like people.
 
-const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd"}
+const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd", "ivy": "res://src/onfoot/duels/ivy.gd",
+	"dax": "res://src/onfoot/duels/dax.gd", "keeper": "res://src/onfoot/duels/keeper.gd"}
 ## Rooms these bosses need, in tiles (site_layout.gd).
-const ARENAS := {"tinman": Vector2i(20, 13)}
+const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14)}
 
 const CUTS := [0.66, 0.33]       # share of health where a new phase starts
 const PLATE := 0.12              # of a shot gets through between openings
@@ -141,6 +144,7 @@ func setup():
 	var r: Rect2i = s.rooms[s.goal_room]
 	box = Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T)
 	at = b.setup()
+	_make_safe(r)
 	e.p = at
 	e.duel = true
 	e.r = b.WIDE
@@ -153,9 +157,22 @@ func setup():
 		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
 		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
 
+## A dead station's holes and sentry guns stay out of the arena.
+func _make_safe(r: Rect2i):
+	if s.power.is_empty():
+		return
+	for k in ["vac", "vent"]:
+		for q in (s.power[k] as Dictionary).keys():
+			if r.has_point(Vector2i(q)):
+				s.power[k].erase(q)
+	for x in s.power.turrets.duplicate():
+		if box.has_point(x.p):
+			s.power.turrets.erase(x)
+			s.enemies.erase(x)
+
 ## What a blow of `dmg` is worth here: harder contracts hit harder.
 func bite(dmg: float) -> float:
-	return dmg * (0.7 + 0.1 * float(s.tier_n()))
+	return dmg * float(b.HARD) * (0.7 + 0.1 * float(s.tier_n()))
 
 # ------------------------------------------------------------------- phases
 
@@ -202,7 +219,7 @@ func begin(to: String):
 		stop()
 		b.met(falls == 0)
 		if falls == 0:
-			g.comms.say(str(e.name), str(s.mission.get("site", "")), str(e.get("line", "")), Color("#ff9a5a"), true, true)
+			g.comms.say(str(e.name), str(s.mission.get("site", "")), str(e.get("line", "")), b.col, true, true)
 
 ## Only you and the boss are left in here.
 ## Nobody starts inside a pillar or an anvil: his floor is dressed after
@@ -420,6 +437,8 @@ func inside(h: Dictionary, p: Vector2, from := Vector2.INF) -> bool:
 	var d := p - c
 	if d.length() > float(h.r) + 6.0:
 		return false
+	if d.length() < float(h.get("safe", 0.0)):
+		return false
 	if h.has("a"):
 		var a := angle_difference(yaw, d.angle())
 		if a < float(h.a[0]) or a > float(h.a[1]):
@@ -482,11 +501,23 @@ func bare(from: Vector2) -> bool:
 		return false
 	if spot == "front":
 		return absf(angle_difference(yaw, (from - at).angle())) < 1.35
+	if spot == "back":
+		return absf(angle_difference(yaw, (from - at).angle())) > 1.25
 	return true
+
+## It is somewhere no shot can reach (Ivy, under the floor).
+func away() -> bool:
+	return b != null and b.has_method("away") and b.away()
+
+## What a lamp in the arena gives, [colour, strength, tiles], as the fight has it.
+func light(lc: Array, p: Vector2) -> Array:
+	return b.light(lc, p) if b != null and b.has_method("light") and box.grow(20.0).has_point(p) else lc
 
 ## hurt_enemy(): what gets through. Negative: nothing at all.
 func hurt(dmg: float, from: Vector2, blast: bool) -> float:
 	glance = false
+	if away():
+		return -1.0
 	if ph != "fight":
 		glance = true
 		if ph == "wait" and box.has_point(s.player.p):
@@ -550,7 +581,7 @@ func _shove():
 	if (b.pushed as Vector2).length() > 4.0:
 		p = s.move(p, b.pushed * minf(s.get_process_delta_time(), 0.05), 7.0)
 		b.pushed = (b.pushed as Vector2) * 0.82
-	if ph != "won" and float(s.player.roll) <= 0.0:
+	if ph != "won" and float(s.player.roll) <= 0.0 and not away():
 		var d: Vector2 = p - at
 		var r := float(b.WIDE) + 2.0
 		if d.length() < r:
@@ -579,7 +610,7 @@ func draw(v):
 	var k := shut()
 	if k > 0.0:
 		for q in gates:
-			v.put("vx_tin_shutter", q.p, q.a, 1.0, Color(0, 0, 0, 1), (1.0 - k) * 60.0, (q.p as Vector2).y + 2.0)
+			v.put(b.gate, q.p, q.a, 1.0, Color(0, 0, 0, 1), (1.0 - k) * 60.0, (q.p as Vector2).y + 2.0)
 
 ## Marks on the floor under what is coming, and round what to shoot.
 func draw_fx(ci: CanvasItem, tan_v: float):
