@@ -412,6 +412,7 @@ func step_bounty(j: Dictionary):
 			j.spawned = true
 			var t := tier_of(j)
 			var a: Dictionary = g.combat.spawn_pirate(wi, str(ACE_CLASS[t]), j.p)
+			g.casting.dress(a, g.casting.ace(t, ["bounty", int(j.id)]))
 			a.aggro = true
 			a.bounty = int(j.id)
 			a.home = j.p

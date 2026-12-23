@@ -20,7 +20,6 @@ const USE_R := 170.0
 const SLOW := 150.0
 const COL := Color("#8fe0b8")
 const NEXT_T := 7.0              # a pad has no key to page with: the list turns by itself
-const MODELS := ["vx_ship_packhorse", "vx_ship_tender"]
 const NAMES := ["Odds and Ends", "The Kettle", "Aunt Pilar's", "Fair Enough", "Two for One", "The Loose Change", "Sundries", "Open Late"]
 const HELLO := ["Kettle's on. Have a look, no hurry. Well, some hurry.", "Pull up, pull up! Everything must go before I do.", "Fell off the back of a hauler, all of it. Mostly legally."]
 const GOODS := ["parts", "meds", "food", "electronics", "alloys"]
@@ -68,7 +67,7 @@ func at(si: int) -> Dictionary:
 	deals.append({"kind": "boost", "k": bk[r.randi() % bk.size()]})
 	deals.append({"kind": "crate", "bp": r.randf() < CRATE_BP})
 	return {"key": "%d:%d" % [si, slot], "wi": wi, "p": p.round(), "name": NAMES[r.randi() % NAMES.size()], "until": (slot * SLOT) + STAY,
-		"model": MODELS[r.randi() % MODELS.size()], "deals": deals}
+		"model": g.casting.ship("trader", ["M", "L"], r.randi()), "deals": deals}
 
 func left() -> float:
 	return maxf(0.0, float(now.until) - float(g.S.play_time)) if not now.is_empty() else 0.0
