@@ -177,8 +177,8 @@ func _slam():
 	snd("explode", -5.0)
 	for i in range(8):
 		s.acts.smoke(p + Vector2.from_angle(TAU * i / 8.0) * 26.0, 2.0, 1.0, true)
-	s.acts.chips(p, Vector2.RIGHT, 8, 4.0, "vx_act_chip")
-	s.acts.chips(p, Vector2.LEFT, 8, 4.0, "vx_act_chip")
+	s.acts.chips(p, Vector2.RIGHT, 8, 4.0, "vx_act_stone")
+	s.acts.chips(p, Vector2.LEFT, 8, 4.0, "vx_act_stone")
 
 func draw(v):
 	for q in slams:

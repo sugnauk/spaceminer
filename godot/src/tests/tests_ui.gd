@@ -165,6 +165,10 @@ func test_job_models():
 			bad.append(e[0])
 	ok(bad.is_empty(), "every kind of job has its models (without: %s)" % [bad])
 	st.free()
+	var hm := {"type": "hunt", "from": JM.Hunts.WHO, "hunt": {"mode": "giant", "kind": "worm"}}
+	var blind := str(JM.of(g, {"gm": hm}).model)
+	g.bhunts.learn("worm")
+	ok(blind != str(JM.of(g, {"gm": hm}).model), "a big hunt does not show a giant you have never met")
 	var ca = g.contracts_app
 	ca.sel = ""
 	g.ui.open("c_all")

@@ -252,7 +252,8 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			card_stage = Stage3D.new(g)
 		card_stage.begin()
 		var both := Stage3D.under(card_stage, card, true)
-		if g.touch or e.has("run"):
+		var long: bool = App.HuntCard.wants(g, e)
+		if g.touch or e.has("run") or long:
 			box.add_child(both)
 		else:
 			actions.add_child(both)
@@ -276,6 +277,8 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			words.add_child(para(str(e.desc), Style.TEXT))
 		if e.has("run"):
 			card.add_child(App.RunCard.build(g, str(e.run), RUN_W))
+		if long:
+			card.add_child(App.HuntCard.build(g, e.gm, RUN_W))
 		var grid := GridContainer.new()
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 10)

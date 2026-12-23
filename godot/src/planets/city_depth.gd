@@ -497,7 +497,7 @@ func _cast_prop(by: Dictionary, pr: Array):
 			_cast(by, pr[1] + (c[0] as Vector2) * k, (c[1] as Vector2) * k, z + float(c[2]) * k, float(c[3]) * k)
 		return
 	var s = sc.vox.sprite(nm)
-	if s == null:
+	if s == null or s.get("clear", false) or nm.begins_with("vx_ad#poster"):      # paint and paper throw none
 		return
 	var foot := Vector2(float(s.w) - 2.0, float(s.h) - 2.0) * V * k * float(s.get("fine", 1.0)) * 0.86
 	if pr[5] != Vector2.ZERO:

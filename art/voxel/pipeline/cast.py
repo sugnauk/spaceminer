@@ -603,6 +603,30 @@ def pip(m, f):
         m.box(-9, -2 + i, 9 - i * 3, -7, i, 11 - i * 3, "gold" if i % 2 else "ivory")
 
 
+def averill(m, f):
+    """The old hunter of giants: a long rust-dark hide, a great grey ruff, a tusk for a horn and a harpoon gun as tall as she is."""
+    coat(m, f, "rust2", "bark2", "ivory2", half=1.8, shirt="fabric_oat2", hem=3)
+    for i, z in enumerate((14, 17, 20, 23)):                        # bone toggles down the front
+        put(m, (X > 5) & (X < 7.4) & (np.abs(Y + 2.4 - 0.2 * i) < 1.5) & (np.abs(Z - z) < 0.7), "ivory")
+    r = ((np.abs(X + 1.0) / 8.0) ** 3 + (AY / 10.0) ** 3 < 1) & (Z > 23.6 + (np.floor(X + Y + 40) % 2) * 1.0) & (Z < 29.6 + (X < -3) * 2.0) & ((np.abs(X + 0.5) / 4.2) ** 3 + (AY / 4.8) ** 3 > 1) & ~((X > 2) & (AY < 1.8))
+    put(m, r, "ter_rego2")
+    lock = np.floor((X + Y + 40) / 2) % 4
+    put(m, r & (lock == 1), "ter_rego1")
+    put(m, r & (lock == 3) & (Z < 26), "steel2")
+    S.belt(m, f, mat="bark2", buckle="ivory", g=2)
+    for i in range(10):                                             # the tusk she blows, at her hip
+        t = i / 9.0
+        seg(m, (6 - 11 * t, 9.4 + 1.6 * np.sin(t * 3), 13 - 5 * t + 6 * t * t), (6 - 11 * min(1, t + 0.12), 9.4 + 1.6 * np.sin(min(1, t + 0.12) * 3), 13 - 5 * t + 6 * t * t), 0.7 + 1.7 * t, "ivory" if i < 8 else "gold")
+    seg(m, (-9.4, 7, 5), (-9.4, -1, 24), 1.5, "wood_warm2")          # the harpoon gun: stock, barrel, barb
+    seg(m, (-9.4, -1, 24), (-9.4, -7.4, 39), 1.3, "gunmetal2")
+    seg(m, (-9.4, -0.4, 22.6), (-9.4, -2, 26.6), 2.0, "brass")
+    seg(m, (-9.4, -7.4, 39), (-9.4, -10, 45), 0.7, "steel")
+    seg(m, (-9.4, -8.6, 44), (-9.4, -12.4, 42.6), 0.8, "steel")
+    seg(m, (-9.4, -10, 45), (-9.4, -7, 44.6), 0.8, "steel")
+    q = np.abs(np.hypot(Y - 2, Z - 15) - 3.6) < 0.9                   # its line, coiled
+    put(m, q & (X < -9.6) & (X > -12), "fabric_oat")
+
+
 G["c_sorrel"] = dict(shirt="corv_navy2", legs=("corv_navy2", "dark"), boots=("flat", "wood_warm2", "gold"), top=sorrel, **sleeve("ivory", "ivory2", "umbra_violet", "wood_warm2"))
 G["c_vosk"] = dict(shirt="war_red", legs=("dark", "umbra_black"), boots=("tall", "war_red2", "gold"), top=vosk, **sleeve("war_red", "war_red2", "gold", "dark"))
 G["c_marr"] = dict(shirt="gunmetal", legs=("dark", "umbra_black"), boots=("cuff", "bark2", "ivory2"), top=marr, **sleeve("umbra_black2", "dark", "ivory2", "wood_warm2"))
@@ -621,7 +645,9 @@ G["c_morrow"] = dict(shirt="gunmetal2", legs=("gunmetal2", "dark"), boots=("tall
 G["c_abara"] = dict(shirt="ivory", legs=("ivory2", "fabric_oat2"), boots=("flat", "wood_warm2", "gold"), top=abara, **sleeve("ivory", "ivory2", "gold", "bark"))
 G["c_quayle"] = dict(shirt="ivory2", legs=("wood_warm2", "bark2"), boots=("cuff", "olive2", "ter_dirt"), top=quayle, **sleeve("ivory2", "fabric_oat", "atlas_green2", "wood_warm2", roll=True))
 G["c_pip"] = dict(shirt="opt_yellow2", legs=("blue2", "corv_navy2"), boots=("cuff", "bark2", "war_red"), top=pip, **sleeve("opt_yellow2", "teal", "teal", "opt_yellow2"))
+G["c_averill"] = dict(shirt="fabric_oat2", legs=("bark2", "dark"), boots=("cuff", "bark2", "ter_rego2"), top=averill, **sleeve("rust2", "bark2", "ter_rego2", "wood_warm2"))
 K.PADS.update({
+    "c_averill": ("fur", None, "ter_rego2", "ter_rego1", "ivory2"),
     "c_vosk": ("gold", "gold", "war_red", "war_red2", "gold"),
     "c_marr": ("plate", None, "ivory2", "gunmetal2", "war_red2"),
     "c_tarrant": ("dome", "plate", "rust", "rust2", "brass"),
@@ -898,6 +924,7 @@ def warden_cap(m):
 
 K.HAIRS.update({"rose": ("neon_pink2", "umbra_violet"), "platinum": ("ter_dust", "fabric_oat2")})
 FACES.update({
+    "averill": (dict(skin="slim", lid="narrow", eyes="ice", nose="straight", mouth="smirk", ear="round", brow="heavy", hair="sidebraid", colour="white", detail="lines", extra="patch"), None),
     "abara": (dict(skin="slim", lid="lashes", eyes="brown", nose="broad", mouth="smile", ear="round", brow="straight", hair="buzz", colour="black", detail="lines", jewel="hoops"), headwrap),
     "quayle": (dict(skin="round", lid="", eyes="moss", nose="button", mouth="level", ear="round", brow="heavy", hair="sidebraid", colour="ginger", detail="tired", mark="freckles"), straw_hat),
     "pip": (dict(skin="round", lid="", eyes="moss", nose="button", mouth="grin", ear="round", brow="straight", hair="shag", colour="ginger", mark="freckles"), None),

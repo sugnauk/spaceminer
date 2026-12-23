@@ -5415,6 +5415,7 @@ func test_fish_tank():
 ## Each base location has its own walls and pieces, and no hub mirrors
 ## itself: nothing on its west side has the same piece opposite.
 func test_base_looks():
+	var Ads := preload("res://src/art/adverts.gd")
 	var Look := preload("res://src/stations/base_look.gd")
 	var was: int = g.base.st().wi
 	var seen := {}
@@ -5432,7 +5433,9 @@ func test_base_looks():
 		ok(not bw.is_empty() and bw.all(func(n): return ResourceLoader.exists("res://assets/voxel/%s.png" % n)), "its wall pieces are built")
 		ok(look == "yard" or bw.all(func(n): return n.begins_with("vx_bw_%s_" % look)), "and all in its own style")
 		for pr in room.props:
-			ok(ResourceLoader.exists("res://assets/voxel/%s.png" % str(pr[0])), "the %s model is built" % str(pr[0]))
+			var nm := str(pr[0])
+			# an advert is put together in play, on a frame that is a file
+			ok(room.vox.has_sprite(nm) if Ads.is_ad(nm) else ResourceLoader.exists("res://assets/voxel/%s.png" % nm), "the %s model is built" % nm)
 		var hub: Rect2 = Rect2((room.first_room("core").rect as Rect2i))
 		var mid: Vector2 = hub.get_center() * float(room.T)
 		for q in Look.pieces(look, "core"):

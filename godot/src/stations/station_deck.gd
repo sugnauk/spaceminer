@@ -50,8 +50,9 @@ const SCATTER := {"a": ["planter", "bench", "vend", "tree", "planter", "bench", 
 var shape := "colony"
 var plan: Dictionary = {}
 var marks
+var car_ads: Array = []         # what its cars wear (hall_adverts.gd _transit)
 var trams: Array = []           # {pts, len, lo, hi (where it halts), at, dir, wait, dock, car (carriage.gd), sides}
-var house_fronts: Array = []    # {p: the foot of its front, up: storeys, wide, deep}: where banners hang (station_ads.gd)
+var house_fronts: Array = []    # {p: the foot of its front, up: storeys, wide, deep}: where banners hang (station_ads.gd, hall_adverts.gd)
 var bigs: Array = []            # add_big: [model, p, angle, z, order, west, east, how far north it covers]
 var riding := -1                # the tram you are on, or getting on or off
 var coming := false             # you called it and it is on its way

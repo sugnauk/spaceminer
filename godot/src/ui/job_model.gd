@@ -18,6 +18,7 @@ const FStyle := preload("res://src/factions/faction_style.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
+const Hunts := preload("res://src/careers/big_hunts.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const World := preload("res://src/art/voxel_world.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
@@ -183,6 +184,9 @@ static func _foot(g, m: Dictionary) -> Dictionary:
 	if g.bosses.TABLE.has(str(m.get("named", ""))):
 		return {"model": "", "spec": BODY.merged({"you": true, "look": g.bosses.look(str(m.named))}), "extra": []}
 	if m.get("hunt") is Dictionary and not (m.hunt as Dictionary).is_empty():
+		# a big hunt whose giant you have never met: an empty mount, no more
+		if str(m.hunt.get("mode", "")) == "giant" and Hunts.hers(m) and not g.bhunts.knows(str(m.hunt.kind)):
+			return _thing("vx_gb_worm_mount")
 		return _beast(m.hunt)
 	if g.ground.DEEP_TYPES.has(ty):
 		var d := _ship(str(g.ground.DEEP_TYPES[ty].model))
@@ -241,6 +245,7 @@ static func every(g) -> Array:
 					out_.append([t + " " + foe, {"key": "ground:1", "cat": "onfoot", "gm": {"type": t, "foe": foe, "seed": 5}}])
 	for h in [["alpha", "stalker"], ["alpha", "ravager"], ["hides", "antler"], ["giant", "worm"], ["giant", "hill"], ["giant", "kraken"], ["giant", "ray"]]:
 		out_.append(["hunt " + h[1], {"key": "ground:1", "cat": "onfoot", "gm": {"type": "hunt", "hunt": {"mode": h[0], "kind": h[1]}}}])
+	out_.append(["hunt unknown", {"key": "ground:1", "cat": "onfoot", "gm": {"type": "hunt", "from": Hunts.WHO, "hunt": {"mode": "giant", "kind": "worm"}}}])
 	for b in g.bosses.TABLE:
 		out_.append([b, {"key": "run:" + b, "cat": "onfoot", "gm": {"named": b}}])
 	for s in [["cargo", {"res": "ore:5", "n": 20}], ["cargo", {"res": "food", "n": 9}], ["plot", {"wi": 0}], ["merc", {"kind": "escort"}], ["merc", {"kind": "bounty", "id": 2}], ["rescue", {}], ["outlaw", {"tier": 2, "id": 4}], ["crew", {}], ["choice", {}]]:
