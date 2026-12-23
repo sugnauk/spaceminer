@@ -126,6 +126,18 @@ func truce() -> bool:
 	g.news.report("you", "The war is off. A freelancer pays the %s %s CR and walks away from it" % [short(f), g.fmt(TRUCE_CR)], [g.db.system_of(int(g.S.current))], {"mine": true})
 	return true
 
+## Over for good, with nothing to pay: how some final chapters end (an option
+## with `peace`). Your friends hold nothing against you for it.
+func peace():
+	var f := foe()
+	if f == "":
+		return
+	var s := st()
+	s.foe = ""
+	s.ended = int(s.ended) + 1
+	g.factions.change(f, TRUCE_AT - g.factions.standing(f), "the war is over")
+	g.story.reopen(CHAIN, "war_" + f)
+
 ## The Contracts app: the war you are in, with the way out of it.
 func entries(app) -> Array:
 	var f := foe()

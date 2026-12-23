@@ -204,6 +204,7 @@ func ensure_mode():
 		sc.register_mode("warbase", {"scene": "res://src/stations/warbase_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("pit", {"scene": "res://src/stations/pit_fight.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
 		sc.register_mode("heart", {"scene": "res://src/stations/heart_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("vault", {"scene": "res://src/stations/vault_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("roofs", {"scene": "res://src/planets/rooftops.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("hulk", {"scene": "res://src/stations/prison_ship.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("refinery", {"scene": "res://src/stations/refinery.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})

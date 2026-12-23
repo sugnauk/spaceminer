@@ -11,13 +11,15 @@ extends RefCounted
 ##  2. Their mothership has no vents to shoot out (spares()): with its three
 ##     projectors gone its harbour mouth is open, and flying into it (prompt(),
 ##     enter()) puts you inside, on foot (stations/heart_raid.gd, scene mode
-##     "heart"). The battle outside stands still until you come out. Neither
+##     "heart"; vault_raid.gd, "vault", for the Concord). The battle outside stands still until you come out. Neither
 ##     side's line can break while you finish (hold_line()).
 ##  3. The room asks the chapter's last question (asking(), chosen()) and
 ##     on_leave() brings you out with the answer. One of two endings is then
-##     played over the battlefield (ENDINGS): `home`, she flies to your side's
-##     mothership under your guns, and `lure`, every ship they have flies to her
-##     song and your line is waiting. Then their mothership goes, for good.
+##     played over the battlefield (ENDINGS): something is brought to your
+##     side's mothership under your guns (`home`, `carry`), or every ship they
+##     have stops for it: `lure`, they fly to her song and your line is waiting,
+##     `beacon`, they stand down one by one and go. Then their mothership goes,
+##     for good. The chain says which two (`ends`).
 ## Die inside, lose the battle or fly off and it is all still there to do again.
 ##
 ## State on the event: last (chain key), said (lines spoken), boarded, end = {i:
@@ -29,20 +31,30 @@ const Energy := preload("res://src/art/energy.gd")
 
 const COL := Color("#ffce69")
 const SONG := Color(0.62, 0.72, 1.0)
+const LIGHT := Color(1.0, 0.80, 0.42)
 const TIER := 4
 const HOME_T := 58.0
 const PAY := 34.0                # minutes of tier pay, on top of the ending's own
 const GUARD_PAY := 8.0           # and for bringing her in whole
 const HOLD := 0.27               # share of their strength a line that may not break stands at
-const HEART := Vector2(-677.0, 0.0)      # where the old ship is, from the middle of theirs
+const HEART := {"vharr": Vector2(-677.0, 0.0), "concord": Vector2(-990.0, 0.0)}      # where the heart is, from the middle of theirs
+const ROOMS := {"vharr": "heart", "concord": "vault"}      # the scene you fight your way through (onfoot/ground.gd)
 const MOUTH_R := 320.0           # from the harbour mouth, once it is open
-const ENDINGS := ["home", "lure"]
-const FRIENDS := {"rust": ["cruiser", "destroyer", "frigate", "fighter", "fighter", "corvette", "fighter"], "oruun": ["interceptor", "interceptor", "interceptor", "interceptor"]}
-const SKIFF := "vx_oruun_skiff"
-const CUT := [[0.25, 0.1], [0.7, 0.3]]   # fleets and garrisons they lose, by ending
+## How an ending goes and looks. kind: home (guard it across), lure (they come to
+## it, and burn), beacon (they come to a stop, and leave). model: what is guarded,
+## z: how it lies in the air, col: its light. words: HUD and banners as it goes.
+const ENDINGS := {
+	"home": {"kind": "home", "model": "vx_sixth_ship", "col": SONG, "v": 56.0, "size": 1.0, "words": {"tear": "SHE IS TEARING FREE", "guard": "GUARD HER WAY HOME", "free": "SHE IS FREE", "stay": "Stay beside her until she is under your side's guns"}},
+	"lure": {"kind": "lure", "model": "", "col": SONG, "words": {"come": "THEY ARE FLYING TO THE SONG", "hold": "Hold your fire", "fire": "Every gun you have", "hear": "THEY HEAR HER", "turn": "Every ship they have is turning towards the song"}},
+	"carry": {"kind": "home", "model": "vx_light_cradle", "col": LIGHT, "v": 50.0, "size": 0.34, "words": {"tear": "THE LIGHT IS COMING OUT", "guard": "GUARD THE LIGHT", "free": "THE LIGHT IS OUT", "stay": "Stay beside it until it reaches the Broodcrown"}},
+	"beacon": {"kind": "beacon", "model": "vx_light_cradle", "col": LIGHT, "words": {"come": "THEY ARE STANDING DOWN", "hold": "Hold your fire", "fire": "Hold your fire", "hear": "EVERYONE CAN SEE IT", "turn": "One by one, the Concord's captains stop firing"}},
+}
+const FRIENDS := {"rust": ["cruiser", "destroyer", "frigate", "fighter", "fighter", "corvette", "fighter"], "oruun": ["interceptor", "interceptor", "interceptor", "interceptor"],
+	"lantern": ["destroyer", "gunship", "frigate", "fighter", "fighter", "corvette", "fighter"]}
+## What a friend who is no faction flies, by class.
+const HULLS := {"oruun": {"": "vx_oruun_skiff"}, "lantern": {"": "vx_pirate_gaff", "destroyer": "vx_pirate_undertow", "frigate": "vx_pirate_marlinspike", "gunship": "vx_pirate_gallowglass", "corvette": "vx_pirate_grapnel"}}
 # home
 const TEAR := 6.0                # s until she comes free
-const FLY_V := 56.0
 const BERTH := Vector2(0, -400)  # beside your side's mothership
 const HUNTERS := 5
 const HUNT_R := 170.0
@@ -54,6 +66,9 @@ const HULL_R := 90.0
 const GUNS := 26.0               # s until the line opens up
 const BURN := 9.0                # and this long to finish them
 const RING := 560.0              # they circle this near to the song
+# beacon
+const STOP := 20.0               # s over which they stop firing, one after another
+const LEAVE := 12.0              # ... and then go
 
 var g
 var rng := RandomNumberGenerator.new()
@@ -135,14 +150,10 @@ func strengths(k: String) -> Array:
 		s[1] += 14.0 if str(f) != "oruun" else 6.0
 	if g.war.standing(str(d.ally)) >= 50.0:
 		s[1] += 10.0
-	if g.story.flag("clans_pledged"):
-		s[1] += 6.0
-	if g.story.flag("plan_wall"):
-		s[1] += 18.0
-	if g.story.flag("plan_spear"):
-		s[1] -= 6.0
-	if g.story.flag("hunt_fleet"):
-		s[0] -= 6.0
+	for f in d.get("swing", {}):
+		if g.story.flag(str(f)):
+			s[0] += float(d.swing[f][0])
+			s[1] += float(d.swing[f][1])
 	return s
 
 # ------------------------------------------------------------------ begin
@@ -214,7 +225,7 @@ func mouth(e: Dictionary) -> Vector2:
 	return g.msiege.place(e, str(e.foe)) + Vector2(h.mouth[0], h.mouth[1])
 
 func heart(e: Dictionary) -> Vector2:
-	return g.msiege.place(e, str(e.foe)) + HEART
+	return g.msiege.place(e, str(e.foe)) + (HEART[str(e.foe)] as Vector2)
 
 ## Every frame of the battle (fleet_battle.step).
 func step(e: Dictionary, dt: float):
@@ -222,7 +233,7 @@ func step(e: Dictionary, dt: float):
 		return
 	var foe := str(e.foe)
 	var b: Dictionary = e.bt
-	if g.msiege.has(e, foe) and g.story.flag("plan_spear") and _once(e, "spear"):
+	if g.msiege.has(e, foe) and g.story.flag(str(def(str(e.last)).get("early", ""))) and _once(e, "spear"):
 		g.msiege.giants(e)[foe].s[2] = 0
 		for p in g.msiege.parts(e, foe):
 			if str(p.goal) == "mshd" and int(p.slot) == 2:
@@ -254,11 +265,11 @@ func _friends(e: Dictionary):
 			if g.factions.is_ai(str(f)):
 				s.fac = f
 			else:
-				s.model = SKIFF
+				s.model = HULLS[f].get(k, HULLS[f][""])
 				s.band = g.jobs.help_name(str(f))
 			s.hp = g.combat.hp_cap(s)
 			s.sh = g.combat.sh_cap(s)
-		if f == "rust":
+		if f == str(def(str(e.last)).friends[0]):
 			say(e, "allies")
 		if not g.smoke:
 			g.audio.play("warp", g.S.player, -2.0)
@@ -273,11 +284,15 @@ func hud(e: Dictionary) -> Dictionary:
 		var x: Dictionary = e.end
 		if str(x.st) == "gone":
 			return {}
-		if _is(x) == "home":
+		var w: Dictionary = how(e).words
+		if _is(e) == "home":
 			if str(x.st) == "tear":
-				return {"text": "SHE IS TEARING FREE", "sub": "Get to her side", "f": clampf(float(x.t) / TEAR, 0.0, 1.0)}
-			return {"text": "GUARD HER WAY HOME", "sub": "Hull %d%%  ·  %d of their fighters after her" % [int(round(float(x.hp) * 100.0)), hunters(e).size()], "f": float(x.hp)}
-		return {"text": "THEY ARE FLYING TO THE SONG", "sub": "Hold your fire" if float(x.t) < GUNS else "Every gun you have", "f": clampf(float(x.t) / GUNS, 0.0, 1.0)}
+				return {"text": w.tear, "sub": "Get to its side", "f": clampf(float(x.t) / TEAR, 0.0, 1.0)}
+			return {"text": w.guard, "sub": "Hull %d%%  ·  %d of their fighters after her" % [int(round(float(x.hp) * 100.0)), hunters(e).size()], "f": float(x.hp)}
+		if _is(e) == "beacon":
+			var all: Array = g.battle.ships(e, str(e.foe))
+			return {"text": w.come, "sub": "%s  ·  %d of %d" % [w.hold, all.filter(func(s): return down(s)).size(), all.size()], "f": clampf(float(x.t) / (STOP + LEAVE), 0.0, 1.0)}
+		return {"text": w.come, "sub": w.hold if float(x.t) < GUNS else w.fire, "f": clampf(float(x.t) / GUNS, 0.0, 1.0)}
 	if window(e):
 		return {"text": "FLY INTO ITS HARBOUR MOUTH", "sub": g.controls.fill("Its shields are down. {interact} at the mouth takes you in"), "f": 1.0}
 	return {}
@@ -304,7 +319,7 @@ func enter() -> bool:
 	var m := mission(e)
 	if not g.smoke:
 		g.audio.play("warp", Vector2.ZERO, -2.0)
-	return g.scenes.enter("heart", {"label": "THE MOUTH", "sub": str(m.site), "mission": m, "hold_sim": true})
+	return g.scenes.enter(str(ROOMS[str(e.foe)]), {"label": "THE MOUTH", "sub": str(m.site), "mission": m, "hold_sim": true})
 
 func mission(e: Dictionary) -> Dictionary:
 	var k := str(e.last)
@@ -347,20 +362,28 @@ func on_leave(m: Dictionary, outcome: int, died: bool):
 	e.boarded = true
 	g.bgoals.drop(e)
 	e.end = {"i": outcome, "t": 0.0, "p": heart(e), "a": 0.0, "hp": 1.0, "st": "tear"}
-	say(e, "clear_a" if _is(e.end) == "home" else "clear_b")
+	say(e, "clear_a" if outcome == 0 else "clear_b")
 
 # ------------------------------------------------------------ the two endings
 
-func _is(x: Dictionary) -> String:
-	return str(ENDINGS[int(x.i)])
+## How the ending you chose is played (ENDINGS), and which kind it is.
+func how(e: Dictionary) -> Dictionary:
+	return ENDINGS[str(def(str(e.last)).ends[int(e.end.i)])]
+
+func _is(e: Dictionary) -> String:
+	return str(how(e).kind)
+
+## This ship of theirs has seen the light, and stopped.
+func down(s: Dictionary) -> bool:
+	return s.get("calm", false)
 
 ## They have stopped fighting: they only hear her.
 func charmed(e: Dictionary) -> bool:
-	return e.has("last") and e.has("end") and str(e.end.st) != "gone" and (_is(e.end) == "lure" or str(e.end.st) == "tear")
+	return e.has("last") and e.has("end") and str(e.end.st) != "gone" and (_is(e) == "lure" or _is(e) == "beacon" or str(e.end.st) == "tear")
 
 ## Nobody else is coming for them.
 func spent(e: Dictionary, side: String) -> bool:
-	return e.has("last") and e.has("end") and side == str(e.foe) and (_is(e.end) == "lure" or str(e.end.st) != "fly")
+	return e.has("last") and e.has("end") and side == str(e.foe) and (_is(e) != "home" or str(e.end.st) != "fly")
 
 func hunters(e: Dictionary) -> Array:
 	return g.battle.ships(e, str(e.foe)).filter(func(s): return s.get("song", false))
@@ -369,17 +392,23 @@ func _ending(e: Dictionary, dt: float):
 	var x: Dictionary = e.end
 	x.t = float(x.t) + dt
 	if charmed(e):
-		for s in g.battle.ships(e, str(e.foe)):
+		for s in g.battle.ships(e, str(e.foe)) + (g.battle.ships(e, str(e.ally)) if _is(e) == "beacon" else []):
 			s.erase("duel")
 			s.tid = -1
 	if str(x.st) == "gone":
 		_wrecked(e)
-	elif _is(x) == "home":
-		_home(e, x, dt)
 	else:
-		_lure(e, x, dt)
+		match _is(e):
+			"home":
+				_home(e, x, dt)
+			"beacon":
+				_beacon(e, x, dt)
+			_:
+				_lure(e, x, dt)
 
 func _home(e: Dictionary, x: Dictionary, dt: float):
+	var hw := how(e)
+	var big: float = hw.size
 	var p: Vector2 = x.p
 	var to: Vector2 = g.msiege.place(e, str(e.ally)) + BERTH if g.msiege.alive(e, str(e.ally)) else g.battle.safe_pos(e)
 	if str(x.st) == "tear":
@@ -395,14 +424,14 @@ func _home(e: Dictionary, x: Dictionary, dt: float):
 		x.st = "fly"
 		if not g.smoke:
 			g.blasts.add(p, 170.0, 2.0, 30.0)
-			g.blasts.shock(p, 700.0, 2.0, SONG)
+			g.blasts.shock(p, 700.0, 2.0, hw.col)
 			g.blasts.scraps(p, 120.0, 30)
 			g.audio.play("ship_break", p)
 			g.shake(14.0)
-			g.progress.show_banner("SHE IS FREE", "Stay beside her until she is under your side's guns", COL, 5)
+			g.progress.show_banner(hw.words.free, hw.words.stay, COL, 5)
 		return
 	var d := to - p
-	var v := FLY_V * clampf(d.length() / 160.0, 0.25, 1.0) * clampf((float(x.t) - TEAR) / 3.0, 0.1, 1.0)
+	var v := float(hw.v) * clampf(d.length() / 160.0, 0.25, 1.0) * clampf((float(x.t) - TEAR) / 3.0, 0.1, 1.0)
 	x.a = lerp_angle(float(x.a), d.angle(), minf(1.0, dt * 0.8))
 	x.p = p + d.normalized() * minf(d.length(), v * dt)
 	# five of their fighters are after her at most
@@ -423,7 +452,7 @@ func _home(e: Dictionary, x: Dictionary, dt: float):
 		if (s.p as Vector2).distance_to(p) < HUNT_R:
 			x.hp = maxf(FLOOR, float(x.hp) - HUNT_DPS * dt)
 			if not g.smoke and rng.randf() < dt * 2.2:
-				g.vworld.faction_beam(str(e.foe), s.p, p + Vector2.from_angle(rng.randf() * TAU) * 40.0, 0.7)
+				g.vworld.faction_beam(str(e.foe), s.p, p + Vector2.from_angle(rng.randf() * TAU) * 40.0 * big, 0.7)
 	if d.length() > 24.0:
 		return
 	e.guard = float(x.hp)
@@ -434,7 +463,7 @@ func _lure(e: Dictionary, x: Dictionary, dt: float):
 	if t > 3.0 and str(x.st) == "tear":
 		x.st = "sing"
 		if not g.smoke:
-			g.progress.show_banner("THEY HEAR HER", "Every ship they have is turning towards the song", COL, 5)
+			g.progress.show_banner(how(e).words.hear, how(e).words.turn, COL, 5)
 	if t < GUNS:
 		return
 	if str(x.st) != "burn":
@@ -457,6 +486,38 @@ func _lure(e: Dictionary, x: Dictionary, dt: float):
 		for s in g.battle.ships(e, str(e.foe)):
 			g.combat.destroy(int(e.wi), s)
 		_done(e, "end_b", 9.0)
+
+## They see it, and one after another they stop. Nobody dies of this one.
+func _beacon(e: Dictionary, x: Dictionary, dt: float):
+	var t := float(x.t)
+	if t > 3.0 and str(x.st) == "tear":
+		x.st = "sing"
+		if not g.smoke:
+			g.progress.show_banner(how(e).words.hear, how(e).words.turn, COL, 6)
+			g.audio.play("light_on", x.p, 2.0)
+			g.flash(Color("#fff0c8"), 0.5)
+	if str(x.st) == "tear":
+		return
+	# out of the wreck and up over the field, where it will stay
+	x.p = (x.p as Vector2).lerp(g.battle.FIELD + Vector2(0, -300), minf(1.0, dt * 0.16))
+	var all: Array = g.battle.ships(e, str(e.foe))
+	var due := clampf((t - 3.0) / (STOP - 3.0), 0.0, 1.0) * all.size()
+	var n: int = all.filter(func(s): return down(s)).size()
+	for s in all:
+		if n >= due:
+			break
+		if not down(s):
+			s.calm = true
+			n += 1
+			if not g.smoke:
+				g.rings.append({"p": s.p, "r": 8.0, "max": 70.0, "life": 0.9, "col": LIGHT})
+	if t < STOP + LEAVE:
+		return
+	for s in all:                       # they go home, whole
+		g.S.worlds[int(e.wi)].warships.erase(s)
+		if not g.smoke and g.drawer.visible(s.p, 200.0):
+			g.rings.append({"p": s.p, "r": 6.0, "max": 120.0, "life": 0.5, "col": Color("#bfe6ff")})
+	_done(e, "end_b", 9.0)
 
 ## It is settled: now their mothership goes, and the battle with it.
 func _done(e: Dictionary, line: String, secs: float):
@@ -492,13 +553,16 @@ func settle(e: Dictionary):
 	var d := def(k)
 	var i := int(e.end.i)
 	g.story.settle({"story": k, "sstep": g.story.steps(k).size(), "branch": i, "faction": str(d.ally), "tier": TIER, "planet": int(e.wi)}, str(d.foe))
-	g.finale.weaken(str(d.foe), float(CUT[i][0]), float(CUT[i][1]))
+	g.finale.weaken(str(d.foe), float(d.cut[i][0]), float(d.cut[i][1]))
 	var pay: float = g.pay.job_pay(TIER, PAY + GUARD_PAY * float(e.get("guard", 0.0)))
 	g.earn(pay)
 	g.story.st().flags["paint_" + str(d.paint)] = true
 	if not str(d.title) in g.finale.titles():
 		g.finale.titles().append(str(d.title))
 	var fin: Dictionary = g.story.def(k).finale[i]
+	if fin.get("peace", false):
+		g.war.peace()
+		g.reputation.change(str(d.foe), float(fin.stand.get(str(d.foe), 0.0)), str(g.story.def(k).name))
 	if g.get("goals") != null:
 		g.goals.push_card({"kind": "debrief", "title": str(g.story.def(k).name), "from": g.people.name_of(str(g.story.def(k).who)), "credits": pay, "bonus": float(fin.get("credits", 0.0)),
 			"lines": ["✓ " + str(fin.label), "★ %s livery, free on any hull" % str(g.purchases.refit.paint_def(str(d.paint)).name), "★ Title: %s" % str(d.title)], "thanks": str(fin.result)})
@@ -510,8 +574,14 @@ func lead(e: Dictionary, s: Dictionary, dt: float) -> bool:
 	var p: Vector2 = e.end.p
 	if charmed(e):
 		s.tid = -1
-		if _is(e.end) == "home":
+		if _is(e) == "home" or _is(e) == "beacon" and not down(s):
 			g.battle.steer(s, p, dt, 0.25)       # they drift, listening
+			return true
+		if _is(e) == "beacon":
+			if float(e.end.t) > STOP + 2.0:       # and home
+				g.battle.steer(s, (s.p as Vector2) - g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 600.0, dt, 2.2)
+			else:
+				g.battle.steer(s, p, dt, 0.05)
 			return true
 		var a := TAU * fposmod(int(s.id) * 0.618, 1.0) + float(g.time) * 0.05
 		var r := RING * (0.45 + 0.55 * fposmod(int(s.id) * 0.37, 1.0))
@@ -552,7 +622,7 @@ func entries(app) -> Array:
 		var with: Array = friends(k).map(func(f): return g.jobs.help_name(str(f)))
 		en.desc = "The %s is at %s and so is everyone you could bring. %sBreak its three shield projectors, fly into its harbour mouth, and finish it on foot at its heart. Bring a gun, armour and medpens. If you go down, you can try again." % [
 			str(d.ship), str(g.db.systems[g.db.system_of(wi)].name), ("With you: %s. " % ", ".join(with)) if not with.is_empty() else ""]
-		en.route = func(): app._route(wi, g.battle.field_pos(wi))
+		en.route = func(): app._route(wi, g.battle.FIELD)
 		en.accept = func(): begin(k)
 		out.append(en)
 	return out
@@ -588,27 +658,31 @@ func scene() -> Array:
 		var ship: String = g.msiege.on_deck()
 		if ship != "":
 			var o: Dictionary = g.story.round_at(ship)
-			return ["eve", 0] if not o.is_empty() and def(str(o.get("story", ""))).size() > 0 else []
+			return [piece(str(o.story), "eve"), 0] if not o.is_empty() and def(str(o.get("story", ""))).size() > 0 else []
 		return ["homecoming", 0] if _homecoming(hall) else []
 	var e: Dictionary = g.battle.cur
 	if not e.is_empty() and e.has("last") and g.battle.live(e):
 		if e.has("end") and str(e.end.st) != "gone":
 			# the choir comes in as she tears free; the guns answer at the same place
-			return ["home", 0, 46.0 - TEAR] if _is(e.end) == "home" else ["trap", 0, 46.0 - GUNS]
+			return [piece(str(e.last), "home"), 0, 46.0 - TEAR] if _is(e) == "home" else [piece(str(e.last), "trap"), 0, 46.0 - (GUNS if _is(e) == "lure" else 6.0)]
 		if not e.has("end"):
-			return ["crown", 1 if shields(e) == 0 else 0]
+			return [piece(str(e.last), "crown"), 1 if shields(e) == 0 else 0]
 		return [cue.get_slice(":", 0), 0] if cue != "" else []
 	for o in g.S.contracts.active:
 		if str(o.get("kind", "")) == "muster" and o.get("spawned", false) and int(o.planet) == int(g.S.current) and g.muster.site(o).distance_to(g.S.player) < 2200.0:
-			return ["lanes", g.muster.opened(o)]
+			return [piece(str(o.get("story", "")), "lanes"), g.muster.opened(o)]
 	return []
+
+## The music of a scene: the Vharr war's own, or what the chapter says instead.
+func piece(k: String, scene_: String) -> String:
+	return str(def(k).get("score", {}).get(scene_, scene_))
 
 ## The first time you walk into the Oruun quarter after it (oruun_quarter.gd).
 func _homecoming(hall) -> bool:
 	if home_t > 0.0:
 		return true
 	var s: Dictionary = g.story.st()
-	if s.get("welcomed", false) or not (g.story.flag("song_home") or g.story.flag("song_lure")) or not "floors" in hall or str(hall.floors[int(hall.fl)].get("id", "")) != "quarter":
+	if s.get("welcomed", false) or not ["song_home", "song_lure", "light_trade", "light_all"].any(func(f): return g.story.flag(f)) or not "floors" in hall or str(hall.floors[int(hall.fl)].get("id", "")) != "quarter":
 		return false
 	s.welcomed = true
 	home_t = HOME_T
@@ -623,24 +697,30 @@ func look() -> Vector2:
 		return Vector2.ZERO
 	var x: Dictionary = e.end
 	var k := 0.0
-	if _is(x) == "home":
+	if _is(e) == "home":
 		k = clampf(float(x.t) / 1.5, 0.0, 1.0) * clampf((TEAR + 2.5 - float(x.t)) / 1.5, 0.0, 1.0)
+	elif _is(e) == "beacon":
+		k = clampf(float(x.t) / 2.0, 0.0, 1.0) * clampf((11.0 - float(x.t)) / 3.0, 0.0, 1.0) * 0.8
 	elif float(x.t) > GUNS - 5.0 and float(x.t) < GUNS + BURN:
 		k = clampf((float(x.t) - GUNS + 5.0) / 2.0, 0.0, 1.0) * clampf((GUNS + BURN - float(x.t)) / 2.0, 0.0, 1.0)
 	return ((x.p as Vector2) - (g.S.player as Vector2)) * k * k * (3.0 - 2.0 * k)
 
 func draw_voxel(v):
 	var e: Dictionary = g.battle.cur
+	if e.is_empty() or not e.has("end"):
+		var hp := beacon_at()
+		if hp != Vector2.INF and g.drawer.visible(hp, 1400.0):
+			_lighthouse(v, hp, 1.0)
 	if e.is_empty() or not e.has("last") or not g.battle.live(e):
 		return
 	var t := float(g.time)
-	var c: Color = v.energy(SONG)
+	var foe_l := SONG if str(e.foe) == "vharr" else LIGHT
 	if not e.has("end"):
 		if not g.msiege.alive(e, str(e.foe)):
 			return
 		# you can see her through the hull, and hear her
 		var h := heart(e)
-		v.add_light(h, 120.0, 520.0, SONG, 0.7 + 0.5 * sin(t * 1.6))
+		v.add_light(h, 120.0, 520.0, foe_l, 0.7 + 0.5 * sin(t * 1.6))
 		if window(e):
 			var m := mouth(e)
 			for i in range(3):
@@ -650,10 +730,17 @@ func draw_voxel(v):
 		return
 	var x: Dictionary = e.end
 	var p: Vector2 = x.p
-	if str(x.st) == "gone" and _is(x) == "lure":
+	var kind := _is(e)
+	var hw := how(e)
+	var tone: Color = hw.col
+	var c: Color = v.energy(tone)
+	if kind == "beacon":
+		_lighthouse(v, p, clampf((float(x.t) - 1.0) / 5.0, 0.0, 1.0))
+		return
+	if str(x.st) == "gone" and kind == "lure":
 		return
 	var sing := 0.5 + 0.5 * sin(t * 2.1)
-	if _is(x) == "lure":
+	if kind == "lure":
 		v.add_light(p, 130.0, 900.0, SONG, 1.6 + 1.2 * sing)
 		# the song going out of her: rings of notes that widen and fade
 		for i in range(4):
@@ -667,21 +754,56 @@ func draw_voxel(v):
 		return
 	if str(x.st) == "tear":
 		var k := clampf(float(x.t) / TEAR, 0.0, 1.0)
-		v.add_light(p, 120.0, 700.0, SONG, 1.0 + 3.0 * k)
+		v.add_light(p, 120.0, 700.0, tone, 1.0 + 3.0 * k)
 		for i in range(5):
 			Energy.bolt(v, p, p + Vector2.from_angle(i * 1.26 + floorf(t * 6.0) * 0.7) * (120.0 + 160.0 * k), c, int(t * 9.0) + i * 7, 1.4, 60.0, 10.0, 4.0e5)
 		return
 	var a := float(x.a)
-	v.put("vx_sixth_ship", p, a, 1.0, Color(0, 0, 0, 1), 16.0, p.y + 400.0)
-	v.add_light(p, 60.0, 380.0, SONG, 1.2 + 0.6 * sing)
+	var big: float = hw.size
+	v.put(hw.model, p, a, 1.0, Color(0, 0, 0, 1), 16.0, p.y + 400.0)
+	v.add_light(p, 60.0, 380.0, tone, 1.2 + 0.6 * sing)
 	for i in range(2):
-		var q := p - Vector2.from_angle(a) * 150.0 + Vector2.from_angle(a).orthogonal() * (i * 44.0 - 22.0)
-		Energy.exhaust(v, q, a + PI, 2.2, t + i * 0.3, c, 16.0, p.y + 399.0)
+		var q := p - Vector2.from_angle(a) * 150.0 * big + Vector2.from_angle(a).orthogonal() * (i * 44.0 - 22.0) * big
+		Energy.exhaust(v, q, a + PI, 2.2 * lerpf(0.5, 1.0, big), t + i * 0.3, c, 16.0, p.y + 399.0)
 	for i in range(3):
 		var u := fposmod(t * 0.3 + i / 3.0, 1.0)
-		g.vworld._defer_fx("halo", [p, 120.0 + 260.0 * u, SONG, 0.22 * (1.0 - u)])
+		g.vworld._defer_fx("halo", [p, 120.0 + 260.0 * u, tone, 0.22 * (1.0 - u)])
+	if tone == LIGHT:
+		_sweep(v, p, 0.5, 520.0, 16.0)
 	if float(x.hp) < 0.7 and not g.smoke and rng.randf() < 0.2:
 		g.part(p + Vector2(rng.randf_range(-70, 70), rng.randf_range(-20, 20)), Vector2(rng.randf_range(-20, 20), rng.randf_range(-20, 20)), 1.2, Color("#ffb35a"), 3.0, 1)
+
+## Two arms of light going round, as a lighthouse's do.
+func _sweep(v, p: Vector2, k: float, far: float, z: float):
+	var t := float(g.time)
+	for i in range(2):
+		var a := t * 0.55 + PI * i
+		var f := Vector2.from_angle(a)
+		Energy.beam(v, p + f * 24.0, p + f * far, v.energy(LIGHT.lerp(Color.BLACK, 0.45)), t + i, 7.0 * k, z, "beam", p.y + 398.0)
+		for j in range(6):
+			var u := (j + 0.7) / 6.0
+			v.add_light(p + f * far * u, 50.0, 190.0, LIGHT, 1.8 * k * (1.0 - 0.7 * u))
+
+## The Light, lit for everyone: over the battle, and over Highbank ever after.
+func _lighthouse(v, p: Vector2, k: float):
+	var t := float(g.time)
+	v.put("vx_light_cradle", p, t * 0.12, 1.3, Color(0, 0, 0, 1), 40.0, p.y + 500.0)
+	if k <= 0.0:
+		return
+	v.add_light(p, 110.0, 1100.0 * k, LIGHT, 2.4 * k + 0.4 * sin(t * 1.7))
+	Energy.orb(v, p, 26.0 * k + 2.0 * sin(t * 2.3), v.energy(LIGHT), t, 74.0, p.y + 501.0)
+	_sweep(v, p, 0.4 + 1.1 * k, 1300.0 * k, 60.0)
+	for i in range(3):
+		var u := fposmod(t * 0.12 + i / 3.0, 1.0)
+		g.vworld._defer_fx("halo", [p, (160.0 + 900.0 * u) * k, LIGHT, 0.16 * (1.0 - u)])
+
+## Where it hangs once the war is over.
+func beacon_at() -> Vector2:
+	var k := "patient_light"
+	if not g.story.flag("light_all") or not bool(g.story.rec(k).closed):
+		return Vector2.INF
+	var wi := world(k)
+	return g.battle.FIELD + Vector2(0, -300) if wi == int(g.S.current) else Vector2.INF
 
 func draw(d):
 	var e: Dictionary = g.battle.cur
@@ -696,7 +818,7 @@ func draw(d):
 				var a := float(g.time) * 0.9 + TAU * i / 4.0
 				d.ci.draw_arc(m, r, a, a + 0.9, 14, Color(COL, 0.9), 3.0 * px)
 			d.label(m + Vector2(0, r + 20.0 * px), "THE WAY IN", COL, 11)
-	elif e.has("end") and _is(e.end) == "home" and str(e.end.st) == "fly" and d.visible(e.end.p, 200.0):
+	elif e.has("end") and _is(e) == "home" and str(e.end.st) == "fly" and d.visible(e.end.p, 200.0):
 		var q: Vector2 = (e.end.p as Vector2) + Vector2(-60.0, 100.0)
 		d.ci.draw_rect(Rect2(q, Vector2(120.0, 5.0 * px)), Color(0, 0, 0, 0.6))
 		d.ci.draw_rect(Rect2(q, Vector2(120.0 * float(e.end.hp), 5.0 * px)), Color("#8fe07a") if float(e.end.hp) > 0.5 else Color("#ff8a4a"))
@@ -704,11 +826,14 @@ func draw(d):
 
 # --------------------------------------------------------------------- dev
 
-## Dev (--lastwar [lanes|eve|battle|door|inside|heart|home|lure]).
+## Dev (--lastwar [concord] [lanes|eve|battle|door|inside|heart|home|lure]; for the
+## Concord's the last two are carry and beacon).
 func dev_start(k: String, at: String):
 	g.S.unlocked = g.db.planets.size()
-	for f in ["concord", "rust"]:
-		if g.factions.standing(f) < 40.0:
+	for f in g.war.ALLIES[str(g.story.def(k).war)]:
+		if not g.factions.is_ai(f):
+			g.orgs.change(f, maxf(0.0, 150.0 - g.orgs.value(f)), "dev")
+		elif g.factions.standing(f) < 40.0:
 			g.factions.change(f, 40.0 - g.factions.standing(f), "dev")
 	g.war.declare(str(g.story.def(k).war))
 	var r: Dictionary = g.story.rec(k)
@@ -728,7 +853,7 @@ func dev_start(k: String, at: String):
 	var e := begin(k)
 	if e.is_empty():
 		return
-	g.S.player = g.battle.field_pos(wi) + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
+	g.S.player = g.battle.FIELD + g.battle.OUT * g.battle.sgn(e, str(e.ally)) * 900.0
 	for i in range(30 if at != "battle" else 1):
 		g.gevents.step(0.1)
 	if at == "battle":
@@ -742,6 +867,6 @@ func dev_start(k: String, at: String):
 		var m := mission(e)
 		m.at = at
 		g.ground.ensure_mode()
-		g.scenes.enter("heart", {"label": "THE MOUTH", "sub": str(m.site), "mission": m, "hold_sim": true})
-	elif at in ENDINGS:
-		on_leave(mission(e), ENDINGS.find(at), false)
+		g.scenes.enter(str(ROOMS[str(e.foe)]), {"label": "THE MOUTH", "sub": str(m.site), "mission": m, "hold_sim": true})
+	elif at in def(k).ends:
+		on_leave(mission(e), (def(k).ends as Array).find(at), false)

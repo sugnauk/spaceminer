@@ -7,9 +7,9 @@ extends RefCounted
 ## g.muster through war_jobs.gd, which jobs.gd hands the kind to; the chain's
 ## step says whose lanes they are, so any enemy's final chapter can use it.
 ##
-## What earlier decisions change: crown_warned brings a ship more through every
-## open lane, crown_silent one more guard on every spire, hunt_fleet (their
-## gunners hear the enemy coming) one ship fewer in each answer.
+## What earlier decisions change is the step's: `more` brings a ship more through
+## a lane, `guard` one more guard on every spire, `thin` one ship fewer in each
+## answer. Whoever is in `quiet` comes, but doesn't fight: they wait by their lane.
 ##
 ## Job fields: lanes [{who, name, open, came}], wave (answers sent), last (the
 ## final force is out). Ships carry wjob = the job's id, spires also `spire`.
@@ -30,6 +30,8 @@ const FRIEND := 5.0              # how much tougher than a hired interceptor the
 const MEND := 0.35              # of your hull, from each friend who comes through
 const GOOD := Color("#8fe07a")
 const RED := Color("#ff5a4a")
+## Lightning between the spires, and their glow: [strand, its second thread].
+const WEB := {"vharr": [Color(1.0, 0.24, 0.32), Color(0.9, 0.32, 0.65)], "concord": [Color(0.35, 0.72, 1.0), Color(1.0, 0.82, 0.45)]}
 
 var g
 var web_t := 0.0
@@ -75,8 +77,23 @@ func raiders(o: Dictionary) -> int:
 func will(who: String) -> bool:
 	return true if who == "oruun" else g.war.will(who)
 
-func force(who: String) -> int:
-	return SHIPS + (1 if g.story.flag("crown_warned") else 0) + (1 if who == "rust" and g.story.flag("clans_pledged") else 0)
+func force(o: Dictionary, who: String) -> int:
+	var sd: Dictionary = g.story.step_def(o)
+	if who in sd.get("quiet", []):
+		return 0
+	var n := SHIPS
+	for f in sd.get("more", {}):
+		if g.story.flag(str(f)) and str(sd.more[f]) in ["all", who]:
+			n += 1
+	return n
+
+## How many of a step's flags you have.
+func _count(o: Dictionary, k: String) -> int:
+	return (g.story.step_def(o).get(k, []) as Array).filter(func(f): return g.story.flag(str(f))).size()
+
+## What stands in the lanes.
+func noun(o: Dictionary) -> String:
+	return str(g.story.step_def(o).get("spire", "spire"))
 
 # ------------------------------------------------------------------- step
 
@@ -90,8 +107,8 @@ func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
 		o.spawned = true
 		for i in range(3):
 			_spire(o, wi, i)
-			_answer(o, wi, spot(o, i), 1 + int(o.tier) / 2 + (1 if g.story.flag("crown_silent") else 0))
-		g.combat.alert("Three spires hold the lanes shut. Break them", RED, true, "The lanes are shut")
+			_answer(o, wi, spot(o, i), 1 + int(o.tier) / 2 + _count(o, "guard"))
+		g.combat.alert("Three %ss hold the lanes shut. Break them" % noun(o), RED, true, "The lanes are shut")
 		return
 	for i in range(3):
 		if not bool(o.lanes[i].open) and spire(o, i).is_empty():
@@ -106,7 +123,7 @@ func _spire(o: Dictionary, wi: int, i: int):
 	s.tough = float(s.tough) * TOUGH
 	s.hp = g.combat.hp_cap(s)
 	s.sh = g.combat.sh_cap(s)
-	s.model = "vx_lane_spire_vharr"
+	s.model = "vx_lane_spire_" + str(o.foe)
 	s.sc = 1.5
 	s.hit_as = "heavy"
 
@@ -130,8 +147,9 @@ func _open(o: Dictionary, wi: int, i: int):
 	var at := spot(o, i)
 	var out := (at - site(o)).normalized()
 	if bool(l.came):
-		for k in range(force(who)):
-			var p := at + out * 260.0 + out.orthogonal() * (k - (force(who) - 1) * 0.5) * 90.0
+		var many := force(o, who)
+		for k in range(many):
+			var p := at + out * 260.0 + out.orthogonal() * (k - (many - 1) * 0.5) * 90.0
 			var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, "you", "interceptor", p), int(o.tier), false)
 			s.tough = float(s.tough) * FRIEND    # they came to stay
 			s.hp = g.combat.hp_cap(s)
@@ -153,7 +171,7 @@ func _open(o: Dictionary, wi: int, i: int):
 		g.progress.show_banner("%s IS OPEN" % str(l.name).to_upper(), "Here they come: %s" % g.jobs.help_name(who) if bool(l.came) else "Nobody comes. They don't trust you enough yet", GOOD if bool(l.came) else Color("#c8d0da"), 5)
 	var n := opened(o)
 	o.wave = n
-	var less := 1 if g.story.flag("hunt_fleet") else 0
+	var less := _count(o, "thin")
 	if n < 3:
 		_answer(o, wi, site(o) - out * FAR * 0.6, maxi(1, int(o.tier) + n - less))
 		return
@@ -202,7 +220,7 @@ func target(o: Dictionary) -> Dictionary:
 	for i in range(3):
 		if not bool(o.lanes[i].open) and (at < 0 or me.distance_to(spot(o, i)) < me.distance_to(spot(o, at))):
 			at = i
-	return {"planet": wi, "p": spot(o, maxi(0, at)), "label": "SPIRE ACROSS " + str(o.lanes[maxi(0, at)].name).to_upper()}
+	return {"planet": wi, "p": spot(o, maxi(0, at)), "label": "%s ACROSS " % noun(o).to_upper() + str(o.lanes[maxi(0, at)].name).to_upper()}
 
 func progress(o: Dictionary) -> float:
 	return 0.28 * opened(o) + (0.1 if bool(o.last) else 0.0)
@@ -211,7 +229,7 @@ func steps(o: Dictionary, here: bool, go: String) -> Array:
 	var out: Array = [[go, here]]
 	for l in o.lanes:
 		var who: String = g.jobs.help_name(str(l.who))
-		out.append(["Break the spire across %s  (%s)" % [str(l.name), ("%s came" if bool(l.came) else "%s stayed away") % who if bool(l.open) else ("%s will come" if will(str(l.who)) else "%s won't come yet") % who], bool(l.open)])
+		out.append(["Break the %s across %s  (%s)" % [noun(o), str(l.name), ("%s came" if bool(l.came) else "%s stayed away") % who if bool(l.open) else ("%s will come" if will(str(l.who)) else "%s won't come yet") % who], bool(l.open)])
 	out.append(["Beat the last force they send", false])
 	return out
 
@@ -221,14 +239,15 @@ func draw_voxel(v, o: Dictionary):
 	if not o.get("spawned", false):
 		return
 	var t := float(g.time)
-	var col := Color(1.0, 0.24, 0.32)
+	var col: Color = WEB[str(o.foe)][0]
+	var col2: Color = WEB[str(o.foe)][1]
 	for w in webs(o):
 		var a: Vector2 = w[0]
 		var b: Vector2 = w[1]
 		if not g.drawer.visible((a + b) * 0.5, R):
 			continue
 		for k in range(2):
-			Energy.bolt(v, a, b, v.energy(col.lerp(Color(0.75, 0.4, 1.0), 0.5 * k)), int(t * 11.0) + k * 17, 1.5 - 0.5 * k, 46.0, 14.0 * sin(t * 3.0 + k * 2.0), -5.0e5)
+			Energy.bolt(v, a, b, v.energy(col2 if k == 1 else col), int(t * 11.0) + k * 17, 1.5 - 0.5 * k, 46.0, 14.0 * sin(t * 3.0 + k * 2.0), -5.0e5)
 		for k in range(4):
 			v.add_light(a.lerp(b, (k + 0.5) / 4.0), 40.0, 260.0, col, 0.7 + 0.4 * sin(t * 13.0 + k * 1.9))
 	for i in range(3):
@@ -248,6 +267,11 @@ func draw_voxel(v, o: Dictionary):
 				var q := p + out * (720.0 - 820.0 * u)
 				v.add_light(q, 20.0, 150.0, c, 1.1 * sin(u * PI))
 				g.vworld._defer_fx("halo", [q, 46.0, c, 0.4 * sin(u * PI)])
+			if bool(o.lanes[i].came) and force(o, str(o.lanes[i].who)) == 0:
+				# the ones who came unarmed lie off their lane with their lamps lit
+				var at := p + out * 190.0 + Vector2(0, 8.0 * sin(t * 0.7))
+				v.put("vx_sixth_ship", at, (-out).angle(), 0.6, Color(0, 0, 0, 1), 10.0, at.y)
+				v.add_light(at, 40.0, 260.0, Color(1.0, 0.82, 0.45), 1.1 + 0.3 * sin(t * 1.7))
 
 func draw(d, o: Dictionary, k: float):
 	if not o.get("spawned", false):

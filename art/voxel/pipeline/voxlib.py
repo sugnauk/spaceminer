@@ -571,6 +571,38 @@ BOOKS = {
         ("hw_glow", "#b472ff", 1.0, 0),
         ("hw_gum", "#74418f", 0.05, 0),
     ],
+    # the Concord war's last chapter: Admiral Holt and her vault (boss_holt.py),
+    # and the Patient Light (patient_light.py)
+    "holt": [
+        ("ho_plate", "#c9d2dd", 0, 0.12),      # command armour, white enamel
+        ("ho_plate2", "#8f9bab", 0, 0.15),
+        ("ho_navy", "#24386a", 0, 0.05),
+        ("ho_navy2", "#172344", 0, 0.05),
+        ("ho_gold", "#d8a83c", 0.05, 0.25),
+        ("ho_gold2", "#97701f", 0, 0.2),
+        ("ho_dark", "#1b2029", 0, 0.1),
+        ("ho_steel", "#7c8794", 0, 0.3),
+        ("ho_steel2", "#4c5561", 0, 0.25),
+        ("ho_blade", "#e3edf5", 0.12, 0.35),
+        ("ho_lit", "#6fd0ff", 1.3, 0),         # the ship's own lights
+        ("ho_skin", "#cf9f80", 0, 0),
+        ("ho_skin2", "#ad7c60", 0, 0),
+        ("ho_eye", "#2f5488", 0.1, 0),
+        ("ho_hair", "#9aa1a9", 0, 0.05),
+        ("ho_hair2", "#6d747d", 0, 0.05),
+        ("ho_red", "#b5303a", 0, 0),
+        ("ho_haz", "#dcb02e", 0, 0),           # stripes on a blast door
+        ("ho_door", "#66717d", 0, 0.2),
+        ("ho_door2", "#414a55", 0, 0.2),
+        ("ho_stone", "#cbbf9f", 0, 0),         # the elder kind's: warm, worn smooth
+        ("ho_stone2", "#998d70", 0, 0),
+        ("ho_stone3", "#675d49", 0, 0),
+        ("ho_rune", "#ffc560", 0.9, 0),
+        ("ho_light", "#fff0c4", 3.0, 0),       # the Light
+        ("ho_light2", "#ffce6e", 1.8, 0),
+        ("ho_glass", "#9fc8d6", 0.15, 0.1),
+        ("ho_warn", "#ff5a3c", 1.2, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

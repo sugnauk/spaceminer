@@ -1,0 +1,12 @@
+{
+ "name": "vx_holt_turret_1",
+ "voxel": 1.5,
+ "w": 90,
+ "h": 50,
+ "pad": 1,
+ "depth": 39,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

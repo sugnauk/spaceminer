@@ -366,13 +366,9 @@ func objective_text() -> String:
 
 # -------------------------------------------------------------------- light
 
-## The floor is a picture with its light in it: a new one when that changes.
 func _lights():
-	if lmap == null:
-		return
-	relight()
-	if floor_layer != null and baked_scale != Vector2.ZERO:
-		floor_layer.bake(baked_scale, vox.view_tan)
+	if lmap != null:
+		relight()
 
 func light_mood() -> String:
 	return "cave"

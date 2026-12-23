@@ -41,9 +41,11 @@ const MOVESETS := {"tinman": "res://src/onfoot/duels/tinman.gd", "ivy": "res://s
 	"vale": "res://src/onfoot/duels/vale.gd", "greenwing": "res://src/onfoot/duels/greenwing.gd",
 	"marshal": "res://src/onfoot/duels/marshal.gd", "king": "res://src/onfoot/duels/king.gd",
 	"malo": "res://src/onfoot/duels/malo.gd", "vesna": "res://src/onfoot/duels/vesna.gd",
-	"thorn": "res://src/onfoot/duels/thorn.gd", "warden": "res://src/onfoot/duels/warden.gd"}
+	"thorn": "res://src/onfoot/duels/thorn.gd", "warden": "res://src/onfoot/duels/warden.gd",
+	"holt": "res://src/onfoot/duels/holt.gd"}
 ## Rooms these bosses need, in tiles (site_layout.gd; on a planet lair_gen.gd,
-## in the war base warbase_raid.gd).
+## in the war base warbase_raid.gd). Holt has hers already: she is no
+## contract, vault_raid.gd puts her on (stage()).
 const ARENAS := {"tinman": Vector2i(20, 13), "ivy": Vector2i(20, 13), "dax": Vector2i(22, 13), "keeper": Vector2i(20, 14),
 	"vale": Vector2i(20, 13), "greenwing": Vector2i(21, 14), "marshal": Vector2i(22, 14), "king": Vector2i(22, 15),
 	"malo": Vector2i(21, 14), "vesna": Vector2i(22, 14), "thorn": Vector2i(21, 14), "warden": Vector2i(22, 14)}
@@ -148,18 +150,29 @@ func setup():
 			e = x
 	if e.is_empty():
 		return
-	key = str(e.named)
-	rng.seed = int(s.mission.get("seed", 7)) ^ 0xd0e1
-	b = load(MOVESETS[key]).new(self)
 	# a planet or a war base says where its arena is: {r, holes: the tiles that
 	# shut, up}. A derelict's is its goal room.
 	var own: Dictionary = s.duel_ground() if s.has_method("duel_ground") else {}
 	var r: Rect2i = own.get("r", s.rooms[s.goal_room])
 	ways = own.holes if own.has("holes") else s.plan.doors
 	up = float(own.get("up", 0.0))
-	box = Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T)
-	at = b.setup()
+	stage(str(e.named), e, Rect2(Vector2(r.position) * s.T, Vector2(r.size) * s.T))
 	_make_safe(r)
+	for q in own.holes if own.has("holes") else s.SitePower._seal_tiles(s, s.goal_room):
+		var side: bool = q.x < r.position.x or q.x >= r.end.x
+		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
+		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
+
+## Puts a fight on: which one, who it is (one of scene.enemies), and where.
+## Whoever calls it says what shuts you in (gates).
+func stage(k: String, who: Dictionary, room: Rect2):
+	g = s.g
+	key = k
+	e = who
+	rng.seed = int(s.mission.get("seed", 7)) ^ 0xd0e1
+	b = load(MOVESETS[key]).new(self)
+	box = room
+	at = b.setup()
 	e.p = at
 	e.duel = true
 	e.r = b.WIDE
@@ -167,10 +180,6 @@ func setup():
 	e.hp = e.max_hp
 	e.state = "fight"
 	ph = "wait"
-	for q in own.holes if own.has("holes") else s.SitePower._seal_tiles(s, s.goal_room):
-		var side: bool = q.x < r.position.x or q.x >= r.end.x
-		var sq := Rect2(Vector2(q) * s.T, Vector2(s.T, s.T))
-		gates.append({"p": sq.get_center(), "r": sq, "a": PI * 0.5 if side else 0.0})
 
 ## A dead station's holes and sentry guns stay out of the arena, and so do a
 ## facility's cameras and alarm panels.

@@ -3757,6 +3757,7 @@ func relight():
 		layout.lit = true
 	lmap = lm
 	lm.apply(vox.material)
+	baked_scale = Vector2.ZERO       # the floor is a picture with its light in it: a new one
 
 ## Missions pass 2: each kind of site has its own look. The site's theme
 ## (site_layout.gd) picks the mood: a deserted station is cold and nearly
@@ -4049,7 +4050,7 @@ func draw_room(v):
 		acts.person(v, crew, 0.0, crew.p.y + 0.1, not crew.following and not crew.get("lame", false), Color(0, 0, 0, 1), crew.get("lame", false))
 	for a in allies:
 		if visible_at(a.p, 30.0):
-			acts.person(v, a, deck_z, a.p.y + 0.1)
+			draw_ally(v, a)
 	if not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
@@ -4079,6 +4080,9 @@ func draw_room(v):
 			nb += 1
 	for f in flashes:
 		v.add_light(f.p, GUN_H + deck_z + floor_rise(f.p), float(f.size) * 9.0, f.col, 1.4 * float(f.t) / float(f.t0))
+
+func draw_ally(v, a: Dictionary):
+	acts.person(v, a, deck_z, a.p.y + 0.1)
 
 ## How high the floor itself is at p, where floors differ: everything the
 ## voxel layer draws there is lifted by it (site_depth.gd rise()).

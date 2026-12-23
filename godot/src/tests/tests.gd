@@ -130,6 +130,7 @@ const GROUPS := {
 	"msiege": "res://src/tests/tests_msiege.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"act3": "res://src/tests/tests_act3.gd",
+	"light": "res://src/tests/tests_light.gd",
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",

@@ -683,6 +683,8 @@ func _think(dt: float):
 	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
 	if dry and not e.is_empty() and str(e.get("role", "")) == "turret" and e.p.distance_to(p) > 60.0:
 		e = {}                 # nothing to shoot it with: run past
+	if dry and room.mission.has("last") and not e.is_empty() and e.p.distance_to(p) > 60.0:
+		e = {}                 # on to the next lock: it has rounds
 	if "nav_rev" in room and not e.is_empty() and (dry or e.p.distance_to(p) > float(gs.range) * 0.75) and not room.bot_reach(e.p):
 		e = {}                 # nothing to shoot it with, or too far, and no way to it
 	if not e.is_empty():
@@ -772,6 +774,8 @@ func _think(dt: float):
 				want = true
 			"warbase":
 				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
+			"read":
+				want = true
 			"use":
 				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":
@@ -789,7 +793,7 @@ func _think(dt: float):
 ## Moves that come down a line: out of it sideways.
 const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl",
 	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall",
-	"gore", "saw", "fan", "carom", "spray", "strafe", "whistle", "snare", "lurk", "bite"]
+	"gore", "saw", "fan", "carom", "spray", "strafe", "whistle", "snare", "lurk", "bite", "guns", "broadside", "beam"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow
@@ -833,6 +837,9 @@ func _duel(dt: float):
 		room.fire()
 	elif int(pl.ammo) < int(room.stats().mag) * 0.6 and float(pl.reload) <= 0.0 and not open:
 		room.reload()
+	var hide := _shelter(d, p)
+	if hide != Vector2.INF:
+		move_dir = _go(hide, dt) if p.distance_to(hide) > 7.0 else Vector2.ZERO
 	var due: float = d.due(p)
 	var k := "%s%d%d" % [d.mv, d.si, int(d.falls)]
 	if due < 9.0 and str(read.get("k", "")) != k:
@@ -844,7 +851,31 @@ func _duel(dt: float):
 		move_dir = out
 		room.roll()
 		stats.rolls += 1
-	_unstick(dt, d.at)
+	if hide == Vector2.INF or p.distance_to(hide) > 7.0:
+		_unstick(dt, d.at)
+
+## What only a wall stops (the Admiral's broadside and the turning Light): the
+## far side of the nearest blast door that is up. Read right as often as a blow.
+func _shelter(d, p: Vector2) -> Vector2:
+	if not d.mv in ["broadside", "beam"]:
+		return Vector2.INF
+	var k := "hide%s%d%d" % [d.mv, d.si, int(d.falls)]
+	if str(hidden.get("k", "")) != k:
+		hidden = {"k": k, "ok": rng.randf() < sharp}
+	if not bool(hidden.ok):
+		return Vector2.INF
+	var best := Vector2.INF
+	for bl in d.b.blocks:
+		if not bl.up:
+			continue
+		var c: Vector2 = Rect2(bl.r).get_center()
+		var away: Vector2 = Vector2.DOWN if d.mv == "broadside" else (c - (d.b.centre as Vector2)).normalized()
+		var q: Vector2 = c + away * (absf(away.x) * Rect2(bl.r).size.x * 0.5 + absf(away.y) * Rect2(bl.r).size.y * 0.5 + 12.0)
+		if not room.blocked(q, 7.0) and p.distance_to(q) < p.distance_to(best):
+			best = q
+	return best
+
+var hidden := {}
 
 var t0 := -1.0
 
