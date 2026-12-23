@@ -388,10 +388,12 @@ const FOOT_POOLS := {
 ## Surface jobs (a landing site, m.site_key) pick from these.
 const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"],
 	"hunt": ["fast", "unhurt"], "survey": ["fast", "unhurt"], "tail": ["fast", "unhurt"], "chase": ["fast"], "witness": ["vip", "unhurt"],
-	"rooftop": ["fast", "unhurt"], "afterhours": ["fast", "unhurt"]}
+	"rooftop": ["fast", "unhurt"], "afterhours": ["fast", "unhurt"],
+	"settle": ["all", "all", "unhurt"], "convoy": ["fast", "unhurt"], "ride": ["all", "unhurt"]}
 const FOOT_TEXT := {
 	"fast": "Bonus: finish inside %d min on site", "unhurt": "Bonus: keep your health above half",
 	"sweep": "Bonus: take down every hostile", "vip": "Bonus: keep the engineer above half health",
+	"all": "Bonus: every settler lives",
 }
 const FOOT_PAR := 1.25          # par = the tier's paid minutes x this
 
@@ -416,6 +418,8 @@ func foot_state(m: Dictionary, done := false) -> String:
 			missed = missed or float(m.get("hp_min", 1.0)) < HULL_LINE
 		"vip":
 			missed = missed or float(m.get("vip_min", 1.0)) < HULL_LINE
+		"all":
+			missed = missed or int(m.get("gone", 0)) > 0      # people or crawlers lost (planets/field_jobs.gd)
 		"sweep":
 			if done:
 				missed = missed or int(m.get("left", 1)) > 0
@@ -431,6 +435,8 @@ func foot_text(m: Dictionary) -> String:
 		return ""
 	if k == "vip" and str(m.get("type", "")) == "witness":
 		return "Bonus: keep the witness above half health"
+	if k == "all" and str(m.get("type", "")) == "ride":
+		return "Bonus: every crawler gets through"
 	return str(FOOT_TEXT[k]) % int(m.get("par", 10)) if k == "fast" else str(FOOT_TEXT[k])
 
 ## {text, state} for the Contracts app and the Suit HUD ({} when none).

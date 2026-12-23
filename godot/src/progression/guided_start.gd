@@ -636,7 +636,7 @@ func dev_jump(k: String):
 			set_step(k)
 			if k != "station":
 				var o := {"wi": int(g.S.current), "bay": 1, "label": "STATION", "sub": "", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(int(g.S.current)))}
-				g.exchange._swap(g.exchange.HANGAR if k == "deck" else g.exchange.SCENE, o)
+				g.exchange._swap(g.exchange.HANGAR if k == "deck" else g.exchange.hall_scene(o), o)
 		_:
 			set_step(k)
 
@@ -806,6 +806,8 @@ func shop_lines() -> Array:
 		line = "Look round. %s at a thing on show, %s for the whole list." % [use_key(), key("shop_terminal", "T")]
 	elif not left.is_empty():
 		line = "Next: the %s." % str(shop_row(left[0])[1]).to_lower()
+		if n.has_method("way_to") and n.riding < 0 and n.area_here() != n.area_of(n.shop_entry(left[0]) / n.T):
+			line = "Next: the %s. Take the tube: %s on the platform, then pick Shops." % [str(shop_row(left[0])[1]).to_lower(), use_key()]
 	elif not bool(s.bought):
 		line = "Buy something you like. You have %s CR." % g.fmt(float(g.S.credits))
 	return [line, "  ·  ".join(bits)]
@@ -1006,6 +1008,8 @@ func marker_target() -> Array:
 				var z: int = left[0]
 				if n.zone_floor(z) != n.fl:
 					return [n.nearest_lift() + Vector2(0, 1.2 * n.T), "LIFT: " + str(n.floor_name(n.zone_floor(z))).to_upper()]
+				if n.has_method("way_to"):      # a station with a tube: to the platform first
+					return n.way_to(n.shop_entry(z), str(shop_row(z)[1]))
 				return [n.shop_entry(z), str(shop_row(z)[1])]
 	return []
 

@@ -71,6 +71,10 @@ func _init(scene):
 	s = scene
 	g = s.g
 	m = s.contract
+	begin()
+
+## Its own way through the place, and the job itself (field_jobs.gd has others).
+func begin():
 	form = str(s.map.get("form", ""))
 	rng.seed = int(m.seed) ^ 0x57ee7
 	nav = Nav.new(s.map, s.solids, s.map.npc_zones)
@@ -341,6 +345,31 @@ func step_police(dt: float):
 	g.notify("The police are here for you", BAD)
 	g.audio.play("alert", Vector2.ZERO)
 
+# --------------------------------------- what field_jobs.gd adds to a fight
+
+## Something of the job's that one of them could go for.
+func target(_e: Dictionary, best: Dictionary) -> Dictionary:
+	return best
+
+## A round of theirs on its way: did it hit something of the job's?
+func foe_shot(_b: Dictionary, _q: Vector2) -> bool:
+	return false
+
+func hurt_thing(_th: Dictionary, _dmg: float, _from: Vector2):
+	pass
+
+## Walk one of them there the job's own way. False: as anywhere else.
+func way(_e: Dictionary, _to: Vector2, _sp: float, _dt: float) -> bool:
+	return false
+
+## How far the camera leans from you, to show what you are waiting for.
+func lean() -> Vector2:
+	return Vector2.ZERO
+
+## You took off.
+func left():
+	pass
+
 # ---------------------------------------------------------------- you
 
 ## Off the edge of a terrace: {p, q} from street_nav.gd ledges().
@@ -402,11 +431,11 @@ func fail(why: String):
 	over = true
 	g.audio.play("alert", Vector2.ZERO)
 	g.ground.fail(why)
-	_close()
+	_close(true)
 
-func _close():
+func _close(failed := false):
 	s.contract = {}
-	s.objective = {"kind": "none", "p": s.map.focus, "done": true, "taken": false}
+	s.objective = {"kind": "none", "p": s.map.focus, "done": true, "taken": false, "failed": failed}
 	for a in people:
 		if not a.has("leave") and not a.get("tied", false) and not a.get("stay", false):
 			send_off(a)
@@ -426,6 +455,10 @@ func near() -> bool:
 func use(nr: Dictionary):
 	if not over:
 		job.use(str(nr.do), nr.ref)
+
+## Work you are holding on to (field_jobs.gd). True while there is some.
+func toiling(_dt: float) -> bool:
+	return false
 
 func text() -> String:
 	return job.text()

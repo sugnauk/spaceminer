@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_arch_white",
+ "voxel": 1.5,
+ "w": 11,
+ "h": 112,
+ "pad": 1,
+ "depth": 64,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

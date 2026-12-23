@@ -73,6 +73,13 @@ func step(dt: float):
 	if not find.is_empty():
 		_search(PER_FRAME if not g.smoke else CELLS)
 	var me: Vector2 = room.player.p
+	if int(room.get("riding") if room.get("riding") != null else -1) >= 0:      # aboard with you
+		p = me + Vector2(18, 4)
+		path = []
+		find = {}
+		short = true
+		moving = false
+		return
 	if p.distance_to(me) > LOST:
 		beside()
 		_seek()

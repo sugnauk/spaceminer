@@ -1155,7 +1155,7 @@ func leave():
 		return
 	var ex = g.get("exchange")
 	if ex != null and ex.get("node") == self:
-		leaving = ex.to_concourse({"zone": "yard", "arrive": false, "from_lift": false, "by": "door"})
+		leaving = ex.to_concourse({"zone": "yard", "arrive": false, "from_lift": false, "from_hall": true, "by": "door"})
 		return
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode() and sc.mode == "sales_hall":

@@ -158,6 +158,8 @@ static func _ready(s, o: Dictionary, m: Dictionary) -> bool:
 			return s.has_method("_box_done") and s._box_done()
 		"contact":
 			return s.get("street") != null and str(s.street.job.get("stage")) == "told"
+		"medicine":
+			return s.get("street") != null and s.street.job.begs() and s.player.p.distance_to(s.street.job.driver.p) < TALK_R
 	return false
 
 ## The boss or the fixer, on their knees.
@@ -361,6 +363,8 @@ static func answer(s, take: bool, silent := false):
 		"friend":
 			if take:
 				_captive(s, o, m)
+		"medicine":
+			s.street.job.told(take)
 		"ammo":
 			s.objective.next = 6.0
 			if take:
@@ -761,6 +765,8 @@ static func speaker_p(s) -> Vector2:
 			return s.vip.p
 		"contact":
 			return s.street.job.contact.p if s.get("street") != null else Vector2.INF
+		"medicine":
+			return s.street.job.driver.get("p", Vector2.INF) if s.get("street") != null else Vector2.INF
 		"yield":
 			var best := Vector2.INF
 			for e in s.offer.get("gave", []):
