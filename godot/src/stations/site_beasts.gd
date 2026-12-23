@@ -50,7 +50,7 @@ func _init(s, m: Dictionary):
 	if int(m.get("wild", 0)) > 0 or (int(m.get("wild", 0)) == 0 and not m.has("story_job") and roll < float(ODDS[tier])):
 		if not pool.is_empty():
 			var e: Array = pool[rng.randi() % pool.size()]
-			_den(e, int(m.get("wild", e[3][clampi(tier - 2, 0, 3)])) - int(m.get("den_dead", 0)))
+			_den(e, int(m.get("wild", 0)) > 0, int(m.get("wild", e[3][clampi(tier - 2, 0, 3)])) - int(m.get("den_dead", 0)))
 	_small(SMALL[th])
 
 # ------------------------------------------------------------------ placing
@@ -80,18 +80,27 @@ func _rooms() -> Array:
 	out.sort_custom(func(a, b): return held.call(a) < held.call(b) if held.call(a) != held.call(b) else a < b)
 	return out
 
-func _den(e: Array, n: int):
-	var rooms := _rooms().filter(func(o): return sc.foot_path(sc.exit_p, sc.room_centre(o)).size() > 2)
-	if rooms.is_empty():
-		return
-	var i: int = rooms[rng.randi() % mini(2, rooms.size())]
+func _den(e: Array, sure: bool, n: int):
+	var open := func(o: int) -> bool: return sc.foot_path(sc.exit_p, sc.room_centre(o)).size() > 2
+	var rooms := _rooms().filter(open)
+	if rooms.size() > 1 and rng.randi() % 2 == 1:
+		rooms.push_front(rooms.pop_at(1))
+	if sure:                                      # it has to be somewhere: a side room behind a wall to blast, then any room
+		var rest: Array = sc.side_rooms() + [sc.goal_room]
+		rest.sort_custom(func(a, b): return sc.room_centre(a).distance_to(sc.exit_p) > sc.room_centre(b).distance_to(sc.exit_p))
+		rooms += _rooms() + rest
+	var i := -1
 	var at := Vector2.INF
-	for r in [40.0, 32.0, 24.0, 14.0, 7.0]:        # as much open floor round the nest as the room has
-		if at == Vector2.INF:
-			at = _in_room(i, r)
-	if at == Vector2.INF:
+	for o in rooms:
+		for r in [40.0, 32.0, 24.0, 14.0, 7.0]:    # as much open floor round the nest as the room has
+			if at == Vector2.INF:
+				at = _in_room(o, r)
+		if at != Vector2.INF:
+			i = o
+			break
+	if i < 0:
 		return
-	_clear(i, rooms)
+	_clear(i)
 	den = {"p": at, "room": i, "bones": []}
 	for k in range(3):
 		var q := _in_room(i, 8.0)
@@ -102,14 +111,14 @@ func _den(e: Array, n: int):
 		hunt.arm(beasts[-1])
 
 ## Whoever held the room gave it up for the one next to it.
-func _clear(i: int, rooms: Array):
+func _clear(i: int):
 	var c: Vector2 = sc.room_centre(i)
 	var to := -1
 	for o in sc.side_rooms() + [sc.goal_room]:
 		if o != i and (to < 0 or c.distance_to(sc.room_centre(o)) < c.distance_to(sc.room_centre(to))):
 			to = o
 	for e in sc.enemies:
-		if int(e.room) != i or e.dead:
+		if int(e.room) != i or e.dead or e.boss or str(e.get("role", "")) == "turret":
 			continue
 		var q := _in_room(to, 7.0)
 		if q != Vector2.INF:

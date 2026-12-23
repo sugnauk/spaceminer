@@ -461,6 +461,27 @@ func test_dens():
 
 func test_den_hunt():
 	_start()
+	var none: Array = []
+	for i in range(8):
+		if _hunters(_lair("bounty", 3, 4246 + i, {"wild": 2, "wild_kind": "stalker"})).size() != 2:
+			none.append(4246 + i)
+	ok(none.is_empty(), "asked for, they are always there %s" % str(none))
+	# it runs once when nearly dead, not over and over out of reach
+	var wary = _lair("bounty", 3, 4242, {"wild": 1, "wild_kind": "burrower"})
+	var b: Dictionary = _hunters(wary)[0]
+	for e in wary.enemies:
+		e.dead = true
+	wary.player.p = b.p + Vector2(40, 0)
+	wary.fauna.hunt._rouse(b)
+	b.hp = b.max * 0.1
+	var ran := 0
+	var was := ""
+	for q in range(2400):
+		wary.player.hp = 99999.0
+		wary.fauna.hunt.step(b, STEP)
+		ran += 1 if b.st == "flee" and was != "flee" else 0
+		was = b.st
+	ok(ran == 1, "a hurt burrower runs once and comes back to finish it (%d)" % ran)
 	for row in [["bounty", "burrower"], ["bounty", "ravager"], ["bounty", "stalker"], ["clear", "rimeclaw"], ["clear", "stalker"]]:
 		var sc = _lair(row[0], 3, 4242, {"wild": 2, "wild_kind": row[1]})
 		var pack := _hunters(sc)
@@ -510,8 +531,12 @@ func test_story_beasts():
 				continue
 			n += 1
 			if str(sd.kind) == "aboard":
-				var sc = _lair(str(sd.job), int(sd.tier) + 1, 97, {"foe": str(sd.held), "wild": int(sd.wild), "wild_kind": str(sd.wild_kind), "story_job": 7})
-				ok(_hunters(sc).size() == int(sd.wild) and sc.enemies.size() > 0, "%s: hunters and people" % str(sd.name))
+				var short: Array = []
+				for i in range(12):              # the site's seed is the job's id x 97
+					var sc = _lair(str(sd.job), int(sd.tier) + 1, 97 * (i + 1), {"foe": str(sd.held), "wild": int(sd.wild), "wild_kind": str(sd.wild_kind), "story_job": 7})
+					if _hunters(sc).size() != int(sd.wild) or sc.enemies.is_empty():
+						short.append(i + 1)
+				ok(short.is_empty(), "%s: hunters and people, whatever the layout %s" % [str(sd.name), str(short)])
 			else:
 				var s: Dictionary = g.sites.site(str(sd.site))
 				var h: Array = Hunting.HUNTERS.get(Biomes.key_of(s), ["", ""])

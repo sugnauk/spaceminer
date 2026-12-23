@@ -381,8 +381,7 @@ func visit(nm: String):
 	sc.g.notify("%s is watching you" % nm, Color("#ff8a4a"))
 
 func _rouse(a: Dictionary):
-	a.st = "hunt"
-	a.fled = false
+	a.st = "hunt"                 # (it runs once, `fled`; the next time is to the end)
 	a.cd = rng.randf_range(0.1, 0.9)
 	sc.g.audio.play("beast_growl", Vector2.ZERO, -4.0)
 	if not warned.has(a.kind) and sc.player.p.distance_to(a.p) < GIVE_UP:
