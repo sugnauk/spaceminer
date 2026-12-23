@@ -1659,7 +1659,7 @@ func _draw_tail(v, tl: PackedVector3Array, low: Callable):
 		var low_z: float = low.call(Vector2(q.x, q.y))
 		var b := Body.Limbs.aim(d, Body.back(d, f))
 		var size := k * lerpf(0.72, 0.95, minf(1.0, i / 9.0))
-		Body._part(v, "ring_x" if broken("back") else ("ring_a" if i % 2 else "ring_b"), q, b, Vector3(0, 0, Body.AXIS), size, flash * 0.4, low_z)
+		Body._part(v, "ring_x" if broken("back") else Body.shell(i), q, b, Vector3(0, 0, Body.AXIS), size, flash * 0.4, low_z)
 		if not broken("back"):
 			Body.dress(v, 22 - i, q, b, size, flash * 0.4, low_z)
 

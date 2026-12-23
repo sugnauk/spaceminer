@@ -15,6 +15,8 @@ const JAW_Z := 5.0
 const HINGE := 30.0               # a jaw's hinge out from the middle line
 const R := 36.0 * VOX
 const CROWN := 9                  # blades of its crown, all round but under its chin
+const FINS := [3, 0, 1, 2, 4, 3, 0, 2, 2, 1, 4]                # which fin stands on each length, and again
+const GONE := [1, 5, 9, 10, 13, 17, 19, 23]                    # lengths with none
 const IRON := {3: 0.55, 4: -0.95, 10: 0.4, 15: -0.6}       # lengths with an old harpoon in them, and how far round
 
 ## A smooth curve through points, as evenly spaced as they are, `each` steps
@@ -119,7 +121,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 			if i < spots.size() - 1 and ground.is_valid():
 				var q: Vector3 = spots[i + 1][0]
 				bend = bend or q.z + R * 0.75 < float(ground.call(Vector2(q.x, q.y))) and absf((spots[i][1] as Vector3).z) < 0.8
-			_part(v, "ring_x" if broken.has(i) else "ring_k" if bend else ("ring_a" if i % 2 == 0 else "ring_b"), p, w, Vector3(0, 0, AXIS), s, flash, low,
+			_part(v, "ring_x" if broken.has(i) else "ring_k" if bend else shell(i), p, w, Vector3(0, 0, AXIS), s, flash, low,
 				# seen from behind, a length must not cover the lip that laps over its front
 				INF if i == 0 or ((spots[i - 1][0] as Vector3) - p).dot(eye) > 0.0 else room / s - 19.0)
 			if not broken.has(i):
@@ -133,10 +135,26 @@ static func girth(i: int) -> float:
 static func crest(i: int) -> float:
 	return lerpf(0.55, 1.05, smoothstep(0.0, 5.0, float(i))) * (1.0 - 0.62 * smoothstep(8.0, 24.0, float(i)))
 
-## What stands on a length: the blades of its sail, and what hunters left.
+## A number 0..1 that is always the same for length (or blade) i: what makes
+## no two of its spikes alike. `of`: which thing about it.
+static func lot(i: int, of := 0) -> float:
+	return fposmod(sin(i * 12.9898 + of * 78.233) * 43758.5453, 1.0)
+
+## Which shell length i wears.
+static func shell(i: int) -> String:
+	return "ring_" + "abcd"[int(lot(i, 9) * 3.99) if i % 2 == 0 else (i / 2) % 4]
+
+## What stands on a length: the fins of its sail, and what hunters left. The
+## fins are old: some tall, some snapped, leaning this way and that, and here
+## and there one is gone.
 static func dress(v, i: int, p: Vector3, w: Basis, s: float, flash: float, low: float, swim := false):
-	if i % 2 == 0:
-		_stand(v, "blade", p + w.z * 32.0 * VOX * s, w, Vector3(0, 0, 3), s * crest(i), flash, low, 20.0)
+	if GONE.find(i) < 0:
+		var tilt := (lot(i, 1) - 0.5) * 0.6
+		var rake := (lot(i, 2) - 0.45) * 0.55
+		var b := Basis(w.x, tilt) * w
+		b = Basis(b.y, -rake) * b
+		var size := crest(i) * (lerpf(0.72, 1.22, lot(i, 3)) if i % 2 == 0 else lerpf(0.34, 0.62, lot(i, 3)))
+		_stand(v, "blade_%d" % FINS[i % FINS.size()], p + (w.z * 32.0 + w.x * (lot(i, 4) - 0.5) * 9.0) * VOX * s, b, Vector3(0, 0, 3), s * size, flash, low, 20.0)
 	if IRON.has(i) and not swim:
 		var out := (w.z * cos(float(IRON[i])) + w.y * sin(float(IRON[i]))).normalized()
 		_stand(v, "harpoon", p + out * 33.0 * VOX * s, Basis(w.x, out.cross(w.x), out), Vector3(8, 0, 0), s * 0.9, flash, low, 16.0)
@@ -145,12 +163,12 @@ static func dress(v, i: int, p: Vector3, w: Basis, s: float, flash: float, low: 
 static func tail(v, p: Vector3, w: Basis, s: float, flash: float, low: float, fan := 0.5):
 	_part(v, "tail", p, w, Vector3(36, 0, AXIS), s, flash, low)
 	var end := p - w.x * 62.0 * VOX * s
-	for q in [[0.0, 1.0], [0.85, 0.85], [-0.85, 0.85], [1.9, 0.62], [-1.9, 0.62]]:
+	for q in [[0.12, 1.06, 0.0], [0.98, 0.74, 0.12], [-0.72, 0.93, -0.1], [1.75, 0.66, -0.06], [-2.05, 0.52, 0.16]]:
 		var out := (w.z * cos(q[0]) + w.y * sin(q[0])).normalized()
-		var a := lerpf(-0.45, 0.35, fan)
+		var a := lerpf(-0.45, 0.35, fan) + float(q[2])
 		var x := (w.x * cos(a) + out * sin(-a)).normalized()
 		var z := (out * cos(a) + w.x * sin(a)).normalized()
-		_stand(v, "scythe", end, Basis(x, z.cross(x), z), Vector3(31, 0, 7), s * float(q[1]), flash, low, 20.0, -24.0)
+		_stand(v, "scythe_x" if float(q[1]) == 0.93 else "scythe", end, Basis(x, z.cross(x), z), Vector3(31, 0, 7), s * float(q[1]), flash, low, 20.0, -24.0)
 
 ## A part that grows out of another: sorted by a place `tall` up its own z and
 ## `along` its x, not by its root.
@@ -187,20 +205,20 @@ static func head(v, at: Vector3, d: Vector3, face: Vector2, o: Dictionary, k: fl
 		var lw: float = ground.call(Vector2(p.x, p.y)) if ground.is_valid() else -INF
 		var tip := p + jx * 38.0 * VOX * k
 		var b := Basis(jx, jz.cross(jx), jz)
-		v.put_limb(N + ("jaw_x" if bool(bad[i]) else "jaw"), p, b, Vector3(-50, 0, HINGE + JAW_Z), k, flash,
+		v.put_limb(N + ("jaw_x" if bool(bad[i]) else "jaw_b" if i % 2 else "jaw"), p, b, Vector3(-50, 0, HINGE + JAW_Z), k, flash,
 			tip.y + (tip.z - floor_z) / maxf(v.view_tan, 0.05), lw)
 	for i in range(4):                                # tusks, between the jaws
 		var a := i * PI * 0.5 + float(o.get("roll", 0.0))
 		var out := (w.z * cos(a) + w.y * sin(a)).normalized()
-		_stand(v, "tusk", at + (w.x * 27.0 + out * 33.0) * VOX * k, Basis(w.x, out.cross(w.x), out), Vector3(-28, 0, 8), k * (0.78 if i == 2 else 1.0), flash, low, 6.0, 28.0)
+		_stand(v, "tusk_x" if i == 1 else "tusk", at + (w.x * 27.0 + out * 33.0) * VOX * k, Basis(w.x, out.cross(w.x), out), Vector3(-28, 0, 8), k * [1.05, 1.0, 0.7, 0.88][i], flash, low, 6.0, 28.0)
 	# its crown: laid back it is one more collar, spread it is a sun behind its head
 	var spread: float = clampf(float(o.get("crown", open)), 0.0, 1.15)
 	var torn: bool = (o.get("broken", {}) as Dictionary).has(1)
 	var beat: Callable = o.get("sway", Callable())
 	for i in range(CROWN):
-		var a := (i - (CROWN - 1) * 0.5) * 0.56
+		var a := (i - (CROWN - 1) * 0.5) * 0.56 + (lot(i, 5) - 0.5) * 0.26
 		var out := (w.z * cos(a) + w.y * sin(a)).normalized()
-		var swing := lerpf(0.16, 1.42, spread) + (float(beat.call(i)) if beat.is_valid() else 0.0)
+		var swing := lerpf(0.16, 1.42, spread) + (lot(i, 6) - 0.5) * lerpf(0.10, 0.42, spread) + (float(beat.call(i)) if beat.is_valid() else 0.0)
 		var jx := (out * sin(swing) - w.x * cos(swing)).normalized()
 		var jz := (out * cos(swing) + w.x * sin(swing)).normalized()
-		_stand(v, "frill_x" if torn and i % 3 != 1 else "frill", at + (w.x * 7.0 + out * 37.0) * VOX * k, Basis(jx, jz.cross(jx), jz), Vector3(-37, 0, 8), k * (1.12 - 0.05 * absf(i - (CROWN - 1) * 0.5)), flash, low, 0.0, 34.0)
+		_stand(v, "frill_x" if torn and i % 3 != 1 else ["frill", "frill_c", "frill_b", "frill", "frill_c", "frill", "frill_b", "frill_c", "frill"][i], at + (w.x * 7.0 + out * 37.0) * VOX * k, Basis(jx, jz.cross(jx), jz), Vector3(-37, 0, 8), k * [0.8, 1.02, 0.94, 1.22, 1.04, 0.88, 1.2, 0.86, 1.0][i], flash, low, 0.0, 34.0)

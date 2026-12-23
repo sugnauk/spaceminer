@@ -46,7 +46,7 @@ func test_giant_table():
 				bad.append(p)
 		if (d.signs as Array).size() != 3 or (d.baits as Array).size() != 3 or (d.names as Array).size() < 4:
 			bad.append(k)
-	for m in ["head", "jaw", "jaw_x", "ring_a", "ring_b", "ring_x", "ring_k", "tail", "scythe", "blade", "frill", "frill_x", "tusk", "harpoon", "stone", "bait", "blot", "mount", "carcass", "slab_0", "slab_1_r", "slab_1_c", "shard_0", "spine_0"]:
+	for m in ["head", "jaw", "jaw_x", "ring_a", "ring_b", "ring_x", "ring_c", "ring_d", "ring_k", "jaw_b", "tail", "scythe", "scythe_x", "blade_0", "blade_4", "frill", "frill_b", "frill_c", "frill_x", "tusk", "tusk_x", "harpoon", "stone", "bait", "blot", "mount", "carcass", "slab_0", "slab_1_r", "slab_1_c", "shard_0", "spine_0"]:
 		if not _model("vx_gb_worm_" + m):
 			bad.append(m)
 	for m in ["shell_f", "shell_m", "shell_r", "shell_f_x", "shell_m_x", "shell_r_x", "ground_f", "ground_m", "ground_r", "ground_f_x", "ground_m_x", "ground_r_x", "core", "chest", "rump", "thigh", "shin", "shin_x", "foot", "neck", "tail", "tuft", "head", "head_s", "mask", "mask_x", "horn", "horn_x", "jaw", "fin_0", "fin_1",

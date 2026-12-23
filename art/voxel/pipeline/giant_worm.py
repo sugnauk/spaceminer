@@ -5,15 +5,15 @@ curve, hangs four jaws on a head at the front and turns every part any way
 it needs. So each part here is drawn once, lying along x (its front at +x),
 its back at +z, and its joint at the height PIVOT below.
 
-    ring_a, ring_b   a length of body: lapping shell over a soft pale core.
+    ring_a to ring_d a length of body: lapping shell over a soft pale core.
                      Packed close (STEP) only shell shows; pull them apart
                      and the core comes out between: that is where it hurts.
     ring_x           the same with its shell shot away
     ring_k           the same with domed ends, for a sharp bend
     head             the collar and the gullet, teeth in rings, a hot throat
     jaw, jaw_x       one of four; the four close to a point. jaw_x: broken
-    blade            one fin of the sail down its back; the game sizes it by length
-    frill, frill_x   one of the nine blades of its crown, hinged behind the head:
+    blade_0..4       fins of the sail down its back: whole, bitten, snapped, bent, split
+    frill, _b, _c, _x  one of the nine blades of its crown, hinged behind the head:
                      laid back it is armour, spread it is a sun. frill_x: torn
     tusk             one of four, between the jaws
     tail, scythe     the last length, and one blade of the fan at its end
@@ -24,6 +24,9 @@ Style (Angus: the Stiltwalker and the Storm ray are the bar): two or three
 deep tones, long lines that run on from part to part, pale bone at the edges
 and one glow. Then: "more epic, more grandiose and bigger". The ring of teeth
 and the colours stay: its armour (giant_suits.py) is made of them.
+Then: the spikes were "too consistent and perfect" for a beast that lives in
+sandstorms. So no two are alike (`rng`, `cut`), and `worn` chips and scours
+every part that has bone on it.
 
     python3 art/voxel/pipeline/giant_worm.py [part ...] [--fast]
 """
@@ -73,17 +76,69 @@ def polar(m, ax=AX):
     return X, np.arctan2(Y, Z - ax), np.hypot(Y, Z - ax)
 
 
-def tube(m, pts, rs, mat, n=22):
+def worn(m, seed, bite=0.30, bone_only=True):
+    """What a life in sandstorms does: edges chipped and pitted, bone scoured
+    in streaks along the way the wind takes it (x), sand left in the pits."""
+    g = m.g
+    p = np.pad(g > 0, 1)
+    near = sum(p[1 + a:p.shape[0] - 1 + a, 1 + b:p.shape[1] - 1 + b, 1 + c:p.shape[2] - 1 + c].astype(int)
+               for a, b, c in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)))
+    bone = np.isin(g, [V.M[q] for q in (BONE, BONE2, BONE3)])
+    skin = (g > 0) & (near < 6)
+    n = noise3(g.shape, 5, seed)
+    big = noise3(g.shape, 13, seed + 1)
+    edge = skin & (near < 5) & (bone if bone_only else True)
+    g[edge & (n > 1.0 - bite) & (big > 0.42)] = 0                      # chips off the edges
+    streak = noise3((g.shape[0] // 4 + 1, g.shape[1], g.shape[2]), 2.2, seed + 2).repeat(4, axis=0)[:g.shape[0]]
+    top = bone & skin & (g > 0)
+    g[top & (streak > 0.66) & (g == V.M[BONE])] = V.M[BONE2]
+    g[top & (streak > 0.72) & (g == V.M[BONE2])] = V.M[BONE3]
+    g[top & (big > 0.68) & (n > 0.55)] = V.M[CRUST]
+    pit = top & (n > 0.80) & (big > 0.3)
+    g[pit] = V.M[BONE3]
+
+
+def one_piece(g):
+    """Drop the scraps that wear and tear left hanging in the air."""
+    left = g > 0
+    best = np.zeros_like(left)
+    while left.sum() > best.sum():
+        on = np.zeros_like(left)
+        on[tuple(np.argwhere(left)[0])] = True
+        size = 0
+        while on.sum() > size:                                         # flood, a step every way at a time
+            size = on.sum()
+            for ax in range(3):
+                q = np.pad(on, [(1, 1) if a == ax else (0, 0) for a in range(3)])
+                on = on | (left & (q.take(range(2, q.shape[ax]), ax) | q.take(range(q.shape[ax] - 2), ax)))
+        if size > best.sum():
+            best = on
+        left = left & ~on
+    g[(g > 0) & ~best] = 0
+
+
+def tube(m, pts, rs, mat, n=22, cut=1.0, seed=0):
     """A smooth taper through the points. mat: a colour, or a list of them
-    from root to tip."""
+    from root to tip. cut: where it has snapped off, 1 a whole one."""
     pts = np.asarray(pts, float)
     t = np.linspace(0, len(pts) - 1, n)
     q = np.stack([np.interp(t, range(len(pts)), pts[:, k]) for k in range(3)], 1)
     for _ in range(2):
         q[1:-1] = (q[:-2] + q[1:-1] * 2 + q[2:]) / 4
     r = np.interp(t, range(len(pts)), rs)
+    if cut < 1.0:                                                      # a jagged stump: splinters round a dark middle
+        e = max(1, int(cut * (n - 1)))
+        d = (q[e] - q[e - 1]) / max(1e-6, np.linalg.norm(q[e] - q[e - 1]))
+        rng = np.random.default_rng(seed + 7)
+        for _ in range(5):
+            o = rng.normal(0, 1, 3)
+            o = (o - d * (o @ d))
+            o = o / max(1e-6, np.linalg.norm(o)) * r[e] * 0.55
+            m.bar(q[e] + o - d * 2, q[e] + o + d * r[e] * rng.uniform(0.3, 1.7), r[e] * 0.42, BONE3, r2=0.4)
+        m.bar(q[e] - d, q[e] + d * 0.6, r[e] * 0.7, SKIN2)
+        n = e + 1
     for i in range(n - 1):
-        m.bar(q[i], q[i + 1], r[i], mat if isinstance(mat, str) else mat[min(len(mat) - 1, int(i / (n - 1) * len(mat)))], r2=r[i + 1])
+        m.bar(q[i], q[i + 1], r[i], mat if isinstance(mat, str) else mat[min(len(mat) - 1, int(t[i] / (len(pts) - 1) * len(mat)))], r2=r[i + 1])
 
 
 OLD = [BONE3, BONE3, BONE2, BONE2, BONE, BONE]          # a horn: dark at the root, pale at its point
@@ -129,35 +184,65 @@ def core(m, x0, x1, r, seed, ax=AX):
     m.fill(on & (R < r - 5) & (np.sin(R * 0.9 + n * 5) > 0.5), GUM)
 
 
-def horn(m, x, a, r, k, lean=1.0, mats=OLD):
-    """A bone horn growing out at angle a round the back, swept to the tail."""
+def horn(m, x, a, r, k, lean=1.0, mats=OLD, rng=None):
+    """A bone horn growing out at angle a round the back, swept to the tail.
+    rng: no two alike then: length, lean, a twist to one side, or snapped."""
+    side, cut = 0.0, 1.0
+    if rng is not None:
+        k *= rng.uniform(0.62, 1.22)
+        lean *= rng.uniform(0.55, 1.35)
+        a += rng.uniform(-0.12, 0.12)
+        x += rng.uniform(-3.0, 3.0)
+        side = rng.uniform(-6.0, 6.0) * k
+        cut = rng.uniform(0.34, 0.66) if rng.random() < 0.34 else 1.0
     v = np.array((0, math.sin(a), math.cos(a)))
+    w = np.array((0, math.cos(a), -math.sin(a))) * side
     o = np.array((x, 0, AX)) + v * r
-    tube(m, [o - v * 5, o + v * 7 * k + (-3 * lean * k, 0, 0), o + v * 14 * k + (-12 * lean * k, 0, 0), o + v * 16 * k + (-24 * lean * k, 0, 0)],
-         [4.6 * k, 3.9 * k, 2.5 * k, 0.5], mats)
+    tube(m, [o - v * 5, o + v * 7 * k + (-3 * lean * k, 0, 0), o + v * 14 * k + w * 0.5 + (-12 * lean * k, 0, 0), o + v * 16 * k + w + (-24 * lean * k, 0, 0)],
+         [4.6 * k, 3.9 * k, 2.5 * k, 0.5], mats, cut=cut, seed=int(abs(x * 31 + a * 97)))
     m.bar(o - v * 4, o + v * 2.0 * k, 6.0 * k, HIDE2, r2=4.6 * k)
 
 
-def blade():
-    """The sail down its back: one great fin of bone, hooked to the tail. The
-    game sets one on every length, tall behind the head and small at the tail."""
-    m = Body(72, 12, 52)
+def blade(kind=0):
+    """One fin of the sail down its back: bone, hooked to the tail. No two of
+    them have had the same life. 0: whole. 1: its tip gone, a bite out of the
+    front. 2: snapped off half way. 3: thin and bent back. 4: broad, split."""
+    m = Body(76, 18, 52)
     X, Y, Z = m._grid()
-    z0, tall = 5.0, 45.0
+    n = noise3(m.g.shape, 8, 71 + kind)
+    flat = noise3(m.g.shape, 7, 171 + kind)[:, :1, :]                  # the same right through it
+    z0 = 5.0
+    tall = (45.0, 43.0, 40.0, 41.0, 35.0)[kind]
+    bow = (33.0, 27.0, 24.0, 44.0, 20.0)[kind]
+    wide = (17.0, 18.0, 19.0, 12.5, 23.0)[kind]
     s = np.clip((Z - z0) / tall, 0, 1)
-    c = 16.0 - 33.0 * s ** 1.6
-    w = 17.0 * (1 - s) ** 0.75 + 0.7
+    c = 16.0 - bow * s ** (1.6, 1.3, 1.5, 1.25, 1.8)[kind]
+    w = wide * (1 - s) ** 0.75 + 0.7
+    w = w * (1 + 0.16 * np.sin(s * 11 + kind * 2.1) * (flat - 0.2))    # its edges wander
     q = (X - c) / w
+    side = (0.0, 2.0, -1.0, 3.5, -2.5)[kind] * s ** 2                  # and it isn't straight
     th = (4.6 * (1 - s) ** 0.8 + 0.9) * np.sqrt(np.clip(1 - q * q, 0, 1)) + 0.3
-    n = noise3(m.g.shape, 8, 71)
-    grow = np.sin((X - c) * 0.5 + s * 9.0)                             # it grew in layers
-    on = (np.abs(q) < 1) & (Z > 0.7) & (Z < z0 + tall) & (np.abs(Y) < th)
-    tone = s + (n - 0.5) * 0.28 - 0.12 * q
+    grow = np.sin((X - c) * 0.5 + s * (9.0 + kind) + n * 1.5)          # it grew in layers
+    on = (np.abs(q) < 1) & (Z > 0.7) & (Z < z0 + tall) & (np.abs(Y - side) < th)
+    if kind == 1:
+        on &= Z < z0 + tall * 0.72 + 9 * (flat - 0.5) + X * 0.22
+        on &= np.hypot(X - 12.5, Z - 23) > 6.2 + 5 * (flat - 0.5)
+    elif kind == 2:
+        on &= Z < z0 + tall * 0.44 + 15 * (flat - 0.5) - X * 0.25
+    elif kind == 4:
+        on &= np.abs(X - 2.0 + (Z - 22) * 0.42 + 4 * (flat - 0.5)) > np.clip((Z - 14) * 0.13, 0, 2.6)
+        on &= Z < z0 + tall * 0.86 + 8 * (flat - 0.5)
+    elif kind == 0:
+        on &= np.hypot(X + 9.5, Z - 30) > 3.4 + 4 * (flat - 0.5)
+    tone = s + (n - 0.5) * 0.42 - 0.12 * q
     m.fill(on, BONE3)
-    m.fill(on & (tone > 0.30), BONE2)
-    m.fill(on & (tone > 0.60), BONE)
-    m.fill(on & (tone < 0.10), HIDE2)
-    m.fill(on & (np.abs(grow) < 0.12) & (tone > 0.15) & (tone < 0.8), BONE3)
+    m.fill(on & (tone > 0.34), BONE2)
+    m.fill(on & (tone > 0.70), BONE)
+    m.fill(on & (tone < 0.12), HIDE2)
+    m.fill(on & (np.abs(grow) < 0.14) & (tone > 0.15) & (tone < 0.85), BONE3)
+    crack = np.abs(noise3(m.g.shape, 15, 271 + kind)[:, :1, :] - 0.5) < 0.016
+    m.fill(on & crack & (Z > 9), HIDE2)
+    worn(m, 300 + kind, 0.36)
     return m
 
 
@@ -173,24 +258,30 @@ def harpoon():
     return m
 
 
-def tusk():
+def tusk(broken=False):
     """One of four that stand between the jaws. Root at x = -28."""
-    m = Body(70, 14, 26)
-    tube(m, [(-30, 0, 8), (-16, 0, 14), (2, 0, 18), (16, 0, 14), (31, 0, 5)], [5.8, 5.3, 4.0, 2.5, 0.5], OLD, n=30)
+    m = Body(70, 14, 28)
+    bend = [(-30, 0, 8), (-16, 0, 14), (2, 0, 18), (16, 0, 14), (31, 0, 5)] if not broken else [(-30, 0, 8), (-17, 1, 13), (-2, 1, 20), (12, 0, 21), (27, 0, 17)]
+    tube(m, bend, [5.8, 5.3, 4.0, 2.5, 0.5], OLD, n=30, cut=0.62 if broken else 1.0, seed=3)
     m.bar((-31, 0, 7.6), (-19, 0, 12.6), 6.6, HIDE2, r2=6.3)
     m.bar((-19.4, 0, 12.4), (-16.4, 0, 13.8), 6.5, BONE3)
+    worn(m, 330 + broken, 0.34)
     return m
 
 
-def scythe():
+def scythe(broken=False):
     """One blade of the fan its tail ends in. Root at x = 30, up is +z."""
-    m = Body(74, 16, 46)
-    tube(m, [(31, 0, 7), (16, 0, 18), (-2, 0, 32), (-18, 0, 38), (-33, 0, 33)], [6.6, 6.1, 4.6, 2.8, 0.5], OLD, n=34)
+    m = Body(74, 18, 46)
+    tube(m, [(31, 0, 7), (16, 0, 18), (-2, 0, 32), (-18, 0, 38), (-33, 0, 33)] if not broken else [(31, 0, 7), (17, 1, 20), (3, 2, 31), (-12, 2, 33), (-28, 2, 26)],
+         [6.6, 6.1, 4.6, 2.8, 0.5], OLD, n=34, cut=0.58 if broken else 1.0, seed=5)
+    worn(m, 340 + broken, 0.34)
     return m
 
 
 def ring(kind):
-    """a, b: horns at the flanks, or the shoulders. k: domed ends. x: shell shot away."""
+    """a to d: lengths of shell, each with its own chipped plates and uneven
+    horns. k: domed ends. x: shell shot away."""
+    rng = np.random.default_rng({"a": 11, "b": 26, "c": 37, "d": 45}.get(kind, 5))
     m = Body(72 if kind == "k" else 62, 100, 86 if kind == "k" else 88)
     X, A, R = polar(m)
     core(m, -25, 16, 29.5, 3)
@@ -199,7 +290,13 @@ def ring(kind):
     u = side_of(B)
     U = np.clip(np.abs(u), 0, 1)
     # each plate: domed across, lifting to a point at the rear that laps the next
-    rear = -12.0 - 9.0 * (1 - U ** 1.7)
+    long = np.zeros(B.shape)                                           # no plate is as long as the next
+    for c, half in PLATES:
+        for s in (-1, 1):
+            long = np.where((np.abs(B - c) < half) & (np.sign(A) == s), rng.uniform(-4.0, 1.8), long)
+    long = np.where(B < PLATES[0][1], rng.uniform(-3.5, 1.5), long)
+    nick = noise3((1,) + m.g.shape[1:], 6, 60 + ord(kind))             # their edges chipped
+    rear = -12.0 - 9.0 * (1 - U ** 1.7) - long * (1 - U) + 7.0 * np.clip(nick - 0.60, 0, 1) * 2.4
     f = np.clip((13.0 - X) / 32.0, 0, 1)
     top = R0 + 3.9 * np.sqrt(1 - U ** 2) * (0.35 + 0.65 * f) + 4.6 * f ** 1.4 - 1.4 * (U > 0.9)
     top = top + 1.7 * np.exp(-(u / 0.13) ** 2) * f                     # a keel down the middle of each
@@ -226,13 +323,12 @@ def ring(kind):
         m.fill(deep & (R > R0 - 1), 0)
         m.fill(deep & (R <= R0 - 1) & (m.g > 0), HOT)
         m.fill(deep & (q < 0.45) & (R <= R0 - 1) & (m.g > 0), GLOW)
-    if kind == "a":
-        for s in (-1, 1):
-            horn(m, -7, s * 1.40, 33, 0.72, 0.9)
-    elif kind == "b":
-        for s in (-1, 1):
-            horn(m, -6, s * 0.70, 34, 0.80, 0.9)
-            horn(m, -8, s * 2.02, 31, 0.60, 0.8)
+    if kind in "abcd":
+        spots = {"a": ((-1.40, 0.9), (1.40, 0.7), (0.70, 0.55)), "b": ((-0.70, 0.95), (0.70, 0.75), (-2.02, 0.6), (2.02, 0.7)),
+                 "c": ((-1.40, 0.6), (1.40, 1.0), (-0.36, 0.5), (2.02, 0.6)), "d": ((0.70, 1.0), (-2.02, 0.75), (-1.05, 0.5))}[kind]
+        for a, k in spots:
+            horn(m, -7, a, 33 if abs(a) < 1.9 else 31, k, 0.9, rng=rng)
+        worn(m, 400 + ord(kind), 0.34)
     elif kind == "k":                                                  # at a sharp bend: both ends are domes of shell, no way in
         D = np.sqrt(np.where(X > 0, X, np.minimum(X + 9, 0) * 1.35) ** 2 + R ** 2)
         dome = (D < 34.0) & (D > 28)
@@ -312,24 +408,29 @@ def head():
     v = np.abs(np.sin(A * 6 + np.sin(R * 0.35) * 0.8))
     m.fill(inner & (v < 0.10), DIM)
     m.fill(inner & (v < 0.045), HOT)
+    lot = np.random.default_rng(52)
     for n_, q0, q1, z0, z1, r in ((24, 31.5, 19, 35, 52, 2.2), (18, 23.5, 12.5, 26, 39, 1.9), (13, 16.5, 7.5, 17, 28, 1.6), (8, 10.0, 4.5, 9, 17, 1.3)):
         for k in range(n_):
             a = k * math.tau / n_ + n_
             v = np.array((0, math.cos(a), math.sin(a)))
             o = np.array((HB, 0, HA))
-            j = 1.0 if k % 2 else 0.78
+            j = (1.0 if k % 2 else 0.78) * lot.uniform(0.72, 1.12)
+            if lot.random() < 0.07:
+                continue
             tube(m, [o + v * (q0 + 0.9) + (z0, 0, 0), o + v * (q0 - 2.2 * j) + ((z0 + z1) / 2 + 1.5, 0, 0), o + v * (q0 + (q1 - q0) * j) + (z0 + (z1 - z0) * j, 0, 0)],
                  [r, r * 0.85, 0.4], [BONE2, BONE, BONE], n=9)
+    worn(m, 370, 0.26)
     return m
 
 
 FL = 74.0                      # a blade of the crown, hinge to tip
 
 
-def frill(torn=False):
+def frill(kind=0, torn=False):
     """One blade of the crown: a long bone rib with skin either side, fire in
     its veins. Laid back along the neck it is armour; spread, nine of them
-    make a sun behind its head. Hinge at x = -38, the outside at +z."""
+    make a sun behind its head. Hinge at x = -38, the outside at +z. kind: 0
+    whole, 1 its tip snapped, 2 bent and ragged."""
     m = Body(90, 72, 26)
     X, Y, Z = m._grid()
     x = X + 38
@@ -338,6 +439,9 @@ def frill(torn=False):
     half = 8.0 + 24.0 * t ** 0.9
     q = np.abs(Y) / half
     end = 60.0 - 13.0 * np.sin(np.clip(q, 0, 1) * math.pi) ** 1.0 + 1.5 * np.sin(Y * 0.9)       # scalloped between ribs
+    ragged = noise3((1,) + m.g.shape[1:2] + (1,), 7, 95 + kind)
+    end = end - (6.0, 11.0, 17.0)[kind] * ragged * (0.4 + 0.6 * np.sin(np.clip(q, 0, 1) * math.pi))
+    end = end * np.where(Y > 0, 1.0, (0.93, 0.82, 0.9)[kind])
     end = np.where(q > 0.8, end + (q - 0.8) * 18, end)
     sag = mid - 3.4 * np.sin(np.clip(q, 0, 1) * math.pi)
     on = (x > 2) & (x < end) & (q < 1) & (np.abs(Z - sag) < 1.15)
@@ -349,15 +453,20 @@ def frill(torn=False):
     m.fill(on & (vein < 0.16) & (x > 7) & (x < end - 6), DIM)
     m.fill(on & (vein < 0.09) & (x > 7) & (x < end - 11), HOT)
     m.fill(on & (vein < 0.05) & (x > 7) & (x < 34), GLOW)
+    if kind:                                                           # worn through here and there
+        thin = noise3(m.g.shape, 8, 191 + kind)[:, :, :1] + 0 * Z
+        m.fill((thin > (0, 0.84, 0.78)[kind]) & (x > 22) & on, 0)
     if torn:
         hole = noise3(m.g.shape, 12, 97)[:, :, :1] + 0 * Z
         cut = 24 + 34 * noise3(m.g.shape, 9, 98)[:, :, :1] + 0 * Z
         m.fill((hole > 0.60) | (x > cut), 0)
         m.fill((m.g > 0) & (x > cut - 2.4), GUM)
     tip = 40 if torn else FL + 4
-    P = [(q_ - 38, 0, 8.0 + 5.0 * math.sin(min(1, q_ / FL) * 2.4) ** 2 + (0 if q_ < 55 else (q_ - 55) * -0.12)) for q_ in np.linspace(-1, tip, 7)]
+    bent = (0.0, 2.0, -7.0)[kind]
+    P = [(q_ - 38, bent * max(0.0, q_ / FL) ** 2, 8.0 + 5.0 * math.sin(min(1, q_ / FL) * 2.4) ** 2 + (0 if q_ < 55 else (q_ - 55) * -0.12)) for q_ in np.linspace(-1, tip, 7)]
     rr = np.interp(np.linspace(-1, tip, 7), [-1, 12, 45, FL + 4], [5.2, 4.4, 2.9, 0.6])
-    tube(m, P, list(rr), [HIDE2, BONE3, BONE3, BONE2, BONE2, BONE, BONE] if not torn else [HIDE2, BONE3, BONE3, BONE2], n=34)
+    tube(m, P, list(rr), [HIDE2, BONE3, BONE3, BONE2, BONE2, BONE, BONE] if not torn else [HIDE2, BONE3, BONE3, BONE2], n=34, cut=0.72 if kind == 1 and not torn else 1.0, seed=kind)
+    worn(m, 350 + kind, 0.30)
     return m
 
 
@@ -366,7 +475,7 @@ JZ = 5.0                       # the mouth's middle line stands this far above t
 JH = -50.0                     # its hinge, from the model's middle
 
 
-def jaw(broken=False):
+def jaw(kind=0, broken=False):
     """A quarter of a long closed beak: it opens like a petal."""
     m = Body(120, 66, 58)
     X, Y, Z = m._grid()
@@ -410,20 +519,28 @@ def jaw(broken=False):
     m.fill(on & (t > 0.76 + 0.1 * (n - 0.5)), BONE3)                   # and the last of it is all bone
     m.fill(on & (t > 0.83 + 0.1 * (n - 0.5)), BONE2)
     m.fill(on & (t > 0.90), BONE)
-    for i, w in enumerate((0.10, 0.27, 0.44, 0.60)):                   # hooks down its keel, swept back
+    rng = np.random.default_rng(81 + kind * 9)
+    row_ = ((0.08, 0.21, 0.29, 0.47, 0.63), (0.13, 0.25, 0.42, 0.51))[kind]
+    for i, w in enumerate(row_):                                       # hooks down its keel, swept back, no two alike
         r0 = 37.0 * (1 - w ** 2.3) ** 0.74 + 3.0
-        g = 1.0 - 0.16 * i
-        o = np.array((w * JL + JH, 0, r0 + JZ))
-        tube(m, [o + (4 * g, 0, -3), o + (0, 0, 4 * g), o + (-9 * g, 0, 8 * g), o + (-18 * g, 0, 8.0 * g)], [4.6 * g, 3.8 * g, 2.3 * g, 0.5], OLD, n=18)
+        g = (1.05 - 0.45 * w) * rng.uniform(0.6, 1.2)
+        y = rng.uniform(-3.5, 3.5)
+        up = rng.uniform(5.5, 9.0)
+        o = np.array((w * JL + JH, y * 0.5, r0 + JZ))
+        tube(m, [o + (4 * g, 0, -3), o + (0, 0, 4 * g), o + (-9 * g, y * 0.4, up * g), o + (-18 * g * rng.uniform(0.7, 1.15), y, (up + rng.uniform(-2, 1.5)) * g)], [4.6 * g, 3.8 * g, 2.3 * g, 0.5], OLD, n=18,
+             cut=0.5 if rng.random() < 0.3 else 1.0, seed=i)
     for i, w in enumerate(np.linspace(0.10, 0.84, 10)):                # teeth, longest half way up
         r0 = 37.0 * (1 - w ** 2.3) ** 0.74 - 4.0 * (1 - w) ** 0.7 - 1.2
-        g = (0.95 + 0.95 * math.sin(w * math.pi)) * (1.0 if i % 2 else 0.72)
         for s in (-1, 1):
+            if rng.random() < 0.09:                                    # one gone
+                continue
+            g = (0.95 + 0.95 * math.sin(w * math.pi)) * (1.0 if i % 2 else 0.72) * rng.uniform(0.7, 1.18)
             a = s * (0.745 - 0.12 * w - 0.12)
             p = np.array((w * JL + JH, math.sin(a) * r0, math.cos(a) * r0 + JZ))
             into = np.array((0.55, -math.sin(a) * 0.55, -math.cos(a)))
             reach = min(12.5 * g, r0 * 0.62)
-            tube(m, [p - into * 2, p + into * reach * 0.5, p + into * reach + (2.0, 0, 0)], [2.4 * g, 1.8 * g, 0.4], [BONE2, BONE, BONE], n=11)
+            tube(m, [p - into * 2, p + into * reach * 0.5, p + into * reach + (2.0, 0, 0)], [2.4 * g, 1.8 * g, 0.4], [BONE2, BONE, BONE], n=11, cut=0.55 if rng.random() < 0.12 else 1.0, seed=i)
+    worn(m, 360 + kind, 0.30)
     if broken:
         n = noise3(m.g.shape, 10, 12)
         cut = 40 + 14 * n + np.abs(Y) * 0.35
@@ -457,9 +574,11 @@ def tail():
     m.fill(on & (k < 0.09), RIM)
     m.fill(on & (B > BELLY), SKIN)
     m.fill(on & (B > BELLY) & (k < 0.16), SKIN2)
+    lot = np.random.default_rng(64)
     for s in (-1, 1):
         for q, g in ((14, 0.8), (-4, 0.65)):
-            horn(m, q, s * 0.8, 29.0 * (1 - (36 - q) / 70) ** 0.72 + 5, g)
+            horn(m, q, s * 0.8, 29.0 * (1 - (36 - q) / 70) ** 0.72 + 5, g, rng=lot)
+    worn(m, 380, 0.32)
     return m
 
 
@@ -620,9 +739,11 @@ def carcass():
     return m
 
 
-PARTS = {"ring_%s" % q: (lambda q=q: ring(q)) for q in "abkx"}
-PARTS.update({"head": head, "blade": blade, "tusk": tusk, "scythe": scythe, "harpoon": harpoon, "frill": frill, "frill_x": lambda: frill(True),
-         "jaw": jaw, "jaw_x": lambda: jaw(True), "tail": tail, "spine_0": lambda: loose_spine(0), "spine_1": lambda: loose_spine(1)})
+PARTS = {"ring_%s" % q: (lambda q=q: ring(q)) for q in "abcdkx"}
+PARTS.update({"head": head, "tusk": tusk, "scythe": scythe, "harpoon": harpoon, "frill": frill, "frill_x": lambda: frill(2, True), "frill_b": lambda: frill(1), "frill_c": lambda: frill(2),
+              "tusk_x": lambda: tusk(True), "scythe_x": lambda: scythe(True),
+         "jaw": jaw, "jaw_b": lambda: jaw(1), "jaw_x": lambda: jaw(0, True), "tail": tail, "spine_0": lambda: loose_spine(0), "spine_1": lambda: loose_spine(1)})
+PARTS.update({"blade_%d" % k: (lambda k=k: blade(k)) for k in range(5)})
 PARTS.update({"stone": stone, "blot": blot, "mount": mount, "bait": bait, "carcass": carcass})
 for _k in range(2):
     for _s, _n in enumerate(("", "_c", "_r")):
@@ -642,6 +763,8 @@ def main():
         if n.startswith(("slab", "bait", "carcass", "blot", "shard", "stone")):
             m.extra["true_shade"] = True
         g = m.g
+        if n.startswith(("frill", "blade", "tusk", "scythe")):
+            one_piece(g)
         for ax in range(3):                                            # nothing may be cut off at the edge of its box
             for side in (0, -1):
                 if np.take(g, side, axis=ax).any():

@@ -2,7 +2,7 @@
  "name": "vx_gb_worm_scythe",
  "voxel": 1.5,
  "w": 113,
- "h": 26,
+ "h": 29,
  "pad": 1,
  "depth": 61,
  "volume_atlas": true,

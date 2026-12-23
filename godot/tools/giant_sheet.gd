@@ -164,7 +164,7 @@ func _hill(v, o: Vector2, pose: String, yaw: float):
 
 func _parts(v, o: Vector2):
 	var i := 0
-	for n in ["ring_a", "ring_b", "ring_x", "ring_k", "head", "jaw", "jaw_x", "tail", "frill", "frill_x", "blade", "tusk", "scythe", "harpoon"]:
+	for n in ["ring_a", "ring_b", "ring_c", "ring_d", "blade_0", "blade_1", "blade_2", "blade_3", "blade_4", "frill", "frill_b", "frill_c", "tusk", "tusk_x", "scythe", "scythe_x"]:
 		var p := o + Vector2(-240 + (i % 4) * 165, -230 + (i / 4) * 185)
 		v.put_limb("vx_gb_worm_" + n, Vector3(p.x, p.y, 60), Basis(Vector3(0, 0, 1), 0.7), Vector3(0, 0, 25))
 		i += 1

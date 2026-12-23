@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://7idxbmm8o7r3"
-path="res://.godot/imported/vx_gb_worm_blade.png-c5ec101ea1a5db327bf1325ada67a5ae.ctex"
+uid="uid://butpuaqyl0e25"
+path="res://.godot/imported/vx_gb_worm_frill_b.png-157c91dd1a8fa2d7023f4fd4732f3910.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_gb_worm_blade.png"
-dest_files=["res://.godot/imported/vx_gb_worm_blade.png-c5ec101ea1a5db327bf1325ada67a5ae.ctex"]
+source_file="res://assets/voxel/vx_gb_worm_frill_b.png"
+dest_files=["res://.godot/imported/vx_gb_worm_frill_b.png-157c91dd1a8fa2d7023f4fd4732f3910.ctex"]
 
 [params]
 
