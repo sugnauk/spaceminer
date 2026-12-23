@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode]
+	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -117,3 +117,36 @@ func test_dev_mode():
 	g.ui.close()
 	g.ui.settings_page = "audio"
 	t.fresh()
+
+## Its test game has a file of its own, and its jumps put you where they say.
+func test_dev_jumps():
+	var dm = g.devmode
+	var was: Dictionary = g.settings.duplicate()
+	g.settings[dm.KEY] = true
+	g.settings.erase(g.saver.TEST)
+	ok(g.saver.here() == g.saver.PATH, "your own save is the one played")
+	ok(dm.start_test() and dm.testing() and g.saver.here() == g.saver.TEST_PATH, "the test game saves to its own file")
+	var path := "user://test_settings.cfg"
+	g.saver.save_settings(path)
+	ok(bool(g.saver.load_settings(path).get(dm.KEY, false)), "developer mode is still on after a restart")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	for c in dm.Jump.CATS:
+		ok(dm.jump.list(str(c[0])).size() >= 3, "dev jumps: %s has a list" % c[1])
+	var trips := [["boss", "ivy", "derelict"], ["boss", "vesna", "surface"], ["boss", "warden", "warbase"], ["giant", "worm", "surface"], ["giant", "hill", "surface"],
+		["foot", "site:vault", "derelict"], ["foot", "land:hunt", "surface"], ["foot", "land:chase", "surface"], ["foot", "land:rooftop", "roofs"], ["foot", "land:settle", "surface"],
+		["run", "ivy:1", "derelict"], ["run", "dax:0", ""], ["run", "ivy:3", "derelict"], ["story", "dead_air:0", ""], ["story", "the_hunt:3", "surface"], ["story", "sixth_ship:%d" % g.story.steps("sixth_ship").size(), ""], ["event", "storm", ""]]
+	for x in trips:
+		t.fresh()
+		g.settings[dm.KEY] = true
+		g.settings[g.saver.TEST] = true
+		ok(dm.jump.go({"cat": x[0], "key": x[1], "tier": 0, "kit": "late"}) and str(g.scenes.mode) == x[2], "dev jump: %s %s (%s)" % [x[0], x[1], g.scenes.mode])
+		if x[0] == "boss":
+			ok(g.scenes.mode_node.enemies.any(func(e): return str(e.get("named", "")) == x[1]), "%s is there" % x[1])
+		if x[0] in ["boss", "giant", "foot"]:
+			ok(str(g.personal.look().torso) == "bastion", "in the gear you picked")
+		if g.scenes.in_mode():
+			ok(not dm.jump.go({"cat": "event", "key": "storm"}), "another jump from in there waits for a reload")
+			g.scenes.exit({})
+	t.fresh()
+	g.settings = was
+	g.ui.settings_page = "audio"

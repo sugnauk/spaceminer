@@ -340,6 +340,10 @@ func ace_ship(o: Dictionary) -> Dictionary:
 			return s
 	return {}
 
+## The warship they stole and never gave back.
+func hull(o: Dictionary) -> String:
+	return g.casting.ace(int(o.tier), int(o.id))
+
 func track_range() -> float:
 	return g.merc.track_range()
 
@@ -348,6 +352,7 @@ func spawn(o: Dictionary):
 	var tier := int(o.tier)
 	var at: Vector2 = o.p
 	var a: Dictionary = g.combat.spawn_pirate(wi, str(o.cls), at)
+	g.casting.dress(a, hull(o))
 	a.aggro = true
 	a.outlaw = true
 	a.outlaw_id = int(o.id)
@@ -588,7 +593,7 @@ func entries(app) -> Array:
 		e.tier = int(oo.tier)
 		e.log = "outlaw"
 		e.desc = "%s flies a %s. %s. %s %s Bounty grows the longer they stay free. Destroy them, or disable them and take them aboard a ship with a prisoner cell for %d%% more. Without a warrant you get half." % [
-			title(oo), str(g.combat.cls(str(oo.cls)).name).to_lower(), wing_text(oo), intel_text(oo), hide_text(oo), roundi((g.merc.CAPTURE_MULT - 1.0) * 100.0)]
+			title(oo), "stolen " + g.casting.hull_name(hull(oo)), wing_text(oo), intel_text(oo), hide_text(oo), roundi((g.merc.CAPTURE_MULT - 1.0) * 100.0)]
 		e.where = intel_text(oo)
 		if oo.hunted:
 			var iw := int(oo.intel.wi)

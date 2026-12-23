@@ -93,8 +93,10 @@ const GROUPS := {
 	"company": "res://src/tests/tests_company.gd",
 	"giants": "res://src/tests/tests_giants.gd",
 	"relay": "res://src/tests/tests_relay.gd",
+	"lake": "res://src/tests/tests_lake.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
+	"duels": "res://src/tests/tests_duels.gd",
 	"runs": "res://src/tests/tests_runs.gd",
 	"guns": "res://src/tests/tests_guns.gd",
 	"raids": "res://src/tests/tests_raids.gd",
@@ -103,6 +105,7 @@ const GROUPS := {
 	"ground": "res://src/tests/tests_ground.gd",
 	"missions": "res://src/tests/tests_missions.gd",
 	"offers": "res://src/tests/tests_offers.gd",
+	"casting": "res://src/tests/tests_casting.gd",
 	"streets": "res://src/tests/tests_streets.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"fields": "res://src/tests/tests_fields.gd",
@@ -186,6 +189,10 @@ func run():
 		load("res://src/tests/relay_bot.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
+	if "--lake-bot" in OS.get_cmdline_user_args():
+		load("res://src/tests/lake_bot.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
 	if "--giant-bot" in OS.get_cmdline_user_args():
 		preload("res://src/tests/giant_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
@@ -223,6 +230,7 @@ func run():
 	var timings := "--timings" in OS.get_cmdline_user_args()
 	var t0 := Time.get_ticks_msec()
 	var ran := 0
+	g.set_meta("tests", self)      # run() waits between suites: keep it alive
 	if not only.is_empty():
 		# named suites: test_x runs it in every group that has one,
 		# group.test_x only in that group
@@ -234,7 +242,7 @@ func run():
 					if want in only:
 						done[want] = true
 				if (m in only or (n + "." + m) in only):
-					ran += run_suite(s, timings)
+					ran += await run_suite(s, timings)
 		for m in only:
 			if not done.has(m):
 				printerr("FAIL: no test suite named " + m)
@@ -245,7 +253,7 @@ func run():
 				groups.append(n)
 	for n in groups:
 		for s in group_suites(n):
-			ran += run_suite(s, timings)
+			ran += await run_suite(s, timings)
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
 		print("Galaxy at Large tests: %d checks passed in %d ms (%d suites)" % [passed, ms, ran])
@@ -262,6 +270,9 @@ func run_suite(s: Callable, timings: bool) -> int:
 	s.call()
 	if timings:
 		print("  suite %s: %d ms" % [s.get_method(), Time.get_ticks_msec() - t1])
+	# scenes and windows a suite closed are only freed at the end of a frame;
+	# without one the whole run piles up in memory (it outgrew CI's 16 GB)
+	await g.get_tree().process_frame
 	return 1
 
 func step(dt: float, n: int):

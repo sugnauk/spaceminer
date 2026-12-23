@@ -44,8 +44,9 @@ const RAIDERS := {"core": 1, "frontier": 2, "outer": 3}
 const RAID_MIX := ["fighter", "gunship", "fighter"]
 const SEEN_R := 800.0            # raiders turn on you inside this
 const THANKS := {"parts": 10, "meds": 6, "food": 8}
-const SHIPS := {"air": ["fighter", "vx_ship_kestrel"], "raid": ["frigate", "vx_ship_tender"], "core": ["corvette", "vx_ship_packhorse"]}
-const DEAD := [["corvette", "vx_ship_packhorse"], ["gunship", "vx_ship_halberd"], ["frigate", "vx_ship_tender"]]
+## The class each serves as and its size; careers/casting.gd picks the hull.
+const SHIPS := {"air": ["fighter", "S"], "raid": ["frigate", "L"], "core": ["corvette", "M"]}
+const DEAD := [["corvette", "M"], ["gunship", "M"], ["frigate", "L"]]
 const DEAD_GUN := {"core": 0.0, "frontier": 0.25, "outer": 0.4}   # a turret on the dead ship still works
 
 const NAMES := ["Pale Wren", "Second Helping", "Marigold", "Long Way Home", "Tin Lantern", "Patient Ox", "Sable Finch", "Early Riser",
@@ -106,13 +107,13 @@ func begin(call := ""):
 	var wi := int(ev.wi)
 	if dead:
 		var sort: Array = _pick(DEAD)
-		var o := _ship(str(sort[0]), str(sort[1]))
+		var o := _ship(str(sort[0]), g.casting.ship("dead", [str(sort[1])], te.rng.randi()))
 		o.disabled = true
 		o.goods = {str(_pick(THANKS.keys())): te.rng.randi_range(8, 16)}
 		o.ghost = {"story": _pick(DeadShip.STORIES.keys()), "tier": 1 + int(te.amb.TIER.get(str(ev.sec), 1))}
 		ev.gun = te.rng.randf() < float(DEAD_GUN[str(ev.sec)])
 	elif ev.call != "fake":
-		var o := _ship(str(SHIPS[ev.call][0]), str(SHIPS[ev.call][1]))
+		var o := _ship(str(SHIPS[ev.call][0]), g.casting.ship(str(ev.call), [str(SHIPS[ev.call][1])], te.rng.randi()))
 		o.disabled = ev.call != "raid"
 	if ev.call == "raid":
 		var o := ship()

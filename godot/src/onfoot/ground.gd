@@ -33,7 +33,7 @@ const FOES := {
 ## Contract types: what you must do and who's in the way.
 const TYPES := {
 	"clear": {"name": "Clear the derelict", "desc": "%s have taken over an abandoned station. Clear them all out.", "legal": true, "foes": ["bandit", "rust", "husk", "machine"], "pay": 1.0},
-	"rescue": {"name": "Rescue the crew", "desc": "A crew is trapped in a derelict held by %s. Reach them and get out.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.15},
+	"rescue": {"name": "Rescue the crew", "desc": "A crew is trapped in a derelict held by %s. Reach them and get out.", "legal": true, "foes": ["bandit", "rust", "husk", "machine"], "pay": 1.15},
 	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding in an asteroid cave hideout with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
@@ -293,6 +293,8 @@ func extras(m: Dictionary):
 		g.twists.roll_foot(m, r)
 	if g.get("dilemmas") != null:
 		g.dilemmas.roll(m)         # an offer partway through
+	if g.get("casting") != null:
+		g.casting.kit(m)           # what the client sends you in with
 
 ## Mission record key for a contract (mission_log.gd).
 func log_key(m: Dictionary) -> String:
@@ -355,14 +357,17 @@ func place_name(m: Dictionary) -> String:
 	return str(g.db.planets[int(m.wi)].name)
 
 ## A job at a landing site in this system ({} when there is none here).
-func surface_offer() -> Dictionary:
+## at, force: another system, one type (dev_jump.gd).
+func surface_offer(at := -1, force := "") -> Dictionary:
 	if g.get("sites") == null:
 		return {}
 	var picks: Array = []
-	for st_ in g.sites.sites_in_system(system_here()):
+	for st_ in g.sites.sites_in_system(system_here() if at < 0 else at):
 		if st_.get("story", false):
 			continue               # only its own mission lands there (story.gd)
 		for ty in SURFACE_TYPES:
+			if force != "" and ty != force:
+				continue
 			if str(st_.kind) in SURFACE_TYPES[ty].kinds and str(st_.get("foe", "")) != "":
 				picks.append([st_, ty])
 	if picks.is_empty():
