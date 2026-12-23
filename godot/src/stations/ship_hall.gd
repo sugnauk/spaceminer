@@ -41,7 +41,8 @@ const EDGE := 9.0               # tiles between the north wall and the first shi
 const CROSS := 9.0              # and between the two bands of areas
 const PLAZA := 19.0             # and from the last area to the doors
 const LANE := 5.0               # room south of every ramp
-const GAP := 5.0                # between ships side by side
+const GAP := 4.0                # between ships side by side
+const PATH := 4.5               # more of it between two areas
 const GATE_W := 5               # a gate in the north wall (tiles)
 const QUAY := 9.0               # tiles of open space a gangway crosses
 const CHUNK := 28               # floor tiles a side per picture
@@ -161,6 +162,10 @@ func place():
 			rows[a][r].sort_custom(func(x, y): return posmod(order.find(x.key), 99) < posmod(order.find(y.key), 99))
 	areas.resize(AREAS.size())
 	var y0 := EDGE * T
+	var berths := 0.0                # the hall is at least as wide as what docks along it
+	for d in outside:
+		berths += float(d.beam) + 2.0 * T
+	W = maxi(W, ceili(berths / T / 1.12))
 	var bands: Array = []
 	for band in [0, 1]:
 		var mine: Array = []
@@ -201,12 +206,12 @@ func place():
 				var g2: float = (z.w - float(row[1])) / row[0].size() + GAP * T
 				var xx: float = x
 				for d in row[0]:
-					add_parked(d, Vector2(xx + (g2 + float(d.beam)) * 0.5, y))
+					d.p = Vector2(xx + (g2 + float(d.beam)) * 0.5, y - float(d.len) * 0.5)
 					xx += float(d.beam) + g2
 				y += LANE * T
 			x += z.w + gap
 		y0 += deep + CROSS * T
-	H = ceili(y0 / T - CROSS + PLAZA)
+	_settle(rows)
 	# the capital ships, side by side beyond the north wall
 	outside.sort_custom(func(x1, y1): return float(x1.beam) < float(y1.beam))
 	if outside.size() > 2:           # the widest two either side of the middle
@@ -225,6 +230,191 @@ func place():
 		ox += float(d.beam) + ogap
 
 
+
+## From rows to groups: every ship is nudged off its line, then they jostle
+## until each has room round it and a clear way to its ramp, with a wider path
+## between one area's ships and the next one's.
+func _settle(rows: Array):
+	var all: Array = []
+	var home: Array = []
+	var jit := RandomNumberGenerator.new()
+	jit.seed = 41
+	for a in range(rows.size()):
+		var mid := Vector2.ZERO
+		var n := 0
+		for k in range(rows[a].size()):
+			var row: Array = rows[a][k]
+			for i in range(row.size()):
+				var d: Dictionary = row[i]
+				var off := absf(i - (row.size() - 1) * 0.5)      # an arrowhead, the middle one ahead
+				d.p += Vector2(jit.randf_range(-5.0, 5.0) + (3.0 if k % 2 == 1 else -3.0), jit.randf_range(-3.0, 3.0) + off * 6.0) * T
+				all.append(d)
+				mid += d.p
+				n += 1
+		home.append(mid / maxf(1.0, n))
+	# the front areas move up into the gaps the back ones leave
+	for a in range(AREAS.size()):
+		if int(AREAS[a].band) == 1:
+			home[a].y -= 48.0 * T
+	for step in range(500):
+		var calm := true
+		for i in range(all.size()):
+			var a: Dictionary = all[i]
+			var pull: Vector2 = home[int(a.area)] - a.p
+			if step < 380:
+				a.p += pull * (0.012 if step < 200 else 0.004)
+			for j in range(i + 1, all.size()):
+				var b: Dictionary = all[j]
+				var gap := (GAP if int(a.area) == int(b.area) else GAP + PATH) * T
+				var need_x := (float(a.beam) + float(b.beam)) * 0.5 + gap
+				var need_y := (float(a.len) + float(b.len)) * 0.5 + maxf(gap, (LANE + 1.5) * T)
+				var q: Vector2 = b.p - a.p
+				var ox := need_x - absf(q.x)
+				var oy := need_y - absf(q.y)
+				if ox <= 0.0 or oy <= 0.0:
+					continue
+				calm = false
+				var push := Vector2((ox * 0.5 + 0.5) * (1.0 if q.x >= 0.0 else -1.0), 0.0) if ox < oy else Vector2(0.0, (oy * 0.5 + 0.5) * (1.0 if q.y >= 0.0 else -1.0))
+				a.p -= push
+				b.p += push
+			a.p.x = clampf(a.p.x, float(a.beam) * 0.5 + 4.0 * T, W * T - float(a.beam) * 0.5 - 4.0 * T)
+			a.p.y = maxf(a.p.y, float(a.len) * 0.5 + EDGE * T)
+		if calm and step > 380:
+			break
+	var south := 0.0
+	for d in all:
+		south = maxf(south, float(d.p.y) + float(d.len) * 0.5 + LANE * T)
+	H = ceili(south / T + PLAZA)
+	for a in range(AREAS.size()):
+		var first := true
+		for d in all:
+			if int(d.area) != a:
+				continue
+			var b := Rect2(d.p - Vector2(float(d.beam), float(d.len)) * 0.5, Vector2(float(d.beam), float(d.len) + LANE * T)).grow(T)
+			areas[a] = b if first else (areas[a] as Rect2).merge(b)
+			first = false
+	for d in all:
+		add_parked(d, d.p + Vector2(0, float(d.len) * 0.5))
+	_ground()
+
+var near_ship: PackedFloat32Array = []   # per floor tile: tiles to the nearest ship's ground
+var whose: PackedInt32Array = []         # and the area that ship is in
+var way: PackedVector2Array = []        # the promenade, from the doors to the north windows
+var on_walk := {}                        # its tiles
+
+## Which floor belongs to which area: the ground round its ships, with a
+## wandering edge, so no area is a box.
+func _ground():
+	near_ship.resize(W * H)
+	near_ship.fill(99.0)
+	whose.resize(W * H)
+	whose.fill(-1)
+	const REACH_T := 5
+	for d in ships:
+		var box := Rect2(d.p - Vector2(float(d.beam) * 0.5, float(d.len) * 0.5), Vector2(float(d.beam), float(d.len) + 2.0 * T))
+		var a := Vector2i((box.position / T).floor()) - Vector2i.ONE * REACH_T
+		var b := Vector2i((box.end / T).ceil()) + Vector2i.ONE * REACH_T
+		for y in range(maxi(0, a.y), mini(H, b.y)):
+			for x in range(maxi(0, a.x), mini(W, b.x)):
+				var p := Vector2(x + 0.5, y + 0.5) * T
+				var out := Vector2(maxf(absf(p.x - box.get_center().x) - box.size.x * 0.5, 0.0), maxf(absf(p.y - box.get_center().y) - box.size.y * 0.5, 0.0)).length() / T
+				if out < near_ship[y * W + x]:
+					near_ship[y * W + x] = out
+					whose[y * W + x] = int(d.area)
+	_grounds()
+	# the way through: it winds between the groups, and keeps off the ships
+	const C := 48.0
+	var astar := AStarGrid2D.new()
+	astar.region = Rect2i(0, 0, int(W * T / C), int(H * T / C))
+	astar.cell_size = Vector2(C, C)
+	astar.offset = Vector2(C, C) * 0.5
+	astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	astar.update()
+	for y in range(astar.region.size.y):
+		for x in range(astar.region.size.x):
+			var n := near_ship[mini(H - 1, y * 2 + 1) * W + mini(W - 1, x * 2 + 1)]
+			if n < 1.0:
+				astar.set_point_solid(Vector2i(x, y))
+			else:
+				astar.set_point_weight_scale(Vector2i(x, y), 1.0 + 12.0 / (n * n) if n < 90.0 else 1.0)
+	var pts := astar.get_point_path(Vector2i(int(W / 4.0), int((H - 14.0) / 2.0)), Vector2i(int(W / 4.0), 2), true)
+	for _k in range(4):              # round its corners
+		for i in range(1, pts.size() - 1):
+			pts[i] = pts[i] * 0.5 + (pts[i - 1] + pts[i + 1]) * 0.25
+	way = pts
+	var strip := Geometry2D.offset_polyline(way, 1.9 * T, Geometry2D.JOIN_ROUND, Geometry2D.END_ROUND)
+	if not strip.is_empty():
+		way_shape = strip[0]
+	for i in range(1, pts.size()):
+		for k in range(4):
+			var q := pts[i - 1].lerp(pts[i], k / 4.0)
+			for y in range(int(q.y / T) - 2, int(q.y / T) + 3):
+				for x in range(int(q.x / T) - 2, int(q.x / T) + 3):
+					if (Vector2(x + 0.5, y + 0.5) * T).distance_to(q) < 1.9 * T:
+						on_walk[Vector2i(x, y)] = true
+
+var grounds: Array = []         # per area: the outlines of its ground
+var way_shape: PackedVector2Array = []
+
+## The ground of each area: round all its pads, grown together.
+func _grounds():
+	grounds.clear()
+	whose.fill(-1)
+	for a in range(AREAS.size()):
+		var shapes: Array = []
+		for d in ships:
+			if int(d.area) != a:
+				continue
+			var one: PackedVector2Array = Geometry2D.offset_polygon(pad_line(d).slice(1), 5.0 * T, Geometry2D.JOIN_ROUND)[0]
+			var rest: Array = []
+			for q in shapes:             # melt into every shape it touches
+				var m := Geometry2D.merge_polygons(q, one).filter(func(k): return not Geometry2D.is_polygon_clockwise(k))
+				if m.size() == 1:
+					one = m[0]
+				else:
+					rest.append(q)
+			rest.append(one)
+			shapes = rest
+		var out: Array = []
+		for q in shapes:
+			for k in Geometry2D.offset_polygon(q, -2.4 * T, Geometry2D.JOIN_ROUND):
+				if not Geometry2D.is_polygon_clockwise(k):
+					out.append(k)
+		grounds.append(out)
+		for k: PackedVector2Array in out:
+			var b := bounds(k)
+			for y in range(maxi(0, int(b.position.y / T)), mini(H, int(b.end.y / T) + 1)):
+				for x in range(maxi(0, int(b.position.x / T)), mini(W, int(b.end.x / T) + 1)):
+					if whose[y * W + x] < 0 and Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5) * T, k):
+						whose[y * W + x] = a
+
+static func bounds(k: PackedVector2Array) -> Rect2:
+	var b := Rect2(k[0], Vector2.ZERO)
+	for q in k:
+		b = b.expand(q)
+	return b
+
+func area_at(p: Vector2) -> int:
+	var x := int(p.x / T)
+	var y := int(p.y / T)
+	return -1 if p.x < 0.0 or p.y < 0.0 or x >= W or y >= H else whose[y * W + x]
+
+## A parked ship's pad: a rounded shape that follows the hull.
+func pad(d: Dictionary) -> Vector2:
+	return Vector2(float(d.beam) * 0.5 + 42.0, float(d.len) * 0.5 + 40.0)
+
+func on_pad(d: Dictionary, p: Vector2, less := 0.0) -> bool:
+	var h := pad(d) - Vector2.ONE * less
+	var q: Vector2 = (p - d.p).abs() / h
+	return q.x < 1.0 and q.y < 1.0 and pow(q.x, 2.6) + pow(q.y, 2.6) < 1.0
+
+func pad_line(d: Dictionary, less := 0.0) -> PackedVector2Array:
+	var h := pad(d) - Vector2.ONE * less
+	var out: PackedVector2Array = []
+	for i in range(97):
+		var u := TAU * i / 96.0
+		out.append(d.p + Vector2(signf(cos(u)) * pow(absf(cos(u)), 0.77) * h.x, signf(sin(u)) * pow(absf(sin(u)), 0.77) * h.y))
+	return out
 
 ## Park a display with its stern at `stern`, its deck and ramp under it.
 func add_parked(d: Dictionary, stern: Vector2):
@@ -352,36 +542,38 @@ func _bay_props(d: Dictionary):
 	solids.append(Rect2(rp - Vector2(8, 5), Vector2(16, 10)))
 	if int(d.area) < 0:
 		return
-	var b := bay(d)
-	for q in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 0.5), Vector2(1, 0.5), Vector2(0, 1), Vector2(1, 1)]:
-		add_prop("vx_sl_post", b.position + b.size * q, slot, 0.0, 1.4, Vector2(10, 8))
-	add_prop("vx_sl_mast", Vector2(b.position.x + 26.0, b.position.y + 8.0), slot, 0.0, 1.0, Vector2(18, 12))
-	add_prop("vx_sl_mast", Vector2(b.end.x - 26.0, b.position.y + 8.0), slot, 0.0, 1.0, Vector2(18, 12))
+	# lit posts and floodlights where the pad's edge curves
+	var line := pad_line(d)
+	for k in [2, 14, 34, 46, 58, 66, 78, 86]:
+		if absf(line[k].x - d.foot.x) > 2.6 * T or line[k].y < d.p.y:
+			add_prop("vx_sl_mast" if k in [66, 78] else "vx_sl_post", line[k], slot, 0.0, 1.0 if k in [66, 78] else 1.4, Vector2(12, 8))
 
 ## An area: its sign over the way in, its maker's showpiece, and the things
 ## of its trade where there is room between the ships.
 func _area_props(a: int):
 	var r: Rect2 = areas[a]
 	var ad: Dictionary = AREAS[a]
-	var y := r.end.y + 1.6 * T
-	var c := Vector2(r.get_center().x, y)
-	add_prop("vx_sg_gantry", c, 0, 0.0, 2.0, Vector2.ZERO, 0.0, y)
-	add_prop("vx_sg_" + str(ad.sign), c, 0, 0.0, 2.0, Vector2.ZERO, 36.0 * V, y + 0.6)
+	# the sign stands on the south edge of its ships, wherever there is room
+	var c := Vector2(r.get_center().x, r.end.y)
+	var best := INF
+	for y in range(int(r.position.y / T) + 6, int(r.end.y / T) + 5):
+		for x in range(int(r.position.x / T) + 4, int(r.end.x / T) - 3):
+			var q := Vector2(x, y) * T
+			if q.y < r.get_center().y:
+				continue
+			var far := absf(q.x - r.get_center().x) * 0.7 + near_ship[y * W + x] * 60.0 - (q.y - r.position.y) * 0.3
+			if far < best and [-150.0, -75.0, 0.0, 75.0, 150.0].all(func(o): return clear_floor(q + Vector2(o, 0), 26.0)) and not on_walk.has(Vector2i(x, y)):
+				best = far
+				c = q
+	add_prop("vx_sg_gantry", c, 0, 0.0, 2.0, Vector2.ZERO, 0.0, c.y)
+	add_prop("vx_sg_" + str(ad.sign), c, 0, 0.0, 2.0, Vector2.ZERO, 36.0 * V, c.y + 0.6)
+	signs.append(c)
 	for sg in [-1.0, 1.0]:
 		solids.append(Rect2(c + Vector2(sg * 146.0 - 8.0, -8.0), Vector2(16, 16)))
-	add_prop("vx_sl_show_" + str(ad.show), c + Vector2(-r.size.x * 0.5 + 60.0, -6.0), BRAND_SLOT + maker_slot(str(ad.show)), 0.0, 1.0, Vector2(74, 46))
-	add_prop("vx_int_planter_big", c + Vector2(r.size.x * 0.5 - 30.0, -4.0), HALL_SLOT, 0.0, 1.0, Vector2(28, 20))
-	# walls behind the area, a panel of each maker who has ships in it
 	var mk: Array = []
 	for d in ships:
 		if int(d.area) == a and not mk.has(int(d.zone)):
 			mk.append(int(d.zone))
-	var n := int(r.size.x / 72.0)
-	for k in range(n):
-		if k % 5 == 4:
-			continue             # a way through
-		var z: int = mk[int(k / 5) % mk.size()]
-		add_prop("vx_sl_wall_" + str(ZONES[z].short).to_lower(), Vector2(r.position.x + (r.size.x - n * 72.0) * 0.5 + (k + 0.5) * 72.0, r.position.y - 6.0), BRAND_SLOT + z, 0.0, 1.0, Vector2(72, 8))
 	# the big empty stretches first, then the small things of the trade
 	var taken: Array = []
 	var set_down := func(m: String, need: float, apart: float) -> bool:
@@ -390,7 +582,7 @@ func _area_props(a: int):
 			return false
 		for _i in range(30):
 			var p := Vector2(rng.randf_range(r.position.x + need, r.end.x - need), rng.randf_range(r.position.y + need * 0.7, r.end.y - need * 0.6))
-			if clear_floor(p, need) and not taken.any(func(q): return (q as Vector2).distance_to(p) < apart):
+			if area_at(p) == a and clear_floor(p, need) and not taken.any(func(q): return (q as Vector2).distance_to(p) < apart):
 				taken.append(p)
 				if m == "vx_decor_sofa":
 					_lounge(p)
@@ -430,22 +622,59 @@ func clear_floor(p: Vector2, r: float) -> bool:
 	for d in ships:
 		if int(d.area) < 0:
 			continue
-		if bay(d).grow(r).has_point(p) or Rect2(d.foot - Vector2(3.0 * T, 0), Vector2(7.0 * T, LANE * T)).grow(r * 0.6).has_point(p):
+		if on_pad(d, p, -r) or Rect2(d.foot - Vector2(3.0 * T, 0), Vector2(7.0 * T, LANE * T)).grow(r * 0.6).has_point(p):
 			return false
-	return not blocked(p, r)
+	return not blocked(p, r) and not on_walk.has(Vector2i((p / T).floor()))
 
-## Columns and lights strung along the two long aisles.
+var signs: Array = []           # where the areas' signs stand
+
+## Lamps along the promenade, and planting where one area's ground ends.
 func _aisles():
-	for y in [areas[3].position.y - 1.6 * T, areas[3].end.y + 5.2 * T]:
-		var x := 7.0
-		while x < W - 4.0:
-			var clear := not blocked(Vector2(x * T, y), 26.0)
-			for pr in props:             # nor in front of a sign or a showpiece
-				if (str(pr[0]).begins_with("vx_sl_show_") or str(pr[0]).begins_with("vx_sg_")) and pr[1].y < y and pr[1].y > y - 6.0 * T and absf(pr[1].x - x * T) < (170.0 if str(pr[0]).begins_with("vx_sg_") else 60.0):
-					clear = false
-			if clear:
-				add_prop("vx_int_dp_column", Vector2(x * T, y), HALL_SLOT, 0.0, 2.0, Vector2(32, 22))
-			x += 14.0
+	var since := 0.0
+	for i in range(1, way.size()):
+		since += way[i].distance_to(way[i - 1])
+		if since < 7.0 * T:
+			continue
+		since = 0.0
+		var side := (way[i] - way[i - 1]).normalized().orthogonal() * 2.8 * T
+		for sg in [-1.0, 1.0]:
+			var p: Vector2 = way[i] + side * sg
+			if clear_floor(p, 14.0) and not signs.any(func(q): return absf(q.x - p.x) < 180.0 and p.y > q.y and p.y - q.y < 5.0 * T):
+				add_prop("vx_sl_post", p, COOL_SLOT, 0.0, 1.8, Vector2(12, 10))
+	# where the floor lies open: seats round a few trees, or a maker's showpiece
+	var isles: Array = []
+	for _i in range(900):
+		var c := Vector2(rng.randf_range(8.0, W - 8.0), rng.randf_range(8.0, H - 22.0)) * T
+		if near_ship[int(c.y / T) * W + int(c.x / T)] < 5.0 or isles.any(func(q): return (q as Vector2).distance_to(c) < 23.0 * T) or signs.any(func(q): return (q as Vector2).distance_to(c) < 11.0 * T) or not clear_floor(c, 90.0):
+			continue
+		isles.append(c)
+		match isles.size() % 3:
+			0:
+				var z := rng.randi() % ZONES.size()
+				add_prop("vx_sl_show_" + str(ZONES[z].short).to_lower(), c, BRAND_SLOT + z, 0.0, 1.0, Vector2(74, 46))
+				for sg in [-1.0, 1.0]:
+					add_prop("vx_sl_post", c + Vector2(sg * 58.0, 26.0), BRAND_SLOT + z, 0.0, 1.4, Vector2(10, 8))
+			1:
+				_lounge(c)
+				add_prop("vx_decor_tree_big", c + Vector2(-8, -40), 0, 0.0, 1.0, Vector2(26, 18))
+			2:                       # a grove
+				for k in range(6):
+					var q := c + Vector2.from_angle(k * 1.1 + rng.randf() * 0.5) * Vector2(rng.randf_range(24, 78), rng.randf_range(18, 56))
+					if not blocked(q, 9.0):
+						add_prop(["vx_decor_tree_big", "vx_decor_shrub", "vx_decor_palm", "vx_decor_tree_small", "vx_decor_fern", "vx_decor_flowers"][k], q, 0, 0.0, 1.0, Vector2(20, 14))
+	const GREEN := ["vx_int_planter_big", "vx_decor_tree_small", "vx_decor_palm", "vx_decor_shrub", "vx_decor_bamboo", "vx_decor_fern", "vx_decor_tree_big"]
+	for y in range(5, H - 16):
+		for x in range(2, W - 2):
+			var p := Vector2(x + 0.5, y + 0.5) * T
+			if area_at(p) >= 0 or (area_at(p + Vector2(T, 0)) < 0 and area_at(p - Vector2(T, 0)) < 0 and area_at(p + Vector2(0, T)) < 0):
+				continue
+			var h := Vary.cell_hash(x, y, 91)
+			# in clumps, with open ground between
+			if h % 100 > (34 if sin(x * 0.33) + sin(y * 0.41 + x * 0.12) > 0.5 else 3):
+				continue
+			var m: String = GREEN[h / 100 % GREEN.size()]
+			if vox.sprite(m) != null and clear_floor(p, 20.0) and not signs.any(func(q): return absf(q.x - p.x) < 190.0 and p.y > q.y - 20.0 and p.y - q.y < 5.0 * T):
+				add_prop(m, p + Vector2(h % 13 - 6, h % 9 - 4), HALL_SLOT, 0.0, 1.0, Vector2(22, 16))
 	var py := 4.4 * T
 	for k in range(int(W / 12)):
 		var p := Vector2((8.0 + k * 12.0) * T, py)
@@ -474,15 +703,18 @@ func paint(lm, r: Rect2):
 		lm.pool(d.p, maxf(b, 9.0 * T) * 0.95, Light.SOFT, 0.75)
 		lm.pool(d.foot + Vector2(0, 40.0), maxf(minf(b, 20.0 * T), 8.0 * T), Light.WARM, 1.05)
 		lm.pool(d.p - Vector2(0, l * 0.36), maxf(b, 8.0 * T) * 0.8, Light.SOFT, 0.6)
-	for a in range(areas.size()):
-		var ar: Rect2 = areas[a]
-		if not r.intersects(ar.grow(12.0 * T)):
-			continue
-		var col := Color(str(AREAS[a].col))
-		lm.strip(ar.position, Vector2(ar.end.x, ar.position.y), 5.0 * T, col, 0.35)
-		lm.pool(Vector2(ar.get_center().x, ar.end.y + 2.0 * T), 11.0 * T, col, 0.5)
-		for x in range(int(ar.size.x / (9.0 * T))):
-			lm.pool(Vector2(ar.position.x + (x + 0.5) * 9.0 * T, ar.end.y + 4.5 * T), 8.0 * T, Light.WARM, 0.85)
+		if int(d.area) >= 0:
+			lm.pool(d.p + Vector2(0, l * 0.2), maxf(b, l) * 0.8, area_col(d), 0.22)
+	for q in signs:
+		lm.pool(q + Vector2(0, 40.0), 9.0 * T, Light.WARM, 0.8)
+	for i in range(0, way.size(), 3):
+		if r.grow(8.0 * T).has_point(way[i]):
+			lm.pool(way[i], 7.0 * T, Light.WARM, 0.75)
+	for y in range(int(H / 13.0)):       # and a low warm light over all of it
+		for x in range(int(W / 13.0)):
+			var q := Vector2(x + 0.5, y + 0.5) * 13.0 * T
+			if r.grow(12.0 * T).has_point(q):
+				lm.pool(q, 14.0 * T, Light.WARM, 0.4)
 	for k in range(int(W / 9.0)):
 		lm.pool(Vector2((k + 0.5) * 9.0, 3.0) * T, 7.0 * T, Light.WARM, 0.8)
 		lm.pool(Vector2((k + 0.5) * 9.0, H - 5.0) * T, 9.0 * T, Light.WARM, 0.95)
@@ -558,9 +790,12 @@ func footing(q: Vector2) -> bool:
 	return false
 
 func _file_solids():
-	grid.clear()
+	if grid_n < 0 or grid_n > solids.size():
+		grid.clear()
+		grid_n = 0
+	var fresh := solids.slice(grid_n)
 	grid_n = solids.size()
-	for s: Rect2 in solids:
+	for s: Rect2 in fresh:
 		var a := Vector2i((s.position / (4.0 * T)).floor())
 		var b := Vector2i((s.end / (4.0 * T)).floor())
 		for y in range(a.y, b.y + 1):
@@ -729,6 +964,16 @@ func build_tiles():
 		world.move_child(b2, at)
 		at += 1
 		shots.append(Shot.new(b2, r2))
+	# floors laid to a shape: the areas' ground, the promenade, the ships' pads
+	for a in range(AREAS.size()):
+		for k in grounds[a]:
+			_lay(k, func(v, r): _tiles_in(v, r, "vx_sd_floor_" + str(AREAS[a].floor), HALL_SLOT))
+	if way_shape.size() > 2:
+		_lay(way_shape, func(v, r): _tiles_in(v, r, "vx_sl_plate", HALL_SLOT))
+	for d in ships:
+		if int(d.area) >= 0:
+			var disp2: Dictionary = d
+			_lay(pad_line(d).slice(1), func(v, r): _pad_floor(v, disp2, r))
 	marks_layer = Layer.new(self, "draw_marks")
 	world.add_child(marks_layer)
 	world.move_child(marks_layer, at)
@@ -746,6 +991,51 @@ func build_tiles():
 		d.shot = Shot.new(b3, r3)
 		shots.append(d.shot)
 	cut = HullCut.new(vox, world)
+
+var laid: Array = []            # {shot, polys: [[points, uvs]]}
+
+## A floor cut to an outline: drawn in blocks like the rest of the floor, each
+## shown through a polygon (draw_marks), so its edge is a clean curve.
+func _lay(k: PackedVector2Array, paint_fn: Callable):
+	var b := bounds(k)
+	var step := CHUNK * T
+	var ny := maxi(1, ceili(b.size.y / step))
+	var nx := maxi(1, ceili(b.size.x / step))
+	var one := b.size / Vector2(nx, ny)
+	for j in range(ny):
+		for i in range(nx):
+			var r := Rect2(b.position + Vector2(i, j) * one, one)
+			var polys: Array = []
+			for q in Geometry2D.intersect_polygons(k, PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])):
+				var uv: PackedVector2Array = []
+				for pt in q:
+					uv.append((pt - r.position) / r.size)
+				if not Geometry2D.triangulate_polygon(q).is_empty():
+					polys.append([q, uv])
+			if polys.is_empty():
+				continue
+			var bk = Voxel.Baked.new(vox, r, func(v): paint_fn.call(v, r))
+			bk.calm = true
+			bk.visible = false
+			world.add_child(bk)
+			var sh := Shot.new(bk, r)
+			shots.append(sh)
+			laid.append({"shot": sh, "polys": polys})
+
+func _tiles_in(v, r: Rect2, nm: String, slot: int):
+	for y in range(int(r.position.y / T) - 1, int(r.end.y / T) + 2):
+		for x in range(int(r.position.x / T) - 1, int(r.end.x / T) + 2):
+			var p := Vector2(x + 0.5, y + 0.5) * T
+			v.put(nm + ("_v2" if nm == "vx_sl_plate" and (x + y) % 2 == 0 else ""), p, 0.0, 1.0, tint(slot), -6.0 if nm == "vx_sl_plate" else 0.0, -10000.0 + p.y)
+
+func _pad_floor(v, d: Dictionary, r: Rect2):
+	var who := str(ZONES[int(d.zone)].short).to_lower()
+	var h := pad(d)
+	for j in range(-ceili(h.y / 72.0), ceili(h.y / 72.0) + 1):
+		for i in range(-ceili(h.x / 72.0), ceili(h.x / 72.0) + 1):
+			var c: Vector2 = d.p + Vector2(i, j) * 72.0
+			if r.grow(50.0).has_point(c):
+				v.put("vx_sl_floor_" + who + ("_v2" if Vary.cell_hash(i, j, 71) % 9 == 0 else ""), c, 0.0, 1.0, tint(BRAND_SLOT + int(d.zone)), 0.0, -8500.0 + c.y)
 
 func bake_tiles():
 	pass
@@ -778,45 +1068,16 @@ func _draw_parked(v, d: Dictionary):
 	if int(d.area) >= 0:             # the ones outside float at their gangways, legs folded
 		Gear.draw(v, d.model, d.p, -PI * 0.5, d.sc, 1.0, 0.0, 0.0, o, Color(0, 0, 0, 1))
 
-func area_at(p: Vector2) -> int:
-	for a in range(areas.size()):
-		if (areas[a] as Rect2).has_point(p):
-			return a
-	return -1
-
 func _draw_cells(v, c: Rect2i, r: Rect2):
-	var bays: Array = []
-	for d in ships:
-		if int(d.area) >= 0 and bay(d).intersects(r):
-			bays.append([d, bay(d)])
-	var mid := int(W / 2)
-	var aisle := int(areas[3].position.y / T - CROSS * 0.5)
 	for y in range(maxi(0, c.position.y - 1), mini(H, c.end.y + 1)):
 		for x in range(maxi(0, c.position.x - 1), mini(W, c.end.x + 1)):
 			var p := Vector2((x + 0.5) * T, (y + 0.5) * T)
-			if bays.any(func(b): return (b[1] as Rect2).has_point(p)):
-				continue
-			var a := area_at(p)
 			var nm := SalesDepth.stone(x, y)
-			var ang := 0.0
 			var z := 0.0
-			if a >= 0:
-				nm = "vx_sd_floor_" + str(AREAS[a].floor)
-			elif absi(y - aisle) <= 1 or (absi(x - mid) <= 1 and y > H - 9):
-				nm = "vx_sl_runner" + ("_v2" if (x + y) % 2 == 0 else "")
-			elif (y == 2 or y == H - 15) and x > 2 and x < W - 3:
+			if (y == 2 or y == H - 15) and x > 2 and x < W - 3:
 				nm = "vx_sd_trench_works" + ("_v2" if x % 2 == 1 else "")
 				z = SalesDepth.CHANNEL_LIFT
-			v.put(nm, p, ang, 1.0, tint(HALL_SLOT), z, -10000.0 + p.y)
-	for b in bays:
-		var d: Dictionary = b[0]
-		var br: Rect2 = b[1]
-		var who := str(ZONES[int(d.zone)].short).to_lower()
-		for i in range(roundi(br.size.x / 72.0)):
-			for j in range(roundi(br.size.y / 72.0)):
-				var q := br.position + Vector2(i + 0.5, j + 0.5) * 72.0
-				if r.grow(40.0).has_point(q):
-					v.put("vx_sl_floor_" + who + ("_v2" if Vary.cell_hash(i, j, 71) % 9 == 0 else ""), q, 0.0, 1.0, tint(BRAND_SLOT + int(d.zone)), 0.0, -8500.0 + q.y)
+			v.put(nm, p, 0.0, 1.0, tint(HALL_SLOT), z, -10000.0 + p.y)
 
 func _draw_tube(v, tb: Rect2):
 	for y in range(roundi(tb.size.y / T)):
@@ -901,17 +1162,27 @@ func draw_floor(ci: CanvasItem):
 	ci.draw_rect(Rect2(0, 0, W * T, H * T), Color("#0b0e14"))
 
 func draw_marks(ci: CanvasItem):
-	for a in range(areas.size()):
-		var c := Color(str(AREAS[a].col))
-		var r: Rect2 = areas[a]
-		ci.draw_rect(r, Color(c, 0.05))
-		ci.draw_rect(r, Color(c, 0.75), false, 5.0)
-		ci.draw_rect(r.grow(7.0), Color(c, 0.18), false, 9.0)
+	ci.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	for l in laid:
+		for q in l.polys:
+			ci.draw_polygon(q[0], PackedColorArray([Color.WHITE]), q[1], l.shot.bake.vp.get_texture())
+	for a in range(grounds.size()):
+		for k: PackedVector2Array in grounds[a]:
+			var line := k.duplicate()
+			line.append(k[0])
+			ci.draw_polyline(line, Color(0.05, 0.06, 0.08, 0.9), 7.0)
+			ci.draw_polyline(line, Color(Color(str(AREAS[a].col)), 0.55), 2.5)
+	if way_shape.size() > 2:
+		var edge := way_shape.duplicate()
+		edge.append(way_shape[0])
+		ci.draw_polyline(edge, Color(0.05, 0.06, 0.08, 0.9), 6.0)
+		ci.draw_polyline(edge, Color(1.0, 0.76, 0.42, 0.55), 2.0)
 	for d in ships:
 		if int(d.area) >= 0:
 			var c2 := zone_col(int(d.zone))
-			ci.draw_rect(bay(d), Color(c2, 0.8), false, 3.0)
-			ci.draw_rect(bay(d).grow(5.0), Color(c2, 0.2), false, 6.0)
+			ci.draw_polyline(pad_line(d, 1.0), Color(0.08, 0.09, 0.11), 9.0)
+			ci.draw_polyline(pad_line(d, 0.0), Color(c2, 0.9), 3.0)
+			ci.draw_polyline(pad_line(d, -8.0), Color(c2, 0.16), 9.0)
 			# the way in
 			for k in range(3):
 				var y: float = d.foot.y + 62.0 - k * 18.0
