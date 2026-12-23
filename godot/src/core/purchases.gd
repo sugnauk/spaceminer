@@ -177,6 +177,9 @@ func hull_sold_here(hid := -1) -> bool:
 	var sc = g.get("scenes")
 	if sc != null and sc.has_method("in_mode") and sc.in_mode() and str(sc.mode) == "sales_hall":
 		return true
+	var room = g.exchange.node if g.get("exchange") != null else null
+	if room != null and room.has_method("display_of"):       # the hall at a station's own sales stop (tube_deck.gd)
+		return true
 	return hid >= 0 and docked_at_station() and (station_hulls(int(g.S.current)).has(hid) or g.wranks.hulls(int(g.S.current)).has(hid))
 
 ## Small work ships and light fighters a station yard may stock (hull keys).

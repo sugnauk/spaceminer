@@ -73,6 +73,10 @@ static func flagship():
 static func biomes():
 	return load("res://src/planets/biomes.gd")
 
+## The ground of a settlement or convoy contract.
+static func field_gen():
+	return load("res://src/planets/field_gen.gd")
+
 ## Pad sizes in tiles (ships stand on them at true scale, ship_layout.gd).
 const PAD := 15
 const PAD_L := 24
@@ -271,6 +275,8 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			m.field = Rect2i(cx - 50, 21, 100, 40)
 			_stamp(m, m.field, 2, SURF_GROUND)
 			_landing_patch(m, Rect2i(cx - 12, 68, 24, 20), 1)
+		"settlement", "gorge":
+			field_gen().plan(m, site, rng)
 		"cave":
 			# v0.57: a rock basin tucked under the back cliffs
 			m.cave = Rect2i(cx - 26 + rng.randi_range(-8, 8), 15, 52, 22)
@@ -307,6 +313,9 @@ static func _terraces(m: Dictionary, rng: RandomNumberGenerator):
 		# v0.94: the cyberpunk capital stands on straight terraces joined by
 		# stairs (city_gen.gd levels)
 		city_gen().levels(m)
+		return
+	if str(m.kind) in ["settlement", "gorge"]:
+		field_gen().levels(m, rng)
 		return
 	var lunar: bool = m.biome == 1
 	var nz := FastNoiseLite.new()
@@ -440,6 +449,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			wild_depth().camp(m, rng)
 		"den":
 			pass
+		"settlement", "gorge":
+			field_gen().content(m, site, rng)
 		"cave":
 			_cave(m, site, rng)
 			wild_depth().cave(m, rng)

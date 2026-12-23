@@ -66,7 +66,7 @@ func _process(_dt: float) -> bool:
 			if str(q.kind) == "exchange":
 				g.S.player = q.entry
 				var o := {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
-				g.exchange._swap(g.exchange.SCENE, o)      # straight in: the hangar is slow to draw
+				g.exchange._swap(g.exchange.hall_scene(o), o)      # straight in: the hangar is slow to draw
 				break
 	if frame < 40 or g.exchange.busy():
 		return false

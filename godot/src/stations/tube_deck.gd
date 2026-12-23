@@ -1,0 +1,564 @@
+extends "res://src/stations/station_deck.gd"
+## A great station with a tube: five areas far apart inside the station's true
+## outline (tube_plans.gd, written by art/voxel/pipeline/tube_plans.py), and a
+## ring line that joins them. No floor leads from one to the next: you take the
+## train. Your ship's lift comes up at the first stop, with one for every dock.
+##
+## The line has two tracks. Yours is the outer one, with the platforms; it runs
+## whichever way round is shorter, straight past the stop between if there is
+## one. Expresses run the other way on the inner track. What lies beside the
+## line, stop by stop, is tube_sights.gd's.
+
+const Tube := preload("res://src/stations/tube_plans.gd")
+const Sights := preload("res://src/stations/tube_sights.gd")
+const Rooms := preload("res://src/stations/tube_rooms.gd")
+const TubeCrowd := preload("res://src/stations/tube_crowd.gd")
+const TubeMap := preload("res://src/stations/tube_map.gd")
+
+## In the order of the plan's areas and stops, letters "a" to "e" in its rows.
+const AREAS := [
+	{"name": "Hangar", "long": "Arrivals hall", "sub": "Your ship · every dock", "col": "#ffd98a", "floor": "vx_int_dp_isle", "lane": "vx_int_floor_walk", "paving": "vx_int_floor_plaza"},
+	{"name": "Exchange", "long": "The Exchange", "sub": "Contracts · ore and cargo", "col": "#6fc0ff", "floor": "vx_sd_floor_works", "lane": "vx_int_dp_isle"},
+	{"name": "Shops", "long": "Shopping arcade", "sub": "Clothes · armour · guns · supplies", "col": "#ff8fc0", "floor": "vx_int_dp_isle", "lane": "vx_sd_floor_timber"},
+	{"name": "Food", "long": "Night market", "sub": "Food and drink", "col": "#ffc48a", "floor": "vx_sd_floor_timber", "lane": "vx_sd_floor_tile"},
+	{"name": "Ship sales", "long": "Shipyard floor", "sub": "Ships · fitters · paint", "col": "#6fe0c4", "floor": "vx_sd_floor_steel", "lane": "vx_sd_floor_works"}]
+## A block of neon beside the line, by the kind in the plan: models, how deep
+## its foot is (tiles), half its width and its height (world units).
+const TOWERS := {
+	-1: [["vx_cb_block_neon", "vx_cb_block_neon_v2", "vx_cb_block_neon_v3", "vx_cb_block_neon_v4", "vx_cb_block_neon_v5", "vx_cb_block_neon_v6"], 4.0, 62.0, 148.0],
+	-2: [["vx_cb_low_neon", "vx_cb_low_neon_v2"], 3.0, 62.0, 104.0],
+	-3: [["vx_cb_spire"], 4.0, 50.0, 236.0],
+	-4: [["vx_city_tower_0", "vx_city_tower_1", "vx_city_tower_2", "vx_city_tower_3"], 2.5, 40.0, 226.0],
+	-5: [["vx_city_arcology"], 3.5, 60.0, 300.0]}
+const TRACK := 33.0             # from the middle of the line to the middle of a track
+const CAR := 243.0              # from one car of a train to the next
+const FAR_OFF := 1500.0         # out of sight along the line
+const ONE_STOP := 480.0         # wu/s to the next stop
+const TWO_STOPS := 700.0        # and past it to the one after
+const GATHER := 2.0             # seconds of speeding up, and of slowing down
+const STAND := 7.0              # how long a train waits with its doors open
+const GAP := 6.0                # and how long until the next
+const EXPRESS := 520.0
+
+var pts := PackedVector2Array() # the line's points (world units), evenly spaced, closed
+var turn := PackedFloat32Array()
+var gap := 1.0                  # between two of them
+var loop := 1.0                 # once round
+var here := 0                   # the stop your platform's train calls at
+var way_ := 1.0                 # which way it is going
+var mode := "stand"             # "off", "in", "stand", "out"
+var trip := {}                  # {from, far (signed), v, T, t}: the ride you are on
+var express: Array = []         # how far along each is
+var towers := {}                # cell -> [[model, p, order, half, high]]
+var sights
+var rooms
+
+## The plan a station has, "" for one without a tube.
+static func plan_of(g_, wi: int) -> String:
+	var key := str(g_.db.systems[g_.db.system_of(wi)].key)
+	return key if Tube.PLANS.has(key) and wi == g_.db.capital_planet(g_.db.system_of(wi)) else ""
+
+static func letter(i: int) -> String:
+	return "abcde"[i]
+
+static func grid_of(pl: Dictionary, names := true):
+	var gr := Grid.new(int(pl.size[0]), int(pl.size[1]))
+	for i in range(AREAS.size()):
+		var a: Array = pl.areas[i]
+		for y in range(int(a[1]), int(a[1]) + int(a[3])):
+			var r := str(pl.rows[y])
+			for x in range(int(a[0]), int(a[0]) + int(a[2])):
+				var up := r[x] == letter(i)
+				gr.put(x, y, WALK_Z if up else 0.0, AREAS[i].floor if up else AREAS[i].get("paving", "vx_int_floor_walk"), letter(i) if names else str(AREAS[i].long))
+	return gr
+
+## For the map (area_map.gd), as station_deck.gd's chart.
+static func tube_chart(key: String, dock: int, closed: Array) -> Dictionary:
+	var pl: Dictionary = Tube.PLANS[key]
+	var shops := {}
+	for id in pl.shops:
+		if not closed.has(id):
+			shops[id] = [0, int(pl.shops[id][0]), int(pl.shops[id][1])]
+	var rooms_: Array = []
+	var pois: Array = []
+	for i in range(AREAS.size()):
+		var a: Array = pl.areas[i]
+		rooms_.append({"r": Rect2(a[0], a[1], a[2], a[3]), "name": AREAS[i].long, "sub": AREAS[i].sub})
+		pois.append({"p": stop_point(pl, i), "kind": "service", "name": AREAS[i].name + " stop", "sub": "Tube"})
+	for i in range(pl.lifts.size()):
+		var poi := {"p": Vector2(pl.lifts[i][0], pl.lifts[i][1] + 1.4), "kind": "exit" if i == dock else "door", "name": str(DOCK_NAMES[i]).capitalize(), "sub": "Lift to your ship" if i == dock else str(DOCK_SUBS[i])}
+		if i == dock:
+			poi["to"] = "hangar"
+			poi["tag"] = "SHIP"
+		else:
+			poi["minor"] = true
+		pois.append(poi)
+	var areas: Array = range(AREAS.size()).map(func(i): return {"r": rooms_[i].r, "name": AREAS[i].name, "stop": stop_point(pl, i)})
+	var line := PackedVector2Array()
+	for q in pl.line:
+		line.append(Vector2(q[0], q[1]))
+	line.append(line[0])
+	return {"grid": grid_of(pl, false), "shops": shops, "rooms": rooms_, "pois": pois, "blocks": [], "line": line, "hull": pl.rows, "areas": areas}
+
+## The middle of a stop's platform, in tiles.
+static func stop_point(pl: Dictionary, i: int) -> Vector2:
+	var s: Array = pl.stops[i]
+	var a := Vector2(pl.line[posmod(roundi(float(s[0]) / 2.0) + 1, pl.line.size())][0], pl.line[posmod(roundi(float(s[0]) / 2.0) + 1, pl.line.size())][1])
+	var f := (a - Vector2(s[1], s[2])).normalized()
+	return Vector2(s[1], s[2]) + Vector2(-f.y, f.x) * float(s[3]) * (TRACK + PLAT_AT) / T
+
+func make_plan() -> Dictionary:
+	shape = plan_of(g, int(opts.get("wi", g.S.current)))
+	if shape == "":
+		shape = Tube.PLANS.keys()[0]
+	ZOOM = 2.6
+	plan = Tube.PLANS[shape]
+	lift_hint = "at the Hangar stop: your ship"
+	for r in plan.rows:
+		row_of.append(r)
+	for q in plan.line:
+		pts.append(Vector2(q[0], q[1]) * T)
+	loop = float(plan.loop) * T
+	gap = loop / pts.size()
+	for i in range(pts.size()):
+		turn.append((pts[(i + 1) % pts.size()] - pts[posmod(i - 1, pts.size())]).angle())
+	var gr = grid_of(plan)
+	_lanes(gr)
+	var shops := {}
+	for id in plan.shops:
+		if style_open(str(id)):
+			shops[id] = [0, int(plan.shops[id][0]), int(plan.shops[id][1])]
+	return {"floors": [{"id": "deck", "name": "CONCOURSE", "lv": 1, "crowd": 220, "sub": "Five areas on the tube", "grid": gr}],
+		"shops": shops, "lifts": _ways_out(gr), "outside": {}}
+
+func setup(game, o := {}):
+	var hall := bool(o.get("from_hall", false))
+	o.erase("from_hall")
+	super(game, o)
+	if hall:                          # out of the hall of big ships, through its gate
+		player.p = gate_point() + Vector2(0, 1.6 * T)
+		player.face = PI * 0.5
+		cam = player.p
+
+func floor_name(_f: int) -> String:
+	return str(AREAS[maxi(0, area_here())].long).to_upper() if player != null else "ARRIVALS HALL"
+
+func make_crowd(seed_: int):
+	return TubeCrowd.new(self, seed_)
+
+## The area a point (in tiles) is in, or -1.
+func area_of(q: Vector2) -> int:
+	for i in range(plan.areas.size()):
+		var a: Array = plan.areas[i]
+		if q.x >= a[0] and q.y >= a[1] and q.x < a[0] + a[2] and q.y < a[1] + a[3]:
+			return i
+	return -1
+
+func area_here() -> int:
+	return area_of(_tiles(player.p))
+
+func area_rect(i: int) -> Rect2:
+	var a: Array = plan.areas[i]
+	return Rect2(a[0] * T, a[1] * T, a[2] * T, a[3] * T)
+
+## Kerb stone round each raised floor, lanes of another floor across it.
+func _lanes(gr):
+	for i in range(AREAS.size()):
+		var a: Array = plan.areas[i]
+		var k := letter(i)
+		for y in range(int(a[1]), int(a[1]) + int(a[3])):
+			for x in range(int(a[0]), int(a[0]) + int(a[2])):
+				if ch(x, y) == "P":
+					gr.put(x, y, 0.0, "vx_int_floor_hazard")
+				if ch(x, y) != k:
+					continue
+				if Grid.DIRS.any(func(d): return ch(x + d.x, y + d.y) != k):
+					gr.put(x, y, WALK_Z, "vx_int_dp_isle")
+				elif x % 11 < 2 or y % 9 == 4:
+					gr.put(x, y, WALK_Z, AREAS[i].lane)
+
+func _ways_out(_gr) -> Array:
+	var l: Array = plan.lifts[my_dock()]
+	return [{"id": "lift", "fl": 0, "x": float(l[0]), "y": float(l[1]), "to": -1, "label": "LIFT TO YOUR SHIP", "sign": "▼ YOUR SHIP · " + DOCK_NAMES[my_dock()], "car": true}]
+
+## Nothing stands between a platform and its train.
+func wall_model(what: String, x: int, y: int) -> String:
+	return "" if ch(x, y) == "P" else super(what, x, y)
+
+# ----------------------------------------------------------------- building
+
+func furnish(f: int):
+	bf = f
+	marks = Marks.new(self)
+	sights = Sights.new(self)
+	rooms = Rooms.new(self)
+	_line()
+	_between()
+	for i in range(AREAS.size()):
+		_stop(i)
+	rooms.build()
+	sights.build()
+	for z in range(Items.ZONES.size()):
+		if zone_open(z):
+			_shell(z)
+	_fill()
+	for i in range(4):
+		express.append(loop * (i + 0.35) / 4.0)
+	doorways.clear()
+
+## A point along the line, off to its right, and which way it runs there.
+func along(s: float, off := 0.0) -> Array:
+	var u := fposmod(s, loop) / gap
+	var i := mini(int(u), pts.size() - 1)
+	var j := (i + 1) % pts.size()
+	var a := lerp_angle(turn[i], turn[j], u - i)
+	return [pts[i].lerp(pts[j], u - i) + Vector2(-sin(a), cos(a)) * off, a]
+
+func stop_at(i: int) -> float:
+	return float(plan.stops[i][0]) * T
+
+func stop_side(i: int) -> float:
+	return float(plan.stops[i][3])
+
+## Two tracks side by side on their bed, lamps along them and the
+## rings of the tube over both.
+func _line():
+	for y in range(row_of.size()):
+		var x := row_of[y].find("r")
+		while x >= 0:
+			add_static("vx_sd_floor_steel", at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9800.0 + y * T)
+			x = row_of[y].find("r", x + 1)
+	var n := ceili(loop / 23.0)
+	for i in range(n):
+		for off in [-TRACK, TRACK]:
+			var q := along(i * loop / n, off)
+			add_static("vx_sm_rail", q[0], HALL_SLOT, q[1], 0.0, -8600.0 + q[0].y)
+	var every := loop / roundf(loop / (4.0 * T))
+	for i in range(roundi(loop / every)):
+		var s := i * every
+		if range(AREAS.size()).any(func(k): return absf(wrapf(s - stop_at(k), -loop * 0.5, loop * 0.5)) < 300.0):
+			continue
+		var q := along(s)
+		var side := Vector2.from_angle(float(q[1]) + PI * 0.5)
+		lamp(q[0] + side * (88.0 if i % 2 else -88.0))
+		add_prop("vx_sm_arch", q[0], HALL_SLOT, q[1], Vector2.ZERO, 0.0, q[0].y + 130.0)
+
+## What fills the ground by the line: houses, and blocks of neon.
+func _between():
+	for y in range(row_of.size()):
+		for x in range(row_of[y].length()):
+			if row_of[y][x] == ":":
+				var k := Vary.cell_hash(x, y, 8) % 23
+				add_static("vx_sm_roof" + str({0: "_v2", 1: "_v3", 2: "_v4", 3: "_v5"}.get(k, "")), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
+	for b in plan.blocks:
+		var kind := int(b[4])
+		var salt := Vary.cell_hash(b[0], b[1], 41)
+		var foot := at(0, b[0], b[1] + b[3])
+		if kind > 0:
+			_house(foot, b[2], int(b[3]) - ceili(kind * BEHIND / T), kind, salt)
+			continue
+		var w: Array = TOWERS[kind]
+		var nm: String = w[0][salt % (w[0] as Array).size()]
+		var p := foot + Vector2(b[2] * T * 0.5, -float(w[1]) * T * 0.5)
+		for y in range(int(b[3])):         # its yard
+			for x in range(int(b[2])):
+				add_static("vx_sm_roof", at(0, b[0] + x + 0.5, b[1] + y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + (b[1] + y) * T)
+		var r := Rect2(p.x - w[2], p.y - w[3] - 60.0, w[2] * 2.0, w[3] + 120.0)
+		for cy in range(floori(r.position.y / (CELL * T)), floori(r.end.y / (CELL * T)) + 1):
+			for cx in range(floori(r.position.x / (CELL * T)), floori(r.end.x / (CELL * T)) + 1):
+				towers.get_or_add(Vector2i(cx, cy), []).append([nm, p, -5000.0 + foot.y])
+
+func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
+	super(v, f, r, pool)
+	for q in towers.get(Vector2i(floori(r.get_center().x / (CELL * T)), floori(r.get_center().y / (CELL * T))), []):
+		v.put(q[0], q[1], 0.0, 1.0, Color(0, 0, 0, 1), 0.0, q[2])
+
+## A platform the length of a car's doors, on the area's own floor.
+func _stop(i: int):
+	var tr := {"side": stop_side(i)}
+	var q := along(stop_at(i), TRACK * stop_side(i))
+	var f := Vector2.from_angle(q[1])
+	var n := Vector2(-f.y, f.x) * float(tr.side)
+	var ang := f.angle() if float(tr.side) > 0.0 else f.angle() + PI
+	var g2 := Vector2.from_angle(ang)
+	for u in range(-12, 12):
+		var p: Vector2 = q[0] + n * PLAT_AT + g2 * (u + 0.5) * T
+		add_static("vx_sm_stopendw" if u == -12 else ("vx_sm_stopend" if u == 11 else "vx_sm_stop"), p, HALL_SLOT, ang, 0.0, -8580.0 + p.y)
+	for s in [-1.0, 1.0]:
+		var p: Vector2 = q[0] + n * (PLAT_AT + 16.0) + f * s * 150.0
+		lamp(p)
+		glow(p, 80.0, Color(Color(str(AREAS[i].col)), 0.3))
+		add_prop("vx_sm_stoppost", p, HALL_SLOT, 0.0, Vector2(12, 8))
+		decor("bench", p + f * s * 60.0, ang if absf(sin(ang)) > 0.5 else 0.0, Vector2(20, 10))
+		for k in range(3):
+			add_spot("watch", q[0] + n * (PLAT_AT + 6.0) + f * s * (84.0 + k * 26.0), (-n).angle(), 0)
+	stops.append({"p": q[0] + n * PLAT_AT, "line": 0, "end": i, "f": f, "name": str(AREAS[i].name) + " stop"})
+	if i == 0:
+		var car := Carriage.new("tram", sk("vx_sm_tram"), sk("vx_sm_tramdoor"), 5)
+		car.side = float(tr.side)
+		trams.append({"len": loop, "at": stop_at(0), "car": car, "wait": STAND, "sides": [float(tr.side)], "pts": pts, "dock": my_dock()})
+
+## Light on every floor, and what stands along the walls.
+func _fill():
+	for i in range(AREAS.size()):
+		var a := area_rect(i)
+		for y in range(int(plan.areas[i][3])):
+			for x in range(int(plan.areas[i][2])):
+				if x % 6 != (4 if (y / 5) % 2 else 1) or y % 5 != 2:
+					continue
+				var p := a.position + Vector2(x + 0.5, y + 0.5) * T
+				if not blocked(p, 4.0):
+					lamp(p)
+
+## What the arrow at the edge of the screen points to: your lift, or the way to it.
+func nearest_lift() -> Vector2:
+	var a := area_here()
+	return super() if a <= 0 else (stops[a].p as Vector2)
+
+func out_name() -> String:
+	return "LIFT" if area_here() <= 0 else "TUBE"
+
+## Where to walk to get to p, and what it is called: your platform when p is
+## in another area, nothing while you ride there (the tutorial's guide).
+func way_to(p: Vector2, what: String) -> Array:
+	var a := area_here()
+	var b := area_of(_tiles(p))
+	if riding >= 0:
+		return []
+	if a < 0 or b < 0 or a == b:
+		return [p, what]
+	return [stops[a].p, "TUBE: " + str(AREAS[b].name).to_upper()]
+
+func way_lines(_p: Vector2) -> Array:
+	var out: Array = [["◎  Tube · every area", true], ["▼  Lift to your ship · Hangar", false]]
+	for i in range(1, AREAS.size()):
+		out.append([str(AREAS[i].name) + ": " + str(AREAS[i].sub).to_lower(), false])
+	return out
+
+func place_name(k: String) -> String:
+	var i := "abcde".find(k)
+	return str(AREAS[i].long) if i >= 0 else k
+
+func place_line() -> String:
+	if riding >= 0 and not trip.is_empty():
+		return "NEXT STOP · " + str(AREAS[ride_end].name).to_upper()
+	return place_name(place).to_upper()
+
+func flyway(_f: int) -> Vector2:
+	return area_rect(maxi(0, area_here())).get_center() if player != null else area_rect(0).get_center()
+
+## Where the hall of big ships is entered (exchange.gd showroom()).
+func has_hall() -> bool:
+	return g.has_method("sales_hall_enter")
+
+func gate_point() -> Vector2:
+	return rooms.gate if rooms != null else Vector2(-1e6, 0)
+
+# -------------------------------------------------------------------- trains
+
+func tram_at(_tr: Dictionary, s: float) -> Array:
+	return along(s, TRACK * stop_side(0))
+
+func _place_tram(tr: Dictionary):
+	var a := tram_at(tr, float(tr.at))
+	tr.car.p = a[0]
+	tr.car.a = float(a[1])
+
+func _step_trams(dt: float):
+	var tr: Dictionary = trams[0]
+	var car: Carriage = tr.car
+	if riding >= 0:
+		_step_ride(tr, car, dt)
+	else:
+		_step_service(tr, car, dt)
+	_place_tram(tr)
+	if riding >= 0 and car.riding():
+		car.carry(player)
+	if car.sound != "" and g.get("audio") != null and car.p.distance_to(player.p) < 260.0:
+		g.audio.play(car.sound, Vector2.ZERO, -8.0)
+	for i in range(express.size()):
+		express[i] = float(express[i]) + EXPRESS * dt * (1.0 if i % 2 else -1.0)
+
+## The train at the platform of the area you are in: it comes, waits with its
+## doors open and goes on, now one way round and now the other.
+func _step_service(tr: Dictionary, car: Carriage, dt: float):
+	var a := area_here()
+	if a >= 0 and a != here:
+		here = a
+		mode = "off"
+		tr.wait = 1.5
+	var home := stop_at(here)
+	match mode:
+		"off":
+			tr.at = home - way_ * FAR_OFF
+			car.step(dt, player)
+			tr.wait = float(tr.wait) - dt
+			if float(tr.wait) <= 0.0:
+				mode = "in"
+		"in":
+			car.step(dt, player)
+			if _pull_in(tr, home, ONE_STOP, dt):
+				mode = "stand"
+				tr.wait = STAND
+		"stand":
+			tr.at = home
+			car.side = stop_side(here)
+			# it won't leave under your nose
+			if float(tr.wait) > 1.0 or not (near is Dictionary and near.has("line")):
+				tr.wait = float(tr.wait) - dt
+			car.step(dt, player, float(tr.wait) > 0.8)
+			if float(tr.wait) <= 0.0 and car.k <= 0.0:
+				mode = "out"
+		"out":
+			car.step(dt, player)
+			var gone := absf(wrapf(float(tr.at) - home, -loop * 0.5, loop * 0.5))
+			tr.at = float(tr.at) + way_ * minf(ONE_STOP, 30.0 + gone * 1.2) * dt
+			if gone > FAR_OFF:
+				mode = "off"
+				way_ = -way_
+				tr.wait = GAP
+
+func _pull_in(tr: Dictionary, home: float, top: float, dt: float) -> bool:
+	var left := wrapf(home - float(tr.at), -loop * 0.5, loop * 0.5)
+	tr.at = float(tr.at) + signf(left) * minf(absf(left), minf(top, 40.0 + absf(left) * 1.8) * dt)
+	return absf(left) < 0.5
+
+## How far it is from stop to stop the short way round, minus: against the line.
+func between(from: int, to: int) -> float:
+	return wrapf(stop_at(to) - stop_at(from), -loop * 0.5, loop * 0.5)
+
+## Seconds a ride takes, and whether it runs past a stop on the way.
+func ride_time(from: int, to: int) -> float:
+	return absf(between(from, to)) / _pace(from, to) + GATHER
+
+func _pace(from: int, to: int) -> float:
+	return ONE_STOP if absi(from - to) in [1, AREAS.size() - 1] else TWO_STOPS
+
+## The stops you can pick, for the map on the platform (tube_map.gd).
+func tube_dests() -> Array:
+	return range(AREAS.size()).map(func(i): return {"to": i, "name": str(AREAS[i].name), "sub": str(AREAS[i].sub), "col": Color(str(AREAS[i].col)), "here": i == here, "time": ride_time(here, i) if i != here else 0.0})
+
+func ride_tube(to: int) -> bool:
+	if riding >= 0 or to < 0 or to >= AREAS.size() or area_here() < 0:
+		return false
+	var tr: Dictionary = trams[0]
+	var car: Carriage = tr.car
+	here = area_here()
+	if to == here:
+		return false
+	riding = 0
+	ride_end = to
+	near = null
+	trip = {}
+	var home := stop_at(here)
+	way_ = signf(between(here, to))
+	car.side = stop_side(here)
+	coming = mode != "stand"
+	if not coming:
+		tr.at = home
+		_place_tram(tr)
+		car.board(player.p)
+		return true
+	if absf(wrapf(float(tr.at) - home, -loop * 0.5, loop * 0.5)) > CALL_FROM or mode == "off":
+		tr.at = home - way_ * CALL_FROM
+	if g.get("audio") != null:
+		g.audio.play("tick", Vector2.ZERO)
+	return true
+
+## Speeding up, running, slowing down: how far along at t of T seconds.
+static func eased(t: float, T_: float, v: float) -> float:
+	if t < GATHER:
+		return v * t * t / (2.0 * GATHER)
+	if t > T_ - GATHER:
+		return v * (T_ - GATHER) - v * (T_ - t) * (T_ - t) / (2.0 * GATHER)
+	return v * (t - GATHER * 0.5)
+
+func _step_ride(tr: Dictionary, car: Carriage, dt: float):
+	var home := stop_at(here)
+	if coming:
+		var there := _pull_in(tr, home, CALL_SPEED, dt)
+		var at_home := along(home, TRACK * stop_side(here))
+		car.door = car.near_door(player.p + (along(float(tr.at), TRACK * stop_side(here))[0] as Vector2) - (at_home[0] as Vector2))
+		Carriage.walk(player, (at_home[0] as Vector2) + car.front(car.door) - car.p, dt)
+		car.step(dt, player)
+		if there and car.k <= 0.0:
+			coming = false
+			_place_tram(tr)
+			car.board(player.p)
+		return
+	if not trip.is_empty() and car.riding():
+		trip.t = minf(float(trip.T), float(trip.t) + dt * (2.5 if float(trip.t) > 0.8 and Input.is_action_pressed("interact") else 1.0))
+		tr.at = float(trip.from) + signf(float(trip.far)) * eased(trip.t, trip.T, trip.v)
+		if float(trip.t) >= float(trip.T):
+			tr.at = stop_at(ride_end)
+			car.side = stop_side(ride_end)
+			here = ride_end
+			trip = {}
+			car.arrive()
+			if g.get("audio") != null:
+				g.audio.play("clamp", Vector2.ZERO, -10.0)
+		car.step(dt, player)
+		return
+	if car.stage == "":
+		_alight(tr)
+		return
+	car.step(dt, player)
+	if car.riding() and trip.is_empty() and here != ride_end:
+		var far := between(here, ride_end)
+		trip = {"from": home, "far": far, "v": _pace(here, ride_end), "T": ride_time(here, ride_end), "t": 0.0}
+		if g.get("audio") != null:
+			g.audio.play("launch", Vector2.ZERO, -12.0)
+
+func _alight(tr: Dictionary):
+	riding = -1
+	mode = "stand"
+	tr.wait = STAND
+	if buddy != null and buddy.has_method("place_near"):
+		buddy.place_near()
+
+func ride_tram(_line: int, _from_end: int):
+	open_tube()
+
+func open_tube():
+	here = maxi(0, area_here())
+	open_modal(TubeMap.new(g, self))
+
+func update_near():
+	super()
+	if near is Dictionary and near.has("line"):
+		near.title = "THE TUBE"
+		near.what = "Pick a stop"
+	if near == null and rooms != null and riding < 0:
+		near = rooms.near(player.p)
+
+func interact():
+	if riding < 0 and near is Dictionary and near.has("market"):
+		rooms.open_market()
+		return
+	super()
+
+func draw_more(v):
+	super(v)
+	sights.draw(v)
+	rooms.draw(v)
+	var tr: Dictionary = trams[0]
+	for e in [-1.0, 1.0]:
+		_draw_car(v, float(tr.at) + e * CAR, TRACK * stop_side(0))
+	for s in express:
+		for e in [-1.0, 0.0, 1.0]:
+			_draw_car(v, float(s) + e * CAR, -TRACK * stop_side(0))
+
+## A car nobody gets into.
+func _draw_car(v, s: float, off: float):
+	var q := along(s, off)
+	if not visible_at(q[0], 180.0):
+		return
+	var o: float = (q[0] as Vector2).y + 25.0
+	v.put(sk("vx_sm_tram"), q[0], q[1], 1.0, tint(HALL_SLOT), 0.0, o)
+	var f := Vector2.from_angle(q[1])
+	for sd in [-1.0, 1.0]:
+		var n: Vector2 = f.orthogonal() * -sd
+		for x in [-36.0, 36.0]:
+			for e in [-4.25, 4.25]:
+				v.put(sk("vx_sm_tramdoor"), (q[0] as Vector2) + f * (x + e) * 1.5 + n * 17.8 * 1.5, q[1], 1.0, tint(HALL_SLOT), 9.0, o + (0.9 if n.y > -0.2 else -0.9))
+	v.add_light(q[0], 44.0, 130.0, lamp_col, 0.5)

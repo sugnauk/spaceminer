@@ -43,6 +43,8 @@ const C_PATH := Color(0.15, 0.2, 0.24)
 const C_PAD := Color(0.24, 0.2, 0.12)
 const C_PLAZA := Color(0.14, 0.2, 0.26)
 const C_WATER := Color(0.05, 0.2, 0.34)
+const C_HULL := Color(0.07, 0.1, 0.14)       # a station round its areas, and the line between them
+const C_TRACK := Color(0.22, 0.5, 0.62)
 const C_STAIRS := Color(0.3, 0.42, 0.5)
 
 ## Icons and colours of points of interest by kind (drawn by the views).
@@ -88,7 +90,7 @@ func kind_of(n: Node) -> String:
 		return "surface"
 	if path.ends_with("stations/derelict.gd") or path.ends_with("stations/warbase_raid.gd"):
 		return "derelict"
-	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
+	if path.ends_with("stations/exchange.gd") or path.ends_with("stations/station_deck.gd") or path.ends_with("stations/tube_deck.gd") or path.ends_with("stations/oruun_deck.gd"):
 		return "exchange"      # shares its map with the hangar below
 	if n.has_method("make_plan"):
 		return "deck"          # walks on tile grids: stations/deck_room.gd
@@ -241,7 +243,7 @@ func _station(n: Node, k: String) -> Dictionary:
 	floors.append_array(c._up)
 	var label: String = str(o.get("label", ""))
 	return {"venue": venue, "floors": floors, "fog": false, "title": label if label != "" else "STATION", "deck": not den,
-		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "One deck, a street to every dock"}
+		"sub": "Hangar and exchange: %d floors joined by lifts" % c._up.size() if den else "Five areas joined by the tube" if not floors[-1].get("areas", []).is_empty() else "One deck, a street to every dock"}
 
 ## The plan of the station you're docked at (station_deck.gd chart()).
 func _chart(o: Dictionary, wi: int) -> Dictionary:
@@ -255,7 +257,12 @@ func _chart(o: Dictionary, wi: int) -> Dictionary:
 		closed.append("hidden")
 	var ex = g.get("exchange")
 	var cls: String = str(o.get("dock_cls", ""))
-	return Deck.chart(Deck.shape_of(g, style, wi), Deck.dock_of(cls if cls != "" or ex == null else ex.my_class()), closed, str(rs.get("kit", "")),
+	var dock: int = Deck.dock_of(cls if cls != "" or ex == null else ex.my_class())
+	var Tube = load("res://src/stations/tube_deck.gd")
+	var tube: String = Tube.plan_of(g, wi)
+	if tube != "":
+		return Tube.tube_chart(tube, dock, closed)
+	return Deck.chart(Deck.shape_of(g, style, wi), dock, closed, str(rs.get("kit", "")),
 		not load("res://src/stations/oruun_quarter.gd").floor_for(g, wi, bool(o.get("home", false))).is_empty())
 
 ## A station's one deck: from its plan alone, or with what stands on it when
@@ -264,6 +271,13 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 	var gr = d.grid
 	var rect := Rect2(Vector2.ZERO, Vector2(gr.w, gr.h) * T)
 	var r := Raster.new(rect)
+	if d.has("line"):                # areas on a tube: the hull round them and the line
+		for y in range(d.hull.size()):
+			var row := str(d.hull[y])
+			var x0 := row.length() - row.strip_edges(true, false).length()
+			r.fill(Rect2(x0 * T, y * T, (row.length() - x0) * T, T), 8)
+		for q: Vector2 in d.line:
+			r.fill(Rect2((q - Vector2(1.6, 1.6)) * T, Vector2(3.2, 3.2) * T), 9)
 	_paint_grid(r, gr, Vector2.ZERO)
 	for b: Rect2 in (n.solids if n != null else d.blocks):
 		r.fill(b if n != null else Rect2(b.position * T, b.size * T), 3)
@@ -280,10 +294,13 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 		var q: Dictionary = poi.duplicate()
 		q.p = (poi.p as Vector2) * T
 		pois.append(q)
-	if n != null:
+	if n != null and not d.has("line"):
 		for st in n.stops:
 			pois.append({"p": st.p, "kind": "service", "name": "Tram stop", "minor": true})
-	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks",
+	var areas: Array = []
+	for a in d.get("areas", []):
+		areas.append({"r": Rect2((a.r as Rect2).position * T, (a.r as Rect2).size * T), "name": a.name, "stop": (a.stop as Vector2) * T})
+	return {"id": "deck", "name": "MAIN DECK", "label": "Main deck", "short": "Deck", "sub": "Shops · trams · docks" if areas.is_empty() else "Five areas · take the tube", "areas": areas,
 		"rect": rect, "cell": r.cell, "tex": r.texture(), "img": r.img, "rooms": rooms, "pois": pois}
 
 ## A deck's tiles (deck_grid.gd): floor, raised floor and stairs.
@@ -706,6 +723,12 @@ func guide(info: Dictionary) -> Dictionary:
 			clear_dest()
 			g.notify("Arrived: " + nm, Color("#8fe07a"))
 			return {}
+		# another area of a station with a tube: to the platform first
+		var from := _area_at(info.floors[di], me)
+		var to := _area_at(info.floors[di], dest.p)
+		if not from.is_empty() and not to.is_empty() and from.name != to.name:
+			return {"p": from.stop, "name": str(dest.name), "dist": me.distance_to(from.stop) * WU_M, "floor": di,
+				"text": "%s  ·  Take the tube to %s" % [str(dest.name), str(to.name)]}
 		return {"p": dest.p, "name": str(dest.name), "dist": d * WU_M, "floor": di,
 			"text": "%s  ·  %d m" % [str(dest.name), int(round(d * WU_M))]}
 	var hop := _first_hop(info, here, di)
@@ -718,6 +741,12 @@ func guide(info: Dictionary) -> Dictionary:
 		how = "Take the lift to " + str(fd.label if hop.to == fd.id else via.label)
 	return {"p": hop.p, "name": str(dest.name), "dist": me.distance_to(hop.p) * WU_M, "floor": di, "hop": hop,
 		"text": "%s  ·  %s" % [str(dest.name), how]}
+
+func _area_at(f: Dictionary, p: Vector2) -> Dictionary:
+	for a in f.get("areas", []):
+		if (a.r as Rect2).has_point(p):
+			return a
+	return {}
 
 ## The lift or door on floor a that starts the way to floor b (breadth
 ## first over the floors' connections).
@@ -838,7 +867,7 @@ class Raster:
 
 	func _walk(i: int) -> bool:
 		var c := codes[i]
-		return c != 0 and c != 3 and c != 7
+		return c != 0 and c != 3 and c < 7
 
 	var water := C_WATER           # what fills the river, moat or sea
 
@@ -858,6 +887,8 @@ class Raster:
 					5: col = C_PAD
 					6: col = C_PLAZA
 					7: col = water
+					8: col = C_HULL
+					9: col = C_TRACK
 				if c != 0 and c != 3 and c != 7:
 					col = col.lightened(float(lvl[i]) * 0.06)
 					var edge := false
