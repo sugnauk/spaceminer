@@ -318,6 +318,17 @@ func nearest_lift() -> Vector2:
 func out_name() -> String:
 	return "LIFT" if area_here() <= 0 else "TUBE"
 
+## Where to walk to get to p, and what it is called: your platform when p is
+## in another area, nothing while you ride there (the tutorial's guide).
+func way_to(p: Vector2, what: String) -> Array:
+	var a := area_here()
+	var b := area_of(_tiles(p))
+	if riding >= 0:
+		return []
+	if a < 0 or b < 0 or a == b:
+		return [p, what]
+	return [stops[a].p, "TUBE: " + str(AREAS[b].name).to_upper()]
+
 func way_lines(_p: Vector2) -> Array:
 	var out: Array = [["◎  Tube · every area", true], ["▼  Lift to your ship · Hangar", false]]
 	for i in range(1, AREAS.size()):

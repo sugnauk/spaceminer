@@ -701,11 +701,6 @@ func test_wild_jobs():
 		if not o.is_empty():
 			kinds[str(g.sites.site(str(o.get("site_key", ""))).get("kind", ""))] = true
 	ok(kinds.size() >= 2, "Ember Verge posts ground jobs at its wild sites (%s)" % str(kinds.keys()))
-	var gs = g.get("guided")
-	if gs != null and gs.has_method("tutorial_site"):
-		g.base.st().wi = fh
-		g.base.st().chosen = true
-		ok(gs.tutorial_site() != "", "an Ember start lands its tutorial fight locally (%s)" % gs.tutorial_site())
 
 ## Scenery that moves: each shape and pose is a real model of one size, and a
 ## plant's shape comes only from where it stands.

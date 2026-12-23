@@ -412,7 +412,7 @@ func street_offer(si: int, salt: int, force := "", illegal := false) -> Dictiona
 	extras(m)
 	return m
 
-## The guided start's ground fight (guided_start.gd): a tier-1 job, taken at
+## A training fight on foot (tests and dev tools use it): a tier-1 job, taken at
 ## once. With a landing site key it is a surface job there ("clear" at a
 ## camp or ore field, "rescue" at a crash); with "" it is a bandit-held
 ## derelict in orbit of the planet you are at. Returns the contract, or {}

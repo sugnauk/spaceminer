@@ -113,11 +113,6 @@ static func handles(zone_id: String, north: bool) -> bool:
 static func front_model(zone_id: String, north: bool) -> String:
 	return "vx_int_shopfront_low" if handles(zone_id, north) or (north and FLOOR_SHOPS.has(zone_id)) else ""
 
-## How high the shop's sign hangs over its front (voxels): a Shipworks
-## or concourse shop has stock right behind its rail, so its sign sits on the rail.
-static func sign_h(zone_id: String) -> float:
-	return 2.0 if SHIP_SHOPS.has(zone_id) or LOBBY_SHOPS.has(zone_id) else 26.0
-
 ## Lay out shop z (called by exchange.gd build_shop() after its shopfront).
 static func build(room, z: int, stock: Array):
 	var zd: Dictionary = Items.ZONES[z]

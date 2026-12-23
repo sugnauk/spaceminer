@@ -530,6 +530,7 @@ func dock(pt := {}) -> bool:
 	last_home = home
 	opts["arrive"] = true
 	g.S.velocity = Vector2.ZERO
+	g.ship.autopilot = false      # or it holds the ship at its waypoint, off the dock's own path
 	# v0.62: at home you land in your own hangar, through its space door,
 	# like at a station; its lift goes up into your base, beside the bay
 	# your ship berths in (at_bay), or by the hub's lift if it has none
