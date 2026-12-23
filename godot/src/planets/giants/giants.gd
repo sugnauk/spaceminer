@@ -19,7 +19,7 @@ const PAY := 1.7
 
 ## at: places on the field, 0..1. model: a sprite, or a set giant_hunt.gd lays out.
 const KINDS := {
-	"worm": {"name": "Great worm", "biomes": ["desert", "badlands"], "tier": 4, "cuts": [0.6, 0.25],
+	"worm": {"name": "Great worm", "biomes": ["desert", "badlands"], "tier": 4, "cuts": [0.6, 0.25], "zoom": 0.5, "pan": 390.0,
 		"names": ["Old Tremor", "The Undertow", "Mother Dune", "Long Hunger", "The Sandking", "Deep Annie", "Grandfather Drum"],
 		"desc": "%s, a Great worm, has eaten two survey crews at %s on %s. It hears footsteps through the sand. Track it, bait it and kill it",
 		"signs": [
@@ -194,7 +194,7 @@ func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := fa
 	match kind:
 		"worm":
 			var at := Vector3(p.x, p.y - 1.0, lift + 50.0)
-			Worm.head(v, at, Vector3(0.12, 0.82, 0.34).normalized(), Vector2(0, 1), {"open": 0.7, "glow": 0.0, "roll": 0.0}, 0.42, Callable(), 0.08 if lit else 0.0)
+			Worm.head(v, at, Vector3(0.12, 0.82, 0.34).normalized(), Vector3(0, -0.34, 0.82), {"open": 0.7, "glow": 0.0, "roll": 0.0, "crown": 0.8}, 0.27, Callable(), 0.08 if lit else 0.0)
 		"hill":
 			var n := [0]
 			var put := func(what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0, _full := false):
