@@ -281,14 +281,6 @@ func burst(p: Vector2, n: int, force := 1.0, size := 2.0):
 			var v := Vector2.from_angle(bed.rng.randf() * TAU) * bed.rng.randf_range(10.0, 90.0) * force
 			bed.puff(v.y > 0.0, p + v * 0.2, 8.0, 27.0 * size, v, bed.rng.randf_range(10.0, 70.0) * force, 1.3)
 		return
-	if bed != null:
-		for i in range(n * 5):
-			var v := Vector2.from_angle(bed.rng.randf() * TAU) * bed.rng.randf_range(10.0, 130.0) * force
-			bed.grain(v.y > 0.0, p + v * 0.12, 3.0, v, bed.rng.randf_range(60.0, 230.0) * force)
-		for i in range(maxi(2, n / 4)):
-			var v := Vector2.from_angle(bed.rng.randf() * TAU) * bed.rng.randf_range(10.0, 90.0) * force
-			bed.puff(v.y > 0.0, p + v * 0.2, 8.0, 27.0 * size, v, bed.rng.randf_range(10.0, 70.0) * force, 1.3)
-		return
 	var z := ground(p)
 	for i in range(n):
 		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) * force
