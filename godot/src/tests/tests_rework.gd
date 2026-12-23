@@ -8558,8 +8558,15 @@ func test_codex_v27():
 	cx.scan()
 	ok(cx.is_unlocked("lore_vats") and cx.is_unlocked("lore_sixth") and cx.is_unlocked("lore_lights") and not cx.is_unlocked("lore_makers"), "three kinds of soldier, three relics and the lost singers each explain something")
 	g.story.rec("the_hunt").closed = true
+	for i in range(g.db.planets.size()):
+		if g.db.system_of(i) == int(g.db.system_by_key("concord_prime")):
+			cx.visit_planet(i)
+			break
+	g.war.st().ended = 1
 	cx.scan()
 	cx.scan()
+	ok(cx.is_unlocked("lore_people") and cx.is_unlocked("lore_first_hands") and cx.is_unlocked("guide_war"), "Concord Prime, the hunt and a war explain where people came from, the Clans' claim and the truce")
+	g.war.st().ended = 0
 	ok(cx.is_unlocked("lore_makers") and cx.is_unlocked("lore_glass_memory"), "the Hollow Brood tells you who the makers are, and what the glass is")
 	g.story.st().chains = had
 	g.contraband.st().hold.erase("spawnglass")

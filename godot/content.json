@@ -10784,6 +10784,13 @@
    "hint": "Start your career."
   },
   {
+   "key": "lore_people",
+   "cat": "lore",
+   "title": "Where people came from",
+   "text": "People came to the cluster on colony ships, a few hundred years ago and one way only. Everybody agrees they came from Earth. Nobody agrees on much else. The charts home were lost, or sold, or never packed, and what is left is a handful of songs, some recipes and a great many pictures of the same blue sky. Children ask if anyone will ever go back. They are told it's a long way, which is what their parents were told.",
+   "hint": "Visit Concord Prime."
+  },
+  {
    "key": "lore_relics",
    "cat": "lore",
    "title": "The relics",
@@ -10831,6 +10838,13 @@
    "title": "The sixth ship",
    "text": "When the Vharr took their worlds, the Oruun left on nine ships and five arrived. The sixth was found drifting and cold by a brood that was lost and starving itself. Scent doesn't carry between the stars, and neither does the Hive's hum. But the singers aboard could hear the way. The brood grew round the ship and never let it go, and that is how the Broodcrown learned to steer.",
    "hint": "Learn who was singing over Terra."
+  },
+  {
+   "key": "lore_first_hands",
+   "cat": "lore",
+   "title": "First hands on a wreck",
+   "text": "The Rustbanner Clans have one law older than their banners: first hands on a wreck own it. By that law a lost Oruun ship is salvage like any other. The Clans say the singers would walk free and only the ship would be theirs. The Oruun say it isn't a wreck. It's somebody's home, and the lights are only out. Neither side has ever wanted a war over it, and neither will say the other is right.",
+   "hint": "Hear what the Clans think of the sixth ship."
   },
   {
    "key": "lore_glass_memory",
@@ -10950,6 +10964,13 @@
    "title": "Reputation",
    "text": "Every faction ranks you from Hostile to Honoured. Their work raises it; crimes against them lower it. Higher ranks open job lines, Priority and Elite contracts, and discounts at their stations.",
    "hint": "Change your standing with a faction."
+  },
+  {
+   "key": "guide_war",
+   "cat": "guide",
+   "title": "Going to war, and calling it off",
+   "text": "Once you declare war on a side it stays Hostile, whatever favours you do it. The way out is a truce: 25,000 CR, paid from the Contracts app. They go back to Unfriendly, the friends who stood with you think less of you, and you can choose an enemy again. Everyone in the cluster has a price for peace. The Clans at least print theirs.",
+   "hint": "Declare war on somebody."
   },
   {
    "key": "guide_trade",
@@ -17482,7 +17503,7 @@
    "ending": {
     "who": "talbot",
     "frm": "Farwatch",
-    "line": "There is a war coming, and everyone in it wants you. You don't have to choose today. You can fly for wages as long as you like. But when it starts, who are you against?"
+    "line": "There is a war coming, and everyone in it wants you. You don't have to choose today. You can fly for wages as long as you like, and a truce can be bought, if you find you picked wrong. But when it starts, who are you against?"
    },
    "finale": [
     {
@@ -17553,7 +17574,7 @@
     {
      "label": "War on the Clans",
      "war": "rust",
-     "text": "Take Old Thunder and everything lashed to it. Bannerhold never forgets, and no Clan port will have you.",
+     "text": "The moot claims the sixth ship as salvage. The singers may walk free, but the ship stays with the Clans. Take Old Thunder and end that claim. Bannerhold never forgets, and no Clan port will have you.",
      "stand": {
       "vharr": 8,
       "lantern": 40
@@ -17561,12 +17582,17 @@
      "deeds": {
       "talbot": "Watched a pilot pick a fight with people who had never asked for one"
      },
-     "news": "A freelancer everyone knows declares war on the Rustbanner Clans. Bannerhold nails the name to the door.",
+     "news": "A freelancer everyone knows declares war on the Rustbanner Clans over their claim to the sixth ship. Bannerhold nails the name to the door.",
      "after": [
       [
        "haldane",
        "Old Thunder",
-       "You drank our beer and you stood on my deck. I'll remember your voice, pilot. Everyone here will."
+       "First hands on a wreck own it. It's the only law we ever agreed on, and you'd go to war over it. You drank our beer, pilot. I'll remember your voice."
+      ],
+      [
+       "Envoy Solune",
+       "Crossroads",
+       "It is not a wreck. It is a home with the lights out. But we did not ask for a war over it."
       ],
       [
        "Dagny Brack",
