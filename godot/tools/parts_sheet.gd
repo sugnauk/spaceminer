@@ -3,6 +3,7 @@ extends SceneTree
 ## work: two pictures a ship.
 ##   xvfb-run -a godot --path godot -s res://tools/parts_sheet.gd -- out.png hull,hull,... [columns] [drive=value,...] [aim] [missiles] [head] [heading] [jets]
 ## jets: left, right, slide, slide-, brake: the steering jets of the second picture
+## drives "wings": three pictures a ship, wings spread, swept back and folded.
 ## Without drives the second picture has every drive full on.
 
 const Voxel := preload("res://src/art/voxel.gd")
@@ -22,7 +23,9 @@ func _initialize():
 	var names := a[1].split(",")
 	var cols := int(a[2]) if a.size() > 2 else 4
 	var want := {}
-	if a.size() > 3 and a[3] != "all":
+	var wings := a.size() > 3 and a[3] == "wings"
+	var each := 3 if wings else 2
+	if a.size() > 3 and a[3] != "all" and not wings:
 		for kv in a[3].split(","):
 			want[kv.get_slice("=", 0)] = float(kv.get_slice("=", 1))
 	else:
@@ -38,7 +41,7 @@ func _initialize():
 	bg.color = Color(0.3, 0.3, 0.31)
 	bg.size = VIEW
 	root.add_child(bg)
-	var n := names.size() * 2
+	var n := names.size() * each
 	var cell := Vector2(VIEW.x / cols, VIEW.y / ceilf(float(n) / cols))
 	var zoom := minf(cell.x / 190.0, cell.y / 190.0)
 	var world := Node2D.new()
@@ -53,11 +56,15 @@ func _initialize():
 	layer.draw_fn = func(v):
 		for i in range(n):
 			var c := Vector2(cell.x * (i % cols + 0.5), cell.y * (i / cols + 0.55)) / world.scale
-			var m: String = names[i / 2] if names[i / 2].begins_with("vx_") else "vx_ship_" + names[i / 2]
+			var m: String = names[i / each] if names[i / each].begins_with("vx_") else "vx_ship_" + names[i / each]
 			var sc: float = 165.0 / v.size_of(m).x
 			var st := Parts.state()
 			st.head = head
-			if i % 2 == 1:
+			if wings:
+				st.want = {"boost": 1.0 if i % 3 == 1 else 0.0, "thrust": 1.0 if i % 3 == 1 else 0.0, "fold": 1.0 if i % 3 == 2 else 0.0}
+				for t in range(80):
+					Parts.run(v, m, st, 0.05)
+			elif i % 2 == 1:
 				st.want = want
 				st.aim = YAW + aim
 				st.yaw = YAW
@@ -66,14 +73,14 @@ func _initialize():
 				for t in range(31):
 					Parts.run(v, m, st, 0.05)
 			Parts.put_hull(v, m, c, YAW, sc, Color(0, 0, 0, 1), 6.0, c.y, st)
-			if i % 2 == 1 and not push.is_empty():
+			if not wings and i % 2 == 1 and not push.is_empty():
 				var all := Thrusters.nozzles(v, m)
 				var on := Thrusters.firing(all, push[0], push[1]).map(func(k): return -k if k > 0.2 else 9.0)
 				Thrusters.fire(v, {"on": on}, all, m, c, YAW, sc, 6.0, c.y, 0.1 * i)
 	world.add_child(layer)
 	for i in range(n):
 		var l := Label.new()
-		l.text = names[i / 2].to_upper() + (" at work" if i % 2 else "")
+		l.text = names[i / each].to_upper() + (["", " boosting", " parked"][i % 3] if wings else " at work" if i % 2 else "")
 		l.position = Vector2(cell.x * (i % cols) + 10.0, cell.y * (i / cols) + 6.0)
 		root.add_child(l)
 

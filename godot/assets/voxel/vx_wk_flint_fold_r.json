@@ -1,0 +1,12 @@
+{
+ "voxel": 1.5,
+ "pad": 0,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.47,
+ "name": "vx_wk_flint_fold_r",
+ "w": 88,
+ "h": 30,
+ "depth": 11
+}

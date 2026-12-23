@@ -4,7 +4,7 @@ extends SceneTree
 ## what: guns (every gun type side by side, theirs under yours), hits (hull
 ## and shield), missiles, mine (each kind of mining beam in turn, or
 ## mine:lance for one), break (a rock going), salvage, tractor, war (warship
-## beams), fly (engines, wing, dash), fly:idle, fly:cruise, hurt (battle damage), parts (sparks and
+## beams), fly (engines, wing, dash), fly:idle, fly:cruise, fly:boost, hurt (battle damage), parts (sparks and
 ## a blast), around (scan pulse, charge, overheat, tow),
 ## dig (a drilling hull at a rock), steer:turn, steer:slide, steer:brake (the steering jets), border, torps (bombers' torpedoes), traffic (torches and cutters of the local crews).
 ## Saves `frames` (3) frames 0.12 s apart of each and prints the frame time.
@@ -183,10 +183,10 @@ func stage(what: String, sub: String, k: int):
 				if k == 1:
 					steer = {"at": me, "x": 0.0}
 					foe("gunship", me + Vector2(-60, -130), "concord")
-				g.ship.thrust_vis = 0.0
+				g.ship.thrust_vis = 1.6 if sub == "boost" else 0.0
 				g.ship.lateral_vis = Vector2.ZERO
 				g.S.facing = 0.0
-				g.S.velocity = Vector2(float(g.ship.st.top), 0) if sub == "cruise" else Vector2.ZERO
+				g.S.velocity = Vector2(float(g.ship.st.top), 0) if sub != "idle" else Vector2.ZERO
 				g.S.player = steer.at
 				return
 			g.ship.thrust_vis = 1.0

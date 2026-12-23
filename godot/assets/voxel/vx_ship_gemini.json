@@ -109,13 +109,13 @@
   "fit_rad": [
    [
     -27.75,
-    44.25,
-    13.5
+    26.0,
+    18.75
    ],
    [
     -27.75,
-    -44.25,
-    13.5
+    -26.0,
+    18.75
    ]
   ],
   "fit_dish": [
@@ -168,6 +168,70 @@
  "fine": 0.5,
  "works": [
   {
+   "model": "vx_wk_gemini_fold_l",
+   "move": "wing",
+   "drive": [
+    "fold",
+    "boost"
+   ],
+   "s": -1,
+   "at": [
+    -5.62,
+    -30.0,
+    11.75
+   ],
+   "name": "fold_l",
+   "pivot": [
+    15.38,
+    9.0,
+    7.25
+   ],
+   "hold": [
+    -45,
+    0,
+    30.0
+   ],
+   "from": [
+    39,
+    2,
+    6
+   ],
+   "fold": 1.72,
+   "sweep": 0.3
+  },
+  {
+   "model": "vx_wk_gemini_fold_r",
+   "move": "wing",
+   "drive": [
+    "fold",
+    "boost"
+   ],
+   "s": 1,
+   "at": [
+    -5.62,
+    30.0,
+    11.75
+   ],
+   "name": "fold_r",
+   "pivot": [
+    15.38,
+    -9.0,
+    7.25
+   ],
+   "hold": [
+    -45,
+    0,
+    30.0
+   ],
+   "from": [
+    39,
+    106,
+    6
+   ],
+   "fold": 1.72,
+   "sweep": 0.3
+  },
+  {
    "model": "vx_wk_rail",
    "scale": 1.0,
    "at": [
@@ -179,7 +243,8 @@
     0,
     0,
     0
-   ]
+   ],
+   "of": "fold_r"
   },
   {
    "model": "vx_wk_rail",
@@ -193,7 +258,8 @@
     0,
     0,
     0
-   ]
+   ],
+   "of": "fold_l"
   },
   {
    "model": "vx_wk_missile",
@@ -208,7 +274,8 @@
     0,
     0,
     0
-   ]
+   ],
+   "of": "fold_r"
   },
   {
    "model": "vx_wk_missile",
@@ -223,10 +290,11 @@
     0,
     0,
     0
-   ]
+   ],
+   "of": "fold_l"
   }
  ],
- "bare": false,
+ "bare": true,
  "rcs_k": 0.94,
  "rcs_low": false
 }
