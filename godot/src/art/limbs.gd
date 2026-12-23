@@ -5,7 +5,7 @@ extends RefCounted
 ## draw one; the turns go to the shader in a small table, a row a part
 ## (voxel.gdshader limb_vox).
 
-const ROWS := 160                 # parts on screen at once
+const ROWS := 230                 # parts on screen at once
 const WIDE := 4
 static var data := PackedFloat32Array()
 static var tex: ImageTexture

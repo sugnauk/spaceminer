@@ -456,7 +456,7 @@ static func district_for(o: Dictionary) -> String:
 	if d != "":
 		return d
 	match str(o.get("spot", "")):
-		"market", "park", "river":
+		"market", "park", "river", "lift":
 			return "market"
 		"showroom":
 			return "show"
@@ -596,6 +596,10 @@ const MISSION_LOOKS := {
 	"den": {"sun_dir": Vector3(-0.72, 0.3, 0.63), "sun_col": Color(1.0, 0.84, 0.62), "sun_power": 0.95, "amb_col": Color(0.24, 0.21, 0.25),
 		"fill_col": Color(0.36, 0.32, 0.36), "rim_col": Color(1.0, 0.72, 0.42), "zenith": Color(0.32, 0.34, 0.5), "haze": Color(0.96, 0.72, 0.5),
 		"ranges": Color(0.5, 0.35, 0.3), "fog": Color(0.95, 0.7, 0.48, 0.5), "lamp": Color(1.0, 0.65, 0.3), "lamp_k": 0.7, "lamp_r": 140.0},
+	# ... and an Ice kraken's: the hour after sunset, blue on blue, what is under the ice brighter than the sky
+	"den_ice": {"sun_dir": Vector3(-0.62, 0.42, 0.62), "sun_col": Color(0.84, 0.90, 1.0), "sun_power": 0.74, "amb_col": Color(0.17, 0.20, 0.27),
+		"fill_col": Color(0.27, 0.33, 0.42), "rim_col": Color(0.6, 0.8, 1.0), "zenith": Color(0.05, 0.08, 0.2), "haze": Color(0.42, 0.5, 0.68),
+		"ranges": Color(0.2, 0.27, 0.4), "fog": Color(0.45, 0.55, 0.72, 0.5), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 1.1, "lamp_r": 160.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -612,6 +616,8 @@ const MISSION_LOOKS := {
 
 func mission_look(lk: Dictionary):
 	var kind := str(map.get("kind", ""))
+	if kind == "den" and str(map.get("beast", "")) == "kraken":
+		kind = "den_ice"
 	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
 	if ml.is_empty():
 		return
@@ -1097,6 +1103,9 @@ func by_shuttle() -> bool:
 func _dev_spot(spot: String):
 	var p = null
 	match spot:
+		"lift":                    # back down from the roofs (street_lift.gd)
+			if (opts.get("lift_p", Vector2.INF) as Vector2) != Vector2.INF:
+				p = opts.lift_p
 		"plaza", "town":
 			if map.has("plaza"):
 				p = Vector2(map.plaza.get_center()) * T + Vector2(0, 3.0 * T)
@@ -1192,6 +1201,8 @@ func step_ok(from: Vector2, to: Vector2, r: float) -> bool:
 ## On foot (everyone): a blizzard drags at your boots (weather.gd).
 func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 	step *= Weather.walk_mult(str(wx.kind), float(wx.strength))
+	if giant != null:
+		step *= giant.pace(p)          # swimming, where the ice broke
 	# a long step (running at a low frame rate) is several short ones: taken
 	# whole it is too much of a climb for a short flight of stairs
 	var n := ceili(step.length() / 3.0)

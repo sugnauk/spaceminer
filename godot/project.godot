@@ -5,7 +5,7 @@ config/name="Galaxy at Large"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Beltbreaker"
 run/main_scene="res://main.tscn"
-config/version="0.283.0"
+config/version="0.285.0"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.png"
 config/windows_native_icon="res://assets/brand/icon.ico"
@@ -29,6 +29,10 @@ window/handheld/orientation=4
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/stretch/scale_mode="fractional"
+[memory]
+
+limits/message_queue/max_size_mb=128
+
 [rendering]
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
