@@ -1,6 +1,8 @@
 """WarTech Arms' wider range in the fine style (fine_kit.py): six warships
 after the shapes of real combat aircraft and three that belong only in space,
-under WarTech's own names and marks.
+under WarTech's own names and marks. Every one has parts that work
+(fine_works.py): guns that spin, wings that swing, bays that open, racks that
+empty.
 Units are hull voxels, x forward, port +y.
 
   tusker      S  tank buster: straight wings, two engines on its back, one gun
@@ -15,7 +17,7 @@ Units are hull voxels, x forward, port +y.
 """
 import numpy as np
 
-from fine_kit import Hull
+from fine_works import Rig as Hull
 from fine_small import cargo
 
 G, G2, G1, P, LT, R, R2 = "steel2", "war_gun2", "war_gun", "steel", "radiator", "war_red", "war_red2"
@@ -72,8 +74,8 @@ def tusker():
     m.prism([(3, 34.4), (2, 36.8), (-7, 36.8), (-9, 34.4)], 3, 9.6, P, bevel=0.8, trim=R, tw=0.7)
     # wheel fairings and stores under the wing
     m.loft([(-14, 1.0, 4, 5, 6), (-8, 2.6, 2, 5, 8.6), (6, 2.8, 1.6, 5, 8.8), (12, 1.6, 3, 5, 7)], G, yc=13.4, top=2.4, bot=2.4)
-    for y in (18.6, 23.6, 28.6):
-        missile(m, -5, 9.4 - (y - 18) * 0.12, y, 3.2, 1.05, mat=P if y == 23.6 else LT)
+    m.rack("vx_wk_tusker_msl", [(2.2 - (y - 18) * 0.2, y, 3.2) for y in (28.6, 23.6, 18.6)],
+           lambda p: missile(m, p[0] - 7.2, p[0] + 7.2, p[1], p[2], 1.05), drive="missile", under=True)
     # the tub
     m.loft([(-40, 2.0, 6, 8.4, 10.6), (-30, 4.2, 4.4, 8, 12.6), (-12, 6.2, 2.4, 7.4, 14), (8, 7.0, 1.4, 7, 14), (22, 6.4, 1.2, 7, 12.6),
             (31, 4.8, 1.8, 6.4, 10.4), (36, 3.4, 2.6, 6, 8.8)], G2, top=2.5, bot=2.6)
@@ -85,14 +87,17 @@ def tusker():
     # rotary cannon: seven barrels in a collar
     m.tube((30, 0, 4.6), (37.6, 0, 4.6), 3.4, G, yside=False)
     m.tube((36.6, 0, 4.6), (38, 0, 4.6), 3.6, R, yside=False)
-    for k in range(6):
-        a = k * np.pi / 3
-        y, z = 1.9 * np.cos(a), 4.6 + 1.9 * np.sin(a)
-        m.tube((36, y, z), (44.6, y, z), 0.75, P, yside=False)
-        m.tube((44, y, z), (44.8, y, z), 0.5, "lamp_red_dim", yside=False)
-    m.tube((36, 0, 4.6), (43, 0, 4.6), 0.9, "gunmetal2", yside=False)
-    for x in (39.4, 42.4):
-        m.tube((x, 0, 4.6), (x + 0.8, 0, 4.6), 2.8, G, yside=False)
+
+    def barrels():
+        for k in range(6):
+            a = k * np.pi / 3
+            y, z = 2.2 * np.cos(a), 4.6 + 2.2 * np.sin(a)
+            m.tube((36, y, z), (44.6, y, z), 0.8, LT if k % 3 == 0 else P, yside=False)
+            m.tube((44, y, z), (44.8, y, z), 0.5, "lamp_red_dim", yside=False)
+        m.tube((36, 0, 4.6), (43, 0, 4.6), 1.2, "gunmetal2", yside=False)
+        for x in (39.4, 42.4):
+            m.tube((x, 0, 4.6), (x + 0.8, 0, 4.6), 2.4, G, yside=False)
+    m.part("vx_wk_tusker_gun", (40.4, 0, 4.6), barrels, move="spin", axis="x", drive="fire", rate=34.0)
     m.anchor("muzzle", 44, 0)
     m.canopy([(8, 2.8, 11, 13, 15.6), (14, 4.2, 10, 12.4, 18.6), (21, 4.0, 9, 11.4, 17.2), (27, 2.6, 8, 10, 12.4), (30, 0.8, 7, 9, 9.8)], P, bows=(13.6, 22), rim=0.8)
     m.anchor("seat", 17, 0)
@@ -154,7 +159,7 @@ def stiletto():
     m.prism([(-35.6, 0), (-41, 11.6), (-45.6, 11.6), (-46, 0)], 24.2, 26.0, P, trim=R, tw=0.9)
     # vulcan slot and one long missile a side on the belly shoulders
     m.barrel(16, 29, 3.6, 4.4, 0.95, hot="lamp_red_dim")
-    missile(m, -18, 2, 12.4, 4.0, 1.0)
+    m.rack("vx_wk_stiletto_msl", [(-6, 12.4, 4.0)], lambda p: missile(m, p[0] - 11, p[0] + 11, p[1], p[2], 1.1), drive="missile", under=True)
     # the engine is half the ship
     m.vent(-38, -30, 3.8, 5.6, slat=P, step=0.92)
     m.tube((-43.6, 0, 8), (-39, 0, 8), 6.2, G, yside=False)
@@ -174,13 +179,16 @@ def broadsword():
     m = Hull(144, 106, 32, 0.57)
     # swung wings
     wing = [(9, 17), (-9, 50.4), (-15.4, 51.4), (-19, 49.6), (-15, 17)]
-    m.prism(wing, 7.4, 10.4, G1, bevel=1.0, under=1.0)
-    d = m.dist(wing)
-    m.ink((d > 0) & (d < 1.3) & (m.x2 + m.a2 * 0.54 > 14), R)
-    m.cut((np.abs(m.x2 + m.a2 * 0.32 - 1.2) < 0.4) & (d > 1), 1, "dark")
-    m.ink((np.abs(m.x2 + m.a2 * 0.12 + 9.4) < 0.4) & (d > 0.4), "dark")
-    for q in (0, 3.6):
-        m.ink((np.abs(m.a2 - 42 - q) < 1.0) & (d > 1.4), LT if q else R)
+
+    def swung():
+        m.prism(wing, 7.4, 10.4, G1, bevel=1.0, under=1.0)
+        d = m.dist(wing)
+        m.ink((d > 0) & (d < 1.3) & (m.x2 + m.a2 * 0.54 > 14), R)
+        m.cut((np.abs(m.x2 + m.a2 * 0.32 - 1.2) < 0.4) & (d > 1), 1, "dark")
+        m.ink((np.abs(m.x2 + m.a2 * 0.12 + 9.4) < 0.4) & (d > 0.4), "dark")
+        for q in (0, 3.6):
+            m.ink((np.abs(m.a2 - 42 - q) < 1.0) & (d > 1.4), LT if q else R)
+    m.pair("vx_wk_broadsword_wing", (-3, 18.4, 8.9), swung, flip=("sweep",), move="turn", axis="z", drive="thrust", sweep=-0.5, under=True)
     # gloves the wings slide into
     gl = [(36, 5), (22, 12), (8, 20), (2, 22.6), (-26, 22.6), (-36, 17), (-36, 0), (36, 0)]
     m.prism(gl, 5, 13, G2, bevel=2.2, under=1.6)
@@ -215,8 +223,7 @@ def broadsword():
     m.prism([(-40, 16), (-55, 32), (-62, 32.6), (-62, 16)], 6, 8.6, P, bevel=0.8, trim=G, tw=0.9)
     m.ink((np.abs(m.x2 + m.a2 * 0.9 + 28.6) < 1.0) & (m.a2 > 18) & (m.a2 < 30), R)
     # long missiles tucked under the gloves, noses showing
-    missile(m, 6, 27, 18.6, 5.0, 1.5)
-    missile(m, -8, 9, 27, 5.4, 1.3)
+    m.rack("vx_wk_broadsword_msl", [(18, 18.6, 4.4), (17, 24.2, 4.4)], lambda p: missile(m, p[0] - 10.5, p[0] + 10.5, p[1], p[2], 1.4), drive="missile", under=True)
     m.barrel(36, 52, 6.2, 5.0, 1.2, hot="lamp_red_dim")
     for s in (1, -1):
         m.anchor("muzzle", 30, 18.6 * s)
@@ -243,9 +250,14 @@ def cataphract():
     m.fill((rr < 14.4) & (rr > 12.8) & (m.Z > 13.4) & (m.Z < 15), P)
     m.fill((rr < 11.4) & (m.Z > 0), "empty")
     m.fill((rr < 11.6) & (np.abs(m.Z - 8.4) < 0.5), "dark")
-    m.fill((rr < 11.4) & (np.abs(m.Z - 10.6 - np.sin(an * 7) * 1.0) < 0.6) & (np.mod(np.floor(an / (np.pi / 7) + 0.3 * rr / 11), 2) == 0), P)
-    m.fill((rr < 11.6) & (np.abs(m.Z - 13) < 0.9) & ((np.abs(m.X + 5) < 0.8) | (np.abs(m.AY - 30) < 0.8)), G)
-    m.fill((rr < 3.2) & (np.abs(m.Z - 12.4) < 2.6 - rr * 0.3), R)
+
+    def fan():
+        w = np.mod(an + rr * 0.035, 2 * np.pi / 5)
+        m.fill((rr < 11.2) & (rr > 2) & (w < 0.62) & (np.abs(m.Z - 12.4 - (w - 0.31) * 2.4) < 0.7), P)
+        m.fill((rr < 11.2) & (rr > 9.6) & (w < 0.62) & (np.abs(m.Z - 12.4 - (w - 0.31) * 2.4) < 0.7), R)
+        m.fill((rr < 3.4) & (np.abs(m.Z - 12.6) < 2.6 - rr * 0.3), G)
+        m.fill((rr < 1.6) & (np.abs(m.Z - 14.4) < 1.0), R)
+    m.pair("vx_wk_cataphract_fan", (-5, 30, 12.6), fan, flip=("rate",), move="spin", axis="z", drive="thrust", rate=26.0, base=0.3)
     m.ink((np.hypot(m.x2 + 5, m.a2 - 30) > 12.8) & (np.hypot(m.x2 + 5, m.a2 - 30) < 14) & (m.x2 > 5) & (m.a2 > 8), R)
     # rocket pods and long missiles outboard
     for y, x1 in ((17.6, 20), (42.4, 11)):
@@ -269,8 +281,11 @@ def cataphract():
     m.canopy([(10, 3.6, 17, 20, 23), (15, 5.0, 15, 18.6, 25.4), (21, 4.8, 14, 17.4, 24.4), (27, 2.8, 12, 15.6, 19.4), (30, 1.0, 11, 14.6, 16)], P, bows=(15.4, 22), rim=0.8, top=2.0)
     m.anchor("seat", 20, 0)
     # chin turret
-    m.loft([(33, 2.6, 0.4, 3, 5.4), (38, 3.6, 0, 3, 6), (43, 2.4, 0.8, 3, 5)], G, top=2, bot=2)
-    m.barrel(41, 54, 1.5, 3.2, 1.0, hot="lamp_red_dim")
+
+    def chin():
+        m.loft([(33, 2.6, 0.4, 3, 5.4), (38, 3.6, 0, 3, 6), (43, 2.4, 0.8, 3, 5)], G, top=2, bot=2)
+        m.barrel(41, 54, 1.5, 3.2, 1.0, hot="lamp_red_dim")
+    m.part("vx_wk_cataphract_chin", (38, 0, 3), chin, move="aim", axis="z", drive="fire", arc=0.7, under=True)
     # armoured engine deck
     m.prism([(9, 0), (8, 5), (4, 8.4), (-22, 8.4), (-29, 5), (-29, 0)], 19, 26.6, G, bevel=1.8, trim=P, tw=0.9)
     m.vent(-19, -8, 2.6, 6.8, slat=P, step=1.04)
@@ -330,13 +345,23 @@ def warhammer():
     m.paint(b & (m.Z > 19.6) & (m.Y > -1) & (m.Y < 3), "engine_dim", only=("glass",))
     m.anchor("seat", 53, 0)
     # bay doors, dorsal walkway and gun mounts
-    for x0, x1 in ((-20, 2), (5, 27)):
+    for i, (x0, x1) in enumerate(((-20, 2), (5, 27))):
         r = m.rect(x0, x1, -1, 4.8)
-        m.sheet(r, G1, 1)
-        m.ink(r & ((m.x2 < x0 + 1) | (m.x2 > x1 - 1) | (m.a2 > 4.0)), R)
-        m.ink(r & (m.a2 < 0.5), "dark")
-        for q in (0.25, 0.5, 0.75):
-            m.ink(r & (np.abs(m.x2 - x0 - (x1 - x0) * q) < 0.4), "dark")
+        roof = float(m.top()[r].max())
+
+        def doors():
+            m.sheet(r, G1, 1)
+            m.ink(r & ((m.x2 < x0 + 1) | (m.x2 > x1 - 1) | (m.a2 > 4.0)), R)
+            m.ink(r & (m.a2 < 0.5), "dark")
+            for q in (0.25, 0.5, 0.75):
+                m.ink(r & (np.abs(m.x2 - x0 - (x1 - x0) * q) < 0.4), "dark")
+        m.pair("vx_wk_warhammer_door%d" % i, ((x0 + x1) / 2, 2.4, roof), doors, flip=("out",), move="slide", drive="missile", out=[0, -6.6, -1.2])
+        # the bay under them: two rows of bombs, noses forward
+        inside = (m.X > x0 + 1) & (m.X < x1 - 1) & (m.AY < 4.2)
+        m.fill(inside & (m.Z > roof - 5.4) & (m.Z < roof + (1 if m.bare else -0.8)), "empty")
+        m.fill(inside & (np.abs(m.Z - roof + 5.6) < 0.5), "dark")
+        for x in (x0 + 2, x0 + 12):
+            missile(m, x, x + 5.6, 2.1, roof - 3.0, 1.5)
         m.anchor("muzzle", (x0 + x1) / 2, 0)
     m.pad(35, 0, 4.4, 20.6)
     m.sheet(m.rect(-36, -26, -1, 4), "orange", 1)
@@ -396,10 +421,15 @@ def bombard():
             m.tube(p, p + (c - a) * 0.055, 4.9, R if q > 0.9 else G2)
         e = c + (c - a) * 0.01
         m.tube(c - (c - a) * 0.09, e, 3.6, "empty")
-        m.tube(c - (c - a) * 0.18, c - (c - a) * 0.06, 2.8, LT)
-        m.tube(c - (c - a) * 0.06, c - (c - a) * 0.0, 2.8, R, r2=0.6)
         for s in (1, -1):
             m.anchor("muzzle", x + 13, 5 * s)
+    way = np.array([0.919, 0, 0.394])
+
+    def nose(p):
+        c = np.array(p)
+        m.tube(c - way * 2.4, c, 3.0, LT)
+        m.tube(c, c + way * 3.6, 3.0, R, r2=0.5)
+    m.rack("vx_wk_bombard_nose", [(x + 14.4, 5.0, 32.7) for x in (0, -20, -40)], nose, drive="missile")
     # tail: one enormous fin carrying the tailplane
     m.fin([(-48, 18), (-62, 43), (-74, 43), (-74, 16)], 0, 0, 3.4, G1, trim=G, tw=1.4)
     m.paint((m.X < -50) & (m.AY < 2.4) & (m.Z > 32) & (m.Z < 36), R, only=(G1,))
@@ -424,13 +454,16 @@ def partisan():
     m = Hull(100, 66, 28, 0.46)
     # tines: long curved blades standing clear of the hull, charged between
     tine = [(48, 9.4), (30, 14.6), (6, 17.4), (-14, 15), (-22, 9), (-14, 8.4), (-4, 12.4), (8, 13.4), (28, 11.4)]
-    m.prism(tine, 7.4, 12.6, G1, bevel=1.4, under=1.4)
-    d = m.dist(tine)
-    m.ink((d > 0) & (d < 1.0) & (m.a2 > 13 - np.maximum(m.x2 - 14, 0) * 0.16), R)
-    m.prism([(20, 13.4), (4, 16), (-10, 14.4), (-4, 13.6), (6, 14.4)], 10, 14.2, P, bevel=0.8, trim=G, tw=0.6)
-    for x in (4, 12, 20):
-        m.tube((x, 11.8, 10), (x + 1.4, 11.8, 10), 1.6, P)
-        m.fill((np.abs(m.X - x - 0.7) < 0.6) & (m.AY > 9.8) & (m.AY < 12.2) & (np.abs(m.Z - 10) < 1.0), "lamp_red")
+
+    def tines():
+        m.prism(tine, 7.4, 12.6, G1, bevel=1.4, under=1.4)
+        d = m.dist(tine)
+        m.ink((d > 0) & (d < 1.0) & (m.a2 > 13 - np.maximum(m.x2 - 14, 0) * 0.16), R)
+        m.prism([(20, 13.4), (4, 16), (-10, 14.4), (-4, 13.6), (6, 14.4)], 10, 14.2, P, bevel=0.8, trim=G, tw=0.6)
+        for x in (4, 12, 20):
+            m.tube((x, 11.8, 10), (x + 1.4, 11.8, 10), 1.6, P)
+            m.fill((np.abs(m.X - x - 0.7) < 0.6) & (m.AY > 9.8) & (m.AY < 12.2) & (np.abs(m.Z - 10) < 1.0), "lamp_red")
+    m.pair("vx_wk_partisan_tine", (13, 13, 10), tines, move="slide", drive="charge", out=[9.0, 0, 0], under=True)
     for s in (1, -1):
         m.anchor("muzzle", 47, 9.4 * s)
     # needle
@@ -505,14 +538,19 @@ def poleaxe():
     m.pad(6, 0, 4.6, 24.0)
     # spine: four longerons round glowing cells, ribbed like a ladder
     m.loft([(-46, 5, 6, 13, 20), (12, 5, 6, 13, 20)], "dark", top=2.2, bot=2.2)
-    for x in (-34, -22, -10):
-        m.tube((x - 4, 0, 13), (x + 4, 0, 13), 7.4, "ember", yside=False)
-        m.tube((x - 4, 0, 13), (x + 4, 0, 13), 6.6, "lamp_red", yside=False)
-        m.paint((np.abs(m.X - x) < 4) & (np.hypot(m.Y, m.Z - 13) < 7.6) & (np.mod(np.floor((m.X - x + 4) / 1.36), 3) == 1), "dark")
-        for q in (-5.6, 4.2):
+    for i, x in enumerate((-34, -22, -10)):
+        def cell():
+            q, a = np.hypot(m.Y, m.Z - 13), np.arctan2(m.Z - 13, m.Y)
+            on = np.abs(m.X - x) < 4.2
+            m.fill(on & (q < 7.0), "lamp_red")
+            m.fill(on & (q < 6.0), "ember")
+            m.fill(on & (q < 8.6) & (np.mod(a + (m.X - x) * 0.06, np.pi / 3) < 0.42), G2)
+            m.fill(on & (q > 7.6) & (q < 8.6) & (np.mod(a + (m.X - x) * 0.06, 2 * np.pi / 3) < 0.42), P)
+        for q in (-6.0, 4.4):
             m.tube((x + q, 0, 13), (x + q + 1.6, 0, 13), 9.4, G, yside=False)
-    for y, z in ((6.4, 21), (6.4, 5.4)):
-        m.tube((-48, y, z), (16, y, z), 1.7, P)
+        m.part("vx_wk_poleaxe_cell%d" % i, (x, 0, 13), cell, move="spin", axis="x", drive="thrust", rate=-9.0 if i == 1 else 9.0, base=0.2)
+    for z in (17.6, 8.4):
+        m.tube((-48, 10, z), (16, 10, z), 1.6, P)
     # radiator wings off the spine, glowing at the root
     rad = [(6, 9), (-2, 30), (-30, 34), (-40, 9)]
     m.prism(rad, 12, 14.6, "radiator", trim=G, tw=1.6)
@@ -547,30 +585,42 @@ def culverin():
     m.prism(rail, 9, 21, G1, bevel=2.0, under=2.0, trim=G, tw=1.0)
     m.ink((np.abs(m.dist(rail) - 0.5) < 0.6) & (m.a2 < 5) & (m.x2 > -20), R)
     m.fill((np.abs(m.Y) < 3.0) & (m.X > -34) & (m.X < 66) & (np.abs(m.Z - 11) < 1.4), "dark")
-    m.fill((np.abs(m.Y) < 1.6) & (m.X > -34) & (m.X < 64) & (np.abs(m.Z - 12.4) < 0.9), "lamp_red")
-    m.fill((np.abs(m.Y) < 0.8) & (m.X > -34) & (m.X < 60) & (np.abs(m.Z - 13) < 0.8), "ember")
+    m.fill((np.abs(m.Y) < 1.2) & (m.X > -34) & (m.X < 66) & (np.abs(m.Z - 13) < 1.0), "lamp_red_dim")
+
+    def bore():
+        m.fill((np.abs(m.Y) < 1.9) & (m.X > -19) & (m.X < 66) & (np.abs(m.Z - 16.6) < 0.9), "lamp_red")
+        m.fill((np.abs(m.Y) < 1.0) & (m.X > -19) & (m.X < 66) & (np.abs(m.Z - 17.2) < 1.0), "ember")
+    m.part("vx_wk_culverin_bore", (23.5, 0, 16.6), bore, move="fill", axis="x", drive="charge")
     # coils: heavy hoops that clamp the rails, growing toward the breech
     for k, x in enumerate((60, 46, 32, 18, 4, -10)):
-        r = 11.0 + k * 0.75
-        q = np.hypot(m.Y, (m.Z - zc) * 1.12)
-        on = np.abs(m.X - x) < 2.9
-        m.fill(on & (q < r + 2.4) & (q > r - 2.4), G2)
-        m.fill((np.abs(m.X - x) < 1.0) & (q < r + 3.2) & (q > r - 1), R if k % 2 == 0 else P)
-        m.paint((np.abs(np.abs(m.X - x) - 2.6) < 0.5) & (q < r - 0.4) & (q > r - 3), "lamp_red")
-        for s in (1, -1):
-            m.fill(on & (np.abs(m.Y - s * (r + 2.6)) < 2.0) & (np.abs(m.Z - zc) < 3.4), G)
+        def coil():
+            r = 11.0 + k * 0.75
+            q, a = np.hypot(m.Y, m.Z - zc), np.arctan2(m.Z - zc, m.Y)
+            dx = np.abs(m.X - x)
+            m.fill((dx < 2.4) & (q < r + 2.2) & (q > r - 2.2), G2)
+            m.fill((np.abs(dx - 2.4) < 0.7) & (q < r + 1.2) & (q > r - 1.4), "lamp_red")
+            # six magnets clamped round the hoop, every other one red
+            near = np.abs(np.mod(a + np.pi / 6, np.pi / 3) - np.pi / 6) * r
+            m.fill((dx < 3.6) & (near < 2.9) & (q < r + 3.6) & (q > r - 2.4), G)
+            m.fill((dx < 2.4) & (near < 2.1) & (q < r + 4.4) & (q > r), P)
+            m.fill((dx < 1.6) & (near < 1.4) & (q < r + 4.8) & (q > r) & (np.mod(np.floor((a + np.pi / 6) / (np.pi / 3)), 2) == 0), R)
+        m.part("vx_wk_culverin_coil%d" % k, (x, 0, zc), coil, move="spin", axis="x", drive="charge", rate=-15.0 if k % 2 else 15.0, base=0.06)
     # muzzle: forked jaws
     m.prism([(77, 6.4), (74, 15), (64, 17), (56, 12.4), (58, 5)], 7, 23, G2, bevel=2.4, under=2.4, trim=R, tw=1.1)
     m.anchor("muzzle", 77, 0)
     # breech and reactor: a caged sphere
     m.prism([(-22, 0), (-24, 15), (-34, 20), (-44, 18), (-48, 0)], 4, 24, G2, bevel=2.6, under=2.6, trim=G, tw=1.2)
-    s2 = (m.X + 41) ** 2 + m.Y ** 2 + (m.Z - 21) ** 2
-    m.fill(s2 < 13.4 ** 2, "dark")
-    m.fill((s2 < 13.4 ** 2) & (s2 > 12 ** 2) & (np.abs(m.Z - 21) > 1.5) & (np.mod(np.arctan2(m.Y, m.X + 41) + 0.12, np.pi / 4) > 0.24), "ember")
-    m.fill((s2 < 14.4 ** 2) & (np.mod(np.arctan2(m.Y, m.X + 41) + 0.12, np.pi / 4) < 0.24), G)
-    m.fill((s2 < 14.8 ** 2) & (np.abs(m.Z - 21) < 1.5), P)
-    m.fill((np.hypot(m.X + 41, m.Y) < 5) & (m.Z > 30) & (m.Z < 36), G1)
-    m.ink(np.hypot(m.x2 + 41, m.y2) < 3, R)
+    m.fill((m.X + 41) ** 2 + m.Y ** 2 + (m.Z - 21) ** 2 < 12.6 ** 2, "dark")
+
+    def reactor():
+        s2 = (m.X + 41) ** 2 + m.Y ** 2 + (m.Z - 21) ** 2
+        m.fill(s2 < 13.4 ** 2, "dark")
+        m.fill((s2 < 13.4 ** 2) & (s2 > 12 ** 2) & (np.abs(m.Z - 21) > 1.5) & (np.mod(np.arctan2(m.Y, m.X + 41) + 0.12, np.pi / 4) > 0.24), "ember")
+        m.fill((s2 < 14.4 ** 2) & (np.mod(np.arctan2(m.Y, m.X + 41) + 0.12, np.pi / 4) < 0.24), G)
+        m.fill((s2 < 14.8 ** 2) & (np.abs(m.Z - 21) < 1.5), P)
+        m.fill((np.hypot(m.X + 41, m.Y) < 5) & (m.Z > 30) & (m.Z < 36), G1)
+        m.ink(np.hypot(m.x2 + 41, m.y2) < 3, R)
+    m.part("vx_wk_culverin_core", (-41, 0, 21), reactor, move="spin", axis="z", drive="charge", rate=8.0, base=0.12, ground=round(17 * 1.5, 1))
     # port side: the bridge on its own arm
     m.prism([(20, 12), (14, 26), (-2, 26), (-8, 12)], 11, 18, G, bevel=1.4, under=1.4, both=False)
     br = [(44, 28), (40, 34), (24, 38.6), (-14, 38.6), (-24, 33), (-22, 24), (28, 22)]
@@ -584,14 +634,21 @@ def culverin():
     m.anchor("seat", 20, 30)
     m.mast(-3, 30, 7)
     # starboard side: the ammunition drum
-    m.tube((-22, -28, 15), (14, -28, 15), 11.0, G1, yside=False)
-    for x in (-22, -10.4, 1.2, 12.4):
-        m.tube((x, -28, 15), (x + 1.8, -28, 15), 11.8, R if x in (-22, 12.4) else P, yside=False)
     an = np.arctan2(m.Z - 15, m.Y + 28)
     q = np.hypot(m.Y + 28, m.Z - 15)
-    m.fill((m.X > 13) & (m.X < 17) & (q < 9.6) & (np.mod(an, np.pi / 3) > 0.34) & (q > 4), LT)
-    m.fill((m.X > 13) & (m.X < 18) & (q < 3), G)
-    m.paint((q > 10) & (q < 11.6) & (np.mod(an + 0.2, np.pi / 4) < 0.18) & (m.X > -20) & (m.X < 12), "dark", only=(G1,))
+
+    def drum():
+        m.tube((-22, -28, 15), (14, -28, 15), 9.6, G1, yside=False)
+        # eight shells ride in flutes round it, noses forward
+        for i in range(8):
+            y, z = -28 + 9.8 * np.cos(i * np.pi / 4), 15 + 9.8 * np.sin(i * np.pi / 4)
+            m.tube((-19, y, z), (9, y, z), 2.3, LT if i % 2 else P, yside=False)
+            m.tube((9, y, z), (15.4, y, z), 2.3, R, r2=0.5, yside=False)
+        for x in (-22, -10.4, 1.2):
+            m.tube((x, -28, 15), (x + 1.8, -28, 15), 11.6, G, yside=False)
+            m.fill((m.X > x) & (m.X < x + 1.8) & (q < 12.2) & (q > 10) & (np.mod(an, np.pi / 2) < 0.5), R)
+        m.fill((m.X > 13) & (m.X < 17) & (q < 4), G)
+    m.part("vx_wk_culverin_drum", (-3, -28, 15), drum, move="spin", axis="x", drive="fire", rate=7.0)
     m.prism([(10, -12), (6, -19), (-12, -19), (-18, -12)], 11, 19, G, bevel=1.2, both=False)
     # three main engines round the reactor, on splayed arms
     m.prism([(-34, 12), (-44, 32), (-60, 34), (-58, 10)], 9, 17, G2, bevel=1.8, under=1.8, trim=G, tw=1.2)

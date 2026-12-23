@@ -305,7 +305,11 @@ def write_mounts(only=()):
         name = os.path.basename(path)[:-5]
         if only and name not in only:
             continue
+        if name.endswith("_bare"):
+            continue
         man, hmap = hull_maps(name)
+        if os.path.exists(path[:-5] + "_bare.json"):        # nothing is bolted to a part that moves
+            hmap = np.where(hull_maps(name + "_bare")[1] == hmap, hmap, 0)
         for k in list(man["anchors"]):
             if k.startswith("fit_"):
                 del man["anchors"][k]
