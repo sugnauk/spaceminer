@@ -85,6 +85,11 @@ const LOOT := {
 	"sr_vein": {"name": "Storm ray vein", "size": 2, "stack": 2, "value": 3000.0, "col": "#7fe6ff", "icon": "gem"},
 	"sr_sting": {"name": "Storm ray sting", "size": 2, "stack": 2, "value": 3200.0, "col": "#8aa6e6", "icon": "horn"},
 	"sr_scoop": {"name": "Storm ray scoop", "size": 2, "stack": 2, "value": 2600.0, "col": "#2b3f68", "icon": "horn"},
+	"sw_shank": {"name": "Stiltwalker joint", "size": 2, "stack": 2, "value": 2700.0, "col": "#ddd5b4", "icon": "horn"},
+	"sw_fang": {"name": "Stiltwalker fang", "size": 2, "stack": 2, "value": 2600.0, "col": "#c9bf98", "icon": "horn"},
+	"sw_antler": {"name": "Stiltwalker antler", "size": 2, "stack": 2, "value": 2200.0, "col": "#6b5038", "icon": "horn"},
+	"sw_mask": {"name": "Stiltwalker mask piece", "size": 2, "stack": 2, "value": 2900.0, "col": "#efe7c8", "icon": "gem"},
+	"sw_amber": {"name": "Living amber", "size": 1, "stack": 2, "value": 1700.0, "col": "#f0a21e", "icon": "drop"},
 	"sr_spark": {"name": "Storm gland", "size": 1, "stack": 2, "value": 1900.0, "col": "#36bdea", "icon": "drop"},
 	"trophy": {"name": "Alpha trophy", "size": 2, "stack": 1, "value": 1500.0, "col": "#ffb347", "icon": "horn"},
 }

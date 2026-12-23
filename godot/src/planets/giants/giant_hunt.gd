@@ -19,14 +19,16 @@ extends RefCounted
 ## A contract from Hedda Averill (careers/big_hunts.gd) has her at the camp,
 ## who can make up better bait (the contract's `mix`). One met in the wild has
 ## none of that (terms.stray, wild_giant.gd): it is asleep to you until shot.
-## Four kinds of place (KINDS den): sand with tables of bare rock in it (the
+## Five kinds of place (KINDS den): sand with tables of bare rock in it (the
 ## worm); "plain": grass, trees that get knocked flat, standing rocks you can't
 ## walk through and that a charge breaks; "ice": a frozen lake (ice_lake.gd)
 ## with old thick floes in it, whose holes never close; "rock": bare iron rock
-## under a thunderstorm, with storm spires that lightning charges.
+## under a thunderstorm, with storm spires that lightning charges; "wood": a
+## clearing among great dead trees, which stop its jaws, and which it fells.
 
 const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd"),
-	"kraken": preload("res://src/planets/giants/kraken.gd"), "ray": preload("res://src/planets/giants/storm_ray.gd")}
+	"kraken": preload("res://src/planets/giants/kraken.gd"), "ray": preload("res://src/planets/giants/storm_ray.gd"),
+	"stilt": preload("res://src/planets/giants/stiltwalker.gd")}
 const IceLake := preload("res://src/planets/giants/ice_lake.gd")
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const Wild := preload("res://src/planets/giants/wild_giant.gd")
@@ -71,6 +73,7 @@ var bait_at := Vector2.ZERO
 var plain := false
 var icy := false
 var rocky := false
+var woody := false
 var down := 0.0                  # s left lying there
 var lake = null                  # the frozen lake (ice_lake.gd), where there is one
 var floor_z := 0.0               # the sand is one wide level floor
@@ -97,6 +100,7 @@ func _init(scene, at: Node):
 	plain = str(info.get("den", "")) == "plain"
 	icy = str(info.get("den", "")) == "ice"
 	rocky = str(info.get("den", "")) == "rock"
+	woody = str(info.get("den", "")) == "wood"
 	_lay()
 	if wild(sc.contract):
 		signs.clear()
@@ -109,7 +113,7 @@ func _init(scene, at: Node):
 		lake = IceLake.new(self, at)
 	floor_z = sc.site_lift(lair)
 	if not icy:
-		bed = SandBed.new(self, at, sc.look, sc.map.land.get("pal", {}) if not rocky else ASH, plain or rocky)
+		bed = SandBed.new(self, at, sc.look, sc.map.land.get("pal", {}) if not rocky else ASH, plain or rocky or woody)
 	beast = _make_beast()
 	if wild(sc.contract):
 		loose = Wild.new(self)
@@ -148,6 +152,8 @@ func _lay():
 		_lay_plain()
 	if rocky:
 		_lay_rock()
+	if woody:
+		_lay_wood()
 
 ## Storm spires, and the broken rim of the mountain behind them.
 func _lay_rock():
@@ -161,6 +167,34 @@ func _lay_rock():
 		wall.append([q, rng.randi() % 2, rng.randf_range(1.1, 1.8)])
 		sc.solids.append(Rect2(q - Vector2(46, 30), Vector2(92, 46)))
 		x += rng.randf_range(58.0, 118.0)
+
+## The great dead trees, and the living wood round the clearing.
+func _lay_wood():
+	for s in slabs:
+		s.box = Rect2((s.p as Vector2) - Vector2(26, 15), Vector2(52, 30))
+		sc.solids.append(s.box)
+	var x := field.position.x + field.size.x * 0.02
+	while x < field.position.x + field.size.x * 0.98:
+		var q := Vector2(x, field.position.y - 14.0 + rng.randf_range(-16.0, 6.0))
+		wall.append([q, rng.randi() % 2, rng.randf_range(1.0, 1.35)])
+		sc.solids.append(Rect2(q - Vector2(26, 20), Vector2(52, 34)))
+		x += rng.randf_range(96.0, 190.0)
+	var clear := func(q: Vector2, r: float) -> bool:
+		for l in [signs, baits, slabs]:
+			for y in l:
+				if (y.p as Vector2).distance_to(q) < r:
+					return false
+		return q.distance_to(camp) > 150.0 and q.distance_to(lair) > 190.0 and not (absf(q.x - camp.x) < 90.0 and q.y > field.end.y - 130.0)
+	for i in range(140):
+		if trees.size() >= 26:
+			break
+		var edge := i % 4                              # thick at the back and the sides, a few in the open
+		var q := _at(rng.randf_range(0.02, 0.98), rng.randf_range(0.02, 0.12)) if edge < 2 else _at(rng.randf_range(0.01, 0.12) if rng.randf() < 0.5 else rng.randf_range(0.88, 0.99), rng.randf_range(0.1, 0.9)) if edge == 2 else _at(rng.randf_range(0.1, 0.9), rng.randf_range(0.2, 0.9))
+		if not clear.call(q, 86.0) or trees.any(func(y): return (y.p as Vector2).distance_to(q) < 74.0):
+			continue
+		var box := Rect2(q - Vector2(6, 4), Vector2(12, 8))
+		trees.append({"p": q, "a": rng.randf_range(-3.0, 3.0), "k": rng.randf_range(0.95, 1.35), "fell": -1.0, "dir": Vector2.RIGHT, "box": box, "v": rng.randi()})
+		sc.solids.append(box)
 
 ## Standing rocks, and trees round the edges of the open ground.
 func _lay_plain():
@@ -189,6 +223,11 @@ func _lay_plain():
 func wood() -> String:
 	var list: Array = sc.map.land.get("trees", [])
 	return str(list[0][0]) if not list.is_empty() else "vx_ter_tree_0"
+
+## One of the country's trees, by number.
+func wood_of(i: int) -> String:
+	var list: Array = sc.map.land.get("trees", [])
+	return str(list[i % list.size()][0]) if not list.is_empty() else "vx_ter_tree_0"
 
 func read(key: String) -> bool:
 	return (terms.get("read", []) as Array).has(key)
@@ -221,7 +260,7 @@ func rock(p: Vector2, grow := 0.0) -> Dictionary:
 
 ## The standing rock at p, if one still stands there.
 func crag(p: Vector2, grow := 0.0) -> Dictionary:
-	if plain or rocky:
+	if plain or rocky or woody:
 		for s in slabs:
 			if int(s.state) < 2 and (s.box as Rect2).grow(grow).has_point(p):
 				return s
@@ -239,6 +278,13 @@ func hit_crag(s: Dictionary, dir: Vector2):
 			s.charged = 0.0
 
 func stones_fly(p: Vector2, n: int, push := Vector2.ZERO):
+	if woody:                                         # splinters, here
+		for i in range(n):
+			var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) + push * rng.randf()
+			sc.acts.bit("", p + v * 0.1, ground(p) + rng.randf_range(10.0, 80.0), v, rng.randf_range(60.0, 200.0), rng.randf_range(0.9, 1.5), rng.randf_range(0.8, 1.7), "vx_gb_stilt_chip_%d" % (i % 3))
+		for i in range(3):
+			dust(p + Vector2.from_angle(rng.randf() * TAU) * 40.0, 10.0, rng.randf_range(1.0, 1.6), 16.0)
+		return
 	for i in range(n):
 		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) + push * rng.randf()
 		sc.acts.bit("", p + v * 0.15, ground(p) + rng.randf_range(10.0, 60.0), v, rng.randf_range(60.0, 200.0), rng.randf_range(0.9, 1.5), rng.randf_range(0.22, 0.5) if i % 2 else rng.randf_range(0.8, 1.6), ("vx_gb_ray_shard_%d" % (i % 4) if rocky else "vx_gb_hill_boulder_1") if i % 2 else "vx_act_chip")
@@ -255,7 +301,7 @@ func rockfall(at: Vector2):
 
 ## Grass goes flat where it treads.
 func trample(p: Vector2, r: float):
-	if plain:
+	if plain or woody:
 		sc.flora.flatten(p, r)
 
 ## Trees in its way go down in front of it.
@@ -280,11 +326,11 @@ func burst_turf(p: Vector2, n: int, force := 1.0):
 ## How far the ground at p stands over the site's own: up on rock or a heap
 ## of sand, down in the pit.
 func rise(p: Vector2) -> float:
-	return _firm(p) + (bed.height(p) if bed != null else 0.0)
+	return _firm(p) + (bed.height(p) if bed != null else 0.0) + (beast.carry(p) if beast != null and beast.has_method("carry") else 0.0)
 
 func _firm(p: Vector2) -> float:
 	var z := 0.0
-	for s in ([] if plain or rocky else slabs):
+	for s in ([] if plain or rocky or woody else slabs):
 		if int(s.state) < 2:
 			var q: float = ((p - s.p) / SLAB).length()
 			if q < 1.0:
@@ -413,7 +459,7 @@ func step(dt: float):
 
 ## How far back the camera stands, 0..1.
 func _wide() -> float:
-	return 1.0 if awake() or (phase == "dead" and t < 6.0) else 0.0
+	return 1.0 if awake() or (phase == "dead" and t < 6.0) else (beast.wide() if beast.has_method("wide") else 0.0)
 
 func _beast(dt: float, off: bool):
 	if bed != null:
@@ -772,7 +818,7 @@ func focus(home: Vector2) -> Vector2:
 	var b: Vector2 = beast.look_at()
 	var fall: bool = phase == "dead" or beast.frac() <= 0.0          # its end is worth looking away for
 	var up: float = beast.rising() if beast.has_method("rising") else 0.0
-	var d: Vector2 = (b - home).limit_length(420.0 if fall else float(info.get("pan", 330.0 + 90.0 * up if plain else 260.0)))
+	var d: Vector2 = (b - home).limit_length(420.0 if fall else float(info.get("pan", 330.0 + 90.0 * up if plain or woody else 260.0)))
 	return home + d * (0.85 if fall else (0.55 if not rocky else 0.66) + 0.14 * up) * smoothstep(0.0, 1.0, cam_k)
 
 # ----------------------------------------------------------------- drawing
@@ -782,7 +828,9 @@ func draw(v):
 		_draw_plain(v)
 	if rocky:
 		_draw_rock(v)
-	for s in ([] if plain or rocky else slabs):
+	if woody:
+		_draw_wood(v)
+	for s in ([] if plain or rocky or woody else slabs):
 		if sc.visible_at(s.p, 180.0):
 			var j: float = float(s.shake)
 			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.0 * j
@@ -804,13 +852,13 @@ func draw(v):
 				else:
 					v.add_light(b.p, gz + 8.0, 70.0, Color(1.0, 0.6, 0.25), 0.55 + 0.25 * sin(sc.t * 3.0))
 					v.put("vx_act_stake" if v.has_sprite("vx_act_stake") else "vx_gb_worm_spine_1", b.p, 0.0, 1.6, Color(0, 0, 0, 1), gz, b.p.y)
-	if (plain or icy or rocky) and phase != "bait":
+	if (plain or icy or rocky or woody) and phase != "bait":
 		for b in baits:
 			if b.get("set", false) and beast.ate() and sc.visible_at(b.p, 60.0) and not (icy and lake.hole(b.p + Vector2(0, 58))):
 				if icy:
 					v.put("vx_gb_krak_winch_x", b.p + Vector2(0, 58), 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p + Vector2(0, 58)), b.p.y + 20.0)
 				else:
-					v.put("vx_gb_ray_rod_x" if rocky else "vx_gb_hill_post_x", b.p, 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p), b.p.y - 20.0)
+					v.put("vx_gb_ray_rod_x" if rocky else "vx_gb_stilt_knock_x" if woody else "vx_gb_hill_post_x", b.p, 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p), b.p.y - 20.0)
 	if host != Vector2.INF:
 		_draw_host(v)
 	if loose == null and sc.visible_at(camp, 120.0):
@@ -853,6 +901,17 @@ func _draw_rock(v):
 		if sc.visible_at(q[0], 200.0):
 			v.put("vx_gb_ray_spire_%d%s" % [int(q[1]), "_c" if float(q[2]) < 1.4 else ""], q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 3.0, q[0].y + 12.0)
 
+func _draw_wood(v):
+	for s in slabs:
+		if int(s.state) < 3 and sc.visible_at(s.p, 170.0):
+			var j: float = float(s.shake)
+			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.5 * j
+			v.put("vx_gb_stilt_tree_%d%s" % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 1.0, s.p.y + (-20.0 if int(s.state) >= 2 else 4.0))
+	for q in wall:
+		if sc.visible_at(q[0], 200.0):
+			v.put("vx_gb_stilt_tree_%d" % int(q[1]), q[0], float(q[2]) * 7.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 2.0, q[0].y)
+	_draw_trees(v)
+
 func _draw_plain(v):
 	for s in slabs:
 		if sc.visible_at(s.p, 150.0):
@@ -866,9 +925,12 @@ func _draw_plain(v):
 	for x in falls:
 		if sc.visible_at(x.p, 60.0):
 			v.put("vx_gb_hill_boulder_1", x.p, float(x.a), float(x.k), Color(0, 0, 0, 1), sc.site_lift(x.p) - 4.0, x.p.y)
-	var nm := wood()
+	_draw_trees(v)
+
+func _draw_trees(v):
 	for x in trees:
 		if sc.visible_at(x.p, 130.0):
+			var nm := wood_of(int(x.v)) if x.has("v") else wood()
 			var z: float = sc.site_lift(x.p)
 			if float(x.fell) < 0.0:
 				v.put(nm, x.p, float(x.a), float(x.k), Color(0, 0, 0, 1), z, x.p.y)
@@ -895,6 +957,10 @@ func _sign(v, s: Dictionary, gz: float):
 				v.put("vx_gb_hill_print", s.p + o, 0.12, 1.0, Color(0, 0, hot, 1), gz - 1.0, s.p.y - 60.0)
 				if i % 4 == 2:                             # the foot it drags
 					v.put("vx_gb_hill_scar", s.p + o + Vector2(-34, -2), 0.12, 0.6, Color(0, 0, hot, 1), gz - 1.0, s.p.y - 60.0)
+		"holes":                                         # two rows of them, and one leg that drags
+			for i in range(9):
+				var o := Vector2(-168 + i * 42, (34.0 if i % 2 else -34.0) + 6.0 * sin(i * 1.7))
+				v.put("vx_gb_stilt_hole", s.p + o, i * 1.3, 0.92, Color(0, 0, hot, 1), gz - 1.0, s.p.y - 70.0)
 		"gored":
 			v.put("vx_gb_hill_crag_1_c", s.p + Vector2(0, -26), 0.0, 0.8, Color(0, 0, hot, 1), gz - 2.0, s.p.y - 20.0)
 			v.put("vx_gb_hill_scar", s.p + Vector2(-26, 22), 0.5, 1.0, Color(0, 0, hot, 1), gz - 1.0, s.p.y - 10.0)
@@ -915,6 +981,11 @@ func shade():
 			sc._shadow(s.p + Vector2(8, 6), 74.0 if int(s.state) < 2 else 60.0, 0.75)
 		for x in trees:
 			sc._shadow(x.p, 34.0, 0.55)
+	if woody:
+		for s in slabs:
+			sc._shadow(s.p + Vector2(12, 6), 62.0 if int(s.state) < 2 else 44.0, 0.8)
+		for x in trees:
+			sc._shadow(x.p + Vector2(8, 4), 44.0, 0.6)
 	if rocky:
 		for s in slabs:
 			sc._shadow(s.p + Vector2(10, 4), 98.0 if int(s.state) < 2 else 78.0, 0.8)

@@ -12,7 +12,11 @@ extends SceneTree
 ## run, last, snap, slap, spit, death, dead. For the Storm ray put ray: in
 ## front: ray:signs, sign1, sign2, bait, camp, map, lurk, wake, pass, clap,
 ## clap_late, lash, bolts, skim, wall (into a spire), feed, overload, spent,
-## orbs, cage, cross, break, run, spin, nova, cut, death, dead. Frames count from the start of the move; you can't be
+## orbs, cage, cross, break, run, spin, nova, cut, death, dead. For the Stiltwalker put
+## stilt: in front: stilt:signs, sign1, sign2, bait, camp, map, sleep, wake,
+## spear, late, pin, flurry, march, sweep, scythe, drop, grab, held, caught,
+## cage, fell, stuck, spent, leg, crash, break, run, lunge, snap, roots, death,
+## dead. Frames count from the start of the move; you can't be
 ## put down. full: a picture a frame (out_<frame>.png) at full size with the
 ## screen display instead of one sheet; out.jpg with a range of frames gives
 ## numbered pictures ready for ffmpeg.
@@ -78,7 +82,7 @@ func board():
 	m.seed = 7
 	if what in ["dead"]:
 		m.hunt.done = true
-		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"]}[kind]
+		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"], "stilt": ["antlers", "l1", "l4", "l2"]}[kind]
 	g.ground.st().active = m
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})
@@ -334,6 +338,105 @@ func _setup_ray(h):
 			w._to(what)
 	room.player.p = spot
 
+func _setup_stilt(h):
+	h.terms.read = ["holes", "wreck", "rub"] if not what.begins_with("sign") else []
+	var c: Vector2 = h.field.get_center()
+	match what:
+		"map":
+			room.zoom = 0.42
+			spot = c
+			return
+		"signs", "sign1", "sign2":
+			spot = h.signs[{"signs": 0, "sign1": 1, "sign2": 2}[what]].p + Vector2(20, 90)
+			return
+		"bait":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(20, 54)
+			return
+		"camp":
+			spot = h.camp + Vector2(40, 30)
+			return
+		"sleep":
+			spot = w.p + Vector2(-40, 190)
+			return
+		"dead":
+			spot = w.loot_at().p
+			return
+		"wake":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(-60, 150)
+			h._baited(h.baits[0])
+			return
+	h.phase = "fight"
+	h.cam_k = 1.0
+	w.bitten = true
+	w.crown = 0.0
+	w.tuck = 0.0
+	w.shut = false
+	spot = c + Vector2(90, 110)
+	w.p = spot + Vector2(-110, -150)
+	w.yaw = 0.9
+	for k in w.q:
+		w.q[k] = [w.REST[k], 0.0]
+	for i in range(6):
+		w.feet[i].at = w._on_ground(w._home(i))
+		w.feet[i].b = w.feet[i].at
+	room.player.p = spot
+	match what:
+		"stuck":
+			w.brain.told["near"] = true
+			w._to("spear")
+			w.brain.ending = "stuck"
+			w.brain.seq = []
+			w.brain.si = 0
+		"spent", "drained":
+			w._open_up(what)
+		"leg":
+			w._open_up("spent")
+		"crash":
+			w.legs[1] = 0.0
+			w.legs[4] = 0.0
+			w._settle()
+			w._snap_leg(2)
+		"held":
+			w._settle()
+			w.grab_at = spot
+			w._seize()
+		"caught", "grab":
+			if what == "caught":
+				spot = h.slabs[1].p + Vector2(4, 34)
+				w.p = spot + Vector2(150, -150)
+				room.player.p = spot
+			w._to("grab")
+		"fell":
+			w.changed = true
+			spot = h.slabs[1].p + Vector2(170, 90)
+			w.p = h.slabs[1].p + Vector2(60, -210)
+			room.player.p = spot
+			w._to("fell")
+		"break":
+			w.hp = w.top * 0.6
+			w._to("break")
+		"run":
+			w.changed = true
+			w.hp = w.top * 0.25
+			w._run()
+		"lunge", "snap", "roots", "death", "reap":
+			w.changed = true
+			w.hp = w.top * 0.2
+			h.phase = "last"
+			w.p = h.lair
+			spot = h.lair + Vector2(190, 150)
+			room.player.p = spot
+			w.q.z[0] = 46.0
+			w._to("scythe" if what == "reap" else what)
+			if what == "death":
+				w._die()
+		_:
+			w.changed = what in ["scythe", "flurry", "cage"]
+			w._to(what)
+	room.player.p = spot
+
 func _setup_kraken(h):
 	h.terms.read = ["rig", "carcass", "dome"] if not what.begins_with("sign") else []
 	var c: Vector2 = h.field.get_center()
@@ -445,8 +548,10 @@ func _process(dt: float) -> bool:
 		OS.kill(OS.get_process_id())       # it never got going: see the log
 		return true
 	game.controls.device = "pad"
-	if kind != "worm" or w.swallow.is_empty():
+	if not (kind == "worm" and not w.swallow.is_empty() or kind == "stilt" and w.holds()):
 		room.player.p = spot
+	if kind == "stilt" and what == "leg" and f == 40:
+		w._snap_leg(0)
 	room.aim = (w.look_at() - spot).normalized() if w.look_at() != spot else Vector2.UP
 	room.player.face = room.aim.angle()
 	if kind == "hill" and what == "gulp" and f == 160:

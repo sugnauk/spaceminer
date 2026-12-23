@@ -1,6 +1,6 @@
 extends RefCounted
-## The card of a big hunt (src/careers/big_hunts.gd): who sends you, the four
-## kinds of giant as tiles (a question mark until you have met one, then your
+## The card of a big hunt (src/careers/big_hunts.gd): who sends you, the
+## kinds of giant as tiles, three to a row (a question mark until you have met one, then your
 ## best kill), what you have learned if you know what this one is, and what
 ## bait you can bring. Used by the Contracts app (app_contracts.gd) and the
 ## station boards (contract_board.gd), beside run_card.gd.
@@ -32,11 +32,13 @@ static func build(g, m: Dictionary, w: float) -> VBoxContainer:
 	h.add_child(hv)
 	v.add_child(h)
 	v.add_child(Kit.text(ui, "label", "Your hunts", Style.ACCENT))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
+	var row := GridContainer.new()
+	row.columns = 3
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
 	v.add_child(row)
 	var ks: Array = Giants.KINDS.keys()
-	var tw := floorf((w - 6.0 * (ks.size() - 1)) / ks.size())
+	var tw := floorf((w - 6.0 * (row.columns - 1)) / row.columns)
 	for k in ks:
 		row.add_child(_tile(g, str(k), str(k) == kind and g.bhunts.knows(kind), tw))
 	if g.bhunts.knows(kind):

@@ -657,6 +657,38 @@ BOOKS = {
     # a wall. art/adverts.gd paints with their numbers.
     "ads": _ad_book("ad_", 0.62),
     "prints": _ad_book("pr_", 0.0),
+    # the Stiltwalker (giant_stilt.py): old bark, bone where it bends, moss on
+    # its back, and amber for its light. Its own greens in every country
+    "stilt": [
+        ("sw_bark", "#4b3828", 0, 0),
+        ("sw_bark2", "#3a2a1f", 0, 0),
+        ("sw_bark3", "#5e4732", 0, 0),
+        ("sw_rim", "#211711", 0, 0),
+        ("sw_ridge", "#7b6046", 0, 0),
+        ("sw_bone", "#cfc49c", 0.05, 0),
+        ("sw_bone2", "#a69871", 0.02, 0),
+        ("sw_bone3", "#75684a", 0, 0),
+        ("sw_moss", "#3f7a33", 0, 0),
+        ("sw_moss2", "#2b5b2b", 0, 0),
+        ("sw_moss3", "#6ba23e", 0, 0),
+        ("sw_leaf", "#357f36", 0, 0),
+        ("sw_leaf2", "#225f30", 0, 0),
+        ("sw_leaf3", "#5fab3c", 0, 0),
+        ("sw_leaf4", "#174525", 0, 0),
+        ("sw_glow", "#ffe27a", 1.0, 0),        # its light: eyes, joints, blood
+        ("sw_glow2", "#f0a21e", 0.75, 0),
+        ("sw_glow3", "#9a5a14", 0.35, 0),
+        ("sw_pupil", "#170d06", 0, 0.2),
+        ("sw_gum", "#96303a", 0.05, 0),
+        ("sw_gum2", "#541a24", 0, 0),
+        ("sw_wood", "#d0a766", 0.03, 0),       # inside: fresh split timber
+        ("sw_wood2", "#9a7241", 0, 0),
+        ("sw_soil", "#4a3524", 0, 0),
+        ("sw_soil2", "#33241a", 0, 0),
+        ("sw_fungus", "#d99a56", 0.05, 0),
+        ("sw_rope", "#b59a66", 0, 0),
+        ("sw_deep", "#120c08", 0, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

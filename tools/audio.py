@@ -2492,6 +2492,153 @@ def ray_sfx():
     write_wav("ray_crash", norm(hills(np.tanh(x), 0.24, 0.3, 3), 0.98))
 
 
+def stilt_sfx():
+    """The Stiltwalker (planets/giants/stiltwalker.gd). It is made of wood, and
+    sounds it: long creaks, hollow knocks, trunks that split. Its voice is low
+    air through a hollow tree, two reeds that don't agree. Own random stream."""
+    r = np.random.default_rng(9317)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def put(x, at, y, k=1.0):
+        a = int(SR * at)
+        e = min(len(x), a + len(y))
+        x[a:e] += y[:e - a] * k
+
+    def bend(n, *pts):
+        return np.interp(np.linspace(0, 1, n), [p[0] for p in pts], [p[1] for p in pts])
+
+    def wood(x, d=0.09, k=0.32, times=4):
+        """The trees give it back, soft and at once."""
+        m = int(SR * d)
+        out = np.concatenate([x, np.zeros(m * times)])
+        y = x
+        for i in range(times):
+            y = lp_fast(y, 2200 / (i + 1)) * k * 1.5
+            out[m * (i + 1):m * (i + 1) + len(y)] += y
+        return out
+
+    def knock(f=190.0, d=0.22, k=1.0):
+        """A hollow log, hit."""
+        n = int(SR * d)
+        x = sum(np.sin(2 * np.pi * f * m * np.arange(n) / SR) * a * env(n, 0.0006, t) for m, a, t in ((1, 1.0, 0.055), (2.41, 0.5, 0.030), (4.3, 0.28, 0.015)))
+        return (x + band(nz(n), 700, 3400) * env(n, 0.0004, 0.006) * 0.8) * k
+
+    def creak(d, f0, f1, slip=0.4):
+        """Wood under load: it holds and slips, faster as the load climbs."""
+        n = int(SR * d)
+        f = np.linspace(f0, f1, n) * (1 + slip * 0.25 * np.interp(np.arange(n), np.linspace(0, n, 14), r.uniform(-1, 1, 14)))
+        ph = np.cumsum(f) / SR
+        tick = np.diff(np.floor(ph), prepend=0.0) * r.uniform(0.4, 1.0, n)
+        x = np.zeros(n)
+        for q, a, t in ((310, 1.0, 0.012), (735, 0.7, 0.007), (1490, 0.4, 0.004), (2600, 0.2, 0.002)):
+            m = int(SR * 0.05)
+            ring = np.sin(2 * np.pi * q * np.arange(m) / SR) * np.exp(-np.arange(m) / (SR * t))
+            x += np.convolve(tick, ring)[:n] * a
+        return x
+
+    def split(d, rate, k=1.0):
+        n = int(SR * d)
+        x = np.zeros(n)
+        for _ in range(int(rate * d)):
+            m = int(SR * r.uniform(0.006, 0.03))
+            put(x, d * r.uniform(0, 1) ** 1.6, band(nz(m), 500, r.uniform(1800, 5200)) * env(m, 0.0003, 0.006), r.uniform(0.2, 1.0) * k)
+        return x
+
+    def leaves(d):
+        n = int(SR * d)
+        k = np.interp(np.arange(n), np.linspace(0, n, 40), r.uniform(0.1, 1, 40))
+        return highpass(nz(n), 2600) * k
+
+    def voice(f, d, air=0.5, lp=1500.0):
+        n = int(SR * d)
+        f = np.asarray(f) * (1 + 0.02 * np.interp(np.arange(n), np.linspace(0, n, 24), r.uniform(-1, 1, 24)))
+        a = 2 * np.pi * np.cumsum(f) / SR
+        x = np.tanh(2.2 * np.sin(a)) + np.tanh(2.2 * np.sin(a * 1.045 + 1)) * 0.8 + np.sin(a * 0.5) * 0.7
+        return lp_fast(x * 0.5 + band(nz(n), 220, 1300) * air, lp, 2)
+
+    def thump(d, f0, f1, t):
+        n = int(SR * d)
+        return sine(np.linspace(f0, f1, n), d)[:n] * env(n, 0.0015, t) * 1.6 + lp_fast(nz(n), 420) * env(n, 0.002, t * 0.6) * 1.8
+
+    write_wav("sw_creak", norm(creak(1.5, 15, 46) * env(int(SR * 1.5), 0.15, 2.0, r=0.4), 0.7))
+    n = int(SR * 0.42)                                                     # a foot
+    x = thump(0.42, 82, 38, 0.09)
+    put(x, 0.0, knock(128, 0.2), 0.45)
+    write_wav("sw_step", norm(x, 0.8))
+    n = int(SR * 1.0)                                                      # a leg goes up
+    x = creak(1.0, 22, 90) * np.linspace(0.3, 1, n) + lp_fast(nz(n), 520) * np.linspace(0, 1, n) ** 2 * 1.1
+    write_wav("sw_raise", norm(x * env(n, 0.04, 9.0, r=0.06), 0.7))
+    n = int(SR * 0.27)                                                     # now: two knocks, the same before every blow
+    x = np.zeros(n)
+    put(x, 0.0, knock(520, 0.13))
+    put(x, 0.085, knock(780, 0.17), 1.1)
+    write_wav("sw_tell", norm(x, 0.75))
+    x = np.concatenate([thump(0.9, 150, 34, 0.13), np.zeros(int(SR * 0.3))])           # and in it goes
+    put(x, 0.0, knock(98, 0.4), 0.9)
+    put(x, 0.02, split(0.25, 60), 0.8)
+    put(x, 0.05, band(nz(int(SR * 0.8)), 260, 1500) * env(int(SR * 0.8), 0.01, 0.16), 0.5)
+    write_wav("sw_spear", norm(np.tanh(x), 0.96))
+    n = int(SR * 1.0)                                                      # a trunk's worth of leg along the ground
+    k = np.interp(np.linspace(0, 1, n), [0, 0.35, 0.6, 1], [0, 1, 0.8, 0])
+    x = (lp_fast(nz(n), 700) * 1.8 + band(nz(n), 700, 2600) * 0.5 + leaves(1.0) * 0.5) * k
+    write_wav("sw_sweep", norm(x, 0.9))
+    x = thump(1.7, 74, 20, 0.40) * 1.6                                     # all of it at once
+    put(x, 0.02, split(0.7, 46), 0.6)
+    put(x, 0.05, leaves(1.4) * env(int(SR * 1.4), 0.03, 0.5), 0.25)
+    write_wav("sw_drop", norm(wood(np.tanh(x)), 0.98))
+    n = int(SR * 0.5)                                                      # its jaws, tapping
+    x = np.zeros(n)
+    for i, at in enumerate((0.0, 0.07, 0.13, 0.26)):
+        put(x, at, knock(640 + 70 * (i % 2), 0.12), 1.0 - 0.14 * i)
+    write_wav("sw_click", norm(x, 0.7))
+    x = thump(0.6, 160, 60, 0.07)                                          # and shutting
+    put(x, 0.0, knock(300, 0.3), 1.6)
+    put(x, 0.012, knock(410, 0.3), 1.2)
+    write_wav("sw_grab", norm(np.tanh(x * 1.2), 0.94))
+    n = int(SR * 2.9)                                                      # the voice
+    x = voice(bend(n, (0, 52), (0.16, 96), (0.5, 84), (1, 40)), 2.9, 0.9, 1900) * env(n, 0.10, 2.4, r=0.9) * (0.75 + 0.25 * sine(11.0, 2.9)[:n])
+    put(x, 0.1, creak(2.2, 60, 18), 0.35)
+    write_wav("sw_roar", norm(wood(np.tanh(x * 1.7), 0.17, 0.36, 4), 0.96))
+    n = int(SR * 3.6)                                                      # a tree that stands up
+    x = creak(3.6, 9, 62) * np.linspace(0.4, 1, n) + leaves(3.6) * np.interp(np.linspace(0, 1, n), [0, 0.3, 0.7, 1], [0.1, 0.9, 0.7, 0]) * 0.6
+    x += voice(bend(n, (0, 34), (1, 58)), 3.6, 0.4, 700) * np.linspace(0, 1, n) ** 1.5 * 0.7
+    for i in range(6):
+        put(x, 0.5 + 0.42 * i + r.uniform(-0.05, 0.05), thump(0.5, 90, 40, 0.10), 0.8)
+    write_wav("sw_wake", norm(x * env(n, 0.05, 20.0, r=0.4), 0.92))
+    n = int(SR * 1.3)
+    x = voice(bend(n, (0, 190), (0.14, 150), (0.5, 116), (1, 58)), 1.3, 0.8, 2600) * env(n, 0.008, 0.6, r=0.3)
+    write_wav("sw_hurt", norm(np.tanh(x * 1.8), 0.92))
+    n = int(SR * 2.0)                                                      # worn out: air going out of it
+    x = voice(bend(n, (0, 88), (0.3, 70), (1, 36)), 2.0, 1.3, 900) * env(n, 0.08, 1.1) + creak(2.0, 34, 9) * 0.3
+    write_wav("sw_tired", norm(x, 0.75))
+    x = np.zeros(int(SR * 0.9))                                            # a great tree split
+    put(x, 0.0, thump(0.5, 130, 50, 0.08))
+    put(x, 0.0, split(0.7, 90), 1.4)
+    put(x, 0.0, knock(150, 0.4), 1.0)
+    write_wav("sw_crack", norm(np.tanh(x * 1.2), 0.94))
+    n = int(SR * 1.1)                                                      # one going over
+    x = creak(1.1, 70, 26) * env(n, 0.01, 0.6) + split(1.1, 40) * 0.8 + (leaves(1.1) * 0.5 + lp_fast(nz(n), 600) * 1.2) * np.linspace(0, 1, n) ** 2
+    write_wav("sw_fell", norm(x, 0.88))
+    n = int(SR * 1.7)                                                      # roots, a long way, under you
+    x = lp_fast(nz(n), 190) * 2.6 * np.linspace(0.3, 1, n) + creak(1.7, 24, 120) * 0.5 + split(1.7, 34) * 0.5 * np.linspace(0.1, 1, n)
+    write_wav("sw_roots", norm(x * env(n, 0.1, 20.0, r=0.1), 0.85))
+    x = np.zeros(int(SR * 1.5))                                            # a leg gone: it cracks, and then it lets go
+    put(x, 0.0, split(0.16, 120), 1.5)
+    put(x, 0.10, thump(0.7, 170, 40, 0.10), 1.3)
+    put(x, 0.10, split(0.9, 70), 1.2)
+    put(x, 0.10, knock(112, 0.5), 1.3)
+    write_wav("sw_snap", norm(wood(np.tanh(x * 1.2)), 0.97))
+    x = np.zeros(int(SR * 2.4))                                            # down, all of it
+    put(x, 0.0, thump(2.0, 66, 18, 0.52), 1.6)
+    put(x, 0.02, split(1.5, 60), 0.9)
+    for i in range(9):
+        put(x, r.uniform(0.15, 1.6), knock(r.uniform(110, 330), 0.3), r.uniform(0.2, 0.7))
+    put(x, 0.1, leaves(2.0) * env(int(SR * 2.0), 0.05, 0.8), 0.3)
+    write_wav("sw_crash", norm(wood(np.tanh(x)), 0.98))
+
+
 def krak_sfx():
     """The Ice kraken (planets/giants/kraken.gd). Lake ice sings when it splits:
     a crack is a chirp that falls from high to low, over and over, far off and
@@ -3041,6 +3188,10 @@ if __name__ == "__main__":
         hill_sfx()
         krak_sfx()
         ray_sfx()
+        stilt_sfx()
+        raise SystemExit
+    if "--stilt" in sys.argv:
+        stilt_sfx()
         raise SystemExit
     if "--ray" in sys.argv:
         ray_sfx()
@@ -3090,6 +3241,7 @@ if __name__ == "__main__":
     hill_sfx()
     krak_sfx()
     ray_sfx()
+    stilt_sfx()
     ult_sfx()
     entrance_sfx()
     wash_sfx()

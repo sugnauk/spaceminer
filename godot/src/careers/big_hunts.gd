@@ -46,6 +46,7 @@ const DONE := {
 	"worm": "I felt it go down from here. My tea went over. Well done, pilot.",
 	"hill": "So the hill's lying down for good. Mind where you take the shell off, there's a whole meadow on it.",
 	"kraken": "I haven't liked ice since I was nineteen. I think I might like it a little better tonight.",
+	"stilt": "Count the trees for me next time you're down there. I'd like to hear a number that stays the same.",
 	"ray": "The sky's gone quiet. Forty years I've been listening to that. Thank you.",
 }
 const GONE := "It's gone where neither of us will find it. It happens. It happened to me more than I tell people. There'll be another."
@@ -61,6 +62,7 @@ const KNOW := {
 	"worm": ["Bare rock, pilot. It can't come up through bare rock.", "It listens for your feet. Give it something to hear, then don't be there."],
 	"hill": ["Stand in front of something hard and let it come. Then don't be there.", "The knees. Everybody shoots the shell. Shoot the knees."],
 	"kraken": ["Every hole it makes stays a hole. Keep some floor for later.", "When an arm comes down and lies there, that's your turn."],
+	"stilt": ["When a leg goes in deep, it's stuck. Joint's right in front of you. Three legs and the head comes down to say hello.", "Everyone runs from it. Don't. Get under it, and keep your feet moving."],
 	"ray": ["It has to hang still to feed. That's when the veins light up, and that's when you shoot.", "Watch the shadow. The rest of it is only there to frighten you."],
 }
 
