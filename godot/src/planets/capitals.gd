@@ -122,14 +122,16 @@ func city_name(si: int) -> String:
 
 ## v0.55 outposts: every other planet that isn't a gas giant has a small
 ## outpost (surface_gen.gd "outpost" with shops: true): one pad for S and M
-## hulls, fuel, a terminal, an ore buyer and a trading post of four counters
-## (food, armour, guns, a few ship parts) with short shelves (OUTPOST_SHELF).
-## Each has a local workshop whose range of personal guns and ship weapons
+## hulls, fuel, a terminal, an ore buyer, two walk-in flagship stores (a gun
+## hall and a ship maker's yard, flagship.gd) and two small counters (food,
+## armour) with short shelves (OUTPOST_SHELF).
+## The gun hall has a local workshop whose range of personal guns and ship weapons
 ## is sold nowhere else (local_makes.gd), so the right outpost is worth a
 ## detour.
 const OUTPOST_FORMS := ["%s Outpost", "%s Depot", "Fort %s", "%s Waypoint", "%s Rest", "Camp %s"]
-const OUTPOST_SHOPS := ["noodles", "armour", "guns", "outfit"]
-const OUTPOST_SHELF := {"noodles": 3, "armour": 3, "guns": 3, "outfit": 2}
+const OUTPOST_SHOPS := ["noodles", "armour"]                 # still small counters
+const OUTPOST_SHELF := {"noodles": 3, "armour": 3}
+const OUTPOST_FLAGSHIPS := ["guns", "outfit", "yard"]      # walk-in stores with their whole range (flagship.gd)
 const LocalMakes := preload("res://src/planets/local_makes.gd")
 
 ## Capital cities and outposts, built from the galaxy (cached per seed / size).
@@ -186,8 +188,8 @@ func _outpost(si: int, wi: int) -> Dictionary:
 	return {"key": "outpost_" + pk, "name": nm, "body": pk, "planet": pk, "kind": "outpost", "shops": true,
 		"seed": sd, "pads": 1, "max_cls": "M", "law": "system", "biome": "lunar" if int(gr.biome) == 1 else "temperate",
 		"ground": str(gr.style), "ptype": str(p.type), "ore": int(res[0]) if not res.is_empty() else 0, "foe": "",
-		"faction": str(g.db.systems[si].get("faction", "")), "si": si, "workshop": LocalMakes.SHOP_FORMS[LocalMakes._h("outpost_" + pk, 3) % LocalMakes.SHOP_FORMS.size()] % base,
-		"desc": "A small outpost on %s: one pad, fuel, local jobs, an ore buyer and a trading post (food, armour, guns, a few ship parts) and a local workshop." % str(p.name)}
+		"faction": str(g.db.systems[si].get("faction", "")), "si": si, "maker": maker(si), "workshop": LocalMakes.SHOP_FORMS[LocalMakes._h("outpost_" + pk, 3) % LocalMakes.SHOP_FORMS.size()] % base,
+		"desc": "A small outpost on %s: one pad, fuel, local jobs, an ore buyer, a gun hall with a local workshop, a ship yard, and counters for food and armour." % str(p.name)}
 
 
 func city_site(si: int) -> Dictionary:

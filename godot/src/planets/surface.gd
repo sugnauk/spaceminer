@@ -107,6 +107,8 @@ var giant = null                  # a giant beast's hunt (giants/giant_hunt.gd)
 var fauna = null                  # ... and lives here (wildlife.gd)
 var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
+const Flagship := preload("res://src/planets/flagship.gd")
+var store = null                  # the walk-in flagship stores of an outpost (flagship.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
@@ -173,6 +175,9 @@ func setup(game, o := {}):
 		depth = CityDepth.new(self)
 	else:
 		depth = WildDepth.new(self)
+	if map.has("stores"):
+		store = Flagship.new(self)
+		world.add_child(store.floors)
 	if depth != null:
 		world.add_child(depth.node)
 	var low := Node2D.new()          # sunk into the ground: a giant beast's pit
@@ -214,8 +219,10 @@ func setup(game, o := {}):
 		giant = GiantHunt.new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
+	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
+	if store != null:
+		store.setup()
 	if depth != null:
-		vox.view_tan = tan(deg_to_rad(VIEW_DEG))
 		depth.build()
 	if StreetJobs.wants(self):
 		street = StreetJobs.new(self)
@@ -925,7 +932,11 @@ func _stands():
 	var per := {}
 	for sd in map.shop_stands:
 		var zone := str(sd.zone)
-		if not per.has(zone):
+		if sd.has("pick"):          # a flagship store's: its whole range, by kind
+			zone += "/" + str(sd.pick)
+			if not per.has(zone):
+				per[zone] = _picked(str(sd.zone), str(sd.pick))
+		elif not per.has(zone):
 			var lst: Array = stand_items.stock(zone).filter(func(it): return not STAND_SKIP.has(str(it.kind)))
 			if not outpost:
 				lst = Showroom.floor_items(zone, lst)
@@ -933,6 +944,7 @@ func _stands():
 				lst = lst.slice(0, int(preload("res://src/planets/capitals.gd").OUTPOST_SHELF.get(zone, 3)))
 			per[zone] = lst
 		var items_z: Array = per[zone]
+		zone = str(sd.zone)
 		if int(sd.n) >= items_z.size():
 			continue
 		var p: Vector2 = sd.p
@@ -943,14 +955,28 @@ func _stands():
 			solids.append(solid)
 		stands.append({"p": p, "zone": zone, "zi": ShopItems.zone_index(zone), "item": items_z[int(sd.n)], "info": {}, "t": -1.0, "solid": solid,
 			"base": base, "livery": Gen.sector_slot(int(ShopItems.ZONES[ShopItems.zone_index(zone)].sector))})
+		if str(items_z[int(sd.n)].kind) == "localship":
+			stands[-1]["model"] = "vx_sh_sgun_" + ["laser", "cannon", "rail", "scatter"][int(items_z[int(sd.n)].key) % 4]
 		if base == "turntable":
 			# each paint scheme in its own colours (as in exchange.gd)
 			var pd: Dictionary = Refit.paint_def(str(items_z[int(sd.n)].key))
 			stands[-1].slot = PAINT_SLOTS[int(sd.n)]
 			vox.set_tint(PAINT_SLOTS[int(sd.n)], Color(str(pd.col)), Refit.accent_of(pd))
 
+## What a flagship store lays out on its stands (map "pick"): the guns, the
+## magazines, the local makes or the medium ships.
+func _picked(zone: String, pick: String) -> Array:
+	match pick:
+		"local":
+			return g.sites.capitals.makes.range_of(str(site.key))
+		"hull":
+			return Flagship.range_of(g, g.sites.capitals.maker(int(site.si)), "M").map(func(i): return {"kind": "hull", "key": i})
+		"":
+			return stand_items.stock(zone).filter(func(it): return not STAND_SKIP.has(str(it.kind)))
+	return stand_items.stock(zone).filter(func(it): return str(it.kind) == pick)
+
 func stand_info(st: Dictionary) -> Dictionary:
-	st.info = stand_items.info(st.item)
+	st.info = g.sites.capitals.makes.info(st.item) if CityShop.local(st.item) else stand_items.info(st.item)
 	return st.info
 
 ## Buy what's on a stand, through the station shop code.
@@ -966,7 +992,9 @@ func use_stand(st: Dictionary):
 		g.notify(str(inf.lock) if str(inf.lock) != "" else "Not enough credits", Color("#ff8a4a"))
 		g.audio.play("tick", Vector2.ZERO)
 		return
-	if stand_items.buy(st.item):
+	if g.sites.capitals.makes.buy(st.item) if CityShop.local(st.item) else stand_items.buy(st.item):
+		if str(st.item.kind) == "hull":
+			_replace_ship()
 		st.t = t
 		g.audio.play("purchase", Vector2.ZERO, -4.0)
 		g.notify("Bought: %s" % str(inf.name), Color("#8fe07a"))
@@ -1359,6 +1387,9 @@ func _process(dt: float):
 	water.step(dt)
 	terrain.update(ent.city_bake(self, view_rect) if ent != null else view_rect, world.scale, vt)
 	vox.queue_redraw()
+	if store != null:
+		store.floors.view_tan = vt
+		store.floors.queue_redraw()
 	shade.queue_redraw()
 	fx_node.queue_redraw()
 	shock_node.queue_redraw()
@@ -1889,7 +1920,7 @@ func use_kiosk(k: Dictionary):
 			_ride(str(k.get("to", "port")))
 			return
 		"sf_shop", "sf_showroom", "sf_workshop":
-			open_shop(str(k.get("zone", "")), str(k.kind) == "sf_workshop")
+			open_shop(str(k.get("zone", "")), str(k.kind) == "sf_workshop", "", int(k.get("hull", -1)))
 		"sf_hall":
 			# v0.77: the walkable Sales Hall is part of the capital city
 			leaving = g.sales_hall_enter_city(site_key_now(), int(ship_pad.n))
@@ -1972,7 +2003,7 @@ func _claim_changed():
 	g.scenes.switch("surface", o)
 
 ## A capital city's shop counter (city_shop.gd), over the scene.
-func open_shop(zone: String, workshop := false, section := ""):
+func open_shop(zone: String, workshop := false, section := "", hull := -1):
 	if modal != null:
 		modal.queue_free()
 	var m
@@ -1983,6 +2014,8 @@ func open_shop(zone: String, workshop := false, section := ""):
 		m = preload("res://src/stations/char_panels.gd").LawDesk.new(g, self)
 	else:
 		m = CityShop.new(g, self, zone, site, workshop)
+		if hull >= 0:
+			m.show_hull(hull)
 		m.on_bought = func(item):
 			if str(item.get("kind", "")) == "hull":
 				_replace_ship()
@@ -2108,6 +2141,8 @@ func draw_room(v):
 		_trains_draw(v)
 	if depth != null:
 		depth.draw(v)
+	if store != null:
+		store.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
 	if giant != null:
@@ -2246,6 +2281,8 @@ func _shadow(p: Vector2, r: float, a := 1.0):
 func draw_shade():
 	if depth != null:
 		depth.shade(shade)
+	if store != null:
+		store.shade(shade)
 	fauna.shade()
 	if giant != null:
 		giant.shade()

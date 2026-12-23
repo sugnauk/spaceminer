@@ -85,6 +85,8 @@ func enter():
 					key = str(one.key)
 					break
 			g.S.current = g.sites.planet_of(g.sites.site(key))
+		if not g.sites.site(key).is_empty() and what != "own":
+			g.S.current = g.sites.planet_of(g.sites.site(key))     # its own makers and gun house
 		g.sites.enter(key, 0, {"spot": "plot"} if what == "own" else {})
 		return
 	if mode == "hangar":
