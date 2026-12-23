@@ -200,6 +200,11 @@ static func title(game, z: int) -> Array:
 	var h: Dictionary = GunData.HOUSES[it.house()]
 	return [str(h.name), str(h.sub)]
 
+## These keys without what only other regions sell, this region's own first.
+func local_first(keys: Array, cat: Dictionary) -> Array:
+	var here := region()
+	return keys.filter(func(k): return str(cat[k].get("region", "")) == here) + keys.filter(func(k): return not cat[k].has("region"))
+
 ## The item refs a shop shows, at most 6 (one per display).
 func stock(zone: String) -> Array:
 	var out: Array = []
@@ -283,14 +288,15 @@ func stock(zone: String) -> Array:
 					out.append({"kind": "hair", "key": k})
 		"threads":
 			out.append({"kind": "wardrobe", "key": ""})
-			for k in p.TORSO if p != null else {}:
-				if k != "" and p.TORSO[k].get("clothes", false):
-					out.append({"kind": "torso", "key": k})
+			# this region's own clothes first, never another's
+			var tops: Array = p.TORSO.keys().filter(func(k): return k != "" and p.TORSO[k].get("clothes", false)) if p != null else []
+			for k in local_first(tops, p.TORSO if p != null else {}):
+				out.append({"kind": "torso", "key": k})
 			for k in p.TROUSERS if p != null else {}:
 				out.append({"kind": "legs", "key": k})
-			for k in p.HELMETS if p != null else {}:
-				if p.HELMETS[k].get("hat", false):
-					out.append({"kind": "helmet", "key": k})
+			var hats: Array = p.HELMETS.keys().filter(func(k): return p.HELMETS[k].get("hat", false)) if p != null else []
+			for k in local_first(hats, p.HELMETS if p != null else {}):
+				out.append({"kind": "helmet", "key": k})
 		"armour":
 			# the suit kiosk (every piece) and four whole sets on mannequins,
 			# each from another category, a different pick in each system
@@ -321,11 +327,11 @@ func stock(zone: String) -> Array:
 			for k in menu(zone, region()):
 				out.append({"kind": "food", "key": k})
 		"food2":
-			for k in g.boosts.STIMS:
+			for k in g.boosts.STIMS + [g.boosts.LOCAL[region()].stim]:
 				out.append({"kind": "boost", "key": k})
 		"rations":
 			out.append({"kind": "grenade", "key": "grenade"})
-			for k in g.boosts.SUPPLIES:
+			for k in g.boosts.SUPPLIES + [g.boosts.LOCAL[region()].nade]:
 				out.append({"kind": "boost", "key": k})
 		"contracts":
 			out.append({"kind": "missions", "key": "legal"})
@@ -373,6 +379,8 @@ func stock(zone: String) -> Array:
 	# sells (showroom.gd): three sidearms, three in the rack, three in cases
 	if zone == "guns":
 		cap = 9
+	elif zone in ["food2", "rations"]:
+		cap = maxi(cap, 5)                     # what this region alone sells has the fifth stand
 	out = out.filter(func(it): return sellable(it)).slice(0, cap)
 	for extra in cu.get("extras", []):
 		if str(extra.get("zone", "")) == zone and not out.has(extra.item) and sellable(extra.item):
@@ -685,6 +693,8 @@ func info(item: Dictionary) -> Dictionary:
 					else:
 						d.desc = "Armour: +%d health, %d%% less damage%s." % [int(it.hp), int(float(it.cut) * 100.0), (", slower on foot" if float(it.speed) < 1.0 else "")]
 					d.model = "vx_chr_torso_" + str(item.key)
+			if it.has("region"):
+				d.desc += " Only %s." % REGION_NAME[str(it.region)]
 			d.scale = -14.0
 			if d.owned:
 				var worn: bool = str(p.look()[slot2]) == str(item.key)
@@ -745,6 +755,8 @@ func info(item: Dictionary) -> Dictionary:
 			var bk := str(item.key)
 			d.name = str(g.boosts.ITEMS[bk].name) + (" stim" if str(g.boosts.ITEMS[bk].kind) == "stim" else "")
 			d.desc = g.boosts.card(bk)
+			if g.boosts.region_of(bk) != "":
+				d.desc += " Only %s." % REGION_NAME[g.boosts.region_of(bk)]
 			d.price = float(g.boosts.ITEMS[bk].price) * markup("boost")
 			if g.boosts.room(bk) <= 0:
 				d.lock = "Belt full"

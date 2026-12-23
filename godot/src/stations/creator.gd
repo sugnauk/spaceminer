@@ -214,6 +214,8 @@ func options(sc: String) -> Array:
 		if not own and (not sells(kind) or Bosses.earned(k) or bool(cat[k].get("rare", false)) or bool(cat[k].get("starter", false)) or (kind == "armour" and not cat[k].get("suit", false) and slot != "helmet")
 				or (kind == "armour" and slot == "torso" and Suits.LEGACY_TORSO.has(k))):
 			continue
+		if not own and cat[k].has("region") and str(cat[k].region) != shop().region():
+			continue          # another region's clothes
 		var nm := str(p.info(slot, k).name)
 		if k == "" and slot != "hair":
 			nm = "Take off"

@@ -811,10 +811,70 @@ def hat(k):
                 t = i / 7.0
                 put(m, rod([(3 - 9 * t, 6.6 + 0.6 * np.sin(t * 3), 40 + 5 * np.sin(t * 2.6)), (2 - 9 * t, 6.6, 39.6 + 5 * np.sin(t * 2.6))], 1.5 - 0.7 * t), "ivory" if i % 2 else "white")
             put(m, rb(2, 4, 5.6, 7.2, 38.4, 40.4, 0.6), "gold")
+    elif k == "flapcap":                                # Frontier: a lined cap with ear flaps
+        put(m, dome(0.1, 36.8, 42), SK)
+        put(m, dome(0.1, 36.8, 42) & (AY < 0.5), SH)
+        put(m, dome(0.7, 36.6) & (Z < 39.4) & (X > 2), "fabric_oat")                # the front turned up
+        put(m, dome(0.7, 36.6) & (Z < 39.4) & (X > 2) & (np.floor(X + 2 * Y + 3 * Z) % 3 == 0), "fabric_oat2")
+        put(m, rb(4.6, 10, -4.8, 4.8, 36.4, 37.4, 0.4), SH)
+        fl = rb(-4.6, 2.4, 5.2, 7.4, 30.4, 38.6, 0.9) | rb(-4.6, 2.4, -7.4, -5.2, 30.4, 38.6, 0.9) | rb(-7.4, -5, -6.4, 6.4, 32, 38.6, 0.9)
+        put(m, fl, SK)
+        put(m, fl & (Z < 32.2 + (X < -4.6) * 1.4), "fabric_oat")
+        put(m, H.both(-1.6, -0.6, 6.4, 7.6, 34, 35), "brass")
+        badge(m, 37.8)
+    elif k == "peaked":                                 # Concord: a pressed officer's cap
+        put(m, dome(0, 36.8, 40), "corv_navy")
+        put(m, (np.hypot(X / 7.8, Y / 8) < 1) & (Z > 39.6) & (Z < 42.4), "white")
+        put(m, (np.hypot(X / 7.8, Y / 8) < 1) & (np.hypot(X / 7.8, Y / 8) > 0.85) & (Z > 39.6) & (Z < 40.6), SK)
+        put(m, dome(0.3, 36.8) & (Z < 39.2), SK)
+        put(m, dome(0.4, 36.8) & (Z < 37.8), "gold")
+        put(m, (X > 4.6) & (np.hypot((X - 4.6) / 4.2, Y / 5.6) < 1) & (np.abs(Z - 37 + (X - 4.6) * 0.22) < 0.5), "umbra_black")
+        put(m, rb(5.8, 7.8, -1.4, 1.4, 38.2, 41.6, 0.5), "gold")
+        put(m, rb(7, 8.1, -0.6, 0.6, 39.3, 40.5, 0.2), "blue")
+    elif k == "wrap":                                   # Rustbanner: a clan scarf wound round, goggles pushed up
+        w = dome(0.2, 36.6, 42.2, 2.8) | (dome(0.2, 28.6, 42.2, 2.8) & (X < -1.5))
+        put(m, w, SK)
+        put(m, w & (np.floor((Z + AY * 0.5 + X * 0.25) / 1.3) % 3 == 0), SH)
+        roll = rb(-7, 7, -7, 7, 27, 30.8, 1.2) & ~rb(-5, 5.2, -5, 5, 26, 32, 1)
+        put(m, roll, SK)                                                            # and round the neck, under the chin
+        put(m, roll & (np.floor((X + Y) / 1.4) % 3 == 0), SH)
+        put(m, rb(-8.4, -6, 0.6, 3.6, 25, 33, 0.8), SK)
+        put(m, rb(-8.4, -6, 0.6, 3.6, 25, 26, 0.3), "ivory2")
+        put(m, dome(0.7, 38) & (Z < 39.2), "wood_warm2")
+        for s in (-1, 1):
+            q = np.hypot(Y - s * 2.7, Z - 38.9)
+            put(m, (q < 2.4) & (X > 4.8) & (X < 7.9), "brass")
+            put(m, (q < 1.6) & (X > 6.8) & (X < 8.1), "furnace")
+        put(m, b(6, 7.4, -0.8, 0.8, 38.4, 39.4), "brass")
+    elif k == "hood":                                   # Vharr: a deep hood of resin cloth, a shell crest on it
+        h = rb(-7.4, 5.8, -6.9, 6.9, 27.6, 43, 3) & ~((X > 2) & (AY < 5.2) & (Z < 38.8)) & ~((X > -4.6) & (AY < 5.6) & (Z < 37))
+        put(m, h, SK)
+        q = Z + AY * 0.5 + np.where(Z > 42.4, X * 0.5, 0)
+        put(m, h & (np.floor(q * 2) % 7 == 0), SH)                                      # the edge of each turn
+        rim = h & (X > 4.6)
+        put(m, rim, SH)
+        for i, (x, z) in enumerate(((4.6, 42.4), (1.6, 43.4), (-1.8, 43.4), (-5, 42))):          # plates down the middle
+            put(m, H.ball((x, 0, z), (2.3, 2.6 - i * 0.2, 1.7)), "oru_plum2")
+            put(m, H.ball((x - 1, 0, z + 0.3), (1.3, 1.6, 1.6)), "umbra_black")
+        put(m, H.both(5, 6.4, 5.3, 6.6, 34.6, 36), "lamp_amber")
+        put(m, b(5.6, 7, -0.8, 0.8, 39.6, 41.2), "lamp_amber")
+    elif k == "widehat":                                # free ports: a very wide silk hat, gold rim, beads at the sides
+        cone = 44 - r * 0.46
+        s = (r < 10.8) & (np.abs(Z - cone) < 0.62) & (Z > 38)
+        put(m, s, SK)
+        put(m, s & (np.floor(np.arctan2(Y, X) * 12 / np.pi) % 3 == 0) & (r > 4), SH)
+        put(m, (r < 11) & (r > 9.9) & (np.abs(Z - 39.2) < 0.7), "gold")
+        put(m, (r < 7) & (r > 6.2) & (np.abs(Z - cone) < 0.75), "gold")
+        put(m, dome(-0.2, 37, 41.6), "ivory2")
+        put(m, (r < 2.6) & (Z > 42) & (Z < 44.4), "gold")
+        put(m, (r < 1.3) & (Z > 44) & (Z < 45.6), "teal_glow")
+        for z in (36.6, 35, 33.4):
+            put(m, H.ball((-1, 8.8, z), 0.8) | H.ball((-1, -8.8, z), 0.8), "gold" if z != 34.8 else "teal_glow")
+        put(m, H.both(-1.5, -0.5, 8.4, 9.2, 36.8, 40), "gold")
     return masked(m)
 
 
-HATS = ("cap", "beanie", "bandana", "stetson", "tricorn", "cavalier")
+HATS = ("cap", "beanie", "bandana", "stetson", "tricorn", "cavalier", "flapcap", "peaked", "wrap", "hood", "widehat")   # the last five: one region each
 PARTS = (("skin", SHAPES, skin), ("neck", ("bare",), neck), ("head", SHAPES, head), ("eyes", EYES, eyes), ("eyer", [k for k in EYES if k != "odd"], eye_right), ("lid", [k for k in LIDS if k != "open"], lid),
          ("nose", NOSES, nose_part), ("mouth", MOUTHS, mouth), ("ear", ("round", "pointed", "chrome"), ear), ("brow", BROWS, brow), ("beard", BEARDS, beard),
          ("detail", DETAILS, skin_detail), ("paint", PAINTS, paint), ("mark", tuple(MARKS) + ("plate", "cyborg"), mark), ("jewel", ("hoops", "stud", "nosering", "browring", "tusks"), jewel),

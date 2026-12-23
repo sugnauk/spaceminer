@@ -126,7 +126,7 @@ const HAIR_WAS := {"waves": "long", "curtains": "side", "liberty": "spikes", "wo
 ## Styles too tall for a hat: they show as a buzz cut under one.
 const TALL_HAIR := ["mohawk", "fauxhawk", "afro", "spikes", "topknot", "fade", "pomp", "spacebuns", "curls", "pony"]
 ## Headgear that leaves your face showing.
-const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier"]
+const OPEN_HELMETS := ["visor", "cap", "beanie", "bandana", "stetson", "tricorn", "cavalier", "flapcap", "peaked", "wrap", "hood", "widehat"]
 const HELMETS := {
 	"": {"name": "No helmet", "price": 0, "shield": 0.0},
 	# v0.28: the original white spacer's helmet and life-support pack, the
@@ -144,6 +144,12 @@ const HELMETS := {
 	"stetson": {"name": "Frontier hat", "price": 160, "shield": 0.0, "hat": true},
 	"tricorn": {"name": "Captain's tricorn", "price": 240, "shield": 0.0, "hat": true},
 	"cavalier": {"name": "Plumed cavalier", "price": 280, "shield": 0.0, "hat": true},
+	# region: the only space whose shops sell it (shop_items.gd region())
+	"flapcap": {"name": "Lined flap cap", "price": 90, "shield": 0.0, "hat": true, "region": "frontier"},
+	"peaked": {"name": "Officer's cap", "price": 260, "shield": 0.0, "hat": true, "region": "concord"},
+	"wrap": {"name": "Clan headwrap", "price": 110, "shield": 0.0, "hat": true, "region": "rust"},
+	"hood": {"name": "Shell-crest hood", "price": 230, "shield": 0.0, "hat": true, "region": "vharr"},
+	"widehat": {"name": "Wide silk hat", "price": 340, "shield": 0.0, "hat": true, "region": "traders"},
 }
 ## Torso: clothes (looks only) and armour (health, damage cut, speed).
 const TORSO := {
@@ -158,6 +164,11 @@ const TORSO := {
 	"racer": {"name": "Circuit race top", "price": 210, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
 	"poncho": {"name": "Drifter poncho", "price": 150, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
 	"blazer": {"name": "Senate frock coat", "price": 420, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true},
+	"docker": {"name": "Canvas work jacket", "price": 160, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true, "region": "frontier"},
+	"officer": {"name": "Pressed dress coat", "price": 480, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true, "region": "concord"},
+	"patched": {"name": "Patched leathers", "price": 190, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true, "region": "rust"},
+	"weave": {"name": "Resin-weave wraps", "price": 390, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true, "region": "vharr"},
+	"silks": {"name": "Merchant's silks", "price": 620, "hp": 0.0, "cut": 0.0, "speed": 1.0, "clothes": true, "region": "traders"},
 	"light": {"name": "Light rig", "price": 900, "hp": 25.0, "cut": 0.1, "speed": 1.0},
 	"medium": {"name": "Marine plate", "price": 3200, "hp": 50.0, "cut": 0.2, "speed": 0.93},
 	"heavy": {"name": "Juggernaut plate", "price": 8500, "hp": 90.0, "cut": 0.32, "speed": 0.82},
@@ -706,7 +717,7 @@ func stamina_cap() -> float:
 	return (STAMINA_MAX if float(st().get("fed", 0.0)) > 0.0 else STAMINA_HUNGRY) * (1.0 + perk("stam"))
 
 func stamina_regen() -> float:
-	return (STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY) * (1.0 + perk("stam_rate"))
+	return (STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY) * (1.0 + perk("stam_rate")) * (1.0 + boost("stam_rate"))
 
 func max_shield() -> float:
 	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0)) * (1.0 + perk("shield"))

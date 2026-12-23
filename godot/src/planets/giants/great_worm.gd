@@ -1524,7 +1524,7 @@ func _gulp(dt: float):
 		return
 	var vt: float = sc.vox.view_tan
 	for nd in sc.nades:
-		if not bool(nd.player) or str(nd.kind) in ["smoke"]:
+		if not bool(nd.player) or str(nd.kind) != "shock" and str(nd.kind) in sc.Boosts.HARMLESS:
 			continue
 		var q: Vector2 = nd.p - Vector2(0, (sc.nade_z(nd) - sc.GUN_H) * vt)
 		var foot: Vector2 = nd.p

@@ -35,8 +35,9 @@ MASK = 239                       # kept in step with voxel.gdshader MASK
 SX, SY, SZ = S.SX, S.SY, S.SZ
 sym, seg, rbox = S.sym, S.seg, S.rbox
 
-LONG_COATS = ("coat", "blazer")   # their tails are a model of their own (S.hanging)
-CLOTHES = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "overalls", "blazer", "racer", "poncho")
+LONG_COATS = ("coat", "blazer", "officer", "silks")   # their tails are a model of their own (S.hanging)
+CLOTHES = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "overalls", "blazer", "racer", "poncho",
+           "docker", "officer", "patched", "weave", "silks")          # the last five: sold in one region each (shop_items.gd)
 TROUSERS = ("jeans", "cargos", "track", "slacks")
 
 
@@ -83,6 +84,11 @@ SLEEVE = {
     "racer": ("orange", "white", 2, False, "gunmetal2"),
     "poncho": ("orange2", "wood_warm2", 4, False, "wood_warm2"),
     "blazer": ("orange", "gold", 3, True, "white"),
+    "docker": ("orange", "orange2", 3, False, "wood_warm"),
+    "officer": ("orange", "white", 4, True, "white"),
+    "patched": ("wood_warm", "fabric_oat", 3, False, "wood_warm"),
+    "weave": ("orange", "umbra_black2", 2, False, "umbra_black2"),
+    "silks": ("orange", "ivory", 3, True, "gunmetal2"),
 }
 
 
@@ -96,6 +102,8 @@ SHOULDER = {
     "flannel": ("", "cap", "wood_warm2", "brass"),
     "overalls": ("plate", "", "gunmetal", "brass"),
     "racer": ("cap", "cap", "orange", "white"),
+    "officer": ("gold", "gold", "corv_navy", "gold"),
+    "patched": ("fur", "plate", "gunmetal", "rust"),
 }
 
 
@@ -224,6 +232,86 @@ def clothes(k):
         S.bandolier(m, f, 2)
         F.emblem(m, 24, "ivory", face="back")
         F.put(m, (np.abs(Y - 4) < 1) & (np.abs(Z - 26) < 1) & (X > 3) & (X < 6.9), "gold")       # clasp
+    elif k == "docker":               # Frontier: a canvas work jacket, bright bands, a cord collar
+        _front(m, f, 14, 28, 1.2, "ivory", 2.6)
+        F.put(m, f.torso(17, 20, g=1) & (np.abs(Y) > 1.2), "hazard", only_solid=True)
+        F.put(m, f.torso(18, 19, g=1) & (np.abs(Y) > 1.2), "white", only_solid=True)
+        F.put(m, f.torso(20, 27, g=1, x1=-3) & (np.abs(np.abs(Y) - 3) < 1), "hazard", only_solid=True)
+        sym(m, 4, 2, 21, 5.9, 5, 24, "orange2")                      # chest pockets, buttoned flaps
+        sym(m, 5, 2, 23, 5.9, 5, 24, "orange")
+        sym(m, 5, 3, 23, 5.9, 4, 23.9, "brass")
+        m.box(5, 2, 24, 6.9, 3, 26, "steel")                        # a pen torch in one
+        m.box(5, 2, 25, 6.9, 3, 26, "window")
+        S.collar(m, "fabric_oat", "fabric_oat2", z1=30)
+        S.belt(m, f, mat="wood_warm2", buckle="steel")
+        m.box(-2, 6, 9, 1, 7.9, 14, "wood_warm")                    # work gloves tucked in the belt
+        m.box(-2, 6, 9, -1, 7.9, 11, 0)
+        m.box(0, -7.9, 9, 1, -6, 15, "steel")                       # and a wrench on the other hip
+        m.box(-1, -7.9, 13, 2, -6, 15, "steel2")
+    elif k == "officer":              # Concord: a pressed coat, white breast panel, two rows of buttons
+        F.put(m, f.torso(14, 27, g=1, x0=3, y0=-4, y1=4), "white")
+        F.put(m, f.torso(14, 27, g=1, x0=3) & (np.abs(np.abs(Y) - 4.5) < 0.6), "gold", only_solid=True)
+        for z in (17, 20, 23):
+            sym(m, 5, 2, z, 5.9, 3, z + 0.9, "gold")
+        F.put(m, f.torso(24, 27, g=1, x0=3) & (np.abs(Y) < 1), "corv_navy", only_solid=True)          # tie
+        S.tails(m, "orange", "gold", z0=6)
+        S.belt(m, f, mat="white", buckle="gold", pouches=False)
+        S.collar(m, "orange", "corv_navy", z1=30)
+        F.put(m, (Z > 28) & (Z < 29) & (np.abs(X) < 5.5) & (np.abs(Y) > 5), "gold", only_solid=True)
+        for i, c in enumerate(("blue", "teal", "gold2")):            # ribbons over a medal
+            m.box(5, 5 - i, 23, 5.9, 6 - i, 24, c)
+        seg(m, (5.4, -5.5, 26), (6.0, -3.5, 21.5), 0.7, "gold")       # the cord from the right shoulder
+        seg(m, (6.0, -3.5, 21.5), (5.4, -5.8, 20), 0.7, "gold")
+        F.put(m, f.torso(17, 26, g=1, x1=-3) & (np.abs(Y) < 0.6), "gold", only_solid=True)
+    elif k == "patched":              # Rustbanner: hides and hull scrap sewn into one coat, a clan scarf
+        F.put(m, f.torso(13, 27, g=1), "wood_warm")
+        _front(m, f, 15, 28, 1.2, "ivory2", 2.6)
+        t = f.torso(14, 27, g=1)
+        for x0, y0, y1, z0, z1, c in ((2, 2, 7, 15, 19, "ochre"), (2, -7, -2, 20, 24, "fabric_oat"), (2, 3, 7, 21, 24, "olive"), (2, -7, -3, 15, 18, "gunmetal"),
+                                      (-9, -5, 0, 20, 26, "ochre"), (-9, 0, 5, 17, 22, "olive"), (-9, -6, -2, 14, 18, "fabric_oat2"), (-9, 1, 6, 23, 26, "gunmetal")):
+            q = t & ((X > x0) if x0 > 0 else (X < -2)) & (Y > y0) & (Y < y1) & (Z > z0) & (Z < z1) & (np.abs(Y) > (1.6 if x0 > 0 else 0))
+            F.put(m, q, c, only_solid=True)
+            e = q & ((Y < y0 + 1) | (Y > y1 - 1) | (Z < z0 + 1) | (Z > z1 - 1)) & (np.floor(Y + Z) % 2 == 0)
+            F.put(m, e, "ivory2" if c != "gunmetal" else "brass", only_solid=True)                    # stitches, or rivets
+        S.belt(m, f, mat="gunmetal2", buckle="brass")
+        S.scarf(m, "orange", "orange2")
+        rbox(m, 2, -4, 22, 6.9, 0, 28, "orange")                    # its front end, tucked in
+        m.box(5, -3, 19, 6.9, -1, 23, "orange")
+        m.box(5, -3, 20, 6.9, -1, 21, "orange2")
+    elif k == "weave":                # Vharr: strips of resin cloth wound round you, amber where they cross
+        F.put(m, f.torso(13, 27, g=1), "orange")
+        q = Z + Y * np.where(X > 0, 0.55, -0.55)
+        t = f.torso(13, 27, g=1)
+        F.put(m, t & (np.floor(q) % 4 == 0), "orange2", only_solid=True)
+        F.put(m, t & (np.floor(q) % 4 == 0) & (np.floor(Y * 1.0 + Z) % 5 == 0), "lamp_amber", only_solid=True)
+        for z in (15, 18, 21):                                       # a ribbed shell plate down the breast
+            F.put(m, f.torso(z, z + 2.5, g=2, x0=3, y0=-2.6 - (z - 15) * 0.25, y1=2.6 + (z - 15) * 0.25, gy=1), "oru_plum2")
+            F.put(m, f.torso(z, z + 1, g=2, x0=3, y0=-2.6 - (z - 15) * 0.25, y1=2.6 + (z - 15) * 0.25, gy=1), "umbra_black")
+        m.box(6, -1, 22, 6.9, 1, 24, "lamp_amber")
+        rbox(m, -6, -6, 26, 4, 6, 29, "umbra_black2")               # loose turns at the neck
+        F.put(m, (np.abs(X + 1) < 5) & (np.abs(Y) < 6) & (Z > 27) & (Z < 28) & (m.g != 0), "orange2")
+        F.put(m, (np.abs(X) < 3) & (np.abs(Y) < 3) & (Z > 27) & (Z < 30), 0)
+        S.belt(m, f, mat="umbra_black2", buckle="lamp_amber", pouches=False)
+        for y, z in ((3.5, 8), (5, 10), (-4.5, 9)):                  # ends hanging from the belt
+            m.box(3, y - 1, z, 4.9, y + 1, 15, "orange2" if y > 4 else "fabric_oat2")
+            m.box(3, y - 1, z, 4.9, y + 1, z + 1, "umbra_black2")
+    elif k == "silks":                # free ports: a merchant's robe, crossed and edged in gold
+        t = f.torso(13, 27, g=1)
+        cross = 21.5 + Y * 1.3                                       # the left side laps over the right
+        F.put(m, t & (X > 3) & (np.abs(Z - cross) < 1.6) & (Z > 17), "ivory", only_solid=True)
+        F.put(m, t & (X > 3) & (np.abs(Z - cross + 1.9) < 0.7) & (Z > 17), "gold", only_solid=True)
+        F.put(m, t & (X > 3) & (Z > 27.5 - np.abs(Y - 0.5) * 0) , "ivory", only_solid=True)
+        F.put(m, t & (np.floor(Y) % 4 == 1) & (np.floor(Z) % 4 == 2) & ((X < 0) | (Z < cross - 3) | (Z > cross + 2)), "gold", only_solid=True)
+        S.tails(m, "orange", "gold", z0=3, split=0.6)
+        hem = (m.g == M["orange"]) & (Z < 13)
+        F.put(m, hem & (np.floor(Y + X) % 4 == 1) & (np.floor(Z) % 4 == 2), "gold")
+        F.put(m, f.torso(15, 19, g=2), "ivory")                      # a broad belt, a jewel in its knot
+        F.put(m, f.torso(16, 18, g=2), "gold", only_solid=True)
+        m.box(5, -1.9, 15, 6.9, 1.9, 19, "gold2")
+        m.box(6, -1, 16, 6.9, 1, 18, "teal_glow")
+        rbox(m, -8, -3, 15, -4, 3, 20, "ivory")                     # tied behind
+        m.box(-8, -1, 15, -6, 1, 20, "gold")
+        S.collar(m, "ivory", "gold", z1=29)
     m = S._finish(m, k)
     return _mask(m, torso=True)
 
@@ -266,6 +354,30 @@ def sleeves(k, pose):
         elif k == "flannel":          # rolled sleeves over inked arms
             F.put(m, l.band(18, 20.5, g=1), "orange")
             F.put(m, l.band(18, 19, g=1), "orange2")
+        elif k == "docker":           # bright bands, elbow patches
+            F.put(m, l.band(15, 18, g=1), "hazard")
+            F.put(m, l.band(16, 17, g=1), "white")
+            F.put(m, l.band(18.6, 21.5, g=1, u1=0) & (np.abs(l.W) < 1.2), "wood_warm2")
+        elif k == "officer":
+            F.put(m, l.band(13, 16.5, g=1), "white")
+            F.put(m, l.band(15.5, 16.5, g=1), "gold")
+        elif k == "patched":          # one sleeve strapped, one patched
+            if l.side > 0:
+                F.put(m, l.band(13, 19, g=1) & (np.floor(l.Q) % 3 != 0), "gunmetal2")
+                F.put(m, l.band(20, 21, g=1), "rusty")
+            else:
+                F.put(m, l.band(18, 22, g=1), "rusty")
+                F.put(m, l.band(18, 22, g=1) & (np.floor(l.Q + l.W) % 2 == 0) & ((l.Q < 19) | (l.Q > 21)), "ivory2")
+        elif k == "weave":            # wound to the wrist
+            q = l.Q + l.W * 0.5
+            F.put(m, l.band(12.5, 26, g=1, w0=0), "orange")
+            F.put(m, l.band(12.5, 26, g=1, w0=0) & (np.floor(q) % 4 == 0), "orange2")
+            F.put(m, l.band(12.5, 15.5, g=1), "oru_plum2")
+            F.put(m, l.band(14, 15, g=1, u0=0) & (np.abs(l.W) < 1), "lamp_amber")
+        elif k == "silks":            # wide sleeves, wider at the hand
+            F.put(m, l.band(13.5, 19.5, g=1), "orange")
+            F.put(m, l.band(13.5, 16.5, g=2), "orange")
+            F.put(m, l.band(13.5, 14.5, g=2), "gold")
         elif k == "puffer":           # sailor's wraps
             F.put(m, l.band(12.5, 17, g=1) & (np.floor(l.Q) % 2 == 0), "wood_warm2")
     m = S._finish(m, "sleeve_" + k)

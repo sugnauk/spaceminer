@@ -2340,7 +2340,7 @@ func blocked(p: Vector2, r: float) -> bool:
 	for s: Rect2 in _solids_near(p):
 		if s.intersects(box):
 			return true
-	return false
+	return thrown.blocks(box)
 
 ## Soft contact shadows under everything that stands on the ground (people,
 ## props, your ship): grounding the voxels in the terrain.

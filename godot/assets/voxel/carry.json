@@ -95,6 +95,12 @@
   "sling": 2,
   "sling2": 2
  },
+ "docker": {
+  "hip": 0,
+  "pack": 0,
+  "sling": 1,
+  "sling2": 1
+ },
  "dockhand": {
   "hip": 0,
   "pack": 1,
@@ -304,6 +310,12 @@
   "sling": 3,
   "sling2": 3
  },
+ "officer": {
+  "hip": 0,
+  "pack": 0,
+  "sling": 1,
+  "sling2": 1
+ },
  "oni": {
   "hip": 0,
   "pack": 1,
@@ -396,6 +408,12 @@
   "sling": 5,
   "sling2": 5
  },
+ "patched": {
+  "hip": 0,
+  "pack": 0,
+  "sling": 1,
+  "sling2": 1
+ },
  "poncho": {
   "hip": 1,
   "pack": 1,
@@ -456,6 +474,12 @@
   "sling": 5,
   "sling2": 5
  },
+ "silks": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 4,
+  "sling2": 4
+ },
  "slagplate": {
   "hip": 1,
   "pack": 1,
@@ -505,6 +529,12 @@
   "sling2": 3
  },
  "warden": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 2,
+  "sling2": 2
+ },
+ "weave": {
   "hip": 0,
   "pack": 1,
   "sling": 2,
