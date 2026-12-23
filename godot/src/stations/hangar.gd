@@ -475,11 +475,7 @@ func build():
 		x += 10.0
 	# your ship
 	if ShipLayout.has_interior(hull_key):
-		var hd: Dictionary = {}
-		if g != null and g.get("db") != null:
-			for h in g.db.data.HULLS:
-				if str(h.key) == hull_key:
-					hd = h
+		var hd := hull_entry()
 		var dims := hull_dims("vx_ship_" + hull_key)
 		ship = ShipLayout.new(hull_key, ship_centre(dims), dims, hd)
 		fit_carrier()
@@ -555,13 +551,9 @@ func home_fleet() -> Array:
 
 ## v0.47 aboard mode: the room is just your ship with open space round it.
 func build_aboard():
-	var hd: Dictionary = {}
-	if g != null and g.get("db") != null:
-		for h in g.db.data.HULLS:
-			if str(h.key) == hull_key:
-				hd = h
+	var hd := hull_entry()
 	var dims := hull_dims("vx_ship_" + hull_key)
-	var sz := ShipLayout.size_for(dims, hull_cls)
+	var sz := ShipLayout.size_for(dims, hull_cls, hd)
 	W = sz.x + 24
 	H = sz.y + 18
 	BAY_D = H
@@ -593,11 +585,19 @@ func fit_carrier():
 		var h: Dictionary = g.db.hull(int(i))
 		ship.carried.append([str(h.key), str(h.get("cls", "S"))])
 
+## Your ship's content.json entry ({} without a game).
+func hull_entry() -> Dictionary:
+	if g != null and g.get("db") != null:
+		for h in g.db.data.HULLS:
+			if str(h.key) == hull_key:
+				return h
+	return {}
+
 ## Where your ship's walkable interior sits: on your bay, its stern lined up
 ## with the stern of the true-scale hull (a capital deck is shorter than its
 ## hull); moored outside, its ramp meets the docking arm.
 func ship_centre(dims: Vector2) -> Vector2:
-	var sz := ShipLayout.size_for(dims, hull_cls)
+	var sz := ShipLayout.size_for(dims, hull_cls, hull_entry())
 	var cut := float(sz.y + 2)
 	var c := bay_centre(bay)
 	var len_t := dims.x * V * fit_scale("vx_ship_" + hull_key) / T

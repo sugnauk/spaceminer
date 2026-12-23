@@ -269,7 +269,7 @@ def find_mounts(man, hmap, need):
             add(out, "fit_turret", t)
     # fixed guns: forward flank pairs as far out as the hull allows, an odd one on the spine
     for _ in range(ng // 2):
-        t = best("fit_gun", lambda r, c, z: abs(r - cy) * 1.0 + (c - cx) * 0.25 + z * 0.2, -0.15, 0.6, 2, 6, 0.15, 0.95)
+        t = best("fit_gun", lambda r, c, z: abs(r - cy) * 1.0 + (c - cx) * 0.25 + z * 0.2, -0.15, 0.6, 2, 6, 0.15, need.get("reach", 0.95))
         if t:
             add(out, "fit_gun", t)
     if ng % 2:
@@ -287,13 +287,19 @@ def find_mounts(man, hmap, need):
     return out
 
 
+# how far out (share of the half beam) the fixed guns may sit on a flying wing
+# or a slim swept hull; everywhere else they go as far out as they can
+REACH = {"nocturne": 0.5, "duskwing": 0.4, "strix": 0.6, "flint": 0.45}
+
+
 def hull_needs():
     """Combat guns (mining mounts left out) and turrets per hull key, from content.json."""
     db = json.load(open(os.path.join(V.REPO, "godot", "content.json")))
     out = {}
     for hl in db["HULLS"]:
         out[hl["key"]] = {"guns": [g for g in hl.get("guns", []) if not g.endswith("m")],
-                          "turrets": list(hl.get("turrets", []))}
+                          "turrets": list(hl.get("turrets", [])),
+                          "reach": REACH.get(hl["key"], 0.95)}
     return out
 
 

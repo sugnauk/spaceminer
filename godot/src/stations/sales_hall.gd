@@ -589,7 +589,7 @@ func build_zone(z: int):
 		var row := k / 2
 		var px := (8.0 - col * 5.4) if side < 0 else (55.0 + col * 5.4)
 		var py := 3.4 + row * gap + (gap * 0.5 if col == 1 else 0.0)
-		add_holo(int(holos[k]), r.position + Vector2(px, py) * T, z)
+		add_holo(int(holos[k]), r.position + Vector2(px, py) * T, z, clampf(gap / 5.0, 0.7, 1.0))
 	# brand totems at the corners on the nave side
 	var nx := r.end.x - 0.8 * T if side < 0 else r.position.x + 0.8 * T
 	for ty in [r.position.y + 0.6 * T, r.end.y - 0.6 * T]:
@@ -645,12 +645,12 @@ func add_ship(i: int, c: Vector2, z: int):
 	reps.append({"p": rp, "zone": z, "face": -PI * 0.5, "rest": PI * 0.5, "state": "idle", "st": 0.0, "d": d})
 	solids.append(Rect2(rp - Vector2(8, 5), Vector2(16, 10)))
 
-## A hologram on a holo pad (drawn at a showroom size by class).
-func add_holo(i: int, p: Vector2, z: int):
+## A hologram on a holo pad (drawn at a showroom size by class, times k on a crowded row).
+func add_holo(i: int, p: Vector2, z: int, k := 1.0):
 	var s = vox.sprite(hull_model(i))
 	var cls := str(g.db.hull(i).get("cls", "S"))
 	var want: float = {"S": 96.0, "M": 118.0, "L": 140.0, "XL": 150.0, "X": 160.0}.get(cls, 110.0)
-	var sc := want / (Voxel.dims(s).x * V) if s != null else 1.0
+	var sc := want * k / (Voxel.dims(s).x * V) if s != null else 1.0
 	var d := {"kind": "holo", "hull": i, "model": hull_model(i), "p": p, "ang": 0.0, "sc": sc, "lift": 44.0 + SalesDepth.STEP_Z,
 		"zone": z, "t": -1.0, "phase": rng.randf() * TAU, "term": p + Vector2(0, 26)}
 	displays.append(d)
