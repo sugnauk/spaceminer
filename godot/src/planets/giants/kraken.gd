@@ -107,7 +107,7 @@ func _init(hunt):
 	sc = h.sc
 	lake = h.lake
 	rng = h.rng
-	top = h.by_tier(HP)
+	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))      # a story's can be a smaller one
 	hp = top
 	for q in PARTS:
 		part[q[0]] = part_top(q[0])
@@ -125,8 +125,11 @@ func _init(hunt):
 	arm_reach = Vector2(ln[-1][0].x, ln[-1][0].y).length() + 74.0
 	p = h.lair
 	glow = 0.0
-	if bool(h.terms.get("done", false)):
+	if slain():
 		_lie_dead()
+
+func slain() -> bool:
+	return bool(h.terms.get("done", false))
 
 func _new_arm(i: int) -> Dictionary:
 	return {"i": i, "hp": top * EACH, "top": top * EACH, "st": "under", "t": 0.0, "p": Vector2.ZERO, "bear": 0.0, "pose": Body.POSES.poke.duplicate(), "turn": [0.0, 0.0, 0.0], "wave": 0.6, "rest": 0.0,

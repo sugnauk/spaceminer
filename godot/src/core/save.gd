@@ -20,7 +20,8 @@ const SETTINGS := "user://settings.cfg"
 ##     columns instead of one dictionary per rock. read() unpacks them, so
 ##     the game only ever sees plain rocks; v12 saves load as they are.
 ## 14: The Hunt has a new fourth mission (story.gd store_migrate).
-const VERSION := 14
+## 15: so has The White Ravager, a third.
+const VERSION := 15
 const ATLAS_VERSION := 12
 const PRE_ATLAS := ".pre-atlas"
 ## v0.47: offline time only finishes work you started (refining your own
