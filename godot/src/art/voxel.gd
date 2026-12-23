@@ -415,8 +415,50 @@ func add_light(pos: Vector2, height: float, radius: float, col: Color, intensity
 	if lights.size() < MAX_LIGHTS:
 		lights.append([pos, height, radius, col, intensity])
 
+## A soft glow in the air round something, with motes rising through it
+## (onfoot/rarity.gd). Drawn over the models, and no lamp: the lights above
+## are few, these cost next to nothing.
+func add_halo(pos: Vector2, height: float, radius: float, col: Color, t: float):
+	halos.append([pos, height, radius, col, t])
+
+class Halos extends Node2D:
+	static var disc: GradientTexture2D
+
+	func _init():
+		var m := CanvasItemMaterial.new()
+		m.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		material = m
+		if disc == null:
+			disc = GradientTexture2D.new()
+			disc.gradient = Gradient.new()
+			disc.gradient.offsets = PackedFloat32Array([0.0, 0.3, 0.52, 0.76, 1.0])
+			disc.gradient.colors = PackedColorArray([Color(1, 1, 1, 0.24), Color(1, 1, 1, 0.36), Color(1, 1, 1, 0.46), Color(1, 1, 1, 0.16), Color(1, 1, 1, 0)])     # thin in the middle: it must not fog the thing itself
+			disc.fill = GradientTexture2D.FILL_RADIAL
+			disc.fill_from = Vector2(0.5, 0.5)
+			disc.fill_to = Vector2(1.0, 0.5)
+			disc.width = 128
+			disc.height = 128
+
+	func _draw():
+		var vx = get_parent()
+		var tall: float = sqrt(1.0 + vx.view_tan * vx.view_tan)      # the floor plan is squashed: stand up straight
+		for h in vx.halos:
+			var c: Vector2 = h[0] - Vector2(0, h[1] * vx.view_tan)
+			var r := Vector2(h[2], h[2] * tall)
+			draw_texture_rect(disc, Rect2(c - r, r * 2.0), false, h[3])
+			for i in range(7):
+				var u := fposmod(float(h[4]) * 0.32 + i * 0.618, 1.0)
+				var a := i * 2.4 + (h[0] as Vector2).x
+				var q := c + Vector2(cos(a) * r.x * 0.62, r.y * (0.55 - 1.25 * u))
+				var s := Vector2(1.0, tall) * (1.5 if i % 3 else 2.2)
+				draw_rect(Rect2(q - s * 0.5, s), Color((h[3] as Color).lightened(0.45), 1.4 * (h[3] as Color).a * sin(u * PI)))
+
+var halos: Array = []
+var halo_node: Halos
+
 func _draw():
 	lights.clear()
+	halos.clear()
 	queue.clear()
 	ground.clear()
 	if g != null and g.has_method("tilt_sy"):
@@ -428,6 +470,11 @@ func _draw():
 	if pt: pt = g.perf.zone("voxel.draw_fn", pt)
 	_flush()
 	if pt: g.perf.zone("voxel.flush", pt)
+	if not halos.is_empty() and halo_node == null:
+		halo_node = Halos.new()
+		add_child.call_deferred(halo_node)
+	if halo_node != null:
+		halo_node.queue_redraw()
 	var lp := PackedVector4Array()
 	var lc := PackedVector4Array()
 	for l in lights:

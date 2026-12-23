@@ -721,6 +721,10 @@ func gun() -> Dictionary:
 	return gs[clampi(int(st().gun), 0, gs.size() - 1)]
 
 ## A weapon's stats with its rarity applied.
+## A better copy holds more too: half as much again as it hits harder.
+static func mag_mult(r: int) -> float:
+	return 1.0 + (float(RARITY_MULT[clampi(r, 0, 3)]) - 1.0) * 0.5
+
 func gun_stats(gd: Dictionary) -> Dictionary:
 	var base: Dictionary = WEAPONS.get(str(gd.key), WEAPONS.pistol).duplicate()
 	var m: float = RARITY_MULT[clampi(int(gd.get("r", 0)), 0, 3)]
@@ -728,7 +732,7 @@ func gun_stats(gd: Dictionary) -> Dictionary:
 	base.power = float(gd.get("power", base.get("power", 1.0)))      # how strong its trick is (gun_tricks.gd)
 	base.reload = float(base.reload) * (1.0 - boost("reload")) * (1.0 - perk("reload"))
 	base.spread = float(base.spread) * (1.0 - boost("spread")) * (1.0 - perk("spread"))
-	base.mag = int(round(float(base.mag) * (1.0 + (m - 1.0) * 0.5)))
+	base.mag = int(round(float(base.mag) * mag_mult(int(gd.get("r", 0)))))
 	# v0.55 local makes: an outpost workshop's traits (src/planets/local_makes.gd)
 	var mk := str(gd.get("make", ""))
 	if mk != "":
@@ -753,28 +757,36 @@ func gun_name(gd: Dictionary) -> String:
 		made = g.sites.capitals.makes.prefix(str(gd.make)) + " "
 	return ("" if r == 0 else RARITY[r].capitalize() + " ") + made + str(WEAPONS.get(str(gd.key), WEAPONS.pistol).name)
 
-func buy_gun(key: String) -> bool:
+## The gun you have on you that is at least this good a copy (its place in
+## your loadout), -1 for none.
+func has_gun(key: String, r := 0) -> int:
+	var l: Array = st().guns
+	for i in range(l.size()):
+		if str(l[i].key) == key and int(l[i].get("r", 0)) >= r:
+			return i
+	return -1
+
+func buy_gun(key: String, r := 0, price := -1.0) -> bool:
 	var w: Dictionary = WEAPONS.get(key, {})
 	if w.is_empty() or w.get("rare", false):
 		return false
-	for gd in st().guns:
-		if str(gd.key) == key and int(gd.get("r", 0)) == 0:
-			st().gun = st().guns.find(gd)
-			return true
-	if float(g.S.credits) < float(w.price):
+	if has_gun(key, r) >= 0:
+		st().gun = has_gun(key, r)
+		return true
+	if price < 0.0:
+		price = float(w.price)
+	if float(g.S.credits) < price:
 		g.notify("Not enough credits", Color("#ff8a4a"))
 		return false
 	var lo = g.get("loadout")
 	if lo != null and not lo.can_carry(key) and not lo.ship_room_gun():
 		g.notify("No room: your loadout, inventory and weapon wall are full", Color("#ff8a4a"))
 		return false
-	g.S.credits = float(g.S.credits) - float(w.price)
-	var where := add_gun(key, 0)
+	g.S.credits = float(g.S.credits) - price
+	var where := add_gun(key, r)
 	if where == "loadout":
-		for i in range(st().guns.size()):
-			if str(st().guns[i].key) == key:
-				st().gun = i
-	g.notify("Bought: %s%s" % [str(w.name), {"loadout": "", "stowed": " (stowed in your inventory)", "ship": " (sent to your ship's weapon wall)"}.get(where, "")], Color("#8fe07a"))
+		st().gun = maxi(0, has_gun(key, r))
+	g.notify("Bought: %s%s" % [gun_name({"key": key, "r": r}), {"loadout": "", "stowed": " (stowed in your inventory)", "ship": " (sent to your ship's weapon wall)"}.get(where, "")], Color("#8fe07a"))
 	return true
 
 ## Add a weapon to you: the loadout if there's a free slot, else stowed in

@@ -2502,6 +2502,38 @@ def support_sfx():
     write_wav("ab_paint", norm(lp_fast(x, 6000), 0.45))
 
 
+def loot_sfx():
+    """Searching a crate: a hand through the packing, and a note per tier
+    (ui/loot_reveal.gd), each brighter and longer than the last."""
+    r = np.random.default_rng(77)
+    n = int(SR * 0.34)
+    x = np.zeros(n)
+    for at, d in ((0.0, 0.05), (0.09, 0.07), (0.2, 0.06)):
+        i, k = int(SR * at), int(SR * d)
+        x[i:i + k] += band(r.uniform(-1, 1, k), 900, 4200) * np.hanning(k)
+    write_wav("loot_search", norm(x, 0.3))
+
+    def ring(seq, step, dur, decay, air):
+        total = int(SR * (step * (len(seq) - 1) + dur))
+        out = np.zeros(total)
+        for i, m in enumerate(seq):
+            s0, nn = int(SR * step * i), int(SR * dur)
+            f = midi(m)
+            v = sine(f, dur) + 0.35 * sine(f * 2.0, dur) + 0.16 * sine(f * 3.01, dur) + 0.08 * sine(f * 5.4, dur)
+            out[s0:s0 + nn] += v[:nn] * env(nn, 0.004, decay)
+        if air:
+            sweep = band(r.uniform(-1, 1, total), 2500, 9000) * np.linspace(0, 1, total) ** 0.5 * np.exp(-np.arange(total) / SR / decay)
+            out += air * sweep
+        return out
+    write_wav("loot_0", norm(ring([72], 0.05, 0.16, 0.05, 0.0), 0.35))
+    write_wav("loot_1", norm(ring([76, 83], 0.07, 0.34, 0.12, 0.2), 0.45))
+    write_wav("loot_2", norm(ring([69, 76, 81, 88], 0.07, 0.8, 0.28, 0.5), 0.55))
+    big = ring([64, 71, 76, 83, 88, 95], 0.085, 1.5, 0.5, 0.7)
+    k = int(SR * 0.9)
+    big[:k] += 1.6 * np.sin(2 * np.pi * np.cumsum(np.linspace(110, 48, k)) / SR) * env(k, 0.004, 0.3)
+    write_wav("loot_3", norm(big, 0.7))
+
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
@@ -2556,12 +2588,16 @@ if __name__ == "__main__":
     if "--ults" in sys.argv:
         ult_sfx()
         raise SystemExit
+    if "--loot" in sys.argv:
+        loot_sfx()
+        raise SystemExit
     if "--wash" in sys.argv:
         wash_sfx()
         raise SystemExit
     if "--v025" in sys.argv:
         v025()
         raise SystemExit
+    loot_sfx()
     mining_sfx()
     sfx()
     print("sfx done")
