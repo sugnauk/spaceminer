@@ -188,6 +188,26 @@
   "sling": 2,
   "sling2": 2
  },
+ "foe_wrecker": {
+  "hip": 0,
+  "sling": 7,
+  "sling2": 7
+ },
+ "foe_wrecker_b": {
+  "hip": 0,
+  "sling": 3,
+  "sling2": 3
+ },
+ "foe_wrecker_boss": {
+  "hip": 0,
+  "sling": 8,
+  "sling2": 8
+ },
+ "foe_wrecker_heavy": {
+  "hip": 0,
+  "sling": 4,
+  "sling2": 4
+ },
  "foxfire": {
   "hip": 0,
   "pack": 1,

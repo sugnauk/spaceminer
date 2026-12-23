@@ -8280,6 +8280,13 @@
    "hint": "Fight old security machines on foot."
   },
   {
+   "key": "thr_foe_wrecker",
+   "cat": "threats",
+   "title": "The Wreckers",
+   "text": "They used to break old ships for scrap. Then they stopped waiting for the ships to be old. They fight with what they work with: harpoon lines, cutting charges, fuel jets, a mortar made from a docking ram, and bikes built out of tug engines.",
+   "hint": "Fight the Wreckers on foot."
+  },
+  {
    "key": "lore_charter",
    "cat": "lore",
    "title": "The Kepler Charter",

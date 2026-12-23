@@ -66,6 +66,7 @@ const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const FoeTactics := preload("res://src/onfoot/foe_tactics.gd")
 const Brood := preload("res://src/onfoot/brood.gd")
 const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
+const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
@@ -97,7 +98,7 @@ const FIGHT_R := 460.0           # a hostile this close who has seen you keeps i
 const STANCE_TURN := 22.0        # turn rate towards your aim with the weapon up
 ## Guns you find on each side's people and in their crates.
 const LOOT_GUNS := {"bandit": ["pistol", "smg", "shotgun", "gravedigger", "whisper", "shroud"], "rust": ["shotgun", "stubhorn", "rivetdog", "rifle"],
-	"guard": ["oathkeeper", "rampart", "smg", "rifle"]}
+	"guard": ["oathkeeper", "rampart", "smg", "rifle"], "wrecker": ["stubhorn", "machpistol", "rivetdog", "shotgun"]}
 const GUN_H := 21.0             # muzzle height (wu)
 const SHIELD_DELAY := 3.0
 const SHIELD_RATE := 18.0
@@ -131,9 +132,9 @@ const TIERS := [
 	{},
 	{"hp": 0.85, "dmg": 0.7, "extra": 0, "goal": 1, "spread": 0.17, "react": [0.85, 1.25], "roles": 0.5, "nades": [], "alarm": 1},
 	{"hp": 1.0, "dmg": 0.9, "extra": 0, "goal": 2, "spread": 0.13, "react": [0.6, 1.0], "roles": 1.0, "nades": ["guard", "rust"], "alarm": 2},
-	{"hp": 1.15, "dmg": 1.05, "extra": 1, "goal": 2, "spread": 0.11, "react": [0.5, 0.85], "roles": 1.2, "nades": ["guard", "rust", "bandit"], "alarm": 3},
-	{"hp": 1.35, "dmg": 1.3, "extra": 2, "goal": 3, "spread": 0.085, "react": [0.4, 0.7], "roles": 1.4, "nades": ["guard", "rust", "bandit"], "alarm": 4, "budget": 8},
-	{"hp": 1.7, "dmg": 1.75, "extra": 3, "goal": 3, "spread": 0.06, "react": [0.3, 0.5], "roles": 1.6, "nades": ["guard", "rust", "bandit"], "alarm": 5, "budget": 10},
+	{"hp": 1.15, "dmg": 1.05, "extra": 1, "goal": 2, "spread": 0.11, "react": [0.5, 0.85], "roles": 1.2, "nades": ["guard", "rust", "bandit", "wrecker"], "alarm": 3},
+	{"hp": 1.35, "dmg": 1.3, "extra": 2, "goal": 3, "spread": 0.085, "react": [0.4, 0.7], "roles": 1.4, "nades": ["guard", "rust", "bandit", "wrecker"], "alarm": 4, "budget": 8},
+	{"hp": 1.7, "dmg": 1.75, "extra": 3, "goal": 3, "spread": 0.06, "react": [0.3, 0.5], "roles": 1.6, "nades": ["guard", "rust", "bandit", "wrecker"], "alarm": 5, "budget": 10},
 ]
 
 func tier_n() -> int:
@@ -150,6 +151,7 @@ const ROLE_ODDS := {
 	"husk": [[0.0, 0.06], [0.0, 0.0], [0.0, 0.0]],
 	"guard": [[0.0, 0.05], [0.0, 0.04], [0.04, 0.05]],
 	"machine": [[0.0, 0.05], [0.0, 0.0], [0.0, 0.03]],
+	"wrecker": [[0.0, 0.05], [0.0, 0.0], [0.0, 0.02]],
 }
 const ROLE_CAP := 0.6
 const SNIPER_R := 640.0          # a sniper's reach (wu), whatever its faction
@@ -263,6 +265,7 @@ var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_f
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
 var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
+var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
 var hurt_flash := 0.0
@@ -932,6 +935,7 @@ func _process(dt: float):
 	tactics.step(dt)
 	brood.step(dt)
 	robots.step(dt)
+	wreckers.step(dt)
 	tricks.step(dt)
 	gfx.step(dt)
 	SiteTwist.step(self, dt)
@@ -1782,6 +1786,7 @@ func step_enemy(e: Dictionary, dt: float):
 	e.hit = maxf(0.0, float(e.hit) - dt * 4.0)
 	brood.kind(e)                              # settles which husks are soldiers
 	robots.kind(e)
+	wreckers.kind(e)
 	if tricks.frozen(e):
 		return                                 # frozen solid (gun_tricks.gd counts it down)
 	if float(e.get("shocked", 0.0)) > 0.0:
@@ -1847,7 +1852,7 @@ func step_enemy(e: Dictionary, dt: float):
 	var tp: Vector2 = tg.p if not tg.is_empty() else player.p
 	var d: Vector2 = tp - e.p
 	var see := not tg.is_empty()
-	if brood.act(e, tg, sp, dt) or robots.act(e, tg, sp, dt):
+	if brood.act(e, tg, sp, dt) or robots.act(e, tg, sp, dt) or wreckers.act(e, tg, sp, dt):
 		return
 	if melee:
 		# husks close the last stretch in a lunge: roll aside or strike first
@@ -2181,7 +2186,7 @@ func shielded(e: Dictionary, from: Vector2) -> bool:
 func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
 	if mine and (flies(e) or str(e.get("role", "")) == "turret" or str(e.get("bot", "")) != ""):
 		dmg *= 1.0 + g.personal.perk("bots")
-	dmg = robots.hurt(e, brood.hurt(e, dmg, from, blast), from, blast)
+	dmg = wreckers.hurt(e, robots.hurt(e, brood.hurt(e, dmg, from, blast), from, blast), from, blast)
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2219,6 +2224,7 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		tactics.lost(e)
 		brood.lost(e)
 		robots.lost(e)
+		wreckers.lost(e)
 		g.audio.play("break", Vector2.ZERO)
 		if e.get("captain", false):
 			captain_down(e)
@@ -2236,7 +2242,7 @@ func leave_body(e: Dictionary):
 	var its: Array = e.kept if e.has("kept") else body_loot(e) if str(e.get("role", "")) != "turret" and not e.get("bare", false) else []
 	its.append_array(g.bosses.spoils(e, mission))
 	if not its.is_empty():
-		drops.append({"p": e.p, "wreck": int(e.get("n", -1)), "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else brood.title(e) + robots.title(e) if brood.title(e) + robots.title(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
+		drops.append({"p": e.p, "wreck": int(e.get("n", -1)), "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else brood.title(e) + robots.title(e) + wreckers.title(e) if brood.title(e) + robots.title(e) + wreckers.title(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
 ## Turn a round back off the wall it is about to hit.
 func ricochet(b: Dictionary, dt: float):
@@ -2998,7 +3004,7 @@ func body_loot(e: Dictionary) -> Array:
 		if pc != "":
 			its.append({"k": pc, "n": 1})
 	match fk:
-		"bandit", "rust":
+		"bandit", "rust", "wrecker":
 			if rng.randf() < 0.5:
 				its.append({"k": "tags", "n": rng.randi_range(1, 3)})
 		"guard":
@@ -3966,7 +3972,7 @@ func draw_enemy(v, e: Dictionary):
 		return
 	if acts.gave_up(v, e, tn, z):
 		return
-	if brood.draw(v, e, z, tn) or robots.draw(v, e, z, tn):
+	if brood.draw(v, e, z, tn) or robots.draw(v, e, z, tn) or wreckers.draw(v, e, z, tn):
 		return
 	z += brood.rise_z(e)
 	if e.get("asleep", false):
@@ -3990,6 +3996,7 @@ func draw_enemy(v, e: Dictionary):
 func draw_booms(v):
 	brood.draw_bits(v)
 	robots.draw_bits(v)
+	wreckers.draw_bits(v)
 	draw_boosts(v)
 	for s in sparks:
 		if visible_at(s.p, 20.0):
@@ -4051,6 +4058,7 @@ func draw_shocks():
 ## voxels. lift(p) is how far up the screen gun height is at p.
 func draw_combat_fx(lift: Callable):
 	brood.draw_fx(fx_node)
+	wreckers.draw_fx(fx_node)
 	for e in enemies:
 		if e.dead or float(e.get("snipe", 0.0)) <= 0.0:
 			continue

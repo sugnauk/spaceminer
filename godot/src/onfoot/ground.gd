@@ -27,6 +27,7 @@ const FOES := {
 	"rust": {"name": "Clan outcasts", "model": "vx_chr_rust", "hp": 70.0, "dmg": 10.0, "rate": 1.0, "speed": 48.0, "range": 240.0},
 	"husk": {"name": "Alien husks", "model": "vx_chr_husk", "hp": 55.0, "dmg": 14.0, "rate": 0.0, "speed": 86.0, "range": 26.0},
 	"guard": {"name": "Corp security", "model": "vx_chr_guard", "hp": 60.0, "dmg": 9.0, "rate": 1.7, "speed": 58.0, "range": 360.0},
+	"wrecker": {"name": "Wreckers", "model": "vx_chr_wrecker", "hp": 58.0, "dmg": 8.0, "rate": 1.3, "speed": 60.0, "range": 280.0},      # foe_wreckers.gd
 	"machine": {"name": "Old security machines", "model": "vx_chr_machine", "hp": 55.0, "dmg": 10.0, "rate": 0.0, "speed": 60.0, "range": 300.0},      # foe_robots.gd
 }
 ## Contract types: what you must do and who's in the way.
@@ -109,6 +110,7 @@ const AFTER_ODDS := 0.4          # how often the Back Room has an after-hours jo
 const STREET_VAR_ODDS := 0.55
 ## Share of surface jobs at each kind of site that go in at night.
 const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
+const WRECKERS := 0.4            # share of bandit jobs that turn out to be theirs
 const SITE_NAMES := ["Hollow Spoke", "Old Tether", "Saint Ash Relay", "Kilnworks 9", "Drift Chapel", "Mire Depot", "Coldlight Annex",
 	"Quarry Tower", "Pale Lantern", "Ferrous Rest", "Sable Yard", "Gantry Seven"]
 const BOSS_NAMES := ["Hob Carrow", "Sister Lark", "Old Pell", "Marrow Quint", "The Plumber", "Jory Sands"]
@@ -217,6 +219,8 @@ func make_offer(illegal: bool, force := "") -> Dictionary:
 		if td.foes.has(f) and rng.randf() < 0.6:
 			foe = f
 			break
+	if foe == "bandit" and ty != "beam" and float(absi(hash([int(st().seq), system_here(), ty])) % 100) < WRECKERS * 100.0:
+		foe = "wrecker"            # foe_wreckers.gd; no roll, so the rest of the board stays as it was
 	# v0.60: this system's danger sets the tier (universe.mission_band, 0-based)
 	var tier: int = g.dilemmas.tier_for(illegal, fit_tier(roll_tier()))
 	var ws := worlds_here()

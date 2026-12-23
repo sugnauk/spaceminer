@@ -51,10 +51,15 @@ static func who(g, si: int, kind: String, ptype: String) -> String:
 			return "rust" if fac in ["rust", "rustbanner"] else ("husk" if fac == "vharr" else "bandit")
 	return "husk" if fac == "vharr" else "bandit"
 
-## A third of the abandoned workings still have their guards switched on
-## (onfoot/foe_robots.gd) in place of bandits.
+## In place of bandits: a third of the abandoned workings still have their
+## guards switched on (onfoot/foe_robots.gd), and the Wreckers hold two in
+## five of the rest (onfoot/foe_wreckers.gd).
 static func left_on(foe: String, kind: String, sd: int) -> String:
-	return "machine" if kind == "ore" and foe == "bandit" and hash(sd) % 3 == 0 else foe
+	if foe != "bandit":
+		return foe
+	if kind == "ore" and hash(sd) % 3 == 0:
+		return "machine"
+	return "wrecker" if hash(sd * 31 + 7) % 5 < 2 else foe
 
 ## The wild sites on planet wi of system si.
 static func for_planet(g, si: int, wi: int, ground: Dictionary) -> Array:

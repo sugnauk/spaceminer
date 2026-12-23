@@ -65,6 +65,15 @@ LOOKS = {
                         chest="rig", wear=("tails", "cross"), pads=("plate", ""), legs="trousers", boots="cuff", sash=("rust2", "rusty"), hold="rifle"),
     "rust_boss": dict(cls=2, tier=3, main="rust2", main2="gunmetal2", trim="hazard", glow="molten", cloth="dark", coat="olive2",
                       chest="slab", wear=("ring", "power", "belt2"), pads=("saw", "spike"), legs="heavy", boots="cuff", sash=("hazard", "ochre2"), hold="rifle"),
+    # the Wreckers: tar black and hazard yellow, sea gear and salvage tools
+    "wrecker": dict(cls=0, tier=1, main="umbra_black", main2="gunmetal2", trim="hazard", glow="neon_amber", cloth="gunmetal2", coat="dark",
+                    chest="rig", wear=("belt2", "half"), pads=("spike", ""), legs="trousers", boots="cuff", sash=("hazard", "opt_yellow2"), hold="rifle"),
+    "wrecker_b": dict(cls=1, tier=1, main="gunmetal2", main2="umbra_black", trim="hazard", glow="neon_amber", cloth="bark2", coat="dark",
+                      chest="slab", wear=("cross",), pads=("cap", "plate"), legs="plated", boots="cuff", sash=None, hold="rifle"),
+    "wrecker_heavy": dict(cls=2, tier=2, main="umbra_black", main2="opt_iron2", trim="hazard", glow="neon_amber", cloth="dark", coat="dark",
+                          chest="slab", wear=("ring", "belt2"), pads=("plate", "spike"), legs="heavy", boots="tall", sash=None, hold="aim"),
+    "wrecker_boss": dict(cls=2, tier=3, main="umbra_black", main2="gunmetal2", trim="brass", glow="neon_amber", cloth="gunmetal2", coat="hazard",
+                         chest="ribs", wear=("ring", "power"), pads=("plate", "plate"), legs="heavy", boots="cuff", sash=("hazard", "opt_yellow2"), hold="rifle"),
     # Concord security: ivory and teal, clean plate
     "guard": dict(cls=1, tier=2, main="ivory", main2="steel2", trim="teal", glow="teal_glow_dim", cloth="gunmetal2", coat="teal2",
                   chest="plate", wear=("ring",), pads=("plate", "plate"), legs="plated", boots="tall", sash=("teal2", "teal2"), hold="rifle"),
@@ -273,6 +282,57 @@ def head_rust_boss(m):
         put(m, (np.abs(Y) < 1) & (d < r + 1.1 * (np.floor(a * 8 / math.pi) % 2)) & (Z > 37), "bare_metal")
         put(m, (np.abs(Y) < 1) & (d < r - 2.2) & (Z > 37), "hazard")
     _horns(m, [(-1, 5, 34, 1.5), (-1, 8.5, 34, 1.2), (3, 10, 37, 0.9), (6, 9, 39, 0.7)], "hazard", "steel2")
+
+
+def head_wrecker(m):
+    # a black bandana over a bone jaw, amber goggles, tails knotted behind
+    S.shell(m, "umbra_black")
+    S.rbox(m, -6, -5, 34, 5, 5, 40, "umbra_black")
+    m.box(-5, -5, 37, 5, 5, 38, "hazard", only_solid=True)
+    m.box(4, -5, 32, 7, 5, 36, "gunmetal2")
+    S.sym(m, 5, 1, 33, 7.2, 4, 35, "neon_amber")
+    m.box(4, -4, 27, 6, 4, 32, "ivory")
+    for y in (-3, -1, 1):
+        m.box(5, y, 28, 6.5, y + 1, 31, "dark")
+    S.seg(m, (-5, 0, 34), (-10, 1, 31), 1.5, "gunmetal2")
+    S.seg(m, (-5, 0, 34), (-9, -2, 28), 1.2, "umbra_black")
+
+
+def head_wrecker_b(m):
+    # an oilskin hood pulled over a two-can mask
+    S.shell(m, "umbra_black")
+    _hood(m, "gunmetal2", "hazard")
+    m.box(4, -4, 28, 6, 4, 37, "gunmetal2")
+    S.sym(m, 6, 1.5, 33.5, 7.2, 3.5, 35.5, "neon_amber")
+    m.box(5, -2, 28, 8, 2, 31, "dark")
+    S.sym(m, 5, 2, 28, 7, 4, 31, "steel2")
+
+
+def head_wrecker_heavy(m):
+    # a welder's box with striped cheeks and one slot
+    S.shell(m, "opt_iron2")
+    S.rbox(m, 0, -6, 27, 7, 6, 40, "gunmetal2")
+    s = (X > 6) & (Z < 32) & (m.g[:] != 0)
+    put(m, s & (np.floor((Y + Z) / 2.0) % 2 == 0), "hazard", only_solid=True)
+    m.box(7, -5, 34, 8.5, 5, 37, "dark")
+    m.box(7, -4, 35, 8.6, 4, 36, "neon_amber")
+    S.sym(m, -4, 5, 36, 2, 7, 39, "hazard")
+
+
+def head_wrecker_boss(m):
+    # the skipper: a brass diving helmet, one lamp, a grille for a mouth
+    S.shell(m, "opt_iron2")
+    m.ellipsoid((0, 0, 33.5), (8, 7.5, 7.5), "brass")
+    put(m, (Z > 26) & (Z < 28) & (np.hypot(X, Y) < 9), "gunmetal2")
+    put(m, (np.abs(Y) < 1) & (np.hypot(X, Z - 33.5) < 8.8) & (Z > 35), "rusty")
+    m.box(6, -4, 32, 9, 4, 37, "gunmetal2")
+    m.box(8, -3, 33, 9.6, 3, 36, "neon_amber")
+    m.box(6, -3, 28, 9, 3, 31, "gunmetal2")
+    for y in (-2, 0, 2):
+        m.box(8, y, 28, 9.4, y + 1, 31, "dark")
+    S.sym(m, -2, 6, 31, 3, 9, 36, "hazard")
+    m.box(1, 5, 39, 5, 9, 43, "gunmetal2")
+    m.box(5, 6, 40, 6, 8, 42, "neon_amber")
 
 
 def head_guard(m):
@@ -531,6 +591,7 @@ EAGLE = ("...##...", "#..##..#", "##.##.##", "########", ".######.", "..####..",
 SHIELDS = {
     "bandit": ("gunmetal", "steel2", "bare_metal", "lamp_red", ("hazard", "hazard_k"), "ivory", F.SKULL),
     "rust": ("rust2", "rusty", "steel2", "molten", ("ochre", "gunmetal2"), None, ()),
+    "wrecker": ("umbra_black", "gunmetal2", "steel2", "neon_amber", ("hazard", "hazard_k"), "hazard", F.SKULL),
     "guard": ("ivory", "ivory2", "teal", "teal_glow", ("teal2", "gunmetal2"), "teal", EAGLE),
 }
 

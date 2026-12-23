@@ -313,6 +313,8 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 		n = "vx_vh_" + str(e.brood)      # a Vharr soldier (brood.gd)
 	if str(e.get("bot", "")) != "":
 		n = "vx_rb_" + str(e.bot)        # a security machine (foe_robots.gd)
+	if str(e.get("wr", "")) != "":
+		n = "vx_wr_" + str(e.wr)         # a Wrecker with a trade (foe_wreckers.gd)
 	var tn := Color(0, 0, 0, 1)
 	if e.has("street"):
 		n = "vx_folk_" + str(e.street.job)     # a gang in its own clothes (planets/street_jobs.gd)
@@ -327,7 +329,7 @@ func fell(e: Dictionary, from: Vector2, dmg := 0.0):
 static func size_of(e: Dictionary) -> float:
 	if str(e.get("brood", "")) != "":
 		return 0.8 if e.brood == "broodling" else 1.0
-	if str(e.get("bot", "")) != "":
+	if str(e.get("bot", "")) != "" or str(e.get("wr", "")) != "":
 		return 1.0
 	return 1.25 if e.boss else (1.15 if str(e.get("role", "")) == "heavy" else 1.0)
 

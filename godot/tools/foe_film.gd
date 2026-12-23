@@ -5,11 +5,14 @@ extends SceneTree
 ## kind: gunner, brute, leaper, spitter, officer (or "all": the five in one
 ## room), broodling, thorn, carrier, sketh, "kin" (the newer ones and two who
 ## only work there, in one room), warden, tick, arc (a pair), mender, breaker,
-## "robots" (all but the ticks), burrower, rimeclaw, mirejaw, razorwing. Frames count from the
+## "robots" (all but the ticks), harpooner, sapper, burner, mortar, bike (two, on open
+## ground), "wreckers" (those
+## and two of the crew), burrower, rimeclaw, mirejaw, razorwing. Frames count from the
 ## moment it notices you; you stand still and can't be put down.
 
 const Hunting := preload("res://src/planets/hunting.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
+const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
 var game: Node
 var frame := 0
@@ -66,8 +69,13 @@ func board():
 		g.S.current = g.sites.planet_of(st)
 		g.sites.enter(str(st.key), 0, {})
 		return
+	if kind == "bike":               # it needs open ground
+		var wild: Dictionary = g.sites.all().filter(func(q): return str(q.get("foe", "")) == "wrecker" and str(q.kind) == "ore")[0]
+		g.S.current = g.sites.planet_of(wild)
+		g.sites.enter(str(wild.key), 0, {})
+		return
 	var m: Dictionary = g.ground.make_offer(false)
-	m.merge({"type": "clear", "foe": "machine" if kind == "robots" or FoeRobots.KINDS.has(kind) else "husk", "tier": 3, "seed": 4242, "wi": int(g.S.current)}, true)
+	m.merge({"type": "clear", "foe": "wrecker" if kind == "wreckers" or FoeWreckers.KINDS.has(kind) else "machine" if kind == "robots" or FoeRobots.KINDS.has(kind) else "husk", "tier": 3, "seed": 4242, "wi": int(g.S.current)}, true)
 	m.erase("mtwist")
 	m.erase("dil")
 	g.ground.st().active = m
@@ -92,17 +100,30 @@ func setup():
 		if kind != "mirejaw":
 			h._rouse(foe)
 		return
+	if kind == "bike":
+		room = game.sites.scene()
+		room.enemies.clear()
+		spot = room.clear_spot(room.player.p + Vector2(0, 160))
+		for i in range(2):
+			var b: Dictionary = room.spawn_enemy(room.clear_spot(spot + Vector2(away, i * 90.0 - 40.0)), 0, "")
+			room.wreckers.become(b, "bike")
+			b.state = "fight"
+			b.next = 0.2 + i * 2.0
+		foe = room.enemies[0]
+		return
 	room = game.scenes.mode_node
 	var r := Rect2(room.rooms[int(room.goal_room)])
 	var mid: Vector2 = r.get_center() * room.T
 	room.enemies.clear()
 	spot = room.clear_spot(mid - Vector2(away * 0.5, 0))
-	var ks: Array = ["officer", "brute", "gunner", "spitter", "leaper"] if kind == "all" else ["carrier", "thorn", "officer", "spitter"] if kind == "kin" else ["warden", "arc", "arc", "breaker", "mender"] if kind == "robots" else ["arc", "arc"] if kind == "arc" else [kind]
+	var ks: Array = ["officer", "brute", "gunner", "spitter", "leaper"] if kind == "all" else ["carrier", "thorn", "officer", "spitter"] if kind == "kin" else ["warden", "arc", "arc", "breaker", "mender"] if kind == "robots" else ["burner", "harpooner", "sapper", "mortar", ""] if kind == "wreckers" else ["arc", "arc"] if kind == "arc" else [kind]
 	for i in range(ks.size()):
 		var e: Dictionary = room.spawn_enemy(room.clear_spot(spot + Vector2(away, 0) + [Vector2.ZERO, Vector2(-44, 6), Vector2(-10, -48), Vector2(4, 50), Vector2(-60, 58)][i]), int(room.goal_room), "heavy" if ks[i] == "brute" else "")
 		if FoeRobots.KINDS.has(ks[i]):
 			room.robots.become(e, ks[i])
-		else:
+		elif FoeWreckers.KINDS.has(ks[i]):
+			room.wreckers.become(e, ks[i])
+		elif ks[i] != "":
 			room.brood._become(e, ks[i])
 		e.state = "fight"
 		e.face = PI
