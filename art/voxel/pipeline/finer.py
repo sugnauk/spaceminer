@@ -98,8 +98,24 @@ class Model(voxlib.Model):
 
     def bar(self, a, b, r, mat, r2=None, **kw):
         """A round bar (or cone r -> r2) between two points."""
-        X, Y, Z = self._grid()
         a, b = np.asarray(a, float), np.asarray(b, float)
+        if not kw:                                                       # only the cells it can reach
+            half = np.array((self.sx / 4.0, self.sy / 4.0, 0.0))
+            far = max(r, r if r2 is None else r2) + 1.0
+            lo = np.maximum(np.floor((np.minimum(a, b) - far + half) * 2), 0).astype(int)
+            hi = np.minimum(np.ceil((np.maximum(a, b) + far + half) * 2), (self.sx, self.sy, self.sz)).astype(int)
+            if (hi <= lo).any():
+                return self
+            cut = tuple(slice(p, q) for p, q in zip(lo, hi))
+            X, Y, Z = (np.arange(p, q) * 0.5 + 0.25 - h for p, q, h in zip(lo, hi, half))
+            X, Y, Z = X[:, None, None], Y[None, :, None], Z[None, None, :]
+            v = b - a
+            t = np.clip(((X - a[0]) * v[0] + (Y - a[1]) * v[1] + (Z - a[2]) * v[2]) / max(float(v @ v), 1e-9), 0, 1)
+            d2 = (X - a[0] - t * v[0]) ** 2 + (Y - a[1] - t * v[1]) ** 2 + (Z - a[2] - t * v[2]) ** 2
+            rr = r if r2 is None else r + (r2 - r) * t
+            self.g[cut][d2 <= rr * rr] = mat_id(mat)
+            return self
+        X, Y, Z = self._grid()
         v = b - a
         t = np.clip(((X - a[0]) * v[0] + (Y - a[1]) * v[1] + (Z - a[2]) * v[2]) / max(float(v @ v), 1e-9), 0, 1)
         d2 = (X - a[0] - t * v[0]) ** 2 + (Y - a[1] - t * v[1]) ** 2 + (Z - a[2] - t * v[2]) ** 2

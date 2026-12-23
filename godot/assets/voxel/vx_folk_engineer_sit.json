@@ -2,7 +2,7 @@
  "name": "vx_folk_engineer_sit",
  "voxel": 1.5,
  "w": 28,
- "h": 16,
+ "h": 18,
  "pad": 1,
  "depth": 27,
  "volume_atlas": true,

@@ -279,6 +279,12 @@ MATERIALS = [
     ("gb_rim", "#271a18", 0, 0),
     ("gb_skin", "#b98a68", 0.06, 0),        # soft and pale: where it can be hurt
     ("gb_gum", "#5c211d", 0.05, 0),
+    ("hb_hide", "#453d33", 0, 0),            # the Hillback (giant_hill.py)
+    ("hb_hide2", "#332d27", 0, 0),
+    ("hb_rim", "#1f1c1a", 0, 0),
+    ("hb_skin", "#6d6a3c", 0.05, 0),
+    ("hb_sap", "#d9ff5a", 0.95, 0),         # its sap: the one thing about it that glows
+    ("hb_sap2", "#7d9a26", 0.6, 0),
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
@@ -539,12 +545,9 @@ def write_vox(grid, path):
     """MagicaVoxel .vox (version 150) with this pipeline's palette."""
     sx, sy, sz = grid.shape
     ii, jj, kk = np.nonzero(grid)
-    vox = bytearray()
-    for i, j, k in zip(ii, jj, kk):
-        c = int(grid[i, j, k])
-        vox += struct.pack("<BBBB", min(i, 255), min(j, 255), min(k, 255), c if c else 1)
+    vox = np.stack([np.minimum(ii, 255), np.minimum(jj, 255), np.minimum(kk, 255), grid[ii, jj, kk]], 1).astype(np.uint8).tobytes()
     size = struct.pack("<iii", min(sx, 256), min(sy, 256), min(sz, 256))
-    xyzi = struct.pack("<i", len(ii)) + bytes(vox)
+    xyzi = struct.pack("<i", len(ii)) + vox
     rgba = bytearray()
     for idx in range(1, 257):
         if idx < len(MATERIALS):

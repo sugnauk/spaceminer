@@ -81,7 +81,7 @@ static func _ground(m: Dictionary) -> PackedByteArray:
 	for pd in m.pads:
 		mark.call((pd.r as Rect2i).grow(4), 2)
 	if str(m.kind) == "den":
-		mark.call(m.field, 2)        # bare: the beast keeps it so
+		mark.call(m.field, 1 if str(m.get("beast", "")) == "hill" else 2)        # bare: the beast keeps it so
 	if m.has("plot"):
 		mark.call((m.plot as Rect2i).grow(1), 2)
 	for r in m.solids + m.covers:
@@ -155,6 +155,17 @@ static func grow(m: Dictionary, site: Dictionary):
 					_plant(m, rng, Biomes.model(u), at)
 			if rng.randf() < low * (0.55 + 0.45 * grove):
 				m.cover.append([Biomes.model(str(land.cover[rng.randi() % land.cover.size()])), _in(rng, x, y), rng.randf() * TAU, rng.randf_range(0.8, 1.35)])
+
+	if str(m.kind) == "den" and str(m.get("beast", "")) == "hill":
+		_long_grass(m, land, rng, nz)
+
+## Long grass in drifts over a Hillback's plain. It goes flat where it runs.
+static func _long_grass(m: Dictionary, land: Dictionary, rng: RandomNumberGenerator, nz: FastNoiseLite):
+	var f := Rect2(m.field)
+	for i in range(1500):
+		var p := f.position + f.size * Vector2(rng.randf(), rng.randf())
+		if nz.get_noise_2d(p.x * 1.6 + 300.0, p.y * 2.2) > 0.02 - (0.12 if p.y < f.position.y + 7.0 or p.y > f.end.y - 7.0 else 0.0):
+			_plant(m, rng, Biomes.model("tallgrass" if rng.randf() < 0.6 else "tallgrass_v2"), p * T)
 
 static func _plant(m: Dictionary, rng: RandomNumberGenerator, nm: String, p: Vector2):
 	var c := rng.randi() % CUTS
@@ -401,6 +412,15 @@ func draw(v):
 				v.put_picture(tex, at, cell[0], e[1].y, front)
 				if front and not hiding and at.grow(-6.0).has_point(body) and trees.has(e[0]):
 					hiding = true
+
+## Grass and scrub trodden flat, for as long as you stay.
+func flatten(p: Vector2, r: float):
+	var s := CHUNK * T
+	for cy in range(floori((p.y - r) / s), floori((p.y + r) / s) + 1):
+		for cx in range(floori((p.x - r) / s), floori((p.x + r) / s) + 1):
+			var c := Vector2i(cx, cy)
+			if by.has(c):
+				by[c] = by[c].filter(func(e): return trees.has(e[0]) or (e[1] as Vector2).distance_squared_to(p) > r * r)
 
 ## Trunks are round and give way: whoever walks into one slides past it.
 func nudge(p: Vector2, r: float) -> Vector2:

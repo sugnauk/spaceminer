@@ -4,7 +4,9 @@ extends SceneTree
 ##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60] [cols] [full] [tier 3-5] [px wide]
 ## what: signs, bait, camp, map (from far off), wake, breach, leap, spit, gulp
 ## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
-## swallow, death, dead. Frames count from the start of the move; you can't be
+## swallow, death, dead. For the Hillback put hill: in front: hill:signs, bait,
+## crag, camp, map, sleep, wake, walk, charge, crash, wall, stamp, shake, hook,
+## sweep, burst, pant, run, last, roar, gulp, death, dead. Frames count from the start of the move; you can't be
 ## put down. full: a picture a frame (out_<frame>.png) at full size with the
 ## screen display instead of one sheet.
 
@@ -13,6 +15,7 @@ var game: Node
 var frame := 0
 var out := "/tmp/giant.png"
 var what := "breach"
+var kind := "worm"
 var times: Array = [10, 40, 60, 80, 100, 120]
 var cols := 3
 var full := false
@@ -28,6 +31,9 @@ func _initialize():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
 	if a.size() > 1: what = a[1]
+	if what.contains(":"):
+		kind = what.get_slice(":", 0)
+		what = what.get_slice(":", 1)
 	if a.size() > 2: times = Array(a[2].split(",")).map(func(x): return int(x))
 	if a.size() > 3: cols = int(a[3])
 	if a.size() > 4: full = a[4] == "full"
@@ -52,13 +58,13 @@ func board():
 	g.personal.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
 	g.personal.st().gun = 0
 	g.giants.rng.seed = 5
-	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS.worm.biomes)[0]
-	var m: Dictionary = g.giants.make("worm", 0, st)
+	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS[kind].biomes)[0]
+	var m: Dictionary = g.giants.make(kind, 0, st)
 	m.tier = tier
 	m.seed = 7
 	if what in ["dead"]:
 		m.hunt.done = true
-		m.hunt.broken = ["collar", "jaws"]
+		m.hunt.broken = ["collar", "jaws"] if kind == "worm" else ["brow", "horns"]
 	g.ground.st().active = m
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})
@@ -68,6 +74,9 @@ func setup():
 	room._dev_storm = 0.0
 	var h = room.giant
 	w = h.beast
+	if kind == "hill":
+		_setup_hill(h)
+		return
 	var mid: Vector2 = h.field.get_center() + Vector2(0, 40)
 	spot = h.sand_near(mid, 40.0)
 	match what:
@@ -139,6 +148,97 @@ func setup():
 				w.volley = 2
 	room.player.p = spot
 
+func _setup_hill(h):
+	h.terms.read = ["prints", "wreck", "scar"] if what != "signs" else []
+	var c: Vector2 = h.field.get_center()
+	match what:
+		"map":
+			room.zoom = 0.55
+			return
+		"signs", "crag", "sign2":
+			spot = h.signs[{"signs": 0, "sign2": 1, "crag": 2}[what]].p + Vector2(20, 60)
+			return
+		"bait":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(20, 44)
+			return
+		"camp":
+			spot = h.camp + Vector2(40, 30)
+			return
+		"sleep":
+			spot = w.p + Vector2(-60, 190)
+			return
+		"dead":
+			spot = w.loot_at().p + Vector2(-60, 40)
+			return
+		"wake":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(-30, 190)
+			h._baited(h.baits[0])
+			return
+	h.phase = "fight"
+	h.cam_k = 1.0
+	w.shut = false
+	w.lift = w.Body.STAND
+	w.p = c + Vector2(-250, -70)
+	w.yaw = 0.25
+	w.bed = {}
+	w._plant()
+	w._to("prowl")
+	w.cd = 99.0
+	spot = c + Vector2(130, 60)
+	match what:
+		"walk":
+			spot = c + Vector2(520, 160)
+		"charge":
+			w._paw(spot)
+		"crash":
+			var s: Dictionary = h.slabs[4]
+			spot = s.p + Vector2(-70, 50)
+			w.p = s.p + Vector2(-560, 60)
+			w.yaw = -0.08
+			w._plant()
+			w._paw(spot)
+			w.told["still"] = true
+		"wall":
+			spot = Vector2(c.x + 40, h.field.position.y + 70)
+			w.p = spot + Vector2(-90, 420)
+			w.yaw = -1.35
+			w._plant()
+			w._paw(spot)
+		"stamp":
+			spot = w.p + Vector2(230, 130)
+			w._stamp()
+		"shake":
+			w._shake()
+		"hook":
+			spot = w.p + Vector2(230, 110)
+			w._hook()
+		"sweep":
+			w.yaw = 0.5
+			w._plant()
+			spot = w.p - Vector2(230, 60)
+			w._sweep()
+		"burst":
+			w._burst()
+		"pant":
+			w.changed = true
+			w._to("pant")
+		"run":
+			w.hp = w.top * 0.2
+			w._run()
+		"last", "roar", "gulp", "death":
+			w.changed = true
+			w.hp = w.top * 0.1
+			h.phase = "last"
+			w.p = h.lair
+			w.yaw = 1.2
+			w._plant()
+			spot = h.lair + Vector2(130, 300)
+			w._to("last")
+			w.turn = 0
+	room.player.p = spot
+
 func _process(dt: float) -> bool:
 	frame += 1
 	var f := frame - 262
@@ -153,11 +253,13 @@ func _process(dt: float) -> bool:
 		OS.kill(OS.get_process_id())       # it never got going: see the log
 		return true
 	game.controls.device = "pad"
-	if w.swallow.is_empty():
+	if kind == "hill" or w.swallow.is_empty():
 		room.player.p = spot
 	room.aim = (w.look_at() - spot).normalized() if w.look_at() != spot else Vector2.UP
 	room.player.face = room.aim.angle()
-	if what == "gulp" and f == 90:
+	if kind == "hill" and what == "gulp" and f == 160:
+		room.throw_nade(spot, w._mouth_p(), true)
+	elif what == "gulp" and f == 90:
 		room.throw_nade(spot, w.mouth, true)
 	if what == "swallow" and f == 90:
 		w._swallow()

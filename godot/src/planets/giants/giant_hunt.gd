@@ -14,8 +14,11 @@ extends RefCounted
 ## tries; what you broke stays broken. giants.gd deals the contracts and keeps
 ## what you have killed. The beast itself is its own file (great_worm.gd); it
 ## answers to: step, draw, shade, fx, shot, swing, blast, frac, pieces.
+## Two kinds of place: sand with tables of bare rock in it (the worm), and
+## "plain" (KINDS den): grass, trees that get knocked flat, standing rocks you
+## can't walk through and that a charge breaks.
 
-const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd")}
+const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd")}
 const PIT := preload("res://shaders/sand_pit.gdshader")
 const T := 24.0
 const TRIES := 3
@@ -26,6 +29,7 @@ const WAKE_T := 13.0             # s from the bait to the first blow
 const PULL_BACK := 0.68          # the camera's zoom once it is awake
 const SLAB := Vector2(78.0, 54.0) * 1.5          # a rock table's half size
 const SLAB_H := 8.0
+const CRAG := Vector2(41.0, 21.0)          # half the foot of a standing rock
 const RED := Color("#ff8a4a")
 const ICE := Color("#a7e2d6")
 
@@ -49,6 +53,10 @@ var pit_node: ColorRect
 var cam_k := 0.0
 var card := -9.0                 # when its name came up
 var bait_at := Vector2.ZERO
+var plain := false
+var trees: Array = []            # {p, r, fell, dir, box}
+var wall: Array = []             # [place, model, size]
+var falls: Array = []            # rocks off the cliff: {p, a, k}
 var work := {}                   # {ref, t, need}: what you are reading or setting
 var bars_t := 0.0
 
@@ -59,6 +67,7 @@ func _init(scene, at: Node):
 	info = g.giants.KINDS[str(terms.kind)]
 	rng.seed = int(sc.contract.get("seed", 1)) ^ 0x91a7
 	field = Rect2(Vector2(sc.map.field.position) * T, Vector2(sc.map.field.size) * T)
+	plain = str(info.get("den", "")) == "plain"
 	_lay()
 	pit_node = ColorRect.new()
 	pit_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,15 +97,46 @@ func _at(x: float, y: float, off := 0.0) -> Vector2:
 ## Where everything is, the same each time you land on this contract.
 func _lay():
 	var i := 0
-	for q in [[0.12, 0.3], [0.31, 0.77], [0.41, 0.2], [0.63, 0.79], [0.77, 0.27], [0.91, 0.72]]:
+	for q in info.get("slabs", [[0.12, 0.3], [0.31, 0.77], [0.41, 0.2], [0.63, 0.79], [0.77, 0.27], [0.91, 0.72]]):
 		slabs.append({"p": _at(q[0], q[1], 26.0), "v": i % 2, "state": 0, "shake": 0.0})
 		i += 1
-	lair = _at(0.52, 0.5)
+	var den: Array = info.get("lair", [0.52, 0.5])
+	lair = _at(den[0], den[1])
 	camp = _at(0.5, 0.94)
 	for s in info.signs:
 		signs.append({"p": _at(s.at[0], s.at[1], 20.0), "key": s.key, "label": s.label, "say": s.say, "t": 0.0, "model": s.model, "a": s.get("a", 0.0), "k": s.get("k", 1.0)})
 	for b in info.baits:
 		baits.append({"p": _at(b.at[0], b.at[1], 14.0), "label": b.label, "say": b.say, "key": b.key, "t": 0.0})
+	if plain:
+		_lay_plain()
+
+## Standing rocks, and trees round the edges of the open ground.
+func _lay_plain():
+	for s in slabs:
+		s.box = Rect2((s.p as Vector2) - CRAG + Vector2(0, 6), CRAG * 2.0)
+		sc.solids.append(s.box)
+	# a wall of standing stone along the back
+	var x := field.position.x + field.size.x * 0.05
+	while x < field.position.x + field.size.x * 0.95:
+		var q := Vector2(x, field.position.y - 16.0 + rng.randf_range(-7.0, 7.0))
+		wall.append([q, rng.randi() % 2, rng.randf_range(1.1, 1.4)])
+		sc.solids.append(Rect2(q - Vector2(50, 30), Vector2(100, 50)))
+		x += rng.randf_range(76.0, 100.0)
+	for i in range(60):
+		if trees.size() >= 11:
+			break
+		var q := _at(rng.randf_range(0.03, 0.97), rng.randf_range(0.03, 0.16) if i % 3 else rng.randf_range(0.8, 0.95))
+		var near_it := func(x): return (x.p as Vector2).distance_to(q) < 90.0
+		if q.distance_to(camp) < 140.0 or absf(q.x - camp.x) < 90.0 and q.y > field.end.y - 120.0 or signs.any(near_it) or baits.any(near_it) or slabs.any(near_it) or trees.any(near_it):
+			continue
+		var box := Rect2(q - Vector2(6, 4), Vector2(12, 8))
+		trees.append({"p": q, "a": rng.randf_range(-0.4, 0.4), "k": rng.randf_range(0.95, 1.25), "fell": -1.0, "dir": Vector2.RIGHT, "box": box})
+		sc.solids.append(box)
+
+## The country's own tree, for the plain and for the beast's back.
+func wood() -> String:
+	var list: Array = sc.map.land.get("trees", [])
+	return str(list[0][0]) if not list.is_empty() else "vx_ter_tree_0"
 
 func read(key: String) -> bool:
 	return (terms.get("read", []) as Array).has(key)
@@ -127,10 +167,66 @@ func rock(p: Vector2, grow := 0.0) -> Dictionary:
 			return s
 	return {}
 
+## The standing rock at p, if one still stands there.
+func crag(p: Vector2, grow := 0.0) -> Dictionary:
+	if plain:
+		for s in slabs:
+			if int(s.state) < 2 and (s.box as Rect2).grow(grow).has_point(p):
+				return s
+	return {}
+
+## A charge ends in standing rock: cracked, then thrown down.
+func hit_crag(s: Dictionary, dir: Vector2):
+	s.state = int(s.state) + 1
+	s.shake = 1.0
+	stones_fly(s.p, 16 if int(s.state) < 2 else 30, dir * 130.0)
+	if int(s.state) >= 2:
+		sc.solids.erase(s.box)
+		sound("giant_crack", 0.0)
+
+func stones_fly(p: Vector2, n: int, push := Vector2.ZERO):
+	for i in range(n):
+		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) + push * rng.randf()
+		sc.acts.bit("", p + v * 0.15, ground(p) + rng.randf_range(10.0, 60.0), v, rng.randf_range(60.0, 200.0), rng.randf_range(0.9, 1.5), rng.randf_range(0.22, 0.5) if i % 2 else rng.randf_range(0.8, 1.6), "vx_gb_hill_boulder_1" if i % 2 else "vx_act_chip")
+	for i in range(4):
+		dust(p + Vector2.from_angle(rng.randf() * TAU) * 40.0, 10.0, rng.randf_range(1.0, 1.8), 16.0)
+
+## It hit the wall, and the wall answers.
+func rockfall(at: Vector2):
+	stones_fly(Vector2(at.x, field.position.y + 8.0), 26, Vector2(0, 160.0))
+	for i in range(3):
+		falls.append({"p": Vector2(at.x + rng.randf_range(-90, 90), field.position.y + rng.randf_range(6.0, 30.0)), "a": rng.randf() * TAU, "k": rng.randf_range(0.55, 0.85)})
+	if falls.size() > 9:
+		falls = falls.slice(falls.size() - 9)
+
+## Grass goes flat where it treads.
+func trample(p: Vector2, r: float):
+	if plain:
+		sc.flora.flatten(p, r)
+
+## Trees in its way go down in front of it.
+func fell(p: Vector2, r: float, dir: Vector2):
+	for x in trees:
+		if float(x.fell) < 0.0 and (x.p as Vector2).distance_to(p) < r:
+			x.fell = 0.0
+			x.dir = dir.rotated(rng.randf_range(-0.4, 0.4))
+			sc.solids.erase(x.box)
+			sound("hill_tree", -2.0)
+			burst_turf(x.p, 6, 0.8)
+
+## Turf and earth thrown up in a ring round p.
+func burst_turf(p: Vector2, n: int, force := 1.0):
+	var z := ground(p)
+	for i in range(n):
+		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) * force
+		sc.acts.bit("", p + v * 0.12, z + 6.0, v, rng.randf_range(80.0, 230.0) * force, rng.randf_range(0.7, 1.4), rng.randf_range(0.5, 1.3), "vx_gb_hill_turf_%d" % (rng.randi() % 4))
+	for i in range(maxi(2, n / 5)):
+		dust(p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(6.0, 46.0) * force, 4.0, rng.randf_range(0.8, 1.5) * force, 22.0 * force)
+
 ## How far the ground at p stands over the site's own: up on rock, down in the pit.
 func rise(p: Vector2) -> float:
 	var z := 0.0
-	for s in slabs:
+	for s in ([] if plain else slabs):
 		if int(s.state) < 2:
 			var q: float = ((p - s.p) / SLAB).length()
 			if q < 1.0:
@@ -186,6 +282,9 @@ func burst(p: Vector2, n: int, force := 1.0, size := 2.0):
 
 ## A billow of sand.
 func dust(p: Vector2, up: float, size := 1.0, vz := 8.0):
+	if plain:
+		sc.acts.smoke(p, ground(p) + up, size * 1.5, true)
+		return
 	sc.acts.seqs.append({"n": "vx_gb_worm_cloud_", "k": 5, "p": p, "z": ground(p) + up, "a": rng.randf() * TAU, "sc": size, "t0": sc.t, "dur": rng.randf_range(0.7, 1.2), "vz": vz, "loop": 0.0, "order": 6.0})
 	sc.acts._trim()
 
@@ -203,6 +302,9 @@ func step(dt: float):
 	pit.d = move_toward(float(pit.d), float(pit.to), dt * (26.0 if pit.to > pit.d else 34.0))
 	for s in slabs:
 		s.shake = maxf(0.0, float(s.shake) - dt * 1.6)
+	for x in trees:
+		if float(x.fell) >= 0.0:
+			x.fell = minf(1.0, float(x.fell) + dt / 0.7)
 	cam_k = move_toward(cam_k, 1.0 if awake() or (phase == "dead" and t < 6.0) else 0.0, dt * 0.45)
 	_work(dt)
 	match phase:
@@ -258,7 +360,7 @@ func _baited(b: Dictionary):
 	to("wake")
 	beast.wake(b)
 	sound("machine_stop" if g.audio.streams.has("machine_stop") else "clamp", -2.0)
-	g.notify("The bait is set. Get clear of it", RED)
+	g.notify(str(info.get("bait_say", "The bait is set. Get clear of it")), RED)
 
 ## Its name, once it shows itself.
 func title():
@@ -393,6 +495,8 @@ func _refill():
 func shot(b: Dictionary, q: Vector2):
 	if awake():
 		beast.shot(b, q)
+	elif beast.has_method("poke"):                    # it's asleep, for now
+		beast.poke(b, q)
 
 func on_line(p: Vector2, q: Vector2) -> bool:
 	return awake() and beast.on_line(p, q)
@@ -423,20 +527,22 @@ func shove(who: Dictionary, from: Vector2, l: float):
 # ------------------------------------------------------------------ camera
 
 func zoom() -> float:
-	return lerpf(1.0, PULL_BACK, smoothstep(0.0, 1.0, cam_k))
+	return lerpf(1.0, float(info.get("zoom", PULL_BACK)), smoothstep(0.0, 1.0, cam_k))
 
 func focus(home: Vector2) -> Vector2:
 	if cam_k <= 0.0:
 		return home
 	var b: Vector2 = beast.look_at()
 	var fall: bool = phase == "dead" or beast.frac() <= 0.0          # its end is worth looking away for
-	var d: Vector2 = (b - home).limit_length(420.0 if fall else 260.0)
+	var d: Vector2 = (b - home).limit_length(420.0 if fall else 330.0 if plain else 260.0)
 	return home + d * (0.85 if fall else 0.55) * smoothstep(0.0, 1.0, cam_k)
 
 # ----------------------------------------------------------------- drawing
 
 func draw(v):
-	for s in slabs:
+	if plain:
+		_draw_plain(v)
+	for s in ([] if plain else slabs):
 		if sc.visible_at(s.p, 180.0):
 			var j: float = float(s.shake)
 			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.0 * j
@@ -451,10 +557,14 @@ func draw(v):
 			if sc.visible_at(b.p, 60.0) and (phase == "bait" or (b.get("set", false) and not beast.ate())):
 				gz = sc.ground_lift(b.p)
 				if b.get("set", false):
-					v.put("vx_gb_worm_bait", b.p, 0.25 + sin(sc.t * 5.0) * 0.03, 1.0, Color(0, 0, 0, 1), gz, b.p.y)
+					v.put(str(info.get("bait", "vx_gb_worm_bait")), b.p, 0.25 + sin(sc.t * 5.0) * 0.03, 1.0, Color(0, 0, 0, 1), gz, b.p.y)
 				else:
 					v.add_light(b.p, gz + 8.0, 70.0, Color(1.0, 0.6, 0.25), 0.55 + 0.25 * sin(sc.t * 3.0))
 					v.put("vx_act_stake" if v.has_sprite("vx_act_stake") else "vx_gb_worm_spine_1", b.p, 0.0, 1.6, Color(0, 0, 0, 1), gz, b.p.y)
+	if plain and phase != "bait":
+		for b in baits:
+			if b.get("set", false) and beast.ate() and sc.visible_at(b.p, 60.0):
+				v.put("vx_gb_hill_post_x", b.p, 0.4, 1.0, Color(0, 0, 0, 1), sc.ground_lift(b.p), b.p.y - 20.0)
 	if sc.visible_at(camp, 120.0):
 		gz = sc.ground_lift(camp)
 		v.put("vx_wd_tent", camp + Vector2(-46, -14), 0.0, 1.0, Color(0, 0, 0, 1), gz, camp.y - 14.0)
@@ -463,6 +573,30 @@ func draw(v):
 			v.put("vx_dec_crates", camp, 0.4, 1.0, Color(0, 0, 0.2, 1), gz, camp.y)
 			v.add_light(camp, gz + 12.0, 60.0, Color(1.0, 0.75, 0.3), 0.6)
 	beast.draw(v)
+
+func _draw_plain(v):
+	for s in slabs:
+		if sc.visible_at(s.p, 150.0):
+			var j: float = float(s.shake)
+			var off := Vector2(sin(sc.t * 61.0), cos(sc.t * 53.0)) * 2.5 * j
+			var down: bool = int(s.state) >= 2
+			v.put("vx_gb_hill_crag_%d%s" % [int(s.v), ["", "_c", "_r"][int(s.state)]], s.p + off, 0.0, 1.0, Color(0, 0, 0, 1), sc.site_lift(s.p) - 2.0, s.p.y + (-40.0 if down else 10.0))
+	for q in wall:
+		if sc.visible_at(q[0], 170.0):
+			v.put("vx_gb_hill_crag_%d" % int(q[1]), q[0], 0.0, float(q[2]), Color(0, 0, 0, 1), sc.site_lift(q[0] + Vector2(0, 30)) - 3.0, q[0].y + 12.0)
+	for x in falls:
+		if sc.visible_at(x.p, 60.0):
+			v.put("vx_gb_hill_boulder_1", x.p, float(x.a), float(x.k), Color(0, 0, 0, 1), sc.site_lift(x.p) - 4.0, x.p.y)
+	var nm := wood()
+	for x in trees:
+		if sc.visible_at(x.p, 130.0):
+			var z: float = sc.site_lift(x.p)
+			if float(x.fell) < 0.0:
+				v.put(nm, x.p, float(x.a), float(x.k), Color(0, 0, 0, 1), z, x.p.y)
+			else:
+				var d: Vector2 = x.dir
+				var lean := Basis(Vector3(-d.y, d.x, 0), 1.42 * ease(float(x.fell), 2.6)) * Basis(Vector3(0, 0, 1), float(x.a))
+				v.put_limb(nm, Vector3(x.p.x, x.p.y, z + 3.0), lean, Vector3.ZERO, float(x.k), 0.0, x.p.y - 8.0, z)
 
 func _sign(v, s: Dictionary, gz: float):
 	var done := read(s.key)
@@ -474,6 +608,17 @@ func _sign(v, s: Dictionary, gz: float):
 				v.put("vx_gb_worm_spine_%d" % (i % 2), s.p + o, 2.4 + i * 0.5, 1.5, Color(0, 0, hot, 1), gz - 1.0, s.p.y + o.y)
 			v.put("vx_gb_worm_shard_0", s.p + Vector2(8, 14), 0.6, 1.6, Color(0, 0, hot, 1), gz, s.p.y + 14.0)
 			v.put("vx_gb_worm_shard_1", s.p + Vector2(-34, 20), 2.0, 1.5, Color(0, 0, hot, 1), gz, s.p.y + 20.0)
+		"prints":
+			for i in range(8):
+				var o := Vector2(-150 + i * 42, (24.0 if i % 2 else -24.0) + i * 5.0)
+				v.put("vx_gb_hill_print", s.p + o, 0.12, 1.0, Color(0, 0, hot, 1), gz - 1.0, s.p.y - 60.0)
+				if i % 4 == 2:                             # the foot it drags
+					v.put("vx_gb_hill_scar", s.p + o + Vector2(-34, -2), 0.12, 0.6, Color(0, 0, hot, 1), gz - 1.0, s.p.y - 60.0)
+		"gored":
+			v.put("vx_gb_hill_crag_1_c", s.p + Vector2(0, -26), 0.0, 0.8, Color(0, 0, hot, 1), gz - 2.0, s.p.y - 20.0)
+			v.put("vx_gb_hill_scar", s.p + Vector2(-26, 22), 0.5, 1.0, Color(0, 0, hot, 1), gz - 1.0, s.p.y - 10.0)
+			for i in range(3):
+				v.put("vx_gb_hill_chip_%d" % i, s.p + Vector2(-20 + i * 24, 16 + (i % 2) * 14), i * 2.1, 1.4, Color(0, 0, hot, 1), gz, s.p.y + 20.0)
 		"rock":
 			v.put("vx_gb_worm_shard_1", s.p, 1.1, 1.7, Color(0, 0, hot, 1), gz, s.p.y)
 			for i in range(4):
@@ -484,11 +629,18 @@ func _sign(v, s: Dictionary, gz: float):
 		v.add_light(s.p, gz + 14.0, 90.0, Color(0.6, 0.9, 1.0), 0.5 + 0.2 * sin(sc.t * 3.0))
 
 func shade():
+	if plain:
+		for s in slabs:
+			sc._shadow(s.p + Vector2(8, 6), 74.0 if int(s.state) < 2 else 60.0, 0.75)
+		for x in trees:
+			sc._shadow(x.p, 34.0, 0.55)
 	beast.shade()
 
 func fx(ci: CanvasItem, vt: float):
 	for m in beast.marks():
 		mark(ci, vt, m)
+	if beast.has_method("fx"):
+		beast.fx(ci, vt)
 
 ## Where a blow will land: the ring it will fill, and how soon.
 func mark(ci: CanvasItem, vt: float, m: Dictionary):

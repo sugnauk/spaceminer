@@ -147,17 +147,22 @@ static func toward(p: Vector2, face: float, at: Vector2) -> float:
 ## legs: "sit", "kneel", or "" to stand and walk; turn: the head's own angle.
 static func draw(v, who: Dictionary, p: Vector2, face: float, lift: float, order: float, dist := 0.0, moving := false, arms := "", legs := "", turn := 0.0, flash := 0.0, dip := 0.0):
 	var ps := legs if legs != "" else Gait.pose(dist, moving)
-	var base := "vx_folk_%s_" % who.job
 	var z := lift + (Gait.bounce(dist, moving) if legs == "" else 0.0)
+	stand(v, who, p, face, ps, z, order, moving, arms, turn, flash, dip)
+
+## The same for a caller that has worked out the body's pose (idle, a walk
+## frame, sit, kneel) and height already (oruun.gd).
+static func stand(v, who: Dictionary, p: Vector2, face: float, ps: String, z: float, order: float, moving := false, arms := "", turn := 0.0, flash := 0.0, dip := 0.0):
+	var base := "vx_folk_%s_" % who.job
 	var tn := Wardrobe.cloth(int(who.cloth), flash)
-	var low := legs == "sit" or legs == "kneel"
+	var low := ps == "sit" or ps == "kneel"
 	if low:
 		v.put(base + ps, p, face, 1.0, tn, z, order)
 	else:                            # coat tails swing by themselves
 		var own := "folk_" + str(who.job)
 		v.put(Cloth.bare(v, base + ps, own), p, face, 1.0, tn, z, order)
 		Cloth.wear(v, who, own, p, face, 1.0, tn, z, order, ps)
-	var gun := str(who.get("gun", "")) if legs == "" else ""
+	var gun := str(who.get("gun", "")) if not low else ""
 	if gun != "" and arms == "":
 		arms = "rifle"
 		v.put("vx_chr_gun_" + gun, p, face, 1.0, Color(0, 0, flash, 1), z, order + (0.0036 if sin(face) > -0.3 else 0.00145))
@@ -168,7 +173,28 @@ static func draw(v, who: Dictionary, p: Vector2, face: float, lift: float, order
 	var up := 0.0 if moving or gun != "" else 0.28 * sin(Time.get_ticks_msec() * 0.0019 + float(who.seed % 628) * 0.01)
 	var top := z + up - (DROP if low else 0.0)
 	v.put(base + "a_" + am, p, face, 1.0, tn, z + up if am in LOW else top, order + 0.0012)
-	v.put("vx_folk_head_" + str(who.head), p, face + turn, 1.0, Wardrobe.skin(int(who.skin), flash), top - dip, order + 0.002)
+	if who.has("hands"):             # bare hands of another people, over the gloves
+		var hm := "vx_chr_oruun_hands_%s_%s" % [who.hands, am]
+		if v.has_sprite(hm):
+			v.put(hm, p, face, 1.0, Color(0, 0, flash, 1), z + up if am in LOW else top, order + 0.0014)
+	if who.has("face"):              # a head with colours of its own
+		v.put(str(who.face), p, face + turn, 1.0, Color(0, 0, flash, 1), top - dip, order + 0.002)
+	else:
+		v.put("vx_folk_head_" + str(who.head), p, face + turn, 1.0, Wardrobe.skin(int(who.skin), flash), top - dip, order + 0.002)
+
+## Someone in a whole armour set, the player's own (suits.gd SETS), helmet on:
+## station guards, spacers who never take it off. who: {set, cloth}.
+static func armoured(v, who: Dictionary, p: Vector2, face: float, ps: String, z: float, order: float):
+	var tn := Wardrobe.cloth(int(who.cloth))
+	var top := z - (DROP if ps == "sit" else 0.0)
+	var k := str(who.set)
+	v.begin_group()
+	v.put("vx_chr_body_" + ps, p, face, 1.0, tn, z, order)
+	v.put("vx_chr_legs_%s_%s" % [k, ps], p, face, 1.0, tn, z, order + 0.0005)
+	Cloth.torso(v, who, k, p, face, tn, top, order, ps, Cloth.FREE, z)
+	v.put("vx_chr_arms_%s_%s" % [k, ps], p, face, 1.0, tn, z, order + 0.0012)
+	Cloth.topped(v, who, "vx_chr_helmet_" + k, "helm_" + k, p, face, tn, top, order + 0.003)
+	v.end_group()
 
 ## Someone behind a counter or by a ship they are selling: k has the state the
 ## scene steps (idle, wave, bow, point), st (how long), and inside or close;

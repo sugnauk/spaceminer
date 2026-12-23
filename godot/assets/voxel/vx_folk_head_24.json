@@ -1,10 +1,10 @@
 {
  "name": "vx_folk_head_24",
  "voxel": 1.5,
- "w": 28,
+ "w": 32,
  "h": 28,
  "pad": 1,
- "depth": 28,
+ "depth": 34,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

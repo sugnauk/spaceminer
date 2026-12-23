@@ -1837,7 +1837,8 @@ func draw_room(v):
 			continue
 		if n.has("oruun"):
 			var go: bool = n.wait <= 0.0
-			Oruun.put(v, n.oruun, Oruun.pose(float(n.walk), go, false), n.p, n.face, floor_z(n.p) + bounce(n.walk, go), n.p.y + 0.1)
+			Oruun.put(v, n.oruun, Oruun.pose(float(n.walk), go, false), n.p, n.face, floor_z(n.p) + bounce(n.walk, go), n.p.y + 0.1, 0.0,
+				"" if go else Folk.doing(n.oruun, "idle", t), Folk.toward(n.p, float(n.face), player.p) if n.p.distance_to(player.p) < 44.0 else Folk.glance(n.oruun, t) * (0.5 if go else 1.0))
 			continue
 		var who := Folk.of(n, "pilot" if n.model == "pilot" else ["dockhand", "engineer", "dockhand"][int(n.speed) % 3], int(n.speed * 100.0))
 		var mv: bool = n.wait <= 0.0

@@ -31,6 +31,20 @@ const KINDS := {
 			{"key": "carcass", "label": "Near the carcass: it feeds longer", "at": [0.36, 0.42], "say": ""},
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.5, 0.78], "say": ""}],
 		"parts": {"collar": "gw_collar", "belly": "gw_belly", "back": "gw_spine", "jaws": "gw_fang"}, "always": "gw_ember"},
+	"hill": {"name": "Hillback", "biomes": ["savanna", "meadow"], "tier": 3, "cuts": [0.6, 0.25], "den": "plain", "zoom": 0.52, "lair": [0.5, 0.27],
+		"names": ["Old Barrow", "The Walking Acre", "Grandmother Hill", "The Landlord", "Sleeping Martha", "Mount Trouble", "Green Thunder"],
+		"desc": "%s, a Hillback, got up from under a survey camp at %s on %s and flattened it. It looks like a hill until it moves. Track it, call it out and kill it",
+		"slabs": [[0.15, 0.34], [0.33, 0.7], [0.385, 0.33], [0.6, 0.72], [0.6, 0.22], [0.88, 0.64]],
+		"signs": [
+			{"key": "prints", "label": "Look at the footprints", "at": [0.24, 0.55], "model": "prints", "say": "It drags its left foreleg: the knee is half gone already. Break it and it runs slower"},
+			{"key": "wreck", "label": "Look at the flattened crawler", "at": [0.77, 0.86], "model": "vx_gb_hill_wreck", "k": 1.15, "a": 0.3, "say": "Run down in a straight line. You know the look of it now: more warning before it moves"},
+			{"key": "scar", "label": "Look at the gored rock", "at": [0.5, 0.1], "model": "gored", "say": "It ran into the rock here, and lay beside it a good while. It'll stay down longer when it hits something"}],
+		"baits": [
+			{"key": "rocks", "label": "Between the standing rocks", "at": [0.47, 0.52], "say": ""},
+			{"key": "cliff", "label": "Under the rock wall: it can't miss that, but there's little room", "at": [0.36, 0.1], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.82], "say": ""}],
+		"bait": "vx_gb_hill_post", "bait_say": "The horn is calling like a rival. Get clear of it",
+		"parts": {"brow": "hb_brow", "knees": "hb_knee", "horns": "hb_horn", "shell": "hb_shell"}, "always": "hb_amber", "trophy": "vx_gb_hill_horn"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -143,6 +157,7 @@ static func date(t: float) -> String:
 # ------------------------------------------------------------ on the wall
 
 const Worm := preload("res://src/planets/giants/worm_body.gd")
+const Hill := preload("res://src/planets/giants/hill_body.gd")
 
 ## What hangs in the armoury: the last of each kind you killed, newest first.
 func heads() -> Array:
@@ -165,4 +180,11 @@ func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := fa
 		"worm":
 			var at := Vector3(p.x, p.y - 1.0, lift + 50.0)
 			Worm.head(v, at, Vector3(0.12, 0.82, 0.34).normalized(), Vector2(0, 1), {"open": 0.7, "glow": 0.0, "roll": 0.0}, 0.42, Callable(), 0.08 if lit else 0.0)
+		"hill":
+			var n := [0]
+			var put := func(what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0, _full := false):
+				n[0] += 1
+				v.put_limb("vx_gb_hill_" + what, q, b, pivot, s, 0.08 if lit else 0.0, order + 0.02 + n[0] * 0.001)
+			var w: Basis = Hill.Limbs.aim(Vector3(0.18, 0.86, -0.12).normalized(), Vector3(0, 0, 1))
+			Hill.skull(put, Vector3(p.x - 2.0, p.y - 4.0, lift + 48.0), w, {"open": 0.35}, Vector3(0, v.view_tan, 1).normalized(), 0.40)
 	v.add_light(p + Vector2(0, 40), lift + 60.0, 92.0, Color(1.0, 0.82, 0.6), 1.5 if lit else 1.0)

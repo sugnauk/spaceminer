@@ -122,7 +122,7 @@ func draw(v):
 			"vharr":
 				v.put("vx_foe_husk_boss_idle", p, d.angle() if near else PI * 0.5, 1.15, room.tint(room.HALL_SLOT), z, p.y + 0.1)
 			"oruun":
-				Oruun.put(v, x.who, "idle", p, d.angle() if near else PI * 0.5, z, p.y + 0.1)
+				Oruun.put(v, x.who, "idle", p, d.angle() if near else PI * 0.5, z, p.y + 0.1, 0.0, Folk.doing(x.who, "talk" if near else "idle", room.t))
 			"knot":
 				var k := float(x.t) / KNOT_T
 				var beat := 0.5 + 0.5 * sin(room.t * (3.0 + 5.0 * k))
