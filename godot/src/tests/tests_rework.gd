@@ -4093,17 +4093,23 @@ func test_oruun_quarter():
 			people.append({"role": role, "head": h})
 	for job in O.JOBS:
 		for h in O.JOBS[job].heads:
-			people.append(O.dressed(O.JOBS[job].torso, O.JOBS[job].legs, h))
+			people.append(O.dressed(O.JOBS[job].torso, h))
 	for i in range(O.TORSOS.size()):
-		people.append(O.dressed(O.TORSOS[i], O.TROUSERS[i % O.TROUSERS.size()], O.FACES[i % O.FACES.size()]))
+		people.append(O.dressed(O.TORSOS[i], O.FACES[i % O.FACES.size()]))
 	for k in O.ARMOUR:
-		people.append(O.dressed(k, k, "warden"))
+		people.append(O.dressed(k, "warden"))
 	for who in people:
 		for m in O.models(who):
 			if not FileAccess.file_exists("res://assets/voxel/%s.json" % m) and not missing.has(m):
 				missing.append(m)
 	ok(missing.is_empty(), "the Oruun have a model for every pose, in robes, work clothes, shop clothes and armour %s" % str(missing.slice(0, 3)))
-	ok(O.TORSOS.all(func(k): return g.personal.TORSO.has(k)) and O.ARMOUR.all(func(k): return preload("res://src/onfoot/suits.gd").SETS.has(k)) and O.TROUSERS.all(func(k): return g.personal.TROUSERS.has(k)), "and they buy from the same shelves as you")
+	ok(O.TORSOS.all(func(k): return k in O.Folk.TOWN) and O.ARMOUR.all(func(k): return O.Suits.SETS.has(k)), "and they dress like the humans round them")
+	var still: Array = []
+	for pose in ["talk0", "talk1", "fold", "hips", "drink0", "slate0", "lean", "clasp", "wave0", "point", "type0"]:
+		for m in O.ROLES.map(func(r): return "vx_chr_oruun_%s_%s" % [r, pose]) + O.TONES.values().map(func(t): return "vx_chr_oruun_hands_%s_%s" % [t, pose]):
+			if not FileAccess.file_exists("res://assets/voxel/%s.json" % m) and not still.has(m):
+				still.append(m)
+	ok(still.is_empty(), "and talk with their hands as humans do %s" % str(still.slice(0, 3)))
 	var room = _station_at("crossroads")
 	ok(room != null and room.homes, "Crossroads station has Oruun homes up its tower")
 	if room == null or not room.homes:
@@ -9716,6 +9722,23 @@ func test_landings():
 			g.camera.position = cam
 	ok(terra_sites.size() >= 3 and far_ok, "landing zones on a planet never overlap")
 	ok(over_ok, "over a site's light you land at that site, and its spot on the globe is right under you")
+	# --- sites in the sea move to the nearest shore (the globe itself is never drawn headless)
+	var N: int = L.Beacons.GRID
+	var land := PackedByteArray()
+	land.resize(N * N)
+	for i in N * N:
+		land[i] = 1 if i % N > N / 2 else 0           # sea on the left half
+	var dry_ok := true
+	var set_down: Array = []
+	for off in L.beacons.on_disc("terra").values():
+		var at: Vector2 = L.Beacons.ashore(off, set_down, land)
+		dry_ok = dry_ok and at.x > 0.0 and at.length() <= L.Beacons.FACE
+		dry_ok = dry_ok and set_down.all(func(o): return at.distance_to(o) >= L.Beacons.GAP * 0.7)
+		set_down.append(at)
+	ok(dry_ok, "sites in the sea move ashore and stay apart")
+	ok(L.Beacons.ashore(Vector2(0.4, 0.1), [], land) == Vector2(0.4, 0.1), "a site on dry land stays put")
+	land.fill(0)
+	ok(L.Beacons.ashore(Vector2(-0.3, 0.2), [], land) == Vector2(-0.3, 0.2), "a world with no land keeps its sites where they were")
 	var click: Vector2 = L.site_pos(camp) + Vector2(40, 30)
 	# --- the end of a trip: a short countdown, then down
 	var B = L.beacons

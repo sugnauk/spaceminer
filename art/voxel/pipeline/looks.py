@@ -136,7 +136,7 @@ def clothes(k):
         m.box(4, -1, 22, 5, 1, 23, "white")
         S.tails(m, "orange", "gold", z0=4)
         S.belt(m, f, pouches=False)
-        S.sash(m, f, mat="war_red", mat2="war_red2")
+        S.bandolier(m, f, 1, mat="wood_warm2", shot="gold")          # a sword belt, across the chest
         S.collar(m, "orange", "gold", z1=32)
         F.put(m, (Z > 31) & (Z < 32), "gold", only_solid=True)
     elif k == "hoodie":               # smuggler: hood down, pouch, one strap
@@ -168,7 +168,6 @@ def clothes(k):
         _front(m, f, 16, 28, 1, "ivory2", 2.4)
         F.put(m, (np.abs(np.abs(Y) - 2.5) < 0.6) & (X > 4) & (Z > 16) & (Z < 27), "wood_warm2", only_solid=True)
         S.belt(m, f)
-        S.sash(m, f, mat="war_red2", mat2="red_dark")
         S.bandolier(m, f, 1, flip=-1)
         F.emblem(m, 25, "ivory", face="back")
     elif k == "flannel":              # deckhand: a striped jersey under an open shirt

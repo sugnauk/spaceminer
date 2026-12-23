@@ -16,6 +16,9 @@ const Style := preload("res://src/ui/ui_style.gd")
 const FACE := 0.62           # planet sites stay inside this share of the disc's radius
 const MOON_FACE := 0.6
 const GAP := 0.26            # sites on a planet are at least this far apart (disc radii)
+const DRY_R := 0.045         # a site wants this much dry ground round it (disc radii)
+const GRID := 121            # the land map of a planet's face: GRID x GRID points ...
+const GRID_R := 0.7          # ... out to this far from the disc's centre
 const PORT_Y := 0.46         # ports sit low on the disc, on the station's side
 const R := 300.0             # flight-plane radius of a planet site's zone
 const NAME_R := 5200.0       # sites nearer than this show their names
@@ -26,6 +29,8 @@ const COLS := {"city": Color("#ffe08a"), "lz": Color("#8fffc0"), "outpost": Colo
 var g
 var _spots := {}             # body key -> {site key: disc offset}
 var _src = null              # the site list those came from
+var _dry := {}               # planet body key -> PackedByteArray land map (1 = dry)
+var _hd = null               # the planet look we listen to (planet_hd.gd)
 
 func _init(game):
 	g = game
@@ -34,7 +39,8 @@ func _init(game):
 
 ## Where the sites of a body sit on its disc, in disc radii from the centre
 ## (+y down the screen): {site key: Vector2}. Seeded by site, placed in list
-## order, so a new claim never moves an older site.
+## order, so a new claim never moves an older site. On a planet whose land is
+## known (_read_land) a site that fell in the sea moves to the nearest shore.
 func on_disc(body_key: String) -> Dictionary:
 	var all: Array = g.landing.sites()
 	if not is_same(_src, all):
@@ -61,9 +67,101 @@ func on_disc(body_key: String) -> Dictionary:
 				best = at
 			if near >= (0.6 if moon else GAP):
 				break
-		out[str(s.key)] = best
+		out[str(s.key)] = ashore(best, out.values(), _dry[body_key]) if _dry.has(body_key) else best
 	_spots[body_key] = out
 	return out
+
+## The nearest dry spot to `at` that keeps clear of the sites in `taken`; on
+## a world of small islands a smaller one, or one closer to a neighbour.
+static func ashore(at: Vector2, taken: Array, land: PackedByteArray) -> Vector2:
+	for want in [[DRY_R, GAP], [DRY_R * 0.5, GAP], [DRY_R * 0.5, GAP * 0.75], [0.0, GAP * 0.75]]:
+		for ring in 62:
+			var d := ring * 0.02
+			var n := maxi(1, int(TAU * d / 0.03))
+			for i in n:
+				var q := at + Vector2.from_angle(TAU * i / n) * d
+				if q.length() > FACE or not _dry_at(q, float(want[0]), land):
+					continue
+				if taken.all(func(o): return q.distance_to(o) >= minf(float(want[1]), at.distance_to(o))):
+					return q
+	return at                          # no land at all: a platform at sea
+
+static func _dry_at(q: Vector2, r: float, land: PackedByteArray) -> bool:
+	for i in 9:
+		var p := q + (Vector2.from_angle(TAU * i / 8.0) * r if i > 0 else Vector2.ZERO)
+		var c := ((p / GRID_R * 0.5 + Vector2(0.5, 0.5)) * (GRID - 1)).round()
+		if land[clampi(int(c.y), 0, GRID - 1) * GRID + clampi(int(c.x), 0, GRID - 1)] == 0:
+			return false
+	return true
+
+## Listens for the globe's look, which is drawn on the GPU a moment after you
+## arrive (never in a headless run: sites then keep their first spots).
+func _watch_globe():
+	if _hd != null or g.planet_view == null:
+		return
+	_hd = g.planet_view.hd
+	_hd.baked.connect(_read_land)
+	if not _hd.textures.is_empty() and float(_hd.material.get_shader_parameter("ready")) >= 1.0:
+		_read_land()
+
+## The look of the planet below you, for the Landing map's globe (body 0.86);
+## null for a moon or before it is drawn.
+func look_of(body_key: String) -> ShaderMaterial:
+	if _hd == null or not _dry.has(body_key) or g.landing.body_wi(body_key) != int(g.planet_view.planet_i):
+		return null
+	if float(_hd.material.get_shader_parameter("ready")) < 1.0:
+		return null
+	var m: ShaderMaterial = _hd.material.duplicate()
+	m.set_shader_parameter("tilt", g.planet_view.look_tilt(0.0))
+	m.set_shader_parameter("body", 0.86)
+	return m
+
+## Notes which parts of the planet's face are dry, and moves its sites there.
+func _read_land():
+	var wi := int(g.planet_view.planet_i)
+	var bk := ""
+	for b in g.landing.bodies(wi):
+		if b.kind != "moon":
+			bk = str(b.key)
+	if bk == "" or _dry.has(bk):
+		return
+	var look: Dictionary = _hd.describe(g.db.planets[wi])
+	if float(look.turning) > 0.0:
+		return                         # a gas giant turns, and has no ground
+	var img: Image = _hd.textures[2].get_image()
+	if img == null or img.is_empty():
+		return
+	var to := aim() if g.waypoint != null and wi == int(g.S.current) else ""
+	_dry[bk] = land_map(img, look.pose * Basis(Vector3.RIGHT, -g.planet_view.look_tilt(0.0)), int(_hd.face), int(_hd.GUTTER))
+	_spots.erase(bk)
+	if to != "" and str(g.landing.site(to).get("body", "")) == bk:
+		g.waypoint = spot(to)
+
+## The land map of the face you see: terrain height is the alpha of the
+## planet's third atlas, 0 on open water, lava and acid (planet_hd.gdshader).
+## `pose` turns view directions into planet directions.
+static func land_map(img: Image, pose: Basis, face: int, gutter: int) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(GRID * GRID)
+	for y in GRID:
+		for x in GRID:
+			var v := (Vector2(x, y) / (GRID - 1) * 2.0 - Vector2.ONE) * GRID_R
+			var d: Vector3 = pose * out_of(v)
+			var c := cube_uv(d)
+			var cs := face + gutter * 2
+			var px := int(c.z) % 3 * cs + gutter + clampi(int((c.x * 0.5 + 0.5) * face), 0, face - 1)
+			var py := int(c.z) / 3 * cs + gutter + clampi(int((c.y * 0.5 + 0.5) * face), 0, face - 1)
+			out[y * GRID + x] = 1 if img.get_pixel(px, py).a > 0.01 else 0
+	return out
+
+## Same as cube_uv in planet_noise.gdshaderinc: (u, v, cube face).
+static func cube_uv(d: Vector3) -> Vector3:
+	var a := d.abs()
+	if a.x >= a.y and a.x >= a.z:
+		return Vector3(-d.z / a.x, -d.y / a.x, 0.0) if d.x > 0.0 else Vector3(d.z / a.x, -d.y / a.x, 1.0)
+	if a.y >= a.z:
+		return Vector3(d.x / a.y, d.z / a.y, 2.0) if d.y > 0.0 else Vector3(d.x / a.y, -d.z / a.y, 3.0)
+	return Vector3(d.x / a.z, -d.y / a.z, 4.0) if d.z > 0.0 else Vector3(-d.x / a.z, -d.y / a.z, 5.0)
 
 ## The point in the flight plane that is right over a site.
 func spot(key: String, wi := -1) -> Vector2:
@@ -87,7 +185,14 @@ func foot(key: String) -> Vector2:
 	if pv == null or not g.landing.moon(bk).is_empty():
 		return spot(key)
 	var off: Vector2 = on_disc(bk).get(key, Vector2.ZERO)
+	# the ground rolls as the view tilts from play into orbit
+	var up: Vector3 = Basis(Vector3.RIGHT, pv.look_tilt() - pv.look_tilt(0.0)) * out_of(off)
+	off = Vector2(up.x, up.y)
 	return pv.centre() + Vector2(off.x, off.y / g.tilt_sy()) * float(pv.radius)
+
+## The view direction (x right, y down, z toward you) of a disc offset.
+static func out_of(off: Vector2) -> Vector3:
+	return Vector3(off.x, off.y, sqrt(maxf(0.0, 1.0 - off.length_squared())))
 
 func known(s: Dictionary) -> bool:
 	return g.get("explore") == null or g.explore.cave_known(s)
@@ -185,6 +290,7 @@ var bound := ""              # the site the autopilot is flying to
 var land_t := -1.0           # seconds left, -1 = no countdown
 
 func step(dt: float):
+	_watch_globe()
 	camera()
 	if g.paused or (g.ui != null and g.ui.blocking()):
 		return

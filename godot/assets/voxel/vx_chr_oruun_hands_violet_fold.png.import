@@ -2,12 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b80p05mpav5ig"
-valid=false
+uid="uid://d40wpm4h52q4"
+path="res://.godot/imported/vx_chr_oruun_hands_violet_fold.png-8444ae1d69fd3197816ded65b90e9ba5.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
-source_file="res://assets/voxel/vx_at_aquarium.png"
+source_file="res://assets/voxel/vx_chr_oruun_hands_violet_fold.png"
+dest_files=["res://.godot/imported/vx_chr_oruun_hands_violet_fold.png-8444ae1d69fd3197816ded65b90e9ba5.ctex"]
 
 [params]
 

@@ -1,8 +1,8 @@
 {
  "name": "vx_folk_medic_a_wave0",
  "voxel": 1.5,
- "w": 14,
- "h": 26,
+ "w": 22,
+ "h": 28,
  "pad": 1,
  "depth": 28,
  "volume_atlas": true,
