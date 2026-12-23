@@ -11,6 +11,8 @@ extends Node
 ## ends if --foot-bot-quit is given. Used for the ground-combat playtests and
 ## the difficulty sweep in tools/foot_sweep.sh (repo root); never loaded in a normal game.
 ##
+## Over a city: --high <way> (front, service, roof or lift) with
+## --g-type rooftop|afterhours and --g-sv <variation>.
 ## Mission flags (with --derelict or --surface <site>):
 ##   --g-type clear|rescue|bounty|core|vault|salvage  --g-foe bandit|rust|husk|guard
 ##   --g-choice <key> --g-answer keep|take  the offer partway (dilemmas.gd) and its answer
@@ -104,6 +106,8 @@ static func dev_mission(g, base: Dictionary) -> Dictionary:
 				base.tier = int(args[i + 1])
 			"--g-seed":
 				base.seed = int(args[i + 1])
+			"--g-sv":
+				base.sv = args[i + 1]
 	base.desc = str(base.get("desc", ""))
 	return base
 
@@ -116,6 +120,18 @@ static func dev_surface(g, site_key: String):
 	var m := {"id": "gdev", "type": "clear", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit",
 		"tier": 1, "wi": g.sites.planet_of(s), "reward": 1000.0, "seed": 99, "site": str(s.get("name", site_key)), "site_key": site_key, "name": "Dev"}
 	g.ground.st().active = dev_mission(g, m)
+
+## dev: up over a capital, straight in (rooftops.gd, after_hours.gd).
+static func dev_high(g, way: String):
+	var args := OS.get_cmdline_user_args()
+	var m: Dictionary = g.ground.street_offer(0, 1, "afterhours" if "afterhours" in args else "rooftop")
+	if m.is_empty():
+		return
+	m.erase("dil")
+	m.tier = 1
+	g.ground.st().active = dev_mission(g, m)
+	g.ground.ensure_mode()
+	g.scenes.enter("roofs" if str(m.type) == "rooftop" else "afterhours", {"mission": m, "way": way})
 
 ## dev: a gear set for the playtest (starter, mid or late game).
 static func dev_kit(g, kit: String):
@@ -386,6 +402,12 @@ func _goal() -> Vector2:
 		if room.ph == "out":
 			return room.exit_p
 		return room.goals[2].p + Vector2(0, 60)
+	# over a city (rooftops.gd, after_hours.gd): the work or the leader, then
+	# the nearest way down; a facility's locks are further on
+	if "way_out" in room and (bool(ob.done) or room.gone if "gone" in room else bool(ob.done)):
+		return room.nearest_way().p
+	if "leader" in room and not room.leader.is_empty() and not room.leader.dead and room.sv() != "jammers":
+		return room.leader.p
 	# an enemy flagship (site_finale.gd): the next sealed door, the target, out
 	var fin = room.get("fin")
 	if fin is Dictionary and not fin.is_empty():
@@ -409,7 +431,7 @@ func _goal() -> Vector2:
 			var q := p
 			for d in [Vector2(0, 1.2), Vector2(0, -1.2), Vector2(1.2, 0), Vector2(-1.2, 0)]:
 				var o: Vector2 = dr.get_center() + d * room.T
-				if room.floor_at(o) and room.path_to(room.exit_p, o).size() > 1:
+				if room.floor_at(o) and not room.blocked(o, 4.0) and room.path_to(room.exit_p, o).size() > 1:
 					q = o
 			return q
 		for tm in sc.terms:
@@ -430,6 +452,10 @@ func _goal() -> Vector2:
 				var q: Vector2 = rc.get_center() + d * room.T
 				if room.floor_at(q) and room.path_to(room.exit_p, q).size() > 1:
 					return q
+	if "way_out" in room:
+		var todo: Array = room.goals.filter(func(q): return not bool(q.done))
+		todo.sort_custom(func(a, b): return p.distance_to(a.p) < p.distance_to(b.p))
+		return todo[0].p if not todo.is_empty() else room.exit_p
 	if bool(ob.get("done", false)) or bool(ob.get("failed", false)) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken)):
 		return room.exit_p
 	match str(ob.kind):
@@ -601,7 +627,7 @@ func _think(dt: float):
 			"fin_take":
 				want = true
 			"warbase":
-				want = room.mission.has("last") and not bool(room.near.q.get("on", false))
+				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
 			"exit", "sf_ship":
 				want = bool(ob.get("failed", false)) or room.SiteOffer.bot_goal(room) == Vector2.INF and room.SiteOffer.behind(room) == "" and bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
 		if want:

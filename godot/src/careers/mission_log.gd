@@ -25,6 +25,7 @@ const TYPES := {
 	"foot:escort": "Escort on foot", "foot:strike": "Strike and board",
 	"surface:clear": "Clear the camp", "surface:bounty": "Ground bounty", "surface:rescue": "Crash rescue", "surface:salvage": "Salvage the crash",
 	"surface:tail": "Tail the mark", "surface:chase": "Run them down", "surface:witness": "Walk the witness",
+	"surface:rooftop": "Rooftops", "surface:afterhours": "After hours",
 	"merc:escort": "Freighter escort", "merc:bounty": "Outlaw bounty", "merc:runner": "Runner raid", "merc:heist": "Heist",
 	"cargo:plain": "Cargo run", "cargo:rush": "Rush cargo", "cargo:fragile": "Fragile cargo", "cargo:ambush": "Cargo into an ambush",
 	"cargo:hidden": "Hidden contraband", "cargo:blockade": "Blockade cargo", "cargo:smuggle": "Smuggling run",

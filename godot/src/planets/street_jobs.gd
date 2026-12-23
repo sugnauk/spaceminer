@@ -9,6 +9,8 @@ extends RefCounted
 ##   "chase"    street_chase.gd    a courier bolts; run them down
 ##   "witness"  street_witness.gd  walk someone to the train past people who
 ##                                 don't want them to get there
+##   "rooftop", "afterhours"         street_lift.gd: only the way up; the rest
+##                                 is over the city (rooftops.gd, after_hours.gd)
 ##
 ## Shared here:
 ##   * people the job puts in the street (person, walk): dictionaries drawn
@@ -28,7 +30,8 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const T := 24.0
-const TYPES := {"tail": "res://src/planets/street_tail.gd", "chase": "res://src/planets/street_chase.gd", "witness": "res://src/planets/street_witness.gd"}
+const TYPES := {"tail": "res://src/planets/street_tail.gd", "chase": "res://src/planets/street_chase.gd", "witness": "res://src/planets/street_witness.gd",
+	"rooftop": "res://src/planets/street_lift.gd", "afterhours": "res://src/planets/street_lift.gd"}
 const GUNS := {"bandit": ["smg", "rifle"], "rust": ["shotgun", "rifle"], "guard": ["rifle", "smg"]}
 const LOCK_T := 5.0              # s of quiet before weapons lock again
 const FIGHT_R := 900.0           # a gunman further off than this isn't your fight

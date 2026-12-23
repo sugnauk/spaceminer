@@ -301,6 +301,7 @@ static func _beam(s):
 		s.world.add_child(n)
 		s.world.move_child(n, s.fx_node.get_index())
 		d.beam = n
+	(d.beam as Node2D).position = Vector2(0, -s.floor_rise(s.player.p) * s.vox.view_tan)
 	(d.beam as Node2D).queue_redraw()
 
 static func _draw_beam(s, n: Node2D):
@@ -343,7 +344,7 @@ static func lights(s, v):
 		var q := o
 		while q.distance_to(o) < float(step[0]) and s.floor_at(q + s.aim * 8.0):
 			q += s.aim * 8.0
-		v.add_light(q, 26.0, float(step[1]), Color(0.9, 0.94, 1.0), float(step[2]) * k)
+		v.add_light(q, 26.0 + s.floor_rise(q), float(step[1]), Color(0.9, 0.94, 1.0), float(step[2]) * k)
 		if q.distance_to(p) > 1.0:
 			break
 
