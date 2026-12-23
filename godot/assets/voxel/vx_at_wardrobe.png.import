@@ -2,12 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b80p05mpav5ig"
-valid=false
+uid="uid://c3jittctwxivk"
+path="res://.godot/imported/vx_at_wardrobe.png-0ba9fd092261b408f56f3be1cdf1474b.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
-source_file="res://assets/voxel/vx_at_aquarium.png"
+source_file="res://assets/voxel/vx_at_wardrobe.png"
+dest_files=["res://.godot/imported/vx_at_wardrobe.png-0ba9fd092261b408f56f3be1cdf1474b.ctex"]
 
 [params]
 
