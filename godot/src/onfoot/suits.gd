@@ -89,7 +89,7 @@ const SETS := {
 	"drover": {"name": "Drover", "maker": "the frontier's own tailors", "region": "frontier", "cat": "explorer", "cls": 0, "tier": 3, "desc": "Oilskins, a dust mask and a hat worn to rags, for a long way from anywhere."},
 	"praetor": {"name": "Praetor", "maker": "Concord", "region": "concord", "cat": "battle", "cls": 1, "tier": 3, "desc": "Midnight plate edged in ivory under a full cloak: a guard of honour who has been to war."},
 	"warbrand": {"name": "Warbrand", "maker": "Rustbanner", "region": "rust", "cat": "scavenger", "cls": 2, "tier": 3, "desc": "Hull iron over hides and fur, a welded face and the clan's burnt flag down the back."},
-	"broodsworn": {"name": "Broodsworn", "maker": "Vharr", "region": "vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Shed shell laced to a human shape, the resin that holds it still glowing."},
+	"broodsworn": {"name": "Broodsworn", "maker": "Vharr", "region": "vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Grown in a Vharr vat to fit a human, from the same black shell as their soldiers."},
 	"corsair": {"name": "Corsair", "maker": "the free ports", "region": "traders", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A gilt mask in a deep hood, mail of old coins and a silk cloak."},
 	"greatworm": {"name": "Great worm", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell off a Great worm, its teeth stood round your neck. Only ever made at a bench."},
 }
@@ -244,7 +244,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["tails"], "corsair": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+const HANGING := {"drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["cape"], "corsair": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
 ## torso as an invisible stand-in, so they go over it from every side.

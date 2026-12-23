@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bodsgsomscymo"
-path="res://.godot/imported/vx_bare_chr_torso_broodsworn.png-c9d9e100c129413de8730eb161c6bb10.ctex"
+uid="uid://cf3mak0e2k065"
+path="res://.godot/imported/vx_cloth_broodsworn_cape.png-834e6676be767969932ce9d52a139ffe.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_bare_chr_torso_broodsworn.png"
-dest_files=["res://.godot/imported/vx_bare_chr_torso_broodsworn.png-c9d9e100c129413de8730eb161c6bb10.ctex"]
+source_file="res://assets/voxel/vx_cloth_broodsworn_cape.png"
+dest_files=["res://.godot/imported/vx_cloth_broodsworn_cape.png-834e6676be767969932ce9d52a139ffe.ctex"]
 
 [params]
 

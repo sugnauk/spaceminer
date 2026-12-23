@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://eibvfxokbp8j"
-path="res://.godot/imported/vx_cloth_broodsworn_tails.png-9c253c99744f9d8b62854421395d86cc.ctex"
+uid="uid://bri53r1sfw0rc"
+path="res://.godot/imported/vx_chr_cape_broodsworn.png-c0c6c205677e1af2ac3293f65ba56512.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_cloth_broodsworn_tails.png"
-dest_files=["res://.godot/imported/vx_cloth_broodsworn_tails.png-9c253c99744f9d8b62854421395d86cc.ctex"]
+source_file="res://assets/voxel/vx_chr_cape_broodsworn.png"
+dest_files=["res://.godot/imported/vx_chr_cape_broodsworn.png-c0c6c205677e1af2ac3293f65ba56512.ctex"]
 
 [params]
 

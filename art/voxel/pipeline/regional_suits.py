@@ -355,107 +355,151 @@ def warbrand_leg(m, f, l, gap):
 
 
 # ------------------------------------------------------------- broodsworn
-# People who live beside the Vharr: shed shell cut and laced to a human shape,
-# glazed oxblood on black, the resin that holds it still glowing amber.
+# People who fight beside the Vharr, in what the brood sheds: the soldiers'
+# black shell over red flesh, bone along the edges, their long crest, jaws and
+# folded wing cases (vharr_foot.py, vharr_brood.py: the same five colours).
 
-SHELL, SHELL2, EDGE, AMB = "red_dark", "umbra_black", "st_wine", "fire_orange"
+SHELL, SHELL2, FLESH, EDGE, BONE, TIP, EYE = "umbra_black", "smoke_dark", "red_dark", "red2", "fabric_oat2", "ivory2", "neon_red"
+
+
+def spike(m, pts, r0, r1, mat=BONE, tip=TIP):
+    """A bone spine through points, thinning to a pale tip."""
+    n = len(pts) - 1
+    for i in range(n):
+        ra = r0 + (r1 - r0) * i / n
+        straight(m, pts[i], pts[i + 1], ra, tip if i == n - 1 else mat)
 
 
 def broodsworn_helm(m, d):
-    put(m, ring(-5, 5, 5, 28, 38, 1.2), "umbra_black2")
-    # three long plates swept back over the skull, each lapping the next
-    for i, (x1, zt, w) in enumerate(((-1.0, 41.4, 5.8), (2.4, 42.0, 5.4), (5.8, 41.0, 4.6))):
-        top = zt - np.clip(AY - 1, 0, 9) ** 1.35 * 0.55 - np.clip(X - 2, 0, 9) * 0.5
-        s = (X < x1) & (X > x1 - 5.5 - (i == 0) * 2) & (AY < w + (i < 2) * 0.6) & (Z > 36 - (2.4 - i) * 1.6 + 0) & (Z < top)
-        s &= ~((X > -5) & (AY < 4) & (Z < 37)) & ~(np.hypot(np.clip(X, -99, 0) * 0.92, Y) > 6.4) & ~((X < -5) & (Z > 39.6 - AY * 0.4))
-        put(m, s, SHELL if i % 2 else SHELL2)
-        put(m, s & (X > x1 - 1.1), EDGE)
-    for sg in (1, -1):                                             # cheek plates, closing on the jaw
-        for k in range(3):
-            straight(m, (0 + k, 5.2 * sg, 35 - k * 2.2), (6.2, (2.6 - k * 0.4) * sg, 32.4 - k * 2), 1.0, SHELL if k % 2 == 0 else SHELL2)
-        straight(m, (4, 4.8 * sg, 36.6), (6.2, 1.2 * sg, 34.8), 0.75, EDGE)     # brow, drawn down hard
-    m.box(4, -4, 33, 6, 4, 35, "umbra_black2")
-    art(m, "front", 35, mirror((".GG..", "..GG.")), {"G": AMB})
-    art(m, "front", 32, mirror(("....G", ".....", "....G")), {"G": "fire_red"})
-    for i in range(4):                                              # neck, ringed
-        s = shell(5.4, 5.2, 27 + i * 1.7, 28.7 + i * 1.7) & (X < 1)
-        put(m, s, SHELL if i % 2 else SHELL2)
-    put(m, (np.abs(X + 6.6) < 1.4) & (AY < 1) & (Z > 29) & (Z < 37) & (np.floor(Z) % 3 != 0), AMB, only_solid=True)
+    put(m, ring(-5, 4.6, 4.8, 28, 38, 1.2), SHELL2)
+    for i in range(4):                                              # a throat of ringed flesh
+        s = shell(5.2 + (i % 2) * 0.5, 5.0 + (i % 2) * 0.5, 27 + i * 1.5, 28.5 + i * 1.5) & (X < 2)
+        put(m, s, FLESH if i % 2 else SHELL2)
+    # the crest: from the brow up and back, long and narrow, flesh under it
+    t = np.clip((6.4 - X) / 19.4, 0, 1)
+    wide = 5.4 - 4.1 * t ** 1.05
+    top = 38.4 + 8.4 * np.sin(np.clip(t * 1.5, 0, 1.45)) - np.clip(AY - 0.6, 0, 9) ** 1.4 * 0.5
+    thick = np.interp(t, (0, 0.3, 1), (3.0, 4.6, 2.0))
+    c = (X < 6.4) & (X > -13.0) & (AY < wide) & (Z < top) & (Z > top - thick - 1.0)
+    put(m, c, SHELL)
+    put(m, c & (Z < top - thick + 0.4), FLESH)
+    put(m, c & (AY > wide - 1.1) & (Z > top - 2.2), EDGE)
+    for k in range(6):                                              # bone plates down the middle of it
+        x = 3.6 - k * 3.2
+        put(m, c & (AY < 1.4 - k * 0.1) & (X < x) & (X > x - 1.9) & (Z > top - 1.2), BONE if k % 2 else TIP)
+    for sg in (1, -1):
+        spike(m, ((-3, 4.6 * sg, 38), (-6.5, 6.2 * sg, 40.4), (-9.6, 6.0 * sg, 43.6)), 1.1, 0.7)       # a spine each side, swept back
+        for k, z in enumerate((35.4, 33.2)):                       # cheek shell, lapped
+            straight(m, (-1, 5.3 * sg, z + 1), (4.4, 4.2 * sg, z - 0.8), 1.15, SHELL)
+            straight(m, (-1, 5.9 * sg, z), (4.2, 4.8 * sg, z - 1.8), 0.6, EDGE)
+        spike(m, ((2.6, 5.2 * sg, 31), (6.4, 4.4 * sg, 29.8), (8.2, 2.2 * sg, 28.6)), 1.2, 0.75)          # tusks closing on the jaw
+    m.box(4, -4, 33, 6, 4, 36, SHELL2)
+    brow = (X > 3) & (X < 8 - AY * 0.55) & (AY < 5.2) & (Z > 35.2 + AY * 0.34) & (Z < 37.6 + AY * 0.2)
+    put(m, brow, SHELL)
+    put(m, brow & (Z > 36.4 + AY * 0.25), EDGE)
+    art(m, "front", 36, mirror((".G...", ".GGG.", "..GG.")), {"G": EYE})
+    m.box(4, -3, 29, 6, 3, 33, FLESH)
+    for y in (-3, -1, 0, 2):                                        # teeth
+        m.box(6, y, 31, 7, y + 1, 33, TIP if y in (-1, 0) else BONE)
+        m.box(5, y, 28, 7, y + 1, 29, BONE)
 
 
 def broodsworn_body(m, f, d, hang):
-    put(m, f.torso(13, 27, g=1), "umbra_black2")
-    art(m, "front", 27, mirror(("SSSSS.", "SSSSSS", "ESSSSS", ".ESSSS", ".TESSS", ".TTESS", "..TTEE", "..TTTT")),
-        {"S": SHELL, "E": EDGE, "T": SHELL2}, out=2)              # two breast shells meeting at a seam of resin
-    art(m, "front", 26, mirror(("......", "......", ".....G", "......", ".....G", ".....G")), {"G": AMB})
-    for i, z in enumerate((19, 17, 15)):                           # belly, segment on segment
-        w = 5 - i * 0.6
-        s = f.torso(z - 2, z, g=2) & (X > 0) & (AY < w)
-        put(m, s, SHELL2 if i % 2 else SHELL)
-        put(m, s & (Z < z - 1), EDGE if i == 0 else "umbra_black2")
-    for sg in (1, -1):                                             # resin that ran and set down the ribs
-        for x, z0 in ((3, 16), (0, 18), (-3, 17)):
-            put(m, (np.abs(X - x) < 0.6) & (np.abs(Y - 6.4 * sg) < 1.1) & (Z > z0) & (Z < 23), "fire_dark", only_solid=True)
+    put(m, f.torso(13, 27, g=1), FLESH)
+    put(m, f.torso(13, 21, g=1) & (np.floor(Z) % 2 == 0), EDGE)         # ribbed flesh at the waist
+    art(m, "front", 27, mirror(("EEEEEE", "SSSSSE", "SSSSSE", "DSSSSE", "EDSSSE", ".EEDDE", "...BBB")), {"S": SHELL, "D": SHELL2, "E": EDGE, "B": BONE}, out=2)
+    art(m, "front", 25, mirror((".SSSE.", "..SSE.", "...SE.", "....E.")), {"S": SHELL, "E": EDGE}, out=1)        # a second plate standing off the first, the glow between
+    art(m, "front", 25, mirror((".....G",) * 4), {"G": EYE})
+    for i, z in enumerate((20, 17.6, 15.2)):                        # belly shell, narrowing
+        w = 4.2 - i * 0.7
+        q = f.torso(z - 1.6, z, g=2) & (X > 0) & (AY < w)
+        put(m, q, SHELL)
+        put(m, q & (AY > w - 1.1), BONE)
+    for sg in (1, -1):                                              # ribs round the sides, bone at their ends
+        for k, z in enumerate((21.4, 18.8, 16.2)):
+            straight(m, (-3, 6.2 * sg, z + 1.2), (3.6, 5.6 * sg, z - 0.6), 0.85, SHELL)
+            straight(m, (3.8, 5.4 * sg, z - 0.6), (5.2, 4.2 * sg, z - 1.2), 0.65, TIP)
     put(m, f.torso(13, 15, g=2), SHELL2)
-    m.box(5, -1, 13, 6, 1, 15, EDGE)
-    put(m, (X > 5) & (AY < 0.99) & (Z > 13) & (Z < 14), AMB, only_solid=True)
-    for i in range(3):                                            # tassets, long and pointed
-        for sg in (1, -1):
-            y0 = 1.2 + i * 1.9
-            s = (np.abs(Y * sg - y0 - 0.8) < 1.05) & (X > 3.0 - i * 0.6) & (X < 5.4 - i * 0.5) & (Z < 14) & (Z > 6.4 + i + np.abs(Y * sg - y0 - 0.8) * 1.6)
-            put(m, s, SHELL if i % 2 == 0 else SHELL2)
-            put(m, s & (Z < 7.6 + i + np.abs(Y * sg - y0 - 0.8) * 1.6), EDGE)
-    for i in range(5):                                             # the back: broad scutes lapping down, a lit spine
-        z = 27 - i * 2.6
-        w = 6 - i * 0.55
-        s = (X < -4) & (X > -7.2 + i * 0.12 + np.clip(AY - 3, 0, 9) * 0.35) & (AY < w) & (Z < z) & (Z > z - 2.9 - (AY < 2) * 0.8)
-        put(m, s, SHELL if i % 2 == 0 else SHELL2)
-        put(m, s & (Z < z - 1.9 - (AY < 2) * 0.8), EDGE)
-    put(m, (X < -5) & (AY < 0.99) & (Z > 15) & (Z < 26) & (np.floor(Z) % 3 != 0), AMB, only_solid=True)
-    if hang("tails"):                                             # wing-case panels behind the legs
+    for sg in (1, -1):                                              # hip shell, long and pointed
+        for i in range(2):
+            y0 = 1.6 + i * 2.6
+            y = np.abs(Y * sg - y0 - 0.9)
+            q = (y < 1.5) & (X > 2.6 - i) & (X < 5.6 - i * 0.8) & (Z < 14.6) & (Z > 6.6 + i * 1.6 + y * 1.8)
+            put(m, q, SHELL if i == 0 else SHELL2)
+            put(m, q & (Z < 8.0 + i * 1.6 + y * 1.8), BONE)
+    m.box(5, -1, 12, 7, 1, 15, BONE)
+    m.box(6, -1, 13, 7, 1, 14, EYE)
+    for i in range(5):                                              # the back: scutes lapping down, flesh between, a spur on each
+        z, w = 27.4 - i * 2.7, 6 - i * 0.6
+        q = (X < -4) & (X > -7.0 + np.clip(AY - 3, 0, 9) * 0.35) & (AY < w) & (Z < z) & (Z > z - 2.7)
+        put(m, q, SHELL)
+        put(m, q & (Z < z - 1.8), FLESH)
+        if i < 4:
+            spike(m, ((-6.6, 0, z - 1.4), (-8.6, 0, z - 0.2)), 0.95, 0.7)
+    if hang("cape"):                                              # wing cases folded down the back, in rows
         for sg in (1, -1):
             y = Y * sg
-            w = np.interp(Z, (2, 6, 15), (1.6, 4.4, 5.6))
-            s = (X < -3.4 - (15 - Z) * 0.14) & (X > -5.6 - (15 - Z) * 0.14) & (y > 0.6) & (y < w + 0.8) & (Z > 2 + y * 0.5) & (Z < 15)
-            put(m, s, SHELL)
-            put(m, s & ((y > w - 0.4) | (Z < 3.2 + y * 0.5)), EDGE)
-            put(m, s & (np.abs(y - 2.4) < 0.6), SHELL2)
-    c = shell(6, 6, 26, 30.6) & (X < 3.4)
-    put(m, c, SHELL2)
-    put(m, c & (Z > 29.6), EDGE)
+            for i in range(5, -1, -1):
+                z1 = 25.5 - i * 3.5
+                x = -6.8 - i * 0.55
+                w0, w1 = 0.5 + max(0, i - 3) * 0.7, (6.6, 7.4, 7.8, 7.4, 6.2, 4.6)[i]
+                low = z1 - 4.6 - np.where(i == 5, (3 - np.abs(y - 2.8)) * 0.8, np.sin(np.clip(y / w1, 0, 1) * np.pi) * 0.9)
+                q = (X < x + 0.6) & (X > x - 1.2) & (y > w0) & (y < w1) & (Z < z1) & (Z > low)
+                put(m, q, SHELL)
+                put(m, q & (np.abs(y - w1 * 0.5) < 0.6), SHELL2)
+                put(m, q & (Z < low + 1.1), EDGE)
+                put(m, q & (y > w1 - 1.05), BONE if i in (1, 3) else EDGE)
+            put(m, (np.abs(X + 9.8) < 1.1) & (np.abs(y - 3) < 0.9) & (Z > 1.8) & (Z < 4.4), TIP)
+    c = shell(6, 6.2, 26, 30) & (X < 3)
+    put(m, c, SHELL)
+    put(m, c & (Z > 29), EDGE)
 
 
 def broodsworn_pad(m, f, y, z, sg, d):
-    for i in range(4):                                             # shell on shell, the first swept to a blunt point
-        out = 10.4 + i * 0.3
-        lift = np.clip(8 - y, 0, 9) * 0.5
-        s = (np.abs(X) < 4.8 - i * 0.35) & (y > 5) & (y < out) & (z < 29 - i * 2.4 + lift) & (z > 26 - i * 2.4 + lift - 0.4)
-        s &= ~((np.abs(X) > 3.8 - i * 0.35) & (y > out - 1.2))
-        put(m, s, SHELL if i % 2 == 0 else SHELL2)
-        put(m, s & (z < 26.8 - i * 2.4 + lift - 0.4), EDGE)
-    put(m, (np.abs(X) < 1) & (y > 8) & (y < 9.6) & (z > 27) & (z < 31), AMB if sg < 0 else "orange", only_solid=True)
+    r = ((X / 5.2) ** 2 + ((y - 7.4) / 4.4) ** 2 + ((z - 24.6) / 5.4) ** 2)
+    dome = (r < 1) & (y > 4.6) & (z > 21.4)                         # a dome of shell over the flesh of the arm
+    put(m, dome, SHELL)
+    put(m, dome & (z < 22.6), BONE)
+    put(m, dome & (np.abs(z - 25.4 - np.abs(X) * 0.3) < 0.55), EDGE)
+    q = cap(y, z, 18.6, 21.4, 3.6, 10)
+    put(m, q, SHELL2)
+    put(m, q & (z < 19.6), EDGE)
+    at = f.drop
+    for x, h in ((-2.4, 4.4), (1.4, 3.4)):                          # spines, up and out
+        spike(m, ((x, 8.6 * sg, 28.4 - at), (x - 0.8, 10.4 * sg, 29.6 + h * 0.4 - at), (x - 1.8, 11.4 * sg, 28.8 + h - at)), 1.1, 0.7)
+    if sg > 0:
+        put(m, dome & (np.abs(X) < 1) & (y > 10) & (z > 23) & (z < 25), "orange", only_solid=True)
 
 
 def broodsworn_arm(m, l):
-    put(m, l.band(11, 26, g=0), "umbra_black2")
-    for i, q in enumerate((11.6, 13.8, 16)):
-        put(m, l.band(q, q + 2.4, g=1), SHELL if i % 2 == 0 else SHELL2)
-        put(m, l.band(q + 1.4, q + 2.4, g=1, w0=-1), EDGE)
-    put(m, l.band(12, 18.6, g=2, w0=0) & (np.abs(l.U) < 0.99), SHELL2)
-    put(m, l.band(13, 17, g=2, w0=0) & (np.abs(l.U) < 0.99) & (np.floor(l.Q) % 2 == 0), AMB)
+    put(m, l.band(11, 26, g=0), FLESH)
+    put(m, l.band(11, 19, g=0) & (np.floor(l.Q) % 2 == 0), EDGE)
+    for q in (11.8, 14.2, 16.6):
+        put(m, l.band(q, q + 1.8, g=1), SHELL)
+    put(m, l.band(17.4, 18.4, g=1, w0=-1), BONE)
+    k = l.Q - 11.6
+    put(m, l.band(12, 18.6, g=3, w0=0, corner=False) & (np.abs(l.U + 0.4) < 0.9) & (l.W - l.hw < 0.6 + k * 0.32), BONE)      # a blade grown along the forearm
+    put(m, l.band(17.2, 18.6, g=3, w0=0, corner=False) & (np.abs(l.U + 0.4) < 0.9), TIP)
+    put(m, l.band(9.9, 11.4), SHELL2)
+    put(m, l.band(9.9, 11, g=1, u0=0) & (np.floor(l.W) % 2 == 0), TIP)     # claws over the fingers
 
 
 def broodsworn_leg(m, f, l, gap):
-    put(m, l.band(0.6, 14.4) & gap, "umbra_black2")
-    for i, q in enumerate((1, 3.4, 5.8)):
-        s = l.band(q, q + 2.6, g=1) & gap
-        put(m, s, SHELL if i % 2 == 0 else SHELL2)
-        put(m, s & (l.Q > q + 1.6) & (l.U > 0), EDGE)
-    k = np.abs(l.W) - np.clip(12.4 - l.Q, 0, 9) * 0.6
-    put(m, l.band(7.6, 12.4, g=2, u0=1) & (k < 0.6) & (np.abs(l.W) < 2.2) & gap, SHELL)
-    put(m, l.band(7.6, 12.4, g=2, u0=1) & (np.abs(l.W) < 0.8) & (l.Q < 10) & gap, EDGE)
-    put(m, l.band(10.6, 13.6, g=1, w0=0) & gap, SHELL2)
-    put(m, f.boot(l, toe=2) & (Z > l.foot[2] + 1), SHELL2)
+    put(m, l.band(0.6, 14.4) & gap, FLESH)
+    put(m, l.band(7, 14.4) & gap & (np.floor(l.Q) % 2 == 0), EDGE)
+    put(m, l.band(10.4, 14, g=1, w0=-1) & gap & (l.U > -2.4), SHELL)     # thigh shell
+    put(m, l.band(10.4, 11.4, g=1, w0=-1) & gap & (l.U > -2.4), BONE)
+    for i, q in enumerate((1.2, 3.6, 6)):
+        put(m, l.band(q, q + 1.9, g=1) & gap, SHELL)
+        put(m, l.band(q, q + 1, g=1, u0=-1) & gap & (np.abs(l.W) > 1.6), EDGE if i == 2 else SHELL2)
+    put(m, l.band(1.2, 8, g=2, u0=1) & (np.abs(l.W) < 1.6) & gap, SHELL)
+    put(m, l.band(1.2, 7, g=2, u0=1) & (np.abs(l.W) < 0.8) & gap, BONE)
+    put(m, l.band(8, 10.8, g=2, u0=1) & (np.abs(l.W) < 2.2) & gap, SHELL2)
+    put(m, l.band(8.8, 10.4, g=4, u0=1, corner=False) & (np.abs(l.W) < 0.9) & gap, TIP)       # a spur at the knee
+    b = f.boot(l, toe=2)
+    put(m, b, SHELL2)
+    x, y, z = l.foot
+    put(m, b & (X > x + 1.6) & (Z < z + 2) & (np.floor(np.abs(Y - y)) % 2 == 0), TIP)                 # toe claws
 
 
 # ---------------------------------------------------------------- corsair
