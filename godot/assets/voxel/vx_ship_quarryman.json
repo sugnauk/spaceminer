@@ -188,7 +188,8 @@
    "axis": "z",
    "drive": "mine",
    "rate": 14.0,
-   "base": 0.0
+   "base": 0.0,
+   "side": true
   },
   {
    "model": "vx_wk_quarryman_saw_r",
@@ -201,9 +202,11 @@
    "axis": "z",
    "drive": "mine",
    "rate": -14.0,
-   "base": 0.0
+   "base": 0.0,
+   "side": true
   }
  ],
+ "bare": true,
  "rcs_k": 1.23,
  "rcs_low": false
 }

@@ -1,0 +1,14 @@
+{
+ "name": "vx_folk_c_voll_fall1",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 34,
+ "pad": 1,
+ "depth": 32,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "off": 16.5,
+ "facing": "+x"
+}

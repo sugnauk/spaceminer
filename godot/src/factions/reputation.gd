@@ -373,6 +373,8 @@ func discount(si := -1) -> float:
 		si = here()
 	var f := station_faction(si)
 	var od: float = g.orgs.shop_discount(si) if g.get("orgs") != null else 0.0
+	if g.dens.aboard() != "":
+		return g.dens.shop_cut()   # a criminal base: nobody's station, its own prices
 	if f == "":
 		return od
 	return maxf(float(DISCOUNT[rank(f)]), od) + g.runs.discount(f)
@@ -383,6 +385,8 @@ func discount_here() -> float:
 
 ## Why this station won't serve you ("" when it will).
 func refusal(si := -1) -> String:
+	if g.dens.aboard() != "":
+		return ""      # a criminal base answers to nobody outside (its dock asks its own)
 	if si < 0:
 		si = here()
 	var f := station_faction(si)
@@ -406,7 +410,7 @@ func shop_adjust(d: Dictionary, item: Dictionary):
 	var dc := discount()
 	if dc > 0.0 and float(d.price) > 0.0 and k != "hull" and not bool(d.owned):
 		d.price = roundf(float(d.price) * (1.0 - dc))
-		d.desc = str(d.desc) + " %s discount: -%d%%." % [RANKS[rank(station_faction(here()))], int(round(dc * 100.0))]
+		d.desc = str(d.desc) + (" No papers, no taxes: -%d%%." % int(round(dc * 100.0)) if g.dens.aboard() != "" else " %s discount: -%d%%." % [RANKS[rank(station_faction(here()))], int(round(dc * 100.0))])
 
 ## Buy through `f` (a purchase that charges the full price itself) at this
 ## station's discount: the discount is fronted so you can afford the
@@ -504,7 +508,7 @@ func rival_of(o: Dictionary) -> String:
 			return "vharr" if int(o.get("tier", 0)) > 0 else ""
 		"blockade":
 			return "" if str(o.get("foe", "")) in ["pirates", "hunter"] else str(o.get("foe", ""))
-		"plunder", "satheft":
+		"plunder", "satheft", "prize", "lift":
 			return "concord"
 		"rivallab":
 			return ""      # pirates cooking for themselves

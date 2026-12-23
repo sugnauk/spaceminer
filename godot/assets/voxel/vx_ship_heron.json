@@ -186,7 +186,8 @@
    "drive": [
     "scan"
    ],
-   "sweep": 0.55
+   "sweep": -0.55,
+   "side": true
   },
   {
    "model": "vx_wk_heron_petal_r",
@@ -200,7 +201,8 @@
    "drive": [
     "scan"
    ],
-   "sweep": -0.55
+   "sweep": 0.55,
+   "side": true
   },
   {
    "model": "vx_wk_heron_petal_low",
@@ -215,7 +217,7 @@
     "scan"
    ],
    "sweep": 0.55,
-   "under": true
+   "side": true
   },
   {
    "model": "vx_wk_heron_petal_top",
@@ -229,9 +231,11 @@
    "drive": [
     "scan"
    ],
-   "sweep": -0.55
+   "sweep": -0.55,
+   "side": true
   }
  ],
+ "bare": true,
  "rcs_k": 1.25,
  "rcs_low": false
 }

@@ -2,6 +2,26 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.290.0 (2026-12-23)
+
+- Every ship has small steering thrusters at the nose, tail and sides. They puff in short bursts on the side that really pushes the ship as it turns, slides, brakes or settles to dock. Handling and speed are unchanged.
+- The Dreadminer has a great digging wheel. It, the Cutter, the Bastion and the Worldbreaker dig with wheels and drills and no longer carry mining lasers: fly right up to the rock, and they cut 40% faster.
+- On those ships, Beam optics marks add 10% digging speed each in place of range.
+- The Monarch has a turning drone launcher, the Paragon has long guns that slide back when they fire, and the Leviathan has a crane that carries containers along its hold.
+- A second hidden criminal base: Splitrock, an asteroid cracked in two off Ironwake, where a new crew called the Shears cut up stolen ships. Sim Tallow at Ironwake can point you to it, or you can find it yourself.
+- Walk the cutting floor between three half-stripped ships, the parts ledge, the paint bays and ten shops with no papers and lower prices.
+- New: sell a ship whole. Cripple one, stay near it and call the Shears' tug, then settle up with Ada Cutler. Take the money or have it cut up and keep the parts.
+- Two new kinds of job from her table: bring in a named ship in one piece, and steal one from its mooring under a patrol's nose. Keep everyone off the tug until it is away.
+- The lamps outside Slake's Kitchens now light its hull.
+- Thirty story characters now have a look of their own, the same in person, on the radio, on decision cards and in People. You can spot Dagny Brack by her cutting tanks, Sela Roake by her pink mohawk and Admiral Holt by her white cap.
+- Captains and outlaws from the stories look like themselves when you fight them, take them prisoner or bring them down.
+- The admirals stand on the bridges of their own motherships as themselves.
+- People knocked down on foot no longer lose their heads.
+- The Vharr now look like one species: the spitter, the brood officer and Brood-Marshal Sketh are redrawn, and Sketh fights with a war blade.
+- Three new Vharr fighters: broodlings that swarm your legs and slow you, the Thorn, a marksman who aims along a red line, and the brood carrier, whose pods keep hatching until you burst them.
+- Vharr workers and tenders live in their nests and don't fight. Scare a tender and it calls the nearest soldiers.
+- Vharr ships are full of workers and tenders at their jobs, and Vharr traders keep the shops.
+
 ## v0.289.0 (2026-12-23)
 
 - Fixed: named bosses were invisible on foot, with only their name, health bar and shots to go by.

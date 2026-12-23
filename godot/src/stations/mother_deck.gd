@@ -7,6 +7,7 @@ extends "res://src/stations/deck_room.gd"
 ## where you repair, refit and change ships; the harbour master does the
 ## quick jobs. Models: art/voxel/pipeline/mother_decks.py.
 
+const Cast := preload("res://src/onfoot/cast.gd")
 const Plans := preload("res://src/stations/mother_plans.gd")
 const Desk := preload("res://src/stations/mother_desk.gd")
 const MotherItems := preload("res://src/stations/mother_items.gd")
@@ -25,11 +26,11 @@ const SIGNS := {
 		"armour": ["SHED SKINS", "Carapace and plate"], "pharmacy": ["SALVE SACS", "Medpens"], "fleet": ["DRONE CRADLE", "Drones and fleet craft"]},
 	"rust": {"guns": ["BANG & SONS", "Guns, mostly safe"], "bar": ["THE BILGE", "Stout, ale and shots"], "armour": ["PLATES FROM PLATES", "Armour off old hulls"], "noodles": ["BOILER NOODLES", "Stew and noodles"],
 		"bots": ["SPARE HANDS", "Companion bots"], "yard": ["CLAN SLIPWAY", "Small ships · insurance"], "haulers": ["TOW & HAUL", "Haulers and crews"]}}
-const KEEPERS := {"concord": "", "vharr": "vx_vh_officer", "rust": "vx_chr_rust_idle"}
+const KEEPERS := {"concord": "", "vharr": "vx_vh_trader", "rust": "vx_chr_rust_idle"}
 const GUARDS := {"concord": "", "vharr": "vharr", "rust": "vx_chr_rust"}
 ## Who is about: mostly crew of the fleet, with some traders.
 const MIX := {"concord": {"guard": 0.34, "crew": 0.3, "helmet": 0.05, "bot": 0.1, "size": 1.0, "plate": "warden"},
-	"vharr": {"guard": 0.78, "crew": 0.02, "helmet": 0.7, "bot": 0.0, "size": 1.0},
+	"vharr": {"guard": 0.44, "crew": 0.36, "helmet": 0.7, "bot": 0.0, "size": 1.0},
 	"rust": {"guard": 0.3, "crew": 0.36, "helmet": 0.25, "bot": 0.06, "size": 1.0}}
 const LAMP_K := {"concord": 0.9, "vharr": 1.0, "rust": 0.72}
 const GLOW := {"concord": Color(0.3, 0.9, 1.0), "vharr": Color(1.0, 0.18, 0.28), "rust": Color(1.0, 0.5, 0.15)}
@@ -79,7 +80,8 @@ func draw_keeper(v, k: Dictionary):
 	if KEEPERS[fac] == "":
 		super(v, k)
 	else:
-		v.put(KEEPERS[fac], k.p, float(k.face), 1.0, tint(HALL_SLOT), float(k.z), k.p.y + 0.1)
+		var out: bool = fac == "vharr" and str(k.state) in ["wave", "point"]        # a trader holds something out to you
+		v.put(KEEPERS[fac] + ("_a" if out else ""), k.p, float(k.face), 1.0, tint(HALL_SLOT), float(k.z), k.p.y + 0.1)
 
 func flyway(f: int) -> Vector2:
 	return pads[0].p if f == 0 and not pads.is_empty() else super(f)
@@ -306,6 +308,10 @@ func draw_more(v):
 	if admiral != Vector2.INF and visible_at(admiral, 60.0):
 		var d: Vector2 = player.p - admiral
 		var face := d.angle() if d.length() < 90.0 else 0.0
+		var who := Cast.key_of(g.people.name_of(g.people.admiral_of(fac)))
+		if who != "":
+			Cast.meet(v, who, admiral, DAIS_Z, admiral.y + 0.2, player.p, t, 1.2)
+			return
 		v.put(_admiral_model(), admiral, face, 1.3, tint(HALL_SLOT), DAIS_Z, admiral.y + 0.2)
 
 func _admiral_model() -> String:

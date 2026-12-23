@@ -9,6 +9,7 @@ extends RefCounted
 ##   body.add_child(Page.tiles(ui, [["LEVEL", "4", 0.3, c], ...]))
 ##   Page.face("vosk", "leader", "rust", 5)         # a drawn portrait
 
+const Cast := preload("res://src/onfoot/cast.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const GAP := 8
 
@@ -173,7 +174,7 @@ static func stat_card(ui, w: float, icon: String, col: Color, title: String, lin
 
 const SIDE_COL := {"concord": "#7fb2ff", "customs": "#7fb2ff", "rust": "#e8655a", "vharr": "#c77bff", "charter": "#5fe0c0",
 	"toll_line": "#d9b36a", "colonies": "#8fe07a", "frontier": "#9fd0c0", "prospectors": "#ffce69", "wreckwrights": "#ff9a4a",
-	"lantern": "#ffcf5a", "cinder_hand": "#ff5a4a", "oruun": "#b48cff"}
+	"lantern": "#ffcf5a", "cinder_hand": "#ff5a4a", "shears": "#c9604a", "oruun": "#b48cff"}
 const SKIN := ["#f0c8a4", "#dca67c", "#b97d55", "#8d5a3b", "#6a4029", "#e6b48e"]
 const HAIR := ["#2a2224", "#4a3024", "#7a4a2a", "#b98a4a", "#8a8f98", "#d8dce2", "#a8442a"]
 const HATCH := ["#8a5fb8", "#5f7fb0", "#a85f8a"]          # Vharr chitin
@@ -193,10 +194,11 @@ static func face(who: String, role: String, side: String, scale := 5) -> Texture
 	var key := "%s|%s|%s|%d" % [who, role, side, scale]
 	if not _faces.has(key):
 		var px := FACE_N * scale / 2
-		_faces[key] = DPITexture.create_from_string(_face_svg(who, role, side, px))
+		var pic := Cast.portrait(who if Cast.has(who) else Cast.key_of(who))      # the stories' own people
+		_faces[key] = pic if pic != null else DPITexture.create_from_string(_face_svg(who, role, side, px))
 	var r := TextureRect.new()
 	r.texture = _faces[key]
-	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.custom_minimum_size = Vector2.ONE * (FACE_N * scale / 2)

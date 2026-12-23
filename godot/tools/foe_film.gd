@@ -3,7 +3,8 @@ extends SceneTree
 ## by moment, in a real site. Run under xvfb-run:
 ##   godot --path godot --fixed-fps 60 -s res://tools/foe_film.gd -- out.png <kind> [l px away] [zoom] [frames, e.g. 10,40,60] [cols]
 ## kind: gunner, brute, leaper, spitter, officer (or "all": the five in one
-## room), burrower, rimeclaw, mirejaw, razorwing. Frames count from the
+## room), broodling, thorn, carrier, sketh, "kin" (the newer ones and two who
+## only work there, in one room), burrower, rimeclaw, mirejaw, razorwing. Frames count from the
 ## moment it notices you; you stand still and can't be put down.
 
 const Hunting := preload("res://src/planets/hunting.gd")
@@ -94,15 +95,22 @@ func setup():
 	var mid: Vector2 = r.get_center() * room.T
 	room.enemies.clear()
 	spot = room.clear_spot(mid - Vector2(away * 0.5, 0))
-	var ks: Array = ["officer", "brute", "gunner", "spitter", "leaper"] if kind == "all" else [kind]
+	var ks: Array = ["officer", "brute", "gunner", "spitter", "leaper"] if kind == "all" else ["carrier", "thorn", "officer", "spitter"] if kind == "kin" else [kind]
 	for i in range(ks.size()):
 		var e: Dictionary = room.spawn_enemy(room.clear_spot(spot + Vector2(away, 0) + [Vector2.ZERO, Vector2(-44, 6), Vector2(-10, -48), Vector2(4, 50), Vector2(-60, 58)][i]), int(room.goal_room), "heavy" if ks[i] == "brute" else "")
 		room.brood._become(e, ks[i])
 		e.state = "fight"
 		e.face = PI
 		e.cool = 0.3
-		e.next = room.t + 0.3
+		e.next = 0.3
 		foe = e if foe.is_empty() else foe
+	room.brood.kin.people.clear()
+	room.brood.kin.placed = true
+	if kind == "kin":
+		for k in ["worker", "tender"]:
+			var q: Dictionary = room.brood.kin.put(k, int(room.goal_room))
+			q.p = room.clear_spot(spot + (Vector2(60, 70) if k == "worker" else Vector2(20, -74)))
+			q.st = "still"
 
 func _process(_dt: float) -> bool:
 	frame += 1

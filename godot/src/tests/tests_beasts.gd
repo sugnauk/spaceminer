@@ -4,6 +4,7 @@ extends RefCounted
 ## frames, and what each does in a fight. dev: -- --smoke --group=beasts
 
 const Brood := preload("res://src/onfoot/brood.gd")
+const Kin := preload("res://src/onfoot/brood_kin.gd")
 const Beasts := preload("res://src/planets/beasts.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
@@ -18,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_brood_table, test_brood_places, test_brood_moves, test_beast_table, test_beast_moves, test_beasts_at_work, test_dens, test_den_hunt, test_story_beasts]
+	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_dens, test_den_hunt, test_story_beasts]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -33,10 +34,11 @@ func _start():
 # -------------------------------------------------------------- the soldiers
 
 func test_brood_table():
-	var used := {"gunner": ["jab"], "brute": ["maul", "bash"], "leaper": ["crouch", "leap", "land", "slash"], "spitter": ["spit", "stab"], "officer": ["sweep", "call"]}
+	var used := {"gunner": ["jab"], "brute": ["maul", "bash"], "leaper": ["crouch", "leap", "land", "slash"], "spitter": ["spit", "stab"], "officer": ["sweep", "call"],
+		"broodling": ["gather", "hop", "nip"], "thorn": ["loose", "prick"], "carrier": ["hatch", "stomp"], "sketh": ["cleave"]}
 	var bad: Array = []
 	for k in Brood.KINDS:
-		for f in ["", "_w0", "_w1", "_w2", "_w3", "_fall0", "_fall1", "_down"]:
+		for f in ["", "_w0", "_w1", "_w2", "_w3"] + (["_fall0", "_fall1", "_down"] if k != "sketh" else ["_a", "_k"]):     # Sketh kneels
 			if not _model(Brood.model(k, f)):
 				bad.append(k + f)
 		for mv in used[k]:
@@ -46,7 +48,9 @@ func test_brood_table():
 			for at in Brood.MOVES[mv].at:
 				if float(at) > Brood.length(mv):
 					bad.append("%s lands late" % mv)
-	for n in ["vx_vh_gunner_f0", "vx_vh_gunner_a", "vx_vh_gunner_f2", "vx_vh_gunner_r0", "vx_vh_gunner_r1", "vx_vh_brute_o", "vx_vh_glob", "vx_gfx_vh_spine_m0", "vx_gfx_vh_spine_m4", "vx_gfx_vh_spine_r0", "vx_gfx_vh_spine_h0", "vx_gfx_vh_spine_h4", "vx_an_clod_0", "vx_an_clod_3", "vx_vh_pool_0", "vx_vh_pool_1", "vx_vh_pool_2", "vx_vh_hole"]:
+	for n in ["vx_vh_gunner_f0", "vx_vh_gunner_a", "vx_vh_gunner_f2", "vx_vh_gunner_r0", "vx_vh_gunner_r1", "vx_vh_brute_o", "vx_vh_glob", "vx_gfx_vh_spine_m0", "vx_gfx_vh_spine_m4", "vx_gfx_vh_spine_r0", "vx_gfx_vh_spine_h0", "vx_gfx_vh_spine_h4", "vx_an_clod_0", "vx_an_clod_3", "vx_vh_pool_0", "vx_vh_pool_1", "vx_vh_pool_2", "vx_vh_hole",
+			"vx_vh_thorn_f0", "vx_vh_pod", "vx_vh_pod_o", "vx_vh_pod_b", "vx_vh_voice", "vx_vh_voice_a", "vx_vh_trader", "vx_vh_trader_a",
+			"vx_vh_worker_p0", "vx_vh_worker_p1", "vx_vh_worker_c", "vx_vh_worker_cw0", "vx_vh_worker_cw3", "vx_vh_tender_a", "vx_vh_tender_w3"]:
 		if not _model(n):
 			bad.append(n)
 	ok(bad.is_empty(), "every soldier has its walk, its fall and a frame for each part of every move %s" % str(bad))
@@ -78,7 +82,11 @@ func test_brood_places():
 		ok(int(n.get("officer", 0)) == 1, "a hard Vharr site has one officer (%s)" % str(n))
 		ok(int(n.get("", 0)) > 0, "husks still swarm round them")
 	ok(easy.keys().all(func(k): return k in ["", "gunner"]), "easy sites get gunners at most (%s)" % str(easy.keys()))
-	ok(Brood.KINDS.keys().all(func(k): return hard.has(k)), "hard ones bring all five (%s)" % str(hard.keys()))
+	for sd in range(40, 56):
+		if Brood.KINDS.keys().all(func(k): return hard.has(k) or k == "sketh"):
+			break
+		hard.merge(_kinds(_site(4, sd)))
+	ok(Brood.KINDS.keys().all(func(k): return hard.has(k) or k == "sketh"), "hard ones bring every kind (%s)" % str(hard.keys()))
 	ok(_kinds(_site(4, 3, "bandit")).keys() == [""], "bandits stay bandits")
 
 ## An open floor with only one enemy on it, of kind k, l away from you.
@@ -210,6 +218,98 @@ func test_brood_moves():
 	e.next = 0.0
 	seen = _run(room, e, 1.0)
 	ok(seen.has("_s0") and seen.has("_s") and seen.has("_s2"), "up close it sweeps its glaive")
+	g.scenes.exit({})
+
+func test_brood_kin():
+	_start()
+	# broodlings: a litter, a hop, and a bite that slows you until you roll
+	var q: Array = _duel("broodling", 70.0)
+	var room = q[0]
+	var e: Dictionary = q[1]
+	ok(room.enemies.size() == Kin.LITTER and room.enemies.all(func(o): return str(o.brood) == "broodling"), "broodlings come %d at a time" % Kin.LITTER)
+	ok(room.body_loot(e) is Array and room.enemies.filter(func(o): return o.get("bare", false)).size() == Kin.LITTER - 1, "and only one of them carries anything")
+	var life := _life(room)
+	var full: float = room.pace_mult()
+	var seen := _run(room, e, 3.0, func(): return _life(room) < life)
+	ok(seen.has("_c") and seen.has("_a") and _life(room) < life and room.pace_mult() < full * 0.7, "one gathers itself, hops and bites your legs (%s)" % str(seen.keys()))
+	room.player.roll = 0.3
+	room.brood.step(STEP)
+	ok(is_equal_approx(room.pace_mult(), full), "a roll shakes it off")
+	# the thorn: a line first, then the shot; out of sight it starts again
+	q = _duel("thorn", 250.0)
+	room = q[0]
+	e = q[1]
+	life = _life(room)
+	seen = _run(room, e, 4.0, func(): return _life(room) < life)
+	ok(seen.has("_f0") and seen.has("_a") and _life(room) < life, "a thorn kneels, aims and hits you standing still (%s)" % str(seen.keys()))
+	_run(room, e, 6.0, func(): return float(e.snipe) > 0.4)
+	room.brood.act(e, {}, 50.0, STEP)
+	ok(float(e.snipe) == 0.0 and e.has("perch"), "break its view and it finds another place")
+	q = _duel("thorn", 30.0)
+	seen = _run(q[0], q[1], 0.8)
+	ok(seen.has("_b0") and seen.has("_b1"), "it stabs with its gun up close")
+	# the carrier
+	q = _duel("carrier", 150.0)
+	room = q[0]
+	e = q[1]
+	seen = _run(room, e, 6.0, func(): return room.enemies.size() > 1)
+	ok(seen.has("_h0") and room.enemies.size() == 1 + Kin.HATCH_N and not room.shielded(e, room.player.p), "a pod opens and young drop out")
+	var ahead: Vector2 = e.p + Vector2.from_angle(float(e.face)) * 80.0
+	var side: Vector2 = e.p + Vector2.from_angle(float(e.face) + PI * 0.5) * 80.0
+	var hp0 := float(e.hp)
+	room.hurt_enemy(e, 10.0, ahead)
+	ok(hp0 - float(e.hp) < 6.0 and room.brood.kin.alive_pods(e).size() == 6, "its head is all shell")
+	for i in range(60):
+		if room.brood.kin.alive_pods(e).size() <= 3:
+			break
+		room.hurt_enemy(e, 8.0, side)
+	ok(room.brood.kin.alive_pods(e).size() == 3 and room.brood.kin.alive_pods(e).all(func(p): return p.at.y < 0.0), "shots from one side burst the pods on that side")
+	for p in e.pods:
+		p.hp = 0.0
+	var n: int = room.enemies.size()
+	e.hatch = 0.0
+	_run(room, e, 5.0)
+	ok(room.enemies.size() == n, "with every pod burst nothing more comes")
+	q = _duel("carrier", 40.0)
+	life = _life(q[0])
+	seen = _run(q[0], q[1], 1.2)
+	ok(seen.has("_m0") and seen.has("_m1") and _life(q[0]) < life, "up close it rears and comes down on you")
+	g.scenes.exit({})
+
+func test_brood_people():
+	_start()
+	var room = _site(2, 7)
+	var kin = room.brood.kin
+	room.brood.step(STEP)
+	kin.people.clear()
+	room.alarm = false
+	for o in room.enemies:
+		o.state = "patrol"
+		o.p = Vector2(room.rooms[0].position) * 24.0
+	room.player.p = Vector2(room.rooms[0].position) * 24.0
+	var w: Dictionary = kin.put("worker", room.goal_room)
+	ok(not w.is_empty(), "there is room for a worker")
+	if w.is_empty():
+		return
+	var seen := {}
+	for i in range(1500):
+		kin.step(STEP)
+		seen[Kin.person_frame(w)] = true
+	ok(seen.has("_cw0") and seen.has("_w0") and str(w.st) == "work", "it hauls its load one way and comes back empty (%s)" % str(seen.keys()))
+	room.bullets.append({"p": w.p + Vector2(10, 0), "v": Vector2.ZERO, "player": true, "life": 1.0})
+	for i in range(300):
+		kin.step(STEP)
+		seen[Kin.person_frame(w)] = true
+	ok(seen.has("_p0") and kin.people.is_empty(), "a shot and it cowers, runs and is gone")
+	room.bullets.clear()
+	var d: Dictionary = kin.put("tender", room.goal_room)
+	room.enemies[0].p = d.p + Vector2(100, 0)
+	room.enemies[0].state = "patrol"
+	room.player.p = d.p + Vector2(30, 0)
+	for i in range(80):
+		kin.step(STEP)
+		seen[Kin.person_frame(d)] = true
+	ok(seen.has("_a") and str(room.enemies[0].state) == "fight", "a tender cries out, and the nearest soldier hears")
 	g.scenes.exit({})
 
 # --------------------------------------------------------------- the animals

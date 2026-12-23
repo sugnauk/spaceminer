@@ -7,7 +7,8 @@ extends RefCounted
 ## plan(id): {floors, shops, lifts, outside, marks, posts, lights, steam}.
 ## marks: what stands where, [kind, x, y, extra]. posts: the crew's own on
 ## guard, [x, y, facing, model]. lights: [x, y, height, reach, colour, k].
-## steam: [x, y, height]. All in tiles, heights in world units.
+## steam: [x, y, height]. sparks: [x, y, height], where a torch is cutting.
+## lamps: [x, y], the hard white ones. All in tiles, heights in world units.
 
 const Grid := preload("res://src/stations/deck_grid.gd")
 
@@ -22,11 +23,14 @@ const GRATE := "vx_ld_grate"
 
 const GREEN := "#8fe03a"
 const RED := "#ff2430"
+const HOT := "#ff8a3a"
 
 static func plan(id: String) -> Dictionary:
 	var a := Grid.new(W, H)
-	var p := {"shops": {}, "lifts": [], "marks": [], "posts": [], "lights": [], "steam": []}
+	var p := {"shops": {}, "lifts": [], "marks": [], "posts": [], "lights": [], "steam": [], "sparks": [], "lamps": []}
 	match id:
+		"split":
+			_split(a, p)
 		_:
 			_kitchens(a, p)
 	p["floors"] = [{"id": "deck", "name": str(p.deck), "lv": 1, "crowd": int(p.crowd), "sub": str(p.deck_sub), "grid": a}]
@@ -89,4 +93,54 @@ static func _kitchens(a, p: Dictionary):
 		[79.6, 20.6, 50, 170, RED, 1.2], [27.4, 17.6, 50, 170, RED, 1.1], [62.4, 34.4, 40, 130, RED, 1.0], [86.0, 28.0, 40, 130, RED, 1.0], [88.0, 41.0, 40, 180, RED, 0.9], [58.4, 39.0, 40, 150, RED, 0.9],
 		[53.0, 12.0, 66, 130, RED, 0.7], [67.4, 12.0, 66, 130, RED, 0.7]]
 	p.lights += [[91.4, 26.6, 30, 120, RED, 1.3], [96.6, 26.6, 30, 120, RED, 1.3], [94.0, 24.2, 60, 90, RED, 1.0], [94.0, 28.6, 80, 130, "#ffe9b0", 1.3], [91.2, 31.8, 40, 110, GREEN, 0.8], [97.6, 31.8, 44, 110, GREEN, 0.8]]
+	p.lamps = [[36, 22], [70, 19.6], [33, 29.6], [48, 29.6], [63, 29.4], [79, 29.6], [94, 27.6], [62.4, 39.4], [77, 39.6], [53, 9.6], [69, 9.6]]
 	p.steam = [[51.4, 17.4, 14], [56.6, 19.6, 14], [52.0, 20.6, 14], [57.0, 16.4, 14], [33.4, 16.6, 44], [41.4, 16.4, 44], [37.2, 19.6, 50], [65.6, 18.6, 50], [69.6, 21.6, 44], [59.0, 31.0, 44], [70.6, 31.2, 50], [77.6, 31.0, 44], [30.0, 13.8, 40], [70.0, 13.8, 40], [91.2, 31.0, 44], [97.6, 31.0, 50]]
+
+## Splitrock: the crack is the floor, with three stolen ships in it at three
+## stages of being nobody's. Over its north side the parts ledge and the paint
+## bays, over that the ledge with the shops, and the foreman's window at the
+## west end of it, where she sees all of the floor.
+static func _split(a, p: Dictionary):
+	a.rect(33, 27, 91, 37, 0, DOCK, "The Cutting Floor")
+	a.rect(31, 29, 33, 35, 0, DARK, "The Cutting Floor")
+	a.rect(30, 17, 90, 27, UP, PLATE, "The Parts Ledge")
+	a.rect(28, 20, 30, 25, UP, DARK, "The Parts Ledge")
+	a.rect(66, 19, 90, 27, UP, PLATE, "The Paint Bays")
+	for x in [44, 60]:
+		a.stairs(x, 27, 4, 0, UP)
+	a.stairs(86, 27, 4, 0, UP)
+	a.rect(40, 9, 88, 17, UP * 2.0, PLATE, "The Shelf")
+	for x in [46, 70]:
+		a.stairs(x, 17, 4, UP, UP * 2.0)
+	a.rect(37, 13, 40, 16, UP * 2.0, DARK, "The Foreman's Window")
+	a.octagon(23, 8, 38, 18, 2, UP * 2.0, PLATE, "The Foreman's Window")
+	a.rect(42, 37, 78, 44, 0, PLATE, "The Low Side")
+	a.rect(38, 37, 42, 40, 0, DARK, "The Low Side")
+	_patch(a)
+	p.deck = "SPLITROCK"
+	p.deck_sub = "Cutting floor · parts · paint bays · the foreman"
+	p.crowd = 26
+	p.shops = {"hidden": [0, 40, 9], "systems": [0, 48, 9], "ordnance": [0, 56, 9], "bar": [0, 64, 9], "gear": [0, 72, 9], "paint": [0, 80, 9],
+		"rations": [0, 46, 39], "fleet": [0, 54, 39], "pharmacy": [0, 62, 39], "bots": [0, 70, 39]}
+	p.lifts = [{"id": "berth", "fl": 0, "x": 82.0, "y": 28.4, "to": -1, "label": "YOUR BERTH", "sign": "▼ YOUR BERTH"}]
+	p.marks = [["pad", 85.6, 32.8, 0], ["pad", 76.4, 32.8, 1],
+		["wreck", 64.4, 32.4, 0], ["wreck", 51.6, 32.4, 1], ["wreck", 39.4, 32.4, 2],
+		["torch", 71.4, 30.0], ["torch", 57.6, 35.0], ["torch", 46.0, 29.4],
+		["bells", 34.6, 21.2], ["bells", 41.0, 21.2], ["plates", 54.6, 21.2, 0], ["plates", 61.0, 21.2, 1], ["plates", 33.6, 25.2, 1],
+		["bay", 69.6, 21.6, 0], ["bay", 76.6, 21.6, 1], ["bay", 83.6, 21.6, 2],
+		["hook", 52.6, 25.2], ["hook", 65.0, 25.0], ["hook", 73.2, 29.0], ["hook", 34.2, 28.6],
+		["sorted", 41.2, 18.0], ["sorted", 53.4, 18.0], ["sorted", 58.6, 18.0], ["sorted", 65.0, 18.0],
+		["column", 36.6, 26.4], ["column", 50.6, 26.4], ["column", 57.6, 26.4], ["column", 67.4, 26.4], ["column", 80.0, 26.4], ["column", 56.0, 16.2], ["column", 64.0, 16.2], ["column", 80.0, 16.2],
+		["drums", 48.4, 28.0], ["drums", 70.4, 25.0], ["drums", 88.6, 25.6], ["drums", 40.0, 38.4], ["drums", 90.0, 35.8], ["drums", 32.4, 29.8], ["pipes", 79.6, 28.0],
+		["hung", 45.0, 25.0], ["cage", 43.4, 15.8], ["cage", 85.0, 15.6], ["cage", 30.6, 23.4],
+		["names", 27.0, 8.6], ["trophy", 32.2, 9.2], ["cutler", 30.4, 12.8], ["sorted", 25.4, 16.4], ["plates", 34.8, 16.6, 0],
+		["seats", 53.0, 15.4], ["seats", 75.4, 15.6], ["crates", 70.4, 36.0], ["crates", 80.8, 36.2], ["crates", 57.4, 28.4], ["crates", 44.2, 38.2], ["crates", 76.8, 38.0], ["loader", 60.4, 38.2], ["loader", 73.0, 35.8]]
+	p.posts = [[80.0, 29.6, 1.57, "vx_foe_bandit_heavy_idle"], [84.2, 29.6, 1.57, "vx_foe_bandit_b_idle"], [43.0, 28.0, 1.57, "vx_foe_bandit_b_idle"], [59.2, 28.2, 1.57, "vx_foe_bandit_b_idle"],
+		[38.8, 13.4, 0.4, "vx_foe_bandit_heavy_idle"], [38.8, 15.6, 0.4, "vx_foe_bandit_b_idle"], [26.6, 11.2, 1.0, "vx_foe_bandit_heavy_idle"], [34.6, 11.4, 2.0, "vx_foe_bandit_heavy_idle"],
+		[50.6, 16.3, 1.57, "vx_foe_bandit_sniper_idle"], [66.6, 16.3, 1.57, "vx_foe_bandit_sniper_idle"], [81.0, 24.6, 1.57, "vx_foe_bandit_b_idle"], [39.6, 36.0, 0.0, "vx_foe_bandit_b_idle"], [73.4, 38.0, 4.7, "vx_foe_bandit_b_idle"]]
+	p.lights = [[64.6, 31.0, 60, 230, HOT, 1.2], [53.4, 31.0, 60, 220, HOT, 1.1], [41.6, 31.4, 60, 210, HOT, 1.0], [80.6, 33.0, 60, 240, RED, 1.1], [89.4, 30.0, 50, 160, RED, 1.0],
+		[33.0, 34.6, 40, 170, RED, 1.0], [38.0, 22.6, 66, 180, RED, 1.0], [47.6, 23.8, 66, 170, RED, 0.9], [58.0, 22.4, 66, 170, RED, 0.9], [69.6, 23.4, 72, 150, RED, 1.4], [76.6, 23.4, 72, 140, "#2fb8b0", 0.8], [83.6, 23.4, 72, 140, "#ffb23a", 0.9],
+		[45.4, 15.4, 104, 170, RED, 0.9], [61.0, 15.4, 104, 170, RED, 0.9], [77.0, 15.4, 104, 170, RED, 0.9], [54.6, 38.6, 40, 170, RED, 0.8], [68.4, 38.6, 40, 170, RED, 0.8], [40.4, 38.4, 40, 130, RED, 0.8]]
+	p.lights += [[27.0, 13.0, 104, 130, RED, 1.2], [33.8, 13.0, 104, 130, RED, 1.2], [30.4, 14.6, 130, 130, "#ffe2b8", 1.3]]
+	p.lamps = [[84, 30.4], [70.4, 33.6], [57.4, 31.4], [45.2, 34.4], [35, 30.6], [37, 23.6], [56.4, 23.8], [73, 24.8], [86.6, 24.6], [48.6, 15.4], [68.6, 15.4], [82.4, 15.4], [30.4, 14.6], [50, 38.2], [66, 38.2], [75, 38.2]]
+	p.sparks = [[69.6, 31.4, 34], [55.6, 33.8, 30], [43.8, 31.0, 26], [67.0, 34.6, 20]]

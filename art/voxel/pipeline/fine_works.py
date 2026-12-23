@@ -138,6 +138,7 @@ def export(name, fn, busy, wear):
     hull = made[0][1]
     if len(made) > 1:
         hull.extra["works"] = hull.works
+        hull.extra["bare"] = True          # the game draws the parts over <hull>_bare
     man = hull.done(name)
     for n, m in made[1:]:
         m.export(n, blend=False, preview=False, pad=2 if n.endswith("_bare") else 1)

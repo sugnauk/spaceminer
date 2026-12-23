@@ -1,10 +1,10 @@
 {
  "name": "vx_wk_kingfisher_beak_r",
  "voxel": 1.5,
- "w": 118,
- "h": 40,
+ "w": 128,
+ "h": 48,
  "pad": 1,
- "depth": 36,
+ "depth": 42,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

@@ -315,12 +315,11 @@ func _boss():
 			e.state = "patrol"          # the rest hold back: this is between you two
 			e.hunt = false
 	sketh = spawn_enemy(at_deck(bs.heart.get_center() + Vector2(0, 3.4)), rooms.size() - 1, "")
+	brood._become(sketh, "sketh")
 	sketh.boss = true
 	sketh.name = g.story.speaker(str(g.wfinale.def(str(mission.last)).captain))
 	sketh.hp = float(HP[0]) + float(HP[1]) * float(tier_n())
 	sketh.max_hp = sketh.hp
-	sketh.dmg = float(sketh.dmg) * 1.15
-	sketh.speed = float(foe.speed) * 1.08
 	sketh.state = "fight"
 	say("sketh")
 	g.audio.play("alert", Vector2.ZERO)

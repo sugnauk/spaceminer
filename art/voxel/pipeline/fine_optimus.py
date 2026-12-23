@@ -112,7 +112,7 @@ def badger():
             m.fill((p < 1.2) & (m.X > x0 + 2) & (m.X < x0 + 6.4), "white2")
         m.fill((q < 3.0) & (m.X > x0) & (m.X < x0 + 9.6), Yl)
         m.fill((q < 1.7) & (m.X > x0 + 9) & (m.X < x0 + 11.4), "white2")
-    m.part("vx_wk_badger_face", (20, 0, zc), face, move="spin", axis="x", drive="mine", rate=5.0, base=0.02, under=True)
+    m.part("vx_wk_badger_face", (20, 0, zc), face, move="spin", axis="x", drive="mine", rate=5.0, base=0.02, side=True)
     cab(m, -23, -9, 7.0, 25, 5)
     m.sheet(m.rect(-34, -29, -1, 4), "orange", 1)
     thruster(m, -35, 14, 11, 6.0, 14)
@@ -162,7 +162,7 @@ def quarryman():
             m.fill((np.hypot(m.X - hub[0] - 8.6 * np.cos(u), m.AY - hub[1] - 8.6 * np.sin(u)) < 2.0) & (np.abs(m.Z - 19) < 1.4), I2)
         m.fill((d < 5) & (m.Z > 17) & (m.Z < 21.4), Yl)
         m.fill((d < 2.6) & (m.Z > 20) & (m.Z < 23), S)
-    m.pair("vx_wk_quarryman_saw", (hub[0], hub[1], 19), saw, flip=("rate",), move="spin", axis="z", drive="mine", rate=14.0, base=0.0)
+    m.pair("vx_wk_quarryman_saw", (hub[0], hub[1], 19), saw, flip=("rate",), move="spin", axis="z", drive="mine", rate=14.0, base=0.0, side=True)
     # guard over the back half of each blade
     d = np.hypot(m.X - hub[0], m.AY - hub[1])
     m.fill((d < 17.6) & (d > 9) & (m.X < hub[0] - 6) & (m.Z > 21) & (m.Z < 23.4), Yl)
@@ -268,7 +268,7 @@ def dragline():
             m.fill(box, I2)
             m.fill(box & (m.AY < 5.6) & (v > -1.8) & (r > R + 0.8), "empty")
             m.fill((r > R + 3.4) & (r < R + 6) & (v > 0.0) & (v < 2) & (m.AY < 6.8) & (np.mod(np.floor((m.Y + 40) / 1.4), 2) == 0), "white2")
-    m.part("vx_wk_dragline_wheel", (wx, 0, wz), wheel, move="spin", axis="y", drive="mine", rate=3.2, base=0.0)
+    m.part("vx_wk_dragline_wheel", (wx, 0, wz), wheel, move="spin", axis="y", drive="mine", rate=3.2, base=0.0, side=True)
     # bridge to one side, like the real ones
     m.prism([(14, -30), (14, -16), (-4, -16), (-4, -30)], 20, 27, Yl, bevel=1.2, trim=Y2, tw=1.0, both=False)
     p = m.rect(-3, 13, -29, -17, both=False)
@@ -344,7 +344,7 @@ def cauldron():
         for k in range(5):
             x, y = 58 - k * 3.4, 7.2 + k * 3.0
             m.tube((x, y, 11.5), (x - 2.6, y - 3.2, 11.5), 1.7, "white2", r2=0.5)
-    m.pair("vx_wk_cauldron_jaw", (42, 27, 11.5), jaw, flip=("sweep", "amp"), move="turn", axis="z", drive="mine", sweep=-0.16, amp=0.16, wave=6.0)
+    m.pair("vx_wk_cauldron_jaw", (42, 27, 11.5), jaw, flip=("sweep", "amp"), move="turn", axis="z", drive="mine", sweep=-0.16, amp=0.16, wave=6.0, side=True)
     for x in (-32, -40):
         m.tube((x, 29, 18), (x - 3, 31, 34), 2.6, I)
         m.tube((x - 2, 30.2, 28), (x - 2.4, 30.4, 30), 3.2, Yl)
@@ -416,7 +416,7 @@ def derrick():
         ram(m, (28, 26, 26), (58, 42, 26), 2.6)
         for k in range(3):
             m.tube((60 + k * 7, 44 - k * 2.6, 20), (58 + k * 7, 38 - k * 2.6, 20), 2.0, S2, r2=0.8)
-    m.pair("vx_wk_derrick_claw", (22, 34, 20), claw, flip=("sweep",), move="turn", axis="z", drive=["mine", "tractor"], sweep=-0.2)
+    m.pair("vx_wk_derrick_claw", (22, 34, 20), claw, flip=("sweep",), move="turn", axis="z", drive=["mine", "tractor"], sweep=-0.2, side=True)
     # accommodation block and bridge aft
     slab(m, [(-56, 0), (-56, 22), (-80, 22), (-80, 0)], 23, 38, 2.0)
     for z in (28, 32):

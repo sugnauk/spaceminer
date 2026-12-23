@@ -1,10 +1,10 @@
 {
  "name": "vx_vh_spitter_s0",
  "voxel": 1.5,
- "w": 94,
- "h": 66,
+ "w": 86,
+ "h": 50,
  "pad": 1,
- "depth": 49,
+ "depth": 55,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

@@ -111,7 +111,7 @@ def fixed_of(man, s):
     that swings away from it. A ring that turns flat keeps its outline, so it
     may carry one."""
     bare = man["name"] + "_bare"
-    flat = all(p.get("move") == "spin" and p.get("axis", "z") == "z" for p in man.get("works", []) if "vx_wk_ship" in str(p.get("model")) or not man.get("bare"))
+    flat = all(p.get("move") == "spin" and p.get("axis", "z") == "z" for p in man.get("works", []) if "vx_wk_ship" in str(p.get("model")) or "vx_wk_" + man["name"][8:] + "_" in str(p.get("model")) or not man.get("bare"))
     if flat or not os.path.exists(os.path.join(V.OUT, bare + ".json")):
         return s
     return solid_of(bare)[1]

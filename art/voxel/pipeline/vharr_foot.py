@@ -1,7 +1,7 @@
 """The Vharr's own soldiers on foot (vx_vh_<kind><pose>), in fine voxels (see
 finer.py). The husks (enemies.py) are people grown over; these are bred:
 black shell in plates over red flesh, bone along the edges, legs that bend
-the other way.
+the other way. The spitter, the officer and everyone else: vharr_brood.py.
 
 Run from the repo root:
     python3 art/voxel/pipeline/vharr_foot.py [names...] [--fast]
@@ -11,8 +11,6 @@ Run from the repo root:
 | gunner | rank and file: a crested soldier with a spine rifle grown to its arms |
 | brute | a wall of shell; its left arm is the shield, its right a bone maul |
 | leaper | low and eyeless on sprung legs, a scythe for each hand |
-| spitter | four legs under a swollen acid sac, a throat that opens |
-| officer | tall, a pale mask under two great horns; its red cloak opens into wings when it calls the brood |
 
 Everyone faces +x. Every move has its own frames; brood.gd MOVES plays them.
 All: "" standing, "_w0".."_w3" walking, "_fall0", "_fall1", "_down" shot dead.
@@ -22,8 +20,6 @@ All: "" standing, "_w0".."_w3" walking, "_fall0", "_fall1", "_down" shot dead.
 | gunner | "_f0" aims, "_a" fires, "_f2" the kick; "_r0", "_r1" growing new spines; "_b0", "_b1" the bayonet |
 | brute | "_m0" maul up, "_a" coming down, "_m2" in the floor; "_s0", "_s1" the shield bash; "_o" shield knocked aside |
 | leaper | "_c" crouched, "_a" in the air, "_l" landing; "_s0", "_s1", "_s2" scythes left and right |
-| spitter | "_c0", "_c" the throat fills, "_a" spits, "_r" spent; "_s0", "_s1" stabs with a foreleg |
-| officer | "_s0" glaive back, "_s" the sweep, "_s2" past you; "_k0" wings wrapped, "_a", "_k1" open and beating: the call |
 
 Also the acid (vx_vh_glob, vx_vh_pool_0.._2) and the hole one climbs out of
 (vx_vh_hole).
@@ -458,198 +454,9 @@ def leaper(pose):
     return groom(m, 9)
 
 
-# ----------------------------------------------------------------- spitter
-
-ACID, ACID2 = "liq_acid", "lamp_green_dim"
-
-
-def spitter(pose):
-    m = model(46 if pose != "_s1" else 54, 32, 36)
-    spit = pose == "_a"
-    full = pose == "_c"
-    stab = {"_s0": 1, "_s1": 2}.get(pose, 0)
-    dead = {"_fall0": 1, "_fall1": 2, "_down": 3}.get(pose, 0)
-    sink = (0, 1.6, 4.0, 5.4)[dead]
-    X, Y, Z = m._grid()
-    for i, (x, fx) in enumerate(((4.0, 8.0), (-4.0, -8.6))):
-        for sd in (-1, 1):
-            dx, dz = stride(pose, 0.0 if (sd > 0) == (i == 0) else 0.5)
-            dx, dz = dx * 2.6, dz * 3.0
-            out = 1.0 + 0.06 * dead
-            hip, knee, foot = (x, sd * 3.0, 8.4 - sink), (fx * 0.9 + dx * 0.5, sd * 8.4 * out, 12.0 + dz * 0.5 - sink * 1.1), (fx * 1.15 * out + dx, sd * 9.6 * (out + 0.1 * dead), 0.6 + dz)
-            if stab and i == 0 and sd < 0:                 # a foreleg up, then through you
-                knee, foot = ((9.0, -7.0, 17.0), (14.6, -7.4, 21.0)) if stab == 1 else ((13.0, -5.0, 12.4), (22.4, -2.6, 6.0))
-            m.bar(hip, knee, 1.8, FLESH, r2=1.25)
-            m.bar(knee, foot, 1.3, SHELL, r2=0.7)
-            m.bar([a * 0.8 + b * 0.2 for a, b in zip(foot, knee)], foot, 0.95, BONE, r2=0.4)
-            m.dot(knee[0], knee[1], knee[2], EDGE, 1.45)
-            m.bar(knee, (knee[0] * 1.05, knee[1] + sd * 1.0, knee[2] + 3.2), 0.85, BONE, r2=0.35)
-            q = [a * 0.55 + b * 0.45 for a, b in zip(knee, foot)]
-            m.bar(q, (q[0] - (1.4 if x > 0 else -1.4), q[1] + sd * 1.0, q[2] + 0.8), 0.6, BONE, r2=0.3)
-    m.ellipsoid((0, 0, 8.8 - sink), (7.0, 4.4, 3.4), FLESH)
-    # the sac, held in ribs of shell
-    c, r = ((-3.6, 0, 14.4), (8.0, 6.4, 6.4)) if not full else ((-3.6, 0, 14.9), (8.5, 7.2, 7.2))
-    if pose == "_r":                                           # spent: the bag hangs slack
-        c, r = (-3.6, 0, 13.2), (8.0, 6.0, 5.2)
-    c = (c[0], 0, c[2] - sink)
-    d = np.sqrt(((X - c[0]) / r[0]) ** 2 + (Y / r[1]) ** 2 + ((Z - c[2]) / r[2]) ** 2)
-    m.fill(d < 0.96, ACID)
-    n = noise3(m.g.shape, 4.0, 4)
-    m.fill((d < 0.96) & (d > 0.8) & (n > 0.58), "olive")
-    m.fill((d < 0.96) & (d > 0.8) & (n < 0.24), "opt_yellow")
-    ang = np.mod(X - c[0] + 0.7, 3.1)
-    ribs = (d < 1.09) & (d > 0.86) & (ang < 1.25)
-    m.fill(ribs, SHELL)
-    m.fill(ribs & (ang > 0.85), EDGE)
-    m.fill((d < 1.16) & (d > 0.86) & (np.abs(Y) < 1.3) & (Z > c[2]), SHELL)                  # spine
-    m.fill((d < 1.1) & (d > 0.8) & (Z < c[2] - 2.6), SHELL)                               # cradle
-    m.fill((d < 1.1) & (d > 0.8) & (Z < c[2] - 2.0) & (Z > c[2] - 2.6), EDGE)
-    if dead:                                                   # it burst: ribs standing round an empty bag
-        gone = (d < 0.93) & (Z > c[2] - (2.0, 3.6, 4.6)[dead - 1])
-        m.fill(gone, 0)
-        m.fill((d < 1.2) & (d > 0.84) & (Z > c[2] + (4.6, 2.4, 0.8)[dead - 1] + (n - 0.5) * 7), 0)
-        m.fill((d < 0.84) & (d > 0.7) & (Z < c[2] - 1.4) & (n > 0.4), FLESH)
-    for k in range(5 if not dead else 0):
-        x = 2.0 - k * 2.9
-        z = c[2] + r[2] * math.sqrt(max(0.05, 1 - ((x - c[0]) / r[0]) ** 2)) + 0.4
-        m.bar((x, 0, z), (x - 1.8, 0, z + 2.6), 0.85, BONE, r2=0.35)
-    # neck and head: a throat with four petals of jaw
-    neck = [(4.0, 0, 11.0, 2.7), (8.0, 0, 13.6, 2.3), (10.4, 0, 16.8, 2.0)] if not spit else [(4.0, 0, 11.0, 2.7), (8.6, 0, 13.0, 2.5), (12.4, 0, 14.4, 2.3)]
-    if full:                                                   # reared back, throat filling
-        neck = [(4.0, 0, 11.0, 2.9), (7.0, 0, 15.0, 2.9), (8.0, 0, 19.0, 2.4)]
-    if pose == "_c0":
-        neck = [(4.0, 0, 11.0, 2.8), (7.6, 0, 14.4, 2.6), (9.4, 0, 18.0, 2.2)]
-    if pose == "_r":
-        neck = [(4.0, 0, 11.0, 2.6), (8.6, 0, 11.6, 2.1), (12.4, 0, 10.4, 1.9)]
-    if dead:
-        neck = [(4.0, 0, 11.0 - sink, 2.7), (8.6, 0, 11.4 - sink * 1.35, 2.4), (12.4, 0, 9.0 - sink * 1.1, 2.0)]
-    chain(m, neck, FLESH)
-    for a, b in zip(neck, neck[1:]):
-        for t in (0.15, 0.6):
-            q = [p + (s - p) * t for p, s in zip(a, b)]
-            plate(m, (q[0], 0, q[2]), (2.2, q[3] + 0.7, q[3] + 0.8), (-0.5, 0, 1), 0.05)
-    h = neck[-1]
-    m.fill((np.abs(Y) < 1.0) & (m.g == M[FLESH]) & (X > 4) & (Z > 9) & (Z < h[2]), ACID)       # it glows down the throat
-    m.ellipsoid((h[0] + 1.2, 0, h[2] + 0.4), (3.4, 2.7, 2.6), FLESH)
-    plate(m, (h[0] + 0.4, 0, h[2] + 0.8), (4.6, 3.3, 3.0), (-0.15, 0, 1), 0.05, rim2=BONE)
-    for sd in (-1, 1):
-        m.dot(h[0] + 2.8, sd * 2.1, h[2] + 1.6, "neon_red", 0.55)
-        m.dot(h[0] + 1.4, sd * 2.7, h[2] + 1.6, "neon_red", 0.5)
-        m.bar((h[0] - 2.0, sd * 2.2, h[2] + 2.2), (h[0] - 5.4, sd * 3.8, h[2] + 4.2), 0.9, BONE, r2=0.35)
-    g = {"_a": 2.4, "_c": 1.6, "_r": 1.6, "_s1": 1.8}.get(pose, 0.8)
-    for sy, sz in ((1, 0.7), (-1, 0.7), (1, -0.8), (-1, -0.8)):
-        a = (h[0] + 3.0, sy * 1.4, h[2] + sz)
-        b = (h[0] + 6.4, sy * (1.3 + g), h[2] + sz * (1.0 + g))
-        m.bar(a, b, 1.05, SHELL if sz > 0 else FLESH, r2=0.75)
-        m.bar(b, (h[0] + 8.0, sy * (0.8 + g), h[2] + sz * (0.6 + g)), 0.55, TIP, r2=0.3)
-    m.dot(h[0] + 4.2, 0, h[2], ACID, 0.7 if dead or pose == "_r" else 2.0 if full else 1.35)
-    if spit:
-        m.dot(h[0] + 7.6, 0, h[2], ACID, 1.7)
-        m.dot(h[0] + 7.9, 0, h[2] + 0.2, "opt_yellow", 0.9)
-    return groom(m, 11)
-
-
-# ----------------------------------------------------------------- officer
-
-
-def officer(pose):
-    """Read from across a room by four things only: the pale mask under two
-    great horns, the lit heart, the red cloak and the glaive held well clear."""
-    cut = pose in ("_s0", "_s", "_s2")
-    m = model(62, 66, 56)
-    call = pose in ("_a", "_k1")
-    wrap = pose == "_k0"
-    X, Y, Z = m._grid()
-    walk = pose[:2] == "_w"
-    for sd in (-1, 1):
-        st = stride(pose, 0.0 if sd > 0 else 0.5) if not cut else (sd * 1.1, 0)
-        leg(m, (-0.4, 2.8, 16.4), (3.4, 4.0, 11.4), (-2.6, 4.2, 6.0), (0.8, 4.6, 0.8), sd, r=2.0, toe=3.0, step=st, far=3.2)
-        dx, up = st[0] * 3.2, st[1] * 2.4                                # a pale guard down each shin
-        m.bar((4.4 + dx * 0.45 + up * 0.5, sd * 4.2, 11.4 + up * 0.5), (-0.6 + dx * 0.9 - up * 0.5, sd * 4.4, 6.4 + up * 0.9), 1.5, BONE, r2=1.0)
-    rings(m, (-0.3, 0, 18.0), (2.5, 2.8, 4.0), 0)
-    m.ellipsoid((0.3, 0, 24.0), (3.6, 5.0, 4.8), SHELL)
-    plate(m, (0.6, 0, 24.2), (4.4, 5.4, 5.2), (1, 0, 0.1), 0.3, mat=SHELL, rim=BONE)             # dark, so the mask over it is the one pale shape
-    m.ellipsoid((4.6, 0, 24.4), (1.0, 1.6, 1.9), "neon_red")
-    m.bar((3.0, 0, 18.6), (4.0, 0, 9.0), 1.0, "war_red", r2=1.7)                                     # a tabard between the legs
-    m.dot(4.0, 0, 8.6, BONE, 1.3)
-    # the cloak: two wings of hide on bone fingers, hanging wide or thrown open
-    for sd in (-1, 1):
-        root = np.array((-2.8, sd * 3.6, 28.0))
-        sway = 1.4 * stride(pose)[0] if walk else 0.0
-        if pose == "_a":
-            tips, el = [(-15.0, 25.0, 38.0), (-23.0, 21.0, 25.0), (-20.0, 11.0, 11.0), (-9.0, 1.0, 6.0)], (-7.0, 12.0, 43.0)
-        elif pose == "_k1":                                # the beat: up and forward
-            tips, el = [(-13.0, 24.0, 52.0), (-26.0, 23.0, 38.0), (-23.0, 13.0, 19.0), (-9.0, 1.0, 7.0)], (-6.0, 11.0, 46.0)
-        elif wrap:                                         # drawn in round itself
-            tips, el = [(7.4, 1.0, 9.0), (4.4, 8.6, 5.0), (-3.6, 9.4, 4.0), (-7.4, 1.0, 4.0)], (2.4, 9.2, 30.0)
-        else:
-            tips, el = [(-6.4 - sway, 12.6, 6.0), (-12.0 - sway, 9.6, 2.4), (-15.4 - sway, 5.0, 1.6), (-16.0 - sway, 0.0, 2.6)], (-6.0, 8.6, 32.0)
-        tips = [np.array(both(t, sd)) for t in tips]
-        elbow = np.array(both(el, sd))
-        for a, b in zip(tips, tips[1:]):
-            for t in np.linspace(0, 1, 34):
-                e = a + (b - a) * t
-                e = e + np.array((0, 0, 1)) * (3.6 if call else 2.4) * math.sin(t * math.pi)     # a scalloped hem
-                m.bar(elbow * 0.72 + root * 0.28, e, 0.55, "war_red")
-        for t in tips[:-1]:
-            m.bar(elbow, t, 0.9, BONE if not call else "neon_red", r2=0.55)
-            m.bar(t, t + (t - elbow) * 0.07, 0.7, TIP, r2=0.35)
-        m.bar(root, elbow, 1.4, SHELL, r2=1.1)
-        m.bar(elbow, elbow + np.array((-0.8, sd * 1.2, 4.0)), 1.0, TIP, r2=0.35)
-    hem = noise3(m.g.shape, 2.6, 13)
-    m.fill((m.g == M["war_red"]) & (X < -2.4) & (hem > 0.7), EDGE)
-    # shoulders: one clean cap each, rimmed in bone
-    for sd in (-1, 1):
-        plate(m, (-0.2, sd * 6.2, 26.6), (3.8, 3.8, 3.6), (0, sd * 0.75, 0.75), -0.1, rim=BONE, rim2=TIP, w=0.26)
-    # right hand: the glaive, held clear of the body. left: open claw
-    gx, gy = 9.0, -16.0
-    if cut:
-        gx, gy = {"_s0": (0.0, -10.6), "_s": (6.0, -11.4), "_s2": (6.2, -2.6)}[pose]
-    e = (0.4 + (gx - 9.0) * 0.4 + 2.6, -11.0 + (gy + 16.0) * 0.3, 21.4)
-    m.bar((0.2, -6.6, 25.4), e, 1.5, SHELL, r2=1.2)
-    m.bar(e, (gx, gy, 20.4), 1.5, BONE, r2=1.0)
-    m.dot(gx, gy, 20.4, SHELL, 1.5)
-    if cut:                                                    # swung flat across its front
-        g0, g1 = [np.array(p) for p in {"_s0": ((2.0, -7.6, 21.0), (-12.0, -21.0, 27.0)), "_s": ((4.0, -12.0, 17.0), (25.0, -2.0, 13.0)),
-                                        "_s2": ((5.0, -6.0, 17.0), (12.0, 18.0, 13.0))}[pose]]
-        ax = unit(g1 - g0)
-        sd_ = unit(np.cross((0, 0, 1), ax))
-        m.bar(g0, g1, 0.8, "bark")
-        al = (X - g1[0]) * ax[0] + (Y - g1[1]) * ax[1] + (Z - g1[2]) * ax[2]
-        ac = (X - g1[0]) * sd_[0] + (Y - g1[1]) * sd_[1]
-        d = np.hypot(ac - 3.6, al - 1.6)
-        flat = np.abs(Z - g1[2] - al * ax[2]) < 1.0
-        blade = flat & (d < 8.6) & (np.hypot(ac - 6.4, al - 2.6) > 8.0) & (ac < 1.8)
-        m.fill(blade, TIP)
-        m.fill(blade & (d > 7.7), "helix_white2")
-        m.dot(*g1, BONE, 1.5)
-    else:
-        m.bar((gx, gy, 1.0), (gx, gy, 35.0), 0.8, "bark")
-        m.bar((gx, gy, 2.4), (gx, gy, 0.2), 1.0, BONE, r2=0.4)
-        d = np.hypot(Y - gy - 3.6, Z - 37.0)
-        blade = (np.abs(X - gx) < 1.0) & (d < 8.6) & (np.hypot(Y - gy - 6.4, Z - 38.0) > 8.0) & (Y < gy + 1.8)
-        m.fill(blade, TIP)
-        m.fill(blade & (d > 7.7), "helix_white2")
-        m.dot(gx, gy, 35.0, BONE, 1.5)
-    e, h = ((1.4, 10.0, 20.6), (6.4, 9.6, 17.6)) if not call else ((4.0, 11.4, 27.4), (8.4, 11.0, 34.0))
-    m.bar((0.2, 6.6, 25.4), e, 1.5, SHELL, r2=1.2)
-    m.bar(e, h, 1.5, BONE, r2=1.0)
-    for k in (-1, 0, 1):
-        m.bar(h, (h[0] + (3.2 if not call else 1.4), h[1] + k * 1.7, h[2] - 1.8 if not call else h[2] + 3.6), 0.8, TIP, r2=0.35)
-    # the head: a pale mask and two great horns
-    z = 32.2
-    m.bar((1.2, 0, 27.4), (2.8, 0, 31.0), 2.0, SHELL)
-    m.ellipsoid((2.0, 0, z), (4.0, 3.6, 4.4), SHELL)
-    m.fill((((X - 2.8) / 4.8) ** 2 + (Y / 3.8) ** 2 + ((Z - z) / 4.7) ** 2 < 1) & (X > 2.9), TIP)        # mask
-    m.bar((6.0, 0, z - 2.0), (7.4, 0, z - 6.4), 1.8, TIP, r2=0.5)
-    for sd in (-1, 1):
-        m.bar((7.3, sd * 1.2, z + 0.4), (5.9, sd * 3.0, z + 1.8), 0.95, "dark")
-        m.bar((7.9, sd * 1.5, z + 0.7), (7.0, sd * 2.5, z + 1.5), 0.5, "neon_red")
-        chain(m, [(1.6, sd * 2.2, z + 2.2, 1.7), (0.4, sd * 6.0, z + 4.2, 1.5), (-0.6, sd * 9.0, z + 8.4, 1.15), (0.8, sd * 9.4, z + 13.0, 0.8), (2.8, sd * 7.8, z + 16.2, 0.4)], BONE, TIP)
-    return groom(m, 15)
-
-
 # ------------------------------------------------------------ acid, a hole
+
+ACID = "liq_acid"
 
 
 def glob(_pose):
@@ -701,21 +508,17 @@ def hole(_pose):
     return m
 
 
-MODELS = {"gunner": gunner, "brute": brute, "leaper": leaper, "spitter": spitter, "officer": officer}
+MODELS = {"gunner": gunner, "brute": brute, "leaper": leaper}
 WALK = ("_w0", "_w1", "_w2", "_w3")
 FALL = ("_fall0", "_fall1", "_down")
-OWN = {"gunner": ("_f0", "_f2", "_r0", "_r1", "_b0", "_b1"), "brute": ("_m0", "_m2", "_s0", "_s1", "_o"), "leaper": ("_c", "_l", "_s0", "_s1", "_s2"),
-       "spitter": ("_c0", "_c", "_r", "_s0", "_s1"), "officer": ("_s0", "_s", "_s2", "_k0", "_k1")}
+OWN = {"gunner": ("_f0", "_f2", "_r0", "_r1", "_b0", "_b1"), "brute": ("_m0", "_m2", "_s0", "_s1", "_o"), "leaper": ("_c", "_l", "_s0", "_s1", "_s2")}
 BITS = {"glob": glob, "pool_0": lambda _: pool(0), "pool_1": lambda _: pool(1), "pool_2": lambda _: pool(2), "hole": hole}
 
 
 def fallen(n, pose):
-    """Shot dead: over on its back, or on its side with its legs in the air;
-    the spitter goes down where it stands."""
+    """Shot dead: over on its back, or on its side with its legs in the air."""
     k = FALL.index(pose)
-    if n == "spitter":
-        m = spitter(pose)
-    elif n == "leaper":
+    if n == "leaper":
         m = topple(leaper(("_c", "_w1", "_w3")[k]), (30, 75, 112)[k], "x", (0, 0, 1.0)[k])
     else:
         m = topple(MODELS[n]({"brute": ("_w1", "_w1", "_o"), "gunner": ("_w1", "_x1", "_x2")}.get(n, ("_w1",) * 3)[k]), (-28, -62, -86)[k], "y", (0, 0, 1.2)[k])

@@ -152,35 +152,37 @@ static func draw(v, who: Dictionary, p: Vector2, face: float, lift: float, order
 
 ## The same for a caller that has worked out the body's pose (idle, a walk
 ## frame, sit, kneel) and height already (oruun.gd).
+## who.size: how big they stand, 1.0 unless they say.
 static func stand(v, who: Dictionary, p: Vector2, face: float, ps: String, z: float, order: float, moving := false, arms := "", turn := 0.0, flash := 0.0, dip := 0.0):
 	var base := "vx_folk_%s_" % who.job
+	var k := float(who.get("size", 1.0))
 	var tn := Wardrobe.cloth(int(who.cloth), flash)
 	var low := ps == "sit" or ps == "kneel"
 	if low:
-		v.put(base + ps, p, face, 1.0, tn, z, order)
+		v.put(base + ps, p, face, k, tn, z, order)
 	else:                            # coat tails swing by themselves
 		var own := "folk_" + str(who.job)
-		v.put(Cloth.bare(v, base + ps, own), p, face, 1.0, tn, z, order)
-		Cloth.wear(v, who, own, p, face, 1.0, tn, z, order, ps)
+		v.put(Cloth.bare(v, base + ps, own), p, face, k, tn, z, order)
+		Cloth.wear(v, who, own, p, face, k, tn, z, order, ps)
 	var gun := str(who.get("gun", "")) if not low else ""
 	if gun != "" and arms == "":
 		arms = "rifle"
-		v.put("vx_chr_gun_" + gun, p, face, 1.0, Color(0, 0, flash, 1), z, order + (0.0036 if sin(face) > -0.3 else 0.00145))
+		v.put("vx_chr_gun_" + gun, p, face, k, Color(0, 0, flash, 1), z, order + (0.0036 if sin(face) > -0.3 else 0.00145))
 	var am := arms if arms != "" else ("sit" if low else ps)
 	if not v.has_sprite(base + "a_" + am):
 		am = "sit" if low else ps
 	# standing still, the shoulders rise and fall
 	var up := 0.0 if moving or gun != "" else 0.28 * sin(Time.get_ticks_msec() * 0.0019 + float(who.seed % 628) * 0.01)
-	var top := z + up - (DROP if low else 0.0)
-	v.put(base + "a_" + am, p, face, 1.0, tn, z + up if am in LOW else top, order + 0.0012)
+	var top := z + up - (DROP * k if low else 0.0)
+	v.put(base + "a_" + am, p, face, k, tn, z + up if am in LOW else top, order + 0.0012)
 	if who.has("hands"):             # bare hands of another people, over the gloves
 		var hm := "vx_chr_oruun_hands_%s_%s" % [who.hands, am]
 		if v.has_sprite(hm):
-			v.put(hm, p, face, 1.0, Color(0, 0, flash, 1), z + up if am in LOW else top, order + 0.0014)
+			v.put(hm, p, face, k, Color(0, 0, flash, 1), z + up if am in LOW else top, order + 0.0014)
 	if who.has("face"):              # a head with colours of its own
-		v.put(str(who.face), p, face + turn, 1.0, Color(0, 0, flash, 1), top - dip, order + 0.002)
+		v.put(str(who.face), p, face + turn, k, Color(0, 0, flash, 1), top - dip, order + 0.002)
 	else:
-		v.put("vx_folk_head_" + str(who.head), p, face + turn, 1.0, Wardrobe.skin(int(who.skin), flash), top - dip, order + 0.002)
+		v.put("vx_folk_head_" + str(who.head), p, face + turn, k, Wardrobe.skin(int(who.skin), flash), top - dip, order + 0.002)
 
 ## Someone in a whole armour set, the player's own (suits.gd SETS), helmet on:
 ## station guards, spacers who never take it off. who: {set, cloth}.
