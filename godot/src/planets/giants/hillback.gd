@@ -1244,7 +1244,7 @@ func soft(key: String) -> float:
 		"horns":
 			k = 0.35 if broken("horns") else 0.15
 		"knees":
-			k = 0.65 if broken("knees") else 0.35
+			k = 0.65 if broken("knees") else 0.55
 		"shell":
 			k = 0.55 if broken("shell") else 0.08
 	if st == "stun" or reel > 0.0:

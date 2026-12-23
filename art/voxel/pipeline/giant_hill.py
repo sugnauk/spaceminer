@@ -10,7 +10,7 @@ angry. Coordinates are the body's own, in world voxels: +x its front, z up.
     ground_f/m/r[_x] the piece of the plain it carries, on top of each length
     core             what is under it: skin, sap and a line of bone
     chest, rump      the body between the legs
-    thigh, shin[_x], foot      a leg. The kneecap is on the shin (_x: gone)
+    thigh, shin[_f|_x], foot   a leg. _f: a front one, its knee cracked; _x: broken
     neck, tail, tuft           lengths of neck and tail, and the tail's end
     head[_s], mask[_x], horn[_x], jaw    _s: eyes shut
     fin_0..1         the bone blades along the spine
@@ -325,19 +325,29 @@ def thigh(_=None):
     return m
 
 
-def shin(torn=False):
+def shin(state=0):
+    """state 0: a hind leg, hide all over; 1: a front one, its knee split along
+    a sore that shines; 2: that knee broken open."""
     m = V.Model(76, 44, 52)
     ax = 20.0
     x, a, q, on, t = leg(m, SH, lambda t: (15.0 - 1.6 * np.sin(np.clip(t * 1.25, 0, 1) * math.pi) + 1.0 * t, 16.0 - 2.2 * np.sin(np.clip(t * 1.2, 0, 1) * math.pi)), 71, ax, 16.0)
     bx = m.sx / 4.0 - 16.0                                                 # where x = 0 stands in the box
-    if not torn:                                                         # the kneecap: a shield of bone with a long spur swept up
+    if state < 2:
         X, Y, Z = m._grid()
-        d = np.sqrt(((x - 1) / 15.0) ** 2 + (Y / 15.5) ** 2 + ((Z - ax - 7) / 13.0) ** 2)
-        cap = (d < 1) & (Z > ax + 1 + 0.35 * np.abs(Y))
-        m.fill(cap, BONE)
-        edge = np.broadcast_to(np.abs(Z - (ax + 1 + 0.35 * np.abs(Y))) < 1.2, m.g.shape) & cap
-        m.fill(edge, RIM)
-        tube(m, [(3 - bx, 0, ax + 17), (-2 - bx, 0, ax + 21), (-6 - bx, 0, ax + 26)], [6.0, 4.0, 0.8], BONE, n=14)
+        d = np.sqrt(((x - 1) / 15.0) ** 2 + (Y / 15.5) ** 2 + ((Z - ax - 6) / 12.0) ** 2) + (noise3(m.g.shape, 6, 72) - 0.5) * 0.10
+        pad = (d < 1) & (Z > ax + 1 + 0.35 * np.abs(Y))                  # a thick pad of hide, folded round the joint
+        m.fill(pad, HIDE)
+        m.fill(pad & (np.sin(d * 24) > 0.45), HIDE2)
+        if state:
+            n = noise3(m.g.shape, 5, 73)
+            gap = np.abs(Y + 5.0 * np.sin(x * 0.42) + 5 * (n - 0.5))     # the crack, zigzag down the middle, and two off it
+            side = np.minimum(np.abs(x - 6 - 0.55 * np.abs(Y) + 4 * (n - 0.5)), np.abs(x + 5 + 0.45 * np.abs(Y) + 4 * (n - 0.5)))
+            run = np.minimum(gap * (1 + 0.004 * (x - 1) ** 2), side + 0.16 * np.abs(Y) + 0.4)
+            skin = pad & (d > 0.80)
+            m.fill(skin & (run < 4.4), RIM)
+            m.fill(skin & (run < 3.2), SKIN)
+            m.fill(skin & (run < 2.4), SAP2)
+            m.fill(skin & (run < 1.5), SAP)
         for k in range(3):                                               # and heavy scutes one below the other down the shin
             c = 19 + k * 8.5
             w = 12.5 - 1.3 * k
@@ -880,7 +890,7 @@ def sap():
     return m
 
 
-PARTS = {"core": core, "chest": lambda: barrel(True), "rump": lambda: barrel(False), "thigh": thigh, "shin": shin, "shin_x": lambda: shin(True), "foot": foot,
+PARTS = {"core": core, "chest": lambda: barrel(True), "rump": lambda: barrel(False), "thigh": thigh, "shin": shin, "shin_f": lambda: shin(1), "shin_x": lambda: shin(2), "foot": foot,
          "neck": neck, "tail": tail, "tuft": tuft, "head": head, "head_s": lambda: head(True), "jaw": jaw, "mask": mask, "mask_x": lambda: mask(1), "horn": horn, "horn_x": lambda: horn(True),
          "print": foot_mark, "scar": scar, "wreck": wreck, "post": post, "post_x": lambda: post(1), "sap": sap}
 for _s in SECT:

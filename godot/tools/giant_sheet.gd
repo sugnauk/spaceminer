@@ -94,7 +94,7 @@ func _hill(v, o: Vector2, pose: String, yaw: float):
 	var flat := func(_p): return 0.0
 	if pose == "parts":
 		var i := 0
-		for n in ["shell_f", "shell_m", "shell_r", "shell_m_x", "ground_m", "ground_f", "ground_m_x", "chest", "rump", "core", "thigh", "shin", "shin_x", "foot", "neck", "tail", "tuft", "head", "head_s", "jaw", "mask", "mask_x", "horn", "horn_x", "fin_0", "boulder_0", "boulder_1"]:
+		for n in ["shell_f", "shell_m", "shell_r", "shell_m_x", "ground_m", "ground_f", "ground_m_x", "chest", "rump", "core", "thigh", "shin", "shin_f", "shin_x", "foot", "neck", "tail", "tuft", "head", "head_s", "jaw", "mask", "mask_x", "horn", "horn_x", "fin_0", "boulder_0", "boulder_1"]:
 			var p := o + Vector2(-440 + (i % 6) * 175, -330 + (i / 6) * 230)
 			v.put_limb("vx_gb_hill_" + n, Vector3(p.x, p.y, 40), Basis(Vector3(0, 0, 1), 0.6), Vector3(0, 0, 0))
 			i += 1

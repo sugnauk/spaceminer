@@ -204,7 +204,7 @@ static func _leg(put: Callable, o: Dictionary, i: int, gone: bool):
 	var s: Vector3 = q[2] - q[1]
 	put.call("thigh", q[0], Limbs.aim(t, out), Vector3(-24, 0, 28))
 	put.call("foot", (q[2] as Vector3) - Vector3(0, 0, ANKLE * VOX), Basis(Vector3(0, 0, 1), float(o.turn[i])), Vector3.ZERO, 1.0)
-	put.call("shin_x" if gone and i < 2 else "shin", q[1], Limbs.aim(s, out), Vector3(-22, 0, 20))
+	put.call("shin" if i > 1 else ("shin_x" if gone else "shin_f"), q[1], Limbs.aim(s, out), Vector3(-22, 0, 20))
 
 ## Neck and head, as they lie from the camera.
 static func _front(put: Callable, o: Dictionary, eye: Vector3):
