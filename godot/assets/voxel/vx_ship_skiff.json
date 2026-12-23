@@ -113,5 +113,44 @@
   ]
  },
  "parts": {},
- "fine": 0.42
+ "fine": 0.42,
+ "works": [
+  {
+   "at": [
+    33,
+    0,
+    9.0
+   ],
+   "scale": 1.05,
+   "model": "vx_wk_mount",
+   "side": true,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    33,
+    0,
+    9.0
+   ],
+   "scale": 1.05,
+   "model": "@mine",
+   "move": "aim",
+   "arc": 0.9,
+   "drive": [
+    "mine"
+   ],
+   "name": "head",
+   "side": true,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": true
 }

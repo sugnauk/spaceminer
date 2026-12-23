@@ -163,7 +163,7 @@ func objectives(o: Dictionary) -> Array:
 		"extract":
 			var cut: bool = int(o.get("rock_id", -1)) >= 0 and (jb.prize_rock(o).is_empty() or int(o.get("got", 0)) > 0)
 			var ore := str(g.db.res(int(o.res)).name) if int(o.get("res", -1)) >= 0 else "ore"
-			steps = [[go, here or cut], ["Break the prize rock", cut],
+			steps = [[go, here or cut], ["Break the prize rock" + ("" if cut or g.ship.can_mine() else " (%s)" % g.ship.mine_hint().trim_suffix(".").to_lower().replace("your ", "the ")), cut],
 				["Hand in %s  %d/%d" % [ore, int(o.get("got", 0)), int(o.n)], int(o.get("got", 0)) >= int(o.n)]]
 		"jumpers", "bounty":
 			var seen: bool = not jb.target_ship(o).is_empty()

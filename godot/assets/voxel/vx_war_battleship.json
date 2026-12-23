@@ -111,5 +111,108 @@
   ]
  },
  "parts": {},
- "fine": 0.61
+ "fine": 0.61,
+ "works": [
+  {
+   "at": [
+    25.5,
+    0.0,
+    35.5
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 27.0,
+   "model": "vx_wk_war_battleship_0",
+   "pivot": [
+    -9.27,
+    0.0,
+    0.73
+   ]
+  },
+  {
+   "at": [
+    3.6,
+    0.0,
+    43.9
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 21.0,
+   "model": "vx_wk_war_battleship_1",
+   "pivot": [
+    -8.295,
+    0.0,
+    0.895
+   ]
+  },
+  {
+   "at": [
+    54.0,
+    14.4,
+    27.4
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 21.0,
+   "model": "vx_wk_war_battleship_2",
+   "pivot": [
+    -8.22,
+    -0.24,
+    0.865
+   ]
+  },
+  {
+   "at": [
+    54.0,
+    -14.4,
+    27.4
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 21.0,
+   "model": "vx_wk_war_battleship_3",
+   "pivot": [
+    -8.22,
+    -0.675,
+    0.865
+   ]
+  },
+  {
+   "at": [
+    -54.0,
+    8.1,
+    43.3
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 3.1416,
+   "tip": 12.0,
+   "model": "vx_wk_war_battleship_4",
+   "pivot": [
+    3.645,
+    -0.135,
+    1.21
+   ]
+  }
+ ],
+ "bare": true
 }

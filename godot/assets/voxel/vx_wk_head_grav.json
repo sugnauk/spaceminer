@@ -1,0 +1,19 @@
+{
+ "name": "vx_wk_head_grav",
+ "voxel": 1.5,
+ "w": 48,
+ "h": 28,
+ "pad": 2,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    12.75,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

@@ -65,7 +65,7 @@ func buttons() -> Array:
 	var H := size.y
 	var top: float = g.ui.minimap_bottom() + 8.0
 	var list := [
-		["mine", "MINE", Vector2(W - 62, H - 62), 38.0, true],
+		["mine", "MINE" if g.ship.can_mine() else "FIRE", Vector2(W - 62, H - 62), 38.0, true],
 		["boost", "BOOST", Vector2(W - 146, H - 40), 25.0, true],
 		["unload", "DROP", Vector2(W - 140, H - 108), 23.0, true],
 		["home", "HOME", Vector2(W - 60, H - 146), 23.0, false],

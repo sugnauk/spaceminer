@@ -762,8 +762,30 @@ func muzzle_world(i: int) -> Vector2:
 			return vm[i % vm.size()]
 	return S.player + Vector2.from_angle(float(S.facing)) * 10.0
 
+## The ship you fly has a mining laser (db.gd mines).
+func can_mine() -> bool:
+	return g.db.mines(int(g.S.hull_id))
+
+## The mining ships you own that you could fly instead, best first.
+func miners() -> Array:
+	var out: Array = g.S.hull_owned.filter(func(i): return g.db.mines(int(i)) and (g.get("ownership") == null or g.ownership.at_hand(int(i)) > 0))
+	out.sort_custom(func(a, b): return float(g.db.hull(int(a)).get("mining", 1.0)) > float(g.db.hull(int(b)).get("mining", 1.0)))
+	return out
+
+## What to fly to mine, for a contract or a hint: "" when this ship can.
+func mine_hint() -> String:
+	if can_mine():
+		return ""
+	var own := miners()
+	return "Needs a mining ship: fly your %s." % g.db.hull(int(own[0])).name if not own.is_empty() else "Needs a mining ship."
+
+var told_t := -99.0              # when you were last told this ship can't mine
+
 ## Select a target: mouse aim or the nearest rock (sticky).
 func pick_target(aim: bool, mouse: Vector2) -> Dictionary:
+	return _rock_at(aim, mouse) if can_mine() else {}
+
+func _rock_at(aim: bool, mouse: Vector2) -> Dictionary:
 	var wi := int(g.S.current)
 	var range_v := float(st.range)
 	if aim:
@@ -788,6 +810,9 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 		return false
 	var r := pick_target(aim, mouse)
 	if r.is_empty():
+		if fire_time <= 0.0 and not can_mine() and float(g.time) - told_t > 20.0 and not _rock_at(aim, mouse).is_empty():
+			told_t = float(g.time)
+			g.notify("The %s has no mining laser. %s" % [g.db.hull(int(g.S.hull_id)).name, mine_hint()], Color("#ffd27a"))
 		firing = false
 		fire_time = 0.0
 		return false

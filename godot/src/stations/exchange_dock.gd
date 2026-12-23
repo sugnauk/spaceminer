@@ -187,7 +187,7 @@ func advice() -> Array:
 	# the next mining tool when it is within reach
 	var wl: Array = g.db.data.EQUIPMENT.weapon
 	for i in range(wl.size()):
-		if not g.S.owned.weapon.has(i) and g.equip_lock("weapon", i) == "":
+		if g.ship.can_mine() and not g.S.owned.weapon.has(i) and g.equip_lock("weapon", i) == "":
 			var c := float(wl[i].cost)
 			if c < cr * 1.5:
 				add.call("gear", str(wl[i].name), "A stronger mining tool. " + str(wl[i].get("desc", "")), c, 0.9 / sqrt(maxf(c, 1.0) / 300.0))

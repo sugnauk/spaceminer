@@ -67,5 +67,48 @@
   ]
  },
  "parts": {},
- "fine": 0.46
+ "fine": 0.46,
+ "works": [
+  {
+   "at": [
+    30.9,
+    0.0,
+    20.5
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 17.4,
+   "model": "vx_wk_war_frigate_0",
+   "pivot": [
+    -7.05,
+    0.0,
+    0.49
+   ]
+  },
+  {
+   "at": [
+    -28.5,
+    0.0,
+    19.3
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 3.1416,
+   "tip": 16.5,
+   "model": "vx_wk_war_frigate_1",
+   "pivot": [
+    6.0,
+    0.0,
+    0.67
+   ]
+  }
+ ],
+ "bare": true
 }

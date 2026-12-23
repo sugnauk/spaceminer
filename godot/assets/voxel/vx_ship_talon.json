@@ -114,5 +114,80 @@
   ]
  },
  "parts": {},
- "fine": 0.48
+ "fine": 0.48,
+ "works": [
+  {
+   "at": [
+    33,
+    8,
+    11
+   ],
+   "move": "turn",
+   "axis": "y",
+   "sweep": 0.55,
+   "drive": [
+    "steer"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_talon_0",
+   "pivot": [
+    0.6,
+    -6.4,
+    3.8
+   ]
+  },
+  {
+   "at": [
+    33,
+    -8,
+    11
+   ],
+   "move": "turn",
+   "axis": "y",
+   "sweep": 0.55,
+   "drive": [
+    "steer"
+   ],
+   "side": true,
+   "s": -1,
+   "model": "vx_wk_ship_talon_1",
+   "pivot": [
+    0.6,
+    6.4,
+    3.8
+   ]
+  },
+  {
+   "round": 0,
+   "side": true,
+   "model": "vx_wk_ship_talon_2",
+   "at": [
+    3.6,
+    41.04,
+    5.76
+   ],
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  {
+   "round": 1,
+   "side": true,
+   "s": -1,
+   "model": "vx_wk_ship_talon_3",
+   "at": [
+    3.6,
+    -41.04,
+    5.76
+   ],
+   "pivot": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ ],
+ "bare": true
 }

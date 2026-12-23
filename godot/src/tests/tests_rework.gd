@@ -5187,14 +5187,14 @@ func editor_checks(ed):
 	ok(ed.kiosk_tabs().size() == ed.Holo.Kit.ships(g).size() and ed.hull == int(g.S.hull_id), "the ship editor opens on the ship you fly")
 	ed.turn(1)
 	ok(ed.hull != int(g.S.hull_id) and ed.head_title.text == "SHIP EDITOR", "and turns to the next one you own")
-	for m in ed.MARKS:
+	for m in ed.marks():
 		ed.choose(m[0])
 		ed.plan.size = ed.plan.custom_minimum_size
 		ed.plan.place()
 		var at: Vector2 = ed.plan.mark(m[0])
 		ok(Rect2(ed.plan.pic.position, ed.plan.pic.size).has_point(at), "its mark is on the picture (%s)" % m[0])
-	var spots: Array = ed.MARKS.map(func(m): return ed.plan.mark(m[0]))
-	ok(range(spots.size()).all(func(i): return ed.plan.mark_at(spots[i]) == ed.MARKS[i][0]), "and a click on a mark finds its system")
+	var spots: Array = ed.marks().map(func(m): return ed.plan.mark(m[0]))
+	ok(range(spots.size()).all(func(i): return ed.plan.mark_at(spots[i]) == ed.marks()[i][0]), "and a click on a mark finds its system")
 	ed.choose("mods")
 	g.S.owned.engine.append(1)
 	ed.choose("engine")

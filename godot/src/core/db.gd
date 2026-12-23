@@ -183,6 +183,12 @@ func eq(slot: String, i: int) -> Dictionary:
 	var list: Array = data.EQUIPMENT[slot]
 	return list[clampi(i, 0, list.size() - 1)]
 
+## Only a mining ship can mine: one with a mining mount ("Sm" and the like in
+## its guns). A salvager's mount is for wrecks.
+func mines(i: int) -> bool:
+	var h := hull(i)
+	return not h.has("salvage") and (h.get("guns", []) as Array).any(func(sz): return str(sz).ends_with("m"))
+
 func hull(i: int) -> Dictionary:
 	return data.HULLS[clampi(i, 0, data.HULLS.size() - 1)]
 

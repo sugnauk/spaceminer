@@ -140,5 +140,36 @@
   ]
  },
  "parts": {},
- "fine": 0.64
+ "fine": 0.64,
+ "works": [
+  {
+   "at": [
+    27,
+    0,
+    45
+   ],
+   "move": "slide",
+   "out": [
+    -16,
+    0,
+    0
+   ],
+   "amp": [
+    32,
+    0,
+    0
+   ],
+   "wave": 0.7,
+   "drive": [
+    "tractor"
+   ],
+   "model": "vx_wk_ship_leviathan_0",
+   "pivot": [
+    -0.84,
+    0.0,
+    0.84
+   ]
+  }
+ ],
+ "bare": true
 }

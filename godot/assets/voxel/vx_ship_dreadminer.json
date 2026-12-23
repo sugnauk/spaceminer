@@ -142,5 +142,119 @@
   ]
  },
  "parts": {},
- "fine": 0.552
+ "fine": 0.552,
+ "works": [
+  {
+   "at": [
+    84.5,
+    23.6,
+    10
+   ],
+   "move": "spin",
+   "axis": "x",
+   "rate": 15.0,
+   "drive": [
+    "mine"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_dreadminer_0",
+   "pivot": [
+    -9.064,
+    -0.412,
+    10.0
+   ]
+  },
+  {
+   "at": [
+    84.5,
+    -23.6,
+    10
+   ],
+   "move": "spin",
+   "axis": "x",
+   "rate": 15.0,
+   "drive": [
+    "mine"
+   ],
+   "side": true,
+   "s": -1,
+   "model": "vx_wk_ship_dreadminer_1",
+   "pivot": [
+    -9.064,
+    0.412,
+    10.0
+   ]
+  },
+  {
+   "at": [
+    67,
+    8.5,
+    19.87
+   ],
+   "scale": 1.35,
+   "model": "vx_wk_mount",
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    67,
+    -8.5,
+    19.87
+   ],
+   "scale": 1.35,
+   "model": "vx_wk_mount",
+   "s": -1,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    67,
+    8.5,
+    19.87
+   ],
+   "scale": 1.35,
+   "model": "@mine",
+   "move": "aim",
+   "arc": 0.9,
+   "drive": [
+    "mine"
+   ],
+   "name": "head",
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    67,
+    -8.5,
+    19.87
+   ],
+   "scale": 1.35,
+   "model": "@mine",
+   "move": "aim",
+   "arc": 0.9,
+   "drive": [
+    "mine"
+   ],
+   "name": "head-",
+   "s": -1,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": true
 }
