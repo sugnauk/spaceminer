@@ -17,8 +17,10 @@ extends RefCounted
 ## v0.71 crew jobs: besides gunner, a bot can take one of two stations on the
 ## current ship (one bot each):
 ##  * Engineer: in flight it works its way round damaged subsystems, failed
-##    ones first, patching them back up to FIELD_CAP (step_crew). Structural
-##    damage and the last stretch still need the hangar or the station.
+##    ones first, patching them back up to FIELD_CAP (step_crew). Then it
+##    puts out fires and plates over holes, MEND_T seconds each. With no
+##    engineer aboard, the bot that follows you does the job while you walk
+##    your ship in space.
 ##  * Co-pilot: has the helm, so you can leave the seat with hostiles close,
 ##    and it drops flares against missiles locked on to you (pilot.gd flares).
 ## Chips upgrade a bot at whatever job it does: turret aim, repair speed or
@@ -56,6 +58,7 @@ const JOB_NAMES := {"gunner": "Gunner", "engineer": "Engineer", "copilot": "Co-p
 const REPAIR_RATE := 0.025
 const REPAIR_CHIP := 0.0125
 const FIELD_CAP := 0.8
+const MEND_T := {"fire": 10.0, "hole": 45.0}      # seconds, less a quarter per chip
 ## Co-pilot: seconds before it answers an incoming missile with flares, less
 ## per chip; it reacts to missiles closer than FLARE_R.
 const FLARE_DELAY := 1.0
@@ -290,9 +293,35 @@ func skill_line(b: Dictionary) -> String:
 
 # ------------------------------------------------------- crew at work
 
-var fixing_k := ""               # subsystem the engineer is working on
+var fixing_k := ""               # subsystem (or a hole or fire, damage.gd spots()) the engineer is working on
+var mend_t := 0.0                # seconds into this hole or fire
 var missile_t := 0.0             # co-pilot: how long a missile has been close
 var flares_out := 0              # flares the co-pilot dropped (tests, HUD)
+
+## Who does the repairs: the engineer, or the bot at your heels while you walk
+## your ship in space and it has no other job there.
+func mender() -> Dictionary:
+	var en := engineer()
+	if en.is_empty() and g.get("aboard") != null and g.aboard.active() and job_of(active()) == "":
+		return active()
+	return en
+
+## The next fire or hole.
+func _mend(en: Dictionary, was_k: String, dt: float):
+	for s in g.damage.spots():
+		if not MEND_T.has(str(s.kind)):
+			continue
+		fixing_k = str(s.id)
+		mend_t = mend_t + dt if fixing_k == was_k else 0.0
+		if mend_t >= mend_time(en, str(s.kind)):
+			mend_t = 0.0
+			g.damage.fix(fixing_k, true)
+			fixing_k = ""
+			g.notify("%s %s" % [str(en.name), "put the fire out" if str(s.kind) == "fire" else "welded a plate over a hole"], Color("#8fe07a"))
+		return
+
+func mend_time(b: Dictionary, kind: String) -> float:
+	return float(MEND_T[kind]) * (1.0 - 0.25 * int(b.get("chips", 0)))
 
 ## The subsystem the engineer should work on: failed ones first, then the
 ## most damaged under FIELD_CAP ("" none).
@@ -311,7 +340,8 @@ func repair_target() -> String:
 func step_crew(dt: float):
 	if g.get("pilot") == null:
 		return
-	var en := engineer()
+	var en := mender()
+	var was_k := fixing_k
 	fixing_k = ""
 	if not en.is_empty():
 		var k := repair_target()
@@ -322,6 +352,8 @@ func step_crew(dt: float):
 			subs[k] = minf(FIELD_CAP, was + repair_rate(en) * dt)
 			if was <= 0.001 and float(subs[k]) > 0.001:
 				g.notify("%s got the %s back online" % [str(en.name), str(g.damage.SPOT_NAMES.get(k, k))], Color("#8fe07a"))
+		elif g.get("damage") != null:
+			_mend(en, was_k, dt)
 	var cp := copilot()
 	if cp.is_empty():
 		missile_t = 0.0
@@ -340,9 +372,11 @@ func step_crew(dt: float):
 ## A short HUD line on what the crew is doing ("" nothing to report).
 func crew_line() -> String:
 	var parts: Array = []
-	var en := engineer()
+	var en := mender()
 	if not en.is_empty() and fixing_k != "":
-		parts.append("%s repairing %s %d%%" % [str(en.name), str(g.damage.SPOT_NAMES.get(fixing_k, fixing_k)), int(g.pilot.sub(fixing_k) * 100.0)])
+		var kind := fixing_k.get_slice(":", 0)
+		var done: float = mend_t / mend_time(en, kind) if MEND_T.has(kind) else g.pilot.sub(fixing_k)
+		parts.append("%s repairing %s %d%%" % [str(en.name), g.damage.spot_name(fixing_k), int(done * 100.0)])
 	var cp := copilot()
 	if not cp.is_empty() and missile_t > 0.0:
 		parts.append("%s: missile inbound" % str(cp.name))
@@ -374,7 +408,7 @@ func crew_spots(layout) -> Array:
 				var k := fixing_k
 				if k == "" and g.get("damage") != null:
 					for s in g.damage.spots():
-						if not str(s.id).begins_with("hull"):
+						if str(s.kind) == "fuse":
 							k = str(s.id)
 							break
 				e.busy = fixing_k != ""
