@@ -75,6 +75,7 @@ class Quilt extends Node2D:
 			for st in list:
 				v.put(st[0], st[1], st[2], 1.0, s.tint(st[3]), st[4], st[5]))
 		b.calm = true
+		b.material = s.sea_material()
 		b.show_behind_parent = true
 		parts[c] = b
 		add_child(b)
@@ -94,6 +95,10 @@ class Quilt extends Node2D:
 				if not Rect2i(Vector2i(a) - Vector2i.ONE, Vector2i(z - a) + Vector2i(3, 3)).has_point(c):
 					parts[c].queue_free()
 					parts.erase(c)
+
+## What the floor's liquids are drawn with (null: art/liquid.gd's own).
+func sea_material() -> ShaderMaterial:
+	return null
 
 var at_piece := {}               # Quilt piece -> the statics seen in it
 

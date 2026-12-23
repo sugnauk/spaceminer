@@ -40,7 +40,7 @@ const WAR_WORDS := ["fighter", "interceptor", "gunship", "bomber", "escort", "st
 	"carrier", "flagship", "fortress", "assault", "war "]
 ## Contracts whose client sends you in with something, and how often (percent).
 const KIT_JOBS := ["clear", "rescue", "bounty", "core", "vault", "raid", "defend", "hostage", "escort", "strike", "assassin", "salvage", "hunt", "survey",
-	"rooftop", "afterhours", "settle", "convoy", "ride"]
+	"rooftop", "afterhours", "settle", "convoy", "ride", "hulk", "refinery"]
 const KIT_ODDS := 50
 const FED := ["hunt", "survey", "settle", "ride"]      # these may pack you a meal instead
 ## Convoy goods besides the freight every market trades: how often (percent) it
