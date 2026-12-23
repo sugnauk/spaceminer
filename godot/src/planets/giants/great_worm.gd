@@ -1675,7 +1675,7 @@ func _run():
 	to = way[0]
 	_to("run")
 	h.sound("giant_hurt", 1.0)
-	sc.g.notify("It's had enough. It's running for its lair: reload, take the second box at the camp, follow the blood", Color("#8fe07a"))
+	sc.g.notify("It's had enough. It's running for its lair: reload, %sfollow the blood" % ("" if h.wild(sc.contract) else "take the second box at the camp, "), Color("#8fe07a"))
 
 func _st_run(dt: float):
 	line = PackedVector3Array()

@@ -17,6 +17,12 @@ const KITS := {
 	"colossus": preload("res://src/onfoot/powers/colossus.gd"),
 	"bull": preload("res://src/onfoot/powers/bull.gd"),
 	"vector": preload("res://src/onfoot/powers/vector.gd"),
+	"kestrel": preload("res://src/onfoot/powers/kestrel.gd"),
+	"revenant": preload("res://src/onfoot/powers/revenant.gd"),
+	"oni": preload("res://src/onfoot/powers/oni.gd"),
+	"talon": preload("res://src/onfoot/powers/talon.gd"),
+	"carapace": preload("res://src/onfoot/powers/carapace.gd"),
+	"greatworm": preload("res://src/onfoot/powers/greatworm.gd"),
 }
 const FULL := 100.0
 const DOWN_T := 0.3               # s to go over, and to get up again
@@ -109,6 +115,11 @@ func fed(dmg: float):
 	if kit != null and not kit.busy():
 		charge = minf(FULL, charge + dmg * float(kit.FEED))
 
+## You put someone down.
+func kill(e: Dictionary):
+	if kit != null:
+		kit.kill(e)
+
 # ------------------------------------------------------- what the scene asks
 
 func guard(dmg: float, from: Vector2, air := false) -> float:
@@ -125,6 +136,10 @@ func pose() -> String:
 
 func lift() -> float:
 	return 0.0 if kit == null else kit.lift()
+
+## Under the floor: nobody sees you, and there is no you to draw.
+func under() -> bool:
+	return kit != null and kit.under()
 
 func draw(v):
 	if kit != null and not s.dead:

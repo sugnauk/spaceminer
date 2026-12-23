@@ -117,6 +117,7 @@ func build():
 	shop_signs.build()
 	ads = StationAds.new(self)
 	ads.build()
+	HallAdverts.new(self).build()
 	door = hangar_lift().p
 	_sort_cells()
 

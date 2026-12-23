@@ -16110,6 +16110,14 @@
    "broker": "farwatch",
    "line": "Keeps the Earshot listening archive. Buys any signal the Dish has not heard."
   },
+  "averill": {
+   "name": "Hedda Averill",
+   "role": "guide",
+   "side": "",
+   "home": "pale_reach",
+   "title": "Hunter of giants",
+   "line": "Forty years on the trail of the biggest things alive, until one took her knee and an eye. Now she finds them, and somebody younger does the rest."
+  },
   "marr": {
    "name": "Ysolde Marr",
    "role": "rival",

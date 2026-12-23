@@ -42,6 +42,7 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const CityAdverts := preload("res://src/planets/city_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
 const ShopCard := preload("res://src/stations/shop_card.gd")
@@ -137,6 +138,11 @@ func setup(game, o := {}):
 	if str(act.get("site_key", "")) == str(site.key):
 		contract = act
 		mission = act
+	else:
+		var wild: Dictionary = g.bhunts.stray_for(site)      # a giant with no contract on it
+		if not wild.is_empty():
+			contract = wild
+			mission = wild
 	if giant_job():
 		gsite = site.duplicate()
 		gsite.kind = "den"
@@ -520,6 +526,7 @@ func _ride(to: String):
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
 const TRAIN_Y := 10.4 * 24.0      # the line
+var train_ads: Array = []         # what the cars wear: [middle car, front and back] by turns (city_adverts.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
 var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
 var trains := {}                  # district -> the middle car of the train at its platform
@@ -527,6 +534,8 @@ var trains := {}                  # district -> the middle car of the train at i
 func _train(at: String) -> Carriage:
 	if not trains.has(at):
 		var c := Carriage.new("train", "vx_city_train", "vx_city_traindoor", trains.size() * 2 + 1)
+		if not train_ads.is_empty():
+			c.ads = train_ads[trains.size() % train_ads.size()][0]
 		c.p = Vector2(map.stops[at].x, TRAIN_Y)
 		c.z = ground_lift(c.p)
 		trains[at] = c
@@ -576,6 +585,8 @@ func _trains_draw(v):
 			var p := c.p + Vector2(e * CityGen.TRAIN_CAR, 0)
 			if visible_at(p, 200.0):
 				v.put("vx_city_train_nose", p, 0.0 if e > 0.0 else PI, 1.0, Color(0, 0, 0, 1), c.z, c.order())
+				if not train_ads.is_empty():
+					Carriage.banners(v, train_ads[trains.keys().find(at) % train_ads.size()][1 if e > 0.0 else 2], c.d, p, 0.0 if e > 0.0 else PI, c.z, c.order() + 0.4)
 		if visible_at(c.p, 200.0):
 			c.draw(v)
 			c.light(v, Color(0.5, 0.9, 1.0))
@@ -839,6 +850,7 @@ func generate():
 		kiosks.append(k)
 		if k.has("zone") and g != null:
 			props.append_array(ShopSigns.city(g, k, site))
+	CityAdverts.put(self)
 	for o in map.ore:
 		ore_nodes.append((o as Dictionary).duplicate())
 	var strip: bool = g.sites.stripped(str(site.key))
@@ -1927,7 +1939,7 @@ func update_near():
 		elif g.sites.pack_units() > 0 and g.sites.hold_room() > 0:
 			prompt = g.controls.prompt("interact") + " Stow %s in the hold" % g.sites.pack_text()
 		else:
-			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done else "")
+			prompt = g.controls.prompt("interact") + " Board and take off" + (" (finishes the contract)" if not contract.is_empty() and objective.done and not GiantHunt.wild(contract) else "")
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
@@ -2210,14 +2222,16 @@ func leave():
 			g.notify(rn, Color("#a7e2d6"))
 	if str(contract.get("type", "")) == "hunt" and objective.done and giant == null and not fauna.hunt.hand_over():
 		objective.done = false        # sold or dropped some of the hides since
-	if not contract.is_empty() and objective.done:
+	if not contract.is_empty() and objective.done and not GiantHunt.wild(contract):
 		if not loot_log.is_empty():
 			note = " · loot: " + ", ".join(loot_log.slice(0, 4))
 		g.ground.complete(note)
 	if giant != null:
 		giant.lost()
 	leaving = true
-	if giant != null and bool(contract.hunt.get("gone", false)) and not objective.done:
+	if GiantHunt.wild(contract):
+		g.bhunts.left_stray(contract, giant.met, giant.roused)
+	elif giant != null and bool(contract.hunt.get("gone", false)) and not objective.done:
 		g.ground.fail("%s has gone" % str(contract.hunt.name))
 		g.notify("Contract lost: %s has gone somewhere nobody will follow" % str(mission.hunt.name), Color("#ff8a4a"))
 	var ld = g.get("landing")
@@ -2343,7 +2357,7 @@ func draw_room(v):
 	for a in allies:
 		if visible_at(a.p, 30.0):
 			acts.person(v, a, ground_lift(a.p), a.p.y + 0.1)
-	if not dead and not driving() and pfly == null:
+	if not dead and not driving() and pfly == null and not might.under():
 		var pose := player_pose()
 		var lift: float = ground_lift(player.p) + player_bob(pose) + (street.lift() if street != null else 0.0)
 		var ord: float = player.p.y + 0.1
@@ -2559,7 +2573,7 @@ func feed_suit():
 		lines.append(mech.hud_line())
 	if str(wx.kind) != "":
 		lines.append([Weather.forecast(site, float(g.S.get("play_time", 0.0))) if _dev_storm < 0.0 else "%s (held)" % str(Weather.info(str(wx.kind)).name), Color("#ffb347") if float(wx.strength) > 0.0 else Color("#a7e2d6")])
-	suit.set_objective("CONTRACT" if not contract.is_empty() else "SITE", lines)
+	suit.set_objective("CONTRACT" if not contract.is_empty() and not GiantHunt.wild(contract) else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else ammo_text())
 	var squad := ""
@@ -2582,7 +2596,9 @@ func feed_suit():
 	suit.set_prompt(prompt, at)
 
 func die():
-	if giant != null and not dead:
+	if dead or might.fall():
+		return
+	if giant != null:
 		if giant.fall():
 			return
 		giant.lost()

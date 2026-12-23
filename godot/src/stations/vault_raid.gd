@@ -192,7 +192,7 @@ func _beaten():
 	relight()
 
 func die():
-	if not dead and duel.fall():
+	if dead or might.fall() or duel.fall():
 		return
 	super()
 

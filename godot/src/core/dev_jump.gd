@@ -15,6 +15,7 @@ const Tiers := preload("res://src/careers/tiers.gd")
 const CATS := [
 	["boss", "Bosses", "A named boss's contract, at the door"],
 	["giant", "Giant beasts", "On the ground where one lives, hunt under way"],
+	["wild", "Giants met by chance", "The same grounds with no contract: it leaves you alone until you shoot it"],
 	["foot", "On-foot missions", "Any contract type, on a site in space or on a planet"],
 	["run", "Linked runs", "Any job of a run, or its boss"],
 	["story", "Story chapters", "Any step of any story, its job taken"],
@@ -54,7 +55,7 @@ func list(cat: String) -> Array:
 		"boss":
 			for k in g.bosses.TABLE:
 				out.append([k, str(g.bosses.TABLE[k].name)])
-		"giant":
+		"giant", "wild":
 			for k in g.giants.KINDS:
 				out.append([k, str(g.giants.KINDS[k].name)])
 		"foot":
@@ -151,6 +152,8 @@ func _go(spec: Dictionary) -> bool:
 			ok = _mission(_boss(key), tier, kit)
 		"giant":
 			ok = _mission(_giant(key), tier, kit)
+		"wild":
+			ok = _wild(key, tier, kit)
 		"foot":
 			if key.begins_with("deep:"):
 				ok = _mission(g.ground.deep_offer(g.ground.system_here(), randi() % 100000, key.get_slice(":", 1).get_slice("/", 0), false, key.get_slice("/", 1)), tier, kit)
@@ -199,12 +202,27 @@ func _boss(key: String) -> Dictionary:
 			return m
 	return {}
 
-func _giant(kind: String) -> Dictionary:
+func _den(kind: String) -> Dictionary:
 	var lands: Array = g.sites.all().filter(func(s): return bool(s.get("wild", false)) and not s.get("story", false) and g.giants.Biomes.key_of(s) in g.giants.KINDS[kind].biomes)
 	if lands.is_empty():
 		return {}
-	var s: Dictionary = lands[randi() % lands.size()]
-	return g.giants.make(kind, g.db.system_of(g.sites.planet_of(s)), s)
+	return lands[randi() % lands.size()]
+
+func _giant(kind: String) -> Dictionary:
+	var s := _den(kind)
+	return {} if s.is_empty() else g.giants.make(kind, g.db.system_of(g.sites.planet_of(s)), s)
+
+## Somewhere wild, and one of these is about.
+func _wild(kind: String, tier: int, kit: String) -> bool:
+	var s := _den(kind)
+	if s.is_empty():
+		return false
+	_drop()
+	gear(kit, tier if tier > 0 else 3)
+	var m: Dictionary = g.bhunts.put_stray(s, kind)
+	if tier > 0:
+		m.tier = tier
+	return _land(str(s.key))
 
 func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
 	if in_space:

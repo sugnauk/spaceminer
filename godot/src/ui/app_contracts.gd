@@ -23,6 +23,7 @@ const FILTERS := {"c_all": [], "c_active": [], "c_combat": ["combat"], "c_mining
 	"c_onfoot": ["onfoot", "crew"], "c_salvage": ["salvage"], "c_backroom": ["backroom"]}
 ## Category -> [chip text, colour, icon].
 const RunCard := preload("res://src/ui/run_card.gd")
+const HuntCard := preload("res://src/ui/hunt_card.gd")
 const CATS := {
 	"combat": ["COMBAT", Style.BAD, "combat"], "mining": ["MINING", Color("#d49cff"), "ore"],
 	"cargo": ["CARGO", Style.CYAN, "inventory"],
@@ -63,7 +64,7 @@ func entries() -> Array:
 	_cargo(out)
 	_plots(out)
 	_merc(out)
-	for m in ["runs", "outlaws", "story", "war", "finale", "wfinale", "gevents"]:
+	for m in ["runs", "bhunts", "outlaws", "story", "war", "finale", "wfinale", "gevents"]:
 		if g.get(m) != null:
 			out.append_array(g.get(m).entries(self))
 	_rescue(out)
@@ -983,6 +984,8 @@ func _detail(e: Dictionary, w: float) -> VBoxContainer:
 		v.add_child(ui.wrap_lbl(str(e.desc), 8, Style.TEXT, w))
 	if e.has("run"):
 		v.add_child(RunCard.build(g, str(e.run), w))
+	if HuntCard.wants(g, e):
+		v.add_child(HuntCard.build(g, e.gm, w))
 	_brief_block(v, e, w)
 	var ti := int(e.get("tier", -1))
 	if ti >= 0:
