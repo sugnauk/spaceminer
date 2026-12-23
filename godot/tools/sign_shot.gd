@@ -4,7 +4,7 @@ extends SceneTree
 ## PLACE: a station's system key, den (Gallows Rock), quarter (the Oruun),
 ## ship:concord or base:vharr (a mothership or war base), or a site key such
 ## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
-## "all" for every shop there, or x:y in tiles; add @0.5 to look from
+## "all" for every shop there, ad0 or ad1 for an advert board, or x:y in tiles; add @0.5 to look from
 ## further away, and ^ or v before it to stand north or south of the shop.
 
 const Items := preload("res://src/stations/shop_items.gd")
@@ -127,6 +127,9 @@ func spot(room, s: String) -> Array:
 		var t := s.split(":")
 		var c: Vector2 = Vector2(float(t[0]), float(t[1])) * room.T
 		return [room.fl if not surface() else 0, Rect2(c, Vector2.ZERO)]
+	if s.begins_with("ad") and s.substr(2).is_valid_int():      # ad0, ad1: a board (station_ads.gd)
+		var i := int(s.substr(2))
+		return [int(room.ads.boards[i].fl), Rect2(room.ads.boards[i].p + Vector2(0, 40), Vector2.ZERO)] if i < room.ads.boards.size() else []
 	var z := Items.zone_index(s)
 	if surface():
 		for k in room.kiosks:

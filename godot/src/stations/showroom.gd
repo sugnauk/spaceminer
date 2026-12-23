@@ -501,6 +501,8 @@ static func _ship_shop(room, z: int, items: Array, at: Callable, browse: Callabl
 			var pd: Dictionary = Refit.paint_def(str(items[i].key))
 			d.slot = int(room.PAINT_SLOTS[i])
 			room.vox.set_tint(d.slot, Color(str(pd.col)), Refit.accent_of(pd))
+		if Keepsakes.special(items[i]):      # low, at its foot: it hides nothing
+			room.add_prop("vx_ad_here", p + Vector2(0, 19.0), slot, 0.0, Vector2(66, 8), fz)
 		browse.call(p)
 
 static func hub(room):

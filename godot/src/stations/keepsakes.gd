@@ -84,6 +84,10 @@ static func rows() -> Dictionary:
 		out[PREFIX + k] = r
 	return out
 
+## Is a shop's item one of these?
+static func special(item: Dictionary) -> bool:
+	return str(item.get("kind", "")) == "decor" and str(item.get("key", "")).begins_with(PREFIX)
+
 ## The decor key a system's station sells, or "".
 static func of(system_key: String) -> String:
 	return PREFIX + system_key if ITEMS.has(system_key) else ""

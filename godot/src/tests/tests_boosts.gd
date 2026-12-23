@@ -482,6 +482,27 @@ func test_station_specials():
 	ok(wrong.is_empty() and names.size() == K.ITEMS.size(), "no other shop has one, and all %d are different" % names.size())
 	var parts: Array = K.ITEMS.keys().filter(func(k): return not ResourceLoader.exists("res://assets/voxel/%s%s.png" % [K.MODEL, k]) or (K.ITEMS[k].has("part") and not ResourceLoader.exists("res://assets/voxel/%s%s_m.png" % [K.MODEL, k])))
 	ok(parts.is_empty(), "every special and its moving part is drawn")
+	# the boards that say so: by the lift and by the shop, in every station
+	var bare: Array = []
+	var blocked: Array = []
+	for si in range(g.db.systems.size()):
+		var key := str(g.db.systems[si].key)
+		if not ResourceLoader.exists("res://assets/voxel/vx_ad_%s.png" % key):
+			bare.append(key + " (no board drawn)")
+			continue
+		var w: int = g.db.capital_planet(si)
+		g.S.current = w
+		var o := {"wi": w, "label": "X", "region": g.exchange.FStyle.station_key(g, si)}
+		g.exchange._swap(g.exchange.hall_scene(o), o)
+		var room = g.exchange.node
+		if room.ads.boards.size() < 2 or not room.ads.boards.all(func(b): return b.nm == "vx_ad_" + key):
+			bare.append("%s (%d)" % [key, room.ads.boards.size()])
+		for l in room.lifts:
+			if room.blocked(room.lift_front(l), 6.0):
+				blocked.append(key)
+		g.exchange.step_out()
+	ok(bare.is_empty(), "every station advertises its special by the lift and by the shop%s" % ("" if bare.is_empty() else ": not " + ", ".join(bare)))
+	ok(blocked.is_empty(), "no board stands before a lift%s" % ("" if blocked.is_empty() else ": " + ", ".join(blocked)))
 	# only at its own station, never in a city or on open ground
 	g.S.current = g.db.capital_planet(g.db.system_by_key("clan_hold"))
 	g.S.credits = 1e5
