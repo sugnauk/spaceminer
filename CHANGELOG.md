@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.281.1 (2026-12-23)
+
+- The base's common room and bigger quarters are properly furnished: a library corner, seats round the fire, a holo game table with drinks, and a wardrobe that now stands in the bedroom.
+- Fixed an invisible obstacle against the common room's back wall.
+
 ## v0.281.0 (2026-12-23)
 
 - Armour no longer shows through itself: helmets, shoulder pads, chest pieces, arms and packs now hide only what is really behind them, in any mix. The same goes for armour on shop stands and in pods, station crews in suits and the Oruun.
