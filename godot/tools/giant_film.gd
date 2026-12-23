@@ -9,7 +9,10 @@ extends SceneTree
 ## sweep, burst, pant, run, last, roar, gulp, death, dead. For the Ice kraken
 ## put kraken: in front: kraken:signs, sign1, sign2, bait, camp, map, lurk, wake,
 ## punch, slam, floe, sweep, throw, cut, surface, ram, crash, loom, gulp, fall,
-## run, last, snap, slap, spit, death, dead. Frames count from the start of the move; you can't be
+## run, last, snap, slap, spit, death, dead. For the Storm ray put ray: in
+## front: ray:signs, sign1, sign2, bait, camp, map, lurk, wake, pass, clap,
+## clap_late, lash, bolts, skim, wall (into a spire), feed, overload, spent,
+## orbs, cage, cross, break, run, spin, nova, cut, death, dead. Frames count from the start of the move; you can't be
 ## put down. full: a picture a frame (out_<frame>.png) at full size with the
 ## screen display instead of one sheet; out.jpg with a range of frames gives
 ## numbered pictures ready for ffmpeg.
@@ -75,7 +78,7 @@ func board():
 	m.seed = 7
 	if what in ["dead"]:
 		m.hunt.done = true
-		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"]}[kind]
+		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"]}[kind]
 	g.ground.st().active = m
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})
@@ -250,6 +253,84 @@ func _setup_hill(h):
 			w.turn = 0
 	room.player.p = spot
 
+func _setup_ray(h):
+	h.terms.read = ["scar", "wreck", "roost"] if not what.begins_with("sign") else []
+	var c: Vector2 = h.field.get_center()
+	match what:
+		"map":
+			room.zoom = 0.55
+			spot = c
+			return
+		"signs", "sign1", "sign2":
+			spot = h.signs[{"signs": 0, "sign1": 1, "sign2": 2}[what]].p + Vector2(20, 90)
+			return
+		"bait":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(20, 54)
+			return
+		"camp":
+			spot = h.camp + Vector2(40, 30)
+			return
+		"lurk":
+			h.phase = "bait"
+			spot = c
+			room.player.p = spot
+			w.st = "none"
+			w.cruise = 0.0
+			return
+		"dead":
+			spot = w.loot_at().p
+			return
+		"wake":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(-30, 200)
+			h._baited(h.baits[0])
+			return
+	h.phase = "fight"
+	h.cam_k = 1.0
+	w.shown = true
+	spot = c + Vector2(130, 120)
+	w.p = spot + Vector2(-330, -260)
+	w.yaw = 0.7
+	room.player.p = spot
+	match what:
+		"wall":
+			var s: Dictionary = h.slabs[4]
+			spot = s.p + Vector2(-150, 60)
+			w.p = s.p + Vector2(-620, 60)
+			room.player.p = spot
+			w._to("skim")
+			w.line = {"a": w.p, "d": Vector2(1, -0.09).normalized(), "l": 900.0, "s": 0.0, "v": 0.0}
+		"feed", "overload":
+			w._open_up("feed")
+		"spent":
+			w._open_up("spent")
+		"cut":
+			w._to("bolts")
+		"break":
+			w.hp = w.top * 0.6
+			w._to("break")
+		"run":
+			w.changed = true
+			w.hp = w.top * 0.25
+			w._run()
+		"spin", "nova", "death":
+			w.changed = true
+			w.hp = w.top * 0.2
+			h.phase = "last"
+			w.p = h.lair
+			spot = h.lair + Vector2(190, 200)
+			if what == "nova":
+				spot = h.slabs[3].p + (h.slabs[3].p - h.lair).normalized() * 84.0
+			room.player.p = spot
+			w._to(what)
+			if what == "death":
+				w._die()
+		_:
+			w.changed = what in ["orbs", "cage", "cross"]
+			w._to(what)
+	room.player.p = spot
+
 func _setup_kraken(h):
 	h.terms.read = ["rig", "carcass", "dome"] if not what.begins_with("sign") else []
 	var c: Vector2 = h.field.get_center()
@@ -383,6 +464,12 @@ func _process(dt: float) -> bool:
 			room.throw_nade(spot, Vector2(w.hp3.x, w.hp3.y) + w.fwd() * 60.0, true)
 		if what == "death" and f == 215:
 			w._die()
+	elif kind == "ray":
+		if what == "cut" and f == 40:
+			for v in range(3):
+				w._cut(1, v)
+		if what == "overload" and f == 150 and w.st == "feed":
+			w._strain(99999.0)
 	elif what == "death" and f == 130:
 		w._die()
 	var now := Time.get_ticks_usec()

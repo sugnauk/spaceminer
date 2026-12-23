@@ -429,6 +429,41 @@ BOOKS = {
         ("tn_red", "#a32d22", 0, 0.1),
         ("tn_pipe", "#2f2b2a", 0, 0.3),
     ],
+    # the Storm ray (giant_ray.py): deep blue hide, one light. The first six
+    # are its three veins, a core and a halo each: the game turns every one up,
+    # down or off by itself, a wing at a time (voxel.gdshader, skins)
+    "ray": [
+        ("ry_vein1", "#d8fbff", 1.0, 0),
+        ("ry_halo1", "#3fc8f2", 0.62, 0),
+        ("ry_vein2", "#d8fbff", 1.0, 0),
+        ("ry_halo2", "#3fc8f2", 0.62, 0),
+        ("ry_vein3", "#d8fbff", 1.0, 0),
+        ("ry_halo3", "#3fc8f2", 0.62, 0),
+        ("ry_hide", "#2b3f68", 0, 0.12),
+        ("ry_hide2", "#202f52", 0, 0.12),
+        ("ry_hide3", "#182340", 0, 0.10),
+        ("ry_rim", "#0d1428", 0, 0),
+        ("ry_line", "#48619a", 0, 0.15),
+        ("ry_edge", "#8aa6e6", 0.04, 0.2),     # the long bright edges
+        ("ry_belly", "#5f7096", 0.03, 0),
+        ("ry_belly2", "#465678", 0.02, 0),
+        ("ry_glow", "#d8fbff", 1.0, 0),        # its light everywhere else
+        ("ry_glow2", "#36bdea", 0.7, 0),
+        ("ry_glow3", "#1b6fa6", 0.35, 0),
+        ("ry_bone", "#d5dde6", 0.08, 0),
+        ("ry_bone2", "#97a6bd", 0.03, 0),
+        ("ry_raw", "#3b2a5c", 0.04, 0),
+        ("ry_raw2", "#241a3d", 0, 0),
+        ("ry_rock", "#55505a", 0, 0),          # its country: iron rock and storm glass
+        ("ry_rock2", "#403c47", 0, 0),
+        ("ry_rock3", "#2c2932", 0, 0.05),
+        ("ry_rock4", "#746d75", 0, 0),
+        ("ry_glass", "#4d6f86", 0.05, 0.35),
+        ("ry_glass2", "#2f4558", 0, 0.35),
+        ("ry_char", "#17151a", 0, 0),
+        ("ry_copper", "#b8703c", 0.02, 0.5),
+        ("ry_copper2", "#7d4a2a", 0, 0.4),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

@@ -9,6 +9,7 @@ const Wardrobe := preload("res://src/art/wardrobe.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const Layers := preload("res://src/art/layers.gd")
 const Limbs := preload("res://src/art/limbs.gd")
+const Bent := preload("res://src/art/bent.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -109,6 +110,7 @@ func _init(game = null):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))
 	material.set_shader_parameter("cloths", Cloth.table())
 	material.set_shader_parameter("limbs", Limbs.table())
+	material.set_shader_parameter("skins", Bent.table())
 	tints_tex = ImageTexture.create_from_image(tints_img)
 	material.set_shader_parameter("tints", tints_tex)
 
@@ -218,14 +220,15 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## near(at) when left out. ground: the height it is buried to.
 ## upto: leave out the model past this x (what the next part laps over).
 ## livery: the tint column of its painted parts, as put()'s tint.r.
+## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
-func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0):
+func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := []):
 	var s = sprite(name)
 	if s == null:
 		return
 	var f := float(s.get("fine", 1.0))
 	var u := VOXEL * scale * f
-	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f)
+	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f, bent)
 	if row.is_empty():
 		return
 	var ts := Vector2(float(s.w), float(s.h))
@@ -291,6 +294,7 @@ func _flush():
 		mirrored.call(queue)
 	Cloth.commit()
 	Limbs.commit()
+	Bent.commit()
 	drawn = queue.size()
 	switches = 0
 	var last: Texture2D = null

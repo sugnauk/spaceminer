@@ -1293,10 +1293,14 @@ func _unhandled_input(e: InputEvent):
 					swapped()
 				break
 
+## A fight you learn: rolls come sooner, and one asked for early still comes.
+func quick_rolls() -> bool:
+	return duel.live()
+
 func roll():
 	if duel.holds():
 		return
-	if duel.live() and (float(player.roll) > 0.0 or float(player.roll_cd) > 0.0):
+	if quick_rolls() and (float(player.roll) > 0.0 or float(player.roll_cd) > 0.0):
 		duel.keep_roll = Duel.ROLL_KEEP      # asked for a little early: it comes as soon as it can
 		return
 	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0 or SiteOffer.laden(self):
@@ -1309,10 +1313,10 @@ func roll():
 			return
 		player.stam = float(player.stam) - g.personal.ROLL_STAMINA
 		player.stam_t = t
-	var dir: Vector2 = g.controls.move_vector() if bot == null or not duel.live() else bot.move_dir
+	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
 	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
 	player.roll = ROLL_T
-	player.roll_cd = ROLL_CD if not duel.live() else Duel.ROLL_CD
+	player.roll_cd = ROLL_CD if not quick_rolls() else Duel.ROLL_CD
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
 ## when the reload ends, a part-used magazine kept for the next one. With

@@ -1585,6 +1585,128 @@ def giant_sfx():
     write_wav("giant_crack", norm(x, 0.9))
 
 
+def ray_sfx():
+    """The Storm ray (planets/giants/storm_ray.gd). Everything it does is
+    electric: a hum that climbs before a blow, a snap, and thunder that rolls
+    off the hills after it. Its own voice is a long falling two-note call, far
+    up and very big. Own random stream."""
+    r = np.random.default_rng(8821)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def hills(x, d=0.23, k=0.42, times=5):
+        """Thunder comes back off the ridges, lower every time."""
+        m = int(SR * d)
+        out = np.concatenate([x, np.zeros(m * times)])
+        y = x
+        for i in range(times):
+            y = lp_fast(y, 1500 / (i + 1)) * k
+            out[m * (i + 1):m * (i + 1) + len(y)] += y * (1.5 if i < 2 else 1.0)
+        return out
+
+    def put(x, at, y, k=1.0):
+        a = int(SR * at)
+        e = min(len(x), a + len(y))
+        x[a:e] += y[:e - a] * k
+
+    def bend(n, *pts):
+        return np.interp(np.linspace(0, 1, n), [p[0] for p in pts], [p[1] for p in pts])
+
+    def voice(f, d, air=0.2, lp=2200.0):
+        n = int(SR * d)
+        f = np.asarray(f) * (1 + 0.012 * sine(4.4, d)[:n])
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        x = sum(np.sin(ph * m + i) * a for i, (m, a) in enumerate([(1, 1.0), (1.503, 0.42), (2, 0.5), (3.01, 0.26), (0.5, 0.6), (4.98, 0.1)]))
+        return lp_fast(np.tanh(x * 0.8) + band(nz(n), 300, 1800) * air, lp, 2)
+
+    def crackle(d, rate, k=1.0):
+        n = int(SR * d)
+        x = np.zeros(n)
+        for _ in range(int(rate * d)):
+            m = int(SR * r.uniform(0.003, 0.012))
+            put(x, r.uniform(0, d), highpass(nz(m), 2200) * env(m, 0.0003, 0.003), r.uniform(0.2, 1.0) * k)
+        return x
+
+    def buzz(f, d, gate=50.0):
+        n = int(SR * d)
+        f = np.broadcast_to(np.asarray(f, float), (n,))
+        ph = 2 * np.pi * np.cumsum(f) / SR
+        x = np.sign(np.sin(ph)) * 0.5 + np.sin(ph * 2.01) * 0.4 + np.sin(ph * 5.02) * 0.2
+        return lp_fast(x, 4200) * (0.75 + 0.25 * sine(gate, d)[:n])
+
+    def strike(d=1.6, k=1.0):
+        n = int(SR * d)
+        x = highpass(nz(n), 1100) * env(n, 0.0003, 0.030) * 1.8 * k
+        x += band(nz(n), 180, 2600) * env(n, 0.001, 0.11) * 1.2 + sine(np.linspace(110, 28, n), d)[:n] * env(n, 0.001, 0.24) * 1.5
+        put(x, 0.0, crackle(0.4, 90), 0.9)
+        return x
+
+    n = int(SR * 3.4)                                                      # far up, two long notes
+    x = voice(bend(n, (0, 150), (0.10, 196), (0.42, 188), (0.50, 131), (1, 98)), 3.4) * env(n, 0.35, 3.0, r=1.2)
+    write_wav("ray_call", norm(hills(x, 0.29, 0.5, 5), 0.8))
+    n = int(SR * 0.9)                                                      # a sail's worth of wing coming down
+    x = lp_fast(nz(n), 420) * np.sin(np.pi * np.linspace(0, 1, n)) ** 2.4 * 1.8 + band(nz(n), 500, 1500) * np.sin(np.pi * np.linspace(0, 1, n)) ** 5 * 0.35
+    write_wav("ray_wing", norm(x, 0.75))
+    n = int(SR * 1.15)                                                     # the hum climbs
+    x = buzz(bend(n, (0, 62), (1, 236)), 1.15) * np.linspace(0.15, 1, n) ** 1.6 * 0.6 + sine(bend(n, (0, 420), (1, 1900)), 1.15)[:n] * np.linspace(0, 1, n) ** 3 * 0.25
+    x += crackle(1.15, 60) * np.linspace(0.1, 1, n)
+    write_wav("ray_charge", norm(x * env(n, 0.03, 9.0, r=0.03), 0.75))
+    write_wav("ray_strike", norm(hills(strike(), 0.21, 0.40, 5), 0.97))
+    n = int(SR * 1.0)                                                      # it draws the wings up: a long breath in
+    x = band(nz(n), 240, 1500) * np.linspace(0, 1, n) ** 1.8 * 0.8 + voice(bend(n, (0, 70), (1, 128)), 1.0, 0.1, 900) * np.linspace(0, 1, n) * 0.5
+    write_wav("ray_breath", norm(x * env(n, 0.05, 9.0, r=0.05), 0.75))
+    n = int(SR * 0.26)                                                     # now: two bright notes, the same before every blow
+    x = np.zeros(n)
+    for at, f in ((0.0, 1318), (0.075, 1976)):
+        m = int(SR * 0.17)
+        put(x, at, (sine(f, 0.17)[:m] + sine(f * 2.76, 0.17)[:m] * 0.35) * env(m, 0.001, 0.05))
+    write_wav("ray_tell", norm(x + crackle(0.26, 60)[:n] * 0.3, 0.7))
+    n = int(SR * 1.7)                                                      # the wings meet: thunder with no lightning
+    x = sine(np.linspace(88, 22, n), 1.7)[:n] * env(n, 0.002, 0.42) * 2.2 + lp_fast(nz(n), 700) * env(n, 0.002, 0.24) * 2.0 + band(nz(n), 600, 3000) * env(n, 0.001, 0.05)
+    write_wav("ray_clap", norm(hills(np.tanh(x), 0.26, 0.46, 5), 0.98))
+    n = int(SR * 0.8)                                                      # the tail
+    x = band(nz(n), 420, 3600) * np.interp(np.linspace(0, 1, n), [0, 0.45, 0.62, 1], [0, 0.6, 1, 0]) ** 2
+    put(x, 0.44, highpass(nz(int(SR * 0.06)), 1500) * env(int(SR * 0.06), 0.0003, 0.011), 2.2)
+    put(x, 0.44, crackle(0.3, 80), 0.6)
+    write_wav("ray_lash", norm(x, 0.85))
+    n = int(SR * 1.9)                                                      # it goes over with its lightning down
+    k = np.interp(np.linspace(0, 1, n), [0, 0.3, 0.5, 1], [0.1, 1, 0.8, 0])
+    x = (lp_fast(nz(n), 900) * 1.4 + buzz(bend(n, (0, 150), (0.35, 128), (1, 74)), 1.9) * 0.5 + crackle(1.9, 110) * 0.9) * k
+    write_wav("ray_pass", norm(x, 0.9))
+    n = int(SR * 2.2)                                                      # close to: the call, torn
+    x = voice(bend(n, (0, 170), (0.12, 330), (0.5, 270), (1, 120)), 2.2, 0.5, 3600)
+    x = np.tanh(x * 1.6) * (0.7 + 0.3 * np.sign(sine(31.0, 2.2)[:n])) * env(n, 0.04, 1.7, r=0.5)
+    write_wav("ray_scream", norm(hills(x, 0.19, 0.34, 4), 0.95))
+    n = int(SR * 0.6)                                                      # a ball of it let go
+    x = buzz(bend(n, (0, 330), (0.3, 190), (1, 150)), 0.6, 31.0) * env(n, 0.01, 0.22) + crackle(0.6, 50) * 0.5
+    write_wav("ray_orb", norm(x, 0.65))
+    n = int(SR * 2.5)                                                      # everything it has, gathering
+    x = buzz(bend(n, (0, 46), (0.8, 210), (1, 330)), 2.5) * np.linspace(0.1, 1, n) ** 2 * 0.6 + voice(bend(n, (0, 60), (1, 150)), 2.5, 0.1, 1200) * np.linspace(0.2, 1, n) * 0.5
+    x += crackle(2.5, 100) * np.linspace(0.05, 1, n) ** 2 * 1.3 + sine(bend(n, (0, 300), (1, 2600)), 2.5)[:n] * np.linspace(0, 1, n) ** 4 * 0.25
+    write_wav("ray_nova", norm(x * env(n, 0.05, 20.0, r=0.02), 0.85))
+    n = int(SR * 1.8)                                                      # spent: the hum sags
+    x = buzz(bend(n, (0, 150), (1, 41)), 1.8, 9.0) * 0.4 * env(n, 0.02, 1.0) + voice(bend(n, (0, 118), (0.3, 96), (1, 62)), 1.8, 0.5, 900) * env(n, 0.1, 1.0)
+    write_wav("ray_tired", norm(x, 0.75))
+    n = int(SR * 2.6)                                                      # it drinks
+    x = buzz(np.full(n, 98.0), 2.6, 7.0) * 0.4 + crackle(2.6, 120) + voice(bend(n, (0, 82), (0.5, 90), (1, 76)), 2.6, 0.2, 700) * 0.7 * (0.6 + 0.4 * sine(3.1, 2.6)[:n])
+    write_wav("ray_feed", norm(x * env(n, 0.15, 6.0, r=0.4), 0.7))
+    n = int(SR * 1.2)
+    x = voice(bend(n, (0, 420), (0.15, 300), (0.55, 230), (1, 100)), 1.2, 0.5, 3800) * env(n, 0.006, 0.6, r=0.3)
+    write_wav("ray_hurt", norm(np.tanh(x * 1.5), 0.92))
+    n = int(SR * 0.9)                                                      # a vein goes: a string snapping, and its light with it
+    x = sum(sine(np.linspace(f, f * 0.42, n), 0.9)[:n] * a for f, a in ((880, 0.7), (1330, 0.4), (2210, 0.25))) * env(n, 0.0005, 0.16)
+    put(x, 0.0, strike(0.5, 0.7), 0.6)
+    put(x, 0.05, crackle(0.8, 70), 0.7)
+    write_wav("ray_cut", norm(x, 0.9))
+    n = int(SR * 2.0)                                                      # it comes down on the mountain
+    x = sine(np.linspace(62, 19, n), 2.0)[:n] * env(n, 0.002, 0.50) * 2.4 + band(nz(n), 70, 700) * env(n, 0.002, 0.30) * 1.8
+    for _ in range(26):                                                    # and the stones after it
+        m = int(SR * 0.09)
+        put(x, r.uniform(0.1, 1.6), band(nz(m), 300, r.uniform(900, 2600)) * env(m, 0.0006, 0.02), r.uniform(0.2, 0.8))
+    write_wav("ray_crash", norm(hills(np.tanh(x), 0.24, 0.3, 3), 0.98))
+
+
 def krak_sfx():
     """The Ice kraken (planets/giants/kraken.gd). Lake ice sings when it splits:
     a crack is a chirp that falls from high to low, over and over, far off and
@@ -2086,6 +2208,10 @@ if __name__ == "__main__":
         giant_sfx()
         hill_sfx()
         krak_sfx()
+        ray_sfx()
+        raise SystemExit
+    if "--ray" in sys.argv:
+        ray_sfx()
         raise SystemExit
     if "--animals" in sys.argv:
         animal_sfx()
@@ -2122,6 +2248,7 @@ if __name__ == "__main__":
     giant_sfx()
     hill_sfx()
     krak_sfx()
+    ray_sfx()
     ult_sfx()
     entrance_sfx()
     wash_sfx()

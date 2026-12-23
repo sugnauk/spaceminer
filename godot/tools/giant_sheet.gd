@@ -5,13 +5,16 @@ extends SceneTree
 ## worm poses: rear, mouth, shut, arch, stun, broken, parts
 ## hill poses: stand, walk, charge, sleep, split, stun, roar, broken, parts, each
 ## kraken poses (kind krak): rise, lie, haul, back, broken, up, rear, slam, sweep,
-## throw, stump, dead, parts, props. Poses take
+## throw, stump, dead, parts, props
+## ray poses: glide, up, down, bank, dive, feed, coil, lash, crash, dead, broken,
+## bolt, parts, props. Poses take
 ## the way it faces after a colon, in degrees (0 right, 90 towards you): charge:60
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Worm = preload("res://src/planets/giants/worm_body.gd")
 const Hill = preload("res://src/planets/giants/hill_body.gd")
 const Kraken = preload("res://src/planets/giants/kraken_body.gd")
+const Ray = preload("res://src/planets/giants/ray_body.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const TILT := 42.0
 var out := "/tmp/giant.png"
@@ -41,7 +44,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#8f8040")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#6d6862") if kind == "ray" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -55,7 +58,7 @@ func _initialize():
 	w.add_child(layer)
 	var dir := ProjectSettings.globalize_path("res://assets/voxel/")
 	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".png") and (f.begins_with("vx_gb_" + kind) or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
+		if f.ends_with(".png") and (f.begins_with("vx_gb_" + kind) or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
 			layer.adopt(f.get_basename(), ImageTexture.create_from_image(Image.load_from_file(dir + f)))
 	layer.material.set_shader_parameter("palette", ImageTexture.create_from_image(Image.load_from_file(dir + "palette.png")))
 	layer.set_tint(57, Color("#3b4049"))
@@ -220,6 +223,80 @@ func _krak(v, o: Vector2, pose: String, yaw: float):
 	q.arms = Kraken.feelers(q, 1.0, 0.2 if pose == "rise" else 0.7)
 	Kraken.draw(v, q)
 
+func _ray(v, o: Vector2, pose: String, yaw: float):
+	var flat := func(_p): return 0.0
+	if pose in ["parts", "props"]:
+		var i := 0
+		var names := ["jaw", "eye", "eye_x", "horn", "horn_tip", "horn_x", "tail_a", "tail_b", "tail_x", "blade", "bust", "rod"]
+		if pose == "props":
+			names = ["spire_0", "spire_1", "spire_0_h", "spire_1_h", "spire_0_c", "spire_1_c", "spire_0_r", "spire_1_r", "rod", "rod_x", "wreck", "roost", "scar", "scorch_0", "scorch_1", "scorch_2", "shard_0", "shard_1", "shard_2", "shard_3"]
+		for n in names:
+			var p := o + Vector2(-440 + (i % 5) * 220, -390 + (i / 5) * 230)
+			if pose == "props":
+				v.put("vx_gb_ray_" + n, p, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
+			else:
+				v.put_limb("vx_gb_ray_" + n, Vector3(p.x, p.y, 40), Basis(Vector3(0, 0, 1), 0.7), Vector3(0, 0, 0))
+			i += 1
+		return
+	var h := 60.0
+	var q := {"yaw": yaw, "pitch": 0.0, "roll": 0.0, "ground": flat, "order": o.y, "t": 1.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.3, "open": 0.3,
+		"wings": [Ray.wing({"lift": 0.08}), Ray.wing({"lift": 0.08})], "tail": {"turn": 0.3, "lift": 0.1, "t": 1.0, "wave": 0.4}}
+	match pose:
+		"up":
+			q.wings = [Ray.wing({"lift": 0.55, "curl": 0.5, "sweep": -10}), Ray.wing({"lift": 0.55, "curl": 0.5, "sweep": -10})]
+		"down":
+			h = 110.0
+			q.wings = [Ray.wing({"lift": -0.35, "curl": -0.4, "sweep": -14}), Ray.wing({"lift": -0.35, "curl": -0.4, "sweep": -14})]
+		"bank":
+			h = 120.0
+			q.roll = -0.55
+			q.wings = [Ray.wing({"lift": 0.2, "curl": 0.4}), Ray.wing({"lift": 0.0, "curl": 0.3})]
+			q.tail.turn = 0.9
+		"dive":
+			h = 130.0
+			q.pitch = -0.5
+			q.wings = [Ray.wing({"lift": 0.35, "curl": 0.3, "sweep": -50}), Ray.wing({"lift": 0.35, "curl": 0.3, "sweep": -50})]
+		"feed":
+			h = 75.0
+			q.pitch = -0.35
+			q.open = 1.0
+			q.grip = 0.9
+			q.wings = [Ray.wing({"lift": 0.35, "curl": 0.7, "sweep": -8}), Ray.wing({"lift": 0.35, "curl": 0.7, "sweep": -8})]
+			q.tail.lift = 0.5
+		"coil":
+			q.tail = {"turn": 1.0, "late": 1.6, "lift": 0.7, "t": 1.0, "wave": 0.1}
+			q.roll = 0.25
+		"lash":
+			q.tail = {"turn": -1.6, "late": 0.2, "lift": -0.3, "t": 1.0, "wave": 0.1}
+			q.roll = -0.2
+		"crash", "dead":
+			h = 16.0 * 1.5
+			q.lie = flat
+			q.roll = 0.10
+			q.pitch = -0.06
+			q.wings = [Ray.wing({"lift": -0.30, "curl": -0.2, "sweep": -22}), Ray.wing({"lift": -0.16, "curl": 0.5, "sweep": 8})]
+			q.tail = {"turn": 0.7, "late": 0.4, "lift": -0.4, "t": 1.0, "wave": 0.2}
+			q.veins = [[0, 0, 0], [0.6, 1, 0.6]]
+			if pose == "dead":
+				q.veins = [[0, 0, 0], [0, 0, 0]]
+				q.shut = 1.0
+				q.glow = 0.0
+		"broken":
+			q.lost = {"tail": true, "horns": true}
+			q.tail.to = 0.55
+			q.veins = [[1, 0, 1], [0, 1, 1]]
+		"bolt":
+			h = 150.0
+			q.charge = 0.7
+	q.p = Vector3(o.x, o.y, h)
+	Ray.settle(q)
+	Ray.draw(v, q)
+	if pose == "bolt":
+		for s in range(2):
+			for k in [0.35, 0.95]:
+				var a := Ray.vein(q, s, 1, k)
+				Ray.bolt(v, a, Vector3(a.x, a.y, 0), s * 10 + int(k * 10), 0.7)
+
 func _sheet(v):
 	var sy := cos(deg_to_rad(TILT))
 	for i in range(poses.size()):
@@ -229,6 +306,8 @@ func _sheet(v):
 			_hill(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "krak":
 			_krak(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
+		elif kind == "ray":
+			_ray(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif poses[i] == "parts":
 			_parts(v, o)
 		else:
