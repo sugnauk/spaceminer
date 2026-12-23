@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_hill_thigh",
  "voxel": 1.5,
- "w": 126,
- "h": 114,
+ "w": 122,
+ "h": 122,
  "pad": 1,
- "depth": 118,
+ "depth": 115,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
