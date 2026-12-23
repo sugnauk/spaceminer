@@ -1,14 +1,15 @@
 extends SceneTree
 ## Dev tool: a giant beast doing one thing, moment by moment, in its real
 ## place. Run under xvfb-run:
-##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60] [cols] [full] [tier 3-5] [px wide]
+##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60 or 0-300/2] [cols] [full] [tier 3-5] [px wide]
 ## what: signs, bait, camp, map (from far off), wake, breach, leap, spit, gulp
 ## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
 ## swallow, death, dead. For the Hillback put hill: in front: hill:signs, bait,
 ## crag, camp, map, sleep, wake, walk, charge, crash, wall, stamp, shake, hook,
 ## sweep, burst, pant, run, last, roar, gulp, death, dead. Frames count from the start of the move; you can't be
 ## put down. full: a picture a frame (out_<frame>.png) at full size with the
-## screen display instead of one sheet.
+## screen display instead of one sheet; out.jpg with a range of frames gives
+## numbered pictures ready for ffmpeg.
 
 const G := preload("res://src/planets/giants/giants.gd")
 var game: Node
@@ -34,7 +35,7 @@ func _initialize():
 	if what.contains(":"):
 		kind = what.get_slice(":", 0)
 		what = what.get_slice(":", 1)
-	if a.size() > 2: times = Array(a[2].split(",")).map(func(x): return int(x))
+	if a.size() > 2: times = _frames(a[2])
 	if a.size() > 3: cols = int(a[3])
 	if a.size() > 4: full = a[4] == "full"
 	if a.size() > 5: tier = int(a[5])
@@ -43,6 +44,12 @@ func _initialize():
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
+
+## "10,40,60", or "0-300/2": every second frame up to 300.
+func _frames(q: String) -> Array:
+	if not q.contains("-"):
+		return Array(q.split(",")).map(func(x): return int(x))
+	return range(int(q.get_slice("-", 0)), int(q.get_slice("-", 1).get_slice("/", 0)), maxi(1, int(q.get_slice("/", 1))) if q.contains("/") else 1)
 
 func board():
 	var g = game
@@ -270,7 +277,10 @@ func _process(dt: float) -> bool:
 		print("picture %d: %.0f ms, %d draws" % [f - 1, (now - cost) / 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var im := root.get_texture().get_image()
 		if full:
-			im.save_png(out.trim_suffix(".png") + "_%d.png" % (f - 1))
+			if out.ends_with(".jpg"):
+				im.save_jpg(out.trim_suffix(".jpg") + "_%04d.jpg" % strip.size(), 0.93)
+			else:
+				im.save_png(out.trim_suffix(".png") + "_%d.png" % (f - 1))
 			strip.append(null)
 		else:
 			strip.append(im)

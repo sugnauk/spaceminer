@@ -19,7 +19,7 @@ extends RefCounted
 ## can't walk through and that a charge breaks.
 
 const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd")}
-const PIT := preload("res://shaders/sand_pit.gdshader")
+const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const T := 24.0
 const TRIES := 3
 const READ_T := 2.2              # s to read a sign
@@ -49,11 +49,12 @@ var camp := Vector2.ZERO
 var refilled := false
 var lair := Vector2.ZERO
 var pit := {"p": Vector2.ZERO, "r": 180.0, "d": 0.0, "to": 0.0, "pull": 0.0}
-var pit_node: ColorRect
+var bed: SandBed                 # the sand where it moves, null on a plain
 var cam_k := 0.0
 var card := -9.0                 # when its name came up
 var bait_at := Vector2.ZERO
 var plain := false
+var floor_z := 0.0               # the sand is one wide level floor
 var trees: Array = []            # {p, r, fell, dir, box}
 var wall: Array = []             # [place, model, size]
 var falls: Array = []            # rocks off the cliff: {p, a, k}
@@ -69,19 +70,9 @@ func _init(scene, at: Node):
 	field = Rect2(Vector2(sc.map.field.position) * T, Vector2(sc.map.field.size) * T)
 	plain = str(info.get("den", "")) == "plain"
 	_lay()
-	pit_node = ColorRect.new()
-	pit_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var m := ShaderMaterial.new()
-	m.shader = PIT
-	var pal: Dictionary = sc.map.land.get("pal", {})
-	m.set_shader_parameter("sand", Color(str(pal.get("ter_sand", "#d8c193"))))
-	m.set_shader_parameter("dark", Color(str(pal.get("ter_dirt", "#9c8259"))))
-	m.set_shader_parameter("sun_dir", sc.look.sun_dir)
-	m.set_shader_parameter("sun_col", sc.look.sun_col)
-	m.set_shader_parameter("amb", sc.look.amb_col)
-	pit_node.material = m
-	pit_node.visible = false
-	at.add_child(pit_node)
+	floor_z = sc.site_lift(lair)
+	if not plain:
+		bed = SandBed.new(self, at, sc.look, sc.map.land.get("pal", {}))
 	beast = BEASTS[str(terms.kind)].new(self)
 	if bool(terms.get("gone", false)):
 		phase = "gone"
@@ -223,8 +214,12 @@ func burst_turf(p: Vector2, n: int, force := 1.0):
 	for i in range(maxi(2, n / 5)):
 		dust(p + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(6.0, 46.0) * force, 4.0, rng.randf_range(0.8, 1.5) * force, 22.0 * force)
 
-## How far the ground at p stands over the site's own: up on rock, down in the pit.
+## How far the ground at p stands over the site's own: up on rock or a heap
+## of sand, down in the pit.
 func rise(p: Vector2) -> float:
+	return _firm(p) + (bed.height(p) if bed != null else 0.0)
+
+func _firm(p: Vector2) -> float:
 	var z := 0.0
 	for s in ([] if plain else slabs):
 		if int(s.state) < 2:
@@ -237,9 +232,14 @@ func rise(p: Vector2) -> float:
 			z -= float(pit.d) * pow(1.0 - r, 1.15)
 	return z
 
-## The height of the ground itself, for whatever comes up through it.
+## The height of the ground itself, for whatever comes up through it: not what
+## it has heaped up on its way.
 func ground(p: Vector2) -> float:
-	return sc.ground_lift(p)
+	return (sc.site_lift(p) if plain else floor_z) + _firm(p)
+
+## ... and with that: where a body goes into the sand.
+func top(p: Vector2) -> float:
+	return ground(p) + (bed.height(p) if bed != null else 0.0)
 
 func sand_near(p: Vector2, clear := 20.0) -> Vector2:
 	var s := rock(p, clear)
@@ -273,6 +273,14 @@ func sound(n: String, db := -2.0):
 
 ## Sand thrown up in a ring round p.
 func burst(p: Vector2, n: int, force := 1.0, size := 2.0):
+	if bed != null:
+		for i in range(n * 5):
+			var v := Vector2.from_angle(bed.rng.randf() * TAU) * bed.rng.randf_range(10.0, 130.0) * force
+			bed.grain(v.y > 0.0, p + v * 0.12, 3.0, v, bed.rng.randf_range(60.0, 230.0) * force)
+		for i in range(maxi(2, n / 4)):
+			var v := Vector2.from_angle(bed.rng.randf() * TAU) * bed.rng.randf_range(10.0, 90.0) * force
+			bed.puff(v.y > 0.0, p + v * 0.2, 8.0, 27.0 * size, v, bed.rng.randf_range(10.0, 70.0) * force, 1.3)
+		return
 	var z := ground(p)
 	for i in range(n):
 		var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(30.0, 150.0) * force
@@ -282,11 +290,10 @@ func burst(p: Vector2, n: int, force := 1.0, size := 2.0):
 
 ## A billow of sand.
 func dust(p: Vector2, up: float, size := 1.0, vz := 8.0):
-	if plain:
+	if bed != null:
+		bed.puff(true, p, up + 4.0, 46.0 * size, Vector2.from_angle(bed.rng.randf() * TAU) * 14.0, vz)
+	else:
 		sc.acts.smoke(p, ground(p) + up, size * 1.5, true)
-		return
-	sc.acts.seqs.append({"n": "vx_gb_worm_cloud_", "k": 5, "p": p, "z": ground(p) + up, "a": rng.randf() * TAU, "sc": size, "t0": sc.t, "dur": rng.randf_range(0.7, 1.2), "vz": vz, "loop": 0.0, "order": 6.0})
-	sc.acts._trim()
 
 # ----------------------------------------------------------------- stepping
 
@@ -297,7 +304,7 @@ func step(dt: float):
 	sc.music_heat = {"wake": 1.0, "fight": 3.0 if beast.changed else 2.0, "run": 1.0, "last": 3.0}.get(phase, 0.0)
 	if sc.dead or sc.leaving or sc.pfly != null:
 		_work(0.0)
-		beast.step(dt, true)
+		_beast(dt, true)
 		return
 	pit.d = move_toward(float(pit.d), float(pit.to), dt * (26.0 if pit.to > pit.d else 34.0))
 	for s in slabs:
@@ -317,10 +324,17 @@ func step(dt: float):
 				to("fight")
 		"gone":
 			sc.objective.done = false
-	beast.step(dt, false)
+	_beast(dt, false)
 	if pit.d > 1.0 and float(pit.pull) > 0.0:
 		_drag(dt)
 	sc.objective.p = _next()
+
+func _beast(dt: float, off: bool):
+	if bed != null:
+		bed.begin()
+	beast.step(dt, off)
+	if bed != null:
+		bed.step(dt)
 
 ## The sand runs in and takes you with it. Rock holds.
 func _drag(dt: float):
@@ -661,19 +675,9 @@ func mark(ci: CanvasItem, vt: float, m: Dictionary):
 		var d := Vector2.from_angle(a)
 		ci.draw_line(p + d * float(m.r) * (1.0 - 0.75 * k), p + d.rotated(0.12) * float(m.r) * 0.98, Color(hot, 0.35 * k), 1.2)
 
-func place_pit(vt: float):
-	pit_node.visible = pit.d > 0.5 and sc.visible_at(pit.p, float(pit.r) * 1.3)
-	if not pit_node.visible:
-		return
-	var half: float = float(pit.r) * 1.16
-	pit_node.size = Vector2(half, half) * 2.0
-	pit_node.position = pit.p - Vector2(half, half + sc.site_lift(pit.p) * vt)
-	var m: ShaderMaterial = pit_node.material
-	m.set_shader_parameter("radius", float(pit.r))
-	m.set_shader_parameter("depth", float(pit.d))
-	m.set_shader_parameter("view_tan", vt)
-	m.set_shader_parameter("t", sc.t)
-	m.set_shader_parameter("spin", 1.0 if float(pit.pull) > 0.0 else 0.35)
+func place_sand(vt: float):
+	if bed != null:
+		bed.place(sc.view_rect, sc.world.scale, vt, floor_z, pit)
 
 ## Its name as it comes, and how it stands: health, and the pieces still on it.
 func hud(ci: Control):

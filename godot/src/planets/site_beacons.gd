@@ -376,8 +376,10 @@ func _beacon(fx: Node2D, s: Dictionary, pri: int, d: float, moon: bool, z: float
 	var near := clampf(1.0 - (d - r) / 2600.0, 0.0, 1.0)
 	# the mark on the ground: a soft pool of light
 	var gr: float = maxf(r * 0.34, 9.0 * px)
-	_disc(fx, base, gr, Color(col, 0.55 * a), Color(col, 0.0))
-	_disc(fx, base, gr * 0.3, Color(col.lerp(Color.WHITE, 0.6), 0.9 * a), Color(col, 0.0))
+	# (up close a planet's site is lit whole instead: ground_places.gd)
+	if moon or z < 0.12 or g.planet_view == null or not g.planet_view.places.shows(key):
+		_disc(fx, base, gr, Color(col, 0.55 * a), Color(col, 0.0))
+		_disc(fx, base, gr * 0.3, Color(col.lerp(Color.WHITE, 0.6), 0.9 * a), Color(col, 0.0))
 	if z > 0.09:
 		if not moon:
 			_shaft(fx, base, top, gr * 0.42, r * 0.8, Color(col, (0.2 if hot else 0.09) + 0.1 * near), t)

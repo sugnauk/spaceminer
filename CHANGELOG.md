@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.283.0 (2026-12-23)
+
+- Real places now stand on the planets you fly over: capital cities in their true shape and colours, with streets, towers and a spaceport, lit up after dark.
+- Your land claims show from space with the modules you built, where you put them.
+- Outposts, landing zones, pirate camps, bunkers, crash sites, ore fields and caves are on the globe too, right under their landing lights.
+- The place you are heading for lights up whole: a glowing line round it, a wave of light through its streets, and every window turned up.
+
 ## v0.282.1 (2026-12-23)
 
 - The Hillback has a new head, like a snapping turtle with horns: a wide skull, a hooked beak and heavy jaws.
