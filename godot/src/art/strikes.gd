@@ -419,7 +419,7 @@ func plume(v, p: Vector2, back: Vector2, th: float, col: Color, k: float, h := 4
 
 const ENGINE := Color("#4d9dff")
 const REST := 19.0             # px an engine flame stands with no thrust on
-const COAST := 0.4             # thrust a ship at full speed shows with none held
+const COAST := 0.55            # thrust a ship holding its full speed shows
 
 ## How hard your engines look to burn: the thrust held, or a cruising flame
 ## that follows your speed ahead. A damaged engine bay coughs (damage.gd).

@@ -178,12 +178,13 @@ func stage(what: String, sub: String, k: int):
 					ws[i].fx_t = t
 					ws[i].fx_to = me + Vector2(210, -100 + i * 90)
 		"fly":
-			# fly:idle hangs still, fly:cruise coasts at full speed with no thrust held
+			# fly:idle hangs still, fly:cruise holds its full speed
 			if sub != "":
 				if k == 1:
 					steer = {"at": me, "x": 0.0}
 					foe("gunship", me + Vector2(-60, -130), "concord")
 				g.ship.thrust_vis = 0.0
+				g.ship.lateral_vis = Vector2.ZERO
 				g.S.facing = 0.0
 				g.S.velocity = Vector2(float(g.ship.st.top), 0) if sub == "cruise" else Vector2.ZERO
 				g.S.player = steer.at
