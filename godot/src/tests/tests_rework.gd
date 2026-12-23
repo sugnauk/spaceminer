@@ -6331,15 +6331,15 @@ func test_economy_v26():
 	var m5: Dictionary = probe.career_path(0.5)
 	ok(float(m5.get("capital", 999.0)) <= 110.0, "pacing: a slower pilot still reaches the Worldbreaker (%.2f h)" % float(m5.get("capital", 999.0)))
 
-## #99: the guided start. Steps advance on the real actions (walking,
-## the lift, the pilot seat, the launch, flying, the ladder contract, the
-## kill, docking), it can be skipped at the start or part-way, and saves
-## from before it never enter it.
+## #99, rebuilt in v0.283: the guided start. A tour of your base, an easy
+## first job picked at the holo table, then the shops of the nearest station.
+## Steps advance on the real actions, it can be skipped at any time, and
+## saves from before it never enter it.
 func test_guided_start():
+	const FirstJob := preload("res://src/progression/first_job.gd")
 	var gs = g.guided
 	var ex = g.exchange
 	ok(not gs.active() and gs.step() == "done", "guided: a plain state (and so any older save) starts with it done")
-	# old saves: no section at all, and a fixture from v0.21
 	var old := {"credits": 1.0, "worlds": g.S.worlds, "base": {"wi": 0, "chosen": true}}
 	g.stores.migrate(old, 9)
 	ok(str(old.guided.step) == "done", "guided: a save without it migrates as done")
@@ -6352,163 +6352,25 @@ func test_guided_start():
 		gs.on_begin(true)
 		ok(not gs.active() and not g.ui.modal.visible, "guided: loading an older save never forces the tutorial")
 		t.fresh()
-	# a save that stopped part-way keeps its step
-	var mid := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": "kill"}}
-	g.stores.migrate(mid, 10)
-	ok(str(mid.guided.step) == "kill" and mid.guided.has("pay"), "guided: a save made mid-way keeps its step")
+	# saves that stopped in the older tutorial carry on at the nearest step
+	for pair in [["kill", "pick"], ["land", "station"], ["ground", "station"], ["dock", "station"], ["contract", "pick"], ["debrief", "careers"], ["lift", "board"], ["tour", "tour"]]:
+		var mid := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": pair[0]}}
+		g.stores.migrate(mid, 10)
+		ok(str(mid.guided.step) == pair[1] and mid.guided.has("shops"), "guided: a save stopped at %s carries on at %s (%s)" % [pair[0], pair[1], str(mid.guided.step)])
 	# a new game (Start fresh reloads into one) begins with the base chooser
 	gs.on_begin(false)
 	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base chooser")
 	g.ui.modal.hide()
-	# skip at the start: the default base and a normal game
 	gs.skip()
 	ok(not gs.active() and bool(gs.st().skipped), "guided: Skip tutorial ends it")
 	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
 	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
 	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
-	# the whole flow
-	t.fresh()
-	gs.on_begin(false)
-	g.ui.modal.hide()
-	gs.pick(0)
-	var room = ex.node
-	ok(gs.step() == "walk" and room != null and room.has_method("relayout"), "guided: picking a base wakes you on foot in your base")
-	ok(gs.objective()[1].contains(gs.move_keys()) and gs.move_keys() == "W A S D", "guided: the walk prompt names the movement keys")
-	gs.check(0.1)
-	ok(gs.step() == "walk", "guided: standing still does not move it on")
-	ok(room.can_launch() and room.ship != null and room.player.p.distance_to(room.ship.ramp_foot()) < 30.0, "guided: you wake up in your hangar gallery, at the foot of your ship's ramp")
-	ok(not room.stations.any(func(s): return str(s.kind) == "lift"), "guided: no lift at home while your ship has a bay")
-	room.player.walk = gs.WALK_D + 1.0
-	gs.check(0.1)
-	ok(gs.step() == "board" and not gs.marker_target().is_empty() and str(gs.marker_target()[1]) == "PILOT SEAT", "guided: walking moves on to boarding, the pilot seat marked")
-	ok(gs.objective()[1].contains(gs.use_key()), "guided: the prompt names the use key")
-	room.player.seated = true
-	gs.check(0.1)
-	ok(gs.step() == "launch" and gs.objective()[1].contains(gs.launch_key()), "guided: in the seat, the launch key")
-	room.launch = 0.5                # mid lift-off (smoke runs finish it at once)
-	gs.check(0.1)
-	ok(gs.step() == "launch", "guided: lifting off moves on to the launch step")
-	ex.launch_done()
-	gs.check(0.1)
-	ok(gs.step() == "fly" and ex.node == null, "guided: launching into space moves on to flying")
-	# fly: thrust and turn (and boost when an afterburner is fitted)
-	gs.check(0.1)
-	for i in range(4):
-		g.S.player = (g.S.player as Vector2) + Vector2(150, 0)
-		g.S.facing = float(g.S.facing) + 1.0
-		gs.check(0.1)
-		if gs.step() != "fly":
-			break
-	if gs.booster():
-		ok(gs.step() == "fly", "guided: boosting is part of the flight lesson when you can boost")
-		g.ship.boost = true
-		for i in range(10):
-			gs.check(0.1)
-		g.ship.boost = false
-	if gs.cruise_taught():
-		ok(gs.step() == "fly", "guided: cruising is part of the flight lesson (v0.67)")
-		g.ship.cruise_k = 1.0
-		for i in range(12):
-			gs.check(0.1)
-		g.ship.cruise_k = 0.0
-	ok(gs.step() == "contract", "guided: flying and turning moves on to the first contract")
-	var offer: Dictionary = {}
-	for o in g.S.contracts.offers:
-		if str(o.get("kind", "")) == "combat" and int(o.get("rung", -1)) == 0:
-			offer = o
-	ok(not offer.is_empty() and int(offer.planet) == int(g.S.current), "guided: the ladder's Drone sweep is posted at your planet")
-	gs.check(0.1)
-	ok(gs.step() == "contract", "guided: it waits until you take the contract")
-	ok(g.economy.accept(int(offer.id)), "guided: the posted Drone sweep can be taken from the board")
-	gs.check(0.1)
-	var o: Dictionary = gs.contract()
-	ok(gs.step() == "kill" and not o.is_empty() and o.get("ladder", false) and int(o.rung) == 0, "guided: taking it moves on to the kill (a ladder rung-1 contract)")
-	ok(int(gs.st().contract) == int(o.id) and float(gs.st().pay) == float(o.reward.credits), "guided: it remembers the contract and its pay")
-	var grp: Array = g.jobs.group(o)
-	ok(grp.size() == 1, "guided: one pirate drone to destroy")
-	gs.check(1.5)
-	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(grp[0].p) < 1.0, "guided: the waypoint points at the drone")
-	var c0 := float(g.S.credits)
-	g.combat.destroy(int(o.planet), grp[0])
-	gs.check(0.1)
-	ok(gs.step() == "land" and float(g.S.credits) > c0, "guided: destroying the drone pays and moves on to the landing")
-	# v0.47: a landing and an on-foot fight at a hostile site in the home system
-	var gm: Dictionary = g.ground.active()
-	var site: Dictionary = g.sites.site(str(gs.st().site))
-	ok(not site.is_empty() and str(site.kind) in gs.SITE_KINDS and g.db.system_of(g.sites.planet_of(site)) == g.db.system_of(g.base.base_wi()), "guided: the ground fight is at a hostile site in your home system (%s)" % str(site.get("key", "")))
-	ok(not gm.is_empty() and bool(gm.get("tutorial", false)) and str(gm.site_key) == str(site.key) and int(gm.tier) == 1, "guided: a tier-1 ground contract there is taken for you")
-	ok(str(gm.foe) == "bandit" and str(site.foe) == "bandit", "guided: the first ground fight is against bandits at a bandit-held site (the playtest's fair first fight)")
-	ok(gs.objective()[1].contains(str(site.name)) and gs.act_text("land") == "Land", "guided: the card names the site and offers to land")
-	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(g.landing.site_pos(str(site.key))) < 1.0, "guided: the waypoint points at the site")
-	g.S.player = g.landing.site_pos(str(site.key))
-	g.S.credits = maxf(float(g.S.credits), 5000.0)
-	gs._act()                        # the card's Land button
-	gs.check(0.1)
-	ok(g.landing.landed() and g.landing.landed_site() == str(site.key) and gs.step() == "ground", "guided: landing moves on to the fight on foot")
-	var sf = g.sites.scene()
-	ok(sf != null and not sf.contract.is_empty() and sf.alive() > 0, "guided: the site is held by hostiles (%d)" % (sf.alive() if sf != null else 0))
-	ok(gs.on_foot() and not g.ui.w_hud.guided_here(), "guided: on the surface the step shows on the card, not the flight tracker")
-	ok(gs.objective()[2].contains("fire") and gs.objective()[2].contains("Cover") and gs.objective()[2].contains(gs.key("roll", "SPACE")) and gs.objective()[2].contains(gs.key("medpen", "Q")), "guided: the ground step teaches firing, cover, the roll and health shots")
-	var cg := float(g.S.credits)
-	if sf != null:
-		sf.objective.done = true
-		sf.leave()
-	gs.check(0.1)
-	ok(gs.step() == "dock" and float(g.S.credits) > cg and not g.landing.landed(), "guided: clearing the site and taking off pays and moves on to docking")
-	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(gs.pad()) < 1.0, "guided: the waypoint points at your landing pad")
-	var pt: Dictionary = {}
-	for q in ex.ports(int(g.S.current)):
-		if str(q.kind) == "base":
-			pt = q
-	# v0.58: over the pad the interact key docks (no automatic docking)
-	g.S.player = pt.door
-	g.S.velocity = Vector2.ZERO
-	var use_it: Dictionary = g.interact.current()
-	ok(str(use_it.get("kind", "")) == "dock" and str(use_it.get("text", "")) == "Land at home base", "guided: over your pad the interact key offers to land at home base %s" % str(use_it.get("text", "")))
-	ok(gs.objective()[1].contains(gs.use_key_flight()), "guided: the dock step names the interact key")
-	g.interact.use()
-	gs.check(0.1)
-	ok(gs.step() == "careers" and gs.objective()[1].contains(g.fmt(float(gs.st().pay) + float(gs.st().ground_pay))), "guided: docking moves on to the careers card with both pays")
-	var sub: String = gs.objective()[2]
-	ok(sub.contains("Mining") and sub.contains("Trade") and sub.contains("Salvage") and sub.contains("Exploration"), "guided: the careers card names mining, trade, salvage and exploration")
-	ok(gs.career_row.visible and gs.career_row.get_child_count() == gs.CAREERS.size() and gs.act_text("careers") == "Open contracts", "guided: one button per career, plus Open contracts")
-	gs.pick_career("trade")
-	ok(not gs.active() and not bool(gs.st().skipped) and str(gs.st().career) == "trade", "guided: picking a career finishes it")
-	ok(g.ui.win.visible and str(g.ui.tab) == "trade", "guided: and opens that career's app")
-	g.ui.close()
-	# an old save stopped at the debrief carries on at the careers card
-	var old_end := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": "debrief"}}
-	g.stores.migrate(old_end, 10)
-	ok(str(old_end.guided.step) == "careers", "guided: a save stopped at the old debrief carries on at the careers card")
-	# a home system with no landing site: the on-foot fight is a derelict in orbit
-	if ex.node != null:
-		if ex.node.has_method("leave"):
-			ex.node.leave()
-			if ex.node != null and float(ex.node.launch) >= 0.0:
-				ex.launch_done()        # v0.179 lifted out of its gallery bay
-		else:
-			ex.node.start_launch()      # v0.62: docking at home lands you in your hangar
-			ex.launch_done()
-	var keep_sites = g.db.data.SITES
-	g.db.data.SITES = []
-	# generated sites too (cities, outposts and the wild sites of v0.57)
-	var gen_key := "%d:%d" % [int(g.db.galaxy_seed), g.db.systems.size()]
-	var keep_gen = g.sites.capitals.sites()
-	g.sites.capitals.cache[gen_key] = []
-	gs.set_step("kill")
-	gs.st().rung0 = g.ladder.done(0) - 1    # as if the drone just went down
-	gs.check(0.1)
-	var dm: Dictionary = g.ground.active()
-	ok(gs.step() == "ground" and str(gs.st().site) == "" and not dm.is_empty() and not dm.has("site_key"), "guided: with no landing site it posts a derelict to board instead")
-	ok(gs.objective()[1].contains("derelict"), "guided: and says to fly to the derelict")
-	g.ground.complete()
-	gs.check(0.1)
-	ok(gs.step() == "dock", "guided: finishing the derelict moves on to docking")
-	g.db.data.SITES = keep_sites
-	g.sites.capitals.cache[gen_key] = keep_gen
-	gs.finish(true)
-	leave_home_base()
-	# abandoning the contract posts it again; skipping mid-way keeps your pick
+	# the whole flow, once from every base, with a different first job
+	var keys: Array = FirstJob.JOBS.map(func(j): return str(j.key))
+	for i in range(g.base.OPTIONS.size()):
+		_guided_run(i, str(keys[i % keys.size()]))
+	# turned off in the chooser, skipped or launched early
 	t.fresh()
 	gs.on_begin(false)
 	g.ui.modal.hide()
@@ -6518,24 +6380,191 @@ func test_guided_start():
 	gs.on_begin(false)
 	g.ui.modal.hide()
 	gs.pick(1)
-	gs.check(0.1)                    # the game checks every frame: you are in the base
-	ex.node.leave()
-	if ex.in_hangar() or (ex.node != null and float(ex.node.launch) >= 0.0):
-		ex.launch_done()                 # out through the hangar door, or (v0.179) the roof of your bay
 	gs.check(0.1)
-	ok(gs.step() == "fly", "guided: steps can be jumped ahead by doing a later one (launching at once)")
+	ex.node.leave()
+	if ex.node != null and "launch" in ex.node and float(ex.node.launch) >= 0.0:
+		ex.launch_done()
+	gs.check(0.1)
+	ok(gs.step() == "fly", "guided: launching in the middle of the tour carries on in space")
+	_guided_fly(gs)
+	ok(gs.step() == "pick" and gs.act_text("pick") == "Pick a job", "guided: with no job yet you pick one from the card (%s)" % gs.step())
+	gs._act()
+	ok(gs.picker != null, "guided: the card's button opens the three jobs in space")
+	if gs.picker != null:
+		gs.picker.choose("drone")
+	ok(gs.step() == "job" and gs.picker == null, "guided: and picking one starts it (%s)" % gs.step())
+	g.economy.abandon(int(gs.st().contract))
+	gs.check(0.1)
+	ok(gs.step() == "pick", "guided: dropping the job goes back to picking one")
 	gs.skip()
 	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps the base you picked")
 	leave_home_base()
+
+## Thrust, turn, boost and cruise, as the flight lesson asks.
+func _guided_fly(gs):
+	gs.check(0.1)
+	for i in range(5):
+		g.S.player = (g.S.player as Vector2) + Vector2(150, 0)
+		g.S.facing = float(g.S.facing) + 1.0
+		gs.check(0.1)
+	g.ship.boost = true
+	g.ship.cruise_k = 1.0
+	for i in range(12):
+		gs.check(0.1)
+	g.ship.boost = false
+	g.ship.cruise_k = 0.0
+
+## One playthrough from base option bi with first job jk.
+func _guided_run(bi: int, jk: String):
+	const Items := preload("res://src/stations/shop_items.gd")
+	var gs = g.guided
+	var ex = g.exchange
+	var tag := "guided (%s, %s): " % [str(g.base.OPTIONS[bi].get("name", bi)), jk]
 	t.fresh()
-	gs.set_step("kill")
-	gs.st().rung0 = 0
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(bi)
+	var room = ex.node
+	ok(gs.step() == "walk" and room != null and room.has_method("relayout"), tag + "you wake up on foot in your base")
+	if room == null:
+		return
+	ok(gs.objective()[1].contains(gs.move_keys()), tag + "the walk prompt names the movement keys")
 	gs.check(0.1)
-	ok(gs.step() == "contract", "guided: with no contract running the kill step goes back to taking one")
-	ok(not g.jobs.offer_first_combat(true).is_empty(), "guided: the card's Take contract uses the ladder's first contract")
+	ok(gs.step() == "walk", tag + "standing still does not move it on")
+	room.player.walk = gs.WALK_D + 1.0
 	gs.check(0.1)
-	ok(gs.step() == "kill", "guided: and moves on to the kill")
-	gs.finish(true)
+	ok(gs.step() == "tour", tag + "walking starts the tour")
+	# the tour: every stop marked, reachable on foot, and seen by standing at it
+	var seen: Array = []
+	var from: Vector2 = room.player.p
+	for i in range(12):
+		if gs.step() != "tour":
+			break
+		var mt: Array = gs.marker_target()
+		var stop = gs.stop_station()
+		if mt.is_empty() or stop == null:
+			break
+		seen.append(str(mt[1]))
+		gs.check(0.1)
+		ok(gs.talk_t < 0.0, tag + "the %s stop waits until you are there" % str(mt[1]))
+		var stand := _guided_reach(room, from, stop.p, gs.TOUR_R - 4.0)
+		ok(stand != Vector2.INF, tag + "you can walk to the %s" % str(mt[1]))
+		if stand == Vector2.INF:
+			stand = stop.p
+		room.player.p = stand
+		from = stand
+		gs.check(0.1)
+		gs.check(0.1)
+	ok(seen.size() == gs.TOUR.size() and gs.step() == "pick", tag + "the tour shows all %d rooms, then the holo table (%s, now %s)" % [gs.TOUR.size(), str(seen), gs.step()])
+	ok(gs.marker_target().size() == 2 and str(gs.marker_target()[1]) == "HOLO TABLE", tag + "the holo table is marked")
+	ok(gs.open_picker() and gs.picker != null, tag + "the holo table opens the three first jobs")
+	if gs.picker != null:
+		gs.picker.choose(jk)
+	var o: Dictionary = gs.job()
+	ok(gs.step() == "board" and str(o.get("starter", "")) == jk and gs.picker == null, tag + "picking a job moves on to boarding (%s)" % gs.step())
+	ok(int(g.jobs.target(o).get("planet", -1)) == int(g.S.current), tag + "the job is at your own planet")
+	ok(not gs.open_picker(), tag + "with a job taken the holo table is the Contracts app again")
+	ok(gs.marker_target().size() == 2 and str(gs.marker_target()[1]) == "PILOT SEAT", tag + "the pilot seat is marked")
+	room.player.seated = true
+	gs.check(0.1)
+	ok(gs.step() == "launch" and gs.objective()[1].contains(gs.launch_key()), tag + "in the seat, the launch key")
+	room.launch = 0.5
+	ex.launch_done()
+	gs.check(0.1)
+	ok(gs.step() == "fly" and ex.node == null, tag + "launching moves on to flying")
+	_guided_fly(gs)
+	ok(gs.step() == "job", tag + "flying and turning moves on to the job (%s)" % gs.step())
+	gs.check(1.0)
+	var at: Dictionary = g.jobs.target(o)
+	ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(at.p) < 60.0, tag + "the waypoint points at the job")
+	ok((g.S.player as Vector2).distance_to(at.p) < 60000.0, tag + "the job is close by (%d)" % int((g.S.player as Vector2).distance_to(at.p)))
+	var c0 := float(g.S.credits)
+	if jk == "mine":
+		g.S.cargo[int(o.res)] = int(o.n)
+		gs.check(1.0)
+		var port: Dictionary = gs.station_port()
+		ok(gs.hauling() and (g.waypoint as Vector2).distance_to(port.p) < 1.0, tag + "with the ore aboard the waypoint turns to the station")
+		g.S.player = port.p
+		g.S.velocity = Vector2.ZERO
+		for i in range(40):
+			g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	elif jk == "drone":
+		var grp: Array = g.jobs.group(o)
+		ok(grp.size() == 1, tag + "one pirate drone to destroy")
+		if not grp.is_empty():
+			g.combat.destroy(int(o.planet), grp[0])
+	else:
+		g.S.player = at.p + Vector2(60, 0)
+		g.S.velocity = Vector2.ZERO
+		for i in range(200):
+			g.jobs.step(int(g.S.current), g.S.player, 0.1)
+			if gs.job().is_empty():
+				break
+	gs.check(0.1)
+	ok(gs.step() == "station" and float(g.S.credits) >= c0 + float(gs.st().pay) * 0.9, tag + "doing the job pays (%d) and moves on to the station (%s)" % [int(float(g.S.credits) - c0), gs.step()])
+	gs.check(0.1)
+	var sp: Dictionary = gs.station_port()
+	ok(not sp.is_empty() and int(sp.planet) == int(g.S.current) and g.waypoint != null and (g.waypoint as Vector2).distance_to(sp.p) < 1.0, tag + "the waypoint points at the nearest station")
+	if sp.is_empty():
+		return
+	g.S.player = sp.p
+	g.S.velocity = Vector2.ZERO
+	ok(str(g.interact.current().get("kind", "")) == "dock", tag + "at the waypoint the use key docks")
+	g.interact.use()
+	gs.check(0.1)
+	if ex.in_hangar():
+		ok(gs.step() == "deck", tag + "docking moves on to the lift (%s)" % gs.step())
+		ex.node.player.seated = false
+		if "arrive" in ex.node:
+			ex.node.arrive = -1.0
+		ok(gs.marker_target().size() == 2, tag + "the lift is marked")
+		ex.go_up() if ex.has_method("go_up") else ex._swap(ex.SCENE, ex.dock_opts if "dock_opts" in ex else {"wi": int(g.S.current), "bay": 1, "label": "STATION", "sub": "", "region": ex.FStyle.station_key(g, g.galaxy.system_of(int(g.S.current)))})
+		gs.check(0.1)
+	var deck = ex.node
+	ok(gs.step() == "shop" and gs.on_deck(), tag + "the main deck starts the shopping (%s)" % gs.step())
+	if not gs.on_deck():
+		return
+	ok(gs.shop_list().size() >= 2, tag + "the station has shops to show (%d)" % gs.shop_list().size())
+	gs.check(0.1)
+	for z in gs.shop_list():
+		ok(gs.marker_target().size() == 2, tag + "the way to the next shop is marked")
+		if deck.zone_floor(z) != deck.fl:
+			deck.fl = deck.zone_floor(z)
+		deck.player.p = deck.shop_rect(z).get_center()
+		gs.check(0.1)
+		gs.check(0.1)
+	ok(gs.shops_left().is_empty() and gs.step() == "shop", tag + "looking round the shops is not enough: buy something")
+	g.S.credits = float(g.S.credits) - 120.0
+	gs.check(0.1)
+	ok(bool(gs.st().bought) and gs.step() == "careers", tag + "buying one thing ends the tour with what to do next (%s)" % gs.step())
+	ok(gs.career_row.visible and gs.career_row.get_child_count() == gs.CAREERS.size() and gs.act_text("careers") == "Open contracts", tag + "one button per career, plus Open contracts")
+	gs.pick_career("trade")
+	ok(not gs.active() and not bool(gs.st().skipped) and g.ui.win.visible and str(g.ui.tab) == "trade", tag + "picking a career finishes it and opens its app")
+	g.ui.close()
+	if ex.node != null:
+		ex._unmount()
+
+## The first spot within r of `to` that can be walked to from `from`
+## (Vector2.INF when there is none).
+func _guided_reach(room, from: Vector2, to: Vector2, r: float) -> Vector2:
+	const STEP := 12.0
+	var rid = room.room_at(to).get("id", -1)
+	var open := [Vector2i.ZERO]
+	var seen := {Vector2i.ZERO: true}
+	var i := 0
+	while i < open.size() and i < 60000:
+		var c: Vector2i = open[i]
+		i += 1
+		var p := from + Vector2(c) * STEP
+		if p.distance_to(to) < r and room.room_at(p).get("id", -1) == rid:
+			return p
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var q: Vector2i = c + d
+			if not seen.has(q):
+				seen[q] = true
+				if not room.blocked(from + Vector2(q) * STEP, 6.0):
+					open.append(q)
+	return Vector2.INF
 
 func _board_job(fac: String, kind: String, tier := 0, rep := 20.0) -> Dictionary:
 	var o := {"id": 90000 + g.S.contracts.active.size(), "faction": fac, "kind": kind, "tier": tier, "res": -1, "n": 0, "planet": -1,

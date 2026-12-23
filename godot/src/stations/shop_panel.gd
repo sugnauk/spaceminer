@@ -1,10 +1,10 @@
 extends Control
-## On-screen layer of the exchange: neon brand signs over each shop bay, the
-## card for the display you're standing at, and a small header. v0.28: the
+## On-screen layer of the exchange: the card for the display you're standing at
+## and a small header (the shops' signs are real things: shop_signs.gd). v0.28: the
 ## display card is a kiosk (src/ui/kiosk.gd): brand header and standing, a
 ## stat sheet against what you have fitted, and a buy bar you can also click
 ## or tap. Styled with
-## the shared UI kit (src/ui/ui_style.gd); each brand's sign and card glow in its
+## the shared UI kit (src/ui/ui_style.gd); each brand's card glows in its
 ## own livery, the hall itself in exchange blue. The shop logic lives in
 ## shop_items.gd.
 
@@ -22,12 +22,10 @@ var card_box: VBoxContainer
 var header: PanelContainer
 var credits: Label
 var hint: HBoxContainer
-var zone_lbls: Array = []
 var lift_lbls: Array = []
 var lift_arrow: Label
 var floor_lbl: Label
 var way_lbls: Array = []        # one per wayfinding pylon
-var extra_lbls: Array = []      # [label, room point, height, floor]: sales hall
 var banner: Label
 var suit                        # the Suit HUD (src/ui/suit_hud.gd, v0.28): place, credits, vitals
 var veil: ColorRect
@@ -88,27 +86,6 @@ func _init(game, r):
 	hint.visible = false
 	suit = preload("res://src/ui/suit_hud.gd").new(g)
 	add_child(suit)
-	# neon brand signs over each shop bay
-	for zi in range(Items.ZONES.size()):
-		var z: Dictionary = Items.ZONES[zi]
-		var zl: Color = Items.livery(zi)
-		var sign := PanelContainer.new()
-		sign.add_theme_stylebox_override("panel", Style.glass(Color(0.03, 0.05, 0.08, 0.55), Color(0.02, 0.03, 0.05, 0.7), zl.lightened(0.25), Color(0, 0, 0, 0), 0, 8.0, 3))
-		sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var l := VBoxContainer.new()
-		l.add_theme_constant_override("separation", 0)
-		var st: Array = room.shop_sign(zi) if room.has_method("shop_sign") else [z.name, z.sub]
-		var nm: Label = UI.lbl(str(st[0]), 16, zl.lightened(0.45))
-		nm.add_theme_font_override("font", UI.ui_caps)
-		glow(nm, zl)
-		nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_child(nm)
-		var sub: Label = UI.lbl(str(st[1]), 8, UI.C_TEXT)
-		sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.add_child(sub)
-		sign.add_child(l)
-		add_child(sign)
-		zone_lbls.append(sign)
 	# lift signs: one lift a floor, to every floor (and the hangar from the concourse)
 	for l in room.lifts:
 		var hangar: bool = -1 in l.get("dests", [l.to])
@@ -143,12 +120,6 @@ func _init(game, r):
 		wp.add_child(wb)
 		add_child(wp)
 		way_lbls.append(wp)
-	# the sales hall doors
-	if room.has_hall():
-		add_extra("SHIP SALES HALL", "Every hull · walk in", Color("#1fa89a"), room.gate_point() - Vector2(0, 1.4 * room.T), room.DECK_Z + 70.0 * room.V, 0)
-	if room.get("quarter") != null:
-		for s in room.quarter.signs:
-			add_extra(s[0], s[1], s[2], s[3], s[4], room.quarter.f)
 	banner = UI.title_lbl("", 16, Color("#f6e3a6"))
 	banner.add_theme_font_override("font", UI.ui_caps)
 	glow(banner, Color("#f6e3a6"), 10)
@@ -174,26 +145,6 @@ func _init(game, r):
 	veil.color = Color(0, 0, 0, 0)
 	veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(veil)
-
-## A big neon sign over a room point (shown on its floor only).
-func add_extra(title: String, sub_t: String, col: Color, p: Vector2, h: float, f: int):
-	var UI = g.ui
-	var sign := PanelContainer.new()
-	sign.add_theme_stylebox_override("panel", Style.glass(Color(0.03, 0.05, 0.08, 0.6), Color(0.02, 0.03, 0.05, 0.75), col.lightened(0.25), Color(0, 0, 0, 0), 0, 8.0, 3))
-	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := VBoxContainer.new()
-	l.add_theme_constant_override("separation", 0)
-	var nm: Label = UI.lbl(title, 16, col.lightened(0.45))
-	nm.add_theme_font_override("font", UI.ui_caps)
-	glow(nm, col)
-	nm.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_child(nm)
-	var sub: Label = UI.lbl(sub_t, 8, UI.C_TEXT)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_child(sub)
-	sign.add_child(l)
-	add_child(sign)
-	extra_lbls.append([sign, p, h, f])
 
 ## Soft neon halo on a label in the given colour.
 func glow(l: Label, col: Color, size := 6):
@@ -237,16 +188,6 @@ func refresh():
 	else:
 		floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), _fname(f), str(fd.sub)]
 		suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "L%d %s  ·  %s  ·  weapons holstered" % [int(fd.lv), _fname(f).capitalize(), "Back Room · fixers · no law" if room.get("den") and fd.id == "lobby" else str(fd.sub)])
-	for i in range(zone_lbls.size()):
-		var tag: Array = room.zone_tag(i)
-		var sp: Vector2 = room.to_screen(tag[0], tag[1])
-		var l: Control = zone_lbls[i]
-		# v0.93: a shuttered shop has no sign
-		l.visible = room.zone_floor(i) == f and scr.has_point(sp) and (not room.has_method("zone_open") or room.zone_open(i))
-		# shops stage 1: inside a shop its sign would hang over the counter
-		if l.visible and room.has_method("shop_rect") and room.shop_rect(i).has_point(room.player.p):
-			l.visible = false
-		l.position = sp - Vector2(l.size.x * 0.5, l.size.y)
 	var any_lift := false
 	var pulse := 0.75 + 0.25 * sin(room.t * 4.0)
 	for i in range(lift_lbls.size()):
@@ -264,11 +205,6 @@ func refresh():
 		var l3: Control = way_lbls[i]
 		l3.visible = int(room.signs[i].fl) == f and sgp.distance_to(room.player.p) < (9.0 if room.FLOORS.size() > 1 else 5.0) * room.T and Rect2(Vector2.ZERO, vs).grow(40).has_point(sp3)
 		l3.position = sp3 - Vector2(l3.size.x * 0.5, l3.size.y)
-	for e in extra_lbls:
-		var sp4: Vector2 = room.to_screen(e[1], e[2])
-		var l4: Control = e[0]
-		l4.visible = int(e[3]) == f and scr.has_point(sp4)
-		l4.position = sp4 - Vector2(l4.size.x * 0.5, l4.size.y)
 	var since: float = room.t - float(room.arrived_t)
 	banner.visible = since < 2.6
 	if banner.visible:
@@ -301,7 +237,7 @@ func refresh():
 	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
 	if n is String or str(n.get("kind", "")) in ["lift", "tram"]:
-		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) if n is Dictionary else "door"
+		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) + str(n.get("what", "")) if n is Dictionary else "door"
 	else:
 		key = str(n.item) + str(n.info) + str(g.S.credits)
 	key += "|" + g.controls.shown_device() + str(g.touch)

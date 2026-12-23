@@ -1,0 +1,12 @@
+{
+ "name": "vx_city_train_nose",
+ "voxel": 1.5,
+ "w": 134,
+ "h": 38,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

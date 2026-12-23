@@ -195,6 +195,8 @@ func crash_frac(into: float, top: float) -> float:
 func crash(into: float, k: float, at: Vector2) -> float:
 	if g.combat.flag_down():
 		return 0.0
+	if g.get("guided") != null and g.guided.active():
+		k *= 0.2                # still learning: bumps in the tutorial are only bumps
 	var amt: float = crash_frac(into, float(g.ship.st.top)) * k * g.combat.flag_max()
 	if amt < 0.5:
 		return 0.0

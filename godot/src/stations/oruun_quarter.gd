@@ -26,8 +26,7 @@ const STREAM_ROW := 29
 const STREAM := [9, 46]         # its first column, and one past its last
 ## The light in here (exchange.gd light_floor).
 const LOOK := {"bg": "#08050e", "amb": "#5c4a6e", "lamp": "#ffcf8c", "lamp_k": 1.1, "pool": "#ffb45a38", "hall": "#8562bb"}
-const GOLD := Color("#ffd873")
-const LILAC := Color("#a583d6")
+const LILAC := Color("#a583d6")       # its colour on the area map
 
 ## Places in the quarter: a display's zone here is minus its number. r:
 ## floor-local tiles, also drawn on the area map.
@@ -86,7 +85,8 @@ const RING := 5.0               # seconds a note spreads over the pool
 
 var room
 var f := 0
-var signs: Array = []           # [title, sub, colour, point, height] for shop_panel.gd
+var signs: Array = []           # [name, point, height] for shop_signs.gd
+var floor_signs: Array = []     # [name, point]: names set in the floor
 var rung := -100.0              # when the Great Chime was last rung
 var rng := RandomNumberGenerator.new()
 
@@ -152,8 +152,8 @@ func keeper(place: int, role: String, head: String, x: float, y: float, face: fl
 		"state": "idle", "st": 0.0, "inside": false, "z": room.floor_z(p), "oruun": Oruun.dressed(Oruun.JOBS[role].torso, head, room.HALL_SLOT, room.HALL_SLOT, role, absi(hash([role, head])) % 100000) if Oruun.JOBS.has(role) else Oruun.in_role(role, head), "sit": sit})
 	room.solids.append(Rect2(p - Vector2(8, 5), Vector2(16, 10)))
 
-func sign_over(k: String, x: float, y: float, up: float, col: Color):
-	signs.append([str(PLACES[k].name).to_upper(), str(PLACES[k].sub), col, at(x, y), up])
+func sign_over(k: String, x: float, y: float, up: float):
+	signs.append([str(PLACES[k].name).to_upper(), at(x, y), up])
 
 ## A cushion someone may sit on, facing `face`.
 func seat(x: float, y: float, face: float, lane: int, dx := INF, via: Array = []):
@@ -203,7 +203,7 @@ func _street():
 		prop("vx_or_banner", x, 1.3)
 	room.lamp(at(17.0, 3.4))
 	room.add_spot("watch", at(15.2, 4.4), -PI * 0.5, 0)
-	sign_over("envoy", 17.0, 0.6, room.DECK_Z + 66.0 * room.V, GOLD)
+	sign_over("envoy", 17.0, 0.6, room.DECK_Z + 46.0 * room.V)
 	# the Listening Room, on its own terrace (shop_depth.gd LOUNGES)
 	prop("vx_or_alcove", 37.5, 0.6, Vector2(136, 14))
 	prop("vx_or_table", 37.5, 2.5, Vector2(32, 16))
@@ -214,7 +214,7 @@ func _street():
 		seat(s[0], s[1], s[2], 0)
 	room.lamp(at(37.5, 2.8))
 	room.glow(at(37.5, 2.4), 90.0, Color(0.7, 0.45, 1.0, 0.16))
-	sign_over("listening", 37.5, 0.6, room.DECK_Z + 70.0 * room.V, LILAC)
+	sign_over("listening", 37.5, 0.6, room.DECK_Z + 47.0 * room.V)
 
 ## West terrace: the stove, a counter of three dishes, tables in front.
 func _kitchen():
@@ -237,7 +237,7 @@ func _kitchen():
 	room.queues[f].append(q)
 	for t in [[13.9, 21.3], [18.1, 21.7], [13.7, 23.9], [18.3, 24.1]]:
 		table(t[0], t[1], 3, 16.0)
-	sign_over("kitchen", 16.0, 15.2, 6.0 + 56.0 * room.V, GOLD)
+	sign_over("kitchen", 16.0, 15.2, 6.0 + 56.0 * room.V)
 
 ## The court: the Great Chime in its pool.
 func _court():
@@ -259,7 +259,7 @@ func _court():
 	for x in [22.6, 33.4]:
 		prop("vx_or_reeds", x, 15.7, Vector2(38, 18))
 		prop("vx_or_reeds_v2", x, 21.9, Vector2(38, 18))
-	sign_over("chime", 28.0, 19.3, 118.0 * room.V, GOLD)
+	floor_signs.append([str(PLACES.chime.name).to_upper(), at(28.0, 24.5)])
 
 ## The singers of the sixth ship, once you have brought them out: Marune and
 ## her granddaughter by the court, and more of them round it.
@@ -297,7 +297,7 @@ func _workshop():
 	prop("vx_or_reeds", 42.8, 24.0, Vector2(38, 18))
 	for bx in [36.4, 43.6]:
 		prop("vx_or_banner_v2", bx, 14.35)
-	sign_over("workshop", 40.0, 15.2, 6.0 + 40.0 * room.V, LILAC)
+	sign_over("workshop", 40.0, 15.2, 6.0 + 40.0 * room.V)
 
 ## The south side: a stream and a garden to sit in. Reeds by the lift, and
 ## the warden who greets you.

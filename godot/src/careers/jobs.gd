@@ -664,7 +664,7 @@ func target(o: Dictionary) -> Dictionary:
 				var more := loose_chunk(wi, int(o.res))
 				if not more.is_empty():
 					return {"planet": wi, "p": more.p, "label": "LOOSE " + nm}
-			if int(o.get("rock_id", -1)) >= 0 and not exchange_at(wi).is_empty() and not g.base.has_hub(wi):
+			if int(o.get("rock_id", -1)) >= 0 and not exchange_at(wi).is_empty() and (not g.base.has_hub(wi) or o.has("starter")):
 				# v0.86: the station exchange on the mission planet takes it
 				return {"planet": wi, "p": exchange_at(wi)[0], "label": "HAND IN THE %s AT THE EXCHANGE" % nm}
 			if int(o.get("rock_id", -1)) >= 0:
@@ -1459,13 +1459,13 @@ func map_sites(wi: int) -> Array:
 			out.append({"p": t.p, "col": Color("#ff5a4a") if str(o.kind) in ["jumpers", "bounty", "combat", "plunder"] else Color(TIER_COL[int(o.get("tier", 0))])})
 	return out
 
-# ---------------------------------------------------------------- guided start
+# ---------------------------------------------------------------- first combat
 
 ## The first basic combat contract (combat ladder rung 1, a lone pirate drone
 ## on the rim of the planet you are at): put on the mission board and, with
 ## accept (the default), taken at once. Returns the contract dict, or {} if
 ## it could not be taken (MAX_ACTIVE missions already running). Safe to call
-## again: it hands back the one already running. The guided start calls it.
+## again: it hands back the one already running.
 func offer_first_combat(accept := true) -> Dictionary:
 	return g.ladder.offer_first(accept)
 

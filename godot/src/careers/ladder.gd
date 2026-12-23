@@ -19,7 +19,7 @@ extends RefCounted
 ## x minutes, plus the board's travel bonus (capped for the ladder).
 ##
 ## Other code can start the very first contract with
-## g.jobs.offer_first_combat() (the guided start uses it).
+## g.jobs.offer_first_combat() (a training job).
 ## State: S.ladder (store): contracts finished on each rung.
 
 var g
