@@ -26,6 +26,7 @@ class Rig(Hull):
     rack() for rounds that are used up. `draw` paints the piece in place;
     **how goes to the game as it is (move, axis, drive, rate ...)."""
     bare = False
+    k = 1.0
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
@@ -47,6 +48,20 @@ class Rig(Hull):
         the one facing the target fires (hull_fit.gd turret_muzzle)."""
         a = [turn + i * 2 * np.pi / n for i in range(n)]
         return [self._px((r * np.cos(t), r * np.sin(t), 0)) for t in a]
+
+    def resize(self, k):
+        """The finished ship k times as big: call last. For a hull drawn on
+        comfortable numbers that has to fit its hangar."""
+        self.k = k
+        self.extra["fine"] *= k
+        self.anchors = {n: [[round(v * k, 2) for v in p] for p in ps] for n, ps in self.anchors.items()}
+        for w in self.works:
+            for key in ("at", "out", "amp"):
+                if isinstance(w.get(key), list):
+                    w[key] = [round(v * k, 2) for v in w[key]]
+            for key in ("slots", "tips"):
+                if key in w:
+                    w[key] = [[round(v * k, 2) for v in p] for p in w[key]]
 
     def _px(self, at):
         return [round(at[0] * PX, 2), round(-at[1] * PX, 2), round(at[2] * PX, 2)]
@@ -86,6 +101,7 @@ def _piece(name, at, mask, got, full, worn, bare):
     mid = np.array([at[0] / f + full.sx / 2, at[1] / f + full.sy / 2, at[2] / f])
     half = np.ceil(np.maximum(np.abs(i - mid), np.abs(i + 1 - mid)).max(axis=0)).astype(int) + 1
     m = Hull(*(2 * half * f), f)
+    m.extra["fine"] *= full.k
     o = np.round(mid).astype(int) - np.array(m.g.shape) // 2
     j = i - o
     ok = ((j >= 0) & (j < m.g.shape)).all(axis=1)

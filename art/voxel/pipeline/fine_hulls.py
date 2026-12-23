@@ -30,6 +30,7 @@ import fine_small  # noqa: E402
 import fine_umbra  # noqa: E402
 import fine_wartech  # noqa: E402
 import fine_corvane  # noqa: E402
+import fine_optimus  # noqa: E402
 import fine_works  # noqa: E402
 import fine_yards  # noqa: E402
 from fine_kit import Hull, SKULL, auger, pchip  # noqa: E402
@@ -353,7 +354,7 @@ def dreadminer():
     return m
 
 
-MODELS = {"vx_ship_kestrel": kestrel, "vx_ship_nomad": nomad, "vx_ship_dreadminer": dreadminer, **fine_small.MODELS, **fine_fighters.MODELS, **fine_medium.MODELS, **fine_large.MODELS, **fine_capital.MODELS, **fine_yards.MODELS, **fine_umbra.MODELS, **fine_wartech.MODELS, **fine_corvane.MODELS}
+MODELS = {"vx_ship_kestrel": kestrel, "vx_ship_nomad": nomad, "vx_ship_dreadminer": dreadminer, **fine_small.MODELS, **fine_fighters.MODELS, **fine_medium.MODELS, **fine_large.MODELS, **fine_capital.MODELS, **fine_yards.MODELS, **fine_umbra.MODELS, **fine_wartech.MODELS, **fine_corvane.MODELS, **fine_optimus.MODELS}
 # how used each ship looks (fine_wear.py): fittings, then wear() settings
 USED = {
     "kestrel": (80, dict(dirt=1.2, chips=1.3, rust=0.8)),
@@ -379,7 +380,7 @@ USED = {
     "sojourn": (90, dict(dirt=0.7, chips=0.8, rust=0.3)),
     "outrider": (36, dict(dirt=0.55, chips=0.8, rust=0.3)), "gaff": (40, dict(dirt=1.5, chips=1.6, rust=1.6)),
     **fine_umbra.USED,
-    **fine_wartech.USED, **fine_corvane.USED,
+    **fine_wartech.USED, **fine_corvane.USED, **fine_optimus.USED,
 }
 
 

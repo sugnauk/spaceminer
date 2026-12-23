@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_quarryman_saw_l",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 64,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.55
+}

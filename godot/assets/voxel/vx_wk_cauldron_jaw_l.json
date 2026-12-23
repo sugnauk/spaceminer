@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_cauldron_jaw_l",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 72,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.68
+}
