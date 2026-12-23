@@ -130,12 +130,12 @@ def bare(build):
     return m, bool((S.without(set(), build).g != S.without({"cape"}, build).g).any())
 
 
-def packed(m, room):
+def packed(m, room, stays=99):
     """The torso m with what stands out behind it, where a pack goes,
-    taken off. None if a pack fits as it is."""
+    taken off, up to the height stays. None if a pack fits as it is."""
     s = solid(m)
     # what may be a back unit: behind the plain cuirass, between the shoulders
-    unit = s & (PX < -room) & (np.abs(PY) < 9) & (PZ > 7)
+    unit = s & (PX < -room) & (np.abs(PY) < 9) & (PZ > 7) & (PZ < stays)
     if not any((unit & p).sum() > FEW for p in PACKS.values()):
         return None
     keep = linked(s & ~unit)
@@ -165,7 +165,7 @@ def main():
     for name, build in wearers().items():
         m, cape = bare(build)
         whole = solid(m)
-        cut = packed(m, 6)
+        cut = packed(m, 6, S.SETS.get(name, {}).get("stays", 99))
         under = whole if cut is None else solid(cut)
         if cut is not None and not check:
             cut.export("vx_packed_chr_torso_" + name, blend=False, preview=False)

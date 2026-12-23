@@ -1,0 +1,13 @@
+{
+ "name": "vx_rf_mast",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 50,
+ "pad": 1,
+ "depth": 150,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
+}

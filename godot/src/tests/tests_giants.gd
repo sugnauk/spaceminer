@@ -4,6 +4,8 @@ extends RefCounted
 ## dev: -- --smoke --group=giants. A bot plays whole hunts: giant_probe.gd
 
 const Giants := preload("res://src/planets/giants/giants.gd")
+const Suits := preload("res://src/onfoot/suits.gd")
+const Bosses := preload("res://src/onfoot/bosses.gd")
 const Probe := preload("res://src/tests/giant_probe.gd")
 const STEP := 1.0 / 60.0
 
@@ -18,7 +20,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_soft, test_worm_swallow, test_giant_tries, test_giant_end,
-		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end]
+		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end, test_worm_armour]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -352,6 +354,44 @@ func test_giant_end():
 	ok(g.ground.active().is_empty() and int(g.ground.st().done) == done + 1 and g.S.credits > cash, "and the contract pays")
 	ok(g.ground.active().is_empty() and not JSON.stringify(g.stores.section(g.giants)).is_empty(), "all of it saved")
 	_leave()
+
+# ----------------------------------------------------------------- armour
+
+## The set made from a Great worm's parts: at a bench, and nowhere else.
+func test_worm_armour():
+	var cr = g.crafting
+	var lo = g.loadout
+	var key := "greatworm"
+	var drops: Array = Giants.KINDS.worm.parts.values() + [Giants.KINDS.worm.always]
+	var used := {}
+	lo.pack().clear()
+	lo.locker().clear()
+	cr.st().queue.clear()
+	for sl in Suits.SLOTS:
+		var bk := "hide_worm_" + str(sl)
+		var b: Dictionary = cr.bp(bk)
+		ok(cr.has(bk) and "Needs" in cr.lock(bk, "workshop") and cr.shop_price(b) == 0.0, "%s: everyone knows how, and it takes parts (%s)" % [sl, cr.lock(bk, "workshop")])
+		for k in b.loot:
+			if drops.has(k):
+				used[k] = true
+			lo.locker()[k] = int(lo.locker().get(k, 0)) + int(b.loot[k])
+		ok(cr.craft(bk, "workshop"), "%s goes on the bench" % sl)
+		cr.step(200.0)
+		ok(g.personal.owns(sl, key) and cr.lock(bk, "workshop") == "You already own one", "%s is yours" % sl)
+	ok(used.size() == drops.size(), "every part of the worm goes into it")
+	ok(int(lo.locker().get("gw_fang", 0)) == 0, "the parts are used up")
+	(g.personal.st().owned.torso as Array).erase(key)
+	var cash: float = g.S.credits
+	g.S.credits = 1.0e7
+	ok(not g.personal.buy("torso", key) and not Bosses.sold_sets().has(key), "no shop sells it")
+	g.S.credits = cash
+	for sl in ["helmet", "legs"]:
+		(g.personal.st().owned[sl] as Array).erase(key)
+	var bad: Array = []
+	for m in ["chr_helmet_%s", "chr_torso_%s", "chr_arms_%s_rifle", "chr_legs_%s_walk0", "act_arms_%s_heal", "act_legs_%s_kneel", "packed_chr_torso_%s", "strap_%s"]:
+		if not _model("vx_" + m % key):
+			bad.append(m)
+	ok(bad.is_empty(), "every model is there %s" % str(bad))
 
 # ------------------------------------------------------------ the Hillback
 

@@ -59,7 +59,7 @@ const LANDS := {
 	"fire": ["ashland", "emberwood", "fungal", "mire"], "ice": ["snowfield", "taiga", "tundra"], "glass": ["crystal", "glowwild"], "airless": ["barrens", "hollows"]}
 ## Whose job plays what: by contract type first, then by the kind of place
 ## (site_layout.gd themes, wilds.gd kinds). A safe chamber has no music.
-const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "defend": "line", "raid_defend": "line", "hunt": "game", "beam": ""}
+const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "afterhours": "rooflines", "defend": "line", "raid_defend": "line", "hunt": "game", "beam": ""}
 const SITE_MUSIC := {"derelict": "cold", "cave": "cold", "prison": "cold", "facility": "pressure", "bunker": "pressure", "outpost": "line"}
 const OVER := ["you", "escape", "hunters", "runner", "line", "game"]     # these take over a fight that is already playing
 const LAST_LEGS := 0.35        # a boss's health when their music goes to full force
@@ -245,7 +245,7 @@ func on_foot(room) -> Dictionary:
 	var out := {"heat": 0.0, "foe": ""}
 	if room == null or not is_instance_valid(room) or not "enemies" in room:
 		return out
-	if "fuse" in room and "squads" in room:      # warbase_raid.gd
+	if "fuse" in room and "squads" in room and not "way_out" in room:      # warbase_raid.gd
 		if float(room.fuse) >= 0.0:
 			return {"heat": 3.0, "foe": "escape"}
 		return {"heat": 2.0 if room.alarm else 0.0, "foe": "brood" if room.alarm else ""}
@@ -401,7 +401,7 @@ func place_theme() -> String:
 		if str(g.scenes.mode) == "sales_hall":
 			return faction_theme(g.reputation.station_faction(si))
 		var room = g.scenes.get("mode_node")
-		if room != null and is_instance_valid(room) and "fuse" in room and "squads" in room:
+		if room != null and is_instance_valid(room) and "fuse" in room and "squads" in room and not "way_out" in room:
 			return "brood"
 		return site_piece(room) if room != null and is_instance_valid(room) else ""
 	return "space"
