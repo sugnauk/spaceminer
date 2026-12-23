@@ -9623,6 +9623,8 @@ func test_stage_lifts():
 
 # ------------------------------------------------- v0.29 planet landings
 
+const Places := preload("res://src/planets/ground_places.gd")
+
 func test_landings():
 	var L = g.landing
 	ok(L != null and g.stores.has_method("register"), "the landing module is on the game node")
@@ -9739,6 +9741,32 @@ func test_landings():
 	ok(L.Beacons.ashore(Vector2(0.4, 0.1), [], land) == Vector2(0.4, 0.1), "a site on dry land stays put")
 	land.fill(0)
 	ok(L.Beacons.ashore(Vector2(-0.3, 0.2), [], land) == Vector2(-0.3, 0.2), "a world with no land keeps its sites where they were")
+	# --- the places you see on the globe (ground_places.gd): one plan per kind of site
+	var kinds := {}
+	for s in L.sites():
+		if not kinds.has(str(s.kind)):
+			kinds[str(s.kind)] = s
+	kinds["claim"] = {"key": "claim_x", "kind": "claim", "seed": 7, "modules": [{"key": "pad_m", "x": 0, "y": 7, "on": true}, {"key": "hab", "x": 2, "y": 4, "on": true}]}
+	var drawn_ok := true
+	for k in kinds:
+		var plan = Places.City.new(kinds[k]) if k == "city" else Places.paint(kinds[k])
+		while plan is Places.City:
+			var done = plan.work()
+			plan = done if done != null else plan
+		var built := 0
+		for i in range(3, plan.col.size(), 4):
+			built += int(plan.col[i] > Places.HEIGHT)
+		if built < 150 or plan.top > 255 / Places.HEIGHT or plan.w > Places.SHEET or plan.up_at(0, 0) > 1:
+			drawn_ok = false
+			print("  a poor plan: ", k, " ", built, " blocks, ", plan.top, " high")
+	ok(kinds.size() >= 9 and drawn_ok, "every kind of landing site has something built to see from space")
+	var bare: Dictionary = kinds["claim"].duplicate(true)
+	bare.modules.pop_back()
+	ok(Places.look_key(bare) != Places.look_key(kinds["claim"]), "a claim is drawn again when you build on it")
+	var most := 0
+	for i in g.db.planets.size():
+		most = maxi(most, L.sites_on(L.planet_key(str(g.db.planets[i].name))).size())
+	ok(most < Places.MAX, "a world's places all fit on its globe, your claim too")
 	var click: Vector2 = L.site_pos(camp) + Vector2(40, 30)
 	# --- the end of a trip: a short countdown, then down
 	var B = L.beacons
