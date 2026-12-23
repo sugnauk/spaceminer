@@ -31,6 +31,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const GunFit := preload("res://src/ui/gun_fit.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 const LootReveal := preload("res://src/ui/loot_reveal.gd")
 const SlotGrid := preload("res://src/ui/slot_grid.gd")
 const Stage3D := preload("res://src/ui/stage3d.gd")
@@ -287,7 +288,7 @@ func _leads(ci: Control):
 
 ## How rare an item is, 0 to 3 (loadout.gd item keys), and its colour.
 func tier(k: String) -> int:
-	return clampi(CrateLoot.band_of(k), 0, 3)
+	return Rarity.of(k)
 
 func tier_col(k: String) -> Color:
 	return Color(g.personal.RARITY_COL[tier(k)])
