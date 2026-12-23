@@ -467,11 +467,13 @@ def bone(k="round"):
         s &= (AY < np.interp(Z, (28.5, 31.5), (2.6, 4.5))) & (X > np.interp(Z, (28.5, 31.5), (-2, -4.5)))
     elif k == "broad":                                  # a jaw like a shovel
         s |= rb(-3.4, 4.5, -4.9, 4.9, 28, 32, 1.0)
-    return s
+    # the jaw climbs from the chin to the ear and the skull stops above the
+    # nape, so a neck shows from the side and behind
+    return s & (Z > np.interp(X, (-4.5, -0.6, 2.6), (32.2, 31.4, 28)))
 
 
 BONE = {k: bone(k) for k in SHAPES}
-NECK = rb(-3, 2.5, -3, 3, 25, 31, 1)
+NECK = rb(-3.2, 1.8, -2.7, 2.7, 25, 33, 1.2) | rb(-3.8, 2.3, -3.6, 3.6, 25, 27.8, 0.8)       # wider where it meets the shoulders
 EARS = rb(-1, 1, -5.5, 5.5, 32, 34.5, 0.7)
 FLAT = BONE["round"] & (X > 4)                          # what can be painted
 
@@ -494,12 +496,12 @@ def paint_on(parts):
 
 
 def skin(k):
-    return layer([(NECK, SK), (BONE[k], SK)])
+    return layer([(NECK, SK), (NECK & (Z > 29.4), SH), (BONE[k], SK)])       # in the skull's shade higher up
 
 
 def neck(_k):
     """What shows below a closed helmet."""
-    return layer([(NECK | (BONE["slim"] & (Z < 30)), SK)])
+    return layer([(NECK & (Z < 31), SK)])
 
 
 def head(k):

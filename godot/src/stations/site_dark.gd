@@ -121,6 +121,8 @@ static func usable(s) -> bool:
 
 ## Move some of the site's own guards into the side tunnels to wait.
 static func _ambushes(s, r: RandomNumberGenerator):
+	if s.SiteRun.fx(s).has("map"):
+		return                  # you know where they would have waited (site_run.gd)
 	var pool: Array = []
 	for e in s.enemies:
 		var ri := int(e.room)

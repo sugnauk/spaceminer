@@ -175,7 +175,10 @@ func _ready():
 		# hunting (hunting.gd)
 		"beast_growl", "beast_roar", "beast_bite", "beast_hurt", "skin",
 		# the Vharr's soldiers and the animals (onfoot/brood.gd, planets/beasts.gd)
-		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "claw_swipe", "slam", "burrow", "wing"]
+		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "claw_swipe", "slam", "burrow", "wing",
+		# the giant beasts (planets/giants/)
+		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
+		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack"]
 	for n in names:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):

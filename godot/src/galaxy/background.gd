@@ -80,6 +80,7 @@ func set_planet(i: int):
 	md.base_lights = 0.0
 	md.atmo = 0.25
 	md.spin = 0.003
+	md.turning = 1.0
 	moon_hd.show_planet(md)
 	var mm: ShaderMaterial = moon_hd.material
 	mm.set_shader_parameter("lights", 0.0)
@@ -104,14 +105,17 @@ func set_planet(i: int):
 		for k in range(3):
 			galaxy_tex.append(SpaceSprites.galaxy(si * 10 + k, 128, Color(s.star)))
 
-## The backdrop giant: banded, with a great storm, tilted so its bands run
-## across the screen. A ringed gas giant if the world itself is not one,
-## otherwise a sickly toxic giant, so it never mirrors the planet underfoot.
+## The backdrop giant: banded, with a great storm, its bands running across
+## the screen.
 func bake_giant(si: int, p: Dictionary):
-	var kind := "toxic" if str(p.type) == "gas" else "gas"
-	var d: Dictionary = PlanetHD.describe({"seed": si * 31 + 7}, kind)
+	# a gas giant of another family than the world underfoot
+	var sd := si * 31 + 7
+	if str(p.type) == "gas" and (sd - int(p.seed)) % PlanetHD.GAS.size() == 0:
+		sd += 1
+	var d: Dictionary = PlanetHD.describe({"seed": sd}, "gas")
 	d.cloud_amt = 0.0
 	d.spin = 0.002
+	d.turning = 1.0
 	d.atmo = 0.8
 	d.base_lights = 0.0
 	giant_hd.show_planet(d)
@@ -119,7 +123,8 @@ func bake_giant(si: int, p: Dictionary):
 	m.set_shader_parameter("lights", 0.0)
 	m.set_shader_parameter("ring_in", 50.0)
 	m.set_shader_parameter("ring_out", 51.0)
-	m.set_shader_parameter("tilt", 1.25)
+	m.set_shader_parameter("tilt", 0.0)
+	m.set_shader_parameter("voxel_on", 0.0)   # far off: no blocks to see, and much cheaper to draw
 	m.set_shader_parameter("body", 0.9)
 	m.set_shader_parameter("fade", 0.82)   # a little nebula haze in front: reads as far away
 

@@ -22,6 +22,7 @@ func fresh():
 	seed(1234)
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
+	g.giants.rng.seed = 2626      # giant beasts: which one, and where
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
 	if g.get("tactics") != null:
@@ -72,8 +73,10 @@ const GROUPS := {
 	"diplomacy": "res://src/tests/tests_diplomacy.gd",
 	"suits": "res://src/tests/tests_suits.gd",
 	"beasts": "res://src/tests/tests_beasts.gd",
+	"giants": "res://src/tests/tests_giants.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
+	"runs": "res://src/tests/tests_runs.gd",
 	"guns": "res://src/tests/tests_guns.gd",
 	"raids": "res://src/tests/tests_raids.gd",
 	"planets": "res://src/tests/tests_planets.gd",
@@ -155,6 +158,10 @@ func run():
 		return
 	if "--loops" in OS.get_cmdline_user_args():
 		preload("res://src/tests/loop_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
+	if "--giant-bot" in OS.get_cmdline_user_args():
+		preload("res://src/tests/giant_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
 	if "--mission-bot" in OS.get_cmdline_user_args():
@@ -2672,7 +2679,7 @@ func test_autoplay():
 	var dt := 1.0 / 30.0
 	var t := 0.0
 	g.settings.assist = true
-	var eq_slot := "cargo"
+	var eq_slot := "tractor"    # the cheapest first part (1,500 CR)
 	var auto_check := -1.0
 	var earned_at_check := 0.0
 	# v0.77: what the run has gained in ore: sales, plus ore held by you,
@@ -2905,6 +2912,14 @@ func test_no_pixel_art():
 			if c.a > 0.95:
 				cols[c.to_rgba32() >> 12] = true
 	ok(soft > 40 and cols.size() > 60, "map planets are smooth and anti-aliased (%d soft edge pixels, %d shades)" % [soft, cols.size()])
+	var HD = preload("res://src/galaxy/planet_hd.gd")
+	var still := true
+	for t in HD.KINDS:
+		var d: Dictionary = HD.describe({"type": t, "seed": 77})
+		var b: Basis = d.pose
+		still = still and b.is_equal_approx(b.orthonormalized()) and is_equal_approx(b.determinant(), 1.0) and d.pal.size() >= 8
+		still = still and (t == "gas" or d.turning == 0.0)
+	ok(still, "every planet type has a pose and a palette, and only gas giants turn under you")
 	var VW = preload("res://src/art/voxel_world.gd")
 	var vw = VW.new(g)
 	g.vworld = vw

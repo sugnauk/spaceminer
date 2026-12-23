@@ -49,6 +49,7 @@ const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
+const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
 const SitePower := preload("res://src/stations/site_power.gd")
 const SiteDark := preload("res://src/stations/site_dark.gd")
@@ -228,6 +229,7 @@ var crew := {}                  # rescue target {p, following}
 var hostages: Array = []        # {p, following, face, walk, v, name}
 var vip := {}                   # escorted engineer {p, hp, max_hp, face, walk, v, moving, dead}
 var pod_p := Vector2.INF        # where the assassination target (or a running bounty) escapes
+var run := {}                   # a linked run's job or boss (site_run.gd)
 var twist := {}                 # missions play item 1: the contract's twist here (site_twist.gd)
 var offer := {}                 # a choice in the middle of the job (site_offer.gd)
 var power := {}                 # missions play item 2: a deserted station's power and air (site_power.gd)
@@ -345,7 +347,9 @@ func setup(game, o := {}):
 	DeadShip.setup(self)
 	SiteFinale.setup(self)
 	setup_loot()
+	SiteRun.setup(self)
 	SiteTwist.setup(self)
+	SiteRun.late(self)
 	SiteDark.setup(self)
 	SiteOffer.setup(self)
 	acts.preload_models()
@@ -932,6 +936,7 @@ func _process(dt: float):
 	DeadShip.step(self, dt)
 	SiteFinale.step(self, dt)
 	SiteOffer.step(self, dt)
+	SiteRun.step(self, dt)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1600,6 +1605,8 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 				e.state = "fight"
 			hurt_enemy(e, dmg * (1.0 - 0.6 * dd / r) * (1.0 if by_player else 0.5), p, true, by_player)
 	wild_blast(p, r, dmg)
+	if by_player:
+		SiteRun.blast(self, p, r)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
 		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6) * (1.0 - g.personal.perk("blast")), p, true)
@@ -1731,11 +1738,12 @@ func sees(e: Dictionary) -> bool:
 func target_of(e: Dictionary) -> Dictionary:
 	var best := {}
 	var bd := see_r()
-	if sees(e):
+	var turned := bool(e.get("turned", false))      # a husk who won't fight you (site_run.gd)
+	if not turned and sees(e):
 		best = {"p": player.p, "ally": null}
 		bd = e.p.distance_to(player.p)
 	for a in allies:
-		if a.down:
+		if a.down or turned:
 			continue
 		var d: float = e.p.distance_to(a.p)
 		if d < bd and los(e.p, a.p) and not smoked(e.p, a.p):
@@ -1799,7 +1807,11 @@ func step_enemy(e: Dictionary, dt: float):
 		return          # waiting in a side tunnel (site_dark.gd)
 	if SiteStealth.run(self, e, dt):
 		return          # running for an alarm panel (site_stealth.gd)
+	if SiteRun.sleeps(self, e):
+		return          # a boss you caught asleep (site_run.gd)
 	var tg := target_of(e)
+	if SiteRun.tame(self, e, tg, dt):
+		return          # a husk on your side now, with nobody to fight
 	var sp: float = float(e.get("speed", foe.speed))
 	var role := str(e.get("role", ""))
 	if e.state == "patrol":
@@ -2363,7 +2375,7 @@ func alive() -> int:
 	var n := 0
 	for e in enemies:
 		# (a station's sentry turrets are fittings, not crew: site_power.gd)
-		if not e.dead and not e.get("surrendered", false) and str(e.get("role", "")) != "turret":
+		if not e.dead and not e.get("surrendered", false) and str(e.get("role", "")) != "turret" and not e.get("turned", false):
 			n += 1
 	return n
 
@@ -3852,6 +3864,7 @@ func draw_room(v):
 		acts.person(v, vip, 0.0, vip.p.y + 0.1, false, Color(0, 0, 0.6 * float(vip.get("hurt", 0.0)), 1))
 		v.add_light(vip.p, 20.0, 40.0, Color(1.0, 0.8, 0.3), 0.5)
 	SiteTwist.draw(self, v)
+	SiteRun.draw(self, v)
 	SiteBeam.draw(self, v)
 	SitePower.draw(self, v)
 	SiteBreach.draw(self, v)
@@ -3938,6 +3951,9 @@ func draw_enemy(v, e: Dictionary):
 	if brood.draw(v, e, z, tn):
 		return
 	z += brood.rise_z(e)
+	if e.get("asleep", false):
+		SiteRun.draw_asleep(self, v, e, z, tn)
+		return
 	if e.has("outfit"):
 		g.bosses.draw(v, e, z)       # a named boss, in the armour they carry (bosses.gd)
 		return
@@ -4047,10 +4063,10 @@ func draw_fx():
 	if (player.aim or (player.get("stance", false) and stats().get("laser", false))) and not dead:
 		fx_node.draw_line(player.p + lift + aim * 14.0, player.p + lift + aim * (140.0 if not stats().get("laser", false) else 320.0), Color(1.0, 0.3, 0.2, 0.35), 1.0)
 	for e in enemies:
-		if not e.dead and not e.get("surrendered", false) and (e.boss or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
+		if not e.dead and not e.get("surrendered", false) and (e.boss or e.get("rival", false) and e.get("turned", false) or float(e.hp) < float(e.max_hp)) and visible_at(e.p, 20.0):
 			var top: Vector2 = e.p + Vector2(-10, -40.0 * vox.view_tan - 6.0)
 			fx_node.draw_rect(Rect2(top, Vector2(20, 2.5)), Color(0, 0, 0, 0.6))
-			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(1.0, 0.3, 0.2))
+			fx_node.draw_rect(Rect2(top, Vector2(20.0 * float(e.hp) / float(e.max_hp), 2.5)), Color(0.4, 0.9, 1.0) if e.get("rival", false) and e.get("turned", false) else Color(1.0, 0.3, 0.2))
 			g.bosses.name_tag(fx_node, e, top, t)
 
 ## Ship mode: a pulsing white ring round a captain
@@ -4144,6 +4160,7 @@ func feed_suit():
 	var obj: Array = [[objective_text(), Style.GOLD if objective.done else Color("#a7e2d6")]]
 	obj.append_array(SiteOffer.hud(self))
 	obj.append_array(SiteTwist.hud(self))
+	obj.append_array(SiteRun.hud(self))
 	obj.append_array(SiteBeam.hud(self))
 	obj.append_array(SitePower.hud(self))
 	obj.append_array(SiteStealth.hud(self))

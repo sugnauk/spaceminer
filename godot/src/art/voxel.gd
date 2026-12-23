@@ -7,6 +7,8 @@ extends Node2D
 const SHADER := preload("res://shaders/voxel.gdshader")
 const Wardrobe := preload("res://src/art/wardrobe.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
+const Layers := preload("res://src/art/layers.gd")
+const Limbs := preload("res://src/art/limbs.gd")
 const VOXEL := 1.5
 const DIR := "res://assets/voxel/"
 const MAX_LIGHTS := 12
@@ -106,6 +108,7 @@ func _init(game = null):
 		for i in range(mini(64, g.db.res_count)):
 			tints_img.set_pixel(i, 0, Color(g.db.res(i).color))
 	material.set_shader_parameter("cloths", Cloth.table())
+	material.set_shader_parameter("limbs", Limbs.table())
 	tints_tex = ImageTexture.create_from_image(tints_img)
 	material.set_shader_parameter("tints", tints_tex)
 
@@ -180,6 +183,20 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		if absf(tint.g - Wardrobe.WORN) > 0.01:
 			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
+	if group != null and pos.y >= gone_y:
+		group.append([name, s, queue.back()])
+
+## Models put between these two are one person in layers: each hides just what
+## is really behind it (art/layers.gd).
+var group = null
+func begin_group():
+	group = []
+
+func end_group():
+	var all = group
+	group = null
+	if all != null and view_tan > 0.0:
+		Layers.settle(all, view_tan, g == null)
 
 ## A piece of cloth (onfoot/cloth.gd) as it hangs right now: slot is its row
 ## in the cloth table, box the texels of its map it covers.
@@ -192,6 +209,32 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 		lift += rise.call(pos)
 	tint.g = CLOTH_G + (0.04 if absf(tint.g - Wardrobe.WORN) < 0.01 else 0.0)
 	queue.append([order, s.tex, pos - Vector2(0, lift * view_tan), angle, scale * float(s.get("fine", 1.0)), tint, float(s.depth), float(s.w), null, slot, box])
+
+## A model turned any way in space (art/limbs.gd): a joint of a giant beast.
+## at: where its pivot is (x, y on the ground, z above it, world units); way:
+## which way its own x, y and z axes point, as columns (mirrored is fine);
+## pivot: the point of the model that stands there, in its own voxels (before
+## "fine") from its middle and its foot. order: how near the camera it is,
+## near(at) when left out. ground: the height it is buried to.
+## upto: leave out the model past this x (what the next part laps over).
+const LIMB_G := 0.81
+func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF):
+	var s = sprite(name)
+	if s == null:
+		return
+	var f := float(s.get("fine", 1.0))
+	var u := VOXEL * scale * f
+	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f)
+	if row.is_empty():
+		return
+	var ts := Vector2(float(s.w), float(s.h))
+	var box: Rect2 = row[1]
+	box.position += ts * 0.5
+	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z - row[2] * u) * view_tan), 0.0, scale * f, Color(0, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+
+## Sort key for something off the ground: how near the camera it is.
+func near(at: Vector3) -> float:
+	return at.y + at.z / maxf(view_tan, 0.05)
 
 ## The shade a volume-atlas model throws on the flat deck it stands on: the
 ## model's own voxels against the sun, so a crane's shadow looks like the
@@ -246,6 +289,7 @@ func _flush():
 	if mirrored.is_valid():
 		mirrored.call(queue)
 	Cloth.commit()
+	Limbs.commit()
 	drawn = queue.size()
 	switches = 0
 	var last: Texture2D = null

@@ -343,6 +343,7 @@ func _pay():
 	run["down"] = false
 	run["tied"] = true
 	run["name"] = "Courier"
+	h.m.caught = not h.m.get("shot", false)
 	if not h.m.get("shot", false) and not spooked:
 		h.m.reward = h.g.pay.tidy(float(h.m.reward) * ALIVE)
 		h.finish("brought in unhurt")

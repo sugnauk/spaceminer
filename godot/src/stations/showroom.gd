@@ -490,7 +490,7 @@ static func _ship_shop(room, z: int, items: Array, at: Callable, browse: Callabl
 		var base := fitting(items[i])
 		var ft: Array = FITTINGS[base]
 		if str(ft[0]) != "":
-			room.add_prop(str(ft[0]), p, int(room.PAINT_SLOTS[i]) if base == "turntable" else slot, 0.0, ft[3], fz, p.y)
+			room.add_prop(str(ft[0]), p, int(room.PAINT_SLOTS[i]) if base == "turntable" else slot, 0.0, ft[3], fz, p.y - LOW.get(base, 0.0))
 		var d: Dictionary = room.add_display(p, items[i], z, base, float(ft[1]), 0.0, false, Vector2.ZERO if str(ft[0]) != "" else ft[3])
 		if base == "turntable":
 			# each scheme in its own colours
@@ -565,11 +565,13 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			var pl = room.g.get("personal")
 			var ts: int = pl.SLOT_TORSO if pl != null else 61
 			var hs: int = pl.SLOT_HELMET if pl != null else 60
+			v.begin_group()
 			if v.has_sprite("vx_chr_legs_%s_idle" % key):
 				v.put("vx_chr_legs_%s_idle" % key, p, PI * 0.5, 1.0, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.105)
 			Suits.put_torso(v, key, p, PI * 0.5, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.11)
 			Personal.put_arms(v, key, "idle", p, PI * 0.5, Color(ts / 255.0, 0, fl2, 1), l, p.y + 0.112)
 			v.put("vx_chr_helmet_" + key, p, PI * 0.5, 1.0, Color(hs / 255.0, 0, fl2, 1), l, p.y + 0.12)
+			v.end_group()
 		"bust":
 			# a head on the bust wearing the hair style or the helmet
 			var pl = room.g.personal
@@ -588,12 +590,14 @@ static func draw(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 			var low := key if str(d.item.kind) == "legs" else "slacks"
 			var ct := Color(float(d.get("cloth", pl2.SLOT_TORSO)) / 255.0, 0, fl2, 1)
 			var l2 := dz + MANNEQUIN_LIFT * V
+			v.begin_group()
 			v.put("vx_chr_body_idle", p, PI * 0.5, 1.0, tint, l2, p.y + 0.1)
 			v.put("vx_chr_legs_%s_idle" % low, p, PI * 0.5, 1.0, ct if top == "" else tint, l2, p.y + 0.105)
 			if top != "":
 				Suits.put_torso(v, top, p, PI * 0.5, ct, l2, p.y + 0.11)
 				pl2.put_arms(v, top, "idle", p, PI * 0.5, ct, l2, p.y + 0.112)
 			v.put("vx_chr_head_round", p, PI * 0.5, 1.0, Color(pl2.SLOT_SKIN / 255.0, 0, fl2, 1), l2, p.y + 0.12)
+			v.end_group()
 		"cabinet", "crate":
 			pass        # the cabinet and the crate are the display
 		"food", "deli":
@@ -648,6 +652,10 @@ static func _draw_fitted(room, v, d: Dictionary, inf: Dictionary, dz: float, fla
 	v.put(m, d.p, ang, sc, tint, dz + float(ft[1]) * V, d.p.y + (0.2 if base != "chair" else -1.0))
 
 # -------------------------------------------------- stage 5: city shops
+
+## Fittings low enough to step on, and how far back their edge is: drawn from
+## there, so they go under whoever stands on them.
+const LOW := {"pad": 21.0, "turntable": 21.0, "dais": 17.0, "berth": 20.0}
 
 ## Fittings of the outfitters' and food shops for a single stand: base ->
 ## [model behind the item, model drawn over it ("" for none), solid].
@@ -710,7 +718,7 @@ static func draw_stand(room, v, d: Dictionary, inf: Dictionary, dz: float, hl: b
 	var ft: Array = STAND_FITTINGS[base] if STAND_FITTINGS.has(base) else [FITTINGS[base][0], ""]
 	var tint := Color(float(d.get("slot", d.livery)) / 255.0, 0, 0, 1)
 	if str(ft[0]) != "":
-		v.put(str(ft[0]), d.p, 0.0, 1.0, tint, dz, d.p.y)
+		v.put(str(ft[0]), d.p, 0.0, 1.0, tint, dz, d.p.y - LOW.get(base, 0.0))
 	draw(room, v, d, inf, dz, hl)
 	if str(ft[1]) != "":
 		v.put(str(ft[1]), d.p, 0.0, 1.0, tint, dz, d.p.y + 0.4)

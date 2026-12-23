@@ -114,7 +114,7 @@ func targets() -> Array:
 			out.append({"key": str(pt.mother), "name": g.exchange.port_label(pt), "p": pt.entry, "gap": 0.0, "kind": "exchange"})
 	var hub: String = g.base.hub_kind(wi) if g.get("base") != null else "station"
 	if hub != "none":
-		out.append({"key": "home", "name": "Your base" if hub == "hub" else "Station", "p": Vector2.ZERO, "gap": 450.0, "kind": "home"})
+		out.append({"key": "home", "name": "Your base" if hub == "hub" else "Station", "p": Vector2.ZERO, "gap": maxf(450.0, g.base_hull.reach() + 200.0) if g.base_hull.on(wi) else 450.0, "kind": "home"})
 	if g.get("gates") != null:
 		for gt in g.gates.here_list():
 			out.append({"key": "gate_" + str(gt.id), "name": str(gt.name), "p": gt.p, "gap": 600.0, "kind": "gate"})

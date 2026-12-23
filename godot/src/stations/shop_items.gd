@@ -914,7 +914,7 @@ func info(item: Dictionary) -> Dictionary:
 		"fabricator":
 			d.name = "Fabricator bench"
 			var crf = g.get("crafting")
-			d.desc = "Craft ship mods, unique weapons and munitions from your blueprints, and buy basic blueprints."
+			d.desc = "Build ship mods, ship parts, missiles and hunter's gear from your blueprints, and buy basic blueprints."
 			if crf != null:
 				d.desc += " You own %d of %d blueprints." % [crf.owned_count(), crf.bps().size()]
 			d.verb = "Use"

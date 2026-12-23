@@ -677,7 +677,7 @@ func target(o: Dictionary) -> Dictionary:
 		"salvage":
 			if o.has("sweep"):
 				return {"planet": wi, "p": g.junk.job_next(o), "label": "DEBRIS: %d LEFT" % g.junk.job_left(o).size()}
-			return {"planet": wi, "p": o.site, "label": "SALVAGE"}
+			return {"planet": wi, "p": o.site, "label": str(o.get("label", "SALVAGE"))}
 		"prospect":
 			return {"planet": wi, "p": o.site, "label": "PROSPECT"}
 		"jumpers", "bounty":
@@ -812,7 +812,7 @@ func spawn_jumper(o: Dictionary):
 	var wi := int(o.planet)
 	var site: Vector2 = o.site
 	# conflict contracts (conflict_jobs.gd) fight their foe, who is out for you
-	var cj: bool = (o.has("ckey") or o.has("story")) and g.get("cjobs") != null
+	var cj: bool = sided(o) and g.get("cjobs") != null
 	var fac: String = g.cjobs.ship_fac(o, "vharr") if cj else "vharr"
 	var s: Dictionary = g.combat.toughen(g.combat.spawn(wi, fac, str(o.cls), site), int(o.get("tier", 0)), false)
 	s.home = site
@@ -847,6 +847,10 @@ func spawn_jumper(o: Dictionary):
 		else:
 			g.notify("%s's claim-jumpers are camped on the outer rim. Hunt them down." % str(o.target), Color("#ff8a5c"))
 
+## Work that names who you are up against: conflicts, stories and runs.
+func sided(o: Dictionary) -> bool:
+	return o.has("ckey") or o.has("story") or o.has("run")
+
 ## A renegade's ship says so (story.renegade): it isn't its old faction's.
 func _band(o: Dictionary, s: Dictionary) -> Dictionary:
 	var nm: String = g.story.renegade(o) if o.has("story") and g.get("story") != null else ""
@@ -861,7 +865,7 @@ func job_crew(o: Dictionary) -> String:
 ## One raider of a combat job: a pirate, or a Clan ship when the job is
 ## against the Clans themselves.
 func _raider(o: Dictionary, wi: int, k: String, p: Vector2) -> Dictionary:
-	if (o.has("ckey") or o.has("story")) and str(o.get("foe", "")) == "rust":
+	if sided(o) and str(o.get("foe", "")) == "rust":
 		return _band(o, g.combat.spawn(wi, "rust", k, p))
 	return g.combat.spawn_pirate(wi, k, p)
 
@@ -938,6 +942,8 @@ func fail(o: Dictionary, why: String):
 		g.brief.on_fail(o, why)
 	g.audio.score.job(false)
 	g.notify("Mission failed for %s: %s" % [g.economy.poster_name(o), why], Color("#ff6b4a"))
+	if o.has("run"):
+		g.runs.on_space(o, false)
 
 ## Every frame on the current planet, with the player's position.
 func step(wi: int, pos: Vector2, dt: float):
@@ -1037,8 +1043,8 @@ const GRUDGE_AT := -15.0
 const ORG_HELP_AT := [100.0, 300.0]
 const ORG_GRUDGE_AT := -100.0
 const HELP_CLS := {"concord": "vx_concord_fighter", "rust": "vx_rust_fighter", "vharr": "vx_vharr_fighter",
-	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "lantern": "vx_pirate_gaff", "marr": "vx_hunter_headsman"}
-const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "lantern": "The pirates of Gallows Rock", "marr": "Ysolde Marr"}
+	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "lantern": "vx_pirate_gaff", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel"}
+const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "lantern": "The pirates of Gallows Rock", "marr": "Ysolde Marr", "frontier": "The Gulf Pact"}
 const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply"]
 const HELP_MAX := 3
 ## Who rides along on these whatever your standing.
@@ -1060,6 +1066,7 @@ func helpers(o: Dictionary) -> Array:
 	_send(out, str(o.get("help", "")), 1)
 	if g.get("story") != null:
 		_send(out, g.story.ally_for(o), 1)
+	_send(out, g.runs.ally_for(o), 1)
 	for a in g.war.helpers(o):
 		_send(out, str(a), 1)
 	if int(o.get("tier", 0)) > 0:
@@ -1181,7 +1188,7 @@ func spawn_convoy_wave(o: Dictionary, ships: Array):
 	var tier := int(o.get("tier", 0))
 	# pirates, unless a conflict or story says whose raiders they are
 	var fac := "rust"
-	if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null and g.cjobs.ship_fac(o, "rust") in ["rust", "vharr"]:
+	if sided(o) and g.get("cjobs") != null and g.cjobs.ship_fac(o, "rust") in ["rust", "vharr"]:
 		fac = g.cjobs.ship_fac(o, "rust")
 	for k in range(2 + tier + grudge(o)):
 		var cls: String = ["fighter", "gunship", "corvette", "fighter"][k % 4]
@@ -1245,7 +1252,7 @@ func spawn_cordon(o: Dictionary):
 	for k in range(n):
 		var a := face + (float(k) / float(n) - 0.5) * PI * 1.6
 		var p: Vector2 = o.site + Vector2.from_angle(a) * CORDON_R
-		var x: Dictionary = g.combat.spawn(wi, g.cjobs.ship_fac(o, "rust") if (o.has("ckey") or o.has("story")) and g.get("cjobs") != null else ("rust" if str(o.foe) == "pirates" else str(o.foe)), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
+		var x: Dictionary = g.combat.spawn(wi, g.cjobs.ship_fac(o, "rust") if sided(o) and g.get("cjobs") != null else ("rust" if str(o.foe) == "pirates" else str(o.foe)), CORDON_CLS[tier][k % 3], p)   # a run, not a fight: the cordon is not toughened
 		_band(o, x)
 		if str(o.foe) == g.conflicts.PIRATES:
 			x.crew = "pirate"

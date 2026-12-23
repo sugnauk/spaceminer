@@ -16,7 +16,7 @@ const ROWS := {
 	"COMMAND": [["ops", "Missions", "Contracts you can take now"], ["map", "Galaxy map", "Plan where to go next"],
 		["planner", "Base planner", "Add rooms, change the theme"], ["hire", "Hire hall", "Crew, haulers and drones"]],
 	"YOUR SHIPS": [["workshop", "Ship editor", "Parts, guns, mods and repairs"], ["hterm", "Hangar terminal", "Pick the ship you fly"],
-		["paint", "Paint bay", "Repaint your ship"], ["craft", "Crafting bench", "Ship mods, weapons and munitions"]],
+		["paint", "Paint bay", "Repaint your ship"], ["craft", "Crafting bench", "Ship mods, parts and missiles"]],
 	"YOU": [["armoury", "Armoury", "Guns and suits you keep here"], ["suitbench", "Armour bench", "Raise armour to Mk III"],
 		["mirror", "Wardrobe", "Change how you look"], ["galley", "Kitchen", "Cook a meal"], ["hydro", "Garden", "Pick food packs"],
 		["bunk", "Bed", "Sleep to heal; you wake here"], ["range", "Firing range", "Your scores"], ["tank", "Fish tank", "Feed, stock and restyle it"]],

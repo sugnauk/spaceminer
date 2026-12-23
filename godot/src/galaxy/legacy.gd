@@ -71,7 +71,7 @@ const THE := {"concord": "the Concord", "rust": "the Clans", "vharr": "the Vharr
 
 ## What a job off the board is remembered as, and how big each deed is.
 const JOB_DEED := {"jumpers": "bounty", "combat": "bounty", "convoy": "convoy", "blockade": "blockade"}
-const WEIGHT := {"choice": 1.5, "battle": 3.0, "stand": 2.0, "flagship": 4.0, "titan": 5.0, "mothership": 6.0, "story": 4.0, "outlaw": 2.0, "bounty": 1.2, "convoy": 1.2,
+const WEIGHT := {"choice": 1.5, "battle": 3.0, "stand": 2.0, "flagship": 4.0, "titan": 5.0, "mothership": 6.0, "story": 4.0, "outlaw": 2.0, "giant": 4.0, "bounty": 1.2, "convoy": 1.2,
 	"blockade": 1.3, "rescue": 1.3, "work": 0.8, "sat_theft": 1.5, "murder": 2.0, "police_kill": 2.5, "piracy": 1.6}
 const CRIMES := ["sat_theft", "murder", "police_kill", "piracy"]
 
@@ -121,6 +121,9 @@ const TALK := {
 	"outlaw": {
 		"any": [["{a} is off the wanted list.", "That's who did it. Over there."],
 			["So much for {a}.", "My cousin had money on them lasting the year."]]},
+	"giant": {
+		"any": [["{a} is dead. The whole beast! One hunter.", "That hunter, as it happens."],
+			["They say {a} was longer than a freighter.", "Ask the one who killed it. Right there."]]},
 	"work": {
 		"pro": [["That freelancer's done {n} jobs for {f} now.", "And turned up for every one?"]],
 		"con": [["Runs errands for {f}, that one. {n} jobs.", "Credits are credits."]]},
@@ -486,6 +489,10 @@ func on_story(flag: String, si: int):
 
 func on_outlaw(name: String, wi: int):
 	deed("outlaw", g.db.system_of(wi), "", "", 1, name)
+
+## giants.gd: you killed one of the giant beasts.
+func on_giant(name: String, wi: int):
+	deed("giant", g.db.system_of(wi), "", "", 1, name)
 
 func _on_contract(i: Dictionary):
 	if str(i.get("kind", "")) == "rescue" and str(i.get("state", "")) == "done":

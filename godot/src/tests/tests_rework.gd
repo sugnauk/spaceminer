@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_fish_tank, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -4847,6 +4847,14 @@ func test_home_base():
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}], "theme": "plaid", "guns": "oops"}}
 	hm.ensure(bad)
 	ok(bad.home.cells.size() == hm.HUB_STARTER.size() and str(bad.home.theme) == "atelier" and bad.home.guns is Array, "a damaged base section is repaired")
+	# v0.278 a hub from before the common room gets one, and decor moves out of the new doorway
+	var v3: Dictionary = hm.default_home()
+	v3.v = 3
+	v3.cells = v3.cells.filter(func(c): return str(c.key) != "common")
+	var qid: int = int(v3.cells.filter(func(c): return str(c.key) == "quarters")[0].id)
+	v3.decor = [{"room": qid, "x": 0, "y": 4, "key": "vx_int_plant"}]
+	hm.ensure({"home": v3})
+	ok(v3.cells.filter(func(c): return str(c.key) == "common").size() == 1 and v3.cells.size() == hm.HUB_STARTER.size() and hm.HUB_QUARTERS_DECOR.has(Vector2i(v3.decor[0].x, v3.decor[0].y)), "an older hub base gains the common room")
 	# v0.175 an old grid base becomes a hub: rooms join their wings, the rest is refunded
 	var grid := {"home": {"cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "hangar_m", "x": 1, "y": 0},
 		{"id": 3, "key": "storage", "x": -1, "y": 0}, {"id": 4, "key": "corridor", "x": 0, "y": 1}, {"id": 5, "key": "hydro", "x": 0, "y": 2},
@@ -5106,7 +5114,7 @@ func test_base_workshop():
 	# a base from before keeps paint and mods: its bay comes free
 	var old := {"home": {"v": 2, "layout": "hub", "cells": [{"id": 1, "key": "core", "x": 0, "y": 0}, {"id": 2, "key": "workshop", "wing": "east", "x": 1, "y": 0}], "next_id": 3, "theme": "atelier"}}
 	hm.ensure(old)
-	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 3, "an older base gets its paint bay free")
+	ok(old.home.cells.any(func(c): return str(c.key) == "paint") and int(old.home.v) == 4, "an older base gets its paint bay free")
 	var bad := {"home": {"cells": [{"id": 1, "key": "nonsense", "x": 0, "y": 0}]}}
 	hm.ensure(bad)
 	ok(not bad.home.cells.any(func(c): return str(c.key) == "paint"), "a repaired base doesn't")
@@ -5520,6 +5528,66 @@ func test_cargo_sales():
 	cb.st().sta.erase(here)
 	g.travel(0)
 
+## The base from space is built from the rooms inside it: same squares, it
+## grows as you buy, a landing door over your own ship, buildings in the yard.
+func test_base_outside():
+	var hm = g.home
+	var bh = g.base_hull
+	g.travel(g.base.base_wi())
+	g.S.credits = 1.0e7
+	var w: Dictionary = g.S.worlds[g.base.base_wi()]
+	var pl: Dictionary = bh.plan()
+	var start: int = pl.sq.size()
+	ok(pl.rooms.size() == hm.cells().size() and start == hm.occupancy().size(), "a roof for every room, square for square (%d)" % start)
+	ok(start <= 16 and pl.box.size.x < 800.0 and pl.box.size.y < 500.0, "a new base is small (%s)" % pl.box.size)
+	hm.buy("range")
+	hm.buy("storage")
+	ok(bh.plan().sq.size() == start + 3, "buying rooms makes it bigger")
+	var keep: Array = (g.S.hull_owned as Array).duplicate()
+	var flown := int(g.S.hull_id)
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).cls) in ["L", "XL"] and g.S.hull_owned.size() < 4:
+			g.S.hull_owned.append(i)
+	for hi in g.S.hull_owned.duplicate():
+		g.S.hull_id = hi
+		var pt: Dictionary = g.exchange.ports(g.base.base_wi()).back()
+		var bay: Dictionary = hm.cell(hm.bay_of(hi))
+		var s: Vector2i = hm.cell_size(bay)
+		var r := Rect2((Vector2(int(bay.x), int(bay.y)) - Vector2(0.5, 0.5)) * bh.CELL, Vector2(s) * bh.CELL)
+		ok(str(pt.kind) == "base" and r.has_point(pt.door) and float(pt.r) < r.size.x, "you land through the roof of your own bay (%s)" % str(bay.key))
+		ok((pt.door as Vector2).length() > bh.CORE_R + g.ship.SHIP_R, "...clear of the solid tower")
+	g.S.hull_id = flown
+	# the works yard: buildings and the crusher join the body, clear of the rooms
+	var had: Array = w.structures
+	w.structures = []
+	for k in ["power", "factory", "lab", "shipyard", "depot"]:
+		var d: Dictionary = g.db.struct_by_key[k]
+		w.structures.append({"key": k, "p": g.industry.place(w, d, g.base.base_wi()), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+	var placed: Array = w.structures.map(func(b): return b.p)
+	pl = bh.plan()
+	ok(placed == w.structures.map(func(b): return b.p), "new buildings go straight to their plots")
+	w.structures[0].p = Vector2(300, 0)
+	pl = bh.plan()
+	ok(w.structures[0].p == placed[0], "a building an older save left on the old ring moves to the yard")
+	for b in w.structures:
+		if b.key != "depot":
+			ok(bh.ground(b.p) == 0.0, "the %s stands on the yard, not on a room" % b.key)
+	ok(bh.ground(g.industry.crusher_pos(Vector2.ZERO)) == 0.0, "so does the crusher")
+	ok(bh.ground(Vector2(3000, 0)) < 0.0 and bh.ground(Vector2(0, -60)) > 0.0, "it knows what is under your ship")
+	# one body: every half square can be reached from the hub
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		for d in bh.DIRS:
+			if pl.on.has(c + d) and not seen.has(c + d):
+				seen[c + d] = true
+				todo.append(c + d)
+	ok(seen.size() == pl.on.size(), "one solid body, no loose parts")
+	w.structures = had
+	g.S.hull_owned = keep
+	hm.sync_bays()
+
 ## #71, v0.175: buying and selling rooms in a hub base's wings, themes.
 func test_base_custom():
 	var hm = g.home
@@ -5532,11 +5600,12 @@ func test_base_custom():
 	var c: Dictionary = hm.cell(rg)
 	var arm: Dictionary = hm.cells_of("armoury")[0]
 	ok(rg > 0 and float(g.S.credits) == cr - float(hm.HUB_PRICE.range), "the firing range costs %d" % int(hm.HUB_PRICE.range))
-	ok(str(c.wing) == "west" and int(c.y) == 0 and int(c.x) + hm.size_of("range").x == int(arm.x), "it joins the far west end of the armoury wing")
-	ok(hm.links().any(func(l): return (int(l.a) == rg or int(l.b) == rg)), "and opens into the armoury")
+	var com: Dictionary = hm.cells_of("common")[0]
+	ok(str(c.wing) == "west" and int(c.x) == int(com.x) and int(c.y) == int(com.y) + 1, "it goes below the common room")
+	ok(hm.links().filter(func(l): return (int(l.a) == rg or int(l.b) == rg)).map(func(l): return int(l.a)) == [int(com.id)], "and opens into it through one door")
 	var st1: int = hm.buy("storage")
 	var st2: int = hm.buy("storage")
-	ok(hm.cell(st2).x > hm.cell(st1).x and hm.cell(st1).x > hm.cells_of("workshop")[0].x, "racks line up east of the workshop")
+	ok(hm.cell(st2).x > hm.cell(st1).x and int(hm.cell(st1).y) == 1 and hm.links().any(func(l): return int(l.b) == st1 and str(hm.cell(int(l.a)).key) == "workshop"), "racks line up below the workshop, with a way down to them")
 	hm.buy("storage")
 	ok(hm.buy_lock("storage").contains("3"), "the workshop wing holds three racks")
 	ok(hm.item_cap() == hm.HUB_RACKS + 3 * hm.ITEMS_PER_STORAGE, "each rack adds storage")
@@ -5557,7 +5626,9 @@ func test_base_custom():
 	ok(hm.cell(hm.bay_of(forge)).key == "hangar_l" and hm.cell(hm.bay_of(nomad)).key == "hangar_m", "each bay is sized to its ship")
 	var lo: int = int(row[0].x)
 	var hi_x: int = int(row[row.size() - 1].x) + hm.cell_size(row[row.size() - 1]).x
-	ok(lo <= 0 and hi_x >= 1 and absi((-lo) - (hi_x - 1)) <= 1, "the row is centred on the hub")
+	var over: Dictionary = row.filter(func(cc): return int(cc.x) == 0)[0]
+	var hold: Dictionary = hm.cells_of("cargo")[0]
+	ok(lo == -3 and hi_x == 5 and int(over.y) + hm.cell_size(over).y == 0 and int(hold.x) == -2, "the row stays balanced round the hub's bay and the cargo bay")
 	ok(hm.gallery() == [int(g.S.hull_id), nomad, forge], "in the order you got them")
 	ok(hm.move_ship(forge, -1) and hm.gallery() == [int(g.S.hull_id), forge, nomad], "the terminal moves a ship along the row")
 	ok(int(hm.cell(hm.bay_of(forge)).x) < int(hm.cell(hm.bay_of(nomad)).x), "and its bay moves with it")
@@ -5568,17 +5639,24 @@ func test_base_custom():
 	ok(hm.take_new().has(forge) and hm.take_new().is_empty(), "new ships queue their bay's build once")
 	ok(hm.bay_fee(nomad) == 0.0 and hm.bay_fee(keys.find("dreadminer")) == hm.BAY_FEE.L, "you pay for a bay only when you buy a ship")
 	g.S.hull_owned = was_owned
-	# no doors between wings: only along a wing and into the hub
+	# no doors between wings: only along a wing, into the hub and out to the range
 	var wing := {}
 	for cc in hm.cells():
 		wing[int(cc.id)] = str(cc.get("wing", "hub"))
-	ok(hm.links().all(func(l): return wing[int(l.a)] == wing[int(l.b)] or wing[int(l.a)] == "hub" or wing[int(l.b)] == "hub"), "wings meet only at the hub")
+	ok(hm.links().all(func(l): return wing[int(l.a)] == wing[int(l.b)] or wing[int(l.a)] == "hub" or wing[int(l.b)] == "hub" or int(l.b) == rg), "wings meet only at the hub")
+	ok(hm.remove_lock(int(com.id)) != "", "the common room stays")
+	# one solid block: every room touches the rest, none stand on each other
+	var occ: Dictionary = hm.occupancy()
+	var area := 0
+	for cc in hm.cells():
+		area += hm.cell_size(cc).x * hm.cell_size(cc).y
+	ok(occ.size() == area, "no two rooms share a square")
 	# selling
 	ok(hm.remove_lock(hm.cells_of("core")[0].id) != "", "the hub can't be sold")
 	ok(hm.remove_lock(int(arm.id)) != "", "nor a wing's first room")
 	cr = float(g.S.credits)
 	ok(hm.remove(gy) and is_equal_approx(float(g.S.credits), cr + hm.cost_of("hydro") * hm.SELL_BACK), "selling refunds half")
-	ok(hm.remove(st1) and hm.cell(st2).x == hm.cells_of("workshop")[0].x + hm.size_of("workshop").x, "the wing closes up behind a sold room")
+	ok(hm.remove(st1) and int(hm.cell(st2).x) == 2, "the wing closes up behind a sold room")
 	# themes
 	cr = float(g.S.credits)
 	ok(hm.set_theme("ember") and str(hm.st().theme) == "ember" and float(g.S.credits) == cr - hm.THEME_PRICE, "repainting the base costs %d" % int(hm.THEME_PRICE))
@@ -6789,7 +6867,8 @@ func test_crafting_v26():
 		parts1 += int(g.S.stock[i])
 	ok(parts1 > parts0, "hulks and wrecks give parts for the bench")
 	# selling: basic blueprints only, at station fabricators
-	cr.st().bps.erase("mod_rate_1")
+	for n in [1, 2, 3]:
+		cr.st().bps.erase("mod_rate_%d" % n)
 	g.S.credits = 1000000.0
 	ok(cr.buy_lock("mod_rate_1", "workshop") != "", "blueprints are sold at station fabricators only")
 	ok(cr.buy("mod_rate_1", "station") and cr.has("mod_rate_1") and float(g.S.credits) < 1000000.0, "buy a basic blueprint at a fabricator")
@@ -6803,8 +6882,24 @@ func test_crafting_v26():
 	g.S.mods = {}
 	g.ship.compute()
 	var top0 := float(g.ship.st.top)
+	# the bench starts at Mk I, and a Mk II goes onto the Mk I that is fitted
+	cr.st().bench = 1
+	for n in [1, 2, 3]:
+		cr.st().bps.erase("mod_speed_%d" % n)
 	cr.unlock("mod_speed_2")
+	ok(cr.has("mod_speed_1") and not cr.has("mod_speed_3"), "a Mk II blueprint teaches the Mk I it is built on")
+	craft_fill(cr, cr.bp("mod_speed_1"))
+	ok(cr.craft("mod_speed_1", "ship"), "a ship's bench makes a Mk I")
+	cr.step(1000.0)
 	var b2: Dictionary = cr.bp("mod_speed_2")
+	craft_fill(cr, b2)
+	ok(cr.mk_cap("ship") == 1 and cr.mk_cap("station") == 2 and cr.lock("mod_speed_2", "ship") != "" and cr.lock("mod_speed_2", "station") == "" and cr.lock("mod_speed_2", "workshop").contains("arm"), "a ship's bench stops at Mk I, a fabricator at Mk II, your bench needs a second arm")
+	var arm: Dictionary = cr.bench_next()
+	for r in arm.mats:
+		g.S.stock[int(r)] = int(arm.mats[r])
+	g.S.credits = float(arm.cost)
+	ok(cr.bench_upgrade() and cr.bench_level() == 2 and float(g.S.credits) == 0.0 and int(g.S.stock[int(arm.mats.keys()[0])]) == 0, "a second arm costs credits and materials")
+	ok(not cr.bench_upgrade(), "no third arm without paying for it")
 	craft_fill(cr, b2)
 	ok(cr.lock("mod_speed_2", "galley") != "", "mods aren't made at a galley")
 	ok(cr.craft("mod_speed_2", "workshop"), "craft a speed mod at the workshop")
@@ -6812,36 +6907,52 @@ func test_crafting_v26():
 	for r in cr.mats_for(b2):
 		used = used and int(g.S.stock[int(r)]) == 0
 	ok(used, "crafting uses the materials")
-	ok(cr.mod_mk(hid, "speed") == 0 and not cr.current_job().is_empty(), "it takes bench time")
+	ok(cr.mod_mk(hid, "speed") == 1 and not cr.current_job().is_empty(), "it takes bench time")
 	cr.step(cr.craft_time(b2) + 0.5)
 	ok(cr.mod_mk(hid, "speed") == 2 and cr.current_job().is_empty(), "the mod is fitted when the job is done")
-	ok(absf(float(g.ship.st.top) / top0 - 1.04) < 0.001, "Mk II adds 4%% top speed (%.3f)" % (float(g.ship.st.top) / top0))
+	ok(absf(float(g.ship.st.top) / top0 - 1.08) < 0.001, "Mk II adds 8%% top speed (%.3f)" % (float(g.ship.st.top) / top0))
 	ok(cr.lock("mod_speed_1", "workshop").contains("already"), "a lower grade can't replace a better one")
 	cr.unlock("mod_speed_3")
 	craft_fill(cr, cr.bp("mod_speed_3"))
-	ok(cr.craft("mod_speed_3", "station"), "upgrade to Mk III at a station fabricator")
+	ok(not cr.craft("mod_speed_3", "station") and not cr.craft("mod_speed_3", "workshop"), "Mk III needs a bench with three arms")
+	cr.st().bench = 3
+	ok(cr.craft("mod_speed_3", "workshop"), "build it up to Mk III at home")
 	cr.step(1000.0)
-	ok(absf(Refit.mult(g.S, hid, "speed") - 1.05) < 0.0001, "Mk III is the best: +5%")
+	ok(absf(Refit.mult(g.S, hid, "speed") - 1.12) < 0.0001, "Mk III is the best: +12%")
 	g.S.mods = {str(hid): ["thrusters"]}
-	ok(absf(Refit.mult(g.S, hid, "speed") - 1.05) < 0.0001, "a bought refit mod and a crafted one don't stack")
+	ok(absf(Refit.mult(g.S, hid, "speed") - 1.12) < 0.0001, "a bought refit mod and a crafted one don't stack")
 	g.S.mods = {}
+	# the finish: a metal of your choice, and a second one for the metal alone
+	ok(cr.mod_fin(hid, "speed") == "titanium" and absf(Refit.mult(g.S, hid, "hull") - 1.04) < 0.0001, "titanium adds 4% hull to a Mk III")
+	ok(cr.lock("mod_speed_3", "workshop").contains("already"), "the same finish twice does nothing")
+	cr.pick_fin("cobalt")
+	var fm: Dictionary = cr.mats_for(cr.bp("mod_speed_3"))
+	ok(fm.size() == 1 and fm.has(cr.res_index("Cobalt")), "a new finish takes only its metal")
+	craft_fill(cr, cr.bp("mod_speed_3"))
+	ok(cr.craft("mod_speed_3", "workshop") and cr.remove_lock(hid, "speed") != "", "a mod on the bench can't be taken apart")
+	cr.step(1000.0)
+	ok(Refit.mult(g.S, hid, "hull") == 1.0 and absf(Refit.mult(g.S, hid, "turn") - 1.04) < 0.0001 and absf(Refit.mult(g.S, hid, "speed") - 1.12) < 0.0001, "cobalt swaps the hull for agility")
+	cr.pick_fin("titanium")
 	# slots: class S has two
 	craft_fill(cr, cr.bp("mod_mining_1"))
 	ok(cr.craft("mod_mining_1", "workshop"), "a second mod on another stat")
 	cr.step(1000.0)
 	craft_fill(cr, cr.bp("mod_rate_1"))
 	ok(cr.slots(hid) == 2 and cr.lock("mod_rate_1", "workshop").contains("slots"), "slots are limited: no third mod on a small hull")
-	ok(cr.remove_mod(hid, "mining") and cr.lock("mod_rate_1", "workshop") == "", "scrapping a mod frees its slot")
+	var steel0 := int(g.S.stock[cr.res_index("Steel")])
+	ok(cr.remove_mod(hid, "mining") and cr.lock("mod_rate_1", "workshop") == "", "taking a mod apart frees its slot")
+	ok(int(g.S.stock[cr.res_index("Steel")]) == steel0 + 2, "and gives back half of what it took")
 	var dps0: float = g.ship.gun_dps(g.ship.guns(), "fighter")
 	var cap0 := int(g.ship.st.cap)
 	ok(cr.craft("mod_rate_1", "workshop"), "craft a fire-control tune")
 	cr.step(1000.0)
-	ok(absf(g.ship.gun_dps(g.ship.guns(), "fighter") / maxf(0.001, dps0) - 1.03) < 0.001, "Mk I fire rate: +3% gun output")
+	ok(absf(g.ship.gun_dps(g.ship.guns(), "fighter") / maxf(0.001, dps0) - 1.05) < 0.001, "Mk I fire rate: +5% gun output")
 	ok(int(g.ship.st.cap) == cap0, "a stat you didn't mod stays put")
 	var capped := true
 	for stat in ["rate", "speed", "turn", "regen", "cargo", "mining", "hull", "guns"]:
-		capped = capped and Refit.mult(g.S, hid, stat) <= 1.0501
-	ok(capped, "no stat goes past +5% from mods")
+		capped = capped and Refit.mult(g.S, hid, stat) <= 1.1601
+	ok(capped, "no stat goes past +12% from a mod and what finishes add")
+	ok(["speed", "cargo", "guns", "rate", "mining"].all(func(s): return Refit.finish_k(g.S, hid, s) == 0.0), "finishes only touch hull, agility and shields: the rest multiplies with ship upgrades")
 	var big := -1
 	for i in range(g.db.data.HULLS.size()):
 		if str(g.db.hull(i).get("cls", "")) == "L":
@@ -6857,16 +6968,40 @@ func test_crafting_v26():
 	var n_checks := 0
 	for b in cr.bps():
 		for c in by_cls:
-			var sp: float = cr.shop_price(b, int(by_cls[c]))
+			var sp: float = cr.shop_price(b)
 			if sp <= 0.0:
 				continue
 			n_checks += 1
 			var r: float = cr.cost_ratio(b, int(by_cls[c]))
 			if r < 0.6 or r > 0.9:
 				bad.append("%s %s %.2f" % [str(b.key), c, r])
-	ok(n_checks >= 100 and bad.is_empty(), "making costs 60-90%% of buying (%d checks) %s" % [n_checks, str(bad)])
-	ok(absf(cr.shop_price(cr.bp("mod_speed_2"), hid) - g.purchases.refit.mod_price(hid)) < 0.01 and cr.shop_price(cr.bp("mun_missile")) == 2.0 * g.pilot.MISSILE_PRICE, "shop equivalents are the refit mod and missile prices")
+	ok(n_checks >= 50 and bad.is_empty(), "making costs 60-90%% of buying (%d checks) %s" % [n_checks, str(bad)])
+	ok(cr.shop_price(cr.bp("mod_speed_2")) == 0.0 and cr.shop_price(cr.bp("mun_missile")) == 2.0 * g.pilot.MISSILE_PRICE, "nobody sells mods; missiles compare with the shop's price")
 	ok(cr.of_kind("weapon").all(func(b): return cr.shop_price(b) == 0.0 and g.personal.WEAPONS[str(b.gun)].get("rare", false)), "unique weapons are craft-only")
+	# an older save: mods without a finish keep their grade, and the bench theirs
+	var olds := {"credits": 1.0, "worlds": g.S.worlds, "crafting": {"bps": {}, "fitted": {"0": {"speed": 3}}, "queue": []}}
+	g.stores.migrate(olds, 9)
+	ok(int(olds.crafting.bench) == 3 and int(olds.crafting.fitted["0"].speed) == 3, "an older save with a Mk III keeps a bench that makes them")
+	# ---- taking gear apart
+	g.gear.rack().clear()
+	g.gear.rack().append_array([{"key": "rifle", "r": 2}, {"key": "arc9", "r": 0}])
+	g.personal.grant("legs", "marine")
+	g.personal.grant("helmet", "ram")
+	var ids: Array = cr.apart.items("ship").map(func(q): return str(q.id))
+	ok(ids.has("gun:ship:0") and not ids.has("gun:ship:1") and ids.has("suit:legs:marine"), "spare guns and armour can go in, a boss's gun can't")
+	var worth_bad := []
+	for q in cr.apart.items("ship"):
+		var v := 0.0
+		for r in q.back:
+			v += float(g.db.res(int(r)).value) * int(q.back[r])
+		if not q.suit.is_empty() and v > maxf(60.0, 0.31 * float(g.personal.catalogue(str(q.suit.keys()[0]))[q.suit.values()[0]].price)):
+			worth_bad.append(q.id)
+	ok(worth_bad.is_empty(), "armour never gives back more than a share of its price %s" % str(worth_bad))
+	var mach := int(g.S.stock[cr.res_index("Machinery")])
+	ok(cr.apart.take("gun:ship:0", "ship") and g.gear.rack().size() == 1 and int(g.S.stock[cr.res_index("Machinery")]) > mach, "taking a gun apart uses it up and gives materials")
+	var horns: int = cr.loot_have("horn")
+	ok(cr.apart.take("suit:helmet:ram", "ship") and not g.personal.owns("helmet", "ram") and cr.loot_have("horn") == horns + 3, "hide armour gives half its hides back")
+	g.gear.rack().clear()
 	# ---- unique weapons
 	cr.unlock("gun_caromel")
 	craft_fill(cr, cr.bp("gun_caromel"))
@@ -7024,14 +7159,34 @@ func test_crafting_v26():
 	ok(float(F.brawler.dmg) > float(best.dmg) and float(F.navbreakfast.spd) > float(best.spd) and float(F.habstew.cut) > float(best.cut), "meals buff more than anything bought")
 	ok(cr.of_kind("meal").all(func(b): return float(F[str(b.food)].mins) >= float(best.mins)), "and last at least as long")
 	# ---- the bench window and where it is
+	for i in range(g.db.res_count):
+		g.S.discovered[str(i)] = true
 	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
 	var tabs_ok := true
-	for tb in cr.TABS:
-		bench.tab = tb
-		bench.rebuild()
-		tabs_ok = tabs_ok and bench.box.get_child_count() > 4
-	ok(tabs_ok, "the bench window has its five tabs")
+	for tb in bench.kiosk_tabs():
+		bench.pick_tab(str(tb[0]))
+		if str(tb[0]) == "apart":
+			g.gear.rack().append({"key": "smg", "r": 0})
+			bench.rebuild()
+		var shown: Array = bench.box.find_children("*", "Button", true, false).filter(func(q): return q.has_meta("bp"))
+		tabs_ok = tabs_ok and not shown.is_empty() and bench.view != null and bench.pick != ""
+	ok(tabs_ok and bench.kiosk_tabs().size() >= 4, "every page of the bench shows cards and the piece in the middle")
+	bench.pick_tab("mods")
+	ok(bench.cards().size() == cr.MOD_MODEL.size(), "mods are one card each, not one per grade")
 	bench.free()
+	# ---- ship parts are built on the bench too
+	var part: Dictionary = cr.parts().filter(func(q): return not g.S.owned[str(q.slot)].has(int(q.eq)))[0]
+	g.salvage.st().bps[str(part.key)] = true
+	for r in part.mats:
+		g.S.stock[int(r)] = int(part.mats[r])
+	cr.st().queue = []
+	cr.pin(str(part.key))
+	ok(not cr.pin_line().is_empty() and str(cr.pin_line().value_text) == "READY", "a followed piece shows on the tracker")
+	ok(cr.craft(str(part.key), "workshop") and g.S.stock[int(part.mats.keys()[0])] == 0, "a ship part goes on the bench and takes its materials")
+	ok(cr.pinned() == "" and cr.lock(str(part.key), "workshop") != "", "it is followed no more, and can't be queued twice")
+	cr.step(9999.0)
+	ok(g.S.owned[str(part.slot)].has(int(part.eq)) and str(cr.tray()[0]) == str(part.key), "it is yours when it's done, and lies on the tray")
+	ok((cr.bps() + cr.parts()).all(func(q): return cr.suit_of(q).size() == 1 or FileAccess.file_exists("res://assets/voxel/%s.json" % cr.model(q))), "everything the bench makes has a model")
 	g.S.hull_owned = [0]
 	g.S.hull_id = 0
 	g.home.dev_full()
@@ -8384,7 +8539,7 @@ func _crash_hub(speed: float) -> float:
 	g.S.facing = -PI / 2
 	var before: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
 	g.S.velocity = Vector2(0, -speed)
-	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
+	g.S.player = g.ship.collide(Vector2(0, float(g.ship.bodies(int(g.S.current))[0][1]) + g.ship.SHIP_R - 4.0), 0.016)
 	if cb.flag_down():
 		return INF
 	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
@@ -8443,7 +8598,7 @@ func test_collisions_v28():
 	ok(g.base.hub_kind(wi) != "none", "collisions: the start has a solid hub to test against")
 	var top: float = float(g.ship.st.top)
 	ok(_crash_hub(40.0) == 0.0, "collisions: a docking nudge (40) does nothing")
-	ok(g.S.player.distance_to(Vector2.ZERO) >= g.industry.HUB_BODY_R + g.ship.SHIP_R - 0.1, "collisions: the station still pushes the ship out")
+	ok(g.S.player.distance_to(Vector2.ZERO) >= float(g.ship.bodies(int(g.S.current))[0][1]) + g.ship.SHIP_R - 0.1, "collisions: the station still pushes the ship out")
 	var slow := _crash_hub(110.0)
 	var cruise := _crash_hub(top)
 	var fast := _crash_hub(top * 1.6)
@@ -8457,7 +8612,7 @@ func test_collisions_v28():
 	g.pilot.st().sh_f = 0.0
 	g.ship.bump_t = 0.0
 	g.S.velocity = Vector2(0, -top)
-	g.S.player = g.ship.collide(Vector2(0, g.industry.HUB_BODY_R + g.ship.SHIP_R - 4.0), 0.016)
+	g.S.player = g.ship.collide(Vector2(0, float(g.ship.bodies(int(g.S.current))[0][1]) + g.ship.SHIP_R - 4.0), 0.016)
 	ok(not cb.flag_down() and cb.flag_hp() >= 1.0, "collisions: a cruise-speed crash always leaves 1 hull")
 	# ship on ship: relative speed counts, and the other ship is hurt too
 	_crash_hub(0.0)
@@ -8485,7 +8640,7 @@ func test_collisions_v28():
 	ok(not g.ship.solid_ship(mine) and not g.ship.solid_ship(hulk), "collisions: your own escorts and disabled hulks don't block you")
 	g.S.worlds[wi].warships = []
 	# autopilot parks off the hub's hull rather than flying into it
-	ok(g.ship.standoff(Vector2.ZERO) > g.industry.HUB_BODY_R, "collisions: the autopilot stops short of the station")
+	ok(g.ship.standoff(Vector2.ZERO) > float(g.ship.bodies(int(g.S.current))[0][1]), "collisions: the autopilot stops short of the station")
 	ok(g.ship.standoff(Vector2(5000, 5000)) == 0.0, "collisions: ...and flies right to an open-space waypoint")
 	# the great exchange's body is solid; the docking approach flies
 	# you through a dock's mouth onto a bay inside it
@@ -8924,18 +9079,9 @@ func test_hub_apps():
 	for i in range(g.db.res_count):
 		g.S.discovered[str(i)] = true
 	ui.open("refine")
-	var crafts := 0
-	for b in ui.body.find_children("*", "Button", true, false):
-		if (b as Button).text == "Craft":
-			crafts += 1
-	ok(ui.tab == "craft_bench" and crafts > 0, "the Bench page lists ship gear from stock with Craft buttons (%d)" % crafts)
+	ok(ui.tab == "craft_bench" and ui.body.get_child_count() > 6, "the Bench page lists the queue and the parts you can build")
+	ok(not ui.body.find_children("*", "Button", true, false).any(func(b): return b.text == "Craft"), "building itself happens at a bench")
 	ui.close()
-	var bench = load("res://src/ui/win_crafting.gd").Bench.new(g, null, "station")
-	var refine := false
-	for b in bench.box.find_children("*", "Button", true, false):
-		refine = refine or (b as Button).text.begins_with("Make ship gear")
-	ok(refine, "the bench kiosk links to ship gear from stock")
-	bench.free()
 
 ## v0.28 (#98): the Visor HUD in flight, the Suit HUD on foot, cards in
 ## place of HUD boxes and rebindable comms answers.

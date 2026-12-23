@@ -210,6 +210,7 @@ func step_guns(dt: float):
 	if not hot:
 		if fired:
 			hot = true
+			m.hot = true
 			quiet = 0.0
 			s.nofire = false
 			g.notify("Shots fired: your weapons are unlocked until it's over. Mind the bystanders", WARN)

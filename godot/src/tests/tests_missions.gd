@@ -490,6 +490,10 @@ func test_merc():
 		if not esc.is_empty() and not bo.is_empty():
 			break
 		mc.st().offers.erase(str(wi))
+	# they may come from two different boards: post both on the last one
+	for o in [esc, bo]:
+		if not o.is_empty() and not mc.offers(wi).any(func(x): return int(x.id) == int(o.id)):
+			mc.offers(wi).append(o)
 	ok(not esc.is_empty() and not bo.is_empty(), "the merc board posts escorts and bounties")
 	if not esc.is_empty():
 		esc.tier = 0

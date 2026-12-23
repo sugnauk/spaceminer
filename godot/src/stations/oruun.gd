@@ -90,6 +90,7 @@ static func roll(share: float, rng: RandomNumberGenerator) -> bool:
 static func put(v, who: Dictionary, pose_: String, p: Vector2, face: float, z: float, order: float, sit_drop := 0.0):
 	var none := Color(0, 0, 0, 1)
 	var up := z - (sit_drop if pose_ == "sit" else 0.0)
+	v.begin_group()
 	if who.has("wear"):
 		var w: Dictionary = who.wear
 		var col := Color(float(who.col) / 255.0, 0, 0, 1)
@@ -101,6 +102,7 @@ static func put(v, who: Dictionary, pose_: String, p: Vector2, face: float, z: f
 	else:
 		v.put("vx_chr_oruun_%s_%s" % [who.role, pose_], p, face, 1.0, none, z, order)
 	v.put("vx_chr_oruun_head_" + str(who.head), p, face, 1.0, none, up, order + 0.002)
+	v.end_group()
 
 ## The pose for someone walking (or not) or sitting.
 static func pose(walk: float, moving: bool, sitting: bool) -> String:

@@ -1,0 +1,186 @@
+extends SceneTree
+## Dev tool: a giant beast doing one thing, moment by moment, in its real
+## place. Run under xvfb-run:
+##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60] [cols] [full] [tier 3-5] [px wide]
+## what: signs, bait, camp, map (from far off), wake, breach, leap, spit, gulp
+## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
+## swallow, death, dead. Frames count from the start of the move; you can't be
+## put down. full: a picture a frame (out_<frame>.png) at full size with the
+## screen display instead of one sheet.
+
+const G := preload("res://src/planets/giants/giants.gd")
+var game: Node
+var frame := 0
+var out := "/tmp/giant.png"
+var what := "breach"
+var times: Array = [10, 40, 60, 80, 100, 120]
+var cols := 3
+var full := false
+var tier := 4
+var px := 1280
+var strip: Array = []
+var room
+var w                      # the worm
+var spot := Vector2.ZERO
+var cost := 0                                       # when the last frame began, usec
+
+func _initialize():
+	var a := OS.get_cmdline_user_args()
+	if a.size() > 0: out = a[0]
+	if a.size() > 1: what = a[1]
+	if a.size() > 2: times = Array(a[2].split(",")).map(func(x): return int(x))
+	if a.size() > 3: cols = int(a[3])
+	if a.size() > 4: full = a[4] == "full"
+	if a.size() > 5: tier = int(a[5])
+	if a.size() > 6: px = int(a[6])
+	root.size = Vector2i(px, px * 5 / 8)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func board():
+	var g = game
+	if g.ui.get("front") != null and g.ui.front != null:
+		g.ui.front.visible = false
+	g.ui.menu = false
+	g.S = g.new_state(true)
+	g.rebuild_all()
+	g.settings[g.devmode.KEY] = true
+	g.settings[g.devmode.GOD] = true
+	for sl in ["torso", "legs", "helmet"]:
+		g.personal.look()[sl] = "marine"
+	g.personal.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
+	g.personal.st().gun = 0
+	g.giants.rng.seed = 5
+	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS.worm.biomes)[0]
+	var m: Dictionary = g.giants.make("worm", 0, st)
+	m.tier = tier
+	m.seed = 7
+	if what in ["dead"]:
+		m.hunt.done = true
+		m.hunt.broken = ["collar", "jaws"]
+	g.ground.st().active = m
+	g.S.current = g.sites.planet_of(st)
+	g.sites.enter(str(st.key), 0, {})
+
+func setup():
+	room = game.sites.scene()
+	room._dev_storm = 0.0
+	var h = room.giant
+	w = h.beast
+	var mid: Vector2 = h.field.get_center() + Vector2(0, 40)
+	spot = h.sand_near(mid, 40.0)
+	match what:
+		"map":
+			room.zoom = 0.7
+			return
+		"signs":
+			spot = h.signs[0].p + Vector2(20, 34)
+			return
+		"bait":
+			h.terms.read = ["spines", "carcass", "rock"]
+			spot = h.baits[0].p + Vector2(20, 34)
+			return
+		"carcass":
+			spot = h.signs[1].p + Vector2(20, 74)
+			return
+		"rock":
+			spot = h.signs[2].p + Vector2(20, 54)
+			return
+		"camp":
+			spot = h.camp + Vector2(40, 30)
+			return
+		"dead":
+			spot = w.loot_at().p + Vector2(10, 40)
+			return
+		"wake":
+			h.terms.read = ["spines", "carcass", "rock"]
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(60, 130)
+			h._baited(h.baits[0])
+			return
+	h.phase = "fight"
+	h.cam_k = 1.0
+	w._to("hunt")
+	w.p = spot + Vector2(-220, -90)
+	w.show_wake = 1.0
+	w.cd = 99.0
+	room.player.p = spot
+	match what:
+		"hunt":
+			w.heard = spot
+			w.heard_t = room.t + 3.0
+		"breach":
+			w._breach(spot)
+			spot += Vector2(84, 30)
+		"leap":
+			spot = h.slabs[2].p + Vector2(10, 4)
+			w.p = spot + Vector2(-230, 90)
+			w.heard = spot
+			w._leap()
+		"spit", "gulp":
+			w._spit()
+		"pit":
+			w._pit()
+		"tail":
+			w._tail(spot)
+		"coil":
+			w.changed = true
+			w._coil()
+		"run":
+			w.hp = w.top * 0.2
+			w._run()
+		"last", "strike", "inhale", "swallow", "death":
+			w.hp = w.top * 0.1
+			h.phase = "last"
+			spot = h.lair + Vector2(150, 90)
+			w._stand_last()
+			if what == "inhale":
+				w.volley = 2
+	room.player.p = spot
+
+func _process(dt: float) -> bool:
+	frame += 1
+	var f := frame - 262
+	RenderingServer.render_loop_enabled = times.has(f)
+	if frame == 40:
+		board()
+	if frame < 260:
+		return false
+	if frame == 260:
+		setup()
+	if w == null or frame > 2000:
+		OS.kill(OS.get_process_id())       # it never got going: see the log
+		return true
+	game.controls.device = "pad"
+	if w.swallow.is_empty():
+		room.player.p = spot
+	room.aim = (w.look_at() - spot).normalized() if w.look_at() != spot else Vector2.UP
+	room.player.face = room.aim.angle()
+	if what == "gulp" and f == 90:
+		room.throw_nade(spot, w.mouth, true)
+	if what == "swallow" and f == 90:
+		w._swallow()
+	if what == "death" and f == 130:
+		w._die()
+	var now := Time.get_ticks_usec()
+	if times.has(f - 1):
+		print("picture %d: %.0f ms, %d draws" % [f - 1, (now - cost) / 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+		var im := root.get_texture().get_image()
+		if full:
+			im.save_png(out.trim_suffix(".png") + "_%d.png" % (f - 1))
+			strip.append(null)
+		else:
+			strip.append(im)
+	cost = Time.get_ticks_usec()
+	if strip.size() == times.size():
+		if not full:
+			var iw: int = strip[0].get_width()
+			var ih: int = strip[0].get_height()
+			var sheet := Image.create(iw * cols, ih * int(ceil(float(strip.size()) / cols)), false, strip[0].get_format())
+			for i in range(strip.size()):
+				sheet.blit_rect(strip[i], Rect2i(0, 0, iw, ih), Vector2i(iw * (i % cols), ih * (i / cols)))
+			sheet.save_png(out)
+		OS.kill(OS.get_process_id())
+		return true
+	return false
