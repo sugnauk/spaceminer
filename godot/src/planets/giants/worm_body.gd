@@ -45,6 +45,20 @@ static func places(line: PackedVector3Array, first: float, gap: float, n: int) -
 			break
 	return out
 
+## The same, with every length moved along by shift.call(its number), voxels.
+static func moved(line: PackedVector3Array, first: float, gap: float, n: int, shift: Callable) -> Array:
+	var out: Array = []
+	var gone := PackedFloat32Array([0.0])
+	for i in range(1, line.size()):
+		gone.append(gone[-1] + line[i].distance_to(line[i - 1]))
+	for k in range(n):
+		var want: float = (first + gap * k + float(shift.call(k))) * VOX
+		var i := clampi(gone.bsearch(want), 1, line.size() - 1)
+		if want > gone[-1]:
+			break
+		out.append([line[i - 1].lerp(line[i], (want - gone[i - 1]) / maxf(gone[i] - gone[i - 1], 0.001)), (line[i - 1] - line[i]).normalized()])
+	return out
+
 ## Which way a part's back faces: up, and away from the way it is heading
 ## when the body stands on end.
 static func back(d: Vector3, head: Vector2) -> Vector3:
@@ -55,9 +69,12 @@ static func back(d: Vector3, head: Vector2) -> Vector3:
 ## open (0 shut .. 1 wide), roll (the jaws' turn), stretch (1 tight .. 1.6
 ## pulled apart, or a Callable of the length's number), n (lengths), tail,
 ## broken {number: true}, jaws [false x 4], flash, ground (Callable of a
-## Vector2: the height it is buried to), scale.
+## Vector2: the height it is buried to), scale. Callables of a length's number
+## (-1 the head) that make it alive: swell (its size, 1 as it is), shift (moved
+## along the body, voxels), twist (turned about its middle line, radians).
 static func draw(v, line: PackedVector3Array, o: Dictionary):
 	var k: float = o.get("scale", 1.0)
+	floor_z = o.get("floor", 0.0)
 	var face: Vector2 = o.get("head", Vector2.RIGHT)
 	var ground: Callable = o.get("ground", Callable())
 	var flash: float = o.get("flash", 0.0)
@@ -68,13 +85,24 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 		var d: Vector3 = o.get("look", (line[0] - line[mini(3, line.size() - 1)]).normalized())
 		head(v, at, d, face, o, k, ground, flash)
 	var gap: float = STEP * k * float(o.get("stretch", 1.0))
-	var spots := places(line, float(o.get("first", 9.0)) * k, gap, n)
+	var shift: Callable = o.get("shift", Callable())
+	var swell: Callable = o.get("swell", Callable())
+	var twist: Callable = o.get("twist", Callable())
+	var first := float(o.get("first", 9.0)) * k
+	var spots := moved(line, first, gap, n, shift) if shift.is_valid() else places(line, first, gap, n)
 	var eye := Vector3(0, v.view_tan, 1).normalized()
 	for i in range(spots.size()):
 		var p: Vector3 = spots[i][0]
 		var last := i == spots.size() - 1 and bool(o.get("tail", false))
 		var s := k * (1.0 - 0.34 * smoothstep(0.45, 1.0, float(i) / maxf(1.0, n - 1)) if bool(o.get("tail", false)) else 1.0)
 		var w := Limbs.aim(spots[i][1], back(spots[i][1], face))
+		if twist.is_valid():
+			w = Basis(w.x, float(twist.call(i))) * w
+		if swell.is_valid():
+			s *= float(swell.call(i))
+		var room := gap                                  # to the length in front of it
+		if i > 0:
+			room = maxf(gap * 0.5, p.distance_to(spots[i - 1][0]) / VOX)
 		var low: float = ground.call(Vector2(p.x, p.y)) if ground.is_valid() else -INF
 		if last:
 			_part(v, "tail", p, w, Vector3(26, 0, AXIS), s, flash, low)
@@ -84,14 +112,18 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 			var bend: bool = float(o.get("stretch", 1.0)) < 1.25 and (i > 0 and (spots[i][1] as Vector3).angle_to(spots[i - 1][1]) > 0.3 or i < spots.size() - 1 and (spots[i][1] as Vector3).angle_to(spots[i + 1][1]) > 0.3)
 			_part(v, "ring_x" if broken.has(i) else "ring_k" if bend else ("ring_a" if i % 2 == 0 else "ring_b"), p, w, Vector3(0, 0, AXIS), s, flash, low,
 				# seen from behind, a length must not cover the lip that laps over its front
-				INF if i == 0 or (spots[i][1] as Vector3).dot(eye) > 0.25 else gap / s - 9.5)
+				INF if i == 0 or (spots[i][1] as Vector3).dot(eye) > 0.03 else room / s - 9.5)
 
+## floor: the height all parts are sorted from, whatever sand is heaped up.
+static var floor_z := 0.0
 static func _part(v, what: String, p: Vector3, w: Basis, pivot: Vector3, s: float, flash: float, low: float, upto := INF):
-	v.put_limb(N + what, p, w, pivot, s, flash, p.y + (p.z - (low if low > -INF else 0.0)) / maxf(v.view_tan, 0.05), low, upto)
+	v.put_limb(N + what, p, w, pivot, s, flash, p.y + (p.z - floor_z) / maxf(v.view_tan, 0.05), low, upto)
 
 ## The head at `at` (where the body ends), looking along d.
 static func head(v, at: Vector3, d: Vector3, face: Vector2, o: Dictionary, k: float, ground: Callable, flash: float):
 	var w := Limbs.aim(d, back(d, face))
+	if o.has("twist"):
+		w = Basis(w.x, float(o.twist.call(-1))) * w
 	var low: float = ground.call(Vector2(at.x, at.y)) if ground.is_valid() else -INF
 	_part(v, "head", at, w, Vector3(-22, 0, AXIS), k, flash, low)
 	var open: float = clampf(float(o.get("open", 0.0)), 0.0, 1.0)
@@ -112,4 +144,4 @@ static func head(v, at: Vector3, d: Vector3, face: Vector2, o: Dictionary, k: fl
 		var tip := p + jx * 26.0 * VOX * k
 		var b := Basis(jx, jz.cross(jx), jz)
 		v.put_limb(N + ("jaw_x" if bool(bad[i]) else "jaw"), p, b, Vector3(-32, 0, HINGE + JAW_Z), k, flash,
-			tip.y + (tip.z - (lw if lw > -INF else 0.0)) / maxf(v.view_tan, 0.05), lw)
+			tip.y + (tip.z - floor_z) / maxf(v.view_tan, 0.05), lw)

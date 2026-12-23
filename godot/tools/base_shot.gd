@@ -7,7 +7,7 @@ extends SceneTree
 ## row), term (the hangar terminal open), glide (a ship mid-move along the
 ## row on the gantry), build (a new bay being built), quarters (the cosy
 ## quarters: kitchen, bed, lounge), armoury (the west wing's gun walls, suit
-## pods and plinth; armoury_full: every slot fitted and the range bought),
+## pods and plinth; armoury_full: every slot fitted, the range bought, a head of each giant beast),
 ## workshop (the east wing: upgrade bay, bench, paint bay, a rack), paint
 ## (the paint and mods bay's booth), south (the quarters' wing grown: garden,
 ## lounge, crew deck, observation deck), lounge / garden / crew (one of those
@@ -75,6 +75,8 @@ func _process(_dt: float) -> bool:
 		g.home.take_new()
 		g.home.cells()
 		if what == "armoury_full":
+			for k in g.giants.KINDS:
+				g.giants.st().heads.append({"kind": k, "name": g.giants.KINDS[k].names[0], "t": 0, "tier": 4, "wi": 0})
 			# every wall and pod fitted, guns on the walls, the range bought
 			g.S.credits = 1e6
 			g.home.buy("range")

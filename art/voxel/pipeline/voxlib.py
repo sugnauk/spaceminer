@@ -285,6 +285,8 @@ MATERIALS = [
     ("hb_skin", "#6d6a3c", 0.05, 0),
     ("hb_sap", "#d9ff5a", 0.95, 0),         # its sap: the one thing about it that glows
     ("hb_sap2", "#7d9a26", 0.6, 0),
+    # Full: two rows are left before the liquids. A kit's own colours go in a
+    # book (BOOKS below), which has 32 rows to itself.
 ]
 TINT_VEIN = 240        # tinted by the rock's primary mineral
 TINT_CRYSTAL = 241     # tinted by the rock's mineral, glowing
@@ -313,6 +315,48 @@ M.update({name: LIQ0 + i for i, (name, *_r) in enumerate(LIQUIDS)})
 # colour of the draw's tint slot. No row in the palette of its own.
 M["aqua"] = 234
 M.update({"vein": TINT_VEIN, "crystal": TINT_CRYSTAL, "vein2": TINT_VEIN2, "core": TINT_CORE})
+# Books: colours that belong to one kit alone. A model that says
+# `m.book = "kraken"` reads rows BOOK0 .. BOOK0 + 31 from its book instead of
+# from MATERIALS; everything below BOOK0, the liquids and the tints stay
+# common to all. So a new kit takes a new book and the shared palette never
+# fills up. Books are numbered by their order here: append new ones at the
+# end, and within a book too. The number travels in the alpha of a model's
+# first texel, always an empty corner (voxel.gdshader reads it there).
+BOOK0 = 192
+BOOK_N = 32
+BOOKS = {
+    # the Ice kraken (giant_kraken.py): near-black hide with a cold sheen,
+    # pale ice-bone, one glow; and the ice of its lake
+    "kraken": [
+        ("kr_hide", "#1c2338", 0, 0.12),
+        ("kr_hide2", "#131829", 0, 0.12),
+        ("kr_rim", "#0b0e19", 0, 0),
+        ("kr_line", "#35425f", 0, 0.15),       # the long pale streaks in its hide
+        ("kr_belly", "#77829c", 0, 0),         # the soft side of an arm
+        ("kr_belly2", "#566080", 0, 0),
+        ("kr_cup", "#aab6c8", 0, 0),           # suckers
+        ("kr_bone", "#c9d3d8", 0.10, 0),
+        ("kr_bone2", "#8b9aa8", 0.05, 0),
+        ("kr_raw", "#4c1f3a", 0.05, 0),        # inside of it
+        ("kr_raw2", "#2d1126", 0, 0),
+        ("kr_glow", "#54f0ff", 1.0, 0),        # its light: eyes, spots, blood
+        ("kr_glow2", "#1d8fa8", 0.65, 0),
+        ("kr_pupil", "#04070d", 0, 0.2),
+        ("kr_beak", "#2b2a30", 0, 0.35),
+        ("ice_top", "#dbe8f0", 0, 0),          # snow-dusted
+        ("ice_white", "#b7d0e0", 0, 0.05),
+        ("ice_blue", "#7fabc8", 0, 0.12),
+        ("ice_deep", "#477a9f", 0, 0.18),
+        ("ice_dark", "#24506f", 0, 0.2),
+        ("ice_spray", "#d6eef8", 0.25, 0),
+        ("ice_water", "#0d2838", 0, 0),
+    ],
+}
+BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
+for _rows in BOOKS.values():
+    assert len(_rows) <= BOOK_N and not any(q[0] in M for q in _rows)
+    M.update({name: BOOK0 + i for i, (name, *_r) in enumerate(_rows)})
+assert len(MATERIALS) <= LIQ0
 
 
 def hex_rgb(h):
@@ -321,13 +365,17 @@ def hex_rgb(h):
 
 
 def write_palette():
-    """palette.png, 256 x 2: row 0 = sRGB colour, row 1 = (emissive/4, metal, 0)."""
+    """palette.png, 256 wide: row 0 = sRGB colour, row 1 = (emissive/4, metal, 0),
+    then two rows like them for every book, filled in from BOOK0 on."""
     from PIL import Image
-    img = np.zeros((2, 256, 4), np.uint8)
-    for i, (name, col, emit, metal) in list(enumerate(MATERIALS)) + [(LIQ0 + k, q) for k, q in enumerate(LIQUIDS)]:
-        img[0, i, :3] = hex_rgb(col)
-        img[0, i, 3] = 255
-        img[1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 0, 255)
+    img = np.zeros((2 + 2 * len(BOOKS), 256, 4), np.uint8)
+    rows = [(0, i, q) for i, q in enumerate(MATERIALS)] + [(0, LIQ0 + k, q) for k, q in enumerate(LIQUIDS)]
+    for b, own in BOOKS.items():
+        rows += [(BOOK_NO[b] * 2, BOOK0 + k, q) for k, q in enumerate(own)]
+    for y, i, (name, col, emit, metal) in rows:
+        img[y, i, :3] = hex_rgb(col)
+        img[y, i, 3] = 255
+        img[y + 1, i] = (int(min(emit / 4.0, 1) * 255), int(metal * 255), 0, 255)
     os.makedirs(OUT, exist_ok=True)
     Image.fromarray(img, "RGBA").save(os.path.join(OUT, "palette.png"))
 
@@ -346,6 +394,7 @@ class Model:
         self.anchors = {}
         self.parts = {}
         self.extra = {}
+        self.book = None                     # whose colours rows BOOK0.. are (BOOKS)
 
     # centred float coords -> index arrays
     def _grid(self):
@@ -499,6 +548,9 @@ class Model:
             out[:, W * (1 + z):W * (2 + z)] = blk
         if self.extra.get("true_shade") and pad:
             out[0, 0] = (255, 0, 0, 0)       # voxel.gdshader: shadows test real voxels
+        if self.book:
+            assert pad, "a model with a book needs its empty corner"
+            out[0, 0, 3] = BOOK_NO[self.book]
         return out
 
     def export(self, name, blend=True, preview=True, pad=1):
@@ -517,7 +569,7 @@ class Model:
             man.update(disc(img[:, :w, 3] > 127))
         with open(os.path.join(OUT, name + ".json"), "w") as f:
             json.dump(man, f, indent=1)
-        write_vox(self.g, os.path.join(SOURCE, name + ".vox"))
+        write_vox(self.g, os.path.join(SOURCE, name + ".vox"), self.book)
         if blend or preview:
             try:
                 import vox_blender
@@ -541,7 +593,7 @@ def disc(solid):
 # --------------------------------------------------------------- .vox file
 
 
-def write_vox(grid, path):
+def write_vox(grid, path, book=None):
     """MagicaVoxel .vox (version 150) with this pipeline's palette."""
     sx, sy, sz = grid.shape
     ii, jj, kk = np.nonzero(grid)
@@ -549,8 +601,11 @@ def write_vox(grid, path):
     size = struct.pack("<iii", min(sx, 256), min(sy, 256), min(sz, 256))
     xyzi = struct.pack("<i", len(ii)) + vox
     rgba = bytearray()
+    own = BOOKS[book] if book else []
     for idx in range(1, 257):
-        if idx < len(MATERIALS):
+        if BOOK0 <= idx < BOOK0 + len(own):
+            r, g, b = hex_rgb(own[idx - BOOK0][1])
+        elif idx < len(MATERIALS):
             r, g, b = hex_rgb(MATERIALS[idx][1])
         elif idx in (TINT_VEIN, TINT_VEIN2):
             r, g, b = (220, 160, 70)
