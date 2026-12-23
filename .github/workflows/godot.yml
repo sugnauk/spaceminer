@@ -54,6 +54,8 @@ jobs:
           test -s godot/build/linux/GalaxyAtLarge.x86_64
           test -s godot/build/web/index.wasm
           cp godot/assets/brand/web/*.png godot/assets/brand/web/*.jpg godot/build/web/
+          # the score is not in the web download: the game fetches it while you play (src/core/music_files.gd)
+          mkdir -p godot/build/web/music && cp godot/assets/music/score/*.ogg godot/build/web/music/
       - uses: actions/upload-artifact@v4
         with:
           name: GalaxyAtLarge-Godot-Windows
