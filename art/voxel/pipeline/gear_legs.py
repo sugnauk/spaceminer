@@ -13,7 +13,7 @@ vx_gear_<style>_0..11   one leg, reaching out along +x from the hull's flank:
   hlx  Helix: one swept white arch on a round glowing foot
   atl  Atlas: a crane's outrigger, a box beam that slides out and jacks down
   crv  Corvane: a gold-trimmed wishbone on an eight-sided foot
-  umb  Umbra: a thin black insect leg on needle toes
+  umb  Umbra: black blade skids under the belly, floating on a violet field
   tid  Tidewright: a fat ribbed crab leg with a pincer foot
   hal  Halcyon: a slim curved brass leg under an ivory fairing
   sec  System Security: a white strut on a long landing ski
@@ -21,7 +21,8 @@ vx_gear_<style>_0..11   one leg, reaching out along +x from the hull's flank:
 
 Every design keeps the same shoulder, foot and sink, so the deck clamps, the
 dust and the thrusters fit them all: the shoulder at SHOULDER, the foot
-flat on the ground at FOOT_X and no wider than the clamp's jaws across y.
+flat on the ground at FOOT_X and no wider than the clamp's jaws across y. A
+design that stays under the hull (`Under`) has no clamps and its own frame.
 One small `orange` part each takes the ship's own paint.
 """
 import os
@@ -113,6 +114,27 @@ class Leg:
     def done(self):
         self.m.extra.update({"fine": 0.5, "sink": SINK, "foot": [round(float(self.ankle[0]), 1), round(float(self.ankle[2]), 1)],
                              "shoulder": list(SHOULDER)})
+        return self.m
+
+
+class Under:
+    """One frame of gear that drops straight out of the belly (UNDER in
+    landing_gear.gd): centred on its foot, x out from the ship and y along
+    it. e: how far it is out; foot_z: the bottom of its foot, FLOAT over the
+    deck once down; sh_z: the belly, which sinks by SINK under the weight."""
+    FLOAT = 3.0
+
+    def __init__(self, k):
+        t = min(1.0, k / (DOWN - 1))
+        self.s = max(0.0, (k - DOWN + 1) / (FRAMES - DOWN))
+        self.e = smooth(0.1, 1.0, t)
+        self.m = V.Model(20, 50, 48)
+        self.p = points(self.m)
+        self.sh_z = SHOULDER[1] + SINK * (1 - self.s)
+        self.foot_z = (self.sh_z - 4.0) * (1 - self.e) + self.FLOAT * self.e
+
+    def done(self):
+        self.m.extra.update({"fine": 0.5, "sink": SINK, "foot": [0, 0], "shoulder": [0, SHOULDER[1]]})
         return self.m
 
 
@@ -266,25 +288,33 @@ def crv(k):
 
 
 def umb(k):
-    g = Leg(k, thigh=19.0, high=0.78)
-    g.hinge("umbra_black2", "umbra_black", 4, "umbra_black")
-    spur = g.knee + (g.knee - g.sh) * 0.16
-    g.beam(g.sh, spur, (3.6, 0.6), (2.6, 0.8), "umbra_black")
-    g.beam(g.sh, spur, (1.6, 0.4), (1.2, 0.5), "gunmetal2", n=2.2, t1=0.9)
-    g.beam(g.sh, spur, 0.55, 1.0, "umbra_violet", n=2.6, t0=0.2, t1=0.85)
-    g.beam(g.sh, spur, 0.55, 1.1, "umbra_seam", n=2.6, t0=0.44, t1=0.58)
-    g.beam(g.knee, g.ankle, (2.8, 1.1), (2.8, 1.1), "umbra_black")
-    g.beam(g.knee, g.ankle, (1.3, 0.5), (1.0, 0.5), "umbra_violet", n=2.4, t0=0.1, t1=0.75)
-    x, y, z, f = g.foot()
-    for a in (0.0, 1.9, -1.9):   # needles, high at the ankle
-        u = x * np.cos(a) + y * np.sin(a)
-        v = np.abs(-x * np.sin(a) + y * np.cos(a))
-        q = u / (9.0 * f)
-        top = 5.0 - 4.2 * q
-        g.m.fill((q > 0) & (q < 1) & (v < 1.7 * (1 - q) + 0.55) & (z > top - 2.4) & (z > 0) & (z < top), "umbra_black")
-        g.m.fill((q > 0.3) & (q < 0.8) & (v < 0.55) & (z > 0) & (z >= top - 1.0) & (z < top + 0.4), "umbra_violet")
-    g.ball(g.ankle, 2.2, "umbra_violet")
-    g.lamp(g.sh + [2, 0, 4.4])
+    """Under the hull: a black blade skid along the ship that never touches
+    the deck, held up by the violet field beneath it."""
+    g = Under(k)
+    z = g.foot_z
+    top = g.sh_z
+    q = g.p
+    x, y, h = np.abs(q[..., 0]), np.abs(q[..., 1]), q[..., 2] - z
+    # the door it drops out of, and two raked blades down to the skid
+    g.m.fill((x < 5) & (y < 13) & (x + y * 0.5 < 9) & (q[..., 2] > top) & (q[..., 2] < top + 3), "umbra_black2")
+    if top - z > 4:
+        r = np.clip((q[..., 2] - z - 3) / max(top - z - 3, 1.0), 0, 1)
+        blade = (np.abs(y - (12.0 - 7.0 * r)) < 2.6) & (h > 3) & (q[..., 2] <= top)
+        g.m.fill(blade & (x < 1.8), "umbra_black")
+        g.m.fill(blade & (np.abs(y - (12.0 - 7.0 * r)) < 0.6) & (x < 2.4) & (r > 0.1) & (r < 0.8), "neon_violet")
+    # the skid: a long faceted blade, pointed at both ends
+    half, wide = 23.0, 6.0
+    edge = wide * np.clip((half - y) / 13.0, 0, 1)
+    g.m.fill((x <= edge) & (h >= 0) & (h < 2), "umbra_black")
+    g.m.fill((x <= edge - 1.6) & (h >= 2) & (h < 4), "umbra_black")
+    g.m.fill((x <= edge - 3.2) & (h >= 4) & (h < 5), "umbra_black2")
+    g.m.fill((x <= edge) & (x > edge - 1.1) & (h >= 1) & (h < 2), "umbra_violet")
+    g.m.fill((x < 0.9) & (y > 7) & (y < 19) & (h >= 4) & (h < 5), "neon_violet")
+    g.m.fill((x < 1.2) & (y > 3) & (y < 6) & (h >= 4) & (h < 6), "orange")
+    if g.e > 0.6:                # the field: emitters, then light on the deck
+        g.m.fill((x <= edge - 2.0) & (h >= -1) & (h < 0) & (np.floor(y / 3.0) % 2 < 1), "neon_violet")
+        spread = edge + 2.2 * (g.e - 0.6) / 0.4
+        g.m.fill((x <= spread) & (y < half + 1) & (q[..., 2] >= 0) & (q[..., 2] < 1), "umbra_violet")
     return g.done()
 
 
