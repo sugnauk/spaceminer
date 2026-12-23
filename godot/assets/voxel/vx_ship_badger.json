@@ -169,10 +169,17 @@
    "drive": "mine",
    "rate": 5.0,
    "base": 0.02,
-   "side": true
+   "side": true,
+   "mouth": [
+    [
+     19.5,
+     0.0,
+     0.0
+    ]
+   ]
   }
  ],
  "bare": true,
- "rcs_k": 0.78,
+ "rcs_k": 0.79,
  "rcs_low": false
 }

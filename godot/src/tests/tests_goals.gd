@@ -555,7 +555,7 @@ func test_diggers():
 		if not g.db.mines(i):
 			continue
 		var man = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/vx_ship_%s.json" % h.key))
-		var laser: bool = man.get("works", []).any(func(p): return str(p.model) == "@mine")
+		var laser: bool = man.get("works", []).any(func(p): return str(p.model) == "@mine" or p.has("mouth"))
 		ok(laser != h.has("dig"), "%s mines with a %s and nothing else" % [h.name, "drill" if h.has("dig") else "laser"])
 	for key in ["cutter", "dreadminer", "bastion", "worldbreaker"]:
 		var hi := _hull_of(key)

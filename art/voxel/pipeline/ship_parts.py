@@ -28,6 +28,8 @@ manifests' anchors), z up from its foot. A part:
   drive    what moves it, 0 to 1; a list adds up: idle, thrust, boost, brake,
            steer (-1 to 1), fire, charge, missile, mine, salvage, tractor,
            scan, heat, launch, recoil (a gun thrown back by its shot)
+  mouth    where the ship's own mining beams leave this part, from its pivot: a
+           laser built into the hull, with no "@mine" head
   round    this part is missile n of the rack: gone once fired
   drone    drone n of its cradles: gone while it is out
   slots    a model at each of these places, taking the next round each

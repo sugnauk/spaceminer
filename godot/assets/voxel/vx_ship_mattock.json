@@ -183,7 +183,7 @@
  "fine": 0.55,
  "works": [
   {
-   "model": "vx_wk_mattock_pick",
+   "model": "vx_wk_mattock_lance",
    "at": [
     15.0,
     0.0,
@@ -191,23 +191,29 @@
    ],
    "move": "slide",
    "drive": [
-    "mine",
-    "fire"
+    "mine"
    ],
    "out": [
-    9,
+    10,
     0,
     0
    ],
    "amp": [
-    7,
+    1.6,
     0,
     0
    ],
-   "wave": 16.0
+   "wave": 14.0,
+   "mouth": [
+    [
+     70.5,
+     0.0,
+     0.0
+    ]
+   ]
   }
  ],
- "rcs_k": 1.23,
- "rcs_low": false,
- "bare": true
+ "bare": true,
+ "rcs_k": 1.22,
+ "rcs_low": false
 }
