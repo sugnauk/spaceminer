@@ -157,7 +157,7 @@ func _build_title():
 	tag.add_theme_font_override("font", ui.ui_caps)
 	holder.add_child(tag)
 	holder.add_child(ui.spacer(14))
-	var has_save: bool = FileAccess.file_exists(g.saver.PATH)
+	var has_save: bool = FileAccess.file_exists(g.saver.here())
 	focus_first = null
 	if has_save:
 		holder.add_child(_ship_card(Vector2(150, 84)))

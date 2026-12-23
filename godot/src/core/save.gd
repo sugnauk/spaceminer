@@ -6,6 +6,9 @@ const Refit := preload("res://src/core/refit.gd")
 
 var g
 const PATH := "user://beltbreaker.save"
+## Developer mode's test game (devmode.gd) is saved apart from your own.
+const TEST_PATH := "user://beltbreaker-test.save"
+const TEST := "dev_test"          # settings key: the test game is the one being played
 const SETTINGS := "user://settings.cfg"
 ## 7: the rework (careers, law, locations); saves are written zstd-compressed.
 ## 8: one chosen home base (S.base); old saves keep outposts where they built.
@@ -34,7 +37,11 @@ var pre_atlas := false           # the last load found a pre-atlas save and star
 func _init(game):
 	g = game
 
-func save(path := PATH) -> bool:
+## The save being played: your own, or developer mode's test game.
+func here() -> String:
+	return TEST_PATH if bool(g.settings.get(TEST, false)) else PATH
+
+func save(path := here()) -> bool:
 	g.S.version = VERSION
 	g.S.time_saved = Time.get_unix_time_from_system()
 	var tmp := path + ".tmp"
@@ -218,7 +225,7 @@ func unpack_rocks(rk) -> Array:
 	return out
 
 ## Load the newest readable save, falling back to backups.
-func load_game(path := PATH) -> bool:
+func load_game(path := here()) -> bool:
 	pre_atlas = false
 	for p in [path, path + ".bak1", path + ".bak2"]:
 		var s := read(p)
@@ -253,7 +260,7 @@ func load_game(path := PATH) -> bool:
 ## Before an older save is converted, a copy of the file is kept beside it
 ## as beltbreaker.v<old>.save (once), so an upgrade can always be undone.
 func keep_old(p: String, old_v: int):
-	var dst := PATH.get_basename() + ".v%d.save" % old_v
+	var dst := here().get_basename() + ".v%d.save" % old_v
 	if FileAccess.file_exists(dst) or not FileAccess.file_exists(p):
 		return
 	copy_file(p, dst)
@@ -277,7 +284,7 @@ func copy_file(from: String, to: String) -> bool:
 ## was no save to keep). Only the newest FRESH_KEEP backups are kept.
 const FRESH_KEEP := 3
 
-func backup_current(path := PATH) -> String:
+func backup_current(path := here()) -> String:
 	if not FileAccess.file_exists(path):
 		return ""
 	var d := Time.get_datetime_dict_from_system()
@@ -782,8 +789,13 @@ func load_settings(path := SETTINGS) -> Dictionary:
 		"pad_binds": {}, "deadzone": 0.2, "pad_sens": 1.0, "prompts": "auto"}
 	var cf := ConfigFile.new()
 	if cf.load(path) == OK:
-		for k in d:
-			d[k] = cf.get_value("settings", k, d[k])
+		# every key kept, not only those with a default here: developer mode,
+		# fleet battle size and the minimap switch have theirs where they are read
+		for k in cf.get_section_keys("settings") if cf.has_section("settings") else PackedStringArray():
+			d[k] = cf.get_value("settings", k)
+	# a test game that was never written has nothing to go back to
+	if bool(d.get(TEST, false)) and not FileAccess.file_exists(TEST_PATH):
+		d[TEST] = false
 	return d
 
 func save_settings(path := SETTINGS):
