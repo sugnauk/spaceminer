@@ -364,8 +364,7 @@ class LootPanel extends Control:
 	func rebuild():
 		for c in box.get_children():
 			box.remove_child(c)
-			if c != screen.doll:
-				c.queue_free()
+			c.queue_free()
 		var head := HBoxContainer.new()
 		var tl: Label = g.ui.title_lbl(title, 16, Color.WHITE)
 		tl.size_flags_horizontal = Control.SIZE_EXPAND_FILL

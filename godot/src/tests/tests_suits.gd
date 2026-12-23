@@ -852,7 +852,14 @@ func test_inventory_screen():
 	var all := _all(box)
 	ok(all.filter(func(c): return c.has_meta("inv_gun")).size() == lo.equipped().size(), "a card for every ready gun (%d)" % lo.equipped().size())
 	ok(all.filter(func(c): return c.has_meta("inv_slot")).size() == 4, "helmet, core, legs and backpack slots")
-	ok(all.any(func(c): return c.get_script() == preload("res://src/ui/inv_doll.gd")), "your character stands in the middle")
+	var stage = inv.screen.stage
+	ok(stage.items.has("you") and all.any(func(c): return c.has_meta("inv_you")), "your character stands in the middle")
+	ok(["suit_helmet", "suit_torso", "suit_legs", "suit_pack", "gun0", "gun1"].all(func(k): return stage.items.has(k) and (stage.items[k].glow as Color).a > 0.0), "every piece and gun is a model with a glow (%s)" % str(stage.items.keys()))
+	var GunMods := preload("res://src/onfoot/gun_mods.gd")
+	ok(stage.items.gun0.glow != stage.items.gun1.glow or inv.screen.tier(GunMods.item_key(lo.equipped()[0])) == inv.screen.tier(GunMods.item_key(lo.equipped()[1])), "in the colour of its rarity")
+	var body: Dictionary = stage.person()
+	ok(body.size.z > 80 and body.tex != null and body.who != null and stage.person() == body, "you are laid into one body, once per outfit (%s)" % str(body.size))
+	ok(stage.volume("vx_gun_rifle").size.x > 20 and stage.volume("vx_no_such_thing").is_empty(), "any model has a volume, a missing one has none")
 	box.free()
 	var sc = inv.screen
 	# a spare big gun is a 4x1 tile, a helmet 2x1
