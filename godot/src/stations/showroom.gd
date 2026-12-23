@@ -685,7 +685,7 @@ static func city_walls(zone_id: String) -> Array:
 ## The base a single stand shows an item on, whatever shop it is from.
 static func city_fitting(item: Dictionary) -> String:
 	match str(item.kind):
-		"gun":
+		"gun", "localgun":
 			return "case"
 		"mag":
 			return "ammo"

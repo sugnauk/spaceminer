@@ -1,0 +1,11 @@
+{
+ "name": "vx_fs_gantry",
+ "voxel": 1.5,
+ "w": 178,
+ "h": 20,
+ "pad": 1,
+ "depth": 72,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

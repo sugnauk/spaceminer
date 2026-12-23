@@ -1,0 +1,11 @@
+{
+ "name": "vx_fs_stand",
+ "voxel": 1.5,
+ "w": 250,
+ "h": 174,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

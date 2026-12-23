@@ -119,6 +119,9 @@ func _float(kind: String, p: Vector2):
 
 func _ok(p: Vector2, r: float) -> bool:
 	var i := Gen.idx(Gen.tile_of(p).x, Gen.tile_of(p).y)
+	for s in sc.map.get("stores", []):       # nothing wanders into a shop
+		if (s.r as Rect2).grow(20.0).has_point(p):
+			return false
 	return p.y > (Gen.RIDGE + 2) * T and sc.map.ramp[i] == 0 and not sc.blocked(p, r) and sc.step_ok(p, p, r)
 
 ## Open ground this far from where you land.
