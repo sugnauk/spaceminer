@@ -5,8 +5,8 @@ extends "res://src/onfoot/duels/fighter.gd"
 ## first of these bosses most people meet, so she forgives the most.
 ## Models: art/voxel/pipeline/boss_ivy.py.
 
-const HP := 3100.0
-const HARD := 0.85               # how much harder than most their blows land
+const HP := 2500.0
+const HARD := 0.75               # how much harder than most their blows land
 const WIDE := 12.0
 const BODY := 9.0
 const REACH := 58.0
