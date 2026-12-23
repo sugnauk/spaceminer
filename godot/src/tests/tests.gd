@@ -105,6 +105,7 @@ const GROUPS := {
 	"offers": "res://src/tests/tests_offers.gd",
 	"streets": "res://src/tests/tests_streets.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
+	"deep": "res://src/tests/tests_deep.gd",
 	"fields": "res://src/tests/tests_fields.gd",
 	"side": "res://src/tests/tests_side.gd",
 	"marks": "res://src/tests/tests_marks.gd",

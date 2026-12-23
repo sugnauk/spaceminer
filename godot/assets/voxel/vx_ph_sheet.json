@@ -1,0 +1,12 @@
+{
+ "name": "vx_ph_sheet",
+ "voxel": 1.5,
+ "w": 94,
+ "h": 12,
+ "pad": 1,
+ "depth": 49,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

@@ -85,6 +85,14 @@ const MOODS := {
 	# the top floor of a tower after hours: lamps left on low, city light through the glass
 	"penthouse": {"sun_col": Color(0.8, 0.82, 1.0), "sun_power": 0.36, "amb": Color(0.085, 0.085, 0.14),
 		"fill": Color(0.24, 0.23, 0.33), "rim": Color(1.0, 0.74, 0.46), "k": 1.4},
+	# a prison ship: tired tubes over grey paint, and the same with the lights cut (stations/prison_ship.gd)
+	"hulk": {"sun_col": Color(0.9, 0.96, 0.88), "sun_power": 0.36, "amb": Color(0.08, 0.092, 0.088),
+		"fill": Color(0.22, 0.25, 0.24), "rim": Color(1.0, 0.68, 0.36), "k": 1.35},
+	"hulk_dark": {"sun_col": Color(0.55, 0.68, 1.0), "sun_power": 0.12, "amb": Color(0.03, 0.04, 0.065),
+		"fill": Color(0.09, 0.12, 0.19), "rim": Color(1.0, 0.3, 0.22), "k": 1.6},
+	# a refinery: the melt lights everything from below (stations/refinery.gd)
+	"melt": {"sun_col": Color(1.0, 0.72, 0.5), "sun_power": 0.34, "amb": Color(0.12, 0.07, 0.055),
+		"fill": Color(0.42, 0.17, 0.08), "rim": Color(1.0, 0.5, 0.16), "k": 1.35},
 	# Gravelock: sodium-lit rock and cold cell blocks
 	"prison": {"sun_col": Color(0.88, 0.9, 0.95), "sun_power": 0.36, "amb": Color(0.08, 0.09, 0.12),
 		"fill": Color(0.2, 0.23, 0.3), "rim": Color(1.0, 0.52, 0.24), "k": 1.0},

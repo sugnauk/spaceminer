@@ -1,0 +1,11 @@
+{
+ "name": "vx_rn_works",
+ "voxel": 1.5,
+ "w": 222,
+ "h": 182,
+ "pad": 1,
+ "depth": 74,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

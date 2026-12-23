@@ -1,0 +1,895 @@
+extends "res://src/stations/deep_site.gd"
+## A prison ship on foot (mission overhaul stage 6, Dec 2026; contract type
+## "hulk", scene mode "hulk"). You cut your way in through the engine room and
+## work forward along the spine: three gates, six curved cell wings, the watch
+## post, and the warden's bridge at the far end. `sv` says what for:
+##
+##   breakout  get one prisoner out (illegal; the crew are guards)
+##   bounty    somebody the guards are paid to hide is in one of these cells
+##   riot      prisoners hold the ship: put their leader down and shut or
+##             clear every wing
+##   trapped   the same, with three of the crew locked in cells
+##
+## What is only here:
+##
+##   the cells    any cell can be cut open, loudly, or opened quietly with the
+##                key from the watch post; the bridge opens every one at once.
+##                Most prisoners go for the guards. DANGER of them go for
+##                whoever is nearest, you too
+##   the gates    drop when the alarm goes (or a riot starts) and have to be
+##                wound up by hand. The pipe run and the guard walk go round
+##                them, so no way is ever shut for good
+##   the watch    a light runs up and down the spine and another through the
+##                wings, until the post's power is cut
+##   the bridge   three levers, once each: locks, lights, air
+##
+## The plan is the hull you see from space (vx_ph_ship), mirrored for half of
+## the seeds; who is in which cell, the furniture and the rounds change.
+## Models: art/voxel/pipeline/prison_ship.py (vx_ph_*).
+
+const MID := 28                  # the tile row down the middle of the spine
+const WING_X := [32, 49, 66]     # where each pair of wings leaves it
+const STEPS := [19, 15, 12, 10]  # how a wing curves away: the top row of each step
+const GATE_X := [29, 46, 63]
+const DOOR_W := 44.0             # an open cell's doorway (world units)
+const DANGER := 0.3
+const POOL_R := 58.0
+const POOL_T := 0.85             # s in the light before they are sure
+const EYE_V := 66.0
+const WALL_HI := 34.5
+const WALL_LO := 10.0
+const NAMES := ["Oren Vask", "Tilly Marsh", "Decker Roan", "Imre Fold", "Sana Quill", "Bo Lachlan", "Yusuf Kerr", "Nadia Prow"]
+const GUARDS := ["Officer Hale", "Officer Brandt", "Officer Osei"]
+const LEADERS := ["Red Maro", "The Deacon", "Long Hanna", "Cutter Bly"]
+const WARDENS := ["Warden Strake", "Warden Coyle", "Warden Amsel"]
+## guards at each place: engine, spine x3, wings A to C north then south, post, bridge
+const ROUNDS := {"guard": [1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 2, 1], "riot": [0, 1, 1, 2, 2, 1, 1, 2, 2, 1, 2, 2]}
+
+var cells: Array = []            # {p, r (its box), front (bars), n (wing), north, open, who}
+var gates: Array = []            # {r, down, up_for_good, x, k}
+var wings: Array = []            # {i (room), mouth, shut, path, name, locked}
+var eyes: Array = []             # the watch post's two lights
+var watch_on := true
+var lights := true
+var key := false
+var levers := {"locks": true, "lights": true, "air": true}
+var tower_p := Vector2.ZERO
+var gate_k: Array = []           # how far down each gate is drawn
+var told := {}
+
+func riot() -> bool:
+	return sv() in ["riot", "trapped"]
+
+func theme_name() -> String:
+	return "hulk"
+
+func site_theme() -> String:
+	return "hulk"
+
+# -------------------------------------------------------------------- build
+
+func _tile(x: int, y: int, model: String, place := ""):
+	gr.put(fx(x), y, 0.0, model, place)
+
+func _box(x: int, y: int, w: int, h: int, model: String, place := ""):
+	for v in range(h):
+		for u in range(w):
+			_tile(x + u, y + v, model, place)
+
+func _round(cx: float, cy: float, rx: float, ry: float, model: String, place: String):
+	for y in range(floori(cy - ry), ceili(cy + ry) + 1):
+		for x in range(floori(cx - rx), ceili(cx + rx) + 1):
+			if Vector2((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry).length() <= 1.0:
+				_tile(x, y, model, place)
+
+## A walkway two tiles wide through these points.
+func _walk(pts: Array, place: String):
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[i + 1]
+		var n := ceili(a.distance_to(b) * 2.0)
+		for k in range(n + 1):
+			var q := a.lerp(b, float(k) / n)
+			for v in range(2):
+				for u in range(2):
+					var x := floori(q.x) + u
+					var y := floori(q.y) + v
+					if gr.at(fx(x), y) == Grid.VOID:
+						_tile(x, y, "duct", place)
+
+func generate():
+	read_city()
+	side = "concord"
+	mw = 128
+	mh = 57
+	flip = int(mission.seed) % 2 == 1
+	bs = {"name": "the hole you cut", "hall": "#4c5157", "theme": "hulk", "posts": []}
+	vox.set_tint(RUST_SLOT, Color(str(bs.hall)))
+	gr = Grid.new(mw, mh)
+	_box(22, MID - 3, 66, 7, "deck")
+	for x in range(22, 88):
+		for y in range(MID - 3, MID + 4):
+			gr.room[y * mw + fx(x)] = ["The spine, aft", "The spine, amidships", "The spine, forward"][0 if x < 46 else (1 if x < 63 else 2)]
+	_round(15.0, MID + 0.5, 11.0, 11.0, "plate", "The engine room")
+	_round(95.0, MID + 0.5, 11.0, 11.0, "post", "The watch post")
+	_box(105, MID - 1, 4, 3, "post", "The watch post")
+	_round(114.5, MID + 0.5, 8.0, 9.0, "bridge", "The bridge")
+	names = ["The engine room", "The spine, aft", "The spine, amidships", "The spine, forward"]
+	for north in [true, false]:
+		for w in range(3):
+			_wing(w, north)
+	names.append_array(["The watch post", "The bridge", "The pipe run", "The guard walk"])
+	_walk([Vector2(17, 38), Vector2(29, 50), Vector2(63, 51), Vector2(66, 47), Vector2(64, 44)], "The pipe run")
+	_walk([Vector2(64, 12), Vector2(68, 5), Vector2(84, 5), Vector2(91, 11), Vector2(92, 18)], "The guard walk")
+	_hull()
+	settle(names)
+	for i in range(names.size()):
+		bs.posts.append([names[i], 0])
+	start_room = 0
+	goal_room = 11
+	hatch = at(8.5, MID + 0.5)
+	way_out = [{"k": "hatch", "p": hatch, "name": "the hole you cut", "go": "Leave"}]
+	exit_p = hatch
+	from = at(118.0, MID + 0.5)
+	player.p = hatch + Vector2(-26 if flip else 26, 8)
+	for w in wings:
+		for k in range((w.path as Array).size() - 1):
+			lanes.append([w.path[k], w.path[k + 1]])
+	for x in GATE_X:
+		lanes.append([at(x - 1.2, MID + 0.5), at(x + 2.2, MID + 0.5)])
+	_floor()
+	_shell()
+	_gates()
+	_cells()
+	_post_room()
+	_bridge()
+	_dress()
+	objective = {"kind": "hulk", "p": from, "done": false, "taken": false}
+	_people()
+	if riot():
+		for q in gates:
+			_drop(q)
+
+## One wing: four steps of walkway with a cell on the outside of each.
+func _wing(w: int, north: bool):
+	var x0: int = WING_X[w]
+	var nm := "Wing %s" % ["A", "B", "C", "D", "E", "F"][w + (0 if north else 3)]
+	names.append(nm)
+	var path: Array = []
+	for k in range(4):
+		var top: int = STEPS[k]
+		var y := top if north else 2 * MID - top - 4
+		_box(x0 + k * 4, y, 4, 5, "block", nm)
+		path.append(at(x0 + k * 4 + 2.0, y + 2.5))
+		var cy := top - 3 if north else 2 * MID - top + 1
+		_box(x0 + k * 4, cy, 3, 3, "cell")
+		cells.append({"r": Rect2(Vector2(fx(x0 + k * 4, 3), cy) * T, Vector2(3, 3) * T), "p": at(x0 + k * 4 + 1.5, cy + (1.7 if north else 1.5)), "n": wings.size(), "north": north, "open": false,
+			"y": (cy + 3 if north else cy) * T, "x": at(x0 + k * 4 + 1.5, 0).x, "checked": false})
+	var my := MID - 4 if north else MID + 4
+	_box(x0, my, 3, 1, "slot", nm)
+	path.push_front(at(x0 + 1.5, MID + (-2.0 if north else 3.0)))
+	wings.append({"i": names.size() - 1, "name": nm, "shut": false, "locked": false, "path": path, "north": north, "mouth": Rect2(Vector2(fx(x0, 3), my) * T + Vector2(0, 9), Vector2(3 * T, 6))})
+
+## Two tiles of hull round every floor, and all that lies between the wings
+## and the spine: the outline you see from space, with its fins.
+func _hull():
+	var far := {}
+	for x in range(mw):
+		var lo := mh
+		var hi := -1
+		for y in range(mh):
+			if gr.at(x, y) == Grid.VOID:
+				continue
+			lo = mini(lo, y)
+			hi = maxi(hi, y)
+			for v in range(-2, 3):
+				for u in range(-2, 3):
+					if absi(u) + absi(v) < 4:
+						far[Vector2i(x + u, y + v)] = true
+		for y in range(lo, hi + 1):
+			far[Vector2i(x, y)] = true
+	for x in range(2, 15):                       # two fins, swept back
+		for k in range(2 + int((15 - x) * 0.75) - maxi(0, 5 - x) * 2):
+			far[Vector2i(fx(x), MID - 11 - k)] = true
+			far[Vector2i(fx(x), MID + 11 + k)] = true
+	for q: Vector2i in far:
+		if q.x >= 0 and q.y >= 0 and q.x < mw and q.y < mh and gr.at(q.x, q.y) == Grid.VOID:
+			mass[q] = true
+
+func _floor():
+	var n := {"deck": [4, 26], "block": [4, 24], "plate": [3, 15], "post": [3, 9], "bridge": [2, 9], "cell": [2, 30], "duct": [2, 16], "slot": [1, 0]}
+	for q in tiles:
+		var nm: String = gr.model(q.x, q.y)
+		statics.append([pick("vx_ph_" + nm, int(n[nm][0]), q.x, q.y, int(n[nm][1])), (Vector2(q) + Vector2(0.5, 0.5)) * T, 0.0, RUST_SLOT, -1.5, -10000.0 + q.y * T])
+
+## Walls tall where you see their face and low where they would hide a floor;
+## past them the hull from above, and its flank falling away.
+func _shell():
+	for q: Vector2i in mass:
+		var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
+		var hides: bool = gr.at(q.x, q.y - 1) != Grid.VOID or gr.at(q.x, q.y - 2) != Grid.VOID
+		var by := false
+		for y in range(-1, 2):
+			for x in range(-1, 2):
+				by = by or gr.at(q.x + x, q.y + y) != Grid.VOID
+		var z := WALL_LO if hides else WALL_HI
+		if by:
+			var x0 := fx(q.x)
+			var kind := "steel" if x0 < 28 else ("post" if x0 > 83 else "block")
+			props.append([pick("vx_ph_wall_" + kind + "_low", 3, q.x, q.y, 34) if hides else pick("vx_ph_wall_" + kind, 5, q.x, q.y, 40), c, 0.0, RUST_SLOT, 0.0, c.y + T * 0.4])
+		else:
+			# nobody stands behind it, so it can be part of the picture; the ledge in front of a floor can't hide anyone either
+			statics.append([pick("vx_ph_hull", 5, q.x, q.y, 34), c, 0.0, RUST_SLOT, z, -5000.0 + c.y + (400.0 if not hides else 0.0)])
+		if not full(q.x, q.y + 1):
+			hang(q, z, "")
+
+func hang(q: Vector2i, z: float, _f: String):
+	var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
+	for k in range(FACES):
+		statics.append([pick("vx_ph_side", 3, q.x, q.y + k * 31, 30), c + Vector2(0, T * 0.5 - 3.0), 0.0, RUST_SLOT, z - FACE_H * (k + 1), -20000.0 + c.y - k])
+
+# ------------------------------------------------------- gates and cells
+
+func _gates():
+	for k in range(GATE_X.size()):
+		var x := (at(GATE_X[k] + 0.5, 0) as Vector2).x
+		gates.append({"x": x, "r": Rect2(x - 4.0, (MID - 3) * T, 8.0, 7 * T), "down": false, "stuck": false})
+		gate_k.append(0.0)
+		for y in range(MID - 3, MID + 4):
+			statics.append(["vx_ph_slot", Vector2(x, (y + 0.5) * T), 0.0, RUST_SLOT, -0.6, -9000.0 + y])
+		var p := Vector2(x + (18.0 if not flip else -18.0), (MID - 3) * T + 6.0)
+		props.append(["vx_ph_crank", p, 0.0, RUST_SLOT, 0.0, p.y])
+		use("crank", p + Vector2(0, 14), 3.6, "Wind the gate up", "Winding the gate up", {"i": k})
+	for k in range(wings.size()):
+		var w: Dictionary = wings[k]
+		var m: Rect2 = w.mouth
+		var y := (MID - 3) * T + 6.0 if w.north else (MID + 4) * T - 3.0
+		var p := Vector2(m.get_center().x + (T * 2.3 if not flip else -T * 2.3), y)
+		props.append(["vx_ph_crank", p, 0.0, RUST_SLOT, 0.0, p.y])
+		use("mouth", p + Vector2(0, 14 if w.north else -12), 2.2, "Shut " + str(w.name).replace("Wing", "wing"), "Shutting it", {"i": k, "mark": sv() == "riot"})
+
+func _drop(q: Dictionary):
+	if q.down or q.stuck:
+		return
+	q.down = true
+	block(q.r)
+
+func _cells():
+	var r := dice("cells")
+	var want := {}
+	var order: Array = range(cells.size())
+	for i in range(order.size() - 1, 0, -1):
+		var j := r.randi() % (i + 1)
+		var h = order[i]
+		order[i] = order[j]
+		order[j] = h
+	match sv():
+		"breakout", "bounty":
+			# never in the first pair of wings
+			for i in order:
+				if int(cells[i].n) % 3 != 0:
+					want[i] = "target"
+					break
+		"trapped":
+			var used_w := []
+			for i in order:
+				if want.size() < 3 and not used_w.has(int(cells[i].n) % 3):
+					want[i] = "crew"
+					used_w.append(int(cells[i].n) % 3)
+	for i in range(cells.size()):
+		var c: Dictionary = cells[i]
+		c.front = Rect2((c.r as Rect2).position.x, float(c.y) - 3.0, 3 * T, 6.0)
+		covers.append(c.front)
+		bars.append(c.front)
+		var kind: String = want.get(i, "")
+		if kind == "" and not (riot() and r.randf() < 0.55) and r.randf() < 0.72:
+			kind = "danger" if r.randf() < DANGER else "friend"
+		c.kind = kind
+		var s := -1.0 if flip else 1.0
+		props.append(["vx_ph_bunk", (c.p as Vector2) + Vector2(-24.0 * s, -4 if c.north else 0), 0.0, RUST_SLOT, 0.0, float(c.p.y) + 18.0])
+		props.append(["vx_ph_pan", (c.p as Vector2) + Vector2(24.0 * s, -24), 0.0, RUST_SLOT, 0.0, float(c.p.y) - 16.0])
+		covers.append(Rect2((c.p as Vector2) + Vector2(-24.0 * s - 9.0, -28), Vector2(18, 46)))
+		if kind != "":
+			c.who = Folk3.make("inmate" if kind != "crew" else "officer", hash([int(mission.seed), i]))
+			c.face = PI * 0.5 if c.north else -PI * 0.5
+			c.at = (c.p as Vector2) + Vector2(5.0 * s, 6 if c.north else -14)
+		var see: bool = kind == "crew" or kind == "target" and sv() == "breakout"
+		var front := Vector2(float(c.x), float(c.y) + (18.0 if c.north else -14.0))
+		if sv() == "bounty":
+			use("look", front, 0.9, "Look at who is in here", "Looking", {"i": i})
+			if kind == "":
+				uses.back().shut = true
+		else:
+			use("cell", front, 6.5, "Cut this cell open", "Cutting the lock", {"i": i, "mark": see})
+			if kind == "":
+				uses.back().shut = true
+
+func _post_room():
+	var i: int = names.find("The watch post")
+	tower_p = at(95.0, MID + 0.5)
+	solids.append(Rect2(tower_p - Vector2(30, 24), Vector2(60, 46)))
+	var b := back("vx_ph_breaker", i, 0.24, Vector2(44, 14))
+	props.pop_back()                             # drawn by hand: it has two states
+	use("breaker", b + Vector2(0, 22), 2.4, "Cut the watch post's power", "Pulling the breakers", {"at": b, "mark": true})
+	var d := back("vx_ph_desk", i, 0.78, Vector2(60, 20), false)
+	if sv() == "bounty":
+		use("log", d + Vector2(0, 26), 2.0, "Read the intake log", "Reading the log", {"mark": true})
+	else:
+		use("key", d + Vector2(0, 26), 0.8, "Take the cell key", "Taking the key", {"mark": sv() != "riot", "shut": sv() == "riot"})
+	back("vx_ph_rack", i, 0.5, Vector2(58, 14))
+	eyes = [{"path": [at(83.0, MID + 0.5), at(27.0, MID + 0.5)], "u": 0.0, "d": 1.0, "seen": 0.0, "p": at(83.0, MID + 0.5)}, {"path": [], "wing": -1, "u": 0.0, "d": 1.0, "seen": 0.0, "p": tower_p}]
+	_next_wing(eyes[1])
+
+func _bridge():
+	var i: int = names.find("The bridge")
+	var c := at(115.0, MID + 1.2)
+	props.append(["vx_ph_console", c, 0.0, RUST_SLOT, 0.0, c.y + 2.0])
+	covers.append(Rect2(c + Vector2(-50, -22), Vector2(100, 18)))
+	for s in [-1.0, 1.0]:
+		covers.append(Rect2(c + Vector2(s * 44.0 - 8.0, -6), Vector2(16, 18)))
+	var l := [["locks", "Shut every wing" if riot() else "Open every cell", "Throwing the locks"], ["lights", "Put the lights out", "Killing the lights"], ["air", "Thin the air in the wings", "Turning the air down"]]
+	for k in range(3):
+		use("lever", c + Vector2((k - 1) * 21.0, 6 if k != 1 else 2), 1.6, l[k][1], l[k][2], {"what": l[k][0], "mark": k == 0})
+	back("vx_ph_screens", i, 0.42, Vector2(84, 12))
+	light_at(c + Vector2(0, 14))
+
+func _dress():
+	var r := dice("dress")
+	var e := at(15.0, MID - 5.6)
+	props.append(["vx_ph_engine", e, 0.0, RUST_SLOT, 0.0, e.y + 20.0])
+	solids.append(Rect2(e - Vector2(56, 24), Vector2(112, 46)))
+	statics.append(["vx_ph_hatch", hatch, 0.0, RUST_SLOT, 0.4, -8200.0])
+	scatter("vx_ph_tank", 0, 2, Vector2(34, 28), true)
+	scatter("vx_int_crates", 0, 2, Vector2(28, 18), true)
+	chest(0)
+	for i in range(1, 4):
+		for nm in (["vx_ph_trolley", "vx_ph_laundry", "vx_int_cover_cases"] if not riot() else ["vx_ph_barricade", "vx_ph_drumfire", "vx_ph_laundry"]):
+			var sz: Vector2 = {"vx_ph_trolley": Vector2(30, 16), "vx_ph_laundry": Vector2(30, 20), "vx_ph_barricade": Vector2(78, 24), "vx_ph_drumfire": Vector2(16, 14)}.get(nm, Vector2(26, 20))
+			for p in scatter(nm, i, 1, sz):
+				if nm == "vx_ph_drumfire":
+					fires.append(p)
+	for i in range(4, 10):
+		if r.randf() < 0.6:
+			for p in scatter("vx_ph_drumfire" if riot() else "vx_ph_trolley", i, 1, Vector2(16, 14) if riot() else Vector2(30, 16)):
+				if riot():
+					fires.append(p)
+		if r.randf() < 0.4:
+			chest(i)
+	if riot():
+		for i in range(1, 3):
+			back("vx_ph_sheet", i, r.randf(), Vector2(64, 5), false)
+	else:
+		scatter("vx_ph_mess", 3, 1, Vector2(76, 40))
+	var po: int = names.find("The watch post")
+	scatter("vx_int_cover_cases", po, 2, Vector2(26, 20))
+	scatter("vx_ph_desk", po, 1, Vector2(60, 22))
+	var br: int = names.find("The bridge")
+	scatter("vx_int_cover_cases", br, 1, Vector2(26, 20))
+	chest(br)
+	for x in range(26, 88, 6):
+		lamps.append(at(x, MID - 2.0 if (x / 6) % 2 == 0 else MID + 3.0))
+	for w in wings:
+		for k in range(1, 5):
+			lamps.append(w.path[k])
+	for a in range(6):
+		lamps.append(tower_p + Vector2.from_angle(a * TAU / 6.0 + 0.3) * T * 7.6)
+	for p in [Vector2(12, 22), Vector2(20, 32), Vector2(9, 33), Vector2(24, 48), Vector2(40, 52), Vector2(56, 52), Vector2(74, 6), Vector2(88, 9)]:
+		lamps.append(at(p.x, p.y))
+
+var fires: Array = []
+
+# ------------------------------------------------------------------ people
+
+func _people():
+	var counts: Array = ROUNDS["riot" if riot() else "guard"]
+	for i in range(counts.size()):
+		var n := int(counts[i]) + (int(td().extra) if i % 4 == 2 or i == 10 else 0)
+		for e in post(n, i, "mix"):
+			if riot():
+				_rioter(e)
+	var l := post(1, 11)
+	if not l.is_empty():
+		var pool: Array = LEADERS if riot() else WARDENS
+		if riot():
+			l[0].street = Folk3.armed("inmate", int(mission.seed))
+			l[0].folk = l[0].street
+		var named := str(mission.get("boss", "")) if sv() == "riot" else ""
+		lead(l[0], named if named != "" else str(pool[absi(int(mission.seed)) % pool.size()]), 3.2 if sv() == "riot" else 2.4)
+		if sv() != "riot":
+			l[0].boss = false                    # in the way, not what you came for
+	uses.filter(func(u): return u.k == "mouth").map(func(u): u.shut = not riot())
+
+## In what they were wearing when the doors opened, with what they took.
+func _rioter(e: Dictionary):
+	if str(e.role) == "drone":
+		e.role = ""
+	if str(e.role) != "":
+		return
+	var gun := int(e.n) % 3 != 0
+	e.street = Folk3.armed("inmate", hash([int(mission.seed), int(e.n)])) if gun else Folk3.make("inmate", hash([int(mission.seed), int(e.n)]))
+	e.folk = e.street
+	if not gun:
+		_brawler(e)
+
+func _brawler(e: Dictionary):
+	e.rate = 0.0
+	e.range = 24.0
+	e.speed = float(foe.speed) * 1.25
+	e.dmg = float(foe.dmg) * float(td().dmg) * 1.2
+	e.bare = true
+
+# ------------------------------------------------------------- the cells
+
+func unlock(i: int):
+	var c: Dictionary = cells[i]
+	if c.open:
+		return
+	c.open = true
+	for u in uses:
+		if str(u.k) in ["cell", "look"] and int(u.i) == i:
+			u.shut = true
+	unblock(c.front)
+	var f: Rect2 = c.front
+	var w := (f.size.x - DOOR_W) * 0.5
+	for side_r in [Rect2(f.position, Vector2(w, f.size.y)), Rect2(f.end.x - w, f.position.y, w, f.size.y)]:
+		covers.append(side_r)
+		bars.append(side_r)
+	patch(f.grow(8.0))
+	_let_out(c)
+
+func _let_out(c: Dictionary):
+	var kind := str(c.kind)
+	c.kind = ""
+	if kind == "" or c.get("asleep", false) and kind in ["friend", "danger"]:
+		return
+	if kind == "crew" or kind == "target" and sv() == "breakout":
+		hostages.append({"p": c.at, "following": true, "face": c.face, "walk": 0.0, "v": Vector2.ZERO, "moving": false, "name": str(c.get("name", mission.get("who", "They"))), "folk": c.who})
+		g.audio.play("contract", Vector2.ZERO, -6.0)
+		g.notify("%s is out and following you" % str(hostages.back().name), Color("#8fe07a"))
+		return
+	if kind == "target":
+		_fugitive(c)
+		return
+	if not twist.has("rivals"):
+		twist = {"k": "inmates", "at": 0.0, "start": alive(), "rivals": []}
+	var e := spawn_enemy(c.at, int(wings[int(c.n)].i), "")
+	var armed: bool = int(e.n) % 3 == 0
+	e.street = Folk3.armed("inmate", int(c.who.seed)) if armed else c.who
+	if armed:
+		e.street.merge({"skin": c.who.skin, "head": c.who.head}, true)
+	e.folk = e.street
+	e.rival = true
+	e.turned = kind == "friend"
+	e.bare = true
+	e.notice = 0.0
+	if not armed:
+		_brawler(e)
+	e.hp = float(foe.hp) * float(td().hp) * 0.9
+	e.max_hp = e.hp
+	e.state = "fight"
+	twist.rivals.append(e)
+
+## Found: the guards were paid to keep them quiet, not to keep them in.
+func _fugitive(c: Dictionary):
+	var e := spawn_enemy(c.at, int(wings[int(c.n)].i), "")
+	e.street = Folk3.armed("inmate", int(c.who.seed))
+	e.street.merge({"skin": c.who.skin, "head": c.who.head}, true)
+	e.folk = e.street
+	lead(e, str(mission.get("boss", "The fugitive")))
+	e.state = "fight"
+	e.stagger = 0.8
+	alert_near(e.p, 300.0)
+	for i in range(cells.size()):                # and whistles for the neighbours
+		if int(cells[i].n) == int(c.n) and not cells[i].open and str(cells[i].kind) == "danger":
+			unlock(i)
+	g.combat.alert("%s was in cell %d all along" % [str(e.name), 1 + cells.find(c)], Color("#ff6a5a"), true, "Found them")
+
+func shut_wing(k: int) -> bool:
+	var w: Dictionary = wings[k]
+	if w.shut or gr.place(floori(player.p.x / T), floori(player.p.y / T)) == str(w.name):
+		return false
+	w.shut = true
+	block(w.mouth)
+	for u in uses:
+		if str(u.k) == "mouth" and int(u.i) == k:
+			u.shut = true
+	return true
+
+func in_wing(p: Vector2, k: int) -> bool:
+	return gr.place(floori(p.x / T), floori(p.y / T)) == str(wings[k].name)
+
+## Is a wing done with: shut, or nobody in it who would come out?
+func quiet(k: int) -> bool:
+	return bool(wings[k].shut) or not enemies.any(func(e): return not e.dead and not e.get("surrendered", false) and int(e.room) == int(wings[k].i))
+
+# ------------------------------------------------------------------ uses
+
+func can_use(u: Dictionary) -> bool:
+	match str(u.k):
+		"crank":
+			return bool(gates[int(u.i)].down)
+		"cell":
+			u.need = 1.2 if key else 6.5
+			u.verb = "Unlock this cell" if key else "Cut this cell open (loud)"
+			u.doing = "Unlocking it" if key else "Cutting the lock"
+	return super(u)
+
+func work_on(dt: float):
+	super(dt)
+	var u := using()
+	if not u.is_empty() and str(u.k) == "cell" and not key and fmod(float(u.t), 1.6) < dt:
+		alert_near(u.p, 260.0)
+		g.audio.play("clamp", Vector2.ZERO, -8.0)
+
+func used(u: Dictionary):
+	match str(u.k):
+		"crank":
+			var q: Dictionary = gates[int(u.i)]
+			q.down = false
+			q.stuck = true
+			unblock(q.r)
+			g.audio.play("clamp", Vector2.ZERO)
+		"mouth":
+			if shut_wing(int(u.i)):
+				g.audio.play("clamp", Vector2.ZERO)
+				_wing_news()
+		"cell":
+			if not key:
+				g.ground.crime(mission)
+			unlock(int(u.i))
+		"look":
+			_look(u)
+		"key":
+			u.shut = true
+			key = true
+			g.audio.play("discover", Vector2.ZERO, -6.0)
+			g.notify("The cell key. It opens any door here, and quietly", Color("#8fe07a"))
+		"log":
+			u.shut = true
+			for i in range(cells.size()):
+				if str(cells[i].kind) == "target":
+					told["log"] = str(wings[int(cells[i].n)].name).replace("Wing", "wing")
+			g.audio.play("discover", Vector2.ZERO, -6.0)
+			g.notify("A name that isn't on any charge sheet, moved to %s last week" % str(told.get("log", "")), Color("#8fe07a"))
+		"breaker":
+			u.shut = true
+			_cut_power("The watch post is blind")
+		"lever":
+			u.shut = true
+			_lever(str(u.what))
+
+func _look(u: Dictionary):
+	var c: Dictionary = cells[int(u.i)]
+	u.shut = true
+	c.checked = true
+	if str(c.kind) == "target":
+		unlock(int(u.i))
+		return
+	g.audio.play("tick", Vector2.ZERO)
+	var l := ["Not them. \"You're blocking my light.\"", "Not them. \"Whoever you're after, I'm not him.\"", "Not them. \"Try another wing, friend.\"", "Not them. They turn to the wall."]
+	g.notify(l[int(u.i) % l.size()], Color("#ffd27a"))
+
+func _cut_power(line: String):
+	if not watch_on:
+		return
+	watch_on = false
+	for u in uses:
+		if str(u.k) == "breaker":
+			u.shut = true
+	g.audio.play("clamp", Vector2.ZERO)
+	g.notify(line, Color("#8fe07a"))
+	relight()
+
+func _lever(what: String):
+	levers[what] = false
+	g.audio.play("clamp", Vector2.ZERO)
+	shake = maxf(shake, 0.4)
+	match what:
+		"locks":
+			if riot():
+				for k in range(wings.size()):
+					shut_wing(k)
+				g.notify("Every wing slams shut", Color("#8fe07a"))
+				_wing_news()
+				return
+			g.ground.crime(mission)
+			for i in range(cells.size()):
+				unlock(i)
+			raise_alarm()
+			g.combat.alert("Every cell on the ship is open", Color("#ffb347"), true, "The locks")
+		"lights":
+			lights = false
+			_cut_power("The lights go out from end to end. Nobody sees far now, and the watch post sees nothing")
+			relight()
+		"air":
+			var n := 0
+			for c in cells:
+				c.asleep = true
+			for e in enemies:
+				for k in range(wings.size()):
+					if not e.dead and not e.boss and not e.get("surrendered", false) and in_wing(e.p, k):
+						surrender(e, false)
+						n += 1
+						break
+			g.notify("The wings are gasping: %d down on their knees" % n if n > 0 else "The air thins in the wings, and it goes very quiet", Color("#8fe07a"))
+
+func _wing_news():
+	if sv() == "riot" and not objective.done:
+		var n := range(wings.size()).filter(func(k): return not quiet(k)).size()
+		if n > 0:
+			g.notify("%d wing%s still loose" % [n, "" if n == 1 else "s"], Color("#ffb347"))
+
+func see_r() -> float:
+	return super() * (1.0 if lights else 0.5)
+
+# -------------------------------------------------------------- the alarm
+
+func raise_alarm():
+	if alarm:
+		return
+	alarm = true
+	squads = 1 + tier_n() / 2
+	squad_t = 9.0
+	var l: Array = enemies.filter(func(e): return not e.dead and not e.get("rival", false) and not e.get("surrendered", false))
+	l.sort_custom(func(a, b): return (a.p as Vector2).distance_to(player.p) < (b.p as Vector2).distance_to(player.p))
+	for i in range(mini(3, l.size())):
+		l[i].state = "fight"
+		l[i].hunt = true
+	g.audio.play("alert", Vector2.ZERO)
+	if riot():
+		g.combat.alert("They're banging on the pipes. The whole ship knows", Color("#ff6b4a"), true, "Alarm")
+	else:
+		g.combat.alert("The gates are down. Wind them up, or go round", Color("#ff6b4a"), true, "Alarm")
+		for q in gates:
+			_drop(q)
+	relight()
+
+func _step_alarm(dt: float):
+	if not alarm:
+		var hot := enemies.any(func(e): return not e.dead and str(e.state) == "fight" and not e.get("rival", false) and not e.get("surrendered", false) and float(e.get("stagger", 0.0)) <= 0.0)
+		call_t = call_t + dt if hot else maxf(0.0, call_t - dt)
+		if call_t > CALL * (1.0 if not riot() else 2.5):
+			raise_alarm()
+		return
+	if squads <= 0 or objective.done and not riot() and squads <= 0:
+		return
+	squad_t -= dt
+	if squad_t > 0.0:
+		return
+	squads -= 1
+	squad_t = SQUAD_GAP
+	for k in range(2 + int(tier_n() / 3)):
+		var e := spawn_enemy(from + Vector2(rng.randf_range(-30, 30), rng.randf_range(-30, 30)), 11, "")
+		e.notice = 0.0
+		if riot():
+			_rioter(e)
+		e.state = "fight"
+		e.hunt = true
+	g.notify("More of them are coming aft from the bridge", Color("#ff6b4a"))
+
+# --------------------------------------------------------- the watch post
+
+func _next_wing(eye: Dictionary):
+	eye.wing = (int(eye.wing) + 1 + (absi(int(mission.seed)) % 2 if int(eye.wing) >= 0 else 0)) % wings.size()
+	eye.path = (wings[int(eye.wing)].path as Array).slice(1)
+	eye.u = 0.0
+	eye.d = 1.0
+
+func watching() -> bool:
+	return watch_on and not alarm
+
+func _step_eyes(dt: float):
+	if not watching() or dead:
+		return
+	for eye in eyes:
+		var pts: Array = eye.path
+		var l := 0.0
+		for i in range(pts.size() - 1):
+			l += (pts[i] as Vector2).distance_to(pts[i + 1])
+		var held: bool = float(eye.seen) > 0.0
+		if not held:
+			eye.u = float(eye.u) + dt * EYE_V * float(eye.d)
+		if float(eye.u) >= l:
+			eye.d = -1.0
+		if float(eye.u) < 0.0:
+			eye.u = 0.0
+			eye.d = 1.0
+			if eye.has("wing"):
+				_next_wing(eye)
+				continue
+		var u := float(eye.u)
+		var p: Vector2 = pts[0]
+		for i in range(pts.size() - 1):
+			var s := (pts[i] as Vector2).distance_to(pts[i + 1])
+			p = (pts[i] as Vector2).lerp(pts[i + 1], clampf(u / maxf(s, 1.0), 0.0, 1.0))
+			if u <= s:
+				break
+			u -= s
+		eye.p = p
+		if t > GRACE and not tricks.hidden() and (player.p as Vector2).distance_to(p) < POOL_R:
+			if float(eye.seen) <= 0.0:
+				g.audio.play("tick", Vector2.ZERO, -2.0)
+			eye.seen = float(eye.seen) + dt / POOL_T
+			if float(eye.seen) >= 1.0:
+				g.notify("The watch post has you in its light", Color("#ff6b4a"))
+				alert_near(player.p, 300.0)
+				raise_alarm()
+				return
+		else:
+			eye.seen = maxf(0.0, float(eye.seen) - dt * 1.4)
+
+# --------------------------------------------------------------- the frame
+
+func step_mission(dt: float):
+	_step_alarm(dt)
+	working = false
+	_step_eyes(dt)
+	for k in range(gates.size()):
+		gate_k[k] = move_toward(float(gate_k[k]), 1.0 if gates[k].down else 0.0, dt * (3.2 if gates[k].down else 1.4))
+	if dead or leaving:
+		return
+	work_on(dt)
+	for i in range(hostages.size()):
+		var h: Dictionary = hostages[i]
+		if h.following:
+			follow(h, player.p if i == 0 else hostages[i - 1].p, 22.0, dt)
+	_step_job()
+	music_heat = 3.0 if alarm and fighting() else (2.0 if fighting() else (1.0 if not objective.done else 0.6))
+
+func _step_job():
+	if objective.done or objective.get("failed", false):
+		return
+	match sv():
+		"breakout", "trapped":
+			var n := 1 if sv() == "breakout" else 3
+			if hostages.size() >= n and hostages.all(func(h): return (h.p as Vector2).distance_to(hatch) < 110.0):
+				if sv() == "breakout":
+					g.ground.crime(mission)
+				win("%s aboard. Out through the hatch" % ("Everyone's" if n > 1 else "They're"))
+		"bounty":
+			if not boss.is_empty() and boss.has("street") and boss.dead:
+				win("%s is down. Back out the way you came" % str(boss.name))
+		"riot":
+			if not boss.is_empty() and boss.dead and range(wings.size()).all(func(k): return quiet(k)):
+				for e in enemies:
+					if not e.dead and not e.get("surrendered", false):
+						surrender(e, false)
+				win("The leader is down and every wing is shut. The ship is quiet")
+
+func objective_text() -> String:
+	if objective.get("failed", false):
+		return "Failed. Leave by the hatch"
+	if objective.done:
+		return "Done: leave through the hatch in the engine room"
+	match sv():
+		"breakout":
+			if not hostages.is_empty():
+				return "Walk %s back to the hatch, %d m" % [str(hostages[0].name), metres(hatch)]
+			for i in range(cells.size()):
+				if str(cells[i].kind) == "target":
+					return "%s is in %s, %d m%s" % [str(mission.get("who", "Your prisoner")), str(wings[int(cells[i].n)].name).replace("Wing", "wing"), metres(cells[i].p), "" if key else ". The watch post keeps a key"]
+		"trapped":
+			var left_n := 3 - hostages.size()
+			if left_n <= 0:
+				return "Walk all three back to the hatch, %d m" % metres(hatch)
+			var best := INF
+			for c in cells:
+				if str(c.kind) == "crew":
+					best = minf(best, (c.p as Vector2).distance_to(player.p))
+			return "Free the crew: %d of 3 out. The nearest is %d m away" % [hostages.size(), int(best / 10.0)]
+		"bounty":
+			if not boss.is_empty() and boss.has("street"):
+				return "Take down %s" % str(boss.name)
+			var hint := _hint()
+			return "Find %s among the prisoners%s" % [str(mission.get("boss", "the fugitive")), hint]
+		"riot":
+			var loose := range(wings.size()).filter(func(k): return not quiet(k)).size()
+			var a := "" if boss.is_empty() or boss.dead else "Put %s down on the bridge" % str(boss.name)
+			var b := "" if loose == 0 else "%s %d wing%s" % ["shut or clear" if a != "" else "Shut or clear", loose, "" if loose == 1 else "s"]
+			return a + (" and " if a != "" and b != "" else "") + b
+	return ""
+
+## The cells already ruled out narrow it down.
+func _hint() -> String:
+	var open_n := cells.filter(func(c): return not c.open and not c.checked and str(c.kind) != "").size()
+	if told.has("log"):
+		return ": the watch post's log says %s" % str(told.log)
+	return ": %d cells to look in. The watch post keeps a log" % open_n
+
+# -------------------------------------------------------------------- light
+
+func light_mood() -> String:
+	if not lights:
+		return "hulk_dark"
+	return "lockdown" if alarm else "hulk"
+
+func lamp_light(i: int, p: Vector2) -> Array:
+	var x := fx(floori(p.x / T))
+	if not lights:
+		return [InteriorLight.RED, 0.3, 2.6] if i % 3 == 0 else []
+	if alarm and i % 2 == 0:
+		return [InteriorLight.RED, 0.85, 3.6]
+	if x < 28:
+		return [Color(1.0, 0.62, 0.3), 0.85, 3.6]
+	if x > 83:
+		return [Color(0.62, 0.86, 1.0), 0.8, 3.8]
+	if absf(p.y / T - MID) < 5.0:
+		return [Color(0.86, 0.95, 0.82), 0.8, 3.8] if i % 5 != 3 else [Color(0.86, 0.95, 0.82), 0.25, 2.6]
+	return [Color(0.98, 0.86, 0.56), 0.72, 3.4] if i % 4 != 1 else [Color(0.66, 0.9, 0.72), 0.5, 3.0]
+
+func paint_light(lm):
+	lm.pool(hatch, T * 3.4, Color(1.0, 0.55, 0.25), 0.9)
+	lm.pool(at(17.5, MID - 3.2), T * 4.0, Color(1.0, 0.55, 0.2), 0.8)
+	lm.pool(tower_p, T * 5.0, Color(0.4, 0.8, 1.0), 0.7 if watch_on else 0.1)
+	if lights:
+		lm.pool(at(115.0, MID + 1.6), T * 4.4, Color(0.45, 0.85, 1.0), 0.8)
+	for p in fires:
+		lm.pool(p, T * 3.4, Color(1.0, 0.55, 0.2), 0.9)
+
+# --------------------------------------------------------------------- draw
+
+func draw_room(v):
+	super(v)
+	var z0 := Color(0, 0, 0, 1)
+	for c in cells:
+		if not visible_at(c.p, 80.0):
+			continue
+		var p := Vector2(float(c.x), float(c.y))
+		v.put("vx_ph_bars_open" if c.open else "vx_ph_bars", p, 0.0, 1.0, z0, 0.0, p.y)
+		if str(c.kind) != "":
+			var who: Dictionary = c.who
+			v.begin_group()
+			var to: float = ((player.p as Vector2) - (c.at as Vector2)).angle()
+			var near_you: bool = (player.p as Vector2).distance_to(c.at) < 110.0
+			var down: bool = c.get("asleep", false)
+			Folk3.draw(v, who, c.at, to if near_you else float(c.face), 0.0, float(c.at.y) + 0.1, 0.0, false, "" if down else Folk3.doing(who, "talk" if near_you else "wait", t), "sit" if down else "")
+			v.end_group()
+	for w in wings:
+		if w.shut and visible_at((w.mouth as Rect2).get_center(), 80.0):
+			var p: Vector2 = (w.mouth as Rect2).get_center()
+			v.put("vx_ph_bars", p, 0.0, 1.0, z0, 0.0, p.y)
+	for k in range(gates.size()):
+		var q: Dictionary = gates[k]
+		var gp := Vector2(float(q.x), (MID + 0.5) * T)
+		if not visible_at(gp, 130.0):
+			continue
+		var f := float(gate_k[k])
+		for y in range(MID - 3, MID + 4):
+			var p := Vector2(float(q.x), (y + 0.5) * T)
+			if f > 0.02:
+				v.put("vx_ph_gate", p, 0.0, 1.0, z0, lerpf(44.0, 0.0, f * f), p.y + 8.0)
+		if q.down:
+			v.add_light(gp + Vector2(0, -60), 34.0, 80.0, Color(1.0, 0.25, 0.15), 0.6 + 0.4 * sin(t * 6.0))
+	if visible_at(tower_p, 140.0):
+		v.put("vx_ph_tower", tower_p, 0.0, 1.0, z0, 0.0, tower_p.y + 26.0)
+		var a := t * 0.4
+		if watching() and not eyes.is_empty():
+			a = ((eyes[1].p as Vector2) - tower_p).angle()
+		v.put("vx_ph_eye", tower_p, a, 1.0, z0, 86.0, tower_p.y + 27.0)
+	for u in uses:
+		if str(u.k) == "breaker" and visible_at(u.at, 60.0):
+			v.put("vx_ph_breaker" if watch_on else "vx_ph_breaker_off", u.at, 0.0, 1.0, z0, 0.0, u.at.y + 6.0)
+	for p in fires:
+		if visible_at(p, 60.0):
+			v.add_light(p, 24.0, 90.0, Color(1.0, 0.55, 0.2), 0.8 + 0.25 * sin(t * 11.0 + p.x))
+	if watching():
+		for eye in eyes:
+			if visible_at(eye.p, 90.0):
+				v.add_light(eye.p, 30.0, 112.0, Color(0.95, 0.98, 1.0).lerp(Color(1.0, 0.5, 0.35), clampf(float(eye.seen), 0.0, 1.0)), 1.8)
+
+func draw_fx():
+	if watching():
+		for eye in eyes:
+			if not visible_at(eye.p, 90.0):
+				continue
+			var col := Color(0.9, 0.96, 1.0).lerp(Color(1.0, 0.4, 0.3), clampf(float(eye.seen), 0.0, 1.0))
+			var b := up_at(eye.p, 0.0)
+			fx_node.draw_circle(b, POOL_R, Color(col, 0.1))
+			fx_node.draw_circle(b, POOL_R * 0.66, Color(col, 0.1))
+			fx_node.draw_arc(b, POOL_R, 0.0, TAU, 40, Color(col, 0.35), 1.2)
+	super()
+
+func mood_line() -> String:
+	if riot():
+		return "the ship knows you're here" if alarm else "riot"
+	return super() + ("" if not watching() else "  ·  the watch post is looking")

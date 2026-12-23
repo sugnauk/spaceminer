@@ -141,6 +141,18 @@ static func dev_high(g, way: String):
 	g.ground.ensure_mode()
 	g.scenes.enter("roofs" if str(m.type) == "rooftop" else "afterhours", {"mission": m, "way": way})
 
+## dev: aboard a prison ship or a refinery (prison_ship.gd, refinery.gd).
+static func dev_deep(g, ty: String):
+	var sv := ""
+	var args := OS.get_cmdline_user_args()
+	if "--g-sv" in args:
+		sv = args[args.find("--g-sv") + 1]
+	var m: Dictionary = g.ground.deep_offer(g.ground.system_here(), 1, ty, false, sv)
+	m.erase("dil")
+	m.tier = 1
+	g.ground.st().active = dev_mission(g, m)
+	g.ground.board()
+
 ## dev: a gear set for the playtest (starter, mid or late game).
 static func dev_kit(g, kit: String):
 	var ps: Dictionary = g.personal.st()

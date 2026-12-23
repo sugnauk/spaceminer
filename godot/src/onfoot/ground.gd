@@ -130,6 +130,30 @@ const HIGH_VARS := {
 const HIGH_FOES := {"rooftop": ["bandit", "rust"], "afterhours": ["guard"]}
 const AFTER_ODDS := 0.4          # how often the Back Room has an after-hours job where there is a capital
 const STREET_VAR_ODDS := 0.55
+## Two big sites in space, boarded from your ship (stage 6): a prison ship
+## (src/stations/prison_ship.gd) and a refinery over molten ore
+## (refinery.gd). deep_offer() makes them; m.sv says what for. {place, who}.
+const DEEP_ODDS := 0.4           # how often a board of either kind has one
+const DEEP_TYPES := {
+	"hulk": {"name": "Prison ship", "pay": 1.6, "crime": 2.3, "scene": "hulk", "legal": ["riot", "trapped", "bounty"], "illegal": ["breakout"],
+		"sites": ["ISV Penance", "The Long Sentence", "ISV Contrition", "Harrow Gaol", "The Quiet Term", "ISV Forbearance"],
+		"foes": {"riot": ["bandit"], "trapped": ["bandit"], "bounty": ["guard"], "breakout": ["guard"]},
+		"desc": {
+			"riot": "The prisoners aboard %s have the ship. Cut your way in through the engine room, put their leader down on the bridge, and shut or clear all six wings.",
+			"trapped": "There's a riot aboard %s and three of the crew are locked in cells somewhere in the wings. Cut your way in, get them out and walk them back.",
+			"bounty": "{who} is wanted in four systems and is hiding in plain sight: in a cell aboard %s, with the guards paid to say nothing. Cut your way in and look in the cells. The guards won't let you.",
+			"breakout": "{who} is locked up aboard %s and somebody wants them out. Cut your way in, open one cell and walk them back. If the alarm goes, three gates drop between you and your ship."}},
+	"refinery": {"name": "Refinery", "pay": 1.55, "crime": 2.2, "scene": "refinery", "legal": ["meltdown", "raiders", "engineers"], "illegal": ["sabotage"],
+		"sites": ["Cinder Works", "Old Kettle", "Number Nine Melt", "Brightpour", "The Ladle", "Slagmouth"],
+		"foes": {"meltdown": ["machine", "bandit"], "raiders": ["bandit", "wrecker", "rust"], "engineers": ["machine", "wrecker"], "sabotage": ["guard"]},
+		"desc": {
+			"meltdown": "The melt at %s is running away. Get aboard and open its four cooling valves before the pots go. %s are in the way.",
+			"raiders": "%s has been taken by %s. Get aboard, fight your way over the melt and put their leader down. Mind the red tanks, and the crucible: it still pours.",
+			"engineers": "Four engineers are cut off at %s, on the islands over the melt, with %s between them and the landing arm. Cool the channels, get them out.",
+			"sabotage": "A rival wants %s cold for a month. Get past its guards, wreck the three pumps and the control room, and get off before the melt sets."}},
+}
+const DEEP_WHO := {"machine": "its own security robots", "bandit": "pirates", "wrecker": "the Wreckers", "rust": "Clan outcasts", "guard": "company guards"}
+const FUGITIVES := ["Tobias Crane", "Mother Vell", "Silas Okoro", "Wren Dacosta", "The Accountant", "Finch Morrow"]
 ## Share of surface jobs at each kind of site that go in at night.
 const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
 const WRECKERS := 0.4            # share of bandit jobs that turn out to be theirs
@@ -156,6 +180,8 @@ func ensure_mode():
 		sc.register_mode("pit", {"scene": "res://src/stations/pit_fight.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
 		sc.register_mode("heart", {"scene": "res://src/stations/heart_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("roofs", {"scene": "res://src/planets/rooftops.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("hulk", {"scene": "res://src/stations/prison_ship.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("refinery", {"scene": "res://src/stations/refinery.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("afterhours", {"scene": "res://src/planets/after_hours.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
 
 func store_default() -> Dictionary:
@@ -212,6 +238,9 @@ func offers(key: String) -> Array:
 			var sj := street_offer(si, int(st().seq))
 			if not sj.is_empty() and out.size() > 1:
 				out[0] = sj
+			var dp := deep_offer(si, int(st().seq))
+			if not dp.is_empty() and out.size() > 1:
+				out[0 if sj.is_empty() else 1] = dp
 			var fo := field_offer(si, int(st().seq))
 			if not fo.is_empty():
 				out[2] = fo          # in the planet job's place
@@ -228,6 +257,9 @@ func offers(key: String) -> Array:
 			var co := field_offer(si, int(st().seq), "", true)
 			if not co.is_empty():
 				out[2] = co
+			var dp := deep_offer(si, int(st().seq), "", true)
+			if not dp.is_empty() and out.size() > 1:
+				out[1] = dp
 		g.dilemmas.board(key, si, out)
 		s.offers[key] = out
 	return s.offers[key]
@@ -482,6 +514,44 @@ func field_offer(si: int, salt: int, force := "", illegal := false) -> Dictionar
 	extras(m)
 	return m
 
+## A prison ship or a refinery near one of this system's worlds, now and then
+## ({} for none). Its own dice, like the street jobs'.
+func deep_offer(si: int, salt: int, force := "", illegal := false, sv := "") -> Dictionary:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash("%s:%d:%d:%d" % ["deep_dark" if illegal else "deep", si, salt, int(g.S.get("galaxy", {}).get("seed", 0))])
+	if force == "" and r.randf() >= DEEP_ODDS:
+		return {}
+	var was := rng
+	rng = r
+	var ty: String = force if force != "" else str(DEEP_TYPES.keys()[r.randi() % DEEP_TYPES.size()])
+	var td: Dictionary = DEEP_TYPES[ty]
+	var kinds: Array = td.illegal if illegal else td.legal
+	if sv == "":
+		sv = str(kinds[r.randi() % kinds.size()])
+	illegal = sv in td.illegal
+	var who: Array = td.foes[sv]
+	var foe: String = who[r.randi() % who.size()]
+	var ws := worlds_here()
+	var wi: int = ws[r.randi() % ws.size()]
+	var tier: int = g.dilemmas.tier_for(illegal, fit_tier(roll_tier()))
+	var s := st()
+	s.seq = int(s.seq) + 1
+	var site: String = td.sites[r.randi() % (td.sites as Array).size()]
+	var m := {"id": "g%d" % int(s.seq), "type": ty, "sv": sv, "illegal": illegal, "foe": foe, "tier": tier, "wi": wi,
+		"reward": g.pay.tidy(minf(MAX_PAY, pay_for(tier) * float(td.crime if illegal else td.pay) * g.dilemmas.pay_mult(illegal))), "seed": r.randi(), "site": site,
+		"name": "%s: %s" % [str(td.name), site]}
+	if sv == "bounty":
+		m.boss = FUGITIVES[r.randi() % FUGITIVES.size()]
+	if sv == "breakout":
+		m.who = FUGITIVES[r.randi() % FUGITIVES.size()]
+	var d := str(td.desc[sv]).replace("{who}", str(m.get("boss", m.get("who", ""))))
+	m.desc = d % ([site, str(DEEP_WHO[foe])] if d.count("%s") == 2 else [site])
+	if sv == "meltdown":
+		m.desc = d % [site, str(DEEP_WHO[foe]).substr(0, 1).to_upper() + str(DEEP_WHO[foe]).substr(1)]
+	rng = was
+	extras(m)
+	return m
+
 ## A training fight on foot (tests and dev tools use it): a tier-1 job, taken at
 ## once. With a landing site key it is a surface job there ("clear" at a
 ## camp or ore field, "rescue" at a crash); with "" it is a bandit-held
@@ -732,7 +802,7 @@ func board() -> bool:
 	if m.is_empty() or m.has("site_key") or board_lock(m) != "":
 		return false
 	ensure_mode()
-	return g.scenes.enter("warbase" if m.has("warbase") else "derelict", {"label": "BOARDING", "sub": str(m.site), "mission": m})
+	return g.scenes.enter("warbase" if m.has("warbase") else str(DEEP_TYPES.get(str(m.type), {}).get("scene", "derelict")), {"label": "BOARDING", "sub": str(m.site), "mission": m})
 
 func hud_text() -> String:
 	var m := active()

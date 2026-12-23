@@ -248,7 +248,7 @@ func _feet() -> Array:
 	return out
 
 func _is_wall(nm: String) -> bool:
-	for w in ["vx_int_hull_", "vx_int_wall_", "vx_pr_rock_wall", "vx_pr_rock_low", "vx_pr_rock_side", "vx_pr_wall", "vx_int_bulkhead", "vx_sd_", "vx_sc_", "vx_rf_para", "vx_rf_glass", "vx_rf_wall", "vx_rf_plank"]:
+	for w in ["vx_int_hull_", "vx_int_wall_", "vx_pr_rock_wall", "vx_pr_rock_low", "vx_pr_rock_side", "vx_pr_wall", "vx_int_bulkhead", "vx_sd_", "vx_sc_", "vx_rf_para", "vx_rf_glass", "vx_rf_wall", "vx_rf_plank", "vx_ph_", "vx_rn_"]:
 		if nm.begins_with(w):
 			return true
 	return false
