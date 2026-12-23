@@ -239,11 +239,13 @@ func step(dt: float, off: bool):
 	if off and st != "dying":
 		speed = move_toward(speed, 0.0, dt * 500.0)
 		_gait(dt)
+		_heave(dt)
 		_pose()
 		_aim_points()
 		return
 	call("_st_" + st, dt)
 	_gait(dt)
+	_heave(dt)
 	_pose()
 	_push()
 	_gulp(dt)
@@ -265,6 +267,44 @@ func _stance(dt: float, z: float, pt: float, hz: float, tl: float, quick := 4.0,
 	head_z = lerpf(head_z, hz, k)
 	head_out = lerpf(head_out, out, k)
 	tilt = lerpf(tilt, tl, k)
+
+## What its weight does on top of the pose, looks only: every part hangs on a
+## spring. [how stiff, how damped]
+const SPRING := {"z": [130.0, 9.0], "pitch": [90.0, 8.0], "roll": [80.0, 7.0], "sway": [95.0, 4.2], "tail": [34.0, 5.0], "tail_z": [60.0, 5.0], "head": [70.0, 9.0], "head_z": [80.0, 8.0], "head_x": [120.0, 9.0]}
+var heave := {}                   # {part: [where, how fast]}
+var yaw_was := 0.0
+var speed_was := 0.0
+
+func _hang(k: String) -> float:
+	return float(heave[k][0]) if heave.has(k) else 0.0
+
+## A shove to its weight: {part: how fast}.
+func _kick(d: Dictionary):
+	for k in d:
+		if not heave.has(k):
+			heave[k] = [0.0, 0.0]
+		heave[k][1] = float(heave[k][1]) + float(d[k])
+
+func _heave(dt: float):
+	if dt <= 0.0:
+		return
+	var turn_v := clampf(angle_difference(yaw_was, yaw) / dt, -3.5, 3.5)
+	var push := clampf((speed - speed_was) / dt, -1200.0, 1200.0)
+	yaw_was = yaw
+	speed_was = speed
+	var pace := clampf(speed / 420.0, 0.0, 1.0)
+	# tail and head are left behind in a turn, the body leans out of it and sits back as it sets off
+	var to := {"tail": -turn_v * 0.42, "head": -turn_v * 0.07, "roll": -turn_v * (0.015 + 0.035 * pace), "pitch": push * 0.00004, "head_x": -push * 0.004, "tail_z": 10.0 * pace}
+	for k in SPRING:
+		if not heave.has(k):
+			heave[k] = [0.0, 0.0]
+		var x: Array = heave[k]
+		var left_t := dt
+		while left_t > 0.0:                               # small steps, or a slow frame would throw it
+			var h_ := minf(left_t, 1.0 / 90.0)
+			x[1] = float(x[1]) + ((float(to.get(k, 0.0)) - float(x[0])) * float(SPRING[k][0]) - float(x[1]) * float(SPRING[k][1])) * h_
+			x[0] = float(x[0]) + float(x[1]) * h_
+			left_t -= h_
 
 func _face(dt: float, at: Vector2, rate: float) -> float:
 	var d := at - p
@@ -355,6 +395,8 @@ func _footfall(i: int, q: Vector2, run: float):
 	if h.phase in ["signs", "bait"]:
 		return
 	h.quake(lerpf(0.16, 0.42, run), q, 420.0)
+	var way: float = Body.LEGS[i].y
+	_kick({"z": lerpf(-16.0, -34.0, run), "roll": way * lerpf(0.16, 0.22, run), "pitch": (-0.12 if i < 2 else 0.10) * lerpf(0.7, 1.3, run), "sway": way * lerpf(1.6, 3.4, run), "head_z": lerpf(-14.0, -38.0, run) if i < 2 else 0.0, "tail_z": 26.0 if i > 1 else 0.0})
 	if sc.t - step_t > 0.13:
 		step_t = sc.t
 		h.sound("hill_step", lerpf(-9.0, -3.0, run) - clampf(sc.player.p.distance_to(q) / 90.0, 0.0, 9.0))
@@ -374,13 +416,14 @@ func _footfall(i: int, q: Vector2, run: float):
 func _pose():
 	var gz: float = h.ground(p)
 	var amble := sin(sc.t * 1.6) * 0.8
-	o = {"at": Vector3(p.x, p.y, gz), "way": Body.axes(yaw, pitch, roll), "lift": lift + amble, "stones": stones, "trees": trees, "sway": sway, "split": split,
+	o = {"at": Vector3(p.x, p.y, gz), "way": Body.axes(yaw, pitch + _hang("pitch"), roll + _hang("roll")), "lift": lift + amble + _hang("z"), "stones": stones, "trees": trees, "sway": sway + _hang("sway"), "split": split,
 		"lost": {}, "open": gape, "shut": shut, "roll": nod, "flash": flash * 0.24, "skull": 1.12}
 	for k in broken_parts():
 		o.lost[k] = true
-	var a := yaw + head_a
-	var reach := 74.0 + head_out * cos(head_a)
-	o.head = Body.point(o, Vector3(reach, head_out * sin(head_a), head_z + amble))
+	var ha := head_a + _hang("head")
+	var a := yaw + ha
+	var reach := 74.0 + (head_out + _hang("head_x")) * cos(ha)
+	o.head = Body.point(o, Vector3(reach, head_out * sin(ha), head_z + amble + _hang("head_z")))
 	var least: float = h.ground(Vector2(o.head.x, o.head.y)) + 25.0
 	if st != "sleep":
 		o.head.z = maxf(o.head.z, least)
@@ -390,7 +433,7 @@ func _pose():
 	o.fins = st != "sleep" and not (st == "stir" and t < 4.7)
 	o.neck = st != "sleep" and not (st == "stir" and t < 3.2)
 	if st != "sleep" and not (st == "stir" and t < 4.4):
-		o.tail = Body.hang(o, tail_k + 0.25 * sin(sc.t * 1.3), tail_up)
+		o.tail = Body.hang(o, tail_k + 0.25 * sin(sc.t * 1.3) + _hang("tail"), maxf(6.0, tail_up + _hang("tail_z")))
 	var ft: Array = []
 	var tn: Array = []
 	for i in range(feet.size()):
@@ -608,6 +651,7 @@ func _st_paw(dt: float):
 		h.trample(f.p, 34.0)
 	if t >= 0.0:
 		_to("charge")
+		_kick({"z": -55.0, "pitch": 0.6, "sway": 5.0, "tail_z": 170.0})
 		h.sound("hill_roar", -2.0)
 		if h.tier() >= 5 and h.phase == "fight" and not broken("shell") and left() > KEEP and rng.randf() < 0.6:
 			_throw(1)
@@ -670,6 +714,8 @@ func _crash(at: Vector2, how: float, hurt: float):
 	h.sound("hill_crash", 2.0)
 	h.sound("hill_hurt", 0.0)
 	sc.feel.hold = maxf(float(sc.feel.hold), 0.10 * how)
+	# its head stops dead; the rest of it does not
+	_kick({"pitch": -1.7 * how, "z": 85.0 * how, "head_x": -230.0 * how, "sway": 11.0 * how, "tail_z": 320.0 * how, "roll": 0.5 * how})
 	flash = 1.0
 	_to("stun")
 	t = -(4.0 + (1.0 if h.read("scar") else 0.0)) * h.by_tier(OPEN) * how
@@ -690,6 +736,13 @@ func _st_stun(dt: float):
 	want_split = 1.0 if changed else 0.0
 	if t < -0.8:
 		_stance(dt, 5.0, -0.05, 9.0, -0.16, 7.0)
+		if not struck and lift < 12.0:                 # down on its belly
+			struck = true
+			_kick({"z": -38.0, "sway": -7.0, "head_z": -30.0, "tail_z": -120.0})
+			h.quake(0.7, p, 600.0)
+			h.sound("hill_step", 0.0)
+			for i in range(12):
+				h.dust(p + (fwd() * rng.randf_range(-100.0, 100.0) + fwd().orthogonal() * (95.0 if i % 2 else -95.0)), 2.0, rng.randf_range(0.7, 1.3), 24.0)
 		roll = lerpf(roll, 0.07 * side, minf(1.0, dt * 5.0))
 		nod = lerpf(nod, 0.34 * side, minf(1.0, dt * 5.0))
 		head_a = lerpf(head_a, 0.22 * side + 0.06 * sin(sc.t * 2.6), minf(1.0, dt * 4.0))
@@ -780,6 +833,7 @@ func _st_stamp(dt: float):
 		for i in range(2):
 			feet[i].up = 0.0
 			_footfall(i, feet[i].p, 1.0)
+		_kick({"z": -120.0, "pitch": -0.9, "sway": 9.0, "head_z": -190.0, "tail_z": 260.0})
 		var at := p + fwd() * 84.0
 		wave = {"p": at, "r": 40.0, "hit": false, "seen": []}
 		h.blow(at, 118.0, bite() * 0.62)
@@ -848,6 +902,7 @@ func _st_hook(dt: float):
 		struck = true
 		h.blow(_hook_at(), 92.0, bite() * 0.7)
 		h.burst_turf(_hook_at(), 10, 0.9)
+		_kick({"roll": 0.75 * side, "sway": 5.0 * side, "tail": -3.4 * side, "z": 28.0})
 		h.quake(0.5, _hook_at())
 		h.sound("giant_spit", -2.0)
 	if t > 0.85:
@@ -876,6 +931,7 @@ func _st_sweep(dt: float):
 		struck = true
 		h.blow(_sweep_at(), 128.0, bite() * 0.6)
 		h.burst_turf(_sweep_at(), 14, 1.0)
+		_kick({"roll": -0.8 * side, "sway": -6.0 * side, "head": -1.6 * side, "tail": 4.5 * side})
 		h.quake(0.6, _sweep_at())
 		h.sound("giant_stone", 0.0)
 	if t > 0.9:
@@ -909,6 +965,7 @@ func _st_shake(dt: float):
 	if t >= 0.0 and not struck:
 		struck = true
 		_throw(2 if h.tier() < 5 else 3)
+		_kick({"z": 60.0, "roll": 0.7 * side, "sway": 8.0})
 	if t > 0.95:
 		roll = 0.0
 		_after()
@@ -982,6 +1039,7 @@ func _burst():
 	bag = ["shake", "charge", "charge"]
 	_to("burst")
 	want_split = 1.0
+	_kick({"z": 90.0, "pitch": 0.7, "sway": 12.0, "tail_z": 260.0, "head_z": 120.0})
 	h.sound("hill_roar", 2.0)
 	h.sound("giant_crack", 1.0)
 	sc.g.notify("%s's shell has split along the spine. It'll charge twice now, then stop for breath" % h.terms.name, Color("#ff8a4a"))
@@ -1099,6 +1157,7 @@ func _st_roar(dt: float):
 	if not struck:
 		struck = true
 		h.sound("hill_roar", 4.0)
+		_kick({"z": -60.0, "pitch": -0.5, "head_x": 150.0, "sway": 6.0, "tail_z": 180.0})
 		sc.feel.hold = maxf(float(sc.feel.hold), 0.05)
 	want_gape = 1.0
 	_face(dt, you, 0.45)
