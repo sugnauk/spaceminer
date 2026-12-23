@@ -101,7 +101,7 @@ func _transit():
 				if (i + int(side)) % 3 == 0:
 					room.props[0].append([picks[0].hologram(120.0, 116.0), q[0], 0.0, room.HALL_SLOT, 0.0, (q[0] as Vector2).y, 1.0])
 				continue
-			_board(q[0], atan(f.y / f.x), "vote" if (i + int(side)) % 6 == 0 else "goods")
+			_board(q[0], atan(f.y / f.x), "goods")
 
 ## A lit hoarding that stands beside the line, whichever way that runs.
 func _board(p: Vector2, turn_: float, what: String):

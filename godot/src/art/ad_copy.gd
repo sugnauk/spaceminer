@@ -87,9 +87,9 @@ const CAMPAIGNS := {
 		{"who": "lamplighter", "line": "PAY ON TIME", "foot": "A FRIENDLY REMINDER", "col": ["black", "night", "yellow", "orange"]}]}
 ## Notices with no face: [line, foot, colours].
 const NOTICES := {
-	"concord": [["SEE GLASS? SAY SO.", "REPORT VHARR GLASS TO CUSTOMS", ["white", "ice", "navy", "red"]], ["MIND THE AIRLOCK", "CHECK YOUR SEAL TWICE", ["yellow", "orange", "black", "red"]], ["HAVE PAPERS READY", "CONCORD CUSTOMS SERVICE", ["blue", "navy", "white", "cyan"]]],
+	"concord": [["SEE GLASS? SAY SO.", "REPORT VHARR GLASS TO CUSTOMS", ["white", "ice", "navy", "red"]], ["MIND THE LOCKS", "CHECK YOUR SEAL TWICE", ["yellow", "orange", "black", "red"]], ["HAVE PAPERS READY", "CONCORD CUSTOMS SERVICE", ["blue", "navy", "white", "cyan"]]],
 	"free_port": [["NO GUNS ON THE LANES", "FREE-PORT CHARTER", ["yellow", "orange", "black", "red"]], ["TRADE FAIR", "THE CHARTER BOARD IS WATCHING", ["teal", "navy", "white", "yellow"]]],
-	"colony": [["SAVE WATER", "THE FERNS NEED IT", ["sky", "blue", "white", "ice"]], ["HANDS WANTED", "ASK AT THE CONTRACT HUB", ["green", "pine", "cream", "yellow"]]],
+	"colony": [["SAVE WATER", "THE FERNS NEED IT", ["sky", "blue", "white", "ice"]], ["WE NEED HANDS", "ASK AT THE CONTRACT HUB", ["green", "pine", "cream", "yellow"]]],
 	"clans": [["SETTLE IT OUTSIDE", "HOUSE RULES", ["rust", "bark", "cream", "yellow"]], ["LEAVE THE FIRE LIT", "SOMEONE IS COMING HOME", ["maroon", "black", "orange", "yellow"]]],
 	"swarm": [["DO NOT TOUCH THE WALLS", "THEY ARE RESTING", ["maroon", "black", "coral", "red"]]],
 	"syndicate": [["YOU WERE NEVER HERE", "NEITHER WERE WE", ["black", "night", "lime", "green"]], ["NO BADGES", "NO EXCEPTIONS", ["maroon", "black", "white", "red"]]]}

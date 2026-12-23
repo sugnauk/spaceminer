@@ -196,10 +196,14 @@ func frame(kind: String, p: Vector2, what := "any") -> String:
 ## plate that points the way hung under it, as [name, wide].
 func art(p: Vector2, what: String, room: Vector2) -> Dictionary:
 	var pool: Array = vote_arts if what == "vote" or arts.is_empty() else arts
-	var l := _apart(_next("art " + ("vote" if pool == vote_arts else ""), pool, pool.size()), p).slice(0, 4)
+	var l := _apart(_next("art " + ("vote" if pool == vote_arts else ""), pool, pool.size()), p)
+	if room.x > room.y * 1.3:             # a wide wall takes a wide one, if there is any left
+		var wide := l.filter(func(n): return Banners.height(n, 1.0) < 1.0)
+		l = wide if not wide.is_empty() else l
+	l = l.slice(0, 4)
 	if l.is_empty():
 		return {}
-	if what != "vote" and rng.randf() < (0.9 if what == "shop" else 0.3) and room.y > 50.0:
+	if not what in ["vote", "goods"] and rng.randf() < (0.9 if what == "shop" else 0.3) and room.y > 50.0:
 		var near: Array = shops.filter(func(s): return Banners.picture("shop_" + str(s.zone)) != null and (s.p as Vector2).distance_to(p) > CLOSE and (s.p as Vector2).distance_to(p) < 2600.0)
 		near = near.filter(func(s): return not _is_near("shop_" + str(s.zone), p))
 		if not near.is_empty():

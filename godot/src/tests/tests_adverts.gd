@@ -56,6 +56,12 @@ func test_advert_pictures():
 				if not Adverts.inks().has(col):
 					strangers.append(col)
 	ok(strangers.is_empty(), "only people of the galaxy run for office %s" % str(strangers))
+	var long: Array = []
+	for r in Copy.NOTICES:
+		for n in Copy.NOTICES[r]:
+			if Adverts.lines_of(n[0], Adverts.CAPS[-1], Adverts.size_of("poster").x - 6).is_empty():
+				long.append(n[0])
+	ok(long.is_empty(), "every notice fits its smallest sheet %s" % str(long))
 
 ## Each frame takes each kind of sheet, and the picture lands on it.
 func test_advert_frames():

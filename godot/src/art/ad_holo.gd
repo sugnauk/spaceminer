@@ -7,7 +7,7 @@ extends Node
 
 const Ship := preload("res://src/stations/holo_ship.gd")
 const MOST := 4                  # live at once; a fifth takes the one unseen longest
-const PX := Vector2i(300, 230)
+const PX := Vector2i(400, 310)
 const FRAME := 1.0 / 24.0
 
 class Projector extends SubViewport:

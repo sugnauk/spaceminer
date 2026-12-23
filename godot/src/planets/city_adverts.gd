@@ -37,6 +37,8 @@ static func city(m: Dictionary, form: Dictionary, ar: Array, street: PackedByteA
 	rng.seed = int(site.get("seed", 1)) ^ 0xad5
 	m.ads = []
 	var keep: Array = load("res://src/planets/city_gen.gd").keep_clear(m)
+	for d in m.stops:                      # room to get on and off the train
+		keep.append(Rect2(m.stops[d] - Vector2(7, 5) * T, Vector2(14, 8) * T))
 	_news(m, ar, keep)
 	_line(m, W)
 	_walls(m, rng)
@@ -63,7 +65,6 @@ static func outpost(m: Dictionary, site: Dictionary):
 	_near(m, "news", "news", c, r, Vector2(112, 30), keep)
 	_near(m, "board", "any", c + Vector2(240, 0), r, Vector2(112, 26), keep)
 	_standing(m, r, 5, keep, rng)
-	_ground(m, r, 2, keep, rng)
 
 static func _put(m: Dictionary, kind: String, what: String, p: Vector2, z := 0.0, order = null):
 	m.ads.append({"kind": kind, "what": what, "p": p, "z": z, "order": order if order != null else p.y})
@@ -197,7 +198,7 @@ static func _line(m: Dictionary, W: int):
 	var x := 16.0 * T
 	while x < (W - 16) * T:
 		if not m.props.any(func(pr): return absf((pr[1] as Vector2).x - x) < 70.0 and (pr[1] as Vector2).y > 7.6 * T and (pr[1] as Vector2).y < 9.4 * T):
-			_put(m, "board", "vote" if int(x / T) % 5 == 0 else "goods", Vector2(x, LINE_Y), 26.0)
+			_put(m, "board", "goods", Vector2(x, LINE_Y), 26.0)
 		x += 7.5 * T
 	for d in m.stops:
 		for s in [-1.0, 1.0]:
