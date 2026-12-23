@@ -1418,11 +1418,11 @@ func _aim_points():
 	_spot(Body.at(o, Vector3(-40, 0, 4)), "body", 30.0)
 	for s in [-1.0, 1.0]:
 		var l := Body.horn_line(o, s)
-		_spot(l[2][0], "horns", 20.0)
+		_spot(l[5][0], "horns", 20.0)
 		if not broken("horns"):
-			_spot(l[4][0], "horns", 17.0)
+			_spot(l[13][0], "horns", 17.0)
 	var tl := _tail()
-	for i in range(4, tl.size(), 4):
+	for i in range(6, tl.size(), 6):
 		_spot(tl[i][0], "tail", 20.0)
 
 ## How much of a round gets through there.
@@ -1672,7 +1672,7 @@ func marks() -> Array:
 				if float(veins[int(l[1])][int(l[2])]) > 0.0:
 					out.append({"p": from + sd * float(l[0]), "to": (line.a as Vector2) + (line.d as Vector2) * float(line.l) + sd * float(l[0]), "r": LANE_R, "k": k, "thin": true})
 		else:
-			out.append({"p": (line.a as Vector2) + (line.d as Vector2) * maxf(0.0, float(line.s)), "to": (line.a as Vector2) + (line.d as Vector2) * float(line.l), "r": SKIM_R - 10.0, "k": k})
+			out.append({"p": (line.a as Vector2) + (line.d as Vector2) * minf(float(line.l), maxf(0.0, float(line.s) + 130.0)), "to": (line.a as Vector2) + (line.d as Vector2) * float(line.l), "r": SKIM_R - 10.0, "k": k})
 	for b in hits:
 		out.append({"p": b.p, "r": float(b.r) - 2.0, "k": 1.0 + float(b.t) / float(b.w)})
 	for r in rings:
@@ -1789,7 +1789,9 @@ func shade():
 			var a := i * 4 + k
 			idx.append_array([a, a + 1, a + 5, a, a + 5, a + 4])
 	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)
-	for x in _tail():
+	var tl := _tail()
+	for i in range(0, tl.size(), 2):
+		var x: Array = tl[i]
 		var c: Vector3 = x[0]
 		sc._shadow(Vector2(c.x, c.y) + Vector2(up * 0.22, up * 0.12), 22.0 * float(x[3]) + 4.0, 0.6 if shown else 1.0)
 	for x in orbs:

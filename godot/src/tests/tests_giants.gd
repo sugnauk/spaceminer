@@ -63,7 +63,7 @@ func test_giant_table():
 			"rig", "carcass", "dome", "winch", "winch_x", "hook", "raft_2", "shard_3", "spray_4", "jet_0", "jet_5", "drop_1", "wade_2", "cloud_4"]:
 		if not _model("vx_gb_krak_" + m):
 			bad.append(m)
-	for m in ["skin", "horn", "horn_x", "horn_tip", "jaw", "eye", "eye_x", "blade", "bust", "rod", "rod_x", "scar", "roost", "wreck", "tail_a", "tail_b", "tail_x", "spire_1", "spire_0", "spire_0_c", "spire_0_ch", "scorch_0", "scorch_2", "shard_0", "shard_3"]:
+	for m in ["skin", "horn", "horn_x", "jaw", "eye", "eye_x", "blade", "bust", "rod", "rod_x", "scar", "roost", "wreck", "tail_a", "tail_b", "tail_x", "spire_1", "spire_0", "spire_0_c", "spire_0_ch", "scorch_0", "scorch_2", "shard_0", "shard_3"]:
 		if not _model("vx_gb_ray_" + m):
 			bad.append(m)
 	for n in RAY_SOUNDS:

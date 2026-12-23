@@ -1,14 +1,14 @@
 """The Storm ray, and the storm country it feeds in.
 
 Its body and both wings are one skin that is never cut into joints:
-godot/src/art/skin.gd bends it along its span as it flies, so a wingbeat runs
+godot/src/art/bent.gd bends it along its span as it flies, so a wingbeat runs
 out to the tips without a seam. The rest are loose parts the game poses itself
 (godot/src/art/limbs.gd). Front at +x, back at +z.
 
     skin             wings and body, lying flat
     jaw              the lower jaw, a tray of light behind baleen
     eye, eye_x       and one that is shut
-    horn, horn_b, horn_tip, horn_x   the scoops either side of its mouth, in lengths
+    horn, horn_x     a scoop beside its mouth, straight: bent like the skin; cut short
     tail_a, tail_b, tail_x           lengths of its tail, plain, lit, cut through
     tail_tip         the forked blade at its end
     bust             its head alone, for a wall
@@ -39,10 +39,11 @@ BONE, BONE2, RAW, RAW2 = "ry_bone", "ry_bone2", "ry_raw", "ry_raw2"
 ROCK, ROCK2, ROCK3, ROCK4, GLASS, GLASS2, CHAR = "ry_rock", "ry_rock2", "ry_rock3", "ry_rock4", "ry_glass", "ry_glass2", "ry_char"
 SPAN = 160.0                   # half its width
 K = SPAN / 212.0               # from the design's own measure (giants.py ray())
-MID = 15.0                     # height of its middle line in the skin
-CELL = 0.8                     # the skin's cells, in voxels: a sheet has no room for half ones
-SKIN = (188.0, 330.0, 40.0)
-SHIFT = 2.0                    # its middle, ahead of the skin model's
+MID = 12.5                     # height of its middle line in the skin
+CELL = 0.64                    # the skin's cells, in voxels: a sheet has no room for half ones
+SKIN = (177.0, 330.0, 36.0)      # as fine as a sheet of 16384 holds
+BARB0, BARB_GAP, BARBS = 36.0, 12.4, 10          # where its fin rays end: the first, how far apart, how many
+SHIFT = -2.0                   # its middle, ahead of the skin model's
 VEINS = ((0.12, 0.30, 0.97), (0.32, 0.56, 0.93), (0.55, 0.82, 0.86))        # where each starts and ends, front to back, and how far out
 
 
@@ -101,20 +102,38 @@ def bump(d, w):
     return np.exp(-(d / w) ** 2)
 
 
+def ray_at(x, y, u):
+    """Which of its fin rays a place lies by: 0 at the first barb, 1 at the
+    next. They leave the shoulder forward and fan out to the trailing edge."""
+    return (np.abs(y) * (1 + 0.60 * np.clip(1 - u, 0, 1)) - BARB0) / BARB_GAP
+
+
+def smooth(x, a, b):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
 def skin():
     m = Fine(*SKIN, CELL)
     X, Y, Z = m._grid()
     X = X + SHIFT
-    x, y = X[:, :, 0], Y[:, :, 0]
-    x, y = np.broadcast_arrays(x, y)
+    x, y = np.broadcast_arrays(X[:, :, 0], Y[:, :, 0])
     B = np.abs(y)
     lead, trail, th = edges(y)
     u = (lead - x) / np.maximum(lead - trail, 1.0)                     # 0 at the leading edge, 1 at the trailing
-    wing = (u >= 0) & (u <= 1) & (B < SPAN)
-    prof = th * np.sin(np.pi * np.clip(0.14 + u * 0.86, 0, 0.99)) ** 0.7 + 1.1
+    n = noise3((m.sx, m.sy, 1), 26, 4)[:, :, 0]
+    f = ray_at(x, y, u)
+    off = np.abs(f - np.round(f)) * 2                                  # 0 on a fin ray, 1 halfway to the next
+    on_ray = smooth(u, 0.30, 0.62) * smooth(B, 24, 40)
+    sag = np.sqrt(np.clip(1 - (1 - off) ** 2, 0, 1))                   # the membrane hangs between them, and is cut back there
+    scallop = 7.5 * sag * smooth(B, 26, 40) * (1 - 0.45 * B / SPAN)
+    wing = (u >= 0) & (x >= trail + scallop) & (B < SPAN)
+    nose = np.sqrt(np.clip(1 - np.clip(1 - u / 0.16, 0, 1) ** 2, 0, 1))             # rounded in front, thin behind
+    prof = th * nose * np.cos(np.pi / 2 * np.clip((u - 0.16) / 0.84, 0, 1)) ** 0.8 + 0.9
     top = np.where(wing, prof, -99.0)
-    bot = np.where(wing, -prof * 0.72 - 0.8, 99.0)
-    # the head: broad and blunt, and the body that runs back from it into the tail
+    bot = np.where(wing, -prof * 0.72 - 0.5, 99.0)
+    top = top - np.where(wing, 0.9 * sag * on_ray, 0) + np.where(wing, bump(off, 0.24) * on_ray * 1.3, 0)
+    # the head: broad and low, and the back that runs from it into the tail
     q = np.abs((x - 42) / 40.0) ** 2.3 + (B / np.interp(x, [30, 60, 82], [35.0, 32.0, 27.0])) ** 2.2
     head = 16.0 * np.clip(1 - q, 0, 1) ** 0.5
     top = np.where(q < 1, np.maximum(top, head), top)
@@ -122,100 +141,119 @@ def skin():
     lip = np.clip(1 - np.abs((x - 64) / 21.0) ** 2.2 - (B / 27.5) ** 2.4, 0, 1) ** 0.5 * 14.8      # a smooth plate over the mouth
     top = np.maximum(top, np.where(lip > 0, lip, -99))
     bot = np.where(lip > 0, np.minimum(bot, -lip * 0.12), bot)
-    trunk_w = np.interp(x, [-86, -60, -30, 10, 40], [8.0, 10.5, 16.0, 24.0, 22.0])
-    trunk_h = np.interp(x, [-86, -60, -30, 10, 40], [8.4, 10.5, 14.5, 18.0, 16.0])
+    trunk_w = np.interp(x, [-86, -60, -30, 10, 40, 56], [8.4, 11.5, 19.0, 28.0, 24.0, 14.0])
+    trunk_h = np.interp(x, [-86, -60, -30, 10, 40, 56], [8.4, 10.8, 15.0, 18.6, 16.4, 12.0])
     tq = B / trunk_w
-    on = (tq < 1) & (x > -86) & (x < 44)
-    top = np.where(on, np.maximum(top, trunk_h * np.sqrt(np.clip(1 - tq ** 2.2, 0, 1))), top)
-    bot = np.where(on, np.minimum(bot, -trunk_h * 0.8 * np.sqrt(np.clip(1 - tq ** 2.2, 0, 1))), bot)
+    on = (tq < 1) & (x > -86) & (x < 56)
+    back = np.where(on, trunk_h * np.clip(1 - tq ** 2, 0, 1) ** 0.62, 0)
+    top = np.where(on, np.maximum(top, back), top)
+    bot = np.where(on, np.minimum(bot, -trunk_h * 0.62 * np.sqrt(np.clip(1 - tq ** 2.2, 0, 1))), bot)
     solid = top > bot
-    # what stands off its back: the ribs the veins run on, lapping plates down the spine, a keel
-    out = np.clip((B - 10) / 14, 0, 1)
+    # what stands off its back: long muscles either side of the spine, the ribs the veins lie in
+    along = (x > -84) & (x < 52)
+    mus = np.interp(x, [-84, -40, 5, 30, 52], [3.2, 6.0, 9.5, 9.0, 6.0])
+    top = top + np.where(along, bump(B - mus, mus * 0.42) * 1.6 - bump(B, 1.5) * 1.1, 0)
     slope = 1.0 / np.sqrt(1 + np.gradient(vein_at(1, y[0]), CELL) ** 2)[None, :]
     ribs = []
     for k in range(3):
         far = VEINS[k][2] * SPAN
         d = (x - vein_at(k, y)) * slope
-        fade = out * np.clip((far - B) / 10, 0, 1)
-        w = np.interp(B, [13, far], [4.6, 1.9])
-        top = top + np.where(wing, bump(d, w) * fade * np.interp(B, [13, far], [3.0, 1.2]), 0)
-        ribs.append((d, w, far))
-    sh = np.sin((x + 90) / 9.4 * np.pi)
-    crest = np.clip(1 - (B / np.interp(x, [-80, 0, 34], [6.5, 12.0, 11.0])) ** 2, 0, 1) * (x > -84) * (x < 36)
-    step = ((x + 84) / 9.4) % 1.0
-    top = top + crest * (1.1 + 1.5 * step) + bump(B, 1.5) * 1.6 * (x > -84) * (x < 44)
-    top = top + bump((B - np.interp(x, [30, 80], [21.0, 15.0])), 2.6) * 2.0 * (x > 30) * (x < 76)          # brows
-    pits = [np.hypot((x - 69) / 1.35, B - 31)]
-    n = noise3((m.sx, m.sy, 1), 16, 4)[:, :, 0]
-    n2 = noise3((m.sx, m.sy, 1), 5, 5)[:, :, 0]
-    top = top + (n - 0.5) * 0.9 * wing
+        fade = smooth(B, 15, 34) * np.clip((far - B) / 14, 0, 1)
+        wd = np.interp(B, [13, far], [5.2, 2.0])
+        # a rounded rib with a furrow along both sides
+        top = top + np.where(wing, (bump(d, wd) * np.interp(B, [13, far], [3.4, 1.3]) - bump(np.abs(d) - wd * 2.0, wd * 0.6) * np.interp(B, [13, far], [1.1, 0.3])) * fade, 0)
+        ribs.append((d, wd, far))
+    top = top + bump(B - np.interp(x, [30, 80], [21.5, 15.0]), 3.0) * 2.6 * smooth(x, 34, 46) * (1 - smooth(x, 68, 78))          # brows
+    pits = np.hypot((x - 68) / 1.45, B - 31)
     Zc = Z - MID
     body = solid[:, :, None] & (Zc <= top[:, :, None]) & (Zc >= bot[:, :, None])
-    # hide: long streaks that run out along the span on the wings, down the back on the body
-    flow = np.where(B > 26, u * 30 + (n - 0.5) * 7, B * 0.9 + (n - 0.5) * 5)
-    w = np.sin(flow) + 0.5 * np.sin(flow * 2.6 + 1.3) + (n2 - 0.5) * 1.1
+    # hide: one dark tone, shaded by how it is built, with a few long pale streaks
     tone = np.full(x.shape, V.M[HIDE2], np.uint8)
-    tone[w > 0.35] = V.M[HIDE]
-    tone[w < -0.75] = V.M[HIDE3]
-    tone[(w > 1.18) & (n > 0.42)] = V.M[LINE]
-    tone[(u > 0.86) & (B > 30)] = V.M[HIDE3]                            # the trailing edge thins and darkens
+    tone[wing & (B > 24) & (off < 0.30) & (on_ray > 0.25)] = V.M[HIDE]
+    tone[wing & (B > 24) & (off > 0.80) & (on_ray > 0.55)] = V.M[HIDE3]
+    tone[wing & (B > 30) & (x < trail + scallop + 2.2)] = V.M[HIDE3]
+    tone[wing & (B > 30) & (off < 0.12) & (u > 0.62)] = V.M[LINE]
+    tone[(tq < 0.92) & along] = V.M[HIDE]
+    tone[(tq < 0.92) & along & (np.abs(B - mus * 1.75) < mus * 0.16)] = V.M[HIDE3]
+    tone[(np.abs(B - mus) < mus * 0.13 + 0.2 * n) & (x > -78) & (x < 14)] = V.M[LINE]
     for k, (d, wd, far) in enumerate(ribs):
         a = np.abs(d)
-        near = wing & (B > 12) & (B < far)
-        spot = near & (a < wd * 1.9) & (noise3((m.sx, m.sy, 1), 2, 9 + k)[:, :, 0] > 0.74)
-        tone[near & (a < wd * 1.25)] = V.M[HIDE]
-        tone[spot] = V.M[EDGE]
-        c = np.interp(B, [13, far], [1.75, 0.65])
-        tone[near & (a < c * 1.9)] = V.M["ry_halo%d" % (k + 1)]
+        near = wing & (B > 15) & (B < far)
+        tone[near & (a < wd * 1.5)] = V.M[HIDE]
+        tone[near & (a > wd * 1.5) & (a < wd * 2.3) & (B > 24)] = V.M[HIDE3]
+        root = smooth(B, 15, 30)                                       # it rises out of the shoulder
+        c = np.interp(B, [13, far * 0.35, far], [1.15, 1.05, 0.42]) * root
+        for i in range(7):                                             # each branches back towards the trailing edge, ever finer
+            y0 = 26 + (far - 34) * (i / 7.0) ** 0.9
+            ln = (24.0 - 13.0 * i / 7) * (1.0 if k < 2 else 1.15) * (1 + 0.18 * math.sin(i * 2.7 + k))
+            t = (B - y0) / ln
+            fx = vein_at(k, y0) - ln * (0.62 * t + 0.42 * t * t) + 0.7 * np.sin(t * 7 + i)
+            br = wing & (t > 0) & (t < 1) & (np.abs(x - fx) < 1.0 * np.clip(1 - t, 0, 1) ** 0.7 + 0.12)
+            tone[br] = V.M["ry_halo%d" % (k + 1)]
+            top[br] += 0.35
+        tone[near & (a < c * 2.0 + 0.30 * root)] = V.M["ry_halo%d" % (k + 1)]
         tone[near & (a < c)] = V.M["ry_vein%d" % (k + 1)]
-        for t0 in (0.16, 0.30, 0.44, 0.58, 0.72):                      # each forks back towards the trailing edge
-            y0 = 13 + (far - 13) * t0
-            along = (B - y0) / (far * 0.15)
-            fx = vein_at(k, y0) - (B - y0) * (0.62 + 0.3 * t0) + 3.0 * np.sin(along * 3.0)
-            f = wing & (along > 0) & (along < 1) & (np.abs(x - fx) < 1.15 * (1.05 - along))
-            tone[f] = V.M["ry_halo%d" % (k + 1)]
-            top[f] += 0.5
-    tone[wing & (B > 20) & (u < 0.035 + 0.02 * (1 - B / SPAN))] = V.M[EDGE]          # a hard bright leading edge
-    tone[wing & (B > 20) & (u >= 0.055) & (u < 0.085)] = V.M[RIM]
-    cr = crest > 0.02
-    tone[cr] = np.where(step[cr] > 0.80, V.M[LINE], np.where(step[cr] < 0.14, V.M[RIM], V.M[HIDE]))
-    tone[(B < 1.5) & (x > -84) & (x < 44)] = V.M[EDGE]
-    front = (x > 56) & (lip > 0)
-    hw = np.sin(B * 0.62 + (x - 60) * 0.10 + (n - 0.5) * 5)                  # its brow: lines that fan out from the spine
-    tone[front] = np.where(hw[front] > 0.55, V.M[LINE], np.where(hw[front] < -0.75, V.M[HIDE3], V.M[HIDE]))
-    tone[front & (B < 1.2)] = V.M[EDGE]
-    tone[front & (lip < 6.6) & (x > 66)] = V.M[HIDE3]
-    tone[front & (lip < 4.6) & (x > 60)] = V.M[EDGE]
-    tone[pits[0] < 8.0] = V.M[HIDE3]
-    tone[pits[0] < 6.4] = V.M[RIM]
-    for i in range(5):                                                  # gill lines, a glow deep in them
-        gx = 30 - i * 5.5
-        g = np.abs(x - gx - (B - 22) * 0.28) < 0.75
-        tone[g & (B > 17) & (B < 25)] = V.M[GLOW3]
+    front = (x > 54) & (lip > 0)
+    tone[front] = V.M[HIDE]
+    snout = np.abs(B - 6.5 * (1 - ((x - 54) / 34.0) ** 2))              # two folds that run in to a point over its mouth
+    tone[(snout < 0.9) & (x > 40) & (x < 80) & (B < 9)] = V.M[HIDE3]
+    tone[front & (lip < 5.2) & (x > 60)] = V.M[LINE]
+    tone[front & (lip < 3.4) & (x > 60)] = V.M[BONE2]
+    tone[(np.abs(B - np.interp(x, [30, 80], [21.5, 15.0])) < 1.0) & (x > 46) & (x < 74)] = V.M[LINE]
+    tone[pits < 8.0] = V.M[HIDE3]
+    tone[pits < 6.2] = V.M[RIM]
+    for i in range(5):                                                  # gill slits, a glow deep in them
+        gx = 33 - i * 5.0
+        g = np.abs(x - gx - (B - 24) * 0.45) < 0.9 - 0.08 * i
+        tone[g & (B > 20.5) & (B < 28 - 0.6 * i)] = V.M[RIM]
+        tone[g & (B > 22) & (B < 26.5 - 0.6 * i) & (np.abs(x - gx - (B - 24) * 0.45) < 0.42)] = V.M[GLOW3]
+        top[g & (B > 20.5) & (B < 28)] -= 0.8
+    body &= (Zc <= top[:, :, None])
+    body |= solid[:, :, None] & (Zc <= top[:, :, None]) & (Zc >= bot[:, :, None])
     idx = np.broadcast_to(tone[:, :, None], body.shape)
     m.g[body] = idx[body]
     under = body & (Zc < np.minimum(bot + 1.7, -0.6)[:, :, None])
-    btone = np.where((n2 > 0.62) | (np.sin(u * 24 + n * 5) > 0.75), V.M[BELLY2], V.M[BELLY]).astype(np.uint8)
-    btone[(u > 0.80) & (B > 24)] = V.M[HIDE]
-    btone[(u < 0.07) & (B > 24)] = V.M[HIDE]
+    btone = np.where((off < 0.22) & (B > 24), V.M[BELLY], V.M[BELLY2]).astype(np.uint8)
+    btone[B <= 24] = V.M[BELLY]
+    btone[(u > 0.84) & (B > 24)] = V.M[HIDE]
+    btone[(u < 0.08) & (B > 24)] = V.M[HIDE]
     for k, (d, wd, far) in enumerate(ribs):                             # the veins show through its thin underside
         near = wing & (B > 26) & (B < far)
-        btone[near & (np.abs(d) < 2.2)] = V.M["ry_halo%d" % (k + 1)]
+        btone[near & (np.abs(d) < 1.7)] = V.M["ry_halo%d" % (k + 1)]
     for i in range(5):
         g = np.abs(x - (26 - i * 6.5) + (B - 14) * 0.3) < 1.1
         btone[g & (B > 9) & (B < 20)] = V.M[GLOW2]
     bi = np.broadcast_to(btone[:, :, None], body.shape)
     m.g[under] = bi[under]
     m.fill(body & (Zc < 0.4) & (np.abs((X - 62) / 19) ** 2.6 + (np.abs(Y) / 24.5) ** 2.6 < 1), GLOW2)          # behind its lip, its throat
-    # barbs along the trailing edge, longer towards the tips, swept back and up
+    for i in range(13):                                                 # its spine: small bone blades, lying back
+        t = i / 12.0
+        bx = 34 - 112 * t
+        h = float(np.interp(bx, [-86, -60, -30, 10, 40], [8.4, 10.8, 15.0, 18.6, 16.4]))
+        g = 0.62 + 0.55 * math.sin(math.pi * min(1.0, t * 1.15 + 0.12))
+        tube(m, [(bx + 2.5 - SHIFT, 0, MID + h - 2.6), (bx - 1.5 * g - SHIFT, 0, MID + h + 1.0 * g), (bx - 7.5 * g - SHIFT, 0, MID + h + 3.6 * g)], [2.3 * g, 1.7 * g, 0.45], [BONE2, BONE2, BONE], n=14)
+    ys = np.linspace(20, SPAN - 1, 60)                                  # a horny edge along the front, thinner outwards
+    ex = np.array([float(edges(np.array(v))[0]) for v in ys]) - 0.6 - SHIFT
     for s in (-1, 1):
-        for i, by in enumerate(np.linspace(34, SPAN - 9, 10)):
+        for i in range(59):
+            r = float(np.interp(i, [0, 8, 59], [0.5, 1.7, 0.75]))
+            m.bar((ex[i], s * ys[i], MID), (ex[i + 1], s * ys[i + 1], MID), r, BONE2 if i < 34 else BONE)
+        for i in range(BARBS):                                          # every fin ray runs out into a barb
+            by = BARB0 + BARB_GAP * i
+            if by > SPAN - 4:
+                break
             a, b, _ = (float(q) for q in edges(np.array(by)))
-            g = 1.0 + 0.25 * math.sin(i * 1.9)
-            tube(m, [(b + 7 - SHIFT, s * by, MID), (b - 7 * g - SHIFT, s * (by + 3), MID + 1.0), (b - 19 * g - SHIFT, s * (by + 9), MID + 5.0)], [3.4, 2.5, 0.7], [HIDE2, HIDE3, HIDE3], n=14)
-        P = [(25, 15, 11), (6, 21, 17), (-14, 25, 21), (-30, 27, 23.5)]                    # a long spine off each shoulder
-        tube(m, [(q[0] - SHIFT, s * q[1], MID + q[2] - 4) for q in P], [4.2, 3.4, 2.2, 0.7], [HIDE, LINE, EDGE], n=26)
-        tube(m, [(-SPAN * 0 + float(edges(np.array(154.0))[0]) - 6 - SHIFT, s * 154, MID), (-46 - SHIFT, s * 160, MID + 1.5), (-66 - SHIFT, s * 162.5, MID + 4)], [3.0, 2.0, 0.7], [LINE, HIDE3], n=16)
+            g = 0.72 + 0.55 * by / SPAN
+            tube(m, [(b + 9 - SHIFT, s * (by - 2.5), MID + 0.2), (b - 2 * g - SHIFT, s * (by + 1), MID + 0.8), (b - 10 * g - SHIFT, s * (by + 4.5), MID + 2.6), (b - 17 * g - SHIFT, s * (by + 9.5), MID + 5.2)], [1.9, 1.8, 1.25, 0.4], [LINE, LINE, BONE2, BONE], n=18)
+        for bx, g in ((71, 0.62), (62, 0.85), (52, 1.0), (42, 0.8)):   # thorns along each brow
+            by = float(np.interp(bx, [30, 80], [21.5, 15.0])) - 2.2
+            j = int((by + SKIN[1] / 2) / CELL)
+            h = MID + float(top[int((bx - SHIFT + SKIN[0] / 2) / CELL), j])
+            tube(m, [(bx + 2 - SHIFT, s * by, h - 2.4), (bx - 2 * g - SHIFT, s * (by - 0.4), h + 1.2 * g), (bx - 8 * g - SHIFT, s * (by - 0.8), h + 3.4 * g)], [2.3 * g, 1.6 * g, 0.45], [BONE2, BONE2, BONE], n=14)
+        P = [(24, 17, 12), (8, 21, 16.5), (-10, 25, 20), (-27, 27, 21.6)]                    # a long spine off each shoulder
+        tube(m, [(q[0] - SHIFT, s * q[1], MID + q[2] - 4) for q in P], [3.2, 2.6, 1.6, 0.5], [HIDE, BONE2, BONE2, BONE], n=30)
+        tx = float(edges(np.array(152.0))[0]) - 4 - SHIFT
+        tube(m, [(tx, s * 151, MID), (tx - 16, s * 157.5, MID + 0.6), (tx - 34, s * 161, MID + 2.4), (tx - 50, s * 161.5, MID + 5)], [2.6, 2.3, 1.5, 0.45], [LINE, BONE2, BONE, BONE], n=24)       # and the tip a hook
     return m
 
 
@@ -227,35 +265,29 @@ def polar(m, ax):
     return X, np.arctan2(Y, Z - ax), np.hypot(Y, Z - ax)
 
 
-def capsule(X, R, x0, x1, r):
-    d = np.where(X < x0, X - x0, np.where(X > x1, X - x1, 0.0))
-    return np.sqrt(d * d + R * R) < r
-
-
 def hide(m, on, A, seed):
     n = noise3(m.g.shape, 11, seed)
-    w = np.broadcast_to(np.sin(A * 7) + 0.5 * np.sin(A * 17 + 1.0), on.shape) + (n - 0.5) * 1.2
+    w = np.broadcast_to(np.sin(A * 6), on.shape) + (n - 0.5) * 0.3
     m.fill(on, HIDE2)
-    m.fill(on & (w > 0.4), HIDE)
-    m.fill(on & (w < -0.8), HIDE3)
-    m.fill(on & (w > 1.15), LINE)
+    m.fill(on & (np.abs(A) < 1.0), HIDE)
+    m.fill(on & (w < -0.93), HIDE3)
 
 
 def tail(kind):
     """A length of tail, thickest it ever gets; the game draws it smaller further out."""
     m = V.Model(34, 28, 32)
     X, A, R = polar(m, 14)
-    r = 9.4 + 1.4 * np.clip(np.cos(A), 0, 1) ** 8                      # a low keel
-    on = np.broadcast_to(capsule(X, R, -5.5, 5.5, r), m.g.shape)
+    r = 9.4 + 0.9 * np.clip(np.cos(A), 0, 1) ** 6                      # a low keel
+    on = np.broadcast_to(np.maximum(np.abs(X) - 4.5, 0) ** 2 / 2.6 ** 2 + (R / r) ** 2 < 1, m.g.shape)          # short ends: long ones show as rings
     hide(m, on, A, 21)
     m.fill(on & (np.abs(A) > 2.3), BELLY2)
-    m.fill(on & (np.abs(A) < 0.13), EDGE)
+    m.fill(on & (np.abs(np.abs(A) - 1.25) < 0.10), LINE)               # a pale line down each flank
     if kind == "b":
-        band = np.abs(X - 0.5 + 1.6 * np.cos(A * 2)) < 2.1
-        m.fill(np.broadcast_to(band & (R < r + 0.7), m.g.shape) & (R > r - 2), GLOW2)
-        m.fill(np.broadcast_to((np.abs(X - 0.5 + 1.6 * np.cos(A * 2)) < 1.0) & (R < r + 1.0), m.g.shape) & (R > r - 2), GLOW)
-        for s in (-1, 1):
-            tube(m, [(1, s * 7.5, 19), (-5, s * 9.5, 23), (-12, s * 10.0, 25)], [2.3, 1.7, 0.5], HIDE3, n=12)
+        for s in (-1, 1):                                              # a light on each flank, and a thorn over the spine
+            d = (X / 4.6) ** 2 + ((A - s * 1.25) / 0.30) ** 2
+            m.fill(np.broadcast_to((d < 1) & (R < r + 0.5), m.g.shape) & (R > r - 2), GLOW2)
+            m.fill(np.broadcast_to((d < 0.36) & (R < r + 0.5), m.g.shape) & (R > r - 2), GLOW)
+        tube(m, [(4, 0, 22.5), (-2, 0, 25.6), (-12, 0, 29.6)], [2.8, 2.1, 0.5], [BONE2, BONE2, BONE], n=16)
     if kind == "x":
         m.fill(np.broadcast_to(X > 5.0, m.g.shape), 0)
         cut = on & (X > 3.0)
@@ -266,52 +298,55 @@ def tail(kind):
 
 
 def blade():
-    """The end of the tail: two blades of storm glass, live between them. Its joint at x = -36."""
+    """The end of the tail: two long bone tines, live between them. Its joint at x = -36."""
     m = V.Model(92, 58, 24)
-    X, Y, Z = m._grid()
-    m.bar((-37, 0, 11), (-22, 0, 11), 7.6, HIDE2, r2=6.4)
-    m.bar((-27, 0, 11), (-25.6, 0, 11), 8.0, GLOW2)
+    m.bar((-37, 0, 11), (-24, 0, 11), 7.4, HIDE2, r2=5.6)
+    m.bar((-24, 0, 11), (-17, 0, 11), 5.6, HIDE, r2=3.4)
+    m.bar((-28.6, 0, 11), (-28.3, 0, 11), 6.5, GLOW2)
     for s in (-1, 1):
-        P = [(-26, s * 3, 11), (-12, s * 14, 11.5), (6, s * 21, 12), (24, s * 18, 12.5), (42, s * 7, 13)]
-        t = np.linspace(0, 1, 60)
-        cx = np.interp(t, np.linspace(0, 1, 5), [q[0] for q in P])
-        cy = np.interp(t, np.linspace(0, 1, 5), [q[1] for q in P])
-        for _ in range(8):
-            cx[1:-1], cy[1:-1] = (cx[:-2] + cx[1:-1] * 2 + cx[2:]) / 4, (cy[:-2] + cy[1:-1] * 2 + cy[2:]) / 4
-        for i in range(59):
-            r = np.interp(t[i], [0, 0.2, 0.55, 1], [5.0, 6.2, 4.6, 0.7])
-            on = ((X - cx[i]) ** 2 + (Y - cy[i]) ** 2 < r * r) & (np.abs(Z - 11.5 - t[i] * 1.5) < 3.0 * (1 - t[i] * 0.6) * np.sqrt(np.clip(1 - ((X - cx[i]) ** 2 + (Y - cy[i]) ** 2) / (r * r + 0.3), 0, 1)) + 0.5)
-            m.fill(on, HIDE3 if i % 9 < 7 else HIDE)
-            inner = on & ((Y - cy[i]) * s < -r * 0.42)
-            m.fill(inner, GLOW2)
-            m.fill(on & ((Y - cy[i]) * s < -r * 0.74), GLOW)
-            m.fill(on & ((Y - cy[i]) * s > r * 0.70), EDGE)
+        t = np.linspace(0, 1, 70)
+        cx = -24 + 67 * t
+        cy = s * (2.5 + 17.5 * np.sin(np.pi * np.clip(t * 0.90 + 0.02, 0, 1)) ** 0.75)
+        cz = 11 + 2.5 * t
+        for i in range(69):
+            r = float(np.interp(t[i], [0, 0.12, 0.45, 1], [3.6, 4.0, 3.0, 0.5]))
+            c = HIDE if t[i] < 0.22 else LINE if t[i] < 0.27 else BONE2 if t[i] < 0.62 else BONE
+            m.bar((cx[i], cy[i], cz[i]), (cx[i + 1], cy[i + 1], cz[i + 1]), r, c)
+            if 0.10 < t[i] < 0.86:                                     # the live edge, inside
+                m.bar((cx[i], cy[i] - s * r * 0.80, cz[i] + 0.4), (cx[i + 1], cy[i + 1] - s * r * 0.80, cz[i] + 0.4), r * 0.42, GLOW2 if i % 14 < 3 else GLOW)
+        for i in range(12, 60, 9):                                     # teeth down the outside, pointing back
+            r = float(np.interp(t[i], [0, 0.12, 0.45, 1], [3.6, 4.0, 3.0, 0.5]))
+            m.bar((cx[i], cy[i] + s * r * 0.5, cz[i]), (cx[i] - 6.5, cy[i] + s * (r + 3.2), cz[i] + 0.6), r * 0.55, BONE, r2=0.4)
     return m
 
 
-def horn(kind):
-    """Lengths of the scoops beside its mouth: flat, deep, curling in."""
-    m = V.Model(38 if kind != "tip" else 52, 24, 34)
+def horn(cut=False):
+    """A scoop beside its mouth, whole and straight: a deep, thin paddle, its
+    root at y = -38. The game bends it (art/bent.gd). cut: the stump."""
+    m = V.Model(20, 80, 32)
     X, Y, Z = m._grid()
+    Y = -Y                                                             # the game's y runs the other way
     ax = 16.0
-    if kind == "tip":
-        x = X + 16
-        t = np.clip(x / 38, 0, 1)
-        deep, wide = 11.5 * (1 - t ** 1.6) + 0.5, 6.6 * (1 - t ** 1.4) + 0.5
-        d = np.where(x < 0, (x / 7.5) ** 2, 0) + (np.abs(Y) / wide) ** 2.2 + (np.abs(Z - ax) / deep) ** 2.2
-        on = np.broadcast_to((d < 1) & (x < 38), m.g.shape)
-    else:
-        d = np.where(np.abs(X) > 6, ((np.abs(X) - 6) / 8.0) ** 2, 0) + (np.abs(Y) / 7.4) ** 2.2 + (np.abs(Z - ax) / 12.0) ** 2.2
-        on = np.broadcast_to(d < 1, m.g.shape)
-    A = np.arctan2(Y / 7.0, (Z - ax) / 12.0)
-    hide(m, on, A, 31)
-    m.fill(on & (np.abs(A) < 0.2), EDGE)
-    m.fill(on & (np.abs(A) > 2.6), GLOW3)
-    m.fill(on & (np.abs(A) > 2.9), GLOW2)
-    if kind == "x":
-        m.fill(np.broadcast_to(X > 3, m.g.shape), 0)
-        m.fill(on & (X > 1.2) & (X <= 3), RAW)
-        m.fill(on & (X > 1.2) & (X <= 3) & (d < 0.35), GLOW3)
+    t = np.clip((Y + 38) / 76, 0, 1)
+    full = np.interp(t, [0, 0.06, 0.25, 0.5, 0.72, 0.88, 1], [0.62, 0.90, 1.0, 0.96, 0.74, 0.40, 0.03])
+    d = (np.abs(X) / (7.4 * full + 0.2)) ** 2.2 + (np.abs(Z - ax) / (12.6 * full + 0.2)) ** 2.2
+    on = np.broadcast_to((d < 1) & (np.abs(Y) < 38), m.g.shape)
+    A = np.arctan2(X / 7.4, (Z - ax) / 12.6)
+    m.fill(on, HIDE2)
+    m.fill(on & (np.abs(A) < 0.8), HIDE)
+    for k in (0.55, 1.35, 2.0):                                        # long folds that run out to the point
+        m.fill(on & (np.abs(np.abs(A) - k) < 0.07) & (t > 0.05 + 0.1 * k) & (t < 0.80), HIDE3)
+    m.fill(on & (np.abs(A) < 0.10) & (t > 0.12), LINE)
+    m.fill(on & (np.abs(A) > 2.62) & (t > 0.16), BONE2)                # worn to bone along its lower edge
+    grain = 0.05 * np.sin(A * 7) + 0.03 * np.sin(A * 17 + 1)           # and at the point, in streaks
+    m.fill(on & (t + grain > 0.74), LINE)
+    m.fill(on & (t + grain > 0.80), BONE2)
+    m.fill(on & (t + grain > 0.90), BONE)
+    if cut:
+        ragged = -9 + 2.5 * np.sin(A * 5 + 1)
+        m.fill(np.broadcast_to(Y > ragged, m.g.shape), 0)
+        m.fill(on & (Y > ragged - 2.0) & (Y <= ragged), RAW)
+        m.fill(on & (Y > ragged - 2.0) & (Y <= ragged) & (d < 0.5), GLOW3)
     return m
 
 
@@ -326,7 +361,8 @@ def jaw():
     m.fill(on, HIDE2)
     m.fill(on & (Z < 5.5), BELLY)
     m.fill(on & (Z < 5.5) & (np.sin(X * 0.7 + B * 0.25) > 0.7), BELLY2)
-    m.fill(on & (q > 0.80) & (Z > 9), EDGE)
+    m.fill(on & (q > 0.80) & (Z > 9), LINE)
+    m.fill(on & (q > 0.86) & (Z > 10.4), BONE2)
     well = (q < 0.76) & (Z > 7.0)
     m.fill(np.broadcast_to(well, m.g.shape), 0)
     m.fill(np.broadcast_to((q < 0.80) & (Z > 5.4) & (Z <= 7.0), m.g.shape) & (Z > low), GLOW2)
@@ -339,17 +375,20 @@ def jaw():
 
 
 def eye(shut=False):
-    m = V.Model(24, 18, 16)
+    """Low in a dark socket under a hood of hide, with a slit across it."""
+    m = V.Model(26, 20, 18)
     X, Y, Z = m._grid()
-    d = (X / 10.0) ** 2 + (Y / 6.6) ** 2 + ((Z - 6) / 6.4) ** 2
-    m.fill(d < 1, HIDE3)
-    m.fill((d < 1) & (np.abs(Y) > 4.6), LINE)
-    q = (X / 8.0) ** 2 + (Y / 3.9) ** 2
+    d = (X / 10.5) ** 2 + (Y / 7.0) ** 2 + ((Z - 6) / 6.2) ** 2
+    m.fill(d < 1, HIDE)
+    q = (X / 7.8) ** 2 + (Y / 4.3) ** 2
+    m.fill((d < 1.02) & (q < 1.35) & (Z > 5), RIM)
     if shut:
-        m.fill((d < 1) & (np.abs(Y + 0.02 * X * X) < 0.7) & (Z > 7), RIM)
+        m.fill((d < 1) & (q < 1.35) & (Z > 5), HIDE3)
+        m.fill((d < 1.02) & (np.abs(Y) < 0.6) & (np.abs(X) < 7.5) & (Z > 7), RIM)
     else:
-        m.fill((d < 1.05) & (q < 1) & (Z > 5), GLOW2)
-        m.fill((d < 1.1) & (q < 0.62) & (Z > 5), GLOW)
+        m.fill((d < 1.06) & (q < 1) & (Z > 5), GLOW2)
+        m.fill((d < 1.10) & (q < 0.62) & (Z > 5), GLOW)
+        m.fill((d < 1.14) & ((X / 6.4) ** 2 + (Y / 1.15) ** 2 < 1) & (Z > 5), RIM)
     return m
 
 
@@ -550,7 +589,7 @@ def shard(k):
     return m
 
 
-PARTS = {"skin": skin, "jaw": jaw, "eye": eye, "eye_x": lambda: eye(True), "horn": lambda: horn("a"), "horn_tip": lambda: horn("tip"), "horn_x": lambda: horn("x"),
+PARTS = {"skin": skin, "jaw": jaw, "eye": eye, "eye_x": lambda: eye(True), "horn": horn, "horn_x": lambda: horn(True),
          "tail_a": lambda: tail("a"), "tail_b": lambda: tail("b"), "tail_x": lambda: tail("x"), "blade": blade, "bust": bust,
          "rod": rod, "rod_x": lambda: rod(1), "wreck": wreck, "roost": roost, "scar": scar}
 for _k in range(2):

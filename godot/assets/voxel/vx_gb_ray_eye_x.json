@@ -1,8 +1,8 @@
 {
  "name": "vx_gb_ray_eye_x",
  "voxel": 1.5,
- "w": 50,
- "h": 38,
+ "w": 54,
+ "h": 42,
  "pad": 1,
  "depth": 26,
  "volume_atlas": true,

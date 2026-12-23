@@ -227,7 +227,7 @@ func _ray(v, o: Vector2, pose: String, yaw: float):
 	var flat := func(_p): return 0.0
 	if pose in ["parts", "props"]:
 		var i := 0
-		var names := ["jaw", "eye", "eye_x", "horn", "horn_tip", "horn_x", "tail_a", "tail_b", "tail_x", "blade", "bust", "rod"]
+		var names := ["jaw", "eye", "eye_x", "horn", "horn_x", "tail_a", "tail_b", "tail_x", "blade", "bust", "rod"]
 		if pose == "props":
 			names = ["spire_0", "spire_1", "spire_0_h", "spire_1_h", "spire_0_c", "spire_1_c", "spire_0_r", "spire_1_r", "rod", "rod_x", "wreck", "roost", "scar", "scorch_0", "scorch_1", "scorch_2", "shard_0", "shard_1", "shard_2", "shard_3"]
 		for n in names:

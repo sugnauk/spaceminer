@@ -8,7 +8,7 @@ extends RefCounted
 ## shader asks the other way round (which part of the model is over here?), so
 ## bend() lays it out again in even steps across.
 
-const ROWS := 3                   # such things on screen at once
+const ROWS := 24                  # such things on screen at once
 const KNOTS := 33
 const HEAD := 6
 const WIDE := HEAD + KNOTS

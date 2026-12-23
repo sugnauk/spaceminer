@@ -13,12 +13,15 @@ const Energy := preload("res://src/art/energy.gd")
 const N := "vx_gb_ray_"
 const VOX := 1.5
 const SPAN := 160.0
-const CELL := 0.8                 # the skin's own voxels (its "fine")
-const MID := 15.0
-const FORE := 2.0                 # the skin model's middle lies this far ahead of the body's
+const CELL := 0.64                # the skin's own voxels (its "fine")
+const MID := 12.5
+const FORE := -2.0                # the skin model's middle lies this far ahead of the body's
 const OUT := 24                   # steps from its middle to a wing tip
-const TAIL := 17
-const GAP := 10.4
+const TAIL := 26
+const GAP := 6.8
+const SCOOP := 16                 # steps along a scoop
+const SCOOP_L := 76.0             # and how long it is
+const SCOOP_MID := 16.0            # its middle line's height in its model
 const TAIL_AT := Vector3(-80, 0, 0)
 const EYE := Vector3(63, 18.5, 10.5)
 const JAW := Vector3(36, 0, -4.5)
@@ -170,7 +173,7 @@ static func draw(v, o: Dictionary):
 			elif cut and j == l.size() - 1:
 				put.call("tail_x", q[0], b, Vector3(0, 0, 14), q[3])
 			else:
-				put.call("tail_b" if j % 3 == 2 else "tail_a", q[0], b, Vector3(0, 0, 14), q[3])
+				put.call("tail_b" if j % 4 == 3 else "tail_a", q[0], b, Vector3(0, 0, 14), q[3])
 	var skin := func():
 		var f := 1.0 / CELL
 		var sides: Array = (o.sides as Array).map(func(l): return l.map(func(q): return [q[0] * f, q[1] * f, q[2] * f, q[3], q[4] * f]))
@@ -184,12 +187,12 @@ static func draw(v, o: Dictionary):
 	if above:
 		_jaw(put, o)
 	if not facing:
-		_horns(put, o, eye)
+		_horns(put, v, o, eye)
 	skin.call()
 	if not above:
 		_jaw(put, o)
 	if facing:
-		_horns(put, o, eye)
+		_horns(put, v, o, eye)
 	if above:
 		_eyes(put, o, eye)
 	if not facing:
@@ -199,18 +202,15 @@ static func draw(v, o: Dictionary):
 ## Its head and shoulders on a wall, looking at you.
 static func bust(v, p: Vector3, k: float, order: float, flash := 0.0):
 	var w := Limbs.aim(Vector3(0.16, 0.86, 0.30).normalized(), Vector3(0, -0.4, 0.9))
-	var put := func(n: int, what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0):
-		v.put_limb(N + what, p + w * q * VOX * k, b, pivot, s * k, flash, order + n * 0.001)
+	var put := func(n: int, what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0, bent := []):
+		v.put_limb(N + what, p + w * q * VOX * k, b, pivot, s * k, flash, order + n * 0.001, -INF, INF, 0.0, bent)
 	put.call(1, "jaw", JAW + IN_BUST, w * Basis(Vector3(0, 1, 0), 0.34), Vector3(-22, 0, 10), 0.92)
 	put.call(2, "bust", Vector3.ZERO, w, Vector3.ZERO)
 	for s in [-1.0, 1.0]:
-		var at_ := HORN * Vector3(1, s, 1) + IN_BUST
-		for i in range(4):
-			var u := i / 3.0
-			var d := Basis(Vector3(0, 0, 1), s * (0.42 - u * u * 1.2)) * Vector3(1, 0, 0.08)
-			put.call(3 + i + (6 if s > 0.0 else 0), "horn_tip" if i == 3 else "horn", at_, Limbs.aim(w * d, w.z), Vector3(-16 if i == 3 else 0, 0, 16), lerpf(1.0, 0.72, u))
-			at_ += d * 12.0
-		put.call(20, "eye", EYE * Vector3(1, s, 1) + IN_BUST, Limbs.aim(w * Vector3(0.95, -0.25 * s, -0.12), w.z), Vector3(0, 0, 5), 0.86)
+		var h := bend_scoop(v, scoop(0.55, s))
+		if not h.is_empty():
+			put.call(4 if s > 0.0 else 3, "horn", HORN * Vector3(1, s, 1) + IN_BUST + h[0], w * h[1], Vector3(0, 0, SCOOP_MID), 1.0, h[2])
+		put.call(6, "eye", EYE * Vector3(1, s, 1) + IN_BUST, Limbs.aim(w * Vector3(0.95, -0.25 * s, -0.12), w.z), Vector3(0, 0, 5), 0.86)
 
 static func _jaw(put: Callable, o: Dictionary):
 	var w: Basis = o.w
@@ -224,36 +224,55 @@ static func _eyes(put: Callable, o: Dictionary, eye: Vector3):
 			continue
 		put.call("eye_x" if float(o.get("shut", 0.0)) > 0.5 else "eye", at(o, EYE * Vector3(1, s, 1)), Limbs.aim((w * Vector3(0.95, -0.25 * s, -0.12)).normalized(), up), Vector3(0, 0, 5), 0.86)
 
-static func horn_line(o: Dictionary, s: float) -> Array:
-	var w: Basis = o.w
-	var g: float = o.get("grip", 0.3)
-	var k := VOX * float(o.get("scale", 1.0))
-	var p := at(o, HORN * Vector3(1, s, 1))
-	var out: Array = []
-	for i in range(5):
-		var u := i / 4.0
-		var a := lerpf(0.42, 0.10, g) - u * u * lerpf(0.75, 1.75, g)          # out, and then round to its mouth
-		var b := lerpf(0.02, 0.50, g) * (0.4 + u) + 0.06 * sin(float(o.get("t", 0.0)) * 2.1 + s + u * 2.0)
-		var d := w * (Basis(Vector3(0, 0, 1), a * s) * Basis(Vector3(0, 1, 0), b) * Vector3(1, 0, 0))
-		out.append([p, d, lerpf(1.06, 0.72, u)])
-		p += d * 12.4 * k * lerpf(1.06, 0.72, u)
-	return out
+## A scoop at grip g on side s (-1 left, 1 right), root at 0, in voxels of the
+## body's own axes: SCOOP + 1 places from its root to its point. Then the way
+## its middle runs: how far that is turned out from straight ahead.
+static func scoop(g: float, s: float, t := 0.0) -> Array:
+	var p := Vector3.ZERO
+	var out: Array = [p]
+	var turn := func(u: float) -> float:
+		var c := minf(1.0, u * 1.25)
+		return lerpf(0.42, 0.10, g) - c * c * lerpf(0.75, 1.75, g)          # out, and then round to its mouth
+	for i in range(SCOOP):
+		var u := (i + 0.5) / SCOOP
+		var b := lerpf(0.02, 0.50, g) * (0.4 + u) + 0.06 * sin(t * 2.1 + s + u * 2.0)
+		p += Basis(Vector3(0, 0, 1), turn.call(u) * s) * Basis(Vector3(0, 1, 0), b) * Vector3(1, 0, 0) * SCOOP_L / SCOOP
+		out.append(p)
+	return [out, (turn.call(0.0) + turn.call(1.0)) * 0.5 * s]
 
-static func _horns(put: Callable, o: Dictionary, eye: Vector3):
+## It as one bent piece: [its middle and its axes, both in the body's, the bend].
+static func bend_scoop(v, line: Array) -> Array:
+	var m = v.sprite(N + "horn")
+	if m == null:
+		return []
+	var l: Array = line[0]
+	var ahead := Basis(Vector3(0, 0, 1), float(line[1])) * Vector3(1, 0, 0)
+	var b := Basis(ahead.cross(Vector3(0, 0, 1)), ahead, Vector3(0, 0, 1))
+	var half := SCOOP / 2
+	var mid: Vector3 = l[half]
+	var f := 1.0 / float(m.get("fine", 1.0))
+	var sides: Array = [[], []]
+	for k in range(2):
+		for i in range(half + 1):
+			var q: Vector3 = (l[half + (i if k == 1 else -i)] as Vector3) - mid
+			sides[k].append([i * SCOOP_L / SCOOP * f, absf(q.dot(b.y)) * f, q.z * f, 0.0, q.dot(b.x) * f])
+	var none := [0.0, 0.0, 0.0]
+	return [mid, b, Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), SCOOP_MID * f, sides, {"veins": [none, none]})]
+
+## Where it is in the world: [[place], ...] from its root to its point.
+static func horn_line(o: Dictionary, s: float) -> Array:
+	var p := at(o, HORN * Vector3(1, s, 1))
+	var k := VOX * float(o.get("scale", 1.0))
+	return (scoop(o.get("grip", 0.3), s, o.get("t", 0.0))[0] as Array).map(func(q): return [p + (o.w as Basis) * q * k])
+
+static func _horns(put: Callable, v, o: Dictionary, eye: Vector3):
 	var w: Basis = o.w
 	var lost: bool = (o.get("lost", {}) as Dictionary).has("horns")
 	var far := -1.0 if w.y.dot(eye) > 0.0 else 1.0
 	for s in [far, -far]:
-		var l := horn_line(o, s)
-		if lost:
-			l = l.slice(0, 2)
-		var toward: bool = (w.x as Vector3).dot(eye) > 0.0
-		for i in range(l.size()):
-			var j: int = i if toward else l.size() - 1 - i
-			var q: Array = l[j]
-			var b := Limbs.aim(q[1], w.z)
-			var what := "horn_x" if lost and j == 1 else "horn_tip" if j == 4 else "horn"
-			put.call(what, q[0], b, Vector3(-16 if j == 4 else 0, 0, 16), q[2])
+		var h := bend_scoop(v, scoop(o.get("grip", 0.3), s, o.get("t", 0.0)))
+		if not h.is_empty():
+			put.call("horn_x" if lost else "horn", at(o, HORN * Vector3(1, s, 1)) + w * h[0] * VOX * float(o.get("scale", 1.0)), w * h[1], Vector3(0, 0, SCOOP_MID), 1.0, h[2])
 
 ## The light it throws on the ground and on itself.
 static func _glow(v, o: Dictionary):
