@@ -2,6 +2,69 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.305.0 (2026-12-23)
+
+- The attachments screen is a 3D workbench: your gun stands large over a projector, drag it to turn it any way round, and click a tag to look closer at its sight, muzzle or grip.
+- Point at an attachment to see it on the gun as a hologram, with what it would change. Fit it and it flies into place.
+- The loadout shows you, your armour and your guns as solid 3D models that lean as you move the mouse.
+- Everything in your loadout and backpack glows in the colour of its rarity.
+- Scopes, silencers, grips and every other attachment are redrawn at a size that fits the gun, with a smaller make of each for pistols and short guns.
+- The choice to go to war with the Clans now has a reason: their moot claims the lost sixth Oruun ship as salvage.
+- The war choice says you can pay for a truce later, instead of "hostile for good".
+- Three new codex entries: where people came from, the Clans' law of first hands, and going to war and calling it off.
+- Fixed: the codex entries for Concord Prime, Crossroads and the other named systems beyond the first five never unlocked. They do now, when you fly there.
+- Wear all of a boss's armour (helmet, body and legs) and it wakes an energy blade and shield, both holograms. Four sets have one: Mirage, Dread King, Shade and Mantis.
+- The melee key draws them. Fire cuts, aim raises the shield, and firing with the shield up charges, lunges or spins.
+- Mirage throws its shield between three enemies and gets it back. Dread King stands its shield on the floor as cover you can shoot through. Shade sends shots back with a well-timed block and throws a blade that splits in two. Mantis charges its shield plates from blocked hits and fires them.
+- Blade and gun work together: gun hits recharge the shield, blade hits load your gun.
+- Armour now follows rarity as guns do: Relic armour, which only bosses and giant beasts give, protects better than anything a shop sells.
+- A shorter pause the first time you reach a planet: its asteroid belt is put together about 40% faster.
+- The game runs more smoothly, most of all in the browser: flying, stations, ambushes and on-foot missions all need much less work per frame.
+- Fewer hitches when new asteroids come into view, when ships break apart and while you are on foot near a busy belt.
+- Star systems where you have opened many planets no longer slow the whole game down.
+- The last four named bosses are now fights to learn: three phases, their own attacks and openings, and three tries.
+- Rask "Two-Coat" Malo charges through his scrap heaps, and gets his saw stuck in them if you roll in time.
+- Vesna Kroll blinks about her yard and bounces shots off its walls. Watch the line, then the wall.
+- Thornmother hunts with her pack in a briar ring that goes dark. Follow her eyes, and let her pounce into the thorns.
+- The Brood Warden guards a new chamber behind the war base's hatchery, and does not like noise.
+- The three bosses on planets now have a lair of their own, with a guarded camp in front of it.
+- The main story has its other ending: go to war with the Concord and the Vharr hire you for The Patient Light, three missions with their own voices, choices and music
+- Break the three gun towers that shut the lanes at Highbank, walk the Broodcrown the night before, then fly into the Steadfast Accord in the middle of a fleet battle
+- Fight Fleet Admiral Saskia Holt in her own vault: a new boss to learn in three phases, with wall guns, blast doors that rise out of the floor, and the Light itself turned on you
+- Two new endings: trade the Light for the forty singers, or light it for everyone and end the war
+- Going back into the last fight of either war after a death no longer leaves the way to the end shut, and your people hand you full magazines
+- In boss fights the floor now changes with the lights
+- Every station now sells one special showpiece you can't buy anywhere else, 25 in all. Look for it at the front of Habitat Works.
+- Painted "Only sold here" banners hang on the buildings of every station, one design for each special, and its price tag says so too.
+- 15 of them move: ring docks that turn, a mine cage that runs, a Customs Eye that watches you.
+- The galaxy map names each station's special and its local food once you have been there.
+- You can now decorate your home base as well as your ship: press Decorate, or pick it from the base menu.
+- The Decorate button no longer hides behind the Wristlink button.
+- A fourth giant beast for the big hunt: the Storm ray, over high rock and ash. It circles and swoops overhead, and at first you only see its shadow.
+- It fights in three stages with eleven attacks in changing orders. Learn when to roll, then shoot while it feeds or tires.
+- Cut the bright veins on its wings: each one takes a line of lightning away, and a dark wing brings it crashing down.
+- Storm spires are cover, a trap it can fly into, and its food: burst the one it feeds on.
+- Go down and you wake at the camp to try again, three times. What you cut stays cut.
+- Its head goes on your armoury wall.
+
+## v0.304.0 (2026-12-23)
+
+- Crates and vaults are now searched: finds start covered and turn up one at a time, best last, each with its own colour and sound
+- Everything you can find, buy or carry is Common, Rare, Epic or Relic, and valuables, credits and supplies have 3D models
+- Epic and Relic things glow in the world and in shops
+- Gun shops now show a Rare gun and often an Epic one, changing as you play; better guns cost more, hit harder and hold more rounds
+- Guns now cost exactly what their price tag says
+- Dying now costs you what you had with you. If your ship is destroyed, the cargo, everything in its lockers and on its walls, and what you were wearing and carrying are gone for good.
+- Die on foot and your gear waits where you fell for 20 minutes of play. The clock stops while you are docked, and the screen shows where it is and how long is left.
+- Ships are still insured: get a lost one back for a tenth of its price. Ships in a lost capital's hangar need a claim each.
+- Your credits, your base's armoury and its cargo bay are always safe. The medical bill is gone.
+- Your base has a new safe for valuables. Move them there from the inventory's ship storage page.
+- The Insurance page shows what you would lose if you died now, and what you lost last time.
+- Hits that reach your hull now tear real holes in it, on the side they came from. You can see the ribs and wiring inside.
+- Fresh holes glow at the edges and blow out air, then cool to black. Hits in the same place tear a hole wider, and it smokes and burns when your hull is low.
+- The holes stay with your ship in the hangar, on the pad and on the way down to a planet, until they are repaired.
+- Mending the hull out in space leaves riveted plates over the holes. A station or your base makes it like new, for a small charge per plate.
+
 ## v0.303.0 (2026-12-23)
 
 - New missions: the Vharr nest. Cut your way into a living nest of round chambers and winding tunnels, on four new contracts: stop its heart, bring out a missing crew, map it while it sleeps, or steal a royal egg for somebody who shouldn't have one.
