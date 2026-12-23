@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cqhmyweb3iqwx"
-path="res://.godot/imported/vx_wk_kingfisher_beak_r.png-6fb073f33470b5e5fe14263a39fe832e.ctex"
+uid="uid://bqogaxnyddiyq"
+path="res://.godot/imported/vx_wk_quarryman_arm_r.png-bd88f5a5f0a866f37e92327f58a06aa3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_wk_kingfisher_beak_r.png"
-dest_files=["res://.godot/imported/vx_wk_kingfisher_beak_r.png-6fb073f33470b5e5fe14263a39fe832e.ctex"]
+source_file="res://assets/voxel/vx_wk_quarryman_arm_r.png"
+dest_files=["res://.godot/imported/vx_wk_quarryman_arm_r.png-bd88f5a5f0a866f37e92327f58a06aa3.ctex"]
 
 [params]
 

@@ -83,6 +83,8 @@ class Rig(Hull):
             side = mask & (self.Y * s > 0)
             here = (at[0], at[1] * s, at[2])
             h = {k: ([v[0], -v[1], v[2]] if isinstance(v, list) else -v) if s < 0 and k in flip else v for k, v in how.items()}
+            if s < 0 and "mouth" in h:             # its beams leave the other arm mirrored
+                h["mouth"] = [[x, -y, z] for x, y, z in h["mouth"]]
             self.cut_out.append((name + "_" + tag, here, side, np.where(side, got, 0)))
             self.works.append(dict(model=name + "_" + tag, at=self._px(here), **h))
 

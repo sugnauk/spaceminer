@@ -6080,43 +6080,6 @@
    "hours": 1.6
   },
   {
-   "key": "kingfisher",
-   "name": "Kingfisher",
-   "brand": "Helix Dynamics",
-   "cls": "M",
-   "tier": 2,
-   "role": "Rescue and recovery",
-   "price": 225000,
-   "hp": 2.9,
-   "shield": 2.8,
-   "regen": 1.3,
-   "cargo": 40,
-   "spd": 1.15,
-   "mass": 26,
-   "thrust": 2.3,
-   "turn": 3.2,
-   "mining": 0.6,
-   "tractor": 2.0,
-   "scan": 1.4,
-   "fuel": 1.3,
-   "guns": [
-    "M",
-    "M"
-   ],
-   "turrets": [],
-   "mounts": 2,
-   "drones": 1,
-   "cool": 1.4,
-   "energy": 1.3,
-   "gear": "Med bay and a padded beak for lifepods",
-   "medbay": true,
-   "deck_w": 0.4,
-   "color": "#7fe6ff",
-   "desc": "Helix rescue ship. It takes a lifepod in its beak, gently, and has never once been asked to give one back.",
-   "value": 130000,
-   "hours": 3.5
-  },
-  {
    "key": "heron",
    "name": "Heron",
    "brand": "Helix Dynamics",
@@ -9230,13 +9193,6 @@
    "title": "Helix Tern",
    "text": "Helix lists it in the catalogue under survey tools, between a core sampler and a set of maps. Nobody has yet used one to survey anything twice.",
    "hint": "Own or inspect the Tern."
-  },
-  {
-   "key": "ship_kingfisher",
-   "cat": "ships",
-   "title": "Helix Kingfisher",
-   "text": "Every beak carries a tally on the inside where only the crew can see it. The number is people, not pods, and it is never painted over.",
-   "hint": "Own or inspect the Kingfisher."
   },
   {
    "key": "ship_heron",

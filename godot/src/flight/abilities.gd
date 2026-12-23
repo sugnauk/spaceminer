@@ -177,7 +177,6 @@ const HULL := {
 	"derrick": ["gravity_well", "seismic_pulse", "shield_overcharge"],
 	"petrel": ["vector_dash", "decoy_holo"],
 	"tern": ["lance_shot", "overdrive"],
-	"kingfisher": ["repair_drones", "grav_hook"],
 	"heron": ["target_painter", "emp_burst"],
 	"albatross": ["repair_drones", "shield_overcharge", "decoy_holo"],
 	"condor": ["target_painter", "lance_shot", "emp_burst"],

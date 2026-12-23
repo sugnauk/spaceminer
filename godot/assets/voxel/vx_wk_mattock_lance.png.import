@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://80dcaw4fy3us"
-path="res://.godot/imported/vx_ship_kingfisher_bare.png-580e8441c242b4bee46c6ad65e14d53e.ctex"
+uid="uid://cot3eq386my4m"
+path="res://.godot/imported/vx_wk_mattock_lance.png-95c50eefdfa906c5db0f59c3845bd844.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_ship_kingfisher_bare.png"
-dest_files=["res://.godot/imported/vx_ship_kingfisher_bare.png-580e8441c242b4bee46c6ad65e14d53e.ctex"]
+source_file="res://assets/voxel/vx_wk_mattock_lance.png"
+dest_files=["res://.godot/imported/vx_wk_mattock_lance.png-95c50eefdfa906c5db0f59c3845bd844.ctex"]
 
 [params]
 

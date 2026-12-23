@@ -4,7 +4,6 @@ job. Units are hull voxels, x forward, port +y.
 
   petrel      S  scout: glider wings that sweep back when it boosts
   tern        S  warship: a lance whose two prongs part as it charges
-  kingfisher  M  rescue: a padded beak that closes round a lifepod
   heron       M  surveyor: a dish of four petals that opens to scan
   albatross   L  deep-range explorer: a turning ring of cabins
   condor      L  twin-hulled observatory: a great telescope on a cradle
@@ -122,74 +121,6 @@ def tern():
     m.anchor("tractor", 0, 0)
     m.nav(2, 21, -33)
     cargo(m, [(-24, 6), (-16, 6), (-6, 6)])
-    return m
-
-
-def kingfisher():
-    m = Rig(132, 98, 42, 0.6)
-    # high wing with a fat engine at each tip
-    plank(m, [(6, 10), (2, 40), (-14, 40), (-20, 10)], 21, 26)
-    # one rounded hull from tail to tip; forward of the seam it is the beak
-    line = [(-48, 5, 8, 14, 20), (-36, 11, 3, 13, 26), (-16, 16.5, 1, 12.6, 30), (4, 17.2, 1, 12.4, 30), (18, 16.4, 1.2, 12, 27.4),
-            (30, 14.4, 2, 12, 23.4), (42, 11.4, 3.2, 12, 20.4), (53, 7.4, 5.4, 12, 17.4), (61, 3.6, 8, 12, 14.8), (65, 1.0, 10.6, 12, 13.2)]
-    seam, belt = 28.0, 12.0
-    was = m.g.copy()
-    nose = m.loft([(x, w * 0.8 - 0.6, z0 + 2.4, z, z1 - 2.8) for x, w, z0, z, z1 in line], W, top=2.5, bot=2.3)
-    m.g = was
-    hull = body(m, line, belt)
-    m.g[hull & (m.X > seam - 0.7)] = 0
-    # the throat: a lit cradle the pod is drawn into
-    throat = nose & (m.X > 20) & (m.X < seam)
-    m.fill(throat, "empty")
-    m.fill(throat & (m.X < 21.4), "orange")
-    m.fill(throat & (m.X < 21.6) & (np.hypot(m.Y, m.Z - 12) < 5) & (np.hypot(m.Y, m.Z - 12) > 3), GL)
-    m.paint(hull & (m.X > seam - 2) & (m.X < seam - 0.6), D, only=(W, W2, CY))
-    # red star and bands
-    seams(m, (-8, -30), 15)
-    for a in (0, np.pi / 3, 2 * np.pi / 3):
-        u = (m.x2 + 13) * np.cos(a) + m.y2 * np.sin(a)
-        v = -(m.x2 + 13) * np.sin(a) + m.y2 * np.cos(a)
-        m.ink((np.abs(u) < 7.4) & (np.abs(v) < 1.7), "war_red")
-    m.keep |= np.hypot(m.x2 + 13, m.y2) < 10
-    m.paint((np.abs(m.Z - 17.6) < 1.5) & (m.AY > 9) & (m.X > -32) & (m.X < 14) & (np.mod(np.floor((m.X + 60) / 2), 3) < 2), "glass", only=(W,))
-    m.paint((np.abs(m.Z - 17.2) < 0.7) & (m.AY > 9) & (m.X > -32) & (m.X < 14) & (np.mod(np.floor((m.X + 60) / 2), 6) < 1), "window", only=("glass",))
-    m.canopy([(1, 8.4, 20, 28, 30.4), (7, 9.8, 19, 26.4, 33), (14, 9.4, 17, 24.4, 31), (20, 7, 16, 22.6, 27.4), (25.4, 3.4, 16, 21, 24.4)], W2, bows=(7, 15), rim=0.8)
-    m.anchor("seat", 11, 0)
-
-    def beak():
-        """Half the nose: the hull's own skin, padded inside."""
-        on = hull & (m.X > seam) & (m.AY > 0.35)
-        shell = on & ~nose
-        m.fill(shell, W)
-        m.paint(shell & (m.Z < belt - 1.6), W2, only=(W,))
-        m.paint(shell & (np.abs(m.Z - belt) < 0.55), CY, only=(W, W2))
-        m.paint(shell & (m.X < seam + 1.3), D, only=(W, W2, CY))
-        m.fill(shell & (m.X > 58), CY)
-        for x in (38, 48):
-            m.paint(shell & (np.abs(m.X - x) < 0.5) & (m.Z > belt), D, only=(W,))
-        m.paint(shell & (np.abs(m.X - 43) < 1.2) & (m.Z > belt + 1.6), "war_red", only=(W,))
-        # pads and a strip of lights on the inside of the skin
-        near = np.zeros_like(nose)
-        k = int(round(1.4 / m.f))
-        near[:, k:] |= ~nose[:, :-k]
-        near[:, :-k] |= ~nose[:, k:]
-        pad = nose & near & (m.X > seam + 1) & (m.X < 57) & (m.AY > 1.2)
-        m.fill(pad, "orange")
-        m.fill(pad & (np.mod(np.floor(m.X / 1.6), 4) == 0), D)
-        m.fill(pad & (np.abs(m.Z - belt) < 0.7), GL)
-    m.pair("vx_wk_kingfisher_beak", (seam, 13.4, 12), beak, flip=("sweep",), move="turn", axis="z", drive=["tractor", "salvage"], sweep=-0.5, side=True)
-    pod(m, -24, 6, 40, 22, 6.4, W, W2, bands=((-20, -17.6, CY), (-4, -1.6, CY)), nose=CY)
-    m.bell(-30, 40, 22, 6.2, 7.6, shell=S2, band=W2)
-    m.bell(-53, 0, 14, 5.2, 7.6, shell=S2, band=W2)
-    m.fin([(-36, 20), (-48, 38), (-56, 38), (-50, 18)], 7, 0.22, 1.5, W, trim=W2, tw=0.7, tip="war_red", tiph=4)
-    m.sheet(m.rect(-35, -28, -1, 4), "orange", 1)
-    m.barrel(6, 24, 20, 8, 1.1, sleeve=W2, brake=CY, hot=GL)
-    m.tube((-2, 14, 8), (10, 20, 8), 2.0, W2)
-    m.anchor("door", -12, -17)
-    m.edges(EDGE, 1.0)
-    m.anchor("tractor", 44, 0)
-    m.nav(-6, 39, -47)
-    cargo(m, [(-28, 8), (-14, 10), (4, 10)])
     return m
 
 
@@ -408,9 +339,9 @@ def condor():
     return m
 
 
-MODELS = {"vx_ship_" + f.__name__: f for f in (petrel, tern, kingfisher, heron, albatross, condor)}
+MODELS = {"vx_ship_" + f.__name__: f for f in (petrel, tern, heron, albatross, condor)}
 USED = {
     "petrel": (24, dict(dirt=0.7, chips=0.6)), "tern": (28, dict(dirt=0.8, chips=0.8)),
-    "kingfisher": (50, dict(dirt=0.8, chips=0.7)), "heron": (40, dict(dirt=0.7, chips=0.6)),
+    "heron": (40, dict(dirt=0.7, chips=0.6)),
     "albatross": (80, dict(dirt=0.8, chips=0.6)), "condor": (70, dict(dirt=0.7, chips=0.6)),
 }
