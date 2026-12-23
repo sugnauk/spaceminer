@@ -66,21 +66,19 @@ def greatworm_helm(m, d):
     put(m, glow, GLOW)
     put(m, glow & (AY < 4), "neon_amber")
     # the crown: two flat faces to a ridge, from the point of the beak up and back past the neck
-    ridge = np.interp(X, (-10.5, -6, -1, 4, 8, 10.6), (43.4, 42.6, 41.4, 39.2, 36.0, 32.8))
-    wide = np.interp(X, (-10.5, -6, -2, 3, 10.6), (0.6, 3.6, 6.6, 6.4, 0.9))
-    foot = np.where(X > -1, slit + 0.9, np.interp(X, (-10.5, -6, -1), (42.0, 38.0, 36.6)))
+    ridge = np.interp(X, (-8, -5, -1, 4, 7, 9.6), (41.0, 41.0, 40.4, 38.4, 35.8, 33.0))
+    wide = np.interp(X, (-8, -5, -2, 3, 9.6), (1.2, 4.6, 6.4, 6.2, 0.9))
+    foot = np.where(X > -1, slit + 0.9, np.interp(X, (-8, -5, -1), (39.0, 36.8, 35.6)))
     top = ridge - AY * np.interp(X, (-6, 0, 6), (0.8, 0.62, 0.5))
-    crown = (X > -10.5) & (X < 10.6) & (AY < wide) & (Z > foot) & (Z < top)
+    crown = (X > -8) & (X < 9.6) & (AY < wide) & (Z > foot) & (Z < top)
     put(m, crown, HIDE2)
     skin = crown & ~np.roll(crown, -1, 2)
     put(m, skin & (np.abs(AY - 3) < 0.6), RIM)                        # one long line down each face
     put(m, crown & (AY > wide - 1.2) & (X > -1), HIDE)                # its edge, lit
     put(m, crown & (Z < foot + 1) & (X > 2), RIM)                     # a hard shadow over the eyes
-    thick = np.interp(X, (-10.5, -7, 3, 8, 10.6), (0.7, 2.4, 2.8, 2.4, 0.8))      # thin at both ends, so both are points
-    put(m, (AY < 1) & (X > -10.5) & (X < 10.6) & (Z > ridge + 1.0 - thick) & (Z < ridge + 1.0), BONE)
-    for sg in (1, -1):                                               # a blade swept back off each hinge
-        tooth(m, ((2.6, 5.8 * sg, 34.8), (-2, 7.0 * sg, 36.6), (-6, 7.6 * sg, 37.8), (-10, 7.4 * sg, 39.2)), 1.9, 0.5)
-        put(m, (np.hypot(X - 1.6, Z - 33.4) < 2.1) & (Y * sg > 5) & (Y * sg < 6.7), RIM)
+    thick = np.interp(X, (-8, -4, 3, 7, 9.6), (0.6, 1.4, 1.9, 2.0, 0.8))      # thin at both ends, so both are points
+    put(m, (AY < 1) & (X > -8) & (X < 9.6) & (Z > ridge + 1.0 - thick) & (Z < ridge + 1.0), BONE)
+    put(m, (np.hypot(X - 1.6, Z - 33.4) < 2.1) & (AY > 5) & (AY < 6.7), RIM)      # the hinges
 
 
 def lame(m, s, foot, along, lip=RIM, low=False):
