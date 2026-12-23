@@ -358,6 +358,22 @@ func foe_shot(_b: Dictionary, _q: Vector2) -> bool:
 func hurt_thing(_th: Dictionary, _dmg: float, _from: Vector2):
 	pass
 
+## How much of a hit one of them takes, whoever it is from.
+func guard(_e: Dictionary, _mine: bool) -> float:
+	return 1.0
+
+## How well they see you, as a share of what they would.
+func sight() -> float:
+	return 1.0
+
+## What stands under your feet there besides the ground: a wreck's deck.
+func rise(_p: Vector2) -> float:
+	return 0.0
+
+## Work here for the mech's arms: {id, p, need, k, text, arm, do} (field_jobs.gd).
+func mech_work() -> Array:
+	return []
+
 ## Walk one of them there the job's own way. False: as anywhere else.
 func way(_e: Dictionary, _to: Vector2, _sp: float, _dt: float) -> bool:
 	return false

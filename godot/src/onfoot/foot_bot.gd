@@ -41,6 +41,7 @@ var dodge_t := 0.0
 var offer_side := 0               # what it answers when made an offer (site_offer.gd)
 
 var nav: AStar2D
+var covers_n := -1
 var nav_w := 0
 var nav_h := 0
 var path: PackedVector2Array = PackedVector2Array()
@@ -604,6 +605,10 @@ func _think(dt: float):
 		bunker_open = bool(bk.open)
 		_build_nav()
 		path = PackedVector2Array()
+	if room.get("street") != null and room.covers.size() != covers_n:      # dug through, shoved aside (field_jobs.gd block)
+		covers_n = room.covers.size()
+		_build_nav()
+		path = PackedVector2Array()
 	var fin = room.get("fin")
 	if fin is Dictionary and not fin.is_empty():
 		var n_open: int = room.breach.doors.filter(func(x): return bool(x.open)).size()
@@ -745,7 +750,8 @@ func _think(dt: float):
 	_heed_heart()
 
 ## Moves that come down a line: out of it sideways.
-const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl"]
+const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl",
+	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow

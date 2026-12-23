@@ -12,6 +12,8 @@ extends RefCounted
 ##     (HOPPER_PACKS backpacks, ARM_RATE times the hand drill).
 ##   - Stop by a wreck and interact: the clamp pulls parts free for your
 ##     salvage rack, CLAMP_RATE times as fast as you cut them by hand.
+##   - On some contracts there is heavy work for it (field_jobs.gd heavy()):
+##     rubble to dig out, wreckage to shove aside or lift. It only ever works.
 ##   - At your ship's ramp: unload the bin into the hold, or walk aboard and
 ##     take off.
 ##   - Anywhere else: climb out.
@@ -51,7 +53,8 @@ var speed := 0.0
 var hp := Kit.MECH_HP
 var driving := false
 var wrecked := false
-var work := {}                    # an arm at work: {kind: "ore" or "salvage", ref, acc}
+var lent := false                 # the client's, not yours: left here for a job
+var work := {}                    # an arm at work: {kind: "ore", "salvage" or "job", ref, acc}
 var hit_t := 0.0
 var bump_t := 0.0
 var walk := 0.0
@@ -164,6 +167,12 @@ func start_clamp(part: Dictionary):
 	if not bool(part.done):
 		_start("salvage", part)
 
+## Heavy work a job has for it (street_jobs.gd mech_work()).
+func start_job(w: Dictionary):
+	if not bool(w.done):
+		_start("ore" if str(w.arm) == "drill" else "salvage", w)
+		work.kind = "job"
+
 func _start(kind: String, ref: Dictionary):
 	speed = 0.0
 	work = {"kind": kind, "ref": ref, "acc": 0.0}
@@ -179,7 +188,16 @@ func step_work(dt: float):
 		work = {}
 		return
 	_step_up(dt)
-	if str(work.kind) == "ore":
+	if str(work.kind) == "job":
+		var w: Dictionary = work.ref
+		if bool(w.done) or p.distance_to(w.p) > float(w.r) + 40.0:
+			work = {}
+			return
+		sc.street.work_on(w, dt / float(w.need) if reach >= 1.0 or sc.bot != null else 0.0)
+		if bool(w.done):
+			work = {}
+			sc.shake = maxf(sc.shake, 0.35)
+	elif str(work.kind) == "ore":
 		_drill(dt)
 	else:
 		_pull(dt)
@@ -188,7 +206,7 @@ func step_work(dt: float):
 ## the tool bites (or something is in the way).
 func _step_up(dt: float):
 	var to: Vector2 = work.ref.p - p
-	var side := 1.0 if str(work.kind) == "ore" else -1.0
+	var side := 1.0 if busy == "ore" else -1.0
 	var lean := asin(clampf(SHOULDER.y * 0.7 * side / maxf(to.length(), 1.0), -0.6, 0.6))
 	var diff := wrapf(to.angle() - lean - ang, -PI, PI)
 	ang = wrapf(ang + clampf(diff, -TURN * 0.5 * dt, TURN * 0.5 * dt), -PI, PI)
@@ -262,7 +280,8 @@ func absorb(dmg: float) -> bool:
 func wreck():
 	hp = 0.0
 	wrecked = true
-	kit().rv().wrecked = true
+	if not lent:
+		kit().rv().wrecked = true
 	work = {}
 	climb_out()
 	speed = 0.0
@@ -270,6 +289,9 @@ func wreck():
 	for k in range(10):
 		sc.sparks.append({"p": p + Vector2(sc.rng.randf_range(-16, 16), sc.rng.randf_range(-10, 10)), "t": 0.6, "col": Color(1.0, 0.55, 0.2)})
 	g.audio.play("explode", Vector2.ZERO)
+	if lent:
+		g.notify("Mech wrecked! You bailed out. It was the client's: the rest is up to your hands", Color("#ff8a4a"))
+		return
 	g.notify("Mech wrecked! You bailed out. The crew will winch it aboard when you take off (%s CR to patch up)" % g.fmt(kit().repair_fee()), Color("#ff8a4a"))
 
 # ------------------------------------------------------------- prompts
@@ -279,6 +301,8 @@ func near_info() -> Array:
 	var ip: String = g.controls.prompt("interact")
 	if not work.is_empty():
 		var o: Dictionary = work.ref
+		if str(work.kind) == "job":
+			return [{"kind": "mech_job", "ref": o, "at": o.p}, "%s  %d%%" % [str(o.text), int(100.0 * float(o.k))]]
 		if str(work.kind) == "salvage":
 			return [{"kind": "mech_part", "ref": o, "at": o.p}, "Pulling free... %d%%" % int(100.0 * float(o.t) / sc.cut_time())]
 		return [{"kind": "mech_ore", "ref": o, "at": o.p}, "Drilling... bin %d / %d" % [kit().hopper_units(), kit().hopper_cap(int(o.res))]]
@@ -286,6 +310,9 @@ func near_info() -> Array:
 		if kit().hopper_units() > 0 and g.sites.hold_room() > 0:
 			return [{"kind": "mech_unload", "at": sc.ramp_p}, ip + " Unload the ore bin (%s)" % kit().hopper_text()]
 		return [{"kind": "mech_ship", "at": sc.ramp_p}, ip + " Walk aboard and take off" + (" (finishes the contract)" if not sc.contract.is_empty() and sc.objective.done else "")]
+	for w in (sc.street.mech_work() if sc.street != null else []):
+		if p.distance_to(w.p) < float(w.r) + 14.0:
+			return [{"kind": "mech_job", "ref": w, "at": w.p}, "%s %s" % [ip, str(w.text)]]
 	for q in sc.salvage_pts:
 		if not bool(q.done) and arm_tip().distance_to(q.p) < CLAMP_REACH:
 			return [{"kind": "mech_part", "ref": q, "at": q.p}, ip + " Pull free: %s" % str(q.label)]
@@ -306,6 +333,11 @@ func interact(n: Dictionary):
 		"mech_part":
 			if work.is_empty():
 				start_clamp(n.ref)
+			else:
+				work = {}
+		"mech_job":
+			if work.is_empty():
+				start_job(n.ref)
 			else:
 				work = {}
 		"mech_unload":

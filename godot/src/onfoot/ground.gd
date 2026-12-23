@@ -93,18 +93,35 @@ const SURFACE_TYPES := {
 	"settle": {"name": "Hold the settlement", "desc": "%s", "kinds": [], "pay": 1.5},
 	"convoy": {"name": "Hit the convoy", "desc": "%s", "kinds": [], "pay": 1.35},
 	"ride": {"name": "Ride with the convoy", "desc": "%s", "kinds": [], "pay": 1.4},
+	"assault": {"name": "Break the base", "desc": "%s", "kinds": [], "pay": 1.6},
+	"fallen": {"name": "The fallen ship", "desc": "%s", "kinds": [], "pay": 1.5},
 }
-## Those three: how often a board has one where there is open ground to land
+## Those five: how often a board has one where there is open ground to land
 ## on, who is behind them, and what the card says ({village or gorge, world,
 ## who}). A company's convoy is a crime and pays for it.
 const FIELD_ODDS := 0.5
 const CORP_ODDS := 0.4
 const CORP_PAY := 2.2
-const FIELD_FOES := {"settle": ["husk", "bandit", "husk", "rust", "wrecker"], "convoy": ["bandit", "wrecker"], "ride": ["wrecker", "bandit", "rust", "husk"]}
+const FIELD_FOES := {"settle": ["husk", "bandit", "husk", "rust", "wrecker"], "convoy": ["bandit", "wrecker"], "ride": ["wrecker", "bandit", "rust", "husk"],
+	"assault": ["bandit", "rust", "wrecker"], "fallen": ["bandit", "wrecker"]}
 const FIELD_WHO := {"wrecker": "the Wreckers", "husk": "Vharr", "bandit": "pirates", "rust": "Clan outcasts", "guard": "a company"}
 const EVAC_ODDS := 0.3
+const BASE_NIGHT := 0.6          # share of base assaults that go in after dark
 const VILLAGES := ["Larkwell", "Tilly's Rest", "Fennel Cross", "Three Kettles", "Candlemere", "Low Harbour", "Osk's Landing", "Second Orchard"]
 const GORGES := ["Rattle Cut", "Saddler's Gorge", "The Narrow Mile", "Fiddler's Pass", "Copperback Cut", "Whistling Gap"]
+const BASES := ["Fort Harrow", "Bastion Nine", "Blackgate", "The Anvil", "Coldiron Keep", "Fort Sallow", "Highwatch", "Redoubt Sixteen"]
+const HULKS := ["The Meridian", "Old Constance", "The Winter Crown", "Long Reprieve", "The Halberdier", "Second Sunrise", "The Marrowfield"]
+## What else a base or a wreck job can be about (m.sv), and what the card says.
+const BIG_VARS := {
+	"assault": {
+		"charges": "%s, a walled base on %s, is where %s run half the system from. Get in by the gate, up the cliff or through the old mine, shut down two of its three posts and deal with their commander. Then leave three charges behind you. A Burro mech goes down with you.",
+		"plans": "%s, a walled base on %s, belongs to %s, and what they mean to do next is on a desk in it. Get in by the gate, up the cliff or through the old mine, shut down two of its three posts, deal with their commander and bring the plans out. A Burro mech goes down with you.",
+		"prisoners": "%s, a walled base on %s, is where %s keep the people they have taken. Get in by the gate, up the cliff or through the old mine, shut down two of its three posts, deal with their commander and bring the prisoners home. A Burro mech goes down with you."},
+	"fallen": {
+		"recorder": "%s came down on %s in two halves, with nobody at the helm. %s and a crew of Clan salvagers are already fighting over it. Bring back its flight recorder: it's in the back half, where there's no power. A Burro mech goes down with you.",
+		"survivors": "%s came down on %s in two halves, and somebody in the back half is still knocking on the hull. %s and a crew of Clan salvagers are too busy fighting over the wreck to listen. Bring the survivors out. A Burro mech goes down with you.",
+		"reactor": "%s came down on %s in two halves, and its reactor is leaking. %s and a crew of Clan salvagers are fighting over the wreck and haven't noticed. Shut it down by hand, a few breaths at a time. A Burro mech goes down with you.",
+		"salvage": "%s came down on %s in two halves, and it's worth a fortune in parts. %s and a crew of Clan salvagers got there first. Cut five good pieces free before they have taken them all. A Burro mech goes down with you."}}
 const FIELD_DESC := {
 	"settle": "%s, a walled village on %s, has word that %s are on the way. Land, set out its three turrets, its barricades and its floodlight, and hold until they give up. You are paid by how many settlers live.",
 	"evac": "%s on %s has already fallen to %s. Nine people got out as far as the landing pad. Hold it while three shuttles come for them. You are paid by how many get away.",
@@ -496,13 +513,13 @@ func field_offer(si: int, salt: int, force := "", illegal := false) -> Dictionar
 	var was := rng
 	rng = r
 	var site: Dictionary = wild[r.randi() % wild.size()]
-	var ty: String = force if force != "" else ("convoy" if illegal else ["settle", "settle", "convoy", "ride"][r.randi() % 4])
+	var ty: String = force if force != "" else ("convoy" if illegal else ["settle", "convoy", "ride", "assault", "fallen"][r.randi() % 5])
 	var td: Dictionary = SURFACE_TYPES[ty]
 	var foe: String = "guard" if illegal else str(FIELD_FOES[ty][r.randi() % (FIELD_FOES[ty] as Array).size()])
 	var tier: int = g.dilemmas.tier_for(illegal, fit_tier(roll_tier(), g.db.system_of(g.sites.planet_of(site))))
 	var s := st()
 	s.seq = int(s.seq) + 1
-	var names: Array = VILLAGES if ty == "settle" else GORGES
+	var names: Array = {"settle": VILLAGES, "assault": BASES, "fallen": HULKS}.get(ty, GORGES)
 	var place: String = names[r.randi() % names.size()]
 	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": g.sites.planet_of(site),
 		"reward": surface_pay(tier, (CORP_PAY if illegal else float(td.pay)) * g.dilemmas.pay_mult(illegal)), "seed": r.randi(), "site": place, "site_key": str(site.key),
@@ -514,7 +531,15 @@ func field_offer(si: int, salt: int, force := "", illegal := false) -> Dictionar
 		m.sv = "evac"
 		card = "evac"
 		m.name = "Get them out: %s" % place
-	m.desc = str(FIELD_DESC[card]) % [place, g.sites.body_name(site), "The company" if illegal else str(FIELD_WHO[foe])]
+	if BIG_VARS.has(ty):
+		var kinds: Dictionary = BIG_VARS[ty]
+		m.sv = str(kinds.keys()[r.randi() % kinds.size()])
+		var who := str(FIELD_WHO[foe])
+		m.desc = str(kinds[m.sv]) % [place, g.sites.body_name(site), who if ty == "assault" else who.left(1).to_upper() + who.substr(1)]
+		if ty == "assault" and r.randf() < BASE_NIGHT:
+			m.night = true
+	else:
+		m.desc = str(FIELD_DESC[card]) % [place, g.sites.body_name(site), "The company" if illegal else str(FIELD_WHO[foe])]
 	rng = was
 	extras(m)
 	return m
