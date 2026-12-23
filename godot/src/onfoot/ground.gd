@@ -210,7 +210,7 @@ func offers(key: String) -> Array:
 				out[0] = sj
 			var fo := field_offer(si, int(st().seq))
 			if not fo.is_empty():
-				out.push_front(fo)
+				out[2] = fo          # in the planet job's place
 			var bo: Dictionary = g.bosses.offer(si)
 			if not bo.is_empty():
 				out.push_front(bo)
@@ -223,7 +223,7 @@ func offers(key: String) -> Array:
 				out[0] = ah
 			var co := field_offer(si, int(st().seq), "", true)
 			if not co.is_empty():
-				out.push_front(co)
+				out[2] = co
 		g.dilemmas.board(key, si, out)
 		s.offers[key] = out
 	return s.offers[key]
