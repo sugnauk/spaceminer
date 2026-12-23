@@ -5,7 +5,8 @@ extends SceneTree
 ## ship:concord or base:vharr (a mothership or war base), or a site key such
 ## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
-## (ad_news_0, ad_tag_3: art/adverts.gd), ad0 or ad1 for a hung keepsake banner, or
+## (ad_news_0, ad_tag_3: art/adverts.gd), is_NAME for the nearest thing whose
+## model or banner is called that (is_mural_ivy, is_shrine), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away, and ^ or v before it to stand north or south of the shop.
 
@@ -13,6 +14,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 
 var game: Node
 var frame := 0
+var bench := 0
 var out := "/tmp"
 var place := ""
 var stops: Array = []
@@ -98,6 +100,11 @@ func _process(_dt: float) -> bool:
 			since = 0
 		if since < 8:
 			return false
+		if since < 28 and OS.has_environment("BENCH"):
+			bench = Time.get_ticks_usec() if since == 8 else bench
+			return false
+		if OS.has_environment("BENCH"):
+			print("%s: %.0f ms a frame, %d models" % [stops[at], (Time.get_ticks_usec() - bench) / 20000.0, room.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, place.replace(":", "_"), str(stops[at]).replace(":", "_")])
 	at += 1
 	since = 0
@@ -121,6 +128,8 @@ func _process(_dt: float) -> bool:
 	room.cam = room.player.p
 	if surface():
 		room.zoom = zoom0 * k
+		room.hud.visible = not OS.has_environment("NOHUD")
+		game.foot_map.visible = room.hud.visible
 		room._process(0.0)
 	else:
 		room.ZOOM = zoom0 * k
@@ -128,6 +137,13 @@ func _process(_dt: float) -> bool:
 
 ## [floor, the shop's floor] for a stop, or [] if there is none here.
 func spot(room, s: String) -> Array:
+	if s.begins_with("is_"):
+		var best: Array = []
+		for f in range(1 if surface() else room.FLOORS.size()):
+			for pr in room.props if surface() else room.props[f]:
+				if str(pr[0]).contains(s.trim_prefix("is_")) and (best.is_empty() or (pr[1] as Vector2).distance_to(room.player.p) < (best[1] as Rect2).position.distance_to(room.player.p)):
+					best = [f, Rect2(pr[1] + Vector2(0, 44), Vector2.ZERO)]
+		return best
 	if s.begins_with("ad_"):
 		var want := int(s.get_slice("_", 2))
 		for f in range(1 if surface() else room.FLOORS.size()):

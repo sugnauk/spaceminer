@@ -18,6 +18,8 @@ side, `_d2` on the other, or on its back for the low armoured ones). Flyers and 
 | stalker, _v2, _v3 | lean pack hunter: tawny, winter white, and the black alpha |
 | ravager, ravager_v2 | big plated hunter with tusks, and its pale alpha |
 | cat, cat_v2 | city cats, ginger and black |
+| dog, dog_v2 | thin city strays, sandy and grey |
+| rat | what lives behind the bins |
 | bird, bird_v2, bird_v3 | ground birds: gull, bright jungle bird, city pigeon |
 | fly_bird, _v2, _v3 | the same on the wing |
 | moth, moth_v2 | butterfly, glowing moth |
@@ -328,6 +330,50 @@ def cat(pose, black=False):
     return m
 
 
+def dog(pose, grey=False):
+    coat, pale, mark = ("smoke", "smoke_dark", "umbra_black") if grey else ("wood_warm", "fabric_oat", "bark2")
+    m, h, zb = beast(pose, 15, 5.6, 5.8, 7.2, (4.2, 3.6), (4.6, 3.0, 3.2), coat, pale, mark, step=2.6, lw=0.85)
+    X, Y, Z = m._grid()
+    n = noise(m, 2.2, 17)
+    m.fill((m.g == V.M[coat]) & (n > 0.62) & (Z > zb), mark)
+    m.fill((m.g == V.M[coat]) & (np.abs(X) < 5) & (np.mod(X, 1.8) < 0.5) & (Z < zb + 1) & (Z > zb - 1.6), mark)      # you can count its ribs
+    for sd in (-1, 1):
+        m.bar((h[0] - 0.4, sd * 1.3, h[2] + 1.2), (h[0] - 0.6, sd * 1.9, h[2] + 3.0), 0.8, mark, r2=0.5)
+        m.bar((h[0] - 0.6, sd * 1.9, h[2] + 3.0), (h[0] + 0.8, sd * 2.4, h[2] + 2.6), 0.55, mark)       # one fold in each ear
+    ph = stride(pose) or 0.0
+    p = (-7.2, 0, zb + 1.4)
+    for k in range(1, 7):
+        t = k / 6.0
+        q = (-7.2 - 4.6 * t, math.sin(ph + t * 2) * 1.5 * t, zb + 1.4 + 3.6 * t * t)
+        m.bar(p, q, 0.8 - 0.3 * t, coat if k < 5 else mark)
+        p = q
+    return m
+
+
+def rat(pose):
+    m = V.Model(18, 7, 7)
+    ph = stride(pose)
+    s = 0 if ph is None else math.sin(ph)
+    low = pose == "_e"
+    m.ellipsoid((-1, 0, 2.3), (3.6, 1.7, 1.8), "gunmetal")
+    hx, hz = (3.0, 1.5) if low else (3.0, 2.5)
+    m.bar((1.5, 0, 2.4), (hx, 0, hz), 1.2, "gunmetal", r2=0.9)
+    m.bar((hx, 0, hz), (hx + 1.6, 0, hz - 0.5), 0.7, "gunmetal", r2=0.4)
+    m.dot(hx + 1.9, 0, hz - 0.5, "oru_orchid", 0.4)
+    for sd in (-1, 1):
+        m.dot(hx - 0.5, sd * 0.9, hz + 0.9, "fabric_rust", 0.45)
+        m.dot(hx + 0.7, sd * 0.7, hz + 0.3, "lamp_red_dim", 0.35)
+        for fx in (1.4, -2.8):
+            k = s * sd * (1 if fx > 0 else -1)
+            m.bar((fx, sd * 1.1, 1.4), (fx + k * 1.1, sd * 1.4, 0.3), 0.42, "fabric_rust")
+    p = (-4.2, 0, 1.6)
+    for k in range(1, 6):
+        q = (-4.2 - k * 0.8, math.sin((ph or 0.6) + k * 0.9) * 0.9, 1.6 - 0.2 * k)
+        m.bar(p, q, 0.36, "fabric_rust")
+        p = q
+    return m
+
+
 BIRDS = [("white", "steel", "opt_yellow", "white"), ("helix_cyan", "war_red", "corv_gold", "blue"), ("bare_metal", "opt_iron", "fabric_rust", "teal2")]
 
 
@@ -522,7 +568,7 @@ def lying(m, back=False, left=False):
 
 WALK, FLAP = POSES, POSES[2:]
 ON_BACK = ("crab", "beetle", "snail")
-ALIVE = ("cat", "cat_v2", "bird", "bird_v2", "bird_v3")           # never hunted
+ALIVE = ("cat", "cat_v2", "dog", "dog_v2", "rat", "bird", "bird_v2", "bird_v3")           # never hunted
 MODELS = {
     "antler": (antler, WALK), "loper": (loper, WALK), "woolback": (woolback, WALK), "tapir": (tapir, WALK),
     "hopper": (hopper, WALK), "hopper_v2": (lambda p: hopper(p, True), WALK),
@@ -530,6 +576,7 @@ MODELS = {
     "stalker": (stalker, WALK), "stalker_v2": (lambda p: stalker(p, 1), WALK), "stalker_v3": (lambda p: stalker(p, 2), WALK),
     "ravager": (ravager, WALK), "ravager_v2": (lambda p: ravager(p, True), WALK),
     "cat": (cat, WALK), "cat_v2": (lambda p: cat(p, True), WALK),
+    "dog": (dog, WALK), "dog_v2": (lambda p: dog(p, True), WALK), "rat": (rat, WALK),
     "moth": (lambda p: moth(p, 0), FLAP), "moth_v2": (lambda p: moth(p, 1), FLAP), "jelly": (jelly, FLAP), "fish": (fish, FLAP),
 }
 for _v in range(3):

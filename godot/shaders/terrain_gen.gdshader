@@ -56,6 +56,10 @@ uniform int m_out = 33;               // bare rock on top of an outcrop
 uniform int deck = 0;
 // v0.94 market canyon: each level its own floor (1 = on)
 uniform int tiers = 0;
+// how much cleaner than most the four corners of this chunk are (city_wear.gd
+// tidy(): NW, NE, SW, SE), and the chunk's own place, in chunks
+uniform vec4 tidy = vec4(0.0);
+uniform vec2 chunk = vec2(0.0);
 // ... what runs in its river (liquid.gdshaderinc kind), and what grows in the
 // open country round it (surface 10): 1 = the ground of the planet's biome
 uniform int river_liq = 1;
@@ -456,6 +460,10 @@ void fragment() {
 				gth = 0.8; pth = 0.74;
 			}
 		}
+		vec2 cu = gt / 256.0 - chunk;
+		float neat = mix(mix(tidy.x, tidy.y, cu.x), mix(tidy.z, tidy.w, cu.x), cu.y);
+		gth += neat;
+		pth += neat;
 		// grime: dark patches, the odd puddle, worn paint at the edges
 		float gr = river ? 0.0 : fbm(gt * 0.035 + 40.0);
 		if (gr > gth && mat != 53 && mat != 9 && mat != 97 && !wet(mat)) mat = gr > gth + 0.05 ? 101 : 104;
