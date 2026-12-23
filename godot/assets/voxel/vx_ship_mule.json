@@ -117,5 +117,62 @@
   ]
  },
  "parts": {},
- "fine": 0.5
+ "fine": 0.5,
+ "works": [
+  {
+   "at": [
+    -27,
+    0,
+    35.65
+   ],
+   "move": "spin",
+   "rate": 4.5,
+   "drive": [
+    "tractor"
+   ],
+   "model": "vx_wk_ship_mule_0",
+   "pivot": [
+    0.0,
+    0.0,
+    3.4
+   ]
+  },
+  {
+   "at": [
+    3,
+    0,
+    37.15
+   ],
+   "move": "spin",
+   "rate": 4.5,
+   "drive": [
+    "tractor"
+   ],
+   "model": "vx_wk_ship_mule_1",
+   "pivot": [
+    0.0,
+    0.0,
+    3.4
+   ]
+  },
+  {
+   "at": [
+    32,
+    0,
+    35.65
+   ],
+   "move": "spin",
+   "rate": 4.5,
+   "drive": [
+    "tractor"
+   ],
+   "model": "vx_wk_ship_mule_2",
+   "pivot": [
+    -0.25,
+    0.0,
+    4.15
+   ]
+  }
+ ],
+ "bare": true
 }

@@ -83,5 +83,108 @@
   ]
  },
  "parts": {},
- "fine": 0.58
+ "fine": 0.58,
+ "works": [
+  {
+   "at": [
+    36.0,
+    0.0,
+    28.9
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 15.0,
+   "model": "vx_wk_concord_cruiser_0",
+   "pivot": [
+    -5.76,
+    0.0,
+    1.06
+   ]
+  },
+  {
+   "at": [
+    13.5,
+    0.0,
+    37.6
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 13.5,
+   "model": "vx_wk_concord_cruiser_1",
+   "pivot": [
+    -4.77,
+    0.0,
+    1.06
+   ]
+  },
+  {
+   "at": [
+    54.0,
+    0.0,
+    25.6
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 12.6,
+   "model": "vx_wk_concord_cruiser_2",
+   "pivot": [
+    -5.16,
+    0.0,
+    1.24
+   ]
+  },
+  {
+   "at": [
+    9.0,
+    31.5,
+    21.4
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 13.5,
+   "model": "vx_wk_concord_cruiser_3",
+   "pivot": [
+    -4.92,
+    0.18,
+    1.39
+   ]
+  },
+  {
+   "at": [
+    9.0,
+    -31.5,
+    21.4
+   ],
+   "move": "aim",
+   "arc": 1.4,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 13.5,
+   "model": "vx_wk_concord_cruiser_4",
+   "pivot": [
+    -4.92,
+    -1.05,
+    1.39
+   ]
+  }
+ ],
+ "bare": true
 }

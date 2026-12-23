@@ -65,6 +65,11 @@ static func land(m: Dictionary, site: Dictionary):
 	nat.resize(W * H)
 	var busy := PackedByteArray()
 	busy.resize(W * H)
+	if m.has("nat_pre"):             # some of it is laid out already (field_gen.gd)
+		nat = (m.nat_pre as PackedByteArray).duplicate()
+		for i in range(nat.size()):
+			if nat[i] != 0:
+				_mark(busy, Rect2i(i % W - 1, i / W - 1, 3, 3))
 	for y in range(H):
 		for x in range(W):
 			var i := y * W + x
@@ -89,7 +94,9 @@ static func land(m: Dictionary, site: Dictionary):
 		_mark(busy, _tiles(r).grow(1))
 	for p in _points(m):
 		_mark(busy, Rect2i(Gen.tile_of(p), Vector2i.ONE).grow(1))
-	m.gullies = []
+	for r in m.get("bare", []):
+		_mark(busy, r)               # no pools or crags in a village or on a road
+	m.gullies = [m.gorge.water] if m.has("gorge") else []
 	_gullies(m, rng, nat, busy)
 	# outcrops, most of them out in the wild, a few as cover on the site
 	var n := 0

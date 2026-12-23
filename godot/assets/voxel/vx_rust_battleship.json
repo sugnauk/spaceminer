@@ -83,5 +83,68 @@
   ]
  },
  "parts": {},
- "fine": 0.61
+ "fine": 0.61,
+ "works": [
+  {
+   "at": [
+    48.0,
+    0.0,
+    36.4
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 25.5,
+   "model": "vx_wk_rust_battleship_0",
+   "pivot": [
+    -7.815,
+    0.0,
+    0.715
+   ]
+  },
+  {
+   "at": [
+    30.0,
+    0.0,
+    37.0
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 25.5,
+   "model": "vx_wk_rust_battleship_1",
+   "pivot": [
+    0.72,
+    0.0,
+    0.4
+   ]
+  },
+  {
+   "at": [
+    -81.0,
+    0.0,
+    33.4
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 3.1416,
+   "tip": 25.5,
+   "model": "vx_wk_rust_battleship_2",
+   "pivot": [
+    6.84,
+    0.0,
+    0.46
+   ]
+  }
+ ],
+ "bare": true
 }

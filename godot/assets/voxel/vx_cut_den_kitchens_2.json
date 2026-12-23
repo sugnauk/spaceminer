@@ -1,0 +1,21 @@
+{
+ "name": "vx_cut_den_kitchens_2",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 442,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 2,
+ "pieces": 8,
+ "anchors": {
+  "gun": [
+   [
+    75.0,
+    -72.0
+   ]
+  ]
+ },
+ "parts": {}
+}

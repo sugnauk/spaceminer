@@ -72,6 +72,7 @@ var foe_hp: Array = []
 var kills := 0
 var foes := 0
 var mission := {}
+var failed := false
 
 func _init(game):
 	g = game
@@ -198,6 +199,10 @@ func _process(dt: float):
 	if room.leaving:
 		_end("done" if room.objective.done else "left")
 		return
+	var hub = room.get("street")
+	if hub != null and hub.over and "toil" in hub:
+		_end("done")             # a settlement or convoy pays on the spot
+		return
 	if t > limit:
 		_end("timeout")
 		return
@@ -260,11 +265,14 @@ func _track():
 		if en[i].dead:
 			kills += 1
 	_done_flag = bool(room.objective.get("done", false))
+	failed = bool(room.objective.get("failed", false))
 
 func _end(outcome: String):
 	finished = true
 	if room != null and is_instance_valid(room):
 		room.set("bot", null)
+	if outcome == "done" and failed:
+		outcome = "failed"
 	var rep := {"type": str(mission.get("type", "")), "foe": str(mission.get("foe", "")), "tier": int(mission.get("tier", 1)),
 		"site": str(mission.get("site_key", "derelict")), "seed": int(mission.get("seed", 0)), "outcome": outcome, "t": snappedf(t, 0.1),
 		"kills": kills, "foes": foes, "hp_lost": roundf(stats.hp_lost), "shield_lost": roundf(stats.shield_lost),
@@ -273,6 +281,9 @@ func _end(outcome: String):
 	if mission.has("dil") or _arg("--g-choice", "") != "":
 		rep["offer"] = "%s:%s" % [str(mission.get("dil", _arg("--g-choice", "") + " (gone)")), str(mission.get("dil_end", "-"))]
 		rep["ok"] = bool(mission.get("dil_ok", false))
+	for k in ["lived", "gone", "freed"]:
+		if mission.has(k):
+			rep[k] = int(mission[k])       # settlers alive, crawlers lost, prisoners out (planets/field_jobs.gd)
 	if not marks_t.is_empty():
 		rep["phases"] = marks_t
 	var line := JSON.stringify(rep)
@@ -477,6 +488,10 @@ func _goal() -> Vector2:
 		var todo: Array = room.goals.filter(func(q): return not bool(q.done))
 		todo.sort_custom(func(a, b): return p.distance_to(a.p) < p.distance_to(b.p))
 		return todo[0].p if not todo.is_empty() else room.exit_p
+	# a settlement or a convoy (field_jobs.gd): the job says what is next
+	var hub = room.get("street")
+	if hub != null and not hub.over and hub.job.has_method("bot_goal"):
+		return hub.job.bot_goal()
 	if bool(ob.get("done", false)) or bool(ob.get("failed", false)) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken)):
 		return room.exit_p
 	match str(ob.kind):
@@ -656,6 +671,8 @@ func _think(dt: float):
 				want = true
 			"warbase":
 				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
+			"street":
+				want = room.street.job.has_method("bot_wants") and room.street.job.bot_wants(str(room.near.do))
 			"exit", "sf_ship":
 				want = bool(ob.get("failed", false)) or room.SiteOffer.bot_goal(room) == Vector2.INF and room.SiteOffer.behind(room) == "" and bool(ob.done) or (str(ob.kind) in ["core", "vault"] and bool(ob.taken))
 		if want:

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_culverin_coil5",
+ "voxel": 1.5,
+ "w": 16,
+ "h": 60,
+ "pad": 1,
+ "depth": 54,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.7
+}

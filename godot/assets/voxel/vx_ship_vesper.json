@@ -118,5 +118,97 @@
   ]
  },
  "parts": {},
- "fine": 0.47
+ "fine": 0.47,
+ "works": [
+  {
+   "at": [
+    -16,
+    6,
+    15.41
+   ],
+   "move": "turn",
+   "axis": "x",
+   "sweep": -1.9,
+   "drive": [
+    "missile"
+   ],
+   "model": "vx_wk_ship_vesper_0",
+   "pivot": [
+    -0.49,
+    2.475,
+    1.31
+   ]
+  },
+  {
+   "at": [
+    -16,
+    -6,
+    15.41
+   ],
+   "move": "turn",
+   "axis": "x",
+   "sweep": -1.9,
+   "drive": [
+    "missile"
+   ],
+   "s": -1,
+   "model": "vx_wk_ship_vesper_1",
+   "pivot": [
+    -0.49,
+    -3.18,
+    1.31
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 0.8,
+   "round": 0,
+   "move": "slide",
+   "out": [
+    0,
+    0,
+    4
+   ],
+   "drive": [
+    "missile"
+   ],
+   "shut": true,
+   "at": [
+    -16,
+    2.6,
+    12.64
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "model": "vx_wk_missile",
+   "scale": 0.8,
+   "round": 1,
+   "move": "slide",
+   "out": [
+    0,
+    0,
+    4
+   ],
+   "drive": [
+    "missile"
+   ],
+   "shut": true,
+   "at": [
+    -16,
+    -2.6,
+    12.64
+   ],
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": true
 }

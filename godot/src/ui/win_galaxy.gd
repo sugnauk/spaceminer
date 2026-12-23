@@ -152,6 +152,8 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.lbl("Supply %d%%: war goods cut off or short, garrison thinning" % int(sp * 100.0), 8, ui.C_BAD if sp < 0.6 else ui.C_DIM))
 	for m in g.mothers.known_in(si):
 		side.add_child(ui.lbl("%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)], 8, g.factions.color(str(m.fac))))
+	for m in g.dens.known_in(si):
+		side.add_child(ui.lbl("Hidden dock: %s, %s" % [str(m.name), str(m.sub).to_lower()], 8, Color("#ff6a6a")))
 	if gs.contested.has(str(si)):
 		var c: Dictionary = gs.contested[str(si)]
 		side.add_child(ui.lbl("CONTESTED: %s attack %s (%d vs %d)" % [g.factions.def(str(c.att)).get("short", c.att), g.factions.def(str(c.get("def", ""))).get("short", "?"), int(c.s), int(gar)], 8, ui.C_BAD))

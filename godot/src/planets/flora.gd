@@ -82,6 +82,8 @@ static func _ground(m: Dictionary) -> PackedByteArray:
 		mark.call((pd.r as Rect2i).grow(4), 2)
 	if str(m.kind) == "den":
 		mark.call(m.field, 1 if str(m.get("beast", "")) == "hill" else 2)        # bare: the beast keeps it so
+	for r in m.get("bare", []):
+		mark.call(r, 1)               # a village: nothing tall inside its wall
 	if m.has("plot"):
 		mark.call((m.plot as Rect2i).grow(1), 2)
 	for r in m.solids + m.covers:

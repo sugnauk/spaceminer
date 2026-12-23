@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev tool: ships standing on their landing legs, side by side on a plain
-## floor, clamps shut, every hull drawn to the same length.
+## floor, every hull drawn to the same length.
 ##   xvfb-run -a godot --path godot -s res://tools/gear_sheet.gd -- out.png hull,hull,... [columns] [unfold 0..1] [height over the ground]
 ## A leg design's name (opt, war, ...) in place of a hull shows that leg alone, close up.
 
@@ -48,8 +48,6 @@ func _initialize():
 			var sc: float = 170.0 / v.size_of(m).x
 			var o := c.y + 60.0
 			Gear.draw(v, m, c, -PI * 0.5, sc, k, up, 0.0, o)
-			if up <= 0.0:
-				Gear.clamps(v, m, c, -PI * 0.5, sc, 1.0, 0.0, o)
 			v.put(m, c, -PI * 0.5, sc, Color(0, 0, 0, 1), 4.0 + up, o)
 	world.add_child(layer)
 	for i in range(names.size()):

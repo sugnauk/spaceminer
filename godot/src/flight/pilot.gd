@@ -409,12 +409,15 @@ func fire_missile() -> bool:
 		elif not locked():
 			g.notify("No missile lock", Color("#ffd27a"))
 		return false
+	var rail: Array = g.vworld.fit.parts.launch_from() if g.get("vworld") != null else []     # off its own rail
 	if kind == 0:
 		s.missiles = int(s.missiles) - 1
 	else:
 		g.crafting.use_missile(kind)
 	var fwd := Vector2.from_angle(float(g.S.facing))
-	launch_missile(g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0, kind)
+	if not rail.is_empty():
+		g.vworld.fit.parts.fired_t = g.time
+	launch_missile(rail[0] if not rail.is_empty() else g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0, kind)
 	if g.get("abilities") != null:
 		g.abilities.uncloak()     # a launch gives you away
 	return true

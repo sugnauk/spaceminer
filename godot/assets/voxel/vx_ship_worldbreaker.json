@@ -166,5 +166,98 @@
   ]
  },
  "parts": {},
- "fine": 0.655
+ "fine": 0.655,
+ "works": [
+  {
+   "at": [
+    92,
+    0,
+    20
+   ],
+   "move": "spin",
+   "axis": "y",
+   "rate": 6.0,
+   "drive": [
+    "mine"
+   ],
+   "side": true,
+   "model": "vx_wk_ship_worldbreaker_0",
+   "pivot": [
+    0.627,
+    0.0,
+    19.017
+   ]
+  },
+  {
+   "at": [
+    57,
+    27,
+    36.35
+   ],
+   "scale": 2.3,
+   "model": "vx_wk_mount",
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    57,
+    -27,
+    36.35
+   ],
+   "scale": 2.3,
+   "model": "vx_wk_mount",
+   "s": -1,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    57,
+    27,
+    36.35
+   ],
+   "scale": 2.3,
+   "model": "@mine",
+   "move": "aim",
+   "arc": 0.9,
+   "drive": [
+    "mine"
+   ],
+   "name": "head",
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "at": [
+    57,
+    -27,
+    36.35
+   ],
+   "scale": 2.3,
+   "model": "@mine",
+   "move": "aim",
+   "arc": 0.9,
+   "drive": [
+    "mine"
+   ],
+   "name": "head-",
+   "s": -1,
+   "pivot": [
+    0,
+    0,
+    0
+   ]
+  }
+ ],
+ "bare": true
 }

@@ -1,6 +1,7 @@
 extends RefCounted
-## Mining laser presentation: a hidden emitter under each mining hardpoint (HIDDEN; the old voxel laser heads stay behind the flag)
-## (one model per head style, chosen from the fitted weapon), how it tracks
+## Mining laser presentation: the heads on a mining hull (its moving parts,
+## art/ship_parts.gd: one model per head style, chosen from the fitted
+## weapon), a hidden emitter under a hull that has none, how it tracks
 ## the rock, spools up, kicks and runs hot; the heat that builds in the rock
 ## where the beam bites; the fracture gauge around the target; and the
 ## fracture moment itself (hit-stop, shockwave, boom). Visual and audio only:
@@ -19,8 +20,8 @@ const HEAD_BY_KIND := {"beam": "lens", "plasma": "nozzle", "charge": "mortar", "
 	"pulse": "tri", "pierce": "prism", "chain": "prism", "wide": "array", "graviton": "grav"}
 const HEAD_LIFT := 7.0       # world units the head stands above the ground plane
 const BARREL_Z := 7.5        # barrel height above the head's base
-## The emitter is a hidden gun under the belly: no head model is drawn and
-## the beam leaves from just under the hull, so the hull hides its root.
+## A hull with no heads of its own has a hidden gun under the belly: the beam
+## leaves from just under the hull, so the hull hides its root.
 const HIDDEN := true
 const BELLY_LIFT := 2.0      # emitter height above the ground plane (under the hull)
 const SPOOL_TIME := 0.45     # seconds from trigger to full beam
@@ -59,12 +60,19 @@ func pivots() -> Array:
 		out.append(m - fwd * 7.0)
 	return out
 
+## The mouths of the heads built on the hull: [place, height] each.
+func heads() -> Array:
+	return g.vworld.fit.parts.heads() if g.vworld != null else []
+
 func head_angle(i: int) -> float:
 	# secondary mounts splay a little so a multi-head ship reads as several guns
 	return aim + (0.0 if i == 0 else (0.06 if i % 2 else -0.06))
 
 ## Beam origin of mount i (ground plane; draw code lifts beams by beam_lift).
 func tip(i: int) -> Vector2:
+	var hd: Array = heads()
+	if not hd.is_empty():
+		return hd[i % hd.size()][0]
 	var pv: Array = pivots()
 	if pv.is_empty():
 		return g.S.player
@@ -78,6 +86,9 @@ func tip(i: int) -> Vector2:
 	return tips[(i / pv.size()) % tips.size()]
 
 func lift() -> float:
+	var hd: Array = heads()
+	if not hd.is_empty():
+		return hd[0][1]
 	if HIDDEN:
 		return BELLY_LIFT
 	return HEAD_LIFT + BARREL_Z * HEAD_SCALE
@@ -164,7 +175,7 @@ func draw_voxel(v):
 		var p: Vector2 = pv[i] - Vector2.from_angle(a) * recoil * 2.5
 		v.put(name, p, a, HEAD_SCALE, Color(0, 0, heat * 0.25 + recoil * 0.2, 1), HEAD_LIFT, g.S.player.y + 2.0 + i * 0.01)
 	if spool > 0.05:
-		for i in range(pv.size()):
+		for i in range(maxi(1, heads().size())):
 			v.add_light(tip(i), lift(), 40.0 + 30.0 * spool, g.ship.beam_color(), 0.8 * spool)
 	if not g.strikes.on():           # else they are models (art/strikes.gd)
 		draw_beams3d(v)

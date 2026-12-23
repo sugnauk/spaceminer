@@ -1092,6 +1092,9 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		for m in g.mothers.known_in(si):
 			draw_mother(p + Vector2(-17, -11 + mi * 11), str(m.kind), g.factions.color(str(m.fac)), a)
 			mi += 1
+		for m in g.dens.known_in(si):
+			draw_den(p + Vector2(-17, -11 + mi * 11), a)
+			mi += 1
 	if bool(sy.get("start", false)):
 		draw_start_tag(p + Vector2(0, -21), a)
 	draw_glyph(p + Vector2(13, -11), str(sy.archetype), a)
@@ -1109,6 +1112,13 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		name_col = Color(0.75, 0.8, 0.9, 0.75 * a)
 	if labels.has(si):
 		txt(labels[si], str(sy.name), name_col, 8, HORIZONTAL_ALIGNMENT_CENTER, 220)
+
+## A criminal base you have found: a red hook.
+func draw_den(p: Vector2, a: float):
+	var c := Color("#ff4a4a", a)
+	draw_circle(p, 5.5, Color(0.05, 0.02, 0.03, 0.85 * a))
+	draw_line(p + Vector2(1.0, -4.0), p + Vector2(1.0, 1.0), c, 1.6, true)
+	draw_arc(p + Vector2(-1.2, 1.0), 2.2, 0.0, PI, 10, c, 1.6, true)
 
 ## A mothership (an arrowhead) or a war base (a six-sided rock) at a star.
 func draw_mother(p: Vector2, kind: String, col: Color, a: float):

@@ -1,0 +1,23 @@
+{
+ "name": "vx_fit_housing_s",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 26,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {
+  "tip": [
+   [
+    12.15,
+    -1.89
+   ],
+   [
+    12.15,
+    1.89
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

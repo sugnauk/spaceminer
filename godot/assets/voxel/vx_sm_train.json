@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_train",
+ "voxel": 1.5,
+ "w": 20,
+ "h": 9,
+ "pad": 1,
+ "depth": 7,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

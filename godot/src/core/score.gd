@@ -59,7 +59,7 @@ const LANDS := {
 	"fire": ["ashland", "emberwood", "fungal", "mire"], "ice": ["snowfield", "taiga", "tundra"], "glass": ["crystal", "glowwild"], "airless": ["barrens", "hollows"]}
 ## Whose job plays what: by contract type first, then by the kind of place
 ## (site_layout.gd themes, wilds.gd kinds). A safe chamber has no music.
-const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "afterhours": "rooflines", "defend": "line", "raid_defend": "line", "hunt": "game", "beam": ""}
+const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "afterhours": "rooflines", "defend": "line", "raid_defend": "line", "settle": "line", "convoy": "line", "ride": "line", "hunt": "game", "beam": ""}
 const SITE_MUSIC := {"derelict": "cold", "cave": "cold", "prison": "cold", "facility": "pressure", "bunker": "pressure", "outpost": "line"}
 const OVER := ["you", "escape", "hunters", "runner", "line", "game"]     # these take over a fight that is already playing
 const LAST_LEGS := 0.35        # a boss's health when their music goes to full force
@@ -389,6 +389,8 @@ func place_theme() -> String:
 		var o: Dictionary = ex.node.opts if "opts" in ex.node else {}
 		if str(o.get("mother", "")) != "":
 			return faction_theme(g.reputation.aboard())
+		if str(o.get("lair", "")) != "":
+			return "outlaw"
 		if ex.node.scene_file_path == ex.QUARTER:
 			return "oruun"
 		if bool(o.get("home", false)):
@@ -424,6 +426,8 @@ func space_theme() -> String:
 	for m in g.mothers.here(wi):
 		if (m.p as Vector2).distance_to(g.S.player) < g.mothers.REACH * 2.0:
 			return faction_theme(str(m.fac))
+	if g.dens.gloom() > 0.3:
+		return "outlaw"
 	var si: int = g.db.system_of(wi)
 	var own := "outlaw" if si == g.universe.outlaw_si() else faction_theme(g.galaxy.owner(si))
 	return "you" if turn % 2 == 0 or own == "" else own

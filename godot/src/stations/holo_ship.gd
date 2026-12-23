@@ -166,7 +166,7 @@ class Rig extends SubViewport:
 		var low := 0.0
 		if hull < 0:
 			low = -float(v.sprite(model).get("base", 0)) * Voxel.VOXEL * float(v.sprite(model).get("fine", 1.0))
-		v.put(model, Vector2.ZERO, yaw, 1.0, Voxel.cut(tint, cut) if cut < 0.999 else tint, low)
+		HullFit.Parts.put_hull(v, model, Vector2.ZERO, yaw, 1.0, Voxel.cut(tint, cut) if cut < 0.999 else tint, low)
 		if hull >= 0 and not bare:
 			var kit := {"equipment": g.S.equipment, "hull_id": hull, "sguns": {"fit": {str(hull): g.sguns.fit(hull)}}}
 			HullFit.draw_on(v, kit, g.db.hull(hull), model, Vector2.ZERO, yaw, 1.0, drop, 0.0, tint, [], [], 0.0, t)

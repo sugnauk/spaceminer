@@ -31,6 +31,13 @@ const MARKS := [
 	["tractor", "Tractor", "ore", 1],
 	["guns", "Guns", "combat", 1]]
 
+## The marks of a hull: a ship that can't mine has no mining tool to change.
+static func marks_of(game, hi: int) -> Array:
+	return MARKS if game.db.mines(hi) else MARKS.filter(func(m): return m[0] != "weapon")
+
+func marks() -> Array:
+	return marks_of(g, hull)
+
 var hull := 0
 var pick := "engine"
 var plan: Plan
@@ -65,7 +72,7 @@ func icon_name() -> String:
 ## Systems you own another part for: slot -> how many.
 static func spares(game) -> Dictionary:
 	var out := {}
-	for m in MARKS:
+	for m in marks_of(game, int(game.S.hull_id)):
 		var cur := int(game.S.equipment.get(m[0], 0))
 		var n: int = game.S.owned.get(m[0], []).filter(func(i): return int(i) != cur).size()
 		if n > 0:
@@ -82,6 +89,8 @@ func kiosk_tab() -> String:
 
 func pick_tab(id: String):
 	hull = int(id)
+	if pick == "weapon" and not g.db.mines(hull):
+		pick = "engine"
 	rebuild()
 
 ## A fleet's worth of tabs won't fit: the arrows by the name do it.
@@ -136,7 +145,7 @@ func rebuild():
 	var sp := spares(g)
 	if not sp.is_empty():
 		strip.add_child(g.ui.lbl("  You own spares for:", 8, g.ui.C_DIM))
-		for m in MARKS:
+		for m in marks():
 			if sp.has(m[0]):
 				var k: String = m[0]
 				var b2: Button = g.ui.btn("%s  %d" % [m[1], sp[k]], func(): choose(k), false, "Other parts you own for this system", 8)
@@ -171,7 +180,7 @@ func title(t: String, note: String):
 
 func part_rows(slot: String):
 	var nm := slot
-	for m in MARKS:
+	for m in marks():
 		if m[0] == slot:
 			nm = m[1]
 	title(nm, "Parts go with you to whichever ship you fly.")
@@ -203,7 +212,7 @@ func gun_rows():
 func mod_rows(hi: int):
 	title("Upgrades", "Marks fitted to this ship. Outfitters at a station sell the next one for the ship you fly.")
 	for u in g.db.data.UP:
-		if u.has("ship"):
+		if u.has("ship") and (g.db.mines(hi) or not str(u.key) in g.ups.MINING):
 			var n: int = g.ups.level(str(u.key), hi)
 			box.add_child(g.ui.lbl("%s:  mark %d of %d" % [str(u.name), n, int(u.max)], 8, INK if n > 0 else Color.WHITE))
 	title("Hull mods", "Built into this hull for good. Craft them at a crafting bench.")
@@ -249,7 +258,7 @@ class Plan extends Control:
 		part.visible = Holo.Kit.part_model(ed.pick) != ""
 		if part.visible:
 			ed.bit.show_model(Holo.Kit.part_model(ed.pick))
-		for m in ed.MARKS:
+		for m in ed.marks():
 			var key: String = m[0]
 			var on: bool = key == ed.pick
 			var b: Button = g.ui.btn("", func(): ed.choose(key), false, "", 8)
@@ -294,7 +303,7 @@ class Plan extends Control:
 		part.position = Vector2(size.x - 96.0, size.y - TAG.y - 100.0)
 		var w := (size.x - GAP * 4.0) / 5.0
 		var n := [0, 0]
-		for m in ed.MARKS:
+		for m in ed.marks():
 			var b: Button = tags[m[0]]
 			var rw: int = m[3]
 			b.position = Vector2(n[rw] * (w + GAP), 0.0 if rw == 0 else size.y - TAG.y)
@@ -312,7 +321,7 @@ class Plan extends Control:
 	func mark_at(p: Vector2) -> String:
 		var best := ""
 		var near := REACH
-		for m in ed.MARKS:
+		for m in ed.marks():
 			var d := mark(m[0]).distance_to(p)
 			if d < near:
 				near = d
@@ -366,7 +375,7 @@ class Plan extends Control:
 		Holo.Kit.ring(under, on_page(Vector3.ZERO) + Vector2(0, 8), r, ed.rig.squash(), t0, 0.8)
 
 	func _draw():
-		for m in ed.MARKS:
+		for m in ed.marks():
 			var b: Button = tags[m[0]]
 			var on: bool = m[0] == ed.pick
 			var hot: bool = m[0] == hover

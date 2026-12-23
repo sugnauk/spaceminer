@@ -51,6 +51,7 @@ const PadFly := preload("res://src/planets/pad_fly.gd")
 const FactionStyle := preload("res://src/factions/faction_style.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
+const FieldJobs := preload("res://src/planets/field_jobs.gd")
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
@@ -134,6 +135,10 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "den"
 		gsite.beast = str(contract.hunt.get("kind", ""))
+	if FieldJobs.wants(self):
+		gsite = FieldJobs.ground_for(self)      # a settlement or a gorge road, for this contract alone
+		site = site.duplicate()
+		site.name = str(contract.site)          # what the people who live there call it
 	map = Gen.generate(gsite)
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
@@ -219,6 +224,8 @@ func setup(game, o := {}):
 		depth.build()
 	if StreetJobs.wants(self):
 		street = StreetJobs.new(self)
+	elif FieldJobs.wants(self):
+		street = FieldJobs.new(self)
 	Dropships.setup(self)
 	NightOps.setup(self)
 	SiteOffer.setup(self)
@@ -627,6 +634,14 @@ func _city_look() -> Dictionary:
 ## gloom with lanterns at the mouth, a crash under a smoky red sky with the
 ## wreck still burning. Airless worlds keep their black sky.
 const MISSION_LOOKS := {
+	# a village as the lamps come on: a low red sun, blue in the shadows
+	"settlement": {"sun_dir": Vector3(-0.8, 0.26, 0.54), "sun_col": Color(1.0, 0.7, 0.48), "sun_power": 0.7, "amb_col": Color(0.17, 0.16, 0.24),
+		"fill_col": Color(0.3, 0.27, 0.36), "rim_col": Color(1.0, 0.62, 0.38), "zenith": Color(0.18, 0.18, 0.38), "haze": Color(0.92, 0.58, 0.42),
+		"ranges": Color(0.34, 0.25, 0.32), "fog": Color(0.85, 0.55, 0.42, 0.45), "lamp": Color(1.0, 0.7, 0.36), "lamp_k": 1.0, "lamp_r": 150.0},
+	# a gorge at midday heat: hard light down one wall, cool shade under the other
+	"gorge": {"sun_dir": Vector3(-0.5, 0.42, 0.76), "sun_col": Color(1.0, 0.9, 0.74), "sun_power": 0.95, "amb_col": Color(0.2, 0.2, 0.26),
+		"fill_col": Color(0.33, 0.31, 0.34), "rim_col": Color(1.0, 0.8, 0.52), "zenith": Color(0.28, 0.42, 0.62), "haze": Color(0.92, 0.8, 0.64),
+		"ranges": Color(0.52, 0.42, 0.36), "fog": Color(0.92, 0.8, 0.64, 0.5), "lamp": Color(1.0, 0.72, 0.4), "lamp_k": 0.6, "lamp_r": 130.0},
 	# a giant's den late in the day: long shadows, warm air, dust on the skyline
 	"den": {"sun_dir": Vector3(-0.72, 0.3, 0.63), "sun_col": Color(1.0, 0.84, 0.62), "sun_power": 0.95, "amb_col": Color(0.24, 0.21, 0.25),
 		"fill_col": Color(0.36, 0.32, 0.36), "rim_col": Color(1.0, 0.72, 0.42), "zenith": Color(0.32, 0.34, 0.5), "haze": Color(0.96, 0.72, 0.5),
@@ -837,6 +852,8 @@ func generate():
 		n_extra = tier * 2 + maxi(0, tier - 3) * 2     # Veteran and Elite bring a crowd
 	if StreetJobs.TYPES.has(str(contract.get("type", ""))):
 		hostile = false             # nobody has drawn a gun yet (street_jobs.gd)
+	if FieldJobs.wants(self):
+		hostile = false             # they come in their own time (field_jobs.gd)
 	if str(contract.get("type", "")) == "hunt":
 		hostile = false             # the animals have the place to themselves (hunting.gd)
 	if str(contract.get("type", "")) == "survey":
@@ -1375,6 +1392,8 @@ func _process(dt: float):
 	elif not ride.is_empty():
 		focus = player.p + Vector2(0, 14.0 - ground_lift(player.p) * vt)     # the line runs along a high terrace
 	cam_rate = move_toward(cam_rate, 16.0 if not ride.is_empty() and _train(ride.at).riding() else 6.0, dt * 14.0)
+	if street != null:
+		focus += street.lean()
 	var ent = g.get("entrances")
 	if ent != null:
 		focus = ent.city_focus(self, focus)
@@ -1469,6 +1488,21 @@ func wild_shot(b: Dictionary, q: Vector2):
 func wild_hit(p: Vector2, q: Vector2) -> bool:
 	return (giant != null and giant.on_line(p, q)) or super(p, q)
 
+func wild_foe(b: Dictionary, q: Vector2) -> bool:
+	return (street != null and street.foe_shot(b, q)) or super(b, q)
+
+func wild_bite(a: Dictionary, dmg: float, from: Vector2):
+	if a.has("thing"):
+		street.hurt_thing(a, dmg, from)
+		return
+	super(a, dmg, from)
+
+## A fight over a place has its own targets; animals among them still come first.
+func target_of(e: Dictionary) -> Dictionary:
+	if street != null and str(e.state) == "fight":
+		return _beast_first(e, street.target(e, _target_of(e)))
+	return super(e)
+
 func wild_melee() -> bool:
 	if giant != null and giant.swing(float(MELEE.r), float(MELEE.arc), float(MELEE.dmg) * g.personal.dmg_mult()):
 		return true
@@ -1483,6 +1517,16 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	super(p, by_player, r, dmg, gun)
 	if street != null and by_player:
 		street.blast(p, r, dmg)
+
+## What they came for, on a settlement or convoy contract.
+func quarry(e: Dictionary) -> Vector2:
+	return e.goal if e.has("goal") and street != null else super(e)
+
+## A village wall can be shot over but not walked through: those who march on
+## one go round by its gates (field_jobs.gd).
+func chase(e: Dictionary, to: Vector2, sp: float, dt: float, see := false):
+	if street == null or not street.way(e, to, sp, dt):
+		super(e, to, sp, dt, see)
 
 func pace_mult() -> float:
 	return super() * (street.pace() if street != null else 1.0)
@@ -1593,6 +1637,8 @@ func roll_role() -> String:
 # ---------------------------------------------------------- mining, salvage
 
 func step_work(dt: float):
+	if street != null and street.toiling(dt):
+		return
 	if work.is_empty():
 		return
 	if near == null or near.get("ref") != work.ref or player.moving or dead:
@@ -2036,6 +2082,8 @@ func leave():
 		return
 	var note := ""
 	SiteOffer.leaving(self)
+	if street != null:
+		street.left()
 	if g.get("roles") != null:
 		g.roles.squad_back(downed(true), objective.done)
 		g.roles.set_injury(g.personal.max_hp() - float(player.hp))

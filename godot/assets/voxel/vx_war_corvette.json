@@ -51,5 +51,28 @@
   ]
  },
  "parts": {},
- "fine": 0.42
+ "fine": 0.42,
+ "works": [
+  {
+   "at": [
+    10.5,
+    0.0,
+    16.0
+   ],
+   "move": "aim",
+   "arc": 1.15,
+   "drive": [
+    "fire"
+   ],
+   "face": 0.0,
+   "tip": 17.1,
+   "model": "vx_wk_war_corvette_0",
+   "pivot": [
+    -7.14,
+    0.0,
+    0.88
+   ]
+  }
+ ],
+ "bare": true
 }

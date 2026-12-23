@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_worm_ring_c",
+ "voxel": 1.5,
+ "w": 95,
+ "h": 152,
+ "pad": 1,
+ "depth": 122,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6666666666666666
+}
