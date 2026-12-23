@@ -305,10 +305,11 @@ vec2 place_hit(vec3 ro, vec3 rd, vec3 L, float relief, float rpx, out ivec2 uv, 
 					u = u1;
 				}
 			}
-			// a coast cuts the plan off, unless the whole place stands in the sea
+			// a coast cuts the plan off (never its middle, where the pads are),
+			// unless the whole place stands in the sea
 			vec2 off = (floor(c) + 0.5 - half_size) * cell;
 			vec3 at = normalize(up + e * off.x + s * off.y);
-			if (rc > 1.0 && textureLod(misc, atlas_uv(at), 1.0).a < 0.004) continue;
+			if (rc > 1.0 && length(off) > max(0.17 * part.z * cell, 0.04) && textureLod(misc, atlas_uv(at), 1.0).a < 0.004) continue;
 			lodi = int(lod);
 			uv = ivec2(part.xy + c);
 			hp = p;
