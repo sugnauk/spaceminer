@@ -39,9 +39,8 @@ class Bench extends CharPanels.Base:
 		box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		footer.visible = false            # the queue strip has Leave
 
-	## A gun page shows only while there is a gun you can still make.
 	static func _tabs_of(game, c: String) -> Array:
-		return game.crafting.tabs_for(c).filter(func(k): return k != "weapons" or not game.crafting.of_kind("weapon").is_empty())
+		return game.crafting.tabs_for(c)
 
 	func icon_name() -> String:
 		return "craft"
@@ -96,10 +95,11 @@ class Bench extends CharPanels.Base:
 	## next grade worth making).
 	func cards() -> Array:
 		var kind := ""
+		var list: Array = []
 		for k in cr().KIND_TAB:
 			if cr().KIND_TAB[k] == tab:
 				kind = k
-		var list: Array = cr().of_kind(kind)
+				list += cr().of_kind(k)
 		if kind == "mod":
 			var by := {}
 			for b in list:
@@ -134,7 +134,7 @@ class Bench extends CharPanels.Base:
 		var key := str(b.key)
 		if str(b.kind) == "mod" and cr().mod_mk(int(g.S.hull_id), str(b.stat)) >= int(b.mk):
 			return ["Fitted  ·  " + _fin_name(b), Style.CYAN] if cr().mod_mk(int(g.S.hull_id), str(b.stat)) == int(b.mk) and _fin_name(b) != "" else ["Fitted", Style.CYAN]
-		if cr().queued(key) and str(b.kind) != "munition" and str(b.kind) != "meal":
+		if cr().queued(key) and not str(b.kind) in ["munition", "meal", "gunmod"]:
 			return ["Building", Style.CYAN]
 		if not cr().has(key):
 			return ["No blueprint", Style.DIM]
@@ -313,6 +313,9 @@ class Bench extends CharPanels.Base:
 				var cur := Kiosk.fitted_name(g, str(b.slot))
 				if cur != "":
 					v.add_child(ui.lbl("Compared with your " + cur, 8, Style.DIM))
+			"gunmod":
+				var n: int = g.gmods.loose(str(b.mod))
+				v.add_child(para("Fit it from a gun's card in your inventory." + (" You have %d loose." % n if n > 0 else ""), Style.GOLD))
 			"weapon":
 				v.add_child(Kiosk.stat_sheet(g, Kiosk.gun_rows(g, str(b.gun))))
 			"munition":

@@ -16,6 +16,7 @@ extends RefCounted
 
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
+const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const FINE := 0.75                # world units a voxel of these models
 const HELD := {"low": "vx_chr_gunlow_", "lowp": "vx_chr_gunlow_", "load": "vx_chr_gunload_", "loadp": "vx_chr_gunload_"}   # by the arms holding it
@@ -63,6 +64,7 @@ static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns
 	for i in range(guns.size()):
 		var key := str(guns[i].get("key", "pistol"))
 		var big := long_gun(v, key)
+		var shown := key + GunMods.tag(guns[i])          # with what is fitted to it
 		if big:
 			nb += 1
 		if i == drawn:
@@ -71,7 +73,7 @@ static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns
 				# (guns.py), so it goes on top; only a pack and a cape can still
 				# be in the way, and they are when you face away
 				var at: Array = GunFx.placed(kick, key, p, face, sc) if kick is Dictionary else [p + GunFeel.kick_of(kick, face), face, GunFeel.KICK_UP * kick]
-				v.put(str(HELD.get(arms, "vx_chr_gun_")) + key, at[0], at[1], sc, tint, lift + float(at[2]), order + (0.0036 if toward > -0.3 else 0.00145))
+				v.put(str(HELD.get(arms, "vx_chr_gun_")) + shown, at[0], at[1], sc, tint, lift + float(at[2]), order + (0.0036 if toward > -0.3 else 0.00145))
 		elif big:
 			# flat on the back, over the cape and the pack
 			var n := "2" if nb > 1 else ""
@@ -81,8 +83,8 @@ static func put_guns(v, p: Vector2, face: float, lift: float, order: float, guns
 			var strap := "vx_strap%s_%s" % [n, who if who != "" else "suit"]
 			if v.has_sprite(strap):
 				v.put(strap, p, face, sc, tint, lift, order + (0.00105 if n == "" else 0.00106))
-			v.put("vx_chr_gunback%s_" % n + key, p - fwd * out * u, face, sc, tint, lift, order + (0.0032 if toward <= 0.15 else -0.00035) + (0.00001 if (n != "") == (toward <= 0.15) else 0.0))
+			v.put("vx_chr_gunback%s_" % n + shown, p - fwd * out * u, face, sc, tint, lift, order + (0.0032 if toward <= 0.15 else -0.00035) + (0.00001 if (n != "") == (toward <= 0.15) else 0.0))
 		elif v.has_sprite("vx_chr_gunhip_" + key):
 			# when that side faces the camera: over the body, legs and torso, under the arm
 			var q := p + right * float(a.get("hip", 0.0)) * u + fwd * float(STRIDE.get(legs, 0.0)) * u
-			v.put("vx_chr_gunhip_" + key, q, face, sc, tint, lift, order + (0.0011 if fwd.x > -0.2 else -0.0004))
+			v.put("vx_chr_gunhip_" + shown, q, face, sc, tint, lift, order + (0.0011 if fwd.x > -0.2 else -0.0004))

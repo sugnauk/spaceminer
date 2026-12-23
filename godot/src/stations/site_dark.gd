@@ -271,19 +271,24 @@ static func in_pocket(s, q: Vector2i) -> bool:
 
 # ------------------------------------------------------------- the light
 
+## How far the beam reaches: further with a lamp on your gun (gun_mods.gd).
+static func reach(s) -> float:
+	return BEAM_LEN * float(s.stats().get("lamp", 1.0))
+
 ## The beam's outline: rays fanned round your aim, each stopped at the rock.
 static func _cast(s):
 	var pts := PackedVector2Array()
 	var o: Vector2 = s.player.p
 	pts.append(o)
 	var a0: float = s.aim.angle()
+	var far := reach(s)
 	for k in range(BEAM_RAYS + 1):
 		var a := a0 - BEAM_HALF + 2.0 * BEAM_HALF * float(k) / BEAM_RAYS
 		var dir := Vector2.from_angle(a)
 		var ln := 10.0
-		while ln < BEAM_LEN and s.floor_at(o + dir * ln):
+		while ln < far and s.floor_at(o + dir * ln):
 			ln += 8.0
-		pts.append(o + dir * minf(ln + 6.0, BEAM_LEN))
+		pts.append(o + dir * minf(ln + 6.0, far))
 	s.dark.pts = pts
 
 ## The beam drawn on the ground, added over the scene (so it shows on the
@@ -311,6 +316,7 @@ static func _draw_beam(s, n: Node2D):
 	var k: float = float(d.dark) * 0.42
 	var pts: PackedVector2Array = d.pts
 	var o: Vector2 = pts[0]
+	var far := reach(s)
 	var cols := PackedColorArray()
 	var n_out := pts.size() - 1
 	for i in range(pts.size()):
@@ -318,7 +324,7 @@ static func _draw_beam(s, n: Node2D):
 			cols.append(Color(1.0, 0.95, 0.84, k * 0.7))
 		else:
 			# soft at the sides and towards the far end
-			var f := 1.0 - o.distance_to(pts[i]) / BEAM_LEN
+			var f := 1.0 - o.distance_to(pts[i]) / far
 			var side := 1.0 - absf(float(i - 1) / float(maxi(1, n_out - 1)) * 2.0 - 1.0)
 			side = side * side * (3.0 - 2.0 * side)
 			cols.append(Color(1.0, 0.93, 0.8, k * side * side * (0.08 + 0.62 * f)))
@@ -339,7 +345,10 @@ static func lights(s, v):
 		return
 	var o: Vector2 = s.player.p
 	var k: float = 0.4 + 0.6 * float(d.dark)
-	for step in [[60.0, 70.0, 0.9], [130.0, 95.0, 0.75]]:
+	var steps := [[60.0, 70.0, 0.9], [130.0, 95.0, 0.75]]
+	if s.stats().has("lamp"):
+		steps.append([215.0, 110.0, 0.7])
+	for step in steps:
 		var p: Vector2 = o + s.aim * float(step[0])
 		var q := o
 		while q.distance_to(o) < float(step[0]) and s.floor_at(q + s.aim * 8.0):

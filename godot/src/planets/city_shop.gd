@@ -36,7 +36,7 @@ var workshop := false            # the outpost's local workshop counter
 var catalogue := false           # list the shop's whole catalogue (v0.66)
 var shelf := false               # a station shop's terminal: what stands on its own shelves (shop_terminal.gd)
 ## Stands that aren't goods, so a station's terminal leaves them out.
-const NOT_GOODS := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator"]
+const NOT_GOODS := ["catalogue", "suitshop", "wardrobe", "paintshop", "decor_cat", "missions", "lawdesk", "fabricator", "gunbench"]
 
 func _init(game, r, z: String, s := {}, ws := false, cat := false, from = null):
 	zone = z
@@ -109,19 +109,25 @@ func show_hull(i: int):
 	sel = maxi(0, list().find({"kind": "hull", "key": i}))
 	rebuild()
 
+## A gun shop's counter sells every attachment, not just the two on show.
+## You fit them from your inventory.
+func with_mods(l: Array) -> Array:
+	if zone != "guns":
+		return l
+	return l.filter(func(it): return str(it.kind) != "gunmod") + items.GunMods.MODS.keys().map(func(m): return {"kind": "gunmod", "key": m})
+
 ## What this counter sells: the shop's stock, or for the showroom the hulls
 ## on the current tab.
 func list() -> Array:
 	if workshop:
 		return makes().range_of(str(site.get("key", "")))
 	if shelf:
-		return items.stock(zone).filter(func(it): return not NOT_GOODS.has(str(it.kind)))
+		return with_mods(items.stock(zone).filter(func(it): return not NOT_GOODS.has(str(it.kind))))
 	if not showroom():
 		var cat_zone: bool = items.CATALOGUE.has(zone)
 		if cat_zone and (catalogue or not outpost()):
 			return items.catalogue(zone).filter(func(it): return items.sellable(it))
-		var st: Array = items.stock(zone).filter(func(it): return str(it.kind) != "catalogue")
-		return st
+		return with_mods(items.stock(zone).filter(func(it): return not str(it.kind) in ["catalogue", "gunbench"]))
 	var out: Array = []
 	var mk := maker()
 	for i in range(g.db.data.HULLS.size()):

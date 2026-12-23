@@ -58,8 +58,8 @@ const Teardown := preload("res://src/careers/teardown.gd")
 
 const Suits := preload("res://src/onfoot/suits.gd")
 const TABS := ["mods", "parts", "weapons", "munitions", "hides", "apart", "cooking"]
-const TAB_NAMES := {"mods": "Ship mods", "parts": "Ship parts", "weapons": "Guns", "munitions": "Missiles & rounds", "hides": "Hunter's gear", "apart": "Take apart", "cooking": "Cooking"}
-const KIND_TAB := {"mod": "mods", "part": "parts", "weapon": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
+const TAB_NAMES := {"mods": "Ship mods", "parts": "Ship parts", "weapons": "Guns & attachments", "munitions": "Missiles & rounds", "hides": "Hunter's gear", "apart": "Take apart", "cooking": "Cooking"}
+const KIND_TAB := {"mod": "mods", "part": "parts", "weapon": "weapons", "gunmod": "weapons", "munition": "munitions", "hide": "hides", "meal": "cooking"}
 ## What each crafting spot can make.
 const CTX_TABS := {
 	"workshop": ["mods", "parts", "weapons", "munitions", "hides", "apart"],
@@ -209,6 +209,8 @@ func model(b: Dictionary) -> String:
 			return "vx_sh_part_" + str(PART_MODEL.get(str(b.slot), "aux"))
 		"weapon":
 			return "vx_int_gun_" + str(b.gun)
+		"gunmod":
+			return "vx_gmod_" + str(b.mod)
 		"munition":
 			return "vx_sh_mag_box" if ROUNDS.has(str(b.mun)) else "vx_sh_missiles"
 		"meal":
@@ -388,7 +390,7 @@ func local_cost(b: Dictionary, hid := -1) -> Dictionary:
 ## The shop price of the same thing (0 when it is craft-only).
 func shop_price(b: Dictionary) -> float:
 	match str(b.kind):
-		"munition":
+		"munition", "gunmod":
 			return float(b.get("ref", 0))
 		"hide":
 			var it := str(b.item).split(":")
@@ -753,6 +755,9 @@ func finish(j: Dictionary):
 				msg = "%s is stowed in your inventory" % str(b.name)
 			else:
 				msg = "%s is in your loadout" % str(b.name)
+		"gunmod":
+			g.gmods.add(str(b.mod))
+			msg = "%s is ready: fit it from your inventory" % str(b.name)
 		"hide":
 			var it := str(b.item).split(":")
 			if it[0] == "suit":

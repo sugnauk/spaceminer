@@ -604,7 +604,7 @@ func _bp_card(grp: Array, w: float) -> PanelContainer:
 			next = b
 	var b0: Dictionary = best if not best.is_empty() else grp[0]
 	var kind := str(b0.kind)
-	var ic := str({"mod": BP_ICONS.get(str(b0.get("stat", "")), "module"), "weapon": "gun", "munition": "mag", "hide": "hide", "meal": "food"}.get(kind, "module"))
+	var ic := str({"mod": BP_ICONS.get(str(b0.get("stat", "")), "module"), "weapon": "gun", "gunmod": "gun", "munition": "mag", "hide": "hide", "meal": "food"}.get(kind, "module"))
 	var owned := not best.is_empty()
 	var d := {"icon": ic, "dim": not owned, "col": Style.CYAN if owned else Style.STEEL_LIGHT, "title": str(b0.name).get_slice(" Mk ", 0), "sub": str(b0.get("desc", ""))}
 	if grp.size() == 1:

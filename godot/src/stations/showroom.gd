@@ -162,9 +162,12 @@ static func _guns(room, z: int, stock: Array):
 	var bigs: Array = []
 	var other: Array = []
 	var mags: Array = []
+	var bench := {}
 	for it in stock:
 		if str(it.kind) == "mag":
 			mags.append(it)
+		elif str(it.kind) == "gunbench":
+			bench = it
 		elif str(it.kind) != "gun":
 			other.append(it)
 		elif room.g.personal.gun_cls(str(it.key)) == "side":
@@ -206,6 +209,11 @@ static func _guns(room, z: int, stock: Array):
 		room.add_display(p, in_case[i], z, "case", CASE_BED + 8.0, 0.0, false, Vector2.ZERO)
 		room.lamp(p)
 		_browse(room, p)
+	if not bench.is_empty():                 # attachments (ui/gun_fit.gd)
+		var tp := _at(room, z, 0.7, 4.3)
+		room.add_prop("vx_int_terminal", tp, slot, 0.0, Vector2(14, 8), room.shop_z(z))
+		room.add_display(tp + Vector2(0, 6), bench, z, "none", 0.0, 0.0, false, Vector2.ZERO)
+		_browse(room, tp)
 	for i in range(other.size()):
 		var p := _at(room, z, 2.7 + i * 2.6, 4.3)
 		room.add_display(p, other[i], z, "pedestal", 9.0, 0.0, true, Vector2(16, 12))
