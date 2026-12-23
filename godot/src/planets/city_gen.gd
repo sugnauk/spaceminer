@@ -263,6 +263,8 @@ static func _skyline(m: Dictionary, rng: RandomNumberGenerator):
 			_prop(m, TOWERS[rng.randi() % TOWERS.size()], Vector2(sx * T, y * T), rng.randf_range(0.8, 1.0), Vector2(48, 40))
 		y += rng.randf_range(6.0, 8.0)
 
+const TRAIN_CAR := 193.5          # from the middle of one car of the mag-train to the next
+
 ## The mag-train platform: the guideway across the back, a train at the
 ## platform, canopies, a barrier along the edge and the ride kiosks.
 static func _platform(m: Dictionary, site: Dictionary):
@@ -276,8 +278,9 @@ static func _platform(m: Dictionary, site: Dictionary):
 	m.solids.append(Rect2(0, 9.0 * T, float(W) * T, 2.7 * T))
 	m.train = {"p": Vector2(float(W / 2) * T, ry - 2.0), "home": true}
 	if not m.joined:                  # the whole city's trains run (surface.gd _trains_draw)
-		_prop(m, "vx_city_train", Vector2(float(W / 2) * T - 92.0, ry - 2.0), 1.0)
-		_prop(m, "vx_city_train", Vector2(float(W / 2) * T + 92.0, ry - 2.0), 1.0)
+		for q in [["vx_city_train", 0.0, 0.0], ["vx_city_train_nose", TRAIN_CAR, 0.0], ["vx_city_train_nose", -TRAIN_CAR, PI]]:
+			_prop(m, q[0], Vector2(float(W / 2) * T + float(q[1]), ry), 1.0, Vector2.ZERO, float(q[2]))
+			m.props[-1].append(ry + 25.0)
 	for sx in [-7.0, 7.0]:
 		_prop(m, "vx_city_canopy", Vector2((float(W / 2) + sx) * T, 13.0 * T), 1.0)
 	for i in range(int(pr.size.x / 2)):

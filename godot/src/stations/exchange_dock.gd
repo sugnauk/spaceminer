@@ -15,6 +15,8 @@ const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
 const LiftRide := preload("res://src/stations/lift_ride.gd")
+const TramLines := preload("res://src/stations/tram_lines.gd")
+const StationPlans := preload("res://src/stations/station_plans.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
 const DOCK_R := 90.0          # fly this close to the lane's entry beacon to dock
 const REARM_R := 420.0        # leave this far before you can dock again
@@ -968,7 +970,7 @@ func draw_voxel(v, wi: int):
 				v.put(tiles[i], tp, 0.0, CORE_K, tint, 0.0, UNDER * 0.5 + tp.y)
 				for l in v.anchor(tiles[i], "lights", tp, 0.0, CORE_K).slice(0, 2):
 					v.add_light(l, 70.0, 150.0, lamp, 0.4)
-		_draw_trams(v, c, sh, tint)
+		_draw_trams(v, c, sh, tint, shape(wi))
 		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
 		if g.drawer.visible(tw, 520.0):
 			v.put(pre + "halo", tw, g.time * 0.05, CORE_K, tint, TOWER_LIFT, UNDER * 0.4)
@@ -1007,10 +1009,10 @@ func draw_voxel(v, wi: int):
 
 ## Trams run between the tower and the docks, two to a line, and wait at
 ## each end.
-func _draw_trams(v, c: Vector2, sh: Dictionary, tint: Color):
+func _draw_trams(v, c: Vector2, sh: Dictionary, tint: Color, body: String):
 	if not v.has_sprite("vx_link_tram"):
 		return
-	for i in range(sh.trams.size()):
+	for i in TramLines.kept(body, Vector2(sh.tower[0], sh.tower[1]), sh.docks.map(func(q): return [q[1], q[2]]), StationPlans.K):
 		var pts: Array = sh.trams[i].map(func(q): return c + Vector2(q[0], q[1]))
 		var L0: float = pts[0].distance_to(pts[1])
 		var L: float = L0 + pts[1].distance_to(pts[2])
