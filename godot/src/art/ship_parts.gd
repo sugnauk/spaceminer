@@ -6,14 +6,14 @@ extends RefCounted
 ## a new ship brings its own and nothing here knows a ship by name.
 ##
 ## put_hull() draws a hull with its parts, still or at work: pass the state()
-## of a ship whose parts move, or nothing for a parked one. Your own ship's is
+## of a ship whose parts move, or nothing for a parked one (wings folded). Your own ship's is
 ## `me`, moved by step() from what the ship is doing. Visual only: it reads
 ## the game and never changes it. Reached as g.vworld.fit.parts.
 
 const Thrusters := preload("res://src/art/thrusters.gd")
 const VOXEL := 1.5
 const AXES := {"x": Vector3(1, 0, 0), "y": Vector3(0, 1, 0), "z": Vector3(0, 0, 1)}
-const SNAP := {"fire": 9.0, "recoil": 3.5, "charge": 9.0, "steer": 5.0, "mine": 4.0, "missile": 5.0, "launch": 3.0, "heat": 0.7, "thrust": 2.5, "scan": 2.0}   # how fast a drive follows, 1/s
+const SNAP := {"fire": 9.0, "recoil": 3.5, "charge": 9.0, "steer": 5.0, "mine": 4.0, "missile": 5.0, "launch": 3.0, "heat": 0.7, "thrust": 2.5, "scan": 2.0, "fold": 2.2}   # how fast a drive follows, 1/s
 const REEL := 14.0                 # px a fresh missile slides in along its rail
 const LAUNCH_T := 1.1              # seconds a catapult or a drone drum works for one launch
 const LOAD := 1.4                  # rails loaded a second
@@ -34,9 +34,9 @@ func _init(game):
 	g = game
 
 ## A ship's moving parts: d the drives now, want where they are going, ph a
-## phase per part, aim where its guns point (world angle, null: ahead).
-static func state() -> Dictionary:
-	return {"d": {"idle": 1.0}, "want": {}, "ph": [], "aims": [], "aim": null, "yaw": 0.0, "missiles": 99, "load": [], "out": 0.0, "head": "lens", "kick": 0.0, "t": -1.0}
+## phase per part, fold 1 for wings folded, aim where its guns point (world angle, null: ahead).
+static func state(fold := 0.0) -> Dictionary:
+	return {"d": {"idle": 1.0, "fold": fold}, "want": {}, "ph": [], "aims": [], "aim": null, "yaw": 0.0, "missiles": 99, "load": [], "out": 0.0, "head": "lens", "kick": 0.0, "t": -1.0}
 
 static func works(v, hull: String) -> Array:
 	var s = v.sprite(hull)
@@ -101,6 +101,15 @@ static func joint(p: Dictionary, i: int, st: Dictionary) -> Array:
 	var ph := float(st.ph[i]) if i < st.ph.size() else 0.0
 	var ax: Vector3 = AXES[str(p.get("axis", "z"))]
 	match str(p.get("move", "")):
+		"wing":
+			# folded up or laid back when parked, swept or drooped on boost (wings.py)
+			var shut := smoothstep(0.0, 1.0, float(st.d.get("fold", 0.0)))
+			var fast := 0.0
+			for k in p.drive:
+				fast += float(st.d.get(k, 0.0)) if k != "fold" else 0.0
+			fast = clampf(fast, 0.0, 1.0) * (1.0 - shut)
+			return [Basis(AXES.z, s * (float(p.get("sweep", 0.0)) * fast + float(p.get("stow", 0.0)) * shut))
+				* Basis(AXES.x, s * (float(p.get("fold", 0.0)) * shut - float(p.get("droop", 0.0)) * fast)), Vector3.ZERO]
 		"spin":
 			return [Basis(ax, ph * s), Vector3.ZERO]
 		"turn":
@@ -134,7 +143,9 @@ static func pose(v, hull: String, st: Dictionary) -> Array:
 				var full := _loaded(st, many - 1 - n)
 				if full > 0.0:
 					var sl: Array = p.slots[n]
-					out.append([p, i, b, o + b * Vector3(float(sl[0]) - REEL * (1.0 - full), sl[1], sl[2]), many - 1 - n])
+					var spot := Vector3(float(sl[0]) - REEL * (1.0 - full), sl[1], sl[2])
+					var held: Array = named.get(str(p.on[n]) if p.has("on") else "", [Basis.IDENTITY, Vector3.ZERO])
+					out.append([p, i, held[0] * b, held[0] * (o + b * spot) + held[1], many - 1 - n])
 			continue
 		if p.has("round"):
 			var full := _loaded(st, int(p.round))
@@ -169,12 +180,22 @@ static func put_hull(v, hull: String, pos: Vector2, ang: float, sc := 1.0, tint 
 		v.put(hull, pos, ang, sc, tint, lift, o)
 		return
 	if st == null:
-		st = state()
+		st = state(1.0)
 	if Engine.get_process_frames() != turned_at:
 		turned_at = Engine.get_process_frames()
 		turned = 0
-	var body: String = hull + "_bare" if s.get("bare", false) and v.has_sprite(hull + "_bare") else hull
-	v.put(body, pos, ang, sc, tint, lift, o)
+	v.put(body_of(v, hull), pos, ang, sc, tint, lift, o)
+	put_parts(v, hull, pos, ang, sc, tint, lift, o, st)
+
+## The model of a hull without the parts that move.
+static func body_of(v, hull: String) -> String:
+	return hull + "_bare" if v.sprite(hull).get("bare", false) and v.has_sprite(hull + "_bare") else hull
+
+static func has_wings(v, hull: String) -> bool:
+	return works(v, hull).any(func(p): return str(p.get("move", "")) == "wing")
+
+## The parts alone. keep_off: a deck laid open, over which nothing hangs.
+static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint: Color, lift: float, o: float, st: Dictionary, keep_off := Rect2()):
 	var paint := tint
 	paint.r = float(int(round(tint.r * 255.0)) % 64) / 255.0       # no engines on a part
 	for q in pose(v, hull, st):
@@ -184,6 +205,8 @@ static func put_hull(v, hull: String, pos: Vector2, ang: float, sc := 1.0, tint 
 		var spot := pos + Vector2(at.x, at.y).rotated(ang)
 		var z := lift + at.z
 		var name := model_of(p, st)
+		if str(p.get("move", "")) != "wing" and keep_off.has_point(spot):
+			continue
 		if not v.has_sprite(name):
 			continue
 		var pv: Array = p.get("pivot", [])
@@ -192,9 +215,10 @@ static func put_hull(v, hull: String, pos: Vector2, ang: float, sc := 1.0, tint 
 			pv = [0.0, 0.0, float(ps.depth) * float(ps.get("fine", 1.0)) * VOXEL * 0.5]
 		var k := sc * float(p.get("scale", 1.0))
 		var ord := o + 0.5 + int(q[1]) * 0.002
-		if p.get("under", false):
-			ord = o - 0.5
-		elif p.get("side", false):
+		var wing: bool = str(p.get("move", "")) == "wing"
+		if p.get("under", false) or wing and b.z.z > 0.5:       # a wing that turns back slides in under the hull
+			ord = o - 0.5 - int(q[1]) * 0.002
+		elif p.get("side", false) or wing:
 			var mid := spot - (Vector2(pv[0], pv[1]) * sc).rotated(ang + atan2(b.x.y, b.x.x))
 			ord = o + clampf((mid.y - pos.y) * 0.02, -0.45, 0.45) + int(q[1]) * 0.002
 		var fill := str(p.get("move", "")) == "fill"
@@ -238,6 +262,26 @@ static func _collar(v, head: String, spot: Vector2, a: float, k: float, z: float
 # ------------------------------------------------------------- your ship
 
 ## Once a frame: what your ship is doing, as drives.
+## Where a hull's marks of one kind are now (its lamps, its cargo pods): those
+## on a wing go where the wing goes. Hull px, as in the manifest.
+static func ride(v, hull: String, key: String, st) -> Array:
+	var s = v.sprite(hull)
+	var out: Array = []
+	if s == null:
+		return out
+	var wings := works(v, hull).filter(func(p): return p.has("hold"))
+	for a in s.anchors.get(key, []):
+		var spot := Vector2(a[0], a[1])
+		for p in wings:
+			var h: Array = p.hold
+			if st != null and spot.x >= float(h[0]) and spot.x <= float(h[1]) and spot.y * float(p.s) > float(h[2]):
+				var at := Vector3(p.at[0], p.at[1], p.at[2])
+				var q: Vector3 = at + (joint(p, 0, st)[0] as Basis) * (Vector3(spot.x, spot.y, float(a[2]) if a.size() > 2 else at.z) - at)
+				spot = Vector2(q.x, q.y)
+				break
+		out.append(spot)
+	return out
+
 func step():
 	var now: float = g.time
 	var dt := clampf(now - last_t, 0.0, 0.1) if last_t >= 0.0 else 0.0
@@ -261,6 +305,7 @@ func step():
 		me.d.fire = 1.0
 		me.d.recoil = 1.0
 	w.fire = 0.0
+	w.fold = 1.0 if g.get("base_hull") != null and g.base_hull.landed() > 0.35 else 0.0
 	w.charge = g.sguns.charge_frac()
 	for ab in [g.abilities, g.get("ults")]:
 		if ab != null and ab.get("charging") is Dictionary and not ab.charging.is_empty():
@@ -301,8 +346,8 @@ func on_rails() -> int:
 
 ## Your hull parked in a bay or on the bench: nothing at work, the missiles
 ## you carry on their rails.
-func parked() -> Dictionary:
-	var st := state()
+func parked(fold := 1.0) -> Dictionary:
+	var st := state(fold)
 	st.missiles = on_rails()
 	st.head = g.mfx.style()
 	return st

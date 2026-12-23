@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.293.0 (2026-12-23)
+
+- 23 fighters, scouts and bombers fold their wings when they land or park, and spread them again as they lift off
+- Boost and those wings sweep back; on the Cormorant the wingtips droop instead
+- Guns that sat out on a folding wing now sit on the hull beside it
+- New main story mission in The Hunt, "The desert that sings": the Vharr broadcast the stolen Oruun song from a relay on Pithead, and it has woken a Great worm.
+- Cut the song and fight the worm, or steal the song and lead the worm onto the Vharr. Your choice changes who likes you, what people say about you and how hard the next mission is.
+- Games already past this point in The Hunt carry on where they were.
+- The Great worm is twice as long: its body pours over you in one great arch, closes round you in two loops, and lies in a long curve across its den when you kill it.
+- A Great worm that jumps at you on rock and misses now does something else first, so it can't pin you in one spot.
+
 ## v0.292.0 (2026-12-23)
 
 - Steering and braking thrusters now burn with the same flame and glow as a ship's main engines: blue on your ships, that fleet's colour on warships. The ones at the bow burn biggest.

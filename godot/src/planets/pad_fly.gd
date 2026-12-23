@@ -18,6 +18,8 @@ const Style := preload("res://src/ui/ui_style.gd")
 const HudKit := preload("res://src/ui/hud_kit.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
+const Parts := preload("res://src/art/ship_parts.gd")
+const WINGS_T := 0.9               # folding wings swing in or out
 const Thrusters := preload("res://src/art/thrusters.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 
@@ -55,6 +57,7 @@ var idle_t := 0.0
 var steer_used := false
 var hover := HOVER_Z            # HOVER_Z, or higher on a big hull's longer legs
 var gear := 0.0                 # landing gear: 0 folded .. 1 down
+var wings := 0.0                # folding wings: 0 spread .. 1 folded
 var jets := 0.0                 # hover thrusters 0..1
 var thrust := 0.0               # main engines 0..1.5
 var touched := false            # the feet are on the ground
@@ -252,6 +255,7 @@ func _step_fx(dt: float):
 	gear = move_toward(gear, 1.0 if down else 0.0, dt / GEAR_T)
 	if (was <= 0.0 and gear > 0.0) or (was >= 1.0 and gear < 1.0):
 		_play("clamp", -6.0)
+	wings = move_toward(wings, 1.0 if stage == "settle" or (stage == "rise" and st_t < 0.35) else 0.0, dt / WINGS_T)
 	jets = move_toward(jets, {"approach": 1.0, "rise": 1.0, "climb": 0.3}.get(stage, 0.0) as float, dt * 1.8)
 	thrust = move_toward(thrust, {"approach": 0.12, "rise": 0.3, "climb": 1.5}.get(stage, 0.0) as float, dt * 1.6)
 	if dt <= 0.0:
@@ -275,12 +279,11 @@ func _step_fx(dt: float):
 func draw_ship(vx):
 	var paint: Color = room.ship_paint()
 	var run := stage in ["approach", "rise", "climb"]
-	vx.put(room.ship_model, p, yaw, room.ship_k, vx.engines(paint, vx.ENGINES_RUN if run else vx.ENGINES_IDLE), gz + z, p.y + room.ship_len * 0.45)
+	Parts.put_hull(vx, room.ship_model, p, yaw, room.ship_k, vx.engines(paint, vx.ENGINES_RUN if run else vx.ENGINES_IDLE), gz + z, p.y + room.ship_len * 0.45, g.vworld.fit.parts.parked(wings) if g != null and g.get("vworld") != null and not g.S.is_empty() else Parts.state(wings))
 	var order: float = p.y + room.ship_len * 0.45
 	Gear.draw(vx, room.ship_model, p, yaw, room.ship_k, gear, z - PARK_Z, gz, order, paint)
 	Gear.jets(vx, room.ship_model, p, yaw, room.ship_k, z - PARK_Z, gz, order, jets, clock)
 	Gear.burn(vx, room.ship_model, p, yaw, room.ship_k, gz + z, order, thrust, clock)
-	Thrusters.fit(vx, room.ship_model, p, yaw, room.ship_k, paint, gz + z, order)
 	Thrusters.work(vx, "pad", room.ship_model, p, yaw, room.ship_k, gz + z, order, clock, 26.0, 1.0, 0.7)
 	port.draw(vx)
 	var a := clampf(1.0 - z / 260.0, 0.15, 1.0)
@@ -375,6 +378,7 @@ func dev_stage(s: String, t := 0.0, hold := false):
 			p = c + Vector2(0, -t * 180.0)
 	gear = 1.0 if z < 210.0 and s != "climb" else 0.0
 	jets = 0.3 if s == "climb" else 1.0
+	wings = 1.0 if s in ["settle", "rise"] else 0.0
 	thrust = 1.5 if s == "climb" else 0.12
 	freeze = hold
 	if comms != null:

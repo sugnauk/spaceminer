@@ -96,7 +96,7 @@ func _start(g, v: PackedStringArray) -> int:
 			var o := _contract(g, "warbase")
 			_go(g, int(o.planet), g.wjobs.hatch(int(o.planet)) + Vector2(-190, 70))
 		"pack":
-			var o := _step_job(g, 3)
+			var o := _step_job(g, 4)
 			_go(g, int(o.planet), (o.site as Vector2) + Vector2(400, 200))
 		"table":
 			_aboard(g, "ship:concord")
@@ -134,7 +134,7 @@ func _start(g, v: PackedStringArray) -> int:
 			return 40
 		"end":
 			g.story.rec(HUNT).opened = true
-			g.story.rec(HUNT).step = 5
+			g.story.rec(HUNT).step = 6
 			g.S.standing["concord"] = 30.0
 			g.choice.open(g.story.pending(HUNT))
 			return 40

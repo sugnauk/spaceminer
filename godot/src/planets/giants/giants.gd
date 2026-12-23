@@ -147,8 +147,9 @@ func on_break(terms: Dictionary, _key: String):
 
 func on_kill(m: Dictionary, terms: Dictionary):
 	var k := str(terms.kind)
-	st().kills[k] = kills(k) + 1
-	st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too
+	if not m.has("story_job"):                               # a story's giant leaves the contracts as they were
+		st().kills[k] = kills(k) + 1
+		st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too
 	st().heads.append({"kind": k, "name": str(terms.name), "t": Time.get_unix_time_from_system(), "tier": int(m.get("tier", 4)), "wi": int(m.get("wi", 0))})
 	g.S.stats["giants"] = int(g.S.stats.get("giants", 0)) + 1
 	var wi := int(m.get("wi", 0))
