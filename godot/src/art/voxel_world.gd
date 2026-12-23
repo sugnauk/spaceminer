@@ -4,6 +4,7 @@ extends RefCounted
 ## the additive effects layer (engine plumes, beam glow, lamp halos).
 ## Visual only: reads game state, never changes it (saves are unaffected).
 
+const Keepsakes := preload("res://src/stations/keepsakes.gd")
 const BaseDeck = preload("res://src/stations/base_deck.gd")
 const Voxel = preload("res://src/art/voxel.gd")
 const Refit = preload("res://src/core/refit.gd")
@@ -2238,7 +2239,7 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	var s = layer.sprite(name)
 	var fine := float(s.get("fine", 1.0))      # finer-voxel models draw smaller (voxel.gd put)
 	var wpx := Vector2(float(s.w), float(s.h)) * Voxel.VOXEL * fine
-	var reach := float(s.get("depth", 32)) * tilt * Voxel.VOXEL * fine
+	var reach := maxf(float(s.get("depth", 32)), Keepsakes.top(name)) * tilt * Voxel.VOXEL * fine
 	var bw := absf(wpx.x * cos(angle)) + absf(wpx.y * sin(angle))
 	var bh := absf(wpx.x * sin(angle)) + absf(wpx.y * cos(angle))
 	# the model's own shape is smaller than its data map: fill a little more
@@ -2251,6 +2252,7 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	vox.draw_fn = func(v):
 		v.lights.clear()
 		v.put(name, Vector2.ZERO, angle, 1.0, t, low)
+		Keepsakes.put_part(v, name, Vector2.ZERO, angle, 1.0, t, low, 0.0, 0.0)
 		v.add_light(Vector2(-wpx.x, -wpx.y) * 0.6, 40.0, maxf(wpx.x, wpx.y) * 2.0, Color(0.75, 0.85, 1.0), 0.35)
 	vp.add_child(vox)
 	thumb_root.add_child(vp)

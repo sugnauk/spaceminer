@@ -1,7 +1,7 @@
 extends RefCounted
 ## Decor (v0.25): plants, furniture, displays and wall pieces you buy at the
 ## Decor & Plants shop (GREEN THUMB, Industrial Row) and place to decorate
-## your ship interiors and, later, your base rooms.
+## your ship interiors and your base rooms.
 ##
 ##  * You own decor as an inventory of counts by key (CATALOGUE).
 ##  * Placed decor is a list of entries {id, key, space, x, y, rot}:
@@ -14,9 +14,12 @@ extends RefCounted
 ##  * Placing takes a piece from the inventory; removing puts it back.
 ##
 ## The hangar's Decorate mode (decor_mode.gd) places and moves decor in your
-## ship. Other rooms read placed_in(space) and draw it with draw_space().
+## ship, and base_decor.gd does it in your home base ("base:<site>:<room id>",
+## tiles counted from the room's own corner). Other rooms read placed_in(space) and draw it with draw_space().
 ##
 ## State: S.decor (store): {inv: {key: count}, placed: [entries], next: id}.
+
+const Keepsakes := preload("res://src/stations/keepsakes.gd")
 
 var g
 var store_key := "decor"
@@ -27,7 +30,7 @@ const WALL_Z := 15.0             # wall pieces hang this high (10 voxels)
 
 ## key: name, model, price (CR), cat (shop section), layer, size [w, d]
 ## in tiles, sway (plants move gently), glow (a light colour, optional).
-const CATALOGUE := {
+const PIECES := {
 	# --- plants
 	"fern": {"name": "Potted fern", "model": "vx_decor_fern", "price": 450, "cat": "plant", "layer": "main", "size": [1, 1], "sway": true,
 		"desc": "A Boston fern spilling out of a white ceramic pot."},
@@ -103,10 +106,18 @@ const CATALOGUE := {
 	"screen": {"name": "Wall screen", "model": "vx_decor_screen", "price": 2200, "cat": "wall", "layer": "wall", "size": [1, 1], "sway": false,
 		"glow": Color(0.4, 0.85, 1.0), "desc": "A star map with your route, always on."},
 }
+## Everything you can own: the shop's pieces, then the specials each station
+## sells and nobody else does (keepsakes.gd, cat "keepsake"; no shop section).
+static var CATALOGUE := _all()
 const CATS := [["plant", "Plants"], ["furniture", "Furniture"], ["display", "Displays"], ["wall", "Wall decor"]]
 
 func _init(game):
 	g = game
+
+static func _all() -> Dictionary:
+	var out := PIECES.duplicate()
+	out.merge(Keepsakes.rows())
+	return out
 
 # ------------------------------------------------------------------ store
 
@@ -167,7 +178,22 @@ func price(key: String) -> float:
 func buy_lock(key: String) -> String:
 	if not CATALOGUE.has(key):
 		return "Unknown item"
+	var sys := str(CATALOGUE[key].get("system", ""))
+	if sys != "" and sys != str(g.db.systems[g.db.system_of(int(g.S.current))].key):
+		return "Sold only at " + sold_at(key)
 	return ""
+
+## The one station that sells a special, or "" for a piece sold anywhere.
+func sold_at(key: String) -> String:
+	var sys := str(info(key).get("system", ""))
+	for i in range(g.db.systems.size() if sys != "" else 0):
+		if str(g.db.systems[i].key) == sys:
+			return g.universe.station_name(i)
+	return ""
+
+## How many different station specials you own.
+func specials() -> int:
+	return keys_in("keepsake").filter(func(k): return total(k) > 0).size()
 
 func buy(key: String) -> bool:
 	if buy_lock(key) != "":
@@ -260,8 +286,8 @@ func place(key: String, space: String, x: int, y: int, rot := 0, ok_tile: Callab
 	s.placed.append(e)
 	return int(e.id)
 
-## Move (and turn) a placed piece within its space.
-func move(id: int, x: int, y: int, rot: int, ok_tile: Callable = Callable()) -> bool:
+## Move (and turn) a placed piece within its space, or into another one.
+func move(id: int, x: int, y: int, rot: int, ok_tile: Callable = Callable(), space := "") -> bool:
 	var e := entry(id)
 	if e.is_empty():
 		return false
@@ -269,8 +295,10 @@ func move(id: int, x: int, y: int, rot: int, ok_tile: Callable = Callable()) -> 
 	if not turns(k):
 		rot = 0
 	rot = posmod(rot, 4)
-	if not fits(str(e.space), k, x, y, rot, id, ok_tile):
+	var to := space if space != "" else str(e.space)
+	if not fits(to, k, x, y, rot, id, ok_tile):
 		return false
+	e.space = to
 	e.x = x
 	e.y = y
 	e.rot = rot
@@ -345,6 +373,7 @@ static func draw_entry(v, e: Dictionary, p: Vector2, lift: float, t: float, tint
 	elif str(k) == "bed":
 		order = p.y + T * 0.8
 	v.put(str(inf.model), p, ang, sc, tint, z, order)
+	Keepsakes.put_part(v, str(inf.model), p, ang, sc, tint, z, order, t)
 	if inf.has("glow") and light:
 		v.add_light(p + Vector2(0, 4), z + 18.0, 60.0 if ly != "main" or footprint(k, 0).x < 2 else 110.0, inf.glow, 0.7)
 		return true

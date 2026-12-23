@@ -453,7 +453,7 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 		"botchip":
 			return "BOT UPGRADE"
 		"decor":
-			return "DECOR"
+			return "ONLY SOLD HERE" if str(item.key).begins_with("keep_") else "DECOR"
 		"plan":
 			return str(g.plans.kind_name(str(item.key))).to_upper() if g.get("plans") != null else "PLAN"
 		"paint":

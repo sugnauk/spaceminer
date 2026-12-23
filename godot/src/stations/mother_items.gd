@@ -23,6 +23,10 @@ func region() -> String:
 func house() -> String:
 	return {"concord": "atlas"}.get(fleet, fleet)
 
+## Station specials are a station's own.
+func keepsake() -> String:
+	return ""
+
 func stock(zone: String) -> Array:
 	var out: Array = super(zone)
 	if zone == "guns":

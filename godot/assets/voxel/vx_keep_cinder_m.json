@@ -1,0 +1,12 @@
+{
+ "name": "vx_keep_cinder_m",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 36,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.3333
+}
