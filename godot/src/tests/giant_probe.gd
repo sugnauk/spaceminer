@@ -112,8 +112,8 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 	var by := {}
 	for x in hits:
 		by[x[0]] = [int(by.get(x[0], [0, 0])[0]) + 1, int(by.get(x[0], [0, 0])[1]) + int(x[1])]
-	return "tier %d %s: %s after %d s, beast %.0f%%, you %d of %d, %d shots, %d grenades, %d pens, %d camp, broken %s, hits %s, phases %s" % [tier, kit, "KILLED IT" if h.phase == "dead" else ("died" if sc.dead else "ran out of time"), int(time), w.frac() * 100.0,
-		int(sc.player.hp), int(g.personal.max_hp()), shots, nades, pens, camps, str(w.broken_parts()), str(by), str(marks)]
+	return "tier %d %s: %s after %d s, beast %.0f%%, you %d of %d, %d shots, %d grenades, %d pens, %d camp, %d falls, broken %s, hits %s, phases %s" % [tier, kit, "KILLED IT" if h.phase == "dead" else ("died" if sc.dead else "ran out of time"), int(time), w.frac() * 100.0,
+		int(sc.player.hp), int(g.personal.max_hp()), shots, nades, pens, camps, int(h.terms.get("tries", 0)), str(w.broken_parts()), str(by), str(marks)]
 
 func think():
 	var pl: Dictionary = sc.player

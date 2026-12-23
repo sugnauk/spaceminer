@@ -302,6 +302,9 @@ func _setup_ray(h):
 			w._to("skim")
 			w.line = {"a": w.p, "d": Vector2(1, -0.09).normalized(), "l": 900.0, "s": 0.0, "v": 0.0}
 		"feed", "overload":
+			spot = h.slabs[4].p + Vector2(90, 190)          # where you'd stand to shoot it
+			w.p = spot + Vector2(200, -200)
+			room.player.p = spot
 			w._open_up("feed")
 		"spent":
 			w._open_up("spent")

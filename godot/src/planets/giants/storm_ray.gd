@@ -1667,7 +1667,7 @@ func marks() -> Array:
 		var k := clampf(mt / warn(), 0.0, 1.0) if float(line.v) <= 0.0 else 1.0
 		if line.has("lanes"):
 			var sd: Vector2 = (line.d as Vector2).orthogonal()
-			var from: Vector2 = (line.a as Vector2) + (line.d as Vector2) * maxf(0.0, float(line.s))
+			var from: Vector2 = (line.a as Vector2) + (line.d as Vector2) * minf(float(line.l), maxf(0.0, float(line.s) + 130.0))      # clear of its face
 			for l in line.lanes:
 				if float(veins[int(l[1])][int(l[2])]) > 0.0:
 					out.append({"p": from + sd * float(l[0]), "to": (line.a as Vector2) + (line.d as Vector2) * float(line.l) + sd * float(l[0]), "r": LANE_R, "k": k, "thin": true})
