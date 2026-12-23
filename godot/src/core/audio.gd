@@ -149,7 +149,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"king_horn": [2, 0.1], "king_eclipse": [1, 0.4], "king_vent": [2, 0.1], "king_roar": [1, 0.4],
 	"holt_draw": [2, 0.1], "holt_step": [2, 0.1], "holt_swish": [2, 0.1], "holt_ring": [2, 0.1], "holt_order": [1, 0.3], "holt_lock": [2, 0.08],
 	"holt_whistle": [3, 0.08], "holt_gun": [4, 0.05], "holt_klaxon": [1, 0.5], "holt_door": [1, 0.3], "holt_slam": [2, 0.05], "holt_light": [1, 0.4], "light_on": [1, 0.3],
-	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0],
+	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0], "nest_beat": [1, 1.0], "nest_door": [2, 0.2],
 	"claw_swipe": [3, 0.08], "slam": [2, 0.15], "burrow": [2, 0.8], "wing": [2, 0.2],
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
 	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
@@ -211,7 +211,7 @@ func _ready():
 		"king_burst", "king_horns", "king_horn", "king_eclipse", "king_vent", "king_roar",
 		"holt_draw", "holt_step", "holt_swish", "holt_ring", "holt_order", "holt_lock", "holt_whistle", "holt_gun", "holt_klaxon", "holt_door", "holt_slam",
 		"holt_light", "light_on",
-		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "claw_swipe", "slam", "burrow", "wing",
+		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
 		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack",

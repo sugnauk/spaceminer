@@ -500,6 +500,41 @@ BOOKS = {
         ("ck_cape", "#5a131a", 0, 0),
         ("ck_void", "#9558ff", 1.0, 0),
     ],
+    # a Vharr nest from inside (vharr_nest.py): wet red flesh with black shell
+    # growing over it in rows, and one light to each kind of chamber
+    "nest": [
+        ("vn_flesh", "#5c2430", 0, 0.10),
+        ("vn_flesh2", "#451a26", 0, 0.08),
+        ("vn_flesh3", "#79323d", 0, 0.14),     # where it is stretched
+        ("vn_ridge", "#99474c", 0, 0.18),
+        ("vn_deep", "#26101a", 0, 0),
+        ("vn_shell", "#1c1a26", 0, 0.30),
+        ("vn_shell2", "#2b2838", 0, 0.32),
+        ("vn_edge", "#4b455e", 0, 0.38),       # a scale's worn rim
+        ("vn_rim", "#7c2836", 0.06, 0.1),      # the red between scales
+        ("vn_vein", "#ff4433", 0.9, 0),
+        ("vn_vein2", "#a3252b", 0.35, 0),
+        ("vn_tendon", "#c99a8c", 0.02, 0.1),
+        ("vn_tendon2", "#94655f", 0, 0.05),
+        ("vn_bone", "#cdc1a6", 0.02, 0),
+        ("vn_bone2", "#8f8069", 0, 0),
+        ("vn_egg", "#d6a274", 0.22, 0.2),      # a shell you can nearly see through
+        ("vn_egg2", "#a86d4b", 0.12, 0.15),
+        ("vn_yolk", "#ffb25a", 0.9, 0),
+        ("vn_young", "#4a2320", 0.05, 0),      # what lies curled in it
+        ("vn_resin", "#c47a22", 0.22, 0.35),
+        ("vn_resin2", "#7f4714", 0.08, 0.3),
+        ("vn_resin3", "#f0b04a", 0.5, 0.3),
+        ("vn_slime", "#8a6124", 0.10, 0.4),
+        ("vn_acid", "#ffc53d", 0.9, 0.2),
+        ("vn_heart", "#a8222f", 0.16, 0.22),
+        ("vn_heart2", "#6d1624", 0.06, 0.15),
+        ("vn_heart3", "#e0453f", 0.45, 0.2),
+        ("vn_vat", "#7a5bc4", 0.35, 0.3),
+        ("vn_vat2", "#b99cff", 0.8, 0.3),
+        ("vn_char", "#1a1514", 0, 0),
+        ("vn_ember", "#ff7a2a", 0.8, 0),
+    ],
     # the Concord war's last chapter: Admiral Holt and her vault (boss_holt.py),
     # and the Patient Light (patient_light.py)
     "holt": [

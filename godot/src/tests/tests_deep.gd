@@ -1,8 +1,8 @@
 extends RefCounted
-## The prison ship and the refinery (stations/deep_site.gd, prison_ship.gd,
-## refinery.gd): the boards, that every room can be walked to on many seeds,
+## The prison ship, the refinery and the Vharr nest (stations/deep_site.gd,
+## prison_ship.gd, refinery.gd, vharr_nest.gd): the boards, that every room can be walked to on many seeds,
 ## what is only there (cells, gates, the watch post, valves, tanks, the
-## crucible), and each job from boarding to its pay.
+## crucible, the nest's doors, eggs, sleepers and vats), and each job from boarding to its pay.
 
 const Score := preload("res://src/core/score.gd")
 var t
@@ -14,7 +14,8 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_deep_board, test_hulk_ways, test_hulk_gates, test_hulk_watch, test_hulk_levers, test_breakout, test_fugitive, test_riot, test_trapped,
-		test_refinery_ways, test_channels, test_steam_tanks, test_crucible, test_meltdown, test_raiders, test_engineers, test_sabotage, test_crates]
+		test_refinery_ways, test_channels, test_steam_tanks, test_crucible, test_meltdown, test_raiders, test_engineers, test_sabotage,
+		test_nest_ways, test_nest_doors, test_nest_noise, test_nest_sleepers, test_nest_acid, test_nest_vats, test_nest_heart, test_nest_crew, test_nest_map, test_nest_egg, test_crates]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -88,7 +89,7 @@ func test_deep_board():
 			(dark if ill else legal)[str(o.sv)] = true
 			if bool(o.illegal) != ill or "%" in str(o.desc) or "{" in str(o.desc) or str(o.get("bonus", "")) == "" or float(o.reward) <= 0.0:
 				ok(false, "a %s contract is whole: %s" % [str(o.sv), str(o.desc)])
-	ok(legal.size() == 6 and dark.size() == 2, "all eight jobs turn up, two of them only in the Back Room (%s, %s)" % [legal.keys(), dark.keys()])
+	ok(legal.size() == 9 and dark.size() == 3, "all twelve jobs turn up, three of them only in the Back Room (%s, %s)" % [legal.keys(), dark.keys()])
 	for ty in g.ground.DEEP_TYPES:
 		ok(g.mlog.TYPES.has("foot:" + str(ty)), "the mission record knows %s" % ty)
 
@@ -410,8 +411,231 @@ func test_sabotage():
 	_paid(room, "the sabotage")
 	ok(Score.SITE_MUSIC.refinery == "pressure", "the refinery has its music")
 
+# --------------------------------------------------------- the Vharr nest
+
+func _uses(room, k: String) -> Array:
+	return room.uses.filter(func(u): return str(u.k) == k)
+
+func test_nest_ways():
+	for s in range(8):
+		var room = _in("nest", ["heart", "crew", "map", "egg"][s % 4], {"seed": 100 + s * 37})
+		var bad: Array = range(room.ROOMS.size()).filter(func(i): return not _there(room, room.hatch, room.clear_spot(room.mid(i))))
+		ok(bad.is_empty(), "seed %d: every chamber can be walked to (%s)" % [s, bad])
+		var far: Array = room.uses.filter(func(u): return not u.shut and not _there(room, room.hatch, u.p)).map(func(u): return u.k)
+		ok(far.is_empty(), "seed %d: and everything there is to use (%s)" % [s, far])
+		var tight: Array = room.uses.filter(func(u): return not u.shut and room.blocked(u.p, 7.0)).map(func(u): return [u.k, u.p / room.T])
+		ok(tight.is_empty(), "seed %d: with room to stand at each (%s)" % [s, tight])
+		var lost: Array = (room.crates + room.cargo).filter(func(c): return not room.floor_at(c.p))
+		ok(lost.is_empty(), "seed %d: nothing to pick up is inside a wall (%s)" % [s, lost.map(func(c): return c.p / room.T)])
+		ok(room.enemies.all(func(e): return e.has("heart") or not room.blocked(e.p, 5.0)), "seed %d: and nobody stands in one" % s)
+	var us := Time.get_ticks_usec()
+	var room = _in("nest", "heart")
+	var made := (Time.get_ticks_usec() - us) / 1000.0
+	us = Time.get_ticks_usec()
+	_run(room, 5.0)
+	print("   built in %d ms, %.1f ms a step" % [int(made), (Time.get_ticks_usec() - us) / 100000.0])
+
+func test_nest_doors():
+	var room = _in("nest", "heart")
+	_empty(room)
+	ok(room.doors.size() >= 4, "muscle closes the tunnels (%d doors)" % room.doors.size())
+	var d: Dictionary = room.doors[1]
+	var shut := 0
+	var open := 0
+	for i in range(240):
+		_run(room, 0.05)
+		if room.blocked(d.p, 7.0):
+			shut += 1
+		else:
+			open += 1
+	ok(shut > 40 and open > 40, "they open and close on the beat (%d open, %d shut)" % [open, shut])
+	_run(room, 12.0, func(): return float(d.k) >= 0.9)
+	ok(not room.los(d.p - d.n * 40.0, d.p + d.n * 40.0), "nobody sees through a shut one")
+	ok(_use(room, _uses(room, "burn").filter(func(u): return int(u.i) == 1)[0]) and d.burnt, "a cutting torch burns one open")
+	var kept := true
+	for i in range(140):
+		_run(room, 0.05)
+		kept = kept and not room.blocked(d.p, 7.0)
+	ok(kept, "and it stays open")
+
+func test_nest_noise():
+	var room = _in("nest", "map")
+	_empty(room)
+	var c: Dictionary = room.clutches[0]
+	var stand := func():
+		room.player.p = room.clear_spot(c.p + Vector2(0, 60))
+		room.aim = Vector2(0, 1)
+	stand.call()
+	for i in range(100):
+		room.noise(room.player.p, room.hear_r() * 0.35)
+		_run(room, 0.05)
+		if str(c.st) != "":
+			break
+	var quiet: bool = str(c.st) == ""
+	var stirred: float = c.stir
+	_run(room, 20.0)
+	ok(float(c.stir) < stirred or stirred == 0.0, "left alone a clutch settles")
+	var n: int = room.young()
+	for i in range(200):
+		room.noise(room.player.p, room.hear_r())
+		_run(room, 0.05)
+		if str(c.st) != "":
+			break
+	ok(str(c.st) == "open" and room.young() > n, "loud shots hatch a clutch (silenced: %s after 5 s)" % ("still shut" if quiet else "hatched"))
+	ok(quiet, "five seconds of silenced fire next to one doesn't")
+	room = _in("nest", "map")
+	_empty(room)
+	ok(_use(room, _uses(room, "slit")[2]) and str(room.clutches[2].st) == "cut" and room.young() == 0, "slit by hand, nothing comes out")
+	room.explode(room.clutches[3].p, true)
+	ok(str(room.clutches[3].st) == "cut", "a grenade on a clutch ends it")
+
+func test_nest_sleepers():
+	var room = _in("nest", "map")
+	var l: Array = room.sleepers()
+	ok(l.size() >= 3, "%d of them sleep in the resting hall" % l.size())
+	for e in room.enemies:
+		if not e in l:
+			e.dead = true
+	var e: Dictionary = l[0]
+	room.player.p = room.clear_spot(e.p + Vector2(0, 90))
+	_run(room, 6.0)
+	ok(e.get("asleep", false) and not room.alarm, "standing still among them wakes nobody")
+	room.alert_near(e.p + Vector2(0, 20), 200.0)
+	_run(room, 0.2)
+	ok(not e.get("asleep", false) and str(e.state) == "fight", "a shot beside one does")
+	_run(room, 4.0)
+	ok(room.sleepers().size() < l.size() - 1, "and it wakes the ones next to it")
+	room = _in("nest", "map")
+	room.raise_alarm()
+	_run(room, 8.0)
+	ok(room.sleepers().is_empty(), "the alarm wakes them all")
+
+func test_nest_acid():
+	var room = _in("nest", "crew")
+	_empty(room)
+	var mid: Vector2 = room.at(room.POOL_C.x, room.POOL_C.y)
+	ok(room.in_acid(mid) and not room.in_acid(room.in_room_at(4, 0.0, 6.2)), "the pool has an edge")
+	room.player.p = mid
+	room.player.hp = 100.0
+	_run(room, 1.0)
+	ok(float(room.player.hp) < 100.0 and not room.dead, "it burns you, but not at once")
+	room.player.hp = 9999.0
+	var e: Dictionary = room.spawn_enemy(mid + Vector2(0, 150), 4, "")
+	var hp: float = e.hp
+	ok(not room.in_acid(e.p) and _use(room, _first(room, "gland")), "its gland can be pricked")
+	room.player.p = room.hatch
+	_run(room, 5.0, func():
+		e.p = mid + Vector2(0, 125)
+		return e.dead or float(e.hp) < hp * 0.8)
+	ok(e.dead or float(e.hp) < hp * 0.8, "and the acid comes out over whoever is near")
+
+func test_nest_vats():
+	var room = _in("nest", "map")
+	_empty(room)
+	for u in _uses(room, "vat"):
+		ok(_use(room, u), "a vat drains")
+	room.raise_alarm()
+	_run(room, 60.0)
+	ok(room.enemies.filter(func(e): return not e.dead).is_empty(), "with the vats drained nobody answers the alarm")
+	room = _in("nest", "crew")
+	_empty(room)
+	room.raise_alarm()
+	_run(room, 60.0, func():
+		room.player.hp = 9999.0
+		return room.enemies.any(func(e): return not e.dead))
+	ok(room.enemies.any(func(e): return not e.dead), "with them live, something does")
+
+func test_nest_heart():
+	var room = _in("nest", "heart")
+	_empty(room)
+	room.heart.dead = false
+	room.player.p = room.clear_spot(room.heart_p + Vector2(0, 110))
+	room.player.hp = 9999.0
+	_run(room, 12.0, func(): return room.plates() < 0.05)
+	var hp: float = room.heart.hp
+	room.hurt_enemy(room.heart, 20.0, room.player.p)
+	var shut: float = hp - float(room.heart.hp)
+	_run(room, 12.0, func(): return room.plates() > 0.9)
+	hp = room.heart.hp
+	room.hurt_enemy(room.heart, 20.0, room.player.p)
+	ok(hp - float(room.heart.hp) > shut * 3.0, "its plates turn most of a shot, until they open (%.0f, %.0f)" % [shut, hp - float(room.heart.hp)])
+	for u in _uses(room, "artery"):
+		ok(_use(room, u), "an artery is cut")
+	ok(room.plates() == 1.0 and _use(room, _first(room, "finish")) and room.stopped and room.objective.done, "with all three cut it can be finished by hand")
+	ok(not room.leaving and room.dying >= 0.0 and "Get out" in room.objective_text(), "then the nest starts to die")
+	_run(room, 1.0)
+	ok(room.doors.all(func(d): return not room.blocked(d.p, 7.0)), "its doors hang open")
+	ok(_there(room, room.heart_p + Vector2(0, 110), room.hatch), "so the way out is clear")
+	room.player.p = room.clear_spot(room.heart_p + Vector2(0, 110))
+	_run(room, 40.0, func():
+		room.player.hp = 9999.0
+		return false)
+	ok(room.dark_n > 4 and not room._lit(room.heart_p), "the dark spreads from the heart")
+	room.player.hp = 9999.0
+	_paid(room, "killing the heart")
+	ok(Score.SITE_MUSIC.nest == "cold", "the nest keeps the lonely sound")
+
+func test_nest_crew():
+	for s in [4242, 77]:
+		var room = _in("nest", "crew", {"seed": s})
+		_empty(room)
+		var l: Array = _uses(room, "free")
+		ok(l.size() == 3 and l[0].name != l[1].name and l[1].name != l[2].name and l[0].name != l[2].name, "three people in resin, each with a name")
+		for u in l:
+			ok(_use(room, u), "%s is cut out" % str(u.name))
+		_walk_out(room)
+		if s == 77:
+			_paid(room, "bringing the crew out")
+
+func test_nest_map():
+	var room = _in("nest", "map")
+	_empty(room)
+	var pay: float = room.mission.reward
+	room.drops.append({"p": _uses(room, "sensor")[0].p, "items": [{"k": "tags", "n": 1}], "kind": "body", "name": "Vharr"})
+	for u in _uses(room, "sensor"):
+		ok(_use(room, u), "a sensor is set in %s" % str(u.place).to_lower())
+	_run(room, 60.0, func(): return room.objective.done)
+	ok(room.objective.done and float(room.mission.reward) == pay, "all five read, and full pay while it sleeps")
+	_paid(room, "the map")
+	room = _in("nest", "map")
+	_empty(room)
+	room.raise_alarm()
+	ok(float(room.mission.reward) < pay * 0.7 and float(room.mission.reward) > pay * 0.5, "wake it and they pay less")
+	pay = room.mission.reward
+	room.alarm = false
+	room.raise_alarm()
+	ok(float(room.mission.reward) == pay, "but only once")
+
+func test_nest_egg():
+	var room = _in("nest", "egg")
+	_empty(room)
+	var l: Array = _uses(room, "royal")
+	ok(l.size() == 3 and _use(room, l[0]) and not room.carry.is_empty(), "a royal egg comes loose")
+	ok(not room.want_sprint(Vector2.UP) and room.pace_mult() < 1.0, "it's heavy, and you can't run with it")
+	for i in range(600):
+		room.noise(room.player.p, room.hear_r())
+		_run(room, 0.05)
+		if room.carry.is_empty():
+			break
+	ok(room.carry.is_empty() and room.young() >= 0 and not room.objective.get("failed", false), "noise hatches it on your back, but there are two more")
+	_empty(room)
+	ok(_use(room, l[1]), "the next one")
+	room.player.p = room.clear_spot(room.hatch + Vector2(0, 30))
+	_run(room, 0.2)
+	ok(room.objective.done, "at the hole you cut it's yours")
+	_paid(room, "the egg")
+	room = _in("nest", "egg")
+	_empty(room)
+	for i in range(3):
+		_use(room, _uses(room, "royal")[i])
+		room._egg_lost()
+		_empty(room)
+	ok(room.objective.get("failed", false), "lose all three and there is nothing to sell")
+	g.scenes.exit({})
+	g.ground.st().active = {}
+
 func test_crates():
-	for w in [["hulk", "riot"], ["refinery", "raiders"]]:
+	for w in [["hulk", "riot"], ["refinery", "raiders"], ["nest", "heart"]]:
 		var room = _in(w[0], w[1])
 		var held: Array = room.crates.map(func(c): return room.crate_loot(c))
 		ok(held.size() >= 2 and held.all(func(its): return its.size() >= 2 and str(its[0].k) == "cr"),

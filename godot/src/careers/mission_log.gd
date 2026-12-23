@@ -22,7 +22,7 @@ const TYPES := {
 	"foot:clear": "Clear the derelict", "foot:rescue": "Rescue the crew", "foot:bounty": "On-foot bounty",
 	"foot:core": "Steal a data core", "foot:vault": "Crack the vault", "foot:raid": "Bunker raid",
 	"foot:defend": "Defend the outpost", "foot:hostage": "Hostage rescue", "foot:assassin": "Assassination",
-	"foot:hulk": "Prison ship", "foot:refinery": "Refinery", "foot:escort": "Escort on foot", "foot:strike": "Strike and board",
+	"foot:hulk": "Prison ship", "foot:refinery": "Refinery", "foot:nest": "Vharr nest", "foot:escort": "Escort on foot", "foot:strike": "Strike and board",
 	"surface:clear": "Clear the camp", "surface:bounty": "Ground bounty", "surface:rescue": "Crash rescue", "surface:salvage": "Salvage the crash",
 	"surface:tail": "Tail the mark", "surface:chase": "Run them down", "surface:witness": "Walk the witness",
 	"surface:rooftop": "Rooftops", "surface:afterhours": "After hours",

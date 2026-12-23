@@ -168,8 +168,16 @@ const DEEP_TYPES := {
 			"raiders": "%s has been taken by %s. Get aboard, fight your way over the melt and put their leader down. Mind the red tanks, and the crucible: it still pours.",
 			"engineers": "Four engineers are cut off at %s, on the islands over the melt, with %s between them and the landing arm. Cool the channels, get them out.",
 			"sabotage": "A rival wants %s cold for a month. Get past its guards, wreck the three pumps and the control room, and get off before the melt sets."}},
+	"nest": {"name": "Vharr nest", "model": "vx_vn_nest", "scale": 1.3, "pay": 1.65, "crime": 3.0, "scene": "nest", "legal": ["heart", "crew", "map"], "illegal": ["egg"],
+		"sites": ["The Quiet Burrow", "Marrowhome", "The Red Hollow", "Old Softwall", "The Listening Dark", "Thornbed"],
+		"foes": {"heart": ["husk"], "crew": ["husk"], "map": ["husk"], "egg": ["husk"]},
+		"desc": {
+			"heart": "%s has grown over an old wreck, and it is still growing. Cut your way in, stop its heart and get out before the lights die. Its doors open on the heartbeat, and noise hatches the eggs.",
+			"crew": "A salvage crew cut into %s and three of them never came out. They are alive, sealed in resin. Find them, cut them free and walk them back. Go quietly: the eggs can hear.",
+			"map": "Nobody has mapped %s and come back. Set a sensor in five of its chambers. It pays in full if the nest sleeps through it, and a good deal less if you wake it.",
+			"egg": "A collector will pay a fortune for a royal egg out of %s, and they'll hang you both if it gets out. Lift one and carry it to your ship. It hatches if it hears much shooting."}},
 }
-const DEEP_WHO := {"machine": "its own security robots", "bandit": "pirates", "wrecker": "the Wreckers", "rust": "Clan outcasts", "guard": "company guards"}
+const DEEP_WHO := {"machine": "its own security robots", "bandit": "pirates", "wrecker": "the Wreckers", "rust": "Clan outcasts", "guard": "company guards", "husk": "the Vharr"}
 const FUGITIVES := ["Tobias Crane", "Mother Vell", "Silas Okoro", "Wren Dacosta", "The Accountant", "Finch Morrow"]
 ## Share of surface jobs at each kind of site that go in at night.
 const NIGHT_ODDS := {"bunker": 1.0, "camp": 0.5, "ore": 0.5, "cave": 0.4, "crash": 0.4}
@@ -200,6 +208,7 @@ func ensure_mode():
 		sc.register_mode("roofs", {"scene": "res://src/planets/rooftops.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("hulk", {"scene": "res://src/stations/prison_ship.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("refinery", {"scene": "res://src/stations/refinery.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("nest", {"scene": "res://src/stations/vharr_nest.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("afterhours", {"scene": "res://src/planets/after_hours.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
 
 func store_default() -> Dictionary:
@@ -865,7 +874,7 @@ func draw_voxel(v, wi: int):
 	if DEEP_TYPES.has(str(m.type)):
 		var td: Dictionary = DEEP_TYPES[str(m.type)]
 		v.put(str(td.model), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))
-		v.add_light(p + Vector2(0, 40), 120.0, 340.0, Color(1.0, 0.55, 0.25), 0.9)
+		v.add_light(p + Vector2(0, 40), 120.0, 340.0, Color(1.0, 0.55, 0.25) if str(m.type) != "nest" else Color(1.0, 0.3, 0.22), 0.9)
 		return
 	if v.has_sprite(WRECK_MODEL):
 		v.put(WRECK_MODEL, p + Vector2(60, 30), 0.7, 2.2, Color(0, 0, 0, 1))
