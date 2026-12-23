@@ -169,6 +169,12 @@ const HULL := {
 	"chamberlain": ["repair_drones", "grav_hook"],
 	"seneschal": ["drone_wing", "hunter_drones", "shield_overcharge"],
 	"palatine": ["broadside", "shield_overcharge", "emp_burst"],
+	"petrel": ["vector_dash", "decoy_holo"],
+	"tern": ["lance_shot", "overdrive"],
+	"kingfisher": ["repair_drones", "grav_hook"],
+	"heron": ["target_painter", "emp_burst"],
+	"albatross": ["repair_drones", "shield_overcharge", "decoy_holo"],
+	"condor": ["target_painter", "lance_shot", "emp_burst"],
 }
 
 const SLOTS := 3

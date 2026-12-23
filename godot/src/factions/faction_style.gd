@@ -108,6 +108,38 @@ const CREWS := {
 		"corvette": [["vx_vharr_shrike", 0.52], ["", 1.0]], "carrier": [["vx_vharr_cradle", 0.85], ["", 1.0]]}},
 }
 
+## Ships the sides buy from the yards and fly among their own warships ("" =
+## their own). Each side has its own makers, so a line of battle can be told by
+## its colours: a new ship goes to the side that buys its maker's, and to no
+## other. The Swarm buys from nobody.
+##   concord  Corvane, Umbra and Halcyon   rust  Optimus, Atlas and Tidewright
+##   you      WarTech and Helix
+const MAKERS := {"concord": ["Corvane", "Umbra", "Halcyon"], "rust": ["Optimus", "Atlas", "Tidewright"], "you": ["WarTech", "Helix"]}
+const BOUGHT := {
+	"concord": {
+		"fighter": ["", "halyard", "", "vesper"], "interceptor": ["", "starling", "halyard"],
+		"gunship": ["", "flint", "consul"], "corvette": ["", "consul", "strix"],
+		"frigate": ["", "castellan", "duskwing"], "destroyer": ["", "seneschal", "", "nocturne"], "cruiser": ["", "palatine", "cormorant"]},
+	"rust": {
+		"fighter": ["", "cutter", "", "barnacle"], "gunship": ["", "scrapjaw", "", "mule"],
+		"corvette": ["", "scrapjaw", "lodestar"], "frigate": ["", "forge", "", "packhorse"],
+		"destroyer": ["", "stevedore", "", "dreadminer"], "cruiser": ["", "", "dreadminer"]},
+	"you": {
+		"fighter": ["", "kestrel", "partisan", "sparrow"], "interceptor": ["", "talon", "swift", "stiletto"],
+		"gunship": ["", "tusker", "tern"], "corvette": ["", "broadsword", "halberd"],
+		"frigate": ["", "cataphract"], "destroyer": ["", "warhammer", "bombard"], "cruiser": ["", "culverin", "poleaxe"]},
+}
+## How long a bought ship is drawn, by the class it serves as (world units
+## before the model's own voxel size, like the fleets' ships).
+const BOUGHT_LEN := {"fighter": 30.0, "interceptor": 34.0, "gunship": 48.0, "corvette": 58.0, "frigate": 78.0,
+	"destroyer": 100.0, "cruiser": 122.0}
+
+## The yard-built hull a warship flies, or "" for the side's own design.
+static func bought(fac: String, cls: String, id: int) -> String:
+	var l: Array = BOUGHT.get(fac, {}).get(cls, [])
+	var k := str(l[posmod(id, l.size())]) if not l.is_empty() else ""
+	return "vx_ship_" + k if k != "" else ""
+
 ## [model, scale] a crew flies for a class, or [] where it has none.
 static func crew_ship(crew: String, cls: String, id: int) -> Array:
 	var l: Array = CREWS.get(crew, {}).get("ships", {}).get(cls, [])

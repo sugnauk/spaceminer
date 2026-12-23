@@ -111,7 +111,7 @@ def fixed_of(man, s):
     that swings away from it. A ring that turns flat keeps its outline, so it
     may carry one."""
     bare = man["name"] + "_bare"
-    flat = all(p.get("move") == "spin" and p.get("axis", "z") == "z" for p in man.get("works", []) if "vx_wk_ship" in str(p.get("model")) or not man.get("bare"))
+    flat = all(p.get("move") == "spin" and p.get("axis", "z") == "z" for p in man.get("works", []) if "vx_wk_ship" in str(p.get("model")) or "vx_wk_" + man["name"][8:] + "_" in str(p.get("model")) or not man.get("bare"))
     if flat or not os.path.exists(os.path.join(V.OUT, bare + ".json")):
         return s
     return solid_of(bare)[1]
@@ -167,7 +167,11 @@ def find(name):
     rf = np.maximum(rough(port, okp, foot, thin), rough(star, oks, foot, thin))
     slim = np.where(okp & oks, 6, 9999)      # a needle of a hull: anywhere there is plating
     deep = np.maximum(port, star)
-    xx = (np.arange(w) + 0.5 - x0) / long - 0.5
+    b0, b1 = x0, x1
+    if f is not s:                           # claws reaching past the bow are no part of the hull's length
+        xb = np.where(f.any(axis=(1, 2)))[0]
+        b0, b1 = xb.min(), xb.max() + 1
+    xx = (np.arange(w) + 0.5 - b0) / (b1 - b0) - 0.5
     # with the arms at its flanks ruled out, what is left can lie deep inside
     inset = 0.0 if f is s else np.maximum(0.0, deep - ys.min() - beam * 0.25) * u
     spans = [(0.2, 0.44), (-0.45, -0.22)] + ([(-0.1, 0.12)] if long * u > 150 else [])

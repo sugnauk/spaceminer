@@ -1177,6 +1177,9 @@ func _update_target():
 	target.name_t = str(cls.get("name", "Contact")).to_upper()
 	var crew: String = g.combat_view.crew(t) if not t.has("model") else ""
 	var ship: String = g.combat_view.crew_ship_name(t) if crew != "" else ""
+	var yard: String = g.combat_view.bought(t)
+	if yard != "":
+		target.name_t = yard.get_slice("_", 2).to_upper() + "  ·  " + target.name_t
 	if ship != "":
 		target.name_t = ship.to_upper() + "  ·  " + target.name_t
 	if t.has("ace"):

@@ -15,7 +15,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
-		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_steering_jets]
+		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_steering_jets]
 
 func run_all():
 	for s in suites():
@@ -598,6 +598,20 @@ func test_diggers():
 ## Every part a hull lists is there to draw, and missiles leave their rails.
 ## Steering jets: every ship that flies has nozzles on its nose, tail and both
 ## sides, and the ones that fire push it the way it goes.
+## A hull whose parts are models of their own is drawn without them, or each
+## would leave a still copy of itself behind.
+func test_parts_leave_hull():
+	var dir := "res://assets/voxel/"
+	var left: Array = []
+	var seen := 0
+	for h in g.db.data.HULLS:
+		var n := "vx_ship_" + str(h.key)
+		if FileAccess.file_exists(dir + n + "_bare.json"):
+			seen += 1
+			if not JSON.parse_string(FileAccess.get_file_as_string(dir + n + ".json")).get("bare", false):
+				left.append(n)
+	ok(seen >= 20 and left.is_empty(), "no ship keeps a still copy of a part that moves (%s)" % str(left))
+
 func test_steering_jets():
 	var T = load("res://src/art/thrusters.gd")
 	var dir := "res://assets/voxel/"
