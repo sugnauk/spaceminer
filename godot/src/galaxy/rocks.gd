@@ -80,17 +80,30 @@ func hardness(pi: int) -> float:
 func rock_hp(size: float, pi: int) -> float:
 	return (32.0 + size * 2.7) * hardness(pi)
 
+const ROLL := [1.0, 0.7, 0.45, 0.25, 0.08, 0.025]     # how often each rarity turns up
+
 ## Weighted resource roll: rarer minerals appear less often.
 func roll_type(rng: RandomNumberGenerator, list: Array) -> int:
-	var weights := [1.0, 0.7, 0.45, 0.25, 0.08, 0.025]
+	return roll(rng, list, roll_weights(list))
+
+## The weight of everything in a list, and their sum last (a new belt rolls
+## thousands of times from one list).
+func roll_weights(list: Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
 	var total := 0.0
 	for t in list:
-		total += weights[g.db.rarity(int(t))]
-	var x := rng.randf() * total
-	for t in list:
-		x -= weights[g.db.rarity(int(t))]
+		var k: float = ROLL[g.db.rarity(int(t))]
+		out.append(k)
+		total += k
+	out.append(total)
+	return out
+
+func roll(rng: RandomNumberGenerator, list: Array, weights: PackedFloat64Array) -> int:
+	var x := rng.randf() * weights[list.size()]
+	for i in range(list.size()):
+		x -= weights[i]
 		if x <= 0:
-			return int(t)
+			return int(list[i])
 	return int(list[0])
 
 ## Belt type per planet (v0.23): how thick its asteroid belt is. About one
@@ -162,6 +175,7 @@ func gen_world(pi: int) -> Dictionary:
 	for f in range(maxi(1, count / CLUSTER_ROCKS)):
 		var fr := lerpf(rin + (rout - rin) * 0.12, rout - (rout - rin) * 0.12, rng.randf())
 		fields.append([c + Vector2.from_angle(rng.randf() * TAU) * fr, (rout - rin) * rng.randf_range(0.05, 0.11)])
+	var weights := roll_weights(p.resources)
 	for j in range(count):
 		var pos: Vector2 = c + Vector2.from_angle(rng.randf() * TAU) * sqrt(lerpf(rin * rin, rout * rout, rng.randf()))
 		if rng.randf() < CLUSTER_SHARE:
@@ -176,10 +190,10 @@ func gen_world(pi: int) -> Dictionary:
 			pos = c + Vector2.from_angle(rng.randf() * TAU) * float(ring_g.r) * rng.randf_range(0.9, 1.1)
 		if p.type == "desert":
 			size *= 1.15
-		var t := roll_type(rng, p.resources)
+		var t := roll(rng, p.resources, weights)
 		var sec := -1
 		if rng.randf() < 0.3:
-			sec = roll_type(rng, p.resources)
+			sec = roll(rng, p.resources, weights)
 			if sec == t:
 				sec = -1
 		var amount := roundi(size / 3.0 + 4) * (2 if dense else 1)
