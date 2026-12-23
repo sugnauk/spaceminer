@@ -477,3 +477,4 @@ func test_ride():
 		room.street.hurt_thing(c.th, 99999.0, Vector2.ZERO)
 	_run(room, 1.0, func(): _safe_step(room))
 	ok(room.street.over and g.ground.active().is_empty(), "all three lost: the job is too")
+	g.scenes.exit({})
