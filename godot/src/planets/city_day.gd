@@ -207,7 +207,8 @@ func _staff():
 		var a := _worker(kind, i, z)
 		if kind == "guard":
 			var b := _worker(kind, i + 100, z)
-			b.p = a.p + Vector2(14, 5)
+			b.p = a.p + Vector2(14, 5) if not s.blocked(a.p + Vector2(14, 5), 6.0) else a.p
+			b.to = b.p
 			b.rt["lead"] = a
 			staff.append(b)
 		staff.append(a)
@@ -217,16 +218,24 @@ func _worker(kind: String, i: int, z: Rect2) -> Dictionary:
 	n.rt["zone"] = z
 	n.rt.at = "beat"
 	n.rt.t = rng.randf() * 3.0
-	n.p = _somewhere(z)
+	n.p = z.get_center()
+	n.p = _somewhere(z, n.p, false)
 	n.to = n.p
 	return n
 
-func _somewhere(z: Rect2) -> Vector2:
-	for _i in range(12):
+## Clear floor in z, with nothing in the way there from `from`.
+func _somewhere(z: Rect2, from: Vector2, straight := true) -> Vector2:
+	for _i in range(16):
 		var p := z.position + Vector2(rng.randf() * z.size.x, rng.randf() * z.size.y)
-		if not s.blocked(p, 8.0):
+		if not s.blocked(p, 8.0) and (not straight or _straight(from, p)):
 			return p
-	return z.get_center()
+	return from
+
+func _straight(a: Vector2, b: Vector2) -> bool:
+	for i in range(1, int(a.distance_to(b) / 12.0) + 1):
+		if s.blocked(a.move_toward(b, i * 12.0), 6.5):
+			return false
+	return true
 
 # ------------------------------------------------------------------ the day
 
@@ -561,7 +570,12 @@ func person(n: Dictionary, dt: float):
 func _beat(n: Dictionary, dt: float):
 	var rt: Dictionary = n.rt
 	if rt.has("lead"):
-		n.to = rt.lead.to + Vector2(14, 5)
+		if rt.get("goal") != rt.lead.to and float(rt.lead.rt.t) <= 0.0:      # when the first one sets off
+			rt["goal"] = rt.lead.to
+			rt.path.append(rt.lead.to)      # the same corners, so the way is clear
+		if not rt.path.is_empty():
+			var side: Vector2 = rt.path[0] + Vector2(14, 5)
+			n.to = side if rt.path.size() == 1 and not s.blocked(side, 6.0) and _straight(n.p, side) else rt.path[0]
 	elif float(rt.t) > 0.0:
 		rt.t = float(rt.t) - dt
 		return
@@ -577,9 +591,11 @@ func _beat(n: Dictionary, dt: float):
 		if n.moving:
 			return
 	if rt.has("lead"):
+		if not rt.path.is_empty() and (n.p as Vector2).distance_to(n.to) <= 4.0:
+			rt.path.pop_front()
 		return
 	rt.t = rng.randf_range(1.5, 5.0) if sweep else rng.randf_range(4.0, 9.0)
-	n.to = _somewhere((rt.zone as Rect2).intersection(Rect2(n.p - Vector2(110, 60), Vector2(220, 120))) if sweep else rt.zone)
+	n.to = _somewhere((rt.zone as Rect2).intersection(Rect2(n.p - Vector2(110, 60), Vector2(220, 120))) if sweep else rt.zone, n.p)
 
 func _arrived(n: Dictionary):
 	var rt: Dictionary = n.rt
