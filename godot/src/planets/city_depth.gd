@@ -411,6 +411,8 @@ const CAST := {
 	"vx_city_departures": [[Vector2.ZERO, Vector2(118, 8), 33.0, 26.0]],
 	"vx_city_canopy": [[Vector2.ZERO, Vector2(144, 34), 44.0, 6.0]],
 	"vx_cd_festoon": [], "vx_cd_festoon_v2": [], "vx_city_shop_shell": [],
+	"vx_we_wash_a": [[Vector2.ZERO, Vector2(94, 4), 10.0, 18.0]], "vx_we_wash_b": [[Vector2.ZERO, Vector2(94, 4), 10.0, 18.0]],
+	"vx_we_leak": [], "vx_we_spout": [], "vx_we_vent": [], "vx_we_drip": [], "vx_we_puddle": [], "vx_we_puddle_v2": [], "vx_we_rail_a": [], "vx_we_rail_b": [],
 	"vx_sd_room_timber": [], "vx_sd_room_tile": [], "vx_sd_room_steel": [], "vx_sd_room_works": [], "vx_sd_room_stone": [], "vx_sd_room_office": [],
 	"vx_sd_hang_timber": [], "vx_sd_hang_tile": [], "vx_sd_hang_steel": [], "vx_sd_hang_works": [], "vx_sd_hang_stone": [], "vx_sd_hang_office": [], "vx_city_rail": [], "vx_city_rail_y": [], "vx_city_rail_y_side": [],
 	"vx_city_train": [], "vx_city_train_nose": [], "vx_city_railend": [], "vx_int_shopfront_low": [], "vx_cd_drape": [], "vx_cd_drape_v2": [], "vx_cd_drape_v3": []}
@@ -437,6 +439,7 @@ var steam: Array = []             # where steam rises: [point, height, strength]
 var chans: Array = []             # channels, world rects
 var chunks_n := 0
 
+var wear = null                   # the street sweepers (city_wear.gd)
 var whole := false                # all three districts at once (city_form.gd)
 var cars := LANE_CARS
 var drones := DRONES
@@ -447,6 +450,8 @@ var run_x := Vector2.ZERO         # the barges' stretch of river, world units: i
 func _init(scene):
 	sc = scene
 	whole = bool(sc.map.get("whole", false))
+	if whole:
+		wear = load("res://src/planets/city_wear.gd").new(sc)
 	fishy = sc.map.has("fountain")
 	if fishy:
 		fountain = sc.map.fountain
@@ -471,6 +476,9 @@ func build():
 			steam.append([pr[1] + Vector2(-20, 8), 26.0, 0.55])
 		elif pr[0] == "vx_city_vent":
 			steam.append([pr[1], 16.0, 0.8])
+		elif pr[0] == "vx_city_foodcart":
+			steam.append([pr[1] + Vector2(-7, 0), 24.0, 0.5])
+	steam.append_array(sc.map.get("steam", []))
 	for st in sc.stands:
 		_cast(by, st.p, (st.solid as Rect2).size, 0.0, 22.0)
 	_cast_walls(by)
@@ -497,7 +505,7 @@ func _cast_prop(by: Dictionary, pr: Array):
 			_cast(by, pr[1] + (c[0] as Vector2) * k, (c[1] as Vector2) * k, z + float(c[2]) * k, float(c[3]) * k)
 		return
 	var s = sc.vox.sprite(nm)
-	if s == null or s.get("clear", false) or nm.begins_with("vx_ad#poster"):      # paint and paper throw none
+	if s == null or s.get("clear", false) or nm.begins_with("vx_ad#poster") or nm.begins_with("vx_we_lit"):      # paint and paper throw none
 		return
 	var foot := Vector2(float(s.w) - 2.0, float(s.h) - 2.0) * V * k * float(s.get("fine", 1.0)) * 0.86
 	if pr[5] != Vector2.ZERO:
@@ -637,6 +645,8 @@ func _deck_z(row: float) -> float:
 	return sc.ground_lift(Vector2(Gen.W * T * 0.5, row * T))
 
 func draw(v):
+	if wear != null:
+		wear.draw(v)
 	for li in range((LANES[str(sc.map.get("district", ""))] as Array).size()):
 		var gz := _deck_z(float(LANES[str(sc.map.get("district", ""))][li][0]))
 		for k in range(cars):
@@ -717,7 +727,8 @@ func _glow() -> Texture2D:
 		_glow_tex.gradient = gr
 	return _glow_tex
 
-## Over the voxels: steam from the street vents and the cooking stalls.
+## Over the voxels: steam from the street vents, split pipes and the cooking
+## stalls: [where, height, how thick, colour if not steam's own].
 func fx(ci: CanvasItem, vt: float):
 	for s in steam:
 		var p: Vector2 = s[0]
@@ -728,4 +739,4 @@ func fx(ci: CanvasItem, vt: float):
 			var u := fposmod(sc.t * 0.22 + k * 0.2 + p.x * 0.013, 1.0)
 			var r := (7.0 + 20.0 * u) * (0.6 + 0.4 * float(s[2]))
 			var q := p + Vector2(sin(u * 4.0 + k * 1.9 + p.y) * 7.0 + u * 9.0, -(gz + u * 58.0) * vt)
-			ci.draw_texture_rect(_glow(), Rect2(q - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(0.78, 0.74, 0.88, 0.2 * float(s[2]) * sin(u * PI)))
+			ci.draw_texture_rect(_glow(), Rect2(q - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(s[3] if s.size() > 3 else Color(0.78, 0.74, 0.88), 0.2 * float(s[2]) * sin(u * PI)))

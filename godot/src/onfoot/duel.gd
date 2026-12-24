@@ -62,6 +62,7 @@ const SLOW_K := 0.35
 const ROLL_CD := 0.45            # derelict.gd ROLL_CD, quicker in here
 const ROLL_KEEP := 0.25          # a roll asked for this much too early still comes
 const TRIES := 3
+const SPOIL_T := 3.2             # s a move that went wrong leaves them open
 const INTRO := 2.6
 const AGAIN := 1.0               # the same, on a second try
 const TURN_T := 2.3
@@ -99,6 +100,8 @@ var landed := {}
 var told := {}
 var opened := {}                 # {k, t, spot} while a weak spot shows
 var rest := 0.0
+var spoil := ""                  # a move that will go wrong for them, and when in it
+var spoil_at := 0.0
 var near_t := 0.0                # s left to walk into reach
 var pick := {}                   # the order it has in mind
 var edge := 0.0
@@ -180,6 +183,9 @@ func stage(k: String, who: Dictionary, room: Rect2):
 	e.hp = e.max_hp
 	e.state = "fight"
 	ph = "wait"
+	spoil = str(s.mission.get("run_fx", {}).get("spoil", ""))
+	if spoil != "":
+		spoil_at = float(g.runs.RUNS[str(s.mission.run)].spoil.get("at", float(b.MOVES[spoil].do[0][0]) - 0.02))
 
 ## A dead station's holes and sentry guns stay out of the arena, and so do a
 ## facility's cameras and alarm panels.
@@ -411,11 +417,38 @@ func _fight(dt: float):
 ## An order that suits how far off you are, give or take a few steps.
 func _choose(give: float) -> Dictionary:
 	var d := to_you().length()
-	var all: Array = b.SEQS[phase].filter(func(q): return str(q.k) != last_seq)
+	var orders := _orders()
+	if spoil != "" and not s.mission.get("run_spoiled", false):
+		for q in orders:                 # the one you ruined: that is what they reach for
+			if (q.moves as Array).has(spoil):
+				return q
+	var all: Array = orders.filter(func(q): return str(q.k) != last_seq)
 	var fit: Array = all.filter(func(q): return d < float(q.get("far", 999.0)) + give and d >= float(q.get("near", 0.0)))
 	if fit.is_empty():
 		fit = all
 	return fit[rng.randi() % fit.size()]
+
+## This phase's orders, without a move that has gone wrong for good.
+func _orders() -> Array:
+	if spoil == "" or not s.mission.get("run_spoiled", false):
+		return b.SEQS[phase]
+	var out: Array = []
+	for q in b.SEQS[phase]:
+		var ms: Array = (q.moves as Array).filter(func(x): return str(x) != spoil)
+		if not ms.is_empty():
+			out.append((q as Dictionary).merged({"moves": ms}, true))
+	return out
+
+## A move your run ruined (careers/runs.gd `spoil`) fails in front of you.
+func _misfire():
+	var d: Dictionary = g.runs.RUNS[str(s.mission.run)].spoil
+	s.mission.run_spoiled = true
+	stop()
+	open_up(str(b.CRACKED), SPOIL_T)
+	e.hit = 1.0
+	g.audio.play("foot_ricochet", Vector2.ZERO)
+	g.comms.say(str(e.name), str(s.mission.get("site", "")), str(d.say), b.col, true, true)
+	g.notify(str(d.note), Color("#8fe07a"))
 
 func _begin(n: String):
 	mv = n
@@ -431,6 +464,9 @@ func _play(dt: float):
 	var m: Dictionary = b.MOVES[mv]
 	var was := mt
 	mt += dt
+	if mv == spoil and mt >= spoil_at and not s.mission.get("run_spoiled", false):
+		_misfire()
+		return
 	if mt < float(m.get("track", 0.0)):
 		turn_to(to_you().angle(), float(m.get("rate", 4.0)), dt)
 	if m.has("go") and mt > float(m.go[0]) and was < float(m.go[1]) and to_you().length() > NEAR:

@@ -446,6 +446,7 @@ func complete(o: Dictionary):
 	g.jobs.dismiss_help(o)
 	# missions pass 1: a met bonus objective pays extra; the debrief card
 	var extra: float = g.brief.on_complete(o) if g.get("brief") != null else 0.0
+	extra += g.runs.space_bonus(o)
 	if g.get("twists") != null:
 		g.twists.cleanup(o)       # a rival crew or reinforcements pull out
 	if g.sjobs.mine(o):

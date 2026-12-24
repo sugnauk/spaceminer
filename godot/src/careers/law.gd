@@ -338,7 +338,7 @@ func on_crime(info: Dictionary):
 	else:
 		if g.get("reputation") != null:
 			g.reputation.on_crime(kind, si, str(info.get("victim", "")), 0)
-		var amt := float(c[1]) + float(info.get("amount", 0.0))
+		var amt: float = (float(c[1]) + float(info.get("amount", 0.0))) * g.runs.fine_mult()
 		var f: Dictionary = st().fines.get(str(si), {"amount": 0.0, "since": float(g.S.play_time)})
 		f.amount = float(f.amount) + amt
 		st().fines[str(si)] = f
@@ -1113,8 +1113,10 @@ func step(dt: float, docked: bool):
 		on_dock()
 		if in_prison():
 			return
+		g.runs.on_dock()
 	else:
 		dock_noted = false
+		g.runs.nursed = false
 	# a warning before you dock somewhere that will arrest you
 	if wanted(si) >= PRISON_LEVEL and g.universe.lawful(si) and g.universe.has_station(wi) and not docked:
 		var near: bool = (g.S.player as Vector2).distance_to(g.fuel.pump().p) < 600.0 and str(g.fuel.pump().key) in ["station", "hub"]
