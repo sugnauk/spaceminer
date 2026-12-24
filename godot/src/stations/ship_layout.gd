@@ -46,6 +46,7 @@ const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Decks := preload("res://src/stations/ship_decks.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
+const Gangway := preload("res://src/art/gangway.gd")
 const V := 1.5
 const CRATE_CELLS := {"2x2": Vector2(2, 2), "1x2": Vector2(1, 2), "1x1": Vector2(1, 1)}
 const SLAB := 11                 # rows of a painted deck to a model (ship_decks.py)
@@ -179,6 +180,7 @@ var deck_p := Vector2.ZERO
 ## v0.191 the deck's own outer walls; off where the real hull stands cut open
 ## around it (stations/hull_cut.gd) and its plating walls the deck.
 var hull_walls := true
+var way                          # the stern door, ramp and inner doors, moving (art/gangway.gd)
 
 ## The kits of a `brand` ("Optimus Heavy Industries x WarTech Arms"): the
 ## lead's and the partner's (the same one twice for a single maker).
@@ -485,7 +487,6 @@ func build(_room, fill := 0.5):
 			statics.append(["vx_sk_%s_deck_%d" % [hull, r / SLAB], tile(cc, r + n * 0.5), 0.0, SLAB_Z, -8001.0 + o.y + r * T, 1.0, Vector2i(cols, n)])
 	var nose_rows := last_row("nose") + 1
 	statics.append([mk("nose"), tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
-	statics.append([mk("ramp"), tile(cc, deck + 1.0), 0.0, 0.0, -8000.0 + o.y + deck * T, minf(1.0, maxf(0.75, ns))])
 	# hull walls: west / east sides of every deck row past the nose
 	for r in range(nose_rows, rows.size()):
 		var sp2: Array = rows[r]
@@ -522,6 +523,9 @@ func build(_room, fill := 0.5):
 	solids.append(Rect2(tile(n0[0], 0) - Vector2(0, 4), Vector2((n0[1] - n0[0] + 1) * T, 14)))
 	# bulkheads with open hatches between bridge / hab / cargo
 	hatches = bulkheads()
+	if way == null:
+		way = Gangway.new(self)
+	way.lay()
 	for r in hatches:
 		var kind: String = rows[r][2]
 		var prev: String = rows[r - 1][2]
@@ -1239,6 +1243,8 @@ func draw_live(v, room):
 		if room.visible_at(bs[1], float(bs[2]), DECK_Z):
 			v.put(bs[0], bs[1], -PI * 0.5, float(bs[4]) if bs.size() > 4 else hull_k("S"), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
 	draw_storage(v, room)
+	if way != null:
+		way.draw(v)
 	# engine glow and the helm screens
 	for ex in engine_cols():
 		v.add_light(tile(ex, deck + 1.6), 12.0, 70.0, Color(1.0, 0.55, 0.25), 0.9)
