@@ -976,6 +976,8 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -16.0
 		"kith":
 			preload("res://src/stations/kith_desk.gd").fill_info(g, d, item)
+		"story_stop":
+			d.merge(preload("res://src/stations/story_stops.gd").info(g, item.sp), true)
 		"oruun":
 			preload("res://src/stations/oruun_quarter.gd").fill_info(d, item, g)
 		"shipdir":

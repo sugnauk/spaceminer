@@ -106,6 +106,8 @@ func _stations(v):
 		g.vworld.draw_station(v, g.S.worlds[wi])
 	for m in g.mothers.here(wi):
 		g.mothers._draw(v, m, m.p)
+	if g.fermata.here(wi):
+		g.fermata._draw(v, g.fermata.pos())
 	for m in g.dens.here(wi):
 		if g.dens.found(str(m.id)):         # a criminal base shows once you know of it
 			g.dens._draw(v, m)
