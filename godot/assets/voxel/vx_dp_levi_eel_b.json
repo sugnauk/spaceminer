@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_levi_eel_b",
+ "voxel": 1.5,
+ "w": 50,
+ "h": 23,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6666666666666666
+}

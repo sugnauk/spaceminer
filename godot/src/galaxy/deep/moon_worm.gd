@@ -19,6 +19,11 @@ const Energy := preload("res://src/art/energy.gd")
 const NAME := "THE MOON WORM"
 const PINK := Color(1.0, 0.30, 0.55)
 const BLUE := Color(0.35, 0.72, 1.0)
+const COL := PINK
+const DEATH := ["THE MOON WORM IS DEAD", "The crystal is lighting up again"]
+const RISE := [[], ["IT IS HURT", "It breathes in now, and rings you round"], ["IT IS STARVING", "It will eat the crystal to live: make it let go"]]
+const WAY_IN := "Follow the split down. Something lives at the end of it"
+const BLOWS := {"lunge": "head", "bite": "head", "inhale": "maw"}     # which blow a move strikes with
 const R := 66.0                   # its body
 const REACH := R + 11.0           # ... and how near it your hull gets
 const CORE := 104.0               # the crystal's foot, at your height
@@ -133,6 +138,59 @@ func size_up(tier: int):
 	for i in range(CLUSTERS.size()):
 		pools.append(top * BAND)
 
+# what deep.gd asks of any beast that lives in one of its places
+
+## How many places on it your guns can lock on to, their names and what is left.
+func spots() -> int:
+	return CLUSTERS.size() + 1
+
+func armed(i: int, s: Dictionary):
+	if i < CLUSTERS.size():
+		targets.append(s)
+	else:
+		throat = s
+
+func spot_name(i: int) -> String:
+	return "OPEN MAW" if i >= CLUSTERS.size() else "BAND OF LIGHT"
+
+func spot_left(i: int) -> float:
+	return frac() if i >= CLUSTERS.size() or pools.is_empty() else clampf(float(pools[i]) / maxf(1.0, top * BAND), 0.0, 1.0)
+
+func spot_hit(i: int, amt: float):
+	if i < CLUSTERS.size():
+		wound(i, amt)
+	else:
+		shot(-1, amt * 2.2)          # a missile down its throat
+
+func dots() -> Array:
+	return range(pools.size()).map(func(i): return spot_left(i))
+
+## Still on the way to it: nothing to fight yet, and walls on both sides.
+func on_way() -> bool:
+	return stage == "tunnel"
+
+func tender(k: int) -> bool:
+	return k == -1 or cluster(k) >= 0
+
+func blocks(q: Vector2) -> bool:
+	return stage != "tunnel" and q.length() < CORE * 0.7
+
+func back_at() -> Vector2:
+	return Vector2(-344, 264)
+
+## Where rock came down behind you, or INF.
+func door() -> Vector2:
+	return Vector2(-430, 330) if stage != "tunnel" else Vector2.INF
+
+func gone_out(m: Vector2) -> bool:
+	return stage == "tunnel" and m.y > 1180.0
+
+func bright() -> float:
+	return 1.0 - 0.45 * fed if stage != "dead" else 1.35
+
+func eye() -> Vector2:
+	return Vector2.INF
+
 func frac() -> float:
 	return clampf(hp / maxf(top, 1.0), 0.0, 1.0)
 
@@ -212,6 +270,13 @@ func run(v: float, dt: float):
 const CROSS := [[0, Vector2(-1850, 150), 360.0], [0, Vector2(-1080, -60), 380.0], [1, Vector2(-1190, 660), 400.0]]
 
 func _tunnel(dt: float):
+	if me().distance_to(Vector2(-430, 330)) < 150.0:
+		size_up(d.tier)
+		begin()
+		d.hint("Its light swells between the plates: that is where it can be hurt", "bands")
+		if not g.smoke:
+			g.zoom_target = 0.8
+		return
 	var at := float(h.along(me())[0])
 	if move == "":
 		if cross < CROSS.size() and at > float(h.along(CROSS[cross][1])[0]) - float(CROSS[cross][2]):
@@ -1398,6 +1463,8 @@ func draw_flat(ci: CanvasItem):
 
 ## Which way a careful pilot would steer, and whether to shoot.
 func bot() -> Array:
+	if stage == "tunnel":
+		return _bot_way()
 	if stage != "fight":
 		return [Vector2.ZERO, false, false, Vector2.INF]
 	var m := me()
@@ -1488,3 +1555,12 @@ func bot() -> Array:
 	if h.rock(m) > -75.0:
 		go += h.off(m) * 2.0
 	return [go.limit_length(1.0), best_t != Vector2.INF and bd < 380.0, dash, best_t]
+
+## Along the way in, waiting out what crosses it.
+func _bot_way() -> Array:
+	var x: float = h.along(me())[0]
+	var to: Vector2 = h.way[mini(int(x / h.WAY) + 4, h.way.size() - 1)]
+	var go := (to - me()).normalized() * 0.85
+	if move == "cross" and me().distance_to(aim) > 110.0 and x < float(h.along(aim)[0]) and (g.S.velocity as Vector2).length() * 0.5 + 150.0 > me().distance_to(aim):
+		go = Vector2.ZERO
+	return [go, false, false, Vector2.INF]

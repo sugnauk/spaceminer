@@ -8,8 +8,13 @@ const DIR := "res://assets/deep/"
 const LAMPS := 24
 const EDGE := 26.0               # how near a hull's middle comes to the rock
 
+## Down here there is no sun: a thin cold light from above, and the lamps.
+var shine := {"room_lights": true, "sun_power": 1.0, "sun_col": Color(0.62, 0.74, 1.0), "rim_col": Color(0.35, 0.5, 1.0), "amb_col": Color(0.13, 0.17, 0.33), "fill_col": Color(0.40, 0.45, 0.64)}
+var night := Color(0.012, 0.016, 0.035)     # what is past the edge of its picture
+
 var d: Dictionary = {}
 var rect := Rect2()
+var view := Rect2()              # as far as the camera may see
 var holes: Array = []            # [[mouth, way in], ...], round the hall
 var hall := Vector2(800, 610)
 var way := PackedVector2Array()  # the middle of the way in, a point every WAY
@@ -19,8 +24,7 @@ var map := PackedByteArray()
 var mw := 0
 var mh := 0
 var at := Vector2.ZERO           # where in the world its middle is
-var cave: Node2D
-var lid: Node2D
+var made: Array = []             # the nodes its picture is drawn by
 var lamps: Array = []            # [Vector3, reach, Color, strength], asked for this frame
 var t := 0.0
 var dim := 1.0
@@ -29,6 +33,7 @@ func _init(name: String, o: Vector2):
 	at = o
 	d = JSON.parse_string(FileAccess.get_file_as_string(DIR + name + ".json"))
 	rect = Rect2(d.rect[0], d.rect[1], d.rect[2], d.rect[3])
+	view = rect
 	hall = Vector2(d.hall[0], d.hall[1])
 	for h in d.holes:
 		holes.append([Vector2(h[0], h[1]), Vector2(h[2], h[3]).normalized()])
@@ -52,31 +57,36 @@ func _way():
 		way.append(c.sample_baked(x))
 		x += WAY
 
-## The pictures, for the game's node to draw under (cave) and over (lid) what
-## goes down its tunnels.
-func nodes(name: String) -> Array:
+## The pictures, for the game's node to draw: low lies under what goes down its
+## tunnels, mid over that and under the ships, top over everything.
+func nodes(name: String) -> Dictionary:
+	made = [_picture(name, false), _picture(name, true)]
+	return {"low": [made[0]], "mid": [made[1]], "top": []}
+
+func _picture(name: String, lid: bool, o := {}) -> Node2D:
 	var tex: Texture2D = load(DIR + name + "_lit.webp")
-	var geo: Texture2D = load(DIR + name + "_geo.webp")
-	for k in range(2):
-		var n := Node2D.new()
-		n.show_behind_parent = true
-		n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		n.position = at
-		var m := ShaderMaterial.new()
-		m.shader = preload("res://shaders/hollow.gdshader")
-		m.set_shader_parameter("geo", geo)
-		m.set_shader_parameter("rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
-		m.set_shader_parameter("tall", float(d.tall))
-		m.set_shader_parameter("z0", float(d.z0))
-		m.set_shader_parameter("view_tan", tan(deg_to_rad(float(d.tilt))))
-		m.set_shader_parameter("lid", k == 1)
-		n.material = m
-		n.draw.connect(func(): n.draw_texture_rect(tex, rect, false))
-		if k == 0:
-			cave = n
-		else:
-			lid = n
-	return [cave, lid]
+	var n := _sheet(preload("res://shaders/hollow.gdshader"), func(q): q.draw_texture_rect(tex, rect, false))
+	var m: ShaderMaterial = n.material
+	m.set_shader_parameter("geo", load(DIR + name + "_geo.webp"))
+	m.set_shader_parameter("rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
+	m.set_shader_parameter("tall", float(d.tall))
+	m.set_shader_parameter("z0", float(d.z0))
+	m.set_shader_parameter("lid", lid)
+	for k in o:
+		m.set_shader_parameter(k, o[k])
+	return n
+
+func _sheet(shader: Shader, paint: Callable) -> Node2D:
+	var n := Node2D.new()
+	n.show_behind_parent = true
+	n.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	n.position = at
+	var m := ShaderMaterial.new()
+	m.shader = shader
+	m.set_shader_parameter("view_tan", tan(deg_to_rad(float(d.tilt))))
+	n.material = m
+	n.draw.connect(paint.bind(n))
+	return n
 
 ## Which way up the lamps come: called once a frame, after all have asked.
 func light():
@@ -91,12 +101,13 @@ func light():
 	while a.size() < LAMPS:
 		a.append(Vector4.ZERO)
 		c.append(Vector4.ZERO)
-	for node in [cave, lid]:
+	for node in made:
 		node.material.set_shader_parameter("lamp", a)
 		node.material.set_shader_parameter("lamp_col", c)
 		node.material.set_shader_parameter("lamps", n)
 		node.material.set_shader_parameter("t", t)
 		node.material.set_shader_parameter("dim", dim)
+		node.queue_redraw()
 	lamps.clear()
 
 func lamp(p: Vector3, reach: float, col: Color, k := 1.0):
