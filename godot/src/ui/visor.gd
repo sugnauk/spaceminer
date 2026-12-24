@@ -8,7 +8,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 
 ## Two thin arc gauges round the ship: shield (outer) and hull (inner) on the
 ## left, energy (outer) and heat (inner) on the right; the ship's abilities
-## (keys 1-3, abilities.gd) under the ship, speed and flight assist above.
+## (keys 1-4, abilities.gd) under the ship, speed and flight assist above.
 class Gauges extends Control:
 	const R := 82.0           # inner arc radius at the default zoom
 	const SPAN := 0.62        # half-angle of each arc (radians)

@@ -220,6 +220,7 @@ var freight                 # freight charters: containers towed behind your shi
 var sjobs                   # police patrols, convoy raids, satellite repair and theft (src/careers/side_jobs.gd)
 var ojobs                   # the Oruun's own work: bells, choir, hush, tune (src/careers/oruun_jobs.gd)
 var tjobs                   # the Thessil's: sow, rounds, herd, blight (src/careers/thessil_jobs.gd)
+var jjobs                   # the two joint projects with human ship makers (src/careers/joint_jobs.gd)
 var kith                    # the peaceful races: trust, their envoys and gifts (src/factions/kith.gd)
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
@@ -592,6 +593,7 @@ func _ready():
 	stores.register(ojobs)
 	tjobs = preload("res://src/careers/thessil_jobs.gd").new(self)
 	stores.register(tjobs)
+	jjobs = preload("res://src/careers/joint_jobs.gd").new(self)
 	kith = preload("res://src/factions/kith.gd").new(self)
 	stores.register(kith)
 	chop = preload("res://src/careers/chop.gd").new(self)
@@ -1738,7 +1740,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
+	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "ability_4", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
 		if controls.hit(event, a):
 			if not controls.chord_wait(event, a):
 				do_action(a)
@@ -1773,7 +1775,7 @@ func do_action(a: String):
 			saver.save_settings()
 		"overlay":
 			overlay = not overlay
-		"ability_1", "ability_2", "ability_3":
+		"ability_1", "ability_2", "ability_3", "ability_4":
 			abilities.use(int(a.right(1)) - 1)
 		"ult":
 			ults.use()

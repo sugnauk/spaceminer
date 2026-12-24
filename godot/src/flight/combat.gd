@@ -469,6 +469,8 @@ func disable(t: Dictionary, why := ""):
 	t.disabled = true
 	t.tid = -1
 	t.sh = 0.0
+	if t.get("kept", false):
+		return           # one you were looking after (joint_jobs.gd): nothing to strip
 	var take: bool = (int(t.get("bounty", -1)) >= 0 or t.has("outlaw_id")) and g.get("merc") != null and g.merc.cells() > 0
 	var what := "take them prisoner" if take else "strip it"
 	if not take and g.get("boarding") != null and g.boarding.boardable(t):
@@ -483,6 +485,8 @@ func enemies_present(wi: int, fac := "you") -> bool:
 
 ## Apply damage: shields first, then hull. Returns true if destroyed.
 func hit(wi: int, s: Dictionary, amt: float) -> bool:
+	if g.get("abilities") != null:
+		amt = g.abilities.covered(s, amt)      # the Chorus projector sings over it
 	s.calm = 0.0
 	var sh := float(s.sh)
 	if sh > 0.0:
