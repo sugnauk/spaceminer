@@ -81,6 +81,22 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.47, 0.80], "say": ""}],
 		"bait": "vx_gb_ray_rod", "bait_say": "The rod is calling the lightning down. Get clear of it",
 		"parts": {"left": "sr_vein", "right": "sr_vein", "tail": "sr_sting", "horns": "sr_scoop"}, "always": "sr_spark", "trophy": "vx_gb_ray_blade"},
+	"crab": {"name": "Volcano crab", "biomes": ["emberwood", "ashland"], "tier": 4, "cuts": [0.6, 0.25], "den": "lava", "zoom": 0.45, "pan": 400.0, "lair": [0.5, 0.27],
+		"names": ["Old Cinder", "The Sunday Mountain", "Mother Slag", "Grandfather Kiln", "The Hill That Left", "Two-Hand Tully", "The Slow Eruption"],
+		"desc": "%s, a Volcano crab, sleeps in the lava at %s on %s. All you see of it is a small volcano, which isn't on last year's map. Track it, wake it and kill it",
+		"slabs": [[0.19, 0.42], [0.335, 0.66], [0.27, 0.90], [0.655, 0.68], [0.795, 0.45], [0.86, 0.90]],
+		"rumour": "The survey maps of %s on %s keep coming out wrong. There is a small volcano in the lava there, and every year it's somewhere else. The mappers call it %s, and they've stopped going back to check",
+		"tip": "It has to open its back to erupt, and it can't shut it again for a while",
+		"signs": [
+			{"key": "tracks", "label": "Look at the glass in the ground", "at": [0.25, 0.60], "model": "tracks", "say": "Eight feet, and a claw it lets hang, all melted into the rock. You know how it stands before it strikes now: more warning"},
+			{"key": "moult", "label": "Look at the cast claw", "at": [0.80, 0.70], "model": "vx_gb_crab_moult", "k": 1.0, "a": 0.25, "say": "It grew out of this one last year. It split along the seam, and the new one will too: its big claw is half cracked already"},
+			{"key": "wreck", "label": "Look at the ore crawler", "at": [0.60, 0.80], "model": "vx_gb_crab_wreck", "k": 1.0, "a": -0.2, "say": "Nipped in half, then showered with lava from above. The hole in its roof points straight back at the lake. It'll stay open longer than it wants to after that"}],
+		"baits": [
+			{"key": "columns", "label": "By the basalt columns: something to put in its way", "at": [0.42, 0.62], "say": ""},
+			{"key": "open", "label": "Out in the open: room to run", "at": [0.56, 0.60], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.42, 0.84], "say": ""}],
+		"bait": "vx_gb_crab_chill", "bait_say": "The canister is freezing the ground, and it will feel that. Get clear of it, and watch the lava",
+		"parts": {"c0": "vc_crusher", "c1": "vc_cutter", "back": "vc_slab", "eyes": "vc_eye"}, "always": "vc_heart", "trophy": "vx_gb_crab_tip"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 

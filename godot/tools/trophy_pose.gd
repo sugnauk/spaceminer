@@ -12,6 +12,7 @@ const Worm := preload("res://src/planets/giants/worm_body.gd")
 const Hill := preload("res://src/planets/giants/hill_body.gd")
 const Kraken := preload("res://src/planets/giants/kraken_body.gd")
 const Ray := preload("res://src/planets/giants/ray_body.gd")
+const Crab := preload("res://src/planets/giants/crab_body.gd")
 const DOWN := -100000.0
 
 ## Stands in for the layer everything is drawn on.
@@ -36,7 +37,7 @@ class Notes:
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
-	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray"])):
+	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "crab"])):
 		var v := Notes.new()
 		call(kind, v)
 		var f := FileAccess.open(a[0].path_join(kind + ".json"), FileAccess.WRITE)
@@ -114,3 +115,17 @@ func ray(v):
 				var c: Vector3 = Ray.at(o, Ray.HORN * Vector3(1, s, 1)) + (o.w as Basis) * p * Ray.VOX
 				var my := -32.0 + 64.0 * u
 				v.note("vx_gb_ray_horn", c, Basis(b.x * Ray.VOX, b.y * Ray.VOX, b.z * Ray.VOX), Vector3(0, my, Ray.SCOOP_MID), [my - 1.8, my + 1.8])
+
+## Its back open and burning, legs planted wide, the crusher raised, the cutter low in front.
+func crab(v):
+	var yaw := deg_to_rad(74.0)
+	var o := {"at": Vector3(0, 0, Crab.STAND * Crab.VOX), "way": Crab.axes(yaw, 0.06), "feet": [], "ground": flat, "order": 0.0, "mouth": 0.3, "petal": [0.85, 0.95, 1.0, 1.0, 0.95], "core": 1.0,
+		"claw": [[Vector3(58, 128, 40), Vector3(-0.34, 0.34, 0.86), 0.35, 1.0], [Vector3(100, -98, 0), Vector3(0.42, 0.88, 0.0), 0.0, 0.7]], "eyes": [Vector2(0.1, 0.0), Vector2(-0.1, 0.1)]}
+	for i in range(Crab.LEGS):
+		var h := Crab.home(Vector2.ZERO, yaw, i, 1.04)
+		o.feet.append(Vector3(h.x, h.y, 0))
+	Crab.draw(v, o)
+	for p in v.parts:                                  # a toy's eyes are a little big for it
+		if str(p[0]).ends_with("_stalk"):
+			for a in [2, 3, 4]:
+				p[a] = p[a].map(func(q): return q * 1.6)

@@ -128,7 +128,7 @@ func test_hunt_card():
 	var kind := str(es[0].gm.hunt.kind)
 	var c: Control = HuntCard.build(g, es[0].gm, 300.0)
 	var tiles := func(x: Control) -> Array: return x.find_children("*", "PanelContainer", true, false).filter(func(q): return q.has_meta("hunt_tile")).map(func(q): return str(q.get_meta("hunt_tile")))
-	ok(tiles.call(c) == ["blank", "blank", "blank", "blank"], "blank at first")
+	ok(tiles.call(c).size() == Giants.KINDS.size() and tiles.call(c).all(func(x): return x == "blank"), "a tile for each kind of giant, blank at first")
 	c.free()
 	g.bhunts.learn(kind)
 	g.giants.st().kills["worm"] = 2

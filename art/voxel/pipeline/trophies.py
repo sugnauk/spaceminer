@@ -195,6 +195,21 @@ def ray(pose):
     return f.done()
 
 
+def crab(pose):
+    f = Figure(0.142, (92, 80, 56), (4, 22), 3.4)
+    f.pose(pose)
+    for a, b in (("cr_rim", "cr_rock2"), ("cr_rock4", "cr_rock3")):    # its seams are finer than a cell: fewer tones, or it is all specks
+        f.g[f.g == V.M[a]] = V.M[b]
+    X, Y, Z = f.grid()
+    r, top = f.land(27, 18, lambda x, y, n, q: 3.0 + 0.7 * n + 0.6 * (q > 0.6), ("cr_ash3", "cr_bone3", "cr_ash", "cr_rock2", "cr_rim"), 51)
+    g = np.isin(f.g, [V.M[q] for q in ("cr_ash", "cr_ash3", "cr_bone3")]) & (Z > top - 1.2)
+    n = noise3(f.g.shape[:2] + (1,), 24, 53) + 0.12 * noise3(f.g.shape[:2] + (1,), 5, 54)
+    pool = np.minimum(np.hypot((X - 1) / 1.7, Y - 14.5) + 1.6, np.hypot((X - 16) / 1.3, Y + 10)) + 5 * n         # lava, darker than the beast's own light
+    for wide, mat in ((7.6, "cr_rim"), (6.7, "cr_glow4"), (5.6, "cr_glow3")):
+        f.fill(g & (pool < wide) & (r < 0.95), mat, True)
+    return f.done()
+
+
 # ------------------------------------------------------------------ the stand
 
 
@@ -222,7 +237,7 @@ def stand(gold=False):
     return m
 
 
-FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray}
+FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "crab": crab}
 
 
 def make(n, poses):

@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_crab_belly",
+ "voxel": 1.5,
+ "w": 139,
+ "h": 176,
+ "pad": 1,
+ "depth": 51,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.86
+}
