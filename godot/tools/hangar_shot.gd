@@ -10,6 +10,7 @@ extends SceneTree
 ## "term" as where opens your bay's services terminal (hangar_ops.gd) on a
 ## damaged ship; "work" sends the repair crew, munitions and fuel cart out;
 ## "ore" opens it at another system's station with mined ore in the hold.
+## "guide" has ships coming in on every other bay, with the attendants waving.
 ## "deck" stands you mid-deck aboard; "far" stands you a few strides off your ship's ramp (its whole hull) and
 ## "near" at the foot of it (the hull cut open to its deck, hull_cut.gd).
 ## "--region clans" (any faction_style.gd STATIONS key) shows that station style.
@@ -103,6 +104,10 @@ func _process(_dt: float) -> bool:
 			node.ops.arrived()
 		else:
 			node.open_ops()
+	if where == "guide" and frame > 40:      # ships coming in at every bay, their attendants at work
+		for tr in node.traffic:
+			tr.state = "landing"
+			tr.k = 0.45
 	if frame == 41 and OS.get_cmdline_user_args().has("--nohud"):
 		node.hud.visible = false
 		for c in g.find_children("*", "CanvasLayer", true, false):

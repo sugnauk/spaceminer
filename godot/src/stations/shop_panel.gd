@@ -186,7 +186,7 @@ func refresh():
 	var f: int = room.fl
 	var fd: Dictionary = room.FLOORS[f]
 	if room.has_method("place_line"):       # a station's deck: the district you are in
-		floor_lbl.text = "%s · %s" % [room.place_line(), str(fd.sub)]
+		floor_lbl.text = "%s · %s" % [room.place_line(), str(fd.sub)] if room.get("day") == null else "%s · %s · %s" % [room.day.clock.clock(), room.place_line(), str(fd.sub)]
 		suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "%s  ·  weapons holstered" % str(room.place_line()).capitalize())
 	else:
 		floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), _fname(f), str(fd.sub)]

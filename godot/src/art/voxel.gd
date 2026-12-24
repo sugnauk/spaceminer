@@ -101,6 +101,7 @@ func _init(game = null):
 	material = ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
+	material.set_shader_parameter("coats", load(DIR + "coats.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
 	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
 	# row 2: energy colours, with their heat in alpha (energy());
@@ -121,9 +122,10 @@ func _init(game = null):
 
 ## Set tint slot i. For livery slots (48+), trim is the colour on a model's
 ## orange2 stripes; left out it is a darker shade of c, as it always was.
+## An alpha under 1 names the hull the paint is on (refit.gd coat()).
 func set_tint(i: int, c: Color, trim := Color(0, 0, 0, 0)):
 	tints_img.set_pixel(i, 0, c)
-	tints_img.set_pixel(i, 1, trim if trim.a > 0.0 else Color(c.r * 0.74, c.g * 0.74, c.b * 0.74, c.a))
+	tints_img.set_pixel(i, 1, trim if trim.a > 0.0 else Color(c.r * 0.74, c.g * 0.74, c.b * 0.74))
 	tints_tex.update(tints_img)
 
 func has_sprite(name: String) -> bool:

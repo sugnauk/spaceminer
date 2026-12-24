@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: a giant beast doing one thing, moment by moment, in its real
 ## place. Run under xvfb-run:
-##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60 or 0-300/2] [cols] [full] [tier 3-5] [px wide]
+##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60 or 0-300/2] [cols] [full] [tier 3-5] [px wide] [clean]
 ## what: signs, bait, camp, map (from far off), wake, breach, leap, spit, gulp
 ## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
 ## swallow, death, dead, snaps, breach_late, arch, plough, slam, slam_late,
@@ -16,14 +16,18 @@ extends SceneTree
 ## bay_snap_late, bay_frost, bay_spit, pant, again, death, dead. For the Storm ray put ray: in
 ## front: ray:signs, sign1, sign2, bait, camp, map, lurk, wake, pass, clap,
 ## clap_late, lash, bolts, skim, wall (into a spire), feed, overload, spent,
-## orbs, cage, cross, break, run, spin, nova, cut, death, dead. For the Volcano crab put crab: in front: crab:signs, sign1, sign2,
+## orbs, cage, cross, break, run, spin, nova, cut, death, dead. For the Stiltwalker put
+## stilt: in front: stilt:signs, sign1, sign2, bait, camp, map, sleep, wake,
+## spear, late, pin, flurry, march, sweep, scythe, drop, grab, held, caught,
+## cage, fell, stuck, spent, leg, crash, break, run, lunge, snap, roots, death,
+## dead. For the Volcano crab put crab: in front: crab:signs, sign1, sign2,
 ## bait, camp, map, sleep, wake, smash, late, hammer, snip, sweep, scuttle,
 ## jam (into a column), bombs, erupt, dive, tide, spray, rings, grab, held,
 ## leap, open, stuck, burst, spent, break, run, bay, spin, death, dead, and
 ## flood: before a move for the lava risen. Frames count from the start of the move; you can't be
 ## put down. full: a picture a frame (out_<frame>.png) at full size with the
 ## screen display instead of one sheet; out.jpg with a range of frames gives
-## numbered pictures ready for ffmpeg.
+## numbered pictures ready for ffmpeg. clean: no screen display, and a wider view.
 
 const G := preload("res://src/planets/giants/giants.gd")
 const Limbs := preload("res://src/art/limbs.gd")
@@ -35,6 +39,7 @@ var kind := "worm"
 var times: Array = [10, 40, 60, 80, 100, 120]
 var cols := 3
 var full := false
+var clean := false
 var tier := 4
 var px := 1280
 var strip: Array = []
@@ -55,6 +60,7 @@ func _initialize():
 	if a.size() > 4: full = a[4] == "full"
 	if a.size() > 5: tier = int(a[5])
 	if a.size() > 6: px = int(a[6])
+	clean = a.size() > 7 and a[7] == "clean"
 	root.size = Vector2i(px, px * 5 / 8)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -86,7 +92,7 @@ func board():
 	m.seed = 7
 	if what in ["dead"]:
 		m.hunt.done = true
-		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"], "crab": ["back", "c0"]}[kind]
+		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"], "stilt": ["face", "l1", "l4", "l2"], "crab": ["back", "c0"]}[kind]
 	g.ground.st().active = m
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})
@@ -451,6 +457,106 @@ func _setup_crab(h):
 			w._to(what)
 	room.player.p = spot
 
+func _setup_stilt(h):
+	h.terms.read = ["holes", "wreck", "rub"] if not what.begins_with("sign") else []
+	var c: Vector2 = h.field.get_center()
+	match what:
+		"map":
+			room.zoom = 0.42
+			spot = c
+			return
+		"signs", "sign1", "sign2":
+			spot = h.signs[{"signs": 0, "sign1": 1, "sign2": 2}[what]].p + Vector2(20, 90)
+			return
+		"bait":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(20, 54)
+			return
+		"camp":
+			spot = h.camp + Vector2(40, 30)
+			return
+		"sleep":
+			spot = w.p + Vector2(-40, 190)
+			return
+		"dead":
+			spot = w.loot_at().p
+			return
+		"wake":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(-60, 150)
+			h._baited(h.baits[0])
+			return
+	h.phase = "fight"
+	h.cam_k = 1.0
+	w.bitten = true
+	w.crown = 0.0
+	w.form = 0.0
+	w.form_to = 0.0
+	w.shut = false
+	spot = c + Vector2(90, 110)
+	w.p = spot + Vector2(-110, -150)
+	w.yaw = 0.9
+	for k in w.q:
+		w.q[k] = [w.REST[k], 0.0]
+	for i in range(8):
+		w.feet[i].at = w._on_ground(w._home(i))
+		w.feet[i].b = w.feet[i].at
+	room.player.p = spot
+	match what:
+		"stuck":
+			w.brain.told["near"] = true
+			w._to("spear")
+			w.brain.ending = "stuck"
+			w.brain.seq = []
+			w.brain.si = 0
+		"spent", "drained":
+			w._open_up(what)
+		"leg":
+			w._open_up("spent")
+		"crash":
+			w.legs[1] = 0.0
+			w.legs[4] = 0.0
+			w._settle()
+			w._snap_leg(2)
+		"held":
+			w._settle()
+			w.grab_at = spot
+			w._seize()
+		"caught", "grab":
+			if what == "caught":
+				spot = h.slabs[1].p + Vector2(4, 34)
+				w.p = spot + Vector2(150, -150)
+				room.player.p = spot
+			w._to("grab")
+		"fell":
+			w.changed = true
+			spot = h.slabs[1].p + Vector2(170, 90)
+			w.p = h.slabs[1].p + Vector2(60, -210)
+			room.player.p = spot
+			w._to("fell")
+		"break":
+			w.hp = w.top * 0.6
+			w._to("break")
+		"run":
+			w.changed = true
+			w.hp = w.top * 0.25
+			w._run()
+		"lunge", "snap", "roots", "death", "reap":
+			w.changed = true
+			w.hp = w.top * 0.2
+			h.phase = "last"
+			w.p = h.lair
+			spot = h.lair + Vector2(190, 150)
+			room.player.p = spot
+			w.q.z[0] = 46.0
+			w._to("scythe" if what == "reap" else what)
+			if what == "death":
+				w._die()
+		_:
+			w.changed = what in ["scythe", "flurry", "cage"]
+			w._to(what)
+	room.player.p = spot
+
 func _setup_kraken(h):
 	h.terms.read = ["rig", "carcass", "dome"] if not what.begins_with("sign") else []
 	var c: Vector2 = h.field.get_center()
@@ -565,8 +671,10 @@ func _process(dt: float) -> bool:
 		OS.kill(OS.get_process_id())       # it never got going: see the log
 		return true
 	game.controls.device = "pad"
-	if not (kind == "worm" and not w.swallow.is_empty() or kind == "crab" and w.holds()):
+	if not (kind == "worm" and not w.swallow.is_empty() or kind in ["stilt", "crab"] and w.holds()):
 		room.player.p = spot
+	if kind == "stilt" and what == "leg" and f == 40:
+		w._snap_leg(0)
 	room.aim = (w.look_at() - spot).normalized() if w.look_at() != spot else Vector2.UP
 	room.player.face = room.aim.angle()
 	if kind == "hill" and what == "gulp" and f == 160:
@@ -593,6 +701,14 @@ func _process(dt: float) -> bool:
 	elif what == "death" and f == 130:
 		w._die()
 	var now := Time.get_ticks_usec()
+	if clean:
+		if f == 1:
+			room.giant.info = (room.giant.info as Dictionary).duplicate()
+			room.giant.info.zoom = float(room.giant.info.zoom) * 0.84
+		for n in [game, room]:
+			for c in n.get_children():
+				if (c is CanvasLayer and n == game and not c in [game.scenes, game.exchange, game.bg.get_parent()]) or (n == room and (c is Control or c is CanvasLayer) and c != room.get("bg")):
+					c.visible = false
 	if times.has(f - 1):
 		print("picture %d: %.0f ms, %d loose parts (of %d), %d draws" % [f - 1, (now - cost) / 1000.0, Limbs.n, Limbs.ROWS, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var im := root.get_texture().get_image()

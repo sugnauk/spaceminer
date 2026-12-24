@@ -12,11 +12,11 @@ which is why a tall one comes in parts.
 
 | Model | What |
 |---|---|
-| vx_ag_forge_base, _stack, _frame | furnace city: two blast stacks pouring metal either side of a banner in a red-hot frame |
+| vx_ag_forge_base, _frame | furnace city: a banner in a heavy iron frame with a dull glow along its foot |
 | vx_ag_frost_base, _back, _rim | dome city: a banner frozen into a slab of ice |
 | vx_ag_pavise_tower, _beam | walled city: two beacon towers with a war banner slung between |
 | vx_ag_crane_base, _leg, _beam, _trolley, _board | harbour city: a gantry crane with a hoarding on its hook |
-| vx_ag_amber_base, _back, _rim | stilt city: a banner in a drop of resin |
+| vx_ag_screen_foot | stilt city: one very big screen on two stilts |
 | vx_ag_globe_base, _back, _front | pressure city: a hologram in a globe |
 | vx_ag_mast_base, _pole, _screen, _screen_v2 | the other river cities: two great screens on a mast |
 | vx_ag_prism_back, _front, _side | crystal city: the giant crystals a hologram hangs among, and the emitter at their feet |
@@ -50,94 +50,21 @@ def islet(m, z0, top, mats, seed, amp):
     m.g[(X / (m.sx * 0.5)) ** 2 + (Y / (m.sy * 0.5)) ** 2 > 0.80 + 0.2 * wob] = 0
 
 
-def pour(m, x0, y0, z0, x1, y1, z1, seed):
-    """Metal running down a wall, white-hot in the middle, in streaks."""
-    rnd = random.Random(seed)
-    n = int(x1 - x0)
-    for i in range(n):
-        side = min(i, n - 1 - i) / max(1.0, (n - 1) / 2.0)
-        z = z1
-        while z > z0:
-            h = rnd.randint(5, 16)
-            k = side + rnd.uniform(-0.35, 0.35)
-            m.box(x0 + i, y0, max(z0, z - h), x0 + i + 1, y1, z, "fire_white" if k > 0.75 else ("fire_yellow" if k > 0.25 else "fire_orange"))
-            z -= h
-
-
 def forge_base():
-    """The plinth in the lava: basalt piers, a hot gutter along its front."""
-    m = V.Model(200, 52, 24)
-    rough(m, 0, 5, ("ter_basalt", "ter_scorch"), 3, 5)
-    m.box(-94, -18, 0, 94, 20, 11, "ter_basalt")
-    m.box(-95, -19, 11, 95, 21, 14, "opt_iron")
-    m.box(-93, -17, 13, 93, 19, 14, "opt_iron2")
-    for x in range(-88, 92, 16):                              # piers with a lit grate between each two
-        m.box(x - 3, -23, 0, x + 3, -17, 13, "opt_iron")
-        m.box(x - 3, -23, 13, x + 3, -17, 15, "copper")
-        if x < 80:
-            m.box(x + 4, -19, 3, x + 12, -17, 9, "fire_deep")
-            for k in range(4):
-                m.box(x + 4 + k * 2 + 0.5, -20, 2, x + 5 + k * 2 + 0.5, -18, 10, "opt_iron2")
-    for x0, x1 in ((-60, -12), (12, 60)):                     # the gutters from the stacks to the spout in the middle
-        m.box(x0, -15, 13, x1, -9, 16, "opt_iron")
-        m.box(x0, -14, 15, x1, -10, 16, "fire_yellow")
-    m.box(-13, -24, 8, 13, -8, 17, "opt_iron")
-    m.box(-10, -23, 16, 10, -9, 17, "fire_yellow")
-    pour(m, -7, -25, 0, 7, -23, 16, 2)                        # and over the edge
-    m.box(-10, -26, 0, -7, -22, 18, "opt_yellow2")
-    m.box(7, -26, 0, 10, -22, 18, "opt_yellow2")
-    return m
-
-
-def forge_stack():
-    """A blast stack: banded iron, stoves at its foot, metal poured down the front."""
-    m = V.Model(54, 54, 176)
-    m.cylinder((0, 0, 0), 24, 14, "z", "ter_basalt")
-    m.cylinder((0, 0, 14), 21, 52, "z", "opt_iron", r2=18)
-    m.cylinder((0, 0, 66), 18, 60, "z", "ter_basalt", r2=14)
-    m.cylinder((0, 0, 126), 14, 30, "z", "opt_iron", r2=13)
-    m.cylinder((0, 0, 156), 13, 10, "z", "opt_iron2", r2=19)
-    m.cylinder((0, 0, 166), 19, 4, "z", "copper")
-    m.cylinder((0, 0, 168), 15, 4, "z", 0)
-    m.cylinder((0, 0, 165), 15, 3, "z", "liq_lava")
-    X, Y, Z = np.broadcast_arrays(*m._grid())
-    R = np.hypot(X, Y)
-    on = m.g > 0
-    ang = np.arctan2(X, -Y)
-    for z in (14, 38, 64, 84, 104, 124, 144):                 # bands, with rivets
-        r = float(R[on & (np.abs(Z - z - 1) < 1)].max())
-        m.cylinder((0, 0, z), r + 1.5, 3, "z", "copper")
-        m.fill((np.abs(Z - z - 1.5) < 0.6) & (R > r + 0.6) & (R < r + 2) & (np.abs(ang * 8 / math.pi % 1 - 0.5) < 0.12), "opt_iron2")
-    for z in (46, 74, 94, 114, 134):                          # slits, the fire behind them
-        hot = on & (R > 9) & (np.abs(ang) > 0.5) & (np.abs(ang) < 1.35) & (Z > z) & (Z < z + 7) & (np.abs(ang * 14 / math.pi % 1 - 0.5) < 0.24)
-        m.fill(hot & (m.g > 0), "fire_orange")
-        m.fill(hot & (Z < z + 3), "fire_yellow")
-    rnd = random.Random(4)
-    for _ in range(60):                                       # plates and soot
-        a, z = rnd.uniform(-1.6, 1.6), rnd.uniform(16, 150)
-        m.fill((np.abs(ang - a) < 0.16) & (np.abs(Z - z) < rnd.uniform(2, 5)) & np.isin(m.g, (V.M["opt_iron"], V.M["ter_basalt"])), rnd.choice(("opt_iron2", "ter_scorch", "rust2")))
-    # the tap high on the front, its fall and the runner that catches it
-    m.box(-7, -24, 98, 7, -10, 101, "opt_iron")
-    m.box(-7, -24, 101, -5, -10, 106, "opt_yellow2")
-    m.box(5, -24, 101, 7, -10, 106, "opt_yellow2")
-    m.box(-5, -24, 100, 5, -8, 103, "fire_yellow")
-    pour(m, -5, -25, 12, 5, -22, 103, 8)
-    m.box(-9, -27, 10, 9, -18, 15, "opt_iron")
-    m.box(-7, -26, 14, 7, -19, 16, "fire_yellow")
-    for sx in (-1, 1):                                        # the ladder and a down pipe
-        line3(m, (sx * 19, -14, 14), (sx * 15, -11, 150), "pipe", r=1.6)
-    for z in range(20, 150, 5):
-        r = 21 - (z - 14) * 0.052
-        m.box(-r - 2, 2, z, -r + 1, 7, z + 1, "opt_yellow")
-    m.cylinder((0, 0, 118), 21, 2, "z", "opt_iron2")          # the gallery
-    m.fill((np.abs(R - 20.4) < 0.8) & (Z > 120) & (Z < 126) & (np.abs(ang * 12 / math.pi % 1 - 0.5) < 0.16), "opt_yellow2")
-    m.fill((np.abs(R - 20.4) < 0.8) & (Z > 125) & (Z < 127), "opt_yellow")
-    m.box(-7, -24, 118, 7, -14, 128, 0)
+    """The plinth in the lava: basalt piers under an iron deck."""
+    m = V.Model(116, 44, 18)
+    rough(m, 0, 4, ("ter_basalt", "ter_scorch"), 3, 5)
+    m.box(-52, -14, 0, 52, 16, 11, "ter_basalt")
+    m.box(-53, -15, 11, 53, 17, 14, "opt_iron")
+    m.box(-51, -13, 13, 51, 15, 14, "opt_iron2")
+    for x in range(-48, 50, 16):
+        m.box(x - 3, -18, 0, x + 3, -13, 13, "opt_iron")
+        m.box(x - 3, -18, 13, x + 3, -13, 15, "copper")
     return m
 
 
 def forge_frame():
-    """What the banner hangs in (87 x 140 voxels of it): iron with a red-hot
+    """What the banner hangs in (87 x 140 voxels of it): iron with a dull
     inner rim, a crown of teeth and lamps."""
     m = V.Model(98, 16, 160)
     m.box(-47, 0, 0, 47, 6, 150, "opt_iron2")
@@ -146,9 +73,9 @@ def forge_frame():
     m.box(-47, -4, 0, 47, 6, 4, "opt_iron")
     m.box(-47, -4, 147, 47, 6, 153, "opt_iron")
     for x in (-44.5, 43.5):
-        m.box(x - 0.5, -2, 3, x + 1.5, 0, 148, "fire_yellow")
-    m.box(-44, -3, 146, 44, 0, 147.5, "fire_yellow")
-    m.box(-44, -5, 4, 44, 0, 5, "fire_orange")
+        m.box(x - 0.5, -2, 3, x + 1.5, 0, 148, "copper")
+    m.box(-44, -3, 146, 44, 0, 147.5, "copper")
+    m.box(-44, -5, 4, 44, 0, 5, "fire_deep")
     for x in range(-42, 44, 12):
         m.box(x, -5, 149, x + 4, 5, 157, "copper")
         m.box(x + 1, -6, 151, x + 3, -4, 154, "molten")
@@ -437,72 +364,17 @@ def crane_board():
     return m
 
 
-# ------------------------------------------------------------- stilt city
+# ---------------------------------------------------------- stilt city
 
 
-def _squircle(m, a, b, z0, k):
+def screen_foot():
+    """One of the two stilts under the great screen: all there is to it."""
+    m = V.Model(30, 24, 40)
     X, Y, Z = np.broadcast_arrays(*m._grid())
-    return np.abs(X / a) ** k + np.abs((Z - z0) / b) ** k
-
-
-def _resin(m, on, seed):
-    n = F.noise3(m.g.shape, 8, seed)
-    m.fill(on, "vn_resin")
-    m.fill(on & (n > 0.57), "vn_resin3")
-    m.fill(on & (n < 0.36), "vn_resin2")
-    m.fill(on & (np.abs(n - 0.56) < 0.010), "vn_yolk")
-
-
-def amber_base():
-    """Stilts and roots in the mire, dripping."""
-    m = V.Model(180, 54, 34)
-    rnd = random.Random(12)
-    for k in range(17):
-        a = -math.pi + math.tau * k / 17
-        x, y = math.cos(a), math.sin(a)
-        p0, p1, p2 = (x * 84, y * 23, 0), (x * 58, y * 15, 13 + rnd.uniform(0, 5)), (x * 34, y * 6, 26)
-        line3(m, p0, p1, "vn_resin2", r=3.6)
-        line3(m, p1, p2, "vn_resin", r=4.4)
-        if k % 3 == 0:
-            m.ellipsoid((x * 64, y * 17 - 2, 13), (6, 5, 7), "vn_yolk")
-            m.ellipsoid((x * 64, y * 17, 11), (7.5, 5.5, 6), "vn_resin2", only_empty=True)
-    m.ellipsoid((0, 0, 28), (52, 17, 10), "vn_resin")
-    m.fill((F.noise3(m.g.shape, 7, 4) > 0.6) & (m.g == V.M["vn_resin"]), "vn_resin3")
-    return m
-
-
-def amber_back():
-    m = V.Model(110, 26, 144)
-    X, Y, Z = np.broadcast_arrays(*m._grid())
-    s = _squircle(m, 53, 71, 71, 5)
-    _resin(m, (s < 1 - np.clip(Y, 0, 12) ** 2 * 0.004) & (Y > -4) & (Y < 11), 21)
-    return m
-
-
-def amber_rim():
-    """The lip of the drop, over the banner's edge."""
-    m = V.Model(110, 22, 144)
-    X, Y, Z = np.broadcast_arrays(*m._grid())
-    n = F.noise3((m.sx, 2, m.sz), 10, 4)[:, :1, :]
-    s = _squircle(m, 53, 71, 71, 5)
-    hole = np.abs(X / (43 - n * 4)) ** 8 + np.abs((Z - 71) / (62 - n * 3)) ** 8
-    round_ = np.clip((1.0 - s) * 14, 0, 6) * np.where(Z > 100, 0.4, 1.0)
-    on = (s < 1) & (hole > 1) & (Y > -4 - round_) & (Y < 4)
-    _resin(m, on, 22)
-    m.fill(on & (hole < 1.35) & (Y < -4), "vn_resin3")
-    rnd = random.Random(9)
-    for x in range(-32, 36, 9):                               # drips
-        h = rnd.uniform(1, 4) if abs(x) < 30 else rnd.uniform(10, 22)
-        z = 132
-        for k in range(int(h)):
-            r = 1.4 - k / h * 0.7
-            m.box(x - r, -7, z - k, x + r, -7 + r * 2, z - k + 1, "vn_resin3" if k % 5 else "vn_yolk")
-        m.ellipsoid((x, -6, z - h), (2, 2, 2.6), "vn_yolk")
-    for k in range(9):                                        # blisters with light in them
-        a = math.tau * k / 9 + 0.2
-        x, z = math.cos(a) * 47, 71 + math.sin(a) * 65
-        m.ellipsoid((x, -6, z), (4.5, 4, 5), "vn_yolk")
-        m.ellipsoid((x, -4, z), (6, 4, 6.5), "vn_resin2", only_empty=True)
+    m.fill((X / 13) ** 2 + (Y / 10) ** 2 < 1.0 - np.clip(Z - 2, 0, 4) * 0.1, "gunmetal2", )
+    m.fill((np.abs(X) < 13) & (Z > 6), 0)
+    m.box(-4, -3, 0, 4, 4, 38, "gunmetal")
+    m.box(-5, -4, 5, 5, 5, 7, "steel2")
     return m
 
 
@@ -562,59 +434,46 @@ def globe_base():
 
 
 def mast_base():
-    m = V.Model(150, 54, 26)
-    for x, r in ((-52, 14), (52, 14), (0, 22)):               # moored drums
-        m.cylinder((x, 0, 0), r, 9, "z", "umbra_black")
-        m.cylinder((x, 0, 6), r + 1, 2, "z", "neon_cyan" if x else "neon_pink")
-    m.box(-70, -12, 9, 70, 12, 14, "gunmetal2")
-    m.box(-71, -13, 13, 71, 13, 15, "steel2")
-    for x in range(-64, 66, 16):
-        m.box(x, -14, 9, x + 8, -12, 12, "cyan_dim")
-    m.box(-16, -14, 14, 16, 14, 24, "gunmetal")
-    m.box(-12, -15, 16, 12, -13, 21, "neon_pink")
+    """A low stone pier for the two masts, one line of light round it."""
+    m = V.Model(156, 46, 16)
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    def pier(g, h):
+        return (np.clip(np.abs(X) - 55, 0, None) ** 2 + Y ** 2 < (19 - g) ** 2) & (Z < h)
+    m.fill(pier(0, 9), "steel2")
+    m.fill(pier(-1, 5) & (Z > 3), "cyan_dim", )
+    m.fill(pier(2, 10) & (Z >= 9), "gunmetal2")
+    for x in (-67, 67):                                       # the feet of the masts
+        m.box(x - 5, -4, 9, x + 5, 6, 13, "steel")
     return m
 
 
 def mast_pole():
-    m = V.Model(54, 30, 186)
-    for x in (-19, 19):
-        m.box(x - 4, -2, 0, x + 4, 8, 174, "gunmetal2")
-        m.box(x - 1, -3, 0, x + 1, -1, 172, "umbra_seam")
-    for z in range(4, 172, 16):
-        line3(m, (-19, 4, z), (19, 4, z + 16), "steel2", r=1.4)
-        line3(m, (19, 4, z), (-19, 4, z + 16), "steel2", r=1.4)
-    m.box(-25, -4, 170, 25, 10, 176, "steel2")
-    m.box(-1, 2, 176, 1, 4, 183, "steel")
-    m.box(-2, 1, 182, 2, 5, 184, "lamp_red")
+    """One of the pair: a slim mast, its lamp on top."""
+    m = V.Model(16, 14, 200)
+    m.box(-2.5, -1, 0, 2.5, 4, 186, "steel2")
+    m.box(-1, -2, 0, 1, -1, 184, "steel")
+    m.box(-3.5, -2, 186, 3.5, 5, 188, "steel")
+    m.box(-1, 1, 188, 1, 3, 195, "steel")
+    m.box(-1, 1, 195, 1, 3, 197, "lamp_red")
     return m
 
 
-def mast_screen(a="neon_cyan", b="neon_pink"):
-    """A screen (126 x 79 voxels of banner) in two colours of tube."""
-    m = V.Model(138, 14, 90)
-    m.box(-66, 0, 0, 66, 6, 86, "umbra_black")
-    m.box(-67, -3, 0, 67, 6, 3, "gunmetal")
-    m.box(-67, -3, 83, 67, 6, 86, "gunmetal")
+def mast_rail():
+    """What a banner hangs between: a thin rail with a clamp at each mast."""
+    m = V.Model(142, 10, 8)
+    m.box(-67, 0, 2, 67, 2, 4, "steel2")
     for s in (-1, 1):
-        m.box(min(s * 67, s * 64), -3, 0, max(s * 67, s * 64), 6, 86, "gunmetal")
-    m.box(-67, -5, 86, 20, -3, 88, a)
-    m.box(-69, -5, 30, -67, -3, 88, a)
-    m.box(-20, -5, 1, 67, -3, 3, b)
-    m.box(67, -5, 1, 69, -3, 58, b)
-    for x in range(-60, 62, 20):
-        m.box(x, 0, 86, x + 6, 5, 88, "steel2")
+        m.box(s * 67 - 3.5, -3, 0, s * 67 + 3.5, 3, 6, "steel")
+    for x in (-44, 44):
+        m.box(x - 1.5, -2, 1, x + 1.5, 2, 5, "steel")
     return m
 
 
-def mast_screen_v2():
-    return mast_screen("neon_violet", "neon_amber")
-
-
-OWN = {"vx_ag_frost": "kraken", "vx_ag_amber": "nest"}        # whose colours a design borrows (voxlib.py BOOKS)
+OWN = {"vx_ag_frost": "kraken"}        # whose colours a design borrows (voxlib.py BOOKS)
 MODELS = {"vx_ag_" + f.__name__: f for f in (
-    forge_base, forge_stack, forge_frame, prism_back, prism_side, prism_front, frost_base, frost_back, frost_rim, pavise_tower, pavise_beam,
-    crane_base, crane_leg, crane_beam, crane_trolley, crane_board, amber_base, amber_back, amber_rim, globe_base, globe_back, globe_front,
-    mast_base, mast_pole, mast_screen, mast_screen_v2)}
+    forge_base, forge_frame, prism_back, prism_side, prism_front, frost_base, frost_back, frost_rim, pavise_tower, pavise_beam,
+    crane_base, crane_leg, crane_beam, crane_trolley, crane_board, screen_foot, globe_base, globe_back, globe_front,
+    mast_base, mast_pole, mast_rail)}
 
 
 def main():

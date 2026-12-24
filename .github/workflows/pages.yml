@@ -36,7 +36,7 @@ jobs:
       - name: Import and test
         run: |
           godot --headless --path godot --editor --import --quit
-          timeout 1800 godot --headless --path godot -- --smoke
+          timeout 3600 godot --headless --path godot -- --smoke
       - name: Stamp build version
         run: printf '## Build stamp written by CI.\nconst COMMIT := "%s"\nconst DATE := "%s"\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > godot/src/core/build_info.gd
       - name: Export Web

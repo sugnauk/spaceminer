@@ -173,7 +173,11 @@ func floor_name(_f: int) -> String:
 	return str(AREAS[maxi(0, area_here())].long).to_upper() if player != null else "ARRIVALS HALL"
 
 func make_crowd(seed_: int):
-	return TubeCrowd.new(self, seed_)
+	return with_day(TubeCrowd.new(self, seed_))
+
+## The arrivals hall, then the yard of the Exchange.
+func dock_sites() -> Array:
+	return [area_rect(0).get_center(), area_rect(1).get_center(), area_rect(0).get_center() + Vector2(0, 200)]
 
 ## The area a point (in tiles) is in, or -1.
 func area_of(q: Vector2) -> int:
@@ -233,6 +237,7 @@ func furnish(f: int):
 	_fill()
 	for i in range(4):
 		express.append(loop * (i + 0.35) / 4.0)
+	start_day()
 	doorways.clear()
 
 ## A point along the line, off to its right, and which way it runs there.

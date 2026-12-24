@@ -2373,10 +2373,7 @@ func draw_fx():
 
 ## A hull's paint in a tint slot; factory finish is the makers' orange trim.
 func coat(slot: int, hi: int):
-	var c := Refit.paint_color(g.S, hi)
-	if c.a > 0.0:
-		vox.set_tint(slot, c, Refit.paint_accent(g.S, hi))
-	else:
+	if not Refit.paint_into(vox, slot, g.S, hi):
 		vox.set_tint(slot, Color("#e0631c"), Color("#b84a16"))
 
 ## v0.181 after a repaint: the booth's ship and the flown ship's bay.
