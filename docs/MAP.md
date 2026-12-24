@@ -199,7 +199,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 - bus
 - stores
-- save (migration, packed belts)
+- save (writing in steps, backups, migration, packed belts)
+- belt_pack (one belt as save columns, a slice at a time)
+- page_saver (browser: saves when the page is hidden or closed)
 - db
 - loader
 - scenes

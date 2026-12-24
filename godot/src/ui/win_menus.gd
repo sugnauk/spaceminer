@@ -266,11 +266,17 @@ func confirm_fresh():
 	v.add_child(ui.lbl("START FRESH?", 16, ui.C_ACC))
 	v.add_child(ui.wrap_lbl("Start a brand new game from the beginning. Your current save is backed up first as a separate file (beltbreaker.fresh-<date>.save, the newest %d are kept), so nothing is erased. Settings and key bindings are kept." % g.saver.FRESH_KEEP, 8, ui.C_TEXT, 400))
 	v.add_child(ui.spacer(4))
+	var oops: Label = ui.wrap_lbl("Your save couldn't be backed up, so nothing was reset. Check that the disk isn't full, then try again.", 8, ui.C_BAD, 400)
+	oops.visible = false
+	v.add_child(oops)
 	var go := ui.btn("Back up and start fresh", func(): pass, false, "", 8)
 	go.pressed.connect(func():
 		go.disabled = true
 		go.text = "Starting…"
-		g.saver.start_fresh())
+		if not g.saver.start_fresh():
+			oops.visible = true
+			go.disabled = false
+			go.text = "Back up and start fresh")
 	v.add_child(go)
 	v.add_child(ui.btn("Cancel", func(): ui.modal.hide()))
 	ui.modal.show()

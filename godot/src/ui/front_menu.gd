@@ -12,6 +12,7 @@ const Page = preload("res://src/ui/page_kit.gd")
 var g
 var ui
 var mode := ""          # "", "title" or "pause"
+var quit_unsaved := false   # Save and quit failed once: the next press leaves anyway
 var back := ""          # menu to return to when a window opened from here closes
 var on_start: Callable  # called once when the title screen is dismissed
 var hidden_hud: Array = []
@@ -59,6 +60,12 @@ func show_pause():
 	mode = "pause"
 	ui.menu = true
 	_build()
+
+## Save now, and what to say about it.
+func save_text() -> String:
+	if g.save_now():
+		return "Game saved"
+	return g.save_block() if g.save_block() != "" else "The game couldn't be saved. Your last save is still there: check that the disk isn't full"
 
 func resume():
 	mode = ""
@@ -205,12 +212,15 @@ func _build_pause():
 	holder.add_child(_menu_btn("ACHIEVEMENTS", "trophy", "", func(): open_window("achievements")))
 	holder.add_child(_menu_btn("START FRESH", "race", "", func(): ui.confirm_fresh()))
 	holder.add_child(_menu_btn("SAVE GAME", "save", "", func():
-		g.save_now()
-		g.notify("Game saved", ui.C_GOOD)
+		g.notify(save_text(), ui.C_BAD if g.saver.failed else Color("#ffb347") if g.save_block() != "" else ui.C_GOOD)
 		resume()))
 	if OS.get_name() != "Web":
 		holder.add_child(_menu_btn("SAVE AND QUIT", "power", "", func():
 			g.save_now()
+			if g.saver.failed and not quit_unsaved:
+				quit_unsaved = true
+				g.notify("The game couldn't be saved, so it is still running. Free some disk space, or press Save and quit again to leave without saving", ui.C_BAD)
+				return
 			get_tree().quit()))
 	var side := VBoxContainer.new()
 	side.add_theme_constant_override("separation", 4)
