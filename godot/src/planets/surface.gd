@@ -28,6 +28,7 @@ const WildDepth := preload("res://src/planets/wild_depth.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
+const AdGiants := preload("res://src/art/ad_giants.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
@@ -527,6 +528,7 @@ func _ride(to: String):
 const RIDE_SPEED := 1000.0        # world units a second
 const TRAIN_Y := 10.4 * 24.0      # the line
 var train_ads: Array = []         # what the cars wear: [middle car, front and back] by turns (city_adverts.gd)
+var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
 var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
 var trains := {}                  # district -> the middle car of the train at its platform
@@ -2260,6 +2262,9 @@ func draw_room(v):
 			if near is Dictionary and near.has("k") and near.k.p == p:
 				fl = 0.22
 			v.put(pr[0] if still else Lively.pose(v, pr[0], p, t), p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p) + (float(pr[7]) if pr.size() > 7 else 0.0), pr[6] if pr.size() > 6 else p.y)
+	for a in giants:
+		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
+			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
 	for o in ore_nodes:
 		if visible_at(o.p, 50.0):
 			var hl := 0.25 if near is Dictionary and near.get("ref") == o else 0.0
