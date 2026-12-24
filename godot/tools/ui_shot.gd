@@ -6,7 +6,8 @@ extends SceneTree
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
 ## (the loot panel), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
-## "codex:<entry>[:found]" is one Codex entry, "hangar_full" the Hangar with six ships.
+## "codex:<entry>[:found]" is one Codex entry, "hangar_full" the Hangar with six ships,
+## "busy:<page>" any page of a company with something of everything.
 ## "died_ship" the card after losing your ship, "site died_site" the one after dying on foot.
 ## "title", "pause" and "loading" are the front menus and loading screen.
 ## "site_fine" is a boarded site with a find of each tier on the floor,
@@ -37,6 +38,31 @@ func _initialize():
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
+
+var _is_busy := false
+
+func _busy():
+	if _is_busy:
+		return
+	_is_busy = true
+	var g = game
+	var wi := int(g.S.current)
+	g.S.credits = 9.0e6
+	for i in range(g.db.res_count):
+		g.S.discovered[str(i)] = true
+		g.S.stock[i] = 400
+	for k in g.db.data.STRUCTURES:
+		g.industry.build(str(k.key), wi)
+	for k in range(g.db.data.UNITS.size()):
+		g.buy_unit(k)
+	g.companions.st().bots.append({"id": 1, "kind": "tink", "name": "Pip", "chips": 0}) if g.companions.st().has("bots") else null
+	g.outposts.claims()[str(wi)] = {"cells": [], "silo": {}, "made": 0, "acc": {}, "raid": {}, "seed": 4001, "refine_t": 0.0, "raid_t": 999.0}
+	g.outposts._add_cell(g.outposts.claims()[str(wi)], "terminal", g.outposts.TERMINAL_AT.x, g.outposts.TERMINAL_AT.y)
+	for m in ["solar", "solar", "geo", "drill", "silo", "pad_m", "refinery", "lifesup", "hab", "garage", "turret", "uplink"]:
+		var at: Array = g.outposts.free_spots(wi, m)
+		if not at.is_empty():
+			g.outposts.place(wi, m, at[0].x, at[0].y)
+	g.colonies.colony(wi).merge({"stage": 1, "template": "commercial", "pop": 300.0}, true)
 
 func _setup():
 	var g = game
@@ -180,6 +206,9 @@ func _process(_dt: float) -> bool:
 			last = 45
 			wait = 50
 			return false
+	elif pg.begins_with("busy:"):
+		_busy()
+		ui.open(pg.get_slice(":", 1).get_slice("@", 0))
 	elif pg == "hangar_full":
 		# a few ships owned, one of them picked
 		for k in ["nomad", "talon", "hawkmoth", "limpet", "warhammer"]:

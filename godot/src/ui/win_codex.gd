@@ -15,6 +15,7 @@ extends RefCounted
 
 const Style := preload("res://src/ui/ui_style.gd")
 const PageStage := preload("res://src/ui/page_stage.gd")
+const Models := preload("res://src/ui/page_model.gd")
 const CodexModel := preload("res://src/ui/codex_model.gd")
 const PlanetHD := preload("res://src/galaxy/planet_hd.gd")
 const Feats := preload("res://src/progression/feats.gd")
@@ -237,14 +238,13 @@ func card(a: Dictionary) -> PanelContainer:
 	var c := PanelContainer.new()
 	c.add_theme_stylebox_override("panel", Style.panel(col if on else Color(0, 0, 0, 0), 10.0, Color(col, 0.9) if on else Color(ui.C_STEEL_LIGHT, 0.6)))
 	c.custom_minimum_size = Vector2(300, 66)
-	var badge: Label = ui.lbl("★" if on else "◇", 32, col if on else Color(ui.C_STEEL_LIGHT, 0.9))
-	badge.custom_minimum_size.x = 40
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var m := Models.of("feat", Feats.cat_of(a), g.db.data.ACHIEVEMENTS.find(a))
+	var badge := PageStage.plate(PageStage.slot(m.model, m.spec.merged({"hover": c, "glow": Color(col, 0.55 if on else 0.0), "dim": 0.0 if on else 0.75}), Vector2(66, 58)), col if on else ui.C_STEEL_LIGHT, on)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var nm: Label = ui.lbl(str(a.name).to_upper(), 8, Color.WHITE if on else ui.C_DIM)
 	nm.add_theme_font_override("font", ui.ui_caps)
 	var sub := Feats.cat_of(a) + ("  ·  " + str(Feats.TIER_NAMES[tier]) if tier != "" else "") + "  ·  +%d XP" % int(Feats.xp_of(a))
-	var info: VBoxContainer = ui.vbox([nm, ui.wrap_lbl(str(a.desc), 8, ui.C_TEXT if on else Color(ui.C_DIM, 0.8), 230), ui.lbl(sub, 8, Color(col, 0.85) if on else Color(ui.C_DIM, 0.7))])
+	var info: VBoxContainer = ui.vbox([nm, ui.wrap_lbl(str(a.desc), 8, ui.C_TEXT if on else Color(ui.C_DIM, 0.8), 210), ui.lbl(sub, 8, Color(col, 0.85) if on else Color(ui.C_DIM, 0.7))])
 	var pr: Array = fe.progress_of(a)
 	if not on and pr.size() == 2 and float(pr[1]) > 1.0:
 		var bar = ui.bar(200, 4, col)

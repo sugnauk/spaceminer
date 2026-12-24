@@ -55,7 +55,8 @@ static func chip(ui, text: String, col: Color) -> Label:
 	l.add_theme_stylebox_override("normal", Style.chip(col))
 	return l
 
-## One card, w wide. d: icon (ui_style.gd icon name) or pic (a control) with px,
+## One card, w wide. d: a 3D model with its spec (page_model.gd gives both; the page
+## must be on a page_stage.gd), or icon (ui_style.gd icon name), or pic (a control); px,
 ## col, title, tag + tag_col (right of the title), sub, lines [[text, colour]],
 ## extra [controls], bar (0..1) + bar_col, chips [[text, colour]], acts [controls], tip, dim.
 static func card(ui, w: float, d: Dictionary) -> PanelContainer:
@@ -72,12 +73,15 @@ static func card(ui, w: float, d: Dictionary) -> PanelContainer:
 	c.add_child(h)
 	var px: Vector2 = d.get("px", Vector2(48, 48))
 	var pic: Control = d.get("pic")
+	if pic == null and d.has("model") and not d.get("tile", false):
+		px = d.get("px", Vector2(78, 60))
+		pic = PageStage.slot(str(d.model), {"glow": Color(col, 0.45), "hover": c, "dim": 0.45 if dim else 0.0}.merged(d.get("spec", {})), px - Vector2(2, 2))
 	if pic == null and d.has("icon"):
 		pic = Style.icon_rect(str(d.icon), 3, col.lightened(0.15))
 	var tw := w - 22.0
 	if pic != null:
 		var p := plate(pic, col, px)
-		if dim:
+		if dim and not d.has("model"):
 			p.modulate = Color(1, 1, 1, 0.45)
 		h.add_child(p)
 		tw -= px.x + 10.0
@@ -128,7 +132,7 @@ static func card(ui, w: float, d: Dictionary) -> PanelContainer:
 ## card. d as in card(), with model and spec for the picture.
 static func tile(ui, w: float, high: float, d: Dictionary) -> PanelContainer:
 	var col: Color = d.get("col", Style.CYAN)
-	var c := card(ui, w, d)
+	var c := card(ui, w, d.merged({"tile": true}))
 	var words: Control = c.get_child(0)
 	c.remove_child(words)
 	var v := VBoxContainer.new()
@@ -174,7 +178,7 @@ static func intro(ui, text: String) -> Label:
 
 ## The systems' career_lines() ("Escorts 3  //  bounties 1") as a card: every
 ## "name number" part becomes a stat, everything else stays a line.
-static func stat_card(ui, w: float, icon: String, col: Color, title: String, lines: Array) -> PanelContainer:
+static func stat_card(ui, w: float, look: Dictionary, col: Color, title: String, lines: Array) -> PanelContainer:
 	var re := RegEx.create_from_string("^([^\\d]+?):? ([x+-]?\\d[\\d.,KMBT]*(?: (?:of \\d+|CR))?(?: \\([^)]*\\))?)$")
 	var chips: Array = []
 	var rest: Array = []
@@ -186,7 +190,7 @@ static func stat_card(ui, w: float, icon: String, col: Color, title: String, lin
 				chips.append(["%s  %s" % [m.get_string(1).left(1).to_upper() + m.get_string(1).substr(1), m.get_string(2)], Style.DIM if zero else col])
 			elif part.strip_edges() != "":
 				rest.append([part.strip_edges(), Style.TEXT])
-	return card(ui, w, {"icon": icon, "col": col, "title": title, "chips": chips, "lines": rest})
+	return card(ui, w, {"col": col, "title": title, "chips": chips, "lines": rest}.merged(look))
 
 # --------------------------------------------------------------- portraits
 

@@ -8,6 +8,9 @@ const Minimap = preload("res://src/ui/minimap.gd")
 const Galaxy = preload("res://src/galaxy/galaxy_map.gd")
 const Touch = preload("res://src/ui/touch.gd")
 const Style = preload("res://src/ui/ui_style.gd")
+const Page = preload("res://src/ui/page_kit.gd")
+const PageStage = preload("res://src/ui/page_stage.gd")
+const Models = preload("res://src/ui/page_model.gd")
 const HudPart = preload("res://src/ui/hud.gd")
 const ShipWin = preload("res://src/ui/win_ship.gd")
 const IndustryWin = preload("res://src/ui/win_industry.gd")
@@ -330,19 +333,16 @@ func build_guide():
 	if adv.is_empty():
 		body.add_child(lbl("Nothing stands out right now. Keep mining and check back.", 8, C_DIM))
 	var cr := float(g.S.credits)
+	var grid := Page.grid(self, 330.0, 3)
+	body.add_child(grid)
 	for i in range(adv.size()):
 		var a: Dictionary = adv[i]
 		var price := float(a.price)
 		var afford := cr >= price
-		var num := lbl(str(i + 1), 16, C_ACC)
-		num.custom_minimum_size.x = 24
-		var info := vbox([lbl(str(a.title), 16, Color.WHITE), wrap_lbl(str(a.why), 8, C_DIM, 520),
-			lbl(str(a.shop) + "  •  " + g.fmt(price) + " CR" + ("" if afford else "  (need " + g.fmt(price - cr) + " more)"), 8, C_GOLD if afford else C_DIM)])
-		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var b := btn("Route to " + str(a.shop), func(): g.exchange.route_to(str(a.zone)); close(), g.exchange.can_buy(), "", 8)
 		b.add_theme_color_override("font_color", C_CYAN)
-		b.custom_minimum_size.x = 190
-		body.add_child(hbox([num, info, b]))
+		grid.add_child(Page.tile(self, Page.cell_w(grid), 150.0, {"title": "%d. %s" % [i + 1, str(a.title)], "tag": g.fmt(price) + " CR", "tag_col": C_GOLD if afford else C_DIM, "sub": str(a.why),
+			"lines": [] if afford else [["Need %s CR more" % g.fmt(price - cr), C_DIM]], "acts": [b]}.merged(Models.advice(g, a))))
 
 func lbl(text: String, size := 8, col := C_TEXT) -> Label:
 	var l := Label.new()
@@ -751,6 +751,20 @@ func refresh():
 
 ## Fill body with one page. Today's builders first, then the hub's own.
 func build_page(t: String):
+	if t in STAGED:
+		var whole := body
+		body = PageStage.page(self, body)
+		_build_page(t)
+		body = whole
+	else:
+		_build_page(t)
+
+## Pages made of cards with 3D pictures (page_stage.gd). Home, the hangar, the
+## ship market and the Codex put themselves on one.
+const STAGED := ["upgrades", "fleet", "industry", "market", "factions", "colonies", "goals", "guide", "trade", "career", "achievements",
+	"craft", "insurance", "base", "crew", "people", "outposts"]
+
+func _build_page(t: String):
 	match t:
 		"upgrades": build_upgrades()
 		"shipyard": build_shipyard()
