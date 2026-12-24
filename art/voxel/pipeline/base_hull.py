@@ -32,7 +32,6 @@ SZ, D = 78, 13       # layers worked in; the body is D of them thick, its top le
 CUT = 5              # corners taken off every room
 # a landing door's half width and half length by bay class, in voxels (base_hull.gd DOOR_R is twice the width)
 DOOR = {"s": (15.5, 22), "m": (34, 48), "l": (54, 78), "xl": (84, 118)}
-LOOK = os.environ.get("DOOR_LOOK", "split")
 
 LOOKS = spacedock.LOOKS
 LOOKS["yard"] = LOOKS["colony"]
@@ -85,7 +84,7 @@ def door(style, cls, f):
     """The two leaves of a landing door, drawn back by f."""
     hw, hh = DOOR[cls]
     p = Piece(style, int(hw * 2) + 2, int(hh * 2) + 2, 5, 1.0, 3, 2.0)
-    q, paint = leaves(p.x, p.y, hw, hh, (0.0, 0.34, 0.64, 0.88)[f], LOOK)
+    q, paint = leaves(p.x, p.y, hw, hh, (0.0, 0.34, 0.64, 0.88)[f])
     p.slab(q, 0, 2, "metal2")
     role = {"alt": "metal", "seam": "dark"}
     for m, r in paint:

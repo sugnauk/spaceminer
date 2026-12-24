@@ -324,7 +324,7 @@ def roof(k):
     p = points(m)
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     f = 0.2 + 0.8 * smooth(0, 1, k / (ROOF_F - 1))
-    q, paint = leaves(x, y, hw + 1, hh + 1, f, os.environ.get("DOOR_LOOK", "split"))
+    q, paint = leaves(x, y, hw + 1, hh + 1, f)
     body = (z > 1.5) & (z < 4)
     m.fill(q & body, "white2")
     role = {"alt": "white", "seam": "gunmetal", "trim": "orange"}
