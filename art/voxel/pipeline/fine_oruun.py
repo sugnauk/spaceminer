@@ -115,9 +115,10 @@ def chorale():
         m.ink((d > 0) & (d < 1.6), G)
         m.sheet(np.where(d > 1.6, d - 1.6, -1.0), P, 1)
         m.ink((d > 3.2) & (d < 4.2) & (m.a2 > 8), GL, only=(P,))
-    # the hull: long and slim, its widest under the ring
-    body = m.loft([(-46, 6.6, 12, hz, 27), (-34, 9.4, 9.4, hz, 31), (-14, 10.4, 8.4, hz, 32.4), (6, 10.0, 8.6, hz, 32), (22, 8.2, 10, hz - 0.4, 29),
-                   (38, 5.4, 12.6, 19, 24.6), (52, 2.6, 15.6, 18.6, 21), (64, 0.7, 17.4, 18.4, 19.2)], P, top=2.1, bot=2.2)
+    # the hull: long and slim, its widest under the ring, its keel deepest
+    # under the bridge (the deck stands on it: hull_cut.gd)
+    body = m.loft([(-46, 6.6, 12, hz, 27), (-34, 9.4, 9.4, hz, 31), (-14, 10.4, 8.4, hz, 32.4), (6, 10.0, 6.0, hz, 32), (22, 8.6, 1.6, hz - 2, 29), (30, 7.0, 1.8, hz - 3, 27.4),
+                   (38, 5.4, 3.4, 17, 24.6), (44, 4.2, 7.6, 17.6, 23), (52, 2.6, 14.0, 18.4, 21), (64, 0.7, 17.4, 18.4, 19.2)], P, top=2.1, bot=2.2)
     m.paint(body & (m.Z < 16.4), P2, only=(P,))
     m.paint(body & (np.abs(m.Z - 17.6) < 0.6) & (m.X > 24), G, only=(P, P2))
     # rows of light down the back
