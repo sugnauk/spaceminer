@@ -1,0 +1,11 @@
+{
+ "name": "vx_fm_shoot",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 20,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

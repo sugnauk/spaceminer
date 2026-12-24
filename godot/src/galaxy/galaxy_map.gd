@@ -1092,6 +1092,9 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		for m in g.mothers.known_in(si):
 			draw_mother(p + Vector2(-17, -11 + mi * 11), str(m.kind), g.factions.color(str(m.fac)), a)
 			mi += 1
+		if si == g.fermata.si():
+			draw_home_ship(p + Vector2(-17, -11 + mi * 11), a)
+			mi += 1
 		for m in g.dens.known_in(si):
 			draw_den(p + Vector2(-17, -11 + mi * 11), a)
 			mi += 1
@@ -1112,6 +1115,13 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		name_col = Color(0.75, 0.8, 0.9, 0.75 * a)
 	if labels.has(si):
 		txt(labels[si], str(sy.name), name_col, 8, HORIZONTAL_ALIGNMENT_CENTER, 220)
+
+## The Fermata (home_ship.gd): a crescent in its ring.
+func draw_home_ship(p: Vector2, a: float):
+	var c := Color(g.fermata.COL, a)
+	draw_circle(p, 5.5, Color(0.05, 0.02, 0.06, 0.85 * a))
+	draw_arc(p, 5.0, 0.0, TAU, 24, Color(c, 0.6 * a), 1.0, true)
+	draw_arc(p + Vector2(-1.4, 0.0), 2.8, -PI * 0.5, PI * 0.5, 12, c, 1.8, true)
 
 ## A criminal base you have found: a red hook.
 func draw_den(p: Vector2, a: float):

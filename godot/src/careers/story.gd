@@ -190,6 +190,12 @@ func lock_text(k: String) -> String:
 	for u in d.get("unless", []):
 		if bool(rec(str(u[0])).closed):
 			return str(u[1])
+	var race := str(d.get("kith", ""))
+	if race != "":                  # only for a Partner of theirs
+		if g.kith.trust(race) < 3:
+			return "Become a Partner of %s" % str(g.kith.RACES[race].name).replace("The ", "the ")
+		if g.kith.shut(race) != "":
+			return g.kith.shut(race)
 	var side := str(d.side)
 	if g.get("guided") != null and g.guided.active():      # no contact rings during the tutorial
 		return "After the guided start"
@@ -384,6 +390,8 @@ func make(k: String, i: int, sd: Dictionary, branch: int) -> Dictionary:
 		o.crew = sd.crew             # whose ships they fly (jobs.job_crew)
 	if g.sjobs.mine(o):
 		g.sjobs.size(o)
+	elif g.kjobs.mine(o):
+		g.kjobs.size(o)
 	elif g.wjobs.mine(o):
 		g.wjobs.size(o)
 		o.site = g.wjobs.site(o)
@@ -413,7 +421,7 @@ func make(k: String, i: int, sd: Dictionary, branch: int) -> Dictionary:
 		"salvage":
 			o.sweep = g.junk.JOB_PIECES[tier]
 			o.text = str(sd.text) % place
-		"patrol", "plunder", "repair", "satheft", "supply", "muster":
+		"patrol", "plunder", "repair", "satheft", "supply", "muster", "attune", "vigil":
 			o.text = str(sd.text) % place
 		"warbase":
 			o.text = str(sd.text) % place
@@ -717,6 +725,7 @@ func choose(k: String, i: int) -> bool:
 		r.branch = i
 		r.closed = true
 		apply(k, b, {"faction": str(def(k).side), "tier": 0, "planet": int(g.S.current)}, "")
+		g.kith.ring()
 	sync()
 	return true
 
@@ -899,7 +908,7 @@ func land_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 	var m := {"id": "s%d" % int(o.id), "story_job": int(o.id), "type": str(sd.job), "illegal": false, "foe": str(s.foe), "tier": int(sd.tier) + 1,
 		"wi": int(o.planet), "reward": 0.0, "seed": int(s.seed), "site": str(s.name), "site_key": str(s.key), "name": str(o.cname), "desc": str(sd.text),
 		"beasts": beasts, "crew": int(sd.get("people", 0)), "crew_says": sd.get("crew_says", []), "box": str(sd.get("box", ""))}
-	for f in ["boss", "night", "crew_who", "crew_as", "crew_model", "survey", "hunt", "wild"]:
+	for f in ["boss", "night", "crew_who", "crew_as", "crew_model", "survey", "hunt", "wild", "quiet", "parts", "race"]:
 		if sd.has(f):
 			m[f] = sd[f].duplicate(true) if sd[f] is Dictionary else sd[f]
 	if str(sd.job) == "rescue" and not (sd.get("done", []) as Array).is_empty():
@@ -914,7 +923,7 @@ func land_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 func aboard_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 	var m := {"id": "s%d" % int(o.id), "story_job": int(o.id), "type": str(sd.job), "illegal": false, "foe": str(sd.get("held", "bandit")), "tier": int(sd.tier) + 1,
 		"wi": int(o.planet), "reward": 0.0, "seed": int(o.id) * 97, "site": str(sd.place), "name": str(o.cname), "desc": str(o.text)}
-	for f in ["wild", "wild_kind"]:
+	for f in ["wild", "wild_kind", "race", "names"]:
 		if sd.has(f):
 			m[f] = sd[f]
 	return m
