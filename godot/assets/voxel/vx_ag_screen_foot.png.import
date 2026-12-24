@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cciv64j1rehwu"
-path="res://.godot/imported/vx_ag_amber_base.png-5bb2e914f5fd0d2b414d6340b724e763.ctex"
+uid="uid://c65x8wo2mp24k"
+path="res://.godot/imported/vx_ag_screen_foot.png-5a9e9f8b946466016188d1894745ba17.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_ag_amber_base.png"
-dest_files=["res://.godot/imported/vx_ag_amber_base.png-5bb2e914f5fd0d2b414d6340b724e763.ctex"]
+source_file="res://assets/voxel/vx_ag_screen_foot.png"
+dest_files=["res://.godot/imported/vx_ag_screen_foot.png-5a9e9f8b946466016188d1894745ba17.ctex"]
 
 [params]
 
