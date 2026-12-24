@@ -184,9 +184,9 @@ static func _foot(g, m: Dictionary) -> Dictionary:
 	if g.bosses.TABLE.has(str(m.get("named", ""))):
 		return {"model": "", "spec": BODY.merged({"you": true, "look": g.bosses.look(str(m.named))}), "extra": []}
 	if m.get("hunt") is Dictionary and not (m.hunt as Dictionary).is_empty():
-		# a big hunt whose giant you have never met: an empty mount, no more
+		# a big hunt whose giant you have never met: an empty stand, no more
 		if str(m.hunt.get("mode", "")) == "giant" and Hunts.hers(m) and not g.bhunts.knows(str(m.hunt.kind)):
-			return _thing("vx_gb_worm_mount")
+			return _thing("vx_gb_trophy_stand")
 		return _beast(m.hunt)
 	if g.ground.DEEP_TYPES.has(ty):
 		var d := _ship(str(g.ground.DEEP_TYPES[ty].model))
