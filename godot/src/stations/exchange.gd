@@ -1112,7 +1112,7 @@ func build_shop(z: int):
 		fname = Showroom.front_model(str(zd.id), north)
 	add_prop(fname, front, slot, 0.0 if north else PI, Vector2.ZERO, fz, front.y + (0.5 if north else -0.5))
 	for sgn in [-1.0, 1.0]:
-		solids.append(Rect2(front + Vector2(sgn * 3.6 * T - 5.0, -5.0), Vector2(10, 10)))
+		solids.append(Rect2(front + Vector2(sgn * 3.35 * T - 5.0, -5.0), Vector2(10, 10)))
 	# shops stage 1: the gun and armour shops are laid out as showrooms
 	if Showroom.handles(str(zd.id), north):
 		Showroom.build(self, z, items.stock(str(zd.id)))
