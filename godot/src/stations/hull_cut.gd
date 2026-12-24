@@ -175,13 +175,9 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 		# what is left of the tail is cut down to the wall's height, but for
 		# engines further out than any room: they stand over nothing
 		stern_x = holes[-1].x + float(wall_w)
-		var tail := Vector4(0.0, hole.y, stern_x, hole.w)
-		var clear: float = float(ShipLayout.GROWN.get(ship.hull, {}).get("tail", 0.0))
-		if clear > 0.0:           # (fins held clear of the hull go, not down to stumps beside it)
-			var half: float = clear * ShipLayout.T / u
-			tail.y = roundf(float(s.h) * 0.5 - half)
-			tail.w = roundf(float(s.h) * 0.5 + half)
-		holes.append(tail)
+		# (`tail` for one with fins there: they go, not down to stumps)
+		var tail := float(ShipLayout.GROWN.get(ship.hull, {}).get("tail", 99.0)) * ShipLayout.T / u
+		holes.append(Vector4(0.0, maxf(hole.y, roundf(float(s.h) * 0.5 - tail)), stern_x, minf(hole.w, roundf(float(s.h) * 0.5 + tail))))
 		layer.material.set_shader_parameter("stern_x", stern_x)
 		door.x = 0.0                    # the way out runs through the tail
 		# (a ring round the rooms would stand in front of them)
