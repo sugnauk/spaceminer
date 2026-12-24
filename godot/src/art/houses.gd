@@ -1,0 +1,98 @@
+extends RefCounted
+## The houses a capital is filled with (models: art/voxel/pipeline/city_houses.py):
+## which designs there are for each look, how they are dealt out so that no two
+## alike stand near each other, and the colours a city paints them in.
+##
+##   var deal := Houses.deal("neon", seed)
+##   var h := deal.next(tile, rows, low)      # [model, livery slot]
+##   Houses.paint(vox, "neon", seed)          # the layer that draws them, once
+##
+## A design's own colours are in its model; "orange" and "orange2" on it are
+## paint, one of the city's PAINTS picked per house. A new design needs a name
+## in DESIGNS here and a function there. A look without a row still uses the
+## older blocks (vx_cb_*).
+
+const DESIGNS := {
+	"neon": {
+		"tall": ["gate", "pods", "tenement", "glass", "steps", "bath", "data", "court", "stack", "dome", "drums"],
+		"low": ["gables", "saw", "garage", "terrace", "vaults", "shrine", "laundry", "cistern", "bowl", "nursery", "arcade"]},
+}
+## Livery slots the paint goes in: minerals nobody meets in a city.
+const SLOTS := [36, 37, 38, 39, 40, 41]
+## What a city may paint its houses: a set of six each, wall and trim.
+const PAINTS := {
+	"neon": [
+		["#a5517f", "#3f86a0", "#c58a3e", "#5f6fb8", "#7f9a58", "#8a5fae"],
+		["#c0634a", "#4a9c94", "#8e95b4", "#b04a74", "#3f5f9e", "#d2a24c"],
+		["#4c7fc0", "#8c4f9e", "#c7718f", "#4b9d78", "#a79a86", "#b5533f"],
+		["#58a07a", "#c9984a", "#6a5aa8", "#b85a62", "#4c8fb0", "#99829c"]],
+}
+const ROW := 24.0                       # one row of tiles
+
+static var _reach := {}
+
+static func has(look: String) -> bool:
+	return DESIGNS.has(look)
+
+static func model(look: String, name_: String, low := false) -> String:
+	return "vx_ho_" + look + ("_low_" if low else "_") + name_
+
+static func models(look: String, low := false) -> Array:
+	return DESIGNS[look]["low" if low else "tall"].map(func(n): return model(look, n, low))
+
+## How far behind itself a house hides the ground, in rows of tiles.
+static func reach(nm: String) -> float:
+	if not _reach.has(nm):
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/" + nm + ".json"))
+		_reach[nm] = float(d.get("reach", 0)) / ROW if d is Dictionary else 0.0
+	return _reach[nm]
+
+static func paint(vox, look: String, seed_: int):
+	if not PAINTS.has(look):
+		return
+	var sets: Array = PAINTS[look]
+	var cols: Array = sets[absi(hash(seed_)) % sets.size()]
+	for i in range(SLOTS.size()):
+		var c := Color(cols[i])
+		vox.set_tint(SLOTS[i], c, c.darkened(0.34))
+
+static func deal(look: String, seed_: int) -> Deal:
+	var with := func(n): return [n, reach(n)]
+	return Deal.new(models(look).map(with), models(look, true).map(with), seed_)
+
+## Deals houses out over a city: each time one of the designs that has not
+## been seen for longest round there, in a colour its neighbours don't have.
+class Deal extends RefCounted:
+	var rng := RandomNumberGenerator.new()
+	var placed := {}                    # model -> where it stands
+	var inked := {}                     # slot -> where it is used
+
+	var tall: Array = []                # [model, reach]
+	var low: Array = []
+
+	func _init(tall_: Array, low_: Array, seed_: int):
+		tall = tall_
+		low = low_
+		rng.seed = seed_ ^ 0x40e5
+
+	## A house at `at` (tiles) with `rows` free behind it.
+	func next(at: Vector2, rows: float, small: bool) -> Array:
+		var can: Array = (low if small else tall).filter(func(q): return small or q[1] <= rows).map(func(q): return q[0])
+		if can.is_empty():
+			return []
+		var nm: String = _far(placed, can, at, 3)
+		return [nm, int(_far(inked, SLOTS, at, 2))]
+
+	## One of the `n` whose nearest like is furthest away.
+	func _far(book: Dictionary, can: Array, at: Vector2, n: int):
+		var by: Array = []
+		for c in can:
+			var d := 400.0 + rng.randf() * 50.0
+			for p: Vector2 in book.get(c, []):
+				d = minf(d, ((p - at) * Vector2(1.0, 1.3)).length())
+			by.append([d, c])
+		by.sort_custom(func(a, b): return a[0] > b[0])
+		var top := by.slice(0, n).filter(func(q): return q[0] >= minf(by[0][0], maxf(by[0][0] * 0.7, 16.0)))
+		var c = top[rng.randi() % top.size()][1]
+		book.get_or_add(c, []).append(at)
+		return c

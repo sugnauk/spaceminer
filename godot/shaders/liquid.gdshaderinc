@@ -83,8 +83,8 @@ float liq_caustic(vec2 w, float t) {
 
 // The lava of a city: broad plates of dark crust, nearly still, a few thin
 // cracks between them that glow in places. Fills a big part of the screen, so
-// it stays darker than anything standing on it.
-vec3 liq_crust(vec2 w, vec4 wv, float shore, float t) {
+// it stays darker than anything standing on it. over: what it mirrors.
+vec3 liq_crust(vec2 w, float shore, vec3 over, float t) {
 	vec2 q = w * vec2(0.026, 0.036) - vec2(t * 0.022, 0.0);
 	q += (vec2(liq_noise(w * 0.09), liq_noise(w * 0.09 + 40.0)) - 0.5) * 0.34;      // ragged, not round
 	float n = liq_noise(q) * 0.68 + liq_noise(q * 2.1 + 7.0) * 0.32;
@@ -94,6 +94,13 @@ vec3 liq_crust(vec2 w, vec4 wv, float shore, float t) {
 	heat += (1.0 - smoothstep(0.0, 7.0, shore)) * 0.14;
 	heat = floor(clamp(heat, 0.0, 1.0) * 9.0 + 0.5) / 9.0;
 	vec3 c = LIQ_DEEP[5] * (0.75 + 0.6 * floor(liq_noise(w * 0.21 + 11.0) * 4.0) / 4.0 + 0.25 * step(0.5, n));
+	// a little gloss: each plate is domed and catches the light along the
+	// edge that faces it, and what the street throws down lies faintly on it
+	float cold = 1.0 - smoothstep(0.0, 0.3, heat);
+	vec2 e = q + vec2(0.075, 0.10);
+	float dome = smoothstep(0.0, 0.16, abs(liq_noise(e) * 0.68 + liq_noise(e * 2.1 + 7.0) * 0.32 - 0.5)) - smoothstep(0.0, 0.16, gap);
+	float shine = floor(smoothstep(0.22, 0.75, dome) * 5.0 + 0.5) / 5.0;
+	c = c * (1.0 - 0.2 * cold) + (vec3(0.32, 0.25, 0.25) * shine + max(over - 0.45, 0.0) * 0.26) * cold;
 	c = mix(c, vec3(0.40, 0.075, 0.02), smoothstep(0.05, 0.4, heat));
 	return mix(c, vec3(0.90, 0.34, 0.06), smoothstep(0.4, 0.9, heat));
 }

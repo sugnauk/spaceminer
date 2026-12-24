@@ -97,6 +97,22 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.42, 0.84], "say": ""}],
 		"bait": "vx_gb_crab_chill", "bait_say": "The canister is freezing the ground, and it will feel that. Get clear of it, and watch the lava",
 		"parts": {"c0": "vc_crusher", "c1": "vc_cutter", "back": "vc_slab", "eyes": "vc_eye"}, "always": "vc_heart", "trophy": "vx_gb_crab_tip"},
+	"stilt": {"name": "Stiltwalker", "biomes": ["woodland", "jungle"], "tier": 3, "cuts": [0.6, 0.25], "den": "wood", "zoom": 0.43, "pan": 390.0, "lair": [0.52, 0.34],
+		"names": ["Old Rootfoot", "The Walking Oak", "Grandmother Stilts", "The Tall Quiet", "Hangman's Tree", "Six-Step Mary", "The Wrong Tree"],
+		"desc": "%s, a Stiltwalker, walks the woods of %s on %s at night, and by day nobody can tell you where it goes. It is taller than the trees, and it stands among them. Track it, wake it and kill it",
+		"slabs": [[0.13, 0.40], [0.30, 0.68], [0.355, 0.25], [0.68, 0.24], [0.70, 0.66], [0.88, 0.42]],
+		"rumour": "Three logging crews have quit the woods of %s on %s. They say the biggest tree there isn't always in the same place. They call it %s, and they won't cut anything any more",
+		"tip": "When a leg goes in deep it can't pull it out again, and the joint is right in front of you",
+		"signs": [
+			{"key": "holes", "label": "Look at the holes in the ground", "at": [0.235, 0.52], "model": "holes", "say": "Two rows of holes, straight down, each as deep as you are tall. You know what to watch for now: more warning before a leg comes down"},
+			{"key": "wreck", "label": "Look at the logging crawler", "at": [0.79, 0.58], "model": "vx_gb_stilt_wreck", "k": 1.0, "a": 0.35, "say": "Run through from above, three times. But there is bark in its saw: one front leg is half cut through already"},
+			{"key": "rub", "label": "Look at the scarred tree", "at": [0.17, 0.20], "model": "vx_gb_stilt_rub", "k": 1.0, "a": 0.0, "say": "It drove its front legs into this tree and tore one out again half broken. That joint won't take much more, and an old tree will hold them for longer than you'd think"}],
+		"baits": [
+			{"key": "trees", "label": "Between the great trees: something to put in its way", "at": [0.50, 0.60], "say": ""},
+			{"key": "open", "label": "Out in the open: room to run", "at": [0.36, 0.48], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
+		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
+		"parts": {"legs": "sw_shank", "points": "sw_point", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_point"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 

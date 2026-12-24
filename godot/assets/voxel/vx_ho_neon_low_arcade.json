@@ -1,0 +1,1 @@
+{"name": "vx_ho_neon_low_arcade", "voxel": 1.5, "w": 118, "h": 15, "pad": 1, "depth": 53, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_neon_low_arcade", 0.0, 26.5, 0], ["vx_ho_neon_low_arcade_s1", 0.0, -7.0, 44]], "reach": 45}

@@ -12,7 +12,7 @@ which is why a tall one comes in parts.
 
 | Model | What |
 |---|---|
-| vx_ag_forge_base, _stack, _frame | furnace city: two banked blast stacks either side of a banner in an iron frame |
+| vx_ag_forge_base, _frame | furnace city: a banner in a heavy iron frame with a dull glow along its foot |
 | vx_ag_frost_base, _back, _rim | dome city: a banner frozen into a slab of ice |
 | vx_ag_pavise_tower, _beam | walled city: two beacon towers with a war banner slung between |
 | vx_ag_crane_base, _leg, _beam, _trolley, _board | harbour city: a gantry crane with a hoarding on its hook |
@@ -50,89 +50,17 @@ def islet(m, z0, top, mats, seed, amp):
     m.g[(X / (m.sx * 0.5)) ** 2 + (Y / (m.sy * 0.5)) ** 2 > 0.80 + 0.2 * wob] = 0
 
 
-def pour(m, x0, y0, z0, x1, y1, z1, seed):
-    """Metal running down a wall, white-hot in the middle, in streaks."""
-    rnd = random.Random(seed)
-    n = int(x1 - x0)
-    for i in range(n):
-        side = min(i, n - 1 - i) / max(1.0, (n - 1) / 2.0)
-        z = z1
-        while z > z0:
-            h = rnd.randint(5, 16)
-            k = side + rnd.uniform(-0.35, 0.35)
-            m.box(x0 + i, y0, max(z0, z - h), x0 + i + 1, y1, z, "fire_white" if k > 0.75 else ("fire_yellow" if k > 0.25 else "fire_orange"))
-            z -= h
-
-
 def forge_base():
-    """The plinth in the lava: basalt piers, a dull gutter along its front."""
-    m = V.Model(200, 52, 24)
-    rough(m, 0, 5, ("ter_basalt", "ter_scorch"), 3, 5)
-    m.box(-94, -18, 0, 94, 20, 11, "ter_basalt")
-    m.box(-95, -19, 11, 95, 21, 14, "opt_iron")
-    m.box(-93, -17, 13, 93, 19, 14, "opt_iron2")
-    for x in range(-88, 92, 16):                              # piers with a lit grate between each two
-        m.box(x - 3, -23, 0, x + 3, -17, 13, "opt_iron")
-        m.box(x - 3, -23, 13, x + 3, -17, 15, "copper")
-        if x < 80:
-            m.box(x + 4, -19, 3, x + 12, -17, 9, "fire_deep")
-            for k in range(4):
-                m.box(x + 4 + k * 2 + 0.5, -20, 2, x + 5 + k * 2 + 0.5, -18, 10, "opt_iron2")
-    for x0, x1 in ((-60, -12), (12, 60)):                     # the gutters from the stacks to the spout in the middle
-        m.box(x0, -15, 13, x1, -9, 16, "opt_iron")
-        m.box(x0, -13, 15, x1, -11, 16, "fire_deep")
-    m.box(-13, -24, 8, 13, -8, 17, "opt_iron")
-    m.box(-10, -23, 16, 10, -9, 17, "opt_iron2")
-    m.box(-3, -23, 16, 3, -9, 17, "fire_orange")
-    pour(m, -3, -25, 0, 3, -23, 16, 2)                        # and a thin run over the edge
-    m.box(-10, -26, 0, -7, -22, 18, "opt_yellow2")
-    m.box(7, -26, 0, 10, -22, 18, "opt_yellow2")
+    """The plinth in the lava: basalt piers under an iron deck."""
+    m = V.Model(116, 44, 18)
+    rough(m, 0, 4, ("ter_basalt", "ter_scorch"), 3, 5)
+    m.box(-52, -14, 0, 52, 16, 11, "ter_basalt")
+    m.box(-53, -15, 11, 53, 17, 14, "opt_iron")
+    m.box(-51, -13, 13, 51, 15, 14, "opt_iron2")
+    for x in range(-48, 50, 16):
+        m.box(x - 3, -18, 0, x + 3, -13, 13, "opt_iron")
+        m.box(x - 3, -18, 13, x + 3, -13, 15, "copper")
     return m
-
-
-CUT = 38                         # voxels; ad_giants.gd RIM is what is left of the 166 to its rim
-
-
-def forge_stack():
-    """A blast stack: banded iron, a few slits lit, no taller than the banner."""
-    m = V.Model(54, 54, 176)
-    m.cylinder((0, 0, 0), 24, 14, "z", "ter_basalt")
-    m.cylinder((0, 0, 14), 21, 52, "z", "opt_iron", r2=18)
-    m.cylinder((0, 0, 66), 18, 60, "z", "ter_basalt", r2=14)
-    m.cylinder((0, 0, 126), 14, 30, "z", "opt_iron", r2=13)
-    m.cylinder((0, 0, 156), 13, 10, "z", "opt_iron2", r2=19)
-    m.cylinder((0, 0, 166), 19, 4, "z", "copper")
-    m.cylinder((0, 0, 168), 15, 4, "z", 0)
-    m.cylinder((0, 0, 165), 15, 3, "z", "ter_scorch")         # ash, with embers in the middle
-    X, Y, Z = np.broadcast_arrays(*m._grid())
-    R = np.hypot(X, Y)
-    ash = (m.g == V.M["ter_scorch"]) & (Z > 164)
-    m.fill(ash & (F.noise3(m.g.shape, 5, 6) - R * 0.03 > 0.28), "fire_deep")
-    on = m.g > 0
-    ang = np.arctan2(X, -Y)
-    for z in (14, 38, 64, 84, 104, 124, 144):                 # bands, with rivets
-        r = float(R[on & (np.abs(Z - z - 1) < 1)].max())
-        m.cylinder((0, 0, z), r + 1.5, 3, "z", "copper")
-        m.fill((np.abs(Z - z - 1.5) < 0.6) & (R > r + 0.6) & (R < r + 2) & (np.abs(ang * 8 / math.pi % 1 - 0.5) < 0.12), "opt_iron2")
-    for z in (46, 134):                                       # slits, a low fire behind them
-        hot = on & (R > 9) & (np.abs(ang) > 0.5) & (np.abs(ang) < 1.35) & (Z > z) & (Z < z + 7) & (np.abs(ang * 14 / math.pi % 1 - 0.5) < 0.24)
-        m.fill(hot & (m.g > 0), "fire_deep")
-        m.fill(hot & (Z < z + 3), "fire_orange")
-    rnd = random.Random(4)
-    for _ in range(60):                                       # plates and soot
-        a, z = rnd.uniform(-1.6, 1.6), rnd.uniform(16, 150)
-        m.fill((np.abs(ang - a) < 0.16) & (np.abs(Z - z) < rnd.uniform(2, 5)) & np.isin(m.g, (V.M["opt_iron"], V.M["ter_basalt"])), rnd.choice(("opt_iron2", "ter_scorch", "rust2")))
-    for sx in (-1, 1):                                        # the ladder and a down pipe
-        line3(m, (sx * 19, -14, 14), (sx * 15, -11, 150), "pipe", r=1.6)
-    for z in range(20, 150, 5):
-        r = 21 - (z - 14) * 0.052
-        m.box(-r - 2, 2, z, -r + 1, 7, z + 1, "opt_yellow")
-    m.cylinder((0, 0, 118), 21, 2, "z", "opt_iron2")          # the gallery
-    m.fill((np.abs(R - 20.4) < 0.8) & (Z > 120) & (Z < 126) & (np.abs(ang * 12 / math.pi % 1 - 0.5) < 0.16), "opt_yellow2")
-    m.fill((np.abs(R - 20.4) < 0.8) & (Z > 125) & (Z < 127), "opt_yellow")
-    out = V.Model(54, 54, 176 - CUT)                          # a length taken out of its middle
-    out.g[:, :, :] = np.concatenate((m.g[:, :, :68], m.g[:, :, 68 + CUT:]), axis=2)
-    return out
 
 
 def forge_frame():
@@ -543,7 +471,7 @@ def mast_rail():
 
 OWN = {"vx_ag_frost": "kraken"}        # whose colours a design borrows (voxlib.py BOOKS)
 MODELS = {"vx_ag_" + f.__name__: f for f in (
-    forge_base, forge_stack, forge_frame, prism_back, prism_side, prism_front, frost_base, frost_back, frost_rim, pavise_tower, pavise_beam,
+    forge_base, forge_frame, prism_back, prism_side, prism_front, frost_base, frost_back, frost_rim, pavise_tower, pavise_beam,
     crane_base, crane_leg, crane_beam, crane_trolley, crane_board, screen_foot, globe_base, globe_back, globe_front,
     mast_base, mast_pole, mast_rail)}
 
