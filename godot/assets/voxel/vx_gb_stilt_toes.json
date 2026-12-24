@@ -1,12 +1,12 @@
 {
  "name": "vx_gb_stilt_toes",
  "voxel": 1.5,
- "w": 158,
- "h": 158,
+ "w": 162,
+ "h": 162,
  "pad": 1,
- "depth": 60,
+ "depth": 47,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "fine": 0.5
+ "fine": 0.7
 }

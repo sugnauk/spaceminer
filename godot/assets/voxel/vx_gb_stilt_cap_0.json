@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_stilt_cap_0",
+ "voxel": 1.5,
+ "w": 99,
+ "h": 89,
+ "pad": 1,
+ "depth": 74,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.62
+}

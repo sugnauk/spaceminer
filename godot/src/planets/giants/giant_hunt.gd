@@ -818,8 +818,8 @@ func focus(home: Vector2) -> Vector2:
 	var b: Vector2 = beast.look_at()
 	var fall: bool = phase == "dead" or beast.frac() <= 0.0          # its end is worth looking away for
 	var up: float = beast.rising() if beast.has_method("rising") else 0.0
-	var d: Vector2 = (b - home).limit_length(420.0 if fall else float(info.get("pan", 330.0 + 90.0 * up if plain or woody else 260.0)))
-	return home + d * (0.85 if fall else (0.55 if not rocky else 0.66) + 0.14 * up) * smoothstep(0.0, 1.0, cam_k)
+	var d: Vector2 = (b - home).limit_length(420.0 if fall else float(info.get("pan", 330.0 + 90.0 * up if plain else 260.0)) + (220.0 * up if woody else 0.0))
+	return home + d * (0.85 if fall else (0.55 if not rocky and not woody else 0.66) + 0.14 * up) * smoothstep(0.0, 1.0, cam_k)
 
 # ----------------------------------------------------------------- drawing
 

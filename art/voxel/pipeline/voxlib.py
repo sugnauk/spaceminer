@@ -660,11 +660,11 @@ BOOKS = {
     # the Stiltwalker (giant_stilt.py): old bark, bone where it bends, moss on
     # its back, and amber for its light. Its own greens in every country
     "stilt": [
-        ("sw_bark", "#4b3828", 0, 0),
-        ("sw_bark2", "#3a2a1f", 0, 0),
-        ("sw_bark3", "#5e4732", 0, 0),
-        ("sw_rim", "#211711", 0, 0),
-        ("sw_ridge", "#7b6046", 0, 0),
+        ("sw_bark", "#5f452f", 0, 0),
+        ("sw_bark2", "#493324", 0, 0),
+        ("sw_bark3", "#76583b", 0, 0),
+        ("sw_rim", "#2a1c13", 0, 0),
+        ("sw_ridge", "#967350", 0, 0),
         ("sw_bone", "#cfc49c", 0.05, 0),
         ("sw_bone2", "#a69871", 0.02, 0),
         ("sw_bone3", "#75684a", 0, 0),
@@ -688,6 +688,8 @@ BOOKS = {
         ("sw_fungus", "#d99a56", 0.05, 0),
         ("sw_rope", "#b59a66", 0, 0),
         ("sw_deep", "#120c08", 0, 0),
+        ("sw_bloom", "#f06aa0", 0.06, 0),
+        ("sw_bloom2", "#ffb3cf", 0.06, 0),
     ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}

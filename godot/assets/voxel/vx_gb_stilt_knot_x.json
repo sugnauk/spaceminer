@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_stilt_knot_x",
  "voxel": 1.5,
- "w": 90,
- "h": 74,
+ "w": 106,
+ "h": 90,
  "pad": 1,
- "depth": 62,
+ "depth": 78,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

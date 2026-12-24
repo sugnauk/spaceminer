@@ -1,7 +1,8 @@
 bump: minor
-- A fifth giant beast for the big hunt: the Stiltwalker, in woods and jungle. By day it is the biggest tree there, until it stands up.
-- It walks over you on six legs and fights with fourteen attacks in changing orders. Watch its shadow, stay between its feet, and learn when to roll.
+- A fifth giant beast for the big hunt: the Stiltwalker, in woods and jungle. By day it is the biggest tree there. Then its trunk unwinds into eight legs, and it is a spider with a crown of leaves on its back.
+- It walks over you and fights with fourteen attacks in changing orders. Watch its shadow, stay between its feet, and learn when to roll.
+- In the middle of a fight it can close up into a tree again, as hard as one, and send its roots through the ground at you.
 - A leg that goes in deep gets stuck, with the bright joint right in front of you. Break three legs and it comes crashing down.
-- If its jaws catch you, shoot until it lets go. Put a great tree in the way and it bites that instead.
-- Hurt, it pulls the wood down round you; at the end it can only crawl, with its jaws on your level.
+- If its fangs catch you, shoot until it lets go. Put a great tree in the way and it bites that instead.
+- Hurt, it sheds its leaves and pulls the wood down round you; at the end it can only crawl, with its fangs on your level.
 - Hedda's hunt card now shows five giants, and you may meet a Stiltwalker with no contract. Look twice at big trees.

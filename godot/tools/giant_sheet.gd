@@ -321,15 +321,15 @@ func _sheet(v):
 
 func _stilt(v, o: Vector2, pose: String, yaw: float):
 	if pose in ["parts", "props"]:
-		var list := ["waist", "head", "head_x", "head_s", "jaw", "jaw_x", "antler_0", "antler_1", "antler_0_x", "thigh", "shank", "foot", "spear", "stump", "cap", "knot", "knot_x", "toes", "toes_f", "seg_0", "seg_3", "seg_6", "neck", "leaf_0", "leaf_1", "vine_0"] if pose == "parts" \
+		var list := ["waist", "seg_0", "seg_1", "seg_2", "bough_0", "bough_1", "bough_2", "leaf_0", "leaf_1", "leaf_2", "leaf_3", "neck", "head", "head_x", "head_s", "jaw", "jaw_x", "feeler_0", "feeler_1", "feeler_0_x", "thigh_0", "thigh_1", "shank_0", "shank_1", "shank_2", "foot_0", "spear_0", "stump", "cap_0", "cap_1", "knot", "knot_x", "toes", "toes_f"] if pose == "parts" \
 			else ["tree_0", "tree_0_c", "tree_0_r", "tree_1", "tree_1_c", "log", "knock", "knock_x", "hole", "wreck", "rub", "fang", "chip_0", "chip_1", "chip_2", "chip_3", "fly_0", "fly_1", "fly_2"]
 		for i in range(list.size()):
 			var p := o + Vector2((i % 6 - 2.5) * 175.0, (i / 6 - 1.8) * 210.0)
 			v.put("vx_gb_stilt_" + list[i], p, yaw, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
 		return
-	var b := {"at": Vector3(o.x, o.y, Stilt.STAND * 1.5), "way": Stilt.axes(yaw), "feet": [], "turn": [0, 0, 0, 0, 0, 0], "sunk": [0, 0, 0, 0, 0, 0], "ground": func(_p): return 0.0, "order": o.y, "open": 0.25, "look": Vector3(cos(yaw), sin(yaw), -0.35), "lost": {}}
-	b.lean = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-	for i in range(6):
+	var b := {"at": Vector3(o.x, o.y, Stilt.STAND * Stilt.VOX), "way": Stilt.axes(yaw), "feet": [], "turn": [0, 0, 0, 0, 0, 0, 0, 0], "sunk": [0, 0, 0, 0, 0, 0, 0, 0], "ground": func(_p): return 0.0, "order": o.y, "open": 0.25, "look": Vector3(cos(yaw), sin(yaw), -0.35), "lost": {}}
+	b.lean = range(8).map(func(_i): return Vector3.ZERO)
+	for i in range(8):
 		var h := Stilt.home(o, yaw, i)
 		b.feet.append(Vector3(h.x, h.y, 0))
 	var f := Vector3(cos(yaw), sin(yaw), 0)
@@ -349,28 +349,29 @@ func _stilt(v, o: Vector2, pose: String, yaw: float):
 			b.feet[0] += f * 70.0 - Vector3(0, 0, 40)
 			b.way = Stilt.axes(yaw, -0.12, 0.08)
 			b.head = Stilt.point(b, Vector3(56, 4, -8))
-		"sleep":
-			b.at.z = 110.0 * 1.5
-			b.crown = 1.0
-			b.tuck = 1.0
-			for i in range(6):
-				var a: float = yaw + [0.5, -0.5, 1.57, -1.57, 2.6, -2.6][i]
-				b.feet[i] = Vector3(o.x + cos(a) * 46.0, o.y + sin(a) * 46.0, 0)
-			b.head = Stilt.point(b, Vector3(24, 0, -14))
-			b.look = f * 0.35 + Vector3(0, 0, -1.0)
+		"sleep", "tree", "half", "opening":
+			var u: float = {"half": 0.62, "opening": 0.3}.get(pose, 1.0)
+			b.at.z = (lerpf(100.0, 112.0, u) + 13.0 * sin(PI * u)) * Stilt.VOX
+			b.tuck = u
+			b.trunk = b.way
+			b.way = Stilt.axes(yaw, -1.5 * u)
+			for i in range(8):
+				var a: float = yaw + [0.42, -0.35, 1.15, -1.3, 1.9, -2.05, 2.75, -2.65][i]
+				b.feet[i] = (b.feet[i] as Vector3).lerp(Vector3(o.x + cos(a) * 50.0, o.y + sin(a) * 50.0, 0), u)
+			b.head = Stilt.point(b, Vector3(lerpf(56.0, 46.0, u), 0, -3))
+			b.look = Vector3(f.x * cos(-0.4 - 1.1 * u), f.y * cos(-0.4 - 1.1 * u), sin(-0.4 - 1.1 * u))
 			b.open = 0.0
-			b.back_up = 1.3
-			b.back_curl = -0.03
+			b.shut = u > 0.6
 		"grab", "held":
-			b.at.z = 70.0 * 1.5
+			b.at.z = 70.0 * Stilt.VOX
 			b.way = Stilt.axes(yaw, -0.25)
 			b.head = Stilt.point(b, Vector3(62, 0, -14))
 			b.look = f + Vector3(0, 0, -0.55)
 			b.open = 1.0 if pose == "grab" else 0.05
 			b.head += Vector3(0, 0, 25)
 		"crawl":
-			b.at.z = 42.0 * 1.5
-			for i in range(6):
+			b.at.z = 42.0 * Stilt.VOX
+			for i in range(8):
 				b.feet[i] = Vector3(o.x, o.y, 0) + (b.feet[i] - Vector3(o.x, o.y, 0)) * 1.25
 			b.head = Stilt.point(b, Vector3(58, 0, 0))
 			b.look = f + r * 0.2 + Vector3(0, 0, -0.1)
@@ -382,10 +383,11 @@ func _stilt(v, o: Vector2, pose: String, yaw: float):
 			b.head = Stilt.point(b, Vector3(60, 6, 12))
 			b.look = f + r * 0.2 + Vector3(0, 0, -0.08)
 			b.lost = {"l0": true, "l2": true, "l5": true}
-			for i in range(6):
+			for i in range(8):
 				b.feet[i] = Vector3(o.x, o.y, 0) + (b.feet[i] - Vector3(o.x, o.y, 0)) * 1.3
 		"broken":
-			b.lost = {"l1": true, "l2": true, "jaws": true, "antlers": true, "mask": true}
+			b.lost = {"l1": true, "l2": true, "jaws": true, "feelers": true, "face": true}
+			b.bare = 0.5
 	Stilt.draw(v, b)
 
 func _run():

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: a giant beast doing one thing, moment by moment, in its real
 ## place. Run under xvfb-run:
-##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60 or 0-300/2] [cols] [full] [tier 3-5] [px wide]
+##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60 or 0-300/2] [cols] [full] [tier 3-5] [px wide] [clean]
 ## what: signs, bait, camp, map (from far off), wake, breach, leap, spit, gulp
 ## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
 ## swallow, death, dead. For the Hillback put hill: in front: hill:signs, bait,
@@ -19,7 +19,7 @@ extends SceneTree
 ## dead. Frames count from the start of the move; you can't be
 ## put down. full: a picture a frame (out_<frame>.png) at full size with the
 ## screen display instead of one sheet; out.jpg with a range of frames gives
-## numbered pictures ready for ffmpeg.
+## numbered pictures ready for ffmpeg. clean: no screen display, and a wider view.
 
 const G := preload("res://src/planets/giants/giants.gd")
 const Limbs := preload("res://src/art/limbs.gd")
@@ -31,6 +31,7 @@ var kind := "worm"
 var times: Array = [10, 40, 60, 80, 100, 120]
 var cols := 3
 var full := false
+var clean := false
 var tier := 4
 var px := 1280
 var strip: Array = []
@@ -51,6 +52,7 @@ func _initialize():
 	if a.size() > 4: full = a[4] == "full"
 	if a.size() > 5: tier = int(a[5])
 	if a.size() > 6: px = int(a[6])
+	clean = a.size() > 7 and a[7] == "clean"
 	root.size = Vector2i(px, px * 5 / 8)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -82,7 +84,7 @@ func board():
 	m.seed = 7
 	if what in ["dead"]:
 		m.hunt.done = true
-		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"], "stilt": ["antlers", "l1", "l4", "l2"]}[kind]
+		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"], "stilt": ["feelers", "l1", "l4", "l2"]}[kind]
 	g.ground.st().active = m
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})
@@ -371,14 +373,15 @@ func _setup_stilt(h):
 	h.cam_k = 1.0
 	w.bitten = true
 	w.crown = 0.0
-	w.tuck = 0.0
+	w.form = 0.0
+	w.form_to = 0.0
 	w.shut = false
 	spot = c + Vector2(90, 110)
 	w.p = spot + Vector2(-110, -150)
 	w.yaw = 0.9
 	for k in w.q:
 		w.q[k] = [w.REST[k], 0.0]
-	for i in range(6):
+	for i in range(8):
 		w.feet[i].at = w._on_ground(w._home(i))
 		w.feet[i].b = w.feet[i].at
 	room.player.p = spot
@@ -581,6 +584,14 @@ func _process(dt: float) -> bool:
 	elif what == "death" and f == 130:
 		w._die()
 	var now := Time.get_ticks_usec()
+	if clean:
+		if f == 1:
+			room.giant.info = (room.giant.info as Dictionary).duplicate()
+			room.giant.info.zoom = float(room.giant.info.zoom) * 0.84
+		for n in [game, room]:
+			for c in n.get_children():
+				if (c is CanvasLayer and n == game and not c in [game.scenes, game.exchange, game.bg.get_parent()]) or (n == room and (c is Control or c is CanvasLayer) and c != room.get("bg")):
+					c.visible = false
 	if times.has(f - 1):
 		print("picture %d: %.0f ms, %d loose parts (of %d), %d draws" % [f - 1, (now - cost) / 1000.0, Limbs.n, Limbs.ROWS, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 		var im := root.get_texture().get_image()

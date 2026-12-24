@@ -26,7 +26,7 @@ func suites() -> Array:
 		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
-		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_grab, test_stilt_tries, test_stilt_end, test_worm_armour]
+		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end, test_worm_armour]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -65,8 +65,8 @@ func test_giant_table():
 			"rig", "carcass", "dome", "winch", "winch_x", "hook", "raft_2", "shard_3", "spray_4", "jet_0", "jet_5", "drop_1", "wade_2", "cloud_4"]:
 		if not _model("vx_gb_krak_" + m):
 			bad.append(m)
-	for m in ["thigh", "cap", "shank", "knot", "knot_x", "foot", "spear", "toes", "toes_f", "stump", "waist", "seg_0", "seg_6", "neck", "head", "head_x", "head_s", "head_xs",
-			"antler_0", "antler_1_x", "jaw", "jaw_x", "leaf_0", "leaf_2", "vine_1", "tree_0", "tree_1_c", "tree_1_r", "log", "knock", "knock_x", "hole", "wreck", "rub", "chip_3", "fly_2", "fang"]:
+	for m in ["thigh_0", "thigh_2", "cap_1", "shank_0", "shank_2", "knot", "knot_x", "foot_1", "spear_0", "toes", "toes_f", "stump", "waist", "seg_0", "seg_2", "neck", "head", "head_x", "head_s", "head_xs",
+			"feeler_0", "feeler_1_x", "jaw", "jaw_x", "bough_0", "bough_2", "leaf_0", "leaf_3", "vine_1", "tree_0", "tree_1_c", "tree_1_r", "log", "knock", "knock_x", "hole", "wreck", "rub", "chip_3", "fly_2", "fang"]:
 		if not _model("vx_gb_stilt_" + m):
 			bad.append("stilt_" + m)
 	for n in ["creak", "step", "raise", "tell", "spear", "sweep", "drop", "click", "grab", "roar", "wake", "hurt", "tired", "crack", "fell", "roots", "snap", "crash"]:
@@ -1194,7 +1194,8 @@ func _stilt(move := "", tier := 4) -> Array:
 	h.bait_at = h.baits[0].p
 	w.bitten = true
 	w.crown = 0.0
-	w.tuck = 0.0
+	w.form = 0.0
+	w.form_to = 0.0
 	w.shut = false
 	h.phase = "last" if move in ["lunge", "snap", "roots"] else "fight"
 	w.changed = h.phase == "last"
@@ -1203,7 +1204,7 @@ func _stilt(move := "", tier := 4) -> Array:
 	q[0].player.p = h.field.get_center() + Vector2(60, 110)
 	w.p = q[0].player.p + Vector2(-90, -150)
 	w.yaw = 1.0
-	for i in range(6):
+	for i in range(8):
 		w.feet[i].at = w._on_ground(w._home(i))
 		w.feet[i].b = w.feet[i].at
 	w._to("rise")
@@ -1225,12 +1226,12 @@ func test_stilt_wakes():
 			bad.append("a tree on its bed")
 	ok(bad.is_empty() and h.slabs.size() == 6, "six great trees, and every sign and bait where you can stand: " + str(bad))
 	_run(q, 3.0)
-	ok(w.st == "sleep" and w.crown == 1.0 and w.tuck == 1.0 and w.marks().is_empty(), "it stands there and is a tree")
+	ok(w.st == "sleep" and w.crown == 1.0 and w.form == 1.0 and w.marks().is_empty(), "it stands there and is a tree")
 	h.phase = "bait"
 	q[0].player.p = h.baits[0].p + Vector2(0, 90)
 	h._baited(h.baits[0])
 	_run(q, 14.5, func(): return h.phase == "fight")
-	ok(h.phase == "fight" and w.crown == 0.0 and w.tuck == 0.0 and w.ate(), "the bait brings it out of its leaves, and it spears it")
+	ok(h.phase == "fight" and w.crown == 0.0 and w.form == 0.0 and w.ate(), "the bait brings it out of its leaves, and it spears it")
 	q = _site(4, "stilt")
 	w = q[2]
 	q[0].player.p = w.p + Vector2(0, 200)
@@ -1321,7 +1322,7 @@ func test_stilt_answers():
 	q[0].player.p = (s.p as Vector2) + Vector2(4, 30)
 	w.p = (s.p as Vector2) + Vector2(120, -170)
 	_run(q, 9.0, func(): return w.st == "caught")
-	ok(w.st == "caught" and int(s.state) == 1 and w.soft("mask") > 1.0, "grab: with a great tree in the way it bites that, and is caught")
+	ok(w.st == "caught" and int(s.state) == 1 and w.soft("face") > 1.0, "grab: with a great tree in the way it bites that, and is caught")
 	q = _stilt("lunge")
 	w = q[2]
 	s = q[1].slabs[1]
@@ -1345,7 +1346,7 @@ func test_stilt_openings():
 	for k in Stilt.OPENS:
 		var q := _stilt()
 		var w = q[2]
-		var hard: float = w.soft("mask")
+		var hard: float = w.soft("face")
 		match k:
 			"crash":
 				w._crash("")
@@ -1356,15 +1357,15 @@ func test_stilt_openings():
 			_:
 				w._open_up(k)
 		_run(q, 7.0, func(): return w.st == k and w.mt > 0.5)
-		var key := "mask"
+		var key := "face"
 		if k == "stuck":
-			for i in range(6):
+			for i in range(8):
 				if w.feet[i].own:
 					key = "l%d" % i
-			ok(key != "mask" and float(w.feet[int(key[1])].sunk) > 20.0, "stuck: a leg is deep in the ground")
+			ok(key != "face" and float(w.feet[int(key[1])].sunk) > 20.0, "stuck: a leg is deep in the ground")
 		ok(w.st == k and w.soft(key) > hard * 2.0 and w.open() == 1.0, "%s: it's soft now" % k)
 		_run(q, 14.0, func(): return not w.st in w.OPENS)
-		ok(not w.st in w.OPENS and range(6).all(func(i): return float(w.feet[i].deep) == 0.0 or w.feet[i].own), "%s: and it gets up again" % k)
+		ok(not w.st in w.OPENS and range(8).all(func(i): return float(w.feet[i].deep) == 0.0 or w.feet[i].own), "%s: and it gets up again" % k)
 	_leave()
 
 func test_stilt_legs():
@@ -1379,19 +1380,53 @@ func test_stilt_legs():
 	ok(w.broken("legs") and w.st == "crash", "three gone and it comes down")
 	_run(q, 1.4)
 	ok(w.low(), "all the way")
-	for i in [1, 3, 4]:
+	for i in [1, 3, 4, 6, 7]:
 		w._strike([Vector2.ZERO, "l%d" % i, Vector3.ZERO, 10.0], w.top)
-	ok(w.gone_legs() == 3, "it always keeps three to walk on")
+	ok(w.gone_legs() == 3, "it always keeps the rest to walk on")
 	var seen := _run(q, 14.0, func(): return w.changed)
 	ok(w.changed and seen.has("break") and w.phase_n() == 1, "at 60% it starts pulling the wood down, and has other attacks")
 	var at: Vector2 = w.p
 	_run(q, 12.0)
-	ok(w.p.distance_to(at) > 1.0 and not w.st in ["break", "rise"], "and fights on, on three legs")
+	ok(w.p.distance_to(at) > 1.0 and not w.st in ["break", "rise"], "and fights on, on five legs")
 	w.hp = w.top * (w.FLEE - 0.01)
 	w._next()
 	ok(q[1].phase == "run", "nearly beaten, it limps back to where it slept")
 	_run(q, 30.0, func(): return q[1].phase == "last" and w.st != "bay")
-	ok(q[1].phase == "last" and w.phase_n() == 2 and w.low(), "and from there it can only crawl")
+	ok(q[1].phase == "last" and w.phase_n() == 2 and w.low(), "and from there it can only crawl: %s, %s, z %.0f, form %.2f" % [q[1].phase, w.st, w.q.z[0], w.form])
+	_leave()
+
+## Into a tree and out of it again: all the way, hard as one, and nothing jumps.
+func test_stilt_tree():
+	var q := _stilt("roots")
+	var w = q[2]
+	q[0].player.p = w.p + Vector2(0, 420)
+	var was: Array = []
+	var jump := 0.0
+	var where := ""
+	var most := 0.0
+	var hard := 1.0
+	for i in range(int(6.0 / STEP)):
+		q[0].t += STEP
+		q[1].step(STEP)
+		var now: Array = [w.o.at, w.o.head]
+		for k in range(8):
+			now.append(w.Body.bones(w.o, k)[1])
+		for b in w.Body.boughs(w.o, w.Body.back(w.o)):
+			now.append(b[0])
+		for k in range(was.size()):
+			var d: float = (now[k] as Vector3).distance_to(was[k])
+			if d > jump:
+				jump = d
+				where = "part %d at %.2f s, form %.2f" % [k, i * STEP, w.form]
+		was = now
+		if w.form > most:
+			most = w.form
+			hard = w.soft("face")
+		if w.st != "roots":
+			break
+	ok(most == 1.0 and hard < 0.1, "it shuts itself up as a tree, and is as hard as one")
+	ok(w.form < 0.05 and w.st != "roots", "and is a spider again")
+	ok(jump < 30.0 * STEP * 60.0, "nothing on it jumps on the way: %.1f, %s" % [jump, where])
 	_leave()
 
 func test_stilt_grab():
