@@ -94,7 +94,7 @@ const MOVES := {
 const SEQS := [
 	[
 		{"k": "swing", "moves": ["swing", "claw"], "end": "vent", "far": 150.0},
-		{"k": "slam", "moves": ["slam"], "end": "stuck", "far": 160.0},
+		{"k": "slam", "moves": ["swing", "slam"], "end": "stuck", "far": 160.0},
 		{"k": "late", "moves": ["claw", "slam"], "end": "stuck", "far": 150.0},
 		{"k": "toss", "moves": ["toss"], "end": "vent", "near": 80.0},
 		{"k": "stamps", "moves": ["stamps", "swing"], "end": "vent"},
@@ -102,6 +102,7 @@ const SEQS := [
 	[
 		{"k": "pour", "moves": ["pour", "swing"], "end": "vent"},
 		{"k": "swing", "moves": ["swing", "claw", "slam"], "end": "stuck", "far": 150.0},
+		{"k": "late", "moves": ["swing", "stamps"], "end": "vent", "far": 150.0},
 		{"k": "barge", "moves": ["barge"], "end": "vent", "near": 90.0},
 		{"k": "stamps", "moves": ["stamps", "slam"], "end": "stuck"},
 		{"k": "toss", "moves": ["toss", "claw"], "end": "vent", "near": 80.0},
