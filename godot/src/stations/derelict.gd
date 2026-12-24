@@ -438,7 +438,11 @@ func stats() -> Dictionary:
 
 func room_centre(i: int) -> Vector2:
 	var r: Rect2i = rooms[i]
-	return (Vector2(r.position) + Vector2(r.size) * 0.5) * T
+	var c := (Vector2(r.position) + Vector2(r.size) * 0.5) * T
+	# A hand-drawn deck may have its biggest piece right there.
+	if layout != null and not layout.drawn.is_empty():
+		return layout.clear_near(c)
+	return c
 
 func carve(r: Rect2i):
 	for y in range(r.position.y, r.end.y):
