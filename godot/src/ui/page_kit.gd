@@ -11,6 +11,7 @@ extends RefCounted
 
 const Cast := preload("res://src/onfoot/cast.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
 const GAP := 8
 
 ## A grid with as many columns as fit cards at least min_w wide.
@@ -120,6 +121,23 @@ static func card(ui, w: float, d: Dictionary) -> PanelContainer:
 		for a in d.acts:
 			f2.add_child(a)
 		v.add_child(f2)
+	return c
+
+## A card with its picture on top, w wide: the picture is a 3D model
+## (page_stage.gd) on a plate high px tall, and turns while you point at the
+## card. d as in card(), with model and spec for the picture.
+static func tile(ui, w: float, high: float, d: Dictionary) -> PanelContainer:
+	var col: Color = d.get("col", Style.CYAN)
+	var c := card(ui, w, d)
+	var words: Control = c.get_child(0)
+	c.remove_child(words)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 7)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pic := PageStage.slot(str(d.model), {"glow": Color(col, 0.5), "hover": c}.merged(d.get("spec", {})), Vector2(0, high))
+	v.add_child(PageStage.plate(pic, col, not d.get("dim", false)))
+	v.add_child(words)
+	c.add_child(v)
 	return c
 
 static func flow() -> HFlowContainer:

@@ -6,6 +6,7 @@ extends SceneTree
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
 ## (the loot panel), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## "codex:<entry>[:found]" is one Codex entry, "hangar_full" the Hangar with six ships.
 ## "died_ship" the card after losing your ship, "site died_site" the one after dying on foot.
 ## "title", "pause" and "loading" are the front menus and loading screen.
 ## "site_fine" is a boarded site with a find of each tier on the floor,
@@ -19,6 +20,7 @@ var out := "/tmp/ui_shots"
 var pages: Array = []
 var step := 0
 var wait := 0
+var last := 4                    # frames drawn before a picture
 var pending_drop := false
 var entered := false
 
@@ -84,7 +86,7 @@ func _process(_dt: float) -> bool:
 	frame += 1
 	# software renderers take seconds a frame: only draw the last few
 	# frames before a picture
-	RenderingServer.render_loop_enabled = wait > 0 and wait <= 4
+	RenderingServer.render_loop_enabled = wait > 0 and wait <= last
 	if frame == 40:
 		_setup()
 		return false
@@ -167,6 +169,25 @@ func _process(_dt: float) -> bool:
 		for i in range(6):
 			game.S.discovered[str(i)] = true
 		ui.open("market")
+	elif pg.begins_with("codex:"):
+		# codex:<entry key>[:found] one entry of the Codex, found or not yet
+		game.codex.ui_entry = pg.get_slice(":", 1)
+		game.codex.ui_cat = str(game.codex.entry(game.codex.ui_entry).cat)
+		if pg.ends_with(":found"):
+			game.codex.discover(game.codex.ui_entry, true)
+		ui.open("codex")
+		if pg.begins_with("codex:world_"):      # a globe is painted a face a frame
+			last = 45
+			wait = 50
+			return false
+	elif pg == "hangar_full":
+		# a few ships owned, one of them picked
+		for k in ["nomad", "talon", "hawkmoth", "limpet", "warhammer"]:
+			for i in range(game.db.data.HULLS.size()):
+				if str(game.db.hull(i).key) == k:
+					game.S.hull_owned.append(i)
+					ui.sel_hull = i
+		ui.open("shipyard")
 	elif pg == "hud_fight":
 		# weapons free with a laser and a cannon, missiles spent, a pile of toasts
 		var g = game

@@ -5,7 +5,6 @@ extends CanvasLayer
 
 const SYMBOLS_FONT := preload("res://assets/fonts/GALSymbols-Bold.ttf")
 const Minimap = preload("res://src/ui/minimap.gd")
-const Preview = preload("res://src/ui/preview.gd")
 const Galaxy = preload("res://src/galaxy/galaxy_map.gd")
 const Touch = preload("res://src/ui/touch.gd")
 const Style = preload("res://src/ui/ui_style.gd")

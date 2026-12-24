@@ -26,6 +26,8 @@ extends Control
 ##   base    a round projector under it; stand: it stands on it, not over it
 ##   clip    true: nothing of it shows outside its rectangle
 ##   life    whether it leans and drifts (true)
+##   wake    with life false: turns a little while pointed at (it, or its hover:
+##           the card it is on)
 ##
 ##   li      the colour slot of what it is made of or carries: an ore's index
 ##   extra   what stands by it: [{model, p (world units from its middle), k, li}]
@@ -37,6 +39,8 @@ extends Control
 ## Each is drawn by shaders/voxel_free.gdshader, in perspective, so a gun can
 ## be tipped up to look down its barrel. pin() says where a point of a model
 ## is on the page. On a page that scrolls, only the part in sight is drawn.
+## calm: a stage of still pictures, drawn again only when something moved
+## (page_stage.gd builds whole pages of cards on one).
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
@@ -62,6 +66,9 @@ var over := Callable()           # called with the stage to draw over the models
 var top: Control
 var fine := 2.0                  # picture points to a page point
 var part := Rect2()              # the part of the page that is drawn
+var calm := false                # draw again only when something on it moved
+var seen_as := 0                 # what was drawn last, as a number
+var again := 0                   # frames still to draw whatever moved
 
 func _init(game):
 	g = game
@@ -135,6 +142,7 @@ func _notification(what: int):
 
 func begin():
 	order.clear()
+	seen_as = 0
 
 func finish():
 	for k in items.keys():
@@ -149,7 +157,7 @@ func show_item(key: String, at: Control, model: String, spec := {}) -> Dictionar
 	var it: Dictionary = items.get(key, {"turn": Vector2.ZERO, "swell": 0.0, "born": t, "way": Basis.IDENTITY})
 	if str(it.get("model", model)) != model:
 		it.turn = Vector2.ZERO           # something else now stands there
-	it.merge({"at": at, "model": model, "li": 0, "figure": "", "look": {}, "you": false, "lie": "flat", "yaw": 0.0, "pitch": 0.0, "spin": 0.0, "drag": false, "glow": Color(0, 0, 0, 0), "dim": 0.0, "card": null, "room": 0.86, "base": false, "stand": false, "clip": false, "life": true, "extra": []}, true)
+	it.merge({"at": at, "model": model, "li": 0, "figure": "", "look": {}, "you": false, "lie": "flat", "yaw": 0.0, "pitch": 0.0, "spin": 0.0, "drag": false, "glow": Color(0, 0, 0, 0), "dim": 0.0, "card": null, "room": 0.86, "base": false, "stand": false, "clip": false, "life": true, "wake": false, "hover": null, "extra": []}, true)
 	it.merge(spec, true)
 	items[key] = it
 	order.append(key)
@@ -201,11 +209,23 @@ func _process(dt: float):
 		m = Vector2.ZERO
 	mouse = mouse.lerp(m, clampf(dt * 5.0, 0.0, 1.0))
 	var here := get_global_mouse_position()
+	var reads := 2                   # new models read from disk in one frame
 	for k in order:
 		var it: Dictionary = items[k]
 		var r := rect(it)
-		var lit: bool = it.life and not g.touch and r.has_area() and Rect2(it.at.global_position, it.at.size).has_point(here)
+		if calm and not part.intersects(r):
+			it.erase("mid")              # out of sight: not even read yet
+			continue
+		if calm and not it.you and it.lie != "worn" and not vox.sprites.has(it.model):
+			if reads <= 0:
+				it.erase("mid")
+				continue
+			reads -= 1
+		var under = it.hover if it.hover is Control and is_instance_valid(it.hover) else it.at
+		var lit: bool = (it.life or it.wake) and not g.touch and r.has_area() and (not calm or part.has_point(get_global_transform().affine_inverse() * here)) and Rect2(under.global_position, under.size).has_point(here)
 		it.swell = lerpf(it.swell, 1.0 if lit else 0.0, clampf(dt * 9.0, 0.0, 1.0))
+		if it.swell < 0.004 and not lit:
+			it.swell = 0.0
 		it.idle = float(it.get("idle", 9.0)) + dt
 		if held != k:
 			if it.spin != 0.0:
@@ -218,13 +238,35 @@ func _process(dt: float):
 		var lean := Vector2.ZERO
 		if it.life:
 			lean = Vector2(mouse.x * LEAN.x, mouse.y * LEAN.y) + Vector2(sin(t * 0.7 + i * 1.9) * 0.07, sin(t * 0.9 + i * 2.7) * 0.035)
+		elif it.wake:
+			it.woke = float(it.get("woke", 0.0)) + dt if it.swell > 0.0 else 0.0
+			lean = Vector2(0.5 * sin(float(it.woke) * 1.3) * it.swell, 0.0)
 		it.now = Vector2(float(it.yaw) + it.turn.x + lean.x, clampf(float(it.pitch) + it.turn.y + lean.y, -1.4, 1.4))
 		_place(it, r, i)
-	if not g.touch or Engine.get_process_frames() % 2 == 0:      # half as often on a phone
+	if calm:
+		var now := _state()
+		if now != seen_as:
+			seen_as = now
+			again = 2
+		elif again <= 0:
+			return
+		again -= 1
+		_models()
+		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	elif not g.touch or Engine.get_process_frames() % 2 == 0:      # half as often on a phone
 		_models()
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	queue_redraw()
 	top.queue_redraw()
+
+## Everything that shows, as a number: the same as last time means nothing moved.
+func _state() -> int:
+	var l: Array = [part, vp.size]
+	for k in order:
+		var it: Dictionary = items[k]
+		if it.has("mid"):
+			l.append([k, it.mid, it.k, it.way, it.dim, it.li, it.r, it.vol.is_empty()])
+	return hash(l)
 
 ## Its scale and middle on the page.
 func _place(it: Dictionary, r: Rect2, i: float):
@@ -547,15 +589,15 @@ func base_w(it: Dictionary) -> float:
 func _draw():
 	for key in order:
 		var it: Dictionary = items[key]
-		if not it.has("r") or not (it.r as Rect2).has_area():
+		if not it.has("mid") or not (it.r as Rect2).has_area():
 			continue
 		var col: Color = it.glow
 		if it.card is Control and is_instance_valid(it.card):
 			var cr := Rect2(get_global_transform().affine_inverse() * it.card.global_position, it.card.size)
 			for i in range(5):
-				draw_rect(cr.grow(1.0 + i * 1.6), Color(col, (0.16 + 0.10 * it.swell + 0.03 * sin(t * 1.6 + cr.position.y)) * (1.0 - i * 0.19)), false, 2.0)
+				draw_rect(cr.grow(1.0 + i * 1.6), Color(col, (0.16 + 0.10 * it.swell + (0.0 if calm else 0.03 * sin(t * 1.6 + cr.position.y))) * (1.0 - i * 0.19)), false, 2.0)
 		if col.a > 0.0:
-			halo(self, it.mid, Vector2(minf(it.r.size.x * 0.5, maxf(it.wide * 0.75, it.tall * 1.3)), minf(it.r.size.y * 0.55, it.tall * 1.25)), col, (0.42 + 0.05 * sin(t * 1.6 + it.mid.y) + 0.16 * it.swell) * col.a)
+			halo(self, it.mid, Vector2(minf(it.r.size.x * 0.5, maxf(it.wide * 0.75, it.tall * 1.3)), minf(it.r.size.y * 0.55, it.tall * 1.25)), col, (0.42 + (0.0 if calm else 0.05 * sin(t * 1.6 + it.mid.y)) + 0.16 * it.swell) * col.a)
 		if it.base:
 			var f := foot(it)
 			var w := base_w(it) * 0.30

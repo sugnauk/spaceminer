@@ -13,6 +13,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
 const Routes := preload("res://src/ui/routes.gd")
 const Page := preload("res://src/ui/page_kit.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
 const Law := preload("res://src/ui/law_kit.gd")
 
 var ui
@@ -58,15 +59,8 @@ func _w() -> float:
 func build_home(body: VBoxContainer):
 	var cl: Dictionary = g.goals.corp_level() if g.get("goals") != null else {}
 	var wi := int(g.S.current)
-	var gr := Page.grid(ui, 300.0, 3)
-	var cw := Page.cell_w(gr)
-	body.add_child(gr)
-	gr.add_child(_hero(cw, "coin", Style.GOLD, "Credits", g.fmt(float(g.S.credits)) + " CR", "%d plans owned" % g.plans.owned_count(), -1.0))
-	if not cl.is_empty():
-		gr.add_child(_hero(cw, "corp", Style.CYAN, "Corporation", "LEVEL %d" % int(cl.level), "%s / %s XP" % [g.fmt(cl.xp), g.fmt(cl.next)], float(cl.frac)))
-	var hull: Dictionary = g.db.hull(int(g.S.hull_id))
-	var pic: TextureRect = ui.vicon(g.vworld.hull_thumb(int(g.S.hull_id)) if g.vworld else null, Vector2(96, 60))
-	gr.add_child(_hero(cw, "ship", Style.ACCENT, "Flying", str(hull.name).to_upper(), "At %s, %s" % [str(g.db.planets[wi].name), str(g.db.systems[g.db.system_of(wi)].name)], -1.0, pic))
+	body = PageStage.page(ui, body)
+	body.add_child(_front(cl, wi))
 	# alerts the HUD is showing now
 	var alerts: Array = []
 	for c in ui.get("alert_cards") if ui.get("alert_cards") != null else []:
@@ -105,7 +99,7 @@ func build_home(body: VBoxContainer):
 		ui.btn("Contracts  " + g.controls.hotkey("win_contracts"), func(): ui.open("c_active" if n > 0 else "c_all"), false, "", 8)]))
 	# every app, as a big tile with what is going on in it
 	body.add_child(ui.header("Apps"))
-	var grid := Page.grid(ui, 190.0, 6)
+	var grid := Page.grid(ui, 172.0, 6)
 	var aw := Page.cell_w(grid)
 	body.add_child(grid)
 	for i in range(Routes.APPS.size()):
@@ -131,29 +125,65 @@ func build_home(body: VBoxContainer):
 		body.add_child(Kit.notice(ui, str(log[i][1]), log[i][2]))
 	body.add_child(_left(ui.btn("Full log", func(): ui.open("log"), false, "", 8)))
 
-## A big number on a card: Home's top row.
-func _hero(w: float, icon: String, col: Color, cap: String, big: String, sub: String, frac: float, pic: Control = null) -> PanelContainer:
+## Home's top: you and the ship you fly, standing there, and your numbers.
+func _front(cl: Dictionary, wi: int) -> Control:
+	var w: float = ui.content_size().x - 26.0
+	var narrow := w < 760.0
+	var high := 190.0 if narrow else 250.0
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var me := PageStage.you(Vector2(120 if narrow else 190, high), {"room": 1.0, "glow": Color(Style.NEON, 0.5)})
+	row.add_child(PageStage.plate(me, Style.NEON))
+	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	var hs := PageStage.hull(g, int(g.S.hull_id), {"glow": Color(Color(str(h.get("color", "#888888"))).lightened(0.25), 0.6), "room": 0.86})
+	var ship := PageStage.showpiece(hs.model, hs.spec, Vector2(0, high))
+	var sp := PageStage.plate(ship, Style.ACCENT)
+	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(sp)
+	var name_: VBoxContainer = ui.vbox([Kit.text(ui, "label", "Flying", Style.DIM), Kit.text(ui, "number", str(h.name).to_upper(), Style.ACCENT),
+		ui.lbl("At %s, %s" % [str(g.db.planets[wi].name), str(g.db.systems[g.db.system_of(wi)].name)], 8, Style.DIM)])
+	name_.add_theme_constant_override("separation", 1)
+	name_.position = Vector2(12, 8)
+	ship.add_child(name_)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	row.add_child(v)
+	var cw := 190.0 if narrow else 280.0
+	var tiles: Array = [_hero(cw, "vx_find_cr", Style.GOLD, "Credits", g.fmt(float(g.S.credits)) + " CR", "%d plans owned" % g.plans.owned_count(), -1.0)]
+	if not cl.is_empty():
+		tiles.append(_hero(cw, "vx_struct_tradeport", Style.CYAN, "Corporation", "LEVEL %d" % int(cl.level), "%s / %s XP" % [g.fmt(cl.xp), g.fmt(cl.next)], float(cl.frac)))
+	for x in tiles:
+		x.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(x)
+	return row
+
+## A big number on a card, with a model of what it counts.
+func _hero(w: float, model: String, col: Color, cap: String, big: String, sub: String, frac: float) -> PanelContainer:
 	var c := PanelContainer.new()
 	c.custom_minimum_size.x = w
 	c.add_theme_stylebox_override("panel", Page.box(col))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	c.add_child(h)
-	h.add_child(Page.plate(pic if pic != null else Style.icon_rect(icon, 4, col), col, Vector2(100, 64) if pic != null else Vector2(64, 64)))
+	h.add_child(PageStage.slot(model, PageStage.THING.merged({"room": 1.0, "glow": Color(col, 0.6), "hover": c}, true), Vector2(minf(94.0, w * 0.34), 80)))
 	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 1)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
 	v.add_child(Kit.text(ui, "label", cap, Style.DIM))
 	v.add_child(Kit.text(ui, "number", big, col))
 	if frac >= 0.0:
-		var b: Control = ui.bar(w - 100.0, 7, col)
+		var b: Control = ui.bar(w - 140.0, 7, col)
 		b.value = frac
 		v.add_child(b)
 	v.add_child(ui.lbl(sub, 8, Style.DIM))
 	return c
 
-## An app as a tile: icon, name, its key and one live line. The whole tile is
+## What each app is about, as a model on its tile ("ship": the one you fly).
+const APP_MODELS := {"contracts": "vx_fc_terminal", "map": "vx_bh_globe", "corp": "vx_struct_factory", "market": "vx_dec_crates", "records": "vx_dw_recorder"}
+
+## An app as a tile: its model, name, its key and one live line. The whole tile is
 ## the button.
 func _app_tile(a: Array, i: int, w: float) -> Button:
 	var id: String = a[0]
@@ -168,16 +198,14 @@ func _app_tile(a: Array, i: int, w: float) -> Button:
 		"market": line = "Goods and ore prices"
 		"records": line = "Wanted" if g.law.max_wanted() > 0 else "Clean record"
 	var b: Button = ui.btn("", func(): ui.open(id), false, "%s  [%d]" % [a[1], (i + 1) % 10], 8)
-	b.custom_minimum_size = Vector2(w, 64)
-	var h := HBoxContainer.new()
+	b.custom_minimum_size = Vector2(w, 122)
+	var h := VBoxContainer.new()
 	h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	h.add_theme_constant_override("separation", 10)
-	var ic := Style.icon_rect(str(a[2]), 3, Style.ACCENT)
-	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(ic)
+	h.add_theme_constant_override("separation", 4)
+	var m := PageStage.hull(g, int(g.S.hull_id)) if id == "ship" else {"model": str(APP_MODELS.get(id, "vx_fc_terminal")), "spec": PageStage.THING}
+	h.add_child(PageStage.slot(m.model, (m.spec as Dictionary).merged({"glow": Color(Style.NEON, 0.45), "hover": b, "room": 0.95}, true), Vector2(0, 66)))
 	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", 0)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(Kit.text(ui, "strong", str(a[1]), Color.WHITE))
@@ -350,6 +378,14 @@ func build_insurance(body: VBoxContainer):
 		var flying := i == int(g.S.hull_id)
 		gr.add_child(_ship_card(i, Page.cell_w(gr), {"tag": "FLYING" if flying else "", "tag_col": Style.GOLD, "sub": str(h.get("role", "")), "chips": chips}))
 	body.add_child(_left(ui.btn("Cargo insurance (Market > Commodities)", func(): ui.open("trade"), false, "", 8)))
+
+## A hull as a tile: itself, live, over its name.
+func _ship_tile(i: int, w: float, d: Dictionary) -> PanelContainer:
+	var h: Dictionary = g.db.hull(i)
+	var m := PageStage.hull(g, i, {"room": 0.94})
+	var c := {"model": m.model, "spec": m.spec, "col": Color(str(h.get("color", "#888888"))).lightened(0.25), "title": str(h.name)}
+	c.merge(d, true)
+	return Page.tile(ui, w, 128.0, c)
 
 ## A hull as a card: its voxel model, its maker's colour, whatever d adds.
 func _ship_card(i: int, w: float, d: Dictionary) -> PanelContainer:
@@ -534,6 +570,7 @@ func _smuggling(body: VBoxContainer):
 ## Every hull on sale, by maker, with a route to the Sales Hall. Buying,
 ## renting and insuring happen there in person (proposal decision 2).
 func build_ships(body: VBoxContainer):
+	body = PageStage.page(ui, body)
 	body.add_child(ui.wrap_lbl("Every hull on the market, bought in person. Station yards sell small ships; land at a capital city for medium and larger ones. A few can't be bought, only earned.", 8, Style.DIM, _w()))
 	var by := {}
 	var order: Array = []
@@ -546,14 +583,14 @@ func build_ships(body: VBoxContainer):
 		by[br].append(i)
 	for br in order:
 		body.add_child(ui.header(str(br)))
-		var gr := Page.grid(ui, 330.0, 3)
+		var gr := Page.grid(ui, 240.0, 5)
 		body.add_child(gr)
 		(by[br] as Array).sort_custom(func(a, b): return float(g.db.hull(a).price) < float(g.db.hull(b).price))
 		for i in by[br]:
 			var h: Dictionary = g.db.hull(i)
 			var own: bool = g.S.hull_owned.has(i)
 			var cls := str(h.get("cls", "S")).to_upper()
-			gr.add_child(_ship_card(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else g.fmt(g.purchases.hull_cost(i)) + " CR", "tag_col": Style.GOOD if own else Style.GOLD,
+			gr.add_child(_ship_tile(i, Page.cell_w(gr), {"tag": "OWNED" if own else g.laurels.tag(i) if g.laurels.earned_only(i) else g.fmt(g.purchases.hull_cost(i)) + " CR", "tag_col": Style.GOOD if own else Style.GOLD,
 				"sub": str(h.get("role", "")) if own or not h.has("earned") else str(h.earned), "tip": str(h.get("desc", "")) + ("" if own or g.hull_lock(i) == "" else "\n" + g.hull_lock(i)),
 				"chips": [[str(ui.w_ship.CLASS_NAMES.get(cls, cls)).capitalize(), Style.CYAN], ["Cargo %d" % int(h.get("cargo", 10)), Style.DIM], ["Speed %d" % int(200.0 * float(h.get("spd", 1.0))), Style.DIM]]}))
 

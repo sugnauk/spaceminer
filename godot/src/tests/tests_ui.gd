@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models, test_ware_models]
+	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models, test_ware_models, test_codex_models, test_page_stage]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -183,6 +183,50 @@ func test_job_models():
 	ca.stage._drag("hero", it.at, move)
 	ok(it.turn.x > 0.5, "dragging turns it")
 	ca.stage.held = null
+	g.ui.close()
+
+## Every Codex entry has something to show over its projector.
+func test_codex_models():
+	var CM = preload("res://src/ui/codex_model.gd")
+	var st = preload("res://src/ui/stage3d.gd").new(g)
+	g.add_child(st)
+	var bad: Array = []
+	for e in g.codex.entries():
+		var d: Dictionary = CM.of(g, str(e.key))
+		if d.has("world"):
+			continue
+		if d.is_empty() or (st._lay(d.spec.figure, d.spec.draw) if d.spec.has("figure") else st.volume(str(d.model))).is_empty():
+			bad.append(str(e.key))
+	ok(bad.is_empty(), "every Codex entry has a model (without: %s)" % [bad])
+	st.free()
+
+## Put the open page's slots on their stages now, not at the end of the frame.
+func _gather():
+	for c in g.ui.body.get_children():
+		if c.has_method("gather"):
+			c.gather()
+
+## The card pages: their pictures are 3D slots on two stages, only what is in
+## sight is read, and a page nobody touches is not drawn again and again.
+func test_page_stage():
+	g.codex.discover("fac_concord", true)
+	g.codex.ui_cat = "factions"
+	g.codex.ui_entry = "fac_concord"
+	for p in ["home", "shipyard", "ships", "codex"]:
+		g.ui.open(p)
+		_gather()
+		var two: Array = g.ui.get_meta("page_stages")
+		ok(two[0].items.size() + two[1].items.size() > 0, "%s shows models" % p)
+		if p == "ships":
+			ok(two[0].items.size() == g.db.data.HULLS.size(), "every ship on the market has its model")
+	g.ui.open("home")
+	_gather()
+	var calm = g.ui.get_meta("page_stages")[0]
+	for i in range(4):
+		calm._process(0.1)
+	var was: int = calm.seen_as
+	calm._process(0.1)
+	ok(calm.calm and calm.again <= 0 and calm.seen_as == was, "a page left alone is not drawn again")
 	g.ui.close()
 
 ## Everything a shop sells has a model to show, on its row and on its card.

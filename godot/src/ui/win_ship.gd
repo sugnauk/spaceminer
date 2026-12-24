@@ -6,6 +6,7 @@ const UI := preload("res://src/ui/ui.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Page := preload("res://src/ui/page_kit.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 
@@ -171,10 +172,12 @@ func build_shipyard():
 	var remote := ui.remote_shop()
 	if ui.sel_hull < 0 or (remote and not g.S.hull_owned.has(ui.sel_hull)):
 		ui.sel_hull = int(g.S.hull_id)
+	var body := PageStage.page(ui, ui.body)
 	if remote:
-		ui.body.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ". Paint is done at any exchange.", 8, ui.C_CYAN, 420))
+		body.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ". Paint is done at any exchange.", 8, ui.C_CYAN, 700))
 	var cols := HBoxContainer.new()
-	ui.body.add_child(cols)
+	cols.add_theme_constant_override("separation", 12)
+	body.add_child(cols)
 	# hull list: grouped by class or maker, filtered to owned or one brand
 	var list := VBoxContainer.new()
 	list.custom_minimum_size.x = 290
@@ -217,20 +220,37 @@ func build_shipyard():
 			var info := ui.vbox([b, ui.lbl("   " + sub, 8, ui.C_DIM)])
 			info.add_theme_constant_override("separation", 0)
 			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			list.add_child(ui.hbox([stripe, ui.vicon(g.vworld.hull_thumb(i) if g.vworld else null, Vector2(64, 36)), info]))
-	# preview and the stat sheet
+			var m := PageStage.hull(g, i, {"glow": Color(stripe.color.lightened(0.25), 0.7 if i == ui.sel_hull else 0.35), "room": 1.0})
+			var row: HBoxContainer = ui.hbox([stripe, PageStage.slot(m.model, m.spec, Vector2(76, 46)), info])
+			(row.get_child(1).get_meta(PageStage.META).spec as Dictionary).hover = row
+			list.add_child(row)
+	# the ship itself on its projector, over the stat sheet and the equipment
+	var sel := ui.sel_hull
+	var h: Dictionary = g.db.hull(sel)
+	var owned2: bool = g.S.hull_owned.has(sel)
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 10)
+	cols.add_child(right)
+	var tint := Color(str(h.get("color", "#e3e8ee"))).lightened(0.2)
+	var big := PageStage.hull(g, sel, {"glow": Color(tint, 0.7), "room": 0.9})
+	var show := Control.new()
+	show.custom_minimum_size = Vector2(0, 300)
+	right.add_child(PageStage.plate(show, tint))
+	var ship := PageStage.showpiece(big.model, big.spec, Vector2.ZERO)
+	ship.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ship.offset_left = 130                    # clear of its name
+	show.add_child(ship)
+	var name_: VBoxContainer = ui.vbox([ui.title_lbl(str(h.name).to_upper(), 32, Color.WHITE), ui.lbl(str(h.brand) + "  •  Class " + str(h.get("cls", "S")) + "  •  " + str(h.role), 8, tint)])
+	name_.position = Vector2(12, 6)
+	show.add_child(name_)
+	cols = HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 14)
+	right.add_child(cols)
 	var mid := VBoxContainer.new()
 	mid.custom_minimum_size.x = 330
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(mid)
-	var pv = ui.Preview.new(g)
-	pv.hull = ui.sel_hull
-	mid.add_child(pv)
-	var sel := ui.sel_hull
-	var h: Dictionary = g.db.hull(sel)
-	var owned2: bool = g.S.hull_owned.has(sel)
-	mid.add_child(ui.lbl(str(h.name).to_upper(), 16, ui.C_GOLD))
-	mid.add_child(ui.lbl(str(h.brand) + "  •  Class " + str(h.get("cls", "S")) + "  •  " + str(h.role), 8, Color(str(h.get("color", "#e3e8ee"))).lightened(0.2)))
 	mid.add_child(ui.wrap_lbl(str(h.get("desc", "")), 8, ui.C_DIM, 320))
 	mid.add_child(ui.lbl(loadout_text(h), 8, ui.C_CYAN))
 	var extras: Array = []
@@ -347,10 +367,15 @@ func build_equipment(cols: HBoxContainer, remote: bool):
 	for slot in g.db.slots:
 		var cur: Dictionary = g.db.eq(slot, int(g.S.equipment[slot]))
 		var sbn := ui.btn(slot.to_upper() + "\n" + cur.name, func(): ui.sel_slot = slot, false, "", 8)
-		sbn.custom_minimum_size = Vector2(110, 30)
+		sbn.custom_minimum_size = Vector2(118, 30)
 		if slot == ui.sel_slot:
 			sbn.add_theme_color_override("font_color", ui.C_GOLD)
-		grid.add_child(sbn)
+		var on: bool = slot == ui.sel_slot
+		var part := PageStage.slot(Items.PART + str(Items.SLOT_PART.get(slot, "cargo")), PageStage.THING.merged({"room": 1.15, "glow": Color(ui.C_GOLD if on else Style.NEON, 0.55)}, true), Vector2(118, 56))
+		var cell := ui.vbox([PageStage.plate(part, ui.C_GOLD if on else Style.NEON), sbn])
+		cell.add_theme_constant_override("separation", 0)
+		(part.get_meta(PageStage.META).spec as Dictionary).hover = cell
+		grid.add_child(cell)
 	eqcol.add_child(grid)
 	var items: Array = g.db.data.EQUIPMENT[ui.sel_slot]
 	var curi := int(g.S.equipment[ui.sel_slot])

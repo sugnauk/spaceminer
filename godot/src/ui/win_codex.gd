@@ -14,6 +14,9 @@ extends RefCounted
 ## progress toward the ones still locked.
 
 const Style := preload("res://src/ui/ui_style.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
+const CodexModel := preload("res://src/ui/codex_model.gd")
+const PlanetHD := preload("res://src/galaxy/planet_hd.gd")
 const Feats := preload("res://src/progression/feats.gd")
 
 var g
@@ -51,6 +54,7 @@ func build(parent: Container, page: String, width := 900.0):
 
 func build_codex(parent: Container, width: float):
 	var cx = g.codex
+	parent = PageStage.page(ui, parent)
 	var n: int = cx.count()
 	var tot: int = cx.total()
 	var head: HBoxContainer = ui.hbox([ui.lbl("%d / %d" % [n, tot], 16, ui.C_CYAN), ui.lbl("  ENTRIES DISCOVERED", 8, ui.C_DIM)])
@@ -130,6 +134,7 @@ func build_codex(parent: Container, width: float):
 	if e.is_empty():
 		v.add_child(ui.lbl("No entries here yet.", 8, ui.C_DIM))
 		return
+	v.add_child(_picture(str(e.key), cx.is_unlocked(str(e.key)), tw - 24.0))
 	v.add_child(ui.lbl(cx.cat_name(str(e.cat)).to_upper(), 8, ui.C_DIM))
 	if cx.is_unlocked(str(e.key)):
 		v.add_child(ui.title_lbl(str(e.title).to_upper(), 16, Color.WHITE))
@@ -138,6 +143,41 @@ func build_codex(parent: Container, width: float):
 	else:
 		v.add_child(ui.title_lbl("???", 16, ui.C_DIM))
 		v.add_child(ui.wrap_lbl("Not yet discovered.  Hint: " + str(e.hint), 8, ui.C_DIM, tw - 24.0))
+
+## The entry itself, standing over a projector: turn it by dragging. One you
+## have not found yet: a ship is a dark shape, anything else is not shown.
+func _picture(key: String, on: bool, w: float) -> Control:
+	var px := Vector2(w, clampf(w * 0.5, 180.0, 330.0))
+	var d: Dictionary = CodexModel.of(g, key)
+	if d.has("world") and on:
+		return PageStage.plate(_globe(str(d.world), px), ui.C_CYAN)
+	if d.is_empty() or d.has("world") or not (on or key.begins_with("ship_")):
+		var q: Label = ui.lbl("?", 32, Color(ui.C_DIM, 0.6))
+		q.custom_minimum_size = px
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		return PageStage.plate(q, ui.C_DIM, false)
+	var spec: Dictionary = (d.spec as Dictionary).merged({"glow": Color(ui.C_CYAN, 0.7 if on else 0.35), "room": float(d.spec.room) * 0.9, "dim": 0.0 if on else 0.94}, true)
+	return PageStage.plate(PageStage.showpiece(str(d.model), spec, px), ui.C_CYAN, on)
+
+const GLOBE := {"body": 0.86, "tilt": 0.5, "lights": 0.8, "ring_in": 50.0, "ring_out": 51.0}
+
+## A world of that kind.
+func _globe(kind: String, px: Vector2) -> Control:
+	var box := Control.new()
+	box.custom_minimum_size = px
+	var hd = PlanetHD.new(256)
+	box.add_child(hd)
+	var r := ColorRect.new()
+	r.material = hd.material
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size = Vector2(px.y, px.y)
+	r.position = (px - r.size) * 0.5
+	box.add_child(r)
+	for k in GLOBE:
+		hd.material.set_shader_parameter(k, GLOBE[k])
+	hd.show_planet(PlanetHD.describe({"type": kind, "seed": 1000 + hash(kind) % 500, "color": "#ffffff"}))
+	return box
 
 # ------------------------------------------------------------ achievements
 
