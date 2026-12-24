@@ -45,8 +45,8 @@ var front_y := INF
 var front_end := INF
 var front_lift := 0.0       # the lift of its energy draws (flames), which can't carry their own
 const LIFT_MAX := 512.0      # shaders/voxel.gdshader: the most lift a front_y layer can tell it
-var life = null            # models that light or stir the air round them (art/room_life.gd): name -> row
-var seen: Array = []       # and those of them drawn this frame, for art/air.gd: [name, pos, lift]
+var life = null            # what each model does to the air round it (art/room_life.gd): {known: name -> row, find}
+var seen: Array = []       # and those that do something, drawn this frame, for art/air.gd: [row, pos, lift]
 var mirrored: Callable     # given each frame's sorted draws, for the water to mirror (art/liquid.gd)
 
 ## Engine states for ship models, carried in the draw tint (see engines()).
@@ -196,8 +196,12 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 			return
 	if rise.is_valid():
 		lift += rise.call(pos)
-	if life != null and life.has(name):
-		seen.append([name, pos, lift])
+	if life != null:
+		var row = life.known.get(name)
+		if row == null:
+			row = life.find.call(name)
+		if not row.is_empty():
+			seen.append([row, pos, lift])
 	scale *= float(s.get("fine", 1.0))
 	lift += float(s.get("base", 0)) * VOXEL * scale      # cropped model: its lowest slice is this high (heads.py)
 	var atlas: bool = s.get("volume_atlas", false)

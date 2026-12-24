@@ -17,13 +17,13 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_air_rows, test_air_room]
+	return [test_air_rows, test_air_wilds, test_air_room]
 
 func test_air_rows():
 	var lost: Array = []
 	var bad: Array = []
 	for k in Life.table():
-		if not FileAccess.file_exists("res://assets/voxel/%s.json" % k):
+		if not ["", "_0", "_v0", "_0_v2"].any(func(tail): return FileAccess.file_exists("res://assets/voxel/%s%s.json" % [k, tail])):
 			lost.append(k)
 		for e in Life.table()[k]:
 			if e.size() < 5 or int(e[0]) < 0 or int(e[0]) > Life.THROB or not e[1] is Vector3 or not e[2] is Vector2 or not e[3] is Color or float(e[4]) > 2.0:
@@ -32,6 +32,13 @@ func test_air_rows():
 	ok(bad.is_empty(), "and every row reads %s" % str(bad))
 	for k in ["vx_ft_tank", "vx_at_hearth", "vx_int_food_coffee", "vx_sc_opt_galley", "vx_keep_" + str(load("res://src/stations/keepsakes.gd").ITEMS.keys()[0])]:
 		ok(Life.table().has(k), "%s does something" % k)
+	ok(Life.find("vx_cd_tree_v2") == Life.OF["vx_cd_tree"] and not Life.find("vx_ad#tv#12").is_empty() and Life.find("vx_no_such").is_empty(), "variants and screens too, and the rest nothing")
+
+func test_air_wilds():
+	var Biomes = load("res://src/planets/biomes.gd")
+	var Surface = load("res://src/planets/surface.gd")
+	var lost: Array = Biomes.LANDS.keys().filter(func(k): return not Surface.WILD_AIRS.has(k) and not k in Biomes.AIRLESS)
+	ok(lost.is_empty(), "every biome under a sky has its clouds and sun %s" % str(lost))
 
 ## A bare room with what the air asks of one.
 class Room extends Node2D:
@@ -40,6 +47,12 @@ class Room extends Node2D:
 	var player := {"p": Vector2(50, 50)}
 	var hud := Control.new()
 	var modal = null
+	var map := {}
+	var flashes: Array = []
+	var booms: Array = []
+	const BOOM_T := 0.75
+	func blocked(p: Vector2, _r: float) -> bool:
+		return p.x > 900.0
 	func _init():
 		vox = load("res://src/art/voxel.gd").new(null)
 		vox.view_tan = 0.9
@@ -60,7 +73,7 @@ func test_air_room():
 	ok(a.get_index() == r.world.get_index() + 1 and a.get_index() < r.hud.get_index(), "it lies over the room and under its HUD")
 	ok(Air.over(r) == a and Air.over(g) == null, "a scene's air is found by the scene")
 	r.vox.put("vx_at_lamp", Vector2(20, 20), 0.0, 1.0)
-	ok(a.seen.size() == 1 and a.seen[0][0] == "vx_at_lamp", "a lamp drawn in the room is noticed")
+	ok(a.seen.size() == 1 and a.seen[0][0] == Life.OF["vx_at_lamp"], "a lamp drawn in the room is noticed")
 	var guided: Dictionary = g.S.get("guided", {}).duplicate()
 	if g.guided.active():
 		g.guided.skip()
@@ -82,6 +95,16 @@ func test_air_room():
 	ok(r.hud.modulate.a > 0.95, "and is back when you move")
 	Air.pulse(r, Vector2.ZERO, Color.WHITE)
 	ok(a.pulses.size() == 1, "something that happens sends a wave of light")
+	r.map = {"stores": [{"r": Rect2(0, 0, 50, 50)}]}
+	r.flashes = [{"p": Vector2.ZERO, "t": 0.05, "t0": 0.1, "size": 6.0, "col": Color.WHITE}]
+	r.booms = [{"p": Vector2.ZERO, "t": 0.2, "r": 60.0}]
+	a.pts.clear()
+	a._shots()
+	ok(a.pts.size() == 8, "a shot and an explosion light the floor")
+	a.want.wet = 0.8
+	a.mood.wet = 0.8
+	a._floor_map()
+	ok(a.wet_img != null and a.wet_img.get_pixelv(-a.wet_at.position).r > 0.5 and a.wet_img.get_pixelv(Vector2i(40, 0) - a.wet_at.position).r < 0.5, "open floor is wet, what stands on it isn't")
 	g.settings["air"] = "off"
 	a._process(0.05)
 	ok(not a.visible, "Atmosphere off hides it all")

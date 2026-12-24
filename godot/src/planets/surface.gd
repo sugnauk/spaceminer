@@ -713,6 +713,27 @@ const MISSION_LOOKS := {
 		"ranges": Color(0.35, 0.26, 0.24), "fog": Color(0.6, 0.4, 0.32, 0.6), "lamp": Color(1.0, 0.45, 0.15), "lamp_k": 1.1, "lamp_r": 160.0},
 }
 
+## The air out here (art/air.gd): sun coming down between the trees, clouds
+## going over open ground, and in a capital the neon standing in wet air and
+## on wet streets. [clouds, rays, dust] by what grows there; the hour and the
+## mist's colour come from the look.
+const WILD_AIRS := {"meadow": [0.34, 0.25, 0.25], "woodland": [0.2, 0.75, 0.5], "savanna": [0.3, 0.3, 0.4], "marsh": [0.22, 0.55, 0.5],
+	"beach": [0.24, 0.2, 0.0], "jungle": [0.14, 0.95, 0.6], "desert": [0.12, 0.0, 0.3], "oasis": [0.12, 0.35, 0.3], "badlands": [0.26, 0.15, 0.3],
+	"ironwood": [0.28, 0.35, 0.4], "ashland": [0.36, 0.0, 0.6], "emberwood": [0.26, 0.4, 0.7], "fungal": [0.22, 0.6, 0.9], "mire": [0.3, 0.5, 0.7],
+	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0]}
+const DRY_CITIES := ["desert", "metallic", "volcanic"]          # it hasn't rained here in years
+func air_mood() -> Dictionary:
+	if map.has("areas"):
+		return {"glow": 1.0, "life": 1.4, "haze": 0.18, "haze_col": (look.haze as Color).lerp(Color(1.0, 0.8, 0.95), 0.45), "bleed": 0.35, "motes": 0.3, "edge": 0.34,
+			"wet": 0.12 if str(site.get("ptype", "")) in DRY_CITIES else 0.85, "hush": str(mission.type) == "none"}
+	if int(map.biome) == 1:
+		return {"haze": 0.0, "edge": 0.34}             # no air to hang in
+	var a: Array = WILD_AIRS.get(Biomes.key_of(site), [0.2, 0.2, 0.2])
+	var clear := 1.0 - float(wx.strength)
+	var day := clampf(float(look.sun_power) * 2.2 - 0.6, 0.0, 1.0) * clear
+	return {"clouds": float(a[0]) * day, "rays": float(a[1]) * day, "motes": float(a[2]) * clear,
+		"haze_col": (look.haze as Color).lerp(look.sun_col, 0.5), "haze": 0.08 + 0.1 * float(a[1]) * clear}
+
 func mission_look(lk: Dictionary):
 	var kind := str(map.get("kind", ""))
 	if kind == "den" and str(map.get("beast", "")) == "kraken":

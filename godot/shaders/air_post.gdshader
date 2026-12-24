@@ -19,6 +19,13 @@ uniform float haze = 0.08;
 uniform vec3 haze_col : source_color = vec3(1.0, 0.92, 0.8);
 uniform float motes = 0.5;
 uniform float edge = 0.3;                       // how dark the frame's corners go
+uniform sampler2D wet_map : filter_linear, repeat_disable, hint_default_black;   // open floor, a texel a tile
+uniform vec4 wet_rect = vec4(0.0, 0.0, 1.0, 1.0);
+uniform float wet = 0.0;                        // how much that floor mirrors what shines above it
+uniform float clouds = 0.0;                     // shadows of clouds going over
+uniform float rays = 0.0;                       // sun coming down in shafts
+uniform vec4 roofs[6];                          // floors with a roof over them (left, top, right, bottom)
+uniform int roof_n = 0;
 uniform float clock = 0.0;
 uniform int fine = 1;                           // 0: the cheap version, glow and edges only
 
@@ -98,10 +105,58 @@ void fragment() {
 			}
 		}
 	}
+	float shade = 0.0;
+	if (fine > 0) {
+		vec2 room = (at - to_room.xy) / to_room.zw;
+		if (wet > 0.01) {
+			float open = texture(wet_map, (room - wet_rect.xy) / wet_rect.zw).r;
+			if (open > 0.02) {
+				// a wet street or a waxed floor: what shines higher up the picture
+				// runs down over it, broken by ripples, most of all in the puddles
+				vec2 vx = floor(room / 1.5) * 1.5;
+				float pud = smoothstep(0.46, 0.6, noise(vx * 0.018 + 3.0) * 0.65 + noise(vx * 0.055) * 0.35);
+				vec2 wob = vec2(sin(vx.y * 0.42 + clock * 1.4 + noise(vx * 0.12) * 6.0) * 2.2, 0.0) * px * unit;
+				vec3 rf = vec3(0.0);
+				for (int i = 0; i < 5; i++) {
+					float f = float(i);
+					float up = (8.0 + f * 17.0 + f * f * 6.0) * unit;
+					vec3 c = textureLod(screen, uv - vec2(0.0, up * px.y) + wob * (0.4 + f * 0.3), 0.8 + f * 0.5).rgb;
+					// only of what stands there: paint on the ground is no lamp
+					float ground = texture(wet_map, (room - vec2(0.0, up / to_room.w) - wet_rect.xy) / wet_rect.zw).r;
+					float hi = max(c.r, max(c.g, c.b));
+					rf += c * smoothstep(0.25, 0.9, hi) * (0.2 + 0.8 * smoothstep(0.1, 0.45, hi - min(c.r, min(c.g, c.b)))) * (1.0 - 0.85 * ground) * (1.0 - f / 5.5);
+				}
+				float k = open * open * wet;
+				add += rf * 1.05 * k * (0.35 + 1.0 * pud);
+				shade = k * (0.08 + 0.26 * pud) * (1.0 - smoothstep(0.5, 0.9, min(here.r, min(here.g, here.b))));   // wet stone is darker, paint stays
+			}
+		}
+		float sky = 1.0;
+		for (int i = 0; i < roof_n; i++) {
+			vec2 d = min(room - roofs[i].xy + vec2(0.0, 40.0), roofs[i].zw - room);
+			sky *= 1.0 - smoothstep(-6.0, 6.0, min(d.x, d.y));
+		}
+		if (clouds * sky > 0.01) {
+			// small enough that you nearly always see an edge go by: cool shade,
+			// and the sun a little warmer in the gaps
+			vec2 q = room * vec2(0.0052, 0.0074) + vec2(clock * 0.02, clock * 0.007);
+			float c = noise(q) * 0.58 + noise(q * 2.3 + 7.0) * 0.28 + noise(q * 5.1 + 3.0) * 0.14;
+			c = smoothstep(0.53, 0.63, c);
+			shade = max(shade, c * clouds * sky);
+			add += here * mix(vec3(0.10, 0.08, 0.03), vec3(0.0, 0.03, 0.09), c) * clouds * sky * 1.6;
+		}
+		if (rays * sky > 0.01) {
+			float s = room.x * 0.9 + room.y * 0.42;                 // the way the sun leans
+			float b = noise(vec2(s * 0.014, clock * 0.035)) * 0.6 + noise(vec2(s * 0.041 + 5.0, clock * 0.06)) * 0.4;
+			b = smoothstep(0.5, 0.82, b) * (0.35 + 0.65 * noise(room * 0.012 - vec2(clock * 0.05, 0.0))) * rays * sky;
+			// mostly sun on what it falls on, a little of it caught in the air
+			add += (here * vec3(1.15, 1.0, 0.62) * 0.75 + haze_col * 0.16) * b;
+		}
+	}
 	// what is bright already has no room left: it keeps its own colours and shapes
 	add *= 1.0 - 0.94 * smoothstep(0.3, 0.92, max(here.r, max(here.g, here.b)));
 	vec2 v = (uv - 0.5) * vec2(1.15, 1.0);
-	float dark = edge * smoothstep(0.32, 0.86, length(v));
+	float dark = 1.0 - (1.0 - edge * smoothstep(0.32, 0.86, length(v))) * (1.0 - shade);
 	add += (hash(at + fract(clock) * 61.0) - 0.5) / 255.0;      // no bands in the soft light
 	COLOR = vec4(max(add, vec3(0.0)) * (1.0 - dark), dark);
 }
