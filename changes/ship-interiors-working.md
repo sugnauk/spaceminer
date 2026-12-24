@@ -5,6 +5,7 @@ bump: minor
 - Folded and swept wings no longer show through a ship's open deck.
 - When you walk about your ship in space her wings are out, not folded up as if she were parked.
 - The Nightjar is bigger, and her rooms now follow her arrowhead hull: narrow at the nose, wide at the wings, with the hull standing round them.
-- Twenty-six more ships are bigger too, so their rooms sit inside the hull you see from outside instead of sticking out of it.
-- The medium hangar has longer, wider bays to take them.
+- Thirty-three more ships are bigger too, so their rooms sit inside the hull you see from outside instead of sticking out of it.
+- Seven small ships too: the Talon, Swift, Vesper, Gemini, Barnacle, Outrider and Gaff.
+- The medium hangar has longer, wider bays to take the bigger ships, and the small ships' landing pads are wider.
 - Fires, stoves and ponds aboard your ships light the room round them.
