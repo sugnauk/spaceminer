@@ -1,0 +1,152 @@
+name: Test and export
+# The one place the game is tested and exported. godot.yml calls it for pull
+# requests, pages.yml for main. One job imports the assets, then the tests (in
+# parts, side by side) and the exports all start at once.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: 4.8-rc3
+
+jobs:
+  prepare:
+    name: Import and compile
+    runs-on: ubuntu-latest
+    outputs:
+      done: ${{ steps.passed.outputs.cache-hit }}
+      state: ${{ steps.state.outputs.state }}
+    steps:
+      - uses: actions/checkout@v4
+        with: &sparse
+          filter: blob:none
+          # art/ (1.2 GB of model sources) isn't needed to test or build
+          sparse-checkout: |
+            godot
+            tools
+            tests
+            .github
+      - name: Name what is being tested
+        id: state
+        run: echo "state=$(git rev-parse HEAD:godot HEAD:tools HEAD:tests HEAD:.github | sha256sum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+      - name: Has exactly this already passed?
+        # a push that only touches notes or docs doesn't need a second run
+        # (pages.yml always needs the web build, so only for pull requests)
+        id: passed
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with:
+          path: passed.txt
+          key: passed-${{ steps.state.outputs.state }}
+          lookup-only: true
+      - uses: ./.github/actions/godot
+        if: steps.passed.outputs.cache-hit != 'true'
+        with:
+          imported: 'false'
+      - name: Validate generated content
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: |
+          python3 tools/content.py
+          git diff --exit-code godot/content.json
+      - name: Imported assets of an earlier run on main
+        # Godot checks every file against it and imports only what changed
+        if: steps.passed.outputs.cache-hit != 'true'
+        id: import
+        uses: actions/cache/restore@v4
+        with:
+          path: godot/.godot
+          key: import-${{ env.GODOT_VERSION }}-${{ github.sha }}
+          restore-keys: import-${{ env.GODOT_VERSION }}-
+      - name: Import project
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: godot --headless --path godot --editor --import --quit
+      - name: Compile every script
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: godot --headless --path godot -s res://tools/compile_all.gd
+      - name: Pack imported assets
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: tar -cf /tmp/imported.tar godot/.godot
+      - uses: actions/upload-artifact@v4
+        if: steps.passed.outputs.cache-hit != 'true'
+        with:
+          name: imported
+          path: /tmp/imported.tar
+          retention-days: 1
+          compression-level: 1
+      - name: Keep the imported assets for later runs
+        # only main's are kept: every pull request can read those
+        if: steps.passed.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v4
+        with:
+          path: godot/.godot
+          key: import-${{ env.GODOT_VERSION }}-${{ github.sha }}
+
+  test:
+    name: Tests ${{ matrix.part }} of 4
+    needs: prepare
+    if: needs.prepare.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]      # (the 4 is also in the name and the command)
+    steps:
+      - uses: actions/checkout@v4
+        with: *sparse
+      - uses: ./.github/actions/godot
+      - name: Run this part of the test suite
+        run: timeout 1800 godot --headless --path godot -- --smoke --timings --part=${{ matrix.part }}/4
+
+  export:
+    name: Export ${{ matrix.name }}
+    needs: prepare
+    if: needs.prepare.outputs.done != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, preset: Windows Desktop, file: windows/GalaxyAtLarge.exe }
+          - { name: Linux, preset: Linux, file: linux/GalaxyAtLarge.x86_64 }
+          - { name: Web, preset: Web, file: web/index.html }
+    steps:
+      - uses: actions/checkout@v4
+        with: *sparse
+      - uses: ./.github/actions/godot
+        with:
+          templates: 'true'
+      - name: Stamp build version
+        run: printf '## Build stamp written by CI.\nconst COMMIT := "%s"\nconst DATE := "%s"\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > godot/src/core/build_info.gd
+      - name: Export
+        run: |
+          mkdir -p "godot/build/$(dirname "${{ matrix.file }}")"
+          godot --headless --path godot --export-release "${{ matrix.preset }}" "build/${{ matrix.file }}"
+          test -s "godot/build/${{ matrix.file }}"
+      - name: Finish the web build
+        if: matrix.name == 'Web'
+        run: |
+          test -s godot/build/web/index.wasm
+          test -s godot/build/web/index.pck
+          cp godot/assets/brand/web/*.png godot/assets/brand/web/*.jpg godot/build/web/
+          # the score is not in the web download: the game fetches it while you play (src/core/music_files.gd)
+          mkdir -p godot/build/web/music && cp godot/assets/music/score/*.ogg godot/build/web/music/
+          touch godot/build/web/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GalaxyAtLarge-Godot-${{ matrix.name }}
+          path: godot/build/${{ matrix.name == 'Web' && 'web' || matrix.name == 'Linux' && 'linux' || 'windows' }}/
+          if-no-files-found: error
+
+  passed:
+    name: All passed
+    needs: [prepare, test, export]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ needs.prepare.outputs.state }}" > passed.txt
+      - uses: actions/cache/save@v4
+        with:
+          path: passed.txt
+          key: passed-${{ needs.prepare.outputs.state }}
