@@ -47,6 +47,7 @@ extends Node2D
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const Life := preload("res://src/art/room_life.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
@@ -563,6 +564,39 @@ func home_fleet() -> Array:
 			out.append(str(g.db.hull(int(i)).key))
 	return out
 
+## In flight the sun comes in at the side of the ship that faces it, and swings
+## across the cabins as she turns; at lightspeed the stars stream by outside
+## and their light runs aft over the deck (art/air.gd).
+const SUN_WAY := -2.2            # where the sun stands in space, as the voxel light has it
+const COOLING := 50.0             # seconds her drives glow after she has set down
+var set_down := -COOLING         # when that was
+func air_lights(air):
+	if ship == null:
+		return
+	var up := Vector2(0, ship.DECK_Z * float(vox.view_tan))
+	if not aboard:
+		var hot := 1.0 - (t - set_down) / COOLING
+		if hot > 0.0 and launch < 0.0:
+			for ex in ship.engine_cols():
+				var p: Vector2 = ship.tile(ex, float(ship.deck) + 0.7)
+				air.light(Life.POOL, p, Vector2(64, 44), Life.FLAME, 1.2 * hot * hot)
+				air.light(Life.HEAT, p, Vector2(20, 46), Color.WHITE, hot, 0.0, 8.0)
+		return
+	var way := Vector2.from_angle(SUN_WAY + PI - float(g.S.facing) - PI * 0.5)      # the way the light falls, nose up
+	var warp: bool = g.lightspeed.busy()
+	for r in range(1, ship.rows.size() - 1):
+		var row: Array = ship.rows[r]
+		if str(row[2]) in ["cargo", "bay", "engine", "nose"]:
+			continue
+		if warp:
+			var u := fposmod(t * 2.6 + float(r) * 0.21, 1.0)
+			for x in [float(row[0]), float(row[1]) + 1.0]:
+				air.light(Life.POOL, ship.tile(x, r + u) - up, Vector2(46, 20), Color(0.5, 0.8, 1.0), 0.8 * (1.0 - u))
+		elif r % 3 == 1 and absf(way.x) > 0.12:
+			var x := float(row[0]) + 0.4 if way.x > 0.0 else float(row[1]) + 0.6
+			var len := clampf(1.0 / absf(way.x), 1.0, 2.2) * 62.0
+			air.beam(ship.tile(x, r + 0.1) - up, ship.tile(x, r + 1.5) - up, way * len, air.star, 0.95 * smoothstep(0.12, 0.45, absf(way.x)))
+
 ## v0.47 aboard mode: the room is just your ship with open space round it.
 func build_aboard():
 	var hd := hull_entry()
@@ -876,6 +910,7 @@ func _process(dt: float):
 			doors[bay].pulse()
 		if arrive >= 1.0:
 			arrive = -1.0
+			set_down = t
 			baked_scale = Vector2.ZERO      # re-bake with the cutaway deck
 			g.audio.play("tick", Vector2.ZERO)
 			if ops != null:

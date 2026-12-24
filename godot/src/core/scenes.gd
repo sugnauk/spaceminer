@@ -36,6 +36,8 @@ extends CanvasLayer
 ##
 ## Jumps between systems are the first user: g.scenes.jump(pi).
 
+const Air := preload("res://src/art/air.gd")
+
 var g
 var view := "system"
 var views := {}            # name -> {"enter": Callable, "exit": Callable}
@@ -241,6 +243,7 @@ func _mount(name: String, opts: Dictionary):
 		stage.add_child(mode_node)
 		if mode_node.has_method("setup"):
 			mode_node.setup(g, opts)
+		Air.mount(g, mode_node)
 
 ## Leave the current mode: out-sequence, free the scene, back to space.
 ## opts reach the sequence as tr.opts (e.g. {"exit_label": "DRONE LOST",

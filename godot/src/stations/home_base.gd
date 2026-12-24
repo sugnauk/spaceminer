@@ -41,6 +41,7 @@ const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const Air := preload("res://src/art/air.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
@@ -1847,6 +1848,7 @@ func interact():
 		interact_ship(s)
 		return
 	g.audio.play("tick", Vector2.ZERO)
+	Air.pulse(self, s.p, InteriorLight.CYAN, 70.0, 0.6)
 	match str(s.kind):
 		"lift":
 			bank.go(player, bank.nearest(player.p), leave)
@@ -2101,6 +2103,21 @@ func nearest_lamps(n: int) -> Array:
 	var ls := lamps.duplicate()
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	return ls.slice(0, n)
+
+## The rooms that rest at a low light until you walk in (art/air.gd).
+func air_rooms() -> Array:
+	return rooms.map(func(r): return [Rect2(Vector2(r.rect.position) * T, Vector2(r.rect.size) * T), str(r.key)])
+
+## Glass in the roofs of the rooms you live in: where the sun comes down.
+const SKYLIGHTS := {"quarters": [Vector2(0.62, 0.66), Vector2(44, 40)], "hydro": [Vector2(0.5, 0.42), Vector2(26, 46)],
+	"trophy": [Vector2(0.56, 0.56), Vector2(34, 38)], "hire": [Vector2(0.5, 0.6), Vector2(34, 34)]}
+func air_skylights() -> Array:
+	var out := []
+	for r in rooms:
+		if hub and SKYLIGHTS.has(str(r.key)):
+			var s: Array = SKYLIGHTS[str(r.key)]
+			out.append([(Vector2(r.rect.position) + Vector2(r.rect.size) * s[0]) * T, s[1]])
+	return out
 
 func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	var q := p - Vector2(0, h * vox.view_tan)
