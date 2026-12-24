@@ -200,6 +200,14 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - drawn by `oruun.gd`
 - mixed into every friendly crowd
 
+## The Fermata (test group: fermata)
+
+- `godot/src/galaxy/home_ship.gd` → `fermata` (the Oruun and Thessil home ship at Crossroads: where she is, docking, how alive she is)
+- `art/voxel/pipeline/home_ship.py` (the ship), `home_ship_rooms.py` (beds, trellis and lamp inside)
+- `stations/home_deck.gd` + `home_garden.gd` + `home_talk.gd` (aboard her: the garden deck and what people there say)
+- `tools/content_kin.py` (the two stories that make you Kin), missions `careers/kin_jobs.gd`
+- `godot/tools/fermata_shot.gd` (stills in the game), `home_ship_sheet.gd` (the model alone, without an import)
+
 ## `core/` (test groups: core, rework)
 
 - bus
@@ -332,6 +340,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - side_jobs → `sjobs` (police patrols, convoy raids, satellite repair and theft, rival labs, whole ships and dock thefts)
 - oruun_jobs → `ojobs` (the Oruun's bells, choir, silent ship and lane chimes) + thessil_jobs → `tjobs` (the Thessil's sowing run, rounds, seed pods and blight), both on kith_jobs
 - joint_jobs → `jjobs` (the six missions of the two joint projects that make you a Partner)
+- kin_jobs → `kjobs` (two missions flown round the Fermata: her hull out of tune, the choir's last line)
 - conflict_jobs → `cjobs`
 - war_jobs → `wjobs` (the war room: mothership supply, scouting, war base sabotage)
 - war_side → `war` (who you went to war with)
@@ -525,7 +534,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - airlock_seq
 - panels
 
-## `factions/` (test groups: core, diplomacy, kith, thessil, joint)
+## `factions/` (test groups: core, diplomacy, kith, thessil, joint, fermata)
 
 - factions
 - reputation
