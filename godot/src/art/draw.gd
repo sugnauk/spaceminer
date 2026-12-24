@@ -100,7 +100,7 @@ func draw_world(node):
 		if rp.x < vx0 - gr or rp.y < vy0 - gr or rp.x >= vx1 + gr or rp.y >= vy1 + gr or behind(rp):
 			continue
 		vis_rocks.append(r)
-		if float(r.hp) < float(r.max) * 0.999 or r.has("layers"):
+		if (float(r.hp) < float(r.max) * 0.999 or r.has("layers")) and int(r.id) != g.crack.rid:
 			rock_bars(r)
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p):

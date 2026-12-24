@@ -251,6 +251,7 @@ var planet_view
 var voxel := true
 var vworld                  # VoxelWorld when voxel is on
 var machines                # moving parts of robots, vehicles and companion bots (src/art/machines.gd)
+var crack                   # the charge in a big rock you are breaking (flight/fracture.gd)
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
 var traffic                 # NPC ships flying between stations (src/flight/traffic.gd)
@@ -354,6 +355,7 @@ func _ready():
 	rocks = Rocks.new(self)
 	ship = Ship.new(self)
 	mfx = preload("res://src/art/mining_fx.gd").new(self)
+	crack = preload("res://src/flight/fracture.gd").new(self)
 	machines = preload("res://src/art/machines.gd").new(self)
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
@@ -660,6 +662,7 @@ func _ready():
 	add_child(law_card)
 	hull_alarm = preload("res://src/ui/hull_alarm.gd").new(self)
 	add_child(hull_alarm)
+	add_child(preload("res://src/ui/rock_card.gd").new(self))
 	loss_screen = preload("res://src/ui/loss_screen.gd").new(self)
 	add_child(loss_screen)
 	choice = preload("res://src/ui/story_choice.gd").new(self)

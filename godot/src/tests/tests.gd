@@ -97,6 +97,7 @@ const GROUPS := {
 	"relay": "res://src/tests/tests_relay.gd",
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
+	"mining": "res://src/tests/tests_mining.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"duels": "res://src/tests/tests_duels.gd",

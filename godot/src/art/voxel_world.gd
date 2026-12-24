@@ -1190,6 +1190,8 @@ func draw_rock(v, r: Dictionary):
 		carve(r, clampf(hp / maxf(1.0, mx), 0.0, 1.0))
 	var pos: Vector2 = r.p
 	var id := int(r.id)
+	if g.crack.over > 0.0 and id == g.crack.rid:
+		pos += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * float(r.size) * 0.05 * g.crack.over      # too hot: it shakes
 	var seen = seen_rocks.get(id)
 	if seen == null:
 		seen_rocks[id] = [pos, float(r.size), int(r.type)]
