@@ -8,26 +8,21 @@ how a nose is built.
 | mule | air horns, eleven of them, and the road atlas |
 | cutter | core samples in their trays |
 | sparrow | cups |
-| pilgrim | a cairn, a stone from every stop, and paper flags |
 | kestrel | two drums of shells, feeding forward |
 | hound | the tracking scope |
 | talon | every colour of paint there is |
 | swift | the attitude ball in its bank, the air duct that feeds it, rams for the canards |
-| vesper | a water basin in a moss garden |
 | gemini | a table tennis table, down the middle of course |
 | skiff | washing on a line over a window box |
-| barnacle | a rock pool |
 | outrider | the beacon |
 | gaff | somebody's brass cannon |
 | tusker | the gong |
 | stiletto | one dart, very large |
 | partisan | a storm in a bottle |
 | halyard | pneumatic post |
-| petrel | a bird bath with company |
 | tern | three tubs, churning |
 | starling | a floor that lights up |
 | flint | the good armchair |
-| badger | honeycomb |
 | drover | dough, and what it turns into |
 | limpet | pots drying after the glaze |
 | cuttle | ink in four colours, paper by the roll |
@@ -175,36 +170,6 @@ def sparrow():
     for sx, c in ((-1, "red2"), (1, "blue2")):                 # rosettes, a helmet
         n.drum(sx * 1.15, 0.75, 5, 0, 2, c)
         n.drum(sx * 1.15, 0.75, 3, 2, 3, "ivory")
-    return n.m
-
-
-def pilgrim():
-    s = S["crv"]
-    n = bay("pilgrim", "bow", 0.8)
-    n.deck(s, ("bark2", "bark", "bark"))
-    n.planks(("wood_warm2", "bark2"), "bark", 8)
-    q = n.spot(0, -0.35, 1.02)
-    n.on(q, "ter_gravel", 2)
-    n.on(q & (np.random.RandomState(3).rand(*q.shape) > 0.7), "ter_rego2", 2)
-    n.glass(s, 18)
-    z = 1.0
-    for k, (r, c) in enumerate(((17, "rock3"), (14, "st_haze"), (13, "ter_sand"), (10, "rock2"), (9, "rusty"), (6.5, "st_haze2"), (4.5, "oru_lilac2"), (3, "ivory"))):
-        n.ball(0.03 * math.sin(k * 2.2), -0.4 + 0.03 * math.cos(k * 1.7), z + r * 0.35, (r, r * 0.85, r * 0.42), c)
-        z += r * 0.68
-    for k in range(13):                                        # smaller ones round it, still being sorted
-        a = k * TAU / 13
-        n.ball(0.86 * math.cos(a), -0.35 + 0.86 * math.sin(a), 3, (2.6 + k % 3, 2.4 + k % 2, 2.4), ("rock4", "teal2", "ter_dust", "ember", "st_slate", "oru_orchid")[k % 6])
-    for sx in (-1, 1):                                         # flags from the poles to the point of the bow
-        n.drum(sx * 1.2, 0.6, 1.3, 0, 32, "wood_warm")
-        n.drum(sx * 0.62, -1.3, 1.3, 0, 32, "wood_warm")
-        for k in range(9):
-            t = k / 8.0
-            x, y, zz = sx * (1.2 - 0.58 * t), 0.6 - 1.9 * t, 31 - 6 * math.sin(math.pi * t)
-            n.box(x - 0.03, y - 0.1, x + 0.03, y + 0.08, zz - 7, zz, ("blue2", "ivory", "red2", "leaf1", "ochre")[k % 5])
-    n.drum(-1.0, 0.95, 5, 0, 4, "corv_gold", 6)
-    n.pipe([(-1.0, 0.95, 3), (-0.95, 0.9, 12)], 0.8, "bark2")
-    n.drum(1.0, 0.95, 5, 0, 8, "ivory")
-    n.pipe([(1.0, 0.95, 8), (1.0, 0.95, 11)], 0.8, "ember")
     return n.m
 
 
@@ -372,39 +337,6 @@ def swift():
     return n.m
 
 
-def vesper():
-    s = S["umb"]
-    n = Nose("vesper")
-    n.deck(s, ("st_moss2", "st_moss2", "st_moss"))
-    r = np.random.RandomState(9).rand(*n.X.shape)
-    n.on(n.full & (r > 0.6), "st_moss3")
-    n.on(n.full & (r > 0.9), "ter_moss")
-    n.close(s, 26)
-    n.step(s)
-    for x, y, w in ((0.15, 1.15, 0.26), (-0.2, 0.55, 0.24), (0.2, 0.0, 0.22)):
-        n.on(n.spot(x, y, w), "st_slate", 2)
-        n.on(n.spot(x, y, w * 0.8), "st_ash", 2)
-    n.ball(0, -1.05, 5, (18, 17, 11), "st_ash")                # the basin
-    q = n.spot(0, -1.05, 0.38)
-    n.m.g[q, DECK + 11:DECK + 20] = 0
-    n.m.g[q, DECK + 11] = M["st_teal2"]
-    d, _ = polar(n, 0.08, -1.0)
-    n.m.g[q & (np.abs(np.mod(d, 0.13) - 0.06) < 0.02), DECK + 11] = M["st_haze2"]
-    for k in range(6):                                         # the bamboo that fills it
-        n.barrel(-0.5 + k * 0.0, -2.35 + k * 0.2, -2.17 + k * 0.2, 2.6, 22 - k * 0.8, "leaf1" if k % 2 else "ter_grass1")
-    n.pipe([(-0.5, -1.2, 18), (-0.22, -1.08, 16)], 2.0, "ter_grass1")
-    n.drum(-0.2, -1.07, 1, 11, 16, "st_haze2")
-    n.pipe([(0.35, -0.75, 15), (0.55, -0.35, 17)], 0.9, "wood_warm")   # the ladle
-    n.drum(0.33, -0.8, 2.6, 13, 17, "wood_warm")
-    n.box(0.72, -0.35, 1.0, -0.07, 0, 4, "st_slate")           # a stone lantern
-    n.box(0.76, -0.31, 0.96, -0.11, 4, 12, "window")
-    n.box(0.68, -0.39, 1.04, -0.03, 12, 15, "st_slate")
-    n.drum(0.86, -0.21, 3, 15, 18, "st_slate")
-    n.bush([(-0.85, -0.1, 4, (8, 8, 6)), (-0.6, -1.75, 4, (6, 7, 6)), (0.5, -1.95, 4, (6, 7, 6)), (-1.1, 0.75, 4, (8, 8, 6)), (1.1, 0.75, 4, (8, 8, 6))], 7, ("pine1", "pine2", "leaf2"), 0.25, "oru_lilac")
-    n.box(-1.1, 1.25, -0.6, 1.6, 0, 5, "wood_warm2")
-    return n.m
-
-
 def gemini():
     s = S["war"]
     n = bay("gemini", "box", 1.0)
@@ -466,42 +398,6 @@ def skiff():
         n.ball(x, y, 9, 2.6, "ivory")
     n.box(0.45, 0.35, 1.1, 0.8, 0, 9, "ochre2")
     n.box(0.5, 0.4, 1.05, 0.75, 9, 11, "ivory2")
-    return n.m
-
-
-def barnacle():
-    s = S["tid"]
-    n = bay("barnacle", "bow", 1.2)
-    n.deck(s, ("wood_warm2", "bark2", "bark"))
-    n.planks(("wood_warm2", "wood_warm"), "bark2", 8)
-    n.glass(s)
-    d = np.hypot(n.X / 1.7, (n.Y + 0.25) / 1.1) + 0.05 * np.sin(np.arctan2(n.Y + 0.25, n.X) * 7)
-    rnd = np.random.RandomState(6).rand(*d.shape)
-    stone = d < 1.0
-    n.m.g[stone, DECK:DECK + 9] = M["rock2"]
-    n.m.g[stone & (rnd > 0.55), DECK + 8:DECK + 10] = M["rock3"]
-    pool = d < 0.8
-    n.m.g[pool, DECK + 6:DECK + 11] = 0
-    n.m.g[pool, DECK + 5] = M["st_teal2"]
-    n.m.g[pool & (d > 0.62), DECK + 5] = M["teal_glow_dim"]
-    n.m.g[pool & (d > 0.73), DECK + 5] = M["ter_sand"]
-    n.m.g[pool & (np.abs(np.mod(d * 9 + 0.4 * np.sin(n.X * 7), 1)) < 0.09), DECK + 5] = M["st_haze2"]
-    r = random.Random(5)
-    for x, y, c, hh in ((-0.85, -0.45, "neon_pink2", 11), (0.8, -0.5, "rust", 12), (-0.35, -0.75, "umbra_violet", 9), (0.35, 0.1, "ochre", 8), (1.0, 0.05, "neon_pink", 7), (-1.0, 0.1, "oru_lilac", 8)):
-        for k in range(9):                                     # coral, branch by branch
-            a = r.uniform(0, TAU)
-            n.pipe([(x, y, 5), (x + 0.06 * math.cos(a), y + 0.05 * math.sin(a), 5 + hh * 0.5), (x + 0.17 * math.cos(a), y + 0.13 * math.sin(a), 5 + hh)], 1.1, c)
-    for x, y, c in ((0.1, -0.35, "rust"), (-0.45, 0.25, "ochre")):  # starfish
-        for k in range(5):
-            a = k * TAU / 5
-            n.pipe([(x, y, 6), (x + 0.15 * math.cos(a), y + 0.15 * math.sin(a), 6)], 1.4, c)
-    for x, y in ((0.0, -0.7), (0.15, -0.62), (0.55, -0.15)):
-        n.pipe([(x, y, 7), (x + 0.12, y, 7)], 1.2, "opt_yellow")
-    n.drum(-1.75, 1.05, 9, 0, 6, "copper", 8)                  # the helmet, a net bag
-    n.ball(-1.75, 1.05, 12, 8.5, "copper")
-    n.barrel(-1.75, 1.2, 1.34, 4.4, 12, "brass")
-    n.barrel(-1.75, 1.3, 1.36, 3.2, 12, "st_ink")
-    n.coil(1.75, 1.0, 8, 0, 4, ("ochre", "ochre2"))
     return n.m
 
 
@@ -709,45 +605,6 @@ def halyard():
     return n.m
 
 
-def bird(n, x, y, z, c, belly="ivory", face=1):
-    n.ball(x, y, z + 2.6, (3.4, 2.4, 2.4), c)
-    n.ball(x + face * 0.09, y + 0.02, z + 4.8, 1.8, c)
-    n.box(x + face * 0.14 - 0.02, y, x + face * 0.14 + 0.03, y + 0.04, z + 4, z + 5, "ochre")
-    n.pipe([(x - face * 0.08, y, z + 2.5), (x - face * 0.2, y - 0.02, z + 3.5)], 0.9, c)
-    n.box(x - 0.03, y + 0.05, x + 0.06, y + 0.08, z + 1, z + 3, belly)
-
-
-def petrel():
-    s = S["hlx"]
-    n = bay("petrel", "bow", 0.8)
-    n.deck(s, ("ter_grass3", "ter_grass3", "ter_moss"))
-    r = np.random.RandomState(4).rand(*n.X.shape)
-    n.on(n.room & (r > 0.6), "ter_grass1")
-    n.on(n.room & (r > 0.985), "ter_flower")
-    n.on(n.room & (n.Y > 0.75), "ter_gravel")
-    n.glass(s, 18)
-    n.drum(0, -0.35, 11, 0, 3, "ter_conc")
-    n.drum(0, -0.35, 5, 3, 14, "ter_conc2", 6)
-    n.drum(0, -0.35, 14, 14, 18, "ter_conc", 21)
-    n.drum(0, -0.35, 18, 16, 18, "st_teal2")
-    d, _ = polar(n, 0.12, -0.3)
-    q = (np.hypot(n.X, n.Y + 0.35) < 0.55)
-    n.m.g[q & (np.abs(np.mod(d, 0.16) - 0.08) < 0.02), DECK + 17] = M["st_haze2"]
-    bird(n, -0.45, -0.25, 18, "red2", "ivory", 1)
-    bird(n, 0.5, -0.45, 18, "blue2", "ochre", -1)
-    bird(n, 0.12, -0.15, 16, "opt_yellow", "ivory", -1)
-    bird(n, -0.1, -0.9, 18, "bark2", "fabric_rust", 1)
-    bird(n, -0.85, 0.5, 0, "gunmetal2", "ivory", 1)
-    bird(n, 0.8, 0.55, 0, "fabric_rust", "ivory", -1)
-    n.pipe([(1.0, -0.6, 0), (1.0, -0.6, 26)], 1.4, "bark")     # a feeder house
-    n.box(0.72, -0.82, 1.28, -0.38, 24, 26, "wood_warm")
-    n.box(0.8, -0.75, 1.2, -0.45, 26, 31, "wood_warm2")
-    for k in range(4):
-        n.box(0.7 + k * 0.05, -0.84 + k * 0.02, 1.3 - k * 0.05, -0.36, 31 + k, 32 + k, "red2")
-    n.bush([(-1.05, -0.55, 5, (8, 9, 8)), (-0.6, -1.3, 4, (8, 6, 6)), (0.55, -1.35, 4, (8, 6, 6))], 3, bloom="ivory")
-    return n.m
-
-
 def tern():
     s = S["hlx"]
     n = bay("tern", "box", 0.5)
@@ -851,43 +708,6 @@ def flint():
         for q in range(k):
             o = 0.025 * ((q * 5) % 3 - 1)
             n.box(x - 0.15 + o, y - 0.1 - o, x + 0.13 + o, y + 0.1 - o, q * 2, q * 2 + 2, bk[(q * 3 + int(x * 7)) % 9])
-    return n.m
-
-
-def badger():
-    s = S["opt"]
-    n = bay("badger", "bow", 0.8)
-    n.deck(s, ("wood_warm", "bark2", "wood_warm2"))
-    n.planks(("wood_warm", "wood_warm2"), "bark2", 8)
-    n.glass(s, 18)
-    # comb, cell by cell: some capped, some full, some with an owner in
-    rnd = random.Random(7)
-    for r in range(8):
-        for c in range(9):
-            x = -0.98 + c * 0.235 + (r % 2) * 0.117
-            y = -1.12 + r * 0.205
-            if np.hypot(x / 1.08, (y + 0.4) / 0.95) > 1:
-                continue
-            q = (np.abs(n.X - x) < 0.115) & (np.abs(n.X - x) * 0.58 + np.abs(n.Y - y) < 0.137)
-            n.m.g[q, DECK:DECK + 11] = M["ochre2"]
-            i = (np.abs(n.X - x) < 0.085) & (np.abs(n.X - x) * 0.58 + np.abs(n.Y - y) < 0.1)
-            k = rnd.random()
-            if k < 0.25:
-                n.m.g[i, DECK + 11] = M["fabric_oat"]
-            else:
-                n.m.g[i, DECK + 8:DECK + 11] = 0
-                n.m.g[i, DECK + 8] = M["fire_orange" if k < 0.6 else ("gold" if k < 0.85 else "bark2")]
-    for x, y, z in ((-0.4, -0.3, 11), (0.3, -0.75, 11), (0.55, -0.1, 11), (-0.1, 0.15, 16), (0.85, -1.0, 19), (-0.8, -0.95, 18), (0.1, -0.5, 22)):
-        n.ball(x, y, z + 1.5, (2.6, 1.8, 1.7), "opt_yellow")
-        n.box(x - 0.012, y - 0.07, x + 0.025, y + 0.07, z, z + 3.4, "umbra_black2")
-        n.box(x - 0.05, y - 0.12, x + 0.01, y - 0.03, z + 3, z + 4, "ivory")
-        n.box(x - 0.05, y + 0.03, x + 0.01, y + 0.12, z + 3, z + 4, "ivory")
-    for sx in (-1, 1):
-        for k in range(3):
-            n.drum(sx * (1.1 - (k == 2) * 0.05), 0.55 + (k % 2) * 0.25, 3.4, 0, 7, "ochre" if k % 2 else "fire_orange")
-            n.drum(sx * (1.1 - (k == 2) * 0.05), 0.55 + (k % 2) * 0.25, 3.7, 7, 9, "red2")
-    n.pipe([(-0.35, 0.72, 2), (0.15, 0.72, 2)], 1.1, "wood_warm")
-    n.ball(0.24, 0.72, 3, (3.6, 2.8, 2.8), "ochre")
     return n.m
 
 
@@ -1043,11 +863,10 @@ def mistral():
     return n.m
 
 
-NOSES = {"prospector": prospector, "mule": mule, "cutter": cutter, "sparrow": sparrow, "pilgrim": pilgrim, "kestrel": kestrel,
-         "hound": hound, "talon": talon, "swift": swift, "vesper": vesper, "gemini": gemini, "skiff": skiff, "barnacle": barnacle,
-         "outrider": outrider, "gaff": gaff, "tusker": tusker, "stiletto": stiletto, "partisan": partisan, "halyard": halyard,
-         "petrel": petrel, "tern": tern, "starling": starling, "flint": flint, "badger": badger, "drover": drover, "limpet": limpet,
-         "cuttle": cuttle, "mistral": mistral}
+NOSES = {"prospector": prospector, "mule": mule, "cutter": cutter, "sparrow": sparrow, "kestrel": kestrel, "hound": hound,
+         "talon": talon, "swift": swift, "gemini": gemini, "skiff": skiff, "outrider": outrider, "gaff": gaff, "tusker": tusker,
+         "stiletto": stiletto, "partisan": partisan, "halyard": halyard, "tern": tern, "starling": starling, "flint": flint,
+         "drover": drover, "limpet": limpet, "cuttle": cuttle, "mistral": mistral}
 SIDES = {
     "mule": ("atl", 2.3, shelf("wood_warm", ("ivory2", "red2", "atlas_green", "ochre"), 31)),
     "talon": ("war", 2.3, shelf("wood_warm2", ("red2", "teal", "opt_yellow", "blue2", "neon_pink2", "ivory"), 32)),

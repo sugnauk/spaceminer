@@ -16,10 +16,8 @@ how a nose is built.
 | cataphract | the dog's basket |
 | chamberlain | small drones in their cradles, one opened up |
 | lifeline | the oxygen garden: green water, bubbling |
-| wraith | raked sand, three stones and a small tree |
 | quarryman | marble, half cut, and the arch it is for |
 | packhorse | the parcel belt, coming round from the chute |
-| lodestar | the inside of one enormous geode |
 | scrapjaw | traffic lights, hubcaps and other people's signs |
 """
 import math
@@ -670,48 +668,6 @@ def lifeline():
     return n.m
 
 
-def wraith():
-    s = S["umb"]
-    n = bay("wraith", "step", 1.2)
-    n.deck(s, ("umbra_black", "umbra_black2", "umbra_black2"))
-    n.glass(s, 32)
-    X, Y = n.X, n.Y
-    bed = n.room & (Y < 0.95) & (np.abs(X) < 3.9)
-    n.on(bed, "umbra_black2", 5)
-    sand = bed & (np.abs(X) < 3.8) & (Y < 0.85)
-    stones = ((-1.9, -0.5, 13, 9, 13), (-1.45, -0.05, 7, 6, 7), (1.1, -0.85, 9, 7, 9), (2.7, 0.15, 10, 8, 8))
-    d = np.min([np.hypot((X - a) * 32 / 1.25, (Y - b) * 32) - w * 0.8 for a, b, w, _, _ in stones], axis=0)
-    wave = np.where(d < 17, d, 17 + (Y + 0.08 * np.sin(X * 2.4)) * 32)
-    line = np.mod(np.floor(wave), 5) < 2
-    n.m.g[sand, DECK + 3:DECK + 5] = 0
-    n.m.g[sand, DECK + 3] = M["ivory2"]
-    n.m.g[sand & line, DECK + 3] = M["ter_dust"]
-    n.m.g[sand & ~line, DECK + 4] = M["ivory2"]
-    for a, b, w, l, h in stones:
-        n.ball(a, b, 4, (w, l, h), "st_slate")
-        n.ball(a - 0.05, b - 0.04, 6, (w * 0.8, l * 0.75, h * 0.95), "st_ash")
-        q = (np.hypot((X - a) * 32 / 1.2, (Y - b) * 32) < w * 0.9)
-        n.m.g[q & (n.m.g[:, :, DECK + 4] == 0) & sand, DECK + 4] = M["st_moss3"]
-    # the tree in its tray, bent by a wind there isn't
-    n.box(-0.6, -0.45, 0.6, 0.3, 4, 11, "st_teal")
-    n.box(-0.54, -0.39, 0.54, 0.24, 10, 12, "st_moss2")
-    n.pipe([(0.2, 0.0, 12), (0.28, -0.05, 18), (0.05, -0.08, 22), (-0.2, -0.05, 25), (-0.55, 0.0, 26)], 2.4, "bark")
-    n.pipe([(0.1, -0.08, 21), (0.4, -0.12, 28)], 1.6, "bark")
-    n.bush([(-0.6, 0.0, 28, (10, 8, 4)), (-0.2, -0.12, 32, (10, 8, 4)), (0.42, -0.12, 32, (10, 7, 4)), (0.1, -0.2, 36, (8, 6, 3))], 9, ("pine1", "pine2", "leaf2"), 0.12, "neon_pink2")
-    # the rake, a paper lamp each side, slate steps, a cushion
-    n.pipe([(3.1, -0.9, 6), (2.0, -1.0, 6)], 1.2, "wood_warm")
-    n.box(3.05, -1.15, 3.15, -0.65, 5, 8, "wood_warm")
-    for sx in (-1, 1):
-        n.box(sx * 3.4 - 0.18, -0.55, sx * 3.4 + 0.18, -0.19, 4, 6, "bark2")
-        n.box(sx * 3.4 - 0.15, -0.52, sx * 3.4 + 0.15, -0.22, 6, 20, "window")
-        n.box(sx * 3.4 - 0.18, -0.55, sx * 3.4 + 0.18, -0.19, 20, 22, "bark2")
-        for z in (10, 15):
-            n.box(sx * 3.4 - 0.16, -0.53, sx * 3.4 + 0.16, -0.21, z, z + 1, "bark2")
-        n.drum(sx * 2.2, 1.32, 10, 0, 5, "umbra_violet" if sx < 0 else "st_wine")
-        n.drum(sx * 2.2, 1.32, 3, 4, 5.5, "umbra_black2")
-    return n.m
-
-
 def quarryman():
     s = S["opt"]
     n = bay("quarryman", "box", 1.8)
@@ -821,54 +777,6 @@ def packhorse():
     return n.m
 
 
-def lodestar():
-    s = S["atl"]
-    n = bay("lodestar", "prow", 2.2)
-    n.deck(s, ("st_ink", "st_ink2", "st_ink"))
-    n.glass(s, 30)
-    X, Y = n.X, n.Y
-    rnd = np.random.RandomState(17)
-    noise = np.kron(rnd.rand(X.shape[0] // 5 + 1, X.shape[1] // 5 + 1), np.ones((5, 5)))[:X.shape[0], :X.shape[1]]
-    # the rind: rock outside, a pale band, then crystal in to the middle
-    d = np.hypot(X / 3.75, (Y + 0.35) / 1.55)
-    d = d + (noise - 0.5) * 0.07
-    rock = (d < 1.0) & n.room & (Y < 1.05)
-    h = np.where(d > 0.86, 17, np.where(d > 0.8, 14, np.floor(5 + np.maximum(d - 0.35, 0) * 18))).astype(int)
-    for lo, hi, c in ((0.86, 2.0, "rock2"), (0.8, 0.86, "ivory2"), (0.74, 0.8, "st_haze2"), (0.55, 0.74, "oru_lilac2"), (0.0, 0.55, "oru_plum2")):
-        for i, j in zip(*np.nonzero(rock & (d >= lo) & (d < hi))):
-            n.m.g[i, j, DECK:DECK + h[i, j] + int(noise[i, j] * 3)] = M[c]
-    n.m.g[rock & (d > 0.86) & (noise > 0.7), DECK + 16:DECK + 18] = M["rock3"]
-    # points of crystal all leaning in
-    r = random.Random(23)
-    for k in range(120):
-        a = r.uniform(0, math.tau)
-        q = r.uniform(0.3, 0.83)
-        x, y = math.cos(a) * q * 3.6, -0.35 + math.sin(a) * q * 1.45
-        if y > 0.85:
-            continue
-        z0 = 5 + max(q - 0.35, 0) * 18
-        long = r.uniform(6, 13) * (0.7 + q * 0.6)
-        lean = 0.012 * long
-        c = r.choice(("oru_lilac", "oru_lilac2", "umbra_violet", "oru_orchid", "oru_pale"))
-        w = r.uniform(2.0, 3.6)
-        for t in range(int(long)):
-            f = t / long
-            n.drum(x - math.cos(a) * lean * f, y - math.sin(a) * lean * f, w * (1 - max(0, f - 0.6) * 2.2), z0 + t, z0 + t + 1, "oru_pale" if f > 0.8 else c)
-    # one clear pillar grown in the middle, lit from under
-    n.drum(0, -0.4, 11, 4, 8, "neon_violet", 9)
-    for x, y, w, hh in ((0, -0.4, 8, 32), (-0.25, -0.3, 5, 21), (0.27, -0.42, 5.5, 25), (0.1, -0.12, 4, 17)):
-        n.drum(x, y, w, 6, 6 + hh * 0.75, "oru_lilac")
-        n.drum(x, y, w, 6 + hh * 0.75, 6 + hh, "oru_pale", 0.8)
-        n.box(x - 0.02, y + w / 32 - 0.05, x + 0.03, y + w / 32 + 0.02, 8, 6 + hh * 0.7, "ivory")
-    # what cut it open: a hammer, a lamp, small stones laid out by colour
-    for sx in (-1, 1):
-        n.box(sx * 2.3 - 0.55, 1.1, sx * 2.3 + 0.55, 1.55, 0, 9, "atlas_green2")
-        n.box(sx * 2.3 - 0.58, 1.08, sx * 2.3 + 0.58, 1.57, 9, 11, "atlas_cream")
-        for k in range(5):
-            n.ball(sx * 2.3 - 0.42 + k * 0.21, 1.32, 12, 2.8, ("teal", "red2", "opt_yellow", "leaf1", "blue")[k])
-    return n.m
-
-
 def scrapjaw():
     s = S["opt"]
     n = bay("scrapjaw", "step", 1.5)
@@ -937,7 +845,7 @@ def scrapjaw():
 
 NOSES = {"trawler": trawler, "castellan": castellan, "consul": consul, "kingfisher": kingfisher, "floe": floe, "aurelia": aurelia,
          "bullock": bullock, "percheron": percheron, "mattock": mattock, "cataphract": cataphract, "chamberlain": chamberlain,
-         "lifeline": lifeline, "wraith": wraith, "quarryman": quarryman, "packhorse": packhorse, "lodestar": lodestar, "scrapjaw": scrapjaw}
+         "lifeline": lifeline, "quarryman": quarryman, "packhorse": packhorse, "scrapjaw": scrapjaw}
 SIDES = {
     "trawler": ("tid", 2.3, shelf("wood_warm", ("red2", "teal2", "ivory2", "brass"), 11)),
     "castellan": ("crv", 2.3, shelf("wood_warm2", ("corv_gold", "ivory", "brass", "steel"), 12)),
