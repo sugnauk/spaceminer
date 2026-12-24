@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_cannon_gun",
+ "voxel": 1.5,
+ "w": 94,
+ "h": 60,
+ "pad": 1,
+ "depth": 84,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

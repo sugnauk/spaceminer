@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_prow_flag_0",
+ "voxel": 1.5,
+ "w": 48,
+ "h": 16,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

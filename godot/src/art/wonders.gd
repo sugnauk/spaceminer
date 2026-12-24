@@ -8,6 +8,7 @@ extends RefCounted
 ## A wonder is {kind, p (its middle on the floor)}, and what a kind needs besides.
 
 const Stations := preload("res://src/art/wonders_stations.gd")
+const Decks := preload("res://src/art/wonders_decks.gd")
 const V := 1.5                   # a voxel, world units
 const NONE := Color(0, 0, 0, 1)
 ## kind -> the ground it takes (world units), what of it you can't walk
@@ -67,6 +68,16 @@ const KINDS := {
 	"toys": {"room": Vector2(218, 168), "solid": [Rect2(-94, -42, 188, 88), Rect2(-58, -71, 116, 144)], "reach": Vector3(112, 160, 87)},
 	"relic": {"room": Vector2(206, 160), "solid": [Rect2(-88, -40, 176, 83), Rect2(-54, -67, 109, 136)], "reach": Vector3(106, 190, 83)},
 	"scope": {"room": Vector2(214, 166), "solid": [Rect2(-92, -42, 184, 86), Rect2(-57, -70, 114, 142)], "reach": Vector3(110, 230, 86)},
+	"lamptree": {"room": Vector2(144, 108), "solid": [Rect2(-50, -34, 100, 68)], "reach": Vector3(80, 200, 60)},
+	"still": {"room": Vector2(144, 96), "solid": [Rect2(-62, -30, 124, 62)], "reach": Vector3(90, 170, 60)},
+	"dragon": {"room": Vector2(144, 108), "solid": [Rect2(-60, -34, 120, 70)], "reach": Vector3(90, 190, 80)},
+	"ride": {"room": Vector2(168, 120), "solid": [Rect2(-54, -40, 108, 84), Rect2(-36, -56, 72, 112)], "reach": Vector3(90, 170, 90)},
+	"flame": {"room": Vector2(168, 120), "solid": [Rect2(-64, -34, 128, 70), Rect2(-44, -48, 88, 98)], "reach": Vector3(100, 150, 80)},
+	"cannon": {"room": Vector2(168, 120), "solid": [Rect2(-62, -36, 124, 74)], "reach": Vector3(90, 170, 70)},
+	"anemone": {"room": Vector2(156, 108), "solid": [Rect2(-54, -34, 108, 70)], "reach": Vector3(100, 180, 80)},
+	"drum": {"room": Vector2(156, 120), "solid": [Rect2(-60, -36, 120, 74)], "reach": Vector3(110, 160, 70)},
+	"prow": {"room": Vector2(156, 108), "solid": [Rect2(-54, -34, 108, 70)], "reach": Vector3(110, 210, 70)},
+	"organ": {"room": Vector2(168, 108), "solid": [Rect2(-66, -36, 132, 74)], "reach": Vector3(90, 200, 70)},
 	"mouse_forge": {"room": Vector2(72, 48), "solid": [Rect2(-26, -8, 44, 22)], "reach": Vector3(50, 60, 40), "glow": Color(1.0, 0.55, 0.2)}}
 
 static func seen(a: Dictionary, view: Rect2) -> bool:
@@ -109,7 +120,7 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 		"bath": _bath(v, a.p, lift, t)
 		"pact": _pact(v, a.p, lift, t)
 		_:
-			if not Stations.draw(v, a, lift, t):
+			if not Stations.draw(v, a, lift, t) and not Decks.draw(v, a, lift, t):
 				_still(v, a, lift, tint)
 
 ## The last tree of the moon, on its island: petals blow off it over the

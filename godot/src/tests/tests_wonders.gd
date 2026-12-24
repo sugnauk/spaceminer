@@ -5,6 +5,7 @@ extends RefCounted
 
 const Wonders := preload("res://src/art/wonders.gd")
 const CityWonders := preload("res://src/planets/city_wonders.gd")
+const SmallFinds := preload("res://src/art/small_finds.gd")
 const DeckWonders := preload("res://src/stations/deck_wonders.gd")
 const StationDeck := preload("res://src/stations/station_deck.gd")
 const FS := preload("res://src/factions/faction_style.gd")
@@ -23,7 +24,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_wonder_models, test_wonder_stations, test_wonder_cities]
+	return [test_wonder_models, test_wonder_stations, test_wonder_decks, test_small_finds, test_finds_outside, test_wonder_cities]
 
 ## Stands in for the voxel layer and writes down what it is asked to draw.
 class Pad:
@@ -44,7 +45,7 @@ func test_wonder_models():
 	var keys: Array = g.db.systems.map(func(s): return str(s.key))
 	var bad: Array = []
 	for k in DeckWonders.OF_STATION:
-		if not k in keys or DeckWonders.OF_STATION[k].any(func(r): return not Wonders.KINDS.has(r[0])):
+		if not (k in keys or k == "den" or ":" in k) or DeckWonders.OF_STATION[k].any(func(r): return not Wonders.KINDS.has(r[0])):
 			bad.append(k)
 	var cities: Array = g.sites.capitals.sites().map(func(s): return str(s.key))
 	for k in CityWonders.OF_CITY:
@@ -59,8 +60,8 @@ func test_wonder_stations():
 	var used := {}
 	var twice: Array = []
 	for key in DeckWonders.OF_STATION:
-		if key == "concord_prime":
-			continue        # its five areas are walked in the station group
+		if key == "concord_prime" or key == "den" or ":" in key:
+			continue        # its five areas are walked in the station group; the others below
 		var si: int = g.db.system_by_key(key)
 		var row: Array = DeckWonders.OF_STATION[key][0]
 		var plan: String = StationDeck.shape_of(g, FS.station_key(g, si), g.db.capital_planet(si))
@@ -78,8 +79,90 @@ func test_wonder_stations():
 		var a: Dictionary = room.wonders.list[0]
 		var hit: Array = room.props[0].filter(func(q): return Wonders.solids(a).any(func(r): return r.has_point(q[1])))
 		ok(hit.is_empty(), "%s: nothing stands in it %s" % [key, str(hit)])
+		_small_seen(room, key)
 		walk._off()
 	ok(twice.is_empty(), "stations of one shape keep theirs in different squares %s" % str(twice))
+
+## A small find for each, on floor you can walk to and not out past the windows.
+func _small_seen(room, key: String):
+	var at: Array = room.wonders.small.map(func(a): return a.p)
+	var ground = null
+	if "grid" in room.FLOORS[0]:
+		var from: Vector2 = room.lift_front(room.hangar_lift())
+		ground = room.FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - room.oy(0)) / T))
+	var out: Array = at.filter(func(p):
+		return ground != null and not ground.has(Vector2i(floori(p.x / T), floori((p.y + 34.0 - room.oy(0)) / T))))
+	ok(at.size() == SmallFinds.of(key).size() and out.is_empty(), "%s: and there is a corner for its small find %s" % [key, str(at.map(func(p): return (p / T).round()))])
+
+## The criminal bases, motherships and war bases.
+func test_wonder_decks():
+	var walk = load("res://src/tests/tests_station.gd").new(t)
+	var ex = g.exchange
+	for key: String in DeckWonders.OF_STATION:
+		if not ":" in key:
+			continue
+		if ex.node != null:
+			ex._unmount()
+		if key.begins_with("lair:"):
+			var o: Dictionary = g.dens.dock_opts(key.trim_prefix("lair:"))
+			g.S.current = int(o.get("wi", 0))
+			ex._swap(ex.LAIR, o)
+		else:
+			ex._swap(ex.MOTHER, g.mothers.dock_opts(key).merged({"wi": int(g.mothers.by_id(key).wi)}, true))
+		var room = ex.node
+		var seen: Dictionary = walk._walk(room, room.lift_front(room.hangar_lift()))
+		var shut: Array = room.displays.filter(func(d): return int(d.get("fl", 0)) == 0 and str(d.base) != "none" and room.floor_of(d.p) == 0 and not walk._near(seen, d.get("ap", d.p), 44.0))
+		ok(room.wonders.list.size() == 1 and shut.is_empty(), "%s: its %s stands there and every counter can be walked to (%d not)" % [key, DeckWonders.OF_STATION[key][0][0], shut.size()])
+		var hit: Array = room.props[0].filter(func(q): return Wonders.solids(room.wonders.list[0]).any(func(r): return r.has_point(q[1])))
+		ok(hit.is_empty(), "%s: nothing stands in it %s" % [key, str(hit)])
+		_small_seen(room, key)
+	walk._off()
+
+## They move on when you have been away, keep their corner, and stay put
+## when you only step out for a minute.
+func test_small_finds():
+	var lost: Array = []
+	for k in SmallFinds.KINDS:
+		for s in range(4):
+			if not FileAccess.file_exists("res://assets/voxel/vx_sf_%s_%d.json" % [k, s]):
+				lost.append("%s %d" % [k, s])
+	for p in SmallFinds.OF:
+		for k in SmallFinds.OF[p]:
+			if not k in SmallFinds.KINDS:
+				lost.append(k)
+	ok(lost.is_empty(), "every small find has its four models %s" % str(lost))
+	g.sites.st().back = {}
+	var was: float = float(g.S.get("play_time", 0.0))
+	var steps: Array = []
+	for i in range(6):
+		g.S.play_time = was + i * 700.0
+		steps.append(SmallFinds.stage(g, "kepler"))
+		g.S.play_time += 60.0
+		steps.append(SmallFinds.stage(g, "kepler"))
+	ok(steps == [0, 0, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3], "they move on a step a visit, not when you pop out %s" % str(steps))
+	g.S.play_time = was
+	var walk = load("res://src/tests/tests_station.gd").new(t)
+	var at: Array = []
+	for i in range(2):
+		at.append(walk._enter("kepler").wonders.small.map(func(a): return a.p))
+	ok(at[0].size() == 1 and at[0] == at[1], "and stand in the same corner every time")
+	walk._off()
+
+## In a city and at an outpost: a corner for each, one you can walk to.
+func test_finds_outside(keys := ["city_terra", "outpost_vulcan"]):
+	for key in keys:
+		g.sites.enter(key)
+		var sc = g.sites.scene()
+		if sc == null:
+			ok(false, "%s: is open" % key)
+			continue
+		var want := SmallFinds.of(key, str(sc.site.get("faction", "")) == "vharr").size()
+		var seen := Gen.reach(sc.map, Gen.tile_of(sc.map.spawn))
+		var far: Array = sc.small.filter(func(a):
+			var q := Gen.tile_of(a.p + Vector2(0, 30))
+			return seen[Gen.idx(q.x, q.y)] == 0)
+		ok(sc.small.size() == want and far.is_empty(), "%s: %d of %d small finds, all to be walked to %s" % [key, sc.small.size(), want, str(far)])
+		g.scenes.exit()
 
 func test_wonder_cities():
 	for site in g.sites.capitals.sites():

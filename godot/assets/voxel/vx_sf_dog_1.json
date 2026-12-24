@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_dog_1",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 30,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

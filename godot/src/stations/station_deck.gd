@@ -52,7 +52,6 @@ const SCATTER := {"a": ["planter", "bench", "vend", "tree", "planter", "bench", 
 var shape := "colony"
 var plan: Dictionary = {}
 var marks
-var wonders                     # what there is to find here (deck_wonders.gd)
 var car_ads: Array = []         # what its cars wear (hall_adverts.gd _transit)
 var trams: Array = []           # {pts, len, lo, hi (where it halts), at, dir, wait, dock, car (carriage.gd), sides}
 var house_fronts: Array = []    # {p: the foot of its front, up: storeys, wide, deep}: where banners hang (station_ads.gd, hall_adverts.gd)

@@ -7,6 +7,7 @@ extends "res://src/stations/deck_room.gd"
 
 const Plans := preload("res://src/stations/lair_plans.gd")
 const Desk := preload("res://src/stations/lair_desk.gd")
+const Wonders := preload("res://src/stations/deck_wonders.gd")
 const LairItems := preload("res://src/stations/lair_items.gd")
 const PARK := 150.0
 const WATCH_R := 230.0          # a guard follows you with their eyes from here
@@ -118,6 +119,8 @@ func furnish(f: int):
 	# one hard lamp to a room, and the dark between
 	for l in deck.lamps:
 		lamp(at(f, l[0], l[1]))
+	wonders = Wonders.new(self, "lair:" + lair)
+	wonders.build()
 	_rail_spots(f)
 
 func _rail_spots(f: int):
@@ -290,6 +293,7 @@ func _process(dt: float):
 		steam.queue_redraw()
 
 func draw_more(v):
+	wonders.draw(v)
 	for i in range(deck.lights.size()):
 		var l: Array = deck.lights[i]
 		var p := at(0, l[0], l[1])

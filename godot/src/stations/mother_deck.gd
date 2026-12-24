@@ -11,6 +11,7 @@ const Cast := preload("res://src/onfoot/cast.gd")
 const Plans := preload("res://src/stations/mother_plans.gd")
 const Desk := preload("res://src/stations/mother_desk.gd")
 const MotherItems := preload("res://src/stations/mother_items.gd")
+const Wonders := preload("res://src/stations/deck_wonders.gd")
 const StoryStops := preload("res://src/stations/story_stops.gd")
 const PARK := 150.0             # a parked ship is drawn no longer than this
 const DAIS_Z := 6.0             # the admiral's step
@@ -107,6 +108,8 @@ func furnish(f: int):
 			_place(str(m[0]), at(f, m[2], m[3]), m[4] if m.size() > 4 else 0)
 	_light_rooms(f)
 	if f == 0:
+		wonders = Wonders.new(self, str(opts.get("mother", "ship:concord")))
+		wonders.build()
 		_rail_spots(f)
 
 ## Lamps along every open stretch of floor.
@@ -280,6 +283,8 @@ func _draw_fires(v):
 		v.add_light(p, floor_z(p) + 20.0, 120.0, Color(1.0, 0.5, 0.18), 1.2 + 0.3 * sin(t * 12.0 + i))
 
 func draw_more(v):
+	if fl == 0:
+		wonders.draw(v)
 	if alarm > 0.0:
 		_draw_fires(v)
 	if stops != null:

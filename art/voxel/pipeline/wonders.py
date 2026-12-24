@@ -33,6 +33,7 @@ import finer as F  # noqa: E402
 import voxlib as V  # noqa: E402
 import wonders_cities  # noqa: E402
 import wonders_stations  # noqa: E402
+import wonders_decks
 from wonder_kit import grid, limb, water_flower  # noqa: E402
 
 TAU = math.tau
@@ -935,6 +936,7 @@ for _k, _r in enumerate((22, 34, 47, 61)):
 
 MODELS.update(wonders_cities.MODELS)
 MODELS.update(wonders_stations.MODELS)
+MODELS.update(wonders_decks.MODELS)
 
 
 def main():
