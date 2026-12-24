@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.333.1 (2026-12-24)
+
+- Stations now price materials as their stock moves, so buying a store out and selling it all back no longer makes money. The buy and sell buttons show the price for the whole lot.
+- Gunshots and other repeated sounds no longer cut out in story boarding fights.
+- The Beam Relay's cubes, mirrors and uplink, and lifting a clerk's pass, now make a sound. So do the salvage beam's clean patches, freed parts and bare hulls.
+- Colonies at mined-out planets no longer trip over a leftover from the old claim outposts.
+
 ## v0.333.0 (2026-12-24)
 
 - Nine more planet outposts have a plan, ground and houses of their own: Brimstone Outpost, Rivet Rest, Camp Tempest, Camp Paradox, Pithead Depot, Severance Outpost, Fort Driftbone, Camp Chorus and Lattice Waypoint.
