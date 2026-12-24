@@ -334,7 +334,7 @@ func _stilt(v, o: Vector2, pose: String, yaw: float):
 		b.feet.append(Vector3(h.x, h.y, 0))
 	var f := Vector3(cos(yaw), sin(yaw), 0)
 	var r := Vector3(-f.y, f.x, 0)
-	b.head = Stilt.point(b, Vector3(56, 0, -4))
+	b.head = Stilt.point(b, Vector3(56 if OS.get_environment("SW_FACE") == "" else 30, 0, 0))
 	match pose:
 		"walk":
 			for i in [0, 3, 4]:

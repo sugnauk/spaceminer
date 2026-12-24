@@ -293,7 +293,7 @@ static func _front(put: Callable, v, o: Dictionary, eye: Vector3, mid: float):
 	var ord := maxf(mid + 0.8, hd.y) if toward else minf(mid - 0.8, hd.y)
 	var d := hd - a
 	var n := maxi(1, int(ceilf(d.length() / (22.0 * VOX))))
-	for k in range(n):
+	for k in range(n if OS.get_environment("SW_FACE") == "" else 0):
 		var at := a.lerp(hd, (k + 0.35) / n)
 		put.call("neck", at, Limbs.aim((d if d.length() > 6.0 else w.x) + w.x * 12.0, Vector3(0, 0, 1)), Vector3(0, 0, 21), ord - 0.3 + k * 0.02, 1.0 - 0.04 * k)
 	head(func(what, p, b, pivot, z, s): put.call(what, p, b, pivot, ord + z, s), hd, w, o)
@@ -307,6 +307,10 @@ static func head(put: Callable, hd: Vector3, w: Basis, q: Dictionary, k := 1.0):
 	var lost: Dictionary = q.get("lost", {})
 	var hurt: bool = lost.has("face")
 	var shut: bool = q.get("shut", false)
+	var fc := OS.get_environment("SW_FACE")
+	if fc != "":
+		put.call("face_" + fc, hd, w, Vector3(-22, 0, 30), 0.2, k)
+		return
 	put.call("head" + ("_" if hurt or shut else "") + ("x" if hurt else "") + ("s" if shut else ""), hd, w, Vector3(-HEAD_X, 0, 24), 0.2, k)
 
 ## Where a foot belongs under a body at p that faces yaw.
