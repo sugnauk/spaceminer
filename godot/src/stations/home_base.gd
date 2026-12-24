@@ -2170,11 +2170,9 @@ func draw_room(v):
 		if not bool(b.get("below", false)) and visible_at(b.p, 300.0 + LIFT_H):
 			var up := 0.0
 			var sc := float(b.scale)
-			var eng: int = Voxel.ENGINES_IDLE
 			if lk > 0.0 and int(b.hull) == int(g.S.hull_id):
 				up = lk * LIFT_H
 				sc *= 1.0 + lk * 0.35
-				eng = Voxel.ENGINES_RUN
 				v.add_light(b.p, 40.0, 160.0, Color(1.0, 0.7, 0.4), 0.9 * (1.0 - lk))
 			var bp: Vector2 = b.p
 			if hub:
@@ -2188,7 +2186,7 @@ func draw_room(v):
 				ord = 1.0e6 + 1.0        # out through the roof
 			var wings := 1.0 - smoothstep(0.02, 0.3, lk) if int(b.hull) == int(g.S.hull_id) else 1.0      # folded in the bay, out as it lifts
 			var mine: bool = int(b.hull) == int(g.S.hull_id) and g.get("vworld") != null
-			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord, g.vworld.fit.parts.parked(wings) if mine else Parts.state(wings))
+			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), Voxel.ENGINES_IDLE), 4.0 + up, ord, g.vworld.fit.parts.parked(wings) if mine else Parts.state(wings))
 			if hub and ship != null and (launch >= 0.0 or arrive >= 0.0) and int(b.hull) == int(g.S.hull_id):
 				draw_lift(v, b, bp, sc, up, ord)
 			else:
@@ -2467,7 +2465,7 @@ func draw_lift(v, b: Dictionary, bp: Vector2, sc: float, up: float, order: float
 	var jets := smoothstep(0.1, 0.24, launch) if out else 1.0 - smoothstep(0.84, 0.92, arrive)
 	Gear.draw(v, m, bp, ang, sc, gear, up, 0.0, order, tint(int(b.slot)))
 	Gear.jets(v, m, bp, ang, sc, up, 0.0, order, jets, t)
-	Gear.burn(v, m, bp, ang, sc, 4.0 + up, order, (0.15 + 1.2 * smoothstep(0.55, 1.0, launch)) * jets if out else 0.15 * jets, t)
+	Gear.burn(v, m, bp, ang, sc, 4.0 + up, order, Gear.IDLE * jets, t)          # straight up and down: the jets carry it
 
 ## The vapour the jets roll out over the bay floor, and the struts' breath.
 func step_lift(dt: float):

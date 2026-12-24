@@ -1788,10 +1788,11 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 		p = c + Vector2(away * slide * (half * 2.0 + 30.0 * T), 0)
 		z = lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k)) * cs
 	var up := z - cs
-	if k > 0.0:
+	var burn := 0.9 * smoothstep(0.3, 0.7, k)          # lifted off on its jets first
+	if burn > 0.0:
 		for ex in [-1.6, 1.6]:
 			var ep := Vector2(-half, ex * T * cs) if external else Vector2(ex * T * cs, half)
-			v.add_light(p + ep, z + 10.0 * cs, 110.0 * cs, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, k * 4.0))
+			v.add_light(p + ep, z + 10.0 * cs, 110.0 * cs, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, burn * 4.0))
 	var order: float = c.y + (hull_dims(m).y * V * fit_scale(m) * 0.5 if external else half)
 	if not external and p.y - half <= DOOR_Y + 0.5 * T:
 		order = DOOR_Y - 6.0
@@ -1799,12 +1800,12 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 	if visible_at(p, reach, z) and (external or p.y + half > DOOR_Y - 2.0 * T):
 		# parked ships idle on a pilot light; engines light up for launch
 		var mine: bool = m == "vx_ship_" + hull_key and b == bay and g != null and g.get("vworld") != null and not g.S.is_empty()
-		HullFit.Parts.put_hull(v, m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order, g.vworld.fit.parts.parked(1.0 - smoothstep(0.12, 0.34, k)) if mine else HullFit.Parts.state(1.0 - smoothstep(0.12, 0.34, k)))
+		HullFit.Parts.put_hull(v, m, p, ang, fit_scale(m), v.engines(paint, Gear.bells(burn)), z, order, g.vworld.fit.parts.parked(1.0 - smoothstep(0.12, 0.34, k)) if mine else HullFit.Parts.state(1.0 - smoothstep(0.12, 0.34, k)))
 		if not external:
 			var sc := fit_scale(m)
 			Gear.draw(v, m, p, ang, sc, 1.0 - smoothstep(0.3, 0.42, k), up, 0.0, order, paint)
 			Gear.jets(v, m, p, ang, sc, up, 0.0, order, smoothstep(0.02, 0.12, k) * (1.0 - smoothstep(0.42, 0.6, k)), t)
-			Gear.burn(v, m, p, ang, sc, z, order, 0.9 * smoothstep(0.3, 0.7, k), t)
+			Gear.burn(v, m, p, ang, sc, z, order, burn, t)
 		# your own hull wears what you fitted to it (guns, turrets, radiators, mast)
 		if m == "vx_ship_" + hull_key and g != null and not g.S.is_empty():
 			var h: Dictionary = g.db.hull(int(g.S.hull_id))

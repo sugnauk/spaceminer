@@ -247,6 +247,13 @@ static func dust_col(r) -> Color:
 	var land: Color = r.look.get("haze", Color(0.7, 0.65, 0.55))
 	return land.lerp(Color(0.62, 0.47, 0.32), 0.45 if r.ship_pad.get("bare", false) else 0.7).darkened(0.08)
 
+## Off the pad and away: the jets hand over to the main engines as it picks up speed.
+func climb_burn() -> float:
+	return lerpf(Gear.IDLE, 1.5, clampf(st_t / CLIMB_T, 0.0, 1.0))
+
+func climb_jets() -> float:
+	return lerpf(1.0, 0.3, clampf(st_t / CLIMB_T, 0.0, 1.0))
+
 ## Gear, thrusters and the dust they raise, from what the ship is doing.
 func _step_fx(dt: float):
 	port.step(dt)
@@ -256,8 +263,8 @@ func _step_fx(dt: float):
 	if (was <= 0.0 and gear > 0.0) or (was >= 1.0 and gear < 1.0):
 		_play("clamp", -6.0)
 	wings = move_toward(wings, 1.0 if stage == "settle" or (stage == "rise" and st_t < 0.35) else 0.0, dt / WINGS_T)
-	jets = move_toward(jets, {"approach": 1.0, "rise": 1.0, "climb": 0.3}.get(stage, 0.0) as float, dt * 1.8)
-	thrust = move_toward(thrust, {"approach": 0.12, "rise": 0.3, "climb": 1.5}.get(stage, 0.0) as float, dt * 1.6)
+	jets = move_toward(jets, {"approach": 1.0, "rise": 1.0, "climb": climb_jets()}.get(stage, 0.0) as float, dt * 1.8)
+	thrust = move_toward(thrust, {"approach": Gear.IDLE, "rise": Gear.IDLE, "climb": climb_burn()}.get(stage, 0.0) as float, dt * 1.6)
 	if dt <= 0.0:
 		return
 	var sc: float = room.ship_k
@@ -278,8 +285,7 @@ func _step_fx(dt: float):
 ## The hull in the surface's voxel layer, with its engine glow on the ground.
 func draw_ship(vx):
 	var paint: Color = room.ship_paint()
-	var run := stage in ["approach", "rise", "climb"]
-	Parts.put_hull(vx, room.ship_model, p, yaw, room.ship_k, vx.engines(paint, vx.ENGINES_RUN if run else vx.ENGINES_IDLE), gz + z, p.y + room.ship_len * 0.45, g.vworld.fit.parts.parked(wings) if g != null and g.get("vworld") != null and not g.S.is_empty() else Parts.state(wings))
+	Parts.put_hull(vx, room.ship_model, p, yaw, room.ship_k, vx.engines(paint, Gear.bells(thrust)), gz + z, p.y + room.ship_len * 0.45, g.vworld.fit.parts.parked(wings) if g != null and g.get("vworld") != null and not g.S.is_empty() else Parts.state(wings))
 	var order: float = p.y + room.ship_len * 0.45
 	Gear.draw(vx, room.ship_model, p, yaw, room.ship_k, gear, z - PARK_Z, gz, order, paint)
 	Gear.jets(vx, room.ship_model, p, yaw, room.ship_k, z - PARK_Z, gz, order, jets, clock)
@@ -374,12 +380,13 @@ func dev_stage(s: String, t := 0.0, hold := false):
 			z = lerpf(PARK_Z, hover * 1.4, smoothstep(0.0, RISE_T, t))
 		"climb":
 			_start("climb")
+			st_t = t
 			z = hover * 1.4 + t * 200.0
 			p = c + Vector2(0, -t * 180.0)
 	gear = 1.0 if z < 210.0 and s != "climb" else 0.0
-	jets = 0.3 if s == "climb" else 1.0
+	jets = climb_jets() if s == "climb" else 1.0
 	wings = 1.0 if s in ["settle", "rise"] else 0.0
-	thrust = 1.5 if s == "climb" else 0.12
+	thrust = climb_burn() if s == "climb" else Gear.IDLE
 	freeze = hold
 	if comms != null:
 		comms.visible = s in ["approach", "high", "rise"]

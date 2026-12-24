@@ -521,7 +521,7 @@ func _traffic_draw(v):
 		if not visible_at(c, float(tr.len) + 40.0) and float(tr.z) < 1.0:
 			continue
 		var gl := ground_lift(c)
-		v.put(str(tr.model), c, -PI * 0.5, float(tr.k), Color(0, 0, 0, 1), gl + 3.0 + float(tr.z), c.y + float(tr.len) * 0.45)
+		v.put(str(tr.model), c, -PI * 0.5, float(tr.k), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), gl + 3.0 + float(tr.z), c.y + float(tr.len) * 0.45)
 		Gear.fly_by(v, str(tr.model), c, -PI * 0.5, float(tr.k), float(tr.z), gl, c.y + float(tr.len) * 0.45, str(tr.state) != "sit", t)
 		if str(tr.state) != "sit":
 			v.add_light(c, gl + float(tr.z), 150.0, Color(0.45, 0.75, 1.0), 1.2)
