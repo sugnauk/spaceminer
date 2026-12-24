@@ -18,6 +18,7 @@ extends "res://src/stations/derelict.gd"
 ## falls back to the scene exit when there is no landing module.
 
 const Gangway := preload("res://src/art/gangway.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
@@ -403,7 +404,7 @@ func _traffic_setup():
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
 		var cls := str(h.get("cls", "S"))
-		if not vox.has_sprite("vx_ship_" + str(h.key)):
+		if not vox.has_sprite("vx_ship_" + str(h.key)) or not KithShips.calls_at("vx_ship_" + str(h.key), str(g.galaxy.culture_key(g.db.system_of(g.sites.planet_of(site))))):
 			continue
 		if cls in ["S", "M"]:
 			small.append(str(h.key))

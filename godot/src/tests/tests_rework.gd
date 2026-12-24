@@ -3835,7 +3835,7 @@ func test_ship_kits():
 				missing[nm] = key
 		if not _ship_way(lay):
 			shut.append(key)
-	ok(makers.size() == 8, "ship kits: all eight makers have a ship in their own style %s" % str(makers.keys()))
+	ok(makers.size() == SL.LAMPS.size(), "ship kits: every maker has a ship in their own style %s" % str(makers.keys()))
 	ok(missing.is_empty(), "ship kits: every fitting has its model %s" % str(missing))
 	ok(shut.is_empty(), "ship kits: you can walk from the seat to the ramp in every ship %s" % str(shut))
 

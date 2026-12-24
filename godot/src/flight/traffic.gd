@@ -35,6 +35,7 @@ var built_for = null            # the game state the fleet was built for
 var built_wi := -1
 var slow_t := 0.0
 var rng := RandomNumberGenerator.new()
+var guests := RandomNumberGenerator.new()   # which ships are the peaceful aliens' (kith_ships.gd)
 var next_id := 1
 var _building := false          # spawning a fleet: claim no freight
 var purpose                     # task 10.4: ships the sim's events call up (flight/purpose.gd)
@@ -42,6 +43,7 @@ var purpose                     # task 10.4: ships the sim's events call up (fli
 const Energy = preload("res://src/art/energy.gd")
 const Blasts = preload("res://src/art/blasts.gd")
 const Thrusters := preload("res://src/art/thrusters.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const JUMP_R := 8000.0          # how far out ships enter and leave quantum
 const CORRIDOR := 70.0          # half the gap between the in and out corridors
 const LANE_X := 16.0            # inbound flies the lane's left, outbound its right
@@ -216,6 +218,7 @@ func build():
 	built_for = g.S
 	built_wi = int(g.S.current)
 	rng.seed = 7741 + int(g.db.systems.size()) * 131
+	guests.seed = 4187 + int(g.db.systems.size()) * 131
 	if g.get("exchange") == null:
 		return
 	for wi in range(g.db.planets.size()):
@@ -251,6 +254,9 @@ func kind_of(si: int) -> String:
 
 func culture_of(si: int) -> String:
 	return str(g.galaxy.culture_key(si)) if g.get("galaxy") != null else "frontier"
+
+func system_key(si: int) -> String:
+	return str(g.galaxy.sys(si).get("key", "")) if g.get("galaxy") != null else ""
 
 func capital(si: int) -> bool:
 	return g.get("galaxy") != null and bool(g.galaxy.is_capital(si))
@@ -338,8 +344,14 @@ func spawn_fleet(st: Dictionary):
 func make(role: String, st: Dictionary) -> Dictionary:
 	var big: bool = capital(int(st.si)) and bool(st.main) and rng.randf() < 0.35
 	var model := pick_model(role, str(st.cul), big)
+	var code: String = MAKERS[next_id % MAKERS.size()]
+	if not big:
+		var guest := KithShips.guest(role, str(st.cul), system_key(int(st.si)), guests)
+		if guest != "":
+			model = guest
+			code = str(KithShips.SHIPS[guest].code)
 	var a := {"id": next_id, "role": role, "home": int(st.wi), "model": model, "sc": scale_of(model),
-		"fac": faction_for(role, str(st.cul)), "call": "%s-%03d" % [MAKERS[next_id % MAKERS.size()], 100 + (next_id * 37) % 900],
+		"fac": faction_for(role, str(st.cul)), "call": "%s-%03d" % [code, 100 + (next_id * 37) % 900],
 		"cargo": {}, "value": 0, "task": "", "dest": -1, "plan": [], "leg": {"k": "dock", "wi": int(st.wi), "t": 0.0, "dur": 60.0},
 		"wings": []}
 	next_id += 1
@@ -1075,7 +1087,8 @@ func draw_voxel(v, wi: int):
 		var order := (dc.y - 30.0) if inside else p.y + 40.0
 		v.put(m, p, ang, float(a.sc), Color(0, 0, 0, 1), 0.0, order)
 		Thrusters.other(v, "t%d" % int(a.id), m, p, ang, float(a.sc), 0.0, order, float(g.time), float(g.zoom))
-		var col: Color = g.strikes.ENGINE
+		var fire := KithShips.flame(m, g.strikes.ENGINE)
+		var col := fire
 		if str(a.role) == "police":
 			col = Color(0.4, 0.6, 1.0) if int(g.time * 2.0 + a.id) % 2 == 0 else Color(1.0, 0.3, 0.3)
 		elif str(a.role) == "patrol":
@@ -1083,7 +1096,7 @@ func draw_voxel(v, wi: int):
 		v.add_light(p - Vector2.from_angle(ang) * 22.0 * float(a.sc), 10.0, 60.0, col, 0.7)
 		var burn := 0.12 if str(lg.k) == "work" else 0.6
 		for e in v.anchor(m, "engine", p, ang, float(a.sc)):
-			g.strikes.plume(v, e, Vector2.from_angle(ang + PI), burn, g.strikes.ENGINE, clampf(v.size_of(m).x * float(a.sc) / 70.0, 0.5, 2.0))
+			g.strikes.plume(v, e, Vector2.from_angle(ang + PI), burn, fire, clampf(v.size_of(m).x * float(a.sc) / 70.0, 0.5, 2.0))
 
 ## The beams local ships are using: [from, to, width, colour, kind]. A patrol
 ## scanning you, salvage crews' torches and mining teams' cutters.

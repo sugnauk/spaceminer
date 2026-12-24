@@ -1,0 +1,4 @@
+bump: minor
+- Two Thessil ships now fly in normal traffic: the Samara, a small winged scout, and the Arbour, a freighter with open gardens. Look for them around Crossroads and in Concord space.
+- Their insides are built as well, from a woven nest to a garden with a tree in it. You will walk them once you can earn one.
+- The Thessil never sell their ships. Firing on one costs you their trust.
