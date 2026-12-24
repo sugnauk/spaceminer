@@ -46,6 +46,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
 const Gangway := preload("res://src/art/gangway.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -773,6 +774,10 @@ func build_tube():
 	solids.append(Rect2(tube.position.x - 6.0, tube.position.y, 6.0, tube.size.y - T))
 	solids.append(Rect2(tube.end.x, tube.position.y, 6.0, tube.size.y - T))
 
+## Whose culture runs the system this hangar is in.
+func culture() -> String:
+	return str(g.galaxy.culture_key(g.db.system_of(int(g.S.current)))) if g != null and g.get("galaxy") != null and not g.S.is_empty() else "frontier"
+
 ## A traffic hull for a bay (bay -1: ships passing the windows): one of the
 ## game's hulls of the bay's class that fits it.
 func traffic_model(b: int) -> String:
@@ -783,7 +788,7 @@ func traffic_model(b: int) -> String:
 			if str(h.get("cls", "S")) != want:
 				continue
 			var m := "vx_ship_" + str(h.key)
-			if vox == null or not vox.has_sprite(m):
+			if vox == null or not vox.has_sprite(m) or not KithShips.calls_at(m, culture()):
 				continue
 			if b >= 0 and not Sizes.fits(bays[b], BAY_D, hull_dims(m), want):
 				continue
@@ -791,7 +796,7 @@ func traffic_model(b: int) -> String:
 	if b < 0:
 		# a mix of small and medium ships outside
 		for h in (g.db.data.HULLS if g != null and g.get("db") != null else []):
-			if str(h.get("cls", "")) == "M" and vox.has_sprite("vx_ship_" + str(h.key)):
+			if str(h.get("cls", "")) == "M" and vox.has_sprite("vx_ship_" + str(h.key)) and KithShips.calls_at("vx_ship_" + str(h.key), culture()):
 				pool.append("vx_ship_" + str(h.key))
 	if pool.is_empty():
 		pool = TRAFFIC

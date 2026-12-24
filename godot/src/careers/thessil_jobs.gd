@@ -300,6 +300,9 @@ func _herd(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var c: Vector2 = o.site
 	var mouth := Vector2.from_angle(float(o.gap))
 	var flock: Array = o.spots.filter(func(x): return str(x.st) == "wait")
+	# where they all stood before anyone moved: judged one after another, two pods
+	# side by side push each other unequally and race off together
+	var stood: Array = flock.map(func(x): return x.p)
 	for i in range(flock.size()):
 		var sp: Dictionary = flock[i]
 		var p: Vector2 = sp.p
@@ -312,9 +315,9 @@ func _herd(o: Dictionary, wi: int, pos: Vector2, dt: float):
 				sp.t = 2.5
 				_sound("or_bell", p, 1.5, -12.0)
 		sp.t = maxf(0.0, float(sp.t) - dt)
-		for other in flock:            # they like to keep together
-			var e: Vector2 = (other.p as Vector2) - p
-			if other != sp and e.length() < 200.0:
+		for j in range(stood.size()):  # they like to keep together
+			var e: Vector2 = (stood[j] as Vector2) - p
+			if j != i and e.length() < 200.0:
 				push += e.normalized() * (12.0 if e.length() > 90.0 else -40.0)
 		var off := p - c
 		var at_gap := absf(wrapf(off.angle() - float(o.gap), -PI, PI)) < (GAP if off.length() < FOLD_R * 1.4 else 0.8)

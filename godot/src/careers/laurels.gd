@@ -3,6 +3,8 @@ extends RefCounted
 ## rents them. Law work earns the police Outrider, work outside the law the
 ## pirates' Gaff. Counts come from the careers' own records (merc.gd,
 ## outlaws.gd, smuggling.gd), so work done in an older save counts too.
+## A hull with `earned` and no row in AWARDS (the peaceful aliens' ships) comes
+## another way: here it is only locked, with its text as the reason.
 ## State: S.laurels (store): given, hull keys handed over (once each).
 
 const NEED := 10               # finished jobs; the texts in tools/content.py say so too
@@ -36,12 +38,14 @@ func earned_only(i: int) -> bool:
 
 func done(key: String) -> int:
 	var n := 0
-	for w in AWARDS[key].work:
+	for w in AWARDS.get(key, {}).get("work", []):
 		n += int(g.get(w[0]).st().get(w[1], 0))
 	return n
 
 ## "3 / 10" for a price tag.
 func tag(i: int) -> String:
+	if not AWARDS.has(str(g.db.hull(i).key)):
+		return "EARN IT"
 	return "EARN IT  %d / %d" % [mini(done(str(g.db.hull(i).key)), NEED), NEED]
 
 ## Why hull i can't be bought ("" = it can).
@@ -49,6 +53,8 @@ func lock(i: int) -> String:
 	if not earned_only(i):
 		return ""
 	var h: Dictionary = g.db.hull(i)
+	if not AWARDS.has(str(h.key)):
+		return "%s to earn it" % str(h.earned)
 	return "%s to earn it (%d of %d)" % [str(h.earned), mini(done(str(h.key)), NEED), NEED]
 
 func step(dt: float):
