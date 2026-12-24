@@ -43,7 +43,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>`.
 
 ## Testing
 
-Run only the groups near your change; CI runs the full suite (~5 min) on every PR. From the repo root:
+Run only the groups near your change; CI runs the full suite on every PR, in four parts side by side. From the repo root:
 
 ```bash
 tools/test.sh                        # list groups and suites
@@ -55,7 +55,7 @@ tools/test.sh galaxy.test_strategy   # one suite in one group
 - First run after a fresh clone: `godot --headless --path godot --editor --import --quit`.
 - Suites start from fixed seeds (`fresh()` in `tests.gd`) with one frame between them, which frees the scenes the last one closed; seed any new module-level RNG there too. A new suite file needs `suites()` and an entry in `GROUPS` in `tests.gd`.
 - Timing checks take the best of three samples. Probes (`--balance`, `--audit`, `--travel`, `--mission-bot`, perf flags) are listed in `docs/SYSTEMS.md`.
-- CI (`.github/workflows/godot.yml`): validate `content.json`, import, compile every script, full suite, export Windows/Linux/Web.
+- CI (`.github/workflows/build.yml`, called by `godot.yml` for PRs and `pages.yml` for main): validate `content.json`, import, compile every script, then the full suite in four parts and the Windows/Linux/Web exports, all side by side. Suites must not depend on what ran before them. A push that only touches docs or notes reuses the last pass.
 
 ## Conventions
 

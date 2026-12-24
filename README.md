@@ -9,7 +9,7 @@ To check which build you are playing, look at the welcome notice in the bottom-l
 ## Play
 
 - **Browser:** open the link above. Progress saves in the browser.
-- **Windows / Linux:** download the `GalaxyAtLarge-Godot-Windows` or `GalaxyAtLarge-Godot-Linux` artifact from the latest successful **Build Godot 4.8** run on the repository's Actions tab.
+- **Windows / Linux:** download the `GalaxyAtLarge-Godot-Windows` or `GalaxyAtLarge-Godot-Linux` artifact from the latest successful **Deploy Godot Web to Pages** run on the repository's Actions tab.
 - **From source:** open `godot/project.godot` in Godot 4.8 and run the main scene.
 
 ## Controls

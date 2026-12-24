@@ -237,7 +237,7 @@ Every contract is at most `galaxy.LOCAL` (2) jumps from the board that posts it:
 
 ## Testing
 
-Run only the groups near your change; CI runs the full suite (~5 min) on every PR. From the repo root:
+Run only the groups near your change; CI runs the full suite on every PR, in four parts side by side. From the repo root:
 
 ```bash
 tools/test.sh                        # list groups and suites
@@ -247,7 +247,7 @@ tools/test.sh galaxy.test_strategy   # one suite in one group
 tools/test.sh all --timings          # full suite with per-suite times
 ```
 
-`tools/test.sh` wraps `godot --headless --path godot -- --smoke [--group=a,b] [--only=x,y] [--list] [--timings]`. Groups: `core` (`tests.gd`), `rework`, `diplomacy`, `suits`, `raids`, `planets`, `outposts`, `ground`, `missions`, `marks`, `flagship`, `area`, `hunts`, `ui`, `scenarios`, `nav` (one file each, `tests_<name>.gd`; `area` is `tests_area_map.gd`; `scenarios` is galaxy task 10.5: the brief's four emergent scenarios run through the live sim, ~9 s; `nav` is mission places and courses, ~70 s), plus `galaxy` and `goals`, which also run inside `core`. A new suite file needs a `suites()` method and an entry in `GROUPS` in `tests.gd`. The old `--xxx-only` flags still work.
+`tools/test.sh` wraps `godot --headless --path godot -- --smoke [--group=a,b] [--only=x,y] [--list] [--timings]`. Groups: `core` (`tests.gd`), `rework`, `diplomacy`, `suits`, `raids`, `planets`, `outposts`, `ground`, `missions`, `marks`, `flagship`, `area`, `hunts`, `ui`, `scenarios`, `nav` (one file each, `tests_<name>.gd`; `area` is `tests_area_map.gd`; `scenarios` is galaxy task 10.5: the brief's four emergent scenarios run through the live sim, ~9 s; `nav` is mission places and courses, ~70 s), plus `galaxy` and `goals`. A new suite file needs a `suites()` method and an entry in `GROUPS` in `tests.gd`. The old `--xxx-only` flags still work.
 
 - First run after a fresh clone: `godot --headless --path godot --editor --import --quit`.
 - Every suite starts from fixed seeds (`fresh()` in `tests.gd` seeds the global RNG and `g.ground.rng`), so results repeat run to run. Seed any new module-level RNG there too.
@@ -255,7 +255,8 @@ tools/test.sh all --timings          # full suite with per-suite times
 - Probes (not checks): `--balance`, `--loops`, `--measure`, `--audit` (`tests/audit_probe.gd`: every start base and station board, bad board text, a galaxy run with save-size breakdown; `--audit-galaxy` for the run alone), `--travel` (`tests/travel_probe.gd`: flies the galaxy travel time targets through the real sim; long trips take minutes), `--mission-bot` (`tests/mission_bot.gd`: plays board missions, ladder rungs and plain mining through the real sim with each tier's ship; `--mb-kinds`, `--mb-tiers`, `--mb-fuel`, `--mb-trace`, `--mb-board` prints the Contracts app, kinds `ambush` and `snare` fight or run from a pirate ambush and `--mb-crew` picks who, `--mb-act3 0|1` plays the last chapter of the war story to that ending, in space and on foot, `--mb-from 2` starts it at the battle). Perf: `--profile out.json --perf-run|--perf-exchange|--perf-scenes` (see `godot/README.md`). `godot --headless --path godot -s res://tools/lag_probe.gd -- --fresh space:1 place:station:0 event:ambush` gives the game's own work per frame at any F8 jump place, `--funcs` (with `yes c | godot -d`) the time per function, sorted by `python3 godot/tools/lag_top.py log.txt`; run it alone, on a quiet machine, before and after a change. In a browser: `index.html?perf`.
 - The web build's music: `export_presets.cfg` leaves `assets/music/score` out of the web download (50 MB), the two workflows copy the files to `music/` beside `index.html`, and `core/music_files.gd` (`audio.score.files`) fetches them while you play, what is wanted now first. Until a piece is here its theme waits and the beds in `assets/music` play. Trying a web build yourself: `cp godot/assets/music/score/*.ogg godot/build/web/music/`. A new piece needs no extra step, as long as `score.all_files()` lists it (`rework.test_score_late` checks).
 - Work spread over frames (the web build has one thread for everything): a belt's rocks away from you take turns to move (`rocks.orbit`), landing sites are looked up in an index (`landing._index`), the browser builds big rock pictures and the pieces of broken hulls a bit per frame (`loader`, `blasts`). Lists handed out by `landing.sites_on` and `landing.bodies` are read-only: `duplicate()` before changing one.
-- CI (`.github/workflows/godot.yml`): validate `content.json`, import, compile every script, full suite with `--timings`, export Windows/Linux/Web.
+- CI: `.github/workflows/build.yml` does the work, called by `godot.yml` (pull requests) and `pages.yml` (main, before the site goes live). `prepare` validates `content.json`, imports (starting from main's cached `.godot`) and compiles every script (`godot/tools/compile_all.gd`), then four test parts and three exports run side by side. A pull request push whose `godot/`, `tools/`, `tests/` and `.github/` are the same as in a run that passed is not tested again.
+- Parts: `--part=k/n` shares the suites out by the times in `godot/src/tests/times.json`; when the parts drift apart, feed the four job logs to `python3 tools/test_times.py`. A suite may land in any part, so it must not lean on an earlier one: `fresh()` puts the seeds and state back and leaves any open scene; `g.time` runs on. Suites that need an untouched game go in `FIRST` in `tests.gd`.
 
 ## Mining ships
 
