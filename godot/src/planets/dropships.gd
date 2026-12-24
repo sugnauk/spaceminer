@@ -276,7 +276,7 @@ static func draw(s, v):
 		if not s.visible_at(c, l + 40.0) and float(d.z) < 1.0:
 			continue
 		var gl: float = s.ground_lift(c)
-		v.put(str(d.model), c, -PI * 0.5, float(d.k), Color(0, 0, 0, 1), gl + 3.0 + float(d.z), c.y + l * 0.45)
+		v.put(str(d.model), c, -PI * 0.5, float(d.k), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), gl + 3.0 + float(d.z), c.y + l * 0.45)
 		Gear.fly_by(v, str(d.model), c, -PI * 0.5, float(d.k), float(d.z), gl, c.y + l * 0.45, str(d.state) != "sit" and float(d.z) > 0.5, s.t)
 		if str(d.state) != "sit":
 			v.add_light(c, gl + float(d.z), 150.0, Color(0.45, 0.75, 1.0), 1.3)

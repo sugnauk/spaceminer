@@ -5,7 +5,7 @@ models, played by godot/src/onfoot/acts.gd. Run from the repo root:
 
 People (on figure.py's ACT poses, so every outfit and armour set has them):
   vx_act_body_<arms>[_<legs>]   the flight suit
-  vx_act_legs_<legs>_<kneel|slide>, vx_act_arms_<torso>_<arms>
+  vx_act_legs_<legs>_<kneel|tuck>, vx_act_arms_<torso>_<arms>
   vx_act_foe_<look>_<fall0|fall1|down>   an enemy going over backwards; the
                                 manifest's "off" is how far behind their feet
                                 the middle of the model is (world units)
@@ -673,7 +673,7 @@ def _all():
     out = {}
     for a in F.LOW_ARMS:
         out["vx_act_body_%s_kneel" % a] = lambda q=a + "_kneel": C.body(q)
-    out["vx_act_body_sit_slide"] = lambda: C.body("sit_slide")
+    out["vx_act_body_sit_tuck"] = lambda: C.body("sit_tuck")
     for a in UP_ARMS:
         for l in ("",) + WALKS:
             q = a + ("_" + l if l else "")

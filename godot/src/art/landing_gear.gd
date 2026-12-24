@@ -288,14 +288,23 @@ static func jets(v, model: String, pos: Vector2, ang: float, sc: float, up: floa
 		i += 1
 	v.add_light(pos, base + 6.0, v.size_of(model).x * sc * 0.75, Color(0.4, 0.68, 1.0), 1.1 * power)
 
-## The main engines burning, power 0..1.5. z: the hull's height.
+## What the main engines burn at while the jets under a hull carry it: straight
+## up, straight down or holding a hover. They build up only as it moves off ahead.
+const IDLE := 0.12
+const LIT := 0.25                # more than this and the bells glow as running
+
+## The engine state (voxel.gd ENGINES_*) of a hull whose main engines burn at power.
+static func bells(power: float) -> int:
+	return Voxel.ENGINES_RUN if power > LIT else Voxel.ENGINES_IDLE
+
+## The main engines burning, power 0..1.5: a pilot flame at IDLE. z: the hull's height.
 static func burn(v, model: String, pos: Vector2, ang: float, sc: float, z: float, order: float, power: float, t: float):
 	if power <= 0.05 or not v.has_sprite("vx_fx_plume_0"):
 		return
 	var dir := Vector2.from_angle(ang)
 	var i := 0
 	for e in spec(v, model).engines:
-		var ps: float = float(e[3]) * sc / 5.25 * (0.6 + 0.6 * power) * (1.0 + 0.05 * sin(t * 41.0 + i * 2.0))
+		var ps: float = float(e[3]) * sc / 5.25 * (0.18 + 0.88 * power) * (1.0 + 0.05 * sin(t * 41.0 + i * 2.0))
 		var p: Vector2 = pos + (Vector2(e[0], e[1]) * sc).rotated(ang)
 		var mid := p - dir * 41.0 * LEG_FINE * ps
 		var over := order + (0.6 if dir.y < 0.0 else -0.6)

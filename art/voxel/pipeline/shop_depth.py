@@ -1,6 +1,6 @@
 """Galaxy at Large: SHOP DEPTH kit (stations/shop_depth.gd). What makes a
 station or city shop a room with levels instead of a coloured carpet: walls
-that step down between neighbours, a floor of its trade's own material, a
+beside the counters between neighbours, a floor of its trade's own material, a
 raised stage with a lit riser, a grated trench across the entrance with the
 trade's workings in it, and a rail overhead with things hung from it.
 
@@ -22,8 +22,8 @@ yards), ops (the contract hub: dark plate with neon seams).
 | vx_sd_hang_<trade> | 120x7x24 | what hangs from the rail overhead |
 | vx_sd_riser | 16x4x6 | the stage's lit front edge |
 | vx_sd_room_<trade> | 120x80x20 | a city shop's floor, stage and trench in one |
-| vx_sd_wall | 5x78x30 | dividing wall, stepping down to the street |
-| vx_sd_wall_low | 5x78x10 | the same for shops seen from behind |
+| vx_sd_wall | 5x34x30 | dividing wall beside the counters, one step down |
+| vx_sd_wall_low | 5x34x10 | the same for shops seen from behind |
 | vx_sd_ledge | 16x4x8 | low back wall of a shop seen from behind |
 
 The last three come in the hall kits' looks too (_white, _clan, _hive,
@@ -357,11 +357,12 @@ def build_hang(trade):
 
 
 def build_wall(st):
-    """Between two shops: full height at the back, down in steps to a knee
-    wall at the street, a light set in every step."""
+    """Between two shops, beside their counters only: full height at the
+    back, a step down at its end, a light set in each step. In front of it
+    you walk straight from shop to shop."""
     s = D.STYLES[st]
-    m = V.Model(5, 78, 30)
-    steps = ((16, 39, 28), (0, 16, 20), (-16, 0, 13), (-39, -16, 8))
+    m = V.Model(5, 34, 30)
+    steps = ((-2, 17, 28), (-17, -2, 18))
     for y0, y1, z in steps:
         m.box(-2, y0, 0, 2, y1, z, s["body"])
         m.box(-2, y0, z - 2, 2, y1, z, s["dark"])
@@ -370,19 +371,19 @@ def build_wall(st):
             m.paint_top(K.rect_mask(m, -1, y, 1, y + 1), s["dim"])
         m.paint_top(K.rect_mask(m, -2, y0, 2, y0 + 2), s["trim"])
         KI.face_cells(m, -1, 1, max(z - 6, 2), z - 3, s["glow"], j=K.idx(m, 0, y0 + 0.5)[1])
-    m.box(-2, -39, 8, 2, -36, 10, s["trim"])
+    m.box(-2, -17, 18, 2, -14, 20, s["trim"])
     return KR.finish(m, seed=4, dapple=0.1, light=0.3)
 
 
 def build_wall_low(st):
     s = D.STYLES[st]
-    m = V.Model(5, 78, 10)
-    m.box(-2, -39, 0, 2, 39, 8, s["body"])
-    m.paint_top(K.rect_mask(m, -2, -39, 2, 39), s["trim"])
-    m.paint_top(K.rect_mask(m, -1, -37, 1, 37), s["dark"])
-    for y in range(-34, 36, 10):
+    m = V.Model(5, 34, 10)
+    m.box(-2, -17, 0, 2, 17, 8, s["body"])
+    m.paint_top(K.rect_mask(m, -2, -17, 2, 17), s["trim"])
+    m.paint_top(K.rect_mask(m, -1, -15, 1, 15), s["dark"])
+    for y in range(-12, 14, 8):
         m.paint_top(K.rect_mask(m, -1, y, 1, y + 1), s["dim"])
-    for y in (-39, 36):
+    for y in (-17, 14):
         m.box(-2, y, 8, 2, y + 3, 10, s["body"])
     KI.face_cells(m, -1, 1, 3, 6, s["glow"], j=0)
     return KR.finish(m, seed=4, dapple=0.1, light=0.3)

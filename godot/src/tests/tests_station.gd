@@ -22,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff]
+	return [test_plans, test_decks, test_trams, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -115,8 +115,8 @@ func test_decks():
 			if room.zone_open(z) and not _near(seen, room.shop_entry(z), 16.0):
 				far.append(Items.ZONES[z].id)
 		for i in range(room.plan.docks.size()):
-			var q: Vector2 = room.dock_point(i, 2.6) * T
-			if not _near(seen, q, 40.0):
+			var q: Vector2 = room.bays[i].front() if room.bays.size() > i else room.dock_point(i, 2.6) * T
+			if not _near(seen, q, 14.0):
 				far.append("dock %d" % i)
 		for m in room.plan.marks:
 			var r := Rect2(Vector2(m[1], m[2]) * T, Vector2(m[3], m[4]) * T)
@@ -218,6 +218,50 @@ func test_docks():
 		room.update_near()
 		ok(room.near is Dictionary and str(room.near.kind) == "lift" and int(room.near.to) == -1, "and the way back to your ship is there")
 	ok(at.size() == 3, "each class has its own dock")
+	_off()
+
+## Every dock's street ends in a cargo lift you can walk up to; the hands work
+## it, what you move at its post rides on it, and the rescue desk has a stand.
+func test_cargo_lift():
+	for key in ["kepler", "haven", "concord_prime", "clan_hold", "vharr_hive", "free_port"]:
+		var room = _enter(key)
+		var seen := _walk(room, room.lift_front(room.hangar_lift()))
+		var bad: Array = range(room.plan.docks.size()).filter(func(i): return not room.bays.any(func(b): return b.dock == i))
+		bad.append_array(room.bays.filter(func(b): return not _near(seen, b.front(), 14.0) or not _near(seen, b.post_front(), 12.0)).map(func(b): return "shut %d" % b.dock))
+		ok(bad.is_empty(), "%s (%s): a cargo lift at every dock %s" % [key, room.shape, str(bad)])
+		ok(not room.lifts.any(func(l): return str(l.id) == "dock"), "%s: you leave by the lifts only" % key)
+		if room.desk_p != Vector2.INF:
+			ok(room.desk_p == room.desk_at and _near(seen, room.desk_p + Vector2(0, 20), 12.0), "%s: the rescue desk stands in its own place" % key)
+			ok(room.bank.cars.any(func(c): return room.desk_p.distance_to(c.p) < 9.0 * T), "%s: by the lifts" % key)
+	_at_hour(12.0)
+	var room = _enter("free_port")
+	var b = room.my_bay()
+	ok(b.site != null and is_same(b.site.lift, b), "your dock's hands work its lift")
+	_stand(room, b.post_front())
+	room.update_near()
+	ok(room.near is Dictionary and room.near.get("cargo", false), "its post is there to use")
+	var been := {}
+	var over := 0
+	for i in range(3600):
+		room._process(0.05)
+		been[b.state] = true
+		over = maxi(over, int(b.site.n[1]))
+		if b.state != "up" and b.z < 0.0 and b.can_take():
+			been["wrong"] = true
+	ok(been.has("sink") and been.has("below") and been.has("rise") and not been.has("wrong") and over > 0, "it goes down and comes back while they work (%d over)" % over)
+	b.reset()
+	b._moved(g, {"ore:0": 40})
+	ok(b.to_deck.size() == 1 or int(b._held(g).get("ore:0", 0)) >= 40, "cargo you unload is sent for")
+	b.to_deck = ["ore:0"]
+	for i in range(400):
+		b.step(0.05)
+		if b.state == "up" and not b.goods.is_empty():
+			break
+	ok(b.goods == ["ore:0"], "and comes up on it")
+	room.interact()
+	ok(room.modal != null, "the post opens the cargo panel")
+	room.modal.queue_free()
+	room.modal = null
 	_off()
 
 func test_map():

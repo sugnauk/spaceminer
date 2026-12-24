@@ -7,7 +7,6 @@ ahead of the cockpit. See ship_noses.py for how a nose is built.
 | lancer | a racing engine out of its bike, chrome pipes the length of the nose |
 | heron | the map plotter: a pen on a gantry over a coast it is half way round |
 | blackcap | one very large camera: bellows, plate holder, red lamps |
-| hawkmoth | a moth house: a lamp under gauze among flowers that open at night |
 | duskwing | a canoe on its rack, paddles, lanterns, split logs |
 | strix | a model railway up a hill, through it, and round again |
 | ghostrunner | a vault door that isn't quite shut, and what is behind it |
@@ -20,8 +19,8 @@ import numpy as np
 
 import voxlib as V
 from atelier import leaves  # noqa: F401
-from ship_cabin import DECK, S, front
-from ship_noses import Nose, desk, rack, slim
+from ship_cabin import DECK, S
+from ship_noses import Nose, desk, slim
 
 M = V.M
 
@@ -220,53 +219,6 @@ def blackcap():
             n.box(sx * 1.32 - 0.2, 0.8 + k * 0.42, sx * 1.32 + 0.2, 1.15 + k * 0.42, 9, 12, "ivory2")
             n.box(sx * 1.32 - 0.16, 0.84 + k * 0.42, sx * 1.32 + 0.16, 1.11 + k * 0.42, 11, 12, c)
             n.box(sx * 1.32 - 0.16, 0.84 + k * 0.42, sx * 1.32 + 0.16, 1.11 + k * 0.42, 12, 13, 0)
-    return n.m
-
-
-def hawkmoth():
-    s = S["umb"]
-    n = Nose("hawkmoth")
-    n.deck(s, ("ter_soil", "ter_soil", "umbra_black2"))
-    r = np.random.RandomState(3).rand(*n.X.shape)
-    n.on(n.full & (r > 0.72), "st_moss2")
-    n.on(n.full & (r > 0.93), "st_moss3")
-    n.close(s, 26)
-    n.step(s)
-    path = n.full & (np.abs(n.X - 0.3 * np.sin(n.Y * 1.4)) < 0.26) & (n.Y > -2.9)
-    n.on(path & (np.mod(n.Y * 2.2, 1) < 0.8), "st_slate", 2)
-    # the lamp, gauze round it, moths at the gauze
-    n.drum(0, -2.1, 10, 0, 6, "gunmetal2")
-    n.drum(0, -2.1, 5, 6, 30, "window")
-    n.drum(0, -2.1, 3, 8, 31, "fire_white")
-    gx, gy, gz = n.m._grid()
-    d = np.hypot(gx, gy - n.y(-2.1))
-    a = np.degrees(np.arctan2(gy - n.y(-2.1), gx))
-    z = gz - DECK
-    n.m.fill((np.abs(d - 19) < 0.8) & (z > 0) & (z < 33) & ((np.mod(a, 30) < 4) | (np.mod(z, 8) < 1)), "steel2")
-    n.m.fill((d < 20) & (z >= 33) & (z < 35) & (d > 14), "umbra_violet")
-    rnd = random.Random(9)
-    for k in range(17):
-        t, h = rnd.uniform(0, math.tau), rnd.randint(8, 34)
-        x, y = math.cos(t) * 0.66, -2.1 + math.sin(t) * 0.66
-        c = rnd.choice(("ivory", "fabric_oat", "oru_lilac", "ter_dust"))
-        for q in (-1, 1):
-            n.box(x - 0.09 if q < 0 else x + 0.02, y - 0.05, x - 0.02 if q < 0 else x + 0.09, y + 0.05, h, h + 2, c)
-        n.box(x - 0.02, y - 0.06, x + 0.02, y + 0.06, h, h + 2, "bark")
-    # flowers that open at night: great pale trumpets, violet heads, fern
-    for i, (x, y, hh) in enumerate(((-0.95, -3.4, 17), (0.95, -3.5, 20), (-1.6, -1.9, 23), (1.55, -1.5, 19), (-1.9, -0.2, 21), (1.95, 0.0, 24), (-1.2, -0.75, 15), (1.15, -0.4, 14))):
-        n.pipe([(x, y, 0), (x + 0.05, y + 0.03, hh)], 1.3, "pine1")
-        n.drum(x + 0.05, y + 0.05, 2, hh, hh + 5, "oru_pale", 7)
-        n.drum(x + 0.05, y + 0.05, 2.4, hh + 4, hh + 6, "neon_violet" if i % 2 else "helix_glow")
-    n.bush([(-1.75, -1.1, 4, (8, 8, 6)), (1.75, -0.8, 4, (8, 8, 6)), (-1.35, -2.8, 3, (7, 7, 5)), (1.4, -2.5, 3, (7, 8, 5)), (-2.0, 0.75, 4, (9, 8, 6)), (2.05, 0.8, 4, (9, 8, 6))],
-           11, ("pine1", "pine2", "teal2"), 0.3, "oru_lilac")
-    n.bush([(-0.75, 0.4, 3, (7, 6, 5)), (0.8, 0.5, 3, (7, 6, 5))], 12, ("pine2", "pine1", "st_moss3"), 0.3, "neon_pink")
-    for x, y in ((-0.4, 1.0), (0.55, -0.3), (-0.5, -0.9)):
-        n.ball(x, y, 3, 2.4, "lamp_blue")
-    # a stool and a notebook, where someone sits up with them
-    n.drum(-1.35, 1.35, 7, 8, 10, "wood_warm2")
-    n.drum(-1.35, 1.35, 2, 0, 8, "bark")
-    n.box(1.15, 1.2, 1.55, 1.55, 0, 7, "wood_warm2")
-    n.box(1.2, 1.25, 1.48, 1.48, 7, 9, "ivory")
     return n.m
 
 
@@ -497,8 +449,8 @@ def eclipse():
     return n.m
 
 
-NOSES = {"halberd": halberd, "lancer": lancer, "heron": heron, "blackcap": blackcap, "hawkmoth": hawkmoth, "duskwing": duskwing,
-         "strix": strix, "ghostrunner": ghostrunner, "eclipse": eclipse}
+NOSES = {"halberd": halberd, "lancer": lancer, "heron": heron, "blackcap": blackcap, "duskwing": duskwing, "strix": strix,
+         "ghostrunner": ghostrunner, "eclipse": eclipse}
 
 
 def shelf(back, things, seed, lamp="lamp_amber"):
