@@ -360,6 +360,16 @@ func last_row(kind: String) -> int:
 			out = r
 	return out
 
+## The deck rows with a bulkhead across them: what divides the ship into rooms.
+func bulkheads() -> Array:
+	var out: Array = []
+	for r in range(1, rows.size()):
+		var kind: String = rows[r][2]
+		var prev: String = rows[r - 1][2]
+		if not (kind == prev or prev == "nose" or kind == "hall" or prev == "hall" or kind == "bridge"):
+			out.append(r)
+	return out
+
 ## Where the ramp meets the hangar floor.
 func ramp_foot() -> Vector2:
 	return tile(cc, deck + 1.9)
@@ -424,12 +434,10 @@ func build(_room, fill := 0.5):
 	solids.append(Rect2(tile(n0[1] + 1, 0) - Vector2(4, 0), Vector2(8, nose_rows * T)))
 	solids.append(Rect2(tile(n0[0], 0) - Vector2(0, 4), Vector2((n0[1] - n0[0] + 1) * T, 14)))
 	# bulkheads with open hatches between bridge / hab / cargo
-	for r in range(1, rows.size()):
+	hatches = bulkheads()
+	for r in hatches:
 		var kind: String = rows[r][2]
 		var prev: String = rows[r - 1][2]
-		if kind == prev or prev == "nose" or kind == "hall" or prev == "hall" or kind == "bridge":
-			continue
-		hatches.append(r)
 		var sp3: Array = rows[r - 1]
 		var c0: int = maxi(int(sp3[0]), 0)
 		var c1: int = mini(int(sp3[1]), cols - 1)
