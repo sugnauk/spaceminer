@@ -229,7 +229,9 @@ func place():
 		var c := Vector2(clampf(ox + float(d.beam) * 0.5, 6.0 * T, (W - 6.0) * T), -QUAY * T)
 		c.x = (floorf(c.x / T) + 0.5) * T
 		add_parked(d, c)
-		tubes.append(Rect2(c.x - 1.5 * T, -QUAY * T - T, 3.0 * T, QUAY * T + 1.5 * T))
+		# the gangway runs on under the stern to the ramp's foot (GROWN `aft`)
+		var top: float = minf(-QUAY * T, (d.deck as Rect2).end.y) - T
+		tubes.append(Rect2(c.x - 1.5 * T, top, 3.0 * T, 0.5 * T - top))
 		north = minf(north, -QUAY * T - float(d.len))
 		ox += float(d.beam) + ogap
 

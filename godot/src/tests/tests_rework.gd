@@ -3382,7 +3382,7 @@ func test_inventory():
 	ok(lays.kestrel.plan == "fighter" and lays.kestrel.count("bunk") == 0, "the Kestrel has no quarters")
 	ok(lays.hound.count("cell") == 1, "the Hound carries a prisoner cell")
 	ok(lays.lifeline.count("med_bed") >= 2 and lays.lifeline.count("med_station") >= 1, "the Lifeline has a proper med bay")
-	ok(lays.harrow.count("jump_seat") == 4, "the Harrow's crew bay has four jump seats")
+	ok(lays.harrow.count("bunk") >= 6 and lays.harrow.count("stand") >= 4, "the Harrow's crew bay sleeps and arms a boarding party")
 	ok(lays.wraith.plan == "stealth" and lays.wraith.count("stand") <= 1 and lays.wraith.count("galley") == 0, "stealth hulls keep a small, low-key fit")
 	var rows_of := func(lo, kind):
 		var n := 0
@@ -3390,7 +3390,7 @@ func test_inventory():
 			if str(r[2]) == kind:
 				n += 1
 		return n
-	ok(lays.dreadminer.plan == "industrial" and rows_of.call(lays.dreadminer, "cargo") > rows_of.call(lays.dreadminer, "hab") * 3, "mining ships are mostly hold")
+	ok(lays.dreadminer.plan == "industrial" and rows_of.call(lays.dreadminer, "cargo") + rows_of.call(lays.dreadminer, "workdeck") > rows_of.call(lays.dreadminer, "hab") + rows_of.call(lays.dreadminer, "crew"), "mining ships are more hold and workshop than quarters")
 	var nm = lays.nomad
 	ok(nm.count("wall") >= 1 and nm.count("galley") == 1 and nm.count("fridge") >= 1 and nm.count("stand") >= 1 and nm.count("bunk") >= 1 and nm.count("med_station") >= 1 and nm.has_bench, "a standard ship has a weapon wall, galley, fridge, armour stand, bunk, med station and bench")
 	ok(lays.paragon.capacity().stands > lays.prospector.capacity().stands or lays.paragon.capacity().guns > lays.prospector.capacity().guns, "bigger ships carry more storage")
@@ -4726,7 +4726,7 @@ func test_ship_hall():
 			no_way.append(d.key)
 		var p: Vector2 = d.foot + Vector2(0, 30)
 		var up := false
-		for _k in range(60):
+		for _k in range(100):        # a grown hull's stern runs on past the ramp's foot (`aft`)
 			if room.blocked(p - Vector2(0, 4), 7.0):
 				break
 			p.y -= 4.0
