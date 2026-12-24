@@ -532,7 +532,7 @@ func _ride(to: String):
 ## (stations/carriage.gd), the camera follows it down the line, and you walk off
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
-const TRAIN_Y := 10.4 * 24.0      # the line
+const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
 var train_ads: Array = []         # what the cars wear: [middle car, front and back] by turns (city_adverts.gd)
 var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
@@ -544,7 +544,7 @@ func _train(at: String) -> Carriage:
 		var c := Carriage.new("train", "vx_city_train", "vx_city_traindoor", trains.size() * 2 + 1)
 		if not train_ads.is_empty():
 			c.ads = train_ads[trains.size() % train_ads.size()][0]
-		c.p = Vector2(map.stops[at].x, TRAIN_Y)
+		c.p = Vector2(map.stops[at].x, float(map.get("train_y", TRAIN_Y)))
 		c.z = ground_lift(c.p)
 		trains[at] = c
 	return trains[at]

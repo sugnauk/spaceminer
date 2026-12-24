@@ -632,6 +632,8 @@ func _barge_yaw(b: Vector2) -> float:
 
 ## Nothing sails on ice or lava, nor under the bridges' decks.
 func _afloat(b: Vector2) -> bool:
+	if whole and not sc.map.has("river"):
+		return false
 	return not whole or (int(sc.map.get("liquid", 1)) != 5 and int(sc.map.surf[Gen.idx(int(b.x / T), int(b.y / T))]) == 7)
 
 func _fish_pos(i: int) -> Array:

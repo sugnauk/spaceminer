@@ -67,11 +67,21 @@ const BY_TYPE := {"temperate": "river", "ocean": "island", "desert": "fort", "vo
 const BY_CITY := {"city_forgeheart": "crater", "city_boreal": "dome", "city_lumen": "spire", "city_mercato": "island",       # Port Mercato
 	"city_resinhold": "isles", "city_steadfast": "crater"}          # a Vharr city in its own mire; a mine town
 
+## Capitals whose streets are drawn for them alone: a form (its look and
+## country as above) and `own`, the file that lays the city out.
+const OWN := {"city_gibbet": {"name": "Pressure city", "gap": 32, "shape": "own", "look": "neon", "edge": "dome", "every": 6, "liquid": 4,
+	"own": "res://src/planets/city_lowtown.gd", "line": "a round pit, a ring of pads and a breakers' yard on one train line"}}
+
+## A city's form: its own, or its shape's.
+static func of(site: Dictionary) -> Dictionary:
+	var key := str(site.get("key", ""))
+	return OWN[key] if OWN.has(key) else FORMS[form_of(site)]
+
 static func form_of(site: Dictionary) -> String:
 	return BY_CITY.get(str(site.get("key", "")), BY_TYPE.get(str(site.get("ptype", "")), "river"))
 
 static func title(site: Dictionary) -> String:
-	return str(FORMS[form_of(site)].name)
+	return str(of(site).name)
 
 static func city():
 	return load("res://src/planets/city_gen.gd")
@@ -81,6 +91,8 @@ static func _size(d: String) -> Vector2i:
 
 ## Where each district stands: [{d, r}] west to east, rects in tiles.
 static func areas(form: Dictionary) -> Array:
+	if form.has("own"):
+		return load(str(form.own)).AREAS.duplicate(true)
 	var out: Array = []
 	var x := MARGIN
 	for d in form.order:
@@ -90,6 +102,8 @@ static func areas(form: Dictionary) -> Array:
 	return out
 
 static func width(form: Dictionary) -> int:
+	if form.has("own"):
+		return load(str(form.own)).W
 	var w := MARGIN * 2 + int(form.gap) * 2
 	for d in form.order:
 		w += _size(d).x
@@ -112,6 +126,8 @@ static func area_at(m: Dictionary, p: Vector2) -> Dictionary:
 
 ## The city's outline as polygons (tiles): one, or one for each island.
 static func outline(form: Dictionary) -> Array:
+	if str(form.shape) == "own":
+		return form.outline if form.has("outline") else load(str(form.own)).outline()
 	var ar := areas(form)
 	var x0 := float(ar[0].r.position.x)
 	var x1 := float(ar[2].r.end.x)
@@ -192,7 +208,9 @@ static func mask(form: Dictionary, w: int) -> PackedByteArray:
 
 static func generate(site: Dictionary) -> Dictionary:
 	var fk := form_of(site)
-	var form: Dictionary = FORMS[fk]
+	var form: Dictionary = of(site)
+	if form.has("own"):
+		return load(str(form.own)).generate(site, form, fk)
 	var ar := areas(form)
 	var parts: Array = []
 	for a in ar:
@@ -596,7 +614,7 @@ static func _mark(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArr
 
 ## Housing packed over every free tile inside the outline: tall blocks, a
 ## low row wherever a street or a district lies just behind (north of) it.
-static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArray, street: PackedByteArray, W: int, rng: RandomNumberGenerator):
+static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArray, street: PackedByteArray, W: int, rng: RandomNumberGenerator, from := BOUL.y):
 	var used := PackedByteArray()
 	used.resize(W * H)
 	for r: Rect2i in m.built:
@@ -615,7 +633,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 	var lv: PackedByteArray = m.lv
 	m.houses = []
 	var keep: Array = ar + (m.built as Array).map(func(b): return {"d": "mark", "r": b})     # in sight: districts, the landmark
-	for y in range(BOUL.y, H - 5):
+	for y in range(from, H - 5):
 		var x := 2
 		while x < W - 7:
 			if used[y * W + x] == 1 or not _open(lv, used, W, x, y, 3):

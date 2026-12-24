@@ -414,7 +414,7 @@ const FILL_APRON := [["vx_int_clut_crates", Vector2(24, 18), 1.0], ["vx_int_clut
 ## the train, the show floor and the raised terraces.
 static func keep_clear(m: Dictionary) -> Array:
 	var W: int = Gen.W
-	var avoid: Array = []
+	var avoid: Array = (m.get("keep", []) as Array).duplicate()
 	for k in m.kiosks:
 		avoid.append(Rect2((k.p as Vector2) - Vector2(44, 30), Vector2(88, 80)))
 	for sr in m.get("stairs", []):
