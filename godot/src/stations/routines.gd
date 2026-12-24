@@ -3,7 +3,8 @@ extends RefCounted
 ## (g.routines). One hour is a minute of play, so a day is 24 minutes. The
 ## scene side, who walks where when, is stations/day_shift.gd.
 ##
-##   HOURS       when each shop opens and shuts; a shop shut for the night still
+##   HOURS       when each shop opens and shuts, 16 hours open and 8 shut
+##               (Angus's 2:1), staggered; a shop shut for the night still
 ##               sells: only its counter is empty (day_shift.gd)
 ##   RELIEF      shops that never shut: the hours the two keepers change over
 ##   GANGS       the dock hands' shifts, then AFTER hours in the bar
@@ -16,9 +17,9 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const HOUR := 60.0              # seconds of play
 const FIRST := 9.0              # the hour a new game starts at
 const HOURS := {
-	"yard": [8.0, 21.0], "cafe": [5.0, 18.0], "threads": [10.0, 1.0], "helmets": [11.0, 1.5], "armour": [7.0, 20.0], "guns": [10.0, 2.0],
-	"outfit2": [6.0, 19.0], "gear": [17.0, 10.0], "systems": [7.0, 22.0], "ordnance": [15.0, 8.0], "fleet": [8.0, 20.5], "modules": [18.0, 8.5],
-	"haulers": [4.0, 17.0], "bots": [12.0, 3.0], "decor": [9.5, 19.5], "paint": [13.0, 4.5]}
+	"yard": [5.0, 21.0], "cafe": [4.0, 20.0], "threads": [9.0, 1.0], "helmets": [9.5, 1.5], "armour": [6.0, 22.0], "guns": [10.0, 2.0],
+	"outfit2": [7.0, 23.0], "gear": [17.0, 9.0], "systems": [6.5, 22.5], "ordnance": [15.0, 7.0], "fleet": [5.5, 21.5], "modules": [18.0, 10.0],
+	"haulers": [3.0, 19.0], "bots": [11.0, 3.0], "decor": [8.0, 0.0], "paint": [12.5, 4.5]}
 const RELIEF := {
 	"law": [7.0, 19.0], "noodles": [10.0, 22.0], "grill": [11.0, 23.0], "bar": [16.0, 4.0], "pharmacy": [8.0, 20.0], "food2": [9.0, 21.0],
 	"rations": [6.0, 18.0], "barber": [12.0, 0.0], "outfit": [8.5, 20.5]}

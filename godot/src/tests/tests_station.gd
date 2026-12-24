@@ -472,6 +472,7 @@ func test_hours():
 		worst = maxi(worst, ids.filter(func(i): return Routines.duty(i, h) == -1).size())
 		if range(3).filter(func(i): return Routines.gang(i, h) == "work").size() != 1:
 			gaps += 1
+	ok(Routines.HOURS.values().all(func(r): return is_equal_approx(fposmod(r[1] - r[0], 24.0), 16.0)), "every shop that shuts is open twice as long as it is closed")
 	ok(worst * 2 <= ids.size(), "never more than half the shops are shut (%d of %d)" % [worst, ids.size()])
 	ok(gaps == 0, "one dock gang is always at work")
 	ok(ids.all(func(i): return Routines.duty(i, 12.0) != -1 or Routines.HOURS[i][0] > 12.0), "only the night trades are shut at noon")
@@ -509,7 +510,7 @@ func test_day():
 	if room.modal != null:
 		room.modal.queue_free()
 		room.modal = null
-	_at_hour(7.95)
+	_at_hour(4.95)
 	d.settle()
 	_stand(room, y.door + Vector2(60, 0))
 	jump = _live(room, 110.0)
