@@ -27,7 +27,7 @@ const DOES := {"dome": "Plant shield", "burrow": "Burrow", "arms": "Raise arms",
 const DOME_R := 48.0
 const DOME_T := 0.35             # s to grow
 const HOLD := {"n": 4, "far": 210.0, "arc": 0.9, "t": 2.4, "dmg": 24.0, "bites": 3, "r": 30.0, "bare": 90.0}
-const JOINTS := 10               # of an arm
+const JOINTS := 16               # of an arm
 const LEAP := {"far": 210.0, "t": 0.55, "h": 58.0, "dmg": 92.0, "r": 68.0, "down": 1.5, "push": 20.0, "n": 3, "jump": 150.0, "arc_dmg": 36.0, "stun": 1.0}
 const ERUPT := {"n": 9, "dmg": 40.0, "r": 28.0, "near": 40.0, "near_r": 46.0, "push": 30.0, "far": 170.0, "h": 62.0}
 const POOL := {"t": 2.2, "r": 20.0, "dmg": 20.0}
@@ -415,7 +415,7 @@ func _draw_arm(v, h: Dictionary):
 		var u := float(i) / JOINTS
 		var a := float(h.a) + u * TAU * 1.35 * (0.35 if bare else 1.0)
 		var r := lerpf(17.0, 8.0, minf(1.0, u * 2.0)) * tight if not bare else 6.0 + 9.0 * u * sin(s.t * 6.0 + u * 3.0)
-		pts.append(Vector3(p.x + cos(a) * r, p.y + sin(a) * r, z - 6.0 + 36.0 * u - 46.0 * (1.0 - up) - 46.0 * down))
+		pts.append(Vector3(p.x + cos(a) * r, p.y + sin(a) * r, z - 5.0 + 42.0 * u - 50.0 * (1.0 - up) - 50.0 * down))
 	for i in range(JOINTS):
 		var a: Vector3 = pts[i]
 		var b: Vector3 = pts[i + 1]
@@ -424,5 +424,5 @@ func _draw_arm(v, h: Dictionary):
 		if sp == null:
 			return
 		var out := Vector3(c.x - p.x, c.y - p.y, 0.0).normalized()
-		v.put_limb("vx_ap_kraken_seg", c, axes(b - a, out), Vector3(0, 0, float(sp.depth) * float(sp.get("fine", 1.0)) * 0.5), 0.5 * lerpf(1.15, 0.4, float(i) / JOINTS), 0.0, c.y + 0.1, z, INF, v.energy(pr().col(), 0.1).r)
+		v.put_limb("vx_ap_kraken_seg", c, axes(b - a, out), Vector3(0, 0, float(sp.depth) * float(sp.get("fine", 1.0)) * 0.5), 0.5 * lerpf(0.9, 0.5, float(i) / JOINTS), 0.0, c.y + 0.1, z, INF, v.energy(pr().col(), 0.1).r)
 	v.add_light(p, z + 14.0, 70.0, pr().col(), 1.0 * up * (1.0 - down))
