@@ -7,8 +7,11 @@ extends SceneTree
 ## kraken poses (kind krak): rise, lie, haul, back, broken, up, rear, slam, sweep,
 ## throw, stump, dead, parts, props
 ## ray poses: glide, up, down, bank, dive, feed, coil, lash, crash, dead, broken,
-## bolt, parts, props
-## crab poses: stand, walk, erupt, smash, guard, sleep, broken, parts. Poses take
+## bolt, parts, props. moon poses (the Moon worm): lunge, open, shut, up, coil,
+## broken, parts, crystal, moon
+## stilt poses: stand, walk, spear, stuck, sleep, grab, held, crawl, crash, broken,
+## parts, props
+## crab poses: stand, walk, erupt, smash, guard, sleep, broken, dead, parts. Poses take
 ## the way it faces after a colon, in degrees (0 right, 90 towards you): charge:60
 
 const Voxel = preload("res://src/art/voxel.gd")
@@ -16,7 +19,10 @@ const Worm = preload("res://src/planets/giants/worm_body.gd")
 const Hill = preload("res://src/planets/giants/hill_body.gd")
 const Kraken = preload("res://src/planets/giants/kraken_body.gd")
 const Ray = preload("res://src/planets/giants/ray_body.gd")
+const Limbs = preload("res://src/art/limbs.gd")
+const Moon = preload("res://src/galaxy/deep/moon_body.gd")
 const Crab = preload("res://src/planets/giants/crab_body.gd")
+const Stilt = preload("res://src/planets/giants/stilt_body.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const TILT := 42.0
 var out := "/tmp/giant.png"
@@ -46,7 +52,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#6d6862") if kind == "ray" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -60,7 +66,7 @@ func _initialize():
 	w.add_child(layer)
 	var dir := ProjectSettings.globalize_path("res://assets/voxel/")
 	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".png") and (f.begins_with("vx_gb_" + kind) or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
+		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_gb_" + kind) or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
 			layer.adopt(f.get_basename(), ImageTexture.create_from_image(Image.load_from_file(dir + f)))
 	layer.material.set_shader_parameter("palette", ImageTexture.create_from_image(Image.load_from_file(dir + "palette.png")))
 	layer.set_tint(57, Color("#3b4049"))
@@ -72,6 +78,39 @@ func _initialize():
 func _you(v, p: Vector2, face: float):
 	for q in [["vx_chr_legs_marine_idle", 61], ["vx_chr_torso_marine", 61], ["vx_chr_helmet_marine", 60]]:
 		v.put(q[0], p, face, 1.0, Color(q[1] / 255.0, 0, 0, 1), 0.0, p.y + q[1] * 0.0001)
+
+func _moon(v, o: Vector2, pose: String, face: float):
+	var d := Vector3(cos(deg_to_rad(face)), sin(deg_to_rad(face)), 0)
+	var side := Vector3(-d.y, d.x, 0)
+	var at := Vector3(o.x, o.y, 0) + d * 120.0
+	var pts: Array = [at]
+	var opt := {"open": 0.0, "crown": 0.1}
+	match pose:
+		"open":
+			opt = {"open": 1.0, "crown": 0.95, "sore": {5: true, 6: true, 12: true}}
+			pts += [at - d * 150 + side * 20, at - d * 330 + side * 110, at - d * 560 + side * 120, at - d * 800 - side * 30, at - d * 1100 - side * 60]
+		"up":
+			opt = {"open": 0.7, "crown": 0.8, "look": (d + Vector3(0, 0.2, 0.6)).normalized()}
+			pts += [at - d * 130 - Vector3(0, 0, 70), at - d * 300 - Vector3(0, 0, 150), at - d * 560 + side * 90 - Vector3(0, 0, 190), at - d * 900 + side * 40 - Vector3(0, 0, 190)]
+		"coil":
+			opt.sore = {8: true, 14: true, 20: true}
+			for i in range(1, 30):
+				var a := i * 0.36
+				pts.append(at + side * 0 + Vector3(cos(-a) * 230 - 230, sin(-a) * 230, -i * 6.0))
+		"broken":
+			opt.broken = {3: true, 4: true, 7: true, 8: true}
+			pts += [at - d * 200 + side * 30, at - d * 600 - side * 60, at - d * 1100 + side * 40]
+		"parts", "crystal", "moon":
+			var list: Array = ["ring_a", "ring_b", "ring_c", "ring_d", "ring_o", "ring_p", "ring_x", "head", "tail", "horn_0", "horn_1", "horn_2", "fin_0", "fin_1", "fin_2", "fang_0", "fang_1"] if pose == "parts" else ["crys_0", "crys_1", "crys_2", "crys_3", "crys_0_d", "crys_1_d", "crys_2_d", "crys_3_d", "rock_0", "rock_1", "rock_2", "rock_3"] if pose == "crystal" else ["moon"]
+			for i in range(list.size()):
+				var up := Vector3(1, 0, 0) if (list[i] as String).begins_with("crys") else Vector3.ZERO
+				var w := Limbs.aim(Vector3(0.15, 0.1, 1).normalized(), Vector3(-1, 0, 0)) if up.x > 0 else Limbs.aim(d)
+				v.put_limb("vx_dp_worm_" + list[i], Vector3(o.x - cell.x * 0.4 + (i % 6 + 0.4) * cell.x * 0.15, o.y - cell.y * 0.38 + (i / 6) * cell.y * 0.42, 0), w, Vector3.ZERO, 0.75 if pose != "moon" else 3.0)
+			return
+		_:
+			pts += [at - d * 200 + side * 30, at - d * 500 + side * 80, at - d * 800 - side * 20, at - d * 1200 - side * 100]
+	v.add_light(o + Vector2(d.x, d.y) * 260, 90.0, 420.0, Color(1.0, 0.35, 0.55), 0.8)
+	Moon.draw(v, Worm.even(Worm.curve(pts, 12), 20.0, 2600.0), opt)
 
 func _worm(v, o: Vector2, pose: String):
 	var at := func(x, y, z): return Vector3(o.x + x * 1.45, o.y + y * 1.45, z * 1.45)
@@ -304,7 +343,9 @@ func _sheet(v):
 	for i in range(poses.size()):
 		var c := cell / Vector2(1, sy)
 		var o := Vector2(i % cols, i / cols) * c + c * Vector2(0.5, 0.62)
-		if kind == "hill":
+		if kind == "moon":
+			_moon(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 20.0)
+		elif kind == "hill":
 			_hill(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "krak":
 			_krak(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
@@ -312,6 +353,8 @@ func _sheet(v):
 			_ray(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "crab":
 			_crab(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
+		elif kind == "stilt":
+			_stilt(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif poses[i] == "parts":
 			_parts(v, o)
 		else:
@@ -359,6 +402,73 @@ func _crab(v, o: Vector2, pose: String, yaw: float):
 			b.core = 0.8
 			b.mouth = 0.6
 	Crab.draw(v, b)
+
+func _stilt(v, o: Vector2, pose: String, yaw: float):
+	if pose in ["parts", "props"]:
+		var list := ["waist", "seg_0", "seg_1", "seg_2", "bough_0", "bough_1", "bough_2", "leaf_0", "leaf_1", "leaf_2", "leaf_3", "neck", "head", "head_x", "head_s", "thigh_0", "thigh_1", "shank_0", "shank_1", "shank_2", "foot_0", "spear_0", "stump", "cap_0", "cap_1", "knot", "knot_x", "toes", "toes_f"] if pose == "parts" \
+			else ["tree_0", "tree_0_c", "tree_0_r", "tree_1", "tree_1_c", "log", "knock", "knock_x", "hole", "wreck", "rub", "point", "chip_0", "chip_1", "chip_2", "chip_3", "fly_0", "fly_1", "fly_2"]
+		for i in range(list.size()):
+			var p := o + Vector2((i % 6 - 2.5) * 175.0, (i / 6 - 1.8) * 210.0)
+			v.put("vx_gb_stilt_" + list[i], p, yaw, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
+		return
+	var b := {"at": Vector3(o.x, o.y, Stilt.STAND * Stilt.VOX), "way": Stilt.axes(yaw), "feet": [], "turn": [0, 0, 0, 0, 0, 0, 0, 0], "sunk": [0, 0, 0, 0, 0, 0, 0, 0], "ground": func(_p): return 0.0, "order": o.y, "look": Vector3(cos(yaw), sin(yaw), -0.35), "lost": {}}
+	b.lean = range(8).map(func(_i): return Vector3.ZERO)
+	for i in range(8):
+		var h := Stilt.home(o, yaw, i)
+		b.feet.append(Vector3(h.x, h.y, 0))
+	var f := Vector3(cos(yaw), sin(yaw), 0)
+	var r := Vector3(-f.y, f.x, 0)
+	b.head = Stilt.point(b, Vector3(30, 0, 0))
+	match pose:
+		"walk":
+			for i in [0, 3, 4]:
+				b.feet[i] += f * 45.0 + Vector3(0, 0, 50)
+			for i in [1, 2, 5]:
+				b.feet[i] -= f * 40.0
+		"spear":
+			b.feet[0] += f * 60.0 + Vector3(0, 0, 250)
+			b.lean[0] = Vector3(0, 0, 1) + f * 0.5
+			b.way = Stilt.axes(yaw, 0.12, 0.05)
+		"stuck":
+			b.feet[0] += f * 70.0 - Vector3(0, 0, 40)
+			b.way = Stilt.axes(yaw, -0.12, 0.08)
+			b.head = Stilt.point(b, Vector3(30, 4, -5))
+		"sleep", "tree", "half", "opening":
+			var u: float = {"half": 0.62, "opening": 0.3}.get(pose, 1.0)
+			b.at.z = (lerpf(100.0, 112.0, u) + 13.0 * sin(PI * u)) * Stilt.VOX
+			b.tuck = u
+			b.trunk = b.way
+			b.way = Stilt.axes(yaw, -1.5 * u)
+			for i in range(8):
+				var a: float = yaw + [0.42, -0.35, 1.15, -1.3, 1.9, -2.05, 2.75, -2.65][i]
+				b.feet[i] = (b.feet[i] as Vector3).lerp(Vector3(o.x + cos(a) * 50.0, o.y + sin(a) * 50.0, 0), u)
+			b.head = Stilt.point(b, Vector3(lerpf(30.0, 24.5, u), 0, -2))
+			b.look = Vector3(f.x * cos(-0.4 - 1.1 * u), f.y * cos(-0.4 - 1.1 * u), sin(-0.4 - 1.1 * u))
+			b.shut = u > 0.6
+		"grab", "held":
+			b.at.z = 70.0 * Stilt.VOX
+			b.way = Stilt.axes(yaw, -0.25)
+			b.head = Stilt.point(b, Vector3(33, 0, 2))
+			b.look = f + Vector3(0, 0, -0.55)
+		"crawl":
+			b.at.z = 42.0 * Stilt.VOX
+			for i in range(8):
+				b.feet[i] = Vector3(o.x, o.y, 0) + (b.feet[i] - Vector3(o.x, o.y, 0)) * 1.25
+			b.head = Stilt.point(b, Vector3(31, 0, 0))
+			b.look = f + r * 0.2 + Vector3(0, 0, -0.1)
+			b.lost = {"l0": true, "l3": true, "l5": true}
+		"crash":
+			b.at.z = 32.0 * 1.5
+			b.way = Stilt.axes(yaw, -0.22, 0.16)
+			b.head = Stilt.point(b, Vector3(32, 6, 7))
+			b.look = f + r * 0.2 + Vector3(0, 0, -0.08)
+			b.lost = {"l0": true, "l2": true, "l5": true}
+			for i in range(8):
+				b.feet[i] = Vector3(o.x, o.y, 0) + (b.feet[i] - Vector3(o.x, o.y, 0)) * 1.3
+		"broken":
+			b.lost = {"l1": true, "l2": true, "face": true}
+			b.bare = 0.5
+	Stilt.draw(v, b)
 
 func _run():
 	layer.queue_redraw()

@@ -6,9 +6,6 @@ the repo root:
 
   vx_gb_bait_meat      the block where she cuts and ties fresh meat
   vx_gb_bait_bitter    her pot of glands over a small flame
-  vx_gb_mount_gilt, _elite    what an Elite giant's head hangs on at home:
-                       the mount with a gilded rim, and behind it a crown of
-                       bone and two crossed harpoons
 """
 import math
 import os
@@ -19,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 from finer import V  # noqa: E402
-from giant_worm import Body, mount, tube  # noqa: E402
+from giant_worm import Body, tube  # noqa: E402
 
 
 def meat():
@@ -79,34 +76,7 @@ def bitter():
     return m
 
 
-def mount_elite():
-    """Behind the gilded mount: harpoons and bone."""
-    m = Body(84, 9, 80)
-    for s in (-1, 1):                                               # two harpoons, behind it all
-        m.bar((s * 33, -1.6, 10), (-s * 25, -1.6, 66), 1.1, "bark2")
-        m.bar((-s * 25, -1.6, 66), (-s * 31, -1.6, 74), 1.9, "steel", r2=0.4)
-        m.bar((-s * 27, -1.6, 68.6), (-s * 23.4, -1.6, 71.4), 0.9, "steel")
-        m.bar((-s * 27, -1.6, 68.6), (-s * 30.4, -1.6, 66), 0.9, "steel")
-        for t in (0.14, 0.18, 0.22):
-            m.dot(s * 33 - s * 58 * t, -1.6, 10 + 56 * t, "war_red2", 1.7)
-    for i in range(9):                                              # a crown of its own bone over the top
-        a = math.pi * (0.16 + 0.68 * i / 8.0)
-        l = 9.0 + 5.0 * math.sin(math.pi * i / 8.0)
-        x, z = math.cos(a) * 21, 34 + math.sin(a) * 24
-        m.bar((x, 1.4, z), (x + math.cos(a) * l, 1.4, z + math.sin(a) * l), 2.0, "ivory", r2=0.5)
-        m.dot(x + math.cos(a) * 1.5, 1.4, z + math.sin(a) * 1.5, "ivory2", 2.2)
-    return m
-
-
-def mount_gilt():
-    m = mount()
-    was = m.g.copy()
-    for old, new in (("gunmetal2", "gold"), ("bark", "umbra_black2"), ("bark2", "umbra_black"), ("brass", "gold2")):
-        m.g[was == V.M[old]] = V.M[new]
-    return m
-
-
-PARTS = {"bait_meat": meat, "bait_bitter": bitter, "mount_elite": mount_elite, "mount_gilt": mount_gilt}
+PARTS = {"bait_meat": meat, "bait_bitter": bitter}
 
 
 def main():

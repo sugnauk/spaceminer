@@ -456,3 +456,4 @@ func test_street_crowd():
 	h._tick(room, 7.0)
 	ok(hub.police and room.enemies.any(func(e): return e.get("police", false)), "and brings the police")
 	ok(room.npcs.has(n), "whoever you hit stays where they fell")
+	g.scenes.exit()              # or the next suite is handed this city

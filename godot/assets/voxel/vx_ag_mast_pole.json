@@ -1,10 +1,10 @@
 {
  "name": "vx_ag_mast_pole",
  "voxel": 1.5,
- "w": 56,
- "h": 32,
+ "w": 18,
+ "h": 16,
  "pad": 1,
- "depth": 186,
+ "depth": 200,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

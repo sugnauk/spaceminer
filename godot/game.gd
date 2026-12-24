@@ -164,6 +164,7 @@ var battle                  # fleet battles: a siege fought out where you are (s
 var mothers                 # motherships and war bases (src/galaxy/motherships.gd)
 var dens                    # criminal bases you dock at (src/galaxy/dens.gd)
 var legacy                  # wrecks, talk and friends your deeds leave behind (src/galaxy/legacy.gd)
+var routines                # the stations' clock, shop hours, people you know (src/stations/routines.gd)
 var msiege                  # motherships and war bases in a siege: the fight, the escape, the break-up (src/galaxy/mother_siege.gd)
 var titans                  # giant warships and wrecks of a siege (src/galaxy/titans.gd)
 var bgoals                  # battle objectives and the capital duel (src/galaxy/battle_goals.gd)
@@ -176,6 +177,7 @@ var wranks                  # your rank in each faction's war fleet (src/faction
 var gevents                 # galaxy events: sim battles you can join (src/galaxy/galaxy_events.gd)
 var conflicts               # 9.4 conflict events: blockades, raids, sieges, liberations (src/galaxy/conflicts.gd)
 var news                    # 10.1-10.2 galaxy news feed and history log (src/galaxy/news.gd)
+var aftermath               # what the walls say about you: murals, changed posters, memorials (src/art/aftermath.gd)
 var adverts                 # adverts, posters, graffiti and news screens, painted as shown (src/art/adverts.gd)
 var people                  # 10.3 named characters: leaders, admirals, fixers, brokers, rivals (src/galaxy/people.gd)
 var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
@@ -212,7 +214,9 @@ var casting                 # who and what turns up in a job, so everything in t
 var sjobs                   # police patrols, convoy raids, satellite repair and theft (src/careers/side_jobs.gd)
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
+var dhunts                  # her giants in space, for small ships (src/careers/deep_hunts.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
+var deep: RefCounted          # giants fought in your ship, inside places of their own (galaxy/deep/)
 var runs                    # three linked jobs and then a named boss (src/careers/runs.gd)
 var dilemmas                # an offer in the middle of a job, and what your answer costs later (src/careers/dilemmas.gd)
 var twists                  # missions play item 1: one hidden twist per mission (src/careers/twists.gd)
@@ -302,6 +306,8 @@ const PAN_FROM := 0.05          # zoom where the camera starts to pan from the s
 func play_angle() -> float:
 	if not voxel:
 		return 0.0
+	if deep != null and deep.inside():
+		return deep.TILT
 	var lz := log(maxf(zoom, 0.01))
 	# zooming out holds 28 rather than flattening toward top-down: the
 	# orbital tilt then steepens it, and a flatten-then-steepen swing read as
@@ -478,10 +484,13 @@ func _ready():
 	legacy = preload("res://src/galaxy/legacy.gd").new(self)
 	stores.register(legacy)
 	legacy.connect_bus()
+	routines = preload("res://src/stations/routines.gd").new(self)
+	stores.register(routines)
 	conflicts = preload("res://src/galaxy/conflicts.gd").new(self)
 	news = preload("res://src/galaxy/news.gd").new(self)
 	stores.register(news)
 	adverts = preload("res://src/art/adverts.gd").new(self)
+	aftermath = preload("res://src/art/aftermath.gd").new(self)
 	people = preload("res://src/galaxy/people.gd").new(self)
 	stores.register(people)
 	haul = Haul.new(self)
@@ -579,7 +588,10 @@ func _ready():
 	stores.register(runs)
 	bhunts = preload("res://src/careers/big_hunts.gd").new(self)
 	stores.register(bhunts)
+	dhunts = preload("res://src/careers/deep_hunts.gd").new(self)
+	stores.register(dhunts)
 	jobs.connect_bus()
+	deep = preload("res://src/galaxy/deep/deep.gd").new(self)
 	pay = preload("res://src/careers/payscale.gd").new(self)
 	ladder = preload("res://src/careers/ladder.gd").new(self)
 	stores.register(ladder)
@@ -1332,7 +1344,7 @@ func notify(text: String, col := Color("#a7e2d6")):
 		ui.notify(text, col)
 
 func save_now():
-	if not smoke and not resetting and not no_save:
+	if not smoke and not resetting and not no_save and not (deep != null and deep.inside()):
 		saver.save()
 
 var resetting := false
@@ -1525,6 +1537,9 @@ func update_camera(dt: float, lead: Vector2):
 		focus = industry.hub_crusher() + Vector2(0, 12)     # dev (--grinder): frame the grinder
 	if led:
 		focus = entrances.focus(focus)
+	if deep.inside():
+		zoom_target = deep.zoom_ok(zoom_target)
+		focus = deep.focus(focus)
 	camera.position = camera.position.lerp(focus, minf(1.0, dt * (entrances.RATE if led and entrances.on() else 6.0)))
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
@@ -1546,6 +1561,11 @@ var dev_grinder := 0.0          # dev (--grinder): seconds to the next demo deli
 func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, unload := false):
 	time += dt
 	S.play_time = float(S.play_time) + dt
+	deep.tick(dt)
+	dhunts.look()
+	if deep.inside():
+		deep.step(dt, trigger or bot_fire)      # a place of its own: nothing else runs (galaxy/deep/)
+		return
 	beams.clear()
 	trigger = trigger or bot_fire
 	var wi := int(S.current)
@@ -1627,6 +1647,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	dilemmas.step()
 	runs.step(dt)
 	bhunts.step(dt)
+	dhunts.step(dt)
 	outposts.step(dt)
 	roles.step(dt, fuel.at_station())
 	travel_events.step(dt)
@@ -1699,6 +1720,8 @@ func _unhandled_input(event):
 ## One flight command by action name (keys, pad buttons and the pad's quick
 ## menu all come through here).
 func do_action(a: String):
+	if deep.inside() and a in ["use", "return", "autopilot", "interdict", "haul", "land", "leave_seat", "lightspeed", "nav", "overlay"]:
+		return
 	match a:
 		"pause":
 			paused = not paused

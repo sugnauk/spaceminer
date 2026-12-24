@@ -7,7 +7,8 @@ extends SceneTree
 ## row), term (the hangar terminal open), glide (a ship mid-move along the
 ## row on the gantry), build (a new bay being built), quarters (the cosy
 ## quarters: kitchen, bed, lounge), armoury (the west wing's gun walls, suit
-## pods and plinth; armoury_full: every slot fitted, the range bought, a head of each giant beast),
+## pods and plinth; armoury_full: every slot fitted, the range bought, a head of each giant beast;
+## trophies_left, trophies_right: the same, close to the giants' figures at that end),
 ## workshop (the east wing: upgrade bay, bench, paint bay, a rack), paint
 ## (the paint and mods bay's booth), south (the quarters' wing grown: garden,
 ## lounge, crew deck, observation deck), lounge / garden / crew (one of those
@@ -77,6 +78,8 @@ func furnish(g, id: int):
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	if what in ["armoury_full", "trophies_left", "trophies_right"]:
+		RenderingServer.render_loop_enabled = frame > 124      # nothing to see before; software drawing is slow
 	var g = game
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
@@ -94,7 +97,7 @@ func _process(_dt: float) -> bool:
 			g.home.st().theme = theme
 		g.home.take_new()
 		g.home.cells()
-		if what == "armoury_full":
+		if what in ["armoury_full", "trophies_left", "trophies_right"]:
 			for k in g.giants.KINDS:
 				g.giants.st().heads.append({"kind": k, "name": g.giants.KINDS[k].names[0], "t": 0, "tier": 5 if k in ["worm", "ray"] else 4, "wi": 0})
 			# every wall and pod fitted, guns on the walls, the range bought
@@ -151,9 +154,9 @@ func _process(_dt: float) -> bool:
 				node.player.p = node.at(node.first_room("workshop"), 8.0, 6.6)
 			"paint":
 				node.player.p = node.at(node.first_room("paint"), 2.2, 2.0)
-			"armoury", "armoury_full":
+			"armoury", "armoury_full", "trophies_left", "trophies_right":
 				var ar: Dictionary = node.first_room("armoury")
-				node.player.p = node.at(ar, 11.0, 4.6)
+				node.player.p = node.at(ar, {"trophies_left": 7.4, "trophies_right": 13.2}.get(what, 11.0), 6.6 if what.begins_with("trophies") else 4.6)
 			"decor", "decor_on":
 				var dr: Dictionary = node.first_room("quarters")
 				node.player.p = node.at(dr, 5.0, 4.0)
@@ -214,7 +217,7 @@ func _process(_dt: float) -> bool:
 	if frame == 62 and what == "glide":
 		node = g.exchange.node
 	if frame >= 60 and node != null and is_instance_valid(node):
-		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "decor": 0.8, "decor_on": 0.8, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "sleep": 0.9, "deck": 0.8, "outside": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
+		var zl: float = zoom if zoom > 0.0 else {"hub": 1.0, "wide": 0.55, "term": 0.8, "quarters": 0.9, "decor": 0.8, "decor_on": 0.8, "armoury": 0.75, "workshop": 0.55, "paint": 1.0, "south": 0.42, "obs": 1.0, "lounge": 0.9, "garden": 0.9, "crew": 0.9, "armoury_full": 0.5, "trophies_left": 1.0, "trophies_right": 1.0, "sleep": 0.9, "deck": 0.8, "outside": 0.8, "seat": 0.8, "launch": 0.4, "cargo": 0.55, "cargo_move": 0.45, "cargo_panel": 0.6}.get(what, 0.6)
 		if what == "launch" and frame == 61:
 			node.start_launch()
 		if what == "launch" and node.launch > 0.3:
@@ -241,8 +244,8 @@ func _process(_dt: float) -> bool:
 			node.cam = node.at(node.first_room("workshop"), 14.0, 3.6)
 		if what == "paint":
 			node.cam = node.at(node.first_room("paint"), 5.0, 3.6)
-		if what == "armoury_full":
-			node.cam = node.at(node.first_room("armoury"), 0.0, 3.6)
+		if what in ["armoury_full", "trophies_left", "trophies_right"]:
+			node.cam = node.at(node.first_room("armoury"), {"trophies_left": 4.0, "trophies_right": 23.0}.get(what, 0.0), 3.6)
 		if what in ["quarters", "sleep", "decor", "decor_on"]:
 			node.cam = node.at(node.first_room("quarters"), 5.0, 3.6)
 		if what.begins_with("cargo"):

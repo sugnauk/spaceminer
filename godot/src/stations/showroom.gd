@@ -501,7 +501,7 @@ static func _ship_shop(room, z: int, items: Array, at: Callable, browse: Callabl
 			# each scheme in its own colours
 			var pd: Dictionary = Refit.paint_def(str(items[i].key))
 			d.slot = int(room.PAINT_SLOTS[i])
-			room.vox.set_tint(d.slot, Color(str(pd.col)), Refit.accent_of(pd))
+			Refit.coat(room.vox, d.slot, pd, int(room.g.S.hull_id))
 		browse.call(p)
 
 static func hub(room):

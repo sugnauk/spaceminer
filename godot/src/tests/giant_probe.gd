@@ -1,7 +1,7 @@
 extends RefCounted
 ## Dev probe: a bot hunts a giant beast from its bait to its end, and says how
 ## it went. Run:
-##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken|ray|crab] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
+##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken|ray|stilt|crab] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
 ## care: how well it plays (0 stands about, 1 heeds every warning in time).
 
 const G := preload("res://src/planets/giants/giants.gd")
@@ -99,7 +99,7 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 			shots += before - int(sc.player.ammo)
 		var now: float = float(sc.player.hp) + float(sc.player.shield)
 		if now < last_hp - 1.0:
-			hits.append([w.st if kind == "ray" else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "held" if kind == "crab" and w.holds() else w.st if kind == "crab" else "swallowed" if not w.swallow.is_empty() else w.move if w.st != "path" else "path", int(last_hp - now)])
+			hits.append(["held" if w.has_method("holds") and w.holds() else w.st if kind in ["ray", "stilt", "crab"] else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "swallowed" if kind == "worm" and not w.swallow.is_empty() else w.move if kind == "worm" and w.st != "path" else w.st, int(last_hp - now)])
 			if trace:
 				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)] + (" arms %s wet %s" % [str(w.arms.map(func(a): return a.st + "%.1f" % a.t)), str(h.lake.wet.get("t", -1.0)).left(4)] if kind == "kraken" else ""))
 		last_hp = now
@@ -123,7 +123,7 @@ func think():
 	ads = false
 	if sc.loot_ui != null:
 		sc.close_loot()
-	if kind == "worm" and not w.swallow.is_empty() or kind == "crab" and w.holds():
+	if kind == "worm" and not w.swallow.is_empty() or w.has_method("holds") and w.holds():
 		fire(Vector2.RIGHT)
 		return
 	if float(pl.hp) < g.personal.max_hp() * 0.5 and int(g.personal.st().medpens) > 0:
@@ -138,7 +138,7 @@ func think():
 		ps.gun = (int(ps.gun) + 1) % ps.guns.size()
 		sc.swapped()
 		return
-	if dry and not h.refilled and w.st in ["deep", "swim", "arms", "spent", "slump", "beach", "slide", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "close", "wind", "stuck", "tofeed", "rise", "spent", "feed", "open", "jammed", "burst"]:
+	if dry and not h.refilled and w.st in ["deep", "swim", "arms", "spent", "slump", "beach", "slide", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "close", "wind", "stuck", "tofeed", "rise", "spent", "feed", "march", "grab", "stuck", "lunge", "drained", "open", "jammed", "burst"]:
 		go(h.camp, 20.0)
 		if p.distance_to(h.camp) < 30.0:
 			sc.interact()
@@ -448,6 +448,88 @@ func _think_ray(p: Vector2):
 			go(near_rock(p), 200.0)
 		elif p.distance_to(w.p) > 460.0:
 			go(w.p, 330.0)
+	if at != Vector2.INF and best > 0.05:
+		fire((at - p).normalized().rotated(rng.randfn(0.0, 0.04)))
+	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not down:
+		sc.reload()
+
+## The Stiltwalker: stay under it, off its spears, and shoot the joints.
+func _dodge_stilt(p: Vector2) -> bool:
+	var to := Vector2.ZERO
+	for m in w.marks():
+		var c: Vector2 = m.p
+		var id := "%s%d" % [w.st, w.brain.si]
+		if m.has("ring"):
+			var gap: float = p.distance_to(c) - float(m.r)
+			if gap > 0.0 and gap < 36.0 and _seen(id + "r") and _knows(id + "r"):
+				_roll_to((c - p).normalized())
+				return true
+		elif m.has("a0"):
+			var d := p.distance_to(w.p)
+			if d > float(m.r) + 10.0 or d < float(m["in"]) - 8.0 or not _seen(id) or w.arc.is_empty():
+				continue
+			if float(m.k) >= 1.0:
+				var a := angle_difference(float(w.arc.a), (p - w.p).angle())
+				if absf(a) * d < 90.0 and _knows(id):
+					_roll_to(Vector2.from_angle((p - w.p).angle()).orthogonal() * signf(-a))
+					return true
+			elif h.phase != "last" and d < 190.0:       # in under its belly
+				to += (w.p - p).normalized()
+		elif m.has("to"):
+			var q := Geometry2D.get_closest_point_to_segment(p, m.p, m.to)
+			var root: bool = m.has("root")
+			if p.distance_to(q) < float(m.r) + (11.0 if root else 14.0) and _seen(id + ("%d" % int(float(m.k) * 0.0 + c.angle_to_point(m.to) * 10.0) if root else "")):
+				var n: Vector2 = (Vector2(m.to) - c).normalized().orthogonal()
+				var s := 1.0 if (p - q).dot(n) >= 0.0 else -1.0
+				to += n * s
+				if float(m.k) >= 1.0 and not root and _knows(id):
+					_roll_to(n * s)
+					return true
+		elif p.distance_to(c) < float(m.r) + 13.0 and _seen("%d,%d" % [int(c.x) / 60, int(c.y) / 60] if m.has("foot") else id + str(m.has("leg"))):
+			var out: Vector2 = (p - c).normalized() if p.distance_to(c) > 3.0 else (w.p - p).normalized()
+			to += out
+			if float(m.k) > 0.86 and _knows(id + str(m.has("leg"))):
+				_roll_to(out)
+				return true
+	if to.length() > 0.1:
+		move_dir = to.normalized()
+		sprint = true
+		return true
+	return false
+
+func _think_stilt(p: Vector2):
+	var pl: Dictionary = sc.player
+	if h.phase == "wake":
+		if p.distance_to(h.bait_at) < 260.0:
+			move_dir = (p - Vector2(h.bait_at)).normalized()
+			sprint = true
+		return
+	if h.phase == "run":
+		if int(pl.ammo) < int(sc.stats().mag):
+			sc.reload()
+		go(h.lair, 260.0)
+		return
+	var busy := _dodge_stilt(p)
+	if float(pl.roll) > 0.0:
+		return
+	var best := 0.0
+	var at := Vector2.INF
+	for x in w.spots:
+		var d: float = (x[0] as Vector2).distance_to(p)
+		var k: float = w.soft(str(x[1])) - d * 0.0008
+		if str(x[1]).length() == 2:                      # finish one leg before the next
+			k += 0.25 * (1.0 - float(w.legs[int(str(x[1])[1])]) / (w.top * w.JOINT))
+		if d < 400.0 and k > best:
+			best = k
+			at = x[0]
+	var down: bool = w.st in w.OPENS
+	if not busy:
+		if down and at != Vector2.INF and p.distance_to(at) > 170.0:
+			go(at, 130.0)
+		elif h.phase == "last" and p.distance_to(w.p) < 230.0 and not down:
+			move_dir = (p - w.p).normalized().rotated(0.6)
+		elif p.distance_to(w.p) > (320.0 if h.phase == "last" else 190.0):
+			go(w.p, 120.0)
 	if at != Vector2.INF and best > 0.05:
 		fire((at - p).normalized().rotated(rng.randfn(0.0, 0.04)))
 	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not down:

@@ -146,24 +146,6 @@ static func reach_to(at: Vector3, way: Basis, i: int, tip: Vector3, d: Vector3, 
 	var x := d.normalized()
 	return [inv * (tip - x * REACH[i] * CLAW[i] * VOX * 0.93 - at) / VOX, inv * x, roll, open]
 
-## Its face between its claws, for the wall.
-static func bust(v, p: Vector3, k: float, order: float, flash := 0.0):
-	var w := Limbs.aim(Vector3(0.14, 0.9, 0.12).normalized(), Vector3(0, -0.2, 1))
-	var put := func(n: int, what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0):
-		v.put_limb(N + what, p + w * q * VOX * k, b, pivot, s * BIG * k, flash, order + n * 0.001)
-	put.call(1, "face", Vector3(0, 0, 0), w, Vector3(0, 0, 24), 1.25)
-	for s: float in [1.0, -1.0]:
-		var i := 0 if s > 0.0 else 1
-		var b := w * Basis(Vector3(1, 0, 0), -s * 0.35)
-		put.call(3, "plate", Vector3(23, 13.0 * s, 5), Basis(b.x, b.y * -s, b.z), Vector3(-8, 0, 36), 1.2)
-		var e := Limbs.aim(w * Vector3(0.8, 0.3 * s, 0.45), w.z)
-		put.call(4, "stalk", Vector3(5, 19.0 * s, 20), Basis(e.x, e.y * -s, e.z), Vector3(-17, 0, 13), 1.4)
-		var h := Limbs.aim(w * Vector3(0.55, -0.50 * s, 0.66), Vector3(0, -0.2, 1)) * Basis(Vector3(1, 0, 0), 0.6 * s)
-		var hb := Basis(h.x, h.y * -s, h.z)
-		var fa: Vector3 = Vector3(16, 66.0 * s, -26) + w.inverse() * (h.x * FINGER[i].x + h.y * -s * FINGER[i].y) * 0.52
-		put.call(5, "finger_%d" % i, fa, hb * Basis(Vector3(0, 0, 1), -0.3), Vector3([-40, -46][i], 0, [22, 18][i]), 0.52)
-		put.call(6, "hand_%d" % i, Vector3(16, 66.0 * s, -26), hb, Vector3([-62, -68][i], 0, [30, 25][i]), 0.52)
-
 ## Where the points of a claw are.
 static func claw_tip(o: Dictionary, i: int) -> Vector3:
 	var b := claw_bones(o, i)

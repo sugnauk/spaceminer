@@ -3249,8 +3249,32 @@ func test_showroom_v24():
 	var vx_ok: bool = vx.tints_img.get_pixel(54, 1).r > 0.9 and vx.tints_img.get_pixel(54, 1).g < 0.1
 	vx.set_tint(55, Color("#ffffff"))
 	vx_ok = vx_ok and absf(vx.tints_img.get_pixel(55, 1).r - 0.74) < 0.02
-	vx.free()
+	rf.paint_into(vx, 54, g.S, hal)
+	var coat_ok: bool = 254 - vx.tints_img.get_pixel(54, 0).a8 == hal
+	vx.set_tint(54, Color("#ffffff"))
+	coat_ok = coat_ok and vx.tints_img.get_pixel(54, 0).a8 == 255
 	ok(vx_ok, "voxel tint slots carry a trim colour (a darker shade by default)")
+	ok(coat_ok, "a ship's paint names its hull in the slot, and any other tint names none")
+	# the table of what paint covers, a row a hull (art/voxel/pipeline/coats.py)
+	var coats: Image = load("res://assets/voxel/coats.png").get_image()
+	var nh: int = g.db.data.HULLS.size()
+	ok(coats.get_height() == nh and nh < 200, "every hull has a row in coats.png (run coats.py after adding one)")
+	var thin: Array = []
+	for hi2 in range(nh):
+		var hs: Dictionary = vx.sprite("vx_ship_" + str(g.db.hull(hi2).key))
+		var him: Image = hs.tex.get_image()
+		var seen := 0
+		var under := 0
+		for hx in range(0, int(hs.w), 3):
+			for hy in range(0, int(hs.h), 3):
+				var hc := him.get_pixel(hx, hy)
+				if hc.a > 0.5:
+					seen += 1
+					under += int(coats.get_pixel(hc.g8, mini(hi2, coats.get_height() - 1)).r8 > 0)
+		if under * 100 < seen * 30:
+			thin.append("%s %d%%" % [str(g.db.hull(hi2).key), under * 100 / maxi(seen, 1)])
+	ok(thin.is_empty(), "paint covers the plating of every hull: " + ", ".join(thin))
+	vx.free()
 	var pstock: Array = items.stock("paint")
 	ok(not pstock.is_empty() and str(pstock[0].kind) == "paintshop" and pstock.slice(1).all(func(it): return str(it.kind) == "paint"), "CHROMA WORKS sells paint: its catalogue counter, then featured liveries")
 	ok(pstock.any(func(it): return str(it.key) == own_sig) and items.info({"kind": "paint", "key": own_sig}).lock == "Applied", "the paint shop features your maker's signature and knows it's applied")
