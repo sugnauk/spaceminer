@@ -1358,18 +1358,19 @@ NOSES = {"dreadminer": dreadminer, "forge": forge, "tender": tender, "harrow": h
 
 
 def _sides():
-    """Desks for the wide bridges, a rail for the narrow ones, in the colours of what is ahead."""
+    """Desks for the wide bridges, a rail for the narrow ones, in the colours of what is ahead.
+    None for the tender: her door is right by the wall."""
     out = {}
     tops = {"opt": ("opt_yellow2", "rusty"), "war": ("lamp_red_dim", "war_gun"), "hlx": ("cyan_dim", "helix_white2"), "atl": ("atlas_cream2", "ochre2"),
             "crv": ("corv_gold2", "blue2"), "umb": ("umbra_violet", "st_teal"), "tid": ("teal2", "copper"), "hal": ("gold2", "red2")}
     lit = {"opt": ("lamp_amber", "lamp_red", "ivory"), "war": ("lamp_red", "lamp_amber", "stencil"), "hlx": ("helix_glow", "helix_white"), "atl": ("lamp_amber", "lamp_green", "ivory"),
            "crv": ("lamp_amber", "lamp_green", "ivory"), "umb": ("umbra_seam", "ivory"), "tid": ("lamp_amber", "lamp_green"), "hal": ("lamp_amber", "ivory")}
-    brand = {"dreadminer": "opt", "forge": "opt", "tender": "crv", "harrow": "war", "stevedore": "tid", "sojourn": "hal", "dray": "atl", "teamster": "atl",
+    brand = {"dreadminer": "opt", "forge": "opt", "harrow": "war", "stevedore": "tid", "sojourn": "hal", "dray": "atl", "teamster": "atl",
              "dredger": "tid", "capstan": "tid", "dragline": "opt", "cauldron": "opt", "leviathan": "atl", "bastion": "opt", "monarch": "crv", "worldbreaker": "opt",
              "derrick": "opt", "clydesdale": "atl", "albatross": "hlx", "condor": "hlx", "seneschal": "crv", "palatine": "crv", "paragon": "crv",
              "poleaxe": "war", "culverin": "war", "nocturne": "umb", "cormorant": "umb"}
     for i, (k, b) in enumerate(brand.items()):
-        out[k] = (b, 2.3, console(tops[b], lit[b], 40 + i))
+        out[k] = (b, 2.3, console(tops[b], lit[b], 40 + i + (i > 1)))
     out["warhammer"] = ("war", 2.3, shelf("wood_warm2", ("ivory", "red2", "gold", "war_gun"), 71, "lamp_red"))
     out["bombard"] = ("war", 2.3, shelf("wood_warm2", ("red2", "opt_yellow", "teal", "neon_pink2"), 72, "lamp_red"))
     return out
