@@ -1,29 +1,43 @@
 extends RefCounted
 ## The Hillback: a long-legged beast with a piece of the plain on its back.
 ## Asleep it is a hill. It runs you down in a straight line and can't turn at
-## that speed, so whatever stands behind you is what it hits.
+## that speed, so whatever stands behind you is what it hits. You learn it like
+## a boss (learned.gd): it attacks in orders (SEQS), and each of them ends in
+## an opening.
 ##
 ##   charge  paws the ground, its line shows, and it goes. A standing rock, the
-##           cliff or one of its own stones stops it dead: stunned, brow cracked
-##   stamp   up on its hind legs and down: a ring runs out through the ground
+##           cliff or one of its own stones stops it dead: stunned, brow cracked,
+##           and the order is over. charge_late makes a false start first
+##   stamp   up on its hind legs and down: a ring runs out through the ground.
+##           stamp_late hangs up there
+##   tread   comes at you a forefoot at a time, three blows to one of three beats
+##   hook    its horns, close in front.  hook_back: and back the other way
+##   whip    spins right round, its tail out
+##   rake    horns into the earth and up: cracks run at you. Stand between them,
+##           or behind rock
 ##   shake   throws stones off its back. They stay where they fall, as cover
-##   hook    its horns, close in front.  sweep: its tail, behind (Veteran, or
-##           once it has changed)
-##   burst   it changes: the shell splits along the spine and it charges twice,
-##           then stands with the shell parted, getting its breath
-##   run, last  see giant_hunt.gd. At bay it stops running and roars: a gale
-##           that pushes you back, out of a mouth wide open
+##  once its shell has split along the spine (burst):
+##   drop    jumps, and comes down on you. A hill does
+##   sap     its open back spits hot sap, which lies there and burns
+##  at bay (run, last: see giant_hunt.gd) it stops running and roars:
+##   roar    a gale that pushes you back, out of a mouth wide open
+##
+## What is broken takes its attacks with it (_can, INSTEAD).
+##
+## Openings: wind (down on its knees, head low), stuck (its horns are fast in
+## the ground), pant (it stands with its shell parted), stun.
 ##
 ## hill_body.gd draws it from the pose kept here: where it stands, which way it
 ## points, how high it carries itself, where each foot is planted.
 
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const Body := preload("res://src/planets/giants/hill_body.gd")
+const Learned := preload("res://src/planets/giants/learned.gd")
 const V := 1.5
-const HP := [4900.0, 7600.0, 10800.0]
-const WARN := [1.2, 1.0, 0.8]
-const OPEN := [1.0, 0.9, 0.75]
-const BITE := [80.0, 135.0, 175.0]                   # its biggest blow, before armour
+const HP := [4900.0, 7600.0, 9000.0]
+const WARN := [1.2, 1.0, 0.92]
+const OPEN := [1.0, 0.9, 0.85]
+const BITE := [84.0, 138.0, 144.0]                   # its biggest blow, before armour
 const PACE := [470.0, 520.0, 575.0]                  # flat out
 const TURN := 0.6                                    # health at which it changes
 const FLEE := 0.25                                   # ... and at which it runs
@@ -36,10 +50,55 @@ const WAVE := 330.0                                  # how fast the ring runs ou
 const WAVE_R := 270.0
 const KEEP := 2                                      # stones it saves for the end
 const DROPS := 6
+const TELL := 0.24                                   # s before a blow that it gives itself away, always the same
+const LATE := 0.65                                   # how much longer a held blow waits
+const STAMP_R := 118.0
+const HOOK_R := 96.0
+const TREADS := [[0.0, 0.85, 1.70], [0.0, 1.25, 2.05], [0.0, 0.80, 2.10]]      # its beats
+const TREAD_R := 76.0
+const WHIP_R := 325.0                                # how far out its tail comes round, and how long that takes
+const WHIP_T := 1.15
+const FURROW := 480.0                                # how far a crack runs, how fast, half its width
+const FURROW_V := 760.0
+const FURROW_R := 25.0
+const AIR := 1.15                                    # s it is off the ground
+const DROP_R := 152.0
+const SAP_R := 46.0
+const POOL_R := 34.0
+const POOL_T := 4.5
+const OPENS := {"wind": 3.8, "stuck": 3.8, "pant": 4.2, "stun": 4.2}
+const HEADS := ["wind", "stuck", "stun"]             # ... where its head is what lies open
+## How near it comes before each: [no further than, no nearer than, how squarely it faces you].
+const NEAR := {"charge": [900.0, 250.0, 0.25], "charge_late": [900.0, 250.0, 0.25], "stamp": [300.0, 0.0, 0.7], "stamp_late": [300.0, 0.0, 0.7], "tread": [330.0, 0.0, 0.5],
+	"hook": [265.0, 0.0, 0.5], "hook_back": [265.0, 0.0, 0.5], "whip": [285.0, 0.0, 9.0], "rake": [400.0, 170.0, 0.3], "shake": [480.0, 0.0, 9.0],
+	"drop": [520.0, 0.0, 0.6], "sap": [440.0, 0.0, 9.0], "roar": [420.0, 0.0, 0.35]}
+const INSTEAD := {"stamp": "hook", "stamp_late": "hook_back", "tread": "rake", "drop": "charge", "hook": "whip", "hook_back": "whip", "rake": "shake", "shake": "sap", "sap": "charge", "charge": "whip", "charge_late": "whip"}
+const SEQS := [
+	[
+		{"k": "horns", "moves": ["charge", "hook"], "end": "wind"},
+		{"k": "hail", "moves": ["shake", "stamp"], "end": "wind"},
+		{"k": "drum", "moves": ["tread", "whip"], "end": "wind"},
+		{"k": "bluff", "moves": ["stamp_late", "charge"], "end": "wind"},
+		{"k": "furrow", "moves": ["hook", "hook_back", "rake"], "end": "stuck"},
+	],
+	[
+		{"k": "twice", "moves": ["charge", "charge", "whip"], "end": "pant"},
+		{"k": "quake", "moves": ["drop", "stamp"], "end": "pant"},
+		{"k": "burn", "moves": ["sap", "charge_late"], "end": "pant"},
+		{"k": "thresh", "moves": ["hook", "hook_back", "stamp_late"], "end": "pant"},
+		{"k": "break", "moves": ["tread", "drop", "rake"], "end": "stuck"},
+	],
+	[
+		{"k": "storm", "moves": ["roar", "stamp"], "end": "pant"},
+		{"k": "butcher", "moves": ["hook", "hook_back", "stamp_late"], "end": "pant"},
+		{"k": "grave", "moves": ["shake", "rake", "roar"], "end": "pant"},
+		{"k": "wall", "moves": ["tread", "whip", "sap"], "end": "pant"},
+	]]
 
 var h                                                # giant_hunt.gd
 var sc
 var rng: RandomNumberGenerator
+var brain: Learned
 var hp := 1.0
 var top := 1.0
 var part := {}                                       # key: health left
@@ -71,20 +130,29 @@ var stones: Array = []                               # still on its back
 var trees: Array = []
 var fly: Array = []                                  # stones in the air
 var drops: Array = []                                # ... and where they lie: {p, v, k, r}
-var wave := {}                                       # {p, r}
+var wave := {}                                       # {p, r, far, id}
+var rows: Array = []                                 # cracks running at you: {a, d, l, s, id}
+var pools: Array = []                                # hot sap on the ground: {p, t, r}
 var prints: Array = []
 var wounds: Array = []
 var bed := {}                                        # where it slept
 var cd := 1.6
-var bag: Array = []
-var last := ""
-var wary := 0                                        # moves before it runs at anything again
+var move := ""                                       # the attack it is in
+var windup := 1.0                                    # s it takes to begin it
+var hold := 0.0                                      # ... and how much of that is only there to fool you
+var wane := 0.0                                      # s of an opening left
+var count := 0                                       # a number for every blow that outlives its move
+var wary := 0                                        # orders before it runs at anything again
 var changed := false
-var again := false                                   # the second charge of two is still to come
 var aim_to := Vector2.ZERO                           # where the charge ends
 var struck := false
 var side := 1.0
-var turn := 0                                        # at bay: which move
+var beats: Array = []                                # a tread's three blows, s into it
+var hit_p := Vector2.ZERO                            # where a foot, or all of it, comes down
+var from_p := Vector2.ZERO
+var way_a := 0.0                                     # which way it faced as it began to spin
+var spun := 0.0                                      # ... and how much of the turn it had done a step ago
+var held := -1                                       # a foot that isn't walking
 var reel := 0.0
 var gulp := 0.0
 var bait := {}
@@ -103,6 +171,7 @@ func _init(hunt):
 	h = hunt
 	sc = h.sc
 	rng = h.rng
+	brain = Learned.new(h)
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))      # a story's can be a smaller one
 	hp = top
 	for q in PARTS:
@@ -150,9 +219,9 @@ func bite() -> float:
 	return h.by_tier(BITE)
 
 func open() -> float:
-	if st == "stun":
+	if st in HEADS:
 		return 1.0
-	return clampf((split - 0.4) / 0.4, 0.0, 1.0) if st in ["pant", "burst"] else 0.0
+	return clampf((split - 0.4) / 0.4, 0.0, 1.0) if st in ["pant", "burst", "sap"] else 0.0
 
 func ate() -> bool:
 	return bitten
@@ -179,14 +248,38 @@ func text() -> String:
 		"run":
 			return "It's limping away. Follow the sap"
 		"last":
-			return "It's roaring: aim for its open mouth" if gape > 0.5 else "Finish %s. Rocks shield you from its roar" % h.terms.name
-	if st == "stun":
-		return "It's stunned: shoot its head!"
+			if st == "last":
+				return "Finish %s. Rocks shield you from its roar" % h.terms.name
+	match st:
+		"stun":
+			return "It's stunned: shoot its head!"
+		"wind":
+			return "It's winded, its head is down: shoot its head!"
+		"stuck":
+			return "Its horns are stuck in the ground: shoot its head!"
+		"paw":
+			return "Get out of its line. Sometimes it only pretends to go" if hold > 0.0 else "Get out of its line!"
+		"charge":
+			return "Get out of its line!"
+		"stamp":
+			return "Roll through the ring as it reaches you"
+		"tread":
+			return "It stamps to a beat: keep moving, and learn it"
+		"hook":
+			return "Its horns come round, and then back: roll through them"
+		"whip":
+			return "Its tail is coming right round: roll through it"
+		"rake":
+			return "Stand between the cracks, or behind a rock"
+		"shake", "sap":
+			return "Its back is open while it spits: shoot the glowing spine" if st == "sap" else "Stones off its back: keep moving. They're cover later"
+		"drop":
+			return "It's coming down on you: get out from under it, then roll through the ring"
+		"roar":
+			return "It's roaring: aim for its open mouth, or get behind a rock"
 	if open() > 0.4:
 		return "Its shell is open: shoot the glowing spine!"
-	if st in ["paw", "charge"]:
-		return "Get out of its line!"
-	return "Stand in front of a rock or the rock wall, and step aside when it charges"
+	return "Learn its attacks. Charging, it can't turn: put a rock behind you"
 
 # ------------------------------------------------------------------- states
 
@@ -194,11 +287,188 @@ func _to(x: String):
 	st = x
 	t = 0.0
 	struck = false
+	held = -1
 
 func _rest(l := 1.0):
-	_to("prowl")
-	again = false
-	cd = rng.randf_range(1.0, 1.7) * l * (0.8 if changed else 1.0)
+	move = ""
+	_to("last" if h.phase == "last" else "prowl")
+	cd = rng.randf_range(0.7, 1.1) * l * (0.8 if changed else 1.0)
+
+func phase_n() -> int:
+	return 2 if h.phase == "last" else 1 if changed else 0
+
+## The next attack of the order it is in, or what comes after.
+func _next():
+	if h.phase == "fight" and _turns():
+		return
+	var first: bool = brain.si >= brain.seq.size() and brain.ending == ""
+	var m: String = brain.next(SEQS[phase_n()], 0.0, rng)
+	if m.begins_with("end:"):
+		_open(m.trim_prefix("end:"))
+		return
+	m = _swap(m)
+	if first:
+		wary = maxi(0, wary - 1)
+	move = m
+	_to("close")
+
+## Hurt this far it is another fight.
+func _turns() -> bool:
+	if not changed and frac() <= TURN + 0.001:
+		_burst()
+		return true
+	if changed and frac() <= FLEE + 0.001:
+		_run()
+		return true
+	return false
+
+func _can(m: String) -> bool:
+	match m:
+		"stamp", "stamp_late", "tread", "drop":
+			return not broken("knees")
+		"hook", "hook_back", "rake":
+			return not broken("horns")
+		"shake":
+			return not broken("shell") and left() > (0 if h.phase == "last" else KEEP)
+		"sap":
+			return changed and not broken("shell")
+		"charge", "charge_late":                       # its head still hurts, or it can't take two
+			return h.phase != "last" and wary <= 0 and not (broken("brow") and move.begins_with("charge"))
+	return true
+
+func _swap(m: String) -> String:
+	for _i in range(8):
+		if _can(m):
+			return m
+		m = INSTEAD[m]
+	return "whip"
+
+## It gets where it wants to be for what comes next.
+func _st_close(dt: float):
+	var q: Array = NEAR[move]
+	var you: Vector2 = sc.player.p
+	var d := p.distance_to(you)
+	_ease_off(dt)
+	var off := _face(dt, you, 2.1 if changed else 1.8)
+	_eye(dt, you)
+	_stance(dt, Body.STAND + 1.5 * sin(sc.t * 6.0) * clampf(absf(speed) / 80.0, 0.0, 1.0), 0.0, 54.0, -0.35)
+	var v := 0.0
+	if d > float(q[0]):
+		v = 235.0 * clampf(1.4 - off, 0.15, 1.0)
+	elif d < float(q[1]) and p.distance_to(_inside(p - fwd() * 30.0)) > 20.0:
+		v = -150.0
+	_walk(dt, v * (0.75 if broken("knees") else 1.0))
+	_give_way(dt)
+	_leash()
+	if sc.dead:
+		return
+	if v == 0.0 and off < float(q[2]) or t > 2.4:
+		_do(move)
+
+## At bay it doesn't leave the wall.
+func _leash():
+	if h.phase == "last":
+		p = h.lair + (p - Vector2(h.lair)).limit_length(150.0)
+
+func _do(m: String):
+	move = m
+	hold = LATE if m.ends_with("_late") else 0.0
+	match m:
+		"charge", "charge_late":
+			_paw(sc.player.p)
+		"stamp", "stamp_late":
+			_begin("stamp", warn() + 0.15, "hill_call", -4.0)
+		"tread":
+			_tread()
+		"hook", "hook_back":
+			_hook()
+		"whip":
+			_whip()
+		"rake":
+			_begin("rake", warn() * 0.95, "hill_snort", -1.0)
+		"shake":
+			_begin("shake", warn(), "hill_rise", -4.0)
+		"sap":
+			_begin("sap", warn() * 0.9, "hill_groan", 0.0)
+		"drop":
+			_begin("drop", warn() * 0.75, "hill_snort", 1.0)
+			hit_p = sc.player.p
+		"roar":
+			_begin("roar", warn(), "giant_inhale", 0.0)
+
+## t runs up to 0, when the blow falls.
+func _begin(x: String, w: float, cry: String, db: float):
+	_to(x)
+	windup = w + hold
+	t = -windup
+	h.sound(cry, db)
+
+## How far it has drawn back, 0..1; a held blow then waits there.
+func _drawn() -> float:
+	return clampf((t + windup) / maxf(windup - hold, 0.1), 0.0, 1.0)
+
+## A moment before every blow of its own: the same sound, the same shudder.
+func _tell(id := "tell"):
+	if t > -TELL and brain.once(id):
+		_told()
+
+func _told():
+	h.sound("giant_tell", 1.0)
+	flash = maxf(flash, 0.7)
+
+## Its blow, over a round of ground: once for each who is in it.
+func _hit(id, at: Vector2, r: float, dmg: float, push := 30.0):
+	if h.fighting():
+		brain.land(id, func(x): return x.distance_to(at) < r, dmg, at, push)
+	else:
+		h.blow(at, r, dmg)
+
+func _new() -> int:
+	count += 1
+	return count
+
+## An opening: it is yours until wane runs out.
+func _open(k: String):
+	brain.fresh()
+	if sc.spare_mags() <= 0 and int(sc.player.ammo) < int(sc.stats().mag) / 2:
+		brain.mags()
+	if k != "pant":
+		side = 1.0 if rng.randf() < 0.5 else -1.0
+	move = ""
+	_to(k)
+	wane = float(OPENS[k]) * h.by_tier(OPEN)
+	h.sound("giant_tired", 0.0)
+
+## You are back on your feet at the camp (giant_hunt.gd fall()): this part of
+## the fight starts again, what you broke stays broken.
+func again():
+	wave = {}
+	rows = []
+	pools = []
+	fly = []
+	reel = 0.0
+	gulp = 0.0
+	speed = 0.0
+	pitch = 0.0
+	roll = 0.0
+	want_gape = 0.0
+	want_split = 0.12 if changed else 0.0
+	lift = Body.STAND
+	brain.stop()
+	brain.recent = []
+	brain.edge = 0.0
+	wary = 0
+	if h.phase == "last":
+		hp = maxf(hp, top * FLEE)
+		p = h.lair
+	else:
+		hp = maxf(hp, top * TURN) if changed else minf(top, maxf(hp, top * (1.0 - 0.08 * broken_parts().size())))
+		p = _inside(h.field.get_center())
+	yaw = (sc.player.p - p).angle()
+	_plant()
+	_rest(2.5)
+	if st == "last":
+		t = -2.0
 
 func wake(b: Dictionary):
 	bait = b
@@ -233,6 +503,8 @@ func step(dt: float, off: bool):
 	split = move_toward(split, want_split, dt * 1.7)
 	_stones_step(dt)
 	_wave_step(dt)
+	_rows_step(dt)
+	_pools_step(dt)
 	for x in wounds:
 		x.t = float(x.t) + dt
 	wounds = wounds.filter(func(x): return float(x.t) < 70.0)
@@ -241,6 +513,7 @@ func step(dt: float, off: bool):
 	if st == "dead":
 		_push()
 		return
+	brain.step(dt)
 	if off and st != "dying":
 		speed = move_toward(speed, 0.0, dt * 500.0)
 		_gait(dt)
@@ -257,10 +530,7 @@ func step(dt: float, off: bool):
 	_aim_points()
 	_allies()
 	if h.phase == "fight" and st == "prowl":
-		if frac() < FLEE:
-			_run()
-		elif not changed and frac() < TURN:
-			_burst()
+		_turns()
 
 # --------------------------------------------------------------- how it moves
 
@@ -299,7 +569,7 @@ func _heave(dt: float):
 	speed_was = speed
 	var pace := clampf(speed / 420.0, 0.0, 1.0)
 	# tail and head are left behind in a turn, the body leans out of it and sits back as it sets off
-	var to := {"tail": -turn_v * 0.42, "head": -turn_v * 0.07, "roll": -turn_v * (0.015 + 0.035 * pace), "pitch": push * 0.00004, "head_x": -push * 0.004, "tail_z": 10.0 * pace}
+	var to := {"tail": -turn_v * (0.42 if st != "whip" else 0.0), "head": -turn_v * 0.07, "roll": -turn_v * (0.015 + 0.035 * pace), "pitch": push * 0.00004, "head_x": -push * 0.004, "tail_z": 10.0 * pace}
 	for k in SPRING:
 		if not heave.has(k):
 			heave[k] = [0.0, 0.0]
@@ -383,7 +653,7 @@ func _gait(dt: float):
 		if far > lerpf(18.0, 26.0, run):
 			var d := lerpf(0.40, 0.13, run)
 			for i in pair[k]:
-				if st == "paw" and i == 0:
+				if st == "paw" and i == 0 or i == held:
 					continue
 				var f: Dictionary = feet[i]
 				f.a = f.p
@@ -417,7 +687,7 @@ func _footfall(i: int, q: Vector2, run: float):
 	h.bed.leave(h.bed.HOLE, q, Vector2(38, 34) * lerpf(1.0, 1.25, run), lerpf(2.0, 4.0, run), lerpf(3.0, 7.0, run), 16.0)
 	if run > 0.5:                                         # clods and dust kicked out behind
 		_clods(q, -fwd(), 26, 1.0)
-	if h.fighting() and not sc.dead and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(q) < 28.0 and st != "charge":
+	if h.fighting() and not sc.dead and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(q) < 28.0 and st in ["prowl", "close", "run", "last"]:
 		sc.hurt_player(bite() * 0.22, q, true)
 		h.shove(sc.player, q, 34.0)
 
@@ -581,15 +851,20 @@ func _shed(n: int):
 		if rng.randf() < 0.25:
 			h.dust(q, 4.0, rng.randf_range(0.6, 1.2), 12.0)
 
-## On its feet with you in front of it: keeps its distance and its eye on you.
-func _st_prowl(dt: float):
+## Everything it held up or over comes back.
+func _ease_off(dt: float):
 	want_gape = 0.0
 	want_split = 0.12 if changed else 0.0
-	cd -= dt
 	roll = lerpf(roll, 0.0, minf(1.0, dt * 4.0))
 	nod = lerpf(nod, 0.0, minf(1.0, dt * 4.0))
+	tail_k = lerpf(tail_k, 0.3, minf(1.0, dt * 2.5))
 	tail_up = lerpf(tail_up, 26.0, minf(1.0, dt * 2.0))
 	sway = lerpf(sway, 0.1 * sin(sc.t * 2.0), minf(1.0, dt * 3.0))
+
+## Between two orders: keeps its distance and its eye on you.
+func _st_prowl(dt: float):
+	cd -= dt
+	_ease_off(dt)
 	var you: Vector2 = sc.player.p
 	var d := p.distance_to(you)
 	var off := _face(dt, you, 1.15 * (1.2 if changed else 1.0))
@@ -598,26 +873,12 @@ func _st_prowl(dt: float):
 	var v := 0.0
 	if d > 560.0:
 		v = 130.0
-	elif d < 400.0 and off < 0.9:
+	elif d < 300.0 and off < 0.9:
 		v = -70.0
 	_walk(dt, v * (0.7 if broken("knees") else 1.0))
 	_give_way(dt)
-	if sc.dead:
-		return
-	# too close for comfort: it deals with that first
-	if cd < 0.35:
-		var a := absf(angle_difference(yaw, (you - p).angle()))
-		if a > 2.0 and d < 330.0 and last != "sweep" and (h.tier() >= 4 or changed):
-			_sweep()
-			return
-		if a < 0.65 and d < 285.0 and last != "hook" and not broken("horns"):
-			_hook()
-			return
-		if d < 235.0 and last != "stamp" and not broken("knees"):
-			_stamp()
-			return
-	if cd <= 0.0 and off < 0.22:
-		_choose()
+	if not sc.dead and cd <= 0.0 and h.phase == "fight":
+		_next()
 
 ## It doesn't care to walk into standing rock.
 func _give_way(dt: float):
@@ -630,35 +891,15 @@ func _give_way(dt: float):
 func left() -> int:
 	return stones.count(true)
 
-func _choose():
-	if bag.is_empty():
-		bag = ["charge", "charge", "shake", "charge"]
-		if not broken("knees"):
-			bag.append("stamp")
-		bag.shuffle()
-	var k: String = bag.pop_back()
-	if wary > 0:
-		wary -= 1
-		if k == "charge":                              # its head still hurts
-			k = "stamp" if not broken("knees") and p.distance_to(sc.player.p) < 380.0 else "shake"
-	if k == "shake" and (broken("shell") or left() <= KEEP) or k == "stamp" and (broken("knees") or p.distance_to(sc.player.p) > 420.0):
-		k = "charge"
-	match k:
-		"shake":
-			_shake()
-		"stamp":
-			_stamp()
-		_:
-			_paw(sc.player.p)
-
 # ------------------------------------------------------------------ charging
 
-func _paw(at: Vector2, w := 1.0):
-	last = "charge"
+func _paw(at: Vector2):
 	aim_to = at
-	_to("paw")
-	t = -(warn() + 0.1) * w
-	h.sound("hill_snort", 0.0)
+	if h.phase == "wake":
+		hold = 0.0
+		brain.fresh()
+	move = "charge_late" if hold > 0.0 else "charge"
+	_begin("paw", warn() + 0.1, "hill_snort", 0.0)
 	_line_up()
 
 ## Where a run at aim_to ends: past it, unless the field does first.
@@ -676,22 +917,28 @@ func _line_up():
 var goal := Vector2.ZERO
 
 func _st_paw(dt: float):
-	var all := warn() + 0.1
-	var k := clampf(1.0 + t / all, 0.0, 1.0)
+	var k := _drawn()
+	var bluff := smoothstep(0.92, 1.0, k) * (1.0 - smoothstep(-hold + 0.1, -hold + 0.35, t)) if hold > 0.0 else 0.0
+	if hold > 0.0 and k >= 1.0 and brain.once("bluff"):       # it goes ... and doesn't
+		speed = 190.0
+		_kick({"z": -40.0, "pitch": 0.5, "sway": 6.0, "head_z": 60.0})
+		h.sound("hill_snort", 2.0)
+		h.dust(p - fwd() * 90.0, 3.0, 1.2, 20.0)
+	_tell()
 	speed = move_toward(speed, 0.0, dt * 400.0)
 	_go(dt)
-	if k < 0.62:                                      # it follows you, and then its mind is made up
+	if k < 0.62 or hold > 0.0 and t < -0.36:           # it follows you, and then its mind is made up
 		goal = sc.player.p if h.phase != "wake" or early else h.bait_at
 		_face(dt, goal, 1.9 if changed else 1.5)
 		aim_to = goal
 		_line_up()
 	head_a = lerpf(head_a, 0.0, minf(1.0, dt * 6.0))
-	_stance(dt, Body.STAND - 4.0, -0.06, 40.0 + 5.0 * sin(t * 9.0), -0.55, 5.0)
+	_stance(dt, Body.STAND - 4.0 - 5.0 * bluff, -0.06, 40.0 + 5.0 * sin(t * 9.0) - 12.0 * bluff, -0.55, 5.0 + 6.0 * bluff)
 	tail_up = lerpf(tail_up, 78.0, minf(1.0, dt * 4.0))
 	want_gape = 0.1
 	# one forefoot rakes the ground
 	var f: Dictionary = feet[0]
-	var u := fmod(k * all / 0.5, 1.0)
+	var u := fmod((t + windup) / 0.5, 1.0)
 	var home := _home(0, p, yaw)
 	f.t = 1.0
 	f.p = home + fwd() * lerpf(46.0, -30.0, smoothstep(0.35, 0.9, u)) if u > 0.35 else home + fwd() * lerpf(-30.0, 46.0, u / 0.35)
@@ -706,8 +953,6 @@ func _st_paw(dt: float):
 		_to("charge")
 		_kick({"z": -55.0, "pitch": 0.6, "sway": 5.0, "tail_z": 170.0})
 		h.sound("hill_roar", -2.0)
-		if h.tier() >= 5 and h.phase == "fight" and not broken("shell") and left() > KEEP and rng.randf() < 0.6:
-			_throw(1)
 
 func _st_charge(dt: float):
 	var f := fwd()
@@ -728,19 +973,14 @@ func _st_charge(dt: float):
 		h.sound("hill_crash", -2.0)
 		for i in range(10):
 			sc.acts.bit("", h.bait_at, h.ground(h.bait_at) + 20.0, f.rotated(rng.randf_range(-0.8, 0.8)) * rng.randf_range(90.0, 260.0), rng.randf_range(80.0, 200.0), 1.1, 0.7, "vx_act_chip")
-	if not struck and not sc.dead and float(sc.player.roll) <= 0.0:
-		var c := Geometry2D.get_closest_point_to_segment(sc.player.p, p + f * 40.0, nose)
-		if c.distance_to(sc.player.p) < LANE:
-			struck = true
-			sc.hurt_player(bite() * (0.5 if h.phase == "wake" else 1.0), c, true)
-			h.shove(sc.player, c + f * -8.0, 74.0)
-			h.quake(0.9, nose)
-			h.sound("giant_bite", 0.0)
-	for a in sc.allies:
-		if not a.down and Geometry2D.get_closest_point_to_segment(a.p, p, nose).distance_to(a.p) < LANE - 8.0 and sc.t - float(a.get("run_t", -9.0)) > 1.0:
-			a.run_t = sc.t
-			sc.hurt_ally(a, bite() * 0.5, p)
-			h.shove(a, p, 50.0)
+	var a := p + f * 40.0
+	var c := Geometry2D.get_closest_point_to_segment(sc.player.p, a, nose)
+	var was: float = sc.player.hp + sc.player.shield
+	brain.land("charge", func(x): return Geometry2D.get_closest_point_to_segment(x, a, nose).distance_to(x) < LANE, bite() * (0.5 if h.phase == "wake" else 1.0), c - f * 8.0, 74.0)
+	if not struck and float(sc.player.hp + sc.player.shield) < was:
+		struck = true
+		h.quake(0.9, nose)
+		h.sound("giant_bite", 0.0)
 	# what is in the way
 	for x in drops:
 		if (x.p as Vector2).distance_to(nose - f * 26.0) < 46.0 + float(x.k) * 16.0:
@@ -763,7 +1003,10 @@ func _st_charge(dt: float):
 func _crash(at: Vector2, how: float, hurt: float):
 	speed = 0.0
 	wary = 1 + (1 if how > 0.7 and h.tier() >= 4 else 0)
-	again = false
+	brain.stop()
+	move = ""
+	if sc.spare_mags() <= 0 and int(sc.player.ammo) < int(sc.stats().mag) / 2:
+		brain.mags()
 	h.quake(1.4 * how, at, 900.0)
 	h.sound("hill_crash", 2.0)
 	h.sound("hill_hurt", 0.0)
@@ -776,7 +1019,7 @@ func _crash(at: Vector2, how: float, hurt: float):
 	_cracks(at, 46.0, 6, 130.0 * how)
 	flash = 1.0
 	_to("stun")
-	t = -(4.0 + (1.0 if h.read("scar") else 0.0)) * h.by_tier(OPEN) * how
+	t = -(float(OPENS.stun) + (1.0 if h.read("scar") else 0.0)) * h.by_tier(OPEN) * how
 	nod = 0.0
 	side = 1.0 if rng.randf() < 0.5 else -1.0
 	_shed(12)
@@ -826,26 +1069,7 @@ func _st_skid(dt: float):
 		for _i in range(2):
 			h.dust(p + fwd() * 60.0 + fwd().orthogonal() * rng.randf_range(-120.0, 120.0), 2.0, rng.randf_range(0.6, 1.2), 14.0)
 	if t > 0.75:
-		if h.phase == "wake" or not changed:
-			_rest()
-		elif again:                                    # that was the second
-			again = false
-			_to("pant")
-		elif broken("brow"):
-			_to("pant")
-		else:
-			again = true
-			_to("wheel")
-			h.sound("hill_snort", 1.0)
-
-## Round on its heels, and at you again.
-func _st_wheel(dt: float):
-	speed = move_toward(speed, 60.0, dt * 300.0)
-	_go(dt)
-	_eye(dt, sc.player.p)
-	_stance(dt, Body.STAND - 3.0, 0.0, 46.0, -0.45, 5.0)
-	if _face(dt, sc.player.p, 3.3) < 0.12 or t > 1.4:
-		_paw(sc.player.p, 0.78)
+		_after()
 
 ## Blown: it stands with the two halves of its shell apart, cooling.
 func _st_pant(dt: float):
@@ -861,24 +1085,76 @@ func _st_pant(dt: float):
 	if t > 0.5 and rng.randf() < 0.3:
 		var x := rng.randf_range(-50.0, 50.0)
 		sc.acts.bit("", p + fwd() * x * V, h.ground(p) + 150.0, Vector2.from_angle(rng.randf() * TAU) * 20.0, rng.randf_range(90.0, 160.0), 0.8, rng.randf_range(0.3, 0.6), "vx_gb_hill_sap")
-	if t > 3.6 * h.by_tier(OPEN):
+	wane -= dt
+	if wane <= 0.0:
 		_rest(0.7)
 
-# -------------------------------------------------------------- close quarters
+## Its head is down in front of it, and all of it is still: how the two
+## openings where the head is what lies open are held.
+func _low(dt: float, nose: float):
+	speed = move_toward(speed, 0.0, dt * 500.0)
+	_go(dt)
+	want_split = 0.12 if changed else 0.0
+	wane -= dt
+	if wane <= 0.0:
+		pitch = lerpf(pitch, 0.0, 0.5)
+		_rest(0.7)
+		return
+	head_a = lerpf(head_a, nose, minf(1.0, dt * 4.0))
+	tail_up = lerpf(tail_up, 12.0, minf(1.0, dt * 3.0))
 
-func _stamp():
-	last = "stamp"
-	_to("stamp")
-	t = -(warn() + 0.15)
-	h.sound("hill_call", -4.0)
+## Winded: down on its forelegs, its chin in the grass.
+func _st_wind(dt: float):
+	var b := sin(t * 4.6)
+	var rise := 1.0 - smoothstep(0.5, 0.0, wane)
+	_stance(dt, lerpf(Body.STAND, 20.0 + 2.0 * b, rise), -0.13 * rise, lerpf(54.0, 12.0 + 2.5 * b, rise), -0.22, 5.0, 54.0)
+	roll = lerpf(roll, 0.04 * side, minf(1.0, dt * 4.0))
+	nod = lerpf(nod, 0.12 * side + 0.05 * b, minf(1.0, dt * 4.0))
+	want_gape = 0.36 + 0.18 * b
+	if not struck and t > 0.3:
+		struck = true
+		_kick({"z": -40.0, "pitch": -0.5, "head_z": -40.0, "sway": 5.0})
+		h.quake(0.5, p, 500.0)
+		h.sound("hill_step", 0.0)
+		_clods(p + fwd() * 100.0, fwd(), 40, 0.8, 0.9)
+	if rng.randf() < 0.06:                             # its breath flattens the grass
+		var m := _mouth_p() + fwd() * 20.0
+		h.dust(m, 2.0, rng.randf_range(0.4, 0.8), 10.0)
+	_low(dt, 0.16 * side)
+
+## Its horns went in and don't come out: it heaves at them.
+func _st_stuck(dt: float):
+	var heave_ := pow(maxf(0.0, sin(t * 3.4)), 3.0)
+	_stance(dt, Body.STAND - 10.0 - 6.0 * heave_, -0.12 + 0.06 * heave_, 5.0 + 5.0 * heave_, -0.62, 8.0, 50.0 - 8.0 * heave_)
+	roll = lerpf(roll, 0.05 * sin(t * 17.0) * heave_, minf(1.0, dt * 10.0))
+	nod = lerpf(nod, 0.3 * side + 0.22 * sin(t * 11.0) * heave_, minf(1.0, dt * 9.0))
+	want_gape = 0.2 + 0.3 * heave_
+	if heave_ > 0.6 and brain.once("heave%d" % int(t * 3.4 / TAU)):
+		var m := _mouth_p()
+		h.sound("hill_groan", -2.0)
+		h.quake(0.35, m, 420.0)
+		_clods(m, -fwd(), 46, 0.9, 0.9)
+		h.burst_turf(m, 5, 0.6)
+		_kick({"sway": 6.0 * side, "tail_z": 90.0})
+	if brain.once("in"):
+		var m := _mouth_p() + fwd() * 12.0
+		h.bed.leave(h.bed.HOLE, m, Vector2(74, 60), 11.0, 9.0, 14.0)
+		_cracks(m, 40.0, 5, 90.0)
+	_low(dt, 0.1 * side)
+
+# -------------------------------------------------------------- close quarters
 
 func _st_stamp(dt: float):
 	speed = move_toward(speed, 0.0, dt * 400.0)
 	if t < 0.0:
-		var k := 1.0 + t / (warn() + 0.15)
-		var up := smoothstep(0.05, 0.75, k) - 0.12 * smoothstep(0.8, 1.0, k)
-		pitch = lerpf(pitch, 0.44 * up, minf(1.0, dt * 8.0))
-		lift = lerpf(lift, Body.STAND + 26.0 * up, minf(1.0, dt * 8.0))
+		var k := _drawn()
+		var up := smoothstep(0.05, 0.85, k) - 0.14 * smoothstep(-0.14, 0.0, t)
+		var hang := 1.0 if hold > 0.0 and k >= 1.0 else 0.0
+		_tell()
+		if t < -0.3:
+			_face(dt, sc.player.p, 0.9)
+		pitch = lerpf(pitch, (0.44 + 0.07 * hang) * up + 0.02 * hang * sin(t * 26.0), minf(1.0, dt * 8.0))
+		lift = lerpf(lift, Body.STAND + (26.0 + 5.0 * hang) * up, minf(1.0, dt * 8.0))
 		head_z = lerpf(head_z, 62.0, minf(1.0, dt * 5.0))
 		tilt = lerpf(tilt, 0.1, minf(1.0, dt * 5.0))
 		_eye(dt, sc.player.p)
@@ -895,75 +1171,122 @@ func _st_stamp(dt: float):
 			feet[i].up = 0.0
 			_footfall(i, feet[i].p, 1.0)
 		_kick({"z": -120.0, "pitch": -0.9, "sway": 9.0, "head_z": -190.0, "tail_z": 260.0})
-		var at := p + fwd() * 84.0
-		wave = {"p": at, "r": 40.0, "hit": false, "seen": []}
-		h.blow(at, 118.0, bite() * 0.62)
+		var at := _stamp_at()
+		_ring(at, STAMP_R - 6.0, WAVE_R)
+		_hit("stamp", at, STAMP_R, bite() * 0.62)
 		h.burst_turf(at, 26, 1.2)
 		h.bed.leave(h.bed.HOLE, at, Vector2(135, 112), 17.0, 20.0, 20.0)
 		h.bed.crown(at, 62.0, 1.35, fwd() * 0.4, 0.4)
 		_cracks(at, 62.0, 8, 190.0)
 		h.quake(1.2, at, 700.0)
 		h.sound("giant_slam", 1.0)
+		h.sound("giant_wave", -3.0)
 		sc.feel.hold = maxf(float(sc.feel.hold), 0.06)
 	want_gape = 0.0
 	_stance(dt, Body.STAND - 3.0, 0.0, 50.0, -0.4, 9.0)
-	if t > 0.9:
+	if t > 0.85:
 		_after()
 
-## A ring running out through the ground. Roll through it, or be a long way off.
-func _wave_step(dt: float):
-	if wave.is_empty():
+func _stamp_at() -> Vector2:
+	return p + fwd() * 84.0
+
+## A ring starts out through the ground, from r on to far.
+func _ring(at: Vector2, r: float, far: float):
+	wave = {"p": at, "r": r, "far": far, "id": "ring%d" % _new()}
+
+## One forefoot after the other, wherever you are by then.
+func _tread():
+	_to("tread")
+	windup = warn() * 0.85
+	beats = TREADS[rng.randi() % (3 if changed else 2)].map(func(x): return float(x) + windup)
+	hit_p = sc.player.p
+	h.sound("hill_snort", -1.0)
+
+## Which of the three is coming, and how many s from now.
+func _beat_n() -> int:
+	return beats.filter(func(x): return t >= float(x)).size()
+
+func _st_tread(dt: float):
+	var n := _beat_n()
+	want_gape = 0.2
+	_eye(dt, sc.player.p)
+	for i in range(mini(n, 3)):
+		if brain.once("b%d" % i):
+			_tread_lands(i)
+	if n > 2:
+		held = -1
+		speed = move_toward(speed, 0.0, dt * 500.0)
+		_stance(dt, Body.STAND - 3.0, 0.0, 50.0, -0.4, 7.0)
+		roll = lerpf(roll, 0.0, minf(1.0, dt * 7.0))
+		if t > float(beats[2]) + 0.75:
+			_after()
 		return
-	var was: float = wave.r
-	wave.r = was + WAVE * dt
-	var hurt := bite() * 0.42
-	var fade: float = 1.0 - float(wave.r) / WAVE_R
-	h.bed.live(h.bed.WAVE, wave.p, Vector2.ONE * float(wave.r) / 0.85, 9.0 + 19.0 * fade, 4.0 + 12.0 * fade, 0.0, 0.61)
-	for i in range(int(34.0 * dt * 60.0)):               # its crest breaks
-		var d := Vector2.from_angle(h.bed.rng.randf() * TAU)
-		if i % 11 == 0:
-			h.bed.puff(d.y > 0.0, wave.p + d * float(wave.r), 6.0, 34.0 + 26.0 * fade, d * 110.0, 22.0, 0.8)
-		_clods(wave.p + d * float(wave.r), d, 1, 0.45 + 0.4 * fade, 0.3)
-	for who in [sc.player] + sc.allies:
-		var d: float = who.p.distance_to(wave.p)
-		if d > was - 6.0 and d <= float(wave.r) + 6.0 and d < WAVE_R and not wave.seen.any(func(x): return is_same(x, who)):
-			if is_same(who, sc.player):
-				if sc.dead or float(who.roll) > 0.0 or h.phase == "wake":
-					continue
-				sc.hurt_player(hurt, wave.p, true)
-				h.shove(who, wave.p, 48.0)
-			elif not who.down:
-				sc.hurt_ally(who, hurt * 0.5, wave.p)
-			wave.seen.append(who)
-	var n := int(float(wave.r) / 26.0)
-	for i in range(n):
-		if rng.randf() < 0.24:
-			var q: Vector2 = wave.p + Vector2.from_angle(TAU * i / n + rng.randf() * 0.3) * float(wave.r)
-			if sc.visible_at(q, 20.0):
-				sc.acts.bit("", q, h.ground(q) + 3.0, (q - wave.p).normalized() * 40.0, rng.randf_range(50.0, 120.0) * (1.0 - float(wave.r) / WAVE_R * 0.5), 0.6, rng.randf_range(0.35, 0.8), "vx_gb_hill_turf_%d" % (1 + rng.randi() % 3))
-				if rng.randf() < 0.3:
-					h.dust(q, 2.0, 0.6, 14.0)
-	if float(wave.r) >= WAVE_R:
-		wave = {}
+	var to: float = float(beats[n]) - t                 # s until it lands
+	var s: float = Body.LEGS[n % 2].y
+	held = n % 2
+	var off := _home(held, Vector2.ZERO, yaw) + fwd() * 26.0
+	if to > 0.36:                                      # ... until its mind is made up
+		_face(dt, sc.player.p, 1.7)
+		off = _home(held, Vector2.ZERO, yaw) + fwd() * 26.0
+		hit_p = p + off + (sc.player.p - p - off).limit_length(maxf(to, 0.3) * 260.0)
+	elif brain.once("t%d" % n):
+		_told()
+	var goal := _inside(hit_p - off)                   # its body goes where that foot has to come down
+	var step_ := (goal - p) / maxf(to, dt) * dt
+	step_ = step_.limit_length(330.0 * dt)
+	p += step_
+	speed = step_.dot(fwd()) / maxf(dt, 0.001)
+	_leash()
+	var up := smoothstep(0.62, 0.22, to) * (1.0 - smoothstep(0.09, 0.0, to))
+	var f: Dictionary = feet[held]
+	f.t = 1.0
+	f.p = _home(held, p, yaw) + fwd() * 26.0 * up
+	f.up = 92.0 * up
+	f.turn = yaw
+	_stance(dt, Body.STAND + 5.0 * up, 0.13 * up, 54.0, -0.4, 9.0)
+	roll = lerpf(roll, -0.12 * s * up, minf(1.0, dt * 11.0))
+	nod = lerpf(nod, 0.12 * s * up, minf(1.0, dt * 9.0))
+
+func _tread_lands(i: int):
+	var s: float = Body.LEGS[i % 2].y
+	feet[i % 2].up = 0.0
+	feet[i % 2].p = _home(i % 2, p, yaw)
+	_footfall(i % 2, hit_p, 1.0)
+	_hit("b%d" % i, hit_p, TREAD_R, bite() * 0.38)
+	h.burst_turf(hit_p, 14, 1.0)
+	h.bed.leave(h.bed.HOLE, hit_p, Vector2(98, 82), 13.0, 13.0, 16.0)
+	h.bed.leave(h.bed.WAVE, hit_p, Vector2(80, 70), 9.0, 4.0, 0.6, 0.0, 2.0)
+	h.bed.crown(hit_p, 40.0, 0.8, Vector2.ZERO, 0.4)
+	_cracks(hit_p, 44.0, 5, 95.0)
+	_kick({"z": -75.0, "roll": 0.5 * s, "pitch": -0.5, "sway": 7.0 * s, "head_z": -100.0, "tail_z": 130.0})
+	h.quake(0.8, hit_p, 600.0)
+	h.sound("giant_slam", -4.0)
 
 func _hook():
-	last = "hook"
-	side = signf(angle_difference(yaw, (sc.player.p - p).angle()) + rng.randf_range(-0.05, 0.05))
-	side = 1.0 if side == 0.0 else side
-	_to("hook")
-	t = -warn() * 0.75
-	h.sound("hill_snort", -2.0)
+	if move == "hook_back":
+		side = -side
+	else:
+		side = signf(angle_difference(yaw, (sc.player.p - p).angle()) + rng.randf_range(-0.05, 0.05))
+		side = 1.0 if side == 0.0 else side
+	_begin("hook", warn() * (0.66 if move == "hook_back" else 0.8), "hill_snort", -2.0)
 
 func _hook_at() -> Vector2:
 	return p + fwd().rotated(0.22 * side) * 205.0
 
 func _st_hook(dt: float):
-	speed = move_toward(speed, 0.0, dt * 400.0)
-	if t < 0.0:                                        # drawn back and low, the far way
+	if t < 0.0:                                        # drawn back and low, the far way, and a step nearer
+		_tell()
+		if t < -0.2:
+			_face(dt, sc.player.p, 1.3)
+			_walk(dt, 200.0 if p.distance_to(sc.player.p) > 215.0 else 0.0)
+			_leash()
+		else:
+			_walk(dt, 0.0)
 		head_a = lerpf(head_a, -0.55 * side, minf(1.0, dt * 7.0))
 		nod = lerpf(nod, -0.4 * side, minf(1.0, dt * 7.0))
 		_stance(dt, Body.STAND - 8.0, -0.09, 16.0, -0.35, 6.0, 40.0)
 		return
+	speed = move_toward(speed, 0.0, dt * 500.0)
 	var k := smoothstep(0.0, 0.2, t)
 	head_a = lerpf(-0.55, 0.85, k) * side if t < 0.45 else lerpf(head_a, 0.0, minf(1.0, dt * 4.0))
 	nod = lerpf(-0.4, 0.55, k) * side if t < 0.45 else lerpf(nod, 0.0, minf(1.0, dt * 4.0))
@@ -971,7 +1294,7 @@ func _st_hook(dt: float):
 	head_out = lerpf(40.0, 54.0, k)
 	if t > 0.07 and not struck:
 		struck = true
-		h.blow(_hook_at(), 92.0, bite() * 0.7)
+		_hit("hook", _hook_at(), HOOK_R, bite() * 0.68, 46.0)
 		h.burst_turf(_hook_at(), 10, 0.9)
 		for i in range(4):                                # three horn's breadths of furrow, in an arc
 			var a: float = yaw + side * lerpf(-0.12, 0.62, i / 3.0)
@@ -979,60 +1302,287 @@ func _st_hook(dt: float):
 		_clods(_hook_at(), fwd().rotated(1.1 * side), 120, 1.2, 0.5)
 		_kick({"roll": 0.75 * side, "sway": 5.0 * side, "tail": -3.4 * side, "z": 28.0})
 		h.quake(0.5, _hook_at())
-		h.sound("giant_spit", -2.0)
-	if t > 0.85:
+		h.sound("giant_lash", 0.0)
+	if t > (0.42 if brain.si < brain.seq.size() and str(brain.seq[brain.si]) == "hook_back" else 0.8):
 		_after()
 
-func _sweep():
-	last = "sweep"
+# --------------------------------------------------------- its tail, all round
+
+func _whip():
 	side = 1.0 if rng.randf() < 0.5 else -1.0
-	_to("sweep")
-	t = -(warn() * 0.8 + 0.1)
-	h.sound("hill_snort", -3.0)
+	_begin("whip", warn() + 0.05, "hill_snort", 0.0)
+	way_a = yaw - 0.4 * side
+	spun = 0.0
 
-func _sweep_at() -> Vector2:
-	return p - fwd() * 225.0
+func _spun() -> float:
+	return smoothstep(0.0, WHIP_T, t)
 
-func _st_sweep(dt: float):
-	speed = move_toward(speed, 0.0, dt * 400.0)
-	_eye(dt, sc.player.p, 0.9)
-	if t < 0.0:
+## Where its tail points once it has turned k of the way.
+func _tail_a(k: float) -> float:
+	return way_a + PI - 0.42 * side + side * TAU * k
+
+func _st_whip(dt: float):
+	speed = move_toward(speed, 0.0, dt * 500.0)
+	_go(dt)
+	want_gape = 0.15
+	if t < 0.0:                                        # it winds itself up, tail drawn round
+		var k := _drawn()
+		_tell()
+		yaw = rotate_toward(yaw, way_a, dt * 1.2)
 		tail_k = lerpf(tail_k, -0.95 * side, minf(1.0, dt * 6.0))
-		tail_up = lerpf(tail_up, 62.0, minf(1.0, dt * 5.0))
+		tail_up = lerpf(tail_up, 34.0 + 10.0 * sin(sc.t * 19.0) * k, minf(1.0, dt * 6.0))
+		_stance(dt, Body.STAND - 13.0 * k, -0.05, 44.0, -0.4, 5.0)
+		roll = lerpf(roll, 0.07 * side * k, minf(1.0, dt * 6.0))
+		_eye(dt, sc.player.p, 0.9)
 		return
-	tail_k = lerpf(-0.95, 1.0, smoothstep(0.0, 0.24, t)) * side
-	tail_up = lerpf(62.0, 14.0, smoothstep(0.0, 0.12, t))
-	if t > 0.09 and not struck:
+	var was := spun
+	var now := _spun()
+	spun = now
+	if not struck:
 		struck = true
-		h.blow(_sweep_at(), 128.0, bite() * 0.6)
-		h.burst_turf(_sweep_at(), 14, 1.0)
-		for i in range(6):
-			var a: float = yaw + PI + lerpf(-0.62, 0.62, i / 5.0)
-			h.bed.leave(h.bed.TROUGH, p + Vector2.from_angle(a) * 232.0, Vector2(36, 26), 6.0, 8.0, 16.0, a + PI * 0.5)
-			_clods(p + Vector2.from_angle(a) * 236.0, Vector2.from_angle(a - side * 0.9), 26, 1.1, 0.5)
-		_kick({"roll": -0.8 * side, "sway": -6.0 * side, "head": -1.6 * side, "tail": 4.5 * side})
-		h.quake(0.6, _sweep_at())
-		h.sound("giant_stone", 0.0)
-	if t > 0.9:
-		tail_k = 0.3
+		h.sound("giant_lash", 3.0)
+		h.sound("hill_roar", -5.0)
+		_kick({"sway": -8.0 * side, "z": 40.0})
+	yaw = way_a + side * TAU * now
+	tail_k = lerpf(tail_k, -0.32 * side * (1.0 - smoothstep(0.8, 1.0, now)), minf(1.0, dt * 12.0))
+	tail_up = lerpf(tail_up, 20.0, minf(1.0, dt * 9.0))
+	var on := smoothstep(0.0, 0.12, now) * (1.0 - smoothstep(0.9, 1.0, now))
+	_stance(dt, Body.STAND - 9.0 * on, 0.0, 46.0, -0.35, 7.0)
+	head_a = lerpf(head_a, 0.5 * side * on, minf(1.0, dt * 8.0))
+	roll = lerpf(roll, -0.10 * side * on, minf(1.0, dt * 8.0))
+	for i in range(4):                                 # it hops round on its feet
+		var f: Dictionary = feet[i]
+		f.t = 1.0
+		f.p = _home(i, p, yaw)
+		f.turn = yaw
+		f.up = 26.0 * on * absf(sin(t * 15.0 + (0.0 if i in [0, 3] else PI * 0.5)))
+	if now > was:
+		var a0 := _tail_a(was)
+		var arc: float = (now - was) * TAU
+		var at := p
+		var s := side
+		brain.land("whip", func(x):
+			var d: Vector2 = x - at
+			return d.length() < WHIP_R and d.length() > 95.0 and fposmod((d.angle() - a0) * s + 0.10, TAU) < arc + 0.20, bite() * 0.72, p, 80.0)
+		for i in range(4):
+			var a := _tail_a(lerpf(was, now, i / 4.0))
+			var q := p + Vector2.from_angle(a) * rng.randf_range(200.0, WHIP_R - 15.0)
+			_clods(q, Vector2.from_angle(a + side * 1.0), 10, 1.0, 0.5)
+		if brain.once("rut%d" % int(now * 18.0)):
+			var a := _tail_a(now)
+			h.bed.leave(h.bed.TROUGH, p + Vector2.from_angle(a) * 285.0, Vector2(62, 26), 6.0, 7.0, 13.0, a + PI * 0.5)
+			h.trample(p + Vector2.from_angle(a) * 285.0, 46.0)
+			h.dust(p + Vector2.from_angle(a) * 300.0, 3.0, 1.0, 18.0)
+			h.quake(0.35, p, 500.0)
+	if t > WHIP_T + 0.45:
+		yaw = wrapf(yaw, -PI, PI)
 		_after()
+
+# -------------------------------------------------------------- the ground opens
+
+const FANS := [[-0.36, 0.0, 0.36], [-0.72, -0.36, 0.0, 0.36, 0.72]]
+
+## Horns in, and up: cracks run out at you from there.
+func _st_rake(dt: float):
+	speed = move_toward(speed, 0.0, dt * 400.0)
+	if t < 0.0:
+		var k := _drawn()
+		_tell()
+		if t < -0.32:
+			_face(dt, sc.player.p, 1.5)
+		_walk(dt, 40.0 * (1.0 - k))
+		head_a = lerpf(head_a, 0.0, minf(1.0, dt * 6.0))
+		nod = lerpf(nod, 0.10 * sin(t * 24.0) * k, minf(1.0, dt * 9.0))
+		_stance(dt, Body.STAND - 14.0 * k, -0.13 * k, lerpf(50.0, 3.0, smoothstep(0.0, 0.5, k)), -0.62, 7.0, 52.0)
+		tail_up = lerpf(tail_up, 70.0, minf(1.0, dt * 4.0))
+		if k > 0.45 and rng.randf() < 0.6:
+			_clods(_rake_at(), fwd().rotated(rng.randf_range(-1.2, 1.2)), 6, 0.6, 0.5)
+		return
+	if not struck:
+		struck = true
+		for q in _furrows():
+			rows.append({"a": q[0], "d": q[1], "l": q[2], "s": 0.0, "id": "row%d" % _new()})
+		_hit("rake", _rake_at(), 64.0, bite() * 0.6)
+		h.burst_turf(_rake_at(), 24, 1.2)
+		h.bed.leave(h.bed.HOLE, _rake_at(), Vector2(105, 84), 13.0, 15.0, 18.0)
+		h.bed.crown(_rake_at(), 50.0, 1.3, fwd() * 1.4, 0.5)
+		_kick({"pitch": 1.1, "z": -30.0, "head_z": 150.0, "sway": 8.0, "tail_z": -120.0})
+		h.quake(0.9, _rake_at(), 700.0)
+		h.sound("giant_crack", 0.0)
+		h.sound("giant_burst", -4.0)
+	var up := 1.0 - smoothstep(0.25, 0.7, t)
+	_stance(dt, Body.STAND, 0.08 * up, lerpf(50.0, 78.0, up), 0.1 * up - 0.3, 11.0)
+	want_gape = 0.5 * up
+	if t > 0.8:
+		_after()
+
+func _rake_at() -> Vector2:
+	return p + fwd() * 205.0
+
+## [from, way, how far]: standing rock stops a crack.
+func _furrows() -> Array:
+	var out: Array = []
+	for a in FANS[1 if changed else 0]:
+		var d := fwd().rotated(a)
+		var from := _rake_at() + d * 20.0
+		var l := 0.0
+		while l < FURROW:
+			var q := from + d * l
+			if not h.crag(q, 4.0).is_empty() or drops.any(func(x): return (x.box as Rect2).grow(4.0).has_point(q)):
+				break
+			l += 12.0
+		out.append([from, d, l])
+	return out
+
+func _rows_step(dt: float):
+	for x in rows:
+		var was: float = x.s
+		x.s = minf(float(x.l), was + FURROW_V * dt)
+		var a: Vector2 = x.a + x.d * maxf(0.0, was - 30.0)
+		var b: Vector2 = x.a + x.d * float(x.s)
+		brain.land(x.id, func(q): return Geometry2D.get_closest_point_to_segment(q, a, b).distance_to(q) < FURROW_R + 5.0, bite() * 0.55, b - x.d * 20.0, 36.0)
+		if int(was / 40.0) != int(float(x.s) / 40.0):
+			var q: Vector2 = b + x.d.orthogonal() * rng.randf_range(-7.0, 7.0)
+			h.bed.leave(h.bed.TROUGH, q, Vector2(36, 23), 9.0, 15.0, 13.0, x.d.angle() + rng.randf_range(-0.2, 0.2))
+			h.bed.crown(q, 15.0, 0.42, x.d, 0.5)
+			h.burst_turf(q, 4, 0.7)
+			h.trample(q, 34.0)
+			sc.acts.bit("", q, h.ground(q) + 5.0, x.d * 60.0, rng.randf_range(130.0, 240.0), 1.1, rng.randf_range(0.8, 1.4), "vx_gb_hill_chip_%d" % (rng.randi() % 3))
+			h.quake(0.25, q, 300.0)
+	rows = rows.filter(func(x): return float(x.s) < float(x.l))
+
+# ------------------------------------------------------------- it comes down
+
+## Off the ground, all of it, and down where you are.
+func _st_drop(dt: float):
+	speed = 0.0
+	want_gape = 0.1
+	if t < 0.0:
+		var k := _drawn()
+		if t < -0.2:
+			_face(dt, sc.player.p, 1.6)
+		_eye(dt, sc.player.p)
+		_stance(dt, lerpf(Body.STAND, 17.0, smoothstep(0.0, 0.8, k)), 0.05 * k, 40.0, -0.3, 8.0)
+		sway = 0.3 * k * sin(t * 30.0)
+		roll = 0.025 * k * sin(t * 34.0)
+		hit_p = _drop_at(sc.player.p)
+		from_p = p
+		if rng.randf() < 0.4 * k:
+			_shed(1)
+		return
+	if t < AIR:
+		var u := t / AIR
+		if brain.once("up"):
+			h.sound("hill_roar", 0.0)
+			h.sound("giant_burst", -2.0)
+			h.quake(0.9, p, 700.0)
+			_kick({"sway": 10.0, "tail_z": -260.0, "pitch": 0.5})
+			for i in range(4):
+				_clods(feet[i].p, (feet[i].p - p).normalized(), 40, 1.0, 0.8)
+				h.bed.leave(h.bed.HOLE, feet[i].p, Vector2(60, 52), 8.0, 9.0, 16.0)
+			_shed(10)
+		if u < 0.5:
+			hit_p = _drop_at(hit_p.move_toward(sc.player.p, 240.0 * dt))
+		if t > AIR - TELL and brain.once("tell"):
+			_told()
+		p = from_p.lerp(hit_p, smoothstep(0.0, 0.92, u))
+		var z := 4.0 * u * (1.0 - u)
+		lift = lerpf(17.0, 6.0, u) + 165.0 * pow(z, 0.8)
+		pitch = lerpf(0.26, -0.12, smoothstep(0.1, 0.85, u))
+		roll = 0.05 * sin(t * 6.0)
+		head_z = lerpf(head_z, lerpf(70.0, 30.0, u), minf(1.0, dt * 6.0))
+		want_gape = 0.8
+		tail_up = lerpf(tail_up, 26.0 + 200.0 * z, minf(1.0, dt * 8.0))
+		for i in range(4):
+			var f: Dictionary = feet[i]
+			f.t = 1.0
+			f.p = _home(i, p, yaw) + (_home(i, p, yaw) - p) * 0.10 * z
+			f.turn = yaw
+			f.up = maxf(0.0, (lift - 24.0) * V + 8.0 * sin(t * 12.0 + i * 1.7))
+		return
+	if not struck:
+		struck = true
+		p = hit_p
+		for x in drops.filter(func(q): return (q.p as Vector2).distance_to(hit_p) < DROP_R):
+			_smash(x)
+		h.fell(p, 130.0, fwd())
+		_hit("drop", p, DROP_R, bite() * 0.95, 60.0)
+		_ring(p, DROP_R - 6.0, 360.0)
+		for i in range(16):
+			var d := Vector2.from_angle(TAU * i / 16.0)
+			var q := p + d * Vector2(150, 125)
+			h.burst_turf(q, 4, 1.2)
+			_clods(q, d, 40, 1.3, 0.4)
+		h.bed.leave(h.bed.HOLE, p, Vector2(250, 205), 17.0, 14.0, 26.0, yaw)
+		h.bed.crown(p, 130.0, 1.7, Vector2.ZERO, 0.6)
+		_cracks(p, 140.0, 11, 210.0)
+		_kick({"z": -110.0, "sway": 13.0, "head_z": -200.0, "tail_z": -260.0, "pitch": -0.3})
+		_shed(16)
+		h.trample(p, 200.0)
+		h.quake(1.7, p, 1200.0)
+		h.sound("giant_slam", 4.0)
+		h.sound("giant_wave", 0.0)
+		sc.feel.hold = maxf(float(sc.feel.hold), 0.10)
+	want_gape = 0.2
+	var u := t - AIR
+	for f in feet:
+		f.up = 0.0
+	if u < 0.6:
+		_stance(dt, 5.0, 0.0, 22.0, -0.3, 12.0)
+	else:
+		_stance(dt, Body.STAND, 0.0, 54.0, -0.35, 5.0)
+	if u > 1.15:
+		_after()
+
+## Not onto standing rock.
+func _drop_at(q: Vector2) -> Vector2:
+	if h.phase == "last":
+		q = h.lair + (q - Vector2(h.lair)).limit_length(150.0)
+	for s in h.slabs:
+		if int(s.state) < 2 and q.distance_to(s.p) < 160.0:
+			q = s.p + ((q - Vector2(s.p)).normalized() if q.distance_to(s.p) > 1.0 else Vector2(0, 1)) * 160.0
+	return _inside(q)
 
 func _after():
-	if h.phase == "last":
-		_to("last")
+	if h.phase == "wake" or not h.fighting():
+		_rest()
 	else:
-		_rest(0.75)
+		_next()
+
+## A ring running out through the ground. Roll through it, or be a long way off.
+func _wave_step(dt: float):
+	if wave.is_empty():
+		return
+	var was: float = wave.r
+	var far: float = wave.far
+	var now := was + WAVE * dt
+	wave.r = now
+	var fade: float = 1.0 - now / far
+	h.bed.live(h.bed.WAVE, wave.p, Vector2.ONE * now / 0.85, 9.0 + 19.0 * fade, 4.0 + 12.0 * fade, 0.0, 0.61)
+	for i in range(int(34.0 * dt * 60.0)):               # its crest breaks
+		var d := Vector2.from_angle(h.bed.rng.randf() * TAU)
+		if i % 11 == 0:
+			h.bed.puff(d.y > 0.0, wave.p + d * now, 6.0, 34.0 + 26.0 * fade, d * 110.0, 22.0, 0.8)
+		_clods(wave.p + d * now, d, 1, 0.45 + 0.4 * fade, 0.3)
+	var c: Vector2 = wave.p
+	if h.phase != "wake":
+		brain.land(wave.id, func(x): return x.distance_to(c) > was - 8.0 and x.distance_to(c) < minf(now + 8.0, far), bite() * 0.42, c, 48.0)
+	var n := int(now / 26.0)
+	for i in range(n):
+		if rng.randf() < 0.24:
+			var q: Vector2 = c + Vector2.from_angle(TAU * i / n + rng.randf() * 0.3) * now
+			if sc.visible_at(q, 20.0):
+				sc.acts.bit("", q, h.ground(q) + 3.0, (q - c).normalized() * 40.0, rng.randf_range(50.0, 120.0) * (1.0 - now / far * 0.5), 0.6, rng.randf_range(0.35, 0.8), "vx_gb_hill_turf_%d" % (1 + rng.randi() % 3))
+				if rng.randf() < 0.3:
+					h.dust(q, 2.0, 0.6, 14.0)
+	if now >= far:
+		wave = {}
 
 # ------------------------------------------------------------------- stones
 
-func _shake():
-	last = "shake"
-	_to("shake")
-	t = -warn()
-	h.sound("hill_rise", -4.0)
-
 func _st_shake(dt: float):
 	speed = move_toward(speed, 0.0, dt * 400.0)
+	_tell()
 	var k := smoothstep(-warn(), -0.1, t) * (1.0 - smoothstep(0.25, 0.8, t))
 	roll = 0.17 * k * sin(t * 21.0)
 	nod = -0.3 * k * sin(t * 21.0)
@@ -1045,9 +1595,55 @@ func _st_shake(dt: float):
 		struck = true
 		_throw(2 if h.tier() < 5 else 3)
 		_kick({"z": 60.0, "roll": 0.7 * side, "sway": 8.0})
-	if t > 0.95:
+	if t > 1.2:                                        # they are down by now
 		roll = 0.0
 		_after()
+
+## Its back opens and spits: a blob at you, then all round you.
+func _st_sap(dt: float):
+	speed = move_toward(speed, 0.0, dt * 400.0)
+	var k := _drawn()
+	_tell()
+	want_split = 1.0 if t < 1.7 else 0.12
+	_eye(dt, sc.player.p, 0.5)
+	if t < 0.0:
+		_stance(dt, Body.STAND - 14.0 * k, 0.0, 34.0, -0.5, 5.0)
+		sway = 0.25 * k * sin(t * 23.0)
+		return
+	var n: int = 7 if h.tier() < 5 else 9
+	for i in range(n):
+		if t > i * 0.17 and brain.once("s%d" % i):
+			var you: Vector2 = sc.player.p
+			var q := you if i % 3 == 0 else you + Vector2.from_angle(i * 2.4 + float(count)) * rng.randf_range(75.0, 140.0)
+			var x := rng.randf_range(-44.0, 44.0)
+			fly.append({"id": _new(), "sap": true, "a": Body.point(o, Vector3(x, 0, 84)), "p": h.inside(q, 30.0), "t": 0.0, "v": 0, "k": 1.0, "r": rng.randf() * TAU, "done": false})
+			_kick({"z": -34.0, "roll": 0.25 * (1.0 if i % 2 else -1.0), "sway": 3.0})
+			h.sound("giant_spit", -3.0)
+			var a: Vector3 = fly[-1].a
+			for _j in range(3):
+				sc.acts.bit("", Vector2(a.x, a.y), a.z, Vector2.from_angle(rng.randf() * TAU) * 50.0, rng.randf_range(120.0, 230.0), 0.8, rng.randf_range(0.5, 1.0), "vx_gb_hill_sap")
+	_stance(dt, Body.STAND - 5.0, 0.03, 40.0, -0.45, 7.0)
+	if t > 2.3:
+		_after()
+
+func _sap_lands(x: Dictionary):
+	_hit("sap%d" % int(x.id), x.p, SAP_R, bite() * 0.4, 14.0)
+	pools.append({"p": x.p, "t": 0.0, "r": x.r, "id": x.id})
+	h.quake(0.25, x.p, 260.0)
+	h.sound("giant_gulp", -7.0)
+	h.trample(x.p, 44.0)
+	h.bed.leave(h.bed.HOLE, x.p, Vector2(56, 48), 6.0, 5.0, 10.0)
+	for i in range(8):
+		sc.acts.bit("", x.p, h.ground(x.p) + 4.0, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(40.0, 120.0), rng.randf_range(60.0, 170.0), 0.8, rng.randf_range(0.6, 1.3), "vx_gb_hill_sap")
+
+## It burns whoever stands in it.
+func _pools_step(dt: float):
+	for x in pools:
+		x.t = float(x.t) + dt
+		if float(x.t) < POOL_T - 0.6 and h.fighting() and not sc.dead and not h.hold() and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(x.p) < POOL_R and sc.t - float(told.get("burn", -9.0)) > 0.45:
+			told["burn"] = sc.t
+			sc.hurt_player(bite() * 0.09, x.p, true)
+	pools = pools.filter(func(x): return float(x.t) < POOL_T)
 
 func _throw(n: int):
 	h.sound("giant_burst", -4.0)
@@ -1064,18 +1660,21 @@ func _throw(n: int):
 			if h.crag(at, 34.0).is_empty() and not drops.any(func(x): return (x.p as Vector2).distance_to(at) < 60.0):
 				break
 			at = h.inside(at + Vector2.from_angle(rng.randf() * TAU) * 70.0, 40.0)
-		fly.append({"a": Body.on_shell(o, s[0], s[1], s[2]), "p": at, "t": -0.08 * fly.size(), "v": i % 2, "k": float(s[3]), "r": rng.randf() * TAU, "done": false})
+		fly.append({"id": _new(), "a": Body.on_shell(o, s[0], s[1], s[2]), "p": at, "t": -0.08 * fly.size(), "v": i % 2, "k": float(s[3]), "r": rng.randf() * TAU, "done": false})
 
 func _stones_step(dt: float):
 	for x in fly:
 		x.t = float(x.t) + dt
 		if float(x.t) >= FLY and not x.done:
 			x.done = true
-			_stone_lands(x)
+			if x.has("sap"):
+				_sap_lands(x)
+			else:
+				_stone_lands(x)
 	fly = fly.filter(func(x): return not x.done)
 
 func _stone_lands(x: Dictionary):
-	h.blow(x.p, 46.0, bite() * 0.45)
+	_hit("stone%d" % int(x.get("id", 0)), x.p, 46.0, bite() * 0.45)
 	h.burst_turf(x.p, 12, 1.0)
 	h.bed.leave(h.bed.HOLE, x.p, Vector2(66, 56), 9.0, 7.0, 18.0)
 	h.bed.crown(x.p, 22.0, 0.55, Vector2.ZERO, 0.6)
@@ -1117,13 +1716,17 @@ func sheltered(q: Vector2) -> bool:
 
 func _burst():
 	changed = true
-	bag = ["shake", "charge", "charge"]
+	brain.stop()
+	brain.recent = []
+	brain.mags()
+	wary = 0
+	move = ""
 	_to("burst")
 	want_split = 1.0
 	_kick({"z": 90.0, "pitch": 0.7, "sway": 12.0, "tail_z": 260.0, "head_z": 120.0})
 	h.sound("hill_roar", 2.0)
 	h.sound("giant_crack", 1.0)
-	sc.g.notify("%s's shell has split along the spine. It'll charge twice now, then stop for breath" % h.terms.name, Color("#ff8a4a"))
+	sc.g.notify("%s's shell has split along the spine. It has new tricks now, and its back lies open when it is winded" % h.terms.name, Color("#ff8a4a"))
 
 func _st_burst(dt: float):
 	speed = 0.0
@@ -1139,13 +1742,16 @@ func _st_burst(dt: float):
 			sc.acts.bit("", p + fwd() * rng.randf_range(-90, 90), h.ground(p) + 150.0, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60.0, 170.0), rng.randf_range(120.0, 240.0), 1.4, rng.randf_range(0.7, 1.4), "vx_gb_hill_chip_%d" % (rng.randi() % 3))
 	if t > 2.2:
 		roll = 0.0
-		again = false                                  # two whole charges to come
-		_to("wheel")
+		_next()
 
 func _run():
 	h.fled("run")
 	h.refilled = false
 	wave = {}
+	brain.stop()
+	brain.recent = []
+	brain.mags()
+	move = ""
 	var c: Vector2 = h.field.get_center()
 	var x: float = h.field.size.x * (0.33 if sc.player.p.x < c.x else -0.33)
 	way_pts = [_inside(c + Vector2(x, h.field.size.y * 0.1)), h.lair]
@@ -1175,7 +1781,6 @@ func _st_run(dt: float):
 		speed = move_toward(speed, 0.0, dt * 500.0)
 		if far < 460.0:
 			h.to("last")
-			turn = 0
 			_to("last")
 			t = -1.2
 			h.sound("hill_call", 0.0)
@@ -1191,26 +1796,10 @@ func _st_last(dt: float):
 	var off := _face(dt, you, 1.5)
 	_eye(dt, you)
 	_stance(dt, Body.STAND - 3.0, 0.0, 50.0, -0.4)
-	if t < 0.5 or off > 0.35 and t < 2.0:
+	_leash()
+	if t < 0.5 or off > 0.35 and t < 2.0 or sc.dead:
 		return
-	turn += 1
-	var d := p.distance_to(you)
-	match turn % 4:
-		1, 3:
-			_to("roar")
-			h.sound("giant_inhale", 0.0)
-		2:
-			if d < 285.0 and not broken("horns"):
-				_hook()
-			elif not broken("knees") and d < 400.0:
-				_stamp()
-			elif left() > 0 and not broken("shell"):
-				_shake()
-		0:
-			if left() > 0 and not broken("shell"):
-				_shake()
-			elif not broken("knees") and d < 400.0:
-				_stamp()
+	_next()
 
 const CONE := 0.42
 const GALE := 470.0
@@ -1224,17 +1813,17 @@ func _st_roar(dt: float):
 		nod = 0.25 * sin(sc.t * 8.0)
 		want_gape = 0.6 + 0.2 * sin(sc.t * 9.0)
 		if reel <= 0.0:
-			_to("last")
+			_rest()
 		return
-	if t < w:                                          # the breath
-		var k := t / w
+	if t < 0.0:                                        # the breath
+		var k := 1.0 + t / w
 		_face(dt, you, 1.5)
 		_eye(dt, you)
 		_stance(dt, Body.STAND + 2.0, 0.10 * k, 70.0, 0.05, 5.0, 40.0)
 		want_gape = 0.2 + 0.5 * k
 		return
 	var life: float = 3.4 * h.by_tier(OPEN)
-	var u := t - w
+	var u := t
 	if not struck:
 		struck = true
 		h.sound("hill_roar", 4.0)
@@ -1270,7 +1859,7 @@ func _st_roar(dt: float):
 	_clods(m + dir.rotated(rng.randf_range(-CONE, CONE)) * rng.randf_range(40.0, 300.0), dir, 7, 1.5, 0.12)
 	if u > life:
 		want_gape = 0.1
-		_to("last")
+		_after()
 
 func _mouth_p() -> Vector2:
 	var q := Body.skull_at(o, Vector3(48, 0, -4))
@@ -1356,7 +1945,7 @@ func shot(b: Dictionary, q: Vector2):
 		return
 	var dir: Vector2 = (b.v as Vector2).normalized()
 	var hit: Vector2 = Geometry2D.get_closest_point_to_segment(at[0], b.p, q)
-	var k := _strike(str(at[1]), float(b.dmg))
+	var k := _strike(str(at[1]), float(b.dmg) * (brain.bonus() if bool(b.get("player", true)) else 1.0))
 	if k > 0.45:
 		sc.acts.splash(hit - dir * 10.0, dir.angle(), sc.GUN_H)
 		sc.acts.chips(hit - dir * 12.0, -dir, 2, sc.GUN_H, "vx_gb_hill_sap" if at[1] in ["spine", "mouth"] else "vx_act_ember", 0.4)
@@ -1389,11 +1978,11 @@ func soft(key: String) -> float:
 			k = 0.65 if broken("knees") else 0.55
 		"shell":
 			k = 0.55 if broken("shell") else 0.08
-	if st == "stun" or reel > 0.0:
+	if st in HEADS or reel > 0.0:
 		k = maxf(k, {"brow": 1.0, "hide": 0.85, "horns": 0.7, "knees": 0.8}.get(key, k))
 	elif h.phase == "last" and key != "mouth":
 		k *= 0.65
-	return minf(k, 0.05) if h.phase == "wake" and st != "stun" else k
+	return minf(k, 0.05) if h.phase == "wake" and not st in HEADS else k
 
 func _strike(key: String, dmg: float) -> float:
 	var k := soft(key)
@@ -1409,6 +1998,13 @@ func _strike(key: String, dmg: float) -> float:
 
 func _wound(dmg: float):
 	flash = maxf(flash, 0.35)
+	if h.phase == "fight":                             # one part of the fight never runs into the next
+		var low := top * (FLEE if changed else TURN)
+		if hp - dmg <= low and hp > low - 1.0:
+			dmg = maxf(0.0, hp - low)
+			wane = minf(wane, 0.5)
+			if st == "stun":
+				t = maxf(t, -0.9)
 	if h.phase in ["fight", "wake"] and hp - dmg <= top * 0.02:
 		dmg = maxf(0.0, hp - top * 0.02)               # it dies at the cliff, not before
 	if h.phase == "run":
@@ -1429,11 +2025,13 @@ func _break(key: String):
 			var at: Vector3 = x[2]
 			for i in range(5):
 				sc.acts.bit("", Vector2(at.x, at.y), at.z, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0), rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.8, 1.7), "vx_gb_hill_chip_%d" % (rng.randi() % 3))
-	var say := {"brow": "Its brow is broken: it can't charge twice in a row now", "knees": "Its knee is broken: slower charges, and no more stamping", "horns": "Its horns are broken: it can't hook you any more", "shell": "Its shell is broken: it can't throw any more stones"}
+	var say := {"brow": "Its brow is broken: it can't charge twice in a row now", "knees": "Its knee is broken: slower charges, and no more stamping or jumping", "horns": "Its horns are broken: it can't hook you or split the ground any more", "shell": "Its shell is broken: no more stones or sap off its back"}
 	sc.g.notify(str(say[key]), Color("#ffcf4a"))
 	sc.g.giants.on_break(h.terms, key)
-	if key == "knees" and st in ["prowl", "charge", "stamp", "last"] or key == "horns" and st == "hook":
+	if key == "knees" and (st in ["prowl", "close", "paw", "charge", "stamp", "tread", "last"] or st == "drop" and t < 0.0) or key == "horns" and st in ["hook", "rake"]:
 		speed = 0.0                                     # it goes down on it
+		brain.stop()
+		move = ""
 		_to("stun")
 		side = 1.0 if rng.randf() < 0.5 else -1.0
 		t = -2.4 * h.by_tier(OPEN)
@@ -1445,7 +2043,7 @@ func swing(r: float, arc: float, dmg: float) -> bool:
 		var c: Vector3 = x[2]
 		var d := Vector2(c.x, c.y) - (sc.player.p as Vector2)
 		if d.length() < r + float(x[3]) and c.z - h.ground(Vector2(c.x, c.y)) < 95.0 and absf(angle_difference(sc.aim.angle(), d.angle())) < arc + 0.4:
-			_strike(str(x[1]), dmg)
+			_strike(str(x[1]), dmg * brain.bonus())
 			return true
 	return false
 
@@ -1482,6 +2080,7 @@ func _gulp(dt: float):
 				sc.acts.bit("", Vector2(m.x, m.y), m.z, Vector2(look.x, look.y).rotated(rng.randf_range(-0.7, 0.7)) * rng.randf_range(60.0, 220.0), rng.randf_range(-20.0, 120.0), 1.1, rng.randf_range(0.5, 1.1), "vx_act_ember" if i % 3 else "vx_gb_hill_sap")
 			flash = 1.0
 			if st != "dying":
+				brain.stop()
 				_to("roar")
 				struck = true
 				reel = 3.2 * h.by_tier(OPEN)
@@ -1519,6 +2118,8 @@ func _die():
 	hp = 0.0
 	fly = []
 	wave = {}
+	rows = []
+	brain.stop()
 	reel = 0.0
 	_to("dying")
 	h.sound("hill_death", 3.0)
@@ -1610,21 +2211,42 @@ func loot() -> Array:
 
 func marks() -> Array:
 	var out: Array = []
+	var k := clampf(1.0 + t / maxf(windup, 0.1), 0.0, 1.0)
 	match st:
 		"paw":
-			var a := p + fwd() * 60.0
-			out.append({"p": a, "to": aim_to + fwd() * NOSE * 0.6, "r": LANE, "k": 1.0 + t / (warn() + 0.1)})
+			out.append({"p": p + fwd() * 60.0, "to": aim_to + fwd() * NOSE * 0.6, "r": LANE, "k": k})
+		"charge":
+			out.append({"p": p + fwd() * 60.0, "to": aim_to + fwd() * NOSE * 0.6, "r": LANE, "k": 1.0})
 		"stamp":
 			if t < 0.0:
-				out.append({"p": p + fwd() * 84.0, "r": 118.0, "k": 1.0 + t / (warn() + 0.15)})
+				out.append({"p": _stamp_at(), "r": STAMP_R, "k": k, "id": move})
+				out.append({"p": _stamp_at(), "r": WAVE_R, "k": k, "wait": true})
+		"tread":
+			var n := _beat_n()
+			if n < 3:
+				out.append({"p": hit_p, "r": TREAD_R, "id": "tread%d" % n, "k": clampf(1.0 - (float(beats[n]) - t) / 0.75, 0.0, 1.0)})
 		"hook":
 			if t < 0.07:
-				out.append({"p": _hook_at(), "r": 92.0, "k": 1.0 + t / (warn() * 0.75)})
-		"sweep":
-			if t < 0.09:
-				out.append({"p": _sweep_at(), "r": 128.0, "k": 1.0 + t / (warn() * 0.8 + 0.1)})
+				out.append({"p": _hook_at(), "r": HOOK_R, "k": k, "id": move})
+		"whip":
+			var q := _spun()
+			if q < 0.96:
+				out.append({"p": p, "r": WHIP_R, "a0": _tail_a(q), "a1": _tail_a(0.965), "k": k, "way": side})
+		"rake":
+			if t < 0.0:
+				for q in _furrows():
+					if float(q[2]) > 20.0:
+						out.append({"p": q[0], "to": q[0] + q[1] * float(q[2]), "r": FURROW_R, "k": k, "front": 0.0})
+		"drop":
+			if t < AIR:
+				out.append({"p": hit_p, "r": DROP_R, "id": move, "k": clampf((t + windup) / (windup + AIR), 0.0, 1.0)})
+				out.append({"p": hit_p, "r": 360.0, "k": clampf((t + windup) / (windup + AIR), 0.0, 1.0), "wait": true})
+	for x in rows:
+		out.append({"p": x.a + x.d * maxf(0.0, float(x.s) - 20.0), "to": x.a + x.d * float(x.l), "r": FURROW_R, "k": 1.0, "front": 1.0})
+	if not wave.is_empty():
+		out.append({"p": wave.p, "r": float(wave.r), "k": 1.0, "ring": true})
 	for x in fly:
-		out.append({"p": x.p, "r": 46.0, "k": clampf(float(x.t) / FLY, 0.0, 1.0)})
+		out.append({"p": x.p, "r": SAP_R if x.has("sap") else 46.0, "k": clampf(float(x.t) / FLY, 0.0, 1.0)})
 	return out
 
 ## The ring in the ground, and the reach of its roar.
@@ -1632,13 +2254,13 @@ func fx(ci: CanvasItem, vt: float):
 	var hot := Color(1.0, 0.42, 0.16)
 	if not wave.is_empty():
 		var c: Vector2 = wave.p - Vector2(0, h.ground(wave.p) * vt)
-		var f := 1.0 - float(wave.r) / WAVE_R
+		var f := 1.0 - float(wave.r) / float(wave.far)
 		ci.draw_arc(c, float(wave.r), 0.0, TAU, 72, Color(hot, 0.35 + 0.5 * f), 5.0)
 		ci.draw_arc(c, float(wave.r) - 9.0, 0.0, TAU, 72, Color(hot, 0.22 * f), 12.0)
 	if st == "roar" and reel <= 0.0:
 		var m := _mouth_p() - Vector2(0, h.ground(p) * vt)
 		var a := Vector2(look.x, look.y).angle()
-		var on := clampf((t - warn()) * 4.0, 0.0, 1.0)
+		var on := clampf(t * 4.0, 0.0, 1.0)
 		var from := mouth if mouth != Vector2.INF else m    # its head is high up: draw it from the mouth you see
 		var pts := PackedVector2Array([from])
 		for i in range(17):
@@ -1674,9 +2296,23 @@ func draw(v):
 	for x in drops:
 		if sc.visible_at(x.p, 60.0):
 			v.put("vx_gb_hill_boulder_%d" % int(x.v), x.p, float(x.r), 1.05 * float(x.k), Color(0, 0, 0, 1), h.ground(x.p) - 4.0, x.p.y + 4.0)
+	for x in pools:
+		if sc.visible_at(x.p, 60.0):
+			var gz: float = h.ground(x.p)
+			var k := smoothstep(0.0, 0.2, float(x.t)) * (1.0 - smoothstep(POOL_T - 0.9, POOL_T, float(x.t)))
+			v.put("vx_gb_hill_pool_%d" % (int(x.id) % 2), x.p, float(x.r), (0.55 + 0.55 * k) * smoothstep(0.0, 0.1, k), Color(0, 0, 0.1 + 0.06 * sin(sc.t * 5.0 + float(x.r)), 1), gz - 1.0 - 2.5 * (1.0 - k), x.p.y - 46.0)
+			v.add_light(x.p, gz + 10.0, 105.0, Color(0.85, 1.0, 0.3), (0.75 + 0.15 * sin(sc.t * 7.0 + float(x.r))) * k)
 	for x in fly:
 		var u := clampf(float(x.t) / FLY, 0.0, 1.0)
 		var a: Vector3 = x.a
+		if x.has("sap"):
+			if float(x.t) > 0.0:
+				var c := Vector2(a.x, a.y).lerp(x.p, u)
+				var cz := lerpf(a.z, h.ground(x.p), u) + sin(u * PI) * 150.0
+				var go := Vector3(x.p.x - a.x, x.p.y - a.y, h.ground(x.p) - a.z + cos(u * PI) * PI * 150.0).normalized()      # it flies nose first
+				v.put_limb("vx_gb_hill_blob", Vector3(c.x, c.y, cz), Body.Limbs.aim(go), Vector3(8, 0, 12.5), 0.95, 0.12, c.y + 60.0)
+				v.add_light(c, cz, 80.0, Color(0.85, 1.0, 0.3), 0.9)
+			continue
 		var q := Vector2(a.x, a.y).lerp(x.p, u)
 		var z := lerpf(a.z, h.ground(x.p), u) + sin(u * PI) * 120.0
 		v.put_limb("vx_gb_hill_boulder_%d" % int(x.v), Vector3(q.x, q.y, z), Basis(Vector3(0.6, 0.8, 0).normalized(), sc.t * 5.0 + float(x.r)), Vector3(0, 0, 11), 1.05 * float(x.k), 0.0, q.y + 40.0)
