@@ -6,7 +6,8 @@ extends SceneTree
 ## "bay" (a station hangar) or "home" (your own hangar); row is how far aft
 ## you stand, 0 the nose to 1 the ramp, or a room ("hab", "cargo", "bridge",
 ## "bay", "engine"); zoom multiplies the usual one; a fifth part is how full
-## her hold is, 0 to 1 (nomad:air:0.5:1:0.9). "bench" prints frame times.
+## her hold is, 0 to 1 (nomad:air:0.5:1:0.9). "bench" prints frame times,
+## --size=1280x1100 sets the picture's, --no-loading skips the start-up screen.
 
 var game: Node
 var frame := 0
@@ -21,12 +22,16 @@ var t0 := 0
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
+	root.size = Vector2i(1280, 720)
 	for a in args.slice(1):
 		if a == "bench":
 			bench = true
+		elif a.begins_with("--size="):
+			root.size = Vector2i(int(a.get_slice("=", 1).get_slice("x", 0)), int(a.get_slice("x", 1)))
+		elif a.begins_with("--"):
+			continue                 # --no-loading: no start-up screen over the first picture
 		else:
 			stops.append(a)
-	root.size = Vector2i(1280, 720)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)

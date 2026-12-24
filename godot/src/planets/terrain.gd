@@ -91,12 +91,21 @@ func _fields():
 	var lie := Image.create(Gen.W, Gen.H, false, Image.FORMAT_RGBA8)
 	lie.fill(Color(0, 0, 0, 0))
 	var deck := str(map.get("kind", "")) == "city"
+	var firm := PackedByteArray()             # laid stone bends too, but not under a store
+	firm.resize(Gen.W * Gen.H)
+	for st in map.get("stamps", []) if map.has("stone") else []:
+		for y in range(maxi(0, st.r.position.y), mini(Gen.H, st.r.end.y)):
+			for x in range(maxi(0, st.r.position.x), mini(Gen.W, st.r.end.x)):
+				firm[Gen.idx(x, y)] = 1
 	for y in range(Gen.H):
 		for x in range(Gen.W):
 			var i := y * Gen.W + x
 			var s := int(map.surf[i])
 			var hard: bool = s == 2 or s == 3 or s == 8 or s == 9 or (deck and s < 10)
 			var path := s == 1
+			if s == 3 and map.has("stone"):
+				path = true
+				hard = firm[i] == 1
 			if hard and not deck:             # a path runs right up to a pad or plaza
 				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
 					path = path or int(map.surf[Gen.idx(x + d.x, y + d.y)]) == 1
@@ -270,6 +279,9 @@ func _make(c: Vector2i) -> Dictionary:
 		pr.append(Vector4.ZERO)
 	mt.set_shader_parameter("pads", pr)
 	mt.set_shader_parameter("pad_n", mini(16, (map.pads as Array).size()))
+	if map.has("stone"):                  # an outpost's own paving (towns.gd PAVES)
+		mt.set_shader_parameter("yard", int(map.stone[0]))
+		mt.set_shader_parameter("yard_m", Vector4i(map.stone[1], map.stone[2], map.stone[3], map.stone[4]))
 	mt.set_shader_parameter("natural", 1 if _natural(c) else 0)
 	if map.has("nat"):
 		var nh: Array = Gen.NAT_H

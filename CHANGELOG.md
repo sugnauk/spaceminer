@@ -2,6 +2,21 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.326.1 (2026-12-24)
+
+- The first nine outposts have ground of their own too: dark cobbles at Fort Vulcan, crushed ice at Camp Hoarfrost, boards at Tradewind Rest and Fort Oblivion, moon stone at Nyx Rest, rusty plates at Helios Waypoint, gravel with crystal chips at Amethyst Outpost, zigzag bricks at Ashfall Rest and red cobbles at Oathstone Rest.
+
+## v0.326.0 (2026-12-24)
+
+- The space between the cockpit's screens and the front of the hull is a working part of the ship now. First four: the Seeker's great telescope, the Broadsword's gun breech, the Nightjar's radio transmitter and the Nomad's winter garden.
+- Nine more planet outposts have a plan of their own: Cryos Depot is a railway town, Rime Depot saws logs in the bend of a frozen river, Glasswater Outpost keeps water gardens, Fort Tribune sits under a dam, Fort Shale is a five-sided fort, Wakefall Depot lives in the furrow of a crashed ship, Pyre Waypoint climbs a hill to its beacon, Slagheap Outpost works between hills of slag, and Cradle Outpost winds round a sleeping Vharr egg.
+- Each has its own houses and one landmark, from a snow plough with steam up to a siege gun nobody has fired in forty years.
+- These nine now have one or two of the big stores each. The outpost's description says which.
+- Rope bridges cross the river at Fort Tribune, logs slide down to the sawmill at Rime Depot, and conveyors run up the heaps at Slagheap Outpost.
+- Every shop and counter in them is at most 13 seconds' walk from your ship.
+- Fort Shale stands behind a real wall, with battlements, five towers and a gate you walk through. Pyre Waypoint's terraces are held up by walls of field stone.
+- Each of these outposts has ground of its own: raked gravel at Glasswater, boards at Cryos and Rime, sandstone bricks laid zigzag at Shale, dark shell scales at Cradle, cobbles at Tribune, basalt at Pyre, bricks at Slagheap and old hull plates at Wakefall.
+
 ## v0.325.0 (2026-12-24)
 
 - All 29 large and capital ships now have interiors drawn by hand, each its own place to live: a bowling alley, a chapel with an organ made of bomb casings, a flower market, a castle hall, an aquarium, a full football pitch and more.

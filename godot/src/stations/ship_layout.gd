@@ -44,6 +44,7 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Decks := preload("res://src/stations/ship_decks.gd")
+const Noses := preload("res://src/stations/ship_noses.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const Gangway := preload("res://src/art/gangway.gd")
@@ -158,6 +159,8 @@ const LAMPS := {
 }
 
 var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)
+var own_nose := true             # false on a flagship whose bridge is a stage for the finale
+var bay: Array = []              # a nose of glass ahead of the hull (ship_noses.gd)
 var shaped := false              # its rooms are as wide as the hull is there
 var crate_over := 0              # units of cargo the hold had no room to show
 var walked: Array = []           # walk()
@@ -365,7 +368,8 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	if cols == 3:
 		ramp_c0 = 0
 		ramp_c1 = 2
-	if int(h.get("arena", 0)) <= 0:
+	own_nose = int(h.get("arena", 0)) <= 0
+	if own_nose:
 		drawn = Decks.plan(key, cols, deck)
 	if not drawn.is_empty():
 		for rm in drawn.rooms:
@@ -517,7 +521,8 @@ func build(_room, fill := 0.5):
 			var n := mini(SLAB, deck - r)
 			statics.append(["vx_sk_%s_deck_%d" % [hull, r / SLAB], tile(cc, r + n * 0.5), 0.0, SLAB_Z, -8001.0 + o.y + r * T, 1.0, Vector2i(cols, n)])
 	var nose_rows := last_row("nose") + 1
-	statics.append([mk("nose"), tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
+	if not Noses.build(self):
+		statics.append([mk("nose"), tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
 	# hull walls: west / east sides of every deck row past the nose
 	for r in range(nose_rows, rows.size()):
 		var sp2: Array = rows[r]
@@ -1200,6 +1205,7 @@ func light(lm):
 		r0 = r
 	for l in drawn.get("lights", []):
 		lm.pool(tile(l[0], l[1]), float(l[2]) * T, l[3], l[4])
+	Noses.light(self, lm)
 	lm.pool(helm_p + Vector2(0, 10), T * 1.9, InteriorLight.CYAN, 0.5)
 	for gl in glows:
 		lm.pool(gl[0], gl[1], gl[2], gl[3])
@@ -1278,6 +1284,8 @@ func shadows(vox) -> Array:
 	return b
 
 func draw_live(v, room):
+	if not bay.is_empty():
+		v.put(bay[0], bay[1], 0.0, 1.0, Color(56.0 / 255.0, 0, 0, 1), bay[3], bay[4])
 	for pr in props:
 		if pr.size() > 5 and not hull_walls:
 			continue              # the cut-open hull walls the deck itself (hull_cut.gd)
