@@ -2181,7 +2181,16 @@ func test_bay_dock(ex):
 	for i in range(30 * 2):
 		hg._process(1.0 / 30.0)
 	ok(hg.arrive < 0.0 and hg.player.seated, "you are at the helm on your pad")
+	# the lifts put you down on foot, your ship still parked: one landing a visit
+	ok(ex.to_concourse() and ex.to_hangar(), "up to the station and back down by the lift")
+	_parked_by_lift(ex.node, "the station's lift")
+	ok(ex.board_home(), "down from your base by the lift")
+	_parked_by_lift(ex.node, "your base's lift")
 	ok(ex.launch_done() and not ex.inside() and g.visible and not g.paused, "and can leave again")
+
+func _parked_by_lift(hg, what: String):
+	ok(hg.fly == null and hg.arrive < 0.0, "%s doesn't make you land again" % what)
+	ok(not hg.player.seated and hg.player.p.distance_to(hg.LIFT_P * hg.T) < 30.0, "%s leaves you on foot beside it" % what)
 
 ## The station (v0.25): floors joined by lifts. On every floor each shop's
 ## open front and each lift can be reached on foot from the floor's lifts
