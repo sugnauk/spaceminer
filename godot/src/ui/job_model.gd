@@ -55,6 +55,8 @@ static func of(g, e: Dictionary) -> Dictionary:
 	var tier := clampi(int(e.get("tier", 0)), 0, 4)
 	match str(e.key).get_slice(":", 0):
 		"cargo":
+			if g.special.is_kind(str(o.get("twist", ""))):
+				return _thing("vx_cb_%s_2x2" % str(o.twist))
 			return _crates(str(o.get("res", "")), int(o.get("n", 1)))
 		"plot":
 			return _ore(g, _plot_ore(g, o), 9)
@@ -103,6 +105,9 @@ static func _space(g, o: Dictionary) -> Dictionary:
 			var h := _ship("vx_oruun_skiff")
 			h.extra = [["vx_oruun_skiff", Vector3(-46, -34, 0), 0.9], ["vx_oruun_skiff", Vector3(-46, 34, 0), 0.9]]
 			return h
+		"freight":
+			var box := "vx_fr_box_" + str(o.get("box", "dry"))
+			return _thing(box, [box])
 		"repair", "satheft":
 			return _thing(SATS[id % SATS.size()])
 		"combat":

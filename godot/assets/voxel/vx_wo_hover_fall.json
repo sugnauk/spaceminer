@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_hover_fall",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 8,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -1,0 +1,16 @@
+{
+ "name": "vx_rock_13",
+ "voxel": 1.5,
+ "w": 144,
+ "h": 144,
+ "depth": 108,
+ "radius": 56.32,
+ "variant": 13,
+ "kind": "gas",
+ "volume": "vx_rock_13_vol.png",
+ "vol_size": [
+  144,
+  144,
+  108
+ ]
+}

@@ -7,7 +7,7 @@ extends SceneTree
 const VW = preload("res://src/art/voxel_world.gd")
 
 func _init():
-	for k in range(VW.ROCK_VARIANTS):
+	for k in range(VW.ROCK_VOLUMES):
 		var vd: Dictionary = VW.decode_volume(k)
 		var path := "res://assets/voxel/vx_rock_%02d.vol" % k
 		var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)

@@ -9,6 +9,7 @@ extends SceneTree
 ## ray poses: glide, up, down, bank, dive, feed, coil, lash, crash, dead, broken,
 ## bolt, parts, props. moon poses (the Moon worm): lunge, open, shut, up, coil,
 ## broken, parts, crystal, moon
+## eel poses (the Ring eel): cold, hot, bend, jaws, parts
 ## levi poses (the Nebula leviathan): swim, roar, breach, broken, turn, parts, heart
 ## stilt poses: stand, walk, spear, stuck, sleep, grab, held, crawl, crash, broken,
 ## parts, props
@@ -23,6 +24,7 @@ const Ray = preload("res://src/planets/giants/ray_body.gd")
 const Limbs = preload("res://src/art/limbs.gd")
 const Moon = preload("res://src/galaxy/deep/moon_body.gd")
 const Levi = preload("res://src/galaxy/deep/levi_body.gd")
+const Eel = preload("res://src/galaxy/deep/eel_body.gd")
 const Crab = preload("res://src/planets/giants/crab_body.gd")
 const Stilt = preload("res://src/planets/giants/stilt_body.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
@@ -54,7 +56,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#2a2748") if kind == "levi" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#2a2748") if kind == "levi" else Color("#22385a") if kind == "eel" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -68,7 +70,7 @@ func _initialize():
 	w.add_child(layer)
 	var dir := ProjectSettings.globalize_path("res://assets/voxel/")
 	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_dp_levi_" if kind == "levi" else "vx_gb_" + kind) or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
+		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_dp_levi_" if kind == "levi" else "vx_dp_eel_" if kind == "eel" else "vx_gb_" + kind) or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
 			layer.adopt(f.get_basename(), ImageTexture.create_from_image(Image.load_from_file(dir + f)))
 	layer.material.set_shader_parameter("palette", ImageTexture.create_from_image(Image.load_from_file(dir + "palette.png")))
 	layer.set_tint(57, Color("#3b4049"))
@@ -140,6 +142,25 @@ func _levi(v, o: Vector2, pose: String, face: float):
 				v.put_limb("vx_dp_levi_" + list[i], Vector3(o.x - cell.x * 0.4 + (i % 6 + 0.4) * cell.x * 0.15, o.y - cell.y * 0.3 + (i / 6) * cell.y * 0.3, 0), Limbs.aim(d), Vector3.ZERO, 0.75)
 			return
 	Levi.draw(v, Worm.even(Worm.curve(pts, 12), 20.0, 2900.0), opt)
+
+func _eel(v, o: Vector2, pose: String, face: float):
+	var d := Vector3(cos(deg_to_rad(face)), sin(deg_to_rad(face)), 0)
+	var side := Vector3(-d.y, d.x, 0)
+	var at := Vector3(o.x, o.y, 0) + d * cell.x * 0.32
+	var skin := PackedStringArray()
+	for i in range(Eel.LONG):
+		skin.append("c" if pose == "cold" else "o" if pose != "bend" and i % 5 in [2, 3] else "x" if pose == "bend" and i % 7 == 3 else "p" if i < 24 else "c")
+	var opt := {"t": 0.7, "open": 0.05 if pose == "cold" else 0.8 if pose == "jaws" else 0.4, "flare": 0.0 if pose == "cold" else 1.0, "skin": skin}
+	var pts: Array = [at, at - d * 160.0, at - d * 420 + side * 70, at - d * 800 - side * 60, at - d * 1200 + side * 50, at - d * 1700, at - d * 2300 + side * 40]
+	match pose:
+		"bend":
+			pts = [at, at - d * 160.0, at - d * 420 + side * 160, at - d * 760 - side * 160, at - d * 1100 + side * 130, at - d * 1500 - side * 100, at - d * 2200]
+		"parts":
+			var list := ["ring_c0", "ring_c1", "ring_p0", "ring_o0", "ring_o1", "ring_x", "neck", "gill_l", "skull", "jaw", "tail_h", "tail_c", "sail_h0", "sail_h1", "sail_c0", "vane_l_h", "vane_r_c", "berg_0", "berg_1", "berg_2", "berg_3", "berg_4", "berg_5", "chip_0"]
+			for i in range(list.size()):
+				v.put_limb("vx_dp_eel_" + list[i], Vector3(o.x - cell.x * 0.44 + (i % 6 + 0.4) * cell.x * 0.15, o.y - cell.y * 0.3 + (i / 6) * cell.y * 0.24, 0), Limbs.aim(d), Vector3.ZERO, 0.9)
+			return
+	Eel.draw(v, Worm.even(Worm.curve(pts, 12), 20.0, 2900.0), opt)
 
 func _worm(v, o: Vector2, pose: String):
 	var at := func(x, y, z): return Vector3(o.x + x * 1.45, o.y + y * 1.45, z * 1.45)
@@ -374,6 +395,8 @@ func _sheet(v):
 		var o := Vector2(i % cols, i / cols) * c + c * Vector2(0.5, 0.62)
 		if kind == "moon":
 			_moon(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 20.0)
+		elif kind == "eel":
+			_eel(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 0.0)
 		elif kind == "levi":
 			_levi(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0)
 		elif kind == "hill":

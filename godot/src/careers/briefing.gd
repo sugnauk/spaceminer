@@ -30,10 +30,12 @@ const POOLS := {
 	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"], "rivallab": ["hull", "fast"], "prize": ["fast", "hull"], "lift": ["ghost", "fast"],
 	"bells": ["fast"], "choir": ["hull"], "hush": ["fast", "hull"], "tune": ["fast", "hull"],
 	"sow": ["fast"], "rounds": ["hull"], "herd": ["fast", "hull"], "blight": ["hull"],
+	"freight": ["hull", "train"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
 	"all": "Bonus: every freighter gets through", "unseen": "Bonus: reach the outpost unseen",
+	"train": "Bonus: bring in every container",
 	"ghost": "Bonus: finish before the patrol sees you",
 }
 
@@ -66,6 +68,10 @@ const LINES := {
 	"patrol": [
 		"Two of ours are going out to {place} to check ships, and they're short a third. {n} on the list. Pull up beside each one, let the scanner read its hold, and stop anything that runs.",
 		"Somebody is moving contraband past {place} in honest-looking hulls. Fly with our patrol and have a look inside {n} of them. Most people have nothing to hide.",
+	],
+	"freight": [
+		"We have containers of {cargo} standing in the yard at {place} and no tug to pull them. Hook up as many as your ship can tow. You're paid for each one that gets there.",
+		"Long train, short trip: {cargo}, out of {place}. Take the turns wide and mind your tail. Pirates like the last container best.",
 	],
 	"plunder": [
 		"Convoy off {place}, {n} fat freighters and an escort that thinks it's enough. We need one more gun. Stop {need} of them before they jump. We split the haul.",
@@ -111,6 +117,10 @@ const LINES := {
 		"There's a cloud off {place} with the bones of something in it, and another of the same swimming underneath. Go in along the ribs, in something small. Shoot the gold lamps on its sides when it's out of the cloud. They're all it has.",
 		"Off {place}: old bones, bad lightning, and gold lights moving where nothing should be. Don't boost near the eels. When the cloud glows under you, move.",
 	],
+	"deep_ring": [
+		"There's a black gap in the ice rings off {place}, and the thing that wore it clear is still going round. It never stops, so you fight it at full speed. Get into its wake, wait until it runs hot, and shoot the red vents while they're open.",
+		"Off {place}: rings, ice, and something the length of a station doing laps. When it dives into a mountain, follow it down the hole before the hole freezes. When it turns round, find a gap you fit through and it doesn't.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",
@@ -155,7 +165,7 @@ func briefing(o: Dictionary) -> Dictionary:
 		var who: String = g.people.name_of(str(o.who)) if g.get("people") != null else str(o.get("who", ""))
 		return {"from": from, "text": str(o.brief), "sign": who}
 	var kind := str(o.get("kind", ""))
-	var opts: Array = LINES.get("sweep" if o.has("sweep") else "deep_nebula" if str(o.get("beast", "")) == "nebula" else kind, [])
+	var opts: Array = LINES.get("sweep" if o.has("sweep") else "deep_" + str(o.beast) if LINES.has("deep_" + str(o.get("beast", ""))) else kind, [])
 	if opts.is_empty():
 		return {"from": from, "text": "", "sign": ""}
 	var id := int(o.get("id", 0))
@@ -247,6 +257,8 @@ func objectives(o: Dictionary) -> Array:
 			steps = g.ojobs.steps(o, here, go)
 		"sow", "rounds", "herd", "blight":
 			steps = g.tjobs.steps(o, here, go)
+		"freight":
+			steps = g.freight.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":
 			steps = g.wjobs.steps(o, here, go)
 		"deep":
@@ -358,6 +370,8 @@ func bonus_state(o: Dictionary, done := false) -> String:
 		"all":
 			if bool(o.get("spawned", false)):
 				missed = int(o.get("got", 0)) + g.jobs.convoy(o).size() < int(o.get("n", 0))
+		"train":
+			missed = g.freight.cars(o, "gone").size() > 0 or (done and g.freight.cars(o, "loose").size() > 0)
 		"unseen", "ghost":
 			missed = bool(o.get("spotted", false))
 		_:

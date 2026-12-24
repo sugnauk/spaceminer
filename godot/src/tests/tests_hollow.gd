@@ -1,12 +1,12 @@
 extends RefCounted
 ## Giants fought in your own ship (galaxy/deep/, careers/deep_hunts.gd): the
-## contract, the lent ship, the way in, the moves of the Moon worm and the
-## Nebula leviathan, your tries and
-## what is left behind. dev: -- --smoke --group=hollow. How the whole fight
+## contract, the lent ship, the way in, the moves of the Moon worm, the Nebula
+## leviathan and the Ring eel, your tries and what is left behind. dev: -- --smoke --group=hollow. How the whole fight
 ## goes for a careful pilot: -- --smoke --moon-bot (moon_probe.gd)
 
 const Worm := preload("res://src/galaxy/deep/moon_worm.gd")
 const Levi := preload("res://src/galaxy/deep/leviathan.gd")
+const Eel := preload("res://src/galaxy/deep/ring_eel.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -18,7 +18,8 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
-		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt]
+		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt,
+		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -103,6 +104,8 @@ func test_deep_contract():
 	ok(str(o.beast) == "moon" and str(h.make().beast) == "nebula", "and it is the Nebula leviathan")
 	ok(int(h.st().kills.moon) == 1, "each kind of kill is counted")
 	h.st().kills["nebula"] = 1
+	ok(str(h.make().beast) == "ring", "then the Ring eel")
+	h.st().kills["ring"] = 1
 	ok(str(h.make().beast) == "moon", "then turn about")
 
 func test_deep_loan():
@@ -399,3 +402,137 @@ func test_levi_hunt():
 	ok(g.deep.kind == "nebula" and int(g.S.hull_id) == h.loan(o), "in you go, in hers")
 	g.deep._go_out("won")
 	ok(int(h.st().kills.get("nebula", 0)) == 1 and int(h.st().kills.moon) == 1 and h.active().is_empty(), "killed, paid and counted")
+
+# --------------------------------------------------------------- the Ring eel
+
+## In the lane with it caught and awake; in its last third it is behind you.
+func _lane(tier := 2, last := false) -> Eel:
+	_fresh("stiletto")
+	g.deep.enter("ring", {"tier": tier})
+	var w: Eel = g.deep.w
+	w.rng.seed = 7
+	w.size_up(tier)
+	w.begin()
+	_run(12.0, func(): _safe(); return w.move != "arrive")
+	if last:
+		w.hp = w.top * Eel.PHASES[2]
+		w.done(0.0)
+		_run(12.0, func(): _safe(); return w.p == 2 and w.move != "turn")
+	return w
+
+func test_eel_chase():
+	_fresh("stiletto")
+	g.deep.enter("ring", {"tier": 1})
+	var w: Eel = g.deep.w
+	ok(w.stage == "tunnel" and w.close < 0.1 and w.q.x > 2000.0, "it is far ahead of you")
+	g.deep.auto = true
+	var s := _run(70.0, func(): return w.stage == "fight")
+	ok(g.deep.inside() and w.stage == "fight" and s > 12.0, "caught in its wake in %.0f s" % s)
+	g.deep.auto = false
+	g.deep._go_out("left")
+	var end := {"how": ""}
+	g.deep.enter("ring", {"tier": 1})
+	w = g.deep.w
+	g.deep.on_end = func(how): end.how = how
+	g.S.player.y = g.deep.h.at.y + 330.0
+	_run(70.0, func():
+		if g.deep.inside():
+			_safe()
+			g.S.player.y = g.deep.h.at.y + (330.0 if w.been(w.me().x).y < 0.0 else -330.0)
+		return false)
+	ok(end.how == "left" and not g.deep.inside(), "out of its wake it leaves you behind, and the third time round you are out")
+
+func test_eel_moves():
+	var stuck: Array = []
+	var seen: Array = []
+	for p in range(3):
+		var w := _lane(2, p == 2)
+		ok(p < 2 or w.q.x < -500.0, "phase %d%s" % [p + 1, ": it is behind you" if p == 2 else ""])
+		for q in Eel.SEQS[p]:
+			for m in q:
+				var k: String = m if m is String else m[0]
+				if "%s/%d" % [k, p] in seen:
+					continue
+				seen.append("%s/%d" % [k, p])
+				w.p = p
+				w.hp = w.top * [1.0, 0.6, 0.3][p]
+				w.start(k, 1.0)
+				var s := _run(30.0, func(): _safe(); return w.move != k)
+				if s >= 29.9 or s < 0.7 or w.stage != "fight":
+					stuck.append("%s/%d %.1f s, ms %d" % [k, p, s, w.ms])
+				w.done(0.0)
+		g.deep._go_out("left")
+	ok(stuck.is_empty(), "%d moves begin and end in all three phases %s" % [seen.size(), stuck])
+
+## Nothing of it you can see jumps from one frame to the next.
+func test_eel_flow():
+	var worst := 0.0
+	var at := ""
+	for last in [false, true]:
+		var w := _lane(3, last)
+		var was: Array = []
+		for i in range(int(40.0 / DT)):
+			_safe()
+			w.hp = w.top * (0.3 if last else 1.0 if i < 1200 else 0.6)
+			g.sim_step(DT)
+			var now: Array = [w.place(0.0), w.place(200.0), w.place(600.0)]
+			if not was.is_empty():
+				for j in range(3):
+					var k: float = (now[j] as Vector3).distance_to(was[j])
+					if k > worst and maxf(absf(now[j].x), absf(was[j].x)) < 1300.0:
+						worst = k
+						at = "%s/%d %.2f s, %d along" % [w.move, w.ms, w.mt, [0, 200, 600][j]]
+			was = now
+		g.deep._go_out("left")
+	ok(worst < 3400.0 * DT * 1.05, "its body flows (most in a frame %.1f: %s)" % [worst, at])
+
+func test_eel_wounds():
+	var w := _lane()
+	var n := Eel.CLUSTERS.size()
+	ok(w.left() == n and w.targets.size() == n + 1, "eight pairs of vents, and its throat")
+	w.open_t = 0.0
+	w.heat = 0.0
+	var hp: float = w.hp
+	w.shot(int(Eel.CLUSTERS[2]), 10.0)
+	var little := hp - w.hp
+	w.heat = 1.0
+	w.open_t = 1.0
+	hp = w.hp
+	w.shot(int(Eel.CLUSTERS[2]), 10.0)
+	ok(little < 1.0 and hp - w.hp > 10.0, "shut in its ice it shrugs, hot and open it hurts (%.1f, %.1f)" % [little, hp - w.hp])
+	w.wound(0, 1.0e6)
+	ok(w.left() == n - 1 and w.broken().size() == 2, "a pair burns out")
+	w._lose(1.0e9)
+	ok(w.stage == "fight" and is_equal_approx(w.frac(), Eel.PHASES[2]), "nothing kills it while it runs ahead of you")
+	w.done(0.0)
+	_run(12.0, func(): _safe(); return w.p == 2 and w.move != "turn")
+	ok(w.p == 2 and w.q.x < -500.0, "so it lets you by, and hunts you")
+	w.start("gap", 1.0)
+	var s := _run(20.0, func(): _safe(); g.S.player = g.deep.h.at + Vector2(200, float(w.told.get("y", 0.0))); return w.move == "gap" and w.ms == 2)
+	ok(w.ms == 2 and w.open_t > 2.0 and not w.targets[-1].disabled, "it wedges in the gap you went through, %.1f s, with its throat open" % s)
+	ok(g.deep.h.pace == 0.0, "and there it stands still")
+	var end := {"how": ""}
+	g.deep.on_end = func(how): end.how = how
+	w.shot(-1, 1.0e9)
+	ok(w.stage == "dying", "shot down the throat")
+	_run(25.0)
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it burns out, and you are out")
+
+func test_eel_hunt():
+	_fresh("dromedary" if _hull("dromedary") >= 0 else str(g.db.data.HULLS.filter(func(x): return str(x.cls) == "L")[0].key))
+	var h = g.dhunts
+	h.st().kills["moon"] = 1
+	h.st().kills["nebula"] = 1
+	h.st().done = 2
+	h.st().open = h.make()
+	h.take()
+	var o: Dictionary = h.active()
+	ok(str(o.beast) == "ring" and o.reward.has("blueprint"), "a pilot who has killed the other two is sent after it, with a blueprint in it")
+	ok(str(g.brief.briefing(o).text).contains("rings") or str(g.brief.briefing(o).text).contains("Rings"), "a briefing of its own")
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	ok(str(h.prompt().text).contains("Stiletto") or h.loan_name(o) == "Stiletto", "she lends you something fast")
+	h.go_in()
+	ok(g.deep.kind == "ring" and int(g.S.hull_id) == h.loan(o), "in you go, in hers")
+	g.deep._go_out("won")
+	ok(int(h.st().kills.get("ring", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")

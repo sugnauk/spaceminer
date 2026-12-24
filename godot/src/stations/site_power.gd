@@ -292,6 +292,7 @@ static func restore(s, instant := false):
 		_wake(s)
 		return
 	s.g.audio.play("pulse", Vector2.ZERO)
+	s.Air.pulse(s, pw.breaker, Color(0.55, 0.85, 1.0), 420.0, 1.8)
 	s.sparks.append({"p": pw.breaker, "t": 0.8, "col": Color(0.6, 0.9, 1.0)})
 	var tell := "Power restored: the lights are coming up"
 	if not (pw.seals as Array).is_empty():

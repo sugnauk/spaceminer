@@ -32,6 +32,7 @@ const TYPES := {
 	"merc:escort": "Freighter escort", "merc:bounty": "Outlaw bounty", "merc:runner": "Runner raid", "merc:heist": "Heist",
 	"cargo:plain": "Cargo run", "cargo:rush": "Rush cargo", "cargo:fragile": "Fragile cargo", "cargo:ambush": "Cargo into an ambush",
 	"cargo:hidden": "Hidden contraband", "cargo:blockade": "Blockade cargo", "cargo:smuggle": "Smuggling run",
+	"cargo:hot": "Unstable ore", "cargo:live": "Live animals", "cargo:core": "Reactor cores",
 }
 
 func _init(game):
