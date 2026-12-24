@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_ground_organ",
+ "voxel": 1.5,
+ "w": 226,
+ "h": 194,
+ "pad": 1,
+ "depth": 5,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -80,6 +80,7 @@ func test_wonder_stations():
 		var hit: Array = room.props[0].filter(func(q): return Wonders.solids(a).any(func(r): return r.has_point(q[1])))
 		ok(hit.is_empty(), "%s: nothing stands in it %s" % [key, str(hit)])
 		_small_seen(room, key)
+		_ground_fits(room, key)
 		walk._off()
 	ok(twice.is_empty(), "stations of one shape keep theirs in different squares %s" % str(twice))
 
@@ -93,6 +94,13 @@ func _small_seen(room, key: String):
 	var out: Array = at.filter(func(p):
 		return ground != null and not ground.has(Vector2i(floori(p.x / T), floori((p.y + 34.0 - room.oy(0)) / T))))
 	ok(at.size() == SmallFinds.of(key).size() and out.is_empty(), "%s: and there is a corner for its small find %s" % [key, str(at.map(func(p): return (p / T).round()))])
+
+## The paving round a piece was cut to this place's level floor (tools/wonder_ground.gd).
+func _ground_fits(room, key: String):
+	var a: Dictionary = room.wonders.list[0]
+	var cut: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../art/voxel/pipeline/wonder_ground.json")).get(a.kind, {})
+	ok(FileAccess.file_exists("res://assets/voxel/vx_wo_ground_%s.json" % a.kind) and cut == load("res://tools/wonder_ground.gd").look(room, a),
+		"%s: the paving round its %s ends where the floor does (if not: tools/wonder_ground.gd, then wonders.py ground_)" % [key, a.kind])
 
 ## The criminal bases, motherships and war bases.
 func test_wonder_decks():
@@ -116,6 +124,7 @@ func test_wonder_decks():
 		var hit: Array = room.props[0].filter(func(q): return Wonders.solids(room.wonders.list[0]).any(func(r): return r.has_point(q[1])))
 		ok(hit.is_empty(), "%s: nothing stands in it %s" % [key, str(hit)])
 		_small_seen(room, key)
+		_ground_fits(room, key)
 	walk._off()
 
 ## They move on when you have been away, keep their corner, and stay put

@@ -8,7 +8,7 @@ extends SceneTree
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
 ## (ad_news_0, ad_tag_3: art/adverts.gd), is_NAME for the nearest thing whose
 ## model or banner is called that (is_mural_ivy, is_shrine), wo_KIND a wonder
-## (wo_orrery: art/wonders.gd), sf_KIND a small find (art/small_finds.gd; BACK=5 in
+## (wo_orrery: art/wonders.gd; wo_ its first; PLACE,PLACE goes through several), sf_KIND a small find (art/small_finds.gd; BACK=5 in
 ## the environment is your fifth visit), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
@@ -26,6 +26,7 @@ var bench := 0
 var out := "/tmp"
 var place := ""
 var stops: Array = []
+var places: PackedStringArray
 var at := -1
 var since := 0
 var zoom0 := 0.0
@@ -33,7 +34,8 @@ var zoom0 := 0.0
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
-	place = args[1]
+	places = args[1].split(",")
+	place = places[0]
 	stops = Array(args.slice(2))
 	root.size = Vector2i(320, 180)
 	var main: Node = load("res://main.tscn").instantiate()
@@ -119,7 +121,7 @@ func _process(_dt: float) -> bool:
 	if g.entrances.on():
 		g.entrances.stop()             # a city's first sight would hold the camera
 	if at < 0:
-		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(1100, 620)
+		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(800, 520)
 		zoom0 = float(room.zoom if surface() else room.ZOOM)
 		if stops.has("all"):
 			stops = []
@@ -140,6 +142,14 @@ func _process(_dt: float) -> bool:
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, place.replace(":", "_"), str(stops[at]).replace(":", "_")])
 	at += 1
 	since = 0
+	if at >= stops.size() and places.size() > 1:
+		places.remove_at(0)
+		place = places[0]
+		at = -1
+		if g.exchange.node != null:
+			g.exchange._unmount()
+		start()
+		return false
 	if at >= stops.size():
 		OS.kill(OS.get_process_id())
 		return true
@@ -170,6 +180,7 @@ func _process(_dt: float) -> bool:
 		if OS.has_environment("NOHUD"):
 			room.panel.visible = false
 			game.ui.visible = false
+			game.foot_map.visible = false
 		if OS.has_environment("UP"):
 			room.cam_rate = 0.0
 			room.cam.y -= float(OS.get_environment("UP")) * room.T
@@ -179,7 +190,7 @@ func _process(_dt: float) -> bool:
 func spot(room, s: String) -> Array:
 	if s.begins_with("wo_"):
 		for a in room.map.get("wonders", []) if surface() else room.wonders.list:
-			if str(a.kind) == s.trim_prefix("wo_"):
+			if str(a.kind) == s.trim_prefix("wo_") or s == "wo_":
 				var out_ := 0.0
 				for r in load("res://src/art/wonders.gd").solids(a):
 					out_ = maxf(out_, (r as Rect2).end.y - a.p.y)

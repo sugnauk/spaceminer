@@ -1765,6 +1765,8 @@ func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
 	for st in statics[f]:
 		if (str(st[0]) == POOL) == pool and rr.has_point(st[1]):
 			v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
+	if f == 0 and not pool and wonders != null:
+		wonders.draw_ground(v, r)
 	var c := r.get_center()
 	var ls: Array = lamps[f].duplicate()
 	ls.sort_custom(func(a, b): return absf(a.x - c.x) + absf(a.y - c.y) * 0.5 < absf(b.x - c.x) + absf(b.y - c.y) * 0.5)
