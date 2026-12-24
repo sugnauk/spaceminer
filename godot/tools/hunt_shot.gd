@@ -3,7 +3,7 @@ extends SceneTree
 ##   godot --path godot --fixed-fps 60 -s res://tools/hunt_shot.gd -- out_dir <what,what...> [px wide] [kind]
 ## what: camp (Hedda, her fire and her bait), wild (a giant nobody sent you
 ## to, going about its business), card (her hunt in the Contracts app).
-## kind: worm, hill, kraken, ray, for camp and wild. The trophy wall with
+## kind: worm, hill, kraken, ray, stilt, crab, for camp and wild. The trophy wall with
 ## Elite heads: base_shot.gd armoury_full. A picture each: <what>_<kind>.png
 
 const Giants := preload("res://src/planets/giants/giants.gd")

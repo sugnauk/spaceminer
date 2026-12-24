@@ -1,6 +1,6 @@
 extends "res://tools/giant_sheet.gd"
 ## Dev tool: where every part of a duel boss's body (src/onfoot/duels/), or of a
-## giant beast (worm, hill, krak, ray: the poses of giant_sheet.gd), is in one
+## giant beast (worm, hill, krak, ray, crab: the poses of giant_sheet.gd), is in one
 ## pose, for tools/murals.py to build the same body in Blender.
 ##   godot --headless --path godot -s res://tools/pose_dump.gd -- out.json boss pose [heat 0-2]
 ## Writes [[model, [x, y, z], [the way's three axes], [pivot], scale], ...], the boss
@@ -43,12 +43,13 @@ func _initialize():
 	var a := OS.get_cmdline_user_args()
 	var heat := int(a[3]) if a.size() > 3 else 0
 	var v := Notes.new()
-	if a[1] in ["worm", "hill", "krak", "ray"]:
+	if a[1] in ["worm", "hill", "krak", "ray", "crab"]:
 		match a[1]:
 			"worm": _worm(v, Vector2.ZERO, a[2])
 			"hill": _hill(v, Vector2.ZERO, a[2], 0.0)
 			"krak": _krak(v, Vector2.ZERO, a[2], 0.0)
 			"ray": _ray(v, Vector2.ZERO, a[2], 0.0)
+			"crab": _crab(v, Vector2.ZERO, a[2], 0.0)
 		_save(a[0], v.rows)
 		return
 	var script = load("res://src/onfoot/duels/%s.gd" % a[1])

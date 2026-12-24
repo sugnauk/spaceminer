@@ -295,7 +295,7 @@ def memorial(key):
 
 
 YOU = ["home", "lure", "trade", "light"]
-BOSSES = ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden", "worm", "hill", "kraken", "ray"]      # and the giants, by giants.gd KINDS
+BOSSES = ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden", "worm", "hill", "kraken", "ray", "crab"]      # and the giants, by giants.gd KINDS
 SPOILED = {                      # picture: (the poster under it, what is sprayed over it, its paint, more of it)
     "vote_concord_3": ("vote_concord_3", "WHAT WAS|IN THE|VAULT?", "lime", [("20 YEARS IN A BOX", 0.80, 0.90, 4, "pink"), ("ASK HOLT", 0.52, 0.10, 6, "cyan")]),
     "lit_concord_3": ("vote_concord_3", "SHE READ|IT ALL|OUT", "yellow", [("STEER BY IT", 0.80, 0.90, 4, "cyan"), ("HIGHBANK", 0.52, 0.10, 6, "pink")]),

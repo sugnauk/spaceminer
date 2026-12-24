@@ -27,7 +27,7 @@ const PX := 640                  # you, before you are paint
 ## Bosses with a mural: bosses.gd TABLE keys (tools/murals.py BOSSES).
 const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden"]
 ## Giant beasts with one: giants.gd KINDS -> the story flags that kill one too.
-const GIANTS := {"worm": ["worm_slain"], "hill": ["hill_dead"], "kraken": ["lodger_slain", "ravager_killed"], "ray": []}
+const GIANTS := {"worm": ["worm_slain"], "hill": ["hill_dead"], "kraken": ["lodger_slain", "ravager_killed"], "ray": [], "crab": []}
 const NEWEST := 2                # go up everywhere; the older ones take turns, other ones in each system
 ## What you are painted for, best first: flag, the painted parts you_<n>_back
 ## and _front, and the scene's light on you: from the front, on your left edge

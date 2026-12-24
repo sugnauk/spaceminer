@@ -530,6 +530,21 @@ def s_ray():
     return (70, 210)
 
 
+def s_crab():
+    """A Volcano crab over its lava with a claw up, columns of basalt behind."""
+    open_scene((0.14, 0.06, 0.05), (0, -58, 14), (0, 0, 10), 42)
+    at = S.ground(["ter_basalt", "ter_scorch", "ter_basalt"], "ter_scorch", 4, 44, flat=16)
+    rng = np.random.default_rng(8)
+    body("crab", "smash", (1, 14, 3), 14, 22.5, 0, 8)
+    for x, y, h in ((-25, 34, 26), (27, 38, 30), (-38, 56, 34), (40, 62, 36), (-14, 72, 30), (18, 78, 34)):
+        A.stand("gb_crab_col_%d" % rng.integers(2), (x, y, at(x, y) - 1), rng.uniform(0, 360), h)
+    for x, y, e in ((-13, 4, 9000), (13, 5, 9000), (0, 16, 14000), (-22, 26, 16000), (24, 28, 16000), (0, 52, 40000)):
+        S.B.light_point((x, y, 1.5), e, (1, 0.32, 0.06), 2)
+    A.suited("marine", (5, -8, at(5, -8)), 100, 4.0)
+    studio((1, 0.9, 0.8), (1, 0.4, 0.12), (0.6, 0.55, 1), 1.8, 14)
+    return (70, 210)
+
+
 def crowd(rng, clear=6.5, deep=(2, 9, 17, 26, 37), pose=None):
     """The forty and those who came to meet them, a way kept open for you."""
     for y in deep:
@@ -744,6 +759,7 @@ SCENES = {
     "hill": (s_hill, [(0, (40, 92, 150)), (0.5, (130, 180, 190)), (1, (255, 226, 160))], ("planet_frozen", 0.78, 0.16, 330, (230, 240, 240), 0.6), 0, ((110, 160, 176), (236, 214, 160), 0.62), None, ((255, 250, 200), 120)),
     "kraken": (s_kraken, [(0, (6, 14, 40)), (0.45, (20, 90, 104)), (0.75, (70, 190, 160)), (1, (190, 236, 240))], None, 420, ((30, 90, 110), (170, 222, 230), 0.62), None, ((235, 250, 255), 240)),
     "ray": (s_ray, [(0, (10, 8, 34)), (0.5, (52, 46, 110)), (1, (150, 130, 190))], None, 0, ((44, 40, 92), (120, 106, 160), 0.62), None, ((190, 200, 255), 260)),
+    "crab": (s_crab, [(0, (24, 10, 28)), (0.5, (120, 34, 30)), (0.85, (236, 96, 40)), (1, (255, 180, 90))], ("planet_gas", 0.76, 0.18, 330, (255, 150, 110), 0.5), 120, ((96, 30, 34), (220, 90, 46), 0.6), None, ((255, 170, 70), 340)),
     "lure": (s_lure, [(0, (16, 6, 30)), (0.45, (120, 30, 50)), (0.8, (240, 110, 60)), (1, (255, 190, 120))], None, 420, ((90, 26, 54), (230, 110, 80), 0.5), None, ((255, 190, 110), 260)),
     "trade": (s_trade, [(0, (14, 2, 12)), (0.5, (110, 12, 30)), (1, (210, 70, 50))], None, 260, ((80, 10, 28), (180, 50, 44), 0.5), None, ((255, 210, 150), 160)),
     "light": (s_light, [(0, (10, 18, 60)), (0.45, (50, 84, 150)), (0.8, (240, 180, 110)), (1, (255, 226, 160))], ("planet_frozen", 0.80, 0.22, 360, (200, 220, 255), 0.4), 420, ((60, 84, 140), (240, 196, 130), 0.5), None, ((255, 236, 170), 200)),
@@ -783,6 +799,7 @@ WORDS = {
     "hill": ([("THE HILLBACK", 14, "helix_white", "atlas_green2", "window"), ("OVER THE HILL", 13, "hazard", "atlas_green2", "window")], "THAT WAS NOT A HILL", ["IT SLEPT A HUNDRED YEARS. THEN IT GOT UP.", "ONE HUNTER PUT IT BACK TO BED"], (250, 255, 230), (14, 34, 26), "lime"),
     "kraken": ([("THE ICE KRAKEN", 13, "helix_white", "st_teal", "helix_cyan"), ("ON THE ROCKS", 13, "helix_cyan", "st_teal", "helix_white")], "THE LAKE IS OPEN FOR SKATING", ["IT PULLED WHOLE CREWS DOWN THROUGH THE ICE", "ONE HUNTER PULLED BACK"], (232, 252, 255), (6, 26, 44), "cyan"),
     "ray": ([("THE STORM RAY", 13, "helix_white", "umbra_violet", "helix_white"), ("BROUGHT TO EARTH", 11, "gold", "umbra_violet", "window")], "CLEAR SKIES OVER THE HIGH ROCK", ["IT WORE THE WEATHER LIKE A COAT", "ONE HUNTER PULLED IT OUT OF THE SKY"], (236, 236, 255), (16, 12, 44), "violet"),
+    "crab": ([("THE VOLCANO CRAB", 12, "atlas_cream", "red2", "window"), ("BOILED OVER", 14, "orange", "red2", "window")], "THE MOUNTAIN HAS GONE QUIET", ["IT CARRIED ITS OWN VOLCANO ABOUT", "ONE HUNTER STOOD THE HEAT"], (255, 238, 212), (40, 10, 10), "red"),
     "lure": ([("SHE SANG THEM IN", 12, "atlas_cream", "rust", "window"), ("FORTY GOT OUT", 13, "gold", "red2", "window")], "THE LAST SONG OF THE SIXTH SHIP", ["THE SWARM FLEW TO HER VOICE AND NEVER CAME BACK", "ONE PILOT WALKED THE FORTY CLEAR"], (255, 236, 212), (34, 8, 20), "orange"),
     "trade": ([("ONE LIGHT", 14, "gold", "rust", "window"), ("FOR FORTY LIVES", 12, "helix_white", "red2", "red_glow")], "THE SENATE SAYS THERE WAS NO LIGHT", ["FORTY SINGERS CAME HOME BECAUSE OF THIS ONE", "ASK THEM IF IT WAS WORTH IT"], (255, 232, 214), (26, 4, 12), "red"),
     "light": ([("LIT IT FOR ALL", 13, "helix_white", "gold2", "window"), ("STEER BY IT", 14, "gold", "rust", "window")], "THE LIGHT IS ON AT HIGHBANK", ["TWENTY YEARS IN A LOCKED BOX", "ONE PILOT TURNED THE DIAL ALL THE WAY UP"], (255, 246, 220), (14, 16, 44), "yellow"),
