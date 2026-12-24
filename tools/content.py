@@ -1098,6 +1098,17 @@ SITES = [
     dict(key="singing_relay", story=True, name="The Singing Relay", body="pithead", planet="pithead", kind="camp", seed=70417, pads=1, max_cls="L",
          law="lawless", biome="temperate", ground="sand", ptype="desert", ore=0, foe="husk", faction="",
          desc="A mast in the deep sand of Pithead, bound in Vharr growth. It sings to nobody, all day, in forty stolen voices."),
+    # the peaceful races' own stories (content_kin.py). house: what stands in the
+    # middle of a camp; props: more, as surface_gen.gd _story_props() reads them
+    dict(key="cold_frame", story=True, name="Cold Frame", body="cutpurse", planet="cutpurse", kind="camp", seed=61204, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="ash", ptype="volcanic", ore=1, foe="bandit", faction="",
+         house="vx_lm_greenhouse", props=[["vx_dec_greenhouse", -9.5, -4.5, 1.2, 50, 40], ["vx_dec_greenhouse", 9.5, -4.5, 1.2, 50, 40],
+                                          ["vx_fm_bed_green", -5.0, 5.5, 1.0, 100, 24], ["vx_fm_bed_green_v2", 6.5, 5.5, 1.0, 100, 24]],
+         desc="Pirate greenhouses in the ash of Cutpurse. The heat is free, and so, as far as the pirates are concerned, are the growers."),
+    dict(key="first_garden", story=True, name="The First Garden", body="maw", planet="maw", kind="crash", seed=77310, pads=1, max_cls="L",
+         law="lawless", biome="temperate", ground="sand", ptype="metallic", ore=0, foe="husk", faction="",
+         props=[["vx_fm_sick", -8.0, 7.5, 1.0, 100, 24], ["vx_fm_sick", 1.0, 9.0, 1.0, 100, 24], ["vx_fm_shoot", 9.0, 5.5, 1.0, 24, 14]],
+         desc="A Thessil garden ship that never got off the ground, on the bare plain of the world the Vharr call Maw."),
 ]
 
 def main():
