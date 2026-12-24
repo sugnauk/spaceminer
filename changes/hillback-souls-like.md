@@ -5,3 +5,4 @@ bump: minor
 - Some charges and stamps are held back to catch an early roll. The same sound comes just before its blows.
 - After its attacks it drops to its knees, gets its horns stuck in the ground, or stands with its back open. That is when to shoot. A charge into rock still stuns it, and now ends its attack early.
 - Rolls are quicker in this fight, a close dodge makes your shots count for more, and if you go down you wake at the camp to try again, three times.
+- The Ice kraken's parts can always be reached, even when the ice has broken all round its head.
