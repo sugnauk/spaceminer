@@ -350,6 +350,7 @@ func _dress(bm: ShaderMaterial, c: Vector2i):
 	bm.set_shader_parameter("clip_on", true)
 	bm.set_shader_parameter("tex_origin", c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW))
 	bm.set_shader_parameter("facade", 1 if str(map.get("kind", "")) == "city" else 0)
+	bm.set_shader_parameter("crust", str(map.get("kind", "")) == "city")
 	# v0.94 market canyon: each level's walls get their own building fronts
 	bm.set_shader_parameter("tiers", _tiers(c))
 	bm.set_shader_parameter("tier_base", Gen.BASE_H * RES)
