@@ -1,7 +1,7 @@
 extends RefCounted
 ## Dev probe: a bot hunts a giant beast from its bait to its end, and says how
 ## it went. Run:
-##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken|ray|stilt] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
+##   godot --headless --path godot -- --smoke --giant-bot [--gb-kind worm|hill|kraken|ray|stilt|crab] [--gb-tier 3-5] [--gb-kit mid|late|elite] [--gb-reps 3] [--gb-care 0..1] [--gb-trace]
 ## care: how well it plays (0 stands about, 1 heeds every warning in time).
 
 const G := preload("res://src/planets/giants/giants.gd")
@@ -99,7 +99,7 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 			shots += before - int(sc.player.ammo)
 		var now: float = float(sc.player.hp) + float(sc.player.shield)
 		if now < last_hp - 1.0:
-			hits.append(["held" if w.has_method("holds") and w.holds() else w.move if kind == "worm" and w.st != "path" else w.st, int(last_hp - now)])
+			hits.append(["held" if w.has_method("holds") and w.holds() else w.st if kind in ["ray", "stilt", "crab"] else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "swallowed" if kind == "worm" and not w.swallow.is_empty() else w.move if kind == "worm" and w.st != "path" else w.st, int(last_hp - now)])
 			if trace:
 				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)] + (" arms %s wet %s" % [str(w.arms.map(func(a): return a.st + "%.1f" % a.t)), str(h.lake.wet.get("t", -1.0)).left(4)] if kind == "kraken" else ""))
 		last_hp = now
@@ -123,31 +123,13 @@ func think():
 	ads = false
 	if sc.loot_ui != null:
 		sc.close_loot()
-	if w.has_method("holds") and w.holds():
+	if kind == "worm" and not w.swallow.is_empty() or w.has_method("holds") and w.holds():
 		fire(Vector2.RIGHT)
 		return
 	if float(pl.hp) < g.personal.max_hp() * 0.5 and int(g.personal.st().medpens) > 0:
 		var was := int(g.personal.st().medpens)
 		sc.medpen()
 		pens += was - int(g.personal.st().medpens)
-	# get out of what is coming, as soon as it has been seen
-	for m in (w.marks() if not kind in ["ray", "worm", "stilt"] else []):
-		if m.has("a0"):                                # an arm coming round
-			_duck(m)
-			continue
-		var id := "%d,%d" % [int(m.p.x) / 40, int(m.p.y) / 40]
-		var c: Vector2 = m.p if not m.has("to") else Geometry2D.get_closest_point_to_segment(p, m.p, m.to)
-		var r: float = float(m.r) + 12.0
-		if p.distance_to(c) < r:
-			if not react.has(id) or sc.t - float(react[id][0]) > 3.0:
-				react[id] = [sc.t, rng.randf_range(0.25, 0.55) + (1.0 - care) * rng.randf_range(0.0, 1.2)]
-			if sc.t - float(react[id][0]) > float(react[id][1]):
-				move_dir = (p - c).normalized() if p.distance_to(c) > 2.0 else Vector2(1, 0.3).normalized()
-				if m.r > 40.0:
-					sprint = true
-				if float(m.k) > 0.72 and float(pl.roll) <= 0.0:
-					sc.roll()
-				return
 	# a dry gun: draw the other, and then there is the old hunter's camp
 	var ps: Dictionary = g.personal.st()
 	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and sc.spare_mags() <= 0
@@ -156,23 +138,25 @@ func think():
 		ps.gun = (int(ps.gun) + 1) % ps.guns.size()
 		sc.swapped()
 		return
-	if dry and not h.refilled and w.st in ["deep", "swim", "loom", "lie", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "stamp", "shake", "tofeed", "rise", "spent", "feed", "march", "grab", "stuck", "lunge", "drained"]:
+	if dry and not h.refilled and w.st in ["deep", "swim", "arms", "spent", "slump", "beach", "slide", "hunt", "path", "run", "last", "prowl", "stun", "pant", "roar", "close", "wind", "stuck", "tofeed", "rise", "spent", "feed", "march", "grab", "stuck", "lunge", "drained", "open", "jammed", "burst"]:
 		go(h.camp, 20.0)
 		if p.distance_to(h.camp) < 30.0:
 			sc.interact()
 			camps += 1
-		if kind == "kraken":
+		if kind in ["kraken", "crab"]:
 			_keep_dry(p)
 		return
 	call("_think_" + kind, p)
-	if kind == "kraken":
+	if kind in ["hill", "kraken"] and h.phase != "wake" and float(pl.stam) < 55.0 and float(pl.roll) <= 0.0:
+		sprint = false                                    # breath for the next roll
+	if kind in ["kraken", "crab"]:
 		_keep_dry(p)
 
-## The Great worm: every blow has its own way out, and rock is a trap for it.
-func _dodge_worm(p: Vector2) -> bool:
+## The Great worm, the Hillback and the Ice kraken: every blow has its own way out.
+func _dodge_moves(p: Vector2) -> bool:
 	var to := Vector2.ZERO
-	var id := "%s%d" % [w.move, w.brain.si]
 	for m in w.marks():
+		var id := "%s%d" % [w.move, w.brain.si]
 		var c: Vector2 = m.p
 		var l := p.distance_to(c)
 		if m.has("ring"):
@@ -183,6 +167,7 @@ func _dodge_worm(p: Vector2) -> bool:
 		elif m.has("wait"):
 			_seen(id + "r")
 		elif m.has("a0"):
+			id += str(m.get("id", ""))
 			if l > float(m.r) + 8.0 or not _seen(id):
 				continue
 			var tang: Vector2 = (p - c).normalized().orthogonal() * float(m.way)      # the way it comes round
@@ -193,15 +178,21 @@ func _dodge_worm(p: Vector2) -> bool:
 			to += (p - c).normalized()
 		elif m.has("to"):
 			var q := Geometry2D.get_closest_point_to_segment(p, m.p, m.to)
+			id += str(m.get("id", ""))
 			if p.distance_to(q) < float(m.r) + 13.0 and _seen(id + "l"):
 				var n: Vector2 = (Vector2(m.to) - Vector2(m.p)).normalized().orthogonal()
 				to = n * (1.0 if (p - q).dot(n) >= 0.0 else -1.0)
+				if m.has("front") and (float(m.front) < 1.0 or p.distance_to(m.p) > 130.0):
+					continue                                  # a crack: roll when it gets here
 				if float(m.k) > 0.86 and _knows(id + "l"):
 					_roll_to(to)
 					return true
-		elif l < float(m.r) + 13.0 and _seen("%d,%d" % [int(c.x) / 40, int(c.y) / 40]):
+		elif l < float(m.r) + 13.0:
+			var at := "%d,%d" % [int(c.x) / 40, int(c.y) / 40] if not m.has("id") else id + str(m.id)
+			if not _seen(at):
+				continue
 			to += (p - c).normalized() if l > 2.0 else Vector2(1, 0.3).normalized()
-			if float(m.k) > 0.85 and _knows("%d,%d" % [int(c.x) / 40, int(c.y) / 40]):
+			if float(m.k) > 0.85 and _knows(at):
 				_roll_to(to.normalized())
 				return true
 	if to.length() > 0.1:
@@ -220,7 +211,7 @@ func _think_worm(p: Vector2):
 			sc.reload()
 		go(w.p, 150.0)
 		return
-	var busy := _dodge_worm(p)
+	var busy := _dodge_moves(p)
 	if float(pl.roll) > 0.0:
 		return
 	var soft := soft_spot()
@@ -286,20 +277,25 @@ func _think_hill(p: Vector2):
 			sc.reload()
 		go(w.p, 260.0)
 		return
-	if not w.wave.is_empty() and p.distance_to(w.wave.p) < w.WAVE_R and rng.randf() < care:      # over the ring
-		var gap: float = p.distance_to(w.wave.p) - float(w.wave.r)
-		if gap > 0.0 and gap < 46.0 and float(pl.roll) <= 0.0:
-			move_dir = (Vector2(w.wave.p) - p).normalized()
-			sc.roll()
-			return
-	if w.st == "roar" and w.t > w.warn() and not w.sheltered(p):
-		var a := absf(angle_difference(Vector2(w.look.x, w.look.y).angle(), (p - w._mouth_p()).angle()))
-		if a < w.CONE + 0.1 and rng.randf() < care:
-			move_dir = (p - w.p).normalized().orthogonal() * (-1.0 if angle_difference(Vector2(w.look.x, w.look.y).angle(), (p - w._mouth_p()).angle()) > 0.0 else 1.0)
+	var busy := _dodge_moves(p)
+	if float(pl.roll) > 0.0:
+		return
+	for x in w.pools:
+		if not busy and p.distance_to(x.p) < w.POOL_R + 10.0:
+			move_dir = (p - Vector2(x.p)).normalized() if p.distance_to(x.p) > 2.0 else Vector2.RIGHT
+			busy = true
+	if busy:
+		pass
+	elif w.st == "roar" and w.t > 0.0 and w.reel <= 0.0 and not w.sheltered(p):
+		var a := angle_difference(Vector2(w.look.x, w.look.y).angle(), (p - w._mouth_p()).angle())
+		if absf(a) < w.CONE + 0.1 and _seen("roar"):
+			move_dir = (p - w.p).normalized().orthogonal() * (1.0 if a > 0.0 else -1.0)
 			sprint = true
-	elif h.phase == "last" and p.distance_to(w.look_at()) > 330.0:
-		go(w.p, 200.0)
-	elif w.st in ["prowl", "last", "skid", "wheel"]:
+	elif w.st in w.OPENS and p.distance_to(w.look_at()) > 300.0:
+		go(w.p, 220.0)
+	elif h.phase == "last" and p.distance_to(w.p) > 330.0:
+		go(w.p, 260.0)
+	elif h.phase == "fight" and w.st in ["prowl", "close", "skid"]:
 		# rock between it and beyond you: stand on its near side
 		var best := INF
 		var at := p
@@ -313,17 +309,15 @@ func _think_hill(p: Vector2):
 				best = far
 				at = c
 		go(at, 24.0)
-	elif w.st in ["stun", "pant"] and p.distance_to(w.look_at()) > 330.0:
-		go(w.p, 240.0)
 	var x := _hill_spot(p)
 	if x != Vector2.INF:
-		if w.st == "roar" and w.t > w.warn() * 0.8 and w.reel <= 0.0 and w.mouth != Vector2.INF and p.distance_to(w._mouth_p()) < 255.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.03 * care:
+		if w.st == "roar" and w.t > -0.2 and w.reel <= 0.0 and w.mouth != Vector2.INF and p.distance_to(w._mouth_p()) < 255.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.03 * care:
 			nade_to = w._mouth_p()
 			if sc.grenade():
 				nades += 1
 				nade_t = sc.t
 		fire((x - p).normalized().rotated(rng.randfn(0.0, 0.04)))
-	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st in ["prowl", "skid"]:
+	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st in ["prowl", "skid", "close"]:
 		sc.reload()
 
 ## When the bot has taken this in: a moment after it could first be seen.
@@ -337,6 +331,11 @@ func _knows(id: String) -> bool:
 	return react.has(id) and bool(react[id][2])
 
 func _roll_to(d: Vector2):
+	if kind == "kraken":                                 # not into a hole, if there is another way
+		for a in [0.0, PI, 0.5, -0.5, 0.9, -0.9]:
+			if h.lake.firm(sc.player.p + d.rotated(a) * 80.0, 14.0):
+				d = d.rotated(a)
+				break
 	move_dir = d
 	if float(sc.player.roll) <= 0.0:
 		sc.roll()
@@ -536,17 +535,104 @@ func _think_stilt(p: Vector2):
 	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not down:
 		sc.reload()
 
-## Roll as an arm sweeps by.
-func _duck(_m: Dictionary):
-	for a in w.arms:
-		if a.st != "sweep" or float(sc.player.roll) > 0.0 or rng.randf() > care:
-			continue
-		for q in a.line:
-			var d: Vector2 = Vector2(q[0].x, q[0].y) - sc.player.p
-			if d.length() < 74.0 and rng.randf() < 0.35:
-				move_dir = d.normalized()
-				sc.roll()
-				return
+## The Volcano crab: off the marks, off the lava, and into its back when it opens.
+func _dodge_crab(p: Vector2) -> bool:
+	var to := Vector2.ZERO
+	for m in w.marks():
+		var c: Vector2 = m.p
+		var id := "%s%d%s" % [w.st, w.brain.si, m.get("id", "")]
+		var d := p.distance_to(c)
+		if m.has("ring"):
+			if d > float(m.r) and d - float(m.r) < 36.0 and _seen("ring") and _knows("ring"):
+				_roll_to((c - p).normalized())
+				return true
+		elif m.has("band"):
+			if d > float(m["in"]) - 4.0 and d < float(m.r) + 4.0 and _seen(id):
+				var out: bool = d > (float(m["in"]) + float(m.r)) * 0.5 or float(m["in"]) < 100.0
+				to += (p - c).normalized() * (1.0 if out else -1.0)
+		elif m.has("surge"):
+			var ahead: float = (p - c).dot(m.d) - float(m.x)
+			var off: float = (p - c).dot((m.d as Vector2).orthogonal())
+			if ahead > -10.0 and absf(off) < float(m.r) + 6.0 and not w.sheltered(p, c, m.d) and _seen(id):
+				if ahead < 38.0 and _knows(id):
+					_roll_to(-(m.d as Vector2))
+					return true
+				if float(m.r) - absf(off) < 100.0:
+					to += (m.d as Vector2).orthogonal() * signf(off)
+		elif m.has("spin"):
+			if d > float(m.r) + 26.0 or not _seen(id):
+				continue
+			for i in range(2):
+				var a := angle_difference(float(w.yaw) + 1.24 * (1.0 if i == 0 else -1.0), (p - c).angle())
+				if w.spun > 0.0 and absf(a) * d < 80.0 and _knows(id):
+					_roll_to((p - c).normalized().orthogonal() * -float(w.spin_way))
+					return true
+			to += (p - c).normalized()
+		elif m.has("a0"):
+			if d > float(m.r) + 12.0 or d < float(m["in"]) or not _seen(id):
+				continue
+			if float(m.k) >= 1.0:
+				var a := angle_difference(float(m.at), (p - c).angle())
+				if absf(a) * d < 84.0 and _knows(id):
+					_roll_to((p - c).normalized().orthogonal() * signf(-a))
+					return true
+			elif float(m.r) - d < 90.0:
+				to += (p - c).normalized()
+		elif m.has("to"):
+			var q := Geometry2D.get_closest_point_to_segment(p, c, m.to)
+			if p.distance_to(q) < float(m.r) + 14.0 and _seen(id):
+				var n: Vector2 = (Vector2(m.to) - c).normalized().orthogonal()
+				var s := 1.0 if (p - q).dot(n) >= 0.0 else -1.0
+				to += n * s
+				if float(m.k) > 0.9 and _knows(id):
+					_roll_to(n * s)
+					return true
+		elif d < float(m.r) + 12.0 and _seen(id):
+			to += ((p - c) if d > 3.0 else (p - w.p)).normalized()
+			if float(m.k) > 0.88 and _knows(id):
+				_roll_to(to.normalized())
+				return true
+	if to.length() > 0.1:
+		move_dir = to.normalized()
+		sprint = float(sc.player.get("stam", 99.0)) > 30.0
+		return true
+	return false
+
+func _think_crab(p: Vector2):
+	var pl: Dictionary = sc.player
+	if h.phase == "wake":
+		if p.distance_to(h.bait_at) < 260.0:
+			move_dir = (p - Vector2(h.bait_at)).normalized()
+			sprint = true
+		return
+	if h.phase == "run":
+		if int(pl.ammo) < int(sc.stats().mag):
+			sc.reload()
+		go(h.lake.edge(h.lair), 160.0)
+		return
+	var busy := _dodge_crab(p)
+	if float(pl.roll) > 0.0:
+		return
+	var best := 0.0
+	var at := Vector2.INF
+	for x in w.spots:
+		var d: float = (x[0] as Vector2).distance_to(p)
+		var k: float = w.soft(str(x[1])) - d * 0.0006
+		if d < 430.0 and k > best:
+			best = k
+			at = x[0]
+	var down: bool = w.st in w.OPENS
+	if not busy:
+		if down and (at == Vector2.INF or p.distance_to(at) > 300.0):
+			go(w.p, 210.0)
+		elif not down and p.distance_to(w.p) < 170.0:
+			move_dir = (p - Vector2(w.p)).normalized()
+		elif p.distance_to(w.p) > 400.0:
+			go(w.p, 300.0)
+	if at != Vector2.INF and best > 0.05:
+		fire((at - p).normalized().rotated(rng.randfn(0.0, 0.04)))
+	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not down:
+		sc.reload()
 
 ## Round the holes, not through them.
 func _keep_dry(p: Vector2):
@@ -557,7 +643,7 @@ func _keep_dry(p: Vector2):
 		if not h.lake.hole(p + d * 26.0) and not h.lake.hole(p + d * 50.0):
 			move_dir = d
 			return
-	if move_dir.length() > 0.1 and float(sc.player.roll) <= 0.0:      # an island: jump for it
+	if kind == "kraken" and move_dir.length() > 0.1 and float(sc.player.roll) <= 0.0:      # an island: jump for it
 		sc.roll()
 
 ## The Ice kraken: a thick floe between you and it, and shoot whatever is down.
@@ -573,6 +659,9 @@ func _think_kraken(p: Vector2):
 			sc.reload()
 		go(w.p, 240.0)
 		return
+	var busy := _dodge_moves(p)
+	if float(pl.roll) > 0.0:
+		return
 	var best := 0.0
 	var at := Vector2.INF
 	for x in w.spots:
@@ -581,29 +670,30 @@ func _think_kraken(p: Vector2):
 		if d < 430.0 and k > best:
 			best = k
 			at = x[0]
-	var down := best > 0.35
-	if w.shown and h.phase == "last":
-		var d: float = p.distance_to(w.p)
-		if d < 270.0 and w.st != "pant":
-			move_dir = (p - w.p).normalized().rotated(0.7)
-			sprint = d < 200.0
-		elif d > 380.0:
-			go(w.p, 300.0)
-	elif down and p.distance_to(at) > 300.0:
-		go(at, 240.0)
-	elif not down:
-		var f := near_rock(p)
-		if p.distance_to(f) > 170.0:
-			go(f, 150.0)
-		elif w.changed and w.st == "swim":              # the floe between it and me
-			go(f + (f - w.p).normalized() * 135.0, 20.0)
+	var down: bool = w.st in w.OPENS
+	if not busy:
+		if down and (at == Vector2.INF or p.distance_to(at) > 270.0):
+			go(at if at != Vector2.INF else w.p, 200.0)
+		elif w.shown and h.phase == "last" and not down:
+			var d: float = p.distance_to(w.p)
+			if d < 230.0:
+				move_dir = (p - w.p).normalized().rotated(0.7)
+				sprint = d < 170.0
+			elif d > 380.0:
+				go(w.p, 300.0)
+		elif not down and h.phase == "fight" and w.st in ["deep", "swim", "close"]:
+			var f := near_rock(p)
+			if p.distance_to(f) > 200.0:
+				go(f, 170.0)
+			elif w.changed and w.move.begins_with("ram"):      # the floe between it and me
+				go(f + (f - w.p).normalized() * 135.0, 20.0)
 	if at != Vector2.INF:
-		if w.st in ["loom", "spit"] and w.gape > 0.5 and w.reel <= 0.0 and p.distance_to(Vector2(w.hp3.x, w.hp3.y)) < 270.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.03 * care:
+		if w.st in ["spit", "frost"] and w.gape > 0.5 and p.distance_to(Vector2(w.hp3.x, w.hp3.y)) < 270.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.03 * care:
 			nade_to = Vector2(w.hp3.x, w.hp3.y) + w.fwd() * 60.0
 			if sc.grenade():
 				nades += 1
 				nade_t = sc.t
-		if best > 0.2:
+		if best > 0.15:
 			fire((at - p).normalized().rotated(rng.randfn(0.0, 0.04)))
 	if int(pl.ammo) < int(sc.stats().mag) * 0.5 and float(pl.reload) <= 0.0 and not down:
 		sc.reload()

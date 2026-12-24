@@ -8,8 +8,9 @@ extends SceneTree
 ## throw, stump, dead, parts, props
 ## ray poses: glide, up, down, bank, dive, feed, coil, lash, crash, dead, broken,
 ## bolt, parts, props
-## stilt poses: stand, walk, spear, stuck, sleep, grab, held, sweep, crawl, crash,
-## belly, broken, dead, parts, props. Poses take
+## stilt poses: stand, walk, spear, stuck, sleep, grab, held, crawl, crash, broken,
+## parts, props
+## crab poses: stand, walk, erupt, smash, guard, sleep, broken, dead, parts. Poses take
 ## the way it faces after a colon, in degrees (0 right, 90 towards you): charge:60
 
 const Voxel = preload("res://src/art/voxel.gd")
@@ -17,6 +18,7 @@ const Worm = preload("res://src/planets/giants/worm_body.gd")
 const Hill = preload("res://src/planets/giants/hill_body.gd")
 const Kraken = preload("res://src/planets/giants/kraken_body.gd")
 const Ray = preload("res://src/planets/giants/ray_body.gd")
+const Crab = preload("res://src/planets/giants/crab_body.gd")
 const Stilt = preload("res://src/planets/giants/stilt_body.gd")
 const Personal = preload("res://src/onfoot/personal.gd")
 const TILT := 42.0
@@ -47,7 +49,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#8f8040")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -311,6 +313,8 @@ func _sheet(v):
 			_krak(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "ray":
 			_ray(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
+		elif kind == "crab":
+			_crab(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif kind == "stilt":
 			_stilt(v, o, poses[i].get_slice(":", 0), deg_to_rad(float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 60.0))
 		elif poses[i] == "parts":
@@ -318,6 +322,48 @@ func _sheet(v):
 		else:
 			_worm(v, o, poses[i])
 		_you(v, o + (Vector2(190, 210) if kind != "worm" else Vector2(190, 215)), -2.0)
+
+func _crab(v, o: Vector2, pose: String, yaw: float):
+	if pose == "parts":
+		var list := ["shell", "belly", "core", "face", "plate", "stalk", "stalk_s", "cone_0", "cone_1", "cone_2", "cone_3", "cone_4", "cone_0_x", "thigh_0", "thigh_1", "shin_0", "shin_1", "toe_0", "toe_1", "arm", "wrist", "hand_0", "hand_0_x", "hand_1", "hand_1_x", "finger_0", "finger_1"]
+		for i in range(list.size()):
+			var p := o + Vector2((i % 6 - 2.5) * 215.0, (i / 6 - 2.4) * 230.0)
+			v.put_limb("vx_gb_crab_" + list[i], Vector3(p.x, p.y, 0), Basis(Vector3(0, 0, 1), yaw), Vector3.ZERO, 1.0, 0.0, p.y)
+		return
+	var b := {"at": Vector3(o.x, o.y, Crab.STAND * Crab.VOX), "way": Crab.axes(yaw), "feet": [], "ground": func(_p): return 0.0, "order": o.y, "mouth": 0.15, "lost": {}, "petal": [0.0, 0.0, 0.0, 0.0, 0.0], "core": 0.3,
+		"claw": [[Vector3(92, 92, 8), Vector3(0.75, -0.65, -0.12), 0.25, 0.6], [Vector3(96, -90, 4), Vector3(0.85, 0.52, -0.12), 0.2, 0.45]], "eyes": [Vector2(0.1, 0.0), Vector2(-0.1, 0.1)]}
+	var f := Vector3(cos(yaw), sin(yaw), 0)
+	var r := Vector3(-f.y, f.x, 0)
+	for i in range(8):
+		var h := Crab.home(o, yaw, i)
+		b.feet.append(Vector3(h.x, h.y, 0))
+	match pose:
+		"walk":
+			for i in [0, 3, 4, 7]:
+				b.feet[i] += r * 34.0 + Vector3(0, 0, 34)
+			for i in [1, 2, 5, 6]:
+				b.feet[i] -= r * 26.0
+			b.way = Crab.axes(yaw, 0.0, 0.05)
+		"erupt":
+			b.petal = [0.75, 0.95, 0.85, 1.0, 0.8]
+			b.core = 1.0
+			b.mouth = 0.9
+			b.at.z = 36.0 * Crab.VOX
+			b.claw = [[Vector3(80, 108, 0), Vector3(0.6, 0.75, -0.2), 0.1, 0.9], [Vector3(84, -106, 0), Vector3(0.6, -0.7, -0.2), 0.1, 0.8]]
+		"smash":
+			b.claw[0] = [Vector3(70, 100, 80), Vector3(0.75, -0.30, 0.45), 0.35, 1.0]
+			b.way = Crab.axes(yaw, 0.10, -0.06)
+			b.mouth = 0.7
+		"guard":
+			b.claw = [[Vector3(104, 62, 16), Vector3(0.18, -0.95, 0.05), 0.9, 0.0], [Vector3(96, -72, 2), Vector3(0.25, 0.9, 0.0), 0.7, 0.0]]
+		"sleep":
+			b.at.z = -14.0 * Crab.VOX
+			b.shut = true
+		"broken":
+			b.lost = {"c0": true, "c1": true, "p1": true, "p4": true}
+			b.core = 0.8
+			b.mouth = 0.6
+	Crab.draw(v, b)
 
 func _stilt(v, o: Vector2, pose: String, yaw: float):
 	if pose in ["parts", "props"]:

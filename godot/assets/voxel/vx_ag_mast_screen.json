@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_mast_screen",
+ "voxel": 1.5,
+ "w": 140,
+ "h": 16,
+ "pad": 1,
+ "depth": 90,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
