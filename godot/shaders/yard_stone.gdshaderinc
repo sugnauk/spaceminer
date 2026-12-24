@@ -77,6 +77,8 @@ Stone yard_stone(vec2 gt) {
 	else if (yard == 4) { s = _rows((gt + bend * 0.3).yx, vec2(30.0, 5.0), 0.7); s.c = s.c.yx + bend * 0.7; }     // boards
 	else if (yard == 5) s = _cells(p, 8.5, 0.12, true);           // heads of basalt columns
 	else if (yard == 6) s = _rows(gt + bend * 0.25, vec2(24.0, 17.0), 0.6);         // hull plates
+	else if (yard == 9) s = _cells(p, 2.9, 0.7, false);           // pebbles set on edge, in waves
+	else if (yard == 10) s = _cells(p, 8.0, 0.5, true);           // ends of logs
 	else s = _rows(p, vec2(7.0, 3.6), 0.2);                       // bricks
 	s.c -= bend * (yard == 1 ? 0.0 : (yard == 3 ? 0.3 : (yard == 6 ? 0.25 : (yard == 8 ? 0.5 : 1.0))));
 	return s;
@@ -90,6 +92,25 @@ int yard_look(Stone s, vec2 gt, out float up) {
 		vec2 o = gt - s.c;
 		if (abs(fract(atan(o.x, max(o.y, 0.01)) * 2.6) - 0.5) < 0.09) { up -= 0.4; return yard_m.w; }
 		return s.id < 0.6 ? yard_m.x : yard_m.y;
+	}
+	if (yard == 9) {                                   // the pattern is in the colours: rows of arcs, like water
+		up = -0.3;
+		if (s.edge < 0.22) return yard_m.w;
+		up = 0.1 + min(s.edge - 0.22, 1.0) * 0.7 + s.id * 0.3;
+		vec2 a = s.c / 34.0;
+		a.x += mod(floor(a.y * 2.0), 2.0) * 0.5;
+		vec2 q = vec2(fract(a.x) - 0.5, fract(a.y * 2.0) * 0.5);
+		float r = fract(length(q) * 5.0);
+		return s.id > 0.93 ? yard_m.y : (r < 0.36 ? yard_m.z : (r < 0.68 ? yard_m.y : yard_m.x));
+	}
+	if (yard == 10) {                                  // rings of growth, bark round them
+		up = -0.6;
+		float d = length(gt - s.c), wide = 2.9 + s.id * 1.1;
+		if (d > wide || s.edge < 0.25) return yard_m.w;
+		up = 0.7 + (fract(s.id * 7.0) - 0.5) * 0.7;
+		if (d > wide - 0.8) return yard_m.z;
+		if (fract(d * 0.62 + s.id) < 0.3) up -= 0.3;
+		return fract(d * 0.62 + s.id) < 0.3 ? yard_m.y : yard_m.x;
 	}
 	float joint = yard == 1 ? 0.12 : (yard == 6 ? 0.5 : (yard == 2 || yard == 7 || yard == 3 ? 0.4 : 0.7));
 	up = -0.4;

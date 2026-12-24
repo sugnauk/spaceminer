@@ -1,0 +1,12 @@
+{
+ "name": "vx_om_greatshell",
+ "voxel": 1.5,
+ "w": 218,
+ "h": 122,
+ "pad": 1,
+ "depth": 47,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

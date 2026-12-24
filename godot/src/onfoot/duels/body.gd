@@ -98,7 +98,7 @@ static func on_chest(o: Dictionary, p: Vector3) -> Vector3:
 	return (o.waist as Vector3) + (o.chest as Basis) * p * VOX
 
 ## Draws a rig. more: what else they carry, [model, at, way, pivot, bias].
-## o besides: order, flash, ground, toes, torso (its model's name), pads.
+## o besides: order, flash, ground, toes, torso and head (their models' names), pads.
 static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 	var n: String = sp.n
 	var all: Array = []            # [near, model, at, way, pivot]
@@ -110,7 +110,7 @@ static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 	var ln: Dictionary = sp.long
 	put.call(n + "hips", o.hip, o.hway, Vector3(0, 0, float(sp.sock)), o.hip)
 	put.call(n + str(o.get("torso", "torso")), wa, ch, Vector3.ZERO, wa + ch * Vector3(0, 0, 7) * VOX)
-	put.call(n + "head", o.neck, o.hdway, Vector3(0, 0, 0.6), (o.neck as Vector3) + (o.hdway as Basis) * Vector3(0, 0, 5) * VOX, 1.0)
+	put.call(n + str(o.get("head", "head")), o.neck, o.hdway, Vector3(0, 0, 0.6), (o.neck as Vector3) + (o.hdway as Basis) * Vector3(0, 0, 5) * VOX, 1.0)
 	for s in [-1, 1]:
 		var k := "r" if s > 0 else "l"
 		var sh: Vector3 = o["sh_" + k]

@@ -134,7 +134,7 @@ func test_dev_jumps():
 		ok(dm.jump.list(str(c[0])).size() >= 3, "dev jumps: %s has a list" % c[1])
 	var trips := [["boss", "ivy", "derelict"], ["boss", "vesna", "surface"], ["boss", "warden", "warbase"], ["giant", "worm", "surface"], ["giant", "hill", "surface"],
 		["foot", "site:vault", "derelict"], ["foot", "land:hunt", "surface"], ["foot", "land:chase", "surface"], ["foot", "land:rooftop", "roofs"], ["foot", "land:settle", "surface"],
-		["run", "ivy:1", "derelict"], ["run", "dax:0", ""], ["run", "ivy:3", "derelict"], ["story", "dead_air:0", ""], ["story", "the_hunt:3", "surface"], ["story", "sixth_ship:%d" % g.story.steps("sixth_ship").size(), ""], ["story", "patient_light:%d" % g.story.steps("patient_light").size(), ""], ["event", "storm", ""]]
+		["run", "ivy:1", "derelict"], ["run", "dax:0", ""], ["run", "ivy:3", "derelict"], ["story", "dead_air:0", ""], ["story", "the_hunt:3", "surface"], ["story", "sixth_ship:%d" % g.story.steps("sixth_ship").size(), ""], ["story", "patient_light:%d" % g.story.steps("patient_light").size(), ""], ["story", "first_hands:%d" % g.story.steps("first_hands").size(), ""], ["event", "storm", ""]]
 	for x in trips:
 		t.fresh()
 		g.settings[dm.KEY] = true

@@ -88,14 +88,16 @@ class Nose:
     """A nose to build in: `m` the model, X and Y its columns in tiles, `room`
     the floor there is, `half` how wide it is at a row."""
 
-    def __init__(self, key, half=None):
+    def __init__(self, key, half=None, tiles=0):
         """half: a function of the row for a nose of glass built on ahead of
-        the hull; left out, the nose is as wide as the hull is there."""
+        the hull; left out, the nose is as wide as the hull is there. tiles:
+        how wide the bridge is, for a deck drawn in its hull's shape."""
         up, u, x0, y0, self.cols, self.rows = outline(key)
         front_row, w = opening(key)
         self.top = front_row
         inset = (1 if self.cols >= 5 else 0) if self.cols < 13 else (self.cols - 9) // 2
-        self.wide = self.cols / 2.0 - inset
+        self.wide = tiles / 2.0 if tiles else self.cols / 2.0 - inset
+        self.dark = False
         cells = int((self.wide * 2 + 0.82) * 32) // 2 * 2
         h = int(round((FORE - front_row) * 32)) // 2 * 2
         self.m = m = model(cells, h, DECK + HIGH)
@@ -312,17 +314,21 @@ class Nose:
         out = K.erode(self.full | (self.Y > FORE - 0.06), 2)
         m.g[rim & out, DECK + 7] = M[s["t"]]
         pane = rim & out & ~K.erode(self.full | (self.Y > FORE - 0.06), 4)
-        m.g[pane, DECK + 7:DECK + 21] = M["glass"]
+        m.g[pane, DECK + 7:DECK + 21] = M[s["a2"] if self.dark else "glass"]
         bar = pane & ((np.floor(np.abs(self.X * 32)) % bars < 3) | (np.abs(self.Y * 32 % bars) < 3) & (np.abs(self.X) > self.wide - 0.6))
         m.g[bar, DECK + 7:DECK + 22] = M[s["a"]]
         m.g[pane, DECK + 21] = M[s["a2"]]
+        if self.dark:
+            lit = rim & out & (np.mod(np.abs(self.X * 32) + 12, bars) < 5) & (self.Y < self.top + 0.4)
+            m.g[lit, DECK + 9:DECK + 12] = M[s["light"]]
         m.g[self.full & ~K.erode(self.full, 1), 4:8] = M[s["t2"]]
 
 
-def bay(key, shape, by=1.0, bars=24):
+def bay(key, shape, by=1.0, bars=24, tiles=0, dark=False):
     """A nose of glass in its maker's colours, floor and windscreen made.
     shape: bow (a round window), prow (a point), box (chamfered), step (built
-    out in frames); `by`: how much narrower it is at the front."""
+    out in frames); `by`: how much narrower it is at the front. dark: plate
+    and lamps for the panes, where there is more ship ahead of it."""
     front_row, _ = opening(key)
     n = None
 
@@ -339,7 +345,8 @@ def bay(key, shape, by=1.0, bars=24):
     # (the width is known only once the nose has read its hull)
     n = Nose.__new__(Nose)
     n.wide = 0
-    n.__init__(key, half)
+    n.__init__(key, half, tiles)
+    n.dark = dark
     n.room &= n.Y > n.top + 0.3
     return n
 
@@ -792,7 +799,7 @@ SIDES = {"seeker": ("hlx", 2.3, seeker_side), "broadsword": ("war", 2.3, broadsw
          "nightjar": ("umb", 2.3, nightjar_side), "nomad": ("hlx", 2.3, nomad_side)}
 
 
-MORE = ("ship_noses_hull", "ship_noses_bay")
+MORE = ("ship_noses_hull", "ship_noses_bay", "ship_noses_small", "ship_noses_large")
 
 
 def models(want=()):

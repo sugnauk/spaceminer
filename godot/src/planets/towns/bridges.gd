@@ -6,6 +6,7 @@ extends RefCounted
 ##   pier    planks on piles, ropes and lamps      boats   planks over moored hulls
 ##   truss   yellow steel arch over the ice        iron    plates and chains over lava
 ##   timber  logs with a crossed rail        rope    slats on ropes, hung with creepers
+##   brass   green plate, a brass balustrade with globe lamps
 ## track() lays rails, log slides and conveyors the same way (outpost_second.py).
 
 const Gen := preload("res://src/planets/surface_gen.gd")
@@ -15,8 +16,8 @@ const STEP := 48.0               # a piece along the road, world units (32 voxel
 const EDGE := 27.0               # its rails from the middle
 const TOP := 24.0                # the walking side over the foot of the model
 const HUMP := 0.25               # how far it stands over the bank, in levels
-const LAMPS := {"pier": "#ffcf8a", "boats": "#ffcf8a", "truss": "#ffd890", "iron": "#ff7a2c", "timber": "#ffc27a", "rope": "#ffcf8a"}
-const DECKS := {"pier": 2, "boats": 2, "truss": 1, "iron": 2, "timber": 1, "rope": 2}
+const LAMPS := {"pier": "#ffcf8a", "boats": "#ffcf8a", "truss": "#ffd890", "iron": "#ff7a2c", "timber": "#ffc27a", "rope": "#ffcf8a", "brass": "#ffe0a0"}
+const DECKS := {"pier": 2, "boats": 2, "truss": 1, "iron": 2, "timber": 1, "rope": 2, "brass": 1}
 
 ## A road on level l along the points a (tiles) that bridges whatever lies
 ## lower or wet on its way. half: of the road on dry land.
