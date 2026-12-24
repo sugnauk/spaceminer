@@ -90,13 +90,22 @@ const GROWN := {
 	"seeker": {"k": 1.6},
 	"sparrow": {"k": 1.35},
 	"wraith": {"k": 1.15},
-	"talon": {"k": 1.75, "aft": 4.0, "folded": 0.8},
+	"talon": {"k": 1.75, "aft": 2.0, "folded": 0.8},
 	"swift": {"k": 1.15},
 	"vesper": {"k": 1.55},
 	"gemini": {"k": 1.2, "aft": 1.0},
 	"barnacle": {"k": 1.25},
 	"outrider": {"k": 1.4, "aft": 1.0},
 	"gaff": {"k": 1.3},
+	"starling": {"k": 1.2},
+	"flint": {"k": 1.3},
+	"tusker": {"k": 1.15},
+	"stiletto": {"k": 1.5},
+	"partisan": {"k": 1.45, "aft": 1.0},
+	"petrel": {"k": 1.05},
+	"tern": {"k": 1.1},
+	"drover": {"k": 1.05},
+	"mistral": {"k": 1.2},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.

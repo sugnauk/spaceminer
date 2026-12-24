@@ -643,7 +643,7 @@ def gaff_deck():
     rnd = np.random.RandomState(12)
     for i in range(30):                                                       # coins
         x, y = 3.4 + rnd.normal(0, 0.8), rnd.uniform(8.6, 12.5)
-        d.put(np.hypot(d.X - x, d.Y - y) < 0.055, "gold" if i % 3 else "gold2", 1)
+        d.put(np.hypot(d.X - x, d.Y - y) < 0.06, "gold" if i % 3 else "gold2")
     d.wear(ho & (d.h == 0), "war_gun", 14, 5, 0.5)
     return d
 

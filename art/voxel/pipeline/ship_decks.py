@@ -40,7 +40,7 @@ M = V.M
 line3 = KL.line3
 HLX, TID, WAR = S["hlx"], S["tid"], S["war"]
 SLAB = 11
-MORE = ("ship_decks_small", "ship_decks_dash", "ship_decks_medium", "ship_decks_quiet", "ship_decks_work",
+MORE = ("ship_decks_small", "ship_decks_dash", "ship_decks_slim", "ship_decks_medium", "ship_decks_quiet", "ship_decks_work",
         "ship_decks_long", "ship_decks_guard", "ship_decks_night")
 BASE = 3
 WALL = 22            # a partition's height over the deck
@@ -135,7 +135,7 @@ class Deck:
 
     def text(self, s, x, y, k, mat, mask=None, turned=False):
         """Stencilled letters, k painted dots to a dot of the letter."""
-        glyph = {"A": "01110100011000111111100011000110001", "B": "11110100011000111110100011000111110", "D": "11110100011000110001100011000111110",
+        glyph = {"8": "01110100011000101110100011000101110", "A": "01110100011000111111100011000110001", "B": "11110100011000111110100011000111110", "D": "11110100011000110001100011000111110",
                  "E": "11111100001000011110100001000011111", "F": "11111100001000011110100001000010000", "G": "01111100001000010011100011000101111",
                  "H": "10001100011000111111100011000110001", "I": "11111001000010000100001000010011111", "K": "10001100101010011000101001001010001",
                  "L": "10000100001000010000100001000011111", "M": "10001110111010110101100011000110001", "N": "10001110011010110011100011000110001",
