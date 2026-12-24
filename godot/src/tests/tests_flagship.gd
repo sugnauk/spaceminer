@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_leave_seat, test_walk_aboard, test_flight_deck, test_respawn_and_loss, test_prices, test_copies_and_claims, test_bay_wingmen]
+	return [test_capitals, test_leave_seat, test_walk_aboard, test_attacked_aboard, test_flight_deck, test_respawn_and_loss, test_prices, test_copies_and_claims, test_bay_wingmen]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -129,7 +129,7 @@ func test_walk_aboard():
 	ab.step(0.1)
 	ok(ab.alert_text() != "", "hostiles close raise the alarm aboard")
 	g.S.worlds[0].warships = []
-	ab.step(0.1)
+	ab.step(ab.CLEAR_T + 0.1)
 	ok(ab.alert_text() == "", "the alarm clears when they're gone")
 	# back to the seat
 	room.player.p = lay.seat_p + Vector2(0, 12)
@@ -145,6 +145,81 @@ func test_walk_aboard():
 	ok(room2.launch < 0.0 and not ab.active(), "launch key in your seat aboard just resumes flying")
 	g.ship.autopilot = false
 	g.waypoint = null
+
+## Attacked while you walk: a warning before they are in range, then time to
+## reach the seat before the ship can be lost.
+func test_attacked_aboard():
+	var ab = g.aboard
+	_space()
+	_fly("nomad")
+	g.pilot.st().crew = false
+	g.S.flag_hp = g.combat.flag_max()
+	ok(ab.leave_seat() and ab.active(), "you get up with nobody about")
+	var e: Dictionary = g.combat.spawn_pirate(0, "gunship", g.S.player + Vector2(850, 0))
+	ab.step(0.1)
+	ok(ab.alarm and ab.hold > 0.0 and not ab.card().is_empty(), "the alarm goes off before a pirate is in range, and the hull is braced")
+	ok(ab.leave_lock() != "", "and you can't get up while they are that close")
+	var hp0: float = g.combat.flag_max()
+	for i in range(int((ab.HOLD_T - 1.0) / 0.1)):
+		ab.step(0.1)
+		g.combat.hit_player(hp0 * 0.2, "rust", e.p)
+	ok(not g.combat.flag_down() and g.combat.flag_hp() >= hp0 * ab.HOLD_HULL - 0.01 and g.damage.spread.crit() <= 0.0,
+		"no fire takes the hull below half while it is braced (%d%%)" % roundi(g.combat.flag_hp() / hp0 * 100.0))
+	ab.step(1.5)
+	for i in range(8):
+		g.combat.hit_player(hp0 * 0.2, "rust", e.p)
+	ok(g.combat.flag_down() or g.combat.flag_hp() < hp0 * ab.HOLD_HULL, "stay out of the seat and the ship can be lost")
+	if ab.active():
+		ab.take_seat()
+	g.S.relaunch = 0.0
+	g.S.worlds[0].warships = []
+	g.damage.spread.reset()
+	# a hit from out of sight raises it too, and the seat keeps only a moment of it
+	_space()
+	_fly("nomad")
+	g.S.flag_hp = g.combat.flag_max()
+	ab.leave_seat()
+	g.combat.hit_player(1.0, "rust", g.S.player + Vector2(2000, 0))
+	ok(ab.alarm and ab.hold > 0.0, "the first hit raises the alarm whoever fired it")
+	ab.take_seat()
+	ab.step(0.1)
+	ok(ab.hold <= ab.SEAT_T, "back in the seat it lasts a moment longer")
+	ab.step(ab.SEAT_T)
+	ok(is_equal_approx(ab.brace(5.0), 5.0), "and then every hit counts")
+	g.S.flag_hp = g.combat.flag_max()
+	# the walk to the seat fits in the time, on every ship
+	var worst := 0.0
+	var who := ""
+	for h in g.db.data.HULLS:
+		_space()
+		_fly(str(h.key))
+		if not ab.leave_seat():
+			continue
+		var room = g.scenes.mode_node
+		var secs: float = _walk_far(room, room.ship.seat_p + Vector2(0, 14)) / (room.SPEED * float(room.spec.pace))
+		if secs > worst:
+			worst = secs
+			who = str(h.name)
+		ab.take_seat()
+	ok(worst > 0.0 and worst < ab.HOLD_T - 3.0, "the longest walk to the seat leaves time to spare (%s, %.1f s)" % [who, worst])
+
+## The longest walk from a point to anywhere on the deck, in world units.
+func _walk_far(room, start: Vector2) -> float:
+	var step := 8.0
+	var dist := {Vector2i.ZERO: 0.0}
+	var q: Array = [Vector2i.ZERO]
+	var far := 0.0
+	var i := 0
+	while i < q.size() and i < 40000:
+		var c: Vector2i = q[i]
+		i += 1
+		far = maxf(far, float(dist[c]))
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var n: Vector2i = c + d
+			if not dist.has(n) and not room.blocked(start + Vector2(n) * step, 6.0):
+				dist[n] = float(dist[c]) + step
+				q.append(n)
+	return far
 
 func test_flight_deck():
 	var fs = g.flagship

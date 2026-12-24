@@ -2101,7 +2101,11 @@ class Hud extends Control:
 			suit.set_prompt("")
 			return
 		var jobs: Array = room.repair.lines() if room.repair != null and room.launch < 0.0 and room.in_ship() else []
-		suit.set_objective("DAMAGE CONTROL" if not jobs.is_empty() else "", jobs)
+		var raid: Array = g.aboard.card() if room.aboard else []
+		if raid.is_empty():
+			suit.set_objective("DAMAGE CONTROL" if not jobs.is_empty() else "", jobs)
+		else:
+			suit.set_objective(raid[0], raid[1])
 		var msg := ""
 		if room.launch >= 0.0:
 			var dr = room.doors[room.bay] if room.bay < room.doors.size() and not room.external else null
@@ -2113,7 +2117,7 @@ class Hud extends Control:
 				msg = "Bay door opening  ·  %d%%" % int(dr.k * 100.0)
 		elif room.repair != null and room.repair.busy():
 			msg = {"fire": "Putting the fire out", "hole": "Welding", "fuse": "Working on the fuses"}[str(room.repair.work.kind)] + "  ·  %d%%" % int(room.repair.progress() * 100.0)
-		elif room.aboard and g.get("aboard") != null and g.aboard.alert_text() != "":
+		elif room.aboard and g.get("aboard") != null and g.aboard.alert_text() != "" and not (room.near is Dictionary and str(room.near.kind) == "seat"):
 			msg = g.aboard.alert_text()
 		elif room.player.seated:
 			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")

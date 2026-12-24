@@ -70,6 +70,7 @@ const TRIP_CREDIT := {"lightspeed": 45.0, "jump": 90.0, "cruise": 0.0, "hop": 30
 const HOP_SHARE := 0.6             # a lightspeed hop inside a planet's space rolls at this share (v0.68)
 const GRACE := 600.0               # no events in a new game's first 10 minutes
 const TUTORIAL_GRACE := 1800.0     # ...or while the tutorial runs, up to 30 minutes
+const FIRST_SAFE := 1800.0         # no ambushes from the tutorial to your first finished job, for this much travel at most
 const CRUISE_LEG := 120.0          # seconds of fast flight far out that count as a trip
 const CRUISE_SPEED := 0.5          # share of top speed that counts as cruising
 const CRUISE_CLEAR := 2500.0       # how far from the station a cruise counts (v0.68: bigger space)
@@ -124,12 +125,13 @@ func connect_bus():
 	g.bus.location_entered.connect(_on_enter)
 	g.bus.ship_destroyed.connect(_on_destroyed)
 	g.bus.crime.connect(amb.owe)
+	g.bus.contract.connect(_on_contract)
 
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
 	return {"clock": 0.0, "last": -COOLDOWN, "since": MIN_TRIPS, "rolls": 0, "fired": 0, "cruise": 0.0,
-		"by_kind": {}, "rescues": 0, "won": 0, "escaped": 0, "traps": 0, "storms": 0, "derelicts": 0, "earned": 0.0, "paid": 0, "grudge": {}, "debt": {}, "trader": {}}
+		"by_kind": {}, "rescues": 0, "won": 0, "escaped": 0, "traps": 0, "storms": 0, "derelicts": 0, "earned": 0.0, "paid": 0, "grudge": {}, "debt": {}, "trader": {}, "safe": {}}
 
 ## Loading a save: whatever an event had spawned is cleared (the event
 ## itself was runtime only and is gone).
@@ -218,6 +220,27 @@ func lock() -> String:
 		return "too soon"
 	return ""
 
+## The tutorial is over (guided_start.gd): nobody ambushes you until you have
+## finished a job of your own. Ambushes that belong to a job still come.
+func start_safe():
+	st().safe = {"done": int(g.S.contracts.get("done", 0)), "until": float(st().clock) + FIRST_SAFE}
+
+## On the way to, or busy with, the first job after the tutorial.
+func first_trip() -> bool:
+	var s := st()
+	var f: Dictionary = s.get("safe", {})
+	if f.is_empty():
+		return false
+	if int(g.S.contracts.get("done", 0)) > int(f.done) or float(s.clock) > float(f.until):
+		s.safe = {}
+		return false
+	return true
+
+## Work that isn't on the contract board (on foot, hauls, rescues) counts too.
+func _on_contract(info: Dictionary):
+	if str(info.get("state", "")) == "done":
+		st().safe = {}
+
 func cooldown_left() -> float:
 	var s := st()
 	return maxf(0.0, COOLDOWN - (float(s.clock) - float(s.last)))
@@ -237,6 +260,8 @@ func roll_trip(sec: String, how: String) -> String:
 	var kind := pick(sec, rng.randf())
 	if kind != "ambush" and amb.hunted() and rng.randf() < HUNT_SHARE:
 		kind = "ambush"          # somebody you wronged has found you
+	if kind == "ambush" and first_trip():
+		return ""
 	count(kind)
 	return kind
 
@@ -251,7 +276,7 @@ func count(kind: String):
 ## Pirates after the freight in your hold (merchant.gd step_interdict): an
 ## ambush under the same limits as the rest. False when it is too soon.
 func freight_ambush() -> bool:
-	if lock() != "" or g.dilemmas.truce(g.db.system_of(int(g.S.current))):
+	if lock() != "" or first_trip() or g.dilemmas.truce(g.db.system_of(int(g.S.current))):
 		return false
 	count("ambush")
 	queue("ambush", int(g.S.current))
