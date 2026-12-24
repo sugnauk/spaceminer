@@ -2,6 +2,53 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.321.0 (2026-12-24)
+
+- Big rocks are now broken by hand: hold the trigger to heat them, let go to cool them, and keep the charge in the green band.
+- A clean break splits the whole rock into loose pieces, with nothing left to cut again. Overheat it and it blows, taking half the ore and a bite out of your ship.
+- A scan shows a big rock's size, toughness, temper and what is in it. Uneasy and wild rocks flare before they surge.
+- Ore from clean breaks sells for contract money, even plain iron.
+- Small rocks are as easy as before, and drills work the same way as lasers.
+- Hire a crew. Walk up to almost anyone in a station or a city, haggle over a price, and they join you. A few people at every station are looking for a ship, and now and then it's somebody special
+- Your crew live with you. They sit round the table with hot drinks, talk, and run to their stations when there is trouble. They change ships when you do, and wait at your base when you fly a small one
+- Every job helps: co-pilots, gunners, engineers, medics, cooks, navigators and quartermasters, and they get better with time
+- If your ship is lost your crew get out in escape pods. Fly back and pick them up, or pay for a rescue at the new rescue desk in every station
+- Craft armour from the giants: Hillback, Ice kraken, Storm ray, Volcano crab and Stiltwalker each have a full Relic set, made only from their own parts at the workshop bench.
+- Each set wakes its own energy blade and shield and does something no other can: grow a dome, hold enemies with kraken arms, leap in with lightning, erupt in lava bombs, or pin a whole line with roots.
+- The Great worm's armour now has a blade and shield too. Draw it with the melee key, then press reload to burrow.
+- All the graffiti is new: 25 designs sprayed into the walls' own blocks, with quick hand lettering, writers' names, drips and overspray. Some are for fun (koi, a star whale, a snail), some political (tolls, the Senate, the Clans).
+- Every city and station has its own mix of graffiti, with big pieces on house fronts and long ones on terrace walls.
+- Gallows Rock has graffiti and posters on its walls at last.
+- Sunlight now comes through the windows and skylights of your home base, slides across the floor and dims when a ship passes outside.
+- Things light the room around them: the fish tank throws rippling water light, the fireplace flickers and drops embers, holograms, lamps, televisions and plants all cast their own light, and hot food and drinks steam.
+- Rooms you are not in rest at a low light and wake up as you walk in.
+- Aboard your ship in flight the sun swings across the cabins as she turns, and at lightspeed the starlight streams over the deck. After landing her engines glow while they cool.
+- Lamps glow softly, dust drifts in the light and bright floors keep their detail instead of going white.
+- Stand still at home for a while and the HUD fades away until you move.
+- New setting: Display > Atmosphere (Full, Light or Off).
+- A second giant to fight in a small ship: the Nebula leviathan. Hedda Averill rings about it once you have killed the Moon worm, and from then on sends you after one or the other.
+- Fly in through the skeleton of an older one, past lightning that jumps from rib to rib and eels that wake if you boost.
+- Fight it over a sea of cloud: its gold lamps glow under the cloud before it bursts out. Shoot them while it is out, and break its antlers to take away its lightning.
+- When its lamps fail it swallows you. Fly down its throat to its heart and shoot your way out.
+- If your ship is too big to fit, Hedda lends you a Tern for this one.
+- The Oruun now ask for your help. Sit down at Envoy Solune's desk in the Oruun Quarter at Crossroads: your first delivery makes you a Guest, and good work makes you a Friend.
+- Four new kinds of space mission from the Oruun: carry glass bells without cracking them, escort a singing choir whose song mends your shields, find a ship gone silent by listening for its hum, and tune lane chimes that have drifted off their note.
+- Guests are given Glimmer, a small light that follows you on stations and on missions. It lights dark rooms without giving you away, leans towards crates you haven't opened and turns red near an ambush.
+- Friends are given a resonance cutter: you cut doors, relays and wrecks on foot twice as fast, and rocks you break give a fifth more ore.
+- Firing on an Oruun ship costs their trust, and they won't work with anyone at war with the Concord.
+- Fixed: satellites to repair could lie just past the edge your ship can fly to.
+- Eight small ships have new insides drawn by hand: the Skiff, Sparrow, Prospector, Cutter, Mule, Pilgrim, Kestrel and Hound.
+- Holds are as big as what a ship really carries, so the Mule and Trawler are mostly hold, and a full load is stacked and strapped down with a path left to walk.
+- The Nomad, Trawler and Halberd have new insides, each drawn by hand with its own rooms, floor and furniture: a sofa round a fire and a garden, a stove and a winch deck, a shell magazine between bunks and bridge.
+- Doors aboard these ships are no longer all in one line, and each has a table for the crew to sit at.
+- Decorations that no longer fit aboard them go back to your store.
+- Bring down the Stiltwalker and it gets a mural of its own on city and station walls.
+- Meet the Thessil: a second peaceful people, green and broad-faced with leaves for hair. They live among humans on friendly stations, in human clothes or what they grew themselves, and they work as guards, dock crew, pilots, medics and shopkeepers.
+- Humans, Oruun and Thessil mix: they share tables and benches, stop to chat with each other, and all three live in the Oruun Quarter at Crossroads.
+- New codex entry: The Thessil.
+- The toy boss figures in your armoury now stand in scenes that fill the whole table: broken lake ice, dunes, a valley with a stream, crags above the clouds, a woodland glade and a river of lava.
+- The scenes move: water and lava flow, snow falls, sand blows, birds circle the Hillback and lightning strikes near the Storm ray.
+
 ## v0.320.1 (2026-12-24)
 
 - The web version now updates reliably even when several changes land close together.
