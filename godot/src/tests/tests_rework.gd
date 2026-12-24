@@ -3881,7 +3881,9 @@ func test_ship_decks():
 		ok(lay.leaves_way(lay.crate_solids), "%s: with a way left through it" % key)
 		g.S.cargo = had
 		if lay.first_row("hab") >= 0:
-			var door: Vector2 = lay.tile(lay.door_x(5), 6)
+			# her first real doorway: a hall runs on from the bridge without one
+			var hatch: int = lay.hatches[0]
+			var door: Vector2 = lay.tile(lay.door_x(hatch), hatch + 1)
 			ok(lay.leaves_way([]) and not lay.leaves_way([Rect2(door - Vector2(14, 12), Vector2(28, 24))]), "%s: furniture may not shut a doorway" % key)
 		if str(h.cls) == "S":
 			continue                     # no crew aboard a small ship

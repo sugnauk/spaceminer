@@ -63,6 +63,30 @@ const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 ## outline: `k` times the size, the stern running on `aft` tiles past the
 ## ramp's foot, and the share of the beam left with the wings folded.
 const GROWN := {
+	"sojourn": {"k": 1.1, "aft": 3.0},
+	"stevedore": {"k": 1.05, "aft": 2.0},
+	"dragline": {"aft": 1.0},
+	"cauldron": {"aft": 3.0},
+	"dray": {"aft": 4.0},
+	"teamster": {"k": 1.1},
+	"dredger": {"aft": 5.0},
+	"capstan": {"k": 1.05, "aft": 11.0},
+	"leviathan": {"aft": 2.0},
+	"bastion": {"aft": 2.0},
+	"worldbreaker": {"aft": 2.0},
+	"derrick": {"aft": 5.0},
+	"clydesdale": {"aft": 4.0},
+	"albatross": {"k": 1.1, "aft": 1.0},
+	"condor": {"k": 1.04, "aft": 5.0},
+	"seneschal": {"aft": 4.0},
+	"palatine": {"aft": 2.0},
+	"paragon": {"aft": 3.0},
+	"warhammer": {"aft": 4.0},
+	"bombard": {"k": 1.05, "aft": 3.0},
+	"poleaxe": {"aft": 1.0},
+	"culverin": {"k": 1.05, "aft": 5.0},
+	"nocturne": {"aft": 5.5},
+	"cormorant": {"aft": 3.0},
 	"forge": {"k": 1.25, "aft": 1.0},
 	"tender": {"k": 1.1, "aft": 3.0},
 	"harrow": {"k": 1.3, "aft": 1.0},
@@ -644,7 +668,7 @@ func _build_drawn():
 	for e in drawn.set:
 		var p := tile(e[1], e[2])
 		var row: float = drawn.get("floor", {}).get(e[0], e[2])
-		props.append(["vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, tile(0, row).y])
+		props.append([("vx_sk_" + str(e[0])) if str(e[0]).begins_with("large_") else "vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, tile(0, row).y])
 		for b in e.slice(3):
 			solids.append(Rect2(tile(b[0], b[1]), Vector2(float(b[2]) - float(b[0]), float(b[3]) - float(b[1])) * T))
 	for q in drawn.get("seats", []):

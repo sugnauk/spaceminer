@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_bombard_dragon",
+ "voxel": 1.5,
+ "w": 178,
+ "h": 86,
+ "pad": 1,
+ "depth": 62,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}
