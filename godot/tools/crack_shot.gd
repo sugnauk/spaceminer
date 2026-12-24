@@ -3,7 +3,7 @@ extends SceneTree
 ## and the charge on screen.
 ##   xvfb-run -a godot --path godot -s res://tools/crack_shot.gd -- outdir scan,cold,green,hot,clean,blown [zoom] [hull key] [rock size]
 ## A name out of galaxy/odd_rocks.gd KINDS shows that rock being worked, with "!"
-## after it what is left when it has broken clean ("storm!" its strike).
+## after it what is left when it has broken clean ("storm!" its strike) and "?" the rock as you find it, no HUD.
 
 const AT := {"scan": 0.0, "cold": 0.4, "green": 0.0, "hot": 0.96}
 
@@ -37,11 +37,12 @@ func _stage(what: String):
 	w.next_id = 9005 + 8 * (100 - todo.size())
 	rock = g.rocks.add_rock(w, g.S.player + Vector2.from_angle(-0.2) * (size + 105.0), size, 18, 1, 44, int(g.S.current), rng, false)
 	rock.shape = 0
-	rock.odd = what.trim_suffix("!") if g.odd.KINDS.has(what.trim_suffix("!")) else ""
+	rock.odd = what.trim_suffix("!").trim_suffix("?") if g.odd.KINDS.has(what.trim_suffix("!").trim_suffix("?")) else ""
 	g.odd.clear()
 	rock.spin_w = 0.0
+	rock.spin = float(args[6]) if args.size() > 6 else rock.spin
 	rock.speed = 0.0
-	rock.hp = float(rock.max) * (1.0 if what == "scan" else 0.45)
+	rock.hp = float(rock.max) * (1.0 if what == "scan" or what.ends_with("?") else 0.45)
 	g.rocks.rebuild(int(g.S.current))
 
 func _process(_dt: float) -> bool:
@@ -70,6 +71,9 @@ func _process(_dt: float) -> bool:
 	g.zoom = float(args[2]) if args.size() > 2 else 1.6
 	g.zoom_target = g.zoom
 	g.S.fuel = 100.0
+	if what.ends_with("?"):
+		for l in g.find_children("*", "CanvasLayer", true, false):      # the rock alone
+			l.visible = l.layer < 0
 	for it in g.ui.note_items:          # no messages over the rock
 		if is_instance_valid(it[0]):
 			it[0].modulate.a = 0.0

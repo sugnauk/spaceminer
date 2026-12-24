@@ -278,7 +278,7 @@ func draw_rock(v, r: Dictionary):
 	var t := float(g.time)
 	var size := float(r.size)
 	v.add_halo(r.p, 0.0, size * 1.9, row.col.darkened(0.55), t + int(r.id))
-	if k in ["heart", "geode", "molten"]:
+	if k in ["geode", "molten"]:
 		v.add_light(r.p, size * 0.9, size * 1.2, row.col, 0.3 + 0.08 * sin(t * 2.0 + int(r.id)))
 	if g.settings.get("motion", false):
 		return
