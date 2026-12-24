@@ -513,9 +513,9 @@ int pave_scrap(vec2 p, bool fine, out float h) {
 	h = t > 0.5 ? 0.5 : 0.0;
 	float worn = fbm(p * 0.08 + t * 60.0);
 	if (worn > 0.64) return 69;
-	if (t > 0.92) return fract((p.x + p.y) / 12.0) < 0.5 ? 68 : 20;
+	if (t > 0.965) return fract((p.x + p.y) / 12.0) < 0.5 ? 68 : 20;
 	if (t > 0.8) return 206;
-	if (t > 0.7) return 205;
+	if (t > 0.74) return 205;
 	if (t > 0.54) return fract(p.x / 4.0) < 0.3 ? 6 : 39;
 	return t > 0.36 ? 40 : (t > 0.2 ? 105 : (t > 0.1 ? 170 : 77));
 }

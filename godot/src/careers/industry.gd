@@ -408,7 +408,7 @@ func hold_ore() -> int:
 ## fill at the rate of the ship you fly (payscale.gd). Stored or handed over it
 ## is ore like any other.
 func clean_in(i: int) -> int:
-	return mini(int(g.S.get("clean_ore", {}).get(str(i), 0)), int(g.S.cargo[i]))
+	return mini(int(g.S.get("clean_ore", {}).get(str(i), 0)), g.refinery.raw(i))
 
 func add_clean(i: int, n: int):
 	if n <= 0:
@@ -428,7 +428,7 @@ func clean_extra(i: int) -> float:
 
 ## What one unit of ore from your hold fetches on this station's market.
 func hold_price(i: int) -> float:
-	return market_price(i) + clean_extra(i) / maxi(1, int(g.S.cargo[i]))
+	return market_price(i) + (clean_extra(i) + g.refinery.extra(i)) / maxi(1, int(g.S.cargo[i]))
 
 func market_price(i: int) -> float:
 	if material_good(i) != "":
@@ -479,7 +479,7 @@ func sell_hold(i := -1) -> float:
 			continue
 		var good := material_good(r)
 		var pure := clean_extra(r)
-		cr += pure
+		cr += pure + g.refinery.extra(r)
 		extra += pure
 		if good != "":
 			cr += material_sell_price(r) * k
@@ -490,6 +490,7 @@ func sell_hold(i := -1) -> float:
 		g.progress.discover(r, g.S.player)
 		g.S.cargo[r] = 0
 		g.S.get("clean_ore", {}).erase(str(r))
+		g.refinery.sold(r)
 		n += k
 	if n <= 0:
 		return 0.0

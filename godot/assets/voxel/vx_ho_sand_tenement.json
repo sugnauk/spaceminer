@@ -1,0 +1,1 @@
+{"name": "vx_ho_sand_tenement", "voxel": 1.5, "w": 118, "h": 23, "pad": 1, "depth": 111, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_sand_tenement", 0.0, 34.5, 0], ["vx_ho_sand_tenement_s1", 0.0, -10.0, 100]], "reach": 113}

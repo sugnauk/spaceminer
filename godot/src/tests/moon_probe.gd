@@ -1,7 +1,7 @@
 extends RefCounted
 ## Flies a giant's whole job by itself (the Moon worm, or --mb-kind nebula), over and over, and says how it
 ## went (galaxy/deep/):
-##   godot --headless --path godot -- --smoke --moon-bot [--mb-kind moon|nebula] [--mb-tier 1-5] [--mb-hull sparrow] [--mb-reps 3] [--mb-care 0..1] [--mb-guns 1.0] [--mb-trace]
+##   godot --headless --path godot -- --smoke --moon-bot [--mb-kind moon|nebula|ring] [--mb-tier 1-5] [--mb-hull sparrow] [--mb-reps 3] [--mb-most 600] [--mb-care 0..1] [--mb-guns 1.0] [--mb-trace]
 
 const DT := 1.0 / 60.0
 var g
@@ -59,7 +59,7 @@ func run():
 	var won := 0
 	var reps := int(arg("--mb-reps", "2"))
 	for i in range(reps):
-		var o := fly(tier, hull, float(arg("--mb-care", "1.0")), i + int(arg("--mb-seed", "0")), 600.0, "--mb-trace" in OS.get_cmdline_user_args(), arg("--mb-kind", "moon"))
+		var o := fly(tier, hull, float(arg("--mb-care", "1.0")), i + int(arg("--mb-seed", "0")), float(arg("--mb-most", "600")), "--mb-trace" in OS.get_cmdline_user_args(), arg("--mb-kind", "moon"))
 		won += 1 if o.won else 0
 		print("tier %d %s: %s in %.0f s (way in %.0f), %d falls, hp %.2f, %d bands, %d dodged, met by %s" % [tier, hull, o.how, o.sec, o.way, o.falls, o.hp, o.bands, o.dodged, str(o.hurts.map(func(q): return "%s/%s" % [q[1], q[0]]))])
 	print("moon bot: %d of %d won" % [won, reps])

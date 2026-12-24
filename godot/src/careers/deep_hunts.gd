@@ -7,8 +7,8 @@ extends RefCounted
 ##
 ## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
 ## glowing split in it stands off its planet, or a bank of cloud with old bones
-## in it (BEASTS: the Moon worm first, then the Nebula leviathan, then
-## whichever you have killed less often). [Use] over it takes you in
+## in it, or a black gap in ice rings (BEASTS: the Moon worm first, then the
+## Nebula leviathan, then the Ring eel, then whichever you have killed least). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
 ## at the mouth.
@@ -50,6 +50,15 @@ const BEASTS := {
 		"take": "Haulers wedge in those ribs, so go small. If yours won't fit I'll have a %s waiting. When the cloud lights up under you, don't be there.",
 		"back": "Spat you out, did it? It'll be whole again when you go back, but it hasn't learned a thing. You have.",
 		"done": "All its lamps went out, one after another. I'm told you came out of the side of it. I'm not going to ask."},
+	"ring": {"loan": "stiletto", "look": "ring", "model": "vx_dp_eel_skull",
+		"job": "Kill the Ring eel in the ice rings off %s. Small, fast ships only", "into": "the gap", "enter": "Dive into the gap", "label": "THE EEL'S GAP",
+		"steps": ["Dive into the gap in the rings", "Catch the Ring eel and stay in its wake", "Kill the Ring eel"],
+		"hello": ["Hedda. You've seen the gap in a planet's rings? People say a moon sweeps it clean. Not this one. Something goes round in it, pilot, and it hasn't stopped in all the years I've had a glass on it."],
+		"found": ["There's a fresh gap in somebody's rings, black as a boot, and a red spark going round in it every nine hours. Bring something quick.",
+			"An ice crew lost its tug to a thing it called a train. There are no trains out there. Small and fast, please."],
+		"take": "It won't wait for you, so go fast. If yours is too big I'll have a %s fuelled at the edge. Get in behind it: the wake will carry you.",
+		"back": "Threw you off, did it? The cold will have closed it up again by the time you're back. You know where it turns now.",
+		"done": "The red light's gone out, and there's ice drifting back into that gap already. In a year nobody will know there was a road there."},
 }
 
 var g

@@ -24,6 +24,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
+import city_hive  # noqa: E402
+import city_plain  # noqa: E402
+import city_glass  # noqa: E402
+import city_ice  # noqa: E402
+import city_sand  # noqa: E402
+import city_rust  # noqa: E402
+import city_skins  # noqa: E402
 from buildkit import PAINT, STOREY as S, TRIM, Build  # noqa: E402
 
 G = 3                             # the footing every house stands on
@@ -31,7 +38,8 @@ NEON_LIT = ("hn_warm", "hn_warm", "hn_warm2", "hn_cyan", "hn_pink", "hn_lilac")
 
 
 def start(look, low, high, seed):
-    b = Build(118, 70 if low else 94, high, "h_" + look, seed)
+    size = (118, 70 if low else 94, high)
+    b = city_skins.Skinned(city_skins.on[0], *size, seed) if city_skins.on[0] else Build(*size, "h_" + look, seed)
     b.x, b.s, b.n = 57, -(33 if low else 45), 33 if low else 45      # half its width, its south and north sides
     b.put(-58, 58, b.s, b.n + 1, 0, G, "hn_conc3")
     return b
@@ -669,6 +677,57 @@ def nl_bowl():
     return b
 
 
+def _skater(b, x, y, z, coat, lean):
+    """Somebody on a board, `lean` cells over to one side."""
+    b.put(x - 6, x + 7, y - 2, y + 2, z, z + 2, "hn_pink")
+    for q in (-4, 4):
+        b.put(x + q - 1, x + q + 1, y - 2, y + 2, z - 1, z, "dark")
+    b.bar((x - 3, y - 1, z + 2), (x - 1 + lean // 2, y - 1, z + 9), "hn_ink", 3)
+    b.bar((x + 3, y - 1, z + 2), (x + 1 + lean // 2, y - 1, z + 9), "hn_ink", 3)
+    b.put(x - 3 + lean, x + 4 + lean, y - 2, y + 3, z + 9, z + 18, coat)
+    b.bar((x - 3 + lean, y, z + 15), (x - 10 + lean, y, z + 18), coat, 2)
+    b.bar((x + 3 + lean, y, z + 15), (x + 10 + lean, y, z + 13), coat, 2)
+    b.ball(x + lean * 1.3, y, z + 21, 3.4, 3.4, 3.6, "hn_milk")
+
+
+def nl_ramp():
+    """A skate park on a workshop: a timber half pipe, a rail and a box."""
+    b = start("neon", True, 104, 73)
+    top = G + 40
+    b.block(-56, 56, -27, 33, G, top, b.panels("hn_plum3", "hn_plum", "hn_plum2", 28, 20))
+    b.shop(-50, -14, -28, G, "hn_pink", "hn_cyan", "hn_pink", None, 18)
+    b.roller(0, 34, -27, G, 26, PAINT, up=0.8)
+    b.flat(-57, 57, -28, 34, top, b.flags("hn_conc2", "hn_conc", "hn_conc3", 18), "hn_plum2", 5, "hn_milk2")
+    t, _r = b.lap("wood_warm", "wood_warm2", "bark", 6)(110, 60, 0, 0)
+    y0, y1 = -8, 30                                          # the pipe runs north, its end open to the street
+    for i in range(-52, 25):
+        q = max(0, abs(i + 14) - 13) / 25.0
+        h = 2 + int(26 * (1 - math.sqrt(max(1 - q * q, 0)))) if q < 1 else 28
+        b.put(i, i + 1, y0, y1, top, top + h, "wood_warm2")
+        for j in range(y1 - y0):
+            b.g[i + b.ox, y0 + j + b.oy, top + h - 1] = t[i + 52, j]
+        b.put(i, i + 1, y0, y0 + 2, top, top + h, "hn_ink")
+        b.put(i, i + 1, y0 - 1, y0 + 1, top + h - 2, top + h, TRIM)      # its painted edge
+        if (i + 52) % 11 == 0 and h > 10:                    # props under it
+            b.put(i, i + 2, y0 - 1, y0, top, top + h - 2, "wood_warm")
+    for x in (-52, 23):                                      # steel along both lips
+        b.put(x, x + 2, y0, y1, top + 27, top + 30, "steel")
+    _skater(b, 14, 10, top + 30, "hn_cyan", -2)
+    _skater(b, -20, 0, top + 4, "hn_rose", 4)
+    b.put(32, 52, 10, 28, top, top + 9, PAINT)               # a box to jump, chalked over
+    b.put(31, 53, 9, 29, top + 9, top + 11, "hn_milk2")
+    b.put(38, 46, 18, 20, top + 10, top + 11, "hn_pink")
+    b.put(41, 43, 14, 24, top + 10, top + 11, "hn_pink")
+    for x in (30, 50):                                       # a rail
+        b.put(x, x + 2, -14, -12, top, top + 9, "steel2")
+    b.put(26, 55, -14, -12, top + 9, top + 11, "hazard")
+    for x in (-54, 52):
+        b.put(x, x + 1, 31, 32, top, top + 44, "steel2")
+        b.put(x - 4, x + 5, 30, 31, top + 42, top + 46, "lamp_white")
+    b.cut(-12)
+    return b
+
+
 def nl_nursery():
     """A plant shop: a little glass dome among beds of seedlings."""
     b = start("neon", True, 90, 79)
@@ -732,7 +791,22 @@ def nl_arcade():
 
 HOUSES = {"neon": (("gate", n_gate), ("pods", n_pods), ("tenement", n_tenement), ("glass", n_glass), ("steps", n_steps), ("bath", n_bath), ("data", n_data), ("court", n_court), ("stack", n_stack), ("dome", n_dome), ("drums", n_drums),
     ("low_gables", nl_gables), ("low_saw", nl_saw), ("low_garage", nl_garage), ("low_terrace", nl_terrace), ("low_vaults", nl_vaults), ("low_shrine", nl_shrine),
-    ("low_laundry", nl_laundry), ("low_cistern", nl_cistern), ("low_bowl", nl_bowl), ("low_nursery", nl_nursery), ("low_arcade", nl_arcade))}
+    ("low_laundry", nl_laundry), ("low_cistern", nl_cistern), ("low_bowl", nl_bowl), ("low_ramp", nl_ramp), ("low_nursery", nl_nursery), ("low_arcade", nl_arcade)),
+    "hive": city_hive.HOUSES,
+    "rust": city_rust.HOUSES,
+    "ice": city_ice.HOUSES,
+    "sand": city_sand.HOUSES,
+    "glass": city_glass.HOUSES}
+REGULAR = {}                      # look -> the ordinary housing, most of a street; the rest are its feature buildings
+for _look in HOUSES:
+    _home = [(n, lambda n=n: city_plain.home(start, "neon", n)) for n in city_plain.HOMES]
+    if _look == "neon":
+        REGULAR[_look] = [n for n, _f in _home] + ["tenement", "steps", "low_garage", "low_gables"]
+    else:
+        _home += [(n, f) for n, f in HOUSES["neon"] if n in city_skins.TAKES]
+        _home = [(n, city_skins.dress(_look, f)) for n, f in _home if n not in dict(HOUSES[_look])]
+        REGULAR[_look] = [n for n, _f in _home]
+    HOUSES[_look] = tuple(HOUSES[_look]) + tuple(_home)
 MODELS = {"vx_ho_%s_%s" % (look, n): f for look, l in HOUSES.items() for n, f in l}
 SHOW = (("#a5517f", "#6f3558"), ("#3f86a0", "#2b5c70"), ("#c58a3e", "#865a28"), ("#5f6fb8", "#404b80"))
 

@@ -85,6 +85,8 @@ func test_paving():
 		if k == Paving.DECK or seen.has(k):
 			bare.append(site.name)
 		seen[k] = true
+	var own: Array = CityForm.OWN.keys().filter(func(k): return int(CityForm.generate(g.sites.capitals.sites().filter(func(x): return str(x.key) == k)[0]).get("paving", 0)) != int(Paving.OF_CITY[k]))
+	ok(own.is_empty(), "a city with streets of its own is paved too %s" % str(own))
 	ok(bare.is_empty() and seen.size() == Paving.OF_CITY.size(), "no two capitals share their ground %s" % str(bare))
 	var code := FileAccess.get_file_as_string("res://shaders/paving.gdshaderinc")
 	var lost: Array = seen.keys().filter(func(k): return not code.contains("PAVING == %d\n" % k))

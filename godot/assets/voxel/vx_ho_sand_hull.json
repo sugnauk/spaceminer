@@ -1,0 +1,1 @@
+{"name": "vx_ho_sand_hull", "voxel": 1.5, "w": 118, "h": 13, "pad": 1, "depth": 90, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_sand_hull", 0.0, 39.5, 0], ["vx_ho_sand_hull_s1", 0.0, 0.0, 7]], "reach": 92}

@@ -55,6 +55,7 @@ from wreckage import fbm, points  # noqa: E402
 M = V.M
 line3 = KL.line3
 KINDS = ("crate", "ore", "black")
+SPECIAL = ("hot", "live", "core")       # special loads: unstable ore, live animals, reactor cores
 
 
 # ================================================================ crates
@@ -75,8 +76,104 @@ def wear(m, seed, livery=("orange", "orange2")):
     m.g[foot] = M["grime"]
 
 
+def special(kind, w, d, h, m=None, z0=0.0, seed=1):
+    """The three loads that need looking after (careers/special_cargo.gd), on the
+    footprint of a crate: hot (a caged heap of glowing ore), live (a slatted pen
+    with straw and small beasts in it), core (a cask with lit reactor rods)."""
+    own = m is None
+    if own:
+        m = model(w + 1, d + 1, h + 3)
+    x, y, z = m._grid()
+    p = points(m)
+    hw, hd, z1 = w / 2.0, d / 2.0, z0 + h
+    ax, ay = np.abs(x), np.abs(y)
+    big = min(w, d) > 20
+    post = 3.0 if big else 2.0
+    foot = (ax <= hw) & (ay <= hd)
+    up = (z >= z0) & (z < z1)
+    corner = foot & (ax > hw - post) & (ay > hd - post)
+    rim = foot & ((ax > hw - post + 0.5) | (ay > hd - post + 0.5))
+    frame, rail = {"hot": ("war_gun", "opt_yellow"), "live": ("wood_warm2", "wood_warm"), "core": ("steel2", "helix_white2")}[kind]
+    m.fill(foot & (z >= z0) & (z < z0 + 2), frame)
+    if kind == "hot":
+        lump = fbm(np.stack([p[..., 0] / 4.6 + 20, p[..., 1] / 4.6 + 20, np.full(p.shape[:3], 3.0)], -1), seed, 2)
+        dome = np.clip(1 - np.maximum(ax / hw, ay / hd) ** 2.4, 0, 1)
+        heap = (ax < hw - 1.5) & (ay < hd - 1.5) & (z >= z0 + 2) & (z < z0 + h * 0.35 + h * 0.42 * dome + 9 * (lump - 0.5))
+        m.fill(heap, "st_slate")
+        m.fill(heap & (lump > 0.52), "st_ash")
+        nx, ny = max(1, round(w / 32.0)) * 2, max(1, round(d / 32.0)) * 2
+        rng = np.random.RandomState(seed)
+        size = 2.9 if big or w > 20 else 1.9
+        for i in range(nx):                             # crystals standing out of it, one in three missing
+            for j in range(ny):
+                if (i + 2 * j + seed) % 3 == 0:
+                    continue
+                cx = -hw + w * (i + 0.5) / nx + rng.uniform(-1.5, 1.5)
+                cy = -hd + d * (j + 0.5) / ny + rng.uniform(-1.5, 1.5)
+                t = h * rng.uniform(0.7, 0.92)
+                r = np.maximum(np.abs(x - cx), np.abs(y - cy)) * 0.6 + (np.abs(x - cx) + np.abs(y - cy)) * 0.4
+                rad = size * np.clip((t + 5 - z + z0) / 6, 0, 1)
+                m.fill((r < rad) & (z >= z0 + 3) & (z < z0 + t + 4), "oru_orchid")
+                m.fill((r < rad) & (x - cx > 0.4) & (z >= z0 + 3) & (z < z0 + t + 4), "oru_plum")
+                m.fill((r < 1.0) & (z >= z0 + t - 1) & (z < z0 + t + 5), "umbra_seam")
+        step = 8.0 if big else 6.0
+        bars = ((np.abs((x + hw) % step - step / 2) < 0.6) & (ay > hd - 1.2)) | ((np.abs((y + hd) % step - step / 2) < 0.6) & (ax > hw - 1.2))
+        m.fill(foot & bars & up, "gunmetal")
+    elif kind == "live":
+        m.fill((ax < hw - 1) & (ay < hd - 1) & (z >= z0 + 2) & (z < z0 + 3.2 + 1.6 * fbm(p / 3.0 + 9, seed, 2)), "ochre2")
+        m.fill((ax < hw - 1) & (ay < hd - 1) & (z >= z0 + 3) & (z < z0 + 4) & (fbm(p / 2.0 + 30, seed + 4, 2) > 0.55), "gold")
+        rng = np.random.RandomState(seed + 3)
+        nx, ny = max(1, round(w / 32.0)), max(1, round(d / 32.0))
+        k = w / nx / 32.0
+        for i in range(nx):                             # one woolly beast a cell, lying down or looking out
+            for j in range(ny):
+                cx, cy = -hw + w * (i + 0.5) / nx - 1.5 * k, -hd + d * (j + 0.5) / ny
+                a = rng.choice([0.35, -0.5, 2.75, 3.6]) + rng.uniform(-0.2, 0.2)
+                u, v = ((x - cx) * np.cos(a) + (y - cy) * np.sin(a)) / k, (-(x - cx) * np.sin(a) + (y - cy) * np.cos(a)) / k
+                w0 = z - z0
+                wool = fbm(p / 2.4 + 40, seed + i + 2 * j, 2)
+                top = 12.0 * (0.6 + 0.4 * k)
+                body = (u / 9.0) ** 2 + (v / 6.8) ** 2 + ((w0 - top * 0.45) / (top * 0.62)) ** 2 < 0.8 + 0.4 * wool
+                m.fill(body, "ivory")
+                m.fill(body & (wool < 0.42), "ivory2")
+                head = ((u - 10.0) / 4.0) ** 2 + (v / 3.2) ** 2 + ((w0 - top * 0.72) / 3.6) ** 2 < 1
+                m.fill(head, "bark2")
+                for q in (-1, 1):
+                    m.fill((((u - 8.6) / 1.6) ** 2 + ((v - q * 4.0) / 2.2) ** 2 < 1) & (np.abs(w0 - top * 0.8) < 1.2), "wood_warm2")
+                    m.fill((np.abs(u - 11.0) < 0.9) & (np.abs(v - q * 1.6) < 0.8) & (np.abs(w0 - top * 0.72 - 3.0) < 1.3), "gold")
+        slat = ((z - z0) % 5 < 2.2)
+        side = ((ay > hd - 1.4) | (ax > hw - 1.4)) & foot
+        m.fill(side & slat & (z < z1 - 3) & up, "wood_warm")
+        for i in range(1, max(1, round(w / 32.0))):       # a bar across between the cells, the beasts plain to see
+            m.fill(foot & (np.abs(x + hw - 32.0 * i) < 1.2) & (z >= z1 - 3) & (z < z1), "wood_warm2")
+    else:
+        m.fill((ax < hw - 0.8) & (ay < hd - 0.8) & up & (z < z1 - 3), "helix_white2")
+        fin = ((np.floor(x + hw) % 4 < 2) & (ay > hd - 1.6)) | ((np.floor(y + hd) % 4 < 2) & (ax > hw - 1.6))
+        m.fill(foot & fin & (z >= z0 + 4) & (z < z1 - 5), "radiator")
+        m.fill((ax < hw - 2) & (ay < hd - 2) & (z >= z1 - 3) & (z < z1 - 2), "gunmetal")
+        nx, ny = max(1, round(w / 15.0)), max(1, round(d / 15.0))
+        rr = min(w / nx, d / ny) * 0.34
+        for i in range(nx):
+            for j in range(ny):
+                r = np.hypot(x + hw - w * (i + 0.5) / nx, y + hd - d * (j + 0.5) / ny)
+                m.fill((r < rr + 1.4) & (z >= z1 - 4) & (z < z1), "steel")
+                m.fill((r < rr) & (z >= z1 - 4) & (z < z1 + 1.5), "jet_deep")
+                m.fill((r < rr * 0.72) & (z >= z1 - 4) & (z < z1 + 2.5), "cyan")
+                m.fill((r < rr * 0.34) & (z >= z1 - 4) & (z < z1 + 2.9), "jet_white")
+        m.fill((ay > hd - 1) & foot & (np.abs(z - z0 - h * 0.45) < 1.1) & (ax < hw * 0.6), "cyan")
+    m.fill(corner & up, frame)
+    m.fill(rim & (z >= z1 - 3) & (z < z1), rail)
+    if kind == "hot":
+        m.fill(rim & (z >= z1 - 3) & (z < z1) & (np.floor((x + y) / 4) % 2 == 0), "hazard_k")
+    cast = foot & (ax > hw - post - 1) & (ay > hd - post - 1)
+    m.fill(cast & (z >= z1 - 2) & (z < z1 + 1), "steel" if kind != "live" else "brass")
+    return m
+
+
 def crate(kind, w, d, h, m=None, z0=0.0, seed=1):
     """A crate w x d x h centred on the footprint, standing on z0."""
+    if kind in SPECIAL:
+        return special(kind, w, d, h, m, z0, seed)
     own = m is None
     if own:
         m = model(w + 1, d + 1, h + 3)
@@ -445,7 +542,7 @@ def build_floor_cell():
 
 CELLS = {"1x1": (1, 1, 22), "1x2": (1, 2, 22), "2x2": (2, 2, 30)}
 MODELS = {}
-for _i, _kind in enumerate(KINDS):
+for _i, _kind in enumerate(KINDS + SPECIAL):
     for _j, (_s, (_w, _d, _h)) in enumerate(CELLS.items()):
         MODELS["vx_cb_%s_%s" % (_kind, _s)] = lambda a=_kind, w=_w, d=_d, h=_h, q=_i * 5 + _j: crate(a, w * 32 - 1, d * 32 - 1, h, seed=q + 1)
         if _kind != "crate":
@@ -473,7 +570,7 @@ def icons():
     out = os.path.join(V.REPO, "godot", "assets", "ui", "cargo")
     os.makedirs(out, exist_ok=True)
     tinted = [M[k] for k in ("orange", "orange2", "vein", "crystal")]
-    for kind in KINDS:
+    for kind in KINDS + SPECIAL:
         for size in CELLS:
             g = MODELS["vx_cb_%s_%s" % (kind, size)]().g
             solid = g != 0

@@ -1,0 +1,1 @@
+{"name": "vx_ho_hive_kiln", "voxel": 1.5, "w": 117, "h": 33, "pad": 1, "depth": 96, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_hive_kiln", 0.5, 31.5, 0], ["vx_ho_hive_kiln_s1", 0.0, 6.0, 41], ["vx_ho_hive_kiln_s2", 2.0, -16.0, 34]], "reach": 118}
