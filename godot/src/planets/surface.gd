@@ -695,6 +695,10 @@ const MISSION_LOOKS := {
 	"den_storm": {"sun_dir": Vector3(-0.60, 0.36, 0.70), "sun_col": Color(0.80, 0.84, 0.95), "sun_power": 0.62, "amb_col": Color(0.15, 0.16, 0.22),
 		"fill_col": Color(0.25, 0.28, 0.36), "rim_col": Color(0.86, 0.80, 0.62), "zenith": Color(0.06, 0.07, 0.12), "haze": Color(0.38, 0.38, 0.42),
 		"ranges": Color(0.17, 0.17, 0.22), "fog": Color(0.30, 0.31, 0.37, 0.55), "lamp": Color(1.0, 0.68, 0.34), "lamp_k": 1.1, "lamp_r": 160.0},
+	# ... and a Volcano crab's: under its own smoke, dim ashen light, the lava brighter than the sky
+	"den_lava": {"sun_dir": Vector3(-0.62, 0.36, 0.70), "sun_col": Color(0.98, 0.82, 0.70), "sun_power": 0.70, "amb_col": Color(0.20, 0.16, 0.18),
+		"fill_col": Color(0.36, 0.26, 0.25), "rim_col": Color(1.0, 0.56, 0.28), "zenith": Color(0.12, 0.08, 0.11), "haze": Color(0.62, 0.32, 0.22),
+		"ranges": Color(0.22, 0.14, 0.15), "fog": Color(0.48, 0.28, 0.22, 0.5), "lamp": Color(1.0, 0.6, 0.3), "lamp_k": 1.0, "lamp_r": 160.0},
 	"camp": {"sun_dir": Vector3(-0.86, 0.12, 0.5), "sun_col": Color(1.0, 0.56, 0.32), "sun_power": 0.55, "amb_col": Color(0.12, 0.1, 0.16),
 		"fill_col": Color(0.25, 0.2, 0.28), "rim_col": Color(1.0, 0.5, 0.25), "zenith": Color(0.16, 0.12, 0.3), "haze": Color(0.95, 0.52, 0.3),
 		"ranges": Color(0.3, 0.2, 0.25), "fog": Color(0.9, 0.5, 0.3, 0.4), "lamp": Color(1.0, 0.55, 0.2), "lamp_k": 1.0, "lamp_r": 170.0},
@@ -715,6 +719,8 @@ func mission_look(lk: Dictionary):
 		kind = "den_ice"
 	elif kind == "den" and str(map.get("beast", "")) == "ray":
 		kind = "den_storm"
+	elif kind == "den" and str(map.get("beast", "")) == "crab":
+		kind = "den_lava"
 	var ml: Dictionary = MISSION_LOOKS.get(kind, {})
 	if ml.is_empty():
 		return
