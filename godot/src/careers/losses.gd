@@ -287,9 +287,14 @@ func clear_ship(hull := -1) -> Array:
 	g.dropped.st().keep.erase("ship:%d" % (hull if hull >= 0 else int(g.S.hull_id)))
 	return lost
 
-## The card that says what happened and what it cost.
-func tell(title: String, how: String, on_you: Array, on_ship: Array, extra: Array = [], box := {}):
+## The card that says what happened and what it cost. `tale` (a lost ship:
+## flight/slips.gd story()) puts it on a whole screen, with what went wrong.
+func tell(title: String, how: String, on_you: Array, on_ship: Array, extra: Array = [], box := {}, tale := {}):
 	st().last = {"title": title, "how": how, "you": text(on_you, 8), "ship": text(on_ship, 8)}
+	if not tale.is_empty() and g.get("loss_screen") != null:
+		tale.merge({"title": title, "how": how, "you": text(on_you, 8), "aboard": text(on_ship, 8), "extra": extra})
+		g.loss_screen.queue(tale)
+		return
 	var facts: Array = []
 	if not on_you.is_empty():
 		facts.append(["armour", ("Waiting there: " if not box.is_empty() else "Lost with you: ") + text(on_you)])

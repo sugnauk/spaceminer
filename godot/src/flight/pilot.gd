@@ -119,6 +119,8 @@ func weapon_mult() -> float:
 
 ## Failed engines (damage.gd) limp along at 35% thrust.
 func engine_mult() -> float:
+	if g.get("damage") != null and g.damage.spread.dark():
+		return 0.0                 # the reactor is shut down: adrift
 	if g.get("damage") != null and g.damage.engines_limp():
 		return g.damage.LIMP
 	return sub_factor("engines")
@@ -179,6 +181,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 	s.calm = 0.0
 	var face := face_towards(from) if from != Vector2.INF else "f"
 	var sh := shield(face)
+	var was_down := sh <= 0.5
 	# ballistic rounds put part of the hit straight through the shield
 	var through := amt * clampf(pierce, 0.0, 1.0) if sh > 0.0 else 0.0
 	amt -= through
@@ -199,17 +202,29 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 	g.S.flag_hp = g.combat.flag_hp() - amt
 	if g.get("damage") != null:
 		g.damage.on_hull_hit(amt, from)
+		if not crash:
+			g.damage.spread.slips.struck(was_down, amt / g.combat.flag_max())
 	# a fraction of hull damage lands on a subsystem
 	if rng.randf() < clampf(amt / 25.0, 0.05, 0.6):
 		var k: String = SUBSYSTEMS[rng.randi() % SUBSYSTEMS.size()]
 		s.sub[k] = maxf(0.0, float(s.sub[k]) - clampf(amt / g.combat.flag_max() * 2.5, 0.03, 0.35))
+	var sp = g.damage.spread
+	if sp.crit() > 0.0:
+		# already going: it takes time off the clock (spread.gd)
+		if float(g.S.flag_hp) <= 0.0:
+			g.S.flag_hp = 1.0
+			sp.st().cause = "hull"
+		if not sp.hit(amt, fac):
+			return false
+		die(fac)
+		return true
 	if float(g.S.flag_hp) > 0.0:
 		return false
-	if crash and not g.damage.crash_lethal:
-		g.S.flag_hp = 1.0
-		return false
-	die(fac)
-	return true
+	var over: float = -float(g.S.flag_hp) / g.combat.flag_max()
+	g.S.flag_hp = 1.0
+	if not crash or g.damage.crash_lethal:
+		sp.critical(fac, "hull", over)     # not lost yet: the reactor starts to go
+	return false
 
 # ------------------------------------------------------------------ death
 
@@ -221,10 +236,14 @@ func expedite_fee() -> float:
 	var price := float(hh.get("value", hh.price))
 	return roundf(maxf(250.0, price * 0.12))
 
-## Ship destroyed: everything aboard and on you is gone (careers/losses.gd), you wake in the med bay of the last station
+## Ship destroyed (`out`: you ejected, with what is on you): everything aboard and on you is gone (careers/losses.gd), you wake in the med bay of the last station
 ## you docked at, and the insurer replaces the hull after the claim wait.
-func die(by: String):
+func die(by: String, out := false):
 	var s := st()
+	var sp = g.damage.spread
+	var tale: Dictionary = sp.slips.story(out)      # before the ship is cleared away
+	var who0: String = "a collision" if by == "collision" else (g.factions.def(by).get("short", by) if by != "" else "enemy fire")
+	var how: String = sp.how(who0) + (" You ejected." if out else "")
 	if not g.blasts.kill_player():
 		g.fx_explosion(g.S.player, 40.0, -1)
 	for i in range(g.S.cargo.size()):
@@ -250,21 +269,22 @@ func die(by: String):
 		g.aboard.force_exit()      # you were walking the ship when it went
 	var on_ship: Array = g.losses.sink()
 	var flown: String = str(g.db.hull(int(g.S.hull_id)).name)
+	tale.merge({"ship": flown, "model": "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key), "out": out})
+	g.damage.wrecked()
 	var claims: int = g.ownership.st().claims.size()
 	var lost: String = g.purchases.lose_uninsured()
 	g.bus.emit_event("ship_destroyed", {"who": "player", "cls": "", "p": g.S.player, "wi": int(g.S.current), "by": by})
 	if g.get("law") != null and g.law.on_player_death(by):
 		g.losses.tell("Ship destroyed", "The guards pulled you out of the wreck.", g.losses.strip(), on_ship)
 		return
-	var who0: String = "a collision" if by == "collision" else (g.factions.def(by).get("short", by) if by != "" else "enemy fire")
 	# in a fleet battle the pod takes you out first (fleet_battle.gd), then wake()
 	# with what you are wearing
 	if g.get("battle") != null and g.battle.eject(who0, lost):
 		if not on_ship.is_empty():
-			g.losses.tell("Ship destroyed", "Your pod got out. What was aboard did not.", [], on_ship)
+			g.losses.tell("Ship destroyed", how + " Your pod got out. What was aboard did not.", [], on_ship)
 		return
-	g.losses.tell("Ship destroyed", "Destroyed by %s." % who0, g.losses.strip(), on_ship,
-		[["ship", "Your %s is insured: %s" % [flown, claim_line()]]] if g.ownership.st().claims.size() > claims else [])
+	g.losses.tell("Ship lost" if out else "Ship destroyed", how, [] if out else g.losses.strip(), on_ship,
+		[["ship", "Insurance claim on your %s: %s" % [flown, claim_line()]]] if g.ownership.st().claims.size() > claims else [], {}, tale)
 	# v0.47: med bay aboard your parked capital set as where you wake
 	if g.get("flagship") != null and g.flagship.respawn_aboard():
 		g.combat.alert("Ship destroyed by %s. You wake in the %s's med bay%s" % [who0, str(g.db.hull(int(g.S.hull_id)).name),
@@ -522,6 +542,7 @@ func step_missiles(dt: float):
 		if tp != Vector2.INF and m_pos[i].distance_to(tp) < 16.0:
 			hit = true
 			if m_tgt[i] == -1:
+				g.damage.spread.slips.missile()
 				g.combat.hit_player(ENEMY_MISSILE_DMG, "rust", m_pos[i] - v)   # with the hit feedback (combat_fx.gd)
 			elif not t.is_empty():
 				var had := float(t.get("sh", 0.0))
