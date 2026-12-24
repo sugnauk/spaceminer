@@ -70,6 +70,10 @@ static func flora():
 static func towns():
 	return load("res://src/planets/towns.gd")
 
+## The hand-drawn plans of the wild sites (wild_plans.gd).
+static func wild_plans():
+	return load("res://src/planets/wild_plans.gd")
+
 static func flagship():
 	return load("res://src/planets/flagship.gd")
 
@@ -112,7 +116,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	H = dm.y
 	# a city is as tall as the ground can be: terrain heights cap at 250 texels
 	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
-	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else (LEVEL_WILD if towns().of(site).is_empty() else towns().LEVEL)
+	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
 	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
@@ -249,6 +253,9 @@ static func _stamp(m: Dictionary, r: Rect2i, level: int, s: int):
 static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var kind: String = m.kind
 	var cx := W / 2
+	if wild_plans().plan_of(site) != "":
+		wild_plans().begin(m, site)
+		return
 	match kind:
 		"city":
 			city_gen().plan(m, site)
@@ -339,7 +346,7 @@ static func _terraces(m: Dictionary, site: Dictionary, rng: RandomNumberGenerato
 		city_gen().levels(m)
 		return
 	if m.has("place"):
-		towns().land(m, site)
+		(wild_plans() if m.has("wild_plan") else towns()).land(m, site)
 		return
 	if str(m.kind) in ["settlement", "gorge", "fortress", "fallen"]:
 		field_gen().levels(m, rng)
@@ -458,7 +465,9 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 		if int(st.surf) != SURF_GROUND:
 			_fill_surf(m, st.r, int(st.surf))
 	var cx := W / 2
-	match str(m.kind):
+	match str(m.kind) if not m.has("wild_plan") else "wild_plan":
+		"wild_plan":
+			wild_plans().town(m, site)
 		"city":
 			city_gen().content(m, site, rng)
 		"lz":
