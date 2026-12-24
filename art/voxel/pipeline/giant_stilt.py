@@ -165,22 +165,11 @@ def thigh(k=0):
 
 
 def cap(k=0):
-    """The knee: old wood swollen over the joint, and a shoot or two on it."""
+    """The knee: old wood swollen over the joint, where a bough grows out."""
     m = Fine(60, 54, 62, 0.62)
     ax = 20.0
-    g = np.random.default_rng(340 + k)
     bole(m, [(-13, 0, ax - 3), (-2, 1, ax + 3), (12, 0, ax - 2)], [10.0, 12.5, 9.5], 341 + k, 9, 0.8, (2.4, 4.4), n=26)
     burl(m, (3, (6, -7)[k], ax + 6), (7.0, 8.5)[k], 343 + k)
-    for i in range(1):                                                   # a twig that still grows
-        a = g.uniform(0, 6.28)
-        v = np.array((math.cos(a) * 0.7, math.sin(a) * 0.7, g.uniform(0.5, 1.0)))
-        p = np.array((0, 0, ax + 6.0)) + v * 7
-        l = g.uniform(6, 15)
-        tube(m, [p, p + v * l * 0.6, p + v * l + (g.uniform(-3, 3), 0, 1)], [3.4, 2.2, 0.7], [BARK2, BARK, BARK3], n=10)
-        if i == 0:
-            for j in range(9):
-                c = p + v * l + g.normal(0, 3.6, 3) * (1, 1, 0.5)
-                m.bar(c, c + g.normal(0, 1.6, 3), g.uniform(1.6, 2.9), (LEAF, LEAF2, LEAF3)[j % 3])
     return m
 
 
@@ -433,118 +422,75 @@ def neck():
     return m
 
 
-EYES = ((25, 8.5, 6, 6.4), (20, 19.5, 9.5, 4.4), (13, 10.5, 18.0, 4.0), (5, 22.0, 15.5, 3.1))
+EYE = (13.5, 11.5, 10.0, 6.3)          # its left eye on the head: forward, left, up from the middle, size
 
 
 def head(broken=False, shut=False):
-    """The root end of that trunk: roots run over it and shut like fingers
-    round eight eyes, none quite where the other side has it."""
+    """One smooth old burl, broad behind and narrow in front, with a brow
+    over two eyes. Nothing else on it: it has to read at a glance."""
     m = Fine(88, 74, 56, 0.58)
     X, Y, Z = m._grid()
     ax = 24.0
-    n = noise3(m.g.shape, 15, 141)
-    d = np.sqrt((X / 29.0) ** 2 + ((Y - 1) / 27.0) ** 2 + ((Z - ax) / 21.0) ** 2)
-    m.fill(d < 0.90 + 0.16 * n, BARK2)
-    mouth = np.sqrt(((X - 20) / 11.0) ** 2 + (Y / 9.5) ** 2 + ((Z - ax + 13) / 7.0) ** 2)
-    m.fill(mouth < 1, GUM2)
-    m.fill((mouth < 0.8) & (n > 0.6), GUM2)
-    m.fill((mouth < 1) & (mouth >= 0.8), DEEP)
-    g = np.random.default_rng(142)
-    for i in range(8):                                                   # splinters for teeth
-        b = -1.6 + i * 0.45
-        p = np.array((20 + 13.0 * math.cos(b), 12.0 * math.sin(b), ax - 13.0))
-        m.bar(p, p + (g.uniform(-1, 2), g.uniform(-1, 1), -g.uniform(3, 9)), g.uniform(1.1, 2.0), WOOD2 if i % 3 else WOOD, r2=0.4)
-    for k in range(15):
-        a = (k - 7) * 0.26 + g.uniform(-0.08, 0.08)
-        q = 1 + g.uniform(-0.09, 0.12)
-        w = g.uniform(3.0, 6.2)
-        if broken and k in (3, 4, 5):                                    # torn off, on its left
-            continue
-        c = (BARK, BARK3, BARK, BARK, BARK2, BARK3)[k % 6]
-        pts = [(-29, math.sin(a) * 15, ax + 13 * math.cos(a)), (-14, math.sin(a - 0.1) * 26 * q, ax + 19 * math.cos(a - 0.1) * q), (6, math.sin(a + 0.06) * 27 * q, ax + 21 * math.cos(a) * q),
-               (22, math.sin(a) * 19 * q, ax + 14 * math.cos(a) * q - 1), (30, math.sin(a) * 9, ax + 4 * math.cos(a) - 2)]
-        tube(m, pts, [w * 0.9, w, w * 1.05, w * 0.8, w * 0.45], c, n=26)
-        up = np.array((0, math.sin(a), math.cos(a))) * w * 0.95
-        if c != BARK2:
-            tube(m, [np.array(p) + up * f for p, f in zip(pts[1:4], (1, 1.05, 0.8))], [0.7, 0.8, 0.5], RIDGE, n=20)
-    burl(m, (-12, 14, ax + 17), 7.5, 143)
-    burl(m, (-4, -21, ax + 9), 6.0, 144)
-    if broken:
-        raw = (d < 1.0) & (Y > 5) & (Y < 24) & (Z > ax) & (X > -20) & (X < 20)
-        m.fill(raw & (m.g == V.M[BARK2]), WOOD2)
-        m.fill(raw & (m.g == V.M[WOOD2]) & (n > 0.55), WOOD)
+    n = noise3(m.g.shape, 30, 141)
+    u = np.clip((X + 32) / 64.0, 0, 1)                                   # 0 behind, 1 at the snout
+    wide = 28.5 * np.sqrt(np.clip(1 - ((X + 6) / np.where(X > -6, 39.0, 25.0)) ** 2, 0, 1)) * (1 - 0.16 * u)
+    high = wide * (0.80 - 0.10 * u)
+    zc = ax - 5.0 * u ** 2                                               # the snout hangs a little
+    a = np.arctan2(Y / np.maximum(wide, 0.1), (Z - zc) / np.maximum(high, 0.1))
+    swell = 0.045 * np.cos(5 * a + 0.7 * (n - 0.5))                      # five broad folds, running to the snout
+    d = np.hypot(Y / np.maximum(wide, 0.1), (Z - zc) / np.maximum(high, 0.1))
+    skull = (wide > 0.5) & (d < 0.95 + swell)
+    m.fill(skull, BARK)
+    m.fill(skull & (swell > 0.030), BARK3)
+    m.fill(skull & (swell < -0.034), BARK2)
+    m.fill(skull & (Z < zc - 0.45 * high), BARK2)
+    if broken:                                                           # split open, on its left
         v = np.abs(noise3(m.g.shape, 16, 146) - 0.5)
-        m.fill(raw & (m.g > 0) & (v < 0.05), GLOW2)
-        m.fill(raw & (m.g > 0) & (v < 0.02), GLOW)
-        for i in range(7):
-            p = np.array((g.uniform(-18, 14), g.uniform(6, 22), ax + 15))
-            m.bar(p, p + (g.uniform(-6, 6), g.uniform(-2, 5), g.uniform(4, 10)), 1.7, WOOD if i % 2 else BARK3, r2=0.4)
+        raw = skull & (Y > 4) & (Y < 25) & (Z > zc + 3) & (X > -20) & (X < 9)
+        gap = np.hypot((X + 6) / 15.0, (Y - 13) / 9.0) < 1 + 0.35 * (noise3(m.g.shape, 8, 147) - 0.5)
+        m.fill(raw & gap, WOOD2)
+        m.g[raw & gap & (d > 0.80)] = 0
+        m.fill(raw & gap & (d <= 0.80) & (v < 0.07), GLOW2)
+        m.fill(raw & gap & (d <= 0.80) & (v < 0.03), GLOW)
     for sd in (-1, 1):
-        for i, (ex, ey, ez, r) in enumerate(EYES):
-            if broken and sd > 0 and i in (1, 2):
-                continue
-            e = np.array((ex + sd * (0.8, -1.5, 1.2, 0)[i], sd * ey + (0, 1.0, -0.8, 0.6)[i], ez + sd * (0.5, -0.8, 1.0, -1.2)[i]))
-            nrm = e / (29.0, 27.0, 21.0)
-            nrm = nrm / np.linalg.norm(nrm)
-            k = np.linalg.norm(e / (30.5, 28.5, 22.5))
-            p = e / k + (0, 0, ax)                                       # on the skin
-            for j in range(9):                                           # a socket: wood grown round it
-                b = j * math.tau / 9
-                s = np.cross(nrm, (0.1, 0.2, 1.0))
-                s /= np.linalg.norm(s)
-                t = np.cross(nrm, s)
-                q = p + (s * math.cos(b) + t * math.sin(b)) * (r + 1.5)
-                high = 1.35 if t[2] * math.sin(b) > 0.3 else 0.85        # heavier over the eye: it frowns
-                m.bar(q - nrm * 2, q + nrm * (1.4 * high), (1.7 + 0.13 * r) * high, (BARK, BARK3, BARK2)[(i + j) % 3])
-            c = p + nrm * 1.0
-            D = np.sqrt((X - c[0]) ** 2 + (Y - c[1]) ** 2 + (Z - c[2]) ** 2)
-            if shut:
-                m.fill(D < r + 1.6, BARK)
-                m.fill((D < r + 1.8) & (np.abs(Z - c[2] + 0.3 * r + 0.10 * (Y - c[1]) ** 2 / r) < 0.6), RIM)
-                continue
+        ex, ey, ez, r = EYE
+        c = np.array((ex, sd * ey, ax + ez))
+        D = np.sqrt((X - c[0]) ** 2 + (Y - c[1]) ** 2 + (Z - c[2]) ** 2)
+        m.fill((D < r + 2.4) & skull, RIM)                                         # a dark hollow, and the eye in it
+        if shut:
+            m.fill(D < r + 1.2, BARK2)
+            m.fill((D < r + 1.5) & (np.abs(Z - c[2] + 0.6) < 0.7) & (X > c[0]), RIM)
+        else:
             m.fill(D < r, GLOW2)
-            f = c + nrm * r * 0.55
-            m.fill((D < r + 0.05) & (np.sqrt((X - f[0]) ** 2 + (Y - f[1]) ** 2 + (Z - f[2]) ** 2) < r * 0.62), GLOW)
-    return m
-
-
-def feeler(k=0, cut=False):
-    """One of the two thin arms beside its fangs: from the origin of the
-    box's left end forward, out, and down. Drawn for its left side."""
-    m = Fine(96, 50, 66, 0.6)
-    o = np.array((-38.0, -14.0, 40.0))
-    pts = [o, o + (22, 15, 9), o + (46, 21, 5), o + (62, 15, -14), o + (66, 7, -36)] if k == 0 else [o, o + (18, 17, 13), o + (43, 25, 11), o + (64, 20, -6), o + (72, 14, -26)]
-    rs = [6.6, 5.8, 5.0, 3.6, 0.8]
-    if cut:
-        pts, rs = pts[:2], [6.6, 5.0]
-    P, r = limb(m, pts, rs, 481 + k, 1.6, 2, 1.2, n=36 if not cut else 14)
-    if cut:
-        for i in range(5):
-            m.bar(P[-1], P[-1] + (6 + 2 * (i % 3), i - 2, 2 - i % 3), 1.7, WOOD if i % 2 else WOOD2, r2=0.4)
-        return m
-    roots(m, P, r, 485 + k, 5, (0.3, 0.8), (6, 13), 0.3)
-    for i in (15, 26):
-        burl(m, P[i], r[i] * 1.35, 488 + i)
+            f = c + np.array((0.50, 0.42 * sd, 0.76)) * r * 0.8
+            m.fill((D < r + 0.1) & (np.sqrt((X - f[0]) ** 2 + (Y - f[1]) ** 2 + (Z - f[2]) ** 2) < r * 0.55), GLOW)
+        # the brow: one fold behind the eye, low and forward between the two
+        tube(m, [(4, sd * 25, ax + 4), (3, sd * 19, ax + 13), (7, sd * 11, ax + 18), (16, sd * 3.5, ax + 14), (26, sd * 2, ax + 6)],
+             [1.8, 4.2, 5.0, 4.4, 1.8], [BARK3, BARK3, BARK, BARK], n=40)
     return m
 
 
 def jaw(cut=False):
-    """The left one of its two fangs: a crooked root, out from beside the
-    mouth, then down and in to a point. Hinge at the left end."""
+    """The left one of its two fangs: one smooth hook, out from beside the
+    mouth, then down and in, its end worn as pale as the points of its legs.
+    Hinge at the left end."""
     m = Fine(80, 56, 76, 0.66)
     o = np.array((-28.0, -10.0, 56.0))
     pts = [o, o + (15, 10, 2), o + (31, 13, -8), o + (39, 7, -28), o + (34, -7, -47)]
-    rs = [8.5, 9.6, 8.8, 5.8, 0.9]
     if cut:
-        P, r = limb(m, pts[:3], rs[:3], 491, 1.0, 4, 1.3, n=20)
-        for i in range(8):
-            m.bar(P[-1] + (0, i % 3 * 3 - 3, i % 2 * 4 - 2), P[-1] + (4 + i % 3 * 2, i % 3 * 4 - 4, -8 - 3 * (i % 4)), 2.0, WOOD if i % 2 else WOOD2, r2=0.4)
-        m.bar(P[-1], P[-1] + (3, 0, -4), 4.0, GLOW2)
+        tube(m, pts[:3], [8.5, 9.2, 7.6], [BARK2, BARK, BARK], n=24)
+        e = np.array(pts[2])
+        for i in range(4):
+            m.bar(e + (0, i * 3 - 5, 0), e + (5 + i % 2 * 3, i * 3 - 5, -7 - 3 * (i % 3)), 2.6, WOOD if i % 2 else WOOD2, r2=0.5)
+        m.bar(e, e + (3, 0, -4), 4.0, GLOW2)
         return m
-    P, r = limb(m, pts, rs, 491, 1.0, 5, 1.3, n=48, tip=True)
-    for i, l in ((24, 6), (29, 9), (33, 5), (37, 7)):                   # thorns down the inside, uneven
-        m.bar(P[i] + (0, -r[i] * 0.6, 0), P[i] + (2, -r[i] * 0.6 - l, -2), 2.2, RIDGE, r2=0.4)
-    burl(m, P[13] + (0, 6, 4), 6.0, 495)
+    tube(m, pts, [7.0, 7.8, 7.0, 5.0, 0.9], [BARK2, BARK, BARK], n=64)
+    Z = m._grid()[2]
+    edge = 34 + 5 * (noise3(m.g.shape, 9, 399) - 0.5)
+    on = (m.g > 0) & (Z < edge)
+    m.fill(on, BONE2)
+    m.fill(on & (noise3(m.g.shape, 5, 398) > 0.6), BONE)
+    m.fill(on & (Z > edge - 4), BONE3)
     return m
 
 
@@ -879,11 +825,10 @@ def fang():
 PARTS = {"knot": knot, "knot_x": lambda: knot(True), "knot_s": shut_knot, "toes": toes, "toes_f": lambda: toes(True), "stump": stump,
          "waist": waist, "neck": neck, "head": head, "head_x": lambda: head(True), "head_s": lambda: head(False, True), "head_xs": lambda: head(True, True),
          "jaw": jaw, "jaw_x": lambda: jaw(True), "log": log, "knock": knock, "knock_x": lambda: knock(1), "hole": hole, "wreck": wreck, "rub": rub, "fang": fang}
-for _n, _make, _many in (("thigh", thigh, 3), ("shank", shank, 3), ("cap", cap, 2), ("seg", seg, 3), ("bough", bough, 3), ("leaf", leaf, 4), ("feeler", feeler, 2)):
+for _n, _make, _many in (("thigh", thigh, 3), ("shank", shank, 3), ("cap", cap, 2), ("seg", seg, 3), ("bough", bough, 3), ("leaf", leaf, 4)):
     PARTS.update({"%s_%d" % (_n, k): (lambda k=k, f=_make: f(k)) for k in range(_many)})
 PARTS.update({"foot_%d" % k: (lambda k=k: foot(False, k)) for k in range(2)})
 PARTS.update({"spear_%d" % k: (lambda k=k: foot(True, k)) for k in range(2)})
-PARTS.update({"feeler_%d_x" % k: (lambda k=k: feeler(k, True)) for k in range(2)})
 PARTS.update({"vine_%d" % k: (lambda k=k: vine(k)) for k in range(2)})
 for _k in range(2):
     for _n, _s in (("", 0), ("_c", 1), ("_r", 2)):

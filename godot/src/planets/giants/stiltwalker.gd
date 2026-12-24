@@ -41,10 +41,10 @@ const WARN := [1.12, 0.97, 0.84]
 const OPEN := [1.0, 0.9, 0.80]
 const BITE := [84.0, 148.0, 196.0]                   # its biggest blow, before armour (storm_ray.gd)
 const JOINT := 0.07                                  # of its health, in each leg's joint
-const PART := {"jaws": 0.08, "feelers": 0.06, "face": 0.10}
+const PART := {"jaws": 0.08, "face": 0.10}
 const HALF := 0.6                                    # it pulls the wood down
 const FLEE := 0.25
-const PARTS := [["legs", "Legs"], ["jaws", "Fangs"], ["feelers", "Feelers"], ["face", "Face"]]
+const PARTS := [["legs", "Legs"], ["jaws", "Fangs"], ["face", "Face"]]
 const SPEAR_R := 40.0
 const FOOT_R := 34.0
 const REACH := 262.0                                 # how far from under it a leg can sweep
@@ -1900,8 +1900,6 @@ func _aim_points():
 	_spot(Body.head_at(o, Vector3(20, 0, 0)), "face", 38.0)
 	for s in [-1.0, 1.0]:
 		_spot(Body.head_at(o, Vector3(62, 24.0 * s, -34)), "jaws", 22.0)
-		if not broken("feelers"):
-			_spot(Body.head_at(o, Vector3(78, 44.0 * s, 0)), "feelers", 21.0)
 	_spot(Vector3(o.at.x, o.at.y, o.at.z - 14.0), "belly", 40.0)
 	var bk: Array = Body.back(o)
 	_spot(bk[0][0], "back", 38.0)
@@ -1928,7 +1926,7 @@ func soft(key: String) -> float:
 	match key:
 		"face":
 			return (1.3 if broken("face") else 1.1) if on else 0.32
-		"jaws", "feelers":
+		"jaws":
 			return (0.6 if broken(key) else 0.85) if on else 0.40
 		"belly":
 			return 0.9 if on else 0.42 if under() else 0.16
@@ -2057,7 +2055,7 @@ func _break(key: String):
 			var at: Vector3 = x[2]
 			for i in range(Body.LEGS):
 				sc.acts.bit("", Vector2(at.x, at.y), at.z, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0), rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.9, 1.7), N + "chip_%d" % (3 if i % 2 else 0))
-	sc.g.notify(str({"jaws": "Its fangs are broken: it can't hold you now", "feelers": "Its feelers are off", "face": "Its face is split: its head is soft now"}[key]), Color("#ffcf4a"))
+	sc.g.notify(str({"jaws": "Its fangs are broken: it can't hold you now", "face": "Its face is split: its head is soft now"}[key]), Color("#ffcf4a"))
 	sc.g.giants.on_break(h.terms, key)
 
 func swing(r: float, arc_: float, dmg: float) -> bool:

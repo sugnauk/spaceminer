@@ -2,7 +2,8 @@ extends RefCounted
 ## The Stiltwalker's body: an old trunk that walks like a spider. It hangs from
 ## eight legs of wound roots, no two the same length; behind, it turns up and
 ## is a tree, whose boughs carry loose sprays of leaves over it; in front are
-## eight eyes and two fangs. Every part is turned live (art/limbs.gd).
+## two eyes and two fangs. Boughs grow on its knees as well, so that the crown
+## runs on over its legs, and closes again when it stands as a tree. Every part is turned live (art/limbs.gd).
 ## giants/stiltwalker.gd says where its feet stand and what its head does; this
 ## only puts the parts there. Models: art/voxel/pipeline/giant_stilt.py.
 ##
@@ -34,8 +35,9 @@ const BOUGHS := [[Vector3(-64, 100, 34), 0, 1.0, 0.3], [Vector3(-18, -108, 46), 
 const BOUGH := 118.0
 ## Sprays that grow on its back: [where, spray, size, turn].
 const SPRIGS := [[Vector3(20, -13, 24), 1, 0.34, 0.8], [Vector3(-14, 12, 29), 3, 0.42, 2.4]]
-## And on its knees: [spray, size], none on some.
-const KNEES := [[2, 0.42], [0, 0.34], [1, 0.52], [3, 0.36], [], [2, 0.46], [0, 0.50], [1, 0.36]]
+## The boughs on its knees: [model, size, how far it leans out, turn]. Those
+## in front are smaller: they must not hide what strikes.
+const KNEES := [[1, 0.40, 0.35, 0.5], [2, 0.44, 0.45, 2.1], [0, 0.50, 0.55, 3.9], [1, 0.46, 0.40, 5.0], [2, 0.58, 0.50, 1.2], [0, 0.62, 0.60, 2.9], [1, 0.60, 0.40, 4.4], [2, 0.56, 0.55, 0.1]]
 ## Where a spray of leaves sits on each bough: along it, to its left, up, size,
 ## turn (TWIGS in giant_stilt.py).
 const TWIGS := [[[116, 0, 4, 1.15, 0.3], [92, 34, 12, 0.95, 1.9], [70, -31, 17, 1.0, 4.0], [47, 23, 24, 0.75, 5.2]],
@@ -43,8 +45,7 @@ const TWIGS := [[[116, 0, 4, 1.15, 0.3], [92, 34, 12, 0.95, 1.9], [70, -31, 17, 
 	[[114, -2, 6, 1.2, 4.4], [84, 28, 24, 0.85, 2.7], [88, -36, 5, 0.95, 1.2], [44, -26, 15, 0.72, 0.2]]]
 const NECK := Vector3(38, 0, 1)
 const HEAD_X := 18.0              # from the joint of the head to its middle
-const JAW := Vector3(35, 15, -14)   # the hinge of its right fang, from the head's joint
-const FEELER := Vector3(32, 23, -3)
+const JAW := Vector3(37, 15, -17)   # the hinge of its right fang, from the head's joint
 
 ## The body's axes: yaw in the ground, nose up by pitch, over to its right by roll.
 static func axes(yaw: float, pitch := 0.0, roll := 0.0) -> Basis:
@@ -187,7 +188,7 @@ static func bite_at(o: Dictionary) -> Vector3:
 ##            straight up, the joints shut; trunk: axes its boughs keep to
 ##   bare     0..1 of its leaves gone; swing: how its boughs lag, dip: up or down
 ##   hang     [Vector2]: how what hangs off its legs swings
-##   lost     {"l0".."l7", "jaws", "feelers", "face": true}
+##   lost     {"l0".."l7", "jaws", "face": true}
 ##   flash, heat {"l0": 0..1}: joints that flash alone; ground (Callable)
 ##   order    where the body sorts among what stands on the ground
 static func draw(v, o: Dictionary):
@@ -266,9 +267,20 @@ static func _leg(put: Callable, v, o: Dictionary, i: int, gone: bool, mid: float
 			put.call("knot_s", q[2], fw, Vector3(0, 0, 20), gy + 0.05, lerpf(0.66, 1.05, smoothstep(0.1, 0.8, tk)) * (1.0 - 0.45 * lit) if lit < 0.4 else 0.01)
 		if tk > 0.35:                                      # as a tree it stands on spread roots
 			put.call("toes", Vector3(q[3].x, q[3].y, ends - deep * 0.5), Basis(Vector3(0, 0, 1), float(o.turn[i]) + i * 1.7), Vector3.ZERO, gy + 0.03, smoothstep(0.35, 0.95, tk))
-	if not (KNEES[i] as Array).is_empty():
-		var kl: Array = KNEES[i]
-		put.call("leaf_%d" % kl[0], q[1] + Vector3(0, 0, 9.0 * VOX), Basis(cx, cw.cross(cx), cw) * Basis(Vector3(0, 0, 1), i * 1.9), Vector3(0, 0, 9), hi + 0.5, float(kl[1]) * (0.8 if gone else 1.0))
+	# the bough on its knee, that leans in when the legs close to a trunk
+	var kb: Array = KNEES[i]
+	var tuck: float = o.get("tuck", 0.0)
+	var big: float = float(kb[1]) * (0.8 if gone else 1.0) * (1.0 + 0.25 * tuck)
+	var sg2: Vector2 = o.get("swing", Vector2.ZERO)
+	var bw := Limbs.aim(cw + out * (float(kb[2]) + 0.5 * tuck) + Vector3(sg2.x, sg2.y, 0) * 0.3 + cx.cross(cw) * 0.25 * sin(float(kb[3])), Vector3(0, 0, 1)) * Basis(Vector3(1, 0, 0), float(kb[3]))
+	var root: Vector3 = (q[1] as Vector3) + cw * 5.0 * VOX
+	put.call("bough_%d" % int(kb[0]), root, bw, Vector3(-58, 0, 21), over + 0.10, big)
+	var bare: float = o.get("bare", 0.0)
+	for j in range(3):
+		var tg: Array = TWIGS[int(kb[0])][j]
+		var fell := clampf((bare - float((i * 3 + j) * 7 % 24) / 24.0) * 8.0, 0.0, 1.0)
+		if fell < 0.95:
+			put.call("leaf_%d" % ((i + j) % 4), root + bw * Vector3(tg[0], -float(tg[1]), tg[2]) * VOX * big, Basis(Vector3(0, 0, 1), float(tg[4]) + i), Vector3(0, 0, 9), over + 0.12 + 0.02 * j, float(tg[3]) * (big + 0.10) * (1.0 - fell))
 	# what hangs from its thigh, always straight down but for the swing of it
 	if float(o.get("tuck", 0.0)) > 0.5:
 		var sg: Vector2 = o.hang[i] if o.has("hang") else Vector2.ZERO
@@ -306,14 +318,10 @@ static func head(put: Callable, hd: Vector3, w: Basis, q: Dictionary, eye: Vecto
 	var hurt: bool = lost.has("face")
 	var shut: bool = q.get("shut", false)
 	put.call("head" + ("_" if hurt or shut else "") + ("x" if hurt else "") + ("s" if shut else ""), hd, w, Vector3(-HEAD_X, 0, 24), 0.2, k)
-	var t: float = q.get("sway", 0.0)
 	for s: float in [1.0, -1.0]:
 		var i := 0 if s > 0.0 else 1
 		var j := w * Basis(Vector3(0, 0, 1), s * (0.40 * open + 0.40 * float(gape[i]) - 0.06)) * Basis(Vector3(0, 1, 0), -0.10 - 0.42 * open - 0.05 * i)
 		put.call("jaw_x" if lost.has("jaws") else "jaw", hd + w * Vector3(JAW.x, JAW.y * s, JAW.z) * u, Basis(j.x, j.y * -s, j.z), Vector3(-28, 10, 56), 0.3 if not under else 0.12, k * (1.0 if i == 0 else 0.94))
-		var side: float = (w.y * s).dot(eye)
-		var fl := w * Basis(Vector3(0, 0, 1), s * (0.12 + 0.10 * sin(t * 1.7 + i * 2.0) + 0.3 * open)) * Basis(Vector3(0, 1, 0), 0.10 * sin(t * 2.3 + i * 1.3) - 0.2 * open)
-		put.call("feeler_%d" % i + ("_x" if lost.has("feelers") else ""), hd + w * Vector3(FEELER.x, FEELER.y * s, FEELER.z) * u, Basis(fl.x, fl.y * -s, fl.z), Vector3(-38, 14, 40), 0.25 if side > -0.25 else 0.1, k)
 
 ## Where a foot belongs under a body at p that faces yaw.
 static func home(p: Vector2, yaw: float, i: int, wide := 1.0) -> Vector2:

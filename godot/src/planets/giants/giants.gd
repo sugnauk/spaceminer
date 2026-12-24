@@ -96,7 +96,7 @@ const KINDS := {
 			{"key": "open", "label": "Out in the open: room to run", "at": [0.36, 0.48], "say": ""},
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
 		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
-		"parts": {"legs": "sw_shank", "jaws": "sw_fang", "feelers": "sw_feeler", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_fang"},
+		"parts": {"legs": "sw_shank", "jaws": "sw_fang", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_fang"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
