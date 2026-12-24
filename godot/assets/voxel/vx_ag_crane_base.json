@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_crane_base",
+ "voxel": 1.5,
+ "w": 202,
+ "h": 54,
+ "pad": 1,
+ "depth": 38,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

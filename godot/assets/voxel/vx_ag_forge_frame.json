@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_forge_frame",
+ "voxel": 1.5,
+ "w": 100,
+ "h": 18,
+ "pad": 1,
+ "depth": 160,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
