@@ -258,5 +258,4 @@ func test_proof():
 		alone += 0.1
 		g.combat.step_world(int(o.planet), 0.1, true)
 		_step(0.1)
-	print("the last wave alone takes her in %.0f s" % alone)
-	ok(not _on(o) and alone > 25.0, "left alone, the last wave takes her, not at once (%.0f s)" % alone)
+	ok(not _on(o) and alone > 25.0 and alone < 90.0, "left alone, the last wave takes her, but not at once (%.0f s)" % alone)

@@ -67,7 +67,7 @@ const TRIAL_WAVES := 3
 const HEAL := 0.012                   # share of its hull a second the graft closes
 const START_HULL := 0.45
 const WHOLE := 0.9
-const TUG_TOUGH := {"feed": 6.0, "iron": 6.0, "proof": 10.0}
+const TUG_TOUGH := {"feed": 6.0, "iron": 6.0, "proof": 6.0}
 
 func mine(o: Dictionary) -> bool:
 	return str(o.get("kind", "")) in KINDS
