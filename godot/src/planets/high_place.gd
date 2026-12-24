@@ -191,7 +191,7 @@ func _below():
 		while x < area.end.x + 80.0:
 			var u := r.randf()
 			if u < 0.16:
-				list.append(["vx_city_tower_%d" % (r.randi() % 8), Vector2(x + 34.0, y + r.randf_range(-10, 10)), -DROP + r.randf_range(-30.0, 70.0), 1.15, 0])
+				list.append(["vx_city_tower_%d" % (r.randi() % 8), Vector2(x + 34.0, y + r.randf_range(-10, 10)), -DROP + r.randf_range(-30.0, 70.0), 0.95, 0])
 				x += 92.0
 			elif u < 0.3:
 				var h: Array = deal.next(Vector2(x, y) / T, 99.0, true) if deal != null else ["vx_cb_low_" + look, 0]
