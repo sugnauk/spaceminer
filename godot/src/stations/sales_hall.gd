@@ -853,9 +853,7 @@ func refresh_paints():
 		if str(d.kind) != "ship":
 			continue
 		var i := int(d.hull)
-		var pc: Color = Refit.paint_color(g.S, i)
-		if g.S.hull_owned.has(i) and pc.a > 0.0 and k < PAINT_SLOTS.size():
-			vox.set_tint(int(PAINT_SLOTS[k]), pc, Refit.paint_accent(g.S, i))
+		if g.S.hull_owned.has(i) and k < PAINT_SLOTS.size() and Refit.paint_into(vox, int(PAINT_SLOTS[k]), g.S, i):
 			paint_slot[i] = int(PAINT_SLOTS[k])
 			k += 1
 

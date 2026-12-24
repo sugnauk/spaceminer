@@ -13,6 +13,7 @@ const Hill := preload("res://src/planets/giants/hill_body.gd")
 const Kraken := preload("res://src/planets/giants/kraken_body.gd")
 const Ray := preload("res://src/planets/giants/ray_body.gd")
 const Crab := preload("res://src/planets/giants/crab_body.gd")
+const Stilt := preload("res://src/planets/giants/stilt_body.gd")
 const DOWN := -100000.0
 
 ## Stands in for the layer everything is drawn on.
@@ -37,7 +38,7 @@ class Notes:
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	DirAccess.make_dir_recursive_absolute(a[0])
-	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "crab"])):
+	for kind in (a[1].split(",") if a.size() > 1 else PackedStringArray(["worm", "hill", "kraken", "ray", "crab", "stilt"])):
 		var v := Notes.new()
 		call(kind, v)
 		var f := FileAccess.open(a[0].path_join(kind + ".json"), FileAccess.WRITE)
@@ -129,3 +130,23 @@ func crab(v):
 		if str(p[0]).ends_with("_stalk"):
 			for a in [2, 3, 4]:
 				p[a] = p[a].map(func(q): return q * 1.6)
+
+## Awake over a clearing, one front leg lifted to strike.
+func stilt(v):
+	var yaw := deg_to_rad(82.0)
+	var f := Vector3(cos(yaw), sin(yaw), 0)
+	var side := Vector3(-f.y, f.x, 0)
+	var o := {"at": Vector3(0, 0, Stilt.STAND * Stilt.VOX * 1.18), "way": Stilt.axes(yaw, 0.04), "feet": [], "lean": [], "turn": [0, 0, 0, 0, 0, 0, 0, 0], "sunk": [0, 0, 0, 0, 0, 0, 0, 0], "ground": flat, "order": 0.0, "lost": {}, "bare": 0.3}
+	for i in range(Stilt.LEGS):
+		var h := Stilt.home(Vector2.ZERO, yaw, i, 1.0)
+		o.feet.append(Vector3(h.x, h.y, 0))
+		o.lean.append(Vector3.ZERO)
+	o.feet[1] += f * 40.0 + side * 30.0 * signf((o.feet[1] as Vector3).dot(side)) + Vector3(0, 0, 150)
+	o.lean[1] = f * 0.5 + Vector3(0, 0, 0.6)
+	o.head = Stilt.point(o, Vector3(33, 0, 0))
+	o.look = f + Vector3(0, 0, -0.25)
+	Stilt.draw(v, o)
+	for p in v.parts:                                  # a toy's face is a little big for it
+		if str(p[0]).ends_with("_head"):
+			for a in [2, 3, 4]:
+				p[a] = p[a].map(func(q): return q * 1.4)

@@ -30,6 +30,7 @@ const KEEP := 48                 # pictures a layer keeps
 const BUDGET := 2                # new ones painted a frame
 const CRAWL := 34.0              # the ticker's speed, cells a second
 const NEWS := ["news", "tv"]
+const Aftermath := preload("res://src/art/aftermath.gd")
 const Holo := preload("res://src/art/ad_holo.gd")
 const SPILL := 7                 # of a layer's lights, how many may be adverts
 
@@ -78,6 +79,9 @@ static func hang(v, s: Dictionary, pos: Vector2, lift: float, order, turn := 0.0
 	if s.hang == "show":
 		_show(v, s, pos, lift, float(order) if order != null else pos.y)
 		return
+	if s.hang == "shrine":
+		Aftermath.draw_shrine(v, s.who, pos, lift, float(order) if order != null else pos.y, clock())
+		return
 	if s.has("flat"):
 		Banners.lay(v, s.hang, pos, lift, s.wide, float(order) if order != null else pos.y)
 		return
@@ -108,6 +112,8 @@ static func model(v, nm: String):
 	if frame_of(nm) == "show":
 		var size := float(nm.get_slice("#", 3))
 		return {"name": nm, "w": size / v.VOXEL, "h": size / v.VOXEL, "depth": 40, "clear": true, "hang": "show", "model": nm.get_slice("#", 2), "wide": size, "up": float(nm.get_slice("#", 4)), "col": Color(nm.get_slice("#", 5)), "tex": null}
+	if frame_of(nm) == "shrine":
+		return {"name": nm, "w": 54.0 / v.VOXEL, "h": 26.0 / v.VOXEL, "depth": 36, "clear": true, "hang": "shrine", "who": nm.get_slice("#", 2), "tex": null}
 	if frame_of(nm) == "floor":
 		return {"name": nm, "w": float(nm.get_slice("#", 3)) / v.VOXEL, "h": 40, "depth": 1, "clear": true, "hang": nm.get_slice("#", 2), "flat": true, "wide": float(nm.get_slice("#", 3)), "tex": null}
 	if frame_of(nm) == "art":
