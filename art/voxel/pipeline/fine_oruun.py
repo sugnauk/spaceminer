@@ -42,6 +42,26 @@ def bells(m, x0, y, z, r, length):
     m.bell(x0, y, z, r, length, shell=G2, lip=G, band=P2, glow=GLOW, rim=GL2)
 
 
+def cabin(m, pts, z0, zs, z1, x0, x1):
+    """A room out in the wing, standing proud of it like a drawn-out drop:
+    plum sides from z0 to zs with a row of small lit windows, a rounded roof
+    up to z1 with gold ribs and slits of light between them. pts its plan,
+    x0 to x1 the part with windows."""
+    d = m.dist(pts)
+    t = np.clip(d / 8.0, 0, 1)
+    hi = zs + (z1 - zs) * np.sqrt(1 - (1 - t) ** 2)
+    m.prism(pts, z0 + 2.4 * (1 - np.clip(d / 3.0, 0, 1)), hi, P, bevel=0.0, under=0.0)
+    q = m.a2 > 10
+    m.paint(((d > -0.2) & (d < 1.4) & q)[:, :, None] & (np.abs(m.Z - zs + 4.4) < 0.5), G, only=(P,))
+    m.paint(((d > -0.2) & (d < 1.4) & q)[:, :, None] & (m.Z < zs - 5), P2, only=(P,))
+    pane = np.mod(m.x2 - x0, 3.6) > 1.1
+    m.paint(((d > -0.2) & (d < 1.4) & q & (m.x2 > x0) & (m.x2 < x1) & pane)[:, :, None] & (m.Z > zs - 3.3) & (m.Z < zs - 0.7), GL, only=(P,))
+    rib = np.mod(m.x2 - x0, 7.2) < 1.0
+    m.ink((d > 1.6) & q & (m.x2 > x0) & (m.x2 < x1 + 1) & rib, G, only=(P,))
+    m.ink((d > 2.4) & (d < 3.6) & q, L2, only=(P,))
+    m.ink((d > 4.8) & (d < 6.4) & q & (m.x2 > x0) & (m.x2 < x1) & ~rib, GL, only=(P,))
+
+
 def cantor():
     m = Hull(114, 76, 33, 0.5)
     # rear wings: a gold edge, a purple plate and a raised lilac one inside it
@@ -77,9 +97,11 @@ def cantor():
     m.paint((m.AY > 12) & (m.X > 2) & (m.Z < zc - 2.2) & (dt > -1)[:, :, None], P2, only=(P,))
     # collars where they leave the shoulders
     m.paint((np.abs(m.X - 9.5) < 0.8) & (m.AY > 11), G, only=(P, P2, L))
+    # a cabin in either shoulder: the bed to port, the bells to starboard
+    cabin(m, [(11, 5), (9.6, 14), (5, 18), (-3, 19.4), (-14, 19), (-20, 17), (-28, 11), (-31, 5)], 3.0, 10.6, 14.8, -16, 6)
     # the hull: a slim spindle with a gold keel line
-    body = m.loft([(-35, 4.4, 4.5, 9, 14), (-24, 6.8, 2.6, 9, 17.4), (-8, 7.6, 2.0, 9, 18.6), (8, 7.0, 2.4, 9, 17.4), (20, 5.0, 4.0, 8.8, 14),
-                   (31, 2.4, 6.0, 8.6, 11), (38.5, 0.6, 7.6, 8.6, 9.4)], P, top=2.1, bot=2.1)
+    body = m.loft([(-35, 4.4, 4.5, 9, 14), (-24, 6.8, 2.6, 9, 17.4), (-8, 7.6, 2.0, 9, 18.6), (8, 7.0, 2.4, 9, 17.4), (20, 5.0, 2.4, 8.0, 14), (30, 2.8, 2.0, 7.6, 11.4),
+                   (34, 1.8, 4.6, 8.0, 10.4), (38.5, 0.6, 7.6, 8.6, 9.4)], P, top=2.1, bot=2.1)
     m.paint(body & (m.Z < 7.0), P2, only=(P,))
     m.paint(body & (np.abs(m.Z - 8.2) < 0.55) & (m.X > 6), G, only=(P, P2))
     hoops(m, (-9.5, -26), 0.9)
@@ -115,6 +137,9 @@ def chorale():
         m.ink((d > 0) & (d < 1.6), G)
         m.sheet(np.where(d > 1.6, d - 1.6, -1.0), P, 1)
         m.ink((d > 3.2) & (d < 4.2) & (m.a2 > 8), GL, only=(P,))
+    # rooms out in the wings, ahead of the ring and through it
+    cabin(m, [(-3, 5), (-3, 15), (-20, 15), (-29, 11), (-32, 5)], 1.4, 19.0, 23.4, -24, -4)
+    cabin(m, [(23, 5), (20.6, 14), (16.6, 18), (8, 19.6), (-1, 19.4), (-6, 18), (-6, 5)], 1.4, 20.6, 25.2, -2, 18)
     # the hull: long and slim, its widest under the ring, its keel deepest
     # under the bridge (the deck stands on it: hull_cut.gd)
     body = m.loft([(-46, 6.6, 12, hz, 27), (-34, 9.4, 9.4, hz, 31), (-14, 10.4, 8.4, hz, 32.4), (6, 10.0, 6.0, hz, 32), (22, 8.6, 1.6, hz - 2, 29), (30, 7.0, 1.8, hz - 3, 27.4),
@@ -141,6 +166,11 @@ def chorale():
         c, si = np.cos(s), np.sin(s)
         m.tube((cx, 6 * c, zc + 6 * si), (cx, (R - 2) * c, zc + (R - 2) * si), 1.7, G2)
         m.tube((cx, 15 * c, zc + 15 * si), (cx, 17 * c, zc + 17 * si), 2.4, P)
+    # the cradle it stands in: what is left of it when she is cut open
+    foot = (dx < 5.0 - np.maximum(m.Z - 4, 0) * 0.1) & (m.AY < 21.4) & (m.Z > 1) & (m.Z < zc - np.sqrt(np.maximum(R ** 2 - m.Y ** 2, 0)) + 2)
+    m.fill(foot, P)
+    m.fill(foot & (dx > 3.6), G)
+    m.fill(foot & (dx < 1.2), GL)
     m.fill(ring, P)
     m.fill(ring & (dx > w - 1.5), P2)
     m.fill(ring & (q < R - 2.8), G2)

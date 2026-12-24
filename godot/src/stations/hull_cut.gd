@@ -183,6 +183,10 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 		holes.append(tail)
 		layer.material.set_shader_parameter("stern_x", stern_x)
 		door.x = 0.0                    # the way out runs through the tail
+		# (a ring round the rooms would stand in front of them)
+		var wide: float = roundf(float(ShipLayout.GROWN.get(ship.hull, {}).get("wide", 0.0)) * ShipLayout.T / u)
+		hole.y -= wide
+		hole.w += wide
 	_set_holes()
 	var open: Rect2 = Noses.hole(ship)
 	fore = texels(open, s, u) if open.has_area() else Vector4.ZERO
