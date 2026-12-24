@@ -2680,6 +2680,12 @@ func _reach_spot() -> Vector2:
 			var q: Vector2 = c + fwd().rotated((k + 1) / 2 * 0.24 * (1.0 if k % 2 else -1.0)) * r
 			if lake.firm(q, 12.0) and not sc.blocked(q, 7.0):
 				return q
+	for r in [112.0, 130.0]:                          # open water all round: it skins over by its head
+		for k in range(13):
+			var q: Vector2 = c + fwd().rotated((k + 1) / 2 * 0.24 * (1.0 if k % 2 else -1.0)) * r
+			if lake.on(q) and not sc.blocked(q, 7.0):
+				lake.freeze(q, 60.0)
+				return q
 	return c + fwd() * 112.0
 
 func loot() -> Array:
