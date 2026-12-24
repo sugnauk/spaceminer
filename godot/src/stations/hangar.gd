@@ -62,6 +62,7 @@ const Oruun := preload("res://src/stations/oruun.gd")
 const FactionStyle := preload("res://src/factions/faction_style.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
+const ShipRepair := preload("res://src/stations/ship_repair.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const InvWin := preload("res://src/ui/win_inventory.gd")
@@ -130,6 +131,7 @@ var bay := 1                    # your bay
 var hull_key := ""
 var ship                        # ShipLayout of your hull (null = no interior)
 var near = null                 # {"kind", "p"}
+var repair = null               # battle damage on the deck and mending it (ship_repair.gd)
 var pod_flash = null            # [pod index, 0..1]: the suit-up flash (armoury_wall.gd)
 var arrive := -1.0              # landing 0..1 (-1: landed)
 var arrive_hold := -1.0         # dev: freeze the landing here
@@ -248,6 +250,9 @@ func setup(game, o := {}):
 	if g != null:
 		decor_ui = DecorMode.new(self)
 		add_child(decor_ui)
+	if ship != null and g != null and g.get("damage") != null and g.get("personal") != null:
+		repair = ShipRepair.new(self)
+		ship.mends = repair
 	# where you start: at the helm after a landing, at the lift coming down
 	# from the concourse, beside a whole-parked hull otherwise
 	if aboard and ship != null:
@@ -766,7 +771,7 @@ func blocked(p: Vector2, r: float) -> bool:
 				return true
 	if decor_ui != null and decor_ui.blocks(box):
 		return true
-	return false
+	return repair != null and repair.blocks(box)
 
 ## External moorings: floor under this point (lobby, tube, ramp or deck)?
 func walkable_out(q: Vector2) -> bool:
@@ -883,11 +888,12 @@ func _process(dt: float):
 			if host != null and host.has_method("launch_done"):
 				host.launch_done()
 	var busy: bool = g.get("exchange") != null and g.exchange.busy()
-	# repairing a damage spot aboard (damage.gd): you stay put until it's done
-	var fixing: bool = g.get("damage") != null and g.damage.busy()
+	# mending battle damage aboard (ship_repair.gd): you stay put while you work
+	if repair != null and arrive < 0.0 and launch < 0.0:
+		repair.step(dt)
+	var fixing: bool = repair != null and repair.busy()
 	if fixing:
 		player.moving = false
-		g.damage.step_fix(dt)
 	step_lifts(dt)
 	if arrive < 0.0 and launch < 0.0 and not player.seated and not busy and modal == null and not fixing and not lift_busy():
 		walk(dt)
@@ -1070,7 +1076,7 @@ func walk(dt: float):
 		return
 	var p: Vector2 = player.p
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
-	var step: Vector2 = dir * SPEED * float(spec.pace) * dt
+	var step: Vector2 = dir * SPEED * float(spec.pace) * dt * (repair.pace() if repair != null else 1.0)
 	if not blocked(p + Vector2(step.x, 0), 6.0):
 		p.x += step.x
 	if not blocked(p + Vector2(0, step.y), 6.0):
@@ -1148,10 +1154,12 @@ func update_near():
 	if ship != null:
 		near = ship.near(player.p, bool(player.seated), g.gear.rack().size() if g != null and g.get("gear") != null else 0)
 		# battle damage aboard takes priority over the fittings beside it
-		if not player.seated and g != null and g.get("damage") != null:
-			var ds = g.damage.near_spot(ship, player.p)
+		if not player.seated and repair != null:
+			var ds = repair.near(player.p)
 			if ds != null:
 				near = ds
+			elif near == null:
+				near = repair.near_door(player.p)
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
 	for l in lifts:
@@ -1190,16 +1198,15 @@ func interact():
 		player.p = ship.seat_p + Vector2(0, 14)
 		player.face = PI * 0.5
 		return
-	if near == null or (g.get("damage") != null and g.damage.busy()):
+	if near == null or (repair != null and repair.busy()):
 		return
 	match str(near.kind):
 		"floor":
 			g.dropped.take(near.it)
 		"repair":
-			if g.damage.start_fix(str(near.id)):
-				var to: Vector2 = near.p - player.p
-				if to.length() > 1.0:
-					player.face = to.angle()
+			repair.start(near)
+		"bulkhead":
+			repair.toggle(int(near.i))
 		"seat":
 			player.seated = true
 			player.p = ship.seat_p
@@ -1247,6 +1254,8 @@ func rest(med: bool):
 
 ## Leaving the deck any way (lift, launch, quitting): paid crew work is done.
 func _exit_tree():
+	if repair != null:
+		repair.done()
 	if ops != null:
 		ops.flush()
 	if g != null and g.get("dropped") != null:
@@ -1821,8 +1830,8 @@ func draw_room(v):
 		ship.draw_live(v, self)
 		if decor_ui != null:
 			decor_ui.draw(v)
-		if g != null and g.get("damage") != null:
-			g.damage.draw_hangar(v, ship, t)
+		if repair != null:
+			repair.draw(v)
 	else:
 		draw_hull(v, mine, bay, 0.0, 1.0, paint_tint())
 		if external:
@@ -1857,6 +1866,8 @@ func draw_room(v):
 		g.guided.draw_bot(v, self)
 	if arrive < 0.0 and launch < 0.0:
 		var pm := "vx_chr_player_idle" if player.seated else frame("vx_chr_player", player.walk, player.moving)
+		if repair != null and repair.busy():
+			pm = repair.pose()
 		var order: float = player.p.y + 0.1
 		var pz := floor_z(player.p) + bounce(player.walk, player.moving and not player.seated)
 		if player.seated:
@@ -1961,7 +1972,7 @@ class Hud extends Control:
 		var g = room.g
 		if room.aboard:
 			var ab = g.get("aboard")
-			suit.set_place("ABOARD  ·  " + str(g.db.hull(int(g.S.hull_id)).name).to_upper(), "%s  ·  %s" % [ab.status() if ab != null else "", str(g.db.planets[int(g.S.current)].name)])
+			suit.set_place("ABOARD  ·  " + str(g.db.hull(int(g.S.hull_id)).name).to_upper(), "%s  ·  %s" % [ab.status() if ab != null else "", str(g.db.planets[int(g.S.current)].name) + ("  ·  " + room.repair.air_line() if room.repair != null and room.repair.air_line() != "" else "")])
 		var where: String = "Docking arm A" if room.external else ("Pad 0%d" if room.size == "S_pad" else "Bay 0%d") % (room.bay + 1)
 		if not room.aboard:
 			suit.set_place(str(room.opts.get("label", "EXCHANGE")) + "  ·  " + ("YOUR HANGAR" if room.home else str(room.spec.name)), "%s  ·  %s" % [where, str(g.db.hull(int(g.S.hull_id)).name)])
@@ -1977,7 +1988,8 @@ class Hud extends Control:
 			suit.set_objective("DOCKING  ·  " + str(room.opts.get("label", "HANGAR")), lines)
 			suit.set_prompt("")
 			return
-		suit.set_objective("", [])
+		var jobs: Array = room.repair.lines() if room.repair != null and room.launch < 0.0 and room.in_ship() else []
+		suit.set_objective("DAMAGE CONTROL" if not jobs.is_empty() else "", jobs)
 		var msg := ""
 		if room.launch >= 0.0:
 			var dr = room.doors[room.bay] if room.bay < room.doors.size() and not room.external else null
@@ -1987,14 +1999,14 @@ class Hud extends Control:
 				msg = "Bay door  ·  clear the bay  ·  launch klaxon"
 			else:
 				msg = "Bay door opening  ·  %d%%" % int(dr.k * 100.0)
-		elif g.get("damage") != null and g.damage.busy():
-			msg = "Repairing…  %d%%" % int(g.damage.fix_progress() * 100.0)
+		elif room.repair != null and room.repair.busy():
+			msg = {"fire": "Putting the fire out", "hole": "Welding", "fuse": "Working on the fuses"}[str(room.repair.work.kind)] + "  ·  %d%%" % int(room.repair.progress() * 100.0)
 		elif room.aboard and g.get("aboard") != null and g.aboard.alert_text() != "":
 			msg = g.aboard.alert_text()
 		elif room.player.seated:
 			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")
 		elif room.near is Dictionary:
-			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor"] else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
+			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
 				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
 				"terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")
@@ -2035,5 +2047,5 @@ class Hud extends Control:
 			draw_string(font, lp + Vector2(-60, -8), "BASE LIFT" if room.home else "CONCOURSE LIFT", HORIZONTAL_ALIGNMENT_CENTER, 120, 13, Color(0.5, 0.95, 1.0))
 		if room.arrive >= 0.0:
 			return
-		if room.ship != null and room.launch < 0.0 and room.g != null and room.g.get("damage") != null:
-			room.g.damage.draw_hangar_fx(self, room, room.g.ui.ui_bold if room.g.get("ui") != null else font)
+		if room.ship != null and room.launch < 0.0 and room.repair != null and room.in_ship():
+			room.repair.draw_fx(self, room.g.ui.ui_bold if room.g.get("ui") != null else font)

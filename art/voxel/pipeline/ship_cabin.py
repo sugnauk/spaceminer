@@ -20,7 +20,7 @@ Run from the repo root:
 
 Pieces: floor, floor_v2 (worn), hall (the aisle), hold, hold_v2, wall (a
 partition, facing south), wall_v2 (a screen), wall_v3 (stowage and a wall lamp),
-hatch, side (the lining along the hull; turned for the east side), post (a
+hatch, door (its leaf, shut), side (the lining along the hull; turned for the east side), post (a
 frame with a lamp on it), nose, ramp, engine, helm, seat, crew_seat, bench,
 bunk, locker, tiny_locker, galley, fridge, med_station, med_bed, jump_seat,
 cell, console (flight deck), plant, rug, table (the
@@ -413,6 +413,20 @@ def hatch(s):
         paint(m, (np.abs(X) > 9) & (Y < 6) & (Y > -5) & (np.mod(np.floor(X + Y), 6) < 3), s["t"])
     elif s["shape"] != "facet":
         paint(m, (np.abs(X) > 11) & (np.abs(X) < 14) & (np.abs(Y - 0.5) < 3), s["t"])
+    return m
+
+
+def leaf(s):
+    """The door of a bulkhead hatch, shut: it comes up out of the sill."""
+    m = model(18, 10, WALL + 1)
+    m.box(-8, -3, DECK, 8, 3, WALL, s["k"])
+    front(m, -7, 7, DECK + 2, WALL - 2, s["a"], proud=1)
+    front(m, -7, 7, DECK + 9, DECK + 12, "hazard_k", proud=1)
+    for x in range(-7, 7, 4):
+        front(m, x, x + 2, DECK + 9, DECK + 12, "opt_yellow", proud=1)
+    front(m, -2, 2, WALL - 7, WALL - 4, "lamp_red", proud=1)
+    X, Y = K.xy(m)
+    paint(m, (np.abs(X) < 8) & (np.abs(Y) < 1), s["t"])
     return m
 
 
@@ -1045,7 +1059,7 @@ PIECES = {
     "hall": lambda s: deck_tile(s, "hall"),
     "hold": lambda s: deck_tile(s, "hold"), "hold_v2": lambda s: deck_tile(s, "hold", True),
     "wall": wall, "wall_v2": lambda s: wall(s, 1), "wall_v3": lambda s: wall(s, 2),
-    "hatch": hatch, "side": side, "side_e": lambda s: turn(side(s), 2), "post": post, "post_e": lambda s: mirror(post(s)),
+    "hatch": hatch, "door": leaf, "side": side, "side_e": lambda s: turn(side(s), 2), "post": post, "post_e": lambda s: mirror(post(s)),
     "nose": nose, "ramp": ramp, "engine": engine, "helm": helm, "seat": seat, "crew_seat": lambda s: seat(s, True),
     "bench": bench, "bunk": bunk, "locker": locker, "tiny_locker": lambda s: locker(s, True), "galley": galley,
     "fridge": fridge, "med_station": med_station, "med_bed": med_bed, "jump_seat": jump_seat, "cell": cell,
