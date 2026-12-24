@@ -758,7 +758,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     # the colours of the neon ones, for the light they throw in the game
     with open(os.path.join(OUT, "tubes.json"), "w") as fp:
-        json.dump({n: posters_ads.TUBES[f.mood][0] for n, f in POSTERS.items() if hasattr(f, "mood")}, fp)
+        json.dump({n: posters_ads.TUBES[f.mood][0] for n, f in POSTERS.items() if hasattr(f, "mood")} | {"after_" + k: posters_ads.TUBES[m][0] for k, m in posters_ads.AFTER.items()}, fp)
     if "ways" in sys.argv:
         posters_ads.ways()
         sys.argv.remove("ways")

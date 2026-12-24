@@ -17,7 +17,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -151,8 +151,31 @@ func test_city_form():
 				if ins[y * W + x] == 1 and air.get_pixel(x * CityAir.PX, y * CityAir.PX).a < 0.9:
 					off += 1
 		ok(off == 0, "%s: from the air it has the same outline (%d off)" % [str(form.name), off])
-		var tall: int = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_cb_block_")).size()
+		var tall: int = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_cb_block_") or (str(pr[0]).begins_with("vx_ho_") and not "_low_" in str(pr[0]))).size()
 		ok(tall > 100, "%s: housing fills it (%d blocks)" % [str(form.name), tall])
+
+## The houses of a capital (houses.gd): every design is there, none stands
+## beside its like, and two cities don't build the same street.
+func test_houses():
+	var Houses = CityForm.Houses
+	for look in Houses.DESIGNS:
+		var gone: Array = (Houses.models(look) + Houses.models(look, true)).filter(func(n): return Houses.reach(n) <= 0.0)
+		ok(gone.is_empty(), "%s: every house design has a model %s" % [look, str(gone)])
+	var streets: Array = []
+	for key in ["city_gibbet", "city_terra"]:
+		var m: Dictionary = Gen.generate(g.sites.site(key))
+		var hs: Array = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_ho_"))
+		var twins := 0
+		var kinds := {}
+		for i in range(hs.size()):
+			kinds[hs[i][0]] = true
+			for j in range(i):
+				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 11.0 * CityForm.T:
+					twins += 1
+		ok(twins == 0, "%s: no house stands beside its like (%d do)" % [key, twins])
+		ok(kinds.size() == Houses.DESIGNS.neon.tall.size() + Houses.DESIGNS.neon.low.size(), "%s: every design is built somewhere (%d)" % [key, kinds.size()])
+		streets.append(hs.slice(0, 40).map(func(pr): return pr[0]))
+	ok(streets[0] != streets[1], "two cities don't build the same street")
 
 ## Street depth (city_depth.gd): raised terraces, channels, fronts on the
 ## walls and lines of lights, all built and none of it in the way.

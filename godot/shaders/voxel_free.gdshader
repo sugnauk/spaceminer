@@ -21,6 +21,7 @@ uniform int cols = 1;
 uniform int first = 1;
 uniform sampler2D palette : filter_nearest;
 uniform sampler2D tints : filter_nearest;
+uniform sampler2D coats : filter_nearest;       // ship paint, as in voxel.gdshader
 
 uniform mat3 way = mat3(1.0);                   // model axes to the viewer's: right, up, towards you
 uniform vec3 mid = vec3(0.0);                   // the model's point that stands in the middle
@@ -151,6 +152,18 @@ void fragment() {
 	} else if (m == 3 || m == 4) {
 		if (person) albedo = texelFetch(tints, ivec2(tl % 64, m == 4 ? 4 : 3), 0).rgb;
 		else if (tl % 64 >= 48) albedo = texelFetch(tints, ivec2(tl % 64, m == 4 ? 1 : 0), 0).rgb;
+	}
+	if (!person && tl % 64 >= 48 && m < 240) {
+		vec4 paint = texelFetch(tints, ivec2(tl % 64, 0), 0);
+		if (paint.a < 0.998) {                  // a painted ship: the whole hull
+			vec4 coat = texelFetch(coats, ivec2(m, 254 - int(paint.a * 255.0 + 0.5)), 0);
+			if (coat.r > 0.1) {
+				if (coat.r > 0.6) paint = texelFetch(tints, ivec2(tl % 64, 1), 0);
+				float s = coat.g * 255.0 / 128.0;
+				albedo = mix(texelFetch(palette, ivec2(m, book), 0).rgb, mix(paint.rgb * min(s, 1.0), vec3(1.0), max(s - 1.0, 0.0) * 0.5), coat.b);
+				metal = mix(metal, 0.15, coat.b);
+			}
+		}
 	}
 	albedo *= 0.96 + 0.08 * hash(vec3(c));
 

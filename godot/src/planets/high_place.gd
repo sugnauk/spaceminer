@@ -15,6 +15,7 @@ extends "res://src/stations/warbase_raid.gd"
 ## derelict.gd's. Models: art/voxel/pipeline/roofs.py (vx_rf_*).
 
 const CityForm := preload("res://src/planets/city_form.gd")
+const Houses := preload("res://src/art/houses.gd")
 const FACE_H := 84.0             # one length of street wall (world units)
 const FACES := 2
 const DROP := 330.0              # how far down the city lies
@@ -178,6 +179,11 @@ func _below():
 	r.seed = int(mission.seed) ^ 0xb10c
 	var area := Rect2(-460, -420, mw * T + 920, mh * T + 900)
 	var list: Array = []
+	var deal = null                      # the city's own houses, if it has a set
+	if Houses.has(look):
+		deal = Houses.deal(look, int(site.get("seed", mission.seed)))
+		vox.material.set_shader_parameter("livery_from", int(Houses.SLOTS[0]))
+		Houses.paint(vox, look, int(site.get("seed", mission.seed)))
 	var y := area.position.y
 	var row := 0
 	while y < area.end.y + 420.0:
@@ -185,14 +191,16 @@ func _below():
 		while x < area.end.x + 80.0:
 			var u := r.randf()
 			if u < 0.16:
-				list.append(["vx_city_tower_%d" % (r.randi() % 4), Vector2(x + 34.0, y + r.randf_range(-10, 10)), -DROP + r.randf_range(-30.0, 70.0), 1.15])
+				list.append(["vx_city_tower_%d" % (r.randi() % 4), Vector2(x + 34.0, y + r.randf_range(-10, 10)), -DROP + r.randf_range(-30.0, 70.0), 1.15, 0])
 				x += 92.0
 			elif u < 0.3:
-				list.append(["vx_cb_low_" + look, Vector2(x + 60.0, y), -DROP, 1.0])
+				var h: Array = deal.next(Vector2(x, y) / T, 99.0, true) if deal != null else ["vx_cb_low_" + look, 0]
+				list.append([h[0], Vector2(x + 60.0, y), -DROP, 1.0, h[1]])
 				x += 132.0
 			else:
 				var k := r.randi() % 6
-				list.append(["vx_cb_block_" + look + ("" if k == 0 else "_v%d" % (k + 1)), Vector2(x + 60.0, y + r.randf_range(-6, 6)), -DROP + r.randf_range(-26.0, 26.0), 1.0])
+				var h: Array = deal.next(Vector2(x, y) / T, 99.0, false) if deal != null else ["vx_cb_block_" + look + ("" if k == 0 else "_v%d" % (k + 1)), 0]
+				list.append([h[0], Vector2(x + 60.0, y + r.randf_range(-6, 6)), -DROP + r.randf_range(-26.0, 26.0), 1.0, h[1]])
 				x += r.randf_range(122.0, 160.0)
 		y += 150.0 if row % 2 == 0 else 118.0
 		row += 1
@@ -201,7 +209,7 @@ func _below():
 			list.erase(e)
 	var paint := func(v):
 		for e in list:
-			v.put(e[0], e[1], 0.0, float(e[3]), Color(0, 0, 0, 1), float(e[2]), (e[1] as Vector2).y)
+			v.put(e[0], e[1], 0.0, float(e[3]), Color(float(e[4]) / 255.0, 0, 0, 1), float(e[2]), (e[1] as Vector2).y)
 	var ground := ColorRect.new()
 	ground.color = air.darkened(0.62)
 	ground.position = area.position
