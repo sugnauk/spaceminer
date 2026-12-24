@@ -11,6 +11,9 @@ const Signs := preload("res://src/stations/shop_signs.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Ads := preload("res://src/planets/city_adverts.gd")
+const Giants := preload("res://src/art/ad_giants.gd")
+const Banners := preload("res://src/art/banners.gd")
 const T := 24.0
 
 var t
@@ -24,7 +27,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_advert_pictures, test_advert_frames, test_advert_news, test_advert_city, test_advert_station]
+	return [test_advert_pictures, test_advert_frames, test_advert_news, test_advert_city, test_advert_giants, test_advert_station]
 
 ## Everything on sale has a picture, everyone who campaigns a face or a crest.
 func test_advert_pictures():
@@ -119,6 +122,51 @@ func test_advert_city():
 	ok(wrong == 0, "nothing stands before a counter, on a stair or on a pad")
 	var again: Dictionary = CityForm.generate({"kind": "city", "seed": 77, "ptype": "temperate", "key": "city_terra"})
 	ok(str(again.ads) == str(m.ads), "and it is the same each time you come")
+
+## Every other kind of city has giants of its own, out of everybody's way, with
+## something on them that is sold in that very city.
+func test_advert_giants():
+	var was: int = g.S.current
+	var seen := {}
+	var left: Array = []
+	var bad: Array = []
+	for s in g.sites.capitals.sites():
+		if str(s.kind) != "city" or str(s.key) == Ads.SHOWCASE:
+			continue
+		var fk: String = CityForm.form_of(s)
+		if not Giants.OF_FORM.has(fk):
+			left.append(s.name)
+			continue
+		var kind: String = Giants.OF_FORM[fk]
+		g.S.current = g.db.capital_planet(int(s.si))
+		var o: Dictionary = Picks.new(g, 5, {"city": true}).giant({"kind": kind, "p": Vector2.ZERO})
+		var how: Dictionary = Giants.SHOWS[kind]
+		if how.has("holo"):
+			if not FileAccess.file_exists("res://assets/voxel/%s.json" % o.model) or str(o.name) == "":
+				bad.append([s.name, o])
+		else:
+			for n in o.pics:
+				if Banners.picture(n) == null or Banners.height(n, o.wide) > how.room.y + 0.5 or o.wide > how.room.x + 0.5:
+					bad.append([s.name, n])
+		if not seen.has(fk):
+			seen[fk] = s
+	g.S.current = was
+	print("    giants: ", seen.keys().map(func(k): return [k, seen[k].key]))
+	ok(left.is_empty(), "every capital has giant adverts %s" % str(left))
+	ok(bad.is_empty(), "with a picture that fits them %s" % str(bad))
+	var wrong: Array = []
+	for fk in ["crater", "dome", "island"]:
+		var m: Dictionary = CityForm.generate(seen[fk])
+		var wet := 0
+		for a in m.giants:
+			var c := Vector2i((a.p / T).floor())
+			wet += int(int(m.surf[Gen.idx(c.x, c.y - 2)]) == CityForm.SURF_RIVER)
+			for x in range(c.x - 6, c.x + 7):          # nobody can walk where it stands
+				if m.block[Gen.idx(x, c.y)] == 0 and not m.solids.any(func(r): return (r as Rect2).has_point(Vector2(x + 0.5, c.y + 0.5) * T)):
+					wrong.append([fk, c, x])
+		if m.giants.size() != 4 or wet != 2:
+			wrong.append([fk, m.giants.size(), wet])
+	ok(wrong.is_empty(), "two in the river and one before each great tower %s" % str(wrong))
 
 func _count(room) -> Dictionary:
 	var n := {}

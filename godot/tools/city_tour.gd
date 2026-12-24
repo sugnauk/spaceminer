@@ -55,6 +55,7 @@ func _process(_dt: float) -> bool:
 		g.ui.visible = false
 		g.S = g.new_state(true)
 		g.rebuild_all()
+		g.S.current = g.db.capital_planet(int(g.landing.site(key).si))       # what is sold there, and by whom
 		var st: Dictionary = g.landing.st()
 		st.site = key
 		st.pad = g.landing.assign_pad(key)

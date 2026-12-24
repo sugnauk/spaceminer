@@ -10,6 +10,8 @@ const Probe := preload("res://src/tests/giant_probe.gd")
 const Ray := preload("res://src/planets/giants/storm_ray.gd")
 const Worm := preload("res://src/planets/giants/great_worm.gd")
 const Hill := preload("res://src/planets/giants/hillback.gd")
+const Kraken := preload("res://src/planets/giants/kraken.gd")
+const Crab := preload("res://src/planets/giants/volcano_crab.gd")
 const STEP := 1.0 / 60.0
 const RAY_SOUNDS := ["breath", "call", "charge", "clap", "crash", "cut", "feed", "hurt", "lash", "nova", "orb", "pass", "scream", "strike", "tell", "tired", "wing"]
 
@@ -25,8 +27,9 @@ func _init(tests):
 func suites() -> Array:
 	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_orders, test_worm_dodges, test_worm_openings, test_worm_again, test_worm_swallow, test_giant_tries, test_giant_end,
 		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_end,
-		test_ice_lake, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
-		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end, test_worm_armour]
+		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
+		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
+		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_worm_armour]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -65,6 +68,13 @@ func test_giant_table():
 			"rig", "carcass", "dome", "winch", "winch_x", "hook", "raft_2", "shard_3", "spray_4", "jet_0", "jet_5", "drop_1", "wade_2", "cloud_4"]:
 		if not _model("vx_gb_krak_" + m):
 			bad.append(m)
+	for m in ["shell", "belly", "core", "core_x", "face", "plate", "stalk", "stalk_s", "arm", "wrist", "thigh_0", "thigh_1", "shin_1", "toe_1", "hand_0", "hand_0_x", "hand_1", "hand_1_x", "finger_0", "finger_1", "cone_0", "cone_4", "cone_4_x",
+			"col_0", "col_0_c", "col_1_r", "tracks", "moult", "wreck", "chill", "chill_x", "tip", "bomb_0", "bomb_1", "chip_0", "chip_3", "jet_0", "jet_5", "crust_2"]:
+		if not _model("vx_gb_crab_" + m):
+			bad.append("crab_" + m)
+	for n in ["burn", "groan", "step", "raise", "tell", "smash", "sweep", "snip", "scuttle", "rumble", "boom", "bomb", "splash", "dive", "wake", "surge", "spray", "grab", "click", "crash", "hurt", "tired", "crack", "roar"]:
+		if not ResourceLoader.exists("res://assets/sfx/vc_%s.wav" % n):
+			bad.append("vc_" + n)
 	for m in ["skin", "horn", "horn_x", "jaw", "eye", "eye_x", "blade", "bust", "rod", "rod_x", "scar", "roost", "wreck", "tail_a", "tail_b", "tail_x", "spire_1", "spire_0", "spire_0_c", "spire_0_ch", "scorch_0", "scorch_2", "shard_0", "shard_3"]:
 		if not _model("vx_gb_ray_" + m):
 			bad.append(m)
@@ -1130,7 +1140,9 @@ func test_ice_lake():
 	ok(_life() < life and _life() > life * 0.6, "the cold costs you some of your health (%d of %d)" % [int(_life()), int(life)])
 	bot.move_dir = Vector2.ZERO
 	_run(q, 5.0)
-	ok(lake.hole(p), "a hole never closes")
+	ok(lake.hole(p), "a hole doesn't close by itself")
+	lake.freeze(p, 90.0)
+	ok(not lake.hole(p) and lake.open_n == 0, "the kraken's breath closes it")
 	h.slabs[0].state = 0
 	lake.open(h.slabs[0].p, 90.0)
 	ok(not lake.hole(h.slabs[0].p), "old thick ice holds")
@@ -1139,43 +1151,197 @@ func test_ice_lake():
 	ok(lake.open_share() < 0.62, "there is always ice left to stand on (%d%% open)" % int(lake.open_share() * 100.0))
 	_leave()
 
-func test_kraken_arms():
-	for x in ["slam", "sweep", "throw"]:
-		var q := _krak(1)
+## About to do these moves and then open up as `end` says: with its arms round
+## you, its head under you, or out on the ice at bay.
+func _krak_order(moves: Array, end := "", bay := false, tier := 4) -> Array:
+	var q: Array
+	if bay:
+		q = _krak_head(tier)
+		q[1].phase = "last"
+		q[2].hp = q[2].top * q[2].FLEE
+		q[0].player.p = q[1].lair + Vector2(0, 290)
+		q[2]._at_bay()
+		q[2]._to("last")
+	elif moves[0] in ["ram", "ram_late", "leap", "cage", "spit", "frost", "snap", "snap_late"]:
+		q = _krak_head(tier)
+		q[2].p = q[1].lake.inside(q[0].player.p + Vector2(-260, 0))
+	else:
+		q = _krak(3, tier)
+	_order(q[2], moves, end if end != "" else "pant" if bay else "slump" if q[2].changed else "spent")
+	return q
+
+func test_kraken_orders():
+	var known := {}
+	for i in range(3):
+		for x in Kraken.SEQS[i]:
+			ok(x.end in Kraken.OPENS and (x.moves as Array).size() >= 2, "%s: more than one attack, then an opening" % x.k)
+			for m in x.moves:
+				known[[m, i == 2]] = true
+	ok(known.keys().all(func(m): return Kraken.NEED.has(m[0]) or m[0] in Kraken.HEAD_UP or m[0] in ["ram", "ram_late", "leap", "slaps", "crush"]) and known.size() == 22, "eighteen attacks, some of them in two places (%d)" % known.size())
+	for x in known:
+		var m: String = x[0]
+		var q := _krak_order([m], "", x[1])
 		var w = q[2]
 		var life := _life()
-		w._do(w.arms[0], x)
-		_run(q, w.warn() * 0.8)
-		ok(not w.marks().is_empty() and _life() == life, "%s: you see it coming" % x)
-		_run(q, 3.2, func(): return _life() < life)
-		ok(_life() < life and not q[0].dead, "%s: it hurts" % x)
-		q = _krak(1)
+		var first := [-1.0, -1.0]                      # when you could see it coming, and when it hurt
+		var time := [0.0]
+		_run(q, 14.0, func():
+			time[0] += STEP
+			q[1].lake.freeze(q[0].player.p, 60.0)
+			if m == "cage" and w.st == "arms" and not w.arms.any(func(a): return a.st == "mark"):      # its middle is where they all come down
+				q[0].player.p = w.arms.filter(func(a): return a.has("fixed"))[0].fixed
+			if first[0] < 0.0 and not w.marks().is_empty() and w.move == m:
+				first[0] = time[0]
+			if first[1] < 0.0 and _life() < life:
+				first[1] = time[0]
+			return first[1] >= 0.0 or w.st in w.OPENS)
+		ok(first[1] > 0.0 and first[0] > 0.0 and first[1] - first[0] > 0.45, "%s%s: you see it coming %.1f s before it hurts" % [m, " at bay" if x[1] else "", first[1] - first[0]])
+		_run(q, 0.4)
+		ok(not q[0].dead and life - _life() < life * 0.8, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+	_leave()
+
+func test_kraken_dodges():
+	# a roll at the right moment goes through any of them
+	var all := {}
+	for i in range(3):
+		for x in Kraken.SEQS[i]:
+			for m in x.moves:
+				all[[m, i == 2]] = true
+	for x in all:
+		var q := _krak_order([x[0]], "", x[1])
+		var w = q[2]
+		var life := _life()
+		_run(q, 16.0, func():
+			q[0].player.roll = 0.2
+			if x[0] == "cage" and w.arms.any(func(a): return a.st == "slam"):
+				q[0].player.p = w.arms.filter(func(a): return a.st == "slam")[0].fixed
+			return w.st in w.OPENS)
+		ok(_life() == life and w.st in w.OPENS and w.brain.dodges > 0, "%s: a roll goes through it%s" % [x[0], "" if _life() == life and w.st in w.OPENS else " (%s, %d lost, %d dodged)" % [w.st, int(life - _life()), w.brain.dodges]])
+	# a held one comes later than the other
+	var at := {}
+	for m in ["ram", "ram_late", "snap", "snap_late"]:
+		var q := _krak_order([m])
+		_run(q, 8.0, func(): return q[2].st in ["line", "snap"])
+		at[m] = q[2].windup
+	ok(at.ram_late > at.ram + 0.5 and at.snap_late > at.snap + 0.5, "the late ones hold back")
+	# and what else each can be answered with
+	var q := _krak_order(["pound"])
+	var h = q[1]
+	var w = q[2]
+	_run(q, 5.0, func(): return w.st == "arms")
+	var s: Dictionary = h.slabs[0]
+	s.state = 0
+	s.p = w._pound_at(w.arms.filter(func(a): return a.st == "raise")[0]) + Vector2(190, 0)
+	q[0].player.p = s.p
+	var life := _life()
+	_run(q, 6.0, func(): return w.st in w.OPENS)
+	ok(_life() == life and w.st in w.OPENS, "pound: old thick ice doesn't carry the ring")
+	q = _krak_order(["cage"])
+	w = q[2]
+	_run(q, 6.0, func(): return w.st == "arms" and w.arms.any(func(a): return a.st == "rear"))
+	life = _life()
+	var made: Array = w.arms.filter(func(a): return a.has("fixed"))
+	ok(made.size() == 4, "four arms stand round you")
+	var best := 0.0
+	for k in range(48):                                # the widest gap there is between where they come down
+		var d := Vector2.from_angle(TAU * k / 48.0) * 150.0
+		var room: float = made.map(func(m): return absf(d.cross((m.p - m.fixed).normalized()))).min()
+		if room > best:
+			best = room
+			q[0].player.p = made[0].fixed + d
+	_run(q, 7.0, func(): return w.st in w.OPENS or _life() < life)
+	ok(_life() == life, "cage: between two of them nothing happens (%d off, %d lost)" % [int(best), int(life - _life())])
+	for x in [["sweep", false, Vector2(0, 460)], ["leap", false, Vector2(0, 500)], ["frost", false, Vector2(0, 480)], ["crush", true, Vector2(0, 560)]]:
+		q = _krak_order([x[0]], "", x[1])
 		w = q[2]
 		life = _life()
-		w._do(w.arms[0], x)
-		_run(q, w.warn() * (0.8 if x != "throw" else 1.4))
-		q[0].player.p += Vector2(0, 170) if x != "sweep" else Vector2(220, 0)
-		_run(q, 2.0)
-		ok(_life() == life, "%s: away from it, nothing" % x)
-	# a slam leaves the arm lying there, and a hole
-	var q := _krak(1)
+		_run(q, 8.0, func(): return w.arms.any(func(a): return a.st == "wind") if x[0] == "sweep" else w.st == x[0] and w.t > -0.2)
+		q[0].player.p += x[2]
+		_run(q, 6.0, func(): return w.st in w.OPENS)
+		ok(_life() == life, "%s: away from it, nothing" % x[0])
+	# the cold closes what is open
+	q = _krak_order(["frost"])
+	h = q[1]
+	w = q[2]
+	_run(q, 6.0, func(): return w.st == "frost")
+	h.lake.open(w.p + Vector2.from_angle(w.jet_mid) * 210.0, 50.0)
+	var n: int = h.lake.open_n
+	q[0].player.p += Vector2(0, 500)
+	_run(q, 6.0, func(): return w.st in w.OPENS)
+	ok(h.lake.open_n < n, "frost: water it passes over is ice again")
+	_leave()
+
+func test_kraken_openings():
+	for x in [["slam", "spent", false], ["ram", "beach", false], ["snap", "slump", false], ["snap", "pant", true]]:
+		var k: String = x[1]
+		var q := _krak_order([x[0]], k, x[2])
+		var w = q[2]
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st == k and w.wane < 2.2)
+		var on := "arm" if k == "spent" else "eyeL"
+		var hp0: float = w.hp
+		w._strike([Vector2.ZERO, on, Vector3.ZERO, 10.0, w.worn if k == "spent" else null], 100.0)
+		ok(w.st == k and w.open() > 0.95 and hp0 - w.hp > 95.0, "%s: it lies open to you now (%s)" % [k, w.st])
+		_run(q, 0.1)
+		var up: int = w.spots.filter(func(y): return str(y[1]).begins_with("arm" if k == "spent" else "eye") and (y[0] as Vector2).distance_to(q[0].player.p) < 480.0).size()
+		ok(up >= 2, "%s: and near enough to shoot (%d)" % [k, up])
+		_run(q, 8.0, func(): return w.st in ["deep", "swim", "last"])
+		ok(w.st in ["deep", "swim", "last"], "%s: then it is over" % k)
+	# what is broken off, it can't do any more
+	var q := _krak_head()
 	var w = q[2]
-	var a: Dictionary = w.arms[0]
-	var hard: float = w.soft("arm", a)
-	w._do(a, "slam")
-	_run(q, 3.0, func(): return a.st == "flat")
-	ok(a.st == "flat" and w.soft("arm", a) > hard * 1.5, "after a slam the arm lies flat: that's the time to shoot it")
-	ok(q[1].lake.open_share() > 0.0, "and it broke the ice")
-	# on a floe it sticks
+	for k in ["crown", "fins", "eye"]:
+		w.part[k] = 0.0
+	ok(["ram_late", "leap", "spit", "snap_late", "crush"].all(func(m): return not w._swap(m) in ["ram_late", "leap", "spit", "snap_late", "crush"]), "a broken piece takes its attacks with it")
 	q = _krak(1)
 	w = q[2]
-	a = w.arms[0]
+	for i in range(1, 4):
+		w.arms[i].hp = 0.0
+		w.arms[i].st = "gone"
+	ok(w._swap("cross") == "sweep_back", "one arm doesn't cross with itself")
+	_order(w, ["cross", "sweep"], "spent")
+	_run(q, 20.0, func():
+		q[0].player.roll = 0.2
+		return w.st == "spent")
+	ok(w.st == "spent" and w.worn.i == 0, "and the last one fights on alone")
+	_leave()
+
+func test_kraken_again():
+	var q := _krak(3)
+	var sc = q[0]
+	var h = q[1]
+	var w = q[2]
+	_run(q, 0.1)
+	w._strike([Vector2.ZERO, "arm", Vector3.ZERO, 20.0, w.arms[0]], 99999.0)
+	w._strike([Vector2.ZERO, "arm", Vector3.ZERO, 20.0, w.arms[1]], w.arms[1].top)
+	h.lake.open(sc.player.p + Vector2(0, 100), 60.0)
+	sc.die()
+	ok(not sc.dead and h.down > 0.0 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")
+	_run(q, h.DOWN_T + 0.1)
+	ok(h.down <= 0.0 and sc.player.p.distance_to(h.camp) < 160.0 and sc.quick_rolls(), "you wake at the camp, and rolls come quickly here")
+	ok(w.whole().size() == 3 and w.arms[1].hp == w.arms[1].top and w.st == "deep" and h.lake.open_n == 0, "the arm you cut stays cut, the others and the ice are whole again")
+	ok(absf(w.frac() - 0.9) < 0.01, "and its health is what its arms say (%d%%)" % int(w.frac() * 100.0))
+	q = _krak_order(["slaps"], "", true)
+	q[2].hp = q[2].top * 0.05
+	q[0].die()
+	_run(q, q[1].DOWN_T + 0.1)
+	ok(q[1].phase == "last" and q[2].st == "last" and q[2].shown and q[2].frac() >= q[2].FLEE - 0.01, "and at bay it waits for you there (%s, %s, %.2f)" % [q[1].phase, q[2].st, q[2].frac()])
+	_leave()
+
+func test_kraken_arms():
+	# on a floe an arm sticks, and the order is over
+	var q := _krak_order(["slam", "burst"])
+	var w = q[2]
 	var s: Dictionary = q[1].slabs[0]
 	s.p = q[0].player.p
 	s.state = 0
-	w._do(a, "slam")
-	_run(q, 3.0, func(): return a.st == "stuck")
-	ok(a.st == "stuck" and a.hold > w.FLAT * 1.5 and int(s.state) == 1, "old ice holds, and the arm is stuck in it for longer")
+	_run(q, 5.0, func(): return w.st == "stuck")
+	ok(w.st == "stuck" and w.worn.st == "stuck" and w.wane > 3.5 and int(s.state) == 1 and w.brain.seq.is_empty(), "old ice holds, the arm is stuck in it, and it forgets what came next")
+	# a slam on open ice breaks it
+	q = _krak_order(["slam"])
+	_run(q, 6.0, func(): return q[2].st == "spent")
+	ok(q[1].lake.open_share() > 0.0, "a slam breaks the lake")
 	# cut them all
 	q = _krak(4)
 	w = q[2]
@@ -1189,12 +1355,10 @@ func test_kraken_arms():
 	_leave()
 
 func test_kraken_head():
-	var q := _krak_head()
+	var q := _krak_order(["ram"], "beach")
 	var w = q[2]
 	var life := _life()
-	w.p = q[1].lake.inside(q[0].player.p + Vector2(-260, 0))
-	w._line_up()
-	_run(q, w.warn() * 0.9)
+	_run(q, 6.0, func(): return w.st == "line" and w.t > -0.1)
 	ok(w.st == "line" and not w.marks().is_empty() and _life() == life, "its eyes light the line it will take")
 	q[0].player.p += Vector2(0, 150)
 	_run(q, 2.0, func(): return w.st in ["lie", "swim"])
@@ -1206,22 +1370,23 @@ func test_kraken_head():
 	var s: Dictionary = q[1].slabs[0]
 	s.p = q[0].player.p + Vector2(-110, 0)
 	s.state = 0
+	w.brain.seq = ["ram", "ram_late"]
+	w.brain.si = 1
+	w.move = "ram"
 	w._line_up()
-	_run(q, 3.5, func(): return w.st == "lie")
-	ok(w.st == "lie" and w.stun and int(s.state) >= 1, "behind an old floe you're safe: it hits it head first and lies stunned")
+	_run(q, 3.5, func(): return w.st == "stun")
+	ok(w.st == "stun" and int(s.state) >= 1 and w.brain.seq.is_empty() and w._swap("ram") != "ram", "behind an old floe you're safe: it hits it head first, and won't try that again at once")
 	_run(q, 1.2)
 	ok(w.shown and w.open() >= 0.9 and w.soft("eyeL") > 0.8, "out on the ice with its eyes in reach")
 	# the beak
-	q = _krak_head()
+	q = _krak_order(["spit"])
 	w = q[2]
-	w.p = q[1].lake.inside(q[0].player.p + Vector2(0, -230))
-	w._loom()
-	_run(q, 4.0, func(): return w.gape > 0.6 and w.shown and w.t > 0.6)
+	_run(q, 6.0, func(): return w.gape > 0.6 and w.st == "spit")
 	ok(w.shown and w.gape > 0.5, "it comes up beside you with its beak open")
 	var hp0: float = w.hp
 	w.gulp = 0.01
 	_run(q, 0.1)
-	ok(hp0 - w.hp >= w.top * 0.05 - 1.0 and w.reel > 0.0, "a grenade in it: the best thing you can do")
+	ok(hp0 - w.hp >= w.top * 0.05 - 1.0 and w.reel > 0.0 and w.st == "slump", "a grenade in it: the best thing you can do")
 	_leave()
 
 func test_kraken_soft():
@@ -1230,7 +1395,8 @@ func test_kraken_soft():
 	w._strike([Vector2.ZERO, "eyeL", Vector3.ZERO, 10.0, null], w.part_top("eye") * 9.0)
 	ok("eye" in w.broken_parts() and w.pieces().any(func(x): return x.gone), "an eye goes out")
 	w._to("swim")
-	w.hp = w.top * (w.FLEE - 0.02)
+	w._strike([Vector2.ZERO, "eyeL", Vector3.ZERO, 10.0, null], 99999.0)
+	ok(absf(w.frac() - w.FLEE) < 0.001, "one part of the fight never runs into the next")
 	_run(q, 0.1)
 	ok(q[1].phase == "run" and w.st == "run", "nearly beaten, it goes deep")
 	# stand still far away: in the end it comes to you
@@ -1466,4 +1632,306 @@ func test_ray_end():
 	ok(parts.size() >= 3 and str(parts[0].k) == "sr_spark", "parts for what you cut (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "ray" and str(g.home.trophies()[0].model) == "vx_gb_ray_blade", "its head is yours: " + g.giants.about(hd[0]))
+	_leave()
+
+# ------------------------------------------------------------ the Volcano crab
+
+const CRAB_MOVES := ["smash", "late", "snip", "sweep", "scuttle", "bombs", "erupt", "tide", "dive", "hammer", "rings", "grab", "leap", "spray", "spin"]
+
+## The fight, with you on open ground in front of it, about to do that move.
+func _crab(move := "", tier := 4) -> Array:
+	var q := _site(tier, "crab")
+	var h = q[1]
+	var w = q[2]
+	h.bait_at = h.baits[0].p
+	w.bitten = true
+	w.shut = false
+	h.phase = "last" if move == "spin" else "fight"
+	w.changed = h.phase == "last"
+	if h.phase == "last":
+		w.hp = w.top * w.FLEE
+	q[0].player.p = h.field.get_center() + Vector2(40, 130)
+	w.p = q[0].player.p + Vector2(-60, -210)
+	w.yaw = 1.2
+	w._plant()
+	w._to("rise")
+	_run(q, 0.7)
+	if move != "":
+		_order(w, [move])
+	return q
+
+func test_crab_wakes():
+	var q := _site(4, "crab")
+	var h = q[1]
+	var w = q[2]
+	var bad: Array = []
+	for s in h.signs + h.baits + [{"p": h.camp, "key": "camp"}]:
+		if q[0].blocked(s.p, 5.0) or not h.field.has_point(s.p) or h.lake.deep(s.p) + h.lake.RISE > -4.0:
+			bad.append(s.key)
+	for s in h.slabs:
+		if h.lake.deep(s.p) > -10.0:
+			bad.append("a column in the lava")
+	ok(bad.is_empty() and h.slabs.size() == 6, "six columns, and every sign, bait and the camp dry even when the lava is up: " + str(bad))
+	_run(q, 3.0)
+	ok(w.st == "sleep" and w.tucked and h.lake.deep(w.p) > 40.0 and w.marks().is_empty(), "it lies in the lava and is a small volcano")
+	h.phase = "bait"
+	q[0].player.p = h.baits[0].p + Vector2(0, 90)
+	h._baited(h.baits[0])
+	_run(q, 14.5, func(): return h.phase == "fight")
+	ok(h.phase == "fight" and not w.tucked and w.ate(), "the bait brings it out, and it breaks it")
+	q = _site(4, "crab")
+	w = q[2]
+	w.poke({"p": w.p + Vector2(0, 260), "life": 1.0}, w.p)
+	ok(w.st == "wake" and w.ate() and q[1].phase == "wake", "shot in its sleep it wakes with no bait at all")
+	_leave()
+
+func test_crab_lava():
+	var q := _crab()
+	var h = q[1]
+	var lake = h.lake
+	q[2].hp = 1e9
+	var c: Vector2 = h.lair
+	q[2].p = h.inside(c + Vector2(500, 0), 100.0)
+	q[2]._open_up("open")
+	q[0].player.p = c
+	var life := _life()
+	_run(q, 4.0, func(): return not lake.on(q[0].player.p))
+	ok(not lake.on(q[0].player.p) and _life() < life and not q[0].dead, "the lava burns, and lets you out again (%d of %d left)" % [int(_life()), int(life)])
+	var at: Vector2 = h.field.get_center() + Vector2(60, 150)
+	q[0].player.p = at
+	lake.pool(at, 40.0, 6.0)
+	life = _life()
+	_run(q, 1.2)
+	ok(lake.hot(at) and _life() < life, "so does what a bomb leaves")
+	for i in range(int(6.0 / STEP)):
+		lake.step(STEP)
+	ok(not lake.hot(at), "until it has cooled")
+	var shore: Vector2 = lake.edge(c) + Vector2(0, 14)
+	var dry: bool = not lake.on(shore)
+	lake.flood(1.0)
+	_run(q, 7.0)
+	ok(dry and lake.on(shore) and not lake.on(at), "it rises over the shore, and not over everything")
+	_leave()
+
+func test_crab_moves():
+	var known := {}
+	for list in Crab.SEQS:
+		for x in list:
+			ok(x.end in Crab.OPENS and (x.moves as Array).size() >= 2, "%s: more than one attack, then an opening" % x.k)
+			for m in x.moves:
+				known[m] = true
+	ok(known.size() == CRAB_MOVES.size() and CRAB_MOVES.all(func(m): return known.has(m)), "every attack is used in some sequence")
+	for m in CRAB_MOVES:
+		var q := _crab(m)
+		var w = q[2]
+		var life := _life()
+		var first := [-1.0, -1.0]                      # when you could see it coming, and when it hurt
+		var time := [0.0]
+		_run(q, 12.0, func():
+			time[0] += STEP
+			if m == "dive":                             # on the shore, where it isn't safe
+				q[0].player.p = q[1].lake.edge(w.p) + Vector2(0, 20)
+			if first[0] < 0.0 and not w.marks().is_empty():
+				first[0] = time[0]
+			if first[1] < 0.0 and _life() < life:
+				first[1] = time[0]
+			return first[1] >= 0.0 or w.holds() or w.st in w.OPENS and w.bombs.is_empty())
+		if m == "grab":
+			ok(w.holds() and first[0] >= 0.0 and time[0] - first[0] > 0.45, "grab: you see it coming before it has you")
+			continue
+		ok(first[1] > 0.0 and first[0] >= 0.0 and first[1] - first[0] > 0.45, "%s: you see it coming %.1f s before it hurts" % [m, first[1] - first[0]])
+		ok(not q[0].dead and life - _life() < life * 0.8, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+	_leave()
+
+func test_crab_dodges():
+	for m in CRAB_MOVES:                                # a roll at the right moment goes through any of them
+		var q := _crab(m)
+		var w = q[2]
+		var life := _life()
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st in w.OPENS and w.bombs.is_empty())
+		ok(_life() == life and not w.holds(), "%s: a roll goes through it" % m)
+	_leave()
+
+## What each can be answered with besides.
+func test_crab_answers():
+	var q := _crab("erupt")
+	var w = q[2]
+	var life := _life()
+	var mid: Vector2 = q[0].player.p
+	_run(q, 12.0, func():
+		if w.st == "erupt" and w.brain.told.has("boom"):      # inside the ring, and then out over where it fell
+			var last: Array = w.bombs.filter(func(x): return float(x.r) > 60.0)
+			q[0].player.p = w.erupt_at if last.is_empty() or float(last[0].t) < 0.35 else w.erupt_at + Vector2(0, 74)
+		return w.st in w.OPENS and w.bombs.is_empty())
+	ok(_life() == life, "erupt: in the middle of the ring, and then not (%d)" % int(life - _life()))
+	ok(mid != Vector2.ZERO and w.st == "spent", "and then it is out of breath")
+	q = _crab("rings")
+	w = q[2]
+	life = _life()
+	_run(q, 12.0, func():
+		for x in w.bands:                               # off whichever is to burst next
+			if float(x.t) < 0.0 and float(x.t) > -0.5:
+				var on: Array = w.bands.filter(func(y): return float(y.t) < 0.0 and float(y.t) > -0.5).map(func(y): return int(y.i))
+				q[0].player.p = x.p + Vector2(0.3, 1).normalized() * (230.0 if not 1 in on else 322.0)
+		return w.st in w.OPENS)
+	ok(_life() == life, "rings: one band and then the next (%d)" % int(life - _life()))
+	q = _crab("tide")
+	w = q[2]
+	life = _life()
+	var s: Dictionary = q[1].slabs[1]
+	_run(q, 12.0, func():
+		if not q[1].lake.surge.is_empty():
+			var d: Vector2 = q[1].lake.surge.d
+			s.p = (q[1].lake.surge.a as Vector2) + d * 240.0
+			q[0].player.p = (s.p as Vector2) + d * 62.0
+		return w.st in w.OPENS and q[1].lake.surge.is_empty())
+	ok(_life() == life, "tide: a column stops it")
+	q = _crab()
+	w = q[2]
+	s = q[1].slabs[1]
+	w.p = (s.p as Vector2) + Vector2(-330, -10)
+	q[0].player.p = (s.p as Vector2) + Vector2(130, 10)
+	_order(w, ["scuttle"])
+	w.mt = 9.0
+	_run(q, 9.0, func(): return w.st == "jammed")
+	_run(q, 0.6)
+	ok(w.st == "jammed" and int(s.state) >= 1 and w.soft("core") > 0.6, "scuttle: into a column, and its shell springs open")
+	_leave()
+
+func test_crab_openings():
+	for k in Crab.OPENS:
+		var q := _crab()
+		var w = q[2]
+		var key: String = {"stuck": "c0", "spent": "face"}.get(k, "core")
+		var hard: float = w.soft(key)
+		if k == "stuck":
+			_order(w, ["smash"], "stuck")
+		else:
+			w._open_up(k)
+		_run(q, 7.0, func(): return w.st == k and w.mt > 0.6)
+		ok(w.st == k and w.soft(key) > hard * 2.0 and w.open() == 1.0, "%s: it's soft now (%.2f, was %.2f)" % [k, w.soft(key), hard])
+		ok(w.spots.any(func(x): return x[1] == key), "%s: and you can hit it there" % k)
+		_run(q, 14.0, func(): return not w.st in w.OPENS)
+		_run(q, 0.5)
+		ok(not w.st in w.OPENS and w.pet() < 0.7, "%s: and it shuts again" % k)
+	_leave()
+
+func test_crab_parts():
+	var q := _crab()
+	var w = q[2]
+	w._strike([Vector2.ZERO, "c0", Vector3.ZERO, 10.0], w.top * 0.3)
+	ok(w.broken("c0") and w.st == "burst" and "c0" in w.broken_parts(), "crack a claw and it reels")
+	var shut: float = w.soft("core")
+	for i in range(3):
+		w._strike([Vector2.ZERO, "back", Vector3.ZERO, 10.0], w.top * 0.3)
+	ok(w.broken("back") and w.lost_slabs() == 5 and w.hp >= w.top * w.HALF - 1.0, "its shell goes slab by slab, and one half of the fight never runs into the next")
+	w._open_up("spent")
+	w.q.pet[0] = 0.0
+	ok(w.soft("core") > 0.5 and shut >= 0.0, "with no shell left its back is never safe")
+	w.hp = w.top * w.HALF
+	var seen := _run(q, 14.0, func(): return w.changed)
+	ok(w.changed and seen.has("break") and w.phase_n() == 1 and q[1].lake.level_to > 0.0, "at 60% the lava rises, and it has other attacks")
+	w.hp = w.top * (w.FLEE - 0.01)
+	w._next()
+	ok(q[1].phase == "run", "nearly beaten, it goes back into the lava")
+	q[0].player.p = w.bay_at() + Vector2(0, 230)
+	_run(q, 30.0, func(): return q[1].phase == "last" and w.st != "bay")
+	ok(q[1].phase == "last" and w.phase_n() == 2 and w.blown and not w.under, "and comes up with half its shell blown off")
+	_leave()
+
+## Nothing on it jumps, whatever it does.
+func test_crab_flow():
+	for m in CRAB_MOVES:
+		var q := _crab(m)
+		var w = q[2]
+		var was: Array = []
+		var jump := 0.0
+		var where := ""
+		for i in range(int(7.0 / STEP)):
+			_run(q, STEP)
+			if w.st in w.OPENS:
+				break
+			if w.tucked or w.under:
+				was = []
+				continue
+			var now: Array = []
+			for k in range(8):
+				var b: Array = w.Body.bones(w.o, k)
+				now.append(b[1] - w.o.at)
+				now.append(b[2] - w.o.at)
+			for k in range(2):
+				now.append(w.Body.claw_bones(w.o, k)[2] - w.o.at)
+			for k in range(was.size()):
+				var d: float = (now[k] as Vector3).distance_to(was[k])
+				if d > jump:
+					jump = d
+					where = "part %d at %.2f s" % [k, i * STEP]
+			was = now
+		ok(jump < 50.0, "%s: no joint jumps: %.1f, %s" % [m, jump, where])
+	_leave()
+
+func test_crab_grab():
+	var q := _crab("grab")
+	var w = q[2]
+	_run(q, 9.0, func(): return w.holds())
+	ok(w.holds() and q[1].hold(), "stand still for it and it has you")
+	_run(q, 1.0)
+	ok(w.carry(q[0].player.p) > 40.0, "you hang from its claw, %d up" % int(w.carry(q[0].player.p)))
+	var life := _life()
+	var guard := 0
+	while w.holds() and guard < 60:
+		guard += 1
+		w.shot({"p": q[0].player.p, "v": Vector2.RIGHT, "dmg": 30.0, "life": 1.0, "player": true}, q[0].player.p)
+		q[0]._process(STEP)
+	ok(not w.holds() and w.st == "spent" and _life() >= life and guard < 14, "shoot enough and it lets go, and reels (%d rounds)" % guard)
+	ok(not q[0].blocked(q[0].player.p, 5.0) and w.carry(q[0].player.p) == 0.0 and not q[1].lake.on(q[0].player.p), "and you are back on dry ground")
+	q = _crab("grab")
+	w = q[2]
+	_run(q, 9.0, func(): return w.holds())
+	life = _life()
+	_run(q, 6.0, func(): return not w.holds())
+	ok(_life() < life and not q[0].dead, "don't, and it throws you down")
+	q = _crab("grab")
+	w = q[2]
+	w.part.c1 = 0.0
+	_run(q, 9.0, func(): return w.holds() or w.st in w.OPENS)
+	ok(not w.holds(), "with that claw cracked it can't hold you")
+	_leave()
+
+func test_crab_tries():
+	var q := _crab("leap")
+	var sc = q[0]
+	var h = q[1]
+	var w = q[2]
+	w._break("c0")
+	w.hp = w.top * 0.8
+	sc.die()
+	ok(not sc.dead and h.down > 0.0 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")
+	for i in range(int(h.DOWN_T / STEP) + 4):
+		h.step(STEP)
+	ok(h.down <= 0.0 and sc.player.p.distance_to(h.camp) < 160.0 and sc.player.hp == g.personal.max_hp(), "you wake at the camp with your health back")
+	ok(w.broken("c0") and w.up == 0.0, "the claw you cracked stays cracked")
+	ok(w.p.distance_to(sc.player.p) > 200.0, "and it isn't standing on you")
+	_leave()
+
+func test_crab_end():
+	bot.kind = "crab"
+	var say: String = bot.one(3, "mid", 11)
+	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
+	var sc = bot.sc
+	var h = bot.h
+	var m: Dictionary = g.ground.active()
+	_run([sc, h, h.beast], 5.0)
+	var l: Dictionary = h.beast.loot_at()
+	ok(not l.is_empty() and not sc.blocked(l.p, 6.0) and not h.lake.on(l.p), "it lies where you can reach it")
+	var parts: Array = h.beast.loot()
+	ok(parts.size() >= 2 and str(parts[0].k) == "vc_heart", "parts for what you broke (%d)" % parts.size())
+	var hd: Array = g.giants.heads()
+	ok(hd.size() == 1 and str(hd[0].kind) == "crab" and str(g.home.trophies()[0].model) == "vx_gb_crab_tip", "its head is yours: " + g.giants.about(hd[0]))
+	g.scenes.exit({})
+	g.sites.enter(str(m.site_key), 0, {})
+	var b = g.sites.scene().giant.beast
+	ok(b.st == "dead" and b.taken, "come back and it still lies there")
 	_leave()
