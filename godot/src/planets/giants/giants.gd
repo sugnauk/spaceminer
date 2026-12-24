@@ -269,5 +269,5 @@ func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := fa
 			var put := func(what: String, q: Vector3, b: Basis, pivot: Vector3, z: float, s := 1.0):
 				v.put_limb("vx_gb_stilt_" + what, q, b, pivot, s * Stilt.BIG, 0.08 if lit else 0.0, order + 0.02 + z * 0.05)
 			var w: Basis = Stilt.Limbs.aim(Vector3(0.16, 0.9, -0.16).normalized(), Vector3(0, 0, 1))
-			Stilt.head(put, Vector3(p.x - 2.0, p.y - 3.0, lift + 48.0), w, {"open": 0.45}, Vector3(0, v.view_tan, 1).normalized(), 0.50)
+			Stilt.head(put, Vector3(p.x - 2.0, p.y - 3.0, lift + 48.0), w, {"open": 0.45}, Vector3(0, v.view_tan, 1).normalized(), 0.38)
 	v.add_light(p + Vector2(0, 40), lift + 60.0, 112.0 if elite else 92.0, Color(1.0, 0.72, 0.34) if elite else Color(1.0, 0.82, 0.6), (1.5 if lit else 1.0) + (0.4 if elite else 0.0))
