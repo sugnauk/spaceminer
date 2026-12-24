@@ -2,7 +2,7 @@
  "name": "vx_roof_yard_door_xl2",
  "voxel": 1.5,
  "w": 172,
- "h": 172,
+ "h": 240,
  "pad": 1,
  "depth": 3,
  "volume_atlas": true,

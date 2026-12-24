@@ -393,7 +393,7 @@ func ports(wi: int) -> Array:
 	if g.get("base") != null and g.base.has_hub(wi) and g.base_hull.on(wi):
 		# your home: the roof door over your ship's own bay, nose to the north as she stands inside
 		var dr: Dictionary = g.base_hull.door()
-		out.append({"kind": "base", "c": Vector2.ZERO, "door": dr.p, "entry": dr.p, "face": -PI * 0.5, "r": maxf(PAD_R, float(dr.r))})
+		out.append({"kind": "base", "c": Vector2.ZERO, "door": dr.p, "entry": dr.p, "face": -PI * 0.5, "r": maxf(PAD_R, float(dr.r)), "half": dr.half})
 	elif g.get("base") != null and g.base.has_hub(wi):
 		var K: float = g.industry.HUB_SCALE
 		var pads: Array = [Vector2(24.9, -24.9) * 1.5 * K, Vector2(-24.9, 24.9) * 1.5 * K]
@@ -1221,6 +1221,15 @@ func livery(wi: int) -> Color:
 
 ## Other ships using the exchange are NPC traffic (src/flight/traffic.gd).
 
+## A point k (0..1) of the way round a box of half size hs.
+static func _round_box(hs: Vector2, k: float) -> Vector2:
+	var d := k * 4.0 * (hs.x + hs.y)
+	for c: Array in [[Vector2(-hs.x, -hs.y), Vector2.RIGHT, hs.x], [Vector2(hs.x, -hs.y), Vector2.DOWN, hs.y], [hs, Vector2.LEFT, hs.x], [Vector2(-hs.x, hs.y), Vector2.UP, hs.y]]:
+		if d <= float(c[2]) * 2.0:
+			return c[0] + (c[1] as Vector2) * d
+		d -= float(c[2]) * 2.0
+	return -hs
+
 func draw_fx(fx: Node2D):
 	var font := ThemeDB.fallback_font
 	if inside():
@@ -1239,11 +1248,19 @@ func draw_fx(fx: Node2D):
 		var home := str(pt.kind) == "base"
 		var col := Color(0.55, 1.0, 0.6) if home else Color(1.0, 0.8, 0.4)
 		if home:
-			# landing pad: a ring with a chasing light
+			# landing pad: a ring with a chasing light, or your bay's own door outlined
 			var pr := pad_r(pt)
-			fx.draw_arc(door, pr, 0.0, TAU, 40, Color(col, 0.3 * a + 0.25 * pulse * a), 2.0)
 			var ang: float = g.time * 2.0
-			fx.draw_circle(door + Vector2.from_angle(ang) * pr, 3.0, Color(col, a))
+			var spot := door + Vector2.from_angle(ang) * pr
+			var ring := Color(col, 0.3 * a + 0.25 * pulse * a)
+			if pt.has("half"):
+				var hs: Vector2 = pt.half
+				fx.draw_rect(Rect2(door - hs, hs * 2.0), ring, false, 2.0)
+				spot = door + _round_box(hs, fposmod(ang / TAU, 1.0))
+				pr = hs.y - 32.0                 # the sign hangs inside the frame
+			else:
+				fx.draw_arc(door, pr, 0.0, TAU, 40, ring, 2.0)
+			fx.draw_circle(spot, 3.0, Color(col, a))
 			fx.draw_string(font, door + Vector2(-60, -pr - 10), "YOUR BAY" if pt.has("r") else "LANDING PAD", HORIZONTAL_ALIGNMENT_CENTER, 120, 8, Color(col, a))
 			continue
 		# approach lane: entry beacon ring, edge lights and chevrons running in
