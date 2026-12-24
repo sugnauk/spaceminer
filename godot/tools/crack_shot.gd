@@ -65,7 +65,10 @@ func _process(_dt: float) -> bool:
 		at = frame
 	g.zoom = float(args[2]) if args.size() > 2 else 1.6
 	g.zoom_target = g.zoom
-	g.S.fuel = 1e6
+	g.S.fuel = 100.0
+	for it in g.ui.note_items:          # no messages over the rock
+		if is_instance_valid(it[0]):
+			it[0].modulate.a = 0.0
 	g.S.heat = 0.0
 	g.S.energy = 1e4
 	var n := frame - at
