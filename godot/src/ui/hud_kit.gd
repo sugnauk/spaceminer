@@ -87,6 +87,7 @@ class PromptItem extends HBoxContainer:
 		add_theme_constant_override("separation", 6)
 		chip = Kit.key_chip(ui, key)
 		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		chip.visible = key != ""
 		add_child(chip)
 		text = ui.lbl(what, 8, Style.TEXT)
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE

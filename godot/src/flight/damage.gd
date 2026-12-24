@@ -15,10 +15,11 @@ extends RefCounted
 ##  * Structural damage ("scar"): part of every hit that reaches the hull is
 ##    structural. The hull's slow self-repair in flight stops short of it, so
 ##    that damage stays with the ship until it is repaired.
-##  * Repairs in person: docked in the hangar, each damaged subsystem shows as
-##    a sparking panel in your ship and structural damage as one or two hull
-##    breaches. E fixes one for 60% of its share of the station bill
-##    (pilot.repair_cost); the station's full repair still works.
+##  * Repairs in person: walk the ship, in space or docked, and mend it by
+##    hand: weld a plate over each hole, put out the fires, swap burnt fuses.
+##    The work on the deck is stations/ship_repair.gd; what there is to mend
+##    (spots()), what it costs and what it does (fix()) is here. It costs 60%
+##    of the station's bill for that part (pilot.repair_cost).
 ##  * Collisions (v0.28): hitting a rock, a station or another ship hurts in
 ##    proportion to how fast you were closing on it (crash_damage). Docking
 ##    nudges and slow scrapes while mining do nothing; a cruise-speed knock
@@ -34,12 +35,16 @@ extends RefCounted
 ##    fleet battle) a wound gets a riveted plate; a station yard or your base
 ##    makes the hull like new.
 ##
+##  * Every ship keeps its own damage. Take another out and the hurt one waits
+##    as you left it: holes, fuses, hull and shut doors (settle()).
+##
 ## State: S.damage (store): {"scar": 0..SCAR_MAX, "wounds": [{x, y, k, s, t,
-## c, p}]} (hull_marks.gd; c = its share of the scar). Repairs in progress
-## and particles are runtime only.
+## c, p, f}], "shut": [deck rows], "ship": hull id, "others": {hull id:
+## {scar, wounds, shut, sub, hp}}} (hull_marks.gd; c = its share of the scar,
+## f = 1 while the deck burns beside it). Repairs in progress and particles are
+## runtime only.
 
 const HullMarks := preload("res://src/art/hull_marks.gd")
-const ShipLayout := preload("res://src/stations/ship_layout.gd")
 
 var g
 var store_key := "damage"
@@ -50,24 +55,24 @@ const HULL_PRICE := 1000.0      # CR to repair a fully scarred hull (station rat
 const SUB_PRICE := 400.0        # CR per fully wrecked subsystem (pilot.repair_cost)
 const LIMP := 0.35              # engines failed: thrust share
 const FIX_SHARE := 0.6          # fixing it yourself costs this share of the station price
-const FIX_TIME := 2.5           # seconds per repair spot
-const SPOT_R := 20.0            # how close you stand to work on a spot
-const BREACH_TWO := 0.15        # structural damage past this shows two breaches
 const MAX_PUFFS := 220
 const MAX_WOUNDS := 8
 const WOUND_FULL := SCAR_MAX / 8.0      # scar that makes a wound as big as they get
 const WOUND_MIN := 0.012        # scar it takes to tear a new one
 const PLATE_PRICE := 60.0       # CR a yard asks to swap a field plate for new plating
 const VENT_T := 7.0             # seconds air streams out of a new hole
+const FIRE_K := 0.35            # a wound this bad may set the deck alight...
+const FIRE_HULL := 0.65         # ...once the hull is under this
+const FIRE_T := 240.0           # a fire nobody fights burns itself out
 
-## Repair spots fore to aft: each subsystem has one, the hull up to two.
-const SPOT_ORDER := ["power", "weapons", "hull0", "shields", "hull1", "engines"]
+## Where the fuse boxes stand, fore to aft (the gaps keep them apart).
+const SPOT_ORDER := ["power", "weapons", "", "shields", "", "engines"]
 const SPOT_NAMES := {"power": "power core", "weapons": "gun feeds", "shields": "shield emitter", "engines": "engine bay"}
 
 var puffs: Array = []           # {p, v, life, max, s, k: 0 smoke, 1 spark, 2 ember}
 var smoke_t := 0.0
 var spark_t := 0.0
-var fixing := {}                # {id, t}: the repair you are working on
+var places := {}                # spot id -> where it is on the deck you walk (ship_repair.gd)
 var rng := RandomNumberGenerator.new()
 var marks                       # art/hull_marks.gd
 var pend := 0.0                 # scar from hits too light to tear a hole yet
@@ -83,28 +88,74 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"scar": 0.0, "wounds": []}
+	return {"scar": 0.0, "wounds": [], "shut": [], "ship": -1, "others": {}}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	var d = s.get(store_key)
 	if d is Dictionary:
-		d.scar = clampf(float(d.get("scar", 0.0)), 0.0, SCAR_MAX)
-		var keep: Array = []
-		for w in (d.wounds if d.get("wounds") is Array else []):
-			if w is Dictionary and w.has_all(["x", "y", "k", "s", "t", "c", "p"]) and keep.size() < MAX_WOUNDS:
-				w.s = int(w.s)
-				keep.append(w)
-		d.wounds = keep
+		_clean(d)
+		d.ship = int(d.get("ship", -1))
+		if not (d.get("others") is Dictionary):
+			d.others = {}
+		for k in d.others.keys():
+			if d.others[k] is Dictionary and d.others[k].get("sub") is Dictionary:
+				_clean(d.others[k])
+			else:
+				d.others.erase(k)
+
+static func _clean(d: Dictionary):
+	d.scar = clampf(float(d.get("scar", 0.0)), 0.0, SCAR_MAX)
+	var keep: Array = []
+	for w in (d.wounds if d.get("wounds") is Array else []):
+		if w is Dictionary and w.has_all(["x", "y", "k", "s", "t", "c", "p"]) and keep.size() < MAX_WOUNDS:
+			w.s = int(w.s)
+			w.f = float(w.get("f", 0.0))
+			keep.append(w)
+	d.wounds = keep
+	d.shut = (d.shut as Array).map(func(r): return int(r)) if d.get("shut") is Array else []
 
 func st() -> Dictionary:
-	return g.stores.section(self)
+	var d: Dictionary = g.stores.section(self)
+	if int(d.get("ship", -1)) != int(g.S.hull_id):
+		settle(d)
+	return d
+
+## You fly another ship than last time: the old one keeps its damage, this one
+## has its own back.
+func settle(d: Dictionary):
+	var was := int(d.get("ship", -1))
+	var now := int(g.S.hull_id)
+	d.ship = now
+	if was < 0 or g.get("pilot") == null or g.get("combat") == null:
+		return
+	var subs: Dictionary = g.pilot.st().sub
+	var others: Dictionary = d.others
+	var top: float = g.combat.flag_max(was)
+	var hp := clampf(float(g.S.get("flag_hp", top)) / maxf(1.0, top), 0.0, 1.0)
+	var whole: bool = hp > 0.995 and float(d.scar) <= 0.0 and (d.wounds as Array).is_empty() and subs.values().all(func(v): return float(v) >= 0.995)
+	if whole:
+		others.erase(str(was))
+	else:
+		others[str(was)] = {"scar": d.scar, "wounds": d.wounds, "shut": d.shut, "sub": subs.duplicate(), "hp": hp}
+	var got: Dictionary = others.get(str(now), {})
+	others.erase(str(now))
+	for k in others.keys():
+		if not g.S.hull_owned.has(int(k)):
+			others.erase(k)                  # sold, or a rental gone back
+	d.scar = float(got.get("scar", 0.0))
+	d.wounds = got.get("wounds", [])
+	d.shut = got.get("shut", [])
+	pend = 0.0
+	for k in subs:
+		subs[k] = float(got.get("sub", {}).get(k, 1.0))
+	g.S.flag_hp = float(got.get("hp", 1.0)) * g.combat.flag_max()
 
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) == "player":
 		st().scar = 0.0
 		wounds().clear()
+		st().shut = []
 		pend = 0.0
-		fixing = {}
 
 # --------------------------------------------------------------- failures
 
@@ -201,6 +252,7 @@ func wear() -> float:
 func repaired():
 	st().scar = 0.0
 	wounds().clear()
+	st().shut = []
 	pend = 0.0
 
 # ---------------------------------------------------------------- wounds
@@ -247,7 +299,7 @@ func tear(share: float, from := Vector2.INF):
 				bd = d2
 				best = w
 	if best == null:
-		best = {"x": at.x, "y": at.y, "k": 0.0, "s": rng.randi() % 100000, "t": 0.0, "c": 0.0, "p": false}
+		best = {"x": at.x, "y": at.y, "k": 0.0, "s": rng.randi() % 100000, "t": 0.0, "c": 0.0, "p": false, "f": 0.0}
 		list.append(best)
 	elif best.p:
 		best.p = false                       # the plate is blown off
@@ -255,6 +307,8 @@ func tear(share: float, from := Vector2.INF):
 	best.c = float(best.c) + share
 	best.k = clampf(maxf(float(best.k), float(best.c) / WOUND_FULL), 0.0, 1.0)
 	best.t = 0.0
+	if float(best.k) >= FIRE_K and hull_frac() < FIRE_HULL and rng.randf() < 0.6:
+		best.f = 1.0
 
 ## Keep the wounds' shares in step with the scar, which others change too
 ## (a repair in battle, a hull worn down by the Crucible, an old save).
@@ -282,6 +336,7 @@ func sync():
 			off -= n2
 			if float(w.c) <= 0.0005:
 				w.p = true                   # a plate goes over it
+				w.f = 0.0                    # and whoever did it saw to the fire
 				w.c = 0.0
 
 ## The model your hull is drawn from ("" with nothing to draw it).
@@ -344,43 +399,30 @@ func crash(into: float, k: float, at: Vector2) -> float:
 		g.notify("Hard impact: hull %d%%" % roundi(hull_frac() * 100.0), Color("#ff9a4a"))
 	return amt
 
-## Real plating in place of wounds until only `after` of scar is left open.
-func _mend_like_new(after: float):
-	var list := wounds()
+# ----------------------------------------------------------- repair spots
+
+## What needs mending, worst first: [{id, key, kind, name, share, w}]. kind is
+## "fire", "hole" or "fuse"; share its part of the station bill; w the wound.
+func spots() -> Array:
+	var out: Array = []
+	sync()
+	for w in wounds():
+		if float(w.get("f", 0.0)) > 0.0:
+			out.append({"id": "fire:%d" % int(w.s), "key": "hull", "kind": "fire", "name": "fire", "share": 0.0, "w": w})
 	var sum := 0.0
 	for w in open_wounds():
 		sum += float(w.c)
-	for i in range(list.size() - 1, -1, -1):
-		if list[i].p or after <= 0.0:
-			list.remove_at(i)
-		elif sum - float(list[i].c) >= after - 0.0005:
-			sum -= float(list[i].c)
-			list.remove_at(i)
-	pend = 0.0
-
-# ----------------------------------------------------------- repair spots
-
-func breaches() -> int:
-	var sc := scar()
-	if sc <= 0.004:
-		return 0
-	return 2 if sc > BREACH_TWO else 1
-
-## What needs fixing: [{id, key, kind ("panel" / "breach"), name, share}],
-## share = its part of the station bill.
-func spots() -> Array:
-	var out: Array = []
-	var nb := breaches()
+	var per: float = hull_cost() / maxf(0.0001, sum)       # (the small dents too)
+	for w in wounds():
+		if not w.p:
+			out.append({"id": "hole:%d" % int(w.s), "key": "hull", "kind": "hole", "name": "hull breach", "share": float(w.c) * per, "w": w})
 	for id in SPOT_ORDER:
-		if str(id).begins_with("hull"):
-			if int(str(id).substr(4)) < nb:
-				out.append({"id": id, "key": "hull", "kind": "breach", "name": "hull breach", "share": hull_cost() / float(nb)})
-		elif sub(id) < 0.995:
-			out.append({"id": id, "key": id, "kind": "panel", "name": SPOT_NAMES[id], "share": sub_cost(id)})
+		if id != "" and sub(id) < 0.995:
+			out.append({"id": id, "key": id, "kind": "fuse", "name": SPOT_NAMES[id], "share": sub_cost(id)})
 	return out
 
 func fix_cost(spot: Dictionary) -> float:
-	return maxf(1.0, roundf(float(spot.share) * FIX_SHARE))
+	return 0.0 if str(spot.kind) == "fire" else maxf(1.0, roundf(float(spot.share) * FIX_SHARE))
 
 func spot_by_id(id: String) -> Dictionary:
 	for s in spots():
@@ -388,11 +430,17 @@ func spot_by_id(id: String) -> Dictionary:
 			return s
 	return {}
 
-## Where each spot sits in a ship's interior (ShipLayout): down the centre
-## aisle, fore (power under the helm) to aft (the engine bay by the ramp),
-## nudged either side of the aisle so close spots don't stack.
+func spot_name(id: String) -> String:
+	return "hull" if id.begins_with("hole:") else ("fire" if id.begins_with("fire:") else str(SPOT_NAMES.get(id, id)))
+
+## Where a spot is in a ship's interior (ShipLayout). Holes and fires are
+## where ship_repair.gd found room for them; the fuse boxes stand down the
+## centre aisle, fore (power under the helm) to aft (the engine bay by the
+## ramp), nudged either side of it so close ones don't stack.
 func spot_pos(layout, id: String) -> Vector2:
-	var i := SPOT_ORDER.find(id)
+	if places.has(id):
+		return places[id]
+	var i := maxi(0, SPOT_ORDER.find(id))
 	var b0: int = maxi(0, layout.first_row("bridge"))
 	var r0 := float(b0) + 2.0
 	var r1 := float(layout.deck) - 1.2
@@ -406,88 +454,59 @@ func spot_pos(layout, id: String) -> Vector2:
 	var dx := -0.28 if i % 2 == 0 else 0.28
 	return layout.tile(layout.cc + dx, r)
 
-func layout_spots(layout) -> Array:
-	var out: Array = []
-	if layout == null:
-		return out
-	for s in spots():
-		s.p = spot_pos(layout, str(s.id))
-		s.cost = fix_cost(s)
-		out.append(s)
-	return out
+func in_space() -> bool:
+	return g.get("aboard") != null and g.aboard.active()
 
-## The spot you're standing at, as a hangar "near" entry, or null.
-func near_spot(layout, p: Vector2):
-	var best = null
-	var bd := SPOT_R
-	for s in layout_spots(layout):
-		var d: float = p.distance_to(s.p)
-		if d < bd:
-			bd = d
-			best = s
-	if best == null:
-		return null
-	return {"kind": "repair", "id": best.id, "p": best.p, "cost": best.cost,
-		"label": g.controls.fill("{interact} Repair the %s: %s CR" % [str(best.name), g.fmt(float(best.cost))])}
+## Why you can't mend this ("" = you can). Out in space you use what there is:
+## nobody drifts with a hole in the hull for want of credits.
+func fix_lock(s: Dictionary) -> String:
+	var c := fix_cost(s)
+	if not in_space() and float(g.S.credits) < c:
+		return "Not enough credits for the parts (%s CR)" % g.fmt(c)
+	return ""
 
-func busy() -> bool:
-	return not fixing.is_empty()
-
-## Start working on a spot (checks you can pay; pays when the work is done).
-func start_fix(id: String) -> bool:
-	var s := spot_by_id(id)
-	if s.is_empty() or busy():
-		return false
-	if float(g.S.credits) < fix_cost(s):
-		g.notify("Not enough credits for the parts (%s CR)" % g.fmt(fix_cost(s)), Color("#ff8a4a"))
-		return false
-	fixing = {"id": id, "t": 0.0}
-	g.audio.play("clamp", Vector2.ZERO, -6.0)
-	return true
-
-## The holes cool and run out of air.
+## The holes cool and run out of air; a fire burns itself out in time.
 func _age(dt: float):
 	for w in wounds():
 		w.t = minf(float(w.t) + dt, 1000.0)
+		if float(w.t) >= FIRE_T:
+			w.f = 0.0
 
-## Work on the current repair; true on the frame it finishes.
-func step_fix(dt: float) -> bool:
-	_age(dt)
-	if fixing.is_empty():
-		return false
-	fixing.t = float(fixing.t) + dt
-	if float(fixing.t) < FIX_TIME:
-		return false
-	var id := str(fixing.id)
-	fixing = {}
-	return fix(id)
-
-func fix_progress() -> float:
-	return clampf(float(fixing.get("t", 0.0)) / FIX_TIME, 0.0, 1.0) if busy() else 0.0
-
-## Pay for and apply one repair spot.
-func fix(id: String) -> bool:
+## Pay for and apply one repair. free: a companion bot did it, from what lay
+## about (companions.gd).
+func fix(id: String, free := false) -> bool:
 	var s := spot_by_id(id)
 	if s.is_empty():
 		return false
-	var c := fix_cost(s)
-	if float(g.S.credits) < c:
-		g.notify("Not enough credits for the parts (%s CR)" % g.fmt(c), Color("#ff8a4a"))
+	var why := "" if free else fix_lock(s)
+	if why != "":
+		g.notify(why, Color("#ff8a4a"))
 		return false
+	var c: float = 0.0 if free else minf(fix_cost(s), maxf(0.0, float(g.S.credits)))
 	g.S.credits = float(g.S.credits) - c
-	if str(s.key) == "hull":
-		var before := scar()
-		var after := 0.0 if breaches() <= 1 else before * 0.5
-		st().scar = after
-		if g.get("aboard") == null or not g.aboard.active():
-			_mend_like_new(after)     # in a hangar the plating is replaced
-		sync()
-		var mx: float = g.combat.flag_max()
-		g.S.flag_hp = minf(mx * (1.0 - after), g.combat.flag_hp() + (before - after) * mx)
-	else:
-		g.pilot.st().sub[str(s.key)] = 1.0
-	g.notify("Repaired the %s: -%s CR" % [str(s.name), g.fmt(c)], Color("#8fe07a"))
-	g.audio.play("upgrade", Vector2.ZERO, -4.0)
+	match str(s.kind):
+		"fire":
+			s.w.f = 0.0
+		"hole":
+			var mx: float = g.combat.flag_max()
+			var part := float(s.w.c)
+			s.w.c = 0.0
+			s.w.f = 0.0
+			if in_space() or free:
+				s.w.p = true
+			else:
+				wounds().erase(s.w)          # in a hangar the plating is replaced
+			if open_wounds().is_empty():
+				part = scar()                # the dents too light to be holes go with the last one
+				pend = 0.0
+			st().scar = maxf(0.0, scar() - part)
+			g.S.flag_hp = maxf(g.combat.flag_hp(), minf(hull_cap(), g.combat.flag_hp() + part * mx))
+		_:
+			g.pilot.st().sub[str(s.key)] = 1.0
+	if not free:
+		var what: String = {"fire": "Fire out", "hole": "Hull breach sealed"}.get(str(s.kind), "%s back on line" % str(s.name).capitalize())
+		g.notify(what + (": -%s CR" % g.fmt(c) if c > 0.0 else ""), Color("#8fe07a"))
+	g.audio.play("upgrade" if str(s.kind) != "fire" else "tick", Vector2.ZERO, -4.0)
 	return true
 
 # ---------------------------------------------------------------- effects
@@ -667,50 +686,3 @@ func draw_fx(vw):
 			var fl := 0.5 + 0.5 * sin(t * (19.0 + k * 7.0) + k * 2.0)
 			vw.halo(q, 4.0 + 5.0 * w * fl, Color(1.0, 0.5, 0.2), 0.35 + 0.4 * w * fl)
 			k += 1
-
-# ----------------------------------------------------------------- hangar
-
-## Hangar voxel pass: an opened deck panel or a torn plate at each spot, lit
-## by flickering sparks (red for a breach).
-func draw_hangar(v, layout, t: float):
-	for s in layout_spots(layout):
-		var p: Vector2 = s.p
-		var breach: bool = str(s.kind) == "breach"
-		var working: bool = busy() and str(fixing.id) == str(s.id)
-		v.put("vx_int_floor_hazard" if breach else "vx_int_floor_grate", p, 0.6 if breach else 0.0, 0.62 if breach else 0.55, Color(56.0 / 255.0, 0, 0, 1), ShipLayout.DECK_Z + 0.4, p.y - 6.0)
-		var fl := 0.5 + 0.5 * sin(t * (13.0 if breach else 21.0) + p.x)
-		if fmod(t * 3.0 + p.y * 0.1, 1.7) < 0.25:
-			fl = 0.1
-		var col := Color(1.0, 0.3, 0.2) if breach else Color(0.55, 0.85, 1.0)
-		v.add_light(p, ShipLayout.DECK_Z + 10.0, 46.0, col, (0.9 if working else 0.5) + 0.8 * fl)
-
-## Hangar overlay (screen space): sparks over each spot, a tag, and the
-## repair progress bar while you work.
-func draw_hangar_fx(c: CanvasItem, room, font: Font):
-	var t := float(room.t)
-	for s in layout_spots(room.ship):
-		var p: Vector2 = s.p
-		var sp: Vector2 = room.to_screen(p, ShipLayout.DECK_Z + 2.0)
-		var breach: bool = str(s.kind) == "breach"
-		var z: float = room.zoom_now
-		var seedf := p.x * 0.37 + p.y * 0.11
-		for j in range(6):
-			var ph := fmod(t * (1.6 + 0.3 * j) + seedf + j * 0.41, 1.0)
-			if breach and j > 3:
-				continue
-			var a := (seedf * 7.0 + j * 1.9 + floorf(t * (1.6 + 0.3 * j) + seedf + j * 0.41) * 2.3)
-			var dir := Vector2.from_angle(a) * Vector2(1.0, 0.6) + Vector2(0, -0.8)
-			var q := sp + dir * ph * 26.0 * z * 0.4 + Vector2(0, ph * ph * 14.0 * z * 0.4)
-			var col := Color(1.0, 0.55, 0.3) if breach else Color(1.0, 0.92, 0.6)
-			c.draw_line(q, q - dir * 3.0 * z * 0.4, Color(col, 1.0 - ph), maxf(1.0, z * 0.5))
-		if breach:
-			var puff := fmod(t * 0.8 + seedf, 1.0)
-			c.draw_circle(sp + Vector2(0, -puff * 22.0 * z * 0.4), (3.0 + puff * 6.0) * z * 0.4, Color(0.75, 0.8, 0.85, 0.25 * (1.0 - puff)))
-		var tag := ("BREACH" if breach else str(s.name).to_upper())
-		c.draw_string(font, sp + Vector2(-40, -14.0 * z * 0.4 - 6.0), tag, HORIZONTAL_ALIGNMENT_CENTER, 80, 11, Color(1.0, 0.55, 0.35) if breach else Color(1.0, 0.85, 0.45))
-		if busy() and str(fixing.id) == str(s.id):
-			var bw := 64.0
-			var bp := sp + Vector2(-bw * 0.5, 10.0)
-			c.draw_rect(Rect2(bp, Vector2(bw, 6)), Color(0.02, 0.04, 0.07, 0.85))
-			c.draw_rect(Rect2(bp, Vector2(bw * fix_progress(), 6)), Color(0.55, 0.95, 0.6))
-			c.draw_rect(Rect2(bp, Vector2(bw, 6)), Color(0.4, 0.9, 1.0, 0.8), false, 1.0)
