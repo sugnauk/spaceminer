@@ -1,10 +1,10 @@
 {
  "name": "vx_wo_stacks_1",
  "voxel": 1.5,
- "w": 32,
- "h": 32,
+ "w": 28,
+ "h": 28,
  "pad": 1,
- "depth": 88,
+ "depth": 48,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
