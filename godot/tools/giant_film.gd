@@ -4,7 +4,8 @@ extends SceneTree
 ##   godot --path godot --fixed-fps 60 -s res://tools/giant_film.gd -- out.png <what> [frames, e.g. 10,40,60 or 0-300/2] [cols] [full] [tier 3-5] [px wide]
 ## what: signs, bait, camp, map (from far off), wake, breach, leap, spit, gulp
 ## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
-## swallow, death, dead. For the Hillback put hill: in front: hill:signs, bait,
+## swallow, death, dead, snaps, breach_late, arch, plough, slam, slam_late,
+## sweep, sweep_back, strike_late, tail_late, gasp, roar. For the Hillback put hill: in front: hill:signs, bait,
 ## crag, camp, map, sleep, wake, walk, charge, crash, wall, stamp, shake, hook,
 ## sweep, burst, pant, run, last, roar, gulp, death, dead. For the Ice kraken
 ## put kraken: in front: kraken:signs, sign1, sign2, bait, camp, map, lurk, wake,
@@ -142,7 +143,16 @@ func setup():
 			w.heard = spot
 			w._leap()
 		"spit", "gulp":
-			w._spit()
+			_order(["spit"])
+		"snaps", "breach_late", "plough", "slam", "slam_late", "sweep", "tail_late":
+			_order([what])
+		"arch":
+			_order(["breach"], "arch")
+			spot += Vector2(110, 60)
+		"gasp":
+			w._gasp()
+		"roar":
+			w._change()
 		"pit":
 			w._pit()
 		"tail":
@@ -153,14 +163,23 @@ func setup():
 		"run":
 			w.hp = w.top * 0.2
 			w._run()
-		"last", "strike", "inhale", "swallow", "death":
+		"last", "strike", "strike_late", "sweep_back", "inhale", "swallow", "death":
 			w.hp = w.top * 0.1
 			h.phase = "last"
 			spot = h.lair + Vector2(150, 90)
 			w._stand_last()
-			if what == "inhale":
-				w.volley = 2
 	room.player.p = spot
+
+## The worm's next moves, and what it leaves itself open with after them.
+func _order(moves: Array, end := "gasp"):
+	w.wary = true
+	w.heard = spot
+	w.heard_t = room.t + 9.0
+	w.brain.stop()
+	w.brain.seq = moves
+	w.brain.ending = end
+	room.player.p = spot
+	w._next()
 
 func _setup_hill(h):
 	h.terms.read = ["prints", "wreck", "scar"] if what != "signs" else []
@@ -473,6 +492,8 @@ func _process(dt: float) -> bool:
 				w._cut(1, v)
 		if what == "overload" and f == 150 and w.st == "feed":
 			w._strain(99999.0)
+	elif what in ["strike", "strike_late", "sweep_back", "inhale"] and f == 95:
+		_order(["sweep", what] if what == "sweep_back" else [what])
 	elif what == "death" and f == 130:
 		w._die()
 	var now := Time.get_ticks_usec()
