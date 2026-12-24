@@ -232,7 +232,9 @@ func _draw_parts(v):
 	# (wings laid back under the hull swing out again as it opens, or they'd lie on the deck)
 	var laid := Parts.works(v, model).any(func(q): return str(q.get("move", "")) == "wing" and absf(float(q.get("stow", 0.0))) > 0.0)
 	var f := fold * (1.0 - smoothstep(0.0, 0.6, k)) if laid else fold
-	Parts.put_parts(v, model, p, ang, scale, tint, lift, order, Parts.state(f), deck if k > 0.3 else Rect2())
+	var st: Dictionary = Parts.state(f)
+	st["open"] = smoothstep(0.3, 0.7, k)
+	Parts.put_parts(v, model, p, ang, scale, tint, lift, order, st, deck if k > 0.3 else Rect2())
 
 func _draw_layer(v):
 	for l in live.lights:
