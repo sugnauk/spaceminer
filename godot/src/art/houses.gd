@@ -19,6 +19,9 @@ const DESIGNS := {
 	"hive": {                           # a brood city: grown, not built (city_hive.py)
 		"tall": ["spires", "comb", "ribs", "clutch", "shell", "kiln", "beetle", "horns", "shelves", "sponge"],
 		"low": ["blisters", "comb", "tents", "racks", "baths", "burrow", "maw", "barnacles"]},
+	"rust": {                           # a furnace city: brick, riveted iron, fire (city_rust.py)
+		"tall": ["furnace", "coolers", "headframe", "foundry", "skips", "gasholder", "row", "boilers", "crane", "hull", "clock"],
+		"low": ["smithy", "wagons", "hoppers", "anvil", "canteen", "slag", "pipes", "coal", "bunks", "market"]},
 }
 ## Livery slots the paint goes in: minerals nobody meets in a city.
 const SLOTS := [36, 37, 38, 39, 40, 41]
@@ -32,6 +35,11 @@ const PAINTS := {
 	"hive": [
 		["#7a2f45", "#3d6a5e", "#a8662c", "#5a4684", "#8b8a4a", "#a5475a"],
 		["#8c3a2c", "#40607c", "#6f7a3a", "#7a3f78", "#b07a3c", "#3f7468"]],
+	"rust": [
+		["#a8472e", "#3f6b86", "#b98a34", "#5d7d58", "#8a4a62", "#7c8088"],
+		["#c0702e", "#466a62", "#8e3b34", "#50628c", "#b8a077", "#6f7a3c"],
+		["#4c7494", "#b5532f", "#7a5a80", "#c29a42", "#4f8a78", "#90564a"],
+		["#8f3f30", "#a79468", "#3e7d80", "#bd7a34", "#5f5c86", "#6c8050"]],
 }
 const ROW := 24.0                       # one row of tiles
 
