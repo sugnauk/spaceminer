@@ -304,11 +304,17 @@ bool in_nose(ivec2 c) {
 	return float(c.y) >= nose_rect.y + in_by && float(c.y) < nose_rect.w - in_by;
 }
 
+bool in_holes(ivec2 c) {
+	for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i])) return true;
+	return false;
+}
+
 bool in_hole(ivec2 c) {
 	if (hole_on && in_nose(c)) return true;
 	if (hole_on && holes_n > 0) {
-		for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i])) return true;
-		return in_rect(c, door_rect);
+		// (between its rooms the hull stands as high as the wall and no higher:
+		// left whole there, it would lean over the floor of the room behind)
+		return in_rect(c, hole_rect) || in_rect(c, door_rect) || in_holes(c);
 	}
 	return hole_on && (in_rect(c, hole_rect) || in_rect(c, hole_rect2) || in_rect(c, door_rect));
 }
@@ -340,18 +346,12 @@ int wall(sampler2D tex, ivec2 c, ivec2 size) {
 	return 2;
 }
 
-// Hull between the rooms of a deck in the hull's own shape: cut down to the
-// wall's height, or whatever stands south of a room leans over its floor.
-bool beside(ivec2 c) {
-	return holes_n > 0 && in_rect(c, hole_rect);
-}
-
 // a column's top under the cut: in the hole its wall or what the slice
 // leaves; outside it whole on the cut-hull layer
 float hgt_cut(sampler2D tex, ivec2 c, ivec2 size, float cutz) {
 	float h = hgt(tex, c, size);
 	if (!hole_on) return min(h, cutz);
-	if (!in_hole(c)) return beside(c) ? min(h, wall_z) : h;
+	if (!in_hole(c)) return h;
 	int w = wall(tex, c, size);
 	return w == 1 ? max(wall_z, h) : (w == 2 ? max(wall_z, min(h, cutz)) : min(h, cutz));
 }
@@ -663,7 +663,6 @@ void fragment() {
 						int w = ih ? wall(TEXTURE, c, size) : 0;
 						if (w > 0 && float(z) < wall_z) m = m > 0 ? m : int(cell(TEXTURE, c, size).g * 255.0 + 0.5);
 						else if (w != 1 && float(z) >= cutz && (ih || !hole_on)) m = 0;
-						else if (hole_on && !ih && float(z) >= wall_z && beside(c)) m = 0;
 					}
 					if (m > 0) {
 						hit = true;

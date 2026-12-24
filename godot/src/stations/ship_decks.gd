@@ -38,7 +38,8 @@ const MORE := [preload("res://src/stations/ship_decks_small.gd"), preload("res:/
 	preload("res://src/stations/ship_decks_slim.gd"), preload("res://src/stations/ship_decks_large.gd"),
 	preload("res://src/stations/ship_decks_bombers.gd"), preload("res://src/stations/ship_decks_liners.gd"),
 	preload("res://src/stations/ship_decks_heavy.gd"), preload("res://src/stations/ship_decks_capital.gd"),
-	preload("res://src/stations/ship_decks_thessil.gd"), preload("res://src/stations/ship_decks_oruun.gd")]
+	preload("res://src/stations/ship_decks_thessil.gd"), preload("res://src/stations/ship_decks_oruun.gd"),
+	preload("res://src/stations/ship_decks_cut.gd")]
 const WARM := Color(1.0, 0.76, 0.48)
 const FIRE := Color(1.0, 0.5, 0.18)
 const LAMP := Color(1.0, 0.86, 0.68)
