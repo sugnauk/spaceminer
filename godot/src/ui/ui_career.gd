@@ -6,8 +6,7 @@ extends RefCounted
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Page := preload("res://src/ui/page_kit.gd")
-const GOOD_ICONS := {"water": "drop", "bulkore": "ore", "volatiles": "cloud", "biomass": "leaf", "food": "food", "coolant": "canister",
-	"alloys": "ingot", "plating": "shield", "parts": "gear", "meds": "rescue", "textiles": "cloth", "cores": "chip"}
+const Models := preload("res://src/ui/page_model.gd")
 const CAT_COL := {"raw": "#9fd0c0", "processed": "#ffb35c", "manufactured": "#7fb2ff"}
 
 var g
@@ -66,8 +65,8 @@ func build_trade(body: VBoxContainer):
 			if n <= 0:
 				continue
 			var lock: String = ind.hold_lock(i) if at else "Dock to sell"
-			og.add_child(Page.card(ui, Page.cell_w(og), {"icon": "ore", "col": Color(str(g.db.res(i).get("color", "#9fb4c8"))), "title": str(g.db.res(i).name), "tag": "×%d" % n,
-				"sub": "Sell at your bay" if lock == "" else lock, "chips": [["%s CR each" % g.fmt(ind.hold_price(i)), Style.GOLD]] if lock == "" else []}))
+			og.add_child(Page.card(ui, Page.cell_w(og), {"col": Color(str(g.db.res(i).get("color", "#9fb4c8"))), "title": str(g.db.res(i).name), "tag": "×%d" % n,
+				"sub": "Sell at your bay" if lock == "" else lock, "chips": [["%s CR each" % g.fmt(ind.hold_price(i)), Style.GOLD]] if lock == "" else []}.merged(Models.res(g, i))))
 	var hv: float = m.hold_value()
 	if hv > 0.0:
 		var ins: float = float(m.st().insured)
@@ -79,8 +78,8 @@ func build_trade(body: VBoxContainer):
 	var cw := Page.cell_w(cg)
 	for j in m.st().jobs:
 		var tl: float = m.time_left(j)
-		cg.add_child(Page.card(ui, cw, {"icon": GOOD_ICONS.get(str(j.res), "crate"), "col": Style.GOOD, "title": "%d %s" % [int(j.n), m.goods_name(str(j.res))], "tag": g.fmt(m.payout(j)) + " CR", "tag_col": Style.GOLD,
-			"sub": "To %s" % g.universe.station_name(int(j.to)), "chips": [["ACTIVE", Style.GOOD]] + ([["%ds left" % int(tl), Style.BAD if tl < 60.0 else Style.GOLD]] if tl < INF else [])}))
+		cg.add_child(Page.card(ui, cw, {"col": Style.GOOD, "title": "%d %s" % [int(j.n), m.goods_name(str(j.res))], "tag": g.fmt(m.payout(j)) + " CR", "tag_col": Style.GOLD,
+			"sub": "To %s" % g.universe.station_name(int(j.to)), "chips": [["ACTIVE", Style.GOOD]] + ([["%ds left" % int(tl), Style.BAD if tl < 60.0 else Style.GOLD]] if tl < INF else [])}.merged(Models.of("goods", str(j.res)))))
 	if at:
 		for o in m.offers(si):
 			var tw: String = str(m.TWIST_TEXT[o.twist])
@@ -90,10 +89,10 @@ func build_trade(body: VBoxContainer):
 			if str(o.twist) == "smuggle" and g.get("smuggling") != null:
 				lines.append([g.smuggling.run_text(o), Style.DIM])
 			var no_room: bool = (m.smuggle_room() if str(o.twist) == "smuggle" else m.room()) < int(o.n)
-			cg.add_child(Page.card(ui, cw, {"icon": GOOD_ICONS.get(str(o.res), "crate"), "title": "%d %s" % [int(o.n), m.goods_name(str(o.res))], "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
+			cg.add_child(Page.card(ui, cw, {"title": "%d %s" % [int(o.n), m.goods_name(str(o.res))], "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
 				"sub": "To %s" % g.universe.station_name(int(o.to)), "lines": lines,
 				"chips": [["%d jump%s" % [int(o.hops), "" if int(o.hops) == 1 else "s"], Style.CYAN]] + ([[tw, Style.GOLD]] if tw != "" else []),
-				"acts": [ui.btn("Accept", func(): m.accept(int(o.id)), no_room, "Not enough room in the hold" if no_room else "", 8)]}))
+				"acts": [ui.btn("Accept", func(): m.accept(int(o.id)), no_room, "Not enough room in the hold" if no_room else "", 8)]}.merged(Models.of("goods", str(o.res)))))
 	if cg.get_child_count() > 0:
 		body.add_child(cg)
 	else:
@@ -116,7 +115,7 @@ func build_trade(body: VBoxContainer):
 				var pr := float((kn.prices.get(k, [0.0, 0.0]) as Array)[side])
 				if pr > 0.0:
 					chips.append(["%s %s %s" % ["Sells" if side == 0 else "Buys", str(m.GOODS[k].name).split(" ")[-1], g.fmt(pr)], Style.DIM if kn.stale else (Style.CYAN if side == 0 else Style.GOLD)])
-		pg.add_child(Page.card(ui, Page.cell_w(pg), {"icon": "exchange", "px": Vector2(40, 40), "dim": bool(kn.stale), "title": g.universe.station_name(s2), "tag": _age(float(kn.age)) + (", stale" if kn.stale else ""), "tag_col": Style.DIM, "chips": chips}))
+		pg.add_child(Page.card(ui, Page.cell_w(pg), {"dim": bool(kn.stale), "title": g.universe.station_name(s2), "tag": _age(float(kn.age)) + (", stale" if kn.stale else ""), "tag_col": Style.DIM, "chips": chips}.merged(Models.station(str(g.db.systems[s2].key)))))
 
 ## One commodity at this station: what it costs against its usual price, how
 ## full the station's store is, and what you can do with it.
@@ -157,10 +156,10 @@ func _good_card(k: String, si: int, at: bool, w: float) -> PanelContainer:
 	var cz: String = mk.cause(si, k)
 	if cz != "":
 		lines.append(["Why: " + cz, Style.GOLD])
-	return Page.card(ui, w, {"icon": GOOD_ICONS.get(k, "crate"), "col": col, "title": str(m.GOODS[k].name),
+	return Page.card(ui, w, {"px": Vector2(92, 78), "col": col, "title": str(m.GOODS[k].name),
 		"tag": ("Sells at %s" % g.fmt(bp)) if bp > 0.0 else (("Buys at %s" % g.fmt(sp)) if sp > 0.0 else ""), "tag_col": Style.CYAN if bp > 0.0 else Style.GOLD,
 		"bar": stock / maxf(1.0, stock + float(room)), "chips": chips, "lines": lines, "acts": acts,
-		"tip": "Usual price %s CR. The bar is how full the station's store is." % g.fmt(base)})
+		"tip": "Usual price %s CR. The bar is how full the station's store is." % g.fmt(base)}.merged(Models.of("goods", k)))
 
 # ------------------------------------------------------------- pilot record
 
@@ -196,13 +195,13 @@ func build_career(body: VBoxContainer):
 		if mod != null and mod.has_method("career_lines"):
 			var lines: Array = mod.career_lines()
 			if lines.size() > 1:
-				gr.add_child(Page.stat_card(ui, Page.cell_w(gr), str(e[1]), Color(str(e[2])), str(lines[0]), lines.slice(1)))
+				gr.add_child(Page.stat_card(ui, Page.cell_w(gr), Models.of("record", str(e[0])), Color(str(e[1])), str(lines[0]), lines.slice(1)))
 	body.add_child(gr)
 	build_plots(body)
 
-const RECORDS := [["base", "home", "#7fb2ff"], ["home", "home", "#7fb2ff"], ["flagship", "ship", "#ffce69"], ["plots", "ore", "#c78bff"], ["salvage", "salvage", "#8fe07a"],
-	["explore", "map", "#3ee8d8"], ["merc", "combat", "#ff7a5a"], ["outlaws", "alert", "#ff5a4a"], ["gevents", "galaxy", "#7fb2ff"], ["wranks", "factions", "#ffce69"], ["finale", "combat", "#ffce69"],
-	["roles", "rescue", "#8fe07a"], ["crafting", "craft", "#ffb35c"], ["travel_events", "fleet", "#9fb4c8"]]
+const RECORDS := [["base", "#7fb2ff"], ["home", "#7fb2ff"], ["flagship", "#ffce69"], ["plots", "#c78bff"], ["salvage", "#8fe07a"],
+	["explore", "#3ee8d8"], ["merc", "#ff7a5a"], ["outlaws", "#ff5a4a"], ["gevents", "#7fb2ff"], ["wranks", "#ffce69"], ["finale", "#ffce69"],
+	["roles", "#8fe07a"], ["crafting", "#ffb35c"], ["travel_events", "#9fb4c8"]]
 
 ## Companion bots: your follower on foot, their crew jobs aboard (gunner,
 ## engineer, co-pilot) and upgrade chips.
@@ -216,7 +215,7 @@ func build_companions(body: VBoxContainer):
 		body.add_child(Page.intro(ui, "Bots follow you on foot and crew your ship for free: gunner, engineer or co-pilot. Sold at BOLT & BEEP on any station's Promenade."))
 		var bg := Page.grid(ui, 240.0, 3)
 		for k in cm.ORDER:
-			bg.add_child(Page.card(ui, Page.cell_w(bg), {"pic": _bot_pic(k), "px": Vector2(60, 60), "title": str(cm.KINDS[k].get("name", str(k).capitalize())), "tag": g.fmt(cm.KINDS[k].price) + " CR", "tag_col": Style.GOLD, "sub": str(cm.KINDS[k].get("desc", ""))}))
+			bg.add_child(Page.card(ui, Page.cell_w(bg), {"px": Vector2(84, 84), "title": str(cm.KINDS[k].get("name", str(k).capitalize())), "tag": g.fmt(cm.KINDS[k].price) + " CR", "tag_col": Style.GOLD, "sub": str(cm.KINDS[k].get("desc", ""))}.merged(Models.pic(str(cm.KINDS[k].model)))))
 		body.add_child(bg)
 		return
 	var ts: Array = g.ship.guns(true)
@@ -245,23 +244,20 @@ func build_companions(body: VBoxContainer):
 		var act: bool = bid == int(cm.st().active)
 		var job: String = cm.job_of(b)
 		var cp: float = cm.chip_price(b)
-		gr.add_child(Page.card(ui, Page.cell_w(gr), {"pic": _bot_pic(str(b.kind)), "px": Vector2(60, 60), "col": Style.CYAN if act else Style.STEEL_LIGHT,
+		gr.add_child(Page.card(ui, Page.cell_w(gr), {"px": Vector2(100, 96), "col": Style.CYAN if act else Style.STEEL_LIGHT,
 			"title": "%s  (%s)" % [str(b.name), str(cm.kind_of(b).get("name", ""))], "tag": "FOLLOWING" if act else "", "sub": cm.status(b), "acts": [
 				ui.btn("Following" if act else "Follow me", func(): cm.set_active(bid); ui.refresh(), act, "Your active follower on foot", 8),
 				ui.btn("Gunner", func(): cm.assign_job(bid, "gunner"); ui.refresh(), job == "gunner" or ts.is_empty() or cm.free_turrets().is_empty(), "Crews a free turret on this ship", 8),
 				ui.btn("Engineer", func(): cm.assign_job(bid, "engineer"); ui.refresh(), job == "engineer", "Patches damaged systems in flight", 8),
 				ui.btn("Co-pilot", func(): cm.assign_job(bid, "copilot"); ui.refresh(), job == "copilot", "Takes the helm and drops flares against missiles", 8),
 				ui.btn("Off duty", func(): cm.unassign(bid); ui.refresh(), job == "" and int(b.get("hull", -1)) < 0, "No job aboard", 8),
-				ui.btn("Chip: %s CR" % g.fmt(cp) if cp > 0.0 else "Chips maxed", func(): cm.buy_chip(bid); ui.refresh(), cp <= 0.0 or float(g.S.credits) < cp, "Better at every job: +10% aim, faster repairs, quicker flares", 8)]}))
+				ui.btn("Chip: %s CR" % g.fmt(cp) if cp > 0.0 else "Chips maxed", func(): cm.buy_chip(bid); ui.refresh(), cp <= 0.0 or float(g.S.credits) < cp, "Better at every job: +10% aim, faster repairs, quicker flares", 8)]}.merged(Models.pic(str(cm.kind_of(b).model)))))
 	var fn := "Nobody"
 	if not cm.active().is_empty():
 		fn = str(cm.active().name)
 	body.add_child(ui.btn("Stop following (%s)" % fn, func(): cm.set_active(-1); ui.refresh(), cm.active().is_empty(), "No bot follows you on foot", 8))
 
 const GRADE_COL := {"A": Color("#f6e3a6"), "B": Color("#8fe07a"), "C": Color("#7fb2ff"), "D": Color("#9fb4c8")}
-
-func _bot_pic(kind: String) -> Control:
-	return g.ui.vicon(g.vworld.thumb("vx_bot_" + kind, Vector2i(64, 64), 0.0) if g.vworld else null, Vector2(54, 54))
 
 func build_plots(body: VBoxContainer):
 	var ui = g.ui
@@ -295,6 +291,6 @@ func build_plots(body: VBoxContainer):
 	body.add_child(ui.header("Mining contracts"))
 	var mg := Page.grid(ui, 300.0, 4)
 	for o in pp.offers(wi):
-		mg.add_child(Page.card(ui, Page.cell_w(mg), {"icon": "gem", "col": Color("#c78bff"), "title": "Mine %d units" % int(o.n), "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
-			"sub": "Plot %d" % (int(o.k) + 1), "acts": [ui.btn("Accept", func(): pp.accept(int(o.id)), false, "", 8)]}))
+		mg.add_child(Page.card(ui, Page.cell_w(mg), {"col": Color("#c78bff"), "title": "Mine %d units" % int(o.n), "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
+			"sub": "Plot %d" % (int(o.k) + 1), "acts": [ui.btn("Accept", func(): pp.accept(int(o.id)), false, "", 8)]}.merged(Models.res(g, Models.Job._plot_ore(g, o)))))
 	body.add_child(mg)

@@ -3201,7 +3201,7 @@ func test_perf():
 			b.free()
 			f.free()
 			g.ui.open("guide")
-			ok(g.ui.body.get_child_count() > 2, "Buyer's guide lists recommendations")
+			ok(g.ui.body.find_children("*", "Label", true, false).size() > 2, "Buyer's guide lists recommendations")
 			g.ui.open("shipyard")
 			var hulls_shown := 0
 			for i in range(g.db.data.HULLS.size()):

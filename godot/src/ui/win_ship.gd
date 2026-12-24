@@ -6,6 +6,8 @@ const UI := preload("res://src/ui/ui.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Page := preload("res://src/ui/page_kit.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
+const Models := preload("res://src/ui/page_model.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 
@@ -19,8 +21,6 @@ func _init(owner_ui):
 ## v0.205 (UI overhaul stage 7): upgrades as cards in two columns: an icon
 ## tile, the name, level pips, what a level does, and the next level's price
 ## (the buy button only inside the Outfitter, the price shows anywhere).
-const UP_ICONS := {"laser": "gem", "engine": "ship", "cargo": "crate", "tractor": "ore", "range": "map",
-	"refine": "coin", "droneTech": "fleet", "fleetPower": "industry", "fuel": "module", "guns": "combat"}
 
 func build_upgrades():
 	ui.body.add_child(ui.wrap_lbl("Marks are fitted to the ship you fly, your %s, and stay with it. Bigger ships cost more. Mark 4 needs Trusted standing with the station, mark 5 a hard contract done for them." % str(g.db.hull(int(g.S.hull_id)).name), 8, ui.C_DIM, 600))
@@ -33,7 +33,7 @@ func build_upgrades():
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	ui.body.add_child(grid)
-	var cw: float = (ui.content_size().x - 30.0) / float(grid.columns)
+	var cw: float = (ui.content_size().x - 40.0) / float(grid.columns)
 	for u in g.db.data.UP.filter(func(x): return x.has("ship")):
 		grid.add_child(_upgrade_card(u, remote, cw))
 	ui.body.add_child(ui.lbl("WHOLE COMPANY", 8, ui.C_ACC))
@@ -59,7 +59,8 @@ func _upgrade_card(u: Dictionary, remote: bool, w: float) -> PanelContainer:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 10)
 	card.add_child(h)
-	h.add_child(Page.plate(Style.icon_rect(str(UP_ICONS.get(str(u.key), "module")), 3, col.lightened(0.2)), col))
+	var m := Models.upgrade(str(u.key))
+	h.add_child(Page.plate(PageStage.slot(m.model, m.spec.merged({"glow": Color(col, 0.45), "hover": card}), Vector2(108, 82)), col, Vector2(110, 84)))
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 3)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -72,10 +73,10 @@ func _upgrade_card(u: Dictionary, remote: bool, w: float) -> PanelContainer:
 	lv.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	v.add_child(ui.hbox([nm, lv]))
 	v.add_child(LevelPips.new(lvl, mx, col))
-	v.add_child(ui.wrap_lbl(str(u.desc), 8, ui.C_DIM, w - 90.0))
+	v.add_child(ui.wrap_lbl(str(u.desc), 8, ui.C_DIM, w - 152.0))
 	var why: String = g.ups.lock(u.key)
 	if not maxed and why != "":
-		v.add_child(ui.wrap_lbl(why, 8, ui.C_BAD, w - 90.0))
+		v.add_child(ui.wrap_lbl(why, 8, ui.C_BAD, w - 152.0))
 	if not maxed:
 		var nx: Label = ui.lbl(("Next: " if remote else "") + ptxt + (" at " + g.exchange.zone_name(Items.upgrade_zone(str(u.key))) if remote and g.exchange != null else ""), 8, ui.C_GOLD)
 		if not remote:
@@ -171,13 +172,15 @@ func build_shipyard():
 	var remote := ui.remote_shop()
 	if ui.sel_hull < 0 or (remote and not g.S.hull_owned.has(ui.sel_hull)):
 		ui.sel_hull = int(g.S.hull_id)
+	var body := PageStage.page(ui, ui.body)
 	if remote:
-		ui.body.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ". Paint is done at any exchange.", 8, ui.C_CYAN, 420))
+		body.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ". Paint is done at any exchange.", 8, ui.C_CYAN, 700))
 	var cols := HBoxContainer.new()
-	ui.body.add_child(cols)
+	cols.add_theme_constant_override("separation", 12)
+	body.add_child(cols)
 	# hull list: grouped by class or maker, filtered to owned or one brand
 	var list := VBoxContainer.new()
-	list.custom_minimum_size.x = 290
+	list.custom_minimum_size.x = 270
 	cols.add_child(list)
 	var fnames: Array = ["All ships", "Owned"]
 	for br in BRANDS:
@@ -217,20 +220,37 @@ func build_shipyard():
 			var info := ui.vbox([b, ui.lbl("   " + sub, 8, ui.C_DIM)])
 			info.add_theme_constant_override("separation", 0)
 			info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			list.add_child(ui.hbox([stripe, ui.vicon(g.vworld.hull_thumb(i) if g.vworld else null, Vector2(64, 36)), info]))
-	# preview and the stat sheet
-	var mid := VBoxContainer.new()
-	mid.custom_minimum_size.x = 330
-	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cols.add_child(mid)
-	var pv = ui.Preview.new(g)
-	pv.hull = ui.sel_hull
-	mid.add_child(pv)
+			var m := PageStage.hull(g, i, {"glow": Color(stripe.color.lightened(0.25), 0.7 if i == ui.sel_hull else 0.35), "room": 1.0})
+			var row: HBoxContainer = ui.hbox([stripe, PageStage.slot(m.model, m.spec, Vector2(76, 46)), info])
+			(row.get_child(1).get_meta(PageStage.META).spec as Dictionary).hover = row
+			list.add_child(row)
+	# the ship itself on its projector, over the stat sheet and the equipment
 	var sel := ui.sel_hull
 	var h: Dictionary = g.db.hull(sel)
 	var owned2: bool = g.S.hull_owned.has(sel)
-	mid.add_child(ui.lbl(str(h.name).to_upper(), 16, ui.C_GOLD))
-	mid.add_child(ui.lbl(str(h.brand) + "  •  Class " + str(h.get("cls", "S")) + "  •  " + str(h.role), 8, Color(str(h.get("color", "#e3e8ee"))).lightened(0.2)))
+	var right := VBoxContainer.new()
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_theme_constant_override("separation", 10)
+	cols.add_child(right)
+	var tint := Color(str(h.get("color", "#e3e8ee"))).lightened(0.2)
+	var big := PageStage.hull(g, sel, {"glow": Color(tint, 0.7), "room": 0.9})
+	var show := Control.new()
+	show.custom_minimum_size = Vector2(0, 300)
+	right.add_child(PageStage.plate(show, tint))
+	var ship := PageStage.showpiece(big.model, big.spec, Vector2.ZERO)
+	ship.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ship.offset_left = 130                    # clear of its name
+	show.add_child(ship)
+	var name_: VBoxContainer = ui.vbox([ui.title_lbl(str(h.name).to_upper(), 32, Color.WHITE), ui.lbl(str(h.brand) + "  •  Class " + str(h.get("cls", "S")) + "  •  " + str(h.role), 8, tint)])
+	name_.position = Vector2(12, 6)
+	show.add_child(name_)
+	cols = HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 14)
+	right.add_child(cols)
+	var mid := VBoxContainer.new()
+	mid.custom_minimum_size.x = 300
+	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cols.add_child(mid)
 	mid.add_child(ui.wrap_lbl(str(h.get("desc", "")), 8, ui.C_DIM, 320))
 	mid.add_child(ui.lbl(loadout_text(h), 8, ui.C_CYAN))
 	var extras: Array = []
@@ -338,7 +358,7 @@ func build_refit(box: VBoxContainer, i: int):
 func build_equipment(cols: HBoxContainer, remote: bool):
 	# equipment
 	var eqcol := VBoxContainer.new()
-	eqcol.custom_minimum_size.x = 330
+	eqcol.custom_minimum_size.x = 320
 	eqcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(eqcol)
 	eqcol.add_child(ui.lbl("EQUIPMENT", 16, ui.C_ACC))
@@ -347,10 +367,17 @@ func build_equipment(cols: HBoxContainer, remote: bool):
 	for slot in g.db.slots:
 		var cur: Dictionary = g.db.eq(slot, int(g.S.equipment[slot]))
 		var sbn := ui.btn(slot.to_upper() + "\n" + cur.name, func(): ui.sel_slot = slot, false, "", 8)
-		sbn.custom_minimum_size = Vector2(110, 30)
+		sbn.clip_text = true                  # a long name must not widen the page
+		sbn.tooltip_text = str(cur.name)
+		sbn.custom_minimum_size = Vector2(104, 30)
 		if slot == ui.sel_slot:
 			sbn.add_theme_color_override("font_color", ui.C_GOLD)
-		grid.add_child(sbn)
+		var on: bool = slot == ui.sel_slot
+		var part := PageStage.slot(Items.PART + str(Items.SLOT_PART.get(slot, "cargo")), PageStage.THING.merged({"room": 1.15, "glow": Color(ui.C_GOLD if on else Style.NEON, 0.55)}, true), Vector2(104, 56))
+		var cell := ui.vbox([PageStage.plate(part, ui.C_GOLD if on else Style.NEON), sbn])
+		cell.add_theme_constant_override("separation", 0)
+		(part.get_meta(PageStage.META).spec as Dictionary).hover = cell
+		grid.add_child(cell)
 	eqcol.add_child(grid)
 	var items: Array = g.db.data.EQUIPMENT[ui.sel_slot]
 	var curi := int(g.S.equipment[ui.sel_slot])
@@ -472,6 +499,8 @@ func build_fleet_tab():
 		ui.body.add_child(ui.guide_note("fleet", "Drones and vehicles"))
 	else:
 		ui.body.add_child(ui.hbox([ui.lbl("Assign new vehicles to:", 8, ui.C_DIM), ui.option(fleet_names, ui.build_fleet, func(i): ui.build_fleet = i)]))
+	var ug := Page.grid(ui, 300.0, 3)
+	ui.body.add_child(ug)
 	for k in range(0 if ui.remote_shop() else g.db.data.UNITS.size()):
 		var u: Dictionary = g.db.unit(k)
 		var cost: int = g.unit_cost(k)
@@ -480,12 +509,8 @@ func build_fleet_tab():
 		var b := ui.shop_gate(ui.btn(g.fmt(cost) + " CR" + ("" if mats.is_empty() else " + mats"), func(): g.buy_unit(k, ui.build_fleet), lock != "" or not g.industry.can_pay(cost, mats), lock if lock != "" else g.industry.missing_text(cost, mats), 8), "fleet", lock == "", g.fmt(cost) + " CR")
 		b.custom_minimum_size.x = 120
 		var stats := str(u.role).to_upper() + " • power " + str(u.get("power", 0)) + " • speed " + str(u.spd) + (" • dmg " + str(u.dmg) if float(u.dmg) > 0 else "") + (" • cargo " + str(u.cap) if int(u.cap) > 0 else "")
-		var inf := ui.vbox([ui.lbl(u.name + "  ×" + str(counts.get(k, 0)), 8, ui.C_TEXT if lock == "" else ui.C_DIM), ui.wrap_lbl(u.desc, 8, ui.C_DIM, 300), ui.lbl(stats + ("   " + lock if lock != "" else ""), 8, ui.C_BAD if lock != "" else ui.C_DIM)])
-		inf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var vt: Texture2D = g.vworld.unit_thumb(k) if g.vworld else null
-		var ic := ui.vicon(vt, Vector2(64, 28))
-		ic.custom_minimum_size = Vector2(64, 28)
-		ui.body.add_child(ui.hbox([ic, inf, b]))
+		ug.add_child(Page.tile(ui, Page.cell_w(ug), 120.0, {"title": str(u.name), "tag": "×%d" % int(counts.get(k, 0)), "tag_col": Color.WHITE, "dim": lock != "", "sub": str(u.desc),
+			"lines": [[stats, ui.C_DIM]] + ([[lock, ui.C_BAD]] if lock != "" else []), "acts": [b]}.merged(Models.unit(g, k))))
 	ui.body.add_child(ui.header("Vehicles"))
 	var open_planets: Array = []
 	var open_names: Array = ["Relocate…"]
@@ -493,10 +518,12 @@ func build_fleet_tab():
 		if g.progress.planet_open(pi) and pi != wi:
 			open_planets.append(pi)
 			open_names.append("→ " + g.db.planets[pi].name)
+	var vg := Page.grid(ui, 400.0, 2)
+	ui.body.add_child(vg)
 	for k in counts:
 		var u: Dictionary = g.db.unit(int(k))
 		var kk := int(k)
-		ui.body.add_child(ui.hbox([ui.lbl(u.name + " ×" + str(counts[k]), 8, ui.C_TEXT),
+		vg.add_child(Page.card(ui, Page.cell_w(vg), {"title": str(u.name), "tag": "×" + str(counts[k]), "tag_col": Color.WHITE, "px": Vector2(110, 72), "acts": [
 			ui.option(["Assign all to…"] + fleet_names, 0, func(i):
 				if i > 0:
 					for x in w.units:
@@ -509,7 +536,7 @@ func build_fleet_tab():
 						if int(x.kind) == kk and not x.get("companion", false):
 							g.fleet.relocate(x, wi, open_planets[i - 1])
 							moved += 1
-					g.notify(str(moved) + " " + u.name + " relocating to " + g.db.planets[open_planets[i - 1]].name))]))
+					g.notify(str(moved) + " " + u.name + " relocating to " + g.db.planets[open_planets[i - 1]].name))]}.merged(Models.unit(g, kk))))
 	var shown := 0
 	for x in w.units:
 		if shown >= 40:

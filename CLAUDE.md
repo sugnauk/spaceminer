@@ -38,7 +38,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>`.
 
 ## 3D in menus
 
-`ui/stage3d` draws the models. `ui/job_model` says what each kind of job looks like on contract rows and cards (a new kind of job needs a row there; `godot/tools/job_shot.gd` renders them). `ui/ware_model` does it for everything a shop sells: shop cards, counters, ship sales, paint, decor; it goes by the model's name (`godot/tools/ware_shot.gd`). Test group: ui.
+`ui/stage3d` draws the models. `ui/job_model` says what each kind of job looks like on contract rows and cards (a new kind of job needs a row there; `godot/tools/job_shot.gd` renders them). `ui/ware_model` does it for everything a shop sells: shop cards, counters, ship sales, paint, decor; it goes by the model's name (`godot/tools/ware_shot.gd`). For a Wristlink page made of cards use `ui/page_stage` (slots in the cards, `page_kit.tile()`, or `page_kit.card()` with a `model`); `ui/page_model` says what upgrades, goods, buildings, rooms, blueprints, organisations and achievements look like (a new one needs a row); `ui/codex_model` says what each Codex entry looks like. Test group: ui.
 
 ## Testing
 
