@@ -310,7 +310,7 @@ static func generate(site: Dictionary, form: Dictionary, key: String) -> Diction
 	Form()._edge(m, form, G.ins, open, W, rng)
 	m.built = []
 	_skyline(m, G, rng)
-	Form()._housing(m, form, [], G.ins, open, W, rng, 12)
+	Form()._housing(m, form, [], G.ins, open, W, rng, 12, AREAS)
 	_people(m, open, rng)
 	Form()._country(m, form, G.ins, W, rng)
 	m.areas = AREAS.duplicate(true)

@@ -614,7 +614,7 @@ static func _mark(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArr
 
 ## Housing packed over every free tile inside the outline: tall blocks, a
 ## low row wherever a street or a district lies just behind (north of) it.
-static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArray, street: PackedByteArray, W: int, rng: RandomNumberGenerator, from := BOUL.y):
+static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArray, street: PackedByteArray, W: int, rng: RandomNumberGenerator, from := BOUL.y, near: Array = []):
 	var used := PackedByteArray()
 	used.resize(W * H)
 	for r: Rect2i in m.built:
@@ -659,7 +659,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 				x += HOUSE
 				continue
 			if deal != null:
-				plots.append([Vector2(x, y), float(clear), d == 3, _on(street, W, x, y + d, y + d + 1), c])
+				plots.append([Vector2(x, y), float(clear), d == 3, _on(lv, street, W, x, y, y + d, y + d + 1), c])
 			elif d == 4:
 				var k := most - (v / 7) % 3 if most > 1 else (v / 7) % (most + 1)
 				_prop(m, "vx_cb_block_" + look + ("_v%d" % (k + 1) if k > 0 else ""), c, Vector2(118, 92))
@@ -671,7 +671,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 			x += HOUSE
 	if deal == null:
 		return
-	_quarters(m, deal, look, plots)
+	_quarters(m, deal, look, plots, ar if near.is_empty() else near)
 	var plain: Array = Houses.models(look) + Houses.models(look, true)
 	m.shows = {}                         # where feature buildings stand: nothing hangs in front of them
 	for p in plots:
@@ -681,9 +681,9 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 		Gen._prop(m, h[0], p[4], 0.0, 1.0, Vector2(118, 66 if p[2] else 92), h[1])
 	_quarter_lights(m, street, W)
 
-## Where a city's quarters (houses.gd QUARTERS) lie: round the houses with the
-## most others beside them on the same stretch of street, far from each other.
-static func _quarters(m: Dictionary, deal, look: String, plots: Array):
+## Where a city's quarters (houses.gd QUARTERS) lie: one high street for each
+## of its areas, on the stretch near it with the most houses facing the street.
+static func _quarters(m: Dictionary, deal, look: String, plots: Array, areas: Array):
 	var fronts: Array = plots.filter(func(p): return p[3])
 	var spots: Array = []                # [middle, how many fronts it has]
 	for p in fronts:
@@ -693,25 +693,23 @@ static func _quarters(m: Dictionary, deal, look: String, plots: Array):
 				n += 1.0 if q[2] else 1.5        # room for a tall one
 		spots.append([p[0] + Vector2(HOUSE * 0.5, 2.0), n])
 	m.quarters = []
-	for need in [6.0, 4.0]:
-		for q in Houses.quarters(look, int(m.own)).slice(m.quarters.size()):
-			var best: Array = []
-			for s in spots:
-				var d := 90.0
-				for o in deal.parts:
-					d = minf(d, (o[0] as Vector2).distance_to(s[0]))
-				var v: float = d + float(s[1]) * 3.0 + float(hash([m.own, s[0]]) % 20)
-				if s[1] >= need and d > Houses.WIDE.x * 2.0 and (best.is_empty() or v > best[0]):
-					best = [v, s[0]]
-			if best.is_empty():
-				break
-			deal.parts.append([best[1]] + q)
-			m.quarters.append([best[1], q[0]])
+	for q in Houses.quarters(look, int(m.own), areas.size()):
+		var r := Rect2(areas[m.quarters.size()].r)
+		var best: Array = []
+		for s in spots:
+			var far: float = (s[0] as Vector2).distance_to((s[0] as Vector2).clamp(r.position, r.end))
+			var v: float = float(s[1]) * 6.0 - far
+			if (best.is_empty() or v > best[0]) and not deal.parts.any(func(o): return (o[0] as Vector2).distance_to(s[0]) < Houses.WIDE.x * 3.5):
+				best = [v, s[0]]
+		if best.is_empty():
+			break
+		deal.parts.append([best[1]] + q)
+		m.quarters.append([best[1], q[0]])
 
-## Is there street in these rows, along a house that starts at x?
-static func _on(street: PackedByteArray, W: int, x: int, y0: int, y1: int) -> bool:
+## Is there street in rows y0 to y1, on the level of the house at x, y and along it?
+static func _on(lv: PackedByteArray, street: PackedByteArray, W: int, x: int, at: int, y0: int, y1: int) -> bool:
 	for y in range(maxi(y0, 0), mini(y1, H - 1) + 1):
-		if street[y * W + x + 1] == 1 and street[y * W + x + HOUSE - 2] == 1:
+		if street[y * W + x + 1] == 1 and street[y * W + x + HOUSE - 2] == 1 and lv[y * W + x + 2] == lv[at * W + x + 2]:
 			return true
 	return false
 

@@ -45,8 +45,8 @@ const DESIGNS := {
 		"rare": ["geode", "cluster", "organ", "stained", "lens", "brilliant", "blowers", "columns", "spiral", "bottles", "cubes", "nautilus"],
 		"low_rare": ["pyramids", "bells", "mosaic", "cutters", "hexes", "chimes", "aviary", "bottle", "mirrors", "prisms"]},
 }
-## The feature buildings that make a quarter: a few of a kind along one street
-## of a city. look, name -> [tall, low].
+## The feature buildings that make a quarter: the high street of one area of a
+## city, everywhere else is ordinary. look, name -> [tall, low].
 const QUARTERS := {
 	"neon": {
 		"tea houses": [["gate", "bath", "dome"], ["shrine", "terrace", "arcade"]],
@@ -137,9 +137,9 @@ static func deal(look: String, seed_: int) -> Deal:
 	d.low_rare = d.some(models(look, true, true).map(with))
 	return d
 
-## The quarters of a city, [name, tall, low] each: two of its own look, then
-## two that people brought from elsewhere. Three tall kinds and four low ones each.
-static func quarters(look: String, seed_: int) -> Array:
+## The quarters of a city, [name, tall, low] each: its own look's, and every
+## second one brought from elsewhere. Three tall kinds and four low ones each.
+static func quarters(look: String, seed_: int, n := 3) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_ ^ 0x9a47
 	var own: Array = QUARTERS[look].keys().map(func(n): return [look, n])
@@ -148,7 +148,7 @@ static func quarters(look: String, seed_: int) -> Array:
 		if l != look and l != "hive":
 			far.append_array(QUARTERS[l].keys().map(func(n): return [l, n]))
 	var out: Array = []
-	for i in range(4):
+	for i in range(n):
 		var from: Array = own if i % 2 == 0 and not own.is_empty() else far
 		var q: Array = from.pop_at(rng.randi() % from.size())
 		if from == far:                  # not two from the same place
