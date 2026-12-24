@@ -260,6 +260,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - far_rocks
 - odd_rocks → `odd` (big rocks with a danger or a find in them: `KINDS`, what drops, putting finds on show)
 - discoveries
+- travel_planets (the real planets you pass in the lightspeed tunnel)
 - planet_view + planet_hd + planet_palettes (auroras over the poles too)
 - space_sprites
 - background → `bg` (the sky) + skies (a row per system: what its sky is like) + space_weather → `bg.weather` (eclipses, flares, lightning) + far_life → `bg.life` (far ships, battles, comets)

@@ -25,10 +25,10 @@ extends RefCounted
 ## ones past its edge.
 ##
 ## Look (draw_voxel, called by art/voxel_world.gd): while the drive spools,
-## plasma closes in on the hull and lightning crawls over it; it leaves in a
-## burst with its own ghosts strung out behind; in the jump a bow wave of
-## plasma rides ahead of the ship and comets stream past; it comes out in
-## another burst (red if it was interdicted). Models: art/energy.gd.
+## plasma closes in on the hull; it leaves in a soft burst; in the jump a bow
+## wave of plasma rides ahead of the ship and a few comets drift past; it
+## comes out in another burst (red if it was interdicted). Models:
+## art/energy.gd. Keep it calm: no flashes, lightning or flicker.
 ##
 ## State is runtime only: a save made mid-hop loads with the ship where the
 ## hop had got to.
@@ -417,9 +417,8 @@ func _km(d: float) -> String:
 func _mark(p: Vector2, a: float, col: Color, k: float):
 	if g.smoke:
 		return
-	marks.append({"p": p, "a": a, "t0": float(g.time), "dur": 0.9 * k, "col": col, "r": 190.0 * k})
-	g.shake(7.0 * k)
-	g.flash(col.lightened(0.5), 0.3)
+	marks.append({"p": p, "a": a, "t0": float(g.time), "dur": 1.3 * k, "col": col, "r": 190.0 * k})
+	g.shake(2.0 * k)
 
 func draw_voxel(v):
 	var now := float(g.time)
@@ -434,9 +433,8 @@ func draw_voxel(v):
 		if not g.drawer.visible(p, r * 1.6):
 			continue
 		Blasts.burn(v, "crown", p, u, r, m.a, 0.0, p.y - r * 0.4, v.energy(m.col))
-		Blasts.burn(v, "nova", p, minf(1.0, u * 1.4), r * 0.45, m.a, 0.0, p.y - 3.0, v.energy(m.col, 0.1))
 		g.blasts.wave(p, r * 1.7, u, m.col, float(m.t0))
-		v.add_light(p, 30.0, r * 3.0, m.col, 2.4 * (1.0 - u))
+		v.add_light(p, 30.0, r * 3.0, m.col, 1.0 * (1.0 - u))
 	if phase == "" or not g.vworld.ship_shown():
 		return
 	var me: Vector2 = g.S.player
@@ -455,23 +453,19 @@ func draw_voxel(v):
 func _draw_spool(v, me: Vector2, nose: Vector2, half: float, ports: Array, now: float):
 	var f := spool_frac()
 	var a := nose.angle()
-	Energy.loop(v, "halo", me, 6.0, now * (0.8 + 4.0 * f), half * (3.4 - 2.0 * f) / Energy.HALO_R, now, v.energy(COL2, 0.0, 0.8 - 0.7 * f), me.y - half)
-	Energy.shell(v, me, half * (1.75 - 0.6 * f), v.energy(COL, 0.0, 0.85 - 0.6 * f), now * (1.0 + 2.0 * f), 6.0, me.y + 2.0)
+	Energy.loop(v, "halo", me, 6.0, now * 0.8, half * (3.4 - 2.0 * f) / Energy.HALO_R, now * 0.4, v.energy(COL2, 0.0, 0.8 - 0.7 * f), me.y - half)
+	Energy.shell(v, me, half * (1.75 - 0.6 * f), v.energy(COL, 0.0, 0.85 - 0.6 * f), now * 0.6, 6.0, me.y + 2.0)
 	# the light it is folding: it falls in from ahead
 	var tip := me + nose * half * 1.05
-	for i in range(12):
-		var k := fposmod(now * (0.6 + 1.2 * f) + i / 12.0, 1.0)
+	for i in range(6):
+		var k := fposmod(now * 0.5 + i / 6.0, 1.0)
 		var b := a + (float(i % 6) - 2.5) * 0.42 * (1.0 - 0.6 * k)
 		var q := tip + Vector2.from_angle(b) * lerpf(half * 4.5, 0.0, k)
 		Energy.loop(v, "comet", q, 9.0, b + PI, 1.2 - 0.6 * k, now + i, v.energy(COL if i % 2 else COL2, 0.0, clampf(1.0 - f * 1.4 - k * 0.3, 0.0, 0.9)), q.y - 2.0)
 	Energy.orb(v, tip, 4.0 + half * 0.3 * f, v.energy(COL, 0.2 * f), now, 9.0, tip.y + 4.0)
-	var sd := int(now * 16.0)
-	for i in range(int(f * 5.0)):
-		var o := Vector2.from_angle(float(hash(sd * 7 + i) % 628) * 0.01) * half * 1.25
-		Energy.bolt(v, me + o, me + o.rotated(1.1) * 0.8, v.energy(COL2, 0.15), sd + i, 0.5 + 0.4 * f, 8.0, 18.0, me.y + 4.0)
 	for i in range(mini(4, ports.size())):
-		Energy.exhaust(v, ports[i], a, 0.9 + 1.6 * f + 0.15 * sin(now * 40.0 + i), now + i * 0.1, v.energy(COL, 0.1), 8.0, me.y - 1.0)
-	v.add_light(tip, 16.0, half * (2.0 + 4.0 * f), COL, 0.6 + 1.8 * f)
+		Energy.exhaust(v, ports[i], a, 0.9 + 1.6 * f, now * 0.4 + i * 0.1, v.energy(COL, 0.1), 8.0, me.y - 1.0)
+	v.add_light(tip, 16.0, half * (2.0 + 2.0 * f), COL, 0.5 + 0.6 * f)
 
 ## At lightspeed: the ship behind its bow wave.
 func _draw_jump(v, me: Vector2, nose: Vector2, half: float, ports: Array, hull: String, hsc: float, now: float):
@@ -479,25 +473,21 @@ func _draw_jump(v, me: Vector2, nose: Vector2, half: float, ports: Array, hull: 
 	var side := nose.orthogonal()
 	var k := clampf(t / maxf(0.01, dur), 0.0, 1.0)
 	var full := clampf(minf(t, dur - t) / 0.5, 0.0, 1.0)         # in and out of speed
-	Energy.loop(v, "spear", me + nose * half * 0.5, 8.0, a, half / 21.0, now, v.energy(COL, 0.05, 0.95 - 0.8 * full), me.y + 3.0)
+	Energy.loop(v, "spear", me + nose * half * 0.5, 8.0, a, half / 21.0, now * 0.4, v.energy(COL, 0.05, 0.95 - 0.8 * full), me.y + 3.0)
 	# its own image, strung out behind
-	for i in range(1, 5):
+	for i in range(1, 3):
 		v.put(hull, me - nose * half * 0.9 * i * full, a, hsc, v.energy(COL if i % 2 else COL2, -0.1, 0.4 + 0.13 * i), 0.0, me.y - 3.0 - i)
 	for i in range(mini(4, ports.size())):
 		var p: Vector2 = ports[i]
-		Energy.exhaust(v, p, a, 2.4 + 0.3 * sin(now * 40.0 + i), now + i * 0.1, v.energy(COL, 0.15), 8.0, me.y - 1.0)
-		Energy.beam(v, p - nose * 24.0, p - nose * (60.0 + 520.0 * full), v.energy(COL2, -0.05, 0.25), now + i, 7.0, 8.0, "jet", me.y - 9.0)
+		Energy.exhaust(v, p, a, 2.4, now * 0.4 + i * 0.1, v.energy(COL, 0.15), 8.0, me.y - 1.0)
+		Energy.beam(v, p - nose * 24.0, p - nose * (60.0 + 520.0 * full), v.energy(COL2, -0.05, 0.25), now * 0.4 + i, 7.0, 8.0, "jet", me.y - 9.0)
 	# what it flies past
-	for i in range(34):
-		var lane := (float((i * 53) % 34) / 33.0 - 0.5) * 2.0
+	for i in range(14):
+		var lane := (float((i * 5) % 14) / 13.0 - 0.5) * 2.0
 		var away := absf(lane)
-		var x := lerpf(1100.0, -1100.0, fposmod(now * (1.5 + 0.8 * float(i % 5) / 4.0) + i * 0.618, 1.0))
-		var q := me + nose * x + side * (lane * 620.0 + signf(lane) * half * 1.6)
+		var x := lerpf(1100.0, -1100.0, fposmod(now * (0.6 + 0.3 * float(i % 5) / 4.0) + i * 0.618, 1.0))
+		var q := me + nose * x + side * (lane * 620.0 + signf(lane) * half * 2.6)
 		if g.drawer.visible(q, 90.0):
-			Energy.loop(v, "comet", q, float((i * 37) % 80) - 30.0, a, 1.6 + 1.8 * away, now + i, v.energy(COL if i % 3 else COL2, -0.05, 0.95 - 0.9 * full), q.y - 300.0)
-	var sd := int(now * 16.0)
-	for i in range(2):
-		var s := 1.0 if i else -1.0
-		Energy.bolt(v, me + nose * half * 1.3, me - nose * half * (1.0 + float(hash(sd + i) % 100) * 0.01) + side * s * half * 1.1, v.energy(COL2, 0.15), sd + i, 0.6, 9.0, 12.0, me.y + 4.0)
-	v.add_light(me + nose * half, 20.0, half * 6.0, COL, 1.6 * full)
-	v.add_light(me - nose * half, 20.0, half * 5.0, COL2, 1.2 * full * (1.0 - 0.3 * k))
+			Energy.loop(v, "comet", q, float((i * 37) % 80) - 30.0, a, 1.6 + 1.8 * away, now * 0.4 + i, v.energy(COL if i % 3 else COL2, -0.05, 0.95 - 0.9 * full), q.y - 300.0)
+	v.add_light(me + nose * half, 20.0, half * 5.0, COL, 0.8 * full)
+	v.add_light(me - nose * half, 20.0, half * 5.0, COL2, 0.6 * full * (1.0 - 0.3 * k))
