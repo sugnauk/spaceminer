@@ -470,30 +470,6 @@ def head(broken=False, shut=False):
     return m
 
 
-def jaw(cut=False):
-    """The left one of its two fangs: one smooth hook, out from beside the
-    mouth, then down and in, its end worn as pale as the points of its legs.
-    Hinge at the left end."""
-    m = Fine(80, 56, 76, 0.66)
-    o = np.array((-28.0, -10.0, 56.0))
-    pts = [o, o + (15, 10, 2), o + (31, 13, -8), o + (39, 7, -28), o + (34, -7, -47)]
-    if cut:
-        tube(m, pts[:3], [8.5, 9.2, 7.6], [BARK2, BARK, BARK], n=24)
-        e = np.array(pts[2])
-        for i in range(4):
-            m.bar(e + (0, i * 3 - 5, 0), e + (5 + i % 2 * 3, i * 3 - 5, -7 - 3 * (i % 3)), 2.6, WOOD if i % 2 else WOOD2, r2=0.5)
-        m.bar(e, e + (3, 0, -4), 4.0, GLOW2)
-        return m
-    tube(m, pts, [7.0, 7.8, 7.0, 5.0, 0.9], [BARK2, BARK, BARK], n=64)
-    Z = m._grid()[2]
-    edge = 34 + 5 * (noise3(m.g.shape, 9, 399) - 0.5)
-    on = (m.g > 0) & (Z < edge)
-    m.fill(on, BONE2)
-    m.fill(on & (noise3(m.g.shape, 5, 398) > 0.6), BONE)
-    m.fill(on & (Z > edge - 4), BONE3)
-    return m
-
-
 # ------------------------------------------------------------- leaves, vines
 
 
@@ -807,24 +783,26 @@ def fly(k):
     return m
 
 
-def fang():
-    """The hook off one of its jaws, on a stand of its own bark."""
+def point():
+    """The point of one of its front legs, on a stand of its own bark."""
     m = V.Model(40, 26, 50)
-    tube(m, [(-9, 0, 5), (-6, 0, 18), (0, 0, 31), (10, 0, 40), (17, 0, 41)], [6.6, 6.0, 4.8, 2.6, 0.7], [BARK2, BARK, BARK3, RIDGE], n=34)
+    tube(m, [(-6, 0, 5), (-5, 0, 17), (-1, 0, 30), (6, 0, 43)], [6.6, 6.2, 4.4, 0.7], [BARK2, BARK, BARK3, RIDGE], n=34)
     X, Y, Z = m._grid()
     n = noise3(m.g.shape, 7, 251)
     a = np.arctan2(Y, X + 6)
-    base = np.broadcast_to((np.hypot((X + 7) / 11.5, Y / 11.0) < 1 + 0.06 * np.cos(7 * a)) & (Z < 7 + 3 * np.sin(a * 2 + 1)), m.g.shape)
+    tip = (m.g > 0) & (Z > 21 + 4 * n)
+    m.fill(tip, BONE2)
+    m.fill(tip & (n > 0.55), BONE)
+    base = np.broadcast_to((np.hypot((X + 6) / 11.5, Y / 11.0) < 1 + 0.06 * np.cos(7 * a)) & (Z < 7 + 3 * np.sin(a * 2 + 1)), m.g.shape)
     m.fill(base, BARK)
     m.fill(base & (np.cos(7 * a + 2 * n) > 0.5), BARK3)
     m.fill(base & (Z > 4.5) & (n > 0.55), MOSS)
-    m.fill((m.g > 0) & (Z > 10) & (Z < 13) & (np.abs(n - 0.5) < 0.05), GLOW2)
     return m
 
 
 PARTS = {"knot": knot, "knot_x": lambda: knot(True), "knot_s": shut_knot, "toes": toes, "toes_f": lambda: toes(True), "stump": stump,
          "waist": waist, "neck": neck, "head": head, "head_x": lambda: head(True), "head_s": lambda: head(False, True), "head_xs": lambda: head(True, True),
-         "jaw": jaw, "jaw_x": lambda: jaw(True), "log": log, "knock": knock, "knock_x": lambda: knock(1), "hole": hole, "wreck": wreck, "rub": rub, "fang": fang}
+         "log": log, "knock": knock, "knock_x": lambda: knock(1), "hole": hole, "wreck": wreck, "rub": rub, "point": point}
 for _n, _make, _many in (("thigh", thigh, 3), ("shank", shank, 3), ("cap", cap, 2), ("seg", seg, 3), ("bough", bough, 3), ("leaf", leaf, 4)):
     PARTS.update({"%s_%d" % (_n, k): (lambda k=k, f=_make: f(k)) for k in range(_many)})
 PARTS.update({"foot_%d" % k: (lambda k=k: foot(False, k)) for k in range(2)})
@@ -835,7 +813,7 @@ for _k in range(2):
         PARTS["tree_%d%s" % (_k, _n)] = lambda k=_k, s=_s: tree(k, s)
 PARTS.update({"chip_%d" % k: (lambda k=k: chip(k)) for k in range(4)})
 PARTS.update({"fly_%d" % k: (lambda k=k: fly(k)) for k in range(3)})
-STANDS = ("tree", "knock", "hole", "wreck", "rub", "fang", "chip", "fly", "log")      # not turned live
+STANDS = ("tree", "knock", "hole", "wreck", "rub", "point", "chip", "fly", "log")      # not turned live
 
 
 def main():

@@ -2,7 +2,7 @@ extends RefCounted
 ## The Stiltwalker's body: an old trunk that walks like a spider. It hangs from
 ## eight legs of wound roots, no two the same length; behind, it turns up and
 ## is a tree, whose boughs carry loose sprays of leaves over it; in front are
-## two eyes and two fangs. Boughs grow on its knees as well, so that the crown
+## two eyes. Boughs grow on its knees as well, so that the crown
 ## runs on over its legs, and closes again when it stands as a tree. Every part is turned live (art/limbs.gd).
 ## giants/stiltwalker.gd says where its feet stand and what its head does; this
 ## only puts the parts there. Models: art/voxel/pipeline/giant_stilt.py.
@@ -45,7 +45,6 @@ const TWIGS := [[[116, 0, 4, 1.15, 0.3], [92, 34, 12, 0.95, 1.9], [70, -31, 17, 
 	[[114, -2, 6, 1.2, 4.4], [84, 28, 24, 0.85, 2.7], [88, -36, 5, 0.95, 1.2], [44, -26, 15, 0.72, 0.2]]]
 const NECK := Vector3(38, 0, 1)
 const HEAD_X := 18.0              # from the joint of the head to its middle
-const JAW := Vector3(37, 15, -17)   # the hinge of its right fang, from the head's joint
 
 ## The body's axes: yaw in the ground, nose up by pitch, over to its right by roll.
 static func axes(yaw: float, pitch := 0.0, roll := 0.0) -> Basis:
@@ -173,22 +172,18 @@ static func head_way(o: Dictionary) -> Basis:
 static func head_at(o: Dictionary, q: Vector3) -> Vector3:
 	return (o.head as Vector3) + head_way(o) * q * VOX
 
-## Where the points of its fangs meet.
-static func bite_at(o: Dictionary) -> Vector3:
-	return head_at(o, Vector3(72, 0, -50))
-
 ## Draws it. o:
 ##   at       Vector3: the middle of its waist; way: axes()
 ##   feet     [Vector3 x 8]: the point of each leg; lean [Vector3 x 8]: see bones()
 ##   turn     [float x 8]: how its toes lie; toes [bool x 8]: spread on the ground
 ##   sunk     [float x 8]: how deep each point is in it, voxels
-##   head     Vector3: the skull's joint; look, roll; open: the jaws 0..1; shut: eyes shut
+##   head     Vector3: the skull's joint; look, roll; shut: eyes shut
 ##   back_up, back_curl, back_side, breath: its back
 ##   tuck     0..1: a tree: legs drawn together and wound into its trunk, thighs
 ##            straight up, the joints shut; trunk: axes its boughs keep to
 ##   bare     0..1 of its leaves gone; swing: how its boughs lag, dip: up or down
 ##   hang     [Vector2]: how what hangs off its legs swings
-##   lost     {"l0".."l7", "jaws", "face": true}
+##   lost     {"l0".."l7", "face": true}
 ##   flash, heat {"l0": 0..1}: joints that flash alone; ground (Callable)
 ##   order    where the body sorts among what stands on the ground
 static func draw(v, o: Dictionary):
@@ -301,27 +296,18 @@ static func _front(put: Callable, v, o: Dictionary, eye: Vector3, mid: float):
 	for k in range(n):
 		var at := a.lerp(hd, (k + 0.35) / n)
 		put.call("neck", at, Limbs.aim((d if d.length() > 6.0 else w.x) + w.x * 12.0, Vector3(0, 0, 1)), Vector3(0, 0, 21), ord - 0.3 + k * 0.02, 1.0 - 0.04 * k)
-	head(func(what, p, b, pivot, z, s): put.call(what, p, b, pivot, ord + z, s), hd, w, o, eye)
+	head(func(what, p, b, pivot, z, s): put.call(what, p, b, pivot, ord + z, s), hd, w, o)
 	var gl := head_at(o, Vector3(52, 0, 6))
 	if not bool(o.get("shut", false)):
 		v.add_light(Vector2(gl.x, gl.y - gl.z * v.view_tan), 14.0, 95.0, Color(1.0, 0.72, 0.25), 0.55)
 
 ## The head by itself, for the body and for a wall. put: (model, place, axes,
-## pivot, order, size). q: open, shut, lost, gape [right, left] for jaws that
-## do not match.
-static func head(put: Callable, hd: Vector3, w: Basis, q: Dictionary, eye: Vector3, k := 1.0):
+## pivot, order, size). q: shut, lost.
+static func head(put: Callable, hd: Vector3, w: Basis, q: Dictionary, k := 1.0):
 	var lost: Dictionary = q.get("lost", {})
-	var u := VOX * k
-	var open: float = q.get("open", 0.0)
-	var gape: Array = q.get("gape", [0.0, 0.0])
-	var under: bool = w.z.dot(eye) < 0.0
 	var hurt: bool = lost.has("face")
 	var shut: bool = q.get("shut", false)
 	put.call("head" + ("_" if hurt or shut else "") + ("x" if hurt else "") + ("s" if shut else ""), hd, w, Vector3(-HEAD_X, 0, 24), 0.2, k)
-	for s: float in [1.0, -1.0]:
-		var i := 0 if s > 0.0 else 1
-		var j := w * Basis(Vector3(0, 0, 1), s * (0.40 * open + 0.40 * float(gape[i]) - 0.06)) * Basis(Vector3(0, 1, 0), -0.10 - 0.42 * open - 0.05 * i)
-		put.call("jaw_x" if lost.has("jaws") else "jaw", hd + w * Vector3(JAW.x, JAW.y * s, JAW.z) * u, Basis(j.x, j.y * -s, j.z), Vector3(-28, 10, 56), 0.3 if not under else 0.12, k * (1.0 if i == 0 else 0.94))
 
 ## Where a foot belongs under a body at p that faces yaw.
 static func home(p: Vector2, yaw: float, i: int, wide := 1.0) -> Vector2:

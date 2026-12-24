@@ -86,7 +86,7 @@ const LOOT := {
 	"sr_sting": {"name": "Storm ray sting", "size": 2, "stack": 2, "value": 3200.0, "col": "#8aa6e6", "icon": "horn"},
 	"sr_scoop": {"name": "Storm ray scoop", "size": 2, "stack": 2, "value": 2600.0, "col": "#2b3f68", "icon": "horn"},
 	"sw_shank": {"name": "Stiltwalker joint", "size": 2, "stack": 2, "value": 2700.0, "col": "#8a6240", "icon": "horn"},
-	"sw_fang": {"name": "Stiltwalker fang", "size": 2, "stack": 2, "value": 2600.0, "col": "#5e4732", "icon": "horn"},
+	"sw_point": {"name": "Stiltwalker leg point", "size": 2, "stack": 2, "value": 2600.0, "col": "#5e4732", "icon": "horn"},
 	"sw_burl": {"name": "Stiltwalker eye burl", "size": 2, "stack": 2, "value": 2900.0, "col": "#7b5a3c", "icon": "gem"},
 	"sw_amber": {"name": "Living amber", "size": 1, "stack": 2, "value": 1700.0, "col": "#f0a21e", "icon": "drop"},
 	"sr_spark": {"name": "Storm gland", "size": 1, "stack": 2, "value": 1900.0, "col": "#36bdea", "icon": "drop"},

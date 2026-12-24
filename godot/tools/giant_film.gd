@@ -85,7 +85,7 @@ func board():
 	m.seed = 7
 	if what in ["dead"]:
 		m.hunt.done = true
-		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"], "stilt": ["feelers", "l1", "l4", "l2"]}[kind]
+		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"], "stilt": ["face", "l1", "l4", "l2"]}[kind]
 	g.ground.st().active = m
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})

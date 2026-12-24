@@ -321,8 +321,8 @@ func _sheet(v):
 
 func _stilt(v, o: Vector2, pose: String, yaw: float):
 	if pose in ["parts", "props"]:
-		var list := ["waist", "seg_0", "seg_1", "seg_2", "bough_0", "bough_1", "bough_2", "leaf_0", "leaf_1", "leaf_2", "leaf_3", "neck", "head", "head_x", "head_s", "jaw", "jaw_x", "thigh_0", "thigh_1", "shank_0", "shank_1", "shank_2", "foot_0", "spear_0", "stump", "cap_0", "cap_1", "knot", "knot_x", "toes", "toes_f"] if pose == "parts" \
-			else ["tree_0", "tree_0_c", "tree_0_r", "tree_1", "tree_1_c", "log", "knock", "knock_x", "hole", "wreck", "rub", "fang", "chip_0", "chip_1", "chip_2", "chip_3", "fly_0", "fly_1", "fly_2"]
+		var list := ["waist", "seg_0", "seg_1", "seg_2", "bough_0", "bough_1", "bough_2", "leaf_0", "leaf_1", "leaf_2", "leaf_3", "neck", "head", "head_x", "head_s", "thigh_0", "thigh_1", "shank_0", "shank_1", "shank_2", "foot_0", "spear_0", "stump", "cap_0", "cap_1", "knot", "knot_x", "toes", "toes_f"] if pose == "parts" \
+			else ["tree_0", "tree_0_c", "tree_0_r", "tree_1", "tree_1_c", "log", "knock", "knock_x", "hole", "wreck", "rub", "point", "chip_0", "chip_1", "chip_2", "chip_3", "fly_0", "fly_1", "fly_2"]
 		for i in range(list.size()):
 			var p := o + Vector2((i % 6 - 2.5) * 175.0, (i / 6 - 1.8) * 210.0)
 			v.put("vx_gb_stilt_" + list[i], p, yaw, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
@@ -386,7 +386,7 @@ func _stilt(v, o: Vector2, pose: String, yaw: float):
 			for i in range(8):
 				b.feet[i] = Vector3(o.x, o.y, 0) + (b.feet[i] - Vector3(o.x, o.y, 0)) * 1.3
 		"broken":
-			b.lost = {"l1": true, "l2": true, "jaws": true, "face": true}
+			b.lost = {"l1": true, "l2": true, "face": true}
 			b.bare = 0.5
 	Stilt.draw(v, b)
 

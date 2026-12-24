@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://tda6cxjv54yr"
-path="res://.godot/imported/vx_gb_stilt_jaw.png-7a6b226a204899830d2d54de4e09a334.ctex"
+uid="uid://cmdjjk71xuwcm"
+path="res://.godot/imported/vx_gb_stilt_point.png-09cc8d7af6f3598b24150eb22b440b50.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_gb_stilt_jaw.png"
-dest_files=["res://.godot/imported/vx_gb_stilt_jaw.png-7a6b226a204899830d2d54de4e09a334.ctex"]
+source_file="res://assets/voxel/vx_gb_stilt_point.png"
+dest_files=["res://.godot/imported/vx_gb_stilt_point.png-09cc8d7af6f3598b24150eb22b440b50.ctex"]
 
 [params]
 

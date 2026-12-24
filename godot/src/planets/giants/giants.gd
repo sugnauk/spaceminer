@@ -90,13 +90,13 @@ const KINDS := {
 		"signs": [
 			{"key": "holes", "label": "Look at the holes in the ground", "at": [0.235, 0.52], "model": "holes", "say": "Two rows of holes, straight down, each as deep as you are tall. You know what to watch for now: more warning before a leg comes down"},
 			{"key": "wreck", "label": "Look at the logging crawler", "at": [0.79, 0.58], "model": "vx_gb_stilt_wreck", "k": 1.0, "a": 0.35, "say": "Run through from above, three times. But there is bark in its saw: one front leg is half cut through already"},
-			{"key": "rub", "label": "Look at the scarred tree", "at": [0.17, 0.20], "model": "vx_gb_stilt_rub", "k": 1.0, "a": 0.0, "say": "It bit into this tree and left the point of a fang behind. The other one is cracked already, and an old tree will hold it for longer than you'd think"}],
+			{"key": "rub", "label": "Look at the scarred tree", "at": [0.17, 0.20], "model": "vx_gb_stilt_rub", "k": 1.0, "a": 0.0, "say": "It drove its front legs into this tree and tore one out again half broken. That joint won't take much more, and an old tree will hold them for longer than you'd think"}],
 		"baits": [
 			{"key": "trees", "label": "Between the great trees: something to put in its way", "at": [0.50, 0.60], "say": ""},
 			{"key": "open", "label": "Out in the open: room to run", "at": [0.36, 0.48], "say": ""},
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
 		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
-		"parts": {"legs": "sw_shank", "jaws": "sw_fang", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_fang"},
+		"parts": {"legs": "sw_shank", "points": "sw_point", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_point"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -269,5 +269,5 @@ func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := fa
 			var put := func(what: String, q: Vector3, b: Basis, pivot: Vector3, z: float, s := 1.0):
 				v.put_limb("vx_gb_stilt_" + what, q, b, pivot, s * Stilt.BIG, 0.08 if lit else 0.0, order + 0.02 + z * 0.05)
 			var w: Basis = Stilt.Limbs.aim(Vector3(0.16, 0.9, -0.16).normalized(), Vector3(0, 0, 1))
-			Stilt.head(put, Vector3(p.x - 2.0, p.y - 3.0, lift + 48.0), w, {"open": 0.45}, Vector3(0, v.view_tan, 1).normalized(), 0.38)
+			Stilt.head(put, Vector3(p.x - 2.0, p.y - 3.0, lift + 48.0), w, {}, 0.5)
 	v.add_light(p + Vector2(0, 40), lift + 60.0, 112.0 if elite else 92.0, Color(1.0, 0.72, 0.34) if elite else Color(1.0, 0.82, 0.6), (1.5 if lit else 1.0) + (0.4 if elite else 0.0))

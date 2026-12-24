@@ -24,7 +24,7 @@ extends RefCounted
 ## walk through and that a charge breaks; "ice": a frozen lake (ice_lake.gd)
 ## with old thick floes in it, whose holes never close; "rock": bare iron rock
 ## under a thunderstorm, with storm spires that lightning charges; "wood": a
-## clearing among great dead trees, which stop its jaws, and which it fells.
+## clearing among great dead trees, which catch its legs, and which it fells.
 
 const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd"),
 	"kraken": preload("res://src/planets/giants/kraken.gd"), "ray": preload("res://src/planets/giants/storm_ray.gd"),

@@ -67,7 +67,7 @@ func test_giant_table():
 		if not _model("vx_gb_krak_" + m):
 			bad.append(m)
 	for m in ["thigh_0", "thigh_2", "cap_1", "shank_0", "shank_2", "knot", "knot_x", "foot_1", "spear_0", "toes", "toes_f", "stump", "waist", "seg_0", "seg_2", "neck", "head", "head_x", "head_s", "head_xs",
-			"jaw", "jaw_x", "bough_0", "bough_2", "leaf_0", "leaf_3", "vine_1", "tree_0", "tree_1_c", "tree_1_r", "log", "knock", "knock_x", "hole", "wreck", "rub", "chip_3", "fly_2", "fang"]:
+			"bough_0", "bough_2", "leaf_0", "leaf_3", "vine_1", "tree_0", "tree_1_c", "tree_1_r", "log", "knock", "knock_x", "hole", "wreck", "rub", "chip_3", "fly_2", "point"]:
 		if not _model("vx_gb_stilt_" + m):
 			bad.append("stilt_" + m)
 	for n in ["creak", "step", "raise", "tell", "spear", "sweep", "drop", "click", "grab", "roar", "wake", "hurt", "tired", "crack", "fell", "roots", "snap", "crash"]:
@@ -1445,7 +1445,7 @@ func test_stilt_dodges():
 	_run(q, 12.0, func():
 		q[0].player.roll = 0.2
 		return w.st in w.OPENS)
-	ok(w.brain.dodges > 0 and not w.holds(), "grab: roll and its jaws shut on nothing")
+	ok(w.brain.dodges > 0 and not w.holds(), "grab: roll and its legs shut on nothing")
 	_leave()
 
 ## What each can be answered with besides.
@@ -1477,7 +1477,7 @@ func test_stilt_answers():
 	q[0].player.p = (s.p as Vector2) + Vector2(4, 30)
 	w.p = (s.p as Vector2) + Vector2(120, -170)
 	_run(q, 9.0, func(): return w.st == "caught")
-	ok(w.st == "caught" and int(s.state) == 1 and w.soft("face") > 1.0, "grab: with a great tree in the way it bites that, and is caught")
+	ok(w.st == "caught" and int(s.state) == 1 and w.soft("face") > 1.0, "grab: with a great tree in the way its legs go into that, and are caught")
 	q = _stilt("lunge")
 	w = q[2]
 	s = q[1].slabs[1]
@@ -1606,7 +1606,7 @@ func test_stilt_grab():
 	_run(q, 9.0, func(): return w.holds())
 	ok(w.holds() and q[1].hold(), "stand still for it and it has you")
 	_run(q, 1.0)
-	ok(w.carry(q[0].player.p) > 40.0, "you hang from its jaws, %d up" % int(w.carry(q[0].player.p)))
+	ok(w.carry(q[0].player.p) > 40.0, "you hang between its legs, %d up" % int(w.carry(q[0].player.p)))
 	var life := _life()
 	var guard := 0
 	while w.holds() and guard < 60:
@@ -1620,12 +1620,13 @@ func test_stilt_grab():
 	_run(q, 9.0, func(): return w.holds())
 	life = _life()
 	_run(q, 6.0, func(): return not w.holds())
-	ok(_life() < life and not q[0].dead, "don't, and it bites")
+	ok(_life() < life and not q[0].dead, "don't, and it throws you down")
 	q = _stilt("grab")
 	w = q[2]
-	w.part.jaws = 0.0
-	_run(q, 9.0, func(): return w.holds() or w.st in w.OPENS)
-	ok(not w.holds(), "with its jaws broken it can't hold you")
+	w.legs[0] = 0.0
+	w.legs[1] = 0.0
+	_run(q, 9.0, func(): return w.holds())
+	ok(w.holds() and w.claws == [2, 3] and w.broken("points") and not w.broken("legs"), "without its first two legs it takes you with the next: %s" % [w.claws])
 	_leave()
 
 func test_stilt_tries():
@@ -1657,7 +1658,7 @@ func test_stilt_end():
 	var parts: Array = h.beast.loot()
 	ok(parts.size() >= 3 and str(parts[0].k) == "sw_amber", "parts for what you broke (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
-	ok(hd.size() == 1 and str(hd[0].kind) == "stilt" and str(g.home.trophies()[0].model) == "vx_gb_stilt_fang", "its head is yours: " + g.giants.about(hd[0]))
+	ok(hd.size() == 1 and str(hd[0].kind) == "stilt" and str(g.home.trophies()[0].model) == "vx_gb_stilt_point", "its head is yours: " + g.giants.about(hd[0]))
 	g.scenes.exit({})
 	g.sites.enter(str(m.site_key), 0, {})
 	var b = g.sites.scene().giant.beast
