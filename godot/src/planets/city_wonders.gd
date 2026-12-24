@@ -11,9 +11,12 @@ const T := 24.0
 ## the free paving nearest to that; one in the river stands just there.
 const OF_CITY := {
 	"city_gibbet": [["moon", "market", Vector2(94, 106.6)], ["boats", "market", Vector2(2, 104), Vector2(52, 104)]],
-	"city_boreal": [["snowbots", "show", Vector2(50, 40)]],
+	"city_boreal": [["rink", "show", Vector2(64, 34)], ["snowbots", "show", Vector2(50, 40)]],
+	"city_sovereign": [["wheel", "market", Vector2(26, 106.4)]],
+	"city_steadfast": [["canary", "market", Vector2(40, 60)]],
+	"city_forgeheart": [["mouse_forge", "show", Vector2(78, 30)]],
 }
-const WET := ["moon", "boats"]
+const WET := ["moon", "boats", "wheel"]
 
 static func city(m: Dictionary, ar: Array, W: int, site: Dictionary):
 	m.wonders = []

@@ -13,10 +13,12 @@ SOUTH (-y) faces. A model may be no wider than 16384 texels (width x height).
 |---|---|
 | vx_wo_moon_base, _tree, _statue, _petal, _moth, _moth_f1 | Lowtown: the last tree of the moon in blossom on an island, and its gardener in stone |
 | vx_wo_orrery_base, _column, _sun, _arm_0.._3, _p0.._p3, _moon | Concord Prime: a clockwork model of the home system |
-| vx_wo_spring_back, _pool, _front, _tip, _tip_f1, _soaker, _soaker_v2, _soaker_f1 | Hearthmoor: a hot spring let into the plaza, with its regulars |
+| vx_wo_rink_floor, _stag, _lights, _bench, vx_wo_skater, _v2, _v3, _v4 | Hearthmoor: an ice rink in the show floor round a beast carved out of ice |
 | vx_wo_boat, _v2, _v3 | paper boats with candles in them |
 | vx_wo_chess, _chess_v2, _chess_v3, _bot_a, _bot_b | two old robots over a board; the game goes on between your visits |
 | vx_wo_snowbot, _snowbot_s | robots somebody built out of snow |
+| vx_wo_wheel_garden, _stand, _f0 to _f3, _foam, vx_wo_lotus, _v2 | Bankside: a lantern wheel that lifts the river into a garden of basins |
+| vx_wo_canary, _mouse_forge | small finds of Shaftside and Anvilgate |
 """
 import math
 import os
@@ -372,201 +374,189 @@ def orrery_moon():
     return _world(3.0, ("ad_silver", "ad_grey", "ad_silver", "ad_white"), 2)
 
 
-# ---------------------------------------------------------- the hot spring
+# ---------------------------------------------------------- the ice rink
 
 
-def _rock(m, c, r, seed, snow=True, mats=("rock3", "rock2", "rock1")):
-    """A boulder with flat faces, snow lying on it."""
-    X, Y, Z = m._grid()
-    rnd = random.Random(seed)
-    d = np.zeros(np.broadcast(X, Y, Z).shape)
-    for _ in range(13):
-        a, e = rnd.uniform(0, TAU), rnd.uniform(-0.4, 1.4)
-        v = (math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))
-        k = rnd.uniform(0.78, 1.0)
-        d = np.maximum(d, ((X - c[0]) / r[0] * v[0] + (Y - c[1]) / r[1] * v[1] + (Z - c[2]) / r[2] * v[2]) / k)
-    on = d < 1
-    n = F.noise3(on.shape, 4, seed)
-    m.fill(on, mats[0])
-    m.fill(on & (n > 0.5), mats[1])
-    m.fill(on & (n > 0.66), mats[2])
-    if snow:                                                   # it lies where the stone is nearly level
-        h = np.where(on.any(2), on.shape[2] - np.argmax(on[:, :, ::-1], 2), 0)
-        flat = np.ones(h.shape, bool)
-        for dx, dy in ((4, 0), (-4, 0), (0, 4), (0, -4)):
-            flat &= np.abs(np.roll(h, (dx, dy), (0, 1)) - h) < 5
-        deep = np.where(flat, 3.0, 0.0)[:, :, None] + (n - 0.5) * 3
-        m.fill(on & (Z > h[:, :, None] - deep), "rock_ice")
-        m.fill(on & (Z > h[:, :, None] - deep + 1.6), "white2")
+def _cut(X, Y, w, h, c):
+    """Inside a rectangle with its corners cut off at 45 degrees?"""
+    return (np.abs(X) < w) & (np.abs(Y) < h) & (np.abs(X) + np.abs(Y) < w + h - c)
 
 
-def spring_pool():
-    """A bath let into the plaza: the plaza's own dark tiles and cyan line run
-    up to a low kerb, the water lies below it, and the snow that keeps
-    blowing off the rocks thins out over the paving."""
-    m = V.Model(236, 176, 18)
+def rink_floor():
+    """A sheet of ice frozen over the show floor: pale and hard, scored by
+    skates, a low navy board round it, swept snow along the board and a
+    little frost on the paving."""
+    m = V.Model(272, 192, 11)
+    m.book = "wonders"
     X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 16, 4)[:, :, :1]
-    n2 = F.noise3(m.g.shape, 5, 6)[:, :, :1]
-    n3 = F.noise3(m.g.shape, 1.3, 7)[:, :, :1]
-
-    def tub(w, h):                                             # a rectangle with round corners
-        return (np.abs(X / w) ** 5 + np.abs((Y - 2) / h) ** 5) ** 0.2
-    out = np.hypot(X / 116.0, (Y - 6) / 84.0)
-    deck = tub(84, 58) < 1
-    m.fill(deck & (Z < 1), "deck2")
-    m.fill(deck & (Z < 1) & ((np.floor(X) % 16 == 0) | (np.floor(Y) % 16 == 0)), "umbra_black")
-    tile = (np.floor(X / 16) * 7 + np.floor(Y / 16) * 13) % 5
-    m.fill(deck & (Z < 1) & (tile == 2) & (np.floor(X) % 16 > 0) & (np.floor(Y) % 16 > 0), "corv_navy")
-    m.fill(deck & (tub(82.6, 56.6) > 1) & (Z < 2), "cyan_dim")
-    wall, water = tub(72, 46), tub(65, 39)
-    m.fill((wall < 1) & (Z < 5), "deck2")
-    m.fill((wall < 1) & (Z >= 5) & (Z < 6), "rock4")
-    m.fill((wall < 1) & (Z >= 5) & (Z < 6) & ((np.floor(X) % 16 == 0) | (np.floor(Y) % 16 == 0)), "rock3")
-    m.g[(water < 1) & (Z >= 1)] = 0
-    m.fill((water < 1) & (Z < 2), "liq_lit")
-    m.fill((tub(66, 40) < 1) & (water >= 1) & (Z > 2) & (Z < 4), "cyan_dim")       # a light under the lip
-    ledge = (water < 1) & (tub(57, 31) > 1) & (Y < -8)          # a step to sit on, just under water
-    m.fill(ledge & (Z < 2) & (n3 > 0.62), "helix_white2")
-    for k in range(3):                                         # steps down into it, a rail each side
-        m.box(-13, -46 + k * 5, 1, 13, -42 + k * 5, 4 - k, "wood_warm" if k else "wood_warm2")
-    for x in (-16, 16):
-        limb(m, (x, -48, 1), (x, -48, 14), 0.9, 0.9, "corv_gold2")
-        limb(m, (x, -48, 14), (x, -34, 8), 0.9, 0.9, "corv_gold2")
-        limb(m, (x, -34, 8), (x, -34, 1), 0.9, 0.9, "corv_gold2")
-    # the snow: deep by the rocks, a dusting of single flakes at its edge
-    near = np.clip(1.12 - out, 0, 1) + np.clip((Y - 20) / 150.0, 0, 0.35)
-    lie = near + (n - 0.5) * 1.05 + (n2 - 0.5) * 0.3
-    lie = lie - np.where(Y < 0, np.clip(1.5 - np.abs(X) / 26.0, 0, 1), 0) * 0.7      # swept before the steps
-    free = wall >= 1
-    z0 = np.where(deck, 1, 0)
-    m.fill(free & (out < 1) & (Z >= z0) & (Z < z0 + 1) & (lie + (n3 - 0.5) * 0.9 > 0.56), "rock_ice")
-    m.fill(free & (out < 1) & (lie > 0.72) & (Z < 2 + (lie - 0.72) * 14), "rock_ice")
-    m.fill(free & (out < 1) & (lie > 0.86) & (Z > 1) & (Z < 2 + (lie - 0.72) * 14) & (n3 > 0.55), "white2")
-    m.fill((wall < 1) & (water >= 1) & (Z >= 6) & (Z < 7.4) & (n + (Y - 10) / 160.0 > 0.6), "rock_ice")
+    big, mid, fine = (F.noise3(m.g.shape, c, s)[:, :, :1] for c, s in ((24, 4), (8, 11), (1.6, 8)))
+    q = ((np.abs(X) / 108.0) ** 3.6 + (np.abs(Y) / 66.0) ** 3.6) ** (1 / 3.6)     # a rounded oblong: 1 on its edge
+    e = 0.5                                                              # how far outside the ice, in voxels, evenly all round
+    out = (q - 1) / np.maximum(np.hypot(np.gradient(q, axis=0), np.gradient(q, axis=1)), 1e-6)
+    flat, ice = Z < 1, out < 0
+    way = (np.abs(X) < 15) & (Y < 0)
+    frost = np.clip(1 - (out + (big - 0.5) * 16) / 22, 0, 1)
+    m.fill(flat & ~ice & (fine < frost ** 2 * 0.7), "ri_snow3")
+    depth = big + (mid - 0.5) * 0.12
+    m.fill(ice & flat, "ri_ice")
+    m.fill(ice & flat & (depth > 0.56), "ri_ice2")
+    m.fill(ice & flat & (depth < 0.42), "ri_ice3")
+    for rx, ry, x0, y0, a0 in ((88, 54, 0, 0, 0), (91, 56, 1, 0, 2), (84, 51, -2, 1, 4), (56, 33, 0, 0, 1), (59, 35, -2, 1, 3), (13, 8, 80, -42, 0), (17, 11, -72, 36, 2), (9, 6, 82, -41, 5)):
+        r = np.hypot((X - x0) / rx, (Y - y0) / ry)                       # the lines the skates leave
+        ang = np.arctan2(Y - y0, X - x0)
+        m.fill(ice & flat & (np.abs(r - 1) < e / ry) & (np.sin(ang * 2 + a0) > -0.5), "ri_line")
+    for x0, y0, a, n in ((-60, -30, 0.3, 26), (30, 44, -0.2, 30), (62, 14, 1.1, 20), (-88, 6, 1.4, 18), (4, -48, 0.1, 34)):
+        for k in range(n):
+            x, y = x0 + k * math.cos(a), y0 + k * math.sin(a) + 0.02 * (k - n / 2) ** 2
+            m.fill(flat & ice & (np.abs(X - x) < 0.6) & (np.abs(Y - y) < 0.6), "ri_line")
+    m.fill(flat & ice & (out > -1.6), "ri_edge")                            # shadow under the board
+    m.fill((out >= 0) & (out < 3) & (Z < 4), "corv_navy")
+    m.fill((out >= 1) & (out < 2) & (Z < 5), "corv_gold")
+    corner = np.clip((np.abs(X) / 108.0) * (np.abs(Y) / 66.0) * 1.5 - 0.35, 0, 1)
+    wide = 5 + 8 * corner + 6 * (big - 0.4) + np.where(Y > 40, 3, 0)          # deepest in the corners, where a broom leaves it
+    heap = (2 + 5 * corner + 3 * big) * np.sqrt(np.clip(1 - ((out - 3) / np.maximum(wide, 1)) ** 2, 0, 1))
+    bank = (out >= 3) & (Z < heap)
+    m.fill(bank, "ri_snow")
+    m.fill(bank & (Z < heap - 1.5), "ri_snow2")
+    m.g[np.broadcast_to(way & (out >= 0), m.g.shape)] = 0                       # the way in, with a mat to stamp on
+    m.fill(way & (out >= 0) & (out < 14) & flat, "corv_navy2")
+    m.fill(way & (out >= 0) & (out < 14) & flat & (np.floor(X) % 4 == 0), "corv_gold2")
     return m
 
 
-def spring_back():
-    """The bath's back wall in the plaza's stone, and the rocks it was built
-    against: the spring comes out hot between them."""
-    m = V.Model(176, 50, 58)
+def rink_stag():
+    """Carved out of one block of ice and lit from below: the antlered beast
+    of the forests outside, head up, one foreleg lifted."""
+    m = V.Model(74, 40, 116)
+    m.book = "wonders"
     X, Y, Z = grid(m)
-    for k, (x, y, r) in enumerate(((-64, 6, (18, 13, 17)), (-42, 9, (20, 13, 27)), (-17, 10, (18, 12, 37)), (18, 10, (20, 12, 42)), (44, 9, (20, 13, 26)), (65, 6, (17, 12, 15)))):
-        _rock(m, (x, y, 0), r, 20 + k)
-    wall = (np.abs(X) < 74) & (Y > -12) & (Y < -5)
-    m.fill(wall & (Z < 11), "deck2")
-    m.fill(wall & (Z < 11) & (np.floor(X) % 16 == 0), "umbra_black")
-    m.fill(wall & (Z >= 11) & (Z < 13), "rock4")
-    m.fill(wall & (Y < -11) & (Z > 7) & (Z < 9), "cyan_dim")
-    n = F.noise3(m.g.shape, 5, 9)
-    m.fill(wall & (Z >= 13) & (Z < 13 + (n - 0.42) * 14), "rock_ice")
-    slot = np.abs(X - 1) < 7
-    m.g[slot & (Y < -2) & (Z > 11)] = 0
-    m.fill(slot & (Y > -13) & (Y < 4) & (Z >= 11) & (Z < 13), "corv_gold2")
-    m.fill((np.abs(X - 1) < 5) & (Y > -14) & (Y < 0) & (Z >= 12) & (Z < 14), "liq_lit")
-    m.fill((np.abs(X - 1) < 5) & (Y > -15) & (Y < -12) & (Z < 14), "liq_lit")
-    m.fill((np.abs(X - 1) < 4) & (Y > -2) & (Y < 2) & (Z >= 13) & (Z < 27), "liq_lit")
-    for x in (-60, 60):                                        # lamps on the wall's ends
-        m.box(x - 5, -13, 13, x + 5, -4, 15, "corv_gold2")
-        m.box(x - 3, -11, 15, x + 3, -6, 25, "neon_amber")
-        for a in (-4, 3):
-            m.box(x + a, -12, 15, x + a + 1, -11, 25, "umbra_black")
-        m.box(x - 5, -13, 25, x + 5, -4, 27, "umbra_black")
-        m.box(x - 4, -12, 27, x + 4, -5, 28.5, "rock_ice")
-    return m
-
-
-def spring_front():
-    """On the kerb at the south edge: a folded towel, a tray with a pot and
-    two cups."""
-    m = V.Model(120, 14, 14)
-    m.box(-52, -4, 0, -38, 4, 2, "ad_coral")
-    m.box(-52, -4, 2, -38, 4, 3, "ad_cream")
-    m.box(-51, -4, 3, -39, 4, 5, "ad_teal")
-    m.box(34, -4, 0, 50, 4, 1, "wood_warm")
-    m.ellipsoid((39, 0, 4), (3.4, 3.4, 3), "ad_teal")
-    m.box(39, 0, 7, 39, 0, 8, "gold")
-    for x in (45, 48):
-        m.cylinder((x, 1 if x == 45 else -2, 1), 1.4, 2.6, "z", "ad_cream")
-    return m
-
-
-def _tip(down):
-    """A length of cane on a pivot: it fills, tips, empties, and knocks."""
-    m = F.Model(36, 14, 26)
-    for y in (-4, 4):
-        m.box(-1.5, y - 1, 0, 1.5, y + 1, 15, "wood_warm2")
-    m.bar((0, -5, 13), (0, 5, 13), 0.8, "bark2")
-    s = -5.5 if down else 4.5
-    a, b = (-14, 0, 13 - s * 0.9), (14, 0, 13 + s)
-    m.bar(a, b, 2.4, "ter_tip")
-    for t in (0.12, 0.42, 0.74):
-        p = [a[i] + (b[i] - a[i]) * t for i in range(3)]
-        q = [a[i] + (b[i] - a[i]) * (t + 0.03) for i in range(3)]
-        m.bar(p, q, 2.8, "ter_grass2")
-    m.bar((13.5, 0, 13 + s * 0.96), (14.6, 0, 13 + s * 1.03), 1.6, "liq_lit")
-    m.box(-17, -3, 0, -10, 3, 6, "oru_stone3")
-    if down:
-        m.bar((15, 0, 13 + s), (16, 0, 0.5), 1.0, "liq_lit")
-    return m
-
-
-def spring_tip():
-    return _tip(False)
-
-
-def spring_tip_f1():
-    return _tip(True)
-
-
-def _soaker(fur, fur2, hat, shut, small=False):
-    """A round furry thing up to its chin in the water, facing south."""
-    k = 0.72 if small else 1.0
-    m = F.Model(34, 40, 28)
-    X, Y, Z = grid(m)
-    n = F.noise3(m.g.shape, 1.6, 7)
-
-    def blob(c, r, mat, rag=0.12):
-        d = sum(((q - c[i] * k) / (r[i] * k)) ** 2 for i, q in enumerate((X, Y, Z)))
-        m.fill(d + (n - 0.5) * rag < 1, mat)
-    blob((0, 8, 0), (13, 12, 8), fur)                          # its back
-    blob((0, 8, 1.5), (9, 8, 7.5), fur2)
-    blob((0, -4, 6), (9.5, 10, 8.5), fur)                      # the head
-    blob((0, -12, 4.5), (6.4, 5.6, 5.2), fur2)                 # a long blunt nose
-    blob((0, -16.4, 6.6), (3, 1.8, 1.8), "bark2", 0)
+    ice, pale = "ri_stag", "ri_stag2"
+    drift = F.noise3(m.g.shape, 6, 15)
+    m.fill(Z < 9 * np.clip(1.5 - np.hypot(X / 24.0, Y / 13.0), 0, 1) + 2.4 * drift - 0.9, "ri_snow")   # snow banked up round its foot
+    k = np.clip((Z - 9) / 12.0, 0, 1)
+    m.fill((Z >= 3) & (Z < 18) & _cut(X, Y, 27 - 3 * k, 13 - 2 * k, 6), ice)     # what is left of the block
+    m.ellipsoid((-3, 0, 50), (20, 9, 11), ice)                             # body, chest
+    m.ellipsoid((12, 0, 53), (11, 9.5, 13), ice)
+    m.ellipsoid((-17, 0, 51), (10, 8.6, 11), ice)
+    for y, (a, b, c) in ((-5, ((-19, 46), (-24, 32), (-20, 16))), (5, ((-17, 46), (-15, 31), (-12, 16))), (5, ((14, 45), (15, 31), (14, 16))), (-5, ((16, 47), (27, 40), (22, 27)))):
+        limb(m, (a[0], y, a[1]), (b[0], y, b[1]), 5.0, 3.0, ice)           # legs
+        limb(m, (b[0], y, b[1]), (c[0], y, c[1]), 2.8, 2.0, ice)
+        m.ellipsoid((c[0] + 1, y, c[1]), (3, 2.4, 2.2), ice)
+    limb(m, (17, 0, 58), (24, -1, 78), 7.5, 5.0, ice)                       # neck, a ruff of icicles under it
+    for i in range(9):
+        x = 17 + i * 1.1
+        limb(m, (x, (-1) ** i * 2, 60 + i * 2), (x + 2.4, (-1) ** i * 2.4, 51 + i * 2.1), 1.7, 0.6, pale)
+    limb(m, (23, -1, 80), (35, -3, 77), 5.0, 2.8, ice)                       # head
+    m.ellipsoid((22.5, -1, 81), (5.4, 4.8, 5.2), ice)
     for s in (-1, 1):
-        blob((s * 7.4, 0, 13), (2.4, 1.8, 2.8), fur2, 0)
-        if shut:
-            m.box((s * 6 - 2) * k, -13.2 * k, 9.4 * k, (s * 6 + 2) * k, -9 * k, 10.2 * k, "bark2")
-        else:
-            blob((s * 6.4, -10.4, 9.8), (1.5, 1.7, 1.7), "umbra_black", 0)
-            blob((s * 6.4 - 0.5, -11.8, 10.6), (0.6, 0.6, 0.6), "ad_white", 0)
-        blob((s * 5.2, -13.6, 5.4), (1.6, 1.4, 1.2), "ad_coral", 0)
-    if hat == "fruit":
-        blob((0, -3, 17), (3.6, 3.6, 3.2), "ad_orange", 0)
-        blob((0.6, -3, 20.2), (1.8, 1, 0.8), "leaf3", 0)
-    elif hat == "towel":
-        m.box(-5.5 * k, -8 * k, 13.6 * k, 5.5 * k, 1 * k, 16.4 * k, "ad_white")
-        m.box(-5.5 * k, -5 * k, 13.6 * k, 5.5 * k, -4 * k, 16.6 * k, "ad_coral")
-    m.g[(Z < 0.6) & (np.hypot(X / 16, (Y - 2) / 19) > 1)] = 0
+        limb(m, (19, -1 + s * 4, 83), (15, -1 + s * 9, 86), 1.9, 0.8, ice)    # ears
+        p = [(21, -1 + s * 3, 85), (15, -1 + s * 10, 95), (13, -1 + s * 14, 106), (18, -1 + s * 15, 113)]
+        for a, b in zip(p, p[1:]):
+            limb(m, a, b, 1.9, 1.5, pale)
+        for a, b in ((p[1], (24, -1 + s * 11, 102)), (p[2], (6, -1 + s * 16, 111)), (p[1], (6, -1 + s * 12, 99)), (p[0], (29, -1 + s * 5, 94)), (p[2], (22, -1 + s * 17, 108))):
+            limb(m, a, b, 1.6, 0.7, pale)
+    limb(m, (-26, 0, 55), (-31, 0, 50), 3.0, 1.4, pale)
+    m.box(27, -6.5, 79, 28, -5, 80, "corv_navy")                             # an eye
+    n = F.noise3(m.g.shape, 5, 41)
+    solid = m.g == V.M[ice]
+    top = solid & (np.roll(m.g, -1, 2) == 0)
+    m.fill(solid & (np.roll(m.g, 1, 2) == 0) & (Z > 18), "ri_stag3")            # under its belly and jaw
+    m.fill(top, pale)                                                     # frost on its back
+    m.fill(solid & (Z < 18) & (n > 0.56), "ri_stag3")
+    m.fill(solid & (Z < 7), "ri_glow")                                    # the lamp under it
     return m
 
 
-def spring_soaker():
-    return _soaker("wood_warm2", "wood_warm", "fruit", False)
+def rink_lights():
+    """Three slim masts and a string of lamps between them."""
+    m = V.Model(216, 10, 62)
+    for x in (-104, 0, 104):
+        m.box(x - 3, -3, 0, x + 3, 3, 3, "corv_navy")
+        m.box(x - 1, -1, 3, x + 1, 1, 56, "corv_navy2")
+        m.box(x - 2, -2, 54, x + 2, 2, 57, "corv_gold")
+    for i in range(-103, 104):
+        u = (abs(i) % 104) / 104.0
+        z = 54 - 14 * math.sin(math.pi * u)
+        m.box(i, 0, z, i + 1, 1, z + 1, "st_ink2")
+        if abs(i) % 13 == 6:
+            m.box(i - 1, -1, z - 5, i + 2, 2, z - 1, ("neon_amber", "fire_white", "helix_glow")[(abs(i) // 13) % 3])
+    return m
 
 
-def spring_soaker_f1():
-    return _soaker("wood_warm2", "wood_warm", "fruit", True)
+def rink_bench():
+    """A bench by the way in, and a rack of skates in every size."""
+    m = V.Model(66, 20, 24)
+    m.box(-30, -4, 5, -4, 4, 7, "corv_navy")
+    m.box(-30, -4, 7, -4, 4, 8, "corv_gold2")
+    for x in (-27, -9):
+        m.box(x, -3, 0, x + 2, 3, 5, "opt_iron")
+    m.box(-22, -3, 8, -15, 2, 10, "ad_coral")                                # a pair of mittens left behind
+    m.box(4, 0, 0, 30, 5, 18, "corv_navy2")
+    m.box(3, -1, 17, 31, 6, 19, "corv_gold")
+    for r in range(2):
+        m.box(5, -4, 2 + r * 8, 29, 0, 3 + r * 8, "corv_gold2")
+        for k in range(4):
+            x, z = 7 + k * 6, 3 + r * 8
+            c = ("ad_cream", "ad_red", "ad_teal", "ad_yellow", "ad_pink", "ad_cream", "ad_blue", "ad_lilac")[r * 4 + k]
+            m.box(x, -4, z, x + 3, -1, z + 1, "steel")
+            m.box(x, -4, z + 1, x + 3, -1, z + 3, c)
+            m.box(x, -2, z + 3, x + 3, -1, z + 5, c)
+    return m
 
 
-def spring_soaker_v2():
-    return _soaker("bark", "wood_warm2", "towel", True)
+def _skater(body, scarf, kind):
+    """A small robot on skates, facing east, as tall as the people round it:
+    gliding on one foot with its arms out, pushing a chair, or in a spin."""
+    m = F.Model(30, 22, 24)
+    m.box(-2, -2, 0, 4, -1, 1, "steel")                                      # the skate it stands on
+    m.box(-1, -2, 1, 1, 0, 6, "steel2")
+    if kind == "glide":
+        limb(m, (-1, 1, 6), (-7, 1.6, 4), 1.1, 0.9, "steel2")
+        m.box(-11, 1, 2, -6, 2, 3, "steel")
+    else:
+        m.box(-1, 1, 1, 1, 2, 6, "steel2")
+        m.box(-2, 1, 0, 4, 2, 1, "steel")
+    m.box(-2, -3, 6, 3, 3, 12, body)
+    m.box(-3, -3, 11, 3, 3, 13, scarf)
+    limb(m, (-3, 1, 12), (-8, 2, 13), 0.9, 0.6, scarf)
+    m.box(-3, -3, 13, 3, 3, 18, body)
+    m.box(3, -2, 14, 4, 2, 17, "umbra_black")
+    for y in (-2, 1):
+        m.box(4, y, 15, 5, y + 1, 16, "neon_cyan")
+    m.box(-3, -3, 18, 3, 3, 19, scarf)                                         # a woolly hat
+    m.box(-2, -2, 19, 2, 2, 20, scarf)
+    m.box(-1, -1, 20, 1, 1, 21, "helix_white")
+    for s in (-1, 1):
+        if kind == "push":
+            limb(m, (0, s * 3.4, 10), (7, s * 2.6, 9), 0.9, 0.8, body)
+        elif kind == "spin":
+            limb(m, (0, s * 3, 11), (0, s * 1.2, 22), 0.9, 0.7, body)
+        else:
+            limb(m, (0, s * 3.4, 11), (0.6, s * 8.4, 12), 0.9, 0.8, body)
+    if kind == "push":
+        m.box(7, -3, 0, 13, 3, 1, "steel")
+        for y in (-3, 2):
+            m.box(7, y, 1, 8, y + 1, 10, "wood_warm2")
+            m.box(12, y, 1, 13, y + 1, 5, "wood_warm2")
+        m.box(7, -3, 5, 13, 3, 6, "wood_warm")
+        m.box(7, -3, 8, 8, 3, 10, "wood_warm")
+    return m
 
 
-def spring_soaker_v3():
-    return _soaker("wood_warm", "fabric_oat2", "", False, True)
+def skater():
+    return _skater("corv_navy", "ad_red", "glide")
+
+
+def skater_v2():
+    return _skater("ad_cream", "ad_teal", "push")
+
+
+def skater_v3():
+    return _skater("ochre", "ad_lilac", "spin")
+
+
+def skater_v4():
+    return _skater("rust_streak", "ad_yellow", "glide")
 
 
 # ------------------------------------------------------------ small things
@@ -708,13 +698,260 @@ def snowbot_s():
     return _snowbot(0.6, "ad_teal")
 
 
+# ------------------------------------------------------- the lantern wheel
+
+BASINS = ((-6, 6, 25, 20, 44), (36, 0, 27, 22, 29), (76, -7, 27, 22, 14))      # middle, half its size, height of the rim
+
+
+def wheel_garden():
+    """Three stone basins stepping down out of the river, each spilling into
+    the next, planted all round: what the wheel lifts runs back through them."""
+    m = V.Model(214, 78, 66)
+    X, Y, Z = grid(m)
+    X, Y = X + 0.0, Y + 0.0
+    n = F.noise3(m.g.shape, 8, 31)
+    n1 = F.noise3(m.g.shape, 2.6, 32)
+    rnd = random.Random(8)
+    for k, (cx, cy, rx, ry, h) in enumerate(BASINS):
+        d = ((np.abs(X - cx) / rx) ** 2.6 + (np.abs(Y - cy) / ry) ** 2.6) ** (1 / 2.6)
+        a = np.arctan2((Y - cy) / ry, (X - cx) / rx)
+        body = (d < 1) & (Z < h)
+        course = (Z / 6).astype(int)
+        joint = ((Z % 6) < 1) | (np.abs(((a / TAU * 22 + course * 0.5) % 1.0) - 0.5) < 0.035)
+        m.fill(body, "oru_stone3")
+        m.fill(body & (n1 > 0.55), "oru_stone")
+        m.fill(body & joint & (d > 0.93), "oru_indigo")
+        m.fill((d < 1.05) & (Z >= h - 3) & (Z < h), "ter_rego1")                # the lip, a band of light under it
+        m.fill((d < 1.0) & (d > 0.95) & (Z >= h - 5) & (Z < h - 3), "neon_amber")
+        m.fill((d < 1.06) & (Z < 4), "oru_indigo")
+        m.fill((d < 0.86) & (Z >= h - 3) & (Z < h), 0)
+        m.fill((d < 0.86) & (Z >= h - 5) & (Z < h - 2), "liq_lit")
+        moss = (d > 0.9) & (d < 1.06) & (Z < h) & (Z > h - 14 * n ** 1.5 * 1.6) & (n > 0.5)
+        m.fill(moss & (m.g > 0), "ad_pine")
+        m.fill(moss & (m.g > 0) & (n1 > 0.55), "ad_green")
+    for x0, x1, y, z1, z0 in ((-14, 2, -15, 43, 0), (22, 42, -23, 28, 0), (68, 88, -30, 13, 0)):     # sheets over the front lips
+        for x in range(x0, x1):
+            jag = 0.8 * math.sin(x * 1.7)
+            m.fill((np.abs(X - x - 0.5) < 0.6) & (Y < y + 4) & (Y > y - 1.6 + jag) & (Z < z1 - 1), "liq_coolant")
+            m.fill((np.abs(X - x - 0.5) < 0.6) & (Y < y + 9) & (Y >= y - 1) & (Z < z1 - 1) & (Z > z1 - 5), "liq_coolant")
+            m.fill((np.abs(X - x - 0.5) < 0.6) & (Y < y + 9) & (Y > y - 2) & (Z >= z1 - 1), 0)
+            for _ in range(2):                                   # spray where it lands
+                fx, fy = x + rnd.uniform(-2, 2), y - rnd.uniform(1.5, 5)
+                m.box(fx, fy, 0, fx + 1, fy + 1, 1, rnd.choice(("ad_ice", "ad_sky")))
+    for k in range(2):                                          # and the steps between them
+        cx, cy, rx, ry, h = BASINS[k]
+        h2 = BASINS[k + 1][4]
+        x = cx + rx * 0.9
+        m.fill((np.abs(Y - cy + 1) < 5.5) & (X > x - 5) & (X < x + 5) & (Z >= h2 - 3) & (Z < h - 1), "liq_coolant")
+        m.fill((np.abs(Y - cy + 1) < 5.5) & (X > x - 5) & (X < x + 5) & (Z >= h - 1), 0)
+        m.fill((np.abs(Y - cy + 1) < 7) & (X > x + 4) & (X < x + 8) & (Z >= h2 - 2) & (Z < h2 - 1) & (n1 > 0.55), "ad_ice")
+    # the trough from the wheel
+    m.box(-56, 1, 60, -20, 11, 62, "corv_gold2")
+    m.box(-56, 1, 62, -20, 2, 65, "corv_gold2")
+    m.box(-56, 10, 62, -20, 11, 65, "corv_gold2")
+    m.box(-56, 3, 62, -19, 9, 64, "liq_coolant")
+    m.fill((X > -20) & (X < -17) & (Y > 3) & (Y < 10) & (Z > 41) & (Z < 63), "liq_coolant")
+    for x in (-50, -30):
+        for y in (2, 10):
+            m.box(x - 1, y - 1, 0, x + 1, y + 1, 60, "oru_indigo")
+    # planting: ferns on the back lips, reeds in the corners, flowers and pads
+    G = ("ad_pine", "ad_teal", "ad_green", "ad_lime")          # greens that stay green under a violet sky
+    for cx, cy, rx, ry, h in BASINS:
+        for _ in range(20):
+            a = rnd.uniform(0.25, math.pi - 0.1)
+            x, y = cx + math.cos(a) * rx * 0.9, cy + math.sin(a) * ry * 0.88
+            L = rnd.uniform(7, 15)
+            for _b in range(5):
+                b = rnd.uniform(0, TAU)
+                p = np.array((x, y, h - 1.0))
+                for q in range(1, 5):
+                    t = q / 4.0
+                    e = np.array((x + math.cos(b) * 6 * t ** 1.5, y + math.sin(b) * 5 * t ** 1.5, h - 1 + L * (1.3 * t - 0.4 * t * t)))
+                    limb(m, p, e, 0.9 - 0.3 * t, 0.7 - 0.3 * t, G[3 if q == 4 and rnd.random() < 0.2 else min(2, q - 1)])
+                    p = e
+        for _ in range(9):                                      # tails of leaf over the front lip
+            a = rnd.uniform(math.pi + 0.35, TAU - 0.25)
+            x, y = cx + math.cos(a) * rx * 1.03, cy + math.sin(a) * ry * 1.03
+            for z in range(int(h - rnd.uniform(6, 16)), h + 1):
+                if z >= 0 and rnd.random() < 0.85:
+                    m.box(x + rnd.randint(-1, 0), y - 1, z, x + 1, y, z + 1, rnd.choice(G[:3]))
+            m.ellipsoid((x, y, h), (2.6, 2.2, 1.8), rnd.choice(G[:3]))
+        for _ in range(6):
+            a, q = rnd.uniform(0, TAU), rnd.uniform(0.25, 0.68)
+            x, y = cx + math.cos(a) * rx * q, cy + math.sin(a) * ry * q
+            r = rnd.uniform(2.6, 4.2)
+            m.fill((np.hypot(X - x, Y - y) < r) & (Z >= h - 2) & (Z < h - 1) & ~((X > x) & (np.abs(Y - y) < 0.9)), rnd.choice(("ad_teal", "ad_green")))
+        for _ in range(3):
+            a, q = rnd.uniform(0, TAU), rnd.uniform(0.3, 0.6)
+            _lotus(m, cx + math.cos(a) * rx * q, cy + math.sin(a) * ry * q, h - 1, rnd.choice(("ad_pink", "ad_cream")), 0.8)
+    m.g[:, :, -1] = 0
+    return m
+
+
+def _lotus(m, x, y, z, c, k=1.0):
+    """A water flower open flat, a light in its heart."""
+    for ring, (n, r, up) in enumerate(((8, 4.6, 1.6), (6, 2.9, 3.2))):
+        for i in range(n):
+            a = i * TAU / n + ring * 0.4
+            limb(m, (x, y, z), (x + math.cos(a) * r * k, y + math.sin(a) * r * k, z + up * k), 1.3 * k, 0.8 * k, "ad_white" if ring and c == "ad_pink" else c)
+    m.ellipsoid((x, y, z + 2.4 * k), (1.5 * k, 1.5 * k, 1.8 * k), "neon_amber")
+
+
+def lotus():
+    m = V.Model(14, 14, 10)
+    _lotus(m, 0, 0, 1, "ad_pink", 1.15)
+    return m
+
+
+def lotus_v2():
+    m = V.Model(14, 14, 10)
+    _lotus(m, 0, 0, 1, "ad_cream", 1.15)
+    return m
+
+
+WHEEL_R, WHEEL_N, WHEEL_F, AXLE = 40, 12, 4, 38         # its foot is under water
+
+
+def _wheel(f):
+    """The wheel, standing east to west: two brass rims, a bucket with a
+    lantern under it at every spoke. f: how far it is on to the next bucket."""
+    m = V.Model(100, 18, 100)
+    X, Y, Z = grid(m)
+    c = 50.0
+    r, a = np.hypot(X, Z - c), np.arctan2(Z - c, X)
+    side = np.abs(np.abs(Y) - 6) < 1.2
+    m.fill((np.abs(r - WHEEL_R) < 1.8) & side, "corv_gold2")
+    m.fill((np.abs(r - WHEEL_R + 3) < 1.0) & side, "oru_indigo")
+    m.fill((np.abs(r - 19) < 1.1) & side, "corv_gold2")
+    m.fill((r < 7) & (np.abs(Y) < 8.5), "oru_indigo")
+    m.fill((r < 4.6) & (np.abs(Y) < 9), "corv_gold")
+    for i in range(WHEEL_N):
+        q = -(i + f / WHEEL_F) * TAU / WHEEL_N
+        u, w = math.cos(q), math.sin(q)
+        along, off = X * u + (Z - c) * w, np.abs(-X * w + (Z - c) * u)
+        m.fill((off < 1.0) & (along > 6) & (along < WHEEL_R - 1) & (np.abs(np.abs(Y) - 6) < 0.8), "wood_warm2")
+        bx, bz = u * (WHEEL_R + 1), c + w * (WHEEL_R + 1)
+        m.fill((np.abs(X - bx) < 5) & (np.abs(Y) < 7) & (Z > bz - 3) & (Z < bz + 3), "wood_warm")          # the bucket hangs level
+        m.fill((np.abs(X - bx) < 5.6) & (np.abs(Y) < 7.6) & (Z > bz + 2) & (Z < bz + 3.2), "corv_gold2")
+        full = u < 0.35 and w > -0.95 and not (w < 0 and u > -0.2)
+        m.fill((np.abs(X - bx) < 4) & (np.abs(Y) < 6) & (Z > bz + 1.2) & (Z < bz + 3.2), "liq_coolant" if full else 0)
+        lx, lz = u * (WHEEL_R - 9), c + w * (WHEEL_R - 9)
+        m.ellipsoid((lx, -7, lz), (3.0, 2.0, 3.4), ("neon_amber", "ad_coral")[i % 2])
+        m.fill((np.abs(X - lx) < 1.6) & (np.abs(Y + 7) < 1.6) & (np.abs(np.abs(Z - lz) - 3.2) < 0.7), "oru_indigo")
+    m.g[:, :, :50 - AXLE] = 0
+    return m
+
+
+def wheel_f0():
+    return _wheel(0)
+
+
+def wheel_f1():
+    return _wheel(1)
+
+
+def wheel_f2():
+    return _wheel(2)
+
+
+def wheel_f3():
+    return _wheel(3)
+
+
+def wheel_stand():
+    """What holds it up in front: two legs out of a stone foot to the axle."""
+    m = V.Model(66, 8, AXLE + 8)
+    m.box(-31, -4, 0, -17, 4, 5, "oru_stone3")
+    m.box(17, -4, 0, 31, 4, 5, "oru_stone3")
+    for s in (-1, 1):
+        limb(m, (s * 24, 0, 4), (0, 0, AXLE), 2.6, 2.2, "oru_indigo")
+        limb(m, (s * 24, -2, 5), (s * 2, -2, AXLE - 2), 1.0, 1.0, "corv_gold2")
+        m.ellipsoid((s * 24, -1, 6), (5, 3, 2.4), "ad_green")
+    m.cylinder((0, 0, AXLE), 5, 7, "y", "corv_gold")
+    m.ellipsoid((0, -3.4, AXLE), (2.4, 1, 2.4), "neon_amber")
+    return m
+
+
+def wheel_foam():
+    """The river breaking round its foot."""
+    m = F.Model(92, 40, 2)
+    X, Y, Z = grid(m)
+    n = F.noise3(m.g.shape, 4, 41)
+    for k, c in enumerate(("ad_ice", "ad_sky", "ad_teal")):
+        d = np.hypot(X / (34 + k * 5), Y / (9 + k * 4))
+        m.fill((np.abs(d - 1) < 0.05) & (n > 0.44 + 0.05 * k) & (Z < 1), c)
+    return m
+
+
+def canary():
+    """Shaftside: the old gas-warning robot, a tin bird on the open door of
+    its cage."""
+    m = F.Model(40, 28, 52)
+    m.cylinder((0, 0, 0), 9, 2, "z", "wood_warm2")
+    limb(m, (0, 0, 2), (0, 0, 20), 1.4, 1.2, "opt_iron")
+    m.cylinder((0, 0, 20), 9.5, 2, "z", "brass")
+    X, Y, Z = grid(m)
+    r = np.hypot(X, Y)
+    a = np.arctan2(Y, X)
+    bars = np.abs(np.sin(a * 7)) < 0.16
+    m.fill((np.abs(r - 9) < 0.8) & bars & (Z > 21) & (Z < 36) & ~((X > 2) & (Y < 0)), "brass")
+    dome = np.sqrt(X ** 2 + Y ** 2 + (Z - 36) ** 2)
+    m.fill((np.abs(dome - 9) < 0.8) & (bars | (np.abs(Z - 36) < 0.8)) & (Z >= 35.5), "brass")
+    m.ellipsoid((0, 0, 46.5), (1.6, 1.6, 1.8), "corv_gold")
+    m.box(-5, -1, 27, 5, 0, 28, "wood_warm")                        # an empty perch
+    limb(m, (3, -8.5, 22), (15, -12, 22), 0.8, 0.8, "brass")         # the door stands open
+    limb(m, (3, -8.5, 34), (15, -12, 34), 0.8, 0.8, "brass")
+    for k in range(5):
+        limb(m, (3 + k * 3, -8.5 - k * 0.9, 22), (3 + k * 3, -8.5 - k * 0.9, 34), 0.5, 0.5, "brass")
+    m.ellipsoid((13, -11.5, 38.5), (4.4, 3.2, 3.6), "ad_yellow")     # the bird
+    m.ellipsoid((9.5, -12.5, 42.5), (2.8, 2.6, 2.6), "ad_yellow")
+    m.box(6, -13.4, 42, 7, -12, 43, "ad_orange")
+    m.ellipsoid((9, -15, 43), (0.8, 0.6, 0.8), "umbra_black")
+    limb(m, (16, -11, 39), (21, -10, 42), 1.8, 1.0, "steel2")
+    m.ellipsoid((14, -14.4, 38.6), (2.8, 0.8, 2), "steel")
+    return m
+
+
+def mouse_forge():
+    """Anvilgate: a forge the size of a shoebox behind the big one, two robots
+    no bigger than mice at work in it."""
+    m = F.Model(52, 34, 34)
+    m.box(-22, 0, 0, 8, 12, 14, "rusty")                             # an ammunition box on its side
+    m.box(-20, -1, 2, 6, 9, 12, "umbra_black")
+    m.box(-23, -1, 13, 9, 13, 15, "opt_iron")
+    m.box(-18, 6, 2, -6, 9, 7, "opt_iron2")
+    m.box(-16, 5, 3, -8, 7, 6, "fire_orange")
+    m.box(-14, 4, 3, -10, 6, 5, "fire_yellow")
+    m.cylinder((-12, 9, 14), 2, 11, "z", "opt_iron2")
+    m.cylinder((-12, 9, 24), 2.8, 1.6, "z", "rusty")
+    m.cylinder((0, -5, 0), 2.6, 4, "z", "wood_warm2")                # an anvil made of a bolt
+    m.box(-3, -7, 4, 3, -3, 6, "steel")
+    m.box(-1, -6, 6, 2, -4, 7, "fire_orange")
+    for x, y, c, e in ((-7, -6, "brass", "neon_cyan"), (9, -5, "copper", "neon_amber")):
+        m.box(x - 2, y - 2, 1.5, x + 2, y + 2, 6, c)
+        m.box(x - 2.4, y - 2.4, 6.6, x + 2.4, y + 2.4, 10.4, "steel")
+        m.box(x - 1.6, y - 3, 8, x - 0.6, y - 2.2, 9, e)
+        m.box(x + 0.6, y - 3, 8, x + 1.6, y - 2.2, 9, e)
+        for q in (-1, 1):
+            m.ellipsoid((x + q * 2.8, y, 11.4), (1.5, 0.7, 1.5), c)    # round ears
+            m.box(x + q * 1.2 - 0.6, y - 1, 0, x + q * 1.2 + 0.6, y + 1, 1.5, "opt_iron2")
+    limb(m, (-5, -7, 5), (-2, -6, 11), 0.6, 0.6, "steel")
+    m.box(-3.4, -7.4, 10.4, -0.6, -4.6, 12.4, "steel2")
+    limb(m, (7, -6, 4), (3, -5.4, 6.5), 0.5, 0.5, "steel")
+    for k in range(4):                                               # what they make: tiny horseshoes, in a row
+        m.box(15 + (k % 2) * 4, -8 + (k // 2) * 5, 0, 17 + (k % 2) * 4, -6 + (k // 2) * 5, 1.4, "steel")
+    return m
+
+
 MODELS = {"vx_wo_" + n: f for n, f in list(globals().items()) if callable(f) and n in (
     "moon_base", "moon_tree", "moon_statue", "moon_petal", "moon_moth", "moon_moth_f1",
     "orrery_base", "orrery_column", "orrery_sun", "orrery_p0", "orrery_p1", "orrery_p2", "orrery_p3", "orrery_moon",
-    "spring_pool", "spring_back", "spring_front", "spring_tip", "spring_tip_f1", "spring_soaker", "spring_soaker_f1", "spring_soaker_v2", "spring_soaker_v3",
-    "boat", "boat_v2", "boat_v3", "chess", "chess_v2", "chess_v3", "bot_a", "bot_b", "snowbot", "snowbot_s")}
+    "rink_floor", "rink_stag", "rink_lights", "rink_bench", "skater", "skater_v2", "skater_v3", "skater_v4",
+    "boat", "boat_v2", "boat_v3", "chess", "chess_v2", "chess_v3", "bot_a", "bot_b", "snowbot", "snowbot_s", "canary", "mouse_forge",
+    "wheel_garden", "wheel_stand", "wheel_f0", "wheel_f1", "wheel_f2", "wheel_f3", "wheel_foam", "lotus", "lotus_v2")}
 for _k, _r in enumerate((22, 34, 47, 61)):
     MODELS["vx_wo_orrery_arm_%d" % _k] = (lambda r=_r, k=_k: _arm(r, k))
+
 
 
 def main():
@@ -727,7 +964,7 @@ def main():
     for n in names:
         m = MODELS[n]()
         m.extra["true_shade"] = True
-        m.book = "ads"
+        m.book = m.book or "ads"
         m.g[:, :, -1] = 0                                        # a full top layer would draw dark
         man = m.export(n, blend=not fast, preview=not fast)
         assert man["w"] * (man["depth"] + 1) <= 16384, (n, man["w"] * man["depth"])

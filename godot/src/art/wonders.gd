@@ -15,11 +15,13 @@ const NONE := Color(0, 0, 0, 1)
 const KINDS := {
 	"moon": {"room": Vector2(264, 160), "solid": [Rect2(-124, -64, 248, 128)], "reach": Vector3(190, 260, 130)},
 	"orrery": {"room": Vector2(264, 264), "solid": [Rect2(-112, -52, 224, 104), Rect2(-78, -92, 156, 184), Rect2(-50, -112, 100, 224)], "reach": Vector3(130, 260, 120)},
-	"spring": {"room": Vector2(312, 240), "solid": [Rect2(-112, -108, 224, 176)], "reach": Vector3(160, 200, 110),
-		"steam": [Vector2(-70, -20), Vector2(-6, -44), Vector2(10, 14), Vector2(74, -24), Vector2(-24, 44)]},
+	"rink": {"room": Vector2(408, 288), "solid": [Rect2(-42, -22, 84, 44), Rect2(-164, 118, 88, 22), Rect2(-160, -128, 10, 10), Rect2(150, -128, 10, 10)], "reach": Vector3(185, 240, 135)},
 	"boats": {"room": Vector2(0, 0), "solid": [], "reach": Vector3(1000, 60, 60)},
 	"chess": {"room": Vector2(96, 60), "solid": [Rect2(-40, -10, 80, 22)], "reach": Vector3(60, 70, 30)},
-	"snowbots": {"room": Vector2(90, 48), "solid": [Rect2(-36, -8, 72, 18)], "reach": Vector3(60, 80, 30)}}
+	"snowbots": {"room": Vector2(90, 48), "solid": [Rect2(-36, -8, 72, 18)], "reach": Vector3(60, 80, 30)},
+	"wheel": {"room": Vector2(0, 0), "solid": [], "reach": Vector3(170, 200, 110)},
+	"canary": {"room": Vector2(48, 48), "solid": [Rect2(-12, -8, 24, 16)], "reach": Vector3(40, 90, 30), "k": 0.9, "glow": Color(1.0, 0.86, 0.5)},
+	"mouse_forge": {"room": Vector2(72, 48), "solid": [Rect2(-26, -8, 44, 22)], "reach": Vector3(50, 60, 40), "glow": Color(1.0, 0.55, 0.2)}}
 
 static func seen(a: Dictionary, view: Rect2) -> bool:
 	var r: Vector3 = KINDS[a.kind].reach
@@ -33,10 +35,12 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 	match str(a.kind):
 		"moon": _moon(v, a.p, lift, t)
 		"orrery": _orrery(v, a.p, lift, t, tint)
-		"spring": _spring(v, a.p, lift, t)
+		"rink": _rink(v, a.p, lift, t)
 		"boats": _boats(v, a, lift, t)
 		"chess": _chess(v, a, lift, t, tint)
 		"snowbots": _snowbots(v, a.p, lift)
+		"wheel": _wheel(v, a.p, lift, t)
+		_: _still(v, a, lift, tint)
 
 ## The last tree of the moon, on its island: petals blow off it over the
 ## water, moths go round its lanterns, koi swim round its foot, and the one
@@ -84,24 +88,27 @@ static func _orrery(v, p: Vector2, lift: float, t: float, tint: Color):
 	v.add_light(p + Vector2(0, 20), foot + 94.0 * V, 300.0, Color(1.0, 0.8, 0.45), 1.1)
 	v.add_light(p + Vector2(0, 80), lift + 40.0, 150.0, Color(1.0, 0.84, 0.6), 0.6)
 
-## A hot spring and its regulars. The cane fills, tips and knocks.
-const SOAK := [["", Vector2(-52, -10), 0.0, 0.9], ["_v2", Vector2(42, -22), 0.35, 0.9], ["_v3", Vector2(-8, 14), -0.3, 0.9], ["_v3", Vector2(66, 14), 0.5, 0.86]]       # model, where, turned, size
-static func _spring(v, p: Vector2, lift: float, t: float):
+## [model, half its round (x, y), seconds a round, start]: who is on the ice.
+const SKATERS := [["", 132.0, 81.0, 13.0, 0.0], ["_v4", 132.0, 81.0, 13.0, 2.4], ["", 126.0, 77.0, 13.0, 2.62], ["_v2", 84.0, 50.0, 27.0, 4.4], ["_v4", 86.0, 51.0, 27.0, 1.3]]
+
+## Hearthmoor's rink: you can walk out on it, and they go round you.
+static func _rink(v, p: Vector2, lift: float, t: float):
 	var o := p.y
-	v.put("vx_wo_spring_pool", p, 0.0, 1.0, NONE, lift, o - 98.0)
-	v.put("vx_wo_spring_back", p + Vector2(0, -78), 0.0, 1.0, NONE, lift + 2.0, o - 70.0)
-	for i in range(SOAK.size()):
-		var s: Array = SOAK[i]
-		var q: Vector2 = p + s[1] + Vector2(sin(t * 0.21 + i * 2.0) * 3.0, 0)
-		var nm := "vx_wo_spring_soaker" + str(s[0])
-		if s[0] == "" and fposmod(t, 6.0) < 1.7:
-			nm += "_f1"                  # a long slow blink
-		v.put(nm, q, s[2], s[3], NONE, lift + 1.5 * V + sin(t * 0.9 + i * 1.7) * 0.9, q.y)
-	v.put("vx_wo_spring_tip" + ("_f1" if fposmod(t, 5.2) > 4.4 else ""), p + Vector2(104, -6), PI, 0.9, NONE, lift + 6.0 * V, o + 1.0)
-	v.put("vx_wo_spring_front", p + Vector2(0, 61), 0.0, 1.0, NONE, lift + 6.0 * V, o + 61.0)
-	v.add_light(p + Vector2(0, 14), lift + 26.0, 200.0, Color(0.5, 0.95, 1.0), 0.75)
-	for s in [-1.0, 1.0]:
-		v.add_light(p + Vector2(s * 90.0, -60), lift + 62.0, 150.0, Color(1.0, 0.72, 0.36), 1.1)
+	v.put("vx_wo_rink_floor", p, 0.0, 1.0, NONE, lift, o - 122.0)
+	v.put("vx_wo_rink_stag", p, 0.0, 1.0, NONE, lift + 1.0, o)
+	v.put("vx_wo_rink_lights", p + Vector2(0, -122), 0.0, 1.0, NONE, lift, o - 121.0)
+	for q in [Vector2(-176, -96), Vector2(-152, -122), Vector2(178, -104)]:      # young pines out of the forest, heeled into the snow
+		v.put("vx_fl_snowpine" + ("_v2" if q.x > 0.0 else ""), p + q, 0.0, 0.62 if q.y > -110.0 else 0.8, NONE, lift, o + q.y)
+	v.put("vx_wo_rink_bench", p + Vector2(-120, 128), 0.0, 1.0, NONE, lift, o + 128.0)
+	for s in SKATERS:
+		var a: float = -TAU * t / float(s[3]) + float(s[4])
+		var q := p + Vector2(cos(a) * s[1], sin(a) * s[2])
+		var sway := 0.12 * sin(t * 2.2 + float(s[4]))
+		v.put("vx_wo_skater" + str(s[0]), q, atan2(-cos(a) * s[2], sin(a) * s[1]) + sway, 1.0, NONE, lift + 1.5, q.y)
+	v.put("vx_wo_skater_v3", p + Vector2(122, 66), t * 3.4, 1.0, NONE, lift + 1.5, p.y + 66.0)
+	v.add_light(p + Vector2(0, 24), lift + 40.0, 170.0, Color(0.55, 0.85, 1.0), 0.3)
+	for x in [-80.0, 80.0]:
+		v.add_light(p + Vector2(x, -104), lift + 58.0, 120.0, Color(1.0, 0.8, 0.5), 0.6)
 
 ## Paper boats, each with a candle, going down the water one after another:
 ## a.to is where they pass out of sight.
@@ -127,3 +134,34 @@ static func _chess(v, a: Dictionary, lift: float, t: float, tint: Color):
 static func _snowbots(v, p: Vector2, lift: float):
 	v.put("vx_wo_snowbot", p + Vector2(-14, 0), 0.1, 0.8, NONE, lift, p.y)
 	v.put("vx_wo_snowbot_s", p + Vector2(18, 4), -0.2, 0.8, NONE, lift, p.y + 4.0)
+
+## A small find that is one model and doesn't move: vx_wo_KIND, k its size,
+## glow a little light of its own.
+static func _still(v, a: Dictionary, lift: float, tint: Color):
+	var how: Dictionary = KINDS[a.kind]
+	v.put("vx_wo_" + str(a.kind), a.p, 0.0, float(how.get("k", 1.0)), tint, lift, a.p.y)
+	if how.has("glow"):
+		v.add_light(a.p + Vector2(0, 14), lift + 22.0, 60.0, how.glow, 0.8)
+
+## The lantern wheel on Bankside's river: the current turns it, its buckets
+## fill a garden of basins, and water flowers go round below in the eddy.
+static func _wheel(v, p: Vector2, lift: float, t: float):
+	const DEEP := 12.0               # how much of it is under water, voxels
+	var q := p + Vector2(-90, 0)
+	var step := t * 0.055 * 12.0 * 4.0       # 12 buckets, 4 pictures from one to the next
+	v.put("vx_wo_wheel_garden", p + Vector2(34, 0), 0.0, 1.0, NONE, lift, p.y - 4.0)
+	v.put("vx_wo_wheel_f%d" % (int(step) % 4), q, 0.0, 1.0, NONE, lift - DEEP * V, p.y)
+	v.put("vx_wo_wheel_stand", q + Vector2(0, 18), 0.0, 1.0, NONE, lift, p.y + 18.0)
+	v.put("vx_wo_wheel_foam", q + Vector2(0, 4), 0.0, 1.0 + 0.04 * sin(t * 1.7), NONE, lift, p.y - 60.0)
+	for i in range(7):
+		var a := t * 0.07 + i * TAU / 7.0 + 0.25 * sin(i * 2.6)
+		var r := 1.0 + 0.12 * sin(i * 1.9)
+		var f := p + Vector2(10.0 + cos(a) * 205.0 * r, 18.0 + sin(a) * 72.0 * r)
+		v.put("vx_wo_lotus" + ("_v2" if i % 3 == 0 else ""), f, a, 1.0, NONE, lift + 0.7 * sin(t * 1.2 + i), f.y)
+		v.add_light(f, lift + 10.0, 50.0, Color(1.0, 0.7, 0.45), 0.7)
+	for i in range(3):
+		var a := -t * 0.14 + i * TAU / 3.0
+		var k := p + Vector2(20.0 + cos(a) * 150.0, 62.0 + sin(a) * 26.0)
+		v.put("vx_cd_koi_" + str(int(t * 5.0 + i) % 4), k, atan2(-cos(a) * 26.0, sin(a) * 150.0), 0.62, NONE, lift - 1.0, k.y)
+	v.add_light(q + Vector2(0, 40), lift + 70.0, 170.0, Color(1.0, 0.72, 0.4), 0.9)
+	v.add_light(p + Vector2(60, 60), lift + 50.0, 190.0, Color(0.6, 0.9, 1.0), 0.7)
