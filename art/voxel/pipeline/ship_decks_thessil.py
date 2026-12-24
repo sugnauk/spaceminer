@@ -6,7 +6,7 @@ kit is "ths" in ship_cabin.py.
 | Ship | What she is | Her own pieces |
 |---|---|---|
 | samara | a seed with room for one | nest (bed), sill (seedlings, a kettle), couch, study, basket |
-| arbour | a garden with a kitchen at one end | hearth, bower, bed_a, bed_b, tree, pod (berth), drawers, vats, press |
+| arbour | a garden with a kitchen at one end | hearth, bower, bed_a, bed_b, tree, leaf_a, leaf_b (beds), drawers, vats, press |
 """
 import math
 
@@ -460,32 +460,37 @@ def tree():
     return m
 
 
-def pod():
-    """A berth like half a seed case, moss inside and a leaf that shuts."""
-    m = model(38, 68, 42)
+def leaf_bed(v):
+    """A bed that is one great leaf: cupped at the edges, its tip curled up at
+    the foot, held off the deck on its own copper stem."""
+    m = model(44, 72, 40)
     X, Y = K.xy(m)
-    e = np.sqrt((X / 15.5) ** 2 + (Y / 32.0) ** 2)
-    for z in range(0, 24):
-        k = 0.86 + 0.14 * math.sin(min(z / 14.0, 1) * 1.57)
-        wall = (e < k) & ((e > k - 0.16) | (z < 9))
-        if z > 13:
-            wall &= Y > 4 + (z - 13) * 1.4
-        m.g[wall, z] = M["th_terra"]
-        m.g[wall & (np.mod(np.floor(np.arctan2(Y, X) * 5), 2) == 0), z] = M["th_terra2"]
-    h = m.heights()
-    rim = (e < 1) & (e > 0.83)
-    for i, j in zip(*np.nonzero(rim & (h > 0))):
-        m.g[i, j, h[i, j] - 1] = M["th_copper"]
-    m.g[e < 0.84, 9:11] = M["th_deep2"]
-    p = rr_mask(m, -8, 12, 8, 23, 4)
-    m.g[p, 11:14] = M["th_cream"]
-    q = (e < 0.8) & (Y < 8)
-    m.g[q, 11:14] = M["th_sage2"]
-    m.g[q & (np.mod(np.floor(Y + np.abs(X) * 0.7 + 90), 7) < 2), 13] = M["th_sage"]
-    m.g[q & (np.abs(X) < 1), 13] = M["th_lime2"]
-    m.g[q & (Y > 5), 14] = M["th_oat"]
-    m.ellipsoid((0, 27, 27), (3.4, 3.4, 3.4), "th_petal")
-    m.ellipsoid((0, 25.6, 26), (2.4, 2.6, 2.4), "th_bloom")
+    top, under, rib, cover, cover2 = (("th_deep", "th_deep2", "th_lime2", "th_petal2", "th_petal"), ("th_lime2", "th_deep", "th_lime", "th_oat", "th_cream"))[v]
+    u = (30 - Y) / 62.0                                                     # 0 at the stem, by the pillow, 1 at the tip
+    w = 20.0 * np.sin(math.pi * np.clip(u * 0.9 + 0.1, 0, 1)) ** 0.62
+    w = np.where((u > 0) & (u < 1), w, 0)
+    on = np.abs(X) < w
+    e = np.clip(np.abs(X) / np.maximum(w, 1), 0, 1)
+    z = 8 + 5.5 * e ** 3 + 11 * np.clip((u - 0.8) / 0.2, 0, 1) ** 2         # cupped, and curling at the tip
+    vein = np.mod(-Y * 1.0 + np.abs(X) * 0.75 + 200, 9) < 1.6
+    for i, j in zip(*np.nonzero(on)):
+        k = int(z[i, j])
+        m.g[i, j, k - 2:k] = M[under]
+        m.g[i, j, k] = M[rib if vein[i, j] or abs(X[i, j]) < 1.3 or e[i, j] > 0.93 else top]
+    for y, h in ((20, 7), (0, 7), (-18, 7)):                                # what it stands on
+        m.box(-1.5, y - 1.5, 0, 1.5, y + 1.5, h, "th_copper2")
+        rod(m, 0, y, 7, 0, 1.4, "th_copper")
+    p = rr_mask(m, -10, 13, 10, 25, 5)
+    m.g[p, 9:13] = M["th_cream"]
+    m.g[K.erode(p, 2), 13] = M["th_cream"]
+    q = (np.abs(X) < w * 0.7) & (Y < 9) & (Y > -7 + np.abs(X) * 0.35)                        # a petal for a blanket
+    m.g[q, 9:12] = M[cover]
+    m.g[q & (np.mod(np.floor(np.hypot(X, Y - 40)), 8) < 1), 11] = M[cover2]
+    m.g[q & (Y > 5), 12] = M[cover2]
+    line3(m, (0, 31, 5), (-9, 32, 24), "th_copper", r=1.2)                  # the stem goes on up, a flower for a lamp
+    line3(m, (-9, 32, 24), (-2, 26, 34), "th_copper", r=1.1)
+    m.ellipsoid((-1, 24, 32), (4, 4, 3.4), "th_petal")
+    m.ellipsoid((-1, 23, 30), (2.8, 3, 2.4), "th_bloom")
     return m
 
 
@@ -557,6 +562,6 @@ def press():
 PIECES = {s: {n: (lambda f=f: booked(f())) for n, f in d.items()} for s, d in {
     "samara": {"part": lambda: part(THS), "nest": nest, "sill": sill, "couch": couch, "study": study, "basket": basket},
     "arbour": {"part": lambda: part(THS), "hearth": hearth, "bower": bower, "bed_a": lambda: garden_bed(0), "bed_b": lambda: garden_bed(1),
-               "tree": tree, "pod": pod, "drawers": drawers, "vats": vats, "press": press},
+               "tree": tree, "leaf_a": lambda: leaf_bed(0), "leaf_b": lambda: leaf_bed(1), "drawers": drawers, "vats": vats, "press": press},
 }.items()}
 DECKS = {"samara": samara_deck, "arbour": arbour_deck}
