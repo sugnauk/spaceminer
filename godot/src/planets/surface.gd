@@ -17,6 +17,7 @@ extends "res://src/stations/derelict.gd"
 ## {site_key, pad}; leaving calls g.landing.take_off() (the ascent), or
 ## falls back to the scene exit when there is no landing module.
 
+const Gangway := preload("res://src/art/gangway.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
@@ -60,6 +61,7 @@ const Gear := preload("res://src/art/landing_gear.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
 const FieldJobs := preload("res://src/planets/field_jobs.gd")
+var way_k := 1.0                 # your ship's ramp or stairs: 1 down (you have just come out), 0 away
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
@@ -67,6 +69,7 @@ var zoom := SF_ZOOM               # dev: --surface-zoom for wide review shots
 const STEP_UP := 0.4             # terrace levels you can step in one move (ramps only)
 const SEE_OVER := 0.45           # terrain this far above both ends blocks sight and shots
 const CUT_T := 4.0               # seconds to cut a salvage part free by hand
+const WAY_IN := 22.0             # how far under the stern the sill of her ramp is
 const SHIP_R := 46.0             # stand this close to the ramp to board
 const SKY_SHARE := 0.3           # most of the screen the sky may take at the back ridge
 const NPC_SPEED := 34.0
@@ -326,6 +329,27 @@ func setup(game, o := {}):
 		if ship_len > 0.0:
 			start_pad_fly("in")
 	_process(0.0)
+
+## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
+## near, away as you walk off, and up before she lifts.
+func step_way(dt: float):
+	var near_it: bool = pfly == null and not driving() and player.p.distance_to(ramp_p) < Gangway.REACH + ship_way_out()
+	var was := way_k
+	way_k = move_toward(way_k, 1.0 if near_it else 0.0, dt / (1.5 if pfly == null else 0.5))
+	if visible_at(ramp_p, 200.0) and g.get("audio") != null and not g.smoke:
+		if was <= 0.0 and way_k > 0.0 or was >= 1.0 and way_k < 1.0:
+			g.audio.play("hangar_seal", Vector2.ZERO, -14.0)
+		elif was < 1.0 and way_k >= 1.0:
+			g.audio.play("clamp", Vector2.ZERO, -12.0)
+
+func ship_way_out() -> float:
+	return 2.0 * T
+
+func draw_way(v):
+	var maker: String = Gangway.maker_of(g.db, ship_model)
+	if maker != "" and way_k > 0.0:
+		var c: Vector2 = ship_pad.c
+		Gangway.outside(v, maker, c + Vector2(0, ship_len * 0.5 - WAY_IN), way_k, ground_lift(c), c.y + ship_len * 0.45)
 
 ## The flown final approach ("in") or lift-off ("out") over this site.
 func start_pad_fly(how: String):
@@ -1475,6 +1499,7 @@ func _process(dt: float):
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
+	step_way(dt)
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
 	busy = busy or (g.get("entrances") != null and g.entrances.on())      # looking out over a new city
@@ -2377,6 +2402,7 @@ func draw_room(v):
 		var paint := ship_paint()
 		Parts.put_hull(v, ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45, g.vworld.fit.parts.parked() if g != null and g.get("vworld") != null and not g.S.is_empty() else null)
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
+		draw_way(v)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
 	_traffic_draw(v)
 	if map.has("stops"):

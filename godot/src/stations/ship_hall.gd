@@ -858,7 +858,7 @@ func blocked(p: Vector2, r: float) -> bool:
 			continue
 		if crowd_step:
 			return true
-		if d.ship.blocked(box, p):
+		if d.ship.blocked(box, p) or (d.ship.way != null and d.ship.way.blocks(box)):
 			return true
 	if p.y < 0.0 or box.position.y < -6.0:
 		# past the north wall only the gangways and the decks hold you up
@@ -977,7 +977,10 @@ func step_ship(dt: float):
 		fit_out()
 		while (at_it or dt <= 0.0) and ready_step < 3:
 			fit_out()
-	cut.step(dt, at_it and is_same(best, open_d) and ready_step >= 3)
+	var way = open_d.ship.way
+	if way != null and ready_step >= 3:
+		way.step(dt, [player.p], [player.p], true, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+	cut.step(dt, ready_step >= 3 and ((at_it and is_same(best, open_d)) or (way != null and way.busy())))
 	if deck_bake != null:
 		deck_bake.visible = cut.k > 0.0 and ready_step >= 3
 
