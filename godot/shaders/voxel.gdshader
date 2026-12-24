@@ -139,7 +139,7 @@ uniform int wall_w = 3;                         // wall thickness in texels (mor
 uniform vec4 hole_rect = vec4(0.0);
 uniform vec4 hole_rect2 = vec4(0.0);            // the narrower bridge and nose ahead of it
 uniform int holes_n = 0;                        // a deck in the hull's own shape: a rect a room instead
-uniform vec4 holes[6];
+uniform vec4 holes[14];                         // (HOLES in hull_cut.gd)
 uniform float stern_x = -1.0;                   // columns aft of this (texel x) are cut down to wall_z too
 uniform float bow_x = 1e6;                     // and forward of this, ahead of the bridge
 uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the ramp)

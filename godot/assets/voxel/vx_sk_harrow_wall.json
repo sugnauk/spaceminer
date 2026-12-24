@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_harrow_wall",
+ "voxel": 1.5,
+ "w": 216,
+ "h": 42,
+ "pad": 1,
+ "depth": 68,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

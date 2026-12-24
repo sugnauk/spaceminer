@@ -461,7 +461,7 @@ func add_parked(d: Dictionary, stern: Vector2):
 	d.rx = float(d.beam) * 0.5
 	d.ry = len * 0.5
 	var hd: Dictionary = g.db.hull(int(d.hull))
-	var rows: int = ShipLayout.size_for(d.dims, str(hd.cls)).y
+	var rows: int = ShipLayout.size_for(d.dims, str(hd.cls), hd).y
 	# the ramp's foot comes out level with the stern, as in the hangars
 	var c: Vector2 = d.p + Vector2(0, ShipLayout.hull_ahead(str(d.key), len / T, rows) * T)
 	var sh = ShipLayout.new(str(d.key), c, d.dims, hd)

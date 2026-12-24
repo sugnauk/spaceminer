@@ -31,6 +31,8 @@ const CUT_Z := 24.0
 const RAMP_IN := 3.5
 ## Reveal speed (whole -> open per second).
 const SPEED := 2.4
+## Rects a deck in the hull's own shape may take (holes in the shader).
+const HOLES := 14
 
 var live                         # the scene's live Voxel layer
 var layer                        # the cut hull's own Voxel layer
@@ -176,10 +178,10 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	layer.material.set_shader_parameter("door_rect", door)
 
 func _set_holes():
-	var six := holes.duplicate()
-	six.resize(6)
-	layer.material.set_shader_parameter("holes", six)
-	layer.material.set_shader_parameter("holes_n", mini(holes.size(), 6))
+	var all := holes.duplicate()
+	all.resize(HOLES)
+	layer.material.set_shader_parameter("holes", all)
+	layer.material.set_shader_parameter("holes_n", mini(holes.size(), HOLES))
 
 ## A world rect in the model's data map texels (x0, y0, x1, y1).
 func texels(d: Rect2, s, u: float) -> Vector4:
