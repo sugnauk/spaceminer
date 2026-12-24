@@ -5,8 +5,8 @@ ship_cabin.py.
 
 | Ship | What she is | Her own pieces |
 |---|---|---|
-| cantor | a room to practise in, for one | cradle (bed), harp (glass bells), tubes (the songs it carries), scores, desk, tea |
-| chorale | a choir with a hold | hearth, stalls (a bench under bells), heart (the ring's voice), tines_a, tines_b, shell (berth), robes, coils, bench, scores, organ, mats |
+| cantor | a room to practise in, for one | cradle (bed), harp (glass bells), tubes (the songs it carries) |
+| chorale | a choir with a hold | hearth, stalls (a bench under bells), heart (the ring's voice), tines_a, tines_b, shell (berth), robes, coils, bench |
 """
 import math
 
@@ -121,12 +121,11 @@ def cushion(m, x, y, r, mat, rim, z=0):
 def cantor_deck():
     """One note, struck where the pilot sits, runs the length of the ship in
     gold; the line of song on the hold floor is the last one it delivered."""
-    d = Deck(9, 13, "oru_stone3")
-    d.X = d.X - 2                                                     # (drawn from the hold's port side: the wing rooms lie either side)
+    d = Deck(5, 13, "oru_stone3")
     br = d.area(0, 0, 5, 5)
     d.put(br, "oru_indigo")
     ripples(d, br, 2.5, 1.7, 0.62, 4.0)
-    hab = d.area(-2, 5, 7, 10)
+    hab = d.area(0, 5, 5, 10)
     stone(d, hab, 4)
     ripples(d, hab, 2.5, 1.7, 0.62, 9.0, r0=3.3)
     rug = d.area(1.55, 6.5, 3.55, 9.35, 0.95)
@@ -140,16 +139,9 @@ def cantor_deck():
     d.put(ho & (np.abs(d.X - 2.5) < 0.72), "oru_plum3")
     d.put(ho & (np.abs(np.abs(d.X - 2.5) - 0.72) < 0.04), "gold", 1)
     written(d, ho, 2.5, 10.9, 12.9, 3)
-    for x0, x1, y0, y1 in ((0, 0.1, 10, 13), (4.9, 5, 10, 13), (-2, -1.9, 5, 10), (6.9, 7, 5, 10)):
-        d.put(d.area(x0, y0, x1, y1), "gold2", 1)
-    for x in (-0.75, 5.75):                                           # a carpet in either wing
-        q = d.area(x - 1.0, 6.45, x + 1.0, 9.55, 0.3)
-        d.put(q, "oru_plum2", 1)
-        d.put(q & ~d.area(x - 0.92, 6.53, x + 0.92, 9.47, 0.24), "gold", 1)
-        d.put(q & ~d.area(x - 0.8, 6.65, x + 0.8, 9.35, 0.16) & d.area(x - 0.86, 6.59, x + 0.86, 9.41, 0.2), "oru_lilac2", 1)
+    for x0, x1 in ((0, 0.1), (4.9, 5)):
+        d.put(d.area(x0, 5, x1, 13), "gold2", 1)
     d.wear(ho & (d.h == 0), "oru_stone2", 10, 3, 0.3)
-    d.X = d.X + 2
-    d.outline([(0, 5, 3), (10, 13, 2)])
     return d
 
 
@@ -237,24 +229,21 @@ def tubes():
 def chorale_deck():
     """Two notes: the pilot's and the ring's. Where they meet, in the middle
     of the ship, the gold lines cross."""
-    d = Deck(11, 23, "oru_stone3")
-    d.X = d.X - 2                                                     # (as the Cantor's)
+    d = Deck(7, 23, "oru_stone3")
     br = d.area(0, 0, 7, 5)
     d.put(br, "oru_indigo")
     ripples(d, br, 3.5, 1.6, 0.7, 5.0)
-    hab = d.area(-2, 5, 9, 10)
+    hab = d.area(0, 5, 7, 10)
     boards(d, hab, 12)
-    for x in (-0.2, 7.2):                                             # a round carpet in either wing
-        d.put(hab & d.ring(x, 7.95, 0, 1.6), "oru_plum2", 1)
-        ripples(d, hab, x, 7.95, 0.33, 1.55, ("oru_lilac2", "oru_plum"))
-        d.put(hab & d.ring(x, 7.95, 1.52, 1.6), "gold", 1)
+    ripples(d, hab, 1.8, 7.95, 0.33, 1.55, ("oru_plum", "oru_plum2"))
+    d.put(hab & d.ring(1.8, 7.95, 1.52, 1.6), "gold", 1)
     run = d.area(3.05, 5.3, 4.35, 9.75, 0.3)
     d.put(run, "oru_plum2", 1)
     d.put(run & ~d.area(3.13, 5.38, 4.27, 9.67, 0.25), "gold", 1)
     written(d, run, 3.7, 5.7, 9.4, 8, "oru_lilac")
-    ch = d.area(-1, 10, 8, 15)
+    ch = d.area(0, 10, 7, 15)
     stone(d, ch, 5)
-    ripples(d, ch, 3.5, 12.95, 0.42, 5.2, r0=1.0)
+    ripples(d, ch, 3.5, 12.95, 0.42, 4.2, r0=1.0)
     d.put(ch & d.ring(3.5, 12.95, 0, 1.18), "oru_plum3")
     d.put(ch & d.ring(3.5, 12.95, 1.1, 1.2), "gold", 1)
     a = np.degrees(np.arctan2(d.Y - 12.95, d.X - 3.5))
@@ -271,8 +260,7 @@ def chorale_deck():
     d.put(ho & (np.abs(np.abs(d.X - 3.5) - 0.95) < 0.04), "gold", 1)
     written(d, ho, 3.5, 19.1, 22.8, 21)
     d.wear((ho | ch) & (d.h == 0), "oru_stone2", 22, 4, 0.4)
-    d.X = d.X + 2
-    d.outline([(0, 5, 3), (10, 15, 1), (15, 23, 3)])
+    d.outline([(15, 23, 1)])
     return d
 
 
@@ -457,97 +445,9 @@ def bench():
     return m
 
 
-def scores():
-    """A tall case of written songs: rolls, books and one left open."""
-    m = model(56, 24, 58)
-    m.box(-25, -5, 0, 25, 9, 52, "oru_plum2")
-    m.box(-26, -6, 50, 26, 10, 53, "gold")
-    m.box(-26, -6, 0, 26, 10, 3, "gold2")
-    k = np.random.RandomState(8)
-    c = ("oru_lilac", "oru_indigo", "fabric_oat", "oru_orchid", "oru_plum", "gold2")
-    for z in (5, 20, 35):
-        front(m, -23, 23, z, z + 12, "oru_plum3", proud=1)
-        x = -22
-        while x < 19:
-            w = int(k.randint(2, 5))
-            front(m, x, x + w, z, z + int(k.randint(7, 12)), c[k.randint(6)], proud=2)
-            x += w + (1 if k.rand() < 0.3 else 0)
-        front(m, -24, 24, z - 1, z, "gold", proud=2)
-    light(m, -18, 0, 55, 2.6)
-    return m
-
-
-def desk():
-    """Where songs get written down: a slanted board under a lamp."""
-    m = model(56, 34, 42)
-    x, y, z = np.broadcast_arrays(*m._grid())
-    m.box(-24, -7, 0, -10, 11, 14, "oru_indigo")
-    m.box(10, -7, 0, 24, 11, 14, "oru_indigo")
-    for a in (-23, 11):
-        front(m, a, a + 12, 2, 12, "oru_plum2", proud=1)
-        front(m, a + 4, a + 8, 7, 8, "gold", proud=1)
-    m.box(-26, -9, 14, 26, 13, 16, "wood_warm")
-    front(m, -26, 26, 14, 16, "gold")
-    board = (np.abs(x + 3) < 14) & (y > -7) & (y < 9) & (z >= 16) & (z < 18 + (y + 7) * 0.5)
-    m.fill(board, "oru_plum")
-    page = board & (np.abs(x + 3) < 11) & (z >= 17 + (y + 7) * 0.5) & (y > -5) & (y < 8)
-    m.fill(page, "fabric_oat")
-    m.fill(page & (np.mod(np.floor(y + 40), 3) == 0) & (np.abs(x + 3) < 9), "oru_plum")
-    line3(m, (18, 8, 16), (18, 8, 32), "gold2", r=0.9)
-    line3(m, (18, 8, 32), (10, 3, 34), "gold2", r=0.9)
-    light(m, 9, 2, 32, 3.0)
-    rod(m, 19, -3, 2.4, 16, 21, "fabric_oat")
-    rod(m, -21, 2, 2, 16, 22, "oru_lilac")
-    return m
-
-
-def tea():
-    """A low table for two, and the two cushions."""
-    m = model(36, 60, 24)
-    cushion(m, 0, 20, 8, "oru_indigo", "oru_lilac")
-    cushion(m, 0, -20, 8, "oru_orchid", "gold")
-    rod(m, 0, 0, 4, 0, 9, "oru_plum")
-    rod(m, 0, 0, 10, 9, 11, "wood_warm")
-    X, Y = K.xy(m)
-    r = np.hypot(X, Y)
-    m.g[(r < 10.6) & (r > 9), 9:12] = M["gold"]
-    light(m, 0, 3, 14, 2.6)
-    for x, y in ((-5, -4), (5, -3)):
-        rod(m, x, y, 2.4, 11, 14, "fabric_oat")
-        rod(m, x, y, 1.4, 13, 14.2, "rust2")
-    return m
-
-
-def organ():
-    """Pipes let into the wing's forward wall, tallest in the middle."""
-    m = model(60, 30, 62)
-    m.box(-26, -6, 0, 26, 11, 18, "oru_plum2")
-    front(m, -25, 25, 2, 8, "oru_indigo", proud=1)
-    m.box(-27, -8, 16, 27, 11, 18, "gold")
-    for i in range(9):
-        x, h = -22 + i * 5.5, 54 - abs(i - 4) * 6
-        rod(m, x, 5, 2.5, 18, h, ("gold", "oru_lilac")[i % 2])
-        rod(m, x, 5, 2.9, h - 2, h, "gold2")
-        front(m, int(x) - 1, int(x) + 1, 21, 24, "oru_plum3")
-    m.box(-15, -11, 18, 15, -4, 20, "fabric_oat")
-    X, Y = K.xy(m)
-    m.g[(np.abs(X) < 15) & (Y > -8) & (Y < -4) & (np.mod(np.floor(X + 60), 3) == 0), 19] = M["oru_plum"]
-    light(m, -24, -4, 21, 2.6)
-    light(m, 24, -4, 21, 2.6)
-    return m
-
-
-def mats():
-    """Three cushions in a bow, facing the heart."""
-    m = model(72, 30, 14)
-    for x, y, c, t in ((-23, 3, "oru_orchid", "gold"), (0, -3, "oru_indigo", "oru_lilac"), (23, 3, "oru_lilac2", "gold")):
-        cushion(m, x, y, 8, c, t)
-    return m
-
-
 PIECES = {
-    "cantor": {"part": lambda: part(ORU), "cradle": cradle, "harp": harp, "tubes": tubes, "scores": scores, "desk": desk, "tea": tea},
+    "cantor": {"part": lambda: part(ORU), "cradle": cradle, "harp": harp, "tubes": tubes},
     "chorale": {"part": lambda: part(ORU), "hearth": hearth, "stalls": stalls, "heart": heart, "tines_a": lambda: tines(0), "tines_b": lambda: tines(1),
-                "shell": shell, "robes": robes, "coils": coils, "bench": bench, "scores": scores, "organ": organ, "mats": mats},
+                "shell": shell, "robes": robes, "coils": coils, "bench": bench},
 }
 DECKS = {"cantor": cantor_deck, "chorale": chorale_deck}

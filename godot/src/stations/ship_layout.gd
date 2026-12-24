@@ -65,8 +65,7 @@ const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 ## outline: `k` times the size, the stern running on `aft` tiles past the
 ## ramp's foot, and the share of the beam left with the wings folded. `tail`
 ## is how far (tiles) either side of the middle the stern stays when she is
-## open: what sticks out past that is cleared (hull_cut.gd). `wide` is how
-## far past the widest room the hull beside the deck is cut down with it.
+## open: what sticks out past that is cleared (hull_cut.gd).
 const GROWN := {
 	"sojourn": {"k": 1.1, "aft": 3.0},
 	"stevedore": {"k": 1.05, "aft": 2.0},
@@ -140,8 +139,8 @@ const GROWN := {
 	"mistral": {"k": 1.2},
 	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.64},
 	"arbour": {"k": 1.25, "aft": 5.5},
-	"cantor": {"k": 1.5, "aft": 2.9, "folded": 0.7, "tail": 2.9},
-	"chorale": {"k": 1.25, "aft": 1.0, "tail": 3.7, "wide": 1.2},
+	"cantor": {"k": 1.5, "aft": 2.9, "folded": 0.66},
+	"chorale": {"k": 1.25, "aft": 1.0, "tail": 3.7},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.

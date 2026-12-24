@@ -66,7 +66,7 @@ WINGS = {
     "nocturne": wing(45, (-40, 30), sweep=0.25),
     "cormorant": wing(44, (-110, 0), droop=0.95),
     # ---- the Oruun: a courier puts its hands together
-    "cantor": wing(37, (-62, -20), sweep=0.12),
+    "cantor": wing(21, (-62, -14), sweep=0.12),
     # ---- the Thessil
     "samara": wing(46, (-70, 40)),
 }
