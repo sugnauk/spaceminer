@@ -722,7 +722,7 @@ func _fit(kind: String, p: Vector2, room: String, own := ""):
 	var half := Vector2(w * T * 0.42, 8.0) if rr == 1 else Vector2(w * T * 0.3, rr * T * 0.47)
 	var order := p.y
 	if own != "" and kind == "bunk":
-		var s0 := Decks.BERTHS.get(own, Vector2.ZERO) as Vector2
+		var s0 := Decks.berth(own)
 		half = s0 * T if s0 != Vector2.ZERO else half
 	match kind:
 		"stand", "jump_seat":

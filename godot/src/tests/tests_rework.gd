@@ -3821,7 +3821,7 @@ func test_ship_kits():
 func test_ship_decks():
 	var SL = preload("res://src/stations/ship_layout.gd")
 	var Decks = preload("res://src/stations/ship_decks.gd")
-	for key in Decks.PLANS:
+	for key in Decks.all():
 		var h: Dictionary = g.db.data.HULLS.filter(func(q): return str(q.key) == key)[0]
 		var dims: Vector2 = SL.shuttle_dims("vx_ship_" + key)
 		var lay = SL.new(key, Vector2(600, 300), dims, h)
@@ -3847,6 +3847,11 @@ func test_ship_decks():
 			if str(r[0]) != "nose" and not rooms.has(str(r[0])):
 				far.append(r[0])
 		ok(far.is_empty(), "%s: you can walk to every room and fitting %s" % [key, far])
+		if lay.first_row("hab") >= 0:
+			var door: Vector2 = lay.tile(lay.door_x(5), 6)
+			ok(lay.leaves_way([]) and not lay.leaves_way([Rect2(door - Vector2(14, 12), Vector2(28, 24))]), "%s: furniture may not shut a doorway" % key)
+		if str(h.cls) == "S":
+			continue                     # no crew aboard a small ship
 		var n := {}
 		far.clear()
 		for s in lay.spots():
@@ -3856,8 +3861,6 @@ func test_ship_decks():
 				far.append([s.kind, snappedf(s.p.distance_to(s.by), 0.1)])
 		ok(int(n.get("seat", 0)) >= 4 and int(n.get("bunk", 0)) >= 2 and ["brew", "helm", "gun", "engine", "med", "hold"].all(func(k): return n.has(k)), "%s: a table, bunks and stations for a crew %s" % [key, n])
 		ok(far.is_empty(), "%s: the crew can walk to all of them %s" % [key, far])
-		var door: Vector2 = lay.tile(lay.door_x(5), 6)
-		ok(lay.leaves_way([]) and not lay.leaves_way([Rect2(door - Vector2(14, 12), Vector2(28, 24))]), "%s: furniture may not shut a doorway" % key)
 
 func _ship_way(lay) -> bool:
 	var st := 6.0

@@ -12,6 +12,8 @@ Run from the repo root:
 | trawler | a working boat | range, booth, barrels, coats, berth, winch, sorter, nets, magnet, bins |
 | halberd | built round her guns | gunner, brief, weights, carousel, shells, berth, shield |
 
+The small ships are in ship_decks_small.py.
+
 Decks: a ship's whole floor is one painting (32 to the tile, drawn from the
 nose down), cut into slabs of SLAB rows: vx_sk_<ship>_deck_<n>, BASE voxels
 thick with one more for what stands proud of it.
@@ -58,6 +60,7 @@ class Deck:
 
     def __init__(self, cols, rows, base):
         self.cols, self.rows = cols, rows
+        self.nose, self.fore = 2, 5        # rows of glazed nose, and of nose and bridge
         self.c = np.full((rows * 32, cols * 32), M[base], np.uint8)
         self.h = np.zeros((rows * 32, cols * 32), np.int8)
         v, u = np.mgrid[0:rows * 32, 0:cols * 32]
@@ -134,7 +137,7 @@ class Deck:
                  "L": "10000100001000010000100001000011111", "M": "10001110111010110101100011000110001", "N": "10001110011010110011100011000110001",
                  "O": "01110100011000110001100011000101110", "P": "11110100011000111110100001000010000", "R": "11110100011000111110101001001010001",
                  "S": "01111100001000001110000010000111110", "T": "11111001000010000100001000010000100", "U": "10001100011000110001100011000101110",
-                 "W": "10001100011000110101101011101110001", "0": "01110100011001110101110011000101110", "1": "00100011000010000100001000010001110",
+                 "V": "10001100011000110001100010101000100", "W": "10001100011000110101101011101110001", "0": "01110100011001110101110011000101110", "1": "00100011000010000100001000010001110",
                  "2": "01110100010000100110010001000011111", "4": "00010001100101010010111110001000010", "7": "11111000010001000100010000100001000",
                  "-": "00000000000000011111000000000000000", " ": "0" * 35, "C": "01111100001000010000100001000001111", "Y": "10001100010101000100001000010000100"}
         for n, ch in enumerate(s):
@@ -149,7 +152,8 @@ class Deck:
     def slabs(self, ship):
         out = {}
         # the glazed nose is a model of its own, and the bridge a tile narrower each side
-        self.c[(self.Y < 2) | ((self.Y < 5) & ((self.X < 1) | (self.X >= self.cols - 1)))] = 0
+        side = 1 if self.cols >= 5 else 0
+        self.c[(self.Y < self.nose) | ((self.Y < self.fore) & ((self.X < side) | (self.X >= self.cols - side)))] = 0
         for n, r0 in enumerate(range(0, self.rows, SLAB)):
             r1 = min(self.rows, r0 + SLAB)
 
@@ -1338,6 +1342,9 @@ DECKS = {"nomad": nomad_deck, "trawler": trawler_deck, "halberd": halberd_deck}
 
 
 def main():
+    import ship_decks_small as small
+    PIECES.update(small.PIECES)
+    DECKS.update(small.DECKS)
     want = sys.argv[1:]
     done = 0
     for ship, pieces in PIECES.items():

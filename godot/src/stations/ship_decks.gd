@@ -20,6 +20,9 @@ extends RefCounted
 ##          0 east, 90 aft]; ship_layout.spots() lists the kinds
 ##  lights  [x, y, reach, colour, strength]
 
+## Small ships are in ship_decks_small.gd; plan() and all() know them both.
+
+const Small := preload("res://src/stations/ship_decks_small.gd")
 const WARM := Color(1.0, 0.76, 0.48)
 const FIRE := Color(1.0, 0.5, 0.18)
 const LAMP := Color(1.0, 0.86, 0.68)
@@ -136,7 +139,15 @@ const PLANS := {
 	},
 }
 
+## Every drawn deck, by hull.
+static func all() -> Dictionary:
+	return PLANS.merged(Small.PLANS)
+
+## How far a bunk of the ship's own reaches (Vector2.ZERO: like any other).
+static func berth(model: String) -> Vector2:
+	return BERTHS.get(model, Small.BERTHS.get(model, Vector2.ZERO))
+
 ## The hand-drawn plan of a hull at this deck size ({} = none).
 static func plan(key: String, cols: int, rows: int) -> Dictionary:
-	var p: Dictionary = PLANS.get(key, {})
+	var p: Dictionary = PLANS.get(key, Small.PLANS.get(key, {}))
 	return p if not p.is_empty() and int(p.size[0]) == cols and int(p.size[1]) == rows else {}
