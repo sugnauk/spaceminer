@@ -12,7 +12,7 @@ how a nose is built.
 | kestrel | two drums of shells, feeding forward |
 | hound | the tracking scope |
 | talon | every colour of paint there is |
-| swift | a slice of beach |
+| swift | the attitude ball in its bank, the air duct that feeds it, rams for the canards |
 | vesper | a water basin in a moss garden |
 | gemini | a table tennis table, down the middle of course |
 | skiff | washing on a line over a window box |
@@ -38,7 +38,9 @@ import random
 
 import numpy as np
 
+import bow_works as P
 import voxlib as V
+from nose_kit import PAL, flush
 from ship_cabin import DECK, S, cushion
 from ship_noses import Nose, bay
 from ship_noses_hull import shelf
@@ -304,36 +306,69 @@ def talon():
 
 
 def swift():
-    s = S["hlx"]
+    """The attitude ball, and what tells it which way is up. Air comes in at
+    the tip, one duct brings it aft and forks round the ball; rams work the
+    canards off the same frames. Speed to port of it, load to starboard."""
+    s, pal = S["hlx"], PAL["hlx"]
     n = bay("swift", "bow", 0.7)
-    n.deck(s, ("ter_sand", "ter_sand", "ter_sand"))
-    n.on(n.room & (np.random.RandomState(1).rand(*n.X.shape) > 0.8), "fabric_oat")
-    edge = -0.65 + 0.12 * np.sin(n.X * 4) + 0.05 * np.sin(n.X * 9)
-    n.on(n.room & (n.Y < edge + 0.12), "ivory")
-    n.on(n.room & (n.Y < edge), "teal_glow_dim")
-    n.on(n.room & (n.Y < edge - 0.2), "st_teal2")
-    n.on(n.room & (n.Y < edge - 0.27) & (n.Y > edge - 0.33), "ivory")
+    n.deck(s, ("gunmetal", "gunmetal2", "steel2"), [(-1.1, -1.35, 1.1, -0.5)])
+    for y in (-1.4, -0.75):
+        P.frame(n, pal, y, 4, 12, 0.1)
+    # the air: in at the tip, a filter, a fork to either side of the ball
+    P.duct(n, pal, 0, -1.62, -0.95, 8, 10, None, 7, 1)
+    n.barrel(0, -0.95, -0.6, 10.5, 10, "blue2")
+    for y in (-0.9, -0.8, -0.7):
+        n.barrel(0, y, y + 0.04, 11.2, 10, "helix_glow")
+    for sx in (-1, 1):
+        n.pipe([(sx * 0.2, -0.72, 10), (sx * 0.62, -0.66, 10), (sx * 0.95, -0.42, 9), (sx * 1.02, -0.2, 8)], 4.2, "helix_white2")
+        n.pipe([(sx * 0.62, -0.66, 10), (sx * 0.68, -0.64, 10)], 5.4, "helix_cyan")
+        P.tank(n, pal, sx * 0.72, -1.45, -0.92, 5, "line")
+        n.pipe([(sx * 0.72, -1.2, 9), (sx * 0.25, -1.15, 13)], 1.5, "copper")
+        P.ram(n, pal, (sx * 1.0, -0.88, 8), (sx * 1.28, -0.5, 8))
+        P.valve(n, pal, sx * 0.46, -1.22, 14, 0.13)
+    # the bank, and the ball in the middle of it
+    P.bank(n, pal, -0.3, 1.62, 8)
     n.glass(s, 18)
-    n.drum(-0.55, 0.15, 1.2, 0, 30, "ivory")                   # parasol
-    d, a = polar(n, -0.55, 0.15)
-    for z in range(5):
-        r = 0.62 - z * 0.13
-        q = d < r
-        n.m.g[q, DECK + 26 + z] = M["ivory"]
-        n.m.g[q & (np.mod(a, 60) < 30), DECK + 26 + z] = M["red2"]
-    n.ball(-0.55, 0.15, 32, 1.6, "gold")
-    q = np.abs(n.X - 0.55 - (n.Y - 0.1) * 0.25) < 0.17 * np.sqrt(np.clip(1 - ((n.Y - 0.1) / 0.85) ** 2, 0, 1))
-    n.m.g[q, DECK:DECK + 3] = M["ivory"]                       # a board, a towel
-    n.m.g[q & (np.abs(n.X - 0.55 - (n.Y - 0.1) * 0.25) < 0.04), DECK:DECK + 3] = M["helix_cyan"]
-    n.m.g[q & (n.Y > 0.45), DECK:DECK + 3] = M["rust"]
-    t = (np.abs(n.X + 0.4) < 0.24) & (np.abs(n.Y - 0.62) < 0.42)
-    n.on(t, "teal2", 1)
-    n.on(t & (np.mod(n.Y, 0.2) < 0.07), "ochre", 1)
-    n.ball(1.05, 0.55, 6, 6, "opt_yellow")
-    for x, y, c in ((-1.1, -0.2, "neon_pink2"), (0.05, -0.25, "ivory"), (1.0, -0.15, "rust"), (0.1, 0.9, "fabric_rust")):
-        n.ball(x, y, 1, (2.4, 2, 1.8), c)
-    n.drum(-1.1, 0.75, 5, 0, 9, "red2", 6)
-    n.drum(-1.1, 0.75, 4.5, 8, 9.5, "ter_sand")
+    x0, y0, z0 = 0.0, 0.6, 12
+    d, a = polar(n, x0, y0)
+    n.m.g[d < 0.98, DECK:DECK + 11] = M["steel2"]
+    n.m.g[(d < 0.98) & (d > 0.93), DECK + 7:DECK + 9] = M["helix_cyan"]
+    n.m.g[d < 0.95, DECK + 11] = M["helix_white2"]
+    n.m.g[d < 0.8, DECK + 1:DECK + 12] = M["dark"]
+    for k in range(-6, 7):
+        t = math.radians(270 + k * 15)
+        big = k % 2 == 0
+        n.pipe([(0.9 * math.cos(t), y0 + 0.9 * math.sin(t), 12), ((0.82 if big else 0.86) * math.cos(t), y0 + (0.82 if big else 0.86) * math.sin(t), 12)], 0.9 if big else 0.6, "gunmetal2")
+    # the ball: sky over ground, banked, a ladder of pitch lines
+    gx, gy, gz = n.m._grid()
+    bx, by, bz = (gx - n.x(x0)) / 23.0, (gy - n.y(y0)) / 23.0, (gz - DECK - z0) / 23.0
+    ball = bx ** 2 + by ** 2 + bz ** 2 < 1
+    bank = math.radians(14)
+    up = -bx * math.sin(bank) + by * math.cos(bank)
+    along = bx * math.cos(bank) + by * math.sin(bank)
+    n.m.fill(ball, "blue2")
+    n.m.fill(ball & (up > 0.0), "helix_cyan")
+    n.m.fill(ball & (up < -0.1), "opt_iron")
+    n.m.fill(ball & (np.abs(up + 0.05) < 0.05), "helix_white")
+    for k, w in ((-0.68, 0.3), (-0.48, 0.18), (-0.28, 0.3), (0.2, 0.18), (0.42, 0.3), (0.64, 0.18)):
+        n.m.fill(ball & (np.abs(up - k) < 0.042) & (np.abs(along) < w), "helix_white" if k > 0 else "ochre")
+    # her own wings, fixed over it, and the bearings it turns in
+    for sx in (-1, 1):
+        n.box(sx * 0.86 - 0.1, y0 - 0.14, sx * 0.86 + 0.1, y0 + 0.14, 11, 25, "steel2")
+        n.box(sx * 0.86 - 0.1, y0 - 0.14, sx * 0.86 + 0.1, y0 + 0.14, 25, 27, "helix_cyan")
+        n.pipe([(sx * 0.8, y0 + 0.06, 27), (sx * 0.62, y0 + 0.06, 33), (sx * 0.36, y0 + 0.06, 36), (sx * 0.27, y0 + 0.15, 35)], 1.2, "lamp_amber")
+        # a ladder let into the bank either side, a small gauge under it
+        at, c = ((0.62, "lamp_green"), (0.38, "lamp_amber"))[sx > 0]
+        a0, a1 = sorted((sx * 1.05, sx * 1.42))
+        flush(n, pal, a0, -0.12, a1, 0.98, 8)
+        for k in range(9):
+            b0, b1 = sorted((sx * 1.11, sx * (1.23 if k % 2 == 0 else 1.17)))
+            n.box(b0, 0.88 - k * 0.11, b1, 0.91 - k * 0.11, 8, 9, "helix_white")
+        b0, b1 = sorted((sx * 1.27, sx * 1.35))
+        n.box(b0, 0.9 - at * 0.95, b1, 0.92, 8, 9, c)
+        n.box(sx * 1.3 - 0.07, 0.86 - at * 0.95, sx * 1.3 + 0.07, 0.92 - at * 0.95, 8, 11, "helix_white")
+        P.gauge(n, pal, sx * 1.24, 1.24, 0.17, 9, 2.2 if sx > 0 else 4.4)
+    n.ball(0, y0 + 0.06, 37, 1.6, "lamp_amber")
     return n.m
 
 

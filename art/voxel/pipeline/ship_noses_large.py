@@ -4,7 +4,7 @@ See ship_noses.py for how a nose is built.
 
 | Ship | What is in her nose |
 |---|---|
-| dreadminer | the year's pumpkins, and a marrow |
+| dreadminer | the drives of her drill jaws, and the rock scanner in the bank that runs them |
 | forge | a chandelier, laid out to be hung |
 | tender | a turntable and the engine on it |
 | harrow | base camp |
@@ -18,7 +18,7 @@ See ship_noses.py for how a nose is built.
 | cauldron | spices |
 | leviathan | the paddling pool |
 | bastion | the castle, small, with a moat |
-| monarch | a hedge maze |
+| monarch | two launch tubes worked by steam, the flight plot of her ten drones in the bank behind |
 | worldbreaker | the cup, and everyone's scarves |
 | derrick | the desert, and the water tower |
 | clydesdale | turtles |
@@ -39,7 +39,10 @@ import random
 
 import numpy as np
 
+import bow_works as P
+import kit_station as K
 import voxlib as V
+from nose_kit import PAL, flush, tray
 from ship_cabin import DECK, S, cushion
 from ship_noses import bay
 from ship_noses_hull import console, shelf
@@ -55,7 +58,6 @@ def noise(n, seed):
 
 def soil(n, q, z, edge="wood_warm"):
     """A raised bed."""
-    import kit_station as K
     n.m.g[q, DECK:DECK + z] = M[edge]
     n.m.g[K.erode(q, 2), DECK + z - 1] = M["ter_soil"]
 
@@ -65,38 +67,99 @@ def tree(n, x, y, r, high, seed, mats=("leaf1", "leaf2", "leaf3"), bloom=None):
     n.bush([(x, y, high, (r, r * 0.8, r * 0.6)), (x - r / 50, y + 0.08, high - 3, (r * 0.6, r * 0.5, r * 0.4)), (x + r / 45, y - 0.05, high - 2, (r * 0.6, r * 0.5, r * 0.4))], seed, mats, 0.24, bloom)
 
 
-def pumpkin(n, x, y, r, c="fabric_rust", c2="rust"):
-    gx, gy, gz = n.m._grid()
-    a = np.arctan2(gy - n.y(y), gx - n.x(x))
-    d = np.hypot(gx - n.x(x), gy - n.y(y)) / (1 - 0.09 * (np.cos(a * 9) < -0.4))
-    q = (d / r) ** 2 + ((gz - DECK - r * 0.62) / (r * 0.68)) ** 2 < 1
-    n.m.fill(q, c)
-    n.m.fill(q & (np.cos(a * 9) < -0.1), c2)
-    n.pipe([(x, y, r * 1.2), (x + 0.05, y - 0.03, r * 1.45)], max(1.2, r * 0.12), "leaf2")
-
-
 def dreadminer():
-    s = S["opt"]
+    """The drives of her two drill jaws: a motor, a train of gears and a
+    shaft forward for each, dust drawn off between them. They are run from the
+    bank: the next asteroid cast on the scanner's table, what is in it in
+    columns to port, the load on each drill to starboard."""
+    s, pal = S["opt"], PAL["opt"]
     n = bay("dreadminer", "step", 1.3, 24, 9, True)
-    n.deck(s, ("opt_iron", "dark", "opt_iron2"))
-    n.on(n.room & (n.Y < 0.9) & (noise(n, 2) > 0.7), "ochre2")
-    n.on(n.room & (n.Y < 0.9) & (noise(n, 3) > 0.9), "opt_yellow2")
+    n.deck(s, ("opt_iron", "dark", "opt_iron2"), [(-3.0, -1.55, -0.6, -0.65), (0.6, -1.55, 3.0, -0.65)])
+    for y in (-1.72, -0.68):
+        P.frame(n, pal, y, 4, 16, 0.1)
+    # dust: one fat duct up the middle, ribbed
+    P.duct(n, pal, 0, -2.0, -0.9, 13, 14, "dark", 11, 5)
+    for sx in (-1, 1):
+        # motor, coupling, shaft through the bulkhead
+        x = sx * 1.75
+        P.duct(n, pal, x, -1.42, -0.66, 12, 13, "trim", None, 0)
+        for k in range(6):
+            n.barrel(x, -1.33 + k * 0.105, -1.28 + k * 0.105, 13, 13, "opt_yellow2")
+        n.barrel(x, -2.0, -1.42, 5, 13, "steel")
+        n.barrel(x, -1.72, -1.56, 8, 13, "opt_iron2")
+        n.box(x - 0.14, -1.25, x + 0.14, -0.85, 25, 28, "dark")
+        n.box(x - 0.09, -1.18, x + 0.09, -0.92, 28, 29, "lamp_amber")
+        # the train of gears outboard of it
+        a = sx * 2.62
+        n.box(min(a - 0.5, a + 0.5), -1.62, max(a - 0.5, a + 0.5), -0.62, 0, 6, "opt_iron2")
+        n.gear(a, -1.1, 0.42, 9, 14, "steel", 16, "opt_yellow", 5)
+        n.gear(a + sx * 0.5, -0.78, 0.22, 7, 12, "copper", 10, "steel2", 4)
+        n.gear(a - sx * 0.12, -1.6, 0.18, 10, 15, "copper", 8, "steel2", 4)
+        # oil: a tank by the duct, pipes aft to the bank
+        P.tank(n, pal, sx * 0.88, -1.6, -0.78, 6, "hot" if sx < 0 else "warm")
+        n.pipe([(sx * 0.88, -1.2, 11), (sx * 1.3, -1.2, 13)], 1.6, "copper")
+        P.run(n, pal, [(sx * 3.35, -1.0, 5), (sx * 3.45, -0.7, 5), (sx * 3.45, -0.3, 5)], ("warm", "hot"), 0.12, 1.5)
+        P.valve(n, pal, sx * 0.62, -1.75, 16, 0.15)
+    P.bank(n, pal, -0.6, 1.62, 9)
     n.glass(s, 22)
-    n.box(-1.25, -1.35, 1.25, 0.35, 0, 5, "wood_warm")         # first prize, on straw, with its rosette
-    n.box(-1.29, 0.31, 1.29, 0.38, 0, 5, "wood_warm2")
-    q = (np.abs(n.X) < 1.2) & (n.Y > -1.3) & (n.Y < 0.3)
-    n.m.g[q & (noise(n, 4) > 0.5), DECK + 5] = M["ochre2"]
-    pumpkin(n, 0, -0.55, 25)
-    n.barrel(0.45, 0.32, 0.38, 6, 9, "red2")
-    n.barrel(0.45, 0.37, 0.42, 3.5, 9, "ivory")
-    n.box(0.37, 0.36, 0.44, 0.4, 0, 5, "red2")
-    for x, y, r, c, c2 in ((-2.05, -0.5, 15, "ochre", "ochre2"), (2.05, -0.5, 14, "ivory2", "fabric_oat2"), (-3.0, 0.1, 11, "leaf2", "leaf3"), (3.0, 0.15, 11, "fabric_rust", "rust"),
-                           (-1.7, 0.6, 8, "fabric_rust", "rust"), (1.65, 0.6, 8, "ochre", "ochre2"), (-2.4, 1.0, 6, "rust", "rust2"), (3.5, 0.95, 8, "ochre", "ochre2")):
-        pumpkin(n, x, y, r, c, c2)
-    for k in range(3):                                         # marrows, and who grew what
-        n.ball(-3.45, 0.75 + k * 0.24, 4, (12, 3.6, 3.6), "leaf1")
-        n.ball(-3.45, 0.75 + k * 0.24, 5.5, (11, 1.2, 3), "ter_grass1")
-        n.box(2.1 + k * 0.2, 1.1, 2.25 + k * 0.2, 1.25, 0, 7 + k, ("wood_warm", "ivory", "wood_warm")[k])
+    cy = 0.42
+    d, a = polar(n, 0, cy)
+    n.m.g[d < 1.08, DECK:DECK + 7] = M["opt_iron2"]
+    n.m.g[(d < 1.12) & (d > 0.97), DECK + 8:DECK + 11] = M["opt_yellow2"]
+    n.m.g[(d < 1.12) & (d > 0.97) & (np.mod(a, 20) < 10), DECK + 8:DECK + 11] = M["hazard_k"]
+    n.m.g[d < 0.97, DECK + 7:DECK + 12] = 0
+    n.m.g[d < 0.97, DECK + 6] = M["dark"]
+    n.m.g[np.abs(d - 0.9) < 0.022, DECK + 6] = M["lamp_amber"]
+    n.m.g[(d < 0.88) & (d > 0.8) & (np.mod(a, 15) < 4), DECK + 6] = M["ochre"]
+    # the rock: a cast of it, a line of light at every height, the ore showing
+    gx, gy, gz = n.m._grid()
+    x, y, z = gx - n.x(0), gy - n.y(cy) + 1, gz - DECK - 7
+    lon = np.arctan2(y, x)
+    rough = 1 + 0.09 * np.sin(lon * 2 + 0.6) + 0.07 * np.sin(lon * 3 + 2) + 0.04 * np.sin(lon * 7 + 1)
+    r = np.hypot(x / 1.15, y) / rough
+    high = np.floor(z / 5) * 5                                 # cut in steps, as the scanner reads it
+    rock = (gz > DECK + 6) & (z < 25) & (r < 26 * np.sqrt(np.clip(1 - (high / 27.0) ** 2, 0, 1)))
+    n.m.fill(rock, "rock2")
+    n.m.fill(rock & (np.floor(z) % 5 == 4), "rock3")
+    n.m.fill(rock & (np.floor(z) % 5 == 4) & (r > 26 * np.sqrt(np.clip(1 - (high / 27.0) ** 2, 0, 1)) - 1.4), "opt_yellow")
+    for bx, by, br, c in ((-13, 5, 7, "gold"), (-5, 11, 5, "gold"), (12, -9, 7.5, "teal_glow"), (18, -1, 5, "teal_glow"), (-3, -14, 5.5, "neon_pink"), (3, 2, 3.4, "gold")):
+        n.m.fill(rock & (np.abs(x - bx) + np.abs(y - by) + 2 * np.sin(x + y) < br), c)
+    # the hoop that reads it, behind, on its two feet
+    hy = cy - 0.66
+    for sx in (-1, 1):
+        n.box(sx * 1.1 - 0.12, hy - 0.17, sx * 1.1 + 0.12, hy + 0.17, 0, 15, "opt_yellow2")
+        n.box(sx * 1.1 - 0.12, hy + 0.15, sx * 1.1 + 0.12, hy + 0.19, 9, 12, "lamp_amber")
+    pts = [(1.1 * math.cos(math.pi * k / 24), hy, 14 + 19 * math.sin(math.pi * k / 24) ** 0.7) for k in range(25)]
+    n.pipe(pts, 1.8, "opt_yellow")
+    n.pipe([(p[0] * 0.95, p[1] + 0.06, p[2] - 0.6) for p in pts[2:-2]], 0.9, "lamp_red")
+    # what is in it: a column for each ore
+    flush(n, pal, -3.0, -0.35, -1.4, 0.8, 9)
+    for k in range(4):
+        n.box(-2.93, -0.18 + k * 0.23, -1.47, -0.155 + k * 0.23, 9, 9.9, "gunmetal")
+    for k, (h, c) in enumerate(((0.94, "gold"), (0.66, "teal_glow"), (0.42, "copper"), (0.28, "neon_pink"), (0.54, "steel"))):
+        q = -2.88 + k * 0.28
+        n.box(q, 0.64 - h, q + 0.18, 0.64, 9, 11, c)
+        n.box(q, 0.67, q + 0.18, 0.72, 9, 10, "ivory")
+    tray(n, pal, -2.95, 0.98, -1.35, 1.5, 9)
+    # each drill's load, and its lamps
+    flush(n, pal, 1.4, -0.35, 3.0, 0.8, 9)
+    for x0, load in ((1.8, 5), (2.6, 3)):
+        e, t = polar(n, x0, 0.08)
+        n.m.g[e < 0.36, DECK + 9:DECK + 11] = M["opt_yellow2"]
+        n.m.g[e < 0.31, DECK + 10] = M["dark"]
+        arc = (e < 0.3) & (e > 0.23)
+        n.m.g[arc & (t > 140) & (t < 330), DECK + 10] = M["lamp_green"]
+        n.m.g[arc & ((t >= 330) | (t < 40)), DECK + 10] = M["lamp_red"]
+        q = math.radians(150 + load * 36)
+        n.pipe([(x0, 0.08, 11.5), (x0 + 0.21 * math.cos(q), 0.08 + 0.21 * math.sin(q), 11.5)], 0.8, "ivory")
+        n.drum(x0, 0.08, 1.8, 11, 13, "opt_yellow")
+        for k in range(6):
+            n.box(x0 - 0.33 + k * 0.115, 0.54, x0 - 0.25 + k * 0.115, 0.7, 9, 11, ("lamp_green" if k < 4 else "lamp_amber") if k <= load else "gunmetal")
+    for k in range(4):                                           # the two throttles, and their guards
+        x = 1.6 + k * 0.4
+        n.box(x - 0.1, 1.02, x + 0.1, 1.46, 8, 10, "dark")
+        n.pipe([(x, 1.24, 9), (x, 1.12 + (k % 2) * 0.22, 15)], 1.1, "steel")
+        n.ball(x, 1.12 + (k % 2) * 0.22, 16, 2.4, "red2" if k in (1, 2) else "opt_yellow")
     return n.m
 
 
@@ -272,7 +335,6 @@ def sojourn():
     right = 0.72 - 0.62 * np.clip((0.35 - y) / 1.3, 0, 1) ** 1.5 + 0.07 * np.sin(y * 4)
     body = (n.X > -0.75) & (n.X < right) & (y > -1.05) & (y < 0.42)
     n.m.g[body, DECK + 10:DECK + 18] = M["umbra_black2"]
-    import kit_station as K
     inner = K.erode(body, 3) & (y < 0.2)
     n.m.g[inner, DECK + 14:DECK + 18] = 0
     n.m.g[inner, DECK + 14] = M["gold"]
@@ -671,46 +733,87 @@ def bastion():
 
 
 def monarch():
-    s = S["crv"]
+    """The launch tubes: her drones go out over the bow, one from either
+    side, off rails worked by steam. The bank behind has the flight plot let
+    into it, her own hull in the middle and all ten over dark glass at the
+    height they fly, and a lamp for every bay."""
+    s, pal = S["crv"], PAL["crv"]
     n = bay("monarch", "box", 1.5, 26, 9, True)
-    n.deck(s, ("ter_gravel", "ter_gravel", "corv_navy"))
-    n.on(n.room & (noise(n, 6) > 0.6), "ter_path")
-    n.glass(s, 26)
-    # hedges ring in ring, a gap in each, round a fountain
-    X, Y = n.X, n.Y + 0.4
-    d = np.maximum(np.abs(X) / 2.0, np.abs(Y) / 0.78 * 0.62)
-    dd = np.maximum(np.abs(X) - 1.35, np.abs(Y))
-    hedge = np.zeros(X.shape, bool)
-    r = noise(n, 17)
-    for k, rr in enumerate((1.38, 1.02, 0.66)):
-        box = np.maximum(np.abs(X) - 1.75, np.abs(Y) - 0.0)
-        ring = np.abs(np.maximum(np.abs(X) - 1.9 * (1 if k < 3 else 1), np.abs(Y)) - rr) < 0.095
-        gap = ((np.abs(X) < 0.24) & (Y > 0)) if k == 0 else ((np.abs(X - 1.55) < 0.22) & (Y < 0) if k == 1 else (np.abs(X + 1.2) < 0.22) & (Y > 0))
-        hedge |= ring & ~gap
-    hedge |= (np.abs(X - 2.3) < 0.09) & (Y > 0.66) & (Y < 1.02) | (np.abs(X + 0.9) < 0.09) & (Y > 1.02) & (Y < 1.38) | (np.abs(X + 2.4) < 0.09) & (Y < -0.66) & (Y > -1.02)
-    hedge &= n.room
-    h = 13 + (r > 0.5) + (r > 0.85)
-    for i, j in zip(*np.nonzero(hedge)):
-        n.m.g[i, j, DECK:DECK + h[i, j]] = M["pine2"]
-        n.m.g[i, j, DECK + h[i, j] - 1] = M["leaf1" if r[i, j] > 0.72 else ("leaf2" if r[i, j] > 0.3 else "leaf3")]
-        if r[i, j] > 0.965:
-            n.m.g[i, j, DECK + h[i, j]] = M["ivory"]
-    n.drum(0, -0.4, 15, 0, 5, "ivory")
-    n.drum(0, -0.4, 13, 4, 5.4, "st_teal2")
-    n.drum(0, -0.4, 4, 5, 15, "corv_gold")
-    n.drum(0, -0.4, 4, 15, 18, "ivory", 8)
-    n.drum(0, -0.4, 7, 17, 18.5, "st_haze2")
-    n.drum(0, -0.4, 1.4, 18, 27, "st_haze2")
-    for k in range(6):
-        t = k * TAU / 6
-        n.pipe([(0, -0.4, 26), (0.18 * math.cos(t), -0.4 + 0.18 * math.sin(t), 24), (0.3 * math.cos(t), -0.4 + 0.3 * math.sin(t), 6)], 0.7, "st_haze2")
-    for x in (-1.45, 1.45):                                    # clipped birds and balls at the turns
-        n.drum(x, -0.4, 5, 0, 7, "corv_gold2")
-        for k, (rr, z) in enumerate(((8, 13), (5.6, 23), (3.4, 30))):
-            n.ball(x, -0.4, z, rr, ("leaf2", "leaf1", "leaf2")[k])
+    n.deck(s, ("corv_navy2", "gunmetal2", "corv_navy"), [(-0.75, -1.9, 0.75, -0.9)])
+    for y in (-1.75, -0.85):
+        P.frame(n, pal, y, 4, 15, 0.1)
+    # steam: one receiver amidships, a main to either catapult
+    P.duct(n, pal, 0, -1.85, -0.8, 12, 13, "warm", 12, 3)
+    n.box(-0.05, -1.55, 0.05, -1.05, 24, 26, "teal_glow")
     for sx in (-1, 1):
-        n.box(sx * 2.9 - 0.45, 1.25, sx * 2.9 + 0.45, 1.6, 0, 7, "ivory2")
-        n.box(sx * 2.9 - 0.47, 1.23, sx * 2.9 + 0.47, 1.62, 7, 9, "corv_gold")
+        n.pipe([(sx * 0.3, -1.2, 13), (sx * 0.75, -1.2, 12), (sx * 0.95, -1.2, 9)], 3.2, "copper")
+        n.pipe([(sx * 0.6, -1.2, 12.5), (sx * 0.66, -1.2, 12.5)], 4.6, "corv_gold")
+        P.valve(n, pal, sx * 0.62, -1.52, 15, 0.17)
+        # the tube: a cradle of ribs open on top, a drone on its rail
+        x = sx * 1.75
+        a0, a1 = x - 0.62, x + 0.62
+        n.box(a0, -2.0, a1, -0.62, 0, 5, "gunmetal2")
+        n.box(a0 + 0.1, -2.0, a1 - 0.1, -0.66, 4, 5, "dark")
+        for q in (a0, a1 - 0.1):
+            n.box(q, -2.0, q + 0.1, -0.62, 5, 15, "corv_navy")
+            n.box(q, -2.0, q + 0.1, -0.62, 15, 17, "corv_gold")
+        n.box(x - 0.06, -2.0, x + 0.06, -0.66, 5, 8, "steel")
+        for k in range(7):
+            n.box(a0 + 0.13, -1.93 + k * 0.18, a0 + 0.2, -1.86 + k * 0.18, 5, 6, "teal_glow")
+            n.box(a1 - 0.2, -1.93 + k * 0.18, a1 - 0.13, -1.86 + k * 0.18, 5, 6, "teal_glow")
+        n.ball(x, -1.3, 12, (6, 15, 5), "ivory")
+        n.box(x - 0.4, -1.22, x + 0.4, -1.02, 11, 13, "ivory2")
+        n.box(x - 0.4, -1.05, x + 0.4, -1.01, 11, 14, "corv_gold")
+        n.ball(x, -1.52, 15, (3, 5, 3), "corv_navy")
+        n.barrel(x, -0.86, -0.78, 4, 12, "teal_glow")
+        # its ram, outboard, and the pipes aft
+        P.ram(n, pal, (sx * 2.62, -0.78, 8), (sx * 2.5, -1.6, 9))
+        P.tank(n, pal, sx * 2.98, -1.35, -0.72, 6, "line")
+        P.run(n, pal, [(sx * 2.98, -1.0, 10), (sx * 3.35, -0.78, 6), (sx * 3.4, -0.5, 6)], ("warm", "hot"), 0.12, 1.5)
+    P.bank(n, pal, -0.62, 1.62, 9)
+    n.glass(s, 26)
+    cy = 0.46
+    X, Y = n.X, n.Y - cy
+    top = np.maximum(np.maximum(np.abs(X) / 2.0, np.abs(Y) / 0.98), (np.abs(X) + np.abs(Y)) / 2.5)
+    n.m.g[top < 1, DECK:DECK + 10] = M["corv_navy"]
+    n.m.g[top < 1, DECK + 10] = M["corv_gold"]
+    glass = top < 0.94
+    n.m.g[glass, DECK + 9:DECK + 11] = 0
+    n.m.g[glass, DECK + 8] = M["dark"]
+    # rings of range, a cross of bearings
+    e, t = np.hypot(X, Y * 1.9), np.degrees(np.arctan2(Y * 1.9, X)) % 360
+    for r in (0.62, 1.16, 1.68):
+        n.m.g[glass & (np.abs(e - r) < 0.028), DECK + 8] = M["blue2"]
+    n.m.g[glass & (e < 1.68) & (e > 1.56) & (np.mod(t, 15) < 3), DECK + 8] = M["corv_gold"]
+    n.m.g[glass & ((np.abs(X) < 0.016) | (np.abs(Y) < 0.016)) & (e > 0.62) & (np.mod(X + Y, 0.16) < 0.08), DECK + 8] = M["blue2"]
+    # the Monarch herself, in gold
+    hull = (np.abs(X) < 0.1 + 0.07 * (Y > 0.0)) & (np.abs(Y) < 0.27) | (np.abs(X) < 0.25) & (Y > 0.06) & (Y < 0.19)
+    n.m.g[hull, DECK + 8:DECK + 12] = M["corv_gold"]
+    n.m.g[K.erode(hull, 2), DECK + 12] = M["ivory"]
+    # her ten: a dart on a thread of light, its track on the glass
+    out = ((-1.6, -0.12, 11), (-1.2, -0.5, 17), (-0.95, 0.12, 9), (-0.6, -0.55, 14), (-0.52, 0.5, 8), (0.55, -0.6, 17), (0.66, 0.42, 9), (1.08, -0.3, 13), (1.28, 0.3, 9), (1.6, -0.18, 15))
+    for k, (x, y, z) in enumerate(out):
+        yy, late = y + cy, k in (3, 8)
+        c = "lamp_amber" if late else "teal_glow"
+        n.pipe([(x * 0.55, y * 0.55 + cy, 9), (x, yy, 9)], 0.6, "corv_gold2" if late else "teal2")
+        n.pipe([(x, yy, 9), (x, yy, 9 + z)], 0.55, c)
+        n.box(x - 0.04, yy - 0.11, x + 0.04, yy + 0.08, 9 + z, 12 + z, "ivory")
+        n.box(x - 0.13, yy, x + 0.13, yy + 0.06, 9 + z, 11 + z, "ivory2")
+        n.box(x - 0.03, yy + 0.07, x + 0.03, yy + 0.11, 9 + z, 12 + z, c)
+    for sx in (-1, 1):                                           # one thing out there that is not hers
+        n.pipe([(0.12 - sx * 0.08, cy - 0.86, 9.5), (0.12 + sx * 0.08, cy - 0.7, 9.5)], 0.9, "lamp_red")
+    # the bays, five a side: a lamp, its number in pips; the tools below
+    for sx in (-1, 1):
+        a0, a1 = sorted((sx * 2.3, sx * 3.3))
+        flush(n, pal, a0, -0.38, a1, 0.86, 9)
+        for k in range(5):
+            y, i = -0.22 + k * 0.23, k + (5 if sx > 0 else 0)
+            n.box(a0 + 0.1, y - 0.06, a0 + 0.24, y + 0.06, 9, 11, "lamp_amber" if i in (3, 8) else "lamp_green")
+            for p in range(k + 1):
+                n.box(a0 + 0.36 + p * 0.11, y - 0.05, a0 + 0.42 + p * 0.11, y + 0.05, 9, 10, "ivory")
+    tray(n, pal, -3.3, 1.02, -2.3, 1.5, 9)
+    for k in range(3):
+        P.gauge(n, pal, 2.45 + k * 0.36, 1.24, 0.17, 10, (0.8, 2.6, 4.4)[k])
     return n.m
 
 
