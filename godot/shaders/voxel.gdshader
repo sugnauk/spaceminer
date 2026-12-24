@@ -66,12 +66,10 @@ uniform vec4 light_col[12];                     // rgb, a intensity
 uniform int strata_lo = 999;
 uniform int strata_hi = -1;
 uniform float strata_lip = 1.5;
-// v0.94 cyberpunk capitals: terrace walls (terrain side faces) drawn as
-// building fronts: storeys of lit windows, ledges, pipes, panels in muted
-// colours and the odd neon sign. tex_origin: this chunk's first texel.
+// Capitals: terrace walls (terrain side faces) drawn as a row of ordinary
+// houses (house_front). facade: 0 none, else 1 + the row of FRONT_WALLS the
+// city builds in. tex_origin: this chunk's first texel.
 uniform int facade = 0;
-uniform int tiers = 0;                          // v0.94 market canyon: fronts by level
-uniform float tier_base = 8.0;                  // texels under level 0
 uniform float tier_h = 48.0;                    // texels per level
 uniform ivec2 tex_origin = ivec2(0);
 uniform bool clip_on = false;
@@ -343,6 +341,145 @@ float hgt_cut(sampler2D tex, ivec2 c, ivec2 size, float cutz) {
 	return w == 1 ? max(wall_z, h) : (w == 2 ? max(wall_z, min(h, cutz)) : min(h, cutz));
 }
 
+// What the walls of a city's fronts are built of, four kinds a look (wall,
+// joints, light): neon, hive, rust, ice, sand, glass (terrain.gd FRONTS).
+const int FRONT_WALLS[72] = int[](
+	178, 179, 180,  194, 192, 209,  129, 118, 128,  45, 69, 150,
+	211, 212, 217,  203, 202, 204,  178, 179, 180,  216, 217, 125,
+	45, 69, 150,  118, 5, 117,  68, 104, 131,  135, 116, 129,
+	209, 194, 208,  153, 142, 152,  149, 131, 148,  129, 118, 128,
+	131, 124, 140,  149, 131, 148,  45, 69, 150,  153, 142, 152,
+	178, 179, 180,  135, 116, 129,  209, 194, 208,  129, 118, 128);
+const int FRONT_PAINT[6] = int[](43, 55, 44, 68, 87, 60);
+
+// One texel of a terrace wall: houses 52 to 76 texels wide, as tall as the
+// step, in the same storeys, windows and brick as the houses in the street
+// (art/voxel/pipeline/city_plain.py). gx along the wall, z up from the foot
+// of the level, dz down from the brink, cap the ground on top.
+int house_front(float gx, float z, float dz, int cap, out float shade) {
+	shade = 1.0;
+	if (dz < 2.5) return 6;
+	if ((cap == 7 || cap == 8) && dz < 18.0) return mod(gx, 16.0) < 1.5 ? 9 : 6;      // steel lips and bars: channels, kerbs, the river bank
+	float cell_n = floor(gx / 128.0);
+	float u = gx - cell_n * 128.0;
+	float cut = 52.0 + floor(hash(vec2(cell_n, 3.0)) * 24.0);
+	float w = cut;
+	vec2 id = vec2(cell_n, 11.0);
+	if (u >= cut) { u -= cut; w = 128.0 - cut; id.y = 12.0; }
+	int row = (facade - 1) * 12 + int(hash(id) * 3.99) * 3;
+	int wall = FRONT_WALLS[row];
+	int joint = FRONT_WALLS[row + 1];
+	int light = FRONT_WALLS[row + 2];
+	int paint = FRONT_PAINT[int(hash(id + 5.0) * 5.99)];
+	int trim = hash(id + 7.0) < 0.6 ? 60 : 117;
+	float kind = hash(id + 9.0);
+
+	if (dz < 5.0) shade = 0.6;                               // under the coping
+	if (u < 1.0) return 9;                                   // where two houses meet
+	if (u < 3.0) return mod(z, 16.0) < 2.0 ? 5 : 26;         // and the pipe down the joint
+	if (z < 3.0) return joint;
+	if (z >= 33.0 && z < 35.0) return light;                 // the ledge over the ground floor
+	if (z >= 31.0 && z < 33.0) shade = 0.72;
+
+	// the wall itself: brick, or plaster in big smooth sheets
+	float course = floor(z / 4.0);
+	float bx = u + mod(course, 2.0) * 4.0;
+	int m = wall;
+	if (hash(id + 13.0) < 0.62) {
+		if (mod(z, 4.0) < 1.0 || mod(bx, 8.0) < 1.0) m = joint;
+		else if (hash(vec2(floor(bx / 8.0) + gx - u, course)) < 0.16) m = light;
+	} else if (hash(floor(vec2(gx, z) / 5.0)) < 0.1) m = light;
+
+	float mid = floor(w * 0.5) + 1.0;
+	if (z >= 35.0) {
+		// over the ledge: a painted board on a shop, small windows on a house
+		if (kind >= 0.45 && kind < 0.72) {
+			float e = abs(u - mid);
+			if (e < 19.0 && z >= 36.0 && z < 44.0) return e >= 18.0 || z < 37.0 || z >= 43.0 ? trim : paint;
+			return m;
+		}
+		float many = floor((w - 6.0) / 22.0);
+		float s = u - mid + many * 11.0;
+		bool on = s >= 0.0 && s < many * 22.0;
+		s = mod(s, 22.0);
+		if (on && s >= 6.0 && s < 16.0 && z >= 36.0 && z < 43.0) {
+			if (s < 7.0 || s >= 15.0 || z < 37.0 || z >= 42.0) return trim;
+			return hash(vec2(gx - s, id.y)) < 0.25 ? 46 : 10;
+		}
+		return m;
+	}
+
+	if (kind >= 0.45 && kind < 0.72) {
+		// a shop: door, glass in bays, a striped awning over all of it
+		float a = 7.0;
+		float b = w - 5.0;
+		if (u < a || u >= b) return m;
+		if (z >= 25.0) {
+			shade = z < 26.0 ? 0.75 : 1.0;
+			return mod(floor((u - a) / 5.0), 2.0) < 1.0 ? paint : (paint == 60 ? 55 : 60);
+		}
+		shade = z >= 21.0 ? 0.6 : 1.0;
+		if (u < a + 12.0) {
+			float q = u - a;
+			if (q < 1.0 || q >= 11.0) return trim;
+			if (q >= 3.0 && q < 9.0 && z >= 12.0 && z < 21.0) return 46;
+			return q >= 8.0 && z >= 9.0 && z < 11.0 ? 61 : paint;
+		}
+		bool open = hash(id + 19.0) < 0.65;
+		if (z < 8.0) return z >= 7.0 ? trim : paint;
+		float bay = mod(u - a - 12.0, 13.0);
+		if (bay < 1.0 || u >= b - 1.0) return trim;
+		// goods on the shelf in a lit window
+		if (z < 14.0) {
+			float g = hash(vec2(floor((gx) / 3.0), id.y));
+			if (z < 9.0 + floor(g * 5.0)) return FRONT_PAINT[int(g * 57.0) % 6];
+		}
+		if (!open) return bay + z > 24.0 && bay + z < 27.0 ? 209 : 10;
+		return z >= 20.0 ? 11 : 46;
+	}
+	if (kind >= 0.72 && kind < 0.86) {
+		// a workshop: a roller door, a lamp over it, a small window
+		float e = u - 9.0;
+		if (e >= 0.0 && e < 30.0 && z < 27.0) {
+			if (e < 2.0 || e >= 28.0 || z >= 25.0) return z >= 25.0 && mod(floor((u + z) / 3.0), 2.0) < 1.0 ? 19 : 5;
+			if (z >= 23.0) shade = 0.6;
+			return mod(z, 4.0) < 1.0 ? 5 : (z < 6.0 ? 105 : 8);
+		}
+		if (abs(e - 15.0) < 3.0 && z >= 28.0 && z < 30.0) return 18;
+		float s = u - 43.0;
+		if (s >= 0.0 && s < 11.0 && u < w - 3.0 && z >= 13.0 && z < 26.0) return s < 1.0 || s >= 10.0 || z < 14.0 || z >= 25.0 || abs(s - 5.0) < 0.6 ? 5 : 10;
+		return m;
+	}
+	if (kind >= 0.86) {
+		// a blind wall: two vents and a pipe along it
+		if (z >= 26.0 && z < 28.0) return mod(gx, 14.0) < 2.0 ? 5 : 26;
+		float s = abs(u - mid);
+		if (s >= 8.0 && s < 18.0 && z >= 10.0 && z < 18.0) return mod(z, 2.0) < 1.0 ? 9 : 8;
+		return m;
+	}
+
+	// a home: even windows, one of the places a door
+	float n = floor((w - 8.0) / 22.0);
+	float x = u - mid + n * 11.0;
+	float i = floor(x / 22.0);
+	x = mod(x, 22.0) - 4.0;
+	if (i < 0.0 || i >= n || x < 0.0 || x >= 14.0) return m;
+	if (i == floor(hash(id + 17.0) * n)) {
+		if (z >= 27.0) return m;
+		if (x < 1.5 || x >= 12.5 || z >= 25.0) return trim;
+		if (z >= 23.0) shade = 0.6;
+		if (x >= 4.0 && x < 10.0 && z >= 15.0 && z < 22.0) return 46;
+		return x >= 10.0 && z >= 11.0 && z < 13.0 ? 61 : paint;
+	}
+	if (z >= 7.0 && z < 9.0) return light;                   // the sill
+	if (x < 1.0 || x >= 13.0 || z < 9.0 || z >= 28.0) return m;
+	if (x < 2.0 || x >= 12.0 || z < 10.0 || z >= 27.0 || (z >= 18.0 && z < 19.0) || (x >= 6.5 && x < 7.5)) return trim;
+	if (z >= 25.0) shade = 0.6;
+	float lit = hash(vec2(gx - x, id.y));
+	if (lit < 0.32) return z >= 21.0 || x < 4.0 || x >= 10.0 ? 149 : 46;      // someone in, curtains drawn back
+	return x + z > 24.0 && x + z < 27.0 ? 209 : 10;
+}
+
 void fragment() {
 	if (vcol.b < 0.001) {
 		// a picture of a model, already lit (voxel.gd put_picture()): only the
@@ -599,71 +736,14 @@ void fragment() {
 			else if (mat == 38) mat = tone == 1 ? 35 : 38;       // metal
 			else mat = 33 + tone;
 		} else mat = 33 + int(mod(floor(hz / 3.0) + hash(vec2(c)) * 2.0, 4.0));
-	} else if (side && facade == 1 && hz < h - 1.0 && (mat < strata_lo || mat > strata_hi)) {
-		float dz = h - hz;
+	} else if (side && facade > 0 && hz < h - 1.0 && (mat < strata_lo || mat > strata_hi)) {
 		float gx = float(c.x + tex_origin.x + c.y + tex_origin.y);
-		float seg = floor(gx / 52.0);
-		float hs = hash(vec2(seg, 3.0));
-		int walls[7] = int[](117, 45, 43, 44, 66, 68, 118);
-		int cap = mat;
-		mat = walls[int(hs * 6.99)];
-		float w = mod(dz, 22.0);
-		float wx = mod(gx, 13.0);
-		int tl = tiers == 1 ? int(floor((h - tier_base) / tier_h + 0.5)) : -1;
-		if (dz < 2.5) mat = 6;
-		else if ((cap == 7 || cap == 8) && dz < 18.0) mat = mod(gx, 16.0) < 1.5 ? 9 : 6;   // steel lips and bars: channels, kerbs, the river bank
-		else if (tl >= 5) {
-			// skyline: glass curtain wall, thin steel mullions, cool lit panes
-			int gl[3] = int[](10, 44, 90);
-			mat = gl[int(hs * 2.99)];
-			if (mod(gx, 9.0) < 1.0 || mod(dz, 11.0) < 1.0) mat = 7;
-			else if (hash(vec2(floor(gx / 9.0), floor(dz / 11.0))) < 0.3) mat = hash(vec2(floor(gx / 9.0), 4.0)) > 0.5 ? 41 : 52;
-		} else if (tl == 4) {
-			// gear row: corrugated steel, hazard band at the foot, amber slots
-			mat = mod(gx, 3.0) < 1.0 ? 8 : (hs > 0.5 ? 7 : 107);
-			if (dz > h - tier_base - 1.0) mat = 7;
-			if (w > 8.0 && w < 12.0 && wx > 1.0 && wx < 11.0 && hash(vec2(floor(gx / 13.0), floor(dz / 22.0))) < 0.55) mat = 46;
-			if (mod(dz, 22.0) > 18.0 && dz > tier_h - 8.0) mat = mod(floor((gx + dz) / 3.0), 2.0) < 1.0 ? 19 : 20;
-		} else if (tl == 3) {
-			// tech strip: black panels, violet light seams, screens
-			mat = hs > 0.5 ? 94 : 96;
-			if (mod(gx, 26.0) < 1.0 || w < 1.0) mat = 97;
-			else if (w > 5.0 && w < 16.0 && wx > 2.0 && wx < 11.0) {
-				float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
-				mat = lit < 0.3 ? 63 : (lit < 0.45 ? 97 : 95);
-			}
-		} else if (tl == 2) {
-			// neon plaza: dark navy towers, magenta and cyan sign boxes
-			mat = hs > 0.5 ? 90 : 91;
-			if (w < 1.0) mat = 58;
-			else if (w > 5.0 && w < 15.0 && wx > 2.0 && wx < 11.0) {
-				float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
-				mat = lit < 0.12 ? 97 : (lit < 0.24 ? 53 : (lit < 0.34 ? 58 : (lit < 0.7 ? 10 : 9)));
-			}
-		} else if (tl == 1) {
-			// night market: grimy shopfronts, shutters and red neon
-			int sf[4] = int[](69, 68, 79, 56);
-			mat = sf[int(hs * 3.99)];
-			if (w < 1.5) mat = 6;
-			else if (w > 4.0 && w < 16.0 && wx > 1.0 && wx < 12.0) {
-				float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
-				mat = lit < 0.35 ? (mod(dz, 2.0) < 1.0 ? 8 : 7) : (lit < 0.6 ? 11 : (lit < 0.75 ? 57 : 46));
-			}
-		} else if (tl == 0) {
-			// riverside: wet teal-black steel, rust runs, glowing vents
-			mat = hs > 0.5 ? 43 : 79;
-			if (hash(vec2(floor(gx / 2.0), 7.0)) > 0.85 && dz > 4.0) mat = 105;
-			if (w > 7.0 && w < 13.0 && wx > 3.0 && wx < 9.0 && hash(vec2(floor(gx / 13.0), floor(dz / 22.0))) < 0.4) mat = 64;
-		} else if (w < 1.5) mat = 6;
-		else if (w > 6.0 && w < 15.0 && wx > 2.0 && wx < 10.0) {
-			float lit = hash(vec2(floor(gx / 13.0), floor(dz / 22.0)));
-			mat = lit < 0.18 ? 46 : (lit < 0.26 ? 53 : (lit < 0.3 ? 58 : (lit < 0.65 ? 10 : 9)));
-		}
-		if (mod(gx, 41.0) < 2.0) mat = tl == 3 ? 97 : 26;
-		if (hs > 0.78 && w > 3.0 && w < 18.0 && mod(gx, 52.0) > 14.0 && mod(gx, 52.0) < 36.0) {
-			int sc[4] = int[](97, 52, 57, 18);
-			float e = min(min(w - 3.0, 18.0 - w), min(mod(gx, 52.0) - 14.0, 36.0 - mod(gx, 52.0)));
-			mat = e < 1.2 ? sc[int(hash(vec2(seg, 9.0)) * 3.99)] : (hash(vec2(floor(gx / 3.0), floor(dz / 3.0))) > 0.45 ? sc[int(hash(vec2(seg, 5.0)) * 3.99)] : 9);
+		float shade;
+		float foot = hgt(TEXTURE, c + ivec2(sn), size);
+		if (h - foot < tier_h * 0.5) mat = h - hz < 2.0 ? 26 : 5;         // a stair
+		else {
+			mat = house_front(gx, floor(mod(hz - foot, tier_h)), h - hz, mat, shade);
+			ao *= shade;
 		}
 	} else if (side && mat >= strata_lo && mat <= strata_hi && hz < h - strata_lip) {
 		mat = 33 + int(mod(floor(hz / 2.0) + hash(vec2(float(c.x), floor(hz / 2.0))) * 1.6, 4.0));
