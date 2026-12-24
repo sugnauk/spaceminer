@@ -55,8 +55,10 @@ class Place:
         X, Y = np.mgrid[0:self.nx, 0:self.ny].astype(np.float32)
         return X * C + self.x0, self.y1 - Y * C
 
-    def save(self, name, rock, sun, sunc, amb, fill, over_from, extra, step=SDF, quality=93):
+    def save(self, name, rock, sun, sunc, amb, fill, over_from, extra, step=SDF, quality=93, cut=0):
+        """cut: cells left off either end, for a picture that meets itself."""
         s, nx, ny, nz = self.s, self.nx, self.ny, self.nz
+        x0 = self.x0 + cut * C
         t = math.radians(TILT)
         st, ct = math.sin(t), math.cos(t)
         oy = float(ny) + 2
@@ -66,6 +68,9 @@ class Place:
         z0 = self.z0 / C
         lit, geo, over = _draw(s.g, nx, H, oy, st, ct, sun, f(sunc), f(amb), f(fill), np.ones((nx, ny), np.float32), s3.RGB.astype(float), s3.EMIT.astype(float),
                                np.array(s.lights, float).reshape(-1, 7), z0 + over_from / C + 6)
+        if cut:
+            lit, geo, over, rock = lit[:, cut:nx - cut], geo[:, cut:nx - cut], over[:, cut:nx - cut], rock[cut:nx - cut]
+            nx -= cut * 2
         col = 1.12 * lit / (1 + 0.16 * lit)
         col = np.clip(col, 0, 1) ** 0.86
         hit = geo[..., 3] > 0
@@ -83,10 +88,10 @@ class Place:
         q[..., 3] = np.clip(geo[..., 3] * 254 + 1, 1, 255)
         q = q[i[0], i[1]]
         Image.fromarray(q).save(OUT + "/%s_geo.webp" % name, quality=quality - 5, method=5, exact=True)
-        d = {"rect": [self.x0, (self.y1 / C - oy + z0 * st / ct) * C, nx * C, H * C / ct], "tilt": TILT, "cell": C, "z0": self.z0, "tall": nz * C}
+        d = {"rect": [x0, (self.y1 / C - oy + z0 * st / ct) * C, nx * C, H * C / ct], "tilt": TILT, "cell": C, "z0": self.z0, "tall": nz * C}
         d.update(extra)
         n = int(step / C)
-        d["sdf"] = pack(rock[n // 2::n, ::-1][:, n // 2::n], self.x0, self.y1 - ny * C, n * C)
+        d["sdf"] = pack(rock[n // 2::n, ::-1][:, n // 2::n], x0, self.y1 - ny * C, n * C)
         json.dump(d, open(OUT + "/%s.json" % name, "w"))
         prev = Image.fromarray(np.where(hit[..., None], px[..., :3], (38, 34, 62)).astype(np.uint8))
         prev.thumbnail((1800, 1400))

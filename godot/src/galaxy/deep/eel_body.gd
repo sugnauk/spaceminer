@@ -7,7 +7,6 @@ extends RefCounted
 ## units, the height above the plane you fly on.
 
 const Limbs := preload("res://src/art/limbs.gd")
-const Worm := preload("res://src/planets/giants/worm_body.gd")
 const N := "vx_dp_eel_"
 const VOX := 1.5
 const STEP := 24.5                # voxels between two lengths
@@ -15,8 +14,8 @@ const FIRST := 20.0
 const AXIS := 46.0                # the middle line above a part's foot
 const SIZE := 1.2                 # drawn this much bigger than its model
 const R := 33.0 * VOX * SIZE      # how thick it is
-const LONG := 42                  # lengths, the tail with them
-const GAP := STEP * VOX * SIZE    # the same step in world units
+const LONG := 46                  # lengths, the tail with them
+const GAP := STEP * VOX * SIZE    # the same step in world units, where it is thickest
 const SK := 30.0                  # the head's own unit, in its voxels ...
 const SX := -33.0
 const BIG := 1.10                 # ... and how much bigger it is drawn
@@ -27,12 +26,20 @@ const LEAN := Vector3(0, -0.52, 1)     # its back leans away from you, so its fl
 static func girth(i: int) -> float:
 	return 0.94 + 0.10 * smoothstep(0.0, 7.0, float(i)) - 0.62 * smoothstep(LONG * 0.36, float(LONG), float(i))
 
-## Where length i is along the body, world units from the head's root.
+static var _at := PackedFloat32Array()
+
+## Where length i is along the body, world units from the head's root: they
+## stand closer where it is thinner, or there would be gaps.
 static func along(i: int) -> float:
-	return FIRST * VOX * SIZE + GAP * i
+	if _at.is_empty():
+		var x := FIRST * VOX * SIZE
+		for k in range(LONG + 1):
+			_at.append(x)
+			x += GAP * (girth(k) + girth(k + 1)) * 0.5
+	return _at[clampi(i, 0, LONG)]
 
 static func long() -> float:
-	return along(LONG) + 90.0 * VOX
+	return along(LONG) + 60.0
 
 static func head_way(look: Vector3, up: Vector3) -> Basis:
 	var d := look.normalized()
@@ -69,7 +76,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 		var k: String = skin[i] if i < skin.size() else "p"
 		var warm := "c" if k == "c" else "h"
 		if i == LONG - 1:
-			_part(v, "tail_" + warm, p, w, Vector3(34, 0, 35), s * 1.42, fl)
+			_part(v, "tail_" + warm, p, w, Vector3(38, 0, 35), s * 1.5, fl)
 			continue
 		if i == 0:
 			_part(v, "neck", p, w, Vector3(0, 0, AXIS), s, fl)
@@ -96,11 +103,20 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 
 ## [[place, axes], ...] of its lengths.
 static func strung(line: PackedVector3Array, n: int, up := LEAN) -> Array:
-	var out := Worm.places(line, FIRST * SIZE, STEP * SIZE, n, Callable())
-	for i in range(out.size()):
-		var d: Vector3 = out[i][1]
+	var out: Array = []
+	var k := 1
+	var l := 0.0
+	for i in range(n):
+		var far := along(i)
+		while k < line.size() and l + line[k - 1].distance_to(line[k]) < far:
+			l += line[k - 1].distance_to(line[k])
+			k += 1
+		if k >= line.size():
+			break
+		var p := line[k - 1].lerp(line[k], clampf((far - l) / maxf(0.01, line[k - 1].distance_to(line[k])), 0.0, 1.0))
+		var d := (line[maxi(k - 2, 0)] - line[mini(k + 1, line.size() - 1)]).normalized()
 		var z := up - d * up.dot(d)
-		out[i] = [out[i][0], Limbs.aim(d, z.normalized() if z.length() > 0.05 else Vector3(0, -1, 0))]
+		out.append([p, Limbs.aim(d, z.normalized() if z.length() > 0.05 else Vector3(0, -1, 0))])
 	return out
 
 static func _order(v, p: Vector3) -> float:

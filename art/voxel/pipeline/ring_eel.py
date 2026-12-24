@@ -542,9 +542,9 @@ def scene_jaws():
     return s, dict(view=(440, 690), px=2, dens=ring.dust(n, 37, 0.7), thick=0.018, back=giant(0.0, 0.55, 0.62, seed=21, rot=-30, k=0.95, shadow=((0.0, 0.05, 0.6), (0.14, 0.03, 0.4))), **COLD)
 
 
-def rings(W, H):
+def rings(W, H, alive=True, alone=False):
     """The whole planet from far off, its rings, and one red spark running round
-    them."""
+    them. alone: cut out of the sky, for the game."""
     q = 3                                                            # drawn as coarse as the game's planets
     w, h = W // q, H // q
     cx, cy, R, tilt, k = 0.44 * w, 0.52 * h, 0.27 * h, math.radians(-17), 0.34
@@ -559,20 +559,25 @@ def rings(W, H):
     A = np.clip(0.42 + (t - 0.3) * 0.75, 0.30, 0.95) * np.clip((d - 1.28) / 0.05, 0, 1) * np.clip((2.62 - d) / 0.08, 0, 1)
     A *= 1 - np.exp(-((d - 1.98) / 0.070) ** 6)                # its lane
     A *= 1 - 0.75 * np.exp(-((d - 1.52) / 0.018) ** 4)
-    A = np.clip(A * (0.72 + 0.5 * rg.random((h, w))), 0, 1)
+    A = np.clip(A * (0.86 + 0.22 * rg.random((h, w))), 0, 1)
     c = np.array((0.55, 0.76, 0.95)) * (0.45 + 0.75 * t[..., None])
     sh = np.where(u * 0.92 + v * 0.38 > 0, np.clip((1.0 - np.abs(-u * 0.38 + v * 0.92)) / 0.10, 0, 1), 0)   # the planet's shadow across them
     c = c * (1 - 0.92 * sh)[..., None]
     hide = (np.hypot(x, y) < 1) & (v < 0)
     A = np.where(hide, 0, A)[..., None]
     o = o * (1 - A) + c * A
+    on = np.clip(np.maximum(np.clip((1.02 - np.hypot(x, y)) / 0.03, 0, 1), A[..., 0] * 1.25), 0, 1)
     b = (a - 1.42) % math.tau                                         # from its head back along the lane
     f = np.where(hide, 0, np.exp(-b / 0.17))
     g = np.exp(-((d - 1.98) / 0.016) ** 2)
     gl = np.exp(-((d - 1.98) / 0.11) ** 2) * np.where(hide, 0, np.exp(-b / 0.30))
+    if not alive:
+        f, gl = f * 0, gl * 0
+    on = np.clip(np.maximum(on, gl * 0.8 + g * f), 0, 1)
     o = o + gl[..., None] * np.array((1.0, 0.16, 0.06)) * 0.9 + (g * f)[..., None] * np.array((2.2, 0.8, 0.45))
     o = 1.12 * o / (1 + 0.16 * o)
-    im = sg.Image.fromarray((np.clip(o, 0, 1) ** 0.86 * 255).astype(np.uint8))
+    px = (np.clip(o, 0, 1) ** 0.86 * 255).astype(np.uint8)
+    im = sg.Image.fromarray(np.dstack([px, (np.floor(on * 8 + 0.5) / 8 * 255).astype(np.uint8)]) if alone else px)
     return im.resize((w * q, h * q), sg.Image.NEAREST)
 
 
