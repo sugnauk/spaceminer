@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_trust, test_bells, test_choir, test_hush, test_tune, test_desk, test_glimmer, test_cutter, test_thessil]
+	return [test_trust, test_bells, test_choir, test_hush, test_tune, test_desk, test_glimmer, test_cutter, test_thessil, test_partner, test_chorus, test_graft]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -284,3 +284,87 @@ func test_cutter():
 	for o in w.ore:
 		now += int(o.n)
 	ok(now - had == 6, "a rock of 5 drops 6 (%d)" % (now - had))
+
+func test_partner():
+	_setup()
+	var k = g.kith
+	k.partner("oruun")
+	ok(k.trust("oruun") == 0, "nobody is a Partner before the first delivery")
+	k.did("oruun", "bells")
+	g.orgs.change("oruun", 500.0, "test")
+	ok(k.trust("oruun") == 2 and not k.waiting("oruun").has("chorus"), "all a Friend's points don't make a Partner")
+	k.partner("oruun")
+	ok(k.trust("oruun") == 3 and g.orgs.rank_name("oruun") == "Partner" and k.waiting("oruun").has("chorus"), "the joint project does, and the projector waits at the desk")
+	ok(k.trust("thessil") == 0, "with that race only")
+	g.orgs.change("oruun", 900.0, "test")
+	ok(g.orgs.value("oruun") == k.CAP_PARTNER, "points go on to where Kin begins")
+	for race in k.RACES:
+		ok(k.RACES[race].calls.has(3) and k.GIFTS.has(str(k.RACES[race].gifts[3])), "the %s envoy rings about it" % race)
+
+func _partners():
+	for r in {"oruun": "bells", "thessil": "sow"}:
+		g.kith.did(r, {"oruun": "bells", "thessil": "sow"}[r])
+		g.kith.partner(r)
+
+func test_chorus():
+	_setup()
+	var ab = g.abilities
+	var c = g.combat
+	ab.clear()
+	ab.cds.clear()
+	g.S.energy = 9999.0
+	var n: int = ab.hud_slots().size()
+	ok(ab.given() == "" and not ab.use(ab.GIVEN_SLOT), "key 4 does nothing until you have the projector")
+	_partners()
+	ok(g.kith.give("oruun", "chorus") and ab.given() == "chorus", "the projector is an ability of its own")
+	ok(ab.hud_slots().size() == n + 1 and str(ab.hud_slots()[-1].short) == "CHO", "with a tile beside the ship's others")
+	var wi := int(g.S.current)
+	var me: Vector2 = g.S.player
+	var pal: Dictionary = c.spawn(wi, "concord", "frigate", me + Vector2(150, 0))
+	var far: Dictionary = c.spawn(wi, "concord", "frigate", me + Vector2(2000, 0))
+	var foe: Dictionary = c.spawn(wi, "rust", "fighter", me + Vector2(-150, 0))
+	foe.aggro = true
+	g.pilot.st().sh_f = 0.0
+	ok(ab.use(ab.GIVEN_SLOT), "it can be used on any ship")
+	for i in range(6):
+		ab.step(wi, 0.1)
+	ok(ab.chorus_t > 0.0 and g.pilot.shield("f") > 0.0, "it sings, and gives your shields back")
+	ok(ab.sung.has(int(pal.id)) and not ab.sung.has(int(far.id)) and not ab.sung.has(int(foe.id)), "over allies close by, not far ones and not enemies")
+	var hp := float(pal.hp) + float(pal.sh)
+	c.hit(wi, pal, 5.0)
+	ok(is_equal_approx(float(pal.hp) + float(pal.sh), hp), "a hit on an ally is taken by the song")
+	c.hit(wi, pal, (c.hp_cap(pal) + c.sh_cap(pal)) * 0.8)
+	ok(float(pal.hp) + float(pal.sh) < hp, "but it only holds so much")
+	var f0 := float(foe.hp) + float(foe.sh)
+	c.hit(wi, foe, 1.0)
+	ok(float(foe.hp) + float(foe.sh) < f0, "enemies get none of it")
+	for i in range(80):
+		ab.step(wi, 0.1)
+	ok(ab.chorus_t <= 0.0 and ab.sung.is_empty() and ab.cooldown("chorus") > 0.0, "then it rests")
+	ab.clear()
+	ab.cds.clear()
+
+func test_graft():
+	_setup()
+	var c = g.combat
+	var d = g.damage
+	d.st().scar = 0.2
+	d.sync()
+	g.S.flag_hp = c.flag_max() * 0.4
+	g.S.flag_calm = 0.0
+	g.kith.mend(10.0)
+	ok(is_equal_approx(c.flag_hp(), c.flag_max() * 0.4), "a hull without the graft doesn't heal in a fight")
+	_partners()
+	ok(g.kith.give("thessil", "graft"), "a Partner of the Thessil is given the graft")
+	g.kith.mend(10.0)
+	ok(absf(c.flag_hp() / c.flag_max() - 0.44) < 0.002, "with it the hull heals while they shoot at you")
+	ok(absf(d.scar() - 0.19) < 0.001, "and so does the frame, slower")
+	for i in range(400):
+		g.kith.mend(1.0)
+	ok(d.scar() <= 0.0 and d.open_wounds().is_empty() and is_equal_approx(c.flag_hp(), c.flag_max()), "in time every hole closes")
+	g.S.flag_hp = 0.0
+	g.S.relaunch = 5.0
+	g.kith.mend(10.0)
+	ok(float(g.S.flag_hp) <= 0.0, "it doesn't raise the dead")
+	g.S.relaunch = 0.0
+	g.S.flag_hp = c.flag_max()

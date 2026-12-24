@@ -8,6 +8,7 @@ factions/kith.gd). Colours: the "thessil" book. Run from the repo root:
 |---|---|
 | vx_bot_sprig, _walk0..3, _look0..1, _cheer0..1, _work0..1, _blink | the companion: a pack animal grown from a seed, on four root legs, two baskets |
 | vx_th_bloom0..3 | the Bloom pack: shut as you carry it, then planted and opening |
+| vx_th_graft0..2 | the Mender graft on its steel plate: a cutting, rooted, grown |
 | vx_thessil_boat | the little boat their healers and growers fly |
 | vx_th_rock0..2 | a dead rock, the same rock with a seed in it, and in leaf |
 | vx_th_seed | a winged seed on its way to one |
@@ -227,6 +228,52 @@ def bloom(stage=0):
         flower(m, (0, 0, 11.6), 5.4 + 4.6 * o, 8, 0.12, 0.25 + 0.65 * o, 0.2, ("th_petal", "th_petal2", "th_petal2"), "th_cream2")
         flower(m, (0, 0, 12.6), 3.6 + 2.6 * o, 6, 0.12, 0.1 + 0.55 * o, 0.0, ("th_petal2", "th_petal", "th_petal2"))
         ball(m, (0, 0, 13.6), 1.4 + 0.9 * o, "th_eye" if stage < 3 else "th_bloom")
+    return m
+
+
+def graft(stage=2):
+    """The Mender graft: a gourd that took root through a hole in a steel
+    mounting plate (the plate is oruun.py mount()). stage 0: a cutting, 1:
+    rooted, 2: grown, with its light open."""
+    m = model(26, 26, 24)
+    x, y, z = grid(m)
+    edge = np.maximum(np.maximum(np.abs(x), np.abs(y)), (np.abs(x) + np.abs(y)) * 0.68)
+    m.fill((edge < 11.4) & (z < 2.6), "gunmetal2")
+    m.fill((edge < 11.4) & (edge > 10.6) & (z > 0.6) & (z < 2.0), "steel2")
+    m.fill((edge < 10.6) & (z < 3.0), "steel2")
+    m.fill((edge < 10.0) & (z > 2.4) & (z < 3.0), "gunmetal")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.fill((np.hypot(x - sx * 7.3, y - sy * 7.3) < 1.0) & (z < 3.5), "steel")
+    hole = np.hypot(x, y + 0.6) < 4.9 + 0.5 * np.sin(np.arctan2(y, x) * 5)
+    m.fill(hole & (z > 1.4) & (z < 3.0), "empty")
+    lump = finer.noise3(m.g.shape, 4, 23)
+    moss = hole & (z < 1.6 + lump * 1.6)
+    m.fill(moss, "th_deep2")
+    m.fill(moss & (lump > 0.52), "th_lime2")
+    m.fill(moss & (lump > 0.66), "th_lime")
+    k = (0.45, 0.75, 1.0)[stage]
+    for i in range((3, 6, 8)[stage]):          # roots over the rim and down into the steel
+        b = TAU * i / (3, 6, 8)[stage] + 0.35
+        r = (6.2 + (i % 3) * 0.9) * k
+        a = (math.cos(b), math.sin(b))
+        line(m, [(a[0] * 2.4 * k, a[1] * 2.4 * k, 7.4 * k), (a[0] * r * 0.72, a[1] * r * 0.72, 5.4 * k + 0.8), (math.cos(b + 0.14) * r, math.sin(b + 0.14) * r, 3.2)], 1.25 * k, "th_terra", 0.6)
+    cz = 9.4 * k + 0.6
+    r3 = np.sqrt((x / (4.6 * k)) ** 2 + (y / (4.6 * k)) ** 2 + ((z - cz) / (5.4 * k)) ** 2)
+    body = r3 < 1
+    m.fill(body, "th_deep")
+    m.fill(body & (np.mod(np.arctan2(y, x) * 8 / TAU, 1) < 0.2), "th_deep2")
+    top = cz + 4.4 * k
+    for ring, n, l_, h in ((0, 6, 8.6, 0.6), (1, 5, 6.4, 2.4)):
+        for i in range(n if stage else 3):
+            b = TAU * (i + 0.5 * ring) / n + 0.3
+            o = np.array((math.cos(b), math.sin(b)))
+            leaf(m, (o[0] * 1.6 * k, o[1] * 1.6 * k, top - 1.6 + ring * k), (o[0] * l_ * k, o[1] * l_ * k, top + h * k), 1.3 * k, ("th_lime2", "th_deep2", "th_lime") if i % 2 else ("th_deep", "th_deep2", "th_lime"), "th_lime", 0.8, 2)
+    ball(m, (2.6 * k, -3.4 * k, cz + 1.6), 1.1 * k, "th_lime")      # a side bud
+    if stage:
+        ball(m, (0, 0, top + 1.7 * k), 2.7 * k, "th_petal2" if stage == 1 else "th_petal")
+        if stage == 2:
+            ball(m, (0.4, -0.9, top + 3.3), 1.3, "fire_white")
     return m
 
 
@@ -643,6 +690,8 @@ def models():
     for i in range(4):
         out["vx_th_bloom%d" % i] = lambda i=i: bloom(i)
     out["vx_boost_bloom"] = bloom
+    for i in range(3):
+        out["vx_th_graft%d" % i] = lambda i=i: graft(i)
     out["vx_foot_nade_bloom"] = small_bloom
     out["vx_thessil_boat"] = boat
     for i in range(3):
