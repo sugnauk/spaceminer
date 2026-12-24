@@ -26,7 +26,6 @@ const TAIL_AT := Vector3(-78, 0, 0)
 const EYE := Vector3(50, 32.0, 6.5)
 const JAW := Vector3(24, 0, -4.5)
 const HORN := Vector3(52, 34, -1)
-const IN_BUST := Vector3(-33.6, 0, MID)      # from places on it to places in the bust
 const VEINS := [[0.12, 0.30, 0.97], [0.32, 0.56, 0.93], [0.55, 0.82, 0.86]]
 const LIGHT := Color(0.42, 0.86, 1.0)
 
@@ -204,19 +203,6 @@ static func draw(v, o: Dictionary):
 	if not facing:
 		tail_.call()
 	_glow(v, o)
-
-## Its head and shoulders on a wall, looking at you.
-static func bust(v, p: Vector3, k: float, order: float, flash := 0.0):
-	var w := Limbs.aim(Vector3(0.16, 0.86, 0.30).normalized(), Vector3(0, -0.4, 0.9))
-	var put := func(n: int, what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0, bent := []):
-		v.put_limb(N + what, p + w * q * VOX * k, b, pivot, s * k, flash, order + n * 0.001, -INF, INF, 0.0, bent)
-	put.call(1, "jaw", JAW + IN_BUST, w * Basis(Vector3(0, 1, 0), 0.34), Vector3(-22, 0, 10), 0.92)
-	put.call(2, "bust", Vector3.ZERO, w, Vector3.ZERO)
-	for s in [-1.0, 1.0]:
-		var h := bend_scoop(v, scoop(0.55, s))
-		if not h.is_empty():
-			put.call(4 if s > 0.0 else 3, "horn", HORN * Vector3(1, s, 1) + IN_BUST + h[0], w * h[1], Vector3(0, 0, SCOOP_MID), 1.0, h[2])
-		put.call(6, "eye", EYE * Vector3(1, s, 1) + IN_BUST, Limbs.aim(w * Vector3(0.95, -0.25 * s, -0.12), w.z), Vector3(0, 0, 5), 0.86)
 
 static func _jaw(put: Callable, o: Dictionary):
 	var w: Basis = o.w
