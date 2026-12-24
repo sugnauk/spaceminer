@@ -44,6 +44,12 @@ const LOOT := {
 	"meds": {"name": "Med supplies", "size": 1, "stack": 5, "value": 110.0, "col": "#ff8a8a"},
 	"relic": {"name": "Relic shard", "size": 1, "stack": 3, "value": 1200.0, "col": "#ffcf4a"},
 	"husk": {"name": "Husk gland", "size": 1, "stack": 6, "value": 260.0, "col": "#ff5a4a"},
+	# out of the big rocks (galaxy/odd_rocks.gd): sell them or put them on show
+	"amber": {"name": "Gas amber", "size": 1, "stack": 4, "value": 450.0, "col": "#8cff7a", "icon": "gem"},
+	"stormglass": {"name": "Storm glass", "size": 1, "stack": 4, "value": 650.0, "col": "#5cc8ff", "icon": "gem"},
+	"pearl": {"name": "Ember pearl", "size": 1, "stack": 4, "value": 1300.0, "col": "#ff8a4a", "icon": "gem"},
+	"geode": {"name": "Whole geode crystal", "size": 1, "stack": 3, "value": 1400.0, "col": "#c78bff", "icon": "gem"},
+	"star": {"name": "Star heart", "size": 1, "stack": 1, "value": 8000.0, "col": "#ffcf6a", "icon": "gem"},
 	# out of crates (crate_loot.gd): only good for selling
 	"watch": {"name": "Antique clockwork", "size": 1, "stack": 4, "value": 480.0, "col": "#f6e3a6", "icon": "gear"},
 	"gold": {"name": "Gold bar", "size": 1, "stack": 4, "value": 750.0, "col": "#ffd75a", "icon": "ingot"},

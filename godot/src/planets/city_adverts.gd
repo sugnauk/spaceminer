@@ -126,7 +126,7 @@ static func _fits(m: Dictionary, p: Vector2, size: Vector2, keep: Array, room :=
 	for y in range(a.y - 1, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			var i := Gen.idx(x, y)
-			if int(m.lv[i]) != l or int(m.ramp[i]) != 0 or m.block[i] != 0:
+			if int(m.lv[i]) != l or int(m.ramp[i]) != 0 or m.block[i] != 0 or (m.has("nat") and int(m.nat[i]) != 0):
 				return false
 	return true
 
@@ -229,14 +229,14 @@ static func _run(m: Dictionary, rng: RandomNumberGenerator, x0: float, x1: float
 ## Boards all along the mag-train, seen over it from the platforms and the
 ## boulevard and passed on every ride, and a hologram at each platform.
 static func _line(m: Dictionary, W: int):
-	var x := 16.0 * T
+	var x := 16.0 * T if not m.has("train_y") else INF      # not where the line lies in the paving
 	while x < (W - 16) * T:
 		if not m.props.any(func(pr): return absf((pr[1] as Vector2).x - x) < 70.0 and (pr[1] as Vector2).y > 7.6 * T and (pr[1] as Vector2).y < 9.4 * T):
 			_put(m, "board", "goods", Vector2(x, LINE_Y), 26.0)
 		x += 7.5 * T
 	for d in m.stops:
 		for s in [-1.0, 1.0]:
-			m.ads.append({"kind": "show", "what": "goods", "p": Vector2(m.stops[d].x + s * 13.5 * T, 14.6 * T), "z": 0.0, "order": 14.6 * T, "size": 96.0, "up": 104.0})
+			m.ads.append({"kind": "show", "what": "goods", "p": m.stops[d] + Vector2(s * 13.5, -1.0) * T, "z": 0.0, "order": m.stops[d].y - T, "size": 96.0, "up": 104.0})
 
 ## The giant pieces: an advert the height of each district's great tower, a
 ## ship turning in the air over the market, and one street packed with neon.
@@ -258,6 +258,10 @@ static func _grand(m: Dictionary, ar: Array, keep: Array):
 ## spaceport and of the showroom, where you get off the train.
 static func _giants(m: Dictionary, ar: Array, kind: String):
 	m.giants = []
+	if m.has("giant_spots"):               # a city with streets of its own says where
+		for p in m.giant_spots:
+			m.giants.append({"kind": kind, "p": p})
+		return
 	for a in ar:
 		var r: Rect2i = a.r
 		if str(a.d) == "market":
@@ -294,6 +298,8 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 	var last := Vector2(-9999, -9999)
 	m.fronts = []
 	for r: Rect2i in m.houses:
+		if m.get("shows", {}).has(r.position):      # a feature building is its own advert
+			continue
 		var c := (Vector2(r.position) + Vector2(r.size) * 0.5) * T
 		var front := c + Vector2(0, 47.0 if r.size.y == 4 else 34.0)
 		var open := true

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_maze_beam_2",
+ "voxel": 1.5,
+ "w": 101,
+ "h": 8,
+ "pad": 1,
+ "depth": 6,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

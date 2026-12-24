@@ -1,0 +1,16 @@
+{
+ "name": "vx_rock_15",
+ "voxel": 1.5,
+ "w": 144,
+ "h": 144,
+ "depth": 108,
+ "radius": 57.87,
+ "variant": 15,
+ "kind": "molten",
+ "volume": "vx_rock_15_vol.png",
+ "vol_size": [
+  144,
+  144,
+  108
+ ]
+}

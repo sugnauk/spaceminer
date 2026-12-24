@@ -1,0 +1,1 @@
+{"name": "vx_ho_hive_shell", "voxel": 1.5, "w": 117, "h": 41, "pad": 1, "depth": 97, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_hive_shell", 0.5, 27.5, 0], ["vx_ho_hive_shell_s1", -0.5, -16.5, 15]], "reach": 54}
