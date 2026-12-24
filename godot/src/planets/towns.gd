@@ -49,10 +49,28 @@ const TOWNS := {
 		"about": "A works town between hills of slag. Conveyors add to them day and night."},
 	"outpost_cradle": {"in": "vharr", "size": Vector2i(120, 100), "stores": ["arms"],
 		"about": "A Vharr town wound like a shell round a cradle of ribs, where one great egg sleeps."},
+	"outpost_halo": {"in": "frontier", "size": Vector2i(132, 108), "stores": ["food", "suits"],
+		"about": "Rings of mirrors round a tower that is never dark. The whole town runs on what they catch."},
+	"outpost_vesper": {"in": "frontier", "size": Vector2i(132, 104), "stores": ["yard", "suits"],
+		"about": "Four long shelves going down to a lake, all facing the evening. The bells ring when the light goes."},
+	"outpost_lyceum": {"in": "concord", "size": Vector2i(128, 106), "stores": ["food", "yard"],
+		"about": "A college town laid out with a ruler, two long pools and an avenue up to the observatory."},
+	"outpost_coffer": {"in": "concord", "size": Vector2i(132, 104), "stores": ["yard", "suits"],
+		"about": "A bank vault on an island in a moat, with three bridges and somebody watching each of them."},
+	"outpost_redmarch": {"in": "rust", "size": Vector2i(136, 106), "stores": ["food", "yard"],
+		"about": "Strips of red grain on every side, and a windmill on the hill that grinds it."},
+	"outpost_bellows": {"in": "rust", "size": Vector2i(124, 102), "stores": ["arms", "food"],
+		"about": "Two great bellows pump gas out of the mire, and pipes carry it to flares that never go out."},
+	"outpost_coldwake": {"in": "rust", "size": Vector2i(124, 104), "stores": ["food"],
+		"about": "A fishing harbour that froze shut, with the last trawler still beside the pier."},
+	"outpost_lamplight": {"in": "traders", "size": Vector2i(136, 104), "stores": ["arms", "suits"],
+		"about": "One long road over open water, lit from end to end so that nobody steps off it."},
+	"outpost_carapace": {"in": "vharr", "size": Vector2i(128, 110), "stores": ["arms", "food"],
+		"about": "A Vharr town between the plates of a shell so old that nobody knows what wore it."},
 }
 ## What roads and yards are laid with (shaders/yard_stone.gdshaderinc): kind (1 raked gravel with
 ## edging stones, 2 cobbles, 3 bricks laid zigzag, 4 boards, 5 basalt columns, 6 hull plates,
-## 7 bricks in rows, 8 scales of shell), three
+## 7 bricks in rows, 8 scales of shell, 9 pebbles in waves, 10 ends of logs), three
 ## tones and what lies in the joints (rows of voxlib.MATERIALS). Not here: plain slabs.
 const PAVES := {
 	"vulcan": [2, 135, 35, 6, 137],
@@ -73,6 +91,15 @@ const PAVES := {
 	"pyre": [5, 135, 34, 6, 137],
 	"slagheap": [7, 45, 69, 152, 35],
 	"cradle": [8, 6, 35, 34, 9],
+	"halo": [9, 128, 60, 68, 135],
+	"vesper": [10, 152, 153, 142, 35],
+	"lyceum": [3, 180, 36, 178, 126],
+	"coffer": [9, 60, 149, 68, 124],
+	"redmarch": [2, 45, 69, 153, 124],
+	"bellows": [4, 153, 69, 153, 35],
+	"coldwake": [4, 149, 152, 36, 126],
+	"lamplight": [7, 45, 69, 150, 35],
+	"carapace": [8, 45, 69, 60, 56],
 }
 const ALL := ["arms", "yard", "suits", "food"]
 const NAMES := {"arms": "a gun hall", "yard": "a ship yard", "suits": "an armour hall", "food": "a food hall"}

@@ -1,6 +1,8 @@
 extends "res://src/planets/towns/kit.gd"
 ## Outposts of the Vharr.
 
+const Bridges := preload("res://src/planets/towns/bridges.gd")
+
 # ------------------------------------------------ Cradle Outpost: wound like a shell
 
 const MID := Vector2(62, 47)
@@ -51,3 +53,62 @@ static func cradle_town(m: Dictionary):
 		var t := Vector2i(q)
 		if t.x > 5 and t.y > 13 and t.x < Gen.W - 6 and t.y < Gen.H - 6 and m.nat_pre[Gen.idx(t.x, t.y)] == ROCK:
 			put(m, ["vx_vn_spine", "vx_vn_spine_v2", "vx_vn_spine_v3"][i % 3], q.x, q.y, Vector2.ZERO, 1.5)
+
+# ------------------------------------ Carapace Depot: between the plates of a shell
+
+const _PLATES := [17.0, 29.0, 61.0, 87.0]
+
+static func _plate(y0: float, x: float) -> float:
+	return y0 + pow((x - 64.0) / 58.0, 2.0) * 14.0
+
+static func _rim(y0: float) -> Array:
+	var out := []
+	for i in range(-2, 24):
+		out.append(Vector2(i * 6.0, _plate(y0, i * 6.0)))
+	return out
+
+static func carapace_land(m: Dictionary):
+	ground(m, 4)
+	for i in range(4):                      # each plate lies over the one south of it
+		area(_rim(_PLATES[i]) + [Vector2(140, 120), Vector2(-14, 120)], 0.4, lv(m, 3 - i))
+	store(m, "arms", Vector2i(12, 44), 2, 0.44)
+	store(m, "food", Vector2i(86, 43), 2, 0.44)
+	pad(m, Vector2i(57, 67), 1)
+	for y0 in _PLATES:
+		line(_rim(y0), 1.5, nat(m, ROCK), 0.7)
+
+static func carapace_town(m: Dictionary):
+	var cut := func(a: Array, half := 1.7):
+		line(P(a), half + 1.0, func(i): if m.nat_pre[i] == ROCK: m.nat_pre[i] = 0)
+		road(m, a, half, -1, PLAZA)
+	cut.call([64, 68, 64, 60, 64, 56])                                # the seam down its back
+	cut.call([64, 56, 56, 52, 51.5, 46, 53, 38, 64, 33, 64, 24, 64, 14])
+	cut.call([64, 80, 64, 90, 64, 104])
+	cut.call([64, 57, 52, 59, 44, 62.6, 26, 63.4], 1.6)
+	cut.call([64, 57, 76, 58, 86, 63.4, 104, 64.6], 1.6)
+	cut.call([58, 76, 44, 82, 26, 84, 10, 86], 1.5)
+	cut.call([72, 76, 86, 82, 104, 85, 118, 88], 1.5)
+	cut.call([64, 23, 44, 25, 24, 30, 10, 36], 1.4)
+	cut.call([64, 23, 84, 25, 104, 30, 118, 36], 1.4)
+	counters(m, [59.5, 64.6, 69.5, 64.6, 76, 71])
+	mark(m, "vx_om_greatshell", 64, 45, Vector2(144, 48), 3.3, {"top": 23, "light": "#ff5a3a", "r": 300.0, "high": 40.0, "e": 1.5})
+	ore(m, 98, 99, Vector2(6, 4))
+	homes(m, [20, 27, 34, 23, 48, 20, 80, 20, 94, 23, 108, 27, 16, 78, 30, 77, 44, 75, 84, 75, 98, 78, 112, 80, 20, 92, 34, 89, 48, 87, 80, 87, 94, 89, 52, 98, 76, 98, 32, 101, 78, 34, 48, 34, 114, 100], ["vx_vn_clutch", "vx_vn_bones", "vx_vn_husk", "vx_vn_polyp", "vx_vn_heap"], 1)
+	var n := 0
+	for y0 in _PLATES:                      # the lip of each plate, broken where a road goes through
+		var at: PackedVector2Array = Bridges._cut(PackedVector2Array(_rim(y0)), 48.0)
+		for i in range(at.size() - 1):
+			var p := (at[i] + at[i + 1]) * 0.5
+			var ok := true
+			for q in [at[i], p, at[i + 1]]:
+				var t := Gen.tile_of(q)
+				ok = ok and t.x > 0 and t.x < Gen.W and t.y > 0 and t.y < Gen.H and m.nat_pre[Gen.idx(t.x, t.y)] == ROCK
+			if ok:
+				m.marks.append({"model": "vx_ob_platelip_%d" % (n % 3), "p": p, "a": (at[i + 1] - at[i]).angle(), "sc": 1.45})
+				n += 1
+	for y0 in _PLATES:                      # spines along each rim
+		for i in range(5, 124, 11):
+			var q := Vector2(i, _plate(y0, i))
+			var t := Vector2i(q)
+			if q.y < Gen.H - 6 and m.nat_pre[Gen.idx(t.x, t.y)] == ROCK:
+				put(m, ["vx_vn_spine", "vx_vn_spine_v2", "vx_vn_spine_v3"][i % 3], q.x, q.y, Vector2.ZERO, 1.4)
