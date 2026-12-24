@@ -33,7 +33,7 @@ MAKERS = {
     "Tidewright": (("teal", "teal2", "atlas_green2", "ivory", "ivory2"), ("copper", "ochre", "ochre2")),
     "Halcyon": (("red", "red2", "war_red", "war_red2", "red_dark", "ivory", "ivory2"), ("brass", "gold", "gold2")),
     "System Security": (("helix_white", "helix_white2"), ("blue", "corv_navy", "corv_navy2")),
-    "Thessil": (("th_deep", "th_deep2", "th_dark"), ("th_lime", "th_lime2")),
+    "Thessil": (("th_deep2", "th_dark", "th_dark2"), ("th_copper", "th_copper2")),
     "Unregistered": (("war_gun", "war_gun2", "gunmetal", "gunmetal2"), ("war_red", "ivory", "helix_white2")),
 }
 # old dirt, with some of the paint showing through it: how much

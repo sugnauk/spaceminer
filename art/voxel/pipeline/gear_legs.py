@@ -18,7 +18,7 @@ vx_gear_<style>_0..11   one foot: 0 folded up in its well, 7 down and hanging,
   hal  Halcyon: a slender ivory boat with brass rails and a warm light
   sec  System Security: a white wedge skid, red and blue light bars
   gaf  Unregistered: mismatched plates bolted round a stolen repulsor
-  ths  the Thessil: a seed pod bound in copper, on pink light
+  ths  the Thessil: a dark green pod bound in copper, on pink light
 
 The foot stands on the middle of the grid, +x out from the ship and y along
 it; the same leg serves both sides, so every design is the same fore and aft.
@@ -327,7 +327,7 @@ def gaf(k):
     return g.done()
 
 
-THS_SWAP = {"teal": "th_deep", "gunmetal2": "th_bark2", "copper": "th_copper", "copper2": "th_copper2", "bare_metal": "th_copper2",
+THS_SWAP = {"teal": "th_dark", "teal2": "th_dark2", "copper": "th_copper", "copper2": "th_copper2", "bare_metal": "th_copper2",
             "teal_glow": "th_bloom", "teal_glow_dim": "th_petal2"}
 
 

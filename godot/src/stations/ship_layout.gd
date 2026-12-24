@@ -135,7 +135,7 @@ const GROWN := {
 	"tern": {"k": 1.1},
 	"drover": {"k": 1.05},
 	"mistral": {"k": 1.2},
-	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.71},
+	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.69},
 	"arbour": {"k": 1.25, "aft": 5.5},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a

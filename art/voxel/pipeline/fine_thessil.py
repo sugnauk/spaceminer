@@ -1,11 +1,12 @@
-"""The Thessil's two ships, in the fine style (fine_kit.py): grown hulls of
-wood, copper and leaf, with pink engines. Built, mounted and exported by
-fine_hulls.py.
+"""The Thessil's two ships, in the fine style (fine_kit.py): dark green metal,
+thin copper trim, pink engines. Nothing on them should read as a plant or an insect, nor
+the scout as a fighter jet: no needle nose, tail fins or intakes on her.
 
-  vx_ship_samara   S  scout: a winged seed, two long leaf wings raked forward
-  vx_ship_arbour   M  garden freighter: three open gardens under copper ribs
+  vx_ship_samara   S  scout: a round hull in one smooth crescent of a wing
+  vx_ship_arbour   M  garden freighter: a glasshouse between two cargo bays
 
-Earned, never sold (content.json HULLS "earned"). Colours: the "thessil" book.
+Earned, never sold (content.json HULLS "earned"). Colours: the "thessil" book
+over the common metals.
 """
 import numpy as np
 
@@ -14,17 +15,14 @@ import voxlib as V
 from fine_kit import pchip
 from fine_works import Rig
 
-LEAF, LEAF2, DARK, DARK2 = "th_deep", "th_deep2", "th_dark", "th_dark2"
-LIME, LIME2, CU, CU2 = "th_lime", "th_lime2", "th_copper", "th_copper2"
-WOOD, WOOD2, BARK, BARK2 = "wood_warm", "wood_warm2", "th_bark", "th_bark2"
+LIGHT, SKIN, SEAM = "th_dark", "th_dark2", "gunmetal2"
+CU, CU2 = "th_copper", "th_copper2"
+BELLY, BELLY2 = "gunmetal", "gunmetal2"
+GREEN = (LIGHT, SKIN, SEAM)
 GLOW = ("th_petal2", "th_petal", "th_bloom", "lamp_white")
-# how grown things age (fine_wear.py): leaves darken and copper goes green.
-# Only rows of their own book, so no other hull is touched.
-DIRT = {
-    LEAF: (LEAF2, DARK, LEAF2), LEAF2: (DARK, DARK2, LEAF), DARK: (DARK2, DARK2, LEAF2),
-    LIME: (LIME2, LEAF2, LEAF), LIME2: (LEAF2, DARK, LEAF),
-    CU: (CU2, BARK, "th_teal"), CU2: (BARK, BARK2, "th_teal"),
-}
+# how their paint and copper age (fine_wear.py). Only rows of their own book,
+# so no other hull is touched.
+DIRT = {LIGHT: (SKIN, SKIN, SKIN), SKIN: (SEAM, SEAM, SEAM), CU: (CU2, CU2, CU2), CU2: ("th_bark", "th_bark2", CU2)}
 for _a, _t in DIRT.items():
     FW.DIRT[_a] = _t
     FW.KNOWN[V.M[_a]] = True
@@ -38,154 +36,168 @@ def cargo(m, pts):
             m.anchor("cargo", x, y * s)
 
 
-def leaf(m, a, b, w, z0, z1, bow=0.0, lift=2.0, thick=2.2, full=0.4, veins=7, rim=None, blade=(LEAF, LEAF2), rib=CU, both=True):
-    """A leaf lying from its stem a to its point b (x, |y|), w to each side,
-    z0 at the stem and z1 at the point, arched up by `lift` between them and
-    drooping to its edges. `bow` bends the midrib. Copper midrib and veins."""
-    a, b = np.asarray(a, float), np.asarray(b, float)
-    L = np.hypot(*(b - a))
-    d, n = (b - a) / L, np.array([-(b - a)[1], (b - a)[0]]) / L
-    y2 = m.a2 if both else m.y2
-    t = ((m.x2 - a[0]) * d[0] + (y2 - a[1]) * d[1]) / L
-    tc = np.clip(t, 0, 1)
-    u = (m.x2 - a[0]) * n[0] + (y2 - a[1]) * n[1] - bow * np.sin(np.pi * tc)
-    wide = w * np.where(tc < full, np.sin(np.minimum(tc / full, 1) * np.pi / 2) ** 0.75, np.cos(np.maximum(tc - full, 0) / (1 - full) * np.pi / 2) ** 0.85)
-    on = (t > 0) & (t < 1) & (np.abs(u) < wide)
-    top = z0 + (z1 - z0) * tc + lift * np.sin(np.pi * tc) - 1.6 * (np.abs(u) / w) ** 2
-    th = thick * (1 - 0.45 * tc)
-    body = on[:, :, None] & (m.Z < top[:, :, None]) & (m.Z > (top - th)[:, :, None])
-    m.fill(body, blade[0])
-    # side veins sweep towards the point; the blade darkens on one side of each
-    q = np.mod(tc * veins - np.abs(u) / w * 1.15, 1.0)
-    m.ink(on & (q > 0.62), blade[1], only=(blade[0],))
-    m.ink(on & (q < 0.36 / L * veins * 1.6) & (np.abs(u) < wide * 0.86), rib, only=blade)
-    m.ink(on & (wide - np.abs(u) < 0.9), rim or blade[0], only=(*blade, rib))
-    spine = (t > -0.02) & (t < 0.985) & (np.abs(u) < 1.5 - 0.95 * tc)
-    m.fill(spine[:, :, None] & (m.Z < (top + 0.7)[:, :, None]) & (m.Z > (top - th)[:, :, None]), rib)
-    m.keep |= (np.abs(u) < 2.4) & (t > 0) & (t < 1)
-    return on
+def noise(i, j, seed=0.0):
+    return np.sin(i * 12.9 + j * 78.2 + seed) * 43758.5 % 1
 
 
-def leaf_fin(m, x0, x1, z0, z1, w, thick=1.6):
-    """The tail leaf, on edge over the stern: stem at (x0, z0), point at (x1, z1)."""
-    L = np.hypot(x1 - x0, z1 - z0)
-    d = ((x1 - x0) / L, (z1 - z0) / L)
-    t = ((m.X - x0) * d[0] + (m.Z - z0) * d[1]) / L
-    u = (m.X - x0) * -d[1] + (m.Z - z0) * d[0]
-    tc = np.clip(t, 0, 1)
-    wide = w * np.sin(np.pi * np.clip(tc * 0.9 + 0.1, 0, 1) ** 0.8) ** 0.8
-    on = (t > 0) & (t < 1) & (np.abs(u) < wide)
-    m.fill(on & (m.AY < thick / 2), LEAF)
-    m.fill(on & (m.AY < thick / 2) & (np.mod(tc * 6 - np.abs(u) / w, 1) > 0.66), LEAF2)
-    m.fill(on & (m.AY < thick / 2 + 0.3) & (wide - np.abs(u) < 1.3), LIME)
-    m.fill((t > 0) & (t < 0.95) & (np.abs(u) < 0.6) & (m.AY < thick / 2 + 0.5), CU)
-
-
-def husk(m, st, top=2.2, bot=2.2):
-    """The hull itself: planks of warm wood from bow to stern. Returns its
-    mask; q says how far round it a voxel sits."""
-    body = m.loft(st, WOOD, top=top, bot=bot)
+def husk(m, st, top=3.2, bot=3.0, row=1.27, chine=None):
+    """The hull: green plates, seamed and riveted, gunmetal underneath, a thin
+    copper line where they meet. Returns its mask and how high the line runs."""
+    body = m.loft(st, SKIN, top=top, bot=bot)
     st = np.asarray(st, float)
     zm = pchip(st[:, 0], st[:, 3], m.X[:, 0, 0])[:, None, None]
     hw = np.maximum(pchip(st[:, 0], st[:, 1], m.X[:, 0, 0]), 0.6)[:, None, None]
     up = np.maximum(pchip(st[:, 0], st[:, 4] - st[:, 3], m.X[:, 0, 0]), 0.6)[:, None, None]
-    ang = np.arctan2((m.Z - zm) / up, m.AY / hw)
-    grain = np.mod(ang * 5.6 + 0.12 * np.sin(m.X * 0.31), 1)
-    m.paint(body & (grain < 0.16), WOOD2, only=(WOOD,))
-    m.paint(body & (m.Z < zm - 3.4), BARK, only=(WOOD, WOOD2))
+    a = np.arctan2((m.Z - zm) / up, m.AY / hw) * row
+    i = np.floor(a)
+    x = m.X / 11.0 + 0.5 * np.mod(i, 2)
+    m.paint(body & (noise(i, np.floor(x)) < 0.24), LIGHT, only=(SKIN,))
+    m.paint(body & ((np.mod(x, 1) * 11 < 0.5) | (np.mod(a, 1) < 0.05)), SEAM, only=GREEN)
+    m.paint(body & (np.abs(np.mod(x, 1) * 11 - 1.6) < 0.3) & (np.mod(m.Y + m.Z, 2.0) < 0.5), SEAM, only=GREEN)
+    zc = zm - 2.4
+    m.paint(body & (m.Z < zc), BELLY, only=GREEN)
+    m.paint(body & (m.Z < zc) & (np.mod(m.X, 11.0) < 0.6), BELLY2, only=(BELLY,))
+    m.paint(body & (np.abs(m.Z - zc) < 0.4), CU, only=(*GREEN, BELLY))
     return body, zm
 
 
-def scales(m, mask, x0, x1, step=4.6, wave=0.9):
-    """Leaves lapping back over the shoulders like a pangolin's."""
-    k = np.floor(m.AY / 4.6)
-    s = np.abs(np.mod(m.AY / 4.6, 1) - 0.5) * 2
-    q = np.mod(m.X / step + s ** 2 * wave * 0.5 + 0.5 * np.mod(k, 2), 1)
-    on = mask & (m.X > x0) & (m.X < x1)
-    m.paint(on, LEAF)
-    m.paint(on & (q < 0.2), DARK)
-    m.paint(on & (q > 0.8), LEAF2)
+def wing(m, pts, z0, z1, zt, seed=0.0, step=7.4):
+    """A flat wing over the polygon pts (x, |y|), first and second points its
+    leading edge, z1 thick at the root and zt at the tip: panels square to the
+    hull, copper along the leading edge, a control surface behind."""
+    ya, yb = min(p[1] for p in pts), max(p[1] for p in pts)
+    k = np.clip((m.a2 - ya) / (yb - ya), 0, 1)
+    on = m.prism(pts, z0, z1 + (zt - z1) * k, SKIN, bevel=1.2, under=1.6)
+    d = m.dist(pts)
+    (xa, y0), (xb, y1) = pts[0], pts[1]
+    L = np.hypot(xb - xa, y1 - y0)
+    lead = ((m.x2 - xa) * (y1 - y0) - (m.a2 - y0) * (xb - xa)) / L          # out from the leading edge, minus inside
+    r, c = np.floor((m.a2 - ya) / step), np.floor((-lead) / 8.2)
+    m.ink(on & (noise(r, c, seed) < 0.26), LIGHT, only=(SKIN,))
+    m.ink(on & ((np.mod(m.a2 - ya, step) < 0.5) | (np.mod(-lead, 8.2) < 0.5)), SEAM, only=GREEN)
+    m.ink(on & (np.abs(np.mod(m.a2 - ya, step) - 1.5) < 0.3) & (np.mod(m.x2, 2.0) < 0.5), SEAM, only=GREEN)
+    m.ink(on & (-lead < 1.1), CU, only=GREEN)
+    m.keep |= on & (d < 2)
+    return on
 
 
-def hoop(m, st, x, w, mat, out=0.9, zlo=None):
-    """A band round the hull at x, standing `out` proud of it."""
-    st = np.asarray(st, float)
-    hw, z0, zm, z1 = (float(pchip(st[:, 0], st[:, k], x)) for k in range(1, 5))
-    up = m.Z >= zm
-    r = (m.AY / (hw + out)) ** 2.2 + (np.abs(m.Z - zm) / np.where(up, z1 - zm + out, zm - z0 + 0.2)) ** 2.2
-    m.fill((np.abs(m.X - x) < w / 2) & (r < 1) & (m.Z > (z0 if zlo is None else zlo)), mat)
+def curve(pts, n=14):
+    """A smooth line through pts (Catmull-Rom)."""
+    p = np.asarray(pts, float)
+    p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
+    out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]
+        for t in np.linspace(0, 1, n, endpoint=False):
+            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out + [tuple(p[-2])]
 
 
-def arms(m, key, x, y, z, k=1.0):
-    """The two copper arms it holds on with, curling in ahead of the bow.
-    They close on whatever its tractor brings in."""
-    m.pair("vx_wk_%s_arm" % key, (x, y, z), lambda: arm(m, x, y, z, k), flip=("sweep",), move="turn", axis="z", drive=["tractor", "salvage"], sweep=0.34, side=True)
+def blade(m, pts, zc, h, soft=5.0):
+    """A wing over a smooth outline, round-edged like a lens: h half its
+    thickness and zc its middle, per column. Returns it and its rim distance."""
+    d = m.dist(pts)
+    on = d > 0
+    half = np.maximum(h * np.sqrt(np.clip(1 - (1 - np.clip(d / soft, 0, 1)) ** 2, 0, 1)), 0.6)
+    m.fill(on[:, :, None] & (np.abs(m.Z - np.atleast_3d(zc)) < half[:, :, None]), SKIN)
+    m.keep |= on & (d < 3)
+    return on, d
 
 
-def arm(m, x, y, z, k):
-    P = [(x, y, z), (x + 9 * k, y + 5.2 * k, z + 0.6), (x + 17 * k, y + 5.6 * k, z + 0.2), (x + 26 * k, y + 0.6 * k, z - 1.0)]
-    for i, (r, r2) in enumerate(((2.4, 2.3), (2.3, 2.1), (2.1, 0.7))):
-        m.tube(P[i], P[i + 1], r * k, CU, r2=r2 * k)
-    for p in P[1:3]:
-        m.tube((p[0] - 0.9, p[1], p[2]), (p[0] + 0.9, p[1], p[2]), 2.8 * k, CU2)
+def visor(m, body, zm, x0, z0, z1):
+    """One wide window wrapped round the bow, in a copper frame."""
+    b = body & (m.X > x0)
+    m.paint(b & (m.Z > zm + z0) & (m.Z < zm + z1), "glass")
+    m.paint(b & (m.Z > zm + z0) & (m.Z < zm + z1) & (np.abs(m.Y - 6 - (m.Z - zm) * 0.8) < 1.3), "engine_dim")
+    for z in (z0, z1):
+        m.paint(b & (np.abs(m.Z - zm - z) < 0.45), CU)
 
 
-def bloom_bell(m, x0, y, z, r, length):
-    """An engine like a trumpet flower: copper outside, petals at the mouth."""
-    m.bell(x0, y, z, r, length, shell=CU, lip="th_petal2", band=CU2, glow=GLOW, rim="th_petal")
-    rr = np.hypot((m.AY if y else m.Y) - y, m.Z - z)
-    an = np.arctan2(m.Z - z, (m.AY if y else m.Y) - y)
-    t = (m.X - x0) / length
-    m.fill((t >= 0) & (t < 0.34) & (rr <= r + 0.7 * np.abs(np.cos(an * 4))) & (rr > r - 0.9), "th_petal")
-    m.fill((t >= 0.12) & (t < 0.34) & (rr <= r + 0.7 * np.abs(np.cos(an * 4))) & (rr > r - 0.4), "th_petal2")
+def nozzle(m, x0, y, z, r, length):
+    """An engine: a gunmetal bell with a copper collar, pink inside."""
+    m.bell(x0, y, z, r, length, shell=BELLY, lip="steel2", band=CU, glow=GLOW, rim="th_petal")
 
 
-def lamps(m, body, zl, x0, x1, step=6.0, on=3.2):
-    """The lit seam under the flanks."""
-    m.paint(body & (np.abs(m.Z - zl) < 0.75) & (m.X > x0) & (m.X < x1) & (np.mod(m.X, step) < on), "th_bloom", only=(WOOD, WOOD2, BARK))
+def lamps(m, body, zl, x0, x1, step=11.0, on=2.4):
+    """Small lights along the flank."""
+    m.paint(body & (np.abs(m.Z - zl) < 0.5) & (m.X > x0) & (m.X < x1) & (np.mod(m.X, step) < on), "th_bloom", only=(*GREEN, BELLY, BELLY2))
+
+
+def bay(m, x0, x1, hw, z, seed):
+    """A cargo bay let into the back: steel containers clamped to its floor."""
+    rng = np.random.default_rng(seed)
+    cx, hl = (x0 + x1) / 2, (x1 - x0) / 2
+    r = np.abs((m.x2 - cx) / hl) ** 8 + np.abs(m.y2 / hw) ** 8
+    pit, lip = r < 1, (r >= 1) & (r < 2.4)
+    P = pit[:, :, None]
+    m.fill(P & (m.Z > z - 2.5), "empty")
+    m.fill(P & (m.Z <= z - 2.5) & (m.Z > z - 5), BELLY2)
+    m.fill(lip[:, :, None] & (m.Z > z - 3) & (m.Z < z + 4.0), BELLY, only_solid=True)
+    m.keep |= pit | lip
+    a, b = (hl - 1.6) / 2, hw - 1.4
+    for x in (cx - a - 0.4, cx + a + 0.4):
+        for sy in (1, -1):
+            mat, dark = ((LIGHT, SKIN), ("gunmetal", BELLY2), ("steel", "steel2"))[rng.integers(3)]
+            h = z + rng.uniform(1.6, 4.4)
+            box = (np.abs(m.X - x) < a - 0.3) & (np.abs(m.Y - sy * b / 2) < b / 2 - 0.4) & (m.Z > z - 2.6) & (m.Z < h)
+            m.fill(box, mat)
+            m.fill(box & (np.mod(m.X - x, 1.8) < 0.6), dark)
+            m.fill(box & (np.abs(m.Y - sy * b / 2) < 0.7), dark)
+            m.fill(box & (np.abs(np.abs(m.X - x) - a * 0.62) < 0.5), CU2)
+
+
+def skylight(m, x0, x1, hw, z):
+    """The garden, under a flat glass roof set flush in the back: a little
+    green shows behind the panes."""
+    cx, hl = (x0 + x1) / 2, (x1 - x0) / 2
+    pts = [(x0, 0), (x0, hw - 2), (x0 + 2, hw), (x1 - 2, hw), (x1, hw - 2), (x1, 0)]
+    on = m.prism(pts, z - 4, z, "glass", bevel=1.0)
+    d = m.dist(pts)
+    bed = np.sin(m.x2 * 1.1) + np.sin(m.y2 * 1.3 + 1.0) + 0.6 * np.sin(m.x2 * 2.3 + m.y2 * 1.9)
+    m.ink(on & (bed > 0.9), SKIN)
+    m.ink(on & (bed > 1.7), LIGHT)
+    s = (m.x2 - cx) + m.y2 * 0.8
+    m.ink(on & (s > 1) & (s < 3.4), "engine_dim")
+    m.ink(on & ((np.mod(m.x2 - x0, hl / 2) < 0.6) | (np.abs(m.y2) < 0.4)), BELLY)
+    m.ink(on & (d < 1.0), CU)
+    m.keep |= on
 
 
 # ------------------------------------------------------------------ samara
 
 
 def samara():
-    """A maple key with a pilot in it: a fat seed of a hull, two leaves twice
-    its width raked ahead of it, two more behind, and one on edge for a tail."""
-    m = Rig(104, 82, 35, 0.5)
+    """A scout: a round hull lying in one crescent of a wing, a wide window
+    round its bow, one engine, and pink light along the wing's back edge."""
+    m = Rig(104, 90, 34, 0.5)
     m.book = "thessil"
-    st = [(-41, 6.0, 4.6, 9.4, 14.4), (-30, 8.6, 2.8, 9.4, 17.6), (-14, 11.6, 1.4, 9.2, 20.4), (2, 12.0, 1.0, 9.0, 20.6),
-          (16, 9.8, 1.4, 8.4, 17.0), (28, 6.4, 2.2, 7.4, 12.2), (37, 3.0, 3.2, 6.2, 8.4), (42, 0.8, 4.2, 5.6, 6.6)]
-    # rear leaves first: the hull grows over their stems
-    leaf(m, (-21, 6), (-43, 29), 7.4, 9.0, 8.6, bow=-2.4, lift=2.0, veins=6)
-    body, zm = husk(m, st)
-    scales(m, body & (m.Z > zm - 0.4 + np.maximum(m.X - 6, 0) * 0.22), -14, 17)
-    # the wings, on copper shoulders
-    leaf(m, (-9, 8), (35, 40.4), 9.4, 11.6, 9.2, bow=3.8, lift=3.6, thick=2.8, full=0.44, veins=9)
-    m.tube((-10, 7.6, 11), (-2, 15.6, 13.0), 2.6, CU, r2=1.6)
-    m.tube((-20, 6, 9.4), (-26, 13, 10.0), 2.2, CU, r2=1.2)
-    for x in (-14.4, 3.4):
-        hoop(m, st, x, 2.0, LIME, zlo=6.0)
-    hoop(m, st, -31, 1.6, LIME2, 0.7, zlo=6.0)
-    hoop(m, st, -37.6, 1.6, CU, 0.7)
-    lamps(m, body, 5.8, -32, 38)
-    # cockpit: blue glass in a copper frame, low over the bow
-    m.canopy([(11, 6.4, 11, 14.4, 18.6), (16, 7.4, 10, 13.0, 19.0), (23, 6.0, 8.6, 11.2, 16.4), (30, 3.6, 7, 9.2, 12.4), (35, 1.2, 6, 7.6, 8.8)],
-             CU, bows=(17, 25.4), rim=0.8)
-    m.anchor("seat", 20.5, 0)
-    leaf_fin(m, -18, -47, 17.5, 33.0, 4.4)
-    arms(m, "samara", 30, 5.2, 4.6, 0.8)
+    front = curve([(34, 0), (30, 14), (16, 30), (-6, 41), (-32, 43.5)])
+    back = curve([(-32, 43.5), (-17, 34), (-12, 24), (-16, 12), (-26, 0)])
+    k = np.clip(m.a2 / 43, 0, 1)
+    on, d = blade(m, front + back[1:], 10 - 1.5 * k + 4.0 * k ** 3, 5.2 * (1 - k) ** 0.8 + 1.5, soft=9)
+    # panels in rings about a point behind her
+    r, a = np.hypot(m.x2 + 40, m.a2), np.arctan2(m.a2, m.x2 + 40) * 40
+    m.ink(on & (noise(np.floor(r / 8.0), np.floor(a / 12.0), 1) < 0.25), LIGHT, only=(SKIN,))
+    m.ink(on & ((np.mod(r, 8.0) < 0.5) | (np.mod(a, 12.0) < 0.5)), SEAM, only=GREEN)
+    m.ink(on & (d < 1.2), CU, only=GREEN)
+    lit = (on & (d < 2.0) & (m.x2 < -8) & (m.a2 > 17) & (m.a2 < 33))
+    m.fill(lit[:, :, None] & (m.Z > 9.4), "th_petal", only_solid=True)
+    m.fill((lit & (d < 1.0))[:, :, None] & (m.Z > 9.4), "th_bloom", only_solid=True)
+    st = [(-46, 5.0, 6, 9.4, 12.6), (-36, 8.6, 3.6, 9.4, 15.8), (-18, 12.0, 1.6, 9.4, 18.6), (6, 13.0, 1.0, 9.2, 19.4),
+          (24, 11.0, 1.6, 8.8, 17.4), (36, 7.0, 3.2, 8.4, 13.6), (41.5, 2.4, 6, 8.2, 10.2)]
+    body, zm = husk(m, st, top=2.2, bot=2.2)
+    visor(m, body, zm, 17, 2.2, 5.6)
+    # two copper lines down her back
+    m.paint(body & (np.abs(m.AY - (3.2 + 0.0022 * (m.X + 4) ** 2)) < 0.45) & (m.X > -36) & (m.X < 14) & (m.Z > zm + 4), CU, only=GREEN)
+    nozzle(m, -51, 0, 9.4, 5.4, 8)
+    m.anchor("seat", 24, 0)
     for s in (1, -1):
-        m.anchor("muzzle", 51, 5.4 * s)
-    # flowers for engines: one in the middle, one under each shoulder
-    m.tube((-28, 8.6, 8.4), (-41, 8.8, 8.0), 3.7, CU, r2=3.2)
-    m.paint((np.hypot(m.AY - 8.7, m.Z - 8.2) < 4.2) & (np.mod(m.X, 3) < 1) & (m.X < -30), CU2, only=(CU,))
-    bloom_bell(m, -49, 0, 9.6, 5.2, 9)
-    bloom_bell(m, -48, 8.8, 8.0, 3.8, 8)
+        m.anchor("muzzle", 32, 9 * s)
     m.anchor("door", 1, 9.5)
     m.anchor("tractor", 0, 0)
     m.lamp(1, 11.0, "lamp_amber", 0.5)
-    m.edges({DARK: LEAF2, CU2: CU, WOOD2: WOOD}, 1.0)
-    m.nav(31.6, 38.0, -44.6)
+    m.edges({SKIN: LIGHT, CU2: CU}, 2.2)
+    m.nav(-27, 42, -45)
     cargo(m, [(-24, 7), (-8, 9), (8, 8)])
     return m
 
@@ -193,98 +205,51 @@ def samara():
 # ------------------------------------------------------------------ arbour
 
 
-def bed(m, x0, x1, hw, z, seed):
-    """An open garden sunk into the back: soil, paths of water, bushes, a few
-    flowers and fruit. Every one is planted differently."""
-    rng = np.random.default_rng(seed)
-    cx, hl = (x0 + x1) / 2, (x1 - x0) / 2
-    pit = (np.abs((m.x2 - cx) / hl) ** 4 + np.abs(m.y2 / hw) ** 4) < 1
-    lip = ((np.abs((m.x2 - cx) / (hl + 1.1)) ** 4 + np.abs(m.y2 / (hw + 1.1)) ** 4) < 1) & ~pit
-    P = pit[:, :, None]
-    m.fill(P & (m.Z > z), "empty")
-    m.fill(P & (m.Z <= z) & (m.Z > z - 2.5), BARK2)
-    m.fill(lip[:, :, None] & (m.Z > z - 2) & (m.Z < z + 5.0), CU, only_solid=True)
-    m.keep |= pit | lip
-    greens = (LEAF, LEAF2, LIME, LIME2, "th_sage", "th_sage2")
-    spots = []
-    for _ in range(300):
-        if len(spots) >= 9:
-            break
-        x, y = cx + rng.uniform(-0.8, 0.8) * hl, rng.uniform(-0.78, 0.78) * hw
-        r = rng.uniform(1.7, 3.2)
-        if all(np.hypot(x - a, y - b) > (r + c) * 0.72 for a, b, c in spots):
-            spots.append((x, y, r))
-    for i, (x, y, r) in enumerate(spots):
-        g = greens[rng.integers(len(greens))]
-        h = z + r * rng.uniform(0.7, 1.7)
-        dark = {LEAF: DARK, LEAF2: DARK2, LIME: LIME2, LIME2: LEAF2, "th_sage": "th_sage2", "th_sage2": LEAF2}[g]
-        e = ((m.X - x) ** 2 + (m.Y - y) ** 2) / r ** 2 + ((m.Z - h) / (r * 0.95)) ** 2
-        lump = 0.22 * np.sin(m.X * 2.1 + i) * np.sin(m.Y * 2.3 + 2 * i) * np.sin(m.Z * 1.9)
-        m.fill((np.hypot(m.X - x, m.Y - y) < 0.55) & (m.Z > z) & (m.Z < h), BARK)
-        m.fill((e + lump < 1), g)
-        m.fill((e + lump < 1) & (np.sin(m.X * 1.7 + m.Y * 1.3 + m.Z * 2.2 + i) > 0.55), dark)
-        if i % 2 == 0:                                                 # in flower, or in fruit
-            col = ("th_bloom", "th_petal", "th_petal2", "th_eye")[rng.integers(4)]
-            for _ in range(5):
-                a, b = rng.uniform(0, 2 * np.pi), rng.uniform(0.3, 1.2)
-                q = (x + r * np.cos(a) * np.cos(b), y + r * np.sin(a) * np.cos(b), h + r * 0.95 * np.sin(b))
-                m.fill((m.X - q[0]) ** 2 + (m.Y - q[1]) ** 2 + (m.Z - q[2]) ** 2 < 0.8, col)
-
-
-def rib(m, x, hw, z, h, r=1.0, y0=0.0):
-    """A copper rib from flank to flank over a garden."""
-    q = np.hypot(m.Y / hw, (m.Z - z) / h)
-    d = np.abs(q - 1) * min(hw, h)
-    m.fill((np.hypot(m.X - x, d) < r) & (m.Z > z - 5), CU)
-    m.fill((np.hypot(m.X - x, d) < r) & (m.Z > z - 5) & (np.mod(np.degrees(np.arctan2(m.Z - z, m.Y)), 30) < 5), CU2)
-
-
 def arbour():
-    """A garden that flies: a long wooden boat with three beds open to the sky
-    under a trellis of copper ribs, small leaves at the bow and the stern."""
-    m = Rig(138, 78, 36, 0.58)
+    """A freighter with a garden aboard: a long square-shouldered hull, a flat
+    glass roof between two cargo bays, and two big engines out on stub wings."""
+    m = Rig(138, 82, 34, 0.58)
     m.book = "thessil"
-    st = [(-52, 8.0, 4.6, 10.4, 16.4), (-40, 12.0, 2.4, 10.4, 19.6), (-14, 14.4, 1.2, 10.2, 21.0), (16, 14.0, 1.0, 10.0, 21.0),
-          (32, 11.0, 1.4, 9.4, 18.6), (46, 7.0, 2.4, 8.2, 13.4), (55, 3.4, 3.4, 6.8, 9.2), (60, 0.9, 4.6, 6.2, 7.2)]
-    leaf(m, (-34, 9), (-57, 37), 8.0, 10.4, 9.6, bow=-2.4, lift=2.0, veins=6)
-    leaf(m, (29, 8), (50, 37), 8.4, 9.6, 8.6, bow=2.8, lift=2.8, veins=6)
-    body, zm = husk(m, st, top=2.5)
-    scales(m, body & (m.Z > zm - 0.6 + np.maximum(m.X - 24, 0) * 0.3), -48, 36, 5.2)
-    m.tube((-32, 9, 10.4), (-39, 16.5, 11.8), 2.4, CU, r2=1.3)
-    m.tube((27, 8, 9.6), (33, 15.0, 11.6), 2.6, CU, r2=1.5)
-    lamps(m, body, 6.4, -44, 54)
-    # three gardens, two ribs over each and a pair of rails along the top
-    for i, x in enumerate((-33, -11, 11)):
-        bed(m, x - 9.4, x + 9.4, 9.4, 15.8, 40 + i * 7)
-    for x in (-33, -11, 11):
-        for q in (-6.2, 6.2):
-            rib(m, x + q, 13.4, 15.5, 15.4, 1.05)
-        for a in (np.radians(58), np.radians(122)):
-            y, z = 13.4 * np.cos(a), 15.5 + 15.4 * np.sin(a)
-            m.fill((np.hypot(m.Y - y, m.Z - z) < 0.75) & (np.abs(m.X - x) < 8.4), CU)
-        for q in (-6.2, 6.2):
-            m.fill((np.abs(m.X - x - q) < 0.9) & (np.abs(m.Z - 30.8) < 0.9) & (m.Y ** 2 < 0.8), "th_bloom")
-    for x in (-44.4, 23.2):
-        hoop(m, st, x, 1.8, LIME, zlo=6.4)
-    hoop(m, st, -49.4, 1.7, CU, 0.7)
-    m.canopy([(28, 6.8, 13, 16.6, 20.6), (33, 8.0, 12, 15.0, 21.4), (40, 6.8, 9.6, 12.8, 18.6), (47, 4.4, 8, 10.4, 14.2), (53, 1.6, 7, 8.4, 9.8)],
-             CU, bows=(34, 43), rim=0.8)
-    m.anchor("seat", 38, 0)
-    arms(m, "arbour", 46, 6.0, 5.0, 0.8)
-    for s in (1, -1):
-        m.anchor("muzzle", 67, 6.0 * s)
-    m.tube((-38, 11.0, 8.4), (-53, 11.0, 8.2), 4.2, CU, r2=3.8)
-    m.paint((np.hypot(m.AY - 11, m.Z - 8.2) < 4.8) & (np.mod(m.X, 3.4) < 1.1) & (m.X < -41), CU2, only=(CU,))
-    bloom_bell(m, -64, 0, 11.0, 6.2, 12)
-    bloom_bell(m, -61, 11.0, 8.2, 4.6, 9)
+    st = [(-56, 11.0, 4.0, 9.6, 16.0), (-46, 14.4, 2.0, 9.6, 19.0), (-20, 15.6, 1.0, 9.4, 20.0), (14, 15.4, 1.0, 9.2, 20.0),
+          (30, 13.2, 1.2, 8.8, 18.4), (46, 8.8, 2.4, 7.8, 13.6), (58, 4.6, 3.8, 6.8, 9.6), (66, 1.6, 4.8, 6.2, 7.4)]
+    wing(m, [(-2, 13), (-24, 39.6), (-40, 39.6), (-46, 13)], 6.4, 13.0, 9.0, seed=5.0, step=8.0)
+    body, zm = husk(m, st, top=4.0, bot=3.4)
+    # shoulder armour down both flanks, broken at the bays
+    for x0, x1 in ((-45, -24), (-21.4, -0.6), (2, 23)):
+        p = [(x0, 11.6), (x0 + 1.5, 16.6), (x1 - 1.5, 16.6), (x1, 11.6)]
+        m.prism(p, 11.0, 20.6, SKIN, bevel=2.2)
+        m.ink((m.dist(p) > 0) & (np.abs(m.a2 - 12.6) < 0.4), CU, only=GREEN)
+        m.vent((x0 + x1) / 2 - 3, (x0 + x1) / 2 + 3, 13.4, 14.8, slat=BELLY, step=1.0)
+    bay(m, -43.0, -24.6, 9.4, 19.0, 3)
+    bay(m, 2.6, 21.4, 9.4, 19.0, 4)
+    skylight(m, -20.4, -1.6, 9.6, 21.6)
+    lamps(m, body, 8.0, -48, 52)
+    # the bridge: a low wedge with one wide window
+    m.loft([(24, 9.4, 14, 17, 22.0), (31, 9.2, 13, 16.4, 22.4), (40, 7.4, 10, 13.4, 18.4), (48, 4.6, 8, 11, 13.8)], SKIN, top=3.6, bot=4)
+    m.canopy([(33, 6.2, 14, 18.6, 22.6), (38, 6.4, 12, 16.2, 21.2), (45, 5.0, 9, 12.4, 16.6), (52, 2.4, 7, 9.6, 11.6)], BELLY, bows=(41,), rim=0.7)
+    m.ink(m.rect(24, 32, 0, 0.8), CU, only=GREEN)
+    m.anchor("seat", 41, 0)
+    # engines
+    m.tube((-20, 25, 10.0), (-52, 25, 10.0), 6.6, SKIN, r2=6.2)
+    m.tube((-17.4, 25, 10.0), (-20, 25, 10.0), 5.0, CU, r2=6.6)
+    q = np.hypot(m.AY - 25, m.Z - 10)
+    m.fill((q < 4.4) & (m.X > -18.6) & (m.X < -16), "dark")
+    m.paint((q < 7) & (m.X < -21) & (m.X > -52) & (np.mod(m.X, 8.0) < 0.6), SEAM, only=GREEN)
+    m.paint((q < 7) & (np.abs(m.X + 45) < 1.0), CU, only=GREEN)
+    m.tube((-46, 25, 10.0), (-53, 25, 10.0), 6.4, BELLY, r2=6.0)
+    nozzle(m, -60, 25, 10.0, 6.0, 9)
+    nozzle(m, -64, 0, 10.0, 5.6, 10)
+    m.fin([(-38, 17), (-54, 17), (-60, 30), (-53, 30)], 12.0, 0.3, 2.2, SKIN)
+    m.fin([(-38, 17), (-39.8, 17), (-54.8, 30), (-53, 30)], 12.0, 0.3, 2.4, CU)
+    m.barrel(32, 48, 9.0, 4.8, 1.3, sleeve=BELLY)
     m.anchor("door", 22, 11.5)
     m.anchor("tractor", 0, 0)
-    m.lamp(22, 13.0, "lamp_amber", 0.6)
-    m.edges({DARK: LEAF2, CU2: CU, WOOD2: WOOD}, 1.0)
-    m.nav(48, 34.6, -57)
+    m.lamp(24, 13.0, "lamp_amber", 0.6)
+    m.edges({SKIN: LIGHT, CU2: CU}, 2.2)
+    m.nav(-31, 38.6, -53)
     cargo(m, [(-40, 10), (0, 13), (20, 12)])
     return m
 
 
 MODELS = {"vx_ship_samara": samara, "vx_ship_arbour": arbour}
-USED = {"samara": (26, dict(dirt=0.8, chips=0.7, rust=0.0)), "arbour": (40, dict(dirt=0.8, chips=0.7, rust=0.0))}
+USED = {"samara": (26, dict(dirt=0.2, chips=0.5, rust=0.0)), "arbour": (40, dict(dirt=0.5, chips=0.5, rust=0.0))}
