@@ -594,7 +594,8 @@ func burst(w: Dictionary, p: Vector2, t: int, amount: int, spread: float):
 			var dir := Vector2.from_angle(j * TAU / pieces + randf() * 0.4)
 			spawn_ore(w, p + dir * spread * 0.6, t, n, dir * randf_range(20, 55))
 
-## Break a rock into fragments and loose ore, conserving its full amount.
+## Break a rock into fragments and loose ore, conserving its full amount
+## (and a little more with the Oruun's cutter).
 func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := false):
 	var w: Dictionary = g.S.worlds[wi]
 	w.rocks.erase(r)
@@ -607,6 +608,8 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 		g.notify(str(r.get("name", "Formation")) + " has been broken apart!", Color("#ffd27a"))
 		g.progress.unlock_achievement("formation")
 	var amount := int(r.amount)
+	if by_player and not r.has("frag"):
+		amount = g.kith.ore(amount)      # the resonance cutter: ore falls out whole
 	var size := float(r.size)
 	var nfrag := 0
 	if size >= 20.0 and amount >= 6:

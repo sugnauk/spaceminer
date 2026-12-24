@@ -386,6 +386,7 @@ func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
 	if lawful_victim and g.get("law") != null and not t.get("assaulted", false):
 		t.assaulted = true
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
+		g.kith.harmed(t, "assault")
 	if pilot_aim() != "":
 		var g_k: float = g.bgoals.guard(t, true) if t.has("row") else 1.0
 		amt = aimed_hit(t, amt * g_k, pilot_aim()) / g_k
@@ -522,6 +523,8 @@ func destroy(wi: int, s: Dictionary):
 			var it: Dictionary = g.haul.ship_items(s)
 			if not it.is_empty():
 				g.haul.spill(wi, s.p, it, true, int(s.get("job", -1)))
+	if s.get("assaulted", false):
+		g.kith.harmed(s, "kill")
 	if g.get("jobs") != null:
 		g.jobs.on_kill(s)
 	if (s.get("by_player", false) if line else hostile(str(s.fac), "you")) and g.get("goals") != null:

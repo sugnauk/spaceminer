@@ -4200,9 +4200,9 @@ func test_oruun_quarter():
 	room.near = by_key.lownote_broth
 	room.interact()
 	ok(float(g.S.credits) < 1000.0, "you can buy a bowl of broth")
-	room.near = by_key.legal
+	room.near = by_key.oruun
 	room.interact()
-	ok(room.modal != null and room.modal.get_script() == room.ContractBoard.Board, "the envoy's desk opens the contract board")
+	ok(room.modal != null and "race" in room.modal and room.modal.tab == "work", "the envoy's desk opens on their work")
 	if room.modal != null:
 		room.modal.queue_free()
 		room.modal = null

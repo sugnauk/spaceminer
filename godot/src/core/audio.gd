@@ -185,6 +185,8 @@ func _ready():
 		"hangar_klaxon", "hangar_door", "hangar_seal",
 		# searching a crate, and a note per tier (ui/loot_reveal.gd)
 		"loot_search", "loot_0", "loot_1", "loot_2", "loot_3",
+		# the Oruun: a hum, a glass bell, one cracking, a chime come true (careers/oruun_jobs.gd)
+		"or_hum", "or_bell", "or_crack", "or_ring",
 		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
 		"gun_light", "gun_smg", "gun_rifle", "gun_heavy", "gun_shotgun", "gun_lmg", "gun_dmr", "gun_thump", "gun_plasma", "pump",
 		"gun_lever", "gun_slab", "gun_battle", "gun_rail", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",

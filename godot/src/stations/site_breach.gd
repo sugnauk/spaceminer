@@ -413,7 +413,7 @@ static func _cutting(s, dt: float):
 		if not bool(d.open):
 			s.g.notify("You stepped off the door: the cut stops", Color("#ffd27a"))
 		return
-	ct.t = float(ct.t) + dt
+	ct.t = float(ct.t) + dt * s.g.kith.cut_k()
 	if fmod(float(ct.t), 0.12) < dt:
 		var along := Vector2(sin(float(ct.t) * 3.0) * 9.0, -6.0 - cos(float(ct.t) * 2.0) * 3.0)
 		s.sparks.append({"p": d.p + Vector2(0, 4) + along, "t": 0.25, "col": Color(1.0, 0.7, 0.3)})
@@ -727,7 +727,7 @@ static func near(s) -> bool:
 			if not (br.cutting as Dictionary).is_empty() and int(br.cutting.door) == int(d.i):
 				s.prompt = "Cutting the pressure door... %d%%: stay on it" % int(100.0 * float(br.cutting.t) / CUT_T)
 			else:
-				s.prompt = key + " Cut through the pressure door to the %s (%d s)" % [section_name(s, int(d.fore)), int(CUT_T)]
+				s.prompt = key + " Cut through the pressure door to the %s (%d s)" % [section_name(s, int(d.fore)), roundi(CUT_T / s.g.kith.cut_k())]
 			return true
 		if d.panel != Vector2.INF and p.distance_to(d.panel + Vector2(0, 12)) < USE_R and pr == int(d.aft):
 			var fi := int(d.fore)

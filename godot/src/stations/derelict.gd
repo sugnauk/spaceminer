@@ -272,6 +272,7 @@ var loot_log: Array = []
 var prompt := ""
 var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
+var glimmer = preload("res://src/onfoot/glimmer.gd").new(self)      # the Oruun's light, if it follows you
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
 var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
@@ -953,6 +954,7 @@ func _process(dt: float):
 	step_crew(dt)
 	step_mission(dt)
 	acts.step(dt)
+	glimmer.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
@@ -4096,6 +4098,7 @@ func draw_room(v):
 	might.draw(v)
 	feel.draw(v)
 	acts.draw(v)
+	glimmer.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights (the lamps themselves are in the light map, relight(); a kind
 	# of site can keep some live, live_lamp(), such as flickering ones)

@@ -1533,6 +1533,9 @@ func interact():
 		# Contracts app's jobs
 		open_modal(ContractBoard.Board.new(g, self, "illegal" if str(d.item.key) == "illegal" else "legal"))
 		return
+	if kind == "kith":
+		open_modal(preload("res://src/stations/kith_desk.gd").new(g, self, str(d.item.key)))
+		return
 	if kind == "oruun":
 		quarter.use(d)
 		return
