@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.321.2 (2026-12-24)
+
+- Thessil can join your crew: ask one in a station or a city, or meet one looking for a ship.
+- Fennel, a Thessil medic who grows the medicine in pots, joins the hand-made crew you can come across.
+- Fixed: asking a Thessil in robes or armour to join could go wrong.
+
 ## v0.321.1 (2026-12-24)
 
 - Behind the scenes only: shorter project notes for the people building the game. Nothing changes in play.
