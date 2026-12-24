@@ -13,6 +13,7 @@ const Items := preload("res://src/stations/shop_items.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Card := preload("res://src/stations/shop_card.gd")
+const Ware := preload("res://src/ui/ware_model.gd")
 const Terminal := preload("res://src/stations/shop_terminal.gd")
 
 var g
@@ -20,6 +21,7 @@ var room
 var card: PanelContainer
 var term                        # the shop terminal prompt while you are in a shop
 var card_box: VBoxContainer
+var stage                       # the thing on the card, in 3D (ware_model.gd)
 var header: PanelContainer
 var credits: Label
 var hint: HBoxContainer
@@ -342,9 +344,9 @@ func build_door_card(n):
 ## standing, a picture, the item, a stat sheet against what you have, then
 ## the price strip and the buy bar (clickable or tappable).
 func build_item_card(n):
-	# UI overhaul stage 3: guns and armour show their picture
-	var pic: bool = str(n.item.get("kind", "")) in ["gun", "helmet", "torso", "legs", "pack", "suitset"]
-	Card.build(g, card_box, n.item, room.items.info(n.item), int(n.zone), func(text, col): return use_bar(text, col, true), {"preview": pic, "width": 340.0})
+	if not g.touch:
+		stage = Ware.stage_of(g, stage)
+	Card.build(g, card_box, n.item, room.items.info(n.item), int(n.zone), func(text, col): return use_bar(text, col, true), {"stage": stage, "width": 340.0})
 
 ## The lit bar that does what E does here.
 func use_bar(text: String, col: Color, lit: bool) -> Button:

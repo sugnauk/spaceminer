@@ -35,6 +35,7 @@ func _arg(name: String, def: String) -> String:
 	return def
 
 func run():
+	g.damage.spread.auto = not "--mb-ignore" in OS.get_cmdline_user_args()      # it answers the damage alarms like a person, or flies on regardless
 	if "--mb-dps" in OS.get_cmdline_user_args():
 		for tier in range(5):
 			setup(tier)

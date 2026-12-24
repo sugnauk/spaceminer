@@ -15,6 +15,7 @@ extends RefCounted
 const Style := preload("res://src/ui/ui_style.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Refit := preload("res://src/core/refit.gd")
+const Ware := preload("res://src/ui/ware_model.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 
 ## Spec helpers shared by the overlay and the panels.
@@ -278,6 +279,7 @@ class Deal extends CharPanels.Base:
 	var d: Dictionary
 	var tab := "buy"
 	var hours := 4
+	var ship_stage             # the hull, in 3D (ware_model.gd)
 	const TABS := [["buy", "BUY"], ["rent", "RENT"], ["upgrade", "UPGRADE"], ["insure", "INSURE"], ["custom", "CUSTOMISE"]]
 
 	func _init(game, r, disp: Dictionary, start := "buy"):
@@ -317,6 +319,9 @@ class Deal extends CharPanels.Base:
 		heading(str(h.get("brand", "SHIP SALES")).to_upper(), "%s · %s" % [where, "Ship Sales Hall"])
 		if str(d.kind) == "capital":
 			row([UI.btn("◀ Previous", func(): cycle(-1)), UI.lbl("%d / %d capital ships" % [int(d.cur) + 1, d.list.size()], 8, UI.C_DIM), UI.btn("Next ▶", func(): cycle(1))])
+		if not g.touch:
+			ship_stage = Ware.stage_of(g, ship_stage)
+			box.add_child(Ware.plate(g, ship_stage, {"kind": "hull", "key": i}, {"name": str(h.name), "model": "vx_ship_" + str(h.key)}, Vector2(0, 230), accent()))
 		var tag: Label = Kiosk.caps(g, "CLASS %s  ·  %s" % [str(h.get("cls", "S")), str(h.get("role", "")).to_upper()], accent().lightened(0.35))
 		box.add_child(tag)
 		box.add_child(UI.title_lbl(str(h.name).to_upper(), 16, Color.WHITE))
@@ -524,6 +529,7 @@ class Deal extends CharPanels.Base:
 				done("%s painted %s" % [g.db.hull(i).name, nm]), on or why != "" or float(g.S.credits) < price, why)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size.x = 170
+		Ware.try_on(b, func(): return ship_stage, key, rf.paint_of(g.S, i))
 		return UI.hbox([sw, b])
 
 # --------------------------------------------------------------- desk
@@ -574,6 +580,8 @@ class Desk extends CharPanels.Base:
 				room.on_deal({})
 				rebuild(), false, "", false)
 			box.add_child(HSeparator.new())
+		if not g.touch:
+			list_stage().begin()
 		for gr in room.desk_groups():
 			if maker != "" and str(gr.name) != maker:
 				continue
@@ -588,7 +596,17 @@ class Desk extends CharPanels.Base:
 				var st := Sheet.status(g, i)
 				var tag: String = {"active": "ACTIVE", "owned": "owned", "rented": "rented"}.get(st, g.fmt(g.hull_cost(i)) + " CR")
 				var b: Button = Kiosk.list_row(g, "%s  ·  %s %s  ·  %s" % [str(h.name), str(h.get("cls", "S")), str(h.get("role", "")), tag], "", Style.GOLD, zc, i == cur, func(): pick(i))
-				box.add_child(b)
+				if g.touch:
+					box.add_child(b)
+					continue
+				# the ship itself beside its line
+				var pic := Control.new()
+				pic.custom_minimum_size = Vector2(76, 42)
+				pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				row([pic, b])
+				Ware.show(g, row_stage, "hull%d" % i, pic, {"kind": "unit", "key": i}, {"model": "vx_ship_" + str(h.key)}, zc, true)
+		if row_stage != null:
+			row_stage.finish()
 
 	func pick(i: int):
 		var d: Dictionary = room.display_of(i)

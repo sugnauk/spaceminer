@@ -6,6 +6,7 @@ extends RefCounted
 ## liveries and solid colours. Prices, locks and buying are refit.gd's, the
 ## same as the yard and your home workshop.
 
+const Ware := preload("res://src/ui/ware_model.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 
 const GROUPS := [["faction", "FACTION LIVERIES"], ["maker", "MAKER SIGNATURE"], ["two", "TWO-TONE LIVERIES"], ["solid", "SOLID COLOURS"]]
@@ -18,6 +19,8 @@ static func group_of(p: Dictionary) -> String:
 	return "two" if p.has("col2") else "solid"
 
 class Counter extends CharPanels.Base:
+	var ship_stage             # your ship, in the paint you point at (ware_model.gd)
+
 	func _init(game, r):
 		super(game, r)
 
@@ -40,6 +43,8 @@ class Counter extends CharPanels.Base:
 			box.add_child(g.ui.wrap_lbl("Rented ships stay in the hire firm's colours.", 8, g.ui.C_BAD, 300))
 			return
 		var cur: String = rf.paint_of(g.S, hi)
+		ship_stage = Ware.stage_of(g, ship_stage)
+		actions.add_child(Ware.plate(g, ship_stage, {"kind": "hull", "key": hi}, {"name": str(h.name), "model": "vx_ship_" + str(h.key)}, Vector2(0, 120 if g.touch else 230), accent()))
 		box.add_child(g.ui.wrap_lbl("Paint stays with this ship. Schemes you've bought re-apply free, anywhere.", 8, g.ui.C_DIM, 300))
 		box.add_child(g.ui.hbox([rf.swatch({"col": "#e0631c"}, Vector2(12, 16)), g.ui.btn(("● " if cur == "" else "") + "Factory finish", func():
 			rf.apply_paint(hi, "")
@@ -74,4 +79,5 @@ class Counter extends CharPanels.Base:
 			rebuild(), key == cur or why != "" or float(g.S.credits) < price, tip, 8)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.custom_minimum_size.x = 170
+		Ware.try_on(b, func(): return ship_stage, key, cur)
 		return g.ui.hbox([rf.swatch(p, Vector2(12, 18)), b])

@@ -46,6 +46,7 @@ const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const CityAdverts := preload("res://src/planets/city_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
+const Ware := preload("res://src/ui/ware_model.gd")
 const ShopCard := preload("res://src/stations/shop_card.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Weather := preload("res://src/planets/weather.gd")
@@ -96,6 +97,7 @@ var modal = null                 # an open shop counter (city_shop.gd), v0.48
 var showcase: Array = []         # capital showroom displays: [{p, model, k}]
 var stands: Array = []           # v0.85: street display stands: [{p, zone, n, item, info, t}]
 var stand_items                  # shop_items.gd for the stands (a city counter's stock)
+var stand_stage                 # what is on that card, in 3D (ware_model.gd)
 var stand_card: PanelContainer   # the card for the stand you're at (shop_card.gd)
 var stand_box: VBoxContainer
 var stand_key := ""
@@ -1179,8 +1181,10 @@ func stand_card_update():
 			c.queue_free()
 		var tint: Color = ShopItems.livery(int(st.zi)) if int(st.zi) >= 0 else Style.EXCHANGE
 		stand_card.add_theme_stylebox_override("panel", Kiosk.frame(tint, 10.0))
+		if not g.touch:
+			stand_stage = Ware.stage_of(g, stand_stage)
 		ShopCard.build(g, stand_box, st.item, stand_info(st), int(st.zi), func(text, col):
-			return Kiosk.action_bar(g, text, func(): use_stand(st), col, Kiosk.key_for(g, "interact"), true), {"preview": false, "redraw": func(): stand_key = ""})
+			return Kiosk.action_bar(g, text, func(): use_stand(st), col, Kiosk.key_for(g, "interact"), true), {"stage": stand_stage, "redraw": func(): stand_key = ""})
 	stand_card.reset_size()
 	var vs := get_viewport_rect().size
 	stand_card.position = Vector2(vs.x - stand_card.size.x - 12.0, clampf(76.0, 8.0, maxf(8.0, vs.y - stand_card.size.y - 40.0))).round()

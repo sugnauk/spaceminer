@@ -2,6 +2,35 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.314.0 (2026-12-24)
+
+- A fire aboard now spreads from room to room until it reaches the reactor. Shut a bulkhead door, put it out by hand, or press X to vent the ship.
+- A ship with no hull left is no longer lost at once: the reactor starts a countdown, and every hit shortens it. Shut the reactor down, dock, or press U to eject.
+- A damage control card shows which rooms are burning, how much air they have and how long you have left, and the ship's computer warns you at every step.
+- Losing a ship opens a new screen with the mistakes that led to it, what would have saved her, and what is lost and safe.
+- Ejecting costs you the ship and everything aboard, but you keep what is on you.
+- Enemy ships that switch from turrets to attack runs no longer freeze up.
+
+## v0.313.0 (2026-12-24)
+
+- The Great worm now fights like a boss you learn: three stages, sixteen attacks, always strung together in the same few orders, and an opening to shoot after each.
+- New attacks: jaws that snap up under you to a beat, a charge with its back out of the sand, a slam that sends a wave through the sand, and its neck sweeping low over the ground.
+- Some blows are held back to catch an early roll. The same two clacks of its jaws come just before every one.
+- After its attacks it gets stuck halfway through its own leap, or hangs winded with its throat open. That is when to shoot.
+- Bare rock stops the wave, and a charge that hits it leaves the worm stunned.
+- Rolls are quicker in this fight, a close dodge makes your shots count for more, and if you go down you wake at the camp to try again, three times.
+
+## v0.312.0 (2026-12-24)
+
+- Contracts show what they are about in 3D: the ship you are hunting, the crates you will carry, the ore, the animal, the prisoner or the boss stands over a projector on the job's card. Drag to turn it.
+- Every row on the contracts app, the station contract board and the Back Room has its own small 3D model.
+- Goods a job pays in are shown as models beside the credits.
+- Long rewards no longer push the station contract board off the edge of the screen.
+- Shops show what they sell in 3D: every row at a counter has its own model, and the thing you pick stands over a projector on its card. Drag to turn it.
+- Shop counters are wider, with the list on the left and the picked item on the right.
+- Every display card in stations, cities and outposts shows its item in 3D, and armour sets are shown on you.
+- Ship sales show the ship on its deal sheet and in the catalogue; point at a paint to see it on your ship before you buy.
+
 ## v0.311.0 (2026-12-24)
 
 - After a fight, leave the pilot seat and mend your ship by hand: the holes are in the deck where the shots landed, and you see space through them.

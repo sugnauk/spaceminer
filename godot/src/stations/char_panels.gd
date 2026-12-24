@@ -18,6 +18,7 @@ extends RefCounted
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
+const Stage3D := preload("res://src/ui/stage3d.gd")
 
 class Base extends Control:
 	signal closed
@@ -34,6 +35,7 @@ class Base extends Control:
 	var tab_row: HBoxContainer
 	var actions: VBoxContainer      # big action bars under the list (action())
 	var footer: HBoxContainer
+	var row_stage                   # list_stage(): 3D models over the list's rows (stage3d.gd)
 	var want_w := 0.0               # width a subclass asked for (panel min size)
 	var foot_dev := ""
 
@@ -221,6 +223,17 @@ class Base extends Control:
 			actions.remove_child(c)
 			c.queue_free()
 		build_tabs()
+
+	## The stage over the list, for counters with models on their rows: begin()
+	## it before the rows, show each thing on it, finish() it after.
+	func list_stage():
+		if row_stage == null:
+			row_stage = Stage3D.new(g)
+			scroll.remove_child(box)
+			var both := Stage3D.under(row_stage, box, true)
+			both.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			scroll.add_child(both)
+		return row_stage
 
 	func build_tabs():
 		for c in tab_row.get_children():

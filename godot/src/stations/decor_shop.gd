@@ -5,6 +5,7 @@ extends "res://src/stations/char_panels.gd".Base
 ## you buy goes into your decor inventory (S.decor); place it from the
 ## Decorate button aboard your ship or in your home base.
 
+const Ware := preload("res://src/ui/ware_model.gd")
 const Decor := preload("res://src/stations/decor.gd")
 
 func accent() -> Color:
@@ -18,6 +19,7 @@ func rebuild():
 		box.add_child(g.ui.btn("Close", close))
 		return
 	box.add_child(g.ui.lbl("You have %s CR" % g.fmt(float(g.S.credits)), 8, g.ui.C_GOLD))
+	list_stage().begin()
 	for c in Decor.CATS:
 		box.add_child(HSeparator.new())
 		box.add_child(g.ui.lbl(str(c[1]).to_upper(), 8, accent().lightened(0.4)))
@@ -32,7 +34,12 @@ func rebuild():
 			var pr: Label = g.ui.lbl("%s CR%s" % [g.fmt(d.price(key)), ("  ·  own %d" % own) if own > 0 else ""], 8, g.ui.C_DIM)
 			pr.custom_minimum_size = Vector2(100, 0)
 			var short: bool = float(g.S.credits) < d.price(key)
-			row([name, pr, g.ui.btn("Buy", func(): buy(key), short)])
+			# the piece itself
+			var pic := Control.new()
+			pic.custom_minimum_size = Vector2(64, 60)
+			row([pic, name, pr, g.ui.btn("Buy", func(): buy(key), short)])
+			Ware.show(g, row_stage, key, pic, {"kind": "decor", "key": key}, {"model": str(inf.get("model", ""))}, accent(), true)
+	row_stage.finish()
 	box.add_child(HSeparator.new())
 	box.add_child(g.ui.btn("Close", close))
 
