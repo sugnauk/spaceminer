@@ -398,7 +398,7 @@ func listed(hull_id: int) -> Array:
 
 ## What key 4 does: "" until you have been given something for it.
 func given() -> String:
-	return "chorus" if g.get("kith") != null and g.kith.has("chorus") else ""
+	return "chorus" if g.get("kith") != null and (g.kith.has("chorus") or g.jjobs.loan()) else ""
 
 func cost(k: String) -> float:
 	return float(def(k).get("cost", 0.0)) * float(g.ship.st.get("capacitor", 100.0))

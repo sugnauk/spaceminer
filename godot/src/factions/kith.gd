@@ -7,18 +7,21 @@ extends RefCounted
 ##   0 Stranger   you have not worked for them
 ##   1 Guest      their first delivery done: they give you `gifts[1]`
 ##   2 Friend     FRIEND points: `gifts[2]`
-##   3 Partner    the joint project with a human ship maker is finished
-##                (`made`): `gifts[3]`. Points stop at CAP until then
+##   3 Partner    the joint project with a human ship maker (PROJECT) is
+##                finished (`made`): `gifts[3]`. Points stop at CAP until then
 ##   4 Kin        not open yet: points stop at CAP_PARTNER
 ##
 ## They sell none of what they build. A gift waits at the envoy's desk
 ## (stations/kith_desk.gd) until you fetch it, and is never taken back; while
 ## you are at war with the Concord, or they want nothing to do with you, there
-## is no work and nothing new. The jobs themselves are careers/oruun_jobs.gd and
-## careers/thessil_jobs.gd.
+## is no work and nothing new. The jobs themselves are careers/oruun_jobs.gd,
+## careers/thessil_jobs.gd and, for the projects, careers/joint_jobs.gd.
+##
+## A project opens for good once a Friend's points reach CAP. Its three missions
+## come one at a time, in order; a failed one can be flown again.
 ##
 ## State: S.kith = {first: {race: true}, got: {race: [gift]}, seen: {race: trust},
-## made: {race: true}}.
+## made: {race: true}, proj: {race: missions done}}.
 
 const FRIEND := 100.0                 # orgs.STEPS, the first step up
 const CAP := 299.0
@@ -54,6 +57,28 @@ const GIFTS := {
 	"graft": {"name": "Mender graft", "model": "vx_th_graft2", "how": "Let it take root",
 		"text": "Goes with you to every ship you fly. It slowly heals the hull, even in the middle of a fight, and in time it closes the holes and bent frames that only a repair dock could."},
 }
+## The joint projects. open: the envoy's call when it starts. steps: kind, tier,
+## what the envoy tells you before it (say), and who calls after it (call).
+const PROJECT := {
+	"oruun": {"title": "One shield for many", "maker": "Corvane Systems", "who": "Marit Elsing", "from": "CORVANE SYSTEMS",
+		"open": "Friend, the makers have asked for you by name. There is a person from Corvane Systems in our workshop, arguing with them about a shield, and both sides are smiling. Come and see me.",
+		"steps": [
+			{"kind": "cradle", "tier": 1, "say": "Our song shields one ship. Corvane's drones shield a whole line, but each one alone, like strangers in the rain. Marit Elsing believes the two belong together, and so do our makers. They need the heart of a Corvane command ship. There is one adrift, and pirates have found it first.",
+				"call": "It's running. Eleven years cold and it's running. The Oruun have had it open on the bench for an hour and they're singing at it, and it's singing back. I've stopped asking how."},
+			{"kind": "pitch", "tier": 1, "say": "The core has a voice now, but the drones do not listen to one another yet. A Tuner must hear each of them in flight, with somebody beside it who can hold a line. Marit wrote down a list of pilots. It had one name on it.",
+				"call": "Four drones, one note. I've built escorts for twenty years and never seen four of them breathe together. We're putting the first projector on your ship tonight. Don't scratch it."},
+			{"kind": "verse", "tier": 2, "say": "The first projector is finished, and it is on your ship. Two of Corvane's and two of ours leave together today, on a lane where pirates wait. A song nobody has heard is only an idea. Go and sing it.",
+				"call": ""}]},
+	"thessil": {"title": "The tug that healed", "maker": "Tidewright Yards", "who": "Bertil Haug", "from": "TIDEWRIGHT YARDS",
+		"open": "Friend, there's an old shipwright from Tidewright Yards in my glasshouse, crying over a tomato. They want to know if we could teach a ship to do that. Grow back, I mean. Come up, I think the answer is yes.",
+		"steps": [
+			{"kind": "iron", "tier": 1, "say": "We can close a wound in a leaf. Bertil Haug closes them in steel, and has the hands to show for it. We'd like to try it together, on something nobody would miss. Bertil says there's a retired tug adrift out there, the first one they ever built. I think they'd miss it a great deal.",
+				"call": "That's her. Forty years I've wondered where she went. She's got more rust than plate, and there's a thing the size of a pumpkin on her winch, and one light on. I don't mind telling you I had to sit down."},
+			{"kind": "feed", "tier": 1, "say": "It's taken hold, but it's hungry, and there's nothing to eat out in the dark. A graft wants warm light, a little and often. The tug can fly, slowly. It won't go anywhere without somebody to follow. Would you?",
+				"call": "I measured the port side this morning. There's a hole there you could've put your head through, and it's down to a fist. Nobody's touched it. I've measured it four times."},
+			{"kind": "proof", "tier": 2, "say": "Pirates have heard about a tug that mends itself, and they're on their way to her now. We could hide her. Bertil says a ship that's never been hit hasn't been tested, and I hate that Bertil's right. Stay with her. Let her do the healing.",
+				"call": ""}]},
+}
 const MEND := 0.004                   # share of the hull a second the graft heals
 const MEND_SCAR := 0.001              # and of the damage to its frame
 const CUT_K := 2.0
@@ -62,12 +87,14 @@ const ORE_K := 1.2
 var g
 var store_key := "kith"
 var slips := {}                       # race: {t, list, S}
+var plans := {}                       # race: {step, o, S}: the project's next mission
+var news := {}                        # race: project missions done, not yet called about
 
 func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"first": {}, "got": {}, "seen": {}, "made": {}}
+	return {"first": {}, "got": {}, "seen": {}, "made": {}, "proj": {}}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -77,6 +104,8 @@ func st() -> Dictionary:
 
 func clear():
 	slips = {}
+	plans = {}
+	news = {}
 
 # ------------------------------------------------------------------- trust
 
@@ -108,7 +137,9 @@ func next_text(race: String) -> String:
 			return "%d to Friend" % ceili(FRIEND - v)
 	if trust(race) == 3:
 		return "Nobody outside the family stands closer"
-	return str(RACES[race].later)
+	if st().proj.has(race):
+		return "%s, with %s: %d of 3 done" % [str(PROJECT[race].title), str(PROJECT[race].maker), int(st().proj[race])]
+	return "%s (%d to go)" % [str(RACES[race].later), ceili(CAP - v)]
 
 ## The most points this organisation's score can hold for now.
 func cap(org: String) -> float:
@@ -157,17 +188,61 @@ func harmed(ship: Dictionary, how: String):
 
 ## A job of theirs is done (kith_jobs.gd), before its standing is paid.
 func did(race: String, kind: String):
-	if RACES.has(race) and kind == str(RACES[race].first):
+	if not RACES.has(race):
+		return
+	if kind == str(RACES[race].first):
 		st().first[race] = true
+	var i := project(race)
+	if i < 0 or kind != str(PROJECT[race].steps[i].kind):
+		return
+	st().proj[race] = i + 1
+	plans.erase(race)
+	news[race] = i + 1
+	if i == 2:
+		partner(race)
 
 ## The joint project is finished: you are their Partner.
 func partner(race: String):
 	if RACES.has(race) and st().first.has(race):
 		st().made[race] = true
 
-## The envoy rings when you have risen (economy.complete).
+## Which mission of the joint project is next, 0 to 2; -1 while there is none.
+func project(race: String) -> int:
+	if trust(race) != 2:
+		return -1
+	if not st().proj.has(race):
+		if g.orgs.value(str(RACES[race].org)) < CAP - 0.5:
+			return -1
+		st().proj[race] = 0
+		news[race] = 0
+	return int(st().proj[race]) if int(st().proj[race]) < 3 else -1
+
+## The project's next mission, {} when there is none or you have it already.
+func plan(race: String) -> Dictionary:
+	var i := project(race)
+	if i < 0 or shut(race) != "":
+		return {}
+	var row: Dictionary = PROJECT[race].steps[i]
+	if g.S.contracts.active.any(func(o): return str(o.kind) == str(row.kind)):
+		return {}
+	var p: Dictionary = plans.get(race, {})
+	if p.is_empty() or int(p.step) != i or not is_same(p.S, g.S) or (p.o as Dictionary).is_empty():
+		p = {"step": i, "o": job(race, str(row.kind), int(row.tier)), "S": g.S}
+		plans[race] = p
+	return p.o
+
+## The envoy rings when you have risen, and when a project opens or its maker
+## has something to say (economy.complete).
 func ring():
 	for r in RACES:
+		project(r)
+		if news.has(r) and trust(r) == 2:
+			var pr: Dictionary = PROJECT[r]
+			if int(news[r]) == 0:
+				g.comms.say(str(RACES[r].envoy), str(RACES[r].from), str(pr.open), RACES[r].col)
+			else:
+				g.comms.say(str(pr.who), str(pr.from), str(pr.steps[int(news[r]) - 1].call), RACES[r].col)
+		news.erase(r)
 		var t := trust(r)
 		if t <= int(st().seen.get(r, 0)):
 			continue
@@ -194,11 +269,12 @@ func offers(race: String) -> Array:
 		slips[race] = s
 	return s.list
 
-func job(race: String, kind: String) -> Dictionary:
+## want: the tier it should have, as far as they trust you with it (-1: any).
+func job(race: String, kind: String, want := -1) -> Dictionary:
 	var org := str(RACES[race].org)
 	var c: Dictionary = g.S.contracts
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
-	var tier := mini(int(g.jobs.roll_tier()), g.jobs.tier_open(org)) if trust(race) > 0 else 0
+	var tier := mini(int(g.jobs.roll_tier()) if want < 0 else want, g.jobs.tier_open(org)) if trust(race) > 0 else 0
 	var o := {"id": int(c.get("next", 1)), "faction": org, "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier, "kith": race}
 	c.next = int(o.id) + 1
 	var reward := {"credits": 0.0, "items": {}, "rep": (18.0 + top * 1.0) * (1.0 + 0.4 * tier)}
@@ -221,7 +297,10 @@ func take(race: String, o: Dictionary) -> String:
 	if not g.economy.accept(int(o.id)):
 		g.S.contracts.offers.erase(o)
 		return "Not now"
-	(slips[race].list as Array).erase(o)
+	if slips.has(race):
+		(slips[race].list as Array).erase(o)
+	if is_same(plans.get(race, {}).get("o"), o):
+		plans.erase(race)
 	return ""
 
 # ------------------------------------------------------------------- tools

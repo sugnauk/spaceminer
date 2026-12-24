@@ -180,6 +180,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - their trust
 - work and gifts in `factions/kith.gd`
 - `careers/oruun_jobs.gd` on `careers/kith_jobs.gd` (what both races' jobs share)
+- `careers/joint_jobs.gd` (the joint projects with Corvane and Tidewright; models `art/voxel/pipeline/joint_things.py`)
 - `stations/kith_desk.gd` (stills: `tools/kith_shot.gd`)
 - crowd life in `station_crowd.gd`
 - what crowds say about you in `crowd_talk.gd`
@@ -323,6 +324,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - freight (freight charters: containers towed behind your ship, the swing, pirates who cut them off, hired escorts; `make()`, `cars()`, `tail()`)
 - side_jobs → `sjobs` (police patrols, convoy raids, satellite repair and theft, rival labs, whole ships and dock thefts)
 - oruun_jobs → `ojobs` (the Oruun's bells, choir, silent ship and lane chimes) + thessil_jobs → `tjobs` (the Thessil's sowing run, rounds, seed pods and blight), both on kith_jobs
+- joint_jobs → `jjobs` (the six missions of the two joint projects that make you a Partner)
 - conflict_jobs → `cjobs`
 - war_jobs → `wjobs` (the war room: mothership supply, scouting, war base sabotage)
 - war_side → `war` (who you went to war with)
@@ -515,7 +517,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - airlock_seq
 - panels
 
-## `factions/` (test groups: core, diplomacy, kith, thessil)
+## `factions/` (test groups: core, diplomacy, kith, thessil, joint)
 
 - factions
 - reputation

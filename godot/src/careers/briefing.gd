@@ -31,6 +31,7 @@ const POOLS := {
 	"bells": ["fast"], "choir": ["hull"], "hush": ["fast", "hull"], "tune": ["fast", "hull"],
 	"sow": ["fast"], "rounds": ["hull"], "herd": ["fast", "hull"], "blight": ["hull"],
 	"freight": ["hull", "train"],
+	"cradle": ["hull"], "pitch": ["hull"], "verse": ["hull"], "iron": ["fast", "hull"], "feed": ["fast", "hull"], "proof": ["hull"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
@@ -112,6 +113,24 @@ const LINES := {
 	"blight": [
 		"There's blight drifting in on a garden off {place}. Shoot it before it lands. If you're out of time, fly into it: your shield burns it, and shields grow back.",
 		"Five beds off {place}, eleven years in the ground, and a cloud of rot coming. {n} clots. Every bed you save is a bed.",
+	],
+	"cradle": [
+		"A Corvane command ship died off {place} with one drone core still running in her. Pirates are cutting her up for the gold trim. We need the heart, and quickly.",
+	],
+	"pitch": [
+		"Corvane has sent {n} drones to {place}, and one of ours will sit in the middle and listen. A drone only finds its note when somebody flies beside it as if they meant it. That is you.",
+	],
+	"verse": [
+		"The first projector is on your ship. It has never been sung in anger. Two of theirs and two of ours are leaving from {place}, and there will be pirates. Do not be shy.",
+	],
+	"iron": [
+		"Tidewright lost track of an old tug somewhere off {place}. Nobody wrote down where, they never thought anyone would ask. Find her, and keep the scavengers off while the graft goes in.",
+	],
+	"feed": [
+		"The graft wants warmth, and there are {n} patches of good light off {place}. The tug will follow you like a calf. Go slowly, let it eat, and mind who's watching.",
+	],
+	"proof": [
+		"They know. Of course they know, everybody knows, a tug that heals. She's off {place} and so are they. Don't mend her. Just buy her the time.",
 	],
 	"deep_nebula": [
 		"There's a cloud off {place} with the bones of something in it, and another of the same swimming underneath. Go in along the ribs, in something small. Shoot the gold lamps on its sides when it's out of the cloud. They're all it has.",
@@ -257,6 +276,8 @@ func objectives(o: Dictionary) -> Array:
 			steps = g.ojobs.steps(o, here, go)
 		"sow", "rounds", "herd", "blight":
 			steps = g.tjobs.steps(o, here, go)
+		"cradle", "pitch", "verse", "iron", "feed", "proof":
+			steps = g.jjobs.steps(o, here, go)
 		"freight":
 			steps = g.freight.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":

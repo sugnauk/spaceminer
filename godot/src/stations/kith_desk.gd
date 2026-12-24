@@ -7,7 +7,9 @@ const Page := preload("res://src/ui/page_kit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Ware := preload("res://src/ui/item_view.gd")
 const HINT := {"bells": "Pays by how many arrive whole", "choir": "Stay in their song and your shields come back", "hush": "No marker: listen for it", "tune": "Flying, not fighting, mostly",
-	"sow": "Extra pay if you never stop", "rounds": "Pays by how many you reach in time", "herd": "Flying, not fighting, mostly", "blight": "Pays by how much of the garden is left"}
+	"sow": "Extra pay if you never stop", "rounds": "Pays by how many you reach in time", "herd": "Flying, not fighting, mostly", "blight": "Pays by how much of the garden is left",
+	"cradle": "A fight, then steady hands", "pitch": "Flying, mostly", "verse": "The prototype is on your ship for this one",
+	"iron": "No marker: three contacts, one tug", "feed": "Slow and steady", "proof": "A fight, in three waves"}
 ## What each envoy says: when they have nothing for you, when a gift waits, and
 ## to a stranger, a guest, a friend and a partner. busy: your first job isn't done yet.
 const SAY := {
@@ -94,23 +96,44 @@ func _work():
 	box.add_child(para(_greeting(), Style.TEXT))
 	if g.kith.shut(race) != "":
 		return
+	_project()
 	var list: Array = g.kith.offers(race)
 	_caps(str(SAY[race].first) if g.kith.trust(race) == 0 else "WORK")
 	if list.is_empty():
 		box.add_child(para(str(SAY[race].busy) if g.kith.trust(race) == 0 else "Nothing just now. Come back in a while.", Style.DIM))
 	for o in list:
-		var lock: String = g.jobs.lock_text(o)
-		var nm := str(g.jobs.KIND_NAMES[o.kind])
-		box.add_child(para("%s: %s." % [nm, str(o.text)], Style.WHITE))
-		var bits: Array = [str(g.jobs.TIER_NAMES[int(o.tier)]), str(HINT.get(str(o.kind), "")), g.jobs.odds_text(o)].filter(func(x): return x != "")
-		box.add_child(para(" · ".join(bits), Style.DIM))
-		action("%s: %s" % [nm, g.ui.job_reward_text(o, true)], func():
-			var why: String = g.kith.take(race, o)
-			if why != "":
-				g.notify(why, Style.BAD)
-				return
-			g.audio.play("or_bell", Vector2.ZERO, -4.0)
-			rebuild(), lock != "", lock, lock == "")
+		_slip(o)
+
+## One mission on the desk, with the button that takes it.
+func _slip(o: Dictionary):
+	var lock: String = g.jobs.lock_text(o)
+	var nm := str(g.jobs.KIND_NAMES[o.kind])
+	box.add_child(para("%s: %s." % [nm, str(o.text)], Style.WHITE))
+	var bits: Array = [str(g.jobs.TIER_NAMES[int(o.tier)]), str(HINT.get(str(o.kind), "")), g.jobs.odds_text(o)].filter(func(x): return x != "")
+	box.add_child(para(" · ".join(bits), Style.DIM))
+	action("%s: %s" % [nm, g.ui.job_reward_text(o, true)], func():
+		var why: String = g.kith.take(race, o)
+		if why != "":
+			g.notify(why, Style.BAD)
+			return
+		g.audio.play("or_bell", Vector2.ZERO, -4.0)
+		rebuild(), lock != "", lock, lock == "")
+
+## The joint project with a human ship maker, while it runs.
+func _project():
+	var i: int = g.kith.project(race)
+	if i < 0:
+		return
+	g.kith.news.erase(race)      # you have heard it now
+	var pr: Dictionary = g.kith.PROJECT[race]
+	_caps("THE JOINT PROJECT · %d OF 3" % (i + 1))
+	box.add_child(para("%s, with %s of %s." % [str(pr.title), str(pr.who), str(pr.maker)], Style.DIM))
+	box.add_child(para(str(pr.steps[i].say), Style.TEXT))
+	var o: Dictionary = g.kith.plan(race)
+	if o.is_empty():
+		box.add_child(para("You have this one already. They are waiting for you out there.", Style.DIM))
+	else:
+		_slip(o)
 
 func _gifts():
 	box.add_child(para("They sell none of this. It goes to people they trust, and they don't ask for it back.", Style.TEXT))
