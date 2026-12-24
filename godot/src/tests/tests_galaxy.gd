@@ -71,7 +71,7 @@ func _module_rngs() -> Array:
 			continue
 		for q in m.get_property_list():
 			var v = m.get(str(q.name))
-			if v is RandomNumberGenerator and not out.has(v):
+			if is_instance_valid(v) and v is RandomNumberGenerator and not out.has(v):
 				out.append(v)
 	return out
 
