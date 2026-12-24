@@ -178,7 +178,7 @@ def section(k, a, b, seed, wide=54, high=46, roll=0.0, bare=0.35, open_a=True, o
             m.sag((x0, y0, zc + 9), (x0 + rnd.uniform(-7, 7), y0 + rnd.uniform(-8, 8), 2), 2, 0.5, rnd.choice(("copper", "dark", "red_dark")))
     m.fill((m.g > 0) & (V.noise3(sh, 9.0, seed + 9) + near * 0.35 > 0.98), "soot")
     m.fill((m.g > 0) & (z < -1) & (V.noise3(sh, 6.0, seed + 11) > 0.62), "rust_streak")
-    bank(m, seed + 10)
+    bank(m, seed + 10, mats=BURNT)
     return m
 
 
@@ -205,7 +205,10 @@ def export(m, name):
     print('storeys "%s": [%d, %.1f],' % (name, n, step / 2), flush=True)
 
 
-def bank(m, seed, big=6.0, reach=9.0):
+BURNT = ("ter_soil", "ter_scorch", "ter_scorch")                       # the ground a ship slid over
+
+
+def bank(m, seed, big=6.0, reach=9.0, mats=("ter_rego2", "ter_rego1", "ter_rego1")):
     """The earth it lies in: a low uneven bank all round, highest against the hull."""
     foot = m.g[:, :, :6].any(axis=2)
     r = foot.shape[0] / m.sx
@@ -219,12 +222,12 @@ def bank(m, seed, big=6.0, reach=9.0):
     n = V.noise3(m.g.shape, 9.0, seed)[:, :, :1] * 0.6 + V.noise3(m.g.shape, 3.0, seed + 1)[:, :, :1] * 0.4
     edge = np.clip(np.minimum(m.sx / 2 - np.abs(X), m.sy / 2 - np.abs(Y)) / 8, 0, 1)
     top = big * np.clip(h * 1.9, 0, 1)[:, :, None] * (0.25 + 1.3 * n) * edge - 0.7
-    patch(m, (m.g == 0) & (Z < top), ("ter_rego2", "ter_rego1", "ter_rego1"), seed + 2, 7.0)
+    patch(m, (m.g == 0) & (Z < top), mats, seed + 2, 7.0)
     rnd = random.Random(seed)
     for _ in range(int(m.sx * m.sy / 700)):                           # clods and stones in it
         i, j = rnd.randrange(foot.shape[0]), rnd.randrange(foot.shape[1])
         if 0.15 < h[i, j] < 0.6 and edge[i, j, 0] > 0.6 and not foot[i, j]:
-            m.dot(i / r - m.sx / 2, j / r - m.sy / 2, max(0, top[i, j, 0]), rnd.choice(("rock4", "rock2", "ter_rego1")), rnd.uniform(1.2, 2.6))
+            m.dot(i / r - m.sx / 2, j / r - m.sy / 2, max(0, top[i, j, 0]), rnd.choice(("rock2", "rock3", mats[1])), rnd.uniform(1.2, 2.6))
 
 
 def war(i):
@@ -278,7 +281,7 @@ def post():
     r = np.hypot(X + 8, Y * 1.05)                                    # the ground she burst open
     a = np.arctan2(Y, X + 8)
     up = (4 + 7 * V.noise3(m.g.shape, 8.0, 608)[:, :, :1]) * np.exp(-((r - 20) / 5.5) ** 2) * (0.75 + 0.25 * np.sin(a * 5))
-    patch(m, (m.g == 0) & (Z < up - 0.8), ("ter_rego2", "ter_rego1", "ter_rego1"), 609, 6.0)
+    patch(m, (m.g == 0) & (Z < up - 0.8), BURNT, 609, 6.0)
     return m
 
 
