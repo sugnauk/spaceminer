@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.327.0 (2026-12-24)
+
+- Every medium ship has something of its own ahead of the cockpit's screens: torpedo tubes, a racing engine, a map plotter, a model railway, a canoe, a vault, a tower clock, a copper still, an oxygen garden, a geode and more.
+
 ## v0.326.1 (2026-12-24)
 
 - The first nine outposts have ground of their own too: dark cobbles at Fort Vulcan, crushed ice at Camp Hoarfrost, boards at Tradewind Rest and Fort Oblivion, moon stone at Nyx Rest, rusty plates at Helios Waypoint, gravel with crystal chips at Amethyst Outpost, zigzag bricks at Ashfall Rest and red cobbles at Oathstone Rest.
