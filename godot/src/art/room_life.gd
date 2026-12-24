@@ -154,6 +154,28 @@ const OF := {
 	"vx_sk_nomad_tree": [[LEAVES, Vector3(6, 16, 0), Vector2(50, 36), DAY, 0.42]],
 	"vx_sk_hawkmoth_bower": [[LEAVES, Vector3(0, 14, 0), Vector2(54, 40), GREEN, 0.4]],
 	"vx_sk_hawkmoth_pond": [[WATER, Vector3(0, 6, 0), Vector2(56, 42), Color(0.45, 0.9, 1.0), 0.6]],
+	# the large ships
+	"vx_sk_forge_furnace": [[FIRE, Vector3(0, 18, 0), Vector2(92, 62), FLAME, 1.3], [EMBERS, Vector3(0, 6, 20), Vector2(12, 34), Color(1.0, 0.55, 0.2), 0.9, 16.0], [HEAT, Vector3(0, 4, 26), Vector2(16, 24), Color.WHITE, 1.0]],
+	"vx_sk_tender_stove": [[FIRE, Vector3(0, 12, 0), Vector2(50, 36), FLAME, 0.9], [HEAT, Vector3(0, 0, 20), Vector2(9, 16), Color.WHITE, 0.8]],
+	"vx_sk_poleaxe_hearth": _HEARTH,
+	"vx_sk_bastion_hearth": [[FIRE, Vector3(0, 40, 0), Vector2(150, 96), FLAME, 1.4], [FIRE, Vector3(0, 14, 0), Vector2(56, 28), Color(1.0, 0.62, 0.28), 0.9],
+		[EMBERS, Vector3(0, 4, 12), Vector2(30, 40), Color(1.0, 0.55, 0.2), 0.9, 34.0], [HEAT, Vector3(0, 4, 14), Vector2(30, 28), Color.WHITE, 1.0]],
+	"vx_sk_warhammer_votives": [[FIRE, Vector3(0, 6, 0), Vector2(44, 34), FLAME, 0.6]],
+	"vx_sk_culverin_volcano": [[FIRE, Vector3(0, 6, 0), Vector2(60, 44), FLAME, 0.9], [EMBERS, Vector3(0, 0, 24), Vector2(7, 26), Color(1.0, 0.55, 0.2), 0.9, 9.0]],
+	"vx_sk_culverin_bridge": [[WATER, Vector3(0, 6, 0), Vector2(56, 42), Color(0.45, 0.9, 1.0), 0.6]],
+	"vx_sk_albatross_fountain": [[WATER, Vector3(0, 6, 0), Vector2(72, 54), Color(0.45, 0.9, 1.0), 0.8]],
+	"vx_sk_condor_screen": [[SCREEN, Vector3(0, 40, 0), Vector2(90, 60), Color(1.0, 0.72, 0.5), 0.6]],
+	"vx_sk_worldbreaker_score": [[SCREEN, Vector3(0, 20, 0), Vector2(56, 30), Color(1.0, 0.8, 0.4), 0.35]],
+	"vx_sk_cauldron_range": [[FIRE, Vector3(0, 20, 0), Vector2(100, 44), FLAME, 0.8], [STEAM, Vector3(-49, 0, 30), Vector2(7, 22), VAPOUR, 0.9], [STEAM, Vector3(-16, 0, 30), Vector2(7, 24), VAPOUR, 0.9], [STEAM, Vector3(17, 0, 30), Vector2(7, 22), VAPOUR, 0.9]],
+	"vx_sk_derrick_tub": [[STEAM, Vector3(0, 0, 18), Vector2(12, 20), VAPOUR, 0.8]],
+	"vx_sk_dray_glasshouse": [[LEAVES, Vector3(0, 8, 0), Vector2(76, 54), GREEN, 0.45]],
+	"vx_sk_cauldron_peppers": [[LEAVES, Vector3(0, 12, 0), Vector2(66, 34), GREEN, 0.4]],
+	"vx_sk_leviathan_board": [[WATER, Vector3(-106, 36, 0), Vector2(190, 84), Color(0.45, 0.9, 1.0), 0.8]],         # over the pool beside it
+	"vx_sk_clydesdale_reef": [[WATER, Vector3(0, 4, 0), Vector2(92, 74), Color(0.45, 0.9, 1.0), 0.9]],
+	"vx_sk_clydesdale_tank_a": [[WATER, Vector3(0, 24, 0), Vector2(94, 44), Color(0.45, 0.9, 1.0), 0.8]],
+	"vx_sk_clydesdale_tank_b": [[WATER, Vector3(0, 24, 0), Vector2(94, 44), Color(0.45, 0.9, 1.0), 0.8]],
+	"vx_sk_clydesdale_jelly": [[WATER, Vector3(0, 12, 0), Vector2(50, 40), Color(0.75, 0.5, 1.0), 0.7]],
+	"vx_sk_clydesdale_sub": [[WATER, Vector3(0, 6, 0), Vector2(110, 76), Color(0.45, 0.9, 1.0), 0.6]],
 }
 
 ## A ship's cabin, the same in every maker's kit (vx_sc_<maker>_<piece>).

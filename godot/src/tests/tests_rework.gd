@@ -3931,8 +3931,9 @@ func test_ship_decks():
 		ok(not lay.crate_props.is_empty() and lay.crate_over == 0, "%s: a full load all fits in her hold (%d left out)" % [key, lay.crate_over])
 		ok(lay.leaves_way(lay.crate_solids), "%s: with a way left through it" % key)
 		g.S.cargo = had
-		if lay.first_row("hab") >= 0:
-			# her first real doorway: a hall runs on from the bridge without one
+		# her first real doorway: a hall runs into its neighbours without one,
+		# and a ship joined up by halls alone has none
+		if lay.first_row("hab") >= 0 and not lay.hatches.is_empty():
 			var hatch: int = lay.hatches[0]
 			var door: Vector2 = lay.tile(lay.door_x(hatch), hatch + 1)
 			ok(lay.leaves_way([]) and not lay.leaves_way([Rect2(door - Vector2(14, 12), Vector2(28, 24))]), "%s: furniture may not shut a doorway" % key)
