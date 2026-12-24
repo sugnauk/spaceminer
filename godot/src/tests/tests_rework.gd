@@ -2790,7 +2790,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 87 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "87 hulls including the new ones, the fighters and the Skiff starter")
+	ok(keys.size() == 91 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "91 hulls including the new ones, the Oruun's and the Thessil's two each, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -3835,7 +3835,7 @@ func test_ship_kits():
 				missing[nm] = key
 		if not _ship_way(lay):
 			shut.append(key)
-	ok(makers.size() == 8, "ship kits: all eight makers have a ship in their own style %s" % str(makers.keys()))
+	ok(makers.size() == SL.LAMPS.size(), "ship kits: every maker has a ship in their own style %s" % str(makers.keys()))
 	ok(missing.is_empty(), "ship kits: every fitting has its model %s" % str(missing))
 	ok(shut.is_empty(), "ship kits: you can walk from the seat to the ramp in every ship %s" % str(shut))
 

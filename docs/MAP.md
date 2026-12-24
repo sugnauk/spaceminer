@@ -184,6 +184,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - crowd life in `station_crowd.gd`
 - what crowds say about you in `crowd_talk.gd`
 - their days in `routines.gd` + `day_shift.gd`
+- `art/voxel/pipeline/fine_oruun.py` (their ships Cantor and Chorale), `ship_decks_oruun.py` + `stations/ship_decks_oruun.gd` (inside them); in traffic through `factions/kith_ships.gd`
 
 ## The Thessil
 
@@ -191,6 +192,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `art/voxel/pipeline/thessil_things.py` (Sprig, the Bloom pack, their boat, mission pieces, the envoy's glasshouse)
 - `godot/src/stations/thessil.gd` (who they are, their shops)
 - their work `careers/thessil_jobs.gd`, their gifts `onfoot/sprig.gd` and `bloom` in `onfoot/boosts.gd` + `throwables.gd`; trust and desk as for the Oruun
+- `art/voxel/pipeline/fine_thessil.py` (their ships Samara and Arbour), `ship_decks_thessil.py` + `stations/ship_decks_thessil.gd` (inside them)
+- kith_ships (`factions/`: the peaceful aliens' ships in traffic, their engine colours)
 - `godot/tools/thessil_sheet.gd`
 - drawn by `oruun.gd`
 - mixed into every friendly crowd

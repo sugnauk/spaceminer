@@ -18,6 +18,7 @@ extends RefCounted
 ##
 ## State: S.kith = {first: {race: true}, got: {race: [gift]}, seen: {race: trust}}.
 
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const FRIEND := 100.0                 # orgs.STEPS, the first step up
 const CAP := 299.0
 const NAMES := ["Stranger", "Guest", "Friend", "Partner", "Kin"]
@@ -134,7 +135,7 @@ func shut(race: String) -> String:
 ## One of theirs was shot at or destroyed by you.
 func harmed(ship: Dictionary, how: String):
 	for r in RACES:
-		if str(ship.get("model", "")).begins_with(str(RACES[r].hull) + "_"):
+		if str(ship.get("model", "")).begins_with(str(RACES[r].hull) + "_") or KithShips.race_of(str(ship.get("model", ""))) == r:
 			g.orgs.change(str(RACES[r].org), -float(HARM[how]), "you fired on them" if how == "assault" else "you destroyed one of their ships")
 
 ## A job of theirs is done (kith_jobs.gd), before its standing is paid.

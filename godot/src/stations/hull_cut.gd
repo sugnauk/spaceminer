@@ -174,7 +174,13 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 				r1 = r
 		# what is left of the tail is cut down to the wall's height
 		stern_x = holes[-1].x + float(wall_w)
-		holes.append(Vector4(0.0, 0.0, stern_x, float(s.h)))
+		var tail := Vector4(0.0, 0.0, stern_x, float(s.h))
+		var clear: float = float(ShipLayout.GROWN.get(ship.hull, {}).get("tail", 0.0))
+		if clear > 0.0:           # (fins held clear of the hull go, not down to stumps beside it)
+			var half: float = clear * ShipLayout.T / u
+			tail.y = roundf(float(s.h) * 0.5 - half)
+			tail.w = roundf(float(s.h) * 0.5 + half)
+		holes.append(tail)
 		layer.material.set_shader_parameter("stern_x", stern_x)
 		door.x = 0.0                    # the way out runs through the tail
 	_set_holes()

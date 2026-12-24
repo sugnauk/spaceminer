@@ -63,7 +63,9 @@ const SHIP_K := 2.2
 const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 ## Hulls drawn bigger than their class, so the rooms aboard sit inside their
 ## outline: `k` times the size, the stern running on `aft` tiles past the
-## ramp's foot, and the share of the beam left with the wings folded.
+## ramp's foot, and the share of the beam left with the wings folded. `tail`
+## is how far (tiles) either side of the middle the stern stays when she is
+## open: what sticks out past that is cleared (hull_cut.gd).
 const GROWN := {
 	"sojourn": {"k": 1.1, "aft": 3.0},
 	"stevedore": {"k": 1.05, "aft": 2.0},
@@ -135,6 +137,10 @@ const GROWN := {
 	"tern": {"k": 1.1},
 	"drover": {"k": 1.05},
 	"mistral": {"k": 1.2},
+	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.64},
+	"arbour": {"k": 1.25, "aft": 5.5},
+	"cantor": {"k": 1.5, "aft": 2.9, "folded": 0.66},
+	"chorale": {"k": 1.25, "aft": 1.0, "tail": 3.7},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.
@@ -144,7 +150,7 @@ const MAX_ROWS := 64
 ## A maker's word in content.json `brand` -> its kit.
 const MAKERS := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
 	"tidewright": "tid", "halcyon": "hal", "security": "hlx", "unregistered": "opt",
-	"rust": "opt", "vharr": "umb", "concord": "hlx"}   # faction ships: the kit nearest their own look
+	"thessil": "ths", "oruun": "oru", "rust": "opt", "vharr": "umb", "concord": "hlx"}   # faction ships: the kit nearest their own look
 ## Each maker's light: ceiling lamps [colour, strength], the strip under the
 ## wall lining [colour, strength].
 const LAMPS := {
@@ -156,6 +162,8 @@ const LAMPS := {
 	"umb": [Color(1.0, 0.78, 0.6), 0.75, Color(0.62, 0.3, 1.0), 0.5],
 	"tid": [Color(1.0, 0.76, 0.48), 0.92, Color(1.0, 0.62, 0.32), 0.34],
 	"hal": [Color(1.0, 0.78, 0.52), 0.92, Color(1.0, 0.74, 0.36), 0.42],
+	"ths": [Color(1.0, 0.82, 0.6), 0.85, Color(1.0, 0.5, 0.7), 0.4],
+	"oru": [Color(1.0, 0.84, 0.58), 0.85, Color(1.0, 0.8, 0.36), 0.46],
 }
 
 var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)

@@ -109,6 +109,7 @@ def _piece(name, at, mask, got, full, worn, bare):
     half = np.ceil(np.maximum(np.abs(i - mid), np.abs(i + 1 - mid)).max(axis=0)).astype(int) + 1
     m = Hull(*(2 * half * f), f)
     m.extra["fine"] *= full.k
+    m.book = full.book
     o = np.round(mid).astype(int) - np.array(m.g.shape) // 2
     j = i - o
     ok = ((j >= 0) & (j < m.g.shape)).all(axis=1)

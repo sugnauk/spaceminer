@@ -79,6 +79,25 @@ const KITS := {
 		{"m": "half", "door": true, "clip": "pocket", "w": 49.0, "at": Vector3(24, 3, 0), "keys": [[0.0], [0.42, 0, 0, 0, 52]]},
 		{"m": "half", "door": true, "side": -1, "clip": "pocket", "w": 49.0, "at": Vector3(-24, 3, 0), "keys": [[0.0], [0.42, 0, 0, 0, -52]]},
 	]},
+	# the Oruun's is Halcyon's stair in plum, gold inside
+	"oru": {"time": 2.0, "hit": 0.86, "loud": -14.0, "light": Color(1.0, 0.86, 0.5), "parts": [
+		{"m": "step_3", "run": true, "clip": "sill", "from": 0.28, "at": Vector3(0, 0, 0), "keys": [[0.28, 0, 0, 0, 0, -10], [0.64, 0, 0, 0, 0, 56], [0.86, 0, 0, 0, 0, 56, -9.5]]},
+		{"m": "step_2", "run": true, "clip": "sill", "from": 0.28, "at": Vector3(0, 0, 0), "keys": [[0.28, 0, 0, 0, 0, -10], [0.6, 0, 0, 0, 0, 40], [0.82, 0, 0, 0, 0, 40, -7]]},
+		{"m": "step_1", "run": true, "clip": "sill", "from": 0.28, "at": Vector3(0, 0, 0), "keys": [[0.28, 0, 0, 0, 0, -10], [0.56, 0, 0, 0, 0, 24], [0.78, 0, 0, 0, 0, 24, -4.5]]},
+		{"m": "step_0", "run": true, "clip": "sill", "from": 0.28, "at": Vector3(0, 0, 0), "keys": [[0.28, 0, 0, 0, 0, -10], [0.52, 0, 0, 0, 0, 8], [0.74, 0, 0, 0, 0, 8, -2]]},
+		{"m": "rail", "run": true, "from": 0.78, "at": Vector3(-38, 34, 6), "keys": [[0.78, SLOPE, 0, 88], [1.0, SLOPE, 0, 0]], "tall": 0.5},
+		{"m": "rail", "run": true, "from": 0.78, "at": Vector3(38, 34, 6), "keys": [[0.78, SLOPE, 0, -88], [1.0, SLOPE, 0, 0]], "tall": 0.5},
+		{"m": "half", "door": true, "clip": "pocket", "w": 49.0, "at": Vector3(24, 3, 0), "keys": [[0.0], [0.42, 0, 0, 0, 52]]},
+		{"m": "half", "door": true, "side": -1, "clip": "pocket", "w": 49.0, "at": Vector3(-24, 3, 0), "keys": [[0.0], [0.42, 0, 0, 0, -52]]},
+	]},
+	# the Thessil's is Tidewright's, grown: slower, softer, and pink inside
+	"ths": {"time": 2.1, "hit": 0.82, "loud": -14.0, "light": Color(1.0, 0.72, 0.7), "parts": [
+		{"at": Vector3(0, 0, 12), "keys": [[0.68, 0], [0.82, SLOPE - 1.0], [0.88, SLOPE]]},
+		{"m": "plank", "on": 0, "run": true, "clip": "sill", "from": 0.3, "at": Vector3(0, 0, 0), "pv": Vector3(0, 0, 4), "keys": [[0.3, 0, 0, 0, 0, -34], [0.7, 0, 0, 0, 0, 32.5]]},
+		{"m": "rail", "on": 0, "run": true, "from": 0.76, "at": Vector3(-36, 33, 0), "keys": [[0.76, 0, 0, 88], [1.0, 0, 0, 0]], "tall": 0.5},
+		{"m": "rail", "on": 0, "run": true, "from": 0.76, "at": Vector3(36, 33, 0), "keys": [[0.76, 0, 0, -88], [1.0, 0, 0, 0]], "tall": 0.5},
+		{"m": "door", "door": true, "clip": "pocket", "w": 49.0, "at": Vector3(0, 3, 0), "keys": [[0.0], [0.44, 0, 0, 0, 101]]},
+	]},
 }
 
 ## The doors between rooms: the opening is 16 wide between pockets of 9.
@@ -96,4 +115,7 @@ const IN := {
 	"tid": [{"m": "in", "door": true, "at": Vector3(-8, 0, 12), "pv": Vector3(-8, 0, 0), "keys": [[0.0], [1.0, 0, 82]]}],
 	"hal": [{"m": "in", "door": true, "at": Vector3(-8, 0, 12), "pv": Vector3(-4, 0, 0), "keys": [[0.0], [1.0, 0, 82]]},
 		{"m": "in", "door": true, "side": -1, "at": Vector3(8, 0, 12), "pv": Vector3(-4, 0, 0), "keys": [[0.0], [1.0, 0, -82]]}],
+	"oru": [{"m": "in", "door": true, "at": Vector3(-8, 0, 12), "pv": Vector3(-4, 0, 0), "keys": [[0.0], [1.0, 0, 82]]},
+		{"m": "in", "door": true, "side": -1, "at": Vector3(8, 0, 12), "pv": Vector3(-4, 0, 0), "keys": [[0.0], [1.0, 0, -82]]}],
+	"ths": [{"m": "in", "door": true, "at": Vector3(-8, 0, 12), "pv": Vector3(-8, 0, 0), "keys": [[0.0], [1.0, 0, 82]]}],
 }
