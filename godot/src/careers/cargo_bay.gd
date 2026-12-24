@@ -430,8 +430,8 @@ func nearest_fence() -> Dictionary:
 			best = {"si": si, "jumps": j, "name": g.universe.OUTLAW_NAME if si == g.universe.outlaw_si() else g.universe.station_name(si)}
 	return best
 
-## What this market pays a unit of an item (0: it won't buy it).
-func sell_price(id: String) -> float:
+## What this market pays a unit of an item, sold in a lot of n (0: it won't buy it).
+func sell_price(id: String, n := 0) -> float:
 	if not market_here():
 		return 0.0
 	var p := id.split(":")
@@ -439,7 +439,7 @@ func sell_price(id: String) -> float:
 	var si: int = g.industry.exchange_si()
 	match p[0]:
 		"ore":
-			return g.industry.hold_price(int(k))
+			return g.industry.hold_price(int(k), n)
 		"goods":
 			return g.merchant.sell_price(si, k)
 		"illicit":
@@ -524,7 +524,7 @@ func sell_offer(where: String, id: String) -> float:
 	var n: int = g.hold.open_units(id) if where == "hold" else int(items(where).get(id, 0))
 	if sell_lock(id, n) != "":
 		return 0.0
-	var cr := roundf(sell_price(id) * n)
+	var cr := roundf(sell_price(id, n) * n)
 	return cr - (unload_fee("x", n) if where == "hold" else 0.0)
 
 # ------------------------------------------------------------------- names

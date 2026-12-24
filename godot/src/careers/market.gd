@@ -194,6 +194,29 @@ func factor(si: int, k: String) -> float:
 	var s := maxf(1.0, stock(si, k))
 	return clampf(pow(target(si, k) / s, ELASTIC), FLOOR, CEIL)
 
+## The average price multiplier while the stock moves by u units (negative:
+## out of the store), after `ahead` units have already moved the same way as u.
+## A trade priced with it costs the same in one go as unit by unit, and a store
+## bought out and refilled passes the same prices both ways.
+func factor_over(si: int, k: String, u: float, ahead := 0.0) -> float:
+	if role(si, k) == "":
+		return 0.0
+	if absf(u) < 0.0001:
+		return factor(si, k)
+	var t := target(si, k)
+	var a := stock(si, k) + ahead * signf(u)
+	return (_factor_sum(t, a + u) - _factor_sum(t, a)) / u
+
+## factor() summed over every stock level from 0 to s, for a target t.
+func _factor_sum(t: float, s: float) -> float:
+	var lo := maxf(1.0, t / pow(CEIL, 1.0 / ELASTIC))      # below this the factor stands still at its ceiling
+	var hi := maxf(lo, t / pow(FLOOR, 1.0 / ELASTIC))      # above this at its floor
+	var sum: float = clampf(pow(t / lo, ELASTIC), FLOOR, CEIL) * minf(s, lo)
+	if s > lo:
+		var e := 1.0 - ELASTIC
+		sum += pow(t, ELASTIC) * (pow(minf(s, hi), e) - pow(lo, e)) / e
+	return sum + FLOOR * maxf(0.0, s - hi)
+
 ## Take up to n units out of the station (you buy). Returns units taken.
 func take(si: int, k: String, n: int) -> int:
 	if role(si, k) != "sell" or n <= 0:

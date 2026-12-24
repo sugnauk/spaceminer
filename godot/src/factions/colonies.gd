@@ -223,17 +223,7 @@ func pop_cap(wi: int) -> float:
 	var cap: float = CAP[mini(s, 2)]
 	if has_bonus(wi, "balanced"):
 		cap *= 1.5
-	# post-clear: once the belt is cleared, outposts are refitted as housing
-	if g.S.worlds[wi].get("done", false):
-		cap *= 1.0 + 0.1 * outposts(wi)
 	return cap
-
-func outposts(wi: int) -> int:
-	var n := 0
-	for k in range(g.claims.SECTORS):
-		if g.claims.has_outpost(wi, k):
-			n += 1
-	return n
 
 ## Credits a second this colony pays now.
 func tax_rate(wi: int) -> float:

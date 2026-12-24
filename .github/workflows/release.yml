@@ -1,7 +1,8 @@
 name: Release version and patch notes
-# On every merge to main: turn changes/*.md fragments into a version bump,
-# a CHANGELOG.md section and a GitHub release, then redeploy the web build
-# so the game shows the new version.
+# On every merge to main: test it, then turn changes/*.md fragments into a
+# version bump, a CHANGELOG.md section and a GitHub release, and redeploy the
+# web build so the game shows the new version. Nothing is tagged or published
+# unless exactly the commit that was tested could be released.
 on:
   push:
     branches: [main]
@@ -13,24 +14,42 @@ permissions:
   actions: write
 
 concurrency:
+  # one at a time; when merges come faster than runs finish, the newest waits
+  # and releases what those in between added as well
   group: release
   cancel-in-progress: false
 
 jobs:
+  test:
+    uses: ./.github/workflows/build.yml
   release:
+    needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Is this still the newest main?
+        # main moved on while the tests ran: what is there now isn't tested, so
+        # leave the release to a new run
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin main
+          if [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::main has moved on since $GITHUB_SHA: testing and releasing it in a new run"
+            gh workflow run release.yml --ref main
+          fi
       - name: Bump version and write the changelog
+        if: steps.main.outputs.current == 'true'
         id: bump
         run: |
-          git pull --ff-only origin main
           VER=$(python3 tools/release.py | tail -1)
           echo "version=$VER" >> "$GITHUB_OUTPUT"
       - name: Commit, tag and publish the release
-        if: steps.bump.outputs.version != 'no changes'
+        if: steps.main.outputs.current == 'true' && steps.bump.outputs.version != 'no changes'
         env:
           GH_TOKEN: ${{ github.token }}
           VER: ${{ steps.bump.outputs.version }}
@@ -39,7 +58,22 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A changes CHANGELOG.md godot/project.godot
           git commit -m "Release v$VER"
-          for i in 1 2 3; do git push origin HEAD:main && break; git pull --rebase origin main; done
-          git tag "v$VER" && git push origin "v$VER"
+          git tag "v$VER"
+          # the commit and its tag go up together or not at all
+          pushed=false
+          for i in 1 2 3; do
+            if git push --atomic origin HEAD:refs/heads/main "refs/tags/v$VER"; then pushed=true; break; fi
+            git fetch origin main
+            if [ "$(git rev-parse FETCH_HEAD)" != "$GITHUB_SHA" ]; then
+              echo "::notice::main moved on just before the push: testing and releasing it in a new run"
+              gh workflow run release.yml --ref main
+              exit 0
+            fi
+            sleep 5
+          done
+          if [ "$pushed" != true ]; then
+            echo "::error::Could not push v$VER to main: nothing was tagged or published"
+            exit 1
+          fi
           gh release create "v$VER" --title "Galaxy at Large v$VER" --notes-file release_notes.md
           gh workflow run pages.yml --ref main

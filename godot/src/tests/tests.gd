@@ -1784,6 +1784,11 @@ func test_combat():
 
 # --------------------------------------------------------------- colonies
 
+class ScriptErrors extends Logger:
+	var seen: Array = []
+	func _log_error(_function: String, file: String, line: int, code: String, rationale: String, _notify: bool, _type: int, _traces: Array[ScriptBacktrace]):
+		seen.append("%s:%d %s %s" % [file, line, code, rationale])
+
 func test_colonies():
 	var co = g.colonies
 	ok(co.ORDER.size() == 8, "eight station specialities")
@@ -1811,6 +1816,16 @@ func test_colonies():
 		co.step(0, 1.0)
 	var p1 := float(co.colony(0).pop)
 	ok(p1 > p0 * 1.5, "a supplied station grows (%d -> %d)" % [int(p0), int(p1)])
+	# a mined-out belt changes nothing for its station, and asks for nothing that is gone
+	var errs := ScriptErrors.new()
+	var open_cap: float = co.pop_cap(0)
+	g.S.worlds[0].done = true
+	OS.add_logger(errs)
+	var done_cap: float = co.pop_cap(0)
+	co.step(0, 1.0)
+	OS.remove_logger(errs)
+	g.S.worlds[0].done = false
+	ok(errs.seen.is_empty() and done_cap == open_cap, "a station at a mined-out planet runs clean %s" % str(errs.seen.slice(0, 3)))
 	ok(absf(float(g.S.credits) - cr0) < 0.01, "station taxes don't reach your wallet on their own (v0.47)")
 	var held: float = g.accounts.held(0)
 	ok(held > 0.0, "stations pay taxes into the station account")

@@ -221,7 +221,7 @@ static func use(s, nr: Dictionary):
 		"beam_turn":
 			if Beam.turn(st, nr.q):
 				b.moves = int(b.moves) + 1
-				s.g.audio.play("click", Vector2.ZERO)
+				s.g.audio.play("tick", Vector2.ZERO)
 		"beam_reset":
 			b.st = Beam.new_state(c)
 			b.open = {}
@@ -230,7 +230,7 @@ static func use(s, nr: Dictionary):
 		"beam_console":
 			b.done = true
 			s.objective.taken = true
-			s.g.audio.play("chime", Vector2.ZERO)
+			s.g.audio.play("clear", Vector2.ZERO)
 			var par := int(b.par)
 			var tidy := par > 0 and int(b.moves) <= par + 2
 			s.g.notify("Relay realigned: the uplink is live%s" % (" · a tidy job (%d moves, par %d)" % [int(b.moves), par] if tidy else ""), Color("#8fe07a"))
@@ -244,12 +244,12 @@ static func turn(s) -> bool:
 	var st: Dictionary = b.st
 	if int(st.held) >= 0:
 		Beam.turn(st, null)
-		s.g.audio.play("click", Vector2.ZERO)
+		s.g.audio.play("tick", Vector2.ZERO)
 		return true
 	var q = _pick_near(s, (st.cubes as Dictionary).keys() + (st.mir as Dictionary).keys())
 	if q != null and Beam.turn(st, q):
 		b.moves = int(b.moves) + 1
-		s.g.audio.play("click", Vector2.ZERO)
+		s.g.audio.play("tick", Vector2.ZERO)
 		return true
 	return false
 
