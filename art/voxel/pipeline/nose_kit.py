@@ -5,10 +5,6 @@ places in tiles, heights in voxels over the deck.
 """
 import math
 
-import voxlib as V
-from ship_cabin import DECK
-
-M = V.M
 PAL = {
     "hlx": dict(body="helix_white2", dark="gunmetal2", trim="helix_cyan", trim2="steel2", line="blue2", glow="helix_glow", hot="red2", warm="opt_yellow", face="helix_white"),
     "tid": dict(body="teal2", dark="gunmetal2", trim="copper", trim2="rusty", line="teal", glow="teal_glow", hot="red2", warm="ochre", face="ivory"),
@@ -16,13 +12,11 @@ PAL = {
     "crv": dict(body="corv_navy2", dark="gunmetal2", trim="corv_gold", trim2="corv_gold2", line="blue2", glow="teal_glow", hot="red2", warm="copper", face="ivory"),
 }
 
-
 def flush(n, pal, x0, y0, x1, y1, z):
     """A pane of dark glass let into the bank, a thin trim round it. z: the bank's height."""
     n.box(x0, y0, x1, y1, z - 1, z + 1, pal["trim"])
     n.box(x0 + 0.045, y0 + 0.045, x1 - 0.045, y1 - 0.045, z - 1, z + 1, "empty")
     n.box(x0 + 0.045, y0 + 0.045, x1 - 0.045, y1 - 0.045, z - 2, z, "dark")
-
 
 def spanner(n, x, y0, y1, z, mat="steel"):
     """Lying fore and aft: a ring at one end, a jaw at the other."""
@@ -32,7 +26,6 @@ def spanner(n, x, y0, y1, z, mat="steel"):
     for sx in (-1, 1):
         n.box(x + sx * 0.05 - 0.02, y0, x + sx * 0.05 + 0.02, y0 + 0.11, z, z + 2, mat)
     n.box(x - 0.06, y0 + 0.08, x + 0.06, y0 + 0.12, z, z + 2, mat)
-
 
 def tray(n, pal, x0, y0, x1, y1, z):
     """The tools for all this, each in its clip in a tray let into the bank."""
@@ -49,7 +42,6 @@ def tray(n, pal, x0, y0, x1, y1, z):
         x, k = x + 0.16, k + 1
     y = (y0 + y1) / 2
     n.box(x0 + 0.05, y - 0.02, x1 - 0.05, y + 0.02, z, z + 3, pal["trim2"])
-
 
 def winch(n, pal, x, y, r, wide, line="fabric_oat", line2="fabric_oat2"):
     """A drum of line lying across the ship: `wide` tiles between its cheeks."""
