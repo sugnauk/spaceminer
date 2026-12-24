@@ -118,16 +118,6 @@ def nozzle(m, x0, y, z, r, length):
     m.bell(x0, y, z, r, length, shell=BELLY, lip="steel2", band=CU, glow=GLOW, rim="th_petal")
 
 
-def ribs(m, x0, x1, y0, y1):
-    """What the wing is made of inside, seen only where it is cut open ahead
-    of the cockpit as you walk aboard: painted frames."""
-    g = m.g != 0
-    core = g & np.roll(g, 3, 2) & np.roll(g, -3, 2) & np.roll(g, 2, 0) & np.roll(g, -2, 0) & np.roll(g, 2, 1) & np.roll(g, -2, 1)
-    q = core & (m.X > x0) & (m.X < x1) & (m.AY > y0) & (m.AY < y1)
-    m.fill(q, "th_deep")
-    m.fill(q & (np.mod(m.AY, 4.4) < 0.9), LIGHT)
-
-
 def lamps(m, body, zl, x0, x1, step=11.0, on=2.4):
     """Small lights along the flank."""
     m.paint(body & (np.abs(m.Z - zl) < 0.5) & (m.X > x0) & (m.X < x1) & (np.mod(m.X, step) < on), "th_bloom", only=(*GREEN, BELLY, BELLY2))
@@ -197,7 +187,6 @@ def samara():
           (24, 11.0, 1.6, 8.8, 17.4), (36, 7.0, 3.2, 8.4, 13.6), (41.5, 2.4, 6, 8.2, 10.2)]
     body, zm = husk(m, st, top=2.2, bot=2.2)
     visor(m, body, zm, 17, 2.2, 5.6)
-    ribs(m, 22, 30, 7, 18)
     # two copper lines down her back
     m.paint(body & (np.abs(m.AY - (3.2 + 0.0022 * (m.X + 4) ** 2)) < 0.45) & (m.X > -36) & (m.X < 14) & (m.Z > zm + 4), CU, only=GREEN)
     nozzle(m, -51, 0, 9.4, 5.4, 8)

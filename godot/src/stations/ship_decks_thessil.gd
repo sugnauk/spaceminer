@@ -12,25 +12,26 @@ const LEAF := Color(0.72, 1.0, 0.62)
 const BERTHS := {"vx_sk_samara_nest": Vector2(0.5, 1.0), "vx_sk_arbour_pod": Vector2(0.5, 1.0)}
 
 const PLANS := {
+	# (the living room draws in at the back, where the crescent does)
 	# a seed with room for one: a nest to sleep in and seedlings for company
 	"samara": {
 		"size": [7, 13], "own": true,
-		"rooms": [["nose", 2, 2], ["bridge", 3, 0], ["hab", 5, 0], ["cargo", 3, 1]],
+		"rooms": [["nose", 2, 2], ["bridge", 3, 0], ["hab", 3, 0], ["hab", 2, 1], ["cargo", 3, 1]],
 		"doors": {5: 3, 10: 3}, "parts": [],
 		"fit": [
-			["bench", 1.5, 5.4], ["fridge", 4.6, 5.4], ["med_station", 5.5, 5.4],
-			["bunk", 0.62, 7.85, "nest"],
+			["bench", 1.95, 5.4], ["fridge", 4.6, 5.4], ["med_station", 5.5, 5.4],
+			["bunk", 0.62, 6.9, "nest"],
 			["wall", 2.0, 10.4], ["stand", 4.5, 10.45], ["locker", 5.5, 10.4]],
 		"set": [
 			["study", 0.98, 2.5, [0.05, 2.0, 1.95, 2.9]],
 			["sill", 6.55, 3.75, [6.12, 2.7, 7.0, 4.75]],
-			["couch", 5.75, 7.6, [4.7, 6.75, 6.8, 7.65], [5.35, 7.65, 6.15, 8.25]],
+			["couch", 5.75, 7.2, [4.7, 6.35, 6.8, 7.25], [5.35, 7.25, 6.15, 7.85]],
 			["basket", 2.3, 11.55]],
 		"bays": [[1, 12, 1, 1], [5, 12, 1, 1]],
 		"spots": [],
 		"lights": [
 			[3.5, 3.2, 2.4, LAMP, 0.7], [1.0, 3.3, 2.0, LAMP, 0.9], [6.3, 3.7, 2.2, GROW, 0.95],
-			[1.5, 6.1, 1.9, WARM, 0.9], [0.7, 7.2, 1.9, BLOOM, 1.0], [5.7, 8.1, 2.3, WARM, 0.9], [3.5, 8.8, 1.9, LAMP, 0.6],
+			[1.9, 6.1, 1.9, WARM, 0.9], [0.7, 6.4, 1.9, BLOOM, 1.0], [5.7, 7.6, 2.3, WARM, 0.9], [3.5, 8.8, 1.9, LAMP, 0.6],
 			[2.0, 11.2, 1.8, WARM, 0.8], [5.0, 11.4, 1.9, LAMP, 0.8], [3.5, 12.3, 1.7, BLOOM, 0.5]],
 	},
 	# a garden with a kitchen at one end and a workshop for leaves at the other

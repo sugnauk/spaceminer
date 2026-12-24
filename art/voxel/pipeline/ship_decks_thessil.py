@@ -132,13 +132,13 @@ def samara_deck():
         d.put(br & d.ring(3.5, 1.7, r, r + 0.05), "th_copper")
     hab = d.area(0, 5, 7, 10)
     leaf_inlay(d, hab, 3.5, 9.75, 3.5, 5.25, 0.86)
-    q = ((d.X - 1.15) / 0.72) ** 2 + ((d.Y - 8.1) / 1.45) ** 2 + 0.13 * np.sin(d.X * 9 + d.Y * 6) < 1
+    q = ((d.X - 1.15) / 0.72) ** 2 + ((d.Y - 7.1) / 1.4) ** 2 + 0.13 * np.sin(d.X * 9 + d.Y * 6) < 1
     moss(d, hab & q & (d.X < 1.75), 3)
-    for x, y in ((5.7, 8.05),):
+    for x, y in ((5.7, 7.35),):
         for r0, r1, c in ((0, 1.12, "th_deep2"), (0.98, 1.03, "th_lime2"), (1.12, 1.18, "th_copper")):
             d.put(hab & d.ring(x, y, r0, r1), c)
     for x0, x1 in ((0, 0.12), (6.88, 7)):
-        d.put(d.area(x0, 5, x1, 10), "th_copper2", 1)
+        d.put(d.area(x0, 5, x1, 8), "th_copper2", 1)
     ho = d.area(1, 10, 6, 13)
     boards(d, ho, 9, "x")
     d.put(ho & (np.abs(np.abs(d.X - 3.5) - 1.32) < 0.05), "th_copper", 1)
@@ -149,7 +149,7 @@ def samara_deck():
         u, v = (d.X - x) * c + (d.Y - y) * s, (d.Y - y) * c - (d.X - x) * s
         d.put(ho & ((u / 0.2) ** 2 + (v / 0.07) ** 2 < 1), "th_oat", 1)
         d.put(ho & (np.hypot(u + 0.17, v) < 0.06), "th_terra2", 1)
-    d.outline([(0, 2, 2), (10, 13, 1)])
+    d.outline([(0, 2, 2), (8, 13, 1)])
     d.wear(al & (d.h == 0) & ~q, "th_bark", 12, 3, 0.3)
     return d
 
