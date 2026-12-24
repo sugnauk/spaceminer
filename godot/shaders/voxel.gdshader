@@ -878,6 +878,10 @@ void fragment() {
 			float near_k = 1.0 + 0.3 * clamp(hw / 48.0, 0.0, 1.0);
 			col += albedo * texture(lightmap, luv).rgb * lightmap_k * up * near_k;
 		}
+		// under many lamps a pale floor levels off instead of going white: its
+		// seams, its colour and the light's own colour stay
+		float hot = max(col.r, max(col.g, col.b));
+		if (hot > 0.68) col *= (0.68 + 0.32 * (1.0 - exp(-(hot - 0.68) / 0.42))) / hot;
 	}
 
 	float holo = 1.0;                           // a limb of energy is a hologram: how solid it is here

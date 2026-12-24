@@ -16,6 +16,7 @@ extends Control
 
 const Decor := preload("res://src/stations/decor.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const Air := preload("res://src/art/air.gd")
 
 var room                         # hangar.gd
 var g
@@ -247,6 +248,7 @@ func click():
 				_tick()
 		else:
 			if d.place(k, space(), a.x, a.y, rot, ok_tile) >= 0:
+				Air.pulse(room, tile_fn().call(hover.x + 0.5, hover.y + 0.5), Color(1.0, 0.82, 0.55), 80.0)     # the room notices
 				if d.owned(k) <= 0:
 					sel_key = ""
 				_changed()

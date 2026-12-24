@@ -45,6 +45,8 @@ var front_y := INF
 var front_end := INF
 var front_lift := 0.0       # the lift of its energy draws (flames), which can't carry their own
 const LIFT_MAX := 512.0      # shaders/voxel.gdshader: the most lift a front_y layer can tell it
+var life = null            # models that light or stir the air round them (art/room_life.gd): name -> row
+var seen: Array = []       # and those of them drawn this frame, for art/air.gd: [name, pos, lift]
 var mirrored: Callable     # given each frame's sorted draws, for the water to mirror (art/liquid.gd)
 
 ## Engine states for ship models, carried in the draw tint (see engines()).
@@ -194,6 +196,8 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 			return
 	if rise.is_valid():
 		lift += rise.call(pos)
+	if life != null and life.has(name):
+		seen.append([name, pos, lift])
 	scale *= float(s.get("fine", 1.0))
 	lift += float(s.get("base", 0)) * VOXEL * scale      # cropped model: its lowest slice is this high (heads.py)
 	var atlas: bool = s.get("volume_atlas", false)
@@ -594,6 +598,7 @@ class Baked extends Node2D:
 		if tune.is_valid():
 			tune.call(vox.material)
 		vp.size = Vector2i(ceili(rect.size.x * px.x), ceili(rect.size.y * px.y))
+		px = Vector2(vp.size) / rect.size      # to the last pixel: a part-filled column shows as a dark seam between rooms
 		holder.scale = px
 		holder.position = -rect.position * px
 		vox.view_tan = view_tan
@@ -602,7 +607,8 @@ class Baked extends Node2D:
 		queue_redraw()
 
 	func _draw():
-		draw_texture_rect(vp.get_texture(), rect, false)
+		# half a pixel wide of its place, so two pictures side by side leave no gap
+		draw_texture_rect(vp.get_texture(), rect.grow_individual(0.0, 0.0, 0.6 / maxf(baked_scale.x, 0.1), 0.6 / maxf(baked_scale.y, 0.1)), false)
 
 	static func calm_floor(m: ShaderMaterial):
 		m.set_shader_parameter("flush_edges", true)
