@@ -65,6 +65,8 @@ WINGS = {
     "strix": wing(33, (-58, 20), sweep=0.2),
     "nocturne": wing(45, (-40, 30), sweep=0.25),
     "cormorant": wing(44, (-110, 0), droop=0.95),
+    # ---- the Thessil
+    "samara": wing(46, (-70, 40)),
 }
 # wings that turn already: how far more they go when parked
 STOW = {"petrel": (0.72, [-60, 60]), "broadsword": (0.42, [-45, 5])}     # how much further back than on boost, where along the hull they are
@@ -123,19 +125,22 @@ def cut(key, w):
                 hi[a] += 1
                 if hi[a] > g.shape[a]:
                     lo[a], hi[a] = lo[a] - 1, hi[a] - 1
+        if full.book:                          # an empty edge: the first pixel says whose colours it has
+            lo, hi = [lo[0] - 1, lo[1] - 1, lo[2]], [hi[0] + 1, hi[1] + 1, hi[2]]
+            assert min(lo) >= 0 and all(hi[a] <= g.shape[a] for a in (0, 1)), (key, "no room round the wing")
         box = np.where(m, g, 0)[lo[0]:hi[0], lo[1]:hi[1], lo[2]:hi[2]]
         edge = int(round(ny / 2 + s * y / f))
         plate(box, s, edge - lo[1])
         g[m] = 0
         plate(g, -s, edge)
         name = "vx_wk_%s_fold_%s" % (key, tag)
-        P.save(box, name, {"voxel": P.PX, "pad": 0, "volume_atlas": True, "anchors": {}, "parts": {}, "fine": f / P.PX})
+        P.save(box, name, {"voxel": P.PX, "pad": 0, "volume_atlas": True, "anchors": {}, "parts": {}, "fine": f / P.PX}, full.book)
         at = [round(front - 1.5, 2), round(s * y, 2), round(high - 1.0, 2)]
         mid = [((lo[0] + hi[0]) / 2 - nx / 2) * f, ((lo[1] + hi[1]) / 2 - ny / 2) * f]
         out.append(dict(model=name, move="wing", drive=["fold", "boost"], s=s, at=at, name="fold_" + tag,
                         pivot=[round(at[0] - mid[0], 3), round(at[1] - mid[1], 3), round(at[2] - lo[2] * f, 3)],
                         hold=[w["cut"]["x"][0], w["cut"]["x"][1], y], **{"from": lo}, **{k: v for k, v in w["how"].items() if v}))
-    P.save(g, hull + "_bare", dict({k: v for k, v in man.items() if k not in ("works", "bare", "baked")}, pad=0))
+    P.save(g, hull + "_bare", dict({k: v for k, v in man.items() if k not in ("works", "bare", "baked")}, pad=0), full.book)
 
     def on(x, yy):
         c = w["cut"]["x"]

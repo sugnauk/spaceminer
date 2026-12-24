@@ -135,6 +135,8 @@ const GROWN := {
 	"tern": {"k": 1.1},
 	"drover": {"k": 1.05},
 	"mistral": {"k": 1.2},
+	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.64},
+	"arbour": {"k": 1.4, "aft": 6.2},
 	"merlin": {"k": 1.6, "aft": 0.75},
 	"goshawk": {"k": 1.31, "aft": 3.75},
 	"gyrfalcon": {"aft": 11.0},
@@ -150,7 +152,7 @@ const MAX_ROWS := 64
 ## A maker's word in content.json `brand` -> its kit.
 const MAKERS := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
 	"tidewright": "tid", "halcyon": "hal", "security": "hlx", "unregistered": "opt",
-	"rust": "opt", "vharr": "umb", "concord": "hlx"}   # faction ships: the kit nearest their own look
+	"thessil": "ths", "rust": "opt", "vharr": "umb", "concord": "hlx"}   # faction ships: the kit nearest their own look
 ## Each maker's light: ceiling lamps [colour, strength], the strip under the
 ## wall lining [colour, strength].
 const LAMPS := {
@@ -162,6 +164,7 @@ const LAMPS := {
 	"umb": [Color(1.0, 0.78, 0.6), 0.75, Color(0.62, 0.3, 1.0), 0.5],
 	"tid": [Color(1.0, 0.76, 0.48), 0.92, Color(1.0, 0.62, 0.32), 0.34],
 	"hal": [Color(1.0, 0.78, 0.52), 0.92, Color(1.0, 0.74, 0.36), 0.42],
+	"ths": [Color(1.0, 0.82, 0.6), 0.85, Color(1.0, 0.5, 0.7), 0.4],
 }
 
 var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)

@@ -33,12 +33,13 @@ MAKERS = {
     "Tidewright": (("teal", "teal2", "atlas_green2", "ivory", "ivory2"), ("copper", "ochre", "ochre2")),
     "Halcyon": (("red", "red2", "war_red", "war_red2", "red_dark", "ivory", "ivory2"), ("brass", "gold", "gold2")),
     "System Security": (("helix_white", "helix_white2"), ("blue", "corv_navy", "corv_navy2")),
+    "Thessil": (("th_deep2", "th_dark", "th_dark2"), ("th_copper", "th_copper2")),
     "Unregistered": (("war_gun", "war_gun2", "gunmetal", "gunmetal2"), ("war_red", "ivory", "helix_white2")),
 }
 # old dirt, with some of the paint showing through it: how much
 WORN = {"heat_gold": 0.55, "grime": 0.3}
 SAFETY = ("orange", "orange2")           # every hull's safety paint: always trim
-COLOUR = {n: np.array(V.hex_rgb(c)) / 255.0 for n, c, *_r in V.MATERIALS}
+COLOUR = {n: np.array(V.hex_rgb(c)) / 255.0 for n, c, *_r in V.MATERIALS + V.BOOKS["thessil"]}
 
 
 def lum(name):

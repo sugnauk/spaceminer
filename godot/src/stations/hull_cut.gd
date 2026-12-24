@@ -172,9 +172,10 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 				var c0 := int(ship.rows[r1][0])
 				holes.append(texels(Rect2(ship.tile(c0, r1), Vector2(int(ship.rows[r1][1]) + 1 - c0, r - r1) * ship.T).grow(u * float(wall_w)), s, u))
 				r1 = r
-		# what is left of the tail is cut down to the wall's height
+		# what is left of the tail is cut down to the wall's height, but for
+		# engines further out than any room: they stand over nothing
 		stern_x = holes[-1].x + float(wall_w)
-		holes.append(Vector4(0.0, 0.0, stern_x, float(s.h)))
+		holes.append(Vector4(0.0, hole.y, stern_x, hole.w))
 		layer.material.set_shader_parameter("stern_x", stern_x)
 		door.x = 0.0                    # the way out runs through the tail
 		if ship.drawn.get("bow", false):

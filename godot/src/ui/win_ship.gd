@@ -130,7 +130,7 @@ func hull_stats(i: int) -> Dictionary:
 
 const BRANDS := ["Optimus Heavy Industries", "WarTech Arms", "Helix Dynamics", "Atlas Haulage", "Corvane Systems", "Umbra Works", "Tidewright Yards", "Halcyon Coachworks"]
 ## Whose hulls no yard sells (careers/laurels.gd hands them out).
-const EARNED_BRANDS := ["System Security", "Unregistered"]
+const EARNED_BRANDS := ["System Security", "Unregistered", "The Thessil"]
 const CLASSES := ["S", "M", "L", "XL", "X"]
 const CLASS_NAMES := {"S": "SMALL", "M": "MEDIUM", "L": "LARGE", "XL": "EXTRA LARGE", "X": "CAPITAL"}
 var yard_group := "class"      # "class" or "brand"
