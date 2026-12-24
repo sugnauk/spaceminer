@@ -66,7 +66,7 @@ const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const BaseLook := preload("res://src/stations/base_look.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
-const ChessTable := preload("res://src/stations/chess_table.gd")
+const CardTable := preload("res://src/stations/card_table.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
@@ -583,8 +583,8 @@ func dress(r: Dictionary):
 		var x := float(q[1])
 		var p := at(r, x if x >= 0.0 else float((r.rect as Rect2i).size.x) + x, float(q[2]))
 		add_piece(str(q[0]), p, int(r.slot))
-		if str(q[0]) == ChessTable.TABLE:
-			add_station(ChessTable.KEY, p + Vector2(0, 1.1 * T), r, ChessTable.PROMPT)
+		if str(q[0]) == CardTable.TABLE:
+			add_station(CardTable.KEY, p + Vector2(0, 1.1 * T), r, CardTable.PROMPT)
 
 func add_station(kind: String, p: Vector2, r: Dictionary, label: String, i := 0):
 	stations.append({"kind": kind, "p": p, "room": int(r.get("id", -1)), "label": label, "i": i})
@@ -602,7 +602,7 @@ func station_label(s: Dictionary) -> String:
 	if str(s.get("what", "")) == "galley":
 		return "Galley: cook a meal"
 	return str({"seat": "Take the pilot seat", "bench": "Crafting bench", "cargo": "Cargo hold and crates", "storage": "Ship storage",
-		"bunk": "Rest in the bunk", "chess": ChessTable.PROMPT, "med_bed": "Med bay: heal up"}.get(str(s.kind), ""))
+		"bunk": "Rest in the bunk", "cards": CardTable.PROMPT, "med_bed": "Med bay: heal up"}.get(str(s.kind), ""))
 
 func build():
 	if g.get("loadout") != null:
@@ -1310,8 +1310,8 @@ func build_common(r: Dictionary):
 	add_piece("vx_bh_drinks", at(r, 16.0, 0.6), rs)
 	add_prop("vx_at_art", at(r, 18.0, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
 	add_prop("vx_at_rug", at(r, 17.4, 6.1), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 17.4, 6.1).y)
-	add_piece(ChessTable.TABLE, at(r, 17.4, 6.0), rs)
-	add_station(ChessTable.KEY, at(r, 17.4, 7.1), r, ChessTable.PROMPT)
+	add_piece(CardTable.TABLE, at(r, 17.4, 6.0), rs)
+	add_station(CardTable.KEY, at(r, 17.4, 7.1), r, CardTable.PROMPT)
 	cosy.append([at(r, 17.4, 4.6), T * 2.2, InteriorLight.WARM, 0.7])
 	dress(r)
 
@@ -1797,7 +1797,7 @@ func update_near():
 			return
 	near = reach.nearest(player.p, float(player.face))
 	if near == null:
-		near = g.chess.near(decor_ui, player.p)
+		near = g.durak.near(decor_ui, player.p)
 	if mates != null and not bool(player.get("moving", false)):      # somebody closer than the thing beside them
 		var m = mates.near(player.p)
 		if m != null and (near == null or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
@@ -1935,8 +1935,8 @@ func interact():
 			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
 		"tank":
 			open_modal(FishTank.TankPanel.new(g, self))
-		"chess":
-			open_modal(ChessTable.Board.new(g, self))
+		"cards":
+			open_modal(CardTable.Board.new(g, self))
 		"range":
 			open_modal(Panels.RangeDesk.new(g, self))
 		"ore":
@@ -1958,8 +1958,8 @@ func interact_ship(s: Dictionary):
 			g.notify(g.controls.fill("At the helm: hold {launch} to launch, {interact} to get up"), Color("#7fd3ff"))
 		"bench":
 			open_modal(CraftWin.Bench.new(g, self, "ship"))
-		"chess":
-			open_modal(ChessTable.Board.new(g, self))
+		"cards":
+			open_modal(CardTable.Board.new(g, self))
 		"cargo":
 			open_inventory("hold")
 		"gun_bay":

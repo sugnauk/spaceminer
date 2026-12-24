@@ -1,14 +1,14 @@
 extends RefCounted
 ## Field engineering puzzles: every Beam Relay chamber is solvable by its
 ## stored solution in exactly par moves, starts with its doors shut, and a
-## contract builds a playable site. Space chess: the rules by the known counts of
-## positions, the computer, the tables and the board. Run with tools/test.sh puzzles.
+## contract builds a playable site. Durak: the rules, a computer that
+## doesn't peek, the tables and the game on the screen. Run with tools/test.sh puzzles.
 
 const Beam := preload("res://src/puzzles/beam.gd")
 const Chambers := preload("res://src/puzzles/beam_chambers.gd")
 const SiteBeam := preload("res://src/stations/site_beam.gd")
-const Chess := preload("res://src/puzzles/chess.gd")
-const ChessTable := preload("res://src/stations/chess_table.gd")
+const Durak := preload("res://src/puzzles/durak.gd")
+const CardTable := preload("res://src/stations/card_table.gd")
 
 var t
 var g
@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_beam_rules, test_beam_colours, test_beam_chambers, test_beam_contract, test_chess_rules, test_chess_computer, test_chess_tables, test_chess_board]
+	return [test_beam_rules, test_beam_colours, test_beam_chambers, test_beam_contract, test_durak_rules, test_durak_computer, test_durak_tables, test_durak_screen]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -102,117 +102,134 @@ func test_beam_contract():
 	var legal: Array = g.ground.offers("legal")
 	ok(legal.size() >= 3, "the board still shows its three contracts")
 
-# ------------------------------------------------------------- space chess
+# ------------------------------------------------------------------- durak
 
-## Every line of play this many half moves deep, counted.
-func lines(c, deep: int) -> int:
-	if deep == 0:
-		return 1
-	var n := 0
-	for m in c.moves():
-		if c._do(m):
-			n += lines(c, deep - 1)
-		c._undo()
-	return n
+const SUNS := 0
+const MOONS := 9
+const COMETS := 27
 
-## The rules against the counts every chess program is checked by (perft).
-func test_chess_rules():
-	var c = Chess.new()
-	for q in [["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 3, 8902], ["r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1", 2, 2039],
-			["8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1", 3, 2812], ["r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1", 2, 264],
-			["rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8", 2, 1486]]:
-		c.set_up(q[0])
-		var was: Array = [c.score, c.heavy, c._sign()]
-		var n := lines(c, q[1])
-		ok(n == q[2] and was == [c.score, c.heavy, c._sign()], "%d half moves on there are %d positions (%d), and taking back restores all" % [q[1], q[2], n])
-	c.reset()
-	for nm in ["f2f3", "e7e5", "g2g4", "d8h4"]:
-		ok(c.over() == "" and c.play(say(c, nm)), nm)
-	ok(c.over() == "mate" and c.turn == 1, "the shortest mate there is")
-	ok(not c.play(say(c, "a2a3")), "and nothing after it")
-	c.set_up("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1")
-	ok(c.over() == "stalemate", "no move and no check is a draw")
-	c.set_up("7k/8/6K1/8/8/8/8/6N1 w - - 0 1")
-	ok(c.over() == "bare", "a lone knight can't mate")
-	c.set_up("7k/8/6K1/8/8/8/8/6R1 w - - 100 90")
-	ok(c.over() == "fifty", "fifty quiet moves are a draw")
-	c.reset()
-	for i in range(2):
-		for nm in ["g1f3", "g8f6", "f3g1", "f6g8"]:
-			c.play(say(c, nm))
-	ok(c.over() == "three", "the same position a third time is a draw")
+## A game as you want it: your hand, the computer's, the pack (its first card
+## is the trump) and who attacks. The rest has been thrown away.
+static func dealt(d, mine: Array, its: Array, pack: Array, trump: int, attacker := 0):
+	d.deal()
+	d.hands = [mine.duplicate(), its.duplicate()]
+	d.shown = [[], []]
+	d.deck = pack.duplicate()
+	d.gone = range(36).filter(func(c): return not (mine + its + pack).has(c))
+	d.trump = trump
+	d.attacker = attacker
 
-static func say(c, nm: String) -> int:
-	for m in c.legal():
-		if Chess.move_name(m) == nm:
-			return m
-	return 0
+func test_durak_rules():
+	var d = Durak.new()
+	d.rng.seed = 5
+	d.deal()
+	ok(d.hands[0].size() == 6 and d.hands[1].size() == 6 and d.deck.size() == 24 and d.trump == Durak.suit(d.deck[0]), "six cards each, and the bottom one names the trumps")
+	ok(d.beats(SUNS + 3, SUNS + 2) and not d.beats(SUNS + 1, SUNS + 2), "a higher card of the suit beats")
+	d.trump = 1
+	ok(d.beats(MOONS, SUNS + 8) and not d.beats(COMETS + 8, SUNS), "any trump beats the other suits, and nothing else does")
+	# attack a six, beaten by a seven; a six or a seven may follow
+	var pack := [MOONS + 5, 18, 19, 20, 21, 22, 23, 24]
+	dealt(d, [SUNS, COMETS, COMETS + 1, SUNS + 8], [SUNS + 1, COMETS + 2, COMETS + 3, MOONS + 1], pack, 1)
+	ok(d.play(SUNS) and d.turn() == 1 and d.moves() == [SUNS + 1, MOONS + 1, Durak.PASS], "it may beat the six with its suit, a trump, or take it")
+	ok(d.play(SUNS + 1) and d.moves() == [COMETS, COMETS + 1, Durak.PASS], "you may go on with the ranks on the table")
+	ok(not d.play(SUNS + 8), "and with nothing else")
+	d.play(Durak.PASS)
+	ok(d.last == "beaten" and d.attacker == 1 and d.gone.has(SUNS) and d.hands[0].size() == 6 and d.hands[1].size() == 6, "beaten cards go, hands fill up, and the other attacks")
+	# taking them
+	dealt(d, [SUNS, COMETS, SUNS + 8], [SUNS + 1, COMETS + 2, COMETS + 3], pack, 1)
+	d.play(SUNS)
+	d.play(Durak.PASS)
+	ok(d.taking and d.turn() == 0 and d.moves() == [COMETS, Durak.PASS], "who takes may be thrown more of the same rank")
+	d.play(COMETS)
+	d.play(Durak.PASS)
+	ok(d.last == "taken" and d.attacker == 0 and d.hands[1].has(SUNS) and d.hands[1].has(COMETS) and d.shown[1].size() == 2, "it takes the lot, and you attack again")
+	# the end
+	dealt(d, [SUNS + 8], [SUNS, COMETS], [], 1)
+	d.play(SUNS + 8)
+	d.play(Durak.PASS)
+	ok(d.result == 0 and d.moves().is_empty(), "out of cards with the pack gone: you win")
+	dealt(d, [SUNS], [SUNS + 1], [], 1)
+	d.play(SUNS)
+	d.play(SUNS + 1)
+	ok(d.result == 2, "both out at once is a draw")
 
-func test_chess_computer():
-	var c = Chess.new()
-	c.rng.seed = 3
-	for lv in Chess.LEVELS:
-		c.set_up("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1")
-		c.think(lv)
-		while not c.step(20000):
-			pass
-		ok(Chess.move_name(c.best) == "d1d8", "%s sees a mate in one" % lv)
-	c.set_up("4k3/8/2p5/3p4/8/8/3Q4/4K3 w - - 0 1")
-	c.think("normal")
-	while not c.step(20000):
-		pass
-	ok(Chess.move_name(c.best) != "d2d5", "normal leaves a guarded pawn alone")
-	# a slice is short, and giving up leaves the board as it was
-	c.reset()
-	c.play(say(c, "e2e4"))
-	var was: String = c._sign()
-	c.think("hard")
-	for i in range(5):
-		c.step(2000)
-	ok(c.busy and c.nodes > 0, "a deep search goes on over many frames")
-	c.stop()
-	ok(not c.busy and c._sign() == was and c.score == c.score and c.legal().size() == 20, "stopping it puts the board back")
-	# a game against itself runs by the rules
-	c.reset()
+func test_durak_computer():
+	var d = Durak.new()
+	d.rng.seed = 9
 	var bad := 0
-	while c.over() == "" and c.played.size() < 24:
-		c.think("easy")
-		while not c.step(20000):
-			pass
-		if not c.play(c.best):
-			bad += 1
-			break
-	ok(bad == 0 and c.played.size() > 8, "the computer only makes moves that are allowed")
+	var torn := 0
+	var ended := 0
+	for i in range(30):
+		d.deal()
+		for n in range(400):
+			if d.result != Durak.PASS:
+				ended += 1
+				break
+			d.think("easy" if d.turn() == 0 else "normal")
+			if not d.play(d.best):
+				bad += 1
+				break
+			var e = Durak.new()
+			if not e.unpack(JSON.parse_string(JSON.stringify(d.pack()))) or e.pack() != d.pack():
+				torn += 1
+	ok(bad == 0 and ended == 30, "thirty games come to an end by the rules")
+	ok(torn == 0, "a save holds every one of their positions")
+	var s: Dictionary = d.pack()
+	s.gone = [3, 3]
+	ok(not Durak.new().unpack(s), "and a save with a card missing is refused")
+	# it knows what it saw and no more
+	var pack := [MOONS + 5, 18, 19, 20, 21, 22, 23, 24]
+	dealt(d, [SUNS, SUNS + 4, COMETS + 8, MOONS + 8], [SUNS + 1, COMETS + 2, COMETS + 3], pack, 1, 1)
+	d.shown[0] = [SUNS]
+	var held := {}
+	for i in range(60):
+		var o = d._deal_for(1)
+		ok(o.hands[1] == d.hands[1] and o.hands[0].size() == 4 and o.hands[0].has(SUNS) and o.deck[0] == pack[0], "it deals itself in as it is") if i == 0 else null
+		for c in o.hands[0]:
+			held[c] = true
+	ok(held.size() > 8, "the cards it has not seen could be anywhere, for all it knows")
+	# many short slices, and it can be stopped
+	d.think("hard")
+	d.step(2000)
+	ok(d.busy and d.deals > 0, "the hard one thinks on over many frames")
+	var was: Dictionary = d.pack()
+	d.step(2000)
+	d.stop()
+	ok(not d.busy and d.pack() == was, "without touching the cards")
 
-func test_chess_tables():
+func _asks(ship, p: Vector2) -> bool:
+	var n = ship.near(p, false)
+	return n != null and str(n.kind) == "cards" and not ship.blocked(Rect2(p - Vector2(5, 4), Vector2(10, 8)), p)
+
+func test_durak_tables():
 	var d = g.decor
 	d.st().placed = []
 	d.st().inv = {}
-	ok(d.keys_in("furniture").has(ChessTable.KEY), "the table is on sale with the furniture")
+	ok(d.keys_in("furniture").has(CardTable.KEY), "the table is on sale with the furniture")
 	var wi: int = g.base.base_wi()
 	g.travel(wi)
 	g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
 	var node = g.exchange.node
-	ok(node.stations.any(func(s): return str(s.kind) == "chess"), "the common room's game table can be played at")
+	ok(node.stations.any(func(s): return str(s.kind) == "cards"), "the common room's game table can be played at")
 	var r: Dictionary = node.first_room("quarters")
 	var ui = node.decor_ui
-	d.grant(ChessTable.KEY)
+	d.grant(CardTable.KEY)
 	ui.hroom = int(r.id)
 	var id := -1
 	for y in range(r.rect.size.y):
 		for x in range(r.rect.size.x):
 			if id < 0:
-				id = d.place(ChessTable.KEY, ui.space(), x, y, 0, ui.ok_tile)
+				id = d.place(CardTable.KEY, ui.space(), x, y, 0, ui.ok_tile)
 	ok(id >= 0, "it goes in a room of your base")
 	var e: Dictionary = d.entry(id)
-	var box: Rect2 = ChessTable.Decor.solid(e, ui.tiles_of(e))
+	var box: Rect2 = CardTable.Decor.solid(e, ui.tiles_of(e))
 	var by := box.get_center() + Vector2(0, box.size.y * 0.5 + 8.0)
-	var n = g.chess.near(ui, by)
-	ok(n != null and str(n.kind) == "chess", "beside it you are asked to play")
-	ok(g.chess.near(ui, by + Vector2(0, 90)) == null, "further off you are not")
+	var n = g.durak.near(ui, by)
+	ok(n != null and str(n.kind) == "cards", "beside it you are asked to play")
+	ok(g.durak.near(ui, by + Vector2(0, 90)) == null, "further off you are not")
 	node.near = n
 	node.interact()
-	ok(node.modal is ChessTable.Board, "using it opens the board")
+	ok(node.modal is CardTable.Board, "using it deals you in")
 	node.modal.close()
 	ok(node.modal == null, "and you can get up again")
 	d.st().placed = []
@@ -224,7 +241,7 @@ func test_chess_tables():
 	g.exchange._swap(g.exchange.HANGAR, {"wi": 0, "bay": 0, "label": "TEST", "sub": ""})
 	node = g.exchange.node
 	ui = node.decor_ui
-	var piece: String = ChessTable.PIECES[1]
+	var piece: String = CardTable.PIECES[1]
 	d.grant(piece)
 	ui.sel_key = piece
 	id = -1
@@ -236,62 +253,75 @@ func test_chess_tables():
 	ui.sel_key = ""
 	ok(id >= 0, "the small table fits aboard a Skiff")
 	node.player.seated = false
-	node.near = g.chess.near(ui, ChessTable.Decor.solid(d.entry(id), ui.tiles_of(d.entry(id))).get_center())
+	node.near = g.durak.near(ui, CardTable.Decor.solid(d.entry(id), ui.tiles_of(d.entry(id))).get_center())
 	node.interact()
-	ok(node.modal is ChessTable.Board, "and is played at there")
+	ok(node.modal is CardTable.Board, "and is played at there")
 	node.modal.close()
 	d.st().placed = []
 	d.st().inv = {}
-	# the boards some ships carry
+	# the tables some ships carry
 	var Decks = load("res://src/stations/ship_decks.gd")
-	for k in ChessTable.ABOARD:
-		ok((Decks.all()[k].set as Array).any(func(q): return str(q[0]) == ChessTable.ABOARD[k]), "the %s has its board" % k)
+	for k in CardTable.ABOARD:
+		ok((Decks.all()[k].set as Array).any(func(q): return str(q[0]) == CardTable.ABOARD[k]), "the %s has its table" % k)
+		for i in range(g.db.data.HULLS.size()):
+			if str(g.db.hull(i).key) == k:
+				g.S.hull_id = i
+		g.exchange._swap(g.exchange.HANGAR, {"wi": 0, "bay": 0, "label": "TEST", "sub": ""})
+		var spot: Vector2 = g.exchange.node.ship.boards[0]
+		ok(range(24).any(func(i): return _asks(g.exchange.node.ship, spot + Vector2.from_angle(i * TAU / 24.0) * 32.0)), "and you can walk up to it and play")
 
-func test_chess_board():
-	g.S.chess = g.chess.store_default()
-	var b = ChessTable.Board.new(g, null)
+func test_durak_screen():
+	g.S.durak = g.durak.store_default()
+	var b = CardTable.Board.new(g, null)
 	g.add_child(b)
-	ok(b.setting, "a new table asks how you want to play")
+	ok(b.setting, "a new table asks how hard the computer should play")
 	b.level = "easy"
 	b.start()
-	b.tap(Chess.square("e2"))
-	ok(b.pick == Chess.square("e2"), "a tap picks up your man")
-	b.tap(Chess.square("e4"))
-	ok(b.c.played.size() == 1 and b.c.turn == -1, "and the next sends it off")
-	for i in range(400):
+	var pack := [MOONS + 5, 18, 19, 20, 21, 22, 23, 24]
+	dealt(b.d, [SUNS, COMETS, COMETS + 1, SUNS + 8], [SUNS + 1, COMETS + 2, COMETS + 3, MOONS + 1], pack, 1)
+	b.refresh()
+	ok(b.cards[SUNS].up and not b.cards[SUNS + 1].up and not b.cards[18].up and b.cards[pack[0]].up, "you see your cards and the trump, not the computer's")
+	ok(b.cards.all(func(k): return k.can == [SUNS, COMETS, COMETS + 1, SUNS + 8].has(k.c)), "and may play what you hold")
+	b.tap(SUNS + 1)
+	ok(b.d.table.is_empty(), "a card that isn't yours stays where it is")
+	b.tap(SUNS)
+	ok(b.d.table.size() == 1 and b.d.turn() == 1, "a tap plays one")
+	for i in range(200):
 		b._process(0.05)
-		if b.c.played.size() == 2:
+		if b.my_move():
 			break
-	ok(b.c.played.size() == 2 and b.my_move(), "the computer answers")
+	ok(b.my_move(), "the computer answers")
+	var was: Dictionary = b.d.pack()
 	b.close()
 	# it is still there at the next table, and in a save
-	g.S.chess = JSON.parse_string(JSON.stringify(g.S.chess))
-	var b2 = ChessTable.Board.new(g, null)
+	g.S.durak = JSON.parse_string(JSON.stringify(g.S.durak))
+	var b2 = CardTable.Board.new(g, null)
 	g.add_child(b2)
-	ok(not b2.setting and b2.c.played.size() == 2 and b2.level == "easy", "the game waits for you")
-	b2.take_back()
-	ok(b2.c.played.is_empty() and b2.my_move(), "take back undoes your move and the answer")
+	ok(not b2.setting and b2.d.pack() == was and b2.level == "easy", "the game waits for you")
+	b2.again()
+	b2.level = "hard"
+	b2.resume()
+	ok(b2.level == "easy" and b2.d.pack() == was, "and goes on if you think better of a new one")
 	b2.close()
 	# a win is counted once
-	g.S.chess = g.chess.store_default()
-	var b3 = ChessTable.Board.new(g, null)
+	g.S.durak = g.durak.store_default()
+	var b3 = CardTable.Board.new(g, null)
 	g.add_child(b3)
 	b3.start()
-	for nm in ["e2e4", "e7e5", "f1c4", "b8c6", "d1h5", "g8f6", "h5f7"]:
-		b3.go(say(b3.c, nm))
-	b3.refresh()
-	ok(b3.ended == "mate" and g.chess.tally("normal") == [1, 0, 0] and not bool(g.S.chess.on), "mate is a win, counted once")
+	dealt(b3.d, [SUNS + 8], [SUNS, COMETS], [], 1)
+	b3.tap(SUNS + 8)
+	for i in range(200):
+		b3._process(0.05)
+	ok(b3.d.result == 0 and g.durak.tally("normal") == [1, 0, 0] and not bool(g.S.durak.on), "a win is counted once")
 	b3.close()
-	# a pawn that gets across asks what it becomes
-	var b4 = ChessTable.Board.new(g, null)
+	# a crowded hand stays on the table, with room for what can be played
+	var b4 = CardTable.Board.new(g, null)
 	g.add_child(b4)
 	b4.start()
-	b4.c.set_up("8/P6k/8/8/8/8/8/K7 w - - 0 1")
+	var many: Array = range(0, 9) + range(18, 36)
+	dealt(b4.d, many, [MOONS, MOONS + 1], [], 1, 1)
+	b4.d.play(MOONS)
 	b4.refresh()
-	b4.tap(Chess.square("a7"))
-	b4.tap(Chess.square("a8"))
-	ok(b4.turning.size() == 4, "a pawn across the board may become any of four")
-	b4.go(b4.turning[0])
-	ok(b4.c.b[Chess.square("a8")] == Chess.QUEEN, "a queen, say")
+	ok(many.all(func(c): return b4.cards[c].to.x >= 0.0 and b4.cards[c].to.x + b4.cs.x <= b4.under.size.x), "twenty-seven cards fit in your hand")
 	b4.close()
-	g.S.chess = g.chess.store_default()
+	g.S.durak = g.durak.store_default()
