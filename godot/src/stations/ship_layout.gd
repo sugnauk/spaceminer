@@ -143,6 +143,8 @@ const GROWN := {
 	"buckler": {"k": 1.6, "aft": 1.0},
 	"mace": {"k": 1.3, "aft": 3.0},
 	"claymore": {"aft": 5.0},
+	"margrave": {"aft": 7.3},
+	"turbot": {"k": 1.4, "aft": 5.1},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.

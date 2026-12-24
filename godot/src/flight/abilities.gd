@@ -173,6 +173,8 @@ const HULL := {
 	"buckler": ["shield_ram", "shield_overcharge"],
 	"mace": ["shield_ram", "overdrive"],
 	"claymore": ["broadside", "lance_shot", "shield_overcharge"],
+	"margrave": ["siege_shot", "broadside", "hunter_drones"],
+	"turbot": ["overdrive", "vector_dash"],
 	"warhammer": ["plasma_torpedo", "mine_trail", "flak_screen"],
 	"bombard": ["swarm_rockets", "hunter_drones", "target_painter"],
 	"poleaxe": ["plasma_torpedo", "nova_burst", "overdrive"],
