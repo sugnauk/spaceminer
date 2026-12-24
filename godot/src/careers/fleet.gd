@@ -4,6 +4,7 @@ extends RefCounted
 ## objects are never stored in them, only ids, so saves cannot duplicate ore.
 
 var g
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
 var urt := {}   # uid -> runtime data {ore: chunk ref, th: thrust anim, door, flash}
 
 const BEHAVIORS := ["balanced", "nearest", "value", "largest", "smallest"]
@@ -232,6 +233,8 @@ func choose_rock(wi: int, u: Dictionary, near_pos: Vector2, whole := false) -> D
 		# vehicles work sectors no other faction holds (claims.gd)
 		if not g.claims.can_mine(wi, r.p):
 			continue
+		if Odd.kind(r) != "":
+			continue                  # yours to break: a drone would only spoil it
 		if near_pos.distance_to(r.p) > leash:
 			continue
 		checked += 1

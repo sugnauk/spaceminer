@@ -170,11 +170,17 @@ RECIPES = [potato, shard, blocky, cratered, slab, cleft, rubble, crystal_rock, m
 
 # ------------------------------------------------------------------ build
 
-def build(k):
+ORE = ("veins", "vein_normal", "crystals", "cleft_crystals", "pockets", "core", "geode", "inclusions", "metal")
+
+
+def build(k, bare=False):
+    """bare: the rock alone, with no ore in it (ice_rocks.py casts these in ice)."""
     seed = 7000 + 131 * k
     rng = np.random.default_rng(seed)
     P = K.coords()
     d, sp = RECIPES[k](P, rng, seed)
+    if bare:
+        sp = {q: v for q, v in sp.items() if q not in ORE}
     d = K.plates(d, P, rng, seed, n=sp.get("plates", 70), step=sp.get("plate_step", 0.7))
     d = d + 0.45 * fbm(P, 0.3, seed + 61, 2)
     solid = K.clean(d < 0)

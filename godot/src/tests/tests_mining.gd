@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_charge, test_clean_break, test_blowout, test_small_rocks, test_any_miner, test_clean_pay, test_rock_card]
+	return [test_charge, test_clean_break, test_blowout, test_small_rocks, test_any_miner, test_clean_pay, test_rock_card, test_odd_kinds, test_gas, test_storm, test_molten, test_finds, test_odd_jobs]
 
 func ok(cond: bool, msg: String):
 	t.ok(cond, "mining: " + msg)
@@ -29,6 +29,7 @@ func _rock(size: float, amount := 60, id := -1) -> Dictionary:
 		w.next_id = id
 	var r: Dictionary = g.rocks.add_rock(w, Vector2(4000, 900), size, int(g.db.planets[wi].resources[0]), -1, amount, wi, rng, false)
 	r.shape = 0
+	r.odd = ""
 	g.S.player = r.p + Vector2(size + 40.0, 0)
 	g.S.velocity = Vector2.ZERO
 	g.S.facing = PI
@@ -225,3 +226,124 @@ func test_clean_pay():
 		g.ship.tractor(DT)
 	ok(ind.clean_in(int(o.type)) > 0, "and counts it as it comes aboard")
 	g.travel(0)
+
+# ------------------------------------------- the odd ones (galaxy/odd_rocks.gd)
+
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
+
+func _odd(k: String, size := 60.0) -> Dictionary:
+	var r := _rock(size, 60, 8)
+	r.odd = k
+	g.odd.clear()
+	g.S.loadout.locker = {}
+	g.S.flag_hp = g.combat.flag_max()
+	return r
+
+func _count(k: String) -> int:
+	return g.odd.loose.filter(func(o): return o.k == k).size()
+
+func test_odd_kinds():
+	var seen := {}
+	for i in range(12000):
+		var k := Odd.kind({"id": i, "type": i % 7, "size": 50.0})
+		seen[k] = int(seen.get(k, 0)) + 1
+	ok(Odd.KINDS.keys().all(func(k): return seen.get(k, 0) > 20) and int(seen[""]) > 10000, "about one big rock in eight is odd, every kind turns up (%s)" % seen)
+	ok(int(seen.heart) < int(seen.geode) and int(seen.geode) < int(seen.gas), "the better, the rarer")
+	ok(Odd.kind({"id": 5, "type": 1, "size": 20.0}) == "" and Odd.kind({"size": 60.0, "id": 1, "type": 1, "frag": true, "odd": "gas"}) == "", "never a small rock or a broken piece")
+	for k in Odd.KINDS:
+		ok(ResourceLoader.exists("res://assets/voxel/vx_rock_%02d.png" % Odd.KINDS[k].vol) and FileAccess.file_exists("res://assets/voxel/vx_rock_%02d.vol" % Odd.KINDS[k].vol), "a %s has a model" % k)
+		for f in Odd.KINDS[k].gives:
+			ok(g.loadout.LOOT.has(f) and ResourceLoader.exists("res://assets/voxel/vx_find_%s.png" % f), "%s can be carried and seen" % f)
+	# a drone leaves them alone
+	var r := _odd("geode")
+	var wi := int(g.S.current)
+	var u: Dictionary = g.fleet.new_unit(0, r.p)
+	g.world().units.append(u)
+	ok(g.fleet.choose_rock(wi, u, r.p).is_empty(), "your fleet leaves it to you")
+	r.odd = ""
+	ok(not g.fleet.choose_rock(wi, u, r.p).is_empty(), "and takes an ordinary one")
+	g.world().units.erase(u)
+
+func test_gas():
+	var r := _odd("gas")
+	_hold(0.5, r)
+	ok(g.crack.band(r) == Odd.GAS_BAND, "the band is low while there is gas in it")
+	var s := _work(r)
+	ok(g.crack.last.how == "clean" and _count("amber") == 2, "worked low first it breaks clean and leaves its amber (%.1f s)" % s)
+	r = _odd("gas")
+	while g.crack.charge < 0.65 and g.world().rocks.has(r):
+		_hold(DT * 1.5, r)
+	ok(g.crack.zone() == "hot", "the usual heat is too much for the gas")
+	_hold(2.0, r)
+	ok(g.crack.last.how == "blown" and _count("amber") == 0, "and it catches")
+
+func test_storm():
+	var r := _odd("storm")
+	_hold(0.2, r)
+	g.odd.strike = 0.5
+	ok(g.odd.flaring() and not g.odd.striking(), "it flares before it strikes")
+	var h0: float = g.combat.flag_hp()
+	g.odd.strike = 0.01
+	for i in range(30):
+		g.ship.fire(DT, false, false, Vector2.ZERO)
+	ok(is_equal_approx(g.combat.flag_hp(), h0), "off the trigger it can't touch you")
+	g.odd.strike = 0.01
+	g.odd.bolt_t = 0.0
+	_hold(0.5, r)
+	ok(g.odd.bolts.size() > 0 and g.combat.flag_hp() + float(g.S.get("flag_sh", 0.0)) <= h0 + float(g.S.get("flag_sh", 0.0)), "on it, the bolt comes down your beam")
+	for i in range(200):
+		g.ship.fire(DT, false, false, Vector2.ZERO)
+	ok(not g.odd.striking(), "and then it is quiet again")
+
+func test_molten():
+	var r := _odd("molten")
+	g.crack.take(r)
+	g.crack.charge = g.crack.mid
+	g.rocks.damage(int(g.S.current), r, 1e9, g.S.player, true, 0, true)
+	ok(g.odd.bursts.size() == 1 and _count("pearl") == 2, "it breaks with pearls and a burst to come")
+	var far: Vector2 = r.p + Vector2(Odd.BURST_R + 60.0, 0)
+	g.S.player = far
+	var h0: float = g.combat.flag_hp()
+	for i in range(int(Odd.BURST_T / DT) + 5):
+		g.odd.step(DT)
+	ok(g.odd.bursts.is_empty() and is_equal_approx(g.combat.flag_hp(), h0), "outside the ring it does nothing")
+
+func test_finds():
+	var r := _odd("heart")
+	g.odd.broke(r, "rough")
+	ok(_count("star") == 0, "a rough break loses the heart")
+	g.odd.broke(r, "clean")
+	ok(_count("star") == 1, "a clean one saves it")
+	g.S.player = g.odd.loose[0].p + Vector2(80, 0)
+	for i in range(240):
+		g.odd.step(DT)
+	ok(int(g.loadout.locker().get("star", 0)) == 1 and g.odd.loose.is_empty(), "it comes aboard into the valuables locker")
+	ok(g.loadout.tier_of("star") == 3 and g.loadout.value_of("star") > 5000.0, "a Relic, worth a lot")
+	var had: int = g.decor.owned("find_star")
+	ok(g.odd.show_off("star", true) and g.decor.owned("find_star") == had + 1 and not g.loadout.locker().has("star"), "put on show it becomes decor")
+	ok(not g.odd.show_off("star", true), "once")
+	ok(g.decor.CATALOGUE.has("find_star") and ResourceLoader.exists("res://assets/voxel/%s.png" % g.decor.CATALOGUE.find_star.model), "with a model to place")
+	# full lockers: it waits
+	g.S.loadout.locker = {"chip": g.loadout.locker_cap()}
+	g.S.loadout.pack = []
+	g.odd.broke(r, "clean")
+	g.S.player = g.odd.loose[0].p
+	g.odd.step(0.5)
+	ok(g.odd.loose.size() <= 1, "nothing breaks with full lockers")
+	g.odd.clear()
+	g.S.loadout.locker = {}
+
+func test_odd_jobs():
+	var kinds := {}
+	for i in range(80):
+		var o := {"kind": "extract", "tier": 2, "id": 900 + i}
+		if g.jobs.make(o, {"items": {}}, 4) and o.has("odd"):
+			kinds[o.odd] = o
+	ok(kinds.size() >= 2, "contracts send you to them (%s)" % str(kinds.keys()))
+	if kinds.is_empty():
+		return
+	var o: Dictionary = kinds.values()[0]
+	ok(str(Odd.KINDS[o.odd].name).to_lower() in str(o.text), "and say which: %s" % o.text)
+	o.planet = int(g.S.current)
+	g.jobs.spawn_prize(o)
+	ok(Odd.kind(g.jobs.prize_rock(o)) == str(o.odd), "the rock is what the contract says")

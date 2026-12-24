@@ -1,0 +1,1 @@
+{"name": "vx_ho_glass_organ", "voxel": 1.5, "w": 118, "h": 33, "pad": 1, "depth": 69, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_glass_organ", 0.0, 29.5, 0], ["vx_ho_glass_organ_s1", 0.0, -15.5, 50]], "reach": 102}

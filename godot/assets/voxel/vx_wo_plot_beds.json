@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_plot_beds",
+ "voxel": 1.5,
+ "w": 138,
+ "h": 114,
+ "pad": 1,
+ "depth": 56,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

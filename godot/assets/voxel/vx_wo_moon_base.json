@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_moon_base",
+ "voxel": 1.5,
+ "w": 178,
+ "h": 98,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

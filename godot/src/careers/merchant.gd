@@ -56,13 +56,15 @@ const NEED_LOAD_MIN := 6.0        # 8.5: smallest load a need is posted for
 ## is how dangerous its twist is, one higher into outer space. Ambush and
 ## blockade drops send one more raider pack for each tier above Hard.
 const Tiers := preload("res://src/careers/tiers.gd")
-const TWIST_TIER := {"": 0, "rush": 1, "fragile": 1, "ambush": 2, "hidden": 2, "blockade": 3, "smuggle": 3}
+const Special := preload("res://src/careers/special_cargo.gd")   # hot, live, core
+const TWIST_TIER := {"": 0, "rush": 1, "fragile": 1, "ambush": 2, "hidden": 2, "blockade": 3, "smuggle": 3, "hot": 1, "live": 1, "core": 1}
 ## Smuggling runs come from contacts (smuggling.gd, task 6.5), not the open board.
 const TWISTS := ["", "", "rush", "fragile", "ambush", "hidden", "blockade"]
-const TWIST_PAY := {"": 1.0, "rush": 1.5, "fragile": 1.25, "ambush": 1.4, "hidden": 1.7, "blockade": 2.1, "smuggle": 2.4}
+const TWIST_PAY := {"": 1.0, "rush": 1.5, "fragile": 1.25, "ambush": 1.4, "hidden": 1.7, "blockade": 2.1, "smuggle": 2.4, "hot": 1.6, "live": 1.5, "core": 1.55}
 const TWIST_TEXT := {"": "", "rush": "RUSH: deliver within the time limit", "fragile": "FRAGILE: hull damage cuts the pay",
 	"ambush": "Reports of raiders near the drop", "hidden": "No questions asked: don't get scanned",
-	"blockade": "BLOCKADE: the drop is under siege, raiders wait in force", "smuggle": "SMUGGLING: the whole load is contraband. Scanned means lost"}
+	"blockade": "BLOCKADE: the drop is under siege, raiders wait in force", "smuggle": "SMUGGLING: the whole load is contraband. Scanned means lost",
+	"hot": Special.KINDS.hot.text, "live": Special.KINDS.live.text, "core": Special.KINDS.core.text}
 ## v0.47 risk premium on what stations pay, by the system's security.
 const RISK_PREMIUM := {"core": 0.9, "frontier": 1.2, "outer": 1.5}
 const SMUGGLE_GOODS := ["starsalt", "driftmoss", "burnrush"]
@@ -73,8 +75,8 @@ const INTERDICT_GAP := 120.0
 const RUSH_TIME := 480.0          # v0.68: 8 minutes (stations sit further out)
 const HAUL_MIN := 2.0             # minutes to load and dock, before the jumps (v0.68: 1.5 before the bigger stations)
 const HAUL_HOP := 2.0             # minutes per jump
-const EVENTS := {"shortage": 1.6, "glut": 0.6, "strike": 1.35, "festival": 1.25, "raided": 2.0, "siege": 2.2}
-const EVENT_NAMES := {"raided": "Convoy raided", "siege": "Under siege"}
+const EVENTS := {"shortage": 1.6, "glut": 0.6, "strike": 1.35, "festival": 1.25, "raided": 2.0, "siege": 2.2, "wanted": 1.9}
+const EVENT_NAMES := {"raided": "Convoy raided", "siege": "Under siege", "wanted": "Wanted now"}
 
 var rng := RandomNumberGenerator.new()
 var market_cache := {}            # si -> {produces: [], consumes: []}
@@ -425,6 +427,10 @@ func make_offer(from_si: int, to_si: int, k := "", want := -1) -> Dictionary:
 		else:
 			k = SMUGGLE_GOODS[rng.randi() % SMUGGLE_GOODS.size()]
 			n = rng.randi_range(6, 16)
+	if econ and tw in ["", "rush", "fragile"]:
+		var sp: String = g.special.roll(k, rng)       # a load that needs looking after
+		if sp != "" and int(TWIST_TIER[sp]) + outer <= maxi(1, band.y):
+			tw = sp
 	var run: float = g.pay.rate(g.pay.flying_rank()) * (HAUL_MIN + HAUL_HOP * hops)
 	var unit: float = float(GOODS[k].price) if GOODS.has(k) else float(g.contraband.GOODS[k].price) * 0.25
 	var pay: float = g.pay.tidy((run + n * unit * 0.35 * maxf(1.0, urgency)) * float(TWIST_PAY[tw]))
@@ -523,7 +529,7 @@ func accept(id: int) -> bool:
 				g.contraband.add(str(j.res), int(j.n))
 			g.bus.emit_event("contract", {"id": "haul:%d" % id, "kind": "haul", "state": "accepted"})
 			_log(j, "taken")
-			g.notify("Contract accepted: %d %s to %s" % [int(j.n), goods_name(str(j.res)), g.universe.station_name(int(j.to))], Color("#8fe07a"))
+			g.notify("Contract accepted: %d %s to %s" % [int(j.n), load_name(j), g.universe.station_name(int(j.to))], Color("#8fe07a"))
 			return true
 	return false
 
@@ -533,6 +539,11 @@ func _log(j: Dictionary, what: String):
 		g.mlog.note("cargo:" + (str(j.get("twist", "")) if str(j.get("twist", "")) != "" else "plain"), what)
 
 ## Name of a contract's goods (smuggled loads are contraband).
+## What a contract carries, by name.
+func load_name(o: Dictionary) -> String:
+	var tw := str(o.get("twist", ""))
+	return str(Special.KINDS[tw].name) if Special.KINDS.has(tw) else goods_name(str(o.res))
+
 func goods_name(k: String) -> String:
 	if GOODS.has(k):
 		return str(GOODS[k].name)
@@ -576,6 +587,8 @@ func _on_scanned(info: Dictionary):
 			fail(j, "you handed the load to customs" if info.get("declared", false) else "the load was found and confiscated")
 
 func time_left(j: Dictionary) -> float:
+	if str(j.twist) == "hot":
+		return g.special.time_left(j)
 	if str(j.twist) != "rush":
 		return INF
 	return RUSH_TIME - (float(g.S.play_time) - float(j.t0))
@@ -585,7 +598,7 @@ func payout(j: Dictionary) -> float:
 	var p := float(j.pay)
 	if str(j.twist) == "fragile":
 		p *= clampf(1.0 - float(j.dmg) / maxf(1.0, g.combat.flag_max()) * 1.5, 0.3, 1.0)
-	return roundf(p)
+	return roundf(p * g.special.pay_k(j))
 
 func fail(j: Dictionary, why: String):
 	st().jobs.erase(j)
@@ -603,6 +616,9 @@ func step_jobs():
 	var si := here_si()
 	var at := docked()
 	for j in st().jobs.duplicate():
+		if str(j.twist) == "hot" and time_left(j) <= 0.0:
+			g.special.blow(j)
+			continue
 		if time_left(j) <= 0.0:
 			fail(j, "out of time")
 			continue
@@ -638,7 +654,7 @@ func step_jobs():
 				g.smuggling.on_run(j, true)
 			_log(j, "done")
 			g.bus.emit_event("contract", _event(j, "done"))
-			g.notify("Delivered %d %s: +%s CR" % [int(j.n), goods_name(str(j.res)), g.fmt(pay)], Color("#8fe07a"))
+			g.notify("Delivered %d %s: +%s CR" % [int(j.n), load_name(j), g.fmt(pay)], Color("#8fe07a"))
 
 ## The bus contract event for a run (a supply run names its faction poster).
 func _event(j: Dictionary, state: String) -> Dictionary:
@@ -711,6 +727,7 @@ func step(dt: float):
 		observe(si)
 		if docked_si != si:
 			docked_si = si
+			g.deals.top_up()
 			if g.get("smuggling") != null:
 				g.smuggling.meet(si)
 			if g.get("people") != null:

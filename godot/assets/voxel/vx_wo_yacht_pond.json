@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_yacht_pond",
+ "voxel": 1.5,
+ "w": 186,
+ "h": 120,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

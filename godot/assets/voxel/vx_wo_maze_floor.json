@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_maze_floor",
+ "voxel": 1.5,
+ "w": 154,
+ "h": 154,
+ "pad": 1,
+ "depth": 4,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

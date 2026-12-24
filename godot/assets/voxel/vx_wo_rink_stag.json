@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_rink_stag",
+ "voxel": 1.5,
+ "w": 76,
+ "h": 42,
+ "pad": 1,
+ "depth": 116,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
