@@ -180,7 +180,7 @@ func build_shipyard():
 	body.add_child(cols)
 	# hull list: grouped by class or maker, filtered to owned or one brand
 	var list := VBoxContainer.new()
-	list.custom_minimum_size.x = 290
+	list.custom_minimum_size.x = 270
 	cols.add_child(list)
 	var fnames: Array = ["All ships", "Owned"]
 	for br in BRANDS:
@@ -248,7 +248,7 @@ func build_shipyard():
 	cols.add_theme_constant_override("separation", 14)
 	right.add_child(cols)
 	var mid := VBoxContainer.new()
-	mid.custom_minimum_size.x = 330
+	mid.custom_minimum_size.x = 300
 	mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(mid)
 	mid.add_child(ui.wrap_lbl(str(h.get("desc", "")), 8, ui.C_DIM, 320))
@@ -358,7 +358,7 @@ func build_refit(box: VBoxContainer, i: int):
 func build_equipment(cols: HBoxContainer, remote: bool):
 	# equipment
 	var eqcol := VBoxContainer.new()
-	eqcol.custom_minimum_size.x = 330
+	eqcol.custom_minimum_size.x = 320
 	eqcol.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cols.add_child(eqcol)
 	eqcol.add_child(ui.lbl("EQUIPMENT", 16, ui.C_ACC))
@@ -367,11 +367,13 @@ func build_equipment(cols: HBoxContainer, remote: bool):
 	for slot in g.db.slots:
 		var cur: Dictionary = g.db.eq(slot, int(g.S.equipment[slot]))
 		var sbn := ui.btn(slot.to_upper() + "\n" + cur.name, func(): ui.sel_slot = slot, false, "", 8)
-		sbn.custom_minimum_size = Vector2(118, 30)
+		sbn.clip_text = true                  # a long name must not widen the page
+		sbn.tooltip_text = str(cur.name)
+		sbn.custom_minimum_size = Vector2(104, 30)
 		if slot == ui.sel_slot:
 			sbn.add_theme_color_override("font_color", ui.C_GOLD)
 		var on: bool = slot == ui.sel_slot
-		var part := PageStage.slot(Items.PART + str(Items.SLOT_PART.get(slot, "cargo")), PageStage.THING.merged({"room": 1.15, "glow": Color(ui.C_GOLD if on else Style.NEON, 0.55)}, true), Vector2(118, 56))
+		var part := PageStage.slot(Items.PART + str(Items.SLOT_PART.get(slot, "cargo")), PageStage.THING.merged({"room": 1.15, "glow": Color(ui.C_GOLD if on else Style.NEON, 0.55)}, true), Vector2(104, 56))
 		var cell := ui.vbox([PageStage.plate(part, ui.C_GOLD if on else Style.NEON), sbn])
 		cell.add_theme_constant_override("separation", 0)
 		(part.get_meta(PageStage.META).spec as Dictionary).hover = cell
