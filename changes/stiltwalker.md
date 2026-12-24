@@ -7,3 +7,4 @@ bump: minor
 - If its two front legs shut on you, shoot until it lets go. Put a great tree in the way and they go into that, and stick.
 - Hurt, it sheds its leaves and pulls the wood down round you; at the end it can only crawl, stabbing with both front legs.
 - Hedda's hunt card now shows five giants, and you may meet a Stiltwalker with no contract. Look twice at big trees.
+- Kill one and its toy figure goes on a stand in your armoury.
