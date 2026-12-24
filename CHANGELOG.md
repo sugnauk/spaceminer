@@ -2,6 +2,32 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.334.1 (2026-12-24)
+
+- The bow of the Arbour is a working machine now, in place of the spring: a main duct and turbine, tanks, valves and pipes, all feeding the pilot's instrument bank with its moving chart of the planets.
+
+## v0.334.0 (2026-12-24)
+
+- Taking the lift down to the hangar no longer makes you land your ship again. She stays parked on her pad and you walk out of the lift.
+- Two Oruun ships now fly in normal traffic: the Cantor, a small courier with two long blades, and the Chorale, a hauler that carries a great ring. Look for them around Crossroads and in Concord space.
+- Their insides are built as well and reach out into the wings under raised, lit cabins, from a rack of glass bells to the room where the Chorale's ring is tuned. You will walk them once you can earn one.
+- The Oruun never sell their ships. Firing on one costs you their trust.
+- The browser version needs about a quarter less memory to start, so it should stop failing on phones at "Starting engine".
+- If the browser does stop the game's graphics, you now get a clear message and a reload button.
+- The game now saves itself on foot too: in stations, on planets, in contract missions and with a window open. Ships you board, the pit and the big story battles are saved as you go in and as you come out.
+- In the browser, the game also saves when you switch tab, leave the app or close the page.
+- Autosaves no longer freeze the game once you have visited many asteroid belts.
+- If a save can't be written (a full disk, for example), your last save and both backups stay as they were, and the game tells you.
+- Start Fresh only starts over once your old save has really been backed up.
+- A save from a newer version of the game is left untouched, and a new game is kept in a file of its own beside it.
+- Two Thessil ships now fly in normal traffic: the Samara, a small dark green scout with one crescent wing, and the Arbour, a freighter with a garden under glass. Look for them around Crossroads and in Concord space.
+- Their insides are built as well, wide behind the cockpit: a woven nest and a chart desk aboard the Samara, leaf beds and a garden with a stream and a tree in it aboard the Arbour. Ahead of the screens lie a pool of floating stars and a spring that falls from pool to pool. You will walk them once you can earn one.
+- The Thessil never sell their ships. Firing on one costs you their trust.
+- Runaway seed pods no longer race off in pairs when you leave them alone.
+- Walking a ship in space, engines standing further out than the rooms are no longer cut short.
+- If you lose your ship during the tutorial, a new one is ready at once and you carry on from the same step.
+- Using the holo table or sitting in the pilot seat during the base tour no longer skips the rest of the tour.
+
 ## v0.333.1 (2026-12-24)
 
 - Stations now price materials as their stock moves, so buying a store out and selling it all back no longer makes money. The buy and sell buttons show the price for the whole lot.

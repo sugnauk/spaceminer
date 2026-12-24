@@ -704,6 +704,7 @@ func to_hangar() -> bool:
 		return false
 	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
 	o["arrive"] = false
+	o.erase("flown")              # these opts are the docking's: she has landed already
 	o["from_lift"] = true
 	o["zone"] = ""
 	o["quarter"] = false
@@ -722,6 +723,7 @@ func board_home(launch := false) -> bool:
 	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
 	o["home"] = true
 	o["arrive"] = false
+	o.erase("flown")
 	o["from_lift"] = not launch
 	o["at_bay"] = true
 	o["at_ramp"] = false

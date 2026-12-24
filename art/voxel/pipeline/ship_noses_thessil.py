@@ -5,7 +5,7 @@ ship_noses.py for how a nose is built.
 | Ship | What is in her nose |
 |---|---|
 | samara | the star pool: a chart of lights lying in dark water, copper rings over it |
-| arbour | the spring: where the water of her garden starts, falling pool to pool |
+| arbour | the bow works (bow_works.py): duct, turbine, tanks and pipes, feeding the pilot's instrument bank |
 """
 import math
 import random
@@ -13,6 +13,7 @@ import random
 import numpy as np
 
 import kit_station as K
+import bow_works as P
 import voxlib as V
 from ship_cabin import DECK, S, thessil
 from ship_noses import Nose, desk
@@ -93,70 +94,57 @@ def samara():
     return thessil(n.m)
 
 
+PILOT = dict(body="th_dark", dark="th_dark2", trim="th_copper", trim2="th_copper2", line="th_sage", glow="th_bloom", hot="th_petal", warm="th_eye", face="th_cream")
+
+
 def arbour():
-    """The spring. Her water is lifted to the bow and falls back pool to pool
-    toward the garden, cleaned by what grows beside it. A walk either side."""
+    """The bow works. Air and light come in at the tip and run aft down one
+    main duct to the turbine; its pipes feed the tanks along both sides and the
+    instrument bank the pilot reads. Hull frames cross under all of it."""
     s = S["ths"]
     n = Nose("arbour", tiles=7, size=(9, 23))
-    n.deck(s, ("wood_warm2", "th_bark2", "wood_warm"))
-    n.planks(("wood_warm", "wood_warm2", "wood_warm"), "th_bark2", 8)
+    n.deck(s, ("th_dark2", "th_dark", "th_deep2"), [(sx * 1.0 - 0.45, y, sx * 1.0 + 0.45, y + 0.95) for sx in (-1, 1) for y in (-2.3, -3.5)])
     n.step(s)
-    n.ribs(s, (-4.6, -3.2, -1.8, -0.4), "th_bloom", 20)
-    rnd = np.random.RandomState(12).rand(*n.X.shape)
-    # the bow is all fern, the pipe that feeds the spring comes up through it
-    bow = n.room & (n.Y < -5.2)
-    n.m.g[bow, DECK:DECK + 22] = M["th_oat2"]
-    n.m.g[bow & (rnd > 0.4), DECK + 21] = M["th_deep2"]
-    edges = np.array([n.half(y) for y in n.Y[0]])[None, :]
-    # pools: from row, to row, how high the water stands
-    pools = ((-5.6, -4.3, 21), (-4.3, -3.0, 17), (-3.0, -1.7, 13), (-1.7, -0.3, 9), (-0.3, 1.35, 5))
-    for k, (y0, y1, z) in enumerate(pools):
-        bulge = 0.16 * np.sin((n.Y - y0) / (y1 - y0) * math.pi)
-        w = np.minimum(edges - 0.5, 0.72 + k * 0.17) + bulge
-        q = (np.abs(n.X) < w) & (n.Y > y0) & (n.Y < y1)
-        n.m.g[q, DECK:DECK + z + 2] = M["th_oat2"]
-        n.m.g[q & (rnd > 0.72), DECK + z + 1] = M["th_oat"]
-        n.m.g[q & (np.mod(n.X * 3 + k * 0.5, 1) < 0.08), DECK:DECK + z] = M["th_bark2"]
-        wet = K.erode(q, 4)
-        n.m.g[wet, DECK + z:DECK + z + 2] = 0
-        n.m.g[wet, DECK + z - 1] = M["th_teal"]
-        n.m.g[wet & (np.mod(np.hypot(n.X, (n.Y - y0) * 1.1) * 4.5, 1) < 0.16), DECK + z - 1] = M["th_sage"]
-        # the lip, and the water going over it
-        gap = np.abs(n.X) < 0.26 + 0.03 * k
-        lip = q & gap & (n.Y > y1 - 0.15)
-        n.m.g[lip, DECK + z:DECK + z + 2] = 0
-        n.m.g[lip, DECK + z - 1] = M["th_sage"]
-        if k < len(pools) - 1:
-            n.box(-0.26 - 0.03 * k, y1 - 0.02, 0.26 + 0.03 * k, y1 + 0.07, pools[k + 1][2] - 2, z, "th_sage")
-            for x in (-0.18, -0.04, 0.11, 0.2):
-                n.box(x, y1 + 0.03, x + 0.05, y1 + 0.09, pools[k + 1][2] - 2, z, "lamp_white")
-            foam = (np.abs(n.X) < 0.34) & (n.Y > y1 + 0.07) & (n.Y < y1 + 0.24) & (rnd > 0.45)
-            n.m.g[foam, DECK + pools[k + 1][2] - 1] = M["th_cream"]
-    # lilies on the last two
-    for k, (x, y, z, r) in enumerate(((-0.55, -1.2, 9, 5), (0.6, -0.8, 9, 4.4), (-0.7, 0.4, 5, 6), (0.75, 0.15, 5, 5), (0.5, 0.85, 5, 5.4), (-0.35, 0.95, 5, 4))):
-        n.drum(x, y, r, z - 1, z, ("th_lime2", "th_deep")[k % 2])
-        if k % 2 == 0:
-            n.ball(x - 0.03, y, z + 1, (2.4, 2.4, 1.8), "th_petal")
-    # the pipe up, and its copper mouth
-    n.barrel(0, -6.6, -5.5, 7, 25, "th_copper")
-    for y in (-6.3, -5.9, -5.55):
-        n.barrel(0, y, y + 0.09, 8.4, 25, "th_copper2")
-    n.barrel(0, -5.52, -5.46, 5.4, 25, "th_sage")
-    n.box(-0.14, -5.48, 0.14, -5.36, 19, 25, "lamp_white")
-    # ferns and flowers down both banks, lanterns between, a bench to sit by it
+    for y in (-1.2, -2.4, -3.6, -4.8, -6.0):
+        P.frame(n, PILOT, y)
+    # the turbine, then the duct going forward from it to the intake
+    P.duct(n, PILOT, 0, -3.25, -1.42, 15, 9, None, 12, 3)
+    P.duct(n, PILOT, 0, -4.8, -3.25, 9, 9, "dark", 8, 2)
+    P.duct(n, PILOT, 0, -6.5, -4.8, 7, 9, "body", 5, 3)
+    n.barrel(0, -6.72, -6.55, 7, 9, "th_copper", 9)
+    n.barrel(0, -6.76, -6.7, 6, 9, "th_bloom")
+    for k in range(5):                                           # its blades, seen through a slot in the case
+        y = -2.9 + k * 0.26
+        n.box(-0.2, y, 0.2, y + 0.2, 20, 24, "dark")
+        n.box(-0.2, y + 0.05, 0.2, y + 0.13, 24, 25, "th_bloom" if k % 2 else "th_petal")
+    n.box(-0.26, -2.98, -0.2, -1.62, 20, 26, "th_copper")
+    n.box(0.2, -2.98, 0.26, -1.62, 20, 26, "th_copper")
+    for q, c in ((14, "th_dark2"), (11, "th_copper2"), (9.5, "dark"), (5, "th_petal"), (3, "th_bloom")):      # its after end
+        n.barrel(0, -1.37, -1.35 + (14 - q) * 0.004, q, 9, c)
     for sx in (-1, 1):
-        for k, y in enumerate((-5.9, -5.0, -4.0, -2.6, -1.1)):
-            x = sx * max(n.half(y) - 0.62, 0.35)
-            if y > -5:
-                n.drum(x, y, 9, 0, 9, "th_copper2", 10)
-                n.drum(x, y, 8, 8, 10, "th_bark2")
-            fern(n, x, y, 27 if y < -5.2 else 24 if y < -4.5 else 17, 11, 30 + k * 3 + sx, ("th_petal", None, "th_cream", None, "th_petal")[k])
-        lantern(n, sx * 1.55, -3.3, 24)
-        lantern(n, sx * 1.95, -0.1, 24)
-        a, b = sorted((sx * 2.25, sx * 3.0))
-        n.box(a, 0.15, b, 1.45, 0, 7, "wood_warm2")
-        n.box(a + 0.04, 0.19, b - 0.04, 1.41, 7, 10, ("th_petal2", "th_teal")[sx > 0])
-        n.box(a + 0.12, 0.3, b - 0.12, 0.6, 10, 14, ("th_oat", "th_eye2")[sx > 0])
+        # tanks along the hull between the frames, each piped to the turbine
+        P.tank(n, PILOT, sx * 1.62, -2.28, -1.32, 7, "line")
+        P.tank(n, PILOT, sx * 1.2, -3.48, -2.52, 6, "warm" if sx > 0 else "line")
+        n.pipe([(sx * 1.62, -1.8, 8), (sx * 1.0, -1.8, 9), (sx * 0.4, -1.8, 12)], 2.2, "th_copper")
+        n.pipe([(sx * 1.2, -3.0, 7), (sx * 0.8, -3.0, 9), (sx * 0.34, -3.0, 11)], 2.0, "th_copper")
+        P.valve(n, PILOT, sx * 0.98, -1.8, 15)
+        P.valve(n, PILOT, sx * 0.78, -3.0, 13, 0.17, "trim")
+        # rams that swing the duct's head, pinned to the frames
+        P.ram(n, PILOT, (sx * 0.98, -3.72, 8), (sx * 0.28, -4.6, 11))
+        P.ram(n, PILOT, (sx * 0.68, -4.95, 8), (sx * 0.2, -5.8, 11))
+        # and the pipes that come back down the sides to the bank
+        P.run(n, PILOT, [(sx * 0.42, -5.9, 7), (sx * 0.5, -4.4, 7), (sx * 0.62, -3.4, 7), (sx * 0.62, -2.6, 7), (sx * 0.72, -1.4, 7), (sx * 0.72, -0.85, 7)], ("trim2", "hot"))
+        P.run(n, PILOT, [(sx * 1.95, -2.2, 7), (sx * 2.02, -1.5, 7), (sx * 1.95, -0.85, 7)], ("trim2",))
+    # the bank, with her instruments let into it
+    P.bank(n, PILOT, -0.98, 1.22, 8)
+    P.orrery(n, PILOT, 0, 0.14, 0.98)
+    P.lander(n, PILOT, -1.72, 0.32, 0.5, 9)
+    P.stormglass(n, PILOT, 1.72, 0.32, 0.5, 9)
+    for sx in (-1, 1):
+        for k in range(3):
+            P.gauge(n, PILOT, sx * (1.2 + k * 0.36), -0.55, 0.15, 9, (0.6, 2.4, 4.0)[k] * sx)
+        for k in range(4):
+            n.box(sx * (1.3 + k * 0.17) - 0.05, 0.94, sx * (1.3 + k * 0.17) + 0.05, 1.03, 8, 9, ("lamp_white", "th_petal", "th_eye", "th_sage")[k])
     return thessil(n.m)
 
 
