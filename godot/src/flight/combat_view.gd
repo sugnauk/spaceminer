@@ -42,6 +42,7 @@ func glow(fac: String) -> Color:
 	return Color("#56d8ff") if fac == "you" else Color(g.factions.def(fac).glow)
 
 const FStyle = preload("res://src/factions/faction_style.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const Thrusters := preload("res://src/art/thrusters.gd")
 
 ## Faction-styled model for a warship ("" when the layer lacks it).
@@ -126,9 +127,10 @@ func draw_voxel(v, wi: int):
 			# a raided traffic ship keeps its own hull (traffic.gd ambush)
 			v.put(str(s.model), s.p, sa, float(s.get("sc", 1.0)), Color(0, 0, 0, 1), up)
 			if not s.get("disabled", false):
+				var fire := KithShips.flame(str(s.model), g.strikes.ENGINE)
 				for e in v.anchor(str(s.model), "engine", s.p, sa, float(s.get("sc", 1.0))):
-					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, g.strikes.ENGINE, 0.8)
-					g.strikes.plume(v, e, Vector2.from_angle(sa + PI), 0.7, g.strikes.ENGINE, clampf(v.size_of(str(s.model)).x * float(s.get("sc", 1.0)) / 70.0, 0.5, 2.0))
+					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, fire, 0.8)
+					g.strikes.plume(v, e, Vector2.from_angle(sa + PI), 0.7, fire, clampf(v.size_of(str(s.model)).x * float(s.get("sc", 1.0)) / 70.0, 0.5, 2.0))
 		elif not cs.is_empty():
 			v.put(str(cs[0]), s.p, sa, float(cs[1]), Color(0, 0, clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0), 1), up)
 			var cd: Dictionary = FStyle.CREWS.get(crew(s), FStyle.fx(fac))

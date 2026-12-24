@@ -55,10 +55,10 @@ def grown(key):
     return json.loads("{%s}" % row.group(1)) if row else {}
 
 
-def outline(key):
+def outline(key, size=None):
     """The hull seen from above in deck tiles: heights [row][column], the
     size of a cell, where the first one is (x from the centre line), columns
-    and rows of the deck. The same sums as ship_layout.size_for() and
+    and rows of the deck (`size`: for a deck that brings its own). The same sums as ship_layout.size_for() and
     hangar.hull_p()."""
     hulls = json.load(open(os.path.join(ROOT, "godot/content.json")))["HULLS"]
     h = next(q for q in hulls if q["key"] == key)
@@ -72,6 +72,7 @@ def outline(key):
     cols = min(max(int(man["h"] * fine * k * h.get("deck_w", 0.85)), 3), 21)
     cols -= cols % 2 == 0
     rows = min(max(int(math.floor(man["w"] * fine * k + 0.5)) - 1, 5), 64)
+    cols, rows = size or (cols, rows)
     u = k * g.get("k", 1.0) * fine
     ahead = max(0.0, man["w"] * u - rows - 2) * 0.5 - g.get("aft", 0.0)
     return up, u, -man["h"] * u * 0.5, (rows + 2) * 0.5 - ahead - man["w"] * u * 0.5, cols, rows
@@ -88,11 +89,12 @@ class Nose:
     """A nose to build in: `m` the model, X and Y its columns in tiles, `room`
     the floor there is, `half` how wide it is at a row."""
 
-    def __init__(self, key, half=None, tiles=0):
+    def __init__(self, key, half=None, tiles=0, size=None):
         """half: a function of the row for a nose of glass built on ahead of
         the hull; left out, the nose is as wide as the hull is there. tiles:
-        how wide the bridge is, for a deck drawn in its hull's shape."""
-        up, u, x0, y0, self.cols, self.rows = outline(key)
+        how wide the bridge is, for a deck drawn in its hull's shape. size:
+        the plan's `size`, for a deck that brings its own (`own`)."""
+        up, u, x0, y0, self.cols, self.rows = outline(key, size)
         front_row, w = opening(key)
         self.top = front_row
         inset = (1 if self.cols >= 5 else 0) if self.cols < 13 else (self.cols - 9) // 2
@@ -799,7 +801,7 @@ SIDES = {"seeker": ("hlx", 2.3, seeker_side), "broadsword": ("war", 2.3, broadsw
          "nightjar": ("umb", 2.3, nightjar_side), "nomad": ("hlx", 2.3, nomad_side)}
 
 
-MORE = ("ship_noses_hull", "ship_noses_bay", "ship_noses_small", "ship_noses_large")
+MORE = ("ship_noses_hull", "ship_noses_bay", "ship_noses_small", "ship_noses_large", "ship_noses_thessil")
 
 
 def models(want=()):

@@ -2,7 +2,7 @@
 (voxel). Drawn by godot/src/art/landing_gear.gd (STYLES there). Run from the
 repo root, then import in Godot:
 
-    python3 art/voxel/pipeline/gear_legs.py [opt war hlx atl crv umb tid hal sec gaf]
+    python3 art/voxel/pipeline/gear_legs.py [opt war hlx atl crv umb tid hal sec gaf ths oru]
 
 vx_gear_<style>_0..11   one foot: 0 folded up in its well, 7 down and hanging,
                         8..11 taking the ship's weight (the hull sinks by SINK
@@ -18,6 +18,8 @@ vx_gear_<style>_0..11   one foot: 0 folded up in its well, 7 down and hanging,
   hal  Halcyon: a slender ivory boat with brass rails and a warm light
   sec  System Security: a white wedge skid, red and blue light bars
   gaf  Unregistered: mismatched plates bolted round a stolen repulsor
+  oru  the Oruun: a slender plum boat with gold rails and gold light
+  ths  the Thessil: a dark green pod bound in copper, on pink light
 
 The foot stands on the middle of the grid, +x out from the ship and y along
 it; the same leg serves both sides, so every design is the same fore and aft.
@@ -326,7 +328,36 @@ def gaf(k):
     return g.done()
 
 
-STYLES = {"opt": opt, "war": war, "hlx": hlx, "atl": atl, "crv": crv, "umb": umb, "tid": tid, "hal": hal, "sec": sec, "gaf": gaf}
+THS_SWAP = {"teal": "th_dark", "teal2": "th_dark2", "copper": "th_copper", "copper2": "th_copper2", "bare_metal": "th_copper2",
+            "teal_glow": "th_bloom", "teal_glow_dim": "th_petal2"}
+
+
+def ths(k):
+    """Tidewright's pod in the Thessil's colours."""
+    m = tid(k)
+    m.book = "thessil"
+    swap = np.arange(256, dtype=m.g.dtype)
+    for a, b in THS_SWAP.items():
+        if a in V.M:
+            swap[V.M[a]] = V.M[b]
+    m.g = swap[m.g]
+    return m
+
+
+ORU_SWAP = {"brass": "gold", "ivory": "oru_lilac", "red2": "oru_plum2", "window": "oru_glow", "window_dim": "oru_glow2"}
+
+
+def oru(k):
+    """Halcyon's boat in the Oruun's colours."""
+    m = hal(k)
+    swap = np.arange(256, dtype=m.g.dtype)
+    for a, b in ORU_SWAP.items():
+        swap[V.M[a]] = V.M[b]
+    m.g = swap[m.g]
+    return m
+
+
+STYLES = {"opt": opt, "war": war, "hlx": hlx, "atl": atl, "crv": crv, "umb": umb, "tid": tid, "hal": hal, "sec": sec, "gaf": gaf, "ths": ths, "oru": oru}
 
 
 def main(only=()):

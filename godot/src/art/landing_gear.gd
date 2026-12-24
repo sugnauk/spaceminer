@@ -20,6 +20,8 @@ extends RefCounted
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
+const Energy := preload("res://src/art/energy.gd")
 
 const LEG_FINE := 0.75           # world units per leg voxel at scale 1
 const SINK := 8.0                # leg voxels the hull sinks onto its legs
@@ -30,14 +32,14 @@ const ENGINE_MATS := [12, 13, 98, 99, 100, 108, 109, 110, 111, 112, 113]
 ## A maker's word in content.json `brand` -> its leg design; the lead maker's
 ## on a joint ship. DEFAULT for a hull of nobody's in particular.
 const STYLES := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
-	"tidewright": "tid", "halcyon": "hal", "security": "sec", "unregistered": "gaf"}
+	"tidewright": "tid", "halcyon": "hal", "security": "sec", "unregistered": "gaf", "thessil": "ths", "oruun": "oru"}
 const DEFAULT := "opt"
 ## Every design drops out of the belly: half the foot's length along the ship
 ## and half its width, in leg voxels. The outer half of most shows past the
 ## hull's edge, lights and all, where _edge() finds hull enough over the rest;
 ## a HIDDEN one stands where _tuck() finds the hull covers all of it.
 const FEET := {"umb": Vector2(23, 8), "opt": Vector2(17, 9), "war": Vector2(23, 7), "hlx": Vector2(16, 9.5), "atl": Vector2(18, 9),
-	"crv": Vector2(22, 8.6), "tid": Vector2(18, 8.4), "hal": Vector2(25, 7.6), "sec": Vector2(19, 9), "gaf": Vector2(17, 9)}
+	"crv": Vector2(22, 8.6), "tid": Vector2(18, 8.4), "hal": Vector2(25, 7.6), "sec": Vector2(19, 9), "gaf": Vector2(17, 9), "ths": Vector2(18, 8.4), "oru": Vector2(25, 7.6)}
 const HIDDEN := ["umb"]
 const INSET := 1.5               # how far inside the hull's edge the middle of a foot stands (leg voxels)
 const OVER := [1.0, 4.0, 7.0, 10.0, 13.0]       # where the hull must cover a foot: in from its edge,
@@ -93,7 +95,7 @@ static func spec(v, model: String) -> Dictionary:
 	for l in legs:
 		feet.append(_tuck(img, s, u, l, FEET[made.style] * lf, sz) if hidden
 			else Vector2(float(l[0]), float(l[1]) - signf(float(l[1])) * INSET * lf))
-	var out := {"legs": legs, "feet": feet, "engines": _bells(img, s, u, sz), "k": k, "style": made.style}
+	var out := {"legs": legs, "feet": feet, "engines": _bells(img, s, u, sz, ENGINE_MATS + KithShips.bells(model)), "k": k, "style": made.style}
 	specs[model] = out
 	return out
 
@@ -199,7 +201,7 @@ static func _covered(img: Image, s: Dictionary, u: float, p: Vector2) -> bool:
 
 ## The engine bells: the "engine" anchors, with the height and size of the
 ## glowing metal behind each.
-static func _bells(img: Image, s: Dictionary, u: float, sz: Vector2) -> Array:
+static func _bells(img: Image, s: Dictionary, u: float, sz: Vector2, mats: Array) -> Array:
 	var out: Array = []
 	var w := int(s.w)
 	var h := int(s.h)
@@ -217,7 +219,7 @@ static func _bells(img: Image, s: Dictionary, u: float, sz: Vector2) -> Array:
 				for y in range(maxi(0, cy - 2), mini(h, cy + 3)):
 					for z in range(int(s.depth)):
 						var c := img.get_pixel(w * (z + 1) + x, y)
-						if c.a > 0.5 and int(round(c.r * 255.0)) in ENGINE_MATS:
+						if c.a > 0.5 and int(round(c.r * 255.0)) in mats:
 							n += 1
 							zs += z + 0.5
 							top = maxi(top, z)
@@ -305,10 +307,14 @@ static func burn(v, model: String, pos: Vector2, ang: float, sc: float, z: float
 		var ps: float = float(e[3]) * sc / 5.25 * (0.18 + 0.88 * power) * (1.0 + 0.05 * sin(t * 41.0 + i * 2.0))
 		var p: Vector2 = pos + (Vector2(e[0], e[1]) * sc).rotated(ang)
 		var mid := p - dir * 41.0 * LEG_FINE * ps
-		v.put("vx_fx_plume_%d" % posmod(int(t * 18.0) + i * 2, 6), mid, ang, ps, Color(0, 0, 0, 1),
-			z + float(e[2]) * sc - 11.0 * LEG_FINE * ps, order + (0.6 if dir.y < 0.0 else -0.6))
+		var over := order + (0.6 if dir.y < 0.0 else -0.6)
+		if KithShips.has(model):              # the blue model can't take their colour
+			Energy.exhaust(v, p, ang, 82.0 * LEG_FINE * ps / 27.0, t + i * 0.13, v.energy(KithShips.flame(model, Color.WHITE)), z + float(e[2]) * sc, over)
+		else:
+			v.put("vx_fx_plume_%d" % posmod(int(t * 18.0) + i * 2, 6), mid, ang, ps, Color(0, 0, 0, 1),
+				z + float(e[2]) * sc - 11.0 * LEG_FINE * ps, over)
 		if i < 3:
-			v.add_light(p - dir * 24.0 * ps, z + 10.0, 90.0 * ps, Color(0.42, 0.7, 1.0), 0.8 * minf(1.0, power + 0.2))
+			v.add_light(p - dir * 24.0 * ps, z + 10.0, 90.0 * ps, KithShips.flame(model, Color(0.42, 0.7, 1.0)), 0.8 * minf(1.0, power + 0.2))
 		i += 1
 
 ## Someone else's ship landing on or leaving a pad: gear and thrusters from

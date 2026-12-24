@@ -19,6 +19,7 @@ extends RefCounted
 ## draw.gd, dogfight.gd and voxel_world.gd takes over.
 
 const Energy = preload("res://src/art/energy.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 
 const FAR := 0.3               # zoom under which models are too small to see
 const MAX_ROUNDS := 220        # models per frame of each sort
@@ -439,7 +440,7 @@ func _engines(v, _t: float):
 		var back := Vector2.from_angle(float(g.S.facing) + PI)
 		var k: float = clampf(L.size_of(vw.hull_name()).x * vw.hull_scale() / 78.0, 0.8, 2.4)
 		for p in L.anchor(vw.hull_name(), "engine", g.S.player, float(g.S.facing), vw.hull_scale()):
-			plume(v, p, back, th, ENGINE, k)
+			plume(v, p, back, th, KithShips.flame(vw.hull_name(), ENGINE), k)
 	for u in g.world().units:
 		if flames < MAX_FLAMES and float(u.get("transit", 0.0)) <= 0.0 and g.drawer.visible(u.p, 140) and vw.has_unit(u):
 			var nm: String = vw.unit_name(str(g.db.unit(int(u.kind)).key))
