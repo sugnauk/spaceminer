@@ -94,6 +94,21 @@ def deck(kind, v=0):
             z = rnd.uniform(4, 9)
             m.bar((x, y, TOP - 3), (x + rnd.uniform(-1.5, 1.5), y, z), 0.8, "leaf2")
             m.dot(x, y, z, rnd.choice(("leaf1", "leaf3")), 1.6)
+    elif kind == "brass":                                    # green plate, a brass seam, an arch of iron below
+        m.box(-h, -HALF, TOP - 3, h, HALF, TOP, "atlas_green2")
+        for x in (-16, -5.3, 5.3):
+            m.box(x, -HALF + 3, TOP - 0.6, x + 0.7, HALF - 3, TOP, "gunmetal2")
+        for y in (-HALF + 2, 0, HALF - 2):
+            m.box(-h, y - 1, TOP - 0.6, h, y + 1, TOP, "corv_gold2")
+        for x in range(-14, 16, 4):
+            for y in (-15, -3, 3, 15):
+                m.dot(x, y, TOP, "corv_gold2", 0.7)
+        for y in (-16, 16):
+            for x in np.arange(-h, h, 0.5):
+                z = 10 - 7 * (x / h) ** 2
+                m.box(x, y - 1.6, z - 1.5, x + 0.5, y + 1.6, z + 1.5, "opt_iron")
+            for x in (-16, -8, 0, 8, 15):
+                m.box(x, y - 0.8, 10 - 7 * (x / h) ** 2, x + 1, y + 0.8, TOP - 3, "opt_iron")
     m.soft = False
     return m
 
@@ -155,6 +170,19 @@ def side(kind, n=0):
             m.bar((-h + 2, 0, 12), (-h + 2, 0, 9), 0.5, "gunmetal")
             m.dot(-h + 2, -0.5, 7.5, "lamp_amber", 1.8)
         return m
+    if kind == "brass":                                      # turned balusters, a globe on every other post
+        m = Model(STEP, 9, 28)
+        m.box(-h, -1.2, 0, h, 1.2, 1.6, "atlas_green2")
+        for x in np.arange(-h + 6, h, 3.2):
+            m.bar((x, 0, 1), (x, 0, 11), 0.6, "corv_gold2")
+            m.dot(x, 0, 5, "corv_gold", 1.0)
+        m.box(-h, -1.3, 11, h, 1.3, 12.8, "corv_gold2")
+        m.block(-h, -2.2, 0, -h + 4, 2.2, 14.5, "atlas_cream", 0.5)
+        if n % 2 == 0:
+            m.bar((-h + 2, 0, 14), (-h + 2, 0, 20), 0.7, "opt_iron")
+            m.dot(-h + 2, 0, 22, "lamp_amber", 2.4)
+            m.dot(-h + 2, 0, 24.6, "corv_gold2", 0.9)
+        return m
     m = Model(STEP, 8, 30)                                   # timber: a plain rail, crossed
     m.bar((-h + 1, 0, 0), (-h + 1, 0, 14), 1.6, "bark2")
     m.bar((-h, 0, 12.5), (h, 0, 12.5), 1.3, "bark")
@@ -203,6 +231,15 @@ def gate(kind):
         m.dot(0, 0, 33, "leaf2", 4.5)
         m.dot(2, -2, 35, "leaf3", 2.8)
         m.dot(0, -4.6, 20, "lamp_amber", 2)
+    elif kind == "brass":                                    # a pier of pale stone with a strong box on it
+        m.block(-6.4, -6.4, 0, 6.4, 6.4, 5, "ivory2", 1)
+        m.block(-5, -5, 5, 5, 5, 27, "atlas_cream", 1)
+        m.block(-6.2, -6.2, 26, 6.2, 6.2, 29, "corv_gold2", 1)
+        m.block(-4.4, -4, 29, 4.4, 4, 36, "atlas_green2", 1)
+        for x in (-3, 3):
+            m.box(x - 0.6, -4.3, 29, x + 0.6, 4.3, 36.4, "corv_gold2")
+        m.dot(0, -4.3, 32.6, "corv_gold", 1.2)
+        m.dot(0, -5.6, 19, "lamp_amber", 2.0)
     else:
         m.cylinder((0, 0, 14), 3, 28, "z", "bark")
         m.block(-5, -5, 0, 5, 5, 5, "rock4", 1)
@@ -212,7 +249,7 @@ def gate(kind):
     return m
 
 
-KINDS = {"pier": (2, 2), "boats": (2, 2), "truss": (1, 9), "iron": (2, 1), "timber": (1, 2), "rope": (2, 2)}
+KINDS = {"pier": (2, 2), "boats": (2, 2), "truss": (1, 9), "iron": (2, 1), "timber": (1, 2), "rope": (2, 2), "brass": (1, 2)}
 
 
 def main():
