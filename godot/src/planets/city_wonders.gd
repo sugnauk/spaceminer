@@ -11,7 +11,7 @@ const T := 24.0
 ## the free paving nearest to that; one in the river stands just there.
 const OF_CITY := {
 	"city_gibbet": [["moon", "market", Vector2(94, 106.6)], ["boats", "market", Vector2(2, 104), Vector2(52, 104)]],
-	"city_boreal": [["spring", "show", Vector2(64, 34)], ["snowbots", "show", Vector2(50, 40)]],
+	"city_boreal": [["snowbots", "show", Vector2(50, 40)]],
 }
 const WET := ["moon", "boats"]
 
