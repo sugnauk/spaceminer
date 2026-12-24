@@ -180,7 +180,7 @@ const LEGACY := {
 	"--area-only": "--group=area", "--hunts-only": "--group=hunts", "--galaxy-only": "--group=galaxy",
 	"--goals-only": "--group=goals", "--jobs-only": "--only=test_contracts,test_jobs",
 	"--perf-only": "--only=test_perf,test_no_pixel_art", "--autoplay-only": "--only=test_autoplay",
-	"--economy-only": "--only=test_economy_v26",
+	"--economy-only": "--only=test_economy_v26,test_starter_mining",
 }
 var held := {}     # suite objects, held so their callables stay valid
 
@@ -200,7 +200,7 @@ func group_suites(name: String) -> Array:
 ## Suites that need a game nothing has touched yet, so they run before the
 ## others: the scripted player's pace shifts with what earlier suites leave in
 ## the modules (its first upgrade came anywhere from 132 to 303 s).
-const FIRST := ["core.test_autoplay"]
+const FIRST := ["core.test_autoplay", "rework.test_starter_mining"]
 func is_first(e: Array) -> bool:
 	return "%s.%s" % [e[0], e[1].get_method()] in FIRST
 
