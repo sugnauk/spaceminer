@@ -56,6 +56,7 @@ func build():
 	for f in range(room.FLOORS.size()):
 		o["shops"] = _shops(f)
 		picks.append(Picks.new(g, int(rng.randi()), o))
+		picks[f].sprayed = picks[0].sprayed
 		_screens(f)
 		if room.is_quarter(f):
 			continue                      # the Oruun don't advertise
@@ -156,7 +157,7 @@ func _taken(f: int, x0: float, x1: float, y: float) -> Array:
 	var out: Array = []
 	for pr in room.props[f]:
 		var p: Vector2 = pr[1]
-		if p.x > x0 - 60.0 and p.x < x1 + 60.0 and p.y > y - 14.0 and p.y < y + 34.0 and not str(pr[0]).contains("wall") and not str(pr[0]).contains("rail"):
+		if p.x > x0 - 60.0 and p.x < x1 + 60.0 and p.y > y - 14.0 and p.y < y + 34.0 and not (str(pr[0]).contains("wall") or str(pr[0]).contains("rail") or str(pr[0]).contains("deck_front")):
 			out.append(Vector2(p.x - 34.0, p.x + 34.0))
 	if room.get("loop") != null:          # along the tube the hall is open: no wall to hang on
 		if track.is_empty():

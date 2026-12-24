@@ -43,12 +43,14 @@ static func city(m: Dictionary, form: Dictionary, ar: Array, street: PackedByteA
 		keep.append(Rect2(m.stops[d] - Vector2(7, 5) * T, Vector2(14, 8) * T))
 	_news(m, ar, keep)
 	_line(m, W)
-	_walls(m, rng)
+	var flat := RandomNumberGenerator.new()          # what hangs on walls has dice of its own, so it never moves what stands in the way
+	flat.seed = rng.seed + 11
+	_walls(m, flat)
 	if str(site.get("key", "")) == SHOWCASE:
 		_grand(m, ar, keep)
 	elif Giants.OF_FORM.has(str(m.form)):
 		_giants(m, ar, str(Giants.OF_FORM[str(m.form)]))
-	_houses(m, ar, street, W, rng)
+	_houses(m, ar, street, W, flat)
 	for a in ar:
 		var r: Rect2i = a.r
 		_standing(m, Rect2(Vector2(r.position) * T, Vector2(r.size) * T), 8, keep, rng)

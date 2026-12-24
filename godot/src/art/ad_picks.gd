@@ -35,6 +35,7 @@ var shops: Array = []            # {zone, name, p}
 var arts: Array = []             # painted banners of what is sold (tools/posters_ads.py)
 var vote_arts: Array = []        # and of who wants your vote
 var _turn := {}
+var sprayed := {}                # how often each piece of graffiti hangs here; the floors of a hall share it
 var _near: Array = []            # banners handed out: [name, where]
 const LIGHTS := [Color("#3ddcff"), Color("#ff4fc4"), Color("#8f7bff"), Color("#3dffb8")]      # what holograms are made of
 const Giants := preload("res://src/art/ad_giants.gd")
@@ -297,22 +298,39 @@ func _shuffled(what: String, pool: Array) -> Array:
 		_turn[what + "!"] = _some(pool, pool.size())
 	return _turn[what + "!"]
 
-## Painted graffiti (tools/graffiti.py) that fits a wall `room`: {name, wide,
-## tall}. on: "art" for a wall, "floor" for the ground.
+## Painted graffiti (tools/graffiti.py) for a wall `room`: {name, wide, tall}.
+## The one that fills it best, less so each time it has been used here.
+## on: "art" for a wall, "floor" for the ground.
 func graf(room: Vector2, on := "art") -> Dictionary:
 	var who := str({"clans": "rust", "syndicate": "outlaw", "concord": "concord"}.get(rule, "any"))
-	if rng.randf() < 0.6 and rule != "syndicate":
+	if rng.randf() < 0.6 and (rule != "syndicate" or items.city):
 		who = "any"
-	var l: Array = []
-	while Banners.picture("graf_%s_%d" % [who, l.size()]) != null:
-		l.append("graf_%s_%d" % [who, l.size()])
-	var best := {}
-	for n in _next("graf " + who, _shuffled("graf " + who, l), 3):
-		var one := Banners.height(n, 1.0)
-		var w := minf(room.x, room.y / one)
-		if best.is_empty() or w * w * one > float(best.wide) * float(best.tall) * 1.2:
-			best = {"name": Adverts.art(n, w) if on == "art" else Adverts.floor_art(n, w), "wide": w, "tall": w * one}
-	return best
+	var best := ""
+	var most := 0.0
+	for n in graffs(who):
+		var w := minf(room.x, room.y / Banners.height(n, 1.0))
+		var worth: float = w * w * Banners.height(n, 1.0) * rng.randf_range(0.8, 1.2) / (1.0 + int(sprayed.get(n, 0)))
+		if worth > most:
+			best = n
+			most = worth
+	if best == "":
+		return {}
+	sprayed[best] = int(sprayed.get(best, 0)) + 1
+	var wide := minf(room.x, room.y / Banners.height(best, 1.0))
+	return {"name": Adverts.art(best, wide) if on == "art" else Adverts.floor_art(best, wide), "wide": wide, "tall": Banners.height(best, wide)}
+
+## The painted graffiti of one kind (any, concord, rust, outlaw) this place
+## has: a few in a row of the list, other ones in the system next door and on
+## its station, so no two places near each other look alike.
+func graffs(who: String) -> Array:
+	var all: Array = []
+	while Banners.picture("graf_%s_%d" % [who, all.size()]) != null:
+		all.append("graf_%s_%d" % [who, all.size()])
+	if all.is_empty():
+		return all
+	var n := all.size() if all.size() < 5 else maxi(3, ceili(all.size() * 0.4))
+	var from := si * n + (0 if items.city else all.size() / 2)
+	return range(n).map(func(i): return all[(from + i) % all.size()])
 
 ## Graffiti of the kind this place attracts, in voxels.
 func tag(kind := "tag", who := "") -> String:
