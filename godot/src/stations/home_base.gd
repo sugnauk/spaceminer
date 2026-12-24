@@ -109,6 +109,9 @@ var wwalls: Array = []          # [model, pos, order, angle] on the wood wall la
 var world: Node2D
 var fx: Node2D
 var bg: ColorRect
+var sky: Node2D                 # the space the base floats in, as a still picture
+var sky_drawn := 0
+var shafts: Array = []          # tiles in the narrow gaps between rooms, where no sky shows
 var hud
 var modal = null
 var mates = null                # your crew at home (crew_life.gd)
@@ -213,6 +216,10 @@ func setup(game, o := {}):
 	bg.color = Color("#04060a")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	sky = Node2D.new()
+	sky.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	sky.draw.connect(draw_sky)
+	add_child(sky)
 	world = Node2D.new()
 	add_child(world)
 	under = Node2D.new()
@@ -654,6 +661,7 @@ func build():
 		var rr := Rect2(Vector2(q) * T, Vector2(T, T))
 		bounds_w = rr if first else bounds_w.merge(rr)
 		first = false
+	find_shafts()
 	depth = DeckDepth.new(self)
 	depth.plan_base()
 	# floors (baked per room) and walls round every edge
@@ -1209,6 +1217,8 @@ func build_obs(r: Dictionary):
 ## What you see through an observation deck's glass: deep space, drifting
 ## stars, the edge of the planet the base orbits, now and then a ship.
 func draw_under():
+	for q in shafts:
+		under.draw_rect(Rect2(Vector2(q) * T, Vector2(T, T)).grow(0.5), Color("#04060a"))
 	for vr in obs_views:
 		var rc: Rect2 = vr
 		if not visible_at(rc.get_center(), rc.size.x):
@@ -1651,7 +1661,11 @@ func _process(dt: float):
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
-	bg.size = vs
+	if bg.size != vs:
+		bg.size = vs
+		sky_drawn = 0
+	if sky_drawn < SKY_SETTLES and sky.visible:
+		sky.queue_redraw()
 	vox.view_tan = vt
 	wvox.view_tan = vt
 	wvox.queue_redraw()
@@ -2126,6 +2140,39 @@ func nearest_lamps(n: int) -> Array:
 func air_rooms() -> Array:
 	return rooms.map(func(r): return [Rect2(Vector2(r.rect.position) * T, Vector2(r.rect.size) * T), str(r.key)])
 
+## The base floats in space: the system's own sky behind it (art/air.gd).
+func air_sky() -> Dictionary:
+	return {"dark": 0.2, "hide": [sky]}
+
+## The same sky without its movement, where Atmosphere is light or off: drawn
+## for a few frames, until the nebula's picture is in, then left alone.
+const SKY_SETTLES := 8
+func draw_sky():
+	sky_drawn += 1
+	g.bg.look_out(sky, Rect2(Vector2.ZERO, bg.size), Vector2.ZERO, 0.0)
+	sky.draw_rect(Rect2(Vector2.ZERO, bg.size), Color(0.0, 0.0, 0.01, 0.2))
+
+## Narrow gaps between two rooms are the inside of the base: they stay dark.
+## Wider ones are open to space.
+const SHAFT_MOST := 6
+func find_shafts():
+	var all := Rect2i((bounds_w.position / T).round(), (bounds_w.size / T).round())
+	for y in range(all.position.y, all.end.y):
+		for x in range(all.position.x, all.end.x):
+			var q := Vector2i(x, y)
+			if not tiles.has(q) and (shut_in(q, Vector2i.RIGHT) or shut_in(q, Vector2i.DOWN)):
+				shafts.append(q)
+
+## Floor both ways along d from an empty tile, no more than SHAFT_MOST apart?
+func shut_in(q: Vector2i, d: Vector2i) -> bool:
+	var a := 1
+	while a <= SHAFT_MOST and not tiles.has(q - d * a):
+		a += 1
+	var b := 1
+	while a + b - 1 <= SHAFT_MOST and not tiles.has(q + d * b):
+		b += 1
+	return a + b - 1 <= SHAFT_MOST
+
 ## Glass in the roofs of the rooms you live in: where the sun comes down.
 const SKYLIGHTS := {"quarters": [Vector2(0.62, 0.66), Vector2(44, 40)], "hydro": [Vector2(0.5, 0.42), Vector2(26, 46)],
 	"trophy": [Vector2(0.56, 0.56), Vector2(34, 38)], "hire": [Vector2(0.5, 0.6), Vector2(34, 34)]}
@@ -2170,11 +2217,9 @@ func draw_room(v):
 		if not bool(b.get("below", false)) and visible_at(b.p, 300.0 + LIFT_H):
 			var up := 0.0
 			var sc := float(b.scale)
-			var eng: int = Voxel.ENGINES_IDLE
 			if lk > 0.0 and int(b.hull) == int(g.S.hull_id):
 				up = lk * LIFT_H
 				sc *= 1.0 + lk * 0.35
-				eng = Voxel.ENGINES_RUN
 				v.add_light(b.p, 40.0, 160.0, Color(1.0, 0.7, 0.4), 0.9 * (1.0 - lk))
 			var bp: Vector2 = b.p
 			if hub:
@@ -2188,7 +2233,7 @@ func draw_room(v):
 				ord = 1.0e6 + 1.0        # out through the roof
 			var wings := 1.0 - smoothstep(0.02, 0.3, lk) if int(b.hull) == int(g.S.hull_id) else 1.0      # folded in the bay, out as it lifts
 			var mine: bool = int(b.hull) == int(g.S.hull_id) and g.get("vworld") != null
-			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord, g.vworld.fit.parts.parked(wings) if mine else Parts.state(wings))
+			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), Voxel.ENGINES_IDLE), 4.0 + up, ord, g.vworld.fit.parts.parked(wings) if mine else Parts.state(wings))
 			if hub and ship != null and (launch >= 0.0 or arrive >= 0.0) and int(b.hull) == int(g.S.hull_id):
 				draw_lift(v, b, bp, sc, up, ord)
 			else:
@@ -2467,7 +2512,7 @@ func draw_lift(v, b: Dictionary, bp: Vector2, sc: float, up: float, order: float
 	var jets := smoothstep(0.1, 0.24, launch) if out else 1.0 - smoothstep(0.84, 0.92, arrive)
 	Gear.draw(v, m, bp, ang, sc, gear, up, 0.0, order, tint(int(b.slot)))
 	Gear.jets(v, m, bp, ang, sc, up, 0.0, order, jets, t)
-	Gear.burn(v, m, bp, ang, sc, 4.0 + up, order, (0.15 + 1.2 * smoothstep(0.55, 1.0, launch)) * jets if out else 0.15 * jets, t)
+	Gear.burn(v, m, bp, ang, sc, 4.0 + up, order, Gear.IDLE * jets, t)          # straight up and down: the jets carry it
 
 ## The vapour the jets roll out over the bay floor, and the struts' breath.
 func step_lift(dt: float):

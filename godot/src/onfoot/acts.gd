@@ -24,6 +24,7 @@ const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
+const Tumble := preload("res://src/onfoot/tumble.gd")
 
 const PX := 0.75                 # a fine voxel in world units
 const SIT_DROP := 4.5            # on your knees, everything above the hips is this much lower
@@ -55,6 +56,7 @@ var seqs: Array = []             # {n, k, p, z, a, sc, t0, dur, vz, loop, order}
 var beads: Array = []            # molten metal along a cut: {p, z, t0}
 var acc := 0.0
 var beat := 0.0
+var rolling := false             # a dodge roll was under way at the last beat
 var cut_to := {}                 # the door being cut, to see it give way
 var was_reload := 0.0
 var later := {}                  # what follows once the lid is up: {t, p, what}
@@ -121,6 +123,14 @@ func face(was: float) -> float:
 	var d: Vector2 = at() - s.player.p
 	return d.angle() if d.length() > 2.0 else was
 
+## How far through a dodge roll you are, 0..1.
+func rolled() -> float:
+	return clampf(1.0 - float(s.player.roll) / float(s.ROLL_T), 0.0, 1.0)
+
+## How far you have gone over in one, radians: personal.gd draw() turns you.
+func spin() -> float:
+	return Tumble.angle(rolled()) if float(s.player.roll) > 0.0 else 0.0
+
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
 	var pl: Dictionary = s.player
@@ -128,7 +138,7 @@ func pose() -> String:
 	if pl.moving:
 		legs = Gait.pose(float(pl.walk), true)
 	if float(pl.roll) > 0.0:
-		return "act:sit:slide"
+		return Tumble.pose(rolled())
 	var hand := int(t() * 6.0) % 2
 	if not held.is_empty():
 		match str(held.kind):
@@ -169,12 +179,12 @@ func pose() -> String:
 			return "act:%s:%s:gun" % ["load" if str(s.stats().get("hold", "rifle")) == "rifle" else "loadp", legs]
 	return ""
 
-## On one knee, sliding: how pose() is worn. {} if it isn't one of ours.
+## On one knee, tucked up: how pose() is worn. {} if it isn't one of ours.
 static func parse(ps: String) -> Dictionary:
 	if not ps.begins_with("act:"):
 		return {}
 	var w := ps.split(":")
-	return {"arms": w[1], "legs": w[2], "tool": w[3] if w.size() > 3 else "", "low": w[2] in ["kneel", "slide"]}
+	return {"arms": w[1], "legs": w[2], "tool": w[3] if w.size() > 3 else "", "low": w[2] in ["kneel", "tuck"]}
 
 static func body_model(a: Dictionary) -> String:
 	var n := str(a.arms) + ("" if str(a.legs) == "idle" else "_" + str(a.legs))
@@ -550,7 +560,11 @@ func _done(was: Dictionary):
 func _work():
 	beat += 0.05
 	var pl: Dictionary = s.player
-	if float(pl.roll) > 0.0:
+	var over: bool = float(pl.roll) > 0.0
+	if over != rolling:             # you push off, and your boots come down again
+		rolling = over
+		smoke(pl.p, s.ground_lift(pl.p) - 5.0, 0.75, true)
+	if over or not s.pair.rush.is_empty():
 		smoke(pl.p, s.ground_lift(pl.p) - 5.0, 0.45, true)
 		return
 	if held.is_empty():

@@ -11,7 +11,6 @@ Run from the repo root:
 | seeker | the great telescope: its barrel runs up the nose, and a prism splits its light to the screens |
 | broadsword | the breech of her nose gun, fed by a belt from a drum either side |
 | nightjar | the transmitter: a coil of copper as wide as the nose, tape reels, valves, an ON AIR sign |
-| nomad | a winter garden under the windscreen, with a window seat either side |
 
 A ship also has pieces down the sides of her bridge (vx_sn_<ship>_w and _e).
 Where the hull opens, the lamps and what you bump into are in
@@ -38,7 +37,7 @@ from PIL import Image  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 from atelier import leaves, model  # noqa: E402
-from ship_cabin import DECK, S, body, cushion, front, paint, screen, shell  # noqa: E402
+from ship_cabin import DECK, S, body, front, paint  # noqa: E402
 
 M = V.M
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
@@ -609,77 +608,6 @@ def nightjar():
     return n.m
 
 
-def nomad():
-    """A winter garden under the windscreen: beds of herbs and flowers along
-    the glass, a lemon tree in the middle, a cushioned seat in each corner."""
-    s = S["hlx"]
-    n = Nose("nomad", lambda y: 4.8 - 2.0 * min(max((1.5 - y) / 2.25, 0.0), 1.0) ** 2.0)
-    n.m.g[n.full, 0:DECK] = M[s["k"]]
-    n.on(n.full, "wood_warm")
-    v = np.floor(n.Y * 32).astype(int)
-    u = np.floor(n.X * 32).astype(int) + 400
-    row = v // 7
-    n.on(n.full & (row % 3 == 1), "wood_warm2")
-    n.on(n.full & ((v % 7 == 0) | ((u + row * 37) % 58 == 0)), "bark")
-    n.glass(s, 28)
-    rnd = np.random.RandomState(4)
-    noise = rnd.rand(n.m.sx, n.m.sy)
-    # the bed: a white trough following the glass, soil, and what grows there
-    out = n.room & (n.Y < FORE - 0.1)
-    bed = out & ~(np.abs(n.X) < np.array([n.half(y + 0.62) - 0.95 if y + 0.62 < 2 else 99 for y in n.Y[0]])[None, :]) & (n.Y < 0.9)
-    bed |= out & (n.Y < -0.0)
-    n.m.g[bed, DECK:DECK + 10] = M["helix_white2"]
-    soil = K.erode(bed, 3)
-    n.m.g[soil, DECK + 9] = M["ter_soil"]
-    n.m.g[bed & ~K.erode(bed, 1), DECK + 7] = M["helix_cyan"]
-    plants = [(-3.3, 0.45, "herb"), (-2.95, 0.1, "bloom"), (-2.4, -0.15, "tall"), (-1.85, -0.3, "herb"), (-1.3, -0.35, "bloom"), (-0.75, -0.35, "tall"),
-              (0.75, -0.35, "herb"), (1.25, -0.35, "tall"), (1.8, -0.3, "bloom"), (2.4, -0.15, "herb"), (2.95, 0.1, "tall"), (3.3, 0.45, "bloom")]
-    for i, (x, y, kind) in enumerate(plants):
-        X, Y, Z = n.x(x), n.y(y), DECK + 10
-        t = model(n.m.sx, n.m.sy, n.m.sz)
-        if kind == "tall":
-            leaves(t, [((X, Y, Z + 8), (6, 6, 9)), ((X + 3, Y - 1, Z + 15), (4, 4, 6))], 20 + i, ("pine1", "leaf1", "leaf3"), 0.35)
-        else:
-            leaves(t, [((X - 3, Y, Z + 3), (6, 5, 5)), ((X + 5, Y - 1, Z + 3), (5, 5, 4))], 20 + i, holes=0.25)
-        if kind == "bloom":
-            h = t.heights()
-            c = ("fabric_rust", "ter_flower", "neon_pink", "ivory")[i % 4]
-            for a, b in zip(*np.nonzero((h > 0) & (noise > 0.86))):
-                t.g[a, b, h[a, b]:h[a, b] + 2] = M[c]
-        n.m.g[(n.m.g == 0) & (t.g != 0)] = t.g[(n.m.g == 0) & (t.g != 0)]
-    # the lemon tree
-    n.drum(0, 0.05, 13, 0, 12, "copper", 15)
-    n.drum(0, 0.05, 12, 11, 12.5, "ter_soil")
-    n.pipe([(0, 0.05, 12), (0.03, 0.03, 22), (-0.03, 0.0, 25)], 2, "bark")
-    t = model(n.m.sx, n.m.sy, n.m.sz)
-    leaves(t, [((0, n.y(0.0), DECK + 28), (17, 13, 10)), ((-11, n.y(0.15), DECK + 24), (9, 8, 7)), ((12, n.y(0.1), DECK + 25), (9, 8, 7))], 3, holes=0.24)
-    n.m.g[(n.m.g == 0) & (t.g != 0)] = t.g[(n.m.g == 0) & (t.g != 0)]
-    for x, y, z in ((-0.4, 0.42, 21), (0.1, 0.42, 26), (0.42, 0.36, 22), (-0.12, 0.38, 34), (0.28, 0.2, 35), (-0.36, 0.1, 31)):
-        n.ball(x, y, z, 2.6, "opt_yellow")
-    # a window seat in each corner, facing in: long cushions, a blanket, a book
-    for sx in (-1, 1):
-        a, b = sorted((sx * 2.0, sx * 4.25))
-        n.box(a, 1.0, b, 1.72, 0, 8, "wood_warm2")
-        n.box(a, 1.68, b, 1.72, 6, 8, "wood_warm")
-        mid = (a + b) / 2.0
-        for x0, x1, c in ((a + 0.05, mid - 0.02, "fabric_oat"), (mid + 0.02, b - 0.05, "fabric_oat")):
-            cushion(n.m, n.x(x0), n.y(1.68), n.x(x1), n.y(1.05), DECK + 8, DECK + 12, c, "fabric_oat2")
-        for x, c in ((sx * 4.0, "fabric_rust"), (sx * 3.6, "fabric_sage")):
-            cushion(n.m, n.x(x - 0.22), n.y(1.3), n.x(x + 0.22), n.y(1.05), DECK + 11, DECK + 20, c)
-    n.box(2.1, 1.02, 2.55, 1.74, 11, 13, "blue2")
-    for k in range(4):
-        n.box(2.1, 1.05 + k * 0.18, 2.55, 1.1 + k * 0.18, 13, 14, "ivory2")
-    n.box(-2.6, 1.2, -2.3, 1.45, 12, 14, "red2")
-    n.box(-2.58, 1.2, -2.32, 1.43, 14, 15, "ivory")
-    # between seat and screens: a watering can, a basket of lemons
-    n.drum(-1.62, 1.3, 5, 0, 9, "teal")
-    n.pipe([(-1.5, 1.3, 5), (-1.25, 1.2, 12)], 1.2, "teal2")
-    n.drum(1.6, 1.3, 7, 0, 7, "wood_warm2", 8)
-    for x, y in ((1.5, 1.25), (1.68, 1.22), (1.6, 1.4)):
-        n.ball(x, y, 8, 3, "opt_yellow")
-    return n.m
-
-
 # ================================================================ down the sides of the bridge
 
 
@@ -779,34 +707,16 @@ def nightjar_side(m, s):
 
 
 def nomad_side(m, s):
-    """Low shelves: books, a pot plant, a radio, a rolled blanket."""
-    X, Y = K.xy(m)
-    hy = m.sy / 2.0
-    rnd = random.Random(6)
-    m.box(-13, -hy + 1, 0, 3, hy - 1, 13, "wood_warm2")
-    m.box(-13, -hy, 13, 4, hy, 15, "wood_warm")
-    front(m, -11, 1, 3, 11, "bark2")
-    for k in range(4):
-        front(m, -10 + k * 3, -8 + k * 3, 3, 9 + k % 2, ("teal2", "red2", "ochre", "blue2")[k])
-    y = -hy + 24
-    while y < hy - 18:
-        w = rnd.choice((2, 3))
-        m.box(-11, y, 15, -2 + rnd.randint(-2, 1), y + w - 0.2, 23 + rnd.randint(-2, 3), rnd.choice(("red2", "teal2", "ochre", "ivory2", "blue2", "fabric_rust", "olive")))
-        y += w
-    m.cylinder((-5, hy - 9, 15), 5, 7, "z", "helix_white2", r2=6)
-    leaves(m, [((-5, hy - 9, 28), (8, 7, 7)), ((-1, hy - 13, 24), (5, 5, 5))], 9, holes=0.25)
-    m.box(-11, -hy + 3, 15, 0, -hy + 18, 23, "fabric_rust")
-    m.box(-10, -hy + 2, 16, -1, -hy + 3, 22, "ivory2")
-    m.box(-9, -hy + 1.5, 17, -5, -hy + 2.5, 21, "gunmetal")
-    m.box(-3, -hy + 1.5, 18, -1, -hy + 2.5, 20, "lamp_amber")
+    """Lit keys and screens for the air, the water and the course."""
+    desk(m, s, ("cyan_dim", "helix_white2"), ("helix_glow", "helix_white", "lamp_amber"), 6)
 
 
-NOSES = {"seeker": seeker, "broadsword": broadsword, "nightjar": nightjar, "nomad": nomad}
+NOSES = {"seeker": seeker, "broadsword": broadsword, "nightjar": nightjar}
 SIDES = {"seeker": ("hlx", 2.3, seeker_side), "broadsword": ("war", 2.3, broadsword_side),
          "nightjar": ("umb", 2.3, nightjar_side), "nomad": ("hlx", 2.3, nomad_side)}
 
 
-MORE = ("ship_noses_hull", "ship_noses_bay", "ship_noses_small", "ship_noses_large", "ship_noses_thessil", "ship_noses_cut", "ship_noses_classics")
+MORE = ("ship_noses_hull", "ship_noses_bay", "ship_noses_small", "ship_noses_large", "ship_noses_thessil", "ship_noses_cut", "ship_noses_works", "ship_noses_classics")
 
 
 def models(want=()):

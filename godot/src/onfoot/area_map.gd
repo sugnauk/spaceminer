@@ -317,6 +317,11 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 	for poi in d.pois:
 		var q: Dictionary = poi.duplicate()
 		q.p = (poi.p as Vector2) * T
+		if n != null and str(q.get("to", "")) == "hangar":      # the way to your ship ends at its lift, not in the cargo bay beside it
+			var fronts: Array = n.lifts.filter(func(l): return int(l.to) == -1).map(func(l): return n.lift_front(l))
+			fronts.sort_custom(func(u, v): return (u as Vector2).distance_to(q.p) < (v as Vector2).distance_to(q.p))
+			if not fronts.is_empty():
+				q.p = fronts[0]
 		pois.append(q)
 	if n != null and not d.has("line"):
 		for st in n.stops:

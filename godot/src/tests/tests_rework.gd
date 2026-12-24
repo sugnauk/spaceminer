@@ -1901,12 +1901,22 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 		off = maxf(off, absf(sv.block_pos(h, int(i)).y - hulk.p.y - 10.0))
 	ok(sv.hulk_state(hid).cut.size() >= 3 and off <= J.brush() + 6.0, "pointing washes a path where you sweep (%d patches, %.0f off the line)" % [sv.hulk_state(hid).cut.size(), off])
 	ok(J.left(h) < sv.hull_left(hid) and sv.hulk_tex(h) != null, "half worn patches show and count")
+	# the hit: the metal glows where the beam is and cools behind it, each patch
+	# jolts the hulk, and the cut is drawn at the height the metal has now
+	ok(J.heat.has(hid) and not J.heat[hid].is_empty(), "the metal glows under the beam")
+	ok(J.kick_id == hid and J.shove(hid).length() <= J.JOLT and J.shove("other") == Vector2.ZERO, "a patch going jolts its own hulk")
+	var gone := int(sv.hulk_state(hid).cut[0])
+	var still: int = J.blocks_left(h).filter(func(i): return not J.wear[hid].has(i))[0]
+	ok(sv.height_at(h, sv.block_pos(h, still)) > 0.0 and sv.height_at(h, sv.block_pos(h, gone)) < float(bl.depth) * 1.5, "the metal has a height to hit")
+	ok(sv.height_at(h, h.p + Vector2(2000, 0)) == 0.0, "and none off the hulk")
 	# pointing behind you, the head takes its time
 	var a0: float = J.ang
 	for i in range(30):
 		sv.step(dt, true, false, g.S.player + Vector2(10, 100))
 	ok(absf(wrapf(J.ang - a0, -PI, PI)) < 0.5, "it can't whip round")
-	sv.step(dt, false, false)
+	for i in range(int(J.COOL * 60.0) + 5):
+		sv.step(dt, false, false)
+	ok(J.heat.is_empty() and J.shove(hid) == Vector2.ZERO, "and it all cools and settles once the beam is off")
 	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
 	g.S.facing = PI
 
@@ -6711,6 +6721,7 @@ func test_guided_start():
 	g.ui.modal.hide()
 	gs.skip()
 	ok(not gs.active() and bool(gs.st().skipped), "guided: Skip tutorial ends it")
+	ok(g.travel_events.first_trip(), "guided: and the way to your first job is safe from ambushes")
 	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
 	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
 	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
@@ -7830,6 +7841,34 @@ func test_travel_events():
 	ok(early == 0, "no events in a new game's first minutes or during the tutorial")
 	g.S.play_time = 5000.0
 	g.guided.st().step = "done"
+	# --- nobody ambushes you on the way to your first job after it
+	g.S[te.store_key] = te.store_default()
+	te.start_safe()
+	var kinds := {}
+	for i in range(400):
+		te.st().safe.until = INF          # the trips below fly past its time limit
+		var k: String = te.roll_trip("outer", "jump")
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	ok(not kinds.has("ambush") and int(kinds.get("distress", 0)) > 0, "after the tutorial trips bring calls but no ambush (%s)" % str(kinds))
+	te.st().clock = 99999.0
+	te.st().last = 0.0
+	te.st().since = te.MIN_TRIPS
+	ok(te.lock() == "" and not te.freight_ambush(), "nor do pirates come for your freight")
+	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "failed"})
+	ok(te.first_trip(), "a failed job doesn't end it")
+	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "done"})
+	ok(not te.first_trip(), "a finished one does")
+	te.start_safe()
+	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
+	ok(not te.first_trip(), "and so does one from the contract board")
+	te.start_safe()
+	te.st().clock = float(te.st().clock) + te.FIRST_SAFE + 1.0
+	ok(not te.first_trip(), "it runs out if you never finish one")
+	kinds = {}
+	for i in range(400):
+		var k: String = te.roll_trip("outer", "jump")
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	ok(int(kinds.get("ambush", 0)) > 0, "and ambushes are back")
 	# --- never while docked
 	g.S[te.store_key] = te.store_default()
 	var wi := int(g.S.current)
@@ -10498,10 +10537,17 @@ func test_landings():
 		ok(sc.pfly == null and L.landed(), "over the pad it sets down and you are at the ramp")
 		sc.start_pad_fly("out")
 		ok(sc.pfly != null and sc.pfly.mode == "out", "lift-off is flown from the same pad")
+		var up_burn := 0.0
+		var off_burn := 0.0
 		for i in range(30 * 8):
 			sc._process(1.0 / 30.0)
+			if sc.pfly != null and sc.pfly.stage == "rise":
+				up_burn = maxf(up_burn, sc.pfly.thrust)
+			elif sc.pfly != null:
+				off_burn = maxf(off_burn, sc.pfly.thrust)
 			if not L.landed():
 				break
+		ok(up_burn <= 0.12 and off_burn > 1.0, "straight up on the jets: the main engines only build up as it flies off (%.2f, %.2f)" % [up_burn, off_burn])
 		ok(not L.landed(), "the flown lift-off hands over to the climb and you are back in space")
 	# --- an old save without the store gets the default
 	var old: Dictionary = g.S.duplicate(true)
