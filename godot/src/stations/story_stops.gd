@@ -21,10 +21,10 @@ var spots: Array = []            # {d: its display, sp: the stop, who, t}
 var sig := ""
 var marks: Control               # over the world, under the panels
 
-func _init(r):
+func _init(r, place := ""):
 	room = r
 	g = r.g
-	id = str(r.opts.get("mother", ""))
+	id = place if place != "" else str(r.opts.get("mother", ""))
 	marks = Control.new()
 	marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	marks.draw.connect(func(): draw_marks(marks, room.to_screen))

@@ -343,6 +343,9 @@ func make_crowd(seed_: int):
 		return c
 	return Crowd.new(self, seed_)
 
+func make_quarter(f: int):
+	return OruunQuarter.new(self, f)
+
 func make_depth():
 	return HallDepth.new(self)
 
@@ -587,7 +590,7 @@ func aisles(f: int) -> Array:
 func build():
 	var qf := floor_index(OruunQuarter.ID)
 	if str(FLOORS[qf].id) == OruunQuarter.ID:
-		quarter = OruunQuarter.new(self, qf)
+		quarter = make_quarter(qf)
 	depth = make_depth()
 	for f in range(FLOORS.size()):
 		props.append([])
@@ -1313,7 +1316,7 @@ func light_floor(f: int):
 	if quarter == null:
 		return
 	var q := is_quarter(f)
-	var lk: Dictionary = OruunQuarter.LOOK if q else rs
+	var lk: Dictionary = quarter.look if q else rs
 	lamp_col = Color(str(lk.lamp)) if q or not den else DEN_LAMP
 	lamp_k = float(lk.lamp_k)
 	pool_col = Color(str(lk.pool))

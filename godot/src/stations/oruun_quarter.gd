@@ -118,12 +118,17 @@ const TALK := {
 		"Cut from the keel of the first ship to arrive. Anyone may ring it once: to say hello, to say goodbye, or because they could not resist."]},
 }
 const DISHES := ["chime_bowl", "lownote_broth", "sunroot_cakes"]
+const HomeTalk := preload("res://src/stations/home_talk.gd")
 const COUNTER_BED := 13.0       # oruun.py
 const PLINTH_BED := 10.0
 const RING := 5.0               # seconds a note spreads over the pool
 
 var room
 var f := 0
+var places: Dictionary = PLACES   # home_garden.gd has its own rooms, light and people
+var look: Dictionary = LOOK
+var share := SHARE
+var green := GREEN
 var signs: Array = []           # [name, point, height] for shop_signs.gd
 var floor_signs: Array = []     # [name, point]: names set in the floor
 var rung := -100.0              # when the Great Chime was last rung
@@ -139,7 +144,7 @@ static func floor_for(g, wi: int, own_station := false) -> Dictionary:
 	return FLOOR
 
 static func talk(item: Dictionary) -> Dictionary:
-	return TALK.get(str(item.key), {})
+	return TALK.get(str(item.key), HomeTalk.TALK.get(str(item.key), {}))
 
 ## The card for something you can listen to or look at.
 static func fill_info(d: Dictionary, item: Dictionary, g = null):
@@ -195,7 +200,7 @@ func keeper(place: int, role: String, head: String, x: float, y: float, face: fl
 	room.solids.append(Rect2(p - Vector2(8, 5), Vector2(16, 10)))
 
 func sign_over(k: String, x: float, y: float, up: float):
-	signs.append([str(PLACES[k].name).to_upper(), at(x, y), up])
+	signs.append([str(places[k].name).to_upper(), at(x, y), up])
 
 ## A cushion someone may sit on, facing `face`.
 func seat(x: float, y: float, face: float, lane: int, dx := INF, via: Array = []):
@@ -274,10 +279,10 @@ func _street():
 
 ## West terrace: the stove, a counter of three dishes, tables in front.
 func _kitchen():
-	var z := int(PLACES.kitchen.zone)
+	var z := int(places.kitchen.zone)
 	prop("vx_or_kitchen", 16.0, 15.2, Vector2(168, 30))
-	keeper(z, "kin", "dusk", 15.1, 16.45, PI * 0.5, PLACES.kitchen.r)
-	keeper(z, "cook", "chef", 17.6, 16.4, PI * 0.5, PLACES.kitchen.r)
+	keeper(z, "kin", "dusk", 15.1, 16.45, PI * 0.5, places.kitchen.r)
+	keeper(z, "cook", "chef", 17.6, 16.4, PI * 0.5, places.kitchen.r)
 	room.keepers.back()["oruun"] = Thessil.worker("cook", rng, room.HALL_SLOT)      # a neighbour cooks here too
 	prop("vx_or_counter", 16.0, 17.5, Vector2(168, 18))
 	block(12.0, 14.6, 12.5, 17.9)
@@ -398,7 +403,7 @@ func use(d: Dictionary):
 		rung = room.t             # the Chime answers the recording
 		room.g.audio.play("discover", Vector2.ZERO, -10.0)
 		return
-	d.item.line = (int(d.item.get("line", 0)) + 1) % (TALK[k].lines as Array).size()
+	d.item.line = (int(d.item.get("line", 0)) + 1) % (talk(d.item).lines as Array).size()
 
 ## A display in the quarter: a dish on the counter, a tool over its plinth.
 func draw_item(v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
