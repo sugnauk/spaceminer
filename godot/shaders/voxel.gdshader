@@ -37,6 +37,7 @@ render_mode unshaded;
 
 uniform sampler2D palette : filter_nearest;     // 256 wide: colour; (emit/4, metal); then the same two rows for each book (book_row)
 uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
+uniform sampler2D coats : filter_nearest;       // ship paint: what a coat covers on each hull, a row a hull (art/voxel/pipeline/coats.py)
 uniform sampler2D cloths : filter_nearest;      // capes and coat tails, a row each (onfoot/cloth.gd)
 uniform sampler2D skins : filter_nearest;       // how the bent ones among them hang (art/bent.gd)
 uniform sampler2D limbs : filter_nearest;       // parts of the giant beasts, posed any way round, a row each (art/limbs.gd)
@@ -756,6 +757,20 @@ void fragment() {
 				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 4 : 3), 0).rgb;
 		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168 || mat == 234))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 || mat == 168 ? 1 : 0), 0).rgb;
+		// a painted ship: a slot whose alpha names a hull (refit.gd coat())
+		// covers that hull's own plating, not only its safety paint
+		if (atlas && !person && li >= livery_from) {
+			vec4 paint = texelFetch(tints, ivec2(li, 0), 0);
+			if (paint.a < 0.998) {
+				vec4 coat = texelFetch(coats, ivec2(mat, 254 - int(paint.a * 255.0 + 0.5)), 0);
+				if (coat.r > 0.1) {
+					if (coat.r > 0.6) paint = texelFetch(tints, ivec2(li, 1), 0);
+					float s = coat.g * 255.0 / 128.0;
+					albedo = mix(texelFetch(palette, ivec2(mat, book), 0).rgb, mix(paint.rgb * min(s, 1.0), vec3(1.0), max(s - 1.0, 0.0) * 0.5), coat.b);
+					metal = mix(metal, 0.15, coat.b);
+				}
+			}
+		}
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
 		bool fring = mat >= 108 && mat <= 113 && mat % 2 == 1;

@@ -103,17 +103,18 @@ const FLIGHT_K := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
 func hull_scale() -> float:
 	return float(FLIGHT_K.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), 1.0))
 
-## The player's paint scheme (purchases.refit): the hull's orange safety
-## paint is swapped for the PAINT_SLOT tint. Factory finish draws untinted.
+## The player's paint scheme (purchases.refit), in the PAINT_SLOT tint: which
+## scheme on which hull it holds. Factory finish draws untinted.
 var paint_applied := ""
 
 func paint_tint() -> Color:
 	var key: String = Refit.paint_of(g.S, int(g.S.hull_id))
 	if key == "" or Refit.paint_def(key).is_empty():
 		return Color(0, 0, 0, 1)
-	if key != paint_applied:
+	var on := "%s@%d" % [key, int(g.S.hull_id)]
+	if on != paint_applied:
 		Refit.paint_into(layer, Refit.PAINT_SLOT, g.S, int(g.S.hull_id))
-		paint_applied = key
+		paint_applied = on
 	return Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1)
 
 func hull_name() -> String:
@@ -2251,7 +2252,7 @@ var thumb_root: Node
 func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Color(0, 0, 0, 1), tilt := THUMB_TAN, room := 0.85) -> Texture2D:
 	if not layer.has_sprite(name):
 		return null
-	var key := "%s|%d|%d|%.2f|%s|%.2f|%.2f" % [name, size.x, size.y, angle, tint.to_html(), tilt, room]
+	var key := "%s|%d|%d|%.2f|%s|%.2f|%.2f|%s" % [name, size.x, size.y, angle, tint.to_html(), tilt, room, paint_applied if tint.r8 % 64 == Refit.PAINT_SLOT else ""]
 	if thumbs.has(key):
 		return thumbs[key].get_texture()
 	if thumb_root == null:

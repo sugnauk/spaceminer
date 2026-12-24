@@ -1074,7 +1074,7 @@ func _stands():
 			# each paint scheme in its own colours (as in exchange.gd)
 			var pd: Dictionary = Refit.paint_def(str(items_z[int(sd.n)].key))
 			stands[-1].slot = PAINT_SLOTS[int(sd.n)]
-			vox.set_tint(PAINT_SLOTS[int(sd.n)], Color(str(pd.col)), Refit.accent_of(pd))
+			Refit.coat(vox, PAINT_SLOTS[int(sd.n)], pd, int(g.S.hull_id))
 
 ## What a flagship store lays out on its stands (map "pick"): the guns, the
 ## magazines, the local makes or the medium ships.
