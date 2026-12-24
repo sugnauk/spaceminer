@@ -408,7 +408,7 @@ class Fade extends Seq:
 		ci.draw_rect(Rect2(Vector2.ZERO, ci.size), Color(0.02, 0.03, 0.08, veil_alpha(k, 0.4)))
 		title(ci, tr, k, ci.hub.g)
 
-## Hyperspace: the ship flies past slow star streaks and the real planets.
+## Hyperspace: the ship flies past ribbons of light, stars and real planets.
 ## WASD / the stick steers the ship inside the tunnel and the tunnel bends
 ## towards it, so the jump plays rather than waits. The system changes at the
 ## midpoint, when the tunnel covers the world; if anything is still loading,
@@ -458,7 +458,7 @@ class JumpTunnel extends Seq:
 		tr.off = off
 		tr.on_t = float(tr.get("on_t", 0.0)) + dt * on
 	## The tunnel in true perspective: a camera rides behind the ship toward a
-	## steady far light. Star streaks slide by well clear of the ship, a gate
+	## steady far light. Clouds, ribbons of light and star streaks slide by, a gate
 	## jump flies down a run of its gate's rings, and the lane bends toward
 	## where you steer.
 	const SPEED := 7.0              # tunnel units a second
@@ -510,7 +510,6 @@ class JumpTunnel extends Seq:
 			var col := Color(1.0, 0.93, 0.82) if i % 5 == 0 else (c1 if i % 3 else c2).lerp(Color.WHITE, 0.55)
 			ci.draw_polyline_colors(PackedVector2Array([a, b]), PackedColorArray([Color(col, 0.8 * al * float(fr.strength)), Color(col, 0.0)]), clampf(7.0 / z, 1.2, 4.0), true)
 
-	static var look := 2
 	## Clouds of gas far out round the lane, drifting past.
 	func _clouds(ci: Control, tr: Dictionary, c1: Color, c2: Color):
 		var fr: Dictionary = tr._fr
@@ -527,7 +526,9 @@ class JumpTunnel extends Seq:
 
 	## Ribbons of light winding down the lane's walls, soft at both edges.
 	const RIBBONS := 6
-	const RIBBON_N := 40
+	const RIBBON_N := 72           # steps along one
+	const RIBBON_X: Array[float] = [-1.0, -0.5, 0.0, 0.5, 1.0]     # points across it...
+	const RIBBON_A: Array[float] = [0.0, 0.38, 1.0, 0.38, 0.0]     # ...and how bright each is
 	func _ribbons(ci: Control, tr: Dictionary, c1: Color, c2: Color):
 		var fr: Dictionary = tr._fr
 		var s := dist(tr) * STAR_PACE * (0.4 if g_reduced else 1.0)
@@ -547,29 +548,15 @@ class JumpTunnel extends Seq:
 				var wide := 0.2 + 0.1 * sin(w * 1.3 + r)
 				var al := (0.36 + 0.2 * sin(w * 2.1 + r * 1.3)) * float(fr.strength) * smoothstep(0.0, 1.0, (z - 0.75) / 2.0) * smoothstep(0.0, 1.0, (1.0 - u) / 0.35)
 				var c := _axis(tr, z, fr.t, fr.fly)
-				for e in [-1.0, 0.0, 1.0]:
-					pts.append(_pt(fr.cam, c + Vector2.from_angle(a + wide * e) * R, z))
-					cols.append(Color(col.lerp(Color.WHITE, 0.25), al if e == 0.0 else 0.0))
+				var n := RIBBON_X.size()
+				for e in range(n):
+					pts.append(_pt(fr.cam, c + Vector2.from_angle(a + wide * RIBBON_X[e]) * R, z))
+					cols.append(Color(col.lerp(Color.WHITE, 0.25), al * RIBBON_A[e]))
 				if j > 0:
-					var k := pts.size() - 6
-					for q in [k, k + 1]:
-						idx.append_array(PackedInt32Array([q, q + 1, q + 3, q + 1, q + 4, q + 3]))
+					var k := pts.size() - n * 2
+					for q in range(k, k + n - 1):
+						idx.append_array(PackedInt32Array([q, q + 1, q + n, q + 1, q + n + 1, q + n]))
 		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)
-
-	## Hoops of plasma, one every couple of seconds, turning slowly, and a few
-	## voxel motes that float by.
-	func _hoops(v, tr: Dictionary, c1: Color, c2: Color):
-		var fr: Dictionary = tr._fr
-		var s := dist(tr) * RING_PACE
-		var gap := 5.5
-		var first := int(floor(s / gap))
-		for j in range(4):
-			var i := first + j
-			var z := float(i) * gap - s
-			if z < 0.8 or z > ZFAR:
-				continue
-			var melt := 1.0 - 0.8 * smoothstep(0.0, 1.0, (ZFAR - z) / 6.0) * smoothstep(0.0, 1.0, (z - 0.8) / 1.5)
-			Energy.loop(v, "halo", _pt(fr.cam, _axis(tr, z, fr.t, fr.fly), z), 0.0, float(fr.t) * (0.15 if i % 2 else -0.15) + i * 1.9, float(fr.rk) * TUBE_R * 1.25 * float(fr.cam.f) / z / Energy.HALO_R, float(i) * 0.13, v.energy(c1 if i % 2 else c2, -0.35, melt), -z)
 
 	## A flown trip's line from far ahead down to the ship.
 	func _line(ci: Control, tr: Dictionary):
@@ -602,8 +589,6 @@ class JumpTunnel extends Seq:
 		var first := int(floor(s / gap))
 		var R: float = float(fr.rk) * TUBE_R
 		var far: Vector2 = fr.far
-		if look >= 3 and not tr.opts.has("gate"):
-			_hoops(v, tr, _col(tr), _col2(tr))
 		v.add_light(far, 200.0, float(cam.f) * 1.2, Color(tr.opts.get("gate", Color(0.6, 0.85, 1.0))).lerp(Color.WHITE, 0.4), 0.55)
 		v.add_light(_pt(cam, Vector2(tr.steer) * K + Vector2(0, 0.7), SHIP_Z), 60.0, float(cam.f) * 0.5, Color(0.5, 0.75, 1.0), 0.35)
 		for j in range(int(ZFAR / gap) + 1 if gate else 0):
@@ -665,7 +650,7 @@ class JumpTunnel extends Seq:
 	static func _col2(tr: Dictionary) -> Color:
 		return (tr.opts.gate as Color).lerp(Color(0.75, 0.4, 1.0), 0.55) if tr.opts.has("gate") else Color(0.62, 0.38, 1.0)
 
-	## The veil draws the back (the dark, the far light, stars), then come the
+	## The veil draws the back (the dark, the far light, clouds, ribbons, stars), then the
 	## real planets (galaxy/travel_planets.gd); a voxel layer over them draws
 	## your ship and a gate's rings (_ring_vox); an effects layer over that
 	## draws a flown trip's line and bracket (_body stage 1).
@@ -758,8 +743,7 @@ class JumpTunnel extends Seq:
 			_soft(ci, far, size.y * 0.7, Color(c1.lerp(c2, 0.5), 0.22 * strength))
 			_soft(ci, far, size.y * 0.16, Color(c1.lerp(Color.WHITE, 0.5), 0.45 * strength))
 			_clouds(ci, tr, c1, c2)
-			if look >= 2:
-				_ribbons(ci, tr, c1, c2)
+			_ribbons(ci, tr, c1, c2)
 			_stars(ci, tr, c1, c2)
 			# the drive's glow round the ship
 			_soft(ci, _pt(cam, ship_xy, SHIP_Z), size.y * 0.34, Color(c1, 0.3 * strength))
