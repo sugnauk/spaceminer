@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.333.0 (2026-12-24)
+
+- Nine more planet outposts have a plan, ground and houses of their own: Brimstone Outpost, Rivet Rest, Camp Tempest, Camp Paradox, Pithead Depot, Severance Outpost, Fort Driftbone, Camp Chorus and Lattice Waypoint.
+- New landmarks to find there: a bath house over hot springs, the press that riveted a town together, a coil that catches lightning, a ring with only one side, a pithead with its wheels turning, a clock over a company gate, a skull with a street running down its ribs, an organ of bone and a tower of lit comb.
+- New ground underfoot: sand melted to glass by lightning, comb, and steel tread plate.
+
 ## v0.332.0 (2026-12-24)
 
 - The Oruun and the Thessil have a third level of trust: Partner. You earn it by finishing a joint project with a human ship maker, once a Friend's trust is full.
