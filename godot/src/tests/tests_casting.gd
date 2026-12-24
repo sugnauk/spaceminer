@@ -55,6 +55,8 @@ func test_ships():
 	for k in ["outrider", "gaff"]:
 		ok("_" + k in crews, "the %s flies in a crew" % k)
 		got["vx_ship_" + k] = true
+	for m in preload("res://src/factions/kith_ships.gd").SHIPS:      # and the peaceful aliens fly their own (traffic.gd)
+		got[m] = true
 	all_in(g.db.data.HULLS.map(func(x): return "vx_ship_" + str(x.key)), got, "every ship")
 	for part in ca.PARTS:
 		for sz in ["S", "M", "L"]:

@@ -182,7 +182,7 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	fore = texels(open, s, u) if open.has_area() else Vector4.ZERO
 	if open.has_area():
 		var w: Array = Noses.of(ship).w
-		fore_w = Vector2((float(w[0]) - float(w[1])) * ShipLayout.T / u, 0.0 if Noses.of(ship).get("walk", false) else maxf(1.0, roundf(0.3 * ShipLayout.T / u)))
+		fore_w = Vector2((float(w[0]) - float(w[1])) * ShipLayout.T / u, 0.0 if Noses.of(ship).get("glass", false) else maxf(1.0, roundf(0.3 * ShipLayout.T / u)))
 	_set_nose()
 	layer.material.set_shader_parameter("hole_rect", hole)
 	layer.material.set_shader_parameter("door_rect", door)

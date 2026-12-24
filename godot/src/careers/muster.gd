@@ -31,7 +31,8 @@ const MEND := 0.35              # of your hull, from each friend who comes throu
 const GOOD := Color("#8fe07a")
 const RED := Color("#ff5a4a")
 ## Lightning between the spires, and their glow: [strand, its second thread].
-const WEB := {"vharr": [Color(1.0, 0.24, 0.32), Color(0.9, 0.32, 0.65)], "concord": [Color(0.35, 0.72, 1.0), Color(1.0, 0.82, 0.45)]}
+const WEB := {"vharr": [Color(1.0, 0.24, 0.32), Color(0.9, 0.32, 0.65)], "concord": [Color(0.35, 0.72, 1.0), Color(1.0, 0.82, 0.45)],
+	"rust": [Color(1.0, 0.58, 0.20), Color(1.0, 0.86, 0.50)]}
 
 var g
 var web_t := 0.0

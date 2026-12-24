@@ -1,0 +1,12 @@
+{
+ "name": "vx_kell_pad",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 38,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}
