@@ -3,6 +3,8 @@ extends RefCounted
 ## they do, pods and rescues, and them walking about (stations/crew_life.gd).
 ## Run with the headless suite in tests.gd.
 
+const Oruun := preload("res://src/stations/oruun.gd")
+const Thessil := preload("res://src/stations/thessil.gd")
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 const Crew := preload("res://src/onfoot/crew.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
@@ -48,13 +50,23 @@ func test_crew_people():
 		for s in ["helmet", "torso", "legs"]:
 			earned += 1 if Bosses.earned(str((c.set as Dictionary).get(s, ""))) else 0
 	ok(names.size() > 200, "crew: 300 people have many names (%d)" % names.size())
-	ok(kinds.size() == 3, "crew: humans, Oruun and robots")
+	ok(kinds.size() == 4, "crew: humans, Oruun, Thessil and robots")
 	ok(str(Gen.roll("same")) == str(Gen.roll("same")), "crew: the same person every time")
 	for k in Gen.SPECIAL:
 		var c := Gen.special(k)
 		ok(str(c.name) != "" and Gen.JOBS.has(c.job), "crew: %s is somebody" % k)
 		earned += 1 if Bosses.earned(str((c.set as Dictionary).get("torso", ""))) else 0
 	ok(earned == 0, "crew: nobody wears armour only bosses drop (%d)" % earned)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var odd := 0
+	for i in range(120):      # robes, armour or a coat: whatever a neighbour has on, they can join
+		var them = [Oruun, Thessil][i % 2]
+		var look: Dictionary = them.passer(rng, [0], i % 3 == 0)
+		var c := Gen.from_npc({"style": "oruun", "look": look}, "neighbour:%d" % i)
+		var race := "thessil" if i % 2 == 1 else "oruun"
+		odd += 0 if c.kind == race and str(c.folk.get("face", "")) == "vx_chr_%s_head_%s" % [race, look.head] and str(c.folk.get("race", "oruun")) == race else 1
+	ok(odd == 0, "crew: Oruun and Thessil out of a crowd keep their own face (%d)" % odd)
 	var m := _take("saved")
 	var back = JSON.parse_string(JSON.stringify(m))
 	ok(Gen.plain(back.folk) == m.folk, "crew: their clothes come back from a save")
