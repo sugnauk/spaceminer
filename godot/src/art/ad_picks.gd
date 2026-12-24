@@ -11,6 +11,7 @@ const Adverts := preload("res://src/art/adverts.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
+const WallPaint := preload("res://src/art/wall_paint.gd")
 const Banners := preload("res://src/art/banners.gd")
 const DISHES := ["noodles", "burger", "coffee", "skewers", "ribs", "fizz", "brew", "hotpot", "star_cake", "gold_rum", "banner_ale", "lantern_crab"]
 ## Hulls with a banner of their own, by maker.
@@ -318,6 +319,35 @@ func graf(room: Vector2, on := "art") -> Dictionary:
 	sprayed[best] = int(sprayed.get(best, 0)) + 1
 	var wide := minf(room.x, room.y / Banners.height(best, 1.0))
 	return {"name": Adverts.art(best, wide) if on == "art" else Adverts.floor_art(best, wide), "wide": wide, "tall": Banners.height(best, wide)}
+
+## Graffiti in the wall's own blocks (art/wall_paint.gd) for a room of this many
+## cells: the piece that fills it best, less so each time it has been used
+## here; "" if none fits.
+func graf_cells(room: Vector2) -> String:
+	var who := str({"clans": "rust", "syndicate": "outlaw", "concord": "concord"}.get(rule, "any"))
+	if rng.randf() < 0.6 and (rule != "syndicate" or items.city):
+		who = "any"
+	var best := ""
+	var most := 0.0
+	for n in graffs(who):
+		var c := WallPaint.size(str(n).trim_prefix("graf_"))
+		var worth: float = c.x * c.y * rng.randf_range(0.8, 1.2) / (1.0 + int(sprayed.get(n, 0)))
+		if c.x <= room.x and c.y <= room.y and worth > most:
+			best = n
+			most = worth
+	if best != "":
+		sprayed[best] = int(sprayed.get(best, 0)) + 1
+	return best.trim_prefix("graf_")
+
+## The same as a painted stretch of blockwork for a wall `room` (world units):
+## {name, wide, tall}, {} if none fits.
+func graf_wall(room: Vector2) -> Dictionary:
+	var u: float = WallPaint.FINE * 1.5
+	var pic := graf_cells(room / u - Vector2(WallPaint.RIM))
+	if pic == "":
+		return {}
+	var c := Vector2(WallPaint.size(pic) + WallPaint.RIM) * u
+	return {"name": WallPaint.on_wall(pic), "wide": c.x, "tall": c.y}
 
 ## The painted graffiti of one kind (any, concord, rust, outlaw) this place
 ## has: a few in a row of the list, other ones in the system next door and on

@@ -23,6 +23,7 @@ const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const T := 24.0
 const HALF := {"wall": 35.0, "banner": 19.0, "tag": 38.0, "poster": 15.0, "tv": 31.0}      # half their widths
+const WallPaint := preload("res://src/art/wall_paint.gd")
 const LONG := 64.0               # and of a long piece of graffiti
 const STEP := 36.0               # one level of terrace wall
 const LOW := 102.0               # height of a low row of housing (vx_cb_low_*)
@@ -76,8 +77,9 @@ static func _put(m: Dictionary, kind: String, what: String, p: Vector2, z := 0.0
 	m.ads.append({"kind": kind, "what": what, "p": p, "z": z, "order": order if order != null else p.y})
 
 ## Paint on a wall, in the `room` (wide, high) above z.
-static func _tag(m: Dictionary, p: Vector2, z: float, room: Vector2):
-	m.ads.append({"kind": "tag", "what": "tag", "p": p, "z": z, "order": p.y, "room": room})
+## host: the middle of the house whose front it is, if it is one.
+static func _tag(m: Dictionary, p: Vector2, z: float, room: Vector2, host = null):
+	m.ads.append({"kind": "tag", "what": "tag", "p": p, "z": z, "order": p.y, "room": room, "host": host})
 
 ## A painted banner somewhere in the `room` (wide, high) above z.
 static func _art(m: Dictionary, what: String, p: Vector2, z: float, room: Vector2):
@@ -127,6 +129,16 @@ static func _fits(m: Dictionary, p: Vector2, size: Vector2, keep: Array, room :=
 			if int(m.lv[i]) != l or int(m.ramp[i]) != 0 or m.block[i] != 0:
 				return false
 	return true
+
+## Graffiti over the front of the house that stands at c.
+static func _paint_house(sc, picks, c: Vector2):
+	for i in range(sc.props.size()):
+		var pr: Array = sc.props[i]
+		if str(pr[0]).begins_with("vx_cb_") and (pr[1] as Vector2).distance_to(c) < 1.0:
+			pr = pr.duplicate()
+			pr[0] = WallPaint.on_house(str(pr[0]), picks.graf_cells(Vector2(74, 56)))
+			sc.props[i] = pr
+			return
 
 static func _standing(m: Dictionary, r: Rect2, n: int, keep: Array, rng: RandomNumberGenerator):
 	var done: Array = []
@@ -284,7 +296,7 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 			if k < 0.7:
 				_art(m, "vote" if k < 0.1 else ("shop" if k < 0.3 else "any"), front + Vector2(rng.randf_range(-16, 16), 4), 10.0, Vector2(minf(r.size.x * T - 34.0, 118.0), LOW - 16.0))
 			if k >= 0.7 and k < 0.88:
-				_tag(m, front + Vector2(rng.randf_range(-8, 8), 2), 1.0, Vector2(minf(r.size.x * T - 16.0, 160.0), LOW - 8.0))
+				_tag(m, front + Vector2(rng.randf_range(-8, 8), 2), 1.0, Vector2(minf(r.size.x * T - 16.0, 160.0), LOW - 8.0), c)
 			elif k >= 0.88:
 				for i in range(2):
 					_put(m, "poster", "paper", front + Vector2(-40.0 + 30.0 * i, 2), 2.0, front.y + 2.0)
@@ -355,7 +367,10 @@ static func put(sc):
 			sc.props.append(["vx_ad_board", a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, a.z])
 			continue
 		if a.kind in ["tag", "ground"]:
-			var b: Dictionary = picks.graf(a.get("room", Vector2(110, 90)), "art" if a.kind == "tag" else "floor")
+			if a.get("host") != null:
+				_paint_house(sc, picks, a.host)
+				continue
+			var b: Dictionary = picks.graf_wall(a.room) if a.kind == "tag" else picks.graf(Vector2(110, 90), "floor")
 			if not b.is_empty():
 				sc.props.append([b.name, a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, float(a.z) + (float(a.room.y) - float(b.tall)) * 0.35 if a.kind == "tag" else 0.0])
 			continue
