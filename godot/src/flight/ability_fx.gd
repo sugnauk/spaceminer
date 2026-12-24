@@ -498,9 +498,9 @@ func _chorus(v, w: Dictionary, me: Vector2, mr: float, ab):
 	var k := minf(1.0, float(ab.chorus_t) / 0.6)
 	var gold := _tone(ab.def("chorus").col)
 	var lilac := _tone(Color("#c79bff"))
-	for i in range(1 if lite else 3):
-		var r: float = ab.CHORUS_R * (1.0 - i * 0.26) + sin(clock * 5.0 + i * 2.1) * 7.0
-		Energy.loop(v, "halo", me, 5.0, clock * (0.4 if i % 2 == 0 else -0.4), r / Energy.HALO_R, clock + i * 0.3, v.energy(gold if i % 2 == 0 else lilac, -0.1, 0.45 + 0.5 * (1.0 - k)), me.y - r)
+	for i in range(1 if lite else 2):
+		var r: float = ab.CHORUS_R * (1.0 - i * 0.12) + sin(clock * 5.0 + i * 2.1) * 7.0
+		Energy.loop(v, "halo", me, 5.0, clock * (0.4 if i % 2 == 0 else -0.4), r / Energy.HALO_R, clock + i * 0.3, v.energy(gold if i % 2 == 0 else lilac, -0.15, 0.68 + 0.3 * (1.0 - k)), me.y - r)
 	Energy.shell(v, me, mr * 1.15 + sin(clock * 7.0) * 1.2, v.energy(gold, 0.0, 0.35 + 0.6 * (1.0 - k)), clock, 6.0, me.y + 2.0)
 	v.add_light(me, 28.0, mr * 3.5, gold, 0.9 * k)
 	for id in ab.sung:

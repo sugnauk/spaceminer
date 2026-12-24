@@ -116,7 +116,9 @@ func _gifts():
 	box.add_child(para("They sell none of this. It goes to people they trust, and they don't ask for it back.", Style.TEXT))
 	var r: Dictionary = g.kith.RACES[race]
 	var wait: Array = g.kith.waiting(race)
-	for t in r.gifts:
+	var order: Array = r.gifts.keys()      # what waits for you first
+	order.sort_custom(func(a, b): return a < b if wait.has(str(r.gifts[a])) == wait.has(str(r.gifts[b])) else wait.has(str(r.gifts[a])))
+	for t in order:
 		var k := str(r.gifts[t])
 		var it: Dictionary = g.kith.GIFTS[k]
 		var mine: bool = g.kith.has(k)

@@ -89,6 +89,8 @@ func _open():
 	if trust > 1 and race == "oruun":
 		g.orgs.change("oruun", 140.0)
 	if trust > 2:
+		for k in g.kith.waiting(race):
+			g.kith.give(race, k)
 		g.kith.partner(race)
 	if view[0] == "chorus":
 		g.kith.partner("oruun")
