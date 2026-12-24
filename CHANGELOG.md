@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.321.1 (2026-12-24)
+
+- Behind the scenes only: shorter project notes for the people building the game. Nothing changes in play.
+
 ## v0.321.0 (2026-12-24)
 
 - Big rocks are now broken by hand: hold the trigger to heat them, let go to cool them, and keep the charge in the green band.
