@@ -25,6 +25,7 @@ import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
 import city_hive  # noqa: E402
+import city_ice  # noqa: E402
 import city_rust  # noqa: E402
 from buildkit import PAINT, STOREY as S, TRIM, Build  # noqa: E402
 
@@ -787,7 +788,8 @@ HOUSES = {"neon": (("gate", n_gate), ("pods", n_pods), ("tenement", n_tenement),
     ("low_gables", nl_gables), ("low_saw", nl_saw), ("low_garage", nl_garage), ("low_terrace", nl_terrace), ("low_vaults", nl_vaults), ("low_shrine", nl_shrine),
     ("low_laundry", nl_laundry), ("low_cistern", nl_cistern), ("low_bowl", nl_bowl), ("low_ramp", nl_ramp), ("low_nursery", nl_nursery), ("low_arcade", nl_arcade)),
     "hive": city_hive.HOUSES,
-    "rust": city_rust.HOUSES}
+    "rust": city_rust.HOUSES,
+    "ice": city_ice.HOUSES}
 MODELS = {"vx_ho_%s_%s" % (look, n): f for look, l in HOUSES.items() for n, f in l}
 SHOW = (("#a5517f", "#6f3558"), ("#3f86a0", "#2b5c70"), ("#c58a3e", "#865a28"), ("#5f6fb8", "#404b80"))
 

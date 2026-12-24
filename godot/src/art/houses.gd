@@ -22,6 +22,9 @@ const DESIGNS := {
 	"rust": {                           # a furnace city: brick, riveted iron, fire (city_rust.py)
 		"tall": ["furnace", "coolers", "headframe", "foundry", "skips", "gasholder", "row", "boilers", "crane", "hull", "clock"],
 		"low": ["smithy", "wagons", "hoppers", "anvil", "canteen", "slag", "pipes", "coal", "bunks", "market"]},
+	"ice": {                            # an ice city: painted boards, tanks, dishes, snow (city_ice.py)
+		"tall": ["lodge", "stilts", "dish", "sphere", "iceblock", "windmills", "palmhouse", "grand", "light", "dug"],
+		"low": ["igloos", "cabins", "sauna", "drift", "depot", "kennels", "domes", "hothouse", "garage", "school"]},
 }
 ## Livery slots the paint goes in: minerals nobody meets in a city.
 const SLOTS := [36, 37, 38, 39, 40, 41]
@@ -40,6 +43,9 @@ const PAINTS := {
 		["#c0702e", "#466a62", "#8e3b34", "#50628c", "#b8a077", "#6f7a3c"],
 		["#4c7494", "#b5532f", "#7a5a80", "#c29a42", "#4f8a78", "#90564a"],
 		["#8f3f30", "#a79468", "#3e7d80", "#bd7a34", "#5f5c86", "#6c8050"]],
+	"ice": [
+		["#a8453c", "#3f7f98", "#c89a44", "#5a6aa8", "#4f8a6a", "#a86a86"],
+		["#3a6fa0", "#b8603c", "#7a5a96", "#d0a850", "#3f8a86", "#8a4a56"]],
 }
 const ROW := 24.0                       # one row of tiles
 
