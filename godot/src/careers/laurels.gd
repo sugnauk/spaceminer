@@ -3,8 +3,9 @@ extends RefCounted
 ## rents them. Law work earns the police Outrider, work outside the law the
 ## pirates' Gaff. Counts come from the careers' own records (merc.gd,
 ## outlaws.gd, smuggling.gd), so work done in an older save counts too.
-## A hull with `earned` and no row in AWARDS (the peaceful aliens' ships) comes
-## another way: here it is only locked, with its text as the reason.
+## The peaceful aliens' ships (`kith`) are a gift to their Kin (factions/kith.gd)
+## and count no jobs. A hull with `earned` and no row in AWARDS is only locked,
+## with its text as the reason.
 ## State: S.laurels (store): given, hull keys handed over (once each).
 
 const NEED := 10               # finished jobs; the texts in tools/content.py say so too
@@ -15,6 +16,10 @@ const AWARDS := {
 		"work": [["merc", "bounties"], ["merc", "escorts"], ["outlaws", "caught"], ["outlaws", "killed"]]},
 	"gaff": {"from": "The pirate crews give you a Gaff of your own", "col": "#d8842c",
 		"work": [["merc", "runners"], ["merc", "heists"], ["merc", "prizes"], ["smuggling", "runs"]]},
+	"cantor": {"from": "The Oruun give their Kin a Cantor", "col": "#c79bff", "kith": "oruun"},
+	"chorale": {"from": "The Oruun give their Kin a Chorale", "col": "#c79bff", "kith": "oruun"},
+	"samara": {"from": "The Thessil give their Kin a Samara", "col": "#8fcd6e", "kith": "thessil"},
+	"arbour": {"from": "The Thessil give their Kin an Arbour", "col": "#8fcd6e", "kith": "thessil"},
 }
 
 var g
@@ -42,9 +47,19 @@ func done(key: String) -> int:
 		n += int(g.get(w[0]).st().get(w[1], 0))
 	return n
 
+## Whether the time has come to hand it over.
+func due(key: String) -> bool:
+	if AWARDS[key].has("kith"):
+		return g.kith.trust(str(AWARDS[key].kith)) >= 4
+	return done(key) >= NEED
+
+## Whether jobs are counted for it.
+func counts(key: String) -> bool:
+	return AWARDS.get(key, {}).has("work")
+
 ## "3 / 10" for a price tag.
 func tag(i: int) -> String:
-	if not AWARDS.has(str(g.db.hull(i).key)):
+	if not counts(str(g.db.hull(i).key)):
 		return "EARN IT"
 	return "EARN IT  %d / %d" % [mini(done(str(g.db.hull(i).key)), NEED), NEED]
 
@@ -53,7 +68,7 @@ func lock(i: int) -> String:
 	if not earned_only(i):
 		return ""
 	var h: Dictionary = g.db.hull(i)
-	if not AWARDS.has(str(h.key)):
+	if not counts(str(h.key)):
 		return "%s to earn it" % str(h.earned)
 	return "%s to earn it (%d of %d)" % [str(h.earned), mini(done(str(h.key)), NEED), NEED]
 
@@ -63,7 +78,7 @@ func step(dt: float):
 		return
 	wait = CHECK
 	for key in AWARDS:
-		if not st().given.has(key) and done(key) >= NEED:
+		if not st().given.has(key) and due(key):
 			give(key)
 
 func give(key: String):

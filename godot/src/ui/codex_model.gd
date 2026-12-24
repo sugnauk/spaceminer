@@ -24,6 +24,7 @@ const ROWS := {
 	"maker_optimus": ["vx_ship_worldbreaker", SHIP], "maker_wartech": ["vx_ship_culverin", SHIP], "maker_helix": ["vx_ship_albatross", SHIP], "maker_atlas": ["vx_ship_leviathan", SHIP],
 	"maker_corvane": ["vx_ship_palatine", SHIP], "maker_umbra": ["vx_ship_nocturne", SHIP], "maker_tidewright": ["vx_ship_capstan", SHIP], "maker_halcyon": ["vx_ship_aurelia", SHIP],
 	"sys_deep": ["vx_gate_ring", THING],
+	"site_fermata": ["vx_fm_lamp_on", THING],
 	"site_relay": ["vx_struct_beacon", THING], "site_survey": ["vx_junk_sat_eye", THING], "site_depot": ["vx_struct_depot", THING], "site_derelict": ["vx_wreck_large", SHIP],
 	"site_hideout": ["vx_sf_hideout", THING], "site_research": ["vx_struct_lab", THING], "site_fuel": ["vx_dec_tanks", THING], "site_nest": ["vx_vharr_outpost", THING],
 	"site_checkpoint": ["vx_sf_buoy", THING],
