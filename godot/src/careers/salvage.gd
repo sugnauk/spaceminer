@@ -370,7 +370,7 @@ func scrape(h: Dictionary, i: int):
 	if hs.cut.is_empty() and g.get("law") != null and not h.has("job"):
 		g.law.report("sat_theft" if h.has("live") else "salvage", int(g.S.current), g.S.player)
 	hs.cut.append(i)
-	g.strikes.reel(block_pos(h, i))
+	g.strikes.reel(block_pos(h, i), jet.top, h.p.y)
 	var b := blocks(str(h.model))
 	var s := st()
 	s.blocks = int(s.get("blocks", 0)) + 1
@@ -499,6 +499,8 @@ const FRAME_Z := 2                # voxels of bare frame left where a block is g
 const STEEL := 7                  # materials (voxlib.py MATERIALS): cut metal,
 const BARE := 2                   # the frame, washed clean,
 const EMBER := 49                 # and a face still hot from the beam
+const MOLTEN := 31                # or right under it
+const HOT_STEPS := 4              # steps a face glows in
 const LEVELS := 5.0               # steps a block wears down in
 
 ## The hulk's texture as far as it is washed (null = untouched): worn blocks
@@ -507,14 +509,15 @@ func hulk_tex(h: Dictionary):
 	var id := str(h.id)
 	var cut: Array = hulk_state(id).cut
 	var wear: Dictionary = jet.wear.get(id, {})
-	if cut.is_empty() and wear.is_empty():
+	var heat: Dictionary = jet.heat.get(id, {})
+	if cut.is_empty() and wear.is_empty() and heat.is_empty() and not tex_cache.has(id):
 		return null
 	var b := blocks(str(h.model))
 	if b.img == null:
 		return null
 	var e: Dictionary = tex_cache.get(id, {})
 	if e.is_empty() or int(e.n) > cut.size():
-		e = {"img": (b.img as Image).duplicate(), "tex": null, "n": 0, "dirty": true, "low": {}}
+		e = {"img": (b.img as Image).duplicate(), "tex": null, "n": 0, "dirty": true, "low": {}, "hot": {}}
 		tex_cache[id] = e
 	if e.dirty or int(e.n) != cut.size():
 		var img: Image = e.img
@@ -525,9 +528,22 @@ func hulk_tex(h: Dictionary):
 			if lv > int(e.low.get(i, 0)):
 				e.low[i] = lv
 				_lower(img, b, b.list[int(i)].r, 1.0 - lv / LEVELS)
+				e.hot[i] = -1        # a new face: painted below
 				changed = true
 		for k in range(int(e.n), cut.size()):
 			_lower(img, b, b.list[int(cut[k])].r, 0.0)
+			e.hot.erase(int(cut[k]))
+		for i in heat:
+			if not cut.has(i) and not e.hot.has(i):
+				e.hot[i] = 0
+		for i in e.hot.keys():
+			var lv := clampi(ceili(float(heat.get(i, 0.0)) * HOT_STEPS), 0, HOT_STEPS)
+			if lv != int(e.hot[i]):
+				_glow(img, b, b.list[int(i)].r, lv)
+				e.hot[i] = lv
+				changed = true
+			if lv == 0:
+				e.hot.erase(i)
 		e.n = cut.size()
 		e.dirty = false
 		if changed:
@@ -585,6 +601,53 @@ func _lower(img: Image, b: Dictionary, r: Rect2i, k: float):
 			img.set_pixel(x + w * z, y, Color8(m, 0, 0, 255))
 			img.set_pixel(x, y, Color8(z, m, ao, 255))
 
+## A block's face as hot as lv says (0 cold to HOT_STEPS), and its own metal
+## again once it is cold.
+func _glow(img: Image, b: Dictionary, r: Rect2i, lv: int):
+	var whole: Image = b.img
+	var w := int(b.w)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := img.get_pixel(x, y)
+			var z := roundi(c.r * 255.0)
+			if c.a < 0.5 or z <= 0:
+				continue
+			var was := whole.get_pixel(x, y)
+			# a face cut lower than it was is bare steel
+			var m := was.g8 if was.r8 == z else STEEL
+			var n := (x * 7 + y * 13) % 4
+			if lv >= HOT_STEPS and n != 0:
+				m = MOLTEN
+			elif n < lv:
+				m = EMBER
+			img.set_pixel(x + w * z, y, Color8(m, 0, 0, 255))
+			img.set_pixel(x, y, Color8(z, m, c.b8, 255))
+
+## How high bare frame stands.
+func frame_top() -> float:
+	return FRAME_Z * Voxel.VOXEL + 0.1
+
+## How high the hulk's metal stands at p, over the flight plane (world units):
+## the tallest of a few columns round it, as it is cut now.
+func height_at(h: Dictionary, p: Vector2) -> float:
+	var b := blocks(str(h.model))
+	if b.img == null:
+		return Jet.CUT_Z
+	var img: Image = tex_cache[str(h.id)].img if tex_cache.has(str(h.id)) else b.img
+	var u: float = Voxel.VOXEL * float(b.fine)
+	var at: Vector2 = (p - h.p).rotated(-float(h.get("a", 0.0))) / u + Vector2(b.w, b.h) * 0.5
+	var step := maxi(1, roundi(2.0 / float(b.fine)))
+	var z := 0
+	for dy in [-step, 0, step]:
+		for dx in [-step, 0, step]:
+			var x := floori(at.x) + int(dx)
+			var y := floori(at.y) + int(dy)
+			if x >= 0 and y >= 0 and x < int(b.w) and y < int(b.h) and x + y > 0:
+				var c := img.get_pixel(x, y)
+				if c.a > 0.5:
+					z = maxi(z, c.r8)
+	return z * u
+
 ## World view: queue a hulk's voxel model, scraped blocks cut away.
 func put_hulk(v, h: Dictionary):
 	var id := str(h.id)
@@ -594,8 +657,9 @@ func put_hulk(v, h: Dictionary):
 	if t == null:
 		v.put(str(h.model), h.p, float(h.get("a", 0.0)), 1.0)
 		return
+	var at: Vector2 = h.p + jet.shove(id)
 	var b := blocks(str(h.model))
-	v.put_tex(t, h.p, float(h.get("a", 0.0)), float(b.fine), Color(0, 1, 0, 1), float(b.depth), 0.0, null, float(b.w))
+	v.put_tex(t, at, float(h.get("a", 0.0)), float(b.fine), Color(0, 1, 0, 1), float(b.depth), 0.0, null, float(b.w))
 
 ## Deep-space derelicts (orbital ones are drawn with their site, universe.gd).
 func draw_voxel(v, wi: int):
@@ -657,6 +721,7 @@ func step(dt: float, trigger: bool, docked: bool, at = null):
 	beam_on = false
 	if docked and rack_value() > 0.0:
 		sell_rack()
+	var aim = at
 	if at != null:
 		at -= jet.up()
 	var h := target_hulk(at) if trigger and not g.combat.flag_down() else {}
@@ -674,6 +739,8 @@ func step(dt: float, trigger: bool, docked: bool, at = null):
 		jet.rest(dt)
 		return
 	cut_id = str(h.id)
+	if aim != null:
+		at = jet.under(h, aim)
 	jet.step(dt, h, at)
 	beam_on = jet.on
 	beam_to = jet.spot

@@ -1442,7 +1442,7 @@ const MAX_DEBRIS := 420
 const M_EMBER := 49
 const M_MOLTEN := 31
 const CHIP := ROCK_VOX / VOXEL
-var debris: Array = []      # {p, z, v, vz, a, av, m, tint, s, life, max, ore, hot}
+var debris: Array = []      # {p, z, v, vz, a, av, m, tint, s, life, max, ore, hot}; y: it sorts no further back than this
 var debris_i := 0
 var cube_tex := {}          # "mat|size" -> ImageTexture
 var last_t := -1.0
@@ -1565,7 +1565,7 @@ func draw_debris(v):
 			# too small to see their order: batch them with the rocks
 			v.put_ground(chip(m, 1 + 2 * int(d.s), int(d.get("i", 0))), d.p - Vector2(0, d.z * v.view_tan), d.a, Color(d.tint, 0, 0, 1), 2.0 * float(d.s) + 2.0, CHIP)
 		else:
-			v.put_tex(chip(m, 1 + 2 * int(d.s), int(d.get("i", 0))), d.p, d.a, sc * CHIP, Color(d.tint, 0, 0, 1), 2.0 * float(d.s) + 2.0, d.z, d.p.y + d.z * 0.01)
+			v.put_tex(chip(m, 1 + 2 * int(d.s), int(d.get("i", 0))), d.p, d.a, sc * CHIP, Color(d.tint, 0, 0, 1), 2.0 * float(d.s) + 2.0, d.z, maxf(d.p.y, float(d.get("y", -INF))) + d.z * 0.01)
 
 ## A rock that vanished since the last frame broke apart: it bursts into
 ## a shower of cubes from its body plus a flash and shock ring.
