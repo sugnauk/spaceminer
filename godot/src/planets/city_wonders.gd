@@ -44,11 +44,11 @@ static func city(m: Dictionary, ar: Array, W: int, site: Dictionary):
 				continue
 			a.p = (Vector2(q) + Vector2(size) * 0.5) * T
 			Wear._take(full, W, m.h, Rect2(Vector2(q) * T, Vector2(size) * T))
-			for r: Rect2 in Wonders.solids(a):
-				m.solids.append(r)
+			for body: Rect2 in Wonders.solids(a):
+				m.solids.append(body)
 				for i in range(m.npcs.size()):      # nobody starts out standing in it
-					if r.grow(10.0).has_point(m.npcs[i]):
-						m.npcs[i] = Vector2(m.npcs[i].x, r.end.y + 16.0)
+					if body.grow(10.0).has_point(m.npcs[i]):
+						m.npcs[i] = Vector2(m.npcs[i].x, body.end.y + 16.0)
 		m.lamps.append(a.p + Vector2(0, 60))
 		m.wonders.append(a)
 		for s in Wonders.KINDS[a.kind].get("steam", []):
