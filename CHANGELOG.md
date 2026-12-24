@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.310.0 (2026-12-24)
+
+- Capital cities now show who has money. Poor streets have litter, rubbish bags, skips, leaking pipes and washing hung between the houses.
+- Rich districts are kept clean, with clipped trees, coffee bars and little machines that sweep the floor.
+- Street food steams in every district: skewers on an oil drum, a wok, or a coffee bar, with somebody cooking.
+- Stray dogs, cats and rats live in the poorer streets.
+- Anyone you escort now finds a way round when they get wedged against something.
+
 ## v0.309.0 (2026-12-23)
 
 - Seven more linked runs, so all twelve named bosses now have one: three jobs from someone who wants them gone, then the fight.
