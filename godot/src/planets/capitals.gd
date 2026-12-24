@@ -122,13 +122,15 @@ func city_name(si: int) -> String:
 
 ## v0.55 outposts: every other planet that isn't a gas giant has a small
 ## outpost (surface_gen.gd "outpost" with shops: true): one pad for S and M
-## hulls, fuel, a terminal, an ore buyer and four walk-in flagship stores (a
+## hulls, fuel, a terminal, an ore buyer and walk-in flagship stores (of a
 ## gun hall, a ship maker's yard, an armour hall and a food hall: flagship.gd).
-## The gun hall has a local workshop whose range of personal guns and ship weapons
+## Which of them, and the plan of the place: towns.gd, one row an outpost.
+## Every one has a local workshop (in the gun hall or a hut) whose range of personal guns and ship weapons
 ## is sold nowhere else (local_makes.gd), so the right outpost is worth a
 ## detour.
 const OUTPOST_FORMS := ["%s Outpost", "%s Depot", "Fort %s", "%s Waypoint", "%s Rest", "Camp %s"]
 const LocalMakes := preload("res://src/planets/local_makes.gd")
+const Towns := preload("res://src/planets/towns.gd")
 
 ## Capital cities and outposts, built from the galaxy (cached per seed / size).
 func sites() -> Array:
@@ -185,7 +187,7 @@ func _outpost(si: int, wi: int) -> Dictionary:
 		"seed": sd, "pads": 1, "max_cls": "M", "law": "system", "biome": "lunar" if int(gr.biome) == 1 else "temperate",
 		"ground": str(gr.style), "ptype": str(p.type), "ore": int(res[0]) if not res.is_empty() else 0, "foe": "",
 		"faction": str(g.db.systems[si].get("faction", "")), "si": si, "maker": maker(si), "workshop": LocalMakes.SHOP_FORMS[LocalMakes._h("outpost_" + pk, 3) % LocalMakes.SHOP_FORMS.size()] % base,
-		"desc": "A small outpost on %s: one pad, fuel, local jobs, an ore buyer, a gun hall with a local workshop, a ship yard, and counters for food and armour." % str(p.name)}
+		"desc": Towns.about("outpost_" + pk, str(p.name))}
 
 
 func city_site(si: int) -> Dictionary:

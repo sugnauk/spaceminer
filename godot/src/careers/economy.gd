@@ -233,7 +233,7 @@ func make_contract() -> Dictionary:
 const BODIES := {
 	"deliver": ["haulers", "halvorsen"], "extract": ["halvorsen", "kma"], "jumpers": ["kma", "haulers"],
 	"salvage": ["halvorsen", "meridian"], "prospect": ["meridian", "kma"], "clear": ["kma", "halvorsen"],
-	"build": ["kma", "halvorsen"], "convoy": ["haulers"], "patrol": ["customs"], "repair": ["haulers", "meridian"], "rare": ["meridian", "halvorsen"],
+	"build": ["kma", "halvorsen"], "convoy": ["haulers"], "freight": ["haulers"], "patrol": ["customs"], "repair": ["haulers", "meridian"], "rare": ["meridian", "halvorsen"],
 }
 
 func _make_contract() -> Dictionary:
@@ -241,7 +241,7 @@ func _make_contract() -> Dictionary:
 	var fac: Dictionary = {"key": "concord"}
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var scale := 1.0 + top * 0.6
-	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build", "convoy", "convoy", "patrol", "repair"]
+	var kinds := ["deliver", "deliver", "deliver", "extract", "extract", "extract", "jumpers", "jumpers", "salvage", "prospect", "clear", "build", "convoy", "convoy", "patrol", "repair", "freight", "freight"]
 	var kind: String = kinds[randi() % kinds.size()]
 	# the Rustbanner Clans and the Concord also post work in their territory
 	var ai: String = g.factions.contract_faction() if randf() < 0.35 else ""
@@ -451,10 +451,14 @@ func complete(o: Dictionary):
 	extra += g.runs.space_bonus(o)
 	if g.get("twists") != null:
 		g.twists.cleanup(o)       # a rival crew or reinforcements pull out
+	if g.freight.mine(o):
+		g.freight.cleanup(o)
 	if g.sjobs.mine(o):
 		g.sjobs.cleanup(o)
 	if g.ojobs.mine(o):
 		g.ojobs.cleanup(o)
+	if g.tjobs.mine(o):
+		g.tjobs.cleanup(o)
 	if g.wjobs.mine(o):
 		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)

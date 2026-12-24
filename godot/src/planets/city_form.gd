@@ -56,7 +56,7 @@ const FORMS := {
 		"mark": ["vx_cb_catcher", Vector2(74, 64)], "line": "eight walls against the sand, a canal through the market"},
 	"island": {"name": "Harbour city", "order": ["show", "port", "market"], "gap": 16, "shape": "island", "look": "neon", "edge": "quay", "every": 12, "liquid": 0, "sea": true,
 		"mark": ["vx_cb_light", Vector2(50, 46)], "line": "an island with its piers out in the sea"},
-	"isles": {"name": "Stilt city", "order": ["port", "show", "market"], "gap": 32, "shape": "domes", "look": "rust", "edge": "bank", "every": 9, "liquid": 2, "sea": true,
+	"isles": {"name": "Stilt city", "order": ["port", "show", "market"], "gap": 32, "shape": "domes", "look": "hive", "edge": "bank", "every": 9, "liquid": 2, "sea": true,
 		"mark": ["vx_cb_still", Vector2(100, 70)], "line": "three islands in the mire, joined by the train"},
 	"moon": {"name": "Pressure city", "order": ["market", "port", "show"], "gap": 32, "shape": "domes", "look": "neon", "edge": "dome", "every": 6, "liquid": 4,
 		"line": "three domes on bare rock, joined by the train"},
@@ -67,11 +67,21 @@ const BY_TYPE := {"temperate": "river", "ocean": "island", "desert": "fort", "vo
 const BY_CITY := {"city_forgeheart": "crater", "city_boreal": "dome", "city_lumen": "spire", "city_mercato": "island",       # Port Mercato
 	"city_resinhold": "isles", "city_steadfast": "crater"}          # a Vharr city in its own mire; a mine town
 
+## Capitals whose streets are drawn for them alone: a form (its look and
+## country as above) and `own`, the file that lays the city out.
+const OWN := {"city_gibbet": {"name": "Pressure city", "gap": 32, "shape": "own", "look": "neon", "edge": "dome", "every": 6, "liquid": 4,
+	"own": "res://src/planets/city_lowtown.gd", "line": "a round pit, a ring of pads and a breakers' yard on one train line"}}
+
+## A city's form: its own, or its shape's.
+static func of(site: Dictionary) -> Dictionary:
+	var key := str(site.get("key", ""))
+	return OWN[key] if OWN.has(key) else FORMS[form_of(site)]
+
 static func form_of(site: Dictionary) -> String:
 	return BY_CITY.get(str(site.get("key", "")), BY_TYPE.get(str(site.get("ptype", "")), "river"))
 
 static func title(site: Dictionary) -> String:
-	return str(FORMS[form_of(site)].name)
+	return str(of(site).name)
 
 static func city():
 	return load("res://src/planets/city_gen.gd")
@@ -81,6 +91,8 @@ static func _size(d: String) -> Vector2i:
 
 ## Where each district stands: [{d, r}] west to east, rects in tiles.
 static func areas(form: Dictionary) -> Array:
+	if form.has("own"):
+		return load(str(form.own)).AREAS.duplicate(true)
 	var out: Array = []
 	var x := MARGIN
 	for d in form.order:
@@ -90,6 +102,8 @@ static func areas(form: Dictionary) -> Array:
 	return out
 
 static func width(form: Dictionary) -> int:
+	if form.has("own"):
+		return load(str(form.own)).W
 	var w := MARGIN * 2 + int(form.gap) * 2
 	for d in form.order:
 		w += _size(d).x
@@ -112,6 +126,8 @@ static func area_at(m: Dictionary, p: Vector2) -> Dictionary:
 
 ## The city's outline as polygons (tiles): one, or one for each island.
 static func outline(form: Dictionary) -> Array:
+	if str(form.shape) == "own":
+		return form.outline if form.has("outline") else load(str(form.own)).outline()
 	var ar := areas(form)
 	var x0 := float(ar[0].r.position.x)
 	var x1 := float(ar[2].r.end.x)
@@ -192,7 +208,9 @@ static func mask(form: Dictionary, w: int) -> PackedByteArray:
 
 static func generate(site: Dictionary) -> Dictionary:
 	var fk := form_of(site)
-	var form: Dictionary = FORMS[fk]
+	var form: Dictionary = of(site)
+	if form.has("own"):
+		return load(str(form.own)).generate(site, form, fk)
 	var ar := areas(form)
 	var parts: Array = []
 	for a in ar:
@@ -237,6 +255,8 @@ static func generate(site: Dictionary) -> Dictionary:
 	_dress(m, form, ar, street, W, rng)
 	_country(m, form, ins, W, rng)
 	load("res://src/planets/city_adverts.gd").city(m, form, ar, street, W, site)
+	load("res://src/planets/city_wonders.gd").city(m, ar, W, site)
+	m.paving = load("res://src/planets/city_paving.gd").of(site)
 	load("res://src/planets/city_wear.gd").city(m, form, street, W, site)
 	return m
 
@@ -533,11 +553,10 @@ static func _rail(m: Dictionary, ar: Array, ins: PackedByteArray, W: int, rng: R
 			_prop(m, "vx_city_rail", Vector2(float(x) * T, 10.4 * T))
 		x += 4
 	m.solids.append(Rect2(0, 9.0 * T, float(W) * T, 2.7 * T))
-	var t: Array = city().TOWERS
 	x = 3
 	while x < W - 3:
 		if not _in_area(ar, x - 2, 5) and not _in_area(ar, x + 2, 5) and ins[10 * W + x - 2] == 1 and ins[10 * W + x + 2] == 1:
-			_prop(m, t[rng.randi() % t.size()], Vector2(float(x) * T, rng.randf_range(5.6, 7.4) * T), Vector2(128, 40), rng.randf_range(1.7, 2.2))
+			_prop(m, city().next_tower(m, rng), Vector2(float(x) * T, rng.randf_range(5.6, 7.4) * T), Vector2(128, 40), rng.randf_range(1.7, 2.2))
 			x += 7
 		else:
 			x += 1
@@ -596,7 +615,7 @@ static func _mark(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArr
 
 ## Housing packed over every free tile inside the outline: tall blocks, a
 ## low row wherever a street or a district lies just behind (north of) it.
-static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArray, street: PackedByteArray, W: int, rng: RandomNumberGenerator):
+static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByteArray, street: PackedByteArray, W: int, rng: RandomNumberGenerator, from := BOUL.y, near: Array = []):
 	var used := PackedByteArray()
 	used.resize(W * H)
 	for r: Rect2i in m.built:
@@ -615,7 +634,8 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 	var lv: PackedByteArray = m.lv
 	m.houses = []
 	var keep: Array = ar + (m.built as Array).map(func(b): return {"d": "mark", "r": b})     # in sight: districts, the landmark
-	for y in range(BOUL.y, H - 5):
+	var plots: Array = []                # for the dealt houses: [tile, clear rows, low, seen from a street, middle]
+	for y in range(from, H - 5):
 		var x := 2
 		while x < W - 7:
 			if used[y * W + x] == 1 or not _open(lv, used, W, x, y, 3):
@@ -640,8 +660,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 				x += HOUSE
 				continue
 			if deal != null:
-				var h: Array = deal.next(Vector2(x, y), float(clear), d == 3)
-				Gen._prop(m, h[0], c, 0.0, 1.0, Vector2(118, 92 if d == 4 else 66), h[1])
+				plots.append([Vector2(x, y), float(clear), d == 3, _on(lv, street, W, x, y, y + d, y + d + 1), c])
 			elif d == 4:
 				var k := most - (v / 7) % 3 if most > 1 else (v / 7) % (most + 1)
 				_prop(m, "vx_cb_block_" + look + ("_v%d" % (k + 1) if k > 0 else ""), c, Vector2(118, 92))
@@ -651,6 +670,58 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 			if v % 2 == 0:
 				m.lamps.append(c + Vector2(0, float(d) * 0.5 * T + 8.0))
 			x += HOUSE
+	if deal == null:
+		return
+	_quarters(m, deal, look, plots, ar if near.is_empty() else near)
+	var plain: Array = Houses.models(look) + Houses.models(look, true)
+	m.shows = {}                         # where feature buildings stand: nothing hangs in front of them
+	for p in plots:
+		var h: Array = deal.next(p[0], p[1], p[2], p[3])
+		if h[0] not in plain:
+			m.shows[Vector2i(p[0])] = true
+		Gen._prop(m, h[0], p[4], 0.0, 1.0, Vector2(118, 66 if p[2] else 92), h[1])
+	_quarter_lights(m, street, W)
+
+## Where a city's quarters (houses.gd QUARTERS) lie: one high street for each
+## of its areas, on the stretch near it with the most houses facing the street.
+static func _quarters(m: Dictionary, deal, look: String, plots: Array, areas: Array):
+	var fronts: Array = plots.filter(func(p): return p[3])
+	var spots: Array = []                # [middle, how many fronts it has]
+	for p in fronts:
+		var n := 0.0
+		for q in fronts:
+			if ((q[0] - p[0]) / Houses.WIDE).length_squared() < 1.0:
+				n += 1.0 if q[2] else 1.5        # room for a tall one
+		spots.append([p[0] + Vector2(HOUSE * 0.5, 2.0), n])
+	m.quarters = []
+	for q in Houses.quarters(look, int(m.own), areas.size()):
+		var r := Rect2(areas[m.quarters.size()].r)
+		var best: Array = []
+		for s in spots:
+			var far: float = (s[0] as Vector2).distance_to((s[0] as Vector2).clamp(r.position, r.end))
+			var v: float = float(s[1]) * 6.0 - far
+			if (best.is_empty() or v > best[0]) and not deal.parts.any(func(o): return (o[0] as Vector2).distance_to(s[0]) < Houses.WIDE.x * 3.5):
+				best = [v, s[0]]
+		if best.is_empty():
+			break
+		deal.parts.append([best[1]] + q)
+		m.quarters.append([best[1], q[0]])
+
+## Is there street in rows y0 to y1, on the level of the house at x, y and along it?
+static func _on(lv: PackedByteArray, street: PackedByteArray, W: int, x: int, at: int, y0: int, y1: int) -> bool:
+	for y in range(maxi(y0, 0), mini(y1, H - 1) + 1):
+		if street[y * W + x + 1] == 1 and street[y * W + x + HOUSE - 2] == 1 and lv[y * W + x + 2] == lv[at * W + x + 2]:
+			return true
+	return false
+
+## The lights over the street of every quarter, once the houses stand.
+static func _quarter_lights(m: Dictionary, street: PackedByteArray, W: int):
+	for q in m.get("quarters", []):
+		var x := int(q[0].x)
+		var y := int(q[0].y)
+		while y < H - 2 and street[y * W + x] == 0:
+			y += 1
+		load("res://src/planets/city_depth.gd").lights(m, x - 17.5, x + 17.5, float(y) + 0.7, y)
 
 static func _open(lv: PackedByteArray, used: PackedByteArray, W: int, x: int, y: int, d: int) -> bool:
 	var l := lv[y * W + x]
@@ -766,3 +837,7 @@ static func _country(m: Dictionary, form: Dictionary, ins: PackedByteArray, W: i
 static func _plant(m: Dictionary, nm: String, p: Vector2, rng: RandomNumberGenerator):
 	var cut := rng.randi() % 3
 	m.flora.append([nm, p, Gen.flora().cut_of(nm, cut)[0], cut])
+
+## The look a map is built in; the older districts have no form.
+static func look(m: Dictionary) -> String:
+	return str(FORMS[str(m.form)].look) if m.has("form") else "neon"

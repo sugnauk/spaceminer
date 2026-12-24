@@ -33,7 +33,8 @@ const KINDS := {
 	"deep": ["vx_dp_worm_head", BEAST], "build": ["vx_struct_outpost", THING], "clear": ["vx_crusher", THING], "rivallab": ["vx_den_lab", THING],
 	"patrol": ["vx_police_outrider", SHIP], "supply": ["vx_unit_freighter", SHIP], "land": ["vx_sf_buoy", THING],
 	"satheft": ["vx_junk_sat_eye", THING], "repair": ["vx_junk_sat_comms", THING], "haul": ["vx_int_crate_2x2", THING],
-	"bells": ["vx_or_bells", THING], "hush": ["vx_oruun_skiff", SHIP], "tune": ["vx_or_buoy_on", THING]}
+	"bells": ["vx_or_bells", THING], "hush": ["vx_oruun_skiff", SHIP], "tune": ["vx_or_buoy_on", THING],
+	"sow": ["vx_th_rock2", THING], "rounds": ["vx_thessil_boat", SHIP], "herd": ["vx_th_wander0", THING], "blight": ["vx_th_blight0", THING]}
 ## Jobs on foot about a thing or a place, not whoever holds it.
 const SITES := {
 	"core": ["vx_find_core", THING], "vault": ["vx_rf_vault", THING], "afterhours": ["vx_rf_safe", THING], "salvage": ["vx_dw_recorder", THING],
@@ -54,6 +55,8 @@ static func of(g, e: Dictionary) -> Dictionary:
 	var tier := clampi(int(e.get("tier", 0)), 0, 4)
 	match str(e.key).get_slice(":", 0):
 		"cargo":
+			if g.special.is_kind(str(o.get("twist", ""))):
+				return _thing("vx_cb_%s_2x2" % str(o.twist))
 			return _crates(str(o.get("res", "")), int(o.get("n", 1)))
 		"plot":
 			return _ore(g, _plot_ore(g, o), 9)
@@ -102,6 +105,9 @@ static func _space(g, o: Dictionary) -> Dictionary:
 			var h := _ship("vx_oruun_skiff")
 			h.extra = [["vx_oruun_skiff", Vector3(-46, -34, 0), 0.9], ["vx_oruun_skiff", Vector3(-46, 34, 0), 0.9]]
 			return h
+		"freight":
+			var box := "vx_fr_box_" + str(o.get("box", "dry"))
+			return _thing(box, [box])
 		"repair", "satheft":
 			return _thing(SATS[id % SATS.size()])
 		"combat":

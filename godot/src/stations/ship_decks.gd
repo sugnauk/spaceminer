@@ -25,6 +25,9 @@ extends RefCounted
 ##  spots   where the crew sit, sleep and stand: [kind, x, y, face in degrees,
 ##          0 east, 90 aft]; ship_layout.spots() lists the kinds
 ##  lights  [x, y, reach, colour, strength]
+##  wash    {kind: [colour, strength]}: lamps evenly over that room as well
+##  own     true: the deck is `size` whatever size_for() works out, so a big
+##          ship's rooms can stop where her hull narrows (the large ships)
 
 ## More ships are in the files MORE names; plan() and all() know them all.
 
@@ -32,7 +35,9 @@ const MORE := [preload("res://src/stations/ship_decks_small.gd"), preload("res:/
 	preload("res://src/stations/ship_decks_quiet.gd"), preload("res://src/stations/ship_decks_work.gd"), preload("res://src/stations/ship_decks_long.gd"),
 	preload("res://src/stations/ship_decks_guard.gd"),
 	preload("res://src/stations/ship_decks_night.gd"), preload("res://src/stations/ship_decks_dash.gd"),
-	preload("res://src/stations/ship_decks_slim.gd")]
+	preload("res://src/stations/ship_decks_slim.gd"), preload("res://src/stations/ship_decks_large.gd"),
+	preload("res://src/stations/ship_decks_bombers.gd"), preload("res://src/stations/ship_decks_liners.gd"),
+	preload("res://src/stations/ship_decks_heavy.gd"), preload("res://src/stations/ship_decks_capital.gd")]
 const WARM := Color(1.0, 0.76, 0.48)
 const FIRE := Color(1.0, 0.5, 0.18)
 const LAMP := Color(1.0, 0.86, 0.68)
@@ -170,3 +175,10 @@ static func plan(key: String, cols: int, rows: int) -> Dictionary:
 		if more.PLANS.has(key):
 			p = more.PLANS[key]
 	return p if not p.is_empty() and int(p.size[0]) == cols and int(p.size[1]) == rows else {}
+
+## The size a deck brings itself (`own`), or Vector2i.ZERO.
+static func own_size(key: String) -> Vector2i:
+	for more in MORE:
+		if more.PLANS.has(key) and more.PLANS[key].has("own"):
+			return Vector2i(int(more.PLANS[key].size[0]), int(more.PLANS[key].size[1]))
+	return Vector2i.ZERO

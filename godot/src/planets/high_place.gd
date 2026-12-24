@@ -20,8 +20,8 @@ const FACE_H := 84.0             # one length of street wall (world units)
 const FACES := 2
 const DROP := 330.0              # how far down the city lies
 const SLIDE := 0.24              # how much of your walk the city below follows
-const FACE_OF := {"neon": "a", "ice": "a", "rust": "b", "sand": "b", "glass": "c"}
-const NEON_OF := {"neon": ["cyan", "pink"], "ice": ["cyan", "cyan"], "rust": ["amber", "pink"], "sand": ["amber", "cyan"], "glass": ["pink", "cyan"]}
+const FACE_OF := {"neon": "a", "ice": "a", "rust": "b", "hive": "b", "sand": "b", "glass": "c"}
+const NEON_OF := {"neon": ["cyan", "pink"], "ice": ["cyan", "cyan"], "rust": ["amber", "pink"], "hive": ["amber", "pink"], "sand": ["amber", "cyan"], "glass": ["pink", "cyan"]}
 const NEON := {"cyan": Color(0.25, 0.85, 1.0), "pink": Color(1.0, 0.35, 0.8), "amber": Color(1.0, 0.66, 0.25)}
 ## The air over each kind of world.
 const AIR := {"desert": Color(0.3, 0.19, 0.12), "metallic": Color(0.26, 0.2, 0.15), "volcanic": Color(0.34, 0.1, 0.07), "toxic": Color(0.15, 0.22, 0.09),
@@ -191,7 +191,7 @@ func _below():
 		while x < area.end.x + 80.0:
 			var u := r.randf()
 			if u < 0.16:
-				list.append(["vx_city_tower_%d" % (r.randi() % 4), Vector2(x + 34.0, y + r.randf_range(-10, 10)), -DROP + r.randf_range(-30.0, 70.0), 1.15, 0])
+				list.append(["vx_city_tower_%d" % (r.randi() % 8), Vector2(x + 34.0, y + r.randf_range(-10, 10)), -DROP + r.randf_range(-30.0, 70.0), 0.95, 0])
 				x += 92.0
 			elif u < 0.3:
 				var h: Array = deal.next(Vector2(x, y) / T, 99.0, true) if deal != null else ["vx_cb_low_" + look, 0]

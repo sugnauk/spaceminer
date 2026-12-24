@@ -1,0 +1,1 @@
+{"name": "vx_ho_ice_iceblock", "voxel": 1.5, "w": 118, "h": 37, "pad": 1, "depth": 127, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_ice_iceblock", 0.0, 27.5, 0], ["vx_ho_ice_iceblock_s1", 0.0, -17.0, 93]], "reach": 92}

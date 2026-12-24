@@ -818,9 +818,12 @@ class Build(V.Model):
                 zs = zs[zs >= np.searchsorted(n, n[-1] * 0.03)]
             box = [int(q) for q in (xs[0], xs[-1] + 1, y0 + js[0], y0 + js[-1] + 1, max(0, zs[0] - 2), zs[-1] + 1)]
             most = min(253, 16384 // (box[1] - box[0] + 2) - 2)
-            if box[5] - box[4] > most:                            # too tall: two, parted where least shows
+            while box[5] - box[4] > most:                         # too tall: more than one, parted where least shows
                 n = s.sum((0, 1))
-                z = min(range(max(box[4] + 8, box[5] - most + 1), min(box[5] - 8, box[4] + most - 1)), key=lambda k: n[k - 1:k + 1].sum())
+                low, high = max(box[4] + 8, box[5] - most + 1), min(box[5] - 8, box[4] + most - 1)
+                if low >= high:                                   # two won't do: as much as one holds off the top
+                    high = low + 24
+                z = min(range(low, high), key=lambda k: n[k - 1:k + 1].sum())
                 slabs.append((*box[:4], z, box[5]))
                 box[5] = z
             slabs.append(tuple(box))
@@ -851,7 +854,8 @@ class Build(V.Model):
             nm = name + ("" if n == 0 else "_s%d" % n)
             Image.fromarray(out, "RGBA").save(os.path.join(V.OUT, nm + ".png"))
             cells += out.shape[0] * out.shape[1]
-            at = [round((x0 + x1) / 2.0 - self.ox, 1), round(self.oy - (y0 + y1) / 2.0, 1), int(z0)]
+            u = V.VOXEL * self.extra["fine"]                     # world units a cell: 1 unless the model says otherwise
+            at = [round(((x0 + x1) / 2.0 - self.ox) * u, 1), round((self.oy - (y0 + y1) / 2.0) * u, 1), int(z0) if abs(u - 1) < 0.01 else round(z0 * u, 2)]
             cuts.append([nm] + at)
             man = {"name": nm, "voxel": V.VOXEL, "w": w + 2, "h": d + 2, "pad": 1, "depth": h, "volume_atlas": True, "anchors": {}, "parts": {}, "fine": self.extra["fine"]}
             if n:
@@ -877,10 +881,11 @@ class Build(V.Model):
             pal[i] = V.hex_rgb(q[1])
         for i, q in enumerate(V.BOOKS.get(self.book, [])):
             pal[V.BOOK0 + i] = V.hex_rgb(q[1])
-        glow = np.zeros(256, bool)
+        glow, soft = np.zeros(256, bool), np.zeros(256)
         glow[list(GLOWS)] = True
         for i, q in enumerate(V.BOOKS.get(self.book, [])):
             glow[V.BOOK0 + i] = q[2] > 0.2
+            soft[V.BOOK0 + i] = min(q[2], 0.2)
         for i, q in enumerate(V.LIQUIDS):
             pal[V.LIQ0 + i] = V.hex_rgb(q[1])
         pal[3], pal[4] = V.hex_rgb(paint[0]), V.hex_rgb(paint[1])
@@ -897,7 +902,7 @@ class Build(V.Model):
                 on = row > 0
                 y = tot - 3 - (j * a + z * c)
                 t = pal[row] * np.where(glow[row], 1.15, 1.05 * L[:, j])[:, None]
-                f = pal[row] * np.where(glow[row], 1.1, 0.72)[:, None]
+                f = pal[row] * np.where(glow[row], 1.1, 0.72 + soft[row])[:, None]
                 up = on & ~(full[:, j, z + 1] if z + 1 < self.sz else False)
                 for q, rows in ((t, range(y - c - a, y - c)), (f, range(y - c, y))):
                     sel = np.repeat(up if q is t else on, 4)

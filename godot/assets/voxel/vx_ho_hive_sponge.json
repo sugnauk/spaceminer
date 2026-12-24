@@ -1,0 +1,1 @@
+{"name": "vx_ho_hive_sponge", "voxel": 1.5, "w": 117, "h": 37, "pad": 1, "depth": 108, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_hive_sponge", 0.5, 27.5, 0], ["vx_ho_hive_sponge_s1", 1.0, 0.0, 22], ["vx_ho_hive_sponge_s2", -2.0, -26.0, 37]], "reach": 125}

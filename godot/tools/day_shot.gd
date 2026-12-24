@@ -3,7 +3,7 @@ extends SceneTree
 ##   xvfb-run godot --path godot -s res://tools/day_shot.gd -- out_dir SYSTEM_KEY hour:place[:secs[:zoom]] ...
 ## hour: the station's clock when you get there; secs: how long you then stand
 ## and wait before the picture. place: dock (the hands at work), bar (their
-## seats), a shop's id, floor0 to floor3 (Gallows Rock, SYSTEM_KEY den), clean0, clean1, guard0, guard1 (somebody on duty), face0 to face2 (a traveller, whom you know), deck (a street).
+## seats), a shop's id, floor0 to floor3 (Gallows Rock, SYSTEM_KEY den), clean0, clean1, guard0, guard1 (somebody on duty), face0 to face2 (a traveller, whom you know), reg0 to reg3 (a regular, saying hello), chat0 to chat3 (people in a group), deck (a street).
 ## Each picture is named after its place and hour. Add "log" for what everyone
 ## with a routine is doing.
 
@@ -106,6 +106,12 @@ func _go(s: Array):
 			p = d.seats[0].p + Vector2(0, 40)
 		"face0", "face1", "face2":
 			p = d.faces[int(s[1].right(1))].p + Vector2(34, 14)
+		"reg0", "reg1", "reg2", "reg3":
+			p = room.regulars.all[int(s[1].right(1))].p + Vector2(30, 22)
+		"chat0", "chat1", "chat2", "chat3":
+			var l: Array = room.crowd.npcs.filter(func(n): return n.get("ring") != null and is_same(n.ring.who[0], n))
+			l.sort_custom(func(a, b): return a.ring.who.size() > b.ring.who.size())
+			p = l[int(s[1].right(1))].ring.mid + Vector2(44, 34)
 		"floor0", "floor1", "floor2", "floor3":      # Gallows Rock's halls
 			p = room.at(int(s[1].right(1)), 24.0, 12.6)
 		"clean0", "clean1", "guard0", "guard1":      # somebody on duty
@@ -117,6 +123,8 @@ func _go(s: Array):
 			var z := preload("res://src/stations/shop_items.gd").zone_index(s[1])
 			p = room.shop_entry(z) + Vector2(48, 26)
 	d.seen.clear()
+	if room.regulars != null:
+		room.regulars.greeted.clear()
 	room.player.p = p
 	if room.floor_of(p) != room.fl:
 		room.enter_floor(room.floor_of(p))
@@ -126,6 +134,10 @@ func _go(s: Array):
 	for i in range(int(s[2] * 20.0)):
 		game.S.play_time += 0.05
 		room._process(0.05)
+	if room.talk.greeting():
+		room.talk.cur.t = 1.0
+		room.talk.cur.len = 90.0
+		room.talk.cur.who.hail = 60.0
 	for n in d.faces:                   # the frames that follow take a while
 		if n.has("hail"):
 			n.hail = 60.0

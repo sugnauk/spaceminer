@@ -2,6 +2,98 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.325.0 (2026-12-24)
+
+- All 29 large and capital ships now have interiors drawn by hand, each its own place to live: a bowling alley, a chapel with an organ made of bomb casings, a flower market, a castle hall, an aquarium, a full football pitch and more.
+- Every large ship has a full workshop room, with a project of its own on the floor.
+- Rooms now follow the shape of the hull around them, and some large ships are drawn a little bigger so everything fits.
+- Holds are as big as the cargo each ship carries, with a clear way through when full.
+
+## v0.324.0 (2026-12-24)
+
+- The walls along the shop streets of every capital are now rows of small houses, shops with striped awnings and workshops, each city in its own brick and plaster, in place of the old grey window strips.
+- Eight new towers of flats stand behind the cities, with shops at the foot, planted terraces and tanks on the roof. Every city has its own four.
+- The spaceport has a proper station hall with a clock and arched windows, and a new control tower.
+
+## v0.323.0 (2026-12-24)
+
+- Every capital city now has a ground of its own instead of the same dark tiles: cobbles laid in fans in Meridian, warm basalt in Smeltgate, cut crystal in Prism Reach, slate with moss and snow in Hearthmoor, sea-front waves in Port Mercato, scrap plate in Lowtown and nineteen more.
+- In the pool at the bottom of Lowtown's new market stands the last tree of the moon, on an island of its own, with koi round its foot and paper boats passing by candlelight.
+- Every place feels like one community. Humans, Oruun and Thessil now live side by side in the cities and outposts too, and share the dock crews and shop counters
+- People stop to talk. They stand together in twos, threes and fours, wave to whoever joins, and look at whoever is speaking
+- Every station and city has a few regulars with a name and a corner of their own. They say hello as you pass, and more warmly the more often you visit
+- Every ship's way in now moves: ramps fold down, stairs unfold and hatches open when you or your crew walk up, and close behind you. Each of the eight ship makers has its own design.
+- Doors between the rooms of a ship slide open as you walk up to them.
+- Other ships in the hangar drop their ramps when their pilots come and go, and yours comes down on landing pads and folds away before lift-off.
+- Eight medium ships have new insides drawn by hand: the Packhorse, Lodestar, Scrapjaw, Lifeline, Seeker, Wraith, Ghostrunner and Eclipse.
+- Eight more medium ships have insides drawn by hand: the Bullock, Percheron, Quarryman, Mattock, Heron, Kingfisher, Floe and Aurelia.
+- The Nomad, Halberd and Lodestar have a proper workshop round their crafting bench: a half-built probe, a gunsmith's table and a gem cutter's wheel.
+- The last eleven medium ships too: the Lancer, Broadsword, Cataphract, Castellan, Consul, Chamberlain, Nightjar, Blackcap, Hawkmoth, Duskwing and Strix.
+- Folded and swept wings no longer show through a ship's open deck.
+- When you walk about your ship in space her wings are out, not folded up as if she were parked.
+- The Nightjar is bigger, and her rooms now follow her arrowhead hull: narrow at the nose, wide at the wings, with the hull standing round them.
+- Forty-two more ships are bigger too, so their rooms sit inside the hull you see from outside instead of sticking out of it.
+- The last twenty small ships too, from the Talon's paint shop and the Swift's surf shack to the Drover's bakery and the Mistral's card room. Every small and medium ship now has an inside of its own.
+- The medium hangar has longer, wider bays to take the bigger ships, and the small ships' landing pads are wider.
+- Fires, stoves and ponds aboard your ships light the room round them.
+- The Thessil have an envoy: find Imbry in the glasshouse in the Oruun Quarter at Crossroads. Work for them and they come to trust you, from Stranger to Guest to Friend.
+- Four new kinds of work, only from them: seed a line of dead rocks at speed, take medicine round to sick crews before their time runs out, herd runaway seed pods back into their nursery, and keep drifting blight off a garden with your guns or your shields. Rocks you seed stay green.
+- Guests get Sprig, a walking seedling that follows you, carries 4 more things and comes back with useful finds on jobs on foot.
+- Friends get the Bloom pack, a flower you throw like a grenade. It heals you and your crew for 12 seconds, gets the fallen back up, and grows again.
+
+## v0.322.0 (2026-12-24)
+
+- New work for haulers: freight charters. Tow a train of containers from one station's yard to another's, two jumps away at most, and get paid for each one that arrives.
+- The containers swing behind your ship on their chains. Bigger holds tow more of them, up to eight, and a long train makes the ship slower to fly and to turn.
+- Pirates come for the last container and cut it off the chain. Shoot them, then swing the train past the loose one to hook it up again.
+- You can hire two fighters at the yard to fly along with you.
+- Capital cities gleam at night: wet streets mirror neon, and every lamp post, stall, sign and screen throws its own coloured light on the ground.
+- Clouds drift over the ground on planets, and sunlight breaks through in jungles, forests and marshes. Every biome has its own air.
+- Station floors reflect the shops' lights, and shops, food stalls, terminals and holograms all light what stands near them.
+- Mission sites have air of their own, from dusty caves to humming facilities, and it changes when you bring the power back.
+- Gunfire and explosions light up the floor and walls around them, and opening a crate casts a warm glow.
+- Every star system has a sky of its own: drifting nebulae, twin suns, a pulsar, a black hole that bends the stars behind it, comets and far galaxies.
+- Moons pass in front of the star and the world goes dim in the eclipse. Stars throw flares, and a little later auroras burn over the poles of the planets.
+- Sunlight breaks into shafts around asteroids and hulls, lightning in the clouds lights up the rocks near it, and hot exhaust makes the stars behind your engines shimmer.
+- Each star lights your ship and the rocks in its own colour.
+- Far-off ships cross the sky and jump away, and where there is a war you can see the battle in the distance.
+- The view from your ship, stations, derelicts and your observation deck is now the real sky outside, with the planet you orbit under the glass. The sun you see is the one shining across your cabin.
+- Atmosphere in Display settings turns the costly effects down or off.
+- Lowtown has streets of its own. The market is a round pit with its shops on rings and a pool at the bottom, the landing pads circle the port, and the ships for sale stand in an open breakers' yard with no houses in it.
+- In Lowtown the mag-train runs through the middle of the city and stops in the heart of every district.
+- Two back lanes run between Lowtown's districts for anyone who would rather not be seen: Smugglers' Cut and Hull Walk.
+- Nine planet outposts have been rebuilt, each with a plan of its own: Fort Vulcan on the side of a volcano, Camp Hoarfrost split by a crack in the ice, Tradewind Rest on a string of islands, Nyx Rest in a crater, Helios Waypoint round an open mine, Amethyst Outpost inside a split geode, Ashfall Rest round an oasis, Fort Oblivion in a glowing forest and Oathstone Rest along a canyon.
+- Each has its own houses and a landmark you will know it by, from a wheel turned by lava to a lighthouse.
+- These nine now have one or two of the big stores each, not all four. The outpost's description says which, and every region still has all four kinds.
+- Every outpost keeps its local workshop. Where there is no gun hall, the smith has a hut.
+- Tradewind Rest, Camp Hoarfrost, Fort Vulcan and Fort Oblivion have bridges of their own: rope piers and planks over moored boats, a steel arch over the ice, chains and iron grating over the lava, and logs over the forest river.
+- Shops and counters in the new outposts are a few seconds from your ship, and roads climb the terraces on slopes.
+- Every capital city but Lowtown, whose own comes later, now has one great decoration of its own to find, and nearly all of them move. Among them: a lantern wheel in Bankside's river, an ice rink you can walk onto in Hearthmoor, a mine lift with a garden in Shaftside, a crystal harp that plays itself in Prism Reach, toy yachts racing in Keelyard, a garden held up by four rotors in Concordia and a maze of turning mirrors in Prismhollow.
+- Concord Prime has a clockwork model of the home system in its Arrivals Hall.
+- There are smaller things to come across too: robots built out of snow in Hearthmoor and two robots at a board game in Concord Prime.
+- Some big rocks now hide a rare find: geodes with whole crystals, ships the rock grew over, and once in a long while a star heart.
+- Others fight back. Let the gas out of a gas rock before you heat it, let go when a storm rock flares, and get clear after a molten rock breaks.
+- Finds drift to your ship and into the valuables locker. Sell them at a station, or put them on show in your base or aboard your ship.
+- The scan names a special rock and says how to handle it, and it glows in its own colour. Your drones leave these for you.
+- Mining contracts can send you to one. Where there is no law, pirates may hear you working it.
+- Refine your ore at any station: a quick batch, or a slow one that wastes less and sells for more. Pick it up when it is done.
+- The market now opens with deals that have a clock on them: what a station nearby badly wants, where to buy it, and what you make on each unit.
+- Three new kinds of cargo contract ask for careful flying. Unstable ore blows up if it takes too long, live animals hate hard turns, and reactor cores heat up while you boost.
+- Special loads have their own crates in your hold, and a meter on the left of the flight screen.
+- Every capital has new housing: 20 kinds of ordinary house with even rows of windows, doors, small shops and flat or tiled roofs, in the walls and colours of its own city.
+- Every area of a capital has a high street of its own: showy buildings under strings of lights, from tea houses and wind towers to ice stations, crystal makers and iron works. One in each city was brought from elsewhere.
+- A third giant to fight in a small ship: the Ring eel, which races round a gas giant in a gap in its rings of ice. Hedda Averill rings about it after the Moon worm and the Nebula leviathan.
+- Catch it by flying in its wake, then race it neck and neck. Cold, it is shut in ice; flat out it has to open its red vents, and that is when to shoot.
+- Follow it through a mountain of ice down the hole it burns, before the hole closes behind you.
+- Near the end it lets you by and hunts you. Lead it into a gap your ship fits through and it doesn't.
+- If your ship is too big, Hedda lends you a Stiletto for this one.
+
+## v0.321.2 (2026-12-24)
+
+- Thessil can join your crew: ask one in a station or a city, or meet one looking for a ship.
+- Fennel, a Thessil medic who grows the medicine in pots, joins the hand-made crew you can come across.
+- Fixed: asking a Thessil in robes or armour to join could go wrong.
+
 ## v0.321.1 (2026-12-24)
 
 - Behind the scenes only: shorter project notes for the people building the game. Nothing changes in play.

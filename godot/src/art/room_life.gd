@@ -7,7 +7,8 @@ extends RefCounted
 ## A row is a list of effects, each
 ##   [kind, offset from the model's middle (x, y on the floor, up), half its size
 ##    (across, and down the floor or up in the air), colour, strength, own number]
-## Kinds: POOL a steady lamp (it lifts a little as you come near), FIRE light
+## Kinds: POOL a steady lamp (it lifts a little as you come near; own number 1:
+## neon, a colour each), FIRE light
 ## that leans and jumps, WATER a web of light through water, FAN a lamp behind
 ## a turning fan, LEAVES a lamp through leaves, HOLO light off a hologram,
 ## SUN daylight through a window, SHAFT light standing in the air, SCREEN the
@@ -24,6 +25,7 @@ const CYAN := Color(0.32, 0.85, 1.0)
 const GREEN := Color(0.62, 1.0, 0.6)
 const DAY := Color(1.0, 0.93, 0.82)
 const VAPOUR := Color(0.95, 0.95, 1.0)
+const NEON := [Color(1.0, 0.3, 0.62), Color(0.3, 0.85, 1.0), Color(0.72, 0.42, 1.0), Color(1.0, 0.62, 0.28), Color(0.35, 1.0, 0.75)]
 const GOLD := Color(1.0, 0.9, 0.62)
 
 const _HEARTH := [[FIRE, Vector3(0, 40, 0), Vector2(120, 80), FLAME, 1.35], [FIRE, Vector3(0, 18, 0), Vector2(40, 26), Color(1.0, 0.62, 0.28), 0.9],
@@ -85,6 +87,55 @@ const OF := {
 	"vx_sh_kitchen_bar": [[POOL, Vector3(0, 24, 0), Vector2(60, 34), Color(1.0, 0.6, 0.75), 0.4]],
 	"vx_cd_fan": [[FAN, Vector3(0, 40, 0), Vector2(70, 50), WARM, 0.5, 0.6]],
 	"vx_we_wok": [[FIRE, Vector3(0, 10, 0), Vector2(52, 38), FLAME, 1.0], [STEAM, Vector3(0, 0, 16), Vector2(8, 24), VAPOUR, 0.9]],
+	"vx_int_terminal": [[SCREEN, Vector3(0, 12, 0), Vector2(30, 22), CYAN, 0.35]],
+	"vx_int_mission_board": [[SCREEN, Vector3(0, 18, 0), Vector2(46, 28), CYAN, 0.45]],
+	"vx_int_counter": [[POOL, Vector3(0, 14, 0), Vector2(40, 26), WARM, 0.3]],
+	"vx_int_craft_bench": [[POOL, Vector3(0, 14, 0), Vector2(40, 28), WARM, 0.35]],
+	"vx_decor_table_round": [[POOL, Vector3(0, 4, 0), Vector2(36, 28), WARM, 0.35]],
+	"vx_sh_deli": [[POOL, Vector3(0, 14, 0), Vector2(40, 26), WARM, 0.4], [STEAM, Vector3(0, 0, 16), Vector2(9, 16), VAPOUR, 0.6]],
+	"vx_sh_med_cabinet": [[POOL, Vector3(0, 14, 0), Vector2(36, 26), Color(0.55, 1.0, 0.85), 0.35]],
+	"vx_sh_turntable": [[HOLO, Vector3(0, 10, 0), Vector2(110, 84), CYAN, 0.35]],
+	"vx_sh_dais": [[SHAFT, Vector3(0, 6, 60), Vector2(26, 0), WARM, 0.1]],
+	"vx_city_stall": [[POOL, Vector3(0, 20, 0), Vector2(54, 38), WARM, 0.55], [STEAM, Vector3(6, 0, 22), Vector2(7, 24), VAPOUR, 0.7]],
+	"vx_city_foodcart": [[POOL, Vector3(0, 16, 0), Vector2(48, 34), WARM, 0.55], [STEAM, Vector3(-4, 0, 20), Vector2(7, 26), VAPOUR, 0.8]],
+	"vx_cd_stall": [[POOL, Vector3(0, 20, 0), Vector2(56, 38), WARM, 0.55], [STEAM, Vector3(0, 0, 24), Vector2(8, 26), VAPOUR, 0.7]],
+	"vx_cd_steamer": [[STEAM, Vector3(0, 0, 14), Vector2(10, 40), VAPOUR, 0.7]],
+	"vx_city_neonpost": [[POOL, Vector3(0, 10, 0), Vector2(76, 56), WARM, 0.75, 1.0]],
+	"vx_cd_pole": [[POOL, Vector3(0, 10, 0), Vector2(70, 50), WARM, 0.6, 1.0]],
+	"vx_cd_festoon": [[POOL, Vector3(0, 34, 0), Vector2(84, 40), WARM, 0.6]],
+	"vx_cd_spec": [[SCREEN, Vector3(0, 14, 0), Vector2(40, 30), CYAN, 0.5]],
+	"vx_int_kiosk_brand": [[SCREEN, Vector3(0, 14, 0), Vector2(40, 28), CYAN, 0.4]],
+	"vx_int_shopfront_low": [[POOL, Vector3(0, 16, 0), Vector2(48, 30), WARM, 0.35, 1.0]],
+	"vx_cd_booth": [[POOL, Vector3(0, 18, 0), Vector2(44, 32), CYAN, 0.45]],
+	"vx_cd_sign_cup": [[POOL, Vector3(0, 26, 0), Vector2(56, 44), Color(1.0, 0.55, 0.75), 0.6]],
+	"vx_cd_sign_bowl": [[POOL, Vector3(0, 26, 0), Vector2(56, 44), Color(1.0, 0.5, 0.3), 0.6]],
+	"vx_cd_sign_bolt": [[POOL, Vector3(0, 26, 0), Vector2(56, 44), Color(1.0, 0.85, 0.35), 0.6]],
+	"vx_cd_sign_arrow": [[POOL, Vector3(0, 26, 0), Vector2(56, 44), Color(0.45, 0.9, 1.0), 0.6]],
+	"vx_cd_sign_eye": [[POOL, Vector3(0, 26, 0), Vector2(56, 44), Color(0.75, 0.45, 1.0), 0.6]],
+	"vx_cd_sign_planet": [[POOL, Vector3(0, 26, 0), Vector2(56, 44), Color(0.4, 0.75, 1.0), 0.6]],
+	"vx_cd_tree": [[LEAVES, Vector3(8, 12, 0), Vector2(46, 34), Color(0.9, 0.6, 1.0), 0.4]],
+	"vx_cd_koi": [[WATER, Vector3(0, 10, 0), Vector2(60, 44), CYAN, 0.6]],
+	"vx_we_vent": [[STEAM, Vector3(0, 0, 4), Vector2(11, 46), VAPOUR, 0.75]],
+	"vx_we_leak": [[STEAM, Vector3(0, 0, 8), Vector2(6, 18), VAPOUR, 0.45]],
+	"vx_we_bar": [[POOL, Vector3(0, 14, 0), Vector2(50, 36), Color(1.0, 0.55, 0.8), 0.5]],
+	"vx_ch_holo_world": [[HOLO, Vector3(0, 20, 0), Vector2(130, 100), CYAN, 0.45]],
+	"vx_ch_holo_ship": [[HOLO, Vector3(0, 20, 0), Vector2(130, 100), CYAN, 0.45]],
+	"vx_ch_servers": [[SCREEN, Vector3(0, 12, 0), Vector2(30, 24), Color(0.5, 0.7, 1.0), 0.35]],
+	"vx_ch_wall_map": [[SCREEN, Vector3(0, 26, 0), Vector2(60, 36), CYAN, 0.4]],
+	"vx_sm_pond": [[WATER, Vector3(0, 10, 0), Vector2(80, 60), CYAN, 0.55]],
+	"vx_sm_vat": [[HOLO, Vector3(0, 14, 0), Vector2(56, 40), Color(0.5, 1.0, 0.6), 0.4]],
+	# rough places: criminal bases, the refinery, the prison ship, bunkers
+	"vx_ld_still": [[STEAM, Vector3(4, 0, 30), Vector2(8, 28), VAPOUR, 0.8], [HEAT, Vector3(0, 0, 18), Vector2(14, 20), Color.WHITE, 0.7]],
+	"vx_ld_vat": [[HOLO, Vector3(0, 14, 0), Vector2(62, 46), Color(0.55, 1.0, 0.45), 0.5], [STEAM, Vector3(0, 0, 22), Vector2(12, 26), Color(0.75, 1.0, 0.7), 0.6]],
+	"vx_ld_chandelier": [[POOL, Vector3(0, 10, 0), Vector2(130, 96), WARM, 0.6], [GLINT, Vector3(6, 0, 30), Vector2(6, 6), GOLD, 0.9]],
+	"vx_ld_pool": [[WATER, Vector3(0, 0, 0), Vector2(120, 86), CYAN, 0.7]],
+	"vx_ld_torch": [[FIRE, Vector3(0, 8, 0), Vector2(80, 58), FLAME, 1.0], [EMBERS, Vector3(0, 0, 22), Vector2(8, 26), Color(1.0, 0.55, 0.2), 0.8, 11.0]],
+	"vx_ph_drumfire": [[FIRE, Vector3(0, 8, 0), Vector2(90, 64), FLAME, 1.1], [EMBERS, Vector3(0, 0, 16), Vector2(10, 34), Color(1.0, 0.55, 0.2), 0.9, 13.0], [HEAT, Vector3(0, 0, 16), Vector2(14, 22), Color.WHITE, 1.0]],
+	"vx_ph_laundry": [[STEAM, Vector3(0, 0, 20), Vector2(12, 28), VAPOUR, 0.7]],
+	"vx_ph_screens": [[SCREEN, Vector3(0, 16, 0), Vector2(46, 32), CYAN, 0.5]],
+	"vx_rn_steam": [[STEAM, Vector3(0, 0, 4), Vector2(12, 44), VAPOUR, 0.7]],
+	"vx_rn_melt": [[HEAT, Vector3(0, 10, 4), Vector2(22, 26), Color.WHITE, 0.9]],
+	"vx_rn_stream": [[HEAT, Vector3(0, 6, 8), Vector2(18, 26), Color.WHITE, 1.0]],
 	"vx_cd_globe_base": [[HOLO, Vector3(0, 18, 0), Vector2(120, 90), CYAN, 0.45]],
 	# what only one ship has (stations/ship_decks.gd)
 	"vx_sk_duskwing_fire": [[FIRE, Vector3(0, 6, 0), Vector2(96, 72), FLAME, 1.3], [EMBERS, Vector3(0, 0, 12), Vector2(10, 34), Color(1.0, 0.55, 0.2), 0.9, 14.0], [HEAT, Vector3(0, 0, 12), Vector2(14, 24), Color.WHITE, 0.9]],
@@ -94,10 +145,37 @@ const OF := {
 	"vx_sk_bullock_heater": [[FIRE, Vector3(0, 14, 0), Vector2(70, 46), FLAME, 1.0], [HEAT, Vector3(0, 0, 22), Vector2(20, 20), Color.WHITE, 0.8]],
 	"vx_sk_quarryman_oven": [[FIRE, Vector3(0, 16, 0), Vector2(66, 44), FLAME, 1.0], [HEAT, Vector3(0, 0, 24), Vector2(14, 20), Color.WHITE, 0.8]],
 	"vx_sk_trawler_range": [[FIRE, Vector3(0, 14, 0), Vector2(56, 36), FLAME, 0.7], [STEAM, Vector3(6, 0, 28), Vector2(6, 20), VAPOUR, 0.9]],
+	"vx_sk_drover_oven": [[FIRE, Vector3(-4, 18, 0), Vector2(66, 44), FLAME, 1.0], [HEAT, Vector3(-4, 0, 24), Vector2(14, 20), Color.WHITE, 0.8]],
+	"vx_sk_limpet_kiln": [[FIRE, Vector3(0, 16, 0), Vector2(56, 40), FLAME, 0.9], [HEAT, Vector3(0, 0, 40), Vector2(8, 18), Color.WHITE, 0.9]],
+	"vx_sk_starling_decks": [[BEAT, Vector3(-30, 0, 0), Vector2(84, 80), Color(0.75, 0.45, 1.0), 0.6]],
+	"vx_sk_swift_boards": [[WATER, Vector3(-14, 0, 0), Vector2(40, 90), Color(0.45, 0.9, 1.0), 0.4]],
+	"vx_sk_barnacle_pool": [[WATER, Vector3(0, 4, 0), Vector2(56, 42), Color(0.45, 0.9, 1.0), 0.6]],
 	"vx_sk_nightjar_amps": [[BEAT, Vector3(0, 16, 0), Vector2(62, 40), Color(1.0, 0.6, 0.35), 0.5]],
 	"vx_sk_nomad_tree": [[LEAVES, Vector3(6, 16, 0), Vector2(50, 36), DAY, 0.42]],
 	"vx_sk_hawkmoth_bower": [[LEAVES, Vector3(0, 14, 0), Vector2(54, 40), GREEN, 0.4]],
 	"vx_sk_hawkmoth_pond": [[WATER, Vector3(0, 6, 0), Vector2(56, 42), Color(0.45, 0.9, 1.0), 0.6]],
+	# the large ships
+	"vx_sk_forge_furnace": [[FIRE, Vector3(0, 18, 0), Vector2(92, 62), FLAME, 1.3], [EMBERS, Vector3(0, 6, 20), Vector2(12, 34), Color(1.0, 0.55, 0.2), 0.9, 16.0], [HEAT, Vector3(0, 4, 26), Vector2(16, 24), Color.WHITE, 1.0]],
+	"vx_sk_tender_stove": [[FIRE, Vector3(0, 12, 0), Vector2(50, 36), FLAME, 0.9], [HEAT, Vector3(0, 0, 20), Vector2(9, 16), Color.WHITE, 0.8]],
+	"vx_sk_poleaxe_hearth": _HEARTH,
+	"vx_sk_bastion_hearth": [[FIRE, Vector3(0, 40, 0), Vector2(150, 96), FLAME, 1.4], [FIRE, Vector3(0, 14, 0), Vector2(56, 28), Color(1.0, 0.62, 0.28), 0.9],
+		[EMBERS, Vector3(0, 4, 12), Vector2(30, 40), Color(1.0, 0.55, 0.2), 0.9, 34.0], [HEAT, Vector3(0, 4, 14), Vector2(30, 28), Color.WHITE, 1.0]],
+	"vx_sk_warhammer_votives": [[FIRE, Vector3(0, 6, 0), Vector2(44, 34), FLAME, 0.6]],
+	"vx_sk_culverin_volcano": [[FIRE, Vector3(0, 6, 0), Vector2(60, 44), FLAME, 0.9], [EMBERS, Vector3(0, 0, 24), Vector2(7, 26), Color(1.0, 0.55, 0.2), 0.9, 9.0]],
+	"vx_sk_culverin_bridge": [[WATER, Vector3(0, 6, 0), Vector2(56, 42), Color(0.45, 0.9, 1.0), 0.6]],
+	"vx_sk_albatross_fountain": [[WATER, Vector3(0, 6, 0), Vector2(72, 54), Color(0.45, 0.9, 1.0), 0.8]],
+	"vx_sk_condor_screen": [[SCREEN, Vector3(0, 40, 0), Vector2(90, 60), Color(1.0, 0.72, 0.5), 0.6]],
+	"vx_sk_worldbreaker_score": [[SCREEN, Vector3(0, 20, 0), Vector2(56, 30), Color(1.0, 0.8, 0.4), 0.35]],
+	"vx_sk_cauldron_range": [[FIRE, Vector3(0, 20, 0), Vector2(100, 44), FLAME, 0.8], [STEAM, Vector3(-49, 0, 30), Vector2(7, 22), VAPOUR, 0.9], [STEAM, Vector3(-16, 0, 30), Vector2(7, 24), VAPOUR, 0.9], [STEAM, Vector3(17, 0, 30), Vector2(7, 22), VAPOUR, 0.9]],
+	"vx_sk_derrick_tub": [[STEAM, Vector3(0, 0, 18), Vector2(12, 20), VAPOUR, 0.8]],
+	"vx_sk_dray_glasshouse": [[LEAVES, Vector3(0, 8, 0), Vector2(76, 54), GREEN, 0.45]],
+	"vx_sk_cauldron_peppers": [[LEAVES, Vector3(0, 12, 0), Vector2(66, 34), GREEN, 0.4]],
+	"vx_sk_leviathan_board": [[WATER, Vector3(-106, 36, 0), Vector2(190, 84), Color(0.45, 0.9, 1.0), 0.8]],         # over the pool beside it
+	"vx_sk_clydesdale_reef": [[WATER, Vector3(0, 4, 0), Vector2(92, 74), Color(0.45, 0.9, 1.0), 0.9]],
+	"vx_sk_clydesdale_tank_a": [[WATER, Vector3(0, 24, 0), Vector2(94, 44), Color(0.45, 0.9, 1.0), 0.8]],
+	"vx_sk_clydesdale_tank_b": [[WATER, Vector3(0, 24, 0), Vector2(94, 44), Color(0.45, 0.9, 1.0), 0.8]],
+	"vx_sk_clydesdale_jelly": [[WATER, Vector3(0, 12, 0), Vector2(50, 40), Color(0.75, 0.5, 1.0), 0.7]],
+	"vx_sk_clydesdale_sub": [[WATER, Vector3(0, 6, 0), Vector2(110, 76), Color(0.45, 0.9, 1.0), 0.6]],
 }
 
 ## A ship's cabin, the same in every maker's kit (vx_sc_<maker>_<piece>).
@@ -111,6 +189,33 @@ const CABIN := {
 	"bunk": [[POOL, Vector3(0, 14, 0), Vector2(34, 26), WARM, 0.3]],
 	"engine": [[THROB, Vector3(0, 12, 0), Vector2(70, 48), Color(0.45, 0.8, 1.0), 0.55], [HEAT, Vector3(0, 0, 16), Vector2(18, 24), Color.WHITE, 1.0]],
 }
+## The same for the decks of the motherships (vx_md_<fleet>_<piece>).
+const MOTHER := {
+	"holo": [[HOLO, Vector3(0, 20, 0), Vector2(110, 84), CYAN, 0.42]],
+	"war_table": [[HOLO, Vector3(0, 26, 0), Vector2(120, 92), CYAN, 0.42]],
+	"helm": [[SCREEN, Vector3(0, 16, 0), Vector2(46, 32), CYAN, 0.45]],
+	"core": [[THROB, Vector3(0, 16, 0), Vector2(150, 112), Color(0.55, 0.8, 1.0), 0.6], [HEAT, Vector3(0, 0, 30), Vector2(26, 36), Color.WHITE, 1.0]],
+	"engine": [[THROB, Vector3(0, 14, 0), Vector2(80, 58), Color(0.55, 0.8, 1.0), 0.55], [HEAT, Vector3(0, 0, 18), Vector2(18, 26), Color.WHITE, 1.0]],
+	"garden": [[LEAVES, Vector3(6, 14, 0), Vector2(56, 42), GREEN, 0.45]],
+	"stall": [[POOL, Vector3(0, 18, 0), Vector2(50, 36), WARM, 0.45], [STEAM, Vector3(4, 0, 22), Vector2(7, 20), VAPOUR, 0.6]],
+}
+## Trees and glowing plants of open ground (vx_fl_<plant>).
+const WILD := {
+	"lumen": [[HOLO, Vector3(0, 4, 0), Vector2(56, 42), Color(0.45, 0.9, 1.0), 0.5], [EMBERS, Vector3(0, 0, 8), Vector2(14, 34), Color(0.6, 0.95, 1.0), 0.6, 18.0]],
+	"spore": [[EMBERS, Vector3(0, 0, 14), Vector2(18, 44), Color(1.0, 0.85, 0.6), 0.5, 24.0]],
+	"shroom": [[POOL, Vector3(0, 4, 0), Vector2(44, 32), Color(0.75, 0.55, 1.0), 0.4]],
+	"ember": [[FIRE, Vector3(0, 4, 0), Vector2(46, 34), FLAME, 0.6], [EMBERS, Vector3(0, 0, 8), Vector2(12, 40), Color(1.0, 0.55, 0.2), 0.8, 16.0]],
+	"crystal": [[GLINT, Vector3(3, 0, 18), Vector2(8, 8), Color(0.8, 0.95, 1.0), 0.9]],
+	"shards": [[GLINT, Vector3(2, 0, 10), Vector2(6, 6), Color(0.8, 0.95, 1.0), 0.8]],
+	"pond": [[WATER, Vector3(0, 0, 0), Vector2(52, 38), CYAN, 0.45]],
+}
+## Adverts that move (art/adverts.gd, vx_ad#<kind>#...).
+const ADS := {
+	"tv": [[SCREEN, Vector3(0, 26, 0), Vector2(60, 42), Color(0.5, 0.78, 1.0), 0.55]],
+	"wall": [[SCREEN, Vector3(0, 40, 0), Vector2(90, 60), Color(0.5, 0.78, 1.0), 0.55]],
+	"show": [[HOLO, Vector3(0, 24, 0), Vector2(90, 66), CYAN, 0.4]],
+}
+
 ## Everything a station sells once: each catches the light now and then.
 const _KEEP := [[GLINT, Vector3(4, 0, 16), Vector2(6, 6), GOLD, 0.8]]
 ## Drinks and dishes that come hot.
@@ -118,6 +223,26 @@ const HOT := ["coffee", "tea", "orbit_tea", "boiler_tea", "gilded_mocha", "lowno
 const HOT_DISH := ["noodles", "hotpot", "scrap_stew", "habstew", "gamestew", "saffron_noodles", "chime_bowl", "tendril_soup", "bolt_dumplings", "port_dumplings", "ribs", "clan_roast", "huntroast", "furnace_sausage"]
 
 static var _table := {}
+static var _rows := {}
+static var _tail: RegEx
+
+## The row of a model, or [] if it does nothing; what it finds is kept. A
+## variant (_v3), a swaying step (_w1) or a station's own version (_white)
+## does what the plain model does.
+static func find(name: String) -> Array:
+	if _tail == null:
+		_tail = RegEx.create_from_string("(_v[0-9]+|_w[0-9]|_[0-9]|_white|_gilt|_dark|_hive|_clan|_den)+$")
+	var r = table().get(name)
+	if r == null:
+		r = table().get(_tail.sub(name, ""))
+	if r == null and name.begins_with("vx_ad#"):
+		r = ADS.get(name.get_slice("#", 1))
+	_rows[name] = r if r != null else []
+	return _rows[name]
+
+## What find() knows already: voxel.gd looks here first, for every sprite of every frame.
+static func known() -> Dictionary:
+	return _rows
 
 ## Model name -> its row.
 static func table() -> Dictionary:
@@ -128,6 +253,11 @@ static func table() -> Dictionary:
 		for w in load("res://src/stations/ship_layout.gd").MAKERS.values():
 			for k in CABIN:
 				_table["vx_sc_%s_%s" % [w, k]] = CABIN[k]
+		for w in ["concord", "rust", "vharr"]:
+			for k in MOTHER:
+				_table["vx_md_%s_%s" % [w, k]] = MOTHER[k]
+		for k in WILD:
+			_table["vx_fl_" + k] = WILD[k]
 		for k in HOT:
 			_table["vx_int_food_" + k] = _CUP
 		for k in HOT_DISH:

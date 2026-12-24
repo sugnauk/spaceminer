@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_choir_floor",
+ "voxel": 1.5,
+ "w": 166,
+ "h": 114,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

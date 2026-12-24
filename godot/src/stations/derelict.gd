@@ -95,6 +95,7 @@ const MH := CH * 3
 const VIEW_DEG := FootZoom.VIEW_DEG   # same fixed on-foot camera as the high street
 const ShipPlan := preload("res://src/stations/ship_layout.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
+const Air := preload("res://src/art/air.gd")
 const SHIP_SLOT := 56                 # the ship floorplan's hull tint (ship_layout.gd)
 const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on tile edges
 const ZOOM := 3.4
@@ -272,6 +273,7 @@ var loot_log: Array = []
 var prompt := ""
 var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
+var sprig = preload("res://src/onfoot/sprig.gd").new(self)          # the Thessil's seedling, the same way
 var glimmer = preload("res://src/onfoot/glimmer.gd").new(self)      # the Oruun's light, if it follows you
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
@@ -959,6 +961,7 @@ func _process(dt: float):
 	step_mission(dt)
 	acts.step(dt)
 	glimmer.step(dt)
+	sprig.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
@@ -1541,7 +1544,7 @@ func grenade() -> bool:
 	if grenades() <= 0 or dead or float(player.roll) > 0.0:
 		if grenades() <= 0 and t - float(player.get("nade_warn", -9.0)) > 2.0:
 			player.nade_warn = t
-			g.notify(g.controls.fill("No %ss: field supplies shops sell them, and {nade_next} changes grenade" % g.boosts.nade_name(g.boosts.nade()).to_lower()), Color("#ffb347"))
+			g.notify("The Bloom pack is growing a new flower: %d seconds" % ceili(g.boosts.grow) if g.boosts.nade() == "bloom" else g.controls.fill("No %ss: field supplies shops sell them, and {nade_next} changes grenade" % g.boosts.nade_name(g.boosts.nade()).to_lower()), Color("#ffb347"))
 		return false
 	var to: Vector2 = player.p + aim * 180.0
 	if bot != null:
@@ -3112,6 +3115,7 @@ func open_crate(c: Dictionary):
 		g.audio.play("collect", Vector2.ZERO)
 		c.items = CrateLoot.cover(crate_loot(c))        # the search uncovers them (ui/loot_reveal.gd)
 		save_crate(c)
+		Air.pulse(self, c.p, Color(1.0, 0.78, 0.4), 130.0 if c.rare else 60.0, 1.4 if c.rare else 0.8)
 	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
 
 ## Credits you turn up, with your armour's perk.
@@ -3811,6 +3815,28 @@ const THEME_TINT := {"derelict": Color("#5a4a40"), "facility": Color("#8c96a4"),
 func theme() -> String:
 	return "ship" if ship_mode else str(plan.get("theme", "derelict"))
 
+## The air of a site (art/air.gd), by the light it lies in: it follows when
+## the power comes back or the alarm goes up.
+const AIRS := {
+	"deserted": {"haze": 0.34, "haze_col": Color(0.7, 0.85, 1.0), "motes": 1.2, "edge": 0.5, "wet": 0.25},
+	"restored": {"haze": 0.24, "haze_col": Color(1.0, 0.86, 0.66), "motes": 0.9, "edge": 0.3, "wet": 0.25},
+	"facility": {"haze": 0.16, "haze_col": Color(0.85, 0.95, 1.0), "motes": 0.3, "edge": 0.3, "wet": 0.45},
+	"bunker": {"haze": 0.3, "haze_col": Color(1.0, 0.86, 0.6), "motes": 0.9, "edge": 0.44, "wet": 0.1},
+	"outpost": {"haze": 0.24, "haze_col": Color(1.0, 0.84, 0.62), "motes": 0.8, "edge": 0.34, "wet": 0.05},
+	"cave": {"haze": 0.36, "haze_col": Color(1.0, 0.8, 0.56), "motes": 1.0, "edge": 0.52, "wet": 0.35},
+	"atelier": {"haze": 0.16, "haze_col": Color(1.0, 0.92, 0.8), "motes": 0.5, "edge": 0.28, "wet": 0.3},
+	"boarded": {"haze": 0.26, "haze_col": Color(1.0, 0.82, 0.7), "motes": 0.8, "edge": 0.4, "wet": 0.15},
+	"lockdown": {"haze": 0.4, "haze_col": Color(1.0, 0.45, 0.4), "motes": 0.8, "edge": 0.46, "wet": 0.3}}
+
+## Hulls and stations adrift have the system's sky round them.
+func air_sky() -> Dictionary:
+	if sdepth == null or sdepth.sky == null:
+		return {}
+	return {"dark": 0.4, "hide": [sdepth.sky]}
+
+func air_mood() -> Dictionary:
+	return AIRS.get(light_mood(), {})
+
 func light_mood() -> String:
 	if theme() == "derelict" and powered():
 		return "restored"        # the power's back: lamps lit (site_power.gd)
@@ -4103,6 +4129,7 @@ func draw_room(v):
 	feel.draw(v)
 	acts.draw(v)
 	glimmer.draw(v)
+	sprig.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights (the lamps themselves are in the light map, relight(); a kind
 	# of site can keep some live, live_lamp(), such as flickering ones)

@@ -25,6 +25,7 @@ extends RefCounted
 ##             only by real blockades and sieges, never at random.
 ##   patrol, plunder, repair, satheft   side_jobs.gd (g.sjobs) runs these
 ##   bells, choir, hush, tune           oruun_jobs.gd (g.ojobs), the Oruun's own work
+##   sow, rounds, herd, blight          thessil_jobs.gd (g.tjobs), the Thessil's own work
 ##   supply, scout, warbase             war_jobs.gd (g.wjobs) runs these
 ##   land, talk, aboard   steps on foot of a story chain (story.gd)
 ## Mining under fire (v0.47): once you're past the starter ship (or on a
@@ -39,7 +40,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep", "bells", "choir", "hush", "tune"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep", "bells", "choir", "hush", "tune", "sow", "rounds", "herd", "blight", "freight"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -50,6 +51,7 @@ const TOP := 4                 # highest tier index (Elite)
 ## Per tier (Easy .. Elite): what each mission brings
 const JUMPER_CLASS := ["fighter", "corvette", "corvette", "destroyer", "cruiser"]
 const JUMPER_ESCORTS := [0, 1, 2, 3, 4]
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
 const PRIZE_SIZE := [30.0, 40.0, 50.0, 58.0, 66.0]
 const PRIZE_UNITS := [20, 36, 55, 80, 110]
 const SALVAGE_TIME := [10.0, 15.0, 20.0, 25.0, 32.0]
@@ -64,13 +66,15 @@ const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clear
 	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab", "prize": "Whole ship", "lift": "Dock theft", "aboard": "Going aboard",
 	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage", "muster": "Open the jump lanes",
 	"deep": "Giant hunt, small ships",
-	"bells": "Glass bells", "choir": "Singing escort", "hush": "A ship gone silent", "tune": "Lane chimes"}
+	"bells": "Glass bells", "choir": "Singing escort", "hush": "A ship gone silent", "tune": "Lane chimes",
+	"sow": "Sowing run", "rounds": "Healer's rounds", "herd": "Runaway seed pods", "blight": "Blight on the garden", "freight": "Freight charter"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
 const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0, "land": 9.0, "talk": 3.0,
 	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0, "deep": 14.0,
-	"bells": 4.5, "choir": 6.0, "hush": 6.5, "tune": 6.0}   # convoy 7 before v0.86 (faster convoys)
+	"bells": 4.5, "choir": 6.0, "hush": 6.5, "tune": 6.0,
+	"sow": 4.5, "rounds": 6.0, "herd": 6.0, "blight": 5.0, "freight": 6.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -394,6 +398,8 @@ func prize_ore(wi: int, tier: int) -> int:
 ## Fills a field mission into the offer `o` (economy.make_contract). Returns
 ## false when it can't be posted right now.
 func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
+	if g.freight.mine(o):
+		return g.freight.make(o, reward)
 	var tier := clampi(int(o.tier), 0, TOP)
 	var far := str(o.kind) == "jumpers" or tier >= 3
 	# v0.60: the mission goes where its difficulty lives (universe.mission_band)
@@ -415,6 +421,8 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			g.sjobs.make(o, reward)
 		"bells", "choir", "hush", "tune":
 			g.ojobs.make(o, reward)
+		"sow", "rounds", "herd", "blight":
+			g.tjobs.make(o, reward)
 		"extract":
 			var t := prize_ore(wi, tier)
 			o.res = t
@@ -426,6 +434,10 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.guards = tier
 			reward.credits = g.pay.job_pay(tier, MINUTES.extract * travel_mult(wi))
 			o.text = "Extract %d %s from a prize rock%s" % [int(o.n), g.db.res(t).name, at] + (" (claim-jumpers guard it)" if tier > 0 else "")
+			if tier > 0 and randf() < 0.6:
+				# one with a danger or a find in it, yours to keep
+				o.odd = [["gas", "geode"], ["gas", "storm", "geode"], ["storm", "molten", "wreck"], ["molten", "wreck", "heart"]][mini(tier, 4) - 1].pick_random()
+				o.text = o.text.replace("a prize rock", "a %s" % str(Odd.KINDS[o.odd].name).to_lower())
 		"jumpers":
 			var cls: String = JUMPER_CLASS[tier]
 			o.cls = cls
@@ -519,10 +531,14 @@ func is_field(o: Dictionary) -> bool:
 
 func progress_of(o: Dictionary) -> float:
 	match str(o.kind):
+		"freight":
+			return g.freight.progress(o)
 		"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 			return g.sjobs.progress(o)
 		"bells", "choir", "hush", "tune":
 			return g.ojobs.progress(o)
+		"sow", "rounds", "herd", "blight":
+			return g.tjobs.progress(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.progress(o)
 		"extract":
@@ -657,10 +673,14 @@ func out_of_fight(ships: Array) -> bool:
 func target(o: Dictionary) -> Dictionary:
 	var wi := int(o.get("planet", -1))
 	match str(o.kind):
+		"freight":
+			return g.freight.target(o)
 		"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 			return g.sjobs.target(o)
 		"bells", "choir", "hush", "tune":
 			return g.ojobs.target(o)
+		"sow", "rounds", "herd", "blight":
+			return g.tjobs.target(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.target(o)
 		"deep":
@@ -777,10 +797,14 @@ func on_abandon(o: Dictionary):
 	var wi := int(o.get("planet", -1))
 	if not world_ok(wi):
 		return
+	if g.freight.mine(o):
+		g.freight.cleanup(o)
 	if g.sjobs.mine(o):
 		g.sjobs.cleanup(o)
 	if g.ojobs.mine(o):
 		g.ojobs.cleanup(o)
+	if g.tjobs.mine(o):
+		g.tjobs.cleanup(o)
 	if g.wjobs.mine(o):
 		g.wjobs.cleanup(o)
 	if g.dhunts.mine(o):
@@ -825,6 +849,7 @@ func spawn_prize(o: Dictionary):
 	var left := maxi(4, int(o.n) - int(o.get("got", 0)))
 	var r: Dictionary = g.rocks.add_rock(w, o.site, PRIZE_SIZE[tier], int(o.res), -1, roundi(left * 1.35), wi, rng, true)
 	r.prize = int(o.id)
+	r.odd = str(o.get("odd", ""))
 	o.rock_id = int(r.id)
 	g.rocks.rebuild(wi)
 	for k in range(int(o.get("guards", 0))):
@@ -949,7 +974,7 @@ func on_delivered(hold: Array):
 
 ## combat.hit_player calls this when your drone is destroyed (nothing to lose now).
 func on_drone_lost():
-	pass
+	g.freight.on_ship_lost()
 
 func fail(o: Dictionary, why: String):
 	if not g.S.contracts.active.has(o):
@@ -983,10 +1008,14 @@ func step(wi: int, pos: Vector2, dt: float):
 			if not g.S.contracts.active.has(o):
 				continue      # the twist lost the job (the target jumped out)
 		match str(o.kind):
+			"freight":
+				g.freight.step(o, wi, pos, dt)
 			"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 				g.sjobs.step(o, wi, pos, dt)
 			"bells", "choir", "hush", "tune":
 				g.ojobs.step(o, wi, pos, dt)
+			"sow", "rounds", "herd", "blight":
+				g.tjobs.step(o, wi, pos, dt)
 			"supply", "scout", "warbase", "muster":
 				g.wjobs.step(o, wi, pos, dt)
 			"haul":
@@ -1073,9 +1102,9 @@ const GRUDGE_AT := -15.0
 const ORG_HELP_AT := [100.0, 300.0]
 const ORG_GRUDGE_AT := -100.0
 const HELP_CLS := {"concord": "vx_concord_fighter", "rust": "vx_rust_fighter", "vharr": "vx_vharr_fighter",
-	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "lantern": "vx_pirate_gaff", "cinder_hand": "vx_pirate_flenser", "shears": "vx_pirate_grapnel", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel"}
-const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "lantern": "The pirates of Gallows Rock", "cinder_hand": "The Cinder Hand", "shears": "The Shears", "marr": "Ysolde Marr", "frontier": "The Gulf Pact"}
-const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply", "prize", "choir", "tune"]
+	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "thessil": "vx_thessil_boat", "lantern": "vx_pirate_gaff", "cinder_hand": "vx_pirate_flenser", "shears": "vx_pirate_grapnel", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel"}
+const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "thessil": "The Thessil", "lantern": "The pirates of Gallows Rock", "cinder_hand": "The Cinder Hand", "shears": "The Shears", "marr": "Ysolde Marr", "frontier": "The Gulf Pact"}
+const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply", "prize", "choir", "tune", "rounds", "blight"]
 const HELP_MAX := 3
 ## Who rides along on these whatever your standing.
 const CREW_OF := {"patrol": ["customs", 2], "plunder": ["lantern", 2]}
@@ -1138,7 +1167,7 @@ func odds_text(o: Dictionary) -> String:
 	for h in helpers(o):
 		var n := int(h[1])
 		bits.append("Ysolde Marr flies with you" if str(h[0]) == "marr" else "%s send%s %d ship%s with you" % [help_name(str(h[0])), "" if HELP_NAMES.has(str(h[0])) else "s", n, "" if n == 1 else "s"])
-	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "prize", "lift", "supply", "scout", "muster", "choir", "hush", "tune"] and grudge(o) > 0:
+	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "prize", "lift", "supply", "scout", "muster", "choir", "hush", "tune", "sow", "rounds", "herd", "blight"] and grudge(o) > 0:
 		var who := grudge_org(str(o.foe))
 		bits.append("%s hold%s a grudge: expect more ships" % [help_name(who if who != "" else str(o.foe)), "" if who != "" else "s"])
 	return " · ".join(bits)
@@ -1418,10 +1447,13 @@ func laser_jam() -> float:
 ## World view: mission sites on this planet.
 func draw(d, wi: int):
 	var ci = d.ci
+	g.freight.draw_marks(ci, wi)
 	var k := 1.0 / maxf(0.3, g.zoom)
 	for o in g.S.contracts.active:
 		if not is_field(o):
 			continue
+		if g.freight.mine(o):
+			continue         # drawn as the yards and the train are (freight.draw_marks)
 		if g.sjobs.mine(o) and o.get("spawned", false):
 			if int(o.planet) == wi:
 				g.sjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
@@ -1429,6 +1461,10 @@ func draw(d, wi: int):
 		if g.ojobs.mine(o) and o.get("spawned", false):
 			if int(o.planet) == wi:
 				g.ojobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
+			continue
+		if g.tjobs.mine(o) and o.get("spawned", false):
+			if int(o.planet) == wi:
+				g.tjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
 			continue
 		if g.wjobs.mine(o) and int(o.planet) == wi:
 			g.wjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)

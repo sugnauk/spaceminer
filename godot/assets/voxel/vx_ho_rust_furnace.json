@@ -1,0 +1,1 @@
+{"name": "vx_ho_rust_furnace", "voxel": 1.5, "w": 118, "h": 32, "pad": 1, "depth": 127, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_rust_furnace", 0.0, 30.0, 0], ["vx_ho_rust_furnace_s1", 0.5, -15.0, 80], ["vx_ho_rust_furnace_s2", 0.5, -15.0, 8]], "reach": 131}

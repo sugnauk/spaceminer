@@ -539,6 +539,7 @@ func draw_beams():
 			ci.draw_circle(e, flare * 0.45, Color(1, 1, 1, 0.9))
 	if g.mfx != null:
 		g.mfx.draw_gauge(ci)
+		g.odd.draw_marks(ci)
 
 ## Over the voxel-cube beam: a thin hot core line (what makes it read as a
 ## laser) and a small flash at the bite; no loose sparks to clutter the view.

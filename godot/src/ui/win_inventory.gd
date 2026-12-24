@@ -155,6 +155,8 @@ func build_storage(box: VBoxContainer, after: Callable, width: float):
 			acts.append(["To the base safe", func(): loss.locker_to_safe(vk, vn), loss.safe_room() <= 0, "The safe is full" if loss.safe_room() <= 0 else ""])
 		if lo.at_market():
 			acts.append(["Sell", func(): lo.sell(vk, vn), false])
+		if g.odd.showable(vk):
+			acts.append(["Put on show", func(): g.odd.show_off(vk, true), not at_ship, aboard if not at_ship else ""])
 		return {"sub": "In the valuables locker", "acts": acts}, after, width)
 	# fridge, one slot a pack
 	var fr: Dictionary = gr.st().fridge

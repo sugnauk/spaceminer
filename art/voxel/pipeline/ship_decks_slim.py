@@ -268,22 +268,26 @@ def halyard_deck():
 
 
 def holes():
-    """A slot for every port on the route. Two have cobwebs, one has a key."""
-    m = model(34, 100, 48)
-    for y0 in (-48, -16, 16):
-        m.box(-15, y0, 0, -3, y0 + 31, 40, "wood_warm2")
-        m.box(-3, y0, 0, -1, y0 + 31, 2, "corv_gold2")
-        for i in range(5):
-            for k in range(4):
-                y, z = y0 + 1 + i * 6, 3 + k * 9
-                m.box(-5, y, z, -1, y + 5, z + 8, "bark2")
-                s = (i * 7 + k * 5 + y0) % 6
-                if s < 4:
-                    m.box(-4, y + 1, z, 0, y + 2 + s % 3, z + 3 + s, ("ivory", "fabric_oat", "red2", "helix_white2")[s])
-        m.box(-16, y0, 40, -1, y0 + 31, 42, "wood_warm")
-    for y, c, h in ((-40, "fabric_oat", 6), (-28, "red2", 4), (-9, "corv_navy", 8), (6, "fabric_oat2", 5), (24, "teal2", 5), (36, "fabric_oat", 7)):
-        m.box(-13, y, 42, -4, y + 9, 42 + min(h, 5), c)
-        m.box(-13, y + 4, 42, -4, y + 5, 42.6 + min(h, 5), "ivory")
+    """A slot for every port on the route. Two have cobwebs, one has a key.
+    Below it, along the wall, the parcels too big for any of them."""
+    m = model(34, 100, 58)
+    m.box(-15, 36, 0, 15, 46, 48, "wood_warm2")
+    m.box(-16, 35, 48, 16, 47, 51, "wood_warm")
+    front(m, -15, 15, 0, 5, "corv_gold2")
+    C = ("ivory", "red2", "fabric_oat", "teal2", "helix_white2")
+    for i in range(5):
+        for k in range(5):
+            x, z, s = -14 + i * 6, 6 + k * 8, (i * 7 + k * 4) % 7
+            m.box(x, 35, z, x + 5, 37, z + 7, "bark2")
+            if s < 5:
+                m.box(x + (s == 1), 34, z, x + 4, 36, z + 2 + (i + k) % 4, C[s])
+    for y, w, l, h, c, t in ((22, 11, 11, 14, "fabric_oat", "red2"), (6, 13, 13, 9, "corv_navy", "corv_gold"), (6, 8, 8, 16, "fabric_oat2", "ivory"),
+                             (-12, 11, 14, 12, "red2", "ivory"), (-31, 13, 13, 10, "fabric_oat", "teal2"), (-33, 7, 8, 16, "teal2", "ivory")):
+        z = 9 if h == 16 else 0
+        m.box(-14, y - l / 2, z, -14 + w * 1.7, y + l / 2, h, c)
+        m.box(-14 + w * 0.7, y - l / 2 - 0.4, z, -11 + w * 0.7, y + l / 2, h + 0.4, t)
+        m.box(-14, y - 1, h, -14 + w * 1.7, y + 1.4, h + 0.4, t)
+        m.box(-10 + w * 0.9, y - l / 2 - 0.6, z + 2, -7 + w * 0.9, y - l / 2 + 1, z + 6, "ivory")
     return m
 
 
@@ -322,25 +326,28 @@ def petrel_deck():
 
 def nests():
     """Boxes for things that hatch late. One is due on Thursday."""
-    m = model(34, 78, 46)
-    m.box(-15, -36, 0, -11, 36, 3, "wood_warm2")
-    for y in (-34, 32):
-        m.box(-15, y, 0, -12, y + 2, 42, "wood_warm")
-    for i, (y, z, c) in enumerate(((-32, 3, "helix_white"), (-9, 3, "teal"), (14, 3, "opt_yellow2"), (-21, 22, "red2"), (3, 22, "helix_white"))):
-        m.box(-14, y, z, -1, y + 18, z + 13, "wood_warm")
-        for k in range(5):
-            m.box(-14, y - 1 + k, z + 13 + k * 0.6, 0, y + 19 - k, z + 14 + k * 0.6, c)
-        for yy in range(-4, 5):
+    m = model(34, 86, 48)
+    for i, (y, z, c) in enumerate(((26, 22, "red2"), (0, 16, "teal"), (-26, 10, "opt_yellow2"))):
+        x = (-3, 1, -2)[i]
+        m.box(x - 2, y + 4, 0, x + 2, y + 8, z, "wood_warm2")
+        m.box(x - 5, y + 2, 0, x + 5, y + 10, 2, "wood_warm2")
+        m.box(x - 8, y - 4, z, x + 8, y + 9, z + 14, "helix_white" if i % 2 else "wood_warm")
+        for k in range(6):
+            m.box(x - 11 + k * 2, y - 7, z + 13 + k, x + 11 - k * 2, y + 10, z + 15 + k, c)
+        for xx in range(-4, 5):
             for zz in range(-4, 5):
-                if yy * yy + zz * zz < 15:
-                    m.box(-3, y + 9 + yy, z + 7 + zz, 0, y + 10 + yy, z + 8 + zz, "bark2")
-        if i in (0, 4):
-            m.ellipsoid((0, y + 9, z + 7), (2.6, 2.4, 2.4), "teal" if i else "opt_yellow")
-            m.box(2, y + 8, z + 6, 5, y + 10, z + 7, "ochre")
-        if i == 2:
-            for k in range(3):
-                m.ellipsoid((3, y + 5 + k * 4, 4), (2, 1.8, 2.4), "ivory")
-            m.ellipsoid((3, y + 9, 2), (5, 8, 2), "ochre2")
+                if xx * xx + zz * zz < 17:
+                    m.box(x + xx, y - 5, z + 7 + zz, x + xx + 1, y - 3, z + 8 + zz, "bark2")
+        line3(m, (x, y - 4, z + 2), (x, y - 8, z + 2), "wood_warm2", r=0.7)
+        if i < 2:
+            b = "blue" if i else "opt_yellow"
+            m.ellipsoid((x, y - 5, z + 7), (2.8, 2.6, 2.8), b)
+            m.box(x - 1, y - 9, z + 6, x + 1, y - 7, z + 7, "ochre")
+            for q in (-2, 1):
+                m.box(x + q, y - 8, z + 8, x + q + 1, y - 7, z + 9, "dark")
+    m.ellipsoid((8, -14, 2), (6, 6, 2.6), "ochre2")
+    for k in range(3):
+        m.ellipsoid((6 + k * 2.4, -15 + k % 2 * 3, 4), (1.7, 1.7, 2.2), "ivory")
     return m
 
 

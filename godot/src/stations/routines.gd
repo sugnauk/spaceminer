@@ -28,7 +28,7 @@ const AFTER := 3.0
 const STAY := 2400.0            # how long a traveller stays at one station
 const HERE := 3                 # travellers at a station at a time
 const KNOWN := 3                # the meeting at which they start to greet you
-const MOST := 160               # people remembered
+const MOST := 320               # people remembered
 ## Travellers: outfit, cloth (wardrobe.gd CLOTH), size, the bot at their heels.
 const FACES := [
 	["coat", 0, 1.08, ""], ["engineer", 6, 0.93, "vx_bot_tink"], ["officer", 3, 1.1, ""], ["medic", 11, 0.96, ""], ["vendor", 15, 1.0, "vx_bot_rollo"], ["coat", 9, 0.92, "vx_bot_glim"],

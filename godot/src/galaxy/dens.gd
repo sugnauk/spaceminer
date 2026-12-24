@@ -490,11 +490,12 @@ func _set_light(v):
 	if is_equal_approx(k, lit) or (k == 0.0 and lit <= 0.0):
 		return
 	lit = k
-	var amb := Color("#1a2a4d")
+	var sa = g.get("space_air")          # the light of this system
+	var amb: Color = sa.shade if sa != null else Color("#1a2a4d")
 	for m in here(int(g.S.current)):
 		amb = amb.lerp(DENS[m.id].amb, k)
-	v.material.set_shader_parameter("sun_power", lerpf(1.35, 1.5, k))
-	v.material.set_shader_parameter("sun_col", Color("#fff1d6").lerp(Color("#b9c4d8"), k))
+	v.material.set_shader_parameter("sun_power", lerpf(sa.power if sa != null else 1.35, 1.5, k))
+	v.material.set_shader_parameter("sun_col", (sa.sun if sa != null else Color("#fff1d6")).lerp(Color("#b9c4d8"), k))
 	v.material.set_shader_parameter("rim_col", Color("#ff7a33").lerp(Color("#c23a34"), k))
 	v.material.set_shader_parameter("amb_col", amb)
 	v.material.set_shader_parameter("room_lights", k > 0.0)      # its lamps shine on hulls this long only by place
