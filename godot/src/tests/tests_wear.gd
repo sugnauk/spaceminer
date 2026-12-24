@@ -27,7 +27,7 @@ func test_city_day():
 	g.S.play_time = 6.0 * Routines.HOUR           # 15:00
 	var key := "city_terra"
 	g.S.current = int(g.sites.planet_of(g.sites.site(key)))
-	g.sites.enter(key, 0, {"district": "port"})
+	ok(g.sites.enter(key, 0, {"district": "port"}), "you land in the city")
 	var sc = g.sites.scene()
 	var d = sc.day
 	ok(d != null and d.shops.size() > 10 and d.sites.size() == d.SITES, "a city has shopkeepers and dock work")
