@@ -58,7 +58,7 @@ DOWN_LEGS = {                                    # (leading leg, the other)
 # hands on the head. On your feet: at a panel, a strike or a throw (drawn
 # back, then through), something to the neck or mouth, a hand at the belt for
 # a magazine (a long gun, then a pistol).
-ACT_LEGS = ("kneel", "slide")
+ACT_LEGS = ("kneel", "tuck")
 LOW_ARMS = ("work0", "work1", "bound", "up")
 ACT_ARMS = LOW_ARMS + ("type0", "type1", "swing0", "swing1", "heal", "load", "loadp")
 # How people who aren't fighting stand about (folk.py builds them,
@@ -157,10 +157,8 @@ class Figure:
                 j = [(14, -1, y, 8, 2, 2.5), (9, 6, y, 8, 2, 2.5), (8, 7, y, 7, 2, 2.5), (0, 7, y, 0, 2, 2.5)]
             elif pose == "kneel":
                 j = [(14, 0, y, 9, 3, 2.5), (9, 0, y, 3, 2, 2.5), (8, -1, y, 2, 2, 2.5), (0, -9, y, 2, 2, 2.5)]
-            elif pose == "slide" and side > 0:
-                j = [(14, -1, y, 7, 2, 2.5), (8, 6, y, 5, 2, 2.5), (0, 12, y, 2, 2, 2.5)]
-            elif pose == "slide":
-                j = [(14, -1, y, 7, 2, 2.5), (9, 6, y, 5, 2, 2.5), (8, 6, y, 2, 2, 2.5), (0, -1, y, 2, 2, 2.5)]
+            elif pose == "tuck":
+                j = [(14, -1, y, 7, 2, 2.5), (9, 7, y, 13, 2, 2.5), (8, 7, y, 11, 2, 2.5), (0, 5, y, 2, 2, 2.5)]
             elif pose in DOWN_POSES:
                 lead = (side > 0) == (pose[4] == "0")
                 j = [(q, x, y, z, 3 if q == 14 else 2, 2.5) for (q, x, z) in DOWN_LEGS[pose[5:]][0 if lead else 1]]

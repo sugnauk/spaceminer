@@ -465,7 +465,7 @@ func test_act_models():
 			trousers.append(n.trim_prefix("vx_chr_legs_").trim_suffix("_idle.png"))
 	ok(torsos.size() > 20 and trousers.size() > 20, "found the suits to check")
 	var steps := ["idle", "walk0", "walk0h", "walk1", "walk1h"]
-	var poses: Array = ["act:sit:slide", "act:work0:kneel:low_torch_0", "act:work1:kneel:low_torch_1", "act:work0:kneel:low_blade_0", "act:work1:kneel:low_blade_1"]
+	var poses: Array = ["act:sit:tuck", "act:work0:kneel:low_torch_0", "act:work1:kneel:low_torch_1", "act:work0:kneel:low_blade_0", "act:work1:kneel:low_blade_1"]
 	for legs in steps:
 		for a in ["type0", "type1", "swing0:baton_0", "swing1:baton_1", "heal:medpen", "heal:snack", "load:gun", "loadp:gun", "rifle:tool_cutter", "rifle:tool_drill_0", "rifle:tool_drill_1", "type1:slate"]:
 			var w: PackedStringArray = a.split(":")
@@ -484,4 +484,13 @@ func test_act_models():
 			for k in ["fall0", "fall1", "down"]:
 				art.call("vx_act_foe_%s%s_%s" % [crew, "" if look == "" else "_" + str(look), k])
 	ok(missing.is_empty(), "every action pose and fall has its models (%d missing: %s)" % [missing.size(), str(missing.slice(0, 5))])
+	# the dodge roll: once right over, feet on the floor at both ends, all of you
+	var Tumble := Acts.Tumble
+	ok(is_zero_approx(Tumble.angle(0.0)) and is_equal_approx(Tumble.angle(1.0), TAU) and absf(Tumble.lift(0.0)) < 0.01 and absf(Tumble.lift(1.0)) < 0.01, "a dodge roll goes once round and ends on your feet")
+	var vox = preload("res://src/art/voxel.gd").new(g)
+	vox.view_tan = 1.6
+	var look := {"torso": "oni", "legs": "oni", "helmet": "oni", "pack": "fieldpack", "guns": [{"key": "rifle"}, {"key": "pistol"}], "gun": 0}
+	g.personal.draw(vox, Vector2.ZERO, 0.0, 0.0, 0.0, Tumble.pose(0.5), look, 0.0, Tumble.angle(0.5))
+	ok(vox.queue.size() > 6 and vox.queue.all(func(q): return q.size() > 10 and absf(q[5].g - vox.LIMB_G) < 0.001), "every piece you wear turns over with you")
+	vox.free()
 	ok(Acts.parse("rifle_walk0").is_empty(), "an ordinary pose is left alone")

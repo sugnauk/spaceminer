@@ -645,6 +645,10 @@ func _step_darts(dt: float):
 func pose() -> String:
 	if not out or float(s.player.roll) > 0.0:
 		return ""
+	if not rush.is_empty() and str(kit().rush) != "spin":
+		# the lunge is one long stride, the charge a hard run
+		var far := float(rush.t) * float(rush.k.v)
+		return "act:pair:" + ("walk0" if str(kit().rush) == "lunge" else Gait.pose(far * 0.5, true))
 	return "act:pair:" + (Gait.pose(float(s.player.walk), true) if s.player.moving else "idle")
 
 func _want() -> Dictionary:
