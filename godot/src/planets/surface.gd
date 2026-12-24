@@ -22,6 +22,7 @@ const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
 const CityGen := preload("res://src/planets/city_gen.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
+const Houses := preload("res://src/art/houses.gd")
 const CityDepth := preload("res://src/planets/city_depth.gd")
 const Carriage := preload("res://src/stations/carriage.gd")
 const WildDepth := preload("res://src/planets/wild_depth.gd")
@@ -232,6 +233,9 @@ func setup(game, o := {}):
 			vox.set_tint(Gen.sector_slot(sc), ShopItems.SECTORS[sc].livery)
 	if str(map.get("district", "")) == "show" or bool(map.get("whole", false)):
 		vox.material.set_shader_parameter("livery_from", int(PAINT_SLOTS[0]))
+	if bool(map.get("whole", false)):
+		vox.material.set_shader_parameter("livery_from", int(Houses.SLOTS[0]))
+		Houses.paint(vox, str(CityForm.FORMS[str(map.form)].look), int(site.get("seed", 1)))
 	vox.material.set_shader_parameter("room_lights", map.has("lair"))      # its lamps shine from where they stand
 	generate()
 	if bool(map.get("whole", false)):
