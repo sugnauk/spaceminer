@@ -16,9 +16,10 @@ extends RefCounted
 
 const Oruun := preload("res://src/stations/oruun.gd")
 const Thessil := preload("res://src/stations/thessil.gd")
+const Circle := preload("res://src/stations/circle.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
-const CHAT := 0.16              # how often someone stops to talk instead
-const CHAT_GAP := 14.0          # how far apart two people talk
+const CHAT := 0.24              # how often someone stops to talk instead
+const OWN := 0.75               # how often a regular (regulars.gd) goes to their own corner
 const CHAT_FAR := 260.0         # how far someone will cross the floor for a word
 const SHARE_TABLE := 0.6        # how often someone picks a seat across from company
 const GLIMMER := "vx_or_glimmer"   # an Oruun's companion floats beside them
@@ -280,6 +281,8 @@ func _nudge(n: Dictionary, by: Vector2):
 		n.p = np
 
 func step_npc(n: Dictionary, dt: float):
+	if float(n.get("hi", 0.0)) > 0.0:
+		n.hi = float(n.hi) - dt
 	match str(n.state):
 		"walk":
 			_move(n, dt)
@@ -434,12 +437,11 @@ func _arrive(n: Dictionary):
 		n.home = n.p
 		room.day.arrived(n)
 		return
-	if n.get("talk") != null:
+	if n.get("ring") != null:
 		n.v = Vector2.ZERO
 		n.home = n.p
 		n.state = "talk"
-		n.talk.t = maxf(float(n.t), 8.0)
-		n.t = n.talk.t
+		Circle.arrive(n, or_rng.randf_range(14.0, 36.0))
 		return
 	var s: Dictionary = n.spot
 	n.v = Vector2.ZERO
@@ -500,13 +502,14 @@ func _queue_step(n: Dictionary):
 		n.state = "walk"
 		return
 	if i == 0 and float(n.t) <= 0.0:
-		if room.get("day") != null and str(n.style) == "human" and Folk.dice(n.folk, tick) < 0.6:
+		if room.get("day") != null and str(n.style) == "human" and not n.folk.has("race") and Folk.dice(n.folk, tick) < 0.6:
 			n["bag"] = true             # what they came for
 		_leave(n)
 		choose(n)
 
 ## Leave the spot or queue place you're at, back to its lane.
 func _leave(n: Dictionary):
+	Circle.leave(n)
 	var f: int = n.fl
 	if not n.q.is_empty():
 		var q: Dictionary = n.q
@@ -588,7 +591,7 @@ func choose(n: Dictionary):
 			return
 		want = "browse"
 	if want != "wander":
-		var s := _free_spot(f, want, people(n))
+		var s := _spot_for(n, want)
 		if not s.is_empty():
 			s.taken = n
 			n.spot = s
@@ -617,7 +620,44 @@ func _sum(d: Dictionary) -> float:
 
 ## Which people they belong to: "human", "oruun" or "thessil".
 static func people(n: Dictionary) -> String:
-	return str(n.look.get("race", "oruun")) if str(n.style) == "oruun" else "human"
+	return str(n.look.get("race", "oruun")) if str(n.style) == "oruun" else str(n.folk.get("race", "human"))
+
+## Where n goes for this: a regular mostly to their own corner (n.haunt).
+func _spot_for(n: Dictionary, want: String) -> Dictionary:
+	if n.has("haunt") and or_rng.randf() < OWN:
+		for s in n.haunt:
+			if s.taken == null:
+				return s
+	return _free_spot(int(n.fl), want, people(n))
+
+## A regular's corner: the seats and places by one of the food counters, or
+## wherever they are, and one of them to begin with.
+func settle_in(n: Dictionary, near: Vector2):
+	var l: Array = room.spots[int(n.fl)].filter(func(s): return str(s.kind) in ["sit", "lean", "watch"] and (s.p as Vector2).distance_to(near) < 420.0)
+	l.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(near) < (b.p as Vector2).distance_squared_to(near))
+	n["haunt"] = l.slice(0, 12)
+	for s in n.haunt:
+		if s.taken == null:
+			Circle.leave(n)
+			if not n.q.is_empty():
+				n.q.occ[int(n.qi)] = null
+				n.q = {}
+				n.qi = -1
+			elif not n.spot.is_empty() and is_same(n.spot.taken, n):
+				n.spot.taken = null
+			s.taken = n
+			n.spot = s
+			n.p = s.p
+			n.home = s.p
+			n.lane = int(s.get("lane", 1))
+			n.face = float(s.face)
+			n["fa"] = n.face
+			n.path = []
+			n.moving = false
+			n.state = "act"
+			n.t = _stay(str(s.kind))
+			n.bot_p = n.p
+			return
 
 ## A free spot of this kind. A seat is best opposite someone, and best of all
 ## opposite someone who isn't one of your own (`who`).
@@ -665,93 +705,128 @@ func _across(list: Array, s: Dictionary):
 	return null
 
 func _free_to_talk(n: Dictionary) -> bool:
-	return str(n.state) == "idle" and n.spot.is_empty() and n.q.is_empty() and n.path.is_empty() and n.get("talk") == null and not n.has("rt") and not n.has("duty")
+	return str(n.state) == "idle" and n.spot.is_empty() and n.q.is_empty() and n.path.is_empty() and n.get("ring") == null and _chatty(n)
 
-## Go and have a word with someone standing about: they wait, and the two
-## face each other a while. Humans, Oruun and Thessil seek each other out first.
+func _chatty(n: Dictionary) -> bool:
+	return not n.has("rt") and not n.has("duty") and not (guard_model == VHARR and str(n.style) in ["guard", "crew"])
+
+## Go and have a word with someone standing about, or join people who are
+## talking already (circle.gd: up to four). Humans, Oruun and Thessil seek each
+## other out first.
 func _chat(n: Dictionary) -> bool:
-	if not n.q.is_empty() or n.get("talk") != null:
+	if not n.q.is_empty() or n.get("ring") != null or not _chatty(n):
 		return false
-	var f: int = n.fl
 	var best = null
+	var to := Vector2.INF
+	var at := -1
 	var bd := CHAT_FAR
-	for m in floors[f]:
-		if is_same(m, n) or not _free_to_talk(m):
+	for m in floors[int(n.fl)]:
+		if is_same(m, n):
 			continue
 		var d: float = (m.p as Vector2).distance_to(n.p) * (0.4 if people(m) != people(n) else 1.0)
-		if d < bd and _beside(m.p, n.p) != Vector2.INF:
-			bd = d
-			best = m
-	if best == null:
+		if d >= bd:
+			continue
+		if str(m.state) == "talk" and m.get("ring") != null:
+			var i := Circle.gap(m.ring, _stands)
+			if i >= 0:
+				bd = d
+				best = m
+				at = i
+				to = Circle.spot(m.ring, i)
+		elif _free_to_talk(m):
+			var q := _beside(m.p, n.p)
+			if q != Vector2.INF:
+				bd = d
+				best = m
+				at = -1
+				to = q
+	if best == null or not _walk_up(n, to, int(best.lane)):
 		return false
-	var to := _beside(best.p, n.p)
-	var pre: Array = n.path.duplicate()
-	var from: Vector2 = pre.back() if not pre.is_empty() else n.p
-	n.path = pull(f, n.p, pre + route(f, int(n.lane), from.x, int(best.lane), to.x, n.lofs)) + [to]
-	n.lane = int(best.lane)
 	n.spot = {}
-	n.state = "walk"
-	_pair(n, best, 60.0)        # they wait this long at most
-	n.t = or_rng.randf_range(12.0, 30.0)
+	n["there"] = false
+	n["chat_t"] = 0.0
+	if at >= 0:
+		Circle.join(best.ring, n, at)
+	else:
+		Circle.open(best, n, to)
+		_stop(best, 60.0)       # they wait this long at most
 	return true
 
-func _pair(n: Dictionary, m: Dictionary, t: float):
-	n["talk"] = m
-	m["talk"] = n
-	m.state = "talk"
-	m.home = m.p
-	m.moving = false
-	m.t = t
+## On the way to somebody at `to`; false when there is no way.
+func _walk_up(n: Dictionary, to: Vector2, lane: int) -> bool:
+	var f: int = n.fl
+	var pre: Array = n.path.duplicate()
+	var from: Vector2 = pre.back() if not pre.is_empty() else n.p
+	n.path = pull(f, n.p, pre + route(f, int(n.lane), from.x, lane, to.x, n.lofs)) + [to]
+	n.lane = lane
+	n.state = "walk"
+	return true
+
+## n stands where they are and talks, for so long.
+func _stop(n: Dictionary, secs: float):
+	n.state = "talk"
+	n.home = n.p
+	n.moving = false
+	n["there"] = true
+	n["chat_t"] = secs
+
+func _stands(p: Vector2) -> bool:
+	return not room.blocked(p, 6.0) and room._stair_k(p) < 0.0
 
 ## Where to stand to talk to someone at p, coming from `from`: clear floor.
 func _beside(p: Vector2, from: Vector2) -> Vector2:
 	var side := 1.0 if from.x >= p.x else -1.0
 	for a in [0.0, 0.5, -0.5, PI, PI - 0.5, PI + 0.5]:
-		var q := p + Vector2.from_angle(a) * CHAT_GAP * Vector2(side, 1.0)
-		if not room.blocked(q, 6.0) and room._stair_k(q) < 0.0:
+		var q := p + Vector2.from_angle(a) * Circle.GAP * Vector2(side, 1.0)
+		if _stands(q):
 			return q
 	return Vector2.INF
 
 func _talk(n: Dictionary, dt: float):
-	var m = n.get("talk")
-	n.t = float(n.t) - dt
-	if m == null or not is_same(m.get("talk"), n) or float(n.t) <= 0.0:
-		n["talk"] = null
-		if m != null and is_same(m.get("talk"), n):
-			m["talk"] = null
-			if str(m.state) == "talk":
-				m.state = "idle"
-				m.t = or_rng.randf_range(0.5, 2.0)
+	n.chat_t = float(n.get("chat_t", 0.0)) - dt
+	if n.get("ring") == null or float(n.chat_t) <= 0.0:
+		Circle.leave(n)
+		n["there"] = false
 		n.state = "idle"
 		n.t = or_rng.randf_range(0.5, 2.0)
 		return
 	_settle(n, dt)
-	n.face = _turn(float(n.face), ((m.p as Vector2) - (n.p as Vector2)).angle(), dt, 6.0)
+	n.face = _turn(float(n.face), Circle.look_at(n), dt, 6.0)
 
-## People already deep in conversation when you arrive.
+## People already deep in conversation when you arrive, by twos, threes and fours.
 func _start_chats(f: int):
 	var free: Array = floors[f].filter(_free_to_talk)
 	while free.size() > 1:
 		var a: Dictionary = free.pop_front()
-		var j := 0
-		for i in range(free.size()):
-			if people(free[i]) != people(a):       # a neighbour before one of their own
-				j = i
+		for k in range(1 + or_rng.randi() % (Circle.MOST - 1)):
+			if free.is_empty():
 				break
-		var b: Dictionary = free[j]
-		free.remove_at(j)
-		var to := _beside(a.p, b.p)
-		if to == Vector2.INF:
-			continue
-		b.p = to
-		b.home = to
-		b.lane = a.lane
-		b.bot_p = to + Vector2(6, 6)
-		_pair(b, a, or_rng.randf_range(6.0, 40.0))
-		b.state = "talk"
-		b.t = a.t
-		a.face = (to - (a.p as Vector2)).angle()
-		b.face = float(a.face) + PI
+			var j := 0
+			for i in range(free.size()):
+				if people(free[i]) != people(a):       # a neighbour before one of their own
+					j = i
+					break
+			var b: Dictionary = free[j]
+			var to := Vector2.INF
+			if a.get("ring") == null:
+				to = _beside(a.p, b.p)
+				if to != Vector2.INF:
+					Circle.open(a, b, to)
+					_stop(a, or_rng.randf_range(6.0, 40.0))
+			else:
+				var i := Circle.gap(a.ring, _stands)
+				if i >= 0:
+					to = Circle.spot(a.ring, i)
+					Circle.join(a.ring, b, i)
+			if to == Vector2.INF:
+				break
+			free.remove_at(j)
+			b.p = to
+			b.lane = a.lane
+			b.bot_p = to + Vector2(6, 6)
+			_stop(b, or_rng.randf_range(6.0, 40.0))
+			b.face = Circle.look_at(b)
+			a.face = Circle.look_at(a)
 
 ## A nod now and then, out of step with whoever you are talking to.
 func nod(n: Dictionary) -> float:
@@ -948,19 +1023,22 @@ func _plate(n: Dictionary, key: String) -> Dictionary:
 ## to (n.talk), or what they carry about.
 func _hands(n: Dictionary, mv: bool) -> String:
 	var who: Dictionary = n.look if str(n.style) == "oruun" else n.folk
-	if n.has("rt") or n.has("hail") or n.has("duty"):
+	if n.has("regular"):
+		if n.has("hail"):
+			return "wave%d" % (int(float(n.hail) * 5.0) % 2)
+	elif n.has("rt") or n.has("hail") or n.has("duty"):
 		var a: String = room.day.arms(n, mv)
 		if a != "-":
 			return a
-	if n.has("bag") and n.q.is_empty() and n.get("talk") == null and not _sitting(n):
+	if n.has("bag") and n.q.is_empty() and n.get("ring") == null and not _sitting(n):
 		return "bag"
+	if n.get("ring") != null and str(n.state) == "talk":
+		return Circle.arms(n, who, room.t)
 	if mv:
 		var r := Folk.dice(who, 1)
 		if str(n.style) == "crew" or (str(n.style) == "oruun" and str(n.look.get("job", "")) == "crew"):
 			return "carry" if r < 0.3 else ("slate0" if r < 0.45 else "")
 		return "drink0" if r < 0.08 else ("slate0" if r < 0.16 else "")
-	if n.get("talk") != null:
-		return Folk.doing(who, "talk", room.t)
 	if str(n.style) == "guard" or (str(n.style) == "oruun" and str(n.look.get("job", "")) == "guard"):
 		return Folk.doing(who, "guard", room.t)
 	if str(n.state) == "act":
@@ -975,8 +1053,8 @@ func _gaze(n: Dictionary, mv: bool) -> float:
 	if n.has("hail"):
 		return Folk.toward(n.p, float(n.face), room.player.p)
 	var g0 := Folk.glance(n.folk, room.t) * (0.5 if mv else 1.0)
-	if n.get("talk") != null and not n.has("heed"):      # heed: saying something about you
-		return g0 * 0.3
+	if n.get("ring") != null and str(n.state) == "talk" and not n.has("heed"):      # heed: saying something about you
+		return Circle.turn(n, room.t)
 	var d := (room.player.p as Vector2).distance_to(n.p)
 	if d > 52.0 or Folk.dice(n.folk, 2) > 0.7:
 		return g0

@@ -54,10 +54,37 @@ func test_city_day():
 	ok(gone.values().filter(func(x): return x > 40.0).size() > gone.size() * 3 / 4 and held == 0, "they get about, and through no wall (%d of %d)" % [gone.values().filter(func(x): return x > 40.0).size(), gone.size()])
 	ok((pair.p as Vector2).distance_to(pair.rt.lead.p) < 90.0, "guards keep together")
 	ok(d.arms(w).begins_with("sweep"), "a cleaner has a broom in hand")
+	# one town of three peoples, who stop to talk, and a few who know you
+	var kinds := {}
+	for n in sc.npcs:
+		if n.has("folk"):
+			kinds[str(n.folk.get("race", "human"))] = int(kinds.get(str(n.folk.get("race", "human")), 0)) + 1
+	ok(kinds.size() == 3 and int(kinds.human) > int(kinds.oruun), "humans, Oruun and Thessil live there (%s)" % [kinds])
+	var talking := 0
+	var sizes := {}
+	var stuck := 0
+	for i in range(900):
+		sc.t += 0.1
+		sc.step_npcs(0.1)
+		if i % 100 == 0:
+			for n in sc.npcs:
+				if n.get("ring") != null:
+					talking += 1
+					sizes[n.ring.who.size()] = true
+					stuck += int(sc.blocked(n.p, 3.0) or n.ring.who.size() < 2)
+	ok(talking > 100 and sizes.size() == 3 and stuck == 0, "they stand together by twos, threes and fours (%d in 10 looks of %d people, %s, %d wrong)" % [talking, sc.npcs.size(), sizes.keys(), stuck])
+	ok(sc.regulars != null and sc.regulars.all.size() == 4, "a city has its regulars")
+	var reg: Dictionary = sc.regulars.all[0]
+	sc.player.p = reg.p + Vector2(20, 0)
+	sc.regulars.clear_of = func(_n): return true
+	sc.regulars.step(0.1, sc.player.p, false)
+	ok(sc.regulars.all.any(func(n): return n.has("hail")) and sc.talk.greeting(), "who say hello: %s" % str(sc.talk.cur.get("line", "")))
 	# late at night
-	g.S.play_time = 14.0 * Routines.HOUR         # 23:00
+	g.S.play_time = 17.0 * Routines.HOUR         # 02:00
 	d.settle()
 	ok(sc.npcs.filter(func(n): return not n.has("rt")).size() < town, "the streets thin out at night")
+	g.S.play_time = 14.0 * Routines.HOUR         # 23:00
+	d.settle()
 	ok(d.shops.any(func(x): return bool(x.shut)) and d.shops.all(func(x): return bool(x.shut) == bool(x.k.get("away", false))), "and some shops are shut")
 	ok(about.call("guest").filter(func(n): return bool(n.rt.bar)).size() >= 6 and about.call("clean").size() == d.CLEANERS, "the bars are full")
 	ok(d.places.all(func(q): return q.taken == null or not bool(q.shop.shut)), "nobody stands in a shut shop")
