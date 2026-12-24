@@ -1,6 +1,7 @@
 extends RefCounted
 ## The frozen lake of an Ice kraken's den (giant_hunt.gd h.lake): where there is
-## ice, how cracked it is, and the holes, which never close. It also looks after
+## ice, how cracked it is, and the holes. Only the kraken's own breath closes
+## them, and a while of being left alone (kraken.gd again()). It also looks after
 ## whoever goes in: cold water hurts every second, you swim slowly, and climb
 ## out wherever you reach the edge. Drawn by shaders/ice_lake.gdshader; what
 ## swims below shows through it (`under`, `eyes`).
@@ -148,6 +149,23 @@ func open(p: Vector2, r: float, bits := true) -> bool:
 		if rafts.size() > 34:
 			rafts = rafts.slice(rafts.size() - 34)
 	return broke > 6
+
+## Thin new ice over whatever is open within r of p, full of cracks.
+func freeze(p: Vector2, r: float):
+	var c := Vector2.INF if wet.is_empty() else Vector2(sc.player.p)      # not round someone in the water
+	for y in range(maxi(0, int((p.y - r - box.position.y) / CELL)), mini(n, int((p.y + r - box.position.y) / CELL) + 1)):
+		for x in range(maxi(0, int((p.x - r - box.position.x) / CELL)), mini(w, int((p.x + r - box.position.x) / CELL) + 1)):
+			var i := (y * w + x) * 4
+			if data[i] == 255:
+				continue
+			var q := box.position + Vector2(x + 0.5, y + 0.5) * CELL
+			if q.distance_to(p) > r or c != Vector2.INF and q.distance_to(c) < 70.0:
+				continue
+			open_n -= 1 if data[i] < 128 and data[i + 2] >= 128 else 0
+			data[i] = 255
+			data[i + 1] = maxi(data[i + 1], 150)
+			dirty = true
+	rafts = rafts.filter(func(x): return hole(x.p))
 
 ## A long hole: what an arm leaves where it came down.
 func open_line(a: Vector2, b: Vector2, r: float) -> bool:

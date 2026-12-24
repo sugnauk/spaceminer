@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_prism_side",
+ "voxel": 1.5,
+ "w": 78,
+ "h": 62,
+ "pad": 1,
+ "depth": 112,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
