@@ -22,15 +22,17 @@ const PRE := "vx_ad#shrine#"
 const FLAMES := 3                # vx_mem_lights_0..2
 const SIZE := 1.2                # of a shrine
 const PICTURE := [29.0, 14.5]    # its picture: how wide, how high over the ground
-const PX := 420                  # you, before you are paint
+const PX := 640                  # you, before you are paint
 
 ## Bosses with a mural: bosses.gd TABLE keys (tools/murals.py BOSSES).
 const BOSSES := ["ivy", "tinman"]
 ## What you are painted for, best first: flag, the painted parts you_<n>_back
-## and _front, your six coats dark to light and the neon round you.
+## and _front, and the scene's light on you: from the front, on your left edge
+## and your right, and the colour of its shadows.
 const YOU := [
-	{"flag": "song_home", "n": "home", "coats": ["#181642", "#5c1460", "#a050ff", "#ff3caa", "#ff8228", "#ffecc8"], "neon": "#ffe03c"},
+	{"flag": "song_home", "n": "home", "key": "#ffe6cc", "rim_l": "#ffa04c", "rim_r": "#8cc8ff", "dark": "#1c0c2c"},
 ]
+const STAND := [0.44, 0.615]     # how high you are in it, and where your feet are, of its height
 ## New posters: flag -> the poster.
 const POSTERS := {"song_home": "after_home"}
 ## Old ones sprayed over: flag -> posters.
@@ -134,13 +136,13 @@ func _paint(nm: String, y: Dictionary):
 	l.material.set_shader_parameter("tints", l.tints_tex)
 	g.personal.apply_tints(l)
 	l.view_tan = tan(deg_to_rad(68.0))      # near eye level, as cast_portraits.gd
-	var z := PX / 24.0
+	var z := PX / 58.0
 	l.draw_fn = func(v):
 		v.add_light(Vector2(16, 30), 44.0, 150.0, Color(1.0, 0.95, 0.88), 1.3)
 		v.add_light(Vector2(-26, 20), 30.0, 130.0, Color(0.75, 0.85, 1.0), 0.8)
 		g.personal.draw(v, Vector2.ZERO, 1.25, 0.0, 0.0, "idle", {})
 	l.scale = Vector2(z, z * cos(deg_to_rad(68.0)))
-	l.position = Vector2(PX * 0.5, PX * 0.52 + 23.0 * sin(deg_to_rad(68.0)) * z)
+	l.position = Vector2(PX * 0.5, PX * 0.5 + 20.0 * sin(deg_to_rad(68.0)) * z)
 	a.add_child(l)
 	var im: Image = await _shot(a, 3)
 	var used := im.get_used_rect()
@@ -150,7 +152,7 @@ func _paint(nm: String, y: Dictionary):
 	im = im.get_region(used)
 	var back := _part(nm + "_back")
 	var size := Vector2(back.get_size())
-	var k := minf(size.y * 0.69 / used.size.y, size.x * 0.75 / used.size.x)
+	var k := minf(size.y * float(STAND[0]) / used.size.y, size.x * 0.75 / used.size.x)
 	var fig := TextureRect.new()
 	fig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	var edge := 34.0                        # room round you for the outline and its light
@@ -158,8 +160,8 @@ func _paint(nm: String, y: Dictionary):
 	big.blit_rect(im, Rect2i(Vector2i.ZERO, used.size), Vector2i.ONE * int(edge / k))
 	fig.texture = ImageTexture.create_from_image(big)
 	fig.size = Vector2(big.get_size()) * k
-	fig.position = Vector2((size.x - fig.size.x) * 0.5, size.y * 0.815 - fig.size.y + edge)
-	fig.material = _coat(big, y, Vector2.ONE / fig.size)
+	fig.position = Vector2((size.x - fig.size.x) * 0.5, size.y * float(STAND[1]) - fig.size.y + edge)
+	fig.material = _light(big, y, Vector2.ONE / fig.size)
 	fig.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var b := _viewport(Vector2i(size))
 	for part in [ImageTexture.create_from_image(back), fig, ImageTexture.create_from_image(_part(nm + "_front"))]:
@@ -194,42 +196,30 @@ func _shot(vp: SubViewport, frames: int) -> Image:
 	vp.queue_free()
 	return im
 
-## The paint for a picture: its light and dark measured, so any armour comes
-## out in all six coats.
-func _coat(im: Image, y: Dictionary, px: Vector2) -> ShaderMaterial:
+## The light on your picture: how bright you are is measured, so black armour
+## and white both stand out.
+func _light(im: Image, y: Dictionary, px: Vector2) -> ShaderMaterial:
 	var s: Image = im.duplicate()
 	s.resize(96, 96, Image.INTERPOLATE_BILINEAR)
-	var l := PackedFloat32Array()
-	l.resize(96 * 96)
 	var mid := 0.0
 	var n := 0
 	for i in range(96 * 96):
 		var c := s.get_pixel(i % 96, i / 96)
-		l[i] = c.get_luminance() if c.a > 0.5 else -1.0
 		if c.a > 0.5:
-			mid += l[i]
+			mid += c.get_luminance()
 			n += 1
 	mid /= maxi(1, n)
-	var soft := Image.create(96, 96, false, Image.FORMAT_RGBA8)
 	for i in range(96 * 96):
-		var q := l[i] if l[i] >= 0.0 else mid
-		soft.set_pixel(i % 96, i / 96, Color(q, q, q))
-	soft.resize(9, 9, Image.INTERPOLATE_LANCZOS)
-	soft.resize(96, 96, Image.INTERPOLATE_CUBIC)
-	var all: Array = []
-	for i in range(96 * 96):
-		if l[i] >= 0.0:
-			all.append(l[i] - 0.62 * soft.get_pixel(i % 96, i / 96).r)
-	all.sort()
+		var c := s.get_pixel(i % 96, i / 96)
+		var q := c.get_luminance() if c.a > 0.5 else mid
+		s.set_pixel(i % 96, i / 96, Color(q, q, q))
+	s.resize(9, 9, Image.INTERPOLATE_LANCZOS)
+	s.resize(96, 96, Image.INTERPOLATE_CUBIC)
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/mural.gdshader")
-	m.set_shader_parameter("soft", ImageTexture.create_from_image(soft))
-	var lo: float = all[int(all.size() * 0.04)]
-	var hi: float = all[int(all.size() * 0.985)]
-	var half := clampf((float(all[all.size() / 2]) - lo) / maxf(0.01, hi - lo), 0.05, 0.9)
-	m.set_shader_parameter("range", Vector2(lo, maxf(hi, lo + 0.01)))
-	m.set_shader_parameter("lift", clampf(log(0.54) / log(half), 0.35, 1.4))      # half of you in the darker coats, half in the lighter
-	m.set_shader_parameter("coats", PackedColorArray((y.coats as Array).map(func(c): return Color(c))))
-	m.set_shader_parameter("neon", Color(y.neon))
+	m.set_shader_parameter("soft", ImageTexture.create_from_image(s))
+	m.set_shader_parameter("lift", clampf(0.34 / maxf(mid, 0.05), 0.75, 2.0))
+	for k in ["key", "rim_l", "rim_r", "dark"]:
+		m.set_shader_parameter(k, Color(y[k]))
 	m.set_shader_parameter("px", px)
 	return m

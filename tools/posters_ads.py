@@ -7,7 +7,8 @@ by name:
   food_<dish>    by the dish's key (personal.gd FOODS)
   shop_<zone>    a shop you can walk to, by its zone (shop_items.gd ZONES)
   vote_<ruler>_<n>   the campaigns of whoever rules (ad_copy.gd CAMPAIGNS)
-  after_<deed>   put up after something you did (art/aftermath.gd)
+  after_<deed>   put up after something you did (art/aftermath.gd;
+                 the pictures are made by murals.py)
   way_<0..7>     the small plate under a shop's banner that points at it
 
 No prices and no places here: those change from game to game.
@@ -96,9 +97,14 @@ def craft(key, loc, rot, long, trail=0.0, rgb=BLUE):
 
 
 def stand(name, *a, **k):
-    """posters.py put(), in the colours of the model's own book if it has one
-    (voxlib.py BOOKS)."""
+    """posters.py put(), in the colours of the model's own book if it has one."""
     ob = S.put(name, *a, **k)[0]
+    own(ob, name)
+    return ob
+
+
+def own(ob, name):
+    """The colours of a model's own book (voxlib.py BOOKS), if it has one."""
     book = int(np.asarray(Image.open(os.path.join(S.ROOT, "godot", "assets", "voxel", "vx_%s.png" % name)))[0, 0, 3])
     book = {n: b for b, n in S.V.BOOK_NO.items()}.get(book)
     for slot in ob.data.materials if book else []:
@@ -118,7 +124,6 @@ def stand(name, *a, **k):
             p.inputs["Emission Color"].default_value = rgb
             p.inputs["Emission Strength"].default_value = emit * 0.4
         ob.data.materials[ob.data.materials.find(slot.name)] = m
-    return ob
 
 
 def space(key, rot, long, at=(13, 0, 0), rock=26, seed=1, rgb=BLUE, trail=26, wing=None):
@@ -330,18 +335,8 @@ VOTES = [
 # ------------------------------------------------- after your deeds (aftermath.gd)
 
 
-def homecoming(k, r):
-    """The sixth ship with the little ships of her people round her."""
-    craft("vx_sixth_ship", (1, 0, -3), (-40, -10, 62), 40)
-    for loc, s in (((-15, 22, 12), 5.0), ((14, 26, 13), 4.0), ((15, 8, -13), 4.6), ((-13, 6, -15), 3.6)):
-        craft("vx_oruun_skiff", loc, (-34, -12, 58), s, 14, (1, 0.8, 0.4))
-    S.lights((1, 0.93, 0.8), (1, 0.7, 0.3), 1.9)
-    S.glows(((4, -14, 4), 14000, (1, 0.75, 0.35)))
-
-
-AFTER = [
-    ("home", "tall", ["SHE'S", "HOME"], "FORTY ABOARD. ALL FORTY.", "LISTEN TONIGHT", "CROSSROADS RING", "violet", homecoming),
-]
+# painted by murals.py: the mood of each one's light
+AFTER = {"home": "violet"}
 
 
 def way(n):
@@ -373,8 +368,6 @@ def make(posters):
     for rule, n, face, word, tag, foot, maker, mood in VOTES:
         nm = "vote_%s_%d" % (rule, n)
         out[nm] = poster(nm, "sheet", word, tag, foot, maker, mood, None, "", face=face, rays=MOODS[mood][1])
-    for k, shape, word, tag, foot, maker, mood, build in AFTER:
-        out["after_" + k] = poster("after_" + k, shape, word, tag, foot, maker, mood, build, "", stars=260)
     return out
 
 
