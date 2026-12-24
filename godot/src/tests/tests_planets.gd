@@ -190,7 +190,7 @@ func test_lowtown():
 	ok(air.get_size() == Vector2i(W, CityForm.H) * CityAir.PX and air.get_pixelv(Vector2i(Low.SINK * CityAir.PX) + Vector2i(0, 24)).b > 0.3, "from the air you see the pool")
 
 ## The houses of a capital (houses.gd): every design is there, none stands
-## beside its like, feature buildings are few, and two cities don't build the same street.
+## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.
 func test_houses():
 	var Houses = CityForm.Houses
 	for look in Houses.DESIGNS:
@@ -198,7 +198,8 @@ func test_houses():
 		ok(gone.is_empty(), "%s: every house design has a model %s" % [look, str(gone)])
 	var streets: Array = []
 	for key in ["city_gibbet", "city_terra", "city_resinhold", "city_forgeheart", "city_boreal", "city_warhall", "city_lumen"]:
-		var set_: Dictionary = Houses.DESIGNS[{"city_resinhold": "hive", "city_forgeheart": "rust", "city_boreal": "ice", "city_warhall": "sand", "city_lumen": "glass"}.get(key, "neon")]
+		var look_: String = {"city_resinhold": "hive", "city_forgeheart": "rust", "city_boreal": "ice", "city_warhall": "sand", "city_lumen": "glass"}.get(key, "neon")
+		var set_: Dictionary = Houses.DESIGNS[look_]
 		var m: Dictionary = Gen.generate(g.sites.site(key))
 		var hs: Array = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_ho_"))
 		var twins := 0
@@ -209,10 +210,12 @@ func test_houses():
 				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 11.0 * CityForm.T:
 					twins += 1
 		ok(twins == 0, "%s: no house stands beside its like (%d do)" % [key, twins])
-		var rare: Array = set_.rare + set_.low_rare.map(func(n): return "low_" + n)
-		var shown: int = hs.filter(func(pr): return str(pr[0]).split("_", true, 3)[3] in rare).size()
-		ok(shown > 0 and shown * 6 < hs.size(), "%s: mostly ordinary housing, %d feature buildings among %d" % [key, shown, hs.size()])
-		kinds = kinds.keys().filter(func(n): return str(n).split("_", true, 3)[3] not in rare)
+		var plain: Array = Houses.models(look_) + Houses.models(look_, true)
+		var shown: int = hs.filter(func(pr): return pr[0] not in plain).size()
+		ok(shown > 0 and shown * 5 < hs.size(), "%s: mostly ordinary housing, %d feature buildings among %d" % [key, shown, hs.size()])
+		var full: int = m.quarters.filter(func(q): return hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size() >= 3).size()
+		ok(m.quarters.size() == 4 and full == 4, "%s: four quarters of them, %d well filled %s" % [key, full, str(m.quarters)])
+		kinds = kinds.keys().filter(func(n): return n in plain)
 		ok(kinds.size() == set_.tall.size() + set_.low.size(), "%s: every kind of ordinary house is built somewhere (%d)" % [key, kinds.size()])
 		streets.append(hs.slice(0, 40).map(func(pr): return pr[0]))
 	ok(streets[0] != streets[1], "two cities don't build the same street")

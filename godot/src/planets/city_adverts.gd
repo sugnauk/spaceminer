@@ -275,6 +275,8 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 	var last := Vector2(-9999, -9999)
 	m.fronts = []
 	for r: Rect2i in m.houses:
+		if m.get("shows", {}).has(r.position):      # a feature building is its own advert
+			continue
 		var c := (Vector2(r.position) + Vector2(r.size) * 0.5) * T
 		var front := c + Vector2(0, 47.0 if r.size.y == 4 else 34.0)
 		var open := true

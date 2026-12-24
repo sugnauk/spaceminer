@@ -633,6 +633,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 	var lv: PackedByteArray = m.lv
 	m.houses = []
 	var keep: Array = ar + (m.built as Array).map(func(b): return {"d": "mark", "r": b})     # in sight: districts, the landmark
+	var plots: Array = []                # for the dealt houses: [tile, clear rows, low, seen from a street, middle]
 	for y in range(from, H - 5):
 		var x := 2
 		while x < W - 7:
@@ -658,8 +659,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 				x += HOUSE
 				continue
 			if deal != null:
-				var h: Array = deal.next(Vector2(x, y), float(clear), d == 3)
-				Gen._prop(m, h[0], c, 0.0, 1.0, Vector2(118, 92 if d == 4 else 66), h[1])
+				plots.append([Vector2(x, y), float(clear), d == 3, _on(street, W, x, y + d, y + d + 1), c])
 			elif d == 4:
 				var k := most - (v / 7) % 3 if most > 1 else (v / 7) % (most + 1)
 				_prop(m, "vx_cb_block_" + look + ("_v%d" % (k + 1) if k > 0 else ""), c, Vector2(118, 92))
@@ -669,6 +669,60 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 			if v % 2 == 0:
 				m.lamps.append(c + Vector2(0, float(d) * 0.5 * T + 8.0))
 			x += HOUSE
+	if deal == null:
+		return
+	_quarters(m, deal, look, plots)
+	var plain: Array = Houses.models(look) + Houses.models(look, true)
+	m.shows = {}                         # where feature buildings stand: nothing hangs in front of them
+	for p in plots:
+		var h: Array = deal.next(p[0], p[1], p[2], p[3])
+		if h[0] not in plain:
+			m.shows[Vector2i(p[0])] = true
+		Gen._prop(m, h[0], p[4], 0.0, 1.0, Vector2(118, 66 if p[2] else 92), h[1])
+	_quarter_lights(m, street, W)
+
+## Where a city's quarters (houses.gd QUARTERS) lie: round the houses with the
+## most others beside them on the same stretch of street, far from each other.
+static func _quarters(m: Dictionary, deal, look: String, plots: Array):
+	var fronts: Array = plots.filter(func(p): return p[3])
+	var spots: Array = []                # [middle, how many fronts it has]
+	for p in fronts:
+		var n := 0.0
+		for q in fronts:
+			if ((q[0] - p[0]) / Houses.WIDE).length_squared() < 1.0:
+				n += 1.0 if q[2] else 1.5        # room for a tall one
+		spots.append([p[0] + Vector2(HOUSE * 0.5, 2.0), n])
+	m.quarters = []
+	for need in [6.0, 4.0]:
+		for q in Houses.quarters(look, int(m.own)).slice(m.quarters.size()):
+			var best: Array = []
+			for s in spots:
+				var d := 90.0
+				for o in deal.parts:
+					d = minf(d, (o[0] as Vector2).distance_to(s[0]))
+				var v: float = d + float(s[1]) * 3.0 + float(hash([m.own, s[0]]) % 20)
+				if s[1] >= need and d > Houses.WIDE.x * 2.0 and (best.is_empty() or v > best[0]):
+					best = [v, s[0]]
+			if best.is_empty():
+				break
+			deal.parts.append([best[1]] + q)
+			m.quarters.append([best[1], q[0]])
+
+## Is there street in these rows, along a house that starts at x?
+static func _on(street: PackedByteArray, W: int, x: int, y0: int, y1: int) -> bool:
+	for y in range(maxi(y0, 0), mini(y1, H - 1) + 1):
+		if street[y * W + x + 1] == 1 and street[y * W + x + HOUSE - 2] == 1:
+			return true
+	return false
+
+## The lights over the street of every quarter, once the houses stand.
+static func _quarter_lights(m: Dictionary, street: PackedByteArray, W: int):
+	for q in m.get("quarters", []):
+		var x := int(q[0].x)
+		var y := int(q[0].y)
+		while y < H - 2 and street[y * W + x] == 0:
+			y += 1
+		load("res://src/planets/city_depth.gd").lights(m, x - 17.5, x + 17.5, float(y) + 0.7, y)
 
 static func _open(lv: PackedByteArray, used: PackedByteArray, W: int, x: int, y: int, d: int) -> bool:
 	var l := lv[y * W + x]

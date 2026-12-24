@@ -45,6 +45,32 @@ const DESIGNS := {
 		"rare": ["geode", "cluster", "organ", "stained", "lens", "brilliant", "blowers", "columns", "spiral", "bottles", "cubes", "nautilus"],
 		"low_rare": ["pyramids", "bells", "mosaic", "cutters", "hexes", "chimes", "aviary", "bottle", "mirrors", "prisms"]},
 }
+## The feature buildings that make a quarter: a few of a kind along one street
+## of a city. look, name -> [tall, low].
+const QUARTERS := {
+	"neon": {
+		"tea houses": [["gate", "bath", "dome"], ["shrine", "terrace", "arcade"]],
+		"night blocks": [["pods", "data", "stack"], ["bowl", "ramp", "laundry", "saw"]],
+		"roof gardens": [["glass", "court", "drums"], ["nursery", "vaults", "cistern"]]},
+	"hive": {
+		"brood halls": [["spires", "ribs", "clutch", "beetle", "sponge"], ["blisters", "maw", "burrow", "barnacles"]],
+		"resin works": [["shell", "kiln", "comb", "horns", "shelves"], ["comb", "racks", "baths", "tents"]]},
+	"rust": {
+		"iron works": [["furnace", "foundry", "headframe", "boilers"], ["smithy", "slag", "anvil", "hoppers"]],
+		"yards": [["gasholder", "coolers", "crane", "hull", "skips"], ["wagons", "pipes", "coal"]],
+		"mill row": [["row", "clock", "foundry"], ["canteen", "bunks", "market"]]},
+	"ice": {
+		"old lodges": [["lodge", "grand", "palmhouse", "windmills"], ["cabins", "hothouse", "sauna", "school"]],
+		"ice station": [["dish", "sphere", "dug", "light", "stilts", "iceblock"], ["igloos", "drift", "depot", "domes", "kennels", "garage"]]},
+	"sand": {
+		"wind towers": [["windtower", "mudtowers", "mound", "cliff"], ["beehives", "garden", "stepwell", "sundial"]],
+		"souk": [["domes", "dyers", "terraces", "waterjars"], ["souk", "bakery", "tannery"]],
+		"caravan camp": [["hull", "sunflower", "waterjars"], ["tents", "buggies", "bones"]]},
+	"glass": {
+		"crystal rise": [["geode", "cluster", "brilliant", "spiral", "cubes", "nautilus"], ["pyramids", "prisms", "hexes", "mirrors"]],
+		"glass makers": [["stained", "organ", "lens", "blowers", "columns", "bottles"], ["bells", "mosaic", "cutters", "chimes", "aviary", "bottle"]]},
+}
+const WIDE := Vector2(20.0, 11.0)      # half a quarter, in tiles
 ## Livery slots the paint goes in: minerals nobody meets in a city.
 const SLOTS := [36, 37, 38, 39, 40, 41]
 ## What a city may paint its houses: a set of six each, wall and trim.
@@ -111,6 +137,32 @@ static func deal(look: String, seed_: int) -> Deal:
 	d.low_rare = d.some(models(look, true, true).map(with))
 	return d
 
+## The quarters of a city, [name, tall, low] each: two of its own look, then
+## two that people brought from elsewhere. Three tall kinds and four low ones each.
+static func quarters(look: String, seed_: int) -> Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_ ^ 0x9a47
+	var own: Array = QUARTERS[look].keys().map(func(n): return [look, n])
+	var far: Array = []
+	for l in QUARTERS:
+		if l != look and l != "hive":
+			far.append_array(QUARTERS[l].keys().map(func(n): return [l, n]))
+	var out: Array = []
+	for i in range(4):
+		var from: Array = own if i % 2 == 0 and not own.is_empty() else far
+		var q: Array = from.pop_at(rng.randi() % from.size())
+		if from == far:                  # not two from the same place
+			far = far.filter(func(e): return e[0] != q[0])
+		var kinds: Array = QUARTERS[q[0]][q[1]]
+		var some: Array = [q[1]]
+		for low in [false, true]:
+			var l := (kinds[1 if low else 0] as Array).duplicate()
+			while l.size() > (4 if low else 3):
+				l.remove_at(rng.randi() % l.size())
+			some.append(l.map(func(n): return [model(q[0], n, low), reach(model(q[0], n, low))]))
+		out.append(some)
+	return out
+
 ## Deals houses out over a city: each time one of the designs that has not
 ## been seen for longest round there, in a colour its neighbours don't have.
 class Deal extends RefCounted:
@@ -123,6 +175,7 @@ class Deal extends RefCounted:
 	var rare: Array = []                # the feature buildings, the same way
 	var low_rare: Array = []
 	var shown: Array = []               # where one stands
+	var parts: Array = []               # its quarters, [middle, name, tall, low]; with none, features stand alone here and there
 
 	func _init(tall_: Array, low_: Array, seed_: int):
 		tall = tall_
@@ -137,8 +190,16 @@ class Deal extends RefCounted:
 		return left
 
 	## A house at `at` (tiles) with `rows` free behind it.
-	func next(at: Vector2, rows: float, small: bool) -> Array:
-		if not shown.any(func(p): return _off(p, at) < ALONE):
+	## `seen`: it stands right on a street.
+	func next(at: Vector2, rows: float, small: bool, seen := true) -> Array:
+		for q in (parts if seen else []):      # in a quarter: each of its buildings once, on the street, then ordinary ones
+			if ((at + Vector2(2.5, 2.0) - q[0]) / WIDE).length_squared() > 1.0:
+				continue
+			for l in ([q[3]] if small else [q[2], q[3]]):
+				var left: Array = l.filter(func(e): return (l == q[3] or e[1] <= rows) and not placed.has(e[0]))
+				if not left.is_empty():
+					return [_far(placed, left.map(func(e): return e[0]), at, 3), int(_far(inked, SLOTS, at, 2))]
+		if parts.is_empty() and not shown.any(func(p): return _off(p, at) < ALONE):
 			var some := (low_rare if small else rare).filter(func(q):
 				return (small or q[1] <= rows) and not placed.get(q[0], []).any(func(p): return _off(p, at) < ONCE))
 			if not some.is_empty():
