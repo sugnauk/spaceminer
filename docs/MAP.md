@@ -24,6 +24,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `wonders` + `wonders_cities` + `wonder_kit` (the one great piece of each place and its small finds; the capitals' machines, water and gardens; what they are drawn with)
 - `flagship` (the walk-in flagship stores of an outpost: floors, walls, showpieces, forge, build berth) + `flagship_halls` (their armour hall and food hall: the giant suit in parts, fitting bay, press, the fire and its belt of dishes)
 - `outpost_homes` (two houses for every planet outpost with its own plan) + `outpost_marks` (their landmarks) + `outpost_bridges` (their bridges, piece by piece) + `outpost_second` (houses, landmarks, tracks and walls of the second nine)
+- `wild_wrecks` (broken ships for the crash sites, `vx_ww_*`) + `wild_marks` (landmarks of the wild camps, mines, caves and forts, `vx_wm_*`)
 - `deserted`
 - `facility`
 - `bunker`
@@ -432,6 +433,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - night_ops
 - dropships
 - wilds
+- wild_plans (35 hand-drawn layouts of the wild sites, `wildsites/`, and which site gets which)
 - outposts
 - towns + `towns/` (planet outposts, a plan each: `TOWNS`, paving `PAVES`; tools in `kit.gd`, bridges, tracks and walls in `bridges.gd`, a file per region)
 - wild_depth (open ground: outcrops, gullies, landforms, camps, bunkers, caves)

@@ -91,6 +91,7 @@ static func people(m: Dictionary, boss: Array, a: Array):
 	m.boss_p = at(boss[0], boss[1]) * T
 	for i in range(a.size() / 2):
 		m.foes.append({"p": at(a[i * 2], a[i * 2 + 1]) * T, "room": 0})
+		m.bare.append(Rect2i(Gen.tile_of(m.foes[-1].p) - Vector2i.ONE, Vector2i(3, 3)))
 
 ## The first of them is the good one.
 static func loot(m: Dictionary, a: Array):
@@ -148,3 +149,86 @@ static func mouth(m: Dictionary, x: float, y: float, sc := 1.0):
 		m.solids.append(Rect2(p + Vector2(s - 30.0, -24.0) * sc, Vector2(60, 44) * sc))
 	m.solids.append(Rect2(p + Vector2(-60.0, -24.0) * sc, Vector2(120, 14) * sc))
 	m.lamps.append(p + Vector2(0, 26))
+
+# ------------------------------------------------------------ the big models
+
+## Models cut into storeys, one sheet each (wild_wrecks.py export): how many, and
+## how many voxels high.
+const STOREYS := {
+	"vx_wm_crawler_0": [2, 24.0], "vx_wm_crawler_1": [2, 24.0], "vx_wm_stack_0": [2, 40.0], "vx_wm_stack_1": [2, 28.0],
+	"vx_wm_dish": [2, 42.0], "vx_wm_wheel": [5, 18.0], "vx_wm_battery": [2, 20.0], "vx_wm_headframe": [3, 33.0],
+	"vx_ww_fast_tail": [2, 20.0], "vx_ww_war_mid": [2, 24.0], "vx_ww_war_stern": [2, 24.0], "vx_ww_haul_bow": [2, 19.0],
+	"vx_ww_haul_stern": [2, 19.0], "vx_ww_post": [2, 48.0], "vx_ww_old": [4, 14.0],
+}
+## Where you can't walk: boxes x, y, wide, deep round the middle (world units, unturned).
+const BODY := {
+	"vx_ww_war_bow": [[-30, 0, 70, 44], [32, 0, 60, 84]], "vx_ww_war_mid": [[0, 0, 126, 112]], "vx_ww_war_stern": [[0, 0, 156, 114]],
+	"vx_ww_haul_bow": [[0, 0, 146, 80]], "vx_ww_haul_mid": [[0, 0, 128, 84]], "vx_ww_haul_stern": [[0, 0, 140, 82]],
+	"vx_ww_fast_nose": [[0, 0, 120, 44]], "vx_ww_fast_tail": [[0, 0, 150, 46], [8, 44, 46, 44], [8, -44, 46, 44]],
+	"vx_ww_barge_head": [[-20, 0, 90, 44], [38, 0, 40, 100]], "vx_ww_barge_rack": [[0, 0, 126, 96]], "vx_ww_barge_tug": [[-20, 0, 70, 96], [34, 0, 54, 78]],
+	"vx_ww_post": [[-8, 0, 62, 54]], "vx_ww_box_0": [[0, 0, 52, 28]], "vx_ww_box_1": [[0, 0, 52, 28]], "vx_ww_box_2": [[0, 0, 52, 28]],
+	"vx_ww_pod": [[-14, 0, 44, 30]], "vx_ww_bell": [[0, 0, 80, 42]],
+	"vx_wm_crawler_0": [[0, 0, 126, 60]], "vx_wm_crawler_1": [[0, 0, 126, 60]], "vx_wm_stilt_0": [[0, 0, 84, 50]], "vx_wm_stilt_1": [[0, 0, 84, 50]],
+	"vx_wm_wheel": [[44, 0, 116, 72], [-110, 0, 64, 20]], "vx_wm_headframe": [[-5, 0, 60, 52], [52, 0, 32, 42], [-48, 0, 26, 30]],
+	"vx_wm_stack_0": [[0, 0, 74, 54]], "vx_wm_stack_1": [[0, 0, 100, 52]], "vx_wm_stack_2": [[0, 0, 58, 48]],
+	"vx_wm_dish": [[0, 0, 60, 50]], "vx_wm_silo": [[0, 0, 120, 100]], "vx_wm_battery": [[24, 0, 112, 104]],
+}
+
+## A great model, turned by `ang` (a mirrored site turns it the other way).
+static func big(m: Dictionary, model: String, x: float, y: float, ang := 0.0, sc := 1.0, more := {}):
+	var p := at(x, y) * T
+	var a := wrapf(PI - ang if flip and (ang != 0.0 or more.has("turn")) else ang, -PI, PI)
+	var st: Array = STOREYS.get(model, [1, 0.0])
+	for i in range(int(st[0])):
+		var k := {"model": model + ("_p%d" % i if int(st[0]) > 1 else ""), "p": p, "a": a, "sc": sc, "z": i * float(st[1]) * 1.5 * sc, "order": i * 0.5}
+		k.merge(more)
+		m.marks.append(k)
+	for b in BODY.get(model, []):
+		var c := Vector2(b[0], b[1]) * sc
+		var sz := Vector2(b[2], b[3]) * sc
+		if absf(sin(a)) < 0.1:
+			m.solids.append(Rect2(p + c.rotated(a) - sz * 0.5, sz))
+		else:                                  # a row of squares along its longer side
+			var long := sz.x >= sz.y
+			var side := minf(sz.x, sz.y)
+			var n := maxi(1, roundi(maxf(sz.x, sz.y) / side))
+			for i in range(n):
+				var along := ((i + 0.5) / n - 0.5) * maxf(sz.x, sz.y)
+				m.solids.append(Rect2(p + (c + (Vector2(along, 0) if long else Vector2(0, along))).rotated(a), Vector2.ZERO).grow(side * 0.46))
+		m.bare.append(Rect2i(Gen.tile_of(p + c.rotated(a)) - Vector2i.ONE * 3, Vector2i(7, 7)))
+
+## Several of a kind in turn: x, y, turn.
+static func bigs(m: Dictionary, models: Array, a: Array, sc := 1.0):
+	for i in range(a.size() / 3):
+		big(m, str(models[i % models.size()]), a[i * 3], a[i * 3 + 1], a[i * 3 + 2], sc)
+
+## Rock in this land's own kind: "arch" (walk under it) or "spire".
+static func stone(m: Dictionary, what: String) -> String:
+	var st := str(m.get("style", "stone"))
+	return "vx_wd_%s_%s" % [what, st if st in ["ash", "glass", "moon", "sand", "snow"] else "stone"]
+
+static func arches(m: Dictionary, a: Array, sc := 1.3):
+	for i in range(a.size() / 2):
+		under(m, stone(m, "arch"), a[i * 2], a[i * 2 + 1], 48.0, sc)
+
+static func spires(m: Dictionary, a: Array, sc := 1.2):
+	some(m, [stone(m, "spire"), stone(m, "spire") + "_v2"], a, Vector2(34, 24), sc, true)
+
+## Things to take cover behind.
+static func stuff(m: Dictionary, a: Array, models := ["vx_ter_scrap_crate", "vx_int_crates", "vx_int_clut_barrels"]):
+	some(m, models, a, CRATE, 1.0, true)
+
+static func tents(m: Dictionary, a: Array):
+	some(m, ["vx_wd_tent", "vx_wd_tent_v2"], a, Vector2(56, 34))
+
+static func towers(m: Dictionary, a: Array, model := "vx_wd_tower"):
+	some(m, [model], a, Vector2(40, 34))
+
+static func mites(m: Dictionary, a: Array):
+	some(m, ["vx_wd_mite", "vx_wd_mite_v2"], a, Vector2(26, 18), 1.15)
+	for i in range(0, a.size() / 2, 3):
+		m.glows = m.get("glows", []) + [at(a[i * 2], a[i * 2 + 1]) * T]
+
+static func least(m: Dictionary, l: int, h := 5):
+	for i in range(Gen.W * Gen.H):
+		m.lv[i] = clampi(m.lv[i], l, h)
