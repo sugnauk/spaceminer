@@ -20,6 +20,9 @@ const RIM := Vector2i(6, 5)      # what a wall's blockwork is wider and taller t
 const FRONT := Vector2(76, 56)     # the room on a house, cells
 const ALONG := Vector2(106, 41)    # and on a wall one level high
 const FOOT := 4                  # cells between a house's foot and the piece on it
+const LEAST := 0.6               # a piece on a house is no smaller than this of a full one
+const GROUT := 216               # voxlib.py hn_grout, and what lights a house: not wall
+const GLOWS := [217, 218, 219, 220, 221, 41, 43, 45, 46]
 const JOINT := 7                 # cells between the joints of a blind wall
 # wall and joint of the housing in each look (city_blocks.py LOOKS), and of the
 # blockwork on other walls
@@ -61,7 +64,10 @@ static func house(host: String, pic: String) -> Dictionary:
 	if not fronts.has(nm):
 		fronts[nm] = _house(host, pic)
 	var s: Dictionary = fronts[nm]
-	return {"name": nm, "over": _over(pic, FINE, (float(s.front) - float(s.h) * 0.5) * 1.5 + 0.8, FOOT * 1.5)} if not s.is_empty() else {}
+	if s.is_empty():
+		return {}
+	var at := Vector2(0, s.piece.y)
+	return {"name": nm, "over": [{"name": "vx_ad#hand#%s#%s#2" % [pic, s.piece.fine], "off": at, "lift": s.piece.foot}] + _over(pic, s.piece.fine * 0.5, at.y + 1.0, s.piece.foot)}
 
 ## The writing's two halves (one texture can't be wide enough for all of it),
 ## its cells this fine, so far before the middle and so high.
@@ -94,7 +100,7 @@ static func _ink(rows: Array, x: int, up: int) -> int:
 	var c := str(rows[y]).unicode_at(x)
 	return INK + c - 65 if c != 46 else -1
 
-## A bare cell of blind wall: courses of long blocks, each course shifted.
+## A bare cell of blockwork: courses of long blocks, each course shifted.
 static func _brick(look: String, x: int, z: int) -> int:
 	var c: Array = WALLS.get(look, WALLS.stone)
 	return c[1] if z % JOINT == 0 or (x + (z / JOINT % 2) * 9) % 18 == 0 else c[0]
@@ -102,65 +108,88 @@ static func _brick(look: String, x: int, z: int) -> int:
 static func _most(count: Dictionary) -> int:
 	return count.keys().reduce(func(a, b): return a if count[a] > count[b] else b, count.keys()[0]) if not count.is_empty() else 0
 
+## A copy of a house with a stretch of its front made blind wall, and how big
+## the piece on it is (fine) and where it goes (at, from the house's middle, and
+## foot). {} for one whose front has no room, and headless.
 static func _house(host: String, pic: String) -> Dictionary:
 	var f := FileAccess.open(DIR + host + ".json", FileAccess.READ)
 	var im: Image = (load(DIR + host + ".png") as Texture2D).get_image() if f != null else null
-	if im == null or im.is_empty():      # headless
+	if im == null or im.is_empty():
 		return {}
 	var from: Dictionary = JSON.parse_string(f.get_as_text())
 	im.convert(Image.FORMAT_RGBA8)
 	var px := im.get_data()
 	var w := int(from.w)
 	var h := int(from.h)
+	var d := int(from.depth)
 	var tw := im.get_width()
-	var look := host.get_slice("_", 3)
-	var rows: Array = all()[pic][0]
-	var n := size(pic)
-	var x0 := (w - n.x) / 2
-	var z0 := FOOT
-	# how far out the wall stands: what most of the stretch does, and a corner
-	# or a setback of a few cells is followed
-	var most := {}
-	var stands := {}
-	for x in range(maxi(1, x0 - 2), mini(w - 1, x0 + n.x + 2)):
-		var seen := {}
-		for z in range(z0, z0 + n.y, 2):
+	var u := 1.5 * float(from.get("fine", 1.0))
+	var z0 := roundi(FOOT * 1.5 / u)
+	# what one sees of it from the street: how far out each place stands, and
+	# what most of it is made of
+	var fronts_ := PackedInt32Array()
+	fronts_.resize(w * d)
+	fronts_.fill(-99)
+	var count := {}
+	var made := {}
+	for x in range(4, w - 4):
+		for z in range(z0, d):
 			for y in range(h - 1, -1, -1):
-				if px[(y * tw + x + w * (1 + z)) * 4 + 3] > 127:
-					seen[y] = int(seen.get(y, 0)) + 1
+				var i := (y * tw + x + w * (1 + z)) * 4
+				if px[i + 3] > 127:
+					fronts_[z * w + x] = y
+					if z < z0 + 45:
+						count[y] = int(count.get(y, 0)) + 1
+						if not GLOWS.has(px[i]):
+							made[px[i]] = int(made.get(px[i], 0)) + 1
 					break
-		if not seen.is_empty():
-			stands[x] = _most(seen)
-			most[stands[x]] = int(most.get(stands[x], 0)) + 1
-	var wall := _most(most)            # a front in two halves is brought out to the nearer one
-	for y in most:
-		if y > wall and int(most[y]) * 4 > stands.size():
+	if count.is_empty() or made.is_empty():
+		return {}
+	var wall := _most(count)           # a front in two halves is brought out to the nearer one
+	for y in count:
+		if y > wall and int(count[y]) * 5 > (w - 8) * 45:
 			wall = y
-	for x in range(maxi(1, x0 - 2), mini(w - 1, x0 + n.x + 2)):
-		var out: int = stands.get(x, -99)
-		if absi(out - wall) > 2:
-			out = wall
-		for z in range(z0, mini(z0 + n.y + 2, int(from.depth) - 1)):
-			var ink := _ink(rows, x - x0, z - z0)
-			for y in range(out - 2, h):
+	var tops: Array = []
+	for x in range(6, w - 6):
+		var z := d - 1
+		while z > 0 and fronts_[z * w + x] < wall - 5:
+			z -= 1
+		tops.append(z)
+	tops.sort()
+	var n := size(pic)
+	var fine := snappedf(minf(minf((w - 10) * u / (n.x * 1.5), (int(tops[tops.size() / 10]) - z0 - 1) * u / (n.y * 1.5)), 1.0), 0.01)
+	if fine < LEAST:
+		return {}
+	var cols: Array = WALLS.get(host.get_slice("_", 3), WALLS.stone) if host.begins_with("vx_cb_") else [_most(made), GROUT]
+	var course := roundi(JOINT * 1.5 / u)
+	var wide := mini(ceili(n.x * 1.5 * fine / u) + 4, w - 4)
+	var x0 := (w - wide) / 2
+	for x in range(x0, x0 + wide):
+		for z in range(z0, mini(z0 + ceili(n.y * 1.5 * fine / u) + 1, d - 1)):
+			var out: int = fronts_[z * w + x]
+			if absi(out - wall) > 1:            # a cell of relief may stay
+				out = wall
+			var joint: bool = z % course == 0 or (x + (z / course % 2) * course) % (course * 2) == 0
+			for y in range(maxi(out - 2, 0), h):
 				var i := (y * tw + x + w * (1 + z)) * 4
 				px[i + 1] = 0
 				px[i + 2] = 0
-				px[i] = 0 if y > out else (ink if ink >= 0 else _brick(look, x, z))
+				px[i] = 0 if y > out else (cols[1] if joint else cols[0])
 				px[i + 3] = 0 if y > out else 255
-		for y in range(out - 2, h):                     # the map from above
+		for y in range(maxi(wall - 3, 0), h):   # the map from above
 			var t := (y * tw + x) * 4
-			for z in range(int(from.depth) - 1, -1, -1):
+			for z in range(d - 1, -1, -1):
 				var i := (y * tw + x + w * (1 + z)) * 4
 				if px[i + 3] > 127:
 					px[t] = z + 1
 					px[t + 1] = px[i]
+					px[t + 3] = 255
 					break
 				if z == 0:
 					px[t] = 0
 					px[t + 3] = 0
-	px[3] = BOOK
-	from.front = wall + 1
+	var cut: Array = from.cuts[0] if from.has("cuts") else ["", 0.0, 0.0, 0]
+	from.piece = {"fine": fine, "y": float(cut[2]) + (wall + 2 - h * 0.5) * u, "foot": z0 * u}
 	from.tex = ImageTexture.create_from_image(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px))
 	return from
 
@@ -192,10 +221,12 @@ static func _sheet(pic: String, look: String) -> Dictionary:
 	return {"w": w, "h": h, "depth": d, "pad": 1, "fine": FINE, "voxel": 1.5, "volume_atlas": true, "anchors": {}, "parts": {},
 		"tex": ImageTexture.create_from_image(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px))}
 
-## Half of the writing: one cell thick, open between.
+## One layer as a skin a cell thick, open between: part 0 or 1 is half of the
+## writing, 2 the picture.
 static func _hand(pic: String, fine: float, part: int) -> Dictionary:
-	var rows: Array = all()[pic][1]
-	var n := str(rows[0]).length() / 2
+	var rows: Array = all()[pic][1 if part < 2 else 0]
+	var n := str(rows[0]).length() / (2 if part < 2 else 1)
+	var from := n * (part % 2)
 	var w := n + 2
 	var h := 3
 	var d := rows.size()
@@ -204,7 +235,7 @@ static func _hand(pic: String, fine: float, part: int) -> Dictionary:
 	px.resize(tw * h * 4)
 	for up in range(d):
 		for x in range(1, w - 1):
-			var ink := _ink(rows, x - 1 + n * part, up)
+			var ink := _ink(rows, x - 1 + from, up)
 			if ink < 0:
 				continue
 			var i := (tw + x + w * (1 + up)) * 4

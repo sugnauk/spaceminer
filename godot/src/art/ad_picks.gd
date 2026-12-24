@@ -38,6 +38,7 @@ var vote_arts: Array = []        # and of who wants your vote
 var after := {"murals": [], "posters": [], "spoiled": {}, "dead": []}      # what your deeds put up here (aftermath.gd)
 var _turn := {}
 var sprayed := {}                # how often each piece of graffiti hangs here; the floors of a hall share it
+var spare := ""                 # a piece the last house had no room for
 var _near: Array = []            # banners handed out: [name, where]
 const LIGHTS := [Color("#3ddcff"), Color("#ff4fc4"), Color("#8f7bff"), Color("#3dffb8")]      # what holograms are made of
 const Giants := preload("res://src/art/ad_giants.gd")

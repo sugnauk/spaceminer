@@ -134,8 +134,10 @@ static func _fits(m: Dictionary, p: Vector2, size: Vector2, keep: Array, room :=
 static func _paint_house(sc, picks, c: Vector2):
 	for i in range(sc.props.size()):
 		var pr: Array = sc.props[i]
-		if str(pr[0]).begins_with("vx_cb_") and (pr[1] as Vector2).distance_to(c) < 1.0:
-			var b := WallPaint.house(str(pr[0]), picks.graf_cells(WallPaint.FRONT))
+		if (str(pr[0]).begins_with("vx_cb_") or str(pr[0]).begins_with("vx_ho_")) and (pr[1] as Vector2).distance_to(c) < 1.0:
+			var pic: String = picks.spare if picks.spare != "" else picks.graf_cells(WallPaint.FRONT)
+			var b := WallPaint.house(str(pr[0]), pic)
+			picks.spare = pic if b.is_empty() else ""      # too low a front: the next house gets it
 			if not b.is_empty():
 				pr = pr.duplicate()
 				pr[0] = b.name
