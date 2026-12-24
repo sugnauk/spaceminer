@@ -72,9 +72,10 @@ const TUG_TOUGH := {"feed": 6.0, "iron": 6.0, "proof": 6.0}
 func mine(o: Dictionary) -> bool:
 	return str(o.get("kind", "")) in KINDS
 
-## Whether the prototype Chorus projector is on your ship now (abilities.given).
+## Whether a Chorus projector is lent to your ship now (abilities.given): the
+## prototype, or the one the Fermata's choir hands you (kin_jobs.gd).
 func loan() -> bool:
-	return g.S.contracts.active.any(func(o): return str(o.kind) == "verse" and int(o.planet) == int(g.S.current))
+	return g.S.contracts.active.any(func(o): return str(o.kind) in ["verse", "vigil"] and int(o.planet) == int(g.S.current))
 
 # ------------------------------------------------------------------ posting
 

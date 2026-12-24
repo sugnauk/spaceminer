@@ -1,0 +1,11 @@
+{
+ "name": "vx_fm_lamp",
+ "voxel": 1.5,
+ "w": 72,
+ "h": 48,
+ "pad": 1,
+ "depth": 92,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
