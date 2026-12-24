@@ -824,10 +824,13 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 	charge_cd = maxf(0.0, charge_cd - dt)
 	if cruising() or g.lightspeed.busy():
 		trigger = false              # no weapons or mining in cruise or at lightspeed
+	elif trigger and g.crack.lets_go():
+		trigger = false
 	if not trigger:
 		fire_time = 0.0
 		firing = false
 		target_id = -1
+		g.crack.ease_off(dt)
 		return false
 	var r := pick_target(aim, mouse)
 	if r.is_empty():
@@ -839,6 +842,7 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 			g.notify("The %s digs. Fly right up to the rock." % g.db.hull(int(g.S.hull_id)).name, Color("#ffd27a"))
 		firing = false
 		fire_time = 0.0
+		g.crack.ease_off(dt)
 		return false
 	firing = true
 	target_id = int(r.id)
@@ -853,6 +857,10 @@ func fire(dt: float, trigger: bool, aim: bool, mouse: Vector2) -> bool:
 		flags |= 1
 	if st.has("formation"):
 		flags |= 2
+	# a big rock is worked by its charge (fracture.gd)
+	dps *= g.crack.push(dt, r, dps, flags)
+	if dps <= 0.0:
+		return true                   # it blew
 	var col := beam_color()
 	var origin := muzzle_world(0)
 	var width := clampf(log(dps) * 0.55, 1.5, 9.0)
@@ -968,6 +976,8 @@ func bite(r: Dictionary, from: Vector2) -> Vector2:
 
 func hit(wi: int, r: Dictionary, d: float, from: Vector2, flags: int):
 	var size := float(r.size)
+	if int(r.id) != g.crack.rid and g.crack.big(r):
+		d *= g.crack.COLD             # only the rock you work has a charge in it
 	g.rocks.damage(wi, r, d, from, true, flags, true)
 	if randf() < 0.35:
 		var p: Vector2 = r.p + (from - r.p).normalized() * size * 0.85
@@ -1007,6 +1017,10 @@ func tractor(dt: float) -> bool:
 			var n := mini(mini(int(o.n), room), int(tractor_budget))
 			hold[int(o.type)] = int(hold[int(o.type)]) + n
 			o.n = int(o.n) - n
+			if o.has("c"):
+				var pure := mini(n, int(o.c))
+				o.c = int(o.c) - pure
+				g.industry.add_clean(int(o.type), pure)
 			room -= n
 			tractor_budget -= n
 			g.on_collect(int(o.type), n, S.player)

@@ -509,16 +509,23 @@ func by_id(wi: int, id: int) -> Dictionary:
 
 ## Apply mining damage. flags: 1 = ignores hardness/formation armour,
 ## 2 = double damage against formations. src = who is mining (for effects).
+## How much of a cut gets through: a formation shrugs off a light laser.
+func toughness(r: Dictionary, flags: int) -> float:
+	if not r.has("layers"):
+		return 1.0
+	var mult := 1.0 if flags & 1 else 0.3
+	if flags & 2:
+		mult *= 2.0
+	if g.has_plan("resonance"):
+		mult *= 2.0
+	return mult * (1.0 + g.fmod("formation_dmg"))
+
 func damage(wi: int, r: Dictionary, amt: float, from: Vector2, vis: bool, flags := 0, by_player := false):
 	if float(r.hp) <= 0 or amt <= 0:
 		return
-	if r.has("layers"):
-		var mult := 1.0 if flags & 1 else 0.3
-		if flags & 2:
-			mult *= 2.0
-		if g.has_plan("resonance"):
-			mult *= 2.0
-		amt *= mult * (1.0 + g.fmod("formation_dmg"))
+	amt *= toughness(r, flags)
+	if by_player:
+		g.crack.worked(r, amt)
 	r.hp = float(r.hp) - amt
 	r["hit"] = 0.12
 	var a0 := float(r.get("a0", r.amount))
@@ -541,7 +548,7 @@ func damage(wi: int, r: Dictionary, amt: float, from: Vector2, vis: bool, flags 
 		g.fx_debris(r.p + (from - r.p).normalized() * float(r.size) * 0.85, (from - r.p).normalized(), int(r.type), 1)
 	if float(r.hp) <= 0:
 		if r.has("layers") and not r.layers.is_empty():
-			peel(wi, r, from, vis)
+			peel(wi, r, from, vis, by_player)
 		else:
 			shatter(wi, r, from, vis, by_player)
 
@@ -552,10 +559,13 @@ func pick_type(r: Dictionary) -> int:
 
 ## A formation loses its outer layer: ore bursts out, shell fragments break
 ## away and the next mineral layer is exposed.
-func peel(wi: int, r: Dictionary, from: Vector2, vis: bool):
+func peel(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := false):
 	var w: Dictionary = g.S.worlds[wi]
 	var amount := int(r.amount)
-	var frag_total := int(amount * 0.6)
+	var clean: bool = by_player and g.crack.clean(r)
+	if by_player:
+		g.crack.ended(r, "clean" if clean else "rough")
+	var frag_total := 0 if clean else int(amount * 0.6)
 	var loose := amount - frag_total
 	var rng := RandomNumberGenerator.new()
 	rng.seed = randi()  # from the global sequence, so seeded test runs repeat
@@ -567,7 +577,11 @@ func peel(wi: int, r: Dictionary, from: Vector2, vis: bool):
 		var size := float(r.size) * 0.28
 		var f := add_rock(w, r.p + Vector2.from_angle(ang) * float(r.size) * 0.9, size, int(r.type), -1, n, int(w.planet), rng, false)
 		f.drift = Vector2.from_angle(ang) * rng.randf_range(30, 60)
+	var from_n: int = w.ore.size()
 	burst(w, r.p, int(r.type), loose, float(r.size))
+	if clean:
+		for i in range(from_n, w.ore.size()):
+			w.ore[i]["c"] = int(w.ore[i].n)
 	r.size = float(r.size) * 0.84
 	var next: Dictionary = r.layers.pop_front()
 	r.type = int(next.type)
@@ -612,7 +626,13 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 		amount = g.kith.ore(amount)      # the resonance cutter: ore falls out whole
 	var size := float(r.size)
 	var nfrag := 0
-	if size >= 20.0 and amount >= 6:
+	var clean: bool = by_player and g.crack.clean(r)
+	var mine: bool = by_player and int(r.id) in [g.ship.target_id, g.crack.rid]
+	if by_player and g.crack.big(r):
+		g.crack.ended(r, "clean" if clean else "rough")
+	if clean:
+		cleave(w, r)
+	elif size >= 20.0 and amount >= 6:
 		nfrag = 2 + (1 if size >= 34.0 else 0)
 		if g.db.planets[int(w.planet)].env.has("shatter"):
 			nfrag += 1
@@ -632,7 +652,7 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 			f.drift = Vector2.from_angle(ang) * rng.randf_range(22, 50)
 			f["frag"] = true
 		burst(w, r.p, pick_type(r), loose, size)
-	else:
+	elif not clean:
 		burst(w, r.p, pick_type(r), amount, size)
 	if r.rare:
 		g.progress.rare_core(w, r, vis)
@@ -640,10 +660,44 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 		g.fx_explosion(r.p, size, int(r.type), true)
 		g.shake(clampf(size / 14.0, 0.5, 10.0))
 		g.audio.play("break_big" if size > 34 else "break", r.p)
-		if by_player and r.id == g.ship.target_id:
+		if mine:
 			g.mfx.fracture(r.p, size, g.res_color(int(r.type)), true)
+			if clean:
+				g.mfx.split(r)
 	if by_player:
-		g.progress.mastery_xp(size * 0.25)
+		g.progress.mastery_xp(size * (0.5 if clean else 0.25))
+
+## A clean break (flight/fracture.gd): the whole rock comes apart in big loose
+## pieces, its second mineral by itself, and none of it needs cutting again.
+func cleave(w: Dictionary, r: Dictionary):
+	var amount := int(r.amount)
+	var sec := int(r.get("sec", -1))
+	var second := roundi(amount * 0.25) if sec >= 0 else 0
+	var from: int = w.ore.size()
+	burst(w, r.p, int(r.type), amount - second, float(r.size) * 0.7)
+	if second > 0:
+		burst(w, r.p, sec, second, float(r.size) * 0.35)
+	for i in range(from, w.ore.size()):
+		w.ore[i]["c"] = int(w.ore[i].n)      # clean ore: worth more by the unit (industry.gd clean_price)
+
+## A rock that got too hot: a share of its ore (this layer's, in a formation) is
+## destroyed and the rest thrown out. Returns what was lost.
+func blow_up(wi: int, r: Dictionary, share: float) -> int:
+	var lost := int(int(r.amount) * share)
+	r.amount = int(r.amount) - lost
+	r.a0 = r.amount
+	g.crack.ended(r, "blown")
+	var at: Vector2 = r.p
+	var size := float(r.size)
+	var col: Color = g.res_color(int(r.type))
+	r.hp = 0.0
+	if r.has("layers") and not r.layers.is_empty():
+		peel(wi, r, g.S.player, true)
+	else:
+		r["frag"] = true              # nothing clean about it
+		shatter(wi, r, g.S.player, true, true)
+	g.mfx.blowout(at, size, col)
+	return lost
 
 func spawn_ore(w: Dictionary, p: Vector2, t: int, n: int, v: Vector2):
 	if n <= 0:
@@ -671,6 +725,8 @@ func merge_ore(w: Dictionary):
 		var k := Vector3i(floori(o.p.x / 40.0), floori(o.p.y / 40.0), int(o.type))
 		if buckets.has(k):
 			buckets[k].n = int(buckets[k].n) + int(o.n)
+			if o.has("c"):
+				buckets[k]["c"] = int(buckets[k].get("c", 0)) + int(o.c)
 			o.n = 0
 		else:
 			buckets[k] = o
