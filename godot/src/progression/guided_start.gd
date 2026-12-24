@@ -727,7 +727,7 @@ func objective() -> Array:
 			return [hd, "Walk up your ship's ramp and press %s at the pilot seat." % use_key(), "%s  ·  Pays %s CR. The seat is right at the front." % [job_name(), g.fmt(float(s.pay))]]
 		"launch":
 			if base_launching():
-				return [hd, "Launching…", "The roof over your bay irises open and your ship lifts out."]
+				return [hd, "Launching…", "The roof doors over your bay slide open and your ship lifts out."]
 			return [hd, "At the helm, %s to launch." % launch_key(), "The roof over your bay opens. %s stands you up again." % use_key()]
 		"fly":
 			var fd := flight_done()
