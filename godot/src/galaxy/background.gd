@@ -28,6 +28,7 @@ var g
 var planet_i := -1
 var moon_rect: ColorRect     # the distant moon, drawn with the HD planet renderer
 var moon_hd
+var moon_dark := false        # lit from behind, over the star
 var star_tex: Texture2D      # soft bright-star sprite with diffraction spikes
 var galaxy_tex: Array = []
 var stars_far: ImageTexture  # the sheet of small stars
@@ -316,7 +317,13 @@ func _draw():
 	else:
 		# somewhere else in the sky, and gone while it makes its way over
 		moon_rect.modulate.a = move_toward(moon_rect.modulate.a, 1.0, dt * 0.2)
-	mm.set_shader_parameter("light_dir", Vector3(-0.55, -0.6, 0.58).lerp(Vector3(-0.1, -0.1, -1.0), near_sun).normalized())
+	if near_sun > 0.0:
+		mm.set_shader_parameter("light_dir", Vector3(-0.55, -0.6, 0.58).lerp(Vector3(-0.1, -0.1, -1.0), near_sun).normalized())
+		moon_dark = true
+	elif moon_dark:
+		moon_dark = false
+		if photo_sun == null:                       # photo mode lights it itself
+			mm.set_shader_parameter("light_dir", null)
 	var sr := float(row.sun)
 	weather.cover = 1.0 - smoothstep(maxf(0.0, MOON_R - sr), MOON_R + sr, absf(off) * 1.07) if off < INF else 0.0
 	if sr > MOON_R:
