@@ -21,6 +21,7 @@ Places are in tiles: x from the ship's centre line, y down from the front of
 the deck (rows under 0 are ahead of it, inside the hull). Heights are voxels
 over the deck, 32 to the tile.
 """
+import importlib
 import json
 import math
 import os
@@ -115,6 +116,7 @@ class Nose:
                                       w[0] + (w[1] - w[0]) * (FORE - y) / (FORE - front_row))
         else:
             self.half = half
+            self.wide = float(self.wide)
         edge = np.array([self.half(y) for y in self.Y[0]])[None, :]
         self.full = np.abs(self.X) < edge
         self.room = np.abs(self.X) < edge - (0.34 if half is None else 0.3)
@@ -186,6 +188,70 @@ class Nose:
     def spot(self, x, y, r):
         return np.hypot(self.X - x, self.Y - y) < r
 
+    def merge(self, t):
+        """Put another model's voxels in wherever this one is empty."""
+        q = (self.m.g == 0) & (t.g != 0)
+        self.m.g[q] = t.g[q]
+
+    def bush(self, blobs, seed, mats=("leaf1", "leaf2", "leaf3"), holes=0.25, bloom=None):
+        """Leaves: blobs of (x, y, z, radii in voxels), flowers on top of them."""
+        t = model(self.m.sx, self.m.sy, self.m.sz)
+        leaves(t, [((self.x(x), self.y(y), DECK + z), r) for x, y, z, r in blobs], seed, mats, holes)
+        if bloom:
+            h = t.heights()
+            n = np.random.RandomState(seed).rand(*h.shape)
+            for a, b in zip(*np.nonzero((h > 0) & (h < t.sz - 2) & (n > 0.87))):
+                t.g[a, b, h[a, b]:h[a, b] + 2] = M[bloom]
+        self.merge(t)
+
+    def gear(self, x, y, r, z0, z1, mat, teeth=16, hub="steel2", spokes=5):
+        """A wheel lying flat: teeth, a rim, spokes, a hub. r in tiles."""
+        dx, dy = self.X - x, self.Y - y
+        d, a = np.hypot(dx, dy), np.arctan2(dy, dx)
+        t = d < r + 0.07 * (np.cos(a * teeth) > 0)
+        q = t & ((d > r * 0.74) | (d < r * 0.24) | (np.abs(np.sin(a * spokes / 2.0)) * d < 0.05))
+        self.m.g[q, DECK + z0:DECK + z1] = M[mat]
+        self.m.g[d < r * 0.13, DECK + z0:DECK + z1 + 2] = M[hub]
+
+    def coil(self, x, y, r, z0, turns, mats, both=False):
+        """Rope or hose laid up in a ring; r in voxels."""
+        gx, gy, gz = self.m._grid()
+        for k in range(turns):
+            d = np.hypot(np.hypot(gx - self.x(x), gy - self.y(y)) - r, gz - DECK - z0 - 2 - k * 3.2)
+            self.m.fill(d < 2.2, mats[k % len(mats)])
+        if both:
+            self.coil(-x, y, r, z0, turns, mats)
+
+    def keg(self, x, y, r, high, mat, hoop="steel2", top=None, both=False):
+        """A barrel on end."""
+        for z in range(high):
+            b = r + 1.6 * math.sin(math.pi * z / high)
+            self.drum(x, y, b, z, z + 1, hoop if z in (3, 4, high - 5, high - 4) else mat)
+        self.drum(x, y, r - 1.5, high - 1, high, top or mat)
+        if both:
+            self.keg(-x, y, r, high, mat, hoop, top)
+
+    def chest(self, x0, y0, x1, y1, z0, z1, mat, trim, lamp=None):
+        """A box with a trimmed edge and slats on its face."""
+        self.box(x0, y0, x1, y1, z0, z1, mat)
+        self.box(x0, y1 - 0.03, x1, y1 + 0.02, z1 - 2, z1, trim)
+        self.box(x0, y1 - 0.03, x1, y1 + 0.02, z0, z0 + 2, trim)
+        for x in (x0 + 0.04, x1 - 0.04):
+            self.box(x - 0.03, y0, x + 0.03, y1 + 0.02, z0, z1 + 1, trim)
+        if lamp:
+            self.box((x0 + x1) / 2 - 0.05, y1, (x0 + x1) / 2 + 0.05, y1 + 0.04, z1 - 6, z1 - 3, lamp)
+
+    def planks(self, mats, seam, w=7, across=True):
+        """Boards over the whole floor."""
+        a, b = np.floor(self.X * 32).astype(int) + 400, np.floor(self.Y * 32).astype(int) + 400
+        if not across:
+            a, b = b, a
+        row = b // w
+        n = (a + row * 37) // 58
+        for k, mt in enumerate(mats):
+            self.on(self.full & ((row * 5 + n * 3) % len(mats) == k), mt)
+        self.on(self.full & ((b % w == 0) | ((a + row * 37) % 58 == 0)), seam)
+
     # ---- what every nose has
     def deck(self, s, mats, grate=()):
         """The floor to the hull's edge, its seams, and gratings [x0, y0, x1, y1]."""
@@ -251,6 +317,31 @@ class Nose:
         m.g[bar, DECK + 7:DECK + 22] = M[s["a"]]
         m.g[pane, DECK + 21] = M[s["a2"]]
         m.g[self.full & ~K.erode(self.full, 1), 4:8] = M[s["t2"]]
+
+
+def bay(key, shape, by=1.0, bars=24):
+    """A nose of glass in its maker's colours, floor and windscreen made.
+    shape: bow (a round window), prow (a point), box (chamfered), step (built
+    out in frames); `by`: how much narrower it is at the front."""
+    front_row, _ = opening(key)
+    n = None
+
+    def half(y):
+        t = min(max((1.6 - y) / (1.6 - front_row), 0.0), 1.0)
+        w = n.wide + 0.34
+        if shape == "bow":
+            return w - by * t ** 2.2
+        if shape == "prow":
+            return w - by * t
+        if shape == "step":
+            return w - by * math.floor(t * 3.99) / 3.0
+        return w - by * max(0.0, t - 0.45) / 0.55
+    # (the width is known only once the nose has read its hull)
+    n = Nose.__new__(Nose)
+    n.wide = 0
+    n.__init__(key, half)
+    n.room &= n.Y > n.top + 0.3
+    return n
 
 
 # ================================================================ the noses
@@ -591,6 +682,23 @@ def mirrored(m):
     return m
 
 
+def slim(m, s, back, lamp, things, seed=1):
+    """For a narrow bridge: a rail along the wall with small things hung or
+    stood on it, no deeper than a hand. things: colours, one after another."""
+    rnd = random.Random(seed)
+    hy = m.sy / 2.0
+    m.box(-13, -hy + 1, 0, -6, hy - 1, 10, s["k"])
+    m.box(-13, -hy + 1, 10, -6, hy - 1, 12, back)
+    m.box(-13, -hy + 1, 12, -11, hy - 1, 21, s["a"])
+    m.box(-13, -hy + 1, 20, -10, hy - 1, 22, s["t"])
+    y = -hy + 5
+    while y < hy - 7:
+        w = rnd.choice((4, 5, 7))
+        m.box(-10.5, y, 12, -6.5, y + w - 1.5, 15 + rnd.randint(0, 5), rnd.choice(things))
+        y += w
+    front(m, -12, -7, 3, 8, lamp)
+
+
 def desk(m, s, tops, lights, seed=1):
     """A sloped console the length of the wall: lit keys and a strip of screens lying in its top."""
     X, Y = K.xy(m)
@@ -684,11 +792,20 @@ SIDES = {"seeker": ("hlx", 2.3, seeker_side), "broadsword": ("war", 2.3, broadsw
          "nightjar": ("umb", 2.3, nightjar_side), "nomad": ("hlx", 2.3, nomad_side)}
 
 
+MORE = ("ship_noses_hull", "ship_noses_bay")
+
+
 def models(want=()):
+    for name in MORE:
+        more = importlib.import_module(name)
+        NOSES.update(more.NOSES)
+        SIDES.update(more.SIDES)
     for ship, f in NOSES.items():
         if want and ship not in want:
             continue
         yield "vx_sn_" + ship, f()
+        if ship not in SIDES:
+            continue
         brand, rows, build = SIDES[ship]
         yield "vx_sn_%s_w" % ship, side(S[brand], rows, build)
         yield "vx_sn_%s_e" % ship, mirrored(side(S[brand], rows, build))
@@ -697,7 +814,8 @@ def models(want=()):
 def main():
     done = 0
     for name, m in models(sys.argv[1:]):
-        m.g = m.g[:, :, :int(m.heights().max())]                 # (a wide nose has to stay low to be drawn)
+        m.g = m.g[:, :, :int(m.heights().max())]
+        m.g = m.g[:, :, :16383 // (m.sx + 2) - 1]                # (a wide nose has to stay low to be drawn)
         m.sz = m.g.shape[2]
         man = m.export(name, blend=False, preview=False)
         assert man["w"] * (m.sz + 1) < 16384, "too wide to draw"
