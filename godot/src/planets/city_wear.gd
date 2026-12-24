@@ -20,6 +20,7 @@ extends RefCounted
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Adverts := preload("res://src/planets/city_adverts.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const Wonders := preload("res://src/art/wonders.gd")
 const T := 24.0
 const POOR := 0.36
 const RICH := 0.68
@@ -71,7 +72,7 @@ static func city(m: Dictionary, form: Dictionary, street: PackedByteArray, W: in
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1)) ^ 0x3ea2
 	m.worth = float(LOOK.get(str(form.look), 0.0))
-	m.steam = []
+	m.steam = m.get("steam", [])       # the hot springs' (city_wonders.gd)
 	m.strays = []
 	m.sweepers = []
 	var full := _taken(m, W)
@@ -110,6 +111,9 @@ static func _taken(m: Dictionary, W: int) -> PackedByteArray:
 	for k in m.kiosks:
 		if k.has("room") and str(k.kind) != "sf_showroom":
 			_take(out, W, H, (k.room as Rect2).grow(T * 0.5))
+	for a in m.get("wonders", []):         # room round a great piece, not only what of it is solid
+		var room: Vector2 = Wonders.KINDS[a.kind].room
+		_take(out, W, H, Rect2(a.p - room * 0.5, room))
 	for a in m.ads:
 		if a.kind == "ground":
 			_take(out, W, H, Rect2(a.p - Vector2(50, 26), Vector2(100, 52)))

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_dish_b",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 44,
+ "pad": 1,
+ "depth": 64,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

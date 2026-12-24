@@ -1034,6 +1034,20 @@ BOOKS = {
         ("hg_pink", "#f58ad2", 0.6, 0),
         ("hg_cyan", "#74e4ea", 0.6, 0),
     ],
+    "wonders": [                                # Hearthmoor's rink (wonders.py): ice lit from inside, or their violet turns it to mud;
+        ("ri_ice", "#b4dcf2", 0.1, 0),
+        ("ri_ice2", "#c6e7f7", 0.11, 0),
+        ("ri_ice3", "#9fcfe9", 0.09, 0),
+        ("ri_line", "#dff3fd", 0.13, 0),
+        ("ri_edge", "#5b93bd", 0.06, 0),
+        ("ri_snow", "#c9e2f6", 0.13, 0),
+        ("ri_snow2", "#a6cbe8", 0.1, 0),
+        ("ri_snow3", "#9dbdd8", 0.05, 0),
+        ("ri_stag", "#a9d6ee", 0.05, 0.1),
+        ("ri_stag2", "#d6f0fb", 0.08, 0.1),
+        ("ri_stag3", "#7fbbe0", 0.05, 0.1),
+        ("ri_glow", "#8fe2ff", 0.8, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

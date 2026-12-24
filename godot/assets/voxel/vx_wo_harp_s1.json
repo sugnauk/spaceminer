@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_harp_s1",
+ "voxel": 1.5,
+ "w": 8,
+ "h": 8,
+ "pad": 1,
+ "depth": 94,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

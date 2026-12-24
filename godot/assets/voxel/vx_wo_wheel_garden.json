@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_wheel_garden",
+ "voxel": 1.5,
+ "w": 216,
+ "h": 80,
+ "pad": 1,
+ "depth": 66,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
