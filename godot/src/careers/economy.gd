@@ -461,6 +461,8 @@ func complete(o: Dictionary):
 		g.tjobs.cleanup(o)
 	if g.jjobs.mine(o):
 		g.jjobs.cleanup(o)
+	if g.kjobs.mine(o):
+		g.kjobs.cleanup(o)
 	if g.wjobs.mine(o):
 		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)

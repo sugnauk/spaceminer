@@ -222,6 +222,8 @@ func mouth(o: Dictionary) -> Vector2:
 	var m: Dictionary = g.mothers.by_id(str(o.mother))
 	if m.is_empty():
 		return o.get("site", Vector2.ZERO)
+	if str(m.kind) == "home":
+		return g.fermata.port().entry
 	m["p"] = g.mothers.pos(int(m.wi), str(m.kind))
 	return g.mothers.port(m).entry
 
