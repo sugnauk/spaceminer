@@ -45,6 +45,7 @@ extends Node2D
 ##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
+const Gangway := preload("res://src/art/gangway.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -1106,7 +1107,15 @@ func step_cut(dt: float):
 	if cut.model != m or cut.p != hp or cut.deck.position != ship.o:
 		cut.skin = g.vworld.fit.parts._skin if g != null and g.get("vworld") != null and not g.S.is_empty() and hull_key == str(g.db.hull(int(g.S.hull_id)).key) else null
 		cut.set_hull(m, hp, -PI * 0.5, fit_scale(m), cs, v_idle(paint_tint()), ship, hp.y + hull_len(m) * 0.5)
-	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p))
+	if ship.way != null and arrive < 0.0 and launch < 0.0:
+		var comers: Array = bots.filter(func(b): return not (b.path as Array).is_empty()).map(func(b): return b.p)
+		if not player.seated:
+			comers.append(player.p)
+		var people: Array = [player.p] + comers
+		if mates != null:
+			people.append_array(mates.folk.map(func(b): return b.p))
+		ship.way.step(dt, comers, people, not aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy()))
 	cut.step(dt, open)
 
 func v_idle(c: Color) -> Color:
@@ -1132,12 +1141,16 @@ func walk(dt: float):
 	var p: Vector2 = player.p
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = dir * SPEED * float(spec.pace) * dt * (repair.pace() if repair != null else 1.0)
-	if not blocked(p + Vector2(step.x, 0), 6.0):
+	if not stopped(p + Vector2(step.x, 0), 6.0):
 		p.x += step.x
-	if not blocked(p + Vector2(0, step.y), 6.0):
+	if not stopped(p + Vector2(0, step.y), 6.0):
 		p.y += step.y
 	player.p = p
 	player.walk = float(player.walk) + step.length()
+
+## In your way: what blocks anyone, or a ship's door not open yet.
+func stopped(p: Vector2, r: float) -> bool:
+	return blocked(p, r) or (ship != null and ship.way != null and ship.way.blocks(Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))))
 
 func step_npc(n: Dictionary, dt: float):
 	if n.wait > 0.0:
@@ -1174,6 +1187,7 @@ func step_traffic(tr: Dictionary, dt: float):
 				tr.state = "empty"
 				tr.wait = rng.randf_range(8.0, 26.0)
 		return
+	step_way(tr, dt)
 	var door = doors[int(tr.bay)] if int(tr.bay) < doors.size() else null
 	match str(tr.state):
 		"parked", "empty":
@@ -1735,6 +1749,7 @@ func hull_len(m: String) -> float:
 ## bay fits through its door.
 const HOVER_Z := 15.0            # high enough to hang clear of its landing gear
 const DOOR_Y := -4.5
+const WAY_IN := 22.0             # how far under a hull's stern the sill of its ramp is
 
 ## A whole hull on a bay: k = 0 parked, 1 gone out through the door. It
 ## lifts off its landing gear (art/landing_gear.gd), folds it away and slides north through the door opening; from
@@ -1831,6 +1846,21 @@ func _hull_through(v, m: String, b: int, k: float, paint: Color):
 		v.front_lift = at[1]
 		draw_hull(v, m, b, k, 1.0, paint)
 
+## A neighbour's ramp or stairs (art/gangway.gd), down while its pilot comes or goes.
+func draw_way(v, tr: Dictionary):
+	var k := float(tr.get("way", 0.0))
+	var maker: String = Gangway.maker_of(g.db, str(tr.model)) if k > 0.0 else ""
+	if maker != "":
+		var c := bay_centre(int(tr.bay))
+		var half := hull_len(str(tr.model)) * 0.5
+		Gangway.outside(v, maker, c + Vector2(0, half - WAY_IN), k, 0.0, c.y + half)
+
+func step_way(tr: Dictionary, dt: float):
+	var c := bay_centre(int(tr.bay))
+	var foot := c + Vector2(0, hull_len(str(tr.model)) * 0.5)
+	var out: bool = str(tr.state) in ["parked", "boarding"] and ops != null and ops.pilots.any(func(p): return absf(p.p.x - foot.x) < 2.5 * T and p.p.y - foot.y < 5.0 * T)
+	tr["way"] = move_toward(float(tr.get("way", 0.0)), 1.0 if out else 0.0, dt / 1.2)
+
 ## A ship passing the lobby windows (external moorings).
 func draw_flyby(v, tr: Dictionary):
 	var lane := int(tr.get("lane", 0))
@@ -1869,6 +1899,7 @@ func draw_room(v):
 		match str(tr.state):
 			"parked", "boarding":
 				draw_hull(v, str(tr.model), int(tr.bay), 0.0)
+				draw_way(v, tr)
 			"launching":
 				draw_hull(v, str(tr.model), int(tr.bay), float(tr.k))
 			"landing":
