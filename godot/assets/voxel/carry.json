@@ -107,6 +107,12 @@
   "sling": 2,
   "sling2": 2
  },
+ "crab": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 4,
+  "sling2": 4
+ },
  "dockhand": {
   "hip": 0,
   "pack": 1,
@@ -244,6 +250,12 @@
   "sling": 4,
   "sling2": 4
  },
+ "hillback": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 5,
+  "sling2": 5
+ },
  "hoodie": {
   "hip": 0,
   "pack": 1,
@@ -267,6 +279,12 @@
   "pack": 1,
   "sling": 2,
   "sling2": 2
+ },
+ "kraken": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
  },
  "light": {
   "hip": 0,
@@ -503,6 +521,18 @@
   "pack": 0,
   "sling": 1,
   "sling2": 1
+ },
+ "stilt": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 5,
+  "sling2": 5
+ },
+ "stormray": {
+  "hip": 0,
+  "pack": 1,
+  "sling": 3,
+  "sling2": 3
  },
  "talon": {
   "hip": 0,

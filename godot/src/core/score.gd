@@ -242,7 +242,7 @@ func in_space() -> Dictionary:
 	var out := {"heat": 0.0, "foe": ""}
 	if g.deep.inside():                                        # a giant fought in your ship
 		var b = g.deep.w
-		if b.stage == "tunnel":
+		if b.on_way():
 			return {"heat": 1.0, "foe": "cold"}
 		if b.stage != "fight":
 			return {"heat": 0.0, "foe": ""}

@@ -19,6 +19,7 @@ const EMOTES := {
 	"tink": ["zap", "bang", "ask", "note"],
 	"rollo": ["beep", "star", "heart", "bang"],
 	"glim": ["note", "heart", "star", "beep"],
+	"glimmer": ["note", "heart", "star"],
 }
 
 var g
@@ -156,7 +157,7 @@ func step(dt: float):
 			var acts := ["bob", "look", "cheer", "spin", "hop", "beep"]
 			if kind == "rollo":
 				acts = ["spin", "look", "cheer", "hop", "beep"]
-			elif kind == "glim":
+			elif kind in ["glim", "glimmer"]:
 				acts = ["bob", "look", "cheer", "spin", "beep"]
 			act = acts[rng.randi() % acts.size()]
 			act_t = 0.0
@@ -209,7 +210,7 @@ func draw(v):
 	var pose := "walk" if moving else "work" if errand != Vector2.INF else ("cheer" if act == "cheer" or act == "hop" else ("look" if act == "look" else ""))
 	v.put(Machines.bot_pose(model, pose, act_t if act != "" else k, gone), p, face, g.companions.DRAW_SCALE, Color(0, 0, 0, 1), fz + lift(), order)
 	if hover:
-		v.add_light(p, fz + 2.0, 28.0, Color(0.3, 1.0, 0.95), 0.7 + 0.2 * sin(k * 3.0))
+		v.add_light(p, fz + 2.0, 28.0 if kind == "glim" else 60.0, Color(0.3, 1.0, 0.95) if kind == "glim" else Color(1.0, 0.8, 0.5), 0.7 + 0.2 * sin(k * 3.0))
 	else:
 		v.add_light(p + Vector2.from_angle(face) * 4.0, fz + 10.0, 18.0, Color(1.0, 0.85, 0.5) if kind == "tink" else Color(0.45, 0.95, 1.0), 0.35)
 	_draw_emote(v, fz + lift(), order)

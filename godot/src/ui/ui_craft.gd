@@ -6,6 +6,8 @@ extends RefCounted
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Page := preload("res://src/ui/page_kit.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
+const Models := preload("res://src/ui/page_model.gd")
 
 var g
 var pick := ""            # goal shown in the tree (defaults to the current goal)
@@ -48,9 +50,9 @@ func build(body: VBoxContainer):
 		var d: Dictionary = goals.goal_def(k)
 		var p: Dictionary = goals.plan(k)
 		var ready: bool = p.get("ready", false)
-		var card := Page.card(ui, 290.0, {"icon": "race" if k == cur else "jobs", "col": ui.C_GOOD if ready else ui.C_CYAN, "title": str(d.title),
+		var card := Page.card(ui, 290.0, {"px": Vector2(70, 62), "col": ui.C_GOOD if ready else ui.C_CYAN, "title": str(d.title),
 			"tag": "READY" if ready else "%d%%" % int(float(p.get("frac", 0.0)) * 100.0), "sub": str(d.sub), "bar": float(p.get("frac", 0.0)),
-			"chips": [["+%s XP" % g.fmt(float(d.xp)), ui.C_GOLD]] + ([["Tracked", Style.ACCENT]] if k == cur else []), "tip": "Show this goal's recipe tree"})
+			"chips": [["+%s XP" % g.fmt(float(d.xp)), ui.C_GOLD]] + ([["Tracked", Style.ACCENT]] if k == cur else []), "tip": "Show this goal's recipe tree"}.merged(Models.goal(g, k)))
 		if k == pick:
 			var on: StyleBoxFlat = Page.box(ui.C_CYAN)
 			on.bg_color = Color(0.12, 0.28, 0.37, 0.8)
@@ -151,8 +153,8 @@ func add_node(box: VBoxContainer, n: Dictionary):
 			where = g.goals.buy_text(res) + (" · found on " + spots(res) if spots(res) != "" else "")
 	var pad := Control.new()
 	pad.custom_minimum_size.x = 22.0 * int(n.depth)
-	var pic: Control = Page.res_pic(g, res, 26.0)
-	pic.custom_minimum_size = Vector2(26, 26)
+	var rm := Models.res(g, res)
+	var pic: Control = PageStage.slot(rm.model, rm.spec, Vector2(40, 32))
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var l: Label = ui.lbl(("✓ " if done else "") + nm, 8, col)
 	l.custom_minimum_size.x = 170.0 - 22.0 * int(n.depth)
@@ -185,7 +187,7 @@ func build_book(body: VBoxContainer):
 			outs.append(str(g.db.res(int(k)).name))
 			res = int(k)
 		var unlocked: bool = not r.has("plan") or g.has_plan(r.plan)
-		var d := {"pic": Page.res_pic(g, res, 40.0), "title": ", ".join(outs), "sub": "From " + g.db.mats_text(r.inp), "dim": not unlocked}
+		var d := {"title": ", ".join(outs), "sub": "From " + g.db.mats_text(r.inp), "dim": not unlocked}.merged(Models.res(g, res))
 		if unlocked:
 			d.acts = []
 			for n in [5, 20]:

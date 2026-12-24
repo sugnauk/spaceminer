@@ -974,8 +974,10 @@ func info(item: Dictionary) -> Dictionary:
 				d.lock = rf.paint_lock(hi, str(item.key))
 			d.model = "vx_ship_" + str(h.key)
 			d.scale = -16.0
+		"kith":
+			preload("res://src/stations/kith_desk.gd").fill_info(g, d, item)
 		"oruun":
-			preload("res://src/stations/oruun_quarter.gd").fill_info(d, item)
+			preload("res://src/stations/oruun_quarter.gd").fill_info(d, item, g)
 		"shipdir":
 			# v0.85: says where the hulls this yard doesn't sell are sold
 			# (v0.91.1: medium and larger, on planets)

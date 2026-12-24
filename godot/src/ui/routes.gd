@@ -113,7 +113,7 @@ const KIOSKS := {
 	# exchange concourse and shops (stations/exchange.gd)
 	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror / fitting room", "career"], "chair": ["Barber's chair", "career"], "rack": ["Clothes rack", "career"], "decor_cat": ["Decor catalogue", "guide"], "catalogue": ["Shop catalogue", "guide"], "paintshop": ["Paint shop", "shipyard"],
 	"lawdesk": ["Security office", "law"], "fabricator": ["Station fabricator", "craft_bench"], "suitshop": ["Suit outfitter", "inventory"], "gunbench": ["Gun shop's attachment bench", "inventory"],
-	"missions": ["Contract Hub / Back Room", "c_onfoot"], "oruun": ["Oruun exhibit or storyteller", "codex"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
+	"missions": ["Contract Hub / Back Room", "c_onfoot"], "oruun": ["Oruun exhibit or storyteller", "codex"], "kith": ["The Oruun Envoy", "c_all"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
 	# home base (stations/home_base.gd)
 	"planner": ["Base planner", "base"], "bay": ["Hangar bay console", "shipyard"], "armoury": ["Armoury", "inventory"],
 	"giant_head": ["Giant beast trophy (base armoury)", "achievements"], "gun_bay": ["Gun wall bay (base and ship)", "inventory"], "pod": ["Suit pod (base and ship)", "inventory"], "suitbench": ["Armour bench (base workshop)", "inventory"], "tank": ["Fish tank (base armoury)", "home"],
@@ -131,6 +131,8 @@ const KIOSKS := {
 	"floor": ["Item on the floor (pick up)", "inventory"],
 	# v0.47 aboard (stations/hangar.gd): med beds, and a capital's flight deck
 	"med_bed": ["Med bed", "career"], "flight_deck": ["Flight deck console (capitals)", "shipyard"], "terminal": ["Bay services terminal (hangar)", "shipyard"],
+	# your crew (onfoot/crew.gd): someone to hire or the rescue desk, and one of yours
+	"person": ["Someone in a crowd / rescue desk", "crew"], "mate": ["One of your crew", "crew"],
 	# space
 	"fence": ["Black-market fence", "law"],
 	# v0.29 planet surfaces (planets/surface.gd): what you can use on foot

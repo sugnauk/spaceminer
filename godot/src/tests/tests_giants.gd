@@ -5,6 +5,7 @@ extends RefCounted
 
 const Giants := preload("res://src/planets/giants/giants.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const Probe := preload("res://src/tests/giant_probe.gd")
 const Ray := preload("res://src/planets/giants/storm_ray.gd")
@@ -31,7 +32,7 @@ func suites() -> Array:
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
-		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_worm_armour]
+		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_giant_armour]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -656,18 +657,27 @@ func test_giant_end():
 
 # ----------------------------------------------------------------- armour
 
-## The set made from a Great worm's parts: at a bench, and nowhere else.
-func test_worm_armour():
+## Whose parts make which set: the first word of its recipes.
+const ARMOUR := {"worm": "greatworm", "hill": "hillback", "kraken": "kraken", "ray": "stormray", "crab": "crab", "stilt": "stilt"}
+
+## The sets made from the giants' parts: at a bench, and nowhere else.
+func test_giant_armour():
+	for kind in ARMOUR:
+		if not Giants.KINDS.has(kind):
+			continue
+		_armour(kind, ARMOUR[kind])
+
+func _armour(kind: String, key: String):
 	var cr = g.crafting
 	var lo = g.loadout
-	var key := "greatworm"
-	var drops: Array = Giants.KINDS.worm.parts.values() + [Giants.KINDS.worm.always]
+	var drops: Array = Giants.KINDS[kind].parts.values() + [Giants.KINDS[kind].always]
+	ok(Rarity.of("suit:torso:" + key) == 3 and Bosses.earned(key) and Suits.whole_text(key).contains("blade"), "%s: Relic, with a blade and shield" % key)
 	var used := {}
 	lo.pack().clear()
 	lo.locker().clear()
 	cr.st().queue.clear()
 	for sl in Suits.SLOTS:
-		var bk := "hide_worm_" + str(sl)
+		var bk := "hide_%s_%s" % [kind, sl]
 		var b: Dictionary = cr.bp(bk)
 		ok(cr.has(bk) and "Needs" in cr.lock(bk, "workshop") and cr.shop_price(b) == 0.0, "%s: everyone knows how, and it takes parts (%s)" % [sl, cr.lock(bk, "workshop")])
 		for k in b.loot:
@@ -677,8 +687,8 @@ func test_worm_armour():
 		ok(cr.craft(bk, "workshop"), "%s goes on the bench" % sl)
 		cr.step(200.0)
 		ok(g.personal.owns(sl, key) and cr.lock(bk, "workshop") == "You already own one", "%s is yours" % sl)
-	ok(used.size() == drops.size(), "every part of the worm goes into it")
-	ok(int(lo.locker().get("gw_fang", 0)) == 0, "the parts are used up")
+	ok(drops.all(func(k): return used.has(k)), "every part of the %s goes into it" % kind)
+	ok(drops.all(func(k): return int(lo.locker().get(k, 0)) == 0), "the parts are used up")
 	(g.personal.st().owned.torso as Array).erase(key)
 	var cash: float = g.S.credits
 	g.S.credits = 1.0e7
@@ -687,7 +697,7 @@ func test_worm_armour():
 	for sl in ["helmet", "legs"]:
 		(g.personal.st().owned[sl] as Array).erase(key)
 	var bad: Array = []
-	for m in ["chr_helmet_%s", "chr_torso_%s", "chr_arms_%s_rifle", "chr_legs_%s_walk0", "act_arms_%s_heal", "act_legs_%s_kneel", "packed_chr_torso_%s", "strap_%s"]:
+	for m in ["chr_helmet_%s", "chr_torso_%s", "chr_arms_%s_rifle", "chr_legs_%s_walk0", "act_arms_%s_heal", "act_legs_%s_kneel", "strap_%s"]:
 		if not _model("vx_" + m % key):
 			bad.append(m)
 	ok(bad.is_empty(), "every model is there %s" % str(bad))

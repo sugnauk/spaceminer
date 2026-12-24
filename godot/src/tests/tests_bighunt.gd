@@ -287,5 +287,7 @@ func test_elite_head():
 	ok(_model("vx_gb_bait_meat") and _model("vx_gb_bait_bitter"), "the baits have their models")
 	var bare: Array = (["stand", "gold"] + Giants.KINDS.keys()).filter(func(k): return not _model("vx_gb_trophy_" + str(k)))
 	ok(bare.is_empty(), "every giant has a figure for your armoury, and there are two stands for them: missing %s" % str(bare))
+	var moving := ["snow", "sand", "ember", "leaf", "firefly", "bird0", "bird1", "bolt0", "bolt1", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2"].filter(func(k): return not _model("vx_gb_toy_" + k))
+	ok(moving.is_empty(), "and what drifts through their scenes has its models: missing %s" % str(moving))
 	ok(str(g.mlog.type_name("surface:hunt")) == "Big hunt" and g.mlog.TYPES.has("foot:beam") and g.mlog.TYPES.has("surface:survey"), "and your mission record knows hunts by name")
 	ok(g.devmode.jump.list("wild").size() == Giants.KINDS.size(), "a dev jump to each of them")

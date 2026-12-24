@@ -1,0 +1,133 @@
+extends "res://src/stations/char_panels.gd".Base
+## The Envoy's desk: work for one of the peaceful races, how far they trust you
+## and what they have left for you there. The rules are factions/kith.gd.
+
+const Kiosk := preload("res://src/ui/kiosk.gd")
+const Page := preload("res://src/ui/page_kit.gd")
+const Style := preload("res://src/ui/ui_style.gd")
+const Ware := preload("res://src/ui/item_view.gd")
+const HINT := {"bells": "Pays by how many arrive whole", "choir": "Stay in their song and your shields come back", "hush": "No marker: listen for it", "tune": "Flying, not fighting, mostly"}
+
+var race := "oruun"
+var tab := "work"
+
+func _init(game, r, who := "oruun"):
+	race = who
+	tab = "gifts" if not game.kith.waiting(who).is_empty() and game.kith.shut(who) == "" else "work"
+	super(game, r)
+
+## The card on the desk (shop_items.gd kind "kith").
+static func fill_info(g, d: Dictionary, item: Dictionary):
+	var k: Dictionary = g.kith.RACES[str(item.key)]
+	d.name = "%s's desk" % str(k.envoy)
+	d.desc = "Work for the %s, and where you stand with them: %s." % [str(k.short), g.kith.rank_name(str(item.key))]
+	if not g.kith.waiting(str(item.key)).is_empty():
+		d.desc = "Something is waiting here for you."
+	d.verb = "Sit down"
+	d.model = ""
+	d.info_only = true
+
+func leave_text() -> String:
+	return "Leave the desk"
+
+func accent() -> Color:
+	return g.kith.COL if g != null else Color("#c79bff")
+
+func icon_name() -> String:
+	return "jobs"
+
+func standing() -> String:
+	return "%s: %s" % [str(g.kith.RACES[race].short), g.kith.rank_name(race)]
+
+func kiosk_tabs() -> Array:
+	return [["work", "WORK"], ["gifts", "THEIR GIFTS"], ["you", "TRUST"]]
+
+func kiosk_tab() -> String:
+	return tab
+
+func pick_tab(k: String):
+	tab = k
+	rebuild()
+
+func _caps(text: String):
+	box.add_child(Kiosk.caps(g, text, accent().lightened(0.25)))
+
+func rebuild():
+	clear()
+	var r: Dictionary = g.kith.RACES[race]
+	heading(str(r.envoy).to_upper(), "Speaks for %s" % str(r.name))
+	match tab:
+		"gifts":
+			_gifts()
+		"you":
+			_you()
+		_:
+			_work()
+
+func _greeting() -> String:
+	var why: String = g.kith.shut(race)
+	if why != "":
+		return "I will not ask you to leave. But I have nothing for you while things are as they are. %s." % why
+	if not g.kith.waiting(race).is_empty():
+		return "Before we talk about work. Look what they have left here for you."
+	match g.kith.trust(race):
+		0:
+			return "You have come up five decks to ask if we need help. Most people ask what we sell. Sit. There is one small thing."
+		1:
+			return "Our guest. Glimmer is behaving, I hope. If it hums at night, hum back."
+	return "Friend. The kitchen has kept you a bowl. Work first, or soup first?"
+
+func _work():
+	box.add_child(para(_greeting(), Style.TEXT))
+	if g.kith.shut(race) != "":
+		return
+	var list: Array = g.kith.offers(race)
+	_caps("THE FIRST DELIVERY" if g.kith.trust(race) == 0 else "WORK")
+	if list.is_empty():
+		box.add_child(para("The bells are in your hold already. Bring them home whole and come back." if g.kith.trust(race) == 0 else "Nothing just now. Come back in a while.", Style.DIM))
+	for o in list:
+		var lock: String = g.jobs.lock_text(o)
+		var nm := str(g.jobs.KIND_NAMES[o.kind])
+		box.add_child(para("%s: %s." % [nm, str(o.text)], Style.WHITE))
+		var bits: Array = [str(g.jobs.TIER_NAMES[int(o.tier)]), str(HINT.get(str(o.kind), "")), g.jobs.odds_text(o)].filter(func(x): return x != "")
+		box.add_child(para(" · ".join(bits), Style.DIM))
+		action("%s: %s" % [nm, g.ui.job_reward_text(o, true)], func():
+			var why: String = g.kith.take(race, o)
+			if why != "":
+				g.notify(why, Style.BAD)
+				return
+			g.audio.play("or_bell", Vector2.ZERO, -4.0)
+			rebuild(), lock != "", lock, lock == "")
+
+func _gifts():
+	box.add_child(para("They sell none of this. It goes to people they trust, and they don't ask for it back.", Style.TEXT))
+	var r: Dictionary = g.kith.RACES[race]
+	var wait: Array = g.kith.waiting(race)
+	for t in r.gifts:
+		var k := str(r.gifts[t])
+		var it: Dictionary = g.kith.GIFTS[k]
+		var mine: bool = g.kith.has(k)
+		_caps("%s · %s" % [str(it.name).to_upper(), "YOURS" if mine else ("FOR YOU" if wait.has(k) else "FOR A %s" % str(g.kith.NAMES[int(t)]).to_upper())])
+		var pic = Ware.new(g, str(it.model), {}, Vector2(300, 130))
+		pic.modulate = Color.WHITE if mine or wait.has(k) else Color(0.55, 0.5, 0.65)
+		box.add_child(pic)
+		box.add_child(para(str(it.text), Style.WHITE if mine or wait.has(k) else Style.DIM))
+		if wait.has(k):
+			var why: String = g.kith.shut(race)
+			action(str(it.how), func():
+				if g.kith.give(race, k):
+					g.audio.play("or_ring", Vector2.ZERO, -2.0)
+					g.notify("%s is yours" % str(it.name), accent())
+				rebuild(), why != "", why)
+
+func _you():
+	var r: Dictionary = g.kith.RACES[race]
+	box.add_child(Page.face(str(r.envoy), "singer", "concord", 12))
+	var t: int = g.kith.trust(race)
+	_caps("%s: %s" % [str(r.name).to_upper(), g.kith.rank_name(race).to_upper()])
+	box.add_child(para(g.kith.next_text(race) + ".", Style.WHITE))
+	for i in range(1, 5):
+		var gift := str(r.gifts.get(i, ""))
+		var what: String = ("they give you the %s" % str(g.kith.GIFTS[gift].name)) if gift != "" else ("the makers build something with you" if i == 3 else "one of the family")
+		box.add_child(para("%s%s: %s." % ["✓  " if t >= i else "", str(g.kith.NAMES[i]), what], Style.GOOD if t >= i else Style.DIM))
+	box.add_child(para("Friends also get %s ships beside them on some jobs. Failing their work costs trust, firing on one of their ships costs a great deal more, and nobody at war with the Concord sits at this desk." % str(r.short), Style.DIM))
