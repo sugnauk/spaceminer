@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_ride_floor",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 86,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

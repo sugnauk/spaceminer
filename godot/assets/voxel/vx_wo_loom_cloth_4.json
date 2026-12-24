@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_loom_cloth_4",
+ "voxel": 1.5,
+ "w": 78,
+ "h": 8,
+ "pad": 1,
+ "depth": 58,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

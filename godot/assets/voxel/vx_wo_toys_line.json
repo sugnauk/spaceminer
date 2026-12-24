@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_toys_line",
+ "voxel": 1.5,
+ "w": 136,
+ "h": 106,
+ "pad": 1,
+ "depth": 66,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
