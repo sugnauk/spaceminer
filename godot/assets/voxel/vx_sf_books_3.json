@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_books_3",
+ "voxel": 1.5,
+ "w": 40,
+ "h": 28,
+ "pad": 1,
+ "depth": 36,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

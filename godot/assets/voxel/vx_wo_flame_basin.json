@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_flame_basin",
+ "voxel": 1.5,
+ "w": 102,
+ "h": 76,
+ "pad": 1,
+ "depth": 54,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
