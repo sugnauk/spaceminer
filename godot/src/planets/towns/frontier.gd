@@ -83,7 +83,13 @@ static func nyx_town(m: Dictionary):
 	road(m, [88, 52, 80, 66, 60, 68, 48, 66], 1.8, 0, PLAZA)
 	road(m, [88, 58, 94, 64, 99, 68], 1.7, 0, PLAZA)
 	road(m, [106, 77, 114, 86, 126, 97], 1.7, 2, PLAZA)
-	road(m, [104, 70, 92, 80, 66, 84, 38, 78, 20, 62, 20, 44, 34, 29, 62, 23, 92, 26, 110, 42, 112, 60, 104, 70], 1.4, -1, PLAZA)
+	# the ring road keeps to the middle of its terrace, bend for bend
+	var ring := {}
+	oval(Vector2(66, 54), Vector2(46.2, 31.3), 1.2, func(i): ring[i] = true)
+	oval(Vector2(66, 54), Vector2(44.0, 29.4), 1.2, func(i): ring.erase(i))
+	for i in ring:
+		if m.lv[i] == 1:
+			surf(m, PLAZA).call(i)
 	counters(m, [98, 52, 84, 42, 98, 60])
 	mark(m, "vx_om_dish", 66, 20, Vector2(96, 56), 2.4, {"light": "#ff5a4a", "r": 90.0, "high": 90.0, "e": 0.8})
 	smith(m, 72, 60)
