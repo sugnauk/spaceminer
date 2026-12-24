@@ -211,7 +211,8 @@ static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint
 		var spot := pos + Vector2(at.x, at.y).rotated(ang)
 		var z := lift + at.z
 		var name := model_of(p, st)
-		if str(p.get("move", "")) != "wing" and keep_off.has_point(spot):
+		# (a wing folded up over a deck laid bare goes too: it would stand in the rooms)
+		if (str(p.get("move", "")) != "wing" or b.z.z <= 0.5) and keep_off.has_point(spot):
 			continue
 		if not v.has_sprite(name):
 			continue

@@ -12,14 +12,14 @@ Run from the repo root:
 | trawler | a working boat | range, booth, barrels, coats, berth, winch, sorter, nets |
 | halberd | built round her guns | gunner, brief, weights, carousel, shells, berth, shield |
 
-The small ships are in ship_decks_small.py, more medium ones in
-ship_decks_medium.py and ship_decks_quiet.py.
+The other ships are in the files MORE names.
 
 Decks: a ship's whole floor is one painting (32 to the tile, drawn from the
 nose down), cut into slabs of SLAB rows: vx_sk_<ship>_deck_<n>, BASE voxels
 thick with one more for what stands proud of it.
 Scale and axes as ship_cabin.py: x east, +y NORTH, z up from the deck.
 """
+import importlib
 import math
 import os
 import random
@@ -40,6 +40,8 @@ M = V.M
 line3 = KL.line3
 HLX, TID, WAR = S["hlx"], S["tid"], S["war"]
 SLAB = 11
+MORE = ("ship_decks_small", "ship_decks_medium", "ship_decks_quiet", "ship_decks_work",
+        "ship_decks_long")
 BASE = 3
 WALL = 22            # a partition's height over the deck
 
@@ -230,6 +232,10 @@ def nomad_deck():
     for i in range(16):
         x, y = 0.4 + (i * 2.71) % 7.4, 14.3 + (i * 1.37) % 2.5
         d.put(ga & (d.h == 0) & (np.hypot(d.X - x, d.Y - y) < 0.05) & (d.X < 8.1), ("ter_flower", "fabric_rust", "ivory")[i % 3], 1)
+    q = d.area(8.5, 15.25, 10.85, 16.85, 0.12)                                 # the workshop: a mat, and filings
+    d.put(q, "hdeck2")
+    d.put(q & ~d.area(8.57, 15.32, 10.78, 16.78, 0.1), "ochre")
+    d.put(q & (n > 0.965), "copper")
     # the hold: four big plates, a painted parking bay for the drone
     ho = d.area(0, 17, 11, 21)
     d.put(ho, "hdeck3")
@@ -341,7 +347,7 @@ def halberd_deck():
     d.put(d.ring(5.5, 12.55, 1.86, 2.2), "hazard_k")
     d.put(d.ring(5.5, 12.55, 1.86, 2.2) & (np.mod(np.degrees(np.arctan2(d.Y - 12.55, d.X - 5.5)), 20) < 10), "ochre")
     d.text("NO FIRE", 0.95, 14.2, 2, "war_red")
-    d.text("MAG 1", 7.35, 10.72, 3, "ivory2")
+    d.text("MAG 1", 1.45, 13.2, 2, "ivory2")
     # the bunks: rubber mat, tape on the floor, somebody's dice
     cr = d.area(0, 15, 11, 18)
     d.put(cr, "olive2")
@@ -764,6 +770,43 @@ def kit():
 
 
 # ================================================================ the Trawler
+
+
+def maker():
+    """The workshop's island: a survey probe half built, a little robot arm
+    that holds what you ask it to, trays of parts, and the plan underneath."""
+    m = model(84, 58, 46)
+    for x in (-32, 27):
+        m.box(x, -11, 0, x + 5, 12, 13, "wood_warm2")
+    m.box(-34, -13, 13, 34, 14, 16, "wood_warm")
+    m.box(-34, -13, 15, 34, -11, 16, "steel2")
+    m.box(-22, -9, 16, 8, 9, 17, "blue2")                                      # the plan
+    X, Y = K.xy(m)
+    m.g[(np.abs(X + 7) < 14) & (np.abs(Y) < 8) & ((np.abs(np.hypot(X + 7, Y) - 6) < 0.6) | (np.abs(Y) < 0.6)), 16] = M["ivory"]
+    gx, gy, gz = m._grid()
+    r = np.sqrt((gx + 6) ** 2 + (gy - 1) ** 2 + (gz - 25) ** 2)                 # the probe, one side still open
+    m.fill((r < 8.6) & ~((gx > -5) & (gy < 1)), "helix_white")
+    m.fill((r < 7), "gunmetal2")
+    m.fill((r < 7) & (np.mod(gx + gz, 4) < 1.4), "copper")
+    m.fill((r < 3.4), "cyan_dim")
+    m.fill((r < 9.2) & (np.abs(gz - 25) < 0.8) & (gx < -5), "helix_cyan")
+    rod(m, -6, 1, 4, 16, 18, "steel2")
+    line3(m, (-12, 3, 31), (-19, 5, 39), "steel", r=0.8)
+    rod(m, 14, 6, 4.4, 16, 20, "gunmetal2")                                    # the arm
+    line3(m, (14, 6, 20), (17, 6, 34), "orange2", r=1.9)
+    line3(m, (17, 6, 34), (5, 2, 36), "helix_white2", r=1.6)
+    line3(m, (5, 2, 36), (2, 0, 30), "steel2", r=1)
+    m.ellipsoid((17, 6, 34), (2.6, 2.6, 2.6), "gunmetal2")
+    m.ellipsoid((2, 0, 29), (1.2, 1.2, 1.2), "lamp_amber")
+    for k, c in enumerate(("gold", "red2", "steel", "copper")):                # trays
+        x, y = 23 + (k % 2) * 6, -7 + (k // 2) * 7
+        m.box(x - 3, y - 3, 16, x + 3, y + 3, 18, "hdeck3")
+        m.box(x - 2, y - 2, 17, x + 2, y + 2, 19, c)
+    rod(m, -29, -6, 2.2, 16, 20, "teal2")
+    rod(m, -27, 8, 1.6, 16, 18, "ivory2")
+    rod(m, -13, -22, 2, 0, 9, "steel2")
+    rod(m, -13, -22, 6, 9, 11, "orange2")
+    return m
 
 
 def range_():
@@ -1267,6 +1310,39 @@ def war_berth():
     return m
 
 
+def gunsmith():
+    """The armourer's table: a deck gun's barrel in two vices, being bored
+    true, its springs laid out in the order they go back."""
+    m = model(68, 58, 40)
+    m.box(-28, -11, 0, 28, 13, 12, "gunmetal2")
+    for x in (-26, -8, 10):
+        front(m, x, x + 16, 2, 10, "war_gun")
+        front(m, x + 6, x + 10, 7, 8, "war_red")
+    m.box(-30, -13, 12, 30, 15, 15, "steel2")
+    m.box(-26, -11, 15, 26, -2, 16, "olive2")                                   # the cloth
+    for x in (-15, 9):
+        m.box(x, 1, 15, x + 7, 13, 21, "war_red2")
+        m.box(x, 1, 21, x + 7, 3, 28, "gunmetal")
+        m.box(x, 11, 21, x + 7, 13, 28, "gunmetal")
+    gx, gy, gz = m._grid()
+    r = np.hypot(gy - 7, gz - 25)
+    m.fill((r < 5) & (gx > -28) & (gx < 6), "gunmetal")
+    m.fill((r < 3.6) & (gx >= 6) & (gx < 31), "steel")
+    m.fill((r < 5.6) & (gx > -28) & (gx < 6) & (np.mod(gx + 40, 9) < 2), "brass")
+    m.fill((r < 5) & (gx > 26) & (gx < 32), "war_red")
+    for k, (x, c) in enumerate(((-22, "steel"), (-16, "brass"), (-11, "steel"), (-6, "copper"), (0, "brass"))):
+        m.box(x, -9, 16, x + 3, -4 - k % 2, 18, c)
+    for k in range(5):
+        rod(m, 9 + k * 3.6, -7, 1.3, 16, 23, "brass")
+        rod(m, 9 + k * 3.6, -7, 0.9, 23, 25, "war_red")
+    line3(m, (-25, 13, 15), (-18, 4, 36), "steel2", r=1)
+    m.box(-22, -1, 34, -13, 6, 37, "war_red")
+    m.box(-21, 0, 33, -14, 5, 34, "lamp_white")
+    rod(m, 4, -22, 2, 0, 9, "steel2")
+    rod(m, 4, -22, 6, 9, 11, "war_red2")
+    return m
+
+
 def shield():
     """A blast shield you can put between you and the hatch: angled plate, a
     slit, scars, a brace behind."""
@@ -1304,21 +1380,20 @@ def mirrored(m):
 
 PIECES = {
     "nomad": {"part": lambda: part(HLX), "bar": bar, "ring": ring, "window": window, "chart": chart, "bed": bed, "basin": basin, "shower": shower,
-              "crops": crops, "crops_v2": lambda: crops(1), "tree": tree, "drone": drone, "kit": kit},
+              "crops": crops, "crops_v2": lambda: crops(1), "tree": tree, "drone": drone, "kit": kit, "maker": maker},
     "trawler": {"part": lambda: part(TID), "range": range_, "booth": booth, "coats": lambda: atelier.turn(coats(), 1), "barrels": barrels, "berth": berth, "winch": winch,
                 "sorter": sorter, "nets": nets},
     "halberd": {"part": lambda: part(WAR), "gunner": gunner, "gunner_e": lambda: mirrored(gunner()), "brief": brief, "mess": mess, "weights": weights, "carousel": carousel,
-                "shells": shells, "shells_e": lambda: mirrored(shells()), "berth": war_berth, "shield": shield},
+                "shells": shells, "shells_e": lambda: mirrored(shells()), "berth": war_berth, "shield": shield,
+                "gunsmith": gunsmith},
 }
 PIECES["strap"] = {str(n): (lambda n=n: strap(n)) for n in (1, 2, 3)}
 DECKS = {"nomad": nomad_deck, "trawler": trawler_deck, "halberd": halberd_deck}
 
 
 def main():
-    import ship_decks_medium
-    import ship_decks_quiet
-    import ship_decks_small
-    for more in (ship_decks_small, ship_decks_medium, ship_decks_quiet):
+    for name in MORE:
+        more = importlib.import_module(name)
         PIECES.update(more.PIECES)
         DECKS.update(more.DECKS)
     want = sys.argv[1:]

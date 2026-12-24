@@ -293,6 +293,44 @@ def pallets():
 # ================================================================ the Lodestar
 
 
+def lapidary():
+    """A gem cutter's table: what the eye brings in, before and after."""
+    m = model(92, 60, 42)
+    X, Y = K.xy(m)
+    for x in (-36, 31):
+        m.box(x, -11, 0, x + 5, 13, 12, "atlas_green2")
+    m.box(-39, -13, 12, 39, 15, 15, "wood_warm2")
+    m.box(-39, -13, 14, 39, -11, 15, "brass")
+    gx, gy, gz = m._grid()
+    m.box(-18, -6, 15, 0, 12, 18, "steel2")                                     # the wheel in its trough
+    m.box(-16, -4, 16, -2, 10, 18, "liq_water")
+    r = np.hypot(gx + 9, gz - 24)
+    m.fill((r < 9) & (np.abs(gy - 3) < 1.6), "hdeck3")
+    m.fill((r < 9) & (r > 7.6) & (np.abs(gy - 3) < 1.6), "white2")
+    m.fill((r < 2.4) & (np.abs(gy - 3) < 3.6), "brass")
+    m.box(1, 0, 15, 5, 6, 27, "atlas_green")
+    for x, y, hgt, w in ((-29, 5, 18, 5), (-33, 0, 11, 4), (-24, 1, 9, 3.4), (-30, -4, 7, 3)):       # rough crystal
+        for z in range(hgt):
+            k = w * min(1, (hgt - z) / 6.0)
+            q = np.abs(X - x - z * 0.12) + np.abs(Y - y) * 1.1 < k
+            m.g[q, 15 + z] = M["umbra_violet" if (z + int(x)) % 5 else "oru_lilac"]
+    m.box(9, -9, 15, 36, 12, 17, "bark2")                                       # cut stones, sorted
+    for i in range(5):
+        for j in range(4):
+            c = ("teal_glow", "gold", "red", "oru_lilac")[j]
+            x, y = 11 + i * 5, -7 + j * 5
+            m.box(x, y, 17, x + 3, y + 3, 18, "ivory2")
+            if (i * 3 + j) % 7:
+                m.box(x + 0.5, y + 0.5, 18, x + 2.5, y + 2.5, 20, c)
+    line3(m, (-20, 13, 15), (-16, 10, 38), "brass", r=0.9)
+    line3(m, (-16, 10, 38), (-9, 3, 40), "brass", r=0.9)
+    rod(m, -8, 2, 3.4, 37, 40, "atlas_green")
+    rod(m, -8, 2, 2.6, 36, 37, "lamp_amber")
+    rod(m, -8, -23, 2, 0, 9, "steel2")
+    rod(m, -8, -23, 6, 9, 11, "ochre")
+    return m
+
+
 def lodestar_deck():
     """Slate and cream tiles where they live; round the eye, the deck is
     scoured bright in rings by everything that has been dragged in."""
@@ -1021,7 +1059,7 @@ PIECES = {
     "packhorse": {"slab": slab, "office": office, "gantry_a": lambda: gantry(-1), "gantry_b": lambda: gantry(1), "box": box, "fork": fork, "pallets": pallets,
                   "cot_a": lambda: cot(ATL, "wood_warm2", "ivory2", "atlas_green", "atlas_cream", book),
                   "cot_b": lambda: cot(ATL, "bark", "ivory", "red2", "ochre", None, 4)},
-    "lodestar": {"eye": eye, "belt": belt, "hopper": hopper, "hopper_e": lambda: mirrored(hopper()), "geode": geode, "washing": washing, "game": game, "tub": tub,
+    "lodestar": {"eye": eye, "lapidary": lapidary, "belt": belt, "hopper": hopper, "hopper_e": lambda: mirrored(hopper()), "geode": geode, "washing": washing, "game": game, "tub": tub,
                  "cot_a": lambda: cot(ATL, "wood_warm", "ivory2", "atlas_green2", "atlas_cream2", bear),
                  "cot_b": lambda: cot(ATL, "wood_warm", "ivory", "fabric_rust", "ochre", book, 6),
                  "cot_c": lambda: cot(ATL, "wood_warm", "fabric_oat", "blue2", "ivory2", None, 3)},
