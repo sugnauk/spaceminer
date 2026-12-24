@@ -30,7 +30,7 @@ const BODY := {"lie": "up", "yaw": 0.4, "pitch": 0.16, "room": 0.92, "fit": true
 
 ## Space jobs that are always about the same thing.
 const KINDS := {
-	"build": ["vx_struct_outpost", THING], "clear": ["vx_crusher", THING], "rivallab": ["vx_den_lab", THING],
+	"deep": ["vx_dp_worm_head", BEAST], "build": ["vx_struct_outpost", THING], "clear": ["vx_crusher", THING], "rivallab": ["vx_den_lab", THING],
 	"patrol": ["vx_police_outrider", SHIP], "supply": ["vx_unit_freighter", SHIP], "land": ["vx_sf_buoy", THING],
 	"satheft": ["vx_junk_sat_eye", THING], "repair": ["vx_junk_sat_comms", THING], "haul": ["vx_int_crate_2x2", THING]}
 ## Jobs on foot about a thing or a place, not whoever holds it.

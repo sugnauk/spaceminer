@@ -12,7 +12,7 @@ extends RefCounted
 
 const Voxel := preload("res://src/art/voxel.gd")
 const Hollow := preload("res://src/galaxy/deep/hollow.gd")
-const PLACES := {"moon": {"rock": "hollow", "beast": preload("res://src/galaxy/deep/moon_worm.gd"), "start": Vector2(-2150, 1000), "hall": Vector2(-430, 330)}}
+const PLACES := {"moon": {"name": "Moon worm", "rock": "hollow", "beast": preload("res://src/galaxy/deep/moon_worm.gd"), "start": Vector2(-2150, 1000), "hall": Vector2(-430, 330)}}
 const AT := Vector2(90000, -90000)
 const TRIES := 3
 const TILT := 38.0
@@ -29,6 +29,7 @@ var w                             # what lives there
 var under: Node2D                 # voxels down its holes
 var night: Node2D
 var hud: CanvasLayer
+var own := {}                     # your own ship, while you fly one lent to you
 var tier := 1
 var tries := TRIES
 var falls := 0
@@ -63,7 +64,8 @@ func inside() -> bool:
 func fighting() -> bool:
 	return h != null and w.stage == "fight"
 
-## Goes in, from where you are. o: {tier, on_end}
+## Goes in, from where you are. o: {tier, on_end, hull (one lent to you for as
+## long as you are inside, -1 for your own)}
 func enter(kind: String, o := {}):
 	if h != null or then.is_valid():
 		return
@@ -72,6 +74,11 @@ func enter(kind: String, o := {}):
 		hud = preload("res://src/galaxy/deep/deep_hud.gd").new(self)
 		g.add_child(hud)
 	_dark(func(): _go_in(kind, o))
+
+## Into another ship.
+func _board(i: int):
+	g.S.hull_id = i
+	g.ship.compute()
 
 func _dark(f: Callable):
 	if g.smoke:
@@ -83,6 +90,11 @@ func _go_in(kind: String, o: Dictionary):
 	var pl: Dictionary = PLACES[kind]
 	tier = clampi(int(o.get("tier", 1)), 1, 5)
 	on_end = o.get("on_end", Callable())
+	own = {}
+	if int(o.get("hull", -1)) >= 0:
+		var sh: Dictionary = g.pilot.st()
+		own = {"hull": int(g.S.hull_id), "hp": g.combat.flag_hp(), "sh_f": sh.get("sh_f", 0.0), "sh_r": sh.get("sh_r", 0.0), "energy": g.S.energy, "fuel": g.S.fuel}
+		_board(int(o.hull))
 	door = g.S.player
 	h = Hollow.new(str(pl.rock), AT)
 	g.pilot.clear_missiles()
@@ -188,7 +200,14 @@ func _go_out(how: String):
 	if not g.smoke:
 		g.zoom_target = g.PLAY_ZOOM
 		g.camera.position = door
-	if how == "beaten":
+	if not own.is_empty():
+		_board(int(own.hull))                 # your own ship, as you left it
+		g.S.flag_hp = float(own.hp)
+		g.pilot.st().merge({"sh_f": own.sh_f, "sh_r": own.sh_r}, true)
+		g.S.energy = own.energy
+		g.S.fuel = own.fuel
+		own = {}
+	elif how == "beaten":
 		g.S.flag_hp = g.combat.flag_max() * 0.35
 	var f := on_end
 	on_end = Callable()
@@ -363,7 +382,7 @@ func hurt(share: float, from: Vector2):
 		return
 	var ship := g.combat.flag_max() as float
 	var amt: float = share * (ship + g.pilot.shield_max())
-	var f: String = g.pilot.face_towards(from)
+	var f: String = g.pilot.face_towards(from) if from != Vector2.INF else "f"
 	var sh: float = g.pilot.shield(f)
 	var st: Dictionary = g.pilot.st()
 	var took := minf(sh, amt * 0.6)          # shields soften it, they don't stop it

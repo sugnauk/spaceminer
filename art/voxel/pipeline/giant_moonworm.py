@@ -269,47 +269,8 @@ def rock(kind):
     return m
 
 
-def moon():
-    """The top half of it: pitted, split from the middle to one side, lit from
-    inside. Drawn big (deep/hollow.gd)."""
-    m = V.Model(80, 80, 40)
-    m.extra = {}
-    k = 70.0 / 37.0                                                     # drawn at twice the size
-    X, Y, Z = (q * k for q in m._grid())
-    r = 70.0
-    n = noise3(m.g.shape, 14, 5) * 0.65 + noise3(m.g.shape, 5, 6) * 0.35
-    d = np.sqrt(X ** 2 + Y ** 2 + (Z * 1.02) ** 2)
-    top = r - 3 + 5 * n
-    rng = np.random.default_rng(21)
-    for _ in range(46):
-        v = rng.normal(0, 1, 3)
-        v[2] = abs(v[2])
-        v = v / np.linalg.norm(v)
-        q = 3 + 13 * rng.random() ** 3.2
-        e = np.sqrt((X - v[0] * r) ** 2 + (Y - v[1] * r) ** 2 + (Z - v[2] * r) ** 2) / q
-        top = top + q * 0.20 * (np.exp(-((e - 1) / 0.24) ** 2) - 1.3 * np.clip(1 - e ** 2.2, 0, 1))
-    on = d < top
-    c = 12 * np.sin(X * 0.045 + 0.6) + 5 * np.sin(X * 0.13)              # the split runs along x
-    gap = 8.5 * np.clip(1.15 - np.abs(X + 6) / 62.0, 0, 1) ** 0.6 + 5 * (noise3(m.g.shape, 4, 9) - 0.5)
-    side = np.abs(Y - c)
-    cut = (side < gap) & (Z > 30 + side * 1.2)
-    m.fill(on, "mr_d")
-    m.fill(on & (n > 0.56), "mr_e")
-    m.fill(on & (n < 0.43), "mr_c")
-    m.fill(on & (d < top - 3), "mr_a")
-    m.fill(on & cut, 0)
-    near = on & ~cut & (side < gap + 2.0) & (Z > 28)
-    m.fill(near & (d < top - 1.2), "mr_b")
-    m.fill(near & (d < top - 12), "cx_b")
-    m.fill(near & (d < top - 18), "cx_a")
-    m.fill(near & (d < top - 14) & (np.sin(X * 0.21) > 0.62), GLOW)
-    m.book = "moonworm"
-    m.soft = False
-    return m
-
-
 PARTS = {"ring_%s" % q: (lambda q=q: ring(q)) for q in "abcdopx"}
-PARTS.update({"head": head, "tail": tail, "moon": moon, "fang_0": lambda: fang(0), "fang_1": lambda: fang(1)})
+PARTS.update({"head": head, "tail": tail, "fang_0": lambda: fang(0), "fang_1": lambda: fang(1)})
 for _k in range(3):
     PARTS["fin_%d" % _k] = lambda k=_k: fin(k)
     PARTS["horn_%d" % _k] = lambda k=_k: horn(k)

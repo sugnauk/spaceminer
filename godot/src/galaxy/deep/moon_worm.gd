@@ -564,9 +564,10 @@ func _emerge():
 	body.look = v3(way_in(a))
 	neck_v = Vector3.ZERO
 
+const SNAP := 3400.0             # the fastest its head ever goes
 func _neck(to: Vector3, look: Vector3, dt: float, stiff := 60.0, damp := 11.0):
 	neck_to = to
-	neck_v += ((to - body.tip) * stiff - neck_v * damp) * dt
+	neck_v = (neck_v + ((to - body.tip) * stiff - neck_v * damp) * dt).limit_length(SNAP)
 	body.tip += neck_v * dt
 	body.look = body.look.slerp(look.normalized(), minf(1.0, dt * 9.0)) if body.look.dot(look.normalized()) > -0.95 else (body.look + Vector3(0.05, 0.05, 0)).normalized()
 
@@ -616,7 +617,7 @@ func _sink(dt: float) -> bool:
 		_neck(o, v3(way_in(a)), dt, 70.0, 13.0)
 		gape_to = 0.0
 		crown_to = 0.0
-		if body.tip.distance_to(o) < 40.0:
+		if body.tip.distance_to(o) < 18.0:
 			body.neck = false
 			ms += 1
 			mt = 0.0
@@ -896,23 +897,26 @@ func mark(q: Vector2, r: float, sec: float):
 	marks.append({"p": q, "r": r, "t": sec, "of": sec, "k": rng.randi() % 2, "a": rng.randf() * TAU})
 
 func _rocks(dt: float):
-	var i := marks.size() - 1
+	# (you may go down in the middle of this, which clears both: again())
+	var mk := marks
+	var rk := rocks
+	var i := mk.size() - 1
 	while i >= 0:
-		var m: Dictionary = marks[i]
+		var m: Dictionary = mk[i]
 		m.t = float(m.t) - dt
 		if float(m.t) <= 0.0:
-			marks.remove_at(i)
+			mk.remove_at(i)
 			d.burst(m.p, float(m.r) * 1.5)
 			d.quake(2.5)
 			if me().distance_to(m.p) < float(m.r) + 8.0:
 				d.blow(0.17, m.p, "fall%d" % int(t * 5.0), (me() - (m.p as Vector2)).normalized() * 200.0, "")
 			for j in range(3):
 				var an := rng.randf() * TAU
-				rocks.append({"p": m.p, "v": Vector2.from_angle(an) * rng.randf_range(60.0, 170.0), "z": 6.0, "vz": rng.randf_range(80.0, 170.0), "r": 0.0, "k": 3, "a": an, "w": 7.0, "t": 0.0, "id": ""})
+				rk.append({"p": m.p, "v": Vector2.from_angle(an) * rng.randf_range(60.0, 170.0), "z": 6.0, "vz": rng.randf_range(80.0, 170.0), "r": 0.0, "k": 3, "a": an, "w": 7.0, "t": 0.0, "id": ""})
 		i -= 1
-	i = rocks.size() - 1
+	i = rk.size() - 1
 	while i >= 0:
-		var q: Dictionary = rocks[i]
+		var q: Dictionary = rk[i]
 		q.t = float(q.t) + dt
 		if q.has("to"):
 			q.v = ((q.to as Vector2) - (q.p as Vector2)).normalized() * ((q.v as Vector2).length() + 760.0 * dt)
@@ -931,7 +935,7 @@ func _rocks(dt: float):
 				gone = true
 				d.burst(q.p, 30.0)
 		if gone:
-			rocks.remove_at(i)
+			rk.remove_at(i)
 		i -= 1
 
 # -------------------------------------------------------- eating the crystal
@@ -1394,6 +1398,8 @@ func draw_flat(ci: CanvasItem):
 
 ## Which way a careful pilot would steer, and whether to shoot.
 func bot() -> Array:
+	if stage != "fight":
+		return [Vector2.ZERO, false, false, Vector2.INF]
 	var m := me()
 	var go := Vector2.ZERO
 	var dash := false

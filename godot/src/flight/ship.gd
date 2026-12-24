@@ -415,7 +415,7 @@ func fly(dir: Vector2, dt: float):
 	# while the docking approach flies you in along the lane, the hangar door
 	# sits inside the solid hull: collisions would push you back out of the
 	# door forever, so the approach owns the ship until the hangar takes over
-	if not docking():
+	if not docking() and not g.deep.inside():     # (galaxy/deep/ has its own rock and its own bodies)
 		p = collide(p, dt)
 	S.player = p
 	border_hit = maxf(0.0, border_hit - dt * 1.5)

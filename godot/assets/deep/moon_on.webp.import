@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://desss6y5lckmn"
-path="res://.godot/imported/vx_dp_worm_moon.png-743ba80c76c619e50dc763bf89d8b333.ctex"
+uid="uid://c4ggnr52ccfmd"
+path="res://.godot/imported/moon_on.webp-44ff5938048fd14fe7215e7f123000f4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dp_worm_moon.png"
-dest_files=["res://.godot/imported/vx_dp_worm_moon.png-743ba80c76c619e50dc763bf89d8b333.ctex"]
+source_file="res://assets/deep/moon_on.webp"
+dest_files=["res://.godot/imported/moon_on.webp-44ff5938048fd14fe7215e7f123000f4.ctex"]
 
 [params]
 

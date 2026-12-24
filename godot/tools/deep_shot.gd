@@ -4,7 +4,8 @@ extends SceneTree
 ## what is place:x,y (the way in, at a point of it, units from the middle), or
 ## move@seconds for a move of the fight: lunge@1.2, coil@6; stage number after
 ## a slash: bite/1@3.0. "way@x" stands x units down the way in and lets the worm
-## cross. clean: no HUD. Run under xvfb-run.
+## cross. outside: the moon from space, its hunt taken (alone in the list).
+## clean: no HUD. Run under xvfb-run.
 
 var g
 var frame := 0
@@ -45,6 +46,13 @@ func _process(_dt: float) -> bool:
 				g.S.hull_id = i
 		g.rebuild_all()
 		g.ship.compute()
+		if "outside" in jobs:
+			g.dhunts.st().open = g.dhunts.make(1)
+			g.dhunts.st().open.planet = int(g.S.current)
+			g.dhunts.st().open.site = Vector2(-2600, 2200)
+			g.dhunts.take()
+			g.S.player = Vector2(-2600, 2390)
+			return false
 		g.S.player = Vector2(-2600, 2200)
 		g.deep.enter("moon", {"tier": 2})
 		g.deep.fade = 1.0
@@ -66,8 +74,12 @@ func _process(_dt: float) -> bool:
 	if zoom > 0.0:
 		g.zoom = zoom
 		g.zoom_target = zoom
+	if str(cur[0]) == "outside":
+		g.S.velocity = Vector2.ZERO
 	var w = g.deep.w
-	if str(cur[0]) == "place" or str(cur[0]) == "way":
+	if w == null:
+		pass
+	elif str(cur[0]) == "place" or str(cur[0]) == "way":
 		g.S.player = cur[2]
 		g.S.velocity = Vector2.ZERO
 	elif w.stage == "fight":
@@ -88,6 +100,9 @@ func _begin(q: String):
 	var sec := float(q.get_slice("@", 1)) if q.contains("@") else 1.0
 	var what := q.get_slice("@", 0)
 	t0 = g.time
+	if what == "outside":
+		cur = ["outside", 2.0]
+		return
 	if what.begins_with("place"):
 		var at := Vector2(float(q.get_slice(":", 1).get_slice("x", 0)), float(q.get_slice(":", 1).get_slice("x", 1)))
 		cur = ["place", 1.2, at + g.deep.AT]

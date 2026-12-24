@@ -38,7 +38,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -61,12 +61,13 @@ const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clear
 	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat",
 	"convoy": "Convoy escort", "blockade": "Blockade run", "land": "Landing", "talk": "Meeting",
 	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab", "prize": "Whole ship", "lift": "Dock theft", "aboard": "Going aboard",
-	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage", "muster": "Open the jump lanes"}
+	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage", "muster": "Open the jump lanes",
+	"deep": "Giant hunt, small ships"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
 const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0, "land": 9.0, "talk": 3.0,
-	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0}   # convoy 7 before v0.86 (faster convoys)
+	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0, "deep": 14.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -187,7 +188,7 @@ func category(o: Dictionary) -> String:
 			return "combat"
 		"convoy", "blockade":
 			return "escort"
-		"patrol", "plunder", "rivallab", "prize", "lift", "supply", "scout", "warbase", "muster":
+		"patrol", "plunder", "rivallab", "prize", "lift", "supply", "scout", "warbase", "muster", "deep":
 			return "combat"
 	return "field"
 
@@ -642,6 +643,8 @@ func target(o: Dictionary) -> Dictionary:
 			return g.sjobs.target(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.target(o)
+		"deep":
+			return g.dhunts.target(o)
 		"aboard":
 			return {"planet": wi, "p": g.ground.site_pos({"wi": wi, "id": "s%d" % int(o.id), "seed": int(o.id) * 97}), "label": "GO ABOARD: " + str(o.place).to_upper()}
 		"extract":
@@ -758,6 +761,8 @@ func on_abandon(o: Dictionary):
 		g.sjobs.cleanup(o)
 	if g.wjobs.mine(o):
 		g.wjobs.cleanup(o)
+	if g.dhunts.mine(o):
+		g.dhunts.put_back(o)
 	var s := target_ship(o)
 	if not s.is_empty():
 		g.S.worlds[wi].warships.erase(s)

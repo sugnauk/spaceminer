@@ -212,6 +212,7 @@ var casting                 # who and what turns up in a job, so everything in t
 var sjobs                   # police patrols, convoy raids, satellite repair and theft (src/careers/side_jobs.gd)
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
+var dhunts                  # her giants in space, for small ships (src/careers/deep_hunts.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
 var deep: RefCounted          # giants fought in your ship, inside places of their own (galaxy/deep/)
 var runs                    # three linked jobs and then a named boss (src/careers/runs.gd)
@@ -582,6 +583,8 @@ func _ready():
 	stores.register(runs)
 	bhunts = preload("res://src/careers/big_hunts.gd").new(self)
 	stores.register(bhunts)
+	dhunts = preload("res://src/careers/deep_hunts.gd").new(self)
+	stores.register(dhunts)
 	jobs.connect_bus()
 	deep = preload("res://src/galaxy/deep/deep.gd").new(self)
 	pay = preload("res://src/careers/payscale.gd").new(self)
@@ -1554,6 +1557,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	time += dt
 	S.play_time = float(S.play_time) + dt
 	deep.tick(dt)
+	dhunts.look()
 	if deep.inside():
 		deep.step(dt, trigger or bot_fire)      # a place of its own: nothing else runs (galaxy/deep/)
 		return
@@ -1638,6 +1642,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	dilemmas.step()
 	runs.step(dt)
 	bhunts.step(dt)
+	dhunts.step(dt)
 	outposts.step(dt)
 	roles.step(dt, fuel.at_station())
 	travel_events.step(dt)
