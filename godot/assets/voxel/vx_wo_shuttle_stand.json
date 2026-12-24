@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_shuttle_stand",
+ "voxel": 1.5,
+ "w": 134,
+ "h": 98,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

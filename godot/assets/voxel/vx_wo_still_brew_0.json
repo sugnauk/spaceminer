@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_still_brew_0",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 26,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

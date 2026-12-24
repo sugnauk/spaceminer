@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_ride_2",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 18,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

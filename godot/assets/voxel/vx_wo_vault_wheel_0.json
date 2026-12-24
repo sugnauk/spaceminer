@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_vault_wheel_0",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 12,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_cannon_bird_1",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 10,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
