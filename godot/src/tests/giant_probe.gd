@@ -99,7 +99,7 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 			shots += before - int(sc.player.ammo)
 		var now: float = float(sc.player.hp) + float(sc.player.shield)
 		if now < last_hp - 1.0:
-			hits.append([w.st if kind == "ray" else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "swallowed" if not w.swallow.is_empty() else w.move if w.st != "path" else "path", int(last_hp - now)])
+			hits.append([w.st if kind == "ray" else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "held" if kind == "crab" and w.holds() else w.st if kind == "crab" else "swallowed" if not w.swallow.is_empty() else w.move if w.st != "path" else "path", int(last_hp - now)])
 			if trace:
 				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)] + (" arms %s wet %s" % [str(w.arms.map(func(a): return a.st + "%.1f" % a.t)), str(h.lake.wet.get("t", -1.0)).left(4)] if kind == "kraken" else ""))
 		last_hp = now
@@ -123,7 +123,7 @@ func think():
 	ads = false
 	if sc.loot_ui != null:
 		sc.close_loot()
-	if kind == "worm" and not w.swallow.is_empty():
+	if kind == "worm" and not w.swallow.is_empty() or kind == "crab" and w.holds():
 		fire(Vector2.RIGHT)
 		return
 	if float(pl.hp) < g.personal.max_hp() * 0.5 and int(g.personal.st().medpens) > 0:
