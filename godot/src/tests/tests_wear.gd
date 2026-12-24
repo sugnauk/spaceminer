@@ -5,6 +5,7 @@ extends RefCounted
 const Wear := preload("res://src/planets/city_wear.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Routines := preload("res://src/stations/routines.gd")
 const T := 24.0
 
 var t
@@ -18,7 +19,49 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_city_wear]
+	return [test_city_wear, test_city_day]
+
+## A city's day (planets/city_day.gd): shops shut and open, people come to eat,
+## drink and shop, and cleaners and guards are out whatever the hour.
+func test_city_day():
+	g.S.play_time = 6.0 * Routines.HOUR           # 15:00
+	var key := "city_terra"
+	g.S.current = int(g.sites.planet_of(g.sites.site(key)))
+	g.sites.enter(key, 0, {"district": "port"})
+	var sc = g.sites.scene()
+	var d = sc.day
+	ok(d != null and d.shops.size() > 10 and d.sites.size() == d.SITES, "a city has shopkeepers and dock work")
+	var about := func(kind: String): return sc.npcs.filter(func(n): return n.has("rt") and str(n.rt.kind) == kind)
+	ok(about.call("clean").size() == d.CLEANERS and about.call("guard").size() == d.PAIRS * 2, "cleaners and pairs of guards are out")
+	ok(about.call("guest").any(func(n): return not bool(n.rt.bar)), "people look round the shops")
+	var town: int = sc.npcs.filter(func(n): return not n.has("rt")).size()
+	# on the job
+	var w: Dictionary = d.staff.filter(func(n): return str(n.rt.kind) == "clean")[0]
+	sc.player.p = w.p + Vector2(40, 0)
+	var pair: Dictionary = d.staff.filter(func(n): return n.rt.has("lead"))[0]
+	var gone := {}
+	var held := 0
+	for i in range(600):
+		g.S.play_time += 0.1
+		sc.t += 0.1
+		sc.rng.seed = i
+		for n in d.staff:
+			var was: Vector2 = n.p
+			d.person(n, 0.1)
+			gone[n.rt.id] = float(gone.get(n.rt.id, 0.0)) + was.distance_to(n.p)
+			held += int(sc.blocked(n.p, 4.0))
+		d.step(0.1)
+	ok(gone.values().filter(func(x): return x > 40.0).size() > gone.size() * 3 / 4 and held == 0, "they get about, and through no wall (%d of %d)" % [gone.values().filter(func(x): return x > 40.0).size(), gone.size()])
+	ok((pair.p as Vector2).distance_to(pair.rt.lead.p) < 90.0, "guards keep together")
+	ok(d.arms(w).begins_with("sweep"), "a cleaner has a broom in hand")
+	# late at night
+	g.S.play_time = 14.0 * Routines.HOUR         # 23:00
+	d.settle()
+	ok(sc.npcs.filter(func(n): return not n.has("rt")).size() < town, "the streets thin out at night")
+	ok(d.shops.any(func(x): return bool(x.shut)) and d.shops.all(func(x): return bool(x.shut) == bool(x.k.get("away", false))), "and some shops are shut")
+	ok(about.call("guest").filter(func(n): return bool(n.rt.bar)).size() >= 6 and about.call("clean").size() == d.CLEANERS, "the bars are full")
+	ok(d.places.all(func(q): return q.taken == null or not bool(q.shop.shut)), "nobody stands in a shut shop")
+	g.scenes.exit()
 
 func test_city_wear():
 	var site := {"kind": "city", "seed": 77, "ptype": "temperate", "key": "city_terra"}

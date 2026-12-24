@@ -7,6 +7,10 @@ extends RefCounted
 ##     that never shut change keepers, who pass in the doorway.
 ##   - Dock hands carry crates from one pallet to the other in three shifts,
 ##     then go to the bar together, then home.
+##   - Cleaners push a broom from patch to patch and security walks its rounds in
+##     pairs, day and night, with a torch when the light is down (n.duty).
+##   - People eat and drink at the seats by the food counters, and leave a shop
+##     with a bag.
 ##   - Townspeople sleep, so the streets thin out and the light sinks at night.
 ##   - Travellers you have seen elsewhere turn up; anyone you keep meeting waves.
 ##
@@ -27,6 +31,12 @@ const SEATS := 30               # seats nearest the bar that count as at the bar
 const FAR := 430.0              # this far off and out of the picture nobody sees you appear
 const LATE := 100.0             # seconds until someone who hasn't arrived is put there
 const GREET := 72.0
+const LOCALS := 0.4             # this many more people than the deck has anyway, who come to eat, drink and shop
+const CLEANERS := 4             # where the station is one deck; half as many in each area of a tube
+const PAIRS := 2                # of guards, likewise
+const PATCH := 110.0            # how far a cleaner goes for the next stretch
+const ROUND := 1300.0           # and guards for the next corner
+const FOOD := ["bar", "grill", "noodles", "cafe", "food2"]
 const CELL := 6.0               # the grid a keeper finds the way round the counter on
 const NIGHT := Color(0.8, 0.76, 0.8)
 const DARK := Color(0.01, 0.015, 0.04, 0.58)
@@ -39,6 +49,7 @@ var sites: Array = []           # {a, b: pallets, n: [crates on each], from: 0 o
 var shops: Array = []           # {z, id, k (keeper), staff: [person], who: [looks], on, shut, door, way (counter to door)}
 var hands: Array = []           # dock hands
 var faces: Array = []           # travellers
+var staff: Array = []           # cleaners and guards
 var doors: Array = []           # where people live
 var seats: Array = []
 var seen := {}                  # met this visit
@@ -49,6 +60,29 @@ func _init(r):
 	room = r
 	g = r.g
 	clock = g.routines
+
+# ------------------------------------------- what an outlaw port changes (den_day.gd)
+
+func hour() -> float:
+	return clock.hour()
+
+## The floor p is on.
+func _fl(_p: Vector2) -> int:
+	return 0
+
+## The crowd's people who live here.
+func _town() -> Array:
+	return crowd.floors[0]
+
+## Someone stepped out of the lift on another floor.
+func _moved(_n: Dictionary):
+	pass
+
+func _find_doors():
+	for h in room.house_fronts:
+		var p: Vector2 = h.p + Vector2(-float(h.wide) * 0.5 + 1.5 * room.T, 13.0)
+		if not room.blocked(p, 5.0) and crowd.tile_at(0, p) >= 0:
+			doors.append(p)
 
 # ------------------------------------------------------------------ building
 
@@ -98,10 +132,7 @@ func _roomy(p: Vector2) -> bool:
 ## The people, once the crowd is there; each where the hour has them.
 func people(c):
 	crowd = c
-	for h in room.house_fronts:
-		var p: Vector2 = h.p + Vector2(-float(h.wide) * 0.5 + 1.5 * room.T, 13.0)
-		if not room.blocked(p, 5.0) and crowd.tile_at(0, p) >= 0:
-			doors.append(p)
+	_find_doors()
 	_find_seats()
 	dusk = ColorRect.new()
 	dusk.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -109,7 +140,7 @@ func people(c):
 	dusk.material.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
 	room.add_child(dusk)
 	room.move_child(dusk, room.world.get_index() + 1)
-	var h: float = clock.hour()
+	var h: float = hour()
 	_beds()
 	var by := {}
 	for k in room.keepers:
@@ -125,9 +156,14 @@ func people(c):
 		hands.append(n)
 		_put(n, Routines.gang(int(n.rt.gang), h))
 	_travellers()
+	_locals()
+	for n in _town():
+		if str(n.style) == "human" and not n.has("rt") and Folk.dice(n.folk, 9) < 0.18:
+			n["bag"] = true
+	_staff()
 
 func _beds():
-	for n in crowd.floors[0]:
+	for n in _town():
 		if sleeps(n) and str(n.state) != "gone":
 			crowd._leave(n)
 			n.state = "gone"
@@ -136,8 +172,11 @@ func _beds():
 
 ## Everyone where the hour has them, at once (after the clock jumped).
 func settle():
-	var h: float = clock.hour()
+	var h: float = hour()
 	_beds()
+	for n in _town():
+		if str(n.state) == "gone" and not n.has("rt") and not sleeps(n):
+			crowd._start(n)
 	for n in hands:
 		n.rt.load = false
 		_put(n, Routines.gang(int(n.rt.gang), h))
@@ -152,16 +191,109 @@ func settle():
 func _wi() -> int:
 	return int(room.opts.get("wi", 0))
 
-func _person(id: String, kind: String, folk: Dictionary) -> Dictionary:
-	var n: Dictionary = crowd.make_npc(0)
+func _person(id: String, kind: String, folk: Dictionary, fl := 0) -> Dictionary:
+	var n: Dictionary = crowd.make_npc(fl)
 	n.style = "human"
 	n.folk = folk
 	n.look.helmet = ""
 	n.bot = ""
 	n["rt"] = {"id": id, "kind": kind, "want": "", "at": "", "leg": "", "due": INF, "home": Vector2.INF}
 	crowd.npcs.append(n)
-	crowd.floors[0].append(n)
+	crowd.floors[fl].append(n)
 	return n
+
+# ------------------------------------------------------ cleaners and guards
+
+## People who live here and are out for something: a meal, a drink, the shops.
+func _locals():
+	for i in range(roundi(_town().size() * LOCALS)):
+		var n: Dictionary = crowd.make_npc(0)
+		if str(n.style) in ["guard", "crew"]:
+			n.style = "human"
+			n.folk = Folk.make("town", int(n.id) * 53 + _wi())
+		n["local"] = true
+		crowd.npcs.append(n)
+		crowd.floors[0].append(n)
+		crowd._start(n)
+		if sleeps(n):
+			crowd._leave(n)
+			n.state = "gone"
+			n.home = Vector2.INF
+
+func _staff():
+	var many: int = room.AREAS.size() if room.has_method("area_of") else 1
+	for a in range(many):
+		for i in range(CLEANERS if many == 1 else CLEANERS / 2):
+			_worker("clean", 0, a, i)
+		for i in range(PAIRS if many == 1 else maxi(1, PAIRS / 2)):
+			_pair_up(0, a, i)
+
+func _pair_up(fl: int, area: int, i: int):
+	var a := _worker("guard", fl, area, 40 + i * 2)
+	var b := _worker("guard", fl, area, 41 + i * 2)
+	b.p = a.p
+	b.speed = a.speed
+	a.duty["mate"] = b
+	b.duty["led"] = true
+
+func _worker(kind: String, fl: int, area: int, i: int) -> Dictionary:
+	if crowd.get("now") != null:
+		crowd.now = area                # the part of the station they belong to
+		crowd._ready_lists(fl)
+	var n: Dictionary = crowd.make_npc(fl)
+	n.style = "human"
+	n.look.helmet = ""
+	n.bot = ""
+	n.folk = _outfit(kind, _wi() * 77 + fl * 1009 + area * 211 + i * 13)
+	n.speed = 24.0 if kind == "clean" else 34.0
+	n.p = crowd._anywhere(fl)
+	n.bot_p = n.p
+	n["duty"] = {"kind": kind, "mid": n.p, "left": 5}
+	n.t = crowd.or_rng.randf_range(0.0, 3.0)
+	crowd.npcs.append(n)
+	crowd.floors[fl].append(n)
+	staff.append(n)
+	return n
+
+func _outfit(kind: String, seed_: int) -> Dictionary:
+	return Folk.make("cleaner" if kind == "clean" else "officer", seed_)
+
+## Where someone on duty goes next (the crowd's choose()).
+func beat(n: Dictionary):
+	var d: Dictionary = n.duty
+	var f: int = n.fl
+	n.t = 2.0
+	if d.has("led"):
+		return                          # the other one leads
+	if str(d.kind) == "clean":
+		d.left = int(d.left) - 1
+		if int(d.left) <= 0:
+			d.left = 4 + crowd.or_rng.randi() % 5
+			d.mid = _corner(f, d.mid, ROUND * 0.5)
+		for _i in range(6):
+			var p: Vector2 = d.mid + Vector2(crowd.or_rng.randf_range(-PATCH, PATCH), crowd.or_rng.randf_range(-PATCH, PATCH) * 0.5)
+			if not room.blocked(p, 9.0) and crowd._go(n, p):
+				return
+		return
+	var to := _corner(f, n.p, ROUND)
+	if crowd._go(n, to) and d.has("mate"):
+		crowd._go(d.mate, to, [to + Vector2(13, 4)] if not room.blocked(to + Vector2(13, 4), 6.0) else [])
+
+func _corner(f: int, from: Vector2, far: float) -> Vector2:
+	var to: Vector2 = from
+	for _i in range(12):
+		to = crowd._anywhere(f)
+		var d := to.distance_to(from)
+		if d > 160.0 and d < far:
+			return to
+	return to
+
+## How long they stand where they got to.
+func rest(n: Dictionary) -> float:
+	return crowd.or_rng.randf_range(1.5, 5.0) if str(n.duty.kind) == "clean" else crowd.or_rng.randf_range(4.0, 9.0)
+
+func _torch(n: Dictionary) -> bool:
+	return str(n.folk.job) == "officer" and Routines.night(hour()) > 0.4
 
 func _shop(z: int, id: String, k: Dictionary):
 	var s := {"z": z, "id": id, "k": k, "staff": [], "who": [], "on": -1, "shut": true, "door": room.shop_entry(z), "way": []}
@@ -171,20 +303,20 @@ func _shop(z: int, id: String, k: Dictionary):
 	k["away"] = true                # until somebody comes on
 	for i in range(2 if Routines.RELIEF.has(id) else 1):
 		var folk: Dictionary = first if i == 0 else Folk.make(Folk.keeper_job(id), int(first.seed) + 501, int(first.cloth))
-		var n := _person("k%d:%s:%d" % [_wi(), id, i], "keeper", folk)
+		var n := _person("k%d:%s:%d" % [_wi(), id, i], "keeper", folk, int(k.fl))
 		if i == 0 and k.has("oruun"):
 			n.style = "oruun"
 			n.look = k.oruun
 		n.rt["shop"] = s
 		n.rt["nr"] = i
 		s.staff.append(n)
-	var d := Routines.duty(id, clock.hour())
+	var d := Routines.duty(id, hour())
 	for i in range(s.staff.size()):
 		_put(s.staff[i], _keeper_want(s, i, d))
 
 ## Travellers take the place of some of the crowd: they do what it does.
 func _travellers():
-	var pick: Array = crowd.floors[0].filter(func(n): return not n.has("rt") and str(n.style) == "human")
+	var pick: Array = _town().filter(func(n): return not n.has("rt") and str(n.style) == "human")
 	var l: Array = clock.faces_at(_wi())
 	for j in range(mini(l.size(), pick.size())):
 		var n: Dictionary = pick[(j * 11 + 5) % pick.size()]
@@ -198,6 +330,13 @@ func _travellers():
 		faces.append(n)
 
 func _find_seats():
+	for id in FOOD:
+		var z := Items.zone_index(id)
+		if z >= 0 and room.zone_open(z):
+			var e: Vector2 = room.shop_entry(z)
+			for s in room.spots[_fl(e)]:
+				if str(s.kind) == "sit" and (s.p as Vector2).distance_to(e) < 330.0:
+					s["food"] = true
 	var at := Vector2.INF
 	for id in ["bar", "grill", "noodles", "cafe"]:
 		var z := Items.zone_index(id)
@@ -206,7 +345,7 @@ func _find_seats():
 			break
 	if at == Vector2.INF:
 		return
-	seats = room.spots[0].filter(func(s): return str(s.kind) == "sit" and _area(s.p) == _area(at))
+	seats = room.spots[_fl(at)].filter(func(s): return str(s.kind) == "sit" and _area(s.p) == _area(at))
 	seats.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(at) < (b.p as Vector2).distance_squared_to(at))
 	seats = seats.slice(0, SEATS)
 
@@ -253,19 +392,19 @@ func _way_out(s: Dictionary) -> Array:
 
 ## A townsperson of the crowd who should be in bed.
 func sleeps(n: Dictionary) -> bool:
-	return not n.has("rt") and not n.has("face_id") and str(n.style) != "guard" and Routines.abed(int(n.id), clock.hour())
+	return not n.has("rt") and not n.has("duty") and not n.has("face_id") and str(n.style) != "guard" and Routines.abed(int(n.id), hour())
 
 func _keeper_want(s: Dictionary, i: int, d: int) -> String:
 	if d == i:
 		return "work"
 	# a drink after closing, for most
-	var h: float = clock.hour()
+	var h: float = hour()
 	var hrs: Array = Routines.HOURS.get(s.id, Routines.RELIEF.get(s.id, []))
 	var end := float(hrs[1 - i])
 	return "bar" if hash([_wi(), s.id, i]) % 3 != 0 and Routines.within(h, end, fposmod(end + 1.5, 24.0)) else "home"
 
 func step(dt: float):
-	dusk.color = Color.WHITE.lerp(NIGHT, Routines.night(clock.hour()))
+	dusk.color = Color.WHITE.lerp(NIGHT, Routines.night(hour()))
 	dusk.visible = dusk.color != Color.WHITE
 	dusk.size = room.get_viewport_rect().size
 	for n in faces + hands:
@@ -277,7 +416,7 @@ func step(dt: float):
 	if tick > 0.0:
 		return
 	tick = 0.25
-	var h: float = clock.hour()
+	var h: float = hour()
 	for n in hands:
 		_want(n, Routines.gang(int(n.rt.gang), h))
 	for s in shops:
@@ -329,13 +468,13 @@ func _home(n: Dictionary) -> Vector2:
 	var l: Array = doors.filter(func(p): return _area(p) == _area(from) and (p as Vector2).distance_to(from) < 1300.0)
 	for k in range(mini(4, l.size())):
 		var p: Vector2 = l[posmod(hash([rt.id, k]), l.size())]
-		if not crowd.path(0, from, p).is_empty():
+		if not crowd.path(_fl(from), from, p).is_empty():
 			rt.home = p
 			return p
 	rt.home = _hub(from)
 	if rt.home == Vector2.INF:
 		var bd := INF
-		for s in room.spots[0]:
+		for s in room.spots[_fl(from)]:
 			if str(s.kind) == "lift" and (s.p as Vector2).distance_to(from) < bd:
 				bd = (s.p as Vector2).distance_to(from)
 				rt.home = s.p
@@ -384,6 +523,7 @@ func _put(n: Dictionary, w: String):
 		"work":
 			if str(rt.kind) == "keeper":
 				_on_duty(n)
+				_moved(n)
 				return
 			var s: Dictionary = sites[int(rt.site)]
 			n.p = s["a" if int(s.from) == 0 else "b"] + STAND[int(rt.nr)]
@@ -401,9 +541,10 @@ func _put(n: Dictionary, w: String):
 			n.p = _home(n)
 			if str(rt.kind) == "keeper":
 				_shut(rt.shop)
+	_moved(n)
 
 func _shut(s: Dictionary):
-	if Routines.duty(str(s.id), clock.hour()) == -1 and int(s.on) < 0 and not bool(s.shut):
+	if Routines.duty(str(s.id), hour()) == -1 and int(s.on) < 0 and not bool(s.shut):
 		s.shut = true
 		room.pools.queue_redraw()
 
@@ -543,7 +684,7 @@ func arrived(n: Dictionary):
 ## The one still at the counter makes way.
 func _quit_post(s: Dictionary):
 	var m: Dictionary = s.staff[int(s.on)]
-	m.rt.want = _keeper_want(s, int(m.rt.nr), Routines.duty(str(s.id), clock.hour()))
+	m.rt.want = _keeper_want(s, int(m.rt.nr), Routines.duty(str(s.id), hour()))
 	_set_off(m)
 
 ## What to do now (station_crowd.gd choose() and _reappear()).
@@ -551,6 +692,7 @@ func next(n: Dictionary):
 	var rt: Dictionary = n.rt
 	if str(rt.leg) == "ride":
 		n.p = _hub(_target(n, str(rt.want)))
+		_moved(n)
 		_leg(n)
 		return
 	if str(rt.kind) == "dock" and str(rt.at) == "work":
@@ -623,6 +765,10 @@ func _greet(n: Dictionary, dt: float):
 
 ## The arms of somebody of ours, or "-" for whatever the crowd would do.
 func arms(n: Dictionary, mv: bool) -> String:
+	if n.has("duty"):
+		if str(n.duty.kind) == "clean":
+			return Folk.doing(n.folk, "sweep", room.t)
+		return ("torch" if _torch(n) else "") if mv or n.folk.has("gun") else "-"
 	if n.has("rt") and bool(n.rt.get("load", false)):
 		return "carry"
 	if n.has("legs"):
@@ -647,6 +793,10 @@ func shut(z: int) -> bool:
 	return shops.any(func(s): return int(s.z) == z and bool(s.shut))
 
 func draw(v):
+	for n in staff:
+		if n.vis and str(n.duty.kind) == "guard" and str(n.state) == "walk" and _torch(n):
+			var at: Vector2 = n.p + Vector2.from_angle(float(n.face)) * 34.0
+			v.add_light(at, room.floor_z(at) + 14.0, 60.0, Color(0.95, 0.97, 1.0), 1.1)
 	for s in sites:
 		for i in range(2):
 			var p: Vector2 = s.a if i == 0 else s.b

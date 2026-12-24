@@ -22,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube]
+	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_hangar_staff]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -535,6 +535,19 @@ func test_day():
 	var gang: Array = d.hands.filter(func(n): return int(n.rt.gang) == 0)
 	ok(gang.all(func(n): return str(n.rt.at) in ["bar", "home"] and not n.rt.load) and gang.any(func(n): return str(n.rt.at) == "bar"), "the early gang is in the bar after its shift")
 	ok(d.hands.filter(func(n): return int(n.rt.gang) == 1).all(func(n): return str(n.rt.at) == "work"), "the next one is at work")
+	# cleaners and guards, day and night
+	var on := func(k: String): return d.staff.filter(func(n): return str(n.duty.kind) == k and str(n.state) != "gone")
+	ok(on.call("clean").size() == d.CLEANERS and on.call("guard").size() == d.PAIRS * 2, "cleaners and guards are about")
+	var from: Array = d.staff.map(func(n): return n.p)
+	var c: Dictionary = on.call("clean")[0]
+	_stand(room, c.p + Vector2(50, 0))
+	_live(room, 40.0)
+	ok(range(from.size()).filter(func(i): return (d.staff[i].p as Vector2).distance_to(from[i]) > 12.0).size() >= from.size() - 2, "and walk their rounds")
+	ok(d.arms(c, true).begins_with("sweep"), "broom in hand")
+	_at_hour(2.0)
+	d.settle()
+	ok(on.call("clean").size() == d.CLEANERS and d.arms(on.call("guard")[0], true) == "torch", "at night too, with a torch")
+	ok(room.spots[0].any(func(q): return q.has("food")) and room.crowd.npcs.any(func(n): return n.has("bag")), "people eat, and carry their shopping")
 	# someone you know
 	var f: Dictionary = d.faces[0]
 	g.S.routines.met[str(f.face_id)] = Routines.KNOWN - 1
@@ -570,3 +583,67 @@ func test_day_tube():
 	ok(gang.all(func(n): return str(n.rt.at) in ["bar", "home"]), "and gets there")
 	_off()
 	_at_hour(Routines.FIRST)
+
+## Who runs a hangar deck (stations/hangar_staff.gd).
+func test_hangar_staff():
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	g.S.current = g.db.capital_planet(g.db.system_by_key("free_port"))
+	ex._swap(ex.HANGAR, {"wi": int(g.S.current), "bay": 0, "label": "TEST"})
+	var room = ex.node
+	var s = room.staff
+	ok(s.posts.size() == room.BAYS and s.posts.all(func(a): return not room.blocked(a.p, 7.0)), "an attendant at every bay (%d)" % s.posts.size())
+	ok(s.rounds.filter(func(n): return str(n.kind) == "guard").size() == 2 and s.rounds.any(func(n): return str(n.kind) == "clean"), "guards and cleaners on the walkway")
+	var tr: Dictionary = room.traffic[0]
+	tr.state = "parked"
+	ok(not s.guiding(int(tr.bay)), "standing by")
+	tr.state = "landing"
+	ok(s.guiding(int(tr.bay)), "wands out when a ship comes in")
+	tr.state = "parked"
+	tr.wait = 999.0
+	var from: Array = s.rounds.map(func(n): return n.p)
+	for i in range(900):
+		s.step(0.1)
+	ok(range(from.size()).all(func(i): return (s.rounds[i].p as Vector2) != from[i] and not room.blocked(s.rounds[i].p, 3.0)), "they keep moving")
+	_off()
+
+## Gallows Rock lives by night: the same day, turned round.
+func test_day_den():
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	var wi: int = g.universe.station_planet(g.universe.outlaw_si())
+	g.S.current = wi
+	_at_hour(12.5)
+	ex._swap(ex.DEN, {"wi": wi, "style": "den", "label": "GALLOWS ROCK"})
+	var room = ex.node
+	var d = room.day
+	var about := func(): return room.crowd.npcs.filter(func(n): return not n.has("rt") and str(n.state) != "gone").size()
+	var noon: int = about.call()
+	ok(d != null and d.sites.is_empty() and d.shops.size() >= 8, "the outlaw port has hours, and no dock work")
+	ok(int(_shop_of(room, "haulers").on) == -1 and _shop_of(room, "haulers").k.has("away") and int(_shop_of(room, "bar").on) >= 0, "a counter is empty at noon, the bar never is")
+	_at_hour(23.0)
+	d.settle()
+	ok(noon * 2 < int(about.call()), "the halls fill up at night (%d at noon, %d at night)" % [noon, about.call()])
+	ok(d.shops.filter(func(s): return bool(s.shut)).size() <= 1, "and nearly every counter is open then")
+	# a keeper goes home while you watch: out of the shop, to the lift
+	var y := _shop_of(room, "armour")
+	_at_hour(9.95)
+	d.settle()
+	room.enter_floor(int(y.k.fl))
+	_stand(room, y.door + Vector2(60, 0))
+	ok(int(y.on) == 0, "a counter is still open in the morning")
+	var jump := 0.0
+	for i in range(500):
+		var was: Vector2 = y.staff[0].p
+		var there := str(y.staff[0].state) != "gone"
+		g.S.play_time += 0.1
+		room.t += 0.1
+		room.crowd.step(0.1, room.fl)
+		d.step(0.1)
+		if there and str(y.staff[0].state) != "gone" and y.staff[0].vis:
+			jump = maxf(jump, was.distance_to(y.staff[0].p))
+	ok(int(y.on) == -1 and y.shut and jump < 14.0, "then its keeper walks out (%.1f)" % jump)
+	ok(range(room.crowd.floors.size()).all(func(f): return room.crowd.floors[f].all(func(n): return int(n.fl) == f)), "and everyone is on the floor they are listed on")
+	_off()

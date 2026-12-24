@@ -155,7 +155,7 @@ var ads                         # what only this station sells (station_ads.gd)
 var hub = null                  # the Contract Hub's own people and holograms (contract_hub.gd)
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
-var day = null                  # its hours and shifts (day_shift.gd), where it has them
+var day = null                  # its hours and shifts (day_shift.gd, den_day.gd), where it has them
 var talk                        # what they say about you (crowd_talk.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var door := Vector2.ZERO        # the hangar lift
@@ -303,6 +303,11 @@ func make_items():
 	return Items.new(g)
 
 func make_crowd(seed_: int):
+	if den and g.get("routines") != null:      # the outlaw port lives by night (den_day.gd)
+		day = load("res://src/stations/den_day.gd").new(self)
+		var c = load("res://src/stations/den_crowd.gd").new(self, seed_)
+		day.people(c)
+		return c
 	return Crowd.new(self, seed_)
 
 func make_depth():
@@ -333,7 +338,7 @@ func near_props() -> Array:
 
 ## Lamps to light the people near p by.
 func near_lamps(_p: Vector2) -> Array:
-	return lamps[fl].duplicate()
+	return lamps[fl].duplicate() if day == null else lamps[fl].filter(func(l): return not day.unlit(l))
 
 ## Keep the camera on the floor (hw, hh: half the view, world units).
 func clamp_cam(hw: float, hh: float):
@@ -1781,6 +1786,8 @@ func draw_room(v):
 	if hub != null:
 		hub.draw(v)
 	crowd.draw(v, fl)
+	if den and day != null:
+		day.draw(v)
 	depth.draw_drones(v)
 	if buddy != null:
 		buddy.draw(v)

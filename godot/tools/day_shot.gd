@@ -3,7 +3,7 @@ extends SceneTree
 ##   xvfb-run godot --path godot -s res://tools/day_shot.gd -- out_dir SYSTEM_KEY hour:place[:secs[:zoom]] ...
 ## hour: the station's clock when you get there; secs: how long you then stand
 ## and wait before the picture. place: dock (the hands at work), bar (their
-## seats), a shop's id, face0 to face2 (a traveller, whom you know), deck (a street).
+## seats), a shop's id, floor0 to floor3 (Gallows Rock, SYSTEM_KEY den), clean0, clean1, guard0, guard1 (somebody on duty), face0 to face2 (a traveller, whom you know), deck (a street).
 ## Each picture is named after its place and hour. Add "log" for what everyone
 ## with a routine is doing.
 
@@ -39,6 +39,12 @@ func _dock_in(h: float):
 	g.S.play_time = fposmod(h - g.routines.FIRST, 24.0) * g.routines.HOUR
 	for i in range(g.routines.FACES.size()):
 		g.S.routines.met["t%d" % i] = 5
+	if sys_key == "den":
+		var dw: int = g.universe.station_planet(g.universe.outlaw_si())
+		g.S.current = dw
+		var od := {"wi": dw, "style": "den", "label": "GALLOWS ROCK"}
+		g.exchange._swap(g.exchange.DEN, od)
+		return
 	var wi: int = g.db.capital_planet(g.db.system_by_key(sys_key))
 	g.S.current = wi
 	for q in g.exchange.ports(wi):
@@ -100,6 +106,11 @@ func _go(s: Array):
 			p = d.seats[0].p + Vector2(0, 40)
 		"face0", "face1", "face2":
 			p = d.faces[int(s[1].right(1))].p + Vector2(34, 14)
+		"floor0", "floor1", "floor2", "floor3":      # Gallows Rock's halls
+			p = room.at(int(s[1].right(1)), 24.0, 12.6)
+		"clean0", "clean1", "guard0", "guard1":      # somebody on duty
+			var l: Array = d.staff.filter(func(n): return str(n.duty.kind) == s[1].left(5) and not n.duty.has("led"))
+			p = l[int(s[1].right(1)) * l.size() / 2].p + Vector2(40, 30)
 		"deck":
 			p = room.house_fronts[room.house_fronts.size() / 2].p + Vector2(0, 70)
 		_:
@@ -107,6 +118,8 @@ func _go(s: Array):
 			p = room.shop_entry(z) + Vector2(48, 26)
 	d.seen.clear()
 	room.player.p = p
+	if room.floor_of(p) != room.fl:
+		room.enter_floor(room.floor_of(p))
 	room.player.face = -PI * 0.5
 	room.cam = p
 	room.ZOOM = zoom0 * s[3]

@@ -2,7 +2,9 @@ extends SceneTree
 ## Dev tool: several screenshots of one capital city in one run.
 ##   xvfb-run godot --path godot -s res://tools/city_tour.gd -- out_dir SITE_KEY district:x:y [district:x:y ...]
 ## District is port, market or show; x and y are tiles in it, or "all" for
-## tiles of the whole city. Add "bench" to print
+## tiles of the whole city. A fourth number sets the city's clock (city_day.gd),
+## and "shop:cafe:0:23" or "yard:0:0:14" goes to a shop's front or the dock
+## hands, "clean:0:0:14" or "guard:0:0:22" to somebody on duty. Add "bench" to print
 ## frame times, "nohud" to hide the HUD, "zoom=1.5" for a wider or closer view than the default.
 
 var game: Node
@@ -32,7 +34,7 @@ func _initialize():
 			zoom = float(a.trim_prefix("zoom="))
 		else:
 			var q := a.split(":")
-			stops.append([q[0], float(q[1]), float(q[2])])
+			stops.append([q[0], q[1] if q[0] == "shop" else float(q[1]), float(q[2]), float(q[3]) if q.size() > 3 else -1.0])
 	root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(960, 540)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -58,7 +60,7 @@ func _process(_dt: float) -> bool:
 		st.pad = g.landing.assign_pad(key)
 		st.body = str(g.landing.site(key).body)
 		g.landing.resumed = true
-		_open(str(stops[0][0]))
+		_open("all" if str(stops[0][0]) in ["shop", "yard", "clean", "guard"] else str(stops[0][0]))
 	if frame < 30 or g.scenes.busy():
 		since = 0                     # the veil takes a few frames to clear
 		return false
@@ -88,7 +90,7 @@ func _process(_dt: float) -> bool:
 		var s: Array = stops[at]
 		if bench:
 			printerr("%s %d:%d  %.1f ms a frame, %d quads" % [s[0], int(s[1]), int(s[2]), (Time.get_ticks_usec() - t0) / 20000.0, sc.vox.drawn])
-		root.get_texture().get_image().save_png("%s/%s_%s_%d_%d.png" % [out, key, s[0], int(s[1]), int(s[2])])
+		root.get_texture().get_image().save_png("%s/%s_%s_%s_%d%s.png" % [out, key, s[0], str(s[1]).get_slice(".", 0), int(s[2]), "" if s[3] < 0.0 else "_%02d" % int(s[3])])
 	if at + 1 >= stops.size():
 		OS.kill(OS.get_process_id())
 		return true
@@ -103,7 +105,17 @@ func _process(_dt: float) -> bool:
 	for a in sc.map.areas:
 		if str(a.d) == str(n[0]):
 			off = Vector2(a.r.position)
-	sc.player.p = sc._free_spot((Vector2(n[1], n[2]) + off) * sc.T)
+	if n[3] >= 0.0:
+		g.S.play_time = fposmod(n[3] - g.routines.FIRST, 24.0) * g.routines.HOUR
+		sc.day.settle()
+	if str(n[0]) == "shop":
+		sc.player.p = sc.day.shops.filter(func(x): return x.id == n[1])[0].door + Vector2(50, 26)
+	elif str(n[0]) in ["clean", "guard"]:
+		sc.player.p = sc.day.staff.filter(func(q): return str(q.rt.kind) == n[0])[int(n[1])].p + Vector2(40, 30)
+	elif str(n[0]) == "yard":
+		sc.player.p = (sc.day.sites[0].a + sc.day.sites[0].b) * 0.5 + Vector2(0, 62)
+	else:
+		sc.player.p = sc._free_spot((Vector2(n[1], n[2]) + off) * sc.T)
 	sc.cam = sc.player.p
 	sc._process(0.0)
 	return false

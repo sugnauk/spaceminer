@@ -70,6 +70,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
+const HangarStaff := preload("res://src/stations/hangar_staff.gd")
 const Kit := preload("res://src/stations/hangar_kit.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
@@ -126,6 +127,7 @@ var lamps: Array = []
 var lmap                        # InteriorLight.Map of the deck (relight())
 var cabin                       # the same with your ship's own lights over its deck
 var npcs: Array = []
+var staff = null                # attendants, cleaners and guards (hangar_staff.gd)
 var traffic: Array = []         # one per other bay: {bay, model, state, k, wait}
 var bay := 1                    # your bay
 var hull_key := ""
@@ -529,6 +531,8 @@ func build():
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
 			"model": "crew" if n % 3 else "pilot", "speed": rng.randf_range(34.0, 56.0), "face": 0.0, "walk": rng.randf() * 10.0})
 	_oruun_hands()
+	staff = HangarStaff.new(self)
+	staff.build()
 
 ## Some of a friendly station's deck crew and pilots are Oruun (oruun.gd).
 func _oruun_hands():
@@ -902,6 +906,8 @@ func _process(dt: float):
 		start_launch()
 	for n in npcs:
 		step_npc(n, dt)
+	if staff != null:
+		staff.step(dt)
 	step_bots(dt)
 	for tr in traffic:
 		step_traffic(tr, dt)
@@ -1856,6 +1862,8 @@ func draw_room(v):
 			look = Folk.toward(n.p, float(n.face), player.p)
 		Folk.draw(v, who, n.p, n.face, floor_z(n.p), n.p.y + 0.1, float(n.walk), mv, arms, "", look)
 	draw_bots(v)
+	if staff != null:
+		staff.draw(v, t)
 	if ops != null:
 		ops.draw(v, t)
 	if ship != null and not exterior and arrive < 0.0 and launch < 0.0:

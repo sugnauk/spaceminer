@@ -38,6 +38,8 @@ const PLANS := {
 	"ship": {"browse": 0.3, "queue": 0.14, "sit": 0.08, "lean": 0.1, "watch": 0.18, "lift": 0.1, "wander": 0.1},
 	"quarter": {"sit": 0.36, "watch": 0.12, "lean": 0.12, "queue": 0.08, "browse": 0.08, "lift": 0.06, "wander": 0.18},
 }
+## Locals out for something (day_shift.gd).
+const LOCAL_PLAN := {"sit": 0.45, "queue": 0.2, "browse": 0.25, "lean": 0.05, "wander": 0.05}
 ## Walking feel.
 const RADIUS := 5.5             # a person's footprint (wu); two never overlap closer than 2x
 const PLAYER_R := 6.5           # yours: you push people aside by the overlap
@@ -437,11 +439,12 @@ func _arrive(n: Dictionary):
 		return
 	if s.is_empty():
 		n.state = "idle"
-		n.t = _stay("wander")
+		n.t = _stay("wander") if not n.has("duty") else room.day.rest(n)
 		n.gaze = rng.randf_range(0.5, 2.0)
 		return
 	if str(s.kind) == "lift":
 		n.state = "gone"
+		n.erase("bag")
 		n.home = Vector2.INF
 		n.t = rng.randf_range(6.0, 18.0)
 		s.taken = null
@@ -485,6 +488,8 @@ func _queue_step(n: Dictionary):
 		n.state = "walk"
 		return
 	if i == 0 and float(n.t) <= 0.0:
+		if room.get("day") != null and str(n.style) == "human" and Folk.dice(n.folk, tick) < 0.6:
+			n["bag"] = true             # what they came for
 		_leave(n)
 		choose(n)
 
@@ -518,6 +523,8 @@ func _pick(n: Dictionary) -> String:
 	var plan: Dictionary = PLANS.get(str(room.FLOORS[int(n.fl)].id), PLANS.gear)
 	if str(n.style) == "guard" or str(n.look.get("job", "")) == "guard":
 		plan = {"wander": 0.6, "lean": 0.2, "watch": 0.1, "lift": 0.1}
+	elif n.has("local"):
+		plan = LOCAL_PLAN
 	var roll := rng.randf() * _sum(plan)
 	for k in plan:
 		roll -= float(plan[k])
@@ -625,7 +632,7 @@ func _across(f: int, s: Dictionary):
 	return null
 
 func _free_to_talk(n: Dictionary) -> bool:
-	return str(n.state) == "idle" and n.spot.is_empty() and n.q.is_empty() and n.path.is_empty() and n.get("talk") == null and not n.has("rt")
+	return str(n.state) == "idle" and n.spot.is_empty() and n.q.is_empty() and n.path.is_empty() and n.get("talk") == null and not n.has("rt") and not n.has("duty")
 
 ## Go and have a word with someone standing about: they wait, and the two
 ## face each other a while. Oruun and humans seek each other out first.
@@ -899,10 +906,12 @@ func _plate(n: Dictionary, key: String) -> Dictionary:
 ## to (n.talk), or what they carry about.
 func _hands(n: Dictionary, mv: bool) -> String:
 	var who: Dictionary = n.look if str(n.style) == "oruun" else n.folk
-	if n.has("rt") or n.has("hail"):
+	if n.has("rt") or n.has("hail") or n.has("duty"):
 		var a: String = room.day.arms(n, mv)
 		if a != "-":
 			return a
+	if n.has("bag") and n.q.is_empty() and n.get("talk") == null and not _sitting(n):
+		return "bag"
 	if mv:
 		var r := Folk.dice(who, 1)
 		if str(n.style) == "crew" or (str(n.style) == "oruun" and str(n.look.get("job", "")) == "crew"):
@@ -916,7 +925,7 @@ func _hands(n: Dictionary, mv: bool) -> String:
 		if not n.q.is_empty():
 			return Folk.doing(who, "talk" if int(n.qi) == 0 else "queue", room.t)
 		if not n.spot.is_empty():
-			return Folk.doing(who, str(n.spot.kind), room.t)
+			return Folk.doing(who, "eat" if n.spot.has("food") else str(n.spot.kind), room.t)
 	return Folk.doing(who, "idle", room.t)
 
 ## Where they look: at you for a moment as you come by, else about them.

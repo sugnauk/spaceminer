@@ -208,6 +208,9 @@ func choose(n: Dictionary):
 		if n.has("rt"):
 			room.day.next(n)
 			return
+		if n.has("duty"):
+			room.day.beat(n)
+			return
 		if room.day.sleeps(n) and _to_bed(n):
 			return
 	var want := _pick(n)
