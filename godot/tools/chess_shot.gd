@@ -15,6 +15,7 @@ var frame := 0
 var out := "/tmp/chess.png"
 var what := "board"
 var touch := false
+var piece := "chess"
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
@@ -34,13 +35,18 @@ func say(c, nm: String) -> int:
 
 func stand(ui, room: int, cols: int, rows: int) -> Rect2:
 	var D = load("res://src/stations/decor.gd")
-	game.decor.grant("chess")
-	for y in range(1, rows):
-		for x in range(cols):
-			var id: int = game.decor.place("chess", ui.space(), x, y, 0, ui.ok_tile)
-			if id >= 0:
-				ui._changed()
-				return D.solid(game.decor.entry(id), ui.tiles_of(game.decor.entry(id)))
+	game.decor.grant(piece)
+	for rot in [0, 1]:
+		for y in range(rows):
+			for x in range(cols):
+				ui.hover = Vector2i(x, y)
+				ui.sel_key = piece
+				ui.rot = rot
+				var id: int = game.decor.place(piece, ui.space(), x, y, rot, ui.ok_tile)
+				ui.sel_key = ""
+				if id >= 0:
+					ui._changed()
+					return D.solid(game.decor.entry(id), ui.tiles_of(game.decor.entry(id)))
 	print("no room for the table in ", room)
 	return Rect2()
 
@@ -57,22 +63,20 @@ func _process(_dt: float) -> bool:
 			g.set_touch(true)
 		if what == "ship":
 			g.travel(0)
-			g.exchange.dock()
+			g.exchange._swap(g.exchange.HANGAR, {"wi": 0, "label": g.exchange.label(0).to_upper(), "sub": "", "arrive": false})
 		else:
 			g.home.take_new()
 			g.home.cells()
 			var wi: int = g.base.base_wi()
 			g.travel(wi)
 			g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
-	if frame == 60 and g.exchange.node == null:
-		frame = 59                     # still on the way in
-		return false
 	if frame == 60:
 		node = g.exchange.node
 		if what == "ship":
 			node.arrive = -1.0
 			node.player.seated = false
 			var s = node.ship
+			piece = "chess_s"              # the starter ship is a narrow one
 			node.player.p = s.tile(float(s.cc), float(s.deck) - 1.5)
 			var r := stand(node.decor_ui, 0, int(s.cols), int(s.deck))
 			node.player.p = r.get_center() + Vector2(0, r.size.y * 0.5 + 9.0)

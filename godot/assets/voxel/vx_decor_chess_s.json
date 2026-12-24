@@ -1,0 +1,19 @@
+{
+ "name": "vx_decor_chess_s",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 34,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    -0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

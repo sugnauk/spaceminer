@@ -217,6 +217,31 @@ func test_chess_tables():
 	ok(node.modal == null, "and you can get up again")
 	d.st().placed = []
 	d.st().inv = {}
+	# aboard: the starter ship is the narrowest, and takes the small one
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == "skiff":
+			g.S.hull_id = i
+	g.exchange._swap(g.exchange.HANGAR, {"wi": 0, "bay": 0, "label": "TEST", "sub": ""})
+	node = g.exchange.node
+	ui = node.decor_ui
+	var piece: String = ChessTable.PIECES[1]
+	d.grant(piece)
+	ui.sel_key = piece
+	id = -1
+	for y in range(int(node.ship.deck)):
+		for x in range(int(node.ship.cols)):
+			ui.hover = Vector2i(x, y)
+			if id < 0:
+				id = d.place(piece, ui.space(), x, y, 0, ui.ok_tile)
+	ui.sel_key = ""
+	ok(id >= 0, "the small table fits aboard a Skiff")
+	node.player.seated = false
+	node.near = g.chess.near(ui, ChessTable.Decor.solid(d.entry(id), ui.tiles_of(d.entry(id))).get_center())
+	node.interact()
+	ok(node.modal is ChessTable.Board, "and is played at there")
+	node.modal.close()
+	d.st().placed = []
+	d.st().inv = {}
 	# the boards some ships carry
 	var Decks = load("res://src/stations/ship_decks.gd")
 	for k in ChessTable.ABOARD:

@@ -3,7 +3,8 @@ and the men on the board you play on.
 
     python3 art/voxel/pipeline/chess.py [names...] [--fast]
 
-vx_decor_chess is the table with its two seats, two tiles wide, made like the
+vx_decor_chess is the table with its two seats, two tiles wide (_s: the board
+alone, one tile, which fits even the Skiff's deck), made like the
 base's own game table (vx_bh_game in furnish.py) so they read as one make.
 vx_cm_<man>_<w|b> are the men, all in one size of box so that they keep their
 sizes beside each other on the board. They face east; the board screen shows
@@ -103,9 +104,10 @@ def man(kind, side):
     return make
 
 
-def table():
-    """A holo board on a pedestal and a seat at either end."""
-    m = model(64, 34, 34)
+def table(seats=True):
+    """A lit board on a pedestal and a seat at either end; without the seats it
+    stands on one tile, for the narrow decks."""
+    m = model(64 if seats else 32, 34 if seats else 32, 34)
     rod(m, 0, 0, 9, 0, 2, "gunmetal2")
     rod(m, 0, 0, 4, 2, 13, "gunmetal")
     rod(m, 0, 0, 6, 12, 14, "gunmetal2")
@@ -124,7 +126,7 @@ def table():
         rod(m, x, y, 1.25, 18, 18 + h, SIDE[s][0])
         if h > 4:
             m.box(x - 0.5, y - 0.5, 18 + h, x + 0.5, y + 0.5, 19 + h, SIDE[s][2])
-    for s, c in ((-1, "ivory2"), (1, "fabric_rust")):
+    for s, c in ((-1, "ivory2"), (1, "fabric_rust")) if seats else ():
         x = 23 * s
         rod(m, x, 0, 5, 0, 1, "gunmetal2")
         rod(m, x, 0, 1.6, 1, 8, "steel")
@@ -134,7 +136,7 @@ def table():
     return lights(m, (0, 0))
 
 
-MODELS = {"vx_decor_chess": table}
+MODELS = {"vx_decor_chess": table, "vx_decor_chess_s": lambda: table(False)}
 MODELS.update({"vx_cm_%s_%s" % (k, s): man(k, s) for k in BODY for s in "wb"})
 
 

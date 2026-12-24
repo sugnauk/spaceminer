@@ -18,6 +18,7 @@ const Kiosk := preload("res://src/ui/kiosk.gd")
 const Stage3D := preload("res://src/ui/stage3d.gd")
 
 const KEY := "chess"
+const PIECES := ["chess", "chess_s"]     # decor.gd: with its seats, and small
 const PROMPT := "Play space chess"
 const TABLE := "vx_bh_game"      # the base's own game table
 const ABOARD := {"flint": "chess", "monarch": "table"}     # hull -> the piece of its deck with a board on it
@@ -41,7 +42,7 @@ func near(ui, p: Vector2):
 	if ui == null or ui.active or not ui.here():
 		return null
 	for e in g.decor.st().placed:
-		if str(e.key) != KEY or not ui.mine(e):
+		if not str(e.key) in PIECES or not ui.mine(e):
 			continue
 		var r := Decor.solid(e, ui.tiles_of(e))
 		if r.grow(REACH).has_point(p):
@@ -92,6 +93,7 @@ class Board extends Control:
 	var room
 	var table                        # chess_table.gd
 	var c                            # the game (puzzles/chess.gd)
+	var veil: ColorRect
 	var plate: PanelContainer
 	var under: Control               # the squares
 	var stage                        # the men (stage3d.gd)
@@ -130,9 +132,9 @@ class Board extends Control:
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		theme = Kiosk.skin(g, TINT)
 		add_to_group("pad_surface")
-		var veil := ColorRect.new()
-		veil.color = Color(0.01, 0.02, 0.04, 0.72)
-		veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+		add_to_group("full_panel")       # no Wristlink button on top of it (wristlink.gd FULL)
+		veil = ColorRect.new()
+		veil.color = Color(0.01, 0.02, 0.04, 0.86)
 		veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(veil)
 		plate = PanelContainer.new()
@@ -190,6 +192,7 @@ class Board extends Control:
 	func layout():
 		var vs := get_viewport_rect().size
 		fits = vs
+		veil.size = vs
 		sq = floorf(minf((vs.y - 28.0) / (8.0 + HEAD), (vs.x - SIDE_W - 60.0) / 8.0))
 		var b := Vector2(sq * 8.0, sq * (8.0 + HEAD))
 		var at := ((vs - Vector2(b.x + SIDE_W + 30.0, b.y)) * 0.5).round()
@@ -250,11 +253,11 @@ class Board extends Control:
 		var w := SIDE_W - 30.0
 		if setting:
 			box.add_child(g.ui.wrap_lbl("You against the computer, by the ordinary rules of chess.", 8, g.ui.C_DIM, w))
-			box.add_child(Kiosk.caps(g, "Computer", TINT.lightened(0.35)))
+			box.add_child(Kiosk.caps(g, "COMPUTER", TINT.lightened(0.35)))
 			box.add_child(_choices(Chess.LEVELS.keys(), level, func(k): return Chess.LEVELS[k].name, func(k): level = k))
 			var t: Array = table.tally(level)
 			box.add_child(g.ui.wrap_lbl("Won %d  ·  lost %d  ·  drawn %d" % t if t != [0, 0, 0] else "Not played yet at this level", 8, g.ui.C_DIM, w))
-			box.add_child(Kiosk.caps(g, "You play", TINT.lightened(0.35)))
+			box.add_child(Kiosk.caps(g, "YOU PLAY", TINT.lightened(0.35)))
 			box.add_child(_choices([1, -1], you, func(k): return "Ivory, first" if k > 0 else "Orange", func(k):
 				you = k
 				layout()))

@@ -55,6 +55,7 @@ const OF := {
 	"vx_bh_sound": [[BEAT, Vector3(0, 16, 0), Vector2(60, 40), Color(0.72, 0.5, 1.0), 0.6]],
 	"vx_bh_drinks": [[POOL, Vector3(0, 18, 0), Vector2(40, 28), WARM, 0.4], [COLD, Vector3(0, 8, 0), Vector2(12, 7), VAPOUR, 0.35]],
 	"vx_decor_chess": [[HOLO, Vector3(0, 6, 0), Vector2(50, 38), Color(0.4, 1.0, 0.9), 0.4]],
+	"vx_decor_chess_s": [[HOLO, Vector3(0, 6, 0), Vector2(50, 38), Color(0.4, 1.0, 0.9), 0.4]],
 	"vx_bh_game": [[HOLO, Vector3(0, 6, 0), Vector2(50, 38), Color(0.4, 1.0, 0.9), 0.4]],
 	"vx_bh_herbs": [[LEAVES, Vector3(0, 14, 0), Vector2(46, 32), GREEN, 0.5]],
 	"vx_bh_trellis": [[LEAVES, Vector3(0, 16, 0), Vector2(46, 32), GREEN, 0.5]],
