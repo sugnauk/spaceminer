@@ -657,6 +657,39 @@ BOOKS = {
     # a wall. art/adverts.gd paints with their numbers.
     "ads": _ad_book("ad_", 0.62),
     "prints": _ad_book("pr_", 0.0),
+    # the Moon worm (giant_moonworm.py): hide like a night sky, old bone and
+    # one light, and the crystal it eats
+    "moonworm": [
+        ("mo_hide", "#2f2c3b", 0, 0.10),
+        ("mo_hide2", "#23212d", 0, 0.10),
+        ("mo_hide3", "#403c50", 0, 0.12),
+        ("mo_edge", "#6f6985", 0, 0.05),       # where a plate is worn
+        ("mo_rim", "#15131c", 0, 0),
+        ("mo_dust", "#8b8a96", 0, 0),          # moon dust in its folds
+        ("mo_bone", "#dcd4c6", 0.06, 0),
+        ("mo_bone2", "#b2a798", 0.03, 0),
+        ("mo_bone3", "#7d7268", 0, 0),
+        ("mo_skin", "#5d2549", 0.05, 0),
+        ("mo_skin2", "#421a37", 0.03, 0),
+        ("mo_maw", "#2b0c1f", 0, 0),
+        ("mo_glow", "#f03f96", 1.0, 0),
+        ("mo_hot", "#ffb0da", 1.5, 0),
+        ("mo_dim", "#9c2264", 0.55, 0),
+        ("mo_dead", "#3a2433", 0, 0),          # a band that has gone out
+        ("mo_dead2", "#251822", 0, 0),
+        ("cx_a", "#4fb4e6", 0.35, 0.2),
+        ("cx_b", "#256fb4", 0.18, 0.2),
+        ("cx_c", "#8adcff", 0.55, 0.2),
+        ("cx_d", "#d8f8ff", 1.3, 0),
+        ("cx_e", "#173a63", 0.05, 0.2),        # sucked dry
+        ("cx_f", "#2a4a6e", 0.05, 0.2),
+        ("mr_a", "#4a4c58", 0, 0),             # its rock
+        ("mr_b", "#3f414c", 0, 0),
+        ("mr_c", "#565866", 0, 0),
+        ("mr_d", "#8d8f98", 0, 0),
+        ("mr_e", "#a3a5ad", 0, 0),
+        ("mr_f", "#24252e", 0, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

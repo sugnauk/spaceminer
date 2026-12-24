@@ -1,159 +1,116 @@
 extends SceneTree
-## Dev tool: the prison ship, the refinery and the Vharr nest (stations/prison_ship.gd,
-## refinery.gd, vharr_nest.gd), staged and saved as screenshots. Run under xvfb-run:
-##   godot --path godot --fixed-fps 20 -s res://tools/deep_shot.gd -- out_dir hulk|refinery|nest sv seed spot [spot ...] [bench]
-## Spots:
-##   all        the whole map, small       space   the outside, from your ship
-##   0 .. 16    in that room               <use>   at the first use of that kind (cell, crank, lever, valve ...)
-##   alarm      the gates coming down      open    a wing with its cells open
-##   watch      in the watch post's light  dark    after the lights lever
-##   cool       a channel gone solid       steam   a room full of steam
-##   tank       a red tank going up        tip     the crucible pouring
-##   boss       by whoever is in charge
-##   nest: door, shut, eggs, hatch, surge, open (the heart), awake, dying, carry
-## "bench" prints what a frame costs the game.
-const HOLD := 34
-var game: Node
-var out := "/tmp"
-var a: PackedStringArray
-var spots: Array = []
-var bench := false
+## Dev tool: pictures of a fight in the deep (galaxy/deep/), in the real game.
+##   godot --path godot -s res://tools/deep_shot.gd -- out_prefix [what,what...] [hull_key] [zoom]
+## what is place:x,y (the way in, at a point of it, units from the middle), or
+## move@seconds for a move of the fight: lunge@1.2, coil@6; stage number after
+## a slash: bite/1@3.0. "way@x" stands x units down the way in and lets the worm
+## cross. clean: no HUD. Run under xvfb-run.
+
+var g
 var frame := 0
-var at := -1
-var since := 0
-var sc = null
-var job := {}
-var us := 0.0
+var jobs: Array = []
+var out := "/tmp/deep_"
+var hull := ""
+var zoom := 0.0
+var clean := false
+var cur: Array = []
+var t0 := 0.0
 var n := 0
+var wait := 0
 
 func _initialize():
-	a = OS.get_cmdline_user_args()
+	var a := OS.get_cmdline_user_args()
 	out = a[0]
-	for x in a.slice(4):
-		if x == "bench":
-			bench = true
+	for q in a[1].split(","):
+		if q == "clean":
+			clean = true
 		else:
-			spots.append(x)
+			jobs.append(q)
+	if a.size() > 2: hull = a[2]
+	if a.size() > 3: zoom = float(a[3])
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
-	game = main if main.get("S") != null else main.get_child(0)
+	g = main if main.get("S") != null else main.get_child(0)
 
 func _process(_dt: float) -> bool:
-	var g = game
-	if g.loading != null and is_instance_valid(g.loading):
-		return false
 	frame += 1
-	if frame < 10 or g.scenes.busy():
+	if frame == 30:
+		if g.ui.front != null:
+			g.ui.front.visible = false
+		g.ui.menu = false
+		g.S = g.new_state(true)
+		for i in range(g.db.data.HULLS.size()):
+			if str(g.db.hull(i).key) == (hull if hull != "" else "sparrow"):
+				g.S.hull_id = i
+		g.rebuild_all()
+		g.ship.compute()
+		g.S.player = Vector2(-2600, 2200)
+		g.deep.enter("moon", {"tier": 2})
+		g.deep.fade = 1.0
+	if frame == 32:
+		g.deep.fade = 0.0
+		g.ui.toasts.clear() if g.ui.get("toasts") is Array else null
+		if clean:
+			g.ui.visible = false
+	if frame <= 40:
 		return false
-	if sc == null:
-		if g.scenes.in_mode() and g.scenes.mode == a[1]:
-			sc = g.scenes.mode_node
-			at = 0
-		elif g.scenes.in_mode():
-			g.scenes.exit({})
-		else:
-			_enter()
+	g.S.flag_hp = g.combat.flag_max()
+	if g.rewards.card != null and g.rewards.card.visible:
+		g.rewards.close_card()
+	if cur.is_empty():
+		if jobs.is_empty():
+			return true
+		_begin(jobs.pop_front())
 		return false
-	RenderingServer.viewport_set_active(root.get_viewport_rid(), since >= HOLD - 4)
-	since += 1
-	if since == 1:
-		_set_up(spots[at])
-	sc.player.hp = 9999.0
-	if bench and since > 12:
-		us += Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
-		n += 1
-	if since < HOLD:
+	if zoom > 0.0:
+		g.zoom = zoom
+		g.zoom_target = zoom
+	var w = g.deep.w
+	if str(cur[0]) == "place" or str(cur[0]) == "way":
+		g.S.player = cur[2]
+		g.S.velocity = Vector2.ZERO
+	elif w.stage == "fight":
+		g.deep.auto = true
+	if wait > 0:
+		wait -= 1
+		if wait == 0:
+			g.get_viewport().get_texture().get_image().save_png("%s%d.png" % [out, n])
+			n += 1
+			cur = []
 		return false
-	if bench:
-		print("%s: %.1f ms of game code a frame, %d quads, %d enemies" % [spots[at], us / n, sc.vox.drawn, sc.enemies.size()])
-	root.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [out, a[1], a[2], spots[at]])
-	at += 1
-	since = 0
-	us = 0.0
-	n = 0
-	if at >= spots.size():
-		OS.kill(OS.get_process_id())
-		return true
+	if g.time - t0 >= float(cur[1]):
+		wait = 1
 	return false
 
-func _enter():
-	var g = game
-	if spots[0] == "space" and not job.is_empty():
-		_space(job)
+func _begin(q: String):
+	var w = g.deep.w
+	var sec := float(q.get_slice("@", 1)) if q.contains("@") else 1.0
+	var what := q.get_slice("@", 0)
+	t0 = g.time
+	if what.begins_with("place"):
+		var at := Vector2(float(q.get_slice(":", 1).get_slice("x", 0)), float(q.get_slice(":", 1).get_slice("x", 1)))
+		cur = ["place", 1.2, at + g.deep.AT]
 		return
-	g.ui.menu = false
-	if g.ui.get("front") != null:
-		g.ui.front.visible = false
-	g.S = g.new_state(true)
-	g.rebuild_all()
-	var m: Dictionary = g.ground.deep_offer(g.ground.system_here(), 1, a[1], false, a[2])
-	m.merge({"tier": 2, "seed": int(a[3])}, true)
-	m.erase("dil")
-	m.wi = int(g.S.current)
-	g.ground.st().active = m
-	job = m
-	if spots[0] == "space":
-		_space(m)
+	if what == "way":
+		var i := clampi(int(sec / g.deep.h.WAY), 0, g.deep.h.way.size() - 1)
+		cur = ["way", 1.55, g.deep.h.way[i] + g.deep.AT]
 		return
-	g.ground.board()
-
-## From outside: your ship beside it.
-func _space(m: Dictionary):
-	var g = game
-	g.S.player = g.ground.site_pos(m) + Vector2(-60, 200)
-	g.S.velocity = Vector2.ZERO
-	g.S.fuel = 50.0
-	g.ui.visible = false
-	g.S.raiders = []
-	g.ground.armed = false
-	since += 1
-	if since > 45:
-		root.get_texture().get_image().save_png("%s/%s_space.png" % [out, a[1]])
-		OS.kill(OS.get_process_id())
-
-func _go(p: Vector2, look := Vector2.INF):
-	sc.player.p = sc.clear_spot(p)
-	sc.cam = sc.player.p
-	if look != Vector2.INF:
-		sc.aim = (look - sc.player.p).normalized()
-
-func _set_up(spot: String):
-	sc.overview = 0.0
-	if a[1] == "nest" and spot in ["door", "shut", "eggs", "hatch", "surge", "open", "awake", "dying", "carry"]:
-		_go(sc.stage(spot))
-		sc.aim = Vector2(0.3, -1).normalized()
-		since = HOLD - 16
-		return
-	match spot:
-		"all":
-			sc.overview = 0.17 if a[1] == "refinery" else 0.13
-			sc.cam = Vector2(sc.mw, sc.mh) * sc.T * 0.5
-		"alarm":
-			_go(Vector2(float(sc.gates[1].x) - 60.0, 28.5 * sc.T), Vector2(float(sc.gates[1].x), 28.5 * sc.T))
-			sc.raise_alarm()
-		"open":
-			_go(sc.wings[1].path[3] + Vector2(0, 20))
-			for i in range(sc.cells.size()):
-				if int(sc.cells[i].n) == 1:
-					sc.unlock(i)
-		"watch":
-			_go(sc.eyes[0].p + Vector2(0, 20))
-			sc.t = 0.0
-		"dark":
-			_go(sc.wings[4].path[2])
-			sc._lever("lights")
-		"boss":
-			_go(sc.boss.p + Vector2(20, 90), sc.boss.p)
-		"cool", "steam", "tank", "tip":
-			sc.stage(spot)
-			_go(sc.stage_p)
-			since = HOLD - 14
-		_:
-			if spot.is_valid_int():
-				_go(sc.room_centre(int(spot)) + Vector2(0, 50))
-				return
-			for u in sc.uses:
-				if str(u.k) == spot and not u.shut:
-					_go(u.p + Vector2(0, 6), u.p + Vector2(0, -20))
-					return
+	if w.stage == "tunnel":
+		g.S.player = g.deep.AT + Vector2(-330, 250)
+		w.size_up(2)
+		w.begin()
+		g.zoom_target = 0.8
+		g.zoom = 0.8
+	if what.contains("/"):
+		w.p = int(what.get_slice("/", 1))
+		w.hp = w.top * [1.0, 0.6, 0.3][w.p]
+		what = what.get_slice("/", 0)
+	if what != "arrive":
+		w.again()
+		w.done(0.0)
+		w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
+		w.start(what, 1.0)
+		w.seq = ["bite"]
+		w.si = 0
+	cur = [what, sec]

@@ -213,6 +213,7 @@ var sjobs                   # police patrols, convoy raids, satellite repair and
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
+var deep: RefCounted          # giants fought in your ship, inside places of their own (galaxy/deep/)
 var runs                    # three linked jobs and then a named boss (src/careers/runs.gd)
 var dilemmas                # an offer in the middle of a job, and what your answer costs later (src/careers/dilemmas.gd)
 var twists                  # missions play item 1: one hidden twist per mission (src/careers/twists.gd)
@@ -302,6 +303,8 @@ const PAN_FROM := 0.05          # zoom where the camera starts to pan from the s
 func play_angle() -> float:
 	if not voxel:
 		return 0.0
+	if deep != null and deep.inside():
+		return deep.TILT
 	var lz := log(maxf(zoom, 0.01))
 	# zooming out holds 28 rather than flattening toward top-down: the
 	# orbital tilt then steepens it, and a flatten-then-steepen swing read as
@@ -580,6 +583,7 @@ func _ready():
 	bhunts = preload("res://src/careers/big_hunts.gd").new(self)
 	stores.register(bhunts)
 	jobs.connect_bus()
+	deep = preload("res://src/galaxy/deep/deep.gd").new(self)
 	pay = preload("res://src/careers/payscale.gd").new(self)
 	ladder = preload("res://src/careers/ladder.gd").new(self)
 	stores.register(ladder)
@@ -1332,7 +1336,7 @@ func notify(text: String, col := Color("#a7e2d6")):
 		ui.notify(text, col)
 
 func save_now():
-	if not smoke and not resetting and not no_save:
+	if not smoke and not resetting and not no_save and not (deep != null and deep.inside()):
 		saver.save()
 
 var resetting := false
@@ -1525,6 +1529,9 @@ func update_camera(dt: float, lead: Vector2):
 		focus = industry.hub_crusher() + Vector2(0, 12)     # dev (--grinder): frame the grinder
 	if led:
 		focus = entrances.focus(focus)
+	if deep.inside():
+		zoom_target = deep.zoom_ok(zoom_target)
+		focus = deep.focus(focus)
 	camera.position = camera.position.lerp(focus, minf(1.0, dt * (entrances.RATE if led and entrances.on() else 6.0)))
 	cam_offset = Vector2.from_angle(randf() * TAU) * shake_amt if shake_amt > 0.1 else Vector2.ZERO
 	camera.offset = cam_offset
@@ -1546,6 +1553,10 @@ var dev_grinder := 0.0          # dev (--grinder): seconds to the next demo deli
 func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, unload := false):
 	time += dt
 	S.play_time = float(S.play_time) + dt
+	deep.tick(dt)
+	if deep.inside():
+		deep.step(dt, trigger or bot_fire)      # a place of its own: nothing else runs (galaxy/deep/)
+		return
 	beams.clear()
 	trigger = trigger or bot_fire
 	var wi := int(S.current)
@@ -1699,6 +1710,8 @@ func _unhandled_input(event):
 ## One flight command by action name (keys, pad buttons and the pad's quick
 ## menu all come through here).
 func do_action(a: String):
+	if deep.inside() and a in ["use", "return", "autopilot", "interdict", "haul", "land", "leave_seat", "lightspeed", "nav", "overlay"]:
+		return
 	match a:
 		"pause":
 			paused = not paused
