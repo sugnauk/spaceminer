@@ -9,6 +9,7 @@ const Bosses := preload("res://src/onfoot/bosses.gd")
 const Probe := preload("res://src/tests/giant_probe.gd")
 const Ray := preload("res://src/planets/giants/storm_ray.gd")
 const Worm := preload("res://src/planets/giants/great_worm.gd")
+const Hill := preload("res://src/planets/giants/hillback.gd")
 const STEP := 1.0 / 60.0
 const RAY_SOUNDS := ["breath", "call", "charge", "clap", "crash", "cut", "feed", "hurt", "lash", "nova", "orb", "pass", "scream", "strike", "tell", "tired", "wing"]
 
@@ -23,7 +24,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_orders, test_worm_dodges, test_worm_openings, test_worm_again, test_worm_swallow, test_giant_tries, test_giant_end,
-		test_hill_sleeps, test_hill_charge, test_hill_moves, test_hill_soft, test_hill_end,
+		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end, test_worm_armour]
 
@@ -794,37 +795,182 @@ func test_hill_charge():
 	ok(w.st == "stun" and not q[1].falls.is_empty(), "so does the rock wall")
 	_leave()
 
-func test_hill_moves():
-	for x in [["stamp", Vector2(170, 0), Vector2(0, 700)], ["hook", Vector2(215, 40), Vector2(-600, 0)], ["sweep", Vector2(-230, 0), Vector2(0, 500)]]:
-		var q := _hill(x[1])
+## In the open, or at bay by its wall, with this to do next.
+func _hill_order(moves: Array, end := "wind", tier := 4) -> Array:
+	var q := _hill(Vector2(270, 0), tier)
+	var w = q[2]
+	w.changed = moves.any(func(m): return m in ["drop", "sap", "roar"])
+	if moves.any(func(m): return m == "roar"):
+		q[1].phase = "last"
+		w.p = q[1].lair
+		w.yaw = PI * 0.5
+		w._plant()
+		q[0].player.p = w.p + Vector2(0, 300)
+	_order(w, moves, end)
+	return q
+
+func test_hill_orders():
+	var known := {}
+	for list in Hill.SEQS:
+		for x in list:
+			ok(x.end in Hill.OPENS and (x.moves as Array).size() >= 2, "%s: more than one attack, then an opening" % x.k)
+			for m in x.moves:
+				known[m] = true
+	ok(known.size() == 13 and known.keys().all(func(m): return Hill.NEAR.has(m)), "thirteen attacks (%d)" % known.size())
+	for m in known:
+		var q := _hill_order([m])
 		var w = q[2]
 		var life := _life()
-		w.call("_" + x[0])
+		var first := [-1.0, -1.0]                      # when you could see it coming, and when it hurt
+		var time := [0.0]
+		_run(q, 12.0, func():
+			time[0] += STEP
+			if first[0] < 0.0 and (not w.marks().is_empty() or m in ["roar", "sap"] and w.st == m):
+				first[0] = time[0]
+			if first[1] < 0.0 and _life() < life:
+				first[1] = time[0]
+			return first[1] >= 0.0 or w.st in w.OPENS)
+		ok(first[1] > 0.0 and first[0] > 0.0 and first[1] - first[0] > 0.45, "%s: you see it coming %.1f s before it hurts" % [m, first[1] - first[0]])
 		_run(q, 0.4)
-		ok(w.st == x[0] and not w.marks().is_empty() and _life() == life, "%s: you see it coming" % x[0])
-		_run(q, 2.0, func(): return w.struck)
-		_run(q, 0.05)
-		ok(_life() < life and not q[0].dead, "%s: it hurts" % x[0])
-		q = _hill(x[1])
-		w = q[2]
-		life = _life()
-		w.call("_" + x[0])
-		_run(q, 0.4)
-		q[0].player.p = w.p + x[1] * 0.0 + x[2]
-		_run(q, 3.0, func(): return w.st == "prowl")
-		ok(_life() == life and w.st == "prowl", "%s: away from it, nothing" % x[0])
-	# the ring runs out from a stamp, and you can roll through
-	var q := _hill(Vector2(330, 0))
+		ok(not q[0].dead and life - _life() < life * 0.8, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+	_leave()
+
+func test_hill_dodges():
+	# a roll at the right moment goes through any of them
+	for m in ["charge", "charge_late", "stamp", "stamp_late", "tread", "hook", "hook_back", "whip", "rake", "shake", "sap", "drop"]:
+		var q := _hill_order([m])
+		var w = q[2]
+		var life := _life()
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st in w.OPENS)
+		ok(_life() == life and w.st in w.OPENS and w.brain.dodges > 0, "%s: a roll goes through it" % m)
+	# a held one comes later than the other
+	var at := {}
+	for m in ["charge", "charge_late", "stamp", "stamp_late"]:
+		var q := _hill_order([m])
+		var w = q[2]
+		_run(q, 5.0, func(): return w.st in ["paw", "stamp"])
+		at[m] = w.windup
+	ok(at.charge_late > at.charge + 0.5 and at.stamp_late > at.stamp + 0.5, "the late ones hold back")
+	# and what else each can be answered with
+	var q := _hill_order(["rake"])
 	var w = q[2]
 	var life := _life()
-	w._stamp()
-	_run(q, w.warn() + 1.4, func(): return w.st == "prowl")
+	_run(q, 6.0, func(): return w.st == "rake" and w.t > -0.1)
+	var f: Array = w._furrows()
+	ok(f.size() == 3, "three cracks")
+	q[0].player.p = (Vector2(f[0][0] + f[0][1] * 260.0) + Vector2(f[1][0] + f[1][1] * 260.0)) * 0.5
+	_run(q, 1.5)
+	ok(_life() == life, "rake: between two cracks nothing happens")
+	q = _hill_order(["rake"])
+	w = q[2]
+	w._stone_lands({"p": w.p + Vector2(275, 0), "v": 0, "k": 1.0, "r": 0.0})
+	q[0].player.p = w.p + Vector2(370, 0)
+	life = _life()
+	_run(q, 8.0, func(): return w.st in w.OPENS)
+	ok(_life() == life, "rake: nor behind a stone")
+	for x in [["hook", Vector2(-600, 0)], ["whip", Vector2(0, 420)], ["stamp", Vector2(0, 700)], ["drop", Vector2(0, 700)]]:
+		q = _hill_order([x[0]])
+		w = q[2]
+		life = _life()
+		_run(q, 5.0, func(): return w.st == x[0] and w.t > (w.AIR * 0.6 if x[0] == "drop" else -0.15))
+		q[0].player.p = w.p + x[1]
+		_run(q, 5.0, func(): return w.st in w.OPENS)
+		ok(_life() == life and w.st in w.OPENS, "%s: away from it, nothing" % x[0])
+	_leave()
+
+func test_hill_openings():
+	for k in ["wind", "stuck", "pant"]:
+		var q := _hill_order(["whip"], k)
+		var w = q[2]
+		w.changed = k == "pant"
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st == k and w.wane < 2.0)
+		var on := "spine" if k == "pant" else "brow"
+		var hp0: float = w.hp
+		w._strike(on, 100.0)
+		ok(w.st == k and w.open() > 0.95 and hp0 - w.hp > 95.0, "%s: it lies open to you now" % k)
+		var up: int = w.spots.filter(func(x): return x[1] == on and (x[0] as Vector2).distance_to(q[0].player.p) < 480.0).size()
+		ok(up >= 2, "%s: and near enough to shoot (%d)" % [k, up])
+		_run(q, 8.0, func(): return w.st == "prowl")
+		ok(w.st == "prowl", "%s: then it is over" % k)
+	# rock ends an order early
+	var q := _hill_order(["charge", "hook"])
+	var w = q[2]
+	_run(q, 5.0, func(): return w.st == "charge")
+	w._crash(w.p + w.fwd() * 170.0, 1.0, 0.2)
+	ok(w.st == "stun" and w.brain.seq.is_empty() and w._swap("charge") != "charge", "run into rock, it forgets what came next, and won't charge again at once")
+	# what is broken off, it can't do any more
+	q = _hill()
+	w = q[2]
+	w.changed = true
+	for k in ["knees", "horns", "shell"]:
+		w.part[k] = 0.0
+	ok(["stamp", "stamp_late", "tread", "drop", "hook", "hook_back", "rake", "shake", "sap"].all(func(m): return w._swap(m) in ["charge", "whip"]), "a broken piece takes its attacks with it")
+	w.part.brow = 0.0
+	w.move = "charge"
+	ok(w._swap("charge") == "whip", "and without its brow it can't charge twice")
+	q[1].phase = "last"
+	ok(w._swap("sap") == "whip", "nor at all by its wall")
+	_leave()
+
+func test_hill_again():
+	var q := _hill_order(["stamp"])
+	var sc = q[0]
+	var h = q[1]
+	var w = q[2]
+	_run(q, 1.0)
+	w.part.horns = 0.0
+	w.hp = w.top * 0.7
+	sc.die()
+	ok(not sc.dead and h.down > 0.0 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")
+	_run(q, h.DOWN_T + 0.1)
+	ok(h.down <= 0.0 and sc.player.p.distance_to(h.camp) < 160.0 and sc.quick_rolls(), "you wake at the camp, and rolls come quickly here")
+	ok(w.broken("horns") and w.frac() > 0.85 and w.st == "prowl", "what you broke stays broken, and this part of the fight begins again")
+	q = _hill_order(["roar"])
+	q[2].hp = q[2].top * 0.05
+	q[0].die()
+	_run(q, q[1].DOWN_T + 0.1)
+	ok(q[1].phase == "last" and q[2].st == "last" and q[2].frac() >= q[2].FLEE - 0.01, "and at its wall it waits for you there")
+	_leave()
+
+func test_hill_moves():
+	# the ring runs out from a stamp
+	var q := _hill_order(["stamp"])
+	var w = q[2]
+	_run(q, 5.0, func(): return w.st == "stamp" and w.t > -0.1)
+	q[0].player.p = w._stamp_at() + Vector2(200, 0)
+	var life := _life()
+	_run(q, 1.2)
 	ok(_life() < life, "the ring from its stamp reaches further than its feet")
+	# hot sap lies there
+	q = _hill_order(["sap"])
+	w = q[2]
+	_run(q, 7.0, func(): return not w.pools.is_empty())
+	ok(not w.pools.is_empty() and w.open() > 0.9, "it spits sap, its back wide open")
+	_run(q, 3.0, func(): return w.st in w.OPENS)
+	w.fly = []
+	q[0].player.p = w.pools[-1].p
+	life = _life()
+	_run(q, 0.7)
+	ok(_life() < life, "which burns")
+	# it comes down where you are, never on rock
+	q = _hill_order(["drop"])
+	w = q[2]
+	var high := [0.0]
+	_run(q, 7.0, func():
+		high[0] = maxf(high[0], w.lift)
+		return w.st == "drop" and w.struck)
+	ok(high[0] > 120.0 and w.p.distance_to(q[0].player.p) < 260.0, "a hill can jump")
+	q[1].slabs[0].state = 0
+	ok(w._drop_at(q[1].slabs[0].p).distance_to(q[1].slabs[0].p) > 100.0, "not onto standing rock")
 	# stones
 	q = _hill()
 	w = q[2]
 	life = _life()
-	w._shake()
+	w._do("shake")
 	_run(q, w.warn() + 0.3, func(): return not w.fly.is_empty())
 	ok(w.fly.size() == 2 and w.left() == 3 and w.marks().size() >= 2, "it shakes two stones off its back")
 	_run(q, 1.3)
@@ -855,36 +1001,18 @@ func test_hill_soft():
 	w.part.knees = 4.0
 	w._strike("knees", 60.0)
 	ok(w.broken_parts() == ["knees"] and w.st == "stun", "a knee gives, and it goes down on it")
-	for i in range(40):
-		w._to("prowl")
-		w.wary = 0
-		w._choose()
-		if w.st == "stamp":
-			break
-	ok(w.st != "stamp", "with that knee it stamps no more")
 	w.part.horns = 4.0
 	w._strike("horns", 60.0)
 	ok(w.broken("horns") and w.pieces().filter(func(x): return x.gone).size() == 2, "horns break off too")
-	# hurt enough it splits, charges twice, and stops for breath
-	w.part.brow = w.part_top("brow")                   # with the brow gone it only manages one
+	# hurt enough it splits
 	w._to("prowl")
 	w.hp = w.top * (w.TURN - 0.02)
 	_run(q, 0.1)
 	ok(w.changed and w.st == "burst", "hurt, its shell splits")
-	var runs := 0
-	var was := ""
-	for i in range(int(14.0 / STEP)):
-		q[0].player.p = w.p + w.fwd() * 380.0 + w.fwd().orthogonal() * (180.0 if w.st == "charge" else 0.0)
-		q[0].player.p = q[1].inside(q[0].player.p, 60.0)
-		q[0].t += STEP
-		q[1].step(STEP)
-		if w.st != was:
-			was = w.st
-			runs += 1 if was == "charge" else 0
-		if w.st in ["pant", "prowl", "stun"]:
-			break
-	ok(runs == 2 and w.st == "pant" or w.st == "stun", "it runs at you twice, then stands with its spine showing (%d, %s)" % [runs, w.st])
-	w._to("pant")
+	w._wound(w.top)
+	ok(is_equal_approx(w.frac(), w.FLEE), "one part of the fight doesn't run into the next")
+	w._open("pant")
+	w.wane = 5.0
 	_run(q, 1.2)
 	ok(w.open() > 0.8 and w.spots.any(func(x): return x[1] == "spine"), "and you can shoot it there")
 	# nearly beaten it limps home, and roars
@@ -897,10 +1025,11 @@ func test_hill_soft():
 		return q[1].phase == "last")
 	ok(q[1].phase == "last" and not w.wounds.is_empty(), "leaving a trail, home to the wall")
 	var from := Vector2.ZERO
+	_order(w, ["roar"], "pant")
 	_run(q, 8.0, func():
 		if w.st != "roar":
 			q[0].player.p = w.p + Vector2(0, 390)
-		return w.st == "roar" and w.t > w.warn() + 0.1)
+		return w.st == "roar" and w.t > 0.1)
 	from = q[0].player.p
 	_run(q, 1.0)
 	ok(w.st == "roar" and w.mouth != Vector2.INF and q[0].player.p.distance_to(w.p) > from.distance_to(w.p) + 30.0, "it roars, mouth wide open, and the gale pushes you back")
@@ -1121,6 +1250,17 @@ func test_kraken_end():
 	_run([sc, h, h.beast], 5.0)
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0) and not h.lake.hole(l.p), "it lies where you can reach it")
+	var hp3: Vector3 = h.beast.hp3
+	var c: Vector2 = h.field.position + h.field.size * Vector2(0.5, 0.455)      # out on the lake, far from the shore
+	h.beast.hp3 = Vector3(c.x, c.y, hp3.z)
+	for y in range(-180, 181, 2):                      # every bit of lake within reach of its face
+		for x in range(-180, 181, 2):
+			var n: int = h.lake._i(c + Vector2(x, y))
+			if n >= 0 and h.lake.data[n + 2] >= 128:
+				h.lake.data[n] = 0
+	l = h.beast.loot_at()
+	ok(not sc.blocked(l.p, 6.0) and h.lake.firm(l.p, 12.0), "also with the ice gone all round its head")
+	h.beast.hp3 = hp3
 	var parts: Array = h.beast.loot()
 	ok(parts.size() == 1 + (m.hunt.broken as Array).size() and str(parts[0].k) == "kr_ink", "a part for every piece you broke (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
