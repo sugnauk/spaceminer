@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://div1s5jjts8nq"
-path="res://.godot/imported/vx_sk_trawler_magnet.png-3350006589b1ccb90364a2b34976d9bb.ctex"
+uid="uid://bso83156nvkb0"
+path="res://.godot/imported/vx_sk_strap_2.png-2f5ad63adb497f09efc47164a41af030.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_sk_trawler_magnet.png"
-dest_files=["res://.godot/imported/vx_sk_trawler_magnet.png-3350006589b1ccb90364a2b34976d9bb.ctex"]
+source_file="res://assets/voxel/vx_sk_strap_2.png"
+dest_files=["res://.godot/imported/vx_sk_strap_2.png-2f5ad63adb497f09efc47164a41af030.ctex"]
 
 [params]
 

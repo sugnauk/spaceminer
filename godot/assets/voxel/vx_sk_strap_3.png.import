@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckdw22qdqevon"
-path="res://.godot/imported/vx_sk_mule_shelf.png-e9b9eeed4a82e8ecce49a429e170102d.ctex"
+uid="uid://5jppp6u14pgl"
+path="res://.godot/imported/vx_sk_strap_3.png-dc0363cffe8f9030edad7ef4b4df57f6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_sk_mule_shelf.png"
-dest_files=["res://.godot/imported/vx_sk_mule_shelf.png-e9b9eeed4a82e8ecce49a429e170102d.ctex"]
+source_file="res://assets/voxel/vx_sk_strap_3.png"
+dest_files=["res://.godot/imported/vx_sk_strap_3.png-dc0363cffe8f9030edad7ef4b4df57f6.ctex"]
 
 [params]
 

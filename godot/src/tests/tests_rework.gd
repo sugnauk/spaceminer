@@ -3847,6 +3847,15 @@ func test_ship_decks():
 			if str(r[0]) != "nose" and not rooms.has(str(r[0])):
 				far.append(r[0])
 		ok(far.is_empty(), "%s: you can walk to every room and fitting %s" % [key, far])
+		# a full hold: every crate is there to see, and you can still get by
+		var had: Array = g.S.cargo.duplicate()
+		g.S.cargo.fill(0)
+		for i in range(3):
+			g.S.cargo[i] = int(h.cargo) * int(g.ship.CELL_UNITS) / 3
+		lay.refresh_crates(g.hold)
+		ok(not lay.crate_props.is_empty() and lay.crate_over == 0, "%s: a full load all fits in her hold (%d left out)" % [key, lay.crate_over])
+		ok(lay.leaves_way(lay.crate_solids), "%s: with a way left through it" % key)
+		g.S.cargo = had
 		if lay.first_row("hab") >= 0:
 			var door: Vector2 = lay.tile(lay.door_x(5), 6)
 			ok(lay.leaves_way([]) and not lay.leaves_way([Rect2(door - Vector2(14, 12), Vector2(28, 24))]), "%s: furniture may not shut a doorway" % key)

@@ -47,6 +47,7 @@ const Decks := preload("res://src/stations/ship_decks.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const V := 1.5
+const CRATE_CELLS := {"2x2": Vector2(2, 2), "1x2": Vector2(1, 2), "1x1": Vector2(1, 1)}
 const SLAB := 11                 # rows of a painted deck to a model (ship_decks.py)
 const SLAB_Z := 6.75             # they are thin: they lie at the top of the deck
 const SUN := Vector2(0.28, 0.5)  # shadow offset per unit of height
@@ -81,6 +82,7 @@ const LAMPS := {
 }
 
 var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)
+var crate_over := 0              # units of cargo the hold had no room to show
 var walked: Array = []           # walk()
 var maker := "opt"               # whose kit the bridge, hold and structure are
 var mate := "opt"                # and the crew quarters
@@ -826,8 +828,39 @@ func refresh_crates(hold):
 				if layer == 0:
 					var hs := Vector2(float(c.w), float(c.h)) * T * 0.25
 					crate_solids.append(Rect2(bp - hs, hs * 2.0))
+			var next: Array = queues[(side + 1) % bays.size()]
 			for c in pk.overflow:
-				queues[(side + 1) % bays.size()].append({"id": c.id, "units": c.units})
+				if not next.is_empty() and str(next[-1].id) == str(c.id):
+					next[-1] = {"id": c.id, "units": int(next[-1].units) + int(c.units)}      # in one lot, so in big crates
+				else:
+					next.append({"id": c.id, "units": c.units})
+	crate_over = 0
+	for q in queues:
+		for lot in q:
+			crate_over += int(lot.units)
+	if not drawn.is_empty():
+		_strap(bays)
+
+## Straps over the stacks of a drawn deck's hold: one to a tile, on every
+## other row, where four cells stand equally high.
+func _strap(bays: Array):
+	var high := {}                   # half tile: layers
+	for c in crate_props:
+		var layer := roundi((float(c[3]) - DECK_Z) / 15.0) + 1
+		var sz: Vector2 = CRATE_CELLS[str(c[0]).right(3)]
+		if float(c[2]) != 0.0:
+			sz = Vector2(sz.y, sz.x)
+		var q: Vector2 = ((c[1] - o) / T * 2.0 - sz * 0.5).round()
+		for y in range(int(sz.y)):
+			for x in range(int(sz.x)):
+				high[Vector2i(q) + Vector2i(x, y)] = layer
+	for b in bays:
+		for r in range(int(b[1]), int(b[1]) + int(b[3]), 2):
+			for x in range(int(b[0]), int(b[0]) + int(b[2])):
+				var n: int = high.get(Vector2i(x, r) * 2, 0)
+				if n > 0 and [Vector2i(1, 0), Vector2i(0, 1), Vector2i.ONE].all(func(d): return high.get(Vector2i(x, r) * 2 + d, 0) == n):
+					var p := tile(x + 0.5, r + 0.5)
+					crate_props.append(["vx_sk_strap_%d" % n, p, 0.0, DECK_Z, p.y + 13.0 + n * 0.5, Color(0, 0, 0, 1)])
 
 ## Storage drawn with what is in it: a gun in each filled bay of the gun
 ## walls, a suit standing in each filled pod (stations/armoury_wall.gd),

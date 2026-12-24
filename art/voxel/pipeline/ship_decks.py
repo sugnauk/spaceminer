@@ -9,7 +9,7 @@ Run from the repo root:
 | Ship | What she is | Her own pieces |
 |---|---|---|
 | nomad | a home for a year away | bar, ring (sunken sofa), window (seat), chart, bed, basin, shower, crops, tree, drone, kit |
-| trawler | a working boat | range, booth, barrels, coats, berth, winch, sorter, nets, magnet, bins |
+| trawler | a working boat | range, booth, barrels, coats, berth, winch, sorter, nets |
 | halberd | built round her guns | gunner, brief, weights, carousel, shells, berth, shield |
 
 The small ships are in ship_decks_small.py.
@@ -265,35 +265,39 @@ def trawler_deck():
     d.put(d.area(0.0, 5, 2.6, 6.35) & ((d.u + d.v) % 8 == 0), "hdeck3")
     d.put(d.area(0.0, 6.35, 2.6, 6.42) | d.area(2.55, 5, 2.62, 6.42), "copper", 1)
     # the berths: canvas and rag rugs
-    be = d.area(0, 9, 7, 13)
+    be = d.area(0, 9, 7, 12)
     d.planks(be, ("wood_warm2", "bark", "wood_warm2"), "bark2", 7, "y", 31)
-    for x, y, a, b, mats in ((2.1, 11.0, 0.62, 0.95, ("red2", "ochre", "ivory2", "teal2")), (4.6, 11.6, 0.55, 0.75, ("blue2", "ivory2", "rusty"))):
+    for x, y, a, b, mats in ((2.2, 10.9, 0.62, 0.85, ("red2", "ochre", "ivory2", "teal2")), (5.6, 11.0, 0.62, 0.7, ("blue2", "ivory2", "rusty"))):
         q = np.sqrt(((d.X - x) / a) ** 2 + ((d.Y - y) / b) ** 2)
         for k in range(8):
             d.put(be & (q >= k / 8.0) & (q < (k + 1) / 8.0), mats[k % len(mats)], 1)
     # the working deck: chequer plate, gratings that drain, wet everywhere
-    wd = d.area(0, 13, 7, 20)
+    wd = d.area(0, 12, 7, 17.6)
     d.put(wd, "floor3")
     d.put(wd & (((d.u + d.v) % 10 == 0) & ((d.u // 5) % 2 == 0)), "hdeck")
     d.put(wd & (((d.u - d.v) % 10 == 0) & ((d.u // 5) % 2 == 1)), "hdeck")
-    d.plates(wd, (1.9, 5.3), (14.4, 18.2), "dark", "hdeck2")
-    d.grate(d.area(0.35, 18.35, 1.75, 19.3))
-    d.grate(d.area(1.55, 13.95, 2.45, 17.9), step=5)
-    d.grate(d.area(5.55, 14.7, 6.35, 17.7), step=5)
-    haz = d.area(2.62, 14.72, 5.38, 17.68, 0.3) & ~d.area(2.78, 14.88, 5.22, 17.52, 0.2)
+    d.plates(wd, (1.9, 5.3), (13.4, 17.0), "dark", "hdeck2")
+    d.grate(d.area(1.42, 13.0, 2.2, 16.9), step=5)
+    d.grate(d.area(5.3, 13.6, 6.2, 16.7), step=5)
+    haz = d.area(2.37, 13.72, 5.13, 16.68, 0.3) & ~d.area(2.53, 13.88, 4.97, 16.52, 0.2)
     d.put(haz, "hazard_k")
     d.put(haz & (np.mod(d.X * 3 + d.Y * 3, 1) < 0.5), "ochre")
-    for x, y, a, b in ((2.0, 14.1, 0.5, 0.2), (3.4, 18.5, 0.75, 0.3), (5.0, 14.2, 0.4, 0.22), (6.1, 18.6, 0.35, 0.5), (1.6, 17.9, 0.3, 0.2), (4.7, 19.4, 0.4, 0.18)):
+    for x, y, a, b in ((1.7, 13.1, 0.5, 0.2), (3.3, 17.2, 0.75, 0.3), (4.8, 13.2, 0.4, 0.22), (1.2, 17.2, 0.4, 0.22)):
         q = ((d.X - x) / a) ** 2 + ((d.Y - y) / b) ** 2 + 0.3 * np.sin(d.X * 7 + d.Y * 5)
         d.put(wd & (d.h == 0) & (q < 1), "liq_puddle")
     d.wear(wd & (d.h == 0), "rusty", 22, 6, 0.3)
-    # the hold: heavy timbers over the steel, a drag mark down the middle
-    ho = d.area(0, 20, 7, 26)
+    # the hold runs on from it: heavy timbers, a steel sill, the bays marked
+    # out in worn paint, a drag mark down the middle
+    ho = d.area(0, 17.6, 7, 26)
     d.planks(ho, ("bark", "wood_warm2", "bark"), "bark2", 12, "x", 17)
     d.put(ho & ((np.abs(d.X - 1.95) < 0.07) | (np.abs(d.X - 5.05) < 0.07)), "steel2", 1)
     n2 = np.random.RandomState(8).rand(*d.c.shape)
     d.put(ho & (np.abs(d.X - 3.5 - 0.25 * np.sin(d.Y * 1.3)) < 0.32) & (n2 > 0.8), "wood_warm")
     d.wear(ho, "bark2", 24, 7, 0.7)
+    d.put(d.area(0, 17.55, 7, 17.7), "steel2", 1)
+    for x0, x1, y0 in ((0.04, 1.86, 18.02), (5.14, 6.96, 17.72)):
+        q = d.area(x0, y0, x1, 24.98) & ~d.area(x0 + 0.06, y0 + 0.06, x1 - 0.06, 24.92)
+        d.put(q & (n2 > 0.3), "ochre")
     d.put(d.area(2, 25.4, 5, 26) & (np.mod(d.X * 3 + d.Y * 3, 1) < 0.5), "ochre")
     return d
 
@@ -1021,51 +1025,6 @@ def nets():
     return m
 
 
-def magnet():
-    """A spare magnet off the booms, on its trestle: a ribbed disc as wide as
-    a table, chains, half a door still stuck to it."""
-    m = model(64, 56, 46)
-    X, Y = K.xy(m)
-    gx, gy, gz = m._grid()
-    for x in (-26, 22):
-        line3(m, (x, -20, 0), (x + 2, 0, 40), "gunmetal", r=1.6)
-        line3(m, (x, 20, 0), (x + 2, 0, 40), "gunmetal", r=1.6)
-    line3(m, (-25, 0, 41), (25, 0, 41), "teal2", r=2)
-    q = np.hypot(gx, gy)
-    m.fill((q < 21) & (gz >= 8) & (gz < 17), "red2")
-    m.fill((q < 21) & (q > 18) & (gz >= 8) & (gz < 12), "steel2")
-    ang = np.degrees(np.arctan2(gy, gx))
-    m.fill((q < 18) & (gz >= 17) & (gz < 19), "gunmetal")
-    m.fill((q < 18) & (q > 6) & (gz >= 19) & (gz < 20) & (np.mod(ang, 30) < 9), "red2")
-    m.fill((q < 6) & (gz >= 19) & (gz < 23), "copper")
-    for a in (30, 150, 270):
-        x, y = 12 * math.cos(math.radians(a)), 12 * math.sin(math.radians(a))
-        for k in range(9):
-            t = k / 9.0
-            m.ellipsoid((x * (1 - t), y * (1 - t), 20 + t * 20), (1.5, 1.5, 1.2), "steel" if k % 2 else "steel2")
-    m.box(-14, -20, 4, 4, -6, 8, "atlas_cream2")
-    m.box(-11, -21, 4, -4, -19, 7, "rusty")
-    for x, y, c in ((12, -10, "copper"), (8, 9, "steel"), (-9, 12, "rusty")):
-        m.box(x, y, 5, x + 5, y + 3, 8, c)
-    return m
-
-
-def bins():
-    """Bins of sorted scrap against the wall, chalk marks on their fronts."""
-    m = model(72, 32, 26)
-    rnd = random.Random(5)
-    for i, (x0, w, c, cols) in enumerate(((-34, 21, "teal2", ("copper", "brass", "copper")), (-11, 24, "rusty", ("steel", "steel2", "bare_metal")), (15, 19, "olive2", ("rust", "orange2", "gunmetal")))):
-        h = (15, 18, 13)[i]
-        body(m, TID, x0, -11 + i % 2 * 3, 0, x0 + w, 12, h, c, r=2)
-        X, Y = K.xy(m)
-        cut_top(m, (X > x0 + 2) & (X < x0 + w - 2) & (Y > -8 + i % 2 * 3) & (Y < 10), 4, "dark")
-        for _ in range(20):
-            cx, cy = rnd.uniform(x0 + 4, x0 + w - 4), rnd.uniform(-5, 8)
-            a = rnd.uniform(0.8, 3)
-            m.box(cx - a, cy - a * 0.7, h - 5, cx + a, cy + a * 0.7, h - 2 + rnd.uniform(0, 4), rnd.choice(cols))
-        for k in range(i + 1):
-            front(m, x0 + 5 + k * 3, x0 + 6 + k * 3, 4, 10, "ivory2")
-    return m
 
 
 # ================================================================ the Halberd
@@ -1325,6 +1284,18 @@ def shield():
     return m
 
 
+def strap(n):
+    """A ratchet strap over a tile of crates n high (ship_layout._strap)."""
+    m = model(36, 6, 72)
+    top = 20 * n + 4
+    for x in (-17, 16):
+        m.box(x, -1, 0, x + 1, 1, top, "opt_yellow2")
+    m.box(-17, -1, top - 1, 17, 1, top, "opt_yellow2")
+    m.box(4, -2, top - 1, 9, 2, top + 1, "steel2")
+    m.box(5, -1, top + 1, 8, 1, top + 2, "red2")
+    return m
+
+
 def mirrored(m):
     m.g = np.ascontiguousarray(m.g[::-1])
     return m
@@ -1333,11 +1304,12 @@ def mirrored(m):
 PIECES = {
     "nomad": {"part": lambda: part(HLX), "bar": bar, "ring": ring, "window": window, "chart": chart, "bed": bed, "basin": basin, "shower": shower,
               "crops": crops, "crops_v2": lambda: crops(1), "tree": tree, "drone": drone, "kit": kit},
-    "trawler": {"part": lambda: part(TID), "range": range_, "booth": booth, "coats": lambda: atelier.turn(coats(), 1), "barrels": barrels, "berth": berth, "berth_e": lambda: mirrored(berth()), "winch": winch,
-                "sorter": sorter, "nets": nets, "magnet": magnet, "bins": bins},
+    "trawler": {"part": lambda: part(TID), "range": range_, "booth": booth, "coats": lambda: atelier.turn(coats(), 1), "barrels": barrels, "berth": berth, "winch": winch,
+                "sorter": sorter, "nets": nets},
     "halberd": {"part": lambda: part(WAR), "gunner": gunner, "gunner_e": lambda: mirrored(gunner()), "brief": brief, "mess": mess, "weights": weights, "carousel": carousel,
                 "shells": shells, "shells_e": lambda: mirrored(shells()), "berth": war_berth, "shield": shield},
 }
+PIECES["strap"] = {str(n): (lambda n=n: strap(n)) for n in (1, 2, 3)}
 DECKS = {"nomad": nomad_deck, "trawler": trawler_deck, "halberd": halberd_deck}
 
 
@@ -1350,7 +1322,7 @@ def main():
     for ship, pieces in PIECES.items():
         todo = {"vx_sk_%s_%s" % (ship, p): f for p, f in pieces.items() if not want or ship in want or p in want}
         if not want or ship in want or "deck" in want:
-            todo.update(DECKS[ship]().slabs(ship))
+            todo.update(DECKS[ship]().slabs(ship) if ship in DECKS else {})
         for n, f in todo.items():
             m = f()
             man = m.export(n, blend=False, preview=False)

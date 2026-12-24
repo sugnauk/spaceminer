@@ -8,13 +8,13 @@ godot/src/stations/ship_decks_small.gd.
 | sparrow | stripped for speed | pod (sleeper), desk (the wing she flies on, cups) |
 | prospector | a camper for one with a pan | cot, dinette, finds, sluice |
 | cutter | drill workshop | bits (bench), cot, lunch, spare (drill), slurry |
-| mule | a trucker's home | sleeper, diner, juke, shelf_w, shelf_e, trolley |
+| mule | a trucker's home | sleeper, diner, juke, trolley |
 | pilgrim | two pilots, two drones, tea | cot, tea, cradle_a, cradle_b |
 | kestrel | one pilot between scrambles | tally, missiles, chair, belts |
 | hound | a hunter, a cell and a dog | board, dog, desk |
 """
 
-from ship_decks import (HLX, WAR, K, M, S, Deck, body, cushion, cut_top, door, front, line3, mirrored, model, noise, np,
+from ship_decks import (HLX, WAR, K, M, S, Deck, body, cushion, cut_top, door, front, line3, model, noise, np,
                         paint, rod, rr_mask, shell)
 
 OPT, ATL, CRV = S["opt"], S["atl"], S["crv"]
@@ -377,6 +377,7 @@ def cutter_deck():
     ho = d.area(0, 11, 5, 13)
     d.put(ho, "floor3")
     d.plates(ho, (1.0, 4.0), (12.2,), "dark", "hdeck2")
+    d.put(d.area(0, 10.95, 5, 11.05), "opt_yellow2")
     d.text("DRY", 1.55, 12.2, 3, "opt_yellow2")
     n = grain(d, 9)
     d.put((wd | ho) & (d.h == 0) & (n > 0.62 + np.abs(d.Y - 10.9) * 0.14), "rock2")
@@ -513,7 +514,7 @@ def mule_deck():
     ho = d.area(0, 8, 7, 14)
     d.planks(ho, ("ter_sand", "wood_warm", "ter_sand"), "wood_warm2", 21, "y", 5)
     d.put(ho & (n > 0.93), "wood_warm2")
-    for x in (1.12, 5.88):
+    for x in (2.08, 4.92):
         r = d.area(x - 0.09, 8.3, x + 0.09, 13.9)
         d.put(r, "steel2", 1)
         d.put(r & (d.v % 10 < 4), "dark", 0)
@@ -607,40 +608,6 @@ def juke():
     front(m, 3, 7, 19, 21, "red", proud=2)
     return m
 
-
-def shelf():
-    """Racks down the side of the box: parcels in every size, strapped in,
-    a guitar and a pot plant going somewhere."""
-    import random
-    m = model(34, 124, 40)
-    rnd = random.Random(12)
-    for y in (-59, -21, 18, 56):
-        m.box(-14, y, 0, -11, y + 3, 32, "steel2")
-        m.box(9, y, 0, 12, y + 3, 22, "steel2")
-    for z, x1 in ((3, 12), (17, 12)):
-        m.box(-14, -59, z, x1, 59, z + 2, "atlas_green")
-    cols = ("wood_warm", "wood_warm", "ochre2", "ivory2", "atlas_green2", "wood_warm", "blue2")
-    for z in (5, 19):
-        y = -55.0
-        while y < 52:
-            a = rnd.randint(9, 17)
-            if z == 19 and -8 < y < 12:
-                y += 10
-                continue
-            h, c, x0 = rnd.randint(7, 11) + (z > 9) * 2, rnd.choice(cols), rnd.randint(-13, -9)
-            x1 = rnd.randint(5, 11)
-            y1 = min(y + a, 56)
-            m.box(x0, y, z, x1, y1 - 1, z + h, c)
-            m.box(x0, (y + y1) / 2 - 1, z + h - 1, x1, (y + y1) / 2 + 1, z + h, "fabric_oat" if c != "ivory2" else "red2")
-            m.box(x1 - 5, y + 2, z + h - 0.9, x1 - 1, y + 5, z + h, "ivory")
-            y += a + rnd.randint(0, 2)
-    m.ellipsoid((-2, -3, 21), (7, 7, 2.4), "wood_warm")                      # the guitar
-    m.ellipsoid((-2, 7, 21), (5, 5, 2.4), "wood_warm")
-    rod(m, -2, 0, 2, 22, 23.6, "dark")
-    m.box(-3, 10, 21, -1, 15, 23, "bark2")
-    for y in (-40, 38):
-        line3(m, (-12, y, 33), (11, y, 33), "red", r=0.9)
-    return m
 
 
 def trolley():
@@ -1023,7 +990,7 @@ PIECES = {
     "sparrow": {"pod": pod, "trophies": trophies},
     "prospector": {"cot": p_cot, "dinette": dinette, "finds": finds, "sluice": sluice},
     "cutter": {"bits": bits, "cot": c_cot, "lunch": lunch, "spare": spare, "slurry": slurry},
-    "mule": {"sleeper": sleeper, "diner": diner, "juke": juke, "shelf": shelf, "shelf_e": lambda: mirrored(shelf()), "trolley": trolley},
+    "mule": {"sleeper": sleeper, "diner": diner, "juke": juke, "trolley": trolley},
     "pilgrim": {"cot": g_cot, "tea": tea, "cradle_a": cradle, "cradle_b": lambda: cradle(1)},
     "kestrel": {"tally": tally, "missiles": missiles, "chair": chair, "belts": belts},
     "hound": {"board": board, "dog": dog, "desk": desk},

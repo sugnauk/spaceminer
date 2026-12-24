@@ -15,7 +15,11 @@ extends RefCounted
 ##          this ship's own as a fourth. At least the storage the worked out
 ##          plan had, or an owner's gear would have nowhere to go.
 ##  set     its own pieces: [piece, x, y, [footprints x0, y0, x1, y1]...]
-##  bays    where the hold's crates stand: [x, y, w, h]
+##  bays    where the hold's crates stand: [x, y, w, h]. Angus's rule: the
+##          hold is as big as what the ship carries. A tile takes four of the
+##          hull's `cargo` cells a layer, three layers at most: haulers and
+##          miners get a full load in about one, everyone else within two and
+##          a half; row in front of the fittings on the bulkhead stays free
 ##  spots   where the crew sit, sleep and stand: [kind, x, y, face in degrees,
 ##          0 east, 90 aft]; ship_layout.spots() lists the kinds
 ##  lights  [x, y, reach, colour, strength]
@@ -32,7 +36,7 @@ const RED := Color(1.0, 0.2, 0.12)
 
 ## How far a bunk of the ship's own reaches from its middle (tiles).
 const BERTHS := {
-	"vx_sk_trawler_berth": Vector2(0.55, 1.2), "vx_sk_trawler_berth_e": Vector2(0.55, 1.2), "vx_sk_halberd_berth": Vector2(1.02, 0.45),
+	"vx_sk_trawler_berth": Vector2(0.55, 1.2), "vx_sk_halberd_berth": Vector2(1.02, 0.45),
 }
 
 const PLANS := {
@@ -60,7 +64,7 @@ const PLANS := {
 			["tree", 2.2, 16.0, [0.7, 15.3, 3.7, 16.95]],
 			["drone", 1.95, 19.5, [0.6, 18.75, 3.3, 20.3]],
 			["kit", 1.3, 17.4, [0.2, 17.0, 2.4, 17.75]]],
-		"bays": [[8, 19, 3, 2]],
+		"bays": [[7, 19, 4, 2]],
 		"spots": [
 			["seat", 6.05, 6.65, 90], ["seat", 7.35, 6.7, 100], ["seat", 8.1, 7.95, 180], ["seat", 6.7, 9.2, -90],
 			["brew", 1.4, 6.3, -90], ["bunk", 0.75, 11.4, 90], ["bunk", 6.9, 11.3, 90],
@@ -73,37 +77,35 @@ const PLANS := {
 			[1.5, 14.9, 2.2, GROW, 1.00], [4.4, 14.9, 2.2, GROW, 1.00], [2.4, 16.0, 2.5, LAMP, 0.75], [6.6, 15.6, 2.5, LAMP, 0.75], [9.7, 14.9, 2.2, WARM, 1.00],
 			[2.0, 18.9, 2.9, LAMP, 0.88], [5.5, 18.6, 2.7, LAMP, 0.69], [9.3, 18.9, 2.9, WARM, 0.88], [5.5, 20.4, 2.2, WARM, 0.62]],
 	},
-	# a working boat: a stove, berths in the side, and a winch in the way
+	# a working boat: a stove, a berth in the side, and the rest is hold, with
+	# a winch in the way
 	"trawler": {
 		"size": [7, 26],
-		"rooms": [["nose", 2], ["bridge", 3], ["hab", 4], ["crew", 4], ["workdeck", 7], ["cargo", 6]],
-		"doors": {5: 3, 9: 4, 13: 2, 20: 4},
+		"rooms": [["nose", 2], ["bridge", 3], ["hab", 4], ["crew", 3], ["cargo", 14]],
+		"doors": {5: 3, 9: 4, 12: 2},
 		"parts": [],
 		"fit": [
 			["galley", 1.2, 5.42, "range"], ["fridge", 4.75, 5.4], ["med_station", 5.85, 5.4],
-			["bunk", 0.72, 11.2, "berth"], ["bunk", 6.28, 11.3, "berth_e"], ["stand", 5.75, 9.45],
-			["wall", 4.6, 13.4], ["bench", 0.95, 13.4],
-			["stand", 0.65, 20.45], ["locker", 2.0, 20.4], ["locker", 3.05, 20.4]],
+			["bunk", 0.72, 10.75, "berth"], ["stand", 5.6, 9.45], ["locker", 6.5, 9.4],
+			["bench", 0.95, 12.4], ["wall", 4.1, 12.4], ["stand", 5.65, 12.45], ["locker", 6.5, 12.4]],
 		"set": [
 			["booth", 1.45, 7.72, [0.1, 6.75, 0.75, 8.75], [0.1, 8.05, 2.7, 8.75], [0.85, 6.95, 2.4, 8.05]],
 			["barrels", 6.5, 7.3, [6.1, 6.3, 7.0, 8.3]],
 			["coats", 2.45, 9.3, [1.15, 9.0, 3.75, 9.6]],
-			["winch", 4.0, 16.2, [2.75, 14.95, 5.25, 17.5]],
-			["sorter", 0.7, 16.35, [0.1, 14.85, 1.3, 17.9]],
-			["nets", 6.6, 16.1, [6.3, 14.5, 7.0, 17.7]],
-			["magnet", 5.85, 18.85, [5.05, 18.2, 6.7, 19.4]],
-			["bins", 5.98, 20.45, [5.2, 20.0, 7.0, 20.85]]],
-		"bays": [[0, 22, 2, 3], [5, 21, 2, 4]],
+			["winch", 3.75, 15.2, [2.5, 13.95, 5.0, 16.5]],
+			["sorter", 0.7, 15.35, [0.1, 13.85, 1.3, 16.9]],
+			["nets", 6.6, 15.1, [6.3, 13.5, 7.0, 16.7]]],
+		"bays": [[0, 18, 2, 7], [5, 17, 2, 8]],
 		"spots": [
 			["seat", 0.45, 7.05, 0], ["seat", 0.45, 7.75, 0], ["seat", 1.3, 6.75, 90], ["seat", 2.05, 6.75, 90],
-			["brew", 2.1, 6.1, -90], ["bunk", 0.72, 11.1, 90], ["bunk", 6.28, 11.2, 90],
-			["helm", 5.1, 3.9, -90], ["gun", 1.9, 3.9, -90], ["engine", 2.05, 16.3, 0], ["med", 5.85, 6.2, -90], ["hold", 3.4, 22.0, 90]],
+			["brew", 2.1, 6.1, -90], ["bunk", 0.72, 10.65, 90], ["bunk", 0.72, 11.2, 90],
+			["helm", 5.1, 3.9, -90], ["gun", 1.9, 3.9, -90], ["engine", 1.9, 15.3, 0], ["med", 5.85, 6.2, -90], ["hold", 3.4, 18.4, 90]],
 		"lights": [
 			[3.5, 3.3, 2.9, WARM, 0.94],
 			[1.0, 6.1, 2.1, FIRE, 1.00], [1.7, 7.5, 1.9, WARM, 1.00], [5.3, 6.0, 1.8, WARM, 0.69], [5.4, 8.0, 1.8, WARM, 0.62],
-			[1.0, 10.6, 1.7, WARM, 1.00], [6.0, 10.9, 1.7, WARM, 0.94], [3.4, 11.6, 2.1, LAMP, 0.56],
-			[4.0, 15.4, 2.9, LAMP, 1.00], [1.0, 16.4, 2.2, WARM, 1.00], [1.2, 14.1, 1.8, SKY, 0.69], [4.7, 13.9, 1.8, SKY, 0.62], [5.4, 18.7, 2.4, LAMP, 0.88], [2.0, 19.0, 2.0, SKY, 0.56],
-			[3.5, 21.6, 2.7, WARM, 0.94], [3.5, 24.0, 2.9, WARM, 0.81]],
+			[1.0, 10.2, 1.7, WARM, 1.00], [5.6, 10.6, 1.8, WARM, 0.80], [3.4, 10.9, 2.0, LAMP, 0.56],
+			[3.8, 14.4, 2.9, LAMP, 1.00], [1.0, 15.4, 2.2, WARM, 1.00], [1.2, 13.1, 1.8, SKY, 0.69], [4.3, 13.0, 1.8, SKY, 0.62], [5.9, 16.0, 2.0, LAMP, 0.70],
+			[1.2, 18.6, 2.6, WARM, 0.90], [5.8, 18.6, 2.6, WARM, 0.90], [3.5, 21.2, 2.9, LAMP, 0.85], [1.4, 23.6, 2.6, WARM, 0.85], [5.6, 23.6, 2.6, WARM, 0.85]],
 	},
 	# built round her guns: the crew sleep behind the magazine
 	"halberd": {

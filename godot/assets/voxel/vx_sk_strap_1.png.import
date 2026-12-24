@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bmqv3uc4uci8o"
-path="res://.godot/imported/vx_sk_trawler_bins.png-731bae7e72f9aab614fc36b4082ea722.ctex"
+uid="uid://cmjpcutge45vm"
+path="res://.godot/imported/vx_sk_strap_1.png-b5c284b692467f59265855d59404ec43.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_sk_trawler_bins.png"
-dest_files=["res://.godot/imported/vx_sk_trawler_bins.png-731bae7e72f9aab614fc36b4082ea722.ctex"]
+source_file="res://assets/voxel/vx_sk_strap_1.png"
+dest_files=["res://.godot/imported/vx_sk_strap_1.png-b5c284b692467f59265855d59404ec43.ctex"]
 
 [params]
 
