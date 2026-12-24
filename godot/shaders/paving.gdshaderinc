@@ -43,7 +43,7 @@ int pave_fans(vec2 p, bool fine, out float h) {
 	vec2 f = vec2(fract(s), fract(d / 5.0));
 	if (f.x < 0.13 || f.y < 0.15) { h = -0.5; return 118; }
 	float t = h21(vec2(floor(s), ring) + best * 0.37);
-	if (ring > 6.5) return t > 0.5 ? 44 : 28;    // a rim of blue stone round each fan
+	if (ring > 6.5) return t > 0.6 ? 209 : (t > 0.2 ? 44 : 90);    // a rim of blue stone round each fan
 	return t > 0.8 ? 60 : (t > 0.42 ? 128 : (t > 0.12 ? 129 : 119));
 }
 
@@ -71,7 +71,7 @@ int pave_basalt(vec2 p, bool fine, out float h) {
 	float heat = vnoise(p * 0.011 + 5.0) + (vnoise(p * 0.05 + 61.0) - 0.5) * 0.3;
 	if (in_d < 0.9) {
 		h = -1.0;
-		return heat > 0.74 ? 156 : (heat > 0.66 ? 49 : (heat > 0.6 ? 159 : 95));
+		return heat > 0.8 ? 156 : (heat > 0.7 ? 49 : (heat > 0.63 ? 159 : 95));
 	}
 	float t = h21(id + 2.0);
 	h = t > 0.7 ? 0.5 : 0.0;
@@ -93,14 +93,14 @@ int pave_facets(vec2 p, bool fine, out float h) {
 		if (e < 0.6) { h = -0.5; return 177; }
 		return t > 0.75 ? 102 : (up ? 176 : 90);
 	}
-	if (e < 0.7) return 173;                     // a bright cut edge
+	if (e < 0.7) return 102;                     // a bright cut edge
 	// each stone is cut in three faces that meet in its middle
 	int face = b.x < b.y ? (b.x < b.z ? 0 : 2) : (b.y < b.z ? 1 : 2);
 	h = e > 6.0 ? 0.5 : 0.0;
-	if (t > 0.93) return face == 0 ? 175 : (face == 1 ? 184 : 169);
-	if (t > 0.6) return face == 0 ? 169 : (face == 1 ? 170 : 96);
-	if (t > 0.3) return face == 0 ? 102 : (face == 1 ? 176 : 170);
-	return face == 0 ? 170 : (face == 1 ? 171 : 176);
+	if (t > 0.97) return face == 0 ? 173 : (face == 1 ? 96 : 169);
+	if (t > 0.78) return face == 0 ? 96 : (face == 1 ? 171 : 170);
+	if (t > 0.4) return face == 0 ? 176 : (face == 1 ? 177 : 90);
+	return face == 0 ? 90 : (face == 1 ? 192 : 91);
 }
 
 int pave_flags(vec2 p, bool fine, out float h) {
@@ -133,12 +133,11 @@ int pave_flags(vec2 p, bool fine, out float h) {
 	e = e * cell + (vnoise(p * 0.5) - 0.5) * 1.0;
 	if (e < 1.5) {
 		h = -0.5;
-		return snow > 0.55 ? 196 : (vnoise(p * 0.12 + 3.0) > 0.45 ? 146 : 201);
+		return snow > 0.6 ? 168 : (vnoise(p * 0.12 + 3.0) > 0.45 ? 146 : 201);
 	}
-	if (snow > 0.7) { h = 0.5; return snow > 0.74 ? 1 : 196; }      // a drift nobody has swept
+	if (snow > 0.78) { h = 0.5; return snow > 0.8 ? 167 : 168; }      // a drift nobody has swept
 	float t = h21(near_c + 23.0);
-	if (e < 2.4 && snow > 0.5) return 195;
-	return t > 0.8 ? 208 : (t > 0.5 ? 209 : (t > 0.2 ? 194 : 40));
+		return t > 0.8 ? 208 : (t > 0.5 ? 209 : (t > 0.2 ? 178 : 194));
 }
 
 int pave(int kind, vec2 p, bool fine, out float h) {
@@ -150,4 +149,4 @@ int pave(int kind, vec2 p, bool fine, out float h) {
 
 // the line of light along the edge of a raised terrace, and dirt on the stone
 int pave_line(int kind) { int l[5] = int[](53, 189, 49, 191, 163); return l[kind]; }
-int pave_dirt(int kind) { int l[5] = int[](104, 118, 101, 171, 201); return l[kind]; }
+int pave_dirt(int kind) { int l[5] = int[](104, 118, 101, 171, 194); return l[kind]; }
