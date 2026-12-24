@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_stacks_yard",
+ "voxel": 1.5,
+ "w": 162,
+ "h": 94,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

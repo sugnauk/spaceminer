@@ -23,6 +23,14 @@ const KINDS := {
 	"quench": {"room": Vector2(256, 208), "solid": [Rect2(-104, -80, 208, 160)], "reach": Vector3(140, 190, 110)},
 	"lift": {"room": Vector2(272, 200), "solid": [Rect2(-112, -72, 224, 146)], "reach": Vector3(140, 260, 110)},
 	"chute": {"room": Vector2(248, 200), "solid": [Rect2(-88, -78, 176, 156), Rect2(-108, -50, 216, 100)], "reach": Vector3(130, 230, 110)},
+	"harp": {"room": Vector2(272, 168), "solid": [Rect2(-116, -58, 232, 120)], "reach": Vector3(140, 210, 90)},
+	"beacon": {"room": Vector2(248, 200), "solid": [Rect2(-106, -62, 212, 126), Rect2(-60, -84, 120, 170)], "reach": Vector3(170, 240, 170)},
+	"scales": {"room": Vector2(248, 168), "solid": [Rect2(-112, -62, 224, 126)], "reach": Vector3(130, 200, 90)},
+	"hearth": {"room": Vector2(264, 200), "solid": [Rect2(-42, -34, 84, 70), Rect2(-104, -10, 24, 40), Rect2(80, -10, 24, 40)], "reach": Vector3(140, 220, 110)},
+	"glass": {"room": Vector2(248, 176), "solid": [Rect2(-108, -66, 216, 136)], "reach": Vector3(130, 150, 90)},
+	"stacks": {"room": Vector2(248, 152), "solid": [Rect2(-114, -63, 228, 8), Rect2(-108, -44, 216, 52), Rect2(-114, 55, 84, 8), Rect2(30, 55, 84, 8), Rect2(-114, -63, 8, 126), Rect2(106, -63, 8, 126)], "reach": Vector3(130, 290, 80)},
+	"gears": {"room": Vector2(288, 192), "solid": [Rect2(-136, -84, 168, 176), Rect2(20, -86, 118, 112), Rect2(24, 20, 78, 78)], "reach": Vector3(160, 160, 110)},
+	"yacht": {"room": Vector2(280, 184), "solid": [Rect2(-128, -66, 256, 128)], "reach": Vector3(145, 130, 95)},
 	"canary": {"room": Vector2(48, 48), "solid": [Rect2(-12, -8, 24, 16)], "reach": Vector3(40, 90, 30), "k": 0.9, "glow": Color(1.0, 0.86, 0.5)},
 	"mouse_forge": {"room": Vector2(72, 48), "solid": [Rect2(-26, -8, 44, 22)], "reach": Vector3(50, 60, 40), "glow": Color(1.0, 0.55, 0.2)}}
 
@@ -46,6 +54,14 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 		"quench": _quench(v, a.p, lift, t)
 		"lift": _lift(v, a.p, lift, t)
 		"chute": _chute(v, a.p, lift, t)
+		"harp": _harp(v, a.p, lift, t)
+		"beacon": _beacon(v, a.p, lift, t)
+		"scales": _scales(v, a.p, lift, t)
+		"hearth": _hearth(v, a.p, lift, t)
+		"glass": _glass(v, a.p, lift, t)
+		"stacks": _stacks(v, a.p, lift, t)
+		"gears": _gears(v, a.p, lift, t)
+		"yacht": _yachts(v, a.p, lift, t)
 		_: _still(v, a, lift, tint)
 
 ## The last tree of the moon, on its island: petals blow off it over the
@@ -259,3 +275,138 @@ static func _chute(v, p: Vector2, lift: float, t: float):
 		v.put("vx_cb_crate_1x1", q, yaw, 0.62, NONE, lift + z * V, o + by)
 	v.add_light(p + Vector2(0, 40), lift + 90.0, 200.0, Color(1.0, 0.82, 0.55), 0.9)
 	v.add_light(p + Vector2(0, 90), lift + 40.0, 170.0, Color(0.7, 0.85, 1.0), 0.6)
+
+## Prism Reach's rain harp plays itself, a slow tune of its own: the string it
+## is on lights up, and the light runs out over the water.
+const TUNE := [0, 4, 7, 4, 9, 7, 11, 9, 6, 9, 4, 6, 2, 4, 0, 2]
+static func _harp(v, p: Vector2, lift: float, t: float):
+	const BEAT := 0.7
+	var o := p.y
+	v.put("vx_wo_harp_base", p, 0.0, 1.0, NONE, lift, o - 60.0)
+	v.put("vx_wo_harp_arch", p, 0.0, 1.0, NONE, lift + 2.0 * V, o)
+	var b := int(t / BEAT)
+	for i in range(13):
+		var x := i - 6
+		var ago := INF
+		for k in range(3):
+			if TUNE[posmod(b - k, TUNE.size())] == i:
+				ago = minf(ago, fposmod(t, BEAT) + k * BEAT)
+		var q := p + Vector2(x * 7.0 * V, 0)
+		v.put("vx_wo_harp_s%d" % absi(x) + ("_lit" if ago < BEAT * 1.3 else ""), q, 0.0, 1.0, NONE, lift, o + 1.0)
+		if ago < BEAT * 3.0:
+			var hue: Color = [Color(0.75, 0.55, 1.0), Color(0.45, 0.8, 1.0), Color(1.0, 0.6, 0.85)][i % 3]
+			v.add_light(q + Vector2(0, 16.0 + 20.0 * ago), lift + 24.0, 70.0 + 60.0 * ago, hue, 1.5 * (1.0 - ago / (BEAT * 3.0)))
+	v.add_light(p + Vector2(0, 40), lift + 90.0, 200.0, Color(0.8, 0.72, 1.0), 0.8)
+
+## Last Light's lighthouse: its beam goes round, over the pool and the people.
+static func _beacon(v, p: Vector2, lift: float, t: float):
+	var o := p.y
+	v.put("vx_wo_beacon_pool", p, 0.0, 1.0, NONE, lift, o - 90.0)
+	v.put("vx_wo_beacon_tower", p + Vector2(0, -12), 0.0, 1.0, NONE, lift + 11.0 * V, o - 12.0)
+	for i in range(22):
+		var a := i * 2.399
+		var r := sqrt(0.2 + 0.8 * fposmod(i * 0.618, 1.0)) * 0.84
+		var q := p + Vector2(cos(a) * 111.0, sin(a) * 87.0) * r
+		if absf(q.x - p.x) < 14.0 and q.y > p.y:
+			continue
+		var tw := sin(t * (0.7 + 0.13 * (i % 5)) + i * 1.7)
+		if tw > -0.75:
+			v.put("vx_wo_beacon_star" + ("_f1" if tw > 0.6 else ""), q, 0.0, 0.7, NONE, lift + 5.0 * V, o - 80.0)
+	var beam := t * 0.7
+	for s in [0.0, PI]:
+		var way := Vector2(cos(beam + s), sin(beam + s))
+		for k in range(3):
+			v.add_light(p + Vector2(0, -12) + way * (70.0 + 62.0 * k), lift + 50.0, 60.0 + 26.0 * k, Color(1.0, 0.9, 0.62), 1.2 - 0.25 * k)
+	v.add_light(p + Vector2(0, 10), lift + 140.0, 170.0, Color(1.0, 0.86, 0.6), 0.9)
+
+## Port Mercato's scales: the high pan fills until it is the heavy one, sinks,
+## and lets its water go while the other fills.
+static func _scales(v, p: Vector2, lift: float, t: float):
+	const TURN := 7.0
+	var o := p.y
+	var u := fposmod(t, TURN) / TURN
+	var side := 1.0 if int(t / TURN) % 2 == 0 else -1.0          # the pan that is going down in this turn
+	var tilt := side * lerpf(-1.0, 1.0, smoothstep(0.5, 0.82, u)) + 0.05 * sin(t * 3.0)     # 1: the east one is low
+	var f := clampi(roundi(3.0 - tilt * 3.0), 0, 6)
+	var ang := (f - 3) / 3.0 * 0.26
+	v.put("vx_wo_scales_pool", p, 0.0, 1.0, NONE, lift, o - 64.0)
+	v.put("vx_wo_scales_post", p, 0.0, 1.0, NONE, lift + 9.0 * V, o)
+	v.put("vx_wo_scales_beam_%d" % f, p, 0.0, 1.0, NONE, lift + (97.0 - 20.0) * V, o + 1.0)
+	for s in [-1.0, 1.0]:
+		var end: Vector2 = p + Vector2(s * cos(ang) * 46.0 * V, 0)
+		var z: float = 97.0 + s * sin(ang) * 46.0 - 38.0
+		var filling: bool = s == side and u < 0.5
+		var full: bool = (s == side and u > 0.3) or (s != side and u < 0.12)
+		v.put("vx_wo_scales_pan" + ("_full" if full else ""), end, 0.0, 1.0, NONE, lift + z * V, o + 0.5 + s * 0.01)
+		if filling:
+			v.put("vx_wo_scales_stream", end, 0.0, 1.0, NONE, lift + (z + 5.0) * V, o + 0.6)
+		elif s != side and u < 0.45:
+			v.put("vx_wo_scales_spill", end + Vector2(0, 20), 0.0, 1.0, NONE, lift + 6.0 * V, o + 2.0)
+		v.add_light(end + Vector2(0, 40), lift + 60.0, 110.0, Color(1.0, 0.84, 0.55), 0.6)
+	v.add_light(p + Vector2(0, 50), lift + 90.0, 180.0, Color(1.0, 0.86, 0.62), 0.7)
+
+## Bannerhold's hearth: anyone may sit by it.
+static func _hearth(v, p: Vector2, lift: float, t: float):
+	var o := p.y
+	for i in range(4):
+		var q := p + Vector2([-96.0, -40.0, 40.0, 96.0][i], [-58.0, -86.0, -86.0, -58.0][i])
+		v.put("vx_wo_hearth_banner_%d" % posmod(int(t * 3.0) + i, 4), q, 0.0, 1.0, NONE, lift, q.y)
+	v.put("vx_wo_hearth_bell", p, 0.0, 1.0, NONE, lift, o - 60.0 + 58.0)
+	v.put("vx_wo_hearth_fire_%d" % (int(t * 7.0) % 4), p, 0.0, 1.0, NONE, lift + 20.0 * V, o + 1.0)
+	for i in range(9):
+		var u := fposmod(t * (0.3 + 0.05 * (i % 4)) + i * 0.37, 1.0)
+		v.put("vx_wo_hearth_spark", p + Vector2(sin(i * 2.4 + u * 3.0) * (8.0 + 22.0 * u), 2.0), 0.0, 1.0, NONE, lift + (44.0 + 60.0 * u) * V, o + 2.0)
+	v.add_light(p + Vector2(0, 40), lift + 60.0, 230.0, Color(1.0, 0.62, 0.3), 1.3 + 0.15 * sin(t * 8.0) * sin(t * 3.7))
+
+## Smeltgate's glass garden: the flowers open and shut as a wave goes over it.
+static func _glass(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_glass_bed", p, 0.0, 1.0, NONE, lift, p.y - 70.0)
+	for i in range(23):
+		var a := i * 2.399
+		var r := sqrt((i + 0.6) / 23.0) * 0.86
+		var q := p + Vector2(cos(a) * 112.0, sin(a) * 72.0) * r
+		var h := 23.0 if r < 0.3 else (15.0 if r < 0.56 else 7.0)
+		var w := sin(t * 0.8 - (q.x - p.x) * 0.022 + (q.y - p.y) * 0.01)
+		var k := (i * 7 + i / 4) % 4
+		v.put("vx_wo_glass_f%d" % k + ("_open" if w > 0.0 else ""), q, i * 1.1, 0.8 + 0.08 * (i % 4), NONE, lift + h * V, q.y)
+		if i % 3 == 0:
+			var hue: Color = [Color(1.0, 0.62, 0.4), Color(0.4, 0.95, 0.95), Color(0.85, 0.5, 1.0), Color(0.45, 0.7, 1.0)][k]
+			v.add_light(q + Vector2(0, 8), lift + h * V + 40.0, 80.0, hue, 0.6 + 0.7 * maxf(w, 0.0))
+
+## Ashport's stacks take turns to blow a ring. STACKS is in wonders_cities.py.
+const STACKS := [[-56.0, 4.0, 58.0], [-30.0, 12.0, 84.0], [0.0, 14.0, 96.0], [30.0, 12.0, 70.0], [55.0, 3.0, 46.0]]
+static func _stacks(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_stacks_yard", p, 0.0, 1.0, NONE, lift, p.y - 62.0)
+	for i in range(5):
+		var q := p + Vector2(STACKS[i][0], -float(STACKS[i][1])) * V
+		v.put("vx_wo_stacks_%d" % i, q, 0.0, 1.0, NONE, lift + 4.0 * V, q.y + 6.0)
+		for k in range(2):
+			var u := fposmod(t * 0.16 + [0.0, 0.42, 0.2, 0.7, 0.55][i] + k * 0.5, 1.0) * 1.15
+			if u < 1.0:
+				v.put("vx_wo_stacks_ring_%d" % mini(3, int(u * 4.0)), q + Vector2(6.0 * u, 0), i + u, 0.9, NONE, lift + (float(STACKS[i][2]) + 6.0 + 46.0 * u) * V, q.y + 7.0 + u)
+		v.add_light(q + Vector2(0, 30), lift + 22.0, 60.0, Color(1.0, 0.7, 0.36), 0.8)
+	v.add_light(p + Vector2(0, 50), lift + 90.0, 210.0, Color(1.0, 0.84, 0.66), 0.7)
+
+## Grindhollow's gears, in mesh: 18, 12 and 8 teeth.
+static func _gears(v, p: Vector2, lift: float, t: float):
+	var a := t * 0.12
+	var c0 := p + Vector2(-54, 4)
+	var c1 := c0 + Vector2.from_angle(-0.34) * 90.0 * V
+	var c2 := c0 + Vector2.from_angle(0.56) * 78.5 * V
+	v.put("vx_wo_gears_0", c0, a, 1.0, NONE, lift, c0.y)
+	v.put("vx_wo_gears_1", c1, (30.0 * -0.34 + 11.0 * PI) / 12.0 - a * 1.5, 1.0, NONE, lift, c1.y - 20.0)
+	v.put("vx_wo_gears_2", c2, (26.0 * 0.56 + 7.0 * PI) / 8.0 - a * 2.25, 1.0, NONE, lift, c2.y + 10.0)
+	for c in [c0, c1, c2]:
+		v.add_light(c + Vector2(0, 30), lift + 60.0, 130.0, Color(1.0, 0.84, 0.6), 0.8)
+
+## Keelyard's yachts, round and round the marks; who leads changes.
+static func _yachts(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_yacht_pond", p, 0.0, 1.0, NONE, lift, p.y - 80.0)
+	for i in range(6):
+		var a := t * 0.24 + i * 0.52 + 0.4 * sin(t * 0.11 + i * 2.1)
+		var r := 1.0 + 0.07 * (i % 3 - 1)
+		var q := p + Vector2(cos(a) * 98.0 * r, -6.0 + sin(a) * 41.0 * r)
+		var way := Vector2(-sin(a) * 98.0, cos(a) * 41.0).angle()
+		v.put("vx_wo_yacht_" + "abc"[i % 3], q, way + 0.12 * sin(t * 1.4 + i), 1.25, NONE, lift + 4.0 * V + 0.7 * sin(t * 1.9 + i * 2.0), q.y)
+	v.add_light(p + Vector2(0, 40), lift + 80.0, 210.0, Color(0.75, 0.9, 1.0), 0.8)
+	v.add_light(p + Vector2(0, -30), lift + 40.0, 130.0, Color(1.0, 0.8, 0.5), 0.6)
