@@ -11,8 +11,6 @@ extends RefCounted
 ##          its after end and at its front
 ##  glass   a bay of glass, built on ahead of the hull: none of the hull's own
 ##          side is left standing round it
-##  solids  what is in the way [x0, y0, x1, y1] where you can walk about in a
-##          nose. Left out, the whole nose is machinery
 ##  sides   false where the sides of the bridge have no room for the two pieces
 ##  lights  [x, y, reach, colour, strength]
 
@@ -39,7 +37,6 @@ const NOSES := {
 	"nightjar": {"front": -4.6, "w": [5.4, 2.0],
 		"lights": [[0.0, -2.6, 2.4, VIOLET, 1.0], [-1.7, -0.9, 2.0, VIOLET, 0.7], [1.7, -0.9, 2.0, VIOLET, 0.7], [0.0, 0.3, 1.9, FIRE, 1.0], [-2.4, 0.9, 2.0, LAMP, 0.9], [2.4, 0.9, 2.0, LAMP, 0.9], [0.0, 1.4, 1.7, PINK, 0.9]]},
 	"nomad": {"front": -0.75, "w": [5.0, 5.0], "glass": true,
-		"solids": [[-4.8, 0.95, -2.0, 1.7], [2.0, 0.95, 4.8, 1.7], [-0.5, -0.4, 0.5, 0.5], [-4.8, -0.75, 4.8, 0.1]],
 		"lights": [[-3.2, 0.7, 2.2, WARM, 1.0], [3.2, 0.7, 2.2, WARM, 1.0], [0.0, 0.1, 2.4, LAMP, 1.0], [-1.7, 0.2, 1.8, SKY, 0.7], [1.7, 0.2, 1.8, SKY, 0.7]]},
 	"halberd": {"front": -6.4, "w": [6.0, 2.6], "sides": false,
 		"lights": [[0.0, -4.4, 2.4, RED, 0.7], [-1.4, -2.6, 2.2, LAMP, 0.8], [1.4, -2.6, 2.2, LAMP, 0.8], [-1.6, 0.0, 2.4, LAMP, 1.0], [1.6, 0.0, 2.4, LAMP, 1.0], [0.0, 1.2, 2.0, WARM, 0.8]]},
@@ -50,7 +47,7 @@ const NOSES := {
 	"blackcap": {"front": -4.2, "w": [2.4, 1.1],
 		"lights": [[0.0, -3.2, 1.8, RED, 0.9], [0.0, -1.4, 2.2, RED, 1.0], [0.0, 0.7, 2.0, WARM, 0.9], [-1.3, 1.0, 1.6, RED, 1.0], [1.3, 1.0, 1.6, RED, 1.0]]},
 	"hawkmoth": {"front": -4.4, "w": [3.2, 1.7],
-		"lights": [[0.0, -2.0, 2.6, WARM, 1.1], [-1.4, -3.0, 1.8, VIOLET, 0.8], [1.4, -3.0, 1.8, VIOLET, 0.8], [-1.6, -0.1, 2.2, VIOLET, 0.9], [1.6, -0.1, 2.2, SKY, 0.8], [0.0, 1.0, 1.8, LAMP, 0.7]]},
+		"lights": [[0.0, -2.0, 2.6, LAMP, 1.0], [-1.4, -3.0, 1.8, VIOLET, 0.8], [1.4, -3.0, 1.8, VIOLET, 0.8], [-1.6, -0.1, 2.2, VIOLET, 0.9], [1.6, -0.1, 2.2, SKY, 0.8], [0.0, 1.0, 1.8, LAMP, 0.7]]},
 	"duskwing": {"front": -6.2, "w": [2.3, 1.4],
 		"lights": [[0.0, -4.6, 2.2, WARM, 0.8], [0.0, -2.6, 2.4, WARM, 1.0], [-1.3, -0.2, 2.0, FIRE, 1.0], [1.3, -0.2, 2.0, FIRE, 1.0], [0.0, 1.2, 2.0, WARM, 0.8]]},
 	"strix": {"front": -4.8, "w": [2.6, 1.2],
@@ -68,7 +65,7 @@ const NOSES := {
 	"kingfisher": {"front": -2.6, "w": [3.0, 3.0], "glass": true,
 		"lights": [[0.0, -1.0, 2.2, LAMP, 1.0], [0.0, 0.4, 2.2, LAMP, 1.0], [-1.6, -0.2, 1.8, SKY, 0.9], [1.6, -0.2, 1.8, SKY, 0.9]]},
 	"floe": {"front": -2.3, "w": [3.0, 3.0], "glass": true,
-		"lights": [[0.0, -0.5, 2.2, SKY, 1.0], [-1.7, 0.7, 2.0, FIRE, 1.2], [1.6, 0.4, 1.9, WARM, 0.9], [0.0, -1.4, 1.8, SKY, 0.8]]},
+		"lights": [[0.0, -0.4, 2.2, SKY, 0.9], [-1.9, 0.6, 2.0, LAMP, 1.0], [1.9, 0.5, 2.0, LAMP, 1.0], [0.0, -1.5, 1.8, SKY, 0.6]]},
 	"aurelia": {"front": -2.3, "w": [3.0, 3.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.4, WARM, 1.1], [-1.6, 0.4, 1.8, LAMP, 0.9], [1.6, 0.4, 1.8, LAMP, 0.9], [0.0, -1.4, 1.8, LAMP, 0.8]]},
 	"bullock": {"front": -2.2, "w": [3.0, 3.0], "glass": true,
@@ -84,13 +81,13 @@ const NOSES := {
 	"lifeline": {"front": -2.4, "w": [4.0, 4.0], "glass": true,
 		"lights": [[0.0, -0.9, 2.4, GREEN, 0.9], [-2.8, 0.1, 2.3, GREEN, 0.9], [2.8, 0.1, 2.3, GREEN, 0.9], [-1.5, -0.6, 2.0, GREEN, 0.8], [1.5, -0.6, 2.0, GREEN, 0.8], [0.0, 0.5, 2.2, LAMP, 0.8]]},
 	"wraith": {"front": -2.0, "w": [4.0, 4.0], "glass": true,
-		"lights": [[-3.3, -0.2, 2.4, WARM, 1.0], [3.3, -0.2, 2.4, WARM, 1.0], [0.0, 0.0, 2.4, VIOLET, 0.8], [-1.5, 0.2, 2.0, SKY, 0.6], [1.5, 0.2, 2.0, SKY, 0.6]]},
+		"lights": [[-3.3, -0.2, 2.4, LAMP, 1.0], [3.3, -0.2, 2.4, LAMP, 1.0], [0.0, 0.0, 2.4, VIOLET, 0.8], [-1.5, 0.2, 2.0, SKY, 0.6], [1.5, 0.2, 2.0, SKY, 0.6]]},
 	"quarryman": {"front": -2.4, "w": [4.0, 4.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.4, LAMP, 1.0], [-2.5, 0.1, 2.4, WARM, 1.0], [2.5, 0.1, 2.4, WARM, 1.0], [0.0, -1.5, 2.0, SKY, 0.6]]},
 	"packhorse": {"front": -2.2, "w": [5.0, 5.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.6, WARM, 1.0], [-2.6, -0.1, 2.5, WARM, 1.0], [2.6, -0.1, 2.5, WARM, 1.0], [0.95, 0.3, 1.6, RED, 0.7], [-0.95, 0.3, 1.6, RED, 0.7]]},
 	"lodestar": {"front": -2.6, "w": [5.0, 5.0], "glass": true,
-		"lights": [[0.0, -0.4, 2.6, VIOLET, 1.2], [-1.8, -0.3, 2.2, PINK, 0.7], [1.8, -0.3, 2.2, VIOLET, 0.8], [-2.8, 0.7, 2.2, WARM, 0.9], [2.8, 0.7, 2.2, WARM, 0.9]]},
+		"lights": [[0.0, -0.4, 2.6, LAMP, 1.1], [-1.8, -0.3, 2.2, LAMP, 0.8], [1.8, -0.3, 2.2, LAMP, 0.8], [-2.8, 0.7, 2.2, WARM, 0.9], [2.8, 0.7, 2.2, WARM, 0.9]]},
 	"scrapjaw": {"front": -2.2, "w": [5.0, 5.0], "glass": true,
 		"lights": [[0.0, -0.2, 2.2, PINK, 1.0], [-3.2, 0.5, 2.0, FIRE, 0.9], [3.2, 0.5, 2.0, GREEN, 0.7], [-1.5, -0.4, 2.2, WARM, 0.9], [1.6, -0.4, 2.2, WARM, 0.9]]},
 	"mule": {"front": -2.0, "w": [2.6, 1.6],
@@ -98,7 +95,7 @@ const NOSES := {
 	"talon": {"front": -2.6, "w": [1.95, 0.9],
 		"lights": [[0.0, -1.2, 2.0, LAMP, 1.0], [0.0, 0.3, 2.4, WARM, 1.1], [-1.4, 0.6, 1.8, LAMP, 0.7], [1.4, 0.6, 1.8, LAMP, 0.7]]},
 	"vesper": {"front": -3.6, "w": [2.0, 0.6],
-		"lights": [[0.0, -1.0, 2.2, SKY, 0.9], [0.85, -0.2, 1.7, FIRE, 1.1], [0.0, 0.7, 2.0, LAMP, 0.8], [0.0, -2.4, 1.8, VIOLET, 0.7]]},
+		"lights": [[0.0, -1.0, 2.2, SKY, 0.9], [0.0, -0.2, 1.7, VIOLET, 0.8], [0.0, 0.7, 2.0, LAMP, 0.8], [0.0, -2.4, 1.8, VIOLET, 0.7]]},
 	"outrider": {"front": -2.0, "w": [2.0, 0.9],
 		"lights": [[-0.7, -0.5, 1.9, SKY, 1.1], [0.7, -0.5, 1.9, RED, 1.1], [0.0, 0.8, 2.0, LAMP, 0.9]]},
 	"prospector": {"front": -2.0, "w": [2.0, 2.0], "glass": true, "sides": false,
@@ -120,7 +117,7 @@ const NOSES := {
 	"skiff": {"front": -2.0, "w": [2.0, 2.0], "glass": true, "sides": false,
 		"lights": [[0.0, -0.5, 2.2, WARM, 1.1], [0.0, -1.3, 1.6, LAMP, 0.6], [0.0, 0.7, 1.9, WARM, 0.8]]},
 	"barnacle": {"front": -2.1, "w": [3.0, 3.0], "glass": true,
-		"lights": [[0.0, -0.5, 2.4, SKY, 1.1], [-1.5, 0.2, 1.9, PINK, 0.8], [1.5, 0.2, 1.9, PINK, 0.8], [0.0, 0.8, 1.8, WARM, 0.7]]},
+		"lights": [[0.0, -0.5, 2.4, LAMP, 1.1], [-1.5, 0.2, 1.9, LAMP, 0.8], [1.5, 0.2, 1.9, LAMP, 0.8], [0.0, 0.8, 1.8, WARM, 0.7]]},
 	"gaff": {"front": -2.1, "w": [3.0, 3.0], "glass": true,
 		"lights": [[0.0, -0.5, 2.4, WARM, 1.1], [-1.5, 0.2, 1.9, FIRE, 0.8], [1.5, 0.2, 1.9, FIRE, 0.8], [0.0, 0.8, 1.8, WARM, 0.7]]},
 	"tusker": {"front": -2.0, "w": [2.0, 2.0], "glass": true, "sides": false,
@@ -156,7 +153,7 @@ const NOSES := {
 	"tender": {"front": -2.3, "w": [5.0, 5.0], "glass": true, "sides": false,
 		"lights": [[0.0, -0.4, 2.5, WARM, 1.1], [-2.6, -0.3, 2.6, LAMP, 0.9], [2.6, -0.3, 2.6, LAMP, 0.9], [0.0, -1.7, 1.8, WARM, 0.6]]},
 	"harrow": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
-		"lights": [[0.0, -0.4, 2.5, FIRE, 1.1], [-2.6, -0.3, 2.6, SKY, 0.9], [2.6, -0.3, 2.6, SKY, 0.9], [0.0, -1.7, 1.8, FIRE, 0.6]]},
+		"lights": [[0.0, -0.4, 2.5, LAMP, 1.1], [-2.6, -0.3, 2.6, WARM, 0.9], [2.6, -0.3, 2.6, WARM, 0.9], [0.0, -1.7, 1.8, RED, 0.6]]},
 	"stevedore": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.5, LAMP, 1.1], [-2.6, -0.3, 2.6, PINK, 0.9], [2.6, -0.3, 2.6, PINK, 0.9], [0.0, -1.7, 1.8, LAMP, 0.6]]},
 	"sojourn": {"front": -2.3, "w": [4.0, 4.0], "glass": true,
@@ -168,7 +165,7 @@ const NOSES := {
 	"dredger": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.5, WARM, 1.1], [-2.6, -0.3, 2.6, WARM, 0.9], [2.6, -0.3, 2.6, WARM, 0.9], [0.0, -1.7, 1.8, WARM, 0.6]]},
 	"capstan": {"front": -2.3, "w": [4.0, 4.0], "glass": true,
-		"lights": [[0.0, -0.4, 2.5, SKY, 1.1], [-2.0, -0.3, 2.2, FIRE, 0.9], [2.0, -0.3, 2.2, FIRE, 0.9], [0.0, -1.7, 1.8, SKY, 0.6]]},
+		"lights": [[0.0, -0.4, 2.5, LAMP, 1.1], [-2.0, -0.3, 2.2, WARM, 0.9], [2.0, -0.3, 2.2, WARM, 0.9], [0.0, -1.7, 1.8, LAMP, 0.6]]},
 	"dragline": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.5, LAMP, 1.1], [-2.6, -0.3, 2.6, WARM, 0.9], [2.6, -0.3, 2.6, WARM, 0.9], [0.0, -1.7, 1.8, LAMP, 0.6]]},
 	"cauldron": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
@@ -184,7 +181,7 @@ const NOSES := {
 	"derrick": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.5, WARM, 1.1], [-2.6, -0.3, 2.6, FIRE, 0.9], [2.6, -0.3, 2.6, FIRE, 0.9], [0.0, -1.7, 1.8, WARM, 0.6]]},
 	"clydesdale": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
-		"lights": [[0.0, -0.4, 2.5, SKY, 1.1], [-2.6, -0.3, 2.6, LAMP, 0.9], [2.6, -0.3, 2.6, LAMP, 0.9], [0.0, -1.7, 1.8, SKY, 0.6]]},
+		"lights": [[0.0, -0.4, 2.5, LAMP, 1.1], [-2.6, -0.3, 2.6, LAMP, 0.9], [2.6, -0.3, 2.6, LAMP, 0.9], [0.0, -1.7, 1.8, LAMP, 0.6]]},
 	"albatross": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.5, LAMP, 1.1], [-2.6, -0.3, 2.6, WARM, 0.9], [2.6, -0.3, 2.6, WARM, 0.9], [0.0, -1.7, 1.8, LAMP, 0.6]]},
 	"condor": {"front": -2.3, "w": [4.0, 4.0], "glass": true,
@@ -200,7 +197,7 @@ const NOSES := {
 	"bombard": {"front": -2.3, "w": [3.0, 3.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.5, WARM, 1.1], [-1.4, -0.3, 2.2, PINK, 0.9], [1.4, -0.3, 2.2, PINK, 0.9], [0.0, -1.7, 1.8, WARM, 0.6]]},
 	"poleaxe": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
-		"lights": [[0.0, -0.4, 2.5, SKY, 1.1], [-2.6, -0.3, 2.6, WARM, 0.9], [2.6, -0.3, 2.6, WARM, 0.9], [0.0, -1.7, 1.8, SKY, 0.6]]},
+		"lights": [[0.0, -0.4, 2.5, LAMP, 1.1], [-2.6, -0.3, 2.6, WARM, 0.9], [2.6, -0.3, 2.6, WARM, 0.9], [0.0, -1.7, 1.8, FIRE, 0.9]]},
 	"culverin": {"front": -2.3, "w": [5.0, 5.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.5, LAMP, 1.1], [-2.6, -0.3, 2.6, WARM, 0.9], [2.6, -0.3, 2.6, WARM, 0.9], [0.0, -1.7, 1.8, LAMP, 0.6]]},
 	"merlin": {"front": -1.2, "w": [1.5, 0.6], "sides": false,
@@ -262,11 +259,7 @@ static func build(ship) -> bool:
 		if absf(c + 0.5 - ship.cc) > WIDEST:
 			ship.props.append([ship.wall_at(c, int(FORE)), ship.tile(c + 0.5, FORE), 0.0, 0.0, ship.o.y + FORE * T])
 			ship.solids.append(Rect2(ship.tile(c, FORE) - Vector2(0, 4), Vector2(T, 8)))
-	if n.has("solids"):
-		for s in n.solids:
-			ship.solids.append(Rect2(at(ship, s[0], s[1]), Vector2(s[2] - s[0], s[3] - s[1]) * T))
-	else:
-		ship.solids.append(Rect2(at(ship, -ship.cc, front), Vector2(ship.cols, FORE - 0.1 - front) * T))
+	ship.solids.append(Rect2(at(ship, -ship.cc, front), Vector2(ship.cols, FORE - 0.1 - front) * T))
 	return true
 
 static func light(ship, lm):

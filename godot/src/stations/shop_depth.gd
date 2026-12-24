@@ -4,8 +4,9 @@ extends RefCounted
 ## back of a mezzanine shop (counter, keeper, wall of stock) is a stage a
 ## step up behind a lit riser, with a grated trench across the entrance; a
 ## front-row shop, seen from behind, has its sales floor raised instead and
-## the counter in the well behind it. Walls that step down to the street part
-## the neighbours, and the trade's goods hang from a rail overhead.
+## the counter in the well behind it. A short wall beside the counters parts
+## the neighbours: in front of it you walk from shop to shop. The trade's
+## goods hang from a rail overhead.
 ## The mezzanine lounges stand on a terrace of the hall's paving.
 ## Models: art/voxel/pipeline/shop_depth.py (vx_sd_*).
 ##
@@ -20,8 +21,9 @@ const RAMP := 4.0               # how far out from its edge you start to step up
 const TRENCH_LIFT := -18.0
 const TRENCH_ROW := 4           # row of the entrance trench (mezzanine shops)
 const HANG_LIFT := 33.0         # the low end of what hangs overhead
-const WALL_Y := 58.0            # centre and size of a dividing wall
-const WALL := Vector2(6.0, 116.0)
+const WALL := Vector2(6.0, 51.0)  # a dividing wall: beside the counters only, the shop floors join in front of it
+const WALL_Y := 25.5            # its centre from the back wall (mezzanine shops)
+const WALL_Y_S := 90.5          # and in a front-row shop, whose counter is at the south end
 
 ## What each trade's floor, trench and rail look like.
 const TRADE := {
@@ -117,15 +119,15 @@ func build(z: int):
 		room.add_static("vx_sd_riser", Vector2(r.position.x + (x + 0.5) * T, s.end.y), slot, 0.0, fz, -7600.0)
 	# neighbours share the wall between them
 	for wx in [r.position.x, r.end.x]:
-		var c := Vector2(wx, r.position.y + WALL_Y)
+		var c := Vector2(wx, r.position.y + (WALL_Y if north else WALL_Y_S))
 		var rect := Rect2(c - WALL * 0.5, WALL)
 		if room.solids.has(rect):
 			continue
 		room.solids.append(rect)
-		room.add_prop("vx_sd_wall" if north else "vx_sd_wall_low", c, room.HALL_SLOT, 0.0, Vector2.ZERO, fz, r.position.y + (12.0 if north else 0.0))
-		for k in range(4):
-			var h: float = [28.0, 20.0, 13.0, 8.0][k] if north else 8.0
-			room.depth.shades[f].append([Vector2(wx, r.position.y + 14.0 + k * 29.0), Vector2(6, 27), h * room.V, fz])
+		room.add_prop("vx_sd_wall" if north else "vx_sd_wall_low", c, room.HALL_SLOT, 0.0, Vector2.ZERO, fz, r.position.y + 12.0 if north else rect.position.y)
+		for k in range(2):
+			var h: float = [28.0, 18.0][k] if north else 8.0
+			room.depth.shades[f].append([c + Vector2(0, -12.5 + k * 25.5), Vector2(6, 25), h * room.V, fz])
 	if north:
 		# the kitchens' menu boards fill their wall: lanterns hang over the tables instead
 		var hy := r.position.y + (112.0 if room.Showroom.FOOD_SHOPS.has(str(zd.id)) else 14.0)

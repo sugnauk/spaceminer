@@ -2392,6 +2392,26 @@ func test_hall_depth(room):
 					stuck.append([f, pr[0], s.kind])
 	ok(stuck.is_empty(), "columns, planting and centrepieces keep clear of where people stand %s" % str(stuck))
 
+## Whether you can walk between the middles of two shops side by side,
+## staying inside them (both: the two together).
+func _shops_join(room, both: Rect2) -> bool:
+	var step := 6.0
+	var size := Vector2i(both.size / step)
+	var seen := {}
+	var todo: Array = []
+	for y in range(1, size.y):                 # from anywhere free down the middle of the first
+		todo.append(Vector2i(size.x / 4, y))
+	while not todo.is_empty():
+		var c: Vector2i = todo.pop_back()
+		if seen.has(c) or c.x < 1 or c.y < 1 or c.x >= size.x or c.y >= size.y or room.blocked(both.position + Vector2(c) * step, 7.0):
+			continue
+		if c.x >= size.x * 3 / 4:
+			return true
+		seen[c] = true
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			todo.append(c + d)
+	return false
+
 ## Shop stages, trenches, walls and rails (shop_depth.gd): every open shop
 ## has them, what stands on a stage is lifted with it, and you can step from
 ## the street up to the counter.
@@ -2420,6 +2440,19 @@ func test_shop_depth(room):
 				sunk.append("%s %s" % [id, pr[0]])
 	ok(flat.is_empty(), "every shop has a raised stage and walls %s" % str(flat))
 	ok(sunk.is_empty(), "keepers and fittings stand on it, not in it %s" % str(sunk))
+	var shut: Array = []            # neighbours: some way across the seam, inside both shops
+	var pairs := 0
+	for a in range(I.ZONES.size()):
+		for b in range(I.ZONES.size()):
+			if a == b or not room.zone_open(a) or not room.zone_open(b) or room.zone_floor(a) != room.zone_floor(b) or room.big_store(a) or room.big_store(b):
+				continue
+			var ra: Rect2 = room.shop_rect(a)
+			if not ra.position.is_equal_approx(room.shop_rect(b).position - Vector2(ra.size.x, 0)):
+				continue
+			pairs += 1
+			if not _shops_join(room, ra.merge(room.shop_rect(b))):
+				shut.append("%s-%s" % [I.ZONES[a].id, I.ZONES[b].id])
+	ok(pairs > 0 and shut.is_empty(), "you walk from a shop into the next one without going out (%d pairs) %s" % [pairs, str(shut)])
 	var gone: Array = []
 	for t in ["timber", "tile", "steel", "works", "stone", "office"]:
 		for n in ["floor", "floor_v2", "stage", "trench", "trench_v2", "hang", "room"]:

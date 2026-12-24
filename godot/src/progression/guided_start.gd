@@ -238,6 +238,7 @@ func finish(skipped := false):
 	var s := st()
 	s.step = "done"
 	s.skipped = skipped
+	g.travel_events.start_safe()
 	bot.off()
 	if picker != null:
 		picker.close()

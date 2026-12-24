@@ -1261,7 +1261,7 @@ func player_pose() -> String:
 
 func player_bob(pose: String) -> float:
 	if float(player.roll) > 0.0:
-		return 0.0                    # a low slide (acts.gd)
+		return acts.Tumble.lift(acts.rolled())
 	if pose.begins_with("act:"):
 		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
 	if pose in ["aim", "low", "idle"]:
@@ -4137,7 +4137,7 @@ func draw_room(v):
 	elif not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin())
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
 	pair.draw(v)

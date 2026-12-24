@@ -117,8 +117,10 @@ static func spark(v, p: Vector2, k: float, col: Color, lift := 0.0):
 
 # ------------------------------------------------------------- in space
 
+## seated: it goes off against something, so it sorts by where it struck: the
+## thing hides the half behind it. Otherwise it is over all it reaches.
 ## A fire r units in radius. True if it is drawn (else the caller falls back).
-func add(p: Vector2, r: float, dur := 0.0, z := 0.0, kind := "ball", vel := Vector2.ZERO) -> bool:
+func add(p: Vector2, r: float, dur := 0.0, z := 0.0, kind := "ball", vel := Vector2.ZERO, seated := false) -> bool:
 	if not ready():
 		return false
 	if live.size() >= MAX:
@@ -129,7 +131,7 @@ func add(p: Vector2, r: float, dur := 0.0, z := 0.0, kind := "ball", vel := Vect
 		if float(live[least].r) > r:
 			return true          # lost among bigger ones
 		live.remove_at(least)
-	live.append({"kind": kind, "p": p, "v": vel, "r": r, "z": z, "a": randf() * TAU, "t0": float(g.time), "dur": dur if dur > 0.0 else 0.5 + r * 0.007})
+	live.append({"kind": kind, "p": p, "v": vel, "r": r, "z": z, "a": randf() * TAU, "t0": float(g.time), "dur": dur if dur > 0.0 else 0.5 + r * 0.007, "seat": seated})
 	return true
 
 func shock(p: Vector2, r: float, dur := 0.9, col := FIRE):
@@ -521,7 +523,7 @@ func draw_voxel(v):
 		if not g.drawer.visible(b.p, float(b.r) * 2.0):
 			continue
 		var u := (t - float(b.t0)) / float(b.dur)
-		burn(v, str(b.kind), b.p, u, float(b.r), float(b.a) + u * 0.5, float(b.z), b.p.y + (float(b.r) if str(b.kind) != "ring" else -float(b.r) * 0.3))
+		burn(v, str(b.kind), b.p, u, float(b.r), float(b.a) + u * 0.5, float(b.z), b.p.y + (0.0 if b.seat else float(b.r) if str(b.kind) != "ring" else -float(b.r) * 0.3))
 		if float(b.r) > 10.0 and str(b.kind) != "ring":
 			v.add_light(b.p, float(b.z) + 12.0, float(b.r) * 4.0, Color(1.0, 0.7, 0.38), 2.2 * (1.0 - u))
 
