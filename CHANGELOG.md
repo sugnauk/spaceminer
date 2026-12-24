@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.326.1 (2026-12-24)
+
+- The first nine outposts have ground of their own too: dark cobbles at Fort Vulcan, crushed ice at Camp Hoarfrost, boards at Tradewind Rest and Fort Oblivion, moon stone at Nyx Rest, rusty plates at Helios Waypoint, gravel with crystal chips at Amethyst Outpost, zigzag bricks at Ashfall Rest and red cobbles at Oathstone Rest.
+
 ## v0.326.0 (2026-12-24)
 
 - The space between the cockpit's screens and the front of the hull is a working part of the ship now. First four: the Seeker's great telescope, the Broadsword's gun breech, the Nightjar's radio transmitter and the Nomad's winter garden.
