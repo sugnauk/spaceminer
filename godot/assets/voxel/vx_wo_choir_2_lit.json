@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_choir_2_lit",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 42,
+ "pad": 1,
+ "depth": 78,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

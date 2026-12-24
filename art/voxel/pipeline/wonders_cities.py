@@ -20,6 +20,11 @@ gardens (see wonders.py, which exports these with the rest).
 | vx_wo_plot_beds, _spray, _lights | Lights-On: a dry fountain planted with vegetables |
 | vx_wo_dig_pit, _arch, _rune_0 to _8 | Archfoot: an old gate, half dug out |
 | vx_wo_dish_deck, _a, _b, _c | Earshot: dishes that turn together |
+| vx_wo_choir_floor, _0 to _6 (_lit) | Thousandvoice: pillars of resin that sing in turn |
+| vx_wo_mire_pool, _plant_0 to _5 | Kethmaw: a plant with a light at the end of each arm |
+| vx_wo_maze_floor, _pane, _beam_0 to _7 | Prismhollow: turning mirrors handing one light round |
+| vx_wo_bath_pool, _shell_0 to _3 | Warmcomb: warm water under a breathing shell |
+| vx_wo_pact_steel, _shell, _table | Gatecomb: an arch half built and half grown, tea under it |
 """
 import math
 import random
@@ -995,10 +1000,10 @@ def bells_frame():
     X, Y, Z = grid(m)
     rnd = random.Random(70)
     for k, (w, h) in enumerate(((80, 42), (73, 36), (66, 30))):
-        on = (np.hypot(X / w, (Y - 6) / h) < 1) & (Y < 22) & (Z < 2 + k * 2)
+        on = (np.hypot(X / w, (Y - 6) / h) < 1) & (Y < 22) & (Z < 2 + k)
         m.fill(on, "ter_rego1" if k % 2 == 0 else "oru_stone3")
-        m.fill(on & (Z >= 1 + k * 2) & (np.hypot(X / (w - 1.5), (Y - 6) / (h - 1.5)) > 1), "corv_gold2")
-        m.fill(on & (np.floor(X) % 18 == 0) & (Z >= 1 + k * 2) & (np.hypot(X / w, (Y - 6) / h) > 0.9), "oru_indigo")
+        m.fill(on & (Z >= 1 + k) & (np.hypot(X / (w - 1.5), (Y - 6) / (h - 1.5)) > 1), "corv_gold2")
+        m.fill(on & (np.floor(X) % 18 == 0) & (Z >= 1 + k) & (np.hypot(X / w, (Y - 6) / h) > 0.9), "oru_indigo")
     m.box(-78, 14, 0, 78, 24, 12, "oru_stone3")                  # a bed along the back
     m.box(-78, 13, 10, 78, 25, 12, "ter_rego1")
     for _ in range(44):
@@ -1147,14 +1152,14 @@ def tune_case():
     pipes behind."""
     m = V.Model(152, 68, 92)
     X, Y, Z = grid(m)
-    m.box(-72, -30, 0, 72, 26, 5, "wood_warm2")
+    m.box(-72, -30, 0, 72, 26, 5, "ad_bark")
     m.box(-73, -31, 4, 73, 27, 6, "corv_gold2")
     m.box(-66, 8, 6, 66, 24, 34, "ad_maroon")
     m.box(-67, 7, 33, 67, 25, 36, "corv_gold2")
     for x in range(-60, 60, 20):                                 # panels, a small gold flower in each
         m.box(x + 2, 7, 10, x + 18, 8, 30, "ad_red")
     for s in (-1, 1):
-        m.box(s * 62 - 5, -16, 6, s * 62 + 5, 24, 40, "wood_warm")
+        m.box(s * 62 - 5, -16, 6, s * 62 + 5, 24, 40, "ad_maroon")
         m.box(s * 62 - 6, -17, 38, s * 62 + 6, 25, 41, "corv_gold2")
         m.fill((np.hypot(Y + 4, Z - 27) < 8) & (np.abs(X - s * 62) < 6), "corv_gold2")
         m.ellipsoid((s * 62, -18, 34), (2.6, 2.6, 3), "neon_amber")
@@ -1163,7 +1168,7 @@ def tune_case():
         h = 84 - abs(k - 8) ** 1.25 * 3.4
         p = np.hypot(X - x, Y - 16) < 3
         m.fill(p & (Z >= 36) & (Z < h), "corv_gold2" if k % 2 else "copper")
-        m.fill(p & (Z >= h - 3) & (Z < h), "ad_cream")
+        m.fill(p & (Z >= h - 3) & (Z < h), "corv_gold")
         m.box(x - 1.5, 12.4, 42, x + 1.5, 13.4, 46, "umbra_black")
     m.box(-54, -26, 6, 54, -20, 10, "steel2")                    # the comb
     for x in range(-52, 53, 3):
@@ -1179,8 +1184,8 @@ def _tune_drum(f):
     m = V.Model(112, 46, 46)
     X, Y, Z = grid(m)
     r, a = np.hypot(Y, Z - 23), np.arctan2(Z - 23, Y) + f / TUNE_F * TAU / 20
-    m.fill((r < 18) & (np.abs(X) < 54), "corv_gold")
-    m.fill((r < 18) & (np.abs(X) < 54) & (np.floor(a / TAU * 20) % 2 == 0), "corv_gold2")
+    m.fill((r < 18) & (np.abs(X) < 54), "corv_gold2")
+    m.fill((r < 18) & (np.abs(X) < 54) & (np.floor(a / TAU * 20) % 2 == 0), "copper")
     col = np.floor((X + 54) / 3)
     row = np.floor(a / TAU * 20) % 20
     pin = ((col * 7 + row * 5) % 11 == 0) & (np.abs((X + 54) % 3 - 1.5) < 1) & (np.abs((a / TAU * 20) % 1 - 0.5) < 0.22)
@@ -1388,7 +1393,7 @@ def dish_deck():
     m.fill(cut8(X, Y, 72, 53, 25.2) & ~cut8(X, Y, 70, 51, 24.4) & (Z >= 2) & (Z < 4), "corv_gold2")
     moss = cut8(X, Y, 66, 47, 23) & (n > 0.5)
     m.fill(moss & (Z >= 3) & (Z < 5), "ad_pine")
-    m.fill(moss & (Z >= 4) & (Z < 5) & (n > 0.66), "ad_green")
+    m.fill(moss & (Z >= 4) & (Z < 5) & (n > 0.72), "ad_teal")
     for (x0, y0), (x1, y1) in (((-46, 8), (0, 14)), ((44, 10), (0, 14)), ((-28, -26), (0, 14)), ((32, -28), (0, 14))):
         for q in (-2, 0, 2):
             limb(m, (x0, y0 + q, 4), (x1, y1 + q, 4), 0.9, 0.9, ("ad_orange", "ad_silver", "ad_teal")[(q + 2) // 2])
@@ -1440,6 +1445,310 @@ def dish_c():
     return _dish(12, 20, "ad_yellow")
 
 
+# ------------------------------------- Thousandvoice: the resin choir
+
+CHOIR = ((0, 14, 84, 12), (-32, 6, 66, 10), (31, 8, 72, 10), (-56, -10, 46, 9), (56, -8, 50, 9), (-20, -22, 34, 8), (22, -22, 38, 8))   # x, y, height, girth
+
+
+def choir_floor():
+    """Shell grown over the paving in plates, veins between them."""
+    m = V.Model(164, 112, 12)
+    m.book = "nest"
+    X, Y, Z = grid(m)
+    n = F.noise3(m.g.shape, 9, 101)[:, :, :1]
+    cells = [(math.cos(k * 2.399) * 76 * math.sqrt((k + 0.5) / 60), math.sin(k * 2.399) * 50 * math.sqrt((k + 0.5) / 60)) for k in range(60)]
+    ds = np.sort(np.stack([np.hypot(X - x, (Y - y) * 1.2) for x, y in cells]), axis=0)
+    o = np.hypot(X / 78.0, Y / 52.0) + (n - 0.5) * 0.2
+    gap = ds[1] - ds[0]
+    m.fill((o < 1) & (Z < 1), "vn_deep")
+    m.fill((o < 1) & (gap < 1.6) & (Z < 1), "vn_vein2")
+    high = np.clip(gap * 0.5, 0, 4) * np.clip((1.05 - o) * 4, 0, 1)
+    plate = (o < 0.98) & (gap >= 1.6) & (Z < 1 + high)
+    m.fill(plate, "vn_shell2")
+    m.fill(plate & (Z > high - 0.6), "vn_edge")
+    m.fill(plate & (Z > high - 0.6) & (n > 0.56), "vn_shell2")
+    return m
+
+
+def _choir(k, lit):
+    """A pillar of resin held in claws of shell, the voice inside it dim or
+    singing."""
+    _x, _y, h, r0 = CHOIR[k]
+    m = V.Model(2 * r0 + 20, 2 * r0 + 20, h + 6)
+    m.book = "nest"
+    X, Y, Z = grid(m)
+    n = F.noise3(m.g.shape, 5, 110 + k)
+    a, r = np.arctan2(Y, X), np.hypot(X, Y)
+    t = Z / h
+    w = r0 * (0.62 + 0.38 * np.cos(t * math.pi * 1.5) ** 2) * (1 - 0.18 * t) + 0.8 * np.cos(a * 5 + Z * 0.16)
+    body = (r < w) & (Z < h)
+    m.fill(body, "vn_resin3" if lit else "vn_resin")
+    m.fill(body & (n > 0.54), "vn_resin" if lit else "vn_resin2")
+    m.fill(body & (np.abs(np.sin(a * 2.5 + Z * 0.08)) < 0.14), "vn_resin2")
+    core = body & (r > w - 2.5) & (np.abs(np.sin(Z * 0.21 + a * 1.5)) < 0.3) & (t > 0.2) & (t < 0.86)
+    m.fill(core, "vn_yolk" if lit else "vn_resin3")
+    m.fill((r < w - 3) & (Z > h - 5), 0)
+    m.fill((r < w - 3) & (Z > h - 7) & (Z <= h - 5), "vn_yolk" if lit else "vn_vein2")
+    m.fill((r < w + 1.2) & (Z > h - 3) & (Z < h), "vn_shell2")
+    m.fill((r < w + 1.2) & (Z > h - 1) & (Z < h) & (np.abs(np.sin(a * 4)) < 0.5), "vn_edge")
+    for i in range(5):                                           # the claws
+        q = i * TAU / 5 + 0.3 * k
+        c, s_ = math.cos(q), math.sin(q)
+        p = [(c * (r0 + 7), s_ * (r0 + 7), 0), (c * (r0 + 6), s_ * (r0 + 6), h * 0.18), (c * (r0 + 1), s_ * (r0 + 1), h * 0.34)]
+        limb(m, p[0], p[1], 3.2, 2.4, "vn_shell2")
+        limb(m, p[1], p[2], 2.4, 0.9, "vn_edge")
+        limb(m, p[2], (c * (r0 - 2), s_ * (r0 - 2), h * 0.42), 0.9, 0.5, "vn_bone")
+    return m
+
+
+# --------------------------------------------- Kethmaw: the lantern plant
+
+
+def mire_pool():
+    """A pool of the mire in a lip of root and shell."""
+    m = V.Model(172, 120, 22)
+    m.book = "nest"
+    X, Y, Z = grid(m)
+    n = F.noise3(m.g.shape, 8, 121)[:, :, :1]
+    n1 = F.noise3(m.g.shape, 3, 122)
+    a = np.arctan2(Y / 54.0, X / 80.0)
+    o = np.hypot(X / 80.0, Y / 54.0) + (n - 0.5) * 0.16 + 0.03 * np.cos(a * 7)
+    lip = 9 * np.clip(1 - np.abs(o - 0.88) / 0.13, 0, 1) ** 0.5
+    m.fill((o < 1) & (Z < 1), "vn_deep")
+    m.fill((o < 1.01) & (Z < lip), "vn_shell")
+    m.fill((o < 1.01) & (Z < lip) & (n1 > 0.55), "vn_shell2")
+    m.fill((o < 1.01) & (Z < lip) & (Z > lip - 1.6) & (n1 > 0.42), "vn_edge")
+    m.fill((o < 0.8) & (Z >= 1) & (Z < 4), "liq_violet")
+    for k in range(17):                                          # shell thorns out of the lip
+        t = k * TAU / 17 + 0.1
+        x, y = math.cos(t) * 73, math.sin(t) * 48
+        if abs(x) < 20 and y < 0:
+            continue
+        limb(m, (x, y, 5), (x * 1.06, y * 1.08, 13 + 5 * (k % 3)), 2.2, 0.6, "vn_shell2")
+        limb(m, (x * 1.05, y * 1.06, 11 + 4 * (k % 3)), (x * 1.06, y * 1.08, 14 + 5 * (k % 3)), 0.9, 0.5, "vn_bone")
+    return m
+
+
+def _mire_plant(f):
+    """The plant itself, at one moment of its sway: a bulb with its mouth to
+    the sky and arms with a light at the end of each."""
+    m = V.Model(122, 90, 110)
+    m.book = "nest"
+    X, Y, Z = grid(m)
+    n = F.noise3(m.g.shape, 5, 125)
+    ph = f * TAU / 6
+    r, a = np.hypot(X, Y), np.arctan2(Y, X)
+    w = 18 * np.sin(np.clip((Z + 6) / 46.0, 0, 1) * math.pi) ** 0.7
+    bulb = (r < w + 1.2 * np.cos(a * 8)) & (Z < 38)
+    m.fill(bulb, "vn_flesh")
+    m.fill(bulb & (np.cos(a * 8) > 0.55), "vn_ridge")
+    m.fill(bulb & (np.cos(a * 8) < -0.8), "vn_flesh2")
+    m.fill(bulb & (n > 0.68), "vn_flesh3")
+    m.fill((r < 8) & (Z > 28) & (Z < 40), 0)
+    m.fill((r < 9) & (Z > 26) & (Z < 30), "vn_yolk")
+    for i in range(8):                                           # lips of the mouth
+        q = i * TAU / 8 + 0.2
+        c, s = math.cos(q), math.sin(q)
+        limb(m, (c * 9, s * 9, 34), (c * 15, s * 13, 44 + 1.5 * math.sin(ph + i)), 3.2, 1.0, "vn_vat" if i % 2 else "vn_ridge")
+    for i in range(9):
+        q = i * TAU / 9 + 0.15
+        c, s = math.cos(q), math.sin(q) * 0.72
+        L = 28 + 7 * (i % 3)
+        top = 62 + 16 * ((i * 4) % 3)
+        p = np.array((c * 13, s * 13, 14.0))
+        for k in range(1, 13):
+            t = k / 12.0
+            sway = 6.5 * t * t * math.sin(ph + i * 1.3 - t * 2.2)
+            e = np.array((c * (13 + L * t ** 0.8) + sway, s * (13 + L * t ** 0.8) + sway * 0.3, 14 + top * math.sin(t * 2.2) / 1.0))
+            e[2] = max(4.0, min(100.0, e[2]))
+            limb(m, p, e, 3.4 - 2.2 * t + 0.2, 3.3 - 2.2 * t, "vn_shell2" if k % 3 else "vn_vat")
+            p = e
+        m.ellipsoid(tuple(p - (0, 0, 4)), (3.6, 3.6, 5), "vn_yolk")
+        m.ellipsoid(tuple(p + (0, 0, 0)), (3.0, 3.0, 2), "vn_shell2")
+    return m
+
+
+# ------------------------------------------ Prismhollow: the light maze
+
+PANES, PANE_R = 8, 56
+
+
+def maze_floor():
+    """A round of dark polished stone with a rose let into it in glass."""
+    m = V.Model(152, 152, 4)
+    X, Y, Z = grid(m)
+    r, a = np.hypot(X, Y), np.arctan2(Y, X)
+    m.fill((r < 72) & (Z < 2), "ad_night")
+    m.fill((r < 72) & (r > 70) & (Z < 3), "corv_gold2")
+    m.fill((r < 48) & (r > 46.6) & (Z < 2), "ad_silver")
+    petal = np.abs(np.sin(a * 4)) ** 0.6 * 40
+    m.fill((r < petal) & (r > 4) & (Z >= 1) & (Z < 2), "ad_violet")
+    m.fill((r < petal - 4) & (r > 6) & (Z >= 1) & (Z < 2) & (np.floor(a / TAU * 8) % 2 == 0), "ad_blue")
+    m.fill((r < petal * 0.55) & (r > 6) & (Z >= 1) & (Z < 2), "ad_teal")
+    m.fill((r < 5) & (Z < 3), "corv_gold2")
+    for k in range(PANES):
+        t = k * TAU / PANES
+        m.fill((np.hypot(X - math.cos(t) * PANE_R, Y - math.sin(t) * PANE_R) < 7) & (Z < 3), "steel2")
+        m.fill((np.hypot(X - math.cos(t) * PANE_R, Y - math.sin(t) * PANE_R) < 5) & (Z < 3), "corv_gold2")
+    return m
+
+
+def maze_pane():
+    """One tall mirror on its pivot, faces east and west."""
+    m = V.Model(8, 26, 60)
+    X, Y, Z = grid(m)
+    top = 54 - np.abs(Y) * 0.9
+    on = (np.abs(X) < 1.6) & (np.abs(Y) < 11) & (Z > 4) & (Z < top)
+    m.fill(on, "corv_gold2")
+    glass = (np.abs(X) < 1.7) & (np.abs(Y) < 9.4) & (Z > 6) & (Z < top - 2)
+    m.fill(glass, "ad_sky")
+    m.fill(glass & (np.abs((Y + Z * 0.6) % 26 - 13) < 3), "ad_ice")
+    m.fill(glass & (Z < 16), "ad_blue")
+    m.fill((np.hypot(X, Y) < 1.6) & (Z < 6), "steel2")
+    return m
+
+
+def _beam(k):
+    """A length of light from one mirror to the next, in one of its colours."""
+    L = int(2 * PANE_R * math.sin(3 * math.pi / PANES)) - 4
+    m = V.Model(L, 6, 6)
+    c = ("ad_red", "ad_orange", "ad_yellow", "ad_lime", "ad_cyan", "ad_sky", "ad_violet", "ad_pink")[k]
+    m.fill((np.abs(grid(m)[1]) < 1.1) & (np.abs(grid(m)[2] - 3) < 1.1), c)
+    return m
+
+
+# --------------------------------------------- Warmcomb: the shell bath
+
+
+def bath_pool():
+    """Warm water in a ring of comb, the cells round it lit."""
+    m = V.Model(164, 118, 12)
+    m.book = "nest"
+    X, Y, Z = grid(m)
+    n = F.noise3(m.g.shape, 7, 131)[:, :, :1]
+    o = np.hypot(X / 77.0, Y / 54.0)
+    m.fill((o < 1) & (Z < 1), "vn_deep")
+    q, p = Y / 7.0, X / 8.0 + (np.floor(Y / 7.0) % 2) * 0.5
+    cell = np.maximum(np.abs(p % 1 - 0.5), np.abs(q % 1 - 0.5) * 0.9)
+    ring = (o < 0.98) & (o > 0.7)
+    m.fill(ring & (Z < 7), "vn_resin")
+    m.fill(ring & (cell > 0.36) & (Z < 8), "vn_resin2")
+    m.fill(ring & (cell <= 0.36) & (Z >= 5), 0)
+    m.fill(ring & (cell <= 0.36) & (Z >= 4) & (Z < 5) & (n > 0.48), "vn_yolk")
+    m.fill((o < 0.7) & (Z >= 1) & (Z < 5), "liq_lit")
+    m.fill((np.abs(o - 0.7) < 0.02) & (Z < 9), "vn_bone")
+    return m
+
+
+BATH_F = 4
+
+
+def _bath_shell(f):
+    """A great ribbed shell over the back of the pool; it lifts a little and
+    settles, as if it were still breathing."""
+    m = V.Model(148, 74, 104)
+    m.book = "nest"
+    X, Y, Z = grid(m)
+    lift = 5.0 * f / (BATH_F - 1)
+    # a fan: ribs out of the hinge at the back, curling over to the front
+    dx, dz = X / 68.0, (Z - 6) / (86.0 + lift)
+    r, a = np.hypot(dx, dz), np.arctan2(dz, dx)
+    rib = np.cos(a * 15)
+    yy = 28 - 62 * np.clip(r, 0, 1) ** 2.3 + 2.0 * rib
+    edge = 0.96 + 0.035 * rib
+    skin = (r < edge) & (Z > 5) & (np.abs(Y - yy) < 2.4)
+    m.fill(skin, "vn_bone")
+    m.fill(skin & (rib < -0.4), "vn_bone2")
+    m.fill(skin & (np.abs((r * 5) % 1 - 0.5) < 0.1), "vn_tendon")
+    m.fill(skin & (r > edge - 0.05), "vn_egg")
+    m.fill(skin & (Y < yy - 1.2) & (r < edge - 0.05) & (rib > 0.2), "vn_tendon")
+    m.fill((np.hypot(X / 20.0, (Y - 28) / 8.0) < 1) & (Z < 14), "vn_shell2")
+    m.fill((np.hypot(X / 20.0, (Y - 28) / 8.0) < 1) & (Z >= 12) & (Z < 14), "vn_edge")
+    return m
+
+
+# ------------------------------------------ Gatecomb: the arch of two hands
+
+
+def _half_arch(X, Z):
+    r = np.hypot(X / 60.0, Z / 84.0)
+    return (r < 1) & (r > 0.74), r, np.arctan2(Z / 84.0, X / 60.0)
+
+
+def pact_steel():
+    """The west half, laid in blocks by people."""
+    m = V.Model(66, 30, 90)
+    X, Y, Z = grid(m)
+    X = X - 31
+    on, r, a = _half_arch(X, Z)
+    on = on & (X < 0) & (np.abs(Y) < 11)
+    k = a / math.pi * 22
+    m.fill(on, "ter_rego1")
+    m.fill(on & (np.floor(k) % 2 == 0), "oru_stone3")
+    m.fill(on & ((k % 1) < 0.1), "oru_indigo")
+    m.fill(on & (np.abs(r - 0.96) < 0.03), "steel2")
+    m.fill(on & (np.abs(r - 0.76) < 0.02), "corv_gold2")
+    m.fill(on & (Y < -9) & (np.abs(r - 0.86) < 0.025) & (np.abs(k % 1 - 0.5) < 0.2), "neon_amber")
+    m.fill((X < -40) & (np.abs(Y) < 14) & (Z < 7), "oru_stone3")
+    m.fill((X < -39) & (np.abs(Y) < 14.6) & (Z >= 6) & (Z < 8), "corv_gold2")
+    rnd = random.Random(140)
+    for _ in range(9):
+        q = rnd.uniform(2.2, 3.0)
+        x, z = math.cos(q) * 61, math.sin(q) * 85
+        trail(m, rnd, x + 31, -9, z, z - rnd.uniform(6, 18))
+    return m
+
+
+def pact_shell():
+    """The east half, grown to meet it by the Vharr."""
+    m = V.Model(66, 34, 92)
+    m.book = "nest"
+    X, Y, Z = grid(m)
+    n = F.noise3(m.g.shape, 5, 141)
+    X = X + 31
+    r = np.hypot(X / 60.0, Z / 84.0)
+    a = np.arctan2(Z / 84.0, X / 60.0)
+    k = a / (math.pi / 2) * 7
+    bulge = 0.03 * np.sin((k % 1) * math.pi)
+    w = 9 + 3 * np.sin((k % 1) * math.pi)
+    on = (r < 0.97 + bulge) & (r > 0.76 - bulge) & (X > 0) & (np.abs(Y) < w)
+    m.fill(on, "vn_shell2")
+    m.fill(on & (n > 0.56), "vn_shell")
+    m.fill(on & ((k % 1) < 0.14), "vn_resin3")
+    m.fill(on & (r > 0.94), "vn_edge")
+    m.fill(on & (Y < -w + 2) & (np.abs(r - 0.86) < 0.035) & (np.abs(k % 1 - 0.55) < 0.2), "vn_yolk")
+    for i in range(6):
+        q = (i + 0.8) / 7 * math.pi / 2
+        c, s = math.cos(q), math.sin(q)
+        limb(m, (c * 59 - 31, 0, s * 82), (c * 66 - 31, 0, min(90, s * 91)), 2.2, 0.5, "vn_bone")
+    foot = (np.hypot((X - 49) / 14.0, Y / 15.0) < 1) & (Z < 9 - 5 * np.hypot((X - 49) / 14.0, Y / 15.0))
+    m.fill(foot, "vn_flesh2")
+    m.fill(foot & (n > 0.5), "vn_ridge")
+    return m
+
+
+def pact_table():
+    """A round table under it, one kettle, two kinds of cup, two kinds of
+    seat."""
+    m = V.Model(72, 46, 26)
+    X, Y, Z = grid(m)
+    r = np.hypot(X, Y * 1.1)
+    m.fill((np.hypot(X, Y) < 3) & (Z < 9), "corv_gold2")
+    m.fill((r < 14) & (Z >= 9) & (Z < 11), "wood_warm")
+    m.fill((r < 14.6) & (r > 13) & (Z >= 9) & (Z < 11), "corv_gold2")
+    m.ellipsoid((0, 1, 14), (4, 4, 3.4), "ad_teal")
+    m.ellipsoid((0, 1, 17.4), (1.4, 1.4, 1), "corv_gold")
+    limb(m, (3, 0, 13), (7, -1, 16), 1.0, 0.7, "ad_teal")
+    limb(m, (-3, 1, 16), (-5, 1, 14), 0.7, 0.7, "corv_gold2")
+    m.fill((np.hypot(X + 9, Y + 4) < 1.8) & (Z >= 11) & (Z < 13.6), "ad_cream")
+    m.fill((np.hypot(X - 9, Y + 5) < 2.6 - 0.4 * (Z - 11)) & (Z >= 11) & (Z < 13), "ad_orange")
+    m.fill((np.hypot(X + 25, Y) < 7) & (Z < 7), "steel2")       # a stool, and a cushion of moss for the other
+    m.fill((np.hypot(X + 25, Y) < 7) & (Z >= 6) & (Z < 8), "ad_maroon")
+    m.ellipsoid((26, 0, 2), (9, 8, 5), "ad_pine")
+    m.ellipsoid((26, 0, 4), (7, 6, 3.4), "ad_teal")
+    return m
+
+
 MODELS = {"vx_wo_" + f.__name__: f for f in (
     quench_floor, quench_kiln, quench_arms, quench_bar, quench_bar_hot, quench_bar_cool, quench_puff,
     lift_shaft, lift_front, lift_frame, lift_sheave, lift_sheave_f1, lift_sheave_f2, lift_cage, lift_rope,
@@ -1448,7 +1757,17 @@ MODELS = {"vx_wo_" + f.__name__: f for f in (
     scales_pool, scales_post, scales_pan, scales_pan_full, scales_stream, scales_spill, hearth_bell, hearth_spark,
     glass_bed, stacks_yard, yacht_pond, yacht_a, yacht_b, yacht_c,
     bells_frame, hover_pool, hover_isle, hover_rotor, hover_fall, tune_case, plot_beds, plot_spray, plot_lights,
-    dig_pit, dig_arch, dish_deck, dish_a, dish_b, dish_c)}
+    dig_pit, dig_arch, dish_deck, dish_a, dish_b, dish_c,
+    choir_floor, mire_pool, maze_floor, maze_pane, bath_pool, pact_steel, pact_shell, pact_table)}
+for _k in range(len(CHOIR)):
+    MODELS["vx_wo_choir_%d" % _k] = lambda k=_k: _choir(k, False)
+    MODELS["vx_wo_choir_%d_lit" % _k] = lambda k=_k: _choir(k, True)
+for _k in range(6):
+    MODELS["vx_wo_mire_plant_%d" % _k] = lambda k=_k: _mire_plant(k)
+for _k in range(PANES):
+    MODELS["vx_wo_maze_beam_%d" % _k] = lambda k=_k: _beam(k)
+for _k in range(BATH_F):
+    MODELS["vx_wo_bath_shell_%d" % _k] = lambda k=_k: _bath_shell(k)
 for _k in range(len(BELLS)):
     for _f, _n in ((-1, "_l"), (0, ""), (1, "_r")):
         MODELS["vx_wo_bells_%d%s" % (_k, _n)] = lambda k=_k, f=_f: _bell(k, f)

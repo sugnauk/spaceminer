@@ -37,6 +37,11 @@ const KINDS := {
 	"plot": {"room": Vector2(232, 176), "solid": [Rect2(-93, -75, 186, 152)], "reach": Vector3(125, 170, 100)},
 	"dig": {"room": Vector2(272, 184), "solid": [Rect2(-90, -20, 180, 32), Rect2(-112, -26, 38, 40), Rect2(50, -58, 60, 42)], "reach": Vector3(140, 160, 100)},
 	"dish": {"room": Vector2(240, 176), "solid": [Rect2(-10, -31, 20, 20), Rect2(-78, -22, 18, 20), Rect2(58, -24, 18, 18), Rect2(-50, 30, 16, 16), Rect2(40, 34, 16, 16), Rect2(-22, 56, 44, 14)], "reach": Vector3(130, 190, 100)},
+	"choir": {"room": Vector2(248, 176), "solid": [Rect2(-108, -42, 216, 88)], "reach": Vector3(130, 190, 95)},
+	"mire": {"room": Vector2(264, 184), "solid": [Rect2(-116, -58, 232, 118), Rect2(-70, -78, 140, 160)], "reach": Vector3(140, 200, 100)},
+	"maze": {"room": Vector2(232, 232), "solid": [], "reach": Vector3(120, 180, 125)},
+	"bath": {"room": Vector2(248, 184), "solid": [Rect2(-104, -56, 208, 114), Rect2(-60, -78, 120, 160)], "reach": Vector3(130, 200, 100)},
+	"pact": {"room": Vector2(216, 88), "solid": [Rect2(-96, -20, 34, 40), Rect2(58, -22, 40, 44), Rect2(-22, 10, 44, 30)], "reach": Vector3(120, 170, 70)},
 	"canary": {"room": Vector2(48, 48), "solid": [Rect2(-12, -8, 24, 16)], "reach": Vector3(40, 90, 30), "k": 0.9, "glow": Color(1.0, 0.86, 0.5)},
 	"mouse_forge": {"room": Vector2(72, 48), "solid": [Rect2(-26, -8, 44, 22)], "reach": Vector3(50, 60, 40), "glow": Color(1.0, 0.55, 0.2)}}
 
@@ -74,6 +79,11 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 		"plot": _plot(v, a.p, lift, t)
 		"dig": _dig(v, a.p, lift, t)
 		"dish": _dish(v, a.p, lift, t)
+		"choir": _choir(v, a.p, lift, t)
+		"mire": _mire(v, a.p, lift, t)
+		"maze": _maze(v, a.p, lift, t)
+		"bath": _bath(v, a.p, lift, t)
+		"pact": _pact(v, a.p, lift, t)
 		_: _still(v, a, lift, tint)
 
 ## The last tree of the moon, on its island: petals blow off it over the
@@ -456,8 +466,8 @@ static func _tune(v, p: Vector2, lift: float, t: float):
 	v.put("vx_wo_tune_case", p, 0.0, 1.0, NONE, lift, p.y - 14.0)
 	v.put("vx_wo_tune_drum_%d" % (int(t * 5.0) % 4), p + Vector2(0, 6), 0.0, 1.0, NONE, lift + 5.0 * V, p.y + 6.0)
 	for s in [-1.0, 1.0]:
-		v.add_light(p + Vector2(93.0 * s, 40), lift + 52.0, 110.0, Color(1.0, 0.74, 0.4), 0.8)
-	v.add_light(p + Vector2(60.0 * sin(t * 0.9), 40), lift + 60.0, 130.0, Color(1.0, 0.86, 0.6), 0.8)
+		v.add_light(p + Vector2(93.0 * s, 40), lift + 52.0, 90.0, Color(1.0, 0.74, 0.4), 0.6)
+	v.add_light(p + Vector2(60.0 * sin(t * 0.9), 50), lift + 60.0, 120.0, Color(1.0, 0.86, 0.6), 0.4)
 
 ## Lights-On's vegetables, watered.
 static func _plot(v, p: Vector2, lift: float, t: float):
@@ -500,3 +510,61 @@ static func _dish(v, p: Vector2, lift: float, t: float):
 		if fposmod(t * 0.7 + i * 0.2, 1.0) < 0.2:
 			v.add_light(q, lift + 70.0, 60.0, Color(1.0, 0.7, 0.35), 1.2)
 	v.add_light(p + Vector2(0, 60), lift + 60.0, 190.0, Color(0.85, 0.9, 1.0), 0.8)
+
+## Thousandvoice's choir: each pillar has a slow voice of its own, and every
+## so often they all come in together.
+const CHOIR := [[0.0, 14.0, 84.0], [-32.0, 6.0, 66.0], [31.0, 8.0, 72.0], [-56.0, -10.0, 46.0], [56.0, -8.0, 50.0], [-20.0, -22.0, 34.0], [22.0, -22.0, 38.0]]
+static func _choir(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_choir_floor", p, 0.0, 1.0, NONE, lift, p.y - 80.0)
+	var all := smoothstep(0.86, 0.95, sin(t * 0.3))
+	for i in range(7):
+		var q := p + Vector2(CHOIR[i][0], -float(CHOIR[i][1])) * V
+		var s := maxf(all, sin(t * (0.55 + 0.07 * i) + i * 1.9))
+		v.put("vx_wo_choir_%d" % i + ("_lit" if s > 0.25 else ""), q, 0.0, 1.0, NONE, lift + V, q.y)
+		v.add_light(q + Vector2(0, 24), lift + float(CHOIR[i][2]) * 0.8, 100.0, Color(1.0, 0.7, 0.32), 0.3 + 1.0 * maxf(s, 0.0))
+
+## Kethmaw's plant, swaying where there is no wind.
+static func _mire(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_mire_pool", p, 0.0, 1.0, NONE, lift, p.y - 84.0)
+	v.put("vx_wo_mire_plant_%d" % (int(t * 2.4) % 6), p + Vector2(0, -6), 0.0, 1.0, NONE, lift + 2.0 * V, p.y)
+	for i in range(3):
+		var a := i * TAU / 3.0 + 0.5
+		v.add_light(p + Vector2(cos(a) * 76.0, 20.0 + sin(a) * 40.0), lift + 80.0, 120.0, Color(1.0, 0.74, 0.36), 0.8 + 0.15 * sin(t * 1.3 + i))
+
+## Prismhollow's maze: the mirrors turn a little, and one light goes from
+## each to the next but two, changing colour every time, until it is home.
+static func _maze(v, p: Vector2, lift: float, t: float):
+	const R := 56.0 * V
+	v.put("vx_wo_maze_floor", p, 0.0, 1.0, NONE, lift, p.y - 130.0)
+	var u := fposmod(t, 12.0)
+	for i in range(8):
+		var a := i * TAU / 8.0
+		var q := p + Vector2.from_angle(a) * R
+		v.put("vx_wo_maze_pane", q, a + 0.1 * sin(t * 0.5 + i), 1.0, NONE, lift + 2.0 * V, q.y)
+		if u > i * 0.7 and u < 9.5 + i * 0.25:
+			var from := p + Vector2.from_angle(i * 3 * TAU / 8.0) * R
+			var to := p + Vector2.from_angle((i + 1) * 3 * TAU / 8.0) * R
+			var mid := (from + to) * 0.5
+			v.put("vx_wo_maze_beam_%d" % i, mid, (to - from).angle(), 1.0, NONE, lift + (22.0 + i * 0.5) * V, mid.y)
+			v.add_light(mid, lift + 40.0, 70.0, Color.from_hsv(i / 8.0, 0.6, 1.0), 0.9)
+	v.add_light(p + Vector2(0, 60), lift + 70.0, 190.0, Color(0.8, 0.85, 1.0), 0.7)
+
+## Warmcomb's bath.
+static func _bath(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_bath_pool", p, 0.0, 1.0, NONE, lift, p.y - 84.0)
+	v.put("vx_wo_bath_shell_%d" % clampi(int(2.0 + 2.0 * sin(t * 0.7)), 0, 3), p + Vector2(0, -28), 0.0, 1.0, NONE, lift, p.y - 26.0)
+	for i in range(8):
+		var u := fposmod(t * 0.17 + i * 0.125, 1.0)
+		var q := p + Vector2(sin(i * 2.4) * 66.0, 14.0 + 26.0 * cos(i * 1.7))
+		v.put("vx_wo_quench_puff", q + Vector2(6.0 * sin(t * 0.6 + i), 0), i * 1.1, 0.8 * sin(u * PI), NONE, lift + 8.0 + 60.0 * u, q.y + 10.0)
+	v.add_light(p + Vector2(0, 20), lift + 40.0, 190.0, Color(1.0, 0.8, 0.5), 1.0)
+
+## Gatecomb's arch, and the tea that is always hot.
+static func _pact(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_pact_steel", p + Vector2(-31.0 * V, 0), 0.0, 1.0, NONE, lift, p.y)
+	v.put("vx_wo_pact_shell", p + Vector2(31.0 * V, 0), 0.0, 1.0, NONE, lift, p.y + 0.2)
+	v.put("vx_wo_pact_table", p + Vector2(0, 24), 0.0, 1.0, NONE, lift, p.y + 24.0)
+	for i in range(3):
+		var u := fposmod(t * 0.3 + i / 3.0, 1.0)
+		v.put("vx_wo_quench_puff", p + Vector2(10.0 + 4.0 * sin(t + i), 22.0), i, 0.28 * sin(u * PI), NONE, lift + 27.0 + 26.0 * u, p.y + 26.0)
+	v.add_light(p + Vector2(0, 50), lift + 60.0, 170.0, Color(1.0, 0.82, 0.55), 1.0)

@@ -66,7 +66,7 @@ func test_wonder_cities():
 				inside += m.npcs.filter(func(p): return r.has_point(p)).size()
 				hit += m.kiosks.filter(func(k): return r.has_point(k.p)).size()
 				hit += m.get("displays", []).filter(func(d): return r.grow(60.0).has_point(d.p)).size()
-			ok(m.giants.all(func(q): return (q.p as Vector2).distance_to(a.p) > 300.0), "%s: no giant advert beside the %s" % [site.name, a.kind])
+			ok(m.get("giants", []).all(func(q): return (q.p as Vector2).distance_to(a.p) > 300.0), "%s: no giant advert beside the %s" % [site.name, a.kind])
 		ok(inside == 0 and hit == 0, "nobody starts out inside one, and no counter or ship is under one")
 		var seen := Gen.reach(m, Gen.tile_of(m.spawn))
 		var shut: Array = m.stops.values().filter(func(p): return seen[Gen.idx(Gen.tile_of(p).x, Gen.tile_of(p).y)] == 0)
