@@ -20,6 +20,7 @@ const EMOTES := {
 	"rollo": ["beep", "star", "heart", "bang"],
 	"glim": ["note", "heart", "star", "beep"],
 	"glimmer": ["note", "heart", "star"],
+	"sprig": ["heart", "star", "note"],
 }
 
 var g
@@ -208,11 +209,11 @@ func draw(v):
 	var fz: float = room.floor_z(p)
 	var order: float = room.char_order(p) if room.has_method("char_order") else p.y + 0.1
 	var pose := "walk" if moving else "work" if errand != Vector2.INF else ("cheer" if act == "cheer" or act == "hop" else ("look" if act == "look" else ""))
-	v.put(Machines.bot_pose(model, pose, act_t if act != "" else k, gone), p, face, g.companions.DRAW_SCALE, Color(0, 0, 0, 1), fz + lift(), order)
+	v.put(Machines.bot_pose(model, pose, act_t if act != "" else k, gone), p, face, float(g.companions.KINDS.get(kind, {}).get("scale", g.companions.DRAW_SCALE)), Color(0, 0, 0, 1), fz + lift(), order)
 	if hover:
 		v.add_light(p, fz + 2.0, 28.0 if kind == "glim" else 60.0, Color(0.3, 1.0, 0.95) if kind == "glim" else Color(1.0, 0.8, 0.5), 0.7 + 0.2 * sin(k * 3.0))
 	else:
-		v.add_light(p + Vector2.from_angle(face) * 4.0, fz + 10.0, 18.0, Color(1.0, 0.85, 0.5) if kind == "tink" else Color(0.45, 0.95, 1.0), 0.35)
+		v.add_light(p + Vector2.from_angle(face) * 4.0, fz + 10.0, 18.0, Color(1.0, 0.85, 0.5) if kind == "tink" else Color(0.7, 1.0, 0.5) if kind == "sprig" else Color(0.45, 0.95, 1.0), 0.35)
 	_draw_emote(v, fz + lift(), order)
 
 ## The sign over its head: pops up, turns a little, sinks away.

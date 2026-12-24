@@ -31,6 +31,8 @@ const CUT_Z := 24.0
 const RAMP_IN := 3.5
 ## Reveal speed (whole -> open per second).
 const SPEED := 2.4
+## Rects a deck in the hull's own shape may take (holes in the shader).
+const HOLES := 14
 
 var live                         # the scene's live Voxel layer
 var layer                        # the cut hull's own Voxel layer
@@ -59,6 +61,7 @@ var hole := Vector4.ZERO         # the deck in the model's texels (x0, y0, x1, y
 var hole2 := Vector4.ZERO        # the same for the narrower bridge ahead of the rooms
 var bow_x := 1e6                 # where a big ship's bow starts, ahead of the bridge
 var stern_x := -1.0               # where the stern starts, aft of the deck (texel x)
+var holes := PackedVector4Array()   # a deck in the hull's own shape: a rect a room
 var door := Vector4.ZERO         # the ramp: a gap in the wall
 
 func _init(live_vox, parent: Node):
@@ -95,6 +98,7 @@ func restyle():
 	layer.material.set_shader_parameter("stern_x", stern_x)
 	layer.material.set_shader_parameter("bow_x", bow_x)
 	layer.material.set_shader_parameter("door_rect", door)
+	_set_holes()
 	layer.material.set_shader_parameter("wall_z", wall_z)
 	layer.material.set_shader_parameter("wall_w", wall_w)
 
@@ -156,8 +160,28 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	# (it reaches RAMP_IN tiles into the deck: some sterns end short of its edge)
 	var ramp := Rect2(ship.tile(ship.ramp_c0, ship.deck - RAMP_IN), Vector2((ship.ramp_c1 - ship.ramp_c0 + 1) * ship.T, (RAMP_IN + 2.5) * ship.T))
 	door = texels(ramp, s, u)
+	holes.clear()
+	if ship.shaped:
+		var r1 := 0                     # (the nose too: its own glass stands there)
+		for r in range(1, ship.deck + 1):
+			if r == ship.deck or int(ship.rows[r][0]) != int(ship.rows[r1][0]):
+				var c0 := int(ship.rows[r1][0])
+				holes.append(texels(Rect2(ship.tile(c0, r1), Vector2(int(ship.rows[r1][1]) + 1 - c0, r - r1) * ship.T).grow(u * float(wall_w)), s, u))
+				r1 = r
+		# what is left of the tail is cut down to the wall's height
+		stern_x = holes[-1].x + float(wall_w)
+		holes.append(Vector4(0.0, 0.0, stern_x, float(s.h)))
+		layer.material.set_shader_parameter("stern_x", stern_x)
+		door.x = 0.0                    # the way out runs through the tail
+	_set_holes()
 	layer.material.set_shader_parameter("hole_rect", hole)
 	layer.material.set_shader_parameter("door_rect", door)
+
+func _set_holes():
+	var all := holes.duplicate()
+	all.resize(HOLES)
+	layer.material.set_shader_parameter("holes", all)
+	layer.material.set_shader_parameter("holes_n", mini(holes.size(), HOLES))
 
 ## A world rect in the model's data map texels (x0, y0, x1, y1).
 func texels(d: Rect2, s, u: float) -> Vector4:
@@ -226,10 +250,23 @@ func _draw_shade():
 	if not (b[2] as PackedInt32Array).is_empty():
 		RenderingServer.canvas_item_add_triangle_array(shade.get_canvas_item(), b[2], b[0], b[1])
 
+## Whether the hull is drawn in one piece, wings and all: walked in space
+## with a deck that sits inside her outline.
+func shell() -> bool:
+	return ship != null and fold <= 0.0 and (ship.shaped or ShipLayout.GROWN.has(ship.hull))
+
 func _draw_parts(v):
 	for l in live.lights:
 		v.add_light(l[0], l[1], l[2], l[3], l[4])
-	Parts.put_parts(v, model, p, ang, scale, tint, lift, order, Parts.state(fold), deck if k > 0.3 else Rect2())
+	# (wings laid back under the hull swing out again as it opens, or they'd lie on the deck)
+	var laid := Parts.works(v, model).any(func(q): return str(q.get("move", "")) == "wing" and absf(float(q.get("stow", 0.0))) > 0.0)
+	var f := fold * (1.0 - smoothstep(0.0, 0.6, k)) if laid else fold
+	if not laid and ship != null and ship.shaped:       # folded wings straighten up against the open rooms
+		f *= lerpf(1.0, 0.91, smoothstep(0.0, 0.6, k))
+	var st: Dictionary = Parts.state(f)
+	st["open"] = smoothstep(0.3, 0.7, k)
+	st["whole"] = shell()
+	Parts.put_parts(v, model, p, ang, scale, tint, lift, order, st, deck if k > 0.3 else Rect2())
 
 func _draw_layer(v):
 	for l in live.lights:
@@ -241,5 +278,5 @@ func _draw_layer(v):
 		var half := deck.size.x * 0.5 * k
 		var clear := Rect2(c - half, deck.position.y, half * 2.0, deck.size.y)
 		Gear.draw(v, model, p, ang, scale, 1.0, 0.0, 0.0, order, Color(tint.r, 0, 0, 1), clear)
-	var body: String = Parts.body_of(v, model) if winged else model
+	var body: String = Parts.body_of(v, model) if winged and not shell() else model
 	v.put(skin.call(v, body) if skin != null else body, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)

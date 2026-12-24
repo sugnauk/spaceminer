@@ -721,8 +721,8 @@ func build_deck(r: Dictionary, hi: int, cpos: Vector2):
 		dims = Voxel.dims(s)
 	var cls := str(hd.get("cls", "M"))
 	var sz := ShipLayout.size_for(dims, cls, hd)
-	var len_t := dims.x * V * ShipLayout.hull_k(cls) / T
-	var c := cpos + Vector2(0, maxf(0.0, len_t - float(sz.y + 2)) * 0.5 * T)
+	var len_t := dims.x * V * ShipLayout.hull_k(cls, key) / T
+	var c := cpos + Vector2(0, ShipLayout.hull_ahead(key, len_t, sz.y) * T)
 	ship = ShipLayout.new(key, c, dims, hd)
 	ship.build(self, hold_fill())
 	ship_room = int(r.id)
@@ -736,7 +736,7 @@ func gallery_spot(r: Dictionary, hi: int) -> Vector2:
 	if s != null:
 		dims = Voxel.dims(s)
 	var fit := minf((rc.size.x - 1.0) * T / (dims.y * V), (rc.size.y - 2.5) * T / (dims.x * V))
-	var half := dims.x * V * minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M"))), fit) * 0.5
+	var half := dims.x * V * minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M")), str(g.db.hull(hi).key)), fit) * 0.5
 	var c := at(r, float(rc.size.x) * 0.5, float(rc.size.y) * 0.5)
 	c.y = maxf(c.y, float(rc.end.y - 3) * T - half)
 	return c
@@ -767,7 +767,12 @@ func step_cut(dt: float):
 	if cut.model != str(b.model) or cut.p != bp or cut.deck.position != ship.o:
 		cut.skin = g.vworld.fit.parts._skin if int(b.hull) == int(g.S.hull_id) and g.get("vworld") != null else null
 		cut.set_hull(str(b.model), bp, float(b.get("ang", 0.0)), float(b.scale), 4.0, Voxel.engines(tint(int(b.slot)), Voxel.ENGINES_IDLE), ship, float(bp.y))
-	cut.step(dt, arrive < 0.0 and launch < 0.0 and lift_k() <= 0.0 and (in_ship() or cut.near(player.p)))
+	if ship.way != null:
+		var people: Array = [player.p]
+		if mates != null:
+			people.append_array(mates.folk.map(func(m): return m.p))
+		ship.way.step(dt, [] if bool(player.seated) else [player.p], people, true, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+	cut.step(dt, arrive < 0.0 and launch < 0.0 and lift_k() <= 0.0 and (in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy())))
 
 ## The gallery bay that holds your walkable deck.
 func deck_bay():
@@ -1532,7 +1537,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 					# nose north at true scale, as in the station hangars
 					ang = -PI * 0.5
 					fit = minf((w - 1.0) * T / (dims.y * V), (h - 2.5) * T / (dims.x * V))
-					sc = minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M"))), fit)
+					sc = minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M")), str(g.db.hull(hi).key)), fit)
 				# the ship you fly first, so it always shows its paint
 				var slot := 0
 				var paint: String = Refit.paint_of(g.S, hi)
@@ -1693,12 +1698,16 @@ func walk(dt: float):
 	if not in_range():
 		player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = mv * SPEED * g.personal.speed_mult() * dt
-	if not blocked(p + Vector2(step.x, 0), 7.0):
+	if not stopped(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
-	if not blocked(p + Vector2(0, step.y), 7.0):
+	if not stopped(p + Vector2(0, step.y), 7.0):
 		p.y += step.y
 	player.p = p
 	player.walk = float(player.walk) + step.length()
+
+## In your way: what blocks anyone, or a ship's door not open yet.
+func stopped(p: Vector2, r: float) -> bool:
+	return blocked(p, r) or (ship != null and ship.way != null and ship.way.blocks(Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))))
 
 func mouse_room() -> Vector2:
 	var m := get_viewport().get_mouse_position()

@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://src/careers/kith_jobs.gd"
 ## Work the Oruun ask for at the Envoy's desk (factions/kith.gd), and nobody
 ## else posts. Reached as g.ojobs; jobs.gd hands every call for these kinds over
 ## (mine()), the same way as side_jobs.gd.
@@ -19,7 +19,6 @@ extends RefCounted
 ## [[x, y, lit]]. Ships carry ojob = the job's id.
 ## State: S.ojobs = {lit: {planet: [[x, y]]}}: chimes you tuned, which stay.
 
-var g
 var store_key := "ojobs"
 var gone: Array = []                  # skiffs flying home after a job: {wi, p, a, t}
 var hum_t := 0.0                      # s to the next hum, and the last one's age
@@ -30,14 +29,11 @@ const KINDS := ["bells", "choir", "hush", "tune"]
 const NAMES := {"bells": "Glass bells", "choir": "Singing escort", "hush": "A ship gone silent", "tune": "Lane chimes"}
 const MINUTES := {"bells": 4.5, "choir": 6.0, "hush": 6.5, "tune": 6.0}
 const SKIFF := "vx_oruun_skiff"
-const GOLD := Color("#ffcf7a")
 const LILAC := Color("#c79bff")
-const HARD := Color("#ff6a5a")
 const BELLS := 6
 const BELL_HULL := 0.07               # hull share that cracks one
 const GIVE_R := 110.0
 const GIVE_T := 1.3                   # s a bell takes to hand over
-const SLOW := 80.0
 const CHOIR := [2, 3, 3, 4, 4]
 const CHOIR_NEED := [1, 2, 2, 3, 3]
 const WAVES := [1, 2, 2, 3, 3]
@@ -52,7 +48,6 @@ const EMBERS := 4
 const EMBER_R := 230.0
 const MEND_R := 105.0
 const MEND_T := 14.0
-const JAM_R := 330.0
 const CHIMES := [2, 3, 3, 4, 4]
 const NOTE_R := 170.0                 # the middle of the gold ring, and how far it breathes
 const NOTE_BREATH := 55.0
@@ -61,17 +56,8 @@ const NOTE_T := 7.0
 const LIT_MAX := 6
 const CHIME_D := Vector2(900.0, 1300.0)
 
-func _init(game):
-	g = game
-
 func store_default() -> Dictionary:
 	return {"lit": {}}
-
-func store_migrate(_s: Dictionary, _from_version: int):
-	pass
-
-func st() -> Dictionary:
-	return g.stores.section(self)
 
 func clear():
 	gone = []
@@ -113,11 +99,6 @@ func make(o: Dictionary, reward: Dictionary):
 			o.text = "Tune %d lane chimes that have drifted off their note off %s" % [int(o.n), at]
 
 # ------------------------------------------------------------------- set-up
-
-func _rng(o: Dictionary) -> RandomNumberGenerator:
-	var r := RandomNumberGenerator.new()
-	r.seed = int(o.id) * 6151 + 17
-	return r
 
 func setup(o: Dictionary):
 	var wi := int(o.planet)
@@ -161,34 +142,6 @@ func setup(o: Dictionary):
 			"hush": "This is where they were last heard. Listen: the hum quickens as you get closer",
 			"tune": "The first chime is ahead. Sit on its gold ring and move with it"}[str(o.kind)], LILAC)
 
-func _ship(o: Dictionary, fac: String, cls: String, p: Vector2, crew: String) -> Dictionary:
-	var s: Dictionary = g.combat.toughen(g.combat.spawn(int(o.planet), fac, cls, p), int(o.get("tier", 0)), false)
-	s.ojob = int(o.id)
-	if crew != "":
-		s.crew = crew
-	return s
-
-func ships(o: Dictionary) -> Array:
-	var wi := int(o.get("planet", -1))
-	if not g.jobs.world_ok(wi):
-		return []
-	return (g.S.worlds[wi].get("warships", []) as Array).filter(func(x): return int(x.get("ojob", -1)) == int(o.id))
-
-func cleanup(o: Dictionary):
-	for s in ships(o):
-		g.S.worlds[int(o.planet)].warships.erase(s)
-
-## Pirates: they know what Oruun work sells for.
-func _raid(o: Dictionary, at: Vector2, n: int, why: String, prey: Array = []):
-	var a := _rng(o).randf() * TAU + float(o.got) * 1.7 + float(o.get("wave", 0))
-	for i in range(maxi(1, n + g.jobs.grudge(o))):
-		var s := _ship(o, "rust", ["fighter", "fighter", "gunship", "corvette"][i % 4], at + Vector2.from_angle(a + i * 0.35) * 800.0, "pirate")
-		s.aggro = true
-		s.home = at
-		if not prey.is_empty():
-			s.prey = int(prey[i % prey.size()].id)
-	g.combat.alert(why, HARD, true, "Pirates")
-
 # --------------------------------------------------------------------- step
 
 func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
@@ -207,13 +160,6 @@ func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
 			_hush(o, wi, pos, dt)
 		"tune":
 			_tune(o, wi, pos, dt)
-
-func _slow(v: float) -> bool:
-	return (g.S.velocity as Vector2).length() < v and not g.combat.flag_down()
-
-func _done(o: Dictionary):
-	g.kith.did(str(o.get("kith", "oruun")), str(o.kind))
-	g.economy.complete(o)
 
 func _bells(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var h: float = g.damage.hull_frac()
@@ -365,23 +311,6 @@ func _tune(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	if int(o.got) >= int(o.need):
 		_done(o)
 
-func _raider_near(wi: int, p: Vector2) -> bool:
-	return g.S.worlds[wi].get("warships", []).any(func(x): return g.combat.foe_of_player(x) and not x.get("disabled", false) and (x.p as Vector2).distance_to(p) < JAM_R)
-
-func _beam(a: Vector2, b: Vector2, col: Color, dt: float):
-	if g.smoke or randf() > dt * 30.0:
-		return
-	g.add_beam(a, b, col, 1.5, "unit")
-	g.fx_spark(b + Vector2(randf_range(-12, 12), randf_range(-9, 9)), col, 0.6)
-
-func _sound(k: String, p: Vector2, pitch := 1.0, db := -4.0):
-	if not g.smoke:
-		g.audio.play(k, p, db, pitch)
-
-func _say(text: String, col: Color):
-	if not g.smoke:
-		g.notify(text, col)
-
 func _away(wi: int, sp: Dictionary):
 	if not g.smoke:
 		gone.append({"wi": wi, "p": sp.p, "a": float(sp.a), "t": float(g.time)})
@@ -393,16 +322,6 @@ func _keep(wi: int, sp: Dictionary):
 	lit[str(wi)] = a.slice(maxi(0, a.size() - LIT_MAX))
 
 # --------------------------------------------------------- where, what, how
-
-func next(o: Dictionary) -> Dictionary:
-	var best := {}
-	var bd := INF
-	for sp in o.get("spots", []):
-		var d: float = (g.S.player as Vector2).distance_to(sp.p)
-		if str(sp.st) == "wait" and d < bd:
-			bd = d
-			best = sp
-	return best
 
 func target(o: Dictionary) -> Dictionary:
 	var sp := next(o) if int(o.planet) == int(g.S.current) else {}

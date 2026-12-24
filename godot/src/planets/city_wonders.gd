@@ -10,7 +10,7 @@ const T := 24.0
 ## City -> [kind, district, where in it (tiles)]. A piece on the ground takes
 ## the free paving nearest to that; one in the river stands just there.
 const OF_CITY := {
-	# Lowtown (city_gibbet): "moon" and "boats" go into the pool of its new market (city_lowtown.gd)
+	"city_gibbet": [["moon", "market", Vector2(90, 106.4)], ["boats", "market", Vector2(77.6, 111.2), Vector2(102.0, 111.2)]],     # in the pool of the Sink (city_lowtown.gd)
 	"city_boreal": [["rink", "show", Vector2(64, 34)], ["snowbots", "show", Vector2(50, 40)]],
 	"city_sovereign": [["wheel", "market", Vector2(26, 106.4)]],
 	"city_steadfast": [["lift", "port", Vector2(64, 60)], ["canary", "market", Vector2(40, 60)]],

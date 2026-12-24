@@ -326,7 +326,8 @@ static func _struts(s):
 ## The crew dug in: a barricade or two across each section between the
 ## hatch you'll come through and the rooms beyond, a hand behind each.
 static func _barricades(s, r: RandomNumberGenerator):
-	if not s.layout.drawn.is_empty():
+	var drawn: bool = not s.layout.drawn.is_empty()
+	if drawn and s.layout.cols < 15:
 		return                       # its own pieces are the cover, and there's no room to spare
 	var aisle: float = s.layout.tile(s.layout.cc, 0).x
 	for i in range(s.rooms.size()):
@@ -347,6 +348,8 @@ static func _barricades(s, r: RandomNumberGenerator):
 					continue
 				var cases := r.randf() < 0.4
 				var sz := Vector2(32, 14) if not cases else Vector2(26, 20)
+				if drawn and not s.layout.leaves_way(s.covers + [Rect2(p - sz * 0.5, sz)]):
+					continue
 				s.covers.append(Rect2(p - sz * 0.5, sz))
 				s.props.append(["vx_int_cover_cases" if cases else "vx_int_cover_barricade", p, 0.0, s.RUST_SLOT, s.deck_z, p.y])
 				if k < crew.size():

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -3382,7 +3382,7 @@ func test_inventory():
 	ok(lays.kestrel.plan == "fighter" and lays.kestrel.count("bunk") == 0, "the Kestrel has no quarters")
 	ok(lays.hound.count("cell") == 1, "the Hound carries a prisoner cell")
 	ok(lays.lifeline.count("med_bed") >= 2 and lays.lifeline.count("med_station") >= 1, "the Lifeline has a proper med bay")
-	ok(lays.harrow.count("jump_seat") == 4, "the Harrow's crew bay has four jump seats")
+	ok(lays.harrow.count("bunk") >= 6 and lays.harrow.count("stand") >= 4, "the Harrow's crew bay sleeps and arms a boarding party")
 	ok(lays.wraith.plan == "stealth" and lays.wraith.count("stand") <= 1 and lays.wraith.count("galley") == 0, "stealth hulls keep a small, low-key fit")
 	var rows_of := func(lo, kind):
 		var n := 0
@@ -3390,7 +3390,7 @@ func test_inventory():
 			if str(r[2]) == kind:
 				n += 1
 		return n
-	ok(lays.dreadminer.plan == "industrial" and rows_of.call(lays.dreadminer, "cargo") > rows_of.call(lays.dreadminer, "hab") * 3, "mining ships are mostly hold")
+	ok(lays.dreadminer.plan == "industrial" and rows_of.call(lays.dreadminer, "cargo") + rows_of.call(lays.dreadminer, "workdeck") > rows_of.call(lays.dreadminer, "hab") + rows_of.call(lays.dreadminer, "crew"), "mining ships are more hold and workshop than quarters")
 	var nm = lays.nomad
 	ok(nm.count("wall") >= 1 and nm.count("galley") == 1 and nm.count("fridge") >= 1 and nm.count("stand") >= 1 and nm.count("bunk") >= 1 and nm.count("med_station") >= 1 and nm.has_bench, "a standard ship has a weapon wall, galley, fridge, armour stand, bunk, med station and bench")
 	ok(lays.paragon.capacity().stands > lays.prospector.capacity().stands or lays.paragon.capacity().guns > lays.prospector.capacity().guns, "bigger ships carry more storage")
@@ -3842,6 +3842,57 @@ func test_ship_kits():
 ## Decks drawn by hand (ship_decks.gd): they hold as much of your gear as the
 ## worked out plan did, you can walk to all of it, and the crew have a table, a
 ## bunk each and stations they can reach.
+## Stern doors, ramps, stairs and inner doors (art/gangway.gd).
+func test_gangways():
+	var SL = preload("res://src/stations/ship_layout.gd")
+	var Way = preload("res://src/art/gangway.gd")
+	var seen := {}
+	for m in SL.MAKERS.values():
+		var bad: Array = []
+		for q in (Way.Parts.KITS[m].parts as Array) + (Way.Parts.IN[m] as Array):
+			if q.has("m") and not ResourceLoader.exists("res://assets/voxel/vx_gw_%s_%s.png" % [m, q.m]):
+				bad.append(q.m)
+			var last := -1.0
+			for key in q.get("keys", []):
+				if float(key[0]) <= last and last > 0.0 or float(key[0]) > 1.0:
+					bad.append("keys of %s" % q.get("m", "joint"))
+				last = float(key[0])
+		ok(bad.is_empty(), "%s: every part of its way in is there %s" % [m, bad])
+	for h in g.db.data.HULLS:
+		if not SL.has_interior(str(h.key)) or seen.has(SL.kits(str(h.get("brand", h.key)))[0]):
+			continue
+		var lay = SL.new(str(h.key), Vector2(600, 600), SL.shuttle_dims("vx_ship_" + str(h.key)), h)
+		seen[lay.maker] = true
+		lay.build(null)
+		var way = lay.way
+		var foot: Vector2 = lay.ramp_foot()
+		var body := Rect2(way.sill() + Vector2(-6, 2), Vector2(12, 6))
+		ok(not way.blocks(body), "%s: open until somebody minds it" % h.key)
+		var far: Vector2 = foot + Vector2(0, 400)
+		way.step(0.1, [far], [far])
+		ok(way.k == 0.0 and way.blocks(body), "%s: shut with nobody near" % h.key)
+		var n := 0
+		while way.k < Way.WALK_K and n < 100:
+			way.step(0.05, [foot + Vector2(0, 50)], [far])
+			n += 1
+		ok(n * 0.05 < 2.0 and not way.blocks(body), "%s: opens as you come up to it (%.2f s)" % [h.key, n * 0.05])
+		for i in range(80):
+			way.step(0.05, [far], [far])
+		ok(way.k == 0.0 and not way.busy(), "%s: and shuts behind you" % h.key)
+		for i in range(80):
+			way.step(0.05, [foot], [foot], false)
+		ok(way.k == 0.0, "%s: never opens in space" % h.key)
+		for d in way.doors:
+			way.step(0.05, [far], [far])
+			for i in range(20):
+				way.step(0.05, [far], [far])
+			var mid := Rect2(d.p - Vector2(4, 2), Vector2(8, 4))
+			var shut: bool = way.blocks(mid)
+			for i in range(8):
+				way.step(0.05, [far], [d.p + Vector2(0, 30)])
+			ok(shut and not way.blocks(mid), "%s: the door between rooms opens for you" % h.key)
+	ok(seen.size() == Way.Parts.KITS.size(), "every maker's was tried %s" % [seen.keys()])
+
 func test_ship_decks():
 	var SL = preload("res://src/stations/ship_layout.gd")
 	var Decks = preload("res://src/stations/ship_decks.gd")
@@ -3880,8 +3931,11 @@ func test_ship_decks():
 		ok(not lay.crate_props.is_empty() and lay.crate_over == 0, "%s: a full load all fits in her hold (%d left out)" % [key, lay.crate_over])
 		ok(lay.leaves_way(lay.crate_solids), "%s: with a way left through it" % key)
 		g.S.cargo = had
-		if lay.first_row("hab") >= 0:
-			var door: Vector2 = lay.tile(lay.door_x(5), 6)
+		# her first real doorway: a hall runs into its neighbours without one,
+		# and a ship joined up by halls alone has none
+		if lay.first_row("hab") >= 0 and not lay.hatches.is_empty():
+			var hatch: int = lay.hatches[0]
+			var door: Vector2 = lay.tile(lay.door_x(hatch), hatch + 1)
 			ok(lay.leaves_way([]) and not lay.leaves_way([Rect2(door - Vector2(14, 12), Vector2(28, 24))]), "%s: furniture may not shut a doorway" % key)
 		if str(h.cls) == "S":
 			continue                     # no crew aboard a small ship
@@ -3992,7 +4046,7 @@ func test_hangar_scale():
 		var dims := _hull_dims(str(h.key))
 		var fits := false
 		for b in sp.bays:
-			if str(b.cls) == c and HS.fits(b, int(sp.bay_d), dims, c):
+			if str(b.cls) == c and HS.fits(b, int(sp.bay_d), dims, c, str(h.key)):
 				fits = true
 		if not fits:
 			nofit.append(str(h.key))
@@ -4031,7 +4085,7 @@ func test_hangar_scale():
 		var hg = ex.node
 		var key := str(g.db.hull(hi).key)
 		ok(hg.size == HS.size_for_class(c) and hg.ship != null, "hangar scale: the %s lands in the %s hangar" % [key, hg.size])
-		ok(is_equal_approx(hg.fit_scale("vx_ship_" + key), SL.hull_k(c)), "hangar scale: the %s is drawn at %.1fx" % [key, SL.hull_k(c)])
+		ok(is_equal_approx(hg.fit_scale("vx_ship_" + key), SL.hull_k(c, key)), "hangar scale: the %s is drawn at %.1fx" % [key, SL.hull_k(c)])
 		deck_rows[c] = int(hg.ship.deck) * int(hg.ship.cols)
 		ok(_reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.LIFT_P * hg.T, 20.0), "hangar scale: from the %s's pilot seat you can walk to the lift" % key)
 		ok(hg.lifts.size() == 2 and hg.lifts[0].p.x < hg.bay_centre(hg.bay).x and hg.lifts[1].p.x > hg.bay_centre(hg.bay).x \
@@ -4643,7 +4697,7 @@ func test_ship_hall():
 	var deck_ok := true
 	for d in room.displays:
 		seen[int(d.hull)] = int(d.area)
-		scale_ok = scale_ok and is_equal_approx(float(d.sc), room.ShipLayout.hull_k(str(g.db.hull(int(d.hull)).cls)))
+		scale_ok = scale_ok and is_equal_approx(float(d.sc), room.ShipLayout.hull_k(str(g.db.hull(int(d.hull)).cls), str(g.db.hull(int(d.hull)).key)))
 		deck_ok = deck_ok and (d.deck as Rect2).size.x > 0.0
 	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i)).size()
 	ok(seen.size() == sold and scale_ok and deck_ok, "every ship on sale is there at its real size with a deck (%d of %d)" % [seen.size(), sold])
@@ -4672,7 +4726,7 @@ func test_ship_hall():
 			no_way.append(d.key)
 		var p: Vector2 = d.foot + Vector2(0, 30)
 		var up := false
-		for _k in range(60):
+		for _k in range(100):        # a grown hull's stern runs on past the ramp's foot (`aft`)
 			if room.blocked(p - Vector2(0, 4), 7.0):
 				break
 			p.y -= 4.0

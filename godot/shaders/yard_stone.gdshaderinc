@@ -40,28 +40,62 @@ Stone _rows(vec2 p, vec2 size, float loose) {
 	return Stone(vec2(off + (a + b) * 0.5 * size.x, (row + 0.5) * size.y), min(min(x - a, b - x) * size.x, min(y, size.y - y)), h21(vec2(k, row) + 9.3));
 }
 
+// bricks laid zigzag: pairs of long ones, one lying, one standing
+Stone _herring(vec2 p, float w) {
+	vec2 q = mat2(vec2(0.7071, 0.7071), vec2(-0.7071, 0.7071)) * p / w;
+	vec2 c = floor(q);
+	float k = mod(c.x - c.y, 4.0);                 // where in the pattern this square is
+	vec2 a, size;
+	if (k < 1.5) { a = vec2(c.x - k, c.y); size = vec2(2.0, 1.0); }
+	else { a = vec2(c.x, c.y - (3.0 - k)); size = vec2(1.0, 2.0); }
+	vec2 in_ = min(q - a, a + size - q);
+	vec2 m = (a + size * 0.5) * w;
+	return Stone(mat2(vec2(0.7071, -0.7071), vec2(0.7071, 0.7071)) * m, min(in_.x, in_.y) * w, h21(a + 9.3));
+}
+
+// scales of shell, each row over the one behind it
+Stone _scales(vec2 p, float w) {
+	float row = floor(p.y / (w * 0.5));
+	for (int i = 0; i < 3; i++) {
+		float y = row - 1.0 + float(i);                 // the row nearest you lies underneath
+		float x = floor(p.x / w + mod(y, 2.0) * 0.5);
+		vec2 c = vec2((x + 0.5 - mod(y, 2.0) * 0.5) * w, y * w * 0.5);
+		float d = length((p - c) * vec2(1.0, 0.95));
+		if (d < w * 0.56 && p.y >= c.y - 0.01) return Stone(c, w * 0.56 - d, h21(vec2(x, y) + 9.3));
+	}
+	return Stone(p, 0.0, 0.5);
+}
+
 Stone yard_stone(vec2 gt) {
 	vec2 bend = (vec2(vnoise(gt * 0.035 + 3.0), vnoise(gt * 0.035 + 91.0)) - 0.5) * 7.0;      // laid by hand
 	Stone s;
 	vec2 p = gt + bend;
-	if (yard == 1) s = _cells(p, 11.0, 0.8, false);               // flagstones
+	if (yard == 1) s = _cells(gt, 2.1, 0.8, false);               // raked gravel between edging stones
 	else if (yard == 2) s = _cells(p, 5.2, 0.55, false);          // cobbles
-	else if (yard == 3) s = _rows(p, vec2(15.0, 8.0), 0.5);       // cut blocks
+	else if (yard == 3) s = _herring(gt + bend * 0.3, 3.6);       // bricks laid zigzag
+	else if (yard == 8) s = _scales(gt + bend * 0.5, 13.0);       // scales of shell
 	else if (yard == 4) { s = _rows((gt + bend * 0.3).yx, vec2(30.0, 5.0), 0.7); s.c = s.c.yx + bend * 0.7; }     // boards
 	else if (yard == 5) s = _cells(p, 8.5, 0.12, true);           // heads of basalt columns
 	else if (yard == 6) s = _rows(gt + bend * 0.25, vec2(24.0, 17.0), 0.6);         // hull plates
 	else s = _rows(p, vec2(7.0, 3.6), 0.2);                       // bricks
-	s.c -= yard == 6 ? bend * 0.25 : bend;
+	s.c -= bend * (yard == 1 ? 0.0 : (yard == 3 ? 0.3 : (yard == 6 ? 0.25 : (yard == 8 ? 0.5 : 1.0))));
 	return s;
 }
 
 // what one stone shows at gt: its tone, and how high it stands
 int yard_look(Stone s, vec2 gt, out float up) {
-	float joint = yard == 6 ? 0.5 : (yard == 2 || yard == 7 ? 0.45 : 0.7);
+	if (yard == 8) {                                   // smooth, ribbed from the root, a pale rim
+		up = clamp(2.6 - s.edge * 0.28, 0.0, 2.4);
+		if (s.edge < 0.7) return yard_m.z;
+		vec2 o = gt - s.c;
+		if (abs(fract(atan(o.x, max(o.y, 0.01)) * 2.6) - 0.5) < 0.09) { up -= 0.4; return yard_m.w; }
+		return s.id < 0.6 ? yard_m.x : yard_m.y;
+	}
+	float joint = yard == 1 ? 0.12 : (yard == 6 ? 0.5 : (yard == 2 || yard == 7 || yard == 3 ? 0.4 : 0.7));
 	up = -0.4;
 	if (s.edge < joint) return yard_m.w;
 	float round_ = yard == 2 ? 2.0 : (yard == 6 || yard == 4 ? 0.6 : 1.1);
-	up = 0.2 + min(s.edge - joint, round_) * (yard == 2 ? 0.6 : 0.7) + (fract(s.id * 7.0) - 0.5) * (yard == 5 ? 1.4 : 0.6);
+	up = 0.2 + min(s.edge - joint, round_) * (yard == 2 ? 0.6 : 0.7) + (fract(s.id * 7.0) - 0.5) * (yard == 5 ? 1.4 : (yard == 3 ? 0.3 : 0.6));
 	int m = s.id < 0.42 ? yard_m.x : (s.id < 0.78 ? yard_m.y : yard_m.z);
 	if (yard == 4 && fract((gt.x + vnoise(gt * vec2(0.6, 0.06)) * 3.0) / 1.7) < 0.22) up -= 0.4;          // grain
 	if (yard == 6) {

@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_vesper_bonsai",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 36,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

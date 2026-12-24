@@ -46,6 +46,7 @@ const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Decks := preload("res://src/stations/ship_decks.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
+const Gangway := preload("res://src/art/gangway.gd")
 const V := 1.5
 const CRATE_CELLS := {"2x2": Vector2(2, 2), "1x2": Vector2(1, 2), "1x1": Vector2(1, 1)}
 const SLAB := 11                 # rows of a painted deck to a model (ship_decks.py)
@@ -59,6 +60,81 @@ const SHIP_K := 2.2
 ## (art/voxel), so a small ship drawn at SHIP_K is to scale with people and
 ## every bigger class is drawn larger by its m/vox over the small ships'.
 const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
+## Hulls drawn bigger than their class, so the rooms aboard sit inside their
+## outline: `k` times the size, the stern running on `aft` tiles past the
+## ramp's foot, and the share of the beam left with the wings folded.
+const GROWN := {
+	"sojourn": {"k": 1.1, "aft": 3.0},
+	"stevedore": {"k": 1.05, "aft": 2.0},
+	"dragline": {"aft": 1.0},
+	"cauldron": {"aft": 3.0},
+	"dray": {"aft": 4.0},
+	"teamster": {"k": 1.1},
+	"dredger": {"aft": 5.0},
+	"capstan": {"k": 1.05, "aft": 11.0},
+	"leviathan": {"aft": 2.0},
+	"bastion": {"aft": 2.0},
+	"worldbreaker": {"aft": 2.0},
+	"derrick": {"aft": 5.0},
+	"clydesdale": {"aft": 4.0},
+	"albatross": {"k": 1.1, "aft": 1.0},
+	"condor": {"k": 1.04, "aft": 5.0},
+	"seneschal": {"aft": 4.0},
+	"palatine": {"aft": 2.0},
+	"paragon": {"aft": 3.0},
+	"warhammer": {"aft": 4.0},
+	"bombard": {"k": 1.05, "aft": 3.0},
+	"poleaxe": {"aft": 1.0},
+	"culverin": {"k": 1.05, "aft": 5.0},
+	"nocturne": {"aft": 5.5},
+	"cormorant": {"aft": 3.0},
+	"forge": {"k": 1.25, "aft": 1.0},
+	"tender": {"k": 1.1, "aft": 3.0},
+	"harrow": {"k": 1.3, "aft": 1.0},
+	"aurelia": {"k": 1.15, "aft": 3.0},
+	"blackcap": {"k": 1.35, "aft": 4.0},
+	"broadsword": {"k": 1.3, "folded": 0.7},
+	"chamberlain": {"k": 1.3},
+	"consul": {"k": 1.1},
+	"duskwing": {"k": 1.4, "folded": 0.6},
+	"heron": {"k": 1.4, "aft": 4.2, "folded": 0.45},
+	"lodestar": {"k": 1.45},
+	"quarryman": {"k": 1.1},
+	"strix": {"k": 1.35, "aft": 1.0, "folded": 0.85},
+	"nightjar": {"k": 1.4, "aft": 2.0, "folded": 0.79},
+	"cataphract": {"k": 1.15},
+	"cutter": {"k": 1.15},
+	"eclipse": {"k": 1.35},
+	"ghostrunner": {"k": 1.35},
+	"halberd": {"k": 1.45},
+	"hawkmoth": {"k": 1.4, "folded": 0.83},
+	"kestrel": {"k": 1.2},
+	"kingfisher": {"k": 1.08, "aft": 1.0},
+	"lancer": {"k": 1.35},
+	"lifeline": {"k": 1.1},
+	"mule": {"k": 1.25},
+	"pilgrim": {"k": 1.25},
+	"scrapjaw": {"k": 1.15},
+	"seeker": {"k": 1.6},
+	"sparrow": {"k": 1.35},
+	"wraith": {"k": 1.15},
+	"talon": {"k": 1.75, "aft": 2.0, "folded": 0.8},
+	"swift": {"k": 1.15},
+	"vesper": {"k": 1.55},
+	"gemini": {"k": 1.2, "aft": 1.0},
+	"barnacle": {"k": 1.25},
+	"outrider": {"k": 1.4, "aft": 1.0},
+	"gaff": {"k": 1.3},
+	"starling": {"k": 1.2},
+	"flint": {"k": 1.3},
+	"tusker": {"k": 1.15},
+	"stiletto": {"k": 1.5},
+	"partisan": {"k": 1.45, "aft": 1.0},
+	"petrel": {"k": 1.05},
+	"tern": {"k": 1.1},
+	"drover": {"k": 1.05},
+	"mistral": {"k": 1.2},
+}
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.
 const MAX_COLS := 21
@@ -82,6 +158,7 @@ const LAMPS := {
 }
 
 var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)
+var shaped := false              # its rooms are as wide as the hull is there
 var crate_over := 0              # units of cargo the hold had no room to show
 var walked: Array = []           # walk()
 var maker := "opt"               # whose kit the bridge, hold and structure are
@@ -130,6 +207,7 @@ var deck_p := Vector2.ZERO
 ## v0.191 the deck's own outer walls; off where the real hull stands cut open
 ## around it (stations/hull_cut.gd) and its plating walls the deck.
 var hull_walls := true
+var way                          # the stern door, ramp and inner doors, moving (art/gangway.gd)
 
 ## The kits of a `brand` ("Optimus Heavy Industries x WarTech Arms"): the
 ## lead's and the partner's (the same one twice for a single maker).
@@ -162,18 +240,28 @@ static func has_interior(key: String) -> bool:
 
 ## How many times a class's models are drawn over a small ship's, for true
 ## scale: S 1, M 1.5, L 2.5, XL 4, X 6.
-static func class_scale(c: String) -> float:
-	return float(M_PER_VOX.get(c, 0.18)) / 0.18
+static func class_scale(c: String, key := "") -> float:
+	return float(M_PER_VOX.get(c, 0.18)) / 0.18 * float(GROWN.get(key, {}).get("k", 1.0))
 
 ## Hangar draw scale of a hull model of this class (wu per model voxel / V).
-static func hull_k(c: String) -> float:
-	return SHIP_K * class_scale(c)
+static func hull_k(c: String, key := "") -> float:
+	return SHIP_K * class_scale(c, key)
+
+## How far (tiles) a hull's middle stands north of its deck's (ramp and
+## all), its stern over the ramp's foot; len_t: its length in tiles.
+static func hull_ahead(key: String, len_t: float, deck_rows: int) -> float:
+	return maxf(0.0, len_t - float(deck_rows + 2)) * 0.5 - float(GROWN.get(key, {}).get("aft", 0.0))
+
 
 ## Deck size for a hull: [cols, deck rows], from its model's true-scale
 ## footprint (dims = [length voxels, beam voxels], drawn at hull_k(cls)).
 ## h: the content.json entry; its "deck_w" (share of the beam, 0.85 if left
 ## out) keeps the deck of a wide-winged ship inside its body.
+## A deck drawn by hand in its hull's own shape brings its own size (`own`).
 static func size_for(dims: Vector2, c := "S", h := {}) -> Vector2i:
+	var own := Decks.own_size(str(h.get("key", ""))) if int(h.get("arena", 0)) <= 0 else Vector2i.ZERO
+	if own != Vector2i.ZERO:
+		return own
 	var k := hull_k(c)
 	var length := dims.x * V * k / T
 	var beam := dims.y * V * k / T
@@ -282,6 +370,9 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	if not drawn.is_empty():
 		for rm in drawn.rooms:
 			var ins0 := (1 if cols >= 5 else 0) if str(rm[0]) in ["nose", "bridge"] else 0
+			if rm.size() > 2:        # a deck in the hull's own shape: columns left out either side
+				ins0 = int(rm[2])
+				shaped = true
 			for i in range(int(rm[1])):
 				rows.append([ins0, cols - 1 - ins0, rm[0]])
 		o = centre - Vector2(cc * T, (deck + 2) * 0.5 * T)
@@ -427,7 +518,6 @@ func build(_room, fill := 0.5):
 			statics.append(["vx_sk_%s_deck_%d" % [hull, r / SLAB], tile(cc, r + n * 0.5), 0.0, SLAB_Z, -8001.0 + o.y + r * T, 1.0, Vector2i(cols, n)])
 	var nose_rows := last_row("nose") + 1
 	statics.append([mk("nose"), tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
-	statics.append([mk("ramp"), tile(cc, deck + 1.0), 0.0, 0.0, -8000.0 + o.y + deck * T, minf(1.0, maxf(0.75, ns))])
 	# hull walls: west / east sides of every deck row past the nose
 	for r in range(nose_rows, rows.size()):
 		var sp2: Array = rows[r]
@@ -439,11 +529,25 @@ func build(_room, fill := 0.5):
 	var wide0 := last_row("bridge") + 1
 	if wide0 < rows.size() and int(rows[wide0 - 1][0]) > 0:
 		var ins := int(rows[wide0 - 1][0])
-		for c in range(cols):
+		for c in range(int(rows[wide0][0]), int(rows[wide0][1]) + 1):
 			if c >= ins and c < cols - ins:
 				continue
 			props.append([wall_at(c, wide0), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
 			solids.append(Rect2(tile(c, wide0) - Vector2(0, 4), Vector2(T, 8)))
+	# and wherever else a deck in its hull's shape narrows or widens without a
+	# bulkhead (a gangway between two holds)
+	if shaped:
+		var shut := bulkheads()
+		for r in range(wide0 + 1, deck):
+			var i0 := int(rows[r - 1][0])
+			var i1 := int(rows[r][0])
+			if i0 == i1 or r in shut:
+				continue
+			for c in range(mini(i0, i1), cols - mini(i0, i1)):
+				if c >= maxi(i0, i1) and c < cols - maxi(i0, i1):
+					continue
+				props.append([wall_at(c, r), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+				solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
 	# a bridge wider than the nose glass (`arena`): plate either side of it
 	if wide0 > 0 and int(rows[wide0 - 1][0]) < int(rows[0][0]):
 		for c in range(int(rows[wide0 - 1][0]), int(rows[wide0 - 1][1]) + 1):
@@ -452,7 +556,7 @@ func build(_room, fill := 0.5):
 			props.append([wall_at(c, nose_rows), tile(c + 0.5, nose_rows), 0.0, 0.0, o.y + nose_rows * T])
 			solids.append(Rect2(tile(c, nose_rows) - Vector2(0, 4), Vector2(T, 8)))
 	# the stern either side of the ramp
-	for c in range(cols):
+	for c in range(int(rows[deck - 1][0]), int(rows[deck - 1][1]) + 1):
 		if c >= ramp_c0 and c <= ramp_c1:
 			continue
 		props.append([mk("wall"), tile(c + 0.5, deck), 0.0, 0.0, o.y + deck * T, true])
@@ -464,12 +568,18 @@ func build(_room, fill := 0.5):
 	solids.append(Rect2(tile(n0[0], 0) - Vector2(0, 4), Vector2((n0[1] - n0[0] + 1) * T, 14)))
 	# bulkheads with open hatches between bridge / hab / cargo
 	hatches = bulkheads()
+	if way == null:
+		way = Gangway.new(self)
+	way.lay()
 	for r in hatches:
 		var kind: String = rows[r][2]
 		var prev: String = rows[r - 1][2]
 		var sp3: Array = rows[r - 1]
 		var c0: int = maxi(int(sp3[0]), 0)
 		var c1: int = mini(int(sp3[1]), cols - 1)
+		if shaped and prev != "bridge":        # across the wider of the two rooms
+			c0 = mini(c0, int(rows[r][0]))
+			c1 = maxi(c1, int(rows[r][1]))
 		for c in range(c0, c1 + 1):
 			if absf(c + 0.5 - door_x(r)) < 0.6:
 				props.append([mk("hatch", prev), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
@@ -521,6 +631,7 @@ func build(_room, fill := 0.5):
 			props.append([mk("plant", "hab"), pp, 0.0, DECK_Z, pp.y])
 	if h0 >= 0 and drawn.is_empty():
 		mess(h0, last_row("hab"))
+	big = big or (not drawn.is_empty() and first_row("bay") >= 0)
 	if big:
 		build_capital()
 	if carrier:
@@ -561,7 +672,8 @@ func _build_drawn():
 		_fit(str(f[0]), tile(f[1], f[2]), str(rows[int(f[2])][2]), "vx_sk_%s_%s" % [hull, f[3]] if f.size() > 3 else "")
 	for e in drawn.set:
 		var p := tile(e[1], e[2])
-		props.append(["vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, p.y])
+		var row: float = drawn.get("floor", {}).get(e[0], e[2])
+		props.append([("vx_sk_" + str(e[0])) if str(e[0]).begins_with("large_") else "vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, tile(0, row).y])
 		for b in e.slice(3):
 			solids.append(Rect2(tile(b[0], b[1]), Vector2(float(b[2]) - float(b[0]), float(b[3]) - float(b[1])) * T))
 	for q in drawn.get("seats", []):
@@ -1096,10 +1208,12 @@ func light(lm):
 
 ## One room (rows r0 to r1 - 1): lamps evenly over it, strips down its sides.
 func room_light(lm, r0: int, r1: int):
-	if not drawn.is_empty():
-		return                   # its own lamps, one by one (light())
 	var kind := str(rows[r0][2])
 	var lamp: Array = LAMPS[mate if kind in ["hab", "crew", "med"] else maker]
+	if not drawn.is_empty():     # its own lamps, one by one (light()), over an even wash in a big room
+		if not drawn.get("wash", {}).has(kind):
+			return
+		lamp = [drawn.wash[kind][0], float(drawn.wash[kind][1]), lamp[2], lamp[3]]
 	var c0 := float(rows[r0][0])
 	var c1 := float(rows[r0][1]) + 1.0
 	# the hold is a work space: fewer, wider pools, the frames light its sides
@@ -1177,6 +1291,8 @@ func draw_live(v, room):
 		if room.visible_at(bs[1], float(bs[2]), DECK_Z):
 			v.put(bs[0], bs[1], -PI * 0.5, float(bs[4]) if bs.size() > 4 else hull_k("S"), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), DECK_Z, bs[1].y + float(bs[2]) * 0.5)
 	draw_storage(v, room)
+	if way != null:
+		way.draw(v)
 	# engine glow and the helm screens
 	for ex in engine_cols():
 		v.add_light(tile(ex, deck + 1.6), 12.0, 70.0, Color(1.0, 0.55, 0.25), 0.9)

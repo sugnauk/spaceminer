@@ -115,8 +115,8 @@ func setup(r, m: String, how: String):
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c = r.bay_centre(r.bay)
 	hl = r.hull_len(m) * 0.5
-	hb = r.hull_dims(m).y * r.V * r.fit_scale(m) * 0.5
-	cs = r.ShipLayout.class_scale(r.key_cls(m.trim_prefix("vx_ship_")))
+	hb = r.hull_dims(m).y * r.V * r.fit_scale(m) * 0.5 * float(r.ShipLayout.GROWN.get(m.trim_prefix("vx_ship_"), {}).get("folded", 1.0))
+	cs = r.ShipLayout.class_scale(r.key_cls(m.trim_prefix("vx_ship_")), m.trim_prefix("vx_ship_"))
 	door_z = r.door_z(m, r.bay, cs)
 	door_hw = 80.0 * r.V * r.door_scale(r.bay)
 	tol = maxf(6.0, (door_hw - hb) * 0.45)

@@ -93,6 +93,10 @@ float fbm(vec2 p) {
 }
 
 #include "res://shaders/yard_stone.gdshaderinc"
+// what a capital is paved with (src/planets/city_paving.gd); terrain.gd puts
+// the city's number in this line
+#define PAVING 0
+#include "res://shaders/paving.gdshaderinc"
 
 vec4 tile_at(ivec2 t) {
 	t = clamp(t, ivec2(0), map_tiles - 1);
@@ -312,6 +316,7 @@ void fragment() {
 	bool city = deck == 1 && !wild;
 	float slab = 0.0;                                  // how surely a stone of the paving lies here
 	Stone stone;
+	bool edging = false;                              // the row of stones along a gravel path
 	if (wild) surf = 0.0;
 	// how worn the ground is: 1 in the middle of a path, its edges wandering
 	float wear = 0.0;
@@ -330,7 +335,8 @@ void fragment() {
 				laid = laid || abs(tile_at(ivec2(floor((stone.c + o) / float(tile_tx)))).b * 255.0 - 3.0) < 0.5;
 			}
 			float w = field_at(soft, stone.c).g + (fbm(stone.c * 0.055 + 27.0) - 0.5) * 0.5;
-			if (laid && w > 0.36 + stone.id * 0.24 && fract(stone.id * 31.0) > 0.025) slab = 1.0;
+			if (laid && w > 0.36 + stone.id * 0.24 && (yard == 1 || yard == 8 || fract(stone.id * 31.0) > 0.025)) slab = 1.0;
+			edging = yard == 1 && laid && w > 0.3 && w < 0.56;
 		}
 	}
 	float rimk;
@@ -400,6 +406,12 @@ void fragment() {
 			mat = (g4.x < 0.012 || g4.y < 0.012) ? 53 : ((gf.x < 0.04 || gf.y < 0.04) ? 6 : 10);
 		}
 		if (surf > 4.5 && surf < 5.5) mat = 9;
+		bool paved = PAVING > 0 && tiers == 0 && !stair && (surf < 0.5 || (surf > 2.5 && surf < 3.5) || (surf > 5.5 && surf < 6.5));
+		if (paved) {
+			float ph;
+			mat = pave(gt, surf > 2.5 && surf < 3.5, ph);
+			h = base_h + lv * level_h + ph;
+		}
 		bool river = surf > 6.5 && surf < 7.5;
 		float gth = 0.7;                               // grime threshold (lower = dirtier)
 		float pth = 0.79;                              // puddle threshold
@@ -476,13 +488,14 @@ void fragment() {
 				gth = 0.8; pth = 0.74;
 			}
 		}
+		if (paved) { gth += 0.05; pth += 0.06; }
 		vec2 cu = gt / 256.0 - chunk;
 		float neat = mix(mix(tidy.x, tidy.y, cu.x), mix(tidy.z, tidy.w, cu.x), cu.y);
 		gth += neat;
 		pth += neat;
 		// grime: dark patches, the odd puddle, worn paint at the edges
 		float gr = river ? 0.0 : fbm(gt * 0.035 + 40.0);
-		if (gr > gth && mat != 53 && mat != 9 && mat != 97 && !wet(mat)) mat = gr > gth + 0.05 ? 101 : 104;
+		if (gr > gth && mat != 53 && mat != 9 && mat != 97 && !wet(mat)) mat = paved ? PAVE_DIRT[PAVING] : (gr > gth + 0.05 ? 101 : 104);
 		if (!river && fbm(gt * 0.05 + 77.0) > pth && mat != 53 && !wet(mat)) { mat = LIQ + 9; h -= 0.3; }
 		vec2 mh = fract(gt / (tt * 5.0)) - 0.5;
 		if (!river && length(mh) < 0.05 && h21(floor(gt / (tt * 5.0)) + 2.0) > 0.6) mat = length(mh) < 0.035 ? 8 : 7;
@@ -509,7 +522,7 @@ void fragment() {
 			// amber in the terminal's lounge
 			int neon[6] = int[](64, 41, 58, 53, 46, 53);
 			int lvi = clamp(int(lv + 0.5), 0, 5);
-			int line = tiers == 1 ? neon[lvi] : (lvi == 3 ? 41 : 53);
+			int line = tiers == 1 ? neon[lvi] : (PAVING > 0 ? PAVE_LINE[PAVING] : (lvi == 3 ? 41 : 53));
 			if (surf < 8.5) {
 				// a channel: steel lips, grate bars level with the deck, and
 				// far down between them lit coolant running
@@ -529,6 +542,11 @@ void fragment() {
 				float bt = h21(floor(gt / 12.0) + 71.0);
 				mat = sm ? 9 : (bt > 0.6 ? 116 : (bt > 0.25 ? 118 : 119));
 				if (sm) h -= 0.3;
+				if (PAVING > 0 && tiers == 0) {
+					float ph;
+					mat = pave(gt, true, ph);
+					h = base_h + lv * level_h + 4.0 + ph;
+				}
 				if (in_d < 1.0) { mat = 7; h = base_h + lv * level_h + 3.5; }
 				else if (in_d < 2.0) { mat = line; h = base_h + lv * level_h + 4.0; }
 				else if (in_d < 4.0) { mat = 6; h = base_h + lv * level_h + 4.0; }
@@ -657,7 +675,15 @@ void fragment() {
 		float over = drift(gt + 1500.0, 0.03) + (hs - 0.5) * 0.1;
 		float up;
 		int sm = yard_look(stone, gt, up);
+		if (yard == 1) over = 0.0;                    // raked every day
 		if (over < 0.7 || (over < 0.78 && up > 0.6)) { mat = sm; h = base_h + lv * level_h + (n2 - 0.5) * 0.5 + 0.5 + up; }
+	}
+	if (edging && !foot && !brink) {
+		Stone e = _cells(gt, 6.0, 0.5, false);
+		if (e.edge > 0.6) {
+			mat = e.id < 0.5 ? m_conc2 : m_conc;
+			h = base_h + lv * level_h + 1.0 + min(e.edge - 0.6, 1.8) * 1.1;
+		}
 	}
 	if (dune_mask(gt) > 0.5 && !foot && !brink) {
 		float w = dune_wave(gt);

@@ -49,6 +49,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Crowd := preload("res://src/stations/station_crowd.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const Regulars := preload("res://src/stations/regulars.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
 const PaintShop := preload("res://src/stations/paint_shop.gd")
@@ -159,6 +160,7 @@ var holos: Array = []           # spinning hulls on the shipworks platforms: {p,
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
 var day = null                  # its hours and shifts (day_shift.gd, den_day.gd), where it has them
 var talk                        # what they say about you (crowd_talk.gd)
+var regulars = null             # those who are always here and know you (regulars.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
 var desk_fl := 0
@@ -263,6 +265,7 @@ func setup(game, o := {}):
 	add_child(panel)
 	crowd = make_crowd(777 + int(o.get("wi", 0)))
 	npcs = crowd.npcs
+	_regulars()
 	g.crew.settle(self, crowd)
 	rescue_desk()
 	var over_them := CrewUI.Signs.new(g, self)
@@ -311,6 +314,26 @@ func setup(game, o := {}):
 
 func make_items():
 	return Items.new(g)
+
+## A few of the crowd are always here, each with a corner of their own.
+func _regulars():
+	if str(crowd.guard_model) == str(crowd.VHARR):
+		return
+	regulars = Regulars.new(g, g.crew._place(self), talk, func(n): return int(n.fl) == fl and n.vis)
+	regulars.seat(crowd.mix, crowd.npcs.filter(func(n): return str(n.style) == "human" and not n.has("rt") and not n.has("duty") and not n.has("face_id") and not n.has("owl")))
+	var food: Array = []
+	for id in ["bar", "noodles", "cafe", "grill", "food2"]:
+		var z := Items.zone_index(id)
+		if z >= 0 and zone_open(z):
+			food.append(shop_entry(z))
+	for n in regulars.all:
+		n.look.helmet = ""
+		n.bot = ""
+		n.erase("local")
+		if str(n.state) == "gone":
+			n.t = 0.1
+		var by: Array = food.filter(func(p): return floor_of(p) == int(n.fl) and (not has_method("area_of") or call("area_of", p / T) == call("area_of", n.p / T)))
+		crowd.settle_in(n, by[int(n.regular.nr) % by.size()] if not by.is_empty() else n.p)
 
 func make_crowd(seed_: int):
 	if den and g.get("routines") != null:      # the outlaw port lives by night (den_day.gd)
@@ -1313,7 +1336,10 @@ func _process(dt: float):
 	if pf != fl:
 		enter_floor(pf)
 	crowd.step(dt, fl)
-	talk.step(dt, player.p, crowd.floors[fl], leaving or modal != null or near is Dictionary or get("hush") == true)
+	var quiet: bool = leaving or modal != null or near is Dictionary or get("hush") == true
+	talk.step(dt, player.p, crowd.floors[fl], quiet)
+	if regulars != null:
+		regulars.step(dt, player.p, leaving or modal != null or get("hush") == true)
 	update_near()
 	if near == null and not leaving and modal == null:
 		near = meet_near()

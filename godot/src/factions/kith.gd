@@ -13,11 +13,11 @@ extends RefCounted
 ## They sell none of what they build. A gift waits at the envoy's desk
 ## (stations/kith_desk.gd) until you fetch it, and is never taken back; while
 ## you are at war with the Concord, or they want nothing to do with you, there
-## is no work and nothing new. The jobs themselves are careers/oruun_jobs.gd.
+## is no work and nothing new. The jobs themselves are careers/oruun_jobs.gd and
+## careers/thessil_jobs.gd.
 ##
 ## State: S.kith = {first: {race: true}, got: {race: [gift]}, seen: {race: trust}}.
 
-const COL := Color("#c79bff")
 const FRIEND := 100.0                 # orgs.STEPS, the first step up
 const CAP := 299.0
 const NAMES := ["Stranger", "Guest", "Friend", "Partner", "Kin"]
@@ -26,14 +26,24 @@ const HARM := {"assault": 40.0, "kill": 120.0}
 const RACES := {
 	"oruun": {"name": "The Oruun", "short": "Oruun", "org": "oruun", "system": "crossroads", "envoy": "Envoy Solune", "from": "ORUUN QUARTER",
 		"first": "bells", "jobs": ["choir", "hush", "tune", "bells"], "hull": "vx_oruun", "gifts": {1: "glimmer", 2: "cutter"},
+		"col": Color("#c79bff"), "partner": "the makers build something with you", "later": "The makers will call for you when they are ready", "one": "Do their first delivery to be a Guest",
 		"calls": {1: "The bells arrived singing. Come and see me at the quarter. Somebody small would like to meet you.",
 			2: "We have talked about you, friend. That is what the makers called you, not I. Come to my desk, they have left something for you."}},
+	"thessil": {"name": "The Thessil", "short": "Thessil", "org": "thessil", "system": "crossroads", "envoy": "Envoy Imbry", "from": "THE GLASSHOUSE, CROSSROADS",
+		"first": "sow", "jobs": ["rounds", "herd", "blight", "sow"], "hull": "vx_thessil", "gifts": {1: "sprig", 2: "bloom"},
+		"col": Color("#8fcd6e"), "partner": "the growers raise something with you", "later": "The growers will call for you when it is ripe", "one": "Do their first sowing run to be a Guest",
+		"calls": {1: "The rocks have taken. I can see green from my window. Come by the glasshouse when you can, one of the seedlings has climbed out of its pot and is asking for you.",
+			2: "We don't say friend quickly, so I'm saying it slowly. Friend. There's something on my desk that we only give to people who bring others home."}},
 }
 const GIFTS := {
 	"glimmer": {"name": "Glimmer", "model": "vx_bot_glimmer", "how": "Take it with you",
 		"text": "A small light that follows you, on stations and on jobs aboard ships and bases. It lights dark rooms without giving you away, leans towards crates you haven't opened and goes quiet and red when somebody is lying in wait."},
 	"cutter": {"name": "Resonance cutter", "model": "vx_or_cutter", "how": "Take the cutter",
 		"text": "It finds the note a thing breaks at. Doors, relays and wrecks you cut on foot take half as long, and a rock your ship breaks gives a fifth more ore."},
+	"sprig": {"name": "Sprig", "model": "vx_bot_sprig", "how": "Let it follow you",
+		"text": "A walking seedling with a basket on its back. While it follows you, you can carry 4 more things in your inventory. On jobs on foot it wanders off when things are quiet and comes back with something useful: a health shot, a bite to eat, a magazine."},
+	"bloom": {"name": "Bloom pack", "model": "vx_boost_bloom", "how": "Take the Bloom pack",
+		"text": "Throw it like a grenade. It roots, opens, and for 12 seconds heals you and your crew while you stay near it. Anyone of yours who is down close to it gets up again. It is never used up: it grows a new flower in a minute and a half."},
 }
 const CUT_K := 2.0
 const ORE_K := 1.2
@@ -80,10 +90,10 @@ func next_text(race: String) -> String:
 	var v: float = g.orgs.value(str(RACES[race].org))
 	match trust(race):
 		0:
-			return "Do their first delivery to be a Guest"
+			return str(RACES[race].one)
 		1:
 			return "%d to Friend" % ceili(FRIEND - v)
-	return "The makers will call for you when they are ready"
+	return str(RACES[race].later)
 
 ## The most points this organisation's score can hold for now.
 func cap(org: String) -> float:
@@ -111,8 +121,8 @@ func give(race: String, gift: String) -> bool:
 	if not st().got.has(race):
 		st().got[race] = []
 	(st().got[race] as Array).append(gift)
-	if gift == "glimmer":
-		g.companions.gift("glimmer")
+	if g.companions.KINDS.has(gift):
+		g.companions.gift(gift)
 	return true
 
 ## Why they won't work with you now ("" when they will).
@@ -127,7 +137,7 @@ func harmed(ship: Dictionary, how: String):
 		if str(ship.get("model", "")).begins_with(str(RACES[r].hull) + "_"):
 			g.orgs.change(str(RACES[r].org), -float(HARM[how]), "you fired on them" if how == "assault" else "you destroyed one of their ships")
 
-## A job of theirs is done (oruun_jobs.gd), before its standing is paid.
+## A job of theirs is done (kith_jobs.gd), before its standing is paid.
 func did(race: String, kind: String):
 	if RACES.has(race) and kind == str(RACES[race].first):
 		st().first[race] = true
@@ -139,7 +149,7 @@ func ring():
 		if t <= int(st().seen.get(r, 0)):
 			continue
 		st().seen[r] = t
-		g.comms.say(str(RACES[r].envoy), str(RACES[r].from), str(RACES[r].calls.get(t, "")), COL)
+		g.comms.say(str(RACES[r].envoy), str(RACES[r].from), str(RACES[r].calls.get(t, "")), RACES[r].col)
 
 # -------------------------------------------------------------------- work
 

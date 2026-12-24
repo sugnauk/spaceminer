@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_blackcap_needle",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 216,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

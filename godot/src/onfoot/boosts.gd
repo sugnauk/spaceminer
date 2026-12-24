@@ -41,6 +41,8 @@ const ITEMS := {
 	"decoy": {"name": "Decoy", "kind": "nade", "price": 240, "col": "#5fe8f0"},
 	"shock": {"name": "Shock grenade", "kind": "nade", "price": 200, "col": "#6ab8ff"},
 	"smoke": {"name": "Smoke grenade", "kind": "nade", "price": 140, "col": "#d8e4ee"},
+	# given by the Thessil (factions/kith.gd), never sold and never used up
+	"bloom": {"name": "Bloom pack", "kind": "gift", "price": 0, "col": "#ff9ac0"},
 	"cell": {"name": "Shield cell", "kind": "cell", "price": 240, "col": "#7ff0ff"},
 }
 const STIMS := ["rush", "redline", "ironskin", "steady"]
@@ -57,8 +59,9 @@ const LOCAL := {
 const LOCAL_STIMS := ["wind", "clearhead", "furnace", "moult", "streak"]
 const STIM_MAX := 3               # stims of any kind
 const EACH_MAX := 2               # of each throwable, and of shield cells
-const NADES := ["frag", "shock", "smoke", "flash", "foam", "nail", "resin", "decoy"]
-const HARMLESS := ["shock", "smoke", "flash", "foam", "resin", "decoy"]      # nothing in it to blow up
+const NADES := ["frag", "shock", "smoke", "flash", "foam", "nail", "resin", "decoy", "bloom"]
+const HARMLESS := ["shock", "smoke", "flash", "foam", "resin", "decoy", "bloom"]      # nothing in it to blow up
+const BLOOM_T := 90.0             # s the Bloom pack takes to flower again
 const STUN := 4.0                 # s a shock grenade stuns
 const STUN_BOSS := 1.5
 const SHOCK_R := 92.0
@@ -69,6 +72,7 @@ const SMOKE_NEAR := 40.0          # closer than this they see you through it
 var g
 var on := ""                      # the stim working now
 var left := 0.0                   # and its seconds left
+var grow := 0.0                   # seconds until the Bloom pack can be thrown again
 var crash := 0.0                  # seconds left of what it takes back
 var scene = null                  # WeakRef to the scene it was taken in
 
@@ -82,6 +86,8 @@ func st() -> Dictionary:
 	return s.boosts
 
 func count(k: String) -> int:
+	if k == "bloom":
+		return 1 if grow <= 0.0 and g.kith.has("bloom") else 0
 	return int(st().get(k, 0))
 
 func stims() -> int:
@@ -92,7 +98,7 @@ func stims() -> int:
 
 ## How many more of an item you can carry.
 func room(k: String) -> int:
-	if not ITEMS.has(k):
+	if not ITEMS.has(k) or k == "bloom":
 		return 0
 	return maxi(0, STIM_MAX - stims() if str(ITEMS[k].kind) == "stim" else EACH_MAX - count(k))
 
@@ -155,6 +161,8 @@ static func text(k: String) -> String:
 			return "Stuns every enemy in the blast for 4 seconds, and drops their shields. Doesn't hurt anyone."
 		"smoke":
 			return "Enemies outside arm's reach can't see you through the cloud for 8 seconds."
+		"bloom":
+			return "Roots where it lands and heals you and your crew near it for 12 seconds. Anyone of yours who is down close to it gets up. Flowers again in 90 seconds."
 		"cell":
 			return "Fills your helmet's shield at once. Not your health."
 	return ""
@@ -220,6 +228,10 @@ func use_stim(node) -> bool:
 
 ## The scene you're fighting in keeps the time.
 func step(dt: float):
+	if grow > 0.0:
+		grow = maxf(0.0, grow - dt)
+		if grow <= 0.0:
+			g.notify("The Bloom pack has flowered again", Color("#ff9ac0"))
 	if left <= 0.0:
 		crash = maxf(0.0, crash - dt)
 		return
@@ -237,6 +249,7 @@ func clear():
 	on = ""
 	left = 0.0
 	crash = 0.0
+	grow = 0.0
 	scene = null
 
 # --------------------------------------------------------------- grenades
@@ -252,7 +265,9 @@ func nade_name(k: String) -> String:
 	return "Frag grenade" if k == "frag" else str(ITEMS[k].name)
 
 func spend_nade(k: String):
-	if k == "frag":
+	if k == "bloom":
+		grow = BLOOM_T
+	elif k == "frag":
 		g.personal.st().grenades = nades(k) - 1
 	else:
 		add(k, -1)

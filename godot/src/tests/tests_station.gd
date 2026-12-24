@@ -22,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_hangar_staff]
+	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -610,6 +610,87 @@ func test_hangar_staff():
 		s.step(0.1)
 	ok(range(from.size()).all(func(i): return (s.rounds[i].p as Vector2) != from[i] and not room.blocked(s.rounds[i].p, 3.0)), "they keep moving")
 	_off()
+
+## People stand and talk by twos, threes and fours on every kind of deck.
+func test_circles():
+	_at_hour(13.0)
+	for key in ["haven", "concord_prime"]:
+		var room = _enter(key)
+		var sizes := {}
+		var mixed := 0
+		var wrong := 0
+		var share := 0.0
+		var turns := 0
+		_stand(room, room.crowd.floors[0][0].p)
+		for i in range(900):
+			room.t += 0.1
+			room.crowd.step(0.1, 0)
+			if i % 60:
+				continue
+			var seen: Array = []
+			var there := 0
+			var about: int = room.crowd.floors[0].filter(func(n): return str(n.state) != "gone").size()
+			for n in room.crowd.floors[0]:
+				var c = n.get("ring")
+				if c == null:
+					wrong += int(str(n.state) == "talk" and float(n.get("chat_t", 0.0)) > 1.0)
+					continue
+				wrong += int(not c.who.any(func(m): return is_same(m, n)) or c.who.size() < 2 or c.who.size() > 4 or str(n.state) == "gone")
+				there += int(str(n.state) == "talk")
+				if seen.any(func(q): return is_same(q, c)):
+					continue
+				seen.append(c)
+				sizes[c.who.size()] = int(sizes.get(c.who.size(), 0)) + 1
+				var first: String = room.crowd.people(c.who[0])
+				mixed += int(c.who.any(func(m): return room.crowd.people(m) != first))
+			share += float(there) / about
+			turns += 1
+		ok(sizes.size() == 3 and mixed > 0, "%s: twos, threes and fours stand talking, peoples mixed (%s, %d mixed, %d%% of everyone)" % [key, sizes, mixed, roundi(share / turns * 100.0)])
+		ok(wrong == 0, "nobody talks to someone who isn't there (%d)" % wrong)
+		_off()
+
+## The familiar faces: the same people every visit, who say hello.
+func test_regulars():
+	_at_hour(9.0)
+	g.S.routines = g.routines.store_default()
+	var names: Array = []
+	for visit in range(2):
+		var room = _enter("free_port")
+		var r = room.regulars
+		ok(r != null and r.all.size() == 4, "a station has four regulars")
+		var who: Array = r.all.map(func(n): return str(n.regular.name))
+		if visit == 0:
+			names = who
+			ok(r.all.map(func(n): return room.crowd.people(n)) == ["human", "oruun", "thessil", "human"], "of all three peoples")
+			ok(r.all.all(func(n): return not n.haunt.is_empty() and str(n.state) == "act"), "each in their own corner")
+		else:
+			ok(who == names, "the same ones when you come back (%s)" % [names])
+		var n: Dictionary = r.all[1]
+		_stand(room, n.p + Vector2(30, 0))
+		n.vis = true
+		r.greeted.clear()
+		for m in r.all:
+			if not is_same(m, n):
+				r.greeted[m.regular.id] = true
+		r.step(0.1, room.player.p, true)
+		ok(not n.has("hail"), "not while you are busy")
+		r.step(0.1, room.player.p, false)
+		ok(n.has("hail") and room.talk.greeting() and is_same(room.talk.cur.who, n) and room.crowd._hands(n, false).begins_with("wave"), "one waves and says: %s" % str(room.talk.cur.get("line", "")))
+		ok(g.routines.met(str(n.regular.id)) == visit + 1, "and remembers you")
+		ok(str(g.crew.person(room, n).name) == str(n.regular.name), "they go by that name when you talk to them")
+		_off()
+	var Reg = load("res://src/stations/regulars.gd")
+	for place in range(40):
+		for c in Reg.cast("x:%d" % place, {"oruun": 0.1, "thessil": 0.1}):
+			for t in [1, 2, 3, 4, 5, 6, 7, 8]:
+				var x = Reg.new(g, "x", null, Callable())
+				var s: String = x.line(c, t)
+				if s.contains("{") or s == "":
+					ok(false, "a hello with a gap: " + s)
+	var hive = _enter("vharr_hive")
+	ok(hive.regulars == null, "nobody greets you among the Swarm")
+	_off()
+	g.S.routines = g.routines.store_default()
 
 ## Gallows Rock lives by night: the same day, turned round.
 func test_day_den():

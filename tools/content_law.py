@@ -275,6 +275,10 @@ ORGS = {
                   docks=[], reach=["crossroads"],
                   line="Neighbours who lost their worlds to the Swarm. They work by sound, sell none of it, and give their tools to friends.",
                   trade=[], earns=["rescue"], minds=[], access=[]),
+    "thessil": dict(name="Thessil", kind="settlement", faction="",
+                    docks=[], reach=["crossroads"],
+                    line="Growers and healers whose world the Vharr stripped. They sell medicine and food, and keep the best of what they grow for friends.",
+                    trade=[], earns=["rescue"], minds=[], access=[]),
 }
 
 def validate_law(identity_authorities):
