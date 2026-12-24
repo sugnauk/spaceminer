@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.328.0 (2026-12-24)
+
+- Every small, large and capital ship has something of its own ahead of the cockpit's screens too: a roulette wheel, a rock pool, honeycomb, a brass cannon, a grand piano, a koi pond, a hedge maze, turtles, teacups, a turntable with an engine on it and many more. No two ships are the same.
+
 ## v0.327.0 (2026-12-24)
 
 - Every medium ship has something of its own ahead of the cockpit's screens: torpedo tubes, a racing engine, a map plotter, a model railway, a canoe, a vault, a tower clock, a copper still, an oxygen garden, a geode and more.
