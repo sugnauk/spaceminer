@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_eclipse_corona",
+ "voxel": 1.5,
+ "w": 128,
+ "h": 128,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

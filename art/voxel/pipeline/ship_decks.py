@@ -12,7 +12,8 @@ Run from the repo root:
 | trawler | a working boat | range, booth, barrels, coats, berth, winch, sorter, nets |
 | halberd | built round her guns | gunner, brief, weights, carousel, shells, berth, shield |
 
-The small ships are in ship_decks_small.py.
+The small ships are in ship_decks_small.py, more medium ones in
+ship_decks_medium.py and ship_decks_quiet.py.
 
 Decks: a ship's whole floor is one painting (32 to the tile, drawn from the
 nose down), cut into slabs of SLAB rows: vx_sk_<ship>_deck_<n>, BASE voxels
@@ -1314,9 +1315,12 @@ DECKS = {"nomad": nomad_deck, "trawler": trawler_deck, "halberd": halberd_deck}
 
 
 def main():
-    import ship_decks_small as small
-    PIECES.update(small.PIECES)
-    DECKS.update(small.DECKS)
+    import ship_decks_medium
+    import ship_decks_quiet
+    import ship_decks_small
+    for more in (ship_decks_small, ship_decks_medium, ship_decks_quiet):
+        PIECES.update(more.PIECES)
+        DECKS.update(more.DECKS)
     want = sys.argv[1:]
     done = 0
     for ship, pieces in PIECES.items():

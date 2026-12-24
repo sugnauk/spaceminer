@@ -561,7 +561,8 @@ func _build_drawn():
 		_fit(str(f[0]), tile(f[1], f[2]), str(rows[int(f[2])][2]), "vx_sk_%s_%s" % [hull, f[3]] if f.size() > 3 else "")
 	for e in drawn.set:
 		var p := tile(e[1], e[2])
-		props.append(["vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, p.y])
+		var row: float = drawn.get("floor", {}).get(e[0], e[2])
+		props.append(["vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, tile(0, row).y])
 		for b in e.slice(3):
 			solids.append(Rect2(tile(b[0], b[1]), Vector2(float(b[2]) - float(b[0]), float(b[3]) - float(b[1])) * T))
 	for q in drawn.get("seats", []):

@@ -15,6 +15,8 @@ extends RefCounted
 ##          this ship's own as a fourth. At least the storage the worked out
 ##          plan had, or an owner's gear would have nowhere to go.
 ##  set     its own pieces: [piece, x, y, [footprints x0, y0, x1, y1]...]
+##  floor   {piece: row} for a piece you walk about in: it is drawn under
+##          everything aft of that row
 ##  bays    where the hold's crates stand: [x, y, w, h]. Angus's rule: the
 ##          hold is as big as what the ship carries. A tile takes four of the
 ##          hull's `cargo` cells a layer, three layers at most: haulers and
@@ -24,9 +26,9 @@ extends RefCounted
 ##          0 east, 90 aft]; ship_layout.spots() lists the kinds
 ##  lights  [x, y, reach, colour, strength]
 
-## Small ships are in ship_decks_small.gd; plan() and all() know them both.
+## More ships are in the files MORE names; plan() and all() know them all.
 
-const Small := preload("res://src/stations/ship_decks_small.gd")
+const MORE := [preload("res://src/stations/ship_decks_small.gd"), preload("res://src/stations/ship_decks_medium.gd"), preload("res://src/stations/ship_decks_quiet.gd")]
 const WARM := Color(1.0, 0.76, 0.48)
 const FIRE := Color(1.0, 0.5, 0.18)
 const LAMP := Color(1.0, 0.86, 0.68)
@@ -143,13 +145,22 @@ const PLANS := {
 
 ## Every drawn deck, by hull.
 static func all() -> Dictionary:
-	return PLANS.merged(Small.PLANS)
+	var out := PLANS.duplicate()
+	for more in MORE:
+		out.merge(more.PLANS)
+	return out
 
 ## How far a bunk of the ship's own reaches (Vector2.ZERO: like any other).
 static func berth(model: String) -> Vector2:
-	return BERTHS.get(model, Small.BERTHS.get(model, Vector2.ZERO))
+	for more in MORE:
+		if more.BERTHS.has(model):
+			return more.BERTHS[model]
+	return BERTHS.get(model, Vector2.ZERO)
 
 ## The hand-drawn plan of a hull at this deck size ({} = none).
 static func plan(key: String, cols: int, rows: int) -> Dictionary:
-	var p: Dictionary = PLANS.get(key, Small.PLANS.get(key, {}))
+	var p: Dictionary = PLANS.get(key, {})
+	for more in MORE:
+		if more.PLANS.has(key):
+			p = more.PLANS[key]
 	return p if not p.is_empty() and int(p.size[0]) == cols and int(p.size[1]) == rows else {}
