@@ -7,6 +7,8 @@ by name:
   food_<dish>    by the dish's key (personal.gd FOODS)
   shop_<zone>    a shop you can walk to, by its zone (shop_items.gd ZONES)
   vote_<ruler>_<n>   the campaigns of whoever rules (ad_copy.gd CAMPAIGNS)
+  after_<deed>   put up after something you did (art/aftermath.gd;
+                 the pictures are made by murals.py)
   way_<0..7>     the small plate under a shop's banner that points at it
 
 No prices and no places here: those change from game to game.
@@ -95,9 +97,14 @@ def craft(key, loc, rot, long, trail=0.0, rgb=BLUE):
 
 
 def stand(name, *a, **k):
-    """posters.py put(), in the colours of the model's own book if it has one
-    (voxlib.py BOOKS)."""
+    """posters.py put(), in the colours of the model's own book if it has one."""
     ob = S.put(name, *a, **k)[0]
+    own(ob, name)
+    return ob
+
+
+def own(ob, name):
+    """The colours of a model's own book (voxlib.py BOOKS), if it has one."""
     book = int(np.asarray(Image.open(os.path.join(S.ROOT, "godot", "assets", "voxel", "vx_%s.png" % name)))[0, 0, 3])
     book = {n: b for b, n in S.V.BOOK_NO.items()}.get(book)
     for slot in ob.data.materials if book else []:
@@ -117,7 +124,6 @@ def stand(name, *a, **k):
             p.inputs["Emission Color"].default_value = rgb
             p.inputs["Emission Strength"].default_value = emit * 0.4
         ob.data.materials[ob.data.materials.find(slot.name)] = m
-    return ob
 
 
 def space(key, rot, long, at=(13, 0, 0), rock=26, seed=1, rgb=BLUE, trail=26, wing=None):
@@ -325,6 +331,12 @@ VOTES = [
     ("swarm", 1, "sketh", ["FEED", "THE BROOD"], "NOTHING IS WASTED", "GIVE", "", "ember"),
     ("syndicate", 0, "lamplighter", ["PAY", "ON TIME"], "A FRIENDLY REMINDER", "HE KNOWS WHERE YOU PARK", "", "violet"),
 ]
+
+# ------------------------------------------------- after your deeds (aftermath.gd)
+
+
+# painted by murals.py: the mood of each one's light
+AFTER = {"home": "violet", "bells": "deep", "nolight": "blood", "light": "gold"}
 
 
 def way(n):

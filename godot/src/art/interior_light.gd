@@ -129,6 +129,7 @@ class Map:
 	var h: int
 	var buf: PackedFloat32Array   # rgb per texel
 	var tex: ImageTexture
+	var img: Image
 
 	func _init(r: Rect2, c := 8.0):
 		cell = c
@@ -211,8 +212,24 @@ class Map:
 			var v := buf[i]
 			v = v / (1.0 + v * 0.25)
 			bytes[i + i / 3] = clampi(int(v / RANGE * 255.0 + 0.5), 0, 255)
-		tex = ImageTexture.create_from_image(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, bytes))
+		img = Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, bytes)
+		tex = ImageTexture.create_from_image(img)
 		return tex
+
+	## Paint a rect of the texture again after dim() on a map already in use.
+	func touch_up(r: Rect2):
+		if tex == null:
+			return
+		var a := ((r.position - rect.position) / cell).round()
+		var b := ((r.end - rect.position) / cell).round()
+		for y in range(maxi(0, int(a.y)), mini(h, int(b.y))):
+			for x in range(maxi(0, int(a.x)), mini(w, int(b.x))):
+				var i := (y * w + x) * 3
+				var c := Color(0, 0, 0)
+				for j in range(3):
+					c[j] = minf(1.0, buf[i + j] / (1.0 + buf[i + j] * 0.25) / RANGE)
+				img.set_pixel(x, y, c)
+		tex.update(img)
 
 	## Light a voxel material with this map (call before Voxel.Baked bakes:
 	## it copies the material).

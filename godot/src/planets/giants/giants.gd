@@ -97,6 +97,22 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.42, 0.84], "say": ""}],
 		"bait": "vx_gb_crab_chill", "bait_say": "The canister is freezing the ground, and it will feel that. Get clear of it, and watch the lava",
 		"parts": {"c0": "vc_crusher", "c1": "vc_cutter", "back": "vc_slab", "eyes": "vc_eye"}, "always": "vc_heart", "trophy": "vx_gb_crab_tip"},
+	"stilt": {"name": "Stiltwalker", "biomes": ["woodland", "jungle"], "tier": 3, "cuts": [0.6, 0.25], "den": "wood", "zoom": 0.43, "pan": 390.0, "lair": [0.52, 0.34],
+		"names": ["Old Rootfoot", "The Walking Oak", "Grandmother Stilts", "The Tall Quiet", "Hangman's Tree", "Six-Step Mary", "The Wrong Tree"],
+		"desc": "%s, a Stiltwalker, walks the woods of %s on %s at night, and by day nobody can tell you where it goes. It is taller than the trees, and it stands among them. Track it, wake it and kill it",
+		"slabs": [[0.13, 0.40], [0.30, 0.68], [0.355, 0.25], [0.68, 0.24], [0.70, 0.66], [0.88, 0.42]],
+		"rumour": "Three logging crews have quit the woods of %s on %s. They say the biggest tree there isn't always in the same place. They call it %s, and they won't cut anything any more",
+		"tip": "When a leg goes in deep it can't pull it out again, and the joint is right in front of you",
+		"signs": [
+			{"key": "holes", "label": "Look at the holes in the ground", "at": [0.235, 0.52], "model": "holes", "say": "Two rows of holes, straight down, each as deep as you are tall. You know what to watch for now: more warning before a leg comes down"},
+			{"key": "wreck", "label": "Look at the logging crawler", "at": [0.79, 0.58], "model": "vx_gb_stilt_wreck", "k": 1.0, "a": 0.35, "say": "Run through from above, three times. But there is bark in its saw: one front leg is half cut through already"},
+			{"key": "rub", "label": "Look at the scarred tree", "at": [0.17, 0.20], "model": "vx_gb_stilt_rub", "k": 1.0, "a": 0.0, "say": "It drove its front legs into this tree and tore one out again half broken. That joint won't take much more, and an old tree will hold them for longer than you'd think"}],
+		"baits": [
+			{"key": "trees", "label": "Between the great trees: something to put in its way", "at": [0.50, 0.60], "say": ""},
+			{"key": "open", "label": "Out in the open: room to run", "at": [0.36, 0.48], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
+		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
+		"parts": {"legs": "sw_shank", "points": "sw_point", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_point"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -218,12 +234,6 @@ static func date(t: float) -> String:
 
 # ------------------------------------------------------------ on the wall
 
-const Worm := preload("res://src/planets/giants/worm_body.gd")
-const Hill := preload("res://src/planets/giants/hill_body.gd")
-const Kraken := preload("res://src/planets/giants/kraken_body.gd")
-const Ray := preload("res://src/planets/giants/ray_body.gd")
-const Crab := preload("res://src/planets/giants/crab_body.gd")
-
 ## What hangs in the armoury: the last of each kind you killed, newest first.
 func heads() -> Array:
 	var out: Array = []
@@ -237,34 +247,13 @@ func about(h: Dictionary) -> String:
 	var wi := int(h.get("wi", 0))
 	return "%s, %s. Killed on %s, %s" % [str(KINDS[str(h.kind)].name), g.ground.tier_name({"tier": int(h.tier)}), date(float(h.t)), str(g.db.planets[wi].name)]
 
-## A head on its mount, standing at p.
-func draw_head(v, p: Vector2, lift: float, kind: String, order: float, lit := false, elite := false):
-	v.put("vx_arm_rare", p, 0.0, 1.0, Color(0, 0, 0, 1), lift, order)
-	if elite:                                       # the same heads, on something nobody else has
-		v.put("vx_gb_mount_elite", p - Vector2(0, 8), 0.0, 0.9, Color(0, 0, 0, 1), lift - 0.4, order + 0.008)
-		v.put("vx_gb_mount_gilt", p - Vector2(0, 6), 0.0, 0.9, Color(0, 0, 0, 1), lift + 5.0, order + 0.01)
-	else:
-		v.put("vx_gb_worm_mount", p - Vector2(0, 6), 0.0, 0.9, Color(0, 0, 0, 1), lift + 5.0, order + 0.01)
-	match kind:
-		"worm":
-			var at := Vector3(p.x, p.y - 1.0, lift + 50.0)
-			Worm.head(v, at, Vector3(0.12, 0.82, 0.34).normalized(), Vector3(0, -0.34, 0.82), {"open": 0.7, "glow": 0.0, "roll": 0.0, "crown": 0.8}, 0.27, Callable(), 0.08 if lit else 0.0)
-		"hill":
-			var n := [0]
-			var put := func(what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0, _full := false):
-				n[0] += 1
-				v.put_limb("vx_gb_hill_" + what, q, b, pivot, s, 0.08 if lit else 0.0, order + 0.02 + n[0] * 0.001)
-			var w: Basis = Hill.Limbs.aim(Vector3(0.18, 0.86, -0.12).normalized(), Vector3(0, 0, 1))
-			Hill.skull(put, Vector3(p.x - 2.0, p.y - 4.0, lift + 48.0), w, {"open": 0.35}, Vector3(0, v.view_tan, 1).normalized(), 0.40)
-		"kraken":
-			var n := [0]
-			var put := func(what: String, q: Vector3, b: Basis, pivot: Vector3, s := 1.0):
-				n[0] += 1
-				v.put_limb("vx_gb_krak_" + what, q, b, pivot, s, 0.08 if lit else 0.0, order + 0.02 + n[0] * 0.001)
-			var look := Vector3(0.16, 0.9, -0.10).normalized()
-			Kraken.skull(put, Vector3(p.x - 2.0, p.y - 2.0, lift + 48.0), Kraken.skull_way(look), {"open": 0.6, "frown": 0.6}, Vector3(0, v.view_tan, 1).normalized(), 0.50)
-		"ray":
-			Ray.bust(v, Vector3(p.x - 1.0, p.y - 2.0, lift + 48.0), 0.36, order + 0.02, 0.08 if lit else 0.0)
-		"crab":
-			Crab.bust(v, Vector3(p.x, p.y - 2.0, lift + 45.0), 0.40, order + 0.02, 0.08 if lit else 0.0)
-	v.add_light(p + Vector2(0, 40), lift + 60.0, 112.0 if elite else 92.0, Color(1.0, 0.72, 0.34) if elite else Color(1.0, 0.82, 0.6), (1.5 if lit else 1.0) + (0.4 if elite else 0.0))
+## The whole beast as a toy on its stand, standing at p. Figure and stand are
+## models of their own (art/voxel/pipeline/trophies.py).
+const TROPHY := "vx_gb_trophy_"
+const TROPHY_K := 0.72
+const STAND_H := 24.0             # how high the stand's top is, in its voxels
+func draw_figure(v, p: Vector2, lift: float, kind: String, order: float, lit := false, elite := false):
+	v.put(TROPHY + ("gold" if elite else "stand"), p, 0.0, TROPHY_K, Color(0, 0, 0, 1), lift, order)
+	var top: float = lift + STAND_H * v.VOXEL * TROPHY_K
+	v.put(TROPHY + kind, p, 0.0, TROPHY_K, Color(0, 0, 0.1 if lit else 0.0, 1), top, order + 0.02)
+	v.add_light(p + Vector2(0, 30), top + 40.0, 100.0 if elite else 84.0, Color(1.0, 0.78, 0.45) if elite else Color(1.0, 0.9, 0.76), (1.4 if lit else 1.0) + (0.3 if elite else 0.0))

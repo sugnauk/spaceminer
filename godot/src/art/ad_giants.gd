@@ -15,9 +15,11 @@ const V := 1.5                   # a voxel, world units
 const REACH := Vector2(190, 290) # half its width, and how far up the screen it goes
 const NONE := Color(0, 0, 0, 1)
 ## The form of a city -> the kind it has. Meridian has pieces of its own.
-const OF_FORM := {"crater": "forge", "spire": "prism", "dome": "frost", "fort": "pavise", "island": "crane", "isles": "amber", "moon": "globe", "river": "mast"}
+const OF_FORM := {"crater": "forge", "spire": "prism", "dome": "frost", "fort": "pavise", "island": "crane", "isles": "screen", "moon": "globe", "river": "mast"}
+## The banners that shine in a dark place.
+const BRIGHT := ["food_burger", "ship_dreadminer", "ship_aurelia", "ship_prospector", "food_ribs", "ship_trawler"]
 ## What each kind shows. room: a banner that fits it, `of` them; hue: from, to,
-## the colour of its tubes; not: kinds it never takes; else: when none fits. Or
+## the colour of its tubes; only: none but these; not: kinds it never takes; else: when none fits. Or
 ## holo: a hologram of a ship.
 const SHOWS := {
 	"forge": {"room": Vector2(130, 214), "hue": [-0.06, 0.13], "not": "food", "else": ["shop_guns", "gun_cinderjaw"]},
@@ -25,7 +27,7 @@ const SHOWS := {
 	"frost": {"room": Vector2(124, 182), "hue": [0.38, 0.80], "else": ["shop_pharmacy", "shop_threads", "food_brew"]},
 	"pavise": {"room": Vector2(234, 150), "else": ["ship_warhammer", "ship_culverin"]},
 	"crane": {"room": Vector2(212, 134), "else": ["ship_packhorse", "ship_nightjar"]},
-	"amber": {"room": Vector2(118, 164), "hue": [0.02, 0.48], "else": ["shop_decor", "shop_guns"]},
+	"screen": {"room": Vector2(330, 210), "only": BRIGHT, "else": BRIGHT},
 	"globe": {"holo": true},
 	"mast": {"room": Vector2(188, 120), "of": 2, "else": ["ship_albatross", "ship_nightjar"]}}
 
@@ -38,15 +40,15 @@ static func draw(v, a: Dictionary, lift: float, t: float):
 		"frost": _frost(v, a, lift, t)
 		"pavise": _pavise(v, a, lift, t)
 		"crane": _crane(v, a, lift, t)
-		"amber": _amber(v, a, lift, t)
+		"screen": _screen(v, a, lift, t)
 		"globe": _globe(v, a, lift, t)
 		"mast": _mast(v, a, lift, t)
 
 static func _light(v, p: Vector2, h: float, r: float, col: Color, k: float):
 	v.add_light(p, h, r, col, k)
 
-## Two blast stacks either side of a banner in a red-hot frame.
-static func _forge(v, a: Dictionary, lift: float, t: float):
+## A banner in a heavy iron frame on a pier of basalt.
+static func _forge(v, a: Dictionary, lift: float, _t: float):
 	var p: Vector2 = a.p
 	var o := p.y
 	var top := lift + 14.0 * V
@@ -54,14 +56,7 @@ static func _forge(v, a: Dictionary, lift: float, t: float):
 	v.put("vx_ag_forge_frame", p + Vector2(0, 2), 0.0, 1.0, NONE, top, o - 1.0)
 	if str(a.pic) != "":
 		Banners.hang(v, a.pic, p + Vector2(0, 5), top + 6.0 * V, float(a.wide), o)
-	for s in [-1.0, 1.0]:
-		var q := p + Vector2(s * 107.0, 0)
-		v.put("vx_ag_forge_stack", q, 0.0, 1.0, NONE, top, o + 1.0)
-		for k in range(3):
-			var w := Vector2((k - 1) * 13.0, 4.0 if k == 1 else -4.0)
-			Blasts.flame(v, q + w, t + k * 0.37 + s, 1.5 if k == 1 else 1.15, 0.0, top + 166.0 * V, o + 2.0 + w.y * 0.01)
-		_light(v, q + Vector2(0, 40), lift + 60.0, 190.0, Color(1.0, 0.48, 0.14), 0.95 + 0.12 * sin(t * 7.0 + s * 2.0))
-	_light(v, p + Vector2(0, 46), lift + 40.0, 230.0, Color(1.0, 0.42, 0.12), 0.9)
+	_light(v, p + Vector2(0, 46), lift + 40.0, 200.0, Color(1.0, 0.78, 0.6), 0.65)
 
 ## A hologram as big as a real ship among crystals taller than houses.
 static func _prism(v, a: Dictionary, lift: float, t: float):
@@ -162,16 +157,16 @@ static func _crane(v, a: Dictionary, lift: float, t: float):
 	for s in [-1.0, 1.0]:
 		_light(v, p + Vector2(s * 128.0, 30), lift + 90.0, 90.0, Color(1.0, 0.3, 0.25), 0.5 + 0.4 * float(fposmod(t + s * 0.5, 2.0) < 1.0))
 
-## A banner in a drop of resin on stilts, its light slow as breathing.
-static func _amber(v, a: Dictionary, lift: float, t: float):
+## One picture, the biggest there is, with next to nothing holding it up.
+static func _screen(v, a: Dictionary, lift: float, t: float):
 	var p: Vector2 = a.p
 	var o := p.y
-	var top := lift + 20.0 * V
-	v.put("vx_ag_amber_base", p, 0.0, 1.0, NONE, lift, o - 2.0)
-	v.put("vx_ag_amber_back", p, 0.0, 1.0, NONE, top, o - 1.0)
-	_banner(v, a, p + Vector2(0, 6), top - 5.0 + (142.0 * V - Banners.height(a.pic, a.wide)) * 0.5, o)
-	v.put("vx_ag_amber_rim", p + Vector2(0, 6), 0.0, 1.0, NONE, top, o + 1.0)
-	_light(v, p + Vector2(0, 42), lift + 50.0, 270.0, Color(1.0, 0.7, 0.25), 0.9 + 0.25 * sin(t * 1.1))
+	for s in [-1.0, 1.0]:
+		v.put("vx_ag_screen_foot", p + Vector2(s * float(a.wide) * 0.36, 0), 0.0, 1.0, NONE, lift, o - 1.0)
+	_banner(v, a, p + Vector2(0, 4), lift + 30.0, o)
+	var glow := Banners.tube(a.pic)
+	for s in [-1.0, 0.0, 1.0]:
+		_light(v, p + Vector2(s * 110.0, 46), lift + 40.0, 190.0, glow, 0.9 + 0.08 * sin(t * 1.3 + s))
 
 ## A hologram turning inside a globe on landing legs.
 static func _globe(v, a: Dictionary, lift: float, t: float):
@@ -186,17 +181,20 @@ static func _globe(v, a: Dictionary, lift: float, t: float):
 	caption(v, a, p + Vector2(0, 30), lift + 6.0, o + 2.0)
 	_light(v, p + Vector2(0, 30), lift + 70.0, 270.0, a.col, 1.3)
 
-## Two great screens on one mast.
+## Two banners one over the other between a pair of slim masts, with nothing
+## round them but the rails they hang on.
 static func _mast(v, a: Dictionary, lift: float, t: float):
 	var p: Vector2 = a.p
 	var o := p.y
 	v.put("vx_ag_mast_base", p, 0.0, 1.0, NONE, lift, o - 3.0)
-	v.put("vx_ag_mast_pole", p, 0.0, 1.0, NONE, lift + 14.0 * V, o - 2.0)
+	for s in [-1.0, 1.0]:
+		v.put("vx_ag_mast_pole", p + Vector2(s * 100.5, 0), 0.0, 1.0, NONE, lift + 9.0 * V, o - 1.0)
 	for k in range(2):
-		var q := p + Vector2(-14.0 if k == 0 else 14.0, 10)
-		var z := lift + (24.0 + 91.0 * k) * V
-		v.put("vx_ag_mast_screen" + ("_v2" if k == 1 else ""), q, 0.0, 1.0, NONE, z, o)
+		var z := lift + (22.0 + 91.0 * k) * V
+		var h := 80.0 * V
 		if str(a.pics[k]) != "":
-			Banners.hang(v, a.pics[k], q, z + (86.0 * V - Banners.height(a.pics[k], a.wide)) * 0.5, a.wide, o + 1.0)
-	_light(v, p + Vector2(-60, 40), lift + 60.0, 210.0, Color("#3ddcff"), 1.0)
-	_light(v, p + Vector2(60, 40), lift + 60.0, 210.0, Color("#ff4fc4"), 1.0)
+			h = Banners.height(a.pics[k], a.wide)
+			Banners.hang(v, a.pics[k], p + Vector2(0, 2), z, a.wide, o + 1.0)
+		for y in [z - 5.0 * V, z + h - 1.0 * V]:
+			v.put("vx_ag_mast_rail", p, 0.0, 1.0, NONE, y, o)
+	_light(v, p + Vector2(0, 44), lift + 60.0, 240.0, Color(0.9, 0.93, 1.0), 0.9)

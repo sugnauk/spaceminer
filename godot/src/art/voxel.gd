@@ -101,6 +101,7 @@ func _init(game = null):
 	material = ShaderMaterial.new()
 	material.shader = SHADER
 	material.set_shader_parameter("palette", load(DIR + "palette.png"))
+	material.set_shader_parameter("coats", load(DIR + "coats.png"))
 	# row 0: mineral colours and livery main colours; row 1: livery trim
 	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
 	# row 2: energy colours, with their heat in alpha (energy());
@@ -121,9 +122,10 @@ func _init(game = null):
 
 ## Set tint slot i. For livery slots (48+), trim is the colour on a model's
 ## orange2 stripes; left out it is a darker shade of c, as it always was.
+## An alpha under 1 names the hull the paint is on (refit.gd coat()).
 func set_tint(i: int, c: Color, trim := Color(0, 0, 0, 0)):
 	tints_img.set_pixel(i, 0, c)
-	tints_img.set_pixel(i, 1, trim if trim.a > 0.0 else Color(c.r * 0.74, c.g * 0.74, c.b * 0.74, c.a))
+	tints_img.set_pixel(i, 1, trim if trim.a > 0.0 else Color(c.r * 0.74, c.g * 0.74, c.b * 0.74))
 	tints_tex.update(tints_img)
 
 func has_sprite(name: String) -> bool:
@@ -192,6 +194,16 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 		s = Adverts.now(self, s)
 		if s.is_empty():
 			return
+	if s.has("cuts"):
+		# a building in slabs, south to north (art/voxel/pipeline/buildkit.py)
+		var first: float = float(order) if order != null else pos.y
+		var cuts: Array = s.cuts
+		for i in range(1, cuts.size()):
+			var c: Array = cuts[i]
+			put(c[0], pos + Vector2(c[1], c[2]) * scale, angle, scale, tint, lift + float(c[3]) * scale, first - 0.01 * i)
+		pos += Vector2(cuts[0][1], cuts[0][2]) * scale
+		lift += float(cuts[0][3]) * scale
+		order = first
 	if rise.is_valid():
 		lift += rise.call(pos)
 	scale *= float(s.get("fine", 1.0))

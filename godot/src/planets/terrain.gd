@@ -245,7 +245,7 @@ func _make(c: Vector2i) -> Dictionary:
 	mt.set_shader_parameter("base_h", Gen.BASE_H)
 	mt.set_shader_parameter("level_h", Gen.LEVEL_H)
 	mt.set_shader_parameter("tile_tx", 16)
-	if str(map.get("kind", "")) == "den" and not str(map.get("beast", "")) in ["hill", "kraken", "ray", "crab"]:      # swept sand
+	if str(map.get("kind", "")) == "den" and not str(map.get("beast", "")) in ["hill", "kraken", "ray", "stilt", "crab"]:      # swept sand
 		var f := Rect2(map.field)
 		mt.set_shader_parameter("dune", Vector4(f.get_center().x, f.get_center().y, f.size.x * 0.5 + 1.0, f.size.y * 0.5 + 1.0) * 16.0)
 	mt.set_shader_parameter("res", float(RES))
@@ -350,6 +350,7 @@ func _dress(bm: ShaderMaterial, c: Vector2i):
 	bm.set_shader_parameter("clip_on", true)
 	bm.set_shader_parameter("tex_origin", c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW))
 	bm.set_shader_parameter("facade", 1 if str(map.get("kind", "")) == "city" else 0)
+	bm.set_shader_parameter("crust", str(map.get("kind", "")) == "city")
 	# v0.94 market canyon: each level's walls get their own building fronts
 	bm.set_shader_parameter("tiers", _tiers(c))
 	bm.set_shader_parameter("tier_base", Gen.BASE_H * RES)

@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_mast_rail",
+ "voxel": 1.5,
+ "w": 144,
+ "h": 12,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
