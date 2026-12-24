@@ -86,6 +86,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `ship_cabin` (ship interiors, a kit per maker)
 - `ship_decks` (decks drawn by hand, one per ship: the whole floor as a painting, and the pieces only that ship has) + `ship_decks_small` (the small ships') + `ship_decks_dash` + `ship_decks_slim` (more of them) + `ship_decks_medium` + `ship_decks_quiet` + `ship_decks_work` + `ship_decks_long` + `ship_decks_guard` + `ship_decks_night` (the medium ones') + `ship_decks_large` + `ship_decks_bombers` + `ship_decks_liners` + `ship_decks_heavy` + `ship_decks_capital` (the large ones') + `ship_decks_kit` (tables, chairs, shelves, benches and floors they share) + `ship_decks_clutter` (`vx_sk_large_*`: workshop machines and clutter any large deck may use)
 - `ship_noses` (what stands between a cockpit's screens and the front of the hull, one a ship, and the sides of the bridge)
+- `bow_works` (built-in equipment ahead of a ship's screens: frames, duct, tanks, valves, rams, pipe runs, and an instrument bank with its dials)
 - `ship_depth` (their deck channels, hull frames)
 - `wild_depth` (open ground on planets)
 - `nests` (nest and bones of the animals in derelicts and caves)
