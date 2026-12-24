@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cxcmg3hnx4cx5"
-path="res://.godot/imported/vx_gb_worm_mount.png-539f7eb2a880859ffb41bc6254df943e.ctex"
+uid="uid://nvc01vsbp8x4"
+path="res://.godot/imported/vx_gb_trophy_kraken.png-7d5b13ce897e4df631aa84c045702fbb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_gb_worm_mount.png"
-dest_files=["res://.godot/imported/vx_gb_worm_mount.png-539f7eb2a880859ffb41bc6254df943e.ctex"]
+source_file="res://assets/voxel/vx_gb_trophy_kraken.png"
+dest_files=["res://.godot/imported/vx_gb_trophy_kraken.png-7d5b13ce897e4df631aa84c045702fbb.ctex"]
 
 [params]
 
