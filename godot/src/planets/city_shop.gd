@@ -25,11 +25,16 @@ const Style := preload("res://src/ui/ui_style.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Capitals := preload("res://src/planets/capitals.gd")
 const Card := preload("res://src/stations/shop_card.gd")
+const Ware := preload("res://src/ui/ware_model.gd")
 const Rarity := preload("res://src/onfoot/rarity.gd")
 
 var zone := ""
 var items
 var sel := 0
+var panes: HBoxContainer        # the list beside the card (desktop)
+const LIST_W := 400.0
+const CARD_W := 400.0
+var card_stage                  # the picked thing, in 3D (ware_model.gd)
 var tab := "maker"
 var on_bought: Callable
 var site := {}
@@ -51,6 +56,26 @@ func _init(game, r, z: String, s := {}, ws := false, cat := false, from = null):
 		items.city = true
 		items.outpost = outpost()
 	super(game, r)
+	if panes != null:
+		panel.custom_minimum_size.x = LIST_W + CARD_W + 14.0      # the width layout() asks for
+
+## On desktop the shelves are on the left and the picked thing on the right,
+## what it says scrolling between its model and the buy bar. Touch keeps one column.
+func two_panes():
+	if g.touch or panes != null:
+		return
+	panes = HBoxContainer.new()
+	panes.add_theme_constant_override("separation", 14)
+	panes.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var v := panel.get_parent()
+	v.add_child(panes)
+	v.move_child(panes, panel.get_index())
+	for c in [panel, actions]:
+		v.remove_child(c)
+		panes.add_child(c)
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.custom_minimum_size.x = CARD_W
+	actions.add_theme_constant_override("separation", 5)
 
 func makes():
 	return g.sites.capitals.makes
@@ -156,6 +181,7 @@ func price_of(item: Dictionary, d: Dictionary) -> float:
 	return float(d.price) * (1.0 - discount(item))
 
 func rebuild():
+	two_panes()
 	clear()
 	var z := zone_info()
 	var sub := str(Items.title(g, Items.zone_index(zone))[1]) if not z.is_empty() else ""
@@ -170,15 +196,23 @@ func rebuild():
 		heading((str(Items.title(g, Items.zone_index(zone))[0]) if not z.is_empty() else "SHOP") if not showroom() else maker().to_upper() + (" YARD" if outpost() else " SHOWROOM"), sub)
 	var lst := list()
 	if lst.is_empty():
+		if row_stage != null:
+			row_stage.begin()
+			row_stage.finish()
 		box.add_child(g.ui.wrap_lbl("Nothing on the shelves today.", 8, g.ui.C_DIM, 320))
 		return
 	sel = clampi(sel, 0, lst.size() - 1)
+	list_stage().begin()
 	for i in range(lst.size()):
 		var idx := i
 		box.add_child(item_row(lst[i], card_info(lst[i]), i == sel, func(): sel = idx; rebuild()))
+	row_stage.finish()
 	var cur: Dictionary = lst[sel]
+	if not g.touch:
+		card_stage = Ware.stage_of(g, card_stage)
+	var body: VBoxContainer = VBoxContainer.new() if panes != null else actions
 	Card.build(g, actions, cur, card_info(cur), Items.zone_index(zone), func(text, col): return buy_bar(text, cur, col),
-		{"brand": false, "width": maxf(260.0, frame.size.x - 40.0) if frame != null and frame.size.x > 0.0 else 340.0, "discount": discount(cur), "redraw": rebuild})
+		{"brand": false, "stage": card_stage, "tall": 190.0 if str(cur.kind) in ["hull", "unit", "structure"] else 140.0, "body": body, "width": CARD_W - 12.0 if panes != null else maxf(260.0, frame.size.x - 40.0) if frame != null and frame.size.x > 0.0 else 340.0, "discount": discount(cur), "redraw": rebuild})
 
 ## UI overhaul stage 3: the shop_dest key flips where kit goes.
 func _unhandled_input(e: InputEvent):
@@ -223,7 +257,13 @@ func item_row(item: Dictionary, d: Dictionary, selected: bool, cb: Callable) -> 
 	h.add_theme_constant_override("separation", 8)
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not g.touch:
-		h.add_child(Card.row_thumb(g, str(d.get("model", "")), 34))
+		var pic := Control.new()
+		pic.custom_minimum_size = Vector2(62, 38)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(pic)
+		if Ware.has(g, item, d):
+			var ti := Rarity.of_item(item)
+			Ware.show(g, row_stage, "row%d" % box.get_child_count(), pic, item, d, Rarity.col(ti) if ti > 0 else tint, true)
 	var nv := VBoxContainer.new()
 	nv.add_theme_constant_override("separation", 0)
 	nv.size_flags_horizontal = Control.SIZE_EXPAND_FILL

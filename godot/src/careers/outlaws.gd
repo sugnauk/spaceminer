@@ -592,6 +592,7 @@ func entries(app) -> Array:
 		var e: Dictionary = app._e("outlaw:%d" % id, "combat", "Wanted: " + title(oo), g.fmt(float(oo.bounty)) + " CR", "Concord warrant · named outlaw", bool(oo.hunted))
 		e.tier = int(oo.tier)
 		e.log = "outlaw"
+		e.src = oo
 		e.desc = "%s flies a %s. %s. %s %s Bounty grows the longer they stay free. Destroy them, or disable them and take them aboard a ship with a prisoner cell for %d%% more. Without a warrant you get half." % [
 			title(oo), "stolen " + g.casting.hull_name(hull(oo)), wing_text(oo), intel_text(oo), hide_text(oo), roundi((g.merc.CAPTURE_MULT - 1.0) * 100.0)]
 		e.where = intel_text(oo)
