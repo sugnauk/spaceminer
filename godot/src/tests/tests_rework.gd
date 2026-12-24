@@ -6563,6 +6563,8 @@ func test_economy_v26():
 	# mining with the starter: viable, but slower than the combat ladder
 	t.fresh()
 	var mine: float = probe.mining_rate(0, 300.0)
+	t.fresh()                   # one run swings from 300 to 700 with the rocks it meets: the mean of two
+	mine = (mine + float(probe.mining_rate(0, 300.0))) * 0.5
 	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
 	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
 	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
