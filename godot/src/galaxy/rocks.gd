@@ -630,6 +630,7 @@ func shatter(wi: int, r: Dictionary, from: Vector2, vis: bool, by_player := fals
 	var mine: bool = by_player and int(r.id) in [g.ship.target_id, g.crack.rid]
 	if by_player and g.crack.big(r):
 		g.crack.ended(r, "clean" if clean else "rough")
+		g.odd.broke(r, "clean" if clean else "rough")
 	if clean:
 		cleave(w, r)
 	elif size >= 20.0 and amount >= 6:
@@ -687,6 +688,7 @@ func blow_up(wi: int, r: Dictionary, share: float) -> int:
 	r.amount = int(r.amount) - lost
 	r.a0 = r.amount
 	g.crack.ended(r, "blown")
+	g.odd.broke(r, "blown")
 	var at: Vector2 = r.p
 	var size := float(r.size)
 	var col: Color = g.res_color(int(r.type))

@@ -237,7 +237,7 @@ func offers_from(a: int) -> Array:
 		seen[key] = true
 		# a faction's own supply run: no laced cargo, no fragile crates
 		var tw := str(o.twist)
-		if tw in ["hidden", "smuggle", "fragile"]:
+		if tw in ["hidden", "smuggle", "fragile", "hot", "live", "core"]:
 			o.twist = ""
 		var m: float = PAY * float(g.merchant.TWIST_PAY[str(o.twist)]) / float(g.merchant.TWIST_PAY[tw])
 		if g.get("influence") != null:

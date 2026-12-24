@@ -6,7 +6,9 @@ extends CanvasLayer
 const Style := preload("res://src/ui/ui_style.gd")
 const HudKit := preload("res://src/ui/hud_kit.gd")
 
-const SCAN := Vector2(214, 0)
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
+
+const SCAN := Vector2(236, 0)
 const BAR := Vector2(330, 74)
 const NEWS := Vector2(430, 345)
 const BLOCKS := 40
@@ -111,20 +113,24 @@ func _paint():
 ## The scan, on the side of the rock away from your ship.
 func _scan(r: Dictionary, c: Vector2, you: Vector2, rad: float, full: Vector2):
 	var rows := makeup(r)
-	var h := 104.0 + rows.size() * 20.0
+	var odd: Dictionary = Odd.info(r)
+	var h := 104.0 + rows.size() * 20.0 + (0.0 if odd.is_empty() else 22.0)
 	var x := c.x + rad * 1.35 + 18.0 if c.x >= you.x else c.x - rad * 1.35 - 18.0 - SCAN.x
 	if x + SCAN.x > full.x - 12.0:
-		x = c.x - rad * 1.35 - 18.0 - SCAN.x
+		var other := c.x - rad * 1.35 - 18.0 - SCAN.x
+		if absf(other + SCAN.x * 0.5 - you.x) > SCAN.x * 0.5 + 60.0 or absf(c.y - you.y) > h * 0.5 + 60.0:
+			x = other                     # not over your own ship
 	elif x < 12.0:
 		x = c.x + rad * 1.35 + 18.0
 	var at := Vector2(clampf(x, 12.0, full.x - SCAN.x - 12.0), clampf(c.y - h * 0.5, 90.0, maxf(90.0, full.y - h - 130.0))).round()
 	if at.x + SCAN.x > full.x - NEWS.x and at.y < NEWS.y:
 		at.y = NEWS.y                     # clear of the messages down the right side
-	_box(Rect2(at, Vector2(SCAN.x, h)), Style.CYAN)
+	var hue: Color = odd.get("col", Style.CYAN)
+	_box(Rect2(at, Vector2(SCAN.x, h)), hue)
 	var L := at.x + 12.0
 	var W := SCAN.x - 24.0
 	var y := at.y + 21.0
-	_text(Vector2(L, y), str(r.get("name", "Scanned rock")).to_upper(), Style.CYAN, false, true, W)
+	_text(Vector2(L, y), str(odd.get("name", r.get("name", "Scanned rock"))).to_upper(), hue, false, true, W)
 	var tp: Dictionary = g.crack.temper(r)
 	var ti: int = g.crack.temper_of(r)
 	var tw := tough_word(r)
@@ -142,6 +148,8 @@ func _scan(r: Dictionary, c: Vector2, you: Vector2, rad: float, full: Vector2):
 		face.draw_rect(Rect2(bx, y - 9.0, 62.0, 6.0), Color(1, 1, 1, 0.09))
 		face.draw_rect(Rect2(bx, y - 9.0, 62.0 * float(e[2]), 6.0), e[1])
 		_text(Vector2(L, y - 1.0), "%d%%" % roundi(float(e[2]) * 100.0), Style.TEXT, true, true, W)
+	if not odd.is_empty():
+		_text(Vector2(L, y + 21.0), str(odd.tip), hue, false, false, W)
 
 ## The charge, under the rock: blocks up to where it stands, the green band and
 ## the red past it.
@@ -160,7 +168,8 @@ func _bar(r: Dictionary, c: Vector2, you: Vector2, rad: float, full: Vector2):
 	var L := at.x + 12.0
 	var W := BAR.x - 24.0
 	_text(Vector2(L, at.y + 20.0), "CHARGE", Style.CYAN, false, true)
-	var say: String = "IT IS SURGING" if k.flaring() and z != "hot" else str(SAY.get(z, ""))
+	var gas: float = Odd.gas(r)
+	var say: String = "IT STRIKES: LET GO" if g.odd.flaring() else "KEEP IT LOW: GAS" if gas > 0.0 and z != "hot" else "IT IS SURGING" if k.flaring() and z != "hot" else str(SAY.get(z, ""))
 	_text(Vector2(L, at.y + 20.0), say, Color(tone, beat), true, true, W)
 	var b: Vector2 = k.band(r)
 	var bw := W / BLOCKS
@@ -175,5 +184,9 @@ func _bar(r: Dictionary, c: Vector2, you: Vector2, rad: float, full: Vector2):
 		_text(Vector2(L, at.y + 64.0), "It blows", Style.BAD, false, true)
 		face.draw_rect(Rect2(L + 62.0, at.y + 55.0, W - 62.0, 7.0), Color(Style.BAD, 0.2))
 		face.draw_rect(Rect2(L + 62.0, at.y + 55.0, (W - 62.0) * minf(1.0, k.over), 7.0), Color(Style.BAD, beat))
+	elif gas > 0.0:
+		_text(Vector2(L, at.y + 64.0), "Gas", Odd.KINDS.gas.col, false, true)
+		face.draw_rect(Rect2(L + 62.0, at.y + 55.0, W - 62.0, 7.0), Color(Odd.KINDS.gas.col, 0.2))
+		face.draw_rect(Rect2(L + 62.0, at.y + 55.0, (W - 62.0) * gas, 7.0), Odd.KINDS.gas.col)
 	else:
 		_text(Vector2(L, at.y + 64.0), "Hold the trigger to heat it, let go to cool it", Style.DIM)

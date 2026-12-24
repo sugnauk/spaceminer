@@ -634,6 +634,8 @@ func pack_block(v: VBoxContainer, w: float):
 			acts2.append(["To the base safe" if g.losses.at_base() else "To lockers", func(): lo.unload(k, n), false])
 		if market and lo.value_of(k) > 0.0:
 			acts2.append(["Sell %s" % g.fmt(lo.value_of(k) * n), func(): lo.sell(k, n, false), false])
+		if at_ship and g.odd.showable(k):
+			acts2.append(["Put on show", func(): g.odd.show_off(k), false])
 		acts2.append(["Drop", func(): g.dropped.drop(k, n), dl != "", dl])
 		if not loot.is_empty():
 			acts2.append(["Put in the container", func(): lo.drop_into(loot.items, k, n), false])
