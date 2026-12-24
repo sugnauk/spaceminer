@@ -148,6 +148,10 @@ func _place(kind: String, p: Vector2, k):
 			glow(p + Vector2(0, 20), 150.0, Color(gl.r, gl.g, gl.b, 0.4))
 			_watch(p, Vector2(-50, 52))
 			_watch(p, Vector2(44, 54))
+		"names":                       # Old Thunder's foundry: every lost crew (duels/kell.gd has it too)
+			add_prop("vx_kell_names", p, HALL_SLOT, PI, Vector2(150, 14))
+			for s in [-40.0, 0.0, 40.0]:
+				lamp(p + Vector2(s, 14))
 		"engine":
 			add_prop(md("engine"), p, HALL_SLOT, 0.0, Vector2(64, 40))
 			glow(p, 80.0, Color(gl.r, gl.g, gl.b, 0.25))

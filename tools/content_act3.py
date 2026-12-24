@@ -1,7 +1,8 @@
 """Act 3 of the main story: the final chapter you get for the war you chose.
 Merged into STORIES by content_story.py, which says what every field means.
 Runs after "the_hunt". One chain per enemy: against the Vharr "sixth_ship",
-against the Concord "patient_light".
+against the Concord "patient_light", against the Clans "first_hands" (which is in
+content_first_hands.py).
 
 What a final chapter adds to a chain (careers/story.gd, galaxy/war_finale.gd):
   war      the faction you must be at war with (war_side.gd foe()), with one
@@ -24,7 +25,8 @@ What a final chapter adds to a chain (careers/story.gd, galaxy/war_finale.gd):
   unless   chains that rule this one out once they are finished: [[chain, why]]
   later    {if: [flags], ...}: the same chapter for someone who has already been
            through the other one. Whatever it holds replaces that part of the
-           chain (steps and finale by their number); made whole by later()
+           chain (steps and finale by their number); made whole by later(). A list
+           of them: the first whose flags are set is the one you get
 
 What earlier decisions change is data too. On a muster: `more` {flag: who, or
 "all"}: a ship more through that lane; `guard` [flags]: one more on every spire;
@@ -36,6 +38,7 @@ projector down already, `cut` [[fleets, garrisons], ...] they lose by ending,
 and `ends`, which two endings are played out over the battlefield (ENDINGS
 there). An option with `peace` ends the war at no cost.
 """
+from content_first_hands import FIRST_HANDS
 
 WAR_LINES = ["brief", "hail", "allies", "bare", "enter", "land", "cut1", "cut2", "gate", "sketh", "stage2", "stage3", "beaten", "cut3",
              "out_a", "out_b", "sketh_a", "sketh_b", "half", "clear_a", "clear_b", "end_a", "end_b"]
@@ -44,7 +47,7 @@ MORE_LINES = ["read1", "read2", "read3"]      # said between `beaten` and `cut3`
 ACT3 = {
     "sixth_ship": dict(
         name="The Sixth Ship", who="talbot", side="concord", org="", need=-100, after=["the_hunt"], war="vharr",
-        unless=[["patient_light", "The forty singers are already home"]],
+        unless=[["patient_light", "The forty singers are already home"], ["first_hands", "The forty singers are already home"]],
         pitch="The Broodcrown is one jump from Crossroads, and forty voices are inside it. This is where all roads cross.",
         steps=[
             dict(kind="muster", at="crossroads", foe="vharr", tier=2, name="Where the roads cross",
@@ -266,10 +269,10 @@ ACT3 = {
                  flag="light_all", result="The Light is lit for everyone, the war is over, and the forty singers are home."),
         ],
         later={
-            "if": ["song_home", "song_lure"],
-            "pitch": "Our singers are gone, and we fly blind. Your Senate has had a light in a box for twenty years. I would like to hire the one who left us in the dark.",
+            "if": ["song_home", "song_lure", "hands_home", "hands_moot"],
+            "pitch": "Our singers are gone, and we fly blind. Your Senate has had a light in a box for twenty years. I would like to hire a thief.",
             "steps": {
-                0: dict(brief="You took the forty from us. I do not say it to be angry. Since then half my brood flies into rocks. There is a thing in the middle of the Steadfast Accord that shows a ship its way from anywhere to anywhere. Your Senate has kept it in a box for twenty years. Bring it, and I will never need a singer again.",
+                0: dict(brief="The forty are gone from us. I do not say it to be angry. Since then half my brood flies into rocks. There is a thing in the middle of the Steadfast Accord that shows a ship its way from anywhere to anywhere. Your Senate has kept it in a box for twenty years. Bring it, and I will never need a singer again.",
                         came={"oruun": ["Marune's choir", "The Oruun lane", "We carry no guns. We carry beds, and soup. There will be hurt people when it is over, and we do not mind whose. Marune said you would need us, and that you would not ask."]}),
                 1: dict(brief="Walk where you like. Nobody will bite. Some of them have asked if they may, and I said no. There is an old woman at the heart. She came back by herself. I do not understand it at all.",
                         stops={2: dict(lines=[
@@ -284,7 +287,7 @@ ACT3 = {
                            read3=["holt", "Reading", "\"It would have freed the forty singers, years ago. To use it is to admit we have it. Recommendation: tell nobody. Not the Oruun. Not the admiral.\" Signed Marchetti. Eleven of them signed it."],
                            out_a=["holt", "The vault", "Then take it, and may they never lay a hand on a singer again. The reactor's cracked. I've ninety seconds of ship left and I'd like you off it."],
                            end_a=["sketh", "Broodcrown", "I can see. All of it, every road. I did not know there were so many. Marune, look. You will not have to come back here."],
-                           end_b=["sketh", "Broodcrown", "Everyone can see it. It is not ours. You have cheated me twice now, small one, in front of my whole brood. And we are not blind any more. Go away, please, while I think."]),
+                           end_b=["sketh", "Broodcrown", "Everyone can see it. It is not ours. You have cheated me, small one, in front of my whole brood. And we are not blind any more. Go away, please, while I think."]),
                 ask=dict(line="So that's it. It's smaller than I thought. The Swarm's paid you to carry it off, and if you do, they'll never go looking for singers again. Or there's this dial, and the file says what's at the end of it. Every ship there is would see it. Theirs, ours, anyone's. Nobody could own it again. I've had my turn at deciding things in here. It's yours.")),
             "finale": {
                 0: dict(text="Carry the Light across the battle to the Broodcrown while the last Concord fighters hunt it. The Swarm will never need a singer again. You are paid what you were promised. A Vharr ship flies with you from now on. The Swarm sees further than it ever has, and the Concord stays your enemy.",
@@ -297,12 +300,13 @@ ACT3 = {
                         result="The Light is lit for everyone, and the war is over."),
             },
         }),
+    "first_hands": FIRST_HANDS,
 }
 
 
-def later(d):
-    """A chain as it reads to someone who has been through the other one: its
-    `later` laid over it. Lists are changed by number, dicts by key; a list or a
+def later(d, more):
+    """A chain as it reads to someone who has been through another one: `more`,
+    one of its `later`, laid over it. Lists are changed by number, dicts by key; a list or a
     text given whole replaces what was there."""
     def over(a, b):
         if isinstance(a, dict) and isinstance(b, dict):
@@ -314,7 +318,7 @@ def later(d):
             assert all(k < len(a) for k in b), b
             return [over(x, b[i]) if i in b else x for i, x in enumerate(a)]
         return b
-    more = dict(d["later"])
+    more = dict(more)
     cond = more.pop("if")
     whole = over({k: v for k, v in d.items() if k != "later"}, more)
     return {"if": cond, "chain": whole}
@@ -322,4 +326,4 @@ def later(d):
 
 for _k, _d in ACT3.items():
     if "later" in _d:
-        _d["later"] = later(_d)
+        _d["later"] = [later(_d, _m) for _m in (_d["later"] if isinstance(_d["later"], list) else [_d["later"]])]

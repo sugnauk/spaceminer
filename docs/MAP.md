@@ -118,6 +118,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `big_hunt` (Hedda's bait stands)
 - `trophies` (the giants as toy figures on stands for your armoury, made from the fight's own parts; run `godot/tools/trophy_pose.gd` first)
 - `patient_light` (the Concord war ending: the Light, its case, the vault's locks and doors, the gun tower in a lane)
+- `first_hands` (the Clan war ending: welded hulks for the lanes, chains, winch, crane lever and containers of the dry dock, the old ship's wheel)
 - `giant_ray` (the Storm ray: its bending body and wings, tail, scoops, storm spires, lightning rod)
 - `giant_stilt` (the Stiltwalker: a spider of wound roots in loose parts, the boughs and leaves of its crown, the great trees of its wood)
 - `giant_crab` (the Volcano crab: shell, slabs of its volcano, legs, two claws, basalt columns, lava bombs)
@@ -131,7 +132,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `robots` (your fleet's drones, haulers and mining machines)
 - `companions`
 - `mech` (the Burro mech, part by part)
-- `boss_kit` + `boss_ivy` + `boss_dax` + `boss_keeper` + `boss_vale` + `boss_green` + `boss_marshal` + `boss_king` + `boss_vesna` + `boss_malo` + `boss_thorn` + `boss_warden` + `boss_holt` (boss fights: Ivy Sorrow, Dax Hollow, the Gravekeeper, Orrin Vale, Greenwing, the Glass Marshal, the Crownless King, Vesna Kroll, Two-Coat Malo, Thornmother, the Brood Warden and Admiral Holt in loose parts, and what stands in their arenas)
+- `boss_kit` + `boss_ivy` + `boss_dax` + `boss_keeper` + `boss_vale` + `boss_green` + `boss_marshal` + `boss_king` + `boss_vesna` + `boss_malo` + `boss_thorn` + `boss_warden` + `boss_holt` + `boss_kell` (boss fights: Ivy Sorrow, Dax Hollow, the Gravekeeper, Orrin Vale, Greenwing, the Glass Marshal, the Crownless King, Vesna Kroll, Two-Coat Malo, Thornmother, the Brood Warden, Admiral Holt and Forgemistress Kell in loose parts, and what stands in their arenas)
 - `boss_tinman` (the Tinman's boss fight: him in loose parts, his smelter's furnace, pillars, slag, shutters)
 - `actions` (on-foot action poses, falls, hand tools and effects)
 - `suits` + `stealth` + `stealth_gear` + `stealth_fighters` (the stealth suits: base, the big pieces of each, the human fighters)
@@ -159,7 +160,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 ## `tools/`
 
-- `content.py` (data; stories in `content_story.py` + `content_side_stories.py` + `content_act2.py` + `content_act3.py`)
+- `content.py` (data; stories in `content_story.py` + `content_side_stories.py` + `content_act2.py` + `content_act3.py` + `content_first_hands.py`)
 - `release.py` (CI release)
 - `audio.py`
 - `score.py` + `score_epic.py` + `score_places.py` (music)
@@ -215,7 +216,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - devtools (dev only)
 - devmode (F8 cheats, god mode, the test game: a copy of the save in its own file) + dev_jump → `devmode.jump` (its jumps to any boss, beast, mission, story step or place)
 
-## `galaxy/` (test groups: galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, dens, hollow)
+## `galaxy/` (test groups: galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow)
 
 - deep/: deep → `g.deep` (giants fought in your own ship, in a place of their own: tries, blows, light) + hollow (the inside of the moon) + moon_worm (the Moon worm's moves) + moon_body + leviathan (the Nebula leviathan's) + levi_body + sea (its sea of cloud) + gut (inside it) + trail (how a long body follows its head) + deep_hud
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
@@ -369,7 +370,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - folk (everyone who isn't you or an enemy: outfit, hands, where they look)
 - cast (the stories' own people: `key_of(name)`, how they look in person, in a fight and in pictures; portraits in `assets/cast`)
 - bosses (named outlaws who wear a rare set and hold a named gun: contracts, drops, what shops may not sell)
-- duel → `scene.duel` + `duels/` (bosses you have to learn: three phases, sequences of moves, plate and weak spots, dodging, three tries; one file per boss: tinman + tinman_body, ivy, dax, keeper, vale, greenwing, marshal, king, vesna, malo, thorn, warden, holt (she is the last fight of `vault_raid`, not a contract); all but the first stand on fighter (poses, feet, cloth, breakable cover, marks and rings on the floor) and body (the rig))
+- duel → `scene.duel` + `duels/` (bosses you have to learn: three phases, sequences of moves, plate and weak spots, dodging, three tries; one file per boss: tinman + tinman_body, ivy, dax, keeper, vale, greenwing, marshal, king, vesna, malo, thorn, warden, holt (she is the last fight of `vault_raid`, not a contract), kell (the same in `dock_raid`); all but the first stand on fighter (poses, feet, cloth, breakable cover, marks and rings on the floor) and body (the rig))
 - cloth (capes and coat tails that swing as people move)
 - carry (where packs, slung guns and the pistol go so nothing clips)
 - loadout
@@ -505,6 +506,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - pit_fight (a pit fight, on `warbase_raid`)
 - heart_raid (Act 3: the heart of the mothership, on `warbase_raid`)
 - vault_raid (the Concord war's: the vault of the Steadfast Accord and Admiral Holt, on `heart_raid`)
+- dock_raid (the Clan war's: Old Thunder's dry dock, falling containers, Forgemistress Kell, the scene at the wheel, on `vault_raid`)
 - story_stops (people a story sends you to aboard a mothership)
 - site_depth (what sites are cut into, platforms, channels, pillars, shadows; kit `site_depth.py`)
 - prison
