@@ -10,6 +10,9 @@ extends RefCounted
 const Biomes := preload("res://src/planets/biomes.gd")
 const DIR := "res://src/planets/wildsites/"
 const FILES := {"camp": "camps", "crash": "wrecks", "ore": "diggings", "cave": "caves", "bunker": "bunkers"}
+## Wide and long, in tiles: no ship that lands at a wild site is bigger.
+const BIGGEST := Vector2(31.4, 48.2)
+
 const PLANS := {
 	"camp": ["ford", "knoll", "ribs", "isle", "haulers", "gulch", "stilts"],
 	"crash": ["ledge", "lake", "scar", "gorge", "crater", "stacks", "spill"],
@@ -92,23 +95,83 @@ static func town(m: Dictionary, site: Dictionary):
 	pl.call(str(m.wild_plan) + "_town", m, site)
 	pl.slopes(m)
 
-## For the tests and tools/wild_sheet.gd: who and what on this map can't be walked to.
-static func lost(m: Dictionary) -> Array:
+## For the tests and tools/wild_sheet.gd: who and what on this map can't be walked
+## to, round everything that stands there. ship: how wide and long (tiles) the ship
+## is you came in, as surface.gd _place_ship() sets it down.
+static func lost(m: Dictionary, ship := Vector2(14, 22)) -> Array:
+	const C := 8.0                             # a fine grid, three cells a tile
 	var Gen = load("res://src/planets/surface_gen.gd")
-	var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
-	var on := func(p: Vector2) -> bool:
-		var t: Vector2i = Gen.tile_of(p)
-		return seen[Gen.idx(t.x, t.y)] == 1
+	var w: int = Gen.W * 3
+	var h: int = Gen.H * 3
+	var shut := PackedByteArray()
+	shut.resize(w * h)
+	var c := ship_at(m.pads[0], ship.y * Gen.T)
+	var ramp := c + Vector2(18, ship.y * 0.5 * Gen.T + 26.0)
+	for r: Rect2 in m.solids + m.covers + [ship_box(c, ship)]:
+		var q := r.grow_individual(7.0, 4.2, 7.0, 4.2)
+		for y in range(maxi(0, ceili(q.position.y / C - 0.5)), mini(h, ceili(q.end.y / C - 0.5))):
+			for x in range(maxi(0, ceili(q.position.x / C - 0.5)), mini(w, ceili(q.end.x / C - 0.5))):
+				shut[y * w + x] = 1
+	var from := Vector2i(ramp / C)
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	if Gen.blocked_tile(m, from / 3):
+		return ["the ramp itself %s" % str((ramp / Gen.T).round())]
+	var line: Array = [from]
+	seen[from.y * w + from.x] = 1
+	var head := 0
+	while head < line.size():
+		var a: Vector2i = line[head]
+		head += 1
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			var b: Vector2i = a + d
+			if b.x < 0 or b.y < 0 or b.x >= w or b.y >= h or seen[b.y * w + b.x] == 1 or shut[b.y * w + b.x] == 1:
+				continue
+			if a / 3 == b / 3 or Gen._walk_step(m, a / 3, b / 3):
+				seen[b.y * w + b.x] = 1
+				line.append(b)
+	var near := func(p: Vector2, far: int) -> bool:
+		var q := Vector2i(p / C)
+		for y in range(maxi(0, q.y - far), mini(h, q.y + far + 1)):
+			for x in range(maxi(0, q.x - far), mini(w, q.x + far + 1)):
+				if seen[y * w + x] == 1:
+					return true
+		return false
 	var out: Array = []
-	for e in [["foe", m.foes.map(func(q): return q.p) + [m.boss_p]], ["survivor", m.survivors]]:
+	for e in [["foe", m.foes.map(func(q): return q.p) + [m.boss_p], 1], ["survivor", m.survivors, 2], ["crate", m.crates.map(func(q): return q.p), 3], ["ore", m.ore.map(func(q): return q.p), 4], ["salvage", m.salvage.map(func(q): return q.p), 4]]:
 		for p in e[1]:
-			if not on.call(p):
+			if not near.call(p, e[2]):
 				out.append("%s %s" % [e[0], str((p / Gen.T).round())])
-	for e in [["crate", m.crates], ["ore", m.ore], ["salvage", m.salvage]]:
-		for q in e[1]:
-			if not [Vector2(0, 26), Vector2(0, -26), Vector2(30, 0), Vector2(-30, 0)].any(func(d): return on.call(q.p + d)):
-				out.append("%s %s" % [e[0], str((q.p / Gen.T).round())])
 	return out
+
+## Ramps between the terraces, so that every spot can be walked to from the foot
+## of the biggest ship's ramp: none under its hull or behind what stands there.
+static func ramps(m: Dictionary, rng: RandomNumberGenerator):
+	var Gen = load("res://src/planets/surface_gen.gd")
+	var c := ship_at(m.pads[0], BIGGEST.y * Gen.T)
+	var was: PackedByteArray = m.block.duplicate()
+	for r: Rect2 in m.solids + m.covers + [ship_box(c, BIGGEST).grow(10.0)]:
+		var a := Vector2i((r.position / Gen.T - Vector2(0.4, 0.4)).round())      # tiles whose middle it covers
+		var b := Vector2i((r.end / Gen.T + Vector2(0.4, 0.4)).round())
+		for y in range(maxi(0, a.y), mini(Gen.H, b.y)):
+			for x in range(maxi(0, a.x), mini(Gen.W, b.x)):
+				m.block[y * Gen.W + x] = 1
+	Gen._ramps(m, rng, c + Vector2(18, BIGGEST.y * 0.5 * Gen.T + 26.0))
+	m.block = was
+
+## The solid part of a ship of `size` (tiles) that stands at c.
+static func ship_box(c: Vector2, size: Vector2) -> Rect2:
+	var Gen = load("res://src/planets/surface_gen.gd")
+	return Rect2(c - Vector2(size.x * 0.38, size.y * 0.44) * Gen.T, Vector2(size.x * 0.76, size.y * 0.86) * Gen.T)
+
+## Where a ship `long` (world units) stands on a bare landing patch: far enough
+## up for its ramp to come down on the map.
+static func ship_at(pad: Dictionary, long: float) -> Vector2:
+	var Gen = load("res://src/planets/surface_gen.gd")
+	var c: Vector2 = pad.c
+	if bool(pad.get("bare", false)):
+		c.y = minf(c.y, (Gen.H - Gen.EDGE - 2) * Gen.T - long * 0.5 - 28.0)
+	return c
 
 ## People, loot and parts that stand inside something solid.
 static func adrift(m: Dictionary) -> Array:

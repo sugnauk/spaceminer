@@ -902,7 +902,7 @@ func _spawn_mech():
 		# dev: a mech on the ground whatever you fly, for review shots
 		g.sites.kit.rv().owned = true
 		g.sites.kit.rv().wrecked = false
-		mech = Mech.new(self, _free_spot(ramp_p + Vector2(64.0, 6.0)), -PI * 0.5)
+		mech = Mech.new(self, _free_spot(ramp_p + Vector2(64.0, 6.0), Mech.R), -PI * 0.5)
 		if "--surface-drive" in OS.get_cmdline_user_args() and not ore_nodes.is_empty():
 			# dev: strapped in, the drill on the first ore node
 			var o: Dictionary = ore_nodes[0]
@@ -915,7 +915,7 @@ func _spawn_mech():
 		and not (g.get("landing") != null and g.landing.shuttle())
 	if not own and not FieldJobs.LENDS.has(str(contract.get("type", ""))):
 		return
-	var at: Vector2 = _free_spot(ramp_p + Vector2(64.0, 6.0))
+	var at: Vector2 = _free_spot(ramp_p + Vector2(64.0, 6.0), Mech.R)
 	mech = Mech.new(self, at, -PI * 0.5)
 	mech.lent = not own              # the client left one for the job
 
@@ -1311,7 +1311,10 @@ func _place_ship():
 	var dims := Voxel.dims(s) if s != null else Vector2(80, 44)
 	ship_len = dims.x * V * ship_k
 	var beam := dims.y * V * ship_k
-	var c: Vector2 = ship_pad.c
+	var c: Vector2 = Gen.wild_plans().ship_at(ship_pad, ship_len)
+	if c != ship_pad.c:                      # a long ship on a short patch
+		ship_pad = ship_pad.duplicate()
+		ship_pad.c = c
 	ramp_p = c + Vector2(0, ship_len * 0.5 + 16.0)
 	if ship_solid.size != Vector2.ZERO:
 		solids.erase(ship_solid)
@@ -1385,10 +1388,10 @@ func _dev_spot(spot: String):
 		if spot != "ridge":
 			player.p = _free_spot(player.p)
 
-func _free_spot(p: Vector2) -> Vector2:
+func _free_spot(p: Vector2, r := 7.0) -> Vector2:
 	for k in range(40):
 		var q: Vector2 = p + Vector2.from_angle(float(k) * 2.4) * (float(k) * 6.0)
-		if not blocked(q, 7.0):
+		if not blocked(q, r):
 			return q
 	return p
 

@@ -144,7 +144,10 @@ static func generate(site: Dictionary) -> Dictionary:
 	_content(m, site, rng)
 	# 3. join every terrace up with ramps, then scatter on what's left
 	_edges(m)
-	_ramps(m, rng)
+	if m.has("wild_plan"):
+		wild_plans().ramps(m, rng)
+	else:
+		_ramps(m, rng)
 	if str(m.kind) != "city":
 		wild_depth().land(m, site)
 	_scatter(m, site, rng)
@@ -1026,9 +1029,9 @@ static func reach(m: Dictionary, from: Vector2i) -> PackedByteArray:
 ## between reached and unreached ground one level apart, and turn a run of
 ## three tiles on the low side into a ramp (rising north where it can, as
 ## those read best from the camera).
-static func _ramps(m: Dictionary, rng: RandomNumberGenerator):
-	var start := tile_of(m.spawn)
-	for round_i in range(40):
+static func _ramps(m: Dictionary, rng: RandomNumberGenerator, from := Vector2.ZERO):
+	var start := tile_of(from if from != Vector2.ZERO else m.spawn)
+	for round_i in range(40 if from == Vector2.ZERO else 90):
 		var seen := reach(m, start)
 		var cands: Array = []
 		for y in range(1, H - 1):

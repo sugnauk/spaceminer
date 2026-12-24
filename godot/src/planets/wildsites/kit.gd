@@ -59,6 +59,8 @@ static func country(m: Dictionary, rows: Array, wob := 8.0, lean := 0.08):
 static func down(m: Dictionary, x: float, y: float, l: int):
 	var c := at(x, y)
 	oval(c, Vector2(12, 11), 1.4, flat(m, l))
+	oval(at(x, 88), Vector2(23, 6.5), 1.4, flat(m, l))       # round the foot of the longest ships' ramps
+	m.bare.append(Rect2i(Vector2i(at(x, 88)) - Vector2i(10, 4), Vector2i(21, 9)))
 	var r := Rect2i(Vector2i(c) - Vector2i(7, 7), Vector2i(Gen.PAD, Gen.PAD))
 	Gen._stamp(m, r, l, Gen.SURF_GROUND)
 	m.pads.append({"r": r, "c": Vector2(r.get_center()) * T, "size": Gen.PAD, "n": 1, "big": false, "bare": true})

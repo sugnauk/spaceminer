@@ -920,8 +920,8 @@ func test_wild_plans():
 	var gone := {}
 	for pl in first:
 		var m: Dictionary = Gen.generate(first[pl])
-		var bad: Array = Plans.lost(m) + Plans.adrift(m)
-		ok(bad.is_empty() and m.foes.size() >= 4 and m.crates.size() >= 2, "%s: all of it can be walked to %s" % [pl, str(bad)])
+		var bad: Array = Plans.lost(m) + Plans.lost(m, Plans.BIGGEST) + Plans.adrift(m)
+		ok(bad.is_empty() and m.foes.size() >= 4 and m.crates.size() >= 2, "%s: all of it can be walked to, whatever ship you came in %s" % [pl, str(bad)])
 		match str(first[pl].kind):
 			"crash":
 				ok(m.salvage.size() == 5 and m.survivors.size() == 3 and m.has("wreck"), "%s: parts, a black box and survivors" % pl)

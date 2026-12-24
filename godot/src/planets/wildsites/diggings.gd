@@ -11,7 +11,7 @@ static func pit_land(m: Dictionary):
 	disc(79, 44, 13, 8, 1.4, nat(m, WET))
 	disc(72, 45, 35, 23, 2.2, surf(m, Gen.SURF_FIELD))
 	disc(76, 44, 24, 15, 1.8, surf(m, Gen.SURF_FIELD))
-	down(m, 22, 76, 4)
+	down(m, 18, 76, 4)
 	ridge(m)
 
 static func pit_town(m: Dictionary, site: Dictionary):
@@ -39,14 +39,14 @@ static func bars_land(m: Dictionary):
 		m.lv[i] = clampi(m.lv[i], 1, 5)
 	disc(64, 50, 74, 26, 3.0, flat(m, 1))
 	band([0, 44, 24, 50, 46, 44, 70, 50, 96, 42, 128, 48], 11.0, nat(m, WET), 4.0)
-	for e in [[26, 47, 8, 3.2], [45, 51, 8, 3.0], [46, 40, 8, 3.2], [66, 45, 9, 3.4], [70, 54, 9, 3.0], [88, 47, 8, 3.6], [96, 38, 8, 3.0], [110, 47, 8, 3.4], [30, 56, 6, 2.4]]:
+	for e in [[32, 46, 8, 3.2], [45, 51, 8, 3.0], [46, 40, 8, 3.2], [66, 45, 9, 3.4], [70, 54, 9, 3.0], [88, 47, 8, 3.6], [96, 38, 8, 3.0], [110, 47, 8, 3.4], [30, 56, 6, 2.4]]:
 		disc(e[0], e[1], e[2], e[3], 1.2, nat(m, 0))
 	disc(18, 74, 16, 12, 1.4, flat(m, 1))
-	down(m, 40, 76, 1)
+	down(m, 18, 76, 1)
 	ridge(m)
 
 static func bars_town(m: Dictionary, site: Dictionary):
-	way(m, [46, 70, 54, 66, 62, 63, 80, 62, 100, 64], 1.4)
+	way(m, [30, 82, 38, 74, 46, 70, 54, 66, 62, 63, 80, 62, 100, 64], 1.4)
 	way(m, [22, 30, 40, 29, 62, 32, 84, 28, 104, 26], 1.3)
 	span(m, "pier", [62, 64, 65, 59, 66, 52, 65, 44, 66, 36, 64, 31], 1)
 	for e in [[84, 58, 0.0], [100, 57, 0.0], [38, 33, 0.0]]:
@@ -55,11 +55,11 @@ static func bars_town(m: Dictionary, site: Dictionary):
 	set_at(m, "vx_ter_hab", 84, 67, Vector2(70, 40))
 	some(m, ["vx_wd_tent", "vx_wd_tent_v2"], [96, 69, 106, 68, 74, 69], Vector2(56, 34))
 	set_at(m, "vx_wd_rig", 88, 44, Vector2(56, 46))
-	set_at(m, "vx_wd_rig", 27, 44, Vector2(56, 46))
+	set_at(m, "vx_wd_rig", 36, 43, Vector2(56, 46))
 	some(m, ["vx_int_crates", "vx_int_clut_barrels"], [70, 66, 90, 66, 56, 34, 79, 59], CRATE, 1.0, true)
 	fires(m, [100, 72])
-	seams(m, site, [22, 48, 32, 47, 41, 41, 47, 39, 51, 41, 41, 52, 49, 51, 71, 44, 73, 46, 70, 54, 76, 54, 84, 48, 93, 48, 91, 38, 97, 37, 102, 39, 106, 47, 112, 46, 115, 48, 30, 57, 59, 45, 63, 54])
-	lamps(m, [88, 47, 27, 47])
+	seams(m, site, [27, 43, 33, 47, 41, 41, 47, 39, 51, 41, 41, 52, 49, 51, 71, 44, 73, 46, 70, 54, 76, 54, 84, 48, 93, 48, 91, 38, 97, 37, 102, 39, 106, 47, 112, 46, 115, 48, 34, 57, 59, 45, 63, 54])
+	lamps(m, [88, 47, 36, 46])
 	m.field = room(m, 68, 47, 90, 24)
 	people(m, [88, 63], [98, 66, 72, 45, 44, 41, 108, 48])
 	loot(m, [111, 65, 34, 28])
@@ -115,7 +115,7 @@ static func cut_land(m: Dictionary):
 	band([20, 48, 44, 46, 70, 46, 94, 48, 112, 46], 13.0, flat(m, 2), 1.4)
 	band([26, 50, 48, 48, 72, 48, 94, 50, 108, 48], 9.0, flat(m, 1), 1.2)
 	band([26, 50, 48, 48, 72, 48, 94, 50, 108, 48], 8.4, surf(m, Gen.SURF_FIELD), 1.0)
-	down(m, 24, 80, 3)
+	down(m, 20, 80, 3)
 	ridge(m)
 
 static func cut_town(m: Dictionary, site: Dictionary):
@@ -150,6 +150,7 @@ static func rim_land(m: Dictionary):
 	disc(74, 46, 11, 6, 1.4, nat(m, WET))
 	disc(72, 46, 28, 17.5, 1.8, surf(m, Gen.SURF_FIELD))
 	disc(72, 46, 20, 11.5, 1.4, func(i): if m.surf[i] == Gen.SURF_FIELD: m.surf[i] = G)
+	disc(40, 79, 26, 8, 1.6, flat(m, 1))
 	down(m, 20, 80, 1)
 	ridge(m)
 
@@ -220,7 +221,7 @@ static func horseshoe_land(m: Dictionary):
 	disc(72, 48, 24, 18.5, 1.6, flat(m, 1))
 	disc(72, 72, 36, 16, 3.0, flat(m, 1))
 	disc(72, 41, 32, 19, 1.8, surf(m, Gen.SURF_FIELD))
-	down(m, 26, 80, 1)
+	down(m, 22, 80, 1)
 	ridge(m)
 
 static func horseshoe_town(m: Dictionary, site: Dictionary):

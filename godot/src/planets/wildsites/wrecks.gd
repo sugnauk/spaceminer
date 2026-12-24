@@ -24,7 +24,7 @@ static func ledge_land(m: Dictionary):
 	disc(94, 20, 15, 7, 1.4, flat(m, 4))
 	disc(72, 35, 15, 8, 1.4, flat(m, 3))
 	disc(46, 53, 18, 9, 1.4, flat(m, 2))
-	down(m, 94, 80, 1)
+	down(m, 101, 80, 1)
 	ridge(m)
 
 static func ledge_town(m: Dictionary, _site: Dictionary):
@@ -38,7 +38,7 @@ static func ledge_town(m: Dictionary, _site: Dictionary):
 	debris(m, [106, 26, 85, 30, 83, 21, 60, 38, 59, 44, 81, 42, 34, 49, 34, 61, 56, 58, 28, 56, 90, 14, 66, 28])
 	some(m, ["vx_wd_frame", "vx_wd_frame_v2"], [58, 46, 85, 33], Vector2(76, 20))
 	set_at(m, "vx_wd_fin", 108, 14, Vector2(50, 20))
-	parts(m, [101, 26.5, 78, 41.5, 64, 40.5, 53, 58.5, 38, 60])
+	parts(m, [101, 26.5, 78, 41.5, 64, 40.5, 51, 59.5, 38, 60])
 	crew(m, [56, 63, 50, 65, 62, 62])
 	set_at(m, "vx_wd_tent", 66, 68, Vector2(56, 34))
 	fires(m, [60, 66])
@@ -99,7 +99,7 @@ static func scar_land(m: Dictionary):
 	band(run, 5.6, flat(m, 2), 1.0)
 	disc(52, 54, 17, 10.5, 1.8, flat(m, 2))
 	disc(52, 54, 13, 7.5, 1.4, flat(m, 1))
-	down(m, 24, 78, 2)
+	down(m, 20, 78, 2)
 	ridge(m)
 
 static func scar_town(m: Dictionary, _site: Dictionary):
@@ -121,7 +121,7 @@ static func scar_town(m: Dictionary, _site: Dictionary):
 	m.smoke = [at(52, 52) * T, at(73, 37) * T]
 	m.wreck = {"p": at(54, 58.5) * T, "a": 0.0}
 	m.crash = room(m, 64, 52, 40, 22)
-	people(m, [62, 54], [50, 60, 72, 50, 84, 44, 98, 34, 66, 61])
+	people(m, [65, 55.5], [50, 60, 72, 50, 84, 44, 98, 34, 66, 61])
 	loot(m, [106, 24, 39, 54])
 	m.place["focus"] = at(62, 52) * T
 

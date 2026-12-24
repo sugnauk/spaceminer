@@ -45,7 +45,7 @@ func _end():
 	OS.kill(OS.get_process_id())               # quit() waits for ever on the game's threads
 
 func _say(site: Dictionary, m: Dictionary):
-	out.store_line("%s %s %s; not reached: %s; stray: %s" % [site.kind, Plans.plan_of(site), site.key, str(Plans.lost(m)), str(Plans.adrift(m))])
+	out.store_line("%s %s %s; not reached: %s; stray: %s; from the biggest ship: %s" % [site.kind, Plans.plan_of(site), site.key, str(Plans.lost(m)), str(Plans.adrift(m)), str(Plans.lost(m, Plans.BIGGEST))])
 	out.flush()
 
 func _draw(site: Dictionary) -> Image:

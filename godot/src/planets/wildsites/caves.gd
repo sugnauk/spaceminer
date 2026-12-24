@@ -43,11 +43,11 @@ static func slot_land(m: Dictionary):
 	disc(66, 45, 12, 8, 1.2, flat(m, 0))
 	disc(66, 45, 11.5, 7.5, 1.2, surf(m, Gen.SURF_FIELD))
 	disc(68, 49, 7, 2.6, 0.8, nat(m, WET))
-	down(m, 40, 80, 3)
+	down(m, 106, 80, 3)
 	ridge(m)
 
 static func slot_town(m: Dictionary, site: Dictionary):
-	way(m, [46, 76, 54, 72, 58, 66, 57, 60, 56, 53, 62, 45, 72, 42, 86, 43, 98, 32, 112, 33], 1.3)
+	way(m, [96, 86, 84, 80, 68, 77, 54, 72, 58, 66, 57, 60, 56, 53, 62, 45, 72, 42, 86, 43, 98, 32, 112, 33], 1.3)
 	way(m, [54, 52, 42, 50, 30, 52, 18, 58], 1.2)
 	span(m, "rope", [84, 66, 88, 60, 89, 50, 88, 36, 90, 28], 3)
 	mouth(m, 67, 38.4, 1.4)
@@ -101,7 +101,7 @@ static func falls_town(m: Dictionary, site: Dictionary):
 	fires(m, [48, 64])
 	seams(m, site, [74, 33, 86, 34, 90, 38, 68, 41, 77, 43, 48, 47, 44, 40, 96, 42, 102, 48, 116, 40, 90, 22, 100, 16])
 	m.cave = room(m, 78, 36, 28, 18)
-	people(m, [80, 33], [74, 37, 86, 41, 70, 47, 94, 49, 52, 46, 104, 41])
+	people(m, [80, 33], [78, 38, 86, 41, 70, 47, 94, 49, 52, 46, 104, 41])
 	loot(m, [85, 31, 84, 14, 36, 40])
 	m.place["focus"] = at(74, 42) * T
 
@@ -152,7 +152,7 @@ static func tube_land(m: Dictionary):
 		disc(e[0], e[1], e[2], e[3], 1.2, flat(m, 1))
 		disc(e[0], e[1], e[2] - 0.5, e[3] - 0.5, 1.2, surf(m, Gen.SURF_FIELD))
 	disc(78, 49, 5, 2.4, 0.8, nat(m, WET))
-	down(m, 24, 82, 3)
+	down(m, 18, 82, 3)
 	ridge(m)
 
 static func tube_town(m: Dictionary, site: Dictionary):

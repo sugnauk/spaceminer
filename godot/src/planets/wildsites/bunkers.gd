@@ -51,7 +51,7 @@ static func lines_land(m: Dictionary):
 					l += 1
 			m.lv[y * Gen.W + x] = l
 	disc(64, 21, 20, 8, 1.0, flat(m, 4))
-	down(m, 100, 78, 1)
+	down(m, 107, 78, 1)
 	ridge(m)
 
 static func lines_town(m: Dictionary, _site: Dictionary):
@@ -97,7 +97,7 @@ static func depot_land(m: Dictionary):
 	least(m, 2, 4)
 	area(P(F([38, 26, 66, 23, 104, 26, 107, 48, 103, 64, 70, 67, 38, 63, 35, 44])), 1.0, flat(m, 3))
 	disc(112, 74, 14, 8, 2.0, flat(m, 1))
-	down(m, 22, 82, 2)
+	down(m, 32, 82, 2)
 	ridge(m)
 
 static func depot_town(m: Dictionary, _site: Dictionary):
@@ -132,7 +132,7 @@ static func silos_land(m: Dictionary):
 	disc(73, 58, 17, 8, 1.4, flat(m, 2))
 	band([48, 52, 58, 56, 73, 58, 88, 56, 98, 52], 3.4, flat(m, 2), 0.6)
 	band([73, 40, 73, 56], 3.2, flat(m, 2), 0.5)
-	down(m, 24, 80, 3)
+	down(m, 20, 80, 3)
 	ridge(m)
 
 static func silos_town(m: Dictionary, _site: Dictionary):
@@ -175,12 +175,12 @@ static func pass_land(m: Dictionary):
 			var l := 1 + (1 if from > narrow else 0) + (1 if from > narrow + 3.0 else 0) + (1 if from > narrow + 6.0 else 0)
 			m.lv[y * Gen.W + x] = l
 	disc(70, 30, 25, 13, 1.4, flat(m, 2))
-	down(m, 62, 82, 1)
+	down(m, 20, 82, 1)
 	ridge(m)
 
 static func pass_town(m: Dictionary, _site: Dictionary):
 	disc(70, 31, 22, 11, 1.0, surf(m, PLAZA))
-	way(m, [66, 74, 70, 66, 70, 58, 70, 48, 70, 40], 1.8)
+	way(m, [30, 86, 46, 82, 62, 77, 70, 68, 70, 58, 70, 48, 70, 40], 1.8)
 	way(m, [58, 44, 82, 44], 1.3)
 	way(m, [82, 44, 90, 42, 98, 44, 102, 52, 98, 60], 1.3)
 	way(m, [58, 44, 50, 42, 42, 43, 38, 50, 42, 59], 1.3)
@@ -252,7 +252,7 @@ static func crest_land(m: Dictionary):
 	band(run, 7.4, flat(m, 4), 1.2)
 	disc(68, 43, 14, 8.5, 1.0, flat(m, 4))
 	disc(100, 34, 12, 8, 1.0, flat(m, 4))
-	down(m, 26, 80, 1)
+	down(m, 48, 80, 1)
 	ridge(m)
 
 static func crest_town(m: Dictionary, _site: Dictionary):

@@ -46,7 +46,7 @@ static func knoll_land(m: Dictionary):
 	disc(70, 45, 40, 27, 2.4, flat(m, 2))
 	disc(71, 43, 29, 19, 2.0, flat(m, 3))
 	disc(72, 41, 19, 12, 1.4, flat(m, 4))
-	down(m, 26, 76, 1)
+	down(m, 40, 76, 1)
 	ridge(m)
 
 static func knoll_town(m: Dictionary, _site: Dictionary):
@@ -151,7 +151,7 @@ static func haulers_land(m: Dictionary):
 	disc(70, 48, 50, 30, 3.0, flat(m, 2))
 	disc(112, 30, 13, 8, 2.0, flat(m, 3))
 	disc(28, 36, 12, 7, 2.0, flat(m, 3))
-	down(m, 24, 78, 2)
+	down(m, 28, 78, 2)
 	ridge(m)
 
 static func haulers_town(m: Dictionary, _site: Dictionary):
