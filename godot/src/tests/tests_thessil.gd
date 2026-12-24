@@ -5,6 +5,7 @@ extends RefCounted
 
 const Desk := preload("res://src/stations/kith_desk.gd")
 const Throwables := preload("res://src/onfoot/throwables.gd")
+const Ships := preload("res://src/factions/kith_ships.gd")
 
 var t
 var g
@@ -14,7 +15,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_welcome, test_sow, test_rounds, test_herd, test_blight, test_sprig, test_bloom]
+	return [test_welcome, test_sow, test_rounds, test_herd, test_blight, test_sprig, test_bloom, test_ships]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -282,3 +283,48 @@ func test_bloom():
 	ok(float(s.player.hp) > 60.0 and float(mate.hp) > 90.0, "it heals you and whoever is near (%d, %d)" % [int(s.player.hp), int(mate.hp)])
 	ok(not hurt.down and is_equal_approx(float(far.hp), 30.0), "gets up who is down beside it, and nobody far away")
 	ok(th.blooms.is_empty(), "then it withers")
+
+## Their ships (factions/kith_ships.gd): who flies them and where, that they
+## are earned and never sold, and that hurting one is remembered.
+func test_ships():
+	_setup()
+	var tf = g.traffic
+	tf.build()
+	var seen := {}
+	var astray: Array = []
+	for a in tf.agents:
+		var m := str(a.model)
+		if not Ships.has(m):
+			continue
+		seen[m] = int(seen.get(m, 0)) + 1
+		if str(a.role) != str(Ships.SHIPS[m].role) or a.has("lead") or str(a.fac) != "civilian" or tf.culture_of(g.db.system_of(int(a.home))) == "vharr":
+			astray.append([m, a.role, a.home])
+	ok(Ships.SHIPS.keys().all(func(m): return seen.has(m)), "their ships fly among the rest %s of %d" % [seen, tf.agents.size()])
+	for m in Ships.SHIPS:
+		ok(tf.agents.any(func(a): return str(a.model) == m and tf.system_key(g.db.system_of(int(a.home))) == Ships.HOME), "%s always works out of Crossroads" % m)
+	ok(astray.is_empty(), "with freight and passengers only, and never from a Vharr port %s" % str(astray))
+	var n := 0
+	for m in seen:
+		n += int(seen[m])
+	ok(n * 4 < tf.agents.size(), "most ships are still human ones")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var home := 0
+	var clans := 0
+	var wrong := 0
+	for i in range(400):
+		home += 1 if Ships.guest("hauler", "traders", "crossroads", rng) != "" else 0
+		clans += 1 if Ships.guest("hauler", "rust", "", rng) != "" else 0
+		wrong += 1 if ["police", "bandit", "patrol"].any(func(r): return Ships.guest(r, "concord", "", rng) != "") or Ships.guest("hauler", "vharr", "", rng) != "" else 0
+	ok(wrong == 0, "never a patrol, a raider or a guest of the Vharr")
+	ok(home > clans * 4 and clans > 0, "many where they live, few among the Clans (%d, %d of 400)" % [home, clans])
+	g.S.credits = 9e6
+	for m in Ships.SHIPS:
+		var i: int = g.purchases._hull_id(str(m).trim_prefix("vx_ship_"))
+		ok(g.laurels.earned_only(i) and g.hull_lock(i) != "" and not g.select_hull(i) and g.purchases.rentals.lock(i, 2) != "", "no yard sells or rents the %s: %s" % [g.db.hull(i).name, g.hull_lock(i)])
+		ok(g.laurels.tag(i) == "EARN IT", "and its tag counts no jobs")
+		g.orgs.change(str(g.kith.RACES[Ships.race_of(m)].org), 100.0, "test")
+		var v: float = g.orgs.value(str(g.kith.RACES[Ships.race_of(m)].org))
+		g.kith.harmed({"model": m}, "assault")
+		ok(g.orgs.value(str(g.kith.RACES[Ships.race_of(m)].org)) < v, "firing on one costs their trust")
+		ok(Ships.flame(m, Color.BLUE) != Color.BLUE and Ships.flame("vx_ship_mule", Color.BLUE) == Color.BLUE, "its engines burn their own colour")

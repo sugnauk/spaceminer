@@ -3,6 +3,7 @@ extends RefCounted
 ## art/ad_picks.gd): that every sheet can be painted, that the words fit, and
 ## that what hangs in a city or a station is real and out of the way.
 
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const WallPaint := preload("res://src/art/wall_paint.gd")
 const Adverts := preload("res://src/art/adverts.gd")
 const Copy := preload("res://src/art/ad_copy.gd")
@@ -36,7 +37,7 @@ func suites() -> Array:
 func test_advert_pictures():
 	var gone: Array = []
 	for h in g.db.data.HULLS:
-		if int(h.get("price", 0)) > 0 and not Adverts.has("ship:" + str(h.key)):
+		if int(h.get("price", 0)) > 0 and not KithShips.has("vx_ship_" + str(h.key)) and not Adverts.has("ship:" + str(h.key)):
 			gone.append(h.key)
 	for reg in Items.REGION_MENU:
 		for z in Items.STAPLE:

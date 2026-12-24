@@ -30,6 +30,7 @@ var store_key := "merc"
 
 ## v0.48 difficulty tiers (tiers.gd, index 0 Easy .. 4 Elite): what each
 ## tier sends against you.
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const Tiers := preload("res://src/careers/tiers.gd")
 const ESCORT_RAIDERS := [2, 3, 4, 5, 6]
 const ESCORT_CLS := [["fighter"], ["fighter", "gunship"], ["fighter", "gunship", "corvette"],
@@ -196,8 +197,8 @@ func lock_text(j: Dictionary) -> String:
 func raid_pool(wi: int, role: String) -> Array:
 	var out: Array = []
 	for a in g.traffic.agents:
-		if a.has("lead") or a.get("raided", false) or str(a.role) != role:
-			continue
+		if a.has("lead") or a.get("raided", false) or str(a.role) != role or KithShips.has(str(a.model)):
+			continue             # nobody posts contracts on the peaceful aliens
 		if int(a.home) == wi or int(a.leg.get("wi", -1)) == wi:
 			out.append(a)
 	return out

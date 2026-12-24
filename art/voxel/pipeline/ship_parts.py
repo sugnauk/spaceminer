@@ -505,6 +505,7 @@ class Solid:
         img = np.asarray(Image.open(os.path.join(V.OUT, name + ".png")).convert("RGBA"))
         w, d = int(self.man["w"]), int(self.man["depth"])
         self.g = np.stack([img[:, w * (1 + k):w * (2 + k), 0].T for k in range(d)], 2).copy()
+        self.book = int(img[0, 0, 3]) if img[0, 0, 3] < 128 else 0        # whose colours (voxlib.py BOOKS)
         self.f = float(self.man.get("fine", 1.0)) * PX          # px a voxel
         nx, ny, nz = self.g.shape
         self.X = ((np.arange(nx) + 0.5 - nx / 2) * self.f)[:, None, None]
@@ -540,12 +541,17 @@ class Solid:
         return m
 
 
-def save(g, name, man):
-    """Write voxels [column, row, z] out as a volume atlas."""
+def save(g, name, man, book=0):
+    """Write voxels [column, row, z] out as a volume atlas. book: Solid.book of
+    the hull it is cut from, kept in the first pixel as voxlib.py does."""
     nx, ny, nz = g.shape
     m = V.Model(nx, ny, nz)
     m.g = g[:, ::-1, :].astype(np.uint8)
-    Image.fromarray(m.volume_atlas(0), "RGBA").save(os.path.join(V.OUT, name + ".png"))
+    img = m.volume_atlas(0)
+    if book:
+        assert img[0, 0, 3] == 0, "a model with a book needs its empty corner"
+        img[0, 0] = (0, 0, 0, book)
+    Image.fromarray(img, "RGBA").save(os.path.join(V.OUT, name + ".png"))
     with open(os.path.join(V.OUT, name + ".json"), "w") as f:
         json.dump(dict(man, name=name, w=nx, h=ny, depth=nz), f, indent=1)
 
@@ -669,7 +675,7 @@ def fit(hull, parts):
                 hi[a] += (hi[a] - lo[a]) % 2
             box = np.pad(piece, ((2, 2), (2, 2), (0, 0)))[lo[0] + 2:hi[0] + 2, lo[1] + 2:hi[1] + 2, lo[2]:hi[2]]
             name = "vx_wk_%s_%d" % (hull[3:], len(out))
-            save(box, name, {"voxel": PX, "pad": 0, "volume_atlas": True, "anchors": {}, "parts": {}, "fine": full.f / PX})
+            save(box, name, {"voxel": PX, "pad": 0, "volume_atlas": True, "anchors": {}, "parts": {}, "fine": full.f / PX}, full.book)
             # the turning point, from the model's middle and foot, in px
             mid = [((lo[0] - x_off + hi[0] - x_off) / 2.0 - g.shape[0] / 2.0) * full.f, ((lo[1] + hi[1]) / 2.0 - g.shape[1] / 2.0) * full.f]
             if "at" not in p:
@@ -696,9 +702,9 @@ def fit(hull, parts):
             out.append(q)
     if cuts:
         bare = {k: v for k, v in full.man.items() if k not in ("works", "bare", "baked")}
-        save(g, hull + "_bare", dict(bare, pad=0))
+        save(g, hull + "_bare", dict(bare, pad=0), full.book)
     if whole is not None:
-        save(whole, hull, dict(full.man, pad=0))
+        save(whole, hull, dict(full.man, pad=0), full.book)
         full.man.update(depth=int(whole.shape[2]), pad=0, baked=True)
     full.man["works"] = out
     full.man["bare"] = cuts > 0
