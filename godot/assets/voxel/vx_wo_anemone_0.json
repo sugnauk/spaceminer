@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_anemone_0",
+ "voxel": 1.5,
+ "w": 98,
+ "h": 78,
+ "pad": 1,
+ "depth": 64,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

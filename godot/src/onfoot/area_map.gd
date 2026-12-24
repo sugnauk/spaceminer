@@ -282,7 +282,7 @@ func _chart(o: Dictionary, wi: int) -> Dictionary:
 	if tube != "":
 		return Tube.tube_chart(tube, dock, closed)
 	return Deck.chart(Deck.shape_of(g, style, wi), dock, closed, str(rs.get("kit", "")),
-		not load("res://src/stations/oruun_quarter.gd").floor_for(g, wi, bool(o.get("home", false))).is_empty())
+		not load("res://src/stations/oruun_quarter.gd").floor_for(g, wi, bool(o.get("home", false))).is_empty(), str(g.db.systems[si].key))
 
 ## A station's one deck: from its plan alone, or with what stands on it when
 ## you're up there (n).

@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_bike_3",
+ "voxel": 1.5,
+ "w": 44,
+ "h": 22,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

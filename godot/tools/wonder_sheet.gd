@@ -42,7 +42,7 @@ func show_():
 	var k := kinds[at]
 	var r: Vector3 = Wonders.KINDS[k].reach
 	var sq := cos(atan(0.9))
-	var z := minf(SIZE.x / (r.x * 2.1), SIZE.y / ((r.y + r.z) * sq * 1.05))
+	var z := minf(SIZE.x / (maxf(r.x, 190.0) * 2.1), SIZE.y / ((r.y + maxf(r.z, 130.0)) * sq * 1.05))
 	if k == "boats":
 		z = 2.4
 	layer.scale = Vector2(z, z * sq)
