@@ -530,6 +530,22 @@ def s_ray():
     return (70, 210)
 
 
+def s_stilt():
+    """A Stiltwalker stepping out of the wood it was hiding in, a leg up."""
+    open_scene((0.07, 0.11, 0.09), (0, -58, 25), (0, 0, 8.5), 42)
+    at = S.ground(["ter_moss", "ter_grass2", "ter_moss"], "ter_dirt", 4, 47, flat=14)
+    rng = np.random.default_rng(4)
+    body("stilt", "walk", (-2, 14, 0), 20, 29)
+    for x, y, h in ((-27, 34, 32), (28, 38, 34), (-42, 54, 38), (44, 60, 40), (-20, 74, 36), (22, 80, 38)):
+        A.stand("gb_stilt_tree_%d" % rng.integers(2), (x, y, at(x, y) - 1), rng.uniform(0, 360), h)
+    for x, y in ((-15, 3), (15, 4), (-20, 12), (21, 14), (-9, -5), (10, -5)):
+        A.stand("fl_fern", (x, y, at(x, y) - 0.2), rng.uniform(0, 360), rng.uniform(2.2, 3.4))
+    A.suited("marine", (5, 5, at(5, 5)), 100, 4.6)
+    studio((1, 0.93, 0.78), (1, 0.75, 0.3), (0.4, 0.9, 0.8), 1.45, 16)
+    S.B.light_point((1, -1, 7), 1500, (1, 0.8, 0.3), 0.5)
+    return (70, 210)
+
+
 def s_crab():
     """A Volcano crab over its lava with a claw up, columns of basalt behind."""
     open_scene((0.14, 0.06, 0.05), (0, -58, 14), (0, 0, 10), 42)
@@ -759,6 +775,7 @@ SCENES = {
     "hill": (s_hill, [(0, (40, 92, 150)), (0.5, (130, 180, 190)), (1, (255, 226, 160))], ("planet_frozen", 0.78, 0.16, 330, (230, 240, 240), 0.6), 0, ((110, 160, 176), (236, 214, 160), 0.62), None, ((255, 250, 200), 120)),
     "kraken": (s_kraken, [(0, (6, 14, 40)), (0.45, (20, 90, 104)), (0.75, (70, 190, 160)), (1, (190, 236, 240))], None, 420, ((30, 90, 110), (170, 222, 230), 0.62), None, ((235, 250, 255), 240)),
     "ray": (s_ray, [(0, (10, 8, 34)), (0.5, (52, 46, 110)), (1, (150, 130, 190))], None, 0, ((44, 40, 92), (120, 106, 160), 0.62), None, ((190, 200, 255), 260)),
+    "stilt": (s_stilt, [(0, (14, 34, 62)), (0.45, (40, 116, 112)), (0.8, (236, 190, 110)), (1, (255, 226, 150))], ("planet_frozen", 0.47, 0.115, 190, (255, 236, 200), 0.5), 60, ((50, 104, 96), (226, 196, 120), 0.62), None, ((230, 255, 160), 240)),
     "crab": (s_crab, [(0, (24, 10, 28)), (0.5, (120, 34, 30)), (0.85, (236, 96, 40)), (1, (255, 180, 90))], ("planet_gas", 0.76, 0.18, 330, (255, 150, 110), 0.5), 120, ((96, 30, 34), (220, 90, 46), 0.6), None, ((255, 170, 70), 340)),
     "lure": (s_lure, [(0, (16, 6, 30)), (0.45, (120, 30, 50)), (0.8, (240, 110, 60)), (1, (255, 190, 120))], None, 420, ((90, 26, 54), (230, 110, 80), 0.5), None, ((255, 190, 110), 260)),
     "trade": (s_trade, [(0, (14, 2, 12)), (0.5, (110, 12, 30)), (1, (210, 70, 50))], None, 260, ((80, 10, 28), (180, 50, 44), 0.5), None, ((255, 210, 150), 160)),
@@ -799,6 +816,7 @@ WORDS = {
     "hill": ([("THE HILLBACK", 14, "helix_white", "atlas_green2", "window"), ("OVER THE HILL", 13, "hazard", "atlas_green2", "window")], "THAT WAS NOT A HILL", ["IT SLEPT A HUNDRED YEARS. THEN IT GOT UP.", "ONE HUNTER PUT IT BACK TO BED"], (250, 255, 230), (14, 34, 26), "lime"),
     "kraken": ([("THE ICE KRAKEN", 13, "helix_white", "st_teal", "helix_cyan"), ("ON THE ROCKS", 13, "helix_cyan", "st_teal", "helix_white")], "THE LAKE IS OPEN FOR SKATING", ["IT PULLED WHOLE CREWS DOWN THROUGH THE ICE", "ONE HUNTER PULLED BACK"], (232, 252, 255), (6, 26, 44), "cyan"),
     "ray": ([("THE STORM RAY", 13, "helix_white", "umbra_violet", "helix_white"), ("BROUGHT TO EARTH", 11, "gold", "umbra_violet", "window")], "CLEAR SKIES OVER THE HIGH ROCK", ["IT WORE THE WEATHER LIKE A COAT", "ONE HUNTER PULLED IT OUT OF THE SKY"], (236, 236, 255), (16, 12, 44), "violet"),
+    "stilt": ([("THE STILTWALKER", 13, "helix_white", "atlas_green2", "window"), ("CUT DOWN TO SIZE", 12, "gold", "rust", "window")], "COUNT THE TREES AGAIN", ["IT STOOD IN THE WOOD AND WAITED FOR COMPANY", "ONE HUNTER SAW IT BLINK"], (250, 255, 226), (14, 30, 18), "lime"),
     "crab": ([("THE VOLCANO CRAB", 12, "atlas_cream", "red2", "window"), ("BOILED OVER", 14, "orange", "red2", "window")], "THE MOUNTAIN HAS GONE QUIET", ["IT CARRIED ITS OWN VOLCANO ABOUT", "ONE HUNTER STOOD THE HEAT"], (255, 238, 212), (40, 10, 10), "red"),
     "lure": ([("SHE SANG THEM IN", 12, "atlas_cream", "rust", "window"), ("FORTY GOT OUT", 13, "gold", "red2", "window")], "THE LAST SONG OF THE SIXTH SHIP", ["THE SWARM FLEW TO HER VOICE AND NEVER CAME BACK", "ONE PILOT WALKED THE FORTY CLEAR"], (255, 236, 212), (34, 8, 20), "orange"),
     "trade": ([("ONE LIGHT", 14, "gold", "rust", "window"), ("FOR FORTY LIVES", 12, "helix_white", "red2", "red_glow")], "THE SENATE SAYS THERE WAS NO LIGHT", ["FORTY SINGERS CAME HOME BECAUSE OF THIS ONE", "ASK THEM IF IT WAS WORTH IT"], (255, 232, 214), (26, 4, 12), "red"),

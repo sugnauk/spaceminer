@@ -10,8 +10,8 @@ extends SceneTree
 ## model or banner is called that (is_mural_ivy, is_shrine), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
-## In the environment: DEEDS=song_home,roake_dead,boss:ivy story flags and beaten
-## bosses, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
+## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
+## bosses and giants, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
 ## the armour you wear.
 ## In a city, NOHUD=1 hides the screen furniture and BENCH=1 prints how long a
 ## frame takes at each stop.
@@ -52,6 +52,8 @@ func start():
 	for d in OS.get_environment("DEEDS").split(",", false):
 		if d.begins_with("boss:"):
 			g.bosses.st().wins[d.trim_prefix("boss:")] = 1
+		elif d.begins_with("giant:"):
+			g.giants.st().kills[d.trim_prefix("giant:")] = 1
 		else:
 			g.story.st().flags[d] = true
 	for slot in ["helmet", "torso", "legs"] if OS.has_environment("DRESS") else []:
