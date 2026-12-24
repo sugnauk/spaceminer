@@ -9791,7 +9791,7 @@
    "key": "fac_thessil",
    "cat": "factions",
    "title": "The Thessil",
-   "text": "Broad, green and unhurried, with gold eyes set high and leaves where humans have hair. The Vharr stripped the world they came from, and they have been good guests ever since. They hold no territory and keep no war fleet. The Thessil grow what others build: medicine, food, clothes, even ships. You will find them behind pharmacy counters, on dock crews and wherever a station has a plant that is doing better than it should.",
+   "text": "Broad, green and unhurried, with gold eyes set high and leaves where humans have hair. The Vharr stripped the world they came from, and they have been good guests ever since. They hold no territory and keep no war fleet. The Thessil grow what others build: medicine, food, clothes, even ships. You will find them behind pharmacy counters, on dock crews and wherever a station has a plant that is doing better than it should. Their envoy keeps a glasshouse in the Oruun Quarter at Crossroads, and always has work: sick crews to visit, dead rocks to seed, gardens to look after.",
    "hint": "Meet one on a friendly station."
   },
   {
@@ -16117,6 +16117,22 @@
     "crossroads"
    ],
    "line": "Neighbours who lost their worlds to the Swarm. They work by sound, sell none of it, and give their tools to friends.",
+   "trade": [],
+   "earns": [
+    "rescue"
+   ],
+   "minds": [],
+   "access": []
+  },
+  "thessil": {
+   "name": "Thessil",
+   "kind": "settlement",
+   "faction": "",
+   "docks": [],
+   "reach": [
+    "crossroads"
+   ],
+   "line": "Growers and healers whose world the Vharr stripped. They sell medicine and food, and keep the best of what they grow for friends.",
    "trade": [],
    "earns": [
     "rescue"

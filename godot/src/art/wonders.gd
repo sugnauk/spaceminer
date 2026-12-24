@@ -199,7 +199,7 @@ static func _boats(v, a: Dictionary, lift: float, t: float):
 	for i in range(n):
 		var u := fposmod(t * 9.0 / way.length() + float(i) / n + 0.13 * sin(i * 5.0) / n, 1.0)
 		var q: Vector2 = a.p + way * u + Vector2(0, sin(t * 0.4 + i * 1.9) * 7.0 + 16.0 * sin(i * 2.7))
-		v.put("vx_wo_boat" + ["", "_v2", "_v3", "_v2"][i % 4], q, way.angle() + 0.25 * sin(t * 0.5 + i), 0.9, NONE, lift + 0.6 * sin(t * 1.3 + i), q.y)
+		v.put("vx_wo_boat" + ["", "_v2", "_v3", "_v2"][i % 4], q, way.angle() + 0.25 * sin(t * 0.5 + i), 0.9 * clampf(minf(u, 1.0 - u) * 14.0, 0.0, 1.0), NONE, lift + 0.6 * sin(t * 1.3 + i), q.y)
 		if i % 2 == 0:
 			v.add_light(q, lift + 14.0, 46.0, Color(1.0, 0.72, 0.35), 0.8)
 

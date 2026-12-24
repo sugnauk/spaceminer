@@ -15,6 +15,8 @@ extends RefCounted
 ##          this ship's own as a fourth. At least the storage the worked out
 ##          plan had, or an owner's gear would have nowhere to go.
 ##  set     its own pieces: [piece, x, y, [footprints x0, y0, x1, y1]...]
+##  floor   {piece: row} for a piece you walk about in: it is drawn under
+##          everything aft of that row
 ##  bays    where the hold's crates stand: [x, y, w, h]. Angus's rule: the
 ##          hold is as big as what the ship carries. A tile takes four of the
 ##          hull's `cargo` cells a layer, three layers at most: haulers and
@@ -23,10 +25,19 @@ extends RefCounted
 ##  spots   where the crew sit, sleep and stand: [kind, x, y, face in degrees,
 ##          0 east, 90 aft]; ship_layout.spots() lists the kinds
 ##  lights  [x, y, reach, colour, strength]
+##  wash    {kind: [colour, strength]}: lamps evenly over that room as well
+##  own     true: the deck is `size` whatever size_for() works out, so a big
+##          ship's rooms can stop where her hull narrows (the large ships)
 
-## Small ships are in ship_decks_small.gd; plan() and all() know them both.
+## More ships are in the files MORE names; plan() and all() know them all.
 
-const Small := preload("res://src/stations/ship_decks_small.gd")
+const MORE := [preload("res://src/stations/ship_decks_small.gd"), preload("res://src/stations/ship_decks_medium.gd"),
+	preload("res://src/stations/ship_decks_quiet.gd"), preload("res://src/stations/ship_decks_work.gd"), preload("res://src/stations/ship_decks_long.gd"),
+	preload("res://src/stations/ship_decks_guard.gd"),
+	preload("res://src/stations/ship_decks_night.gd"), preload("res://src/stations/ship_decks_dash.gd"),
+	preload("res://src/stations/ship_decks_slim.gd"), preload("res://src/stations/ship_decks_large.gd"),
+	preload("res://src/stations/ship_decks_bombers.gd"), preload("res://src/stations/ship_decks_liners.gd"),
+	preload("res://src/stations/ship_decks_heavy.gd"), preload("res://src/stations/ship_decks_capital.gd")]
 const WARM := Color(1.0, 0.76, 0.48)
 const FIRE := Color(1.0, 0.5, 0.18)
 const LAMP := Color(1.0, 0.86, 0.68)
@@ -50,7 +61,7 @@ const PLANS := {
 			["galley", 1.1, 5.4], ["fridge", 2.65, 5.4], ["med_station", 3.7, 5.4],
 			["bunk", 0.75, 11.45], ["locker", 2.05, 10.4],
 			["bench", 9.75, 14.4],
-			["wall", 3.6, 17.4], ["locker", 7.0, 17.4], ["stand", 8.6, 17.45], ["stand", 10.0, 17.45]],
+			["stand", 3.05, 17.45], ["stand", 4.2, 17.45], ["wall", 7.2, 17.4], ["locker", 6.35, 14.4]],
 		"set": [
 			["bar", 1.55, 7.5, [0.4, 7.0, 2.75, 8.0]],
 			["ring", 6.75, 7.95, [5.6, 6.35, 7.9, 6.95], [7.75, 6.7, 8.45, 9.2], [5.6, 8.95, 7.9, 9.55], [6.25, 7.4, 7.25, 8.5]],
@@ -63,7 +74,8 @@ const PLANS := {
 			["crops_v2", 4.4, 14.42, [3.1, 14.0, 5.7, 14.85]],
 			["tree", 2.2, 16.0, [0.7, 15.3, 3.7, 16.95]],
 			["drone", 1.95, 19.5, [0.6, 18.75, 3.3, 20.3]],
-			["kit", 1.3, 17.4, [0.2, 17.0, 2.4, 17.75]]],
+			["kit", 1.3, 17.4, [0.2, 17.0, 2.4, 17.75]],
+			["maker", 9.7, 16.05, [8.75, 15.7, 10.65, 16.45]]],
 		"bays": [[7, 19, 4, 2]],
 		"spots": [
 			["seat", 6.05, 6.65, 90], ["seat", 7.35, 6.7, 100], ["seat", 8.1, 7.95, 180], ["seat", 6.7, 9.2, -90],
@@ -74,7 +86,7 @@ const PLANS := {
 			[6.75, 7.95, 3.1, FIRE, 1.00], [1.4, 6.0, 2.2, WARM, 1.00], [1.6, 7.7, 1.6, WARM, 0.62], [9.9, 8.0, 2.2, SKY, 0.75], [8.3, 5.8, 1.8, WARM, 1.00],
 			[4.0, 6.8, 2.0, LAMP, 0.50],
 			[1.2, 11.2, 1.8, WARM, 1.00], [6.7, 11.0, 2.1, WARM, 1.00], [9.4, 11.0, 2.1, SKY, 1.00], [3.7, 11.6, 1.8, LAMP, 0.62], [6.0, 13.4, 2.7, LAMP, 0.62], [9.4, 13.4, 1.8, WARM, 0.50],
-			[1.5, 14.9, 2.2, GROW, 1.00], [4.4, 14.9, 2.2, GROW, 1.00], [2.4, 16.0, 2.5, LAMP, 0.75], [6.6, 15.6, 2.5, LAMP, 0.75], [9.7, 14.9, 2.2, WARM, 1.00],
+			[1.5, 14.9, 2.2, GROW, 1.00], [4.4, 14.9, 2.2, GROW, 1.00], [2.4, 16.0, 2.5, LAMP, 0.75], [6.6, 15.6, 2.5, LAMP, 0.75], [9.7, 14.9, 2.2, WARM, 1.00], [9.7, 16.0, 2.0, LAMP, 1.00],
 			[2.0, 18.9, 2.9, LAMP, 0.88], [5.5, 18.6, 2.7, LAMP, 0.69], [9.3, 18.9, 2.9, WARM, 0.88], [5.5, 20.4, 2.2, WARM, 0.62]],
 	},
 	# a working boat: a stove, a berth in the side, and the rest is hold, with
@@ -114,7 +126,7 @@ const PLANS := {
 		"doors": {5: 5, 10: 5, 15: 8, 18: 5},
 		"parts": [],
 		"fit": [
-			["stand", 0.7, 5.5], ["stand", 1.8, 5.5], ["wall", 3.45, 5.4], ["bench", 7.6, 5.4], ["locker", 9.35, 5.4], ["locker", 10.35, 5.4],
+			["stand", 0.7, 5.5], ["stand", 1.8, 5.5], ["wall", 3.45, 5.4], ["bench", 8.5, 10.4], ["locker", 9.35, 5.4], ["locker", 10.35, 5.4],
 			["bunk", 1.15, 15.6, "berth"], ["bunk", 3.3, 15.6, "berth"], ["galley", 5.75, 15.4], ["med_station", 7.15, 15.4], ["fridge", 10.3, 15.4]],
 		"set": [
 			["gunner", 2.0, 3.55, [1.35, 3.0, 2.7, 4.15]],
@@ -122,6 +134,7 @@ const PLANS := {
 			["weights", 1.95, 8.35, [0.55, 7.75, 3.4, 8.95]],
 			["brief", 8.6, 8.05, [7.15, 7.2, 10.1, 8.95]],
 			["mess", 2.4, 17.05, [1.5, 16.75, 3.3, 17.45]],
+			["gunsmith", 8.9, 11.95, [8.05, 11.55, 9.75, 12.35]],
 			["shield", 3.0, 10.95, [2.2, 10.6, 3.8, 11.1]],
 			["carousel", 5.5, 12.55, [4.3, 10.95, 6.7, 14.15], [3.8, 11.6, 7.2, 13.6]],
 			["shells", 0.65, 12.45, [0.05, 10.4, 1.15, 14.5]],
@@ -135,7 +148,7 @@ const PLANS := {
 		"lights": [
 			[5.5, 3.2, 2.7, LAMP, 0.62], [2.0, 3.6, 1.7, RED, 1.00], [9.0, 3.6, 1.7, RED, 1.00],
 			[1.4, 6.2, 2.0, SKY, 0.88], [3.6, 6.1, 1.7, LAMP, 0.75], [7.9, 6.0, 2.1, WARM, 1.00], [8.6, 8.0, 2.5, RED, 0.75], [2.0, 8.4, 2.1, LAMP, 0.88], [5.5, 7.6, 2.0, LAMP, 0.56],
-			[5.5, 12.5, 3.4, RED, 0.88], [1.3, 12.4, 2.4, WARM, 1.00], [9.7, 12.4, 2.4, WARM, 1.00], [5.5, 11.0, 2.2, LAMP, 0.56], [3.2, 14.2, 1.8, LAMP, 0.50], [7.8, 14.2, 1.8, LAMP, 0.50],
+			[5.5, 12.5, 3.4, RED, 0.88], [1.3, 12.4, 2.4, WARM, 1.00], [9.7, 12.4, 2.4, WARM, 1.00], [5.5, 11.0, 2.2, LAMP, 0.56], [8.7, 11.4, 2.2, WARM, 1.00], [3.2, 14.2, 1.8, LAMP, 0.50], [7.8, 14.2, 1.8, LAMP, 0.50],
 			[1.2, 16.0, 1.7, RED, 0.75], [3.3, 16.0, 1.7, RED, 0.75], [5.8, 16.2, 1.9, WARM, 1.00], [9.4, 16.6, 2.1, WARM, 0.88],
 			[2.2, 19.4, 2.7, LAMP, 0.81], [5.5, 20.0, 2.8, LAMP, 0.75], [9.0, 19.4, 2.7, LAMP, 0.81]],
 	},
@@ -143,13 +156,29 @@ const PLANS := {
 
 ## Every drawn deck, by hull.
 static func all() -> Dictionary:
-	return PLANS.merged(Small.PLANS)
+	var out := PLANS.duplicate()
+	for more in MORE:
+		out.merge(more.PLANS)
+	return out
 
 ## How far a bunk of the ship's own reaches (Vector2.ZERO: like any other).
 static func berth(model: String) -> Vector2:
-	return BERTHS.get(model, Small.BERTHS.get(model, Vector2.ZERO))
+	for more in MORE:
+		if more.BERTHS.has(model):
+			return more.BERTHS[model]
+	return BERTHS.get(model, Vector2.ZERO)
 
 ## The hand-drawn plan of a hull at this deck size ({} = none).
 static func plan(key: String, cols: int, rows: int) -> Dictionary:
-	var p: Dictionary = PLANS.get(key, Small.PLANS.get(key, {}))
+	var p: Dictionary = PLANS.get(key, {})
+	for more in MORE:
+		if more.PLANS.has(key):
+			p = more.PLANS[key]
 	return p if not p.is_empty() and int(p.size[0]) == cols and int(p.size[1]) == rows else {}
+
+## The size a deck brings itself (`own`), or Vector2i.ZERO.
+static func own_size(key: String) -> Vector2i:
+	for more in MORE:
+		if more.PLANS.has(key) and more.PLANS[key].has("own"):
+			return Vector2i(int(more.PLANS[key].size[0]), int(more.PLANS[key].size[1]))
+	return Vector2i.ZERO

@@ -45,6 +45,7 @@ extends Node2D
 ##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
+const Gangway := preload("res://src/art/gangway.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -237,6 +238,7 @@ func setup(game, o := {}):
 		cut = HullCut.new(vox, world)
 		cut.light(lmap, cabin)
 		cut.landed = not aboard
+		cut.fold = 0.0 if aboard else 1.0      # under way her wings are out; parked they fold
 	port = PortFx.new(vox, Color(0.74, 0.78, 0.82))
 	if not external and not aboard:
 		world.add_child(BayDoor.Field.new(self))
@@ -669,7 +671,7 @@ func ship_centre(dims: Vector2) -> Vector2:
 		var beam_t := dims.y * V * fit_scale("vx_ship_" + hull_key) / T
 		bays[bay].cy = south - beam_t * 0.5
 		return Vector2(W * 0.5 * T, (south - cut * 0.5) * T)
-	return c + Vector2(0, maxf(0.0, len_t - cut) * 0.5 * T)
+	return c + Vector2(0, ShipLayout.hull_ahead(hull_key, len_t, sz.y) * T)
 
 ## The bay floors, markings, doors' walls, dividers, clamps, carts and lamps.
 func build_bays():
@@ -1105,18 +1107,26 @@ func hull_p() -> Vector2:
 	var m := "vx_ship_" + hull_key
 	var len_t := hull_dims(m).x * V * fit_scale(m) / T
 	var c: Vector2 = ship.o + Vector2(ship.cc * T, (ship.deck + 2) * 0.5 * T)
-	return c - Vector2(0, maxf(0.0, len_t - float(ship.deck + 2)) * 0.5 * T)
+	return c - Vector2(0, ShipLayout.hull_ahead(hull_key, len_t, ship.deck) * T)
 
 func step_cut(dt: float):
 	if cut == null or ship == null:
 		return
 	var m := "vx_ship_" + hull_key
 	var hp := hull_p()
-	var cs := ShipLayout.class_scale(key_cls(hull_key))
+	var cs := ShipLayout.class_scale(key_cls(hull_key), hull_key)
 	if cut.model != m or cut.p != hp or cut.deck.position != ship.o:
 		cut.skin = g.vworld.fit.parts._skin if g != null and g.get("vworld") != null and not g.S.is_empty() and hull_key == str(g.db.hull(int(g.S.hull_id)).key) else null
 		cut.set_hull(m, hp, -PI * 0.5, fit_scale(m), cs, v_idle(paint_tint()), ship, hp.y + hull_len(m) * 0.5)
-	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p))
+	if ship.way != null and arrive < 0.0 and launch < 0.0:
+		var comers: Array = bots.filter(func(b): return not (b.path as Array).is_empty()).map(func(b): return b.p)
+		if not player.seated:
+			comers.append(player.p)
+		var people: Array = [player.p] + comers
+		if mates != null:
+			people.append_array(mates.folk.map(func(b): return b.p))
+		ship.way.step(dt, comers, people, not aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy()))
 	cut.step(dt, open)
 
 func v_idle(c: Color) -> Color:
@@ -1142,12 +1152,16 @@ func walk(dt: float):
 	var p: Vector2 = player.p
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = dir * SPEED * float(spec.pace) * dt * (repair.pace() if repair != null else 1.0)
-	if not blocked(p + Vector2(step.x, 0), 6.0):
+	if not stopped(p + Vector2(step.x, 0), 6.0):
 		p.x += step.x
-	if not blocked(p + Vector2(0, step.y), 6.0):
+	if not stopped(p + Vector2(0, step.y), 6.0):
 		p.y += step.y
 	player.p = p
 	player.walk = float(player.walk) + step.length()
+
+## In your way: what blocks anyone, or a ship's door not open yet.
+func stopped(p: Vector2, r: float) -> bool:
+	return blocked(p, r) or (ship != null and ship.way != null and ship.way.blocks(Rect2(p - Vector2(r, r * 0.6), Vector2(r * 2.0, r * 1.2))))
 
 func step_npc(n: Dictionary, dt: float):
 	if n.wait > 0.0:
@@ -1184,6 +1198,7 @@ func step_traffic(tr: Dictionary, dt: float):
 				tr.state = "empty"
 				tr.wait = rng.randf_range(8.0, 26.0)
 		return
+	step_way(tr, dt)
 	var door = doors[int(tr.bay)] if int(tr.bay) < doors.size() else null
 	match str(tr.state):
 		"parked", "empty":
@@ -1712,7 +1727,7 @@ func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 ## with each other and with people: a scout is a few strides long, a
 ## capital hull fills a hangar of its own.
 func fit_scale(m: String) -> float:
-	return ShipLayout.hull_k(key_cls(m.trim_prefix("vx_ship_")))
+	return ShipLayout.hull_k(key_cls(m.trim_prefix("vx_ship_")), m.trim_prefix("vx_ship_"))
 
 ## A hull model's footprint in voxels: [length, beam].
 func hull_dims(m: String) -> Vector2:
@@ -1745,6 +1760,7 @@ func hull_len(m: String) -> float:
 ## bay fits through its door.
 const HOVER_Z := 15.0            # high enough to hang clear of its landing gear
 const DOOR_Y := -4.5
+const WAY_IN := 22.0             # how far under a hull's stern the sill of its ramp is
 
 ## A whole hull on a bay: k = 0 parked, 1 gone out through the door. It
 ## lifts off its landing gear (art/landing_gear.gd), folds it away and slides north through the door opening; from
@@ -1760,7 +1776,7 @@ func paint_tint() -> Color:
 func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 0, 1), away := 1.0):
 	var c := bay_centre(b)
 	var half := hull_len(m) * 0.5
-	var cs := ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")))
+	var cs := ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")), m.trim_prefix("vx_ship_"))
 	var slide := smoothstep(0.3, 1.0, k)
 	var at := hull_run(m, b, k)
 	var p: Vector2 = at[0]
@@ -1807,7 +1823,7 @@ func door_z(m: String, b: int, cs: float) -> float:
 func hull_run(m: String, b: int, k: float) -> Array:
 	var c := bay_centre(b)
 	var half := hull_len(m) * 0.5
-	var cs := ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")))
+	var cs := ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")), m.trim_prefix("vx_ship_"))
 	var way := smoothstep(0.3, 1.0, k) * (c.y + half + 2.0 * T)
 	var z := lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k)) * cs
 	# up to the middle of the door by the time its nose is there
@@ -1837,9 +1853,24 @@ func draw_through(v):
 
 func _hull_through(v, m: String, b: int, k: float, paint: Color):
 	var at := hull_run(m, b, k)
-	if in_doorway(at[0], hull_len(m) * 0.5, at[1], ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")))):
+	if in_doorway(at[0], hull_len(m) * 0.5, at[1], ShipLayout.class_scale(key_cls(m.trim_prefix("vx_ship_")), m.trim_prefix("vx_ship_"))):
 		v.front_lift = at[1]
 		draw_hull(v, m, b, k, 1.0, paint)
+
+## A neighbour's ramp or stairs (art/gangway.gd), down while its pilot comes or goes.
+func draw_way(v, tr: Dictionary):
+	var k := float(tr.get("way", 0.0))
+	var maker: String = Gangway.maker_of(g.db, str(tr.model)) if k > 0.0 else ""
+	if maker != "":
+		var c := bay_centre(int(tr.bay))
+		var half := hull_len(str(tr.model)) * 0.5
+		Gangway.outside(v, maker, c + Vector2(0, half - WAY_IN), k, 0.0, c.y + half)
+
+func step_way(tr: Dictionary, dt: float):
+	var c := bay_centre(int(tr.bay))
+	var foot := c + Vector2(0, hull_len(str(tr.model)) * 0.5)
+	var out: bool = str(tr.state) in ["parked", "boarding"] and ops != null and ops.pilots.any(func(p): return absf(p.p.x - foot.x) < 2.5 * T and p.p.y - foot.y < 5.0 * T)
+	tr["way"] = move_toward(float(tr.get("way", 0.0)), 1.0 if out else 0.0, dt / 1.2)
 
 ## A ship passing the lobby windows (external moorings).
 func draw_flyby(v, tr: Dictionary):
@@ -1879,6 +1910,7 @@ func draw_room(v):
 		match str(tr.state):
 			"parked", "boarding":
 				draw_hull(v, str(tr.model), int(tr.bay), 0.0)
+				draw_way(v, tr)
 			"launching":
 				draw_hull(v, str(tr.model), int(tr.bay), float(tr.k))
 			"landing":

@@ -29,6 +29,8 @@ const CHUNK := 16                       # tiles per chunk side
 ## decks (0.75 wu each), so the meadow, rock and regolith read as fine HD
 ## voxel relief rather than chunky pixel-sized blocks.
 const RES := 2
+## The looks (city_form.gd FORMS) as FRONT_WALLS in voxel.gdshader lists them.
+const FRONTS := ["neon", "hive", "rust", "ice", "sand", "glass"]
 const VV := 1.5 / RES                   # world units per terrain voxel
 const TX := 16 * RES                    # voxel columns per tile (24 wu / 0.75)
 const APRON_NW := 12 * RES                    # extra texels round each chunk (cast shadows, bevels)
@@ -223,6 +225,17 @@ func _tiers(c: Vector2i) -> int:
 			return 1
 	return 0
 
+## The terrain shader with one city's paving compiled in (0: none).
+static var _paved := {}
+static func _gen_shader(paving: int) -> Shader:
+	if paving == 0:
+		return GEN_SHADER
+	if not _paved.has(paving):
+		var sh := Shader.new()
+		sh.code = GEN_SHADER.code.replace("#define PAVING 0", "#define PAVING %d" % paving)
+		_paved[paving] = sh
+	return _paved[paving]
+
 func _make(c: Vector2i) -> Dictionary:
 	var tx_n := CHUNK * TX + APRON_NW + APRON_SE
 	var origin := c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW)
@@ -234,7 +247,7 @@ func _make(c: Vector2i) -> Dictionary:
 	var rect := ColorRect.new()
 	rect.size = Vector2(tx_n, tx_n)
 	var mt := ShaderMaterial.new()
-	mt.shader = GEN_SHADER
+	mt.shader = _gen_shader(int(map.get("paving", 0)))
 	mt.set_shader_parameter("tiles", tiles_tex)
 	mt.set_shader_parameter("soft", soft_tex)
 	mt.set_shader_parameter("lie", lie_tex)
@@ -349,11 +362,8 @@ func picture(ch: Dictionary, into: Node, world_scale: Vector2, vt: float):
 func _dress(bm: ShaderMaterial, c: Vector2i):
 	bm.set_shader_parameter("clip_on", true)
 	bm.set_shader_parameter("tex_origin", c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW))
-	bm.set_shader_parameter("facade", 1 if str(map.get("kind", "")) == "city" else 0)
+	bm.set_shader_parameter("facade", 1 + maxi(0, FRONTS.find(load("res://src/planets/city_form.gd").look(map))) if str(map.get("kind", "")) == "city" else 0)
 	bm.set_shader_parameter("crust", str(map.get("kind", "")) == "city")
-	# v0.94 market canyon: each level's walls get their own building fronts
-	bm.set_shader_parameter("tiers", _tiers(c))
-	bm.set_shader_parameter("tier_base", Gen.BASE_H * RES)
 	bm.set_shader_parameter("tier_h", Gen.LEVEL_H * RES)
 	bm.set_shader_parameter("hit_clip", Vector4(APRON_NW, APRON_NW, APRON_NW + CHUNK * TX + OVERLAP, APRON_NW + CHUNK * TX + OVERLAP))
 

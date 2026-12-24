@@ -25,6 +25,7 @@ extends RefCounted
 ##             only by real blockades and sieges, never at random.
 ##   patrol, plunder, repair, satheft   side_jobs.gd (g.sjobs) runs these
 ##   bells, choir, hush, tune           oruun_jobs.gd (g.ojobs), the Oruun's own work
+##   sow, rounds, herd, blight          thessil_jobs.gd (g.tjobs), the Thessil's own work
 ##   supply, scout, warbase             war_jobs.gd (g.wjobs) runs these
 ##   land, talk, aboard   steps on foot of a story chain (story.gd)
 ## Mining under fire (v0.47): once you're past the starter ship (or on a
@@ -39,7 +40,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep", "bells", "choir", "hush", "tune", "freight"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep", "bells", "choir", "hush", "tune", "sow", "rounds", "herd", "blight", "freight"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -65,13 +66,15 @@ const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clear
 	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab", "prize": "Whole ship", "lift": "Dock theft", "aboard": "Going aboard",
 	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage", "muster": "Open the jump lanes",
 	"deep": "Giant hunt, small ships",
-	"bells": "Glass bells", "choir": "Singing escort", "hush": "A ship gone silent", "tune": "Lane chimes", "freight": "Freight charter"}
+	"bells": "Glass bells", "choir": "Singing escort", "hush": "A ship gone silent", "tune": "Lane chimes",
+	"sow": "Sowing run", "rounds": "Healer's rounds", "herd": "Runaway seed pods", "blight": "Blight on the garden", "freight": "Freight charter"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
 const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0, "land": 9.0, "talk": 3.0,
 	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0, "deep": 14.0,
-	"bells": 4.5, "choir": 6.0, "hush": 6.5, "tune": 6.0, "freight": 6.0}   # convoy 7 before v0.86 (faster convoys)
+	"bells": 4.5, "choir": 6.0, "hush": 6.5, "tune": 6.0,
+	"sow": 4.5, "rounds": 6.0, "herd": 6.0, "blight": 5.0, "freight": 6.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -418,6 +421,8 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			g.sjobs.make(o, reward)
 		"bells", "choir", "hush", "tune":
 			g.ojobs.make(o, reward)
+		"sow", "rounds", "herd", "blight":
+			g.tjobs.make(o, reward)
 		"extract":
 			var t := prize_ore(wi, tier)
 			o.res = t
@@ -532,6 +537,8 @@ func progress_of(o: Dictionary) -> float:
 			return g.sjobs.progress(o)
 		"bells", "choir", "hush", "tune":
 			return g.ojobs.progress(o)
+		"sow", "rounds", "herd", "blight":
+			return g.tjobs.progress(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.progress(o)
 		"extract":
@@ -672,6 +679,8 @@ func target(o: Dictionary) -> Dictionary:
 			return g.sjobs.target(o)
 		"bells", "choir", "hush", "tune":
 			return g.ojobs.target(o)
+		"sow", "rounds", "herd", "blight":
+			return g.tjobs.target(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.target(o)
 		"deep":
@@ -794,6 +803,8 @@ func on_abandon(o: Dictionary):
 		g.sjobs.cleanup(o)
 	if g.ojobs.mine(o):
 		g.ojobs.cleanup(o)
+	if g.tjobs.mine(o):
+		g.tjobs.cleanup(o)
 	if g.wjobs.mine(o):
 		g.wjobs.cleanup(o)
 	if g.dhunts.mine(o):
@@ -1003,6 +1014,8 @@ func step(wi: int, pos: Vector2, dt: float):
 				g.sjobs.step(o, wi, pos, dt)
 			"bells", "choir", "hush", "tune":
 				g.ojobs.step(o, wi, pos, dt)
+			"sow", "rounds", "herd", "blight":
+				g.tjobs.step(o, wi, pos, dt)
 			"supply", "scout", "warbase", "muster":
 				g.wjobs.step(o, wi, pos, dt)
 			"haul":
@@ -1089,9 +1102,9 @@ const GRUDGE_AT := -15.0
 const ORG_HELP_AT := [100.0, 300.0]
 const ORG_GRUDGE_AT := -100.0
 const HELP_CLS := {"concord": "vx_concord_fighter", "rust": "vx_rust_fighter", "vharr": "vx_vharr_fighter",
-	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "lantern": "vx_pirate_gaff", "cinder_hand": "vx_pirate_flenser", "shears": "vx_pirate_grapnel", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel"}
-const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "lantern": "The pirates of Gallows Rock", "cinder_hand": "The Cinder Hand", "shears": "The Shears", "marr": "Ysolde Marr", "frontier": "The Gulf Pact"}
-const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply", "prize", "choir", "tune"]
+	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "thessil": "vx_thessil_boat", "lantern": "vx_pirate_gaff", "cinder_hand": "vx_pirate_flenser", "shears": "vx_pirate_grapnel", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel"}
+const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "thessil": "The Thessil", "lantern": "The pirates of Gallows Rock", "cinder_hand": "The Cinder Hand", "shears": "The Shears", "marr": "Ysolde Marr", "frontier": "The Gulf Pact"}
+const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply", "prize", "choir", "tune", "rounds", "blight"]
 const HELP_MAX := 3
 ## Who rides along on these whatever your standing.
 const CREW_OF := {"patrol": ["customs", 2], "plunder": ["lantern", 2]}
@@ -1154,7 +1167,7 @@ func odds_text(o: Dictionary) -> String:
 	for h in helpers(o):
 		var n := int(h[1])
 		bits.append("Ysolde Marr flies with you" if str(h[0]) == "marr" else "%s send%s %d ship%s with you" % [help_name(str(h[0])), "" if HELP_NAMES.has(str(h[0])) else "s", n, "" if n == 1 else "s"])
-	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "prize", "lift", "supply", "scout", "muster", "choir", "hush", "tune"] and grudge(o) > 0:
+	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "prize", "lift", "supply", "scout", "muster", "choir", "hush", "tune", "sow", "rounds", "herd", "blight"] and grudge(o) > 0:
 		var who := grudge_org(str(o.foe))
 		bits.append("%s hold%s a grudge: expect more ships" % [help_name(who if who != "" else str(o.foe)), "" if who != "" else "s"])
 	return " · ".join(bits)
@@ -1448,6 +1461,10 @@ func draw(d, wi: int):
 		if g.ojobs.mine(o) and o.get("spawned", false):
 			if int(o.planet) == wi:
 				g.ojobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
+			continue
+		if g.tjobs.mine(o) and o.get("spawned", false):
+			if int(o.planet) == wi:
+				g.tjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
 			continue
 		if g.wjobs.mine(o) and int(o.planet) == wi:
 			g.wjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)

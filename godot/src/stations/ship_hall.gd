@@ -130,7 +130,7 @@ func display(i: int, a: int) -> Dictionary:
 	var h: Dictionary = g.db.hull(i)
 	var m := hull_model(i)
 	var s = vox.sprite(m)
-	var k: float = ShipLayout.hull_k(str(h.cls))
+	var k: float = ShipLayout.hull_k(str(h.cls), str(h.key))
 	var dims: Vector2 = Voxel.dims(s)
 	var mk := 0
 	for z in range(ZONES.size()):
@@ -229,7 +229,9 @@ func place():
 		var c := Vector2(clampf(ox + float(d.beam) * 0.5, 6.0 * T, (W - 6.0) * T), -QUAY * T)
 		c.x = (floorf(c.x / T) + 0.5) * T
 		add_parked(d, c)
-		tubes.append(Rect2(c.x - 1.5 * T, -QUAY * T - T, 3.0 * T, QUAY * T + 1.5 * T))
+		# the gangway runs on under the stern to the ramp's foot (GROWN `aft`)
+		var top: float = minf(-QUAY * T, (d.deck as Rect2).end.y) - T
+		tubes.append(Rect2(c.x - 1.5 * T, top, 3.0 * T, 0.5 * T - top))
 		north = minf(north, -QUAY * T - float(d.len))
 		ox += float(d.beam) + ogap
 
@@ -461,9 +463,9 @@ func add_parked(d: Dictionary, stern: Vector2):
 	d.rx = float(d.beam) * 0.5
 	d.ry = len * 0.5
 	var hd: Dictionary = g.db.hull(int(d.hull))
-	var rows: int = ShipLayout.size_for(d.dims, str(hd.cls)).y
+	var rows: int = ShipLayout.size_for(d.dims, str(hd.cls), hd).y
 	# the ramp's foot comes out level with the stern, as in the hangars
-	var c: Vector2 = d.p + Vector2(0, maxf(0.0, len / T - float(rows + 2)) * 0.5 * T)
+	var c: Vector2 = d.p + Vector2(0, ShipLayout.hull_ahead(str(d.key), len / T, rows) * T)
 	var sh = ShipLayout.new(str(d.key), c, d.dims, hd)
 	sh.hull_walls = false
 	d.ship = sh
@@ -858,7 +860,7 @@ func blocked(p: Vector2, r: float) -> bool:
 			continue
 		if crowd_step:
 			return true
-		if d.ship.blocked(box, p):
+		if d.ship.blocked(box, p) or (d.ship.way != null and d.ship.way.blocks(box)):
 			return true
 	if p.y < 0.0 or box.position.y < -6.0:
 		# past the north wall only the gangways and the decks hold you up
@@ -977,7 +979,10 @@ func step_ship(dt: float):
 		fit_out()
 		while (at_it or dt <= 0.0) and ready_step < 3:
 			fit_out()
-	cut.step(dt, at_it and is_same(best, open_d) and ready_step >= 3)
+	var way = open_d.ship.way
+	if way != null and ready_step >= 3:
+		way.step(dt, [player.p], [player.p], true, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+	cut.step(dt, ready_step >= 3 and ((at_it and is_same(best, open_d)) or (way != null and way.busy())))
 	if deck_bake != null:
 		deck_bake.visible = cut.k > 0.0 and ready_step >= 3
 

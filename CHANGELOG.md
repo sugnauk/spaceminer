@@ -2,6 +2,45 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.325.0 (2026-12-24)
+
+- All 29 large and capital ships now have interiors drawn by hand, each its own place to live: a bowling alley, a chapel with an organ made of bomb casings, a flower market, a castle hall, an aquarium, a full football pitch and more.
+- Every large ship has a full workshop room, with a project of its own on the floor.
+- Rooms now follow the shape of the hull around them, and some large ships are drawn a little bigger so everything fits.
+- Holds are as big as the cargo each ship carries, with a clear way through when full.
+
+## v0.324.0 (2026-12-24)
+
+- The walls along the shop streets of every capital are now rows of small houses, shops with striped awnings and workshops, each city in its own brick and plaster, in place of the old grey window strips.
+- Eight new towers of flats stand behind the cities, with shops at the foot, planted terraces and tanks on the roof. Every city has its own four.
+- The spaceport has a proper station hall with a clock and arched windows, and a new control tower.
+
+## v0.323.0 (2026-12-24)
+
+- Every capital city now has a ground of its own instead of the same dark tiles: cobbles laid in fans in Meridian, warm basalt in Smeltgate, cut crystal in Prism Reach, slate with moss and snow in Hearthmoor, sea-front waves in Port Mercato, scrap plate in Lowtown and nineteen more.
+- In the pool at the bottom of Lowtown's new market stands the last tree of the moon, on an island of its own, with koi round its foot and paper boats passing by candlelight.
+- Every place feels like one community. Humans, Oruun and Thessil now live side by side in the cities and outposts too, and share the dock crews and shop counters
+- People stop to talk. They stand together in twos, threes and fours, wave to whoever joins, and look at whoever is speaking
+- Every station and city has a few regulars with a name and a corner of their own. They say hello as you pass, and more warmly the more often you visit
+- Every ship's way in now moves: ramps fold down, stairs unfold and hatches open when you or your crew walk up, and close behind you. Each of the eight ship makers has its own design.
+- Doors between the rooms of a ship slide open as you walk up to them.
+- Other ships in the hangar drop their ramps when their pilots come and go, and yours comes down on landing pads and folds away before lift-off.
+- Eight medium ships have new insides drawn by hand: the Packhorse, Lodestar, Scrapjaw, Lifeline, Seeker, Wraith, Ghostrunner and Eclipse.
+- Eight more medium ships have insides drawn by hand: the Bullock, Percheron, Quarryman, Mattock, Heron, Kingfisher, Floe and Aurelia.
+- The Nomad, Halberd and Lodestar have a proper workshop round their crafting bench: a half-built probe, a gunsmith's table and a gem cutter's wheel.
+- The last eleven medium ships too: the Lancer, Broadsword, Cataphract, Castellan, Consul, Chamberlain, Nightjar, Blackcap, Hawkmoth, Duskwing and Strix.
+- Folded and swept wings no longer show through a ship's open deck.
+- When you walk about your ship in space her wings are out, not folded up as if she were parked.
+- The Nightjar is bigger, and her rooms now follow her arrowhead hull: narrow at the nose, wide at the wings, with the hull standing round them.
+- Forty-two more ships are bigger too, so their rooms sit inside the hull you see from outside instead of sticking out of it.
+- The last twenty small ships too, from the Talon's paint shop and the Swift's surf shack to the Drover's bakery and the Mistral's card room. Every small and medium ship now has an inside of its own.
+- The medium hangar has longer, wider bays to take the bigger ships, and the small ships' landing pads are wider.
+- Fires, stoves and ponds aboard your ships light the room round them.
+- The Thessil have an envoy: find Imbry in the glasshouse in the Oruun Quarter at Crossroads. Work for them and they come to trust you, from Stranger to Guest to Friend.
+- Four new kinds of work, only from them: seed a line of dead rocks at speed, take medicine round to sick crews before their time runs out, herd runaway seed pods back into their nursery, and keep drifting blight off a garden with your guns or your shields. Rocks you seed stay green.
+- Guests get Sprig, a walking seedling that follows you, carries 4 more things and comes back with useful finds on jobs on foot.
+- Friends get the Bloom pack, a flower you throw like a grenade. It heals you and your crew for 12 seconds, gets the fallen back up, and grows again.
+
 ## v0.322.0 (2026-12-24)
 
 - New work for haulers: freight charters. Tow a train of containers from one station's yard to another's, two jumps away at most, and get paid for each one that arrives.

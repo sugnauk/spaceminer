@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_harrow_mats",
+ "voxel": 1.5,
+ "w": 208,
+ "h": 72,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

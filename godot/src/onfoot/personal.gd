@@ -10,6 +10,7 @@ extends RefCounted
 ## State: S.char (store).
 
 const Suits := preload("res://src/onfoot/suits.gd")
+const Sprig := preload("res://src/onfoot/sprig.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
@@ -674,6 +675,8 @@ func pack_slots() -> int:
 	n += int(Suits.piece("legs", l, mk_of("legs", l)).pockets) if Suits.is_set(l) else 0
 	var pk := str(lk.get("pack", ""))
 	n += int(Suits.piece("pack", pk).pockets) if Suits.is_pack(pk) else 0
+	if g.companions != null and str(g.companions.active().get("kind", "")) == "sprig":
+		n += Sprig.SLOTS                 # its basket
 	return n
 
 ## The buff your last meal gives while it lasts (dmg, spd or cut), else 0.

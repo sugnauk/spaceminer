@@ -24,7 +24,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_wonder_models, test_wonder_stations, test_wonder_decks, test_small_finds, test_finds_outside, test_wonder_cities]
+	return [test_wonder_models, test_wonder_stations, test_wonder_decks, test_small_finds, test_finds_outside, test_wonder_cities, test_paving]
 
 ## Stands in for the voxel layer and writes down what it is asked to draw.
 class Pad:
@@ -186,3 +186,22 @@ func test_wonder_cities():
 		var shut: Array = m.stops.values().filter(func(p): return seen[Gen.idx(Gen.tile_of(p).x, Gen.tile_of(p).y)] == 0)
 		ok(shut.is_empty(), "you still get everywhere")
 		ok(str(CityForm.generate(site).wonders) == str(m.wonders), "and they stand in the same place each time")
+
+## Every capital has a paving of its own, and the shader draws each of them.
+func test_paving():
+	var Paving := preload("res://src/planets/city_paving.gd")
+	var seen := {}
+	var bare: Array = []
+	for site in g.sites.capitals.sites():
+		if str(site.kind) != "city":
+			continue
+		var k: int = Paving.of(site)
+		if k == Paving.DECK or seen.has(k):
+			bare.append(site.name)
+		seen[k] = true
+	var own: Array = CityForm.OWN.keys().filter(func(k): return int(CityForm.generate(g.sites.capitals.sites().filter(func(x): return str(x.key) == k)[0]).get("paving", 0)) != int(Paving.OF_CITY[k]))
+	ok(own.is_empty(), "a city with streets of its own is paved too %s" % str(own))
+	ok(bare.is_empty() and seen.size() == Paving.OF_CITY.size(), "no two capitals share their ground %s" % str(bare))
+	var code := FileAccess.get_file_as_string("res://shaders/paving.gdshaderinc")
+	var lost: Array = seen.keys().filter(func(k): return not code.contains("PAVING == %d\n" % k))
+	ok(lost.is_empty(), "each has its pattern in the shader %s" % str(lost))

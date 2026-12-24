@@ -188,6 +188,12 @@ func test_lowtown():
 	var near: Array = m.areas.filter(func(a): return absf(m.stops[a.d].x / 24.0 - (a.r as Rect2i).get_center().x) < 6.0 and absf(m.stops[a.d].y / 24.0 - 88.0) < 16.0)
 	ok(near.size() == 3, "the train stops in the middle of every district (%d)" % near.size())
 	var air: Image = CityAir.paint(s)
+	var dry: Array = []                  # the moon garden and its boats lie in the pool
+	for a in m.wonders:
+		for q in ([a.p + Vector2(-124, -64), a.p + Vector2(124, 64)] if a.kind == "moon" else [a.p, a.to]):
+			if int(m.surf[int(q.y / 24.0) * W + int(q.x / 24.0)]) != 7:
+				dry.append([a.kind, q])
+	ok(m.wonders.size() == 2 and dry.is_empty(), "the moon garden and the paper boats are in the pool %s" % str(dry))
 	ok(air.get_size() == Vector2i(W, CityForm.H) * CityAir.PX and air.get_pixelv(Vector2i(Low.SINK * CityAir.PX) + Vector2i(0, 24)).b > 0.3, "from the air you see the pool")
 
 ## The houses of a capital (houses.gd): every design is there, none stands
@@ -197,6 +203,12 @@ func test_houses():
 	for look in Houses.DESIGNS:
 		var gone: Array = (Houses.models(look) + Houses.models(look, true) + Houses.models(look, false, true) + Houses.models(look, true, true)).filter(func(n): return Houses.reach(n) <= 0.0)
 		ok(gone.is_empty(), "%s: every house design has a model %s" % [look, str(gone)])
+		ok(load("res://src/planets/terrain.gd").FRONTS.has(look), "%s: terrace walls have their own fronts" % look)
+	var Gen_ = load("res://src/planets/city_gen.gd")
+	ok(Gen_.TOWERS.all(func(n): return ResourceLoader.exists("res://assets/voxel/%s.png" % n)), "every tower has a model")
+	for own in range(12):
+		var few: Array = Gen_.towers({"own": own})
+		ok(few.all(func(n): return few.count(n) == 1), "city %d has %d different towers" % [own, few.size()])
 	var streets: Array = []
 	for key in ["city_gibbet", "city_terra", "city_resinhold", "city_forgeheart", "city_boreal", "city_warhall", "city_lumen"]:
 		var look_: String = {"city_resinhold": "hive", "city_forgeheart": "rust", "city_boreal": "ice", "city_warhall": "sand", "city_lumen": "glass"}.get(key, "neon")
