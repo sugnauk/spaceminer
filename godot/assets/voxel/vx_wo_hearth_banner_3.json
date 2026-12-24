@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_hearth_banner_3",
+ "voxel": 1.5,
+ "w": 42,
+ "h": 16,
+ "pad": 1,
+ "depth": 92,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

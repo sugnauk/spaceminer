@@ -1,0 +1,1 @@
+{"name": "vx_ho_sand_windtower", "voxel": 1.5, "w": 118, "h": 31, "pad": 1, "depth": 98, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_sand_windtower", 0.0, 30.5, 0], ["vx_ho_sand_windtower_s1", 0.0, -14.0, 63]], "reach": 119}

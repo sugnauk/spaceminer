@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_beacon_pool",
+ "voxel": 1.5,
+ "w": 158,
+ "h": 126,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

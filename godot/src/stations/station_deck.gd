@@ -13,6 +13,7 @@ extends "res://src/stations/deck_room.gd"
 
 const Plans := preload("res://src/stations/station_plans.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
+const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Carriage := preload("res://src/stations/carriage.gd")
 const DayShift := preload("res://src/stations/day_shift.gd")
 const TramLines := preload("res://src/stations/tram_lines.gd")
@@ -51,6 +52,7 @@ const SCATTER := {"a": ["planter", "bench", "vend", "tree", "planter", "bench", 
 var shape := "colony"
 var plan: Dictionary = {}
 var marks
+var wonders                     # what there is to find here (deck_wonders.gd)
 var car_ads: Array = []         # what its cars wear (hall_adverts.gd _transit)
 var trams: Array = []           # {pts, len, lo, hi (where it halts), at, dir, wait, dock, car (carriage.gd), sides}
 var house_fronts: Array = []    # {p: the foot of its front, up: storeys, wide, deep}: where banners hang (station_ads.gd, hall_adverts.gd)
@@ -348,6 +350,8 @@ func furnish(f: int):
 		if zone_open(z):
 			_shell(z)
 	_streets()
+	wonders = Wonders.new(self)
+	wonders.build()
 	_fill()
 	start_day()
 	doorways.clear()
@@ -1061,6 +1065,8 @@ func draw_more(v):
 	if day != null:
 		day.draw(v)
 	marks.draw(v)
+	if wonders != null:
+		wonders.draw(v)
 	for b in bigs:
 		var q: Vector2 = b[1]
 		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):

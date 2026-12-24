@@ -1,0 +1,330 @@
+extends RefCounted
+## Tools the outpost plans are drawn with (planets/towns.gd). Everything is in
+## tiles. An outline is a hand's: noise pushes every edge about a little.
+## A bridge is one call too: bridge() in bridges.gd.
+## Order: <name>_land() sets levels (m.lv), water and rock (m.nat_pre), the
+## stores and the pad; <name>_town() draws roads and decks, then houses.
+
+const Gen := preload("res://src/planets/surface_gen.gd")
+const T := 24.0
+const G := 0                     # Gen.SURF_*
+const PATH := 1
+const PLAZA := 3
+const FIELD := 6
+const WET := 2                   # Gen.NAT_*
+const ROCK := 3
+const HOME := 1.32               # houses stand a little larger than they are drawn
+
+static var nz: FastNoiseLite
+
+static func seeded(n: int):
+	nz = FastNoiseLite.new()
+	nz.seed = n
+	nz.frequency = 0.07
+
+# -------------------------------------------------------------------- shapes
+
+static func warp(x: int, y: int, k: float) -> Vector2:
+	return Vector2(x + 0.5, y + 0.5) + Vector2(nz.get_noise_2d(x, y), nz.get_noise_2d(x + 400.0, y)) * k * 2.0
+
+static func P(a: Array) -> Array:
+	var out := []
+	for i in range(0, a.size(), 2):
+		out.append(Vector2(a[i], a[i + 1]))
+	return out
+
+## Every tile inside an outline (wobbled by k tiles) goes through f(i).
+static func area(pts: Array, k: float, f: Callable):
+	var p := PackedVector2Array(pts)
+	for y in range(Gen.H):
+		for x in range(Gen.W):
+			if Geometry2D.is_point_in_polygon(warp(x, y, k), p):
+				f.call(y * Gen.W + x)
+
+static func oval(c: Vector2, r: Vector2, k: float, f: Callable):
+	for y in range(maxi(0, floori(c.y - r.y - k * 2.0)), mini(Gen.H, ceili(c.y + r.y + k * 2.0) + 1)):
+		for x in range(maxi(0, floori(c.x - r.x - k * 2.0)), mini(Gen.W, ceili(c.x + r.x + k * 2.0) + 1)):
+			if ((warp(x, y, k) - c) / r).length_squared() <= 1.0:
+				f.call(y * Gen.W + x)
+
+static func curve(pts: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(pts.size() - 1):
+		var a: Vector2 = pts[maxi(0, i - 1)]
+		var b: Vector2 = pts[i]
+		var c: Vector2 = pts[i + 1]
+		var d: Vector2 = pts[mini(pts.size() - 1, i + 2)]
+		var n := ceili(b.distance_to(c) * 2.0)
+		for j in range(n):
+			out.append(b.cubic_interpolate(c, a, d, float(j) / n))
+	out.append(pts[-1])
+	return out
+
+## A band along a curve, `half` tiles to each side, its width wobbling by `wob`.
+static func line(pts: Array, half: float, f: Callable, wob := 0.0):
+	var done := {}
+	for q in curve(pts):
+		var h := half + nz.get_noise_2d(q.x * 2.0, q.y * 2.0) * wob
+		for y in range(maxi(0, floori(q.y - h) - 1), mini(Gen.H, ceili(q.y + h) + 1)):
+			for x in range(maxi(0, floori(q.x - h) - 1), mini(Gen.W, ceili(q.x + h) + 1)):
+				if not done.has(y * Gen.W + x) and Vector2(x + 0.5, y + 0.5).distance_to(q) <= h:
+					done[y * Gen.W + x] = true
+					f.call(y * Gen.W + x)
+
+# ------------------------------------------------------- what a shape becomes
+
+static func lv(m: Dictionary, l: int) -> Callable:
+	return func(i): m.lv[i] = l
+
+static func nat(m: Dictionary, k: int) -> Callable:
+	return func(i): m.nat_pre[i] = k
+
+static func surf(m: Dictionary, s: int) -> Callable:
+	return func(i):
+		if m.surf[i] == G and m.nat_pre[i] < 2:
+			m.surf[i] = s
+
+## Dry, level and paved: a causeway, a boardwalk, a bridge.
+static func deck(m: Dictionary, l: int, s := PLAZA) -> Callable:
+	return func(i):
+		if not int(m.surf[i]) in [Gen.SURF_PAD, PLAZA, Gen.SURF_DAIS]:
+			m.nat_pre[i] = 0
+			m.lv[i] = l
+			m.surf[i] = s
+
+static func ground(m: Dictionary, l: int) -> void:
+	for i in range(Gen.W * Gen.H):
+		m.lv[i] = l
+
+## The ridge behind the site comes down in broken steps, not a straight wall.
+static func ridge(m: Dictionary):
+	for y in range(Gen.RIDGE + 6):
+		for x in range(Gen.W):
+			var n := nz.get_noise_2d(x * 0.6, 900.0) * 5.0
+			for l in range(5, 0, -1):
+				var i := y * Gen.W + x
+				if y < Gen.RIDGE + 1.5 + n + (5 - l) * 1.3 and m.lv[i] < l:
+					m.lv[i] = l
+					m.nat_pre[i] = 0
+
+# ------------------------------------------------------------ stores and pads
+
+## One of the four big stores with its top left corner at o, on level l.
+static func store(m: Dictionary, kind: String, o: Vector2i, l: int):
+	Gen.flagship().plan(m, kind, o)
+	var sz := Vector2(Gen.flagship().size(kind))
+	m.stamps[-1].lv = l
+	m.stamps[-2].lv = l
+	oval(Vector2(o) + sz * 0.5 + Vector2(0, 0.5), sz * 0.68 + Vector2(1, 2.5), 1.6, func(i):
+		m.lv[i] = l
+		m.nat_pre[i] = 0)
+
+static func pad(m: Dictionary, o: Vector2i, l: int):
+	var r := Rect2i(o, Vector2i(Gen.PAD, Gen.PAD))
+	oval(Vector2(o) + Vector2(7.5, 7.5), Vector2(13, 12.5), 1.4, func(i):
+		m.lv[i] = l
+		m.nat_pre[i] = 0)
+	Gen._stamp(m, r, l, Gen.SURF_PAD)
+	m.pads.append({"r": r, "c": Vector2(r.get_center()) * T + Vector2(12, 12), "size": Gen.PAD, "n": 1, "big": false})
+
+## After the land is drawn: stores and pads keep their own level whatever ran over them.
+static func finish(m: Dictionary):
+	for st in m.stamps:
+		var r: Rect2i = st.r
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				m.lv[Gen.idx(x, y)] = int(st.lv)
+				m.nat_pre[Gen.idx(x, y)] = 0
+		m.bare.append(r)
+
+# --------------------------------------------------------------- roads, houses
+
+## A road, with a lamp by it now and then.
+static func road(m: Dictionary, a: Array, half := 1.6, l := -1, s := PATH, lamps := true):
+	var pts := P(a)
+	line(pts, half, surf(m, s) if l < 0 else deck(m, l, s))
+	if lamps:
+		var c := curve(pts)
+		for i in range(12, c.size() - 6, 22):
+			var side := (c[i + 1] - c[i - 1]).orthogonal().normalized() * (half + 0.9) * (1.0 if i % 44 == 12 else -1.0)
+			m.place["lamps"] = m.place.get("lamps", []) + [c[i] + side]
+
+## Where a road meets the next terrace it goes up it: a slope three to five
+## tiles wide, so that nobody walks round to find one.
+static func slopes(m: Dictionary):
+	var on := func(x: int, y: int) -> bool:
+		var i := Gen.idx(x, y)
+		return int(m.surf[i]) in [PATH, PLAZA] and m.ramp[i] == 0 and not m.span.has(i)
+	var ok := func(x: int, y: int, d: Vector2i) -> bool:
+		var i := Gen.idx(x, y)
+		var l := int(m.lv[i])
+		var up := Gen.idx(x + d.x, y + d.y)
+		var foot := Gen.idx(x - d.x, y - d.y)
+		for j in [i, up, foot]:
+			if m.nat_pre[j] >= WET or m.ramp[j] != 0 or m.span.has(j) or int(m.surf[j]) in [Gen.SURF_PAD, Gen.SURF_DAIS]:
+				return false
+		var p := (Vector2(x, y) + Vector2(0.5, 0.5)) * T
+		return int(m.lv[up]) == l + 1 and int(m.lv[foot]) == l and not (m.solids as Array).any(func(r): return (r as Rect2).grow(14.0).has_point(p))
+	var found: Array = []
+	for y in range(8, Gen.H - 4):
+		for x in range(4, Gen.W - 4):
+			if not on.call(x, y):
+				continue
+			for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
+				var side := Vector2i(absi(d.y), absi(d.x))
+				if ok.call(x, y, d) and ok.call(x + side.x, y + side.y, d) and ok.call(x - side.x, y - side.y, d) and on.call(x + d.x * 2, y + d.y * 2):
+					var n := 0             # the middle of the road first
+					for k in range(-2, 3):
+						n += 1 if on.call(x + side.x * k, y + side.y * k) else 0
+					found.append([n, Vector2i(x, y), d, side])
+	found.sort_custom(func(a, b): return a[0] > b[0])
+	var made: Array = []
+	for f in found:
+		var c: Vector2i = f[1]
+		var l := int(m.lv[Gen.idx(c.x, c.y)])
+		if made.any(func(q): return q[1] == l and Vector2(q[0] - c).length() < 7.0) or not (ok.call(c.x, c.y, f[2]) and ok.call(c.x + f[3].x, c.y + f[3].y, f[2]) and ok.call(c.x - f[3].x, c.y - f[3].y, f[2])):
+			continue
+		made.append([c, l])
+		var row: Array = [c]
+		for s in [1, -1]:
+			for k in range(1, 3):
+				var q: Vector2i = c + f[3] * k * s
+				if not ok.call(q.x, q.y, f[2]) or (k > 1 and not on.call(q.x, q.y)):
+					break
+				row.append(q)
+		for q in row:
+			var i := Gen.idx(q.x, q.y)
+			m.ramp[i] = {Vector2i(0, -1): 1, Vector2i(1, 0): 2, Vector2i(-1, 0): 3}.get(f[2], 4)
+			m.surf[i] = PATH
+
+## Paving that spreads out before a store's front, with a loose edge.
+static func apron(m: Dictionary):
+	for st in m.stores:
+		var sz := Vector2(Gen.flagship().size(str(st.kind)))
+		oval(Vector2(st.o) + Vector2(sz.x * 0.5, sz.y + 1.0), Vector2(sz.x * 0.46, 3.4), 1.5, func(i):
+			if m.lv[i] == m.lv[Gen.idx(st.o.x + 4, st.o.y + 4)]:
+				surf(m, PATH).call(i))
+
+static func put(m: Dictionary, model: String, x: float, y: float, solid := Vector2.ZERO, sc := 1.0):
+	Gen._prop(m, model, Vector2(x, y) * T, 0.0, sc, solid * sc)
+
+## The landmark. `more` as towns.gd draw() reads it: n frames at fps, light, r, high, sweep.
+static func mark(m: Dictionary, model: String, x: float, y: float, solid: Vector2, sc := 1.0, more := {}):
+	var k := {"model": model, "p": Vector2(x, y) * T, "sc": sc}
+	k.merge(more)
+	m.marks.append(k)
+	if solid != Vector2.ZERO:
+		var r := Rect2(k.p - solid * sc * 0.5, solid * sc)
+		m.solids.append(r)
+		m.bare.append(Rect2i(Gen.tile_of(r.position), Gen.tile_of(r.end) - Gen.tile_of(r.position) + Vector2i.ONE).grow(1))
+
+static func glow(m: Dictionary, x: float, y: float, col: String, r := 150.0, high := 30.0, e := 1.0):
+	m.marks.append({"p": Vector2(x, y) * T, "light": col, "r": r, "high": high, "e": e})
+
+## How much ground a model covers.
+static func size_of(md: String) -> Vector2:
+	return {"vx_oh_": Vector2(116, 54), "vx_ter": Vector2(84, 34), "vx_cd_": Vector2(64, 40), "vx_wd_": Vector2(62, 40), "vx_hs_": Vector2(70, 46)}.get(md.left(6), Vector2(44, 24))
+
+static func fits(m: Dictionary, p: Vector2, sz: Vector2, on := G) -> bool:
+	var box := Rect2(p - sz * 0.5, sz).grow(9.0)
+	for r in m.solids:
+		if (r as Rect2).intersects(box):
+			return false
+	var a := Gen.tile_of(box.position)
+	var b := Gen.tile_of(box.end)
+	if a.x < 4 or a.y < 9 or b.x > Gen.W - 5 or b.y > Gen.H - 5:
+		return false
+	for y in range(a.y, b.y + 1):
+		for x in range(a.x, b.x + 1):
+			var i := Gen.idx(x, y)
+			if m.surf[i] != on or m.span.has(i) or m.nat_pre[i] != 0 or m.lv[i] != m.lv[Gen.idx(a.x, a.y)]:
+				return false
+	return true
+
+## Stand a model on level ground as near to c as there is room.
+static func near(m: Dictionary, md: String, c: Vector2, far: float, turn := 0) -> bool:
+	var sz := size_of(md)
+	for k in range(90):
+		var p := (c + Vector2.from_angle(k * 2.4 + turn) * far * sqrt(k / 90.0) * Vector2(1.3, 0.8)) * T
+		if fits(m, p, sz):
+			Gen._prop(m, md, p, 0.0, HOME if md.begins_with("vx_oh_") else 1.0, sz)
+			if md.begins_with("vx_oh_"):
+				m.lamps.append(p + Vector2(0, sz.y * 0.5 + 12.0))
+				m.place["doors"] = m.place.get("doors", []) + [p + Vector2(0, sz.y * 0.5 + 26.0)]
+			return true
+	return false
+
+## Homes round each spot: the town's two houses in turn, and the things that
+## lie about beside them. `n` houses a spot.
+static func homes(m: Dictionary, a: Array, bits: Array, n := 3):
+	for i in range(a.size() / 2):
+		var c := Vector2(a[i * 2], a[i * 2 + 1])
+		var sg := -1.0 if i % 2 else 1.0
+		for j in range(n):
+			near(m, "vx_oh_%s_%d" % [m.place.name, (i + j) % 2], c + [Vector2.ZERO, Vector2(-5.5 * sg, 1.5 if i % 3 else -2.0), Vector2(5.5 * sg, -1.5)][j], 8.0 + minf(j, 1.0), i + j)
+		near(m, str(bits[i % bits.size()]), c + Vector2(0, 2.5), 5.0, i)
+		near(m, str(bits[(i * 3 + 2) % bits.size()]), c + Vector2(3, 1), 6.0, i + 5)
+
+## The outpost's own counters: jobs, ore, fuel (x, y each).
+static func counters(m: Dictionary, a: Array):
+	var k := [["sf_contracts", "Outpost terminal", "vx_int_terminal", Vector2(14, 12)], ["sf_trade", "Ore buyer", "vx_int_terminal", Vector2(14, 12)], ["sf_fuel", "Fuel pump", "vx_int_fuel_cart", Vector2(26, 16)]]
+	for i in range(3):
+		Gen._kiosk(m, k[i][0], Vector2(a[i * 2], a[i * 2 + 1]) * T, k[i][1], k[i][2], k[i][3])
+	m.place["focus"] = Vector2(a[0], a[1]) * T
+
+## The local workshop's own hut, where there is no gun hall for it to be in.
+static func smith(m: Dictionary, x: float, y: float):
+	for k in range(120):
+		var p := (Vector2(x, y) + Vector2.from_angle(k * 2.4) * 0.9 * sqrt(k)) * T
+		if fits(m, p + Vector2(0, 8), Vector2(126, 92)):
+			m.place["smith"] = p
+			return
+	push_error("no level ground for the smith at %s" % str(m.place.key))
+
+## Ore in the open near (x, y).
+static func ore(m: Dictionary, x: float, y: float, r := Vector2(8, 6)):
+	oval(Vector2(x, y), r, 1.2, surf(m, FIELD))
+	m.field = Rect2i(Vector2i(Vector2(x, y) - r), Vector2i(r * 2.0))
+
+## What every town gets last.
+static func settle(m: Dictionary, site: Dictionary):
+	apron(m)
+	slopes(m)
+	if m.place.has("smith"):
+		var p: Vector2 = m.place.smith
+		Gen._prop(m, "vx_oh_smith", p, 0.0, HOME)
+		m.solids.append(Rect2(p + Vector2(-61, -34), Vector2(122, 37)))
+		m.solids.append(Rect2(p + Vector2(-5, 0), Vector2(23, 12)))         # the anvil
+		var tp := p + Vector2(42, 16)
+		m.kiosks.append({"kind": "sf_workshop", "zone": "guns", "p": tp, "label": str(site.get("workshop", "Local workshop")) + " · local makes, sold only here", "model": "vx_int_kiosk_brand", "store": true,
+			"room": Rect2(p + Vector2(-62, -36), Vector2(124, 96))})
+		Gen._prop(m, "vx_int_kiosk_brand", tp, 0.0, 1.0, Vector2(16, 10))
+		m.staff = m.get("staff", []) + [{"p": p + Vector2(-10, 20), "zone": "guns", "smith": true, "face": 0.4}]
+		m.marks.append({"p": p + Vector2(-30, 8), "light": "#ff7a2c", "r": 130.0, "high": 22.0, "e": 1.3})
+	for q in m.place.get("lamps", []):
+		var lp: Vector2 = q * T
+		var t := Gen.tile_of(lp)
+		if t.x > 4 and t.y > 9 and t.x < Gen.W - 5 and t.y < Gen.H - 5 and m.nat_pre[Gen.idx(t.x, t.y)] == 0 and m.surf[Gen.idx(t.x, t.y)] == G and not (m.solids as Array).any(func(r): return (r as Rect2).grow(14.0).has_point(lp)):
+			Gen._prop(m, "vx_ter_lamp", lp, 0.0, 1.0, Vector2(6, 6))
+			m.lamps.append(lp)
+	Gen.flagship().build(m, site)
+	# ore between the rocks of its field, each piece with room round it
+	var f := Vector2(m.field.get_center())
+	var n := 0
+	for k in range(200):
+		var p := (f + Vector2.from_angle(k * 2.4) * Vector2(m.field.size) * 0.5 * sqrt(k / 200.0)) * T
+		if n < 6 and fits(m, p, Vector2(40, 40), FIELD):
+			var big := n % 3 == 0
+			var sz := Vector2(34, 22) if big else Vector2(24, 16)
+			m.ore.append({"p": p, "res": int(site.get("ore", 5)), "n": 40 if big else 24, "max": 40 if big else 24, "big": big, "v": n % 2})
+			m.solids.append(Rect2(p - sz * 0.5, sz))
+			n += 1
+	m.rooms.append(m.field)
+	# people at their doors, by the landing pad and at the terminal
+	var doors: Array = m.place.get("doors", [])
+	for i in range(0, doors.size(), 3):
+		m.npcs.append(doors[i])
+	m.npcs.append(m.pads[0].c + Vector2(0, 260))
+	m.npcs.append(m.place.focus + Vector2(30, 34))
+	m.yard = Rect2i(Gen.tile_of(m.place.focus) - Vector2i(4, 3), Vector2i(9, 7))
+	m.hop = [m.place.focus + Vector2(60, -30), m.pads[0].c]

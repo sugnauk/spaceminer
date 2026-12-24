@@ -7,7 +7,8 @@ extends SceneTree
 ## cross. outside: the moon from space, its hunt taken (alone in the list).
 ## clean: no HUD. nebula: the Nebula leviathan and its sea instead; there
 ## "gullet@x" stands x units down its throat, "inside:move@s" is a move of its
-## heart and "dying@s" its end. Run under xvfb-run.
+## heart and "dying@s" its end. ring: the Ring eel; there "chase@0.6" is you in
+## its wake, so far (0..1) on the way to catching it. Run under xvfb-run.
 
 var g
 var frame := 0
@@ -29,7 +30,7 @@ func _initialize():
 	for q in a[1].split(","):
 		if q == "clean":
 			clean = true
-		elif q == "nebula" or q == "moon":
+		elif q in ["nebula", "moon", "ring"]:
 			beast = q
 		else:
 			jobs.append(q)
@@ -141,6 +142,19 @@ func _begin(q: String):
 		w.start(what, 1.0)
 		cur = [what, sec]
 		return
+	if what == "chase":
+		w.stage = "tunnel"
+		w.close = sec
+		w.q.x = lerpf(3300.0, 1500.0, smoothstep(0.0, 1.0, sec))
+		g.deep.auto = true
+		cur = [what, 2.6]
+		return
+	if beast == "ring" and what == "dying":
+		w.stage = "fight"
+		w._die()
+		g.deep.auto = true
+		cur = [what, sec]
+		return
 	if what == "dying":
 		if not w.inside:
 			w.stage = "fight"
@@ -149,7 +163,7 @@ func _begin(q: String):
 		cur = [what, sec]
 		return
 	if w.stage == "tunnel":
-		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(-380, 200))
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(-380, 200))
 		w.size_up(2)
 		w.begin()
 		g.zoom_target = 0.8
@@ -161,8 +175,15 @@ func _begin(q: String):
 	if what != "arrive":
 		w.again()
 		w.done(0.0)
-		w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
+		if beast == "ring":
+			w.q = Vector2(690, -185) if w.p < 2 else Vector2(-1000, -60)
+			w.heat = 1.0 if w.p > 0 else 0.1
+			if w.p < 2:
+				for i in range(w.trail.size()):
+					w.trail[i].y = -185.0
+		else:
+			w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
 		w.start(what, 1.0)
-		w.seq = ["bite"] if beast == "moon" else ["flop"]
+		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["flop"]
 		w.si = 0
 	cur = [what, sec]

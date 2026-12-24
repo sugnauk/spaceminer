@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_bath_shell_0",
+ "voxel": 1.5,
+ "w": 150,
+ "h": 76,
+ "pad": 1,
+ "depth": 104,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

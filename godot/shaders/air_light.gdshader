@@ -51,7 +51,7 @@ void fragment() {
 	vec3 col = ink.rgb;
 	vec3 air = vec3(0.0);       // light in the air, over whatever is there
 	float dark = 0.0;
-	if (kind == 0) {            // a pool of light
+	if (kind == 0 || kind == 13) {   // a pool of light, or a flash that reaches what was dark
 		k = fall(r);
 	} else if (kind == 1) {     // daylight through a window: panes, a soft edge that widens with the way it has come
 		float soft = 0.05 + 0.09 * (q.y * 0.5 + 0.5);
@@ -116,7 +116,7 @@ void fragment() {
 		vec3 scr = textureLod(screen, SCREEN_UV, 0.0).rgb;
 		// roughly what colour the surface has, whatever light it is in now
 		float light = dot(textureLod(screen, SCREEN_UV, 4.0).rgb, vec3(0.3, 0.55, 0.15));
-		vec3 body = scr / (0.38 + 1.1 * light);
+		vec3 body = scr / ((kind == 13 ? 0.09 : 0.38) + 1.1 * light);
 		out_col += body * col * k * (1.0 - smoothstep(0.3, 1.0, max(scr.r, max(scr.g, scr.b))));
 	}
 	COLOR = vec4(out_col, dark);

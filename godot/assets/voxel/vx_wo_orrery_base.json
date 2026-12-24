@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_orrery_base",
+ "voxel": 1.5,
+ "w": 154,
+ "h": 154,
+ "pad": 1,
+ "depth": 12,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -877,10 +877,11 @@ class Build(V.Model):
             pal[i] = V.hex_rgb(q[1])
         for i, q in enumerate(V.BOOKS.get(self.book, [])):
             pal[V.BOOK0 + i] = V.hex_rgb(q[1])
-        glow = np.zeros(256, bool)
+        glow, soft = np.zeros(256, bool), np.zeros(256)
         glow[list(GLOWS)] = True
         for i, q in enumerate(V.BOOKS.get(self.book, [])):
             glow[V.BOOK0 + i] = q[2] > 0.2
+            soft[V.BOOK0 + i] = min(q[2], 0.2)
         for i, q in enumerate(V.LIQUIDS):
             pal[V.LIQ0 + i] = V.hex_rgb(q[1])
         pal[3], pal[4] = V.hex_rgb(paint[0]), V.hex_rgb(paint[1])
@@ -897,7 +898,7 @@ class Build(V.Model):
                 on = row > 0
                 y = tot - 3 - (j * a + z * c)
                 t = pal[row] * np.where(glow[row], 1.15, 1.05 * L[:, j])[:, None]
-                f = pal[row] * np.where(glow[row], 1.1, 0.72)[:, None]
+                f = pal[row] * np.where(glow[row], 1.1, 0.72 + soft[row])[:, None]
                 up = on & ~(full[:, j, z + 1] if z + 1 < self.sz else False)
                 for q, rows in ((t, range(y - c - a, y - c)), (f, range(y - c, y))):
                     sel = np.repeat(up if q is t else on, 4)

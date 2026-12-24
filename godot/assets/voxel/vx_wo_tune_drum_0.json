@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_tune_drum_0",
+ "voxel": 1.5,
+ "w": 114,
+ "h": 48,
+ "pad": 1,
+ "depth": 46,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

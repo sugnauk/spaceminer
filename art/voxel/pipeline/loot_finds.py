@@ -227,6 +227,87 @@ def f_diamond():
     return m
 
 
+def f_amber():
+    """Gas amber: a tall drop of green glass with bubbles caught in it."""
+    m = F.model()
+    stand(m, trim="steel2")
+    d = np.sqrt((X / 6) ** 2 + (Y / 6) ** 2 + ((Z - 9.5) / np.where(Z > 9.5, 9.0, 7.0)) ** 2)
+    put(m, d < 1, "green_glow_dim", only_empty=True)
+    lit = np.sin(TH * 2 + Z * 0.45) + 0.8 * np.sin(Z * 0.7 - TH)
+    put(m, (d < 1) & (lit > 0.7), "leaf3", only_solid=True)
+    put(m, (d < 1) & (lit < -1.1), "leaf2", only_solid=True)
+    for k in range(9):                                       # bubbles, all the way round
+        a, z, r = k * 2.4, 5 + (k * 3.7) % 10, 0.9 + 0.35 * (k % 3)
+        w = 5.4 * math.sqrt(max(0.1, 1 - ((z - 9.5) / 9) ** 2))
+        put(m, np.sqrt((X - w * math.cos(a)) ** 2 + (Y - w * math.sin(a)) ** 2 + (Z - z) ** 2) < r, "green_glow", only_solid=True)
+    return m
+
+
+def f_stormglass():
+    """Storm glass: a leaning shard with the bolt still in it."""
+    m = F.model()
+    stand(m)
+    lean = 0.16 * (Z - 2)
+    w = np.interp(Z, (1, 6, 14, 21), (3.4, 5.0, 4.2, 0.4))
+    put(m, (np.abs(Y - lean) + np.abs(X) * 0.9 < w) & (Z > 1), "glass", only_empty=True)
+    put(m, (np.abs(np.abs(Y - lean) + np.abs(X) * 0.9 - w) < 0.6) & ((np.abs(X) < 0.7) | (np.abs(Y - lean) < 0.6)) & (Z > 2), "jet_pale", only_solid=True)
+    zig = lean + np.interp(Z, (2, 6, 8, 12, 14, 19), (0.5, -1.6, 1.4, -1.2, 1.2, 0.0))
+    put(m, (np.abs(Y - zig) < 0.9) & (X < 0) & (Z > 2) & (Z < 19.5), "jet_blue", only_solid=True)
+    return m
+
+
+def f_pearl():
+    """An ember pearl: a black ball cracked over fire, in a claw."""
+    m = F.model()
+    stand(m, trim="rust")
+    x, y, z = X, Y, Z - 10
+    d = np.sqrt(x ** 2 + y ** 2 + z ** 2)
+    put(m, d < 6.6, "gunmetal2")
+    crack = np.abs(np.sin(TH * 2 + np.sin(z * 0.8) * 1.1) + 0.5 * np.sin(z * 0.9 + 1)) < 0.2
+    put(m, (d < 6.6) & crack, "furnace", only_solid=True)
+    put(m, (d < 6.7) & (d > 5) & (np.abs(z - 0.25 * y) < 0.7), "ember", only_solid=True)
+    for k in range(3):
+        a = k * math.tau / 3 + 0.5
+        rod(m, (3.4 * math.cos(a), 3.4 * math.sin(a), 1.8), (6.6 * math.cos(a), 6.6 * math.sin(a), 8.4), 0.8, "steel2")
+    return m
+
+
+def f_geode():
+    """A whole geode crystal: a cluster of violet points on its own rock."""
+    m = F.model()
+    put(m, (R < 7.6 + np.sin(TH * 5)) & (Z < 3.2 + 0.7 * np.sin(TH * 3 + 1)), "rock2")
+    vio = ("oru_pale", "oru_lilac", "neon_violet", "oru_lilac2", "oru_plum", "oru_lilac")
+    for x, y, r, h, s in ((0.8, 0.4, 3.4, 15, 0.0), (-2.6, 3.8, 2.4, 9.5, 0.5), (-2.8, -3.6, 2.2, 7.5, 0.9), (3.0, -3.6, 2.2, 10, 0.3), (3.2, 4.0, 1.9, 7, 0.7), (-5.0, 0.2, 1.6, 4.6, 0.2)):
+        a = np.arctan2(Y - y, X - x) + s
+        f = np.floor(a / (math.tau / 6) + 0.5)
+        flat = np.hypot(X - x, Y - y) * np.cos(a - f * math.tau / 6)
+        top = 2 + h
+        sel = (flat < np.minimum(r, (top + 1 - Z) * 0.75)) & (Z > 1.5) & (Z < top + 1)
+        k = f.astype(int) % 6
+        for i, mt in enumerate(vio):
+            put(m, sel & (k == i), mt)
+        put(m, sel & (Z > top - 1.2), "oru_pale", only_solid=True)
+    return m
+
+
+def f_star():
+    """A star heart: a gold star of light growing out of a black shell."""
+    m = F.model()
+    stand(m, r=6.0)
+    y, z = Y, Z - 13
+    d = np.sqrt(X ** 2 + y ** 2 + z ** 2)
+    put(m, d < 4.6, "opt_yellow")
+    for u in ((0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0)):
+        t = X * u[0] + y * u[1] + z * u[2]
+        off = np.sqrt(np.maximum(0, d ** 2 - t ** 2))
+        put(m, (t > 0) & (t < 9.6) & (off < 2.9 * (1 - t / 9.8)), "corv_gold", only_empty=True)
+    put(m, d < 3.2, "helix_white", only_solid=True)
+    put(m, (np.abs(np.hypot(X, y) - 7.4) < 0.8) & (np.abs(z + 0.3 * y) < 0.8), "gunmetal2", only_empty=True)
+    put(m, (d < 4.7) & (np.sin(TH * 4 + z) > 0.75), "helix_white", only_solid=True)
+    disc(m, 0, 0, 1.2, 2.2, 4.2, "corv_gold")
+    return m
+
+
 def f_core():
     """A prototype reactor core: a ball of light in two turned rings."""
     m = F.model()

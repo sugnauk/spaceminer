@@ -3,8 +3,8 @@ extends RefCounted
 ## only a small hull gets into. Reached as g.deep. You are still flying: the
 ## same guns, missiles, abilities and shields, but the place is far off the
 ## chart (AT) and nothing else runs while you are in it (game.gd sim_step
-## hands each step over here). The place is hollow.gd or a script on it (sea.gd),
-## the beast one file (moon_worm.gd, leviathan.gd) with step(), shot(), draw(),
+## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd),
+## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd) with step(), shot(), draw(),
 ## bot() and the rest that moon_worm.gd lists.
 ##
 ## Nothing here costs you your ship: you get TRIES, the beast keeps its wounds
@@ -14,9 +14,11 @@ extends RefCounted
 const Voxel := preload("res://src/art/voxel.gd")
 const Hollow := preload("res://src/galaxy/deep/hollow.gd")
 const Sea := preload("res://src/galaxy/deep/sea.gd")
+const Ring := preload("res://src/galaxy/deep/ring.gd")
 const PLACES := {
 	"moon": {"name": "Moon worm", "rock": "hollow", "place": Hollow, "beast": preload("res://src/galaxy/deep/moon_worm.gd"), "start": Vector2(-2150, 1000), "face": -1.1},
 	"nebula": {"name": "Nebula leviathan", "rock": "reef", "place": Sea, "beast": preload("res://src/galaxy/deep/leviathan.gd"), "start": Vector2(-3440, 715), "face": -0.5},
+	"ring": {"name": "Ring eel", "rock": "ring", "place": Ring, "beast": preload("res://src/galaxy/deep/ring_eel.gd"), "start": Vector2(-300, 60), "face": 0.0},
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3

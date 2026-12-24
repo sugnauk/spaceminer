@@ -7,7 +7,8 @@ extends SceneTree
 ## as city_terra or outpost_<planet>, or city_at_<system>. stop: a shop's zone id (guns, cafe),
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
 ## (ad_news_0, ad_tag_3: art/adverts.gd), is_NAME for the nearest thing whose
-## model or banner is called that (is_mural_ivy, is_shrine), ad0 or ad1 for a hung keepsake banner, or
+## model or banner is called that (is_mural_ivy, is_shrine), wo_KIND a wonder
+## (wo_orrery: art/wonders.gd), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
 ## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
@@ -142,6 +143,8 @@ func _process(_dt: float) -> bool:
 	s = s.get_slice("@", 0)
 	var side := s.left(1) if s.left(1) in ["^", "v"] else ""
 	s = s.trim_prefix(side)
+	if side == "" and s.begins_with("wo_"):
+		side = "v"
 	var q: Array = spot(room, s)
 	if q.is_empty():
 		print("no such place: ", s)
@@ -163,6 +166,15 @@ func _process(_dt: float) -> bool:
 
 ## [floor, the shop's floor] for a stop, or [] if there is none here.
 func spot(room, s: String) -> Array:
+	if s.begins_with("wo_"):
+		for a in room.map.get("wonders", []) if surface() else room.wonders.list:
+			if str(a.kind) == s.trim_prefix("wo_"):
+				var out_ := 0.0
+				for r in load("res://src/art/wonders.gd").solids(a):
+					out_ = maxf(out_, (r as Rect2).end.y - a.p.y)
+				print("%s at tile %s" % [a.kind, (a.p as Vector2) / room.T])
+				return [0, Rect2(a.p - Vector2(30, out_), Vector2(0, out_ * 2.0))]
+		return []
 	if s.begins_with("is_"):
 		var best: Array = []
 		for f in range(1 if surface() else room.FLOORS.size()):

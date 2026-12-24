@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_bells_2_l",
+ "voxel": 1.5,
+ "w": 56,
+ "h": 34,
+ "pad": 1,
+ "depth": 32,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

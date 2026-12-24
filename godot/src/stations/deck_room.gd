@@ -473,6 +473,9 @@ func _process(dt: float):
 	if sky != null:
 		sky.queue_redraw()
 
+func air_sky() -> Dictionary:
+	return {"dark": 0.3, "hide": [sky]}
+
 func _draw_sky():
 	var vs := get_viewport_rect().size
 	for s in stars:

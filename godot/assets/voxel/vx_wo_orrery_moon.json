@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_orrery_moon",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 12,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
