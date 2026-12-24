@@ -1166,7 +1166,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 	g.S.flag_calm = float(g.S.get("flag_calm", 99.0)) + dt
 	# the hull patches itself up in flight, but not its structural damage
 	var cap: float = g.damage.hull_cap() if g.get("damage") != null else flag_max()
-	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap:
+	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap and g.damage.spread.crit() <= 0.0:
 		g.S.flag_hp = minf(cap, flag_hp() + flag_max() * 0.05 * dt)
 	var w: Dictionary = g.S.worlds[wi]
 	# crewed turrets (companion bots, rented robot pilots) fire on their own

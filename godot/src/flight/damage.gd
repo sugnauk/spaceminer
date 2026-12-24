@@ -35,15 +35,19 @@ extends RefCounted
 ##    fleet battle) a wound gets a riveted plate; a station yard or your base
 ##    makes the hull like new.
 ##
+##  * What spreads if you leave it, the reactor's countdown and the ways out are
+##    spread.gd (`spread`): a hull with nothing left doesn't blow up at once.
+##
 ##  * Every ship keeps its own damage. Take another out and the hurt one waits
 ##    as you left it: holes, fuses, hull and shut doors (settle()).
 ##
 ## State: S.damage (store): {"scar": 0..SCAR_MAX, "wounds": [{x, y, k, s, t,
 ## c, p, f}], "shut": [deck rows], "ship": hull id, "others": {hull id:
-## {scar, wounds, shut, sub, hp}}} (hull_marks.gd; c = its share of the scar,
-## f = 1 while the deck burns beside it). Repairs in progress and particles are
+## {scar, wounds, shut, sub, hp}}} and spread.gd's KEEP (hull_marks.gd; c = its share of the scar,
+## f = 1 while the deck burns beside it, b and r its fire's clock and room). Repairs in progress and particles are
 ## runtime only.
 
+const Spread := preload("res://src/flight/spread.gd")
 const HullMarks := preload("res://src/art/hull_marks.gd")
 
 var g
@@ -63,7 +67,6 @@ const PLATE_PRICE := 60.0       # CR a yard asks to swap a field plate for new p
 const VENT_T := 7.0             # seconds air streams out of a new hole
 const FIRE_K := 0.35            # a wound this bad may set the deck alight...
 const FIRE_HULL := 0.65         # ...once the hull is under this
-const FIRE_T := 240.0           # a fire nobody fights burns itself out
 
 ## Where the fuse boxes stand, fore to aft (the gaps keep them apart).
 const SPOT_ORDER := ["power", "weapons", "", "shields", "", "engines"]
@@ -75,12 +78,15 @@ var spark_t := 0.0
 var places := {}                # spot id -> where it is on the deck you walk (ship_repair.gd)
 var rng := RandomNumberGenerator.new()
 var marks                       # art/hull_marks.gd
+var spread                      # flight/spread.gd
+var gone := false               # wrecked() has seen to it
 var pend := 0.0                 # scar from hits too light to tear a hole yet
 
 func _init(game):
 	g = game
 	rng.seed = 4407
 	marks = HullMarks.new(game)
+	spread = Spread.new(self)
 
 func connect_bus():
 	g.bus.ship_destroyed.connect(_on_destroyed)
@@ -88,7 +94,9 @@ func connect_bus():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"scar": 0.0, "wounds": [], "shut": [], "ship": -1, "others": {}}
+	var d := {"scar": 0.0, "wounds": [], "shut": [], "ship": -1, "others": {}}
+	d.merge(Spread.defaults())
+	return d
 
 func store_migrate(s: Dictionary, _from_version: int):
 	var d = s.get(store_key)
@@ -104,12 +112,14 @@ func store_migrate(s: Dictionary, _from_version: int):
 				d.others.erase(k)
 
 static func _clean(d: Dictionary):
+	Spread.clean(d)
 	d.scar = clampf(float(d.get("scar", 0.0)), 0.0, SCAR_MAX)
 	var keep: Array = []
 	for w in (d.wounds if d.get("wounds") is Array else []):
 		if w is Dictionary and w.has_all(["x", "y", "k", "s", "t", "c", "p"]) and keep.size() < MAX_WOUNDS:
 			w.s = int(w.s)
 			w.f = float(w.get("f", 0.0))
+			w.r = int(w.get("r", -1))
 			keep.append(w)
 	d.wounds = keep
 	d.shut = (d.shut as Array).map(func(r): return int(r)) if d.get("shut") is Array else []
@@ -132,11 +142,13 @@ func settle(d: Dictionary):
 	var others: Dictionary = d.others
 	var top: float = g.combat.flag_max(was)
 	var hp := clampf(float(g.S.get("flag_hp", top)) / maxf(1.0, top), 0.0, 1.0)
-	var whole: bool = hp > 0.995 and float(d.scar) <= 0.0 and (d.wounds as Array).is_empty() and subs.values().all(func(v): return float(v) >= 0.995)
+	var whole: bool = hp > 0.995 and (d.blaze as Array).is_empty() and float(d.scar) <= 0.0 and (d.wounds as Array).is_empty() and subs.values().all(func(v): return float(v) >= 0.995)
 	if whole:
 		others.erase(str(was))
 	else:
 		others[str(was)] = {"scar": d.scar, "wounds": d.wounds, "shut": d.shut, "sub": subs.duplicate(), "hp": hp}
+		for k in Spread.KEEP:
+			others[str(was)][k] = d[k]
 	var got: Dictionary = others.get(str(now), {})
 	others.erase(str(now))
 	for k in others.keys():
@@ -145,17 +157,32 @@ func settle(d: Dictionary):
 	d.scar = float(got.get("scar", 0.0))
 	d.wounds = got.get("wounds", [])
 	d.shut = got.get("shut", [])
+	var fresh := Spread.defaults()
+	for k in Spread.KEEP:
+		d[k] = got.get(k, fresh[k])
+	spread.forget()
 	pend = 0.0
 	for k in subs:
 		subs[k] = float(got.get("sub", {}).get(k, 1.0))
 	g.S.flag_hp = float(got.get("hp", 1.0)) * g.combat.flag_max()
 
+## She is lost: her damage goes with her, before you are in the next one
+## (pilot.gd die()).
+func wrecked():
+	repaired()
+	gone = true
+
 func _on_destroyed(info: Dictionary):
 	if str(info.get("who", "")) == "player":
+		if gone:
+			gone = false
+			st()                     # the next ship's own damage, from here on
+			return
 		st().scar = 0.0
 		wounds().clear()
 		st().shut = []
 		pend = 0.0
+		spread.reset()
 
 # --------------------------------------------------------------- failures
 
@@ -169,7 +196,7 @@ func failed(k: String) -> bool:
 ## A failed power core browns the ship out in bursts: about a third of the
 ## time engines, guns and shields all cut out.
 func power_cut() -> bool:
-	return failed("power") and cut_phase(float(g.time))
+	return spread.dark() or (failed("power") and cut_phase(float(g.time)))
 
 static func cut_phase(t: float) -> bool:
 	var c := fmod(t, 3.4)
@@ -202,6 +229,9 @@ func failures() -> Array:
 		out.append("SHIELDS FAILED  •  no recharge")
 	if failed("power"):
 		out.append("POWER FAILING  •  brownouts")
+	var n := open_wounds().size()
+	if n > 0:
+		out.append("%d HOLE%s IN THE HULL  •  losing air" % [n, "" if n == 1 else "S"])
 	return out
 
 # --------------------------------------------------------------- the hull
@@ -254,6 +284,7 @@ func repaired():
 	wounds().clear()
 	st().shut = []
 	pend = 0.0
+	spread.reset()
 
 # ---------------------------------------------------------------- wounds
 
@@ -265,6 +296,10 @@ func wounds() -> Array:
 
 func open_wounds() -> Array:
 	return wounds().filter(func(w): return not w.p)
+
+## Everything that burns aboard: beside the holes, and where it has spread to.
+func fires() -> Array:
+	return wounds().filter(func(w): return float(w.get("f", 0.0)) > 0.0) + (st().blaze as Array).filter(func(f): return float(f.f) > 0.0)
 
 ## Station price of swapping the plates you welded on for new plating.
 func plate_cost() -> float:
@@ -299,7 +334,7 @@ func tear(share: float, from := Vector2.INF):
 				bd = d2
 				best = w
 	if best == null:
-		best = {"x": at.x, "y": at.y, "k": 0.0, "s": rng.randi() % 100000, "t": 0.0, "c": 0.0, "p": false, "f": 0.0}
+		best = {"x": at.x, "y": at.y, "k": 0.0, "s": rng.randi() % 100000, "t": 0.0, "c": 0.0, "p": false, "f": 0.0, "b": 0.0, "r": -1}
 		list.append(best)
 	elif best.p:
 		best.p = false                       # the plate is blown off
@@ -307,8 +342,10 @@ func tear(share: float, from := Vector2.INF):
 	best.c = float(best.c) + share
 	best.k = clampf(maxf(float(best.k), float(best.c) / WOUND_FULL), 0.0, 1.0)
 	best.t = 0.0
-	if float(best.k) >= FIRE_K and hull_frac() < FIRE_HULL and rng.randf() < 0.6:
+	if from != Vector2.INF and float(best.k) >= FIRE_K and hull_frac() < FIRE_HULL and rng.randf() < 0.6 and float(best.f) <= 0.0 and spread.may_light():
 		best.f = 1.0
+		best.b = 0.0
+		spread.lit_t = 0.0
 
 ## Keep the wounds' shares in step with the scar, which others change too
 ## (a repair in battle, a hull worn down by the Crucible, an old save).
@@ -395,6 +432,8 @@ func crash(into: float, k: float, at: Vector2) -> float:
 	g.pilot.take_hit(amt, at, "collision", true)
 	crash_lethal = false
 	var mx: float = g.combat.flag_max()
+	if amt > mx * 0.05:
+		spread.slips.crashed(amt / mx)
 	if amt > mx * 0.12 and not g.combat.flag_down():
 		g.notify("Hard impact: hull %d%%" % roundi(hull_frac() * 100.0), Color("#ff9a4a"))
 	return amt
@@ -406,9 +445,8 @@ func crash(into: float, k: float, at: Vector2) -> float:
 func spots() -> Array:
 	var out: Array = []
 	sync()
-	for w in wounds():
-		if float(w.get("f", 0.0)) > 0.0:
-			out.append({"id": "fire:%d" % int(w.s), "key": "hull", "kind": "fire", "name": "fire", "share": 0.0, "w": w})
+	for w in fires():
+		out.append({"id": "fire:%d" % int(w.s), "key": "hull", "kind": "fire", "name": "fire", "share": 0.0, "w": w})
 	var sum := 0.0
 	for w in open_wounds():
 		sum += float(w.c)
@@ -465,12 +503,10 @@ func fix_lock(s: Dictionary) -> String:
 		return "Not enough credits for the parts (%s CR)" % g.fmt(c)
 	return ""
 
-## The holes cool and run out of air; a fire burns itself out in time.
+## The holes cool and run out of air.
 func _age(dt: float):
 	for w in wounds():
 		w.t = minf(float(w.t) + dt, 1000.0)
-		if float(w.t) >= FIRE_T:
-			w.f = 0.0
 
 ## Pay for and apply one repair. free: a companion bot did it, from what lay
 ## about (companions.gd).
@@ -566,6 +602,7 @@ func step(dt: float):
 	sync()
 	marks.step()
 	_age(dt)
+	spread.step(dt)
 	if g.get("smoke") == true:
 		puffs.clear()
 		return
@@ -614,9 +651,15 @@ func draw_voxel(v):
 		g.strikes.damage(v, puffs, holes.map(func(q): return q[0]) if not holes.is_empty() else hot_points(), w, holes.map(func(q): return q[2]))
 		if g.strikes.on():
 			_vent(v)
+	var t := float(g.time)
+	var bad: float = maxf(spread.heat(), 1.0 if spread.crit() > 0.0 else 0.0)
+	if bad > 0.0 and not spread.dark() and not g.combat.flag_down():
+		# the reactor glows through the plating aft, faster as it goes
+		var aft: Vector2 = (g.S.player as Vector2) - Vector2.from_angle(float(g.S.facing)) * half_size().x * 0.5
+		var beat := 0.5 + 0.5 * sin(t * (6.0 if spread.crit() <= 0.0 else (12.0 if spread.crit() > 8.0 else 24.0)))
+		v.add_light(aft, 12.0, 60.0 + 90.0 * bad, Color(1.0, 0.22, 0.12), bad * (0.8 + 1.8 * beat))
 	if w <= 0.35:
 		return
-	var t := float(g.time)
 	var k := 0
 	for q in hot_points():
 		var fl := 0.55 + 0.45 * sin(t * (17.0 + k * 5.0) + k)

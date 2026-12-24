@@ -100,6 +100,8 @@ var foeab                 # enemy ship abilities, aces and bosses (src/flight/fo
 var law
 var ups                     # ship upgrades: marks per hull, prices, who fits them (src/core/upgrades.gd)
 var law_card                   # pop-up notices for fines, warrants, scans, arrest (ui/law_card.gd)
+var hull_alarm                 # damage control while something aboard can cost you the ship (ui/hull_alarm.gd)
+var loss_screen                # what went wrong, after losing a ship (ui/loss_screen.gd)
 var smuggling                  # galaxy 6.5: customs hail, contacts, run pay (careers/smuggling.gd)
 var authority                  # galaxy 6.1: who rules each system and its laws (careers/authority.gd)
 var reputation              # faction ranks, unlocks and discounts (src/factions/reputation.gd)
@@ -656,6 +658,10 @@ func _ready():
 	add_child(preload("res://src/ui/event_prompt.gd").new(self))
 	law_card = preload("res://src/ui/law_card.gd").new(self)
 	add_child(law_card)
+	hull_alarm = preload("res://src/ui/hull_alarm.gd").new(self)
+	add_child(hull_alarm)
+	loss_screen = preload("res://src/ui/loss_screen.gd").new(self)
+	add_child(loss_screen)
 	choice = preload("res://src/ui/story_choice.gd").new(self)
 	add_child(choice)
 	scenes = Scenes.new(self)
@@ -1717,6 +1723,10 @@ func do_action(a: String):
 			pilot.fire_missile()
 		"flares":
 			pilot.drop_flares()
+		"damage_control":
+			damage.spread.act()
+		"eject":
+			damage.spread.eject()
 		"sub_aim":
 			pilot.cycle_aim()
 		"missile_cycle":

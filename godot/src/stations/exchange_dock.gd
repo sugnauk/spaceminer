@@ -883,6 +883,8 @@ func _mount(opts: Dictionary):
 
 func _unmount():
 	if node != null:
+		if node.get("aboard") != true:
+			g.damage.spread.undocked()
 		node.queue_free()
 		node = null
 	g.paused = paused_before
