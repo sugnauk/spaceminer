@@ -135,9 +135,14 @@ static func _paint_house(sc, picks, c: Vector2):
 	for i in range(sc.props.size()):
 		var pr: Array = sc.props[i]
 		if str(pr[0]).begins_with("vx_cb_") and (pr[1] as Vector2).distance_to(c) < 1.0:
-			pr = pr.duplicate()
-			pr[0] = WallPaint.on_house(str(pr[0]), picks.graf_cells(Vector2(74, 56)))
-			sc.props[i] = pr
+			var b := WallPaint.house(str(pr[0]), picks.graf_cells(WallPaint.FRONT))
+			if not b.is_empty():
+				pr = pr.duplicate()
+				pr[0] = b.name
+				sc.props[i] = pr
+				var order: float = pr[6] if pr.size() > 6 and pr[6] != null else pr[1].y
+				for q in b.over:
+					sc.props.append([q.name, pr[1] + q.off, 0.0, 1.0, 0, Vector2.ZERO, order + 0.2, q.lift + (float(pr[7]) if pr.size() > 7 else 0.0)])
 			return
 
 static func _standing(m: Dictionary, r: Rect2, n: int, keep: Array, rng: RandomNumberGenerator):
@@ -329,6 +334,7 @@ static func put(sc):
 	for s in shops:
 		if s.zone == "guns":
 			s.name = str(picks.items.GunData.HOUSES[picks.items.house()].name)
+	WallPaint.fronts = {}
 	sc.giants = []
 	for a in m.get("giants", []):
 		sc.giants.append(picks.giant(a))
@@ -371,8 +377,10 @@ static func put(sc):
 				_paint_house(sc, picks, a.host)
 				continue
 			var b: Dictionary = picks.graf_wall(a.room) if a.kind == "tag" else picks.graf(Vector2(110, 90), "floor")
-			if not b.is_empty():
-				sc.props.append([b.name, a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, float(a.z) + (float(a.room.y) - float(b.tall)) * 0.35 if a.kind == "tag" else 0.0])
+			for q in b.get("parts", []):
+				sc.props.append([q.name, a.p + q.off, 0.0, 1.0, 0, Vector2.ZERO, a.order + q.off.y * 0.1, float(a.z) + q.lift + (float(a.room.y) - float(b.tall)) * 0.35])
+			if b.has("name"):
+				sc.props.append([b.name, a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, 0.0])
 			continue
 		if a.kind == "art":
 			var b: Dictionary = picks.art(a.p, a.what, a.room)

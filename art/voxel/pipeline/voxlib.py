@@ -690,6 +690,8 @@ BOOKS = {
         ("cr_iron", "#6b6f78", 0, 0.5),
         ("cr_iron2", "#454952", 0, 0.5),
     ],
+    # The same inks for graffiti (art/wall_paint.gd): matt, a touch bright.
+    "spray": _ad_book("sp_", 0.32),
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

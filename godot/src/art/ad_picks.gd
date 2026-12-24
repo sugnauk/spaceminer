@@ -340,14 +340,14 @@ func graf_cells(room: Vector2) -> String:
 	return best.trim_prefix("graf_")
 
 ## The same as a painted stretch of blockwork for a wall `room` (world units):
-## {name, wide, tall}, {} if none fits.
+## {parts (WallPaint.wall()), wide, tall}, {} if none fits.
 func graf_wall(room: Vector2) -> Dictionary:
 	var u: float = WallPaint.FINE * 1.5
 	var pic := graf_cells(room / u - Vector2(WallPaint.RIM))
 	if pic == "":
 		return {}
 	var c := Vector2(WallPaint.size(pic) + WallPaint.RIM) * u
-	return {"name": WallPaint.on_wall(pic), "wide": c.x, "tall": c.y}
+	return {"parts": WallPaint.wall(pic), "wide": c.x, "tall": c.y}
 
 ## The painted graffiti of one kind (any, concord, rust, outlaw) this place
 ## has: a few in a row of the list, other ones in the system next door and on
