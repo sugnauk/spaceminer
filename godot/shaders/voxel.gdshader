@@ -140,6 +140,8 @@ uniform vec4 hole_rect = vec4(0.0);
 uniform vec4 hole_rect2 = vec4(0.0);            // the narrower bridge and nose ahead of it
 uniform int holes_n = 0;                        // a deck in the hull's own shape: a rect a room instead
 uniform vec4 holes[6];
+uniform vec4 nose_rect = vec4(0.0);             // the nose ahead of the screens (ship_noses.gd): hollow, but for the hull's own side
+uniform vec2 nose_w = vec2(0.0);                // how much narrower the opening is at the front than aft (texels), and how thick that side is
 uniform float stern_x = -1.0;                   // columns aft of this (texel x) are cut down to wall_z too
 uniform float bow_x = 1e6;                     // and forward of this, ahead of the bridge
 uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the ramp)
@@ -298,7 +300,14 @@ bool in_rect(ivec2 c, vec4 r) {
 	return float(c.x) >= r.x && float(c.y) >= r.y && float(c.x) < r.z && float(c.y) < r.w;
 }
 
+bool in_nose(ivec2 c) {
+	if (!in_rect(c, nose_rect)) return false;
+	float in_by = nose_w.x * (float(c.x) - nose_rect.x) / max(nose_rect.z - nose_rect.x, 1.0);
+	return float(c.y) >= nose_rect.y + in_by && float(c.y) < nose_rect.w - in_by;
+}
+
 bool in_hole(ivec2 c) {
+	if (hole_on && in_nose(c)) return true;
 	if (hole_on && holes_n > 0) {
 		for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i])) return true;
 		return in_rect(c, door_rect);
@@ -314,6 +323,12 @@ bool in_hole(ivec2 c) {
 // ribs and nacelles would stand about in the rooms (or the way in).
 int wall(sampler2D tex, ivec2 c, ivec2 size) {
 	if (hgt(tex, c, size) <= 0.0 || in_rect(c, door_rect)) return 0;
+	if (in_nose(c)) {
+		for (int d = 1; d <= int(nose_w.y); d++) {
+			if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 2;
+		}
+		return 0;
+	}
 	if (float(c.x) < stern_x || float(c.x) >= bow_x) return 2;
 	vec4 band = vec4(1.0, 1.0, -1.0, -1.0) * float(wall_w);
 	if (holes_n > 0) {
