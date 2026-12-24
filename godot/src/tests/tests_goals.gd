@@ -14,7 +14,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_split, test_material_trade, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
+	return [test_split, test_material_trade, test_round_trip, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
 		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_folding_wings, test_steering_jets]
 
 func run_all():
@@ -87,7 +87,7 @@ func test_material_trade():
 	ok(maker >= 0 and user >= 0, "a station makes bulk ore and one uses it")
 	g.S.current = g.db.capital_planet(maker)
 	var s0: float = g.market.stock(maker, "bulkore")
-	var price: float = g.industry.material_buy_price(iron)
+	var price: float = g.industry.material_buy_price(iron, 10)
 	ok(g.industry.buy_lock(iron, 10) == "", "the bulk ore maker sells iron")
 	ok(g.industry.buy_material(iron, 10), "buy crafting ore at the exchange")
 	ok(int(g.S.stock[iron]) == 10 and absf(float(g.S.credits) - (10000.0 - price * 10.0)) < 0.01, "paid the station's price")
@@ -102,7 +102,7 @@ func test_material_trade():
 	g.S.current = g.db.capital_planet(user)
 	var u0: float = g.market.stock(user, "bulkore")
 	var cr := float(g.S.credits)
-	var each: float = g.industry.material_sell_price(iron)
+	var each: float = g.industry.material_sell_price(iron, 10)
 	var got: float = g.industry.sell_stock(iron, 10)
 	ok(int(g.S.stock[iron]) == 0 and got > 0.0 and absf(got - each * 10.0) < 0.01, "sold at half the station's rate (%.0f)" % got)
 	ok(absf(g.market.stock(user, "bulkore") - u0 - 10.0 * 7.0 / 18.0) < 0.01, "the units went into the station's store")
@@ -125,6 +125,66 @@ func test_material_trade():
 	ok(g.industry.buy_missing(mats) == "" and int(g.S.stock[iron]) == 8, "buy missing tops the stock up")
 	ok(g.industry.buy_missing_lock(mats) == "Nothing missing", "nothing left to buy")
 
+## Buying materials and selling them straight back never pays, at any station,
+## for anything it buys, whatever is on its shelf and however the trade is
+## split. (Pricing a whole batch at the rate before it moved the store did.)
+func test_round_trip():
+	var ind = g.industry
+	var trades := 0
+	var gains: Array = []
+	for i in range(g.db.res_count):
+		g.S.stock[i] = 0
+	for si in range(g.db.systems.size()):
+		g.S.current = g.db.capital_planet(si)
+		for i in range(g.db.res_count):
+			var k: String = ind.material_good(i)
+			if g.db.is_money(i) or (k != "" and g.market.role(si, k) != "buy"):
+				continue
+			var cap: float = g.market.cap(si)
+			for level in ([0.02, 0.05, 0.1, 0.14, 0.2, 0.3, 0.5, 0.75, 0.98] if k != "" else [1.0]):
+				for way in [[10, 10], [10, 1], [1, 10], [60, 60]]:
+					if k != "":
+						g.market.inv(si)[k] = cap * level
+					var n: int = maxi(way[0], way[1])
+					if ind.buy_lock(i, n) != "":
+						continue
+					g.S.credits = 1e7
+					for b in range(n / int(way[0])):
+						ind.buy_material(i, way[0])
+					var paid := 1e7 - float(g.S.credits)
+					for s in range(n / int(way[1])):
+						ind.sell_stock(i, way[1])
+					trades += 1
+					if paid <= 0.0 or int(g.S.stock[i]) != 0 or float(g.S.credits) > 1e7:
+						gains.append("%s at %s, %d%% full, %s: %.0f" % [str(g.db.res(i).name), g.universe.station_name(si), int(level * 100.0), str(way), float(g.S.credits) - 1e7])
+						g.S.stock[i] = 0
+	ok(trades > 1000 and gains.is_empty(), "no round trip at a station gains money (%d tried) %s" % [trades, str(gains.slice(0, 5))])
+	# one lot pays what the same units pay one at a time
+	var user := station_with("bulkore", "buy")
+	var iron := idx("Iron")
+	g.S.current = g.db.capital_planet(user)
+	var shelf: Dictionary = g.market.inv(user)
+	var got := {}
+	for lot in [60, 1]:
+		shelf["bulkore"] = 5.0
+		g.S.stock[iron] = 60
+		got[lot] = 0.0
+		for s in range(60 / int(lot)):
+			got[lot] = float(got[lot]) + ind.sell_stock(iron, lot)
+	ok(absf(float(got[60]) / float(got[1]) - 1.0) < 0.02, "one lot pays what singles do (%.0f, %.0f)" % [float(got[60]), float(got[1])])
+	# ores that share a store: the hold's offer is what it pays
+	for i in range(g.S.cargo.size()):
+		g.S.cargo[i] = 0
+	shelf["bulkore"] = 5.0
+	for i in [iron, idx("Nickel")]:
+		g.progress.discover(i, g.S.player)      # catalogued already: no bounty in the sums
+	g.S.cargo[iron] = 30
+	g.S.cargo[idx("Nickel")] = 30
+	var offer: float = ind.hold_offer().cr
+	var cr := float(g.S.credits)
+	ind.sell_hold()
+	ok(offer > 0.0 and absf(float(g.S.credits) - cr - offer) <= 1.0, "the hold sells for its offer (%.0f, offered %.0f)" % [float(g.S.credits) - cr, offer])
+
 ## One economy, stage 3: craft costs and goal shortfalls are priced from
 ## this system's station stores.
 func test_local_cost():
@@ -135,7 +195,7 @@ func test_local_cost():
 	var v: Dictionary = g.industry.local_value(iron)
 	ok(bool(v.local) and absf(float(v.cr) - g.industry.material_buy_price(iron)) < 0.01, "iron costs the maker's price")
 	var c: Dictionary = g.industry.local_cost({iron: 10})
-	ok(absf(float(c.cr) - float(v.cr) * 10.0) < 0.01 and bool(c.local), "a set of materials sums local prices")
+	ok(absf(float(c.cr) - g.industry.material_buy_price(iron, 10) * 10.0) < 0.01 and bool(c.local), "a set of materials sums local prices")
 	# a short store makes crafting dearer
 	var d: Dictionary = g.market.inv(maker)
 	d["bulkore"] = 1.0

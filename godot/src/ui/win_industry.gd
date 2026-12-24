@@ -90,13 +90,13 @@ func build_industry():
 		if have <= 0 and not g.S.discovered.get(str(i), false):
 			continue
 		var r: Dictionary = g.db.res(i)
-		var bp: float = g.industry.material_buy_price(i)
+		var bp: float = g.industry.material_buy_price(i, 10)
 		var bl: String = g.industry.buy_lock(i, 10)
 		var sl: String = g.industry.sell_lock(i, 10)
 		var gk: String = g.industry.material_good(i)
 		var as_good := ("  (trades as %s)" % g.merchant.goods_name(gk)) if gk != "" else ""
 		var buy := ui.shop_gate(ui.btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0 or bl != "", (bl if bl != "" else "10 for " + g.fmt(bp * 10.0) + " CR") + as_good, 8), "gear", true, "Buy")
-		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0 or sl != "", (sl if sl != "" else "About " + g.fmt(g.industry.material_sell_price(i)) + " CR each") + as_good, 8), "gear", true, "Sell")
+		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0 or sl != "", (sl if sl != "" else "About " + g.fmt(g.industry.material_sell_price(i, clampi(have, 1, 10))) + " CR each") + as_good, 8), "gear", true, "Sell")
 		var card := Page.card(ui, Page.cell_w(sg), {"col": g.db.rarity_color(g.db.rarity(i)), "title": r.name, "dim": have <= 0,
 			"tag": "%d" % have, "tag_col": Color.WHITE, "sub": "Tier %d" % g.db.tier(i), "acts": [buy, sell]}.merged(Models.res(g, i)))
 		sg.add_child(card)
