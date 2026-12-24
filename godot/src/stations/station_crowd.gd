@@ -124,8 +124,8 @@ func make_npc(f: int) -> Dictionary:
 	var green := float(mix.get("thessil", 0.0))
 	var home: bool = room.has_method("is_quarter") and room.is_quarter(f)
 	if home:
-		share = OruunQuarter.SHARE
-		green = OruunQuarter.GREEN
+		share = room.quarter.share
+		green = room.quarter.green
 	if or_rng.randf() < share:
 		# they do the same jobs as everyone: a guard stays a guard
 		look = Oruun.worker(style, or_rng, room.HALL_SLOT) if style in ["guard", "crew"] else Oruun.passer(or_rng, cloth, home)
