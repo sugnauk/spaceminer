@@ -85,7 +85,7 @@ static func _lay(m: Dictionary, kind: String, c: PackedVector2Array, l: int):
 					under = mini(under, int(m.lv[i2]))
 					if int(m.surf[i2]) in [Kit.PLAZA, Kit.PATH]:
 						m.surf[i2] = Kit.G             # no road under the bridge
-		m.bare.append(Rect2i(Gen.tile_of(p) - Vector2i(2, 2), Vector2i(5, 5)))
+		m.bare.append(Rect2i(Gen.tile_of(p) - Vector2i(3, 3), Vector2i(7, 7)))
 	for e in [[at[0], at[1] - at[0]], [at[n], at[n - 1] - at[n]]]:
 		var out: Vector2 = (e[1] as Vector2).normalized()
 		for s in [-1.0, 1.0]:
