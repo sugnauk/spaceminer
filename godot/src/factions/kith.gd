@@ -9,7 +9,9 @@ extends RefCounted
 ##   2 Friend     FRIEND points: `gifts[2]`
 ##   3 Partner    the joint project with a human ship maker (PROJECT) is
 ##                finished (`made`): `gifts[3]`. Points stop at CAP until then
-##   4 Kin        not open yet: points stop at CAP_PARTNER
+##   4 Kin        their story aboard the Fermata is finished (`chain`, in
+##                tools/content_kin.py): their two ships are yours
+##                (careers/laurels.gd). Points stop at CAP_PARTNER until then
 ##
 ## They sell none of what they build. A gift waits at the envoy's desk
 ## (stations/kith_desk.gd) until you fetch it, and is never taken back; while
@@ -32,17 +34,19 @@ const WORK_T := 900.0                 # s before the desk has other work
 const HARM := {"assault": 40.0, "kill": 120.0}
 const RACES := {
 	"oruun": {"name": "The Oruun", "short": "Oruun", "org": "oruun", "system": "crossroads", "envoy": "Envoy Solune", "from": "ORUUN QUARTER",
-		"first": "bells", "jobs": ["choir", "hush", "tune", "bells"], "hull": "vx_oruun", "gifts": {1: "glimmer", 2: "cutter", 3: "chorus"},
+		"first": "bells", "jobs": ["choir", "hush", "tune", "bells"], "hull": "vx_oruun", "gifts": {1: "glimmer", 2: "cutter", 3: "chorus"}, "chain": "open_song", "ships": "a Cantor and a Chorale",
 		"col": Color("#c79bff"), "partner": "the makers build something with you", "later": "The makers will call for you when they are ready", "one": "Do their first delivery to be a Guest",
 		"calls": {1: "The bells arrived singing. Come and see me at the quarter. Somebody small would like to meet you.",
 			2: "We have talked about you, friend. That is what the makers called you, not I. Come to my desk, they have left something for you.",
-			3: "It sang, partner. Theirs and ours, one note, and nobody could say afterwards which half was whose. The makers have built a second one. It is on my desk, and it is yours."}},
+			3: "It sang, partner. Theirs and ours, one note, and nobody could say afterwards which half was whose. The makers have built a second one. It is on my desk, and it is yours.",
+			4: "There is a word we use for the ones we sing with when nobody is listening. I have never had to say it to a human. Kin. There are two ships in the harbour with your name over the hatch. A Cantor and a Chorale. They were never for sale, and they are not a payment. They are what family flies."}},
 	"thessil": {"name": "The Thessil", "short": "Thessil", "org": "thessil", "system": "crossroads", "envoy": "Envoy Imbry", "from": "THE GLASSHOUSE, CROSSROADS",
-		"first": "sow", "jobs": ["rounds", "herd", "blight", "sow"], "hull": "vx_thessil", "gifts": {1: "sprig", 2: "bloom", 3: "graft"},
+		"first": "sow", "jobs": ["rounds", "herd", "blight", "sow"], "hull": "vx_thessil", "gifts": {1: "sprig", 2: "bloom", 3: "graft"}, "chain": "first_bloom", "ships": "a Samara and an Arbour",
 		"col": Color("#8fcd6e"), "partner": "the growers raise something with you", "later": "The growers will call for you when it is ripe", "one": "Do their first sowing run to be a Guest",
 		"calls": {1: "The rocks have taken. I can see green from my window. Come by the glasshouse when you can, one of the seedlings has climbed out of its pot and is asking for you.",
 			2: "We don't say friend quickly, so I'm saying it slowly. Friend. There's something on my desk that we only give to people who bring others home.",
-			3: "She heals, partner. I went out and put my hand on the plating to be sure. We've raised a cutting from the same root, and it's leaning towards your ship already. Come and fetch it."}},
+			3: "She heals, partner. I went out and put my hand on the plating to be sure. We've raised a cutting from the same root, and it's leaning towards your ship already. Come and fetch it.",
+			4: "Kin. There, I've said it, and I only cried a little. We lay a ship down when somebody is born to us. We laid down two when you came back up that ramp. A Samara and an Arbour. They're yours, they know your step already, and they don't like to be left alone too long."}},
 }
 const GIFTS := {
 	"glimmer": {"name": "Glimmer", "model": "vx_bot_glimmer", "how": "Take it with you",
@@ -121,7 +125,7 @@ func trust(race: String) -> int:
 	if not RACES.has(race) or not st().first.has(race):
 		return 0
 	if st().made.has(race):
-		return 3
+		return 4 if bool(g.story.rec(str(RACES[race].chain)).closed) else 3
 	return 2 if g.orgs.value(str(RACES[race].org)) >= FRIEND else 1
 
 ## What orgs.gd calls your rank with them, and what the next one takes.
@@ -136,8 +140,10 @@ func next_text(race: String) -> String:
 			return str(RACES[race].one)
 		1:
 			return "%d to Friend" % ceili(FRIEND - v)
+	if trust(race) == 4:
+		return "You are family"
 	if trust(race) == 3:
-		return "Nobody outside the family stands closer"
+		return "%s: finish it to be Kin" % str(g.story.def(str(RACES[race].chain)).name)
 	if st().proj.has(race):
 		return "%s, with %s: %d of 3 done" % [str(PROJECT[race].title), str(PROJECT[race].maker), int(st().proj[race])]
 	return "%s (%d to go)" % [str(RACES[race].later), ceili(CAP - v)]
@@ -146,6 +152,8 @@ func next_text(race: String) -> String:
 func cap(org: String) -> float:
 	var r := race_of(org)
 	if r == "":
+		return INF
+	if trust(r) == 4:
 		return INF
 	return CAP_PARTNER if st().made.has(r) else CAP
 

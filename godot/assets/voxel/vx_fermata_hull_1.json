@@ -1,0 +1,13 @@
+{
+ "name": "vx_fermata_hull_1",
+ "voxel": 1.5,
+ "w": 88,
+ "h": 546,
+ "pad": 1,
+ "depth": 104,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "base": -38,
+ "anchors": {},
+ "parts": {}
+}
