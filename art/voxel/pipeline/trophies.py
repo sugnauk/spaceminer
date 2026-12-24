@@ -5,7 +5,9 @@
     python3 art/voxel/pipeline/trophies.py /tmp/poses [names...] [--fast]
 
   vx_gb_trophy_stand, _gold   the stand, and the one for an Elite kill
-  vx_gb_trophy_<kind>         the whole beast in small, on a piece of its country
+  vx_gb_trophy_<kind>         the whole beast in small, in a scene of its country
+                              that fills the stand's top; its water and lava move
+  vx_gb_toy_<bit>             what drifts through the scenes (BITS)
 
 A figure is the beast itself: trophy_pose.gd poses it with the code that draws
 it in its fight and lists its parts; here they are put together and cut into
@@ -47,6 +49,37 @@ def part(name):
     return _parts[name]
 
 
+def rim(x, y, half=(23.6, 16.6), r=3.6):
+    """How far outside the stand's top a place is (less than 0: on it)."""
+    a, b = np.abs(x) - half[0] + r, np.abs(y) - half[1] + r
+    return np.hypot(np.maximum(a, 0), np.maximum(b, 0)) + np.minimum(np.maximum(a, b), 0) - r
+
+
+def near(on, n):
+    """on, n cells wider all round."""
+    for _ in range(n):
+        p = np.pad(on, 1)
+        on = p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
+    return on
+
+
+def bump(x, y, at, h, w):
+    return h * np.exp(-((x - at[0]) ** 2 + (y - at[1]) ** 2) / w ** 2)
+
+
+def track(x, y, pts):
+    """How far a place is from a line through pts, and how far along it, 0 to 1."""
+    best, along = np.full(np.broadcast(x, y).shape, 1e9), np.zeros(np.broadcast(x, y).shape)
+    n = len(pts) - 1
+    for i in range(n):
+        (ax, ay), (bx, by) = pts[i], pts[i + 1]
+        u = np.clip(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2), 0, 1)
+        d = np.hypot(x - ax - u * (bx - ax), y - ay - u * (by - ay))
+        along = np.where(d < best, (i + u) / n, along)
+        best = np.minimum(best, d)
+    return best, along
+
+
 class Figure:
     def __init__(self, k, size, mid, ground):
         """k: how much smaller than life. size: the box, in voxels. mid: the
@@ -57,6 +90,7 @@ class Figure:
         self.half = np.array([self.g.shape[0], self.g.shape[1], 0]) * CELL / 2
         self.mid = np.array([mid[0], mid[1], 0.0])
         self.book = 0
+        self.beast = None                                      # what the beast itself fills
 
     def axes(self):
         return [(np.arange(n) + 0.5) * CELL - h for n, h in zip(self.g.shape, self.half)]
@@ -69,6 +103,7 @@ class Figure:
         with open(path) as f:
             for p in json.load(f)["parts"]:
                 self.put(*p)
+        self.beast = self.g > 0
 
     def put(self, name, at, bx, by, bz, pivot, only, low, upto):
         src, cell, book = part(name)
@@ -114,23 +149,96 @@ class Figure:
         on = np.broadcast_to(on, self.g.shape)
         self.g[on if over else on & (self.g == 0)] = V.M[mat]
 
-    def land(self, rx, ry, h, mats, seed, cut="ter"):
-        """A round piece of country under it: h (x, y) -> height; mats from the
-        top down, the last for the cut edge."""
+    def flat_noise(self, scale, seed):
+        return noise3(self.g.shape[:2] + (1,), scale, seed)
+
+    def on(self, *mats):
+        return np.isin(self.g, [V.M[q] for q in mats])
+
+    def land(self, h, mats, cut, seed):
+        """A block of country that fills the stand's top from edge to edge, cut
+        off square like a slice of cake. h (x, y, n, fine) -> how high the
+        ground is; mats: the ground and its two other tones; cut: the layers
+        seen in the cut sides from the top down, [how deep it goes, material, seam]."""
         X, Y, Z = self.grid()
-        n = noise3(self.g.shape[:2] + (1,), 12, seed)
-        fine = noise3(self.g.shape[:2] + (1,), 3.2, seed + 1)
-        r = (np.abs(X / rx) ** 2.6 + np.abs(Y / ry) ** 2.6) ** (1 / 2.6)
-        top = h(X, Y, n, fine)
-        on = (r < 1) & (Z < top - 1.4 * np.clip((r - 0.93) / 0.07, 0, 1) ** 2)
-        t = n * 0.6 + fine * 0.4
-        self.fill(on, mats[0])
-        ground = on & (self.g == V.M[mats[0]])
-        self.fill(ground & (t > 0.52), mats[1], True)
-        self.fill(ground & (t < 0.36), mats[2], True)
-        self.fill(ground & (Z < top - 1.6) & (r > 0.9), mats[3], True)
-        self.fill(ground & (Z < top - 1.6) & (r > 0.9) & (np.sin(Z * 3.4 + n * 5) > 0.6), mats[4], True)
-        return r, top
+        n, fine = self.flat_noise(12, seed), self.flat_noise(3.2, seed + 1)
+        edge = rim(X, Y)
+        top = np.broadcast_to(h(X, Y, n, fine), n.shape)
+        self.top, self.edge = top, edge
+        land = (edge < 0) & (Z < top - 0.8 * np.clip(1 + edge / 0.8, 0, 1)) & (self.g == 0)
+        t = np.broadcast_to(n * 0.6 + fine * 0.4, self.g.shape)
+        self.g[land] = V.M[mats[0]]
+        self.g[land & (t > 0.52)] = V.M[mats[1]]
+        self.g[land & (t < 0.36)] = V.M[mats[2]]
+        deep = top - Z + (self.flat_noise(7, seed + 2) - 0.5) * 1.6
+        side = land & (edge > -1.3)
+        last = 0.9
+        for to, mat, seam in cut:
+            band = side & (deep >= last) & (deep < to)
+            self.g[band] = V.M[mat]
+            self.g[band & (np.sin(Z * 3.1 + n * 9) > 0.72)] = V.M[seam]
+            last = to
+        return top
+
+    def pour(self, where, level, mat, bank=None):
+        """Liquid lying at one height (or a height a place) in a bed cut out of
+        the land: it runs over the edge of the stand where the bed does."""
+        Z = self.grid()[2]
+        where = np.broadcast_to(where, self.g.shape[:2] + (1,)) & (self.edge < 0)
+        ground = self.g > 0
+        if self.beast is not None:
+            ground = ground & ~self.beast
+        self.g[ground & where & (Z >= level)] = 0
+        self.g[where & (Z < level) & (Z >= level - 1.2) & (ground | (self.g == 0))] = V.M[mat]
+        if bank:
+            wide = near(where[..., 0], 2)[..., None] & ~where & (self.edge < 0)
+            self.g[ground & wide & (Z > level - 1.5) & (Z < self.top)] = V.M[bank]
+
+    def spike(self, x, y, h, r, mats, seed, lean=(0.0, 0.0), foot=0.0, sharp=1.0):
+        """A crag, a tree or a tooth of ice: wide below, a point above."""
+        X, Y, Z = self.grid()
+        u = np.clip((Z - foot) / h, 0, 1)
+        n = noise3(self.g.shape, 4.0, seed)
+        cx, cy = X - x - lean[0] * u * h, Y - y - lean[1] * u * h
+        a = np.arctan2(cy, cx)
+        wide = r * (1 - u ** sharp) * (0.78 + 0.45 * n + 0.12 * np.sin(a * 5 + seed))
+        on = (np.hypot(cx, cy) < wide) & (Z >= foot) & (Z < foot + h) & (self.edge < -0.2) & (self.g == 0)
+        lit = np.broadcast_to(np.sin(a * 5 + seed + n * 4), on.shape)
+        self.g[on] = V.M[mats[0]]
+        self.g[on & (lit > 0.45)] = V.M[mats[1]]
+        self.g[on & (lit < -0.55)] = V.M[mats[2]]
+
+    def slab(self, at, r, thick, tilt, mats, seed):
+        """A broken plate (ice, crust) lying at a slant: mats top and side."""
+        X, Y, Z = self.grid()
+        x, y = X - at[0], Y - at[1]
+        rng = np.random.default_rng(seed)
+        far = np.max([(x * math.cos(q) + y * math.sin(q)) / w for q, w in
+                      [(k * math.tau / 6 + rng.uniform(-0.35, 0.35), r * rng.uniform(0.75, 1.1)) for k in range(6)]], 0)
+        z = Z - at[2] - x * tilt[0] - y * tilt[1]
+        on = (far < 1) & (z < 0) & (z > -thick) & (self.edge < 0) & (self.g == 0)
+        self.g[on] = V.M[mats[1]]
+        self.g[on & (z > -0.55)] = V.M[mats[0]]
+
+    def columns(self, where, h, size, mats, seed):
+        """Basalt: six-sided columns that stand to their own heights. h (x, y) at a column's middle."""
+        X, Y, Z = self.grid()
+        i, j = np.meshgrid(np.arange(-24, 25), np.arange(-24, 25), indexing="ij")
+        rng = np.random.default_rng(seed)
+        px, py = ((i + 0.5 * (j % 2)) * size).ravel(), (j * size * 0.866).ravel()
+        x, y = (np.broadcast_to(q[..., 0], self.g.shape[:2]) for q in (X, Y))
+        d = np.hypot(x[..., None] - px, y[..., None] - py)
+        o = np.argsort(d, -1)[..., :2]
+        near1, near2 = (np.take_along_axis(d, o[..., k:k + 1], -1)[..., 0] for k in (0, 1))
+        k = o[..., 0]
+        tall = np.round((h(px, py) + rng.uniform(-1.4, 1.4, len(px))) / 0.8) * 0.8
+        top, seam = tall[k][..., None], (near2 - near1 < 0.42)[..., None]
+        on = where & (Z < top - 0.8 * seam) & (self.edge < 0) & (self.g == 0)
+        tone = rng.integers(0, 2, len(px))[k][..., None]
+        self.g[on] = V.M[mats[0]]
+        self.g[on & (tone == 1)] = V.M[mats[1]]
+        self.g[on & seam] = V.M[mats[2]]
+        self.g[on & ~seam & (Z > top - 0.5)] = V.M[mats[3]]
 
     def done(self):
         g = self.g
@@ -153,60 +261,155 @@ class Figure:
 
 
 def kraken(pose):
-    f = Figure(0.19, (80, 72, 72), (0, 14), 3.4)
+    """Up through the ice of its lake: broken plates round it, a pressure ridge
+    behind, and the dark water under the ice in the cut sides."""
+    f = Figure(0.174, (80, 72, 84), (0, 14), 7.2)
     f.pose(pose)
     X, Y, Z = f.grid()
-    r, top = f.land(23, 17, lambda x, y, n, q: 3.2 + 0.5 * (n > 0.5), ("ice_white", "ice_top", "ice_blue", "ice_deep", "ice_blue"), 5)
-    hole = np.hypot(X / 1.1, Y - 0.5) + noise3(f.g.shape[:2] + (1,), 5, 9) * 3        # broken open round it
-    g = np.isin(f.g, [V.M[q] for q in ("ice_white", "ice_top", "ice_blue")])
-    f.g[g & np.broadcast_to((hole < 11.5) & (Z > 2.2), g.shape)] = 0
-    f.fill((hole < 13) & (Z < 2.2), "ice_water", True)
+    f.land(lambda x, y, n, q: 6.9 + 1.0 * (n > 0.42) + 0.9 * (n > 0.62) + 1.6 * np.clip((-y - 8) / 8, 0, 1) * (0.4 + n),
+           ("ice_white", "ice_top", "ice_blue"), ((1.9, "ice_top", "ice_white"), (2.9, "ice_blue", "ice_white"), (4.2, "ice_deep", "ice_blue"), (99, "ice_dark", "ice_deep")), 5)
+    hole = np.hypot(X / 1.22, Y - 0.5) + f.flat_noise(5, 9) * 4
+    f.pour(hole < 13.0, 4.8, "liq_water", "ice_blue")
     a = np.arctan2(Y, X)
-    crack = np.abs(np.sin(a * 3.5 + noise3(f.g.shape[:2] + (1,), 7, 11) * 3)) < 0.07
-    f.fill(g & (f.g > 0) & crack & (hole >= 11.5) & (Z > top - 0.9), "ice_deep", True)
+    crack = (np.abs(np.sin(a * 3.5 + f.flat_noise(7, 11) * 3)) < 0.07) & (hole >= 13)
+    f.g[f.on("ice_white", "ice_top", "ice_blue") & ~f.beast & crack & (Z > f.top - 1.3)] = 0
+    for i, (x, y, r, tx, ty) in enumerate(((-12.5, 8.8, 4.4, -0.55, 0.45), (12.0, 10.8, 4.0, 0.60, 0.40), (1.0, 13.4, 3.4, 0.15, 0.75), (-15.5, -4.0, 4.0, -0.75, 0.10), (16.4, -2.5, 4.0, 0.70, -0.1), (7.0, 13.6, 2.2, 0.3, 0.3), (-6.5, 13.4, 2.0, -0.3, 0.1))):
+        f.slab((x, y, 8.6), r, 1.5, (tx, ty), ("ice_top", "ice_blue"), 60 + i)
+    for i, (x, y, h, r, l) in enumerate(((-20.5, -12.5, 14, 4.0, 0.12), (-16.5, -14.0, 9.5, 3.4, 0.2), (-21, -6.5, 7, 2.8, 0.2), (19.5, -12.8, 11, 3.8, -0.16), (14.5, -14.2, 7.5, 3.0, -0.2), (21.3, -7.0, 6, 2.4, -0.2), (-21.3, 11.5, 4, 2.0, 0.2), (21.0, 12.5, 5, 2.2, -0.15))):
+        f.spike(x, y, h, r, ("ice_white", "ice_top", "ice_blue"), 70 + i, (l, 0.05), 7.0, 1.7)
+    f.g[(np.hypot(X - 18.2, Y - 6.0) < 0.35) & (Z < 16.5) & (Z > 7) & (f.g == 0)] = V.M["kr_beak"]          # someone marked thin ice
+    f.g[(np.abs(Y - 6.0) < 0.3) & (X > 18.2) & (X < 21.4) & (np.abs(Z - 15.2) < 1.3 - (X - 18.2) * 0.3) & (f.g == 0)] = V.M["lamp_red"]
     return f.done()
 
 
 def worm(pose):
-    f = Figure(0.155, (96, 80, 72), (12, 14), 3.6)
+    """Out of the side of a dune: a sunk ring where it broke the sand, wind-cut
+    rock behind, and old bones in the layers below."""
+    f = Figure(0.148, (96, 80, 84), (12, 14), 7.2)
     f.pose(pose)
+    X, Y, Z = f.grid()
 
     def dune(x, y, n, q):
-        hill = sum(h * np.exp(-((x - a) ** 2 + (y - b) ** 2) / w) for a, b, h, w in ((-2, -4, 2.8, 34), (-13, 4, 2.2, 20), (17, -9, 1.6, 20)))
-        return 3.4 + hill + 0.35 * np.sin(x * 1.1 + y * 0.5 + n * 7)
-    f.land(26, 17, dune, ("wm_crust", "wood_warm", "wm_sheen", "wm_hide", "wm_sheen"), 21)
+        crest = -7.5 + 3.0 * np.sin(x * 0.16 + 0.8)
+        back = np.where(y < crest, np.exp(-((y - crest) / 9.0) ** 2), np.exp(-((y - crest) / 4.6) ** 2)) * (4.6 + 2.4 * np.sin(x * 0.19 + 2.2))
+        ring = np.hypot(x + 2, (y + 3) * 1.15)
+        pit = 1.9 * np.exp(-((ring - 9.5) / 2.2) ** 2) - 1.6 * np.exp(-(ring / 6.5) ** 2)
+        tail = np.hypot(x + 17, y - 7)
+        pit = pit + 1.3 * np.exp(-((tail - 5.5) / 1.4) ** 2)
+        return 6.4 + back + pit + bump(x, y, (17, 13), 5.0, 6) + bump(x, y, (-5, 16), 1.8, 6) - bump(x, y, (6, 16), 1.6, 4) + 0.38 * np.sin(x * 0.9 + y * 1.5 + n * 6)
+    f.land(dune, ("wm_crust", "wood_warm", "wm_sheen"), ((1.8, "wood_warm", "wm_crust"), (3.6, "wm_crust", "wm_sheen"), (5.0, "wm_sheen", "wood_warm"), (99, "wm_hide", "wm_sheen")), 21)
+    rock = ("rust", "wood_warm", "wm_sheen")
+    for i, (x, y, h, r, l) in enumerate(((20.0, -12.0, 15, 4.2, -0.10), (15.2, -14.0, 9.5, 3.2, 0.06), (21.5, -6.8, 6.5, 2.4, -0.1), (-21.0, -13.0, 13, 3.4, 0.12), (-20.4, 12.6, 6.5, 2.8, 0.1), (-16.4, 14.8, 3.2, 1.8, 0.1))):
+        f.spike(x, y, h, r, rock, 80 + i, (l, 0.0), 5.0, 3.0)
+    tall = f.on(*rock) & (Z > f.top + 0.4) & ~f.beast & (np.sin(Z * 1.7) > 0.55)       # its layers
+    f.g[tall] = V.M["wm_hide"]
+    burrow = np.hypot(X + 9.0, (Z - 2.9) * 1.1)                                         # its old tunnel, and what it ate
+    front = (Y > 14.2) & ~f.beast & (f.g > 0)
+    f.g[front & (burrow < 3.1)] = V.M["wm_hide2"]
+    f.g[front & (burrow < 2.4)] = 0
+    f.fill((burrow < 3.1) & (Y > 13.0) & (Y < 14.6), "wm_rim", True)
+    for i in range(7):
+        rib = np.abs(X - 4.0 - i * 1.6 - 0.12 * (4 - Z) ** 2) < 0.45
+        f.g[front & (Y > 15.6) & rib & (Z > 0.9 + 0.15 * i) & (Z < 4.0)] = V.M["wm_bone2"]
+    f.g[front & (Y > 15.6) & (np.abs(Z - 4.0 + 0.1 * (X - 3)) < 0.42) & (X > 2.6) & (X < 14.6)] = V.M["wm_bone"]
     return f.done()
 
 
 def hill(pose):
-    f = Figure(0.18, (90, 80, 60), (30, 22), 3.4)
+    """Out for a walk in its own valley: a rock step behind it, a stream that
+    falls off the step and runs round to the front, pines, and roots below."""
+    f = Figure(0.18, (90, 80, 72), (30, 22), 7.4)
     f.pose(pose)
-    f.land(27, 18, lambda x, y, n, q: 3.0 + 0.9 * (q > 0.55) + 0.5 * n, ("hb_turf", "banner", "st_moss3", "bark2", "bark"), 31)
+    X, Y, Z = f.grid()
+    line = ((17.5, -17), (17.5, -9.5), (20.5, -1), (19.5, 6), (13, 10.5), (10, 18))
+    d, u = track(X, Y, line)
+
+    def valley(x, y, n, q):
+        lip = -9.5 + 2.2 * np.sin(x * 0.35) + 2 * n
+        step = 6.4 * np.clip((lip - y) / 0.9, 0, 1) * np.clip((x - 4) / 4, 0, 1) + 3.6 * np.clip((-10 + 2 * n - y) / 1.0, 0, 1) * np.clip((-x - 2) / 4, 0, 1)
+        return 6.7 + step + bump(x, y, (-15, 14), 2.6, 7) + bump(x, y, (20, 15), 1.8, 5) + 0.8 * (q > 0.55) + 0.5 * n - 1.0 * np.clip(1 - (d - 1.6) / 2.2, 0, 1)
+    f.land(valley, ("hb_turf", "ter_grass2", "ter_grass3"), ((1.7, "bark", "ter_dirt"), (4.2, "ter_dirt2", "bark"), (99, "rock3", "rock2")), 31)
+    cliff = f.on("hb_turf", "ter_grass2", "ter_grass3") & ~f.beast & (Z < f.top - 1.2) & (Z > 6)
+    f.g[cliff] = V.M["rock2"]
+    f.g[cliff & (np.sin(Z * 2.6 + f.flat_noise(5, 33) * 6) > 0.5)] = V.M["rock3"]
+    upper = Y < -9.5
+    f.pour((d < 1.9) & upper, 12.2, "liq_water", "rock4")
+    f.pour((d < 1.7 + 0.5 * np.sin(u * 20)) & ~upper, 6.2, "liq_water", "rock4")
+    f.g[(d < 1.9) & (np.abs(Y + 9.4) < 0.7) & (Z < 12.2) & (Z > 5) & ~f.beast] = V.M["liq_water"]                # the fall
+    f.fill((np.hypot(X - 17.5, Y + 8.2) < 2.4) & (Z < 6.6) & (Z > 5.8) & (f.flat_noise(1.5, 35) > 0.5), "vapour", True)
+    front = (d < 2.0) & (Y > 16.0) & (Z < 6.2) & (f.edge < 0) & (f.g > 0)
+    f.g[front] = V.M["liq_water"]
+    for i, (x, y, h, r) in enumerate(((11.5, -13.5, 11, 2.7), (22.0, -13.2, 9, 2.2), (-20.8, -13.3, 12, 2.8), (-15.6, -14.4, 9, 2.3), (-21.6, 5.5, 8.5, 2.3), (-20.6, 12.8, 7, 2.1), (22.0, 13.0, 8, 2.2), (17.6, 14.4, 5.5, 1.7), (-12.8, 15.0, 4.5, 1.5))):
+        gx, gy = int((x + f.half[0]) / CELL), int((y + f.half[1]) / CELL)
+        foot = float(f.top[gx, gy, 0]) - 0.4
+        f.fill((np.hypot(X - x, Y - y) < 0.55) & (Z >= foot) & (Z < foot + 2.4), "bark")
+        for k in range(3):
+            f.spike(x, y, h * 0.46, r * (1 - 0.24 * k), ("pine1", "leaf2", "pine2"), 90 + i * 3 + k, (0, 0), foot + 1.6 + h * 0.24 * k, 1.0)
+    for i, (x, y, h, r) in enumerate(((14.5, 14.6, 3.2, 1.9), (-7.0, 14.6, 2.6, 1.7), (22.0, 3.0, 3.4, 1.7), (13.6, -6.6, 3.0, 1.8))):
+        f.spike(x, y, h, r, ("rock4", "ore_grey", "rock2"), 120 + i, (0, 0), 6.0, 3.0)
+    dots = f.flat_noise(1.2, 37)
+    grass = f.on("hb_turf", "ter_grass2") & ~f.beast & (Z > f.top - 1.0) & (f.edge < -1)
+    f.g[grass & (dots > 0.86)] = V.M["ter_flower"]
+    f.g[grass & (dots < 0.10)] = V.M["hb_tip"]
     return f.done()
 
 
 def ray(pose):
-    f = Figure(0.168, (90, 84, 60), (0, 0), 6.0)
+    """Over the tops: crags that stand out of a sea of cloud, storm glass where
+    the lightning struck, and a hunter's copper rod."""
+    f = Figure(0.168, (90, 84, 72), (0, 0), 11.0)
     f.pose(pose)
     X, Y, Z = f.grid()
-    f.land(19, 15, lambda x, y, n, q: 2.6 + 7.0 * np.exp(-((x + 2) ** 2 + (y + 1) ** 2) / 34.0) * (0.7 + 0.6 * n) + 1.2 * n + 0.5 * (q > 0.6),
-           ("ry_rock", "ry_rock2", "ry_rock4", "ry_rock3", "ry_rock2"), 41)
-    f.fill((np.hypot(X, Y) < 0.75) & (Z < 22), "ry_glass")            # the rod it flies on
+
+    def crags(x, y, n, q):
+        return 4.6 + bump(x, y, (-1, 1), 8.0, 5.5) * (0.75 + 0.5 * n) + bump(x, y, (-19, -12), 6, 6) + bump(x, y, (19, 11), 4.5, 6) + bump(x, y, (-19, 12), 3, 5) + 1.6 * n + 0.6 * (q > 0.6)
+    f.land(crags, ("ry_rock", "ry_rock2", "ry_rock4"), ((2.0, "ry_rock", "ry_rock4"), (3.6, "ry_rock2", "ry_rock"), (99, "ry_rock3", "ry_rock")), 41)
+    rock = ("ry_rock", "ry_rock4", "ry_rock2")
+    for i, (x, y, h, r, l) in enumerate(((-19.5, -12.0, 23, 4.6, 0.05), (-14.0, -13.6, 15, 3.4, 0.10), (-21.4, -5.5, 11, 2.8, 0.1), (19.8, -12.6, 13, 4.0, -0.08), (14.6, -14.4, 8.5, 2.8, 0), (20.4, 11.0, 9.5, 3.4, -0.06), (15.6, 14.0, 5, 2.4, 0.1), (-20.2, 12.4, 7.5, 3.0, 0.08), (-3.5, 13.6, 4.5, 2.4, 0.0))):
+        f.spike(x, y, h, r, rock, 130 + i, (l, 0.0), 3.5, 1.9)
+    puff = f.flat_noise(5.5, 45) * 0.65 + f.flat_noise(2.4, 46) * 0.35                    # cloud, lying in every hollow
+    cloud = 5.4 + 3.6 * np.clip(puff - 0.34, 0, 1)
+    in_it = (f.edge < 0) & (Z < cloud - 1.2 * np.clip(1 + f.edge / 1.2, 0, 1)) & (Z > 3.6) & (f.g == 0) & (puff > 0.36)
+    f.g[in_it] = V.M["vapour2"]
+    f.g[in_it & (Z > cloud - 0.9)] = V.M["vapour"]
+    f.g[in_it & (puff < 0.44)] = V.M["ry_edge"]
+    for i, (x, y, h, r, l) in enumerate(((8.6, 9.5, 5.5, 1.1, 0.25), (10.6, 10.6, 3.8, 0.9, 0.5), (7.0, 11.0, 3.4, 0.9, -0.4), (-9.4, 8.0, 4.0, 0.9, -0.3), (-8.0, 9.4, 3.0, 0.8, 0.3))):
+        f.spike(x, y, h, r, ("ry_glass", "ry_glow2", "ry_glass2"), 150 + i, (l, 0.1), 4.6, 1.2)
+    f.g[(np.hypot(X - 19.8, Y - 11.0) < 0.38) & (Z < 20.5) & (Z > 10) & (f.g == 0)] = V.M["ry_copper"]
+    for z in (15.0, 17.2, 19.4):
+        f.g[(np.hypot(X - 19.8, Y - 11.0) < 1.0) & (np.abs(Z - z) < 0.3) & (f.g == 0)] = V.M["ry_copper2"]
+    f.fill((np.hypot(X, Y) < 0.75) & (Z < 27), "ry_glass")                                # the rod it flies on
     return f.done()
 
 
 def crab(pose):
-    f = Figure(0.142, (92, 80, 56), (4, 22), 3.4)
+    """Home: basalt steps, a vent that pours a river of lava round it and over the front."""
+    f = Figure(0.142, (92, 80, 68), (4, 22), 7.4)
     f.pose(pose)
     for a, b in (("cr_rim", "cr_rock2"), ("cr_rock4", "cr_rock3")):    # its seams are finer than a cell: fewer tones, or it is all specks
         f.g[f.g == V.M[a]] = V.M[b]
+        f.beast = f.g > 0
     X, Y, Z = f.grid()
-    r, top = f.land(27, 18, lambda x, y, n, q: 3.0 + 0.7 * n + 0.6 * (q > 0.6), ("cr_ash3", "cr_bone3", "cr_ash", "cr_rock2", "cr_rim"), 51)
-    g = np.isin(f.g, [V.M[q] for q in ("cr_ash", "cr_ash3", "cr_bone3")]) & (Z > top - 1.2)
-    n = noise3(f.g.shape[:2] + (1,), 24, 53) + 0.12 * noise3(f.g.shape[:2] + (1,), 5, 54)
-    pool = np.minimum(np.hypot((X - 1) / 1.7, Y - 14.5) + 1.6, np.hypot((X - 16) / 1.3, Y + 10)) + 5 * n         # lava, darker than the beast's own light
-    for wide, mat in ((7.6, "cr_rim"), (6.7, "cr_glow4"), (5.6, "cr_glow3")):
-        f.fill(g & (pool < wide) & (r < 0.95), mat, True)
+    line = ((-18.5, -11.5), (-21, -4), (-20, 5), (-14, 12), (-4, 13.6), (2, 18))
+    d, u = track(X, Y, line)
+    wide = 1.9 + 0.7 * np.sin(u * 17) + 1.4 * f.flat_noise(6, 52)
+
+    def slag(x, y, n, q):
+        return 6.6 + 1.2 * n + bump(x, y, (11, 16), 1.8, 6) + 0.6 * (q > 0.6) + bump(x, y, (-18.5, -12), 9.5, 5.0) + 0.9 * np.clip(1 - np.abs(d - wide - 1.0) / 1.4, 0, 1)
+    f.land(slag, ("cr_ash3", "cr_bone3", "cr_ash"), ((1.8, "cr_rock3", "cr_ash"), (4.0, "cr_rock", "cr_rock2"), (99, "cr_rim", "cr_rock2")), 51)
+    veins = (np.abs(f.flat_noise(6, 58) - 0.5) < 0.035) | (np.abs(noise3(f.g.shape, 5, 57) - 0.5) < 0.03)
+    f.g[(f.edge > -1.0) & (Z < 4.6) & (f.g > 0) & ~f.beast & veins] = V.M["cr_glow3"]                       # still hot below
+    level = 6.2 + 8.0 * np.clip(1 - u * 4.2, 0, 1)
+    f.pour(d < wide, np.round(level / 0.8) * 0.8, "liq_lava", "cr_rim")
+    f.g[(d < wide) & (Y > 16.0) & (Z < 6.2) & (f.edge < 0) & ~f.beast] = V.M["liq_lava"]                     # over the front
+    f.pour(np.hypot((X - 19.5) / 1.1, Y - 11.5) + 2.0 * f.flat_noise(5, 54) < 4.4, 6.2, "liq_lava", "cr_rim")
+    for x, y, r in ((-20, 1, 1.0), (-9.5, 13.4, 1.1), (18.6, 11.0, 1.2), (20.4, 13.0, 0.8)):              # crust afloat on it
+        f.slab((x, y, 6.9), r, 0.9, (0.06, 0.04), ("cr_ash2", "cr_rim"), int(x * 3 + 200))
+    f.columns((X > 5) & (Y < -8.5 + 0.22 * (X - 14)) | (X > 19.0) & (Y < 3),
+              lambda x, y: 7.0 + 9.0 * np.clip((x - 4) / 16, 0, 1) * np.clip((-y - 1) / 13, 0, 1) + 1.0, 2.3, ("cr_rock", "cr_rock2", "cr_char", "cr_rock3"), 55)
+    f.columns((X < -10) & (X > -23) & (Y > 14.2) | (X < -21.8) & (Y > 7), lambda x, y: 8.4 + 0 * x, 2.0, ("cr_rock", "cr_rock2", "cr_char", "cr_rock3"), 56)
+    for i, (x, y, h, r) in enumerate(((11.6, 14.4, 2.4, 1.3), (13.6, 13.6, 1.8, 1.0))):
+        f.spike(x, y, h, r, ("cr_sulph", "cr_sulph", "cr_sulph2"), 160 + i, (0, 0), 6.6, 2.0)
     return f.done()
 
 
@@ -237,10 +440,43 @@ def stand(gold=False):
     return m
 
 
+def bits(name):
+    """What moves in the scenes (giants.gd _figure_air): a flake, a grain, a
+    spark, a puff in three sizes, a bird with its wings up and down, two bolts."""
+    m = V.Model(12, 12, 26 if name.startswith("bolt") else 8)
+    X, Y, Z = m._grid()
+    m.soft = False
+    if name in ("snow", "sand", "ember"):
+        m.box(-0.5, -0.5, 0, 0.5, 0.5, 1, {"snow": "white", "sand": "ter_sand", "ember": "fire_yellow"}[name])
+    elif name.startswith(("smoke", "mist")):
+        r = (1.3, 2.0, 2.7)[int(name[-1])]
+        n = noise3(m.g.shape, 3, 7 + int(name[-1]))
+        flat = (1.0, 1.0) if name[0] == "s" else (1.7, 2.0)            # mist lies in a sheet
+        m.fill(np.sqrt((X / flat[0]) ** 2 + Y ** 2 + ((Z - 3) * flat[1]) ** 2) < r * (0.35 + 1.2 * n), "smoke" if name[0] == "s" else "vapour")
+    elif name.startswith("bird"):
+        up = 0.8 if name[-1] == "0" else -0.5
+        m.box(-0.5, -1, 1.5, 0.5, 1, 2, "ivory")
+        for s in (-1, 1):
+            m.box(min(s * 0.5, s * 1.5), -0.5, 1.5 + up * 0.5, max(s * 0.5, s * 1.5), 0.5, 2 + up * 0.5, "ivory")
+            m.box(min(s * 1.5, s * 2.5), -0.5, 1.5 + up, max(s * 1.5, s * 2.5), 0.5, 2 + up, "ivory2")
+    else:
+        rng = np.random.default_rng(3 + int(name[-1]))
+        x, y = 0.0, 0.0
+        for z in range(0, 26, 3):
+            nx, ny = float(rng.uniform(-2.6, 2.6)) + z * 0.08, float(rng.uniform(-1, 1))
+            m.bar((x, y, z), (nx, ny, min(z + 3, 25.5)), 0.55, "engine_hot")
+            x, y = nx, ny
+    m.extra["true_shade"] = True
+    return m
+
+
+BITS = ["snow", "sand", "ember", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
 FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "crab": crab}
 
 
 def make(n, poses):
+    if n in BITS:
+        return bits(n)
     return stand(n == "gold") if n in ("stand", "gold") else FIGURES[n](os.path.join(poses, n + ".json"))
 
 
@@ -248,11 +484,11 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     slow = "--fast" not in sys.argv
     poses = args.pop(0) if args and os.path.isdir(args[0]) else ""
-    for n in args or ["stand", "gold"] + (list(FIGURES) if poses else []):
+    for n in args or ["stand", "gold"] + BITS + (list(FIGURES) if poses else []):
         m = make(n, poses)
         w = (m.sx + 2) * (m.sz + 1)
         assert w <= 16384, "%s: a sheet of %d is too wide" % (n, w)
-        m.export("vx_gb_trophy_" + n, blend=slow, preview=slow)
+        m.export(("vx_gb_toy_" if n in BITS else "vx_gb_trophy_") + n, blend=slow, preview=slow)
         print(n, m.g.shape, "sheet", w)
 
 
