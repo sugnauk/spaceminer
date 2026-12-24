@@ -2,7 +2,7 @@
  "name": "vx_sk_mace_deck_1",
  "voxel": 1.5,
  "w": 546,
- "h": 290,
+ "h": 322,
  "pad": 1,
  "depth": 4,
  "volume_atlas": true,

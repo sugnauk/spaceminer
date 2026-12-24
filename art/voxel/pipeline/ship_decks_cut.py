@@ -21,10 +21,10 @@ from ship_decks_kit import (K, M, UMB, WAR, barrel, bear, bench, book, bridge, c
 SHAPES = {
     "merlin": (7, [("nose", 2, 2), ("bridge", 3, 2), ("hab", 4, 0), ("cargo", 3, 1)]),
     "goshawk": (13, [("nose", 2, 4), ("bridge", 3, 3), ("hab", 5, 1), ("workdeck", 5, 0), ("cargo", 4, 3)]),
-    "gyrfalcon": (21, [("nose", 2, 6), ("bridge", 3, 6), ("hab", 10, 0), ("crew", 7, 0), ("workdeck", 9, 0), ("cargo", 8, 0), ("bay", 15, 0), ("engine", 2, 0)]),
+    "gyrfalcon": (21, [("nose", 2, 6), ("bridge", 3, 4), ("hab", 10, 0), ("crew", 7, 0), ("workdeck", 9, 0), ("cargo", 8, 0), ("bay", 15, 0), ("engine", 2, 0)]),
     "buckler": (7, [("nose", 2, 2), ("bridge", 3, 2), ("hab", 4, 0), ("cargo", 3, 1)]),
-    "mace": (17, [("nose", 2, 5), ("bridge", 3, 4), ("hab", 5, 0), ("crew", 3, 0), ("workdeck", 4, 1), ("cargo", 3, 4)]),
-    "claymore": (21, [("nose", 2, 6), ("bridge", 3, 6), ("hab", 11, 0), ("crew", 7, 0), ("workdeck", 9, 0), ("cargo", 14, 0)]),
+    "mace": (17, [("nose", 2, 5), ("bridge", 3, 3), ("hab", 5, 0), ("crew", 4, 0), ("workdeck", 4, 1), ("cargo", 3, 4)]),
+    "claymore": (21, [("nose", 2, 6), ("bridge", 3, 4), ("hab", 11, 0), ("crew", 7, 0), ("workdeck", 9, 0), ("cargo", 14, 0)]),
 }
 
 
@@ -557,7 +557,7 @@ def mace_deck():
     rug(d, 1.6, 6.5, 7.4, 9.4, "war_red2", "gold2", 0.15)
     c = at["crew"]
     d.planks(c, ("bark", "wood_warm2"), "bark2", 8, "y", 13)
-    rug(d, 6.6, 10.7, 10.4, 12.4, "olive2", "ivory2", 0.12)
+    rug(d, 6.6, 10.8, 10.4, 13.2, "olive2", "ivory2", 0.12)
     w = at["workdeck"]
     row = np.floor(d.Y * 3.2)
     u = np.mod(d.X * 3 + (row % 2) * 0.5, 1) - 0.5
@@ -566,9 +566,9 @@ def mace_deck():
     d.put(w & (np.abs(u) ** 3 + np.abs(v) ** 3 < 0.09), "ter_conc")
     d.put(w & (np.abs(u) ** 3 + np.abs(v) ** 3 < 0.09) & (np.mod(np.floor(d.X * 3 + (row % 2) * 0.5) * 5 + row * 3, 7) < 2), "ter_conc2")
     for k in range(5):
-        r, a = polar(d, 8.1 + (k % 2) * 0.8, 13.7 + k * 0.62)
+        r, a = polar(d, 8.1 + (k % 2) * 0.8, 14.7 + k * 0.62)
         d.put(w & (r < 0.2) & (r > 0.12) & (np.abs(a - 90) > 40), "steel2", 1)
-    hold(d, at["cargo"], 17, 20, ((4, 18, 3, 2), (10, 18, 3, 2)))
+    hold(d, at["cargo"], 18, 21, ((4, 19, 3, 2), (10, 19, 3, 2)))
     return d
 
 

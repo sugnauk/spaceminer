@@ -5,7 +5,8 @@ extends RefCounted
 ## art/voxel/pipeline/ship_decks_cut.py; sizes and rooms also in its SHAPES).
 ## Every deck stays inside its hull's outline: narrow at the bridge, wider
 ## where the wings grow out of it. ship_layout.GROWN sets each hull over its
-## deck so that this holds: change the two together.
+## deck so that this holds: change the two together. "bow": the hull round the
+## bridge is cut to the wall's height too (hull_cut.gd).
 
 const WARM := Color(1.0, 0.76, 0.48)
 const FIRE := Color(1.0, 0.5, 0.18)
@@ -21,7 +22,7 @@ const BERTHS := {}
 const PLANS := {
 	# a falconer's loft: she has the best seat aboard
 	"merlin": {
-		"size": [7, 12], "own": true,
+		"size": [7, 12], "own": true, "bow": true,
 		"rooms": [["nose", 2, 2], ["bridge", 3, 2], ["hab", 4, 0], ["cargo", 3, 1]],
 		"doors": {5: 3, 9: 3}, "parts": [],
 		"fit": [["fridge", 0.5, 5.4], ["locker", 1.5, 5.4], ["stand", 2.5, 5.45], ["bunk", 6.42, 7.75, "cot"], ["bench", 2.0, 9.4], ["wall", 5.0, 9.4]],
@@ -34,7 +35,7 @@ const PLANS := {
 	},
 	# a perfumer, and a turret asleep in the next room
 	"goshawk": {
-		"size": [13, 19], "own": true,
+		"size": [13, 19], "own": true, "bow": true,
 		"rooms": [["nose", 2, 4], ["bridge", 3, 3], ["hab", 5, 1], ["workdeck", 5, 0], ["cargo", 4, 3]],
 		"doors": {5: 6, 10: 6, 15: 6}, "parts": [],
 		"fit": [
@@ -62,8 +63,8 @@ const PLANS := {
 	},
 	# an ice rink in the dark, wide as the ship
 	"gyrfalcon": {
-		"size": [21, 56], "own": true,
-		"rooms": [["nose", 2, 6], ["bridge", 3, 6], ["hab", 10, 0], ["crew", 7, 0], ["workdeck", 9, 0], ["cargo", 8, 0], ["bay", 15, 0], ["engine", 2, 0]],
+		"size": [21, 56], "own": true, "bow": true,
+		"rooms": [["nose", 2, 6], ["bridge", 3, 4], ["hab", 10, 0], ["crew", 7, 0], ["workdeck", 9, 0], ["cargo", 8, 0], ["bay", 15, 0], ["engine", 2, 0]],
 		"doors": {5: 10, 15: 10, 22: 10, 31: 10, 39: 10, 54: 10}, "parts": [],
 		"fit": [
 			["fridge", 6.6, 5.4], ["fridge", 7.6, 5.4], ["locker", 8.6, 5.4],
@@ -103,7 +104,7 @@ const PLANS := {
 	},
 	# a painter of coats of arms: the ship is one, after all
 	"buckler": {
-		"size": [7, 12], "own": true,
+		"size": [7, 12], "own": true, "bow": true,
 		"rooms": [["nose", 2, 2], ["bridge", 3, 2], ["hab", 4, 0], ["cargo", 3, 1]],
 		"doors": {5: 3, 9: 3}, "parts": [],
 		"fit": [["fridge", 0.5, 5.4], ["tiny_locker", 1.5, 5.4], ["stand", 2.5, 5.45], ["bunk", 6.42, 7.75, "cot"], ["bench", 2.0, 9.4], ["wall", 5.0, 9.4]],
@@ -116,15 +117,15 @@ const PLANS := {
 	},
 	# a village smithy; the village is five people
 	"mace": {
-		"size": [17, 20], "own": true,
-		"rooms": [["nose", 2, 5], ["bridge", 3, 4], ["hab", 5, 0], ["crew", 3, 0], ["workdeck", 4, 1], ["cargo", 3, 4]],
-		"doors": {5: 8, 10: 8, 13: 8, 17: 8}, "parts": [],
+		"size": [17, 21], "own": true, "bow": true,
+		"rooms": [["nose", 2, 5], ["bridge", 3, 3], ["hab", 5, 0], ["crew", 4, 0], ["workdeck", 4, 1], ["cargo", 3, 4]],
+		"doors": {5: 8, 10: 8, 14: 8, 18: 8}, "parts": [],
 		"fit": [
 			["galley", 1.2, 5.4], ["fridge", 2.8, 5.4], ["med_station", 3.9, 5.4],
 			["bunk", 0.8, 11.5, "cot_a"], ["bunk", 2.3, 11.5, "cot_b"], ["bunk", 14.7, 11.5, "cot_b"], ["bunk", 16.2, 11.5, "cot_a"],
 			["locker", 3.8, 10.4], ["locker", 4.8, 10.4], ["locker", 11.2, 10.4],
-			["wall", 10.4, 13.4], ["wall", 12.5, 13.4], ["bench", 14.7, 13.4],
-			["stand", 4.6, 17.45], ["stand", 5.7, 17.45], ["stand", 11.3, 17.45], ["stand", 12.4, 17.45]],
+			["wall", 10.4, 14.4], ["wall", 12.5, 14.4], ["bench", 14.7, 14.4],
+			["stand", 4.6, 18.45], ["stand", 5.7, 18.45], ["stand", 11.3, 18.45], ["stand", 12.4, 18.45]],
 		"set": [
 			["shoes", 6.0, 5.2, [4.5, 5.0, 7.5, 5.35]],
 			["table", 4.4, 7.9, [2.95, 7.35, 5.85, 8.45]],
@@ -132,24 +133,24 @@ const PLANS := {
 			["large_anvil", 12.6, 8.1, [12.32, 7.85, 13.01, 8.35]],
 			["large_armchair", 15.6, 8.4, [15.1, 7.9, 16.1, 8.87]],
 			["large_boots", 6.2, 12.6, [5.64, 12.44, 6.76, 12.76]], ["large_washing", 12.4, 12.4],
-			["shop", 4.2, 13.55, [1.4, 13.18, 7.0, 13.86]],
-			["hammer", 12.6, 15.8, [11.6, 15.1, 13.7, 16.5]],
-			["large_drums", 2.4, 16.2, [1.65, 15.67, 3.24, 16.76]]],
-		"bays": [[4, 18, 3, 2], [10, 18, 3, 2]],
+			["shop", 4.2, 14.55, [1.4, 14.18, 7.0, 14.86]],
+			["hammer", 12.6, 16.8, [11.6, 16.1, 13.7, 17.5]],
+			["large_drums", 2.4, 17.2, [1.65, 16.67, 3.24, 17.76]]],
+		"bays": [[4, 19, 3, 2], [10, 19, 3, 2]],
 		"spots": [
 			["seat", 3.65, 6.95, 90], ["seat", 5.0, 6.95, 90], ["seat", 3.65, 8.9, -90], ["seat", 5.0, 8.9, -90], ["seat", 2.5, 7.9, 0], ["seat", 6.3, 7.9, 180], ["seat", 15.6, 8.4, 90],
 			["brew", 1.2, 6.2, -90], ["bunk", 0.8, 11.45, 90], ["bunk", 2.3, 11.45, 90], ["bunk", 14.7, 11.45, 90], ["bunk", 16.2, 11.45, 90],
-			["helm", 10.1, 3.9, -90], ["gun", 6.9, 3.9, -90], ["engine", 10.6, 15.6, 0], ["med", 3.9, 6.2, -90], ["hold", 8.5, 18.4, 90], ["engine", 4.2, 14.5, -90], ["engine", 14.7, 14.25, -90]],
+			["helm", 10.1, 3.9, -90], ["gun", 6.9, 3.9, -90], ["engine", 10.6, 16.6, 0], ["med", 3.9, 6.2, -90], ["hold", 8.5, 19.4, 90], ["engine", 4.2, 15.5, -90], ["engine", 14.7, 15.25, -90]],
 		"wash": {"bridge": [LAMP, 0.5], "hab": [WARM, 0.35], "crew": [WARM, 0.4], "workdeck": [LAMP, 0.45], "cargo": [LAMP, 0.55]},
 		"lights": [
 			[8.5, 3.2, 2.6, RED, 0.5], [1.4, 6.2, 2.0, WARM, 0.9], [6.0, 6.0, 2.0, LAMP, 0.8], [4.4, 7.8, 2.6, WARM, 1.0], [12.8, 6.7, 3.2, FIRE, 1.5], [13.4, 8.6, 2.2, FIRE, 0.7],
-			[1.8, 11.6, 2.2, WARM, 0.8], [15.2, 11.6, 2.2, WARM, 0.8], [8.5, 11.6, 2.2, LAMP, 0.7], [4.2, 14.6, 2.8, WARM, 1.1], [12.4, 15.4, 2.4, FIRE, 1.0], [8.5, 15.6, 2.4, LAMP, 0.7],
-			[8.5, 18.6, 2.6, LAMP, 0.7]],
+			[1.8, 11.6, 2.2, WARM, 0.8], [15.2, 11.6, 2.2, WARM, 0.8], [8.5, 11.6, 2.2, LAMP, 0.7], [4.2, 15.6, 2.8, WARM, 1.1], [12.4, 16.4, 2.4, FIRE, 1.0], [8.5, 16.6, 2.4, LAMP, 0.7],
+			[8.5, 19.6, 2.6, LAMP, 0.7]],
 	},
 	# a distillery with a battery of guns to keep it in peace
 	"claymore": {
-		"size": [21, 46], "own": true,
-		"rooms": [["nose", 2, 6], ["bridge", 3, 6], ["hab", 11, 0], ["crew", 7, 0], ["workdeck", 9, 0], ["cargo", 14, 0]],
+		"size": [21, 46], "own": true, "bow": true,
+		"rooms": [["nose", 2, 6], ["bridge", 3, 4], ["hab", 11, 0], ["crew", 7, 0], ["workdeck", 9, 0], ["cargo", 14, 0]],
 		"doors": {5: 10, 16: 10, 23: 10, 32: 10}, "parts": [],
 		"fit": [
 			["galley", 1.2, 5.4], ["fridge", 2.8, 5.4], ["fridge", 3.9, 5.4], ["fridge", 5.0, 5.4],
