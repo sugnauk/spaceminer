@@ -36,7 +36,8 @@ const MARKET_B := ["armour", "guns", "pharmacy", "law", "bots", "decor", "module
 const SHOW_SHOPS := ["outfit", "outfit2", "paint", "systems", "ordnance", "gear", "fleet"]
 const SHOP_W := 8
 const SHOP_D := 5
-const TOWERS := ["vx_city_tower_0", "vx_city_tower_1", "vx_city_tower_2", "vx_city_tower_3"]
+const TOWERS := ["vx_city_tower_0", "vx_city_tower_1", "vx_city_tower_2", "vx_city_tower_3", "vx_city_tower_4", "vx_city_tower_5", "vx_city_tower_6", "vx_city_tower_7"]
+const FEW := 4                    # of them a city has: its own skyline, and less to load
 ## Neon posts' light colour comes from the scene look; these are the ad colours.
 
 static func district(site: Dictionary) -> String:
@@ -241,6 +242,17 @@ static func _post(m: Dictionary, p: Vector2):
 	_prop(m, "vx_city_neonpost", p, 1.0, Vector2(6, 6))
 	m.lamps.append(p)
 
+## The towers this city's skyline is made of.
+static func towers(m: Dictionary) -> Array:
+	var a := posmod(hash(int(m.get("own", m.get("seed", 1)))), TOWERS.size())
+	return range(FEW).map(func(i): return TOWERS[(a + i * 3) % TOWERS.size()])
+
+## One of them, never the one drawn just before it.
+static func next_tower(m: Dictionary, rng: RandomNumberGenerator) -> String:
+	var t := towers(m)
+	m.tower_i = (int(m.get("tower_i", 0)) + 1 + rng.randi() % (t.size() - 1)) % t.size()
+	return t[m.tower_i]
+
 ## The wall of megatowers along the back (blocked rows), more down the
 ## sides, and the city's arcology behind the middle.
 static func _skyline(m: Dictionary, rng: RandomNumberGenerator):
@@ -253,14 +265,14 @@ static func _skyline(m: Dictionary, rng: RandomNumberGenerator):
 		if absf(x - mid) < 4.5 * k:
 			x = mid + 4.5 * k
 			continue
-		var tw: String = TOWERS[rng.randi() % TOWERS.size()]
+		var tw := next_tower(m, rng)
 		_prop(m, tw, Vector2(x * T, rng.randf_range(5.6, 7.6) * T), rng.randf_range(0.9, 1.15) * k, Vector2(64.0 * k, 40))
 		x += rng.randf_range(3.2, 4.4) * lerpf(1.0, k, 0.85)
 	_prop(m, "vx_city_arcology", Vector2(mid * T, 6.6 * T), k, Vector2(110.0 * k, 60))
 	var y := 14.0 if not m.joined else INF       # in the whole city housing stands there (city_form.gd)
 	while y < float(H) - 14.0:
 		for sx in [1.2, float(W) - 1.2]:
-			_prop(m, TOWERS[rng.randi() % TOWERS.size()], Vector2(sx * T, y * T), rng.randf_range(0.8, 1.0), Vector2(48, 40))
+			_prop(m, next_tower(m, rng), Vector2(sx * T, y * T), rng.randf_range(0.8, 1.0), Vector2(48, 40))
 		y += rng.randf_range(6.0, 8.0)
 
 const TRAIN_CAR := 193.5          # from the middle of one car of the mag-train to the next

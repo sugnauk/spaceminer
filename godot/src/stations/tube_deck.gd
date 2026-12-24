@@ -30,7 +30,7 @@ const TOWERS := {
 	-1: [[], 4.0, 62.0, 220.0],       # a tall house and a low one (houses.gd deals them)
 	-2: [[], 3.0, 62.0, 116.0],
 	-3: [["vx_cb_spire"], 4.0, 50.0, 236.0],
-	-4: [["vx_city_tower_0", "vx_city_tower_1", "vx_city_tower_2", "vx_city_tower_3"], 2.5, 40.0, 226.0],
+	-4: [["vx_city_tower_0", "vx_city_tower_1", "vx_city_tower_2", "vx_city_tower_3", "vx_city_tower_4", "vx_city_tower_5", "vx_city_tower_6", "vx_city_tower_7"], 2.5, 40.0, 316.0],
 	-5: [["vx_city_arcology"], 3.5, 60.0, 300.0]}
 const TRACK := 33.0             # from the middle of the line to the middle of a track
 const CAR := 243.0              # from one car of a train to the next
