@@ -4043,7 +4043,7 @@ func test_hangar_scale():
 		var dims := _hull_dims(str(h.key))
 		var fits := false
 		for b in sp.bays:
-			if str(b.cls) == c and HS.fits(b, int(sp.bay_d), dims, c):
+			if str(b.cls) == c and HS.fits(b, int(sp.bay_d), dims, c, str(h.key)):
 				fits = true
 		if not fits:
 			nofit.append(str(h.key))
@@ -4082,7 +4082,7 @@ func test_hangar_scale():
 		var hg = ex.node
 		var key := str(g.db.hull(hi).key)
 		ok(hg.size == HS.size_for_class(c) and hg.ship != null, "hangar scale: the %s lands in the %s hangar" % [key, hg.size])
-		ok(is_equal_approx(hg.fit_scale("vx_ship_" + key), SL.hull_k(c)), "hangar scale: the %s is drawn at %.1fx" % [key, SL.hull_k(c)])
+		ok(is_equal_approx(hg.fit_scale("vx_ship_" + key), SL.hull_k(c, key)), "hangar scale: the %s is drawn at %.1fx" % [key, SL.hull_k(c)])
 		deck_rows[c] = int(hg.ship.deck) * int(hg.ship.cols)
 		ok(_reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.LIFT_P * hg.T, 20.0), "hangar scale: from the %s's pilot seat you can walk to the lift" % key)
 		ok(hg.lifts.size() == 2 and hg.lifts[0].p.x < hg.bay_centre(hg.bay).x and hg.lifts[1].p.x > hg.bay_centre(hg.bay).x \
@@ -4694,7 +4694,7 @@ func test_ship_hall():
 	var deck_ok := true
 	for d in room.displays:
 		seen[int(d.hull)] = int(d.area)
-		scale_ok = scale_ok and is_equal_approx(float(d.sc), room.ShipLayout.hull_k(str(g.db.hull(int(d.hull)).cls)))
+		scale_ok = scale_ok and is_equal_approx(float(d.sc), room.ShipLayout.hull_k(str(g.db.hull(int(d.hull)).cls), str(g.db.hull(int(d.hull)).key)))
 		deck_ok = deck_ok and (d.deck as Rect2).size.x > 0.0
 	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i)).size()
 	ok(seen.size() == sold and scale_ok and deck_ok, "every ship on sale is there at its real size with a deck (%d of %d)" % [seen.size(), sold])

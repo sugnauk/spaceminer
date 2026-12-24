@@ -415,7 +415,7 @@ func pad_scale() -> float:
 func ground_scale() -> float:
 	if pad_model() == "vx_unit_shuttle":
 		return ShipLayout.hull_k("S") * 2.0
-	return ShipLayout.hull_k(hull_cls())
+	return ShipLayout.hull_k(hull_cls(), str(pad_model()).trim_prefix("vx_ship_"))
 
 ## True while a descent, an ascent or a scene swap of ours is running.
 func busy() -> bool:

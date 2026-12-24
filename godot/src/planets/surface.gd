@@ -1093,7 +1093,7 @@ func _showcase():
 		var spr = vox.sprite(model)
 		var w: float = Voxel.dims(spr).x if spr != null else 80.0
 		var fit := 230.0 if bool(map.displays[j].get("hero", false)) else 118.0
-		var k: float = minf(ShipLayout.hull_k(str(h2.get("cls", "S"))) * (1.4 if fit > 200.0 else 1.0), fit / maxf(1.0, w * V))
+		var k: float = minf(ShipLayout.hull_k(str(h2.get("cls", "S")), str(h2.key)) * (1.4 if fit > 200.0 else 1.0), fit / maxf(1.0, w * V))
 		showcase.append({"p": map.displays[j].p, "model": model, "k": k, "name": str(h2.name)})
 
 ## v0.85: street display stands outside the shops, filled with each shop's
@@ -1274,7 +1274,7 @@ func _place_ship():
 	var h: Dictionary = g.db.hull(int(g.S.hull_id))
 	var cls := str(h.get("cls", "S"))
 	ship_model = "vx_ship_" + str(h.key)
-	ship_k = ShipLayout.hull_k(cls)
+	ship_k = ShipLayout.hull_k(cls, str(h.key))
 	if g.get("landing") != null:
 		g.landing.sync_hull()
 		ship_model = g.landing.pad_model()

@@ -130,7 +130,7 @@ func display(i: int, a: int) -> Dictionary:
 	var h: Dictionary = g.db.hull(i)
 	var m := hull_model(i)
 	var s = vox.sprite(m)
-	var k: float = ShipLayout.hull_k(str(h.cls))
+	var k: float = ShipLayout.hull_k(str(h.cls), str(h.key))
 	var dims: Vector2 = Voxel.dims(s)
 	var mk := 0
 	for z in range(ZONES.size()):
@@ -463,7 +463,7 @@ func add_parked(d: Dictionary, stern: Vector2):
 	var hd: Dictionary = g.db.hull(int(d.hull))
 	var rows: int = ShipLayout.size_for(d.dims, str(hd.cls)).y
 	# the ramp's foot comes out level with the stern, as in the hangars
-	var c: Vector2 = d.p + Vector2(0, maxf(0.0, len / T - float(rows + 2)) * 0.5 * T)
+	var c: Vector2 = d.p + Vector2(0, ShipLayout.hull_ahead(str(d.key), len / T, rows) * T)
 	var sh = ShipLayout.new(str(d.key), c, d.dims, hd)
 	sh.hull_walls = false
 	d.ship = sh

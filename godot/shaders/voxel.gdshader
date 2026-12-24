@@ -138,6 +138,8 @@ uniform float wall_z = 0.0;
 uniform int wall_w = 3;                         // wall thickness in texels (more on finer models)
 uniform vec4 hole_rect = vec4(0.0);
 uniform vec4 hole_rect2 = vec4(0.0);            // the narrower bridge and nose ahead of it
+uniform int holes_n = 0;                        // a deck in the hull's own shape: a rect a room instead
+uniform vec4 holes[6];
 uniform float stern_x = -1.0;                   // columns aft of this (texel x) are cut down to wall_z too
 uniform float bow_x = 1e6;                     // and forward of this, ahead of the bridge
 uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the ramp)
@@ -297,6 +299,10 @@ bool in_rect(ivec2 c, vec4 r) {
 }
 
 bool in_hole(ivec2 c) {
+	if (hole_on && holes_n > 0) {
+		for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i])) return true;
+		return in_rect(c, door_rect);
+	}
 	return hole_on && (in_rect(c, hole_rect) || in_rect(c, hole_rect2) || in_rect(c, door_rect));
 }
 
@@ -310,7 +316,10 @@ int wall(sampler2D tex, ivec2 c, ivec2 size) {
 	if (hgt(tex, c, size) <= 0.0 || in_rect(c, door_rect)) return 0;
 	if (float(c.x) < stern_x || float(c.x) >= bow_x) return 2;
 	vec4 band = vec4(1.0, 1.0, -1.0, -1.0) * float(wall_w);
-	if (in_rect(c, vec4(max(hole_rect.x + band.x, stern_x), hole_rect.yzw + band.yzw)) || in_rect(c, vec4(hole_rect2.xy + band.xy, min(hole_rect2.z + band.z, bow_x), hole_rect2.w + band.w))) return 0;
+	if (holes_n > 0) {
+		for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i] + band)) return 0;
+		return 2;
+	} else if (in_rect(c, vec4(max(hole_rect.x + band.x, stern_x), hole_rect.yzw + band.yzw)) || in_rect(c, vec4(hole_rect2.xy + band.xy, min(hole_rect2.z + band.z, bow_x), hole_rect2.w + band.w))) return 0;
 	for (int d = 1; d <= wall_w; d++) {
 		if (hgt(tex, c + ivec2(d, 0), size) <= 0.0 || hgt(tex, c - ivec2(d, 0), size) <= 0.0
 			|| hgt(tex, c + ivec2(0, d), size) <= 0.0 || hgt(tex, c - ivec2(0, d), size) <= 0.0) return 1;
