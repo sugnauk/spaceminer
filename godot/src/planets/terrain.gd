@@ -223,6 +223,17 @@ func _tiers(c: Vector2i) -> int:
 			return 1
 	return 0
 
+## The terrain shader with one city's paving compiled in (0: none).
+static var _paved := {}
+static func _gen_shader(paving: int) -> Shader:
+	if paving == 0:
+		return GEN_SHADER
+	if not _paved.has(paving):
+		var sh := Shader.new()
+		sh.code = GEN_SHADER.code.replace("#define PAVING 0", "#define PAVING %d" % paving)
+		_paved[paving] = sh
+	return _paved[paving]
+
 func _make(c: Vector2i) -> Dictionary:
 	var tx_n := CHUNK * TX + APRON_NW + APRON_SE
 	var origin := c * CHUNK * TX - Vector2i(APRON_NW, APRON_NW)
@@ -234,7 +245,7 @@ func _make(c: Vector2i) -> Dictionary:
 	var rect := ColorRect.new()
 	rect.size = Vector2(tx_n, tx_n)
 	var mt := ShaderMaterial.new()
-	mt.shader = GEN_SHADER
+	mt.shader = _gen_shader(int(map.get("paving", 0)))
 	mt.set_shader_parameter("tiles", tiles_tex)
 	mt.set_shader_parameter("soft", soft_tex)
 	mt.set_shader_parameter("lie", lie_tex)

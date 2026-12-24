@@ -86,13 +86,13 @@ static func _content_hulls() -> Array:
 static func spec(size: String) -> Dictionary:
 	match size:
 		"S_pad":
-			return {"w": 66, "h": 36, "bay_d": 26, "side": SIDE, "cls": "S", "name": "PAD DECK",
-				"bays": _row(4, 13, SIDE, "S", 11.5), "zoom": 3.6, "wide": 1.4, "pace": 1.0,
+			return {"w": 78, "h": 36, "bay_d": 26, "side": SIDE, "cls": "S", "name": "PAD DECK",
+				"bays": _row(4, 16, SIDE, "S", 11.5), "zoom": 3.6, "wide": 1.4, "pace": 1.0,
 				"lamp": {"col": Color(1.0, 0.84, 0.6), "h": 40.0, "r": 200.0, "every": 7},
 				"sun": 0.9, "amb": Color(0.24, 0.26, 0.32)}
 		"M":
-			return {"w": 92, "h": 46, "bay_d": 36, "side": SIDE, "cls": "M", "name": "HANGAR M",
-				"bays": _row(3, 26, SIDE, "M", 17.0), "zoom": 2.6, "wide": 0.95, "pace": 1.15,
+			return {"w": 110, "h": 56, "bay_d": 46, "side": SIDE, "cls": "M", "name": "HANGAR M",
+				"bays": _row(3, 32, SIDE, "M", 22.0), "zoom": 2.6, "wide": 0.95, "pace": 1.15,
 				"lamp": {"col": Color(1.0, 0.86, 0.66), "h": 70.0, "r": 300.0, "every": 9},
 				"sun": 0.85, "amb": Color(0.23, 0.26, 0.31)}
 		"L":
@@ -103,8 +103,8 @@ static func spec(size: String) -> Dictionary:
 		"XL":
 			var bays: Array = [{"x0": SIDE, "w": 58, "cls": "XL", "cy": 47.0}]
 			for i in range(2):
-				bays.append({"x0": SIDE + 58 + i * 13, "w": 13, "cls": "S", "cy": 81.5})
-			return {"w": 98, "h": 106, "bay_d": 96, "side": SIDE, "cls": "XL", "name": "CAPITAL HANGAR",
+				bays.append({"x0": SIDE + 58 + i * 16, "w": 16, "cls": "S", "cy": 81.5})
+			return {"w": 104, "h": 106, "bay_d": 96, "side": SIDE, "cls": "XL", "name": "CAPITAL HANGAR",
 				"bays": bays, "zoom": 1.35, "wide": 0.4, "pace": 1.55,
 				"lamp": {"col": Color(1.0, 0.82, 0.62), "h": 160.0, "r": 560.0, "every": 16},
 				"sun": 0.75, "amb": Color(0.2, 0.24, 0.32)}
@@ -133,12 +133,13 @@ static func floor_wu(size: String) -> Vector2:
 	return Vector2(floor_size(size)) * ShipLayout.T
 
 ## True-scale length and beam of a hull model in tiles.
-static func hull_tiles(dims: Vector2, cls: String) -> Vector2:
-	return dims * ShipLayout.V * ShipLayout.hull_k(cls) / ShipLayout.T
+static func hull_tiles(dims: Vector2, cls: String, key := "") -> Vector2:
+	return dims * ShipLayout.V * ShipLayout.hull_k(cls, key) / ShipLayout.T
 
 ## Whether a hull of this class (and footprint, in model voxels) fits a bay
 ## and through its space door, with room to spare either side. A new ship that
 ## fails this (test_hangar_scale) needs a bigger bay, not a smaller drawing.
-static func fits(bay: Dictionary, bay_d: int, dims: Vector2, cls: String) -> bool:
-	var t := hull_tiles(dims, cls)
+static func fits(bay: Dictionary, bay_d: int, dims: Vector2, cls: String, key := "") -> bool:
+	var t := hull_tiles(dims, cls, key)
+	t.y *= float(ShipLayout.GROWN.get(key, {}).get("folded", 1.0))      # (it comes in with its wings folded)
 	return t.y <= float(bay.w) * DOOR_K - 0.8 and t.x <= float(bay_d) - 2.0

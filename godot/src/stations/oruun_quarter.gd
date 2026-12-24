@@ -2,8 +2,9 @@ extends RefCounted
 ## The Oruun Quarter: a fifth deck on top of a human station where Oruun
 ## families live (exchange.gd builds it as one more floor, reached by the
 ## same lift; docs/SYSTEMS.md "The Oruun"). A street of homes runs along the
-## mezzanine, with the Envoy's House (kith_desk.gd: their work and gifts) and the Listening
-## Room open among them. Below are the Low Kitchen (three dishes), the court
+## mezzanine, with the Envoy's House (kith_desk.gd: their work and gifts), the
+## Thessil envoy's glasshouse (the same desk for the other people here) and the
+## Listening Room open among them. Below are the Low Kitchen (three dishes), the court
 ## of the Great Chime, the workshop with the technology the Oruun share, and
 ## a garden along a stream.
 ##
@@ -21,7 +22,7 @@ const Vary := preload("res://src/art/vx_vary.gd")
 const SYSTEMS := ["crossroads"]
 const ID := "quarter"
 const KIT := "oruun"
-const FLOOR := {"id": ID, "name": "ORUUN QUARTER", "lv": 5, "w": 48, "stairs": [12, 27, 42], "crowd": 34, "sub": "Homes · kitchen · workshop · envoy", "isles": [], "bays": []}
+const FLOOR := {"id": ID, "name": "ORUUN QUARTER", "lv": 5, "w": 48, "stairs": [12, 27, 42], "crowd": 34, "sub": "Homes · kitchen · workshop · envoys", "isles": [], "bays": []}
 const AISLES := [4.5, 11.0, 21.0, 35.0, 45.5]
 const SHARE := 0.52             # Oruun in the quarter's crowd: the door is open to everyone
 const GREEN := 0.35             # and Thessil among the rest
@@ -37,6 +38,7 @@ const PLACES := {
 	"kitchen": {"zone": -2, "name": "The Low Kitchen", "sub": "Oruun dishes, eat in or take away", "r": [12.0, 14.0, 8.0, 5.0], "entry": [16.0, 19.4]},
 	"workshop": {"zone": -3, "name": "Resonance Workshop", "sub": "What the Oruun build, on show", "r": [36.0, 14.0, 8.0, 7.0], "entry": [40.0, 22.0]},
 	"envoy": {"zone": -4, "name": "Envoy's House", "sub": "Work for the Oruun, and what they give friends", "r": [14.0, 0.0, 6.0, 4.0], "entry": [17.0, 4.6]},
+	"glasshouse": {"zone": -9, "name": "The Glasshouse", "sub": "Work for the Thessil, and what they give friends", "r": [20.4, 0.0, 6.2, 4.0], "entry": [23.5, 4.6]},
 	"listening": {"zone": -5, "name": "Listening Room", "sub": "Stories of the Oruun", "r": [34.0, 0.0, 7.0, 4.0], "entry": [37.5, 4.6]},
 	"chime": {"zone": -7, "name": "The Great Chime", "sub": "The court and its pool", "r": [22.0, 14.0, 12.0, 11.0], "entry": [28.0, 24.4]},
 }
@@ -52,6 +54,10 @@ const TALK := {
 	"envoy": {"name": "Envoy Solune", "verb": "Listen", "lines": [
 		"We hold no territory and want none. We ask for a deck, a dock and honest neighbours, and we pay for them with what we know.",
 		"The work on my desk is ours, and we ask it of nobody we would not eat with. Bring one delivery home whole and you are a guest here. We hear most things."]},
+	"imbry": {"name": "Envoy Imbry", "verb": "Listen", "lines": [
+		"The Oruun gave us this corner because it gets the most lamp. We gave them tomatoes. I think we did better out of it.",
+		"I was a healer for forty years before anyone asked me to be an envoy. It's the same work. You sit, you listen, and you find out where it hurts.",
+		"Our world was all forest, once. The Vharr left the stones. So we're starting again with stones."]},
 	"story": {"name": "Singer Auren", "verb": "Listen", "lines": [
 		"Sit, sit. We do not write our history down. We sing it, and every singer adds one note of their own.",
 		"An Oruun ship has no engine room. It has a choir. Forty voices hold one chord and the hull moves with it. Yes, we get sore throats.",
@@ -205,7 +211,7 @@ func build():
 ## The mezzanine: homes shoulder to shoulder, two rooms open among them.
 func _street():
 	var n := 0
-	for x in [4.4, 10.4, 23.4, 30.0, 44.5]:
+	for x in [4.4, 10.4, 30.0, 44.5]:
 		prop("vx_or_home" + ["", "_v2", "_v3"][n % 3], x, 1.9, Vector2(128, 66))
 		var door: float = x + [-17.0, 15.0, 0.0][n % 3] / 16.0
 		room.lamp(at(door, 4.0))
@@ -213,7 +219,7 @@ func _street():
 		n += 1
 	for x in [7.4, 26.7, 33.2]:
 		lantern(x, 4.0, x > 30.0)
-	for x in [20.7, 41.5, 13.4]:
+	for x in [41.5, 13.4]:
 		prop("vx_or_reeds" + ("_v2" if x < 20.0 else ""), x, 3.7, Vector2(38, 18))
 	# the Envoy's House
 	prop("vx_or_alcove", 17.0, 0.6, Vector2(136, 14))
@@ -226,6 +232,20 @@ func _street():
 	room.lamp(at(17.0, 3.4))
 	room.add_spot("watch", at(15.2, 4.4), -PI * 0.5, 0)
 	sign_over("envoy", 17.0, 0.6, room.DECK_Z + 46.0 * room.V)
+	# the Thessil envoy's glasshouse
+	prop("vx_th_glasshouse", 23.5, 0.6, Vector2(100, 14))
+	prop("vx_th_desk", 23.5, 2.7, Vector2(70, 20))
+	keeper(int(PLACES.glasshouse.zone), "singer", "elder", 23.5, 1.75, PI * 0.5, PLACES.glasshouse.r, false, "imbry")
+	room.keepers.back()["oruun"] = Cast.person("imbry")
+	show(int(PLACES.glasshouse.zone), {"kind": "kith", "key": "thessil"}, 22.7, 2.7, 22.6, 3.9)
+	show(int(PLACES.glasshouse.zone), {"kind": "oruun", "key": "imbry"}, 24.4, 2.7, 24.5, 3.9)
+	prop("vx_th_pot", 20.9, 2.1, Vector2(14, 10))
+	prop("vx_th_pot_v2", 26.1, 1.9, Vector2(14, 10))
+	prop("vx_th_pot_v2", 21.1, 3.5, Vector2(14, 10))
+	room.lamp(at(23.5, 3.4))
+	room.glow(at(23.5, 1.6), 90.0, Color(0.6, 1.0, 0.45, 0.16))
+	room.add_spot("watch", at(25.2, 4.4), -PI * 0.5, 0)
+	sign_over("glasshouse", 23.5, 0.6, room.DECK_Z + 42.0 * room.V)
 	# the Listening Room, on its own terrace (shop_depth.gd LOUNGES)
 	prop("vx_or_alcove", 37.5, 0.6, Vector2(136, 14))
 	prop("vx_or_table", 37.5, 2.5, Vector2(32, 16))

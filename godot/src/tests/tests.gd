@@ -66,6 +66,7 @@ func fresh():
 	g.dens.clear()
 	g.kith.clear()
 	g.ojobs.clear()
+	g.tjobs.clear()
 	g.chop.clear()
 	g.heists.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
@@ -156,6 +157,7 @@ const GROUPS := {
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
+	"thessil": "res://src/tests/tests_thessil.gd",
 	"legacy": "res://src/tests/tests_legacy.gd",
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
@@ -2036,7 +2038,7 @@ func test_bay_exit(ex):
 	for h in g.db.data.HULLS:
 		var m := "vx_ship_" + str(h.key)
 		if str(h.cls) == hg.key_cls(hg.hull_key):
-			var cs: float = hg.ShipLayout.class_scale(str(h.cls))
+			var cs: float = hg.ShipLayout.class_scale(str(h.cls), str(h.key))
 			if hg.door_z(m, hg.bay, cs) < hg.HOVER_Z * cs or hg.hull_run(m, hg.bay, 1.0)[1] != hg.door_z(m, hg.bay, cs):
 				low.append(m)
 	ok(low.is_empty(), "hulls rise to the middle of the door to go through it: " + str(low))

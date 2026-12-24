@@ -315,6 +315,8 @@ static func generate(site: Dictionary, form: Dictionary, key: String) -> Diction
 	Form()._country(m, form, G.ins, W, rng)
 	m.areas = AREAS.duplicate(true)
 	load("res://src/planets/city_adverts.gd").city(m, form, m.areas, open, W, site)
+	m.paving = load("res://src/planets/city_paving.gd").of(site)
+	load("res://src/planets/city_wonders.gd").city(m, m.areas, W, site)      # the moon garden, in the pool
 	load("res://src/planets/city_wear.gd").city(m, form, open, W, site)
 	return m
 
@@ -429,7 +431,6 @@ static func _sink(m: Dictionary, G: Dictionary, rng: RandomNumberGenerator):
 			for dx in [-1, 1]:
 				if not water.call(x + dx, y):
 					_prop(m, "vx_city_rail_y_side", Vector2(x + 0.5 + 0.5 * dx, y + 0.5), Vector2(5, T), 1.5)
-	m.fountain = Vector2(SINK.x, 107.0) * T
 	Gen._kiosk(m, "sf_contracts", Vector2(77.0, 101.0) * T, "Contract board", "vx_int_mission_board", Vector2(60, 10))
 	Gen._kiosk(m, "sf_fab", Vector2(140.0, 101.0) * T, "Fabricator", "vx_int_craft_bench", Vector2(26, 14))
 	# lanterns round the pool, stalls and carts between the shops

@@ -8,6 +8,8 @@ extends RefCounted
 ##   * nail: a wide blast that leaves flesh bleeding;
 ##   * resin: a sheet that holds the feet of whoever steps in, until they
 ##     tear loose. Yours lets you through;
+##   * bloom: the Thessil's flower (factions/kith.gd): heals you and yours near
+##     it, and stands up whoever is down beside it;
 ##   * decoy: a you made of light. To whoever aims at it, it is one of your
 ##     crew (derelict.gd _target_of() and hurt_ally()), so every kind of
 ##     enemy can go for it.
@@ -36,14 +38,21 @@ const RESIN_BOSS := 2.0
 const DECOY_T := 8.0
 const DECOY_HP := 140.0
 const POP_T := 0.35
+const BLOOM_R := 120.0
+const BLOOM_T := 12.0
+const BLOOM_OPEN := 0.8           # s it takes to root and open
+const BLOOM_YOU := 6.0            # health a second
+const BLOOM_CREW := 9.0
+const BLOOM_UP := 3.0             # s beside it until someone who is down gets up
 const HOLO := Color(0.25, 0.9, 1.0)
 ## How far each one reaches, for the ring on the floor.
-const REACH := {"flash": FLASH_R, "foam": 34.0, "nail": NAIL_R, "resin": RESIN_R, "decoy": 14.0}
+const REACH := {"flash": FLASH_R, "foam": 34.0, "nail": NAIL_R, "resin": RESIN_R, "decoy": 14.0, "bloom": BLOOM_R}
 
 var s                             # the scene
 var foams: Array = []             # {p, box, t, k}: a lump of a wall
 var pools: Array = []             # {p, t, gobs, held: {enemy n: seconds}}
 var decoys: Array = []            # {p, hp, max_hp, t, face, walk, ...}
+var blooms: Array = []            # {p, t, a}
 var pops: Array = []              # {p, t, r}: flash charges going off
 
 func _init(scene):
@@ -60,6 +69,9 @@ func burst(nd: Dictionary):
 			_flash(p)
 		"foam":
 			_foam(p, (p - (nd.p0 as Vector2)).normalized())
+		"bloom":
+			blooms.append({"p": p, "t": 0.0, "a": s.rng.randf() * TAU})
+			s.g.audio.play("or_ring", Vector2.ZERO, -6.0, 1.2)
 		"nail":
 			_nail(p, bool(nd.player))
 		"resin":
@@ -200,7 +212,28 @@ func stops(b: Dictionary, np: Vector2) -> bool:
 			return true
 	return false
 
+## Health for whoever of yours stands near an open flower.
+func _bloom(q: Dictionary, dt: float):
+	if float(q.t) < BLOOM_OPEN:
+		return
+	if not s.dead and (s.player.p as Vector2).distance_to(q.p) < BLOOM_R:
+		s.player.hp = maxf(float(s.player.hp), minf(s.g.personal.max_hp(), float(s.player.hp) + BLOOM_YOU * dt))
+	for a in s.allies + ([s.vip] if not s.vip.is_empty() else []):
+		if not a.has("hp") or not a.has("max_hp") or a.get("dead", false) or (a.p as Vector2).distance_to(q.p) > BLOOM_R:
+			continue
+		if a.get("down", false):
+			a.mending = float(a.get("mending", 0.0)) + dt
+			if float(a.mending) >= BLOOM_UP:
+				a.mending = 0.0
+				s.revive(a)
+		elif float(a.hp) > 0.0:
+			a.hp = maxf(float(a.hp), minf(float(a.max_hp), float(a.hp) + BLOOM_CREW * dt))
+
 func step(dt: float):
+	for q in blooms:
+		q.t = float(q.t) + dt
+		_bloom(q, dt)
+	blooms = blooms.filter(func(q): return float(q.t) < BLOOM_T)
 	for q in pops:
 		q.t = float(q.t) + dt
 	pops = pops.filter(func(q): return float(q.t) < POP_T)
@@ -232,6 +265,16 @@ func step(dt: float):
 
 func draw(v):
 	var none := Color(0, 0, 0, 1)
+	for q in blooms:
+		if s.visible_at(q.p, BLOOM_R):
+			var z: float = s.ground_lift(q.p)
+			var open := clampf(float(q.t) / BLOOM_OPEN, 0.0, 1.0) * clampf((BLOOM_T - float(q.t)) / 0.9, 0.0, 1.0)
+			v.put("vx_th_bloom%d" % clampi(1 + int(open * 2.99), 1, 3), q.p, float(q.a), 0.6, none, z, q.p.y)
+			v.add_light(q.p, z + 26.0, BLOOM_R * (0.8 + 0.7 * open), Color(1.0, 0.65, 0.8).lerp(Color(0.6, 1.0, 0.5), 0.5 + 0.5 * sin(s.t * 2.0)), 2.4 * open)
+			for i in range(14):             # pollen, drifting out as far as it heals
+				var u := fposmod(s.t * 0.28 + i * 0.618, 1.0)
+				var at: Vector2 = q.p + Vector2.from_angle(float(q.a) + i * 2.4 + u * 0.8) * BLOOM_R * 0.95 * u
+				Energy.orb(v, at, 1.2 * open * sin(u * PI), v.energy(Color(1.0, 0.55, 0.7) if i % 3 == 0 else Color(0.45, 0.95, 0.3), 0.0, 0.35), s.t, z + 12.0 + 12.0 * sin(u * PI), at.y + 0.2)
 	for q in pools:
 		if s.visible_at(q.p, RESIN_R + 10.0):
 			var z: float = s.ground_lift(q.p)

@@ -33,7 +33,8 @@ const KINDS := {
 	"deep": ["vx_dp_worm_head", BEAST], "build": ["vx_struct_outpost", THING], "clear": ["vx_crusher", THING], "rivallab": ["vx_den_lab", THING],
 	"patrol": ["vx_police_outrider", SHIP], "supply": ["vx_unit_freighter", SHIP], "land": ["vx_sf_buoy", THING],
 	"satheft": ["vx_junk_sat_eye", THING], "repair": ["vx_junk_sat_comms", THING], "haul": ["vx_int_crate_2x2", THING],
-	"bells": ["vx_or_bells", THING], "hush": ["vx_oruun_skiff", SHIP], "tune": ["vx_or_buoy_on", THING]}
+	"bells": ["vx_or_bells", THING], "hush": ["vx_oruun_skiff", SHIP], "tune": ["vx_or_buoy_on", THING],
+	"sow": ["vx_th_rock2", THING], "rounds": ["vx_thessil_boat", SHIP], "herd": ["vx_th_wander0", THING], "blight": ["vx_th_blight0", THING]}
 ## Jobs on foot about a thing or a place, not whoever holds it.
 const SITES := {
 	"core": ["vx_find_core", THING], "vault": ["vx_rf_vault", THING], "afterhours": ["vx_rf_safe", THING], "salvage": ["vx_dw_recorder", THING],
