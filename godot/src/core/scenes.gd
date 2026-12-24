@@ -469,7 +469,7 @@ class JumpTunnel extends Seq:
 	const LOOK := 0.09              # lane seconds ahead per tube unit (trips)
 	const TUBE_R := 1.3             # the tube wall's radius
 	const Energy := preload("res://src/art/energy.gd")
-	const STARS := 90               # streaks
+	const STARS := 150              # streaks
 	const STAR_PACE := 0.45         # their speed, as a share of SPEED
 	const RING_PACE := 0.4          # and a gate's rings'
 	const RING_GAP := 5.0           # tube units between the rings
@@ -502,12 +502,74 @@ class JumpTunnel extends Seq:
 		for i in range(STARS):
 			var o := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.6, 8.0)
 			var pace := rng.randf_range(0.7, 1.2)
+			var ln := rng.randf_range(0.8, 2.2)
 			var z := fposmod(rng.randf() * ZFAR - s * pace, ZFAR) + NEAR
 			var a := _pt(fr.cam, _axis(tr, z, fr.t, fr.fly) + o, z)
-			var b := _pt(fr.cam, _axis(tr, z + 0.7, fr.t, fr.fly) + o, z + 0.7)
+			var b := _pt(fr.cam, _axis(tr, z + ln, fr.t, fr.fly) + o, z + ln)
 			var al := smoothstep(0.0, 1.0, (ZFAR + NEAR - z) / 5.0) * smoothstep(0.0, 1.0, (z - NEAR) / 1.5)
 			var col := Color(1.0, 0.93, 0.82) if i % 5 == 0 else (c1 if i % 3 else c2).lerp(Color.WHITE, 0.55)
-			ci.draw_polyline_colors(PackedVector2Array([a, b]), PackedColorArray([Color(col, 0.8 * al * float(fr.strength)), Color(col, 0.0)]), clampf(5.0 / z, 1.2, 3.0), true)
+			ci.draw_polyline_colors(PackedVector2Array([a, b]), PackedColorArray([Color(col, 0.8 * al * float(fr.strength)), Color(col, 0.0)]), clampf(7.0 / z, 1.2, 4.0), true)
+
+	static var look := 2
+	## Clouds of gas far out round the lane, drifting past.
+	func _clouds(ci: Control, tr: Dictionary, c1: Color, c2: Color):
+		var fr: Dictionary = tr._fr
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 407
+		var s := dist(tr) * STAR_PACE * 0.5 * (0.4 if g_reduced else 1.0)
+		var span := ZFAR * 1.4
+		for i in range(26):
+			var o := Vector2.from_angle(TAU * (i * 0.382) + rng.randf()) * rng.randf_range(3.5, 8.0)
+			var z := fposmod(rng.randf() * span - s, span) + 1.5
+			var al := smoothstep(0.0, 1.0, (span + 1.5 - z) / 8.0) * smoothstep(0.0, 1.0, (z - 1.5) / 5.0)
+			var col: Color = [c1, c2, c1.lerp(Color(0.1, 0.9, 0.75), 0.6)][i % 3]
+			_soft(ci, _pt(fr.cam, _axis(tr, minf(z, ZFAR), fr.t, fr.fly) + o, z), rng.randf_range(2.5, 4.5) * float(fr.cam.f) / z, Color(col, 0.2 * al * float(fr.strength)))
+
+	## Ribbons of light winding down the lane's walls, soft at both edges.
+	const RIBBONS := 6
+	const RIBBON_N := 40
+	func _ribbons(ci: Control, tr: Dictionary, c1: Color, c2: Color):
+		var fr: Dictionary = tr._fr
+		var s := dist(tr) * STAR_PACE * (0.4 if g_reduced else 1.0)
+		var pts := PackedVector2Array()
+		var cols := PackedColorArray()
+		var idx := PackedInt32Array()
+		for r in range(RIBBONS):
+			var way := 1.0 if r % 2 else -1.0
+			var col := c1.lerp(c2, float(r % 3) * 0.5)
+			for j in range(RIBBON_N + 1):
+				var u := float(j) / RIBBON_N
+				var z := 0.75 + (ZFAR - 0.75) * u * u
+				# points fixed to the lane, so the ribbon streams past
+				var w := (z + s) * 0.3
+				var a := TAU * r / RIBBONS + way * 0.5 * sin(w + r) + 0.12 * z * way + float(fr.t) * 0.06
+				var R := 1.75 + 0.35 * sin(w * 1.7 + r * 2.0)
+				var wide := 0.2 + 0.1 * sin(w * 1.3 + r)
+				var al := (0.36 + 0.2 * sin(w * 2.1 + r * 1.3)) * float(fr.strength) * smoothstep(0.0, 1.0, (z - 0.75) / 2.0) * smoothstep(0.0, 1.0, (1.0 - u) / 0.35)
+				var c := _axis(tr, z, fr.t, fr.fly)
+				for e in [-1.0, 0.0, 1.0]:
+					pts.append(_pt(fr.cam, c + Vector2.from_angle(a + wide * e) * R, z))
+					cols.append(Color(col.lerp(Color.WHITE, 0.25), al if e == 0.0 else 0.0))
+				if j > 0:
+					var k := pts.size() - 6
+					for q in [k, k + 1]:
+						idx.append_array(PackedInt32Array([q, q + 1, q + 3, q + 1, q + 4, q + 3]))
+		RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), idx, pts, cols)
+
+	## Hoops of plasma, one every couple of seconds, turning slowly, and a few
+	## voxel motes that float by.
+	func _hoops(v, tr: Dictionary, c1: Color, c2: Color):
+		var fr: Dictionary = tr._fr
+		var s := dist(tr) * RING_PACE
+		var gap := 5.5
+		var first := int(floor(s / gap))
+		for j in range(4):
+			var i := first + j
+			var z := float(i) * gap - s
+			if z < 0.8 or z > ZFAR:
+				continue
+			var melt := 1.0 - 0.8 * smoothstep(0.0, 1.0, (ZFAR - z) / 6.0) * smoothstep(0.0, 1.0, (z - 0.8) / 1.5)
+			Energy.loop(v, "halo", _pt(fr.cam, _axis(tr, z, fr.t, fr.fly), z), 0.0, float(fr.t) * (0.15 if i % 2 else -0.15) + i * 1.9, float(fr.rk) * TUBE_R * 1.25 * float(fr.cam.f) / z / Energy.HALO_R, float(i) * 0.13, v.energy(c1 if i % 2 else c2, -0.35, melt), -z)
 
 	## A flown trip's line from far ahead down to the ship.
 	func _line(ci: Control, tr: Dictionary):
@@ -540,6 +602,8 @@ class JumpTunnel extends Seq:
 		var first := int(floor(s / gap))
 		var R: float = float(fr.rk) * TUBE_R
 		var far: Vector2 = fr.far
+		if look >= 3 and not tr.opts.has("gate"):
+			_hoops(v, tr, _col(tr), _col2(tr))
 		v.add_light(far, 200.0, float(cam.f) * 1.2, Color(tr.opts.get("gate", Color(0.6, 0.85, 1.0))).lerp(Color.WHITE, 0.4), 0.55)
 		v.add_light(_pt(cam, Vector2(tr.steer) * K + Vector2(0, 0.7), SHIP_Z), 60.0, float(cam.f) * 0.5, Color(0.5, 0.75, 1.0), 0.35)
 		for j in range(int(ZFAR / gap) + 1 if gate else 0):
@@ -693,7 +757,12 @@ class JumpTunnel extends Seq:
 		if stage == 0:
 			_soft(ci, far, size.y * 0.7, Color(c1.lerp(c2, 0.5), 0.22 * strength))
 			_soft(ci, far, size.y * 0.16, Color(c1.lerp(Color.WHITE, 0.5), 0.45 * strength))
+			_clouds(ci, tr, c1, c2)
+			if look >= 2:
+				_ribbons(ci, tr, c1, c2)
 			_stars(ci, tr, c1, c2)
+			# the drive's glow round the ship
+			_soft(ci, _pt(cam, ship_xy, SHIP_Z), size.y * 0.34, Color(c1, 0.3 * strength))
 			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			return
 		if fly and strength > 0.05:
