@@ -2,7 +2,7 @@ extends RefCounted
 ## Who can join your crew: the generator, and the few made by hand.
 ##
 ## A person is plain data, so it saves as it is:
-##   {id, name, kind ("human", "oruun", "robot"), job, rank (0 Common to
+##   {id, name, kind ("human", "oruun", "thessil", "robot"), job, rank (0 Common to
 ##    3 Relic, rarity.gd), skill (1..3), traits [..], cloth, seed,
 ##    folk: their clothes (folk.gd make()),
 ##    lk: a face and hair put together (personal.gd HEADS fields), else the
@@ -14,6 +14,7 @@ extends RefCounted
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
+const Thessil := preload("res://src/stations/thessil.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
@@ -56,7 +57,7 @@ const TRAITS := {
 }
 
 const RANK_ODDS := [0.0, 0.42, 0.82, 0.96]      # someone looking for work: at least this rank past each roll
-const KIND_ODDS := {"human": 0.7, "oruun": 0.14, "robot": 0.16}
+const KIND_ODDS := {"human": 0.62, "oruun": 0.12, "thessil": 0.1, "robot": 0.16}
 
 const FIRST := ["Ada", "Ansel", "Arlo", "Asha", "Basil", "Bea", "Bram", "Cass", "Ciro", "Cleo", "Dara", "Dov", "Edda", "Eli", "Esme", "Fenn", "Finn", "Gita", "Greer", "Hale", "Hana", "Idris", "Ines", "Iver",
 	"Jem", "Jonah", "Juno", "Kaya", "Kit", "Lark", "Leif", "Lio", "Lux", "Mabel", "Maro", "Mika", "Milo", "Nadia", "Nell", "Niko", "Odd", "Olu", "Oona", "Otis", "Pax", "Pearl", "Petra", "Quinn", "Rafe", "Remy",
@@ -66,6 +67,8 @@ const LAST := ["Abara", "Alder", "Amsel", "Ashby", "Bask", "Birch", "Brandt", "C
 	"Sorrel", "Strand", "Tallow", "Thorne", "Tully", "Umber", "Vance", "Varga", "Voss", "Wick", "Yarrow", "Zeller"]
 const ORUUN_A := ["Au", "Be", "Ea", "Ilu", "Io", "Ka", "Le", "Ma", "Na", "Oa", "Re", "Sha", "Su", "Te", "Ula", "Ve"]
 const ORUUN_B := ["lin", "mae", "nor", "phe", "ren", "sai", "sul", "tha", "une", "vai", "ya", "zen"]
+const THESSIL_N := ["Alder", "Aspen", "Bramble", "Briar", "Burdock", "Clover", "Dill", "Hazel", "Juniper", "Laurel", "Mallow", "Myrtle", "Nettle", "Rowan", "Sedge", "Sorrel", "Tansy", "Thistle", "Willow", "Yarrow"]
+const THESSIL_OF := ["Deepwood", "Fenside", "Greenhollow", "Longroot", "Mossbank", "Rainshade", "Stillwater", "Tallgrass"]
 const ROBOT_A := ["Bolt", "Button", "Cog", "Copper", "Dial", "Fuse", "Gasket", "Hinge", "Latch", "Lug", "Pip", "Piston", "Ratchet", "Rivet", "Spindle", "Sprocket", "Tappet", "Toggle", "Washer", "Widget"]
 ## Robots: a model of their own, or a whole suit with nobody in it.
 const BOTS := ["vx_bot_tink", "vx_bot_rollo", "vx_bot_glim", "vx_rb_mender"]
@@ -84,6 +87,7 @@ const SPECIAL := {
 	"ginger": {"name": "Ginger Rask", "job": "gunner", "rank": 3, "traits": ["tough", "cards"], "out": "bomber", "cloth": 0, "set": ["breacher", "bastion", "marine"],
 		"lk": {"head": "broad", "hair": "viking", "beard": "forked", "brow": "heavy", "mark": "scar", "mouth": "goldtooth", "skin": 0, "hair_col": 6}, "line": "Once held a dock alone for an hour, for a bet."},
 	"solenne": {"name": "Solenne", "kind": "oruun", "job": "navigator", "rank": 3, "traits": ["owl", "singer"], "out": "coat", "cloth": 8, "head": "pale", "line": "Finds the way by listening. It works, which bothers people."},
+	"fennel": {"name": "Fennel", "kind": "thessil", "job": "medic", "rank": 3, "traits": ["plants", "easy"], "out": "medic", "cloth": 4, "head": "medic", "line": "Grows the medicine in pots along the window. Never in a hurry."},
 	"tock": {"name": "Tock", "kind": "robot", "job": "engineer", "rank": 2, "traits": ["singer", "quick"], "bot": "vx_bot_tink", "line": "Has taken apart every clock aboard, and put most of them back."},
 	"velvet": {"name": "Velvet Pryce", "job": "trader", "rank": 3, "traits": ["greedy", "cards"], "out": "blazer", "cloth": 16, "set": ["", "vesper", "vesper"],
 		"lk": {"head": "slim", "lid": "lashes", "hair": "hime", "paint": "redlip", "jewel": "hoops", "mouth": "smirk", "eyes": "violet", "skin": 5, "hair_col": 0}, "line": "Sold the same moon three times. Everyone was happy with the price."},
@@ -105,6 +109,8 @@ static func name_for(kind: String, r: RandomNumberGenerator) -> String:
 	match kind:
 		"oruun":
 			return str(pick(ORUUN_A, r)) + str(pick(ORUUN_B, r))
+		"thessil":
+			return "%s %s" % [pick(THESSIL_N, r), pick(THESSIL_OF, r)]
 		"robot":
 			return str(pick(ROBOT_A, r)) + (" %d" % (2 + r.randi() % 97) if r.randf() < 0.45 else "")
 	return "%s %s" % [pick(FIRST, r), pick(LAST, r)]
@@ -181,6 +187,8 @@ static func roll(key: String, rank := -1, kinds: Array = []) -> Dictionary:
 				c.bot = pick(BOTS, r)
 		"oruun":
 			c.folk = oruun_folk(str(pick(JOBS[job].out, r)), str(pick(Oruun.FACES, r)), int(c.cloth), int(c.seed))
+		"thessil":
+			c.folk = thessil_folk(str(pick(JOBS[job].out, r)), str(pick(Thessil.FACES, r)), int(c.cloth), int(c.seed))
 		_:
 			c.lk = face(r)
 			c.set = armour(rank, r)
@@ -196,6 +204,13 @@ static func oruun_folk(out: String, head: String, cloth: int, seed_: int) -> Dic
 	f.cloth = cloth
 	return f
 
+static func thessil_folk(out: String, head: String, cloth: int, seed_: int) -> Dictionary:
+	if not out in Thessil.TORSOS and not Thessil.JOBS.values().any(func(j): return j.torso == out):
+		out = Thessil.TORSOS[seed_ % Thessil.TORSOS.size()]
+	var f: Dictionary = (Thessil.dressed(out, head, 0, 0, "", seed_).folk as Dictionary).duplicate()
+	f.cloth = cloth
+	return f
+
 static func special(key: String) -> Dictionary:
 	var d: Dictionary = SPECIAL[key]
 	var c := base(str(d.name), str(d.get("kind", "human")), str(d.job), int(d.rank), (d.traits as Array).duplicate(), rng_of("special:" + key))
@@ -206,6 +221,8 @@ static func special(key: String) -> Dictionary:
 	c.bot = str(d.get("bot", ""))
 	if c.kind == "oruun":
 		c.folk = oruun_folk(str(d.out), str(d.head), c.cloth, c.seed)
+	elif c.kind == "thessil":
+		c.folk = thessil_folk(str(d.out), str(d.head), c.cloth, c.seed)
 	elif d.has("out"):
 		c.folk = Folk.make(str(d.out), c.seed, c.cloth)
 		c.lk = (d.lk as Dictionary).duplicate()
@@ -219,15 +236,17 @@ static func from_npc(n: Dictionary, key: String) -> Dictionary:
 	var r := rng_of("met:" + key)
 	var style := str(n.get("style", ""))
 	var look: Dictionary = n.get("look", {}) if n.get("look") is Dictionary else {}
-	var kind := "oruun" if style == "oruun" or n.get("folk", {}).has("race") else "human"
+	var kind := str(look.get("race", "oruun")) if style == "oruun" else str(n.get("folk", {}).get("race", "human"))      # as station_crowd.gd people()
 	var plate: Dictionary = n.get("plate", {}) if n.get("plate") is Dictionary else {}
-	var folk: Dictionary = look.get("folk", n.get("folk", {})) if kind == "oruun" else n.get("folk", {})
+	var folk: Dictionary = look.get("folk", n.get("folk", {})) if kind != "human" else n.get("folk", {})
 	var wears := str(folk.get("job", "town"))
 	var job: String = TRADE.get(wears, pick(JOB_ORDER, r)) if kind == "human" else pick(JOB_ORDER, r)
 	var rank := 1 if r.randf() < (0.35 if style in ["guard", "crew"] else 0.12) else 0
 	var c := base(name_for(kind, r), kind, job, rank, traits_for(r, 1), r)
 	if kind == "oruun" and not folk.has("face"):
 		folk = oruun_folk(pick(Oruun.TORSOS, r), str(look.get("head", "dusk")), int(c.cloth), int(c.seed))
+	elif kind == "thessil" and not folk.has("face"):
+		folk = thessil_folk(pick(Thessil.TORSOS, r), str(look.get("head", "fern")), int(c.cloth), int(c.seed))
 	c.folk = plain(folk)
 	c.cloth = int(folk.get("cloth", c.cloth))
 	if kind == "human":

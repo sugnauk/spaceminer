@@ -15,8 +15,6 @@ const Gen := preload("res://src/onfoot/crew_gen.gd")
 const PEOPLES := ["human", "oruun", "thessil", "human"]
 const NEAR := 66.0
 const WAVE := 2.4
-const THESSIL_A := ["Bri", "Fen", "Hal", "Lor", "Mos", "Osk", "Sed", "Tam", "Wil", "Yar"]
-const THESSIL_B := ["ack", "en", "ic", "ith", "ow", "ra", "sel", "um"]
 ## {me} their name, {pal} another regular's first name, {day} the time of day.
 const FIRST := [
 	"New face! I'm {me}. I'm always around here.",
@@ -58,10 +56,7 @@ static func cast(place: String, crowd: Dictionary) -> Array:
 		var r := Gen.rng_of("regular:%s:%d" % [place, i])
 		var folk := Neighbours.of(race, "town", r.randi() % 1000000)
 		folk["size"] = [0.95, 1.05, 1.0, 1.08][(i + r.randi()) % 4]
-		var name := Gen.name_for(race, r)
-		if race == "thessil":
-			name = str(Gen.pick(THESSIL_A, r)) + str(Gen.pick(THESSIL_B, r))
-		out.append({"id": "r:%s:%d" % [place, i], "name": name, "race": race, "folk": folk, "nr": i})
+		out.append({"id": "r:%s:%d" % [place, i], "name": Gen.name_for(race, r), "race": race, "folk": folk, "nr": i})
 	return out
 
 ## Put them into a crowd: people whose parts they take, spread over the list.
