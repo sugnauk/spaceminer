@@ -21,6 +21,7 @@ const Rarity := preload("res://src/onfoot/rarity.gd")
 const SHIP := Ware.SHIP
 const THING := Ware.THING
 const BODY := {"lie": "up", "yaw": 0.4, "pitch": 0.14, "room": 0.92, "fit": true, "stand": true, "you": true}
+const PAINTS := [54, 55, 56, 48, 49, 50, 51, 52, 53, 62, 63]      # colour slots for painted ships, one each (57 to 61 are your suit)
 const META := "slot3d"
 
 var g
@@ -73,7 +74,7 @@ static func showpiece(model: String, spec: Dictionary, px: Vector2) -> Control:
 static func you(px: Vector2, spec := {}) -> Control:
 	return showpiece("", BODY.merged(spec, true), px)
 
-## A hull in its paint. One painted ship to a page.
+## A hull in its paint.
 static func hull(g_, i: int, spec := {}) -> Dictionary:
 	var s := SHIP.merged(spec, true)
 	var key: String = Ware.Refit.paint_of(g_.S, i) if g_.S.hull_owned.has(i) else ""
@@ -89,6 +90,7 @@ func gather():
 	for s in [calm, lively]:
 		s.begin()
 	var n := 0
+	var painted := 0
 	for c in inner.find_children("*", "Control", true, false):
 		if not c.has_meta(META):
 			continue
@@ -96,7 +98,8 @@ func gather():
 		var s = lively if d.get("lively", false) else calm
 		var spec: Dictionary = d.spec
 		if str(spec.get("paint", "")) != "":
-			spec.li = Ware.paint(s, str(spec.paint))
+			spec.li = Ware.paint(s, str(spec.paint), str(d.model), PAINTS[painted % PAINTS.size()])
+			painted += 1
 		s.show_item("%s#%d" % [d.model, n] if s == calm else "show%d" % n, c, str(d.model), spec)
 		n += 1
 	for s in [calm, lively]:

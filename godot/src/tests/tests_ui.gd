@@ -220,6 +220,15 @@ func test_page_stage():
 		ok(two[0].items.size() + two[1].items.size() > 0, "%s shows models" % p)
 		if p == "ships":
 			ok(two[0].items.size() == g.db.data.HULLS.size(), "every ship on the market has its model")
+	# ships in different paint keep their own colours side by side
+	g.S.hull_owned = [0, 1]
+	g.S.paint = {"0": "warcrimson", "1": "glacier"}
+	g.ui.open("insurance")
+	_gather()
+	var slots: Array = g.ui.get_meta("page_stages")[0].items.values().map(func(it): return it.li)
+	ok(slots.has(54) and slots.has(55), "every painted ship on a page has a colour slot of its own %s" % [slots])
+	g.S.paint = {}
+	g.S.hull_owned = [0]
 	g.ui.open("home")
 	_gather()
 	var calm = g.ui.get_meta("page_stages")[0]

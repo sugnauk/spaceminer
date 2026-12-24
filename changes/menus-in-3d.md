@@ -6,3 +6,4 @@ bump: minor
 - The rest of the Wristlink is in 3D too: upgrades, blueprints, insurance, goals, your whole company, goods and ore prices, factions, people, your record and achievements.
 - The outpost planner shows every module standing on its plot.
 - The Advisor shows what it recommends as large 3D cards.
+- Every ship you own shows in its own paint, side by side.

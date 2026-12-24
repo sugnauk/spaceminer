@@ -216,6 +216,9 @@ func _process(_dt: float) -> bool:
 				if str(game.db.hull(i).key) == k:
 					game.S.hull_owned.append(i)
 					ui.sel_hull = i
+		game.S.paint = {}
+		for n in range(game.S.hull_owned.size()):      # each in another paint
+			game.S.paint[str(game.S.hull_owned[n])] = ["warcrimson", "glacier", "fieldgreen", "brass", "hazard"][n % 5]
 		ui.open("shipyard")
 	elif pg == "hud_fight":
 		# weapons free with a laser and a cannon, missiles spent, a pile of toasts
