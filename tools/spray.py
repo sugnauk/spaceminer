@@ -166,7 +166,7 @@ def cloudy(w, h, cell, sd):
     return out / 1.75
 
 
-RIM = 110                        # bare wall kept round what is painted
+RIM = 150                        # bare wall kept round what is painted
 
 
 class Wall:
@@ -501,6 +501,8 @@ class Wall:
         """The wall coming through the paint, nothing wasted round it."""
         n = cloudy(self.w, self.h, 7, self.sd + 1) * 0.5 + cloudy(self.w, self.h, 70, self.sd + 2) * 0.5
         a = self.a * (1 - np.clip((n - 0.60) * 4, 0, 1) * worn)
+        off = np.minimum(np.minimum(self.xx, self.w - 2 * RIM - self.xx), np.minimum(self.yy, self.h - 2 * RIM - self.yy)) + RIM
+        a = a * step(off + (n - 0.5) * 50, 14, 50)                # nothing ends in a straight line
         rgb = self.rgb * (0.95 + 0.1 * cloudy(self.w, self.h, 3, self.sd + 4))[..., None]          # the grain of the wall
         out = (np.dstack([rgb, a]).clip(0, 1) * 255).astype(np.uint8)
         im = Image.fromarray(out, "RGBA")
