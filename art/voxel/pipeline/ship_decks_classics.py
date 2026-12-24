@@ -119,8 +119,8 @@ def supper():
             for j in range(-c, c + 1):
                 if abs(i) + abs(j) <= c:
                     rod(m, -40 + i * 4, j * 3.6, 1.5, 18 + t * 5, 22 + t * 5, "gold" if (i + j) % 2 else "ivory2")
-    m.ellipsoid((14, 2, 24), (11, 6, 6), "aqua")
-    line3(m, (22, 2, 26), (27, 2, 38), "aqua", r=2)
+    m.ellipsoid((14, 2, 24), (11, 6, 6), "helix_white2")
+    line3(m, (22, 2, 26), (27, 2, 38), "helix_white2", r=2)
     line3(m, (27, 2, 38), (21, 2, 41), "ivory", r=1.6)
     for y in (-10, 10):
         plate(m, 40, y, 18, "ochre2", "gold2")
