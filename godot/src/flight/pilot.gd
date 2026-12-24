@@ -180,6 +180,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 		return false               # mid Vector Dash: shots pass through
 	if not crash:
 		amt *= evade()
+		g.aboard.struck()
 	var s := st()
 	s.calm = 0.0
 	var face := face_towards(from) if from != Vector2.INF else "f"
@@ -199,6 +200,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 		shield_flash.y = 1.0
 	amt -= absorbed
 	amt += through
+	amt = g.aboard.brace(amt)          # you are out of the seat: the hull holds for a while
 	if amt <= 0.0:
 		return false
 	g.S.flag_calm = 0.0

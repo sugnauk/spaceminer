@@ -316,7 +316,7 @@ func cross(legs: Array, to_wi: int, roll := -1.0) -> String:
 		var amb := float(r.get("ambush", 0.0))
 		if amb > 0.0 and g.get("travel_events") != null:
 			var x: float = roll if roll >= 0.0 else g.travel_events.rng.randf()
-			if x < amb and g.travel_events.lock() == "":
+			if x < amb and g.travel_events.lock() == "" and not g.travel_events.first_trip():
 				g.travel_events.queue("ambush", to_wi)
 				said.append("pirates were waiting on the far side")
 	if slow > 1.0 and g.get("universe") != null:

@@ -1655,7 +1655,10 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 		ship.autopilot = false
 	if not ship.autopilot:
 		ship.cruise_auto = false
-	if ship.autopilot:
+	if ship.autopilot and aboard.holding():
+		ship.cruise_auto = false
+		input_dir = aboard.hold_off()      # enemies close and nobody in the seat: don't fly into them
+	elif ship.autopilot:
 		# low on fuel, the autopilot heads for the station rather than a depot
 		var dock_p: Vector2 = Vector2.ZERO if fuel.frac() < 0.5 else home.p
 		var dest: Vector2 = dock_p if waypoint == null else waypoint
