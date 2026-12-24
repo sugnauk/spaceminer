@@ -3,10 +3,10 @@ extends RefCounted
 ## the big stores (flagship.gd) each has. An outpost that isn't listed yet
 ## still has the shared plan (surface_gen.gd _outpost) and all four stores.
 ##   towns/kit.gd                 drawing tools: areas, roads, decks, houses, pads
-##   towns/<region>.gd            the plans: <name>_land() shapes the ground,
+##   towns/<region>.gd            (outlands: more of the frontier's) the plans: <name>_land() shapes the ground,
 ##                                <name>_town() puts the place on it
 ## Models: outpost_homes.py (two houses a town), outpost_marks.py (landmarks), outpost_bridges.py;
-## outpost_second.py has the houses and landmarks of the second nine.
+## outpost_second.py, _third and _fourth have the houses and landmarks of later ones.
 ##   towns/bridges.gd             bridges you walk over, with what they cross in view below
 ## `about` is the first sentence of the outpost's description.
 
@@ -67,10 +67,29 @@ const TOWNS := {
 		"about": "One long road over open water, lit from end to end so that nobody steps off it."},
 	"outpost_carapace": {"in": "vharr", "size": Vector2i(128, 110), "stores": ["arms", "food"],
 		"about": "A Vharr town between the plates of a shell so old that nobody knows what wore it."},
+	"outpost_brimstone": {"in": "rust", "size": Vector2i(122, 104), "stores": ["arms"],
+		"about": "Hot springs run down a hillside from pool to pool, with an old bath house over the first of them."},
+	"outpost_rivet": {"in": "rust", "size": Vector2i(134, 110), "stores": ["yard", "suits"],
+		"about": "Round steel decks on the open sand, joined by bridges, and the press that riveted every one of them."},
+	"outpost_tempest": {"in": "outlands", "size": Vector2i(128, 106), "stores": ["arms", "yard"],
+		"about": "The streets follow a lightning strike that melted the ground to glass. The coil at the top is waiting for the next."},
+	"outpost_paradox": {"in": "outlands", "size": Vector2i(132, 110), "stores": ["arms", "yard"],
+		"about": "Two halves curled round each other, each house with its double across the stream, and a ring with only one side."},
+	"outpost_pithead": {"in": "outlands", "size": Vector2i(126, 104), "stores": ["food"],
+		"about": "Three deep wells in the desert, rows of pitmen's houses, and two wheels that never stop winding."},
+	"outpost_severance": {"in": "outlands", "size": Vector2i(134, 104), "stores": ["arms"],
+		"about": "A company wall with one gate in it. Neat blocks on one side, and on the other everybody who was let go."},
+	"outpost_driftbone": {"in": "outlands", "size": Vector2i(134, 112), "stores": ["arms", "food"],
+		"about": "The main street runs between the ribs of something enormous, from its tail up to its skull."},
+	"outpost_chorus": {"in": "vharr", "size": Vector2i(126, 106), "stores": ["arms", "suits"],
+		"about": "Five fingers of dry land in a black mire, and an organ of bone that the wind plays."},
+	"outpost_lattice": {"in": "vharr", "size": Vector2i(132, 108), "stores": ["arms", "yard"],
+		"about": "A Vharr town laid out like comb, every street the wall of a cell, round a tower of lit wax."},
 }
 ## What roads and yards are laid with (shaders/yard_stone.gdshaderinc): kind (1 raked gravel with
 ## edging stones, 2 cobbles, 3 bricks laid zigzag, 4 boards, 5 basalt columns, 6 hull plates,
-## 7 bricks in rows, 8 scales of shell, 9 pebbles in waves, 10 ends of logs), three
+## 7 bricks in rows, 8 scales of shell, 9 pebbles in waves, 10 ends of logs,
+## 11 sand melted to glass, 12 comb, 13 tread plate), three
 ## tones and what lies in the joints (rows of voxlib.MATERIALS). Not here: plain slabs.
 const PAVES := {
 	"vulcan": [2, 135, 35, 6, 137],
@@ -100,6 +119,15 @@ const PAVES := {
 	"coldwake": [4, 149, 152, 36, 126],
 	"lamplight": [7, 45, 69, 150, 35],
 	"carapace": [8, 45, 69, 60, 56],
+	"brimstone": [1, 68, 103, 67, 125],
+	"rivet": [13, 69, 45, 8, 7],
+	"tempest": [11, 192, 201, 163, 194],
+	"paradox": [3, 180, 173, 172, 171],
+	"pithead": [1, 135, 35, 135, 152],
+	"severance": [3, 36, 33, 129, 138],
+	"driftbone": [1, 60, 149, 59, 129],
+	"chorus": [4, 60, 149, 210, 56],
+	"lattice": [12, 171, 170, 60, 67],
 }
 const ALL := ["arms", "yard", "suits", "food"]
 const NAMES := {"arms": "a gun hall", "yard": "a ship yard", "suits": "an armour hall", "food": "a food hall"}

@@ -336,7 +336,7 @@ void fragment() {
 				laid = laid || abs(tile_at(ivec2(floor((stone.c + o) / float(tile_tx)))).b * 255.0 - 3.0) < 0.5;
 			}
 			float w = field_at(soft, stone.c).g + (fbm(stone.c * 0.055 + 27.0) - 0.5) * 0.5;
-			if (laid && w > (yard == 4 ? 0.4 + stone.id * 0.06 : 0.36 + stone.id * 0.24) && (yard == 4 || yard == 1 || yard == 8 || fract(stone.id * 31.0) > 0.025)) slab = 1.0;
+			if (laid && w > (yard == 4 ? 0.4 + stone.id * 0.06 : 0.36 + stone.id * 0.24) && (yard == 4 || yard == 1 || yard == 8 || yard > 10 || fract(stone.id * 31.0) > 0.025)) slab = 1.0;
 			edging = yard == 1 && laid && w > 0.3 && w < 0.56;
 		}
 	}
@@ -677,7 +677,7 @@ void fragment() {
 		float up;
 		int sm = yard_look(stone, gt, up);
 		if (yard == 1) over = 0.0;                    // raked every day
-		if (yard == 4 || yard == 8) over -= 0.1;
+		if (yard == 4 || yard == 8 || yard > 10) over -= 0.1;
 		if (over < 0.7 || (over < 0.78 && up > 0.6)) { mat = sm; h = base_h + lv * level_h + (n2 - 0.5) * 0.5 + 0.5 + up; }
 	}
 	if (edging && !foot && !brink) {
