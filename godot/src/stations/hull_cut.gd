@@ -22,6 +22,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
+const Noses := preload("res://src/stations/ship_noses.gd")
 ## Tiles from the deck's edge at which the hull opens up.
 const NEAR := 3.0
 ## World units above the hull's base that the wall round the deck stands:
@@ -62,6 +63,8 @@ var hole2 := Vector4.ZERO        # the same for the narrower bridge ahead of the
 var bow_x := 1e6                 # where a big ship's bow starts, ahead of the bridge
 var stern_x := -1.0               # where the stern starts, aft of the deck (texel x)
 var holes := PackedVector4Array()   # a deck in the hull's own shape: a rect a room
+var fore := Vector4.ZERO         # the nose ahead of the screens (ship_noses.gd)
+var fore_w := Vector2.ZERO       # how much it narrows, and the thickness of its side
 var door := Vector4.ZERO         # the ramp: a gap in the wall
 
 func _init(live_vox, parent: Node):
@@ -99,6 +102,7 @@ func restyle():
 	layer.material.set_shader_parameter("bow_x", bow_x)
 	layer.material.set_shader_parameter("door_rect", door)
 	_set_holes()
+	_set_nose()
 	layer.material.set_shader_parameter("wall_z", wall_z)
 	layer.material.set_shader_parameter("wall_w", wall_w)
 
@@ -174,8 +178,18 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 		layer.material.set_shader_parameter("stern_x", stern_x)
 		door.x = 0.0                    # the way out runs through the tail
 	_set_holes()
+	var open: Rect2 = Noses.hole(ship)
+	fore = texels(open, s, u) if open.has_area() else Vector4.ZERO
+	if open.has_area():
+		var w: Array = Noses.of(ship).w
+		fore_w = Vector2((float(w[0]) - float(w[1])) * ShipLayout.T / u, 0.0 if Noses.of(ship).get("glass", false) else maxf(1.0, roundf(0.3 * ShipLayout.T / u)))
+	_set_nose()
 	layer.material.set_shader_parameter("hole_rect", hole)
 	layer.material.set_shader_parameter("door_rect", door)
+
+func _set_nose():
+	layer.material.set_shader_parameter("nose_rect", fore)
+	layer.material.set_shader_parameter("nose_w", fore_w)
 
 func _set_holes():
 	var all := holes.duplicate()

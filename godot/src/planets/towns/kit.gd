@@ -79,6 +79,18 @@ static func lv(m: Dictionary, l: int) -> Callable:
 static func nat(m: Dictionary, k: int) -> Callable:
 	return func(i): m.nat_pre[i] = k
 
+## Water (lava, ice) on level l.
+static func wet(m: Dictionary, l: int) -> Callable:
+	return func(i):
+		m.lv[i] = l
+		m.nat_pre[i] = WET
+
+## Bare ground on level l, whatever was there.
+static func flat(m: Dictionary, l: int) -> Callable:
+	return func(i):
+		m.lv[i] = l
+		m.nat_pre[i] = 0
+
 static func surf(m: Dictionary, s: int) -> Callable:
 	return func(i):
 		if m.surf[i] == G and m.nat_pre[i] < 2:
@@ -109,13 +121,14 @@ static func ridge(m: Dictionary):
 
 # ------------------------------------------------------------ stores and pads
 
-## One of the four big stores with its top left corner at o, on level l.
-static func store(m: Dictionary, kind: String, o: Vector2i, l: int):
+## One of the four big stores with its top left corner at o, on level l; `room`
+## is how much level ground lies round it (less where something runs close by).
+static func store(m: Dictionary, kind: String, o: Vector2i, l: int, room := 0.68):
 	Gen.flagship().plan(m, kind, o)
 	var sz := Vector2(Gen.flagship().size(kind))
 	m.stamps[-1].lv = l
 	m.stamps[-2].lv = l
-	oval(Vector2(o) + sz * 0.5 + Vector2(0, 0.5), sz * 0.68 + Vector2(1, 2.5), 1.6, func(i):
+	oval(Vector2(o) + sz * 0.5 + Vector2(0, 0.5), sz * room + Vector2(1, 2.5), 1.6, func(i):
 		m.lv[i] = l
 		m.nat_pre[i] = 0)
 
@@ -197,6 +210,46 @@ static func slopes(m: Dictionary):
 			m.ramp[i] = {Vector2i(0, -1): 1, Vector2i(1, 0): 2, Vector2i(-1, 0): 3}.get(f[2], 4)
 			m.surf[i] = PATH
 
+## The steps of a hill round c (tiles), levels `from` to `to`, held up by walls of
+## field stone where they face you, open where a road climbs. After slopes().
+static func terrace(m: Dictionary, model: String, c: Vector2, from: int, to: int):
+	const N := 120
+	var n := 0
+	for l in range(from, to + 1):
+		var rim: Array = []
+		for i in range(N + 1):
+			var d := Vector2.from_angle(lerpf(-0.25, PI + 0.25, i / float(N)))
+			var r := 0.0
+			var q := c
+			while r < 90.0:
+				q = c + d * r
+				if q.x < 3.0 or q.y < 3.0 or q.x > Gen.W - 3 or q.y > Gen.H - 3 or m.lv[Gen.idx(int(q.x), int(q.y))] < l:
+					break
+				r += 0.2
+			rim.append(r)
+		var run: PackedVector2Array = []
+		for i in range(N + 1):                 # the tiles smoothed out of it
+			var sum := 0.0
+			var k := 0
+			for j in range(maxi(0, i - 3), mini(N, i + 3) + 1):
+				sum += rim[j]
+				k += 1
+			run.append(c + Vector2.from_angle(lerpf(-0.25, PI + 0.25, i / float(N))) * (sum / k + 0.15))
+		var at: PackedVector2Array = load("res://src/planets/towns/bridges.gd")._cut(run, 48.0)
+		for i in range(at.size() - 1):
+			var p := (at[i] + at[i + 1]) * 0.5
+			var t := Gen.tile_of(p)
+			var open := false
+			for y in range(-2, 3):
+				for x in range(-2, 3):
+					var j := Gen.idx(clampi(t.x + x, 0, Gen.W - 1), clampi(t.y + y, 0, Gen.H - 1))
+					open = open or m.ramp[j] != 0 or m.surf[j] == Gen.SURF_PAD
+			if open or (m.stores as Array).any(func(st): return Rect2(Vector2(st.o) * T, Vector2(Gen.flagship().size(str(st.kind))) * T).grow(16.0).has_point(p)):
+				continue
+			m.marks.append({"model": "%s_%d" % [model, n % 3], "p": p, "a": wrapf((at[i + 1] - at[i]).angle(), -PI * 0.5, PI * 0.5), "sc": 1.03, "up": float(l - 1)})
+			m.bare.append(Rect2i(t - Vector2i(1, 1), Vector2i(3, 3)))
+			n += 1
+
 ## Paving that spreads out before a store's front, with a loose edge.
 static func apron(m: Dictionary):
 	for st in m.stores:
@@ -227,7 +280,7 @@ static func size_of(md: String) -> Vector2:
 
 static func fits(m: Dictionary, p: Vector2, sz: Vector2, on := G) -> bool:
 	var box := Rect2(p - sz * 0.5, sz).grow(9.0)
-	for r in m.solids:
+	for r in m.solids + m.place.get("over", []):
 		if (r as Rect2).intersects(box):
 			return false
 	var a := Gen.tile_of(box.position)
@@ -290,6 +343,8 @@ static func ore(m: Dictionary, x: float, y: float, r := Vector2(8, 6)):
 static func settle(m: Dictionary, site: Dictionary):
 	apron(m)
 	slopes(m)
+	if m.place.has("terrace"):
+		terrace.callv([m] + m.place.terrace)
 	if m.place.has("smith"):
 		var p: Vector2 = m.place.smith
 		Gen._prop(m, "vx_oh_smith", p, 0.0, HOME)

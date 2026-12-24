@@ -153,3 +153,42 @@ static func oblivion_town(m: Dictionary):
 	mark(m, "vx_om_treehouse", 73, 34, Vector2(50, 36), 2.5, {"light": "#ffc27a", "r": 220.0, "high": 40.0, "e": 1.2})
 	ore(m, 98, 67, Vector2(6, 4))
 	homes(m, [24, 74, 36, 74, 30, 84, 20, 80, 112, 86, 122, 84, 116, 92, 126, 90, 60, 34, 84, 34, 66, 80, 56, 62], ["vx_st_beds", "vx_st_logs", "vx_int_clut_sacks", "vx_st_line", "vx_st_well"])
+
+# --------------------------------------------- Cryos Depot: along the railway
+
+static func cryos_land(m: Dictionary):
+	ground(m, 2)
+	area(P([0, 0, 124, 0, 124, 20, 96, 16, 50, 17, 0, 19]), 2.4, lv(m, 3))
+	area(P([0, 90, 40, 93, 80, 90, 124, 84, 124, 98, 0, 98]), 2.4, lv(m, 1))
+	store(m, "suits", Vector2i(10, 23), 2)
+	store(m, "food", Vector2i(60, 21), 2)
+	pad(m, Vector2i(50, 62), 2)
+	ridge(m)
+
+static func cryos_town(m: Dictionary):
+	# the main line and its siding, on a bed of their own
+	var main := [1, 51.4, 24, 51.4, 60, 51.4, 90, 51.4, 106, 47, 122, 37]
+	var siding := [8, 51.4, 19, 56, 40, 56.6, 78, 56.6, 92, 54, 103, 48]
+	for r in [main, siding]:
+		line(P(r), 1.3, surf(m, PATH))
+		Bridges.track(m, "vx_ob_rail", r, {"sc": 1.2})
+	# platform, level crossing, streets as straight as the rails
+	road(m, [16, 46, 40, 46, 70, 46, 94, 46], 1.7, 2, PLAZA)
+	road(m, [57, 47, 57, 54, 57, 61], 2.0, 2, PLAZA)
+	road(m, [8, 72, 30, 72, 49, 72], 1.6)
+	road(m, [66, 72, 90, 72, 102, 74], 1.6)
+	road(m, [57, 78, 57, 85, 57, 88], 1.6)
+	road(m, [10, 85, 57, 85, 100, 85], 1.6)
+	counters(m, [53, 59.6, 61.5, 59.6, 68, 66])
+	mark(m, "vx_om_plough", 66.5, 51.4, Vector2(158, 40), 1.8, {"n": 3, "fps": 9.0, "light": "#cfe8ff", "r": 190.0, "high": 40.0, "e": 1.1})
+	glow(m, 59.6, 52.4, "#ffd98a", 150.0, 20.0, 1.2)
+	m.vents.append(Vector2(72, 49.4) * T)
+	for q in [["a", 77, 51.4], ["b", 84.8, 51.4], ["b", 28.4, 56.6], ["a", 36.2, 56.6], ["a", 44, 56.6]]:
+		mark(m, "vx_om_tanker_" + q[0], q[1], q[2], Vector2(96, 36), 1.75)
+	smith(m, 51, 38)
+	ore(m, 110, 74, Vector2(7, 5))
+	homes(m, [12, 66, 21, 66, 30, 66, 40, 66, 12, 78, 21, 78, 30, 78, 40, 78, 76, 66, 85, 66, 94, 66, 76, 79, 85, 79, 94, 79, 16, 90, 30, 90, 72, 90, 86, 90], ["vx_int_crates", "vx_int_clut_barrels", "vx_ter_tanks", "vx_st_line", "vx_int_clut_canisters"], 1)
+	near(m, "vx_st_tank", Vector2(47, 30), 3.0)
+	put(m, "vx_ter_mast", 98, 42, Vector2(20, 20))
+	near(m, "vx_hs_silo", Vector2(104, 58), 5.0)
+	near(m, "vx_hs_silo", Vector2(110, 56), 5.0)
