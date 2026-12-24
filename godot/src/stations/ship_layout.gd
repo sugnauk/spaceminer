@@ -135,10 +135,10 @@ const GROWN := {
 	"tern": {"k": 1.1},
 	"drover": {"k": 1.05},
 	"mistral": {"k": 1.2},
-	"merlin": {"k": 1.7, "aft": 1.5},
-	"goshawk": {"k": 1.4, "aft": 5.0},
+	"merlin": {"k": 1.6, "aft": 0.75},
+	"goshawk": {"k": 1.31, "aft": 3.75},
 	"gyrfalcon": {"aft": 11.0},
-	"buckler": {"k": 1.65, "aft": 1.5},
+	"buckler": {"k": 1.6, "aft": 1.0},
 	"mace": {"k": 1.3, "aft": 3.0},
 	"claymore": {"aft": 5.0},
 }

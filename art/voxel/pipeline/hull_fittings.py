@@ -314,6 +314,8 @@ REACH = {"nocturne": 0.5, "duskwing": 0.4, "strix": 0.6, "flint": 0.45}
 # hulls with their guns lying on the faces: the guns you fit lie there too,
 # this far (px) behind the mouths drawn on the hull
 LAID = {"merlin": 9, "goshawk": 12, "gyrfalcon": 17, "buckler": 9, "mace": 13, "claymore": 24}
+# (and nothing breaks their outline: their heat goes out under the plates, and
+# what they carry stays inside: no pods)
 # pads drawn for the turrets of a hull without moving parts (px; the others
 # have theirs in ship_parts.PADS)
 PADS = {"goshawk": [(-18, 0)], "claymore": [(-16.4, 24.6), (-16.4, -24.6), (-63.2, 24.6), (-63.2, -24.6)]}
@@ -357,6 +359,8 @@ def write_mounts(only=()):
         found = find_mounts(man, hmap, need)
         if key in LAID:
             found["fit_gun"] = [on_top(hmap, x - LAID[key], y) for x, y, *_ in man["anchors"]["muzzle"][:len(need["guns"])]]
+            found.pop("fit_rad", None)
+            man["anchors"].pop("cargo", None)
         if key in PADS:
             found["fit_turret"] = [on_top(hmap, x, y) for x, y in PADS[key]]
         man["anchors"].update(found)
