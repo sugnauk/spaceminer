@@ -78,14 +78,18 @@ func exchange_si() -> int:
 
 ## The station's rate for a linked material's good against list price:
 ## what a maker sells it for, or what a user values it at (0 when the
-## station doesn't trade it; selling, only a user pays).
-func material_rate(i: int, buying: bool) -> float:
+## station doesn't trade it; selling, only a user pays). It is the average over
+## n units as the store empties or fills, so buying a store out and selling it
+## all back never pays. ahead: units of the good a trade priced together with
+## this one moves first.
+func material_rate(i: int, buying: bool, n := 1, ahead := 0.0) -> float:
 	var k := material_good(i)
 	var si := exchange_si()
 	var base := float(g.merchant.GOODS[k].price)
+	var f: float = g.market.factor_over(si, k, material_units(i, n) * (-1.0 if buying else 1.0), ahead)
 	if buying and g.market.role(si, k) == "sell":
-		return g.merchant.buy_price(si, k) / (base * 0.75)
-	return g.merchant.sell_price(si, k) / (base * 1.3)
+		return g.merchant.buy_price(si, k, f) / (base * 0.75)
+	return g.merchant.sell_price(si, k, f) / (base * 1.3)
 
 ## Why n of a material can't be bought ("" when it can).
 func buy_lock(i: int, n: int) -> String:
@@ -154,15 +158,16 @@ func stockpile_text() -> String:
 		return ""
 	return "%d units your stores couldn't hold went to your base's cargo bay this session: load them at the cargo console and sell them at a station." % stockpiled
 
-func material_buy_price(i: int) -> float:
+## What each of n units costs here, bought together.
+func material_buy_price(i: int, n := 1, ahead := 0.0) -> float:
 	if material_good(i) != "":
-		return ceilf(float(g.db.res(i).value) * maxf(material_rate(i, true), 0.0))
+		return ceilf(float(g.db.res(i).value) * maxf(material_rate(i, true, n, ahead), 0.0))
 	return ceilf(g.economy.price(i, int(g.S.current)))
 
-## What one unit sells for at this exchange.
-func material_sell_price(i: int) -> float:
+## What each of n units sells for at this exchange, sold together.
+func material_sell_price(i: int, n := 1, ahead := 0.0) -> float:
 	if material_good(i) != "":
-		return float(g.db.res(i).value) * maxf(material_rate(i, false), 0.0) * MATERIAL_SALE
+		return float(g.db.res(i).value) * maxf(material_rate(i, false, n, ahead), 0.0) * MATERIAL_SALE
 	return g.economy.price(i, int(g.S.current), true) * MATERIAL_SALE
 
 func buy_material(i: int, n: int) -> bool:
@@ -175,7 +180,7 @@ func buy_material(i: int, n: int) -> bool:
 	if lock != "":
 		g.notify(lock, Color("#ff8a4a"))
 		return false
-	if not pay(material_buy_price(i) * n, {}):
+	if not pay(material_buy_price(i, n) * n, {}):
 		return false
 	var k := material_good(i)
 	if k != "":
@@ -195,7 +200,7 @@ func sell_stock(i: int, n: int) -> float:
 		if lock != "":
 			g.notify(lock, Color("#ff8a4a"))
 			return 0.0
-		cr = material_sell_price(i) * n
+		cr = material_sell_price(i, n) * n
 		g.market.fill(exchange_si(), k, material_units(i, n))
 	else:
 		cr = sell_material(i, n, int(g.S.current), true)
@@ -208,23 +213,28 @@ func sell_stock(i: int, n: int) -> float:
 ## (MATERIAL_GOODS) costs the store's buy price where it holds the good, else
 ## its base value (mine it or fetch it). Money ore can't be bought: it is
 ## worth what this exchange would pay for it. Rare finds keep the exchange
-## price. local is false when you can't buy one here.
-func local_value(i: int) -> Dictionary:
+## price. local is false when you can't buy one here. Each of n units, after
+## `ahead` units of its good (material_rate()).
+func local_value(i: int, n := 1, ahead := 0.0) -> Dictionary:
 	if g.db.is_money(i):
 		return {"cr": float(g.economy.price(i, int(g.S.current), true)), "local": false}
 	if material_good(i) != "" and buy_lock(i, 1) != "":
 		return {"cr": float(g.db.res(i).value), "local": false}
-	return {"cr": material_buy_price(i), "local": true}
+	return {"cr": material_buy_price(i, n, ahead), "local": true}
 
 ## A set of materials ({res index: n}) priced at local stores:
 ## {cr, local (every linked one is in stock here), off (names not sold here)}.
 func local_cost(mats: Dictionary) -> Dictionary:
 	var cr := 0.0
 	var off: Array = []
+	var ahead := {}
 	for r in mats:
-		var v := local_value(int(r))
+		var k := material_good(int(r))
+		var v := local_value(int(r), int(mats[r]), float(ahead.get(k, 0.0)))
 		cr += float(v.cr) * int(mats[r])
-		if not v.local:
+		if v.local:
+			ahead[k] = float(ahead.get(k, 0.0)) + material_units(int(r), int(mats[r]))
+		else:
 			off.append(str(g.db.res(int(r)).name))
 	return {"cr": cr, "local": off.is_empty(), "off": off}
 
@@ -240,8 +250,11 @@ func missing_of(mats: Dictionary) -> Dictionary:
 func buy_missing_cost(mats: Dictionary) -> float:
 	var c := 0.0
 	var miss := missing_of(mats)
+	var ahead := {}      # {good: units the ones before it take from the same store}
 	for r in miss:
-		c += material_buy_price(int(r)) * int(miss[r])
+		var k := material_good(int(r))
+		c += material_buy_price(int(r), int(miss[r]), float(ahead.get(k, 0.0))) * int(miss[r])
+		ahead[k] = float(ahead.get(k, 0.0)) + material_units(int(r), int(miss[r]))
 	return c
 
 func buy_missing_lock(mats: Dictionary) -> String:
@@ -422,17 +435,18 @@ func clean_price() -> float:
 	return g.pay.rate(g.pay.flying_rank()) * (2.5 + cap / 70.0) / cap
 
 ## What the clean ore i in your hold pays on top of its market price.
-func clean_extra(i: int) -> float:
+func clean_extra(i: int, ahead := 0.0) -> float:
 	var n := clean_in(i)
-	return maxf(0.0, clean_price() - market_price(i)) * n if n > 0 else 0.0
+	return maxf(0.0, clean_price() - market_price(i, int(g.S.cargo[i]), ahead)) * n if n > 0 else 0.0
 
-## What one unit of ore from your hold fetches on this station's market.
-func hold_price(i: int) -> float:
-	return market_price(i) + (clean_extra(i) + g.refinery.extra(i)) / maxi(1, int(g.S.cargo[i]))
+## What each unit of the ore i in your hold fetches on this station's market,
+## sold in one lot (of n, or all of it), after `ahead` units of its good.
+func hold_price(i: int, n := 0, ahead := 0.0) -> float:
+	return market_price(i, n if n > 0 else int(g.S.cargo[i]), ahead) + (clean_extra(i, ahead) + g.refinery.extra(i)) / maxi(1, int(g.S.cargo[i]))
 
-func market_price(i: int) -> float:
+func market_price(i: int, n := 1, ahead := 0.0) -> float:
 	if material_good(i) != "":
-		return material_sell_price(i)
+		return material_sell_price(i, maxi(1, n), ahead)
 	var wi := int(g.S.current)
 	return g.economy.price(i, wi, true) * (1.0 if g.db.is_money(i) else MATERIAL_SALE) * (1.0 + g.galaxy.sell_bonus(wi))
 
@@ -451,14 +465,20 @@ func hold_offer() -> Dictionary:
 	var cr := 0.0
 	var n := 0
 	var skipped := 0
+	var ahead := {}      # {good: units the ores before it put in the same store}
+	var si := exchange_si()
 	for i in range(g.S.cargo.size()):
 		var k := int(g.S.cargo[i])
 		if k <= 0:
 			continue
-		if hold_lock(i) != "":
+		var good := material_good(i)
+		var first := float(ahead.get(good, 0.0))
+		var units := material_units(i, k)
+		if hold_lock(i) != "" or (good != "" and g.market.cap(si) - g.market.stock(si, good) - first < units):
 			skipped += k
 			continue
-		cr += hold_price(i) * k
+		cr += hold_price(i, k, first) * k
+		ahead[good] = first + units
 		n += k
 	return {"cr": roundf(cr), "n": n, "skipped": skipped}
 
@@ -482,7 +502,7 @@ func sell_hold(i := -1) -> float:
 		cr += pure + g.refinery.extra(r)
 		extra += pure
 		if good != "":
-			cr += material_sell_price(r) * k
+			cr += material_sell_price(r, k) * k
 			g.market.fill(si, good, material_units(r, k))
 		else:
 			cr += g.economy.sell(r, k, wi, true) * (1.0 if g.db.is_money(r) else MATERIAL_SALE) * (1.0 + g.galaxy.sell_bonus(wi))
