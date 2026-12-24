@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_lamptree_mast",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 60,
+ "pad": 1,
+ "depth": 108,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

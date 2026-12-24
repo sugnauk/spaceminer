@@ -32,6 +32,7 @@ const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
+const SmallFinds := preload("res://src/art/small_finds.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
@@ -284,6 +285,8 @@ func setup(game, o := {}):
 			terrain.lamps.append([l, 30.0, float(look.get("lamp_r", 110.0)), look.lamp, float(look.lamp_k)])
 		for l in look.get("fires", []):
 			terrain.lamps.append([l, 20.0, 230.0, Color(1.0, 0.42, 0.12), 1.8])
+	if contract.is_empty() and giant == null and street == null:
+		_small_finds()
 	floor_layer = terrain           # the parent's bake hook is ours now
 	world.add_child(vox)
 	fx_node = Node2D.new()
@@ -338,6 +341,16 @@ func setup(game, o := {}):
 		if ship_len > 0.0:
 			start_pad_fly("in")
 	_process(0.0)
+
+## Little scenes that have moved on since you were last here.
+func _small_finds():
+	var free := func(p: Vector2, r: float) -> bool:
+		return not blocked(p, r) and absf(elev(p) - elev(p + Vector2(0, 1.5 * T))) < 0.01 and p.distance_to(map.spawn) > 120.0 \
+			and not map.kiosks.any(func(k): return p.distance_to(k.p) < 60.0) and not map.get("stops", {}).values().any(func(q): return p.distance_to(q) < 150.0) \
+			and not map.pads.any(func(q): return Rect2(Vector2(q.r.position) * T, Vector2(q.r.size) * T).grow(2.0 * T).has_point(p))
+	small = SmallFinds.seat(g, str(site.get("key", "")), map.lamps, free, str(site.get("faction", "")) == "vharr")
+	for a in small:
+		solids.append(SmallFinds.solid(a))
 
 ## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
 ## near, away as you walk off, and up before she lifts.
@@ -1396,6 +1409,7 @@ func site_lift(p: Vector2) -> float:
 
 ## A boss's ground gets darker as they do away with the light.
 var dusk_k := 1.0
+var small: Array = []            # small finds (art/small_finds.gd)
 func _dusk(dt: float):
 	var k: float = duel.b.dusk() if duel.b != null and (duel.box as Rect2).grow(T * 4.0).has_point(player.p) else 1.0
 	if absf(k - dusk_k) < 0.002:
@@ -2384,6 +2398,7 @@ func draw_room(v):
 	for a in giants:
 		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
 			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
+	SmallFinds.draw(v, small, view_rect, ground_lift)
 	for a in map.get("wonders", []):
 		if Wonders.seen(a, view_rect):
 			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)

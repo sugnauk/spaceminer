@@ -135,7 +135,7 @@ static func _split(a, p: Dictionary):
 		["sorted", 41.2, 18.0], ["sorted", 53.4, 18.0], ["sorted", 58.6, 18.0], ["sorted", 65.0, 18.0],
 		["column", 36.6, 26.4], ["column", 50.6, 26.4], ["column", 57.6, 26.4], ["column", 67.4, 26.4], ["column", 80.0, 26.4], ["column", 56.0, 16.2], ["column", 64.0, 16.2], ["column", 80.0, 16.2],
 		["drums", 48.4, 28.0], ["drums", 70.4, 25.0], ["drums", 88.6, 25.6], ["drums", 40.0, 38.4], ["drums", 90.0, 35.8], ["drums", 32.4, 29.8], ["pipes", 79.6, 28.0],
-		["hung", 45.0, 25.0], ["cage", 43.4, 15.8], ["cage", 85.0, 15.6], ["cage", 30.6, 23.4],
+		["hung", 61.4, 25.0], ["cage", 43.4, 15.8], ["cage", 85.0, 15.6], ["cage", 30.6, 23.4],
 		["names", 27.0, 8.6], ["trophy", 32.2, 9.2], ["cutler", 30.4, 12.8], ["sorted", 25.4, 16.4], ["plates", 34.8, 16.6, 0],
 		["seats", 53.0, 15.4], ["seats", 75.4, 15.6], ["crates", 70.4, 36.0], ["crates", 80.8, 36.2], ["crates", 57.4, 28.4], ["crates", 44.2, 38.2], ["crates", 76.8, 38.0], ["loader", 60.4, 38.2], ["loader", 73.0, 35.8]]
 	p.posts = [[80.0, 29.6, 1.57, "vx_foe_bandit_heavy_idle"], [84.2, 29.6, 1.57, "vx_foe_bandit_b_idle"], [43.0, 28.0, 1.57, "vx_foe_bandit_b_idle"], [59.2, 28.2, 1.57, "vx_foe_bandit_b_idle"],

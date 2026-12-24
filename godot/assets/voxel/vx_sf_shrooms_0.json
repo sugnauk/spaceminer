@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_shrooms_0",
+ "voxel": 1.5,
+ "w": 40,
+ "h": 32,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

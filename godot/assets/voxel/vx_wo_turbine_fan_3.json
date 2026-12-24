@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_turbine_fan_3",
+ "voxel": 1.5,
+ "w": 76,
+ "h": 16,
+ "pad": 1,
+ "depth": 74,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
