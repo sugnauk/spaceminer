@@ -16,7 +16,6 @@ which is why a tall one comes in parts.
 | vx_ag_frost_base, _back, _rim | dome city: a banner frozen into a slab of ice |
 | vx_ag_pavise_tower, _beam | walled city: two beacon towers with a war banner slung between |
 | vx_ag_crane_base, _leg, _beam, _trolley, _board | harbour city: a gantry crane with a hoarding on its hook |
-| vx_ag_amber_base, _back, _rim | stilt city: a banner in a drop of resin |
 | vx_ag_globe_base, _back, _front | pressure city: a hologram in a globe |
 | vx_ag_mast_base, _pole, _screen, _screen_v2 | the other river cities: two great screens on a mast |
 | vx_ag_prism_back, _front, _side | crystal city: the giant crystals a hologram hangs among, and the emitter at their feet |
@@ -436,75 +435,6 @@ def crane_board():
     return m
 
 
-# ------------------------------------------------------------- stilt city
-
-
-def _squircle(m, a, b, z0, k):
-    X, Y, Z = np.broadcast_arrays(*m._grid())
-    return np.abs(X / a) ** k + np.abs((Z - z0) / b) ** k
-
-
-def _resin(m, on, seed):
-    n = F.noise3(m.g.shape, 8, seed)
-    m.fill(on, "vn_resin")
-    m.fill(on & (n > 0.57), "vn_resin3")
-    m.fill(on & (n < 0.36), "vn_resin2")
-    m.fill(on & (np.abs(n - 0.56) < 0.010), "vn_yolk")
-
-
-def amber_base():
-    """Stilts and roots in the mire, dripping."""
-    m = V.Model(180, 54, 34)
-    rnd = random.Random(12)
-    for k in range(17):
-        a = -math.pi + math.tau * k / 17
-        x, y = math.cos(a), math.sin(a)
-        p0, p1, p2 = (x * 84, y * 23, 0), (x * 58, y * 15, 13 + rnd.uniform(0, 5)), (x * 34, y * 6, 26)
-        line3(m, p0, p1, "vn_resin2", r=3.6)
-        line3(m, p1, p2, "vn_resin", r=4.4)
-        if k % 3 == 0:
-            m.ellipsoid((x * 64, y * 17 - 2, 13), (6, 5, 7), "vn_yolk")
-            m.ellipsoid((x * 64, y * 17, 11), (7.5, 5.5, 6), "vn_resin2", only_empty=True)
-    m.ellipsoid((0, 0, 28), (52, 17, 10), "vn_resin")
-    m.fill((F.noise3(m.g.shape, 7, 4) > 0.6) & (m.g == V.M["vn_resin"]), "vn_resin3")
-    return m
-
-
-def amber_back():
-    m = V.Model(110, 26, 144)
-    X, Y, Z = np.broadcast_arrays(*m._grid())
-    s = _squircle(m, 53, 71, 71, 5)
-    _resin(m, (s < 1 - np.clip(Y, 0, 12) ** 2 * 0.004) & (Y > -4) & (Y < 11), 21)
-    return m
-
-
-def amber_rim():
-    """The lip of the drop, over the banner's edge."""
-    m = V.Model(110, 22, 144)
-    X, Y, Z = np.broadcast_arrays(*m._grid())
-    n = F.noise3((m.sx, 2, m.sz), 10, 4)[:, :1, :]
-    s = _squircle(m, 53, 71, 71, 5)
-    hole = np.abs(X / (43 - n * 4)) ** 8 + np.abs((Z - 71) / (62 - n * 3)) ** 8
-    round_ = np.clip((1.0 - s) * 14, 0, 6) * np.where(Z > 100, 0.4, 1.0)
-    on = (s < 1) & (hole > 1) & (Y > -4 - round_) & (Y < 4)
-    _resin(m, on, 22)
-    m.fill(on & (hole < 1.35) & (Y < -4), "vn_resin3")
-    rnd = random.Random(9)
-    for x in range(-32, 36, 9):                               # drips
-        h = rnd.uniform(1, 4) if abs(x) < 30 else rnd.uniform(10, 22)
-        z = 132
-        for k in range(int(h)):
-            r = 1.4 - k / h * 0.7
-            m.box(x - r, -7, z - k, x + r, -7 + r * 2, z - k + 1, "vn_resin3" if k % 5 else "vn_yolk")
-        m.ellipsoid((x, -6, z - h), (2, 2, 2.6), "vn_yolk")
-    for k in range(9):                                        # blisters with light in them
-        a = math.tau * k / 9 + 0.2
-        x, z = math.cos(a) * 47, 71 + math.sin(a) * 65
-        m.ellipsoid((x, -6, z), (4.5, 4, 5), "vn_yolk")
-        m.ellipsoid((x, -4, z), (6, 4, 6.5), "vn_resin2", only_empty=True)
-    return m
-
-
 # ---------------------------------------------------------- pressure city
 
 
@@ -596,10 +526,10 @@ def mast_rail():
     return m
 
 
-OWN = {"vx_ag_frost": "kraken", "vx_ag_amber": "nest"}        # whose colours a design borrows (voxlib.py BOOKS)
+OWN = {"vx_ag_frost": "kraken"}        # whose colours a design borrows (voxlib.py BOOKS)
 MODELS = {"vx_ag_" + f.__name__: f for f in (
     forge_base, forge_stack, forge_frame, prism_back, prism_side, prism_front, frost_base, frost_back, frost_rim, pavise_tower, pavise_beam,
-    crane_base, crane_leg, crane_beam, crane_trolley, crane_board, amber_base, amber_back, amber_rim, globe_base, globe_back, globe_front,
+    crane_base, crane_leg, crane_beam, crane_trolley, crane_board, globe_base, globe_back, globe_front,
     mast_base, mast_pole, mast_rail)}
 
 

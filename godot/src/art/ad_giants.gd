@@ -15,8 +15,9 @@ const V := 1.5                   # a voxel, world units
 const REACH := Vector2(190, 290) # half its width, and how far up the screen it goes
 const NONE := Color(0, 0, 0, 1)
 const RIM := 128.0               # how high a blast stack's rim is, voxels (forge_stack, 166 less CUT)
-## The form of a city -> the kind it has. Meridian has pieces of its own.
-const OF_FORM := {"crater": "forge", "spire": "prism", "dome": "frost", "fort": "pavise", "island": "crane", "isles": "amber", "moon": "globe", "river": "mast"}
+## The form of a city -> the kind it has. Meridian has pieces of its own; the
+## stilt cities (isles) have none yet.
+const OF_FORM := {"crater": "forge", "spire": "prism", "dome": "frost", "fort": "pavise", "island": "crane", "moon": "globe", "river": "mast"}
 ## What each kind shows. room: a banner that fits it, `of` them; hue: from, to,
 ## the colour of its tubes; not: kinds it never takes; else: when none fits. Or
 ## holo: a hologram of a ship.
@@ -26,7 +27,6 @@ const SHOWS := {
 	"frost": {"room": Vector2(124, 182), "hue": [0.38, 0.80], "else": ["shop_pharmacy", "shop_threads", "food_brew"]},
 	"pavise": {"room": Vector2(234, 150), "else": ["ship_warhammer", "ship_culverin"]},
 	"crane": {"room": Vector2(212, 134), "else": ["ship_packhorse", "ship_nightjar"]},
-	"amber": {"room": Vector2(118, 164), "hue": [0.02, 0.48], "else": ["shop_decor", "shop_guns"]},
 	"globe": {"holo": true},
 	"mast": {"room": Vector2(188, 120), "of": 2, "else": ["ship_albatross", "ship_nightjar"]}}
 
@@ -39,7 +39,6 @@ static func draw(v, a: Dictionary, lift: float, t: float):
 		"frost": _frost(v, a, lift, t)
 		"pavise": _pavise(v, a, lift, t)
 		"crane": _crane(v, a, lift, t)
-		"amber": _amber(v, a, lift, t)
 		"globe": _globe(v, a, lift, t)
 		"mast": _mast(v, a, lift, t)
 
@@ -160,17 +159,6 @@ static func _crane(v, a: Dictionary, lift: float, t: float):
 	_light(v, p + Vector2(sway, 50), lift + 60.0, 250.0, Color(1.0, 0.86, 0.66), 1.0)
 	for s in [-1.0, 1.0]:
 		_light(v, p + Vector2(s * 128.0, 30), lift + 90.0, 90.0, Color(1.0, 0.3, 0.25), 0.5 + 0.4 * float(fposmod(t + s * 0.5, 2.0) < 1.0))
-
-## A banner in a drop of resin on stilts, its light slow as breathing.
-static func _amber(v, a: Dictionary, lift: float, t: float):
-	var p: Vector2 = a.p
-	var o := p.y
-	var top := lift + 20.0 * V
-	v.put("vx_ag_amber_base", p, 0.0, 1.0, NONE, lift, o - 2.0)
-	v.put("vx_ag_amber_back", p, 0.0, 1.0, NONE, top, o - 1.0)
-	_banner(v, a, p + Vector2(0, 6), top - 5.0 + (142.0 * V - Banners.height(a.pic, a.wide)) * 0.5, o)
-	v.put("vx_ag_amber_rim", p + Vector2(0, 6), 0.0, 1.0, NONE, top, o + 1.0)
-	_light(v, p + Vector2(0, 42), lift + 50.0, 270.0, Color(1.0, 0.7, 0.25), 0.9 + 0.25 * sin(t * 1.1))
 
 ## A hologram turning inside a globe on landing legs.
 static func _globe(v, a: Dictionary, lift: float, t: float):
