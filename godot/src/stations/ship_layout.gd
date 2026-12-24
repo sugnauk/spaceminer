@@ -45,6 +45,7 @@ const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Decks := preload("res://src/stations/ship_decks.gd")
 const Noses := preload("res://src/stations/ship_noses.gd")
+const ChessTable := preload("res://src/stations/chess_table.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const Gangway := preload("res://src/art/gangway.gd")
@@ -199,6 +200,7 @@ var hatches: Array = []          # deck rows with a bulkhead across them (ship_r
 var mends = null                 # ship_repair.gd: the holes in the deck
 var plan := "standard"
 var cls := "M"
+var boards: Array = []           # where a chess board stands (stations/chess_table.gd ABOARD)
 var storage: Array = []          # fittings: {kind, p, w, use, cap, slots}
 var crate_props: Array = []      # [model, pos, angle, lift, order, tint]
 var crate_solids: Array = []
@@ -692,6 +694,8 @@ func _build_drawn():
 	for e in drawn.set:
 		var p := tile(e[1], e[2])
 		var row: float = drawn.get("floor", {}).get(e[0], e[2])
+		if str(ChessTable.ABOARD.get(hull, "")) == str(e[0]):
+			boards.append(p)
 		props.append([("vx_sk_" + str(e[0])) if str(e[0]).begins_with("large_") else "vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, tile(0, row).y])
 		for b in e.slice(3):
 			solids.append(Rect2(tile(b[0], b[1]), Vector2(float(b[2]) - float(b[0]), float(b[3]) - float(b[1])) * T))
@@ -1193,6 +1197,9 @@ func near(p: Vector2, seated: bool, guns := 0):
 			return {"kind": "storage", "what": str(e.kind), "p": e.p}
 	if p.distance_to(cargo_p) < 26.0:
 		return {"kind": "cargo", "p": cargo_p}
+	for q in boards:
+		if absf(p.x - q.x) < 48.0 and absf(p.y - q.y) < 34.0:
+			return {"kind": "chess", "p": q}
 	return null
 
 func draw_statics(v):

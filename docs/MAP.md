@@ -117,6 +117,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_hill` (the Hillback the same way: shell halves, the ground on them, legs, head, crags, bait post)
 - `giant_kraken` (the Ice kraken: arm links, head, mantle, floes, ice and water effects)
 - `big_hunt` (Hedda's bait stands)
+- `chess` (the space chess table and its men)
 - `trophies` (the giants as toy figures on stands for your armoury, made from the fight's own parts; run `godot/tools/trophy_pose.gd` first)
 - `patient_light` (the Concord war ending: the Light, its case, the vault's locks and doors, the gun tower in a lane)
 - `first_hands` (the Clan war ending: welded hulks for the lanes, chains, winch, crane lever and containers of the dry dock, the old ship's wheel)
@@ -154,6 +155,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `way_sheet.gd` for every maker's ramp and inner doors from shut to open, `way_shot.gd` for them in a hangar, at home, on the next stand or on a landing pad
 - `town_sheet.gd` for the outposts' plans as flat maps
 - `wonder_sheet.gd` for the great pieces of each place
+- `chess_shot.gd` for space chess: the board, its tables
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
 - `sky_shot.gd` for the sky of any system, its eclipses, flares and auroras
 - `freight_shot.gd` for a train of containers, `cargo_shot.gd` for the market's deals, the refinery and special cargo
@@ -543,6 +545,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - beam (Beam Relay rules, solver replay)
 - beam_chambers (graded chambers)
 - scene side in `stations/site_beam`
+- chess (space chess: the rules and the computer), its table, save and board in `stations/chess_table`
 
 ## `progression/` (test groups: core, goals, rework)
 

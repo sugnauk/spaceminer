@@ -75,6 +75,7 @@ const InvWin := preload("res://src/ui/win_inventory.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
+const ChessTable := preload("res://src/stations/chess_table.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
 const HangarStaff := preload("res://src/stations/hangar_staff.gd")
 const Kit := preload("res://src/stations/hangar_kit.gd")
@@ -1245,6 +1246,8 @@ func update_near():
 				near = ds
 			elif near == null:
 				near = repair.near_door(player.p)
+		if near == null and not player.seated and decor_ui != null:
+			near = g.chess.near(decor_ui, player.p)
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
 	for l in lifts:
@@ -1328,6 +1331,10 @@ func interact():
 				open_craft("galley")
 			else:
 				open_inventory(InvWin.focus_for(str(near.get("what", ""))))
+		"chess":
+			modal = ChessTable.Board.new(g, self)
+			add_child(modal)
+			modal.closed.connect(func(): modal = null)
 		"terminal":
 			open_ops()
 		"lift":
@@ -2121,7 +2128,7 @@ class Hud extends Control:
 			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else "{interact} " + str(room.near.label) if str(room.near.kind) == "mate" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
 				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
-				"terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")
+				"chess": "{interact} " + ChessTable.PROMPT, "terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")
 			if room.aboard and str(room.near.kind) == "seat":
 				msg = "{interact} Take the pilot seat and fly"
 			elif str(room.near.kind) == "gun_bay":

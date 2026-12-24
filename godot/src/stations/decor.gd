@@ -79,6 +79,8 @@ const PIECES := {
 		"desc": "Cream with teal and yellow cushions."},
 	"bed": {"name": "Double bed", "model": "vx_decor_bed", "price": 4500, "cat": "furniture", "layer": "main", "size": [1, 2], "sway": false,
 		"desc": "A timber bed with crisp sheets and a navy blanket."},
+	"chess": {"name": "Space chess table", "model": "vx_decor_chess", "price": 2600, "cat": "furniture", "layer": "main", "size": [2, 1], "sway": false,
+		"glow": Color(0.45, 0.95, 0.9), "desc": "A lit board and two seats. Walk up to it and play the computer: easy, normal or hard."},
 	"shelf": {"name": "Bookshelf", "model": "vx_decor_shelf", "price": 1400, "cat": "furniture", "layer": "main", "size": [1, 1], "sway": false,
 		"desc": "Books, a globe and a little plant."},
 	"rug": {"name": "Woven rug", "model": "vx_decor_rug", "price": 1100, "cat": "furniture", "layer": "floor", "size": [2, 2], "sway": false,
