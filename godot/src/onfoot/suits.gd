@@ -93,6 +93,11 @@ const SETS := {
 	"broodsworn": {"name": "Broodsworn", "maker": "Vharr", "region": "vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Grown in a Vharr vat to fit a human, from the same black shell as their soldiers."},
 	"corsair": {"name": "Corsair", "maker": "the free ports", "region": "traders", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A gilt mask in a deep hood, mail of old coins and a silk cloak."},
 	"greatworm": {"name": "Great worm", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell off a Great worm, its teeth stood round your neck. Only ever made at a bench."},
+	"hillback": {"name": "Hillback", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell stone with the grass still on it, and a Hillback's own horns. Only ever made at a bench."},
+	"kraken": {"name": "Ice kraken", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 1, "tier": 3, "desc": "Hide off an Ice kraken, a crown of the ice it lived under, and four of its arms down your back. Only ever made at a bench."},
+	"stormray": {"name": "Storm ray", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 0, "tier": 3, "desc": "A Storm ray's wings for a cloak, the lightning still in them. Only ever made at a bench."},
+	"crab": {"name": "Volcano crab", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Living basalt, lit from inside, with the crab's own claw on your shoulder. Only ever made at a bench."},
+	"stilt": {"name": "Stiltwalker", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 1, "tier": 3, "desc": "Bark, root and leaf off a Stiltwalker. The leaves haven't noticed. Only ever made at a bench."},
 }
 ## Categories group the sets by look wherever you browse them (the armour shop,
 ## the armoury, the character screen). Stats come from class and tier alone.
@@ -104,7 +109,7 @@ const SET_ORDER := [
 	"dockhand", "wisp", "courier", "kestrel", "drover",
 	"scav", "scrapmail", "slagplate", "warbrand",
 	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus", "praetor",
-	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace", "broodsworn", "greatworm",
+	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace", "broodsworn", "greatworm", "hillback", "kraken", "stormray", "crab", "stilt",
 ]
 
 ## Armour perks: every set has one, and no two sets of a class
@@ -250,7 +255,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["cape"], "corsair": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+const HANGING := {"kraken": ["cape"], "stormray": ["cape"], "stilt": ["cape"], "drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["cape"], "corsair": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
 ## torso as an invisible stand-in, so they go over it from every side.

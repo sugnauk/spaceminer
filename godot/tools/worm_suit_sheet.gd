@@ -18,7 +18,9 @@ func _initialize():
 	var set_key := a[1]
 	var rows := a[2].split(",")
 	var zoom := float(a[3])
-	var per = Personal.new(null)
+	var pers := []                   # one each, so every cape hangs from its own back
+	for i in range(rows.size() * 5):
+		pers.append(Personal.new(null))
 	await process_frame
 	root.size = Vector2i(int(5 * CW * zoom), int(rows.size() * CH * zoom))
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
@@ -44,7 +46,7 @@ func _initialize():
 					lk.guns = [{"key": "rifle"}, {"key": "pistol"}, {"key": "shotgun"}].slice(0, c[3] + 1)
 				if c[4] == "rifle":
 					lk.gun = 0
-				per.draw(v, p, deg_to_rad(c[0]), 0.0, float(r * 5 + k), "aim" if c[4] == "rifle" else c[4], lk)
+				pers[r * 5 + k].draw(v, p, deg_to_rad(c[0]), 0.0, float(r * 5 + k), "aim" if c[4] == "rifle" else c[4], lk)
 	root.add_child(l)
 	for i in range(3):
 		await process_frame

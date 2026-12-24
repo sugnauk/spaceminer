@@ -36,6 +36,11 @@ def cells(l, w, h, at=(0, 0, 0), light=False):
     return m, X * k + at[0], Y * k + at[1], Z * k - h / 2.0 + at[2]
 
 
+def booked(m, name):
+    m.book = name
+    return m
+
+
 def rim(on, n=1):
     """The cells of a flat shape that lie on its outline. A bent one stands
     across x, a blade lies across z: only the other two count."""
@@ -343,12 +348,359 @@ def mantis_cast():
     return m
 
 
+# ============================================ the sets made from the giants
+# Hilts, arms and projectors are in the beast's own colours (BOOK).
+
+
+# ------------------------------------------------ Great worm: the round maw
+
+
+def greatworm_blade():
+    """One long fang, hooked, its back edge stepped like a saw."""
+    m, x, y, z = blade_grid(27)
+    v = y + 0.0105 * x * x - 0.10 * x - 0.4
+    w = np.interp(x, (1, 5, 15, 24.4), (2.0, 2.9, 2.2, 0.1))
+    t = (x % 3.4) / 3.4
+    on = (x > 0.6) & (x < 24.4) & (v > -w) & (v < np.maximum(w, 0.3))
+    saw = (x > 2.5) & (x < 20) & (v >= w - 0.3) & (v < w + 1.7 * (1 - t))
+    sheet(m, on | saw, (np.abs(v - 0.2) < 0.3) | ((np.floor(x + v) % 4 == 0) & (v < 0.2)), (np.abs(v + w * 0.55) < 0.3) & (x < 18))
+    return m
+
+
+def greatworm_hilt():
+    m, x, y, z = cells(16, 14, 6, (-2, 0, 0))
+    grip(m, x, np.hypot(y, z), "gb_rim", "gb_hide", "fabric_oat2")
+    for s in (-1, 1):                                                   # two teeth for a guard
+        c = 0.2 + 0.13 * (y * s) ** 2
+        t = (y * s > 0.4) & (y * s < 5.0) & (np.abs(x - c) < np.interp(y * s, (0, 5), (1.5, 0.5))) & (np.abs(z) < 1.7)
+        m.fill(t, "gb_hide")
+        m.fill(t & (y * s > 2.2), "fabric_oat2")
+    m.fill((np.hypot(x - 0.4, y) < 1.2) & (np.abs(z) < 2.0), "window_dim")
+    return m
+
+
+def greatworm_shield():
+    """Its mouth, seen from in front: three rings of teeth, all pointing in."""
+    m, x, y, z = shield_grid(31, 31)
+    r, a = np.hypot(y, z), np.degrees(np.arctan2(z, y)) % 360
+    c = 3.0 * (1 - (r / 14.5) ** 2)
+    skin = np.abs(x - c) < 0.5
+    m.fill((r < 14) & skin, FAINT)
+    m.fill((r < 14.4) & (r > 13.2) & skin, EDGE)
+    for r1, l, n, off in ((13.2, 5.4, 12, 0), (8.0, 4.0, 9, 14)):
+        f = np.abs((a + off) % (360.0 / n) - 180.0 / n) / (180.0 / n)
+        t = skin & (r < r1) & (r > r1 - l * (1 - f) ** 0.8) & (f < 0.94)
+        m.fill(t, LINE)
+        m.fill(t & (f < 0.34), EDGE)
+        m.fill(skin & (np.abs(r - r1) < 0.45), EDGE)
+    m.fill((r < 2.4) & skin, HOT)
+    return m
+
+
+def _cast(plate, ring, light, shape="round"):
+    m, x, y, z = cells(6, 9, 9, (-1.5, 0, 0))
+    r = np.hypot(y, z) if shape == "round" else np.maximum(np.abs(z), np.abs(y) * 0.866 + np.abs(z) * 0.5)
+    m.fill((r < 3.5) & (np.abs(x + 1.6) < 1.0), plate)
+    m.fill((r < 3.5) & (r > 2.4) & (np.abs(x + 1.1) < 1.1), ring)
+    m.fill((r < 1.4) & (x > -1.6) & (x < 0.2), light)
+    return m
+
+
+def greatworm_cast():
+    return _cast("gb_hide", "fabric_oat2", "window_dim")
+
+
+# ------------------------------------------------ Hillback: a wall of shell
+
+
+def hillback_blade():
+    """A horn beaten out into a great cleaver: straight back, a belly to it,
+    the end cut off square."""
+    m, x, y, z = blade_grid(25)
+    lo = -np.interp(x, (1, 4, 12, 19, 22.6), (1.6, 2.6, 4.2, 5.2, 4.0))
+    hi = np.interp(x, (1, 4, 20, 22.6), (1.6, 2.1, 2.1, 3.0))
+    on = (x > 0.6) & (x < 22.6 + y * 0.25) & (y > lo) & (y < hi)
+    stone = (np.abs(x % 5.6 - 2.8) < 0.28) | (np.abs(y + 0.9) < 0.28)
+    sheet(m, on, stone, on & (np.abs(y - lo - 1.1) < 0.35) & (x > 5) & (x < 21))
+    for px in (7.4, 12.4, 17.4):
+        m.fill(np.hypot(x - px, y - 0.7) < 0.75, 0)
+    return m
+
+
+def hillback_hilt():
+    m, x, y, z = cells(16, 14, 6, (-2, 0, 0))
+    a = np.abs(y)
+    grip(m, x, np.hypot(y, z), "hb_rim", "bark2", "st_tooth")
+    g = (a < 5.0) & (np.abs(x - 0.4) < 1.5) & (np.abs(z) < 2.0)
+    m.fill(g, "hb_hide")
+    m.fill(g & (np.abs(a - 2.4) < 0.5), "hb_rim")
+    m.fill(g & (a > 3.6), "st_tooth")
+    m.fill(g & (z > 1.2) & (a < 2.0), "hb_turf")
+    m.fill((np.hypot(x - 0.6, y) < 1.1) & (np.abs(z) < 2.4), "hb_sap")
+    return m
+
+
+def hillback_shield():
+    """The whole shell: tall, bulging, in six-sided stones."""
+    m, x, y, z = shield_grid(26, 38)
+    e = (np.abs(y) / 12.2) ** 2.5 + (np.abs(z) / 18.0) ** 2.5
+    c = 3.4 * (1 - e)
+    skin = np.abs(x - c) < 0.55
+    on = (e < 1) & skin
+    s = 5.4                                                             # hexagons: distance to the nearest middle and the next
+    best, nxt = np.full(y.shape, 99.0), np.full(y.shape, 99.0)
+    for i in range(-3, 4):
+        for j in range(-4, 5):
+            d = np.hypot(y - (i * s * 0.95), z - (j + (i % 2) * 0.5) * s * 1.1)
+            nxt = np.where(d < best, best, np.minimum(nxt, d))
+            best = np.minimum(best, d)
+    m.fill(on, FAINT)
+    m.fill(on & (best < 1.3), LINE)
+    m.fill(on & (nxt - best < 0.75), EDGE)
+    m.fill(on & (e > 0.86), HOT)
+    return m
+
+
+def hillback_cast():
+    return _cast("hb_hide", "st_tooth", "hb_sap", "hex")
+
+
+# ------------------------------------------------ Ice kraken: the open eye
+
+
+def kraken_blade():
+    """An arm of it: thick at the hand, bending twice, a hook at the end,
+    suckers of light down one side."""
+    m, x, y, z = blade_grid(28)
+    v = y - 1.7 * np.sin((x - 1) * 0.30) * np.interp(x, (0, 6, 24), (0, 1, 1.2))
+    w = np.interp(x, (1, 8, 18, 25.4), (2.3, 2.0, 1.4, 0.35))
+    on = (x > 0.6) & (x < 25.4) & (np.abs(v) < w)
+    hook = (np.abs(np.hypot(x - 21.6, v - 2.9) - 3.0) < 0.75) & (x > 21.0) & (v > -0.6) & (v < 5.4)
+    sheet(m, on | hook, np.floor(x * 0.8) % 3 == 0, None)
+    for i in range(7):
+        px = 3.2 + i * 2.7
+        cv = np.hypot(x - px, v + w * 0.35)
+        m.fill(on & (cv < 0.95 - i * 0.05), HOT)
+    return m
+
+
+def kraken_hilt():
+    m, x, y, z = cells(16, 14, 6, (-2, 0, 0))
+    grip(m, x, np.hypot(y, z), "kr_rim", "kr_suit3", "kr_bone")
+    for s in (-1, 1):                                                   # two arms curl up for a guard
+        c = np.hypot(x - 1.6, y * s - 3.0)
+        g = (np.abs(c - 2.4) < 0.85) & (y * s > 0) & (x < 3.4) & (np.abs(z) < 1.5)
+        m.fill(g, "kr_suit")
+        m.fill(g & (c < 2.1), "kr_cup")
+    m.fill((np.hypot(x - 0.2, y) < 1.6) & (np.abs(z) < 1.9), "kr_suit2")
+    m.fill((np.hypot(x - 0.2, y) < 1.0) & (np.abs(z) < 2.4), "kr_glow")
+    return m
+
+
+def kraken_shield():
+    """Its eye, with eight arms curling away round it."""
+    m, x, y, z = shield_grid(34, 34)
+    r, a = np.hypot(y, z), np.arctan2(z, y)
+    c = 3.0 * (1 - (r / 16) ** 2)
+    skin = np.abs(x - c) < 0.5
+    m.fill((r < 9.4) & skin, FAINT)
+    m.fill((r < 9.4) & (r > 4.6) & skin & (np.abs(np.mod(a * 12 / np.pi, 1) - 0.5) < 0.2), LINE)
+    m.fill((np.abs(r - 8.8) < 0.6) & skin, EDGE)
+    m.fill((np.abs(r - 6.0) < 0.35) & skin, LINE)
+    m.fill((np.hypot(y / 1.35, z / 4.9) < 1) & skin, HOT)               # the slit
+    turn = a - np.clip(r - 9, 0, 9) * 0.115                             # the arms, each leaning the same way
+    f = np.abs(np.mod(turn * 8 / (2 * np.pi), 1) - 0.5) * 2 * r * np.pi / 8
+    wide = np.interp(r, (9, 13, 16.4), (2.6, 1.7, 0.5))
+    arms = (r > 9.2) & (r < 16.4) & (f < wide) & skin
+    m.fill(arms, LINE)
+    m.fill(arms & (f > wide - 0.8), EDGE)
+    m.fill(arms & (f < 0.6) & (np.floor(r * 0.8) % 2 == 0), HOT)
+    return m
+
+
+def kraken_cast():
+    return _cast("kr_suit", "kr_bone", "kr_glow")
+
+
+# ------------------------------------------------ Storm ray: spread wings
+
+
+def stormray_blade():
+    """The sting: two straight tines with lightning jumping between them."""
+    m, x, y, z = blade_grid(28)
+    a = np.abs(y)
+    c = np.interp(x, (1, 6, 20, 25), (0.9, 3.2, 3.0, 2.0))
+    w = np.interp(x, (1, 6, 19, 25.6), (0.9, 0.95, 0.8, 0.2))
+    tine = (x > 0.6) & (x < 25.6) & (np.abs(a - c) < w)
+    m.fill(tine, WEB)
+    m.fill(tine & (a > c + w - 0.6), EDGE)
+    zig = np.abs(((x * 0.30) % 2) - 1) * 4.0 - 2.0
+    bolt = (x > 1.5) & (x < 23) & (np.abs(y - zig) < 0.6) & ~tine
+    m.fill(bolt, HOT)
+    return m
+
+
+def stormray_hilt():
+    m, x, y, z = cells(16, 16, 6, (-2, 0, 0))
+    a = np.abs(y)
+    grip(m, x, np.hypot(y, z), "ry_rim", "ry_blue", "ry_bone")
+    c = 1.6 - 0.36 * a                                                  # its wings, swept back
+    g = (a < 6.6) & (np.abs(x - c) < np.interp(a, (0, 6.6), (1.7, 0.45))) & (np.abs(z) < 1.4)
+    m.fill(g, "ry_blue")
+    m.fill(g & (x > c + 0.5), "ry_edge")
+    m.fill((a < 0.9) & (np.abs(x - 0.8) < 1.6) & (np.abs(z) < 1.9), "ry_glow")
+    return m
+
+
+def stormray_shield():
+    """The ray itself from above: two wings swept back to points, its veins
+    alight, a short tail below."""
+    m, x, y, z = shield_grid(42, 32)
+    a = np.abs(y)
+    top = 11.0 - 0.030 * a ** 2 + np.where(a < 5, -1.6 + 0.32 * a, 0)      # the leading edge
+    foot = -13.5 + 0.052 * a ** 2 + 0.30 * a                             # and the trailing one
+    c = 3.0 - a * a * 0.014
+    skin = np.abs(x - c) < 0.55
+    on = (a < 20) & (z < top) & (z > foot) & skin
+    m.fill(on, FAINT)
+    u = np.clip((top - z) / np.maximum(top - foot, 0.5), 0, 1)
+    for k in (0.24, 0.48, 0.72):
+        m.fill(on & (np.abs(u - k) * (top - foot) < 0.55) & (a > 2.5 + k * 3) & (a < 18 - k * 3), EDGE)
+    m.fill(on & (np.abs(u - 0.48) * (top - foot) < 0.4) & (a > 5) & (a < 14), HOT)
+    m.fill(on & ((top - z < 0.9) | (z - foot < 0.8)), EDGE)
+    m.fill(on & (a < 1.0), LINE)
+    m.fill(on & (top - z < 0.9) & (a > 3) & (a < 17), HOT)
+    return m
+
+
+def stormray_cast():
+    return _cast("ry_blue", "ry_edge", "ry_glow")
+
+
+# ------------------------------------------------ Volcano crab: the shut claw
+
+
+def crab_blade():
+    """Its cutter: two halves that shut on what they cut, toothed inside."""
+    m, x, y, z = blade_grid(26)
+    c = np.interp(x, (1, 8, 17, 23.6), (1.4, 2.9, 2.6, 0.7))
+    big = (x > 0.6) & (x < 23.6) & (y > 0.35) & (y < c + np.interp(x, (1, 10, 23.6), (0.6, 1.7, 0.1)))
+    small = (x > 0.6) & (x < 19.6) & (y < -0.35) & (y > -np.interp(x, (1, 7, 15, 19.6), (1.6, 3.2, 2.4, 0.3)))
+    t = np.abs((x % 3.0) - 1.5)
+    gape = (x > 5) & (np.abs(y) < 0.4 + 0.7 * (t / 1.5))
+    on = (big | small) & ~gape
+    sheet(m, on, np.floor(x * 0.5 + np.abs(y)) % 3 == 0, on & (np.abs(y) < 1.6) & (x > 5) & (t < 0.7))
+    m.fill((x > 0.6) & (x < 5) & (np.abs(y) < 0.4), HOT)
+    return m
+
+
+def crab_hilt():
+    m, x, y, z = cells(16, 14, 6, (-2, 0, 0))
+    a = np.abs(y)
+    grip(m, x, np.hypot(y, z), "cr_char", "cr_hide", "cr_bone2")
+    g = (a < 4.8) & (np.abs(x - 0.3) < 1.7 - (a > 3.4) * 0.5) & (np.abs(z) < 2.0)
+    m.fill(g, "cr_rock")
+    m.fill(g & (np.abs(a - 2.6) < 0.4), "cr_glow3")
+    m.fill(g & (a > 3.8), "cr_rock3")
+    m.fill((np.hypot(x - 0.6, y) < 1.2) & (np.abs(z) < 2.4), "cr_glow2")
+    return m
+
+
+def crab_shield():
+    """Basalt: a bank of six-sided columns, cracks of fire running up through
+    them from the foot."""
+    m, x, y, z = shield_grid(34, 34)
+    col = np.floor((y + 17) / 4.0)
+    mid = (col + 0.5) * 4.0 - 17
+    tall = np.array([4, 8, 13, 16, 12.5, 15, 10, 6, 3, 3])[np.clip(col.astype(int), 0, 9)]
+    foot = np.array([-6, -10, -13, -15.5, -14, -15, -12, -8, -4, -4])[np.clip(col.astype(int), 0, 9)]
+    c = 2.6 - (mid / 9.5) ** 2 * 1.5 + (col % 2) * 0.9
+    skin = np.abs(x - c) < 0.55
+    top = tall - np.abs(y - mid) * 0.55
+    bot = foot + np.abs(y - mid) * 0.55
+    on = (col >= 0) & (col < 8) & (z < top) & (z > bot) & skin
+    m.fill(on, FAINT)
+    m.fill(on & (np.abs(np.mod(z + col * 2.7, 7.0) - 3.5) < 0.4), LINE)
+    m.fill(on & ((np.abs(y - mid) > 1.45) | (top - z < 0.9) | (z - bot < 0.9)), EDGE)
+    for y0, k, h in ((0.0, 0.0, 11.0), (-1.0, -0.62, 5.0), (1.0, 0.55, 7.5)):
+        run = np.abs(y - y0 - (z + 12) * k - np.sin(z * 0.8) * 0.8) < 0.7
+        m.fill(on & run & (z > -13) & (z < h), HOT)
+    return m
+
+
+def crab_cast():
+    return _cast("cr_rock", "cr_hide", "cr_glow2", "hex")
+
+
+# ------------------------------------------------ Stiltwalker: the web
+
+
+def stilt_blade():
+    """A long thorn off one of its legs, buds of light along it."""
+    m, x, y, z = blade_grid(30)
+    v = y + 0.5 * np.sin(x * 0.42)
+    w = np.interp(x, (1, 4, 9, 20, 27.4), (0.9, 1.5, 1.9, 1.1, 0.1))
+    on = (x > 0.6) & (x < 27.4) & (np.abs(v) < np.maximum(w, 0.3))
+    thorn = on & False
+    for px, s in ((5.0, 1), (8.6, -1), (12.4, 1), (16.4, -1), (20.2, 1)):      # smaller ones, by turns, all leaning to the point
+        t = (x - px) / 4.2
+        thorn = thorn | (t > 0) & (t < 1) & (v * s > 0) & (np.abs(v * s - w - t * 2.0 + 0.2) < 0.85 * (1 - t) + 0.15)
+    sheet(m, on | thorn, np.abs(v) < 0.3, (np.abs(v) < 0.3) & (x < 22) & (np.floor(x) % 4 < 3))
+    return m
+
+
+def stilt_hilt():
+    m, x, y, z = cells(16, 14, 6, (-2, 0, 0))
+    grip(m, x, np.hypot(y, z), "sw_bark2", "sw_rope", "sw_bone")
+    for s in (-1, 1):                                                   # two roots
+        c = 0.4 - 0.9 * np.sin(y * s * 0.9)
+        g = (y * s > 0) & (y * s < 5.4) & (np.abs(x - c) < np.interp(y * s, (0, 5.4), (1.3, 0.5))) & (np.abs(z) < 1.4)
+        m.fill(g, "sw_bark")
+        m.fill(g & (y * s > 3.8), "sw_bone2")
+    m.fill((np.hypot(x - 0.4, y) < 1.7) & (np.abs(z) < 1.7), "sw_leaf")
+    m.fill((np.hypot(x - 0.4, y) < 0.95) & (np.abs(z) < 2.3), "sw_bloom")
+    return m
+
+
+def stilt_shield():
+    """A web: eight threads from the middle, each ring sagging between them."""
+    m, x, y, z = shield_grid(34, 34)
+    r, a = np.hypot(y, z), np.arctan2(z, y) + 0.12
+    f = np.abs(np.mod(a * 8 / (2 * np.pi), 1) - 0.5) * 2                # 1 on a thread, 0 half way between two
+    sag = 1 - 0.20 * (1 - f ** 1.4)
+    c = 3.2 * (1 - (r / 16) ** 2)
+    skin = np.abs(x - c) < 0.5
+    q = r / sag
+    m.fill((q < 15.4) & skin, FAINT)
+    for i, k in enumerate((4.2, 7.0, 9.8, 12.6)):
+        m.fill((np.abs(q - k) * sag < 0.42) & skin, LINE if i % 2 else EDGE)
+    m.fill((q < 15.4) & (q > 14.3) & skin, EDGE)
+    m.fill(((1 - f) * r * np.pi / 8 < 0.5) & (q < 16.4) & skin, EDGE)
+    m.fill((r < 1.9) & skin, HOT)
+    for i in range(8):                                                  # a bud where each thread ends
+        b = 2 * np.pi * i / 8 - 0.12
+        m.fill((np.hypot(y - np.cos(b) * 15.2, z - np.sin(b) * 15.2) < 1.15) & skin, HOT)
+    return m
+
+
+def stilt_cast():
+    return _cast("sw_bark", "sw_bone2", "sw_bloom")
+
+
 # -------------------------------------------------------------------- arms
 
 ARMS = {"dread": (1.5, "gunmetal2", "dark", "ember", "gunmetal2", "red_dark"),
         "mirage": (1.3, "gunmetal2", "st_haze", "helix_cyan", "st_haze2", "gunmetal2"),
         "shade": (1.25, "st_ink", "st_ink2", "st_ash", "st_slate", "st_ink"),
-        "mantis": (1.3, "st_beetle", "st_beetle2", "st_acid", "st_beetle", "st_beetle2")}
+        "mantis": (1.3, "st_beetle", "st_beetle2", "st_acid", "st_beetle", "st_beetle2"),
+        "greatworm": (1.5, "gb_hide", "gb_rim", "fabric_oat2", "gb_hide2", "gb_rim"),
+        "hillback": (1.6, "hb_hide", "hb_rim", "st_tooth", "hb_hide2", "hb_hide2"),
+        "kraken": (1.35, "kr_suit", "kr_suit2", "kr_bone", "kr_suit2", "kr_rim"),
+        "stormray": (1.25, "ry_hide3", "ry_blue2", "ry_glow", "ry_blue", "ry_rim"),
+        "crab": (1.55, "cr_rock2", "cr_hide2", "cr_bone2", "cr_rock", "cr_hide2"),
+        "stilt": (1.35, "sw_bark2", "sw_rim", "sw_bone2", "sw_bark", "sw_rim")}
+# whose own colours (voxlib BOOKS) a set's solid parts are painted in
+BOOK = {"kraken": "kraken", "stormray": "ray", "crab": "crab", "stilt": "stilt"}
 
 
 def upper(key):
@@ -394,6 +746,9 @@ for _key in ARMS:
             PARTS["%s_%s" % (_key, _p)] = (lambda fn=_fn: thin(fn())) if _p in ("blade", "half") else _fn
     PARTS[_key + "_arm"] = lambda key=_key: upper(key)
     PARTS[_key + "_fore"] = lambda key=_key: fore(key)
+for _key, _b in BOOK.items():
+    for _n in [n for n in PARTS if n.startswith(_key + "_")]:
+        PARTS[_n] = lambda fn=PARTS[_n], b=_b: booked(fn(), b)
 PARTS["mantis_shield"] = lambda: _plate(True, True)
 PARTS["mantis_plate_0"] = lambda: _plate(False)
 PARTS["mantis_plate_1"] = lambda: _plate(True)

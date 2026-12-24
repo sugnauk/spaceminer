@@ -366,6 +366,9 @@ BOOKS = {
         ("ice_dark", "#24506f", 0, 0.2),
         ("ice_spray", "#d6eef8", 0.25, 0),
         ("ice_water", "#0d2838", 0, 0),
+        ("kr_suit", "#14285a", 0, 0.12),       # the armour cut from it: the same hide, bluer
+        ("kr_suit2", "#0c1838", 0, 0.12),
+        ("kr_suit3", "#2f4a80", 0, 0.15),
     ],
     # food (food.py, food_regions.py): warm and a little lit from inside, so a
     # dish looks fresh on a dim counter
@@ -651,6 +654,8 @@ BOOKS = {
         ("ry_char", "#17151a", 0, 0),
         ("ry_copper", "#b8703c", 0.02, 0.5),
         ("ry_copper2", "#7d4a2a", 0, 0.4),
+        ("ry_blue", "#1e3364", 0, 0.12),       # the armour cut from it (giant_suits.py): the same hide, bluer
+        ("ry_blue2", "#142247", 0, 0.12),
     ],
     # Adverts, posters and news screens (adverts.py). One set of colours twice,
     # in the same order: lit from behind, and printed on paper or sprayed on
@@ -689,6 +694,73 @@ BOOKS = {
         ("cr_char", "#120f0f", 0, 0),
         ("cr_iron", "#6b6f78", 0, 0.5),
         ("cr_iron2", "#454952", 0, 0.5),
+    ],
+    # the Moon worm (giant_moonworm.py): hide like a night sky, old bone and
+    # one light, and the crystal it eats
+    "moonworm": [
+        ("mo_hide", "#2f2c3b", 0, 0.10),
+        ("mo_hide2", "#23212d", 0, 0.10),
+        ("mo_hide3", "#403c50", 0, 0.12),
+        ("mo_edge", "#6f6985", 0, 0.05),       # where a plate is worn
+        ("mo_rim", "#15131c", 0, 0),
+        ("mo_dust", "#8b8a96", 0, 0),          # moon dust in its folds
+        ("mo_bone", "#dcd4c6", 0.06, 0),
+        ("mo_bone2", "#b2a798", 0.03, 0),
+        ("mo_bone3", "#7d7268", 0, 0),
+        ("mo_skin", "#5d2549", 0.05, 0),
+        ("mo_skin2", "#421a37", 0.03, 0),
+        ("mo_maw", "#2b0c1f", 0, 0),
+        ("mo_glow", "#f03f96", 1.0, 0),
+        ("mo_hot", "#ffb0da", 1.5, 0),
+        ("mo_dim", "#9c2264", 0.55, 0),
+        ("mo_dead", "#3a2433", 0, 0),          # a band that has gone out
+        ("mo_dead2", "#251822", 0, 0),
+        ("cx_a", "#4fb4e6", 0.35, 0.2),
+        ("cx_b", "#256fb4", 0.18, 0.2),
+        ("cx_c", "#8adcff", 0.55, 0.2),
+        ("cx_d", "#d8f8ff", 1.3, 0),
+        ("cx_e", "#173a63", 0.05, 0.2),        # sucked dry
+        ("cx_f", "#2a4a6e", 0.05, 0.2),
+        ("mr_a", "#4a4c58", 0, 0),             # its rock
+        ("mr_b", "#3f414c", 0, 0),
+        ("mr_c", "#565866", 0, 0),
+        ("mr_d", "#8d8f98", 0, 0),
+        ("mr_e", "#a3a5ad", 0, 0),
+        ("mr_f", "#24252e", 0, 0),
+    ],
+    # the Stiltwalker (giant_stilt.py): old bark, bone where it bends, moss on
+    # its back, and amber for its light. Its own greens in every country
+    "stilt": [
+        ("sw_bark", "#5f452f", 0, 0),
+        ("sw_bark2", "#493324", 0, 0),
+        ("sw_bark3", "#76583b", 0, 0),
+        ("sw_rim", "#2a1c13", 0, 0),
+        ("sw_ridge", "#967350", 0, 0),
+        ("sw_bone", "#cfc49c", 0.05, 0),
+        ("sw_bone2", "#a69871", 0.02, 0),
+        ("sw_bone3", "#75684a", 0, 0),
+        ("sw_moss", "#3f7a33", 0, 0),
+        ("sw_moss2", "#2b5b2b", 0, 0),
+        ("sw_moss3", "#6ba23e", 0, 0),
+        ("sw_leaf", "#357f36", 0, 0),
+        ("sw_leaf2", "#225f30", 0, 0),
+        ("sw_leaf3", "#5fab3c", 0, 0),
+        ("sw_leaf4", "#174525", 0, 0),
+        ("sw_glow", "#ffe27a", 1.0, 0),        # its light: eyes, joints, blood
+        ("sw_glow2", "#f0a21e", 0.75, 0),
+        ("sw_glow3", "#9a5a14", 0.35, 0),
+        ("sw_pupil", "#170d06", 0, 0.2),
+        ("sw_gum", "#96303a", 0.05, 0),
+        ("sw_gum2", "#541a24", 0, 0),
+        ("sw_wood", "#d0a766", 0.03, 0),       # inside: fresh split timber
+        ("sw_wood2", "#9a7241", 0, 0),
+        ("sw_soil", "#4a3524", 0, 0),
+        ("sw_soil2", "#33241a", 0, 0),
+        ("sw_fungus", "#d99a56", 0.05, 0),
+        ("sw_rope", "#b59a66", 0, 0),
+        ("sw_deep", "#120c08", 0, 0),
+        ("sw_bloom", "#f06aa0", 0.06, 0),
+        ("sw_bloom2", "#ffb3cf", 0.06, 0),
     ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
