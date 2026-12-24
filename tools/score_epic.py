@@ -144,6 +144,27 @@ STORY = {
         "B": ("Bb C Dm F Bb Gm A A", "D5:4 | E5:4 | F5:2 D5:2 | C5:4 | D5:2 F5:2 | D5:2 Bb4:2 | C#5:4 | E5:4"),
         "C": ("D A Bm G D A G A", "D5:2 A5:2 | E5:4 | F#5:2 D5:2 | B4:2 D5:2 | D5:2 F#5:2 | A5:3 E5:1 | G5:2 B4:2 | C#5:2 E5:2"),
         "D": ("D G Bm A G A D D", "A5:4 | B5:2 G5:2 | F#5:4 | E5:2 C#5:2 | B4:2 D5:2 | E5:2 A5:2 | F#5:4 | D5:4")},
+    # --- the war with the Clans: their own reel, drunk, at war, at work and at last in the major
+    "round": {"bpm": 96, "form": "AABA",
+        "A": ("Gm F C Gm Bb F Dm Gm", "D5:1 C5:.5 Bb4:.5 G4:2 | A4:1 C5:1 A4:1 F4:1 | G4:1 C5:1 E5:1 C5:1 | D5:1 Bb4:1 G4:2 | D5:1 F5:1 D5:1 Bb4:1 | C5:1.5 A4:.5 F4:2 | A4:1 D5:1 F5:1 E5:1 | D5:1 Bb4:.5 A4:.5 G4:2"),
+        "B": ("Eb Bb F Gm Eb Bb D D", "G5:2 Eb5:1 Bb4:1 | F5:2 D5:2 | C5:1 F5:1 A5:1 F5:1 | G5:4 | G5:1 F5:1 Eb5:2 | D5:1 Bb4:1 F5:2 | F#5:2 A5:1 F#5:1 | D5:4")},
+    "thunder": {"bpm": 116, "form": "AABA",
+        "A": ("Gm F C Gm Bb F Dm Gm", "D5:1 C5:.5 Bb4:.5 G4:2 | A4:1 C5:1 A4:1 F4:1 | G4:1 C5:1 E5:1 C5:1 | D5:1 Bb4:1 G4:2 | D5:1 F5:1 D5:1 Bb4:1 | C5:1.5 A4:.5 F4:2 | A4:1 D5:1 F5:1 E5:1 | D5:1 Bb4:.5 A4:.5 G4:2"),
+        "B": ("Eb Bb F Gm Eb Bb D D", "G5:2 Eb5:1 Bb4:1 | F5:2 D5:2 | C5:1 F5:1 A5:1 F5:1 | G5:4 | G5:1 F5:1 Eb5:2 | D5:1 Bb4:1 F5:2 | F#5:2 A5:1 F#5:1 | D5:4")},
+    "dock": {"bpm": 92, "form": "AB",
+        "A": ("Gm Gm Eb F Gm Bb Cm D", "G4:2 Bb4:2 | D5:4 | Bb4:2 G4:2 | A4:4 | D5:2 Bb4:2 | F5:4 | Eb5:2 C5:2 | F#4:4"),
+        "B": ("Eb Bb Cm Gm Eb F D D", "G5:4 | F5:4 | Eb5:2 C5:2 | D5:4 | Bb4:2 Eb5:2 | A4:2 C5:2 | D5:4 | F#5:4")},
+    # hammer on one, breath on four
+    "kell": {"bpm": 104, "form": "AABA",
+        "A": ("Gm Gm Ab Gm Cm Gm Eb D", "G4:1.5 G4:.5 Bb4:1 D5:1 | D5:3 C5:.5 Bb4:.5 | C5:1.5 Ab4:.5 Eb5:2 | D5:4 | Eb5:1.5 C5:.5 G5:2 | D5:2 Bb4:2 | G4:1 Bb4:1 Eb5:2 | D5:4"),
+        "B": ("Eb Bb Cm Gm Ab Eb D D", "G5:3 F5:1 | D5:4 | Eb5:3 G5:1 | D5:4 | C5:2 Eb5:2 | G5:3 Bb4:1 | A5:2 F#5:2 | D5:4")},
+    "helm": {"bpm": 60, "form": "A", "span": 2, "A": ("Gm Eb Bb F Gm Cm D D", "r:4 G4:2 Bb4:2 | Bb4:6 G4:2 | D5:8 | C5:4 A4:4 | r:4 G4:2 Bb4:2 | Eb5:6 D5:2 | D5:4 C5:4 | A4:8")},
+    # one fiddle, then an argument, then everyone: the reel in the major
+    "shares": {"bpm": 100, "form": "ABCD",
+        "A": ("Gm F C Gm Bb F Dm Gm", "D5:1 C5:.5 Bb4:.5 G4:2 | A4:1 C5:1 A4:1 F4:1 | G4:1 C5:1 E5:1 C5:1 | D5:1 Bb4:1 G4:2 | D5:1 F5:1 D5:1 Bb4:1 | C5:1.5 A4:.5 F4:2 | A4:1 D5:1 F5:1 E5:1 | D5:1 Bb4:.5 A4:.5 G4:2"),
+        "B": ("Eb Bb F Gm Eb Bb D D", "G5:2 Eb5:1 Bb4:1 | F5:2 D5:2 | C5:1 F5:1 A5:1 F5:1 | G5:4 | G5:1 F5:1 Eb5:2 | D5:1 Bb4:1 F5:2 | F#5:2 A5:1 F#5:1 | D5:4"),
+        "C": ("G D C G Bb F D G", "D5:1 C5:.5 B4:.5 G4:2 | A4:1 D5:1 A4:1 F#4:1 | G4:1 C5:1 E5:1 C5:1 | D5:1 B4:1 G4:2 | D5:1 F5:1 D5:1 Bb4:1 | C5:1.5 A4:.5 F4:2 | A4:1 D5:1 F#5:1 E5:1 | D5:1 B4:.5 A4:.5 G4:2"),
+        "D": ("C G D Em C G D G", "G5:2 E5:1 C5:1 | D5:2 B4:2 | A4:1 D5:1 F#5:1 D5:1 | G5:4 | G5:1 F#5:1 E5:2 | D5:1 B4:1 G5:2 | F#5:2 A5:1 F#5:1 | G5:4")},
 }
 
 def note(s):
@@ -523,6 +544,8 @@ def story(name, t, b):
         return act3(name, t, b)
     if name in LIGHT:
         return light(name, t, b)
+    if name in HANDS:
+        return hands(name, t, b)
     return [(sf(b, 49, t.pads(None, 0, 60, True)), -21, 0, .7), (sf(b, 49, t.pads([0], 12, 40)), -26, .2, .8), (sf(b, 53, t.mel(None, 0, -20)), -21, 0, .9), (sf(b, 60, t.mel(None, 0, -45)), -26, -.3, .8),       # choice
         (sf(b, 46, [(s, 3, m + 12, 45) for s, _, c in t.chords[::2] for m in (triad(c)[0],)]), -28, .4, .8), (syn(b, t.pads(None, -12, 60, True), a=2, r=1.6, fc=350), -25, 0, .4), (sf(b, 47, [(s, 2, root(c), 40) for s, _, c in t.chords[::4]]), -29, 0, .7)]
 
@@ -530,8 +553,10 @@ ACT3 = {"lanes_0": -21, "lanes_concord": -20, "lanes_rust": -21, "lanes_oruun": 
     "heart_0": -26, "heart_1": -25, "heart_2": -24, "heart_3": -22, "sketh_war": -18, "sketh_peak": -19.5, "held": -25, "home": -17.5, "trap": -18, "breakaway": -17, "homecoming": -24}
 # The Concord's war (content_act3.py patient_light).
 LIGHT = {"lanes_vharr": -21, "lanes_lantern": -22, "accord_war": -17.5, "accord_turn": -17, "vault_0": -25, "vault_1": -23, "vault_2": -22, "holt_war": -18, "holt_doors": -20, "holt_light": -19, "file": -25, "beacon": -17.5}
-ONCE = ["escape", "home", "trap", "breakaway", "homecoming", "beacon"]          # played through, not looped
-WIDE = ONCE + ["song_calm", "choice", "eve", "held", "heart_0", "file", "vault_0"]       # keep their quiet and loud
+# The Clans' war (content_first_hands.py).
+HANDS = {"round": -21, "thunder_war": -17.5, "thunder_turn": -17, "dock_0": -24, "dock_1": -22, "dock_2": -21, "kell_hammer": -18, "kell_pour": -20, "kell_names": -19, "helm": -25, "shares": -18}
+ONCE = ["escape", "home", "trap", "breakaway", "homecoming", "beacon", "shares"]          # played through, not looped
+WIDE = ONCE + ["song_calm", "choice", "eve", "held", "heart_0", "file", "vault_0", "helm", "dock_0"]       # keep their quiet and loud
 
 def act3(name, t, b):
     n = len(t.secs)
@@ -629,7 +654,42 @@ def light(name, t, b):
         (sf(b, 58, [(s, d, root(c), 100) for s, d, c in t.chords if t.in_(s, [2, 3])]), -20, 0, .3), (sf(b, 47, t.hits([(0, 38, 115), (2, 45, 90)], [2, 3])), -19, 0, .5), (sf(b, 116, t.hits([(0, 43, 108), (2, 45, 88), (3.5, 48, 82)], [2, 3])), -19, 0, .4), (drum(b, [(t.secs[2][0], 1), (t.secs[3][0], 1)], boom()), -16, 0, .3),
         (sf(b, 14, t.mel([2, 3], 0, -5)), -24, .4, .7), (sf(b, 46, t.run(.25, [0, 2, 3, 4, 5, 4, 3, 2], [1, 2, 3], 12, 62)), -24, -.4, .5), (roll(t, b), -25, 0, .4), (crash(t, b, [2, 3], 120), -25, .1, .6)]
 
-STORY_LEVEL = {"song_calm": -21, "song_voices": -21, "moot_calm": -19, "brood_calm": -26, "brood_war": -18, "escape": -17, "choice": -23, **ACT3, **LIGHT}
+def hands(name, t, b):
+    n = len(t.secs)
+    stomp = [(0, 36, 112), (1.5, 36, 85), (2, 36, 105), (3.5, 36, 80), (1, 39, 95), (3, 39, 100)]
+    jig = [0, 4, 3, 4, 1, 4, 3, 4]
+    if name == "round":             # a bar where both sides are drinking: accordion, fiddle, boots on the floor
+        return [(sf(b, 21, t.mel([0, 1, 3], -12, -5)), -20, .35, .35), (sf(b, 110, t.mel([1, 2, 3], 0, 5)), -18, -.3, .4), (sf(b, 24, t.run(.5, [0, 3, 1, 4], None, 0, 75)), -20, -.15, .3), (sf(b, 0, t.hits(stomp[:2] + stomp[4:], [1, 2, 3]), 128), -25, 0, .4),
+            (sf(b, 32, [(s + q, 1, root(c) + m, 85) for s, _, c in t.chords for q, m in ((0, 0), (2, 7))]), -21, 0, .15), (sf(b, 53, t.mel([2], -12, 0)), -23, .1, .6), (sf(b, 25, t.run(.25, jig, [2, 3], 0, 55, 15)), -26, .5, .3)]
+    if name == "thunder_war":       # the reel with every gun run out
+        return [(sf(b, 116, t.hits([(0, 41, 120), (.75, 45, 90), (1.5, 41, 108), (2.5, 45, 100), (3.5, 48, 92)])), -16, 0, .4), (drum(b, t.every([(0, 100), (1.5, 82), (2, 98), (3.5, 78)]), kick()), -17, 0, .08), (drum(b, t.every([(1, 90), (3, 95)]), clank()), -23, .25, .5), (drum(b, [(s, 1) for s, _ in t.secs], boom()), -18, 0, .3),
+            (sf(b, 29, t.run(.5, [0, 0, 1, 0, 0, 1, 0, 0], None, 0, 100)), -20, -.45, .2), (sf(b, 60, t.mel(None, 0, 12)), -17, -.25, .45), (sf(b, 57, t.mel(None, -12, 10)), -19, .2, .4), (sf(b, 110, t.mel([1, 3], 12, 5)), -21, .45, .4), (sf(b, 58, [(s, d, root(c), 108) for s, d, c in t.chords]), -20, 0, .3),
+            (syn(b, t.run(.5, [0, 0, 1, 0], None, 0, 95), a=.004, d=.16, s=.5, r=.05, det=.012, voices=7, fc=950), -19, 0, .1), (sf(b, 52, t.pads([2], -12, 100)), -21, 0, .6), (riser(b, [(z - 4, z) for _, z in t.secs]), -29, 0, .3), (crash(t, b, range(n)), -28, 0, .5)]
+    if name == "thunder_turn":      # her shields are off, and nobody is running
+        return [(drum(b, t.every([(0, 100), (1, 85), (2, 100), (3, 85)]), kick()), -17, 0, .05), (sf(b, 116, t.hits([(0, 41, 118), (1.5, 50, 92), (2.5, 45, 105), (3.5, 52, 95)])), -17, 0, .4), (drum(b, t.every([(1, 100), (3, 100)]), snare()), -20, .1, .35), (drum(b, t.every([(0, 80), (2.5, 80)]), clank()), -25, -.3, .5),
+            (sf(b, 56, t.mel(None, 0, 20)), -17, .25, .4), (sf(b, 60, t.mel(None, 0, 20)), -18, -.3, .4), (sf(b, 110, t.mel(None, 12, 12)), -19, .45, .4), (sf(b, 29, t.run(.25, [0, 0, 1, 0, 0, 1, 0, 0], None, 0, 95, 15)), -22, -.5, .2), (sf(b, 48, t.mel(None, 12, 8)), -19, -.1, .45), (sf(b, 52, t.pads(None, 0, 115)), -18, 0, .6),
+            (sf(b, 57, t.pads(None, -12, 100, True)), -21, .3, .35), (syn(b, t.run(.25, [0, 0, 1, 0, 0, 1, 0, 0], None, 0, 92, 15), a=.004, d=.12, s=.5, r=.05, det=.012, voices=7, fc=1050), -20, 0, .05), (roll(t, b), -24, .1, .4), (crash(t, b, range(n), 118), -26, .1, .5)]
+    if name == "dock_0":            # chains moving a long way up
+        return [(syn(b, [(0, t.beats, k, 80) for k in (43, 50, 55)], a=3, r=2, det=.006, fc=380), -22, 0, .5), (drum(b, t.every([(0, 80), (2.5, 45)]), clank()), -25, .45, .9), (sf(b, 47, t.hits([(0, 43, 80), (.6, 43, 50)])), -22, 0, .5), (sf(b, 24, t.run(.5, [0, None, 3, None, 4, None, 3, None], None, 0, 60)), -24, -.35, .5), (sf(b, 44, t.pads(None, 0, 50)), -26, .3, .6)]
+    if name == "dock_1":            # one down: boots, and the whole town knows
+        return [(sf(b, 0, t.hits(stomp), 128), -20, 0, .25), (syn(b, t.run(.25, [0, None, 0, 1, None, 0, 1, None], None, 0, 88, 15), a=.003, d=.1, s=.3, r=.04, det=.01, fc=850), -19, 0, .1), (sf(b, 29, t.run(.5, [0, 0, None, 1, 0, None, 1, 0], None, 0, 90)), -24, -.45, .2), (sf(b, 42, t.mel(None, -12, 10)), -19, .15, .5)]
+    if name == "dock_2":            # two: the ship starts to hum along
+        return [(sf(b, 53, t.mel(None, 0, 5), cc=breath(t, 75, 120)), -18, 0, .9), (sf(b, 110, t.mel(None, 0, 0)), -21, .4, .4), (sf(b, 48, t.pads(None, 12, 75)), -22, .1, .6), (sf(b, 116, t.hits([(0, 43, 100), (1.5, 45, 75), (2.5, 45, 85)])), -19, 0, .4)]
+    if name == "kell_hammer":       # a press, a bass guitar and a woman who is very good at this
+        return [(drum(b, t.every([(0, 100), (2, 78)]), clank()), -18, .1, .5), (drum(b, t.every([(0, 100), (1.5, 80), (2.5, 90)]), kick()), -17, 0, .05), (sf(b, 116, t.hits([(0, 41, 120), (1.5, 45, 90), (2.5, 41, 100), (3.25, 48, 85)])), -18, 0, .4), (sf(b, 30, t.run(.5, [0, 0, None, 0, 1, None, 0, 0], None, 0, 95)), -21, -.4, .2),
+            (sf(b, 57, t.mel(None, -12, 15)), -17, .2, .4), (sf(b, 58, [(s, d, root(c), 105) for s, d, c in t.chords]), -20, 0, .3), (sf(b, 48, t.run(.25, [1, 3, 1, 4], None, 0, 82, 25, .6)), -21, -.35, .3), (sf(b, 60, t.mel([1, 3], 0, 10)), -19, -.25, .4), (crash(t, b, range(n)), -30, 0, .5)]
+    if name == "kell_pour":         # the ladle comes over
+        return [(sf(b, 116, t.run(.25, [0, None, 0, 1, 0, None, 1, 0], None, 0, 88)), -20, 0, .4), (sf(b, 57, t.pads(None, -12, 108, True)), -19, .3, .35), (sf(b, 110, t.mel(None, 12, 8)), -20, .4, .4), (syn(b, t.run(.25, [0, 0, 1, 0, 0, 1, 0, 0], None, 0, 92, 15), a=.004, d=.12, s=.5, r=.05, det=.013, voices=7, fc=1000), -20, 0, .05), (drum(b, [(s, 1) for s, _ in t.secs], boom()), -19, 0, .3)]
+    if name == "kell_names":        # four hundred of them, singing back
+        return [(sf(b, 52, t.mel(None, 0, 20)), -17, 0, .7), (sf(b, 52, t.pads(None, -12, 108)), -19, 0, .6), (sf(b, 48, t.mel(None, 12, 10)), -19, .1, .45), (sf(b, 14, t.mel([1, 3], 0, -10)), -26, .4, .8), (drum(b, t.every([(1, 100), (3, 100)]), snare()), -21, .1, .35), (roll(t, b), -25, 0, .4), (crash(t, b, range(n), 115), -27, 0, .5)]
+    if name == "helm":              # the reel, so slow that it is something else
+        return [(sf(b, 110, t.mel(None, -12, 0), cc=breath(t, 65, 105)), -19, -.15, .7), (sf(b, 49, t.pads(None, 0, 50, True), cc=breath(t)), -23, .1, .8), (sf(b, 53, t.pads([0], 0, 35), cc=breath(t)), -26, 0, .9), (sf(b, 24, [(s + q, 3, m, 48) for s, d, c in t.chords for q, m in ((0, root(c)), (2, triad(c)[0]), (4, triad(c)[1]), (6, triad(c)[2]))]), -23, .25, .5)]
+    # shares: one fiddle in the middle of a battle, then boots, then three hundred ships
+    return [(sf(b, 110, t.mel([0], 0, 0)), -21, 0, .8), (sf(b, 110, t.mel([1, 2, 3], 0, 10)), -18, .3, .4), (sf(b, 21, t.mel([1, 2, 3], -12, 0)), -21, -.35, .35), (sf(b, 24, t.run(.5, [0, 3, 1, 4], [1, 2, 3], 0, 80)), -21, -.2, .3), (sf(b, 0, t.hits(stomp[:2] + stomp[4:], [1]), 128), -24, 0, .4), (sf(b, 0, t.hits(stomp, [2, 3]), 128), -20, 0, .3),
+        (riser(b, [(t.secs[1][1] - 6, t.secs[1][1])]), -26, 0, .3), (sf(b, 52, t.mel([2, 3], 0, 18)), -17, 0, .6), (sf(b, 52, t.pads([2, 3], 0, 108)), -18, 0, .6), (sf(b, 60, t.mel([2, 3], 0, 10)), -18, -.3, .45), (sf(b, 56, t.mel([3], 0, 18)), -17, .25, .45), (sf(b, 48, t.mel([2, 3], 12, 8)), -18, .1, .45),
+        (sf(b, 58, [(s, d, root(c), 100) for s, d, c in t.chords if t.in_(s, [2, 3])]), -20, 0, .3), (sf(b, 116, t.hits([(0, 43, 108), (1.5, 45, 85), (2.5, 45, 95)], [2, 3])), -19, 0, .4), (sf(b, 25, t.run(.25, jig, [2, 3], 0, 65, 15)), -25, .45, .3), (drum(b, [(t.secs[2][0], 1), (t.secs[3][0], 1)], boom()), -17, 0, .3), (crash(t, b, [2, 3], 118), -25, .1, .6)]
+
+STORY_LEVEL = {"song_calm": -21, "song_voices": -21, "moot_calm": -19, "brood_calm": -26, "brood_war": -18, "escape": -17, "choice": -23, **ACT3, **LIGHT, **HANDS}
 
 def piece(name):
     global rng
@@ -637,7 +697,7 @@ def piece(name):
     t = Theme({"lanes_rust": "lanesrust", "lanes_oruun": "lanesoruun", "heart_0": "song", "heart_1": "song", "heart_2": "song", "heart_3": "song"}.get(name, name.split("_")[0]))
     b = Buf(t.beat, t.n)
     y = mix(b, story(name, t, b), STORY_LEVEL[name], name not in ONCE, 0.15 if name in WIDE else 0.35)[: t.n]
-    if name in ("home", "trap", "homecoming", "beacon"):
+    if name in ("home", "trap", "homecoming", "beacon", "shares"):
         y = y * np.clip((t.n - np.arange(t.n)) / (SR * 2.5), 0, 1)[:, None]
     write(name, y, 0)
     return "%s  %.1f s  peak %.2f" % (name, t.n / SR, abs(y).max())
@@ -757,7 +817,7 @@ if __name__ == "__main__":
         check()
         raise SystemExit
     jobs = [(loop, (k, p)) for k in THEMES if not a or k in a for p in LEVEL]
-    jobs += [(piece, k) for k in STORY_LEVEL if not a or "story" in a or k in a or ("act3" in a and k in ACT3) or ("light" in a and k in LIGHT)]
+    jobs += [(piece, k) for k in STORY_LEVEL if not a or "story" in a or k in a or ("act3" in a and k in ACT3) or ("light" in a and k in LIGHT) or ("hands" in a and k in HANDS)]
     if not a or "stings" in a:
         jobs += [(sting, s) for s in STINGS]
     elif "story" in a:

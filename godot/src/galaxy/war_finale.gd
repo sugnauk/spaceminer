@@ -11,7 +11,8 @@ extends RefCounted
 ##  2. Their mothership has no vents to shoot out (spares()): with its three
 ##     projectors gone its harbour mouth is open, and flying into it (prompt(),
 ##     enter()) puts you inside, on foot (stations/heart_raid.gd, scene mode
-##     "heart"; vault_raid.gd, "vault", for the Concord). The battle outside stands still until you come out. Neither
+##     "heart"; vault_raid.gd, "vault", for the Concord; dock_raid.gd, "dock", for
+##     the Clans). The battle outside stands still until you come out. Neither
 ##     side's line can break while you finish (hold_line()).
 ##  3. The room asks the chapter's last question (asking(), chosen()) and
 ##     on_leave() brings you out with the answer. One of two endings is then
@@ -19,7 +20,9 @@ extends RefCounted
 ##     side's mothership under your guns (`home`, `carry`), or every ship they
 ##     have stops for it: `lure`, they fly to her song and your line is waiting,
 ##     `beacon`, they stand down one by one and go. Then their mothership goes,
-##     for good. The chain says which two (`ends`).
+##     for good. The chain says which two (`ends`). `chains` is a `home` and
+##     `moot` a `beacon` of the Clans' own: they argue (HECKLES), and then take
+##     their mothership apart themselves (`strip`).
 ## Die inside, lose the battle or fly off and it is all still there to do again.
 ##
 ## State on the event: last (chain key), said (lines spoken), boarded, end = {i:
@@ -37,8 +40,8 @@ const HOME_T := 58.0
 const PAY := 34.0                # minutes of tier pay, on top of the ending's own
 const GUARD_PAY := 8.0           # and for bringing her in whole
 const HOLD := 0.27               # share of their strength a line that may not break stands at
-const HEART := {"vharr": Vector2(-677.0, 0.0), "concord": Vector2(-990.0, 0.0)}      # where the heart is, from the middle of theirs
-const ROOMS := {"vharr": "heart", "concord": "vault"}      # the scene you fight your way through (onfoot/ground.gd)
+const HEART := {"vharr": Vector2(-677.0, 0.0), "concord": Vector2(-990.0, 0.0), "rust": Vector2(-560.0, 150.0)}      # where the heart is, from the middle of theirs
+const ROOMS := {"vharr": "heart", "concord": "vault", "rust": "dock"}      # the scene you fight your way through (onfoot/ground.gd)
 const MOUTH_R := 320.0           # from the harbour mouth, once it is open
 ## How an ending goes and looks. kind: home (guard it across), lure (they come to
 ## it, and burn), beacon (they come to a stop, and leave). model: what is guarded,
@@ -48,7 +51,13 @@ const ENDINGS := {
 	"lure": {"kind": "lure", "model": "", "col": SONG, "words": {"come": "THEY ARE FLYING TO THE SONG", "hold": "Hold your fire", "fire": "Every gun you have", "hear": "THEY HEAR HER", "turn": "Every ship they have is turning towards the song"}},
 	"carry": {"kind": "home", "model": "vx_light_cradle", "col": LIGHT, "v": 50.0, "size": 0.34, "words": {"tear": "THE LIGHT IS COMING OUT", "guard": "GUARD THE LIGHT", "free": "THE LIGHT IS OUT", "stay": "Stay beside it until it reaches the Broodcrown"}},
 	"beacon": {"kind": "beacon", "model": "vx_light_cradle", "col": LIGHT, "words": {"come": "THEY ARE STANDING DOWN", "hold": "Hold your fire", "fire": "Hold your fire", "hear": "EVERYONE CAN SEE IT", "turn": "One by one, the Concord's captains stop firing"}},
+	"chains": {"kind": "home", "model": "vx_sixth_ship", "col": SONG, "v": 56.0, "size": 1.0, "words": {"tear": "SHE IS COMING OUT THROUGH THE ROOF", "guard": "GUARD HER WAY HOME", "free": "SHE IS LOOSE", "stay": "Stay beside her until she is under your side's guns"}},
+	"moot": {"kind": "beacon", "model": "vx_sixth_ship", "col": SONG, "strip": true, "words": {"come": "A MOOT, IN THE MIDDLE OF A BATTLE", "hold": "Hold your fire, and listen", "fire": "Hold your fire", "hear": "EVERY CLAN SHIP IS LISTENING", "turn": "One by one they stop firing, and then they start to argue"}},
 }
+## What Clan captains shout at a moot.
+const HECKLES := ["Say that again?", "Is that a hand mark?", "My cousin flew the Tin Kettle.", "It's the LAW!", "Then change the law!", "Aye.", "Nay!", "One at a time!", "Who's got the minutes?", "Aye, damn it.",
+	"There was somebody home.", "Sit down, Rusk!", "Show of hands!", "Mine's up.", "And mine.", "Can we still have the engines?"]
+const STRIP := 13.0              # s they take over their own mothership
 const FRIENDS := {"rust": ["cruiser", "destroyer", "frigate", "fighter", "fighter", "corvette", "fighter"], "oruun": ["interceptor", "interceptor", "interceptor", "interceptor"],
 	"lantern": ["destroyer", "gunship", "frigate", "fighter", "fighter", "corvette", "fighter"]}
 ## What a friend who is no faction flies, by class.
@@ -113,10 +122,10 @@ func title(e: Dictionary) -> String:
 	return "%s: the last battle" % str(g.story.def(str(e.last)).name)
 
 ## A mothership a chapter needs to stay where it was called to (motherships.gd).
-func keeps(id: String) -> bool:
+func keeps(id: String) -> bool:      # (Old Thunder also waits: you go aboard her the night before)
 	for k in g.story.keys():
 		var d := def(str(k))
-		if not d.is_empty() and g.story.is_open(str(k)) and not g.story.held(str(k)) and int(g.story.rec(str(k)).step) >= 1 and id == "ship:" + str(d.ally):
+		if not d.is_empty() and g.story.is_open(str(k)) and not g.story.held(str(k)) and int(g.story.rec(str(k)).step) >= 1 and (id == "ship:" + str(d.ally) or (str(d.foe) == "rust" and id == "ship:rust")):
 			return true
 	return false
 
@@ -396,6 +405,8 @@ func _ending(e: Dictionary, dt: float):
 			s.erase("duel")
 			s.tid = -1
 	if str(x.st) == "gone":
+		if x.has("strip"):
+			_strip(e, dt)
 		_wrecked(e)
 	else:
 		match _is(e):
@@ -494,8 +505,8 @@ func _beacon(e: Dictionary, x: Dictionary, dt: float):
 		x.st = "sing"
 		if not g.smoke:
 			g.progress.show_banner(how(e).words.hear, how(e).words.turn, COL, 6)
-			g.audio.play("light_on", x.p, 2.0)
-			g.flash(Color("#fff0c8"), 0.5)
+			g.audio.play("light_on" if not how(e).has("strip") else "discover", x.p, 2.0)
+			g.flash(Color("#fff0c8"), 0.5 if not how(e).has("strip") else 0.2)
 	if str(x.st) == "tear":
 		return
 	# out of the wreck and up over the field, where it will stay
@@ -510,7 +521,7 @@ func _beacon(e: Dictionary, x: Dictionary, dt: float):
 			s.calm = true
 			n += 1
 			if not g.smoke:
-				g.rings.append({"p": s.p, "r": 8.0, "max": 70.0, "life": 0.9, "col": LIGHT})
+				g.rings.append({"p": s.p, "r": 8.0, "max": 70.0, "life": 0.9, "col": how(e).col})
 	if t < STOP + LEAVE:
 		return
 	for s in all:                       # they go home, whole
@@ -527,11 +538,37 @@ func _done(e: Dictionary, line: String, secs: float):
 	for s in hunters(e):
 		s.erase("song")
 	var foe := str(e.foe)
+	if how(e).has("strip"):
+		e.end.strip = 0.0            # no blast: see _strip()
+		if not g.smoke:
+			g.progress.show_banner("FAIR SHARES FOR ALL", "The Clans are taking the %s apart themselves" % str(def(str(e.last)).ship), COL, 6)
+		return
 	if g.msiege.alive(e, foe):
 		g.msiege.fail(e, foe, true)
 		if g.msiege.failing(e, foe):
 			g.msiege.giants(e)[foe].t = secs + 14.0
 	_wrecked(e)
+
+## Too badly hurt to save, so nobody wastes her: cutters all over the hull, and
+## then there is nothing left to cut.
+func _strip(e: Dictionary, dt: float):
+	var x: Dictionary = e.end
+	x.strip = float(x.strip) + dt
+	var c: Vector2 = g.msiege.place(e, str(e.foe))
+	boom_t -= dt
+	if boom_t <= 0.0 and not g.smoke:
+		boom_t = 0.16
+		var p := c + Vector2(rng.randf_range(-1150.0, 1150.0), rng.randf_range(-240.0, 240.0))
+		if g.drawer.visible(p, 200.0):
+			g.blasts.add(p, rng.randf_range(10.0, 22.0), 0.0, 20.0)
+			g.blasts.scraps(p, 20.0, 2)
+	if float(x.strip) >= STRIP and g.msiege.alive(e, str(e.foe)):
+		if not g.smoke:
+			for i in range(9):
+				g.blasts.scraps(c + Vector2((i - 4) * 270.0, rng.randf_range(-140.0, 140.0)), 150.0, 14)
+			g.flash(Color("#fff0d0"), 0.35)
+			g.audio.play("ship_break", c, -4.0)
+		g.msiege.kill(e, str(e.foe), true)
 
 ## Nothing holds their line together any more once she is gone.
 func _wrecked(e: Dictionary):
@@ -682,7 +719,7 @@ func _homecoming(hall) -> bool:
 	if home_t > 0.0:
 		return true
 	var s: Dictionary = g.story.st()
-	if s.get("welcomed", false) or not ["song_home", "song_lure", "light_trade", "light_all"].any(func(f): return g.story.flag(f)) or not "floors" in hall or str(hall.floors[int(hall.fl)].get("id", "")) != "quarter":
+	if s.get("welcomed", false) or not ["song_home", "song_lure", "light_trade", "light_all", "hands_home", "hands_moot"].any(func(f): return g.story.flag(f)) or not "floors" in hall or str(hall.floors[int(hall.fl)].get("id", "")) != "quarter":
 		return false
 	s.welcomed = true
 	home_t = HOME_T
@@ -711,10 +748,13 @@ func draw_voxel(v):
 		var hp := beacon_at()
 		if hp != Vector2.INF and g.drawer.visible(hp, 1400.0):
 			_lighthouse(v, hp, 1.0)
+		hp = berth_at()
+		if hp != Vector2.INF and g.drawer.visible(hp, 500.0):
+			_lit_ship(v, hp, 1.0)
 	if e.is_empty() or not e.has("last") or not g.battle.live(e):
 		return
 	var t := float(g.time)
-	var foe_l := SONG if str(e.foe) == "vharr" else LIGHT
+	var foe_l := LIGHT if str(e.foe) == "concord" else SONG
 	if not e.has("end"):
 		if not g.msiege.alive(e, str(e.foe)):
 			return
@@ -734,6 +774,9 @@ func draw_voxel(v):
 	var hw := how(e)
 	var tone: Color = hw.col
 	var c: Color = v.energy(tone)
+	if hw.has("strip"):
+		_lit_ship(v, p, clampf(float(x.t) / 4.0, 0.0, 1.0))
+		return
 	if kind == "beacon":
 		_lighthouse(v, p, clampf((float(x.t) - 1.0) / 5.0, 0.0, 1.0))
 		return
@@ -797,6 +840,26 @@ func _lighthouse(v, p: Vector2, k: float):
 		var u := fposmod(t * 0.12 + i / 3.0, 1.0)
 		g.vworld._defer_fx("halo", [p, (160.0 + 900.0 * u) * k, LIGHT, 0.16 * (1.0 - u)])
 
+## The old Oruun ship with somebody home: every lamp aboard is on.
+func _lit_ship(v, p: Vector2, k: float):
+	var t := float(g.time)
+	v.put("vx_sixth_ship", p, 0.12 * sin(t * 0.11), 1.0, Color(0, 0, 0, 1), 16.0, p.y + 400.0)
+	v.add_light(p, 80.0, 420.0, SONG, (1.0 + 0.4 * sin(t * 1.7)) * k)
+	for i in range(7):
+		var q := p + Vector2(-180.0 + 60.0 * i, 34.0 * (1 if i % 2 == 0 else -1))
+		var on := clampf(k * 9.0 - i, 0.0, 1.0)
+		v.add_light(q, 40.0, 110.0, Color(1.0, 0.82, 0.5), 1.5 * on)
+		Energy.orb(v, q, 4.0 * on + 0.1, v.energy(Color(1.0, 0.82, 0.5)), t + i, 44.0, p.y + 401.0)
+	for i in range(2):
+		var u := fposmod(t * 0.12 + i * 0.5, 1.0)
+		g.vworld._defer_fx("halo", [p, (120.0 + 480.0 * u) * k, SONG, 0.14 * (1.0 - u)])
+
+## Where she lies at Crossroads, when it was you who took her home.
+func berth_at() -> Vector2:
+	if not g.story.flag("hands_home"):
+		return Vector2.INF
+	return g.battle.FIELD + Vector2(0, -300) if int(g.gevents.battle_planet(g.story._si("crossroads"))) == int(g.S.current) else Vector2.INF
+
 ## Where it hangs once the war is over.
 func beacon_at() -> Vector2:
 	var k := "patient_light"
@@ -818,6 +881,14 @@ func draw(d):
 				var a := float(g.time) * 0.9 + TAU * i / 4.0
 				d.ci.draw_arc(m, r, a, a + 0.9, 14, Color(COL, 0.9), 3.0 * px)
 			d.label(m + Vector2(0, r + 20.0 * px), "THE WAY IN", COL, 11)
+	elif e.has("end") and how(e).has("strip") and str(e.end.st) == "sing":
+		var i := 0
+		for s in g.battle.ships(e, str(e.foe)):
+			if down(s) and d.visible(s.p, 60.0) and fposmod(float(g.time) * 0.21 + int(s.id) * 0.377, 1.0) < 0.42:
+				d.label((s.p as Vector2) + Vector2(0, -46.0), HECKLES[(int(s.id) + int(float(g.time) * 0.21 + int(s.id) * 0.377)) % HECKLES.size()], Color("#ffd9a0"), 11)
+				i += 1
+			if i >= 7:
+				break
 	elif e.has("end") and _is(e) == "home" and str(e.end.st) == "fly" and d.visible(e.end.p, 200.0):
 		var q: Vector2 = (e.end.p as Vector2) + Vector2(-60.0, 100.0)
 		d.ci.draw_rect(Rect2(q, Vector2(120.0, 5.0 * px)), Color(0, 0, 0, 0.6))
@@ -826,8 +897,8 @@ func draw(d):
 
 # --------------------------------------------------------------------- dev
 
-## Dev (--lastwar [concord] [lanes|eve|battle|door|inside|heart|home|lure]; for the
-## Concord's the last two are carry and beacon).
+## Dev (--lastwar [concord|clans] [lanes|eve|battle|door|inside|heart|home|lure]; for
+## the Concord's the last two are carry and beacon, for the Clans' chains and moot).
 func dev_start(k: String, at: String):
 	g.S.unlocked = g.db.planets.size()
 	for f in g.war.ALLIES[str(g.story.def(k).war)]:

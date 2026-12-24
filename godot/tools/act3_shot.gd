@@ -9,6 +9,8 @@ extends SceneTree
 ## CHAIN=patient_light shows the war against the Concord: the endings are then
 ## carry[:s] and beacon[:s], the room is the vault, boss=1..3 her three phases
 ## [:mv=<move>[+<move>]][:mt=s into the last], and room:...:read=<page> the file.
+## CHAIN=first_hands shows the war against the Clans: chains[:s] and moot[:s], the
+## dry dock, boss=1..3 Kell's phases, read=<page> the wheel. eve is Old Thunder.
 ## God mode is on.
 var game: Node
 var frame := 0
@@ -27,6 +29,10 @@ func _initialize():
 	if OS.get_environment("CHAIN") == "patient_light":
 		K = "patient_light"
 		foe = "concord"
+		ally = "vharr"
+	elif OS.get_environment("CHAIN") == "first_hands":
+		K = "first_hands"
+		foe = "rust"
 		ally = "vharr"
 	views = Array(a.slice(1))
 	DirAccess.make_dir_recursive_absolute(out)
@@ -55,9 +61,9 @@ func _fresh(g):
 	g.S.hull = 3
 	g.rebuild_all()
 	g.ship.compute()
-	for f in ["concord", "rust"] if foe == "vharr" else ["vharr", "rust"]:
+	for f in {"vharr": ["concord", "rust"], "concord": ["vharr", "rust"], "rust": ["vharr", "concord"]}[foe]:
 		g.factions.change(f, 45.0, "shot")
-	if foe == "concord":
+	if foe != "vharr":
 		g.orgs.change("lantern", 200.0, "shot")
 	g.settings[g.devmode.KEY] = true
 	g.settings[g.devmode.GOD] = true
@@ -87,8 +93,9 @@ func _start(g, v: PackedStringArray) -> int:
 			return 25
 		"eve":
 			w.dev_start(K, "eve")
-			var m: Dictionary = g.mothers.by_id("ship:" + ally)
-			var o: Dictionary = g.mothers.dock_opts("ship:" + ally)
+			var host := "ship:" + (ally if foe != "rust" else foe)
+			var m: Dictionary = g.mothers.by_id(host)
+			var o: Dictionary = g.mothers.dock_opts(host)
 			o["wi"] = int(m.wi)
 			g.exchange._swap(g.exchange.MOTHER, o)
 			var room = g.exchange.node
@@ -106,12 +113,12 @@ func _start(g, v: PackedStringArray) -> int:
 				g.story.rec(K).ask = 1
 			g.choice.open(g.story.pending(K))
 			return 40
-		"battle", "door", "home", "lure", "carry", "beacon":
+		"battle", "door", "home", "lure", "carry", "beacon", "chains", "moot":
 			w.dev_start(K, v[0])
 			var e: Dictionary = g.battle.cur
 			if v[0] == "battle":
 				g.S.player = g.msiege.place(e, foe) + Vector2(300, 650)
-			if v[0] in ["home", "lure", "carry", "beacon"]:
+			if v[0] in ["home", "lure", "carry", "beacon", "chains", "moot"]:
 				for i in range(int(_num(v, 1, 0.0) * 10.0)):
 					g.gevents.step(0.1)
 					g.combat.step_world(int(e.wi), 0.1, true)
@@ -121,7 +128,7 @@ func _start(g, v: PackedStringArray) -> int:
 		"room", "choice":
 			# on its own, with space standing still behind it
 			w.dev_start(K, "door")
-			var sc = load("res://src/stations/%s.gd" % ("heart_raid" if foe == "vharr" else "vault_raid")).new()
+			var sc = load("res://src/stations/%s.gd" % {"vharr": "heart_raid", "concord": "vault_raid", "rust": "dock_raid"}[foe]).new()
 			layer = CanvasLayer.new()
 			layer.layer = 40
 			root.add_child(layer)
@@ -209,6 +216,17 @@ func _vault(sc, v: PackedStringArray):
 					sc.player.p = here
 					sc.player.hp = 150.0
 					sc._process(1.0 / 60.0)
+	elif deep and foe == "rust":
+		sc._beaten()
+		sc._finish(sc.goals[2])
+		sc.player.p = sc.helm_at()
+		for i in range(int(o.get("read", "4"))):
+			sc.read_t = 0.0
+			sc._helm(0.01)
+		sc.wait = 0.05
+		if o.has("out"):
+			sc.g.wfinale.ask(K, sc)
+			sc.g.story.choose(K, int(o.out))
 	elif deep:
 		sc._beaten()
 		for i in range(int(o.get("read", "3")) + 1):

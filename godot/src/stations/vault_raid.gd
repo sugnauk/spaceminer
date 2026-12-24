@@ -149,13 +149,17 @@ func step_mission(dt: float):
 	super(dt)
 	if dead or leaving:
 		return
-	if ph == "in" and cuts() >= 2 and not gate_said and player.p.distance_to(at_deck(Vector2(28.5, 27.5))) < 190.0:
+	if ph == "in" and cuts() >= 2 and not gate_said and player.p.distance_to(gate_at()) < 190.0:
 		gate_said = true
 		say("gate")
 	if ph == "kneel":
 		_read(dt)
 
-## Her marines stay outside, on her orders.
+## Where the last doors are.
+func gate_at() -> Vector2:
+	return at_deck(Vector2(28.5, 27.5))
+
+## Their people stay outside, on their captain's orders.
 func _boss():
 	ph = "boss"
 	for e in enemies:
@@ -360,7 +364,11 @@ func draw_ally(v, a: Dictionary):
 	if a.down:
 		v.put("vx_act_cross", a.p, t * 1.6, 0.8, Color(0, 0, 0, 1), 22.0, (a.p as Vector2).y + 0.2)
 
+## What the heart of this ship is called: on the way to it, and once you are in.
+func place_word(on_the_way: bool) -> String:
+	return "its vault" if on_the_way else "the vault"
+
 func feed_suit():
 	super()
 	if suit != null:
-		suit.set_place(str(mission.name), "%s  ·  %s" % [str(mission.site), {"in": "find the way to its vault", "boss": "the vault", "kneel": "the vault", "ask": "the vault", "out": "%d s" % ceili(maxf(0.0, fuse))}[ph]])
+		suit.set_place(str(mission.name), "%s  ·  %s" % [str(mission.site), {"in": "find the way to %s" % place_word(true), "boss": place_word(false), "kneel": place_word(false), "ask": place_word(false), "out": "%d s" % ceili(maxf(0.0, fuse))}[ph]])
