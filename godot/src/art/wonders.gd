@@ -28,7 +28,7 @@ const KINDS := {
 	"scales": {"room": Vector2(248, 168), "solid": [Rect2(-112, -62, 224, 126)], "reach": Vector3(130, 200, 90)},
 	"hearth": {"room": Vector2(264, 200), "solid": [Rect2(-42, -34, 84, 70), Rect2(-104, -10, 24, 40), Rect2(80, -10, 24, 40)], "reach": Vector3(140, 220, 110)},
 	"glass": {"room": Vector2(248, 176), "solid": [Rect2(-108, -66, 216, 136)], "reach": Vector3(130, 150, 90)},
-	"stacks": {"room": Vector2(248, 152), "solid": [Rect2(-114, -63, 228, 8), Rect2(-108, -44, 216, 52), Rect2(-114, 55, 84, 8), Rect2(30, 55, 84, 8), Rect2(-114, -63, 8, 126), Rect2(106, -63, 8, 126)], "reach": Vector3(130, 290, 80)},
+	"stacks": {"room": Vector2(240, 184), "solid": [Rect2(-104, -52, 208, 106), Rect2(-70, -76, 140, 154)], "reach": Vector3(130, 290, 90)},
 	"gears": {"room": Vector2(288, 192), "solid": [Rect2(-136, -84, 168, 176), Rect2(20, -86, 118, 112), Rect2(24, 20, 78, 78)], "reach": Vector3(160, 160, 110)},
 	"yacht": {"room": Vector2(280, 184), "solid": [Rect2(-128, -66, 256, 128)], "reach": Vector3(145, 130, 95)},
 	"bells": {"room": Vector2(272, 152), "solid": [Rect2(-122, -40, 244, 44)], "reach": Vector3(140, 170, 90)},
@@ -396,18 +396,18 @@ static func _glass(v, p: Vector2, lift: float, t: float):
 			v.add_light(q + Vector2(0, 8), lift + h * V + 40.0, 80.0, hue, 0.6 + 0.7 * maxf(w, 0.0))
 
 ## Ashport's stacks take turns to blow a ring. STACKS is in wonders_cities.py.
-const STACKS := [[-56.0, 4.0, 58.0], [-30.0, 12.0, 84.0], [0.0, 14.0, 96.0], [30.0, 12.0, 70.0], [55.0, 3.0, 46.0]]
+const STACKS := [[-32.0, 5.0, 62.0], [-17.0, -13.0, 44.0], [0.0, 8.0, 104.0], [32.0, 5.0, 74.0], [17.0, -13.0, 34.0]]
 static func _stacks(v, p: Vector2, lift: float, t: float):
-	v.put("vx_wo_stacks_yard", p, 0.0, 1.0, NONE, lift, p.y - 62.0)
+	v.put("vx_wo_stacks_plinth", p, 0.0, 1.0, NONE, lift, p.y - 50.0)
 	for i in range(5):
 		var q := p + Vector2(STACKS[i][0], -float(STACKS[i][1])) * V
-		v.put("vx_wo_stacks_%d" % i, q, 0.0, 1.0, NONE, lift + 4.0 * V, q.y + 6.0)
+		v.put("vx_wo_stacks_%d" % i, q, 0.0, 1.0, NONE, lift + 17.0 * V, q.y + 6.0)
 		for k in range(2):
 			var u := fposmod(t * 0.16 + [0.0, 0.42, 0.2, 0.7, 0.55][i] + k * 0.5, 1.0) * 1.15
 			if u < 1.0:
-				v.put("vx_wo_stacks_ring_%d" % mini(3, int(u * 4.0)), q + Vector2(6.0 * u, 0), i + u, 0.9, NONE, lift + (float(STACKS[i][2]) + 6.0 + 46.0 * u) * V, q.y + 7.0 + u)
-		v.add_light(q + Vector2(0, 30), lift + 22.0, 60.0, Color(1.0, 0.7, 0.36), 0.8)
-	v.add_light(p + Vector2(0, 50), lift + 90.0, 210.0, Color(1.0, 0.84, 0.66), 0.7)
+				v.put("vx_wo_stacks_ring_%d" % mini(3, int(u * 4.0)), q + Vector2(6.0 * u, 0), i + u, 0.9, NONE, lift + (float(STACKS[i][2]) + 19.0 + 46.0 * u) * V, q.y + 7.0 + u)
+		v.add_light(q + Vector2(0, 30), lift + 44.0, 70.0, Color(1.0, 0.7, 0.36), 0.7)
+	v.add_light(p + Vector2(0, 70), lift + 90.0, 210.0, Color(1.0, 0.84, 0.66), 0.7)
 
 ## Grindhollow's gears, in mesh: 18, 12 and 8 teeth.
 static func _gears(v, p: Vector2, lift: float, t: float):

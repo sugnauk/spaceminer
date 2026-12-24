@@ -11,7 +11,7 @@ gardens (see wonders.py, which exports these with the rest).
 | vx_wo_scales_pool, _post, _beam_0 to _6, _pan (_full), _stream, _spill | Port Mercato: a merchants' balance weighing water |
 | vx_wo_hearth_bell, _fire_0 to _3, _banner_0 to _3, _spark | Bannerhold: a fire in a warship's engine bell |
 | vx_wo_glass_bed, _f0 to _f3 (_open) | Smeltgate: flowers blown out of slag glass |
-| vx_wo_stacks_yard, _0 to _4, _ring_0 to _3 | Ashport: five chimneys that blow smoke rings |
+| vx_wo_stacks_plinth, _0 to _4, _ring_0 to _3 | Ashport: five chimneys on a stepped plinth, blowing smoke rings |
 | vx_wo_gears_0 to _2 | Grindhollow: old mill gears turning on the floor, planted |
 | vx_wo_yacht_pond, _a, _b, _c | Keelyard: a pond where toy yachts race |
 | vx_wo_bells_frame, _0 to _7 (_l, _r) | Meridian: the bells of the colony ships |
@@ -804,31 +804,34 @@ def _glass_flower(k, wide):
 
 # ----------------------------------------- Ashport: the smoke-ring stacks
 
-STACKS = ((-56, 4, 58, 9), (-30, 12, 84, 11), (0, 14, 96, 12), (30, 12, 70, 10), (55, 3, 46, 8))     # x, y, height, thickness
+STACKS = [(-32, 5, 62, 9), (-17, -13, 44, 9), (0, 8, 104, 14), (32, 5, 74, 10), (17, -13, 34, 8)]      # x, y, height, radius: art/wonders.gd has them too
 
 
-def stacks_yard():
-    """A brick yard with a low wall, coal beds gone to garden and a bench."""
-    m = V.Model(160, 92, 22)
+def stacks_plinth():
+    """Three eight-sided steps of dark stone, brass on each edge, soot and
+    flowers on the top one: open all round."""
+    m = V.Model(148, 112, 34)
     X, Y, Z = grid(m)
     rnd = random.Random(44)
-    m.fill((np.abs(X) < 76) & (np.abs(Y) < 42) & (Z < 2), "ad_maroon")
-    m.fill((np.abs(X) < 76) & (np.abs(Y) < 42) & (Z >= 1) & (Z < 2) & (((np.floor(Y / 4) % 2) * 4 + np.floor(X)) % 8 < 1), "umbra_black")
-    m.fill((np.abs(X) < 76) & (np.abs(Y) < 42) & (Z >= 1) & (Z < 2) & (np.floor(Y) % 4 == 0), "umbra_black")
-    edge = (np.abs(X) < 76) & (np.abs(Y) < 42) & ((np.abs(X) > 72) | (np.abs(Y) > 38)) & ~((Y < 0) & (np.abs(X) < 20))
-    m.fill(edge & (Z < 8), "ad_rust")
-    m.fill(edge & (Z < 8) & ((Z % 4) < 1), "ad_maroon")
-    m.fill(edge & (Z >= 7) & (Z < 9), "steel2")
-    m.box(-70, -4, 2, 70, 26, 5, "rusty")
-    m.box(-68, -2, 4, 68, 24, 6, "ad_bark")
-    for _ in range(60):
-        tuft(m, rnd, rnd.uniform(-66, 66), rnd.uniform(-1, 20), 5, rnd.uniform(4, 9), 5)
-    for _ in range(24):
-        bloom(m, rnd.uniform(-64, 64), rnd.uniform(-1, 6), 5, rnd.randint(8, 13), rnd.choice(("ad_yellow", "ad_coral", "ad_cream")))
-    for x in (-46, 34):
-        m.box(x, -28, 6, x + 24, -20, 8, "wood_warm")
-        for q in (x + 2, x + 20):
-            m.box(q, -27, 2, q + 2, -21, 6, "opt_iron")
+    for w, h, z0, z1, c in ((70, 52, 0, 5, "steel2"), (60, 43, 5, 11, "opt_iron2"), (50, 34, 11, 18, "steel2")):
+        q = _eight(X, Y, w, h)
+        here = (Z >= z0) & (Z < z1)
+        m.fill((q < 1) & here, c)
+        m.fill((q < 1) & here & (Z < z0 + 1), "umbra_black")
+        m.fill((q < 1) & (q > 0.94) & (Z >= z1 - 1) & (Z < z1), "corv_gold2")
+    top = _eight(X, Y, 44, 29) < 1
+    m.fill(top & (Z >= 17) & (Z < 19), "ad_bark")
+    for x in (-39, 0, 39):                                       # a lamp in each face you can see
+        y = -34 if x == 0 else -24
+        m.box(x - 3, y - 1, 12, x + 3, y + 2, 16, "opt_iron")
+        m.box(x - 2, y - 2, 13, x + 2, y, 15, "neon_amber")
+    for k in range(64):
+        a = k * TAU / 64
+        q = float(_eight(np.array(math.cos(a)), np.array(math.sin(a)), 1.0, 0.66))
+        x, y = 40 * math.cos(a) / q, 40 * math.sin(a) / q
+        tuft(m, rnd, x, y, 18, rnd.uniform(4, 10), 5)
+        if k % 3 == 0:
+            bloom(m, x, y - 1, 18, rnd.randint(22, 27), rnd.choice(("ad_yellow", "ad_coral", "ad_cream")))
     return m
 
 
@@ -843,7 +846,7 @@ def _stack(k):
     row = np.floor(Z / 4)
     m.fill(body, ("ad_rust", "ad_maroon", "ad_rust", "ad_brown", "ad_maroon")[k])
     m.fill(body & (((a / TAU * 14 + row * 0.5) % 1) < 0.5) & (row % 3 != 0), ("ad_maroon", "ad_rust", "ad_brown", "ad_rust", "ad_brown")[k])
-    m.fill(body & ((Z % 12) < 0.9), "umbra_black")
+    m.fill(body & ((Z % 12) < 0.9), "ad_maroon")
     band = ("ad_teal", "ad_cream", "corv_gold2", "ad_blue", "ad_yellow")[k]
     for z in (h * 0.3, h * 0.62, h - 9):
         m.fill((r < w + 1) & (np.abs(Z - z) < 2), band)
@@ -1755,7 +1758,7 @@ MODELS = {"vx_wo_" + f.__name__: f for f in (
     chute_base, chute_back, chute_front, chute_tower,
     harp_base, harp_arch, beacon_pool, beacon_tower, beacon_star, beacon_star_f1,
     scales_pool, scales_post, scales_pan, scales_pan_full, scales_stream, scales_spill, hearth_bell, hearth_spark,
-    glass_bed, stacks_yard, yacht_pond, yacht_a, yacht_b, yacht_c,
+    glass_bed, stacks_plinth, yacht_pond, yacht_a, yacht_b, yacht_c,
     bells_frame, hover_pool, hover_isle, hover_rotor, hover_fall, tune_case, plot_beds, plot_spray, plot_lights,
     dig_pit, dig_arch, dish_deck, dish_a, dish_b, dish_c,
     choir_floor, mire_pool, maze_floor, maze_pane, bath_pool, pact_steel, pact_shell, pact_table)}
