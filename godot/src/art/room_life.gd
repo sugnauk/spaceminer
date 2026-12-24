@@ -86,6 +86,18 @@ const OF := {
 	"vx_cd_fan": [[FAN, Vector3(0, 40, 0), Vector2(70, 50), WARM, 0.5, 0.6]],
 	"vx_we_wok": [[FIRE, Vector3(0, 10, 0), Vector2(52, 38), FLAME, 1.0], [STEAM, Vector3(0, 0, 16), Vector2(8, 24), VAPOUR, 0.9]],
 	"vx_cd_globe_base": [[HOLO, Vector3(0, 18, 0), Vector2(120, 90), CYAN, 0.45]],
+	# what only one ship has (stations/ship_decks.gd)
+	"vx_sk_duskwing_fire": [[FIRE, Vector3(0, 6, 0), Vector2(96, 72), FLAME, 1.3], [EMBERS, Vector3(0, 0, 12), Vector2(10, 34), Color(1.0, 0.55, 0.2), 0.9, 14.0], [HEAT, Vector3(0, 0, 12), Vector2(14, 24), Color.WHITE, 0.9]],
+	"vx_sk_nomad_ring": [[FIRE, Vector3(0, 6, 0), Vector2(90, 64), FLAME, 0.9]],
+	"vx_sk_floe_sauna": [[FIRE, Vector3(0, 18, 0), Vector2(74, 52), FLAME, 0.8], [STEAM, Vector3(0, 0, 24), Vector2(12, 26), VAPOUR, 0.9]],
+	"vx_sk_skiff_stove": [[FIRE, Vector3(0, 12, 0), Vector2(46, 34), FLAME, 0.9], [HEAT, Vector3(0, 0, 18), Vector2(9, 16), Color.WHITE, 0.8]],
+	"vx_sk_bullock_heater": [[FIRE, Vector3(0, 14, 0), Vector2(70, 46), FLAME, 1.0], [HEAT, Vector3(0, 0, 22), Vector2(20, 20), Color.WHITE, 0.8]],
+	"vx_sk_quarryman_oven": [[FIRE, Vector3(0, 16, 0), Vector2(66, 44), FLAME, 1.0], [HEAT, Vector3(0, 0, 24), Vector2(14, 20), Color.WHITE, 0.8]],
+	"vx_sk_trawler_range": [[FIRE, Vector3(0, 14, 0), Vector2(56, 36), FLAME, 0.7], [STEAM, Vector3(6, 0, 28), Vector2(6, 20), VAPOUR, 0.9]],
+	"vx_sk_nightjar_amps": [[BEAT, Vector3(0, 16, 0), Vector2(62, 40), Color(1.0, 0.6, 0.35), 0.5]],
+	"vx_sk_nomad_tree": [[LEAVES, Vector3(6, 16, 0), Vector2(50, 36), DAY, 0.42]],
+	"vx_sk_hawkmoth_bower": [[LEAVES, Vector3(0, 14, 0), Vector2(54, 40), GREEN, 0.4]],
+	"vx_sk_hawkmoth_pond": [[WATER, Vector3(0, 6, 0), Vector2(56, 42), Color(0.45, 0.9, 1.0), 0.6]],
 }
 
 ## A ship's cabin, the same in every maker's kit (vx_sc_<maker>_<piece>).
