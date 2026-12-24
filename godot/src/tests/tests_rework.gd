@@ -5789,6 +5789,7 @@ func test_cargo_sales():
 ## The base from space is built from the rooms inside it: same squares, it
 ## grows as you buy, a landing door over your own ship, buildings in the yard.
 func test_base_outside():
+	var bh_vox = load("res://src/art/voxel.gd").new(null)
 	var hm = g.home
 	var bh = g.base_hull
 	g.travel(g.base.base_wi())
@@ -5814,6 +5815,10 @@ func test_base_outside():
 		var r := Rect2((Vector2(int(bay.x), int(bay.y)) - Vector2(0.5, 0.5)) * bh.CELL, Vector2(s) * bh.CELL)
 		ok(str(pt.kind) == "base" and r.has_point(pt.door) and float(pt.r) < r.size.x, "you land through the roof of your own bay (%s)" % str(bay.key))
 		ok((pt.door as Vector2).length() > bh.CORE_R + g.ship.SHIP_R, "...clear of the solid tower")
+		var half: Vector2 = pt.half
+		var leaf: Vector2 = bh_vox.size_of(bh.model("door_%s0" % str(bay.key).trim_prefix("hangar_")))
+		ok(half.y > half.x and Rect2(bh.door().at - half, half * 2.0).intersection(r).size.is_equal_approx(half * 2.0), "...its door is a rectangle inside its roof (%s)" % half)
+		ok((leaf - half * 2.0).abs().x < 8.0 and (leaf - half * 2.0).abs().y < 8.0, "...the size its model is drawn (%s)" % leaf)
 	g.S.hull_id = flown
 	# the works yard: buildings and the crusher join the body, clear of the rooms
 	var had: Array = w.structures
@@ -5842,6 +5847,7 @@ func test_base_outside():
 				seen[c + d] = true
 				todo.append(c + d)
 	ok(seen.size() == pl.on.size(), "one solid body, no loose parts")
+	bh_vox.free()
 	w.structures = had
 	g.S.hull_owned = keep
 	hm.sync_bays()
