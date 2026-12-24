@@ -171,7 +171,9 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 
 - `bus`,
 - `stores`,
-- `save` (saver, atomic + 2 backups, migration; v13 writes each belt packed as typed columns, `pack_rocks()`/`unpack_rocks()` in `read()`, the live state keeps plain rock dictionaries),
+- `save` (saver, atomic + 2 backups, migration; v13 writes each belt packed as typed columns, `pack_rocks()`/`unpack_rocks()` in `read()`, the live state keeps plain rock dictionaries. Writing is a job in steps: `begin()`, then `step(usec)` a frame (`g.autosave()`, every 20 s in flight, on foot and with windows open) or `finish()` at once (`save()`): pack, compress in blocks, write the `.tmp`, read it back, rotate. A failure before the rotation leaves every older file alone, sets `failed` and `warn()`s once. `scenes.can_save()` says where a save half way would let you load with the loot and the fight still to come (boarded ships, the pit, `hold_sim` battles): those are saved in `_mount()` and right after `_unmount()`; a new mode whose `mission` is not `g.ground.active()` counts as one. A save from a newer version is refused and never written to: `here()` then points at `<save>.older.save`. Tests set `at` to play another file),
+- `belt_pack` (one belt's columns, packed a slice at a time; `catch_up()` brings them up to date with rocks mined meanwhile),
+- `page_saver` (browser: on `visibilitychange`/`pagehide` saves and puts the bytes into IndexedDB itself, since a hidden page gets no frames for Godot to copy `user://` across),
 - `db` (content + galaxy build),
 - `loader`,
 - `scenes` (transitions; v0.199 `JumpTunnel` draws the jump tunnel in true perspective: three layers: the Veil draws the dark, far light and planets (`_planets()`); a `TunnelVox` voxel layer draws gate jumps' `vx_gate_ring`/`vx_gate_frame` at depth and your hull model, lit by the far light and lightning (`_ring_vox()`); an additive `TunnelFx` layer draws haze, energy spirals of voxel motes, lightning (`_arcs()`), particles over the ship and the HUD (`_body` stage 1); the tube bends toward your steer, the camera banks and rumbles; `voxel_world.thumb()` takes a `tilt`),

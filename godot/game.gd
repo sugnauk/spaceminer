@@ -292,6 +292,7 @@ var overlay := false
 var smoke := false
 var slow_acc := 0.0
 var save_t := 0.0
+var page_saver             # browser build: saves when the page is hidden (src/core/page_saver.gd)
 var input_dir := Vector2.ZERO
 var waypoint = null
 
@@ -739,6 +740,8 @@ func _ready():
 		if not "--no-loading" in OS.get_cmdline_user_args():
 			loading = load("res://src/ui/loading_screen.gd").new(self)
 			add_child(loading)
+	if OS.has_feature("web") and not smoke:
+		page_saver = preload("res://src/core/page_saver.gd").new(self)
 	pmark("loader")
 	fit_window()
 	apply_settings()
@@ -1379,9 +1382,40 @@ func notify(text: String, col := Color("#a7e2d6")):
 	if ui:
 		ui.notify(text, col)
 
-func save_now():
-	if not smoke and not resetting and not no_save and not (deep != null and deep.inside()):
-		saver.save()
+## Why the game isn't being saved right now ("" when it can be).
+func save_block() -> String:
+	if (smoke and saver.at == "") or resetting or no_save:
+		return "Saving is off in this session"
+	if deep != null and deep.inside():
+		return "You can't save in here. The game was saved on your way in"
+	if scenes != null and not scenes.can_save():
+		return "You can't save in the middle of this. The game was saved on your way in"
+	return ""
+
+## Save everything at once. False when it was skipped or could not be written.
+func save_now() -> bool:
+	return save_block() == "" and saver.save()
+
+const AUTOSAVE_EVERY := 20.0
+const AUTOSAVE_USEC := 2000        # its share of a frame, and behind a scene change
+const AUTOSAVE_VEILED_USEC := 8000
+
+## Every frame of play, in flight, on foot and with a window open: a save is
+## started every AUTOSAVE_EVERY seconds and carried on a little each frame.
+func autosave(dt: float):
+	if save_block() != "":
+		saver.drop()
+		return
+	if saver.saving():
+		saver.step(AUTOSAVE_VEILED_USEC if scenes.busy() else AUTOSAVE_USEC)
+		saver.warn()
+		return
+	if paused:
+		return
+	save_t += dt
+	if save_t >= AUTOSAVE_EVERY and not scenes.busy():
+		save_t = 0.0
+		saver.begin()
 
 var resetting := false
 var no_save := false        # dev: --fresh / --perf-scenes leave the save alone
@@ -1477,6 +1511,7 @@ func _process(dt: float):
 		bg.queue_redraw()
 		planet_view.step()
 		return
+	autosave(dt)
 	if paused or (ui and ui.blocking()):
 		if ui:
 			ui.tick(dt)
@@ -1534,10 +1569,6 @@ func _process(dt: float):
 	mfx.step(dt)
 	odd.step(dt)
 	update_camera(dt, S.velocity * 0.15 + finale.look() + msiege.look() + wfinale.look())
-	save_t += dt
-	if save_t > 20.0:
-		save_t = 0.0
-		save_now()
 	ui.tick(dt)
 	if perf: pt = perf.zone("ui.tick", pt)
 	audio.tick(dt)
