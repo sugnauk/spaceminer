@@ -18,7 +18,7 @@ Several people and Claude threads work on the game at once. The ticket board kee
 
 - Put `Closes #<issue>` in the PR body so the issue closes on merge.
 - Add a patch-note fragment in `changes/` (see `changes/README.md`). CI bumps the version, writes the changelog and publishes the release when it merges.
-- Run the tests near your change: `tools/test.sh <group>` (groups and the folder map are in `CLAUDE.md`). CI runs the full suite.
+- Run the tests near your change: `tools/test.sh <group>` (groups are in `CLAUDE.md`, the file map in `docs/MAP.md`). CI runs the full suite.
 
 ## Code map
 
