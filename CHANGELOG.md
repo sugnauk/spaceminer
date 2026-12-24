@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.320.1 (2026-12-24)
+
+- The web version now updates reliably even when several changes land close together.
+
 ## v0.320.0 (2026-12-24)
 
 - Home shows you and your ship standing in 3D, and every app has its own model.
