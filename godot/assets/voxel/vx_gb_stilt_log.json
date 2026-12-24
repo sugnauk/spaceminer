@@ -1,0 +1,13 @@
+{
+ "name": "vx_gb_stilt_log",
+ "voxel": 1.5,
+ "w": 266,
+ "h": 90,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
+}

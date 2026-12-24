@@ -14,7 +14,6 @@ const Blasts := preload("res://src/art/blasts.gd")
 const V := 1.5                   # a voxel, world units
 const REACH := Vector2(190, 290) # half its width, and how far up the screen it goes
 const NONE := Color(0, 0, 0, 1)
-const RIM := 128.0               # how high a blast stack's rim is, voxels (forge_stack, 166 less CUT)
 ## The form of a city -> the kind it has. Meridian has pieces of its own.
 const OF_FORM := {"crater": "forge", "spire": "prism", "dome": "frost", "fort": "pavise", "island": "crane", "isles": "screen", "moon": "globe", "river": "mast"}
 ## The banners that shine in a dark place.
@@ -48,8 +47,8 @@ static func draw(v, a: Dictionary, lift: float, t: float):
 static func _light(v, p: Vector2, h: float, r: float, col: Color, k: float):
 	v.add_light(p, h, r, col, k)
 
-## Two blast stacks with a low fire in each, either side of a banner in iron.
-static func _forge(v, a: Dictionary, lift: float, t: float):
+## A banner in a heavy iron frame on a pier of basalt.
+static func _forge(v, a: Dictionary, lift: float, _t: float):
 	var p: Vector2 = a.p
 	var o := p.y
 	var top := lift + 14.0 * V
@@ -57,12 +56,7 @@ static func _forge(v, a: Dictionary, lift: float, t: float):
 	v.put("vx_ag_forge_frame", p + Vector2(0, 2), 0.0, 1.0, NONE, top, o - 1.0)
 	if str(a.pic) != "":
 		Banners.hang(v, a.pic, p + Vector2(0, 5), top + 6.0 * V, float(a.wide), o)
-	for s in [-1.0, 1.0]:
-		var q := p + Vector2(s * 107.0, 0)
-		v.put("vx_ag_forge_stack", q, 0.0, 1.0, NONE, top, o + 1.0)
-		Blasts.flame(v, q, t + s * 0.4, 1.1, 0.0, top + RIM * V, o + 2.0)
-		_light(v, q + Vector2(0, 40), lift + 60.0, 130.0, Color(1.0, 0.56, 0.26), 0.5 + 0.05 * sin(t * 5.0 + s * 2.0))
-	_light(v, p + Vector2(0, 46), lift + 40.0, 230.0, Color(1.0, 0.72, 0.5), 0.75)
+	_light(v, p + Vector2(0, 46), lift + 40.0, 200.0, Color(1.0, 0.78, 0.6), 0.65)
 
 ## A hologram as big as a real ship among crystals taller than houses.
 static func _prism(v, a: Dictionary, lift: float, t: float):

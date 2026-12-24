@@ -379,6 +379,8 @@ func faction_name(key: String) -> String:
 func poster_name(o: Dictionary) -> String:
 	var org := str(o.get("org", ""))
 	var fac := str(o.get("faction", ""))
+	if fac == "" and str(o.get("who", "")) != "":
+		return g.people.name_of(str(o.who))
 	if org != "" and g.get("orgs") != null and g.orgs.known(org):
 		return "%s (%s)" % [g.orgs.name_of(org), str(g.factions.def(fac).get("short", fac))] if g.factions.is_ai(fac) else g.orgs.name_of(org)
 	return faction_name(fac)

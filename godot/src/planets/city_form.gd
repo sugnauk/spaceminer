@@ -23,6 +23,7 @@ extends RefCounted
 ## `district`; with one it builds that district alone (tests, tools).
 
 const Gen := preload("res://src/planets/surface_gen.gd")
+const Houses := preload("res://src/art/houses.gd")
 const T := 24.0
 const H := 176
 const MARGIN := 48
@@ -207,6 +208,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	m.w = W
 	m.h = H
 	m.form = fk
+	m.own = int(site.get("seed", 1))         # tells its houses from another city's
 	m.whole = true
 	m.district = ""
 	m.areas = ar
@@ -609,6 +611,7 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 			if ins[i] == 0 or street[i] == 1 or int(m.surf[i]) == SURF_RIVER or _in_area(ar, x, y):
 				used[i] = 1
 	var look := str(form.look)
+	var deal = Houses.deal(look, int(m.own)) if Houses.has(look) else null
 	var lv: PackedByteArray = m.lv
 	m.houses = []
 	var keep: Array = ar + (m.built as Array).map(func(b): return {"d": "mark", "r": b})     # in sight: districts, the landmark
@@ -636,7 +639,10 @@ static func _housing(m: Dictionary, form: Dictionary, ar: Array, ins: PackedByte
 				m.lamps.append(c)
 				x += HOUSE
 				continue
-			if d == 4:
+			if deal != null:
+				var h: Array = deal.next(Vector2(x, y), float(clear), d == 3)
+				Gen._prop(m, h[0], c, 0.0, 1.0, Vector2(118, 92 if d == 4 else 66), h[1])
+			elif d == 4:
 				var k := most - (v / 7) % 3 if most > 1 else (v / 7) % (most + 1)
 				_prop(m, "vx_cb_block_" + look + ("_v%d" % (k + 1) if k > 0 else ""), c, Vector2(118, 92))
 			else:

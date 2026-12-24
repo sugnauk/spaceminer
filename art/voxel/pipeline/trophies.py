@@ -413,6 +413,56 @@ def crab(pose):
     return f.done()
 
 
+def stilt(pose):
+    """A glade in old woodland: it steps over a pool and a fallen trunk, great
+    trees behind it, roots and buried stones in the cut sides."""
+    f = Figure(0.135, (108, 96, 84), (0, 0), 7.4)
+    f.pose(pose)
+    X, Y, Z = f.grid()
+
+    def glade(x, y, n, q):
+        return 6.6 + 0.9 * n + 0.6 * (q > 0.6) + bump(x, y, (-19, -13), 4.6, 7) + bump(x, y, (19, -13), 3.4, 7) + bump(x, y, (-19, 14), 2.4, 6)
+    f.land(glade, ("sw_leaf4", "sw_moss2", "sw_leaf2"), ((1.5, "sw_soil", "sw_soil2"), (3.8, "sw_soil2", "sw_soil"), (99, "sw_rim", "sw_soil2")), 61)
+    pool = np.hypot((X - 8) / 1.5, Y - 10.5) + 2.6 * f.flat_noise(6, 62)
+    d, u = track(X, Y, ((12, 11), (15, 14), (16, 18)))
+    f.pour((pool < 5.0) | (d < 1.5), 6.0, "liq_water", "rock3")
+    f.g[(d < 1.5) & (Y > 16.0) & (Z < 6.0) & (f.edge < 0) & ~f.beast] = V.M["liq_water"]
+    bark = ("sw_bark", "sw_bark3", "sw_rim")
+    leaf = ("sw_leaf", "sw_leaf3", "sw_leaf2")
+    for i, (x, y, h, r) in enumerate(((-20.0, -13.0, 17, 4.2), (-13.8, -14.4, 12, 3.2), (20.4, -13.2, 14, 3.9), (14.4, -14.6, 10, 2.9), (-21.4, -4.0, 9, 2.6), (22.0, -4.5, 8, 2.4))):
+        foot = float(f.top[int((x + f.half[0]) / CELL), int((y + f.half[1]) / CELL), 0]) - 0.5
+        f.spike(x, y, h * 0.9, 1.7, bark, 170 + i, (0.02, 0), foot, 2.2)
+        for k, (a, up, big) in enumerate(((0.4, 0.62, 0.72), (2.5, 0.70, 0.78), (4.4, 0.78, 0.66), (1.2, 0.92, 0.6))):     # leaves in loose clumps
+            n = noise3(f.g.shape, 2.6, 180 + i * 4 + k)
+            cx, cy, cz = x + math.cos(a) * r * 0.55, y + math.sin(a) * r * 0.55, foot + h * up
+            on = (np.sqrt((X - cx) ** 2 + (Y - cy) ** 2 + ((Z - cz) * 1.35) ** 2) < r * big * (0.55 + 0.9 * n)) & (f.edge < -0.2) & (f.g == 0)
+            f.g[on] = V.M[leaf[0]]
+            f.g[on & (n > 0.62)] = V.M[leaf[1]]
+            f.g[on & (n < 0.42)] = V.M[leaf[2]]
+    x0, y0, x1, y1 = -20.0, 9.0, -8.5, 14.0                                             # a trunk that came down
+    way = math.atan2(y1 - y0, x1 - x0)
+    along = (X - x0) * math.cos(way) + (Y - y0) * math.sin(way)
+    off = np.hypot((Y - y0) * math.cos(way) - (X - x0) * math.sin(way), Z - 8.8)
+    log = (along > 0) & (along < 12.5) & (off < 1.75) & (f.g == 0)
+    f.g[log] = V.M["sw_bark"]
+    f.g[log & (np.sin(along * 0.4 + off * 9 + Z * 4) > 0.55)] = V.M["sw_bark2"]
+    f.g[log & (Z > 9.9) & (f.flat_noise(2.5, 63) > 0.42)] = V.M["sw_moss3"]
+    f.g[log & (along > 12.0)] = V.M["sw_wood"]
+    f.g[log & (along > 12.0) & (np.abs(off - 0.9) < 0.25)] = V.M["sw_wood2"]
+    for i, (x, y, h, r) in enumerate(((1.0, 14.6, 2.6, 1.7), (21.6, 8.0, 3.2, 1.9), (20.6, 14.2, 2.4, 1.6))):
+        f.spike(x, y, h, r, ("rock4", "sw_moss", "rock2"), 210 + i, (0, 0), 6.4, 3.0)
+    for x, y, s in ((-6.0, 13.2, 1.0), (-4.6, 14.4, 0.75), (17.6, 9.0, 0.9), (-15.6, 14.8, 0.8)):          # toadstools
+        f.fill((np.hypot(X - x, Y - y) < 0.4 * s) & (Z > 6) & (Z < 8.6 + s), "sw_bone")
+        f.fill((np.hypot(X - x, Y - y) < 1.4 * s) & (np.abs(Z - 8.9 - s) < 0.5), "sw_fungus")
+    root = np.minimum(*(np.abs(Z - 5.6 + 0.10 * (X - a) ** 2 / w - 0.5 * np.sin(X * 0.9 + a)) for a, w in ((-10, 2.6), (3, 3.4))))
+    f.g[(f.edge > -1.0) & (f.g > 0) & ~f.beast & (Y > 15) & (Z < 5.4) & (Z > 0.8) & (root < 0.45)] = V.M["sw_bark3"]
+    ground = f.on("sw_leaf4", "sw_moss2", "sw_leaf2") & ~f.beast & (Z > f.top - 1.0) & (Z < f.top) & (f.edge < -1)
+    dots = f.flat_noise(1.2, 64)
+    f.g[ground & (dots > 0.80)] = V.M["sw_moss3"]
+    f.g[ground & (dots < 0.09)] = V.M["sw_bloom"]
+    return f.done()
+
+
 # ------------------------------------------------------------------ the stand
 
 
@@ -446,8 +496,8 @@ def bits(name):
     m = V.Model(12, 12, 26 if name.startswith("bolt") else 8)
     X, Y, Z = m._grid()
     m.soft = False
-    if name in ("snow", "sand", "ember"):
-        m.box(-0.5, -0.5, 0, 0.5, 0.5, 1, {"snow": "white", "sand": "ter_sand", "ember": "fire_yellow"}[name])
+    if name in ("snow", "sand", "ember", "leaf", "firefly"):
+        m.box(-0.5, -0.5, 0, 0.5, 0.5, 1, {"snow": "white", "sand": "ter_sand", "ember": "fire_yellow", "leaf": "leaf3", "firefly": "window"}[name])
     elif name.startswith(("smoke", "mist")):
         r = (1.3, 2.0, 2.7)[int(name[-1])]
         n = noise3(m.g.shape, 3, 7 + int(name[-1]))
@@ -470,8 +520,8 @@ def bits(name):
     return m
 
 
-BITS = ["snow", "sand", "ember", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
-FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "crab": crab}
+BITS = ["snow", "sand", "ember", "leaf", "firefly", "smoke0", "smoke1", "smoke2", "mist0", "mist1", "mist2", "bird0", "bird1", "bolt0", "bolt1"]
+FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "crab": crab, "stilt": stilt}
 
 
 def make(n, poses):

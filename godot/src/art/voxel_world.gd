@@ -103,17 +103,18 @@ const FLIGHT_K := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
 func hull_scale() -> float:
 	return float(FLIGHT_K.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), 1.0))
 
-## The player's paint scheme (purchases.refit): the hull's orange safety
-## paint is swapped for the PAINT_SLOT tint. Factory finish draws untinted.
+## The player's paint scheme (purchases.refit), in the PAINT_SLOT tint: which
+## scheme on which hull it holds. Factory finish draws untinted.
 var paint_applied := ""
 
 func paint_tint() -> Color:
 	var key: String = Refit.paint_of(g.S, int(g.S.hull_id))
 	if key == "" or Refit.paint_def(key).is_empty():
 		return Color(0, 0, 0, 1)
-	if key != paint_applied:
+	var on := "%s@%d" % [key, int(g.S.hull_id)]
+	if on != paint_applied:
 		Refit.paint_into(layer, Refit.PAINT_SLOT, g.S, int(g.S.hull_id))
-		paint_applied = key
+		paint_applied = on
 	return Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1)
 
 func hull_name() -> String:
@@ -175,6 +176,9 @@ func draw_layer(v):
 		seen_rocks.clear()
 	v.material.set_shader_parameter("rock_tint", rock_tone(str(g.db.planets[wi].type)))
 	apply_livery(wi)
+	if g.deep.inside():
+		g.deep.draw_layer(self, v)
+		return
 	if has_station() and d.visible(Vector2.ZERO, maxf(1100.0, g.base_hull.reach() + 200.0) if g.base_hull.on(wi) else 1100.0):
 		draw_station(v, w)
 	if has_megas():
@@ -247,6 +251,10 @@ func draw_layer(v):
 				draw_unit(v, u)
 	if far != null:
 		far.finish()
+	draw_me(v)
+
+## Your own ship, all that moves on it, and the light it throws.
+func draw_me(v):
 	if ship_shown():
 		var ab = g.get("abilities")
 		# the Cloak (abilities.gd): the hull comes apart into a shimmer
@@ -1576,7 +1584,18 @@ func burst_destroyed(alive: Dictionary):
 				"hot": randf_range(0.0, 0.35) if randf() < 0.3 else 0.0})
 		
 ## Battle damage drawn over the hull (damage.gd): soot and smoke.
+## Your engines' plumes (electric blue), brighter with thrust.
+func _my_plumes():
+	if not ship_shown():
+		return
+	var ang := float(g.S.facing)
+	var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
+	for p in layer.anchor(hull_name(), "engine", g.S.player, ang, hull_scale()):
+		plume(p, Vector2.from_angle(ang + PI), g.strikes.burning(), Color(0.3, 0.6, 1.0), hsc)
+
 func draw_over():
+	if g.deep.inside():
+		return
 	if not g.S.is_empty() and g.get("damage") != null:
 		g.damage.draw_over(over, self)
 	if not g.S.is_empty() and g.get("landing") != null and not g.exchange.inside():
@@ -1636,14 +1655,10 @@ func draw_streaks(v):
 
 func _draw_fx():
 	var t: float = g.time
-	# engine plumes (electric blue), brighter with thrust
-	if ship_shown():
-		var th: float = g.strikes.burning()
-		var ang := float(g.S.facing)
-		var back := Vector2.from_angle(ang + PI)
-		var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
-		for p in layer.anchor(hull_name(), "engine", g.S.player, ang, hull_scale()):
-			plume(p, back, th, Color(0.3, 0.6, 1.0), hsc)
+	if g.deep.inside():
+		_my_plumes()
+		return
+	_my_plumes()
 	for u in g.world().units:
 		if has_unit(u) and float(u.get("transit", 0.0)) <= 0.0 and g.drawer.visible(u.p, 140):
 			var key := str(g.db.unit(int(u.kind)).key)
@@ -2251,7 +2266,7 @@ var thumb_root: Node
 func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Color(0, 0, 0, 1), tilt := THUMB_TAN, room := 0.85) -> Texture2D:
 	if not layer.has_sprite(name):
 		return null
-	var key := "%s|%d|%d|%.2f|%s|%.2f|%.2f" % [name, size.x, size.y, angle, tint.to_html(), tilt, room]
+	var key := "%s|%d|%d|%.2f|%s|%.2f|%.2f|%s" % [name, size.x, size.y, angle, tint.to_html(), tilt, room, paint_applied if tint.r8 % 64 == Refit.PAINT_SLOT else ""]
 	if thumbs.has(key):
 		return thumbs[key].get_texture()
 	if thumb_root == null:

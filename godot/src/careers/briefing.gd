@@ -69,6 +69,10 @@ const LINES := {
 		"Convoy off {place}, {n} fat freighters and an escort that thinks it's enough. We need one more gun. Stop {need} of them before they jump. We split the haul.",
 		"No names on the radio. {place}, {n} freighters. Shoot the engines, not the cargo. Your share's waiting at the Rock.",
 	],
+	"deep": [
+		"There's a moon off {place} with a split in its side, and something in there eats light. The tunnels are narrow, so go in something small. Shoot where it glows, and don't be in front of it.",
+		"Off {place}: a moon that breathes. It chewed those tunnels itself, so it knows them better than you do. Go in small, find the hollow, and don't let it get at the crystal.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",
@@ -203,6 +207,8 @@ func objectives(o: Dictionary) -> Array:
 			steps = g.sjobs.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":
 			steps = g.wjobs.steps(o, here, go)
+		"deep":
+			steps = g.dhunts.steps(o, here, go)
 		"talk" when o.has("mother"):
 			steps = [[go, here], ["Dock with %s" % str(o.mname), not (o.get("seen", []) as Array).is_empty()]]
 			var left: Array = g.story.stops_aboard(str(o.mother))

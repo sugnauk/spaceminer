@@ -67,22 +67,24 @@ static func show(g, stage, key: String, at: Control, item: Dictionary, inf: Dict
 	else:
 		s.merge({"base": true, "drag": true, "clip": true}, true)
 	if str(s.get("paint", "")) != "":
-		s.li = paint(stage, str(s.paint))
+		s.li = paint(stage, str(s.paint), str(d.model))
 	stage.show_item(key, at, str(d.model), s)
 
 ## A ship's paint scheme in the stage's own colours. One slot: a page shows
 ## one painted ship.
-static func paint(stage, key: String) -> int:
+static func paint(stage, key: String, model: String) -> int:
 	var p := Refit.paint_def(key)
 	if p.is_empty():
 		return 0
-	stage.vox.set_tint(Refit.PAINT_SLOT, Color(str(p.get("col", "#ffffff"))), Refit.accent_of(p))
+	var hulls: Array = stage.g.db.data.HULLS
+	var i := hulls.find_custom(func(h): return model == "vx_ship_" + str(h.key))
+	Refit.coat(stage.vox, Refit.PAINT_SLOT, p, maxi(i, 0))
 	return Refit.PAINT_SLOT
 
 ## The ship on a plate in another scheme ("": as it left the yard).
 static func repaint(stage, key: String):
 	if stage != null and is_instance_valid(stage) and stage.items.has("ware"):
-		stage.items["ware"].li = paint(stage, key)
+		stage.items["ware"].li = paint(stage, key, str(stage.items["ware"].model))
 
 ## Pointing at a scheme's button shows the ship on the plate in it. to_ship():
 ## the plate's stage; cur: what the ship wears.

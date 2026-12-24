@@ -155,6 +155,7 @@ var ads                         # what only this station sells (station_ads.gd)
 var hub = null                  # the Contract Hub's own people and holograms (contract_hub.gd)
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
+var day = null                  # its hours and shifts (day_shift.gd, den_day.gd), where it has them
 var talk                        # what they say about you (crowd_talk.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var door := Vector2.ZERO        # the hangar lift
@@ -302,6 +303,11 @@ func make_items():
 	return Items.new(g)
 
 func make_crowd(seed_: int):
+	if den and g.get("routines") != null:      # the outlaw port lives by night (den_day.gd)
+		day = load("res://src/stations/den_day.gd").new(self)
+		var c = load("res://src/stations/den_crowd.gd").new(self, seed_)
+		day.people(c)
+		return c
 	return Crowd.new(self, seed_)
 
 func make_depth():
@@ -332,7 +338,7 @@ func near_props() -> Array:
 
 ## Lamps to light the people near p by.
 func near_lamps(_p: Vector2) -> Array:
-	return lamps[fl].duplicate()
+	return lamps[fl].duplicate() if day == null else lamps[fl].filter(func(l): return not day.unlit(l))
 
 ## Keep the camera on the floor (hw, hh: half the view, world units).
 func clamp_cam(hw: float, hh: float):
@@ -1295,8 +1301,10 @@ func _process(dt: float):
 	talk.step(dt, player.p, crowd.floors[fl], leaving or modal != null or near is Dictionary or get("hush") == true)
 	update_near()
 	for k in keepers:
-		if int(k.fl) == fl:
+		if int(k.fl) == fl and not k.has("away"):
 			step_keeper(k, dt)
+	if day != null:
+		day.step(dt)
 	var vs := get_viewport_rect().size
 	var sy := cos(deg_to_rad(VIEW_DEG))
 	var vt := tan(deg_to_rad(VIEW_DEG))
@@ -1674,6 +1682,8 @@ func _draw_pools():
 	for l in lamps[fl]:
 		if pool_col.a <= 0.0:
 			break
+		if day != null and day.unlit(l):
+			continue
 		var z := floor_z(l)
 		var c: Vector2 = l - Vector2(0, z * vox.view_tan)
 		var r := 92.0
@@ -1770,12 +1780,14 @@ func draw_room(v):
 		v.put(m, d.p, ang, sc * pop, dtint, dz + float(d.h) * V + bob, d.p.y + 0.2)
 	# people
 	for k in keepers:
-		if int(k.fl) != fl or not visible_at(k.p, 30.0, float(k.z)):
+		if int(k.fl) != fl or k.has("away") or not visible_at(k.p, 30.0, float(k.z)):
 			continue
 		draw_keeper(v, k)
 	if hub != null:
 		hub.draw(v)
 	crowd.draw(v, fl)
+	if den and day != null:
+		day.draw(v)
 	depth.draw_drones(v)
 	if buddy != null:
 		buddy.draw(v)

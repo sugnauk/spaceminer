@@ -97,6 +97,22 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.42, 0.84], "say": ""}],
 		"bait": "vx_gb_crab_chill", "bait_say": "The canister is freezing the ground, and it will feel that. Get clear of it, and watch the lava",
 		"parts": {"c0": "vc_crusher", "c1": "vc_cutter", "back": "vc_slab", "eyes": "vc_eye"}, "always": "vc_heart", "trophy": "vx_gb_crab_tip"},
+	"stilt": {"name": "Stiltwalker", "biomes": ["woodland", "jungle"], "tier": 3, "cuts": [0.6, 0.25], "den": "wood", "zoom": 0.43, "pan": 390.0, "lair": [0.52, 0.34],
+		"names": ["Old Rootfoot", "The Walking Oak", "Grandmother Stilts", "The Tall Quiet", "Hangman's Tree", "Six-Step Mary", "The Wrong Tree"],
+		"desc": "%s, a Stiltwalker, walks the woods of %s on %s at night, and by day nobody can tell you where it goes. It is taller than the trees, and it stands among them. Track it, wake it and kill it",
+		"slabs": [[0.13, 0.40], [0.30, 0.68], [0.355, 0.25], [0.68, 0.24], [0.70, 0.66], [0.88, 0.42]],
+		"rumour": "Three logging crews have quit the woods of %s on %s. They say the biggest tree there isn't always in the same place. They call it %s, and they won't cut anything any more",
+		"tip": "When a leg goes in deep it can't pull it out again, and the joint is right in front of you",
+		"signs": [
+			{"key": "holes", "label": "Look at the holes in the ground", "at": [0.235, 0.52], "model": "holes", "say": "Two rows of holes, straight down, each as deep as you are tall. You know what to watch for now: more warning before a leg comes down"},
+			{"key": "wreck", "label": "Look at the logging crawler", "at": [0.79, 0.58], "model": "vx_gb_stilt_wreck", "k": 1.0, "a": 0.35, "say": "Run through from above, three times. But there is bark in its saw: one front leg is half cut through already"},
+			{"key": "rub", "label": "Look at the scarred tree", "at": [0.17, 0.20], "model": "vx_gb_stilt_rub", "k": 1.0, "a": 0.0, "say": "It drove its front legs into this tree and tore one out again half broken. That joint won't take much more, and an old tree will hold them for longer than you'd think"}],
+		"baits": [
+			{"key": "trees", "label": "Between the great trees: something to put in its way", "at": [0.50, 0.60], "say": ""},
+			{"key": "open", "label": "Out in the open: room to run", "at": [0.36, 0.48], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
+		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
+		"parts": {"legs": "sw_shank", "points": "sw_point", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_point"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -285,6 +301,14 @@ func _figure_air(v, p: Vector2, top: float, u: float, kind: String, order: float
 				var k := fposmod(t * 0.16 + i / 5.0, 1.0)
 				bit.call("smoke%d" % int(k * 2.99), Vector3(-18.5 - 3.0 * k, -11.5 + sin(i * 2.4) * k, 17 + 18 * k), 0.55)
 			v.add_light(p + Vector2(-10, 13) * u, top + 12.0 * u, 46.0, Color(1.0, 0.45, 0.15), 0.8 + 0.15 * sin(t * 2.1) + 0.08 * sin(t * 5.3))
+		"stilt":                                           # leaves coming down, fireflies over the pool
+			for i in range(9):
+				var k := fposmod(t * (0.07 + 0.03 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("leaf", Vector3(-19 + 38 * _toss(i, 3) + 3.0 * sin(t * 1.1 + i * 2.0), -13 + 27 * _toss(i, 4), lerpf(38, 8, k)), 0.8)
+			for i in range(6):
+				var a := t * (0.35 + 0.2 * _toss(i, 7)) + i * 1.9
+				if sin(t * 1.3 + i * 2.3) > -0.35:
+					bit.call("firefly", Vector3(8 + 10 * sin(a), 10 + 4 * cos(a * 1.3), 10 + 3 * sin(a * 0.7 + i)), 0.6)
 
 ## A number from 0 to 1 that is always the same for i and salt.
 static func _toss(i: int, salt: int) -> float:

@@ -95,7 +95,7 @@ void fragment() {
 		refl.a *= 1.0 - smoothstep(35.0, 95.0, axis);      // far from its bank the water has the sky to itself
 		float cl = liq_noise(vec2(w.x * 0.012 - TIME * 0.03, w.y * 0.03) + off * 0.05);
 		vec3 over = mix(sky, cloud, smoothstep(0.45, 0.75, cl));
-		if (neon > 0.0 && kind != 5) {
+		if (neon > 0.0 && (kind != 5 || crust)) {
 			// lit signs and windows, drawn out down the water in broken streaks
 			float x = floor((wp.x + off.x * 1.4) / 3.0);
 			vec3 on = smoothstep(vec3(0.60), vec3(0.82), vec3(liq_noise(vec2(x * 0.17, 3.0)), liq_noise(vec2(x * 0.17, 13.0)), liq_noise(vec2(x * 0.21, 23.0))));
@@ -113,7 +113,7 @@ void fragment() {
 			lum *= 1.0 - 0.6 * texture(deep, (q - vec2(4.0, 7.0)) / deep_rect.zw).a * (1.0 - sunk.a);
 		}
 		vec3 col;
-		if (crust && kind == 5) col = liq_crust(w, wv, shore, TIME);
+		if (crust && kind == 5) col = liq_crust(w, shore, over, TIME);
 		else col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, sunk, TIME);
 		col = mix(col, LIQ_FOAM[kind] * clamp(lum, 0.35, 1.0), step(0.38, ring) * 0.55);
 		COLOR = vec4(col, 1.0);
