@@ -90,6 +90,7 @@ var dogfight              # shots, attack runs, lead marker (src/flight/dogfight
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var blasts               # Blasts: 3D explosions and broken ships (src/art/blasts.gd)
 var ffx                  # FindsFx: models of the things found in open space (src/art/finds_fx.gd)
+var space_air            # SpaceAir: glow, sun shafts, hot exhaust and the light of a system in flight (src/galaxy/space_air.gd)
 var strikes              # Strikes: weapon, mining and salvage effects as 3D models (src/art/strikes.gd)
 var sguns                 # ship gun types per hardpoint (src/flight/ship_guns.gd)
 var tactics               # enemy wing tactics, running, aces (src/flight/tactics.gd)
@@ -644,6 +645,9 @@ func _ready():
 	add_child(layer)
 	bg = Background.new(self)
 	layer.add_child(bg)
+	if voxel and not smoke:
+		space_air = preload("res://src/galaxy/space_air.gd").new(self)
+		add_child(space_air)
 	pmark("background")
 	ui = UI.new(self)
 	if saver.pre_atlas:
