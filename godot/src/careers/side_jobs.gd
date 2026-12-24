@@ -173,7 +173,7 @@ func setup(o: Dictionary):
 			# one smuggler at the least, and never the first ship you stop
 			var bad := maxi(1, int(o.n) / 2)
 			for i in range(int(o.n)):
-				var p: Vector2 = g.mothers.clear_spot(wi, site + Vector2.from_angle(TAU * i / float(o.n) + r.randf() * 0.7) * r.randf_range(500.0, 850.0))
+				var p: Vector2 = g.jobs.near_site(wi, site, TAU * i / float(o.n) + r.randf() * 0.7, r.randf_range(500.0, 850.0))
 				var s := _ship(o, "concord", "corvette", p, "")
 				s.model = g.casting.ship("suspect", [SUSPECT[r.randi() % SUSPECT.size()]], [int(o.id), i])
 				s.scripted = true
@@ -251,7 +251,7 @@ func setup(o: Dictionary):
 		_:
 			var steal := str(o.kind) == "satheft"
 			for i in range(int(o.n)):
-				var p: Vector2 = site if i == 0 else g.mothers.clear_spot(wi, site + Vector2.from_angle(TAU * i / float(o.n) + r.randf()) * r.randf_range(620.0, 900.0))
+				var p: Vector2 = site if i == 0 else g.jobs.near_site(wi, site, TAU * i / float(o.n) + r.randf(), r.randf_range(620.0, 900.0))
 				o.spots.append({"p": p.round(), "k": SAT_KINDS[(int(o.id) + i) % SAT_KINDS.size()], "t": 0.0, "st": "wait", "wave": false})
 			if steal:
 				for i in range(1 + tier + extra(o)):

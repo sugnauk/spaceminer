@@ -324,6 +324,35 @@ def mining_sfx():
         grit[s0:s0 + m] += highpass(nz(m), 2500) * env(m, 0.001, 0.008) * r.uniform(0.15, 0.4)
     write_wav("fracture", norm(crack * 0.9 + sub * 1.1 + body + grit, 0.95))
 
+def rock_sfx():
+    """Breaking a big rock by hand (own random stream): the stone groaning
+    before it surges, the warning that it is too hot, and a clean break."""
+    r = np.random.default_rng(1224)
+    nz = lambda n: r.uniform(-1, 1, n)
+    # the groan: a low bend with stick and slip in it, and small cracks on top
+    d = 0.7
+    n = int(SR * d)
+    slip = 0.55 + 0.45 * np.sign(sine(np.linspace(34, 19, n), d))
+    x = sine(np.geomspace(150, 82, n), d) * slip * 0.7 + lp_fast(nz(n), 480) * slip * 1.4
+    for k in range(5):
+        s0 = int(SR * r.uniform(0.02, 0.6)); m = int(SR * 0.02)
+        x[s0:s0 + m] += highpass(nz(m), 1800) * env(m, 0.0005, 0.005) * r.uniform(0.4, 0.9)
+    write_wav("rock_creak", norm(x * env(n, 0.03, 0.3), 0.7))
+    # too hot: a short two-tone pip, soft at the edges
+    d = 0.11
+    n = int(SR * d)
+    x = sine(880.0, d) * 0.6 + sine(1318.0, d) * 0.4 + square(440.0, d, 0.3) * 0.12
+    write_wav("rock_alarm", norm(x * env(n, 0.004, 0.045), 0.5))
+    # a clean break: one hard knock, then the pieces ring like struck glass
+    d = 1.5
+    n = int(SR * d)
+    x = highpass(nz(n), 1200) * env(n, 0.0005, 0.02) * 0.8 + sine(np.geomspace(120, 40, n), d) * env(n, 0.002, 0.22) * 0.9
+    for i, f in enumerate([523.25, 783.99, 1046.5, 1567.98, 2093.0]):
+        s0 = int(SR * (0.03 + 0.055 * i)); m = n - s0
+        tone = sine(f, m / SR)[:m] + 0.35 * sine(f * 2.76, m / SR)[:m]
+        x[s0:s0 + len(tone)] += tone * env(len(tone), 0.002, 0.42 - 0.04 * i) * (0.34 - 0.035 * i)
+    write_wav("rock_clean", norm(x, 0.85))
+
 def wash_sfx():
     """The salvage laser (own random stream): a pressure washer's roar, the
     note of a clean patch, a part coming loose and a hull washed bare."""
@@ -3311,10 +3340,42 @@ def loot_sfx():
     write_wav("loot_3", norm(big, 0.7))
 
 
+def oruun_sfx():
+    """The Oruun's work (careers/oruun_jobs.gd): a ship's hum, a glass bell,
+    one cracking, and a lane chime come back to its note."""
+    r = np.random.default_rng(404)
+
+    def glass(f, d, k):
+        n = int(SR * d)
+        return sum(sine(f * m, d)[:n] * env(n, 0.001, k * q) * a for m, a, q in ((1.0, 1.0, 1.0), (2.01, 0.45, 0.7), (2.76, 0.3, 0.45), (5.4, 0.12, 0.2)))
+
+    n = int(SR * 1.0)
+    swell = np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    beat = 1 + 0.25 * sine(5.5, 1.0)[:n]
+    x = sum(sine(f, 1.0)[:n] * a for f, a in ((174.6, 1.0), (175.9, 0.7), (261.6, 0.5), (349.2, 0.25)))
+    write_wav("or_hum", norm(x * swell * beat, 0.6))
+    write_wav("or_bell", norm(glass(1046.5, 1.4, 0.4), 0.5))
+    n = int(SR * 0.6)
+    x = glass(1420, 0.6, 0.06) + highpass(r.uniform(-1, 1, n), 3500) * env(n, 0.0004, 0.05) * 0.8
+    for i in range(6):
+        s0 = int(SR * (0.03 + 0.05 * i))
+        y = glass(2200 + 640 * r.random(), 0.15, 0.03) * 0.4
+        x[s0:s0 + len(y)] += y[:len(x) - s0]
+    write_wav("or_crack", norm(x, 0.55))
+    n = int(SR * 2.4)
+    x = np.zeros(n)
+    for i, f in enumerate((349.2, 523.3, 698.5, 880.0, 1046.5)):
+        y = glass(f, 2.4 - 0.12 * i, 0.9)
+        x[int(SR * 0.12 * i):][:len(y)] += y[:n - int(SR * 0.12 * i)] * (0.9 - 0.1 * i)
+    write_wav("or_ring", norm(x * np.clip(np.linspace(6, 0, n), 0, 1), 0.65))
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
         mining_sfx()
+        raise SystemExit
+    if "--rock" in sys.argv:
+        rock_sfx()
         raise SystemExit
     if "--hangar-door" in sys.argv:
         hangar_door_sfx()
@@ -3397,6 +3458,7 @@ if __name__ == "__main__":
         raise SystemExit
     loot_sfx()
     mining_sfx()
+    rock_sfx()
     sfx()
     print("sfx done")
     v025()
@@ -3427,3 +3489,4 @@ if __name__ == "__main__":
     ult_sfx()
     entrance_sfx()
     wash_sfx()
+    oruun_sfx()

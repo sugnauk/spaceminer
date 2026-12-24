@@ -27,9 +27,13 @@ func _anywhere(f: int) -> Vector2:
 	var ids: Array = tiles_of[now]
 	return room.player.p if ids.is_empty() else (way(f)[0] as AStar2D).get_point_position(ids[rng.randi() % ids.size()])
 
-func _free_spot(f: int, kind: String) -> Dictionary:
+func _free_spot(f: int, kind: String, who := "") -> Dictionary:
 	_ready_lists(f)
 	var list: Array = spots_of[now].get(kind, [])
+	if kind == "sit" and not list.is_empty() and or_rng.randf() < SHARE_TABLE:
+		var c := _company(list, who)
+		if not c.is_empty():
+			return c
 	for _try in range(mini(8, list.size())):
 		var s: Dictionary = list[rng.randi() % list.size()]
 		if s.taken == null or kind == "lift":

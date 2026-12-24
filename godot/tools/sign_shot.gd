@@ -4,14 +4,14 @@ extends SceneTree
 ## PLACE: a station's system key, den (Gallows Rock), quarter (the Oruun),
 ## ship:concord or base:vharr (a mothership or war base), lair:kitchens (a
 ## criminal base), or a site key such
-## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
+## as city_terra or outpost_<planet>, or city_at_<system>. stop: a shop's zone id (guns, cafe),
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
 ## (ad_news_0, ad_tag_3: art/adverts.gd), is_NAME for the nearest thing whose
 ## model or banner is called that (is_mural_ivy, is_shrine), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
-## In the environment: DEEDS=song_home,roake_dead,boss:ivy story flags and beaten
-## bosses, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
+## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
+## bosses and giants, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
 ## the armour you wear.
 ## In a city, NOHUD=1 hides the screen furniture and BENCH=1 prints how long a
 ## frame takes at each stop.
@@ -52,15 +52,21 @@ func start():
 	for d in OS.get_environment("DEEDS").split(",", false):
 		if d.begins_with("boss:"):
 			g.bosses.st().wins[d.trim_prefix("boss:")] = 1
+		elif d.begins_with("giant:"):
+			g.giants.st().kills[d.trim_prefix("giant:")] = 1
 		else:
 			g.story.st().flags[d] = true
 	for slot in ["helmet", "torso", "legs"] if OS.has_environment("DRESS") else []:
 		g.personal.look()[slot] = OS.get_environment("DRESS")
+	if place.begins_with("city_at_"):         # city_at_SYSTEM: that system's capital
+		place = str(g.sites.capitals.city_site(g.db.system_by_key(place.trim_prefix("city_at_"))).key)
 	if surface():
 		var st: Dictionary = g.landing.st()
 		st.site = place
 		st.pad = g.landing.assign_pad(place)
 		st.body = str(g.landing.site(place).body)
+		if int(g.landing.site(place).get("si", -1)) >= 0:      # what it sells and sprays goes by where you are
+			g.S.current = g.db.capital_planet(int(g.landing.site(place).si))
 		g.landing.resumed = true
 		g.sites.enter(place, int(st.pad), {"district": "port"})
 		return
@@ -76,7 +82,9 @@ func start():
 		o["wi"] = int(m.wi)
 		g.exchange._swap(g.exchange.MOTHER, o)
 		return
-	if place != "den" and place != "quarter":
+	if place == "den":
+		g.S.current = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
+	elif place != "quarter":
 		g.S.current = g.db.capital_planet(g.db.system_by_key(place))
 	var wi: int = g.S.current
 	var o2 := {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}

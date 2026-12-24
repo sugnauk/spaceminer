@@ -73,8 +73,8 @@ static func destruct_t(s) -> float:
 ## the nose and the two rows at the hatch stay as they are.
 static func shape(s):
 	var L = s.layout
-	if L == null:
-		return
+	if L == null or not L.drawn.is_empty():
+		return                       # a deck drawn by hand has its shape already
 	var prof := profile(str(s.mission.get("model", "")), L.deck + 2)
 	var r := RandomNumberGenerator.new()
 	r.seed = int(s.mission.get("seed", 7)) ^ 0x5b1d
@@ -254,7 +254,6 @@ static func setup(s):
 	s.breach = br
 	var cut: Array = sv.get("cut", [])
 	var L = s.layout
-	var cx: float = L.tile(L.cc, 0).x
 	# a pressure door on every bulkhead hatch (where the layout put one)
 	for i in range(s.rooms.size() - 1):
 		var fore: String = s.room_kind[i]
@@ -262,7 +261,7 @@ static func setup(s):
 		if fore == "hall" or aft == "hall" or aft == "bridge":
 			continue
 		var y: float = float((s.rooms[i + 1] as Rect2i).position.y) * T
-		var p := Vector2(cx, y)
+		var p := Vector2(L.tile(L.door_x((s.rooms[i + 1] as Rect2i).position.y - 2), 0).x, y)
 		var d := {"i": br.doors.size(), "p": p, "fore": i, "aft": i + 1, "open": false, "rect": Rect2(p - Vector2(T * 0.5, 4), Vector2(T, 8)), "panel": Vector2.INF}
 		d.open = cut.has(int(d.i))
 		if not bool(d.open):
@@ -327,6 +326,8 @@ static func _struts(s):
 ## The crew dug in: a barricade or two across each section between the
 ## hatch you'll come through and the rooms beyond, a hand behind each.
 static func _barricades(s, r: RandomNumberGenerator):
+	if not s.layout.drawn.is_empty():
+		return                       # its own pieces are the cover, and there's no room to spare
 	var aisle: float = s.layout.tile(s.layout.cc, 0).x
 	for i in range(s.rooms.size()):
 		if i == s.start_room or s.breach.vac.has(i):
@@ -413,7 +414,7 @@ static func _cutting(s, dt: float):
 		if not bool(d.open):
 			s.g.notify("You stepped off the door: the cut stops", Color("#ffd27a"))
 		return
-	ct.t = float(ct.t) + dt
+	ct.t = float(ct.t) + dt * s.g.kith.cut_k()
 	if fmod(float(ct.t), 0.12) < dt:
 		var along := Vector2(sin(float(ct.t) * 3.0) * 9.0, -6.0 - cos(float(ct.t) * 2.0) * 3.0)
 		s.sparks.append({"p": d.p + Vector2(0, 4) + along, "t": 0.25, "col": Color(1.0, 0.7, 0.3)})
@@ -727,7 +728,7 @@ static func near(s) -> bool:
 			if not (br.cutting as Dictionary).is_empty() and int(br.cutting.door) == int(d.i):
 				s.prompt = "Cutting the pressure door... %d%%: stay on it" % int(100.0 * float(br.cutting.t) / CUT_T)
 			else:
-				s.prompt = key + " Cut through the pressure door to the %s (%d s)" % [section_name(s, int(d.fore)), int(CUT_T)]
+				s.prompt = key + " Cut through the pressure door to the %s (%d s)" % [section_name(s, int(d.fore)), roundi(CUT_T / s.g.kith.cut_k())]
 			return true
 		if d.panel != Vector2.INF and p.distance_to(d.panel + Vector2(0, 12)) < USE_R and pr == int(d.aft):
 			var fi := int(d.fore)

@@ -446,7 +446,7 @@ func _clothe(e: Dictionary):
 	e.street = armed
 
 func work_t() -> float:
-	return CUT_T
+	return CUT_T / g.kith.cut_k()
 
 # -------------------------------------------------------------------- frame
 
@@ -771,7 +771,7 @@ func exit_prompt() -> String:
 	return g.controls.prompt("interact") + (" Take the lift down" if objective.done else " Take the lift down (the job stays open)")
 
 func goal_prompt(q: Dictionary) -> String:
-	return "Cutting the mast down  %d%%" % int(100.0 * float(q.t) / CUT_T) if working else g.controls.prompt("interact") + " Cut the mast down"
+	return "Cutting the mast down  %d%%" % int(100.0 * float(q.t) / work_t()) if working else g.controls.prompt("interact") + " Cut the mast down"
 
 func objective_text() -> String:
 	if gone:
@@ -924,7 +924,7 @@ func draw_enemy(v, e: Dictionary):
 
 func draw_goal(v, q: Dictionary):
 	if not bool(q.done):
-		v.add_light(q.p, floor_rise(q.p) + 18.0, 70.0, Color(1.0, 0.3, 0.3).lerp(Color(1.0, 0.8, 0.4), float(q.t) / CUT_T), 0.8 + 0.3 * sin(t * 5.0))
+		v.add_light(q.p, floor_rise(q.p) + 18.0, 70.0, Color(1.0, 0.3, 0.3).lerp(Color(1.0, 0.8, 0.4), float(q.t) / work_t()), 0.8 + 0.3 * sin(t * 5.0))
 		if working and bool(q.get("on", false)):
 			for k in range(3):
 				acts.spark(v, {"p": (q.p as Vector2) + Vector2(rng.randf_range(-8, 8), -10), "t": 0.3, "col": Color(1.0, 0.7, 0.3)})

@@ -1061,7 +1061,7 @@ func shot(i: int, amt: float):
 	if stage != "fight":
 		return
 	amt *= EDGE_K if edge > 0.0 else 1.0
-	hot[maxi(i, 0)] = 1.0
+	hot[maxi(i, 0)] = 1.0 if i >= 0 else 0.35
 	if i == -1:
 		_lose(amt * THROAT * (OPEN if open_t > 0.0 else 0.6))
 		return

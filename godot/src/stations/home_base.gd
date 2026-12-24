@@ -34,6 +34,8 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu;
 ## base tile (x, y) is grid cell (x / CW, y / CH).
 
+const CrewLife := preload("res://src/stations/crew_life.gd")
+const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Adverts := preload("res://src/art/adverts.gd")
 const BaseDecor := preload("res://src/stations/base_decor.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -41,6 +43,7 @@ const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const Air := preload("res://src/art/air.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
@@ -108,6 +111,7 @@ var fx: Node2D
 var bg: ColorRect
 var hud
 var modal = null
+var mates = null                # your crew at home (crew_life.gd)
 var decor_ui                    # what you have placed here and the Decorate mode (base_decor.gd)
 var layers: Array = []          # one baked floor per room
 var rooms: Array = []           # {id, key, rect: Rect2i, c, idx, statics: []}
@@ -1662,6 +1666,10 @@ func _process(dt: float):
 	fx.queue_redraw()
 	if not obs_views.is_empty():
 		under.queue_redraw()
+	if mates == null and arrive < 0.0:
+		mates = CrewLife.new(g, self, false)
+	if mates != null:
+		mates.step(dt)
 	hud.refresh()
 
 func walk(dt: float):
@@ -1779,6 +1787,10 @@ func update_near():
 			near["aboard"] = true
 			return
 	near = reach.nearest(player.p, float(player.face))
+	if mates != null and not bool(player.get("moving", false)):      # somebody closer than the thing beside them
+		var m = mates.near(player.p)
+		if m != null and (near == null or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
+			near = m
 
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or bank.busy() or modal != null or arrive >= 0.0 or launch >= 0.0 or sleep_t >= 0.0:
@@ -1843,10 +1855,14 @@ func interact():
 	if str(s.kind) == "floor":
 		g.dropped.take(s.it)
 		return
+	if str(s.kind) == "mate":
+		open_modal(CrewUI.Mate.new(g, self, s.c))
+		return
 	if bool(s.get("aboard", false)):
 		interact_ship(s)
 		return
 	g.audio.play("tick", Vector2.ZERO)
+	Air.pulse(self, s.p, InteriorLight.CYAN, 70.0, 0.6)
 	match str(s.kind):
 		"lift":
 			bank.go(player, bank.nearest(player.p), leave)
@@ -2102,6 +2118,21 @@ func nearest_lamps(n: int) -> Array:
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	return ls.slice(0, n)
 
+## The rooms that rest at a low light until you walk in (art/air.gd).
+func air_rooms() -> Array:
+	return rooms.map(func(r): return [Rect2(Vector2(r.rect.position) * T, Vector2(r.rect.size) * T), str(r.key)])
+
+## Glass in the roofs of the rooms you live in: where the sun comes down.
+const SKYLIGHTS := {"quarters": [Vector2(0.62, 0.66), Vector2(44, 40)], "hydro": [Vector2(0.5, 0.42), Vector2(26, 46)],
+	"trophy": [Vector2(0.56, 0.56), Vector2(34, 38)], "hire": [Vector2(0.5, 0.6), Vector2(34, 34)]}
+func air_skylights() -> Array:
+	var out := []
+	for r in rooms:
+		if hub and SKYLIGHTS.has(str(r.key)):
+			var s: Array = SKYLIGHTS[str(r.key)]
+			out.append([(Vector2(r.rect.position) + Vector2(r.rect.size) * s[0]) * T, s[1]])
+	return out
+
 func visible_at(p: Vector2, r: float, h := 0.0) -> bool:
 	var q := p - Vector2(0, h * vox.view_tan)
 	return view_rect.grow(r).has_point(q)
@@ -2212,6 +2243,8 @@ func draw_room(v):
 			bob = absf(sin(t * 2.0 + float(n.t))) * 1.5
 		var face: float = float(n.face) + sin(t * 0.4 + float(n.t)) * 0.25
 		v.put(m2, n.p, face, 1.0, tint(int(n.slot)), bob + floor_z(n.p), n.p.y + 0.1)
+	if mates != null:
+		mates.draw(v)
 	if buddy != null:
 		buddy.draw(v)
 	if g.get("guided") != null:
@@ -2259,7 +2292,7 @@ func draw_armoury(v):
 	for k in range(head_spots.size()):
 		var hs: Array = head_spots[k]
 		if visible_at(hs[0], 90.0, 90.0):
-			g.giants.draw_figure(v, hs[0], depth.rise(hs[0]), str(hs[2].kind), hs[1], lit_kind == "giant_head" and lit_i == k, int(hs[2].get("tier", 0)) >= 5)
+			g.giants.draw_figure(v, hs[0], depth.rise(hs[0]), str(hs[2].kind), hs[1], lit_kind == "giant_head" and lit_i == k, int(hs[2].get("tier", 0)) >= 5, t)
 	for sp in stand_spots:
 		if not visible_at(sp[0], 40.0, 40.0):
 			continue
