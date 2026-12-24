@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.317.1 (2026-12-24)
+
+- Giant beast trophies in your armoury are now toy figures of the whole beast on a stand, instead of a head on a plaque. The Great worm, Hillback, Ice kraken, Storm ray and Volcano crab each stand on a piece of their own country.
+- A figure from an Elite hunt stands on a gold base.
+
 ## v0.317.0 (2026-12-24)
 
 - A new giant beast for the big hunt: the Volcano crab, on worlds of ash and fire. Asleep it is a small volcano in a lake of lava. Watch it long enough and it looks back.
