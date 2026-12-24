@@ -5,7 +5,7 @@ ship_noses.py for how a nose is built.
 | Ship | What is in her nose |
 |---|---|
 | samara | the star pool: a chart of lights lying in dark water, copper rings over it |
-| arbour | the pilot's instruments (pilot_kit.py) round an orrery of the system she is in |
+| arbour | the bow works (bow_works.py): duct, turbine, tanks and pipes, feeding the pilot's instrument bank |
 """
 import math
 import random
@@ -13,7 +13,7 @@ import random
 import numpy as np
 
 import kit_station as K
-import pilot_kit as P
+import bow_works as P
 import voxlib as V
 from ship_cabin import DECK, S, thessil
 from ship_noses import Nose, desk
@@ -95,37 +95,56 @@ def samara():
 
 
 PILOT = dict(body="th_dark", dark="th_dark2", trim="th_copper", trim2="th_copper2", line="th_sage", glow="th_bloom", hot="th_petal", warm="th_eye", face="th_cream")
-SHAPE = ("......##......", "......##......", ".....####.....", ".....####.....", "....######....", "....######....", "...########...",
-         ".####.##.####.", "#####.##.####!", "####..##..##!!", "##....##....##", ".....####.....", ".....*..*.....")
 
 
 def arbour():
-    """The pilot's instruments, set out down a long bow: the system she is in
-    turning at the middle, then everything else a pilot reaches for. They are
-    in pilot_kit.py, where any ship can have them."""
+    """The bow works. Air and light come in at the tip and run aft down one
+    main duct to the turbine; its pipes feed the tanks along both sides and the
+    instrument bank the pilot reads. Hull frames cross under all of it."""
     s = S["ths"]
     n = Nose("arbour", tiles=7, size=(9, 23))
-    n.deck(s, ("th_dark2", "th_dark", "th_deep2"), [(-0.28, -3.5, 0.28, -2.75)])
+    n.deck(s, ("th_dark2", "th_dark", "th_deep2"), [(sx * 1.0 - 0.45, y, sx * 1.0 + 0.45, y + 0.95) for sx in (-1, 1) for y in (-2.3, -3.5)])
     n.step(s)
-    n.ribs(s, (-5.9, -4.3, -2.75, -1.1), "th_bloom", 20)
-    # what feeds them, laid down first
+    for y in (-1.2, -2.4, -3.6, -4.8, -6.0):
+        P.frame(n, PILOT, y)
+    # the turbine, then the duct going forward from it to the intake
+    P.duct(n, PILOT, 0, -3.25, -1.42, 15, 9, None, 12, 3)
+    P.duct(n, PILOT, 0, -4.8, -3.25, 9, 9, "dark", 8, 2)
+    P.duct(n, PILOT, 0, -6.5, -4.8, 7, 9, "body", 5, 3)
+    n.barrel(0, -6.72, -6.55, 7, 9, "th_copper", 9)
+    n.barrel(0, -6.76, -6.7, 6, 9, "th_bloom")
+    for k in range(5):                                           # its blades, seen through a slot in the case
+        y = -2.9 + k * 0.26
+        n.box(-0.2, y, 0.2, y + 0.2, 20, 24, "dark")
+        n.box(-0.2, y + 0.05, 0.2, y + 0.13, 24, 25, "th_bloom" if k % 2 else "th_petal")
+    n.box(-0.26, -2.98, -0.2, -1.62, 20, 26, "th_copper")
+    n.box(0.2, -2.98, 0.26, -1.62, 20, 26, "th_copper")
+    for q, c in ((14, "th_dark2"), (11, "th_copper2"), (9.5, "dark"), (5, "th_petal"), (3, "th_bloom")):      # its after end
+        n.barrel(0, -1.37, -1.35 + (14 - q) * 0.004, q, 9, c)
     for sx in (-1, 1):
-        n.pipe([(sx * 2.1, 0.35, 2), (sx * 1.45, 0.1, 2), (sx * 1.0, 0.2, 2)], 1.4, "th_copper2")
-        n.pipe([(sx * 1.55, -1.5, 2), (sx * 0.9, -1.75, 2), (0, -1.75, 2)], 1.4, "th_copper2")
-        n.pipe([(sx * 0.95, -3.1, 2), (sx * 0.42, -3.1, 2), (sx * 0.42, -1.7, 2)], 1.4, "th_copper2")
-        for y, x in ((1.12, 1.55), (-0.62, 1.95), (-2.35, 1.4), (-4.0, 1.0), (-6.2, 0.42)):
-            n.box(sx * x - 0.08, y - 0.12, sx * x + 0.08, y + 0.12, 0, 1, "th_copper2")
-            n.box(sx * x - 0.04, y - 0.08, sx * x + 0.04, y + 0.08, 1, 2, "lamp_white")
-    P.orrery(n, PILOT, 0, 0.12, 1.12)
-    P.lander(n, PILOT, -2.1, 0.35, 0.52)
-    P.stormglass(n, PILOT, 2.1, 0.35, 0.56)
-    P.tubes(n, PILOT, -1.5, -1.5)
-    P.shipglass(n, PILOT, 0, -1.8, SHAPE)
-    P.radio(n, PILOT, 1.5, -1.5)
-    P.clock(n, PILOT, -0.98, -3.15, 0.4)
-    P.charts(n, PILOT, 0.98, -3.15)
-    P.telescope(n, PILOT, 0, -5.9, -3.9)
-    P.recorder(n, 0.72, -4.55)
+        # tanks along the hull between the frames, each piped to the turbine
+        P.tank(n, PILOT, sx * 1.62, -2.28, -1.32, 7, "line")
+        P.tank(n, PILOT, sx * 1.2, -3.48, -2.52, 6, "warm" if sx > 0 else "line")
+        n.pipe([(sx * 1.62, -1.8, 8), (sx * 1.0, -1.8, 9), (sx * 0.4, -1.8, 12)], 2.2, "th_copper")
+        n.pipe([(sx * 1.2, -3.0, 7), (sx * 0.8, -3.0, 9), (sx * 0.34, -3.0, 11)], 2.0, "th_copper")
+        P.valve(n, PILOT, sx * 0.98, -1.8, 15)
+        P.valve(n, PILOT, sx * 0.78, -3.0, 13, 0.17, "trim")
+        # rams that swing the duct's head, pinned to the frames
+        P.ram(n, PILOT, (sx * 0.98, -3.72, 8), (sx * 0.28, -4.6, 11))
+        P.ram(n, PILOT, (sx * 0.68, -4.95, 8), (sx * 0.2, -5.8, 11))
+        # and the pipes that come back down the sides to the bank
+        P.run(n, PILOT, [(sx * 0.42, -5.9, 7), (sx * 0.5, -4.4, 7), (sx * 0.62, -3.4, 7), (sx * 0.62, -2.6, 7), (sx * 0.72, -1.4, 7), (sx * 0.72, -0.85, 7)], ("trim2", "hot"))
+        P.run(n, PILOT, [(sx * 1.95, -2.2, 7), (sx * 2.02, -1.5, 7), (sx * 1.95, -0.85, 7)], ("trim2",))
+    # the bank, with her instruments let into it
+    P.bank(n, PILOT, -0.98, 1.22, 8)
+    P.orrery(n, PILOT, 0, 0.14, 0.98)
+    P.lander(n, PILOT, -1.72, 0.32, 0.5, 9)
+    P.stormglass(n, PILOT, 1.72, 0.32, 0.5, 9)
+    for sx in (-1, 1):
+        for k in range(3):
+            P.gauge(n, PILOT, sx * (1.2 + k * 0.36), -0.55, 0.15, 9, (0.6, 2.4, 4.0)[k] * sx)
+        for k in range(4):
+            n.box(sx * (1.3 + k * 0.17) - 0.05, 0.94, sx * (1.3 + k * 0.17) + 0.05, 1.03, 8, 9, ("lamp_white", "th_petal", "th_eye", "th_sage")[k])
     return thessil(n.m)
 
 
