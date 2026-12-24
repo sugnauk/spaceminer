@@ -3500,34 +3500,38 @@ func test_damage_model():
 	ok(dm.wear() > 0.6, "damage: a hull at 30%% looks battered (wear %.2f)" % dm.wear())
 	g.S.flag_hp = cb.flag_max()
 	ok(dm.wear() == 0.0, "damage: a whole hull looks clean")
-	# repair spots: one per damaged subsystem, one or two hull breaches
+	# repair spots: one per damaged subsystem, one per hole
 	pl.st().sub.engines = 0.5
 	pl.st().sub.weapons = 0.0
-	dm.st().scar = 0.3
+	dm.wounds().clear()
+	for side in [-1.0, 1.0]:
+		dm.tear(0.075, g.S.player + Vector2(0, 300.0 * side))
+	for hw in dm.wounds():
+		hw.f = 0.0
+	dm.st().scar = 0.15
 	var sp: Array = dm.spots()
 	var kinds := {}
 	var share := 0.0
 	for s in sp:
-		kinds[str(s.id)] = str(s.kind)
+		kinds[str(s.id).get_slice(":", 0)] = str(s.kind)
 		share += float(s.share)
-	ok(sp.size() == 4 and kinds.get("engines") == "panel" and kinds.get("weapons") == "panel" and kinds.get("hull0") == "breach" and kinds.get("hull1") == "breach", "damage: each damaged system is a repair spot, heavy hull damage two breaches")
-	ok(absf(share - pl.repair_cost()) <= 1.0, "damage: the spots add up to the station repair bill (%.0f vs %.0f)" % [share, pl.repair_cost()])
+	var nh: int = dm.open_wounds().size()
+	ok(nh >= 2 and sp.size() == 2 + nh and kinds.get("engines") == "fuse" and kinds.get("weapons") == "fuse" and kinds.get("hole") == "hole", "damage: each damaged system and each hole is a repair spot")
+	ok(absf(share + dm.plate_cost() - pl.repair_cost()) <= 1.0, "damage: the spots add up to the station repair bill (%.0f vs %.0f)" % [share, pl.repair_cost()])
 	g.S.credits = 10000.0
 	ok(dm.fix("engines") and pl.sub("engines") == 1.0 and is_equal_approx(float(g.S.credits), 10000.0 - 120.0), "damage: fixing a spot yourself costs 60% of its share (120 of 200 CR)")
-	ok(dm.start_fix("weapons") and dm.busy(), "damage: a repair takes a moment")
-	dm.step_fix(1.0)
-	ok(dm.busy() and pl.sub("weapons") == 0.0, "damage: ...the part isn't fixed until the work is done")
-	for i in range(20):
-		dm.step_fix(0.1)
-	ok(not dm.busy() and pl.sub("weapons") == 1.0, "damage: the finished repair restores the system")
-	dm.fix("hull0")
-	ok(is_equal_approx(dm.scar(), 0.15) and dm.breaches() == 1, "damage: patching one breach halves the structural damage")
-	dm.fix("hull0")
-	ok(dm.scar() == 0.0 and dm.spots().is_empty() and pl.repair_cost() == 0.0, "damage: patching the last breach makes the hull whole")
+	dm.fix("weapons")
+	var hole: Dictionary = dm.open_wounds()[0]
+	var part: float = hole.c
+	dm.fix("hole:%d" % int(hole.s))
+	ok(absf(dm.scar() - (0.15 - part)) < 0.002 and dm.open_wounds().size() == nh - 1, "damage: mending one hole takes its share of the structural damage")
+	for rest in dm.open_wounds().duplicate():
+		dm.fix("hole:%d" % int(rest.s))
+	ok(dm.scar() == 0.0 and dm.spots().is_empty(), "damage: mending the last hole makes the hull whole")
 	dm.st().scar = 0.2
 	pl.st().sub.shields = 0.3
 	g.S.credits = 1.0
-	ok(not dm.start_fix("shields"), "damage: no repair without the credits for the parts")
+	ok(not dm.fix("shields") and dm.fix_lock(dm.spot_by_id("shields")) != "", "damage: no repair without the credits for the parts")
 	g.S.credits = 10000.0
 	ok(pl.repair_all() and dm.scar() == 0.0 and pl.sub("shields") == 1.0, "damage: the full station repair also clears hull damage")
 	# repair spots sit on the walkable deck of every hull's interior
@@ -3548,17 +3552,11 @@ func test_damage_model():
 				dims = Vector2(float(jd.get("w", 72)), float(jd.get("h", 40))) * float(jd.get("fine", 1.0))
 		var lay = preload("res://src/stations/ship_layout.gd").new(key, Vector2(600, 300), dims, h)
 		lay.build(null)
-		var ls: Array = dm.layout_spots(lay)
-		if ls.size() != 6:
-			bad.append(key + " count")
-		for s in ls:
-			var p: Vector2 = s.p
+		for id in dm.SPOT_NAMES:
+			var p: Vector2 = dm.spot_pos(lay, id)
 			if not lay.on_deck(p) or lay.blocked(Rect2(p - Vector2(5, 3), Vector2(10, 6)), p):
-				bad.append("%s %s" % [key, s.id])
-			var near = dm.near_spot(lay, p)
-			if near == null or str(near.id) != str(s.id):
-				bad.append("%s %s near" % [key, s.id])
-	ok(bad.is_empty(), "damage: every hull's repair spots stand on its walkable deck %s" % str(bad.slice(0, 6)))
+				bad.append("%s %s" % [key, id])
+	ok(bad.is_empty(), "damage: every hull's fuse boxes stand on its walkable deck %s" % str(bad.slice(0, 6)))
 	for k in pl.SUBSYSTEMS:
 		pl.st().sub[k] = 1.0
 	dm.st().scar = 0.0
@@ -3960,8 +3958,9 @@ func test_hangar_scale():
 			and hg.lifts.all(func(l): return _reach(hg, hg.board_p(), l.front(), 20.0)), "hangar scale: a lift stands at each end of the %s hangar, both in reach" % hg.size)
 		ok(not hg.ship.has_bench or _reach(hg, hg.ship.seat_p + Vector2(0, 14), hg.ship.bench_p + Vector2(0, 14), 20.0), "hangar scale: the %s's crafting bench can be reached on foot" % key)
 		var bad := 0
-		for s in g.damage.layout_spots(hg.ship):
-			if not hg.ship.on_deck(s.p) or hg.blocked(s.p, 5.0):
+		for id in g.damage.SPOT_NAMES:
+			var at: Vector2 = g.damage.spot_pos(hg.ship, id)
+			if not hg.ship.on_deck(at) or hg.blocked(at, 5.0):
 				bad += 1
 		ok(bad == 0, "hangar scale: repair spots stand on the %s's walkable deck" % key)
 		if c == "X":
@@ -8768,7 +8767,7 @@ func _crash_hub(speed: float) -> float:
 	var before: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
 	g.S.velocity = Vector2(0, -speed)
 	g.S.player = g.ship.collide(Vector2(0, float(g.ship.bodies(int(g.S.current))[0][1]) + g.ship.SHIP_R - 4.0), 0.016)
-	if cb.flag_down():
+	if cb.flag_down() or g.damage.spread.crit() > 0.0:
 		return INF
 	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
 
@@ -8973,7 +8972,8 @@ func test_collisions_v28():
 		g.exchange.appr = {}
 		g.S.player = Vector2(0, 400)
 	# last, since dying moves you to the med bay
-	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can destroy the ship")
+	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can cost you the ship")
+	g.damage.repaired()
 	g.S.relaunch = 0.0
 	g.S.flag_hp = cb.flag_max()
 

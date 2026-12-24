@@ -12,11 +12,14 @@ extends SceneTree
 ## In the environment: DEEDS=song_home,roake_dead,boss:ivy story flags and beaten
 ## bosses, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
 ## the armour you wear.
+## In a city, NOHUD=1 hides the screen furniture and BENCH=1 prints how long a
+## frame takes at each stop.
 
 const Items := preload("res://src/stations/shop_items.gd")
 
 var game: Node
 var frame := 0
+var bench := 0
 var out := "/tmp"
 var place := ""
 var stops: Array = []
@@ -109,6 +112,11 @@ func _process(_dt: float) -> bool:
 			since = 0
 		if since < 8:
 			return false
+		if since < 28 and OS.has_environment("BENCH"):
+			bench = Time.get_ticks_usec() if since == 8 else bench
+			return false
+		if OS.has_environment("BENCH"):
+			print("%s: %.0f ms a frame, %d models" % [stops[at], (Time.get_ticks_usec() - bench) / 20000.0, room.vox.drawn])
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, place.replace(":", "_"), str(stops[at]).replace(":", "_")])
 	at += 1
 	since = 0
@@ -132,6 +140,8 @@ func _process(_dt: float) -> bool:
 	room.cam = room.player.p
 	if surface():
 		room.zoom = zoom0 * k
+		room.hud.visible = not OS.has_environment("NOHUD")
+		game.foot_map.visible = room.hud.visible
 		room._process(0.0)
 	else:
 		room.ZOOM = zoom0 * k

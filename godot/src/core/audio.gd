@@ -235,7 +235,7 @@ func _ready():
 		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
-		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack",
+		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack", "giant_tell", "giant_tired", "giant_lash", "giant_wave",
 		"hill_horn", "hill_call", "hill_roar", "hill_snort", "hill_step", "hill_rise", "hill_crash", "hill_hurt", "hill_groan", "hill_death", "hill_tree",
 		"krak_crack", "krak_groan", "krak_burst", "krak_slam", "krak_splash", "krak_drip", "krak_rise", "krak_whoosh", "krak_sing", "krak_roar", "krak_hurt", "krak_cut", "krak_spit", "krak_death",
 		"ray_call", "ray_wing", "ray_charge", "ray_strike", "ray_breath", "ray_tell", "ray_clap", "ray_lash", "ray_pass", "ray_scream", "ray_orb", "ray_nova", "ray_tired", "ray_feed", "ray_hurt", "ray_cut", "ray_crash"]

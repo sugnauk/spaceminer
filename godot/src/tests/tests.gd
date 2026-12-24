@@ -113,6 +113,7 @@ const GROUPS := {
 	"casting": "res://src/tests/tests_casting.gd",
 	"streets": "res://src/tests/tests_streets.gd",
 	"adverts": "res://src/tests/tests_adverts.gd",
+	"wear": "res://src/tests/tests_wear.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
 	"fields": "res://src/tests/tests_fields.gd",
@@ -132,6 +133,7 @@ const GROUPS := {
 	"legacy": "res://src/tests/tests_legacy.gd",
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
+	"mend": "res://src/tests/tests_mend.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"act3": "res://src/tests/tests_act3.gd",
 	"light": "res://src/tests/tests_light.gd",
@@ -1657,6 +1659,11 @@ func test_combat():
 	cb.spawn(vp, "vharr", "cruiser", Vector2(1560, 1500))
 	for i in range(30):
 		cb.step_world(vp, 0.1, false)
+	ok(not cb.flag_down() and g.damage.spread.crit() > 0.0, "a hull with nothing left starts the reactor's countdown")
+	for i in range(300):
+		if not cb.flag_down():
+			cb.step_world(vp, 0.1, false)
+			g.damage.spread.step(0.1)
 	ok(cb.flag_down() and int(g.S.stats.get("drones_lost", 0)) == 1 and int(g.S.cargo[1]) == 0, "your ship can be destroyed, losing its cargo")
 	ok(int(g.S.current) == 0 and g.S.player.length() < 100.0, "you wake in the med bay at the last station you docked at")
 	ok(float(g.S.credits) == 1000.0, "the insurer replaces the hull without a charge")

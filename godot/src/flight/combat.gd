@@ -1097,8 +1097,9 @@ const GUN_REACH := 380.0      # your guns pick a target this close (dogfight.BOL
 func flag_size() -> String:
 	return {"S": "small", "M": "light", "L": "medium", "XL": "heavy", "X": "capital"}.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), "light")
 
-func flag_max() -> float:
-	return 240.0 * float(g.db.hull(int(g.S.hull_id)).hp) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "hull")
+func flag_max(hull := -1) -> float:
+	var i := hull if hull >= 0 else int(g.S.hull_id)
+	return 240.0 * float(g.db.hull(i).hp) * g.ship.Refit.mult(g.S, i, "hull")
 
 func flag_hp() -> float:
 	return float(g.S.get("flag_hp", flag_max()))
@@ -1165,7 +1166,7 @@ func step_player(wi: int, dt: float, trigger: bool):
 	g.S.flag_calm = float(g.S.get("flag_calm", 99.0)) + dt
 	# the hull patches itself up in flight, but not its structural damage
 	var cap: float = g.damage.hull_cap() if g.get("damage") != null else flag_max()
-	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap:
+	if float(g.S.flag_calm) > 5.0 and flag_hp() < cap and g.damage.spread.crit() <= 0.0:
 		g.S.flag_hp = minf(cap, flag_hp() + flag_max() * 0.05 * dt)
 	var w: Dictionary = g.S.worlds[wi]
 	# crewed turrets (companion bots, rented robot pilots) fire on their own

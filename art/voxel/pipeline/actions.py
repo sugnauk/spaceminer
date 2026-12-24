@@ -13,7 +13,7 @@ People (on figure.py's ACT poses, so every outfit and armour set has them):
   vx_act_set_<key>_<fall0|fall1|down>   a named boss (onfoot/bosses.gd) going
                                 over in the armour set they wear
 In the hands (same space as the figure, drawn on the person's own spot):
-  vx_act_tool_<cutter|drill>, vx_act_low_<torch|blade>_<0|1>, vx_act_baton_<0|1>,
+  vx_act_tool_<cutter|drill|ext>, vx_act_low_<torch|blade>_<0|1>, vx_act_baton_<0|1>,
   vx_act_medpen, vx_act_snack, vx_act_slate, vx_act_cuffs
 Effects: muzzle flashes, rounds, strikes, puffs of smoke and dust, torch
 flames, slag, electric arcs, holograms, magazines, casings, open crates.
@@ -202,6 +202,21 @@ def tool_cutter():
     m.cylinder((18, -2, 22.5), 2.2, 4, "x", "steel2", r2=1.3)
     m.cylinder((22, -2, 22.5), 1.3, 1, "x", "engine_hot")
     m.box(5, -6, 22, 7, -5, 24, "lamp_green")
+    return m
+
+
+def tool_ext():
+    """A fire extinguisher under the arm, its horn held out in front."""
+    m = fine(60, 24, 38)
+    m.cylinder((-2, -3, 14), 4.2, 15, "z", "war_red")
+    m.cylinder((-2, -3, 29), 3.0, 2, "z", "red2")
+    m.cylinder((-2, -3, 20), 4.5, 4, "z", "ivory")
+    m.box(-3, -4, 31, 0, -1, 34, "gunmetal")
+    m.box(-5, -4, 34, 3, -2, 35, "umbra_black")
+    m.box(0, -3, 32, 8, -1, 33, "umbra_black")
+    m.box(7, -3, 23, 9, -1, 33, "umbra_black")
+    m.cylinder((8, -2, 23), 1.6, 4, "x", "gunmetal2")
+    m.cylinder((12, -2, 23), 1.6, 9, "x", "umbra_black", r2=3.4)
     return m
 
 
@@ -684,6 +699,7 @@ def _all():
         for h in FALLS:
             out["vx_act_set_%s_%s" % (k, h)] = lambda k=k, h=h: fallen_set(k, h)
     out["vx_act_tool_cutter"] = tool_cutter
+    out["vx_act_tool_ext"] = tool_ext
     for k in (0, 1):
         out["vx_act_tool_drill_%d" % k] = lambda k=k: tool_drill(k)
         out["vx_act_baton_%d" % k] = lambda k=k: baton(k)

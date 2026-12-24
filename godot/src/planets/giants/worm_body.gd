@@ -118,6 +118,7 @@ static func back(d: Vector3, head: Vector2) -> Vector3:
 ## pulled apart, or a Callable of the length's number), n (lengths), tail,
 ## broken {number: true}, jaws [false x 4], flash, ground (Callable of a
 ## Vector2: the height it is buried to), scale, flat (see strung). Callables of a length's number
+## shut: the last length is domed, so its end is never an open cut.
 ## crown: how far its crown is spread, 0 laid back .. 1 a sun (else as open).
 ## (-1 the head) that make it alive: swell (its size, 1 as it is), shift (moved
 ## along the body, voxels), twist (turned about its middle line, radians).
@@ -163,6 +164,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 			if i < spots.size() - 1 and ground.is_valid():
 				var q: Vector3 = spots[i + 1][0]
 				bend = bend or q.z + R * 0.75 < float(ground.call(Vector2(q.x, q.y))) and absf((spots[i][1] as Vector3).z) < 0.8
+			bend = bend or i == spots.size() - 1 and bool(o.get("shut", false))
 			bend = bend or i == 0 and bool(o.get("mouth", true))      # its neck: seen past the head when it looks round
 			_part(v, "ring_x" if broken.has(i) else "ring_k" if bend else shell(i), p, w, Vector3(0, 0, AXIS), s, flash, low,
 				# seen from behind, a length must not cover the lip that laps over its front

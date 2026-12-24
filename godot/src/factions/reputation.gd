@@ -375,6 +375,7 @@ func discount(si := -1) -> float:
 	var od: float = g.orgs.shop_discount(si) if g.get("orgs") != null else 0.0
 	if g.dens.aboard() != "":
 		return g.dens.shop_cut()   # a criminal base: nobody's station, its own prices
+	od += g.runs.port_discount(si)
 	if f == "":
 		return od
 	return maxf(float(DISCOUNT[rank(f)]), od) + g.runs.discount(f)

@@ -7,6 +7,7 @@ extends CanvasLayer
 ## `foe`: the other side is on your channel, so the card is broken up by static.
 
 const Cast := preload("res://src/onfoot/cast.gd")
+const PageKit := preload("res://src/ui/page_kit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const CPS := 38.0              # letters a second
 const HOLD := 2.4              # and how long a finished line stays
@@ -70,7 +71,19 @@ func _start(l: Dictionary):
 		face.position = (crop.size - Vector2(150, 150)) * 0.5
 		crop.add_child(face)
 		face = crop
+	l.pic = picture(str(l.who))
 	g.audio.play("discover", Vector2.ZERO, -14.0)
+
+## Their picture: the stories' own people, then the face anyone in People has
+## there. null (the helmeted bust) for the rest.
+func picture(who: String) -> Texture2D:
+	var pic := Cast.portrait(Cast.key_of(who))
+	if pic == null and g.get("people") != null:
+		for k in g.people.keys():
+			if g.people.name_of(k) == who:
+				var d: Dictionary = g.people.def(k)
+				return PageKit.face_pic(who, str(d.get("role", "")), str(d.get("side", "")), 10)
+	return pic
 
 func length(l: Dictionary) -> float:
 	return str(l.text).length() / CPS + HOLD
@@ -137,7 +150,7 @@ class Card extends Control:
 			hub.face.scale = Vector2(sc, sc)
 			hub.face.modulate.a = k
 		var ink := Color(col.lightened(0.35), 0.9 * k)
-		var pic := Cast.portrait(Cast.key_of(str(l.who)))
+		var pic: Texture2D = l.get("pic")
 		if pic != null and hub.face == null:
 			var ps := pic.get_size()              # the middle of their picture fills the scope
 			var cut := ps.y * 68.0 / (H - 20.0)

@@ -185,7 +185,7 @@ func _remove(i: int):
 func attack_run(wi: int, s: Dictionary, dt: float):
 	var id := int(s.id)
 	var st: Dictionary = ai.get(id, {})
-	if st.is_empty():
+	if not st.has("phase"):      # new, or it was firing from its turrets until now
 		st = {"phase": "run", "t": 0.0, "side": 1.0 if rng.randf() < 0.5 else -1.0, "cd": rng.randf_range(0.3, 0.9),
 			"v": Vector2.from_angle(float(s.get("a", 0.0))) * 60.0, "brk": Vector2.ZERO}
 		ai[id] = st

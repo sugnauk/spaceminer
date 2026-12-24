@@ -143,6 +143,13 @@ static func _ground(m: Dictionary, r: Rect2, n: int, keep: Array, rng: RandomNum
 
 ## Bare stretches along every terrace wall.
 static func _walls(m: Dictionary, rng: RandomNumberGenerator):
+	for r in wall_runs(m):
+		_run(m, rng, r.x0, r.x1, r.y, r.drop, r.used)
+
+## Every stretch of terrace wall: {x0, x1 (world units), y (the row at its
+## foot), drop (levels), used (what hangs or stands there: [from x, to x])}.
+static func wall_runs(m: Dictionary) -> Array:
+	var out: Array = []
 	var rows := {}                   # what already hangs or stands there: row -> [from x, to x]
 	for pr in m.props:
 		if (str(pr[0]) as String).contains("rail"):
@@ -164,8 +171,9 @@ static func _walls(m: Dictionary, rng: RandomNumberGenerator):
 			if x1 - x < 2:
 				x = maxi(x1, x + 1)
 				continue
-			_run(m, rng, x * T + 4.0, x1 * T - 4.0, y, drop, rows.get(y, []))
+			out.append({"x0": x * T + 4.0, "x1": x1 * T - 4.0, "y": y, "drop": drop, "used": rows.get(y, [])})
 			x = x1
+	return out
 
 static func _run(m: Dictionary, rng: RandomNumberGenerator, x0: float, x1: float, y: int, drop: int, used: Array):
 	var at := x0 + rng.randf() * 30.0

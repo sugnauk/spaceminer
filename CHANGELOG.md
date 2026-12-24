@@ -2,6 +2,71 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.314.0 (2026-12-24)
+
+- A fire aboard now spreads from room to room until it reaches the reactor. Shut a bulkhead door, put it out by hand, or press X to vent the ship.
+- A ship with no hull left is no longer lost at once: the reactor starts a countdown, and every hit shortens it. Shut the reactor down, dock, or press U to eject.
+- A damage control card shows which rooms are burning, how much air they have and how long you have left, and the ship's computer warns you at every step.
+- Losing a ship opens a new screen with the mistakes that led to it, what would have saved her, and what is lost and safe.
+- Ejecting costs you the ship and everything aboard, but you keep what is on you.
+- Enemy ships that switch from turrets to attack runs no longer freeze up.
+
+## v0.313.0 (2026-12-24)
+
+- The Great worm now fights like a boss you learn: three stages, sixteen attacks, always strung together in the same few orders, and an opening to shoot after each.
+- New attacks: jaws that snap up under you to a beat, a charge with its back out of the sand, a slam that sends a wave through the sand, and its neck sweeping low over the ground.
+- Some blows are held back to catch an early roll. The same two clacks of its jaws come just before every one.
+- After its attacks it gets stuck halfway through its own leap, or hangs winded with its throat open. That is when to shoot.
+- Bare rock stops the wave, and a charge that hits it leaves the worm stunned.
+- Rolls are quicker in this fight, a close dodge makes your shots count for more, and if you go down you wake at the camp to try again, three times.
+
+## v0.312.0 (2026-12-24)
+
+- Contracts show what they are about in 3D: the ship you are hunting, the crates you will carry, the ore, the animal, the prisoner or the boss stands over a projector on the job's card. Drag to turn it.
+- Every row on the contracts app, the station contract board and the Back Room has its own small 3D model.
+- Goods a job pays in are shown as models beside the credits.
+- Long rewards no longer push the station contract board off the edge of the screen.
+- Shops show what they sell in 3D: every row at a counter has its own model, and the thing you pick stands over a projector on its card. Drag to turn it.
+- Shop counters are wider, with the list on the left and the picked item on the right.
+- Every display card in stations, cities and outposts shows its item in 3D, and armour sets are shown on you.
+- Ship sales show the ship on its deal sheet and in the catalogue; point at a paint to see it on your ship before you buy.
+
+## v0.311.0 (2026-12-24)
+
+- After a fight, leave the pilot seat and mend your ship by hand: the holes are in the deck where the shots landed, and you see space through them.
+- Hold the interact key to weld a plate over a hole or put out a fire, and swap the burnt fuses of broken systems.
+- Holes let the air out of a room. Shut the bulkhead doors to keep it in the others. A helmet gives you a minute, and thin air never kills you.
+- Your companion bot works through the repairs by itself, slowly and for free.
+- Each ship keeps its own damage when you change ships.
+- You can still fly to a station or your base and have everything repaired there.
+
+## v0.310.0 (2026-12-24)
+
+- Capital cities now show who has money. Poor streets have litter, rubbish bags, skips, leaking pipes and washing hung between the houses.
+- Rich districts are kept clean, with clipped trees, coffee bars and little machines that sweep the floor.
+- Street food steams in every district: skewers on an oil drum, a wok, or a coffee bar, with somebody cooking.
+- Stray dogs, cats and rats live in the poorer streets.
+- Anyone you escort now finds a way round when they get wedged against something.
+
+## v0.309.0 (2026-12-23)
+
+- Seven more linked runs, so all twelve named bosses now have one: three jobs from someone who wants them gone, then the fight.
+- Tarrant wants the Gravekeeper stopped, Faulk is closing Malo's account, Breck isn't asking you about Orrin Vale, Okafor wants the Glass Marshal's badge back, Abara needs Greenwing's light put out, Ilith at the Vharr Gate asks for Thornmother, and Haldane wants the Brood Warden silenced.
+- Their jobs use the newer kinds of work: prison ships, a refinery, a Vharr nest, rooftops, a break-in, a village to hold, a walled base, a fallen ship, a mirror chamber and a hunt.
+- Do the right job well and you ruin that boss's best attack: the first time they try it, it goes wrong and leaves them wide open.
+- Each contact does you a lasting favour afterwards, such as halved fines, cheaper free ports or medpens whenever you dock.
+- Someone whose side you are at war with no longer calls you for a run. Ilith does.
+- Named people who had no picture on the radio now show their face when they call.
+
+## v0.308.0 (2026-12-23)
+
+- Hedda Averill, an old hunter of giants, now calls you once you've killed three named animals. She keeps one big hunt ready for you in the Contracts app, and waits by the fire at the hunting ground.
+- Big hunt contracts no longer say what lives there. Read the signs to find out. Your record of each giant is on the contract's card.
+- Hedda can make two new baits: fresh meat slows a giant down, and bitter bait weakens it but spoils its rarest part.
+- You may now meet a giant with no contract at all. It leaves you alone unless you shoot it.
+- The heads of Elite giants hang on a gilded mount with crossed harpoons.
+- Your mission record now lists big hunts, field surveys and beam relays by name.
+
 ## v0.307.0 (2026-12-23)
 
 - Neon adverts now hang in every city, station and outpost: ships, guns and food you can really buy there, and shops with an arrow that points the way.

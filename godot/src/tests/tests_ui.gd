@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps]
+	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models, test_ware_models]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -150,3 +150,78 @@ func test_dev_jumps():
 	t.fresh()
 	g.settings = was
 	g.ui.settings_page = "audio"
+
+## Every kind of job has a 3D model of what it is about (ui/job_model.gd), on
+## its row and its card, and the card's can be turned.
+func test_job_models():
+	var JM = preload("res://src/ui/job_model.gd")
+	var st = preload("res://src/ui/stage3d.gd").new(g)
+	g.add_child(st)
+	var bad: Array = []
+	for e in JM.every(g):
+		var d: Dictionary = JM.of(g, e[1])
+		var v: Dictionary = st.volume(str(d.model)) if str(d.model) != "" else (st._lay(d.spec.figure, d.spec.draw) if d.spec.has("figure") else st.person(d.spec.look))
+		if v.is_empty() or d.extra.any(func(x): return st.volume(str(x[0])).is_empty()):
+			bad.append(e[0])
+	ok(bad.is_empty(), "every kind of job has its models (without: %s)" % [bad])
+	st.free()
+	var hm := {"type": "hunt", "from": JM.Hunts.WHO, "hunt": {"mode": "giant", "kind": "worm"}}
+	var blind := str(JM.of(g, {"gm": hm}).model)
+	g.bhunts.learn("worm")
+	ok(blind != str(JM.of(g, {"gm": hm}).model), "a big hunt does not show a giant you have never met")
+	var ca = g.contracts_app
+	ca.sel = ""
+	g.ui.open("c_all")
+	ok(ca.stage.items.has("hero") and ca.stage.items.has("row:" + ca.sel), "the picked job stands on its card and on its row")
+	var it: Dictionary = ca.stage.items.hero
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	ca.stage._drag("hero", it.at, press)
+	var move := InputEventMouseMotion.new()
+	move.relative = Vector2(60, 0)
+	ca.stage._drag("hero", it.at, move)
+	ok(it.turn.x > 0.5, "dragging turns it")
+	ca.stage.held = null
+	g.ui.close()
+
+## Everything a shop sells has a model to show, on its row and on its card.
+func test_ware_models():
+	var Ware = preload("res://src/ui/ware_model.gd")
+	var Items = preload("res://src/stations/shop_items.gd")
+	var CityShop = preload("res://src/planets/city_shop.gd")
+	var st = preload("res://src/ui/stage3d.gd").new(g)
+	g.add_child(st)
+	var items = Items.new(g)
+	items.city = true
+	var bad: Array = []
+	var n := 0
+	for z in Items.ZONES:
+		for it in items.plain(items.stock(str(z.id))) + (items.catalogue(str(z.id)) if items.CATALOGUE.has(str(z.id)) else []):
+			if CityShop.NOT_GOODS.has(str(it.kind)) or str(it.kind) == "unit":      # units are named by voxel_world.gd, not here without graphics
+				continue
+			n += 1
+			var d: Dictionary = Ware.of(g, it, items.info(it))
+			var v := {}
+			if not d.is_empty():
+				v = st.person(d.spec.look) if d.spec.has("look") else (st.worn(d.model) if d.spec.lie == "worn" else st.volume(d.model))
+			if v.is_empty():
+				bad.append("%s %s" % [it.kind, it.key])
+	ok(n > 40 and bad.is_empty(), "all %d things on the shelves have a model (without: %s)" % [n, bad])
+	st.free()
+	# a counter: a model a row, the picked one large, and still there after a rebuild
+	var sh = CityShop.new(g, null, "guns")
+	g.add_child(sh)
+	ok(sh.row_stage.items.size() == sh.list().size(), "every row of a counter shows its thing")
+	sh.sel = 1
+	sh.rebuild()
+	ok(is_instance_valid(sh.card_stage) and sh.card_stage.items.ware.model == "vx_gun_" + str(sh.list()[1].key), "the picked gun stands on the card")
+	sh.free()
+	# the paint shop shows a scheme before you buy it
+	var pc = preload("res://src/stations/paint_shop.gd").Counter.new(g, null)
+	g.add_child(pc)
+	Ware.repaint(pc.ship_stage, "deepsea")
+	ok(int(pc.ship_stage.items.ware.li) == Ware.Refit.PAINT_SLOT, "pointing at a paint puts it on the ship")
+	Ware.repaint(pc.ship_stage, "")
+	ok(int(pc.ship_stage.items.ware.li) == 0, "and off again")
+	pc.free()
