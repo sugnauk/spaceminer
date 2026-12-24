@@ -64,6 +64,33 @@ const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 ## outline: `k` times the size, the stern running on `aft` tiles past the
 ## ramp's foot, and the share of the beam left with the wings folded.
 const GROWN := {
+	"sojourn": {"k": 1.1, "aft": 3.0},
+	"stevedore": {"k": 1.05, "aft": 2.0},
+	"dragline": {"aft": 1.0},
+	"cauldron": {"aft": 3.0},
+	"dray": {"aft": 4.0},
+	"teamster": {"k": 1.1},
+	"dredger": {"aft": 5.0},
+	"capstan": {"k": 1.05, "aft": 11.0},
+	"leviathan": {"aft": 2.0},
+	"bastion": {"aft": 2.0},
+	"worldbreaker": {"aft": 2.0},
+	"derrick": {"aft": 5.0},
+	"clydesdale": {"aft": 4.0},
+	"albatross": {"k": 1.1, "aft": 1.0},
+	"condor": {"k": 1.04, "aft": 5.0},
+	"seneschal": {"aft": 4.0},
+	"palatine": {"aft": 2.0},
+	"paragon": {"aft": 3.0},
+	"warhammer": {"aft": 4.0},
+	"bombard": {"k": 1.05, "aft": 3.0},
+	"poleaxe": {"aft": 1.0},
+	"culverin": {"k": 1.05, "aft": 5.0},
+	"nocturne": {"aft": 5.5},
+	"cormorant": {"aft": 3.0},
+	"forge": {"k": 1.25, "aft": 1.0},
+	"tender": {"k": 1.1, "aft": 3.0},
+	"harrow": {"k": 1.3, "aft": 1.0},
 	"aurelia": {"k": 1.15, "aft": 3.0},
 	"blackcap": {"k": 1.35, "aft": 4.0},
 	"broadsword": {"k": 1.3, "folded": 0.7},
@@ -230,7 +257,11 @@ static func hull_ahead(key: String, len_t: float, deck_rows: int) -> float:
 ## footprint (dims = [length voxels, beam voxels], drawn at hull_k(cls)).
 ## h: the content.json entry; its "deck_w" (share of the beam, 0.85 if left
 ## out) keeps the deck of a wide-winged ship inside its body.
+## A deck drawn by hand in its hull's own shape brings its own size (`own`).
 static func size_for(dims: Vector2, c := "S", h := {}) -> Vector2i:
+	var own := Decks.own_size(str(h.get("key", ""))) if int(h.get("arena", 0)) <= 0 else Vector2i.ZERO
+	if own != Vector2i.ZERO:
+		return own
 	var k := hull_k(c)
 	var length := dims.x * V * k / T
 	var beam := dims.y * V * k / T
@@ -503,6 +534,20 @@ func build(_room, fill := 0.5):
 				continue
 			props.append([wall_at(c, wide0), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
 			solids.append(Rect2(tile(c, wide0) - Vector2(0, 4), Vector2(T, 8)))
+	# and wherever else a deck in its hull's shape narrows or widens without a
+	# bulkhead (a gangway between two holds)
+	if shaped:
+		var shut := bulkheads()
+		for r in range(wide0 + 1, deck):
+			var i0 := int(rows[r - 1][0])
+			var i1 := int(rows[r][0])
+			if i0 == i1 or r in shut:
+				continue
+			for c in range(mini(i0, i1), cols - mini(i0, i1)):
+				if c >= maxi(i0, i1) and c < cols - maxi(i0, i1):
+					continue
+				props.append([wall_at(c, r), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+				solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
 	# a bridge wider than the nose glass (`arena`): plate either side of it
 	if wide0 > 0 and int(rows[wide0 - 1][0]) < int(rows[0][0]):
 		for c in range(int(rows[wide0 - 1][0]), int(rows[wide0 - 1][1]) + 1):
@@ -586,6 +631,7 @@ func build(_room, fill := 0.5):
 			props.append([mk("plant", "hab"), pp, 0.0, DECK_Z, pp.y])
 	if h0 >= 0 and drawn.is_empty():
 		mess(h0, last_row("hab"))
+	big = big or (not drawn.is_empty() and first_row("bay") >= 0)
 	if big:
 		build_capital()
 	if carrier:
@@ -627,7 +673,7 @@ func _build_drawn():
 	for e in drawn.set:
 		var p := tile(e[1], e[2])
 		var row: float = drawn.get("floor", {}).get(e[0], e[2])
-		props.append(["vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, tile(0, row).y])
+		props.append([("vx_sk_" + str(e[0])) if str(e[0]).begins_with("large_") else "vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, tile(0, row).y])
 		for b in e.slice(3):
 			solids.append(Rect2(tile(b[0], b[1]), Vector2(float(b[2]) - float(b[0]), float(b[3]) - float(b[1])) * T))
 	for q in drawn.get("seats", []):
@@ -1162,10 +1208,12 @@ func light(lm):
 
 ## One room (rows r0 to r1 - 1): lamps evenly over it, strips down its sides.
 func room_light(lm, r0: int, r1: int):
-	if not drawn.is_empty():
-		return                   # its own lamps, one by one (light())
 	var kind := str(rows[r0][2])
 	var lamp: Array = LAMPS[mate if kind in ["hab", "crew", "med"] else maker]
+	if not drawn.is_empty():     # its own lamps, one by one (light()), over an even wash in a big room
+		if not drawn.get("wash", {}).has(kind):
+			return
+		lamp = [drawn.wash[kind][0], float(drawn.wash[kind][1]), lamp[2], lamp[3]]
 	var c0 := float(rows[r0][0])
 	var c1 := float(rows[r0][1]) + 1.0
 	# the hold is a work space: fewer, wider pools, the frames light its sides
