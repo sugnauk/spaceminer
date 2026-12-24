@@ -1,0 +1,168 @@
+extends SceneTree
+## Dev tool: pictures of a fight in the deep (galaxy/deep/), in the real game.
+##   godot --path godot -s res://tools/moon_shot.gd -- out_prefix [what,what...] [hull_key] [zoom]
+## what is place:x,y (the way in, at a point of it, units from the middle), or
+## move@seconds for a move of the fight: lunge@1.2, coil@6; stage number after
+## a slash: bite/1@3.0. "way@x" stands x units down the way in and lets the worm
+## cross. outside: the moon from space, its hunt taken (alone in the list).
+## clean: no HUD. nebula: the Nebula leviathan and its sea instead; there
+## "gullet@x" stands x units down its throat, "inside:move@s" is a move of its
+## heart and "dying@s" its end. Run under xvfb-run.
+
+var g
+var frame := 0
+var jobs: Array = []
+var out := "/tmp/deep_"
+var hull := ""
+var zoom := 0.0
+var clean := false
+var snap := 0                     # frames the camera jumps to where you were put
+var beast := "moon"
+var cur: Array = []
+var t0 := 0.0
+var n := 0
+var wait := 0
+
+func _initialize():
+	var a := OS.get_cmdline_user_args()
+	out = a[0]
+	for q in a[1].split(","):
+		if q == "clean":
+			clean = true
+		elif q == "nebula" or q == "moon":
+			beast = q
+		else:
+			jobs.append(q)
+	if a.size() > 2: hull = a[2]
+	if a.size() > 3: zoom = float(a[3])
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	g = main if main.get("S") != null else main.get_child(0)
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	if frame == 30:
+		if g.ui.front != null:
+			g.ui.front.visible = false
+		g.ui.menu = false
+		g.S = g.new_state(true)
+		for i in range(g.db.data.HULLS.size()):
+			if str(g.db.hull(i).key) == (hull if hull != "" else "sparrow"):
+				g.S.hull_id = i
+		g.rebuild_all()
+		g.ship.compute()
+		if "outside" in jobs:
+			g.dhunts.st().open = g.dhunts.make(1, beast)
+			g.dhunts.st().open.planet = int(g.S.current)
+			g.dhunts.st().open.site = Vector2(-2600, 2200)
+			g.dhunts.take()
+			g.S.player = Vector2(-2600, 2390)
+			return false
+		g.S.player = Vector2(-2600, 2200)
+		g.deep.enter(beast, {"tier": 2})
+		g.deep.fade = 1.0
+	if frame == 32:
+		g.ui.notes.visible = false
+	if frame == 32:
+		g.deep.fade = 0.0
+		g.ui.toasts.clear() if g.ui.get("toasts") is Array else null
+		if clean:
+			g.ui.visible = false
+	if frame <= 40:
+		return false
+	g.S.flag_hp = g.combat.flag_max()
+	if g.rewards.card != null and g.rewards.card.visible:
+		g.rewards.close_card()
+	if cur.is_empty():
+		if jobs.is_empty():
+			return true
+		_begin(jobs.pop_front())
+		return false
+	if snap > 0:
+		snap -= 1
+		g.camera.position = g.deep.focus(g.S.player) if g.deep.w != null else g.S.player
+	if zoom > 0.0:
+		g.zoom = zoom
+		g.zoom_target = zoom
+	if str(cur[0]) == "outside":
+		g.S.velocity = Vector2.ZERO
+	var w = g.deep.w
+	if w == null:
+		pass
+	elif str(cur[0]) == "place" or str(cur[0]) == "way":
+		g.S.player = cur[2]
+		g.S.velocity = Vector2.ZERO
+	elif w.stage == "fight":
+		g.deep.auto = true
+	if wait > 0:
+		wait -= 1
+		if wait == 0:
+			g.get_viewport().get_texture().get_image().save_png("%s%d.png" % [out, n])
+			n += 1
+			cur = []
+		return false
+	if g.time - t0 >= float(cur[1]):
+		wait = 1
+	return false
+
+func _begin(q: String):
+	var w = g.deep.w
+	var sec := float(q.get_slice("@", 1)) if q.contains("@") else 1.0
+	var what := q.get_slice("@", 0)
+	t0 = g.time
+	snap = 12
+	if what == "outside":
+		cur = ["outside", 2.0]
+		return
+	if what.begins_with("place"):
+		var at := Vector2(float(q.get_slice(":", 1).get_slice("x", 0)), float(q.get_slice(":", 1).get_slice("x", 1)))
+		cur = ["place", 1.2, at + g.deep.AT]
+		return
+	if what == "way":
+		var i := clampi(int(sec / g.deep.h.WAY), 0, g.deep.h.way.size() - 1)
+		cur = ["way", 1.55, g.deep.h.way[i] + g.deep.AT]
+		return
+	if what == "gullet" or what.begins_with("inside"):
+		if not w.inside:
+			w.hp = w.top * 0.34
+			w.stage = "fight"
+			w.body.neck = false
+			w._swallowed()
+		if what == "gullet":
+			w.stage = "gullet"
+			cur = ["place", 1.3, Vector2(sec - 2400.0, w._throat(sec - 2400.0).x) + g.deep.AT]
+			return
+		what = what.get_slice(":", 1)
+		if w.stage == "gullet":
+			g.S.player = g.deep.AT + Vector2(-480, 60)
+			g.zoom = 0.82
+			w._gullet(0.001)
+		w.start(what, 1.0)
+		cur = [what, sec]
+		return
+	if what == "dying":
+		if not w.inside:
+			w.stage = "fight"
+			w._swallowed()
+		w._die()
+		cur = [what, sec]
+		return
+	if w.stage == "tunnel":
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(-380, 200))
+		w.size_up(2)
+		w.begin()
+		g.zoom_target = 0.8
+		g.zoom = 0.8
+	if what.contains("/"):
+		w.p = int(what.get_slice("/", 1))
+		w.hp = w.top * [1.0, 0.6, 0.3][w.p]
+		what = what.get_slice("/", 0)
+	if what != "arrive":
+		w.again()
+		w.done(0.0)
+		w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
+		w.start(what, 1.0)
+		w.seq = ["bite"] if beast == "moon" else ["flop"]
+		w.si = 0
+	cur = [what, sec]

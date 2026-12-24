@@ -17,6 +17,7 @@ extends RefCounted
 ## "act:<arms>:<legs>[:<what is in the hands>]"; personal.gd draw() and
 ## gait.gd crew() put it on whatever the person is wearing.
 
+const Energy := preload("res://src/art/energy.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
@@ -707,6 +708,9 @@ func _draw_held(v):
 			var a := pl + d * 17.0 + side
 			var way := q - a
 			var sc := clampf(way.length() / 19.5, 0.45, 1.3)
+			if s.g.kith.has("cutter"):
+				_note(v, a, q, gl + lerpf(17.0, c.y, 0.5) - 6.0, maxf(a.y, q.y) + 0.4)
+				return
 			v.put("vx_act_torch_%d" % fr, a + way.normalized() * 9.75 * sc, way.angle(), sc, Color(0, 0, 0, 1), gl + lerpf(17.0, c.y, 0.5) - 6.0 * sc, maxf(a.y, q.y) + 0.4)
 			v.add_light(q + Vector2(0, 4), s.ground_lift(p) + c.y, 70.0, Color(1.0, 0.68, 0.32), 1.3 + 0.4 * sin(t() * 41.0))
 		"weld":
@@ -714,6 +718,9 @@ func _draw_held(v):
 			var a := pl + d * 11.0
 			var way := q - a
 			var sc := clampf(way.length() / 19.5, 0.3, 0.6)
+			if s.g.kith.has("cutter"):
+				_note(v, a, q, gl + 6.0, maxf(a.y, q.y) + 0.4)
+				return
 			v.put("vx_act_torch_%d" % fr, a + d * 9.75 * sc, d.angle(), sc, Color(0, 0, 0, 1), gl + 6.0, maxf(a.y, q.y) + 0.4)
 			v.add_light(q, s.ground_lift(p) + 10.0, 60.0, Color(1.0, 0.7, 0.35), 1.2 + 0.4 * sin(t() * 37.0))
 		"hack":
@@ -780,3 +787,13 @@ func draw_shots(v, gun_h: float):
 	for c in s.casings:
 		if s.visible_at(c.p, 10.0):
 			v.put("vx_act_shell" if c.big else "vx_act_casing", c.p, float(c.spin), clampf(float(c.t) * 4.0, 0.2, 1.0), Color(0, 0, 0, 1), s.ground_lift(c.p) + float(c.z), (c.p as Vector2).y + 1.0)
+
+## The resonance cutter in your hands (factions/kith.gd): no flame, a note held
+## on one spot, seen as rings running down to it.
+func _note(v, a: Vector2, q: Vector2, z: float, order: float):
+	var way := q - a
+	v.put("vx_or_cutter", a + way.normalized() * 6.0, way.angle(), 0.8, Color(0, 0, 0, 1), z, order)
+	v.add_light(q, z + 4.0, 80.0, Color(0.78, 0.55, 1.0), 1.4 + 0.3 * sin(t() * 23.0))
+	for i in range(3):
+		var u := fposmod(t() * 1.8 + i / 3.0, 1.0)
+		Energy.orb(v, a.lerp(q, 0.4 + 0.6 * u), 0.9 + 1.5 * u, v.energy(Color(1.0, 0.72, 0.3).lerp(Color(0.72, 0.4, 1.0), u), 0.0, 0.3 * u), t() + i, z + 2.0, order + 0.1)

@@ -2,6 +2,62 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.320.0 (2026-12-24)
+
+- Home shows you and your ship standing in 3D, and every app has its own model.
+- The Hangar shows the ship you pick large on a projector. Drag it to turn it round.
+- Market > Ships shows every ship as a live 3D model that turns when you point at it.
+- Every Codex entry now has a 3D model: ships, creatures, stations, factions and whole planets. Ships you have not found yet show as dark shapes.
+- The rest of the Wristlink is in 3D too: upgrades, blueprints, insurance, goals, your whole company, goods and ore prices, factions, people, your record and achievements.
+- The outpost planner shows every module standing on its plot.
+- The Advisor shows what it recommends as large 3D cards.
+- Every ship you own shows in its own paint, side by side.
+
+## v0.319.1 (2026-12-24)
+
+- Behind the scenes: updates are tested and published much faster, so fixes reach the game sooner.
+
+## v0.319.0 (2026-12-24)
+
+- Anvilgate's giant adverts lost their furnace towers: just the poster in an iron frame.
+- Lowtown, Meridian and the other neon capitals have new houses: 22 designs, each with its own walls, windows and roof, from tea houses and bath houses to pod stacks, greenhouses and rooftop ball courts.
+- No house stands beside its like any more, and every city builds and paints its streets differently.
+- The city below the rooftop missions and the blocks beside Concord Prime's tube use the new houses too.
+- Capital cities keep the same day as the stations: shops shut and open, dock hands work the cargo yard, the bars fill up in the evening and some daylight gets down between the towers.
+- Gallows Rock lives by night: quiet by day, packed after dark.
+- Cleaners sweep the decks and streets, and security walks its rounds in pairs, with torches at night.
+- Every hangar bay has an attendant who guides ships in and out with lit wands, yours too.
+- More locals are out eating, drinking and shopping, and they leave with a bag.
+- Stations have a day and a night. Shopkeepers walk in to open up, and at closing time they turn the light off, put the CLOSED board out and head for the bar or home. A closed shop still sells from its shelves and terminal.
+- Shops that never close change keepers, so you meet a day face and a night face.
+- Dock hands move crates in three shifts, then go for a drink together.
+- The streets empty and the light sinks late at night.
+- Travellers you have met turn up at other stations, and people you keep running into wave.
+- The lava in Anvilgate and Shaftside has a slight gloss: its crust catches the light and faintly mirrors the neon above it.
+- A fifth giant beast for the big hunt: the Stiltwalker, in woods and jungle. By day it is the biggest tree there. Then its trunk unwinds into eight legs, and it is a spider with a crown of leaves on its back and leafy boughs on its knees.
+- It walks over you and fights with fourteen attacks in changing orders. Watch its shadow, stay between its feet, and learn when to roll.
+- Only its front four legs strike, the ones with the pale points, and the joint lights up on the leg that comes next. Shoot it while it glows.
+- In the middle of a fight it can close up into a tree again, as hard as one, and send its roots through the ground at you.
+- A leg that goes in deep gets stuck, with the bright joint right in front of you. Break three legs and it comes crashing down.
+- If its two front legs shut on you, shoot until it lets go. Put a great tree in the way and they go into that, and stick.
+- Hurt, it sheds its leaves and pulls the wood down round you; at the end it can only crawl, stabbing with both front legs.
+- Hedda's hunt card now shows five giants, and you may meet a Stiltwalker with no contract. Look twice at big trees.
+- Kill one and its toy figure goes on a stand in your armoury.
+- The walls remember what you did: finish a big story and a mural of you, in the armour you wear, goes up in cities and stations
+- Beat a named outlaw or a giant beast and it gets a mural of its own; there are seventeen, and different places show different ones
+- Some posters change after a story ends, and one campaign poster doesn't survive the truth coming out
+- People who died in your stories are remembered with a shrine, a picture and candles where they were known
+- Ship paint now covers the whole hull, not just the trim. Panels, seams, chips, soot and rust still show through.
+- Two-tone liveries put their second colour on a ship's accents and stripes.
+- Ship pictures in menus now change as soon as you repaint.
+
+## v0.318.0 (2026-12-24)
+
+- New hunt in space: Hedda Averill now also calls about giants that live inside moons, once you have killed one on foot. Find the split moon, fly down the tunnels in a small ship and fight the Moon worm in its nest.
+- The Moon worm fights in three phases with nine different attacks. Learn when to dodge, shoot the glowing bands between its plates, and stop it from eating its crystal to heal.
+- You get three tries each time you go in, and never lose your ship in there. If yours is too big for the tunnels, Hedda lends you a fighter.
+- What lives in the moon only wakes for you: leave and come back as often as you like, and she keeps the hunt if you drop it.
+
 ## v0.317.2 (2026-12-24)
 
 - The lava in Anvilgate and Shaftside is calmer: mostly dark crust, a few thin glowing cracks, and slower.

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -1695,7 +1695,7 @@ func test_career_ui():
 	pic.free()
 	for tb in ["trade", "career"]:
 		g.ui.open(tb)
-		ok(g.ui.body.get_child_count() > 3, "the %s window builds" % tb)
+		ok(g.ui.body.find_children("*", "Label", true, false).size() > 3, "the %s window builds" % tb)
 	g.ui.close()
 
 # ------------------------------------------------------------------ plots
@@ -3249,8 +3249,32 @@ func test_showroom_v24():
 	var vx_ok: bool = vx.tints_img.get_pixel(54, 1).r > 0.9 and vx.tints_img.get_pixel(54, 1).g < 0.1
 	vx.set_tint(55, Color("#ffffff"))
 	vx_ok = vx_ok and absf(vx.tints_img.get_pixel(55, 1).r - 0.74) < 0.02
-	vx.free()
+	rf.paint_into(vx, 54, g.S, hal)
+	var coat_ok: bool = 254 - vx.tints_img.get_pixel(54, 0).a8 == hal
+	vx.set_tint(54, Color("#ffffff"))
+	coat_ok = coat_ok and vx.tints_img.get_pixel(54, 0).a8 == 255
 	ok(vx_ok, "voxel tint slots carry a trim colour (a darker shade by default)")
+	ok(coat_ok, "a ship's paint names its hull in the slot, and any other tint names none")
+	# the table of what paint covers, a row a hull (art/voxel/pipeline/coats.py)
+	var coats: Image = load("res://assets/voxel/coats.png").get_image()
+	var nh: int = g.db.data.HULLS.size()
+	ok(coats.get_height() == nh and nh < 200, "every hull has a row in coats.png (run coats.py after adding one)")
+	var thin: Array = []
+	for hi2 in range(nh):
+		var hs: Dictionary = vx.sprite("vx_ship_" + str(g.db.hull(hi2).key))
+		var him: Image = hs.tex.get_image()
+		var seen := 0
+		var under := 0
+		for hx in range(0, int(hs.w), 3):
+			for hy in range(0, int(hs.h), 3):
+				var hc := him.get_pixel(hx, hy)
+				if hc.a > 0.5:
+					seen += 1
+					under += int(coats.get_pixel(hc.g8, mini(hi2, coats.get_height() - 1)).r8 > 0)
+		if under * 100 < seen * 30:
+			thin.append("%s %d%%" % [str(g.db.hull(hi2).key), under * 100 / maxi(seen, 1)])
+	ok(thin.is_empty(), "paint covers the plating of every hull: " + ", ".join(thin))
+	vx.free()
 	var pstock: Array = items.stock("paint")
 	ok(not pstock.is_empty() and str(pstock[0].kind) == "paintshop" and pstock.slice(1).all(func(it): return str(it.kind) == "paint"), "CHROMA WORKS sells paint: its catalogue counter, then featured liveries")
 	ok(pstock.any(func(it): return str(it.key) == own_sig) and items.info({"kind": "paint", "key": own_sig}).lock == "Applied", "the paint shop features your maker's signature and knows it's applied")
@@ -3815,6 +3839,62 @@ func test_ship_kits():
 	ok(missing.is_empty(), "ship kits: every fitting has its model %s" % str(missing))
 	ok(shut.is_empty(), "ship kits: you can walk from the seat to the ramp in every ship %s" % str(shut))
 
+## Decks drawn by hand (ship_decks.gd): they hold as much of your gear as the
+## worked out plan did, you can walk to all of it, and the crew have a table, a
+## bunk each and stations they can reach.
+func test_ship_decks():
+	var SL = preload("res://src/stations/ship_layout.gd")
+	var Decks = preload("res://src/stations/ship_decks.gd")
+	for key in Decks.all():
+		var h: Dictionary = g.db.data.HULLS.filter(func(q): return str(q.key) == key)[0]
+		var dims: Vector2 = SL.shuttle_dims("vx_ship_" + key)
+		var lay = SL.new(key, Vector2(600, 300), dims, h)
+		lay.build(null)
+		ok(not lay.drawn.is_empty(), "%s: its drawn deck is the size of its hull" % key)
+		if lay.drawn.is_empty():
+			continue
+		var plain := h.duplicate()
+		plain.key = "plain"
+		var was = SL.new("plain", Vector2(600, 300), dims, plain)
+		was.build(null)
+		var a: Dictionary = lay.capacity()
+		var b: Dictionary = was.capacity()
+		ok(b.keys().all(func(k): return float(a.get(k, 0)) >= float(b[k])), "%s: room for as much gear as before %s %s" % [key, a, b])
+		var far: Array = []
+		for e in lay.storage:
+			if lay.clear_near(e.use).distance_to(e.use) > 30.0:
+				far.append(e.kind)
+		var rooms := {}
+		for p in lay.walk():
+			rooms[str(lay.rows[int((p.y - lay.o.y) / lay.T)][2])] = true
+		for r in lay.drawn.rooms:
+			if str(r[0]) != "nose" and not rooms.has(str(r[0])):
+				far.append(r[0])
+		ok(far.is_empty(), "%s: you can walk to every room and fitting %s" % [key, far])
+		# a full hold: every crate is there to see, and you can still get by
+		var had: Array = g.S.cargo.duplicate()
+		g.S.cargo.fill(0)
+		for i in range(3):
+			g.S.cargo[i] = int(h.cargo) * int(g.ship.CELL_UNITS) / 3
+		lay.refresh_crates(g.hold)
+		ok(not lay.crate_props.is_empty() and lay.crate_over == 0, "%s: a full load all fits in her hold (%d left out)" % [key, lay.crate_over])
+		ok(lay.leaves_way(lay.crate_solids), "%s: with a way left through it" % key)
+		g.S.cargo = had
+		if lay.first_row("hab") >= 0:
+			var door: Vector2 = lay.tile(lay.door_x(5), 6)
+			ok(lay.leaves_way([]) and not lay.leaves_way([Rect2(door - Vector2(14, 12), Vector2(28, 24))]), "%s: furniture may not shut a doorway" % key)
+		if str(h.cls) == "S":
+			continue                     # no crew aboard a small ship
+		var n := {}
+		far.clear()
+		for s in lay.spots():
+			n[s.kind] = int(n.get(s.kind, 0)) + 1
+			var reach := 36.0 if s.kind in ["seat", "bunk", "gun"] else 9.0   # a double bed is wide
+			if s.p.distance_to(s.by) > reach:
+				far.append([s.kind, snappedf(s.p.distance_to(s.by), 0.1)])
+		ok(int(n.get("seat", 0)) >= 4 and int(n.get("bunk", 0)) >= 2 and ["brew", "helm", "gun", "engine", "med", "hold"].all(func(k): return n.has(k)), "%s: a table, bunks and stations for a crew %s" % [key, n])
+		ok(far.is_empty(), "%s: the crew can walk to all of them %s" % [key, far])
+
 func _ship_way(lay) -> bool:
 	var st := 6.0
 	var goal: Vector2 = lay.ramp_foot()
@@ -4163,10 +4243,10 @@ func test_oruun_quarter():
 	ok(cut.is_empty(), "every counter, room and seat can be reached on foot %s" % str(cut.slice(0, 5)))
 	ok(not _reached(seen, room.at(f, 28.0, 19.3)), "but nobody wades into the pool")
 	# who lives here
-	var here := 0
+	var kinds := {}
 	for n in room.crowd.floors[f]:
-		here += 1 if str(n.style) == "oruun" else 0
-	ok(here * 2 > (room.crowd.floors[f] as Array).size() and here < (room.crowd.floors[f] as Array).size() and below > 0, "most people in the quarter are Oruun, with human guests, and some Oruun are down on the main deck (%d here, %d below)" % [here, below])
+		kinds[room.crowd.people(n)] = int(kinds.get(room.crowd.people(n), 0)) + 1
+	ok(kinds.size() == 3 and int(kinds.oruun) > int(kinds.human) and below > 0, "Oruun, Thessil and humans all live in the quarter, and some are down on the main deck (%s here, %d below)" % [str(kinds), below])
 	var inside := true
 	for _i in range(600):
 		room.crowd.step(0.1, f)
@@ -4200,9 +4280,9 @@ func test_oruun_quarter():
 	room.near = by_key.lownote_broth
 	room.interact()
 	ok(float(g.S.credits) < 1000.0, "you can buy a bowl of broth")
-	room.near = by_key.legal
+	room.near = by_key.oruun
 	room.interact()
-	ok(room.modal != null and room.modal.get_script() == room.ContractBoard.Board, "the envoy's desk opens the contract board")
+	ok(room.modal != null and "race" in room.modal and room.modal.tab == "work", "the envoy's desk opens on their work")
 	if room.modal != null:
 		room.modal.queue_free()
 		room.modal = null
@@ -9389,7 +9469,7 @@ func test_hub_apps():
 	# crafting: X opens the Craft app; gear from stock is on its Bench page
 	ok(not g.rewards.has_method("open_bench"), "the 3x3 grid bench is retired")
 	ui.toggle("win_craft")
-	ok(ui.tab == "craft" and ui.body.get_child_count() > 3, "X opens the Craft app's recipe book")
+	ok(ui.tab == "craft" and ui.body.find_children("*", "Label", true, false).size() > 3, "X opens the Craft app's recipe book")
 	for i in range(g.db.res_count):
 		g.S.discovered[str(i)] = true
 	ui.open("refine")

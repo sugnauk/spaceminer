@@ -30,6 +30,8 @@ var hover_lock := false          # dev renders: keep hover where it was set
 var t := 0.0
 var solids: Array = []           # blockers of the placed pieces
 var solids_sig := ""
+var shuts := false                # _shuts()'s last answer, and what it was asked
+var shuts_sig := ""
 var solids_dirty := true
 var deco_btn: Button
 var panel: PanelContainer
@@ -192,7 +194,7 @@ func ok_tile(tl: Vector2i, layer: String) -> bool:
 		return false
 	if layer == "wall":
 		return true
-	if layer == "main" and absf(tl.x + 0.5 - float(s.cc)) < 0.6:
+	if layer == "main" and s.drawn.is_empty() and absf(tl.x + 0.5 - float(s.cc)) < 0.6:
 		return false                                # keep the aisle clear (rugs may cover it)
 	var c: Vector2 = s.tile(tl.x + 0.5, tl.y + 0.5)
 	var box := Rect2(c - Vector2(T() * 0.3, T() * 0.3), Vector2(T() * 0.6, T() * 0.6))
@@ -205,7 +207,52 @@ func ok_tile(tl: Vector2i, layer: String) -> bool:
 	var pb := Rect2(room.player.p - Vector2(6, 4), Vector2(12, 8))
 	if layer == "main" and pb.intersects(box):
 		return false
-	return true
+	return layer != "main" or s.drawn.is_empty() or not _shuts(tl)
+
+## On a deck drawn by hand the way through winds between its pieces: whether
+## what you hold (or a piece on this tile) would shut you out of part of it.
+func _shuts(tl: Vector2i) -> bool:
+	var e := {"key": held_key(), "x": tl.x, "y": tl.y, "rot": rot}
+	if e.key != "":
+		var a := anchor_for(e.key, rot)
+		if Decor.tiles(e.key, a.x, a.y, rot).has(tl):
+			e.x = a.x
+			e.y = a.y
+	var sig := "%s:%d" % [str(e), (decor().st().placed as Array).size()]
+	if sig != shuts_sig:
+		shuts_sig = sig
+		var s = ship()
+		var it := Decor.solid(e, tile_fn()) if e.key != "" else Rect2(s.tile(tl.x, tl.y), Vector2(T(), T()))
+		shuts = it.size != Vector2.ZERO and not s.leaves_way(_placed_solids() + [it])
+	return shuts
+
+## What the placed pieces block.
+func _placed_solids() -> Array:
+	var out: Array = []
+	for e in decor().st().placed:
+		if mine(e) and int(e.id) != carry:
+			var r := Decor.solid(e, tiles_of(e))
+			if r.size != Vector2.ZERO:
+				out.append(r)
+	return out
+
+## A ship whose deck was redrawn since you furnished it: pieces that now stand
+## in something, or in the way, go back to your store.
+func settle():
+	var s = ship()
+	if s == null or s.drawn.is_empty():
+		return
+	var kept: Array = []
+	for e in decor().st().placed.duplicate():
+		if not mine(e) or int(e.id) == carry:
+			continue
+		var r := Decor.solid(e, tiles_of(e))
+		if r.size == Vector2.ZERO:
+			continue
+		if s.solids.any(func(q): return (q as Rect2).intersects(r)) or not s.leaves_way(kept + [r]):
+			decor().remove(int(e.id))
+		else:
+			kept.append(r)
 
 func T() -> float:
 	return Decor.T
@@ -374,13 +421,9 @@ func blocks(box: Rect2) -> bool:
 	var st: Dictionary = decor().st()
 	var sig := "%d:%d:%d" % [(st.placed as Array).size(), int(st.next), carry]
 	if solids_dirty or sig != solids_sig:
-		solids.clear()
-		for e in decor().st().placed:
-			if not mine(e) or int(e.id) == carry:
-				continue
-			var r := Decor.solid(e, tiles_of(e))
-			if r.size != Vector2.ZERO:
-				solids.append(r)
+		if solids_sig == "":
+			settle()
+		solids = _placed_solids()
 		solids_sig = sig
 		solids_dirty = false
 	for r in solids:

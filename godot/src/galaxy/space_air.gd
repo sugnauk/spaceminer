@@ -58,7 +58,8 @@ func _process(dt: float):
 	if not g.visible or g.bg == null or g.bg.row.is_empty():
 		hot.clear()
 		return
-	_light()
+	if g.bg.visible:                 # a place of its own (deep/deep.gd) has its own light
+		_light()
 	if not visible:
 		hot.clear()
 		return
@@ -118,18 +119,19 @@ func _draw_post():
 	var m: ShaderMaterial = post.material
 	var row: Dictionary = g.bg.row
 	var w = g.bg.weather
+	var open: bool = g.bg.visible
 	m.set_shader_parameter("fine", 1 if level() == "full" else 0)
 	m.set_shader_parameter("sun", g.bg.sun_at / vs)
 	m.set_shader_parameter("sun_r", float(row.sun) / vs.y)
 	m.set_shader_parameter("sun_col", sun)
-	m.set_shader_parameter("shafts", clear * (1.0 - w.cover) * (1.0 + 0.5 * w.flare()) if str(row.kind) != "pulsar" else 0.3 * clear)
+	m.set_shader_parameter("shafts", 0.0 if not open else clear * (1.0 - w.cover) * (1.0 + 0.5 * w.flare()) if str(row.kind) != "pulsar" else 0.3 * clear)
 	m.set_shader_parameter("sky_col", Color(row.cols[1]))
-	m.set_shader_parameter("tint", 0.35)
-	m.set_shader_parameter("dim", w.dim())
+	m.set_shader_parameter("tint", 0.35 if open else 0.0)
+	m.set_shader_parameter("dim", w.dim() if open else 0.0)
 	m.set_shader_parameter("clock", float(g.time))
 	var bolts: Array = []
 	for b in w.bolts:
-		bolts.append(Vector4(b.p.x, b.p.y, b.r, w.bolt(b)))
+		bolts.append(Vector4(b.p.x, b.p.y, b.r, w.bolt(b) if open else 0.0))
 	while bolts.size() < 3:
 		bolts.append(Vector4())
 	m.set_shader_parameter("bolts", bolts)

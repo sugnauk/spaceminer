@@ -186,7 +186,7 @@ func refresh():
 	var f: int = room.fl
 	var fd: Dictionary = room.FLOORS[f]
 	if room.has_method("place_line"):       # a station's deck: the district you are in
-		floor_lbl.text = "%s · %s" % [room.place_line(), str(fd.sub)]
+		floor_lbl.text = "%s · %s" % [room.place_line(), str(fd.sub)] if room.get("day") == null else "%s · %s · %s" % [room.day.clock.clock(), room.place_line(), str(fd.sub)]
 		suit.set_place(str(room.opts.get("label", "TRADE EXCHANGE")), "%s  ·  weapons holstered" % str(room.place_line()).capitalize())
 	else:
 		floor_lbl.text = "LEVEL %d · %s · %s" % [int(fd.lv), _fname(f), str(fd.sub)]
@@ -239,8 +239,8 @@ func refresh():
 		tint = Items.livery(int(n.zone))
 	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
-	if n is String or str(n.get("kind", "")) in ["lift", "tram"]:
-		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) + str(n.get("what", "")) if n is Dictionary else "door"
+	if n is String or str(n.get("kind", "")) in ["lift", "tram", "person"]:
+		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) + str(n.get("what", "")) + str(n.get("title", "")) if n is Dictionary else "door"
 	else:
 		key = str(n.item) + str(n.info) + str(g.S.credits)
 	key += "|" + g.controls.shown_device() + str(g.touch)
@@ -279,7 +279,7 @@ func price_tags(vs: Vector2):
 	for d in room.displays:
 		if shown_n >= 12:
 			break
-		if int(d.fl) != room.fl or d.get("gone", false) or (d.info as Dictionary).is_empty() or str(d.item.kind) == "missions":
+		if int(d.fl) != room.fl or d.get("gone", false) or (d.info as Dictionary).is_empty() or str(d.item.kind) in ["missions", "kith"]:
 			continue
 		if (d.p as Vector2).distance_to(room.player.p) > reach or (room.near is Dictionary and is_same(room.near, d)):
 			continue
@@ -337,7 +337,7 @@ func build_door_card(n):
 		what = str(n.what)
 	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
 	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
-	card_box.add_child(use_bar(what if g.touch else "Use", Style.EXCHANGE, true))
+	card_box.add_child(use_bar(what if g.touch else ("Talk" if n is Dictionary and n.has("c") else "Use"), Style.EXCHANGE, true))
 
 ## The display card (v0.28 kiosk style; v0.85 the shared shop card,
 ## shop_card.gd, so city and outpost shops show the same): brand header and

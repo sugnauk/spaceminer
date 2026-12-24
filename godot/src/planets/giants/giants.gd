@@ -97,6 +97,22 @@ const KINDS := {
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.42, 0.84], "say": ""}],
 		"bait": "vx_gb_crab_chill", "bait_say": "The canister is freezing the ground, and it will feel that. Get clear of it, and watch the lava",
 		"parts": {"c0": "vc_crusher", "c1": "vc_cutter", "back": "vc_slab", "eyes": "vc_eye"}, "always": "vc_heart", "trophy": "vx_gb_crab_tip"},
+	"stilt": {"name": "Stiltwalker", "biomes": ["woodland", "jungle"], "tier": 3, "cuts": [0.6, 0.25], "den": "wood", "zoom": 0.43, "pan": 390.0, "lair": [0.52, 0.34],
+		"names": ["Old Rootfoot", "The Walking Oak", "Grandmother Stilts", "The Tall Quiet", "Hangman's Tree", "Six-Step Mary", "The Wrong Tree"],
+		"desc": "%s, a Stiltwalker, walks the woods of %s on %s at night, and by day nobody can tell you where it goes. It is taller than the trees, and it stands among them. Track it, wake it and kill it",
+		"slabs": [[0.13, 0.40], [0.30, 0.68], [0.355, 0.25], [0.68, 0.24], [0.70, 0.66], [0.88, 0.42]],
+		"rumour": "Three logging crews have quit the woods of %s on %s. They say the biggest tree there isn't always in the same place. They call it %s, and they won't cut anything any more",
+		"tip": "When a leg goes in deep it can't pull it out again, and the joint is right in front of you",
+		"signs": [
+			{"key": "holes", "label": "Look at the holes in the ground", "at": [0.235, 0.52], "model": "holes", "say": "Two rows of holes, straight down, each as deep as you are tall. You know what to watch for now: more warning before a leg comes down"},
+			{"key": "wreck", "label": "Look at the logging crawler", "at": [0.79, 0.58], "model": "vx_gb_stilt_wreck", "k": 1.0, "a": 0.35, "say": "Run through from above, three times. But there is bark in its saw: one front leg is half cut through already"},
+			{"key": "rub", "label": "Look at the scarred tree", "at": [0.17, 0.20], "model": "vx_gb_stilt_rub", "k": 1.0, "a": 0.0, "say": "It drove its front legs into this tree and tore one out again half broken. That joint won't take much more, and an old tree will hold them for longer than you'd think"}],
+		"baits": [
+			{"key": "trees", "label": "Between the great trees: something to put in its way", "at": [0.50, 0.60], "say": ""},
+			{"key": "open", "label": "Out in the open: room to run", "at": [0.36, 0.48], "say": ""},
+			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.46, 0.80], "say": ""}],
+		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
+		"parts": {"legs": "sw_shank", "points": "sw_point", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_point"},
 }
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -236,8 +252,64 @@ func about(h: Dictionary) -> String:
 const TROPHY := "vx_gb_trophy_"
 const TROPHY_K := 0.72
 const STAND_H := 24.0             # how high the stand's top is, in its voxels
-func draw_figure(v, p: Vector2, lift: float, kind: String, order: float, lit := false, elite := false):
+const TOY := "vx_gb_toy_"
+func draw_figure(v, p: Vector2, lift: float, kind: String, order: float, lit := false, elite := false, t := 0.0):
 	v.put(TROPHY + ("gold" if elite else "stand"), p, 0.0, TROPHY_K, Color(0, 0, 0, 1), lift, order)
-	var top: float = lift + STAND_H * v.VOXEL * TROPHY_K
+	var u: float = v.VOXEL * TROPHY_K
+	var top: float = lift + STAND_H * u
 	v.put(TROPHY + kind, p, 0.0, TROPHY_K, Color(0, 0, 0.1 if lit else 0.0, 1), top, order + 0.02)
 	v.add_light(p + Vector2(0, 30), top + 40.0, 100.0 if elite else 84.0, Color(1.0, 0.78, 0.45) if elite else Color(1.0, 0.9, 0.76), (1.4 if lit else 1.0) + (0.3 if elite else 0.0))
+	_figure_air(v, p, top, u, kind, order, t)
+
+## The weather in a figure's scene. Places are in the scene's own voxels, from
+## the middle of the stand's top; k goes 0 to 1 over a bit's life.
+func _figure_air(v, p: Vector2, top: float, u: float, kind: String, order: float, t: float):
+	var bit := func(nm: String, at: Vector3, size := 1.0, hot := 0.0):
+		v.put(TOY + nm, p + Vector2(at.x, at.y) * u, 0.0, TROPHY_K * size, Color(0, 0, hot, 1), top + at.z * u, order + (0.04 if at.y > 0.0 else 0.01))
+	match kind:
+		"kraken":                                          # snow
+			for i in range(16):
+				var k := fposmod(t * (0.07 + 0.02 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("snow", Vector3(-21 + 42 * _toss(i, 3) + 2.5 * sin(t * 0.8 + i), -14 + 28 * _toss(i, 4), lerpf(46, 8, k)), 0.6)
+		"worm":                                            # sand off the crests, low and quick
+			for i in range(16):
+				var k := fposmod(t * (0.16 + 0.08 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("sand", Vector3(lerpf(-22, 22, k), -13 + 28 * _toss(i, 4) + 1.5 * sin(k * 9.0 + i), 9 + 7 * _toss(i, 5) + 3 * sin(k * PI)), 0.5)
+		"hill":                                            # birds over its back, spray under the fall
+			for i in range(3):
+				var a := t * 0.5 + i * 0.55
+				bit.call("bird%d" % (int(t * 5.0 + i * 1.7) % 2), Vector3(cos(a) * (15 + 2 * i), sin(a) * 9, 49 + 2 * i + sin(t * 0.7 + i) * 1.5))
+			for i in range(3):
+				var k := fposmod(t * 0.35 + i / 3.0, 1.0)
+				bit.call("mist%d" % int(k * 2.99), Vector3(17.5 + 2.0 * sin(i * 2.4), -8.0, 5.5 + 5.0 * k), 0.7)
+		"ray":                                             # cloud going by, and now and then a bolt into the rod
+			for i in range(6):
+				var k := fposmod(t * 0.03 + i / 6.0, 1.0)
+				bit.call("mist%d" % [0, 1, 2, 2, 1, 0][int(k * 5.99)], Vector3(lerpf(-21, 21, k), [-9.0, 13.0, 4.0][i % 3], 7.0 + sin(t * 0.4 + i)), 1.2)
+			var n := floori(t / 6.0)
+			var s := t - n * 6.0 - 4.0 * _toss(n, 6)
+			if s > 0.0 and s < 0.32:
+				bit.call("bolt%d" % (n % 2), Vector3(19.8, 11, 20), 1.0, 0.3)
+				v.add_light(p + Vector2(19.8, 14) * u, top + 24.0 * u, 70.0, Color(0.6, 0.85, 1.0), 1.6 * (1.0 - s / 0.32))
+		"crab":                                            # sparks off the lava, smoke from the vent
+			for i in range(12):
+				var k := fposmod(t * (0.22 + 0.1 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				var from: Vector3 = [Vector3(-18, -10, 16), Vector3(-19, 6, 8), Vector3(-6, 13.5, 8), Vector3(19, 11, 8)][i % 4]
+				if k < 0.9:
+					bit.call("ember", from + Vector3(3.0 * sin(i * 2.1 + t * 1.1) * k, 0, 20.0 * k), 0.6 if k < 0.6 else 0.4)
+			for i in range(5):
+				var k := fposmod(t * 0.16 + i / 5.0, 1.0)
+				bit.call("smoke%d" % int(k * 2.99), Vector3(-18.5 - 3.0 * k, -11.5 + sin(i * 2.4) * k, 17 + 18 * k), 0.55)
+			v.add_light(p + Vector2(-10, 13) * u, top + 12.0 * u, 46.0, Color(1.0, 0.45, 0.15), 0.8 + 0.15 * sin(t * 2.1) + 0.08 * sin(t * 5.3))
+		"stilt":                                           # leaves coming down, fireflies over the pool
+			for i in range(9):
+				var k := fposmod(t * (0.07 + 0.03 * _toss(i, 1)) + _toss(i, 2), 1.0)
+				bit.call("leaf", Vector3(-19 + 38 * _toss(i, 3) + 3.0 * sin(t * 1.1 + i * 2.0), -13 + 27 * _toss(i, 4), lerpf(38, 8, k)), 0.8)
+			for i in range(6):
+				var a := t * (0.35 + 0.2 * _toss(i, 7)) + i * 1.9
+				if sin(t * 1.3 + i * 2.3) > -0.35:
+					bit.call("firefly", Vector3(8 + 10 * sin(a), 10 + 4 * cos(a * 1.3), 10 + 3 * sin(a * 0.7 + i)), 0.6)
+
+## A number from 0 to 1 that is always the same for i and salt.
+static func _toss(i: int, salt: int) -> float:
+	return fposmod(sin(i * 12.9898 + salt * 78.233) * 43758.5453, 1.0)

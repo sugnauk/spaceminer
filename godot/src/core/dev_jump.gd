@@ -19,7 +19,7 @@ const CATS := [
 	["foot", "On-foot missions", "Any contract type, on a site in space or on a planet"],
 	["run", "Linked runs", "Any job of a run, or its boss"],
 	["story", "Story chapters", "Any step of any story, its job taken"],
-	["event", "Things that happen in space", "Trouble on the way, a ship to board"],
+	["event", "Things that happen in space", "A giant fought in your ship, trouble on the way, a ship to board"],
 	["place", "Stations and bases", "Straight aboard: stations, motherships, war bases, criminal bases, your own"],
 	["ground", "Cities and planets", "Down on the ground beside your ship"],
 ]
@@ -84,6 +84,8 @@ func list(cat: String) -> Array:
 				elif not d.has("ending"):
 					out.append(["%s:%d" % [k, n], "%s, finale" % str(d.name)])
 		"event":
+			for k in g.deep.PLACES:
+				out.append(["deep:" + k, "Giant in space: %s" % str(g.deep.PLACES[k].name)])
 			out.append(["board", "A disabled pirate ship to board"])
 			for k in g.travel_events.KINDS:
 				out.append([k, {"distress": "A distress call", "ambush": "A pirate ambush", "derelict": "A dead ship", "storm": "A storm"}.get(k, str(k).capitalize())])
@@ -165,7 +167,7 @@ func _go(spec: Dictionary) -> bool:
 			ok = _story(key.get_slice(":", 0), int(key.get_slice(":", 1)), kit)
 		"event":
 			gear(kit, 3)
-			ok = _event(key)
+			ok = _deep(key.get_slice(":", 1), tier) if key.begins_with("deep:") else _event(key)
 		"place":
 			gear(kit, 0)
 			ok = _place(key)
@@ -223,6 +225,15 @@ func _wild(kind: String, tier: int, kit: String) -> bool:
 	if tier > 0:
 		m.tier = tier
 	return _land(str(s.key))
+
+## Beside the way in to where it lives.
+func _deep(key: String, tier: int) -> bool:
+	for o in g.S.contracts.active.duplicate():
+		if g.dhunts.mine(o) or g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
+			g.economy.abandon(int(o.id))
+	var o: Dictionary = g.dhunts.make(tier - 1 if tier > 0 else -1, key)
+	g.dhunts.st().open = o
+	return g.dhunts.take() and _to_job(o)
 
 func _foot(in_space: bool, type: String, tier: int) -> Dictionary:
 	if in_space:

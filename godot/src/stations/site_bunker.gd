@@ -315,7 +315,7 @@ static func _cutting(s, dt: float):
 		if not bool(bk.cut):
 			s.g.notify("You left the relay before it was cut", Color("#ffd27a"))
 		return
-	ct.t = float(ct.t) + dt
+	ct.t = float(ct.t) + dt * s.g.kith.cut_k()
 	if float(ct.t) >= CUT_T:
 		bk.cutting = {}
 		cut(s, "cut")

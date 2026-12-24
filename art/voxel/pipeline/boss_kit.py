@@ -75,7 +75,7 @@ def arc(m, pts, r0, r1, mat):
 def _make(job):
     n, fn, pre, book = job
     m = fn()
-    m.book = book
+    m.book = m.book or book
     m.export(pre + n, blend=False, preview=False)
     return "%s %s" % (n, m.g.shape)
 

@@ -45,6 +45,8 @@ extends Node2D
 ##
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
+const CrewLife := preload("res://src/stations/crew_life.gd")
+const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const Life := preload("res://src/art/room_life.gd")
@@ -60,6 +62,7 @@ const HullFit := preload("res://src/art/hull_fit.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
+const Thessil := preload("res://src/stations/thessil.gd")
 const FactionStyle := preload("res://src/factions/faction_style.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
@@ -71,6 +74,7 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
+const HangarStaff := preload("res://src/stations/hangar_staff.gd")
 const Kit := preload("res://src/stations/hangar_kit.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
@@ -127,6 +131,7 @@ var lamps: Array = []
 var lmap                        # InteriorLight.Map of the deck (relight())
 var cabin                       # the same with your ship's own lights over its deck
 var npcs: Array = []
+var staff = null                # attendants, cleaners and guards (hangar_staff.gd)
 var traffic: Array = []         # one per other bay: {bay, model, state, k, wait}
 var bay := 1                    # your bay
 var hull_key := ""
@@ -149,6 +154,7 @@ var jobs: Array = []            # crates to move: {dir: "off"/"on", size}
 var dust := CargoFx.new()        # crates being set down
 var pile: Array = []            # crate sizes on the floor pile by your bay
 var poll_t := 0.0
+var mates = null                # your crew living aboard (crew_life.gd)
 var modal = null                # inventory panel while open
 var buddy                       # your companion bot on foot (companion_follow.gd)
 var decor_ui                    # v0.25: decor in your ship and the Decorate mode (decor_mode.gd)
@@ -530,18 +536,26 @@ func build():
 		npcs.append({"p": rand_spot(), "to": rand_spot(), "wait": rng.randf_range(0.0, 3.0),
 			"model": "crew" if n % 3 else "pilot", "speed": rng.randf_range(34.0, 56.0), "face": 0.0, "walk": rng.randf() * 10.0})
 	_oruun_hands()
+	staff = HangarStaff.new(self)
+	staff.build()
 
-## Some of a friendly station's deck crew and pilots are Oruun (oruun.gd).
+## Some of a friendly station's deck crew and pilots are Oruun (oruun.gd) or
+## Thessil (thessil.gd).
 func _oruun_hands():
 	if home or g == null or g.get("S") == null:
 		return
 	var si := int(g.db.system_of(int(g.S.current)))
-	var share := float(FactionStyle.station(FactionStyle.station_key(g, si)).get("crowd", {}).get("oruun", 0.0))
+	var mix: Dictionary = FactionStyle.station(FactionStyle.station_key(g, si)).get("crowd", {})
+	var share := float(mix.get("oruun", 0.0))
 	var r := RandomNumberGenerator.new()
 	r.seed = 4177 + int(g.S.current)
 	for n in npcs:
 		if r.randf() < share * 2.0:      # they like ships
 			n["oruun"] = Oruun.worker("pilot" if n.model == "pilot" else "crew", r, SLOT)
+	r.seed = 7331 + int(g.S.current)
+	for n in npcs:
+		if not n.has("oruun") and r.randf() < float(mix.get("thessil", 0.0)) * 1.5:
+			n["oruun"] = Thessil.worker("pilot" if n.model == "pilot" else "crew", r, SLOT)
 
 ## v0.62 home hangar: the other hulls you own (keys), to fill the other bays.
 func home_fleet() -> Array:
@@ -947,6 +961,8 @@ func _process(dt: float):
 		start_launch()
 	for n in npcs:
 		step_npc(n, dt)
+	if staff != null:
+		staff.step(dt)
 	step_bots(dt)
 	for tr in traffic:
 		step_traffic(tr, dt)
@@ -1014,6 +1030,10 @@ func _process(dt: float):
 		through.queue_redraw()
 	if depth != null:
 		depth.step(dt)
+	if ship != null and mates == null and g.crew.berths() > 0:
+		mates = CrewLife.new(g, self)
+	if mates != null and ship != null and arrive < 0.0 and launch < 0.0:
+		mates.step(dt)
 	hud.queue_redraw()
 
 ## The lifts at both ends: their doors, and you going in or coming out.
@@ -1212,6 +1232,8 @@ func update_near():
 			near = {"kind": "lift", "p": l.front(), "lift": l}
 	if ops != null and ops.term_p != Vector2.INF and player.p.distance_to(ops.term_p + Vector2(0, 10)) < 24.0:
 		near = {"kind": "terminal", "p": ops.term_p}
+	if near == null and not player.seated and mates != null:
+		near = mates.near(player.p)
 	if not player.seated and g != null and g.get("dropped") != null:
 		var fl: Dictionary = g.dropped.in_reach()
 		if not fl.is_empty():
@@ -1246,6 +1268,10 @@ func interact():
 	if near == null or (repair != null and repair.busy()):
 		return
 	match str(near.kind):
+		"mate":
+			modal = CrewUI.Mate.new(g, self, near.c)
+			add_child(modal)
+			modal.closed.connect(func(): modal = null)
 		"floor":
 			g.dropped.take(near.it)
 		"repair":
@@ -1901,10 +1927,14 @@ func draw_room(v):
 			look = Folk.toward(n.p, float(n.face), player.p)
 		Folk.draw(v, who, n.p, n.face, floor_z(n.p), n.p.y + 0.1, float(n.walk), mv, arms, "", look)
 	draw_bots(v)
+	if staff != null:
+		staff.draw(v, t)
 	if ops != null:
 		ops.draw(v, t)
 	if ship != null and not exterior and arrive < 0.0 and launch < 0.0:
 		draw_crew(v, t)
+		if mates != null and arrive < 0.0 and launch < 0.0:
+			mates.draw(v)
 	if buddy != null:
 		buddy.draw(v)
 	if g.get("guided") != null:
@@ -2051,7 +2081,7 @@ class Hud extends Control:
 		elif room.player.seated:
 			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")
 		elif room.near is Dictionary:
-			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
+			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else "{interact} " + str(room.near.label) if str(room.near.kind) == "mate" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
 				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
 				"terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")

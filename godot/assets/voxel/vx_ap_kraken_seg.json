@@ -1,0 +1,12 @@
+{
+ "name": "vx_ap_kraken_seg",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 30,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

@@ -112,10 +112,10 @@ func _arms(v, u: Dictionary, base: String, ang: float, s: Dictionary):
 # ------------------------------------------------------------ companions
 
 ## Poses a bot has: frames of its walk. Look, cheer and work have two each.
-const WALK := {"vx_bot_tink": 4, "vx_bot_rollo": 8, "vx_bot_glim": 2}
+const WALK := {"vx_bot_tink": 4, "vx_bot_rollo": 8, "vx_bot_glim": 2, "vx_bot_glimmer": 2}
 ## World units it covers in one walk cycle. Rollo's is a quarter turn of its
 ## ball (its plates repeat), so it rolls without slipping.
-const STRIDE := {"vx_bot_tink": 15.0, "vx_bot_rollo": 8.8, "vx_bot_glim": 30.0}
+const STRIDE := {"vx_bot_tink": 15.0, "vx_bot_rollo": 8.8, "vx_bot_glim": 30.0, "vx_bot_glimmer": 30.0}
 
 ## The model a bot shows. pose: "", walk, look, cheer or work; t: seconds;
 ## gone: how far it has walked.
@@ -123,7 +123,7 @@ static func bot_pose(model: String, pose: String, t: float, gone := 0.0) -> Stri
 	match pose:
 		"walk":
 			var n := int(WALK.get(model, 1))
-			if model == "vx_bot_glim":
+			if model in ["vx_bot_glim", "vx_bot_glimmer"]:
 				return model + "_walk%d" % (int(t * 4.0) % 2)
 			return model + "_walk%d" % (int(fposmod(gone / float(STRIDE.get(model, 12.0)), 1.0) * n) % n)
 		"look":

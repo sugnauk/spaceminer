@@ -273,6 +273,7 @@ var loot_log: Array = []
 var prompt := ""
 var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
+var glimmer = preload("res://src/onfoot/glimmer.gd").new(self)      # the Oruun's light, if it follows you
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
 var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
@@ -438,7 +439,11 @@ func stats() -> Dictionary:
 
 func room_centre(i: int) -> Vector2:
 	var r: Rect2i = rooms[i]
-	return (Vector2(r.position) + Vector2(r.size) * 0.5) * T
+	var c := (Vector2(r.position) + Vector2(r.size) * 0.5) * T
+	# A hand-drawn deck may have its biggest piece right there.
+	if layout != null and not layout.drawn.is_empty():
+		return layout.clear_near(c)
+	return c
 
 func carve(r: Rect2i):
 	for y in range(r.position.y, r.end.y):
@@ -954,6 +959,7 @@ func _process(dt: float):
 	step_crew(dt)
 	step_mission(dt)
 	acts.step(dt)
+	glimmer.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
@@ -1251,7 +1257,7 @@ func player_bob(pose: String) -> float:
 	if float(player.roll) > 0.0:
 		return 0.0                    # a low slide (acts.gd)
 	if pose.begins_with("act:"):
-		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving else 0.0) + might.lift()
+		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
 	if pose in ["aim", "low", "idle"]:
 		return 0.0
 	if pose.begins_with("aim_"):
@@ -4120,6 +4126,7 @@ func draw_room(v):
 	might.draw(v)
 	feel.draw(v)
 	acts.draw(v)
+	glimmer.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights (the lamps themselves are in the light map, relight(); a kind
 	# of site can keep some live, live_lamp(), such as flickering ones)

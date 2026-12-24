@@ -8,6 +8,7 @@ extends RefCounted
 ## happens until you press it.
 ##
 ## In priority order (the first that applies wins):
+##   deep     over the split in a giant's moon: fly in (careers/deep_hunts.gd)
 ##   dock     an exchange's docking lane or entry beacon, or your base pad
 ##            (exchange_dock.port_here(): keyed off ports(), not offsets)
 ##   recover  beside your parked capital ship: land aboard (flagship.gd)
@@ -62,6 +63,8 @@ func _find() -> Dictionary:
 	var o: Dictionary = g.finale.prompt() if g.get("finale") != null else {}
 	if o.is_empty():
 		o = g.wfinale.prompt()
+	if o.is_empty():
+		o = g.dhunts.prompt()
 	if o.is_empty():
 		o = _dock()
 	if o.is_empty():

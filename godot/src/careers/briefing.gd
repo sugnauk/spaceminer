@@ -28,6 +28,7 @@ const POOLS := {
 	"extract": ["fast", "hull"], "jumpers": ["hull", "fast"], "salvage": ["fast", "hull"],
 	"prospect": ["fast"], "combat": ["hull", "fast"], "convoy": ["all", "hull"], "blockade": ["unseen", "hull"],
 	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"], "rivallab": ["hull", "fast"], "prize": ["fast", "hull"], "lift": ["ghost", "fast"],
+	"bells": ["fast"], "choir": ["hull"], "hush": ["fast", "hull"], "tune": ["fast", "hull"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
@@ -68,6 +69,30 @@ const LINES := {
 	"plunder": [
 		"Convoy off {place}, {n} fat freighters and an escort that thinks it's enough. We need one more gun. Stop {need} of them before they jump. We split the haul.",
 		"No names on the radio. {place}, {n} freighters. Shoot the engines, not the cargo. Your share's waiting at the Rock.",
+	],
+	"deep": [
+		"There's a moon off {place} with a split in its side, and something in there eats light. The tunnels are narrow, so go in something small. Shoot where it glows, and don't be in front of it.",
+		"Off {place}: a moon that breathes. It chewed those tunnels itself, so it knows them better than you do. Go in small, find the hollow, and don't let it get at the crystal.",
+	],
+	"bells": [
+		"Six glass bells for one of our ships off {place}. They were blown on this deck, and they do not travel well. Fly as if somebody were asleep in your hold.",
+		"A crew off {place} has been singing without bells for a month, and it shows. Take them these. If one cracks you will hear it, and so will they.",
+	],
+	"choir": [
+		"{n} of our skiffs are leaving from {place}. Pirates know what we carry and that we do not shoot first. Fly inside the song: it holds your hull together as well as it holds ours.",
+		"The young ones want to go by {place} because the echo is good there. The pirates like the echo too. Stay close to them, please.",
+	],
+	"hush": [
+		"One of our ships stopped singing off {place}. An Oruun ship does not stop singing. We have no beacon to give you, only this: go there, and listen.",
+		"We lost their note off {place}, in the middle of a word. If they can still move their hands they will be dropping lamps behind them. Look for those.",
+	],
+	"tune": [
+		"The lane chimes off {place} have gone flat. {n} of them. Ships drift when the lanes are out of tune, and then we are asked to find the ships.",
+		"Chimes are simple. Each has one distance where it can hear you. Sit there, breathe with it, and it remembers its note. {n} of them, off {place}.",
+	],
+	"deep_nebula": [
+		"There's a cloud off {place} with the bones of something in it, and another of the same swimming underneath. Go in along the ribs, in something small. Shoot the gold lamps on its sides when it's out of the cloud. They're all it has.",
+		"Off {place}: old bones, bad lightning, and gold lights moving where nothing should be. Don't boost near the eels. When the cloud glows under you, move.",
 	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
@@ -113,7 +138,7 @@ func briefing(o: Dictionary) -> Dictionary:
 		var who: String = g.people.name_of(str(o.who)) if g.get("people") != null else str(o.get("who", ""))
 		return {"from": from, "text": str(o.brief), "sign": who}
 	var kind := str(o.get("kind", ""))
-	var opts: Array = LINES.get("sweep" if o.has("sweep") else kind, [])
+	var opts: Array = LINES.get("sweep" if o.has("sweep") else "deep_nebula" if str(o.get("beast", "")) == "nebula" else kind, [])
 	if opts.is_empty():
 		return {"from": from, "text": "", "sign": ""}
 	var id := int(o.get("id", 0))
@@ -201,8 +226,12 @@ func objectives(o: Dictionary) -> Array:
 			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
 		"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 			steps = g.sjobs.steps(o, here, go)
+		"bells", "choir", "hush", "tune":
+			steps = g.ojobs.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":
 			steps = g.wjobs.steps(o, here, go)
+		"deep":
+			steps = g.dhunts.steps(o, here, go)
 		"talk" when o.has("mother"):
 			steps = [[go, here], ["Dock with %s" % str(o.mname), not (o.get("seen", []) as Array).is_empty()]]
 			var left: Array = g.story.stops_aboard(str(o.mother))

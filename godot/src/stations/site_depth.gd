@@ -209,6 +209,8 @@ func _frames():
 
 ## Lashed freight in the big holds and bays, with room to walk all round it.
 func _freight():
+	if not s.layout.drawn.is_empty():
+		return                       # it has its own things in it
 	var keep: Array = [s.player.p, s.exit_p, s.layout.cargo_p] + _fixtures()
 	for l in [s.enemies, s.crates, s.cargo, s.hostages, s.allies, s.drops]:
 		for e in l:
