@@ -120,6 +120,7 @@ const Flagship := preload("res://src/planets/flagship.gd")
 var store = null                  # the walk-in flagship stores of an outpost (flagship.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
+var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
@@ -263,6 +264,8 @@ func setup(game, o := {}):
 	terrain.lamps = []
 	if str(map.kind) == "city":
 		city_light()
+		if street == null and map.has("keepers") and bool(map.get("whole", false)) and g.get("routines") != null and str(site.get("faction", "")) != "vharr":
+			day = load("res://src/planets/city_day.gd").new(self)
 	else:
 		for l in map.lamps:
 			terrain.lamps.append([l, 30.0, float(look.get("lamp_r", 110.0)), look.lamp, float(look.lamp_k)])
@@ -478,9 +481,9 @@ func _traffic_draw(v):
 			v.add_light(p + Vector2(float(vh.dir) * 30.0, 0), ground_lift(p) + 10.0, 60.0, Color(1.0, 0.9, 0.7), 0.6)
 	for kp in keepers:
 		var p2: Vector2 = kp.p
-		if visible_at(p2, 30.0):
+		if visible_at(p2, 30.0) and not kp.has("away"):
 			if not kp.has("folk"):
-				kp["folk"] = Folk.make(Folk.keeper_job(str(ShopItems.ZONES[int(kp.zone)].id)) if kp.has("zone") else "vendor", int(p2.x + p2.y))
+				kp["folk"] = Folk.make(Folk.keeper_job(str(kp.zone)) if kp.has("zone") else "vendor", int(p2.x + p2.y))
 			Folk.keeper(v, kp, ground_lift(p2), p2.y, t, player.p)
 
 ## v0.94 which part of a capital city the scene opens on: the district the
@@ -1457,6 +1460,8 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	if day != null and not calm:
+		day.step(dt)
 	if street != null and pfly == null:
 		street.step(dt)
 	if talk != null:
@@ -1568,6 +1573,9 @@ func step_npcs(dt: float):
 			continue                    # across the city, out of sight
 		if street != null and street.npc(n, dt):
 			continue                    # running for cover
+		if day != null and n.has("rt"):
+			day.person(n, dt)
+			continue
 		n.wait = float(n.wait) - dt
 		if float(n.wait) <= 0.0:
 			n.to = map.focus + Vector2(rng.randf_range(-20, 20) * T, rng.randf_range(-6, 4) * T)
@@ -2331,6 +2339,8 @@ func draw_room(v):
 		depth.draw(v)
 	if store != null:
 		store.draw(v)
+	if day != null:
+		day.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
 	if giant != null:
@@ -2359,8 +2369,11 @@ func draw_room(v):
 				var near_you: bool = player.p.distance_to(n.p) < 46.0
 				var r := Folk.dice(n.folk, 1)
 				var arms := ("drink0" if r < 0.1 else ("slate0" if r < 0.2 else ("carry" if r < 0.28 else ""))) if n.moving else Folk.doing(n.folk, "idle", t)
-				var turn := Folk.toward(n.p, float(n.face), player.p) if near_you else Folk.glance(n.folk, t) * (0.5 if n.moving else 1.0)
-				Folk.draw(v, n.folk, n.p, n.face, ground_lift(n.p), n.p.y + 0.1, float(n.walk), n.moving, arms, "", turn)
+				if day != null:
+					var a: String = day.arms(n)
+					arms = arms if a == "-" else a
+				var turn := Folk.toward(n.p, float(n.face), player.p) if near_you or n.has("hail") else Folk.glance(n.folk, t) * (0.5 if n.moving else 1.0)
+				Folk.draw(v, n.folk, n.p, n.face, ground_lift(n.p), n.p.y + 0.1, float(n.walk), n.moving, arms, str(n.get("legs", "")), turn)
 				continue
 			if base == "plate":              # the landing zone's guards, in a set of their own
 				Folk.armoured(v, n.plate, n.p, float(n.face), Gait.pose(float(n.walk), true) if n.moving else "idle", ground_lift(n.p) + Gait.bounce(float(n.walk), n.moving), n.p.y + 0.1)
@@ -2479,6 +2492,8 @@ func draw_shade():
 		depth.shade(shade)
 	if store != null:
 		store.shade(shade)
+	if day != null:
+		day.shade(shade)
 	fauna.shade()
 	if giant != null:
 		giant.shade()
