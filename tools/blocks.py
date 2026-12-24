@@ -323,7 +323,10 @@ def main():
 
     import graffiti as G
 
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "godot", "assets", "graffiti.json")
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "godot")
+    path = os.path.join(root, "assets", "graffiti.json")
+    if "const BOOK := %d " % V.BOOK_NO["spray"] not in open(os.path.join(root, "src", "art", "wall_paint.gd")).read():
+        sys.exit("wall_paint.gd BOOK should be %d, voxlib.py's number of the book spray" % V.BOOK_NO["spray"])
     jobs = [("%s_%d" % (who, i), fn) for who, fns in G.PIECES.items() for i, fn in enumerate(fns) if len(sys.argv) < 2 or fn.__name__ in sys.argv[1:]]
     old = json.load(open(path)) if len(sys.argv) > 1 and os.path.exists(path) else {}
     with Pool(4) as p:

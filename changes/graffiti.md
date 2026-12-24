@@ -1,4 +1,4 @@
 bump: minor
-- All the graffiti is new: 25 sprayed pictures with thin, runny writing round them, from koi, a star whale and a snail to the political ones about tolls, the Senate and the Clans.
-- Every city and station has its own mix of graffiti, with bigger pieces on house fronts and long ones on terrace walls.
+- All the graffiti is new: 25 designs sprayed into the walls' own blocks, with quick hand lettering, writers' names, drips and overspray. Some are for fun (koi, a star whale, a snail), some political (tolls, the Senate, the Clans).
+- Every city and station has its own mix of graffiti, with big pieces on house fronts and long ones on terrace walls.
 - Gallows Rock has graffiti and posters on its walls at last.

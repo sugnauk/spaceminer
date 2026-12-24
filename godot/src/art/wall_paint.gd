@@ -14,7 +14,7 @@ extends RefCounted
 const DIR := "res://assets/voxel/"
 const FILE := "res://assets/graffiti.json"
 const INK := 192                 # voxlib.py BOOK0
-const BOOK := 14                 # voxlib.py BOOK_NO["spray"]
+const BOOK := 15                 # voxlib.py BOOK_NO["spray"]
 const FINE := 0.5                # blocks of a terrace or hall wall, in voxels
 const RIM := Vector2i(6, 5)      # what a wall's blockwork is wider and taller than its piece
 const FRONT := Vector2(76, 56)     # the room on a house, cells

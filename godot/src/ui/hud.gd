@@ -556,7 +556,9 @@ func update_alerts():
 	if rl != "":
 		list.append([Style.WARN, rl])
 	var low: bool = float(S.fuel) < g.ship.fuel_to_home() and g.fuel.pump_dist() > g.fuel.DOCK_R * 3.0
-	if low and not g.fuel.stranded():
+	if g.deep.inside():
+		pass                            # your tank waits outside with everything else
+	elif low and not g.fuel.stranded():
 		list.append([Style.WARN, "BINGO FUEL  •  not enough to get home\n%s return now" % g.controls.prompt("return")])
 	elif g.fuel.frac() < 0.25 and not g.fuel.stranded():
 		list.append([Style.WARN, "FUEL %d%%  •  %s return to refuel" % [int(g.fuel.frac() * 100.0), g.controls.prompt("return")]])
@@ -663,7 +665,7 @@ func update_tracker():
 		if guided_skip.text != str(gs.skip_btn.text):
 			guided_skip.text = str(gs.skip_btn.text)
 	_put(obj_head, "TUTORIAL" if tut else "OBJECTIVES")
-	ui.tracker.visible = not rows.is_empty() and not g.touch
+	ui.tracker.visible = not rows.is_empty() and not g.touch and not g.deep.inside()
 
 ## True while the guided start's step shows in the visor's tracker (in
 ## space): its own card then stays hidden (guided_start.gd asks this).
@@ -767,7 +769,7 @@ func refresh_hud():
 		front.d.erase("goal")      # the banner is in its place
 	front.visible = not front.d.is_empty()
 	for l in [ui.title, ui.title_sub, danger_lbl]:
-		l.visible = not front.visible      # the bar takes the place name's spot
+		l.visible = not front.visible and not g.deep.inside()      # the bar takes the place name's spot
 	ui.top_bar.position.y = (154.0 if not (front.d.get("goal", {}) as Dictionary).is_empty() else 104.0) if front.visible else 8.0
 	if front.visible:
 		front.queue_redraw()
@@ -777,7 +779,7 @@ func refresh_hud():
 		if t_ != "":
 			lt.append(t_)
 	_put(status_lbl, "  ·  ".join(lt))
-	status_lbl.visible = status_lbl.text != ""
+	status_lbl.visible = status_lbl.text != "" and not g.deep.inside()
 	update_crime()
 	var title_up: bool = ui.front != null and ui.front.title_active()
 	# prison: the card opens itself once per stay, then folds into the chip
@@ -953,6 +955,9 @@ func _prompt_line():
 	if not prompts.visible:
 		return
 	var items: Array = []
+	if g.deep.inside():                 # nothing here but the flying and the fight
+		prompts.set_items(context_prompts().slice(0, 6))
+		return
 	# v0.58: the interact key leads when there is something to use here
 	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
 	if not it.is_empty():
@@ -1132,7 +1137,7 @@ func _update_far():
 		return
 	var ls = g.get("lightspeed")
 	var on: bool = ls != null and ui.left_col.visible and not (g.get("scenes") != null and g.scenes.in_mode()) \
-		and not g.exchange.inside() and not g.pilot.claim_pending()
+		and not g.exchange.inside() and not g.pilot.claim_pending() and not g.deep.inside()
 	far.visible = on
 	if not on:
 		far.items = []
@@ -1201,6 +1206,12 @@ func _update_target():
 	target.subs = []
 	target.aim = -1
 	var keys: Array = g.combat.ENEMY_SUBS.duplicate()
+	if t.has("deep"):                   # a giant's weak place (galaxy/deep/)
+		keys = []
+		target.name_t = g.deep.name_of(t)
+		target.sub_t = _dist(float((t.p as Vector2).distance_to(g.S.player)))
+		target.has_shield = false
+		target.hull = g.deep.left_in(t)
 	if cls.get("static", false):
 		keys.erase("engines")     # batteries have no engines to hit
 	var short := {"engines": "ENG", "weapons": "WPN", "shields": "SHD"}

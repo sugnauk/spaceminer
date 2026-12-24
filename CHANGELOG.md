@@ -2,6 +2,25 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.318.0 (2026-12-24)
+
+- New hunt in space: Hedda Averill now also calls about giants that live inside moons, once you have killed one on foot. Find the split moon, fly down the tunnels in a small ship and fight the Moon worm in its nest.
+- The Moon worm fights in three phases with nine different attacks. Learn when to dodge, shoot the glowing bands between its plates, and stop it from eating its crystal to heal.
+- You get three tries each time you go in, and never lose your ship in there. If yours is too big for the tunnels, Hedda lends you a fighter.
+- What lives in the moon only wakes for you: leave and come back as often as you like, and she keeps the hunt if you drop it.
+
+## v0.317.2 (2026-12-24)
+
+- The lava in Anvilgate and Shaftside is calmer: mostly dark crust, a few thin glowing cracks, and slower.
+- Anvilgate's giant adverts are calmer: shorter furnace stacks with a low fire, and no more metal pouring down them.
+- Concordia's giant screens now hang between two slim masts instead of sitting in thick neon boxes.
+- The resin adverts in Resinhold are gone. Its giant adverts are now the biggest screens in any city: one bright picture each, on two thin stilts.
+
+## v0.317.1 (2026-12-24)
+
+- Giant beast trophies in your armoury are now toy figures of the whole beast on a stand, instead of a head on a plaque. The Great worm, Hillback, Ice kraken, Storm ray and Volcano crab each stand on a piece of their own country.
+- A figure from an Elite hunt stands on a gold base.
+
 ## v0.317.0 (2026-12-24)
 
 - A new giant beast for the big hunt: the Volcano crab, on worlds of ash and fire. Asleep it is a small volcano in a lake of lava. Watch it long enough and it looks back.

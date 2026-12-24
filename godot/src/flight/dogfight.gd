@@ -116,6 +116,8 @@ func pip(t: Dictionary) -> Vector2:
 ## True while you are in a fight: a hostile in gun range, or one still on
 ## its attack run (they loop out past gun range between passes).
 func in_fight() -> bool:
+	if g.get("deep") != null and g.deep.inside():
+		return g.deep.fighting()
 	if g.pilot.engaged():
 		return true
 	for s in g.S.worlds[int(g.S.current)].get("warships", []):

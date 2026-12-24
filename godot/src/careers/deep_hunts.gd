@@ -1,0 +1,224 @@
+extends RefCounted
+## Hedda Averill's work for a pilot who can fly something small (big_hunts.gd
+## is what she has for you on foot). Reached as g.dhunts. Once you have killed
+## a giant on the ground she rings about one that lives in space, and from
+## then on keeps one such hunt ready: a card in the Contracts app and on the
+## hub boards (entries()), taken from anywhere.
+##
+## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
+## glowing split in it stands off its planet. [Use] over the split takes you in
+## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
+## you LOAN for as long as you are inside; your own ship waits at the mouth.
+## Thrown out or gone out, the job stays and it has healed when you return.
+##
+## Job fields: beast (a key of deep.gd PLACES), went (times you have been in).
+## Store dhunts: {met, open {} (the one she has for you), next (play time she
+## may ring again), done (killed so far), husk {wi, p} (a dead moon, drawn
+## until you leave)}.
+
+const Hunts := preload("res://src/careers/big_hunts.gd")
+
+const KIND := "deep"
+const MINUTES := 14.0
+const EVERY := 3.0
+const GAP := 600.0                # play-time s from one hunt to the next call
+const LOAN := "partisan"
+const REACH := 210.0              # this close to the split you can go in
+const SCALE := 1.25               # units a texel of the moon's pictures (art/voxel/pipeline/moon_outside.py)
+const COL := Hunts.COL
+
+const HELLO := "Hedda again. Do you own anything small, pilot? There's a dead moon that isn't dead. It's split down the side, it glows, and the last crew who flew in to look only got as far as the first bend."
+const FOUND := ["Another moon's started to glow. They find each other's nests, I think. This one will be older.",
+	"I've a survey crew here who swear a moon breathed on them. I believe them. Bring something small."]
+const TAKE := "Something small, mind. If yours won't fit I'll have a fighter waiting at the mouth. Watch the walls: they light up before it comes through."
+const BACK := "You're out. Good. It'll have mended by the time you go back in, but you know its ways now, and it doesn't know yours."
+const DONE := "The light's gone out of that moon. I watched it go. Forty years, and I never thought of hunting one from a chair."
+
+var g
+var store_key := "dhunts"
+var auto := true                  # she rings by herself (off in tests)
+var wait := EVERY
+var moon: Node2D                 # how it looks from space
+var rng := RandomNumberGenerator.new()
+
+func _init(game):
+	g = game
+	auto = not g.smoke
+	rng.randomize()
+
+func store_default() -> Dictionary:
+	return {"met": false, "open": {}, "next": 0.0, "done": 0, "husk": {}}
+
+func store_migrate(s: Dictionary, _from_version: int):
+	s.merge(store_default())
+
+func st() -> Dictionary:
+	return g.stores.section(self)
+
+static func mine(o: Dictionary) -> bool:
+	return str(o.get("kind", "")) == KIND
+
+## The hunt you have taken, or {}.
+func active() -> Dictionary:
+	for o in g.S.contracts.active:
+		if mine(o):
+			return o
+	return {}
+
+## One giant brought down on foot, and she trusts you with these.
+func unlocked() -> bool:
+	return bool(g.bhunts.st().met) and g.giants.KINDS.keys().any(func(k): return g.giants.kills(k) > 0)
+
+# ----------------------------------------------------------------- the calls
+
+func step(dt: float):
+	wait -= dt
+	if wait > 0.0:
+		return
+	wait = EVERY
+	var husk: Dictionary = st().husk
+	if not husk.is_empty() and int(husk.wi) != int(g.S.current):
+		st().husk = {}
+	if auto and g.bhunts.now() >= float(st().next) and not g.scenes.in_mode() and not g.scenes.busy() and not g.combat.flag_down() and not g.law.in_prison():
+		ring()
+
+func ring() -> bool:
+	if not unlocked() or not (st().open as Dictionary).is_empty() or not active().is_empty():
+		return false
+	st().open = make()
+	g.bhunts.say(FOUND[rng.randi() % FOUND.size()] if bool(st().met) else HELLO)
+	st().met = true
+	g.notify("%s has a hunt for a small ship. See Contracts" % g.people.name_of(Hunts.WHO), COL)
+	return true
+
+## Each one is older than the last: Standard first, Elite from the fourth.
+func make(tier := -1) -> Dictionary:
+	var jb = g.jobs
+	if tier < 0:
+		tier = clampi(1 + int(st().done), 1, jb.TOP)
+	var wi: int = jb.site_for_tier(tier)
+	var c: Dictionary = g.S.contracts
+	var o := {"id": int(c.get("next", 1)), "faction": "", "kind": KIND, "beast": "moon", "res": -1, "n": 0, "planet": wi, "sector": -1, "key": "", "tier": tier,
+		"site": g.mothers.clear_spot(wi, jb.rim_pos(wi)), "who": Hunts.WHO, "went": 0}
+	c.next = int(o.id) + 1
+	o.text = "Kill what lives inside the split moon off %s. Small ships only" % jb.place_name(wi)
+	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
+	var reward := {"credits": g.pay.tidy(g.pay.job_pay(tier, MINUTES * jb.travel_mult(wi))), "items": jb.merge_items(jb.craft_reward(tier, top), jb.craft_reward(tier, top)), "rep": 0.0}
+	jb.maybe_blueprint({"tier": maxi(tier, 2) if int(st().done) > 0 else 3}, reward)      # the first always has one
+	o.reward = reward
+	return o
+
+func take() -> bool:
+	var o: Dictionary = st().open
+	if o.is_empty() or g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
+		return false
+	st().open = {}
+	g.S.contracts.active.append(o)
+	g.jobs.record(o, "taken")
+	g.jobs.on_accept(o)
+	g.bhunts.say(TAKE)
+	return true
+
+## You dropped it (jobs.on_abandon): she keeps it for you.
+func put_back(o: Dictionary):
+	st().open = o
+
+## Her card for the Contracts app and the boards (app_contracts.gd).
+func entries(app) -> Array:
+	var o: Dictionary = st().open
+	if o.is_empty():
+		return []
+	var e: Dictionary = app._e("deep:" + str(o.id), "combat", str(o.text), g.ui.job_reward_text(o, true), g.people.name_of(Hunts.WHO), false)
+	e.job = o
+	e.sig = true
+	e.desc = "%s  ·  %s" % [g.jobs.KIND_NAMES[KIND], "Your ship fits" if fits() else "She lends you a %s: yours is too big" % loan_name()]
+	e.log = g.jobs.log_key(o)
+	e.tier = int(o.tier)
+	e.where = "Around " + str(g.db.planets[int(o.planet)].name)
+	e.jumps = g.jobs.jumps(int(g.S.current), int(o.planet))
+	if g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
+		e.lock = "You already have %d space missions" % g.jobs.MAX_ACTIVE
+	else:
+		e.accept = func(): take()
+	return [e]
+
+# -------------------------------------------------------------- at the moon
+
+func fits() -> bool:
+	return str(g.db.hull(int(g.S.hull_id)).cls) == g.deep.CLS
+
+func loan() -> int:
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == LOAN:
+			return i
+	return int(g.S.hull_id)
+
+func loan_name() -> String:
+	return str(g.db.hull(loan()).name)
+
+## interact.gd: over the split.
+func prompt() -> Dictionary:
+	var o := active()
+	if o.is_empty() or int(o.planet) != int(g.S.current) or (g.S.player as Vector2).distance_to(o.site) > REACH:
+		return {}
+	return {"kind": "deep", "text": "Fly into the split" if fits() else "Take Hedda's %s into the split" % loan_name(), "short": "GO IN", "pos": o.site,
+		"held": "Lose whoever is after you first" if g.pilot.engaged() else "", "run": func(): return go_in()}
+
+func go_in() -> bool:
+	var o := active()
+	if o.is_empty() or g.deep.inside():
+		return false
+	o.went = int(o.get("went", 0)) + 1
+	g.deep.enter(str(o.beast), {"tier": int(o.tier) + 1, "hull": -1 if fits() else loan(), "on_end": func(how: String): came_out(how)})
+	return true
+
+func came_out(how: String):
+	var o := active()
+	if o.is_empty():
+		return
+	if how != "won":
+		g.bhunts.say(BACK)
+		return
+	st().done = int(st().done) + 1
+	st().next = g.bhunts.now() + GAP
+	st().husk = {"wi": int(o.planet), "p": o.site}
+	g.economy.complete(o)
+	g.bhunts.say(DONE)
+
+# -------------------------------------------------------- where, what, looks
+
+func target(o: Dictionary) -> Dictionary:
+	return {"planet": int(o.planet), "p": o.site, "label": "THE SPLIT MOON"}
+
+func steps(o: Dictionary, here: bool, go: String) -> Array:
+	return [[go, here], ["Fly into the split in the moon", false], ["Kill the Moon worm", false]]
+
+## The moon itself, a picture under the ships; the light in it comes and goes
+## slowly, as if it breathed, until what makes it is dead.
+func look():
+	var o := active()
+	var husk: Dictionary = st().husk
+	var wi := int(g.S.current)
+	var alive: bool = not o.is_empty() and int(o.planet) == wi
+	var on: bool = (alive or not husk.is_empty() and int(husk.wi) == wi) and not g.deep.inside()
+	if not on:
+		if moon != null:
+			moon.visible = false
+		return
+	if moon == null and not g.smoke:
+		moon = Node2D.new()
+		moon.show_behind_parent = true
+		for k in ["off", "on"]:
+			var q := Sprite2D.new()
+			q.texture = load("res://assets/deep/moon_%s.webp" % k)
+			q.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+			moon.add_child(q)
+		g.add_child(moon)
+		g.move_child(moon, g.vworld.layer.get_index())
+	if moon == null:
+		return
+	moon.visible = true
+	moon.position = o.site if alive else husk.p
+	moon.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
+	moon.get_child(1).visible = alive
+	moon.get_child(1).modulate.a = 0.62 + 0.38 * sin(g.time * 1.1)
