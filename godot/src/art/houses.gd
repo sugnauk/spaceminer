@@ -25,6 +25,12 @@ const DESIGNS := {
 	"ice": {                            # an ice city: painted boards, tanks, dishes, snow (city_ice.py)
 		"tall": ["lodge", "stilts", "dish", "sphere", "iceblock", "windmills", "palmhouse", "grand", "light", "dug"],
 		"low": ["igloos", "cabins", "sauna", "drift", "depot", "kennels", "domes", "hothouse", "garage", "school"]},
+	"sand": {                           # a walled desert city: mud, wind towers, glazed domes, shade cloth (city_sand.py)
+		"tall": ["windtower", "mudtowers", "mound", "hull", "terraces", "domes", "sunflower", "cliff", "waterjars", "dyers"],
+		"low": ["beehives", "souk", "tannery", "tents", "garden", "buggies", "bakery", "bones", "sundial", "stepwell"]},
+	"glass": {                          # a crystal city: grown crystal, cut and stained glass, lenses (city_glass.py)
+		"tall": ["geode", "cluster", "organ", "stained", "lens", "brilliant", "blowers", "columns", "spiral", "bottles", "cubes", "nautilus"],
+		"low": ["pyramids", "bells", "mosaic", "cutters", "hexes", "chimes", "aviary", "bottle", "mirrors", "prisms"]},
 }
 ## Livery slots the paint goes in: minerals nobody meets in a city.
 const SLOTS := [36, 37, 38, 39, 40, 41]
@@ -46,6 +52,12 @@ const PAINTS := {
 	"ice": [
 		["#a8453c", "#3f7f98", "#c89a44", "#5a6aa8", "#4f8a6a", "#a86a86"],
 		["#3a6fa0", "#b8603c", "#7a5a96", "#d0a850", "#3f8a86", "#8a4a56"]],
+	"sand": [
+		["#2f8f96", "#b0482f", "#d89a36", "#3f62a0", "#7a4a72", "#5f8a52"],
+		["#c0603a", "#3a8a7a", "#5a5a9a", "#d8b04a", "#a03f52", "#3f86a8"]],
+	"glass": [
+		["#7a52b0", "#3f9a9c", "#c0628e", "#4f74b8", "#c08a44", "#5a9468"],
+		["#4a6cc0", "#b0528a", "#3f8f7c", "#8a5fc0", "#c07a50", "#54a0b8"]],
 }
 const ROW := 24.0                       # one row of tiles
 

@@ -197,8 +197,8 @@ func test_houses():
 		var gone: Array = (Houses.models(look) + Houses.models(look, true)).filter(func(n): return Houses.reach(n) <= 0.0)
 		ok(gone.is_empty(), "%s: every house design has a model %s" % [look, str(gone)])
 	var streets: Array = []
-	for key in ["city_gibbet", "city_terra", "city_resinhold", "city_forgeheart", "city_boreal"]:
-		var set_: Dictionary = Houses.DESIGNS[{"city_resinhold": "hive", "city_forgeheart": "rust", "city_boreal": "ice"}.get(key, "neon")]
+	for key in ["city_gibbet", "city_terra", "city_resinhold", "city_forgeheart", "city_boreal", "city_warhall", "city_lumen"]:
+		var set_: Dictionary = Houses.DESIGNS[{"city_resinhold": "hive", "city_forgeheart": "rust", "city_boreal": "ice", "city_warhall": "sand", "city_lumen": "glass"}.get(key, "neon")]
 		var m: Dictionary = Gen.generate(g.sites.site(key))
 		var hs: Array = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_ho_"))
 		var twins := 0
