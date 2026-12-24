@@ -70,6 +70,12 @@ func draw_world(node):
 	var cam: Camera2D = g.camera
 	var vs: Vector2 = g.view_world()
 	view = Rect2(cam.position + cam.offset - vs / 2.0, vs).grow(80)
+	if g.deep.inside():
+		occ_on = false
+		if near_node:
+			near_node.visible = false
+		g.deep.draw_world(self)
+		return
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
 	var vw = g.vworld
