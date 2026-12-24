@@ -81,7 +81,8 @@ func rise() -> float:
 
 # ---------------------------------------------------------------- asked for
 
-func add(kind: String, p: Vector2, r: float, a := 0.0, col := HOT, v := Vector2.ZERO, z := LIFT, dur := 0.0) -> bool:
+## order: what it sorts by (its own near edge when left out).
+func add(kind: String, p: Vector2, r: float, a := 0.0, col := HOT, v := Vector2.ZERO, z := LIFT, dur := 0.0, order := INF) -> bool:
 	if not on():
 		return false
 	if not g.drawer.visible(p, r * 2.0):
@@ -94,12 +95,13 @@ func add(kind: String, p: Vector2, r: float, a := 0.0, col := HOT, v := Vector2.
 				out = i
 				break
 		live.remove_at(out)
-	live.append({"kind": kind, "p": p, "v": v, "a": a, "r": r, "z": z, "t0": float(g.time), "dur": dur if dur > 0.0 else float(KINDS[kind][2]) if KINDS.has(kind) else 0.3, "col": col, "sd": randf()})
+	live.append({"kind": kind, "p": p, "v": v, "a": a, "r": r, "z": z, "t0": float(g.time), "dur": dur if dur > 0.0 else float(KINDS[kind][2]) if KINDS.has(kind) else 0.3, "col": col, "sd": randf(), "o": order})
 	return true
 
-## A shot got through to bare hull at p, coming off it along dir.
+## A shot got through to bare hull at p, coming off it along dir. It sorts by
+## where it struck, so the far side of a hull hides what is behind it.
 func spall(p: Vector2, dir: Vector2, r: float) -> bool:
-	return add("spall", p, r, dir.angle(), HOT, Vector2.ZERO, LIFT)
+	return add("spall", p, r, dir.angle(), HOT, Vector2.ZERO, LIFT, 0.0, p.y)
 
 ## The bubble round a ship: just clear of the hull it is drawn with.
 func bubble(s: Dictionary, least: float) -> float:
@@ -160,15 +162,15 @@ func _one(v, b: Dictionary, u: float):
 			if u < 0.5:
 				v.add_light(b.p, 14.0, r * 6.0, b.col, 1.2)
 		"puff":
-			Energy.puff(v, b.p, u, r / 12.0, Energy.NONE, float(b.z))
+			Energy.puff(v, b.p, u, r / 12.0, Energy.NONE, float(b.z), null if float(b.o) == INF else b.o)
 		"slag":
 			# tumbling, and swallowed by the hold at the end
-			Energy.mid(v, "vx_fx_slag_%d" % int(float(b.sd) * 2.99), b.p, float(b.z) + sin(u * PI) * 10.0, float(b.a) + u * 5.0, 1.0 if u < 0.7 else maxf(0.2, 1.0 - (u - 0.7) * 2.6), Energy.NONE, TOP + 40.0)
+			Energy.mid(v, "vx_fx_slag_%d" % int(float(b.sd) * 2.99), b.p, lerpf(float(b.z), TORCH_Z, u) + sin(u * PI) * 10.0, float(b.a) + u * 5.0, SLAG * (1.0 if u < 0.7 else maxf(0.2, 1.0 - (u - 0.7) * 2.6)), Energy.NONE, TOP + 40.0 if float(b.o) == INF else maxf(float(b.o), float(b.p.y)))
 		_:
 			var K: Array = KINDS[b.kind]
 			var sc := r / float(K[3])
 			var nm := str(K[0]) % clampi(int(u * int(K[1])), 0, int(K[1]) - 1)
-			Energy.mid(v, nm, b.p, float(b.z), float(b.a), sc, _tint(v, b.col), (b.p as Vector2).y + r)
+			Energy.mid(v, nm, b.p, float(b.z), float(b.a), sc, _tint(v, b.col), (b.p as Vector2).y + r if float(b.o) == INF else float(b.o))
 			if str(b.kind) == "dust" and u < 0.4:
 				v.add_light(b.p, 20.0, r * 2.5, HOT, 1.8 * (1.0 - u * 2.5))
 
@@ -320,28 +322,55 @@ func bite(v, p: Vector2, sc: float, t: float):
 
 # ---------------------------------------------------------------- salvage
 
-## The torch on a hulk: a steady beam from the head on the nose, the cut, and
-## slag blown off ahead of it while there is hull to cut (salvage_beam.gd).
+## The torch on a hulk: a steady beam from the head on the nose down to the
+## metal, the cut burning in it, and slag blown off ahead while there is hull
+## to cut (salvage_beam.gd). All of it sorts with the hulk, not over the world.
 func _salvage(v, dt: float):
 	var sv = g.salvage
 	if not sv.beam_on:
 		return
 	var jet = sv.jet
+	var h: Dictionary = sv.hulk(sv.cut_id)
+	var near: float = maxf(float(h.p.y) if not h.is_empty() else 0.0, float(g.S.player.y)) + 1.0
 	var from: Vector2 = jet.emitter()
-	var to: Vector2 = from.lerp(sv.beam_to, minf(1.0, 0.2 + jet.spool))
-	_beam(v, from, to, 3.0 + 0.8 * jet.bite, TORCH, "plasma", 6.0, jet.CUT_Z)
+	var k := minf(1.0, 0.2 + jet.spool)
+	var to: Vector2 = from.lerp(jet.hit, k)
+	var z := lerpf(TORCH_Z, jet.top, k)
+	_torch(v, from, to, 3.0 + 0.8 * jet.bite, TORCH_Z, z, near)
 	v.add_light(from, 8.0, 34.0, TORCH, 1.1 * jet.spool)
-	v.add_light(to, 16.0, 60.0 + 40.0 * jet.bite, TORCH, 0.7 + 0.9 * jet.bite)
+	v.add_light(to, z + 6.0, 60.0 + 40.0 * jet.bite, TORCH, 0.7 + 0.9 * jet.bite)
 	if not jet.biting:
 		return
-	Energy.mid(v, "vx_fx_bite_%d" % posmod(int(g.time * 15.0), 6), to, jet.CUT_Z, 0.0, 0.75 * jet.bite, Energy.NONE, TOP + 30.0)
+	# the crown stands in the cut, its foot a little under the face
+	v.put("vx_fx_bite_%d" % posmod(int(g.time * 15.0), 6), to, 0.0, 0.62 * jet.bite, Energy.NONE, z - 1.5, near + 1.0)
 	slag_t -= dt
 	if slag_t <= 0.0 and dt > 0.0:
 		slag_t = 0.045
 		# it sprays on past the cut, away from you
 		var off := (to - from).normalized().rotated(randf_range(-0.9, 0.9))
-		g.vworld.add_debris({"p": to, "z": randf_range(8.0, 16.0), "v": off * randf_range(45.0, 130.0), "vz": randf_range(5.0, 45.0), "a": randf() * TAU,
-			"av": randf_range(-12.0, 12.0), "m": 49, "tint": 0.0, "s": 1, "life": randf_range(0.4, 0.9), "max": 0.0, "ore": false, "hot": 0.35})
+		g.vworld.add_debris({"p": to, "z": z + randf_range(0.0, 4.0), "v": off * randf_range(45.0, 130.0), "vz": randf_range(5.0, 45.0), "a": randf() * TAU,
+			"av": randf_range(-12.0, 12.0), "m": 49, "tint": 0.0, "s": 1, "life": randf_range(0.4, 0.9), "max": 0.0, "ore": false, "hot": 0.35, "y": near})
+
+const TORCH_Z := 6.0           # how high the salvage laser leaves the nose
+
+## The salvage beam: like _beam(), but it slopes from the nose to the metal.
+func _torch(v, a: Vector2, e: Vector2, w: float, za: float, ze: float, order: float):
+	if not _seen(a, e):
+		return
+	var n := clampi(int(a.distance_to(e) / 24.0), 1, 6)
+	for i in range(n):
+		Energy.beam(v, a.lerp(e, float(i) / n), a.lerp(e, float(i + 1) / n), v.energy(TORCH), g.time, clampf(w * 0.9, 3.0, 9.0), lerpf(za, ze, (i + 0.5) / n), "jet", order)
+
+## The salvage laser struck a hulk at p, z high, and the patch at from tore off:
+## sparks and bits of plating fly off along way. base: the hulk's own place, to
+## sort by.
+func tear(p: Vector2, from: Vector2, way: Vector2, z: float, base: float):
+	if not on():
+		return
+	add("spall", p, 12.0, way.angle(), HOT, Vector2.ZERO, z, 0.0, base + 3.0)
+	for i in range(4):
+		g.vworld.add_debris({"p": from, "z": z + 1.0, "v": way.rotated(randf_range(-1.1, 1.1)) * randf_range(35.0, 95.0), "vz": randf_range(15.0, 55.0), "a": randf() * TAU,
+			"av": randf_range(-10.0, 10.0), "m": [5, 7, 9][i % 3], "tint": 0.0, "s": 1 + i % 2, "life": randf_range(0.7, 1.3), "max": 0.0, "ore": false, "hot": 0.2 if i == 0 else 0.0, "y": base + 2.0})
 
 ## A hulk washed clean: its bare frame lets go all at once.
 func fall_apart(p: Vector2, r: float):
@@ -353,11 +382,19 @@ func fall_apart(p: Vector2, r: float):
 		g.vworld.add_debris({"p": p + off * randf() * r, "z": randf_range(2.0, 14.0), "v": off * randf_range(15.0, 70.0), "vz": randf_range(5.0, 40.0), "a": randf() * TAU,
 			"av": randf_range(-6.0, 6.0), "m": 7, "tint": 0.0, "s": 2, "life": randf_range(0.8, 1.6), "max": 0.0, "ore": false, "hot": 0.0})
 
-## A block came off a hulk at p: it tumbles back along the beam to your hold.
-func reel(p: Vector2):
+const SLAG := 0.5              # size of a block on its way
+const REEL_GAP := 0.3          # one in so many seconds: they must not hide the cut
+var reel_at := -1.0
+
+## A block came off a hulk at p, z high: it tumbles back along the beam to your
+## hold. base: the hulk's own place, to sort by.
+func reel(p: Vector2, z := 10.0, base := INF):
 	var me: Vector2 = g.S.player
 	var dur := clampf(p.distance_to(me) / 170.0, 0.35, 1.1)
-	add("slag", p, 9.0, randf() * TAU, HOT, (me - p) / dur, 10.0, dur)
+	if float(g.time) - reel_at < REEL_GAP and float(g.time) >= reel_at:
+		return
+	reel_at = float(g.time)
+	add("slag", p, 9.0, randf() * TAU, HOT, (me - p) / dur, z, dur, base)
 
 # ---------------------------------------------------------------- gravity
 

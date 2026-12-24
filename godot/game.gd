@@ -1480,8 +1480,8 @@ func fx_debris(p: Vector2, dir: Vector2, t: int, n: int):
 
 func fx_spark(p: Vector2, col: Color, power: float):
 	return effects.fx_spark(p, col, power)
-func fx_explosion(p: Vector2, size: float, t: int, rock := false):
-	return effects.fx_explosion(p, size, t, rock)
+func fx_explosion(p: Vector2, size: float, t: int, rock := false, seated := false, z := 0.0):
+	return effects.fx_explosion(p, size, t, rock, seated, z)
 
 func shake(a: float):
 	return effects.shake(a)

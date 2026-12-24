@@ -9,6 +9,10 @@ extends RefCounted
 ##    leaves a clean path. The hull comes off at salvage.gd scrape_rate(),
 ##    however you move; only time spent on bare frame is lost.
 ##  * The ship swings its nose round with the beam (face(), ship.gd).
+##  * It hits something: the cut sits on the metal at the height it has there
+##    (top), the metal round the spot glows and cools behind it (heat), and
+##    each patch that goes jolts the hulk away from you (kick, shove()) and
+##    throws a torn piece (strikes.gd tear()).
 ##  * Feedback: each patch rings a note, higher the longer you keep patches
 ##    coming; the beam's hiss thins out over bare frame; the last patches glint.
 ##
@@ -26,6 +30,10 @@ const SHIP_OFF := 1.5
 const SPOOL := 0.35               # seconds to full beam
 const STREAK := 1.6               # seconds a run of patches lasts without a new one
 const NOTES := [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+const HEAT_UP := 0.3               # seconds under the beam to glowing
+const COOL := 1.5                 # and to go dark again once it has moved on
+const TEAR := 0.16                # at most one torn piece and jolt in this many seconds
+const JOLT := 1.6                 # how far a jolt moves the hulk (looks only), world units
 const GLINT := 0.25               # share of the hull left when missed patches show
 
 var g
@@ -44,6 +52,13 @@ var want := Vector2.ZERO
 var mount := 0
 var id := ""                      # the hulk it is on
 var wear := {}                    # hulk id -> {block index: share worn}
+var heat := {}                    # hulk id -> {block index: how hot its face is, 0..1}
+var hit := Vector2.ZERO           # where the beam is seen to strike: the metal being cut nearest the spot,
+var top := CUT_Z                  # and how high it stands, both eased
+var kick := 0.0                   # the last jolt, dying down
+var kick_way := Vector2.ZERO
+var kick_id := ""
+var tear_t := 0.0
 var streak := 0
 var streak_t := 0.0
 # the sweep it makes by itself
@@ -76,6 +91,19 @@ func brush() -> float:
 func up() -> Vector2:
 	return Vector2(0, -CUT_Z * g.vworld.layer.view_tan) if g.vworld != null else Vector2.ZERO
 
+## The place on hulk h that shows at p, where you point: down the line of sight
+## to the first metal. Off the hulk, what lies at the height of the cut.
+func under(h: Dictionary, p: Vector2) -> Vector2:
+	if g.vworld != null:
+		var tilt: float = g.vworld.layer.view_tan
+		var z: float = float(sv.blocks(str(h.model)).depth) * 1.5
+		while z > 0.0:
+			var q := p + Vector2(0, z * tilt)
+			if sv.height_at(h, q) >= z:
+				return q
+			z -= 1.5
+	return p - up()
+
 ## The hardpoint nearest p, held for as long as the beam works.
 func _pick_mount(p: Vector2):
 	mount = 0
@@ -103,6 +131,7 @@ func turn_rate(rate: float) -> float:
 	return minf(rate * (0.4 if on else 1.0), SHIP_ON if on else SHIP_OFF)
 
 func rest(dt: float):
+	_cool(dt, [])
 	on = false
 	working = false
 	biting = false
@@ -156,14 +185,76 @@ func step(dt: float, h: Dictionary, at):
 	if not on:
 		on = spot.distance_to(want) < 16.0
 	biting = false
+	var hot: Array = []
+	var was_on := spool > 0.0
 	if on:
 		spool = minf(1.0, spool + dt / SPOOL)
+		hot = _under(h)
 		_wash(h, dt)
+	_cool(dt, hot)
+	_strike(h, hot, dt if was_on else INF)
 	bite = move_toward(bite, 1.0 if biting else 0.0, dt * 6.0)
+
+## The beam is as wide as a door, so its middle can be off the edge of what it
+## cuts, or over bare frame: it is drawn striking the nearest metal it is on.
+func _strike(h: Dictionary, hot: Array, dt: float):
+	var to := spot
+	if not hot.is_empty() and sv.height_at(h, spot) <= sv.frame_top():
+		var bd := INF
+		for u in hot:
+			var p: Vector2 = sv.block_pos(h, u[0])
+			if p.distance_squared_to(spot) < bd:
+				bd = p.distance_squared_to(spot)
+				to = p
+	if dt == INF:
+		hit = to
+		top = sv.height_at(h, to)
+		return
+	hit = hit.lerp(to, minf(1.0, dt * 14.0))
+	top = lerpf(top, sv.height_at(h, hit), minf(1.0, dt * 14.0))
+
+## The blocks of h the beam is on: [index, how much of it they get].
+func _under(h: Dictionary) -> Array:
+	var out: Array = []
+	for i in blocks_left(h):
+		var d: float = spot.distance_to(sv.block_pos(h, i))
+		if d < brush():
+			out.append([i, 1.0 - 0.75 * d / brush()])
+	return out
+
+## The metal under the beam heats up, the rest cools.
+func _cool(dt: float, under: Array):
+	tear_t = maxf(0.0, tear_t - dt)
+	kick = maxf(0.0, kick - dt * 6.0)
+	if not under.is_empty():
+		if not heat.has(id):
+			heat[id] = {}
+		for u in under:
+			var was := float(heat[id].get(u[0], 0.0))
+			heat[id][u[0]] = maxf(was, minf(float(u[1]), was + dt / HEAT_UP))
+	var hot := {}
+	for u in under:
+		hot[u[0]] = true
+	for hid in heat.keys():
+		var all: Dictionary = heat[hid]
+		for i in all.keys():
+			if hid == id and hot.has(i):
+				continue
+			all[i] = float(all[i]) - dt / COOL
+			if float(all[i]) <= 0.0:
+				all.erase(i)
+		sv.worn(hid)
+		if all.is_empty():
+			heat.erase(hid)
+
+## How far the last jolt has the hulk off its place (looks only).
+func shove(hid: String) -> Vector2:
+	return kick_way * JOLT * kick if hid == kick_id else Vector2.ZERO
 
 ## Full beam on p (dev tools).
 func show_at(p: Vector2):
 	spot = p
+	hit = p
 	spool = 1.0
 	bite = 1.0
 	biting = true
@@ -240,14 +331,10 @@ func _wash(h: Dictionary, dt: float):
 	var w: Dictionary = wear[hid]
 	var pour: float = dt * sv.scrape_rate(h)
 	for _again in range(4):
-		var under: Array = []
+		var under := _under(h)
 		var sum := 0.0
-		for i in blocks_left(h):
-			var d: float = spot.distance_to(sv.block_pos(h, i))
-			if d < brush():
-				var k := 1.0 - 0.75 * d / brush()
-				under.append([i, k])
-				sum += k * float(b.list[i].vol)
+		for u in under:
+			sum += float(u[1]) * float(b.list[u[0]].vol)
 		if under.is_empty():
 			return
 		biting = true
@@ -261,7 +348,7 @@ func _wash(h: Dictionary, dt: float):
 				continue
 			over += (worn - 1.0) * vol
 			w.erase(i)
-			_patch(sv.block_pos(h, i))
+			_patch(h, sv.block_pos(h, i))
 			sv.scrape(h, i)
 			if sv.stripped(hid):
 				wear.erase(hid)
@@ -280,8 +367,16 @@ func left(h: Dictionary) -> float:
 		part += float(w[i]) * float(b.list[i].vol)
 	return clampf(sv.hull_left(str(h.id)) - part / maxf(1.0, float(b.total)), 0.0, 1.0)
 
-## A patch is clean.
-func _patch(p: Vector2):
+## A patch is clean: a piece of it tears off, and the hulk feels it.
+func _patch(h: Dictionary, p: Vector2):
+	if tear_t <= 0.0:
+		tear_t = TEAR
+		kick_id = str(h.id)
+		kick_way = (p - emitter()).normalized()
+		kick = 0.0 if g.settings.get("motion", false) else 1.0
+		g.strikes.tear(hit, p, kick_way, top, h.p.y)
+		g.shake(0.5)
+		g.audio.play("hit_hull", p, -15.0, randf_range(0.6, 0.8))
 	streak = streak + 1 if streak_t > 0.0 else 0
 	streak_t = STREAK
 	g.audio.play("wash_tick", p, -13.0, pow(2.0, float(NOTES[mini(streak / 2, NOTES.size() - 1)]) / 12.0))
@@ -292,7 +387,7 @@ func _patch(p: Vector2):
 ## the patches you missed once most of it is gone.
 func draw(dr, h: Dictionary, lw: float):
 	var k := left(h)
-	var lift := up()
+	var lift := Vector2(0, -top * g.vworld.layer.view_tan) if g.vworld != null else Vector2.ZERO
 	dr.ci.draw_arc(spot + lift, brush(), 0, TAU, 28, Color(1.0, 0.8, 0.4, 0.22), lw)
 	dr.ci.draw_arc(spot + lift, brush(), -PI * 0.5, -PI * 0.5 + TAU * (1.0 - k), 28, Color(1.0, 0.86, 0.5, 0.95), lw * 1.4)
 	if k < GLINT:

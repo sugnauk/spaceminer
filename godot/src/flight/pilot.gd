@@ -562,6 +562,7 @@ func step_missiles(dt: float):
 		var hit := false
 		if tp != Vector2.INF and m_pos[i].distance_to(tp) < 16.0:
 			hit = true
+			var at := skin(t, tp, v)
 			if m_tgt[i] == -1:
 				g.damage.spread.slips.missile()
 				g.combat.hit_player(ENEMY_MISSILE_DMG, "rust", m_pos[i] - v)   # with the hit feedback (combat_fx.gd)
@@ -574,13 +575,28 @@ func step_missiles(dt: float):
 				else:
 					killed = g.combat.player_damage(wi, t, MISSILE_DMG)
 				if not killed and g.get("cfx") != null and g.combat.find(w, int(t.get("id", -1))) == t:
-					g.cfx.landed(t, m_pos[i], had > 0.0, float(t.get("hp", 0.0)) < hp0, false, g.dogfight.HIT_R.get(g.dogfight.size_of(t), 14.0))
+					g.cfx.landed(t, at, had > 0.0, float(t.get("hp", 0.0)) < hp0, false, g.dogfight.HIT_R.get(g.dogfight.size_of(t), 14.0))
 			if i >= m_pos.size():
 				break      # the hit destroyed your ship and cleared every missile
-			g.fx_explosion(m_pos[i], 14.0, -1)
+			g.fx_explosion(at, 14.0, -1, false, true, g.strikes.LIFT * (2.0 if at.y < tp.y else 1.0))
 		if hit or m_life[i] <= 0.0:
 			_remove_missile(i)
 		i -= 1
+
+## Where a missile flying along v meets the hull of ship t ({}: yours) at tp:
+## it goes off there and not on the middle of the ship. Looks only.
+func skin(t: Dictionary, tp: Vector2, v: Vector2) -> Vector2:
+	var half := Vector2(14.0, 9.0)
+	var a := float(g.S.facing) if t.is_empty() else float(t.get("a", 0.0))
+	if g.strikes.on():
+		var m: Array = [g.vworld.hull_name(), g.vworld.hull_scale()] if t.is_empty() else g.blasts._hull(t)
+		var size: Vector2 = g.vworld.layer.size_of(str(m[0])) * float(m[1]) * 0.5
+		if size.x > 0.0:
+			half = size
+	var d := -v.normalized().rotated(-a)
+	# the edge of an ellipse as long and wide as the hull: a little inside it,
+	# or just clear on the far side, where the hull would hide it
+	return tp + (-v.normalized()) * (1.05 if v.y > 0.0 and absf(v.y) > absf(v.x) else 0.75) / sqrt(pow(d.x / half.x, 2) + pow(d.y / half.y, 2))
 
 ## Gunships and heavier ships fire missiles at you from medium range.
 func enemy_missiles(w: Dictionary, dt: float):

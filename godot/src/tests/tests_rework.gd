@@ -1901,12 +1901,22 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 		off = maxf(off, absf(sv.block_pos(h, int(i)).y - hulk.p.y - 10.0))
 	ok(sv.hulk_state(hid).cut.size() >= 3 and off <= J.brush() + 6.0, "pointing washes a path where you sweep (%d patches, %.0f off the line)" % [sv.hulk_state(hid).cut.size(), off])
 	ok(J.left(h) < sv.hull_left(hid) and sv.hulk_tex(h) != null, "half worn patches show and count")
+	# the hit: the metal glows where the beam is and cools behind it, each patch
+	# jolts the hulk, and the cut is drawn at the height the metal has now
+	ok(J.heat.has(hid) and not J.heat[hid].is_empty(), "the metal glows under the beam")
+	ok(J.kick_id == hid and J.shove(hid).length() <= J.JOLT and J.shove("other") == Vector2.ZERO, "a patch going jolts its own hulk")
+	var gone := int(sv.hulk_state(hid).cut[0])
+	var still: int = J.blocks_left(h).filter(func(i): return not J.wear[hid].has(i))[0]
+	ok(sv.height_at(h, sv.block_pos(h, still)) > 0.0 and sv.height_at(h, sv.block_pos(h, gone)) < float(bl.depth) * 1.5, "the metal has a height to hit")
+	ok(sv.height_at(h, h.p + Vector2(2000, 0)) == 0.0, "and none off the hulk")
 	# pointing behind you, the head takes its time
 	var a0: float = J.ang
 	for i in range(30):
 		sv.step(dt, true, false, g.S.player + Vector2(10, 100))
 	ok(absf(wrapf(J.ang - a0, -PI, PI)) < 0.5, "it can't whip round")
-	sv.step(dt, false, false)
+	for i in range(int(J.COOL * 60.0) + 5):
+		sv.step(dt, false, false)
+	ok(J.heat.is_empty() and J.shove(hid) == Vector2.ZERO, "and it all cools and settles once the beam is off")
 	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
 	g.S.facing = PI
 
