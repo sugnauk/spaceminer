@@ -251,7 +251,7 @@ func _draw_shade():
 ## Whether the hull is drawn in one piece, wings and all: walked in space
 ## with a deck that sits inside her outline.
 func shell() -> bool:
-	return ship != null and ship.shaped and fold <= 0.0
+	return ship != null and fold <= 0.0 and (ship.shaped or ShipLayout.GROWN.has(ship.hull))
 
 func _draw_parts(v):
 	for l in live.lights:

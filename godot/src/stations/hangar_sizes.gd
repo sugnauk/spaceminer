@@ -91,8 +91,8 @@ static func spec(size: String) -> Dictionary:
 				"lamp": {"col": Color(1.0, 0.84, 0.6), "h": 40.0, "r": 200.0, "every": 7},
 				"sun": 0.9, "amb": Color(0.24, 0.26, 0.32)}
 		"M":
-			return {"w": 92, "h": 46, "bay_d": 36, "side": SIDE, "cls": "M", "name": "HANGAR M",
-				"bays": _row(3, 26, SIDE, "M", 17.0), "zoom": 2.6, "wide": 0.95, "pace": 1.15,
+			return {"w": 110, "h": 56, "bay_d": 46, "side": SIDE, "cls": "M", "name": "HANGAR M",
+				"bays": _row(3, 32, SIDE, "M", 22.0), "zoom": 2.6, "wide": 0.95, "pace": 1.15,
 				"lamp": {"col": Color(1.0, 0.86, 0.66), "h": 70.0, "r": 300.0, "every": 9},
 				"sun": 0.85, "amb": Color(0.23, 0.26, 0.31)}
 		"L":

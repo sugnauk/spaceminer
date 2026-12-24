@@ -62,7 +62,35 @@ const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 ## Hulls drawn bigger than their class, so the rooms aboard sit inside their
 ## outline: `k` times the size, the stern running on `aft` tiles past the
 ## ramp's foot, and the share of the beam left with the wings folded.
-const GROWN := {"nightjar": {"k": 1.4, "aft": 2.0, "folded": 0.79}}
+const GROWN := {
+	"aurelia": {"k": 1.15, "aft": 3.0},
+	"blackcap": {"k": 1.35, "aft": 4.0},
+	"broadsword": {"k": 1.3, "folded": 0.7},
+	"chamberlain": {"k": 1.3},
+	"consul": {"k": 1.1},
+	"duskwing": {"k": 1.4, "folded": 0.6},
+	"heron": {"k": 1.4, "aft": 1.0, "folded": 0.45},
+	"lodestar": {"k": 1.45},
+	"quarryman": {"k": 1.1},
+	"strix": {"k": 1.35, "aft": 1.0, "folded": 0.85},
+	"nightjar": {"k": 1.4, "aft": 2.0, "folded": 0.79},
+	"cataphract": {"k": 1.15},
+	"cutter": {"k": 1.15},
+	"eclipse": {"k": 1.35},
+	"ghostrunner": {"k": 1.35},
+	"halberd": {"k": 1.45},
+	"hawkmoth": {"k": 1.4, "folded": 0.83},
+	"kestrel": {"k": 1.2},
+	"kingfisher": {"k": 1.08, "aft": 1.0},
+	"lancer": {"k": 1.35},
+	"lifeline": {"k": 1.1},
+	"mule": {"k": 1.25},
+	"pilgrim": {"k": 1.25},
+	"scrapjaw": {"k": 1.15},
+	"seeker": {"k": 1.6},
+	"sparrow": {"k": 1.35},
+	"wraith": {"k": 1.15},
+}
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.
 const MAX_COLS := 21
