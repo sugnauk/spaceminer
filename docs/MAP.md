@@ -23,7 +23,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `buildkit` (parts for any building: wall and roof textures, windows, shop fronts, roofs) + `city_plain` (ordinary housing of every capital, a row a kind) + `city_skins` (each city's colours for it) + `city_towers` (the towers behind every capital, the port's terminal and control tower) + `city_houses` (builds them all; the neon cities' feature buildings) + `city_hive` (the Vharr city's, grown) + `city_rust` (the furnace cities') + `city_ice` (the ice cities') + `city_sand` (the walled desert cities') + `city_glass` (the crystal cities')
 - `wonders` + `wonders_cities` + `wonders_stations` + `wonders_decks` + `wonder_kit` (the one great piece of each place and its small finds; the capitals' machines, water and gardens; the stations' pieces; those of the criminal bases, motherships and war bases; what they are drawn with)
 - `flagship` (the walk-in flagship stores of an outpost: floors, walls, showpieces, forge, build berth) + `flagship_halls` (their armour hall and food hall: the giant suit in parts, fitting bay, press, the fire and its belt of dishes)
-- `outpost_homes` (two houses for every planet outpost with its own plan) + `outpost_marks` (their landmarks) + `outpost_bridges` (their bridges, piece by piece) + `outpost_second` (houses, landmarks, tracks and walls of the second nine) + `outpost_third` (the third nine, with mirrors, grain, lamp posts and the gas pipe)
+- `outpost_homes` (two houses for every planet outpost with its own plan) + `outpost_marks` (their landmarks) + `outpost_bridges` (their bridges, piece by piece) + `outpost_second` (houses, landmarks, tracks and walls of the second nine) + `outpost_third` (the third nine, with mirrors, grain, lamp posts and the gas pipe) + `outpost_fourth` (the fourth nine, with pool lips, deck skirts, the company wall, lightning rods and ribs)
 - `deserted`
 - `facility`
 - `bunker`
@@ -180,6 +180,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - their trust
 - work and gifts in `factions/kith.gd`
 - `careers/oruun_jobs.gd` on `careers/kith_jobs.gd` (what both races' jobs share)
+- `careers/joint_jobs.gd` (the joint projects with Corvane and Tidewright; models `art/voxel/pipeline/joint_things.py`)
 - `stations/kith_desk.gd` (stills: `tools/kith_shot.gd`)
 - crowd life in `station_crowd.gd`
 - what crowds say about you in `crowd_talk.gd`
@@ -323,6 +324,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - freight (freight charters: containers towed behind your ship, the swing, pirates who cut them off, hired escorts; `make()`, `cars()`, `tail()`)
 - side_jobs → `sjobs` (police patrols, convoy raids, satellite repair and theft, rival labs, whole ships and dock thefts)
 - oruun_jobs → `ojobs` (the Oruun's bells, choir, silent ship and lane chimes) + thessil_jobs → `tjobs` (the Thessil's sowing run, rounds, seed pods and blight), both on kith_jobs
+- joint_jobs → `jjobs` (the six missions of the two joint projects that make you a Partner)
 - conflict_jobs → `cjobs`
 - war_jobs → `wjobs` (the war room: mothership supply, scouting, war base sabotage)
 - war_side → `war` (who you went to war with)
@@ -516,7 +518,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - airlock_seq
 - panels
 
-## `factions/` (test groups: core, diplomacy, kith, thessil)
+## `factions/` (test groups: core, diplomacy, kith, thessil, joint)
 
 - factions
 - reputation

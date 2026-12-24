@@ -63,7 +63,7 @@ func raw(i: int) -> int:
 func plan(i: int, how: String) -> Dictionary:
 	var w: Dictionary = WAYS[how]
 	var n := raw(i)
-	var each: float = g.industry.market_price(i)
+	var each: float = g.industry.market_price(i, n)
 	var was: float = each * n + g.industry.clean_extra(i)
 	return {"raw": n, "n": int(floor(n * float(w.keep))), "was": was, "cr": was * float(w.pay), "t": float(w.t)}
 
@@ -84,7 +84,7 @@ func start(i: int, how: String) -> bool:
 	if g.S.get("clean_ore") is Dictionary:
 		g.S.clean_ore.erase(str(i))
 	var b := {"si": g.merchant.here_si(), "i": i, "raw": int(p.raw), "n": int(p.n), "how": how, "t0": float(g.S.play_time),
-		"add": maxf(0.0, float(p.cr) - g.industry.market_price(i) * int(p.n)), "ready": float(g.S.play_time) + float(p.t)}
+		"add": maxf(0.0, float(p.cr) - g.industry.market_price(i, int(p.n)) * int(p.n)), "ready": float(g.S.play_time) + float(p.t)}
 	st().batches.append(b)
 	g.audio.play("crunch", Vector2.ZERO)
 	if not g.smoke:
