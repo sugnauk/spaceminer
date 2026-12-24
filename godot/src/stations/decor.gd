@@ -117,6 +117,7 @@ func _init(game):
 static func _all() -> Dictionary:
 	var out := PIECES.duplicate()
 	out.merge(Keepsakes.rows())
+	out.merge(preload("res://src/galaxy/odd_rocks.gd").rows())      # what you broke out of a rock yourself
 	return out
 
 # ------------------------------------------------------------------ store

@@ -62,6 +62,7 @@ func fresh():
 		g.titans.clear()
 		g.msiege.clear()
 	g.mothers.clear()
+	g.freight.clear()
 	g.dens.clear()
 	g.kith.clear()
 	g.ojobs.clear()
@@ -117,6 +118,8 @@ const GROUPS := {
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
 	"mining": "res://src/tests/tests_mining.gd",
+	"cargo": "res://src/tests/tests_cargo.gd",
+	"freight": "res://src/tests/tests_freight.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"duels": "res://src/tests/tests_duels.gd",
@@ -3170,7 +3173,7 @@ func test_ferries():
 func test_perf():
 	var VW = preload("res://src/art/voxel_world.gd")
 	var same := true
-	for k in range(VW.ROCK_VARIANTS):
+	for k in range(VW.ROCK_VOLUMES):
 		var a: Dictionary = VW.load_volume(k)
 		var b: Dictionary = VW.decode_volume(k)
 		for key in ["s", "z", "top", "bot", "tmat", "mat", "foot", "under", "ao", "tips", "top_max"]:

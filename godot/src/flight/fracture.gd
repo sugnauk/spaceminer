@@ -10,6 +10,8 @@ extends RefCounted
 ## Only the player's own target has a charge. It lives here and not in the save:
 ## a rock you leave for a few seconds has cooled down.
 
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
+
 const BIG := 38.0               # a rock this size and up has to be charged
 const KEEP := 5.0               # seconds a rock you stopped cutting stays warm
 const COLD := 0.35              # how hard the beam bites below the band
@@ -58,6 +60,9 @@ static func big(r: Dictionary) -> bool:
 	return not r.is_empty() and not r.has("frag") and float(r.size) >= BIG
 
 func temper_of(r: Dictionary) -> int:
+	var odd := Odd.kind(r)
+	if odd != "":
+		return {"gas": 0, "molten": 2, "heart": 2}.get(odd, 1)
 	if r.has("layers") or r.get("rare", false):
 		return 2 if float(r.size) >= 110.0 else 1
 	return [0, 0, 1, 0, 1, 2, 0, 1][posmod(int(r.id) * 5 + int(r.get("shape", 0)), 8)]
@@ -65,8 +70,10 @@ func temper_of(r: Dictionary) -> int:
 func temper(r: Dictionary) -> Dictionary:
 	return TEMPERS[temper_of(r)]
 
-## Where the green starts and ends on rock r.
+## Where the green starts and ends on rock r. Low, while there is gas in it.
 func band(r: Dictionary) -> Vector2:
+	if Odd.gas(r) > 0.0:
+		return Odd.GAS_BAND
 	var h := float(temper(r).half)
 	return Vector2(mid - h, mid + h)
 
@@ -102,13 +109,17 @@ func take(r: Dictionary):
 	wi = int(g.S.current)
 	mid = 0.62 + 0.14 * fposmod(float(rid) * 0.618, 1.0)
 	surge_t = float(temper(r).every)
+	g.odd.began(r)
 
 ## A pilot who isn't a person (tests, bots) lets go before it gets too hot.
 func lets_go() -> bool:
 	if not g.bot_fire:
 		return false
 	var r := rock()
-	return not r.is_empty() and charge > mid + float(temper(r).half) * 0.3
+	if r.is_empty():
+		return false
+	var b := band(r)
+	return charge > lerpf(b.x, b.y, 0.65) or g.odd.flaring()
 
 ## The trigger is held on rock r. Returns what the laser's work is worth on it.
 func push(dt: float, r: Dictionary, dps: float, flags: int) -> float:
@@ -122,6 +133,7 @@ func push(dt: float, r: Dictionary, dps: float, flags: int) -> float:
 	idle = 0.0
 	hull_dps = dps
 	hits = flags
+	g.odd.work(dt, r, true)
 	var tp := temper(r)
 	charge = minf(1.0, charge + float(tp.up) * dt)
 	_surge(dt, tp, r)
@@ -141,6 +153,7 @@ func ease_off(dt: float):
 		clear()
 		return
 	charge = maxf(0.0, charge - float(temper(r).down) * dt)
+	g.odd.work(dt, r, false)
 	_surge(dt, temper(r), r)
 	if _heat(dt, r):
 		return
@@ -153,7 +166,7 @@ func _worth(r: Dictionary, dps: float) -> float:
 	var a := _most(r) / maxf(0.001, dps) * minf(1.0, k / GREEN)
 	if zone() == "green" and not r.has("layers"):
 		k = maxf(k, a * LEAST / MOST)
-	return minf(k, a)
+	return minf(k, a) * (0.3 if Odd.gas(r) > 0.0 else 1.0)       # it is the gas that is worked first
 
 ## The most a second of cutting may take off this rock, so that a strong laser
 ## still leaves you the time to work it.
