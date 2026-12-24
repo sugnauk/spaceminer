@@ -19,8 +19,9 @@ extends RefCounted
 ##    you to get back to the seat; crewed turrets keep firing. It goes off
 ##    before they are in range (WARN_R), or at the first hit.
 ##  * From then the hull is braced for HOLD_T seconds: nothing takes it below
-##    HOLD_HULL (pilot.take_hit asks brace()), not even ramming them: the
-##    autopilot keeps to its course, which may run straight through them. That is the time to reach
+##    HOLD_HULL (pilot.take_hit asks brace()), not even a collision. The
+##    autopilot leaves its course meanwhile (hold_off()): it brakes and backs
+##    away from whoever comes close, and goes on once they are gone or you sit. That is the time to reach
 ##    the seat; stay out of it and the ship can be lost, and you with it
 ##    (pilot.die). Once per attack, and not if they were close when you got up.
 ##  * Otherwise shields, hits and collisions apply exactly as in flight.
@@ -32,6 +33,7 @@ const WARN_R := 900.0            # the alarm: hostile ships see you from 750 (co
 const CLEAR_T := 6.0             # they have to stay away this long for it to stop
 const HOLD_T := 25.0             # the longest walk to the seat, and time to notice (test_attacked_aboard)
 const HOLD_HULL := 0.5
+const KEEP_OFF := 350.0          # the autopilot backs away from anyone nearer than this
 const SEAT_T := 3.0              # what is left of it once you sit down, at most
 const REPEAT_T := 6.0            # between two sounds of the alarm
 
@@ -142,6 +144,22 @@ func alert_text() -> String:
 	if not cp.is_empty():
 		return "HOSTILES CLOSE  ·  %s has the helm" % str(cp.name)
 	return "HOSTILES CLOSE  ·  %s" % ("crew have the guns" if crewed() else "get back to the pilot seat")
+
+## The autopilot is keeping its distance instead of flying its course.
+func holding() -> bool:
+	return alarm and active()
+
+## Which way it flies meanwhile: away from hostiles nearer than KEEP_OFF, else
+## it brakes.
+func hold_off() -> Vector2:
+	var away := Vector2.ZERO
+	for o in g.S.worlds[int(g.S.current)].get("warships", []):
+		if not g.combat.foe_of_player(o) or o.get("disabled", false):
+			continue
+		var d: Vector2 = (g.S.player as Vector2) - (o.p as Vector2)
+		if d.length() < KEEP_OFF:
+			away += d.normalized() * (1.0 - d.length() / KEEP_OFF)
+	return g.ship.avoid(away.normalized()) if away.length() > 0.01 else Vector2.ZERO
 
 ## The card on the on-foot HUD while the alarm is on: [title, lines], or [].
 func card() -> Array:

@@ -190,6 +190,36 @@ func test_attacked_aboard():
 	ab.step(ab.SEAT_T)
 	ok(is_equal_approx(ab.brace(5.0), 5.0), "and then every hit counts")
 	g.S.flag_hp = g.combat.flag_max()
+	# the autopilot stops short of pirates on its course, and goes on after
+	_space()
+	_fly("nomad")
+	g.set_waypoint(g.S.player + Vector2(-4000, 0))
+	ab.leave_seat()
+	var foe: Dictionary = g.combat.spawn_pirate(0, "fighter", g.S.player + Vector2(-1100, 0))
+	foe.scripted = true                # it sits on the course and holds still
+	foe.aggro = true
+	var at: Vector2 = foe.p
+	var near := INF
+	for i in range(200):
+		g.input_dir = Vector2.ZERO
+		foe.p = at
+		foe.erase("scripted")
+		ab.step(0.0)
+		foe.scripted = true
+		g.sim_step(0.05)
+		near = minf(near, (g.S.player as Vector2).distance_to(at))
+	ok(near > 200.0 and g.ship.autopilot, "the autopilot keeps clear of pirates on its course (%d m)" % near)
+	g.S.worlds[0].warships = []
+	ab.step(ab.CLEAR_T + 0.1)
+	var p1: Vector2 = g.S.player
+	for i in range(60):
+		g.input_dir = Vector2.ZERO
+		g.sim_step(0.05)
+	ok(g.S.player.x < p1.x - 60.0, "with them gone it flies on")
+	ab.take_seat()
+	g.ship.autopilot = false
+	g.waypoint = null
+	g.S.flag_hp = g.combat.flag_max()
 	# the walk to the seat fits in the time, on every ship
 	var worst := 0.0
 	var who := ""
