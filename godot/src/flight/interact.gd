@@ -77,6 +77,8 @@ func _find() -> Dictionary:
 	if o.is_empty():
 		o = _land()
 	if o.is_empty():
+		o = g.freight.interact()
+	if o.is_empty():
 		o = _haul()
 	if o.is_empty():
 		o = _autopilot()

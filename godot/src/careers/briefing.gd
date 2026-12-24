@@ -28,10 +28,12 @@ const POOLS := {
 	"extract": ["fast", "hull"], "jumpers": ["hull", "fast"], "salvage": ["fast", "hull"],
 	"prospect": ["fast"], "combat": ["hull", "fast"], "convoy": ["all", "hull"], "blockade": ["unseen", "hull"],
 	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"], "rivallab": ["hull", "fast"], "prize": ["fast", "hull"], "lift": ["ghost", "fast"],
+	"freight": ["hull", "train"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
 	"all": "Bonus: every freighter gets through", "unseen": "Bonus: reach the outpost unseen",
+	"train": "Bonus: bring in every container",
 	"ghost": "Bonus: finish before the patrol sees you",
 }
 
@@ -64,6 +66,10 @@ const LINES := {
 	"patrol": [
 		"Two of ours are going out to {place} to check ships, and they're short a third. {n} on the list. Pull up beside each one, let the scanner read its hold, and stop anything that runs.",
 		"Somebody is moving contraband past {place} in honest-looking hulls. Fly with our patrol and have a look inside {n} of them. Most people have nothing to hide.",
+	],
+	"freight": [
+		"We have containers of {cargo} standing in the yard at {place} and no tug to pull them. Hook up as many as your ship can tow. You're paid for each one that gets there.",
+		"Long train, short trip: {cargo}, out of {place}. Take the turns wide and mind your tail. Pirates like the last container best.",
 	],
 	"plunder": [
 		"Convoy off {place}, {n} fat freighters and an escort that thinks it's enough. We need one more gun. Stop {need} of them before they jump. We split the haul.",
@@ -201,6 +207,8 @@ func objectives(o: Dictionary) -> Array:
 			steps = [[go, here], ["Get past the cordon", close], ["Dock at the outpost", false]]
 		"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 			steps = g.sjobs.steps(o, here, go)
+		"freight":
+			steps = g.freight.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":
 			steps = g.wjobs.steps(o, here, go)
 		"talk" when o.has("mother"):
@@ -310,6 +318,8 @@ func bonus_state(o: Dictionary, done := false) -> String:
 		"all":
 			if bool(o.get("spawned", false)):
 				missed = int(o.get("got", 0)) + g.jobs.convoy(o).size() < int(o.get("n", 0))
+		"train":
+			missed = g.freight.cars(o, "gone").size() > 0 or (done and g.freight.cars(o, "loose").size() > 0)
 		"unseen", "ghost":
 			missed = bool(o.get("spotted", false))
 		_:

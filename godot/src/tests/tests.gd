@@ -54,6 +54,7 @@ func fresh():
 		g.titans.clear()
 		g.msiege.clear()
 	g.mothers.clear()
+	g.freight.clear()
 	g.dens.clear()
 	g.chop.clear()
 	g.heists.clear()
@@ -98,6 +99,7 @@ const GROUPS := {
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
 	"mining": "res://src/tests/tests_mining.gd",
+	"freight": "res://src/tests/tests_freight.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"duels": "res://src/tests/tests_duels.gd",

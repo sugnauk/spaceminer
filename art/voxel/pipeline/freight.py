@@ -22,9 +22,16 @@ L, W, H = 28, 12, 11          # half a container's size
 MID = 14
 
 
-def start(seed):
+def start():
     m, p = model(76, 34, 34)
     return m, p
+
+
+def posts(m, p, mat="steel"):
+    """Uprights for a container with no walls of its own."""
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            m.fill(rod(p, (sx * (L - 1), sy * (W - 1), MID - H + 1), (sx * (L - 1), sy * (W - 1), MID + H - 1), 1.1), mat)
 
 
 def ends(m, p, seed, col="orange"):
@@ -41,12 +48,8 @@ def ends(m, p, seed, col="orange"):
     wear(m, p, seed)
 
 
-def stripe(m, p, s, x, w, mat):
-    m.fill(s & (np.abs(p[..., 0] - x) < w), mat)
-
-
 def dry():
-    m, p = start(3)
+    m, p = start()
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     s = box(p, (0, 0, MID), (L, W, H), 0.8)
     m.fill(s, "blue2")
@@ -63,7 +66,7 @@ def dry():
 
 
 def cold():
-    m, p = start(4)
+    m, p = start()
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     s = box(p, (-3, 0, MID), (L - 3, W, H), 1.6)
     m.fill(s, "white")
@@ -84,7 +87,7 @@ def cold():
 
 
 def tank():
-    m, p = start(5)
+    m, p = start()
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     r = np.hypot(y, z - MID)
     prof = 10.6 * np.sqrt(np.clip(1 - (np.maximum(np.abs(x) - 17, 0) / 8) ** 2, 0, 1))
@@ -108,7 +111,7 @@ def tank():
 
 
 def ore():
-    m, p = start(6)
+    m, p = start()
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     lean = 0.28 * (z - MID - H)
     s = (np.abs(x) < L + lean * 0.7) & (np.abs(y) < W + lean) & (np.abs(z - MID) < H - 1)
@@ -124,12 +127,13 @@ def ore():
     m.fill((np.abs(z - (MID + H - 1.6)) < 1.0) & (np.abs(x) < L) & (np.abs(y) < W) & ((np.abs(x) > L - 2.5) | (np.abs(y) > W - 2.5)), "opt_yellow2")
     for k in (-10, 10):
         m.fill(rod(p, (k, 1 - W, MID + H - 1), (k, W - 1, MID + H - 1), 1.0), "steel")
+    posts(m, p)
     ends(m, p, 6)
     return m
 
 
 def frame():
-    m, p = start(7)
+    m, p = start()
     x, y, z = p[..., 0], p[..., 1], p[..., 2]
     m.fill(box(p, (0, 0, MID - H + 1), (L, W, 1.8), 0.6), "gunmetal2")
     m.fill((np.abs(z - (MID - H + 2.4)) < 0.8) & (np.abs(x) < L - 2) & (np.abs(y) < W - 1) & ((x + 60) % 6 < 1.2), "steel2")
@@ -145,6 +149,7 @@ def frame():
         a = np.maximum(np.abs(y) / (W - 0.5), 0)
         arc = MID - 1 + 10.5 * np.sqrt(np.clip(1 - a ** 2, 0, 1))
         m.fill((np.abs(x - k) < 0.8) & (np.abs(z - arc) < 0.9) & (np.abs(y) < W), "hazard")
+    posts(m, p)
     ends(m, p, 7)
     return m
 

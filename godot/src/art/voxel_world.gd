@@ -197,6 +197,7 @@ func draw_layer(v):
 		g.exchange.draw_voxel(v, wi)
 	if g.get("traffic") != null:
 		g.traffic.draw_voxel(v, wi)
+	g.freight.draw_voxel(v, wi)
 	if g.get("haul") != null:
 		g.haul.draw_voxel(v, wi)
 	if g.get("ground") != null:

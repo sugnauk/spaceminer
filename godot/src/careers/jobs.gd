@@ -38,7 +38,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "freight"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -62,12 +62,12 @@ const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clear
 	"extract": "Extraction", "jumpers": "Bounty", "salvage": "Salvage", "prospect": "Prospecting", "haul": "Hauling", "bounty": "Bounty", "combat": "Combat",
 	"convoy": "Convoy escort", "blockade": "Blockade run", "land": "Landing", "talk": "Meeting",
 	"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab", "prize": "Whole ship", "lift": "Dock theft", "aboard": "Going aboard",
-	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage", "muster": "Open the jump lanes"}
+	"supply": "Mothership supply", "scout": "Find their mothership", "warbase": "War base sabotage", "muster": "Open the jump lanes", "freight": "Freight charter"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
 const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.0, "convoy": 5.0, "blockade": 6.0, "land": 9.0, "talk": 3.0,
-	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0}   # convoy 7 before v0.86 (faster convoys)
+	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0, "freight": 6.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -380,6 +380,8 @@ func prize_ore(wi: int, tier: int) -> int:
 ## Fills a field mission into the offer `o` (economy.make_contract). Returns
 ## false when it can't be posted right now.
 func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
+	if g.freight.mine(o):
+		return g.freight.make(o, reward)
 	var tier := clampi(int(o.tier), 0, TOP)
 	var far := str(o.kind) == "jumpers" or tier >= 3
 	# v0.60: the mission goes where its difficulty lives (universe.mission_band)
@@ -507,6 +509,8 @@ func is_field(o: Dictionary) -> bool:
 
 func progress_of(o: Dictionary) -> float:
 	match str(o.kind):
+		"freight":
+			return g.freight.progress(o)
 		"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 			return g.sjobs.progress(o)
 		"supply", "scout", "warbase", "muster":
@@ -643,6 +647,8 @@ func out_of_fight(ships: Array) -> bool:
 func target(o: Dictionary) -> Dictionary:
 	var wi := int(o.get("planet", -1))
 	match str(o.kind):
+		"freight":
+			return g.freight.target(o)
 		"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 			return g.sjobs.target(o)
 		"supply", "scout", "warbase", "muster":
@@ -759,6 +765,8 @@ func on_abandon(o: Dictionary):
 	var wi := int(o.get("planet", -1))
 	if not world_ok(wi):
 		return
+	if g.freight.mine(o):
+		g.freight.cleanup(o)
 	if g.sjobs.mine(o):
 		g.sjobs.cleanup(o)
 	if g.wjobs.mine(o):
@@ -928,7 +936,7 @@ func on_delivered(hold: Array):
 
 ## combat.hit_player calls this when your drone is destroyed (nothing to lose now).
 func on_drone_lost():
-	pass
+	g.freight.on_ship_lost()
 
 func fail(o: Dictionary, why: String):
 	if not g.S.contracts.active.has(o):
@@ -962,6 +970,8 @@ func step(wi: int, pos: Vector2, dt: float):
 			if not g.S.contracts.active.has(o):
 				continue      # the twist lost the job (the target jumped out)
 		match str(o.kind):
+			"freight":
+				g.freight.step(o, wi, pos, dt)
 			"patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift":
 				g.sjobs.step(o, wi, pos, dt)
 			"supply", "scout", "warbase", "muster":
@@ -1395,10 +1405,13 @@ func laser_jam() -> float:
 ## World view: mission sites on this planet.
 func draw(d, wi: int):
 	var ci = d.ci
+	g.freight.draw_marks(ci, wi)
 	var k := 1.0 / maxf(0.3, g.zoom)
 	for o in g.S.contracts.active:
 		if not is_field(o):
 			continue
+		if g.freight.mine(o):
+			continue         # drawn as the yards and the train are (freight.draw_marks)
 		if g.sjobs.mine(o) and o.get("spawned", false):
 			if int(o.planet) == wi:
 				g.sjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)

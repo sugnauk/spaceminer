@@ -116,7 +116,7 @@ func _space_cat(o: Dictionary) -> String:
 	match str(o.get("kind", "")):
 		"prospect":
 			return "mining"
-		"haul":
+		"haul", "freight":
 			return "cargo"
 	return "salvage"
 

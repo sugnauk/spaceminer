@@ -97,6 +97,9 @@ static func _space(g, o: Dictionary) -> Dictionary:
 			var c := _ship("vx_unit_freighter")
 			c.extra = [["vx_unit_freighter", Vector3(-70, -48, 0), 0.8], ["vx_unit_freighter", Vector3(-70, 48, 0), 0.8]]
 			return c
+		"freight":
+			var box := "vx_fr_box_" + str(o.get("box", "dry"))
+			return _thing(box, [box])
 		"repair", "satheft":
 			return _thing(SATS[id % SATS.size()])
 		"combat":
