@@ -163,6 +163,9 @@ func test_attacked_aboard():
 	for i in range(int((ab.HOLD_T - 1.0) / 0.1)):
 		ab.step(0.1)
 		g.combat.hit_player(hp0 * 0.2, "rust", e.p)
+	g.damage.crash_lethal = true
+	g.pilot.take_hit(hp0 * 2.0, e.p, "collision", true)      # the autopilot flew into them
+	g.damage.crash_lethal = false
 	ok(not g.combat.flag_down() and g.combat.flag_hp() >= hp0 * ab.HOLD_HULL - 0.01 and g.damage.spread.crit() <= 0.0,
 		"no fire takes the hull below half while it is braced (%d%%)" % roundi(g.combat.flag_hp() / hp0 * 100.0))
 	ab.step(1.5)

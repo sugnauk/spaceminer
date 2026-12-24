@@ -18,11 +18,12 @@ extends RefCounted
 ##  * If hostiles turn up while you walk, an alarm sounds and the HUD tells
 ##    you to get back to the seat; crewed turrets keep firing. It goes off
 ##    before they are in range (WARN_R), or at the first hit.
-##  * From then the hull is braced for HOLD_T seconds: enemy fire can't take it
-##    below HOLD_HULL (pilot.take_hit asks brace()). That is the time to reach
+##  * From then the hull is braced for HOLD_T seconds: nothing takes it below
+##    HOLD_HULL (pilot.take_hit asks brace()), not even ramming them: the
+##    autopilot keeps to its course, which may run straight through them. That is the time to reach
 ##    the seat; stay out of it and the ship can be lost, and you with it
 ##    (pilot.die). Once per attack, and not if they were close when you got up.
-##  * Shields and collisions apply exactly as in flight.
+##  * Otherwise shields, hits and collisions apply exactly as in flight.
 
 const HANGAR := "res://src/stations/hangar.tscn"
 const MODE := "ship_aboard"

@@ -7695,6 +7695,7 @@ func test_travel_events():
 	ok(not kinds.has("ambush") and int(kinds.get("distress", 0)) > 0, "after the tutorial trips bring calls but no ambush (%s)" % str(kinds))
 	te.st().clock = 99999.0
 	te.st().last = 0.0
+	te.st().since = te.MIN_TRIPS
 	ok(te.lock() == "" and not te.freight_ambush(), "nor do pirates come for your freight")
 	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "failed"})
 	ok(te.first_trip(), "a failed job doesn't end it")

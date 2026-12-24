@@ -200,8 +200,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 		shield_flash.y = 1.0
 	amt -= absorbed
 	amt += through
-	if not crash:
-		amt = g.aboard.brace(amt)      # you are out of the seat: the hull holds for a while
+	amt = g.aboard.brace(amt)          # you are out of the seat: the hull holds for a while
 	if amt <= 0.0:
 		return false
 	g.S.flag_calm = 0.0
