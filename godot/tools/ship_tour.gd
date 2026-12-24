@@ -5,7 +5,8 @@ extends SceneTree
 ## STOP is hull[:where[:row[:zoom]]]: where is "air" (walking her in space),
 ## "bay" (a station hangar) or "home" (your own hangar); row is how far aft
 ## you stand, 0 the nose to 1 the ramp, or a room ("hab", "cargo", "bridge",
-## "bay", "engine"); zoom multiplies the usual one. "bench" prints frame times.
+## "bay", "engine"); zoom multiplies the usual one; a fifth part is how full
+## her hold is, 0 to 1 (nomad:air:0.5:1:0.9). "bench" prints frame times.
 
 var game: Node
 var frame := 0
@@ -38,6 +39,11 @@ func enter(stop: String):
 			if not g.S.hull_owned.has(i):
 				g.S.hull_owned.append(i)
 			g.S.hull_id = i
+	if q.size() > 4:
+		g.S.cargo.fill(0)
+		var n := int(g.db.hull(g.S.hull_id).cargo) * int(g.ship.CELL_UNITS) * q[4].to_float()
+		for part in [[1, 0.35], [3, 0.3], [6, 0.2], [0, 0.15]]:
+			g.S.cargo[part[0]] = roundi(n * part[1])
 	var where := q[1] if q.size() > 1 else "air"
 	var o := {"wi": int(g.S.current), "bay": 1, "label": "DEV", "sub": ""}
 	if where == "air":

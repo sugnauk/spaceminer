@@ -201,7 +201,7 @@ func _keep():
 # ------------------------------------------------------------------ cutting
 
 func work_t() -> float:
-	return CUT_FAST if g.story.flag("bench_cutters") else CUT_T
+	return CUT_FAST if g.story.flag("bench_cutters") else CUT_T / g.kith.cut_k()
 
 func work_on(dt: float):
 	work = {}

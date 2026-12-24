@@ -5,6 +5,7 @@ extends SceneTree
 ## x and y are tiles on that floor (a station has one, 0); zoom 1 is what you see in
 ## the game, 0.3 takes in
 ## most of a station; floor:busy stands you in its thickest crowd,
+## floor:mixed[:zoom] by humans, Oruun and Thessil who are together,
 ## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...). Add "bench" to print frame times too.
 
 var game: Node
@@ -28,7 +29,7 @@ func _initialize():
 		else:
 			var q := a.split(":")
 			var z := float(q[3]) if q.size() > 3 else 1.0
-			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
+			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), -2.0, 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "mixed" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
 			stops[-1].append(float(q[4]) if q.size() > 4 else -1.0)
 	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
@@ -36,12 +37,18 @@ func _initialize():
 	game = main if main.get("S") != null else main.get_child(0)
 
 ## The spot with the most people round it on this floor.
-func busiest(room) -> Vector2:
+func busiest(room, mixed := false) -> Vector2:
 	var here: Array = room.crowd.npcs.filter(func(n): return int(n.fl) == int(room.fl))
 	var best := Vector2.ZERO
 	var most := -1
 	for a in here:
 		var k := here.filter(func(b): return absf(b.p.x - a.p.x) < 150.0 and absf(b.p.y - a.p.y) < 80.0).size()
+		if mixed:
+			var kinds := {}
+			for b in here:
+				if (b.p as Vector2).distance_to(a.p) < 110.0:
+					kinds[room.crowd.people(b)] = true
+			k = k * 0 if room.crowd.people(a) != "thessil" else k + kinds.size() * 50
 		if k > most:
 			most = k
 			best = a.p
@@ -103,7 +110,7 @@ func _process(_dt: float) -> bool:
 		n[2] = (r.position.y + r.size.y * 0.62) / room.T
 		room.player.p = Vector2(n[1], n[2]) * room.T
 	else:
-		room.player.p = room.at(n[0], n[1], n[2]) if n[1] >= 0.0 else busiest(room)
+		room.player.p = room.at(n[0], n[1], n[2]) if n[1] >= 0.0 else busiest(room, n[1] < -1.5)
 	room.cam = room.player.p
 	if zoom0 == 0.0:
 		zoom0 = room.ZOOM

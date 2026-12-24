@@ -1,0 +1,22 @@
+{
+ "name": "vx_bot_glimmer_work1",
+ "voxel": 1.5,
+ "w": 54,
+ "h": 54,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    6.75,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5,
+ "facing": "+x",
+ "eye_z": 9,
+ "hover": true
+}

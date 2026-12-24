@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_trophy_ray",
  "voxel": 1.5,
- "w": 142,
+ "w": 144,
  "h": 156,
  "pad": 1,
- "depth": 99,
+ "depth": 112,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

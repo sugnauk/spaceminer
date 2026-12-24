@@ -14,6 +14,7 @@ const SLIPS := {
 	"noshut": ["alert", 6.0, 8.0, "You never shut the reactor down in {t} of countdown", "When the reactor goes critical, get clear of the guns and shut it down."],
 	"fire": ["alert", 12.0, 7.0, "You flew on with a fire aboard for {t}", "Put a fire out while it is in one room: vent the ship, or go aft with the extinguisher."],
 	"crash": ["ship", 0.05, 6.5, "You hit something at speed: {v}% of the hull", "Let go of the boost near rocks and stations."],
+	"blowout": ["alert", 1.0, 6.2, "You let {n} hot rocks blow up beside you", "Let go of the trigger when a rock turns red, and it cools down."],
 	"low": ["alert", 6.0, 6.0, "You kept fighting for {t} with the hull under 30%", "Under a third of the hull, run. She patches herself up once nobody is shooting."],
 	"vents": ["gear", 1.0, 5.5, "You never used the {n} vent charges you had left", "Venting puts out every fire at once. The charges are filled again when you dock."],
 	"shield": ["shield", 4.0, 5.0, "You took {n} hits through a shield that was already down", "When a shield face is down, turn the other one to them."],

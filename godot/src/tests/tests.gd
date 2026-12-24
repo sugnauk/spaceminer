@@ -63,9 +63,12 @@ func fresh():
 		g.msiege.clear()
 	g.mothers.clear()
 	g.dens.clear()
+	g.kith.clear()
+	g.ojobs.clear()
 	g.chop.clear()
 	g.heists.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
+	g.crew.rng.seed = 8181       # your crew: haggling, where pods drift
 	g.legacy.clear()
 	g.entrances.clear()
 	if g.get("finale") != null:
@@ -113,6 +116,7 @@ const GROUPS := {
 	"relay": "res://src/tests/tests_relay.gd",
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
+	"mining": "res://src/tests/tests_mining.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"duels": "res://src/tests/tests_duels.gd",
@@ -129,6 +133,7 @@ const GROUPS := {
 	"casting": "res://src/tests/tests_casting.gd",
 	"streets": "res://src/tests/tests_streets.gd",
 	"adverts": "res://src/tests/tests_adverts.gd",
+	"air": "res://src/tests/tests_air.gd",
 	"wear": "res://src/tests/tests_wear.gd",
 	"wonders": "res://src/tests/tests_wonders.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
@@ -147,10 +152,12 @@ const GROUPS := {
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"dens": "res://src/tests/tests_dens.gd",
+	"kith": "res://src/tests/tests_kith.gd",
 	"legacy": "res://src/tests/tests_legacy.gd",
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
 	"mend": "res://src/tests/tests_mend.gd",
+	"crew": "res://src/tests/tests_crew.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"act3": "res://src/tests/tests_act3.gd",
 	"light": "res://src/tests/tests_light.gd",
@@ -3202,7 +3209,7 @@ func test_perf():
 			b.free()
 			f.free()
 			g.ui.open("guide")
-			ok(g.ui.body.get_child_count() > 2, "Buyer's guide lists recommendations")
+			ok(g.ui.body.find_children("*", "Label", true, false).size() > 2, "Buyer's guide lists recommendations")
 			g.ui.open("shipyard")
 			var hulls_shown := 0
 			for i in range(g.db.data.HULLS.size()):

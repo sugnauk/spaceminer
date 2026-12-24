@@ -2677,6 +2677,305 @@
     "time": 60
    },
    {
+    "key": "hide_hill_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:hillback",
+    "n": 1,
+    "ref": 0,
+    "name": "Hillback helmet",
+    "desc": "Never sold. A heavy Mk III helm cut from a Hillback's brow, horns and all.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "hb_brow": 1,
+     "hb_amber": 1,
+     "horn": 4
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_hill_torso",
+    "kind": "hide",
+    "item": "suit:torso:hillback",
+    "n": 1,
+    "ref": 0,
+    "name": "Hillback core",
+    "desc": "Never sold. Heavy Mk III plate of shell stone, the grass still on it. Break its shell and horns for the parts.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "hb_shell": 1,
+     "hb_horn": 1,
+     "hb_amber": 1,
+     "hide": 10
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_hill_legs",
+    "kind": "hide",
+    "item": "suit:legs:hillback",
+    "n": 1,
+    "ref": 0,
+    "name": "Hillback legs",
+    "desc": "Never sold. Heavy Mk III greaves, capped with a Hillback's own knees.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "hb_knee": 1,
+     "pelt": 4
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_kraken_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:kraken",
+    "n": 1,
+    "ref": 0,
+    "name": "Ice kraken helmet",
+    "desc": "Never sold. A medium Mk III helm under a crown of the kraken's own ice.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "kr_crown": 1,
+     "kr_ink": 1,
+     "rimepelt": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_kraken_torso",
+    "kind": "hide",
+    "item": "suit:torso:kraken",
+    "n": 1,
+    "ref": 0,
+    "name": "Ice kraken core",
+    "desc": "Never sold. Medium Mk III hide lit from inside, four of its arms down your back. Cut an arm and its eye for the parts.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "kr_hook": 1,
+     "kr_eye": 1,
+     "kr_ink": 1,
+     "rimepelt": 3
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_kraken_legs",
+    "kind": "hide",
+    "item": "suit:legs:kraken",
+    "n": 1,
+    "ref": 0,
+    "name": "Ice kraken legs",
+    "desc": "Never sold. Medium Mk III leggings cut from a kraken's fin.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "kr_fin": 1,
+     "rimepelt": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_ray_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:stormray",
+    "n": 1,
+    "ref": 0,
+    "name": "Storm ray helmet",
+    "desc": "Never sold. A light Mk III helm with a Storm ray's horns, still sparking.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_scoop": 1,
+     "sr_spark": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_ray_torso",
+    "kind": "hide",
+    "item": "suit:torso:stormray",
+    "n": 1,
+    "ref": 0,
+    "name": "Storm ray core",
+    "desc": "Never sold. A light Mk III coat with the ray's wings for a cloak. Break both its wings for the veins.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_vein": 2,
+     "sr_spark": 1,
+     "wingskin": 4
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_ray_legs",
+    "kind": "hide",
+    "item": "suit:legs:stormray",
+    "n": 1,
+    "ref": 0,
+    "name": "Storm ray legs",
+    "desc": "Never sold. Light Mk III leggings, strung with a Storm ray's sting.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sr_sting": 1,
+     "wingskin": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_crab_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:crab",
+    "n": 1,
+    "ref": 0,
+    "name": "Volcano crab helmet",
+    "desc": "Never sold. A heavy Mk III helm of basalt columns with a fire in the middle.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "vc_eye": 1,
+     "vc_heart": 1,
+     "chitin": 6
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_crab_torso",
+    "kind": "hide",
+    "item": "suit:torso:crab",
+    "n": 1,
+    "ref": 0,
+    "name": "Volcano crab core",
+    "desc": "Never sold. Heavy Mk III plate of living basalt, the crab's claw on your shoulder. Break its back and crusher for the parts.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "vc_slab": 1,
+     "vc_crusher": 1,
+     "vc_heart": 1,
+     "chitin": 10
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_crab_legs",
+    "kind": "hide",
+    "item": "suit:legs:crab",
+    "n": 1,
+    "ref": 0,
+    "name": "Volcano crab legs",
+    "desc": "Never sold. Heavy Mk III greaves shod with a Volcano crab's cutter.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "vc_cutter": 1,
+     "chitin": 6
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_stilt_helmet",
+    "kind": "hide",
+    "item": "suit:helmet:stilt",
+    "n": 1,
+    "ref": 0,
+    "name": "Stiltwalker helmet",
+    "desc": "Never sold. A medium Mk III helm grown round six amber eyes.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sw_burl": 1,
+     "sw_amber": 1,
+     "barkhide": 2
+    },
+    "time": 60
+   },
+   {
+    "key": "hide_stilt_torso",
+    "kind": "hide",
+    "item": "suit:torso:stilt",
+    "n": 1,
+    "ref": 0,
+    "name": "Stiltwalker core",
+    "desc": "Never sold. Medium Mk III bark under a cloak of leaves. Break a leg and cut its point for the parts.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sw_shank": 1,
+     "sw_point": 1,
+     "sw_amber": 1,
+     "barkhide": 3
+    },
+    "time": 90
+   },
+   {
+    "key": "hide_stilt_legs",
+    "kind": "hide",
+    "item": "suit:legs:stilt",
+    "n": 1,
+    "ref": 0,
+    "name": "Stiltwalker legs",
+    "desc": "Never sold. Medium Mk III leggings of root and bark.",
+    "tier": 3,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "sw_shank": 1,
+     "barkhide": 2
+    },
+    "time": 60
+   },
+   {
     "key": "hide_hunter",
     "kind": "hide",
     "item": "suit:helmet:bounty",
@@ -9485,8 +9784,15 @@
    "key": "fac_oruun",
    "cat": "factions",
    "title": "The Oruun",
-   "text": "Tall, purple and gold-eyed, with a swept crest and robes to the floor. The Oruun lost their worlds to the Vharr and came to human space singing, on five ships. They hold no territory and keep no war fleet. They live as neighbours, most of them on the fifth deck of the Crossroads station, and everything they build works by sound. They never sell it. They give it to people they trust.",
+   "text": "Tall, purple and gold-eyed, with a swept crest and robes to the floor. The Oruun lost their worlds to the Vharr and came to human space singing, on five ships. They hold no territory and keep no war fleet. They live as neighbours, most of them on the fifth deck of the Crossroads station, and everything they build works by sound. They never sell it. Bring one delivery home whole for their Envoy and you are a guest, and a small light called Glimmer goes home with you. Guests who keep coming back are friends, and friends are lent a resonance cutter.",
    "hint": "Take the lift to the top deck at Crossroads."
+  },
+  {
+   "key": "fac_thessil",
+   "cat": "factions",
+   "title": "The Thessil",
+   "text": "Broad, green and unhurried, with gold eyes set high and leaves where humans have hair. The Vharr stripped the world they came from, and they have been good guests ever since. They hold no territory and keep no war fleet. The Thessil grow what others build: medicine, food, clothes, even ships. You will find them behind pharmacy counters, on dock crews and wherever a station has a plant that is doing better than it should.",
+   "hint": "Meet one on a friendly station."
   },
   {
    "key": "fac_police",
@@ -15801,6 +16107,22 @@
      "Its fixers offer runs a tier harder"
     ]
    ]
+  },
+  "oruun": {
+   "name": "Oruun",
+   "kind": "settlement",
+   "faction": "",
+   "docks": [],
+   "reach": [
+    "crossroads"
+   ],
+   "line": "Neighbours who lost their worlds to the Swarm. They work by sound, sell none of it, and give their tools to friends.",
+   "trade": [],
+   "earns": [
+    "rescue"
+   ],
+   "minds": [],
+   "access": []
   }
  },
  "PEOPLE": {
