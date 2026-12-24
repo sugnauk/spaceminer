@@ -11,6 +11,7 @@ const Adverts := preload("res://src/art/adverts.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
+const WallPaint := preload("res://src/art/wall_paint.gd")
 const Banners := preload("res://src/art/banners.gd")
 const DISHES := ["noodles", "burger", "coffee", "skewers", "ribs", "fizz", "brew", "hotpot", "star_cake", "gold_rum", "banner_ale", "lantern_crab"]
 ## Hulls with a banner of their own, by maker.
@@ -34,7 +35,10 @@ var bills: Array = []            # wanted
 var shops: Array = []            # {zone, name, p}
 var arts: Array = []             # painted banners of what is sold (tools/posters_ads.py)
 var vote_arts: Array = []        # and of who wants your vote
+var after := {"murals": [], "posters": [], "spoiled": {}, "dead": []}      # what your deeds put up here (aftermath.gd)
 var _turn := {}
+var sprayed := {}                # how often each piece of graffiti hangs here; the floors of a hall share it
+var spare := ""                 # a piece the last house had no room for
 var _near: Array = []            # banners handed out: [name, where]
 const LIGHTS := [Color("#3ddcff"), Color("#ff4fc4"), Color("#8f7bff"), Color("#3dffb8")]      # what holograms are made of
 const Giants := preload("res://src/art/ad_giants.gd")
@@ -53,7 +57,9 @@ func _init(game, sd: int, o := {}):
 	rule = str(o.get("rule", "")) if str(o.get("rule", "")) != "" else str(g.authority.key_of(si))
 	if not Copy.CAMPAIGNS.has(rule):
 		rule = str(RULERS.get(rule, "free_port"))
-	if bool(o.get("goods", true)):
+	if bool(o.get("goods", true)):          # not aboard a fleet's own ship: its walls are its own
+		if g.get("aftermath") != null:
+			after = g.aftermath.here(si)
 		_goods()
 	_politics()
 
@@ -109,13 +115,14 @@ func _painted():
 			if DISHES.has(k):
 				eat.append("food_" + str(k))
 	own.append("gun_" + str(HOUSE_GUN.get(items.house(), "revolver")))
-	arts = _some((own + eat + _some(rest, 6)).filter(func(n): return Banners.picture(n) != null), 99)
+	arts = _some((own + after.posters + eat + _some(rest, 6)).filter(func(n): return Banners.picture(n) != null), 99)
 
 func _politics():
 	for n in VOTE_LIKE.get(rule, range((Copy.CAMPAIGNS[rule] as Array).size()).map(func(i): return "%s_%d" % [rule, i])):
 		var c: Dictionary = Copy.CAMPAIGNS[str(n).rsplit("_", true, 1)[0]][int(str(n).rsplit("_", true, 1)[1])]
 		if str(g.people.rec(c.who).get("status", "active")) == "active" and Banners.picture("vote_" + str(n)) != null:
 			vote_arts.append("vote_" + str(n))
+	vote_arts = vote_arts.map(func(n): return after.spoiled.get(n, n))
 	for c in Copy.CAMPAIGNS[rule]:
 		if str(g.people.rec(c.who).get("status", "active")) != "active":
 			continue
@@ -226,6 +233,19 @@ func art(p: Vector2, what: String, room: Vector2) -> Dictionary:
 	best["tone"] = Banners.tube(best.n)
 	return best
 
+## The memorial of somebody who died (aftermath.gd), as a model name.
+func shrine(who: String) -> String:
+	return g.aftermath.shrine(who)
+
+## One banner as big as the room allows, as art() gives it.
+func fit(n: String, p: Vector2, room: Vector2) -> Dictionary:
+	var one := Banners.height(n, 1.0)
+	if one <= 0.0:
+		return {}
+	var w := minf(room.x, room.y / one)
+	_near.append([n, p])
+	return {"name": Adverts.art(n, w), "wide": w, "tall": w * one, "low": 0.0, "n": n, "tone": Banners.tube(n)}
+
 func _is_near(n: String, p: Vector2) -> bool:
 	return _near.any(func(q): return q[0] == n and (q[1] as Vector2).distance_to(p) < SAME)
 
@@ -299,22 +319,45 @@ func _shuffled(what: String, pool: Array) -> Array:
 		_turn[what + "!"] = _some(pool, pool.size())
 	return _turn[what + "!"]
 
-## Painted graffiti (tools/graffiti.py) that fits a wall `room`: {name, wide,
-## tall}. on: "art" for a wall, "floor" for the ground.
-func graf(room: Vector2, on := "art") -> Dictionary:
+## Graffiti in the wall's own blocks (art/wall_paint.gd) for a room of this many
+## cells: the piece that fills it best, less so each time it has been used
+## here; "" if none fits.
+func graf_cells(room: Vector2) -> String:
 	var who := str({"clans": "rust", "syndicate": "outlaw", "concord": "concord"}.get(rule, "any"))
-	if rng.randf() < 0.6 and rule != "syndicate":
+	if rng.randf() < 0.6 and (rule != "syndicate" or items.city):
 		who = "any"
-	var l: Array = []
-	while Banners.picture("graf_%s_%d" % [who, l.size()]) != null:
-		l.append("graf_%s_%d" % [who, l.size()])
-	var best := {}
-	for n in _next("graf " + who, _shuffled("graf " + who, l), 3):
-		var one := Banners.height(n, 1.0)
-		var w := minf(room.x, room.y / one)
-		if best.is_empty() or w * w * one > float(best.wide) * float(best.tall) * 1.2:
-			best = {"name": Adverts.art(n, w) if on == "art" else Adverts.floor_art(n, w), "wide": w, "tall": w * one}
+	var best := ""
+	var most := 0.0
+	for n in graffs(who, room) + (graffs("any", room) if who != "any" else []):
+		var c := WallPaint.size(n)
+		var worth: float = c.x * c.y * rng.randf_range(0.8, 1.2) / (1.0 + int(sprayed.get(n, 0))) * (1.0 if str(n).begins_with(who) else 0.45)
+		if worth > most:
+			best = n
+			most = worth
+	if best != "":
+		sprayed[best] = int(sprayed.get(best, 0)) + 1
 	return best
+
+## The same as a painted stretch of blockwork for a wall `room` (world units):
+## {parts (WallPaint.wall()), wide, tall}, {} if none fits.
+func graf_wall(room: Vector2) -> Dictionary:
+	var u: float = WallPaint.FINE * 1.5
+	var pic := graf_cells(room / u - Vector2(WallPaint.RIM))
+	if pic == "":
+		return {}
+	var c := Vector2(WallPaint.size(pic) + WallPaint.RIM) * u
+	return {"parts": WallPaint.wall(pic), "wide": c.x, "tall": c.y}
+
+## The graffiti of one kind (any, concord, rust, outlaw) this place has for a
+## room: a few in a row of those that fit, other ones in the system next door
+## and on its station, so no two places near each other look alike.
+func graffs(who: String, room := WallPaint.FRONT) -> Array:
+	var all: Array = WallPaint.of(who, room)
+	if all.is_empty():
+		return all
+	var n := all.size() if all.size() < 5 else maxi(3, ceili(all.size() * 0.4))
+	var from := si * n + (0 if items.city else all.size() / 2)
+	return range(n).map(func(i): return all[(from + i) % all.size()])
 
 ## Graffiti of the kind this place attracts, in voxels.
 func tag(kind := "tag", who := "") -> String:

@@ -93,6 +93,11 @@ const SETS := {
 	"broodsworn": {"name": "Broodsworn", "maker": "Vharr", "region": "vharr", "cat": "beasts", "cls": 1, "tier": 3, "desc": "Grown in a Vharr vat to fit a human, from the same black shell as their soldiers."},
 	"corsair": {"name": "Corsair", "maker": "the free ports", "region": "traders", "cat": "stealth", "cls": 0, "tier": 3, "desc": "A gilt mask in a deep hood, mail of old coins and a silk cloak."},
 	"greatworm": {"name": "Great worm", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell off a Great worm, its teeth stood round your neck. Only ever made at a bench."},
+	"hillback": {"name": "Hillback", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Shell stone with the grass still on it, and a Hillback's own horns. Only ever made at a bench."},
+	"kraken": {"name": "Ice kraken", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 1, "tier": 3, "desc": "Hide off an Ice kraken, a crown of the ice it lived under, and four of its arms down your back. Only ever made at a bench."},
+	"stormray": {"name": "Storm ray", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 0, "tier": 3, "desc": "A Storm ray's wings for a cloak, the lightning still in them. Only ever made at a bench."},
+	"crab": {"name": "Volcano crab", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 2, "tier": 3, "desc": "Living basalt, lit from inside, with the crab's own claw on your shoulder. Only ever made at a bench."},
+	"stilt": {"name": "Stiltwalker", "maker": "your own bench", "made": true, "cat": "beasts", "cls": 1, "tier": 3, "desc": "Bark, root and leaf off a Stiltwalker. The leaves haven't noticed. Only ever made at a bench."},
 }
 ## Categories group the sets by look wherever you browse them (the armour shop,
 ## the armoury, the character screen). Stats come from class and tier alone.
@@ -104,7 +109,7 @@ const SET_ORDER := [
 	"dockhand", "wisp", "courier", "kestrel", "drover",
 	"scav", "scrapmail", "slagplate", "warbrand",
 	"brace", "marine", "warden", "vector", "bulwark", "bastion", "aegis", "colossus", "praetor",
-	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace", "broodsworn", "greatworm",
+	"imp", "stag", "ram", "oni", "bull", "dread", "talon", "carapace", "broodsworn", "greatworm", "hillback", "kraken", "stormray", "crab", "stilt",
 ]
 
 ## Armour perks: every set has one, and no two sets of a class
@@ -134,6 +139,12 @@ const PERKS := {
 	"forge": {"name": "Forge born", "text": "5% more health, 12% less damage from explosions", "hp": 0.05, "blast": 0.12},
 	"graft": {"name": "Living shell", "text": "5% more health and stamina returns 10% faster", "hp": 0.05, "stam_rate": 0.10},
 	"fortune": {"name": "Golden hands", "text": "reload 5% faster, 5% more credits from bodies and crates", "reload": 0.05, "loot": 0.05},
+	# and the giants'
+	"hill": {"name": "Old as hills", "text": "5% more health and health shots heal 10% more", "hp": 0.05, "heal": 0.10},
+	"deep": {"name": "Cold blooded", "text": "10% more stamina and shield 10% stronger", "stam": 0.10, "shield": 0.10},
+	"storm": {"name": "Storm charged", "text": "move 3% faster and shield recharges half a second sooner", "spd": 0.03, "shield_wait": 0.5},
+	"furnace": {"name": "Furnace heart", "text": "12% less damage from explosions, 8% less when under a third of your health", "blast": 0.12, "last": 0.08},
+	"rooted": {"name": "Rooted", "text": "shots spread 5% less and reload 5% faster", "spread": 0.05, "reload": 0.05},
 }
 ## Set -> its perk.
 const SET_PERK := {
@@ -144,6 +155,7 @@ const SET_PERK := {
 	"bastion": "reload", "colossus": "mags", "breacher": "nades", "bull": "lungs", "aegis": "shield", "carapace": "tough", "dread": "last", "bulwark": "padding",
 	"tiburon": "wind", "slagplate": "scav", "greatworm": "fleet",
 	"drover": "trail", "praetor": "honour", "warbrand": "forge", "broodsworn": "graft", "corsair": "fortune",
+	"hillback": "hill", "kraken": "deep", "stormray": "storm", "crab": "furnace", "stilt": "rooted",
 }
 const MK_MAX := 3
 
@@ -250,7 +262,7 @@ static func set_price(key: String) -> float:
 
 ## What hangs from a torso piece (armour or clothes) and is a model of its own,
 ## vx_chr_<part>_<key>, so it can move by itself: suits.py hanging().
-const HANGING := {"drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["cape"], "corsair": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
+const HANGING := {"kraken": ["cape"], "stormray": ["cape"], "stilt": ["cape"], "drover": ["tails"], "praetor": ["cape"], "warbrand": ["cape"], "broodsworn": ["cape"], "corsair": ["cape"], "courier": ["tails"], "shade": ["cape"], "nightblade": ["tails"], "revenant": ["cape"], "corvid": ["cape"], "foxfire": ["tails"], "longwatch": ["cape"], "vesper": ["tails"], "kestrel": ["cape"], "imp": ["tails"], "stag": ["cape"], "warden": ["cape"], "talon": ["tails"], "oni": ["cape"], "aegis": ["cape"], "carapace": ["cape"], "dread": ["cape"], "stealth": ["tails"], "coat": ["tails"], "blazer": ["tails"]}
 
 ## Draw a torso piece and whatever hangs from it. The hanging parts carry the
 ## torso as an invisible stand-in, so they go over it from every side.
@@ -269,7 +281,9 @@ static func perk_text(key: String) -> String:
 
 ## What wearing all of a set wakes (arc_pairs.gd, powers.gd), " Whole set: ..." or "".
 static func whole_text(key: String) -> String:
-	var w: String = preload("res://src/onfoot/arc_pairs.gd").text(key) + preload("res://src/onfoot/powers.gd").text(key)
+	var w: String = preload("res://src/onfoot/arc_pairs.gd").text(key)      # (the Great worm's says its burrow too)
+	if w == "":
+		w = preload("res://src/onfoot/powers.gd").text(key)
 	return "" if w == "" else " " + w
 
 ## The same in a few words: "energy blade and shield".

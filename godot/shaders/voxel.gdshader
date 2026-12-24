@@ -37,6 +37,7 @@ render_mode unshaded;
 
 uniform sampler2D palette : filter_nearest;     // 256 wide: colour; (emit/4, metal); then the same two rows for each book (book_row)
 uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
+uniform sampler2D coats : filter_nearest;       // ship paint: what a coat covers on each hull, a row a hull (art/voxel/pipeline/coats.py)
 uniform sampler2D cloths : filter_nearest;      // capes and coat tails, a row each (onfoot/cloth.gd)
 uniform sampler2D skins : filter_nearest;       // how the bent ones among them hang (art/bent.gd)
 uniform sampler2D limbs : filter_nearest;       // parts of the giant beasts, posed any way round, a row each (art/limbs.gd)
@@ -766,6 +767,20 @@ void fragment() {
 				albedo = texelFetch(tints, ivec2(li, mat == 4 ? 4 : 3), 0).rgb;
 		} else if (atlas && li >= livery_from && (mat == 3 || mat == 4 || mat == 167 || mat == 168 || mat == 234))
 			albedo = texelFetch(tints, ivec2(li, mat == 4 || mat == 168 ? 1 : 0), 0).rgb;
+		// a painted ship: a slot whose alpha names a hull (refit.gd coat())
+		// covers that hull's own plating, not only its safety paint
+		if (atlas && !person && li >= livery_from) {
+			vec4 paint = texelFetch(tints, ivec2(li, 0), 0);
+			if (paint.a < 0.998) {
+				vec4 coat = texelFetch(coats, ivec2(mat, 254 - int(paint.a * 255.0 + 0.5)), 0);
+				if (coat.r > 0.1) {
+					if (coat.r > 0.6) paint = texelFetch(tints, ivec2(li, 1), 0);
+					float s = coat.g * 255.0 / 128.0;
+					albedo = mix(texelFetch(palette, ivec2(mat, book), 0).rgb, mix(paint.rgb * min(s, 1.0), vec3(1.0), max(s - 1.0, 0.0) * 0.5), coat.b);
+					metal = mix(metal, 0.15, coat.b);
+				}
+			}
+		}
 		// engine glows (engine, engine_rim, engine_hot, engine_ring, engine_halo,
 		// and the faction halo / ring pairs 108..113)
 		bool fring = mat >= 108 && mat <= 113 && mat % 2 == 1;
@@ -888,6 +903,10 @@ void fragment() {
 			float near_k = 1.0 + 0.3 * clamp(hw / 48.0, 0.0, 1.0);
 			col += albedo * texture(lightmap, luv).rgb * lightmap_k * up * near_k;
 		}
+		// under many lamps a pale floor levels off instead of going white: its
+		// seams, its colour and the light's own colour stay
+		float hot = max(col.r, max(col.g, col.b));
+		if (hot > 0.68) col *= (0.68 + 0.32 * (1.0 - exp(-(hot - 0.68) / 0.42))) / hot;
 	}
 
 	float holo = 1.0;                           // a limb of energy is a hologram: how solid it is here
@@ -950,7 +969,7 @@ void fragment() {
 					}
 				}
 				vec3 over = mix(amb_col * 1.3, sun_col, 0.25) * clamp(lum, 0.3, 1.0);
-				if (crust && kind == 5) col = liq_crust(w, wv, shore + 1.5, TIME);
+				if (crust && kind == 5) col = liq_crust(w, shore + 1.5, vec3(0.0), TIME);
 				else col = liq_color(kind, w, w * 1.7 + wv.xy * 8.0, wv, shore + (kind == LIQ_BILE ? 9.0 : 1.5), min(lum, 1.6), refl, over, vec4(0.0), TIME);
 			}
 		}

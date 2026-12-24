@@ -54,6 +54,12 @@ SETS = {
     # from the giants' parts, drawn in giant_suits.py. stays: what stands
     # higher than this is kept on under a pack (carry.py)
     "greatworm": dict(cls=2, tier=3, main="gb_hide", main2="gb_hide2", trim="st_tooth", glow="lamp_amber", cloth="gb_rim", coat="gb_rim", wear=(), stays=26),
+    # book: the beast's own colours (voxlib BOOKS); ink: the darkest of them
+    "hillback": dict(cls=2, tier=3, main="hb_hide", main2="hb_hide2", trim="st_tooth", glow="hb_sap", cloth="hb_rim", coat="hb_rim", ink="hb_rim", wear=()),
+    "kraken": dict(cls=1, tier=3, main="kr_hide", main2="kr_hide2", trim="kr_bone", glow="kr_glow", cloth="kr_rim", coat="kr_hide", ink="kr_rim", book="kraken", wear=("cape",)),
+    "stormray": dict(cls=0, tier=3, main="ry_hide", main2="ry_hide2", trim="ry_edge", glow="ry_glow", cloth="ry_hide3", coat="ry_hide", ink="ry_rim", book="ray", wear=("cape",)),
+    "crab": dict(cls=2, tier=3, main="cr_rock", main2="cr_rock2", trim="cr_bone", glow="cr_glow2", cloth="cr_char", coat="cr_rock2", ink="cr_char", book="crab", wear=()),
+    "stilt": dict(cls=1, tier=3, main="sw_bark", main2="sw_bark2", trim="sw_bone", glow="sw_glow", cloth="sw_rim", coat="sw_leaf2", ink="sw_deep", book="stilt", wear=("cape",)),
     # each sold in one region only, drawn in regional_suits.py
     "drover": dict(cls=0, tier=3, main="bark2", main2="grime", trim="brass", glow="neon_amber", cloth="soot", coat="bark2", wear=("tails",)),
     "praetor": dict(cls=1, tier=3, main="st_slate", main2="st_ink", trim="ivory2", glow="teal_glow", cloth="st_ink2", coat="corv_navy2", wear=("cape",)),
@@ -359,7 +365,7 @@ def sleeves(m, f, key, d):
     main, main2, trim, glow, cloth, coat = d["main"], d["main2"], d["trim"], d["glow"], d["cloth"], d["coat"]
     for l in f.arms:
         put(m, l.band(9.9, 26.1), cloth)
-        put(m, l.band(9.9, 12.5), "st_ink2")
+        put(m, l.band(9.9, 12.5), d.get("ink", "st_ink2"))
         if key == "shade":
             put(m, l.band(12.4, 17, g=1), main)
             put(m, l.band(12.4, 17, g=1, w0=0) & (np.abs(l.U) < 1), trim)
@@ -518,7 +524,7 @@ def hose(m, f, key, d):
         put(m, (l.band(0.5, 8.2, g=1) & gap) | f.boot(l, g=0, toe=2), cloth)      # over the bare suit's boots
         shin = d["main"] if key != "mirage" else "glass"
         put(m, f.boot(l, toe=2), main2 if key != "mirage" else "st_ash")
-        put(m, f.boot(l) & (Z < z + 1), "st_ink2")
+        put(m, f.boot(l) & (Z < z + 1), d.get("ink", "st_ink2"))
         front = l.band(1.5, 9, g=1, u0=1.0) & gap
         if key == "shade":
             put(m, front & (np.abs(l.W) < 0.5 + (l.Q - 1) * 0.35), shin)

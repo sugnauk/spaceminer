@@ -240,6 +240,13 @@ func read() -> Dictionary:
 
 func in_space() -> Dictionary:
 	var out := {"heat": 0.0, "foe": ""}
+	if g.deep.inside():                                        # a giant fought in your ship
+		var b = g.deep.w
+		if b.on_way():
+			return {"heat": 1.0, "foe": "cold"}
+		if b.stage != "fight":
+			return {"heat": 0.0, "foe": ""}
+		return {"heat": 3.0 if b.p == 2 else 2.0, "foe": "game"}
 	var wi := int(g.S.current)
 	var c := cue_space(wi)
 	var near := 1.0e18

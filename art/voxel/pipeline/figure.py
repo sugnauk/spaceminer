@@ -64,8 +64,11 @@ ACT_ARMS = LOW_ARMS + ("type0", "type1", "swing0", "swing1", "heal", "load", "lo
 # How people who aren't fighting stand about (folk.py builds them,
 # onfoot/folk.gd plays them): talking with the hands, arms folded, hands on
 # hips, a mug in the right hand, a slate in the left, a wave, showing you
-# something, a box in both arms, hands clasped, elbows on a rail.
-FOLK_ARMS = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "wave0", "wave1", "point", "carry", "clasp", "lean")
+# something, a box in both arms, hands clasped, elbows on a rail, food from a
+# box, a bag in one hand; a broom pushed left and right, a torch held out, and
+# the two wands that bring a ship in (up, and in towards you).
+FOLK_ARMS = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "wave0", "wave1", "point", "carry", "clasp", "lean",
+             "eat0", "eat1", "bag", "sweep0", "sweep1", "torch", "sign0", "sign1")
 LOW = ("sit",) + ACT_LEGS + LOW_ARMS             # everything above the hips is lower
 SIT_DROP = 6                     # seated, everything above the hips sits lower
 
@@ -261,6 +264,19 @@ class Figure:
             return arm((1, 8, 18), (7, 1, 16))
         if pose == "lean":
             return arm((4, 8.5, 20), (12, 5, 19))
+        if pose in ("eat0", "eat1"):
+            return arm((2, 7.5, 18), (8, 2.5, 19)) if side > 0 else (arm((2, 8, 19), (9, 1.5, 23)) if pose == "eat0" else arm((4, 9.5, 21), (7, 2.5, 28)))
+        if pose == "bag":
+            return rest if side > 0 else arm((-0.4, 8.5, 19), (1.0, 9, 10.5))
+        if pose in ("sweep0", "sweep1"):
+            s = 1.5 if pose == "sweep0" else -1.5                  # the lower hand follows the broom across
+            return arm((1, 9, 20), (6, 2, 22)) if side > 0 else arm((3, 8, 17.5), (10, 1.5 - s, 14))
+        if pose == "torch":
+            return rest if side > 0 else arm((1, 9, 19), (9, 7, 19))
+        if pose == "sign0":
+            return arm((1, 12, 26), (2, 11.5, 34))
+        if pose == "sign1":
+            return arm((4, 9.5, 25), (8, 3.5, 30))
         if side > 0:                                      # load, loadp: at the belt
             return arm((-1, 8.5, 19), (3, 6.5, 13))
         if pose == "loadp":

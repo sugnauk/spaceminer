@@ -5,9 +5,11 @@ extends RefCounted
 
 const Giants := preload("res://src/planets/giants/giants.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
+const Rarity := preload("res://src/onfoot/rarity.gd")
 const Bosses := preload("res://src/onfoot/bosses.gd")
 const Probe := preload("res://src/tests/giant_probe.gd")
 const Ray := preload("res://src/planets/giants/storm_ray.gd")
+const Stilt := preload("res://src/planets/giants/stiltwalker.gd")
 const Worm := preload("res://src/planets/giants/great_worm.gd")
 const Hill := preload("res://src/planets/giants/hillback.gd")
 const Kraken := preload("res://src/planets/giants/kraken.gd")
@@ -29,7 +31,8 @@ func suites() -> Array:
 		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
-		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_worm_armour]
+		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
+		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_giant_armour]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -75,6 +78,13 @@ func test_giant_table():
 	for n in ["burn", "groan", "step", "raise", "tell", "smash", "sweep", "snip", "scuttle", "rumble", "boom", "bomb", "splash", "dive", "wake", "surge", "spray", "grab", "click", "crash", "hurt", "tired", "crack", "roar"]:
 		if not ResourceLoader.exists("res://assets/sfx/vc_%s.wav" % n):
 			bad.append("vc_" + n)
+	for m in ["thigh_0", "thigh_2", "cap_1", "shank_0", "shank_2", "knot", "knot_x", "foot_1", "spear_0", "toes", "toes_f", "stump", "waist", "seg_0", "seg_2", "head", "head_x", "head_s", "head_xs",
+			"bough_0", "bough_2", "leaf_0", "leaf_3", "vine_1", "tree_0", "tree_1_c", "tree_1_r", "log", "knock", "knock_x", "hole", "wreck", "rub", "chip_3", "fly_2", "point"]:
+		if not _model("vx_gb_stilt_" + m):
+			bad.append("stilt_" + m)
+	for n in ["creak", "step", "raise", "tell", "spear", "sweep", "drop", "click", "grab", "roar", "wake", "hurt", "tired", "crack", "fell", "roots", "snap", "crash"]:
+		if not ResourceLoader.exists("res://assets/sfx/sw_%s.wav" % n):
+			bad.append("sw_" + n)
 	for m in ["skin", "horn", "horn_x", "jaw", "eye", "eye_x", "blade", "bust", "rod", "rod_x", "scar", "roost", "wreck", "tail_a", "tail_b", "tail_x", "spire_1", "spire_0", "spire_0_c", "spire_0_ch", "scorch_0", "scorch_2", "shard_0", "shard_3"]:
 		if not _model("vx_gb_ray_" + m):
 			bad.append(m)
@@ -647,18 +657,27 @@ func test_giant_end():
 
 # ----------------------------------------------------------------- armour
 
-## The set made from a Great worm's parts: at a bench, and nowhere else.
-func test_worm_armour():
+## Whose parts make which set: the first word of its recipes.
+const ARMOUR := {"worm": "greatworm", "hill": "hillback", "kraken": "kraken", "ray": "stormray", "crab": "crab", "stilt": "stilt"}
+
+## The sets made from the giants' parts: at a bench, and nowhere else.
+func test_giant_armour():
+	for kind in ARMOUR:
+		if not Giants.KINDS.has(kind):
+			continue
+		_armour(kind, ARMOUR[kind])
+
+func _armour(kind: String, key: String):
 	var cr = g.crafting
 	var lo = g.loadout
-	var key := "greatworm"
-	var drops: Array = Giants.KINDS.worm.parts.values() + [Giants.KINDS.worm.always]
+	var drops: Array = Giants.KINDS[kind].parts.values() + [Giants.KINDS[kind].always]
+	ok(Rarity.of("suit:torso:" + key) == 3 and Bosses.earned(key) and Suits.whole_text(key).contains("blade"), "%s: Relic, with a blade and shield" % key)
 	var used := {}
 	lo.pack().clear()
 	lo.locker().clear()
 	cr.st().queue.clear()
 	for sl in Suits.SLOTS:
-		var bk := "hide_worm_" + str(sl)
+		var bk := "hide_%s_%s" % [kind, sl]
 		var b: Dictionary = cr.bp(bk)
 		ok(cr.has(bk) and "Needs" in cr.lock(bk, "workshop") and cr.shop_price(b) == 0.0, "%s: everyone knows how, and it takes parts (%s)" % [sl, cr.lock(bk, "workshop")])
 		for k in b.loot:
@@ -668,8 +687,8 @@ func test_worm_armour():
 		ok(cr.craft(bk, "workshop"), "%s goes on the bench" % sl)
 		cr.step(200.0)
 		ok(g.personal.owns(sl, key) and cr.lock(bk, "workshop") == "You already own one", "%s is yours" % sl)
-	ok(used.size() == drops.size(), "every part of the worm goes into it")
-	ok(int(lo.locker().get("gw_fang", 0)) == 0, "the parts are used up")
+	ok(drops.all(func(k): return used.has(k)), "every part of the %s goes into it" % kind)
+	ok(drops.all(func(k): return int(lo.locker().get(k, 0)) == 0), "the parts are used up")
 	(g.personal.st().owned.torso as Array).erase(key)
 	var cash: float = g.S.credits
 	g.S.credits = 1.0e7
@@ -678,7 +697,7 @@ func test_worm_armour():
 	for sl in ["helmet", "legs"]:
 		(g.personal.st().owned[sl] as Array).erase(key)
 	var bad: Array = []
-	for m in ["chr_helmet_%s", "chr_torso_%s", "chr_arms_%s_rifle", "chr_legs_%s_walk0", "act_arms_%s_heal", "act_legs_%s_kneel", "packed_chr_torso_%s", "strap_%s"]:
+	for m in ["chr_helmet_%s", "chr_torso_%s", "chr_arms_%s_rifle", "chr_legs_%s_walk0", "act_arms_%s_heal", "act_legs_%s_kneel", "strap_%s"]:
 		if not _model("vx_" + m % key):
 			bad.append(m)
 	ok(bad.is_empty(), "every model is there %s" % str(bad))
@@ -1930,6 +1949,334 @@ func test_crab_end():
 	ok(parts.size() >= 2 and str(parts[0].k) == "vc_heart", "parts for what you broke (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "crab" and str(g.home.trophies()[0].model) == "vx_gb_crab_tip", "its head is yours: " + g.giants.about(hd[0]))
+	g.scenes.exit({})
+	g.sites.enter(str(m.site_key), 0, {})
+	var b = g.sites.scene().giant.beast
+	ok(b.st == "dead" and b.taken, "come back and it still lies there")
+	_leave()
+
+# ------------------------------------------------------------- the Stiltwalker
+
+const STILT_MOVES := ["spear", "late", "pin", "march", "sweep", "drop", "grab", "fell", "cage", "scythe", "flurry", "lunge", "snap", "roots"]
+
+## The fight, with you in front of it, about to do that move and nothing after it.
+func _stilt(move := "", tier := 4) -> Array:
+	var q := _site(tier, "stilt")
+	var h = q[1]
+	var w = q[2]
+	h.bait_at = h.baits[0].p
+	w.bitten = true
+	w.crown = 0.0
+	w.form = 0.0
+	w.form_to = 0.0
+	w.shut = false
+	h.phase = "last" if move in ["lunge", "snap", "roots"] else "fight"
+	w.changed = h.phase == "last"
+	if h.phase == "last":
+		w.hp = w.top * w.FLEE
+	q[0].player.p = h.field.get_center() + Vector2(60, 110)
+	w.p = q[0].player.p + Vector2(-90, -150)
+	w.yaw = 1.0
+	for i in range(8):
+		w.feet[i].at = w._on_ground(w._home(i))
+		w.feet[i].b = w.feet[i].at
+	w._to("rise")
+	_run(q, 0.8)
+	if move != "":
+		_order(w, [move])
+	return q
+
+func test_stilt_wakes():
+	var q := _site(4, "stilt")
+	var h = q[1]
+	var w = q[2]
+	var bad: Array = []
+	for s in h.signs + h.baits:
+		if q[0].blocked(s.p, 5.0) or not h.field.has_point(s.p):
+			bad.append(s.key)
+	for s in h.slabs:
+		if (s.p as Vector2).distance_to(w.p) < 120.0:
+			bad.append("a tree on its bed")
+	ok(bad.is_empty() and h.slabs.size() == 6, "six great trees, and every sign and bait where you can stand: " + str(bad))
+	_run(q, 3.0)
+	ok(w.st == "sleep" and w.crown == 1.0 and w.form == 1.0 and w.marks().is_empty(), "it stands there and is a tree")
+	h.phase = "bait"
+	q[0].player.p = h.baits[0].p + Vector2(0, 90)
+	h._baited(h.baits[0])
+	_run(q, 14.5, func(): return h.phase == "fight")
+	ok(h.phase == "fight" and w.crown == 0.0 and w.form == 0.0 and w.ate(), "the bait brings it out of its leaves, and it spears it")
+	q = _site(4, "stilt")
+	w = q[2]
+	q[0].player.p = w.p + Vector2(0, 200)
+	w.poke({"p": w.p + Vector2(0, 160), "life": 1.0}, w.p)
+	ok(w.st == "wake" and w.ate() and q[1].phase == "wake", "shot in its sleep it wakes with no bait at all")
+	_leave()
+
+func test_stilt_moves():
+	var known := {}
+	for list in Stilt.SEQS:
+		for x in list:
+			ok(x.end in Stilt.OPENS, "%s: ends in an opening" % x.k)
+			for m in x.moves:
+				known[m] = true
+	ok(known.size() == STILT_MOVES.size() and STILT_MOVES.all(func(m): return known.has(m)), "every attack is used in some sequence")
+	for m in STILT_MOVES:
+		var q := _stilt(m)
+		var w = q[2]
+		if m == "fell":
+			q[0].player.p = (q[1].slabs[1].p as Vector2) + Vector2(150, 40)
+			w.p = (q[1].slabs[1].p as Vector2) + Vector2(-20, -190)
+		if m == "march":                               # where a foot will be
+			_run(q, 6.0, func(): return not w.hits.is_empty())
+			if not w.hits.is_empty():
+				q[0].player.p = w.hits[0].p
+		var life := _life()
+		var first := [-1.0, -1.0]                      # when you could see it coming, and when it hurt
+		var time := [0.0]
+		_run(q, 12.0, func():
+			time[0] += STEP
+			if m == "roots" and w.roots.size() > 0:     # on one of its lines
+				q[0].player.p = w.root_at + Vector2.from_angle(float(w.roots[0].a)) * 230.0
+			if m == "march" and not w.hits.is_empty():
+				q[0].player.p = w.hits[0].p
+			if first[0] < 0.0 and not w.marks().is_empty():
+				first[0] = time[0]
+			if first[1] < 0.0 and _life() < life:
+				first[1] = time[0]
+			return first[1] >= 0.0 or w.st in w.OPENS)
+		ok(first[1] > 0.0 and first[0] >= 0.0 and first[1] - first[0] > (0.45 if m != "march" else 0.2), "%s: you see it coming %.1f s before it hurts" % [m, first[1] - first[0]])
+		ok(not q[0].dead and life - _life() < life * 0.8, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+	_leave()
+
+func test_stilt_dodges():
+	# a roll at the right moment goes through any of them
+	for m in ["spear", "late", "pin", "sweep", "drop", "scythe", "flurry", "cage", "lunge", "snap", "roots"]:
+		var q := _stilt(m)
+		var w = q[2]
+		var life := _life()
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st in w.OPENS)
+		ok(_life() == life, "%s: a roll goes through it" % m)
+	var q := _stilt("grab")
+	var w = q[2]
+	_run(q, 12.0, func():
+		q[0].player.roll = 0.2
+		return w.st in w.OPENS)
+	ok(w.brain.dodges > 0 and not w.holds(), "grab: roll and its legs shut on nothing")
+	_leave()
+
+## What each can be answered with besides.
+func test_stilt_answers():
+	var q := _stilt("sweep")
+	var w = q[2]
+	var life := _life()
+	_run(q, 12.0, func():
+		if not w.arc.is_empty():
+			q[0].player.p = w.p + Vector2(0, 40)
+		return w.st in w.OPENS)
+	ok(_life() == life, "sweep: under its belly the leg goes by outside you")
+	q = _stilt("roots")
+	w = q[2]
+	life = _life()
+	_run(q, 12.0, func():
+		if not w.roots.is_empty():
+			var soon: Dictionary = {}
+			for r in w.roots:
+				if float(r.t) < 0.0 and (soon.is_empty() or float(r.t) > float(soon.t)):
+					soon = r
+			if not soon.is_empty():
+				q[0].player.p = w.root_at + Vector2.from_angle(float(soon.a) + PI / 7.0) * 260.0
+		return w.st in w.OPENS)
+	ok(_life() == life, "roots: between the lines, and then between the next ones")
+	q = _stilt("grab")
+	w = q[2]
+	var s: Dictionary = q[1].slabs[1]
+	q[0].player.p = (s.p as Vector2) + Vector2(4, 30)
+	w.p = (s.p as Vector2) + Vector2(120, -170)
+	_run(q, 9.0, func(): return w.st == "caught")
+	ok(w.st == "caught" and int(s.state) == 1 and w.soft("face") > 1.0, "grab: with a great tree in the way its legs go into that, and are caught")
+	q = _stilt("lunge")
+	w = q[2]
+	s = q[1].slabs[1]
+	q[0].player.p = (s.p as Vector2) + Vector2(-110, 40)
+	w.p = (s.p as Vector2) + Vector2(260, -60)
+	w.brain.told["near"] = true
+	_run(q, 9.0, func():
+		w.away = Vector2.ZERO
+		return w.st == "caught")
+	ok(w.st == "caught", "lunge: from behind a great tree, it takes the tree")
+	q = _stilt()
+	w = q[2]
+	q[0].player.p = (q[1].slabs[1].p as Vector2) + Vector2(150, 40)
+	_order(w, ["fell"])
+	var n: int = q[1].slabs.filter(func(x): return int(x.state) < 2).size()
+	_run(q, 9.0, func(): return not w.logs.is_empty())
+	ok(w.logs.size() == 1 and q[1].slabs.filter(func(x): return int(x.state) < 2).size() == n - 1, "fell: one great tree less to hide behind")
+	_leave()
+
+func test_stilt_openings():
+	for k in Stilt.OPENS:
+		var q := _stilt()
+		var w = q[2]
+		var hard: float = w.soft("face")
+		match k:
+			"crash":
+				w._crash("")
+			"caught":
+				w._catch(q[1].slabs[1])
+			"stuck":
+				_order(w, ["spear"], "stuck")
+			_:
+				w._open_up(k)
+		_run(q, 7.0, func(): return w.st == k and w.mt > 0.5)
+		var key := "face"
+		if k == "stuck":
+			for i in range(8):
+				if w.feet[i].own:
+					key = "l%d" % i
+			ok(key != "face" and float(w.feet[int(key[1])].sunk) > 20.0, "stuck: a leg is deep in the ground")
+		ok(w.st == k and w.soft(key) > hard * 2.0 and w.open() == 1.0, "%s: it's soft now" % k)
+		_run(q, 14.0, func(): return not w.st in w.OPENS)
+		ok(not w.st in w.OPENS and range(8).all(func(i): return float(w.feet[i].deep) == 0.0 or w.feet[i].own), "%s: and it gets up again" % k)
+	_leave()
+
+func test_stilt_legs():
+	var q := _stilt()
+	var w = q[2]
+	ok(range(8).all(func(i): return w.soft("l%d" % i) < 0.4), "standing, its joints are shut")
+	w._spear(q[0].player.p, 1.0)
+	_run(q, 0.5)
+	var up: Array = range(8).filter(func(i): return float(w.lit[i]) > 0.5)
+	ok(up.size() == 1 and up[0] < w.Body.STRIKE and w.soft("l%d" % up[0]) > 0.8, "one leg goes up, one of the front four, and only that one lights up: %s" % [up])
+	w._let_all()
+	w.lit = range(8).map(func(_i): return 1.0)
+	for i in [2, 0]:
+		w._strike([Vector2.ZERO, "l%d" % i, Vector3.ZERO, 10.0], w.top * 0.08)
+	ok(w.gone_legs() == 2 and w.limbs.size() == 2 and not w.broken("legs") and "l2" in w.broken_parts(), "a leg comes off at the joint and lies there")
+	ok(w.st != "crash", "on four it still stands")
+	ok(w.hp >= w.top * w.HALF - 1.0, "one half of the fight never runs into the next")
+	w._strike([Vector2.ZERO, "l5", Vector3.ZERO, 10.0], w.top * 0.08)
+	ok(w.broken("legs") and w.st == "crash", "three gone and it comes down")
+	_run(q, 1.4)
+	ok(w.low(), "all the way")
+	for i in [1, 3, 4, 6, 7]:
+		w._strike([Vector2.ZERO, "l%d" % i, Vector3.ZERO, 10.0], w.top)
+	ok(w.gone_legs() == 3, "it always keeps the rest to walk on")
+	var seen := _run(q, 14.0, func(): return w.changed)
+	ok(w.changed and seen.has("break") and w.phase_n() == 1, "at 60% it starts pulling the wood down, and has other attacks")
+	var at: Vector2 = w.p
+	_run(q, 12.0)
+	ok(w.p.distance_to(at) > 1.0 and not w.st in ["break", "rise"], "and fights on, on five legs")
+	w.hp = w.top * (w.FLEE - 0.01)
+	w._next()
+	ok(q[1].phase == "run", "nearly beaten, it limps back to where it slept")
+	_run(q, 30.0, func(): return q[1].phase == "last" and w.st != "bay")
+	ok(q[1].phase == "last" and w.phase_n() == 2 and w.low(), "and from there it can only crawl: %s, %s, z %.0f, form %.2f" % [q[1].phase, w.st, w.q.z[0], w.form])
+	_leave()
+
+## Into a tree and out of it again: all the way, hard as one, and nothing jumps.
+func test_stilt_tree():
+	var q := _stilt("roots")
+	var w = q[2]
+	q[0].player.p = w.p + Vector2(0, 420)
+	var was: Array = []
+	var jump := 0.0
+	var where := ""
+	var most := 0.0
+	var hard := 1.0
+	var ankle: Array = []
+	var slip := 0.0
+	for i in range(int(6.0 / STEP)):
+		q[0].t += STEP
+		q[1].step(STEP)
+		var now: Array = [w.o.at, w.o.head]
+		for k in range(8):
+			now.append(w.Body.bones(w.o, k)[1])
+		for k in range(8):
+			ankle.append(w.Body.bones(w.o, k)[2])
+		if ankle.size() > 8:
+			for k in range(8):
+				slip = maxf(slip, (ankle[k + 8] as Vector3).distance_to(ankle[k]))
+			ankle = ankle.slice(8)
+		for b in w.Body.boughs(w.o, w.Body.back(w.o)):
+			now.append(b[0])
+		for k in range(was.size()):
+			var d: float = (now[k] as Vector3).distance_to(was[k])
+			if d > jump:
+				jump = d
+				where = "part %d at %.2f s, form %.2f" % [k, i * STEP, w.form]
+		was = now
+		if w.form > most:
+			most = w.form
+			hard = w.soft("face")
+		if w.st != "roots":
+			break
+	ok(most == 1.0 and hard < 0.1, "it shuts itself up as a tree, and is as hard as one")
+	ok(w.form < 0.05 and w.st != "roots", "and is a spider again")
+	ok(jump < 30.0 * STEP * 60.0, "nothing on it jumps on the way: %.1f, %s" % [jump, where])
+	ok(slip < 40.0, "nor does what hangs from its knees: %.1f" % slip)
+	_leave()
+
+func test_stilt_grab():
+	var q := _stilt("grab")
+	var w = q[2]
+	_run(q, 9.0, func(): return w.holds())
+	ok(w.holds() and q[1].hold(), "stand still for it and it has you")
+	_run(q, 1.0)
+	ok(w.carry(q[0].player.p) > 40.0, "you hang between its legs, %d up" % int(w.carry(q[0].player.p)))
+	var life := _life()
+	var guard := 0
+	while w.holds() and guard < 60:
+		guard += 1
+		w.shot({"p": q[0].player.p, "v": Vector2.RIGHT, "dmg": 30.0, "life": 1.0, "player": true}, q[0].player.p)
+		q[0]._process(STEP)
+	ok(not w.holds() and w.st == "spent" and _life() >= life and guard < 14, "shoot enough and it lets go, and reels (%d rounds)" % guard)
+	ok(not q[0].blocked(q[0].player.p, 5.0) and w.carry(q[0].player.p) == 0.0, "and you are back on the ground")
+	q = _stilt("grab")
+	w = q[2]
+	_run(q, 9.0, func(): return w.holds())
+	life = _life()
+	_run(q, 6.0, func(): return not w.holds())
+	ok(_life() < life and not q[0].dead, "don't, and it throws you down")
+	q = _stilt("grab")
+	w = q[2]
+	w.legs[0] = 0.0
+	w.legs[1] = 0.0
+	_run(q, 9.0, func(): return w.holds())
+	ok(w.holds() and w.claws == [2, 3] and w.broken("points") and not w.broken("legs"), "without its first two legs it takes you with the next: %s" % [w.claws])
+	_leave()
+
+func test_stilt_tries():
+	var q := _stilt("drop")
+	var sc = q[0]
+	var h = q[1]
+	var w = q[2]
+	w._snap_leg(1)
+	w.hp = w.top * 0.8
+	sc.die()
+	ok(not sc.dead and h.down > 0.0 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")
+	for i in range(int(h.DOWN_T / STEP) + 4):
+		h.step(STEP)
+	ok(h.down <= 0.0 and sc.player.p.distance_to(h.camp) < 160.0 and sc.player.hp == g.personal.max_hp(), "you wake at the camp with your health back")
+	ok(w.gone(1) and w.gone_legs() == 1, "the leg you took stays off")
+	ok(w.p.distance_to(sc.player.p) > 200.0, "and it isn't standing on you")
+	_leave()
+
+func test_stilt_end():
+	bot.kind = "stilt"
+	var say: String = bot.one(3, "mid", 11)
+	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
+	var sc = bot.sc
+	var h = bot.h
+	var m: Dictionary = g.ground.active()
+	_run([sc, h, h.beast], 5.0)
+	var l: Dictionary = h.beast.loot_at()
+	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
+	var parts: Array = h.beast.loot()
+	ok(parts.size() >= 3 and str(parts[0].k) == "sw_amber", "parts for what you broke (%d)" % parts.size())
+	var hd: Array = g.giants.heads()
+	ok(hd.size() == 1 and str(hd[0].kind) == "stilt" and str(g.home.trophies()[0].model) == "vx_gb_stilt_point", "its head is yours: " + g.giants.about(hd[0]))
 	g.scenes.exit({})
 	g.sites.enter(str(m.site_key), 0, {})
 	var b = g.sites.scene().giant.beast

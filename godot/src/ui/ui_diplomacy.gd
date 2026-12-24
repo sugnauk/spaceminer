@@ -5,6 +5,7 @@ extends RefCounted
 ## a physical shop counter.
 
 const Page := preload("res://src/ui/page_kit.gd")
+const Models := preload("res://src/ui/page_model.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 
 var ui
@@ -190,15 +191,15 @@ func build_trade(body: VBoxContainer):
 	body.add_child(top)
 	var cw := Page.cell_w(top)
 	var fl: String = tr.freighter_lock()
-	top.add_child(Page.card(ui, cw, {"pic": _freighter(), "px": Vector2(104, 60), "title": "Freighters", "tag": str(int(tr.st().freighters)), "tag_col": Color.WHITE,
+	top.add_child(Page.card(ui, cw, {"px": Vector2(110, 76), "title": "Freighters", "tag": str(int(tr.st().freighters)), "tag_col": Color.WHITE,
 		"sub": "%d idle, %d units a trip" % [tr.idle(), tr.CAP],
 		"acts": [ui.btn("Build one", func(): tr.buy_freighter(), fl != "", fl if fl != "" else "Each freighter carries %d units a trip." % tr.CAP, 8)],
-		"lines": [[g.fmt(tr.freighter_cost()) + " CR + " + g.db.mats_text(tr.FREIGHTER_MATS), ui.C_GOLD]]}))
-	top.add_child(Page.card(ui, cw, {"icon": "coin", "col": ui.C_GOLD, "px": Vector2(60, 60), "title": "Route income", "tag": "%s CR a minute" % g.fmt(tr.income_rate() * 60.0), "sub": "Paid into each route's home station account"}))
+		"lines": [[g.fmt(tr.freighter_cost()) + " CR + " + g.db.mats_text(tr.FREIGHTER_MATS), ui.C_GOLD]]}.merged(Models.of("misc", "freighter"))))
+	top.add_child(Page.card(ui, cw, {"col": ui.C_GOLD, "title": "Route income", "tag": "%s CR a minute" % g.fmt(tr.income_rate() * 60.0), "sub": "Paid into each route's home station account"}.merged(Models.of("misc", "coin"))))
 	var gd: Array = []
 	for f in g.ftech.GOODS:
 		gd.append(["%d %s" % [g.ftech.goods_of(f), g.ftech.GOODS[f].name], g.ftech.GOODS[f].col])
-	top.add_child(Page.card(ui, cw, {"icon": "crate", "px": Vector2(60, 60), "title": "Faction goods in store", "chips": gd}))
+	top.add_child(Page.card(ui, cw, {"title": "Faction goods in store", "chips": gd}.merged(Models.of("goods", ""))))
 	body.add_child(ui.header("ROUTES (%d of %d)" % [tr.routes().size(), tr.MAX_ROUTES]))
 	if tr.routes().is_empty():
 		body.add_child(ui.lbl("No routes yet. Build a freighter, then open a route to a port below.", 8, ui.C_DIM))
@@ -218,13 +219,10 @@ func build_trade(body: VBoxContainer):
 		var lock: String = tr.open_lock(int(g.S.current), wi, k)
 		var probe := {"from": int(g.S.current), "to": wi, "sec": k, "fac": p.fac, "mercs": false}
 		var rk2: Dictionary = tr.risk(probe)
-		pg.add_child(Page.card(ui, Page.cell_w(pg), {"icon": "exchange", "col": g.factions.color(str(p.fac)), "px": Vector2(60, 60), "title": tr.port_name(wi, k), "dim": lock != "",
+		pg.add_child(Page.card(ui, Page.cell_w(pg), {"col": g.factions.color(str(p.fac)), "title": tr.port_name(wi, k), "dim": lock != "",
 			"sub": "Wants common raw ore" if p.fac == "rust" else "Wants refined goods",
 			"chips": [["Trip %ds" % int(tr.trip_time(probe)), ui.C_CYAN], _risk_chip(float(rk2.risk))],
-			"acts": [ui.btn("Open route", func(): tr.open_route(int(g.S.current), wi, k), lock != "", lock if lock != "" else "Assign one idle freighter to this route.", 8)]}))
-
-func _freighter() -> Control:
-	return ui.vicon(g.vworld.thumb("vx_unit_freighter", Vector2i(144, 80), -0.5) if g.vworld else null, Vector2(96, 54))
+			"acts": [ui.btn("Open route", func(): tr.open_route(int(g.S.current), wi, k), lock != "", lock if lock != "" else "Assign one idle freighter to this route.", 8)]}.merged(Models.of("misc", "port"))))
 
 func _risk_chip(risk: float) -> Array:
 	return ["Raid risk %d%%" % roundi(risk * 100.0), ui.C_GOOD if risk < 0.05 else (Style.WARN if risk < 0.2 else ui.C_BAD)]
@@ -262,12 +260,12 @@ func _route_card(r: Dictionary, w: float) -> Control:
 		lines.append(["Last: " + str(r.last), ui.C_DIM])
 	if not rk.why.is_empty():
 		lines.append(["Raid risk: " + ", ".join(rk.why), ui.C_DIM])
-	var card := Page.card(ui, w, {"pic": _freighter(), "px": Vector2(104, 60), "col": g.factions.color(fac), "title": "%s  →  %s" % [g.db.planets[int(r.from)].name, tr.port_name(int(r.to), int(r.sec))],
+	var card := Page.card(ui, w, {"px": Vector2(110, 76), "col": g.factions.color(fac), "title": "%s  →  %s" % [g.db.planets[int(r.from)].name, tr.port_name(int(r.to), int(r.sec))],
 		"tag": "%d freighter%s%s" % [n, "" if n == 1 else "s", ", %d in repair" % int(r.down) if int(r.down) > 0 else ""], "tag_col": Color.WHITE,
 		"sub": text.call(), "bar": trip.call(), "bar_col": Style.ACCENT, "chips": chips, "lines": lines,
 		"acts": [ui.btn("-", func(): tr.set_freighters(id, n - 1), n <= 1, "Take a freighter off this route", 8),
 			ui.btn("+", func(): tr.set_freighters(id, n + 1), tr.idle() < 1 or n >= tr.MAX_PER_ROUTE, "Assign an idle freighter", 8),
-			sel, merc, convoy, ui.btn("Close route", func(): tr.close_route(id), false, "The freighters return to idle.", 8)]})
+			sel, merc, convoy, ui.btn("Close route", func(): tr.close_route(id), false, "The freighters return to idle.", 8)]}.merged(Models.of("misc", "freighter")))
 	ui.add_live(card.get_meta("sub"), text)
 	ui.add_live(card.get_meta("bar"), trip)
 	return card
@@ -307,5 +305,5 @@ func build_ftech(body: VBoxContainer):
 					acts.append(ui.btn("Buy " + g.fmt(ft.price(key)) + " CR", func(): ft.buy(key), bl != "", bl if bl != "" else "Buy it outright.", 8))
 				var rl: String = ft.reverse_lock(key)
 				acts.append(ui.btn("Reverse-engineer %s CR + %d %s" % [g.fmt(float(d.re)), int(d.goods), ft.GOODS[fac].short], func(): ft.reverse_engineer(key), rl != "", rl if rl != "" else "Reverse-engineer it from %s." % ft.GOODS[fac].name, 8))
-			gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "combat" if d.get("combat", false) else "chip", "col": ui.C_GOOD if active else g.factions.color(fac).lightened(0.2), "title": str(d.name),
-				"tag": "FITTED" if active else ("NOT FITTED" if owned else ""), "tag_col": ui.C_GOOD if active else ui.C_GOLD, "sub": str(d.desc), "chips": chips, "acts": acts}))
+			gr.add_child(Page.card(ui, Page.cell_w(gr), {"col": ui.C_GOOD if active else g.factions.color(fac).lightened(0.2), "title": str(d.name),
+				"tag": "FITTED" if active else ("NOT FITTED" if owned else ""), "tag_col": ui.C_GOOD if active else ui.C_GOLD, "sub": str(d.desc), "chips": chips, "acts": acts}.merged(Models.of("tech", key))))

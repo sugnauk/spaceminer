@@ -84,7 +84,7 @@ func _run(sec: float, fire := false):
 func test_sets():
 	for k in Powers.KITS:
 		ok(Suits.SETS.has(k) and (Bosses.earned(k) or Suits.SETS[k].get("made", false)), "%s is never sold" % k)
-		ok(not ArcPairs.PAIRS.has(k), "%s has one or the other" % k)
+		ok(not ArcPairs.PAIRS.has(k) or str(ArcPairs.PAIRS[k].special) == "burrow", "%s has one or the other" % k)
 		var lk := {"helmet": k, "torso": k, "legs": k}
 		ok(Powers.of(lk) == k, "all of %s wakes it" % k)
 		for sl in Suits.SLOTS:
@@ -450,11 +450,19 @@ func test_brood():
 	ok(room.might.kit == null, "and go with the suit")
 	_shut()
 
+## The Great worm's: its blade drawn, then the reload key.
+func _dive():
+	if not room.pair.out:
+		room.melee()
+	room.reload()
+
 func test_burrow():
 	_open("greatworm")
 	var e := _foe(spot + dir * 110.0)
 	ok(room.sees(e), "they can see you")
-	room.melee()
+	room.pair.step(STEP)
+	_dive()
+	ok(not room.pair.out, "your hands are for swimming")
 	_run(0.25)
 	ok(room.might.under() and not room.sees(e), "not under the floor")
 	var hp := float(room.player.hp)
@@ -463,26 +471,31 @@ func test_burrow():
 	ok(not room.fire(), "and you can't shoot")
 	_run(0.6)
 	ok(not room.might.under() and float(e.hp) < 1.0e5 and float(e.floored) > 0.0, "you come up under them and down they go")
-	ok(not room.blocked(room.player.p, 6.0), "on your feet")
+	ok(not room.blocked(room.player.p, 6.0) and room.pair.out, "on your feet, blade in hand")
+	room.might.charge = 1.0
+	room.reload()
+	ok(not room.might.busy() and room.pair.out, "with too little on the meter you stay up")
 	# up when you like
 	room.enemies.clear()
 	room.might.charge = 100.0
 	room.player.p = spot
-	room.melee()
+	_dive()
 	_run(0.5)
 	room.melee()
 	ok(not room.might.busy(), "the key brings you up")
+	_run(0.1)
 	# past cover, never through a wall
 	for i in range(16):
 		room.player.p = spot
 		room.aim = Vector2.from_angle(TAU * i / 16.0)
 		room.covers = [Rect2(spot + room.aim * 40.0 - Vector2(10, 10), Vector2(20, 20))]
 		room.might.charge = 100.0
-		room.melee()
+		_dive()
 		_run(2.2)
 		if room.might.busy() or room.blocked(room.player.p, 6.0) or not room.floor_at(room.player.p):
 			ok(false, "stuck at %d" % i)
-	room.melee()
+	room.might.charge = 100.0
+	_dive()
 	_wear("marine")
 	room.might.step(STEP)
 	ok(room.might.kit == null and not room.might.under(), "take the suit off and you are up")

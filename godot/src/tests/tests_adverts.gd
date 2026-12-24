@@ -3,6 +3,7 @@ extends RefCounted
 ## art/ad_picks.gd): that every sheet can be painted, that the words fit, and
 ## that what hangs in a city or a station is real and out of the way.
 
+const WallPaint := preload("res://src/art/wall_paint.gd")
 const Adverts := preload("res://src/art/adverts.gd")
 const Copy := preload("res://src/art/ad_copy.gd")
 const Picks := preload("res://src/art/ad_picks.gd")
@@ -14,6 +15,8 @@ const Gen := preload("res://src/planets/surface_gen.gd")
 const Ads := preload("res://src/planets/city_adverts.gd")
 const Giants := preload("res://src/art/ad_giants.gd")
 const Banners := preload("res://src/art/banners.gd")
+const Aftermath := preload("res://src/art/aftermath.gd")
+const Legacy := preload("res://src/galaxy/legacy.gd")
 const T := 24.0
 
 var t
@@ -27,7 +30,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_advert_pictures, test_advert_frames, test_advert_news, test_advert_city, test_advert_giants, test_advert_station]
+	return [test_advert_pictures, test_advert_frames, test_advert_news, test_advert_city, test_advert_giants, test_advert_station, test_aftermath]
 
 ## Everything on sale has a picture, everyone who campaigns a face or a crest.
 func test_advert_pictures():
@@ -204,5 +207,80 @@ func test_advert_station():
 			if ["ship", "food", "gun", "shop"].has(str(pr[0]).get_slice("#", 2).get_slice("_", 0)) if Adverts.frame_of(pr[0]) == "art" else (Adverts.slots[pr[0]].list as Array).any(func(s): return s.t in ["ship", "food", "gun", "shop"]):
 				sold += 1
 	ok(not _count(room).is_empty() and sold == 0, "nobody sells anything on a fleet's walls %s" % str(_count(room)))
+	# graffiti: other pieces next door and on the station, and Gallows Rock has some
+	var mixes: Array = []
+	for q in [["kepler", true], ["ember", true], ["kepler", false]]:
+		g.S.current = g.db.capital_planet(g.db.system_by_key(q[0]))
+		mixes.append(load("res://src/art/ad_picks.gd").new(g, 1, {"city": q[1]}).graffs("any", WallPaint.FRONT if q[1] else WallPaint.ALONG))
+	ok(mixes.all(func(l): return l.size() >= 3) and not mixes[0].any(func(n): return mixes[1].has(n)) and mixes[0].filter(func(n): return mixes[2].has(n)).size() < 3, "each place has graffiti of its own %s" % str(mixes))
+	g.S.current = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
+	room = _dock(ex.DEN, {"wi": g.S.current, "label": "X", "region": "den", "style": "den"})
+	ok(room.props.any(func(f): return f.any(func(pr): return str(pr[0]).contains("#course#"))), "somebody has been at Gallows Rock with a can")
 	ex._unmount()
 	g.S.current = 0
+
+## What your deeds put on the walls (art/aftermath.gd).
+func test_aftermath():
+	var am = g.aftermath
+	var si: int = g.db.system_by_key("kepler")
+	var flags: Dictionary = g.story.st().flags
+	var wins: Dictionary = g.bosses.st().wins
+	var kept := [flags.duplicate(), wins.duplicate()]
+	flags.clear()
+	wins.clear()
+	var a: Dictionary = am.here(si)
+	ok(a.murals.is_empty() and a.posters.is_empty() and a.spoiled.is_empty() and a.dead.is_empty(), "a new pilot has changed nothing")
+	var gone: Array = []
+	for k in Aftermath.BOSSES:
+		if not Bosses.TABLE.has(k) or Banners.picture("mural_" + k) == null:
+			gone.append(k)
+	for k in Aftermath.GIANTS:
+		if not g.giants.KINDS.has(k) or Banners.picture("mural_" + k) == null or not (Aftermath.GIANTS[k] as Array).all(func(f): return Legacy.STORY_TALK.has(f)):
+			gone.append(k)
+	for y in Aftermath.YOU:
+		if not Legacy.STORY_TALK.has(y.flag) or Banners.picture("you_%s_back" % y.n) == null or Banners.picture("you_%s_front" % y.n) == null:
+			gone.append(y.n)
+	for f in Aftermath.POSTERS:
+		if not Legacy.STORY_TALK.has(f) or Banners.picture(Aftermath.POSTERS[f]) == null:
+			gone.append(f)
+	for f in Aftermath.SPOILED:
+		for n in Aftermath.SPOILED[f]:
+			if not Legacy.STORY_TALK.has(f) or Banners.picture(n) == null or Banners.picture(Aftermath.SPOILED[f][n]) == null:
+				gone.append(n)
+	for f in Aftermath.DEAD:
+		if not Legacy.STORY_TALK.has(f) or Banners.picture("mem_" + str(Aftermath.DEAD[f].who)) == null or not (Aftermath.DEAD[f].at as Array).all(func(k): return g.db.system_by_key(k) >= 0):
+			gone.append(f)
+	ok(gone.is_empty(), "every deed on the walls is a real one, and is painted %s" % str(gone))
+	for f in ["song_home", "roake_dead"]:
+		flags[f] = true
+	wins["ivy"] = 1
+	a = am.here(si)
+	ok(a.murals == ["you_home", "mural_ivy"] and a.posters == ["after_home"] and a.dead == ["roake"], "you, the boss you beat, a new poster and a memorial %s" % str(a))
+	ok(am.here(g.db.system_by_key("aurora")).dead.is_empty(), "she is mourned only where she was known")
+	for k in Aftermath.BOSSES:
+		wins[k] = 1
+	flags["worm_slain"] = true
+	var first := {}
+	var all_up := true
+	for s in range(g.db.systems.size()):
+		var up: Array = am.here(s).murals
+		first[up[Aftermath.NEWEST + 1]] = true
+		all_up = all_up and up.size() == Aftermath.BOSSES.size() + 2 and up[0] == "you_home"
+	ok(all_up and first.size() >= 5, "with many beaten, every wall starts with you and other systems show other ones (%d)" % first.size())
+	g.S.current = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
+	var hole = _dock(g.exchange.DEN, {"wi": g.S.current, "label": "X", "style": "den"})
+	ok(hole.props.any(func(f): return f.any(func(pr): return "mural_" in str(pr[0]))), "word of it reaches Gallows Rock %s" % str(_count(hole)))
+	g.exchange._unmount()
+	for k in Aftermath.BOSSES:
+		wins.erase(k)
+	wins["ivy"] = 1
+	var wi: int = g.db.capital_planet(si)
+	g.S.current = wi
+	var room = _dock(g.exchange.SCENE, {"wi": wi, "label": "X", "region": g.exchange.FStyle.station_key(g, si)})
+	ok(room.props.any(func(f): return f.any(func(pr): return str(pr[0]) == Aftermath.shrine("roake"))), "her shrine stands in the station")
+	g.exchange._unmount()
+	g.S.current = 0
+	flags.clear()
+	flags.merge(kept[0])
+	wins.clear()
+	wins.merge(kept[1])

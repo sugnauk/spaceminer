@@ -173,6 +173,94 @@ func fracture(p: Vector2, size: float, col: Color, big: bool):
 	g.flash(col.lightened(0.6), clampf(size / 260.0, 0.06, 0.22))
 	g.audio.play("fracture", p, -2.0 if big else -6.0)
 
+## A clean break (flight/fracture.gd): the pieces ring apart in a pale ring.
+func split(r: Dictionary):
+	var p: Vector2 = r.p
+	var size := float(r.size)
+	g.audio.play("rock_clean", p, -1.0)
+	g.blasts.shock(p, size * 4.2, 0.9, CLEAN_COL)
+	g.float_text(p + Vector2(0, -size - 14.0), "CLEAN BREAK", CLEAN_COL)
+	if g.vworld == null:
+		return
+	for i in range(clampi(int(size * 0.7), 20, 60)):
+		var a := randf() * TAU
+		g.vworld.add_debris({"p": p + Vector2.from_angle(a) * size * randf_range(0.2, 0.9), "z": randf_range(4.0, size * 0.6), "v": Vector2.from_angle(a) * randf_range(60.0, 190.0),
+			"vz": randf_range(20.0, 90.0), "a": randf() * TAU, "av": randf_range(-9.0, 9.0), "m": 240 if i % 3 == 0 else 34, "tint": float(r.type) / 255.0,
+			"s": 2 + randi() % 2, "life": randf_range(0.8, 1.6), "max": 0.0, "ore": i % 3 == 0, "hot": 0.0})
+
+## A rock blew: a real fireball where it was.
+func blowout(p: Vector2, size: float, col: Color):
+	hitstop = maxf(hitstop, 0.1)
+	if g.vworld != null:
+		g.blasts.add(p, size * 1.5)
+		g.blasts.shock(p, size * 5.0, 1.0)
+		g.blasts.scraps(p, size, 12)
+	g.flash(Color("#ff9a5a").lerp(col, 0.2), 0.35)
+	g.shake(14.0)
+	g.audio.play("explode", p, 0.0, 0.8)
+
+const CLEAN_COL := Color("#7fe3b4")
+const CRACK_SLOT := 59       # tints slot of the light in the cracks
+var crack_col := Color(0, 0, 0, 0)
+var crack_map := {}          # rock id -> its cracks: [place on the face -1..1, 0..1 along it]
+
+## The cracks of rock r, the same ones every time: a few that run out from the
+## middle and fork.
+func cracks_of(r: Dictionary) -> Array:
+	var id := int(r.id)
+	if not crack_map.has(id):
+		if crack_map.size() > 6:
+			crack_map.clear()
+		var rng := RandomNumberGenerator.new()
+		rng.seed = id * 7919 + 13
+		var out: Array = []
+		for i in range(6):
+			_crack(out, rng, Vector2.ZERO, TAU * (i + rng.randf() * 0.7) / 6.0, 0.0, 6)
+		crack_map[id] = out
+	return crack_map[id]
+
+## One crack: straight runs with sharp bends between them, forking as it goes.
+func _crack(out: Array, rng: RandomNumberGenerator, p: Vector2, a: float, u: float, runs: int):
+	for k in range(runs):
+		a += rng.randf_range(0.35, 0.8) * (1.0 if rng.randf() < 0.5 else -1.0) * (0.0 if k == 0 else 1.0)
+		for n in range(rng.randi_range(3, 5)):
+			p += Vector2.from_angle(a) * 0.036
+			u += 0.045
+			if p.length() > 0.88 or u > 1.0:
+				return
+			out.append([p, u])
+		if runs > 3 and k in [1, 3]:
+			_crack(out, rng, p, a + (0.9 if rng.randf() < 0.5 else -0.9), u, 2)
+
+## Light in the cracks of the rock you are working: they run further the closer
+## it is to breaking and take the colour of its charge, pale, green, then red.
+func draw_cracks(v):
+	var c = g.crack
+	var r: Dictionary = c.rock()
+	if r.is_empty() or c.charge < 0.04:
+		return
+	var z: String = c.zone()
+	var col := Color("#8fdcff") if z == "cold" else (Color("#6dffb0") if z == "green" else Color("#ff4a3a").lerp(Color("#fff0d0"), c.over * (0.5 + 0.5 * sin(float(g.time) * 30.0))))
+	if c.flaring():
+		col = col.lerp(Color.WHITE, 0.6)
+	if not col.is_equal_approx(crack_col):
+		crack_col = col
+		v.set_tint(CRACK_SLOT, col)
+	var done := 1.0 - clampf(float(r.hp) / maxf(1.0, float(r.max)), 0.0, 1.0)
+	var far := clampf(0.25 + 0.45 * done + 0.35 * c.charge, 0.0, 1.0)
+	var size := float(r.size)
+	var tint := Color(float(CRACK_SLOT) / 255.0, 0, 0, 1)
+	var k := size / 60.0
+	for e in cracks_of(r):
+		var u := float(e[1])
+		if u > far:
+			continue
+		var q: Vector2 = e[0]
+		var hgt := size * 0.62 * sqrt(maxf(0.0, 1.0 - q.length_squared())) * 0.85
+		var at: Vector2 = r.p + (q * size * 0.95).rotated(float(r.spin))
+		v.put_tex(g.vworld.cube(243, 2 if u < far * 0.45 else 1), at, float(r.spin), k * lerpf(1.25, 0.95, u / far), tint, 3.0, hgt, r.p.y + size + 1.0)
+	v.add_light(r.p, size * 0.8, size * (1.6 + c.charge), col, 0.5 + 0.9 * c.charge + c.over)
+
 ## Real-time scale for the simulation (hit-stop at a fracture).
 func time_scale(dt: float) -> float:
 	if hitstop <= 0.0:
@@ -193,6 +281,7 @@ func draw_voxel(v):
 		var a := head_angle(i)
 		var p: Vector2 = pv[i] - Vector2.from_angle(a) * recoil * 2.5
 		v.put(name, p, a, HEAD_SCALE, Color(0, 0, heat * 0.25 + recoil * 0.2, 1), HEAD_LIFT, g.S.player.y + 2.0 + i * 0.01)
+	draw_cracks(v)
 	if spool > 0.05 and not g.ship.digs():
 		for i in range(maxi(1, heads().size())):
 			v.add_light(tip(i), lift(), 40.0 + 30.0 * spool, g.ship.beam_color(), 0.8 * spool)
@@ -337,7 +426,10 @@ func draw_gauge(ci: CanvasItem):
 		var q: Vector2 = c0 + Vector2.from_angle(a) * rad
 		var c: Color
 		var f := float(j) / n
-		if j < lit:
+		if j < lit and g.crack.rid == int(r.id):
+			c = CLEAN_COL if g.crack.clean(r) else Color("#ffe08a")     # how clean it is so far
+			c.a = 0.95
+		elif j < lit:
 			c = Color("#5fe8ff").lerp(Color("#ffb347"), clampf(f * 1.4, 0, 1)).lerp(Color("#fff2c8"), clampf((f - 0.7) * 3.0, 0, 1))
 			c.a = 0.95
 		elif j == lit:

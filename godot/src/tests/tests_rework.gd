@@ -1695,7 +1695,7 @@ func test_career_ui():
 	pic.free()
 	for tb in ["trade", "career"]:
 		g.ui.open(tb)
-		ok(g.ui.body.get_child_count() > 3, "the %s window builds" % tb)
+		ok(g.ui.body.find_children("*", "Label", true, false).size() > 3, "the %s window builds" % tb)
 	g.ui.close()
 
 # ------------------------------------------------------------------ plots
@@ -3249,8 +3249,32 @@ func test_showroom_v24():
 	var vx_ok: bool = vx.tints_img.get_pixel(54, 1).r > 0.9 and vx.tints_img.get_pixel(54, 1).g < 0.1
 	vx.set_tint(55, Color("#ffffff"))
 	vx_ok = vx_ok and absf(vx.tints_img.get_pixel(55, 1).r - 0.74) < 0.02
-	vx.free()
+	rf.paint_into(vx, 54, g.S, hal)
+	var coat_ok: bool = 254 - vx.tints_img.get_pixel(54, 0).a8 == hal
+	vx.set_tint(54, Color("#ffffff"))
+	coat_ok = coat_ok and vx.tints_img.get_pixel(54, 0).a8 == 255
 	ok(vx_ok, "voxel tint slots carry a trim colour (a darker shade by default)")
+	ok(coat_ok, "a ship's paint names its hull in the slot, and any other tint names none")
+	# the table of what paint covers, a row a hull (art/voxel/pipeline/coats.py)
+	var coats: Image = load("res://assets/voxel/coats.png").get_image()
+	var nh: int = g.db.data.HULLS.size()
+	ok(coats.get_height() == nh and nh < 200, "every hull has a row in coats.png (run coats.py after adding one)")
+	var thin: Array = []
+	for hi2 in range(nh):
+		var hs: Dictionary = vx.sprite("vx_ship_" + str(g.db.hull(hi2).key))
+		var him: Image = hs.tex.get_image()
+		var seen := 0
+		var under := 0
+		for hx in range(0, int(hs.w), 3):
+			for hy in range(0, int(hs.h), 3):
+				var hc := him.get_pixel(hx, hy)
+				if hc.a > 0.5:
+					seen += 1
+					under += int(coats.get_pixel(hc.g8, mini(hi2, coats.get_height() - 1)).r8 > 0)
+		if under * 100 < seen * 30:
+			thin.append("%s %d%%" % [str(g.db.hull(hi2).key), under * 100 / maxi(seen, 1)])
+	ok(thin.is_empty(), "paint covers the plating of every hull: " + ", ".join(thin))
+	vx.free()
 	var pstock: Array = items.stock("paint")
 	ok(not pstock.is_empty() and str(pstock[0].kind) == "paintshop" and pstock.slice(1).all(func(it): return str(it.kind) == "paint"), "CHROMA WORKS sells paint: its catalogue counter, then featured liveries")
 	ok(pstock.any(func(it): return str(it.key) == own_sig) and items.info({"kind": "paint", "key": own_sig}).lock == "Applied", "the paint shop features your maker's signature and knows it's applied")
@@ -4219,10 +4243,10 @@ func test_oruun_quarter():
 	ok(cut.is_empty(), "every counter, room and seat can be reached on foot %s" % str(cut.slice(0, 5)))
 	ok(not _reached(seen, room.at(f, 28.0, 19.3)), "but nobody wades into the pool")
 	# who lives here
-	var here := 0
+	var kinds := {}
 	for n in room.crowd.floors[f]:
-		here += 1 if str(n.style) == "oruun" else 0
-	ok(here * 2 > (room.crowd.floors[f] as Array).size() and here < (room.crowd.floors[f] as Array).size() and below > 0, "most people in the quarter are Oruun, with human guests, and some Oruun are down on the main deck (%d here, %d below)" % [here, below])
+		kinds[room.crowd.people(n)] = int(kinds.get(room.crowd.people(n), 0)) + 1
+	ok(kinds.size() == 3 and int(kinds.oruun) > int(kinds.human) and below > 0, "Oruun, Thessil and humans all live in the quarter, and some are down on the main deck (%s here, %d below)" % [str(kinds), below])
 	var inside := true
 	for _i in range(600):
 		room.crowd.step(0.1, f)
@@ -4256,9 +4280,9 @@ func test_oruun_quarter():
 	room.near = by_key.lownote_broth
 	room.interact()
 	ok(float(g.S.credits) < 1000.0, "you can buy a bowl of broth")
-	room.near = by_key.legal
+	room.near = by_key.oruun
 	room.interact()
-	ok(room.modal != null and room.modal.get_script() == room.ContractBoard.Board, "the envoy's desk opens the contract board")
+	ok(room.modal != null and "race" in room.modal and room.modal.tab == "work", "the envoy's desk opens on their work")
 	if room.modal != null:
 		room.modal.queue_free()
 		room.modal = null
@@ -9445,7 +9469,7 @@ func test_hub_apps():
 	# crafting: X opens the Craft app; gear from stock is on its Bench page
 	ok(not g.rewards.has_method("open_bench"), "the 3x3 grid bench is retired")
 	ui.toggle("win_craft")
-	ok(ui.tab == "craft" and ui.body.get_child_count() > 3, "X opens the Craft app's recipe book")
+	ok(ui.tab == "craft" and ui.body.find_children("*", "Label", true, false).size() > 3, "X opens the Craft app's recipe book")
 	for i in range(g.db.res_count):
 		g.S.discovered[str(i)] = true
 	ui.open("refine")

@@ -1,10 +1,8 @@
 name: Deploy Godot Web to Pages
+# release.yml starts this after every merge, once the new version is stamped.
+# A run is never cut short: when merges come faster than runs finish, GitHub
+# keeps the newest one waiting and skips those in between.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'godot/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -14,53 +12,24 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
+    uses: ./.github/workflows/build.yml
+  site:
+    needs: build
     runs-on: ubuntu-latest
-    env:
-      GODOT_VERSION: 4.8-rc3
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Godot and templates
-        run: |
-          BASE="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
-          curl --fail --location --retry 3 "$BASE/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
-          unzip -q /tmp/godot.zip -d /tmp/godot
-          sudo install "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
-          curl --fail --location --retry 3 "$BASE/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.tpz
-          unzip -q /tmp/templates.tpz -d /tmp/templates
-          mkdir -p "$HOME/.local/share/godot/export_templates"
-          mv /tmp/templates/templates "$HOME/.local/share/godot/export_templates/4.8.rc3"
-      - name: Import and test
-        run: |
-          godot --headless --path godot --editor --import --quit
-          timeout 1800 godot --headless --path godot -- --smoke
-      - name: Stamp build version
-        run: printf '## Build stamp written by CI.\nconst COMMIT := "%s"\nconst DATE := "%s"\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > godot/src/core/build_info.gd
-      - name: Export Web
-        run: |
-          mkdir -p godot/build/web
-          godot --headless --path godot --export-release Web build/web/index.html
-          test -s godot/build/web/index.html
-          test -s godot/build/web/index.wasm
-          test -s godot/build/web/index.pck
-          cp godot/assets/brand/web/*.png godot/assets/brand/web/*.jpg godot/build/web/
-          # the score is not in the web download: the game fetches it while you play (src/core/music_files.gd)
-          mkdir -p godot/build/web/music && cp godot/assets/music/score/*.ogg godot/build/web/music/
-          touch godot/build/web/.nojekyll
-      - name: Upload downloadable web build
-        uses: actions/upload-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           name: GalaxyAtLarge-Godot-Web
-          path: godot/build/web/
-          if-no-files-found: error
+          path: web
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: godot/build/web
+          path: web
   deploy:
-    needs: build
+    needs: site
     runs-on: ubuntu-latest
     environment:
       name: github-pages

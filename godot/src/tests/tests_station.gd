@@ -22,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores]
+	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_hangar_staff]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -424,4 +424,229 @@ func test_shop_signs():
 	var med: Rect2 = room.shop_rect(Items.zone_index("pharmacy"))
 	var sys: Array = room.shop_signs.all.filter(func(s): return s.nm == "vx_sg_rustbanner_systems")
 	ok(sys.size() == 1 and room.shop_signs.aside(sys[0], med.get_center()) and not room.shop_signs.aside(sys[0], sys[0].p + Vector2(0, 60)), "a sign steps aside while you are in the shop behind it")
+	_off()
+
+# ----------------------------------------------------------- people's days
+
+const Routines := preload("res://src/stations/routines.gd")
+
+func _at_hour(h: float):
+	g.S.play_time = fposmod(h - Routines.FIRST, 24.0) * Routines.HOUR
+
+## Let a deck run; the furthest anybody in sight with a routine moved in a step.
+func _live(room, secs: float) -> float:
+	var most := 0.0
+	var all: Array = room.day.hands.duplicate()
+	for s in room.day.shops:
+		all.append_array(s.staff)
+	for i in range(int(secs * 10.0)):
+		var was: Array = all.map(func(n): return [n.p, str(n.state) != "gone"])
+		g.S.play_time += 0.1
+		room.t += 0.1
+		room.crowd.step(0.1, 0)
+		room.day.step(0.1)
+		for k in range(all.size()):
+			var n: Dictionary = all[k]
+			if was[k][1] and str(n.state) != "gone" and n.vis:
+				most = maxf(most, (n.p as Vector2).distance_to(was[k][0]))
+	return most
+
+func _shop_of(room, id: String) -> Dictionary:
+	for s in room.day.shops:
+		if str(s.id) == id:
+			return s
+	return {}
+
+func _stand(room, p: Vector2):
+	room.player.p = p
+	room.view_rect = Rect2(p - Vector2(320, 200), Vector2(640, 400))
+
+## The shops' hours, the shifts and who you know.
+func test_hours():
+	var ids := Items.ZONES.map(func(z): return str(z.id))
+	ok((Routines.HOURS.keys() + Routines.RELIEF.keys()).all(func(i): return ids.has(i)), "hours are for shops there are")
+	var worst := 0
+	var gaps := 0
+	for k in range(96):
+		var h := k * 0.25
+		worst = maxi(worst, ids.filter(func(i): return Routines.duty(i, h) == -1).size())
+		if range(3).filter(func(i): return Routines.gang(i, h) == "work").size() != 1:
+			gaps += 1
+	ok(Routines.HOURS.values().all(func(r): return is_equal_approx(fposmod(r[1] - r[0], 24.0), 16.0)), "every shop that shuts is open twice as long as it is closed")
+	ok(worst * 2 <= ids.size(), "never more than half the shops are shut (%d of %d)" % [worst, ids.size()])
+	ok(gaps == 0, "one dock gang is always at work")
+	ok(ids.all(func(i): return Routines.duty(i, 12.0) != -1 or Routines.HOURS[i][0] > 12.0), "only the night trades are shut at noon")
+	var bed := func(h): return range(120).filter(func(i): return Routines.abed(i, h)).size()
+	ok(bed.call(2.0) > 40 and bed.call(13.0) < 25, "the town sleeps at night (%d of 120, %d by day)" % [bed.call(2.0), bed.call(13.0)])
+	ok(Routines.night(12.0) == 0.0 and Routines.night(1.0) == 1.0 and Routines.night(8.0) == 0.0, "the light sinks at night")
+	var r = g.routines
+	_at_hour(12.0)
+	ok(r.clock() == "12:00", "the clock reads noon")
+	var a: Array = r.faces_at(3)
+	ok(a.size() == Routines.HERE and r.faces_at(3) == a, "the same travellers while you are about")
+	ok(r.faces_at(5).all(func(i): return not a.has(i)), "nobody is at two stations at once")
+	for i in range(Routines.MOST + 20):
+		r.meet("x%d" % i)
+	ok(g.S.routines.met.size() == Routines.MOST and r.met("x5") == 0 and r.meet("x100") == 2, "who you met is remembered, the oldest forgotten")
+	g.S.routines = r.store_default()
+
+## A shop shuts and opens, two keepers change over, dock hands go for a drink:
+## all of it on foot while you watch.
+func test_day():
+	_at_hour(20.9)
+	var t0 := Time.get_ticks_msec()
+	var room = _enter("free_port")
+	var d = room.day
+	print("  deck with its day: %d ms" % (Time.get_ticks_msec() - t0))
+	ok(d.sites.size() == d.SITES and d.shops.size() >= 20 and not d.seats.is_empty() and d.doors.size() > 4, "a station has dock work, shopkeepers, a bar and front doors")
+	var y := _shop_of(room, "yard")
+	_stand(room, y.door + Vector2(60, 0))
+	ok(int(y.on) == 0 and not y.shut and not y.k.has("away"), "open before nine")
+	var jump := _live(room, 40.0)
+	ok(y.shut and int(y.on) == -1 and y.k.has("away"), "shut after")
+	ok(jump < 14.0, "its keeper walked out, no jumps (%.1f)" % jump)
+	_stand(room, (room.shop_rect(int(y.z)) as Rect2).get_center())
+	ok(room.open_terminal(), "a shut shop still sells")
+	if room.modal != null:
+		room.modal.queue_free()
+		room.modal = null
+	_at_hour(4.95)
+	d.settle()
+	_stand(room, y.door + Vector2(60, 0))
+	jump = _live(room, 110.0)
+	ok(int(y.on) == 0 and not y.shut and not y.k.has("away") and jump < 14.0, "and opens in the morning (%.1f)" % jump)
+	# two keepers change over
+	var l := _shop_of(room, "law")
+	_at_hour(18.95)
+	d.settle()
+	_stand(room, l.door + Vector2(60, 0))
+	var was: Dictionary = l.k.folk
+	jump = _live(room, 110.0)
+	ok(int(l.on) == 1 and l.k.folk != was and not l.shut and jump < 14.0, "the night keeper took over (%.1f)" % jump)
+	# the docks
+	_at_hour(13.0)
+	d.settle()
+	var s: Dictionary = d.sites[0]
+	_stand(room, (s.a + s.b) * 0.5 + Vector2(0, 60))
+	jump = _live(room, 50.0)
+	var held: int = d.hands.filter(func(n): return int(n.rt.site) == 0 and bool(n.rt.load)).size()
+	ok(int(s.n[0]) + int(s.n[1]) + held == d.CRATES and int(s.n[0]) < d.CRATES and jump < 14.0, "crates move from one pallet to the other, none lost")
+	_live(room, 130.0)
+	var gang: Array = d.hands.filter(func(n): return int(n.rt.gang) == 0)
+	ok(gang.all(func(n): return str(n.rt.at) in ["bar", "home"] and not n.rt.load) and gang.any(func(n): return str(n.rt.at) == "bar"), "the early gang is in the bar after its shift")
+	ok(d.hands.filter(func(n): return int(n.rt.gang) == 1).all(func(n): return str(n.rt.at) == "work"), "the next one is at work")
+	# cleaners and guards, day and night
+	var on := func(k: String): return d.staff.filter(func(n): return str(n.duty.kind) == k and str(n.state) != "gone")
+	ok(on.call("clean").size() == d.CLEANERS and on.call("guard").size() == d.PAIRS * 2, "cleaners and guards are about")
+	var still: Array = []                  # (people far from you wait where they are, so look in on each)
+	for n in on.call("clean") + on.call("guard"):
+		var from: Vector2 = n.p
+		_stand(room, from + Vector2(50, 0))
+		_live(room, 20.0)
+		if (n.p as Vector2).distance_to(from) <= 12.0:
+			still.append(str(n.duty.kind))
+	ok(still.size() <= 1, "and walk their rounds (stood still: %s)" % [still])
+	ok(d.arms(on.call("clean")[0], true).begins_with("sweep"), "broom in hand")
+	_at_hour(2.0)
+	d.settle()
+	ok(on.call("clean").size() == d.CLEANERS and d.arms(on.call("guard")[0], true) == "torch", "at night too, with a torch")
+	ok(room.spots[0].any(func(q): return q.has("food")) and room.crowd.npcs.any(func(n): return n.has("bag")), "people eat, and carry their shopping")
+	# someone you know
+	var f: Dictionary = d.faces[0]
+	g.S.routines.met[str(f.face_id)] = Routines.KNOWN - 1
+	d.seen.clear()
+	f.state = "idle"
+	f.t = 9.0
+	_stand(room, f.p + Vector2(30, 0))
+	_live(room, 0.5)
+	ok(f.has("hail") and d.arms(f, false).begins_with("wave"), "someone you keep meeting waves")
+	_off()
+	room = _enter("vharr_hive")
+	ok(room.day == null, "the Swarm keeps no hours")
+	_off()
+	_at_hour(Routines.FIRST)
+
+## Concord Prime: between areas they take the tube.
+func test_day_tube():
+	_at_hour(13.9)
+	var room = _tube()
+	var d = room.day
+	ok(d.sites.size() == d.SITES and d.shops.size() >= 15, "the tube station keeps hours")
+	var s: Dictionary = d.sites[0]
+	_stand(room, (s.a + s.b) * 0.5 + Vector2(0, 60))
+	var rode := {}
+	for i in range(100):
+		_live(room, 1.0)
+		for n in d.hands:
+			if str(n.rt.leg) == "ride":
+				rode[n.rt.id] = true
+	ok(not rode.is_empty(), "the gang rides to the bar (%d)" % rode.size())
+	var gang: Array = d.hands.filter(func(n): return int(n.rt.gang) == 0 and int(n.rt.site) == 0)
+	_live(room, 60.0)
+	ok(gang.all(func(n): return str(n.rt.at) in ["bar", "home"]), "and gets there")
+	_off()
+	_at_hour(Routines.FIRST)
+
+## Who runs a hangar deck (stations/hangar_staff.gd).
+func test_hangar_staff():
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	g.S.current = g.db.capital_planet(g.db.system_by_key("free_port"))
+	ex._swap(ex.HANGAR, {"wi": int(g.S.current), "bay": 0, "label": "TEST"})
+	var room = ex.node
+	var s = room.staff
+	ok(s.posts.size() == room.BAYS and s.posts.all(func(a): return not room.blocked(a.p, 7.0)), "an attendant at every bay (%d)" % s.posts.size())
+	ok(s.rounds.filter(func(n): return str(n.kind) == "guard").size() == 2 and s.rounds.any(func(n): return str(n.kind) == "clean"), "guards and cleaners on the walkway")
+	var tr: Dictionary = room.traffic[0]
+	tr.state = "parked"
+	ok(not s.guiding(int(tr.bay)), "standing by")
+	tr.state = "landing"
+	ok(s.guiding(int(tr.bay)), "wands out when a ship comes in")
+	tr.state = "parked"
+	tr.wait = 999.0
+	var from: Array = s.rounds.map(func(n): return n.p)
+	for i in range(900):
+		s.step(0.1)
+	ok(range(from.size()).all(func(i): return (s.rounds[i].p as Vector2) != from[i] and not room.blocked(s.rounds[i].p, 3.0)), "they keep moving")
+	_off()
+
+## Gallows Rock lives by night: the same day, turned round.
+func test_day_den():
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	var wi: int = g.universe.station_planet(g.universe.outlaw_si())
+	g.S.current = wi
+	_at_hour(12.5)
+	ex._swap(ex.DEN, {"wi": wi, "style": "den", "label": "GALLOWS ROCK"})
+	var room = ex.node
+	var d = room.day
+	var about := func(): return room.crowd.npcs.filter(func(n): return not n.has("rt") and str(n.state) != "gone").size()
+	var noon: int = about.call()
+	ok(d != null and d.sites.is_empty() and d.shops.size() >= 8, "the outlaw port has hours, and no dock work")
+	ok(int(_shop_of(room, "haulers").on) == -1 and _shop_of(room, "haulers").k.has("away") and int(_shop_of(room, "bar").on) >= 0, "a counter is empty at noon, the bar never is")
+	_at_hour(23.0)
+	d.settle()
+	ok(noon * 2 < int(about.call()), "the halls fill up at night (%d at noon, %d at night)" % [noon, about.call()])
+	ok(d.shops.filter(func(s): return bool(s.shut)).size() <= 1, "and nearly every counter is open then")
+	# a keeper goes home while you watch: out of the shop, to the lift
+	var y := _shop_of(room, "armour")
+	_at_hour(9.95)
+	d.settle()
+	room.enter_floor(int(y.k.fl))
+	_stand(room, y.door + Vector2(60, 0))
+	ok(int(y.on) == 0, "a counter is still open in the morning")
+	var jump := 0.0
+	for i in range(500):
+		var was: Vector2 = y.staff[0].p
+		var there := str(y.staff[0].state) != "gone"
+		g.S.play_time += 0.1
+		room.t += 0.1
+		room.crowd.step(0.1, room.fl)
+		d.step(0.1)
+		if there and str(y.staff[0].state) != "gone" and y.staff[0].vis:
+			jump = maxf(jump, was.distance_to(y.staff[0].p))
+	ok(int(y.on) == -1 and y.shut and jump < 14.0, "then its keeper walks out (%.1f)" % jump)
+	ok(range(room.crowd.floors.size()).all(func(f): return room.crowd.floors[f].all(func(n): return int(n.fl) == f)), "and everyone is on the floor they are listed on")
 	_off()

@@ -381,11 +381,15 @@ func _foes(a: Dictionary, b: Dictionary) -> bool:
 ## Your guns (beam or missile) on a warship. Badly hurt ships may lose power
 ## and drift disabled instead of exploding, ready to be stripped.
 func player_damage(wi: int, t: Dictionary, amt: float) -> bool:
+	if t.has("deep"):
+		g.deep.struck(t, amt)          # a giant's weak place (galaxy/deep/)
+		return false
 	# shooting police or a lawful ship is a crime (the law decides if anyone saw)
 	var lawful_victim: bool = t.get("police", false) or not (foe_of_player(t) or t.get("parley", false))
 	if lawful_victim and g.get("law") != null and not t.get("assaulted", false):
 		t.assaulted = true
 		g.law.report("police_assault" if t.get("police", false) else "assault", wi, t.p, {"victim": str(t.fac)})
+		g.kith.harmed(t, "assault")
 	if pilot_aim() != "":
 		var g_k: float = g.bgoals.guard(t, true) if t.has("row") else 1.0
 		amt = aimed_hit(t, amt * g_k, pilot_aim()) / g_k
@@ -522,6 +526,8 @@ func destroy(wi: int, s: Dictionary):
 			var it: Dictionary = g.haul.ship_items(s)
 			if not it.is_empty():
 				g.haul.spill(wi, s.p, it, true, int(s.get("job", -1)))
+	if s.get("assaulted", false):
+		g.kith.harmed(s, "kill")
 	if g.get("jobs") != null:
 		g.jobs.on_kill(s)
 	if (s.get("by_player", false) if line else hostile(str(s.fac), "you")) and g.get("goals") != null:
@@ -1214,7 +1220,7 @@ func _fire_guns(wi: int, best: Dictionary, dt: float):
 		return
 	if g.get("abilities") != null and g.abilities.guns_jammed():
 		return               # your own EMP jolted them
-	if best.is_empty() and not g.pilot.engaged():
+	if best.is_empty() and not g.pilot.engaged() and not g.deep.inside():
 		return
 	var cls_k := str(best.get("cls", "fighter"))
 	var dmg: float = g.ship.gun_dps(g.ship.guns(), cls_k)

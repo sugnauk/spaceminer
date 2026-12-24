@@ -20,16 +20,16 @@ const Cloth := preload("res://src/onfoot/cloth.gd")
 const Wardrobe := preload("res://src/art/wardrobe.gd")
 
 const TOWN := ["jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan"]
-const JOBS := TOWN + ["dockhand", "engineer", "medic", "chef", "barkeep", "vendor", "armourer", "clerk", "officer", "pilot", "inmate"]
+const JOBS := TOWN + ["dockhand", "engineer", "medic", "chef", "barkeep", "vendor", "armourer", "clerk", "officer", "pilot", "inmate", "cleaner", "attendant"]
 const BARE := 40                   # heads without a hat
 ## Work headgear, how many faces wear it, and who has it on (the rest of the
 ## time they are bareheaded): job -> [headgear, share].
 const HATTED := {"hardhat": 6, "toque": 4, "peak": 5, "scrub": 4, "goggle": 5, "headset": 5, "cap": 4, "beanie": 3, "bandana": 3, "stetson": 2}
 const HATS := {"dockhand": ["hardhat", 0.8], "chef": ["toque", 1.0], "officer": ["peak", 0.8], "medic": ["scrub", 0.5], "engineer": ["goggle", 0.7],
 	"armourer": ["goggle", 0.6], "clerk": ["headset", 0.6], "pilot": ["headset", 0.6], "vendor": ["cap", 0.4], "barkeep": ["bandana", 0.3],
-	"hoodie": ["beanie", 0.3], "puffer": ["beanie", 0.3], "flannel": ["cap", 0.3], "racer": ["cap", 0.3], "poncho": ["stetson", 0.5], "jacket": ["bandana", 0.2]}
+	"hoodie": ["beanie", 0.3], "puffer": ["beanie", 0.3], "flannel": ["cap", 0.3], "racer": ["cap", 0.3], "poncho": ["stetson", 0.5], "cleaner": ["bandana", 0.6], "attendant": ["headset", 1.0], "jacket": ["bandana", 0.2]}
 ## Cloth some jobs always wear.
-const UNIFORM := {"inmate": [Wardrobe.ORANGE], "engineer": [18, 6, 13, 1], "pilot": [4, 13, 14, 3], "chef": [0, 5, 7]}
+const UNIFORM := {"inmate": [Wardrobe.ORANGE], "engineer": [18, 6, 13, 1], "pilot": [4, 13, 14, 3], "chef": [0, 5, 7], "cleaner": [5, 6, 9], "attendant": [18]}
 const GANG := ["jacket", "hoodie", "coat", "bomber", "racer"]       # what a city's gangs wear
 const FALLERS := ["dockhand", "engineer", "medic", "officer", "pilot"] + GANG + ["inmate"]
 const ARMED := ["officer", "pilot", "dockhand"] + GANG + ["inmate"]
@@ -102,9 +102,15 @@ static func doing(who: Dictionary, what: String, t: float) -> String:
 				return "talk%d" % (int(dice(who, beat + 900) * 2.0))
 			return "fold" if r < 0.35 else ("hips" if r < 0.55 else "")
 		"sit":
+			if dice(who, int(tt / 28.0) + 700) < 0.4:
+				return _bite(tt)
 			if r < 0.4:
 				return _sip(tt)
 			return "talk%d" % (int(tt * 1.5) % 2) if r < 0.6 else ("slate%d" % (int(tt * 2.2) % 2) if r < 0.75 else "")
+		"eat":
+			return _bite(tt) if dice(who, int(tt / 28.0) + 700) < 0.6 else _sip(tt) if r < 0.6 else doing(who, "talk", t)
+		"sweep":
+			return "sweep%d" % (int(tt * 1.6) % 2)
 		"lean":
 			return "lean" if r < 0.7 else _sip(tt)
 		"browse":
@@ -122,6 +128,9 @@ static func doing(who: Dictionary, what: String, t: float) -> String:
 		"idle":
 			return "hips" if r < 0.2 else ("fold" if r < 0.4 else ("slate%d" % (int(tt * 2.2) % 2) if r < 0.5 else ""))
 	return ""
+
+static func _bite(tt: float) -> String:
+	return "eat1" if fmod(tt, 3.1) < 0.9 else "eat0"
 
 static func _sip(tt: float) -> String:
 	return "drink1" if fmod(tt, 5.0) < 1.1 else "drink0"
@@ -176,11 +185,13 @@ static func stand(v, who: Dictionary, p: Vector2, face: float, ps: String, z: fl
 	var top := z + up - (DROP * k if low else 0.0)
 	v.put(base + "a_" + am, p, face, k, tn, z + up if am in LOW else top, order + 0.0012)
 	if who.has("hands"):             # bare hands of another people, over the gloves
-		var hm := "vx_chr_oruun_hands_%s_%s" % [who.hands, am]
+		var hm := "vx_chr_%s_hands_%s_%s" % [who.get("race", "oruun"), who.hands, am]
 		if v.has_sprite(hm):
 			v.put(hm, p, face, k, Color(0, 0, flash, 1), z + up if am in LOW else top, order + 0.0014)
 	if who.has("face"):              # a head with colours of its own
 		v.put(str(who.face), p, face + turn, k, Color(0, 0, flash, 1), top - dip, order + 0.002)
+	elif who.get("top") is Callable: # a face and hair put together (crew_look.gd)
+		who.top.call(v, p, face + turn, top - dip, order)
 	else:
 		v.put("vx_folk_head_" + str(who.head), p, face + turn, k, Wardrobe.skin(int(who.skin), flash), top - dip, order + 0.002)
 

@@ -70,6 +70,12 @@ func draw_world(node):
 	var cam: Camera2D = g.camera
 	var vs: Vector2 = g.view_world()
 	view = Rect2(cam.position + cam.offset - vs / 2.0, vs).grow(80)
+	if g.deep.inside():
+		occ_on = false
+		if near_node:
+			near_node.visible = false
+		g.deep.draw_world(self)
+		return
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
 	var vw = g.vworld
@@ -100,7 +106,7 @@ func draw_world(node):
 		if rp.x < vx0 - gr or rp.y < vy0 - gr or rp.x >= vx1 + gr or rp.y >= vy1 + gr or behind(rp):
 			continue
 		vis_rocks.append(r)
-		if float(r.hp) < float(r.max) * 0.999 or r.has("layers"):
+		if (float(r.hp) < float(r.max) * 0.999 or r.has("layers")) and int(r.id) != g.crack.rid:
 			rock_bars(r)
 	for u in w.units:
 		if float(u.get("transit", 0.0)) <= 0.0 and visible(u.p, 140) and not behind(u.p):
@@ -132,6 +138,7 @@ func draw_world(node):
 	g.contraband.draw(self, wi)
 	g.salvage.draw(self, wi)
 	g.roles.draw(self, wi)
+	g.crew.draw(self, wi)
 	if g.get("travel_events") != null:
 		g.travel_events.draw(self, wi)
 	g.explore.draw(self, wi)
