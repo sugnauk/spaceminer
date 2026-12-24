@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_crab_chip_2",
+ "voxel": 1.5,
+ "w": 45,
+ "h": 32,
+ "pad": 1,
+ "depth": 15,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6
+}

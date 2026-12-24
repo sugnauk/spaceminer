@@ -657,6 +657,39 @@ BOOKS = {
     # a wall. art/adverts.gd paints with their numbers.
     "ads": _ad_book("ad_", 0.62),
     "prints": _ad_book("pr_", 0.0),
+    # the Volcano crab (giant_crab.py): basalt over dark hide, bone at its
+    # points, and lava for its light
+    "crab": [
+        ("cr_rock", "#4a4243", 0, 0),
+        ("cr_rock2", "#363032", 0, 0),
+        ("cr_rock3", "#61575a", 0, 0),
+        ("cr_rock4", "#82756f", 0, 0),
+        ("cr_rim", "#1f1a1b", 0, 0),
+        ("cr_hide", "#6e2c22", 0, 0),
+        ("cr_hide2", "#4c1e1a", 0, 0),
+        ("cr_hide3", "#8d3f2a", 0, 0),
+        ("cr_hide4", "#b0603c", 0, 0),
+        ("cr_bone", "#e2d2b4", 0.06, 0),
+        ("cr_bone2", "#b09a7e", 0.02, 0),
+        ("cr_bone3", "#7b6656", 0, 0),
+        ("cr_glow", "#ffdf70", 1.1, 0),        # its light: throat, joints, core
+        ("cr_glow2", "#ff9422", 0.9, 0),
+        ("cr_glow3", "#dc4a10", 0.6, 0),
+        ("cr_glow4", "#7c200c", 0.22, 0),
+        ("cr_pupil", "#140805", 0, 0.2),
+        ("cr_gum", "#a83c1c", 0.2, 0),
+        ("cr_gum2", "#5c1a10", 0.05, 0),
+        ("cr_ash", "#5c5452", 0, 0),           # its country: ash, slag, black glass, sulphur
+        ("cr_ash2", "#494341", 0, 0),
+        ("cr_ash3", "#746a66", 0, 0),
+        ("cr_glass", "#2a2733", 0, 0.45),
+        ("cr_glass2", "#4a4658", 0.03, 0.45),
+        ("cr_sulph", "#c8ab48", 0.03, 0),
+        ("cr_sulph2", "#8d7a3c", 0, 0),
+        ("cr_char", "#120f0f", 0, 0),
+        ("cr_iron", "#6b6f78", 0, 0.5),
+        ("cr_iron2", "#454952", 0, 0.5),
+    ],
     # the Moon worm (giant_moonworm.py): hide like a night sky, old bone and
     # one light, and the crystal it eats
     "moonworm": [
