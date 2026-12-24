@@ -2003,6 +2003,79 @@ def boss2_sfx():
     write_wav("king_roar", norm(x * env(n, 0.06, 1.0, r=0.7), 0.85))
 
 
+def kell_sfx():
+    """Forgemistress Kell and her foundry (duels/kell.gd, dock_raid.gd): an old
+    loading suit, a press hammer, and everything in the room that is hot. Own
+    random stream."""
+    r = np.random.default_rng(4406)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def tone(a, b, d, dec, att=0.001):
+        n = int(SR * d)
+        return sine(np.linspace(a, b, n), d)[:n] * env(n, att, dec)
+
+    def ring(f, d, dec, parts=((1.0, 1.0), (2.31, 0.7), (3.87, 0.45), (6.2, 0.25))):
+        n = int(SR * d)
+        return sum(sine(f * k, d)[:n] * env(n, 0.0005, dec / (0.6 + 0.4 * k)) * a for k, a in parts)
+
+    def hump(n, at, w):
+        return np.exp(-((np.linspace(0, 1, n) - at) / w) ** 2)
+
+    def put(x, y, at):
+        i = int(SR * at)
+        m = min(len(x) - i, len(y))
+        x[i:i + m] += y[:m]
+
+    n = int(SR * 0.42)                                            # a hydraulic arm taking the weight
+    x = saw(np.linspace(82, 138, n), 0.42)[:n] * 0.4 + sine(np.linspace(410, 690, n), 0.42)[:n] * 0.16 + band(nz(n), 900, 3600) * 0.16
+    write_wav("kell_servo", norm(lp_fast(x, 2600) * hump(n, 0.5, 0.42) * env(n, 0.02, 9.0, r=0.1), 0.42))
+    n = int(SR * 0.4)
+    write_wav("kell_claw", norm(ring(430, 0.4, 0.09)[:n] + band(nz(n), 1500, 6500) * env(n, 0.0004, 0.03) * 0.9 + tone(140, 60, 0.4, 0.06)[:n], 0.68))
+    n = int(SR * 0.8)                                             # links over a drum
+    x = np.zeros(n)
+    for k in range(13):
+        put(x, ring(620 + 90 * (k % 4), 0.14, 0.03)[: int(SR * 0.14)] * (0.5 + 0.5 * r.random()), 0.055 * k)
+    write_wav("kell_chain", norm(x + band(nz(n), 1200, 4200) * 0.05 * hump(n, 0.5, 0.5), 0.5))
+    n = int(SR * 0.95)                                            # two short notes of a yard horn
+    x = np.zeros(n)
+    for at, d in ((0.0, 0.26), (0.34, 0.56)):
+        m = int(SR * d)
+        put(x, np.tanh(sum(saw(np.full(m, f0), d)[:m] for f0 in (174.6, 220.0, 261.6)) * 0.8) * env(m, 0.015, 9.0, r=0.07), at)
+    write_wav("kell_horn", norm(lp_fast(x, 1900), 0.55))
+    n = int(SR * 0.9)
+    write_wav("kell_steam", norm(band(nz(n), 1800, 9000) * env(n, 0.01, 0.3, r=0.2) + lp_fast(nz(n), 600) * env(n, 0.002, 0.08) * 0.6, 0.5))
+    n = int(SR * 0.45)
+    write_wav("kell_swing", norm(band(nz(n), 160, 1300) * hump(n, 0.45, 0.2) * 1.2 + tone(70, 120, 0.45, 9.0)[:n] * hump(n, 0.5, 0.25) * 0.5, 0.6))
+    n = int(SR * 1.0)                                             # four tons, put down on purpose
+    x = np.tanh((lp_fast(nz(n), 1000) * env(n, 0.0004, 0.07) * 1.8 + tone(112, 34, 1.0, 0.2)[:n] * 1.6 + ring(238, 1.0, 0.34)[:n] * 0.5) * 1.3)
+    write_wav("kell_hammer", norm(x, 0.92))
+    n = int(SR * 1.1)
+    write_wav("kell_ladle", norm(lp_fast(saw(np.linspace(46, 58, n), 1.1)[:n], 700) * 0.4 * hump(n, 0.5, 0.45) + band(nz(n), 300, 1500) * 0.15 * hump(n, 0.5, 0.5) + ring(196, 1.1, 0.4)[:n] * 0.22, 0.48))
+    n = int(SR * 0.7)
+    write_wav("kell_door", norm(band(nz(n), 160, 1200) * hump(n, 0.35, 0.28) * 0.8 + ring(150, 0.7, 0.24)[:n] * 0.6 + tone(90, 45, 0.7, 0.12)[:n] * 0.7, 0.62))
+    n = int(SR * 1.2)                                             # a furnace with its door open
+    x = lp_fast(nz(n), 900) * 1.2 + band(nz(n), 900, 4200) * 0.35
+    write_wav("kell_jet", norm(x * (1 + 0.25 * lp_fast(nz(n), 14) * 8) * env(n, 0.04, 9.0, r=0.35), 0.7))
+    n = int(SR * 1.3)                                             # metal, falling in a rope
+    x = lp_fast(nz(n), 420) * 1.6 + band(nz(n), 2500, 8000) * 0.28 * (nz(n) > 0.2)
+    write_wav("kell_pour", norm(x * env(n, 0.08, 9.0, r=0.4), 0.6))
+    n = int(SR * 0.85)
+    write_wav("kell_stamp", norm(np.tanh((tone(140, 36, 0.85, 0.13)[:n] * 1.7 + ring(330, 0.85, 0.16)[:n] * 0.6 + band(nz(n), 1000, 5000) * env(n, 0.0003, 0.025) * 1.2) * 1.3), 0.88))
+    n = int(SR * 0.5)
+    write_wav("kell_ingot", norm(ring(510, 0.5, 0.12)[:n] + band(nz(n), 3000, 9000) * env(n, 0.002, 0.14) * 0.5 + tone(130, 70, 0.5, 0.05)[:n], 0.6))
+    n = int(SR * 1.3)                                             # a water tower and a hot suit
+    x = band(nz(n), 400, 7000) * env(n, 0.004, 0.42, r=0.3) + lp_fast(nz(n), 500) * env(n, 0.001, 0.16) * 1.6 + tone(120, 40, 1.3, 0.12)[:n]
+    write_wav("kell_burst", norm(x, 0.8))
+    n = int(SR * 2.2)                                             # she runs down
+    x = lp_fast(saw(np.linspace(128, 22, n), 2.2)[:n], 900) * 0.5 * env(n, 0.01, 9.0, r=0.5) + band(nz(n), 1500, 7000) * 0.2 * env(n, 0.1, 0.8)
+    put(x, np.tanh(tone(90, 30, 0.7, 0.18) * 2.0 + ring(210, 0.7, 0.25) * 0.5), 1.35)
+    write_wav("kell_down", norm(x, 0.8))
+    n = int(SR * 0.34)
+    write_wav("kell_step", norm(tone(105, 44, 0.34, 0.07)[:n] * 1.4 + lp_fast(nz(n), 1100) * env(n, 0.0005, 0.03) + ring(270, 0.34, 0.05)[:n] * 0.35, 0.66))
+
+
 def holt_sfx():
     """Fleet Admiral Holt and the Patient Light (duels/holt.gd, vault_raid.gd,
     war_finale.gd): a cutlass, a bosun's pipe, a ship that answers, and a lamp
@@ -3418,6 +3491,9 @@ if __name__ == "__main__":
     if "--bosses3" in sys.argv:
         boss3_sfx()
         raise SystemExit
+    if "--kell" in sys.argv:
+        kell_sfx()
+        sys.exit()
     if "--holt" in sys.argv:
         holt_sfx()
         raise SystemExit
@@ -3480,6 +3556,7 @@ if __name__ == "__main__":
     boss2_sfx()
     boss3_sfx()
     holt_sfx()
+    kell_sfx()
     giant_sfx()
     hill_sfx()
     krak_sfx()

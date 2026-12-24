@@ -159,6 +159,8 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"ward_grunt": [2, 0.1], "ward_click": [2, 0.1], "ward_heave": [2, 0.1], "ward_swing": [2, 0.1], "ward_slam": [2, 0.1], "ward_hum": [1, 0.4],
 	"ward_beat": [2, 0.1], "ward_rattle": [2, 0.1], "ward_bite": [2, 0.1], "ward_fill": [2, 0.1], "ward_spit": [2, 0.1], "ward_splat": [2, 0.1],
 	"ward_hatch": [2, 0.1], "ward_scream": [1, 0.4], "ward_breath": [2, 0.1], "ward_gag": [2, 0.1], "ward_step": [2, 0.1],
+	"kell_servo": [3, 0.08], "kell_claw": [2, 0.08], "kell_chain": [2, 0.15], "kell_horn": [1, 0.4], "kell_steam": [3, 0.08], "kell_swing": [2, 0.1], "kell_hammer": [2, 0.06], "kell_ladle": [1, 0.4],
+	"kell_door": [2, 0.12], "kell_jet": [2, 0.12], "kell_pour": [2, 0.2], "kell_stamp": [3, 0.05], "kell_ingot": [3, 0.05], "kell_burst": [1, 0.3], "kell_down": [1, 0.4], "kell_step": [2, 0.1],
 	"holt_draw": [2, 0.1], "holt_step": [2, 0.1], "holt_swish": [2, 0.1], "holt_ring": [2, 0.1], "holt_order": [1, 0.3], "holt_lock": [2, 0.08],
 	"holt_whistle": [3, 0.08], "holt_gun": [4, 0.05], "holt_klaxon": [1, 0.5], "holt_door": [1, 0.3], "holt_slam": [2, 0.05], "holt_light": [1, 0.4], "light_on": [1, 0.3],
 	"brood_spine": [3, 0.06], "brood_hiss": [2, 0.5], "brood_fill": [2, 0.3], "brood_spit": [2, 0.15], "acid_splash": [2, 0.2], "brood_call": [1, 1.0], "nest_beat": [1, 1.0], "nest_door": [2, 0.2],
@@ -232,6 +234,8 @@ func _ready():
 		"thorn_splash", "thorn_whistle", "thorn_hound", "thorn_creak", "thorn_burst", "thorn_rustle", "thorn_howl", "thorn_hurt", "thorn_pant",
 		"thorn_step", "ward_grunt", "ward_click", "ward_heave", "ward_swing", "ward_slam", "ward_hum", "ward_beat", "ward_rattle", "ward_bite", "ward_fill",
 		"ward_spit", "ward_splat", "ward_hatch", "ward_scream", "ward_breath", "ward_gag", "ward_step",
+		"kell_servo", "kell_claw", "kell_chain", "kell_horn", "kell_steam", "kell_swing", "kell_hammer", "kell_ladle", "kell_door", "kell_jet", "kell_pour", "kell_stamp",
+		"kell_ingot", "kell_burst", "kell_down", "kell_step",
 		"holt_draw", "holt_step", "holt_swish", "holt_ring", "holt_order", "holt_lock", "holt_whistle", "holt_gun", "holt_klaxon", "holt_door", "holt_slam",
 		"holt_light", "light_on",
 		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
@@ -469,7 +473,7 @@ func zone() -> String:
 	var sc = g.get("scenes")
 	if sc != null and sc.in_mode():
 		# a derelict's life support is dead: it gets the hush of space
-		return "space" if str(sc.mode) in ["derelict", "warbase", "heart", "vault"] else ""
+		return "space" if str(sc.mode) in ["derelict", "warbase", "heart", "vault", "dock"] else ""
 	return "space"
 
 func step_ambience(dt: float):

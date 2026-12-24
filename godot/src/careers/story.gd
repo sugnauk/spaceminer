@@ -143,8 +143,9 @@ func keys() -> Array:
 ## Chain k, as it reads after what you have already done (`later`).
 func def(k: String) -> Dictionary:
 	var d: Dictionary = data().get(k, {})
-	if d.has("later") and d.later["if"].any(func(f): return flag(str(f))):
-		return d.later.chain
+	for m in d.get("later", []):
+		if m["if"].any(func(f): return flag(str(f))):
+			return m.chain
 	return d
 
 func steps(k: String) -> Array:
@@ -804,7 +805,7 @@ func round_at(id: String) -> Dictionary:
 
 ## Everyone a round has you see. Some are only there while a friend is with you.
 func stops_of(o: Dictionary) -> Array:
-	return step_def(o).get("stops", []).filter(func(sp): return not sp.has("if_will") or g.war.will(str(sp.if_will)))
+	return step_def(o).get("stops", []).filter(func(sp): return not sp.has("if_will") or g.muster.will(str(sp.if_will)))
 
 ## The people you still have to see aboard `id`, each with `open`: you may now.
 func stops_aboard(id: String) -> Array:
