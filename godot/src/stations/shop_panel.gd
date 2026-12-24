@@ -239,8 +239,8 @@ func refresh():
 		tint = Items.livery(int(n.zone))
 	card.add_theme_stylebox_override("panel", nope_style if nope_t > 0.0 else Kiosk.frame(tint, 10.0))
 	var key := ""
-	if n is String or str(n.get("kind", "")) in ["lift", "tram"]:
-		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) + str(n.get("what", "")) if n is Dictionary else "door"
+	if n is String or str(n.get("kind", "")) in ["lift", "tram", "person"]:
+		key = "door" + str(n.get("to", "")) + str(n.get("kind", "")) + str(n.get("what", "")) + str(n.get("title", "")) if n is Dictionary else "door"
 	else:
 		key = str(n.item) + str(n.info) + str(g.S.credits)
 	key += "|" + g.controls.shown_device() + str(g.touch)
@@ -337,7 +337,7 @@ func build_door_card(n):
 		what = str(n.what)
 	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
 	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
-	card_box.add_child(use_bar(what if g.touch else "Use", Style.EXCHANGE, true))
+	card_box.add_child(use_bar(what if g.touch else ("Talk" if n is Dictionary and n.has("c") else "Use"), Style.EXCHANGE, true))
 
 ## The display card (v0.28 kiosk style; v0.85 the shared shop card,
 ## shop_card.gd, so city and outpost shops show the same): brand header and

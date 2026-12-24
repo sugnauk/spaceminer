@@ -99,7 +99,7 @@ func price(i: int, wi: int, player := false) -> float:
 	if g.colonies.crowned(wi, "industrial_ring"):
 		f += 0.25
 	if player:
-		f += float(g.ship.st.get("sale", 0.0))
+		f += float(g.ship.st.get("sale", 0.0)) + g.crew.sale()
 		if g.ship.E("cargo").name == "Shielded hold" and g.db.rarity(i) >= 1:
 			f += 0.1
 	return maxf(base * FLOOR, p * f)

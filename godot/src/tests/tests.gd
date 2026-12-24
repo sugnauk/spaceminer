@@ -58,6 +58,7 @@ func fresh():
 	g.chop.clear()
 	g.heists.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
+	g.crew.rng.seed = 8181       # your crew: haggling, where pods drift
 	g.legacy.clear()
 	g.entrances.clear()
 	if g.get("finale") != null:
@@ -134,6 +135,7 @@ const GROUPS := {
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
 	"mend": "res://src/tests/tests_mend.gd",
+	"crew": "res://src/tests/tests_crew.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"act3": "res://src/tests/tests_act3.gd",
 	"light": "res://src/tests/tests_light.gd",

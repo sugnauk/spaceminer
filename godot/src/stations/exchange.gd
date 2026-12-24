@@ -49,6 +49,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const Crowd := preload("res://src/stations/station_crowd.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const CrewUI := preload("res://src/ui/crew_ui.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
 const PaintShop := preload("res://src/stations/paint_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
@@ -157,6 +158,9 @@ var holos: Array = []           # spinning hulls on the shipworks platforms: {p,
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
 var talk                        # what they say about you (crowd_talk.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
+var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
+var desk_fl := 0
+var desk_who := {}              # who works at it
 var door := Vector2.ZERO        # the hangar lift
 var near = null                 # display, or {"kind": "lift", "p", ...}
 var view_rect := Rect2(0, 0, 4000, 4000)
@@ -257,6 +261,11 @@ func setup(game, o := {}):
 	add_child(panel)
 	crowd = make_crowd(777 + int(o.get("wi", 0)))
 	npcs = crowd.npcs
+	g.crew.settle(self, crowd)
+	rescue_desk()
+	var over_them := CrewUI.Signs.new(g, self)
+	add_child(over_them)
+	move_child(over_them, panel.get_index())
 	# where you come in: the hangar lift, or the shop an auto-route wanted
 	player.p = lift_front(hangar_lift())
 	var zone := str(o.get("zone", ""))
@@ -1294,6 +1303,8 @@ func _process(dt: float):
 	crowd.step(dt, fl)
 	talk.step(dt, player.p, crowd.floors[fl], leaving or modal != null or near is Dictionary or get("hush") == true)
 	update_near()
+	if near == null and not leaving and modal == null:
+		near = meet_near()
 	for k in keepers:
 		if int(k.fl) == fl:
 			step_keeper(k, dt)
@@ -1408,6 +1419,42 @@ func update_near():
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
 		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
 
+## With nothing else in reach: the rescue desk, or whoever you stand beside
+## (onfoot/crew.gd). Inside a shop the use key is its terminal, so there only
+## somebody looking for a ship.
+func meet_near():
+	if desk_p != Vector2.INF and fl == desk_fl and player.p.distance_to(desk_p + Vector2(0, 14)) < 30.0:
+		return {"kind": "person", "p": desk_p, "desk": true, "title": "RESCUE DESK", "what": "Send a crew out for a lost pod"}
+	return g.crew.beside(self, crowd.floors[fl], shop_at(player.p) >= 0)
+
+## The rescue desk stands by the lift to the hangars, where there is room.
+func rescue_desk():
+	if crowd == null or str(crowd.guard_model) == str(crowd.VHARR):
+		return
+	var l: Dictionary = hangar_lift()
+	var at0: Vector2 = lift_front(l)
+	desk_fl = floor_of(at0)
+	for i in range(120):                  # round and out from it, never right in front
+		var p: Vector2 = at0 + Vector2.from_angle(i * 2.4) * Vector2(1.2, 0.8) * (2.6 + 0.07 * i) * T
+		if absf(floor_z(p) - floor_z(at0)) < 1.0 and absf(floor_z(p + Vector2(0, 14)) - floor_z(at0)) < 1.0 and not blocked(p, 26.0) and not blocked(p + Vector2(0, 20), 10.0) and bank.cars.all(func(c): return absf(c.front().x - p.x) > 46.0 or absf(c.front().y + 10.0 - p.y) > 46.0):
+			desk_p = p
+			break
+	if desk_p == Vector2.INF:
+		return
+	desk_who = Folk.make("medic", int(opts.get("wi", 0)) * 31 + 7)
+	solids.append(Rect2(desk_p - Vector2(24, 16), Vector2(48, 24)))
+
+## The rescue desk with somebody behind it.
+func draw_desk(v):
+	if desk_p == Vector2.INF or desk_fl != fl or not visible_at(desk_p, 60.0):
+		return
+	var z := floor_z(desk_p)
+	v.put("vx_int_counter", desk_p, 0.0, 1.0, Color(float(HALL_SLOT) / 255.0, 0, 0, 1), z, desk_p.y)
+	var close: bool = player.p.distance_to(desk_p) < 60.0
+	var at_p := desk_p - Vector2(0, 11)
+	Folk.draw(v, desk_who, at_p, PI * 0.5, z, at_p.y, 0.0, false, Folk.doing(desk_who, "talk" if close else "serve", t), "", Folk.toward(at_p, PI * 0.5, player.p) if close else 0.0)
+	v.add_light(desk_p + Vector2(0, 8), z + 18.0, 46.0, Color(0.5, 0.95, 0.6), 0.5)
+
 func _unhandled_input(e: InputEvent):
 	if g == null or leaving or modal != null or bank.busy():
 		return
@@ -1467,6 +1514,12 @@ func interact():
 		return
 	var d: Dictionary = near
 	match str(d.get("kind", "")):
+		"person":
+			if d.get("desk", false):
+				open_modal(CrewUI.Desk.new(g, self))
+			else:
+				CrewUI.talk_to(g, self, d)
+			return
 		"lift":
 			var to := int(d.get("to", -1))
 			if to == LIFT_ANY:
@@ -1776,6 +1829,7 @@ func draw_room(v):
 	if hub != null:
 		hub.draw(v)
 	crowd.draw(v, fl)
+	draw_desk(v)
 	depth.draw_drones(v)
 	if buddy != null:
 		buddy.draw(v)

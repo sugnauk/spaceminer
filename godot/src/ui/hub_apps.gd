@@ -401,6 +401,7 @@ func build_base(body: VBoxContainer):
 ## Everyone working for you: bots, hired crew, wingmen, haulers, your
 ## parked vehicles and a rented hull, with their timers.
 func build_crew(body: VBoxContainer):
+	preload("res://src/ui/crew_ui.gd").section(ui, body)
 	g.career_ui.build_companions(body)
 	body.add_child(ui.header("Hired help"))
 	var gr := Page.grid(ui, 340.0, 3)

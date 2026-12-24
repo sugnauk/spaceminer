@@ -21,6 +21,7 @@ const CHAT_GAP := 14.0          # how far apart two people talk
 const CHAT_FAR := 260.0         # how far someone will cross the floor for a word
 const SHARE_TABLE := 0.6        # how often someone picks a seat across from company
 const GLIMMER := "vx_or_glimmer"   # an Oruun's companion floats beside them
+const CrewLook := preload("res://src/onfoot/crew_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const BOTS := ["vx_bot_glim", "vx_bot_tink", "vx_bot_rollo"]
 const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"]
@@ -843,6 +844,9 @@ func draw(v, f: int):
 			walk = Gait.down_dist(k)
 		var bz: float = z + (room.bounce(walk, true) if mv else nod(n))
 		var face: float = n.face
+		if n.has("mate"):                    # looking for a ship (onfoot/crew.gd)
+			CrewLook.draw(v, n.mate, p, face, z if mv else z + nod(n), order, {"walk": walk, "moving": mv, "sit": sit, "arms": _hands(n, mv), "turn": _gaze(n, mv), "t": room.t, "gear": int(n.mate.rank) > 0 and not sit, "helmet": false})
+			continue
 		match str(n.style):
 			"guard" when guard_model == VHARR:
 				v.put(brood(n, walk, mv), p, face, 1.0, Color(0, 0, 0, 1), z, order)

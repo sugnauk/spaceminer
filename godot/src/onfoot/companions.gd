@@ -247,7 +247,7 @@ func on_job(job: String) -> Dictionary:
 	for b in owned():
 		if job_of(b) == job:
 			return b
-	return {}
+	return g.crew.as_bot(job) if g.get("crew") != null else {}      # no bot there: one of your crew (crew.gd)
 
 func engineer() -> Dictionary:
 	return on_job("engineer")

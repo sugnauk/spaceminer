@@ -181,6 +181,8 @@ static func stand(v, who: Dictionary, p: Vector2, face: float, ps: String, z: fl
 			v.put(hm, p, face, k, Color(0, 0, flash, 1), z + up if am in LOW else top, order + 0.0014)
 	if who.has("face"):              # a head with colours of its own
 		v.put(str(who.face), p, face + turn, k, Color(0, 0, flash, 1), top - dip, order + 0.002)
+	elif who.get("top") is Callable: # a face and hair put together (crew_look.gd)
+		who.top.call(v, p, face + turn, top - dip, order)
 	else:
 		v.put("vx_folk_head_" + str(who.head), p, face + turn, k, Wardrobe.skin(int(who.skin), flash), top - dip, order + 0.002)
 

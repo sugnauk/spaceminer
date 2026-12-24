@@ -290,10 +290,12 @@ func _on_destroyed(info: Dictionary):
 
 func step(dt: float, docked: bool):
 	var on_foot: bool = g.get("scenes") != null and g.scenes.in_mode()
-	if not on_foot and injury() > 0.0 and (docked or has_medbay()):
+	var doc: Dictionary = g.crew.at("medic")
+	if not on_foot and injury() > 0.0 and (docked or has_medbay() or not doc.is_empty()):
+		var bay: bool = docked or has_medbay()
 		set_injury(0.0)
 		st().healed = int(st().healed) + 1
-		g.notify("The med bay patched you up: full health", Color("#8fe07a"))
+		g.notify("The med bay patched you up: full health" if bay else "%s patched you up: full health" % str(doc.name), Color("#8fe07a"))
 	tick += dt
 	if tick < 0.25:
 		return

@@ -131,6 +131,8 @@ const KIOSKS := {
 	"floor": ["Item on the floor (pick up)", "inventory"],
 	# v0.47 aboard (stations/hangar.gd): med beds, and a capital's flight deck
 	"med_bed": ["Med bed", "career"], "flight_deck": ["Flight deck console (capitals)", "shipyard"], "terminal": ["Bay services terminal (hangar)", "shipyard"],
+	# your crew (onfoot/crew.gd): someone to hire or the rescue desk, and one of yours
+	"person": ["Someone in a crowd / rescue desk", "crew"], "mate": ["One of your crew", "crew"],
 	# space
 	"fence": ["Black-market fence", "law"],
 	# v0.29 planet surfaces (planets/surface.gd): what you can use on foot
