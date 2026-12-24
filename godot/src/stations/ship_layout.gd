@@ -136,7 +136,7 @@ const GROWN := {
 	"drover": {"k": 1.05},
 	"mistral": {"k": 1.2},
 	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.64},
-	"arbour": {"k": 1.25, "aft": 5.5},
+	"arbour": {"k": 1.4, "aft": 6.2},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.

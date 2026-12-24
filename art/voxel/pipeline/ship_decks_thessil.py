@@ -5,8 +5,8 @@ kit is "ths" in ship_cabin.py.
 
 | Ship | What she is | Her own pieces |
 |---|---|---|
-| samara | a seed with room for one, out in both wings | nest (bed), sill (seedlings, a kettle), couch, study, basket |
-| arbour | a garden with a kitchen at one end | hearth, bower, bed_a, bed_b, tree, pod (berth), drawers, vats, press, pond, couch |
+| samara | a seed with room for one | nest (bed), sill (seedlings, a kettle), couch, study, basket |
+| arbour | a garden with a kitchen at one end | hearth, bower, bed_a, bed_b, tree, pod (berth), drawers, vats, press |
 """
 import math
 
@@ -120,35 +120,36 @@ def trough(m, x0, y0, x1, y1, h, r=5):
 
 
 def samara_deck():
-    """Boards the length of the seed and out into both wings; one leaf let into
-    them down the middle, a round floor either side of it, and moss where bare
-    feet land in the morning."""
-    d = Grown(9, 13, "wood_warm2")
-    al = d.area(0, 0, 9, 13)
+    """Boards the length of the seed, widest by the cockpit; one leaf let into
+    them from the hold to the seat, a round floor beside it, and moss where
+    bare feet land in the morning."""
+    d = Grown(7, 13, "wood_warm2")
+    d.side = 0                                                                             # her bridge is as wide as her cabin
+    al = d.area(0, 0, 7, 13)
     boards(d, al, 5)
-    br = d.area(0, 2, 9, 5)
+    br = d.area(0, 2, 7, 5)
     for r in (1.15, 1.95, 2.75):
-        d.put(br & d.ring(4.5, 1.7, r, r + 0.05), "th_copper")
-    hab = d.area(0, 5, 9, 10)
-    leaf_inlay(d, hab, 4.5, 9.75, 4.5, 5.25, 0.86)
+        d.put(br & d.ring(3.5, 1.7, r, r + 0.05), "th_copper")
+    hab = d.area(0, 5, 7, 10)
+    leaf_inlay(d, hab, 3.5, 9.75, 3.5, 5.25, 0.86)
     q = ((d.X - 1.15) / 0.72) ** 2 + ((d.Y - 8.1) / 1.45) ** 2 + 0.13 * np.sin(d.X * 9 + d.Y * 6) < 1
     moss(d, hab & q & (d.X < 1.75), 3)
-    for x, y in ((2.55, 8.05), (7.0, 8.1)):
+    for x, y in ((5.7, 8.05),):
         for r0, r1, c in ((0, 1.12, "th_deep2"), (0.98, 1.03, "th_lime2"), (1.12, 1.18, "th_copper")):
             d.put(hab & d.ring(x, y, r0, r1), c)
-    for x0, x1 in ((0, 0.12), (8.88, 9)):
+    for x0, x1 in ((0, 0.12), (6.88, 7)):
         d.put(d.area(x0, 5, x1, 10), "th_copper2", 1)
-    ho = d.area(2, 10, 7, 13)
+    ho = d.area(1, 10, 6, 13)
     boards(d, ho, 9, "x")
-    d.put(ho & (np.abs(np.abs(d.X - 4.5) - 1.32) < 0.05), "th_copper", 1)
+    d.put(ho & (np.abs(np.abs(d.X - 3.5) - 1.32) < 0.05), "th_copper", 1)
     n = grain(d, 6)
-    d.put(ho & (np.abs(d.X - 4.5) < 1.2) & (n > 0.94), "th_bark")
-    for x, y, a in ((3.7, 11.2, 0.4), (5.3, 11.9, 2.2), (4.3, 12.4, 1.2)):                 # winged seeds that got away
+    d.put(ho & (np.abs(d.X - 3.5) < 1.2) & (n > 0.94), "th_bark")
+    for x, y, a in ((2.7, 11.2, 0.4), (4.3, 11.9, 2.2), (3.3, 12.4, 1.2)):                 # winged seeds that got away
         c, s = math.cos(a), math.sin(a)
         u, v = (d.X - x) * c + (d.Y - y) * s, (d.Y - y) * c - (d.X - x) * s
         d.put(ho & ((u / 0.2) ** 2 + (v / 0.07) ** 2 < 1), "th_oat", 1)
         d.put(ho & (np.hypot(u + 0.17, v) < 0.06), "th_terra2", 1)
-    d.outline([(0, 5, 3), (10, 13, 2)])
+    d.outline([(0, 2, 2), (10, 13, 1)])
     d.wear(al & (d.h == 0) & ~q, "th_bark", 12, 3, 0.3)
     return d
 
@@ -235,21 +236,21 @@ def basket():
     return m
 
 
-def couch(col="th_teal", pillows=("th_petal2", "th_eye2")):
-    """A seat in a half moon round a low table, facing the wing's windows."""
+def couch():
+    """A seat in a half moon round a low table."""
     m = model(68, 56, 30)
     X, Y = K.xy(m)
     r = np.hypot(X, (Y + 6) * 1.18)
     on = (r < 31) & (r > 17) & (Y > -4)
     m.g[on, 0:7] = M["gunmetal2"]
     m.g[on, 6] = M["th_copper"]
-    m.g[K.erode(on, 1), 7:11] = M[col]
+    m.g[K.erode(on, 1), 7:11] = M["th_teal"]
     a = np.arctan2(Y + 6, X)
     m.g[on & (np.mod(a, math.pi / 5) < 0.05), 9:11] = 0
     back = on & (r > 25.5)
     m.g[back, 7:20] = M["th_deep2"]
     m.g[back, 20] = M["th_lime2"]
-    for s, c in ((-1, pillows[0]), (1, pillows[1])):
+    for s, c in ((-1, "th_petal2"), (1, "th_eye2")):
         q = rr_mask(m, s * 18 - 5, 6, s * 18 + 5, 12, 3)
         m.g[q, 11:18] = M[c]
     rod(m, 0, -8, 3, 0, 9, "gunmetal2")
@@ -291,68 +292,48 @@ def study():
 # ================================================================ the Arbour
 
 
-def pond():
-    """Still water in a round stone rim, lilies on it."""
-    m = model(68, 60, 14)
-    X, Y = K.xy(m)
-    r = np.hypot(X, Y * 1.14)
-    m.g[r < 31, 0:7] = M["th_oat2"]
-    m.g[(r < 31) & (np.mod(np.arctan2(Y, X), math.pi / 9) < 0.06), 2:7] = M["th_bark2"]
-    m.g[(r < 31) & (r > 29.4), 7] = M["th_copper"]
-    m.g[r < 26, 5:7] = 0
-    m.g[r < 26, 4] = M["th_teal"]
-    m.g[(r < 26) & (np.mod(r + 2 * np.sin(np.arctan2(Y, X) * 3), 9) < 0.9), 4] = M["th_sage"]
-    for i, (x, y, w) in enumerate(((-11, 6, 6), (8, 10, 5), (12, -6, 6), (-6, -10, 5), (-18, -3, 3.4))):
-        q = np.hypot(X - x, Y - y)
-        m.g[(q < w) & ~((np.abs(Y - y) < 1) & (X > x)), 5] = M[("th_deep", "th_lime2")[i % 2]]
-        if i % 2 == 0:
-            m.ellipsoid((x - 1, y + 1, 7), (2.4, 2.4, 1.8), "th_petal")
-    return m
-
-
-
 def arbour_deck():
-    """Boards fore and aft, and between them a garden floor from wing to wing: moss, a stream
+    """Boards fore and aft, and between them a garden floor: moss, a stream
     that runs from bed to bed, and stepping stones nobody cut to match."""
-    d = Grown(11, 23, "wood_warm2")
-    boards(d, d.area(0, 0, 11, 9), 12)
-    br = d.area(0, 2, 11, 5)
+    d = Grown(9, 23, "wood_warm2")
+    boards(d, d.area(0, 0, 9, 9), 12)
+    br = d.area(0, 2, 9, 5)
     for r in (1.3, 2.2, 3.1):
-        d.put(br & d.ring(5.5, 1.6, r, r + 0.05), "th_copper")
-    hab = d.area(0, 5, 11, 9)
-    d.put(hab & d.ring(3.75, 7.45, 0, 1.45), "th_terra")
+        d.put(br & d.ring(4.5, 1.6, r, r + 0.05), "th_copper")
+    hab = d.area(0, 5, 9, 9)
+    d.put(hab & d.ring(2.75, 7.45, 0, 1.45), "th_terra")
     for r0, r1, c in ((1.3, 1.38, "th_oat"), (0.95, 1.0, "th_copper"), (1.45, 1.52, "th_bark2")):
-        d.put(hab & d.ring(3.75, 7.45, r0, r1), c)
-    leaf_inlay(d, hab, 5.7, 8.9, 5.95, 5.2, 0.6)
-    ga = d.area(0, 9, 11, 15)
+        d.put(hab & d.ring(2.75, 7.45, r0, r1), c)
+    leaf_inlay(d, hab, 4.7, 8.9, 4.95, 5.2, 0.6)
+    ga = d.area(0, 9, 9, 15)
     moss(d, ga, 7)
-    run = 5.0 + 0.95 * np.sin((d.Y - 9.0) * 1.05)                                          # the stream
+    run = 4.0 + 0.95 * np.sin((d.Y - 9.0) * 1.05)                                          # the stream
     a = np.abs(d.X - run)
     st = ga & (d.Y > 10.35) & (d.Y < 14.3)
     d.put(st & (a < 0.42), "th_oat2")
     d.put(st & (a < 0.33), "th_teal", -1)
     d.put(st & (a < 0.33) & (np.mod(d.Y * 3 + np.sin(d.X * 8) * 0.4, 1) < 0.12), "th_sage")
     n = grain(d, 11)
-    for x, y, r in ((6.5, 9.45, 0.36), (6.65, 10.2, 0.34), (6.75, 11.0, 0.36), (6.75, 11.85, 0.33), (6.6, 12.7, 0.36), (6, 13.4, 0.34),
-                    (5.2, 13.95, 0.36), (4.55, 14.6, 0.36), (5.6, 9.75, 0.28), (4.6, 9.9, 0.3), (3.6, 10.05, 0.3), (7.6, 10.0, 0.28), (8.4, 9.95, 0.28), (2.6, 10.1, 0.3), (1.7, 10.2, 0.28), (9.3, 10.1, 0.3)):
+    for x, y, r in ((5.5, 9.45, 0.36), (5.65, 10.2, 0.34), (5.75, 11.0, 0.36), (5.75, 11.85, 0.33), (5.6, 12.7, 0.36), (5, 13.4, 0.34),
+                    (4.2, 13.95, 0.36), (3.55, 14.6, 0.36), (4.6, 9.75, 0.28), (3.6, 9.9, 0.3), (2.6, 10.05, 0.3), (6.6, 10.0, 0.28), (7.4, 9.95, 0.28)):
         q = np.hypot(d.X - x, (d.Y - y) * 1.25) + 0.05 * np.sin(d.X * 13 + d.Y * 9) < r
         d.put(ga & q, "th_oat2", 1)
         d.put(ga & q & (n > 0.72), "th_oat", 1)
-    cr = d.area(0, 15, 11, 18)
+    cr = d.area(0, 15, 9, 18)
     boards(d, cr, 23, "x")
-    rug = d.area(1.6, 16.0, 9.4, 17.5, 0.3)
+    rug = d.area(1.5, 16.0, 7.5, 17.5, 0.3)
     d.put(rug, "th_oat", 1)
     d.put(rug & (np.mod(d.X, 0.5) < 0.2), "th_petal2", 1)
     d.put(rug & (np.mod(d.X + 0.25, 0.5) < 0.06), "th_deep", 1)
-    ho = d.area(0, 18, 11, 23)
+    ho = d.area(0, 18, 9, 23)
     boards(d, ho, 31)
-    for x in (4.06, 6.94):
+    for x in (3.06, 5.94):
         d.put(ho & (d.Y > 19.4) & (np.abs(d.X - x) < 0.05), "th_copper", 1)
-    d.put(ho & (np.abs(d.X - 5.5 - 0.2 * np.sin(d.Y * 1.7)) < 0.5) & (n > 0.86), "th_bark")
-    for x0, x1 in ((2.05, 3.95), (7.05, 8.95)):
+    d.put(ho & (np.abs(d.X - 4.5 - 0.2 * np.sin(d.Y * 1.7)) < 0.5) & (n > 0.86), "th_bark")
+    for x0, x1 in ((1.05, 2.95), (6.05, 7.95)):
         q = d.area(x0, 20.03, x1, 22.95, 0.15) & ~d.area(x0 + 0.07, 20.1, x1 - 0.07, 22.88, 0.1)
         d.put(q, "th_lime2")
-    d.outline([(0, 5, 3), (5, 9, 2), (18, 23, 2)])
+    d.outline([(0, 2, 2), (2, 5, 1), (18, 23, 1)])
     d.wear((hab | cr | ho) & (d.h == 0), "th_bark", 26, 4, 0.4)
     return d
 
@@ -576,6 +557,6 @@ def press():
 PIECES = {s: {n: (lambda f=f: booked(f())) for n, f in d.items()} for s, d in {
     "samara": {"part": lambda: part(THS), "nest": nest, "sill": sill, "couch": couch, "study": study, "basket": basket},
     "arbour": {"part": lambda: part(THS), "hearth": hearth, "bower": bower, "bed_a": lambda: garden_bed(0), "bed_b": lambda: garden_bed(1),
-               "tree": tree, "pod": pod, "drawers": drawers, "vats": vats, "press": press, "pond": pond, "couch": lambda: couch("th_sage", ("th_eye2", "th_petal2"))},
+               "tree": tree, "pod": pod, "drawers": drawers, "vats": vats, "press": press},
 }.items()}
 DECKS = {"samara": samara_deck, "arbour": arbour_deck}

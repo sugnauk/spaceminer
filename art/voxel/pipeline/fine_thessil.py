@@ -3,7 +3,7 @@ thin copper trim, pink engines. Nothing on them should read as a plant or an ins
 the scout as a fighter jet: no needle nose, tail fins or intakes on her.
 
   vx_ship_samara   S  scout: a round hull in one smooth crescent of a wing
-  vx_ship_arbour   M  garden freighter: a glasshouse from wing to wing, a cargo bay behind
+  vx_ship_arbour   M  garden freighter: a glasshouse between two cargo bays
 
 Earned, never sold (content.json HULLS "earned"). Colours: the "thessil" book
 over the common metals.
@@ -118,37 +118,14 @@ def nozzle(m, x0, y, z, r, length):
     m.bell(x0, y, z, r, length, shell=BELLY, lip="steel2", band=CU, glow=GLOW, rim="th_petal")
 
 
-def cabin(m, pts, ya, z, drop=0.0, sill=2.0, band=3.4, step=5.2):
-    """Rooms standing up out of a wing: a raised cabin over the polygon pts
-    (x, |y|), its roof at z where it leaves the hull (|y| = ya) and drop lower
-    a unit further out. A sloped band of windows runs round its open edge,
-    copper above and below it. Returns the roof and its distance to the edge."""
-    q = [(x, y if y > ya else ya - 14) for x, y in pts]                     # no edge where it meets the hull
-    on, d = (m.dist(q) > 0) & (m.a2 > ya - 6), m.dist(q)
-    top = z - drop * np.clip(m.a2 - ya, 0, None) - 5.0 * np.clip(1 - d / (sill + band + 0.6), 0, 1) ** 1.4
-    m.fill(on[:, :, None] & (m.Z < top[:, :, None]) & (m.Z > 6), SKIN)
-    m.keep |= on
-    along = np.where(np.abs(np.gradient(d, axis=0)) > np.abs(np.gradient(d, axis=1)), m.a2, m.x2)
-    win = on & (d >= sill) & (d < sill + band)
-    m.ink(win, "glass")
-    m.ink(win & (np.mod(along + 200, step) < 0.7), BELLY)
-    m.ink(on & (np.abs(d - sill + 0.4) < 0.45), CU)
-    m.ink(on & (np.abs(d - sill - band - 0.4) < 0.45), CU)
-    roof = on & (d > sill + band + 0.8)
-    m.ink(roof & (np.mod(m.x2, 7.4) < 0.5), SEAM, only=GREEN)
-    return roof, d
-
-
 def ribs(m, x0, x1, y0, y1):
-    """What the wing is made of where it is cut open ahead of the rooms, seen
-    over their front wall as you walk aboard: frames, copper pipe, a lit duct."""
+    """What the wing is made of inside, seen only where it is cut open ahead
+    of the cockpit as you walk aboard: painted frames."""
     g = m.g != 0
     core = g & np.roll(g, 3, 2) & np.roll(g, -3, 2) & np.roll(g, 2, 0) & np.roll(g, -2, 0) & np.roll(g, 2, 1) & np.roll(g, -2, 1)
     q = core & (m.X > x0) & (m.X < x1) & (m.AY > y0) & (m.AY < y1)
-    m.fill(q, "steel")
-    m.fill(q & (np.mod(m.AY, 4.4) < 0.9), "white")
-    m.fill(q & (np.mod(m.Z, 4.0) < 1.0), CU)
-    m.fill(q & (np.mod(m.Z + 2.0, 4.0) < 0.9) & (np.mod(m.AY, 4.4) > 1.6), "th_bloom")
+    m.fill(q, "th_deep")
+    m.fill(q & (np.mod(m.AY, 4.4) < 0.9), LIGHT)
 
 
 def lamps(m, body, zl, x0, x1, step=11.0, on=2.4):
@@ -213,19 +190,14 @@ def samara():
     m.ink(on & (noise(np.floor(r / 8.0), np.floor(a / 12.0), 1) < 0.25), LIGHT, only=(SKIN,))
     m.ink(on & ((np.mod(r, 8.0) < 0.5) | (np.mod(a, 12.0) < 0.5)), SEAM, only=GREEN)
     m.ink(on & (d < 1.2), CU, only=GREEN)
-    lit = (on & (d < 2.0) & (m.x2 < -8) & (m.a2 > 23.4) & (m.a2 < 35))
+    lit = (on & (d < 2.0) & (m.x2 < -8) & (m.a2 > 17) & (m.a2 < 33))
     m.fill(lit[:, :, None] & (m.Z > 9.4), "th_petal", only_solid=True)
     m.fill((lit & (d < 1.0))[:, :, None] & (m.Z > 9.4), "th_bloom", only_solid=True)
-    # the rooms run out into both wings, and stand up out of them
-    roof, _ = cabin(m, [(17.5, 8), (17, 14), (14.6, 19.4), (10, 22.4), (-9, 22.4), (-13, 19), (-14.5, 8)], 10, 17.6, 0.1, sill=1.6, band=2.8)
-    m.ink(roof & (np.abs(m.x2 - 1) < 6.4) & (np.abs(m.a2 - 15) < 1.7), "glass")
-    m.ink(roof & (np.abs(m.x2 - 1) < 6.4) & (np.abs(np.abs(m.a2 - 15) - 1.7) < 0.4), CU)
-    m.fill(((m.a2 > 8) & (m.a2 < 21.5) & (m.x2 > -10) & (m.x2 < 16.5))[:, :, None] & (m.Z > 4.4) & (m.Z < 9), BELLY)
-    ribs(m, 11, 17, 10, 24)
     st = [(-46, 5.0, 6, 9.4, 12.6), (-36, 8.6, 3.6, 9.4, 15.8), (-18, 12.0, 1.6, 9.4, 18.6), (6, 13.0, 1.0, 9.2, 19.4),
           (24, 11.0, 1.6, 8.8, 17.4), (36, 7.0, 3.2, 8.4, 13.6), (41.5, 2.4, 6, 8.2, 10.2)]
     body, zm = husk(m, st, top=2.2, bot=2.2)
     visor(m, body, zm, 17, 2.2, 5.6)
+    ribs(m, 22, 30, 7, 18)
     # two copper lines down her back
     m.paint(body & (np.abs(m.AY - (3.2 + 0.0022 * (m.X + 4) ** 2)) < 0.45) & (m.X > -36) & (m.X < 14) & (m.Z > zm + 4), CU, only=GREEN)
     nozzle(m, -51, 0, 9.4, 5.4, 8)
@@ -245,35 +217,25 @@ def samara():
 
 
 def arbour():
-    """A freighter with a garden aboard: a long square-shouldered hull, a glass
-    roof that runs out into both wings, a cargo bay, and two big engines."""
+    """A freighter with a garden aboard: a long square-shouldered hull, a flat
+    glass roof between two cargo bays, and two big engines out on stub wings."""
     m = Rig(138, 82, 34, 0.58)
     m.book = "thessil"
     st = [(-56, 11.0, 4.0, 9.6, 16.0), (-46, 14.4, 2.0, 9.6, 19.0), (-20, 15.6, 1.0, 9.4, 20.0), (14, 15.4, 1.0, 9.2, 20.0),
           (30, 13.2, 1.2, 8.8, 18.4), (46, 8.8, 2.4, 7.8, 13.6), (58, 4.6, 3.8, 6.8, 9.6), (66, 1.6, 4.8, 6.2, 7.4)]
-    wing(m, [(24, 13), (-20, 39.6), (-40, 39.6), (-46, 13)], 6.4, 13.0, 9.0, seed=5.0, step=8.0)
-    # (deep enough at the root that it is still there with the hull cut open)
-    m.fill((m.dist([(-20, 10), (-20, 25), (-38, 25), (-43, 10)]) > 0)[:, :, None] & (m.Z > 1.6) & (m.Z < 8), BELLY)
-    # the garden and the berths behind it run out into both wings under their own roofs
-    roof, _ = cabin(m, [(19.5, 10), (17, 18), (12, 24), (-20, 24), (-24, 20), (-24.6, 10)], 13, 20.6, 0.1, sill=1.4, band=2.8)
-    glass = roof & (m.x2 > -7.5) & (m.a2 > 11.2)
+    wing(m, [(-2, 13), (-24, 39.6), (-40, 39.6), (-46, 13)], 6.4, 13.0, 9.0, seed=5.0, step=8.0)
+    # under the wing's root, out of sight: what is left there with the hull cut open
+    m.fill((m.dist([(-20, 10), (-20, 19), (-38, 19), (-43, 10)]) > 0)[:, :, None] & (m.Z > 1.6) & (m.Z < 8), BELLY)
     body, zm = husk(m, st, top=4.0, bot=3.4)
     # shoulder armour down both flanks, broken at the bays
-    for x0, x1 in ((-45, -26),):
+    for x0, x1 in ((-45, -24), (-21.4, -0.6), (2, 23)):
         p = [(x0, 11.6), (x0 + 1.5, 16.6), (x1 - 1.5, 16.6), (x1, 11.6)]
         m.prism(p, 11.0, 20.6, SKIN, bevel=2.2)
         m.ink((m.dist(p) > 0) & (np.abs(m.a2 - 12.6) < 0.4), CU, only=GREEN)
         m.vent((x0 + x1) / 2 - 3, (x0 + x1) / 2 + 3, 13.4, 14.8, slat=BELLY, step=1.0)
     bay(m, -43.0, -24.6, 9.4, 19.0, 3)
-    skylight(m, -7.6, 13.4, 9.6, 21.6)
-    m.ink(glass, "glass")
-    bed = np.sin(m.x2 * 1.1) + np.sin(m.y2 * 1.3 + 1.0) + 0.6 * np.sin(m.x2 * 2.3 + m.y2 * 1.9)
-    m.ink(glass & (bed > 0.9), SKIN)
-    m.ink(glass & (bed > 1.7), LIGHT)
-    m.ink(glass & (np.mod(m.x2 + 7.6, 5.25) < 0.6), BELLY)
-    m.ink(roof & (np.abs(m.x2 + 8) < 0.5) & (m.a2 > 11.2), CU)
-    m.ink(roof & (m.x2 < -10) & (np.abs(m.a2 - 15) < 1.7) & (m.x2 > -18), "glass")       # over the berths
-    m.ink(roof & (m.x2 < -9.4) & (np.abs(np.abs(m.a2 - 15) - 1.9) < 0.4) & (m.x2 > -18.6), CU)
+    bay(m, 2.6, 21.4, 9.4, 19.0, 4)
+    skylight(m, -20.4, -1.6, 9.6, 21.6)
     lamps(m, body, 8.0, -48, 52)
     # the bridge: a low wedge with one wide window
     m.loft([(24, 9.4, 14, 17, 22.0), (31, 9.2, 13, 16.4, 22.4), (40, 7.4, 10, 13.4, 18.4), (48, 4.6, 8, 11, 13.8)], SKIN, top=3.6, bot=4)
@@ -281,17 +243,17 @@ def arbour():
     m.ink(m.rect(24, 32, 0, 0.8), CU, only=GREEN)
     m.anchor("seat", 41, 0)
     # engines
-    m.tube((-25, 30, 10.0), (-52, 30, 10.0), 6.6, SKIN, r2=6.2)
-    m.tube((-22.4, 30, 10.0), (-25, 30, 10.0), 5.0, CU, r2=6.6)
-    q = np.hypot(m.AY - 30, m.Z - 10)
-    m.fill((q < 4.4) & (m.X > -23.6) & (m.X < -21), "dark")
-    m.paint((q < 7) & (m.X < -26) & (m.X > -52) & (np.mod(m.X, 8.0) < 0.6), SEAM, only=GREEN)
+    m.tube((-20, 25, 10.0), (-52, 25, 10.0), 6.6, SKIN, r2=6.2)
+    m.tube((-17.4, 25, 10.0), (-20, 25, 10.0), 5.0, CU, r2=6.6)
+    q = np.hypot(m.AY - 25, m.Z - 10)
+    m.fill((q < 4.4) & (m.X > -18.6) & (m.X < -16), "dark")
+    m.paint((q < 7) & (m.X < -21) & (m.X > -52) & (np.mod(m.X, 8.0) < 0.6), SEAM, only=GREEN)
     m.paint((q < 7) & (np.abs(m.X + 45) < 1.0), CU, only=GREEN)
-    m.tube((-46, 30, 10.0), (-53, 30, 10.0), 6.4, BELLY, r2=6.0)
-    nozzle(m, -60, 30, 10.0, 6.0, 9)
+    m.tube((-46, 25, 10.0), (-53, 25, 10.0), 6.4, BELLY, r2=6.0)
+    nozzle(m, -60, 25, 10.0, 6.0, 9)
     nozzle(m, -64, 0, 10.0, 5.6, 10)
-    m.fin([(-38, 20), (-54, 20), (-60, 33), (-53, 33)], 12.0, 0.3, 2.2, SKIN)
-    m.fin([(-38, 20), (-39.8, 20), (-54.8, 33), (-53, 33)], 12.0, 0.3, 2.4, CU)
+    m.fin([(-38, 17), (-54, 17), (-60, 30), (-53, 30)], 12.0, 0.3, 2.2, SKIN)
+    m.fin([(-38, 17), (-39.8, 17), (-54.8, 30), (-53, 30)], 12.0, 0.3, 2.4, CU)
     m.barrel(32, 48, 9.0, 4.8, 1.3, sleeve=BELLY)
     m.anchor("door", 22, 11.5)
     m.anchor("tractor", 0, 0)
