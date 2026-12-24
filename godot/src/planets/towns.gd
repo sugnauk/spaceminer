@@ -55,6 +55,15 @@ const TOWNS := {
 ## 7 bricks in rows, 8 scales of shell), three
 ## tones and what lies in the joints (rows of voxlib.MATERIALS). Not here: plain slabs.
 const PAVES := {
+	"vulcan": [2, 135, 35, 6, 137],
+	"hoarfrost": [1, 37, 128, 36, 126],
+	"tradewind": [4, 152, 153, 141, 142],
+	"nyx": [5, 133, 129, 7, 135],
+	"helios": [6, 69, 45, 8, 124],
+	"amethyst": [1, 133, 129, 172, 126],
+	"ashfall": [3, 152, 153, 152, 124],
+	"oblivion": [4, 153, 34, 153, 35],
+	"oathstone": [2, 69, 153, 152, 124],
 	"cryos": [4, 34, 33, 36, 126],
 	"rime": [4, 141, 153, 142, 142],
 	"glasswater": [1, 128, 60, 129, 126],
