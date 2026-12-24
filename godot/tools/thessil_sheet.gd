@@ -87,7 +87,7 @@ func _initialize():
 	vp.add_child(l)
 	l.on_miss = Callable()
 	for f in Array(DirAccess.get_files_at("res://assets/voxel")):
-		if (f.begins_with("vx_chr_thessil_") or f.begins_with("vx_th") or f.begins_with("vx_bot_sprig")) and f.ends_with(".png"):
+		if (f.begins_with("vx_chr_thessil_") or f.begins_with("vx_th") or f.begins_with("vx_or_") or f.begins_with("vx_bot_sprig")) and f.ends_with(".png"):
 			l.adopt(f.trim_suffix(".png"), ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path("res://assets/voxel/" + f))))
 	l.material.set_shader_parameter("palette", ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path("res://assets/voxel/palette.png"))))
 	l.material.set_shader_parameter("amb_col", Color(0.62, 0.61, 0.6))

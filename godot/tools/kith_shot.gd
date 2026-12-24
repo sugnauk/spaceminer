@@ -3,12 +3,12 @@ extends SceneTree
 ##   godot --path godot --fixed-fps 20 -s res://tools/kith_shot.gd -- out_dir view...
 ## views: bells, choir, hush, found, tune (the Oruun's jobs in flight),
 ## sow, rounds, herd, blight (the Thessil's),
-## desk:<work|gifts|you>[:<trust>] (the Envoy's desk), dark, light (a wreck
+## chorus (the Chorus projector over a choir under fire), desk:<work|gifts|you>[:<trust>] (the Envoy's desk), dark, light (a wreck
 ## without Glimmer and with), sprig, bloom (their gifts on a job; bloom with crew),
-## glasshouse[:<work|gifts|you>] (their envoy's corner of the quarter, and the desk), cut (the resonance cutter on a pressure door).
+## glasshouse[:<work|gifts|you>[:3]] (their envoy's corner of the quarter, and the desk), cut (the resonance cutter on a pressure door).
 ## On-foot views one per run, or last. Run under xvfb-run. God mode is on.
 
-const FLY := {"bells": "bells", "choir": "choir", "hush": "hush", "found": "hush", "tune": "tune",
+const FLY := {"bells": "bells", "choir": "choir", "hush": "hush", "found": "hush", "tune": "tune", "chorus": "choir",
 	"sow": "sow", "rounds": "rounds", "herd": "herd", "blight": "blight"}
 const GREEN := ["sow", "rounds", "herd", "blight", "sprig", "bloom", "glasshouse"]
 const WALK := 160               # frames until a site is up
@@ -88,6 +88,11 @@ func _open():
 		g.kith.did("oruun", "bells")
 	if trust > 1 and race == "oruun":
 		g.orgs.change("oruun", 140.0)
+	if trust > 2:
+		g.kith.partner(race)
+	if view[0] == "chorus":
+		g.kith.partner("oruun")
+		g.kith.give("oruun", "chorus")
 	if view[0] != "desk" and view[0] != "dark" and race == "oruun":
 		for k in ["glimmer", "cutter"]:
 			g.kith.give("oruun", k)
@@ -153,6 +158,14 @@ func _fly():
 			g.zoom_target = 0.95
 			if o.has("mid"):
 				g.S.player = (o.mid as Vector2) + Vector2(-60, 130)
+		"chorus":
+			g.zoom = 0.95
+			g.zoom_target = 0.95
+			if o.has("mid"):
+				g.S.player = (o.mid as Vector2) + Vector2(-60, 130)
+			if at == 52:
+				g.S.energy = 9999.0
+				g.abilities.use(g.abilities.GIVEN_SLOT)
 		"hush":
 			g.S.player = Vector2(o.embers[2][0], o.embers[2][1]) + Vector2(-90, 70)
 		"found":

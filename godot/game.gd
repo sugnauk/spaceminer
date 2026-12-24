@@ -1738,7 +1738,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
+	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "ability_4", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
 		if controls.hit(event, a):
 			if not controls.chord_wait(event, a):
 				do_action(a)
@@ -1773,7 +1773,7 @@ func do_action(a: String):
 			saver.save_settings()
 		"overlay":
 			overlay = not overlay
-		"ability_1", "ability_2", "ability_3":
+		"ability_1", "ability_2", "ability_3", "ability_4":
 			abilities.use(int(a.right(1)) - 1)
 		"ult":
 			ults.use()

@@ -9,19 +9,21 @@ const Ware := preload("res://src/ui/item_view.gd")
 const HINT := {"bells": "Pays by how many arrive whole", "choir": "Stay in their song and your shields come back", "hush": "No marker: listen for it", "tune": "Flying, not fighting, mostly",
 	"sow": "Extra pay if you never stop", "rounds": "Pays by how many you reach in time", "herd": "Flying, not fighting, mostly", "blight": "Pays by how much of the garden is left"}
 ## What each envoy says: when they have nothing for you, when a gift waits, and
-## to a stranger, a guest and a friend. busy: your first job isn't done yet.
+## to a stranger, a guest, a friend and a partner. busy: your first job isn't done yet.
 const SAY := {
 	"oruun": {"shut": "I will not ask you to leave. But I have nothing for you while things are as they are. %s.",
 		"gift": "Before we talk about work. Look what they have left here for you.",
 		"hello": ["You have come up five decks to ask if we need help. Most people ask what we sell. Sit. There is one small thing.",
 			"Our guest. Glimmer is behaving, I hope. If it hums at night, hum back.",
-			"Friend. The kitchen has kept you a bowl. Work first, or soup first?"],
+			"Friend. The kitchen has kept you a bowl. Work first, or soup first?",
+			"Partner. They still hum your approach in the workshop, a little flat. Sit. The bowl is already warm."],
 		"first": "THE FIRST DELIVERY", "busy": "The bells are in your hold already. Bring them home whole and come back."},
 	"thessil": {"shut": "Sit, have some water, it's a long way up. But I can't give you work while things are as they are. %s.",
 		"gift": "Work can wait a minute. This has been leaning towards the door since you docked.",
 		"hello": ["Mind the pots. You're the pilot who asked? Good. I have a bag of seeds and a line of dead rocks, and nobody here who flies fast enough.",
 			"There you are. Is Sprig eating? It'll tell you it isn't. Don't believe it.",
-			"Friend. Sit in the warm corner, it's yours. I've got sick crews, lost pods and a garden in trouble. Pick one."],
+			"Friend. Sit in the warm corner, it's yours. I've got sick crews, lost pods and a garden in trouble. Pick one.",
+			"Partner. Mind the new shoots by your chair, they grow towards you now. So. Who needs us today?"],
 		"first": "THE FIRST SOWING", "busy": "You have the seeds already. Fly close, fly fast, and come back and tell me."}}
 
 var race := "oruun"
@@ -86,7 +88,7 @@ func _greeting() -> String:
 		return str(SAY[race].shut) % why
 	if not g.kith.waiting(race).is_empty():
 		return str(SAY[race].gift)
-	return str(SAY[race].hello[mini(2, g.kith.trust(race))])
+	return str(SAY[race].hello[mini(3, g.kith.trust(race))])
 
 func _work():
 	box.add_child(para(_greeting(), Style.TEXT))
@@ -139,6 +141,8 @@ func _you():
 	box.add_child(para(g.kith.next_text(race) + ".", Style.WHITE))
 	for i in range(1, 5):
 		var gift := str(r.gifts.get(i, ""))
-		var what: String = ("they give you the %s" % str(g.kith.GIFTS[gift].name)) if gift != "" else (str(r.partner) if i == 3 else "one of the family")
+		var what: String = ("they give you the %s" % str(g.kith.GIFTS[gift].name)) if gift != "" else "one of the family"
+		if i == 3:
+			what = "%s, and %s" % [str(r.partner), what]
 		box.add_child(para("%s%s: %s." % ["✓  " if t >= i else "", str(g.kith.NAMES[i]), what], Style.GOOD if t >= i else Style.DIM))
 	box.add_child(para("Friends also get %s ships beside them on some jobs. Failing their work costs trust, firing on one of their ships costs a great deal more, and nobody at war with the Concord sits at this desk." % str(r.short), Style.DIM))

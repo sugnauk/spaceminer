@@ -483,6 +483,8 @@ func enemies_present(wi: int, fac := "you") -> bool:
 
 ## Apply damage: shields first, then hull. Returns true if destroyed.
 func hit(wi: int, s: Dictionary, amt: float) -> bool:
+	if g.get("abilities") != null:
+		amt = g.abilities.covered(s, amt)      # the Chorus projector sings over it
 	s.calm = 0.0
 	var sh := float(s.sh)
 	if sh > 0.0:
