@@ -15,7 +15,7 @@ const NONE := Color(0, 0, 0, 1)
 const KINDS := {
 	"moon": {"room": Vector2(264, 160), "solid": [Rect2(-124, -64, 248, 128)], "reach": Vector3(190, 260, 130)},
 	"orrery": {"room": Vector2(264, 264), "solid": [Rect2(-112, -52, 224, 104), Rect2(-78, -92, 156, 184), Rect2(-50, -112, 100, 224)], "reach": Vector3(130, 260, 120)},
-	"spring": {"room": Vector2(312, 240), "solid": [Rect2(-128, -112, 256, 196)], "reach": Vector3(160, 200, 110),
+	"spring": {"room": Vector2(312, 240), "solid": [Rect2(-112, -108, 224, 176)], "reach": Vector3(160, 200, 110),
 		"steam": [Vector2(-70, -20), Vector2(-6, -44), Vector2(10, 14), Vector2(74, -24), Vector2(-24, 44)]},
 	"boats": {"room": Vector2(0, 0), "solid": [], "reach": Vector3(1000, 60, 60)},
 	"chess": {"room": Vector2(96, 60), "solid": [Rect2(-40, -10, 80, 22)], "reach": Vector3(60, 70, 30)},
@@ -38,24 +38,23 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 		"chess": _chess(v, a, lift, t, tint)
 		"snowbots": _snowbots(v, a.p, lift)
 
-## The last tree of the moon: petals come down inside the globe, moths go
-## round its lanterns and light koi swim round its foot.
+## The last tree of the moon, on its island: petals blow off it over the
+## water, moths go round its lanterns, koi swim round its foot, and the one
+## who planted it sits there in stone.
 static func _moon(v, p: Vector2, lift: float, t: float):
 	var o := p.y
-	var up := lift - 2.0 * V
 	v.put("vx_wo_moon_base", p, 0.0, 1.0, NONE, lift, o - 50.0)
-	v.put("vx_wo_moon_back", p, 0.0, 1.0, NONE, up, o - 3.0)
-	v.put("vx_wo_moon_tree", p, 0.0, 1.0, NONE, lift + 18.0 * V, o - 2.0)
+	v.put("vx_wo_moon_tree", p, 0.0, 1.0, NONE, lift + 16.0 * V, o - 2.0)
+	v.put("vx_wo_moon_statue", p + Vector2(58, 14), 0.25, 0.8, NONE, lift + 15.0 * V, o + 14.0)
 	for i in range(20):
-		var u := fposmod(t * 0.07 + i * 0.618, 1.0)
+		var u := fposmod(t * 0.05 + i * 0.618, 1.0)
 		var a := i * 2.399 + sin(t * 0.5 + i) * 0.4
-		var r := 14.0 + 34.0 * fposmod(i * 0.37, 1.0)
-		v.put("vx_wo_moon_petal", p + Vector2(cos(a) * r + sin(t * 1.3 + i) * 5.0, sin(a) * r * 0.6 + 14.0), t + i, 1.1, NONE, lift + lerpf(118.0, 44.0, u), o - 1.0 + i * 0.01)
+		var r := 14.0 + 64.0 * fposmod(i * 0.37, 1.0) + 40.0 * u
+		v.put("vx_wo_moon_petal", p + Vector2(cos(a) * r + sin(t * 1.3 + i) * 5.0, sin(a) * r * 0.6 + 14.0), t + i, 1.1, NONE, lift + lerpf(118.0, 8.0, u), o + 15.0 + i * 0.01)
 	for i in range(5):
 		var a := t * (0.35 + 0.07 * i) + i * 1.7
 		var q := p + Vector2(cos(a) * (40.0 + 7.0 * i), sin(a * 1.3) * 22.0 + 16.0)
 		v.put("vx_wo_moon_moth" + ("_f1" if int(t * 9.0 + i) % 2 else ""), q, a, 0.8, NONE, lift + 76.0 + 26.0 * sin(t * 0.7 + i * 2.1), o - 0.5 + i * 0.01)
-	v.put("vx_wo_moon_front", p, 0.0, 1.0, NONE, up, o + 1.0)
 	for i in range(4):
 		var a := -t * 0.16 + i * TAU / 4.0 + 0.2 * sin(t * 0.3 + i)
 		var q := p + Vector2(cos(a) * 158.0, sin(a) * 84.0 + 16.0)
@@ -86,23 +85,23 @@ static func _orrery(v, p: Vector2, lift: float, t: float, tint: Color):
 	v.add_light(p + Vector2(0, 80), lift + 40.0, 150.0, Color(1.0, 0.84, 0.6), 0.6)
 
 ## A hot spring and its regulars. The cane fills, tips and knocks.
-const SOAK := [["", Vector2(-46, 6), 0.0, 0.9], ["_v2", Vector2(30, -14), 0.35, 0.9], ["_v3", Vector2(-10, 26), -0.3, 0.9], ["_v3", Vector2(62, 16), 0.5, 0.86]]       # model, where, turned, size
+const SOAK := [["", Vector2(-52, -10), 0.0, 0.9], ["_v2", Vector2(42, -22), 0.35, 0.9], ["_v3", Vector2(-8, 14), -0.3, 0.9], ["_v3", Vector2(66, 14), 0.5, 0.86]]       # model, where, turned, size
 static func _spring(v, p: Vector2, lift: float, t: float):
 	var o := p.y
 	v.put("vx_wo_spring_pool", p, 0.0, 1.0, NONE, lift, o - 98.0)
-	v.put("vx_wo_spring_back", p + Vector2(0, -66), 0.0, 1.0, NONE, lift + 2.0, o - 70.0)
+	v.put("vx_wo_spring_back", p + Vector2(0, -78), 0.0, 1.0, NONE, lift + 2.0, o - 70.0)
 	for i in range(SOAK.size()):
 		var s: Array = SOAK[i]
 		var q: Vector2 = p + s[1] + Vector2(sin(t * 0.21 + i * 2.0) * 3.0, 0)
 		var nm := "vx_wo_spring_soaker" + str(s[0])
 		if s[0] == "" and fposmod(t, 6.0) < 1.7:
 			nm += "_f1"                  # a long slow blink
-		v.put(nm, q, s[2], s[3], NONE, lift + 6.0 * V + sin(t * 0.9 + i * 1.7) * 0.9, q.y)
-	v.put("vx_wo_spring_tip" + ("_f1" if fposmod(t, 5.2) > 4.4 else ""), p + Vector2(98, 26), PI, 1.0, NONE, lift + 11.0 * V, o + 27.0)
-	v.put("vx_wo_spring_front", p + Vector2(0, 74), 0.0, 1.0, NONE, lift + 2.0, o + 74.0)
+		v.put(nm, q, s[2], s[3], NONE, lift + 1.5 * V + sin(t * 0.9 + i * 1.7) * 0.9, q.y)
+	v.put("vx_wo_spring_tip" + ("_f1" if fposmod(t, 5.2) > 4.4 else ""), p + Vector2(104, -6), PI, 0.9, NONE, lift + 6.0 * V, o + 1.0)
+	v.put("vx_wo_spring_front", p + Vector2(0, 61), 0.0, 1.0, NONE, lift + 6.0 * V, o + 61.0)
 	v.add_light(p + Vector2(0, 14), lift + 26.0, 200.0, Color(0.5, 0.95, 1.0), 0.75)
 	for s in [-1.0, 1.0]:
-		v.add_light(p + Vector2(s * 68.0, -40), lift + 62.0, 150.0, Color(1.0, 0.72, 0.36), 1.1)
+		v.add_light(p + Vector2(s * 90.0, -60), lift + 62.0, 150.0, Color(1.0, 0.72, 0.36), 1.1)
 
 ## Paper boats, each with a candle, going down the water one after another:
 ## a.to is where they pass out of sight.

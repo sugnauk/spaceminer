@@ -1,10 +1,10 @@
 {
  "name": "vx_wo_spring_front",
  "voxel": 1.5,
- "w": 172,
- "h": 32,
+ "w": 122,
+ "h": 16,
  "pad": 1,
- "depth": 26,
+ "depth": 14,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

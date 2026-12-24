@@ -1,10 +1,10 @@
 {
  "name": "vx_wo_spring_back",
  "voxel": 1.5,
- "w": 172,
- "h": 48,
+ "w": 178,
+ "h": 52,
  "pad": 1,
- "depth": 66,
+ "depth": 58,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

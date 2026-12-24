@@ -1,10 +1,10 @@
 {
  "name": "vx_wo_moon_tree",
  "voxel": 1.5,
- "w": 102,
- "h": 86,
+ "w": 150,
+ "h": 90,
  "pad": 1,
- "depth": 98,
+ "depth": 104,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

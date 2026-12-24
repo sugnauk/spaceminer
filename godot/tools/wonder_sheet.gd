@@ -25,7 +25,7 @@ func _initialize():
 	root.size = SIZE
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	var bg := ColorRect.new()
-	bg.color = Color(0.16, 0.15, 0.2)
+	bg.color = Color(0.16, 0.18, 0.25)
 	bg.size = SIZE
 	root.add_child(bg)
 	layer = Voxel.new(null)

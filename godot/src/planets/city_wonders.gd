@@ -10,7 +10,7 @@ const T := 24.0
 ## City -> [kind, district, where in it (tiles)]. A piece on the ground takes
 ## the free paving nearest to that; one in the river stands just there.
 const OF_CITY := {
-	"city_gibbet": [["moon", "market", Vector2(113.5, 106.6)], ["boats", "market", Vector2(2, 104), Vector2(52, 104)]],
+	"city_gibbet": [["moon", "market", Vector2(94, 106.6)], ["boats", "market", Vector2(2, 104), Vector2(52, 104)]],
 	"city_boreal": [["spring", "show", Vector2(64, 34)], ["snowbots", "show", Vector2(50, 40)]],
 }
 const WET := ["moon", "boats"]
@@ -37,6 +37,8 @@ static func city(m: Dictionary, ar: Array, W: int, site: Dictionary):
 		if WET.has(row[0]):
 			if row.size() > 3:
 				a.to = (Vector2(r.position) + row[3]) * T
+			else:                            # no giant advert near it: two big things side by side spoil both
+				m.giants = (m.get("giants", []) as Array).filter(func(q): return absf(q.p.x - a.p.x) > 40.0 * T)
 		else:
 			var size: Vector2i = Vector2i(((Wonders.KINDS[row[0]].room as Vector2) / T).ceil())
 			var q := _spot(m, full, W, Vector2i(at), size, r)

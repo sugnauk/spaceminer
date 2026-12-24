@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vidly1qgqen1"
-path="res://.godot/imported/vx_wo_moon_back.png-9c1807e96a53d35b44f28f6f2d66c36c.ctex"
+uid="uid://cx581os3uueos"
+path="res://.godot/imported/vx_wo_moon_statue.png-e367ca8bf22be9fe2b0b26646a2c99da.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_wo_moon_back.png"
-dest_files=["res://.godot/imported/vx_wo_moon_back.png-9c1807e96a53d35b44f28f6f2d66c36c.ctex"]
+source_file="res://assets/voxel/vx_wo_moon_statue.png"
+dest_files=["res://.godot/imported/vx_wo_moon_statue.png-e367ca8bf22be9fe2b0b26646a2c99da.ctex"]
 
 [params]
 
