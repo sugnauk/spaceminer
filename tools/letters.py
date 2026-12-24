@@ -1,7 +1,9 @@
 """Hand-drawn graffiti letters for tools/graffiti.py: no font has these. Every
 letter is a few strokes of an arm (ABC); the same strokes become a tag (one
-line of a marker or a can), a throw-up (fat bubbles, filled in a hurry) or a
-wildstyle piece (cut bars that lock into each other, with arrows)."""
+line of a marker or a can) or a slogan. Angus, December 2026: no big outlined
+comic words; the pictures carry a piece, the writing stays thin and quick.
+With them: shapes filled freehand, stencils, bills pasted up, rolled-over
+patches."""
 import math
 
 import numpy as np
@@ -204,142 +206,45 @@ def tag(w, text, x, y, high, col, r=None, marker=False, under=True, extra="", dr
     return can_line(w, runs, col, r, nib=-0.7 if marker else None, drip=drip, k=k, long=long)
 
 
-def throw(w, text, x, y, high, fill="white", line="black", fat=0.21, deep=None, outer=None, shine="white", gaps=0.5, drip=8, wide=0.86, gap=-0.02, second=None, r=None, slant=0.06, jump=0.09, climb=0.0, to=None):
-    """A throw-up: bubbles that push each other, filled in a hurry so that the
-    wall shows, one fat line round each. outer: a second line round the lot."""
-    rng = w.rng
-    wide = fit(text, to - x, high, gap) if to else wide
-    r = r or high * 0.03
-    L = lay(text, x, y, high, rng, wide, gap, slant, jump, 0.1, climb, 8)
-    blobs = []
-    for l in L:
-        m = w.draw(lambda d: [d.line([tuple(a), tuple(b)], high * fat * (1.75 + 0.35 * (b[1] - y + high) / high)) for p in l for a, b in zip(p[:-1], p[1:])] + [d.dot(p[i][0], p[i][1], high * fat * 1.06) for p in l for i in range(0, len(p), 2)])
-        m = (S.blur(m, high * 0.05) > 0.52).astype(np.float32)
-        holes = (nd.binary_fill_holes(m > 0.5) & (m < 0.5)).astype(np.float32)          # counters shrink to a slit
-        blobs.append(np.clip(m + holes * (nd.distance_transform_edt(holes) < high * 0.012), 0, 1))
-    full = np.max(blobs, 0)
-    D = signed(full)
-    if outer:
-        w.put(ring(w, D, -high * 0.11, r * 0.9, 3), outer, 0.92)
-        w.put(np.exp(-np.maximum(np.abs(D + high * 0.11) - r, 0) / (r * 2.2)), outer, 0.25)
-    if deep:
-        solid = np.zeros_like(full)
-        for i in range(0, int(high * 0.13), 2):
-            solid = np.maximum(solid, np.roll(np.roll(full, i, 0), -int(i * 0.8), 1))
-        w.put(rough(w, S.grown(solid, r), 1.5, 2), line, 0.96)
-        w.put(rough(w, np.clip(solid - full, 0, 1), 1.5, 4), deep, 0.94)
-    order = list(range(0, len(blobs), 2)) + list(range(1, len(blobs), 2))                 # every other one in front
-    a = 0.62
-    for i in order:
-        m = blobs[i]
-        d = signed(m)
-        inner = rough(w, m, 2.4, i)
-        stripe = np.sin((w.xx * math.cos(a) + w.yy * math.sin(a)) / (high * 0.034) + 5 * S.cloudy(w.w, w.h, 80, w.sd + i))
-        miss = S.step(stripe, 0.45, 0.95) * S.step(S.cloudy(w.w, w.h, 90, w.sd + 20 + i), 0.52, 0.66) * gaps
-        t = (w.yy - y + high) / high + (S.cloudy(w.w, w.h, 90, w.sd + 6) - .5) * .5
-        c = S.blend((fill, second), S.step(t, 0.35, 0.8)) if second else S.can(fill)
-        # (whatever of another letter is under it is painted out)
-        w.put(inner * np.clip(1 - miss, 0, 1), np.broadcast_to(c, m.shape + (3,)), 0.95)
-        w.put(ring(w, d, -r * 0.2, r, i), line, 0.97)
-        if shine:
-            up = S.step(np.roll(np.roll(d, int(high * .02), 0), int(high * .015), 1), 0, 1)
-            gy, gx = np.gradient(nd.gaussian_filter(d, 3))
-            lit = S.step((gx * 0.6 + gy * 0.8), 0.72, 0.9)              # facing the upper left
-            cut = S.cloudy(w.w, w.h, 46, w.sd + 70 + i) > 0.5
-            w.put(ring(w, d, high * 0.062, r * 0.42, i + 7) * lit * cut * up, shine, 0.95)
-    if drip:
-        w.runs(full * (D > r), line, drip, high * 0.5, (r * 0.35, r * 0.75))
-    return full
+def sketch(w, D, r, sd=0, col="black", k=0.95):
+    """The edge of a shape drawn twice by a quick hand: thin lines that swell,
+    miss each other and leave gaps."""
+    for j, (off, thin) in enumerate(((0, 1.0), (r * .9, .55))):
+        far = S.cloudy(w.w, w.h, 130, w.sd + 31 + sd * 3 + j) - .5
+        gap = S.cloudy(w.w, w.h, 75, w.sd + 32 + sd * 3 + j)
+        fat = r * thin * (.35 + .8 * S.cloudy(w.w, w.h, 90, w.sd + 33 + sd * 3 + j)) + 1
+        m = S.step(np.abs(D - off + far * r * (2.2 + 4 * j)), fat + 1, fat - .8) * S.step(gap, .3 + .13 * j, .37 + .13 * j)
+        w.put(m, col, k)
 
 
-def wild(w, text, x, y, high, cols, line="black", deep="plum", outer="white", thick=0.2, wide=0.98, gap=-0.2, slant=0.18, block=0.16, arrows=(), bars=2, marks="white", drip=6, tilt=9, jump=0.1, cloud=None, to=None):
-    """A wildstyle piece: letters of cut bars, stretched, locked into each
-    other, arrows growing out of them, one deep block behind it all.
-    arrows: (letter, stroke, end 0 or -1)."""
-    rng = w.rng
-    wide = fit(text, to - x, high, gap) if to else wide
-    r = high * 0.016
-    L = lay(text, x, y, high, rng, wide, gap, slant, jump, 0.16, 0, tilt)
-
-    def bar(d, a, b, w0, w1, cut=0.35):
-        """One bar from a to b, its ends cut at a slant."""
-        a, b = np.array(a, float), np.array(b, float)
-        u = (b - a) / max(1e-3, np.hypot(*(b - a)))
-        n = np.array([-u[1], u[0]])
-        a, b = a - u * w0 * 0.55, b + u * w1 * 0.55
-        d.poly([tuple(a + n * w0 - u * w0 * cut), tuple(b + n * w1 - u * w1 * cut), tuple(b - n * w1 + u * w1 * cut), tuple(a - n * w0 + u * w0 * cut)])
-
-    def head(d, p, u, s):
-        n = np.array([-u[1], u[0]])
-        d.poly([tuple(p + n * s * 0.42 - u * s * .5), tuple(p + n * s * 0.38), tuple(p + n * s * 1.12 - u * s * .28), tuple(p + u * s * 1.7), tuple(p - n * s * 1.12 - u * s * .28), tuple(p - n * s * 0.38), tuple(p - n * s * 0.42 - u * s * .5)])
-
-    each = []
-    for li, l in enumerate(L):
-        def go(d):
-            for si, p in enumerate(l):
-                # few, long, straight cuts in place of the curve
-                keep = [0]
-                for i in range(1, len(p) - 1):
-                    a, b = p[i] - p[keep[-1]], p[min(len(p) - 1, i + 3)] - p[i]
-                    if np.hypot(*a) > high * 0.2 and abs(a[0] * b[1] - a[1] * b[0]) > 0.34 * np.hypot(*a) * np.hypot(*b):
-                        keep.append(i)
-                keep.append(len(p) - 1)
-                for i, j in zip(keep[:-1], keep[1:]):
-                    flat = abs(p[j][0] - p[i][0]) > abs(p[j][1] - p[i][1])
-                    t = high * thick * (0.40 if flat else 0.56)
-                    bar(d, p[i], p[j], t * rng.uniform(.85, 1.2), t * rng.uniform(.85, 1.25))
-                for a, s, e in arrows:
-                    if a == li and s == si:
-                        q, back = (p[0], p[min(4, len(p) - 1)]) if e == 0 else (p[-1], p[-5])
-                        u = (q - back) / max(1e-3, np.hypot(*(q - back)))
-                        u = u + np.array([0, -0.35 if e == 0 else 0.1])
-                        u = u / np.hypot(*u)
-                        far = q + u * high * 0.36
-                        bar(d, q, far, high * thick * .42, high * thick * .36)
-                        head(d, far, u, high * 0.17)
-        each.append(w.draw(go))
-    x1 = max(p[:, 0].max() for l in L for p in l)
-    links = []
-    for b in range(bars):                     # long bars that tie the letters together, behind them
-        yy = y - high * (0.22 + 0.56 * b / max(1, bars - 1)) if bars > 1 else y - high * .5
-        a, e = (x - high * .30, yy + high * .1), (x1 + high * .30, yy - high * .12)
-        links.append(w.draw(lambda d: (bar(d, a, e, high * .055, high * .075), head(d, np.array(e if b % 2 else a, float), np.array([1.0, -.08]) if b % 2 else np.array([-1.0, .05]), high * .15))))
-    full = np.max(each + links, 0)
-    fat = S.grown(full, r)
-    n = int(high * block)
-    solid = fat.copy()
-    for i in range(0, n, 2):
-        solid = np.maximum(solid, np.roll(np.roll(fat, i, 0), int(i * 0.75), 1))
-    if cloud:
-        far = signed(solid)
-        c2 = S.cloudy(w.w, w.h, 170, w.sd + 90)
-        w.put(S.step(far + (c2 - .5) * high * .8, -high * .32, -high * .08), cloud, 0.8)
-        dust = np.random.default_rng(w.sd + 91).random(full.shape)
-        w.put((dust < 0.25 * np.exp(-np.maximum(-far - high * .2, 0) / (high * .13))).astype(np.float32), cloud, 0.8)
-    D = signed(solid)
-    if outer:
-        w.put(ring(w, D, -r * 3.2, r * 1.5, 5), outer, 0.95)
-    w.put(rough(w, S.grown(solid, r * .8), 1.4, 1), line)
-    w.put(rough(w, np.clip(solid - fat, 0, 1), 1.2, 2), deep, 0.96)
-    # colour goes across all the letters in patches, not letter by letter
-    p = (w.xx - x) / (x1 - x) * 1.1 + (w.yy - y) / high * 0.35 + (S.cloudy(w.w, w.h, 150, w.sd + 12) - .5) * 1.5
-    col = S.blend(cols, (p % 2.0) / 2.0 * 0 + np.abs((p + 0.2) % 2 - 1))
-    for i, m in enumerate(links + [each[j] for j in list(range(1, len(each), 2)) + list(range(0, len(each), 2))]):
-        d = signed(m)
-        w.put(rough(w, S.grown(m, r * 1.2), 1.2, i), line, 0.98)
-        w.put(rough(w, (d > r * .8).astype(np.float32), 1.6, i + 30), np.clip(col * (0.95 if i < len(links) else 1), 0, 1), 0.97)
-        gy, gx = np.gradient(nd.gaussian_filter(d, 2))
-        w.put(S.step(d, high * .055, 0) * S.step(-(gx * .5 + gy * .8), .3, .8) * m, np.clip(col * .45, 0, 1), 0.75)          # shaded along the lower edges
-        if marks:
-            lit = S.step(gx * 0.5 + gy * 0.85, 0.7, 0.9) * (S.cloudy(w.w, w.h, 50, w.sd + 80 + i) > .46)
-            w.put(ring(w, d, high * .032, r * .42, i + 60) * lit * m, marks, 0.95)
-    if marks:                                 # dots, cracks and bubbles in the fill
-        spots = [(rng.uniform(x, x1), y - rng.uniform(.1, .9) * high, high * rng.uniform(.008, .03)) for _ in range(46)]
-        w.put(w.draw(lambda d: [d.dot(*s) for s in spots]) * (signed(full) > r * 2), marks, 0.85)
-    if drip:
-        w.runs(solid, line, drip, high * .42, (r * .6, r * 1.3))
-        w.runs(full * (np.random.default_rng(w.sd).random() > 0), cols[-1], 3, high * .5, (r * .5, r))
-    return solid
+def paint(w, mask, cols, line="black", r=8, shine="white", sd=0, patch=0.7, shade=0.6, way=(0, 1), edge=3.0):
+    """A shape filled in freehand: a wash of colour that does not keep to the
+    lines, stippled darker along its lower right and lighter where the light
+    falls, the lines sketched over it."""
+    D = signed(mask)
+    rng = np.random.default_rng(w.sd * 5 + sd)
+    dx, dy = int(rng.integers(-7, 8)), int(rng.integers(-6, 7))
+    slip = np.roll(np.roll(mask, dy, 0), dx, 1)
+    ys, xs = np.nonzero(mask > 0.5)
+    p = w.xx * way[0] + w.yy * way[1]
+    lo, hi = p[ys, xs].min(), p[ys, xs].max()
+    c2 = S.cloudy(w.w, w.h, 100, w.sd + 21 + sd)
+    col = S.blend(cols if isinstance(cols, tuple) else (cols,), np.clip((p - lo) / max(1, hi - lo) + (c2 - .5) * patch, 0, 1))
+    thin = np.clip(1.5 - 1.5 * S.step(c2, .60, .85), 0.35, 1)                     # the can ran dry here and there
+    w.put(rough(w, slip, edge, sd) * thin, col, .95)
+    gy, gx = np.gradient(nd.gaussian_filter(D, 5))
+    size = max(14.0, min(70.0, float(D.max()) * .9))
+    to = gx * .55 + gy * .8
+    dust = nd.gaussian_filter(rng.random(mask.shape).astype(np.float32), .8)
+    dust = (dust - dust.min()) / np.ptp(dust)
+    dark = np.exp(-np.maximum(D, 0) / size) * S.step(-to, -.1, .9) * mask
+    w.put((dust < .30 + .34 * dark) * S.step(dark, .12, .3), np.clip(col * .28 + S.can("navy") * .25, 0, 1), shade)
+    if shine:
+        lit = np.exp(-np.maximum(D - r, 0) / (size * .7)) * S.step(to, .2, 1) * mask * (D > r)
+        w.put((dust < .26 + .30 * lit) * S.step(lit, .15, .4), "cream", .7)
+    if line:
+        sketch(w, D, r * .62, sd, line)
+    return D
 
 
 def buff(w, x, y, wide, high, col, k=0.9):

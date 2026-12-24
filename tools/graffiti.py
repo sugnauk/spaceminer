@@ -282,49 +282,195 @@ CUT_LAMP = [(0, 0), (222, 0), (235, 88), (205, 120), (190, 165), (185, 470), (10
 T = L.tag
 
 
-def drift():
-    """Wildstyle, long."""
-    w = S.Wall(1900, 700, 3)
-    T(w, "KESH", 60, 270, 170, "steel", k=0.7)
-    T(w, "58", 1600, 220, 150, "violet", k=0.75)
-    L.wild(w, "DRIFT", 300, 540, 360, ("yellow", "orange", "pink", "violet"), "black", "blue", "white", arrows=((0, 1, 0), (4, 0, -1), (2, 0, 0)), cloud="teal")
-    T(w, "PIP", 1500, 610, 110, "white", extra="crown")
-    T(w, "OMEN", 90, 610, 100, "lime", marker=True)
-    return w.done(size=1024)
-
-
-def nova():
-    """A throw-up in two colours."""
-    w = S.Wall(1650, 680, 5)
-    T(w, "VOX", 60, 220, 190, "red", k=0.8)
-    L.buff(w, 1250, 200, 520, 240, (96, 92, 110))
-    L.throw(w, "NOVA", 190, 540, 380, "cyan", "navy", outer="pink", second="violet")
-    T(w, "RATS", 1150, 200, 130, "yellow", extra="star")
-    T(w, "KESH", 1130, 650, 110, "white", marker=True, extra="halo")
+def koi():
+    """Two koi going round each other."""
+    w = S.Wall(1500, 900, 8)
+    T(w, "OMEN", 60, 290, 210, "violet", k=0.75)
+    T(w, "RATS", 1090, 870, 130, "steel", k=0.8)
+    X, Y = 750, 450
+    for i, (r, c) in enumerate(((395, "teal"), (330, "blue"), (265, "cyan"))):
+        for a in (0.3 + i * 0.5, 3.4 + i * 0.5):
+            t = np.linspace(a, a + 2.1, 40)
+            L.can_line(w, [np.stack([X + np.cos(t) * r * 1.35, Y + np.sin(t) * r * 0.92 + 12 * np.sin(t * 9)], 1)], c, 9, drip=1)
+    for s, cols in ((1, ("cream", "red", "red")), (-1, ("cream", "white", "orange"))):
+        at = lambda a, b: (X + s * (a - 40), Y + s * (b * 0.74 - 135))
+        q = lambda pts: w.poly(S.curve([at(a, b) for a, b in pts]))
+        tail = q([(150, 205), (215, 235), (330, 330), (290, 235), (400, 200), (270, 180), (180, 150)])
+        fins = [q([(-150, -150), (-215, -290), (-90, -255), (-60, -190)]), q([(-120, -30), (-150, 70), (-60, 45), (-40, -15)]), q([(60, -90), (130, -200), (150, -90), (120, -30)])]
+        body = q([(-385, -70), (-345, -145), (-240, -180), (-90, -190), (40, -120), (130, 10), (195, 205), (160, 195), (50, 90), (-70, 5), (-210, -20), (-330, -25)])
+        for i, f in enumerate([tail] + fins):
+            L.paint(w, f, (cols[1], cols[2]), sd=i, r=7)
+        D = L.paint(w, body, cols[0], sd=6, r=9, shine=None)
+        spots = (S.cloudy(w.w, w.h, 100, 50 + s) > 0.56) * body
+        w.put(L.rough(w, spots * (D > 8), 2, 9), cols[2], 0.95)
+        ys = np.sin((w.xx * 0.7 + w.yy * 0.7) / 11) * np.sin((w.xx * 0.7 - w.yy * 0.7) / 11)
+        w.put((np.abs(ys) < 0.1) * S.step(D, 14, 26) * (S.cloudy(w.w, w.h, 80, 61) > 0.45), "black", 0.35)
+        L.sketch(w, D, 6, 6)
+        ex, ey = at(-325, -95)
+        w.put(w.disc(ex, ey, 15), "black")
+        w.put(w.disc(ex - 4, ey - 5, 5), "white")
+        L.can_line(w, [L.through([at(a, b) for a, b in p]) for p in ([(-375, -60), (-430, -40), (-450, 5)], [(-380, -95), (-440, -110), (-480, -80)])], "black", 5, speckle=0.3)
+    T(w, "KESH", 1180, 200, 110, "white", marker=True, extra="halo")
     return w.done()
 
 
-def void():
-    """A silver throw-up."""
-    w = S.Wall(1700, 640, 6)
-    T(w, "MOTH", 1080, 240, 180, "pink", k=0.8)
-    T(w, "RATS", 40, 560, 140, "teal", k=0.8)
-    L.throw(w, "VOID", 190, 520, 380, (196, 202, 214), "black", deep="red", shine="white", gaps=0.9, drip=14, fat=0.19, gap=0.1)
-    T(w, "PIP", 60, 200, 110, "orange", marker=True)
-    T(w, "58 CREW", 1050, 630, 90, "lime", extra="arrow")
+def bloom():
+    """A helmet somebody left, full of flowers."""
+    w = S.Wall(1200, 1200, 15)
+    T(w, "VOX", 40, 470, 240, "teal", k=0.75)
+    T(w, "MOTH", 720, 1060, 160, "violet", k=0.8)
+    L.buff(w, 980, 350, 330, 240, (100, 92, 104))
+    X, Y, rng = 600, 720, np.random.default_rng(4)
+    flowers = [(-250, -330, 86, "pink"), (-120, -470, 98, "yellow"), (60, -400, 110, "red"), (230, -480, 84, "pink"), (290, -300, 90, "red"), (-20, -560, 66, "yellow")]
+    L.can_line(w, [L.through([(X + a * 0.3, Y - 170), (X + a * 0.75, Y - 260 + b * 0.1), (X + a, Y + b)]) for a, b, r, c in flowers], "green", 11, speckle=0.4)
+    for a, b in ((-300, -190), (320, -170), (-60, -270), (170, -260)):
+        leaf = w.poly(S.curve([(X + a * 0.5, Y - 170), (X + a * 0.9 - 30, Y + b - 40), (X + a * 1.15, Y + b - 60), (X + a, Y + b + 20)]))
+        L.paint(w, leaf, ("lime", "green"), r=6, sd=abs(a) % 7)
+    for i, (a, b, r, c) in enumerate(flowers):
+        x, y, t0 = X + a, Y + b, rng.uniform(0, 6)
+        for j in range(6):
+            t = t0 + j * math.pi / 3
+            pet = w.poly(
+                S.curve(
+                    [
+                        (x, y),
+                        (x + math.cos(t - 0.5) * r * 0.75, y + math.sin(t - 0.5) * r * 0.75),
+                        (x + math.cos(t) * r * 1.12, y + math.sin(t) * r * 1.12),
+                        (x + math.cos(t + 0.5) * r * 0.75, y + math.sin(t + 0.5) * r * 0.75),
+                    ]
+                )
+            )
+            L.paint(w, pet, c, r=5, sd=j, shine="white" if j < 3 else None, edge=2)
+        L.paint(w, w.disc(x, y, r * 0.3), "yellow" if c != "yellow" else "rust", r=5, shine=None)
+    neck = w.poly(S.curve([(X - 215, Y + 190), (X + 215, Y + 190), (X + 265, Y + 300), (X, Y + 330), (X - 265, Y + 300)]))
+    L.paint(w, neck, ("steel", "navy"), r=10, sd=2)
+    dome = w.poly(S.curve([(X - 290, Y + 40), (X - 235, Y - 150), (X, Y - 215), (X + 235, Y - 150), (X + 290, Y + 40), (X + 215, Y + 210), (X, Y + 245), (X - 215, Y + 210)]))
+    L.paint(w, dome, ("white", "cream", "steel"), r=11, sd=3)
+    vis = w.poly(S.curve([(X - 215, Y + 30), (X - 165, Y - 90), (X, Y - 125), (X + 165, Y - 90), (X + 215, Y + 30), (X + 140, Y + 140), (X, Y + 165), (X - 140, Y + 140)]))
+    D = L.paint(w, vis, ("night", "violet", "pink"), r=9, sd=4, patch=0.9)
+    pts = [(X + rng.uniform(-190, 190), Y + rng.uniform(-100, 140), rng.uniform(1.5, 5)) for _ in range(60)]
+    w.put(w.draw(lambda d: [d.dot(*p) for p in pts]) * (D > 14), "white", 0.95)
+    L.can_line(w, [L.through([(X - 150, Y + 5), (X - 125, Y - 50), (X - 70, Y - 82)])], "white", 12, speckle=0.2)
+    w.runs(dome, "steel", 6, 160, (4, 8))
+    T(w, "STILL HERE", 290, 1160, 120, "white", r=8, to=930, gap=0.06, climb=0.02)
     return w.done()
 
 
-def kepler():
-    """Wildstyle: COMET."""
-    w = S.Wall(2100, 760, 17)
-    T(w, "VOX", 1760, 300, 180, "orange", k=0.8)
-    L.wild(
-        w, "COMET", 300, 560, 360, ("lime", "teal", "cyan", "lime"), "black", "plum", "yellow", arrows=((0, 0, -1), (4, 0, 0), (4, 0, -1), (2, 0, 0)), cloud="violet", bars=2, tilt=9, gap=-0.1, to=1620
-    )
-    T(w, "NOVA", 60, 640, 110, "pink")
-    T(w, "KESH", 1560, 650, 110, "white", marker=True, extra="quotes")
+def moth():
+    """A moth, the same card turned over for its other wing."""
+    w = S.Wall(1500, 1000, 27)
+    T(w, "KESH", 50, 330, 210, "steel", k=0.7)
+    T(w, "NOVA", 1060, 930, 160, "red", k=0.75)
+    X, Y = 750, 470
+    both = lambda pts: np.maximum(w.poly(S.curve([(X + a, Y + b) for a, b in pts])), w.poly(S.curve([(X - a, Y + b) for a, b in pts])))
+    disc = lambda a, b, r: np.maximum(w.disc(X + a, Y + b, r), w.disc(X - a, Y + b, r))
+    L.can_line(w, [np.array([(X + math.cos(t) * 400, Y + math.sin(t) * 400) for t in np.linspace(0.2, 6.1, 90)])], "yellow", 9, drip=8, long=230)
+    low = both([(25, 60), (190, 55), (330, 130), (345, 270), (250, 370), (190, 300), (120, 330), (50, 220)])
+    L.paint(w, low, ("orange", "pink", "plum"), r=10, sd=1)
+    top = both([(20, 40), (70, -90), (260, -250), (520, -320), (575, -250), (520, -90), (420, 50), (240, 110), (90, 90)])
+    D = L.paint(w, top, ("cyan", "blue", "violet"), r=11, sd=2, way=(0, 1))
+    w.put(L.ring(w, D, 50, 4, 5), "white", 0.8)
+    for a, b, r in ((340, -120, 78), (215, 195, 54)):
+        for k, c in ((1, "black"), (0.82, "yellow"), (0.58, "red"), (0.32, "black")):
+            w.put(L.rough(w, disc(a, b, r * k), 1.8, int(k * 9)), c, 0.97)
+        w.put(disc(a - 12, b - 14, r * 0.13), "white")
+    veins = [L.through([(X + s * 60, Y + 20), (X + s * a * 0.6, Y + b * 0.4), (X + s * a, Y + b)]) for s in (1, -1) for a, b in ((470, -270), (510, -160), (400, 0))]
+    L.can_line(w, veins, "navy", 5, speckle=0.2, k=0.8)
+    body = w.poly(S.curve([(X - 40, Y - 60), (X, Y - 95), (X + 40, Y - 60), (X + 42, Y + 90), (X + 22, Y + 250), (X, Y + 300), (X - 22, Y + 250), (X - 42, Y + 90)]))
+    L.paint(w, body, ("cream", "gold", "rust"), r=9, sd=3)
+    L.can_line(w, [np.array([(X - 34, Y + y), (X, Y + y + 12), (X + 34, Y + y)]) for y in (20, 70, 120, 170, 215)], "black", 6, speckle=0.2)
+    L.can_line(w, [L.through([(X + s * 14, Y - 85), (X + s * 60, Y - 190), (X + s * 150, Y - 245)]) for s in (1, -1)], "black", 7, speckle=0.4)
+    w.runs(low, "plum", 7, 170, (4, 9))
+    T(w, "RATS", 80, 930, 120, "lime", marker=True, extra="crown")
+    return w.done()
+
+
+def eye():
+    """An eye with a world in it: long and low."""
+    w = S.Wall(2000, 640, 33)
+    T(w, "OMEN", 50, 300, 230, "teal", k=0.75)
+    T(w, "VOX", 1610, 330, 230, "violet", k=0.75)
+    L.buff(w, 1690, 480, 420, 200, (96, 92, 108))
+    X, Y = 1000, 320
+    ball = w.poly(S.curve([(X - 560, Y + 20), (X - 340, Y - 150), (X, Y - 225), (X + 340, Y - 150), (X + 560, Y + 20), (X + 320, Y + 165), (X, Y + 205), (X - 320, Y + 165)]))
+    L.paint(w, ball, ("cream", "white", "peach"), r=13, sd=1, shine=None)
+    D = L.signed(ball)
+    L.can_line(w, [L.through([(X + s * 470, Y + 10 + b), (X + s * 370, Y + b * 2), (X + s * 270, Y + b * 1.4 + 12)]) for s in (1, -1) for b in (-26, 4, 34)], "red", 4, speckle=0.2)
+    ir = w.disc(X, Y - 10, 178) * (D > 6)
+    L.paint(w, ir, ("cyan", "blue", "navy"), r=10, sd=2, patch=1.0)
+    w.put(L.rough(w, ir * (S.cloudy(w.w, w.h, 100, 71) > 0.56) * (np.hypot(w.xx - X, w.yy - Y + 10) < 160), 2, 5), "lime", 0.95)
+    w.put(L.rough(w, w.disc(X, Y - 10, 68), 2, 6), "black")
+    w.put(w.disc(X + 58, Y - 72, 26), "white")
+    L.can_line(w, [np.array([(X + math.cos(t) * 275 * 1.0, Y - 10 + math.sin(t) * 60 - math.cos(t) * 55) for t in np.linspace(0.35, 2.9, 40)])], "yellow", 13, drip=2)
+    lid = [L.through([(X - 590, Y - 20), (X - 340, Y - 205), (X, Y - 282), (X + 340, Y - 205), (X + 590, Y - 20)], 14)]
+    L.can_line(w, lid, "pink", 17, drip=4)
+    L.can_line(w, [L.through([(X + a, Y - 236 + abs(a) ** 1.9 / 1300), (X + a * 1.13, Y - 300 + abs(a) ** 1.85 / 1200)]) for a in range(-420, 421, 105)], "black", 11, speckle=0.3)
+    w.runs(ball * (w.yy > Y), "cyan", 9, 210, (5, 11))
+    T(w, "LOOK UP", 230, 610, 120, "white", r=8, gap=0.05, wide=0.6, climb=0.03)
+    T(w, "PIP", 1380, 610, 110, "lime", marker=True, extra="crown")
     return w.done(size=1024)
+
+
+def tolls():
+    """A toll barrier that is not there any more."""
+    w = S.Wall(2000, 760, 31)
+    T(w, "VOX", 1560, 330, 220, "violet", k=0.75)
+    L.buff(w, 1080, 270, 560, 240, (100, 92, 104))
+    T(w, "KESH", 560, 300, 200, "steel", k=0.7)
+
+    def boom(x, y, long, ang, sd):
+        c, s = math.cos(ang), math.sin(ang)
+        q = lambda u, v: (x + u * c - v * s, y + u * s + v * c)
+        full = w.poly([q(0, -40), q(long, -40), q(long + 38, -14), q(long - 8, 4), q(long + 26, 40), q(0, 40)])
+        L.paint(w, full, ("white", "cream"), r=9, sd=sd, shine=None)
+        st = w.draw(lambda d: [d.poly([q(k * 124 + 20, -40), q(k * 124 + 84, -40), q(k * 124 + 48, 40), q(k * 124 - 16, 40)]) for k in range(int(long / 124) + 1)])
+        w.put(L.rough(w, st * full, 1.8, sd), "red", 0.95)
+        L.sketch(w, L.signed(full), 6, sd)
+
+    boom(330, 520, 520, -0.50, 1)
+    boom(1330, 560, 420, math.pi + 0.72, 3)
+    post = w.poly([(205, 420), (375, 420), (390, 720), (190, 720)])
+    L.paint(w, post, ("yellow", "gold", "rust"), r=11, sd=5)
+    lamp = w.poly(S.curve([(235, 415), (240, 330), (290, 300), (340, 330), (345, 415)]))
+    L.paint(w, lamp, ("red", "blood"), r=10, sd=6)
+    L.can_line(w, [np.array([(290 + math.cos(a) * 130, 350 + math.sin(a) * 130), (290 + math.cos(a) * 185, 350 + math.sin(a) * 185)]) for a in (-2.7, -2.1, -1.57, -1.0, -0.45)], "red", 10)
+    star = [(955 + math.cos(i * math.pi / 8) * (150 if i % 2 else 66), 215 + math.sin(i * math.pi / 8) * (130 if i % 2 else 58)) for i in range(16)]
+    L.paint(w, w.poly(star), ("yellow", "orange"), r=9, sd=7)
+    for i, (x, y, r) in enumerate(((760, 520, 40), (900, 440, 32), (1010, 545, 44), (1130, 470, 30), (850, 640, 30))):
+        L.paint(w, w.disc(x, y, r), ("yellow", "gold"), r=7, sd=i, shine=None)
+        L.can_line(w, [np.array([(x - 2, y - r * 0.45), (x + 2, y + r * 0.45)])], "black", 5, speckle=0.1)
+    T(w, "NO TOLLS", 1180, 700, 190, "cyan", r=12, to=1890, gap=0.08, drip=12, slant=0.12, climb=0.03)
+    T(w, "RATS", 470, 740, 110, "lime", marker=True)
+    return w.done(size=1024)
+
+
+def soil():
+    """A fist with a seedling in it."""
+    w = S.Wall(1300, 1250, 22)
+    T(w, "KESH", 50, 330, 200, "violet", k=0.75)
+    T(w, "MOTH", 850, 760, 170, "teal", k=0.75)
+    L.buff(w, 1010, 380, 360, 260, (100, 92, 104))
+    X, Y = 620, 640
+    arm = w.poly(S.curve([(X - 130, Y + 130), (X + 135, Y + 130), (X + 160, Y + 400), (X - 150, Y + 400)]))
+    L.paint(w, arm, ("orange", "red", "blood"), r=12, sd=1)
+    L.can_line(w, [L.through([(X, Y - 130), (X - 15, Y - 260), (X + 10, Y - 400)])], "black", 24, speckle=0.2)
+    L.can_line(w, [L.through([(X, Y - 130), (X - 15, Y - 260), (X + 10, Y - 400)])], "green", 15, speckle=0.2)
+    for i, (s, dy, k) in enumerate(((1, -270, 1.0), (-1, -320, 1.1), (1, -400, 0.8), (-1, -420, 0.66))):
+        lf = w.poly(S.curve([(X, Y + dy), (X + s * 90 * k, Y + dy - 110 * k), (X + s * 235 * k, Y + dy - 125 * k), (X + s * 200 * k, Y + dy - 15 * k), (X + s * 90 * k, Y + dy + 25 * k)]))
+        L.paint(w, lf, ("lime", "green", "teal"), r=9, sd=i)
+        L.can_line(w, [L.through([(X + s * 10, Y + dy - 5), (X + s * 90 * k, Y + dy - 45 * k), (X + s * 190 * k, Y + dy - 85 * k)])], "black", 5, speckle=0.1)
+    for i in range(4):  # fingers, then the thumb over them
+        x = X - 165 + i * 110
+        f = w.poly(S.curve([(x - 54, Y - 110 + 10 * abs(i - 1)), (x, Y - 160 + 10 * abs(i - 1)), (x + 54, Y - 110 + 10 * abs(i - 1)), (x + 56, Y + 60), (x, Y + 100), (x - 56, Y + 60)]))
+        L.paint(w, f, ("yellow", "orange", "red"), r=11, sd=i + 5)
+    palm = w.poly(S.curve([(X - 215, Y + 50), (X - 60, Y + 25), (X + 120, Y + 60), (X + 215, Y + 40), (X + 215, Y + 160), (X + 110, Y + 235), (X - 110, Y + 235), (X - 205, Y + 170)]))
+    L.paint(w, palm, ("orange", "red"), r=11, sd=10)
+    th = w.poly(S.curve([(X + 225, Y + 130), (X + 90, Y + 135), (X - 60, Y + 110), (X - 100, Y + 45), (X - 40, Y - 5), (X + 90, Y + 20), (X + 215, Y - 10), (X + 245, Y + 60)]))
+    L.paint(w, th, ("yellow", "orange"), r=11, sd=11)
+    w.runs(arm, "red", 7, 150, (5, 10))
+    T(w, "OUR SOIL", 40, 1030, 170, "white", r=11, to=560, gap=0.08, climb=0.02, under=False, drip=9)
+    T(w, "OUR SAY", 660, 1190, 170, "lime", r=11, to=1190, gap=0.08, climb=0.02, drip=9)
+    return w.done()
 
 
 def cats():
@@ -361,22 +507,11 @@ def tags():
     return w.done()
 
 
-def tolls():
-    """Wildstyle against the gate tolls."""
-    w = S.Wall(2300, 760, 31)
-    T(w, "KESH", 60, 260, 170, "steel", k=0.7)
-    L.buff(w, 1900, 300, 520, 320, (100, 92, 104))
-    L.wild(w, "NO TOLLS", 260, 550, 360, ("white", "yellow", "orange", "red"), "black", "blood", "cyan", arrows=((0, 0, 0), (6, 0, -1), (2, 0, 0)), cloud="navy", bars=2, gap=-0.12, to=1960)
-    T(w, "BREAK THE GATE", 1130, 735, 110, "white", r=8, gap=0.04, climb=0.01, to=2000)
-    T(w, "RATS", 70, 660, 110, "lime", marker=True)
-    return w.done(size=1024)
-
-
 def senate():
     """A mouth with a world in it."""
     w = S.Wall(1500, 1060, 6)
     T(w, "VOX", 40, 260, 210, "teal", k=0.75)
-    T(w, "MOTH", 1060, 900, 170, "violet", k=0.75)
+    T(w, "MOTH", 980, 890, 170, "violet", k=0.75)
     X, Y = 750, 560
 
     def lump(pts):
@@ -385,7 +520,7 @@ def senate():
     lips = lump([(-520, -20), (-310, -225), (-100, -275), (0, -225), (100, -275), (310, -225), (520, -20), (330, 240), (0, 310), (-330, 240)])
     hole = lump([(-420, -20), (-230, -140), (0, -150), (230, -140), (420, -20), (240, 150), (0, 190), (-240, 150)])
     c2 = S.cloudy(w.w, w.h, 120, 8)
-    w.put(L.rough(w, lips, 3), S.blend(("pink", "red", "blood"), (w.yy - Y + 300) / 600 + (c2 - 0.5) * 0.6), 0.95)
+    L.paint(w, lips, ("pink", "red", "blood"), line=None)
     w.runs(lips, "red", 12, 230, (5, 11))
     w.put(L.rough(w, hole, 2, 3), "black", 0.96)
     pl = w.disc(X, Y + 10, 150)
@@ -401,15 +536,12 @@ def senate():
             th = lump([(x - t / 2, y), (x + t / 2, y), (x + t * 0.42, y + q * 0.8), (x, y + q), (x - t * 0.42, y + q * 0.8)])
             gold = (up, i) in ((1, 2), (0, 5), (1, 6))
             w.put(L.rough(w, th, 1.6, i), "yellow" if gold else "cream", 0.97)
-            w.put(L.ring(w, L.signed(th), 0, 5, i + up * 9), "black", 0.96)
+            L.sketch(w, L.signed(th), 4, i + up * 9)
     D = L.signed(lips)
-    w.put(L.ring(w, D, 0, 10, 1), "black", 0.97)
-    w.put(L.ring(w, L.signed(hole), 0, 8, 2), "black", 0.97)
-    w.put(L.ring(w, D, -32, 7, 3), "white", 0.9)
-    gy, gx = np.gradient(L.nd.gaussian_filter(D, 3))
-    w.put(L.ring(w, D, 34, 8, 5) * S.step(gy * 0.8 + gx * 0.5, 0.6, 0.85) * (c2 > 0.42), "white", 0.92)
-    T(w, "THE SENATE", 170, 235, 210, "white", r=14, under=False, drip=10, long=150, slant=0.08, to=1330, gap=0.1, climb=0.0)
-    T(w, "EATS FIRST", 240, 1010, 200, "yellow", r=14, under=True, drip=12, long=120, slant=0.08, to=1270, gap=0.1, climb=0.0)
+    L.sketch(w, D, 6, 1)
+    L.sketch(w, L.signed(hole), 5, 2)
+    T(w, "THE SENATE", 170, 235, 210, "white", r=11, under=False, drip=10, long=150, slant=0.08, to=1330, gap=0.1, climb=0.0)
+    T(w, "EATS FIRST", 240, 1010, 200, "yellow", r=11, under=True, drip=12, long=120, slant=0.08, to=1270, gap=0.1, climb=0.0)
     return w.done()
 
 
@@ -446,20 +578,18 @@ def clan():
         f = flames(k, sd)
         w.put(L.rough(w, f, 4, sd), c, 0.95)
         if k == 1:
-            w.put(L.ring(w, L.signed(f), 0, 9), "black", 0.96)
+            L.sketch(w, L.signed(f), 6, 2)
     P = [(-235, 150), (-275, -60), (-135, 45), (-85, -135), (0, 30), (95, -150), (140, 45), (275, -75), (235, 150)]
     cr = w.poly([(X + x, Y + 80 + y) for x, y in P])
-    w.put(L.rough(w, cr, 2, 7), S.blend(("cream", "yellow", "gold"), (w.yy - Y + 60) / 290 + (c2 - 0.5) * 0.5), 0.97)
-    D = L.signed(cr)
-    w.put(L.ring(w, D, 0, 10, 2), "black", 0.97)
-    w.put(L.ring(w, D, 24, 4, 3) * (c2 > 0.45), "white", 0.9)
+    L.paint(w, cr, ("cream", "yellow", "gold"), sd=7)
+    pass
     for x, y in P[1:8:2]:
         d = w.disc(X + x, Y + 72 + y, 27)
         w.put(L.rough(w, d, 2, int(x) % 9), "red")
-        w.put(L.ring(w, L.signed(d), 0, 7, int(x) % 7), "black")
+        L.sketch(w, L.signed(d), 5, int(x) % 7)
     L.can_line(w, [np.array([(X - 215, Y + 185), (X, Y + 195), (X + 220, Y + 180)])], "black", 8, drip=3)
-    L.throw(w, "ONE CLAN", 70, 1060, 290, "yellow", "black", second="red", deep="blood", drip=12, to=1440, fat=0.175, gap=0.06)
-    T(w, "MANY FIRES", 960, 190, 110, "white", marker=True, to=1470)
+    T(w, "ONE CLAN", 140, 1000, 190, "white", r=12, to=860, gap=0.08, climb=0.02, under=False, drip=10)
+    T(w, "MANY FIRES", 560, 1120, 150, "yellow", r=10, to=1330, gap=0.08, climb=0.02, drip=8)
     return w.done()
 
 
@@ -490,19 +620,7 @@ def haul():
     return w.done()
 
 
-def soil():
-    """The colonies: what grows there, and whose it is."""
-    w = S.Wall(2000, 860, 22)
-    T(w, "KESH", 60, 280, 190, "violet", k=0.75)
-    L.buff(w, 1600, 260, 560, 300, (100, 92, 104))
-    for i, (n, x, h) in enumerate((("fl_bloom", 400, 360), ("fl_shroom", 760, 360), ("fl_bloom", 1130, 360), ("fl_lumen", 1480, 430))):
-        L.stencil(w, S.model(n, h, 20 + i * 50, 10), x, 300, ("black", ("pink", "orange", "yellow", "cyan")[i], "cream"), mist=("pink", "orange", "yellow", "cyan")[i], card=12, levels=(0.42, 0.82))
-    L.throw(w, "OUR SOIL", 170, 790, 310, "lime", "black", second="green", outer="yellow", drip=14, to=1640, fat=0.19)
-    T(w, "OUR SAY", 1480, 480, 190, "white", r=12, extra="crown", to=2080, gap=0.06)
-    return w.done(size=1024)
-
-
-NEW = {"any": [drift, nova, tags, void, cats, kepler], "concord": [soil, senate, haul, tolls], "rust": [clan], "outlaw": [knows]}
+NEW = {"any": [moth, eye, bloom, koi, cats, tags], "concord": [tolls, senate, soil, haul], "rust": [clan], "outlaw": [knows]}
 
 
 PIECES = {
