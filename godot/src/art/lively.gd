@@ -20,10 +20,13 @@ const FRAMES := {
 	"vx_city_billboard": [3, 0.2],
 	"vx_sh_barber_pole": [4, 5.0],
 	"vx_sh_kitchen_grill": [3, 7.0],
+	"vx_we_drip": [4, 5.0],
 }
 ## Biome plants with wind poses (flora.py), all shapes
 const WINDY := ["palm", "palm_v2", "acacia", "jungle", "willow", "birch", "birch_v2", "snowpine", "snowpine_v2", "dead", "bamboo", "lumen", "spore",
 	"broad", "broad_v2", "reeds", "tallgrass", "tallgrass_v2", "bloom"]
+## Washing on lines and poles (wear.py)
+const WASHING := ["vx_we_wash_a", "vx_we_wash_b", "vx_we_rail_a", "vx_we_rail_b"]
 const WIND := 0.9            # how fast a gust passes, radians a second
 const LEAN := 0.4            # how much of the wave a plant stands upright through
 
@@ -33,6 +36,8 @@ static var last_load := -1   # drawn frame that last loaded a new model
 static func setup():
 	for nm in WINDY:
 		plants["vx_fl_" + nm] = true
+	for nm in WASHING:
+		plants[nm] = true
 	for nm in SHAPES:
 		plants[nm] = true
 		for k in range(2, int(SHAPES[nm]) + 1):

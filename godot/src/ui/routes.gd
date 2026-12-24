@@ -126,7 +126,7 @@ const KIOSKS := {
 	"hull": ["Hull display (Concord Yards)", "ships"], "unit": ["Drone and vehicle display", "fleet"],
 	# hangar (stations/hangar.gd)
 	"bench": ["Ship's bench", "craft_bench"], "seat": ["Pilot seat", "shipyard"], "board": ["Boarding ramp", "shipyard"],
-	"repair": ["Damage spot", "career"], "cargo": ["Cargo hold", "inventory"],
+	"bulkhead": ["Bulkhead door (aboard your ship)", "career"], "repair": ["Damage spot", "career"], "cargo": ["Cargo hold", "inventory"],
 	# UI overhaul stage 1: something you dropped on the floor (onfoot/floor_items.gd)
 	"floor": ["Item on the floor (pick up)", "inventory"],
 	# v0.47 aboard (stations/hangar.gd): med beds, and a capital's flight deck

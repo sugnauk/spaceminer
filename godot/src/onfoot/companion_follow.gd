@@ -33,6 +33,7 @@ var k := 0.0                     # animation clock
 var moving := false
 var gone := 0.0                  # how far it has walked: its legs and ball keep step with it
 var stuck := 0.0
+var errand := Vector2.INF        # a repair it is at, instead of your heels
 var idle_t := 2.0                # seconds to the next idle act
 var act := ""                    # "", "bob", "spin", "look", "hop", "cheer"
 var act_t := 0.0
@@ -97,6 +98,13 @@ func _process(dt: float):
 		if float(emote.t) > EMOTE_T:
 			emote = {}
 
+## Mending your ship (companions.gd mender()): where, or INF.
+func _errand() -> Vector2:
+	var cm = g.get("companions")
+	if room.get("repair") == null or room.get("aboard") != true or cm == null or cm.fixing_k == "" or int(cm.mender().get("id", -1)) != int(bot.id):
+		return Vector2.INF
+	return g.damage.spot_pos(room.ship, cm.fixing_k)
+
 func step(dt: float):
 	k += dt
 	var pp: Vector2 = room.player.p
@@ -104,6 +112,9 @@ func step(dt: float):
 	var want: Vector2 = pp - fw * 20.0 + fw.orthogonal() * 10.0
 	if room.blocked(want, 4.0):
 		want = pp - fw * 16.0
+	errand = _errand()
+	if errand != Vector2.INF:
+		want = errand + Vector2(0, 12)
 	var d := want - p
 	moving = d.length() > NEAR
 	if moving:
@@ -121,13 +132,20 @@ func step(dt: float):
 		gone += np.distance_to(p)
 		p = np
 		face = lerp_angle(face, v.angle(), minf(1.0, dt * 10.0))
-		if p.distance_to(pp) > SNAP or stuck > 1.2 or absf(room.floor_z(p) - room.floor_z(pp)) > 30.0:
+		if (p.distance_to(pp) > SNAP and errand == Vector2.INF) or stuck > 1.2 or absf(room.floor_z(p) - room.floor_z(pp)) > 30.0:
 			stuck = 0.0
+			if errand != Vector2.INF:
+				p = want                       # it knows a way through the ducts
+				return
 			place_near()
 			say("bang")
 		idle_t = maxf(idle_t, 1.0)
 		return
 	stuck = 0.0
+	if errand != Vector2.INF:
+		face = lerp_angle(face, (errand - p).angle(), minf(1.0, dt * 8.0))
+		act = ""
+		return
 	# idle: face you, and now and then do something
 	var look_at := (pp - p).angle()
 	if act == "":
@@ -188,7 +206,7 @@ func draw(v):
 		return
 	var fz: float = room.floor_z(p)
 	var order: float = room.char_order(p) if room.has_method("char_order") else p.y + 0.1
-	var pose := "walk" if moving else ("cheer" if act == "cheer" or act == "hop" else ("look" if act == "look" else ""))
+	var pose := "walk" if moving else "work" if errand != Vector2.INF else ("cheer" if act == "cheer" or act == "hop" else ("look" if act == "look" else ""))
 	v.put(Machines.bot_pose(model, pose, act_t if act != "" else k, gone), p, face, g.companions.DRAW_SCALE, Color(0, 0, 0, 1), fz + lift(), order)
 	if hover:
 		v.add_light(p, fz + 2.0, 28.0, Color(0.3, 1.0, 0.95), 0.7 + 0.2 * sin(k * 3.0))

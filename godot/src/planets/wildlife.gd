@@ -25,6 +25,7 @@ const SPEC := {
 	"tapir": [15.0, 95.0, 95.0, 5.0, 14.0, 0.0, 9.0], "hopper": [26.0, 125.0, 95.0, 5.0, 6.0, 6.0, 4.0], "lizard": [22.0, 115.0, 75.0, 3.5, 6.0, 0.0, 4.0],
 	"crab": [16.0, 80.0, 70.0, 3.0, 6.0, 0.0, 4.0], "beetle": [12.0, 55.0, 55.0, 3.0, 8.0, 0.0, 5.0], "snail": [4.0, 6.0, 20.0, 2.0, 7.0, 0.0, 4.0],
 	"frog": [20.0, 95.0, 65.0, 5.0, 5.0, 9.0, 3.0], "waddler": [11.0, 34.0, 50.0, 3.0, 7.0, 0.0, 4.0], "cat": [22.0, 110.0, 24.0, 4.0, 6.0, 0.0, 4.0],
+	"dog": [27.0, 125.0, 30.0, 5.0, 8.0, 0.0, 5.0], "rat": [30.0, 140.0, 62.0, 2.5, 4.0, 0.0, 3.0],
 	"stalker": [26.0, 142.0, 0.0, 7.0, 13.0, 0.0, 8.0], "ravager": [18.0, 116.0, 0.0, 7.0, 20.0, 0.0, 13.0],
 	"burrower": [16.0, 118.0, 0.0, 6.0, 17.0, 0.0, 12.0], "rimeclaw": [20.0, 120.0, 0.0, 8.0, 19.0, 0.0, 13.0], "mirejaw": [14.0, 106.0, 0.0, 7.0, 18.0, 0.0, 12.0],
 	"razorwing": [60.0, 160.0, 0.0, 9.0, 24.0, 0.0, 12.0],
@@ -96,7 +97,10 @@ func _city():
 		if home != Vector2.ZERO:
 			for k in range(rng.randi_range(3, 6)):
 				_add("bird", "_v3", home, 30.0)
-	for i in range(5 if not bool(sc.map.get("whole", false)) else 13):
+	for s in sc.map.get("strays", []):           # where the bins and the grills are (city_wear.gd)
+		if _ok(s[2], 6.0):
+			_add(s[0], s[1], s[2], 14.0)
+	for i in range(5 if not bool(sc.map.get("whole", false)) else 6):
 		var home := _spot(60.0)
 		if home != Vector2.ZERO:
 			_add("cat", "_v2" if rng.randf() < 0.5 else "", home, 4.0)
