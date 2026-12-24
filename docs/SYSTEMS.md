@@ -138,7 +138,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 
 ### The Oruun
 
-Peaceful purple aliens who live among humans (stage 1 of 4: people and their first district).
+Peaceful purple aliens who live among humans (stage 2 of 4: people, their first district, trust, work and two gifts).
 
 - `stations/oruun.gd` draws them and picks who they are. Someone is either in robes or a warden's dress of their own (`role`: a body, plus arms and hands per gesture) or wears the same outfits as humans (`wear`: a `folk.gd` outfit from `TORSOS` or `JOBS`, or an armour set from `ARMOUR`), drawn by `folk.gd stand()` with the Oruun head as `who.face` and `vx_chr_oruun_hands_<tone>_<pose>` as `who.hands`. Never put the shared human head under them: it shows round their narrower skull. Work headgear is part of the head model (`heads` in `JOBS`). Models: `oruun_people.py`, run after `folk.py`.
 - `station_crowd.gd` makes a share of each crowd Oruun (`faction_style.gd STATIONS crowd.oruun`, none on Swarm stations) with dice of its own (`or_rng`). A guard or dock hand who comes up Oruun keeps the job. Where the share is `SHOP_SHARE` or more, one to three shops have an Oruun keeper (`Oruun.shops()`, `k.oruun`), and some hangar crew and pilots are Oruun (`hangar.gd _oruun_hands()`).
@@ -146,7 +146,12 @@ Peaceful purple aliens who live among humans (stage 1 of 4: people and their fir
 - `stations/oruun_quarter.gd` is a deck up the tower of the capital station of each system in `SYSTEMS` (Crossroads): its own scene (`oruun_deck.gd`, an `exchange.gd` with this one floor), reached by the tower lift in `station_deck.gd` (`homes`, `tower_door()`, dock opts `quarter` and `from_quarter`). To give another station one, add its key. Use a room's own `FLOORS`, or `Exchange.floors_at(g, wi)` without a room; `BASE_FLOORS` is the four every station has.
 - The deck is a normal exchange floor with its own layout, light (`LOOK`, applied by `exchange.gd light_floor()`) and hall kit. Its places are displays with a negative zone (`PLACES`), so code that reads `Items.ZONES[zone]` must check the sign.
 - Display kind `oruun` is something to listen to or look at (`TALK`); it is never for sale. The three dishes are normal `personal.gd FOODS`.
-- Test: `tools/test.sh rework.test_oruun_quarter`. Shots of every kind of dress with `looks_sheet.gd -- out.png oruun`.
+- Trust (`factions/kith.gd`, `g.kith`, store `kith`): a race is a `RACES` row tied to an organisation in `orgs.gd` (`oruun`), whose points are its standing. `trust(race)`: 0 Stranger, 1 Guest (the `first` job done), 2 Friend (`FRIEND` points); Partner and Kin are not open yet, so `cap()` stops the points at `CAP`. `gifts` by trust wait at the desk (`waiting()`, `give()`), are never sold and never taken back; ask `has("cutter")`. `shut()` while you are at war with the Concord or they are Hostile. `harmed()` when you fire on a ship whose model starts with the race's `hull`. For the Thessil: a new row, an organisation, a jobs module.
+- The Envoy's desk is display kind `kith` (`stations/kith_desk.gd`): work, gifts, trust. `offers()` makes one job of each kind, a stranger gets only the first delivery.
+- Jobs (`careers/oruun_jobs.gd`, `g.ojobs`, store `ojobs`), handed over by `jobs.gd` like `side_jobs.gd`, ships tagged `ojob`: `bells` (`left` whole ones, cracked by `BELL_HULL` of your hull), `choir` (`SONG_R`: `_sing()` mends shields), `hush` (no marker: `near_k` drives the hum, `embers` light as you pass), `tune` (hold on `note_r()`, which breathes; tuned chimes stay in `S.ojobs.lit`).
+- Gifts at work: `onfoot/glimmer.gd` steps and draws in every `derelict.gd` scene while Glimmer is the active companion; `kith.cut_k()` speeds every cutting torch, `kith.ore()` adds to whole rocks in `rocks.shatter()`, `acts.gd _note()` draws the cutter.
+- Tests: group `kith`. Stills: `godot --path godot --fixed-fps 20 -s res://tools/kith_shot.gd -- out_dir bells choir hush found tune desk:work light cut`.
+- Quarter test: `tools/test.sh rework.test_oruun_quarter`. Shots of every kind of dress with `looks_sheet.gd -- out.png oruun`.
 
 ### Stations inside
 

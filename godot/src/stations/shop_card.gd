@@ -483,7 +483,7 @@ static func kind_tag(g, item: Dictionary, inf: Dictionary) -> String:
 			return "CHANGE YOUR LOOK"
 		"gunmod":
 			return "GUN ATTACHMENT"
-		"wardrobe", "lawdesk", "fabricator", "gunbench", "missions", "fence":
+		"wardrobe", "lawdesk", "fabricator", "gunbench", "missions", "kith", "fence":
 			return "SERVICE"
 	return ""
 

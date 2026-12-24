@@ -1483,6 +1483,7 @@ func _process(dt: float):
 		_traffic_step(dt)
 	step_crew(dt)
 	acts.step(dt)
+	glimmer.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
@@ -1821,7 +1822,7 @@ func step_work(dt: float):
 
 func cut_time() -> float:
 	var r: float = g.salvage.rating() if g.get("salvage") != null else 1.0
-	return CUT_T / clampf(0.5 + 0.5 * r, 0.5, 2.0)
+	return CUT_T / clampf(0.5 + 0.5 * r, 0.5, 2.0) / g.kith.cut_k()
 
 ## A part cut free goes on your salvage rack (sold at any station or a
 ## surface buyer); the black box is data the stations pay for.
@@ -2409,6 +2410,7 @@ func draw_room(v):
 		might.draw(v)
 	feel.draw(v)
 	acts.draw(v)
+	glimmer.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights: the nearest lamps, your suit lamp, muzzle flashes
 	var ls: Array = (map.lamps as Array).duplicate() if lmap == null else []

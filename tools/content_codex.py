@@ -149,7 +149,7 @@ CODEX = [
     "They don't build. They breed. Every ship, soldier and door the Vharr own was grown in a vat for one job, by makers nobody has ever met. They strip belts for shell and living worlds for flesh, and seed nests on the moonlets they leave behind. Ore tribute buys a quiet season, because to the Swarm ore is food.",
     "Encounter the Vharr."),
  _c("fac_oruun", "factions", "The Oruun",
-    "Tall, purple and gold-eyed, with a swept crest and robes to the floor. The Oruun lost their worlds to the Vharr and came to human space singing, on five ships. They hold no territory and keep no war fleet. They live as neighbours, most of them on the fifth deck of the Crossroads station, and everything they build works by sound. They never sell it. They give it to people they trust.",
+    "Tall, purple and gold-eyed, with a swept crest and robes to the floor. The Oruun lost their worlds to the Vharr and came to human space singing, on five ships. They hold no territory and keep no war fleet. They live as neighbours, most of them on the fifth deck of the Crossroads station, and everything they build works by sound. They never sell it. Bring one delivery home whole for their Envoy and you are a guest, and a small light called Glimmer goes home with you. Guests who keep coming back are friends, and friends are lent a resonance cutter.",
     "Take the lift to the top deck at Crossroads."),
  _c("fac_police", "factions", "System security",
     "Patrol craft, customs buoys and comms relays that keep Secured and Patrolled space lawful. Security scans holds, logs crimes and sends interceptors after anyone wanted. Lawless space has none of it, which is the whole point of Gallows Rock.",

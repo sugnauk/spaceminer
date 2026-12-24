@@ -279,7 +279,7 @@ func price_tags(vs: Vector2):
 	for d in room.displays:
 		if shown_n >= 12:
 			break
-		if int(d.fl) != room.fl or d.get("gone", false) or (d.info as Dictionary).is_empty() or str(d.item.kind) == "missions":
+		if int(d.fl) != room.fl or d.get("gone", false) or (d.info as Dictionary).is_empty() or str(d.item.kind) in ["missions", "kith"]:
 			continue
 		if (d.p as Vector2).distance_to(room.player.p) > reach or (room.near is Dictionary and is_same(room.near, d)):
 			continue

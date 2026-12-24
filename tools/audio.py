@@ -3311,6 +3311,35 @@ def loot_sfx():
     write_wav("loot_3", norm(big, 0.7))
 
 
+def oruun_sfx():
+    """The Oruun's work (careers/oruun_jobs.gd): a ship's hum, a glass bell,
+    one cracking, and a lane chime come back to its note."""
+    r = np.random.default_rng(404)
+
+    def glass(f, d, k):
+        n = int(SR * d)
+        return sum(sine(f * m, d)[:n] * env(n, 0.001, k * q) * a for m, a, q in ((1.0, 1.0, 1.0), (2.01, 0.45, 0.7), (2.76, 0.3, 0.45), (5.4, 0.12, 0.2)))
+
+    n = int(SR * 1.0)
+    swell = np.sin(np.linspace(0, np.pi, n)) ** 1.5
+    beat = 1 + 0.25 * sine(5.5, 1.0)[:n]
+    x = sum(sine(f, 1.0)[:n] * a for f, a in ((174.6, 1.0), (175.9, 0.7), (261.6, 0.5), (349.2, 0.25)))
+    write_wav("or_hum", norm(x * swell * beat, 0.6))
+    write_wav("or_bell", norm(glass(1046.5, 1.4, 0.4), 0.5))
+    n = int(SR * 0.6)
+    x = glass(1420, 0.6, 0.06) + highpass(r.uniform(-1, 1, n), 3500) * env(n, 0.0004, 0.05) * 0.8
+    for i in range(6):
+        s0 = int(SR * (0.03 + 0.05 * i))
+        y = glass(2200 + 640 * r.random(), 0.15, 0.03) * 0.4
+        x[s0:s0 + len(y)] += y[:len(x) - s0]
+    write_wav("or_crack", norm(x, 0.55))
+    n = int(SR * 2.4)
+    x = np.zeros(n)
+    for i, f in enumerate((349.2, 523.3, 698.5, 880.0, 1046.5)):
+        y = glass(f, 2.4 - 0.12 * i, 0.9)
+        x[int(SR * 0.12 * i):][:len(y)] += y[:n - int(SR * 0.12 * i)] * (0.9 - 0.1 * i)
+    write_wav("or_ring", norm(x * np.clip(np.linspace(6, 0, n), 0, 1), 0.65))
+
 if __name__ == "__main__":
     import sys
     if "--mining" in sys.argv:
@@ -3427,3 +3456,4 @@ if __name__ == "__main__":
     ult_sfx()
     entrance_sfx()
     wash_sfx()
+    oruun_sfx()

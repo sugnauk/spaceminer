@@ -453,6 +453,8 @@ func complete(o: Dictionary):
 		g.twists.cleanup(o)       # a rival crew or reinforcements pull out
 	if g.sjobs.mine(o):
 		g.sjobs.cleanup(o)
+	if g.ojobs.mine(o):
+		g.ojobs.cleanup(o)
 	if g.wjobs.mine(o):
 		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)
@@ -467,6 +469,7 @@ func complete(o: Dictionary):
 		g.reputation.board_gain(o)
 	else:
 		g.factions.change(str(o.faction), 6.0 * (1.0 + 0.5 * int(o.get("tier", 0))), "contract")
+	g.kith.ring()
 	g.ladder.on_complete(o)
 	g.legacy.on_job(o)
 	if g.get("reputation") != null:
