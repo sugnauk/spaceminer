@@ -66,7 +66,7 @@ WINGS = {
     "nocturne": wing(45, (-40, 30), sweep=0.25),
     "cormorant": wing(44, (-110, 0), droop=0.95),
     # ---- the Thessil
-    "samara": wing(41, (-70, 40)),
+    "samara": wing(46, (-70, 40)),
 }
 # wings that turn already: how far more they go when parked
 STOW = {"petrel": (0.72, [-60, 60]), "broadsword": (0.42, [-45, 5])}     # how much further back than on boost, where along the hull they are

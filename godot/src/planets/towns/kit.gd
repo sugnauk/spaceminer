@@ -262,10 +262,15 @@ static func put(m: Dictionary, model: String, x: float, y: float, solid := Vecto
 	Gen._prop(m, model, Vector2(x, y) * T, 0.0, sc, solid * sc)
 
 ## The landmark. `more` as towns.gd draw() reads it: n frames at fps, light, r, high, sweep.
+## top: a big one is drawn in two parts, cut this many voxels up (outpost_third.py CUT).
 static func mark(m: Dictionary, model: String, x: float, y: float, solid: Vector2, sc := 1.0, more := {}):
 	var k := {"model": model, "p": Vector2(x, y) * T, "sc": sc}
 	k.merge(more)
 	m.marks.append(k)
+	if more.has("top"):
+		var up := {"model": model + "_top", "p": k.p, "sc": sc, "z": float(more.top) * Gen.VOX * sc, "order": 0.5}
+		up.merge({"n": more.n, "fps": more.fps} if more.has("n") else {})
+		m.marks.append(up)
 	if solid != Vector2.ZERO:
 		var r := Rect2(k.p - solid * sc * 0.5, solid * sc)
 		m.solids.append(r)
