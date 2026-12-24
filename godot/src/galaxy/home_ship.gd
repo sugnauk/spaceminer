@@ -156,7 +156,8 @@ func step(_dt: float):
 		hailed = false
 	elif d < HAIL_R and not hailed:
 		hailed = true
-		g.comms.say(NAME, SUB.to_upper(), HAILS[(1 if lamp() else 0) + (2 if garden() != "" else 0)], COL, false)
+		g.codex.visit_site("fermata")
+		g.comms.say(NAME, "CROSSROADS", HAILS[(1 if lamp() else 0) + (2 if garden() != "" else 0)], COL, false)
 
 # ---------------------------------------------------------------- drawing
 

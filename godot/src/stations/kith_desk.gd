@@ -18,14 +18,16 @@ const SAY := {
 		"hello": ["You have come up five decks to ask if we need help. Most people ask what we sell. Sit. There is one small thing.",
 			"Our guest. Glimmer is behaving, I hope. If it hums at night, hum back.",
 			"Friend. The kitchen has kept you a bowl. Work first, or soup first?",
-			"Partner. They still hum your approach in the workshop, a little flat. Sit. The bowl is already warm."],
+			"Partner. They still hum your approach in the workshop, a little flat. Sit. The bowl is already warm.",
+			"Kin. You do not need a reason to come up here, you know. But I have three."],
 		"first": "THE FIRST DELIVERY", "busy": "The bells are in your hold already. Bring them home whole and come back."},
 	"thessil": {"shut": "Sit, have some water, it's a long way up. But I can't give you work while things are as they are. %s.",
 		"gift": "Work can wait a minute. This has been leaning towards the door since you docked.",
 		"hello": ["Mind the pots. You're the pilot who asked? Good. I have a bag of seeds and a line of dead rocks, and nobody here who flies fast enough.",
 			"There you are. Is Sprig eating? It'll tell you it isn't. Don't believe it.",
 			"Friend. Sit in the warm corner, it's yours. I've got sick crews, lost pods and a garden in trouble. Pick one.",
-			"Partner. Mind the new shoots by your chair, they grow towards you now. So. Who needs us today?"],
+			"Partner. Mind the new shoots by your chair, they grow towards you now. So. Who needs us today?",
+			"Kin! Sit, sit. Have you eaten? You haven't eaten. The work can wait until you've eaten."],
 		"first": "THE FIRST SOWING", "busy": "You have the seeds already. Fly close, fly fast, and come back and tell me."}}
 
 var race := "oruun"
@@ -90,13 +92,14 @@ func _greeting() -> String:
 		return str(SAY[race].shut) % why
 	if not g.kith.waiting(race).is_empty():
 		return str(SAY[race].gift)
-	return str(SAY[race].hello[mini(3, g.kith.trust(race))])
+	return str(SAY[race].hello[g.kith.trust(race)])
 
 func _work():
 	box.add_child(para(_greeting(), Style.TEXT))
 	if g.kith.shut(race) != "":
 		return
 	_project()
+	_story()
 	var list: Array = g.kith.offers(race)
 	_caps(str(SAY[race].first) if g.kith.trust(race) == 0 else "WORK")
 	if list.is_empty():
@@ -117,7 +120,7 @@ func _slip(o: Dictionary):
 			g.notify(why, Style.BAD)
 			return
 		g.audio.play("or_bell", Vector2.ZERO, -4.0)
-		rebuild(), lock != "", lock, lock == "")
+		rebuild(), lock != "", lock, lock == "").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 ## The joint project with a human ship maker, while it runs.
 func _project():
@@ -134,6 +137,32 @@ func _project():
 		box.add_child(para("You have this one already. They are waiting for you out there.", Style.DIM))
 	else:
 		_slip(o)
+
+## Their story aboard the Fermata, once you are a Partner (careers/story.gd).
+func _story():
+	var k := str(g.kith.RACES[race].chain)
+	if not g.story.is_open(k):
+		return
+	_caps("%s · %d OF %d" % [str(g.story.def(k).name).to_upper(), mini(int(g.story.rec(k).step) + 1, g.story.length(k)), g.story.length(k)])
+	if not g.story.pending(k).is_empty():
+		box.add_child(para("They are waiting for your answer. It is in your Contracts.", Style.DIM))
+		return
+	for o in g.S.contracts.offers:
+		if str(o.get("story", "")) == k:
+			_story_slip(o)
+			return
+	box.add_child(para("You have this one already. They are waiting for you out there.", Style.DIM))
+
+func _story_slip(o: Dictionary):
+	var lock: String = g.jobs.lock_text(o)
+	if lock == "":
+		lock = g.story.offer_lock(o)
+	box.add_child(para(str(o.brief), Style.TEXT))
+	box.add_child(para("%s." % str(o.text), Style.WHITE))
+	action("%s: %s" % [str(g.story.step_def(o).name), g.ui.job_reward_text(o, true)], func():
+		if g.economy.accept(int(o.id)):
+			g.audio.play("or_bell", Vector2.ZERO, -4.0)
+		rebuild(), lock != "", lock, lock == "").autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 func _gifts():
 	box.add_child(para("They sell none of this. It goes to people they trust, and they don't ask for it back.", Style.TEXT))
@@ -166,7 +195,7 @@ func _you():
 	box.add_child(para(g.kith.next_text(race) + ".", Style.WHITE))
 	for i in range(1, 5):
 		var gift := str(r.gifts.get(i, ""))
-		var what: String = ("they give you the %s" % str(g.kith.GIFTS[gift].name)) if gift != "" else "one of the family"
+		var what: String = ("they give you the %s" % str(g.kith.GIFTS[gift].name)) if gift != "" else "one of the family, with %s of your own" % str(r.ships)
 		if i == 3:
 			what = "%s, and %s" % [str(r.partner), what]
 		box.add_child(para("%s%s: %s." % ["✓  " if t >= i else "", str(g.kith.NAMES[i]), what], Style.GOOD if t >= i else Style.DIM))

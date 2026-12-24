@@ -8,6 +8,7 @@ vx_fm_trellis_green|pink|gold         climbers on a steel frame
 vx_fm_lamp, vx_fm_lamp_on             the heart of the lamp under her arch
 vx_fm_shoot                           the shoot from the Thessil home world
 vx_fm_sick                            a bed that will not take
+vx_fm_isle, _v2, _v3, _v4             deck plates for the terraces (depth.py build_isle)
 """
 import math
 import os
@@ -18,6 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np  # noqa: E402
 
+import kit_station as K  # noqa: E402
+import voxlib as V  # noqa: E402
 from oruun import B  # noqa: E402
 
 BLOOM = {"green": (), "pink": ("oru_orchid", "oru_pale", "neon_pink", "oru_orchid"), "gold": ("oru_glow", "gold", "fabric_oat", "oru_glow")}
@@ -134,7 +137,26 @@ def shoot():
     return b.m
 
 
+def isle(v):
+    """Metal plates, one or two to a tile, riveted at the corners."""
+    m = V.Model(16, 16, 4)
+    m.box(-8, -8, 0, 8, 8, 2, "oru_stone3")
+    X, Y = K.xy(m)
+    if v in (1, 2):                                           # a plate of another tone
+        m.g[(X > 0) if v == 1 else (Y > 0), 1] = V.M["oru_lilac2" if v == 2 else "oru_stone"]
+        m.g[(np.abs(X - 0.5) < 0.6) if v == 1 else (np.abs(Y - 0.5) < 0.6), 1] = V.M["oru_stone2"]
+    m.g[(X < -7) | (Y < -7), 1] = V.M["oru_stone2"]
+    for x in (-5, 5):
+        for y in (-5, 5):
+            m.g[(np.abs(X - x - 0.5) < 0.6) & (np.abs(Y - y - 0.5) < 0.6), 1] = V.M["oru_pale"]
+    if v == 3:                                                # a light let into the plate
+        m.g[(np.abs(X - 0.5) < 3.2) & (np.abs(Y - 0.5) < 0.9), 1] = V.M["oru_glow2"]
+    return m
+
+
 MODELS = {"vx_fm_lamp": lambda: lamp(False), "vx_fm_lamp_on": lambda: lamp(True), "vx_fm_shoot": shoot, "vx_fm_sick": sick}
+for _v in range(4):
+    MODELS["vx_fm_isle" + ("_v%d" % (_v + 1) if _v else "")] = lambda v=_v: isle(v)
 for _k in BLOOM:
     MODELS["vx_fm_trellis_" + _k] = lambda k=_k: trellis(k)
     for _v in range(3):
