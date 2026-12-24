@@ -594,7 +594,7 @@ func act3(tier: int, pick: int):
 		g.story.rec(k).opened = true
 		g.story.rec(k).closed = true
 	g.war.declare(foe)
-	if foe == "concord":
+	if foe != "vharr":
 		g.factions.change("vharr", -30.0 - g.factions.standing("vharr"), "test")
 	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, _arg("--foot-kit", "late"))
 	g.story.sync()
@@ -755,7 +755,7 @@ func _act3_battle(k: String, pick: int):
 	while not e.get("done", false) and tt < 600.0:
 		_space({}, g.battle.safe_pos(e), tt)
 		tt += DT
-	print("  after    battle over %s, their ship gone %s, branch %d, flags %s, Concord %d, Rustbanner %d" % [e.get("done", false), g.mothers.lost("ship:" + foe), int(g.story.rec(k).branch), str(g.story.st().flags.keys().filter(func(f): return str(f).begins_with("song_") or str(f).begins_with("light_") or str(f).begins_with("plan_") or str(f).begins_with("bench_") or str(f).begins_with("promise_"))), int(g.factions.standing("concord")), int(g.factions.standing("rust"))])
+	print("  after    battle over %s, their ship gone %s, branch %d, flags %s, Concord %d, Rustbanner %d" % [e.get("done", false), g.mothers.lost("ship:" + foe), int(g.story.rec(k).branch), str(g.story.st().flags.keys().filter(func(f): return str(f).begins_with("song_") or str(f).begins_with("light_") or str(f).begins_with("hands_") or str(f).begins_with("plan_") or str(f).begins_with("bench_") or str(f).begins_with("promise_"))), int(g.factions.standing("concord")), int(g.factions.standing("rust"))])
 	print("  music    ", ", ".join(heard.keys()))
 	_reload(k, -1)
 

@@ -100,6 +100,20 @@ const TALK := {
 	"ilu_lure": {"name": "Ilu", "verb": "Listen", "lines": [
 		"Grandmother walked the whole way out holding your sleeve. She says you walk too fast.",
 		"I ring the Chime for the ship every night. Nobody told me to. Now other people come as well."]},
+	"marune_ship": {"name": "Marune", "verb": "Listen", "lines": [
+		"She is on the ring dock with every lamp lit. The dockmaster sent me a bill for the lamps. I framed it.",
+		"There is a hollow in the wheel where a hand went. Mine fits it. I did not expect that. I had to sit down for a while.",
+		"I think about the woman with the wall of names. We could hear some of them, you know, if she let us listen. Perhaps in a few years she will."]},
+	"ilu_ship": {"name": "Ilu", "verb": "Listen", "lines": [
+		"I'm allowed to steer. In the dock. With the engines off. It still counts.",
+		"The Clan traders don't talk to me any more. One of them used to save me the good oranges."]},
+	"marune_moot": {"name": "Marune", "verb": "Listen", "lines": [
+		"She goes out on the first of the month with a Clan crew and nine of ours. They cut the engine and everybody is quiet. Clan people! Quiet!",
+		"We found the Tin Kettle. Six aboard, and all of them furious about the food. Ada Kell took a chisel to her wall and then could not see to use it.",
+		"It was never a wreck. It was never quite ours either. It is a ship. It likes to be going somewhere."]},
+	"ilu_moot": {"name": "Ilu", "verb": "Listen", "lines": [
+		"I went out with them once. You sit in the dark for hours. Then somebody hums back.",
+		"Kell taught me a song on the way home. Grandmother says I'm not to sing it in the quarter."]},
 	"chime": {"name": "The Great Chime", "verb": "Ring it", "lines": [
 		"Cut from the keel of the first ship to arrive. Anyone may ring it once: to say hello, to say goodbye, or because they could not resist."]},
 }
@@ -310,7 +324,7 @@ func _homecoming():
 	if room.g == null or room.g.get("story") == null:
 		return
 	var how := ""
-	for f in [["song_lure", "lure"], ["song_home", "home"], ["light_trade", "trade"], ["light_all", "all"]]:
+	for f in [["song_lure", "lure"], ["song_home", "home"], ["light_trade", "trade"], ["light_all", "all"], ["hands_home", "ship"], ["hands_moot", "moot"]]:
 		if room.g.story.flag(str(f[0])):
 			how = str(f[1])
 	if how == "":
