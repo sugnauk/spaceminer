@@ -229,7 +229,10 @@ func _draw_shade():
 func _draw_parts(v):
 	for l in live.lights:
 		v.add_light(l[0], l[1], l[2], l[3], l[4])
-	Parts.put_parts(v, model, p, ang, scale, tint, lift, order, Parts.state(fold), deck if k > 0.3 else Rect2())
+	# (wings laid back under the hull swing out again as it opens, or they'd lie on the deck)
+	var laid := Parts.works(v, model).any(func(q): return str(q.get("move", "")) == "wing" and absf(float(q.get("stow", 0.0))) > 0.0)
+	var f := fold * (1.0 - smoothstep(0.0, 0.6, k)) if laid else fold
+	Parts.put_parts(v, model, p, ang, scale, tint, lift, order, Parts.state(f), deck if k > 0.3 else Rect2())
 
 func _draw_layer(v):
 	for l in live.lights:
