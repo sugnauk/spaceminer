@@ -69,7 +69,7 @@ const GROWN := {
 	"chamberlain": {"k": 1.3},
 	"consul": {"k": 1.1},
 	"duskwing": {"k": 1.4, "folded": 0.6},
-	"heron": {"k": 1.4, "aft": 3.0, "folded": 0.45},
+	"heron": {"k": 1.4, "aft": 4.2, "folded": 0.45},
 	"lodestar": {"k": 1.45},
 	"quarryman": {"k": 1.1},
 	"strix": {"k": 1.35, "aft": 1.0, "folded": 0.85},
