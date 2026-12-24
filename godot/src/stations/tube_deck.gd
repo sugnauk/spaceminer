@@ -227,6 +227,8 @@ func furnish(f: int):
 	for z in range(Items.ZONES.size()):
 		if zone_open(z) and not big_store(z):
 			_shell(z)
+	wonders = Wonders.new(self)
+	wonders.build()
 	_fill()
 	for i in range(4):
 		express.append(loop * (i + 0.35) / 4.0)

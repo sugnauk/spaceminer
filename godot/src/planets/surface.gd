@@ -29,6 +29,7 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
+const Wonders := preload("res://src/art/wonders.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
@@ -2269,6 +2270,9 @@ func draw_room(v):
 	for a in giants:
 		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
 			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
+	for a in map.get("wonders", []):
+		if Wonders.seen(a, view_rect):
+			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)
 	for o in ore_nodes:
 		if visible_at(o.p, 50.0):
 			var hl := 0.25 if near is Dictionary and near.get("ref") == o else 0.0

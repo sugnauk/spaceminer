@@ -69,7 +69,7 @@ static func city(m: Dictionary, form: Dictionary, street: PackedByteArray, W: in
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1)) ^ 0x3ea2
 	m.worth = float(LOOK.get(str(form.look), 0.0))
-	m.steam = []
+	m.steam = m.get("steam", [])       # the hot springs' (city_wonders.gd)
 	m.strays = []
 	m.sweepers = []
 	var full := _taken(m, W)

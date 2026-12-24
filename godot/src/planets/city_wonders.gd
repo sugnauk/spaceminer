@@ -1,0 +1,67 @@
+extends RefCounted
+## Where the wonders of a capital city stand (art/wonders.gd): its own great
+## piece and the small things round it. Static, the last thing built into the
+## map before wear and mess (city_wear.gd), which keeps clear of it. Fills
+## m.wonders; surface.gd draws them. Saves nothing.
+
+const Wonders := preload("res://src/art/wonders.gd")
+const Wear := preload("res://src/planets/city_wear.gd")
+const T := 24.0
+## City -> [kind, district, where in it (tiles)]. A piece on the ground takes
+## the free paving nearest to that; one in the river stands just there.
+const OF_CITY := {
+	"city_gibbet": [["moon", "market", Vector2(113.5, 106.6)], ["boats", "market", Vector2(2, 104), Vector2(52, 104)]],
+	"city_boreal": [["spring", "show", Vector2(64, 34)], ["snowbots", "show", Vector2(50, 40)]],
+}
+const WET := ["moon", "boats"]
+
+static func city(m: Dictionary, ar: Array, W: int, site: Dictionary):
+	m.wonders = []
+	m.steam = []
+	var rows: Array = OF_CITY.get(str(site.get("key", "")), [])
+	if rows.is_empty():
+		return
+	var full: PackedByteArray = Wear._taken(m, W)
+	for d: Rect2i in m.get("daises", []):       # not half on a terrace, nor against a ship on show
+		Wear._take(full, W, m.h, Rect2(Vector2(d.position) * T, Vector2(d.size) * T).grow(T))
+	for d in m.get("displays", []):
+		var n := 190.0 if bool(d.get("hero", false)) else 110.0
+		Wear._take(full, W, m.h, Rect2(d.p - Vector2(n, n), Vector2(n, n) * 2.0))
+	for row in rows:
+		var r := Rect2i()
+		for a in ar:
+			if str(a.d) == str(row[1]):
+				r = a.r
+		var at: Vector2 = Vector2(r.position) + row[2]
+		var a := {"kind": row[0], "p": at * T}
+		if WET.has(row[0]):
+			if row.size() > 3:
+				a.to = (Vector2(r.position) + row[3]) * T
+		else:
+			var size: Vector2i = Vector2i(((Wonders.KINDS[row[0]].room as Vector2) / T).ceil())
+			var q := _spot(m, full, W, Vector2i(at), size, r)
+			if q.x < 0:
+				continue
+			a.p = (Vector2(q) + Vector2(size) * 0.5) * T
+			Wear._take(full, W, m.h, Rect2(Vector2(q) * T, Vector2(size) * T))
+			for r: Rect2 in Wonders.solids(a):
+				m.solids.append(r)
+				for i in range(m.npcs.size()):      # nobody starts out standing in it
+					if r.grow(10.0).has_point(m.npcs[i]):
+						m.npcs[i] = Vector2(m.npcs[i].x, r.end.y + 16.0)
+		m.lamps.append(a.p + Vector2(0, 60))
+		m.wonders.append(a)
+		for s in Wonders.KINDS[a.kind].get("steam", []):
+			m.steam.append([a.p + s, 10.0, 1.1, Color(0.86, 0.93, 1.0)])
+
+## The north-west tile of the free, level paving nearest to `at`, or (-1, -1).
+static func _spot(m: Dictionary, full: PackedByteArray, W: int, at: Vector2i, size: Vector2i, within: Rect2i) -> Vector2i:
+	var best := Vector2i(-1, -1)
+	var bd := INF
+	for y in range(within.position.y, within.end.y - size.y):
+		for x in range(within.position.x, within.end.x - size.x):
+			var d := (Vector2(x, y) + Vector2(size) * 0.5).distance_to(at)
+			if d < bd and Wear._free(m, full, W, Rect2i(Vector2i(x, y), size)):
+				bd = d
+				best = Vector2i(x, y)
+	return best
