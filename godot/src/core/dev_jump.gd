@@ -226,13 +226,12 @@ func _wild(kind: String, tier: int, kit: String) -> bool:
 		m.tier = tier
 	return _land(str(s.key))
 
-## Beside the split in its moon.
+## Beside the way in to where it lives.
 func _deep(key: String, tier: int) -> bool:
 	for o in g.S.contracts.active.duplicate():
 		if g.dhunts.mine(o) or g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 			g.economy.abandon(int(o.id))
-	var o: Dictionary = g.dhunts.make(tier - 1 if tier > 0 else -1)
-	o.beast = key
+	var o: Dictionary = g.dhunts.make(tier - 1 if tier > 0 else -1, key)
 	g.dhunts.st().open = o
 	return g.dhunts.take() and _to_job(o)
 

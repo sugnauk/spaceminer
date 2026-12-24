@@ -1,10 +1,12 @@
 extends RefCounted
 ## Giants fought in your own ship (galaxy/deep/, careers/deep_hunts.gd): the
-## contract, the lent ship, the way in, the Moon worm's moves, your tries and
+## contract, the lent ship, the way in, the moves of the Moon worm and the
+## Nebula leviathan, your tries and
 ## what is left behind. dev: -- --smoke --group=hollow. How the whole fight
 ## goes for a careful pilot: -- --smoke --moon-bot (moon_probe.gd)
 
 const Worm := preload("res://src/galaxy/deep/moon_worm.gd")
+const Levi := preload("res://src/galaxy/deep/leviathan.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -15,7 +17,8 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave]
+	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
+		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -97,6 +100,10 @@ func test_deep_contract():
 	ok(h.active().is_empty() and int(h.st().done) == 1 and g.S.credits > cr, "killed: paid")
 	ok(int(h.st().husk.wi) == int(g.S.current) and not h.ring() or h.st().open != {}, "its dead moon stays while you are there")
 	ok(int(h.make().tier) == 2, "the next one is older")
+	ok(str(o.beast) == "moon" and str(h.make().beast) == "nebula", "and it is the Nebula leviathan")
+	ok(int(h.st().kills.moon) == 1, "each kind of kill is counted")
+	h.st().kills["nebula"] = 1
+	ok(str(h.make().beast) == "moon", "then turn about")
 
 func test_deep_loan():
 	_fresh("dromedary" if _hull("dromedary") >= 0 else str(g.db.data.HULLS.filter(func(x): return str(x.cls) == "L")[0].key))
@@ -109,12 +116,12 @@ func test_deep_loan():
 	var mine: int = g.S.hull_id
 	g.S.flag_hp = g.combat.flag_max() * 0.6
 	var hp: float = g.S.flag_hp
-	ok(not h.fits() and str(h.prompt().text).contains(h.loan_name()), "too big: Hedda has one for you")
+	ok(not h.fits() and str(h.prompt().text).contains(h.loan_name(o)), "too big: Hedda has one for you")
 	h.go_in()
-	ok(int(g.S.hull_id) == h.loan() and str(g.db.hull(int(g.S.hull_id)).cls) == g.deep.CLS, "you fly hers")
+	ok(int(g.S.hull_id) == h.loan(o) and str(g.db.hull(int(g.S.hull_id)).cls) == g.deep.CLS, "you fly hers")
 	ok(is_equal_approx(g.combat.flag_hp(), g.combat.flag_max()), "whole and charged")
 	g.deep._go_out("beaten")
-	ok(int(g.S.hull_id) == mine and is_equal_approx(float(g.S.flag_hp), hp) and not g.S.hull_owned.has(h.loan()), "and get your own back as you left it")
+	ok(int(g.S.hull_id) == mine and is_equal_approx(float(g.S.flag_hp), hp) and not g.S.hull_owned.has(h.loan(o)), "and get your own back as you left it")
 	ok(h.active() == o, "the job stays")
 
 func test_deep_way_in():
@@ -245,3 +252,150 @@ func test_deep_leave():
 	ok(not g.ship.autopilot and g.deep.inside(), "no autopilot, docking or jumping in there")
 	g.deep.leave("left")
 	ok(not g.deep.inside() and g.S.player == at and _deep_warships() == 0, "out where you went in, and nothing of it left behind")
+
+# ------------------------------------------------------- the Nebula leviathan
+
+## Over its sea with it awake.
+func _sea(tier := 2) -> Levi:
+	_fresh()
+	g.deep.enter("nebula", {"tier": tier})
+	var w: Levi = g.deep.w
+	w.rng.seed = 7
+	g.S.player = g.deep.AT + Vector2(-380, 200)
+	w.size_up(tier)
+	w.begin()
+	return w
+
+func test_levi_way_in():
+	_fresh()
+	g.deep.enter("nebula", {"tier": 1})
+	var h = g.deep.h
+	var open := true
+	for p in h.way:
+		open = open and h.rock(p) < -40.0
+	ok(open and h.way.size() > 40, "there is a way through the bones, for a small ship")
+	ok(g.deep.w.gates.size() == 4 and g.deep.w.eels.size() == 6, "with lightning across it, and eels asleep")
+	g.deep.auto = true
+	var s := _run(70.0, func(): return g.deep.w.stage == "fight")
+	ok(g.deep.inside() and g.deep.w.stage == "fight" and s > 12.0, "flown to the end of it in %.0f s" % s)
+	ok(g.deep.w.passed_by == 2, "the living one went by below, twice")
+	g.deep.auto = false
+	g.deep._go_out("left")
+
+func test_levi_moves():
+	var w := _sea()
+	_run(20.0, func(): _safe(); return w.move != "arrive")
+	ok(w.move != "arrive", "it comes in")
+	var stuck: Array = []
+	var seen: Array = []
+	for p in range(3):
+		if p == 2:
+			w.hp = w.top * 0.34
+			w._swallowed()
+			w.stage = "fight"
+			g.S.player = g.deep.AT + Vector2(-300, 120)
+		for q in Levi.SEQS[p]:
+			for m in q:
+				var k: String = m if m is String else m[0]
+				if "%s/%d" % [k, p] in seen:
+					continue
+				seen.append("%s/%d" % [k, p])
+				w.p = p
+				w.hp = w.top * [1.0, 0.6, 0.3][p]
+				w.start(k, 1.0)
+				w.seq = [["dive", 1.0]] if p < 2 else [["bare", 1.0]]
+				w.si = 0
+				var s := _run(30.0, func(): _safe(); return w.move != k)
+				if s >= 29.9 or s < 0.7:
+					stuck.append("%s/%d %.1f s, ms %d" % [k, p, s, w.ms])
+	ok(stuck.is_empty(), "%d moves begin and end in all three phases %s" % [seen.size(), stuck])
+	g.deep._go_out("left")
+
+## Nothing of it you can see jumps from one frame to the next.
+func test_levi_flow():
+	var w := _sea(3)
+	var worst := 0.0
+	var at := ""
+	var was: Array = []
+	for i in range(int(80.0 / DT)):
+		_safe()
+		w.hp = w.top * (1.0 if i < 2400 else 0.6)
+		g.sim_step(DT)
+		var now: Array = [w.body.place(0.0), w.body.place(200.0), w.body.place(600.0)]
+		if not was.is_empty():
+			for j in range(3):
+				var d: float = (now[j] as Vector3).distance_to(was[j])
+				if d > worst and minf(now[j].z, was[j].z) > Levi.SEA - 60.0:
+					worst = d
+					at = "%s/%d %.2f s, %d along" % [w.move, w.ms, w.mt, [0, 200, 600][j]]
+		was = now
+	ok(worst < Levi.SNAP * DT * 1.05, "its body flows (most in a frame %.1f: %s)" % [worst, at])
+	g.deep._go_out("left")
+
+func test_levi_wounds():
+	var w := _sea()
+	_run(1.5, func(): _safe(); return false)
+	var n := Levi.CLUSTERS.size()
+	ok(w.left() == n and w.targets.size() == n + 4 and w.sparks() == 2, "nine pairs of lamps, two antlers, its throat and its heart")
+	var hp: float = w.hp
+	w.shot(25, 10.0)
+	ok(hp - w.hp < 2.0, "its scales turn a shot")
+	w.wound(0, 1.0e6)
+	ok(w.left() == n - 1 and w.hp < hp and w.broken().size() == 2, "a pair goes dark")
+	w.snap_horn(0, 1.0e6)
+	ok(w.sparks() == 1 and not w.looks().antlers[0], "an antler breaks off")
+	hp = w.hp
+	w.shot(Levi.HEART, 100.0)
+	ok(w.hp == hp, "its heart is out of reach out here")
+	w._lose(1.0e9)
+	ok(w.stage == "fight" and w.phase() == 2 and is_equal_approx(w.frac(), Levi.PHASES[2]), "nothing out here kills it")
+	w.done(0.0)
+	_run(12.0, func(): _safe(); return w.inside)
+	ok(w.inside and w.stage == "gullet" and g.deep.h != null and g.deep.drag.length() < 60.0, "so it swallows you")
+	g.deep._go_out("left")
+
+func test_levi_inside():
+	var w := _sea()
+	w.hp = w.top * 0.34
+	w._swallowed()
+	var open := true
+	for p in g.deep.h.way:
+		open = open and g.deep.h.rock(p) < -40.0
+	ok(open, "its throat is wide enough")
+	g.deep.auto = true
+	var s := _run(60.0, func(): _safe(); return w.stage == "fight")
+	g.deep.auto = false
+	ok(w.stage == "fight" and s > 5.0, "down its throat in %.0f s" % s)
+	var hp: float = w.hp
+	w.shut = 1.0
+	w.shot(Levi.HEART, 100.0)
+	var little := hp - w.hp
+	w.shut = 0.0
+	w.shot(Levi.HEART, 100.0)
+	ok(little < 12.0 and hp - little - w.hp > 90.0, "the bones over its heart keep a shot out until they open")
+	g.deep.hurt(9.0, g.S.player + Vector2(50, 0))
+	ok(g.deep.inside() and w.inside and w.me().length() < 540.0, "down in there: you wake in there")
+	var end := {"how": ""}
+	g.deep.on_end = func(how): end.how = how
+	w._lose(1.0e9)
+	ok(w.stage == "dying", "its heart gives out")
+	_run(4.0)
+	ok(g.deep.inside() and not w.inside, "you burst out through its side")
+	_run(12.0)
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it dies, and you are out")
+
+func test_levi_hunt():
+	_fresh("dromedary" if _hull("dromedary") >= 0 else str(g.db.data.HULLS.filter(func(x): return str(x.cls) == "L")[0].key))
+	var h = g.dhunts
+	h.st().done = 1
+	h.st().open = h.make()
+	h.take()
+	var o: Dictionary = h.active()
+	ok(str(o.beast) == "nebula" and o.reward.has("blueprint") and str(g.jobs.target(o).label) == str(h.about(o).label), "a pilot who had killed the Moon worm is sent after it, with a blueprint in it")
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	ok(str(h.prompt().text).contains(h.loan_name(o)) and h.loan_name(o) != "Partisan", "she lends another ship for this one")
+	h.go_in()
+	ok(g.deep.kind == "nebula" and int(g.S.hull_id) == h.loan(o), "in you go, in hers")
+	g.deep._go_out("won")
+	ok(int(h.st().kills.get("nebula", 0)) == 1 and int(h.st().kills.moon) == 1 and h.active().is_empty(), "killed, paid and counted")
