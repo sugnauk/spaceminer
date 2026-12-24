@@ -818,9 +818,12 @@ class Build(V.Model):
                 zs = zs[zs >= np.searchsorted(n, n[-1] * 0.03)]
             box = [int(q) for q in (xs[0], xs[-1] + 1, y0 + js[0], y0 + js[-1] + 1, max(0, zs[0] - 2), zs[-1] + 1)]
             most = min(253, 16384 // (box[1] - box[0] + 2) - 2)
-            if box[5] - box[4] > most:                            # too tall: two, parted where least shows
+            while box[5] - box[4] > most:                         # too tall: more than one, parted where least shows
                 n = s.sum((0, 1))
-                z = min(range(max(box[4] + 8, box[5] - most + 1), min(box[5] - 8, box[4] + most - 1)), key=lambda k: n[k - 1:k + 1].sum())
+                low, high = max(box[4] + 8, box[5] - most + 1), min(box[5] - 8, box[4] + most - 1)
+                if low >= high:                                   # two won't do: as much as one holds off the top
+                    high = low + 24
+                z = min(range(low, high), key=lambda k: n[k - 1:k + 1].sum())
                 slabs.append((*box[:4], z, box[5]))
                 box[5] = z
             slabs.append(tuple(box))
@@ -851,7 +854,8 @@ class Build(V.Model):
             nm = name + ("" if n == 0 else "_s%d" % n)
             Image.fromarray(out, "RGBA").save(os.path.join(V.OUT, nm + ".png"))
             cells += out.shape[0] * out.shape[1]
-            at = [round((x0 + x1) / 2.0 - self.ox, 1), round(self.oy - (y0 + y1) / 2.0, 1), int(z0)]
+            u = V.VOXEL * self.extra["fine"]                     # world units a cell: 1 unless the model says otherwise
+            at = [round(((x0 + x1) / 2.0 - self.ox) * u, 1), round((self.oy - (y0 + y1) / 2.0) * u, 1), int(z0) if abs(u - 1) < 0.01 else round(z0 * u, 2)]
             cuts.append([nm] + at)
             man = {"name": nm, "voxel": V.VOXEL, "w": w + 2, "h": d + 2, "pad": 1, "depth": h, "volume_atlas": True, "anchors": {}, "parts": {}, "fine": self.extra["fine"]}
             if n:

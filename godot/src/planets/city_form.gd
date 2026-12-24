@@ -552,11 +552,10 @@ static func _rail(m: Dictionary, ar: Array, ins: PackedByteArray, W: int, rng: R
 			_prop(m, "vx_city_rail", Vector2(float(x) * T, 10.4 * T))
 		x += 4
 	m.solids.append(Rect2(0, 9.0 * T, float(W) * T, 2.7 * T))
-	var t: Array = city().TOWERS
 	x = 3
 	while x < W - 3:
 		if not _in_area(ar, x - 2, 5) and not _in_area(ar, x + 2, 5) and ins[10 * W + x - 2] == 1 and ins[10 * W + x + 2] == 1:
-			_prop(m, t[rng.randi() % t.size()], Vector2(float(x) * T, rng.randf_range(5.6, 7.4) * T), Vector2(128, 40), rng.randf_range(1.7, 2.2))
+			_prop(m, city().next_tower(m, rng), Vector2(float(x) * T, rng.randf_range(5.6, 7.4) * T), Vector2(128, 40), rng.randf_range(1.7, 2.2))
 			x += 7
 		else:
 			x += 1
@@ -837,3 +836,7 @@ static func _country(m: Dictionary, form: Dictionary, ins: PackedByteArray, W: i
 static func _plant(m: Dictionary, nm: String, p: Vector2, rng: RandomNumberGenerator):
 	var cut := rng.randi() % 3
 	m.flora.append([nm, p, Gen.flora().cut_of(nm, cut)[0], cut])
+
+## The look a map is built in; the older districts have no form.
+static func look(m: Dictionary) -> String:
+	return str(FORMS[str(m.form)].look) if m.has("form") else "neon"

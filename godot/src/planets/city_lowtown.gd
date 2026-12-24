@@ -633,7 +633,6 @@ static func _walls(m: Dictionary, open: PackedByteArray, rng: RandomNumberGenera
 
 ## The great towers behind each bowl.
 static func _skyline(m: Dictionary, G: Dictionary, rng: RandomNumberGenerator):
-	var t: Array = City().TOWERS
 	for a in AREAS:
 		var mid := float((a.r as Rect2i).get_center().x)
 		_prop(m, "vx_city_arcology", Vector2(mid, 7.6), Vector2(220, 60), 2.0)
@@ -643,7 +642,7 @@ static func _skyline(m: Dictionary, G: Dictionary, rng: RandomNumberGenerator):
 				var y := 6.0
 				while y < 30.0 and G.ins[int(y) * W + int(x)] == 0:
 					y += 1.0
-				_prop(m, t[rng.randi() % t.size()], Vector2(x, y + rng.randf_range(0.6, 2.0)), Vector2(128, 40), rng.randf_range(1.7, 2.2))
+				_prop(m, City().next_tower(m, rng), Vector2(x, y + rng.randf_range(0.6, 2.0)), Vector2(128, 40), rng.randf_range(1.7, 2.2))
 				m.built.append(Rect2i(int(x) - 3, int(y) - 1, 7, 4))
 
 ## People wherever there is room for a few, thickest in the Sink.

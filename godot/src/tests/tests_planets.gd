@@ -203,6 +203,12 @@ func test_houses():
 	for look in Houses.DESIGNS:
 		var gone: Array = (Houses.models(look) + Houses.models(look, true) + Houses.models(look, false, true) + Houses.models(look, true, true)).filter(func(n): return Houses.reach(n) <= 0.0)
 		ok(gone.is_empty(), "%s: every house design has a model %s" % [look, str(gone)])
+		ok(load("res://src/planets/terrain.gd").FRONTS.has(look), "%s: terrace walls have their own fronts" % look)
+	var Gen_ = load("res://src/planets/city_gen.gd")
+	ok(Gen_.TOWERS.all(func(n): return ResourceLoader.exists("res://assets/voxel/%s.png" % n)), "every tower has a model")
+	for own in range(12):
+		var few: Array = Gen_.towers({"own": own})
+		ok(few.all(func(n): return few.count(n) == 1), "city %d has %d different towers" % [own, few.size()])
 	var streets: Array = []
 	for key in ["city_gibbet", "city_terra", "city_resinhold", "city_forgeheart", "city_boreal", "city_warhall", "city_lumen"]:
 		var look_: String = {"city_resinhold": "hive", "city_forgeheart": "rust", "city_boreal": "ice", "city_warhall": "sand", "city_lumen": "glass"}.get(key, "neon")
