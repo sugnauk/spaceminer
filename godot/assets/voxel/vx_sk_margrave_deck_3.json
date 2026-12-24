@@ -1,8 +1,8 @@
 {
  "name": "vx_sk_margrave_deck_3",
  "voxel": 1.5,
- "w": 930,
- "h": 162,
+ "w": 1058,
+ "h": 290,
  "pad": 1,
  "depth": 4,
  "volume_atlas": true,

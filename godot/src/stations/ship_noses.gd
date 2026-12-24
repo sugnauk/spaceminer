@@ -217,8 +217,8 @@ const NOSES := {
 		"lights": [[0.0, -0.1, 2.6, FIRE, 1.1], [-2.7, -0.1, 2.1, RED, 0.9], [2.7, -0.1, 2.1, RED, 0.9], [-3.9, 0.8, 1.7, LAMP, 0.8], [3.9, 0.8, 1.7, LAMP, 0.8], [0.0, -1.7, 1.8, LAMP, 0.6]]},
 	"margrave": {"front": -1.6, "w": [5.0, 4.4], "glass": true,
 		"lights": [[0.0, 0.2, 2.6, SKY, 1.2], [-1.9, 0.2, 2.0, LAMP, 0.9], [1.9, 0.2, 2.0, LAMP, 0.9], [-3.2, 1.2, 1.8, WARM, 0.9], [3.2, 1.2, 1.8, WARM, 0.9]]},
-	"turbot": {"front": -1.0, "w": [4.0, 3.4], "glass": true,
-		"lights": [[0.0, 0.5, 2.2, CYAN, 1.1], [-2.1, 0.9, 2.0, LAMP, 1.0], [2.1, 0.9, 2.0, WARM, 1.0]]},
+	"turbot": {"front": -1.6, "w": [2.0, 1.7], "glass": true,
+		"lights": [[0.0, 0.5, 2.2, CYAN, 1.1], [-1.1, -0.4, 1.8, LAMP, 0.9], [1.1, -0.4, 1.8, WARM, 0.9]]},
 	"nocturne": {"front": -2.3, "w": [3.0, 3.0], "glass": true,
 		"lights": [[0.0, -0.4, 2.5, WARM, 1.1], [-1.4, -0.3, 2.2, FIRE, 0.9], [1.4, -0.3, 2.2, FIRE, 0.9], [0.0, -1.7, 1.8, WARM, 0.6]]},
 	"cormorant": {"front": -2.3, "w": [4.0, 4.0], "glass": true,
@@ -233,11 +233,11 @@ static func of(ship) -> Dictionary:
 	return NOSES.get(ship.hull, {}) if ship.own_nose else {}
 
 static func at(ship, x: float, y: float) -> Vector2:
-	return ship.tile(ship.cc + x, y + back(ship))
+	return ship.tile(ship.hx + x, y + back(ship))
 
 ## The two smallest hulls have one row of nose, not two: all of it a row further forward.
 static func back(ship) -> float:
-	return float(ship.last_row("nose") + 1) - FORE
+	return float(ship.hb) - FORE
 
 ## Into the ship's statics, props and solids (ship_layout.build()); false for
 ## a hull that has no nose of its own.
@@ -252,7 +252,7 @@ static func build(ship) -> bool:
 		ship.bay = it                # it reaches past the hull: only there once she is open
 	else:
 		ship.statics.append(it)
-	var row: Array = ship.rows[ship.last_row("nose") + 1]
+	var row: Array = ship.bridge_span()
 	var mid := SIDE_Y + SIDE_ROWS * 0.5 + back(ship)
 	var slim: bool = int(row[1]) - int(row[0]) < 5           # a narrow bridge has a rail there, no more
 	for e in ([["_w", ship.tile(float(row[0]) + 0.46, mid)], ["_e", ship.tile(float(row[1]) + 0.54, mid)]] if n.get("sides", true) else []):
@@ -263,14 +263,15 @@ static func build(ship) -> bool:
 			ship.solids.append(Rect2(e[1] - Vector2(10, SIDE_ROWS * 0.5 * T), Vector2(16 if e[0] == "_w" else 20, SIDE_ROWS * T)))
 	# a bridge wider still than the nose: her own plate either side of it
 	for c in range(int(row[0]), int(row[1]) + 1):
-		if absf(c + 0.5 - ship.cc) > WIDEST:
-			ship.props.append([ship.wall_at(c, int(FORE)), ship.tile(c + 0.5, FORE), 0.0, 0.0, ship.o.y + FORE * T])
-			ship.solids.append(Rect2(ship.tile(c, FORE) - Vector2(0, 4), Vector2(T, 8)))
+		if absf(c + 0.5 - ship.hx) > WIDEST:
+			ship.props.append([ship.wall_at(c, ship.hb), ship.tile(c + 0.5, ship.hb), 0.0, 0.0, ship.o.y + ship.hb * T])
+			ship.solids.append(Rect2(ship.tile(c, ship.hb) - Vector2(0, 4), Vector2(T, 8)))
 	if n.has("solids"):
 		for s in n.solids:
 			ship.solids.append(Rect2(at(ship, s[0], s[1]), Vector2(s[2] - s[0], s[3] - s[1]) * T))
 	else:
-		ship.solids.append(Rect2(at(ship, -ship.cc, front), Vector2(ship.cols, FORE - 0.1 - front) * T))
+		var x0: float = (float(row[0]) - ship.hx) if ship.drawn.has("helm") else -ship.cc
+		ship.solids.append(Rect2(at(ship, x0, front), Vector2(-2.0 * x0, FORE - 0.1 - front) * T))
 	return true
 
 static func light(ship, lm):

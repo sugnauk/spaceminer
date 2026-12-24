@@ -5,20 +5,21 @@ of their hull.
 
 | Ship | What she is | Her own pieces |
 |---|---|---|
-| margrave | a ballroom | piano, band, supper, mirror, candles; tailor, shell, drone, cots |
-| turbot | a fish and chip shop, for the look of it | fryer, ice, booth; drive, trap (the hidden hold, open), cots |
+| margrave | a ballroom | piano, band, supper, mirror, candles; tailor; the long gun, its shells, wells under the turrets, drones, cots |
+| turbot | a fish and chip shop, for the look of it | fryer, ice, booth; the turret's well, drive, trap (the hidden hold, open), cots |
 """
 import math
 
 from ship_decks_cut import cots, polar
-from ship_decks_kit import (K, M, CRV, TID, Deck, bear, bench, book, bottles, bridge, chair, checks, crate, cushion, deck, frame, front, grain, hold, jars,
+from ship_decks_kit import (K, M, CRV, TID, Deck, bear, bench, book, bottles, chair, checks, crate, cushion, deck, frame, front, grain, hold, jars,
                             lantern, line3, model, mug, np, plate, rod, rug, table, toolwall, vice)
 
 SHAPES = {
-    "margrave": (29, [("nose", 2, 10), ("bridge", 3, 9), ("hab", 3, 8), ("hab", 4, 7), ("hab", 4, 6), ("crew", 3, 5), ("crew", 3, 4),
-                      ("workdeck", 4, 3), ("workdeck", 3, 2), ("cargo", 4, 1), ("cargo", 5, 0)]),
-    "turbot": (17, [("nose", 2, 5), ("bridge", 3, 5), ("hab", 1, 2), ("hab", 1, 1), ("hab", 4, 0), ("workdeck", 2, 0), ("workdeck", 2, 1),
-                    ("cargo", 1, 2), ("cargo", 2, 3)]),
+    "margrave": (33, [("magazine", 4, 10), ("magazine", 4, 9), ("magazine", 1, 8), ("crew", 3, 8), ("crew", 3, 7), ("crew", 2, 6),
+                      ("workdeck", 2, 6), ("workdeck", 4, 5), ("workdeck", 2, 4), ("bridge", 1, 4), ("bridge", 4, 3), ("bridge", 1, 2),
+                      ("hab", 3, 2), ("hab", 3, 1), ("cargo", 1, 1), ("cargo", 4, 0)]),
+    "turbot": (29, [("nose", 2, 25, 1), ("bridge", 3, 7, 1), ("hab", 4, 6, 1), ("hab", 2, 6, 4), ("workdeck", 2, 6, 4), ("workdeck", 2, 7, 5),
+                    ("cargo", 1, 7, 6), ("cargo", 2, 8, 8)]),
 }
 
 
@@ -30,44 +31,142 @@ def rooms(at, kind):
     return np.logical_or.reduce([q for k, q in at.items() if k.rstrip("23") == kind])
 
 
+def flight(d, x0, y0, x1, y1, base, seam, line):
+    """The floor of a bridge that stands among other rooms."""
+    q = d.area(x0, y0, x1, y1)
+    c = (x0 + x1) / 2
+    d.put(q, base)
+    d.plates(q, (c - 2.2, c, c + 2.2) if x1 - x0 > 5 else (c,), (y1 - 1.6,), seam)
+    d.put(q & (np.abs(np.abs(d.X - c) - 1.1) < 0.05), line)
+
+
 def margrave_deck():
-    """A sprung floor laid as one great star, and a carpet nobody may cross in
-    boots."""
+    """The long gun lies down the middle of her as far as the bridge. Aft of
+    that is a sprung floor laid as one great star."""
     d, at, _ = deck(SHAPES["margrave"], "corv_navy")
+    d.nose = d.fore = 0                                                        # (rooms ahead of the bridge)
     n = grain(d, 401)
-    bridge(d, at, "corv_navy", "umbra_black2", "gold2")
-    h = rooms(at, "hab")
-    row = np.floor(d.Y / 0.42)
-    d.put(h, "wood_warm2")
-    d.put(h & (np.mod(np.floor((d.X + row * 0.42) / 0.84) + row, 2) == 0), "wood_warm")
-    d.put(h & (np.mod(d.Y, 0.42) < 0.035), "bark")
-    r, a = polar(d, 14.5, 11.3)
-    star = r < 2.75 * (0.5 + 0.5 * np.abs(np.abs(np.mod(a, 45) - 22.5) / 22.5) ** 1.6)
-    d.put(h & (r < 3.3), "bark")
-    d.put(h & (r < 3.15), "ivory2")
-    d.put(h & star, "corv_navy")
-    d.put(h & star & (np.mod(a + 22.5, 45) < 22.5), "gold2")
-    d.put(h & (r < 0.55), "ivory2")
-    d.put(h & (r < 0.4), "red2")
-    d.put(h & (np.abs(r - 3.22) < 0.04), "gold2")
-    for x0, x1 in ((6.25, 10.2), (18.8, 22.75)):
-        rug(d, x0, 12.15, x1, 15.6, "red2", "gold2", 0.1)
+    for kind, base in (("magazine", "gunmetal2"), ("workdeck", "floor3")):
+        q = rooms(at, kind)
+        d.put(q, base)
+        d.plates(q, tuple(range(3, 31, 3)), (4.0, 7.0, 19.6, 22.4), "dark")
+        d.put(q & (n > 0.988), "ivory2")
+    for x in (12.6, 13.9, 19.1, 20.4):                                         # rails for the shell trolleys, both sides of the gun
+        d.put(d.area(x - 0.06, 1, x + 0.06, 24.6) & (rooms(at, "magazine") | rooms(at, "workdeck")), "steel2", 1)
     c = rooms(at, "crew")
     d.put(c, "corv_navy")
     u, v = np.mod(d.X, 1.0) - 0.5, np.mod(d.Y, 1.0) - 0.5
     d.put(c & (np.abs(u) + np.abs(v) < 0.09), "gold2")
     d.put(c & (np.abs(np.abs(u) + np.abs(v) - 0.5) < 0.025), "blue2")
-    rug(d, 11.4, 17.6, 17.6, 21.4, "ivory2", "gold2", 0.2)
-    w = rooms(at, "workdeck")
-    d.put(w, "floor3")
-    d.plates(w, tuple(range(4, 28, 3)), (24.4, 26.8), "dark")
-    for x in (13.0, 16.0):                                                      # the shell hoist's rails, aft to the magazine
-        d.put(d.area(x - 0.08, 22, x + 0.08, 38), "steel2", 1)
-    d.put(w & (n > 0.988), "ivory2")
-    hold(d, rooms(at, "cargo"), 29, 38, ((0, 33, 7, 5), (22, 33, 7, 5)), "hdeck2", "dark", "gold2", 403)
-    for x in (13.0, 16.0):
-        d.put(d.area(x - 0.08, 29, x + 0.08, 38), "steel2", 1)
+    for x0, x1 in ((11.9, 14.8), (18.2, 21.1)):
+        rug(d, x0, 10.2, x1, 16.4, "red2", "gold2", 0.1)
+    q = d.area(14.6, 0, 18.4, 24.4) & (rooms(at, "magazine") | c | rooms(at, "workdeck"))      # the gun's trench
+    d.put(q, "umbra_black2")
+    d.put(q & (np.abs(np.abs(d.X - 16.5) - 1.75) < 0.1), "gold2", 1)
+    d.put(q & (np.abs(np.abs(d.X - 16.5) - 1.45) < 0.06), "teal_glow")
+    b = rooms(at, "bridge")                                                    # a drone bay either side of the bridge
+    d.put(b, "hdeck2")
+    d.plates(b, (4, 7, 10, 23, 26, 29), (27.0, 29.4), "dark")
+    for x0 in (4.6, 7.4, 23.6, 26.4):
+        frame(d, x0, 26.6, x0 + 2.4, 30.3, 0.08, "gold2")
+    edge = b & ((d.X < 4.9 - (d.Y - 25) * 0.34) | (d.X > 28.1 + (d.Y - 25) * 0.34))
+    d.put(edge, "hazard")
+    d.put(edge & (np.mod(d.X + d.Y, 0.6) < 0.3), "hazard_k")
+    flight(d, 11, 24, 22, 31, "corv_navy", "umbra_black2", "gold2")
+    h = rooms(at, "hab")
+    row = np.floor(d.Y / 0.42)
+    d.put(h, "wood_warm2")
+    d.put(h & (np.mod(np.floor((d.X + row * 0.42) / 0.84) + row, 2) == 0), "wood_warm")
+    d.put(h & (np.mod(d.Y, 0.42) < 0.035), "bark")
+    r, a = polar(d, 16.5, 34.2)
+    star = r < 2.35 * (0.5 + 0.5 * np.abs(np.abs(np.mod(a, 45) - 22.5) / 22.5) ** 1.6)
+    d.put(h & (r < 2.75), "bark")
+    d.put(h & (r < 2.62), "ivory2")
+    d.put(h & star, "corv_navy")
+    d.put(h & star & (np.mod(a + 22.5, 45) < 22.5), "gold2")
+    d.put(h & (r < 0.5), "ivory2")
+    d.put(h & (r < 0.36), "red2")
+    d.put(h & (np.abs(r - 2.68) < 0.04), "gold2")
+    for x0, x1 in ((2.2, 6.6), (26.0, 30.6)):
+        rug(d, x0, 33.1, x1, 36.6, "red2", "gold2", 0.1)
+    hold(d, rooms(at, "cargo"), 37, 42, ((0, 38, 7, 4), (26, 38, 7, 4)), "hdeck2", "dark", "gold2", 403)
     return d
+
+
+def part(wall, low, cap):
+    """A tile of partition between two rooms side by side, seen end on."""
+    m = model(8, 32, 44)
+    m.box(-3, -16, 0, 3, 16, 42, wall)
+    m.box(-4, -16, 0, 4, 16, 9, low)
+    m.box(-4, -16, 40, 4, 16, 44, cap)
+    return m
+
+
+def gun():
+    """Four tiles of the long gun: the barrel, a coil to a tile, the cradle."""
+    m = model(104, 128, 50)
+    m.box(-44, -64, 0, 44, 64, 5, "gunmetal2")
+    for y in range(-48, 64, 32):
+        for s in (-1, 1):
+            m.box(s * 32 - 6, y - 8, 5, s * 32 + 6, y + 8, 22, "corv_navy")
+            m.box(s * 32 - 7, y - 9, 20, s * 32 + 7, y + 9, 23, "gold2")
+    m.cylinder((0, -64, 25), 17, 128, "y", "gunmetal")
+    for k, y in enumerate(range(-48, 64, 32)):
+        m.cylinder((0, y - 7, 25), 23, 14, "y", "steel2")
+        m.cylinder((0, y - 2, 25), 23.8, 4, "y", "gold2")
+        m.box(-2, y + 9, 40, 2, y + 23, 43, "teal_glow")
+    for s in (-1, 1):
+        m.cylinder((s * 21, -64, 38), 2.6, 128, "y", "copper")
+        m.cylinder((s * 40, -64, 9), 3, 128, "y", "red2")
+    return m
+
+
+def well(ring, wall, lamp):
+    """The drum under a turret: its rollers, its shell lift, its ladder."""
+    m = model(120, 120, 60)
+    X, Y = K.xy(m)
+    r, a = np.hypot(X, Y), np.degrees(np.arctan2(Y, X))
+    m.g[r < 56, 0:5] = M["gunmetal2"]
+    m.g[(r < 56) & (r > 50), 5:9] = M["hazard"]
+    m.g[(r < 56) & (r > 50) & (np.mod(a, 24) < 12), 5:9] = M["hazard_k"]
+    m.g[r < 46, 5:38] = M[wall]
+    m.g[(r < 46) & (r > 44) & (np.mod(a, 30) < 4), 5:38] = M["gunmetal2"]
+    m.g[r < 49, 38:44] = M[ring]
+    m.g[(r < 49) & (np.mod(a, 15) < 7), 42:44] = M["steel2"]
+    m.g[r < 40, 40:44] = 0
+    m.g[r < 40, 39] = M["gunmetal2"]
+    m.g[r < 18, 39:52] = M["gunmetal"]
+    m.g[r < 20, 46:49] = M[ring]
+    m.g[(r < 38) & (r > 35), 40] = M[lamp]
+    for s in (-1, 1):
+        m.box(s * 28 - 5, -14, 40, s * 28 + 5, 14, 50, "gunmetal2")             # the twin breeches
+        m.cylinder((s * 28, -20, 47), 4, 40, "y", "steel2")
+    m.box(-11, -49, 5, 11, -44, 36, "gunmetal2")                               # the way up
+    for x in (-8, 8):
+        m.box(x - 1, -52, 5, x + 1, -50, 44, "steel")
+    for z in range(8, 44, 5):
+        m.box(-8, -52, z, 8, -50, z + 1, "steel")
+    front(m, -4, 4, 28, 32, lamp, proud=1)
+    return m
+
+
+def shells():
+    """Six rounds racked along the side, noses to the bow."""
+    m = model(46, 112, 58)
+    m.box(-20, -54, 0, 20, 54, 4, "gunmetal2")
+    for y in (-46, 0, 46):
+        for x in (-20, 17):
+            m.box(x, y - 3, 4, x + 3, y + 3, 56, "corv_navy")
+        for z in (6, 30):
+            m.box(-20, y - 3, z - 2, 20, y + 3, z, "gold2")
+    for z in (15, 40):
+        for x in (-9, 9):
+            m.cylinder((x, -48, z), 8, 66, "y", "gunmetal")
+            m.cylinder((x, -46, z), 8.4, 4, "y", "gold2")
+            m.cylinder((x, 6, z), 8.4, 4, "y", "red2")
+            for k in range(26):
+                m.cylinder((x, 18 + k, z), 8 * math.sqrt(1 - (k / 27.0) ** 2), 1, "y", "steel2" if k < 20 else "gold2")
+    return m
 
 
 def piano():
@@ -234,11 +333,16 @@ def drone():
 
 
 def turbot_deck():
-    """Checked tiles in the shop, boards behind the counter, and a square of
-    deck in the back that sounds hollow."""
+    """Checked tiles in the shop, boards behind the counter, bunks under the
+    roots of the prongs, and the cockpit out on her cheek."""
     d, at, _ = deck(SHAPES["turbot"], "wood_warm2")
+    d.nose, d.fore = 2, 0
     n = grain(d, 411)
-    bridge(d, at, "teal2", "atlas_green2", "ivory2")
+    b = d.area(7, 2, 25, 5)
+    d.put(b, "wood_warm2")
+    d.planks(b, ("wood_warm2", "wood_warm"), "bark2", 8, "x", 6)
+    rug(d, 13.2, 3.0, 17.0, 4.7, "teal2", "ivory2", 0.15)
+    flight(d, 25, 0, 28, 5, "teal2", "atlas_green2", "ivory2")
     h = rooms(at, "hab")
     k = 0.5
     t = (np.floor(d.X / k) + np.floor(d.Y / k)) % 2 == 0
@@ -246,14 +350,19 @@ def turbot_deck():
     d.put(h & t, "teal2")
     d.put(h & ((np.mod(d.X, k) < 0.03) | (np.mod(d.Y, k) < 0.03)), "ter_conc")
     d.put(h & (n > 0.985), "ochre2")
-    d.put(d.area(9.0, 5, 15, 7.6) & h, "bark")
-    d.planks(d.area(9.0, 5, 15, 7.6) & h, ("bark", "wood_warm2"), "bark2", 8, "x", 5)
+    q = d.area(14.5, 5, 20.0, 7.2) & h
+    d.put(q, "bark")
+    d.planks(q, ("bark", "wood_warm2"), "bark2", 8, "x", 5)
+    q = d.area(25, 5, 28, 9)                                                   # the way out to the cockpit
+    d.put(q, "teal2")
+    d.plates(q, (26.5,), (7.0,), "atlas_green2")
+    d.put(q & (np.abs(np.abs(d.X - 26.5) - 1.1) < 0.05), "ivory2")
     w = rooms(at, "workdeck")
     d.put(w, "floor3")
-    d.plates(w, (3.5, 8.5, 13.5), (13.0,), "dark")
+    d.plates(w, (9, 14.5, 20), (13.0,), "dark")
     d.put(w & (n > 0.98), "rust2")
-    d.grate(d.area(1.4, 14.0, 15.6, 14.5), "steel2", "dark", 4)
-    hold(d, rooms(at, "cargo"), 15, 18, ((3, 16, 4, 2), (10, 16, 4, 2)), "hdeck2", "dark", "teal2", 413)
+    d.grate(d.area(7.4, 14.55, 23.6, 14.95) & w, "steel2", "dark", 4)
+    hold(d, rooms(at, "cargo"), 15, 18, ((8, 16, 5, 2), (16, 16, 5, 2)), "hdeck2", "dark", "teal2", 413)
     return d
 
 
@@ -382,9 +491,11 @@ def trap():
 
 
 PIECES = {
-    "margrave": {"piano": piano, "band": band, "supper": supper, "mirror": mirror, "candles": candles, "tailor": tailor, "shell": shell, "drone": drone,
+    "margrave": {"piano": piano, "band": band, "supper": supper, "mirror": mirror, "candles": candles, "tailor": tailor, "shell": shell, "drone": drone, "gun": gun, "shells": shells,
+                 "well": lambda: well("gold2", "corv_navy", "lamp_blue"), "part": lambda: part("corv_navy", "gunmetal2", "gold2"),
                  **cots(CRV, ("bark", "ivory", "corv_navy", "gold2", None, 6), ("bark", "ivory", "red2", "gold2", book, 5))},
     "turbot": {"fryer": fryer, "ice": ice, "booth": booth, "drive": drive, "trap": trap,
+               "well": lambda: well("rusty", "ivory2", "lamp_amber"), "part": lambda: part("ivory2", "teal2", "rusty"),
                **cots(TID, ("wood_warm2", "ivory2", "teal2", "ivory", None, 6), ("wood_warm2", "ivory2", "rusty", "ochre", bear, 7))},
 }
 DECKS = {"margrave": margrave_deck, "turbot": turbot_deck}

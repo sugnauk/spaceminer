@@ -1,8 +1,8 @@
 {
  "name": "vx_sn_turbot",
  "voxel": 1.5,
- "w": 252,
- "h": 98,
+ "w": 124,
+ "h": 116,
  "pad": 1,
  "depth": 34,
  "volume_atlas": true,

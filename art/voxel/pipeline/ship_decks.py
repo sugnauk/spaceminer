@@ -157,8 +157,8 @@ class Deck:
     def outline(self, spans):
         """Nothing outside the rooms of a deck in its hull's shape: from row,
         to row, columns left out either side."""
-        for y0, y1, ins in spans:
-            self.gone |= self.area(0, y0, self.cols, y1) & ((self.X < ins) | (self.X >= self.cols - ins))
+        for y0, y1, *ins in spans:
+            self.gone |= self.area(0, y0, self.cols, y1) & ((self.X < ins[0]) | (self.X >= self.cols - ins[-1]))
 
     def slabs(self, ship):
         out = {}

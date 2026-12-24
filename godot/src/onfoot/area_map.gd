@@ -70,7 +70,7 @@ const KIOSK_ICON := {"tower": "records", "contract": "jobs", "mission": "jobs", 
 const DARK := Color("#050b12")        # rooms you haven't seen yet
 const DISTRICT_COL := {"port": Color("#e1cf82"), "market": Color("#ff7ab8"), "show": Color("#56d8ff")}
 const SHIP_ROOM := {"nose": "Cockpit", "bridge": "Bridge", "hab": "Quarters", "cargo": "Cargo bay", "hall": "Cabin", "cell": "Cells",
-	"crew": "Crew bay", "med": "Med bay", "bay": "Shuttle bay", "engine": "Engine room"}
+	"crew": "Crew bay", "med": "Med bay", "bay": "Shuttle bay", "engine": "Engine room", "magazine": "Magazine"}
 
 var g
 var dest := {}                  # {venue, floor, p, name}

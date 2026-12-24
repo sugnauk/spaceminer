@@ -133,60 +133,48 @@ def margrave():
     return n.m
 
 
-def panels(n):
-    """The scanner's two boards."""
-    # port of it the hold, a lamp a box; starboard what it hears
-    n.box(-2.35, 0.86, -0.9, 1.5, 0, 12, "ivory2")
-    n.box(-2.35, 1.45, -1.0, 1.5, 10, 12, "rusty")
-    n.box(-1.92, 0.92, -1.28, 1.44, 12, 13, "dark")
-    for i in range(4):
-        for j in range(3):
-            n.box(-1.87 + i * 0.15, 0.97 + j * 0.15, -1.77 + i * 0.15, 1.07 + j * 0.15, 13, 14, "umbra_seam" if (i, j) == (3, 0) else ("teal_glow", "lamp_amber", "teal2")[(i + j * 2) % 3])
-    n.box(0.9, 0.86, 2.35, 1.5, 0, 12, "ivory2")
-    n.box(1.0, 1.45, 2.35, 1.5, 10, 12, "rusty")
-    n.box(1.28, 0.92, 1.92, 1.44, 12, 13, "dark")
-    for k in range(6):
-        n.box(1.33 + k * 0.095, 1.38 - (0.12 + (k * 5) % 4 * 0.09), 1.39 + k * 0.095, 1.38, 13, 14, "lamp_green" if k != 3 else "lamp_red")
-
-
 def turbot():
+    """As narrow as the cockpit on her side: the scope fills it, and the
+    plumbing goes round behind."""
     s = S["tid"]
-    n = bay("turbot", "bow", 1.2, 24, 7)
-    n.deck(s, ("floor3", "dark", "hdeck2"), [(-1.6, 1.3, 1.6, 1.7)])
+    n = bay("turbot", "bow", 0.5, 24, 3)
+    n.deck(s, ("floor3", "dark", "hdeck2"), [(-0.8, 1.35, 0.8, 1.7)])
     n.glass(s)
-    q = bank(n, 0.98, 12, "ivory2", "rusty", "gunmetal2")
-    n.on(q & (n.X < -1.9) & (n.Y > 0.2) & (n.Y < 0.75), "teal2", 12)               # panels off three other ships
-    n.on(q & (n.X > 1.2) & (n.Y < 0.2), "red2", 12)
-    run(n, 0.18, 15, 2.4, "copper", "gunmetal2", 0.6)
-    run(n, 0.4, 14, 1.4, "steel2", "rusty", 0.85)
-    y0, r = 0.42, 1.06                                                         # the scope, let into the bank
-    n.box(-1.3, n.top + 0.4, 1.3, y0, 0, 12, "ivory2")
-    n.box(-2.2, y0 - 0.5, 2.2, y0 + 0.1, 0, 12, "ivory2")
+    q = bank(n, 0.5, 12, "ivory2", "rusty", "gunmetal2")
+    n.on(q & (n.X < 0) & (n.Y > 0.3) & (n.Y < 0.9), "teal2", 12)                   # panels off three other ships
+    n.on(q & (n.X > 0) & (n.Y > -0.9) & (n.Y < -0.3), "red2", 12)
+    run(n, 0.1, 15, 2.2, "copper", "gunmetal2", 0.6)
+    run(n, 0.28, 14, 1.3, "steel2", "rusty", 0.85)
+    y0, r = 0.42, 0.98                                                         # the scope, let into the bank
+    n.box(-0.9, n.top + 0.4, 0.9, y0, 0, 12, "ivory2")
     d, a = polar(n, 0, y0)
-    panels(n)
-    n.m.g[d < r + 0.1, DECK:DECK + 13] = M["gunmetal2"]
-    n.m.g[(d < r + 0.1) & (np.mod(a, 30) < 8), DECK + 12] = M["steel"]
-    n.m.g[(d < r) & (d > r - 0.13), DECK + 12:DECK + 15] = M["copper"]
-    face = d < r - 0.13
+    n.m.g[d < r + 0.08, DECK:DECK + 13] = M["gunmetal2"]
+    n.m.g[(d < r + 0.08) & (np.mod(a, 30) < 8), DECK + 12] = M["steel"]
+    n.m.g[(d < r) & (d > r - 0.12), DECK + 12:DECK + 15] = M["copper"]
+    face = d < r - 0.12
     n.m.g[face, DECK + 12:] = 0
     n.m.g[face, DECK + 11] = M["dark"]
     n.m.g[face & (np.mod(a + 75, 360) < 40) & (d > 0.06), DECK + 11] = M["teal2"]
-    for k in (0.3, 0.6, 0.88):
+    for k in (0.28, 0.55, 0.8):
         n.m.g[np.abs(d - k) < 0.018, DECK + 11] = M["teal_glow"]
-    n.m.g[face & (d > r - 0.24) & (np.mod(a + 1.5, 30) < 3), DECK + 11] = M["ivory"]
-    n.pipe([(0, y0, 12), (0.3, y0 - 0.82, 12)], 0.7, "teal_glow")
-    for x, y, c in ((-0.45, -0.3, "lamp_red"), (-0.3, 0.42, "lamp_red"), (0.5, 0.2, "lamp_red"), (0.18, -0.33, "lamp_amber")):   # patrols, and a customer
+    n.m.g[face & (d > r - 0.22) & (np.mod(a + 1.5, 30) < 3), DECK + 11] = M["ivory"]
+    n.pipe([(0, y0, 12), (0.27, y0 - 0.76, 12)], 0.7, "teal_glow")
+    for x, y, c in ((-0.42, -0.28, "lamp_red"), (-0.28, 0.4, "lamp_red"), (0.46, 0.18, "lamp_red"), (0.17, -0.31, "lamp_amber")):   # patrols, and a customer
         n.drum(x, y0 + y, 2, 11, 13, c)
+    f = n.top + 0.98                                                           # ahead of it the board: a lamp a box in the hold, and what she hears
+    n.box(-0.86, f - 0.34, -0.08, f + 0.14, 12, 14, "dark")
+    for i in range(4):
+        for j in range(2):
+            n.box(-0.8 + i * 0.17, f - 0.28 + j * 0.2, -0.69 + i * 0.17, f - 0.16 + j * 0.2, 14, 15, "umbra_seam" if (i, j) == (3, 0) else ("teal_glow", "lamp_amber", "teal2")[(i + j * 2) % 3])
+    n.box(0.08, f - 0.34, 0.86, f + 0.14, 12, 14, "dark")
+    for k in range(6):
+        n.box(0.14 + k * 0.115, f + 0.1 - (0.1 + (k * 5) % 4 * 0.08), 0.21 + k * 0.115, f + 0.1, 14, 15, "lamp_green" if k != 3 else "lamp_red")
     for sx in (-1, 1):
-        n.hose((sx * 0.75, y0 - 0.85, 14), (sx * 1.75, y0 - 0.62, 13), -3, 2, ("copper", "copper", "dark"))
-        n.hose((sx * 1.0, y0 + 0.4, 9), (sx * 1.35, 1.0, 6), 1, 1.6, ("red2", "red2", "dark"))
-    x = n.half(1.2) - 1.1
-    for k in range(3):
-        gauge(n, -(n.half(1.4 - k * 0.4) - 1.08), 1.4 - k * 0.4, 12, 4, ("lamp_green", "ivory", "lamp_amber")[k])
-    valve(n, x, 1.35, 17, "red2")
-    valve(n, n.half(0.8) - 1.08, 0.88, 17, "opt_yellow")
-    n.box(-1.75, n.top + 0.9, -1.35, n.top + 1.2, 12, 14, "hazard")               # a patch, and what was used to put it on
-    spanner(n, 1.65, n.top + 1.12, 12)
+        n.hose((sx * 0.7, f + 0.2, 13), (sx * 1.3, y0 - 0.5, 13), -2, 1.6, ("copper", "copper", "dark"))
+    for k in range(2):
+        gauge(n, -(n.half(1.3 - k * 0.5) - 0.56), 1.3 - k * 0.5, 12, 3.6, ("lamp_green", "ivory")[k])
+    valve(n, n.half(1.2) - 0.58, 1.25, 17, "red2")
+    valve(n, n.half(0.7) - 0.58, 0.75, 17, "opt_yellow")
     return n.m
 
 

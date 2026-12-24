@@ -124,10 +124,10 @@ func lay_out():
 				_add(str(s.kind), s.p, float(s.face), s.by, str(s.kind) == "seat")
 			return
 		props = ship.props
-		var b0: int = maxi(0, ship.first_row("bridge"))
+		var b0: int = maxi(0, ship.hb)
 		var nose := -PI * 0.5
-		_add("helm", ship.tile(ship.cc + 1.6, b0 + 1.6), nose)
-		_add("helm", ship.tile(ship.cc - 1.6, b0 + 1.6), nose)
+		_add("helm", ship.tile(ship.hx + 1.6, b0 + 1.6), nose)
+		_add("helm", ship.tile(ship.hx - 1.6, b0 + 1.6), nose)
 		for i in range(4):
 			_add("gun", g.damage.spot_pos(ship, "weapons") + Vector2((-1.0 if i % 2 == 0 else 1.0) * 22.0, 14.0 * float(i / 2)), PI if i % 2 == 0 else 0.0)
 		_add("engine", g.damage.spot_pos(ship, "engines") + Vector2(0, 12), nose)

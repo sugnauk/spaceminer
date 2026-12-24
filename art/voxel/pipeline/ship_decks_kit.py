@@ -19,12 +19,13 @@ def deck(shape, base):
     cols, rooms = shape
     d = Deck(cols, sum(r[1] for r in rooms), base)
     at, top, y, spans = {}, {}, 0, []
-    for kind, n, ins in rooms:
+    for kind, n, *ins in rooms:
+        ins, east = ins[0], ins[-1]                                           # columns left out, port and starboard
         k, i = kind, 2
         while k in at:
             k, i = "%s%d" % (kind, i), i + 1
-        at[k], top[k] = d.area(ins, y, cols - ins, y + n), y
-        spans.append((y, y + n, ins))
+        at[k], top[k] = d.area(ins, y, cols - east, y + n), y
+        spans.append((y, y + n, ins, east))
         y += n
     d.outline(spans)
     return d, at, top
