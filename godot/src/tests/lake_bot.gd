@@ -71,7 +71,7 @@ func _cross(way: String):
 	_start()
 	if _heed():
 		return
-	if w.seeks() and w.by_you and h.rock(sc.player.p).is_empty() and w.p.distance_to(sc.player.p) < 260.0 and rng.randf() < care:
+	if h.lake.wet.is_empty() and w.seeks() and w.by_you and h.rock(sc.player.p).is_empty() and w.p.distance_to(sc.player.p) < 260.0 and rng.randf() < care:
 		return                                             # stands still
 	var at: Vector2 = h.clock + Vector2(0, 24)
 	if way == "pull":

@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_crane_board",
+ "voxel": 1.5,
+ "w": 154,
+ "h": 12,
+ "pad": 1,
+ "depth": 100,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
