@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_dig_pit",
+ "voxel": 1.5,
+ "w": 174,
+ "h": 120,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

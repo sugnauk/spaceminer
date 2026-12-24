@@ -62,9 +62,11 @@ func fresh():
 		g.titans.clear()
 		g.msiege.clear()
 	g.mothers.clear()
+	g.freight.clear()
 	g.dens.clear()
 	g.kith.clear()
 	g.ojobs.clear()
+	g.tjobs.clear()
 	g.chop.clear()
 	g.heists.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
@@ -117,6 +119,8 @@ const GROUPS := {
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
 	"mining": "res://src/tests/tests_mining.gd",
+	"cargo": "res://src/tests/tests_cargo.gd",
+	"freight": "res://src/tests/tests_freight.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"duels": "res://src/tests/tests_duels.gd",
@@ -135,6 +139,7 @@ const GROUPS := {
 	"adverts": "res://src/tests/tests_adverts.gd",
 	"air": "res://src/tests/tests_air.gd",
 	"wear": "res://src/tests/tests_wear.gd",
+	"wonders": "res://src/tests/tests_wonders.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
 	"fields": "res://src/tests/tests_fields.gd",
@@ -152,6 +157,7 @@ const GROUPS := {
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
+	"thessil": "res://src/tests/tests_thessil.gd",
 	"legacy": "res://src/tests/tests_legacy.gd",
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
@@ -1091,7 +1097,8 @@ func test_jobs():
 			continue
 		kinds[str(o.kind)] = true
 		ok(float(o.reward.credits) > 0.0 and int(o.tier) >= 0 and int(o.tier) <= 2, "mission %s has a tier and pays" % o.kind)
-		if J.is_field(o) and int(o.planet) == int(g.S.current):
+		# (a freight charter loads here: where it takes the train is what counts)
+		if J.is_field(o) and int(o.get("to", o.planet) if str(o.kind) == "freight" else o.planet) == int(g.S.current):
 			away = false
 	for k in ["deliver", "extract", "jumpers", "salvage", "prospect"]:
 		ok(kinds.has(k), "the board posts %s missions" % k)
@@ -3170,7 +3177,7 @@ func test_ferries():
 func test_perf():
 	var VW = preload("res://src/art/voxel_world.gd")
 	var same := true
-	for k in range(VW.ROCK_VARIANTS):
+	for k in range(VW.ROCK_VOLUMES):
 		var a: Dictionary = VW.load_volume(k)
 		var b: Dictionary = VW.decode_volume(k)
 		for key in ["s", "z", "top", "bot", "tmat", "mat", "foot", "under", "ao", "tips", "top_max"]:

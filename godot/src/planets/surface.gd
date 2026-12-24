@@ -17,6 +17,7 @@ extends "res://src/stations/derelict.gd"
 ## {site_key, pad}; leaving calls g.landing.take_off() (the ascent), or
 ## falls back to the scene exit when there is no landing module.
 
+const Gangway := preload("res://src/art/gangway.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
@@ -30,6 +31,7 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
+const Wonders := preload("res://src/art/wonders.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
@@ -44,6 +46,9 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const CityCompany := preload("res://src/planets/city_company.gd")
+const Regulars := preload("res://src/stations/regulars.gd")
+const Neighbours := preload("res://src/stations/neighbours.gd")
 const CityAdverts := preload("res://src/planets/city_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
@@ -59,6 +64,7 @@ const Gear := preload("res://src/art/landing_gear.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
 const StreetJobs := preload("res://src/planets/street_jobs.gd")
 const FieldJobs := preload("res://src/planets/field_jobs.gd")
+var way_k := 1.0                 # your ship's ramp or stairs: 1 down (you have just come out), 0 away
 var pfly = null                  # v0.181 the flown final approach or lift-off here (pad_fly.gd)
 
 const SF_ZOOM := 3.0             # a little further out than the stations (3.4)
@@ -66,6 +72,7 @@ var zoom := SF_ZOOM               # dev: --surface-zoom for wide review shots
 const STEP_UP := 0.4             # terrace levels you can step in one move (ramps only)
 const SEE_OVER := 0.45           # terrain this far above both ends blocks sight and shots
 const CUT_T := 4.0               # seconds to cut a salvage part free by hand
+const WAY_IN := 22.0             # how far under the stern the sill of her ramp is
 const SHIP_R := 46.0             # stand this close to the ramp to board
 const SKY_SHARE := 0.3           # most of the screen the sky may take at the back ridge
 const NPC_SPEED := 34.0
@@ -121,6 +128,8 @@ const Flagship := preload("res://src/planets/flagship.gd")
 var store = null                  # the walk-in flagship stores of an outpost (flagship.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
+var mingle = null                 # who stops to talk (city_company.gd)
+var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -293,6 +302,10 @@ func setup(game, o := {}):
 	if map.has("keepers"):
 		talk = CrowdTalk.new(g, g.db.system_of(int(g.S.current)), func(p): return world.position + (p - Vector2(0, (ground_lift(p) + 34.0) * vox.view_tan)) * world.scale)
 		add_child(talk)
+	if street == null and contract.is_empty() and not npcs.is_empty() and str(site.get("faction", "")) != "vharr":
+		if day != null:
+			_regulars()
+		mingle = CityCompany.new(self)
 	add_child(hud)
 	suit = SuitHud.new(g)
 	hud.add_child(suit)
@@ -325,6 +338,27 @@ func setup(game, o := {}):
 		if ship_len > 0.0:
 			start_pad_fly("in")
 	_process(0.0)
+
+## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
+## near, away as you walk off, and up before she lifts.
+func step_way(dt: float):
+	var near_it: bool = pfly == null and not driving() and player.p.distance_to(ramp_p) < Gangway.REACH + ship_way_out()
+	var was := way_k
+	way_k = move_toward(way_k, 1.0 if near_it else 0.0, dt / (1.5 if pfly == null else 0.5))
+	if visible_at(ramp_p, 200.0) and g.get("audio") != null and not g.smoke:
+		if was <= 0.0 and way_k > 0.0 or was >= 1.0 and way_k < 1.0:
+			g.audio.play("hangar_seal", Vector2.ZERO, -14.0)
+		elif was < 1.0 and way_k >= 1.0:
+			g.audio.play("clamp", Vector2.ZERO, -12.0)
+
+func ship_way_out() -> float:
+	return 2.0 * T
+
+func draw_way(v):
+	var maker: String = Gangway.maker_of(g.db, ship_model)
+	if maker != "" and way_k > 0.0:
+		var c: Vector2 = ship_pad.c
+		Gangway.outside(v, maker, c + Vector2(0, ship_len * 0.5 - WAY_IN), way_k, ground_lift(c), c.y + ship_len * 0.45)
 
 ## The flown final approach ("in") or lift-off ("out") over this site.
 func start_pad_fly(how: String):
@@ -535,7 +569,7 @@ func _ride(to: String):
 ## (stations/carriage.gd), the camera follows it down the line, and you walk off
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
-const TRAIN_Y := 10.4 * 24.0      # the line
+const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
 var train_ads: Array = []         # what the cars wear: [middle car, front and back] by turns (city_adverts.gd)
 var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
@@ -547,7 +581,7 @@ func _train(at: String) -> Carriage:
 		var c := Carriage.new("train", "vx_city_train", "vx_city_traindoor", trains.size() * 2 + 1)
 		if not train_ads.is_empty():
 			c.ads = train_ads[trains.size() % train_ads.size()][0]
-		c.p = Vector2(map.stops[at].x, TRAIN_Y)
+		c.p = Vector2(map.stops[at].x, float(map.get("train_y", TRAIN_Y)))
 		c.z = ground_lift(c.p)
 		trains[at] = c
 	return trains[at]
@@ -724,6 +758,27 @@ const MISSION_LOOKS := {
 		"ranges": Color(0.35, 0.26, 0.24), "fog": Color(0.6, 0.4, 0.32, 0.6), "lamp": Color(1.0, 0.45, 0.15), "lamp_k": 1.1, "lamp_r": 160.0},
 }
 
+## The air out here (art/air.gd): sun coming down between the trees, clouds
+## going over open ground, and in a capital the neon standing in wet air and
+## on wet streets. [clouds, rays, dust] by what grows there; the hour and the
+## mist's colour come from the look.
+const WILD_AIRS := {"meadow": [0.34, 0.25, 0.25], "woodland": [0.2, 0.75, 0.5], "savanna": [0.3, 0.3, 0.4], "marsh": [0.22, 0.55, 0.5],
+	"beach": [0.24, 0.2, 0.0], "jungle": [0.14, 0.95, 0.6], "desert": [0.12, 0.0, 0.3], "oasis": [0.12, 0.35, 0.3], "badlands": [0.26, 0.15, 0.3],
+	"ironwood": [0.28, 0.35, 0.4], "ashland": [0.36, 0.0, 0.6], "emberwood": [0.26, 0.4, 0.7], "fungal": [0.22, 0.6, 0.9], "mire": [0.3, 0.5, 0.7],
+	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0]}
+const DRY_CITIES := ["desert", "metallic", "volcanic"]          # it hasn't rained here in years
+func air_mood() -> Dictionary:
+	if map.has("areas"):
+		return {"glow": 1.0, "life": 1.4, "haze": 0.18, "haze_col": (look.haze as Color).lerp(Color(1.0, 0.8, 0.95), 0.45), "bleed": 0.35, "motes": 0.3, "edge": 0.34,
+			"wet": 0.12 if str(site.get("ptype", "")) in DRY_CITIES else 0.85, "hush": str(mission.type) == "none"}
+	if int(map.biome) == 1:
+		return {"haze": 0.0, "edge": 0.34}             # no air to hang in
+	var a: Array = WILD_AIRS.get(Biomes.key_of(site), [0.2, 0.2, 0.2])
+	var clear := 1.0 - float(wx.strength)
+	var day := clampf(float(look.sun_power) * 2.2 - 0.6, 0.0, 1.0) * clear
+	return {"clouds": float(a[0]) * day, "rays": float(a[1]) * day, "motes": float(a[2]) * clear,
+		"haze_col": (look.haze as Color).lerp(look.sun_col, 0.5), "haze": 0.08 + 0.1 * float(a[1]) * clear}
+
 func mission_look(lk: Dictionary):
 	var kind := str(map.get("kind", ""))
 	if kind == "den" and str(map.get("beast", "")) == "kraken":
@@ -888,11 +943,12 @@ func generate():
 		mission["crates"] = g.sites.opened(str(site.key))      # what you emptied stays empty for a while
 	restore_crates()
 	var town: bool = map.has("keepers")       # a capital city, not an outpost
+	var mix: Dictionary = Neighbours.mix(g, int(g.db.system_of(int(g.S.current)))) if g != null and g.get("S") != null else {}
 	for p in map.npcs:
 		var nd := {"p": p, "to": p, "face": rng.randf() * TAU, "walk": 0.0, "wait": rng.randf_range(0.0, 3.0), "moving": false,
 			"model": "plate" if npcs.size() % 4 == 0 and not town else "folk"}
 		var nk := npcs.size()
-		nd["folk"] = Folk.make(("officer" if nk % 8 == 3 else "town") if town else ["officer", "engineer", "dockhand", "flannel", "medic", "engineer"][nk % 6], int(site.seed) % 100003 + nk * 31)
+		nd["folk"] = Neighbours.make(mix, ("officer" if nk % 8 == 3 else "town") if town else ["officer", "engineer", "dockhand", "flannel", "medic", "engineer"][nk % 6], int(site.seed) % 100003 + nk * 31)
 		if nd.model == "plate":
 			var si := int(g.db.system_of(int(g.S.current))) if g != null and g.get("S") != null else -1
 			var st: Dictionary = FactionStyle.station(FactionStyle.station_key(g, si))
@@ -1453,6 +1509,7 @@ func _process(dt: float):
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
+	step_way(dt)
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
 	busy = busy or (g.get("entrances") != null and g.entrances.on())      # looking out over a new city
@@ -1478,7 +1535,10 @@ func _process(dt: float):
 	if street != null and pfly == null:
 		street.step(dt)
 	if talk != null:
-		talk.step(dt, player.p, npcs, leaving or modal != null or pfly != null or driving() or near is Dictionary)
+		var hush: bool = leaving or modal != null or pfly != null or driving()
+		talk.step(dt, player.p, npcs, hush or near is Dictionary)
+		if regulars != null:
+			regulars.step(dt, player.p, hush)
 	fauna.step(dt)
 	if giant != null:
 		giant.step(dt)
@@ -1487,6 +1547,7 @@ func _process(dt: float):
 	step_crew(dt)
 	acts.step(dt)
 	glimmer.step(dt)
+	sprig.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
@@ -1578,6 +1639,20 @@ func mouse_room() -> Vector2:
 	var q: Vector2 = (m - world.position) / world.scale
 	return q + Vector2(0, (GUN_H + ground_lift(player.p)) * vox.view_tan)
 
+## A few of the crowd are always here, each in a stretch of street of their own.
+func _regulars():
+	regulars = Regulars.new(g, "site:" + str(site.key), talk, func(n): return visible_at(n.p, 0.0) and not _behind(n.p))
+	var hub: Vector2 = map.focus
+	var from: Array = npcs.filter(func(n): return n.has("zone") and str(n.model) == "folk" and str(n.folk.job) != "officer" and not n.has("rt") and not n.has("face_id") and not blocked(n.p, 6.0) and not _behind(n.p))
+	from.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(hub) < (b.p as Vector2).distance_squared_to(hub))
+	regulars.seat(day.mix, from.slice(0, 48))
+	for n in regulars.all:
+		n.zone = (n.zone as Rect2).intersection(Rect2(n.p - Vector2(90, 90), Vector2(180, 180)))
+
+## Does something stand in front of p, between it and you (a billboard, a machine)?
+func _behind(p: Vector2) -> bool:
+	return props.any(func(pr): return absf((pr[1] as Vector2).x - p.x) < 44.0 and (pr[1] as Vector2).y - p.y > 2.0 and (pr[1] as Vector2).y - p.y < 64.0)
+
 ## Townsfolk and security wander the plaza.
 func step_npcs(dt: float):
 	var whole := bool(map.get("whole", false))
@@ -1589,6 +1664,11 @@ func step_npcs(dt: float):
 			continue                    # running for cover
 		if day != null and n.has("rt"):
 			day.person(n, dt)
+			continue
+		if n.has("hail"):
+			n.face = Gait.turn(float(n.face), (player.p - n.p).angle(), dt, 6.0)
+			continue                    # stops to greet you
+		if mingle != null and mingle.step(n, dt):
 			continue
 		n.wait = float(n.wait) - dt
 		if float(n.wait) <= 0.0:
@@ -2304,6 +2384,9 @@ func draw_room(v):
 	for a in giants:
 		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
 			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
+	for a in map.get("wonders", []):
+		if Wonders.seen(a, view_rect):
+			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)
 	for o in ore_nodes:
 		if visible_at(o.p, 50.0):
 			var hl := 0.25 if near is Dictionary and near.get("ref") == o else 0.0
@@ -2352,6 +2435,7 @@ func draw_room(v):
 		var paint := ship_paint()
 		Parts.put_hull(v, ship_model, c0, -PI * 0.5, ship_k, paint, ground_lift(c0) + 3.0, c0.y + ship_len * 0.45, g.vworld.fit.parts.parked() if g != null and g.get("vworld") != null and not g.S.is_empty() else null)
 		Gear.draw(v, ship_model, c0, -PI * 0.5, ship_k, 1.0, 0.0, ground_lift(c0), c0.y + ship_len * 0.45, paint)
+		draw_way(v)
 		v.add_light(ramp_p, ground_lift(ramp_p) + 12.0, 70.0, Color(0.5, 0.9, 1.0), 0.8)
 	_traffic_draw(v)
 	if map.has("stops"):
@@ -2360,6 +2444,8 @@ func draw_room(v):
 		depth.draw(v)
 	if store != null:
 		store.draw(v)
+	if map.has("marks"):
+		Gen.towns().draw(self, v)
 	if day != null:
 		day.draw(v)
 	flora.draw(v)
@@ -2393,7 +2479,12 @@ func draw_room(v):
 				if day != null:
 					var a: String = day.arms(n)
 					arms = arms if a == "-" else a
+				if mingle != null and not n.has("hail"):
+					var c: String = mingle.arms(n)
+					arms = arms if c == "-" else c
 				var turn := Folk.toward(n.p, float(n.face), player.p) if near_you or n.has("hail") else Folk.glance(n.folk, t) * (0.5 if n.moving else 1.0)
+				if n.get("ring") != null and not n.moving and not n.has("hail") and not n.has("heed"):
+					turn = mingle.turn(n)
 				Folk.draw(v, n.folk, n.p, n.face, ground_lift(n.p), n.p.y + 0.1, float(n.walk), n.moving, arms, str(n.get("legs", "")), turn)
 				continue
 			if base == "plate":              # the landing zone's guards, in a set of their own
@@ -2421,6 +2512,7 @@ func draw_room(v):
 	feel.draw(v)
 	acts.draw(v)
 	glimmer.draw(v)
+	sprig.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights: the nearest lamps, your suit lamp, muzzle flashes
 	var ls: Array = (map.lamps as Array).duplicate() if lmap == null else []
@@ -2514,6 +2606,8 @@ func draw_shade():
 		depth.shade(shade)
 	if store != null:
 		store.shade(shade)
+	if map.has("bridges"):
+		Gen.towns().shade(self, shade)
 	if day != null:
 		day.shade(shade)
 	fauna.shade()

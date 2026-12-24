@@ -109,6 +109,9 @@ func _go(n: Dictionary, to: Vector2, tail := []) -> bool:
 	n.state = "walk"
 	return true
 
+func _walk_up(n: Dictionary, to: Vector2, _lane: int) -> bool:
+	return _go(n, to, [to])
+
 func _anywhere(f: int) -> Vector2:
 	var ids: Array = way(f)[1]
 	if ids.is_empty():
@@ -124,7 +127,7 @@ func _start(n: Dictionary):
 	n.state = "idle"
 	n.t = rng.randf_range(0.0, 3.0)
 	if rng.randf() < 0.85 and want in ["sit", "browse", "lean", "watch"]:
-		var s := _free_spot(f, want)
+		var s := _free_spot(f, want, people(n))
 		if not s.is_empty():
 			s.taken = n
 			n.spot = s
@@ -144,6 +147,7 @@ func step_npc(n: Dictionary, dt: float):
 	super(n, dt)
 
 func _leave(n: Dictionary):
+	Circle.leave(n)
 	if not n.q.is_empty():
 		var q: Dictionary = n.q
 		if int(n.qi) >= 0 and is_same(q.occ[int(n.qi)], n):
@@ -213,13 +217,15 @@ func choose(n: Dictionary):
 			return
 		if room.day.sleeps(n) and _to_bed(n):
 			return
+	if or_rng.randf() < CHAT and _chat(n):
+		return
 	var want := _pick(n)
 	if want == "queue":
 		if _join_queue(n, false):
 			return
 		want = "browse"
 	if want != "wander":
-		var s := _free_spot(f, want)
+		var s := _spot_for(n, want)
 		if not s.is_empty() and _go(n, s.p, s.get("via", []) + [s.p]):
 			s.taken = n
 			n.spot = s

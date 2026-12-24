@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_orrery_column",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 46,
+ "pad": 1,
+ "depth": 72,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

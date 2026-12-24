@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_scales_post",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 26,
+ "pad": 1,
+ "depth": 112,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

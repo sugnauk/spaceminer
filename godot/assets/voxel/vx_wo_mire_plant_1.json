@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_mire_plant_1",
+ "voxel": 1.5,
+ "w": 124,
+ "h": 92,
+ "pad": 1,
+ "depth": 110,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
