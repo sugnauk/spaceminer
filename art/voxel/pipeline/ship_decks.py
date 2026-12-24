@@ -41,7 +41,7 @@ line3 = KL.line3
 HLX, TID, WAR = S["hlx"], S["tid"], S["war"]
 SLAB = 11
 MORE = ("ship_decks_small", "ship_decks_dash", "ship_decks_slim", "ship_decks_medium", "ship_decks_quiet", "ship_decks_work",
-        "ship_decks_long", "ship_decks_guard", "ship_decks_night", "ship_decks_clutter", "ship_decks_large", "ship_decks_bombers", "ship_decks_liners", "ship_decks_heavy", "ship_decks_capital", "ship_decks_thessil")
+        "ship_decks_long", "ship_decks_guard", "ship_decks_night", "ship_decks_clutter", "ship_decks_large", "ship_decks_bombers", "ship_decks_liners", "ship_decks_heavy", "ship_decks_capital", "ship_decks_thessil", "ship_decks_cut")
 BASE = 3
 WALL = 22            # a partition's height over the deck
 

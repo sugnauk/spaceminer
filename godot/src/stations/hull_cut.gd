@@ -178,6 +178,8 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 		holes.append(Vector4(0.0, hole.y, stern_x, hole.w))
 		layer.material.set_shader_parameter("stern_x", stern_x)
 		door.x = 0.0                    # the way out runs through the tail
+		if ship.drawn.get("bow", false):
+			hole.z = float(s.w)         # round the bridge and the nose as well: left whole, a thin bow hangs in the air in pieces
 	_set_holes()
 	var open: Rect2 = Noses.hole(ship)
 	fore = texels(open, s, u) if open.has_area() else Vector4.ZERO

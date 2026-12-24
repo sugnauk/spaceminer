@@ -4,7 +4,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 ## `art/voxel/pipeline/`
 
-- `fine_hulls` + `fine_small` + `fine_fighters` + `fine_medium` + `fine_large` + `fine_capital` + `fine_kit` + `fine_wartech` (WarTech's nine extra ships) + `fine_corvane` (Corvane's six) + `fine_optimus` (Optimus's six miners) + `fine_helix` (Helix's six) + `fine_atlas` (Atlas's six) + `fine_tidewright` (Tidewright's six) + `fine_halcyon` (Halcyon's Mistral and Aurelia) + `fine_works` (hulls drawn with parts that move) + `fine_umbra` (the Umbra bombers and spy planes) + `fine_wear` (player ships in the fine style)
+- `fine_hulls` + `fine_small` + `fine_fighters` + `fine_medium` + `fine_large` + `fine_capital` + `fine_kit` + `fine_wartech` (WarTech's nine extra ships) + `fine_corvane` (Corvane's six) + `fine_optimus` (Optimus's six miners) + `fine_helix` (Helix's six) + `fine_atlas` (Atlas's six) + `fine_tidewright` (Tidewright's six) + `fine_halcyon` (Halcyon's Mistral and Aurelia) + `fine_works` (hulls drawn with parts that move) + `fine_umbra` (the Umbra bombers and spy planes) + `fine_cut` (six ships cut like stones: Merlin, Goshawk, Gyrfalcon, Buckler, Mace, Claymore) + `fine_wear` (player ships in the fine style)
 - `fine_fleets` + `fine_vharr` + `fine_rust` + `fine_concord` + `fine_war` (faction warships in the same style)
 - `hull_fittings` (turrets, radiators, dishes on hulls)
 - `ship_guns` (fitted ship guns by type and size)
@@ -84,7 +84,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `site_depth` (mission sites and puzzle chambers)
 - `ship_damage` (fuse boxes and welded plates for mending a ship aboard)
 - `ship_cabin` (ship interiors, a kit per maker)
-- `ship_decks` (decks drawn by hand, one per ship: the whole floor as a painting, and the pieces only that ship has) + `ship_decks_small` (the small ships') + `ship_decks_dash` + `ship_decks_slim` (more of them) + `ship_decks_medium` + `ship_decks_quiet` + `ship_decks_work` + `ship_decks_long` + `ship_decks_guard` + `ship_decks_night` (the medium ones') + `ship_decks_large` + `ship_decks_bombers` + `ship_decks_liners` + `ship_decks_heavy` + `ship_decks_capital` (the large ones') + `ship_decks_kit` (tables, chairs, shelves, benches and floors they share) + `ship_decks_clutter` (`vx_sk_large_*`: workshop machines and clutter any large deck may use)
+- `ship_decks` (decks drawn by hand, one per ship: the whole floor as a painting, and the pieces only that ship has) + `ship_decks_small` (the small ships') + `ship_decks_dash` + `ship_decks_slim` (more of them) + `ship_decks_medium` + `ship_decks_quiet` + `ship_decks_work` + `ship_decks_long` + `ship_decks_guard` + `ship_decks_night` (the medium ones') + `ship_decks_large` + `ship_decks_bombers` + `ship_decks_liners` + `ship_decks_heavy` + `ship_decks_capital` (the large ones') + `ship_decks_cut` (the six in `fine_cut`) + `ship_decks_kit` (tables, chairs, shelves, benches and floors they share) + `ship_decks_clutter` (`vx_sk_large_*`: workshop machines and clutter any large deck may use)
 - `ship_noses` (what stands between a cockpit's screens and the front of the hull, one a ship, and the sides of the bridge)
 - `ship_depth` (their deck channels, hull frames)
 - `wild_depth` (open ground on planets)
@@ -461,7 +461,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hangar_staff → `hangar.staff` (bay attendants with wands, cleaners, guards)
 - crew_life → `room.mates` (your crew aboard and at home: the table with drinks, their stations in an alarm, finding a way round furniture)
 - home_base (hub base) + base_reach → `room.reach` (using its things from any side, clicking them, walking there) + base_menu (every service on T) + armour_bench (its upgrade screen)
-- ship_decks + ship_decks_small + ship_decks_dash + ship_decks_slim + ship_decks_medium + ship_decks_quiet + ship_decks_work + ship_decks_long + ship_decks_guard + ship_decks_night + ship_decks_large + ship_decks_bombers + ship_decks_liners + ship_decks_heavy + ship_decks_capital (hand-drawn decks: `PLANS`, a row per ship with its rooms, doors, pieces, lamps and crew spots; `ship_layout` reads it)
+- ship_decks + ship_decks_small + ship_decks_dash + ship_decks_slim + ship_decks_medium + ship_decks_quiet + ship_decks_work + ship_decks_long + ship_decks_guard + ship_decks_night + ship_decks_large + ship_decks_bombers + ship_decks_liners + ship_decks_heavy + ship_decks_capital + ship_decks_cut (hand-drawn decks: `PLANS`, a row per ship with its rooms, doors, pieces, lamps and crew spots; `ship_layout` reads it)
 - ship_noses (where each ship's nose opens, its lamps and solids; `ship_layout` and `hull_cut` read it)
 - craft_bench → `bench` (the workshop bench at work: arms, the piece growing on the bed)
 - base_look (each base location's walls and dressing)
