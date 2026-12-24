@@ -14,6 +14,7 @@ extends "res://src/stations/deck_room.gd"
 const Plans := preload("res://src/stations/station_plans.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
 const Carriage := preload("res://src/stations/carriage.gd")
+const DayShift := preload("res://src/stations/day_shift.gd")
 const TramLines := preload("res://src/stations/tram_lines.gd")
 
 const WALK_Z := 6.0             # the districts stand this far over the streets
@@ -348,7 +349,44 @@ func furnish(f: int):
 			_shell(z)
 	_streets()
 	_fill()
+	start_day()
 	doorways.clear()
+
+## The station's hours (day_shift.gd). The Swarm keeps none.
+func start_day():
+	if str(rs.get("crowd", {}).get("plate", "")) == "vharr" or g.get("routines") == null:
+		return
+	day = DayShift.new(self)
+	day.build()
+
+func make_crowd(seed_: int):
+	return with_day(super(seed_))
+
+func with_day(c):
+	if day != null:
+		day.people(c)
+	return c
+
+## Where ships are loaded: your own dock, then the others.
+func dock_sites() -> Array:
+	var out: Array = []
+	for i in range(plan.docks.size()):
+		var q := dock_point((my_dock() + i) % plan.docks.size(), 9.0)
+		out.append(at(0, q.x, q.y))
+	return out
+
+## Does a tram run here?
+func on_track(p: Vector2) -> bool:
+	for tr in trams:
+		var l: Array = tr.pts
+		for k in range(l.size() - 1):
+			if Geometry2D.get_closest_point_to_segment(p, l[k], l[k + 1]).distance_to(p) < 62.0:
+				return true
+	return _on_platform(p)
+
+func near_lamps(p: Vector2) -> Array:
+	var l: Array = super(p)
+	return l if day == null else l.filter(func(q): return not day.unlit(q))
 
 ## The wall a shop that opens south backs onto; the others have a ledge.
 func _shell(z: int):
@@ -1020,6 +1058,8 @@ func flyway(f: int) -> Vector2:
 	return at(f, tower.x, tower.y + 22.0)
 
 func draw_more(v):
+	if day != null:
+		day.draw(v)
 	marks.draw(v)
 	for b in bigs:
 		var q: Vector2 = b[1]

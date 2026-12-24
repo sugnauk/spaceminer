@@ -1,0 +1,124 @@
+extends SceneTree
+## Dev tool: a station's day (stations/day_shift.gd) in pictures.
+##   xvfb-run godot --path godot -s res://tools/day_shot.gd -- out_dir SYSTEM_KEY hour:place[:secs[:zoom]] ...
+## hour: the station's clock when you get there; secs: how long you then stand
+## and wait before the picture. place: dock (the hands at work), bar (their
+## seats), a shop's id, face0 to face2 (a traveller, whom you know), deck (a street).
+## Each picture is named after its place and hour. Add "log" for what everyone
+## with a routine is doing.
+
+var game: Node
+var frame := 0
+var out := ""
+var sys_key := ""
+var stops: Array = []
+var at := -1
+var since := 0
+var zoom0 := 0.0
+var talk := false
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	out = args[0]
+	sys_key = args[1]
+	for a in args.slice(2):
+		if a == "log":
+			talk = true
+			continue
+		var q := a.split(":")
+		stops.append([float(q[0]), q[1], float(q[2]) if q.size() > 2 else 0.0, float(q[3]) if q.size() > 3 else 1.0])
+	root.size = Vector2i(320, 180)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func _dock_in(h: float):
+	var g = game
+	if g.exchange.node != null:
+		g.exchange._unmount()
+	g.S.play_time = fposmod(h - g.routines.FIRST, 24.0) * g.routines.HOUR
+	for i in range(g.routines.FACES.size()):
+		g.S.routines.met["t%d" % i] = 5
+	var wi: int = g.db.capital_planet(g.db.system_by_key(sys_key))
+	g.S.current = wi
+	for q in g.exchange.ports(wi):
+		if str(q.kind) == "exchange":
+			g.S.player = q.entry
+			var o := {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+			g.exchange._swap(g.exchange.hall_scene(o), o)
+			return
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var g = game
+	if frame == 3:
+		g.visible = false
+	if frame == 20:
+		if g.ui.get("front") != null:
+			g.ui.front.visible = false
+		g.ui.menu = false
+		g.ui.visible = false
+		g.S = g.new_state(true)
+		g.rebuild_all()
+	g.ui.visible = false
+	if g.exchange.node != null and g.exchange.node.get("panel") != null:
+		g.exchange.node.panel.visible = false
+	if frame < 60:
+		return false
+	since += 1
+	if at >= 0 and since < 12:
+		return false
+	if at >= 0:
+		RenderingServer.force_draw()
+		var s: Array = stops[at]
+		root.get_texture().get_image().save_png("%s/%s_%s_%02d.png" % [out, sys_key, s[1], int(s[0])])
+	at += 1
+	since = 0
+	if at >= stops.size():
+		OS.kill(OS.get_process_id())
+		return true
+	root.size = Vector2i(1600, 900)
+	_go(stops[at])
+	return false
+
+func _go(s: Array):
+	if at == 0:
+		_dock_in(s[0])
+	var room = game.exchange.node
+	if at == 0:
+		zoom0 = room.ZOOM
+		for i in range(60):             # out of the lift
+			room._process(0.05)
+	game.S.play_time = fposmod(s[0] - game.routines.FIRST, 24.0) * game.routines.HOUR
+	room.day.settle()
+	var d = room.day
+	var p := Vector2.ZERO
+	match s[1]:
+		"dock":
+			p = (d.sites[0].a + d.sites[0].b) * 0.5 + Vector2(0, 52)
+		"bar":
+			p = d.seats[0].p + Vector2(0, 40)
+		"face0", "face1", "face2":
+			p = d.faces[int(s[1].right(1))].p + Vector2(34, 14)
+		"deck":
+			p = room.house_fronts[room.house_fronts.size() / 2].p + Vector2(0, 70)
+		_:
+			var z := preload("res://src/stations/shop_items.gd").zone_index(s[1])
+			p = room.shop_entry(z) + Vector2(48, 26)
+	d.seen.clear()
+	room.player.p = p
+	room.player.face = -PI * 0.5
+	room.cam = p
+	room.ZOOM = zoom0 * s[3]
+	for i in range(int(s[2] * 20.0)):
+		game.S.play_time += 0.05
+		room._process(0.05)
+	for n in d.faces:                   # the frames that follow take a while
+		if n.has("hail"):
+			n.hail = 60.0
+	if talk:
+		print("%s %s %s" % [s[1], game.routines.clock(), p])
+		for n in d.hands + d.faces:
+			print("  %s %s at %s leg %s %s seen %s" % [n.get("face_id", ""), n.get("rt", {}).get("id", ""), n.get("rt", {}).get("at", ""), n.get("rt", {}).get("leg", ""), str((n.p as Vector2).round()) + " " + str(n.state), n.vis])
+		for c in d.shops:
+			print("  %-9s on %2d shut %s  way %s  %s" % [c.id, c.on, c.shut, c.way.size(), c.staff.map(func(n): return str(n.rt.want) + "/" + str(n.rt.at) + "/" + str(n.rt.leg))])

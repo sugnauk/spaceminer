@@ -415,6 +415,11 @@ func _move(n: Dictionary, dt: float):
 
 func _arrive(n: Dictionary):
 	n.moving = false
+	if n.has("rt"):                 # someone with a routine (day_shift.gd)
+		n.v = Vector2.ZERO
+		n.home = n.p
+		room.day.arrived(n)
+		return
 	if n.get("talk") != null:
 		n.v = Vector2.ZERO
 		n.home = n.p
@@ -620,7 +625,7 @@ func _across(f: int, s: Dictionary):
 	return null
 
 func _free_to_talk(n: Dictionary) -> bool:
-	return str(n.state) == "idle" and n.spot.is_empty() and n.q.is_empty() and n.path.is_empty() and n.get("talk") == null
+	return str(n.state) == "idle" and n.spot.is_empty() and n.q.is_empty() and n.path.is_empty() and n.get("talk") == null and not n.has("rt")
 
 ## Go and have a word with someone standing about: they wait, and the two
 ## face each other a while. Oruun and humans seek each other out first.
@@ -859,7 +864,7 @@ func draw(v, f: int):
 			"human" when str(n.look.helmet) != "":
 				Folk.armoured(v, _plate(n, SEALED[int(n.id) % SEALED.size()]), p, face, "sit" if sit else (Gait.pose(walk, true) if mv else "idle"), bz, order)
 			_:
-				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, walk, mv, _hands(n, mv), "sit" if sit else "", _gaze(n, mv))
+				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, walk, mv, _hands(n, mv), "sit" if sit else str(n.get("legs", "")), _gaze(n, mv))
 		if str(n.bot) != "":
 			var bp: Vector2 = n.bot_p
 			if str(n.bot) == GLIMMER:
@@ -894,6 +899,10 @@ func _plate(n: Dictionary, key: String) -> Dictionary:
 ## to (n.talk), or what they carry about.
 func _hands(n: Dictionary, mv: bool) -> String:
 	var who: Dictionary = n.look if str(n.style) == "oruun" else n.folk
+	if n.has("rt") or n.has("hail"):
+		var a: String = room.day.arms(n, mv)
+		if a != "-":
+			return a
 	if mv:
 		var r := Folk.dice(who, 1)
 		if str(n.style) == "crew" or (str(n.style) == "oruun" and str(n.look.get("job", "")) == "crew"):
@@ -912,6 +921,8 @@ func _hands(n: Dictionary, mv: bool) -> String:
 
 ## Where they look: at you for a moment as you come by, else about them.
 func _gaze(n: Dictionary, mv: bool) -> float:
+	if n.has("hail"):
+		return Folk.toward(n.p, float(n.face), room.player.p)
 	var g0 := Folk.glance(n.folk, room.t) * (0.5 if mv else 1.0)
 	if n.get("talk") != null and not n.has("heed"):      # heed: saying something about you
 		return g0 * 0.3

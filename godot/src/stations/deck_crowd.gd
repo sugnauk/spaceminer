@@ -178,8 +178,38 @@ func _join_queue(n: Dictionary, stand: bool) -> bool:
 		return true
 	return false
 
+## Home to bed, or out of the picture by a lift.
+func _to_bed(n: Dictionary) -> bool:
+	var l: Array = room.day.doors.filter(func(p): return (p as Vector2).distance_squared_to(n.p) < 490000.0)
+	if not l.is_empty():
+		var p: Vector2 = l[int(n.id) % l.size()]
+		if room.day._area(p) == room.day._area(n.p) and _go(n, p, [p]):
+			n.spot = {"kind": "lift", "p": p, "face": PI * 0.5, "taken": null}
+			return true
+	var s := _free_spot(int(n.fl), "lift")
+	if not s.is_empty() and _go(n, s.p, [s.p]):
+		n.spot = s
+		return true
+	return false
+
+func _reappear(n: Dictionary):
+	if room.day != null:
+		if n.has("rt"):
+			room.day.next(n)
+			return
+		if room.day.sleeps(n):
+			n.t = rng.randf_range(5.0, 15.0)
+			return
+	super(n)
+
 func choose(n: Dictionary):
 	var f: int = n.fl
+	if room.day != null:
+		if n.has("rt"):
+			room.day.next(n)
+			return
+		if room.day.sleeps(n) and _to_bed(n):
+			return
 	var want := _pick(n)
 	if want == "queue":
 		if _join_queue(n, false):

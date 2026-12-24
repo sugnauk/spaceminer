@@ -190,6 +190,14 @@ Every contract is at most `galaxy.LOCAL` (2) jumps from the board that posts it:
 - `terrain_gen.gdshader` paints wear, scorch and the pad number, and scours the ground round every marked pad (`pad_dist`). `surface_gen._dress_pads()` sets out corner lamps and freight at lz, outpost and claim sites.
 - Outlines on open ground never follow the tiles: `terrain.gd _fields()` turns levels, paths, ore fields and the lie of the land into two smooth textures, and `terrain_gen.gdshader` `field_at()` (a B-spline) cuts cliffs, tracks, fields and gullies along them. `SurfaceGen.nat_rise()` walks the same shape, so change both together. Patches of ground use `drift()`, not bare `vnoise`, which shows its grid. Trees cast round shadows (`city_depth.gd _cast(..., leafy)`).
 
+## People's days on a station
+
+- `stations/routines.gd` (`g.routines`, save key `routines`): the clock (an hour is a minute of play, a new game starts at 09:00, all stations share it), `HOURS` (shops that shut), `RELIEF` (shops where two keepers change over), `GANGS` (dock shifts, then `AFTER` hours in the bar), `abed()` (who sleeps when), `night()` (how far the light sinks), `FACES` (12 travellers; `faces_at()` picks three a station and never the same one in two places). `met` counts visits on which you came across someone; from `KNOWN` on they wave.
+- A shop with no row in either table keeps its one keeper always (Contract Hub, Back Room, the big stores). The tests hold that never more than half are shut. A shut shop still sells from its displays and terminal: only the counter is empty.
+- `stations/day_shift.gd` (`room.day`, null where a place has no hours: the Swarm's stations, Gallows Rock, motherships, cities): people with a routine are ordinary crowd people with `n.rt`; `station_crowd.gd _arrive()` and `deck_crowd.gd choose()` and `_reappear()` hand them to `arrived()` and `next()`. Out of sight they are put in place (`_put()`), in sight they walk (`_set_off()`). A keeper finds the way round the counter on a small grid (`_way_out()`); on the tube they go by platform (`_hub()`). `settle()` puts everyone right after the clock jumps.
+- The evening is a multiply sheet over the deck (`dusk`): never tint the voxel layer with `modulate`, its colours carry data.
+- Models `art/voxel/pipeline/day_shift.py` (`vx_ds_*`). Pictures: `tools/day_shot.gd`. Tests: `test_hours`, `test_day`, `test_day_tube` in group `station`.
+
 ## Testing
 
 Run only the groups near your change; CI runs the full suite (~5 min) on every PR. From the repo root:
