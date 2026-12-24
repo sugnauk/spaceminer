@@ -2331,6 +2331,8 @@ func draw_room(v):
 		depth.draw(v)
 	if store != null:
 		store.draw(v)
+	if map.has("marks"):
+		Gen.towns().draw(self, v)
 	flora.draw(v)
 	fauna.draw(v)
 	if giant != null:

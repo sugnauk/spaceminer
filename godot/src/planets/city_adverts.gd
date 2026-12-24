@@ -121,7 +121,7 @@ static func _fits(m: Dictionary, p: Vector2, size: Vector2, keep: Array, room :=
 	for y in range(a.y - 1, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			var i := Gen.idx(x, y)
-			if int(m.lv[i]) != l or int(m.ramp[i]) != 0 or m.block[i] != 0:
+			if int(m.lv[i]) != l or int(m.ramp[i]) != 0 or m.block[i] != 0 or (m.has("nat") and int(m.nat[i]) != 0):
 				return false
 	return true
 

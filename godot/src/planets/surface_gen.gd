@@ -67,6 +67,9 @@ static func wild_depth():
 static func flora():
 	return load("res://src/planets/flora.gd")
 
+static func towns():
+	return load("res://src/planets/towns.gd")
+
 static func flagship():
 	return load("res://src/planets/flagship.gd")
 
@@ -104,12 +107,12 @@ static func style_of(site: Dictionary) -> String:
 static func generate(site: Dictionary) -> Dictionary:
 	if str(site.get("kind", "")) == "city" and not site.has("district"):
 		return load("res://src/planets/city_form.gd").generate(site)      # the whole city
-	var dm: Vector2i = city_gen().dims(site) if str(site.get("kind", "")) == "city" else Vector2i(MAP_W, MAP_H)
+	var dm: Vector2i = city_gen().dims(site) if str(site.get("kind", "")) == "city" else towns().of(site).get("size", Vector2i(MAP_W, MAP_H))
 	W = dm.x
 	H = dm.y
 	# a city is as tall as the ground can be: terrain heights cap at 250 texels
 	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
-	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else LEVEL_WILD
+	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else (LEVEL_WILD if towns().of(site).is_empty() else towns().LEVEL)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
 	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
@@ -132,7 +135,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	m.block = block
 	# 1. where the site's content goes (flat stamps), then terraces round it
 	_plan(m, site, rng)
-	_terraces(m, rng)
+	_terraces(m, site, rng)
 	# 2. surfaces and content on the stamps
 	_content(m, site, rng)
 	# 3. join every terrace up with ramps, then scatter on what's left
@@ -262,6 +265,10 @@ static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 			_stamp(m, rl, 2, SURF_PAD)
 			m.pads.append({"r": rl, "c": Vector2(rl.get_center()) * T, "size": PAD_L, "n": 4, "big": true})
 		"outpost":
+			if not towns().of(site).is_empty():
+				m.yard = Rect2i()
+				towns().begin(m, site)       # its own plan
+				return
 			m.yard = Rect2i(cx - 20, 21, 40, 18)
 			_stamp(m, Rect2i(cx - 26, 19, 52, 44), 2, SURF_GROUND)
 			_stamp(m, m.yard, 2, SURF_PATH)
@@ -323,11 +330,14 @@ static func _landing_patch(m: Dictionary, r: Rect2i, level: int):
 ## Contour lines, one per level step, each a smooth curve y_k(x). A tile's
 ## level is the number of contours south of it, so every column steps down
 ## towards the camera. Stamps push contours out of their rectangles.
-static func _terraces(m: Dictionary, rng: RandomNumberGenerator):
+static func _terraces(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	if str(m.kind) == "city":
 		# v0.94: the cyberpunk capital stands on straight terraces joined by
 		# stairs (city_gen.gd levels)
 		city_gen().levels(m)
+		return
+	if m.has("place"):
+		towns().land(m, site)
 		return
 	if str(m.kind) in ["settlement", "gorge", "fortress", "fallen"]:
 		field_gen().levels(m, rng)
@@ -453,8 +463,11 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			_lz(m, rng)
 			site_depth().landing_zone(m, rng)
 		"outpost":
-			_outpost(m, site, rng)
-			site_depth().outpost(m, rng)
+			if m.has("place"):
+				towns().town(m, site)
+			else:
+				_outpost(m, site, rng)
+				site_depth().outpost(m, rng)
 		"claim":
 			_claim(m, site, rng)
 			site_depth().claim(m, site, CLAIM_MODELS)
@@ -500,6 +513,8 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 	m.landing = p0.c
 	m.spawn = p0.c + Vector2(float(p0.size) * T * 0.5 + 30.0, 0)
 	m.focus = Vector2(cx, 40) * T
+	if m.has("place"):
+		m.focus = m.place.focus
 	if m.has("lair"):
 		m.focus = Vector2(m.camp.get_center()) * T
 	if m.has("train_p"):
