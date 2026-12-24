@@ -84,6 +84,7 @@ func _init(scene):
 	mat.set_shader_parameter("sky", zen.lerp(haze, 0.35 if city else 0.6))
 	mat.set_shader_parameter("cloud", haze)
 	mat.set_shader_parameter("neon", 0.9 if city else 0.0)
+	mat.set_shader_parameter("crust", city)
 	mat.set_shader_parameter("bank", (9.0 if city else 5.0) * 1.5 * tan(deg_to_rad(sc.VIEW_DEG)))
 	if not any:
 		wet = PackedByteArray()
