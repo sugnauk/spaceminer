@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.319.1 (2026-12-24)
+
+- Behind the scenes: updates are tested and published much faster, so fixes reach the game sooner.
+
 ## v0.319.0 (2026-12-24)
 
 - Anvilgate's giant adverts lost their furnace towers: just the poster in an iron frame.
