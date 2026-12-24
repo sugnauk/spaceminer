@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numba as nb  # noqa: E402
 import numpy as np  # noqa: E402
 
+import ice_rocks  # noqa: E402
 import scene3d as s3  # noqa: E402
 import space_giants as sg  # noqa: E402
 from scene3d import M, Scene, aim, mat, noise2, smooth  # noqa: E402
@@ -32,7 +33,7 @@ for _n, _c, _e in (
         ("el", "#1d2430", 0), ("el2", "#161b26", 0), ("el3", "#29323f", 0), ("el_edge", "#54657a", 0), ("el_belly", "#4a3a40", 0), ("el_groove", "#0d1018", 0),
         ("el_bone", "#ddd8cb", 0), ("el_bone2", "#b5ad9f", 0), ("el_bone3", "#f0ece2", 0), ("el_eye", "#07080c", 0),
         ("el_dim", "#8e1a10", 0.6), ("el_glow", "#ff3a1e", 1.05), ("el_hot", "#ffc49a", 1.6), ("el_maw", "#3a0d10", 0), ("el_maw2", "#561516", 0),
-        ("ice", "#7ba6c6", 0), ("ice2", "#5f8bb0", 0), ("ice3", "#98c0d8", 0), ("ice_e", "#d4ecf8", 0.05), ("ice_d", "#3f688c", 0), ("ice_d2", "#365a7a", 0), ("ice_m", "#ff7a4a", 0.7)):
+        ("ice", "#7ba6c6", 0), ("ice2", "#5f8bb0", 0), ("ice3", "#98c0d8", 0), ("ice_e", "#d4ecf8", 0.05), ("ice_d", "#466f94", 0), ("ice_d2", "#365a7a", 0), ("ice_m", "#ff7a4a", 0.7)):
     mat(_n, _c, _e)
 
 # starting every core for a bar a few cells wide costs more than drawing it
@@ -56,46 +57,10 @@ RED = "#ff4a26"
 # ------------------------------------------------------------------- ice
 
 
-@nb.njit(cache=True, parallel=True)
-def _berg(G, c, B, r, m, seed, layer):
-    """A worn lump: round masses run together, dimpled by melting, with a few
-    soft bands of older ice. No edges anywhere."""
-    lo = np.floor(c - r * 1.15).astype(np.int64)
-    hi = np.ceil(c + r * 1.15).astype(np.int64) + 1
-    w1, w2, soft = max(5.0, r * 0.55), max(3.0, r * 0.22), r * 0.16
-    for x in nb.prange(max(lo[0], 0), min(hi[0], G.shape[0])):
-        for y in range(max(lo[1], 0), min(hi[1], G.shape[1])):
-            for z in range(max(lo[2], 0), min(hi[2], G.shape[2])):
-                if G[x, y, z]:
-                    continue
-                dx, dy, dz = x + 0.5 - c[0], y + 0.5 - c[1], z + 0.5 - c[2]
-                e = 0.0
-                for k in range(B.shape[0]):
-                    q = math.sqrt((dx - B[k, 0]) ** 2 + (dy - B[k, 1]) ** 2 + ((dz - B[k, 2]) / B[k, 4]) ** 2) - B[k, 3]
-                    e += math.exp(-min(max(q / soft, -30.0), 30.0))
-                d = -soft * math.log(max(e, 1e-12))
-                if d > r * 0.2:
-                    continue
-                d += (s3.vn(x / w1, y / w1, z / w1, seed) - 0.5) * r * 0.20 + (s3.vn(x / w2, y / w2, z / w2, seed + 9) - 0.5) * r * 0.06
-                if d > 0:
-                    continue
-                t = dx * layer[0] + dy * layer[1] + dz * layer[2] + s3.vn(x / 55.0, y / 55.0, z / 55.0, seed + 3) * 34
-                b = 0.5 * math.sin(t / 21.0) + 1.9 * (s3.vn(x / 34.0, y / 34.0, z / 34.0, seed + 7) - 0.5) + 0.22 * (s3._h(x, y, z, 8) - 0.5)
-                G[x, y, z] = m[1] if b > 0.50 else (m[2] if b < -0.55 else m[0])
-
-
-_berg_one = nb.njit(cache=True)(_berg.py_func)
-
-
-def berg(s, p, r, rg, flat=0.8, lumps=5):
-    """One lump of ice: round masses round a middle, melted together."""
-    a, u = rg.uniform(0, 6.283, lumps), rg.uniform(-0.5, 0.5, lumps)
-    far = rg.uniform(0.30, 0.52, lumps) * r
-    far[0] *= 0.2                                                    # one in the middle holds it together
-    B = np.column_stack([np.cos(a) * far, np.sin(a) * far, u * far * flat, r * rg.uniform(0.40, 0.54, lumps), np.full(lumps, flat)])
-    B[0, 3] = r * 0.60
-    y = rg.normal(0, 1, 3)
-    (_berg if r > 30 else _berg_one)(s.g, np.asarray(p, float), B, float(r), np.array([M[q] for q in ("ice", "ice3", "ice2")], np.int64), int(rg.integers(1, 90)), y / np.linalg.norm(y))
+def berg(s, p, r, rg):
+    """One lump of ice, a size of r: the shape of one of the game's asteroids."""
+    m = [M[q] for q in ("ice", "ice2", "ice_d", "ice3")]
+    ice_rocks.cast(s.g, p, r, rg, m)
 
 
 class Ring:
@@ -498,7 +463,7 @@ def scene_berg():
     rg = np.random.default_rng(8)
     # a mountain of ice, whole but for the way it has just burned
     for p, r in (((250, 700, 150), 250), ((520, 860, 140), 270), ((170, 960, 130), 200), ((700, 1080, 130), 200), ((330, 560, 120), 150)):
-        berg(s, p, r, rg, lumps=8)
+        berg(s, p, r, rg)
     way = [(120, 330, 170), (215, 470, 176), (300, 620, 182), (400, 730, 186), (520, 760, 190), (640, 690, 194), (700, 560, 196)]
     W, _ = smooth(way, 1, 160)
     for i in range(0, 159):                                          # its lid is gone; the walls still run
@@ -567,8 +532,8 @@ def scene_jaws():
     cc, _d = racer(s, 420, 292, 178, -98, 0.38, 60)
     rg = np.random.default_rng(31)
     # the gap: you fit, it doesn't
-    berg(s, (215, 175, 150), 165, rg, flat=0.8)
-    berg(s, (640, 150, 150), 178, rg, flat=0.8)
+    berg(s, (215, 175, 150), 165, rg)
+    berg(s, (640, 150, 150), 178, rg)
     keep = [(420, 292, 178, 85), (430, 180, 178, 60), (455, 470, 180, 170)]
     ring.fill(s, 22, 32, (36, 96), keep, spread=300, zs=20, power=1.5)
     ring.fill(s, 210, 33, (6, 36), keep, spread=420, zs=32)

@@ -827,6 +827,40 @@ BOOKS = {
         ("le_cloud2", "#20234a", 0.03, 0),
         ("le_cloud3", "#5d5490", 0.06, 0),
     ],
+    # the Ring eel and the ice it lives in
+    "ringeel": [
+        ("re_hide", "#1f2733", 0, 0.12),
+        ("re_hide2", "#171c28", 0, 0.12),
+        ("re_hide3", "#2b3542", 0, 0.14),
+        ("re_edge", "#566880", 0, 0.05),       # the pale line where one band of muscle laps the next
+        ("re_groove", "#0d1018", 0, 0),
+        ("re_belly", "#4a3a40", 0, 0),
+        ("re_belly2", "#382c34", 0, 0),
+        ("re_bone", "#e4dfd2", 0.05, 0),
+        ("re_bone2", "#b9b0a2", 0.02, 0),
+        ("re_bone3", "#857c72", 0, 0),
+        ("re_dim", "#8e1a10", 0.45, 0),
+        ("re_glow", "#ff4122", 0.9, 0),
+        ("re_hot", "#ffc49a", 1.2, 0),
+        ("re_maw", "#3a0d10", 0.02, 0),
+        ("re_maw2", "#5c1718", 0.05, 0),
+        ("re_ash", "#2f2b2c", 0, 0),           # a vent that has burnt out
+        ("re_ash2", "#1b191b", 0, 0),
+        ("re_ice", "#7ba6c6", 0, 0.05),
+        ("re_ice2", "#5f8bb0", 0, 0.05),
+        ("re_ice3", "#9cc4dc", 0, 0.05),
+        ("re_ice4", "#c8e2f0", 0.03, 0),
+        ("re_ice5", "#446f94", 0, 0.05),
+        ("re_fin1", "#2a1c26", 0, 0),
+        ("re_fin2", "#4c1a1c", 0.08, 0),
+        ("re_fin3", "#8e2214", 0.28, 0),
+        ("re_fin4", "#d8361a", 0.6, 0),
+        ("re_fin5", "#ff5a2c", 0.9, 0),
+        ("re_cfin1", "#1f2f40", 0, 0),
+        ("re_cfin2", "#2f4e68", 0, 0),
+        ("re_cfin3", "#5685a6", 0, 0),
+        ("re_cfin4", "#9ccbe2", 0.04, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():
