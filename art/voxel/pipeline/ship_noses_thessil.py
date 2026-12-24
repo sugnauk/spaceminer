@@ -5,7 +5,7 @@ ship_noses.py for how a nose is built.
 | Ship | What is in her nose |
 |---|---|
 | samara | the star pool: a chart of lights lying in dark water, copper rings over it |
-| arbour | plain flying kit: a small compass dial, a row of screens, panel lights |
+| arbour | the pilot's instruments (pilot_kit.py) round an orrery of the system she is in |
 """
 import math
 import random
@@ -13,6 +13,7 @@ import random
 import numpy as np
 
 import kit_station as K
+import pilot_kit as P
 import voxlib as V
 from ship_cabin import DECK, S, thessil
 from ship_noses import Nose, desk
@@ -93,38 +94,38 @@ def samara():
     return thessil(n.m)
 
 
+PILOT = dict(body="th_dark", dark="th_dark2", trim="th_copper", trim2="th_copper2", line="th_sage", glow="th_bloom", hot="th_petal", warm="th_eye", face="th_cream")
+SHAPE = ("......##......", "......##......", ".....####.....", ".....####.....", "....######....", "....######....", "...########...",
+         ".####.##.####.", "#####.##.####!", "####..##..##!!", "##....##....##", ".....####.....", ".....*..*.....")
+
+
 def arbour():
-    """Plain flying kit, as the Oruun ships have it: a small compass dial set in
-    the deck, a row of screens beyond it and panel lights along the sides."""
+    """The pilot's instruments, set out down a long bow: the system she is in
+    turning at the middle, then everything else a pilot reaches for. They are
+    in pilot_kit.py, where any ship can have them."""
     s = S["ths"]
     n = Nose("arbour", tiles=7, size=(9, 23))
-    n.deck(s, ("th_dark2", "th_dark", "th_deep2"), [])
+    n.deck(s, ("th_dark2", "th_dark", "th_deep2"), [(-0.28, -3.5, 0.28, -2.75)])
     n.step(s)
-    n.ribs(s, (-4.6, -3.0, -1.4), "th_bloom", 20)
-    # the dial: a low rim, dark glass, four marks and one needle
-    cy = 0.35
-    d, a = np.hypot(n.X, n.Y - cy), np.arctan2(n.Y - cy, n.X)
-    n.m.g[d < 0.72, DECK:DECK + 3] = M["th_dark"]
-    n.m.g[(d < 0.72) & (d > 0.6), DECK + 3] = M["th_copper"]
-    n.m.g[d < 0.6, DECK + 2] = M["dark"]
-    n.m.g[np.abs(d - 0.34) < 0.025, DECK + 2] = M["th_sage2"]
-    n.m.g[(d < 0.58) & (d > 0.46) & (np.mod(a / TAU * 4 + 0.5, 1) < 0.07), DECK + 2] = M["th_eye"]
-    lean = math.radians(-62)
-    n.pipe([(0, cy, 4), (math.cos(lean) * 0.5, cy + math.sin(lean) * 0.5, 4)], 1.0, "th_bloom")
-    n.drum(0, cy, 2, 3, 6, "th_copper")
-    # the screens: three on one low desk, facing back to the pilot
-    n.box(-1.75, -1.15, 1.75, -0.7, 0, 9, "th_dark")
-    n.box(-1.75, -0.74, 1.75, -0.7, 7, 9, "th_copper")
-    for k, x in enumerate((-1.15, 0, 1.15)):
-        n.box(x - 0.5, -1.1, x + 0.5, -0.78, 9, 10, "dark")
-        for r, w in enumerate(((0.7, 0.4), (0.35, 0.75), (0.6, 0.5))[k]):
-            y = -1.02 + r * 0.12
-            n.box(x - 0.42, y, x - 0.42 + w, y + 0.04, 10, 11, "th_sage" if r else "th_petal2")
-    # small lights let into the deck, following the hull in to the tip
-    for y, x in ((0.9, 2.5), (0.1, 2.3), (-0.7, 2.1), (-2.2, 1.6), (-3.8, 1.15), (-5.4, 0.7)):
-        for sx in (-1, 1):
-            n.box(sx * x - 0.08, y - 0.14, sx * x + 0.08, y + 0.14, 0, 1, "th_copper2")
-            n.box(sx * x - 0.04, y - 0.1, sx * x + 0.04, y + 0.1, 1, 2, "lamp_white")
+    n.ribs(s, (-5.9, -4.3, -2.75, -1.1), "th_bloom", 20)
+    # what feeds them, laid down first
+    for sx in (-1, 1):
+        n.pipe([(sx * 2.1, 0.35, 2), (sx * 1.45, 0.1, 2), (sx * 1.0, 0.2, 2)], 1.4, "th_copper2")
+        n.pipe([(sx * 1.55, -1.5, 2), (sx * 0.9, -1.75, 2), (0, -1.75, 2)], 1.4, "th_copper2")
+        n.pipe([(sx * 0.95, -3.1, 2), (sx * 0.42, -3.1, 2), (sx * 0.42, -1.7, 2)], 1.4, "th_copper2")
+        for y, x in ((1.12, 1.55), (-0.62, 1.95), (-2.35, 1.4), (-4.0, 1.0), (-6.2, 0.42)):
+            n.box(sx * x - 0.08, y - 0.12, sx * x + 0.08, y + 0.12, 0, 1, "th_copper2")
+            n.box(sx * x - 0.04, y - 0.08, sx * x + 0.04, y + 0.08, 1, 2, "lamp_white")
+    P.orrery(n, PILOT, 0, 0.12, 1.12)
+    P.lander(n, PILOT, -2.1, 0.35, 0.52)
+    P.stormglass(n, PILOT, 2.1, 0.35, 0.56)
+    P.tubes(n, PILOT, -1.5, -1.5)
+    P.shipglass(n, PILOT, 0, -1.8, SHAPE)
+    P.radio(n, PILOT, 1.5, -1.5)
+    P.clock(n, PILOT, -0.98, -3.15, 0.4)
+    P.charts(n, PILOT, 0.98, -3.15)
+    P.telescope(n, PILOT, 0, -5.9, -3.9)
+    P.recorder(n, 0.72, -4.55)
     return thessil(n.m)
 
 
