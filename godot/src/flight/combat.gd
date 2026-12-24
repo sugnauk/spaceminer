@@ -1097,8 +1097,9 @@ const GUN_REACH := 380.0      # your guns pick a target this close (dogfight.BOL
 func flag_size() -> String:
 	return {"S": "small", "M": "light", "L": "medium", "XL": "heavy", "X": "capital"}.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), "light")
 
-func flag_max() -> float:
-	return 240.0 * float(g.db.hull(int(g.S.hull_id)).hp) * g.ship.Refit.mult(g.S, int(g.S.hull_id), "hull")
+func flag_max(hull := -1) -> float:
+	var i := hull if hull >= 0 else int(g.S.hull_id)
+	return 240.0 * float(g.db.hull(i).hp) * g.ship.Refit.mult(g.S, i, "hull")
 
 func flag_hp() -> float:
 	return float(g.S.get("flag_hp", flag_max()))
