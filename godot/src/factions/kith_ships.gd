@@ -22,9 +22,9 @@ const SHIPS := {
 
 ## How many of the ships in their roles are theirs, by whose culture runs the
 ## system (galaxy.gd culture_key), and at the station where they live.
-const SHARE := {"concord": 0.2, "traders": 0.25, "frontier": 0.12, "rust": 0.05, "vharr": 0.0}
+const SHARE := {"concord": 0.28, "traders": 0.3, "frontier": 0.16, "rust": 0.05, "vharr": 0.0}
 const HOME := "crossroads"
-const AT_HOME := 0.45
+const AT_HOME := 0.5
 
 static func has(model: String) -> bool:
 	return SHIPS.has(model)

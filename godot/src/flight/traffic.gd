@@ -247,6 +247,10 @@ func build():
 	_building = true
 	for st in stations:
 		spawn_fleet(st)
+	# where the peaceful aliens live, one of each of their ships always works
+	for st in stations.filter(func(s): return bool(s.main) and system_key(int(s.si)) == KithShips.HOME):
+		for m in KithShips.SHIPS:
+			set_going(make(str(KithShips.SHIPS[m].role), st, m), st)
 	_building = false
 
 func kind_of(si: int) -> String:
@@ -323,30 +327,33 @@ func spawn_fleet(st: Dictionary):
 	var roles := roles_for(st)
 	for i in range(int(st.cap)):
 		var role: String = roles[i % roles.size()]
-		var a := make(role, st)
-		# start everyone somewhere in their routine so the system is busy from the first frame
-		var r := rng.randf()
-		if r < 0.45:
-			a.leg = {"k": "dock", "wi": int(st.wi), "t": rng.randf_range(0.0, 80.0), "dur": 90.0}
-		elif r < 0.7:
-			plan(a)
-			a.plan.pop_front()      # already out of the hangar
-			next_leg(a)
-			skip_into(a, rng.randf())
-		else:
-			plan(a)
-			# fast-forward to the end of the job: flying back home
-			while a.plan.size() > 4:
-				a.plan.pop_front()
-			next_leg(a)
-			skip_into(a, rng.randf() * 0.8)
+		set_going(make(role, st), st)
 
-func make(role: String, st: Dictionary) -> Dictionary:
-	var big: bool = capital(int(st.si)) and bool(st.main) and rng.randf() < 0.35
+## Start a ship somewhere in its routine so the system is busy from the first frame.
+func set_going(a: Dictionary, st: Dictionary):
+	var r := rng.randf()
+	if r < 0.45:
+		a.leg = {"k": "dock", "wi": int(st.wi), "t": rng.randf_range(0.0, 80.0), "dur": 90.0}
+	elif r < 0.7:
+		plan(a)
+		a.plan.pop_front()      # already out of the hangar
+		next_leg(a)
+		skip_into(a, rng.randf())
+	else:
+		plan(a)
+		# fast-forward to the end of the job: flying back home
+		while a.plan.size() > 4:
+			a.plan.pop_front()
+		next_leg(a)
+		skip_into(a, rng.randf() * 0.8)
+
+## A new ship of this role; own: the hull it must be (one of kith_ships.gd's).
+func make(role: String, st: Dictionary, own := "") -> Dictionary:
+	var big: bool = own == "" and capital(int(st.si)) and bool(st.main) and rng.randf() < 0.35
 	var model := pick_model(role, str(st.cul), big)
 	var code: String = MAKERS[next_id % MAKERS.size()]
 	if not big:
-		var guest := KithShips.guest(role, str(st.cul), system_key(int(st.si)), guests)
+		var guest := own if own != "" else KithShips.guest(role, str(st.cul), system_key(int(st.si)), guests)
 		if guest != "":
 			model = guest
 			code = str(KithShips.SHIPS[guest].code)

@@ -300,6 +300,8 @@ func test_ships():
 		if str(a.role) != str(Ships.SHIPS[m].role) or a.has("lead") or str(a.fac) != "civilian" or tf.culture_of(g.db.system_of(int(a.home))) == "vharr":
 			astray.append([m, a.role, a.home])
 	ok(Ships.SHIPS.keys().all(func(m): return seen.has(m)), "their ships fly among the rest %s of %d" % [seen, tf.agents.size()])
+	for m in Ships.SHIPS:
+		ok(tf.agents.any(func(a): return str(a.model) == m and tf.system_key(g.db.system_of(int(a.home))) == Ships.HOME), "%s always works out of Crossroads" % m)
 	ok(astray.is_empty(), "with freight and passengers only, and never from a Vharr port %s" % str(astray))
 	var n := 0
 	for m in seen:
