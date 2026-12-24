@@ -4,3 +4,5 @@ bump: minor
 - These nine now have one or two of the big stores each. The outpost's description says which.
 - Rope bridges cross the river at Fort Tribune, logs slide down to the sawmill at Rime Depot, and conveyors run up the heaps at Slagheap Outpost.
 - Every shop and counter in them is at most 13 seconds' walk from your ship.
+- Fort Shale stands behind a real wall, with battlements, five towers and a gate you walk through. Pyre Waypoint's terraces are held up by walls of field stone.
+- Roads and yards in these outposts are laid stone by stone, each place in its own: flagstones, cobbles, cut blocks, boards, bricks, basalt or old hull plates, with moss and earth between.

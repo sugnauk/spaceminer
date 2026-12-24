@@ -77,19 +77,15 @@ static func _star(k: float) -> Array:
 static func shale_land(m: Dictionary):
 	ground(m, 2)
 	area(P([0, 0, 136, 0, 136, 13, 90, 15, 40, 12, 0, 15]), 3.0, lv(m, 3))
-	# ditch, wall in two steps, yard: ruled lines, not a hand's
-	area(_star(1.0), 0.15, flat(m, 1))
-	area(_star(0.9), 0.15, lv(m, 3))
-	area(_star(0.84), 0.15, lv(m, 4))
-	area(_star(0.73), 0.15, lv(m, 3))
-	area(_star(0.68), 0.15, lv(m, 2))
+	# a ditch, then flat ground inside; the wall itself stands on it (shale_town)
+	area(_star(1.02), 0.15, flat(m, 1))
+	area(_star(0.92), 0.15, lv(m, 2))
+	oval(Vector2(68, 23), Vector2(11, 6.5), 0.4, lv(m, 3))        # the gun's own bank
 	store(m, "suits", Vector2i(52, 32), 2, 0.5)
 	store(m, "arms", Vector2i(37, 58), 2, 0.5)
 	pad(m, Vector2i(72, 60), 2)
-	line(P([68, 80, 68, 91]), 2.6, lv(m, 2))         # the gate
 
 static func shale_town(m: Dictionary):
-	area(_star(0.83), 0.15, func(i): if m.lv[i] == 4: surf(m, PLAZA).call(i))       # the walk on top of the wall
 	road(m, [73, 62, 69, 57, 60, 54, 48, 54, 40, 56], 1.8)
 	road(m, [69, 57, 78, 54, 88, 54], 1.8)
 	road(m, [69, 57, 68, 66, 67, 76, 68, 86, 68, 90], 1.8)
@@ -98,15 +94,14 @@ static func shale_town(m: Dictionary):
 	road(m, [87, 54, 88, 44, 87, 34, 80, 28, 72, 25], 1.5)            # up to the gun
 	counters(m, [73, 56.6, 63, 57.5, 89.5, 64])
 	mark(m, "vx_om_fortgun", 68, 21.5, Vector2(124, 74), 2.1, {"light": "#ffb35c", "r": 170.0, "high": 40.0, "e": 0.9})
+	# the wall, a tower on each point, and the gate in the south
+	var pts := _star(0.85)
+	var gate: Vector2 = pts[5]
+	Bridges.wall(m, "vx_ob_fortwall", pts, 1.3, "vx_ob_fortower", [0, 2, 4, 6, 8], [gate, 2.7])
+	mark(m, "vx_ob_fortgate", gate.x, gate.y, Vector2.ZERO, 1.3, {"light": "#ffb35c", "r": 170.0, "high": 40.0, "e": 1.1})
 	for x in [-1.0, 1.0]:
-		mark(m, "vx_fo_tower", 68 + x * 4.4, 88.5, Vector2(30, 24), 1.6, {"light": "#ffb35c", "r": 130.0, "high": 60.0, "e": 1.0})
-	# braziers at the points of the star, guns between them
-	for i in range(5):
-		var a := -PI * 0.5 + i * TAU / 5.0
-		if i > 0:
-			var c := Vector2(68, 57) + Vector2(cos(a) * 63.0, sin(a) * 54.0) * 0.72
-			put(m, "vx_wd_tower", c.x, c.y, Vector2(40, 30), 1.3)
-			glow(m, c.x, c.y, "#ffb35c", 150.0, 60.0)
+		m.solids.append(Rect2(gate * T + Vector2(x * 53.0, 0), Vector2.ZERO).grow_individual(17, 18, 17, 18))
+	m.bare.append(Rect2i(gate - Vector2(4, 2), Vector2(9, 5)))
 	ore(m, 122, 92, Vector2(6, 5))
 	homes(m, [42, 79, 52, 80, 82, 79, 92, 72, 93, 60, 95, 50, 40, 48, 42, 40, 10, 96, 20, 100, 32, 101, 48, 101, 86, 101, 100, 100, 112, 100, 10, 70, 126, 70, 24, 26, 112, 26], ["vx_int_crates", "vx_st_well", "vx_wd_tent", "vx_st_line", "vx_int_clut_barrels"], 2)
 
@@ -162,7 +157,7 @@ static func pyre_town(m: Dictionary):
 	road(m, [59, 74, 59, 66, 62, 60, 74, 58, 90, 51, 98, 42, 94, 36, 86, 38, 80, 46, 66, 51, 50, 51, 36, 45, 30, 36, 36, 31, 44, 36, 54, 42, 66, 42, 74, 37, 72, 32, 66, 31], 1.5)
 	counters(m, [55, 69, 65, 69.5, 49, 77])
 	mark(m, "vx_om_beacon", 62, 25, Vector2(92, 76), 2.8, {"n": 3, "fps": 7.0, "light": "#ff9a3c", "r": 420.0, "high": 110.0, "e": 1.9})
-	kerb(m, 2, 5)
+	m.place["terrace"] = ["vx_ob_drywall", Vector2(62, 25), 2, 5]
 	for q in [[56, 65], [64, 57], [92, 53], [96, 35], [77, 44], [48, 54], [28, 41], [46, 34], [70, 45]]:
 		if fits(m, Vector2(q[0], q[1]) * T, Vector2(20, 14)):
 			put(m, "vx_wd_fire", q[0], q[1], Vector2(20, 14))

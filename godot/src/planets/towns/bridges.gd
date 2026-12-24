@@ -94,6 +94,29 @@ static func track(m: Dictionary, model: String, a: Array, more := {}):
 			m.solids.append(Rect2(p - Vector2(8, 8), Vector2(16, 16)))
 		m.bare.append(Rect2i(t - Vector2i(2, 2), Vector2i(5, 5)))
 
+## A standing wall round the corners in pts (tiles), one straight run from each to
+## the next: pieces <model>_0.._2, `tower` on the corners listed in `at`. `gap`: the
+## gate, [tile, half its width]; the run that crosses it stops on both sides.
+static func wall(m: Dictionary, model: String, pts: Array, sc: float, tower: String, at: Array, gap: Array):
+	var j := 0
+	for i in range(pts.size()):
+		var runs := [[pts[i], pts[(i + 1) % pts.size()]]]
+		for e in [0, 1]:                       # a corner in the gateway draws back from it
+			if (runs[0][e] as Vector2).distance_to(gap[0]) < gap[1]:
+				runs[0][e] = gap[0] + Vector2(gap[1] * signf(runs[0][1 - e].x - gap[0].x), 0)
+		for r in runs:
+			var line := _cut(PackedVector2Array(r), STEP * sc)
+			for k in range(line.size() - 1):
+				var p := (line[k] + line[k + 1]) * 0.5
+				var turn := wrapf((line[k + 1] - line[k]).angle(), -PI * 0.5, PI * 0.5)
+				m.marks.append({"model": "%s_%d" % [model, [0, 1, 0, 2][j % 4]], "p": p, "a": turn, "sc": sc * 1.02})
+				j += 1
+				for q in range(4):             # small blocks along it, so a slanting wall isn't a wide one
+					m.solids.append(Rect2(line[k].lerp(line[k + 1], (q + 0.5) / 4.0), Vector2.ZERO).grow(13.0 * sc))
+				m.bare.append(Rect2i(Gen.tile_of(p) - Vector2i(2, 2), Vector2i(5, 5)))
+	for i in at:
+		Kit.mark(m, tower, pts[i].x, pts[i].y, Vector2(50, 46), sc, {"light": "#ffb35c", "r": 170.0, "high": 80.0, "e": 1.0})
+
 static func _lay(m: Dictionary, kind: String, c: PackedVector2Array, l: int):
 	var at := _cut(c, STEP)
 	var n := at.size() - 1

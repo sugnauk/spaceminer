@@ -852,6 +852,128 @@ def belt(step=0):
     return m
 
 
+SANDS = ("ter_sand",) * 6 + ("ivory2", "ivory2", "wood_warm")
+
+
+def ashlar(m, on, u, seed, high=4.0, wide=8.0, tones=SANDS, joint="wood_warm2"):
+    """Cut stone in courses: u runs along the face, every block its own tone."""
+    Z = m._grid()[2]
+    row = np.floor(Z / high)
+    at = (u + (row % 2) * wide * 0.5 + np.sin(row * 7.1 + seed) * 1.4) / wide
+    rnd = np.sin(np.floor(at) * 127.1 + row * 311.7 + seed * 17.3) * 43758.5
+    pick = np.broadcast_to(np.floor((rnd - np.floor(rnd)) * len(tones)), m.g.shape)
+    for i, t in enumerate(tones):
+        m.fill(on & (pick == i), t, only_solid=True)
+    m.fill(on & ((np.mod(Z, high) < 0.55) | (np.mod(at, 1) < 0.07)), joint, only_solid=True)
+
+
+def fortwall(v=0):
+    """Fort Shale's wall: a battered stone face, a plank walk on top and
+    battlements on both sides. 0 plain, 1 a buttress, 2 a firing slit and a lamp."""
+    m = Model(33, 24, 38)
+    X, Y, Z = m._grid()
+    half = 7.6 + np.clip(12 - Z, 0, 12) * 0.22
+    m.fill((np.abs(X) <= 16.4) & (np.abs(Y) <= half) & (Z < 26), "ter_sand")
+    if v == 1:
+        for y in (-1, 1):
+            m.fill((np.abs(X) < 3.4) & (y * Y > 0) & (np.abs(Y) < 11.4 - Z * 0.16) & (Z < 23), "ter_sand")
+    m.fill((np.abs(X) <= 16.4) & (np.abs(Y) <= 8.8) & (np.abs(Y) > 6) & (Z >= 24) & (Z < 30), "ter_sand")
+    m.fill((np.abs(X) <= 16.4) & (np.abs(Y) <= 8.8) & (np.abs(Y) > 6) & (Z >= 30) & (Z < 35) & (np.mod(X + 16.4, 8.2) < 5), "ter_sand")
+    ashlar(m, m.g > 0, X, 3 + v)
+    m.fill((np.abs(X) <= 16.4) & (np.abs(Y) <= 8.8) & (np.abs(Y) > 7.4) & (Z >= 24) & (Z < 25.2), "ivory2")          # a string course
+    m.fill((np.abs(X) <= 16.4) & (np.abs(Y) < 6) & (Z >= 25) & (Z < 26.4), "wood_warm2")
+    m.fill((np.abs(Y) < 6) & (Z >= 25) & (Z < 26.4) & (np.mod(X, 4) < 0.6), "bark2")
+    m.fill((np.abs(X) < 16.4) & (Z < 3.5) & (noise3(m.g.shape, 3.0, 11 + v) > 0.55), "ter_dirt", only_solid=True)
+    if v == 2:
+        for y in (-1, 1):
+            m.box(-1, y * 9 - 2.4, 11, 1, y * 9 + 2.4, 19, "dark", only_solid=True)
+            m.dot(9, y * 9.6, 20, "lamp_amber", 1.4)
+    return m
+
+
+def fortower(_s=0):
+    """A round tower where two walls meet, a fire basket on it."""
+    m = Model(46, 46, 62)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y)
+    a = np.arctan2(Y, X)
+    m.fill((r < 17 + np.clip(16 - Z, 0, 16) * 0.22) & (Z < 38), "ter_sand")
+    m.fill((r < 19.4) & (r > 15) & (Z >= 35) & (Z < 42), "ter_sand")
+    m.fill((r < 19.4) & (r > 15) & (Z >= 42) & (Z < 47) & (np.mod(a / math.tau * 10, 1) < 0.62), "ter_sand")
+    ashlar(m, m.g > 0, a * 17, 8, 4.0, 8.9)
+    m.fill((r < 19.6) & (r > 17) & (Z >= 34.6) & (Z < 36), "ivory2")
+    m.fill((r < 15) & (Z >= 37) & (Z < 38.6), "wood_warm2")
+    m.fill((r < 15) & (Z >= 37) & (Z < 38.6) & (np.mod(X, 4) < 0.6), "bark2")
+    m.fill((r < 21) & (Z < 4) & (noise3(m.g.shape, 3.0, 5) > 0.55), "ter_dirt", only_solid=True)
+    for k in range(5):                                         # firing slits all round
+        q = k * math.tau / 5 + math.pi / 2
+        m.box(18 * math.cos(q) - 1.1, 18 * math.sin(q) - 2.6, 17, 18 * math.cos(q) + 1.1, 18 * math.sin(q) + 2.6, 26, "dark", only_solid=True)
+    for q in range(3):
+        m.bar((6 * math.cos(q * 2.1), 6 * math.sin(q * 2.1), 38), (0, 0, 48), 0.9, "opt_iron2")
+    drum(m, 0, 0, 46, 51, 3.4, "opt_iron", 6)
+    drum(m, 0, 0, 50, 51.4, 5, "furnace")
+    for k in range(9):
+        q = k * 2.4
+        m.bar((2.6 * math.cos(q), 2.6 * math.sin(q), 51), (1.2 * math.cos(q), 1.2 * math.sin(q), 54 + k % 4 * 1.6), 1.2, "furnace" if k % 2 else "lamp_amber", 0.4)
+    return m
+
+
+def fortgate(_s=0):
+    """The gate: two square towers, an arch you walk under, the leaves open."""
+    m = Model(78, 30, 56)
+    X, Y, Z = m._grid()
+    for s in (-1, 1):
+        m.fill((np.abs(X - s * 27) < 10 + np.clip(10 - Z, 0, 10) * 0.2) & (np.abs(Y) < 11 + np.clip(10 - Z, 0, 10) * 0.2) & (Z < 42), "ter_sand")
+        rim = (np.abs(X - s * 27) < 11.4) & (np.abs(Y) < 12.4) & ~((np.abs(X - s * 27) < 8.6) & (np.abs(Y) < 9.6))
+        m.fill(rim & (Z >= 39) & (Z < 45), "ter_sand")
+        m.fill(rim & (Z >= 45) & (Z < 50) & (np.mod(X - s * 27 + 11.4, 7.6) < 4.8) & (np.mod(Y + 12.4, 8.2) < 5.2), "ter_sand")
+    over = np.sqrt(np.clip(1 - (X / 17.5) ** 2, 0, 1)) * 9 + 22
+    m.fill((np.abs(X) < 18) & (np.abs(Y) < 7.5) & (Z > over) & (Z < 38), "ter_sand")
+    m.fill((np.abs(X) < 18) & (np.abs(Y) < 7.5) & (np.abs(Y) > 5) & (Z >= 38) & (Z < 42) & (np.mod(X + 18, 8.4) < 5), "ter_sand")
+    ashlar(m, m.g > 0, X + Y, 21)
+    for s in (-1, 1):                                           # floors up there
+        m.fill((np.abs(X - s * 27) < 8.6) & (np.abs(Y) < 9.6) & (Z >= 40) & (Z < 42.5), "wood_warm2")
+        m.fill((np.abs(X - s * 27) < 8.6) & (np.abs(Y) < 9.6) & (Z >= 40) & (Z < 42.5) & (np.mod(X, 4) < 0.6), "bark2")
+    m.fill((np.abs(X) < 16) & (np.abs(Y) < 5) & (Z >= 36.5) & (Z < 38.5), "wood_warm2")
+    m.fill((np.abs(X) < 16) & (np.abs(Y) < 5) & (Z >= 36.5) & (Z < 38.5) & (np.mod(X, 4) < 0.6), "bark2")
+    m.fill((np.abs(X) < 18) & (np.abs(Y) < 8) & (np.abs(Y) > 6.6) & (Z > over - 0.3) & (Z < over + 2.6), "ivory2")
+    for x in np.arange(-15, 16, 5):                             # the portcullis, drawn up
+        top = 22 + 9 * math.sqrt(max(0, 1 - (x / 17.5) ** 2))
+        m.box(x - 0.7, -0.8, top - 4, x + 0.7, 0.8, top + 1, "opt_iron2")
+    for s in (-1, 1):
+        m.block(s * 16.6 - 1, 7, 0.5, s * 16.6 + 1, 14.6, 22, "bark", 0.3)     # leaves, folded back
+        for z in (5, 16):
+            m.box(s * 16.6 - 1.3, 7, z, s * 16.6 + 1.3, 14.6, z + 1.4, "opt_iron2")
+        m.box(s * 27 - 1, 10, 24, s * 27 + 1, 12.6, 32, "dark", only_solid=True)
+        m.dot(s * 20.5, 12.6, 21, "lamp_amber", 1.7)
+        m.box(s * 27 - 4, 12.2, 14, s * 27 + 4, 13, 23, "war_red2")           # a banner on each
+        m.box(s * 27 - 4, 12.3, 18, s * 27 + 4, 13.1, 19.4, "ivory")
+    return m
+
+
+def drywall(v=0):
+    """Pyre's terraces: a wall of field stones that holds the step above it (18 voxels) and stands a little over it."""
+    m = Model(33, 12, 27)
+    X, Y, Z = m._grid()
+    rnd = random.Random(40 + v)
+    m.fill((np.abs(X) <= 16.3) & (np.abs(Y) < 3) & (Z < 20), "rock3")
+    z = 0.0
+    while z < 21:
+        h = rnd.uniform(3.2, 4.6)
+        x = -16.6 - rnd.uniform(0, 3)
+        while x < 16:
+            w = rnd.uniform(4, 8.5)
+            y = 4.4 - z * 0.05 + rnd.uniform(-0.4, 0.5)
+            m.block(max(-16.4, x), -y, z, min(16.4, x + w - 0.5), y, z + h - 0.4, rnd.choice(("rock1", "rock4", "rock4", "rock2", "ter_conc2")), 1.0)
+            x += w
+        z += h
+    for i in range(5):                                         # cope stones, on edge
+        x = -14 + i * 6.8 + rnd.uniform(-1, 1)
+        m.block(x - 2.6, -4.4, z - 0.6, x + 2.4, 4.4, z + rnd.uniform(1.4, 3), rnd.choice(("rock4", "rock1")), 1.2)
+    m.fill((noise3(m.g.shape, 3.0, 50 + v) > 0.68) & (Z > 5), "ter_moss", only_solid=True)
+    return m
+
+
 def leg(k):
     """A trestle 9 x (k + 1) voxels tall."""
     h = 9 * (k + 1)
@@ -871,7 +993,8 @@ def leg(k):
 TOWNS = {f.__name__: f for f in (cryos, rime, glasswater, tribune, shale, wakefall, pyre, slagheap, cradle)}
 MARKS = {"plough": (plough, 3), "sawmill": (sawmill, 3), "glasshouse": (glasshouse, 1), "dam": (dam, 3), "fortgun": (fortgun, 1), "wreckbow": (wreckbow, 1),
          "cutcrane": (cutcrane, 1), "beacon": (beacon, 3), "smelter": (smelter, 3), "broodcradle": (broodcradle, 4)}
-PIECES = {"rail": (lambda _i: rail(), 1), "slide": (slide, 3), "belt": (belt, 3)}
+PIECES = {"rail": (lambda _i: rail(), 1), "slide": (slide, 3), "belt": (belt, 3),
+          "fortwall": (fortwall, 3), "fortower": (fortower, 1), "fortgate": (fortgate, 1), "drywall": (drywall, 3)}
 
 
 def main():

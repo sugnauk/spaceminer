@@ -50,6 +50,20 @@ const TOWNS := {
 	"outpost_cradle": {"in": "vharr", "size": Vector2i(120, 100), "stores": ["arms"],
 		"about": "A Vharr town wound like a shell round a cradle of ribs, where one great egg sleeps."},
 }
+## What roads and yards are laid with (shaders/yard_stone.gdshaderinc): kind (1 flagstones,
+## 2 cobbles, 3 cut blocks, 4 boards, 5 basalt columns, 6 hull plates, 7 bricks), three
+## tones and what lies in the joints (rows of voxlib.MATERIALS). Not here: plain slabs.
+const PAVES := {
+	"cryos": [3, 33, 34, 36, 126],
+	"rime": [4, 141, 153, 142, 142],
+	"glasswater": [1, 36, 33, 129, 138],
+	"tribune": [2, 36, 33, 129, 138],
+	"shale": [3, 140, 60, 152, 124],
+	"wakefall": [6, 7, 8, 69, 135],
+	"pyre": [5, 135, 34, 6, 137],
+	"slagheap": [7, 45, 69, 152, 35],
+	"cradle": [1, 135, 35, 60, 125],
+}
 const ALL := ["arms", "yard", "suits", "food"]
 const NAMES := {"arms": "a gun hall", "yard": "a ship yard", "suits": "an armour hall", "food": "a food hall"}
 const LEVEL := 18.0              # voxels a terrace: these lands are steeper than the shared plan's
@@ -85,6 +99,8 @@ static func begin(m: Dictionary, site: Dictionary):
 	m.bridges = []
 	m.vents = []
 	m.field = Rect2i()
+	if PAVES.has(_name(site)):
+		m.stone = PAVES[_name(site)]
 	_plan(site).seeded(int(site.get("seed", 1)))
 
 static func land(m: Dictionary, site: Dictionary):

@@ -92,6 +92,8 @@ float fbm(vec2 p) {
 	return s;
 }
 
+#include "res://shaders/yard_stone.gdshaderinc"
+
 vec4 tile_at(ivec2 t) {
 	t = clamp(t, ivec2(0), map_tiles - 1);
 	return texelFetch(tiles, t, 0);
@@ -129,6 +131,7 @@ float level_at(vec2 gt, out float surf) {
 	surf = floor(d0.b * 255.0 + 0.5);
 	float ramp = floor(d0.g * 255.0 + 0.5);
 	float lv = floor(d0.r * 255.0 + 0.5);
+	if (yard > 0 && surf > 2.5 && surf < 3.5) surf = 1.0;      // laid stone follows the ground like a path
 	bool square = (surf > 1.5 && surf < 3.5) || (surf > 7.5 && surf < 9.5);
 	vec2 w = vec2(0.0);
 	if (deck == 0 && !square) {
@@ -307,6 +310,8 @@ void fragment() {
 	float lv = level_at(gt, surf);
 	bool wild = surf > 9.5;
 	bool city = deck == 1 && !wild;
+	float slab = 0.0;                                  // how surely a stone of the paving lies here
+	Stone stone;
 	if (wild) surf = 0.0;
 	// how worn the ground is: 1 in the middle of a path, its edges wandering
 	float wear = 0.0;
@@ -316,6 +321,17 @@ void fragment() {
 		wear = fd.g + fray * smoothstep(0.0, 0.3, fd.g);
 		float ore = fd.a + fray * smoothstep(0.0, 0.3, fd.a);
 		surf = wear > 0.5 ? 1.0 : (ore > 0.5 ? 6.0 : 0.0);
+		if (yard > 0 && fd.g > 0.1) {
+			// whole stones or none, so the edge of the paving is made of stones
+			stone = yard_stone(gt);
+			bool laid = false;
+			for (int i = 0; i < 5; i++) {
+				vec2 o = i == 4 ? vec2(0.0) : vec2(i < 2 ? -5.0 : 5.0, i % 2 == 0 ? -5.0 : 5.0);
+				laid = laid || abs(tile_at(ivec2(floor((stone.c + o) / float(tile_tx)))).b * 255.0 - 3.0) < 0.5;
+			}
+			float w = field_at(soft, stone.c).g + (fbm(stone.c * 0.055 + 27.0) - 0.5) * 0.5;
+			if (laid && w > 0.36 + stone.id * 0.24 && fract(stone.id * 31.0) > 0.025) slab = 1.0;
+		}
 	}
 	float rimk;
 	float rel = surf_relief(gt, surf, rimk);
@@ -635,6 +651,13 @@ void fragment() {
 		}
 		if (surf > 5.5) mat = drift(gt + 3100.0, 0.026) > 0.52 ? m_gravel : m_dirt;
 		if (foot) { mat = hs > 0.5 ? m_gravel : m_dirt2; h += hs * 1.4; }
+	}
+	if (slab > 0.5 && !(behind > lv + 0.6 && hs > 0.5)) {
+		// earth has blown over it here and there
+		float over = drift(gt + 1500.0, 0.03) + (hs - 0.5) * 0.1;
+		float up;
+		int sm = yard_look(stone, gt, up);
+		if (over < 0.7 || (over < 0.78 && up > 0.6)) { mat = sm; h = base_h + lv * level_h + (n2 - 0.5) * 0.5 + 0.5 + up; }
 	}
 	if (dune_mask(gt) > 0.5 && !foot && !brink) {
 		float w = dune_wave(gt);
