@@ -40,7 +40,7 @@ const TOWNS := {
 	"outpost_tribune": {"in": "concord", "size": Vector2i(120, 104), "stores": ["arms", "suits"],
 		"about": "A jungle town under a dam, on both banks of the river it lets through."},
 	"outpost_shale": {"in": "rust", "size": Vector2i(136, 114), "stores": ["arms", "suits"],
-		"about": "A fort in the shape of a star, with a dry ditch round it and a siege gun nobody has fired in forty years."},
+		"about": "A five-sided fort, with a dry ditch round it and a siege gun nobody has fired in forty years."},
 	"outpost_wakefall": {"in": "rust", "size": Vector2i(128, 94), "stores": ["yard"],
 		"about": "A ship came down here and dug a furrow. The town lives in it, and off what is left of her."},
 	"outpost_pyre": {"in": "rust", "size": Vector2i(124, 108), "stores": ["food", "yard"],
