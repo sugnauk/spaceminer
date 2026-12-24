@@ -86,7 +86,9 @@ static func falls_town(m: Dictionary, site: Dictionary):
 	var y := 22.0                            # its foot stands where the cliff ends
 	while int(m.lv[Gen.idx(int(fx(60.0)), int(y))]) > 1 and y < 40.0:
 		y += 0.5
-	m.marks.append({"model": "vx_wm_falls", "p": at(60, y + 0.4) * T, "sc": 1.3, "n": 3, "fps": 7.0})
+	var runs: String = load("res://src/planets/wild_plans.gd").runs(m.land, str(m.style))
+	if runs != "":
+		m.marks.append({"model": "vx_wm_falls_" + runs, "p": at(60, y + 0.4) * T, "sc": 1.3, "n": 3, "fps": 7.0})
 	way(m, [32, 74, 42, 68, 50, 60, 52, 50, 48, 43], 1.4)
 	span(m, "timber", [52, 56, 58, 55, 64, 53, 72, 52], 1)
 	way(m, [72, 52, 80, 47, 82, 38, 80, 31], 1.4)

@@ -187,7 +187,7 @@ static func crater_town(m: Dictionary, _site: Dictionary):
 	set_at(m, "vx_wd_tent", 70, 71, Vector2(56, 34))
 	fires(m, [66, 71.5])
 	parts(m, [66, 41.5, 81, 48.5, 62, 53, 76, 39, 97, 54.5])
-	crew(m, [63, 72.5, 68, 69, 74, 72.5])
+	crew(m, [63, 72.5, 68, 69, 75, 70.5])
 	m.smoke = [at(73, 42) * T, at(84, 43) * T]
 	m.wreck = {"p": at(72, 49) * T, "a": 0.0}
 	m.crash = room(m, 72, 47, 42, 28)

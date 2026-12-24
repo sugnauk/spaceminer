@@ -7,7 +7,7 @@ each for the camps, ore fields, caves and forts drawn there.
     vx_wm_stilt_<0|1>       a hut on legs over the water
     vx_wm_wheel             a bucket wheel digger
     vx_wm_headframe         the winding tower over a shaft
-    vx_wm_falls_<0..2>      water coming over a cliff two levels high
+    vx_wm_falls_<what>_<0..2>  what runs in this land (FALLS) coming over a cliff
     vx_wm_stack_<0..2>      a stack of layered rock, in the planet's colours
     vx_wm_dish              a listening dish
     vx_wm_silo              a launch shaft with its doors half open
@@ -221,8 +221,14 @@ def headframe():
     return m
 
 
-def falls(f):
-    """The water's face looks south; its foot is in the pool."""
+FALLS = {"water": ("liq_water", "rock_ice", "white"), "lit": ("liq_lit", "rock_ice", "white"), "lava": ("liq_lava", "ember", "fire_yellow"),
+         "acid": ("liq_acid", "ter_tip", "ivory"), "violet": ("liq_violet", "liq_violet", "white2"), "ice": ("liq_ice", "rock_ice", "white")}
+
+
+def falls(what, f):
+    """Its face looks south; its foot is in the pool. Ice hangs still."""
+    base, light, foam_ = FALLS[what]
+    f = 0 if what == "ice" else f
     m = V.Model(72, 36, 56)
     X, Y, Z = np.broadcast_arrays(*m._grid())
     n1 = V.noise3((m.g.shape[0], m.g.shape[1], m.g.shape[2] * 2), 5.0, 840)
@@ -234,20 +240,19 @@ def falls(f):
         on = (s * X > half - 2) & (s * X < half + 8 + rk * 8 - Z * 0.08) & (Y > out + 1 + rk * 6) & (Y < 16) & (Z < top - 3 + rk * 8)
         patch(m, on, ("rock2", "rock3", "rock1"), 844 + s, 8.0)
     m.fill((np.abs(X) < half) & (Y > out + 3) & (Y < 16) & (Z < top - 1), "rock3")
-    sheet = (np.abs(X) < half) & (np.abs(Y - out - 1) < 2.4) & (Z < top) & (Z >= 0)
+    sheet = (np.abs(X) < half) & (np.abs(Y - out - 2.6) < 4) & (Z < top) & (Z >= 0)
     lip = (np.abs(X) < half) & (Y > 7) & (Y < 17) & (Z > top - 3) & (Z < top)
-    m.fill(sheet | lip, "blue2")
-    h = m.g.shape[2]
-    sh = f * h // 3                                                   # streaks run down, frame by frame
-    k = np.arange(h) + sh
-    streak = V.noise3((m.g.shape[0], 4, h), 3.0, 846)[:, :1, k % h] * 0.4 + V.noise3((m.g.shape[0], 4, 4), 2.6, 847)[:, :1, :1] * 0.6
-    m.fill(sheet & (streak > 0.52), "rock_ice")
-    m.fill(sheet & (streak > 0.66), "white")
-    m.fill(lip & (V.noise3(m.g.shape, 4.0, 848 + f) > 0.6), "rock_ice")
+    m.fill(sheet | lip, base)
+    w, h = m.g.shape[0], m.g.shape[2]
+    fall = V.noise3((w, 4, h), 2.6, 847)[:, :1, :1] * 0.7                # threads the length of it
+    beat = V.noise3((w, 4, h + 24), 11.0, 846)[:, :1]                     # and what comes down them, frame by frame
+    streak = fall + beat[:, :, np.arange(h) % 24 + f * 8] * 0.3
+    m.fill(sheet & (streak > 0.52), light)
+    m.fill(sheet & (streak > 0.68), foam_)
     foam = np.hypot(X / 25, (Y + 5) / 9)
     fn = V.noise3(m.g.shape, 4.0, 850 + f)
-    m.fill((foam < 0.75 + fn * 0.5) & (Z < 1 + 5 * fn * np.clip(1.2 - foam, 0, 1)), "white")
-    m.fill((foam < 1.25) & (fn > 0.6) & (Z < 1.2), "rock_ice")
+    m.fill((foam < 0.75 + fn * 0.5) & (Z < 1 + 5 * fn * np.clip(1.2 - foam, 0, 1)), foam_)
+    m.fill((foam < 1.25) & (fn > 0.6) & (Z < 1.2), light)
     return m
 
 
@@ -377,14 +382,15 @@ def battery():
     return m
 
 
-PARTS = {"crawler": (crawler, 2), "stilt": (stilt, 2), "wheel": (wheel, 0), "headframe": (headframe, 0), "falls": (falls, 3),
+PARTS = {"crawler": (crawler, 2), "stilt": (stilt, 2), "wheel": (wheel, 0), "headframe": (headframe, 0),
          "stack": (stack, 3), "dish": (dish, 0), "silo": (silo, 0), "battery": (battery, 0)}
+PARTS.update({"falls_" + k: (lambda i, w=k: falls(w, i), 3) for k in FALLS})
 
 
 def todo(want=()):
     for k, (fn, n) in PARTS.items():
         for i in range(max(1, n)):
-            if not want or k in want:
+            if not want or k in want or k.split("_")[0] in want:
                 yield "vx_wm_" + k + ("_%d" % i if n else ""), (lambda f=fn, j=i, a=n: f(j) if a else f())
 
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bc3d8dfv2ab2u"
-path="res://.godot/imported/vx_wm_falls_0.png-b78de93ba6e31748adc1486bf6dd99a6.ctex"
+uid="uid://oi4nqip4aj5e"
+path="res://.godot/imported/vx_wm_falls_acid_0.png-6ee5c87fd791ea8f425a76ddec62cdb4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_wm_falls_0.png"
-dest_files=["res://.godot/imported/vx_wm_falls_0.png-b78de93ba6e31748adc1486bf6dd99a6.ctex"]
+source_file="res://assets/voxel/vx_wm_falls_acid_0.png"
+dest_files=["res://.godot/imported/vx_wm_falls_acid_0.png-6ee5c87fd791ea8f425a76ddec62cdb4.ctex"]
 
 [params]
 

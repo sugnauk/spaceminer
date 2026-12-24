@@ -23,6 +23,14 @@ const PAVES := {
 	"pass": [5, 135, 34, 6, 137], "battery": [2, 129, 133, 60, 126], "crest": [4, 34, 33, 36, 126],
 }
 
+## These want something running in the streams; they come last on dry land.
+const WET := ["falls", "stilts", "grotto", "isle"]
+const RUNS := {0: "water", 2: "water", 3: "acid", 4: "lit", 5: "lava", 6: "ice", 7: "violet"}   # art/liquid.gd kinds
+
+## What runs in this land's streams ("" when they are dry).
+static func runs(land: Dictionary, style: String) -> String:
+	return str(RUNS.get(load("res://src/art/liquid.gd").stream_kind({"nat": [], "style": style, "land": land}), ""))
+
 ## Every wild site gets its plan (capitals.gd sites()). It hangs on the site's key
 ## and on which others there are, so it stays put from game to game.
 static func give(all: Array):
@@ -35,11 +43,15 @@ static func give(all: Array):
 	groups.sort_custom(func(a, b): return [-by[a].size(), a[0], a[1]] < [-by[b].size(), b[0], b[1]])
 	var used := {}
 	for k in groups:
+		var land: Dictionary = Biomes.LANDS[k[1]]
+		var flow := runs(land, str(land.get("style", (by[k] as Array)[0].ground)))
+		var odd: Array = WET if flow == "" else (["stilts"] if flow == "lava" else [])      # no wooden huts over lava
 		var here := {}
 		(by[k] as Array).sort_custom(func(a, b): return str(a.key) < str(b.key))
 		for s in by[k]:
 			var l: Array = (PLANS[k[0]] as Array).duplicate()
-			l.sort_custom(func(a, b): return [here.get(a, 0), used.get(a, 0), hash(str(s.key) + a)] < [here.get(b, 0), used.get(b, 0), hash(str(s.key) + b)])
+			var rank := func(p): return [int(here.get(p, 0)), int(p in odd), int(used.get(p, 0)), hash(str(s.key) + p)]
+			l.sort_custom(func(a, b): return rank.call(a) < rank.call(b))
 			s.plan = l[0]
 			here[l[0]] = int(here.get(l[0], 0)) + 1
 			used[l[0]] = int(used.get(l[0], 0)) + 1
