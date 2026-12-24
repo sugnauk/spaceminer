@@ -6,6 +6,7 @@ extends RefCounted
 
 const Style := preload("res://src/ui/ui_style.gd")
 const Page := preload("res://src/ui/page_kit.gd")
+const Models := preload("res://src/ui/page_model.gd")
 const Law := preload("res://src/ui/law_kit.gd")
 
 var ui
@@ -120,8 +121,6 @@ func build_war_rank(info: VBoxContainer, key: String):
 	if r < wr.TOP:
 		info.add_child(_perks("At " + wr.name_of(key, r + 1), wr.unlocks(key, r + 1), Style.DIM))
 
-const ORG_ICONS := {"authority": "law", "corporation": "corp", "institute": "research", "guild": "craft", "settlement": "home", "syndicate": "backroom"}
-
 ## Task 6.6: organisations below faction level, each its own score.
 func build_orgs(body: VBoxContainer):
 	var og = g.get("orgs")
@@ -144,9 +143,9 @@ func build_orgs(body: VBoxContainer):
 			var nxt: Array = og.unlocks(str(k), maxi(3, r + 1))
 			if not nxt.is_empty():
 				lines.append(["At %s: %s" % [rp.RANKS[maxi(3, r + 1)], ", ".join(nxt)], Style.DIM])
-		gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": ORG_ICONS.get(str(d.kind), "factions"), "col": col, "title": og.name_of(str(k)), "tag": rp.RANKS[r],
+		gr.add_child(Page.card(ui, Page.cell_w(gr), {"col": col, "title": og.name_of(str(k)), "tag": og.rank_name(str(k)),
 			"sub": "%s  ·  %s" % [str(d.kind).capitalize(), og.next_text(str(k))], "bar": og.progress(str(k)), "lines": lines, "chips": chips,
-			"tip": "%s\nWorks in %s" % [str(d.line), og.where_text(str(k))]}))
+			"tip": "%s\nWorks in %s" % [str(d.line), og.where_text(str(k))]}.merged(Models.org(str(k), str(d.kind)))))
 	var lg: Array = og.st().log
 	var n := 0
 	for i in range(lg.size() - 1, -1, -1):

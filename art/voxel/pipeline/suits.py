@@ -222,6 +222,7 @@ def legs(key, pose):
     f = figure(pose)
     m = _model()
     if key in ST.SETS:
+        m.book = d.get("book")
         ST.hose(m, f, key, d)
         return _finish(m, "legs_" + key)
     main, main2, trim, cls = d["main"], d["main2"], d["trim"], d["cls"]
@@ -360,6 +361,7 @@ def arms(key, pose):
     f = figure(pose)
     m = _model()
     if key in ST.SETS:
+        m.book = d.get("book")
         ST.sleeves(m, f, key, d)
         return mask_body(_finish(m, "arms_" + key), pose, torso_grid(key))
     main, main2, trim, cls = d["main"], d["main2"], d["trim"], d["cls"]
@@ -478,7 +480,7 @@ def hanging(part, build):
     whole = without({"cape", "tails"} - {part}, build)
     rest = without({"cape", "tails"}, build).g
     m = F.model()
-    m.extra = dict(whole.extra)
+    m.extra, m.book = dict(whole.extra), whole.book
     m.g = np.where(whole.g != rest, whole.g, np.where(rest != 0, MASK, 0)).astype(np.uint8)
     return m
 
@@ -641,6 +643,7 @@ def torso(key):
     f = figure("idle")
     m = _model()
     if key in ST.SETS:
+        m.book = d.get("book")
         ST.dress(m, f, key, d, LEFT_OFF)
         return _finish(m, "torso_" + key)
     put(m, f.torso(13, 27) | f.neck(), cloth)
@@ -1001,6 +1004,7 @@ def helmet(key):
     main, main2, trim, glow, cloth, coat = d["main"], d["main2"], d["trim"], d["glow"], d["cloth"], d["coat"]
     m = _model()
     if key in ST.SETS:
+        m.book = d.get("book")
         ST.helm(m, key, d)
         return _finish(m, "helmet_" + key)
     h = d["helm"]

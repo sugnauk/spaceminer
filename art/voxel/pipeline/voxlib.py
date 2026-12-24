@@ -366,6 +366,9 @@ BOOKS = {
         ("ice_dark", "#24506f", 0, 0.2),
         ("ice_spray", "#d6eef8", 0.25, 0),
         ("ice_water", "#0d2838", 0, 0),
+        ("kr_suit", "#14285a", 0, 0.12),       # the armour cut from it: the same hide, bluer
+        ("kr_suit2", "#0c1838", 0, 0.12),
+        ("kr_suit3", "#2f4a80", 0, 0.15),
     ],
     # food (food.py, food_regions.py): warm and a little lit from inside, so a
     # dish looks fresh on a dim counter
@@ -651,6 +654,8 @@ BOOKS = {
         ("ry_char", "#17151a", 0, 0),
         ("ry_copper", "#b8703c", 0.02, 0.5),
         ("ry_copper2", "#7d4a2a", 0, 0.4),
+        ("ry_blue", "#1e3364", 0, 0.12),       # the armour cut from it (giant_suits.py): the same hide, bluer
+        ("ry_blue2", "#142247", 0, 0.12),
     ],
     # Adverts, posters and news screens (adverts.py). One set of colours twice,
     # in the same order: lit from behind, and printed on paper or sprayed on
@@ -792,6 +797,71 @@ BOOKS = {
         ("hn_lilac", "#9068e8", 0.6, 0),
         ("hn_felt", "#4b4e60", 0, 0),
         ("hn_felt2", "#5e6276", 0, 0),
+    ],
+    # the Thessil (thessil_people.py): leaf greens, the pink at the tips of
+    # their fronds, grown cloth, bark and copper
+    "thessil": [
+        ("th_deep", "#3c8f57", 0, 0.05),
+        ("th_deep2", "#2a6b42", 0, 0.05),
+        ("th_dark", "#23573a", 0, 0.05),
+        ("th_dark2", "#163c29", 0, 0.05),
+        ("th_lime", "#8dbb4a", 0, 0.05),
+        ("th_lime2", "#678f36", 0, 0.05),
+        ("th_sage", "#a9c08a", 0, 0.05),
+        ("th_sage2", "#7f9a66", 0, 0.05),
+        ("th_teal", "#3f9189", 0, 0.05),
+        ("th_teal2", "#2a6a68", 0, 0.05),
+        ("th_cream", "#e4dcb6", 0.03, 0),      # throats and jaws
+        ("th_cream2", "#bfb58c", 0, 0),
+        ("th_petal", "#e8799a", 0.12, 0),
+        ("th_petal2", "#b04a70", 0.05, 0),
+        ("th_bloom", "#ff8fb0", 0.9, 0),       # what glows in the things they grow
+        ("th_eye", "#e2a83a", 0.25, 0.1),
+        ("th_eye2", "#8a5a1c", 0.1, 0.1),
+        ("th_oat", "#d6c39a", 0, 0),
+        ("th_oat2", "#a99470", 0, 0),
+        ("th_terra", "#a9603a", 0, 0),
+        ("th_terra2", "#7c442a", 0, 0),
+        ("th_bark", "#6b4c36", 0, 0),
+        ("th_bark2", "#493323", 0, 0),
+        ("th_copper", "#c67c48", 0, 0.45),
+        ("th_copper2", "#8d5432", 0, 0.45),
+    ],
+    # The same inks for graffiti (art/wall_paint.gd): matt, a touch bright.
+    "spray": _ad_book("sp_", 0.32),
+    "leviathan": [
+        ("le_hide", "#17323d", 0, 0.12),
+        ("le_hide2", "#10252f", 0, 0.12),
+        ("le_hide3", "#21444f", 0, 0.14),
+        ("le_edge", "#5b98a3", 0, 0.05),       # where a scale laps the next
+        ("le_belly", "#6f8f90", 0, 0),
+        ("le_belly2", "#516f73", 0, 0),
+        ("le_gold", "#ffa726", 0.85, 0),
+        ("le_hot", "#ffe59a", 1.15, 0),
+        ("le_dim", "#b56a18", 0.5, 0),
+        ("le_dead", "#33302c", 0, 0),          # a lamp that has gone out
+        ("le_dead2", "#211f1e", 0, 0),
+        ("le_veil0", "#1a3f4a", 0, 0),
+        ("le_veil1", "#1f5760", 0, 0),
+        ("le_veil2", "#28716f", 0, 0),
+        ("le_veil3", "#3f8a7b", 0.03, 0),
+        ("le_veil4", "#84905a", 0.06, 0),
+        ("le_veil5", "#c9983f", 0.14, 0),
+        ("le_veil6", "#f0b244", 0.35, 0),
+        ("le_bone", "#e2d8be", 0.05, 0),
+        ("le_bone2", "#bcaf90", 0.02, 0),
+        ("le_bone3", "#81765f", 0, 0),
+        ("le_dark", "#0a1419", 0, 0),
+        ("le_gum", "#7a2436", 0.06, 0),
+        ("le_gum2", "#571a2b", 0.03, 0),
+        ("le_gum3", "#a23c49", 0.08, 0),
+        ("le_heart", "#ff8a2a", 0.85, 0),
+        ("le_heart2", "#d24f1a", 0.55, 0),
+        ("le_heart3", "#ffc860", 1.1, 0),
+        ("le_heart4", "#7d2a18", 0.2, 0),
+        ("le_cloud", "#34335f", 0.05, 0),
+        ("le_cloud2", "#20234a", 0.03, 0),
+        ("le_cloud3", "#5d5490", 0.06, 0),
     ],
     "h_rust": [
         ("hr_brick", "#8a4334", 0, 0),

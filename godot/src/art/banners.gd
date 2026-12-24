@@ -44,14 +44,6 @@ static func hang(v, nm: String, foot: Vector2, up: float, wide: float, order = n
 	var r := Rect2(foot.x - wide * 0.5, foot.y - up * float(v.view_tan) - tall, wide, tall)
 	_put(v, nm, t, r, float(order) if order != null else foot.y + 0.5, turn)
 
-## The same laid flat on the ground (paint), its middle at `at`.
-static func lay(v, nm: String, at: Vector2, up: float, wide: float, order: float):
-	var t := picture(nm)
-	if t == null:
-		return
-	var tall := wide * t.get_height() / t.get_width()
-	_put(v, nm, t, Rect2(at.x - wide * 0.5, at.y - up * float(v.view_tan) - tall * 0.5, wide, tall), order)
-
 static func _put(v, nm: String, t: Texture2D, r: Rect2, order: float, turn := 0.0):
 	var wide := r.size.x
 	# nearest-pixel drawing would tear up a picture shown smaller than it is, so

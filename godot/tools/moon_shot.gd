@@ -5,7 +5,9 @@ extends SceneTree
 ## move@seconds for a move of the fight: lunge@1.2, coil@6; stage number after
 ## a slash: bite/1@3.0. "way@x" stands x units down the way in and lets the worm
 ## cross. outside: the moon from space, its hunt taken (alone in the list).
-## clean: no HUD. Run under xvfb-run.
+## clean: no HUD. nebula: the Nebula leviathan and its sea instead; there
+## "gullet@x" stands x units down its throat, "inside:move@s" is a move of its
+## heart and "dying@s" its end. Run under xvfb-run.
 
 var g
 var frame := 0
@@ -14,6 +16,8 @@ var out := "/tmp/deep_"
 var hull := ""
 var zoom := 0.0
 var clean := false
+var snap := 0                     # frames the camera jumps to where you were put
+var beast := "moon"
 var cur: Array = []
 var t0 := 0.0
 var n := 0
@@ -25,6 +29,8 @@ func _initialize():
 	for q in a[1].split(","):
 		if q == "clean":
 			clean = true
+		elif q == "nebula" or q == "moon":
+			beast = q
 		else:
 			jobs.append(q)
 	if a.size() > 2: hull = a[2]
@@ -47,15 +53,17 @@ func _process(_dt: float) -> bool:
 		g.rebuild_all()
 		g.ship.compute()
 		if "outside" in jobs:
-			g.dhunts.st().open = g.dhunts.make(1)
+			g.dhunts.st().open = g.dhunts.make(1, beast)
 			g.dhunts.st().open.planet = int(g.S.current)
 			g.dhunts.st().open.site = Vector2(-2600, 2200)
 			g.dhunts.take()
 			g.S.player = Vector2(-2600, 2390)
 			return false
 		g.S.player = Vector2(-2600, 2200)
-		g.deep.enter("moon", {"tier": 2})
+		g.deep.enter(beast, {"tier": 2})
 		g.deep.fade = 1.0
+	if frame == 32:
+		g.ui.notes.visible = false
 	if frame == 32:
 		g.deep.fade = 0.0
 		g.ui.toasts.clear() if g.ui.get("toasts") is Array else null
@@ -71,6 +79,9 @@ func _process(_dt: float) -> bool:
 			return true
 		_begin(jobs.pop_front())
 		return false
+	if snap > 0:
+		snap -= 1
+		g.camera.position = g.deep.focus(g.S.player) if g.deep.w != null else g.S.player
 	if zoom > 0.0:
 		g.zoom = zoom
 		g.zoom_target = zoom
@@ -100,6 +111,7 @@ func _begin(q: String):
 	var sec := float(q.get_slice("@", 1)) if q.contains("@") else 1.0
 	var what := q.get_slice("@", 0)
 	t0 = g.time
+	snap = 12
 	if what == "outside":
 		cur = ["outside", 2.0]
 		return
@@ -111,8 +123,33 @@ func _begin(q: String):
 		var i := clampi(int(sec / g.deep.h.WAY), 0, g.deep.h.way.size() - 1)
 		cur = ["way", 1.55, g.deep.h.way[i] + g.deep.AT]
 		return
+	if what == "gullet" or what.begins_with("inside"):
+		if not w.inside:
+			w.hp = w.top * 0.34
+			w.stage = "fight"
+			w.body.neck = false
+			w._swallowed()
+		if what == "gullet":
+			w.stage = "gullet"
+			cur = ["place", 1.3, Vector2(sec - 2400.0, w._throat(sec - 2400.0).x) + g.deep.AT]
+			return
+		what = what.get_slice(":", 1)
+		if w.stage == "gullet":
+			g.S.player = g.deep.AT + Vector2(-480, 60)
+			g.zoom = 0.82
+			w._gullet(0.001)
+		w.start(what, 1.0)
+		cur = [what, sec]
+		return
+	if what == "dying":
+		if not w.inside:
+			w.stage = "fight"
+			w._swallowed()
+		w._die()
+		cur = [what, sec]
+		return
 	if w.stage == "tunnel":
-		g.S.player = g.deep.AT + Vector2(-330, 250)
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(-380, 200))
 		w.size_up(2)
 		w.begin()
 		g.zoom_target = 0.8
@@ -126,6 +163,6 @@ func _begin(q: String):
 		w.done(0.0)
 		w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
 		w.start(what, 1.0)
-		w.seq = ["bite"]
+		w.seq = ["bite"] if beast == "moon" else ["flop"]
 		w.si = 0
 	cur = [what, sec]

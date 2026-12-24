@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_levi_heart",
+ "voxel": 1.5,
+ "w": 125,
+ "h": 119,
+ "pad": 1,
+ "depth": 118,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6666666666666666,
+ "true_shade": true
+}

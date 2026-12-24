@@ -148,6 +148,7 @@ def crop(m, body=False):
     out = V.Model(hx * 2, hy * 2, z1 - z0)
     out.g = m.g[cx - hx:cx + hx, cy - hy:cy + hy, z0:z1].copy()
     out.extra = dict(m.extra, base=z0)
+    out.book = m.book
     return out
 
 

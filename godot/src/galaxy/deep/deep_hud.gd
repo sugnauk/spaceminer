@@ -20,7 +20,7 @@ func _init(deep):
 	add_child(c)
 
 func _process(dt: float):
-	if d.w != null and d.w.stage != "tunnel":
+	if d.w != null and not d.w.on_way():
 		shown = lerpf(shown, d.w.frac(), minf(1.0, dt * 9.0))
 		ghost = maxf(shown, ghost - dt * 0.12)
 	c.queue_redraw()
@@ -48,17 +48,18 @@ func _fight():
 		_text(w.NAME, y - 10.0, 17, Color("#e8eefc"))
 		c.draw_rect(Rect2(x - 3, y - 3, wide + 6, 15), Color(0.02, 0.03, 0.08, 0.72))
 		c.draw_rect(Rect2(x, y, wide * ghost, 9), Color(1.0, 0.8, 0.88, 0.45))
-		c.draw_rect(Rect2(x, y, wide * shown, 9), w.PINK.lerp(Color.WHITE, 0.25 if w.open_t > 0.0 else 0.0))
+		c.draw_rect(Rect2(x, y, wide * shown, 9), w.COL.lerp(Color.WHITE, 0.25 if w.open_t > 0.0 else 0.0))
 		c.draw_rect(Rect2(x, y, wide * shown, 3), Color(1, 1, 1, 0.25))
 		for q in [w.PHASES[1], w.PHASES[2]]:
 			c.draw_rect(Rect2(x + wide * q - 1, y - 3, 2, 15), Color(0.02, 0.03, 0.08))
 		# its bands, lit or shot out
-		var n: int = w.pools.size()
+		var L: Array = w.dots()
+		var n := L.size()
 		for i in range(n):
 			var at := Vector2(vs.x * 0.5 + (i - (n - 1) * 0.5) * 17.0, y + 22.0)
-			var full: float = clampf(float(w.pools[i]) / maxf(1.0, w.top * w.BAND), 0.0, 1.0)
+			var full: float = L[i]
 			c.draw_circle(at, 5.5, Color(0.02, 0.03, 0.08, 0.75))
-			c.draw_circle(at, 1.4 + 2.8 * full, Color(w.PINK, 0.95) if full > 0.0 else Color(0.35, 0.28, 0.34))
+			c.draw_circle(at, 1.4 + 2.8 * full, Color(w.COL, 0.95) if full > 0.0 else Color(0.35, 0.28, 0.34))
 		for i in range(d.TRIES):
 			c.draw_circle(Vector2(x + wide + 20.0 + i * 15.0, y + 5.0), 4.5, Color("#a8dcff") if i < d.tries else Color(0.2, 0.26, 0.34, 0.8))
 		if w.edge > 0.0:

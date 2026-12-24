@@ -70,16 +70,16 @@ static func show(g, stage, key: String, at: Control, item: Dictionary, inf: Dict
 		s.li = paint(stage, str(s.paint), str(d.model))
 	stage.show_item(key, at, str(d.model), s)
 
-## A ship's paint scheme in the stage's own colours. One slot: a page shows
-## one painted ship.
-static func paint(stage, key: String, model: String) -> int:
+## A ship's paint scheme in the stage's own colours. A stage with more than
+## one painted ship gives each a slot of its own.
+static func paint(stage, key: String, model: String, slot := Refit.PAINT_SLOT) -> int:
 	var p := Refit.paint_def(key)
 	if p.is_empty():
 		return 0
 	var hulls: Array = stage.g.db.data.HULLS
 	var i := hulls.find_custom(func(h): return model == "vx_ship_" + str(h.key))
-	Refit.coat(stage.vox, Refit.PAINT_SLOT, p, maxi(i, 0))
-	return Refit.PAINT_SLOT
+	Refit.coat(stage.vox, slot, p, maxi(i, 0))
+	return slot
 
 ## The ship on a plate in another scheme ("": as it left the yard).
 static func repaint(stage, key: String):

@@ -5,6 +5,8 @@ extends RefCounted
 const UI := preload("res://src/ui/ui.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Page := preload("res://src/ui/page_kit.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
+const Models := preload("res://src/ui/page_model.gd")
 
 var ui: UI
 var g
@@ -28,15 +30,15 @@ func build_industry():
 	var top := Page.grid(ui, 270.0, 3)
 	ui.body.add_child(top)
 	var cw := Page.cell_w(top)
-	top.add_child(Page.card(ui, cw, {"icon": "power", "col": ui.C_BAD if low else ui.C_GOOD, "title": "Power", "tag": "UNDERPOWERED" if low else "%d spare" % int(pw.x - pw.y),
-		"sub": "%d supply, %d demand (vehicles %d)" % [int(pw.x), int(pw.y), int(g.industry.fleet_power(wi))], "bar": pw.y / maxf(1.0, pw.x)}))
+	top.add_child(Page.card(ui, cw, {"col": ui.C_BAD if low else ui.C_GOOD, "title": "Power", "tag": "UNDERPOWERED" if low else "%d spare" % int(pw.x - pw.y),
+		"sub": "%d supply, %d demand (vehicles %d)" % [int(pw.x), int(pw.y), int(g.industry.fleet_power(wi))], "bar": pw.y / maxf(1.0, pw.x)}.merged(Models.of("misc", "power"))))
 	var held := int(g.industry.stock_total())
 	var cap := int(g.industry.storage_cap())
-	top.add_child(Page.card(ui, cw, {"icon": "crate", "title": "Storage", "tag": "%d%%" % int(100.0 * held / maxf(1.0, cap)), "sub": "%s of %s units" % [g.fmt(held), g.fmt(cap)], "bar": held / maxf(1.0, cap)}))
-	top.add_child(Page.card(ui, cw, {"icon": "ore", "col": ui.C_GOLD, "title": "Ore in reach", "tag": "%d%%" % int(share * 100.0), "bar": share,
+	top.add_child(Page.card(ui, cw, {"title": "Storage", "tag": "%d%%" % int(100.0 * held / maxf(1.0, cap)), "sub": "%s of %s units" % [g.fmt(held), g.fmt(cap)], "bar": held / maxf(1.0, cap)}.merged(Models.of("misc", "storage"))))
+	top.add_child(Page.card(ui, cw, {"col": ui.C_GOLD, "title": "Ore in reach", "tag": "%d%%" % int(share * 100.0), "bar": share,
 		"sub": "%s of %s left on the ring, which turns past the station in about %d min" % [g.fmt(float(local)), g.fmt(float(total)), int(g.ring_turn_minutes(wi))],
 		"acts": [ui.btn("Relocate station  " + g.fmt(rc) + " CR", func(): g.relocate_station(), float(g.S.credits) < rc or total <= 0,
-			"Moves the station along the ring so the densest untouched arc flows in next. Vehicles and structures move with it. Worth it when the nearby belt is stripped (%d%% of the ring's ore is in reach)." % int(share * 100.0), 8)]}))
+			"Moves the station along the ring so the densest untouched arc flows in next. Vehicles and structures move with it. Worth it when the nearby belt is stripped (%d%% of the ring's ore is in reach)." % int(share * 100.0), 8)]}.merged(Models.res(g, int(g.db.planets[wi].resources[0])))))
 	ui.body.add_child(ui.header("Construct at " + g.db.planets[wi].name))
 	if ui.remote_shop():
 		ui.body.add_child(ui.guide_note("modules", "Station modules"))
@@ -45,7 +47,7 @@ func build_industry():
 		for b in g.db.data.STRUCTURES:
 			var ok: bool = g.industry.can_build(b.key)
 			var buy := ui.shop_gate(ui.btn("Build", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), b.desc, 8), "modules", ok, "Build")
-			grid.add_child(Page.card(ui, Page.cell_w(grid), {"pic": _struct_pic(b.key), "px": Vector2(84, 60), "title": b.name, "tag": g.fmt(float(b.cost)) + " CR", "tag_col": ui.C_GOLD, "sub": b.desc, "acts": [buy], "dim": not ok}))
+			grid.add_child(Page.tile(ui, Page.cell_w(grid), 120.0, {"title": b.name, "tag": g.fmt(float(b.cost)) + " CR", "tag_col": ui.C_GOLD, "sub": b.desc, "acts": [buy], "dim": not ok}.merged(Models.struct(str(b.key)))))
 		ui.body.add_child(grid)
 	ui.body.add_child(ui.header("Installations here"))
 	if w.structures.is_empty():
@@ -53,7 +55,7 @@ func build_industry():
 	var ig := Page.grid(ui, 340.0, 3)
 	ui.body.add_child(ig)
 	for b in w.structures:
-		var d := {"pic": _struct_pic(b.key), "px": Vector2(84, 60), "title": g.db.struct_by_key[b.key].name, "sub": str(b.get("status", "")) + " "}
+		var d := {"px": Vector2(110, 76), "title": g.db.struct_by_key[b.key].name, "sub": str(b.get("status", "")) + " "}.merged(Models.struct(str(b.key)))
 		if b.key in ["refinery", "factory"]:
 			var recs: Array = g.industry.available_recipes(b.key)
 			var names := ["Auto (goal first, then best value)"]
@@ -66,7 +68,7 @@ func build_industry():
 				names.append(", ".join(outs) + " ← " + g.db.mats_text(r.inp))
 			var pick := ui.option(names, maxi(0, keys.find(str(b.get("recipe", "auto")))), func(i): b.recipe = keys[i])
 			pick.clip_text = true
-			pick.custom_minimum_size.x = Page.cell_w(ig) - 130.0
+			pick.custom_minimum_size.x = Page.cell_w(ig) - 156.0
 			d.acts = [pick]
 			d.bar = float(b.get("prog", 0.0))
 			d.bar_col = Style.ACCENT
@@ -95,8 +97,8 @@ func build_industry():
 		var as_good := ("  (trades as %s)" % g.merchant.goods_name(gk)) if gk != "" else ""
 		var buy := ui.shop_gate(ui.btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0 or bl != "", (bl if bl != "" else "10 for " + g.fmt(bp * 10.0) + " CR") + as_good, 8), "gear", true, "Buy")
 		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0 or sl != "", (sl if sl != "" else "About " + g.fmt(g.industry.material_sell_price(i)) + " CR each") + as_good, 8), "gear", true, "Sell")
-		var card := Page.card(ui, Page.cell_w(sg), {"pic": Page.res_pic(g, i, 44.0), "px": Vector2(56, 52), "col": g.db.rarity_color(g.db.rarity(i)), "title": r.name, "dim": have <= 0,
-			"tag": "%d" % have, "tag_col": Color.WHITE, "sub": "Tier %d" % g.db.tier(i), "acts": [buy, sell]})
+		var card := Page.card(ui, Page.cell_w(sg), {"col": g.db.rarity_color(g.db.rarity(i)), "title": r.name, "dim": have <= 0,
+			"tag": "%d" % have, "tag_col": Color.WHITE, "sub": "Tier %d" % g.db.tier(i), "acts": [buy, sell]}.merged(Models.res(g, i)))
 		sg.add_child(card)
 	ui.body.add_child(sg)
 	ui.body.add_child(ui.header("Megastructures"))
@@ -105,11 +107,8 @@ func build_industry():
 	ui.body.add_child(mg)
 	for m in g.db.data.MEGA:
 		var at: int = g.colonies.mega_station(str(m.key))
-		mg.add_child(Page.card(ui, Page.cell_w(mg), {"icon": "industry", "col": ui.C_GOLD if at >= 0 else ui.C_CYAN, "title": str(m.name), "sub": str(m.desc), "dim": at < 0,
-			"tag": ("At " + str(g.db.planets[at].name)) if at >= 0 else "Not built", "tag_col": ui.C_GOOD if at >= 0 else ui.C_DIM}))
-
-func _struct_pic(key: String) -> Control:
-	return ui.vicon(g.vworld.struct_thumb(key) if g.vworld else null, Vector2(76, 52))
+		mg.add_child(Page.card(ui, Page.cell_w(mg), {"px": Vector2(120, 84), "col": ui.C_GOLD if at >= 0 else ui.C_CYAN, "title": str(m.name), "sub": str(m.desc), "dim": at < 0,
+			"tag": ("At " + str(g.db.planets[at].name)) if at >= 0 else "Not built", "tag_col": ui.C_GOOD if at >= 0 else ui.C_DIM}.merged(Models.of("mega", str(m.key)))))
 
 ## Factions window (stage 4 pages live in ui_diplomacy.gd).
 
@@ -131,9 +130,9 @@ func build_goals():
 		txt = "Under way against %s: the next wave%s." % [g.db.planets[int(a.wi)].name, " is attacking" if a.get("live", false) else " arrives in %ds" % int(maxf(0.0, float(a.t)))]
 	var gr := Page.grid(ui, 340.0, 2)
 	ui.body.add_child(gr)
-	gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "fleet", "col": ui.C_BAD if state.begins_with("Wave") else ui.C_CYAN, "title": "Vharr incursion", "tag": state, "sub": txt}))
-	gr.add_child(Page.card(ui, Page.cell_w(gr), {"icon": "gem", "col": ui.C_CYAN, "title": "Relic sites", "tag": "%d recovered" % int(g.S.stats.get("relics", 0)),
-		"sub": "Look for a glowing site on the fourth planet you chart and beyond, then hold your ship next to it to excavate."}))
+	gr.add_child(Page.card(ui, Page.cell_w(gr), {"px": Vector2(120, 84), "col": ui.C_BAD if state.begins_with("Wave") else ui.C_CYAN, "title": "Vharr incursion", "tag": state, "sub": txt}.merged(Models.of("misc", "vharr"))))
+	gr.add_child(Page.card(ui, Page.cell_w(gr), {"px": Vector2(120, 84), "col": ui.C_CYAN, "title": "Relic sites", "tag": "%d recovered" % int(g.S.stats.get("relics", 0)),
+		"sub": "Look for a glowing site on the fourth planet you chart and beyond, then hold your ship next to it to excavate."}.merged(Models.of("misc", "relic"))))
 
 ## Colonies window: found a colony from a template, raise hubs, set taxes.
 
@@ -174,8 +173,8 @@ func build_plans():
 				continue
 			var key := str(p.key)
 			var owned: bool = pl.has(key)
-			var d := {"icon": "industry" if str(p.kind) == "schematic" else "research", "title": str(p.name), "sub": str(p.desc),
-				"col": ui.C_GOOD if owned else ui.C_CYAN, "tag": "OWNED" if owned else ("" if p.has("unique") else g.fmt(pl.price(key)) + " CR"), "tag_col": ui.C_GOOD if owned else ui.C_GOLD}
+			var d := {"title": str(p.name), "sub": str(p.desc),
+				"col": ui.C_GOOD if owned else ui.C_CYAN, "tag": "OWNED" if owned else ("" if p.has("unique") else g.fmt(pl.price(key)) + " CR"), "tag_col": ui.C_GOOD if owned else ui.C_GOLD, "dim": not owned}.merged(Models.of("plan", key))
 			if p.has("unique"):
 				d.chips = [] if owned else [["Found in rare cores", ui.C_GOLD]]
 			elif not owned:
@@ -229,7 +228,11 @@ func build_market():
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 8)
 		card.add_child(h)
-		h.add_child(Page.plate(Page.res_pic(g, i, 44.0) if known else Style.icon_rect("alert", 2, rc), rc, Vector2(52, 48)))
+		var pic: Control = Style.icon_rect("alert", 2, rc)
+		if known:
+			var rm := Models.res(g, i)
+			pic = PageStage.slot(rm.model, rm.spec.merged({"glow": Color(rc, 0.45), "hover": card}), Vector2(70, 58))
+		h.add_child(Page.plate(pic, rc, Vector2(72, 60)))
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 1)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -247,7 +250,7 @@ func build_market():
 			ui.add_live(pr, pf)
 			pr.text = pf.call()
 			v.add_child(pr)
-			var tb: UI.Bar = ui.bar(cw - 60.0, 4, ui.C_GOOD if m0 >= 1.0 else ui.C_BAD)
+			var tb: UI.Bar = ui.bar(cw - 110.0, 4, ui.C_GOOD if m0 >= 1.0 else ui.C_BAD)
 			tb.value = clampf((m0 - 0.6) / 0.8, 0.0, 1.0)
 			v.add_child(tb)
 		else:

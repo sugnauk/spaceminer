@@ -271,6 +271,7 @@ func die(by: String, out := false):
 	if g.get("aboard") != null:
 		g.aboard.force_exit()      # you were walking the ship when it went
 	var on_ship: Array = g.losses.sink()
+	var pods: Array = g.crew.wrecked(g.S.player)      # your crew get out
 	var flown: String = str(g.db.hull(int(g.S.hull_id)).name)
 	tale.merge({"ship": flown, "model": "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key), "out": out})
 	g.damage.wrecked()
@@ -287,7 +288,8 @@ func die(by: String, out := false):
 			g.losses.tell("Ship destroyed", how + " Your pod got out. What was aboard did not.", [], on_ship)
 		return
 	g.losses.tell("Ship lost" if out else "Ship destroyed", how, [] if out else g.losses.strip(), on_ship,
-		[["ship", "Insurance claim on your %s: %s" % [flown, claim_line()]]] if g.ownership.st().claims.size() > claims else [], {}, tale)
+		([["ship", "Insurance claim on your %s: %s" % [flown, claim_line()]]] if g.ownership.st().claims.size() > claims else [])
+		+ ([["rescue", "Your crew got out in %s near the wreck. Pick them up, or pay for a rescue at a station" % ("a pod" if pods.size() == 1 else "%d pods" % pods.size())]] if not pods.is_empty() else []), {}, tale)
 	# v0.47: med bay aboard your parked capital set as where you wake
 	if g.get("flagship") != null and g.flagship.respawn_aboard():
 		g.combat.alert("Ship destroyed by %s. You wake in the %s's med bay%s" % [who0, str(g.db.hull(int(g.S.hull_id)).name),
@@ -328,11 +330,15 @@ func turret_crew() -> Array:
 	var cm = g.get("companions")
 	var bm: Array = cm.turret_map() if cm != null else []
 	var rent := bool(st().get("crew", false))
+	var hands: Array = g.crew.gunners() if g.get("crew") != null else []
 	var out: Array = []
 	for i in range(ts.size()):
 		var bid: int = int(bm[i]) if i < bm.size() else -1
 		if bid >= 0:
 			out.append({"size": ts[i], "aim": cm.aim(cm.by_id(bid)), "by": "bot", "bot": bid})
+		elif not hands.is_empty():
+			var m: Dictionary = hands.pop_front()      # your crew (crew.gd)
+			out.append({"size": ts[i], "aim": m.aim, "by": "crew", "bot": -1, "name": m.name})
 		elif rent:
 			out.append({"size": ts[i], "aim": g.ship.ROBOT_AIM, "by": "rent", "bot": -1})
 		else:

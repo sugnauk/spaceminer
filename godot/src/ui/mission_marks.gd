@@ -68,7 +68,7 @@ func _collect() -> Array:
 	_cargo(out)
 	_plots(out)
 	_merc(out)
-	for mod in ["outlaws", "gevents"]:
+	for mod in ["outlaws", "gevents", "crew"]:
 		if g.get(mod) != null:
 			for k in g.get(mod).marks():
 				out.append(_t(str(k[0]), str(k[1]), k[2], int(k[3]), k[4], str(k[5])))
@@ -330,7 +330,7 @@ func draw_world(d, wi: int):
 			var col: Color = MISSION if is_t else t.col
 			var r := (13.0 + (2.5 * sin(g.time * 3.0) if is_t else 0.0)) * k
 			# over an escape pod, not on it (art/finds_fx.gd)
-			var at := p - Vector2(0, 62.0 if str(t.key).begins_with("rescue:") and g.ffx.near() else 0.0)
+			var at := p - Vector2(0, 62.0 if (str(t.key).begins_with("rescue:") or str(t.key).begins_with("pod:")) and g.ffx.near() else 0.0)
 			diamond(ci, at, r, col, false, 2.0 * k)
 			diamond(ci, at, r * 0.35, col, true, 1.0 * k)
 			d.label(at + Vector2(0, -r - 9.0 * k), str(t.label), col, 12)

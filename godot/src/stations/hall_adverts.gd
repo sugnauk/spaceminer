@@ -14,7 +14,7 @@ const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Grid := preload("res://src/stations/deck_grid.gd")
 const T := 24.0
-const HALF := {"wall": 35.0, "banner": 19.0, "tag": 38.0, "poster": 15.0, "tv": 31.0, "art": 31.0}
+const HALF := {"wall": 35.0, "banner": 19.0, "tag": 43.0, "poster": 15.0, "tv": 31.0, "art": 31.0}
 const SCREEN := "vx_int_screen"
 const BIG := 1.5                 # a television where a wall screen was
 const FACE := 5.0                # from a back wall's middle to just before its face
@@ -59,6 +59,7 @@ func build():
 	for f in range(room.FLOORS.size()):
 		o["shops"] = _shops(f)
 		picks.append(Picks.new(g, int(rng.randi()), o))
+		picks[f].sprayed = picks[0].sprayed
 		if kind == "den" and f == 0:
 			deeds = picks[0].after.murals.slice(0, 4)      # on whichever deck has a wall for them
 		_screens(f)
@@ -161,7 +162,7 @@ func _taken(f: int, x0: float, x1: float, y: float) -> Array:
 	var out: Array = []
 	for pr in room.props[f]:
 		var p: Vector2 = pr[1]
-		if p.x > x0 - 60.0 and p.x < x1 + 60.0 and p.y > y - 14.0 and p.y < y + 34.0 and not str(pr[0]).contains("wall") and not str(pr[0]).contains("rail"):
+		if p.x > x0 - 60.0 and p.x < x1 + 60.0 and p.y > y - 14.0 and p.y < y + 34.0 and not (str(pr[0]).contains("wall") or str(pr[0]).contains("rail") or str(pr[0]).contains("deck_front")):
 			out.append(Vector2(p.x - 34.0, p.x + 34.0))
 	if room.get("loop") != null:          # along the tube the hall is open: no wall to hang on
 		if track.is_empty():
@@ -201,9 +202,8 @@ func _along(f: int, x0: float, x1: float, y: float, z: float, gap: float):
 		for i in range(n):
 			var p := Vector2(x + h * (i * 2 + 1), y)
 			if q[0] == "tag":
-				var b: Dictionary = picks[f].graf(Vector2(h * 2.0, WALL - 1.0))
-				if not b.is_empty():
-					room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
+				for w in picks[f].graf_wall(Vector2(h * 2.0, WALL - 1.0)).get("parts", []):
+					room.props[f].append([w.name, p + w.off, 0.0, room.HALL_SLOT, z + w.lift, p.y + w.off.y * 0.1, 1.0])
 				continue
 			if q[0] == "art" and kind == "den" and not deeds.is_empty():      # who fell, small, where their sort drinks
 				var b: Dictionary = picks[f].fit(deeds.pop_front(), p, Vector2(h * 2.0 - 3.0, WALL - 1.0))

@@ -402,8 +402,35 @@ func step_dropoff(wi: int, home: Dictionary):
 func hold_ore() -> int:
 	return g.total(g.S.cargo)
 
+## Clean ore, from rocks you broke in the green (flight/fracture.gd), counted a
+## kind in S.clean_ore as it comes aboard. A market pays at least contract money
+## for it, whatever the ore: a hold full of it is worth the minutes it takes to
+## fill at the rate of the ship you fly (payscale.gd). Stored or handed over it
+## is ore like any other.
+func clean_in(i: int) -> int:
+	return mini(int(g.S.get("clean_ore", {}).get(str(i), 0)), int(g.S.cargo[i]))
+
+func add_clean(i: int, n: int):
+	if n <= 0:
+		return
+	if not g.S.get("clean_ore") is Dictionary:
+		g.S["clean_ore"] = {}
+	g.S.clean_ore[str(i)] = mini(int(g.S.clean_ore.get(str(i), 0)), maxi(0, int(g.S.cargo[i]) - n)) + n
+
+func clean_price() -> float:
+	var cap := maxf(1.0, float(g.ship.st.cap))
+	return g.pay.rate(g.pay.flying_rank()) * (2.5 + cap / 70.0) / cap
+
+## What the clean ore i in your hold pays on top of its market price.
+func clean_extra(i: int) -> float:
+	var n := clean_in(i)
+	return maxf(0.0, clean_price() - market_price(i)) * n if n > 0 else 0.0
+
 ## What one unit of ore from your hold fetches on this station's market.
 func hold_price(i: int) -> float:
+	return market_price(i) + clean_extra(i) / maxi(1, int(g.S.cargo[i]))
+
+func market_price(i: int) -> float:
 	if material_good(i) != "":
 		return material_sell_price(i)
 	var wi := int(g.S.current)
@@ -442,6 +469,7 @@ func sell_hold(i := -1) -> float:
 	var si := exchange_si()
 	var cr := 0.0
 	var value := 0.0
+	var extra := 0.0
 	var n := 0
 	for r in range(g.S.cargo.size()):
 		if i >= 0 and r != i:
@@ -450,6 +478,9 @@ func sell_hold(i := -1) -> float:
 		if k <= 0 or hold_lock(r) != "":
 			continue
 		var good := material_good(r)
+		var pure := clean_extra(r)
+		cr += pure
+		extra += pure
 		if good != "":
 			cr += material_sell_price(r) * k
 			g.market.fill(si, good, material_units(r, k))
@@ -458,6 +489,7 @@ func sell_hold(i := -1) -> float:
 		value += float(g.db.res(r).value) * k
 		g.progress.discover(r, g.S.player)
 		g.S.cargo[r] = 0
+		g.S.get("clean_ore", {}).erase(str(r))
 		n += k
 	if n <= 0:
 		return 0.0
@@ -473,7 +505,7 @@ func sell_hold(i := -1) -> float:
 		g.goals.on_delivered(value, g.S.player, true, false)
 	g.bus.emit_event("cargo_sold", {"wi": wi, "station": str(si), "res": "ore", "amount": n, "credits": cr, "illegal": false})
 	if not g.smoke:
-		g.notify("Sold %d ore on the %s market: +%s CR" % [n, g.universe.station_name(si), g.fmt(cr)], Color("#ffd27a"))
+		g.notify("Sold %d ore on the %s market: +%s CR%s" % [n, g.universe.station_name(si), g.fmt(cr), " (%s of it for clean breaks)" % g.fmt(extra) if extra >= 1.0 else ""], Color("#ffd27a"))
 		g.audio.play("deliver", Vector2.ZERO)
 	return cr
 
