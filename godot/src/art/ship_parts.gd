@@ -213,6 +213,8 @@ static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint
 		var name := model_of(p, st)
 		if str(p.get("move", "")) != "wing" and keep_off.has_point(spot):
 			continue
+		if str(p.get("move", "")) == "wing" and st.get("whole", false):       # still on the hull it was cut from
+			continue
 		if not v.has_sprite(name):
 			continue
 		var pv: Array = p.get("pivot", [])
@@ -227,7 +229,7 @@ static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint
 			var side := signf(at.y)
 			var root := absf(at.y)
 			if b.z.z <= 0.5:                 # (one folded up leans in over the rooms)
-				root -= maxf(0.0, -b.z.z) * float(ws.h) * float(ws.get("fine", 1.0)) * VOXEL * sc + 8.0
+				root -= maxf(0.0, -b.z.z) * float(ws.h) * float(ws.get("fine", 1.0)) * VOXEL * sc + (8.0 if b.z.z < -0.03 else 0.0)
 			elif p.has("pivot"):             # (one cut off the hull reaches in past its joint)
 				root -= (side * float(pv[1]) + float(ws.h) * float(ws.get("fine", 1.0)) * VOXEL * 0.5) * sc
 			spot += Vector2(0, side * maxf(keep_off.size.x * 0.5 - root, 0.0) * float(st.get("open", 1.0))).rotated(ang)

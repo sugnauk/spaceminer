@@ -31,15 +31,15 @@ def nightjar_deck():
     d.plates(br, (4.5, 8.5, 12.5), (3.4,), "umbra_black", "war_gun2")
     hab = d.area(0, 5, 17, 10)
     d.planks(hab, ("bark", "bark2", "bark2"), "umbra_black", 10, "x", 7)
-    q = d.area(0.4, 6.1, 6.6, 9.6, 0.25)
+    q = d.area(2.3, 6.1, 7.7, 9.6, 0.25)
     d.put(q, "umbra_violet", 1)
-    e = np.hypot(d.X - 3.4, (d.Y - 9.9) * 1.1)
+    e = np.hypot(d.X - 4.7, (d.Y - 9.9) * 1.1)
     for k, c in ((2.9, "neon_pink2"), (2.4, "ochre2"), (1.9, "oru_lilac"), (1.4, "red_dark")):
         d.put(q & (e < k), c, 1)
         d.put(q & (e < k - 0.28), "umbra_violet", 1)
-    q = np.hypot((d.X - 13.2) / 2.9, (d.Y - 8.05) / 1.55) < 1
+    q = np.hypot((d.X - 12.5) / 2.4, (d.Y - 8.05) / 1.55) < 1
     d.put(q, "red_dark", 1)
-    d.put(q & (np.hypot((d.X - 13.2) / 2.9, (d.Y - 8.05) / 1.55) > 0.93), "ochre2")
+    d.put(q & (np.hypot((d.X - 12.5) / 2.4, (d.Y - 8.05) / 1.55) > 0.93), "ochre2")
     d.put(q & (np.abs(np.sin(d.X * 4.4 + np.sin(d.Y * 5) * 1.6) * np.sin(d.Y * 6)) > 0.93), "ochre2")
     wd = d.area(0, 10, 17, 17)
     d.put(wd, "war_gun2")
@@ -58,18 +58,19 @@ def nightjar_deck():
     for k in range(12):
         t = np.radians(k * 30 + 9)
         d.put(np.hypot(d.X - 8.5 - 2.5 * np.cos(t), d.Y - 13.7 - 2.5 * np.sin(t)) < 0.09, "ochre2")
-    for pts, col in ((((5.2, 5.9), (6.9, 7.6), (6.7, 9.9), (8.1, 10.4), (6.9, 11.6)), "umbra_black"), (((5.6, 6.0), (7.2, 7.9), (7.0, 9.9)), "neon_pink2")):
+    for pts, col in ((((6.3, 8.3), (7.6, 8.7), (7.9, 9.9), (8.1, 10.4), (6.9, 11.6)), "umbra_black"), (((6.4, 7.9), (7.9, 8.5), (8.2, 9.9)), "neon_pink2")):
         for p0, p1 in zip(pts, pts[1:]):
             d.put(d.line(p0[0], p0[1], p1[0], p1[1], 0.045), col, 1)
-    for x, y in ((6.2, 6.85), (6.85, 8.8)):
+    for x, y in ((7.0, 8.5), (7.75, 9.4)):
         d.put(d.area(x - 0.14, y - 0.2, x + 0.2, y + 0.16), "ivory2", 1)
     ho = d.area(0, 17, 17, 21)
     d.put(ho, "hdeck2")
-    d.plates(ho, (2.05, 6.0, 11.0, 14.95), (19.0,), "dark", "hdeck")
-    d.text("NIGHTRADIO", 5.75, 18.35, 3, "oru_lilac")
-    for x0 in (0.04, 15.04):
+    d.plates(ho, (6.05, 10.95), (19.0,), "dark", "hdeck")
+    d.text("NIGHTRADIO", 6.65, 18.4, 2, "oru_lilac")
+    for x0 in (4.04, 11.04):
         frame(d, x0, 18.0, x0 + 1.92, 20.0, 0.06, "umbra_violet")
     hazard(d, d.area(7.0, 20.7, 10.0, 20.96), "ivory2")
+    d.outline([(0, 2, 5), (2, 5, 4), (5, 10, 2), (17, 21, 4)])
     d.wear(ho & (d.h == 0), "hdeck", 16, 3, 0.4)
     return d
 

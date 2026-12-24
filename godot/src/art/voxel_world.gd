@@ -101,7 +101,8 @@ func ship_shown() -> bool:
 const FLIGHT_K := {"S": 0.7, "M": 0.9, "L": 1.15, "XL": 1.5, "X": 1.9}
 
 func hull_scale() -> float:
-	return float(FLIGHT_K.get(str(g.db.hull(int(g.S.hull_id)).get("cls", "S")), 1.0))
+	var h: Dictionary = g.db.hull(int(g.S.hull_id))
+	return float(FLIGHT_K.get(str(h.get("cls", "S")), 1.0)) * float(preload("res://src/stations/ship_layout.gd").GROWN.get(str(h.key), {}).get("k", 1.0))
 
 ## The player's paint scheme (purchases.refit): the hull's orange safety
 ## paint is swapped for the PAINT_SLOT tint. Factory finish draws untinted.

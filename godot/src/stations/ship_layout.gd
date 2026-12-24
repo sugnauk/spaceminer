@@ -59,6 +59,10 @@ const SHIP_K := 2.2
 ## (art/voxel), so a small ship drawn at SHIP_K is to scale with people and
 ## every bigger class is drawn larger by its m/vox over the small ships'.
 const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
+## Hulls drawn bigger than their class, so the rooms aboard sit inside their
+## outline: `k` times the size, the stern running on `aft` tiles past the
+## ramp's foot, and the share of the beam left with the wings folded.
+const GROWN := {"nightjar": {"k": 1.4, "aft": 2.0, "folded": 0.79}}
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.
 const MAX_COLS := 21
@@ -82,6 +86,7 @@ const LAMPS := {
 }
 
 var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)
+var shaped := false              # its rooms are as wide as the hull is there
 var crate_over := 0              # units of cargo the hold had no room to show
 var walked: Array = []           # walk()
 var maker := "opt"               # whose kit the bridge, hold and structure are
@@ -162,12 +167,18 @@ static func has_interior(key: String) -> bool:
 
 ## How many times a class's models are drawn over a small ship's, for true
 ## scale: S 1, M 1.5, L 2.5, XL 4, X 6.
-static func class_scale(c: String) -> float:
-	return float(M_PER_VOX.get(c, 0.18)) / 0.18
+static func class_scale(c: String, key := "") -> float:
+	return float(M_PER_VOX.get(c, 0.18)) / 0.18 * float(GROWN.get(key, {}).get("k", 1.0))
 
 ## Hangar draw scale of a hull model of this class (wu per model voxel / V).
-static func hull_k(c: String) -> float:
-	return SHIP_K * class_scale(c)
+static func hull_k(c: String, key := "") -> float:
+	return SHIP_K * class_scale(c, key)
+
+## How far (tiles) a hull's middle stands north of its deck's (ramp and
+## all), its stern over the ramp's foot; len_t: its length in tiles.
+static func hull_ahead(key: String, len_t: float, deck_rows: int) -> float:
+	return maxf(0.0, len_t - float(deck_rows + 2)) * 0.5 - float(GROWN.get(key, {}).get("aft", 0.0))
+
 
 ## Deck size for a hull: [cols, deck rows], from its model's true-scale
 ## footprint (dims = [length voxels, beam voxels], drawn at hull_k(cls)).
@@ -282,6 +293,9 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	if not drawn.is_empty():
 		for rm in drawn.rooms:
 			var ins0 := (1 if cols >= 5 else 0) if str(rm[0]) in ["nose", "bridge"] else 0
+			if rm.size() > 2:        # a deck in the hull's own shape: columns left out either side
+				ins0 = int(rm[2])
+				shaped = true
 			for i in range(int(rm[1])):
 				rows.append([ins0, cols - 1 - ins0, rm[0]])
 		o = centre - Vector2(cc * T, (deck + 2) * 0.5 * T)
@@ -439,7 +453,7 @@ func build(_room, fill := 0.5):
 	var wide0 := last_row("bridge") + 1
 	if wide0 < rows.size() and int(rows[wide0 - 1][0]) > 0:
 		var ins := int(rows[wide0 - 1][0])
-		for c in range(cols):
+		for c in range(int(rows[wide0][0]), int(rows[wide0][1]) + 1):
 			if c >= ins and c < cols - ins:
 				continue
 			props.append([wall_at(c, wide0), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
@@ -452,7 +466,7 @@ func build(_room, fill := 0.5):
 			props.append([wall_at(c, nose_rows), tile(c + 0.5, nose_rows), 0.0, 0.0, o.y + nose_rows * T])
 			solids.append(Rect2(tile(c, nose_rows) - Vector2(0, 4), Vector2(T, 8)))
 	# the stern either side of the ramp
-	for c in range(cols):
+	for c in range(int(rows[deck - 1][0]), int(rows[deck - 1][1]) + 1):
 		if c >= ramp_c0 and c <= ramp_c1:
 			continue
 		props.append([mk("wall"), tile(c + 0.5, deck), 0.0, 0.0, o.y + deck * T, true])
@@ -470,6 +484,9 @@ func build(_room, fill := 0.5):
 		var sp3: Array = rows[r - 1]
 		var c0: int = maxi(int(sp3[0]), 0)
 		var c1: int = mini(int(sp3[1]), cols - 1)
+		if shaped and prev != "bridge":        # across the wider of the two rooms
+			c0 = mini(c0, int(rows[r][0]))
+			c1 = maxi(c1, int(rows[r][1]))
 		for c in range(c0, c1 + 1):
 			if absf(c + 0.5 - door_x(r)) < 0.6:
 				props.append([mk("hatch", prev), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])

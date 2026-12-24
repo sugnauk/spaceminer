@@ -717,8 +717,8 @@ func build_deck(r: Dictionary, hi: int, cpos: Vector2):
 		dims = Voxel.dims(s)
 	var cls := str(hd.get("cls", "M"))
 	var sz := ShipLayout.size_for(dims, cls, hd)
-	var len_t := dims.x * V * ShipLayout.hull_k(cls) / T
-	var c := cpos + Vector2(0, maxf(0.0, len_t - float(sz.y + 2)) * 0.5 * T)
+	var len_t := dims.x * V * ShipLayout.hull_k(cls, key) / T
+	var c := cpos + Vector2(0, ShipLayout.hull_ahead(key, len_t, sz.y) * T)
 	ship = ShipLayout.new(key, c, dims, hd)
 	ship.build(self, hold_fill())
 	ship_room = int(r.id)
@@ -732,7 +732,7 @@ func gallery_spot(r: Dictionary, hi: int) -> Vector2:
 	if s != null:
 		dims = Voxel.dims(s)
 	var fit := minf((rc.size.x - 1.0) * T / (dims.y * V), (rc.size.y - 2.5) * T / (dims.x * V))
-	var half := dims.x * V * minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M"))), fit) * 0.5
+	var half := dims.x * V * minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M")), str(g.db.hull(hi).key)), fit) * 0.5
 	var c := at(r, float(rc.size.x) * 0.5, float(rc.size.y) * 0.5)
 	c.y = maxf(c.y, float(rc.end.y - 3) * T - half)
 	return c
@@ -1533,7 +1533,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 					# nose north at true scale, as in the station hangars
 					ang = -PI * 0.5
 					fit = minf((w - 1.0) * T / (dims.y * V), (h - 2.5) * T / (dims.x * V))
-					sc = minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M"))), fit)
+					sc = minf(ShipLayout.hull_k(str(g.db.hull(hi).get("cls", "M")), str(g.db.hull(hi).key)), fit)
 				# the ship you fly first, so it always shows its paint
 				var slot := 0
 				var paint: String = Refit.paint_of(g.S, hi)

@@ -69,6 +69,7 @@ class Deck:
         v, u = np.mgrid[0:rows * 32, 0:cols * 32]
         self.X, self.Y = (u + 0.5) / 32.0, (v + 0.5) / 32.0
         self.u, self.v = u, v
+        self.gone = np.zeros(u.shape, bool)
 
     def area(self, x0, y0, x1, y1, r=0.0):
         X, Y = self.X, self.Y
@@ -152,11 +153,18 @@ class Deck:
                     q = (self.u >= u0) & (self.u < u0 + k) & (self.v >= v0) & (self.v < v0 + k)
                     self.put(q if mask is None else q & mask, mat)
 
+    def outline(self, spans):
+        """Nothing outside the rooms of a deck in its hull's shape: from row,
+        to row, columns left out either side."""
+        for y0, y1, ins in spans:
+            self.gone |= self.area(0, y0, self.cols, y1) & ((self.X < ins) | (self.X >= self.cols - ins))
+
     def slabs(self, ship):
         out = {}
         # the glazed nose is a model of its own, and the bridge a tile narrower each side
         side = 1 if self.cols >= 5 else 0
         self.c[(self.Y < self.nose) | ((self.Y < self.fore) & ((self.X < side) | (self.X >= self.cols - side)))] = 0
+        self.c[self.gone] = 0
         for n, r0 in enumerate(range(0, self.rows, SLAB)):
             r1 = min(self.rows, r0 + SLAB)
 

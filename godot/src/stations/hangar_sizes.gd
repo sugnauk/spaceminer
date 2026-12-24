@@ -133,12 +133,13 @@ static func floor_wu(size: String) -> Vector2:
 	return Vector2(floor_size(size)) * ShipLayout.T
 
 ## True-scale length and beam of a hull model in tiles.
-static func hull_tiles(dims: Vector2, cls: String) -> Vector2:
-	return dims * ShipLayout.V * ShipLayout.hull_k(cls) / ShipLayout.T
+static func hull_tiles(dims: Vector2, cls: String, key := "") -> Vector2:
+	return dims * ShipLayout.V * ShipLayout.hull_k(cls, key) / ShipLayout.T
 
 ## Whether a hull of this class (and footprint, in model voxels) fits a bay
 ## and through its space door, with room to spare either side. A new ship that
 ## fails this (test_hangar_scale) needs a bigger bay, not a smaller drawing.
-static func fits(bay: Dictionary, bay_d: int, dims: Vector2, cls: String) -> bool:
-	var t := hull_tiles(dims, cls)
+static func fits(bay: Dictionary, bay_d: int, dims: Vector2, cls: String, key := "") -> bool:
+	var t := hull_tiles(dims, cls, key)
+	t.y *= float(ShipLayout.GROWN.get(key, {}).get("folded", 1.0))      # (it comes in with its wings folded)
 	return t.y <= float(bay.w) * DOOR_K - 0.8 and t.x <= float(bay_d) - 2.0
