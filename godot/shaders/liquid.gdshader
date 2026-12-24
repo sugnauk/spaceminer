@@ -20,6 +20,7 @@ uniform vec3 sky : source_color = vec3(0.45, 0.6, 0.75);
 uniform vec3 cloud : source_color = vec3(0.8, 0.85, 0.9);
 uniform float neon = 0.0;                    // a city's lights down in the water
 uniform float melt = 0.0;                    // 1: hot liquid in a baked model is lava with plates on it, not only a glow (a refinery's sea)
+uniform bool crust = false;                  // the lava of a city: mostly dark plates (liq_crust)
 uniform vec4 bile = vec4(0.0);               // a pool of bile in a baked floor: its middle and half its size (vharr_nest.gd _pool_wave has its outline)
 uniform float dance = 0.0;                   // light thrown up the banks: 0 = no water in view, or none that throws any
 uniform float bank = 6.0;                    // how much of the bank shows on screen (world units)
@@ -111,7 +112,9 @@ void fragment() {
 			sunk.rgb /= max(sunk.a, 0.01);
 			lum *= 1.0 - 0.6 * texture(deep, (q - vec2(4.0, 7.0)) / deep_rect.zw).a * (1.0 - sunk.a);
 		}
-		vec3 col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, sunk, TIME);
+		vec3 col;
+		if (crust && kind == 5) col = liq_crust(w, wv, shore, TIME);
+		else col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, sunk, TIME);
 		col = mix(col, LIQ_FOAM[kind] * clamp(lum, 0.35, 1.0), step(0.38, ring) * 0.55);
 		COLOR = vec4(col, 1.0);
 	} else if (bile.z > 0.0 && bile_in(wp) > 0.0) {

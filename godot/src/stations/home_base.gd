@@ -930,7 +930,7 @@ func build_hub(r: Dictionary, berth: Dictionary):
 const ARM_WALL_X := [8.5, 13.5, 2.5, 20.1]
 const ARM_BOARD_X := [11.0, 13.9, 8.1, 20.1]     # each board after the first takes a wall's place
 const ARM_MID := 11.0
-const HEAD_AT := [Vector2(4.5, 4.5), Vector2(17.4, 6.0), Vector2(1.7, 3.0), Vector2(20.4, 5.6), Vector2(6.6, 7.0), Vector2(14.6, 7.0)]
+const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.6, 7.0), Vector2(14.6, 7.0)]
 var head_spots: Array = []      # [pos, order, giants.gd head]
 func build_hall(r: Dictionary):
 	arm_room = r
@@ -978,13 +978,13 @@ func lay_armoury():
 			add_station("gun_bay", Armoury.bay_pos(wp, k, list.size()) + Vector2(0, 22), r, "Gun bay", int(list[k]))
 		if list.size() < Armoury.BAYS:
 			add_station("gun_bay", wp + Vector2(Armoury.HANG_X * V if list.size() > 0 else 0.0, 25), r, "Gun bay", g.home.guns().size())
-	# the giant beasts' heads, each on a mount of its own (giants.gd)
+	# the giant beasts you killed, each a toy figure on a stand of its own (giants.gd)
 	head_spots = []
 	var heads: Array = g.giants.heads()
 	for k in range(mini(heads.size(), HEAD_AT.size())):
 		var wp := at(r, HEAD_AT[k].x, HEAD_AT[k].y)
 		head_spots.append([wp, wp.y, heads[k]])
-		arm_solids.append(Rect2(wp - Vector2(17, 13), Vector2(34, 26)))
+		arm_solids.append(Rect2(wp - Vector2(28, 19), Vector2(56, 38)))
 		add_station("giant_head", wp + Vector2(0, 24), r, "%s: %s" % [str(heads[k].name), g.giants.about(heads[k])], k)
 	# suits: from the middle out, the bosses' first
 	var show: Array = Armoury.stands(g, pods)
@@ -2276,7 +2276,7 @@ func draw_armoury(v):
 	for k in range(head_spots.size()):
 		var hs: Array = head_spots[k]
 		if visible_at(hs[0], 90.0, 90.0):
-			g.giants.draw_head(v, hs[0], depth.rise(hs[0]), str(hs[2].kind), hs[1], lit_kind == "giant_head" and lit_i == k, int(hs[2].get("tier", 0)) >= 5)
+			g.giants.draw_figure(v, hs[0], depth.rise(hs[0]), str(hs[2].kind), hs[1], lit_kind == "giant_head" and lit_i == k, int(hs[2].get("tier", 0)) >= 5)
 	for sp in stand_spots:
 		if not visible_at(sp[0], 40.0, 40.0):
 			continue

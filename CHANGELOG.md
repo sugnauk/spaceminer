@@ -2,6 +2,18 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.317.2 (2026-12-24)
+
+- The lava in Anvilgate and Shaftside is calmer: mostly dark crust, a few thin glowing cracks, and slower.
+- Anvilgate's giant adverts are calmer: shorter furnace stacks with a low fire, and no more metal pouring down them.
+- Concordia's giant screens now hang between two slim masts instead of sitting in thick neon boxes.
+- The resin adverts in Resinhold are gone. Its giant adverts are now the biggest screens in any city: one bright picture each, on two thin stilts.
+
+## v0.317.1 (2026-12-24)
+
+- Giant beast trophies in your armoury are now toy figures of the whole beast on a stand, instead of a head on a plaque. The Great worm, Hillback, Ice kraken, Storm ray and Volcano crab each stand on a piece of their own country.
+- A figure from an Elite hunt stands on a gold base.
+
 ## v0.317.0 (2026-12-24)
 
 - A new giant beast for the big hunt: the Volcano crab, on worlds of ash and fire. Asleep it is a small volcano in a lake of lava. Watch it long enough and it looks back.
