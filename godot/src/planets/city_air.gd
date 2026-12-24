@@ -10,8 +10,8 @@ const KM := 0.021                   # one tile, seen from the air (stretched: yo
 
 ## Liquids by liquid.gd kind (what fills the river, moat or sea).
 const LIQ := {0: Color("#0f3a5c"), 1: Color("#12415f"), 2: Color("#3a4428"), 4: Color("#2c4a66"), 5: Color("#ff6a1c"), 7: Color("#7c4fd0")}
-const ROOF := {"neon": Color("#262a3d"), "rust": Color("#3a2a26"), "ice": Color("#55677a"), "glass": Color("#33304f"), "sand": Color("#5d4a34")}
-const LIT := {"neon": [Color("#58e0ff"), Color("#ff6ad0"), Color("#ffb45a")], "rust": [Color("#ff8a3a"), Color("#ffc46a"), Color("#ff5a3a")], "ice": [Color("#bff0ff"), Color("#ffd9a0"), Color("#7cc8ff")],
+const ROOF := {"neon": Color("#262a3d"), "rust": Color("#3a2a26"), "hive": Color("#3a1c28"), "ice": Color("#55677a"), "glass": Color("#33304f"), "sand": Color("#5d4a34")}
+const LIT := {"neon": [Color("#58e0ff"), Color("#ff6ad0"), Color("#ffb45a")], "hive": [Color("#ffb25a"), Color("#b99cff"), Color("#ff7a2a")], "rust": [Color("#ff8a3a"), Color("#ffc46a"), Color("#ff5a3a")], "ice": [Color("#bff0ff"), Color("#ffd9a0"), Color("#7cc8ff")],
 	"glass": [Color("#c79bff"), Color("#7ce8ff"), Color("#ff9be8")], "sand": [Color("#ffc46a"), Color("#ffe2a8"), Color("#5ad8e0")]}
 const GLOW := {"port": Color("#8a8f9c"), "market": Color("#ff5ab4"), "show": Color("#4cc4f0")}
 

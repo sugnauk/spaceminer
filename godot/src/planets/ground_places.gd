@@ -488,9 +488,9 @@ static func _cave(p: Plan, rng: RandomNumberGenerator, dirt: Color, mid: Vector2
 ## thinning out into the country round it.
 class City:
 	const M := 44                   # country round the city, tiles
-	const ROOFS := {"neon": Color("#7f8aa6"), "rust": Color("#a06c50"), "ice": Color("#d2e1ec"), "glass": Color("#a99fd6"), "sand": Color("#d3ad7b")}
+	const ROOFS := {"neon": Color("#7f8aa6"), "rust": Color("#a06c50"), "hive": Color("#8a4a5a"), "ice": Color("#d2e1ec"), "glass": Color("#a99fd6"), "sand": Color("#d3ad7b")}
 	## The glow of the market's streets, then the showroom quarter's.
-	const NEON := {"neon": [Color("#ff5ab4"), Color("#4cc4f0")], "rust": [Color("#ff7a3a"), Color("#ffc65a")], "ice": [Color("#ff9ad0"), Color("#8fe4ff")],
+	const NEON := {"neon": [Color("#ff5ab4"), Color("#4cc4f0")], "hive": [Color("#ffb25a"), Color("#b99cff")], "rust": [Color("#ff7a3a"), Color("#ffc65a")], "ice": [Color("#ff9ad0"), Color("#8fe4ff")],
 		"glass": [Color("#e07cff"), Color("#6ff0e0")], "sand": [Color("#5ad8e0"), Color("#ffb84a")]}
 	var form: Dictionary
 	var plan: Plan

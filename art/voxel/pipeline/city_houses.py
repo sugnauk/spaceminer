@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
+import city_hive  # noqa: E402
 from buildkit import PAINT, STOREY as S, TRIM, Build  # noqa: E402
 
 G = 3                             # the footing every house stands on
@@ -753,7 +754,8 @@ def nl_arcade():
 
 HOUSES = {"neon": (("gate", n_gate), ("pods", n_pods), ("tenement", n_tenement), ("glass", n_glass), ("steps", n_steps), ("bath", n_bath), ("data", n_data), ("court", n_court), ("stack", n_stack), ("dome", n_dome), ("drums", n_drums),
     ("low_gables", nl_gables), ("low_saw", nl_saw), ("low_garage", nl_garage), ("low_terrace", nl_terrace), ("low_vaults", nl_vaults), ("low_shrine", nl_shrine),
-    ("low_laundry", nl_laundry), ("low_cistern", nl_cistern), ("low_bowl", nl_bowl), ("low_nursery", nl_nursery), ("low_arcade", nl_arcade))}
+    ("low_laundry", nl_laundry), ("low_cistern", nl_cistern), ("low_bowl", nl_bowl), ("low_nursery", nl_nursery), ("low_arcade", nl_arcade)),
+    "hive": city_hive.HOUSES}
 MODELS = {"vx_ho_%s_%s" % (look, n): f for look, l in HOUSES.items() for n, f in l}
 SHOW = (("#a5517f", "#6f3558"), ("#3f86a0", "#2b5c70"), ("#c58a3e", "#865a28"), ("#5f6fb8", "#404b80"))
 

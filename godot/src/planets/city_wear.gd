@@ -27,7 +27,7 @@ const SURF_RIVER := 7
 const FLOOR := -6400.0           # over paint on the ground, under everything else
 const LINE := 102.0              # width of a line of washing as modelled (vx_we_wash_*)
 ## How a kind of housing (city_form.gd FORMS look) changes what a street is worth.
-const LOOK := {"rust": -0.12, "sand": -0.05, "glass": 0.12}
+const LOOK := {"rust": -0.12, "hive": -0.1, "sand": -0.05, "glass": 0.12}
 ## Terraces of the market canyon, riverside up.
 const CANYON := [0.22, 0.32, 0.46, 0.55, 0.62, 0.74]
 

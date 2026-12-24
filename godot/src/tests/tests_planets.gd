@@ -161,7 +161,8 @@ func test_houses():
 		var gone: Array = (Houses.models(look) + Houses.models(look, true)).filter(func(n): return Houses.reach(n) <= 0.0)
 		ok(gone.is_empty(), "%s: every house design has a model %s" % [look, str(gone)])
 	var streets: Array = []
-	for key in ["city_gibbet", "city_terra"]:
+	for key in ["city_gibbet", "city_terra", "city_resinhold"]:
+		var set_: Dictionary = Houses.DESIGNS["hive" if key == "city_resinhold" else "neon"]
 		var m: Dictionary = Gen.generate(g.sites.site(key))
 		var hs: Array = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_ho_"))
 		var twins := 0
@@ -172,7 +173,7 @@ func test_houses():
 				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 11.0 * CityForm.T:
 					twins += 1
 		ok(twins == 0, "%s: no house stands beside its like (%d do)" % [key, twins])
-		ok(kinds.size() == Houses.DESIGNS.neon.tall.size() + Houses.DESIGNS.neon.low.size(), "%s: every design is built somewhere (%d)" % [key, kinds.size()])
+		ok(kinds.size() == set_.tall.size() + set_.low.size(), "%s: every design is built somewhere (%d)" % [key, kinds.size()])
 		streets.append(hs.slice(0, 40).map(func(pr): return pr[0]))
 	ok(streets[0] != streets[1], "two cities don't build the same street")
 

@@ -16,6 +16,9 @@ const DESIGNS := {
 	"neon": {
 		"tall": ["gate", "pods", "tenement", "glass", "steps", "bath", "data", "court", "stack", "dome", "drums"],
 		"low": ["gables", "saw", "garage", "terrace", "vaults", "shrine", "laundry", "cistern", "bowl", "nursery", "arcade"]},
+	"hive": {                           # a brood city: grown, not built (city_hive.py)
+		"tall": ["spires", "comb", "ribs", "clutch", "shell", "kiln", "beetle", "horns", "shelves", "sponge"],
+		"low": ["blisters", "comb", "tents", "racks", "baths", "burrow", "maw", "barnacles"]},
 }
 ## Livery slots the paint goes in: minerals nobody meets in a city.
 const SLOTS := [36, 37, 38, 39, 40, 41]
@@ -26,6 +29,9 @@ const PAINTS := {
 		["#c0634a", "#4a9c94", "#8e95b4", "#b04a74", "#3f5f9e", "#d2a24c"],
 		["#4c7fc0", "#8c4f9e", "#c7718f", "#4b9d78", "#a79a86", "#b5533f"],
 		["#58a07a", "#c9984a", "#6a5aa8", "#b85a62", "#4c8fb0", "#99829c"]],
+	"hive": [
+		["#7a2f45", "#3d6a5e", "#a8662c", "#5a4684", "#8b8a4a", "#a5475a"],
+		["#8c3a2c", "#40607c", "#6f7a3a", "#7a3f78", "#b07a3c", "#3f7468"]],
 }
 const ROW := 24.0                       # one row of tiles
 
