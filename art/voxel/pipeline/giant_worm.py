@@ -675,25 +675,6 @@ def blot():
     return m
 
 
-def mount():
-    """What a giant's head hangs on: a shield of black timber in a steel rim,
-    with a bare name plate below."""
-    m = V.Model(56, 9, 58)
-    X, Y, Z = m._grid()
-    q = (Z - 32) / 24.0
-    half = 23.0 * np.sqrt(np.clip(1 - np.clip(-q, 0, 1.2) ** 2.4, 0, 1)) * np.where(q > 0.86, 0.94, 1.0)
-    on = np.broadcast_to((np.abs(X) < half) & (q < 0.98) & (q > -1), m.g.shape)
-    back = np.broadcast_to(Y < -0.5, m.g.shape)
-    grain = np.broadcast_to(np.sin(X * 1.9 + noise3(m.g.shape, 9, 3) * 5), m.g.shape)
-    m.fill(on & back, "bark2")
-    m.fill(on & back & (grain > 0.5), "bark")
-    rim = on & (np.broadcast_to(np.abs(X) > half - 2.6, m.g.shape) | np.broadcast_to(q > 0.9, m.g.shape))
-    m.fill(rim & np.broadcast_to(Y < 1.0, m.g.shape), "gunmetal2")
-    m.fill(np.broadcast_to((np.abs(X) < 13) & (Y < 2) & (Z > 3) & (Z < 9), m.g.shape), "gunmetal2")
-    m.fill(np.broadcast_to((np.abs(X) < 11.6) & (Y > 1.4) & (Y < 2.8) & (Z > 4.2) & (Z < 7.8), m.g.shape), "brass")
-    return m
-
-
 def bait():
     """A side of meat hung from a bent post, a rattle turning under it."""
     m = V.Model(40, 30, 44)
@@ -744,7 +725,7 @@ PARTS.update({"head": head, "tusk": tusk, "scythe": scythe, "harpoon": harpoon, 
               "tusk_x": lambda: tusk(True), "scythe_x": lambda: scythe(True),
          "jaw": jaw, "jaw_b": lambda: jaw(1), "jaw_x": lambda: jaw(0, True), "tail": tail, "spine_0": lambda: loose_spine(0), "spine_1": lambda: loose_spine(1)})
 PARTS.update({"blade_%d" % k: (lambda k=k: blade(k)) for k in range(5)})
-PARTS.update({"stone": stone, "blot": blot, "mount": mount, "bait": bait, "carcass": carcass})
+PARTS.update({"stone": stone, "blot": blot, "bait": bait, "carcass": carcass})
 for _k in range(2):
     for _s, _n in enumerate(("", "_c", "_r")):
         PARTS["slab_%d%s" % (_k, _n)] = lambda k=_k, s=_s: slab(k, s)
