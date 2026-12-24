@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_frost_rim",
+ "voxel": 1.5,
+ "w": 112,
+ "h": 18,
+ "pad": 1,
+ "depth": 144,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

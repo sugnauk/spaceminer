@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_mast_base",
+ "voxel": 1.5,
+ "w": 152,
+ "h": 56,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

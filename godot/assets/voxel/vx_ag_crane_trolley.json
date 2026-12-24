@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_crane_trolley",
+ "voxel": 1.5,
+ "w": 132,
+ "h": 36,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

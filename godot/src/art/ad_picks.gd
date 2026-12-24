@@ -37,6 +37,7 @@ var vote_arts: Array = []        # and of who wants your vote
 var _turn := {}
 var _near: Array = []            # banners handed out: [name, where]
 const LIGHTS := [Color("#3ddcff"), Color("#ff4fc4"), Color("#8f7bff"), Color("#3dffb8")]      # what holograms are made of
+const Giants := preload("res://src/art/ad_giants.gd")
 const SAME := 620.0              # the same one never hangs nearer than this to itself
 
 ## o: city, outpost, den: what kind of place; fac: the fleet whose ship it is;
@@ -252,6 +253,44 @@ func hologram(size: float, up: float, ship := false) -> String:
 		return ""
 	var n: String = _next("holo%s" % ship, _shuffled("holo%s" % ship, l), 1)[0]
 	return Adverts.show(Adverts.model_of(n), size, up, _next("ink", LIGHTS, 1)[0])
+
+## What a giant advert (ad_giants.gd) shows: g with a banner or a hologram.
+func giant(o: Dictionary) -> Dictionary:
+	var how: Dictionary = Giants.SHOWS[o.kind]
+	var out := o.duplicate()
+	if how.has("holo"):
+		var l: Array = goods.filter(func(s): return s.t == "ship" and s.maker == _home())
+		if l.is_empty():
+			l = goods.filter(func(s): return s.t == "ship")
+		var s: Dictionary = _next("giant", l, 1)[0]
+		out.merge({"model": "vx_ship_" + str(s.key), "name": s.name, "line": s.line, "col": _next("giant ink", [LIGHTS[0], LIGHTS[1], LIGHTS[3]], 1)[0]})
+		return out
+	var room: Vector2 = how.room
+	out["pics"] = []
+	for i in range(int(how.get("of", 1))):
+		if not _turn.has("giant!"):          # the city's own maker first
+			var fit: Array = (arts + vote_arts).filter(func(n): return _suits(n, how))
+			var own: Array = fit.filter(func(n): return HULLS.get(_home(), []).has(str(n).trim_prefix("ship_")))
+			_turn["giant!"] = _some(own, own.size()) + _some(fit.filter(func(n): return not own.has(n)), fit.size())
+			_turn["giant"] = -1
+		var l: Array = _apart(_turn["giant!"], o.p)
+		if l.is_empty():
+			l = how.else
+		var n: String = _next("giant", l, 1)[0]
+		_near.append([n, o.p])
+		out.pics.append(n)
+	out.merge({"pic": out.pics[0], "wide": minf(room.x, room.y / Banners.height(out.pics[0], 1.0))})
+	return out
+
+func _home() -> String:
+	return str(g.sites.capitals.maker(si))
+
+func _suits(n: String, how: Dictionary) -> bool:
+	if n.begins_with(how.get("not", "-")) or (Banners.height(n, 1.0) > 1.3) != (how.room.y > how.room.x):
+		return false
+	var h := Banners.tube(n).h
+	var hue: Array = how.get("hue", [0.0, 1.0])
+	return (h >= hue[0] and h <= hue[1]) or h - 1.0 >= hue[0]
 
 func _shuffled(what: String, pool: Array) -> Array:
 	if not _turn.has(what + "!"):

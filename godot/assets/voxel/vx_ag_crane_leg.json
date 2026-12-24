@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_crane_leg",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 50,
+ "pad": 1,
+ "depth": 138,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
