@@ -315,6 +315,7 @@ static func generate(site: Dictionary, form: Dictionary, key: String) -> Diction
 	Form()._country(m, form, G.ins, W, rng)
 	m.areas = AREAS.duplicate(true)
 	load("res://src/planets/city_adverts.gd").city(m, form, m.areas, open, W, site)
+	m.paving = load("res://src/planets/city_paving.gd").of(site)
 	load("res://src/planets/city_wear.gd").city(m, form, open, W, site)
 	return m
 
