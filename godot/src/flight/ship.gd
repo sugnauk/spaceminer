@@ -231,6 +231,8 @@ func cruise_block(v: Vector2, field_ok := false) -> String:
 		return "no fuel"
 	if docking() or g.rescue_active():
 		return "docking"
+	if g.get("deep") != null and g.deep.inside():
+		return "no room"
 	if g.combat.flag_down() or (g.get("pilot") != null and g.pilot.engaged()):
 		return "hostiles near"
 	var p: Vector2 = g.S.player
@@ -413,7 +415,7 @@ func fly(dir: Vector2, dt: float):
 	# while the docking approach flies you in along the lane, the hangar door
 	# sits inside the solid hull: collisions would push you back out of the
 	# door forever, so the approach owns the ship until the hangar takes over
-	if not docking():
+	if not docking() and not g.deep.inside():     # (galaxy/deep/ has its own rock and its own bodies)
 		p = collide(p, dt)
 	S.player = p
 	border_hit = maxf(0.0, border_hit - dt * 1.5)
@@ -663,6 +665,8 @@ func step_unstick(dt: float, dir: Vector2):
 const BORDER_MARGIN := 3000.0   # 1400 before v0.65
 
 func border() -> float:
+	if g.get("deep") != null and g.deep.inside():
+		return INF
 	if g.get("law") != null and g.law.in_prison():
 		return float(g.law.border_override()[1])
 	return float(g.rocks.ring(int(g.S.current)).out) + BORDER_MARGIN + g.msiege.margin(int(g.S.current))

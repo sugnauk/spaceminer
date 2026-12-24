@@ -176,6 +176,9 @@ func draw_layer(v):
 		seen_rocks.clear()
 	v.material.set_shader_parameter("rock_tint", rock_tone(str(g.db.planets[wi].type)))
 	apply_livery(wi)
+	if g.deep.inside():
+		g.deep.draw_layer(self, v)
+		return
 	if has_station() and d.visible(Vector2.ZERO, maxf(1100.0, g.base_hull.reach() + 200.0) if g.base_hull.on(wi) else 1100.0):
 		draw_station(v, w)
 	if has_megas():
@@ -248,6 +251,10 @@ func draw_layer(v):
 				draw_unit(v, u)
 	if far != null:
 		far.finish()
+	draw_me(v)
+
+## Your own ship, all that moves on it, and the light it throws.
+func draw_me(v):
 	if ship_shown():
 		var ab = g.get("abilities")
 		# the Cloak (abilities.gd): the hull comes apart into a shimmer
@@ -1577,7 +1584,18 @@ func burst_destroyed(alive: Dictionary):
 				"hot": randf_range(0.0, 0.35) if randf() < 0.3 else 0.0})
 		
 ## Battle damage drawn over the hull (damage.gd): soot and smoke.
+## Your engines' plumes (electric blue), brighter with thrust.
+func _my_plumes():
+	if not ship_shown():
+		return
+	var ang := float(g.S.facing)
+	var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
+	for p in layer.anchor(hull_name(), "engine", g.S.player, ang, hull_scale()):
+		plume(p, Vector2.from_angle(ang + PI), g.strikes.burning(), Color(0.3, 0.6, 1.0), hsc)
+
 func draw_over():
+	if g.deep.inside():
+		return
 	if not g.S.is_empty() and g.get("damage") != null:
 		g.damage.draw_over(over, self)
 	if not g.S.is_empty() and g.get("landing") != null and not g.exchange.inside():
@@ -1637,14 +1655,10 @@ func draw_streaks(v):
 
 func _draw_fx():
 	var t: float = g.time
-	# engine plumes (electric blue), brighter with thrust
-	if ship_shown():
-		var th: float = g.strikes.burning()
-		var ang := float(g.S.facing)
-		var back := Vector2.from_angle(ang + PI)
-		var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
-		for p in layer.anchor(hull_name(), "engine", g.S.player, ang, hull_scale()):
-			plume(p, back, th, Color(0.3, 0.6, 1.0), hsc)
+	if g.deep.inside():
+		_my_plumes()
+		return
+	_my_plumes()
 	for u in g.world().units:
 		if has_unit(u) and float(u.get("transit", 0.0)) <= 0.0 and g.drawer.visible(u.p, 140):
 			var key := str(g.db.unit(int(u.kind)).key)

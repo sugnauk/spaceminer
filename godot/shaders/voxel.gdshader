@@ -146,6 +146,7 @@ uniform vec4 door_rect = vec4(0.0);             // no wall here: the way in (the
 // pixel for liquid.gdshader with what it needs to know (ground: the data
 // map's occlusion holds the way to the north bank); 2 = keep the colour and
 // only mark it (floor channels in models).
+uniform bool crust = false;                  // a picture of a city's ground, for its map: calm lava (liq_crust)
 uniform int liquid_bake = 0;
 uniform float bile = 0.0;      // 1: acid here is a Vharr nest's bile
 
@@ -955,7 +956,8 @@ void fragment() {
 					}
 				}
 				vec3 over = mix(amb_col * 1.3, sun_col, 0.25) * clamp(lum, 0.3, 1.0);
-				col = liq_color(kind, w, w * 1.7 + wv.xy * 8.0, wv, shore + (kind == LIQ_BILE ? 9.0 : 1.5), min(lum, 1.6), refl, over, vec4(0.0), TIME);
+				if (crust && kind == 5) col = liq_crust(w, wv, shore + 1.5, TIME);
+				else col = liq_color(kind, w, w * 1.7 + wv.xy * 8.0, wv, shore + (kind == LIQ_BILE ? 9.0 : 1.5), min(lum, 1.6), refl, over, vec4(0.0), TIME);
 			}
 		}
 	}

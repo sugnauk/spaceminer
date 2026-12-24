@@ -1,10 +1,10 @@
 {
  "name": "vx_ag_mast_base",
  "voxel": 1.5,
- "w": 152,
- "h": 56,
+ "w": 158,
+ "h": 48,
  "pad": 1,
- "depth": 26,
+ "depth": 16,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

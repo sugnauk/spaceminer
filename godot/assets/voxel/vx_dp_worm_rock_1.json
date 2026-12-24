@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_worm_rock_1",
+ "voxel": 1.5,
+ "w": 63,
+ "h": 59,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.6666666666666666,
+ "true_shade": true
+}
