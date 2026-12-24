@@ -2,12 +2,13 @@ extends RefCounted
 ## The Stiltwalker: the biggest tree in the wood, until it stands up. It
 ## walks over you on eight legs and spears at your shadow, and you fight it
 ## from underneath. You learn it like a boss (learned.gd): it attacks in
-## orders, and most of them end with a leg so deep in the ground that it
+## orders. Only its front four legs strike, and a joint lights up on the one
+## that comes next. Most orders end with a leg so deep in the ground that it
 ## can't get it out for a while, with the bright joint down where you are.
 ## Break three legs and it comes down, head and all.
 ##
 ##   spear   a leg goes up over you and comes down. late holds it up longer
-##           than you'd think; pin is three to a beat, flurry five
+##           than you'd think; pin is three to a beat, flurry four
 ##   march   walks straight over you: every foot is a blow, but between its
 ##           feet there is nothing to fear
 ##   sweep   a front leg flat along the ground: roll over it, or be under
@@ -58,9 +59,9 @@ const TREE_L := 250.0
 const TREE_R := 34.0
 const ROOT_L := 460.0
 const ROOT_R := 17.0
-const PIN := [0.0, 0.52, 1.04]
-const FLURRY := [[0.0, 0.38, 0.76, 1.5, 1.88], [0.0, 0.62, 0.92, 1.22, 2.0]]
-const KNEE_V := 7.0                                          # how fast a thigh can turn, radians a second
+const PIN := [0.0, 0.60, 1.20]
+const FLURRY := [[0.0, 0.46, 0.92, 1.66], [0.0, 0.74, 1.20, 1.66]]
+const KNEE_V := 6.0                                          # how fast a thigh can turn, radians a second
 const OPENS := {"stuck": 3.2, "spent": 2.6, "drained": 4.2, "caught": 4.6, "crash": 5.4}
 const SEQS := [
 	[
@@ -151,6 +152,7 @@ var heat := {}                                       # joints lit by a hit
 var storm := 0.0                                     # (giant_hunt.gd rain())
 var crown := 1.0                                     # of the leaves it shakes off as it wakes
 var bare := 0.0                                      # how many of the rest it has lost
+var lit: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]    # how far open each joint is: it lights up only on a leg that strikes, or is caught
 var knees: Array = []                                        # which way each thigh points, so that no knee jumps
 var form := 1.0                                      # 1 a tree, 0 a spider, and all the way between
 var form_to := 1.0
@@ -468,22 +470,27 @@ func _walk_feet(dt: float):
 			f.at = a.lerp(f.b, e) + Vector3(0, 0, sin(PI * pow(u, 0.8)) * float(f.hi))
 			if u >= 1.0:
 				_footfall(i)
+	if form_to > 0.5:                                    # into a tree they all come in, one just after the other
+		for i in range(Body.LEGS):
+			if not gone(i) and not feet[i].own and float(feet[i].u) >= 1.0 and Vector2(feet[i].at.x, feet[i].at.y).distance_to(_home(i)) > 8.0:
+				_send(i, _on_ground(_home(i)), 0.52 + 0.03 * i, 40.0)
+		return
 	if busy:
 		return
 	var worst := 0.0
 	for i in range(Body.LEGS):
 		if not gone(i) and not feet[i].own:
 			worst = maxf(worst, Vector2(feet[i].at.x, feet[i].at.y).distance_to(_home(i)))
-	if worst < 26.0 + pace * 0.10:
+	if worst < 40.0 + pace * 0.16:                       # few long steps, not many short ones
 		return
 	turn = 1 - turn
-	var dur := clampf(0.52 - pace * 0.0009, 0.22, 0.46)
+	var dur := clampf(0.62 - pace * 0.0010, 0.30, 0.58) + clampf((worst - 60.0) * 0.0022, 0.0, 0.25)
 	var any := false
 	for k in range(2):
 		for i in FOURS[turn]:
 			if not gone(i) and not feet[i].own and Vector2(feet[i].at.x, feet[i].at.y).distance_to(_home(i)) > 12.0:
 				var c: Vector2 = h.inside(_home(i, dur * 1.7), -40.0)
-				_send(i, _on_ground(c), dur * rng.randf_range(0.94, 1.06), 34.0 + pace * 0.13)
+				_send(i, _on_ground(c), dur, 40.0 + pace * 0.13)       # the four go as one
 				any = true
 				if st == "march" and brain.told.has("go"):
 					hits.append({"p": c, "t": -dur, "w": dur, "r": FOOT_R})
@@ -499,17 +506,35 @@ func _footfall(i: int):
 	h.sound("sw_step", -11.0 + 7.0 * k)
 	h.quake(0.16 + 0.3 * (k - 0.6), c, 460.0)
 	h.trample(c, 34.0)
-	_kick("z", 9.0)
-	_kick("roll", 0.22 if i % 2 else -0.22)
-	_kick("hz", -7.0)
+	_kick("z", 5.0)
+	_kick("roll", 0.10 if i % 2 else -0.10)
+	_kick("hz", -4.0)
 	if h.bed != null:
-		h.bed.leave(h.SandBed.HOLE, c, Vector2(26, 20) if i > 1 else Vector2(16, 13), 3.0, 5.0, 14.0)
+		h.bed.leave(h.SandBed.HOLE, c, Vector2(16, 13), 3.0, 5.0, 14.0)
 		for n in range(8):
 			var v := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(20.0, 90.0)
 			h.bed.grain(v.y > 0.0, c, 2.0, v, rng.randf_range(30.0, 110.0) * k)
 		h.bed.puff(true, c, 4.0, 34.0, Vector2.ZERO, 12.0, 0.9)
 	if st == "march" and brain.told.has("go"):
 		brain.land("foot%d" % rng.randi(), func(x): return x.distance_to(c) < FOOT_R, bite() * 0.55, c, 30.0)
+
+## A joint opens and lights up when its leg is up to strike, and stays so
+## while that leg is stuck in the ground. Down on its belly, all of them do.
+func _light(dt: float):
+	var next := -1                                       # of several legs up at once, the one that comes down first
+	var least := INF
+	if spears.size() > 1 and st != "cage":
+		for x in spears:
+			if float(x.w) - float(x.t) < least:
+				least = float(x.w) - float(x.t)
+				next = int(x.i)
+	for i in range(Body.LEGS):
+		var on: bool = st in OPENS or feet[i].own and form < 0.3
+		if form > 0.3 or st in ["wake", "sleep", "dying", "dead", "run", "bay", "break"]:
+			on = false
+		elif next >= 0 and i != next and spears.any(func(x): return int(x.i) == i):
+			on = false
+		lit[i] = move_toward(float(lit[i]), 1.0 if on else 0.0, dt * (6.0 if on else 3.0))
 
 func _let_go(i: int):
 	var f: Dictionary = feet[i]
@@ -565,6 +590,7 @@ func step(dt: float, off: bool):
 		_ease(dt)
 		_settle()
 		return
+	_light(dt)
 	brisk = 1.0
 	tight = 0.0
 	free = false
@@ -754,7 +780,8 @@ func _striker(at: Vector2, not_these := [], side := 0.0) -> int:
 		if gone(i) or not_these.has(i) or feet[i].own:
 			continue
 		var c: Vector3 = Body.point(o, Body.HIPS[i])
-		var d: float = Vector2(c.x, c.y).distance_to(at) + ([0.0, 90.0, 130.0, 170.0][i / 2])
+		var walks := 600.0 if i >= Body.STRIKE else 0.0   # only the front four strike, while one of them is free
+		var d: float = Vector2(c.x, c.y).distance_to(at) + ([0.0, 60.0, 130.0, 170.0][i / 2]) + walks
 		var out_x: float = (o.way as Basis).y.x * (1.0 if i % 2 == 0 else -1.0)
 		d -= 140.0 * side * out_x                        # one that comes from the side you see
 		if d < best:
@@ -1459,11 +1486,11 @@ func _st_roots(dt: float):
 	pose("stand" if h.phase != "last" else "crawl", {"open": 0.0 if mt < end else 0.8})
 	if mt < end:
 		form_to = 1.0
-		form_s = 1.15
+		form_s = 1.25
 		tight = 0.5 * form
 		h.quake(0.22, sc.player.p, 700.0)
 		return
-	_unfold(1.05)
+	_unfold(1.3)
 	if form <= 0.03:
 		shut = false
 		_next()
@@ -1896,7 +1923,7 @@ func soft(key: String) -> float:
 			return 0.45 if on else 0.2                   # three it can't do without
 		if st == "stuck" and feet[i].own:
 			return 1.45
-		return 1.1 if on else 0.74 if under() else 0.52
+		return 1.1 if on else 0.95 if float(lit[i]) > 0.5 else 0.30       # shut, it is mostly wood
 	var down: bool = st in ["crash", "caught", "drained"]
 	match key:
 		"face":
@@ -2127,10 +2154,9 @@ func _settle():
 	o = {"at": Vector3(p.x, p.y, g + (x.z + 0.8 * br + 0.9 * _shake(1.0)) * V), "way": way, "ground": h.ground, "order": p.y + (0.0 if not low() else -30.0),
 		"feet": feet.map(func(f): return (f.at as Vector3) - Vector3(0, 0, float(f.sunk) * V)), "lean": feet.map(func(f): return f.lean),
 		"sunk": feet.map(func(f): return f.sunk), "turn": [0.0, 0.0, 0.4, 2.0, 1.1, 3.0, 5.2, 4.1], "tuck": smoothstep(0.05, 0.95, form), "trunk": Body.axes(yaw, clampf(float(q.pitch[0]) * 0.5, -0.2, 0.2) * (1.0 - tr), float(q.roll[0]) * 0.7), "bare": bare, "swing": hang, "dip": clampf(-float(q.z[1]) * 0.0022, -0.3, 0.4), "sway": t,
-		"toes": range(Body.LEGS).map(func(i): return st != "dead" and float(feet[i].at.z) - h.ground(Vector2(feet[i].at.x, feet[i].at.y)) < 10.0 and (feet[i].lean as Vector3).length() < 0.6 or float(feet[i].sunk) > 1.0),
-		"out": 1.0 if st == "dead" else smoothstep(3.4, 5.4, mt) if st == "dying" else 0.0,
+		"lit": lit,
 		"open": x.open + 0.05 * _shake(3.0), "shut": shut or form > 0.62, "roll": x.lr, "back_up": x.bu + 0.02 * br, "back_curl": x.bc + 0.008 * br, "back_side": x.bs, "breath": br,
-		"flash": flash * 0.5, "heat": heat, "lost": {}, "hang": range(Body.LEGS).map(func(i): return hang + Vector2(sin(t * 1.3 + i), cos(t * 1.1 + i * 2.0)) * 0.05), "vines": form < 0.5}
+		"flash": flash * 0.5, "heat": heat, "lost": {}, "hang": range(Body.LEGS).map(func(i): return hang + Vector2(sin(t * 1.3 + i), cos(t * 1.1 + i * 2.0)) * 0.05)}
 	for i in range(Body.LEGS):
 		if gone(i):
 			o.lost["l%d" % i] = true
@@ -2145,7 +2171,7 @@ func _settle():
 		var under_z: float = h.ground(Vector2(tip.x, tip.y)) + 2.0
 		if tip.z < under_z:
 			o.head += Vector3(0, 0, under_z - tip.z)
-	knees = Body.knee_step(o, knees, KNEE_V / 60.0)
+	knees = Body.knee_step(o, knees, feet.map(func(f): return KNEE_V / 60.0 * (3.0 if f.own and form < 0.1 else 1.0)))
 	o.knees = knees
 
 func marks() -> Array:
@@ -2228,10 +2254,8 @@ func _draw_limb(v, x: Dictionary):
 	var kn := ank + bend * Body.SH * V * 0.80
 	var none := Vector3(d.y, -d.x, 0)
 	v.put_limb(N + "shank_%d" % ((i + i / 3) % 3), kn, Body.Limbs.aim(ank - kn, none), Vector3(-42, 0, 21), Body.BIG, 0.0, x.p.y + 1.0, g)
-	v.put_limb(N + (("spear_%d" % i) if i < 2 else ("foot_%d" % (i / 2 % 2))), ank, Body.Limbs.aim(foot - ank, none), Vector3(-40, 0, 20), Body.BIG, 0.0, x.p.y + 1.1, g)
+	v.put_limb(N + (("spear_%d" % (i % 2)) if i < Body.STRIKE else ("foot_%d" % (i / 2 % 2))), ank, Body.Limbs.aim(foot - ank, none), Vector3(-40, 0, 20), Body.BIG, 0.0, x.p.y + 1.1, g)
 	v.put_limb(N + "knot_x", ank, Body.Limbs.aim(foot - ank, none), Vector3(0, 0, 20), Body.BIG, 0.0, x.p.y + 1.2, g)
-	if i > 1:
-		v.put_limb(N + "toes_f", foot, Body.Limbs.aim(foot - ank, none), Vector3(0, 0, 18), Body.BIG, 0.0, x.p.y + 1.15, g)
 
 ## Its shadow lies under it, legs and all: that is where to look.
 func shade():

@@ -22,10 +22,11 @@ const STAND := 100.0              # how high its waist hangs when it stands
 ## Where each leg hangs from: front right, front left, and so on to the rear.
 const HIPS := [Vector3(33, 15, 2), Vector3(33, -15, 2), Vector3(13, 19, 2), Vector3(13, -19, 2), Vector3(-8, 20, 2), Vector3(-8, -20, 2), Vector3(-27, 17, 2), Vector3(-27, -17, 2)]
 const LEGS := 8
+const STRIKE := 4                 # the front four strike, and have the long pale points; the rest only walk
 ## How each leg grew: size of its thigh, shank and foot.
-const GROW := [[1.06, 1.0, 1.0], [0.96, 1.08, 1.04], [0.90, 0.95, 1.06], [1.04, 0.92, 0.94], [0.94, 1.02, 0.92], [1.0, 0.94, 1.08], [1.08, 0.98, 1.04], [0.95, 1.06, 0.96]]
+const GROW := [[1.06, 1.04, 1.0], [1.02, 1.08, 1.0], [1.0, 1.0, 1.0], [1.04, 0.97, 1.0], [0.96, 1.0, 0.98], [1.0, 0.97, 1.0], [1.02, 1.0, 1.0], [0.98, 1.03, 0.98]]
 ## Where each foot belongs, from under its waist.
-const HOME := [Vector2(142, 92), Vector2(134, -102), Vector2(62, 150), Vector2(48, -162), Vector2(-52, 162), Vector2(-42, -150), Vector2(-138, 96), Vector2(-128, -106)]
+const HOME := [Vector2(156, 96), Vector2(150, -102), Vector2(66, 168), Vector2(58, -172), Vector2(-54, 172), Vector2(-48, -168), Vector2(-150, 106), Vector2(-144, -110)]
 const SEGS := 3
 const GAP := 33.0                 # from one length of its rear to the next
 ## Its boughs, from where its rear ends: [which way, model, size, roll].
@@ -58,7 +59,7 @@ static func point(o: Dictionary, q: Vector3) -> Vector3:
 
 ## How long the last length of a leg is.
 static func foot_len(i: int) -> float:
-	return (SP if i < 2 else FT) * VOX * float(GROW[i][2])
+	return (SP if i < STRIKE else FT) * VOX * float(GROW[i][2])
 
 ## A leg from hip to point: [hip, knee, ankle, point]. lean: which way the
 ## ankle is from the point, or zero for the way a standing leg has it.
@@ -97,22 +98,23 @@ static func bones(o: Dictionary, i: int) -> Array:
 		k = a + (k - a).slerp(Vector3(0, 0, th) + out * 9.0, tk).normalized() * th
 		if (k - c).length() > sh:
 			k = c + (k - c).normalized() * sh
-	if o.has("knees"):                                     # where knee_step() has its thigh by now
-		var s: Vector3 = o.knees[i]
-		var loose := a + s * th
-		if (loose - c).length() > sh:
-			loose = c + (loose - c).normalized() * sh
-		var b := s - x * s.dot(x)
-		k = (a + x * u + b / maxf(b.length(), 0.3) * sqrt(maxf(th * th - u * u, 0.0))).lerp(loose, smoothstep(0.0, 0.3, tk))
+	if o.has("knees"):                                     # where knee_step() has its thigh by now; the rest of the leg hangs on that
+		k = a + (o.knees[i] as Vector3) * th
+		var late := k + (c - k).normalized() * sh - c
+		if tk > 0.0 and (c - k).length() < sh:             # drawn together, it lies shorter than it is
+			late = Vector3.ZERO
+		c += late
+		f += late
 	return [a, k, c, f]
 
 ## Turns every thigh toward where it should be, no faster than a thigh can:
 ## when hip and foot swap sides, the knee goes round instead of jumping.
-static func knee_step(o: Dictionary, was: Array, most: float) -> Array:
+static func knee_step(o: Dictionary, was: Array, speed: Array) -> Array:
 	var out: Array = []
 	for i in range(LEGS):
 		var b := bones(o, i)
 		var to: Vector3 = ((b[1] as Vector3) - (b[0] as Vector3)).normalized()
+		var most: float = speed[i]
 		if i < was.size():
 			var from: Vector3 = was[i]
 			var ang := from.angle_to(to)
@@ -253,23 +255,22 @@ static func _leg(put: Callable, v, o: Dictionary, i: int, gone: bool, mid: float
 		var deep: float = float(o.sunk[i]) * VOX if o.has("sunk") else 0.0
 		var ends: float = low_z(o, q[3])
 		put.call("shank_%d" % ((i + i / 3) % 3), q[1], Basis(sw.x, sw.y * side, sw.z), Vector3(-74, 0, 21), gy, float(gr[1]))
-		put.call(("spear_%d" % i) if i < 2 else ("foot_%d" % (i / 2 % 2)), q[2], Basis(fw.x, fw.y * side, fw.z), Vector3(-40, 0, 20), gy + 0.02, float(gr[2]))
-		put.call("knot", q[2], fw, Vector3(0, 0, 20), gy + 0.04, 1.0 + 0.10 * hot, hot)
-		if i > 1:
-			if bool(o.toes[i]) if o.has("toes") else (q[3] as Vector3).z - ends < 9.0:
-				put.call("toes", Vector3(q[3].x, q[3].y, ends - deep * 0.5), Basis(Vector3(0, 0, 1), float(o.turn[i]) + i * 1.7), Vector3.ZERO, gy + 0.03)
-			else:
-				put.call("toes_f", q[3], fw, Vector3(0, 0, 18), gy + 0.03)
+		put.call(("spear_%d" % (i % 2)) if i < STRIKE else ("foot_%d" % (i / 2 % 2)), q[2], Basis(fw.x, fw.y * side, fw.z), Vector3(-40, 0, 20), gy + 0.02, float(gr[2]))
 		put.call("cap_%d" % (i / 2 % 2), q[1], Basis(cx, cw.cross(cx), cw), Vector3(0, 0, 20), over)
+		# its joint: shut and no more than a swelling, until the leg strikes or can't be drawn back
 		var tk: float = o.get("tuck", 0.0)
-		var closed := maxf(smoothstep(0.1, 0.8, tk), float(o.get("out", 0.0)))
-		if closed > 0.0:                                   # the wood shuts over its light
-			put.call("knot_s", q[2], fw, Vector3(0, 0, 20), gy + 0.05, 0.55 + 0.52 * closed)
+		var lit: float = float(o.lit[i]) if o.has("lit") else 0.0
+		if lit > 0.02:
+			put.call("knot", q[2], fw, Vector3(0, 0, 20), gy + 0.04, 0.55 + 0.62 * lit + 0.10 * hot, hot)
+		if lit < 0.98:
+			put.call("knot_s", q[2], fw, Vector3(0, 0, 20), gy + 0.05, lerpf(0.66, 1.05, smoothstep(0.1, 0.8, tk)) * (1.0 - 0.45 * lit) if lit < 0.4 else 0.01)
+		if tk > 0.35:                                      # as a tree it stands on spread roots
+			put.call("toes", Vector3(q[3].x, q[3].y, ends - deep * 0.5), Basis(Vector3(0, 0, 1), float(o.turn[i]) + i * 1.7), Vector3.ZERO, gy + 0.03, smoothstep(0.35, 0.95, tk))
 	if not (KNEES[i] as Array).is_empty():
 		var kl: Array = KNEES[i]
 		put.call("leaf_%d" % kl[0], q[1] + Vector3(0, 0, 9.0 * VOX), Basis(cx, cw.cross(cx), cw) * Basis(Vector3(0, 0, 1), i * 1.9), Vector3(0, 0, 9), hi + 0.5, float(kl[1]) * (0.8 if gone else 1.0))
 	# what hangs from its thigh, always straight down but for the swing of it
-	if i > 1 or bool(o.get("vines", true)):
+	if float(o.get("tuck", 0.0)) > 0.5:
 		var sg: Vector2 = o.hang[i] if o.has("hang") else Vector2.ZERO
 		var p: Vector3 = (q[0] as Vector3).lerp(q[1], 0.45 + 0.09 * (i % 3)) - Vector3(0, 0, 8.0 * VOX)
 		put.call("vine_%d" % (i % 2), p, Limbs.aim(Vector3(sg.x, sg.y, -1.0), out), Vector3(-30, 0, 6), hi - 0.02)

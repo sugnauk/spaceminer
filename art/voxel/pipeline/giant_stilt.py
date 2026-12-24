@@ -156,12 +156,11 @@ def roots(m, P, r, seed, count, at=(0.2, 0.9), long=(8, 20), down=0.5):
 
 
 def thigh(k=0):
+    """One root, thick at the hip and leaner to the knee."""
     m = Fine(152, 56, 48, 0.72)
     g = np.random.default_rng(300 + k)
     ax, x0 = 23.0, -56.0
-    P, r = limb(m, [(x0, 0, ax), (x0 + 31, g.uniform(-4, 4), ax + 3), (x0 + 72, g.uniform(-4, 4), ax + 1), (x0 + TH, 0, ax)], [16.5, 12.0, 10.4, 12.0], 310 + k, 2.6, 5, 1.2, moss_on=0.34)
-    burl(m, P[int(g.uniform(14, 40))] + (0, (-9, 9, -8)[k], 4), (6.5, 8.5, 5.5)[k], 320 + k)
-    roots(m, P, r, 330 + k, (3, 5, 4)[k], (0.3, 0.85), (9, 18))
+    limb(m, [(x0, 0, ax), (x0 + 31, g.uniform(-3, 3), ax + 3), (x0 + 72, g.uniform(-3, 3), ax + 1), (x0 + TH, 0, ax)], [17.5, 13.5, 11.0, 11.0], 310 + k, 1.8, 3, 0.5, moss_on=0.26)
     return m
 
 
@@ -172,7 +171,7 @@ def cap(k=0):
     g = np.random.default_rng(340 + k)
     bole(m, [(-13, 0, ax - 3), (-2, 1, ax + 3), (12, 0, ax - 2)], [10.0, 12.5, 9.5], 341 + k, 9, 0.8, (2.4, 4.4), n=26)
     burl(m, (3, (6, -7)[k], ax + 6), (7.0, 8.5)[k], 343 + k)
-    for i in range(3 + k):                                               # snapped twigs and one that still grows
+    for i in range(1):                                                   # a twig that still grows
         a = g.uniform(0, 6.28)
         v = np.array((math.cos(a) * 0.7, math.sin(a) * 0.7, g.uniform(0.5, 1.0)))
         p = np.array((0, 0, ax + 6.0)) + v * 7
@@ -186,20 +185,12 @@ def cap(k=0):
 
 
 def shank(k=0):
+    """The same root on its way down, in one long taper."""
     m = Fine(184, 62, 44, 0.78)
     g = np.random.default_rng(350 + k)
     ax, x0 = 21.0, -74.0
-    P, r = limb(m, [(x0, 0, ax), (x0 + 28, g.uniform(-4, 4), ax + 2), (x0 + 78, g.uniform(-8, 8), ax - 2), (x0 + 116, g.uniform(-4, 4), ax + 1), (x0 + SH, 0, ax)],
-                [13.0, 10.2, 8.8, 7.0, 8.6], 360 + k, 3.4, 5, 1.6, n=70, moss_on=0.20)
-    # a second root that leaves it on the way down, and joins again, or does not
-    a = P[14 + 5 * k]
-    sd = (1, -1, 1)[k]
-    if k < 2:
-        e = P[60] + (0, sd * 3, 0)
-        tube(m, [a, a + (18, sd * 13, 2), (a + e) / 2 + (6, sd * 15, 1), e], [6.5, 5.0, 4.0, 3.6], [BARK2, BARK, BARK3, BARK], n=30)
-    tube(m, [P[34], P[34] + (16, -sd * 13, -3), P[34] + (34, -sd * 19, -6), P[34] + (56 - 9 * k, -sd * 17, -8)], [5.6, 4.2, 2.8, 0.7], [BARK2, BARK, BARK3], n=26)
-    burl(m, P[(44, 22, 50)[k]] + (0, sd * 5, 3), (6.5, 7.5, 5.5)[k], 370 + k)
-    roots(m, P, r, 380 + k, 4, (0.15, 0.9), (7, 17), 0.2)
+    limb(m, [(x0, 0, ax), (x0 + 28, g.uniform(-3, 3), ax + 2), (x0 + 78, g.uniform(-6, 6), ax - 2), (x0 + 116, g.uniform(-3, 3), ax + 1), (x0 + SH, 0, ax)],
+         [12.5, 11.0, 9.2, 7.6, 6.8], 360 + k, 2.4, 3, 0.5, n=70)
     return m
 
 
@@ -266,12 +257,20 @@ def shut_knot():
 
 
 def foot(long=False, k=0):
-    """From the joint to the ground: roots that run together to a point."""
+    """From the joint to the ground: one point. Those it strikes with are
+    longer and worn pale, so that you know them from those it walks on."""
     m = Fine(112, 48, 42, 0.6)
     L = SP if long else FT
     ax, x0 = 20.0, -40.0
-    P, r = limb(m, [(x0, 0, ax), (x0 + L * 0.3, (2, -3)[k], ax + 1), (x0 + L * 0.65, (-2, 2)[k], ax - 0.5), (x0 + L, 0, ax)], [10.5, 8.6, 6.0, 0.8] if long else [10.2, 7.8, 6.6, 3.2], (391 if long else 395) + k, 1.8, 4, 1.7, n=46, tip=long)
-    roots(m, P, r, 397 + k + (5 if long else 0), 3 if long else 5, (0.05, 0.6), (8, 19), 0.1)
+    P, r = limb(m, [(x0, 0, ax), (x0 + L * 0.3, (2, -2)[k], ax + 1), (x0 + L * 0.65, (-1, 1)[k], ax - 0.5), (x0 + L, 0, ax)], [8.8, 8.6, 5.6, 0.8] if long else [7.6, 6.8, 4.6, 1.4], (391 if long else 395) + k, 1.2, 3, 0.5, n=46, tip=True)
+    if long:
+        X, Y, Z = m._grid()
+        edge = x0 + L * 0.46 + 9 * noise3(m.g.shape, 7, 399 + k)
+        on = (m.g > 0) & (X > edge)
+        n = noise3(m.g.shape, (3.0) / m.cell, 398)
+        m.fill(on, BONE2)
+        m.fill(on & (n > 0.6), BONE)
+        m.fill(on & (X < edge + 5), BONE3)
     return m
 
 

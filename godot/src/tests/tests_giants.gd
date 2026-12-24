@@ -1371,12 +1371,19 @@ func test_stilt_openings():
 func test_stilt_legs():
 	var q := _stilt()
 	var w = q[2]
+	ok(range(8).all(func(i): return w.soft("l%d" % i) < 0.4), "standing, its joints are shut")
+	w._spear(q[0].player.p, 1.0)
+	_run(q, 0.5)
+	var up: Array = range(8).filter(func(i): return float(w.lit[i]) > 0.5)
+	ok(up.size() == 1 and up[0] < w.Body.STRIKE and w.soft("l%d" % up[0]) > 0.8, "one leg goes up, one of the front four, and only that one lights up: %s" % [up])
+	w._let_all()
+	w.lit = range(8).map(func(_i): return 1.0)
 	for i in [2, 0]:
-		w._strike([Vector2.ZERO, "l%d" % i, Vector3.ZERO, 10.0], w.top * 0.2)
+		w._strike([Vector2.ZERO, "l%d" % i, Vector3.ZERO, 10.0], w.top * 0.08)
 	ok(w.gone_legs() == 2 and w.limbs.size() == 2 and not w.broken("legs") and "l2" in w.broken_parts(), "a leg comes off at the joint and lies there")
 	ok(w.st != "crash", "on four it still stands")
 	ok(w.hp >= w.top * w.HALF - 1.0, "one half of the fight never runs into the next")
-	w._strike([Vector2.ZERO, "l5", Vector3.ZERO, 10.0], w.top * 0.2)
+	w._strike([Vector2.ZERO, "l5", Vector3.ZERO, 10.0], w.top * 0.08)
 	ok(w.broken("legs") and w.st == "crash", "three gone and it comes down")
 	_run(q, 1.4)
 	ok(w.low(), "all the way")
@@ -1405,12 +1412,20 @@ func test_stilt_tree():
 	var where := ""
 	var most := 0.0
 	var hard := 1.0
+	var ankle: Array = []
+	var slip := 0.0
 	for i in range(int(6.0 / STEP)):
 		q[0].t += STEP
 		q[1].step(STEP)
 		var now: Array = [w.o.at, w.o.head]
 		for k in range(8):
 			now.append(w.Body.bones(w.o, k)[1])
+		for k in range(8):
+			ankle.append(w.Body.bones(w.o, k)[2])
+		if ankle.size() > 8:
+			for k in range(8):
+				slip = maxf(slip, (ankle[k + 8] as Vector3).distance_to(ankle[k]))
+			ankle = ankle.slice(8)
 		for b in w.Body.boughs(w.o, w.Body.back(w.o)):
 			now.append(b[0])
 		for k in range(was.size()):
@@ -1427,6 +1442,7 @@ func test_stilt_tree():
 	ok(most == 1.0 and hard < 0.1, "it shuts itself up as a tree, and is as hard as one")
 	ok(w.form < 0.05 and w.st != "roots", "and is a spider again")
 	ok(jump < 30.0 * STEP * 60.0, "nothing on it jumps on the way: %.1f, %s" % [jump, where])
+	ok(slip < 40.0, "nor does what hangs from its knees: %.1f" % slip)
 	_leave()
 
 func test_stilt_grab():
