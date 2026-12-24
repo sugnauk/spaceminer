@@ -190,11 +190,11 @@ func test_lowtown():
 	ok(air.get_size() == Vector2i(W, CityForm.H) * CityAir.PX and air.get_pixelv(Vector2i(Low.SINK * CityAir.PX) + Vector2i(0, 24)).b > 0.3, "from the air you see the pool")
 
 ## The houses of a capital (houses.gd): every design is there, none stands
-## beside its like, and two cities don't build the same street.
+## beside its like, feature buildings are few, and two cities don't build the same street.
 func test_houses():
 	var Houses = CityForm.Houses
 	for look in Houses.DESIGNS:
-		var gone: Array = (Houses.models(look) + Houses.models(look, true)).filter(func(n): return Houses.reach(n) <= 0.0)
+		var gone: Array = (Houses.models(look) + Houses.models(look, true) + Houses.models(look, false, true) + Houses.models(look, true, true)).filter(func(n): return Houses.reach(n) <= 0.0)
 		ok(gone.is_empty(), "%s: every house design has a model %s" % [look, str(gone)])
 	var streets: Array = []
 	for key in ["city_gibbet", "city_terra", "city_resinhold", "city_forgeheart", "city_boreal", "city_warhall", "city_lumen"]:
@@ -202,14 +202,18 @@ func test_houses():
 		var m: Dictionary = Gen.generate(g.sites.site(key))
 		var hs: Array = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_ho_"))
 		var twins := 0
-		var kinds := {}
+		var kinds = {}
 		for i in range(hs.size()):
 			kinds[hs[i][0]] = true
 			for j in range(i):
 				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 11.0 * CityForm.T:
 					twins += 1
 		ok(twins == 0, "%s: no house stands beside its like (%d do)" % [key, twins])
-		ok(kinds.size() == set_.tall.size() + set_.low.size(), "%s: every design is built somewhere (%d)" % [key, kinds.size()])
+		var rare: Array = set_.rare + set_.low_rare.map(func(n): return "low_" + n)
+		var shown: int = hs.filter(func(pr): return str(pr[0]).split("_", true, 3)[3] in rare).size()
+		ok(shown > 0 and shown * 6 < hs.size(), "%s: mostly ordinary housing, %d feature buildings among %d" % [key, shown, hs.size()])
+		kinds = kinds.keys().filter(func(n): return str(n).split("_", true, 3)[3] not in rare)
+		ok(kinds.size() == set_.tall.size() + set_.low.size(), "%s: every kind of ordinary house is built somewhere (%d)" % [key, kinds.size()])
 		streets.append(hs.slice(0, 40).map(func(pr): return pr[0]))
 	ok(streets[0] != streets[1], "two cities don't build the same street")
 

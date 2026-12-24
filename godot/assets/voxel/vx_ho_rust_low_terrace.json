@@ -1,0 +1,1 @@
+{"name": "vx_ho_rust_low_terrace", "voxel": 1.5, "w": 118, "h": 17, "pad": 1, "depth": 71, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_rust_low_terrace", 0.0, 27.5, 0], ["vx_ho_rust_low_terrace_s1", 0.0, -7.0, 40]], "reach": 63}

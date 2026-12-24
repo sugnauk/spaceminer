@@ -1,7 +1,8 @@
 extends RefCounted
 ## The houses a capital is filled with (models: art/voxel/pipeline/city_houses.py):
 ## which designs there are for each look, how they are dealt out so that no two
-## alike stand near each other, and the colours a city paints them in.
+## alike stand near each other and a feature building (rare, low_rare) stands
+## alone among ordinary housing (tall, low), and the colours a city paints them in.
 ##
 ##   var deal := Houses.deal("neon", seed)
 ##   var h := deal.next(tile, rows, low)      # [model, livery slot]
@@ -14,23 +15,35 @@ extends RefCounted
 
 const DESIGNS := {
 	"neon": {
-		"tall": ["gate", "pods", "tenement", "glass", "steps", "bath", "data", "court", "stack", "dome", "drums"],
-		"low": ["gables", "saw", "garage", "terrace", "vaults", "shrine", "laundry", "cistern", "bowl", "ramp", "nursery", "arcade"]},
-	"hive": {                           # a brood city: grown, not built (city_hive.py)
-		"tall": ["spires", "comb", "ribs", "clutch", "shell", "kiln", "beetle", "horns", "shelves", "sponge"],
-		"low": ["blisters", "comb", "tents", "racks", "baths", "burrow", "maw", "barnacles"]},
-	"rust": {                           # a furnace city: brick, riveted iron, fire (city_rust.py)
-		"tall": ["furnace", "coolers", "headframe", "foundry", "skips", "gasholder", "row", "boilers", "crane", "hull", "clock"],
-		"low": ["smithy", "wagons", "hoppers", "anvil", "canteen", "slag", "pipes", "coal", "bunks", "market"]},
-	"ice": {                            # an ice city: painted boards, tanks, dishes, snow (city_ice.py)
-		"tall": ["lodge", "stilts", "dish", "sphere", "iceblock", "windmills", "palmhouse", "grand", "light", "dug"],
-		"low": ["igloos", "cabins", "sauna", "drift", "depot", "kennels", "domes", "hothouse", "garage", "school"]},
-	"sand": {                           # a walled desert city: mud, wind towers, glazed domes, shade cloth (city_sand.py)
-		"tall": ["windtower", "mudtowers", "mound", "hull", "terraces", "domes", "sunflower", "cliff", "waterjars", "dyers"],
-		"low": ["beehives", "souk", "tannery", "tents", "garden", "buggies", "bakery", "bones", "sundial", "stepwell"]},
-	"glass": {                          # a crystal city: grown crystal, cut and stained glass, lenses (city_glass.py)
-		"tall": ["geode", "cluster", "organ", "stained", "lens", "brilliant", "blowers", "columns", "spiral", "bottles", "cubes", "nautilus"],
-		"low": ["pyramids", "bells", "mosaic", "cutters", "hexes", "chimes", "aviary", "bottle", "mirrors", "prisms"]},
+		"tall": ["tenement", "steps", "home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "home9", "home10", "home11", "home12"],
+		"low": ["gables", "garage", "home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8"],
+		"rare": ["gate", "pods", "glass", "bath", "data", "court", "stack", "dome", "drums"],
+		"low_rare": ["saw", "terrace", "vaults", "shrine", "laundry", "cistern", "bowl", "ramp", "nursery", "arcade"]},
+	"hive": {  # a brood city: grown, not built (city_hive.py)
+		"tall": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "home9", "home10", "home11", "home12", "tenement", "steps"],
+		"low": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "gables", "garage"],
+		"rare": ["spires", "comb", "ribs", "clutch", "shell", "kiln", "beetle", "horns", "shelves", "sponge"],
+		"low_rare": ["blisters", "comb", "tents", "racks", "baths", "burrow", "maw", "barnacles"]},
+	"rust": {  # a furnace city (city_rust.py)
+		"tall": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "home9", "home10", "home11", "home12", "tenement", "steps"],
+		"low": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "gables", "garage"],
+		"rare": ["furnace", "coolers", "headframe", "foundry", "skips", "gasholder", "row", "boilers", "crane", "hull", "clock"],
+		"low_rare": ["smithy", "wagons", "hoppers", "anvil", "canteen", "slag", "pipes", "coal", "bunks", "market"]},
+	"ice": {  # an ice city (city_ice.py)
+		"tall": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "home9", "home10", "home11", "home12", "tenement", "steps"],
+		"low": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "gables"],
+		"rare": ["lodge", "stilts", "dish", "sphere", "iceblock", "windmills", "palmhouse", "grand", "light", "dug"],
+		"low_rare": ["igloos", "cabins", "sauna", "drift", "depot", "kennels", "domes", "hothouse", "garage", "school"]},
+	"sand": {  # a walled desert city (city_sand.py)
+		"tall": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "home9", "home10", "home11", "home12", "tenement", "steps"],
+		"low": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "gables", "garage"],
+		"rare": ["windtower", "mudtowers", "mound", "hull", "terraces", "domes", "sunflower", "cliff", "waterjars", "dyers"],
+		"low_rare": ["beehives", "souk", "tannery", "tents", "garden", "buggies", "bakery", "bones", "sundial", "stepwell"]},
+	"glass": {  # a crystal city (city_glass.py)
+		"tall": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "home9", "home10", "home11", "home12", "tenement", "steps"],
+		"low": ["home1", "home2", "home3", "home4", "home5", "home6", "home7", "home8", "gables", "garage"],
+		"rare": ["geode", "cluster", "organ", "stained", "lens", "brilliant", "blowers", "columns", "spiral", "bottles", "cubes", "nautilus"],
+		"low_rare": ["pyramids", "bells", "mosaic", "cutters", "hexes", "chimes", "aviary", "bottle", "mirrors", "prisms"]},
 }
 ## Livery slots the paint goes in: minerals nobody meets in a city.
 const SLOTS := [36, 37, 38, 39, 40, 41]
@@ -59,6 +72,9 @@ const PAINTS := {
 		["#7a52b0", "#3f9a9c", "#c0628e", "#4f74b8", "#c08a44", "#5a9468"],
 		["#4a6cc0", "#b0528a", "#3f8f7c", "#8a5fc0", "#c07a50", "#54a0b8"]],
 }
+const ALONE := 20.0                     # tiles from one feature building to the next
+const ONCE := 100.0                     # and to another of the same design
+const FEW := 5                          # tall ones a city has, and low ones
 const ROW := 24.0                       # one row of tiles
 
 static var _reach := {}
@@ -69,8 +85,8 @@ static func has(look: String) -> bool:
 static func model(look: String, name_: String, low := false) -> String:
 	return "vx_ho_" + look + ("_low_" if low else "_") + name_
 
-static func models(look: String, low := false) -> Array:
-	return DESIGNS[look]["low" if low else "tall"].map(func(n): return model(look, n, low))
+static func models(look: String, low := false, rare := false) -> Array:
+	return DESIGNS[look][("low" if low else "tall") if not rare else ("low_rare" if low else "rare")].map(func(n): return model(look, n, low))
 
 ## How far behind itself a house hides the ground, in rows of tiles.
 static func reach(nm: String) -> float:
@@ -90,7 +106,10 @@ static func paint(vox, look: String, seed_: int):
 
 static func deal(look: String, seed_: int) -> Deal:
 	var with := func(n): return [n, reach(n)]
-	return Deal.new(models(look).map(with), models(look, true).map(with), seed_)
+	var d := Deal.new(models(look).map(with), models(look, true).map(with), seed_)
+	d.rare = d.some(models(look, false, true).map(with))
+	d.low_rare = d.some(models(look, true, true).map(with))
+	return d
 
 ## Deals houses out over a city: each time one of the designs that has not
 ## been seen for longest round there, in a colour its neighbours don't have.
@@ -101,19 +120,38 @@ class Deal extends RefCounted:
 
 	var tall: Array = []                # [model, reach]
 	var low: Array = []
+	var rare: Array = []                # the feature buildings, the same way
+	var low_rare: Array = []
+	var shown: Array = []               # where one stands
 
 	func _init(tall_: Array, low_: Array, seed_: int):
 		tall = tall_
 		low = low_
 		rng.seed = seed_ ^ 0x40e5
 
+	## The few feature buildings this one city has, of all its look has.
+	func some(all: Array) -> Array:
+		var left := all.duplicate()
+		while left.size() > FEW:
+			left.remove_at(rng.randi() % left.size())
+		return left
+
 	## A house at `at` (tiles) with `rows` free behind it.
 	func next(at: Vector2, rows: float, small: bool) -> Array:
+		if not shown.any(func(p): return _off(p, at) < ALONE):
+			var some := (low_rare if small else rare).filter(func(q):
+				return (small or q[1] <= rows) and not placed.get(q[0], []).any(func(p): return _off(p, at) < ONCE))
+			if not some.is_empty():
+				shown.append(at)
+				return [_far(placed, some.map(func(q): return q[0]), at, 3), int(_far(inked, SLOTS, at, 2))]
 		var can: Array = (low if small else tall).filter(func(q): return small or q[1] <= rows).map(func(q): return q[0])
 		if can.is_empty():
 			return []
 		var nm: String = _far(placed, can, at, 3)
 		return [nm, int(_far(inked, SLOTS, at, 2))]
+
+	func _off(a: Vector2, b: Vector2) -> float:
+		return ((a - b) * Vector2(1.0, 1.3)).length()
 
 	## One of the `n` whose nearest like is furthest away.
 	func _far(book: Dictionary, can: Array, at: Vector2, n: int):
@@ -121,7 +159,7 @@ class Deal extends RefCounted:
 		for c in can:
 			var d := 400.0 + rng.randf() * 50.0
 			for p: Vector2 in book.get(c, []):
-				d = minf(d, ((p - at) * Vector2(1.0, 1.3)).length())
+				d = minf(d, _off(p, at))
 			by.append([d, c])
 		by.sort_custom(func(a, b): return a[0] > b[0])
 		var top := by.slice(0, n).filter(func(q): return q[0] >= minf(by[0][0], maxf(by[0][0] * 0.7, 16.0)))

@@ -1,0 +1,1 @@
+{"name": "vx_ho_glass_pods", "voxel": 1.5, "w": 118, "h": 27, "pad": 1, "depth": 134, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_glass_pods", 0.0, 32.5, 0], ["vx_ho_glass_pods_s1", 0.0, -12.0, 125]], "reach": 122}

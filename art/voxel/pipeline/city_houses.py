@@ -25,10 +25,12 @@ import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
 import city_hive  # noqa: E402
+import city_plain  # noqa: E402
 import city_glass  # noqa: E402
 import city_ice  # noqa: E402
 import city_sand  # noqa: E402
 import city_rust  # noqa: E402
+import city_skins  # noqa: E402
 from buildkit import PAINT, STOREY as S, TRIM, Build  # noqa: E402
 
 G = 3                             # the footing every house stands on
@@ -36,7 +38,8 @@ NEON_LIT = ("hn_warm", "hn_warm", "hn_warm2", "hn_cyan", "hn_pink", "hn_lilac")
 
 
 def start(look, low, high, seed):
-    b = Build(118, 70 if low else 94, high, "h_" + look, seed)
+    size = (118, 70 if low else 94, high)
+    b = city_skins.Skinned(city_skins.on[0], *size, seed) if city_skins.on[0] else Build(*size, "h_" + look, seed)
     b.x, b.s, b.n = 57, -(33 if low else 45), 33 if low else 45      # half its width, its south and north sides
     b.put(-58, 58, b.s, b.n + 1, 0, G, "hn_conc3")
     return b
@@ -794,6 +797,16 @@ HOUSES = {"neon": (("gate", n_gate), ("pods", n_pods), ("tenement", n_tenement),
     "ice": city_ice.HOUSES,
     "sand": city_sand.HOUSES,
     "glass": city_glass.HOUSES}
+REGULAR = {}                      # look -> the ordinary housing, most of a street; the rest are its feature buildings
+for _look in HOUSES:
+    _home = [(n, lambda n=n: city_plain.home(start, "neon", n)) for n in city_plain.HOMES]
+    if _look == "neon":
+        REGULAR[_look] = [n for n, _f in _home] + ["tenement", "steps", "low_garage", "low_gables"]
+    else:
+        _home += [(n, f) for n, f in HOUSES["neon"] if n in city_skins.TAKES]
+        _home = [(n, city_skins.dress(_look, f)) for n, f in _home if n not in dict(HOUSES[_look])]
+        REGULAR[_look] = [n for n, _f in _home]
+    HOUSES[_look] = tuple(HOUSES[_look]) + tuple(_home)
 MODELS = {"vx_ho_%s_%s" % (look, n): f for look, l in HOUSES.items() for n, f in l}
 SHOW = (("#a5517f", "#6f3558"), ("#3f86a0", "#2b5c70"), ("#c58a3e", "#865a28"), ("#5f6fb8", "#404b80"))
 

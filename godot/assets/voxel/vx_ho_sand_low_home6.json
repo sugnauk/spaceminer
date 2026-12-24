@@ -1,0 +1,1 @@
+{"name": "vx_ho_sand_low_home6", "voxel": 1.5, "w": 118, "h": 17, "pad": 1, "depth": 96, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_sand_low_home6", 0.0, 27.5, 0], ["vx_ho_sand_low_home6_s1", 0.0, -7.0, 68]], "reach": 62}

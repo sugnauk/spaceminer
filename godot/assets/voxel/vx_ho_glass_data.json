@@ -1,0 +1,1 @@
+{"name": "vx_ho_glass_data", "voxel": 1.5, "w": 118, "h": 31, "pad": 1, "depth": 58, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_glass_data", 0.0, 30.5, 0], ["vx_ho_glass_data_s1", 0.0, 12.5, 39], ["vx_ho_glass_data_s2", 0.0, -17.5, 72], ["vx_ho_glass_data_s3", 0.0, -17.5, 35]], "reach": 181}
