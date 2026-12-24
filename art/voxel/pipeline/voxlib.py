@@ -1048,6 +1048,41 @@ BOOKS = {
         ("ri_stag3", "#7fbbe0", 0.05, 0.1),
         ("ri_glow", "#8fe2ff", 0.8, 0),
     ],
+    # Forgemistress Kell in her loader suit, her foundry, and the chained ship
+    # of the Clan war's last chapter (boss_kell.py, first_hands.py)
+    "kell": [
+        ("ke_red", "#8c2f26", 0, 0.05),        # clan paint, worn
+        ("ke_red2", "#5d1f1c", 0, 0.05),
+        ("ke_worn", "#b9765a", 0, 0.12),       # where it has rubbed through
+        ("ke_iron", "#45464e", 0, 0.2),
+        ("ke_iron2", "#2b2c33", 0, 0.15),
+        ("ke_dark", "#18191d", 0, 0.05),
+        ("ke_steel", "#9a9ea6", 0, 0.3),
+        ("ke_steel2", "#666a73", 0, 0.25),
+        ("ke_brass", "#c2923e", 0, 0.25),
+        ("ke_brass2", "#81602b", 0, 0.2),
+        ("ke_hide", "#7d5a3a", 0, 0),
+        ("ke_hide2", "#573d28", 0, 0),
+        ("ke_skin", "#c48d68", 0.06, 0),
+        ("ke_skin2", "#96664a", 0, 0),
+        ("ke_hair", "#1d1a1c", 0, 0),
+        ("ke_eye", "#e0a040", 0.3, 0),
+        ("ke_lamp", "#ffe4ac", 1.6, 0),
+        ("ke_warn", "#ff5a30", 1.2, 0),
+        ("ke_melt", "#ffc044", 2.0, 0),        # poured metal, and what it has just touched
+        ("ke_melt2", "#ff7420", 1.2, 0),
+        ("ke_ember", "#b23a18", 0.5, 0),
+        ("ke_crust", "#3d241c", 0.05, 0),
+        ("ke_haz", "#d6a42c", 0, 0),
+        ("ke_brick", "#70402f", 0, 0),
+        ("ke_brick2", "#4c2c23", 0, 0),
+        ("ke_sand", "#7d6a4b", 0, 0),          # the casting beds
+        ("ke_sand2", "#5f4f38", 0, 0),
+        ("ke_tank", "#3b6a70", 0, 0.15),       # quench water, and what it stands in
+        ("ke_tank2", "#264a50", 0, 0.15),
+        ("ke_water", "#6cc4d8", 0.35, 0),
+        ("ke_cream", "#d8ccb0", 0, 0),         # painted letters
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

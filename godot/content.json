@@ -17965,6 +17965,10 @@
     [
      "patient_light",
      "The forty singers are already home"
+    ],
+    [
+     "first_hands",
+     "The forty singers are already home"
     ]
    ],
    "pitch": "The Broodcrown is one jump from Crossroads, and forty voices are inside it. This is where all roads cross.",
@@ -19030,560 +19034,2303 @@
      "result": "The Light is lit for everyone, the war is over, and the forty singers are home."
     }
    ],
-   "later": {
-    "if": [
-     "song_home",
-     "song_lure"
-    ],
-    "chain": {
-     "name": "The Patient Light",
-     "who": "sketh",
-     "side": "vharr",
-     "org": "",
-     "need": -100,
-     "after": [
-      "the_hunt"
+   "later": [
+    {
+     "if": [
+      "song_home",
+      "song_lure",
+      "hands_home",
+      "hands_moot"
      ],
-     "war": "concord",
-     "pitch": "Our singers are gone, and we fly blind. Your Senate has had a light in a box for twenty years. I would like to hire the one who left us in the dark.",
-     "steps": [
-      {
-       "kind": "muster",
-       "at": "highbank",
-       "foe": "concord",
-       "tier": 2,
-       "name": "The bank's front door",
-       "text": "The Concord has shut the jump lanes at %s. Break the three gun towers so whoever is with you can come through",
-       "brief": "You took the forty from us. I do not say it to be angry. Since then half my brood flies into rocks. There is a thing in the middle of the Steadfast Accord that shows a ship its way from anywhere to anywhere. Your Senate has kept it in a box for twenty years. Bring it, and I will never need a singer again.",
-       "lanes": [
-        [
-         "vharr",
-         "the Swarm's lane"
-        ],
-        [
-         "lantern",
-         "the smugglers' lane"
-        ],
-        [
-         "oruun",
-         "the Oruun lane"
-        ]
-       ],
-       "quiet": [
-        "oruun"
-       ],
-       "spire": "gun tower",
-       "more": {
-        "crown_silent": "vharr",
-        "magistrate_robbed": "lantern"
-       },
-       "guard": [
-        "crown_warned"
-       ],
-       "thin": [
-        "hunt_kept"
-       ],
-       "start": [
-        [
-         "holt",
-         "Open channel",
-         "This is Fleet Admiral Holt. The lanes to Highbank are closed. I built that wall in one night out of stores, and I counted every bolt. Go home."
-        ],
-        [
-         "sketh",
-         "Broodcrown",
-         "She counts bolts. I like her. Break the towers, small one. My brood is waiting in the dark behind the first."
-        ]
-       ],
-       "came": {
-        "vharr": [
-         "sketh",
-         "Broodcrown",
-         "There. We are through. My soldiers ask what you are called. I told them you are the one we pay."
-        ],
-        "lantern": [
-         "lamplighter",
-         "No picture",
-         "The lane is open and nobody has asked us for papers. I could grow used to this. Lights off, everyone. Good hunting."
-        ],
-        "oruun": [
-         "Marune's choir",
-         "The Oruun lane",
-         "We carry no guns. We carry beds, and soup. There will be hurt people when it is over, and we do not mind whose. Marune said you would need us, and that you would not ask."
-        ]
-       },
-       "alone": {
-        "vharr": [
-         "sketh",
-         "Broodcrown",
-         "The lane is open. My soldiers will not fly for you. They remember what you have cost us. I remember it too, but I can count."
-        ],
-        "lantern": [
-         "lamplighter",
-         "No picture",
-         "Lovely work. We shall be watching from a long way off. Nobody here knows you well enough to die near you."
-        ],
-        "oruun": [
-         "Marune's choir",
-         "The Oruun lane",
-         "The lane is open."
-        ]
-       },
-       "done": [
-        [
-         "holt",
-         "Open channel",
-         "Three towers. That was eleven months of steel. Very well. Then I'll do it with ships."
-        ],
-        [
-         "sketh",
-         "Broodcrown",
-         "Come aboard. You are a guest again. Tomorrow we open a bank."
-        ]
-       ]
-      },
-      {
-       "kind": "talk",
-       "mother": "ship:vharr",
-       "bring": [
-        "ship:vharr",
-        "highbank"
-       ],
-       "foe": "",
-       "tier": 2,
-       "name": "The night before",
-       "npc": "sketh",
-       "npc_name": "Brood-Marshal Sketh",
-       "text": "Dock with the Broodcrown at Highbank, see who is aboard, and settle how tomorrow is fought",
-       "brief": "Walk where you like. Nobody will bite. Some of them have asked if they may, and I said no. There is an old woman at the heart. She came back by herself. I do not understand it at all.",
-       "start": [
-        [
-         "sketh",
-         "Broodcrown",
-         "The maw is open to you. Mind the floor by the pit. It is asleep."
-        ]
-       ],
-       "stops": [
-        {
-         "key": "tarn",
-         "name": "Josie Tarn",
-         "fl": 0,
-         "x": 47.0,
-         "y": 26.2,
-         "look": [
-          "person",
-          "smuggler"
+     "chain": {
+      "name": "The Patient Light",
+      "who": "sketh",
+      "side": "vharr",
+      "org": "",
+      "need": -100,
+      "after": [
+       "the_hunt"
+      ],
+      "war": "concord",
+      "pitch": "Our singers are gone, and we fly blind. Your Senate has had a light in a box for twenty years. I would like to hire a thief.",
+      "steps": [
+       {
+        "kind": "muster",
+        "at": "highbank",
+        "foe": "concord",
+        "tier": 2,
+        "name": "The bank's front door",
+        "text": "The Concord has shut the jump lanes at %s. Break the three gun towers so whoever is with you can come through",
+        "brief": "The forty are gone from us. I do not say it to be angry. Since then half my brood flies into rocks. There is a thing in the middle of the Steadfast Accord that shows a ship its way from anywhere to anywhere. Your Senate has kept it in a box for twenty years. Bring it, and I will never need a singer again.",
+        "lanes": [
+         [
+          "vharr",
+          "the Swarm's lane"
          ],
-         "where": "Feeding cavern",
-         "lines": [
-          "Josie Tarn. Safes, vaults, one cathedral. The Lamplighter sent me and two more, and none of us has touched a wall in here since we came aboard. They're warm.",
-          "There's two locks between the harbour and that vault. One in the gunnery hall and one up in the war room. Concord fleet locks. I could have them open while you're still finding your gun.",
-          "Or you can take three of the big quiet ones standing behind me. They haven't blinked. I don't think they've got the parts."
+         [
+          "lantern",
+          "the smugglers' lane"
          ],
-         "ask": {
-          "who": "Josie Tarn",
-          "frm": "Broodcrown, feeding cavern",
-          "side": "lantern",
-          "line": "Your ship has three seats going spare. Us or them?",
-          "options": [
-           {
-            "label": "Three of Sketh's soldiers",
-            "text": "Harder to kill and better shots. They hold a room while you work.",
-            "say": "Fair enough. I'd want them in front of me as well.",
-            "vote": 0,
-            "stand": {
-             "vharr": 3
-            },
-            "flag": "bench_brood"
-           },
-           {
-            "label": "Josie Tarn's safecrackers",
-            "text": "Lighter armour, but both locks open in half the time. The smugglers will like being asked.",
-            "say": "Smart. Bring a bag. There's always something else in a vault.",
-            "vote": 0,
-            "stand": {
-             "lantern": 30
-            },
-            "flag": "bench_crackers"
-           }
-          ]
-         }
-        },
-        {
-         "key": "lamplighter",
-         "name": "The Lamplighter",
-         "fl": 0,
-         "x": 60.6,
-         "y": 26.4,
-         "look": [
-          "person",
-          "smuggler"
-         ],
-         "where": "Feeding cavern",
-         "if_will": "lantern",
-         "lines": [
-          "You haven't seen me. Nobody has. It has been a very good arrangement, and here I am standing in a throat.",
-          "A light like that shows everyone the road. Think about my trade for a moment. My whole business is the dark between two customs posts.",
-          "So if I had my way it would go to the Swarm and stay there. But I have been in this work a long time, and I have never once met a light that stayed where it was put."
-         ]
-        },
-        {
-         "key": "marune",
-         "name": "Marune",
-         "fl": 0,
-         "x": 31.6,
-         "y": 26.0,
-         "look": [
+         [
           "oruun",
-          "elder"
-         ],
-         "where": "The Heart",
-         "after": 1,
-         "lines": [
-          "Hello again, child. Don't look like that. I walked in on my own feet, and I shall walk out on them too. It is very odd to see this room from the front.",
-          "I spent my life telling these people where to go. Now they are lost, and they are frightened, and frightened people take things. I would rather they had a lamp than another forty of us.",
-          "Is it true there is one that knows the way? My grandmother had a song about lamps between the stars. Her people thought it was about dying. I always thought it was about lamps."
-         ],
-         "ask": {
-          "who": "Marune",
-          "frm": "Broodcrown, the Heart",
-          "side": "oruun",
-          "line": "Everybody who comes in here wants something for somebody. What do you want, when you are standing in front of it?",
-          "options": [
-           {
-            "label": "They'll never need a singer again",
-            "text": "A promise. Trade the Light to the Swarm, and the Vharr will remember who kept their word.",
-            "say": "Never again. Say it to the walls as well, child. They held a great many of us.",
-            "vote": 0,
-            "flag": "promise_forty"
-           },
-           {
-            "label": "Nobody will ever own it again",
-            "text": "A promise. Light it for everyone, and the Concord will find it hard to forget who kept their word.",
-            "say": "Oh, that is a much bigger thing to steal. I will have to tell the others. They will laugh until they cough.",
-            "vote": 0,
-            "flag": "promise_free"
-           }
-          ]
-         }
-        },
-        {
-         "key": "sketh",
-         "name": "Brood-Marshal Sketh",
-         "fl": 1,
-         "x": 74.8,
-         "y": 27.0,
-         "look": [
-          "none",
-          ""
-         ],
-         "where": "The Eye",
-         "after": 2,
-         "lines": [
-          "Marune holds the third voice. I was hatched beside her. I have never told her that I listen.",
-          "One question, and it is not a test. If there were no money, would you still do this? You need not say. I have watched your face, and I think I am learning to read them.",
-          "The Accord has three shields and then an open door. Your friend with no picture offers to cut one of them tonight, from the inside. It would cost us surprise and some good pilots."
+          "the Oruun lane"
          ]
-        }
-       ],
-       "ask": {
-        "who": "sketh",
-        "frm": "Broodcrown, the Eye",
-        "line": "Two ways to open a bank. A quiet one goes in tonight and cuts one of her three shields. Or every hull I have stays in one swarm, and we knock. Which?",
-        "options": [
+        ],
+        "quiet": [
+         "oruun"
+        ],
+        "spire": "gun tower",
+        "more": {
+         "crown_silent": "vharr",
+         "magistrate_robbed": "lantern"
+        },
+        "guard": [
+         "crown_warned"
+        ],
+        "thin": [
+         "hunt_kept"
+        ],
+        "start": [
+         [
+          "holt",
+          "Open channel",
+          "This is Fleet Admiral Holt. The lanes to Highbank are closed. I built that wall in one night out of stores, and I counted every bolt. Go home."
+         ],
+         [
+          "sketh",
+          "Broodcrown",
+          "She counts bolts. I like her. Break the towers, small one. My brood is waiting in the dark behind the first."
+         ]
+        ],
+        "came": {
+         "vharr": [
+          "sketh",
+          "Broodcrown",
+          "There. We are through. My soldiers ask what you are called. I told them you are the one we pay."
+         ],
+         "lantern": [
+          "lamplighter",
+          "No picture",
+          "The lane is open and nobody has asked us for papers. I could grow used to this. Lights off, everyone. Good hunting."
+         ],
+         "oruun": [
+          "Marune's choir",
+          "The Oruun lane",
+          "We carry no guns. We carry beds, and soup. There will be hurt people when it is over, and we do not mind whose. Marune said you would need us, and that you would not ask."
+         ]
+        },
+        "alone": {
+         "vharr": [
+          "sketh",
+          "Broodcrown",
+          "The lane is open. My soldiers will not fly for you. They remember what you have cost us. I remember it too, but I can count."
+         ],
+         "lantern": [
+          "lamplighter",
+          "No picture",
+          "Lovely work. We shall be watching from a long way off. Nobody here knows you well enough to die near you."
+         ],
+         "oruun": [
+          "Marune's choir",
+          "The Oruun lane",
+          "The lane is open."
+         ]
+        },
+        "done": [
+         [
+          "holt",
+          "Open channel",
+          "Three towers. That was eleven months of steel. Very well. Then I'll do it with ships."
+         ],
+         [
+          "sketh",
+          "Broodcrown",
+          "Come aboard. You are a guest again. Tomorrow we open a bank."
+         ]
+        ]
+       },
+       {
+        "kind": "talk",
+        "mother": "ship:vharr",
+        "bring": [
+         "ship:vharr",
+         "highbank"
+        ],
+        "foe": "",
+        "tier": 2,
+        "name": "The night before",
+        "npc": "sketh",
+        "npc_name": "Brood-Marshal Sketh",
+        "text": "Dock with the Broodcrown at Highbank, see who is aboard, and settle how tomorrow is fought",
+        "brief": "Walk where you like. Nobody will bite. Some of them have asked if they may, and I said no. There is an old woman at the heart. She came back by herself. I do not understand it at all.",
+        "start": [
+         [
+          "sketh",
+          "Broodcrown",
+          "The maw is open to you. Mind the floor by the pit. It is asleep."
+         ]
+        ],
+        "stops": [
          {
-          "label": "Cut a shield tonight",
-          "text": "One of the Accord's three shield projectors is already dead when the battle starts. Your line is weaker for it. The smugglers get to say they did it.",
-          "stand": {
-           "lantern": 40,
-           "vharr": -2
-          },
-          "flag": "plan_dark"
+          "key": "tarn",
+          "name": "Josie Tarn",
+          "fl": 0,
+          "x": 47.0,
+          "y": 26.2,
+          "look": [
+           "person",
+           "smuggler"
+          ],
+          "where": "Feeding cavern",
+          "lines": [
+           "Josie Tarn. Safes, vaults, one cathedral. The Lamplighter sent me and two more, and none of us has touched a wall in here since we came aboard. They're warm.",
+           "There's two locks between the harbour and that vault. One in the gunnery hall and one up in the war room. Concord fleet locks. I could have them open while you're still finding your gun.",
+           "Or you can take three of the big quiet ones standing behind me. They haven't blinked. I don't think they've got the parts."
+          ],
+          "ask": {
+           "who": "Josie Tarn",
+           "frm": "Broodcrown, feeding cavern",
+           "side": "lantern",
+           "line": "Your ship has three seats going spare. Us or them?",
+           "options": [
+            {
+             "label": "Three of Sketh's soldiers",
+             "text": "Harder to kill and better shots. They hold a room while you work.",
+             "say": "Fair enough. I'd want them in front of me as well.",
+             "vote": 0,
+             "stand": {
+              "vharr": 3
+             },
+             "flag": "bench_brood"
+            },
+            {
+             "label": "Josie Tarn's safecrackers",
+             "text": "Lighter armour, but both locks open in half the time. The smugglers will like being asked.",
+             "say": "Smart. Bring a bag. There's always something else in a vault.",
+             "vote": 0,
+             "stand": {
+              "lantern": 30
+             },
+             "flag": "bench_crackers"
+            }
+           ]
+          }
          },
          {
-          "label": "Keep the swarm together",
-          "text": "Your side starts much stronger, and all three projectors are up.",
-          "stand": {
-           "vharr": 4
+          "key": "lamplighter",
+          "name": "The Lamplighter",
+          "fl": 0,
+          "x": 60.6,
+          "y": 26.4,
+          "look": [
+           "person",
+           "smuggler"
+          ],
+          "where": "Feeding cavern",
+          "if_will": "lantern",
+          "lines": [
+           "You haven't seen me. Nobody has. It has been a very good arrangement, and here I am standing in a throat.",
+           "A light like that shows everyone the road. Think about my trade for a moment. My whole business is the dark between two customs posts.",
+           "So if I had my way it would go to the Swarm and stay there. But I have been in this work a long time, and I have never once met a light that stayed where it was put."
+          ]
+         },
+         {
+          "key": "marune",
+          "name": "Marune",
+          "fl": 0,
+          "x": 31.6,
+          "y": 26.0,
+          "look": [
+           "oruun",
+           "elder"
+          ],
+          "where": "The Heart",
+          "after": 1,
+          "lines": [
+           "Hello again, child. Don't look like that. I walked in on my own feet, and I shall walk out on them too. It is very odd to see this room from the front.",
+           "I spent my life telling these people where to go. Now they are lost, and they are frightened, and frightened people take things. I would rather they had a lamp than another forty of us.",
+           "Is it true there is one that knows the way? My grandmother had a song about lamps between the stars. Her people thought it was about dying. I always thought it was about lamps."
+          ],
+          "ask": {
+           "who": "Marune",
+           "frm": "Broodcrown, the Heart",
+           "side": "oruun",
+           "line": "Everybody who comes in here wants something for somebody. What do you want, when you are standing in front of it?",
+           "options": [
+            {
+             "label": "They'll never need a singer again",
+             "text": "A promise. Trade the Light to the Swarm, and the Vharr will remember who kept their word.",
+             "say": "Never again. Say it to the walls as well, child. They held a great many of us.",
+             "vote": 0,
+             "flag": "promise_forty"
+            },
+            {
+             "label": "Nobody will ever own it again",
+             "text": "A promise. Light it for everyone, and the Concord will find it hard to forget who kept their word.",
+             "say": "Oh, that is a much bigger thing to steal. I will have to tell the others. They will laugh until they cough.",
+             "vote": 0,
+             "flag": "promise_free"
+            }
+           ]
+          }
+         },
+         {
+          "key": "sketh",
+          "name": "Brood-Marshal Sketh",
+          "fl": 1,
+          "x": 74.8,
+          "y": 27.0,
+          "look": [
+           "none",
+           ""
+          ],
+          "where": "The Eye",
+          "after": 2,
+          "lines": [
+           "Marune holds the third voice. I was hatched beside her. I have never told her that I listen.",
+           "One question, and it is not a test. If there were no money, would you still do this? You need not say. I have watched your face, and I think I am learning to read them.",
+           "The Accord has three shields and then an open door. Your friend with no picture offers to cut one of them tonight, from the inside. It would cost us surprise and some good pilots."
+          ]
+         }
+        ],
+        "ask": {
+         "who": "sketh",
+         "frm": "Broodcrown, the Eye",
+         "line": "Two ways to open a bank. A quiet one goes in tonight and cuts one of her three shields. Or every hull I have stays in one swarm, and we knock. Which?",
+         "options": [
+          {
+           "label": "Cut a shield tonight",
+           "text": "One of the Accord's three shield projectors is already dead when the battle starts. Your line is weaker for it. The smugglers get to say they did it.",
+           "stand": {
+            "lantern": 40,
+            "vharr": -2
+           },
+           "flag": "plan_dark"
           },
-          "flag": "plan_mass"
+          {
+           "label": "Keep the swarm together",
+           "text": "Your side starts much stronger, and all three projectors are up.",
+           "stand": {
+            "vharr": 4
+           },
+           "flag": "plan_mass"
+          }
+         ]
+        }
+       }
+      ],
+      "lastwar": {
+       "foe": "concord",
+       "ally": "vharr",
+       "at": "highbank",
+       "ship": "Steadfast Accord",
+       "fleet": [
+        122,
+        104
+       ],
+       "friends": [
+        "lantern"
+       ],
+       "paint": "war_light",
+       "title": "Keeper of the Light",
+       "swing": {
+        "magistrate_robbed": [
+         0,
+         6
+        ],
+        "plan_mass": [
+         0,
+         18
+        ],
+        "plan_dark": [
+         0,
+         -6
+        ],
+        "hunt_kept": [
+         -6,
+         0
+        ],
+        "crown_warned": [
+         6,
+         0
+        ]
+       },
+       "early": "plan_dark",
+       "cut": [
+        [
+         0.35,
+         0.15
+        ],
+        [
+         0.0,
+         0.0
+        ]
+       ],
+       "ends": [
+        "carry",
+        "beacon"
+       ],
+       "score": {
+        "lanes": "lanes_light",
+        "eve": "eve",
+        "crown": "accord",
+        "heart": "vault",
+        "boss": "holt",
+        "held": "file",
+        "home": "beacon",
+        "trap": "beacon",
+        "breakaway": "breakaway"
+       },
+       "voice": [
+        "sketh",
+        "Broodcrown"
+       ],
+       "captain": "holt",
+       "lines": {
+        "brief": [
+         "sketh",
+         "Broodcrown",
+         "Brood, this is Sketh. That white ship has a light in it. We are going to go and ask for it. Do not shoot the small one. It is ours today."
+        ],
+        "hail": [
+         "holt",
+         "Steadfast Accord",
+         "Forty years I've kept this fleet fed and flying. You will not get one plate of this ship for free. All guns, by the numbers."
+        ],
+        "allies": [
+         "lamplighter",
+         "No picture",
+         "The gentlemen of Gallows Rock have arrived. Put your hands on your valuables, admiral."
+        ],
+        "bare": [
+         "sketh",
+         "Broodcrown",
+         "Her shields are off! See how bright she is without them. The harbour, small one. Go in where the soup ships go in!"
+        ],
+        "enter": [
+         "Josie Tarn",
+         "Over the radio",
+         "Front door, middle of the day. My mother always said I'd never amount to it."
+        ],
+        "land": [
+         "sketh",
+         "Broodcrown",
+         "You are inside her. The vault is at the far end of the street, and it has two locks. One is in the gunnery hall. One is in the war room, up the stairs. Open both and it must open its doors."
+        ],
+        "cut1": [
+         "holt",
+         "All decks",
+         "That's the gunnery lock. Somebody aboard has read my own manual. Marines to the Avenue. Clerks, cooks, everyone else, get to the boats. That is an order, not a suggestion."
+        ],
+        "cut2": [
+         "sketh",
+         "Broodcrown",
+         "Both! The far doors are moving. My whole brood has gone quiet. We have been blind for so long."
+        ],
+        "gate": [
+         "holt",
+         "The vault",
+         "Come in, then. Leave my marines out of it. They have letters to write home."
+        ],
+        "sketh": [
+         "holt",
+         "The vault",
+         "I don't know what's in that case. I was told to guard it and not to ask. I've guarded it for twenty years. Guns, on my mark."
+        ],
+        "stage2": [
+         "holt",
+         "The vault",
+         "You're good. Damage control, give me the doors. All of them. Let's see how you do in a corridor."
+        ],
+        "stage3": [
+         "holt",
+         "The vault",
+         "What is it doing? It's never done that. It's... all right. All right. If it wants to help, I'll take it."
+        ],
+        "beaten": [
+         "holt",
+         "The vault",
+         "Enough. Stand down, all guns. I've nothing left to throw at you, and I'm too old to die for a box."
+        ],
+        "read1": [
+         "holt",
+         "The vault",
+         "There's a file in the lock. Senate seal. In twenty years I never opened it, because it said not to. Well. Look what that got me."
+        ],
+        "read2": [
+         "holt",
+         "Reading",
+         "\"One lighthouse of the elder kind, still burning. It shows a ship its road from any place to any other. Their builders put the rest out, to strand the Swarm. We found it at the edge of Aurora.\""
+        ],
+        "read3": [
+         "holt",
+         "Reading",
+         "\"It would have freed the forty singers, years ago. To use it is to admit we have it. Recommendation: tell nobody. Not the Oruun. Not the admiral.\" Signed Marchetti. Eleven of them signed it."
+        ],
+        "cut3": [
+         "holt",
+         "The vault",
+         "I sent nine hundred letters to families from this ship. I told them we didn't know a way. Stand back from the lock. I'll do this one."
+        ],
+        "out_a": [
+         "holt",
+         "The vault",
+         "Then take it, and may they never lay a hand on a singer again. The reactor's cracked. I've ninety seconds of ship left and I'd like you off it."
+        ],
+        "out_b": [
+         "holt",
+         "The vault",
+         "Every channel, open. This is Holt. I'm going to read you all something. Pilot, get to your ship. She won't hold together with that thing awake."
+        ],
+        "sketh_a": [
+         "holt",
+         "All decks",
+         "Last boat's away. I'll walk to mine. I've never run on this deck and I shan't start."
+        ],
+        "sketh_b": [
+         "holt",
+         "Every channel",
+         "\"Tell nobody. Not the Oruun. Not the admiral.\" That's all of it. That's what we've been dying for. I'm done. Do as you like."
+        ],
+        "half": [
+         "Josie Tarn",
+         "Over the radio",
+         "Is the street meant to be on fire? Only I'm looking at it from outside, and it's on fire!"
+        ],
+        "clear_a": [
+         "sketh",
+         "Broodcrown",
+         "I see it! Bring it slowly, small one. It has been carried by thieves before. Every fighter they have left is coming for it. Keep them off."
+        ],
+        "clear_b": [
+         "Marune",
+         "Broodcrown",
+         "Oh, look at that. Look up, all of you, look up. It was about lamps. I always said so."
+        ],
+        "end_a": [
+         "sketh",
+         "Broodcrown",
+         "I can see. All of it, every road. I did not know there were so many. Marune, look. You will not have to come back here."
+        ],
+        "end_b": [
+         "sketh",
+         "Broodcrown",
+         "Everyone can see it. It is not ours. You have cheated me, small one, in front of my whole brood. And we are not blind any more. Go away, please, while I think."
+        ]
+       },
+       "ask": {
+        "who": "holt",
+        "frm": "Steadfast Accord, the vault",
+        "side": "concord",
+        "line": "So that's it. It's smaller than I thought. The Swarm's paid you to carry it off, and if you do, they'll never go looking for singers again. Or there's this dial, and the file says what's at the end of it. Every ship there is would see it. Theirs, ours, anyone's. Nobody could own it again. I've had my turn at deciding things in here. It's yours."
+       }
+      },
+      "finale": [
+       {
+        "label": "Trade the Light",
+        "text": "Carry the Light across the battle to the Broodcrown while the last Concord fighters hunt it. The Swarm will never need a singer again. You are paid what you were promised. A Vharr ship flies with you from now on. The Swarm sees further than it ever has, and the Concord stays your enemy.",
+        "stand": {
+         "vharr": 14,
+         "lantern": 60,
+         "concord": -6
+        },
+        "kept": {
+         "promise_forty": {
+          "vharr": 4
+         },
+         "promise_free": {
+          "vharr": -4
+         }
+        },
+        "credits": 140000,
+        "ally": {
+         "vharr": true
+        },
+        "deeds": {
+         "sketh": "Saw every road there is, and swore off singers",
+         "holt": "Lost the Steadfast Accord, and read the file",
+         "marchetti": "Denied that there ever was a light",
+         "lamplighter": "Helped to rob the Concord of its best kept secret"
+        },
+        "news": "THE STEADFAST ACCORD IS LOST. A freelancer took something out of her and carried it to the Swarm, and the Swarm has sworn to the Oruun that it will never take another voice. The Senate says there was no relic, no file and no light, and will not say what it is that is missing.",
+        "flag": "light_trade",
+        "result": "The Broodcrown steers by the Light, and will never need another singer. A Vharr ship flies with you now."
+       },
+       {
+        "label": "Light it for everyone",
+        "text": "Turn it up until every ship in the galaxy can steer by it, and let the admiral read the file aloud. The war ends at no cost to you. The Chancellor falls. There is little pay in it, the Vharr will feel cheated, and smugglers lose the dark.",
+        "stand": {
+         "concord": 24,
+         "rust": 10,
+         "vharr": -10,
+         "lantern": -80
+        },
+        "kept": {
+         "promise_free": {
+          "concord": 4
+         },
+         "promise_forty": {
+          "rust": -4
+         }
+        },
+        "credits": 20000,
+        "peace": true,
+        "oust": {
+         "marchetti": "Chancellor Marchetti steps down over the file from the Steadfast Accord."
+        },
+        "deeds": {
+         "holt": "Read the Senate's file aloud on every channel, and stopped her own war",
+         "sketh": "Was cheated of the Light, and can see by it all the same",
+         "talbot": "Has slept very little since the Light came on",
+         "marchetti": "Signed the file that hid the Light"
+        },
+        "news": "THERE IS A LIGHT AT HIGHBANK. Every ship from the Rim to the Reach can see it and steer by it. Fleet Admiral Holt read out the Senate's own file on an open channel, and her captains stopped firing one by one. Chancellor Marchetti has resigned. In the Oruun quarter they are singing an old song about lamps.",
+        "flag": "light_all",
+        "result": "The Light is lit for everyone, and the war is over."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  "first_hands": {
+   "name": "First Hands",
+   "who": "lamplighter",
+   "side": "lantern",
+   "org": "",
+   "need": -100,
+   "after": [
+    "the_hunt"
+   ],
+   "war": "rust",
+   "pitch": "There is an old ship chained up in Old Thunder's dry dock. Its owners want it back, and I want Old Thunder gone. You want to be paid. How well we all fit together.",
+   "steps": [
+    {
+     "kind": "muster",
+     "at": "anvil",
+     "foe": "rust",
+     "tier": 2,
+     "name": "The chained lanes",
+     "text": "The Clans have shut the jump lanes at %s with old hulks, welded together and hung with guns. Break the three hulks so whoever is with you can come through",
+     "brief": "You'll have heard. Clan wreckers boarded the Broodcrown while she slept, let forty singers walk out of the door, and cut the ship they came in out of her with torches. It is in Old Thunder's dry dock now. The Oruun ask for it, and the Clans say first hands. I have no feelings about it. But Old Thunder sits on every road I use, and I would pay a great deal to see her sit somewhere else.",
+     "lanes": [
+      [
+       "lantern",
+       "the smugglers' lane"
+      ],
+      [
+       "vharr",
+       "the Swarm's lane"
+      ],
+      [
+       "oruun",
+       "the Oruun lane"
+      ]
+     ],
+     "quiet": [
+      "oruun"
+     ],
+     "spire": "chained hulk",
+     "more": {
+      "magistrate_robbed": "lantern",
+      "crown_silent": "vharr"
+     },
+     "guard": [
+      "clans_pledged"
+     ],
+     "thin": [
+      "fall_shared"
+     ],
+     "start": [
+      [
+       "haldane",
+       "Old Thunder",
+       "Three dead ships in every lane, welded nose to tail. We did it in a night. We were very drunk. Go home, pilot, I don't want to do this with you."
+      ],
+      [
+       "lamplighter",
+       "No picture",
+       "She doesn't, either. That is the trouble with those people, you end up liking them. Start with mine, if you'd be so kind."
+      ]
+     ],
+     "came": {
+      "lantern": [
+       "lamplighter",
+       "No picture",
+       "We're through. Everybody count your fingers. Good evening, Anvil. We are not here, and you did not see us."
+      ],
+      "vharr": [
+       "sketh",
+       "Broodcrown",
+       "They came into my ship with fire while we slept. They took our eyes and they were gentle about it. I do not know what to do with that. So I have come here."
+      ],
+      "oruun": [
+       "Marune",
+       "The Oruun lane",
+       "One ship, no guns, and me. I flew in that old boat for longer than I like to say. Somebody has to fly her home, child, and nobody else knows where the draughts are."
+      ]
+     },
+     "alone": {
+      "lantern": [
+       "lamplighter",
+       "No picture",
+       "Beautifully done. My people will watch from further back. You will understand that they don't know you."
+      ],
+      "vharr": [
+       "sketh",
+       "Broodcrown",
+       "The lane is open. I will bring my ship, because I am owed. My small ones will not fly beside you. They remember."
+      ],
+      "oruun": [
+       "Marune",
+       "The Oruun lane",
+       "The lane is open. I am only one old woman in a very small ship, but I am coming through it."
+      ]
+     },
+     "done": [
+      [
+       "haldane",
+       "Old Thunder",
+       "That's all three. Right. Tomorrow, then. You know there's a custom, the night before? Nobody lifts a hand. Your side drinks with ours. Berth's open, and so's the bar."
+      ],
+      [
+       "lamplighter",
+       "No picture",
+       "She means it. It is the only invitation in this galaxy that has never once been a trap. Do go. Take a coat, the place is all draughts."
+      ]
+     ]
+    },
+    {
+     "kind": "talk",
+     "mother": "ship:rust",
+     "bring": [
+      "ship:rust",
+      "anvil"
+     ],
+     "foe": "",
+     "tier": 2,
+     "name": "The last round",
+     "npc": "haldane",
+     "npc_name": "Warmaster Haldane",
+     "text": "Dock with Old Thunder at Anvil under the Clans' own custom, drink with the people you fight tomorrow, and settle how it starts",
+     "brief": "Tonight you are a guest, and nobody aboard will lay a finger on you. They will talk, though. My advice is not to listen. Nobody has ever taken it.",
+     "start": [
+      [
+       "haldane",
+       "Old Thunder",
+       "Guns on the hook, pilot. You get them back in the morning. First round is on whoever loses, so we'll settle up after."
+      ]
+     ],
+     "stops": [
+      {
+       "key": "tarn",
+       "name": "Josie Tarn",
+       "fl": 0,
+       "x": 47.0,
+       "y": 25.8,
+       "look": [
+        "person",
+        "smuggler"
+       ],
+       "where": "Scrap Row",
+       "lines": [
+        "Josie Tarn. Locks, chains, one cathedral. That's my third free drink. I've never been so well looked after by people I'm robbing.",
+        "I had a look at that ship. Two big chains on her and a lot of small ones. One's made fast up in the container yard. The other runs right into the foundry, to a winch the size of a house.",
+        "There's three of Sketh's soldiers at the end table. Somebody gave them a deck of cards. I think they're winning."
+       ],
+       "ask": {
+        "who": "Josie Tarn",
+        "frm": "Old Thunder, Scrap Row",
+        "side": "lantern",
+        "line": "You've three seats behind you tomorrow. Them or us?",
+        "options": [
+         {
+          "label": "Three of Sketh's soldiers",
+          "text": "Harder to kill and better shots. They hold a yard while you work.",
+          "say": "Suits me. I'd only have scratched the paint. If there was any.",
+          "vote": 0,
+          "stand": {
+           "vharr": 3
+          },
+          "flag": "bench_claws"
+         },
+         {
+          "label": "Josie Tarn and two torches",
+          "text": "Lighter armour, but every chain comes off in half the time. The smugglers will like being asked.",
+          "say": "Lovely. I'll go easy on the fourth.",
+          "vote": 0,
+          "stand": {
+           "lantern": 30
+          },
+          "flag": "bench_torches"
          }
         ]
        }
+      },
+      {
+       "key": "brack",
+       "name": "Dagny Brack",
+       "fl": 0,
+       "x": 43.6,
+       "y": 43.4,
+       "look": [
+        "person",
+        "dockhand"
+       ],
+       "where": "Dry dock",
+       "lines": [
+        "I cut her out myself. Me and thirty others, four hours, and a hive snoring all round us. I carried a singer out on my back. She told me my boots wanted mending.",
+        "First hands on a wreck own it. My mother's mother said that, and nobody ever had to ask what a wreck was. It's what's left when there's nobody home.",
+        "Only, I've been aboard her every night since. She's cold and she's dark, and I keep wiping my feet. I don't know what that means. Get yourself a drink."
+       ],
+       "lines_if": {
+        "fall_shared": [
+         "You. You split Choir Fall with me when you needn't have. I'd sooner it was anybody else out there tomorrow."
+        ],
+        "fall_claimed": [
+         "You. Well, at least it isn't anybody I'll be sorry about."
+        ]
+       }
+      },
+      {
+       "key": "marune",
+       "name": "Marune",
+       "fl": 0,
+       "x": 30.6,
+       "y": 44.0,
+       "look": [
+        "oruun",
+        "elder"
+       ],
+       "where": "Dry dock",
+       "if_will": "oruun",
+       "lines": [
+        "They let me sit with her. Nobody asked who I was. A large man brought me a chair and a blanket, and then he stood there until I had tucked it in.",
+        "They are not wicked, these people. They are only very sure. I have been sure of things too. It passes.",
+        "Forty of us sang in there, and never saw who held the wheel. There was always somebody at the wheel. We used to say good night to them."
+       ]
+      },
+      {
+       "key": "kell",
+       "name": "Forgemistress Kell",
+       "fl": 0,
+       "x": 24.0,
+       "y": 25.6,
+       "look": [
+        "person",
+        "engineer"
+       ],
+       "where": "The Foundry",
+       "after": 1,
+       "lines": [
+        "You've come to look at it as well. Go on. Four hundred and twelve plates. Every crew of ours that went out into the dark and stopped answering. That one's my brother.",
+        "The Oruun say that ship could hear a lost voice from ten stars off. They heard their own people with it. So I thought, if she can hear them, she can hear ours.",
+        "I'm not keeping her to be cruel. I want one night with her pointed at the dark and somebody listening. Then I'd carry her home on my own back."
+       ],
+       "lines_if": {
+        "keelyard_lit": [
+         "I remember who lit the Keelyard. I'd have asked you for this, you know. If you'd been on our side of it."
+        ],
+        "keelyard_sold": [
+         "You sold my press plans, and you've come to my foundry to look at my dead. Look, then. Take your hat off."
+        ]
+       },
+       "ask": {
+        "who": "kell",
+        "frm": "Old Thunder, foundry",
+        "line": "Nobody's asking you to change sides. Only tell me what you'll do when you're standing next to her with a cutter in your hand.",
+        "options": [
+         {
+          "label": "She goes home, whatever it costs",
+          "text": "A promise. Take the ship back to the Oruun, and the smugglers will remember who kept their word.",
+          "say": "That's plain. I like plain. I'll be standing in front of her, then, and I'll be sorry.",
+          "vote": 0,
+          "flag": "promise_whole"
+         },
+         {
+          "label": "Somebody will look for your crews",
+          "text": "A promise. See that the lost are listened for, and the Clans will remember who kept their word.",
+          "say": "Don't say that if you don't mean it. No, don't say anything else. Drink your drink.",
+          "vote": 0,
+          "flag": "promise_crews"
+         }
+        ]
+       }
+      },
+      {
+       "key": "haldane",
+       "name": "Warmaster Haldane",
+       "fl": 1,
+       "x": 68.8,
+       "y": 24.8,
+       "look": [
+        "none",
+        ""
+       ],
+       "where": "The Wheelhouse",
+       "after": 2,
+       "lines": [
+        "Sit. That's the good bottle. I was keeping it for the end of a war, and then I thought, which one?",
+        "I could give the thing back. I'd be Warmaster till about breakfast. It's the only law we've got that everybody signed. If I bend it for a friend, it's not a law, it's a favour.",
+        "So talk me out of it. Go on, I mean it. No? No. I couldn't either."
+       ]
       }
      ],
-     "lastwar": {
-      "foe": "concord",
-      "ally": "vharr",
-      "at": "highbank",
-      "ship": "Steadfast Accord",
-      "fleet": [
-       122,
-       104
-      ],
-      "friends": [
-       "lantern"
-      ],
-      "paint": "war_light",
-      "title": "Keeper of the Light",
-      "swing": {
-       "magistrate_robbed": [
-        0,
-        6
-       ],
-       "plan_mass": [
-        0,
-        18
-       ],
-       "plan_dark": [
-        0,
-        -6
-       ],
-       "hunt_kept": [
-        -6,
-        0
-       ],
-       "crown_warned": [
-        6,
-        0
-       ]
+     "ask": {
+      "who": "haldane",
+      "frm": "Old Thunder, the Wheelhouse",
+      "line": "Nobody lifts a hand on the last night. That custom is older than my ship. But your thief friend's been seen by one of my shield engines with a bag, and I've not asked what's in it. I'm asking you. Is the custom good?",
+      "options": [
+       {
+        "label": "Break it. Josie does her work",
+        "text": "One of Old Thunder's three shield projectors is dead when the battle starts. Your line is weaker for it, and the Clans will talk about it for years.",
+        "stand": {
+         "lantern": 40,
+         "rust": -6
+        },
+        "flag": "plan_knife"
+       },
+       {
+        "label": "Keep it. The bag stays shut",
+        "text": "All three projectors are up, but nobody aboard sleeps badly. Your side has the night to form up, and starts much stronger.",
+        "stand": {
+         "rust": 4
+        },
+        "flag": "plan_custom"
+       }
+      ]
+     }
+    }
+   ],
+   "lastwar": {
+    "foe": "rust",
+    "ally": "vharr",
+    "at": "anvil",
+    "ship": "Old Thunder",
+    "fleet": [
+     122,
+     104
+    ],
+    "friends": [
+     "lantern"
+    ],
+    "paint": "war_hands",
+    "title": "First Hands",
+    "swing": {
+     "magistrate_robbed": [
+      0,
+      6
+     ],
+     "plan_custom": [
+      0,
+      18
+     ],
+     "plan_knife": [
+      0,
+      -6
+     ],
+     "clans_pledged": [
+      6,
+      0
+     ],
+     "fall_shared": [
+      -6,
+      0
+     ]
+    },
+    "early": "plan_knife",
+    "cut": [
+     [
+      0.35,
+      0.15
+     ],
+     [
+      0.0,
+      0.0
+     ]
+    ],
+    "ends": [
+     "chains",
+     "moot"
+    ],
+    "score": {
+     "lanes": "lanes_hands",
+     "eve": "round",
+     "crown": "thunder",
+     "heart": "dock",
+     "boss": "kell",
+     "held": "helm",
+     "home": "home",
+     "trap": "shares",
+     "breakaway": "breakaway"
+    },
+    "voice": [
+     "lamplighter",
+     "No picture"
+    ],
+    "captain": "kell",
+    "lines": {
+     "brief": [
+      "lamplighter",
+      "No picture",
+      "All ships. The large ugly one is Old Thunder. In the middle of her is somebody else's property. Do try to leave the bar standing, I grew fond of it."
+     ],
+     "hail": [
+      "haldane",
+      "Old Thunder",
+      "Morning, pilot. Hope your head's as bad as mine. Clans! You know whose dock that is. Fire when you like."
+     ],
+     "allies": [
+      "lamplighter",
+      "No picture",
+      "Gallows Rock, on time, for once. Lights off, gentlemen. We were never here."
+     ],
+     "bare": [
+      "sketh",
+      "Broodcrown",
+      "Her shields are gone. She is all rust and patches underneath, and still she shoots. Go in at the harbour, small one. I will hold her."
+     ],
+     "enter": [
+      "Josie Tarn",
+      "Over the radio",
+      "In by the front, straight past the bar. I left my scarf in there. If you see a scarf."
+     ],
+     "land": [
+      "Marune",
+      "Over the radio",
+      "I can see her from the lane, child, right through the hole in the roof. Two great chains. One is up in the container yard. The other goes into the foundry. Mind the cranes, they are swinging on their own."
+     ],
+     "cut1": [
+      "Dagny Brack",
+      "Loudspeaker",
+      "That's the yard chain! All right, everybody whose job isn't shooting, get to the boats! Take the cat! Somebody take the cat!"
+     ],
+     "cut2": [
+      "Marune",
+      "Over the radio",
+      "There go the boxes. The foundry door is clear. There is a light on in there, and somebody is standing in it."
+     ],
+     "gate": [
+      "kell",
+      "The foundry",
+      "Leave them be, all of you. This is mine. Come in out of the noise, pilot. Mind the floor, some of it's hot."
+     ],
+     "sketh": [
+      "kell",
+      "The foundry",
+      "You see the wall? I've read it every morning for eleven years. I'm not fighting for a ship. I'm fighting for the people on it. Now put your hands up, or put them on something."
+     ],
+     "stage2": [
+      "kell",
+      "The foundry",
+      "Still up? Good. I'd hate to lose to somebody soft. Ladle one! Pour! Straight down the shop!"
+     ],
+     "stage3": [
+      "kell",
+      "The foundry",
+      "Open the doors. All of them. I've a lot of heat to get rid of and nobody left to shout at but you."
+     ],
+     "beaten": [
+      "kell",
+      "The foundry",
+      "That's the hydraulics gone. That's... all right. All right! I'm done. I can't lift the arm. Cut your chain. I'll not watch."
+     ],
+     "cut3": [
+      "Marune",
+      "The sixth ship",
+      "She is loose. I am going up to the wheel, to see if she remembers me. It is very dark. Wait. There is... oh. Kell, dear, would you come here a moment?"
+     ],
+     "read1": [
+      "Marune",
+      "At the helm",
+      "Put your lamp on the wheel. Do you see it? The rail is worn. Four fingers and a thumb. It is as deep as a spoon."
+     ],
+     "read2": [
+      "Marune",
+      "At the helm",
+      "There was always somebody at the wheel. We took it in turns, forty of us, all the way through the dark and all the time in that belly. We never let go of it. Not once. We thought somebody ought to be steering."
+     ],
+     "read3": [
+      "kell",
+      "At the helm",
+      "First hands on it. They're still on it. They never came off. ...I cut a chain round this. I had it on my wall as salvage. It was never a wreck. There was somebody home the whole time."
+     ],
+     "out_a": [
+      "Marune",
+      "The sixth ship",
+      "Then I shall drive. Everybody off who isn't coming! Oh, listen to her. She has been wanting to do this for years."
+     ],
+     "out_b": [
+      "kell",
+      "Every channel",
+      "This is Kell. Shut up, all of you. I've got my hand in a mark that somebody wore with theirs, and I want the moot to hear about it. All of you. Now. Guns off."
+     ],
+     "sketh_a": [
+      "kell",
+      "The foundry",
+      "Go on, then. Take her home. You might have asked her to listen, that's all. Just the once."
+     ],
+     "sketh_b": [
+      "haldane",
+      "Every channel",
+      "What's a wreck, then? That's what she's asking. No, one at a time! ONE AT A TIME! Pilot, get to your ship. The reactor's cracked and this is going to take all day."
+     ],
+     "half": [
+      "Josie Tarn",
+      "Over the radio",
+      "There's a crane coming down! Your side! No, your other side!"
+     ],
+     "clear_a": [
+      "lamplighter",
+      "No picture",
+      "There she goes, right through the roof. Magnificent. Every Clan ship with an engine is going after her, so kindly stay close. The Broodcrown is holding a door open."
+     ],
+     "clear_b": [
+      "haldane",
+      "Every channel",
+      "All right! A show of hands! Every ship that says you can't have first hands on a thing somebody's still holding, take your finger off the trigger and leave it off!"
+     ],
+     "end_a": [
+      "Marune",
+      "The sixth ship",
+      "Home. I have put the lights on. I went round and did every one of them, by hand. Come and see, child, you can see it from the ring."
+     ],
+     "end_b": [
+      "haldane",
+      "Every channel",
+      "Carried! It's law. A ship somebody still lives in is never a wreck. Now, Old Thunder's done for, so nobody waste her. Fair shares, everyone. Even him with no picture. Bring your own cutter."
+     ]
+    },
+    "ask": {
+     "who": "Marune",
+     "frm": "The sixth ship, at the helm",
+     "side": "oruun",
+     "line": "She would fly now, this minute, and you were paid to see it. But look at that woman's face. She has a voice that every one of those ships would stop for, and she has just learned something. We could go. Or we could let her tell them. You came all this way. You choose."
+    }
+   },
+   "finale": [
+    {
+     "label": "Take her home",
+     "text": "Cut the old ship loose and guard her across the battle, with Marune at the helm. You are paid in full, and from now on a smuggler warship flies with you. Old Thunder breaks up. The Clans stay your enemy, and nobody looks for Kell's lost crews.",
+     "stand": {
+      "lantern": 60,
+      "vharr": 8,
+      "rust": -8
+     },
+     "kept": {
+      "promise_whole": {
+       "lantern": 30
       },
-      "early": "plan_dark",
-      "cut": [
-       [
-        0.35,
-        0.15
-       ],
-       [
-        0.0,
-        0.0
-       ]
-      ],
-      "ends": [
-       "carry",
-       "beacon"
-      ],
-      "score": {
-       "lanes": "lanes_light",
-       "eve": "eve",
-       "crown": "accord",
-       "heart": "vault",
-       "boss": "holt",
-       "held": "file",
-       "home": "beacon",
-       "trap": "beacon",
-       "breakaway": "breakaway"
-      },
-      "voice": [
-       "sketh",
-       "Broodcrown"
-      ],
-      "captain": "holt",
-      "lines": {
-       "brief": [
-        "sketh",
-        "Broodcrown",
-        "Brood, this is Sketh. That white ship has a light in it. We are going to go and ask for it. Do not shoot the small one. It is ours today."
-       ],
-       "hail": [
-        "holt",
-        "Steadfast Accord",
-        "Forty years I've kept this fleet fed and flying. You will not get one plate of this ship for free. All guns, by the numbers."
-       ],
-       "allies": [
-        "lamplighter",
-        "No picture",
-        "The gentlemen of Gallows Rock have arrived. Put your hands on your valuables, admiral."
-       ],
-       "bare": [
-        "sketh",
-        "Broodcrown",
-        "Her shields are off! See how bright she is without them. The harbour, small one. Go in where the soup ships go in!"
-       ],
-       "enter": [
-        "Josie Tarn",
-        "Over the radio",
-        "Front door, middle of the day. My mother always said I'd never amount to it."
-       ],
-       "land": [
-        "sketh",
-        "Broodcrown",
-        "You are inside her. The vault is at the far end of the street, and it has two locks. One is in the gunnery hall. One is in the war room, up the stairs. Open both and it must open its doors."
-       ],
-       "cut1": [
-        "holt",
-        "All decks",
-        "That's the gunnery lock. Somebody aboard has read my own manual. Marines to the Avenue. Clerks, cooks, everyone else, get to the boats. That is an order, not a suggestion."
-       ],
-       "cut2": [
-        "sketh",
-        "Broodcrown",
-        "Both! The far doors are moving. My whole brood has gone quiet. We have been blind for so long."
-       ],
-       "gate": [
-        "holt",
-        "The vault",
-        "Come in, then. Leave my marines out of it. They have letters to write home."
-       ],
-       "sketh": [
-        "holt",
-        "The vault",
-        "I don't know what's in that case. I was told to guard it and not to ask. I've guarded it for twenty years. Guns, on my mark."
-       ],
-       "stage2": [
-        "holt",
-        "The vault",
-        "You're good. Damage control, give me the doors. All of them. Let's see how you do in a corridor."
-       ],
-       "stage3": [
-        "holt",
-        "The vault",
-        "What is it doing? It's never done that. It's... all right. All right. If it wants to help, I'll take it."
-       ],
-       "beaten": [
-        "holt",
-        "The vault",
-        "Enough. Stand down, all guns. I've nothing left to throw at you, and I'm too old to die for a box."
-       ],
-       "read1": [
-        "holt",
-        "The vault",
-        "There's a file in the lock. Senate seal. In twenty years I never opened it, because it said not to. Well. Look what that got me."
-       ],
-       "read2": [
-        "holt",
-        "Reading",
-        "\"One lighthouse of the elder kind, still burning. It shows a ship its road from any place to any other. Their builders put the rest out, to strand the Swarm. We found it at the edge of Aurora.\""
-       ],
-       "read3": [
-        "holt",
-        "Reading",
-        "\"It would have freed the forty singers, years ago. To use it is to admit we have it. Recommendation: tell nobody. Not the Oruun. Not the admiral.\" Signed Marchetti. Eleven of them signed it."
-       ],
-       "cut3": [
-        "holt",
-        "The vault",
-        "I sent nine hundred letters to families from this ship. I told them we didn't know a way. Stand back from the lock. I'll do this one."
-       ],
-       "out_a": [
-        "holt",
-        "The vault",
-        "Then take it, and may they never lay a hand on a singer again. The reactor's cracked. I've ninety seconds of ship left and I'd like you off it."
-       ],
-       "out_b": [
-        "holt",
-        "The vault",
-        "Every channel, open. This is Holt. I'm going to read you all something. Pilot, get to your ship. She won't hold together with that thing awake."
-       ],
-       "sketh_a": [
-        "holt",
-        "All decks",
-        "Last boat's away. I'll walk to mine. I've never run on this deck and I shan't start."
-       ],
-       "sketh_b": [
-        "holt",
-        "Every channel",
-        "\"Tell nobody. Not the Oruun. Not the admiral.\" That's all of it. That's what we've been dying for. I'm done. Do as you like."
-       ],
-       "half": [
-        "Josie Tarn",
-        "Over the radio",
-        "Is the street meant to be on fire? Only I'm looking at it from outside, and it's on fire!"
-       ],
-       "clear_a": [
-        "sketh",
-        "Broodcrown",
-        "I see it! Bring it slowly, small one. It has been carried by thieves before. Every fighter they have left is coming for it. Keep them off."
-       ],
-       "clear_b": [
-        "Marune",
-        "Broodcrown",
-        "Oh, look at that. Look up, all of you, look up. It was about lamps. I always said so."
-       ],
-       "end_a": [
-        "sketh",
-        "Broodcrown",
-        "I can see. All of it, every road. I did not know there were so many. Marune, look. You will not have to come back here."
-       ],
-       "end_b": [
-        "sketh",
-        "Broodcrown",
-        "Everyone can see it. It is not ours. You have cheated me twice now, small one, in front of my whole brood. And we are not blind any more. Go away, please, while I think."
-       ]
-      },
-      "ask": {
-       "who": "holt",
-       "frm": "Steadfast Accord, the vault",
-       "side": "concord",
-       "line": "So that's it. It's smaller than I thought. The Swarm's paid you to carry it off, and if you do, they'll never go looking for singers again. Or there's this dial, and the file says what's at the end of it. Every ship there is would see it. Theirs, ours, anyone's. Nobody could own it again. I've had my turn at deciding things in here. It's yours."
+      "promise_crews": {
+       "rust": -6
       }
      },
-     "finale": [
-      {
-       "label": "Trade the Light",
-       "text": "Carry the Light across the battle to the Broodcrown while the last Concord fighters hunt it. The Swarm will never need a singer again. You are paid what you were promised. A Vharr ship flies with you from now on. The Swarm sees further than it ever has, and the Concord stays your enemy.",
-       "stand": {
-        "vharr": 14,
-        "lantern": 60,
-        "concord": -6
-       },
-       "kept": {
-        "promise_forty": {
-         "vharr": 4
-        },
-        "promise_free": {
-         "vharr": -4
-        }
-       },
-       "credits": 140000,
-       "ally": {
-        "vharr": true
-       },
-       "deeds": {
-        "sketh": "Saw every road there is, and swore off singers",
-        "holt": "Lost the Steadfast Accord, and read the file",
-        "marchetti": "Denied that there ever was a light",
-        "lamplighter": "Helped to rob the Concord of its best kept secret"
-       },
-       "news": "THE STEADFAST ACCORD IS LOST. A freelancer took something out of her and carried it to the Swarm, and the Swarm has sworn to the Oruun that it will never take another voice. The Senate says there was no relic, no file and no light, and will not say what it is that is missing.",
-       "flag": "light_trade",
-       "result": "The Broodcrown steers by the Light, and will never need another singer. A Vharr ship flies with you now."
+     "credits": 140000,
+     "ally": {
+      "lantern": true
+     },
+     "deeds": {
+      "kell": "Lost the old ship, and still reads four hundred and twelve names every morning",
+      "haldane": "Lost Old Thunder over a law she could not bend",
+      "lamplighter": "Paid in full for the end of Old Thunder, and denies all of it"
+     },
+     "news": "OLD THUNDER IS GONE. A freelancer cut the sixth ship out of her dry dock and flew it through the guns to Crossroads, where every light aboard is on. The Oruun have thanked the pilot and asked to be told what it cost. The Clans have not answered, and at Foundry the hammers stopped for a day.",
+     "flag": "hands_home",
+     "result": "The sixth ship is home at Crossroads with her lights on. A smuggler warship flies with you now, and the Clans will not forget Old Thunder."
+    },
+    {
+     "label": "Say it to the moot",
+     "text": "Let Kell tell every Clan ship what is on that wheel. The fighting stops, the law is changed and the war ends at no cost to you. The Clans and the Oruun will think far more of you. There is very little pay in it, and the smugglers and the Vharr will feel cheated.",
+     "stand": {
+      "rust": 26,
+      "concord": 8,
+      "lantern": -60,
+      "vharr": -8
+     },
+     "kept": {
+      "promise_crews": {
+       "rust": 6
       },
-      {
-       "label": "Light it for everyone",
-       "text": "Turn it up until every ship in the galaxy can steer by it, and let the admiral read the file aloud. The war ends at no cost to you. The Chancellor falls. There is little pay in it, the Vharr will feel cheated, and smugglers lose the dark.",
-       "stand": {
-        "concord": 24,
-        "rust": 10,
-        "vharr": -10,
-        "lantern": -80
-       },
-       "kept": {
-        "promise_free": {
-         "concord": 4
-        },
-        "promise_forty": {
-         "rust": -4
-        }
-       },
-       "credits": 20000,
-       "peace": true,
-       "oust": {
-        "marchetti": "Chancellor Marchetti steps down over the file from the Steadfast Accord."
-       },
-       "deeds": {
-        "holt": "Read the Senate's file aloud on every channel, and stopped her own war",
-        "sketh": "Was cheated of the Light, and can see by it all the same",
-        "talbot": "Has slept very little since the Light came on",
-        "marchetti": "Signed the file that hid the Light"
-       },
-       "news": "THERE IS A LIGHT AT HIGHBANK. Every ship from the Rim to the Reach can see it and steer by it. Fleet Admiral Holt read out the Senate's own file on an open channel, and her captains stopped firing one by one. Chancellor Marchetti has resigned. In the Oruun quarter they are singing an old song about lamps.",
-       "flag": "light_all",
-       "result": "The Light is lit for everyone, and the war is over."
+      "promise_whole": {
+       "lantern": -20
       }
-     ]
+     },
+     "credits": 20000,
+     "peace": true,
+     "deeds": {
+      "kell": "Told every Clan ship what was worn into the wheel, and heard her first lost crew answer",
+      "haldane": "Changed the oldest law the Clans have, by a show of hands",
+      "lamplighter": "Was given a fair share of Old Thunder, and has not known what to do with it"
+     },
+     "news": "THE CLANS HAVE CHANGED THEIR LAW. In the middle of the battle at Anvil the guns stopped, and then three hundred captains argued for nine hours. A ship somebody still lives in is never a wreck. Old Thunder was too badly hurt to save and has been taken apart, fair shares for all. The sixth ship has gone back into the dark with an Oruun crew to listen for lost ones. This morning the first came home: the Tin Kettle, six hands, eleven years late.",
+     "flag": "hands_moot",
+     "result": "The war is over and the law is changed. The Oruun take the old ship out to listen for lost crews, and the first one has come home."
     }
-   }
+   ],
+   "later": [
+    {
+     "if": [
+      "song_home",
+      "song_lure"
+     ],
+     "chain": {
+      "name": "First Hands",
+      "who": "lamplighter",
+      "side": "lantern",
+      "org": "",
+      "need": -100,
+      "after": [
+       "the_hunt"
+      ],
+      "war": "rust",
+      "pitch": "Nine Oruun ships set out, and you know where six of them went. The Clans have found the seventh. It is chained up in Old Thunder, its owners want it back, and I want Old Thunder gone. You want to be paid. How well we all fit together.",
+      "steps": [
+       {
+        "kind": "muster",
+        "at": "anvil",
+        "foe": "rust",
+        "tier": 2,
+        "name": "The chained lanes",
+        "text": "The Clans have shut the jump lanes at %s with old hulks, welded together and hung with guns. Break the three hulks so whoever is with you can come through",
+        "brief": "You'll have heard. A Clan crew found an Oruun ship adrift past the last beacon, cold as a stone, nobody aboard. The seventh of nine. It is in Old Thunder's dry dock now. The Oruun ask for it, and the Clans say first hands. I have no feelings about it. But Old Thunder sits on every road I use, and I would pay a great deal to see her sit somewhere else.",
+        "lanes": [
+         [
+          "lantern",
+          "the smugglers' lane"
+         ],
+         [
+          "vharr",
+          "the Swarm's lane"
+         ],
+         [
+          "oruun",
+          "the Oruun lane"
+         ]
+        ],
+        "quiet": [
+         "oruun"
+        ],
+        "spire": "chained hulk",
+        "more": {
+         "magistrate_robbed": "lantern",
+         "crown_silent": "vharr"
+        },
+        "guard": [
+         "clans_pledged"
+        ],
+        "thin": [
+         "fall_shared"
+        ],
+        "start": [
+         [
+          "haldane",
+          "Old Thunder",
+          "Three dead ships in every lane, welded nose to tail. We did it in a night. We were very drunk. Go home, pilot, I don't want to do this with you."
+         ],
+         [
+          "lamplighter",
+          "No picture",
+          "She doesn't, either. That is the trouble with those people, you end up liking them. Start with mine, if you'd be so kind."
+         ]
+        ],
+        "came": {
+         "lantern": [
+          "lamplighter",
+          "No picture",
+          "We're through. Everybody count your fingers. Good evening, Anvil. We are not here, and you did not see us."
+         ],
+         "vharr": [
+          "sketh",
+          "Broodcrown",
+          "You left us with nobody to steer by. I have not forgotten. But if there is another of the old ships, I would like to see her fly. Only see her. I will hold your line for that."
+         ],
+         "oruun": [
+          "Marune",
+          "The Oruun lane",
+          "One ship, no guns, and me. I flew in her sister for longer than I like to say. Somebody has to fly this one home, child, and nobody else knows where the draughts are."
+         ]
+        },
+        "alone": {
+         "lantern": [
+          "lamplighter",
+          "No picture",
+          "Beautifully done. My people will watch from further back. You will understand that they don't know you."
+         ],
+         "vharr": [
+          "sketh",
+          "Broodcrown",
+          "The lane is open. I will bring my ship, because I am owed. My small ones will not fly beside you. They remember."
+         ],
+         "oruun": [
+          "Marune",
+          "The Oruun lane",
+          "The lane is open. I am only one old woman in a very small ship, but I am coming through it."
+         ]
+        },
+        "done": [
+         [
+          "haldane",
+          "Old Thunder",
+          "That's all three. Right. Tomorrow, then. You know there's a custom, the night before? Nobody lifts a hand. Your side drinks with ours. Berth's open, and so's the bar."
+         ],
+         [
+          "lamplighter",
+          "No picture",
+          "She means it. It is the only invitation in this galaxy that has never once been a trap. Do go. Take a coat, the place is all draughts."
+         ]
+        ]
+       },
+       {
+        "kind": "talk",
+        "mother": "ship:rust",
+        "bring": [
+         "ship:rust",
+         "anvil"
+        ],
+        "foe": "",
+        "tier": 2,
+        "name": "The last round",
+        "npc": "haldane",
+        "npc_name": "Warmaster Haldane",
+        "text": "Dock with Old Thunder at Anvil under the Clans' own custom, drink with the people you fight tomorrow, and settle how it starts",
+        "brief": "Tonight you are a guest, and nobody aboard will lay a finger on you. They will talk, though. My advice is not to listen. Nobody has ever taken it.",
+        "start": [
+         [
+          "haldane",
+          "Old Thunder",
+          "Guns on the hook, pilot. You get them back in the morning. First round is on whoever loses, so we'll settle up after."
+         ]
+        ],
+        "stops": [
+         {
+          "key": "tarn",
+          "name": "Josie Tarn",
+          "fl": 0,
+          "x": 47.0,
+          "y": 25.8,
+          "look": [
+           "person",
+           "smuggler"
+          ],
+          "where": "Scrap Row",
+          "lines": [
+           "Josie Tarn. Locks, chains, one cathedral. That's my third free drink. I've never been so well looked after by people I'm robbing.",
+           "I had a look at that ship. Two big chains on her and a lot of small ones. One's made fast up in the container yard. The other runs right into the foundry, to a winch the size of a house.",
+           "There's three of Sketh's soldiers at the end table. Somebody gave them a deck of cards. I think they're winning."
+          ],
+          "ask": {
+           "who": "Josie Tarn",
+           "frm": "Old Thunder, Scrap Row",
+           "side": "lantern",
+           "line": "You've three seats behind you tomorrow. Them or us?",
+           "options": [
+            {
+             "label": "Three of Sketh's soldiers",
+             "text": "Harder to kill and better shots. They hold a yard while you work.",
+             "say": "Suits me. I'd only have scratched the paint. If there was any.",
+             "vote": 0,
+             "stand": {
+              "vharr": 3
+             },
+             "flag": "bench_claws"
+            },
+            {
+             "label": "Josie Tarn and two torches",
+             "text": "Lighter armour, but every chain comes off in half the time. The smugglers will like being asked.",
+             "say": "Lovely. I'll go easy on the fourth.",
+             "vote": 0,
+             "stand": {
+              "lantern": 30
+             },
+             "flag": "bench_torches"
+            }
+           ]
+          }
+         },
+         {
+          "key": "brack",
+          "name": "Dagny Brack",
+          "fl": 0,
+          "x": 43.6,
+          "y": 43.4,
+          "look": [
+           "person",
+           "dockhand"
+          ],
+          "where": "Dry dock",
+          "lines": [
+           "My crew found her. Nine jumps past anywhere, tumbling, not a light on. I put my hand on her hull and said the words, and that was that. First hands.",
+           "First hands on a wreck own it. My mother's mother said that, and nobody ever had to ask what a wreck was. It's what's left when there's nobody home.",
+           "Only, there was no one in her. No bones, no beds slept in. Just a cup by the wheel. I've been aboard every night since, and I keep wiping my feet. I don't know what that means. Get yourself a drink."
+          ],
+          "lines_if": {
+           "fall_shared": [
+            "You. You split Choir Fall with me when you needn't have. I'd sooner it was anybody else out there tomorrow."
+           ],
+           "fall_claimed": [
+            "You. Well, at least it isn't anybody I'll be sorry about."
+           ]
+          }
+         },
+         {
+          "key": "marune",
+          "name": "Marune",
+          "fl": 0,
+          "x": 30.6,
+          "y": 44.0,
+          "look": [
+           "oruun",
+           "elder"
+          ],
+          "where": "Dry dock",
+          "if_will": "oruun",
+          "lines": [
+           "They let me sit with her. Nobody asked who I was. A large man brought me a chair and a blanket, and then he stood there until I had tucked it in.",
+           "They are not wicked, these people. They are only very sure. I have been sure of things too. It passes.",
+           "We lost sight of the seventh on the first night. She had the slow engines, and mostly old people. They told us to go on. We could hear them singing behind us for a year."
+          ]
+         },
+         {
+          "key": "kell",
+          "name": "Forgemistress Kell",
+          "fl": 0,
+          "x": 24.0,
+          "y": 25.6,
+          "look": [
+           "person",
+           "engineer"
+          ],
+          "where": "The Foundry",
+          "after": 1,
+          "lines": [
+           "You've come to look at it as well. Go on. Four hundred and twelve plates. Every crew of ours that went out into the dark and stopped answering. That one's my brother.",
+           "The Oruun say that ship could hear a lost voice from ten stars off. They heard their own people with it. So I thought, if she can hear them, she can hear ours.",
+           "I'm not keeping her to be cruel. I want one night with her pointed at the dark and somebody listening. Then I'd carry her home on my own back."
+          ],
+          "lines_if": {
+           "keelyard_lit": [
+            "I remember who lit the Keelyard. I'd have asked you for this, you know. If you'd been on our side of it."
+           ],
+           "keelyard_sold": [
+            "You sold my press plans, and you've come to my foundry to look at my dead. Look, then. Take your hat off."
+           ]
+          },
+          "ask": {
+           "who": "kell",
+           "frm": "Old Thunder, foundry",
+           "line": "Nobody's asking you to change sides. Only tell me what you'll do when you're standing next to her with a cutter in your hand.",
+           "options": [
+            {
+             "label": "She goes home, whatever it costs",
+             "text": "A promise. Take the ship back to the Oruun, and the smugglers will remember who kept their word.",
+             "say": "That's plain. I like plain. I'll be standing in front of her, then, and I'll be sorry.",
+             "vote": 0,
+             "flag": "promise_whole"
+            },
+            {
+             "label": "Somebody will look for your crews",
+             "text": "A promise. See that the lost are listened for, and the Clans will remember who kept their word.",
+             "say": "Don't say that if you don't mean it. No, don't say anything else. Drink your drink.",
+             "vote": 0,
+             "flag": "promise_crews"
+            }
+           ]
+          }
+         },
+         {
+          "key": "haldane",
+          "name": "Warmaster Haldane",
+          "fl": 1,
+          "x": 68.8,
+          "y": 24.8,
+          "look": [
+           "none",
+           ""
+          ],
+          "where": "The Wheelhouse",
+          "after": 2,
+          "lines": [
+           "Sit. That's the good bottle. I was keeping it for the end of a war, and then I thought, which one?",
+           "I could give the thing back. I'd be Warmaster till about breakfast. It's the only law we've got that everybody signed. If I bend it for a friend, it's not a law, it's a favour.",
+           "So talk me out of it. Go on, I mean it. No? No. I couldn't either."
+          ]
+         }
+        ],
+        "ask": {
+         "who": "haldane",
+         "frm": "Old Thunder, the Wheelhouse",
+         "line": "Nobody lifts a hand on the last night. That custom is older than my ship. But your thief friend's been seen by one of my shield engines with a bag, and I've not asked what's in it. I'm asking you. Is the custom good?",
+         "options": [
+          {
+           "label": "Break it. Josie does her work",
+           "text": "One of Old Thunder's three shield projectors is dead when the battle starts. Your line is weaker for it, and the Clans will talk about it for years.",
+           "stand": {
+            "lantern": 40,
+            "rust": -6
+           },
+           "flag": "plan_knife"
+          },
+          {
+           "label": "Keep it. The bag stays shut",
+           "text": "All three projectors are up, but nobody aboard sleeps badly. Your side has the night to form up, and starts much stronger.",
+           "stand": {
+            "rust": 4
+           },
+           "flag": "plan_custom"
+          }
+         ]
+        }
+       }
+      ],
+      "lastwar": {
+       "foe": "rust",
+       "ally": "vharr",
+       "at": "anvil",
+       "ship": "Old Thunder",
+       "fleet": [
+        122,
+        104
+       ],
+       "friends": [
+        "lantern"
+       ],
+       "paint": "war_hands",
+       "title": "First Hands",
+       "swing": {
+        "magistrate_robbed": [
+         0,
+         6
+        ],
+        "plan_custom": [
+         0,
+         18
+        ],
+        "plan_knife": [
+         0,
+         -6
+        ],
+        "clans_pledged": [
+         6,
+         0
+        ],
+        "fall_shared": [
+         -6,
+         0
+        ]
+       },
+       "early": "plan_knife",
+       "cut": [
+        [
+         0.35,
+         0.15
+        ],
+        [
+         0.0,
+         0.0
+        ]
+       ],
+       "ends": [
+        "chains",
+        "moot"
+       ],
+       "score": {
+        "lanes": "lanes_hands",
+        "eve": "round",
+        "crown": "thunder",
+        "heart": "dock",
+        "boss": "kell",
+        "held": "helm",
+        "home": "home",
+        "trap": "shares",
+        "breakaway": "breakaway"
+       },
+       "voice": [
+        "lamplighter",
+        "No picture"
+       ],
+       "captain": "kell",
+       "lines": {
+        "brief": [
+         "lamplighter",
+         "No picture",
+         "All ships. The large ugly one is Old Thunder. In the middle of her is somebody else's property. Do try to leave the bar standing, I grew fond of it."
+        ],
+        "hail": [
+         "haldane",
+         "Old Thunder",
+         "Morning, pilot. Hope your head's as bad as mine. Clans! You know whose dock that is. Fire when you like."
+        ],
+        "allies": [
+         "lamplighter",
+         "No picture",
+         "Gallows Rock, on time, for once. Lights off, gentlemen. We were never here."
+        ],
+        "bare": [
+         "sketh",
+         "Broodcrown",
+         "Her shields are gone. She is all rust and patches underneath, and still she shoots. Go in at the harbour, small one. I will hold her."
+        ],
+        "enter": [
+         "Josie Tarn",
+         "Over the radio",
+         "In by the front, straight past the bar. I left my scarf in there. If you see a scarf."
+        ],
+        "land": [
+         "Marune",
+         "Over the radio",
+         "I can see her from the lane, child, right through the hole in the roof. Two great chains. One is up in the container yard. The other goes into the foundry. Mind the cranes, they are swinging on their own."
+        ],
+        "cut1": [
+         "Dagny Brack",
+         "Loudspeaker",
+         "That's the yard chain! All right, everybody whose job isn't shooting, get to the boats! Take the cat! Somebody take the cat!"
+        ],
+        "cut2": [
+         "Marune",
+         "Over the radio",
+         "There go the boxes. The foundry door is clear. There is a light on in there, and somebody is standing in it."
+        ],
+        "gate": [
+         "kell",
+         "The foundry",
+         "Leave them be, all of you. This is mine. Come in out of the noise, pilot. Mind the floor, some of it's hot."
+        ],
+        "sketh": [
+         "kell",
+         "The foundry",
+         "You see the wall? I've read it every morning for eleven years. I'm not fighting for a ship. I'm fighting for the people on it. Now put your hands up, or put them on something."
+        ],
+        "stage2": [
+         "kell",
+         "The foundry",
+         "Still up? Good. I'd hate to lose to somebody soft. Ladle one! Pour! Straight down the shop!"
+        ],
+        "stage3": [
+         "kell",
+         "The foundry",
+         "Open the doors. All of them. I've a lot of heat to get rid of and nobody left to shout at but you."
+        ],
+        "beaten": [
+         "kell",
+         "The foundry",
+         "That's the hydraulics gone. That's... all right. All right! I'm done. I can't lift the arm. Cut your chain. I'll not watch."
+        ],
+        "cut3": [
+         "Marune",
+         "The seventh ship",
+         "She is loose. I am going up to the wheel, to see if she is like ours. It is very dark. Wait. There is... oh. Kell, dear, would you come here a moment?"
+        ],
+        "read1": [
+         "Marune",
+         "At the helm",
+         "Put your lamp on the wheel. Do you see it? The rail is worn. Four fingers and a thumb. It is as deep as a spoon."
+        ],
+        "read2": [
+         "Marune",
+         "At the helm",
+         "They were old when they set out. There is a list here, scratched beside the wheel. Whose turn it is. Forty names, then thirty, then nine. Then one name, over and over, all the way down to the floor. She never let go of it. She thought somebody ought to be steering."
+        ],
+        "read3": [
+         "kell",
+         "At the helm",
+         "First hands on it. They're still on it. They never came off till there was nobody left to hold it. ...I had this down as salvage. She wasn't lost. She was still on her way. She was only late."
+        ],
+        "out_a": [
+         "Marune",
+         "The seventh ship",
+         "Then I shall finish it for them. Everybody off who isn't coming! Oh, listen to her. She has been wanting to do this for such a long time."
+        ],
+        "out_b": [
+         "kell",
+         "Every channel",
+         "This is Kell. Shut up, all of you. I've got my hand in a mark that somebody wore with theirs, and I want the moot to hear about it. All of you. Now. Guns off."
+        ],
+        "sketh_a": [
+         "kell",
+         "The foundry",
+         "Go on, then. Take her home. You might have asked her to listen, that's all. Just the once."
+        ],
+        "sketh_b": [
+         "haldane",
+         "Every channel",
+         "What's a wreck, then? That's what she's asking. No, one at a time! ONE AT A TIME! Pilot, get to your ship. The reactor's cracked and this is going to take all day."
+        ],
+        "half": [
+         "Josie Tarn",
+         "Over the radio",
+         "There's a crane coming down! Your side! No, your other side!"
+        ],
+        "clear_a": [
+         "lamplighter",
+         "No picture",
+         "There she goes, right through the roof. Magnificent. Every Clan ship with an engine is going after her, so kindly stay close. The Broodcrown is holding a door open."
+        ],
+        "clear_b": [
+         "haldane",
+         "Every channel",
+         "All right! A show of hands! Every ship that says you can't have first hands on a thing somebody's still holding, take your finger off the trigger and leave it off!"
+        ],
+        "end_a": [
+         "Marune",
+         "The seventh ship",
+         "They have arrived. I have put the lights on. I went round and did every one of them, by hand. Come and see, child, you can see it from the ring."
+        ],
+        "end_b": [
+         "haldane",
+         "Every channel",
+         "Carried! It's law. A ship that's still on her way is never a wreck. Now, Old Thunder's done for, so nobody waste her. Fair shares, everyone. Even him with no picture. Bring your own cutter."
+        ]
+       },
+       "ask": {
+        "who": "Marune",
+        "frm": "The seventh ship, at the helm",
+        "side": "oruun",
+        "line": "She would fly now, this minute, and you were paid to see it. But look at that woman's face. She has a voice that every one of those ships would stop for, and she has just learned something. We could go. Or we could let her tell them. You came all this way. You choose."
+       }
+      },
+      "finale": [
+       {
+        "label": "Take her home",
+        "text": "Cut the old ship loose and guard her across the battle, with Marune at the helm. You are paid in full, and from now on a smuggler warship flies with you. Old Thunder breaks up. The Clans stay your enemy, and nobody looks for Kell's lost crews.",
+        "stand": {
+         "lantern": 60,
+         "vharr": 8,
+         "rust": -8
+        },
+        "kept": {
+         "promise_whole": {
+          "lantern": 30
+         },
+         "promise_crews": {
+          "rust": -6
+         }
+        },
+        "credits": 140000,
+        "ally": {
+         "lantern": true
+        },
+        "deeds": {
+         "kell": "Lost the old ship, and still reads four hundred and twelve names every morning",
+         "haldane": "Lost Old Thunder over a law she could not bend",
+         "lamplighter": "Paid in full for the end of Old Thunder, and denies all of it"
+        },
+        "news": "OLD THUNDER IS GONE. A freelancer cut the seventh ship out of her dry dock and flew it through the guns to Crossroads, where every light aboard is on. The Oruun have thanked the pilot and asked to be told what it cost. The Clans have not answered, and at Foundry the hammers stopped for a day.",
+        "flag": "hands_home",
+        "result": "The seventh ship has reached Crossroads at last, with her lights on. A smuggler warship flies with you now, and the Clans will not forget Old Thunder."
+       },
+       {
+        "label": "Say it to the moot",
+        "text": "Let Kell tell every Clan ship what is on that wheel. The fighting stops, the law is changed and the war ends at no cost to you. The Clans and the Oruun will think far more of you. There is very little pay in it, and the smugglers and the Vharr will feel cheated.",
+        "stand": {
+         "rust": 26,
+         "concord": 8,
+         "lantern": -60,
+         "vharr": -8
+        },
+        "kept": {
+         "promise_crews": {
+          "rust": 6
+         },
+         "promise_whole": {
+          "lantern": -20
+         }
+        },
+        "credits": 20000,
+        "peace": true,
+        "deeds": {
+         "kell": "Told every Clan ship what was worn into the wheel, and heard her first lost crew answer",
+         "haldane": "Changed the oldest law the Clans have, by a show of hands",
+         "lamplighter": "Was given a fair share of Old Thunder, and has not known what to do with it"
+        },
+        "news": "THE CLANS HAVE CHANGED THEIR LAW. In the middle of the battle at Anvil the guns stopped, and then three hundred captains argued for nine hours. A ship that is still on her way is never a wreck. Old Thunder was too badly hurt to save and has been taken apart, fair shares for all. The seventh ship has gone back into the dark with an Oruun crew to listen for lost ones. This morning the first came home: the Tin Kettle, six hands, eleven years late.",
+        "flag": "hands_moot",
+        "result": "The war is over and the law is changed. The Oruun take the seventh ship out to listen for lost crews, and the first one has come home."
+       }
+      ]
+     }
+    },
+    {
+     "if": [
+      "light_trade",
+      "light_all"
+     ],
+     "chain": {
+      "name": "First Hands",
+      "who": "lamplighter",
+      "side": "lantern",
+      "org": "",
+      "need": -100,
+      "after": [
+       "the_hunt"
+      ],
+      "war": "rust",
+      "pitch": "There is an old ship chained up in Old Thunder's dry dock. Its owners want it back, and I want Old Thunder gone. You want to be paid. How well we all fit together.",
+      "steps": [
+       {
+        "kind": "muster",
+        "at": "anvil",
+        "foe": "rust",
+        "tier": 2,
+        "name": "The chained lanes",
+        "text": "The Clans have shut the jump lanes at %s with old hulks, welded together and hung with guns. Break the three hulks so whoever is with you can come through",
+        "brief": "You'll have heard. The forty went home, and left their old ship behind in the Broodcrown, grown in like a tooth. So Clan wreckers went and cut it out one night with torches. It is in Old Thunder's dry dock now. The Oruun ask for it, and the Clans say first hands. I have no feelings about it. But Old Thunder sits on every road I use, and I would pay a great deal to see her sit somewhere else.",
+        "lanes": [
+         [
+          "lantern",
+          "the smugglers' lane"
+         ],
+         [
+          "vharr",
+          "the Swarm's lane"
+         ],
+         [
+          "oruun",
+          "the Oruun lane"
+         ]
+        ],
+        "quiet": [
+         "oruun"
+        ],
+        "spire": "chained hulk",
+        "more": {
+         "magistrate_robbed": "lantern",
+         "crown_silent": "vharr"
+        },
+        "guard": [
+         "clans_pledged"
+        ],
+        "thin": [
+         "fall_shared"
+        ],
+        "start": [
+         [
+          "haldane",
+          "Old Thunder",
+          "Three dead ships in every lane, welded nose to tail. We did it in a night. We were very drunk. Go home, pilot, I don't want to do this with you."
+         ],
+         [
+          "lamplighter",
+          "No picture",
+          "She doesn't, either. That is the trouble with those people, you end up liking them. Start with mine, if you'd be so kind."
+         ]
+        ],
+        "came": {
+         "lantern": [
+          "lamplighter",
+          "No picture",
+          "We're through. Everybody count your fingers. Good evening, Anvil. We are not here, and you did not see us."
+         ],
+         "vharr": [
+          "sketh",
+          "Broodcrown",
+          "They came into my ship with fire while we slept, and took out a thing that had been in us for longer than I have lived. We do not need it now. There is a hole where it was. I would like to be asked before people make a hole in me."
+         ],
+         "oruun": [
+          "Marune",
+          "The Oruun lane",
+          "One ship, no guns, and me. I flew in that old boat for longer than I like to say. Somebody has to fly her home, child, and nobody else knows where the draughts are."
+         ]
+        },
+        "alone": {
+         "lantern": [
+          "lamplighter",
+          "No picture",
+          "Beautifully done. My people will watch from further back. You will understand that they don't know you."
+         ],
+         "vharr": [
+          "sketh",
+          "Broodcrown",
+          "The lane is open. I will bring my ship, because I am owed. My small ones will not fly beside you. They remember."
+         ],
+         "oruun": [
+          "Marune",
+          "The Oruun lane",
+          "The lane is open. I am only one old woman in a very small ship, but I am coming through it."
+         ]
+        },
+        "done": [
+         [
+          "haldane",
+          "Old Thunder",
+          "That's all three. Right. Tomorrow, then. You know there's a custom, the night before? Nobody lifts a hand. Your side drinks with ours. Berth's open, and so's the bar."
+         ],
+         [
+          "lamplighter",
+          "No picture",
+          "She means it. It is the only invitation in this galaxy that has never once been a trap. Do go. Take a coat, the place is all draughts."
+         ]
+        ]
+       },
+       {
+        "kind": "talk",
+        "mother": "ship:rust",
+        "bring": [
+         "ship:rust",
+         "anvil"
+        ],
+        "foe": "",
+        "tier": 2,
+        "name": "The last round",
+        "npc": "haldane",
+        "npc_name": "Warmaster Haldane",
+        "text": "Dock with Old Thunder at Anvil under the Clans' own custom, drink with the people you fight tomorrow, and settle how it starts",
+        "brief": "Tonight you are a guest, and nobody aboard will lay a finger on you. They will talk, though. My advice is not to listen. Nobody has ever taken it.",
+        "start": [
+         [
+          "haldane",
+          "Old Thunder",
+          "Guns on the hook, pilot. You get them back in the morning. First round is on whoever loses, so we'll settle up after."
+         ]
+        ],
+        "stops": [
+         {
+          "key": "tarn",
+          "name": "Josie Tarn",
+          "fl": 0,
+          "x": 47.0,
+          "y": 25.8,
+          "look": [
+           "person",
+           "smuggler"
+          ],
+          "where": "Scrap Row",
+          "lines": [
+           "Josie Tarn. Locks, chains, one cathedral. That's my third free drink. I've never been so well looked after by people I'm robbing.",
+           "I had a look at that ship. Two big chains on her and a lot of small ones. One's made fast up in the container yard. The other runs right into the foundry, to a winch the size of a house.",
+           "There's three of Sketh's soldiers at the end table. Somebody gave them a deck of cards. I think they're winning."
+          ],
+          "ask": {
+           "who": "Josie Tarn",
+           "frm": "Old Thunder, Scrap Row",
+           "side": "lantern",
+           "line": "You've three seats behind you tomorrow. Them or us?",
+           "options": [
+            {
+             "label": "Three of Sketh's soldiers",
+             "text": "Harder to kill and better shots. They hold a yard while you work.",
+             "say": "Suits me. I'd only have scratched the paint. If there was any.",
+             "vote": 0,
+             "stand": {
+              "vharr": 3
+             },
+             "flag": "bench_claws"
+            },
+            {
+             "label": "Josie Tarn and two torches",
+             "text": "Lighter armour, but every chain comes off in half the time. The smugglers will like being asked.",
+             "say": "Lovely. I'll go easy on the fourth.",
+             "vote": 0,
+             "stand": {
+              "lantern": 30
+             },
+             "flag": "bench_torches"
+            }
+           ]
+          }
+         },
+         {
+          "key": "brack",
+          "name": "Dagny Brack",
+          "fl": 0,
+          "x": 43.6,
+          "y": 43.4,
+          "look": [
+           "person",
+           "dockhand"
+          ],
+          "where": "Dry dock",
+          "lines": [
+           "I cut her out myself. Me and thirty others, four hours, and a hive snoring all round us. The forty had been gone for weeks. Their cups were still on the hooks.",
+           "First hands on a wreck own it. My mother's mother said that, and nobody ever had to ask what a wreck was. It's what's left when there's nobody home.",
+           "Only, I've been aboard her every night since. She's cold and she's dark, and I keep wiping my feet. I don't know what that means. Get yourself a drink."
+          ],
+          "lines_if": {
+           "fall_shared": [
+            "You. You split Choir Fall with me when you needn't have. I'd sooner it was anybody else out there tomorrow."
+           ],
+           "fall_claimed": [
+            "You. Well, at least it isn't anybody I'll be sorry about."
+           ]
+          }
+         },
+         {
+          "key": "marune",
+          "name": "Marune",
+          "fl": 0,
+          "x": 30.6,
+          "y": 44.0,
+          "look": [
+           "oruun",
+           "elder"
+          ],
+          "where": "Dry dock",
+          "if_will": "oruun",
+          "lines": [
+           "They let me sit with her. Nobody asked who I was. A large man brought me a chair and a blanket, and then he stood there until I had tucked it in.",
+           "They are not wicked, these people. They are only very sure. I have been sure of things too. It passes.",
+           "Forty of us sang in there, and never saw who held the wheel. There was always somebody at the wheel. We used to say good night to them."
+          ]
+         },
+         {
+          "key": "kell",
+          "name": "Forgemistress Kell",
+          "fl": 0,
+          "x": 24.0,
+          "y": 25.6,
+          "look": [
+           "person",
+           "engineer"
+          ],
+          "where": "The Foundry",
+          "after": 1,
+          "lines": [
+           "You've come to look at it as well. Go on. Four hundred and twelve plates. Every crew of ours that went out into the dark and stopped answering. That one's my brother.",
+           "The Oruun say that ship could hear a lost voice from ten stars off. They heard their own people with it. So I thought, if she can hear them, she can hear ours.",
+           "I'm not keeping her to be cruel. I want one night with her pointed at the dark and somebody listening. Then I'd carry her home on my own back."
+          ],
+          "lines_if": {
+           "keelyard_lit": [
+            "I remember who lit the Keelyard. I'd have asked you for this, you know. If you'd been on our side of it."
+           ],
+           "keelyard_sold": [
+            "You sold my press plans, and you've come to my foundry to look at my dead. Look, then. Take your hat off."
+           ]
+          },
+          "ask": {
+           "who": "kell",
+           "frm": "Old Thunder, foundry",
+           "line": "Nobody's asking you to change sides. Only tell me what you'll do when you're standing next to her with a cutter in your hand.",
+           "options": [
+            {
+             "label": "She goes home, whatever it costs",
+             "text": "A promise. Take the ship back to the Oruun, and the smugglers will remember who kept their word.",
+             "say": "That's plain. I like plain. I'll be standing in front of her, then, and I'll be sorry.",
+             "vote": 0,
+             "flag": "promise_whole"
+            },
+            {
+             "label": "Somebody will look for your crews",
+             "text": "A promise. See that the lost are listened for, and the Clans will remember who kept their word.",
+             "say": "Don't say that if you don't mean it. No, don't say anything else. Drink your drink.",
+             "vote": 0,
+             "flag": "promise_crews"
+            }
+           ]
+          }
+         },
+         {
+          "key": "haldane",
+          "name": "Warmaster Haldane",
+          "fl": 1,
+          "x": 68.8,
+          "y": 24.8,
+          "look": [
+           "none",
+           ""
+          ],
+          "where": "The Wheelhouse",
+          "after": 2,
+          "lines": [
+           "Sit. That's the good bottle. I was keeping it for the end of a war, and then I thought, which one?",
+           "I could give the thing back. I'd be Warmaster till about breakfast. It's the only law we've got that everybody signed. If I bend it for a friend, it's not a law, it's a favour.",
+           "So talk me out of it. Go on, I mean it. No? No. I couldn't either."
+          ]
+         }
+        ],
+        "ask": {
+         "who": "haldane",
+         "frm": "Old Thunder, the Wheelhouse",
+         "line": "Nobody lifts a hand on the last night. That custom is older than my ship. But your thief friend's been seen by one of my shield engines with a bag, and I've not asked what's in it. I'm asking you. Is the custom good?",
+         "options": [
+          {
+           "label": "Break it. Josie does her work",
+           "text": "One of Old Thunder's three shield projectors is dead when the battle starts. Your line is weaker for it, and the Clans will talk about it for years.",
+           "stand": {
+            "lantern": 40,
+            "rust": -6
+           },
+           "flag": "plan_knife"
+          },
+          {
+           "label": "Keep it. The bag stays shut",
+           "text": "All three projectors are up, but nobody aboard sleeps badly. Your side has the night to form up, and starts much stronger.",
+           "stand": {
+            "rust": 4
+           },
+           "flag": "plan_custom"
+          }
+         ]
+        }
+       }
+      ],
+      "lastwar": {
+       "foe": "rust",
+       "ally": "vharr",
+       "at": "anvil",
+       "ship": "Old Thunder",
+       "fleet": [
+        122,
+        104
+       ],
+       "friends": [
+        "lantern"
+       ],
+       "paint": "war_hands",
+       "title": "First Hands",
+       "swing": {
+        "magistrate_robbed": [
+         0,
+         6
+        ],
+        "plan_custom": [
+         0,
+         18
+        ],
+        "plan_knife": [
+         0,
+         -6
+        ],
+        "clans_pledged": [
+         6,
+         0
+        ],
+        "fall_shared": [
+         -6,
+         0
+        ]
+       },
+       "early": "plan_knife",
+       "cut": [
+        [
+         0.35,
+         0.15
+        ],
+        [
+         0.0,
+         0.0
+        ]
+       ],
+       "ends": [
+        "chains",
+        "moot"
+       ],
+       "score": {
+        "lanes": "lanes_hands",
+        "eve": "round",
+        "crown": "thunder",
+        "heart": "dock",
+        "boss": "kell",
+        "held": "helm",
+        "home": "home",
+        "trap": "shares",
+        "breakaway": "breakaway"
+       },
+       "voice": [
+        "lamplighter",
+        "No picture"
+       ],
+       "captain": "kell",
+       "lines": {
+        "brief": [
+         "lamplighter",
+         "No picture",
+         "All ships. The large ugly one is Old Thunder. In the middle of her is somebody else's property. Do try to leave the bar standing, I grew fond of it."
+        ],
+        "hail": [
+         "haldane",
+         "Old Thunder",
+         "Morning, pilot. Hope your head's as bad as mine. Clans! You know whose dock that is. Fire when you like."
+        ],
+        "allies": [
+         "lamplighter",
+         "No picture",
+         "Gallows Rock, on time, for once. Lights off, gentlemen. We were never here."
+        ],
+        "bare": [
+         "sketh",
+         "Broodcrown",
+         "Her shields are gone. She is all rust and patches underneath, and still she shoots. Go in at the harbour, small one. I will hold her."
+        ],
+        "enter": [
+         "Josie Tarn",
+         "Over the radio",
+         "In by the front, straight past the bar. I left my scarf in there. If you see a scarf."
+        ],
+        "land": [
+         "Marune",
+         "Over the radio",
+         "I can see her from the lane, child, right through the hole in the roof. Two great chains. One is up in the container yard. The other goes into the foundry. Mind the cranes, they are swinging on their own."
+        ],
+        "cut1": [
+         "Dagny Brack",
+         "Loudspeaker",
+         "That's the yard chain! All right, everybody whose job isn't shooting, get to the boats! Take the cat! Somebody take the cat!"
+        ],
+        "cut2": [
+         "Marune",
+         "Over the radio",
+         "There go the boxes. The foundry door is clear. There is a light on in there, and somebody is standing in it."
+        ],
+        "gate": [
+         "kell",
+         "The foundry",
+         "Leave them be, all of you. This is mine. Come in out of the noise, pilot. Mind the floor, some of it's hot."
+        ],
+        "sketh": [
+         "kell",
+         "The foundry",
+         "You see the wall? I've read it every morning for eleven years. I'm not fighting for a ship. I'm fighting for the people on it. Now put your hands up, or put them on something."
+        ],
+        "stage2": [
+         "kell",
+         "The foundry",
+         "Still up? Good. I'd hate to lose to somebody soft. Ladle one! Pour! Straight down the shop!"
+        ],
+        "stage3": [
+         "kell",
+         "The foundry",
+         "Open the doors. All of them. I've a lot of heat to get rid of and nobody left to shout at but you."
+        ],
+        "beaten": [
+         "kell",
+         "The foundry",
+         "That's the hydraulics gone. That's... all right. All right! I'm done. I can't lift the arm. Cut your chain. I'll not watch."
+        ],
+        "cut3": [
+         "Marune",
+         "The sixth ship",
+         "She is loose. I am going up to the wheel, to see if she remembers me. It is very dark. Wait. There is... oh. Kell, dear, would you come here a moment?"
+        ],
+        "read1": [
+         "Marune",
+         "At the helm",
+         "Put your lamp on the wheel. Do you see it? The rail is worn. Four fingers and a thumb. It is as deep as a spoon."
+        ],
+        "read2": [
+         "Marune",
+         "At the helm",
+         "There was always somebody at the wheel. We took it in turns, forty of us, all the way through the dark and all the time in that belly. We never let go of it. Not once. We thought somebody ought to be steering."
+        ],
+        "read3": [
+         "kell",
+         "At the helm",
+         "First hands on it. They're still on it. They never came off. ...I cut a chain round this. I had it on my wall as salvage. It was never a wreck. There was somebody home the whole time."
+        ],
+        "out_a": [
+         "Marune",
+         "The sixth ship",
+         "Then I shall drive. Everybody off who isn't coming! Oh, listen to her. She has been wanting to do this for years."
+        ],
+        "out_b": [
+         "kell",
+         "Every channel",
+         "This is Kell. Shut up, all of you. I've got my hand in a mark that somebody wore with theirs, and I want the moot to hear about it. All of you. Now. Guns off."
+        ],
+        "sketh_a": [
+         "kell",
+         "The foundry",
+         "Go on, then. Take her home. You might have asked her to listen, that's all. Just the once."
+        ],
+        "sketh_b": [
+         "haldane",
+         "Every channel",
+         "What's a wreck, then? That's what she's asking. No, one at a time! ONE AT A TIME! Pilot, get to your ship. The reactor's cracked and this is going to take all day."
+        ],
+        "half": [
+         "Josie Tarn",
+         "Over the radio",
+         "There's a crane coming down! Your side! No, your other side!"
+        ],
+        "clear_a": [
+         "lamplighter",
+         "No picture",
+         "There she goes, right through the roof. Magnificent. Every Clan ship with an engine is going after her, so kindly stay close. The Broodcrown is holding a door open."
+        ],
+        "clear_b": [
+         "haldane",
+         "Every channel",
+         "All right! A show of hands! Every ship that says you can't have first hands on a thing somebody's still holding, take your finger off the trigger and leave it off!"
+        ],
+        "end_a": [
+         "Marune",
+         "The sixth ship",
+         "Home. I have put the lights on. I went round and did every one of them, by hand. Come and see, child, you can see it from the ring."
+        ],
+        "end_b": [
+         "haldane",
+         "Every channel",
+         "Carried! It's law. A ship somebody still lives in is never a wreck. Now, Old Thunder's done for, so nobody waste her. Fair shares, everyone. Even him with no picture. Bring your own cutter."
+        ]
+       },
+       "ask": {
+        "who": "Marune",
+        "frm": "The sixth ship, at the helm",
+        "side": "oruun",
+        "line": "She would fly now, this minute, and you were paid to see it. But look at that woman's face. She has a voice that every one of those ships would stop for, and she has just learned something. We could go. Or we could let her tell them. You came all this way. You choose."
+       }
+      },
+      "finale": [
+       {
+        "label": "Take her home",
+        "text": "Cut the old ship loose and guard her across the battle, with Marune at the helm. You are paid in full, and from now on a smuggler warship flies with you. Old Thunder breaks up. The Clans stay your enemy, and nobody looks for Kell's lost crews.",
+        "stand": {
+         "lantern": 60,
+         "vharr": 8,
+         "rust": -8
+        },
+        "kept": {
+         "promise_whole": {
+          "lantern": 30
+         },
+         "promise_crews": {
+          "rust": -6
+         }
+        },
+        "credits": 140000,
+        "ally": {
+         "lantern": true
+        },
+        "deeds": {
+         "kell": "Lost the old ship, and still reads four hundred and twelve names every morning",
+         "haldane": "Lost Old Thunder over a law she could not bend",
+         "lamplighter": "Paid in full for the end of Old Thunder, and denies all of it"
+        },
+        "news": "OLD THUNDER IS GONE. A freelancer cut the sixth ship out of her dry dock and flew it through the guns to Crossroads, where every light aboard is on. The Oruun have thanked the pilot and asked to be told what it cost. The Clans have not answered, and at Foundry the hammers stopped for a day.",
+        "flag": "hands_home",
+        "result": "The sixth ship is home at Crossroads with her lights on. A smuggler warship flies with you now, and the Clans will not forget Old Thunder."
+       },
+       {
+        "label": "Say it to the moot",
+        "text": "Let Kell tell every Clan ship what is on that wheel. The fighting stops, the law is changed and the war ends at no cost to you. The Clans and the Oruun will think far more of you. There is very little pay in it, and the smugglers and the Vharr will feel cheated.",
+        "stand": {
+         "rust": 26,
+         "concord": 8,
+         "lantern": -60,
+         "vharr": -8
+        },
+        "kept": {
+         "promise_crews": {
+          "rust": 6
+         },
+         "promise_whole": {
+          "lantern": -20
+         }
+        },
+        "credits": 20000,
+        "peace": true,
+        "deeds": {
+         "kell": "Told every Clan ship what was worn into the wheel, and heard her first lost crew answer",
+         "haldane": "Changed the oldest law the Clans have, by a show of hands",
+         "lamplighter": "Was given a fair share of Old Thunder, and has not known what to do with it"
+        },
+        "news": "THE CLANS HAVE CHANGED THEIR LAW. In the middle of the battle at Anvil the guns stopped, and then three hundred captains argued for nine hours. A ship somebody still lives in is never a wreck. Old Thunder was too badly hurt to save and has been taken apart, fair shares for all. The sixth ship has gone back into the dark with an Oruun crew to listen for lost ones. This morning the first came home: the Tin Kettle, six hands, eleven years late.",
+        "flag": "hands_moot",
+        "result": "The war is over and the law is changed. The Oruun take the old ship out to listen for lost crews, and the first one has come home."
+       }
+      ]
+     }
+    }
+   ]
   },
   "deputy": {
    "name": "The Deputy",

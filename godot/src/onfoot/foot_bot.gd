@@ -514,6 +514,8 @@ func _goal() -> Vector2:
 			return left[0].p + Vector2(0, 12)
 		if room.ph == "out":
 			return room.exit_p
+		if room.has_method("helm_at") and room.ph in ["helm", "ask"]:
+			return room.helm_at()          # the dry dock (dock_raid.gd): Marune is at the wheel
 		return room.goals[2].p + Vector2(0, 60)
 	# a prison ship or a refinery (deep_site.gd) says itself what is next
 	if room.has_method("bot_goal"):
@@ -678,7 +680,7 @@ func _think(dt: float):
 		_duel(dt)
 		return
 	var e := _target()
-	if room.mission.has("last") and room.ph in ["kneel", "ask", "out"]:
+	if room.mission.has("last") and room.ph in ["kneel", "helm", "ask", "out"]:
 		e = {}                 # nothing matters but the way out
 	var dry: bool = int(pl.ammo) <= 0 and float(pl.reload) <= 0.0 and room.has_method("spare_mags") and room.spare_mags() <= 0
 	if dry and not e.is_empty() and str(e.get("role", "")) == "turret" and e.p.distance_to(p) > 60.0:
