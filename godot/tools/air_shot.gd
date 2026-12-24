@@ -15,7 +15,7 @@ extends SceneTree
 ## --boom: a grenade goes off beside you as the picture is taken.
 ## Run under xvfb-run.
 
-const WAIT := 60               # frames a place gets to settle
+var WAIT := 60                 # (--wait=n) frames a place gets to settle
 var game: Node
 var out := "/tmp/air"
 var spots: Array = []
@@ -38,7 +38,9 @@ func _initialize():
 			"--quiet": quiet = true
 			"--boom": boom = true
 			_:
-				if a.begins_with("/"):
+				if a.begins_with("--wait="):
+					WAIT = int(a.get_slice("=", 1))
+				elif a.begins_with("/"):
 					out = a
 				else:
 					spots.append(a)

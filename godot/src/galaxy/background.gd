@@ -43,9 +43,11 @@ var neb_view: SubViewport
 var nebula: ColorRect        # in neb_view
 var neb_turn := 0
 var neb_t := 0.0
+var drawn_at := -99          # the last frame it was drawn as a whole
 var sky_rect: TextureRect
 var hole: ColorRect
 var sun_rect: ColorRect      # blazing star
+var sun_put = null           # where a room wants it, 0..1 of the picture (art/air.gd), or null
 var sun_at := Vector2.ZERO   # where it stands on the screen (view units)
 var giant: ColorRect        # a huge banded giant far behind everything
 var giant_hd                # PlanetHD renderer for the giant
@@ -245,6 +247,9 @@ func step_nebula(vs: Vector2, cam: Vector2, sun: Vector2, dt: float):
 	neb_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _draw():
+	drawn_at = Engine.get_process_frames()
+	if planet_i != int(g.S.current):
+		set_planet(int(g.S.current))         # another game loaded, or moved by hand
 	if g.camera == null or row.is_empty():
 		return
 	var vs := get_viewport_rect().size
@@ -259,6 +264,8 @@ func _draw():
 	var s: Dictionary = g.db.systems[sys_i]
 	var sun := (Vector2(vs.x * 0.2, vs.y * 0.24) - cam * 0.004 * motion).floor()
 	var photo_sun = g.photo.sun_screen() if g.get("photo") != null else null
+	if sun_put != null and photo_sun == null:
+		sun = vs * (sun_put as Vector2)
 	if photo_sun != null:
 		sun = photo_sun      # photo mode places the sun (behind the planet for an eclipse)
 	sun_at = sun
@@ -354,6 +361,33 @@ func _draw():
 		if p.x < vs.x and p.y < vs.y:
 			draw_rect(Rect2(p, Vector2(1, 1)), Color(0.7, 0.65, 0.6, 0.22))
 	front.queue_redraw()
+
+## The same sky small, in a window: rc on anything that draws (a glass floor, a
+## porthole). Nothing else steps it while you are in a room.
+func look_out(ci: CanvasItem, rc: Rect2, drift: Vector2, dt: float):
+	if planet_i != int(g.S.current):
+		set_planet(int(g.S.current))
+	if row.is_empty():
+		return
+	if not is_visible_in_tree() or Engine.get_process_frames() - drawn_at > 4:
+		weather.step(dt)
+		step_nebula(Vector2(960, 540), Vector2(g.camera.position) + drift, Vector2(190, 130), dt)
+	var tex := neb_view.get_texture()
+	var full := tex.get_size()
+	var part := Vector2(full.x, full.x * rc.size.y / rc.size.x)
+	if part.y > full.y:
+		part = Vector2(full.y * rc.size.x / rc.size.y, full.y)
+	ci.draw_texture_rect_region(tex, rc, Rect2((full - part) * 0.5, part), Color(0.62, 0.62, 0.62))
+	ci.draw_texture_rect_region(stars_far, rc, Rect2(Vector2(200, 200) + drift, rc.size * 1.4), Color(1, 1, 1, 0.95))
+	# the star, as much of it as an eclipse leaves
+	var c := rc.position + rc.size * Vector2(0.2, 0.26)
+	var on: float = 1.0 - weather.dim() * 0.6
+	var col := Color(g.db.systems[sys_i].star)
+	for q in [[0.30, 0.55], [0.13, 1.0]]:
+		var r: float = minf(rc.size.y * q[0] * (1.0 + 0.35 * weather.flare()), rc.size.y * 0.26)
+		ci.draw_texture_rect(star_tex, Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(col.lightened(0.55), q[1] * on))
+	if weather.cover > 0.02:
+		ci.draw_circle(c, rc.size.y * 0.035 * weather.cover, Color(0.02, 0.02, 0.04))
 
 ## A star near the black hole is seen pushed outwards from it.
 func bend(p: Vector2) -> Vector2:

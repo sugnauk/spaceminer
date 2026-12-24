@@ -17,7 +17,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_air_rows, test_air_wilds, test_air_room]
+	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside]
 
 func test_air_rows():
 	var lost: Array = []
@@ -46,6 +46,9 @@ class Room extends Node2D:
 	var vox
 	var player := {"p": Vector2(50, 50)}
 	var hud := Control.new()
+	var bg := ColorRect.new()
+	var painted := Node2D.new()
+	var floats := false
 	var modal = null
 	var map := {}
 	var flashes: Array = []
@@ -57,8 +60,12 @@ class Room extends Node2D:
 		vox = load("res://src/art/voxel.gd").new(null)
 		vox.view_tan = 0.9
 		world.add_child(vox)
+		add_child(bg)
+		add_child(painted)
 		add_child(world)
 		add_child(hud)
+	func air_sky() -> Dictionary:
+		return {"dark": 0.3, "hide": [painted], "sun": Vector2(0.9, 0.5)} if floats else {}
 	func air_mood() -> Dictionary:
 		return {"rest": 0.4, "hush": true}
 	func air_rooms() -> Array:
@@ -112,3 +119,106 @@ func test_air_room():
 	if not guided.is_empty():
 		g.S["guided"] = guided
 	r.free()
+
+func test_skies():
+	var Skies = g.bg.Skies
+	var lost: Array = []
+	var looks := {}
+	for s in g.db.systems:
+		if not Skies.SKIES.has(str(s.key)):
+			lost.append(s.key)
+		var row: Dictionary = Skies.of(str(s.key))
+		if row.cols.size() != 3 or not str(row.kind) in ["star", "twin", "pulsar"] or not row.giant.size() in [0, 3] or float(row.sun) < 6.0:
+			lost.append(s.key)
+		looks[str(row.cols)] = true
+	ok(lost.is_empty(), "every system has a sky of its own %s" % str(lost))
+	ok(looks.size() == g.db.systems.size(), "and no two share their colours")
+	var odd: Array = Skies.SKIES.keys().filter(func(k): return g.db.system_by_key(k) < 0)
+	ok(odd.is_empty(), "no sky without its system %s" % str(odd))
+
+func test_space_weather():
+	t.fresh()
+	var w = load("res://src/galaxy/space_weather.gd").new(g)
+	var row: Dictionary = g.bg.Skies.of("kepler").duplicate()
+	row.storm = 20.0
+	w.enter(row, 3)
+	ok(w.off() == INF and w.flare() == 0.0 and w.aurora() == 0.0 and w.dim() == 0.0, "a quiet star to begin with")
+	w.start("eclipse")
+	var from: float = w.off()
+	for i in range(int(w.ECLIPSE_T * 5.0)):
+		w.step(0.1)
+	ok(from < -150.0 and absf(w.off()) < 2.0, "a moon comes in from one side and is over the star half way through")
+	w.start("flare")
+	for i in range(30):
+		w.step(0.1)
+	ok(w.flare() > 0.3 and w.aurora() == 0.0, "a flare goes up at once, the lights at the poles take their time")
+	for i in range(270):
+		w.step(0.1)
+	ok(w.flare() == 0.0 and w.aurora() > 0.3, "and burn once it has died down")
+	for i in range(1500):
+		w.step(0.1)
+	ok(w.off() == INF and w.aurora() == 0.0, "then it is all over")
+	var most := 0
+	for i in range(600):
+		w.step(0.1)
+		most = maxi(most, w.bolts.size())
+	ok(most >= 1 and most <= 3, "lightning in a stormy sky, never more than three at once")
+	var b := {"t": 0.0, "secs": 1.0, "seed": 1.0, "k": 1.0}
+	var was: bool = g.settings.get("flash", true)
+	g.settings["flash"] = false
+	var peak := 0.0
+	var turns := 0
+	var last := 0.0
+	var up := true
+	for i in range(40):
+		b.t = i / 40.0
+		var k: float = w.bolt(b)
+		peak = maxf(peak, k)
+		if (k >= last) != up:
+			up = not up
+			turns += 1
+		last = k
+	g.settings["flash"] = was
+	ok(peak < 0.5 and turns <= 1, "with flashing effects off it only swells once")
+
+func test_far_life():
+	t.fresh()
+	var l = load("res://src/galaxy/far_life.gd").new(g, g.bg)
+	var row: Dictionary = g.bg.Skies.of("kepler").duplicate()
+	row.traffic = 1.0
+	l.enter(row, 0)
+	var most := 0
+	for i in range(3000):
+		l.step(0.1, Vector2(1280, 720))
+		most = maxi(most, l.ships.size())
+	ok(most > 0 and most <= l.MOST, "ships cross the sky, a few at a time")
+	row.traffic = 0.0
+	l.enter(row, 0)
+	for i in range(300):
+		l.step(0.1, Vector2(1280, 720))
+	ok(l.ships.is_empty(), "and none where nobody goes")
+
+func test_sky_outside():
+	t.fresh()
+	var r := Room.new()
+	r.bg.color = Color(0.2, 0.1, 0.1)
+	t.g.add_child(r)
+	var a = Air.new()
+	a.open(g, r)
+	var layer = g.bg.get_parent()
+	var was: bool = layer.visible
+	layer.visible = false
+	g.settings["air"] = "full"
+	a._process(0.05)
+	ok(not layer.visible and r.bg.color.a == 1.0, "a room in rock shows no sky")
+	r.floats = true
+	a._process(0.05)
+	ok(layer.visible and r.bg.color.a < 0.5 and not r.painted.visible and g.bg.sun_put == Vector2(0.9, 0.5), "one that floats has the system's own round it, not the painted one")
+	g.settings["air"] = "light"
+	a._process(0.05)
+	ok(not layer.visible and r.bg.color.a == 1.0 and r.painted.visible and g.bg.sun_put == null, "with less atmosphere it has its painted stars back")
+	g.settings["air"] = "full"
+	a._process(0.05)
+	r.free()
+	ok(g.bg.sun_put == null, "and the star is where it was once you leave")
+	layer.visible = was

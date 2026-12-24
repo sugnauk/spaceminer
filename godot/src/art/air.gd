@@ -25,6 +25,12 @@ extends Node2D
 ## while in a safe place (mood `hush`) and the HUD fades until you move: the
 ## room to yourself.
 ##
+## A room with open space round it says so with `air_sky() -> Dictionary`:
+## {"dark": how much darker the sky lies, "hide": [its own painted stars],
+## "sun": where the star stands, 0..1 of the picture}; {} for none now. Then
+## the system's own sky (galaxy/background.gd: its star, eclipses, comets,
+## traffic) is what you see outside.
+##
 ## Settings > Display > Atmosphere: full, light (glow and lamps, no haze or
 ## dust) or off.
 
@@ -85,6 +91,8 @@ var star := Color(1.0, 0.93, 0.82)
 var slow := 0.0
 var idle := 0.0                 # seconds since you last did anything
 var hush := 0.0                 # 0..1: how far the HUD has gone
+var outside := false             # the real sky shows round this room now
+var bg_was := [Color.BLACK, true]        # the room's own dark behind everything, and if the sky was up
 var pts := PackedVector2Array()
 var cols := PackedColorArray()
 var uvs := PackedVector2Array()
@@ -230,6 +238,7 @@ func light(kind: int, p: Vector2, size: Vector2, col: Color, k := 1.0, num := 0.
 
 func _process(dt: float):
 	level = level_of(g)
+	_sky()
 	visible = level != "off" and world.visible
 	if not visible:
 		seen.clear()
@@ -293,7 +302,40 @@ func _dim(a: float):
 		if n is CanvasItem and is_instance_valid(n):
 			n.modulate.a = a
 
+## The system's sky behind a room that floats in it.
+func _sky():
+	var o: Dictionary = room.air_sky() if level == "full" and room.has_method("air_sky") and g.bg != null else {}
+	var back = room.get("bg")
+	if o.is_empty() or back == null:
+		_no_sky()
+		return
+	if not outside:
+		outside = true
+		bg_was = [back.color, g.bg.get_parent().visible]
+		g.bg.get_parent().visible = true
+		back.color = Color(0.0, 0.0, 0.01, float(o.get("dark", 0.3)))
+	for n in o.get("hide", []):
+		if n != null:
+			n.visible = false
+	g.bg.sun_put = o.get("sun")
+	g.bg.queue_redraw()
+
+func _no_sky():
+	if not outside:
+		return
+	outside = false
+	g.bg.sun_put = null
+	g.bg.get_parent().visible = bg_was[1]
+	room.bg.color = bg_was[0]
+	if room.has_method("air_sky"):
+		for n in room.air_sky().get("hide", []):
+			if n != null:
+				n.visible = true
+
 func _exit_tree():
+	if outside:                      # who comes next decides if the sky stays
+		outside = false
+		g.bg.sun_put = null
 	if hush > 0.0:
 		_dim(1.0)
 

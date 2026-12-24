@@ -107,7 +107,12 @@ func _process(_dt: float) -> bool:
 	g.zoom = zoom
 	g.camera.position = g.S.player
 	if step == 6:
-		if todo != "":
+		if todo == "war":                    # two fleets over the horizon, war or not
+			g.bg.life.war = {"p": Vector2(0.55, 0.25), "a": g.bg.life.SIDES.concord, "b": g.bg.life.SIDES.vharr}
+			g.bg.life.war_t = 1e9
+		elif todo == "storm":
+			g.bg.weather.next_bolt = maxf(0.0, skip - 0.15)
+		elif todo != "":
 			g.bg.weather.start(todo)
 		for k in range(int(skip * 10.0)):
 			g.bg.weather.step(0.1)

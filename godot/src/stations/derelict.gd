@@ -3819,6 +3819,13 @@ const AIRS := {
 	"atelier": {"haze": 0.16, "haze_col": Color(1.0, 0.92, 0.8), "motes": 0.5, "edge": 0.28, "wet": 0.3},
 	"boarded": {"haze": 0.26, "haze_col": Color(1.0, 0.82, 0.7), "motes": 0.8, "edge": 0.4, "wet": 0.15},
 	"lockdown": {"haze": 0.4, "haze_col": Color(1.0, 0.45, 0.4), "motes": 0.8, "edge": 0.46, "wet": 0.3}}
+
+## Hulls and stations adrift have the system's sky round them.
+func air_sky() -> Dictionary:
+	if sdepth == null or sdepth.sky == null:
+		return {}
+	return {"dark": 0.4, "hide": [sdepth.sky]}
+
 func air_mood() -> Dictionary:
 	return AIRS.get(light_mood(), {})
 
