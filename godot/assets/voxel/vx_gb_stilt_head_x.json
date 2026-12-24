@@ -1,12 +1,12 @@
 {
  "name": "vx_gb_stilt_head_x",
  "voxel": 1.5,
- "w": 154,
- "h": 130,
+ "w": 160,
+ "h": 129,
  "pad": 1,
- "depth": 81,
+ "depth": 88,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
- "fine": 0.58
+ "fine": 0.66
 }

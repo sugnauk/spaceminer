@@ -43,8 +43,7 @@ const KNEES := [[1, 0.40, 0.35, 0.5], [2, 0.44, 0.45, 2.1], [0, 0.50, 0.55, 3.9]
 const TWIGS := [[[116, 0, 4, 1.15, 0.3], [92, 34, 12, 0.95, 1.9], [70, -31, 17, 1.0, 4.0], [47, 23, 24, 0.75, 5.2]],
 	[[117, 2, 2, 1.0, 2.2], [98, -29, 15, 1.1, 0.7], [76, 36, 8, 1.05, 3.3], [52, -14, 29, 0.7, 5.9]],
 	[[114, -2, 6, 1.2, 4.4], [84, 28, 24, 0.85, 2.7], [88, -36, 5, 0.95, 1.2], [44, -26, 15, 0.72, 0.2]]]
-const NECK := Vector3(38, 0, 1)
-const HEAD_X := 18.0              # from the joint of the head to its middle
+const FACE := Vector3(-22, 0, 30)      # the joint its face turns on, inside the front of the trunk
 
 ## The body's axes: yaw in the ground, nose up by pitch, over to its right by roll.
 static func axes(yaw: float, pitch := 0.0, roll := 0.0) -> Basis:
@@ -168,7 +167,7 @@ static func head_way(o: Dictionary) -> Basis:
 	var look: Vector3 = (o.look as Vector3).normalized()
 	return Limbs.aim(look, Vector3(0, 0, 1) - Vector3(look.x, look.y, 0) * 0.2) * Basis(Vector3(1, 0, 0), float(o.get("roll", 0.0)))
 
-## A point of the head in the world: x 0 at its joint, 48 the front of its face.
+## A point of the head in the world: x 0 at its joint, 50 the very tip.
 static func head_at(o: Dictionary, q: Vector3) -> Vector3:
 	return (o.head as Vector3) + head_way(o) * q * VOX
 
@@ -287,17 +286,11 @@ static func low_z(o: Dictionary, p: Vector3) -> float:
 
 static func _front(put: Callable, v, o: Dictionary, eye: Vector3, mid: float):
 	var hd: Vector3 = o.head
-	var a := point(o, NECK)
 	var w := head_way(o)
 	var toward: bool = w.x.dot(eye) > -0.25 and hd.y > (o.at as Vector3).y - 10.0
 	var ord := maxf(mid + 0.8, hd.y) if toward else minf(mid - 0.8, hd.y)
-	var d := hd - a
-	var n := maxi(1, int(ceilf(d.length() / (22.0 * VOX))))
-	for k in range(n if OS.get_environment("SW_FACE") == "" else 0):
-		var at := a.lerp(hd, (k + 0.35) / n)
-		put.call("neck", at, Limbs.aim((d if d.length() > 6.0 else w.x) + w.x * 12.0, Vector3(0, 0, 1)), Vector3(0, 0, 21), ord - 0.3 + k * 0.02, 1.0 - 0.04 * k)
 	head(func(what, p, b, pivot, z, s): put.call(what, p, b, pivot, ord + z, s), hd, w, o)
-	var gl := head_at(o, Vector3(52, 0, 6))
+	var gl := head_at(o, Vector3(34, 0, 20))
 	if not bool(o.get("shut", false)):
 		v.add_light(Vector2(gl.x, gl.y - gl.z * v.view_tan), 14.0, 95.0, Color(1.0, 0.72, 0.25), 0.55)
 
@@ -307,11 +300,7 @@ static func head(put: Callable, hd: Vector3, w: Basis, q: Dictionary, k := 1.0):
 	var lost: Dictionary = q.get("lost", {})
 	var hurt: bool = lost.has("face")
 	var shut: bool = q.get("shut", false)
-	var fc := OS.get_environment("SW_FACE")
-	if fc != "":
-		put.call("face_" + fc, hd, w, Vector3(-22, 0, 30), 0.2, k)
-		return
-	put.call("head" + ("_" if hurt or shut else "") + ("x" if hurt else "") + ("s" if shut else ""), hd, w, Vector3(-HEAD_X, 0, 24), 0.2, k)
+	put.call("head" + ("_" if hurt or shut else "") + ("x" if hurt else "") + ("s" if shut else ""), hd, w, FACE, 0.2, k)
 
 ## Where a foot belongs under a body at p that faces yaw.
 static func home(p: Vector2, yaw: float, i: int, wide := 1.0) -> Vector2:

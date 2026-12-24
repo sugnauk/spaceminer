@@ -1,6 +1,6 @@
 """The Stiltwalker, and the wood it stands in.
 
-A beast on six legs as long as trees, in loose parts the game poses itself
+A beast on eight legs as long as trees, in loose parts the game poses itself
 (godot/src/art/limbs.gd, strung together by
 godot/src/planets/giants/stilt_body.gd). Asleep it draws its legs together
 under a crown of leaves, and is the biggest tree in the wood. Parts of a limb
@@ -12,16 +12,15 @@ lie along x from the joint they turn on, front at +x.
     spear            a front foot, longer, all bone at its point
     toes, toes_f     root claws round a foot: spread on the ground, folded
     stump            what is left below a knee once the leg is off
-    waist            the body all six legs hang from
+    waist            the body all eight legs hang from
     seg_0..6         its back, front to rear: seven plates, each over the next
-    neck, head[_x][_s]   _x: half the mask gone, _s: eyes shut
-    antler_0..1[_x], jaw[_x]
+    head[_x][_s]     the front of its trunk: _x split open, _s eyes shut
     leaf_0..2, vine_0..1   its crown asleep, and what hangs off it
     tree_0..1[_c|_r] great dead trees (_c split, _r a stump), log what falls
     knock, knock_x   the bait: a clapper that beats like another one walking
     hole, wreck, rub the three signs
     chip_0..3, fly_0..2   splinters, and leaves in the air
-    fang             the trophy
+    point            the trophy
 
 Style: this is the design Angus picked as the bar. Bark in few dark tones that
 runs on in long ropes from part to part, bone only where it bends, moss on what
@@ -415,58 +414,46 @@ def bough(k):
     return m
 
 
-def neck():
-    m = Fine(74, 54, 48, 0.62)
-    ax = 21.0
-    bole(m, [(-19, 0, ax), (0, 1, ax + 1), (19, 0, ax)], [15.0, 14.0, 14.0], 471, 12, 0.7, (2.6, 4.6), n=26)
-    return m
-
-
-EYE = (13.5, 11.5, 10.0, 6.3)          # its left eye on the head: forward, left, up from the middle, size
+# its eyes: forward, left, size; the big pair in front, the small one on top
+EYES = ((9.0, 6.2, 4.8), (3.0, 14.5, 3.7), (-4.0, 6.0, 2.9))
 
 
 def head(broken=False, shut=False):
-    """One smooth old burl, broad behind and narrow in front, with a brow
-    over two eyes. Nothing else on it: it has to read at a glance."""
-    m = Fine(88, 74, 56, 0.58)
+    """The front end of its own trunk, tapering down between the front legs,
+    with three pairs of eyes sunk in the bark. Nothing else on it."""
+    m = Fine(104, 84, 72, 0.66)
+    ax = 30.0
+    P, r = bole(m, [(-36, 0, ax), (-18, 1, ax + 2), (0, -1, ax), (16, 0, ax - 7)], [19, 25, 24, 13], 711, 15, 0.3, (3.8, 6.6))
     X, Y, Z = m._grid()
-    ax = 24.0
-    n = noise3(m.g.shape, 30, 141)
-    u = np.clip((X + 32) / 64.0, 0, 1)                                   # 0 behind, 1 at the snout
-    wide = 28.5 * np.sqrt(np.clip(1 - ((X + 6) / np.where(X > -6, 39.0, 25.0)) ** 2, 0, 1)) * (1 - 0.16 * u)
-    high = wide * (0.80 - 0.10 * u)
-    zc = ax - 5.0 * u ** 2                                               # the snout hangs a little
-    a = np.arctan2(Y / np.maximum(wide, 0.1), (Z - zc) / np.maximum(high, 0.1))
-    swell = 0.045 * np.cos(5 * a + 0.7 * (n - 0.5))                      # five broad folds, running to the snout
-    d = np.hypot(Y / np.maximum(wide, 0.1), (Z - zc) / np.maximum(high, 0.1))
-    skull = (wide > 0.5) & (d < 0.95 + swell)
-    m.fill(skull, BARK)
-    m.fill(skull & (swell > 0.030), BARK3)
-    m.fill(skull & (swell < -0.034), BARK2)
-    m.fill(skull & (Z < zc - 0.45 * high), BARK2)
-    if broken:                                                           # split open, on its left
-        v = np.abs(noise3(m.g.shape, 16, 146) - 0.5)
-        raw = skull & (Y > 4) & (Y < 25) & (Z > zc + 3) & (X > -20) & (X < 9)
-        gap = np.hypot((X + 6) / 15.0, (Y - 13) / 9.0) < 1 + 0.35 * (noise3(m.g.shape, 8, 147) - 0.5)
-        m.fill(raw & gap, WOOD2)
-        m.g[raw & gap & (d > 0.80)] = 0
-        m.fill(raw & gap & (d <= 0.80) & (v < 0.07), GLOW2)
-        m.fill(raw & gap & (d <= 0.80) & (v < 0.03), GLOW)
-    for sd in (-1, 1):
-        ex, ey, ez, r = EYE
-        c = np.array((ex, sd * ey, ax + ez))
+    solid = m.g > 0
+    top = np.where(solid.any(axis=2), (np.where(solid, Z, -99.0)).max(axis=2), ax)
+    xs, ys = X[:, 0, 0], Y[0, :, 0]
+    eyes = []
+    for x, y, size in EYES:
+        for sd in (-1, 1):
+            eyes.append((np.array((x, sd * y, top[np.abs(xs - x).argmin(), np.abs(ys - sd * y).argmin()] - 0.5)), size, sd))
+    if broken:                                                           # split open down its left side, behind the eyes
+        line = 11 + 2.5 * np.sin(X * 0.35)
+        half = 6.5 * np.sqrt(np.clip(1 - ((X + 13) / 17.0) ** 2, 0, 1)) * (0.8 + 0.5 * noise3(m.g.shape, 8, 147))
+        deep = np.where(top > ax, top, ax)[:, :, None] - Z
+        gap = solid & (np.abs(Y - line) < half) & (Z > ax)
+        v = np.abs(noise3(m.g.shape, 12, 146) - 0.5)
+        m.fill(gap & (deep < 13), WOOD2)
+        m.fill(gap & (deep < 13) & (v < 0.09), GLOW2)
+        m.fill(gap & (deep < 13) & (v < 0.04), GLOW)
+        m.g[gap & (deep < 5.5 * (1 - (np.abs(Y - line) / np.maximum(half, 0.1)) ** 2) + 1)] = 0
+    for k, (c, size, sd) in enumerate(eyes):
         D = np.sqrt((X - c[0]) ** 2 + (Y - c[1]) ** 2 + (Z - c[2]) ** 2)
-        m.fill((D < r + 2.4) & skull, RIM)                                         # a dark hollow, and the eye in it
-        if shut:
-            m.fill(D < r + 1.2, BARK2)
-            m.fill((D < r + 1.5) & (np.abs(Z - c[2] + 0.6) < 0.7) & (X > c[0]), RIM)
+        m.fill((D < size + 2.0) & solid, RIM)                              # a dark hollow, and the eye in it
+        if broken and k == 3:                                            # one is out for good
+            m.g[(D < size) & (Z > c[2] - 1)] = 0
+        elif shut:
+            m.fill(D < size + 0.4, BARK2)
+            m.fill((D < size + 0.7) & (np.abs(X - c[0] - 0.8) < 0.7), RIM)
         else:
-            m.fill(D < r, GLOW2)
-            f = c + np.array((0.50, 0.42 * sd, 0.76)) * r * 0.8
-            m.fill((D < r + 0.1) & (np.sqrt((X - f[0]) ** 2 + (Y - f[1]) ** 2 + (Z - f[2]) ** 2) < r * 0.55), GLOW)
-        # the brow: one fold behind the eye, low and forward between the two
-        tube(m, [(4, sd * 25, ax + 4), (3, sd * 19, ax + 13), (7, sd * 11, ax + 18), (16, sd * 3.5, ax + 14), (26, sd * 2, ax + 6)],
-             [1.8, 4.2, 5.0, 4.4, 1.8], [BARK3, BARK3, BARK, BARK], n=40)
+            m.fill(D < size, GLOW2)
+            f = c + np.array((0.45, 0, 0.85)) * size * 0.8
+            m.fill((D < size + 0.1) & (np.sqrt((X - f[0]) ** 2 + (Y - f[1]) ** 2 + (Z - f[2]) ** 2) < size * 0.6), GLOW)
     return m
 
 
@@ -801,7 +788,7 @@ def point():
 
 
 PARTS = {"knot": knot, "knot_x": lambda: knot(True), "knot_s": shut_knot, "toes": toes, "toes_f": lambda: toes(True), "stump": stump,
-         "waist": waist, "neck": neck, "head": head, "head_x": lambda: head(True), "head_s": lambda: head(False, True), "head_xs": lambda: head(True, True),
+         "waist": waist, "head": head, "head_x": lambda: head(True), "head_s": lambda: head(False, True), "head_xs": lambda: head(True, True),
          "log": log, "knock": knock, "knock_x": lambda: knock(1), "hole": hole, "wreck": wreck, "rub": rub, "point": point}
 for _n, _make, _many in (("thigh", thigh, 3), ("shank", shank, 3), ("cap", cap, 2), ("seg", seg, 3), ("bough", bough, 3), ("leaf", leaf, 4)):
     PARTS.update({"%s_%d" % (_n, k): (lambda k=k, f=_make: f(k)) for k in range(_many)})

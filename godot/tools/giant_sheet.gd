@@ -373,14 +373,14 @@ func _stilt(v, o: Vector2, pose: String, yaw: float):
 			var p := o + Vector2((i % 6 - 2.5) * 175.0, (i / 6 - 1.8) * 210.0)
 			v.put("vx_gb_stilt_" + list[i], p, yaw, 1.0, Color(0, 0, 0, 1), 0.0, p.y)
 		return
-	var b := {"at": Vector3(o.x, o.y, Stilt.STAND * Stilt.VOX), "way": Stilt.axes(yaw), "feet": [], "turn": [0, 0, 0, 0, 0, 0, 0, 0], "sunk": [0, 0, 0, 0, 0, 0, 0, 0], "ground": func(_p): return 0.0, "order": o.y, "open": 0.25, "look": Vector3(cos(yaw), sin(yaw), -0.35), "lost": {}}
+	var b := {"at": Vector3(o.x, o.y, Stilt.STAND * Stilt.VOX), "way": Stilt.axes(yaw), "feet": [], "turn": [0, 0, 0, 0, 0, 0, 0, 0], "sunk": [0, 0, 0, 0, 0, 0, 0, 0], "ground": func(_p): return 0.0, "order": o.y, "look": Vector3(cos(yaw), sin(yaw), -0.35), "lost": {}}
 	b.lean = range(8).map(func(_i): return Vector3.ZERO)
 	for i in range(8):
 		var h := Stilt.home(o, yaw, i)
 		b.feet.append(Vector3(h.x, h.y, 0))
 	var f := Vector3(cos(yaw), sin(yaw), 0)
 	var r := Vector3(-f.y, f.x, 0)
-	b.head = Stilt.point(b, Vector3(56 if OS.get_environment("SW_FACE") == "" else 30, 0, 0))
+	b.head = Stilt.point(b, Vector3(30, 0, 0))
 	match pose:
 		"walk":
 			for i in [0, 3, 4]:
@@ -394,7 +394,7 @@ func _stilt(v, o: Vector2, pose: String, yaw: float):
 		"stuck":
 			b.feet[0] += f * 70.0 - Vector3(0, 0, 40)
 			b.way = Stilt.axes(yaw, -0.12, 0.08)
-			b.head = Stilt.point(b, Vector3(56, 4, -8))
+			b.head = Stilt.point(b, Vector3(30, 4, -5))
 		"sleep", "tree", "half", "opening":
 			var u: float = {"half": 0.62, "opening": 0.3}.get(pose, 1.0)
 			b.at.z = (lerpf(100.0, 112.0, u) + 13.0 * sin(PI * u)) * Stilt.VOX
@@ -404,29 +404,25 @@ func _stilt(v, o: Vector2, pose: String, yaw: float):
 			for i in range(8):
 				var a: float = yaw + [0.42, -0.35, 1.15, -1.3, 1.9, -2.05, 2.75, -2.65][i]
 				b.feet[i] = (b.feet[i] as Vector3).lerp(Vector3(o.x + cos(a) * 50.0, o.y + sin(a) * 50.0, 0), u)
-			b.head = Stilt.point(b, Vector3(lerpf(56.0, 46.0, u), 0, -3))
+			b.head = Stilt.point(b, Vector3(lerpf(30.0, 24.5, u), 0, -2))
 			b.look = Vector3(f.x * cos(-0.4 - 1.1 * u), f.y * cos(-0.4 - 1.1 * u), sin(-0.4 - 1.1 * u))
-			b.open = 0.0
 			b.shut = u > 0.6
 		"grab", "held":
 			b.at.z = 70.0 * Stilt.VOX
 			b.way = Stilt.axes(yaw, -0.25)
-			b.head = Stilt.point(b, Vector3(62, 0, -14))
+			b.head = Stilt.point(b, Vector3(33, 0, 2))
 			b.look = f + Vector3(0, 0, -0.55)
-			b.open = 1.0 if pose == "grab" else 0.05
-			b.head += Vector3(0, 0, 25)
 		"crawl":
 			b.at.z = 42.0 * Stilt.VOX
 			for i in range(8):
 				b.feet[i] = Vector3(o.x, o.y, 0) + (b.feet[i] - Vector3(o.x, o.y, 0)) * 1.25
-			b.head = Stilt.point(b, Vector3(58, 0, 0))
+			b.head = Stilt.point(b, Vector3(31, 0, 0))
 			b.look = f + r * 0.2 + Vector3(0, 0, -0.1)
 			b.lost = {"l0": true, "l3": true, "l5": true}
-			b.open = 0.8
 		"crash":
 			b.at.z = 32.0 * 1.5
 			b.way = Stilt.axes(yaw, -0.22, 0.16)
-			b.head = Stilt.point(b, Vector3(60, 6, 12))
+			b.head = Stilt.point(b, Vector3(32, 6, 7))
 			b.look = f + r * 0.2 + Vector3(0, 0, -0.08)
 			b.lost = {"l0": true, "l2": true, "l5": true}
 			for i in range(8):
