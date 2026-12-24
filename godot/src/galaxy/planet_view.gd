@@ -13,6 +13,17 @@ const ROCK_PX := 48               # sprite resolution; drawn at 10 to 22 world p
 const PlanetHD = preload("res://src/galaxy/planet_hd.gd")
 const GroundPlaces = preload("res://src/planets/ground_places.gd")
 const RING_SHADER := preload("res://shaders/ring.gdshader")
+const AURORA_SHADER := preload("res://shaders/aurora.gdshader")
+## Lights over the pole, per kind of planet: how strong on a quiet day, the
+## colour of their foot and of their top.
+const AURORAS := {
+	"magnetic": [1.0, Color("#7ac8ff"), Color("#d07aff")], "rogue": [0.85, Color("#58ffc4"), Color("#5a8aff")],
+	"anomalous": [0.75, Color("#ff7ae0"), Color("#7ae0ff")], "gas": [0.7, Color("#7affd8"), Color("#8a6aff")],
+	"crystalline": [0.6, Color("#ffb0f0"), Color("#9a8aff")], "frozen": [0.55, Color("#6affb0"), Color("#7a8aff")],
+	"toxic": [0.4, Color("#d8ff6a"), Color("#4affb0")], "temperate": [0.38, Color("#5affa0"), Color("#b06aff")],
+	"ocean": [0.38, Color("#5affc8"), Color("#8a6aff")], "volcanic": [0.3, Color("#ffb05a"), Color("#ff5a6a")],
+	"metallic": [0.25, Color("#ffe0a0"), Color("#8ad0ff")], "desert": [0.16, Color("#ff9a7a"), Color("#c86aff")]}
+const AURORA_QUAD := 1.24         # its quad, in planet radii
 const PX := 2.0
 const BODY := 0.88          # planet radius / planet quad half-size
 const SIZE := 0.5           # planet radius as a fraction of the ring's centre-line radius
@@ -25,6 +36,7 @@ const LAYERS := [[0.12, 900, 0.42], [0.06, 600, 0.62]]
 
 var g
 var planet_rect: ColorRect
+var aurora: ColorRect
 var ring_rect: ColorRect
 var orbit: Node2D           # habitat / industrial rings around the planet
 var debris: Node2D          # deep ring debris (parallax layers)
@@ -47,6 +59,12 @@ func _init(game):
 	planet_rect.material = hd.material
 	planet_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(planet_rect)
+	aurora = ColorRect.new()
+	aurora.material = ShaderMaterial.new()
+	aurora.material.shader = AURORA_SHADER
+	aurora.material.set_shader_parameter("shells", 7 if OS.has_feature("web") else 11)
+	aurora.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(aurora)
 	orbit = Node2D.new()
 	orbit.name = "Orbit"
 	orbit.draw.connect(_draw_orbit)
@@ -103,7 +121,15 @@ func set_planet(i: int):
 	radius = roundf(float(rg.r) * SIZE / PX) * PX
 	var half := roundf(radius / BODY / PX) * PX
 	planet_rect.size = Vector2(half, half) * 2.0
-	hd.show_planet(PlanetHD.describe(p))
+	var look: Dictionary = PlanetHD.describe(p)
+	hd.show_planet(look)
+	var am: ShaderMaterial = aurora.material
+	aurora.size = Vector2(radius, radius) * 2.0 * AURORA_QUAD
+	am.set_shader_parameter("body", 1.0 / AURORA_QUAD)
+	am.set_shader_parameter("pose", look.pose)
+	var al: Array = AURORAS.get(str(p.type), AURORAS.temperate)
+	am.set_shader_parameter("low", al[1])
+	am.set_shader_parameter("high", al[2])
 	var hm: ShaderMaterial = hd.material
 	hm.set_shader_parameter("body", radius / half)
 	hm.set_shader_parameter("ring_in", float(rg["in"]) / radius)
@@ -137,6 +163,7 @@ func step():
 	planet_rect.position = Vector2(c.x - planet_rect.size.x / 2.0, c.y - planet_rect.size.y / 2.0 / sy)
 	var pm0: ShaderMaterial = planet_rect.material
 	pm0.set_shader_parameter("tilt", look_tilt())
+	step_aurora(c, sy)
 	var rm0: ShaderMaterial = ring_rect.material
 	rm0.set_shader_parameter("sy", sy)
 	rm0.set_shader_parameter("occ_r", radius)
@@ -149,6 +176,26 @@ func step():
 	places.step()
 	orbit.queue_redraw()
 	debris.queue_redraw()
+
+## The lights over the pole: faint on a quiet day, and up to a storm when a
+## flare of the star gets here (space_weather.gd).
+func step_aurora(c: Vector2, sy: float):
+	var sky: Dictionary = g.bg.row if g.get("bg") != null else {}
+	var storm: float = g.bg.weather.aurora() if not sky.is_empty() else 0.0
+	var al: Array = AURORAS.get(str(g.db.planets[planet_i].type), AURORAS.temperate)
+	var k: float = al[0] * float(sky.get("lights", 1.0))
+	k = k * (0.55 + 0.12 * sin(g.time * 0.21)) + storm * (0.45 + 0.75 * k)
+	aurora.visible = k > 0.03 and planet_rect.visible
+	if not aurora.visible:
+		return
+	aurora.scale = Vector2(1.0, 1.0 / sy)
+	aurora.position = Vector2(c.x - aurora.size.x / 2.0, c.y - aurora.size.y / 2.0 / sy)
+	var am: ShaderMaterial = aurora.material
+	am.set_shader_parameter("power", k)
+	am.set_shader_parameter("storm", storm)
+	am.set_shader_parameter("clock", g.time if not g.settings.get("motion", false) else g.time * 0.2)
+	am.set_shader_parameter("tilt", look_tilt())
+	am.set_shader_parameter("light_dir", hd.material.get_shader_parameter("light_dir") if hd.material.get_shader_parameter("light_dir") != null else Vector3(-0.55, -0.6, 0.58))
 
 ## Orbital habitat ring (planet cleared) and the industrial ring megastructure,
 ## both circling the planet at its depth.
