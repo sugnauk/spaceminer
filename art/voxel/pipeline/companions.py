@@ -22,6 +22,8 @@ picked by godot/src/art/machines.gd:
   vx_bot_rollo  a rolling ball with a wide teal band; its small head stays
                 upright on top, one big round lens, two whisker antennae
   vx_bot_glim   hovering lantern: gold frame, a glowing face, two little arms
+  vx_bot_glimmer  the Oruun's gift: a plum orb with one gold eye, a crest and
+                a ring that rocks round it (factions/kith.gd hands it over)
   vx_emote_*    heart, note, bang, ask, beep, zap, star
 """
 import math
@@ -248,6 +250,56 @@ def glim(pose="", k=0):
     return m, 7
 
 
+# ================================================================ Glimmer
+
+
+def glimmer(pose="", k=0):
+    """A singing orb. Its ring rocks as it goes, its crest lifts when it is glad."""
+    m = Hull(26, 26, 22, 0.5)
+    X, Y, Z = m.X, m.Y, m.Z
+    cz, R = 9.0, 4.6
+    sh = {0: 0.5, 1: -0.5}[k] if pose == "look" else 0.0
+    c, s = math.cos(sh), math.sin(sh)
+    fx, fy = X * c + Y * s, -X * s + Y * c
+    d = np.sqrt(X ** 2 + Y ** 2 + (Z - cz) ** 2)
+    ball = d < R
+    m.fill(ball, "oru_plum")
+    m.fill(ball & (Z < cz - 2.6), "oru_plum2")
+    m.fill(ball & (np.abs(Z - cz + 1.5) < 0.45), "gold")
+    # its one eye
+    eye = np.hypot(fy, Z - cz - 0.4)
+    front = (fx > 1.5) & (d < R + 0.7)
+    m.fill(front & (eye < 3.2), "gold")
+    m.fill(front & (eye < 2.6), "oru_plum3")
+    if pose == "blink":
+        m.fill(front & (eye < 2.4) & (np.abs(Z - cz - 0.4) < 0.4), "oru_glow")
+    elif pose == "cheer":
+        m.fill(front & (eye < 2.5) & (np.abs(Z - cz - 1.1 + np.abs(fy) * 0.6) < 0.7), "oru_glow")
+    else:
+        m.fill(front & (eye < 2.1), "oru_glow")
+        m.fill(front & (np.hypot(fy + 0.7, Z - cz - 1.1) < 0.75), "fire_white")
+    # crest, swept back and up
+    up = {"cheer": 2.4 - 0.8 * k, "walk": -1.2}.get(pose, 0.0)
+    for q in (0, -1, 1):
+        a = (-1.0, q * 1.7, cz + 3.6)
+        b = (-3.4, q * 2.7, cz + (6.2 if q == 0 else 5.0) + up * 0.5)
+        e = (-6.4 + max(0.0, up), q * 3.4, cz + (7.6 if q == 0 else 5.6) + up)
+        m.tube(a, b, 1.15 if q == 0 else 0.9, "oru_lilac", yside=False)
+        m.tube(b, e, 0.75, "oru_lilac", yside=False)
+        tip = np.sqrt((X - e[0]) ** 2 + (Y - e[1]) ** 2 + (Z - e[2]) ** 2)
+        m.fill(tip < 0.95, "oru_pale")
+    # the ring
+    tx, ty = {"walk": (0.28, 0.14 * (1 if k else -1)), "look": (0.08, 0.2 * (1 if k else -1)), "cheer": (0.0, 0.3 * (1 if k else -1)), "work": (-0.2, 0.0)}.get(pose, (0.1, 0.0))
+    r = np.hypot(X, Y)
+    ring = (np.abs(r - 8.2) < 0.75) & (np.abs(Z - cz + 0.6 - X * tx - Y * ty) < 0.62)
+    m.fill(ring, "gold")
+    m.fill(ring & (np.mod(np.arctan2(Y, X) * 6 / math.pi + 0.4 * k, 3) < 0.7), "oru_glow")
+    if pose == "work":
+        # a note held on the thing it mends
+        m.fill((np.abs(X - 10.6) < 0.5) & (np.abs(np.hypot(Y, Z - cz) - 1.6 - 0.8 * k) < 0.45), "oru_glow")
+    return m, 9
+
+
 # ================================================================ signs
 
 
@@ -279,12 +331,12 @@ def sign(name):
 
 
 POSES = {"tink": {"walk": 4, "look": 2, "cheer": 2, "work": 2}, "rollo": {"walk": 8, "look": 2, "cheer": 2, "work": 2},
-         "glim": {"walk": 2, "look": 2, "cheer": 2, "work": 2}}
+         "glim": {"walk": 2, "look": 2, "cheer": 2, "work": 2}, "glimmer": {"walk": 2, "look": 2, "cheer": 2, "work": 2}}
 
 
 def models():
     out = {}
-    for kind, fn in (("tink", tink), ("rollo", rollo), ("glim", glim)):
+    for kind, fn in (("tink", tink), ("rollo", rollo), ("glim", glim), ("glimmer", glimmer)):
         out["vx_bot_" + kind] = fn
         out["vx_bot_%s_blink" % kind] = lambda fn=fn: fn("blink")
         for pose, n in POSES[kind].items():

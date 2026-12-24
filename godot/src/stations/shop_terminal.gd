@@ -16,7 +16,7 @@ const Creator := preload("res://src/stations/creator.gd")
 ## section it opens in. Outposts keep their short list.
 const LOOK := {"barber": ["barber", ""], "threads": ["threads", ""], "armour": ["armour", ""], "helmets": ["helmets", "helmet"]}
 ## Displays that are a terminal already: the shop's terminal is that one.
-const DESKS := ["catalogue", "decor_cat", "paintshop", "lawdesk", "missions"]
+const DESKS := ["catalogue", "decor_cat", "paintshop", "lawdesk", "missions", "kith"]
 
 ## A station shop's screen, when it has no desk() of its own: the character
 ## screen, or a list of what stands on its shelves (city_shop.gd `shelf`).

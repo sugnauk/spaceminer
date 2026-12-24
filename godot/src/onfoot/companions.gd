@@ -48,6 +48,9 @@ const KINDS := {
 		"desc": "A rolling ball bot with one big round lens and two whisker antennae."},
 	"glim": {"name": "Glim", "price": 60000.0, "model": "vx_bot_glim", "hover": true,
 		"desc": "A hovering lantern bot with a glowing face and two little arms."},
+	# given by the Oruun (factions/kith.gd), never sold: not in ORDER
+	"glimmer": {"name": "Glimmer", "price": 0.0, "model": "vx_bot_glimmer", "hover": true,
+		"desc": "A light the Oruun grew for you. Follows you aboard ships and bases too, and knows when a room is wrong (onfoot/glimmer.gd)."},
 }
 const ORDER := ["tink", "rollo", "glim"]
 ## Crew jobs (one engineer and one co-pilot per hull; gunners per turret).
@@ -124,19 +127,29 @@ func buy(kind: String) -> bool:
 	if lock != "":
 		g.notify(lock, Color("#ff8a4a"))
 		return false
+	if not kind in ORDER:
+		return false
 	var price := float(KINDS[kind].price)
 	if float(g.S.credits) < price:
 		g.notify("Not enough credits for a %s" % str(KINDS[kind].name), Color("#ff8a4a"))
 		return false
 	g.S.credits = float(g.S.credits) - price
+	var b := _add(kind)
+	g.notify("%s joins you. Give it a job (gunner, engineer, co-pilot) in the Pilot record (Ship window, U)" % str(b.name), Color("#8fe07a"))
+	return true
+
+## A present: it comes even when you have all the bots you can keep, and follows you at once.
+func gift(kind: String):
+	st().active = int(_add(kind).id)
+
+func _add(kind: String) -> Dictionary:
 	var s := st()
 	var b := {"id": int(s.next), "kind": kind, "name": default_name(kind), "chips": 0, "hull": -1, "slot": -1, "job": ""}
 	s.next = int(s.next) + 1
 	s.list.append(b)
 	if int(s.active) < 0:
 		s.active = int(b.id)
-	g.notify("%s joins you. Give it a job (gunner, engineer, co-pilot) in the Pilot record (Ship window, U)" % str(b.name), Color("#8fe07a"))
-	return true
+	return b
 
 func chip_price(b: Dictionary) -> float:
 	var c := int(b.get("chips", 0))
@@ -247,7 +260,7 @@ func on_job(job: String) -> Dictionary:
 	for b in owned():
 		if job_of(b) == job:
 			return b
-	return {}
+	return g.crew.as_bot(job) if g.get("crew") != null else {}      # no bot there: one of your crew (crew.gd)
 
 func engineer() -> Dictionary:
 	return on_job("engineer")

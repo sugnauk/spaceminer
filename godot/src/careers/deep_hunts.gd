@@ -6,15 +6,18 @@ extends RefCounted
 ## hub boards (entries()), taken from anywhere.
 ##
 ## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
-## glowing split in it stands off its planet. [Use] over the split takes you in
+## glowing split in it stands off its planet, or a bank of cloud with old bones
+## in it (BEASTS: the Moon worm first, then the Nebula leviathan, then
+## whichever you have killed less often). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
-## you LOAN for as long as you are inside; your own ship waits at the mouth.
+## you that beast's `loan` for as long as you are inside; your own ship waits
+## at the mouth.
 ## Thrown out or gone out, the job stays and it has healed when you return.
 ##
 ## Job fields: beast (a key of deep.gd PLACES), went (times you have been in).
 ## Store dhunts: {met, open {} (the one she has for you), next (play time she
-## may ring again), done (killed so far), husk {wi, p} (a dead moon, drawn
-## until you leave)}.
+## may ring again), done (killed so far), kills {beast: n}, husk {wi, p, beast}
+## (its dead place, drawn until you leave)}.
 
 const Hunts := preload("res://src/careers/big_hunts.gd")
 
@@ -22,17 +25,32 @@ const KIND := "deep"
 const MINUTES := 14.0
 const EVERY := 3.0
 const GAP := 600.0                # play-time s from one hunt to the next call
-const LOAN := "partisan"
 const REACH := 210.0              # this close to the split you can go in
 const SCALE := 1.25               # units a texel of the moon's pictures (art/voxel/pipeline/moon_outside.py)
 const COL := Hunts.COL
 
-const HELLO := "Hedda again. Do you own anything small, pilot? There's a dead moon that isn't dead. It's split down the side, it glows, and the last crew who flew in to look only got as far as the first bend."
-const FOUND := ["Another moon's started to glow. They find each other's nests, I think. This one will be older.",
-	"I've a survey crew here who swear a moon breathed on them. I believe them. Bring something small."]
-const TAKE := "Something small, mind. If yours won't fit I'll have a fighter waiting at the mouth. Watch the walls: they light up before it comes through."
-const BACK := "You're out. Good. It'll have mended by the time you go back in, but you know its ways now, and it doesn't know yours."
-const DONE := "The light's gone out of that moon. I watched it go. Forty years, and I never thought of hunting one from a chair."
+## What each is about: the ship she lends, the picture of the place from space
+## (assets/deep/<look>_on, _off.webp), and what is said of it.
+const BEASTS := {
+	"moon": {"loan": "partisan", "look": "moon", "model": "vx_dp_worm_head",
+		"job": "Kill what lives inside the split moon off %s. Small ships only", "into": "the split", "enter": "Fly into the split", "label": "THE SPLIT MOON",
+		"steps": ["Fly into the split in the moon", "Kill the Moon worm"],
+		"hello": ["Hedda again. Do you own anything small, pilot? There's a dead moon that isn't dead. It's split down the side, it glows, and the last crew who flew in to look only got as far as the first bend."],
+		"found": ["Another moon's started to glow. They find each other's nests, I think. This one will be older.",
+			"I've a survey crew here who swear a moon breathed on them. I believe them. Bring something small."],
+		"take": "Something small, mind. If yours won't fit I'll have a %s waiting at the mouth. Watch the walls: they light up before it comes through.",
+		"back": "You're out. Good. It'll have mended by the time you go back in, but you know its ways now, and it doesn't know yours.",
+		"done": "The light's gone out of that moon. I watched it go. Forty years, and I never thought of hunting one from a chair."},
+	"nebula": {"loan": "tern", "look": "nebula", "model": "vx_dp_levi_skull",
+		"job": "Kill the Nebula leviathan in the cloud off %s. Small ships only", "into": "the bones", "enter": "Fly in through the bones", "label": "THE OLD ONE'S BONES",
+		"steps": ["Fly in through the bones of the old one", "Kill the Nebula leviathan"],
+		"hello": ["Hedda. I've got a cloud here with a skeleton in it as long as a station, and something is swimming under it with its lights on. The bones died of old age, pilot. The other one hasn't."],
+		"found": ["There's gold light moving under a cloud again, and two haulers stuck fast in the bones on the way in. Bring something small.",
+			"Another set of old bones, another cloud. They go home to die, I think, and the young ones move in."],
+		"take": "Haulers wedge in those ribs, so go small. If yours won't fit I'll have a %s waiting. When the cloud lights up under you, don't be there.",
+		"back": "Spat you out, did it? It'll be whole again when you go back, but it hasn't learned a thing. You have.",
+		"done": "All its lamps went out, one after another. I'm told you came out of the side of it. I'm not going to ask."},
+}
 
 var g
 var store_key := "dhunts"
@@ -47,7 +65,7 @@ func _init(game):
 	rng.randomize()
 
 func store_default() -> Dictionary:
-	return {"met": false, "open": {}, "next": 0.0, "done": 0, "husk": {}}
+	return {"met": false, "open": {}, "next": 0.0, "done": 0, "kills": {}, "husk": {}}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	s.merge(store_default())
@@ -86,25 +104,44 @@ func ring() -> bool:
 	if not unlocked() or not (st().open as Dictionary).is_empty() or not active().is_empty():
 		return false
 	st().open = make()
-	g.bhunts.say(FOUND[rng.randi() % FOUND.size()] if bool(st().met) else HELLO)
+	var of := about(st().open)
+	var lines: Array = of.found if int(st().kills.get(str(st().open.beast), 0)) > 0 else of.hello
+	g.bhunts.say(lines[rng.randi() % lines.size()])
 	st().met = true
 	g.notify("%s has a hunt for a small ship. See Contracts" % g.people.name_of(Hunts.WHO), COL)
 	return true
 
+static func about(o: Dictionary) -> Dictionary:
+	return BEASTS.get(str(o.get("beast", "moon")), BEASTS.moon)
+
+## The one you have killed least, in the order of BEASTS. (Before there were
+## two, every kill was a Moon worm.)
+func next_beast() -> String:
+	var n: Dictionary = st().kills
+	if n.is_empty() and int(st().done) > 0:
+		n["moon"] = int(st().done)
+	var best := ""
+	for k in BEASTS:
+		if best == "" or int(n.get(k, 0)) < int(n.get(best, 0)):
+			best = k
+	return best
+
 ## Each one is older than the last: Standard first, Elite from the fourth.
-func make(tier := -1) -> Dictionary:
+func make(tier := -1, beast := "") -> Dictionary:
 	var jb = g.jobs
+	if beast == "":
+		beast = next_beast()
 	if tier < 0:
 		tier = clampi(1 + int(st().done), 1, jb.TOP)
 	var wi: int = jb.site_for_tier(tier)
 	var c: Dictionary = g.S.contracts
-	var o := {"id": int(c.get("next", 1)), "faction": "", "kind": KIND, "beast": "moon", "res": -1, "n": 0, "planet": wi, "sector": -1, "key": "", "tier": tier,
+	var o := {"id": int(c.get("next", 1)), "faction": "", "kind": KIND, "beast": beast, "res": -1, "n": 0, "planet": wi, "sector": -1, "key": "", "tier": tier,
 		"site": g.mothers.clear_spot(wi, jb.rim_pos(wi)), "who": Hunts.WHO, "went": 0}
 	c.next = int(o.id) + 1
-	o.text = "Kill what lives inside the split moon off %s. Small ships only" % jb.place_name(wi)
+	o.text = str(BEASTS[beast].job) % jb.place_name(wi)
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var reward := {"credits": g.pay.tidy(g.pay.job_pay(tier, MINUTES * jb.travel_mult(wi))), "items": jb.merge_items(jb.craft_reward(tier, top), jb.craft_reward(tier, top)), "rep": 0.0}
-	jb.maybe_blueprint({"tier": maxi(tier, 2) if int(st().done) > 0 else 3}, reward)      # the first always has one
+	jb.maybe_blueprint({"tier": maxi(tier, 2) if int(st().kills.get(beast, 0)) > 0 else 3}, reward)      # the first of each always has one
 	o.reward = reward
 	return o
 
@@ -116,7 +153,7 @@ func take() -> bool:
 	g.S.contracts.active.append(o)
 	g.jobs.record(o, "taken")
 	g.jobs.on_accept(o)
-	g.bhunts.say(TAKE)
+	g.bhunts.say(str(about(o).take) % loan_name(o))
 	return true
 
 ## You dropped it (jobs.on_abandon): she keeps it for you.
@@ -131,7 +168,7 @@ func entries(app) -> Array:
 	var e: Dictionary = app._e("deep:" + str(o.id), "combat", str(o.text), g.ui.job_reward_text(o, true), g.people.name_of(Hunts.WHO), false)
 	e.job = o
 	e.sig = true
-	e.desc = "%s  ·  %s" % [g.jobs.KIND_NAMES[KIND], "Your ship fits" if fits() else "She lends you a %s: yours is too big" % loan_name()]
+	e.desc = "%s  ·  %s" % [g.jobs.KIND_NAMES[KIND], "Your ship fits" if fits() else "She lends you a %s: yours is too big" % loan_name(o)]
 	e.log = g.jobs.log_key(o)
 	e.tier = int(o.tier)
 	e.where = "Around " + str(g.db.planets[int(o.planet)].name)
@@ -147,21 +184,21 @@ func entries(app) -> Array:
 func fits() -> bool:
 	return str(g.db.hull(int(g.S.hull_id)).cls) == g.deep.CLS
 
-func loan() -> int:
+func loan(o: Dictionary) -> int:
 	for i in range(g.db.data.HULLS.size()):
-		if str(g.db.hull(i).key) == LOAN:
+		if str(g.db.hull(i).key) == str(about(o).loan):
 			return i
 	return int(g.S.hull_id)
 
-func loan_name() -> String:
-	return str(g.db.hull(loan()).name)
+func loan_name(o: Dictionary) -> String:
+	return str(g.db.hull(loan(o)).name)
 
 ## interact.gd: over the split.
 func prompt() -> Dictionary:
 	var o := active()
 	if o.is_empty() or int(o.planet) != int(g.S.current) or (g.S.player as Vector2).distance_to(o.site) > REACH:
 		return {}
-	return {"kind": "deep", "text": "Fly into the split" if fits() else "Take Hedda's %s into the split" % loan_name(), "short": "GO IN", "pos": o.site,
+	return {"kind": "deep", "text": str(about(o).enter) if fits() else "Take Hedda's %s into %s" % [loan_name(o), about(o).into], "short": "GO IN", "pos": o.site,
 		"held": "Lose whoever is after you first" if g.pilot.engaged() else "", "run": func(): return go_in()}
 
 func go_in() -> bool:
@@ -169,7 +206,7 @@ func go_in() -> bool:
 	if o.is_empty() or g.deep.inside():
 		return false
 	o.went = int(o.get("went", 0)) + 1
-	g.deep.enter(str(o.beast), {"tier": int(o.tier) + 1, "hull": -1 if fits() else loan(), "on_end": func(how: String): came_out(how)})
+	g.deep.enter(str(o.beast), {"tier": int(o.tier) + 1, "hull": -1 if fits() else loan(o), "on_end": func(how: String): came_out(how)})
 	return true
 
 func came_out(how: String):
@@ -177,23 +214,25 @@ func came_out(how: String):
 	if o.is_empty():
 		return
 	if how != "won":
-		g.bhunts.say(BACK)
+		g.bhunts.say(str(about(o).back))
 		return
+	next_beast()                      # (counts what you killed before kills were kept)
 	st().done = int(st().done) + 1
 	st().next = g.bhunts.now() + GAP
-	st().husk = {"wi": int(o.planet), "p": o.site}
+	st().kills[str(o.beast)] = int(st().kills.get(str(o.beast), 0)) + 1
+	st().husk = {"wi": int(o.planet), "p": o.site, "beast": str(o.beast)}
 	g.economy.complete(o)
-	g.bhunts.say(DONE)
+	g.bhunts.say(str(about(o).done))
 
 # -------------------------------------------------------- where, what, looks
 
 func target(o: Dictionary) -> Dictionary:
-	return {"planet": int(o.planet), "p": o.site, "label": "THE SPLIT MOON"}
+	return {"planet": int(o.planet), "p": o.site, "label": str(about(o).label)}
 
 func steps(o: Dictionary, here: bool, go: String) -> Array:
-	return [[go, here], ["Fly into the split in the moon", false], ["Kill the Moon worm", false]]
+	return [[go, here]] + (about(o).steps as Array).map(func(q): return [q, false])
 
-## The moon itself, a picture under the ships; the light in it comes and goes
+## The moon itself, or the cloud, a picture under the ships; the light in it comes and goes
 ## slowly, as if it breathed, until what makes it is dead.
 func look():
 	var o := active()
@@ -205,12 +244,17 @@ func look():
 		if moon != null:
 			moon.visible = false
 		return
+	var what := str(about(o if alive else husk).look)
+	if moon != null and str(moon.get_meta("look")) != what:
+		moon.queue_free()
+		moon = null
 	if moon == null and not g.smoke:
 		moon = Node2D.new()
+		moon.set_meta("look", what)
 		moon.show_behind_parent = true
 		for k in ["off", "on"]:
 			var q := Sprite2D.new()
-			q.texture = load("res://assets/deep/moon_%s.webp" % k)
+			q.texture = load("res://assets/deep/%s_%s.webp" % [what, k])
 			q.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 			moon.add_child(q)
 		g.add_child(moon)

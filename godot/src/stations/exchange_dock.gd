@@ -18,6 +18,7 @@ const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
 const LiftRide := preload("res://src/stations/lift_ride.gd")
 const TramLines := preload("res://src/stations/tram_lines.gd")
+const Air := preload("res://src/art/air.gd")
 const TubeDeck := preload("res://src/stations/tube_deck.gd")
 const StationPlans := preload("res://src/stations/station_plans.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
@@ -870,6 +871,7 @@ func _swap(path: String, opts: Dictionary):
 	node = ps.instantiate()
 	stage.add_child(node)
 	node.setup(g, opts)
+	Air.mount(g, node)
 	if opts.has("mother"):
 		g.wjobs.docked(str(opts.mother))
 	if first:

@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_trophy_worm",
  "voxel": 1.5,
- "w": 148,
- "h": 146,
+ "w": 142,
+ "h": 140,
  "pad": 1,
- "depth": 106,
+ "depth": 110,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

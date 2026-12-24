@@ -538,12 +538,15 @@ func test_day():
 	# cleaners and guards, day and night
 	var on := func(k: String): return d.staff.filter(func(n): return str(n.duty.kind) == k and str(n.state) != "gone")
 	ok(on.call("clean").size() == d.CLEANERS and on.call("guard").size() == d.PAIRS * 2, "cleaners and guards are about")
-	var from: Array = d.staff.map(func(n): return n.p)
-	var c: Dictionary = on.call("clean")[0]
-	_stand(room, c.p + Vector2(50, 0))
-	_live(room, 40.0)
-	ok(range(from.size()).filter(func(i): return (d.staff[i].p as Vector2).distance_to(from[i]) > 12.0).size() >= from.size() - 2, "and walk their rounds")
-	ok(d.arms(c, true).begins_with("sweep"), "broom in hand")
+	var still: Array = []                  # (people far from you wait where they are, so look in on each)
+	for n in on.call("clean") + on.call("guard"):
+		var from: Vector2 = n.p
+		_stand(room, from + Vector2(50, 0))
+		_live(room, 20.0)
+		if (n.p as Vector2).distance_to(from) <= 12.0:
+			still.append(str(n.duty.kind))
+	ok(still.size() <= 1, "and walk their rounds (stood still: %s)" % [still])
+	ok(d.arms(on.call("clean")[0], true).begins_with("sweep"), "broom in hand")
 	_at_hour(2.0)
 	d.settle()
 	ok(on.call("clean").size() == d.CLEANERS and d.arms(on.call("guard")[0], true) == "torch", "at night too, with a torch")

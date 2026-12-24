@@ -889,7 +889,7 @@ func use(what: String, ref):
 		"unload":
 			_unload()
 		"cut":
-			h.hold("cut", on(cars[2], Vector2(-32, 34)), CUT_T, "Cutting the lock", _open, 46.0, "cut")
+			h.hold("cut", on(cars[2], Vector2(-32, 34)), CUT_T / g.kith.cut_k(), "Cutting the lock", _open, 46.0, "cut")
 		"burn":
 			h.hold("burn", h.me(), BURN_T, "Setting it alight", func(): _burn(ref), 40.0)
 		"go":

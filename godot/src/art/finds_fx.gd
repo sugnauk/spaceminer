@@ -169,7 +169,7 @@ func pod_angle(r: Dictionary) -> float:
 	return adrift(int(r.id), float(g.time), 0.16)[0]
 
 func _pods(v, wi: int, t: float):
-	for r in g.roles.rescues():
+	for r in g.roles.rescues() + g.crew.pods():
 		if r.aboard or int(r.wi) != wi or not g.drawer.visible(r.p, 60.0):
 			continue
 		var how := adrift(int(r.id), t, 0.16)

@@ -63,9 +63,12 @@ func fresh():
 		g.msiege.clear()
 	g.mothers.clear()
 	g.dens.clear()
+	g.kith.clear()
+	g.ojobs.clear()
 	g.chop.clear()
 	g.heists.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
+	g.crew.rng.seed = 8181       # your crew: haggling, where pods drift
 	g.legacy.clear()
 	g.entrances.clear()
 	if g.get("finale") != null:
@@ -113,6 +116,7 @@ const GROUPS := {
 	"relay": "res://src/tests/tests_relay.gd",
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
+	"mining": "res://src/tests/tests_mining.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",
 	"duels": "res://src/tests/tests_duels.gd",
@@ -129,6 +133,7 @@ const GROUPS := {
 	"casting": "res://src/tests/tests_casting.gd",
 	"streets": "res://src/tests/tests_streets.gd",
 	"adverts": "res://src/tests/tests_adverts.gd",
+	"air": "res://src/tests/tests_air.gd",
 	"wear": "res://src/tests/tests_wear.gd",
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
@@ -146,10 +151,12 @@ const GROUPS := {
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"dens": "res://src/tests/tests_dens.gd",
+	"kith": "res://src/tests/tests_kith.gd",
 	"legacy": "res://src/tests/tests_legacy.gd",
 	"station": "res://src/tests/tests_station.gd",
 	"msiege": "res://src/tests/tests_msiege.gd",
 	"mend": "res://src/tests/tests_mend.gd",
+	"crew": "res://src/tests/tests_crew.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"act3": "res://src/tests/tests_act3.gd",
 	"light": "res://src/tests/tests_light.gd",

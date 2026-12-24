@@ -61,7 +61,7 @@ func step(dt: float):
 		if kit != null:
 			kit.off()
 		kit = KITS[key].new(self) if key != "" else null
-		if kit != null and was == "" and s.t < 5.0 and not g.smoke and not s.enemies.is_empty():
+		if kit != null and s.pair.key == "" and was == "" and s.t < 5.0 and not g.smoke and not s.enemies.is_empty():
 			g.notify("Whole %s set on: %s for its %s" % [str(g.personal.Suits.SETS[key].name), g.controls.label("melee"), title(key)], col())
 	for e in s.enemies:
 		if float(e.get("floored", 0.0)) > 0.0:
