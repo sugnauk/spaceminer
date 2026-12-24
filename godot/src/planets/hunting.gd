@@ -458,7 +458,7 @@ func step(a: Dictionary, dt: float) -> bool:
 	var far := d.length()
 	var own: bool = a.kind in Beasts.KINDS
 	if a.st == "calm":
-		var near: float = Beasts.LURK if a.kind == "mirejaw" else (NOTICE * sc.see_mult() if not tg.has("who") else FOE_NOTICE)
+		var near: float = Beasts.LURK if a.kind == "mirejaw" else (NOTICE * sc.see_mult() * sc.g.runs.scent() if not tg.has("who") else FOE_NOTICE)
 		if a.temper == "hunter" and not off and far < near and sc.los(a.p, tp):
 			_rouse(a)
 		return own and beasts.rest(a, dt)

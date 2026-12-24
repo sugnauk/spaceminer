@@ -191,19 +191,23 @@ static func side_col(side: String) -> Color:
 ## a fixer's hood, a broker's headset, a hunter's visor), the Vharr are not
 ## human at all.
 static func face(who: String, role: String, side: String, scale := 5) -> TextureRect:
-	var key := "%s|%s|%s|%d" % [who, role, side, scale]
-	if not _faces.has(key):
-		var px := FACE_N * scale / 2
-		var pic := Cast.portrait(who if Cast.has(who) else Cast.key_of(who))      # the stories' own people
-		_faces[key] = pic if pic != null else DPITexture.create_from_string(_face_svg(who, role, side, px))
 	var r := TextureRect.new()
-	r.texture = _faces[key]
+	r.texture = face_pic(who, role, side, scale)
 	r.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	r.custom_minimum_size = Vector2.ONE * (FACE_N * scale / 2)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+## The picture by itself (the radio card draws it too).
+static func face_pic(who: String, role: String, side: String, scale := 5) -> Texture2D:
+	var key := "%s|%s|%s|%d" % [who, role, side, scale]
+	if not _faces.has(key):
+		var px := FACE_N * scale / 2
+		var pic := Cast.portrait(who if Cast.has(who) else Cast.key_of(who))      # the stories' own people
+		_faces[key] = pic if pic != null else DPITexture.create_from_string(_face_svg(who, role, side, px))
+	return _faces[key]
 
 static func _face_svg(who: String, role: String, side: String, px: int) -> String:
 	var rng := RandomNumberGenerator.new()

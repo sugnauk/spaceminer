@@ -8,7 +8,8 @@ const Style := preload("res://src/ui/ui_style.gd")
 const Kit := preload("res://src/ui/ui_kit.gd")
 const PageKit := preload("res://src/ui/page_kit.gd")
 const ICONS := {"tail": "onfoot", "chase": "onfoot", "witness": "onfoot", "rooftop": "combat", "afterhours": "onfoot", "clear": "combat", "hostage": "onfoot", "rescue": "onfoot", "defend": "combat",
-	"escort": "onfoot", "bounty": "combat", "salvage": "salvage", "convoy": "combat", "settle": "combat", "ride": "combat", "hulk": "combat", "refinery": "combat", "nest": "combat", "assault": "combat", "fallen": "salvage", "jumpers": "combat"}
+	"escort": "onfoot", "bounty": "combat", "salvage": "salvage", "convoy": "combat", "settle": "combat", "ride": "combat", "hulk": "combat", "refinery": "combat", "nest": "combat", "assault": "combat", "fallen": "salvage", "jumpers": "combat",
+	"raid": "combat", "strike": "combat", "beam": "onfoot", "hunt": "onfoot"}
 
 static func build(g, key: String, w: float) -> VBoxContainer:
 	var runs = g.runs
