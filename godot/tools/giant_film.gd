@@ -6,8 +6,9 @@ extends SceneTree
 ## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
 ## swallow, death, dead, snaps, breach_late, arch, plough, slam, slam_late,
 ## sweep, sweep_back, strike_late, tail_late, gasp, roar. For the Hillback put hill: in front: hill:signs, bait,
-## crag, camp, map, sleep, wake, walk, charge, crash, wall, stamp, shake, hook,
-## sweep, burst, pant, run, last, roar, gulp, death, dead. For the Ice kraken
+## crag, camp, map, sleep, wake, walk, charge, charge_late, crash, wall, stamp,
+## stamp_late, tread, hook, hook_back, whip, rake, shake, drop, sap, burst, wind,
+## stuck, pant, run, last, roar, gulp, death, dead. For the Ice kraken
 ## put kraken: in front: kraken:signs, sign1, sign2, bait, camp, map, lurk, wake,
 ## punch, slam, floe, sweep, throw, cut, surface, ram, crash, loom, gulp, fall,
 ## run, last, snap, slap, spit, death, dead. For the Storm ray put ray: in
@@ -239,24 +240,18 @@ func _setup_hill(h):
 			w.yaw = -1.35
 			w._plant()
 			w._paw(spot)
-		"stamp":
-			spot = w.p + Vector2(230, 130)
-			w._stamp()
-		"shake":
-			w._shake()
-		"hook":
-			spot = w.p + Vector2(230, 110)
-			w._hook()
-		"sweep":
-			w.yaw = 0.5
-			w._plant()
-			spot = w.p - Vector2(230, 60)
-			w._sweep()
+		"stamp", "stamp_late", "tread", "hook", "hook_back", "whip", "rake", "shake", "drop", "sap", "charge_late":
+			w.changed = what in ["drop", "sap", "charge_late"]
+			spot = w.p + (Vector2(330, 150) if what in ["rake", "drop", "sap", "charge_late"] else Vector2(240, 120))
+			room.player.p = spot
+			w.brain.seq = ["hook", "hook_back"] if what == "hook_back" else [what]
+			w.brain.ending = "stuck" if what == "rake" else "pant" if w.changed else "wind"
+			w._next()
 		"burst":
 			w._burst()
-		"pant":
-			w.changed = true
-			w._to("pant")
+		"pant", "wind", "stuck":
+			w.changed = what == "pant"
+			w._open(what)
 		"run":
 			w.hp = w.top * 0.2
 			w._run()
@@ -269,7 +264,9 @@ func _setup_hill(h):
 			w._plant()
 			spot = h.lair + Vector2(130, 300)
 			w._to("last")
-			w.turn = 0
+			if what != "last":
+				w.brain.seq = ["roar"]
+				w.brain.ending = "pant"
 	room.player.p = spot
 
 func _setup_ray(h):
