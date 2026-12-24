@@ -23,7 +23,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `buildkit` (parts for any building: wall and roof textures, windows, shop fronts, roofs) + `city_plain` (ordinary housing of every capital, a row a kind) + `city_skins` (each city's colours for it) + `city_towers` (the towers behind every capital, the port's terminal and control tower) + `city_houses` (builds them all; the neon cities' feature buildings) + `city_hive` (the Vharr city's, grown) + `city_rust` (the furnace cities') + `city_ice` (the ice cities') + `city_sand` (the walled desert cities') + `city_glass` (the crystal cities')
 - `wonders` + `wonders_cities` + `wonder_kit` (the one great piece of each place and its small finds; the capitals' machines, water and gardens; what they are drawn with)
 - `flagship` (the walk-in flagship stores of an outpost: floors, walls, showpieces, forge, build berth) + `flagship_halls` (their armour hall and food hall: the giant suit in parts, fitting bay, press, the fire and its belt of dishes)
-- `outpost_homes` (two houses for every planet outpost with its own plan) + `outpost_marks` (their landmarks) + `outpost_bridges` (their bridges, piece by piece)
+- `outpost_homes` (two houses for every planet outpost with its own plan) + `outpost_marks` (their landmarks) + `outpost_bridges` (their bridges, piece by piece) + `outpost_second` (houses, landmarks, tracks and walls of the second nine)
 - `deserted`
 - `facility`
 - `bunker`
@@ -431,7 +431,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - dropships
 - wilds
 - outposts
-- towns + `towns/` (planet outposts, a plan each: `TOWNS`, tools in `kit.gd`, bridges in `bridges.gd`, a file per region)
+- towns + `towns/` (planet outposts, a plan each: `TOWNS`, paving `PAVES`; tools in `kit.gd`, bridges, tracks and walls in `bridges.gd`, a file per region)
 - wild_depth (open ground: outcrops, gullies, landforms, camps, bunkers, caves)
 - flagship → `scene.store` (an outpost's walk-in stores: gun hall with a forge, ship maker's yard; layouts, floors, ships, staff, moving parts) + flagship_halls → `scene.store.halls` (its armour hall and food hall)
 - claim_depth (footings, trenches, pipe racks, shadows on claims, outposts and landing zones)

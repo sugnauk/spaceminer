@@ -5,7 +5,8 @@ extends RefCounted
 ##   towns/kit.gd                 drawing tools: areas, roads, decks, houses, pads
 ##   towns/<region>.gd            the plans: <name>_land() shapes the ground,
 ##                                <name>_town() puts the place on it
-## Models: outpost_homes.py (two houses a town), outpost_marks.py (landmarks), outpost_bridges.py.
+## Models: outpost_homes.py (two houses a town), outpost_marks.py (landmarks), outpost_bridges.py;
+## outpost_second.py has the houses and landmarks of the second nine.
 ##   towns/bridges.gd             bridges you walk over, with what they cross in view below
 ## `about` is the first sentence of the outpost's description.
 
@@ -30,6 +31,39 @@ const TOWNS := {
 		"about": "A clan town along a canyon road, by the chained stone where crews swear their oaths."},
 	"outpost_tradewind": {"in": "traders", "size": Vector2i(144, 104), "stores": ["food", "yard"],
 		"about": "Houses on stilts across a string of islands, with causeways between them and a lighthouse at the end."},
+	"outpost_cryos": {"in": "frontier", "size": Vector2i(124, 98), "stores": ["food", "suits"],
+		"about": "A railway town. The snow plough stands at the platform with steam up, waiting for the next fall."},
+	"outpost_rime": {"in": "concord", "size": Vector2i(132, 100), "stores": ["yard", "arms"],
+		"about": "A timber town in the bend of a frozen river. Logs slide down from the hills to a sawmill that never stops."},
+	"outpost_glasswater": {"in": "concord", "size": Vector2i(120, 100), "stores": ["food", "arms"],
+		"about": "Water gardens on three steps, with a glasshouse in the middle that is lit all night."},
+	"outpost_tribune": {"in": "concord", "size": Vector2i(120, 104), "stores": ["arms", "suits"],
+		"about": "A jungle town under a dam, on both banks of the river it lets through."},
+	"outpost_shale": {"in": "rust", "size": Vector2i(136, 114), "stores": ["arms", "suits"],
+		"about": "A five-sided fort, with a dry ditch round it and a siege gun nobody has fired in forty years."},
+	"outpost_wakefall": {"in": "rust", "size": Vector2i(128, 94), "stores": ["yard"],
+		"about": "A ship came down here and dug a furrow. The town lives in it, and off what is left of her."},
+	"outpost_pyre": {"in": "rust", "size": Vector2i(124, 108), "stores": ["food", "yard"],
+		"about": "A hill with a fire on top that ships steer by, and a road that winds up to it between the houses."},
+	"outpost_slagheap": {"in": "rust", "size": Vector2i(124, 100), "stores": ["arms", "suits"],
+		"about": "A works town between hills of slag. Conveyors add to them day and night."},
+	"outpost_cradle": {"in": "vharr", "size": Vector2i(120, 100), "stores": ["arms"],
+		"about": "A Vharr town wound like a shell round a cradle of ribs, where one great egg sleeps."},
+}
+## What roads and yards are laid with (shaders/yard_stone.gdshaderinc): kind (1 raked gravel with
+## edging stones, 2 cobbles, 3 bricks laid zigzag, 4 boards, 5 basalt columns, 6 hull plates,
+## 7 bricks in rows, 8 scales of shell), three
+## tones and what lies in the joints (rows of voxlib.MATERIALS). Not here: plain slabs.
+const PAVES := {
+	"cryos": [4, 34, 33, 36, 126],
+	"rime": [4, 141, 153, 142, 142],
+	"glasswater": [1, 128, 60, 129, 126],
+	"tribune": [2, 36, 33, 129, 138],
+	"shale": [3, 140, 140, 60, 124],
+	"wakefall": [6, 7, 8, 69, 135],
+	"pyre": [5, 135, 34, 6, 137],
+	"slagheap": [7, 45, 69, 152, 35],
+	"cradle": [8, 6, 35, 34, 9],
 }
 const ALL := ["arms", "yard", "suits", "food"]
 const NAMES := {"arms": "a gun hall", "yard": "a ship yard", "suits": "an armour hall", "food": "a food hall"}
@@ -66,6 +100,8 @@ static func begin(m: Dictionary, site: Dictionary):
 	m.bridges = []
 	m.vents = []
 	m.field = Rect2i()
+	if PAVES.has(_name(site)):
+		m.stone = PAVES[_name(site)]
 	_plan(site).seeded(int(site.get("seed", 1)))
 
 static func land(m: Dictionary, site: Dictionary):
@@ -87,7 +123,7 @@ static func draw(s, v):
 		var z: float = ((Gen.BASE_H + float(k.up) * Gen.LEVEL_H) * Gen.VOX if k.has("up") else s.ground_lift(p)) + float(k.get("z", 0.0))
 		if k.has("model"):
 			var n := int(k.get("n", 1))
-			v.put(str(k.model) + ("_%d" % (int(s.t * float(k.fps)) % n) if n > 1 else ""), p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, p.y + float(k.get("order", 0.0)))
+			v.put(str(k.model) + ("_%d" % posmod(int(s.t * float(k.fps)), n) if n > 1 else ""), p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, p.y + float(k.get("order", 0.0)))
 		if k.has("light"):
 			var q := p
 			if k.has("sweep"):               # a lamp that goes round
