@@ -8,7 +8,7 @@ how a nose is built.
 | castellan | the works of a tower clock, going round flat on the floor |
 | consul | a cellar: racks of bottles, and a trolley with one on ice |
 | kingfisher | an orange dinghy ready to go, rings, flares |
-| floe | a plunge tub in the ice, a stove, snowshoes, a log pile |
+| floe | the harpoon's winch across the bow, the ice radar in the bank behind it |
 | aurelia | a spinning wheel among baskets of wool |
 | bullock | a copper still and its barrels |
 | percheron | tack room: saddle, bales, a wagon wheel |
@@ -16,10 +16,8 @@ how a nose is built.
 | cataphract | the dog's basket |
 | chamberlain | small drones in their cradles, one opened up |
 | lifeline | the oxygen garden: green water, bubbling |
-| wraith | raked sand, three stones and a small tree |
 | quarryman | marble, half cut, and the arch it is for |
 | packhorse | the parcel belt, coming round from the chute |
-| lodestar | the inside of one enormous geode |
 | scrapjaw | traffic lights, hubcaps and other people's signs |
 """
 import math
@@ -27,7 +25,10 @@ import random
 
 import numpy as np
 
+import bow_works as P
+import kit_station as K
 import voxlib as V
+from nose_kit import PAL, flush, tray, winch
 from ship_cabin import DECK, S, cushion
 from ship_noses import bay
 from ship_noses_hull import console, shelf
@@ -234,52 +235,76 @@ def kingfisher():
 
 
 def floe():
-    s = S["tid"]
+    """The harpoon's winch, built right across her bow: the line runs out
+    through the fairlead at the tip, rams hold it down, its oil comes aft in
+    pipes. In the bank behind it the ice radar, a fan of glass that looks only
+    ahead, with the harpoon's mark on it; line out to port, strain to starboard."""
+    s, pal = S["tid"], PAL["tid"]
     n = bay("floe", "bow", 1.3)
-    n.deck(s, ("wood_warm", "bark", "wood_warm2"))
-    n.planks(("wood_warm", "fabric_oat"), "wood_warm2", 8)
-    n.glass(s)
-    snow = n.room & ((n.Y < -1.05) | (n.half(0) - np.abs(n.X) < 0.52 + 0.12 * np.sin(n.Y * 5)) & (n.Y < 0.25))
-    n.on(snow, "helix_white2", 3)
-    # the tub, sunk in snow, blue water with ice in it, steps, a towel
-    n.drum(0, -0.45, 31, 0, 13, "wood_warm2")
-    gx, gy, gz = n.m._grid()
-    r = np.hypot(gx, gy - n.y(-0.45))
-    ang = np.degrees(np.arctan2(gy - n.y(-0.45), gx))
-    n.m.fill((r < 31.5) & (r > 27) & (gz > DECK) & (gz < DECK + 14) & (np.mod(ang, 15) < 13), "wood_warm")
-    n.m.fill((r > 30) & (r < 32) & ((np.abs(gz - DECK - 4) < 1) | (np.abs(gz - DECK - 10) < 1)), "copper")
-    n.m.g[np.hypot(n.X * 32, (n.Y + 0.45) * 32) < 27, DECK + 11:DECK + 15] = 0
-    w = np.hypot(n.X * 32, (n.Y + 0.45) * 32) < 27
-    n.m.g[w, DECK + 10] = M["st_teal2"]
-    swirl = w & (np.abs(np.mod(np.hypot(n.X * 32 - 4, (n.Y + 0.4) * 32), 11) - 5) < 0.8)
-    n.m.g[swirl, DECK + 10] = M["st_haze2"]
-    for x, y, q in ((-0.4, -0.75, 5), (0.35, -0.95, 4), (0.45, -0.2, 6), (-0.2, -0.1, 4), (-0.5, -0.3, 3)):
-        n.box(x - q / 40, y - q / 48, x + q / 40, y + q / 48, 11, 13, "ivory")
-    n.box(-0.3, 0.5, 0.3, 0.75, 0, 6, "wood_warm")
-    n.box(0.62, 0.15, 0.95, 0.45, 13, 15, "red2")
-    n.box(0.62, 0.25, 0.95, 0.31, 14, 16, "ivory")
-    # stove and its pipe one side, logs the other
-    n.box(-2.05, 0.35, -1.45, 0.95, 0, 3, "st_slate")
-    n.box(-2.0, 0.4, -1.5, 0.9, 3, 17, "gunmetal2")
-    n.box(-2.04, 0.36, -1.46, 0.94, 17, 19, "gunmetal")
-    n.box(-1.88, 0.88, -1.62, 0.93, 6, 13, "ember")
-    n.drum(-1.75, 0.55, 3.4, 19, 36, "gunmetal")
-    n.drum(-1.65, 0.78, 3.4, 19, 24, "red2")
-    for k in range(15):
-        row, c = divmod(k, 4)
-        n.barrel(1.5 + c * 0.17 + (row % 2) * 0.05, 0.35, 0.95, 2.7, 3 + row * 5, ("bark", "rusty")[k % 2])
-        n.barrel(1.5 + c * 0.17 + (row % 2) * 0.05, 0.93, 0.99, 2.1, 3 + row * 5, "fabric_oat")
-    # snowshoes and a sledge against the glass
-    for x in (-1.5, -1.2):
-        q = (((n.X - x) / 0.13) ** 2 + ((n.Y + 0.85) / 0.34) ** 2) < 1
-        rim = q & ~((((n.X - x) / 0.085) ** 2 + ((n.Y + 0.85) / 0.28) ** 2) < 1)
-        n.m.g[q & ((np.floor(n.X * 32) + np.floor(n.Y * 32)) % 3 == 0), DECK + 6] = M["ivory2"]
-        n.m.g[rim, DECK + 5:DECK + 8] = M["wood_warm2"]
-    for x in (1.25, 1.55):
-        n.pipe([(x, -0.35, 5), (x, -1.0, 5), (x, -1.2, 9)], 1.1, "red2")
+    n.deck(s, ("gunmetal", "gunmetal2", "steel2"), [(-1.7, -1.7, 1.7, -0.35)])
+    for y in (-1.75, -0.42):
+        P.frame(n, pal, y, 5, 14, 0.15)
+    winch(n, pal, 0, -0.92, 15, 1.9)
+    # the line, up through the fairlead
+    n.box(-0.32, -1.98, 0.32, -1.62, 0, 13, "gunmetal2")
+    n.box(-0.32, -1.66, 0.32, -1.6, 11, 15, "copper", False)
+    for x in (-0.22, 0.22):
+        n.drum(x, -1.7, 3.4, 12, 22, "copper")
+    n.pipe([(0.1, -0.95, 31), (0.05, -1.4, 23), (0.0, -1.98, 16)], 1.5, "fabric_oat")
+    # her motor to port, the brake to starboard, tanks and pipes along the hull
+    P.duct(n, pal, -1.72, -1.2, -0.55, 8, 9, "line", None, 2)
+    P.duct(n, pal, 1.72, -1.2, -0.55, 8, 9, "warm", None, 2)
+    n.gear(1.72, -0.88, 0.2, 18, 20, "red2", 0, "copper", 4)
     for k in range(4):
-        n.box(1.2, -0.95 + k * 0.17, 1.6, -0.85 + k * 0.17, 6, 8, "wood_warm")
-    n.bush([(-0.55, -1.4, 6, (6, 5, 9)), (0.55, -1.42, 6, (6, 5, 9))], 5, ("pine1", "pine2", "ivory"), 0.3, "helix_white2")
+        n.box(-1.86, -1.08 + k * 0.12, -1.58, -1.03 + k * 0.12, 16, 18.5, "gunmetal2")
+    for sx in (-1, 1):
+        P.ram(n, pal, (sx * 0.98, -1.82, 8), (sx * 0.42, -1.66, 12))
+        P.run(n, pal, [(sx * 1.28, -1.62, 5), (sx * 2.0, -1.35, 5), (sx * 2.12, -0.75, 5), (sx * 2.18, -0.3, 5)], ("trim2", "hot"), 0.12, 1.5)
+    P.bank(n, pal, -0.32, 1.62, 9)
+    n.glass(s)
+    ax, ay = 0.0, 1.42
+    d = np.hypot(n.X - ax, n.Y - ay)
+    a = np.degrees(np.arctan2(n.X - ax, ay - n.Y))                # 0 dead ahead, + to starboard
+
+    def fan(r0, r1, w):
+        return (d > r0) & (d < r1) & (np.abs(a) < w) & n.room
+    body = (fan(0.0, 1.78, 53) | (np.hypot(n.X - ax, n.Y - ay + 0.04) < 0.2)) & (n.Y < 1.6)
+    n.m.g[body, DECK:DECK + 11] = M["gunmetal2"]
+    n.m.g[body, DECK + 11] = M["copper"]
+    n.m.g[K.erode(body, 2), DECK + 11] = M["rusty"]
+    face = fan(0.24, 1.66, 48.5)
+    n.m.g[face, DECK + 10:DECK + 12] = 0
+    n.m.g[face, DECK + 9] = M["dark"]
+    # range arcs, bearings, the beam and what it leaves behind it
+    beam = 19.0
+    n.m.g[face & (a < beam) & (a > beam - 14) & ((np.floor(n.X * 32) + np.floor(n.Y * 32)) % 2 == 0), DECK + 9] = M["teal2"]
+    for r in (0.62, 0.98, 1.34):
+        n.m.g[face & (np.abs(d - r) < 0.02), DECK + 9] = M["st_teal2"]
+    for b in (-32, -16, 0, 16, 32):
+        n.m.g[face & (np.abs(np.radians(a - b)) * d < 0.016) & (np.mod(d, 0.18) < 0.09), DECK + 9] = M["st_teal2"]
+    n.m.g[face & (np.abs(np.radians(a - beam)) * d < 0.03), DECK + 9] = M["teal_glow"]
+    for x, y, r, k in ((-0.55, 0.38, 0.17, 1), (-0.14, 0.1, 0.11, 2), (0.3, 0.52, 0.13, 3), (0.74, 0.3, 0.12, 4), (-0.98, 0.42, 0.09, 5), (0.02, 0.8, 0.07, 6), (0.36, 0.02, 0.08, 7)):
+        t = np.arctan2(n.Y - y, n.X - x)
+        e = np.hypot(n.X - x, (n.Y - y) * 1.25) / (1 + 0.16 * np.sin(t * 2 + k) + 0.13 * np.sin(t * 5 + k * 2))
+        n.m.g[face & (e < r), DECK + 9:DECK + 11] = M["rock_ice"]
+        n.m.g[face & (e < r * 0.55), DECK + 11] = M["ivory"]
+    u, v = np.abs(n.X + 0.55), np.abs(n.Y - 0.38)
+    corner = (np.maximum(u, v) < 0.28) & (np.maximum(u, v) > 0.235) & (np.minimum(u, v) > 0.13)
+    n.m.g[corner, DECK + 9:DECK + 12] = M["lamp_red"]
+    n.drum(ax, ay - 0.02, 4.6, 11, 14, "copper")
+    n.drum(ax, ay - 0.02, 2.6, 14, 15, "lamp_amber")
+    # line out, to port: a counter, and the tools for it under it
+    flush(n, pal, -2.45, 0.02, -1.6, 0.42, 9)
+    for k in range(4):
+        n.box(-2.37 + k * 0.185, 0.09, -2.23 + k * 0.185, 0.35, 9, 10, "ivory" if k < 3 else "lamp_red")
+        n.box(-2.32 + k * 0.185, 0.15, -2.28 + k * 0.185, 0.29, 10, 11, "dark")
+    tray(n, pal, -2.35, 0.72, -1.25, 1.42, 9)
+    # the strain on it, to starboard
+    P.gauge(n, pal, 1.88, 0.2, 0.33, 11, 0.6)
+    P.gauge(n, pal, 2.12, 0.92, 0.26, 11, 3.6)
+    P.gauge(n, pal, 1.5, 0.98, 0.26, 11, 5.2)
+    for k in range(5):
+        n.box(1.4 + k * 0.18, 1.36, 1.5 + k * 0.18, 1.45, 8, 10, ("lamp_green", "lamp_green", "lamp_amber", "lamp_red_dim", "lamp_red_dim")[k])
     return n.m
 
 
@@ -643,48 +668,6 @@ def lifeline():
     return n.m
 
 
-def wraith():
-    s = S["umb"]
-    n = bay("wraith", "step", 1.2)
-    n.deck(s, ("umbra_black", "umbra_black2", "umbra_black2"))
-    n.glass(s, 32)
-    X, Y = n.X, n.Y
-    bed = n.room & (Y < 0.95) & (np.abs(X) < 3.9)
-    n.on(bed, "umbra_black2", 5)
-    sand = bed & (np.abs(X) < 3.8) & (Y < 0.85)
-    stones = ((-1.9, -0.5, 13, 9, 13), (-1.45, -0.05, 7, 6, 7), (1.1, -0.85, 9, 7, 9), (2.7, 0.15, 10, 8, 8))
-    d = np.min([np.hypot((X - a) * 32 / 1.25, (Y - b) * 32) - w * 0.8 for a, b, w, _, _ in stones], axis=0)
-    wave = np.where(d < 17, d, 17 + (Y + 0.08 * np.sin(X * 2.4)) * 32)
-    line = np.mod(np.floor(wave), 5) < 2
-    n.m.g[sand, DECK + 3:DECK + 5] = 0
-    n.m.g[sand, DECK + 3] = M["ivory2"]
-    n.m.g[sand & line, DECK + 3] = M["ter_dust"]
-    n.m.g[sand & ~line, DECK + 4] = M["ivory2"]
-    for a, b, w, l, h in stones:
-        n.ball(a, b, 4, (w, l, h), "st_slate")
-        n.ball(a - 0.05, b - 0.04, 6, (w * 0.8, l * 0.75, h * 0.95), "st_ash")
-        q = (np.hypot((X - a) * 32 / 1.2, (Y - b) * 32) < w * 0.9)
-        n.m.g[q & (n.m.g[:, :, DECK + 4] == 0) & sand, DECK + 4] = M["st_moss3"]
-    # the tree in its tray, bent by a wind there isn't
-    n.box(-0.6, -0.45, 0.6, 0.3, 4, 11, "st_teal")
-    n.box(-0.54, -0.39, 0.54, 0.24, 10, 12, "st_moss2")
-    n.pipe([(0.2, 0.0, 12), (0.28, -0.05, 18), (0.05, -0.08, 22), (-0.2, -0.05, 25), (-0.55, 0.0, 26)], 2.4, "bark")
-    n.pipe([(0.1, -0.08, 21), (0.4, -0.12, 28)], 1.6, "bark")
-    n.bush([(-0.6, 0.0, 28, (10, 8, 4)), (-0.2, -0.12, 32, (10, 8, 4)), (0.42, -0.12, 32, (10, 7, 4)), (0.1, -0.2, 36, (8, 6, 3))], 9, ("pine1", "pine2", "leaf2"), 0.12, "neon_pink2")
-    # the rake, a paper lamp each side, slate steps, a cushion
-    n.pipe([(3.1, -0.9, 6), (2.0, -1.0, 6)], 1.2, "wood_warm")
-    n.box(3.05, -1.15, 3.15, -0.65, 5, 8, "wood_warm")
-    for sx in (-1, 1):
-        n.box(sx * 3.4 - 0.18, -0.55, sx * 3.4 + 0.18, -0.19, 4, 6, "bark2")
-        n.box(sx * 3.4 - 0.15, -0.52, sx * 3.4 + 0.15, -0.22, 6, 20, "window")
-        n.box(sx * 3.4 - 0.18, -0.55, sx * 3.4 + 0.18, -0.19, 20, 22, "bark2")
-        for z in (10, 15):
-            n.box(sx * 3.4 - 0.16, -0.53, sx * 3.4 + 0.16, -0.21, z, z + 1, "bark2")
-        n.drum(sx * 2.2, 1.32, 10, 0, 5, "umbra_violet" if sx < 0 else "st_wine")
-        n.drum(sx * 2.2, 1.32, 3, 4, 5.5, "umbra_black2")
-    return n.m
-
-
 def quarryman():
     s = S["opt"]
     n = bay("quarryman", "box", 1.8)
@@ -794,54 +777,6 @@ def packhorse():
     return n.m
 
 
-def lodestar():
-    s = S["atl"]
-    n = bay("lodestar", "prow", 2.2)
-    n.deck(s, ("st_ink", "st_ink2", "st_ink"))
-    n.glass(s, 30)
-    X, Y = n.X, n.Y
-    rnd = np.random.RandomState(17)
-    noise = np.kron(rnd.rand(X.shape[0] // 5 + 1, X.shape[1] // 5 + 1), np.ones((5, 5)))[:X.shape[0], :X.shape[1]]
-    # the rind: rock outside, a pale band, then crystal in to the middle
-    d = np.hypot(X / 3.75, (Y + 0.35) / 1.55)
-    d = d + (noise - 0.5) * 0.07
-    rock = (d < 1.0) & n.room & (Y < 1.05)
-    h = np.where(d > 0.86, 17, np.where(d > 0.8, 14, np.floor(5 + np.maximum(d - 0.35, 0) * 18))).astype(int)
-    for lo, hi, c in ((0.86, 2.0, "rock2"), (0.8, 0.86, "ivory2"), (0.74, 0.8, "st_haze2"), (0.55, 0.74, "oru_lilac2"), (0.0, 0.55, "oru_plum2")):
-        for i, j in zip(*np.nonzero(rock & (d >= lo) & (d < hi))):
-            n.m.g[i, j, DECK:DECK + h[i, j] + int(noise[i, j] * 3)] = M[c]
-    n.m.g[rock & (d > 0.86) & (noise > 0.7), DECK + 16:DECK + 18] = M["rock3"]
-    # points of crystal all leaning in
-    r = random.Random(23)
-    for k in range(120):
-        a = r.uniform(0, math.tau)
-        q = r.uniform(0.3, 0.83)
-        x, y = math.cos(a) * q * 3.6, -0.35 + math.sin(a) * q * 1.45
-        if y > 0.85:
-            continue
-        z0 = 5 + max(q - 0.35, 0) * 18
-        long = r.uniform(6, 13) * (0.7 + q * 0.6)
-        lean = 0.012 * long
-        c = r.choice(("oru_lilac", "oru_lilac2", "umbra_violet", "oru_orchid", "oru_pale"))
-        w = r.uniform(2.0, 3.6)
-        for t in range(int(long)):
-            f = t / long
-            n.drum(x - math.cos(a) * lean * f, y - math.sin(a) * lean * f, w * (1 - max(0, f - 0.6) * 2.2), z0 + t, z0 + t + 1, "oru_pale" if f > 0.8 else c)
-    # one clear pillar grown in the middle, lit from under
-    n.drum(0, -0.4, 11, 4, 8, "neon_violet", 9)
-    for x, y, w, hh in ((0, -0.4, 8, 32), (-0.25, -0.3, 5, 21), (0.27, -0.42, 5.5, 25), (0.1, -0.12, 4, 17)):
-        n.drum(x, y, w, 6, 6 + hh * 0.75, "oru_lilac")
-        n.drum(x, y, w, 6 + hh * 0.75, 6 + hh, "oru_pale", 0.8)
-        n.box(x - 0.02, y + w / 32 - 0.05, x + 0.03, y + w / 32 + 0.02, 8, 6 + hh * 0.7, "ivory")
-    # what cut it open: a hammer, a lamp, small stones laid out by colour
-    for sx in (-1, 1):
-        n.box(sx * 2.3 - 0.55, 1.1, sx * 2.3 + 0.55, 1.55, 0, 9, "atlas_green2")
-        n.box(sx * 2.3 - 0.58, 1.08, sx * 2.3 + 0.58, 1.57, 9, 11, "atlas_cream")
-        for k in range(5):
-            n.ball(sx * 2.3 - 0.42 + k * 0.21, 1.32, 12, 2.8, ("teal", "red2", "opt_yellow", "leaf1", "blue")[k])
-    return n.m
-
-
 def scrapjaw():
     s = S["opt"]
     n = bay("scrapjaw", "step", 1.5)
@@ -910,7 +845,7 @@ def scrapjaw():
 
 NOSES = {"trawler": trawler, "castellan": castellan, "consul": consul, "kingfisher": kingfisher, "floe": floe, "aurelia": aurelia,
          "bullock": bullock, "percheron": percheron, "mattock": mattock, "cataphract": cataphract, "chamberlain": chamberlain,
-         "lifeline": lifeline, "wraith": wraith, "quarryman": quarryman, "packhorse": packhorse, "lodestar": lodestar, "scrapjaw": scrapjaw}
+         "lifeline": lifeline, "quarryman": quarryman, "packhorse": packhorse, "scrapjaw": scrapjaw}
 SIDES = {
     "trawler": ("tid", 2.3, shelf("wood_warm", ("red2", "teal2", "ivory2", "brass"), 11)),
     "castellan": ("crv", 2.3, shelf("wood_warm2", ("corv_gold", "ivory", "brass", "steel"), 12)),
