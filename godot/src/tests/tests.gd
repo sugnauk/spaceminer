@@ -29,7 +29,9 @@ func ok(cond: bool, what: String):
 		printerr("FAIL: " + what)
 
 func fresh():
-	# every suite starts from the same random sequence, so runs are repeatable
+	# every suite starts from the same random sequence and the same clock, so
+	# runs are repeatable whichever suites came before (CI runs them in parts)
+	g.time = 0.0
 	seed(1234)
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
@@ -145,7 +147,6 @@ const GROUPS := {
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",
 }
-const IN_CORE := ["galaxy", "goals"]
 ## Old per-area flags, kept so existing notes still work.
 const LEGACY := {
 	"--rework-only": "--group=rework", "--diplo": "--group=diplomacy", "--suits-only": "--group=suits",
@@ -161,7 +162,7 @@ var held := {}     # suite objects, held so their callables stay valid
 func core_suites() -> Array:
 	return [test_content, test_generation, test_orbit, test_orbit_turns, test_site_lookups, test_conservation, test_formation, test_delivery,
 		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression, test_plans,
-		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_galaxy_stage6, test_ui_kit, test_exchange, test_goals, test_loops, test_stress, test_perf, test_no_pixel_art, test_ferries, test_autoplay]
+		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_ui_kit, test_exchange, test_loops, test_stress, test_perf, test_no_pixel_art, test_ferries, test_autoplay]
 
 func group_suites(name: String) -> Array:
 	if name == "core":
@@ -171,14 +172,46 @@ func group_suites(name: String) -> Array:
 		held[name] = scr.new(g, self) if name in ["rework", "galaxy", "goals", "scenarios"] else scr.new(self)
 	return held[name].suites()
 
-## Reads --group=a,b  --only=test_x,test_y  --list  --timings (and the old
-## --xxx-only flags) and returns [groups, only-names].
+## Suites that need a game nothing has touched yet, so they run before the
+## others: the scripted player's pace shifts with what earlier suites leave in
+## the modules (its first upgrade came anywhere from 132 to 303 s).
+const FIRST := ["core.test_autoplay"]
+func is_first(e: Array) -> bool:
+	return "%s.%s" % [e[0], e[1].get_method()] in FIRST
+
+## Part k of n of the suites, for running them side by side: the longest first,
+## each to the part with the least to do. Times come from TIMES, written by
+## tools/test_times.py; a suite it doesn't know counts as NEW_MS.
+const TIMES := "res://src/tests/times.json"
+const NEW_MS := 1500.0
+func share(todo: Array, k: int, n: int) -> Array:
+	var times: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TIMES))
+	var order: Array = []
+	for i in range(todo.size()):
+		order.append([-float(times.get("%s.%s" % [todo[i][0], todo[i][1].get_method()], NEW_MS)), i])
+	order.sort()               # (equal times keep their order: the index decides)
+	var load_ms: Array = []
+	load_ms.resize(n)
+	load_ms.fill(0.0)
+	var mine: Array = []
+	for e in order:
+		var at := load_ms.find(load_ms.min())
+		load_ms[at] -= e[0]
+		if at == k - 1:
+			mine.append(e[1])
+	mine.sort()
+	print("Part %d of %d: %d of %d suites" % [k, n, mine.size(), todo.size()])
+	return mine.map(func(i): return todo[i])
+
+## Reads --group=a,b  --only=test_x,test_y  --part=k/n  --list  --timings (and
+## the old --xxx-only flags) and returns [groups, only-names, [k, n] or []].
 func selection() -> Array:
 	var args: Array = []
 	for a in OS.get_cmdline_user_args():
 		args.append(LEGACY.get(str(a), str(a)))
 	var groups: Array = []
 	var only: Array = []
+	var part := PackedInt32Array()
 	for a in args:
 		if a.begins_with("--group="):
 			for n in a.substr(8).split(",", false):
@@ -189,7 +222,14 @@ func selection() -> Array:
 				groups.append(n)
 		elif a.begins_with("--only="):
 			only.append_array(Array(a.substr(7).split(",", false)))
-	return [groups, only]
+		elif a.begins_with("--part="):
+			var kn: PackedStringArray = a.substr(7).split("/")
+			if kn.size() != 2 or int(kn[1]) < 1 or int(kn[0]) < 1 or int(kn[0]) > int(kn[1]):
+				printerr("--part takes k/n, such as --part=2/5")
+				g.get_tree().quit(2)
+				return []
+			part = PackedInt32Array([int(kn[0]), int(kn[1])])
+	return [groups, only, part]
 
 func run():
 	if "--balance" in OS.get_cmdline_user_args():
@@ -242,7 +282,7 @@ func run():
 			var names: Array = []
 			for s in group_suites(n):
 				names.append(s.get_method())
-			print("%s%s: %s" % [n, " (inside core)" if n in IN_CORE else "", " ".join(names)])
+			print("%s: %s" % [n, " ".join(names)])
 		g.get_tree().quit(0)
 		return
 	var sel := selection()
@@ -250,10 +290,12 @@ func run():
 		return
 	var groups: Array = sel[0]
 	var only: Array = sel[1]
+	var part: PackedInt32Array = sel[2]
 	var timings := "--timings" in OS.get_cmdline_user_args()
 	var t0 := Time.get_ticks_msec()
 	var ran := 0
 	g.set_meta("tests", self)      # run() waits between suites: keep it alive
+	var todo: Array = []           # [group, suite] in the order they run
 	if not only.is_empty():
 		# named suites: test_x runs it in every group that has one,
 		# group.test_x only in that group
@@ -265,18 +307,22 @@ func run():
 					if want in only:
 						done[want] = true
 				if (m in only or (n + "." + m) in only):
-					ran += await run_suite(s, timings)
+					todo.append([n, s])
 		for m in only:
 			if not done.has(m):
 				printerr("FAIL: no test suite named " + m)
 				failures.append("no test suite named " + m)
 	if groups.is_empty() and only.is_empty():
-		for n in GROUPS:
-			if not n in IN_CORE:
-				groups.append(n)
+		groups = GROUPS.keys()
 	for n in groups:
 		for s in group_suites(n):
-			ran += await run_suite(s, timings)
+			todo.append([n, s])
+	if not part.is_empty():
+		todo = share(todo, int(part[0]), int(part[1]))
+	# (a stable order otherwise)
+	todo = todo.filter(is_first) + todo.filter(func(e): return not is_first(e))
+	for e in todo:
+		ran += await run_suite(e[0], e[1], timings)
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
 		print("Galaxy at Large tests: %d checks passed in %d ms (%d suites)" % [passed, ms, ran])
@@ -287,12 +333,12 @@ func run():
 			print("  - " + f)
 		g.get_tree().quit(1)
 
-func run_suite(s: Callable, timings: bool) -> int:
+func run_suite(group: String, s: Callable, timings: bool) -> int:
 	fresh()
 	var t1 := Time.get_ticks_msec()
 	s.call()
 	if timings:
-		print("  suite %s: %d ms" % [s.get_method(), Time.get_ticks_msec() - t1])
+		print("  suite %s.%s: %d ms" % [group, s.get_method(), Time.get_ticks_msec() - t1])
 	# scenes and windows a suite closed are only freed at the end of a frame;
 	# without one the whole run piles up in memory (it outgrew CI's 16 GB)
 	await g.get_tree().process_frame
@@ -2728,12 +2774,6 @@ func test_progression():
 
 ## Stage 6: procedural galaxy, simulation levels, faction strategy (tests_galaxy.gd).
 ## Crafting and progression (tests_goals.gd).
-func test_goals():
-	preload("res://src/tests/tests_goals.gd").new(g, self).run_all()
-
-func test_galaxy_stage6():
-	preload("res://src/tests/tests_galaxy.gd").new(g, self).run_all()
-
 func test_galaxy():
 	ok(g.progress.planet_open(0) and g.progress.planet_open(1) and g.progress.planet_open(int(g.db.systems[3].first) + int(g.db.systems[3].count) - 1), "the whole starting region starts open")
 	ok(g.S.worlds[1].get("stub", false), "rings are only generated when first visited")
