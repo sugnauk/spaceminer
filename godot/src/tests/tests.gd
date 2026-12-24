@@ -34,6 +34,8 @@ func fresh():
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
 	g.giants.rng.seed = 2626      # giant beasts: which one, and where
+	if g.exchange.inside():
+		g.exchange._unmount()     # a hall or hangar the last suite left open
 	if g.deep.inside():
 		g.deep._go_out("left")    # the giants fought in your ship
 	g.deep.then = Callable()

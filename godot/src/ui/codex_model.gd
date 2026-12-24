@@ -12,6 +12,7 @@ const Job := preload("res://src/ui/job_model.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
+const Thessil := preload("res://src/stations/thessil.gd")
 
 const THING := Job.THING
 const SHIP := Job.SHIP
@@ -73,6 +74,9 @@ static func of(g, key: String) -> Dictionary:
 	if key == "fac_oruun":
 		var who := Oruun.in_role("singer", "elder")
 		return Job._figure("codex:oruun", func(v): Oruun.put(v, who, "idle", Vector2.ZERO, 0.0, 0.0, 0.0))
+	if key == "fac_thessil":
+		var kin := Thessil.in_role("grower", "grower")
+		return Job._figure("codex:thessil", func(v): Oruun.put(v, kin, "idle", Vector2.ZERO, 0.0, 0.0, 0.0))
 	if key.begins_with("thr_vh_"):
 		return {"model": "vx_vh_" + tail.trim_prefix("vh_"), "spec": BEAST.duplicate(), "extra": []}
 	if key.begins_with("thr_foe_"):
