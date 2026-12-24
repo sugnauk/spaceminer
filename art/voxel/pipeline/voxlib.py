@@ -366,6 +366,9 @@ BOOKS = {
         ("ice_dark", "#24506f", 0, 0.2),
         ("ice_spray", "#d6eef8", 0.25, 0),
         ("ice_water", "#0d2838", 0, 0),
+        ("kr_suit", "#14285a", 0, 0.12),       # the armour cut from it: the same hide, bluer
+        ("kr_suit2", "#0c1838", 0, 0.12),
+        ("kr_suit3", "#2f4a80", 0, 0.15),
     ],
     # food (food.py, food_regions.py): warm and a little lit from inside, so a
     # dish looks fresh on a dim counter
@@ -651,6 +654,8 @@ BOOKS = {
         ("ry_char", "#17151a", 0, 0),
         ("ry_copper", "#b8703c", 0.02, 0.5),
         ("ry_copper2", "#7d4a2a", 0, 0.4),
+        ("ry_blue", "#1e3364", 0, 0.12),       # the armour cut from it (giant_suits.py): the same hide, bluer
+        ("ry_blue2", "#142247", 0, 0.12),
     ],
     # Adverts, posters and news screens (adverts.py). One set of colours twice,
     # in the same order: lit from behind, and printed on paper or sprayed on

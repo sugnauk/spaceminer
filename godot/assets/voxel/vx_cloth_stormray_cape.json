@@ -1,0 +1,22 @@
+{
+ "name": "vx_cloth_stormray_cape",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 22,
+ "pad": 1,
+ "depth": 27,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "cloth": {
+  "kind": "cape",
+  "z0": 1,
+  "z1": 27,
+  "y0": -10,
+  "y1": 10,
+  "x": -5.5,
+  "x1": -10.5
+ }
+}
