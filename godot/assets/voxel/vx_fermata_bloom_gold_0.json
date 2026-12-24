@@ -1,0 +1,13 @@
+{
+ "name": "vx_fermata_bloom_gold_0",
+ "voxel": 1.5,
+ "w": 102,
+ "h": 76,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "base": 46,
+ "anchors": {},
+ "parts": {}
+}

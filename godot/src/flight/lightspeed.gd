@@ -110,6 +110,8 @@ func targets() -> Array:
 		var dp: Dictionary = g.exchange.den_port(wi) if g.exchange.has_method("den_port") else {}
 		if not dp.is_empty():
 			out.append({"key": "den", "name": g.exchange.port_label(dp), "p": dp.entry, "gap": 0.0, "kind": "exchange"})
+		for pt in g.fermata.ports(wi):
+			out.append({"key": "fermata", "name": g.exchange.port_label(pt).capitalize(), "p": pt.entry, "gap": 0.0, "kind": "exchange"})
 		for pt in g.mothers.ports(wi):
 			out.append({"key": str(pt.mother), "name": g.exchange.port_label(pt), "p": pt.entry, "gap": 0.0, "kind": "exchange"})
 		for pt in g.dens.ports(wi):

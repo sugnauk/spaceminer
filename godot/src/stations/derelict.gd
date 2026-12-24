@@ -254,6 +254,7 @@ var breach := {}                # missions play item 6: pressure doors, venting,
 var beam_st := {}               # field engineering: a Beam Relay laser mirror chamber (site_beam.gd)
 var fin := {}                   # a story's finale aboard an enemy flagship (site_finale.gd)
 var bunker := {}                # missions play item 5: gun nests, breach charges, the comms relay (site_bunker.gd)
+const Neighbours := preload("res://src/stations/neighbours.gd")
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
@@ -798,6 +799,9 @@ func build():
 				hostages.append({"p": clear_spot(room_centre(int(hr[k])) + Vector2(-T, T * 0.5)), "following": false, "face": 0.0, "walk": 0.0, "moving": false,
 					"folk": Folk.make(["clerk", "jacket", "engineer", "flannel", "medic", "hoodie"][(int(mission.seed) + k) % 6], int(mission.seed) + k),
 					"name": HOSTAGE_NAMES[(int(mission.seed) + k) % HOSTAGE_NAMES.size()]})
+				if str(mission.get("race", "")) != "":      # one of the peaceful aliens
+					hostages[-1].folk = Neighbours.of(str(mission.race), "town", int(mission.seed) + k)
+					hostages[-1].name = str(mission.get("names", ["They"])[k % (mission.get("names", ["They"]) as Array).size()])
 			objective = {"kind": "hostage", "p": gp, "done": false, "taken": false}
 		"assassin":
 			objective = {"kind": "assassin", "p": gp, "done": false, "taken": false, "failed": false}
