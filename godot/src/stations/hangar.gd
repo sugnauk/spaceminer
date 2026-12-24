@@ -230,6 +230,7 @@ func setup(game, o := {}):
 		cut = HullCut.new(vox, world)
 		cut.light(lmap, cabin)
 		cut.landed = not aboard
+		cut.fold = 0.0 if aboard else 1.0      # under way her wings are out; parked they fold
 	port = PortFx.new(vox, Color(0.74, 0.78, 0.82))
 	if not external and not aboard:
 		world.add_child(BayDoor.Field.new(self))
