@@ -956,7 +956,7 @@ void fragment() {
 					}
 				}
 				vec3 over = mix(amb_col * 1.3, sun_col, 0.25) * clamp(lum, 0.3, 1.0);
-				if (crust && kind == 5) col = liq_crust(w, wv, shore + 1.5, TIME);
+				if (crust && kind == 5) col = liq_crust(w, shore + 1.5, vec3(0.0), TIME);
 				else col = liq_color(kind, w, w * 1.7 + wv.xy * 8.0, wv, shore + (kind == LIQ_BILE ? 9.0 : 1.5), min(lum, 1.6), refl, over, vec4(0.0), TIME);
 			}
 		}
