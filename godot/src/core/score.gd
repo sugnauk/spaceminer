@@ -51,10 +51,18 @@ const STORY := {
 	"holt": ["holt_war", "holt_doors", "holt_light"],             # her three phases
 	"file": ["file"],
 	"beacon": ["beacon"],
+	# and against the Clans
+	"lanes_hands": ["lanes_0", "lanes_lantern", "lanes_vharr", "lanes_oruun"],
+	"round": ["round"],
+	"thunder": ["thunder_war", "thunder_turn"],
+	"dock": ["dock_0", "dock_1", "dock_2"],                       # a chain each
+	"kell": ["kell_hammer", "kell_pour", "kell_names"],           # her three phases
+	"helm": ["helm"],
+	"shares": ["shares"],
 }
-const ADD := ["lanes", "heart", "sketh", "lanes_light", "vault", "holt"]      # stage n plays parts 0 to n together; the others change from one to the next
-const STAGED := ["lanes", "eve", "crown", "heart", "sketh", "held", "home", "trap", "breakaway", "homecoming", "lanes_light", "accord", "vault", "holt", "file", "beacon"]
-const ONCE := ["home", "trap", "breakaway", "homecoming", "beacon"]     # played through once, then silence
+const ADD := ["lanes", "heart", "sketh", "lanes_light", "vault", "holt", "lanes_hands", "dock", "kell"]      # stage n plays parts 0 to n together; the others change from one to the next
+const STAGED := ["lanes", "eve", "crown", "heart", "sketh", "held", "home", "trap", "breakaway", "homecoming", "lanes_light", "accord", "vault", "holt", "file", "beacon", "lanes_hands", "round", "thunder", "dock", "kell", "helm", "shares"]
+const ONCE := ["home", "trap", "breakaway", "homecoming", "beacon", "shares"]     # played through once, then silence
 const NO_REST := ["brood", "escape", "choice", "hunters"]
 ## Three locked loops each, like THEMES.
 const MISSIONS := ["followed", "runner", "rooflines", "cold", "pressure", "line", "game"]

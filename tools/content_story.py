@@ -371,10 +371,10 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         flags |= {o["flag"] for st in s["steps"] for sp in st.get("stops", []) for o in sp.get("ask", {}).get("options", []) if "flag" in o}
         flags |= {w["flag"] for st in s["steps"] for w in st.get("ways", {}).values()}
         flags |= {b["flag"] for st in s["steps"] if "moot" in st for b in (st["moot"]["won"], st["moot"]["lost"])}
-    for k, s in list(STORIES.items()) + [(k, s["later"]["chain"]) for k, s in STORIES.items() if "later" in s]:
+    for k, s in list(STORIES.items()) + [(k, m["chain"]) for k, s in STORIES.items() for m in s.get("later", [])]:
         assert s["name"] and s["pitch"], k
         assert all(a in STORIES and why for a, why in s.get("unless", [])), k
-        assert "later" not in s or set(s["later"]["if"]) <= flags, k
+        assert all(set(m["if"]) <= flags for m in s.get("later", [])), k
         assert s["who"] in people, (k, s["who"])
         assert s["side"] in SIDES or s["side"] in orgs, k
         assert s.get("org", "") == "" or s["org"] in orgs, k
