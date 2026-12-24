@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.324.0 (2026-12-24)
+
+- The walls along the shop streets of every capital are now rows of small houses, shops with striped awnings and workshops, each city in its own brick and plaster, in place of the old grey window strips.
+- Eight new towers of flats stand behind the cities, with shops at the foot, planted terraces and tanks on the roof. Every city has its own four.
+- The spaceport has a proper station hall with a clock and arched windows, and a new control tower.
+
 ## v0.323.0 (2026-12-24)
 
 - Every capital city now has a ground of its own instead of the same dark tiles: cobbles laid in fans in Meridian, warm basalt in Smeltgate, cut crystal in Prism Reach, slate with moss and snow in Hearthmoor, sea-front waves in Port Mercato, scrap plate in Lowtown and nineteen more.
