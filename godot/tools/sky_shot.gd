@@ -1,0 +1,104 @@
+extends SceneTree
+## Dev tool: the skies of space (src/galaxy/background.gd) as flown under.
+##   godot --path godot -s res://tools/sky_shot.gd -- <out dir> [system,system ...] [--at=x,y] [--zoom=z] [--do=eclipse|flare|storm|war] [--wait=s] [--ui] [--time]
+## Systems by key (src/galaxy/skies.gd; default all). --at: where you are,
+## from the middle of the belt (or --at=pole: over the planet's pole); the
+## planet is only drawn if you give it. --do sets something off, --wait lets that many seconds go by
+## first (the sky's own clock, not real time). --time prints a frame's cost.
+## Run under xvfb-run.
+
+var game: Node
+var out := "/tmp/sky"
+var keys: Array = []
+var at := Vector2(0, -15000)
+var zoom := 1.0
+var world := false
+var pole := false
+var todo := ""
+var skip := 6.0
+var ui := false
+var timed := false
+var i := -1
+var step := 0
+var frame := 0
+var clock := 0
+
+func _initialize():
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--at="):
+			world = true
+			pole = a.ends_with("pole")
+			at = Vector2(float(a.get_slice("=", 1).get_slice(",", 0)), float(a.get_slice(",", 1)))
+		elif a.begins_with("--zoom="):
+			zoom = float(a.get_slice("=", 1))
+		elif a.begins_with("--do="):
+			todo = a.get_slice("=", 1)
+		elif a.begins_with("--wait="):
+			skip = float(a.get_slice("=", 1))
+		elif a == "--ui":
+			ui = true
+		elif a == "--time":
+			timed = true
+		elif a.begins_with("/"):
+			out = a
+		else:
+			keys = Array(a.split(","))
+	DirAccess.make_dir_recursive_absolute(out)
+	root.size = Vector2i(1600, 900)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	var g = game
+	if frame < 40:
+		return false
+	if frame == 40:
+		g.ui.front.visible = false
+		g.ui.front.mode = ""
+		g.ui.menu = false
+		g.ui.visible = ui
+		g.S = g.new_state(true)
+		g.rebuild_all()
+		if keys.is_empty():
+			keys = g.bg.Skies.SKIES.keys()
+	if i < 0 or step > 24:
+		i += 1
+		step = 0
+		if i >= keys.size():
+			quit()
+			return true
+		var si: int = g.db.system_by_key(str(keys[i]))
+		g.explore.chart(si)
+		g.travel(int(g.universe.station_planet(si)))
+		g.bg.set_planet(int(g.S.current))
+	step += 1
+	g.entrances.stop()
+	g.rewards.visible = false
+	g.planet_view.visible = world
+	if g.rewards.card != null and g.rewards.card.visible:
+		g.rewards.close_card()
+	g.S.player = Vector2(g.rocks.ring(int(g.S.current)).c) + at
+	if pole:
+		var up: Vector3 = Vector3(0, 0, 1) * (g.planet_view.hd.material.get_shader_parameter("pose") as Basis)
+		var tl: float = g.planet_view.look_tilt()
+		g.S.player = Vector2(g.rocks.ring(int(g.S.current)).c) + Vector2(up.x, (up.y * cos(tl) - up.z * sin(tl)) / g.tilt_sy()) * g.planet_view.radius / 0.85
+	g.S.velocity = Vector2.ZERO
+	g.zoom_target = zoom
+	g.zoom = zoom
+	g.camera.position = g.S.player
+	if step == 6:
+		if todo != "":
+			g.bg.weather.start(todo)
+		for k in range(int(skip * 10.0)):
+			g.bg.weather.step(0.1)
+			g.bg.life.step(0.1, root.get_visible_rect().size)
+			g.bg.neb_t += 0.1
+	if step == 12:
+		clock = Time.get_ticks_usec()
+	if step == 22:
+		if timed:
+			print("%s %.1f ms" % [keys[i], (Time.get_ticks_usec() - clock) / 10000.0])
+		root.get_texture().get_image().save_png(out.path_join("%s%s.png" % [keys[i], "_" + todo if todo != "" else ""]))
+	return false
