@@ -1,10 +1,12 @@
-"""Six ships cut like gemstones: one faceted hull each, no loose parts. Umbra's
-three hide, WarTech's three fight. Angus chose the shapes from stills (Dec 2026):
-broad wings cut from the hull's own planes, guns lying on the faces, not in pits.
+"""Six ships cut like gemstones, after Umbra's Black Diamond. Umbra's three hide,
+WarTech's three fight. Angus chose the shapes from stills (Dec 2026): wings that
+grow out of the hull's own planes, guns lying on the faces, not in pits, no rows
+of thin fins. The Merlin and the Goshawk are one flowing skin (flow()), the
+others cut faces (gem(), broad()).
 Units are hull voxels, x forward, port +y.
 
-  merlin      S   Umbra stealth duellist: wings swept forward, tips folded up
-  goshawk     M   Umbra stealth gunship: a black diamond, turret under closed doors
+  merlin      S   Umbra stealth duellist: long curves out to raised, forward-swept tips
+  goshawk     M   Umbra stealth gunship: a black diamond drawn out into raised wings, turret under closed doors
   gyrfalcon   XL  Umbra stealth battleship: folded tips, guns behind flush hatches
   buckler     S   WarTech shield fighter: a sharp point, wings swept forward
   mace        M   WarTech brawler: four guns in the bow, wings swept forward
@@ -228,56 +230,108 @@ def start(*a):
     return m
 
 
-def diamond(sy, sz):
-    """The Goshawk's hull: the black diamond the other five follow."""
-    m = start(112, sy, sz, 0.5)
-    p = [(54, 0), (-12, 31), (-46, 0)]
-    d = m.dist(p)
+def curve(pts, n=16):
+    """A smooth line through every point; it ends sharp."""
+    p = np.asarray(pts, float)
+    p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
+    out = []
+    for i in range(1, len(p) - 2):
+        a, b, c, d = p[i - 1:i + 3]
+        for t in np.linspace(0, 1, n, endpoint=False):
+            out.append(tuple(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
+    return out + [tuple(p[-2])]
+
+
+def away(m, pts):
+    """How far every column is from a line."""
+    d = np.full(m.x2.shape, 1e9)
+    for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+        ll = (x2 - x1) ** 2 + (y2 - y1) ** 2 + 1e-9
+        t = np.clip(((m.x2 - x1) * (x2 - x1) + (m.a2 - y1) * (y2 - y1)) / ll, 0, 1)
+        d = np.minimum(d, np.hypot(m.x2 - x1 - t * (x2 - x1), m.a2 - y1 - t * (y2 - y1)))
+    return d
+
+
+def oval(m, x0, fore, aft, b, p):
+    """0 in the middle, 1 at the rim of an almond (p 1: a diamond, 2: an ellipse)."""
+    dx = m.x2 - x0
+    return (np.abs(dx / np.where(dx > 0, fore, aft)) ** p + (m.a2 / b) ** p) ** (1 / p)
+
+
+def flow(m, front, back, zc, body, wing, rise, stern=False):
+    """Hull, forward-swept wings and raised tips as one skin. front: nose to
+    wing tip, back: tip to stern; points stay points, the lines between them
+    curve. body: (height, x of the middle, fore, aft, half beam, power, where
+    its flat top starts); wing: (thick at the root, at the tip); rise: (how
+    high the tips lift, from which y)."""
+    f, k = curve(front), curve(back)
+    d = m.dist(f + k[1:] + ([(k[-1][0], 0)] if stern else []))
     on = d > 0
-    zc = 11
-    field(m, on, zc - np.minimum(d * .42, 7), zc + np.minimum(d * .8, 8.8), "war_gun2")
-    fr = m.x2 > -12
-    top = on & (d > 11)
-    m.ink(on & fr & (m.y2 > 0), "umbra_black")
-    m.ink(on & fr & (m.y2 <= 0), "war_gun")
-    m.ink(on & ~fr, "umbra_black2")
-    m.ink(top, "umbra_black")
-    m.ink(on & (np.abs(d - 11) < .6), "umbra_seam")
-    m.paint((m.g != 0) & (np.abs(m.Z - zc) < .8) & (np.atleast_3d(d) < 2.4), "umbra_violet")
-    m.ink(on & (np.abs(m.x2 + 12) < .5) & (d < 11), "umbra_violet")
-    m.ink(on & (m.a2 < .5) & (d < 11), "umbra_violet")
-    d2 = m.dist([(24, 0), (-10, 11), (-26, 0)])
-    field(m, d2 > 0, 17, 19 + np.minimum(d2 * .5, 3.6), "umbra_black2")
-    m.ink((d2 > 0) & (d2 < .9), "umbra_violet")
-    c = m.dist([(21, 0), (3, 6), (-3, 0)])
-    m.ink(c > 0, "glass")
-    m.ink((c > 0) & (c < .8), "umbra_violet")
-    m.keep |= d2 > 0
-    # engines hidden as slits along the two back edges
-    s = on & (d > 2.2) & (d < 6) & (m.x2 < -17) & (m.x2 > -38)
-    m.cut(s, 3, "umbra_black2")
-    m.ink(s & (d > 3.2) & (d < 5), "umbra_seam")
-    m.keep |= s
-    return m
+    df, db = away(m, f), away(m, k)
+    tall, x0, fore, aft, beam, p, flat = body
+    u = np.clip(1 - oval(m, x0, fore, aft, beam, p), 0, 1)
+    hb = tall * np.where(u > flat, 1, 1 - (1 - np.clip(u / flat, 0, 1)) ** (1 + .9 * (p - 1)))
+    tip = max(q[1] for q in front)
+    w = wing[1] + (wing[0] - wing[1]) * (1 - np.clip(m.a2 / tip, 0, 1)) ** 1.25
+    t = df / (df + db + 1e-6)                                    # 0 at the front edge, 1 at the back
+    hw = w * np.clip(1 - np.abs(t - .42) / np.where(t < .42, .42, .58), 0, 1) ** .62
+    h = np.minimum((hb ** 3.5 + hw ** 3.5) ** (1 / 3.5), d * 1.15 + .25)
+    r = rise[0] * np.clip((m.a2 - rise[1]) / (tip - rise[1]), 0, None) ** 2.1
+    th = m.f * (.6 + np.hypot(*np.gradient(r, m.f)) * .9)        # a steep tip has no holes
+    q = on[:, :, None] & (m.Z < np.atleast_3d(zc + r + h + th)) & (m.Z > np.atleast_3d(zc + r - h * .5 - th))
+    m.fill(q, UT[0])
+    gx, gy = np.gradient(r + h, m.f)                             # one soft light over the whole skin, so no join shows
+    lit = (-gx * .42 + gy * .62 + .66) / np.sqrt(gx ** 2 + gy ** 2 + 1)
+    for a, c in ((.40, UT[1]), (.62, UT[2]), (.86, UT[3])):
+        m.ink(on & (lit > a), c)
+    m.keep |= on & (d < 3)
+    return dict(on=on, d=d, t=t, u=u, q=q, across=df + db, back=db, flat=flat)
+
+
+def dress(m, s, y0, engines, panel, ribs):
+    """Seams that run with the wings, a lit spine out to each point, a line
+    round the back, a violet rim and long exhausts under the back edge."""
+    on, d, u, w = s["on"], s["d"], s["u"], s["across"]
+    out = m.a2 > y0
+    for a in (.2, .66):
+        m.ink(on & out & (np.abs(s["t"] - a) * w < m.f * .8) & (d > 2), "umbra_black2")
+    m.ink(on & (u <= .02) & (np.mod(m.a2 * .9 - m.x2 * .45, panel) < m.f * 1.1) & (d > 2), "umbra_black2")
+    m.ink(on & out & (np.abs(s["t"] - .42) * w < m.f * .75) & (d > 1.4), "umbra_violet")
+    m.ink(on & (np.abs(u - s["flat"]) < ribs) & (d > 1.2), "umbra_seam")
+    m.paint(s["q"] & (np.atleast_3d(d) < m.f * 2), "umbra_violet")
+    b = s["back"]
+    e = on & (b < m.f * 5.2) & (b > m.f * 1.2) & (m.a2 > engines[0]) & (m.a2 < engines[1])
+    m.cut(e, 1, "umbra_black2")
+    m.ink(e & (b > m.f * 2) & (b < m.f * 4.4), "umbra_seam")
+    m.keep |= on & (u > s["flat"] - .04)
+
+
+def almond(m, x0, fore, aft, b, p, hh):
+    """A long glass canopy, pointed both ends, sunk into the back."""
+    n = oval(m, x0, fore, aft, b, p)
+    on = n < 1
+    top = m.top()
+    base = np.minimum(top[:, m.sy // 2][:, None] + 0 * top, top + 1.5)
+    field(m, on, base - 4, base + hh * np.clip(1 - n ** 2, 0, 1) ** .8, "glass")
+    rim = on & (np.abs(n - .95) < .09)
+    m.ink(rim, "umbra_violet")
+    m.ink(on & (m.a2 < m.f) & ~rim, "umbra_violet")
+    m.ink(on & (n < .8) & (m.y2 > b * .18) & (m.y2 < b * .5), "engine_dim")
+    m.keep |= n < 1.15
 
 
 def merlin():
-    m = start(76, 72, 30, 0.4)
+    m = start(78, 74, 32, 0.4)
     zc = 9
-    on, h, d, t = gem(m, [(37, 0, .75, 1, 3), (-12, 16.5, .95, 0, 2), (-31, 8, 1.1, 0, 1), (-31, 0)], zc, 5.8, 3.6, UT, "umbra_seam", "umbra_violet")
-    plates(m, on, h, d, 5.8, 9, "umbra_black2")
-    panel_deck(m, t & (m.x2 < -8), (-10, -18), "umbra_black2")
-    cab(m, [(18, 0), (7, 4.4), (-4, 3.6), (-8, 0)], zc + 5.4, 3.4, .95, "umbra_violet")
-    d2 = m.dist([(-7, 0), (-10, 3.6), (-25, 2.4), (-27, 0)])
-    field(m, d2 > 0, zc + 4, zc + 6 + np.minimum(d2 * .9, 2.2), "war_gun2")
-    m.ink((d2 > 0) & (d2 < .6), "umbra_violet")
-    m.keep |= d2 > 0
-    gun(m, 2, 17, 7.6, zc + 1.5, .9, "umbra_seam", "war_gun2", "umbra_black2")
-    slit(m, on, (d > 1.6) & (d < 3.4) & (m.x2 < -19) & (m.a2 > 9), "umbra_seam", "umbra_black2")
-    exhaust(m, -32, 6, zc, 1.9, "umbra_seam", "umbra_black")
-    broad(m, [(3, 10.5), (11, 24), (4, 25.6), (-26, 6), (-14, 4)], zc, 4.6, 1.4, .05, bend=(18, 1.3))
-    m.nav(2, 17.4, -29)
-    m.anchor("seat", 6, 0)
+    s = flow(m, [(37, 0), (23, 4.7), (9, 9.6), (2.5, 15), (4.5, 21), (16, 28)],
+             [(16, 28), (-1, 24), (-15, 16), (-25, 9), (-31, 6.4)], zc,
+             (6.4, -6, 44, 40, 13.6, 1.4, .38), (4.4, .9), (10.5, 11), stern=True)
+    dress(m, s, 6.5, (8.4, 17), 9, .026)
+    almond(m, 8, 15, 10, 4.6, 1.5, 3.6)
+    gun(m, 3, 18, 6.4, zc + 1.5, .85, "umbra_seam", "war_gun2", "umbra_black2")
+    exhaust(m, -32, 5.4, zc, 1.9, "umbra_seam", "umbra_black")
+    m.nav(6, 23, -29)
+    m.anchor("seat", 8, 0)
     m.anchor("door", -14, -9)
     m.anchor("tractor", 0, 0)
     cargo(m, [(-20, 5), (-10, 7), (0, 5)])
@@ -285,21 +339,22 @@ def merlin():
 
 
 def goshawk():
-    m = diamond(112, 35)
+    m = start(116, 112, 34, 0.5)
     zc = 11
-    d = m.dist([(54, 0), (-12, 31), (-46, 0)])
-    on = d > 0
-    h = np.minimum(d * .8, 8.8)
-    m.keep_guns = (d < 6.6) & (m.x2 < -15)
-    plates(m, on, h, d, 8.8, 12, "umbra_black2", (1, 3))
-    # the turret's closed doors, behind the glass
-    q = np.maximum(np.abs(m.x2 + 15), m.a2 * 1.25)
-    m.ink((q < 6), "war_gun2")
-    m.ink((q < 6) & ((q > 5.1) | (m.a2 < .5)), "umbra_violet")
-    gun(m, 6, 30, 8.8, zc + 3.0, 1.2, "umbra_seam", "war_gun2", "umbra_black2")
-    broad(m, [(3, 20), (16, 43.5), (4, 46), (-38, 10.5), (-24, 8)], zc, 6.6, 1.8, .05, bend=(33, 1.3))
-    m.nav(1, 32, -43)
-    m.anchor("seat", 8, 0)
+    s = flow(m, [(54, 0), (31, 9.6), (11, 18.6), (5, 25), (9, 34), (21, 45.5)],
+             [(21, 45.5), (-4, 37.5), (-24, 23.5), (-38, 9), (-46, 0)], zc,
+             (9.4, -4, 58, 42, 27, 1.08, .40), (6.4, 1.2), (15, 24))
+    dress(m, s, 9, (6, 27), 17, .022)
+    almond(m, 13, 17, 10, 5.6, 1.18, 4.0)
+    r = np.hypot(m.x2 + 12, m.a2)                                # the turret's closed doors (hull_fit.gd brings it up)
+    m.ink(r < 6, "war_gun2")
+    m.ink((r < 6) & ((r > 5.1) | (m.a2 < .5)), "umbra_violet")
+    m.keep |= r < 7
+    gun(m, 8, 30, 8.4, zc + 2.4, 1.15, "umbra_seam", "war_gun2", "umbra_black2")
+    m.nav(8, 38, -43)
+    m.anchor("engine", -30, 16)
+    m.anchor("engine", -30, -16)
+    m.anchor("seat", 13, 0)
     m.anchor("door", -16, -16)
     m.anchor("tractor", 0, 0)
     cargo(m, [(-26, 8), (-14, 12), (0, 10)])
@@ -428,14 +483,12 @@ def claymore():
     m.paint((np.atleast_3d(d3) > 0) & (m.Z > z + 11) & (m.Z < z + 14) & (m.X > -31), "glass")
     m.keep |= d3 > 0
     gun(m, 34, 78, 8.6, zc + 7.4, 2.3, "laser", "steel2", "war_gun2")
-    for x in (-54, -34, -14):
+    for x in (-54, -34, -14):                                    # pads: turrets on the first and last (ship_parts.PADS), hatches between
         q = np.maximum(np.abs(m.x2 - x), np.abs(m.a2 - 21))
         g = (q < 5.6) & t
         k = np.minimum((5.6 - q), 2.6)
         field(m, g, z - 1, z + .6 + k, "steel2")
         m.ink(g & (q > 4.6), "war_red2")
-        m.tube((x + 3, 19.4, z + 1.7), (x + 15, 19.4, z + 1.7), 1.0, "steel")
-        m.tube((x + 3, 22.6, z + 1.7), (x + 15, 22.6, z + 1.7), 1.0, "steel")
         m.keep |= q < 6
     slit(m, on, (d > 4) & (d < 7) & (m.x2 < -10) & (m.x2 > -46), "war_red", "war_gun2")
     for y, r in ((8, 7), (22, 5)):

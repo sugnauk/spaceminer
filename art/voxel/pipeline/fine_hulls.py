@@ -14,6 +14,7 @@ hulls they replace. Run from the repo root:
   capital hulls       fine_capital.py
   small yards, earned fine_yards.py
   Umbra bombers       fine_umbra.py
+  cut stones          fine_cut.py
 """
 import os
 import sys
@@ -29,6 +30,7 @@ import fine_medium  # noqa: E402
 import fine_small  # noqa: E402
 import fine_umbra  # noqa: E402
 import fine_wartech  # noqa: E402
+import fine_cut  # noqa: E402
 import fine_corvane  # noqa: E402
 import fine_optimus  # noqa: E402
 import fine_helix  # noqa: E402
@@ -358,7 +360,7 @@ def dreadminer():
     return m
 
 
-MODELS = {"vx_ship_kestrel": kestrel, "vx_ship_nomad": nomad, "vx_ship_dreadminer": dreadminer, **fine_small.MODELS, **fine_fighters.MODELS, **fine_medium.MODELS, **fine_large.MODELS, **fine_capital.MODELS, **fine_yards.MODELS, **fine_umbra.MODELS, **fine_wartech.MODELS, **fine_corvane.MODELS, **fine_optimus.MODELS, **fine_helix.MODELS, **fine_atlas.MODELS, **fine_tidewright.MODELS, **fine_halcyon.MODELS}
+MODELS = {"vx_ship_kestrel": kestrel, "vx_ship_nomad": nomad, "vx_ship_dreadminer": dreadminer, **fine_small.MODELS, **fine_fighters.MODELS, **fine_medium.MODELS, **fine_large.MODELS, **fine_capital.MODELS, **fine_yards.MODELS, **fine_umbra.MODELS, **fine_wartech.MODELS, **fine_corvane.MODELS, **fine_optimus.MODELS, **fine_helix.MODELS, **fine_atlas.MODELS, **fine_tidewright.MODELS, **fine_halcyon.MODELS, **fine_cut.MODELS}
 # how used each ship looks (fine_wear.py): fittings, then wear() settings
 USED = {
     "kestrel": (80, dict(dirt=1.2, chips=1.3, rust=0.8)),
@@ -384,7 +386,7 @@ USED = {
     "sojourn": (90, dict(dirt=0.7, chips=0.8, rust=0.3)),
     "outrider": (36, dict(dirt=0.55, chips=0.8, rust=0.3)), "gaff": (40, dict(dirt=1.5, chips=1.6, rust=1.6)),
     **fine_umbra.USED,
-    **fine_wartech.USED, **fine_corvane.USED, **fine_optimus.USED, **fine_helix.USED, **fine_atlas.USED, **fine_tidewright.USED, **fine_halcyon.USED,
+    **fine_wartech.USED, **fine_corvane.USED, **fine_optimus.USED, **fine_helix.USED, **fine_atlas.USED, **fine_tidewright.USED, **fine_halcyon.USED, **fine_cut.USED,
 }
 
 

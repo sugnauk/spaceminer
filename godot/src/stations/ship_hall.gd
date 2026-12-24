@@ -27,7 +27,7 @@ const AREAS := [
 	{"name": "Mining ships", "sign": "mining_ships", "sub": "Dig, scoop and refine", "col": "#f2c230", "floor": "works", "band": 0, "show": "optimus", "big": ["vx_gh_drill", "vx_gh_ore", "vx_fs_engine"],
 		"rows": [["dreadminer", "forge"], ["dragline", "cauldron"], ["lodestar", "quarryman", "mattock", "wraith"], ["prospector", "cutter", "badger"]], "kit": ["vx_int_clut_crates", "vx_int_clut_barrels", "vx_int_crates"]},
 	{"name": "Warships", "sign": "war_ships", "sub": "Guns first", "col": "#e0404a", "floor": "ops", "band": 0, "show": "wartech", "big": ["vx_gh_cannon", "vx_gh_wing", "vx_sh_missiles"],
-		"rows": [["tender", "paragon", "harrow", "seneschal", "palatine"], ["warhammer", "culverin", "bombard", "poleaxe"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "broadsword", "cataphract", "consul", "castellan"], ["percheron", "nightjar", "hawkmoth", "strix", "floe"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
+		"rows": [["gyrfalcon", "claymore"], ["tender", "paragon", "harrow", "seneschal", "palatine"], ["warhammer", "culverin", "bombard", "poleaxe"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "broadsword", "cataphract", "consul", "castellan"], ["percheron", "nightjar", "hawkmoth", "strix", "floe"], ["goshawk", "mace"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
 	{"name": "Cargo ships", "sign": "cargo_ships", "sub": "Big holds", "col": "#7fc268", "floor": "steel", "band": 0, "show": "atlas", "big": ["vx_gh_net", "vx_gh_lift", "vx_gh_net"],
 		"rows": [["stevedore", "dray"], ["teamster", "capstan"], ["packhorse", "bullock", "mule", "drover"]], "kit": ["vx_int_crates", "vx_int_clut_crates", "vx_int_cargo_box"]},
 	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_gh_probe", "vx_fs_engine", "vx_gh_swatch"],
@@ -35,7 +35,7 @@ const AREAS := [
 	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_gh_pod", "vx_fs_welder", "vx_gh_swatch"],
 		"rows": [["dredger", "trawler"], ["scrapjaw", "ghostrunner"], ["lifeline", "kingfisher", "chamberlain"], ["barnacle", "limpet", "cuttle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
 	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_gh_wing", "vx_gh_cannon", "vx_gh_swatch"],
-		"rows": [["lancer", "gemini", "flint", "tusker"], ["kestrel", "talon", "hound", "partisan", "tern"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard", "mistral"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
+		"rows": [["lancer", "gemini", "flint", "tusker", "merlin", "buckler"], ["kestrel", "talon", "hound", "partisan", "tern"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard", "mistral"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
 ]
 const WIDE := 196               # tiles, or more if the ships need it
 const EDGE := 9.0               # tiles between the north wall and the first ships
