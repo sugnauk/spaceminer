@@ -465,6 +465,10 @@ func binding_text(action: String, dev: String) -> String:
 ## Key or button for an action (no brackets) on the given or shown device.
 func label(action: String, dev := "") -> String:
 	if dev == "":
+		if g.touch and on_foot() and str(g.settings.get("prompts", "auto")) == "auto":
+			var word: String = g.ui.touch_ctrl.foot.word(action)     # what the button on the glass says
+			if word != "":
+				return word
 		dev = shown_device()
 	if action == "move":
 		if dev == "pad":

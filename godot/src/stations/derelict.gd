@@ -1035,10 +1035,10 @@ func _process(dt: float):
 ## What the camera looks at, and how much further back it stands: a scene that
 ## has to keep someone else in the picture changes these (pit_fight.gd).
 func frame_on(focus: Vector2) -> Vector2:
-	return duel.frame(focus)
+	return SiteBeam.frame(self, duel.frame(focus))
 
 func wide() -> float:
-	return duel.wide()
+	return duel.wide() * (SiteBeam.VIEW if SiteBeam.on(self) else 1.0)
 
 ## The crew you came to rescue walk your footsteps (a breadcrumb trail), so
 ## they come round corners and cover after you instead of walking into them.
@@ -2943,6 +2943,8 @@ func update_near():
 		near = {"kind": "floor", "it": fl}
 		prompt = g.dropped.prompt(fl)
 		return
+	if SiteBeam.faces(self) and SiteBeam.near(self):
+		return          # a mirror cube beside the airlock
 	if p.distance_to(exit_p) < 40.0:
 		near = {"kind": "exit"}
 		prompt = g.controls.prompt("interact") + " Leave the station" + (" and finish the contract" if objective.done else (" (contract failed)" if objective.get("failed", false) else " (contract stays open)"))
@@ -4450,7 +4452,7 @@ func feed_suit():
 	suit.set_objective(hdr, obj)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "RELOADING" if float(player.reload) > 0.0 else ammo_text()
-	if g.get("loadout") != null:
+	if g.get("loadout") != null and not SiteBeam.on(self):
 		var lo = g.loadout
 		var inv_line: String = g.controls.fill("Inventory %d / %d slots  ·  {win_inventory} open" % [lo.used(), lo.capacity()]) + ("  ·  robots hauling %d" % hauling() if hauling() > 0 else "")
 		obj.append([inv_line, Color("#ffc457") if lo.free_slots() > 0 else Color("#ff8a4a")])
@@ -4462,7 +4464,7 @@ func feed_suit():
 		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
 		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
 		"load": ammo_load(), "hints": hud_hints(), "guns": hud_guns(), "tiles": hud_tiles(),
-		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347"), "air": SiteBreach.air(self) if ship_mode else SitePower.air(self)})
+		"quiet": SiteBeam.on(self) and g.touch, "squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347"), "air": SiteBreach.air(self) if ship_mode else SitePower.air(self)})
 	var at = null
 	if near is Dictionary:
 		var np: Vector2 = player.p
