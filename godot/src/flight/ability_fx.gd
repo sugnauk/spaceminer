@@ -281,6 +281,8 @@ func _abilities(v, w: Dictionary):
 		var col := _tone(ab.def("shield_overcharge").col)
 		Energy.shell(v, me, mr * 1.12 + sin(clock * 9.0) * 1.2, v.energy(col, 0.05, 0.3 + 0.65 * (1.0 - minf(1.0, float(ab.overcharge_t) / 0.5))), clock, 6.0, me.y + 2.0)
 		v.add_light(me, 26.0, mr * 3.0, col, 0.9)
+	if ab.chorus_t > 0.0:
+		_chorus(v, w, me, mr, ab)
 	for e in ab.bursts:
 		_burst(v, e)
 	for e in ab.rings:
@@ -489,6 +491,25 @@ func _support(v, w: Dictionary, me: Vector2, mr: float, hull: String):
 		var pop := 1.0 + 0.8 * clampf((float(ab.painted[id]) - ab.PAINT_T + 0.35) / 0.35, 0.0, 1.0)
 		Energy.mid(v, "vx_fx_reticle", s.p, up + 4.0, clock * 1.5, r / 39.0 * pop, v.energy(col, 0.1), s.p.y - 2.0)
 		Energy.mid(v, "vx_fx_reticle", s.p, up + 16.0, -clock * 1.1, r / 60.0 * pop, v.energy(col, 0.0), s.p.y + 3.0)
+
+## The Chorus: rings of standing waves that breathe round you out to its edge,
+## and a shell of gold light on you and on everyone it covers.
+func _chorus(v, w: Dictionary, me: Vector2, mr: float, ab):
+	var k := minf(1.0, float(ab.chorus_t) / 0.6)
+	var gold := _tone(ab.def("chorus").col)
+	var lilac := _tone(Color("#c79bff"))
+	for i in range(1 if lite else 2):
+		var r: float = ab.CHORUS_R * (1.0 - i * 0.12) + sin(clock * 5.0 + i * 2.1) * 7.0
+		Energy.loop(v, "halo", me, 5.0, clock * (0.4 if i % 2 == 0 else -0.4), r / Energy.HALO_R, clock + i * 0.3, v.energy(gold if i % 2 == 0 else lilac, -0.15, 0.68 + 0.3 * (1.0 - k)), me.y - r)
+	Energy.shell(v, me, mr * 1.15 + sin(clock * 7.0) * 1.2, v.energy(gold, 0.0, 0.35 + 0.6 * (1.0 - k)), clock, 6.0, me.y + 2.0)
+	v.add_light(me, 28.0, mr * 3.5, gold, 0.9 * k)
+	for id in ab.sung:
+		var s: Dictionary = g.combat.find(w, int(id))
+		if s.is_empty() or float(ab.sung[id]) <= 0.0 or not g.drawer.visible(s.p, 60.0) or (s.p as Vector2).distance_to(me) > ab.CHORUS_R:
+			continue
+		var r2: float = ab._r(s) * 1.6 + sin(clock * 7.0 + float(id)) * 1.0
+		Energy.shell(v, s.p, r2, v.energy(gold, 0.0, 0.4 + 0.55 * (1.0 - k)), clock + float(int(id) % 7), 6.0, s.p.y + 2.0)
+		v.add_light(s.p, 22.0, r2 * 2.5, gold, 0.5 * k)
 
 ## A flak bubble: a ring of plasma at its edge and shells bursting all over.
 func _flak(v, p: Vector2, r: float, k: float, col: Color):

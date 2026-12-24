@@ -34,7 +34,9 @@ const KINDS := {
 	"patrol": ["vx_police_outrider", SHIP], "supply": ["vx_unit_freighter", SHIP], "land": ["vx_sf_buoy", THING],
 	"satheft": ["vx_junk_sat_eye", THING], "repair": ["vx_junk_sat_comms", THING], "haul": ["vx_int_crate_2x2", THING],
 	"bells": ["vx_or_bells", THING], "hush": ["vx_oruun_skiff", SHIP], "tune": ["vx_or_buoy_on", THING],
-	"sow": ["vx_th_rock2", THING], "rounds": ["vx_thessil_boat", SHIP], "herd": ["vx_th_wander0", THING], "blight": ["vx_th_blight0", THING]}
+	"sow": ["vx_th_rock2", THING], "rounds": ["vx_thessil_boat", SHIP], "herd": ["vx_th_wander0", THING], "blight": ["vx_th_blight0", THING],
+	"cradle": ["vx_jt_core", THING], "pitch": ["vx_jt_drone_on", SHIP], "verse": ["vx_or_chorus", THING],
+	"iron": ["vx_jt_tug_cold", SHIP], "feed": ["vx_jt_tug1", SHIP], "proof": ["vx_jt_tug2", SHIP]}
 ## Jobs on foot about a thing or a place, not whoever holds it.
 const SITES := {
 	"core": ["vx_find_core", THING], "vault": ["vx_rf_vault", THING], "afterhours": ["vx_rf_safe", THING], "salvage": ["vx_dw_recorder", THING],

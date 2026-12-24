@@ -602,6 +602,7 @@ func step(dt: float):
 	sync()
 	marks.step()
 	_age(dt)
+	g.kith.mend(dt)
 	spread.step(dt)
 	if g.get("smoke") == true:
 		puffs.clear()

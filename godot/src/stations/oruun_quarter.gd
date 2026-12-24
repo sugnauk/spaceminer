@@ -70,7 +70,8 @@ const TALK := {
 		"It finds the note a rock breaks at and holds it, so ore falls out whole. The makers will not sell one. They lend tools to friends, and the Envoy keeps the list of friends."],
 		"yours": "The same as the one on your belt. The makers would like you to know that yours is slightly better, and that they argued about it."},
 	"chorus": {"name": "Chorus projector", "verb": "Look", "model": "vx_or_chorus", "lines": [
-		"Five of these singing together make a shield out of standing waves. It covers everyone nearby, not only the one who carries it. The Oruun share it with friends and never with armies."]},
+		"Five of these singing together make a shield out of standing waves. It covers everyone nearby, not only the one who carries it. The Oruun share it with friends and never with armies."],
+		"yours": "The first one, with a dent where somebody dropped a spanner on it. It holds the same note as the one on your ship. Stand close and you can feel both."},
 	# after the sixth ship (tools/content_act3.py), by how it ended
 	"marune_trade": {"name": "Marune", "verb": "Listen", "lines": [
 		"I slept. Nine hours! Nobody asked me the way to anywhere.",
