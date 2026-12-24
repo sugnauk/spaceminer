@@ -22,6 +22,12 @@ const OF_CITY := {
 	"city_slagfall": [["stacks", "port", Vector2(64, 60)]],
 	"city_grindstone": [["gears", "show", Vector2(64, 60)]],
 	"city_keelhaven": [["yacht", "show", Vector2(64, 40)]],
+	"city_terra": [["bells", "show", Vector2(64, 60)]],
+	"city_prime": [["hover", "show", Vector2(64, 60)]],
+	"city_tollgate": [["tune", "market", Vector2(64, 60)]],
+	"city_lastshift": [["plot", "show", Vector2(64, 60)]],
+	"city_hollowlight": [["dig", "port", Vector2(64, 60)]],
+	"city_vigil": [["dish", "show", Vector2(64, 40)]],
 	"city_waymark": [["chute", "show", Vector2(64, 78)]],
 	"city_forgeheart": [["quench", "show", Vector2(64, 36)], ["mouse_forge", "show", Vector2(78, 30)]],
 }

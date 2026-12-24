@@ -31,6 +31,12 @@ const KINDS := {
 	"stacks": {"room": Vector2(248, 152), "solid": [Rect2(-114, -63, 228, 8), Rect2(-108, -44, 216, 52), Rect2(-114, 55, 84, 8), Rect2(30, 55, 84, 8), Rect2(-114, -63, 8, 126), Rect2(106, -63, 8, 126)], "reach": Vector3(130, 290, 80)},
 	"gears": {"room": Vector2(288, 192), "solid": [Rect2(-136, -84, 168, 176), Rect2(20, -86, 118, 112), Rect2(24, 20, 78, 78)], "reach": Vector3(160, 160, 110)},
 	"yacht": {"room": Vector2(280, 184), "solid": [Rect2(-128, -66, 256, 128)], "reach": Vector3(145, 130, 95)},
+	"bells": {"room": Vector2(272, 152), "solid": [Rect2(-122, -40, 244, 44)], "reach": Vector3(140, 170, 90)},
+	"hover": {"room": Vector2(240, 184), "solid": [Rect2(-102, -58, 204, 118), Rect2(-60, -78, 120, 160)], "reach": Vector3(125, 220, 100)},
+	"tune": {"room": Vector2(240, 120), "solid": [Rect2(-109, -40, 218, 86)], "reach": Vector3(125, 170, 70)},
+	"plot": {"room": Vector2(232, 176), "solid": [Rect2(-93, -75, 186, 152)], "reach": Vector3(125, 170, 100)},
+	"dig": {"room": Vector2(272, 184), "solid": [Rect2(-90, -20, 180, 32), Rect2(-112, -26, 38, 40), Rect2(50, -58, 60, 42)], "reach": Vector3(140, 160, 100)},
+	"dish": {"room": Vector2(240, 176), "solid": [Rect2(-10, -31, 20, 20), Rect2(-78, -22, 18, 20), Rect2(58, -24, 18, 18), Rect2(-50, 30, 16, 16), Rect2(40, 34, 16, 16), Rect2(-22, 56, 44, 14)], "reach": Vector3(130, 190, 100)},
 	"canary": {"room": Vector2(48, 48), "solid": [Rect2(-12, -8, 24, 16)], "reach": Vector3(40, 90, 30), "k": 0.9, "glow": Color(1.0, 0.86, 0.5)},
 	"mouse_forge": {"room": Vector2(72, 48), "solid": [Rect2(-26, -8, 44, 22)], "reach": Vector3(50, 60, 40), "glow": Color(1.0, 0.55, 0.2)}}
 
@@ -62,6 +68,12 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 		"stacks": _stacks(v, a.p, lift, t)
 		"gears": _gears(v, a.p, lift, t)
 		"yacht": _yachts(v, a.p, lift, t)
+		"bells": _bells(v, a.p, lift, t)
+		"hover": _hover(v, a.p, lift, t)
+		"tune": _tune(v, a.p, lift, t)
+		"plot": _plot(v, a.p, lift, t)
+		"dig": _dig(v, a.p, lift, t)
+		"dish": _dish(v, a.p, lift, t)
 		_: _still(v, a, lift, tint)
 
 ## The last tree of the moon, on its island: petals blow off it over the
@@ -410,3 +422,81 @@ static func _yachts(v, p: Vector2, lift: float, t: float):
 		v.put("vx_wo_yacht_" + "abc"[i % 3], q, way + 0.12 * sin(t * 1.4 + i), 1.25, NONE, lift + 4.0 * V + 0.7 * sin(t * 1.9 + i * 2.0), q.y)
 	v.add_light(p + Vector2(0, 40), lift + 80.0, 210.0, Color(0.75, 0.9, 1.0), 0.8)
 	v.add_light(p + Vector2(0, -30), lift + 40.0, 130.0, Color(1.0, 0.8, 0.5), 0.6)
+
+## Meridian's bells: a slow peal, one after another, each swinging itself out.
+const BELLS := [[-62.0, 15.0, 48.0], [-40.0, 13.0, 55.0], [-20.0, 11.0, 60.0], [0.0, 10.0, 62.0], [18.0, 9.0, 60.0], [35.0, 8.0, 56.0], [50.0, 7.0, 51.0], [63.0, 6.0, 46.0]]
+static func _bells(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_bells_frame", p, 0.0, 1.0, NONE, lift, p.y - 6.0)
+	for i in range(8):
+		var ago := fposmod(t - [0.0, 0.9, 1.8, 2.7, 3.6, 4.5, 5.4, 6.3][(i * 3) % 8], 9.0)
+		var w := sin(ago * TAU / (1.0 + float(BELLS[i][1]) * 0.05)) * exp(-ago * 0.55)
+		var q := p + Vector2(float(BELLS[i][0]), -4.0) * V
+		var h: float = float(BELLS[i][2]) + 4.0 - (float(BELLS[i][1]) * 1.9 + 8.0)
+		v.put("vx_wo_bells_%d" % i + ("_r" if w > 0.3 else ("_l" if w < -0.3 else "")), q, 0.0, 1.0, NONE, lift + h * V, p.y + i * 0.01)
+		if ago < 1.5:
+			v.add_light(q + Vector2(0, 16), lift + 50.0, 60.0 + 40.0 * ago, Color(1.0, 0.86, 0.55), 1.3 * (1.0 - ago / 1.5))
+	for x in [-70.0, 70.0]:
+		v.add_light(p + Vector2(x, 40), lift + 70.0, 170.0, Color(1.0, 0.85, 0.62), 0.7)
+
+## Concordia's garden, up and down a little on its rotors.
+static func _hover(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_hover_pool", p, 0.0, 1.0, NONE, lift, p.y - 90.0)
+	var up := 30.0 + 2.6 * sin(t * 0.9)
+	var q := p + Vector2(0, 4)
+	v.put("vx_wo_hover_fall", q + Vector2(-6, 45), 0.0, 1.0, NONE, lift + (up - 28.0 + 4.0) * V, q.y + 2.0)
+	v.put("vx_wo_hover_isle", q, 0.0, 1.0, NONE, lift + up * V, q.y)
+	for a in [0.6, 2.54, 3.74, 5.68]:
+		var r := q + Vector2(cos(a) * 48.0, -sin(a) * 38.0) * V
+		v.put("vx_wo_hover_rotor", r, t * 17.0 + a, 1.0, NONE, lift + (up + 37.0) * V, q.y + (3.0 if sin(a) < 0.0 else -3.0))
+	v.add_light(p + Vector2(0, 50), lift + 24.0, 170.0, Color(0.55, 0.88, 1.0), 0.8)
+	v.add_light(p + Vector2(10, 30), lift + 130.0, 190.0, Color(1.0, 0.86, 0.7), 0.9)
+
+## Tollmarket's music box. TUNE_F pictures from one row of pins to the next.
+static func _tune(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_tune_case", p, 0.0, 1.0, NONE, lift, p.y - 14.0)
+	v.put("vx_wo_tune_drum_%d" % (int(t * 5.0) % 4), p + Vector2(0, 6), 0.0, 1.0, NONE, lift + 5.0 * V, p.y + 6.0)
+	for s in [-1.0, 1.0]:
+		v.add_light(p + Vector2(93.0 * s, 40), lift + 52.0, 110.0, Color(1.0, 0.74, 0.4), 0.8)
+	v.add_light(p + Vector2(60.0 * sin(t * 0.9), 40), lift + 60.0, 130.0, Color(1.0, 0.86, 0.6), 0.8)
+
+## Lights-On's vegetables, watered.
+static func _plot(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_plot_lights", p + Vector2(0, -72), 0.0, 1.0, NONE, lift, p.y - 72.0)
+	v.put("vx_wo_plot_beds", p, 0.0, 1.0, NONE, lift, p.y)
+	v.put("vx_wo_plot_spray", p, t * 0.8, 1.0, NONE, lift + 22.0 * V, p.y + 1.0)
+	v.put("vx_wo_plot_lights", p + Vector2(0, 78), 0.0, 1.0, NONE, lift, p.y + 78.0)
+	for x in [-60.0, 0.0, 60.0]:
+		v.add_light(p + Vector2(x, 80), lift + 70.0, 120.0, Color(1.0, 0.82, 0.5), 0.8)
+
+## Archfoot's gate: now and then its signs come on, one at a time, as if it
+## were counting. Nobody has written down how far it gets.
+static func _dig(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_dig_pit", p, 0.0, 1.0, NONE, lift, p.y - 60.0)
+	v.put("vx_wo_dig_arch", p, 0.0, 1.0, NONE, lift, p.y)
+	var u := fposmod(t, 14.0)
+	for i in range(9):
+		var on := clampf((u - i * 0.8) * 3.0, 0.0, 1.0) * clampf((11.5 - u) * 1.5, 0.0, 1.0)
+		if on > 0.0:
+			var a := PI * (0.96 - i * 0.115) + 0.07
+			var q := p + Vector2(cos(a) * 46.0 * V, 12.5)
+			var z := 30.0 + sin(a) * 46.0 - 5.5
+			v.put("vx_wo_dig_rune_%d" % i, q, 0.0, 1.0, NONE, lift + z * V, p.y + 1.0)
+			v.add_light(q + Vector2(0, 20), lift + z * V, 60.0, Color(0.4, 0.95, 1.0), 0.9 * on)
+	v.add_light(p + Vector2(-90, 20), lift + 40.0, 110.0, Color(1.0, 0.8, 0.5), 0.9)
+	v.add_light(p + Vector2(40, 60), lift + 70.0, 170.0, Color(1.0, 0.88, 0.7), 0.7)
+
+## Earshot's dishes follow the same thing across the sky, and nobody can say
+## what. Now and then they all look somewhere else at once.
+const DISHES := [["a", 0.0, -14.0], ["b", -46.0, -8.0], ["b", 44.0, -10.0], ["c", -28.0, 26.0], ["c", 32.0, 28.0]]
+static func _dish(v, p: Vector2, lift: float, t: float):
+	v.put("vx_wo_dish_deck", p, 0.0, 1.0, NONE, lift, p.y - 80.0)
+	var n := floorf(t / 9.0)
+	var from := 1.2 + 1.1 * sin(n * 2.3)
+	var to := 1.2 + 1.1 * sin((n + 1.0) * 2.3)
+	for i in range(5):
+		var q := p + Vector2(DISHES[i][1], DISHES[i][2]) * V
+		var a := lerpf(from, to, smoothstep(0.0, 0.3, fposmod(t, 9.0) / 9.0 - i * 0.03)) + 0.02 * sin(t + i)
+		v.put("vx_wo_dish_" + str(DISHES[i][0]), q, a, 1.0, NONE, lift + 3.0 * V, q.y)
+		if fposmod(t * 0.7 + i * 0.2, 1.0) < 0.2:
+			v.add_light(q, lift + 70.0, 60.0, Color(1.0, 0.7, 0.35), 1.2)
+	v.add_light(p + Vector2(0, 60), lift + 60.0, 190.0, Color(0.85, 0.9, 1.0), 0.8)
