@@ -67,8 +67,8 @@ WINGS = {
     "cormorant": wing(44, (-110, 0), droop=0.95),
     # ---- the Oruun: a courier puts its hands together
     "cantor": wing(21, (-62, -14), sweep=0.12),
-    # ---- the Thessil: leaves that close for the night
-    "samara": wing(19.5, (-30, 60), droop=0.3),
+    # ---- the Thessil
+    "samara": wing(46, (-70, 40)),
 }
 # wings that turn already: how far more they go when parked
 STOW = {"petrel": (0.72, [-60, 60]), "broadsword": (0.42, [-45, 5])}     # how much further back than on boost, where along the hull they are

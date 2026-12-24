@@ -19,7 +19,7 @@ How each maker's opens (godot/src/art/gangway.gd moves the parts):
 | tid | one round-cornered door | a copper gangplank, rope rails | a porthole door swings |
 | hal | crimson and brass doors | the deck runs out and sinks into stairs | a pair of saloon doors |
 | oru | the Oruun's: as hal | plum and gold doors | stairs of plum and gold | a pair of saloon doors |
-| ths | the Thessil's: as tid, grown of leaf, wood and copper | a copper gangplank, vine rails | a leaf door swings |
+| ths | the Thessil's: as tid, dark green and copper outside | a copper gangplank, roped rails | a leaf door swings |
 
 Fine voxels (32 to a tile), x = east, +y = north, z = up. The way in is 96
 wide, the deck 12 up and the ground 64 out. A part that hangs on a hinge has
@@ -487,8 +487,21 @@ PARTS = {
             "step_2": lambda s: hal_step(s, 2), "step_3": lambda s: hal_step(s, 3), "rail": lambda s: rail(s, "brass"),
             "in": lambda s: in_leaf(s, 8, "hal")},
 }
-PARTS["ths"] = {p: (lambda s, f=f: thessil(f(s))) for p, f in PARTS["tid"].items()}
 PARTS["oru"] = {p: (lambda s, f=f: oruun(f(s))) for p, f in PARTS["hal"].items()}
+
+
+def ths_out(m):
+    """What shows outside: Tidewright's part in the hull's green and copper."""
+    m.book = "thessil"
+    for a, b in {"teal": "th_dark", "teal2": "th_dark2", "copper": "th_copper", "copper2": "th_copper2", "cyan": "th_bloom", "cyan_dim": "th_petal2"}.items():
+        if a in V.M:
+            m.g[m.g == V.M[a]] = V.M[b]
+    return m
+
+
+THS_OUT = dict(S["ths"], a="th_dark", a2="th_dark2", k="gunmetal", k2="gunmetal2", f="steel2", f2="gunmetal2", f3="steel", h="steel2", h2="gunmetal2", top="steel")
+PARTS["ths"] = {p: (lambda s, f=f: ths_out(f(THS_OUT))) for p, f in PARTS["tid"].items()}
+PARTS["ths"]["in"] = lambda s: thessil(PARTS["tid"]["in"](s))
 MODELS = {"vx_gw_%s_%s" % (b, p): (lambda f=f, s=S[b]: f(s)) for b, ps in PARTS.items() for p, f in ps.items()}
 
 

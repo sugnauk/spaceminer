@@ -137,7 +137,7 @@ const GROWN := {
 	"tern": {"k": 1.1},
 	"drover": {"k": 1.05},
 	"mistral": {"k": 1.2},
-	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.71},
+	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.64},
 	"arbour": {"k": 1.25, "aft": 5.5},
 	"cantor": {"k": 1.5, "aft": 2.9, "folded": 0.66},
 	"chorale": {"k": 1.25, "aft": 1.0, "tail": 3.7},

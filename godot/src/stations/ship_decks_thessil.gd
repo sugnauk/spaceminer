@@ -1,7 +1,7 @@
 extends RefCounted
 ## The hand-drawn decks of the Thessil's two ships: rows as in ship_decks.gd,
 ## which reads them (pieces: art/voxel/pipeline/ship_decks_thessil.py). Grown
-## hulls, slim under broad leaves, so each deck brings its own size.
+## hulls, slim between broad wings, so each deck brings its own size.
 
 const WARM := Color(1.0, 0.76, 0.48)
 const LAMP := Color(1.0, 0.86, 0.68)

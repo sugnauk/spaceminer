@@ -34,7 +34,7 @@ MAKERS = {
     "Halcyon": (("red", "red2", "war_red", "war_red2", "red_dark", "ivory", "ivory2"), ("brass", "gold", "gold2")),
     "System Security": (("helix_white", "helix_white2"), ("blue", "corv_navy", "corv_navy2")),
     "Oruun": (("oru_plum", "oru_plum2", "oru_plum3"), ("oru_lilac", "oru_lilac2", "gold", "gold2")),
-    "Thessil": (("th_deep", "th_deep2", "th_dark"), ("th_lime", "th_lime2")),
+    "Thessil": (("th_deep2", "th_dark", "th_dark2"), ("th_copper", "th_copper2")),
     "Unregistered": (("war_gun", "war_gun2", "gunmetal", "gunmetal2"), ("war_red", "ivory", "helix_white2")),
 }
 # old dirt, with some of the paint showing through it: how much

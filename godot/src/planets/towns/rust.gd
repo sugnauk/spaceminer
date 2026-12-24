@@ -204,3 +204,121 @@ static func slagheap_town(m: Dictionary):
 		put(m, "vx_wd_heap", e[0] + e[2] * 0.5, e[1] + e[3] * 0.55, Vector2(40, 24))
 	ore(m, 115, 55, Vector2(5, 5))
 	homes(m, [34, 70, 44, 72, 24, 68, 40, 78, 50, 78, 72, 74, 82, 72, 92, 70, 80, 80, 70, 82, 48, 90, 62, 91, 36, 90, 76, 93, 10, 62, 92, 92, 44, 24, 82, 22, 8, 50], ["vx_int_clut_barrels", "vx_int_crates", "vx_cd_stack", "vx_st_line", "vx_int_clut_pipes"], 2)
+
+# ------------------------------------- Redmarch Waypoint: strips of red grain
+
+## Middle, turn, rows and pieces a row of each field.
+const _FIELDS := [[22, 34, -0.16, 7, 13], [46, 23, 0.10, 5, 11], [98, 22, -0.12, 6, 14], [124, 36, 0.2, 7, 6], [20, 92, 0.12, 6, 13], [44, 92, -0.2, 6, 8], [88, 95, 0.08, 6, 12], [120, 92, -0.14, 7, 11]]
+
+static func redmarch_land(m: Dictionary):
+	ground(m, 1)
+	area(P([-5, -5, 142, -5, 142, 40, 118, 45, 92, 42, 68, 50, 44, 44, 20, 47, -5, 44]), 2.0, lv(m, 2))
+	oval(Vector2(69, 31), Vector2(18, 13), 1.4, lv(m, 3))
+	oval(Vector2(69, 29), Vector2(11, 8), 1.0, lv(m, 4))
+	for f in _FIELDS:                       # each lies level
+		_field(f, 1.2, func(i): m.lv[i] = 2 if f[1] < 50 else 1)
+	store(m, "food", Vector2i(9, 53), 1, 0.5)
+	store(m, "yard", Vector2i(90, 50), 1, 0.5)
+	pad(m, Vector2i(60, 66), 1)
+	ridge(m)
+
+static func _field(f: Array, more: float, call: Callable):
+	var c := Vector2(f[0], f[1])
+	var u := Vector2.from_angle(f[2])
+	var w: Vector2 = u * (f[4] + more)
+	var h: Vector2 = u.orthogonal() * (f[3] * 0.85 + more)
+	area([c - w - h, c + w - h, c + w + h, c - w + h], 0.0, call)
+
+static func redmarch_town(m: Dictionary):
+	m.land.tree = 0.08
+	road(m, [4, 50, 24, 49, 46, 49, 58, 56, 66, 67], 1.7, -1, PLAZA)
+	road(m, [68, 67, 74, 56, 86, 47, 104, 46, 132, 47], 1.7, -1, PLAZA)
+	road(m, [26, 74, 44, 76, 61, 74], 1.8, -1, PLAZA)
+	road(m, [74, 76, 84, 79, 108, 78], 1.8, -1, PLAZA)
+	road(m, [66, 80, 66, 90, 64, 103], 1.7, -1, PLAZA)
+	road(m, [67, 58, 68, 50, 60, 42, 62, 36, 69, 33], 1.6, -1, PLAZA)
+	road(m, [68, 50, 76, 40, 82, 28, 80, 14], 1.4, -1, PLAZA)
+	counters(m, [62, 63, 71, 63, 78, 71])
+	mark(m, "vx_om_windmill", 69, 28, Vector2(51, 45), 3.3, {"top": 34, "n": 3, "fps": 6.0, "light": "#ffc27a", "r": 230.0, "high": 40.0, "e": 1.1})
+	smith(m, 53, 84)
+	ore(m, 106, 84, Vector2(4, 3))
+	for f in _FIELDS:
+		var u := Vector2.from_angle(f[2])
+		var v := u.orthogonal()
+		for r in range(f[3]):
+			for k in range(f[4]):
+				var q: Vector2 = Vector2(f[0], f[1]) + u * (k * 2.0 - f[4] + 1.0) + v * ((r - f[3] * 0.5 + 0.5) * 1.7)
+				var t := Gen.tile_of(q * T)
+				if t.x < 3 or t.y < 9 or t.x > Gen.W - 4 or t.y > Gen.H - 4 or m.surf[Gen.idx(t.x, t.y)] != G or m.ramp[Gen.idx(t.x, t.y)] != 0:
+					continue
+				var cut: bool = f[0] in [46, 44, 88] and k < 4         # part of it is in already
+				m.marks.append({"model": "vx_ob_%s_%d" % ["stubble" if cut else "grain", (r + k * 2) % 3], "p": q * T, "a": float(f[2]), "sc": 1.03, "order": -40.0 if cut else 0.0})
+				m.bare.append(Rect2i(t - Vector2i(4, 4), Vector2i(9, 9)))
+				m.place["over"] = m.place.get("over", []) + [Rect2(q * T - Vector2(24, 18), Vector2(48, 36))]
+	homes(m, [36, 45, 50, 43, 54, 52, 84, 44, 94, 38, 110, 40, 6, 46, 34, 79, 48, 80, 80, 84, 74, 90, 58, 96, 70, 98, 130, 80, 88, 34, 52, 62, 82, 62, 8, 80], ["vx_int_clut_sacks", "vx_st_well", "vx_int_crates", "vx_st_line", "vx_st_beds"], 2)
+
+# --------------------------------------- Bellows Rest: lungs for the whole marsh
+
+const _POOLS := [[14, 26, 8, 5], [34, 20, 6, 4], [46, 34, 6, 4.5], [84, 24, 8, 5], [106, 30, 9, 6], [70, 18, 5, 3], [12, 80, 8, 6], [30, 90, 9, 5], [46, 76, 4, 3], [82, 82, 7, 5], [100, 92, 9, 5], [114, 78, 7, 6], [50, 95, 6, 3.5], [22, 40, 4, 3], [80, 42, 3.5, 2.6], [118, 14, 5, 3]]
+const _FLARES := [[25, 31], [97, 37], [36, 82], [79.5, 77], [62, 22]]
+
+static func bellows_land(m: Dictionary):
+	ground(m, 1)
+	area(P([-5, -5, 130, -5, 130, 13, 90, 16, 40, 12, -5, 17]), 2.4, lv(m, 2))
+	oval(Vector2(62, 45), Vector2(15, 9), 0.8, lv(m, 2))
+	store(m, "arms", Vector2i(10, 49), 1, 0.52)
+	store(m, "food", Vector2i(83, 48), 1, 0.52)
+	pad(m, Vector2i(55, 67), 1)
+	for p in _POOLS:
+		oval(Vector2(p[0], p[1]), Vector2(p[2], p[3]) + Vector2(1.6, 1.6), 0.9, func(i): if m.lv[i] == 1: m.lv[i] = 1)
+		oval(Vector2(p[0], p[1]), Vector2(p[2], p[3]), 0.9, wet(m, 0))
+	ridge(m)
+
+static func bellows_town(m: Dictionary):
+	road(m, [62, 68, 62, 60, 62, 52], 1.9, -1, PLAZA)
+	road(m, [62, 60, 50, 64, 38, 68, 24, 68], 1.7, -1, PLAZA)
+	road(m, [62, 60, 74, 63, 84, 69, 100, 69], 1.7, -1, PLAZA)
+	Bridges.bridge(m, "timber", [56, 78, 48, 83, 38, 87, 28, 90, 14, 93], 1)
+	Bridges.bridge(m, "timber", [69, 78, 78, 82, 88, 84, 98, 90, 112, 95], 1)
+	Bridges.bridge(m, "timber", [24, 48, 22, 40, 16, 30, 12, 18], 1)
+	Bridges.bridge(m, "timber", [84, 47, 80, 40, 82, 28, 88, 17], 1)
+	counters(m, [57.4, 63.6, 66.6, 63.6, 73, 71])
+	mark(m, "vx_om_bellows", 62, 44, Vector2(147, 51), 2.9, {"top": 22, "n": 4, "fps": 2.6, "light": "#ff9a4a", "r": 280.0, "high": 40.0, "e": 1.4})
+	# marsh gas goes out from the bellows on trestles, and burns at the ends
+	for i in range(_FLARES.size()):
+		var f: Array = _FLARES[i]
+		var a := Vector2(62 + signf(f[0] - 62.0) * 9.5, 43 if f[1] < 50 else 47)
+		var b := Vector2(f[0], f[1])
+		var c := Vector2(76, 60) if i == 3 else a.lerp(b, 0.5) + (b - a).orthogonal().normalized() * (3.0 if i % 2 else -3.0)
+		Bridges.track(m, "vx_ob_gaspipe", [a.x, a.y, c.x, c.y, b.x, b.y], {"from": 2.7, "to": 2.0})
+		mark(m, "vx_om_flare", f[0], f[1], Vector2(27, 21), 2.3, {"n": 3, "fps": 8.0, "light": "#ffb04a", "r": 210.0, "high": 60.0, "e": 1.3})
+	ore(m, 104, 18, Vector2(6, 3))
+	homes(m, [46, 58, 48, 50, 76, 54, 78, 74, 44, 70, 20, 74, 34, 76, 104, 76, 90, 78, 64, 88, 72, 92, 40, 94, 14, 92, 114, 95, 24, 20, 56, 26, 96, 22, 74, 30, 10, 38, 116, 40, 118, 62], ["vx_int_clut_barrels", "vx_st_logs", "vx_ter_tanks", "vx_st_line", "vx_int_clut_pipes"], 2)
+
+# ------------------------------------ Coldwake Outpost: a harbour that froze shut
+
+static func coldwake_land(m: Dictionary):
+	ground(m, 3)
+	area(P([-5, 34, 18, 32, 36, 24, 64, 20, 92, 25, 110, 36, 130, 40, 130, 110, -5, 110]), 2.4, lv(m, 2))
+	area(P([-5, 48, 22, 46, 40, 40, 62, 36, 86, 41, 102, 54, 112, 72, 130, 76, 130, 110, -5, 110]), 1.8, lv(m, 1))
+	store(m, "food", Vector2i(44, 20), 2, 0.5)
+	pad(m, Vector2i(9, 52), 1)
+	area(P([32, 110, 36, 90, 30, 70, 36, 56, 52, 49, 70, 48, 86, 55, 95, 70, 92, 88, 98, 110]), 2.2, wet(m, 0))
+	ridge(m)
+
+static func coldwake_town(m: Dictionary):
+	road(m, [23, 56, 30, 50, 44, 44, 62, 42, 78, 45, 92, 54, 101, 68, 102, 82, 106, 96], 1.8, -1, PLAZA)
+	road(m, [60, 42, 60, 40], 2.0, -1, PLAZA)
+	road(m, [8, 72, 20, 74, 26, 84, 24, 96], 1.6, -1, PLAZA)
+	road(m, [28, 50, 26, 40, 16, 34, 8, 34], 1.5, -1, PLAZA)
+	road(m, [92, 54, 98, 44, 110, 40, 118, 42], 1.5, -1, PLAZA)
+	# the long pier, and planks over the boats the ice caught
+	Bridges.bridge(m, "pier", [62, 44, 61, 54, 58, 64, 58, 71], 1)
+	Bridges.bridge(m, "boats", [24, 66, 36, 70, 48, 71, 58, 73, 72, 74, 86, 76, 99, 78], 1)
+	counters(m, [27.4, 53, 36, 43.5, 20, 71])
+	mark(m, "vx_om_trawler", 76, 63.5, Vector2(150, 36), 3.4, {"top": 23, "light": "#ffd98a", "r": 250.0, "high": 60.0, "e": 1.3})
+	smith(m, 15, 81)
+	ore(m, 112, 88, Vector2(6, 6))
+	homes(m, [12, 40, 24, 34, 34, 38, 90, 36, 100, 40, 92, 48, 108, 52, 116, 50, 110, 66, 118, 70, 108, 78, 12, 80, 18, 90, 10, 96, 30, 28, 110, 32, 20, 26, 86, 20, 100, 24, 116, 98], ["vx_st_line", "vx_int_clut_barrels", "vx_int_crates", "vx_st_logs", "vx_int_clut_sacks"], 2)
+	for q in [[44, 58], [48, 82], [70, 86], [90, 82], [42, 92], [82, 94]]:      # huts on the ice, a hole beside each
+		mark(m, "vx_om_icehut", q[0], q[1], Vector2(60, 39), 1.5, {"light": "#ffc27a", "r": 90.0, "high": 14.0, "e": 0.9})

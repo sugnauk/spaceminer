@@ -160,3 +160,86 @@ static func tribune_town(m: Dictionary):
 		m.vents.append(Vector2(x, 48.6) * T)
 	ore(m, 100, 93, Vector2(7, 4))
 	homes(m, [14, 78, 22, 84, 12, 92, 26, 94, 84, 90, 76, 94, 108, 80, 112, 90, 46, 56, 70, 80, 10, 46, 112, 46, 16, 28, 104, 28], ["vx_st_line", "vx_int_clut_sacks", "vx_cd_stall", "vx_st_beds", "vx_int_crates"], 2)
+
+# ------------------------------------ Lyceum Depot: a college laid out with a ruler
+
+static func _box(x0: float, y0: float, x1: float, y1: float) -> Array:
+	return P([x0, y0, x1, y0, x1, y1, x0, y1])
+
+static func lyceum_land(m: Dictionary):
+	m.land.bed = Gen.biomes().WATER
+	m.land.glint = Color(0.8, 0.85, 1.0, 0.3)
+	ground(m, 1)
+	area(_box(5, 12, 123, 72.5), 0.0, lv(m, 2))
+	store(m, "food", Vector2i(12, 48), 2, 0.5)
+	store(m, "yard", Vector2i(83, 41), 2, 0.5)
+	pad(m, Vector2i(57, 76), 1)
+	area(_box(5, 72.5, 50, 104), 0.0, lv(m, 1))
+	area(_box(78, 72.5, 123, 104), 0.0, lv(m, 1))
+	area(_box(34, 9, 94, 38), 0.0, lv(m, 3))
+	area(_box(46, 9, 82, 32), 0.0, lv(m, 4))
+	for x in [50.0, 71.0]:                  # two long pools beside the avenue
+		area(_box(x, 44, x + 7, 66), 0.0, wet(m, 1))
+	ridge(m)
+
+static func lyceum_town(m: Dictionary):
+	m.land.tree = 0.05
+	road(m, [64, 79, 64, 66, 64, 44, 64, 31], 2.4, -1, PLAZA)
+	road(m, [8, 69, 46, 69, 82, 69, 121, 69], 1.9, -1, PLAZA)
+	road(m, [46, 41, 64, 41, 81, 41], 1.8, -1, PLAZA)
+	for x in [48.0, 80.6]:
+		road(m, [x, 69, x, 55, x, 41], 1.4, -1, PLAZA)
+	for x in [20, 38, 90, 108]:
+		road(m, [x, 69, x, 84, x, 100], 1.4, -1, PLAZA)
+	for y in [85.0, 99.0]:
+		road(m, [8, y, 30, y, 55, y], 1.4, -1, PLAZA)
+		road(m, [73, y, 100, y, 120, y], 1.4, -1, PLAZA)
+	road(m, [64, 92, 64, 99], 2.0, -1, PLAZA)
+	road(m, [50, 99, 64, 99, 78, 99], 1.4, -1, PLAZA)
+	counters(m, [59.5, 74.2, 68.5, 74.2, 75, 81])
+	mark(m, "vx_om_observatory", 64, 25, Vector2(150, 60), 3.1, {"top": 28, "light": "#bcd0ff", "r": 300.0, "high": 90.0, "e": 1.3})
+	m.bare.append(Rect2i(36, 11, 57, 27))
+	m.bare.append(Rect2i(48, 40, 33, 32))
+	smith(m, 83, 80)
+	ore(m, 108, 26, Vector2(7, 5))
+	for x in [58.6, 69.4]:
+		for y in range(43, 72, 4):
+			put(m, "vx_fl_crystal_v2" if y % 8 == 3 else "vx_fl_crystal", x, y, Vector2(16, 12), 1.5)
+	homes(m, [13, 79, 29, 79, 45, 79, 13, 92, 29, 92, 46, 92, 99, 79, 116, 79, 82, 92, 99, 92, 116, 92, 40, 22, 88, 22, 40, 33, 88, 33], ["vx_cd_planter", "vx_int_crates", "vx_st_beds", "vx_ter_solar", "vx_cd_planter_v2"], 1)
+
+# -------------------------------------------- Coffer Depot: a vault behind a moat
+
+static func coffer_land(m: Dictionary):
+	m.land.bed = Gen.biomes().WATER
+	m.land.glint = Color(0.75, 0.95, 1.0, 0.3)
+	ground(m, 2)
+	store(m, "yard", Vector2i(87, 28), 2, 0.5)
+	pad(m, Vector2i(83, 65), 2)
+	var ring := func(k: float) -> Array:    # eight-sided, corners cut off
+		return P([24 - k, 20 - k, 72 + k, 20 - k, 78 + k, 26 - k, 78 + k, 76 + k, 72 + k, 82 + k, 24 - k, 82 + k, 18 - k, 76 + k, 18 - k, 26 - k])
+	area(ring.call(1.4), 0.25, lv(m, 1))
+	area(ring.call(0.0), 0.25, wet(m, 0))
+	area(ring.call(-7.0), 0.25, flat(m, 2))
+	area(P([34, 33, 62, 33, 62, 46, 34, 46]), 0.2, flat(m, 3))        # the vault's own step
+	store(m, "suits", Vector2i(34, 50), 2, 0.4)
+
+static func coffer_town(m: Dictionary):
+	m.land.tree = 0.05
+	Bridges.bridge(m, "brass", [84, 72, 79, 72, 74, 72, 66, 72], 2)
+	Bridges.bridge(m, "brass", [48, 72, 48, 80, 48, 90], 2)
+	Bridges.bridge(m, "brass", [28, 48, 20, 48, 9, 48], 2)
+	road(m, [68, 72, 48, 72, 30, 72, 28, 60, 28, 48, 48, 47.6, 68, 48, 68, 60, 68, 72], 1.6, -1, PLAZA)
+	road(m, [48, 48, 48, 42], 2.2, -1, PLAZA)
+	road(m, [92, 66, 93, 60, 104, 57, 122, 57], 1.8, -1, PLAZA)
+	road(m, [48, 90, 70, 91, 84, 88, 91, 79], 1.6, -1, PLAZA)
+	road(m, [48, 90, 26, 91, 11, 84, 8, 64, 8, 48, 9, 26], 1.6, -1, PLAZA)
+	counters(m, [80.9, 69, 86, 62.4, 102, 72])
+	mark(m, "vx_om_vault", 48, 37, Vector2(147, 60), 3.1, {"top": 24, "light": "#ffd98a", "r": 260.0, "high": 50.0, "e": 1.3})
+	smith(m, 116, 64)
+	ore(m, 116, 94, Vector2(7, 5))
+	homes(m, [10, 36, 9, 58, 12, 74, 20, 95, 34, 96, 58, 96, 72, 96, 86, 95, 98, 92, 112, 80, 122, 84, 88, 18, 102, 18, 116, 18, 14, 18, 60, 12, 36, 12, 122, 74], ["vx_int_crates", "vx_st_well", "vx_cd_stall", "vx_int_clut_sacks", "vx_cd_planter"], 2)
+	for i in range(60):                     # palms along the outer bank
+		var a := i * TAU / 60.0
+		var q := Vector2(48, 51) + Vector2(signf(cos(a)) * pow(absf(cos(a)), 0.45) * 33.4, signf(sin(a)) * pow(absf(sin(a)), 0.45) * 34.6)
+		if q.y > 11 and fits(m, q * T, Vector2(8, 8)):
+			put(m, ["vx_fl_palm", "vx_fl_palm_v2"][i % 2], q.x, q.y, Vector2(8, 8))
