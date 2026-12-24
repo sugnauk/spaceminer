@@ -5,10 +5,10 @@ of voxels like moon_hollow.py's, drawn here from the game's own angle and lit
 again in the game (godot/shaders/hollow.gdshader). The cloud itself is live:
 godot/shaders/cloud_sea.gdshader, from the tile that "puff" makes.
 
-    python3 art/voxel/pipeline/nebula_places.py [reef] [gullet] [puff]
+    python3 art/voxel/pipeline/nebula_places.py [puff] [reef] [gullet] [outside]
 
 Writes godot/assets/deep/ reef_lit, reef_geo, reef.json, gullet_lit, _geo,
-.json and cloud_puff.webp. World units, y down the screen, 0, 0 the middle of
+.json, cloud_puff.webp and nebula_on, _off.webp (outside). World units, y down the screen, 0, 0 the middle of
 its sea (or, inside it, its heart), the ships' plane at height 0.
 """
 import base64
@@ -423,8 +423,74 @@ def puff():
     print("puff", px.shape, flush=True)
 
 
+def outside():
+    """The way in from space (careers/deep_hunts.gd look()): a bank of cloud with
+    the dead one's skull and ribs standing out of it, lit from below while the
+    living one is about, and with that light out."""
+    N, T = 560, 230
+    W, H, R = 520, 440, 206.0
+    for q, c in (("nb", "#2b2b4e"), ("nb2", "#212342"), ("nb3", "#3b375f"), ("nb4", "#544c78")):
+        s3.mat(q, c)
+    c = N / 2.0
+    x = np.arange(N, dtype=np.float32) + 0.5 - c
+    X, Y = np.meshgrid(x, x, indexing="ij")
+    ang = np.arctan2(Y, X)
+    edge = R * (1 + 0.16 * np.sin(ang * 2 + 2.6) + 0.10 * np.sin(ang * 3 + 1.0) + 0.07 * np.sin(ang * 5 + 0.3) + 0.05 * np.sin(ang * 9 + 2.0))
+    d = np.hypot(X, Y * 1.12) / edge
+    tile = np.asarray(Image.open(OUT + "/cloud_puff.webp")).astype(np.float32)[..., 0] / 255.0
+    pick = lambda k, o: tile[((x[:, None] * k + o).astype(int)) % 1024, ((x[None, :] * k + o * 2).astype(int)) % 1024]  # noqa: E731
+    heap = gaussian_filter(0.70 * pick(0.95, 90) + 0.30 * pick(2.3, 410), 2.6)
+    high = (26 + 92 * heap) * np.sqrt(np.clip(1 - d ** 3, 0, 1)) - 46 * np.exp(-(((X + 40) / 90) ** 2 + ((Y + 40) / 66) ** 2)) + 34 * np.exp(-(((X - 52) / 26) ** 2 + ((Y - 46) / 24) ** 2))      # hollow round the mouth
+    for name, alive in (("on", True), ("off", False)):
+        s = Scene(N, N, T)
+        Z = np.arange(T)[None, None, :]
+        on = Z < high[..., None]
+        body = np.where(heap > 0.62, M["nb4"], np.where(heap > 0.50, M["nb3"], np.where(heap > 0.34, M["nb"], M["nb2"])))
+        s.g[...] = np.where(on, body[..., None], 0)
+        before = s.g.copy()
+        lev_head(s, np.array((c - 8.0, c + 6.0, 50.0)), np.array((-0.72, -0.66, 0.10)), 46, up=(0, 0, 1), gape=0.9, feelers=False)
+        s.lights.clear()
+        lut = np.arange(1024, dtype=np.uint16)
+        for a, b in (("lv_hide", "old"), ("lv_hide2", "old2"), ("lv_hide3", "old3"), ("lv_bone", "old"), ("lv_bone2", "old2"), ("lv_bone3", "old3"), ("fl", "old2"), ("fl2", "old2"), ("fl3", "old"), ("lv_gold", "coral2"), ("lv_hot", "coral")):
+            lut[M[a]] = M[b]
+        new = s.g != before
+        s.g[new] = lut[s.g[new]]
+        B, _ = smooth([(c + 30, c + 30, 50), (c + 78, c + 58, 46), (c + 130, c + 52, 44), (c + 184, c + 20, 38)], 1, 120)
+        for i in range(8, 116, 5):
+            s.blob(B[i], (7, 9, 8), OLD, aim(B[min(i + 2, 119)] - B[i - 2]), pw=2.6, rough=2)
+        for i in range(12, 112, 14):
+            A = aim(B[i + 2] - B[i - 2])
+            k = 1.0 - 0.35 * i / 120
+            for sd in (-1, 1):
+                E, wd = smooth([B[i] + A @ np.array(q, float) * k for q in ((0, sd * 6, 2), (3, sd * 40, 14), (2, sd * 58, 50), (0, sd * 40, 88), (-3, sd * 16, 104))], [7, 6.5, 5.5, 4, 1.4], 40)
+                for q in range(39):
+                    s.bar(E[q], E[q + 1], wd[q], OLD, r2=wd[q + 1], rough=0.6, sc=12)
+        s.light((c + 70, c + 10, 96), 90, "#34e0c0", 1.1)
+        if alive:
+            for q in ((-62, -62, 30, 190, 7.0), (-10, -70, 40, 150, 4.5), (76, 12, 60, 130, 6.0), (150, 10, 56, 120, 5.0), (-120, 40, 80, 120, 4.0)):
+                s.light((c + q[0], c + q[1], q[2] + 26), q[3], "#ffa53a", q[4])
+        t = math.radians(TILT)
+        mid = c + 40 * math.tan(t)
+        kw = dict(tilt=TILT)
+        img = np.asarray(s.render(None, 1, (c, mid), (W, H), (-0.62, 0.42, 0.62), (1.05, 1.0, 1.15), (0.20, 0.20, 0.32), (0.13, 0.13, 0.22), bloom=0.3 if alive else 0.0, **kw))
+        hit = np.asarray(s.render(None, 1, (c, mid), (W, H), amb=(3, 3, 3), fill=(3, 3, 3), bloom=0.0, **kw)).max(axis=2) > 2
+        # its rim comes apart into wisps
+        yy, xx = np.mgrid[0:H, 0:W]
+        far = distance_transform_edt(hit)
+        a = np.clip((far - 3) / 20.0 + (tile[(yy * 2) % 1024, (xx * 2) % 1024] - 0.62) * 1.5, 0, 1) * hit
+        a = np.floor(a * 5 + 0.5) / 5
+        s.g[(s.g == before) & on] = 0                                    # (but no bone does)
+        bone = np.asarray(s.render(None, 1, (c, mid), (W, H), amb=(3, 3, 3), fill=(3, 3, 3), bloom=0.0, **kw)).max(axis=2) > 2
+        a = np.maximum(a, bone)
+        Image.fromarray(np.dstack([img, (a * 255).astype(np.uint8)])).save("%s/nebula_%s.webp" % (OUT, name), quality=93, method=5, exact=True)
+        bg = Image.new("RGB", (W, H), (8, 9, 18))
+        bg.paste(Image.fromarray(img), (0, 0), Image.fromarray((a * 255).astype(np.uint8)))
+        bg.save("/tmp/nebula_%s.png" % name)
+        print("outside", name, flush=True)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    what = [a for a in sys.argv[1:] if not a.startswith("--")] or ["reef", "gullet", "puff"]
+    what = [a for a in sys.argv[1:] if not a.startswith("--")] or ["puff", "reef", "gullet", "outside"]
     for w in what:
-        {"reef": reef, "gullet": gullet, "puff": puff}[w]()
+        {"reef": reef, "gullet": gullet, "puff": puff, "outside": outside}[w]()

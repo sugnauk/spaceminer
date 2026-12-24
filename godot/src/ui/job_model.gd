@@ -111,7 +111,8 @@ static func _space(g, o: Dictionary) -> Dictionary:
 		"talk":
 			return _someone(g, str(o.get("who", o.get("target", ""))))
 	if KINDS.has(kind):
-		return {"model": KINDS[kind][0], "spec": KINDS[kind][1].duplicate(), "extra": []}
+		var what: String = KINDS[kind][0] if kind != "deep" else str(g.dhunts.about(o).model)
+		return {"model": what, "spec": KINDS[kind][1].duplicate(), "extra": []}
 	return _thing("vx_int_crate_2x2")
 
 ## A crew's own ship of a class, else the pirates' nearest.

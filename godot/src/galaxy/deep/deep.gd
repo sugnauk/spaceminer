@@ -455,6 +455,8 @@ func _clean():
 
 ## A move is over: if it never met you, your guns bite harder for a while.
 func passed(id: String):
+	if w == null:
+		return                     # (that was your last try, a moment ago)
 	var k: String = w.BLOWS.get(id, id)
 	if not landed.has(k):
 		dodged += 1

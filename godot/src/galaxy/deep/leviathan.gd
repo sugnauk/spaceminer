@@ -571,7 +571,7 @@ func _m_breach(dt: float):
 				splash(aim, 1.5)
 				_shove_from(aim, 340.0, 420.0)
 			if mt > 0.15 and body.x < 700.0:
-				_strike(aim, 128.0, 0.30, "breach")
+				_strike(aim, 128.0, 0.26, "breach")
 			if mt > 0.9 and body.head.z < SEA and once("in"):
 				splash(v2(body.head), 1.2)
 				_strike(v2(body.head), 105.0, 0.22, "fall")
@@ -624,7 +624,7 @@ func _m_flop(dt: float):
 			if body.head.z > SEA - 20.0 and once("up"):
 				splash(aim, 1.4)
 			if mt > 0.15 and body.x < 700.0:
-				_strike(aim, 118.0, 0.28, "flop")
+				_strike(aim, 118.0, 0.25, "flop")
 			lane[2] = 1.0
 			if body.left() < 4.0:
 				ms = 3
@@ -652,7 +652,7 @@ func _come_down(a: Vector2, b: Vector2):
 	var o := me() - c
 	if o.length() < R + 34.0:
 		var n := o.normalized() if o.length() > 1.0 else (b - a).normalized().orthogonal()
-		d.blow(0.30, c, "flop", n * 520.0, "")
+		d.blow(0.26, c, "flop", n * 520.0, "")
 	for i in range(3):
 		splash(a.lerp(b, 0.3 + 0.32 * i), 0.8)
 	d.slam_at(b)
@@ -942,7 +942,7 @@ func _m_sweep(dt: float):
 			var o := me() - base
 			var dir := Vector2.from_angle(a)
 			if o.dot(dir) > 60.0 and absf(o.dot(dir.orthogonal())) < 25.0:
-				d.blow(0.22, base, "sweep", dir.orthogonal() * side * 300.0, "")
+				d.blow(0.17, base, "sweep", dir.orthogonal() * side * 300.0, "")
 			if u >= 1.0:
 				d.passed("sweep")
 				told["n"] = n + 1
@@ -1000,7 +1000,7 @@ func _waves(dt: float):
 		var y := o.dot((w.dir as Vector2).orthogonal())
 		if absf(x - float(w.x)) < 22.0:
 			if not w.gaps.any(func(q): return absf(y - float(q)) < GAP_L):
-				d.blow(0.19, me() - (w.dir as Vector2) * 40.0, str(w.id), (w.dir as Vector2) * 420.0, "")
+				d.blow(0.14, me() - (w.dir as Vector2) * 40.0, str(w.id), (w.dir as Vector2) * 420.0, "")
 		elif x < float(w.x) - 40.0 and not w.has("done"):
 			w.done = true
 			d.passed(str(w.id))
@@ -1045,7 +1045,7 @@ func _m_slap(dt: float):
 				lane = []
 				var c := Geometry2D.get_closest_point_to_segment(me(), base, base + way * TAIL)
 				if c.distance_to(me()) < 66.0:
-					d.blow(0.27, c, "slap", (me() - c).normalized() * 480.0, "")
+					d.blow(0.23, c, "slap", (me() - c).normalized() * 480.0, "")
 				d.passed("slap")
 				for i in range(3):
 					splash(base + way * TAIL * (0.3 + 0.32 * i), 0.7)
@@ -1121,7 +1121,7 @@ func _m_maw(dt: float):
 			var pull: float = lerpf(0.96, 0.40, clampf((far - 110.0) / 850.0, 0.0, 1.0)) * float(g.ship.st.get("top", 250.0)) * smoothstep(0.0, 0.7, mt) * [0.9, 1.0, 1.0][p]
 			d.drag = to.normalized() * pull + to.normalized().orthogonal() * pull * 0.35
 			d.rumble(0.8)
-			if far < 86.0 and d.blow(0.33, base, "maw", -to.normalized() * 640.0, "It shut its jaws on you, and you were too quick to chew"):
+			if far < 86.0 and d.blow(0.28, base, "maw", -to.normalized() * 640.0, "It shut its jaws on you, and you were too quick to chew"):
 				mt = 9.0
 			if choke >= top * CHOKE:
 				d.drag = Vector2.ZERO
@@ -1424,7 +1424,7 @@ func _touch():
 	var hits := move == "rake" and ms == 2 or move == "snap" and ms == 3 and mt < 0.27
 	if hits and absf(L[0].z) < 95.0 and Geometry2D.get_closest_point_to_segment(m, v2(L[0]), o).distance_to(m) < REACH + 2.0:
 		var side := v2(look).orthogonal() * signf((m - o).dot(v2(look).orthogonal()) + 0.001)
-		d.blow(0.32 if move == "rake" else 0.27, o, "head", side * 540.0 + v2(look) * 200.0, "")
+		d.blow(0.27 if move == "rake" else 0.23, o, "head", side * 540.0 + v2(look) * 200.0, "")
 	var near := INF
 	var at := Vector2.ZERO
 	for i in range(0, mini(L.size(), int(Body.along(Body.LONG) / Trail.STEP))):
@@ -1503,7 +1503,7 @@ func shot(i: int, amt: float):
 		if not inside:
 			return
 		hot[HEART] = 1.0
-		_lose(amt * (lerpf(1.0, SHUT, smoothstep(0.1, 0.6, shut))))
+		_lose(amt * (lerpf(1.0, SHUT, smoothstep(0.1, 0.6, shut)) * 1.25))
 		return
 	if i >= ANTLER:
 		snap_horn(i - ANTLER, amt)

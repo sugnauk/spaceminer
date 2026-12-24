@@ -73,6 +73,10 @@ const LINES := {
 		"There's a moon off {place} with a split in its side, and something in there eats light. The tunnels are narrow, so go in something small. Shoot where it glows, and don't be in front of it.",
 		"Off {place}: a moon that breathes. It chewed those tunnels itself, so it knows them better than you do. Go in small, find the hollow, and don't let it get at the crystal.",
 	],
+	"deep_nebula": [
+		"There's a cloud off {place} with the bones of something in it, and another of the same swimming underneath. Go in along the ribs, in something small. Shoot the gold lamps on its sides when it's out of the cloud. They're all it has.",
+		"Off {place}: old bones, bad lightning, and gold lights moving where nothing should be. Don't boost near the eels. When the cloud glows under you, move.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",
@@ -117,7 +121,7 @@ func briefing(o: Dictionary) -> Dictionary:
 		var who: String = g.people.name_of(str(o.who)) if g.get("people") != null else str(o.get("who", ""))
 		return {"from": from, "text": str(o.brief), "sign": who}
 	var kind := str(o.get("kind", ""))
-	var opts: Array = LINES.get("sweep" if o.has("sweep") else kind, [])
+	var opts: Array = LINES.get("sweep" if o.has("sweep") else "deep_nebula" if str(o.get("beast", "")) == "nebula" else kind, [])
 	if opts.is_empty():
 		return {"from": from, "text": "", "sign": ""}
 	var id := int(o.get("id", 0))

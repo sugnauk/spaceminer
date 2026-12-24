@@ -29,7 +29,7 @@ func _initialize():
 	for q in a[1].split(","):
 		if q == "clean":
 			clean = true
-		elif q == "nebula":
+		elif q == "nebula" or q == "moon":
 			beast = q
 		else:
 			jobs.append(q)
@@ -53,7 +53,7 @@ func _process(_dt: float) -> bool:
 		g.rebuild_all()
 		g.ship.compute()
 		if "outside" in jobs:
-			g.dhunts.st().open = g.dhunts.make(1)
+			g.dhunts.st().open = g.dhunts.make(1, beast)
 			g.dhunts.st().open.planet = int(g.S.current)
 			g.dhunts.st().open.site = Vector2(-2600, 2200)
 			g.dhunts.take()
