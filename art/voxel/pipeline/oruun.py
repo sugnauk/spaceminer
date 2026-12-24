@@ -560,23 +560,44 @@ def m_solid(b):
     return b.m.g != 0
 
 
-def chorus():
-    b = B(44, 40, 48, 0.5)
+def mount(b, r=21.0, h=6.0):
+    """The human half of a joint part: a steel plate with cut corners and a
+    bolt in each, the same under the Oruun projector and the Thessil graft."""
     x, y, z = b.x, b.y, b.z
-    b.put(b.drum(0, 0, 18, 0, 3), "steel2")
-    b.put(b.drum(0, 0, 13, 3, 6), "oru_plum2")
-    b.put(b.drum(0, 0, 13.6, 5, 6.4), "gold")
-    b.put(b.drum(0, 0, 5, 6, 14), "oru_plum")
-    for a in (0.5, 2.6, 4.7):
-        c = b.rod([(math.cos(a) * 8, math.sin(a) * 8, 6), (math.cos(a) * 14, math.sin(a) * 14, 18), (math.cos(a) * 11, math.sin(a) * 11, 42)], 2.4, 0.8)
+    edge = np.maximum(np.maximum(np.abs(x), np.abs(y)), (np.abs(x) + np.abs(y)) * 0.68)
+    b.put((edge < r) & (z < h - 1), "gunmetal2")
+    b.put((edge < r) & (edge > r - 1.2) & (z > 1) & (z < h - 2), "steel2")
+    b.put((edge < r - 1.4) & (z < h), "steel2")
+    b.put((edge < r - 2.4) & (z > h - 1) & (z < h), "gunmetal")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.put(b.drum(sx * r * 0.64, sy * r * 0.64, 1.9, h - 1, h + 0.9), "steel")
+
+
+def chorus():
+    """The Chorus projector: a singing light in two gold rings, held between
+    two tines, on a human mounting plate."""
+    b = B(48, 48, 64, 0.5)
+    x, y, z = b.x, b.y, b.z
+    mount(b)
+    b.put(b.drum(0, 0, 12.4, 6, 10), "oru_plum2")
+    b.put(b.drum(0, 0, 12.9, 9, 11), "gold")
+    b.put(b.drum(0, 0, 10.8, 10, 11), "oru_indigo2")
+    b.put(b.drum(0, 0, 5.6, 10, 17), "oru_plum")
+    b.put(b.drum(0, 0, 4.0, 17, 22), "oru_plum2")
+    for s in (1, -1):
+        c = b.rod([(s * 5, 0, 11), (s * 14.5, 0, 21), (s * 15, 0, 32)], 2.7, 2.3)
         b.put(c, "oru_plum")
-        b.put(c & (z > 26), "oru_lilac")
-    b.put(b.ball((0, 0, 26), 6.4), "oru_glow")
-    b.put(b.ball((1, -2, 28), 4.4), "fire_white")
-    b.put(b.ball((0, 0, 26), 6.0) & ~b.ball((1, -2, 28), 4.4), "oru_glow")
-    rr = np.sqrt(x ** 2 + y ** 2 + (z - 26) ** 2)
-    b.put((np.abs(rr - 9.6) < 0.9) & (np.abs(x * 0.6 + (z - 26) * 0.8) < 1.0), "gold")
-    b.put((np.abs(rr - 9.6) < 0.9) & (np.abs(y * 0.7 - (z - 26) * 0.7) < 1.0), "gold")
+        c = b.rod([(s * 15, 0, 30), (s * 14, 0, 46), (s * 13, 0, 60)], 2.5, 0.8)
+        b.put(c, "oru_lilac2")
+        b.put(c & (z > 48), "oru_lilac")
+    cz = 33
+    rr = np.sqrt(x ** 2 + y ** 2 + (z - cz) ** 2)
+    b.put(rr < 7.4, "oru_glow")
+    b.put(b.ball((1, -2.6, cz + 2.6), 3.4), "fire_white")
+    for n in ((0.62, 0.25, 0.74), (-0.7, 0.45, 0.55)):
+        q = (x * n[0] + y * n[1] + (z - cz) * n[2]) / math.sqrt(sum(k * k for k in n))
+        b.put((np.abs(rr - 10.6) < 1.15) & (np.abs(q) < 1.15), "gold")
     return b.m
 
 

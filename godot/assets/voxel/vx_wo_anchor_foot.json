@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_anchor_foot",
+ "voxel": 1.5,
+ "w": 132,
+ "h": 94,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_geode_right",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 68,
+ "pad": 1,
+ "depth": 84,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

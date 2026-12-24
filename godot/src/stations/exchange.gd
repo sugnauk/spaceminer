@@ -158,6 +158,7 @@ var ads                         # what only this station sells (station_ads.gd)
 var hub = null                  # the Contract Hub's own people and holograms (contract_hub.gd)
 var holos: Array = []           # spinning hulls on the shipworks platforms: {p, fl, key}
 var DECOR_SPOTS: Array = []     # {floor, kind, p, ang}: where seating and plants stand
+var wonders = null              # what there is to find here (deck_wonders.gd)
 var day = null                  # its hours and shifts (day_shift.gd, den_day.gd), where it has them
 var talk                        # what they say about you (crowd_talk.gd)
 var regulars = null             # those who are always here and know you (regulars.gd)
@@ -231,6 +232,8 @@ func setup(game, o := {}):
 		g.personal.apply_tints(vox)
 	bank = LiftBank.new(g, LiftCar.kit_for(o))
 	build()
+	if wonders != null:
+		wonders.settle()
 	pools = Node2D.new()
 	var pm := CanvasItemMaterial.new()
 	pm.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -789,7 +792,11 @@ func build_floor(f: int):
 			break
 		var cx := (a0 + a1) * 0.5
 		var half_w := (a1 - a0) * 0.5 - 1.2
-		dress(f, str(isles[i][0]), cx, half_w, ISLE_A)
+		if den and f == 0 and i == 1:          # a mast of stolen lamps where a station has its globe
+			wonders = load("res://src/stations/deck_wonders.gd").new(self, "den")
+			wonders.build()
+		else:
+			dress(f, str(isles[i][0]), cx, half_w, ISLE_A)
 		dress(f, str(isles[i][1]), cx, half_w, ISLE_B)
 	# ---- leaning on the railing, plants along it
 	for x in range(3, w - 2, 3):
@@ -1874,8 +1881,11 @@ func draw_room(v):
 	if hub != null:
 		hub.draw(v)
 	crowd.draw(v, fl)
-	if den and day != null:
-		day.draw(v)
+	if den:
+		if wonders != null and fl == 0:
+			wonders.draw(v)
+		if day != null:
+			day.draw(v)
 	draw_desk(v)
 	depth.draw_drones(v)
 	if buddy != null:
