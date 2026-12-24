@@ -1250,6 +1250,17 @@ func test_kraken_end():
 	_run([sc, h, h.beast], 5.0)
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0) and not h.lake.hole(l.p), "it lies where you can reach it")
+	var hp3: Vector3 = h.beast.hp3
+	var c: Vector2 = h.field.position + h.field.size * Vector2(0.5, 0.455)      # out on the lake, far from the shore
+	h.beast.hp3 = Vector3(c.x, c.y, hp3.z)
+	for y in range(-180, 181, 2):                      # every bit of lake within reach of its face
+		for x in range(-180, 181, 2):
+			var n: int = h.lake._i(c + Vector2(x, y))
+			if n >= 0 and h.lake.data[n + 2] >= 128:
+				h.lake.data[n] = 0
+	l = h.beast.loot_at()
+	ok(not sc.blocked(l.p, 6.0) and h.lake.firm(l.p, 12.0), "also with the ice gone all round its head")
+	h.beast.hp3 = hp3
 	var parts: Array = h.beast.loot()
 	ok(parts.size() == 1 + (m.hunt.broken as Array).size() and str(parts[0].k) == "kr_ink", "a part for every piece you broke (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
