@@ -20,6 +20,7 @@ angry. Coordinates are the body's own, in world voxels: +x its front, z up.
     tree, bush, bush_v2        what grows on it
     bank_0..2        the turf round it while it sleeps; knoll_0..2 further up it
     bed, print, scar, wreck, post, sap    the marks it leaves, and the hunt's own
+    blob, pool_0..1  hot sap it spits, and where that lies
 
 Style (Angus: the Stiltwalker and the Storm ray are the bar): dark hide in few
 tones, long lines that run on from part to part, pale bone, and one glow, its
@@ -923,9 +924,48 @@ def sap():
     return m
 
 
+def pool(k):
+    """Sap it has spat, lying in the grass: a dark skin sets round the rim and
+    in rafts over it, what is still hot shows between them and bubbles."""
+    m = V.Model(82, 72, 10)
+    X, Y, Z = m._grid()
+    n = noise3(m.g.shape, 11, 140 + k)
+    fine = noise3(m.g.shape, 4.0, 150 + k)
+    r = np.sqrt((X / 35.0) ** 2 + (Y / 30.0) ** 2) + (n - 0.5) * 0.62
+    m.fill((Z < 2.6 - 1.6 * np.clip(r, 0, 1)) & (r < 0.92), HIDE2)
+    m.fill((Z < 3.0) & (r < 0.84) & (r > 0.70), HIDE)                    # the lip it has set into
+    m.fill((Z < 2.0) & (r < 0.74), SAP2)
+    raft = noise3(m.g.shape, 7.5, 160 + k)
+    m.fill((Z < 2.0) & (r < 0.62) & (np.abs(raft - 0.5) < 0.045), SAP)   # hottest along the cracks
+    m.fill((Z < 3.0) & (r < 0.70) & (raft > 0.60) & (fine > 0.36), SKIN)
+    rng = np.random.default_rng(170 + k)
+    for i in range(7):
+        a, q = rng.uniform(0, math.tau), rng.uniform(0.05, 0.5)
+        x, y, w = math.cos(a) * q * 35, math.sin(a) * q * 30, rng.uniform(2.2, 4.2)
+        d = np.sqrt((X - x) ** 2 + (Y - y) ** 2 + ((Z - 1.5) * 1.1) ** 2)
+        m.fill(d < w, SAP2)
+        m.fill((d < w) & (Z > 1.5 + w * 0.45), SAP)
+    return m
+
+
+def blob():
+    """... and on its way there: a lump of it, half set, a string of drops behind."""
+    m = V.Model(46, 26, 26)
+    X, Y, Z = m._grid()
+    n = noise3(m.g.shape, 5.0, 181)
+    r = np.sqrt(((X - 8) / 11.5) ** 2 + (Y / 9.5) ** 2 + ((Z - 12.5) / 9.5) ** 2) + (n - 0.5) * 0.5
+    m.fill(r < 0.86, SAP2)
+    m.fill((r < 0.86) & (n > 0.62), SKIN)
+    m.fill((r < 0.86) & (np.abs(n - 0.46) < 0.05), SAP)
+    tube(m, [(0, 0, 12.5), (-9, 1, 13.5), (-17, -1, 12)], [5.0, 2.8, 0.9], SAP2, n=14)
+    for x, y, z, w in ((-19, 2, 14, 1.7), (-12, -5, 9, 1.5), (-15, 4, 16, 1.2)):
+        m.fill((X - x) ** 2 + (Y - y) ** 2 + (Z - z) ** 2 < w * w, SAP)
+    return m
+
+
 PARTS = {"core": core, "chest": lambda: barrel(True), "rump": lambda: barrel(False), "thigh": thigh, "shin": shin, "shin_f": lambda: shin(1), "shin_x": lambda: shin(2), "foot": foot,
          "neck": neck, "tail": tail, "tuft": tuft, "head": head, "head_s": lambda: head(True), "jaw": jaw, "mask": mask, "mask_x": lambda: mask(1), "horn": horn, "horn_x": lambda: horn(True),
-         "print": foot_mark, "scar": scar, "wreck": wreck, "post": post, "post_x": lambda: post(1), "sap": sap}
+         "print": foot_mark, "scar": scar, "wreck": wreck, "post": post, "post_x": lambda: post(1), "sap": sap, "blob": blob, "pool_0": lambda: pool(0), "pool_1": lambda: pool(1)}
 for _s in SECT:
     PARTS["shell_" + _s] = lambda s=_s: shell(s)
     PARTS["shell_%s_x" % _s] = lambda s=_s: shell(s, True)
@@ -954,7 +994,7 @@ def green(m):
 PARTS.update({"tree": lambda: green(flora.acacia()), "bush": lambda: green(nature.bush(0)), "bush_v2": lambda: green(nature.bush(1))})
 PARTS.update({"knoll_%d" % k: (lambda k=k: bank(k, False)) for k in range(3)})
 PARTS.update({"chip_%d" % k: (lambda k=k: chip(k)) for k in range(3)})
-STANDS = ("tree", "bush", "crag", "boulder", "bank", "knoll", "bed", "print", "scar", "wreck", "post", "sap", "turf", "chip")
+STANDS = ("tree", "bush", "crag", "boulder", "bank", "knoll", "bed", "print", "scar", "wreck", "post", "sap", "pool", "turf", "chip")
 
 
 def make(n):
