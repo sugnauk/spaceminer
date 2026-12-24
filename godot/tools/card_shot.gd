@@ -81,7 +81,7 @@ func _process(_dt: float) -> bool:
 			var rm: Dictionary = node.first_room("quarters")
 			node.decor_ui.hroom = int(rm.id)
 			var r := stand(node.decor_ui, int(rm.id), rm.rect.size.x, rm.rect.size.y)
-			node.player.p = r.get_center() + Vector2(-22.0, r.size.y * 0.5 + 9.0)
+			node.player.p = r.get_center() + Vector2(22.0, r.size.y * 0.5 + 9.0)
 			node.player.face = -PI * 0.5
 	if frame == 70 and what in ["board", "attack", "late", "setup", "won"]:
 		node.interact()
