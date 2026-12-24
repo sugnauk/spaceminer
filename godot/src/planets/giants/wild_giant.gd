@@ -6,6 +6,7 @@ extends RefCounted
 ## the same as in a contract.
 ##   worm    a ridge of sand that crosses the ground, and stops to listen
 ##   hill    a hill, which breathes (hillback.gd draws and wakes itself)
+##   crab    a volcano in the lava that looks back (volcano_crab.gd wakes itself)
 ##   kraken  a long glow under the ice (kraken.gd _lurk)
 ##   ray     its shadow, now and then (storm_ray.gd _lurk)
 
@@ -13,7 +14,7 @@ const NEAR := 330.0              # this close you can't miss it
 const RIDGE := [15.0, 23.0, 24.0, 22.0, 19.0, 15.0, 11.0, 7.0]      # how high each length of it lifts the sand
 const REACH := {"worm": 58.0, "kraken": 72.0, "ray": 150.0}
 const SAW := {"worm": "Something is moving under the sand. It isn't interested in you", "hill": "That hill is breathing",
-	"kraken": "There's something long under the ice", "ray": "A shadow went over you, and there's no cloud that shape"}
+	"kraken": "There's something long under the ice", "ray": "A shadow went over you, and there's no cloud that shape", "crab": "That volcano has eyes"}
 
 var h
 var sc
@@ -55,7 +56,7 @@ func step(dt: float):
 	if not met and shown() and at().distance_to(sc.player.p) < NEAR + (170.0 if kind == "ray" else 0.0):
 		met = true
 		h.g.notify("%s. Leave it alone and it'll leave you alone" % SAW[kind], Color("#a7e2d6"))
-		h.sound({"worm": "giant_far", "hill": "hill_step", "kraken": "krak_groan", "ray": "ray_call"}[kind], -8.0)
+		h.sound({"worm": "giant_far", "hill": "hill_step", "kraken": "krak_groan", "ray": "ray_call", "crab": "vc_groan"}[kind], -8.0)
 
 ## It goes from place to place, slows down, listens, and goes on.
 func _ridge(dt: float):
@@ -97,7 +98,7 @@ func _back(d: float) -> Vector2:
 
 ## Your shot went from b.p to q: true if that was it.
 func hit(b: Dictionary, q: Vector2) -> bool:
-	return kind != "hill" and shown() and Geometry2D.get_closest_point_to_segment(at(), b.p, q).distance_to(at()) < float(REACH[kind])
+	return not kind in ["hill", "crab"] and shown() and Geometry2D.get_closest_point_to_segment(at(), b.p, q).distance_to(at()) < float(REACH[kind])
 
 func near_blast(q: Vector2, r: float) -> bool:
 	return shown() and at().distance_to(q) < r + float(REACH.get(kind, 110.0))

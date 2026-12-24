@@ -2507,6 +2507,168 @@ def ray_sfx():
     write_wav("ray_crash", norm(hills(np.tanh(x), 0.24, 0.3, 3), 0.98))
 
 
+def crab_sfx():
+    """The Volcano crab (planets/giants/volcano_crab.gd): stone on stone, thick
+    lava that blubs, steam, and a hollow body with a fire in it. Its voice is
+    a vent opening. Own random stream."""
+    r = np.random.default_rng(6151)
+
+    def nz(n):
+        return r.uniform(-1, 1, n)
+
+    def put(x, at, y, k=1.0):
+        a = int(SR * at)
+        e = min(len(x), a + len(y))
+        x[a:e] += y[:e - a] * k
+
+    def bend(n, *pts):
+        return np.interp(np.linspace(0, 1, n), [p[0] for p in pts], [p[1] for p in pts])
+
+    def basin(x, d=0.13, k=0.3, times=4):
+        """Rock walls a little way off."""
+        m = int(SR * d)
+        out = np.concatenate([x, np.zeros(m * times)])
+        y = x
+        for i in range(times):
+            y = lp_fast(y, 1800 / (i + 1)) * k * 1.6
+            out[m * (i + 1):m * (i + 1) + len(y)] += y
+        return out
+
+    def thump(d, f0, f1, t):
+        n = int(SR * d)
+        return sine(np.linspace(f0, f1, n), d)[:n] * env(n, 0.0015, t) * 1.7 + lp_fast(nz(n), 380) * env(n, 0.002, t * 0.6) * 1.9
+
+    def stone(f=240.0, d=0.2):
+        """A thick plate of shell, struck."""
+        n = int(SR * d)
+        x = sum(np.sin(2 * np.pi * f * m * np.arange(n) / SR) * a * env(n, 0.0005, t) for m, a, t in ((1, 1.0, 0.040), (1.73, 0.7, 0.026), (3.1, 0.45, 0.014), (5.2, 0.3, 0.007)))
+        return x + band(nz(n), 900, 4200) * env(n, 0.0003, 0.008) * 0.9
+
+    def blub(f=120.0, d=0.22):
+        """A bubble in something thick: it swells, and the note goes up as it breaks."""
+        n = int(SR * d)
+        x = sine(np.linspace(f * 0.7, f * 1.9, n) , d)[:n] * env(n, d * 0.35, d * 0.25)
+        put(x, d * 0.6, band(nz(int(SR * 0.05)), 500, 2400) * env(int(SR * 0.05), 0.001, 0.012), 0.35)
+        return x
+
+    def boil(d, rate, k=1.0):
+        x = np.zeros(int(SR * d))
+        for _ in range(int(rate * d)):
+            put(x, r.uniform(0, d * 0.9), blub(r.uniform(60, 190), r.uniform(0.10, 0.28)), r.uniform(0.3, 1.0) * k)
+        return x
+
+    def rubble(d, rate, k=1.0):
+        x = np.zeros(int(SR * d))
+        for _ in range(int(rate * d)):
+            m = int(SR * r.uniform(0.02, 0.07))
+            put(x, d * r.uniform(0, 1) ** 1.7, band(nz(m), 260, r.uniform(900, 3600)) * env(m, 0.0004, 0.014), r.uniform(0.2, 1.0) * k)
+        return x
+
+    def steam(d, lo=1800):
+        n = int(SR * d)
+        return highpass(nz(n), lo) * np.interp(np.arange(n), np.linspace(0, n, 30), r.uniform(0.5, 1, 30))
+
+    def voice(f, d, air=0.6, lp=1700.0):
+        n = int(SR * d)
+        f = np.asarray(f) * (1 + 0.03 * np.interp(np.arange(n), np.linspace(0, n, 30), r.uniform(-1, 1, 30)))
+        a = 2 * np.pi * np.cumsum(f) / SR
+        x = np.tanh(2.6 * np.sin(a) * (1 + 0.5 * np.sin(a * 0.25))) + np.tanh(2.0 * np.sin(a * 1.51)) * 0.45 + np.sin(a * 0.5) * 0.8
+        return lp_fast(x * 0.5 + band(nz(n), 160, 1100) * air, lp, 2)
+
+    n = int(SR * 0.7)                                                      # your boots in it
+    write_wav("vc_burn", norm(steam(0.7) * env(n, 0.004, 0.22) + boil(0.7, 8) * 0.5, 0.8))
+    n = int(SR * 3.0)                                                      # the hill, turning in its sleep
+    x = voice(bend(n, (0, 30), (0.4, 44), (1, 26)), 3.0, 0.8, 520) * env(n, 0.5, 2.4, r=1.0) + rubble(3.0, 16) * 0.4 + boil(3.0, 5) * 0.4
+    write_wav("vc_groan", norm(x, 0.85))
+    x = thump(0.34, 96, 46, 0.07)                                          # a foot like a pile
+    put(x, 0.0, stone(300, 0.12), 0.35)
+    put(x, 0.03, rubble(0.25, 40), 0.35)
+    write_wav("vc_step", norm(x, 0.8))
+    n = int(SR * 0.95)                                                     # a claw goes up: shell grinding in its socket
+    x = band(nz(n), 180, 900) * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(14, 34, n)) / SR))) * np.linspace(0.3, 1, n) + lp_fast(nz(n), 300) * np.linspace(0, 1, n) * 1.4
+    write_wav("vc_raise", norm(x * env(n, 0.05, 9.0, r=0.08), 0.65))
+    x = np.zeros(int(SR * 0.27))                                           # now: two clacks, the same before every blow
+    put(x, 0.0, stone(620, 0.12))
+    put(x, 0.085, stone(930, 0.16), 1.1)
+    write_wav("vc_tell", norm(x, 0.75))
+    x = np.concatenate([thump(1.0, 130, 27, 0.18), np.zeros(int(SR * 0.3))])           # the claw comes down
+    put(x, 0.0, stone(150, 0.4), 1.0)
+    put(x, 0.02, rubble(0.8, 50), 0.7)
+    write_wav("vc_smash", norm(basin(np.tanh(x * 1.1), 0.11), 0.97))
+    n = int(SR * 0.95)                                                     # it goes round over the ground
+    k = np.interp(np.linspace(0, 1, n), [0, 0.35, 0.65, 1], [0, 1, 0.8, 0])
+    write_wav("vc_sweep", norm((lp_fast(nz(n), 620) * 2.0 + band(nz(n), 600, 2200) * 0.5 + rubble(0.95, 60) * 0.6) * k, 0.9))
+    x = np.zeros(int(SR * 0.5))                                            # the long one, out and shut
+    m = int(SR * 0.16)
+    put(x, 0.0, band(nz(m), 500, 2600) * np.linspace(0, 1, m) ** 2, 1.1)
+    put(x, 0.13, stone(410, 0.3), 1.6)
+    put(x, 0.13, thump(0.3, 150, 70, 0.05), 0.8)
+    write_wav("vc_snip", norm(np.tanh(x * 1.2), 0.92))
+    x = np.zeros(int(SR * 1.3))                                            # eight feet, all at once
+    for i in range(17):
+        put(x, 0.066 * i + r.uniform(-0.01, 0.01), thump(0.2, 105, 60, 0.04), r.uniform(0.6, 1.0))
+        put(x, 0.066 * i + 0.01, stone(r.uniform(250, 360), 0.08), 0.35)
+    write_wav("vc_scuttle", norm(x + rubble(1.3, 40) * 0.4, 0.9))
+    n = int(SR * 2.0)                                                      # pressure coming up
+    x = lp_fast(nz(n), 120) * 3.0 * np.linspace(0.25, 1, n) + sine(np.linspace(28, 52, n), 2.0)[:n] * np.linspace(0.2, 1, n) + boil(2.0, 16) * np.linspace(0.2, 0.9, n) + steam(2.0, 2600) * np.linspace(0, 0.5, n) ** 2
+    write_wav("vc_rumble", norm(x * env(n, 0.12, 30.0, r=0.05), 0.9))
+    n = int(SR * 2.3)                                                      # and out
+    x = sine(np.linspace(78, 17, n), 2.3)[:n] * env(n, 0.002, 0.55) * 2.6 + band(nz(n), 60, 900) * env(n, 0.002, 0.40) * 2.0 + steam(2.3, 1500) * env(n, 0.02, 0.5) * 0.35
+    put(x, 0.12, rubble(2.0, 26), 0.6)
+    write_wav("vc_boom", norm(basin(np.tanh(x), 0.21, 0.34), 0.98))
+    n = int(SR * 0.6)                                                      # a lump of it, coughed up
+    x = thump(0.6, 150, 62, 0.10) + band(nz(n), 200, 1500) * env(n, 0.004, 0.09) + steam(0.6) * env(n, 0.03, 0.15) * 0.25
+    write_wav("vc_bomb", norm(x, 0.85))
+    x = thump(0.9, 110, 44, 0.10)                                          # and landing: a slap, and it spits
+    put(x, 0.0, band(nz(int(SR * 0.2)), 300, 1900) * env(int(SR * 0.2), 0.001, 0.05), 1.2)
+    put(x, 0.08, boil(0.8, 14), 0.6)
+    put(x, 0.05, steam(0.8) * env(int(SR * 0.8), 0.02, 0.2), 0.35)
+    write_wav("vc_splash", norm(x, 0.88))
+    n = int(SR * 1.5)                                                      # under it goes
+    x = lp_fast(nz(n), 420) * env(n, 0.06, 0.5) * 2.0 + boil(1.5, 24) * np.linspace(0.5, 1, n) + thump(1.5, 70, 30, 0.3) * 0.7
+    write_wav("vc_dive", norm(x * env(n, 0.01, 9.0, r=0.4), 0.9))
+    n = int(SR * 2.4)                                                      # up, with the lake running off it
+    x = np.concatenate([thump(1.6, 84, 24, 0.36), np.zeros(int(SR * 0.8))])[:n]
+    put(x, 0.0, lp_fast(nz(int(SR * 1.4)), 900) * env(int(SR * 1.4), 0.03, 0.34), 1.8)
+    put(x, 0.2, boil(2.0, 18), 0.7)
+    put(x, 0.1, rubble(2.0, 22), 0.5)
+    put(x, 0.15, steam(2.0) * env(int(SR * 2.0), 0.1, 0.6), 0.3)
+    write_wav("vc_wake", norm(np.tanh(x), 0.96))
+    n = int(SR * 2.4)                                                      # a wall of it coming
+    x = (lp_fast(nz(n), 260) * 2.6 + boil(2.4, 26) * 0.7 + band(nz(n), 300, 1300) * 0.4) * np.interp(np.linspace(0, 1, n), [0, 0.08, 0.55, 1], [0.3, 1, 0.8, 0])
+    write_wav("vc_surge", norm(x, 0.93))
+    n = int(SR * 1.7)                                                      # a stream of it under pressure
+    x = (band(nz(n), 240, 2100) * 1.3 + lp_fast(nz(n), 200) * 1.6 + steam(1.7) * 0.3) * (0.75 + 0.25 * sine(23.0, 1.7)[:n]) + boil(1.7, 14) * 0.4
+    write_wav("vc_spray", norm(x * env(n, 0.03, 9.0, r=0.25), 0.9))
+    x = thump(0.6, 170, 60, 0.07)                                          # shut
+    put(x, 0.0, stone(230, 0.35), 1.7)
+    put(x, 0.014, stone(330, 0.3), 1.2)
+    write_wav("vc_grab", norm(np.tanh(x * 1.2), 0.94))
+    x = np.zeros(int(SR * 0.42))                                           # mouth plates and pincers, tapping
+    for i, at in enumerate((0.0, 0.06, 0.12, 0.22)):
+        put(x, at, stone(700 + 110 * (i % 2), 0.1), 1.0 - 0.15 * i)
+    write_wav("vc_click", norm(x, 0.68))
+    x = np.zeros(int(SR * 2.2))                                            # all of it, on the ground
+    put(x, 0.0, thump(2.0, 62, 17, 0.55), 1.7)
+    put(x, 0.0, stone(96, 0.6), 1.0)
+    put(x, 0.03, rubble(1.8, 60), 0.9)
+    write_wav("vc_crash", norm(basin(np.tanh(x), 0.17), 0.98))
+    n = int(SR * 1.2)
+    x = voice(bend(n, (0, 230), (0.12, 170), (0.5, 120), (1, 52)), 1.2, 0.9, 2900) * env(n, 0.006, 0.5, r=0.3) + steam(1.2) * env(n, 0.05, 0.3) * 0.3
+    write_wav("vc_hurt", norm(np.tanh(x * 1.8), 0.92))
+    n = int(SR * 2.0)                                                      # letting off steam
+    x = steam(2.0, 1300) * env(n, 0.06, 0.7) * 0.7 + voice(bend(n, (0, 74), (0.3, 58), (1, 30)), 2.0, 1.2, 760) * env(n, 0.08, 1.1)
+    write_wav("vc_tired", norm(x, 0.78))
+    x = np.zeros(int(SR * 1.0))                                            # shell going
+    put(x, 0.0, stone(190, 0.5), 1.4)
+    put(x, 0.0, thump(0.5, 150, 55, 0.07), 0.9)
+    put(x, 0.02, rubble(0.8, 90), 1.2)
+    write_wav("vc_crack", norm(np.tanh(x * 1.3), 0.94))
+    n = int(SR * 2.9)                                                      # the voice
+    x = voice(bend(n, (0, 44), (0.14, 104), (0.45, 88), (1, 34)), 2.9, 1.0, 2100) * env(n, 0.08, 2.4, r=0.9) * (0.7 + 0.3 * sine(17.0, 2.9)[:n]) + steam(2.9) * env(n, 0.2, 0.9) * 0.3
+    write_wav("vc_roar", norm(basin(np.tanh(x * 1.7), 0.19, 0.36), 0.97))
+
+
 def krak_sfx():
     """The Ice kraken (planets/giants/kraken.gd). Lake ice sings when it splits:
     a crack is a chirp that falls from high to low, over and over, far off and
@@ -3056,6 +3218,10 @@ if __name__ == "__main__":
         hill_sfx()
         krak_sfx()
         ray_sfx()
+        crab_sfx()
+        raise SystemExit
+    if "--crab" in sys.argv:
+        crab_sfx()
         raise SystemExit
     if "--ray" in sys.argv:
         ray_sfx()
@@ -3105,6 +3271,7 @@ if __name__ == "__main__":
     hill_sfx()
     krak_sfx()
     ray_sfx()
+    crab_sfx()
     ult_sfx()
     entrance_sfx()
     wash_sfx()
