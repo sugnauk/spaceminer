@@ -3108,7 +3108,7 @@ func test_ferries():
 func test_perf():
 	var VW = preload("res://src/art/voxel_world.gd")
 	var same := true
-	for k in range(VW.ROCK_VARIANTS):
+	for k in range(VW.ROCK_VOLUMES):
 		var a: Dictionary = VW.load_volume(k)
 		var b: Dictionary = VW.decode_volume(k)
 		for key in ["s", "z", "top", "bot", "tmat", "mat", "foot", "under", "ao", "tips", "top_max"]:

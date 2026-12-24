@@ -1,0 +1,16 @@
+{
+ "name": "vx_rock_11",
+ "voxel": 1.5,
+ "w": 144,
+ "h": 144,
+ "depth": 108,
+ "radius": 52.64,
+ "variant": 11,
+ "kind": "star heart",
+ "volume": "vx_rock_11_vol.png",
+ "vol_size": [
+  144,
+  144,
+  108
+ ]
+}

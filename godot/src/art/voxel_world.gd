@@ -10,7 +10,9 @@ const Voxel = preload("res://src/art/voxel.gd")
 const Refit = preload("res://src/core/refit.gd")
 const HullFit = preload("res://src/art/hull_fit.gd")
 const VOXEL := 1.5
-const ROCK_VARIANTS := 10
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
+const ROCK_VARIANTS := 10      # the ordinary ones, then the odd ones (odd_rocks.gd vol)
+const ROCK_VOLUMES := 16
 const Energy = preload("res://src/art/energy.gd")
 const DECK := 6.0          # refinery deck height (voxels) that its moving parts stand on
 
@@ -266,6 +268,7 @@ func draw_layer(v):
 			draw_cargo_pods(v)
 			fit.draw_voxel(v)
 		g.mfx.draw_voxel(v)
+		g.odd.draw_voxel(v)
 		if g.get("damage") != null:
 			g.damage.draw_voxel(v)
 	# local lights: mining impacts and laser flares light nearby voxels
@@ -985,6 +988,9 @@ static func tips(S: int, top: PackedByteArray, tmat: PackedByteArray) -> PackedV
 	return out
 
 func variant(r: Dictionary) -> int:
+	var odd: Dictionary = Odd.info(r)
+	if not odd.is_empty():
+		return int(odd.vol)
 	return (int(r.get("shape", 0)) * 7 + int(r.id)) % ROCK_VARIANTS
 
 # Rocks are drawn at ROCK_VOX, half the world's voxel, like the ships. Their
@@ -1221,6 +1227,7 @@ func draw_rock(v, r: Dictionary):
 	else:
 		v.put_tex(tex, pos, float(r.spin), sc, tint, info.zmax, 0.0, null, -float(info.n))
 		rock_glint(v, r, info, st)
+		g.odd.draw_rock(v, r)
 
 ## One of the rock's crystals catches the light, a different one each time.
 func rock_glint(v, r: Dictionary, info: Dictionary, st):

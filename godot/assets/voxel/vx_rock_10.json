@@ -1,0 +1,16 @@
+{
+ "name": "vx_rock_10",
+ "voxel": 1.5,
+ "w": 144,
+ "h": 144,
+ "depth": 108,
+ "radius": 51.83,
+ "variant": 10,
+ "kind": "geode",
+ "volume": "vx_rock_10_vol.png",
+ "vol_size": [
+  144,
+  144,
+  108
+ ]
+}

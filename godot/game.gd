@@ -252,6 +252,7 @@ var voxel := true
 var vworld                  # VoxelWorld when voxel is on
 var machines                # moving parts of robots, vehicles and companion bots (src/art/machines.gd)
 var crack                   # the charge in a big rock you are breaking (flight/fracture.gd)
+var odd                     # big rocks with a danger or a find in them (galaxy/odd_rocks.gd)
 var mfx                     # mining laser heads, beam heat and fracture punch (mining_fx.gd)
 var exchange                # trade exchanges: docking and the walkable interior
 var traffic                 # NPC ships flying between stations (src/flight/traffic.gd)
@@ -356,6 +357,7 @@ func _ready():
 	ship = Ship.new(self)
 	mfx = preload("res://src/art/mining_fx.gd").new(self)
 	crack = preload("res://src/flight/fracture.gd").new(self)
+	odd = preload("res://src/galaxy/odd_rocks.gd").new(self)
 	machines = preload("res://src/art/machines.gd").new(self)
 	fleet = Fleet.new(self)
 	fuel = Fuel.new(self)
@@ -1487,6 +1489,7 @@ func _process(dt: float):
 	sim_step(dt * mfx.time_scale(dt) * abilities.time_scale(dt) * finale.time_scale(dt) * msiege.time_scale(dt) * entrances.time_scale(), trigger, aim, aim_at, unload)
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
+	odd.step(dt)
 	update_camera(dt, S.velocity * 0.15 + finale.look() + msiege.look() + wfinale.look())
 	save_t += dt
 	if save_t > 20.0:

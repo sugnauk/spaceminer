@@ -49,6 +49,7 @@ const TOP := 4                 # highest tier index (Elite)
 ## Per tier (Easy .. Elite): what each mission brings
 const JUMPER_CLASS := ["fighter", "corvette", "corvette", "destroyer", "cruiser"]
 const JUMPER_ESCORTS := [0, 1, 2, 3, 4]
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
 const PRIZE_SIZE := [30.0, 40.0, 50.0, 58.0, 66.0]
 const PRIZE_UNITS := [20, 36, 55, 80, 110]
 const SALVAGE_TIME := [10.0, 15.0, 20.0, 25.0, 32.0]
@@ -409,6 +410,10 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			o.guards = tier
 			reward.credits = g.pay.job_pay(tier, MINUTES.extract * travel_mult(wi))
 			o.text = "Extract %d %s from a prize rock%s" % [int(o.n), g.db.res(t).name, at] + (" (claim-jumpers guard it)" if tier > 0 else "")
+			if tier > 0 and randf() < 0.6:
+				# one with a danger or a find in it, yours to keep
+				o.odd = [["gas", "geode"], ["gas", "storm", "geode"], ["storm", "molten", "wreck"], ["molten", "wreck", "heart"]][mini(tier, 4) - 1].pick_random()
+				o.text = o.text.replace("a prize rock", "a %s" % str(Odd.KINDS[o.odd].name).to_lower())
 		"jumpers":
 			var cls: String = JUMPER_CLASS[tier]
 			o.cls = cls
@@ -798,6 +803,7 @@ func spawn_prize(o: Dictionary):
 	var left := maxi(4, int(o.n) - int(o.get("got", 0)))
 	var r: Dictionary = g.rocks.add_rock(w, o.site, PRIZE_SIZE[tier], int(o.res), -1, roundi(left * 1.35), wi, rng, true)
 	r.prize = int(o.id)
+	r.odd = str(o.get("odd", ""))
 	o.rock_id = int(r.id)
 	g.rocks.rebuild(wi)
 	for k in range(int(o.get("guards", 0))):
