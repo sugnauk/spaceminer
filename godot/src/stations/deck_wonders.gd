@@ -6,35 +6,33 @@ extends RefCounted
 const Wonders := preload("res://src/art/wonders.gd")
 const SmallFinds := preload("res://src/art/small_finds.gd")
 const Items := preload("res://src/stations/shop_items.gd")
-## System key (or den, lair:NAME, ship:FLEET, base:FLEET) -> [[kind, tile or square], ...]. A Vector2 is its middle on the
-## deck; a number is one of the plan's squares (station_plans.gd "squares"),
-## which it has to itself, and after it how far off its middle.
-## Stations share plans, so no two on one plan take the same square.
+## System key (or den, lair:NAME, ship:FLEET, base:FLEET) -> [[kind, tile], ...]. The tile is its
+## middle on the deck; without one it stands in the station's own court (deck_courts.gd).
 const OF_STATION := {
 	"concord_prime": [["orrery", Vector2(189, 330)], ["chess", Vector2(214, 338)]],
-	"kepler": [["shuttle", 1]],
-	"ember": [["spire", 2, Vector2(0, -1)]],
-	"glacier": [["berg", 5]],
-	"aurora": [["veil", 1, Vector2(0, -0.8)]],
-	"eidolon": [["pendulum", 0]],
-	"free_port": [["flaps", 0]],
-	"highbank": [["vault", 0]],
-	"clan_hold": [["anchor", 0]],
-	"anvil": [["turbine", 3, Vector2(0, -0.6)]],
-	"cinder": [["cascade", 2, Vector2(0, -0.4)]],
-	"ironwake": [["longship", 4]],
-	"foundry": [["printer", 1]],
-	"vharr_hive": [["comb", 4]],
-	"keth": [["loom", 3]],
-	"silith": [["geode", 0]],
-	"broodfall": [["honey", 2]],
-	"vharr_gate": [["nautilus", 1]],
-	"haven": [["lantern", 2]],
-	"crossroads": [["reeds", 0]],
-	"narrows": [["lens", 5, Vector2(0, -1)]],
-	"abandoned_works": [["toys", 3]],
-	"pale_reach": [["relic", 2]],
-	"farwatch": [["scope", 4, Vector2(0, -1)]],
+	"kepler": [["shuttle"]],
+	"ember": [["spire"]],
+	"glacier": [["berg"]],
+	"aurora": [["veil"]],
+	"eidolon": [["pendulum"]],
+	"free_port": [["flaps"]],
+	"highbank": [["vault"]],
+	"clan_hold": [["anchor"]],
+	"anvil": [["turbine"]],
+	"cinder": [["cascade"]],
+	"ironwake": [["longship"]],
+	"foundry": [["printer"]],
+	"vharr_hive": [["comb"]],
+	"keth": [["loom"]],
+	"silith": [["geode"]],
+	"broodfall": [["honey"]],
+	"vharr_gate": [["nautilus"]],
+	"haven": [["lantern"]],
+	"crossroads": [["reeds"]],
+	"narrows": [["lens"]],
+	"abandoned_works": [["toys"]],
+	"pale_reach": [["relic"]],
+	"farwatch": [["scope"]],
 	"den": [["lamptree", Vector2(27, 16.2)]],
 	"lair:kitchens": [["still", Vector2(28.4, 19.6)]],
 	"lair:split": [["dragon", Vector2(47.6, 21.6)]],
@@ -62,9 +60,14 @@ static func rows(room_, place_ := "") -> Array:
 	var sys: Dictionary = room_.g.db.systems[room_.g.db.system_of(int(room_.opts.get("wi", room_.g.S.current)))]
 	return OF_STATION.get(str(sys.key), [])
 
-## The squares of the plan that a wonder has: nothing else is put on them.
-static func squares(room_) -> Array:
-	return rows(room_).filter(func(r): return r[1] is int).map(func(r): return r[1])
+## The ground the piece in the station's court takes up, round its middle.
+static func foot(room_) -> Rect2:
+	var out := Rect2()
+	for row in rows(room_):
+		if row.size() == 1:
+			for q: Rect2 in Wonders.solids({"kind": row[0], "p": Vector2.ZERO}):
+				out = q if out.size == Vector2.ZERO else out.merge(q)
+	return out
 
 ## Is tile (x, y) open floor level with p: may the paving of a piece lie on it?
 static func level(room_, p: Vector2, x: int, y: int) -> bool:
@@ -83,12 +86,9 @@ static func level(room_, p: Vector2, x: int, y: int) -> bool:
 
 func build():
 	for row in rows(room, place):
-		var q := Vector2.ZERO
-		if row[1] is int:
-			var s: Array = room.plan.squares[row[1]]
-			q = Vector2(s[0] + s[2] * 0.5, s[1] + s[3] * 0.5) + (row[2] if row.size() > 2 else Vector2.ZERO)
-		else:
-			q = row[1]
+		var q: Vector2 = row[1] if row.size() > 1 else room.plan.get("court", Vector2.INF)
+		if q == Vector2.INF:
+			continue
 		var a := {"kind": row[0], "p": room.at(0, q.x, q.y)}
 		list.append(a)
 		room.solids.append_array(Wonders.solids(a))

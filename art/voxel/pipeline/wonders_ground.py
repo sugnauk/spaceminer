@@ -1,15 +1,16 @@
 """Galaxy at Large: the GROUND round the great pieces of the stations, criminal
-bases and warships: each stands on a paving of its own, in the stuff it is made
-of, that runs out stone by stone into the deck. Exported through wonders.py.
+bases and warships: a court of the station's own deck, built in round the foot
+of the piece. Exported through wonders.py.
 
 vx_wo_ground_KIND lies flat under the piece (stations/deck_wonders.gd
-draw_ground, baked with the floor). wonder_ground.json, written by
-godot/tools/wonder_ground.gd, says which tiles round a piece are level and
-free, so the paving ends at walls, steps, shops and tram tracks.
+draw_ground, baked with the floor). From the foot outwards: a joint, a narrow
+band inlaid with the piece's own colours, the station's deck laid in a pattern
+that suits the piece, and a kerb in the station's trim. Angus: a floor has to
+match, so the deck's colours lead and the piece only lends an accent.
 
-A row of GROUND: how the floor is cut (a cutter below), its materials with how
-often each comes, what is between the stones, how far it runs (tiles), its book
-and what lies on it."""
+wonder_ground.json, written by godot/tools/wonder_ground.gd, has the tiles round
+a piece that are level and free (the court is cut clean at walls, steps, shops
+and tram tracks), the station's style and the floor it lies on."""
 import json
 import math
 import os
@@ -21,6 +22,7 @@ import voxlib as V
 HERE = os.path.dirname(os.path.abspath(__file__))
 FREE = json.load(open(os.path.join(HERE, "wonder_ground.json")))
 S = 16                                                     # voxels in a tile
+WIDE = 40                                                  # of the court, from the foot to its outer edge
 
 
 def h(a, b=0, k=0):
@@ -155,189 +157,118 @@ def jigsaw(n):
     return cut
 
 
-def drift(size):
-    """No stones: patches of loose stuff with soft edges."""
-    def cut(X, Y):
-        n = np.sin(X / size + 2.0 * np.sin(Y / size * 0.7)) + np.sin(Y / size * 1.3 + 1.6 * np.sin(X / size * 0.6 + 1))
-        g = np.floor(X / 4), np.floor(Y / 4)
-        return np.floor(n * 1.6), np.zeros(X.shape), np.zeros(X.shape, bool), g[0] * 4 + 2, g[1] * 4 + 2, (n + 2) / 4
+def courses(deep, long):
+    """Stones laid along the foot of the piece, course after course outwards."""
+    def cut(X, Y, D):
+        r = np.floor(D / deep)
+        an = np.arctan2(Y, X) / math.tau
+        n = np.maximum(8, np.round((170 + 4.2 * (r + 0.5) * deep) / long * 2))
+        u = an * n + (r % 2) * 0.5
+        c = np.floor(u)
+        side = np.minimum(u - c, c + 1 - u) * (math.tau * np.hypot(X, Y)) / n
+        return np.mod(c, n), r, (D - r * deep < 1) | (side < 0.6)
+    cut.along = True
     return cut
 
 
-# ----------------------------------------------------------- what lies on it
-
-def speck(mats, often, tall=1, only_joint=False, big=1):
-    """Single bits strewn over it: pebbles, petals, sparks."""
-    def lay(top, up, X, Y, on, gap, D):
-        gx, gy = np.floor(X / big), np.floor(Y / big)
-        pick = (h(gx, gy, 31) < often) & on & (gap if only_joint else True)
-        for i, m in enumerate(mats):
-            w = pick & (np.floor(h(gx, gy, 32) * len(mats)) == i)
-            top[w] = m
-            up[w] = tall
-    return lay
-
-
-def tufts(mats, often, size=5.0, tall=1):
-    """Moss or grass in patches, thickest in the joints."""
-    def lay(top, up, X, Y, on, gap, D):
-        n = np.sin(X / size + 1.7 * np.sin(Y / size)) * np.sin(Y / (size * 1.2) + 1.1 * np.sin(X / size * 0.8 + 2))
-        r = h(X.astype(int), Y.astype(int), 41)
-        w = on & (n + np.where(gap, 0.35, 0.0) + 0.5 * (r - 0.5) > 1.0 - often)
-        for i, m in enumerate(mats):
-            k = w & (np.floor(h(X.astype(int), Y.astype(int), 42) * len(mats)) == i)
-            top[k] = m
-        up[w] = np.where(r[w] > 0.75, tall + 1, tall)
-    return lay
-
-
-def discs(mats, n, r0, r1, seed, rim=None):
-    """A few round things: lily pads, coins, stepping stones, puddles."""
-    def lay(top, up, X, Y, on, gap, D):
-        rnd = np.random.RandomState(seed)
-        put, tries = [], 0
-        while len(put) < n and tries < 4000:
-            tries += 1
-            x, y, r = rnd.uniform(X.min(), X.max()), rnd.uniform(Y.min(), Y.max()), rnd.uniform(r0, r1)
-            q = np.hypot(X - x, Y - y)
-            if not on[q < r + 1].all() or any(math.hypot(x - a, y - b) < r + c + 2 for a, b, c in put):
-                continue
-            put.append((x, y, r))
-            m = mats[rnd.randint(len(mats))]
-            top[q < r] = m
-            up[q < r] = 1
-            if rim:
-                top[(q < r) & (q > r - 1.2)] = rim
-    return lay
-
-
-def stars(mat, n, seed):
-    def lay(top, up, X, Y, on, gap, D):
-        rnd = np.random.RandomState(seed)
-        for _ in range(n):
-            x, y, r = round(rnd.uniform(X.min(), X.max())), round(rnd.uniform(Y.min(), Y.max())), rnd.choice([1, 2, 2, 3])
-            w = on & (((np.abs(X - x) < 0.6) & (np.abs(Y - y) < r + 0.6)) | ((np.abs(Y - y) < 0.6) & (np.abs(X - x) < r + 0.6)))
-            top[w] = mat
-    return lay
-
-
-# kind: (cutter, [(material, how often)], joint, (east-west, north-south) in tiles, book, [what lies on it])
-GROUND = {
-    # --- the Concord's stations
-    "shuttle": (slabs(20, 14, 0.5), [("ter_conc", 3), ("ter_conc2", 4), ("ter_rego2", 2), ("ter_scorch", 0.3)], "ter_soil", (7.6, 5.6), "ads",
-        [tufts(("ter_grass1", "ter_grass2", "ter_tip"), 0.32, 9.0), speck(("ad_yellow", "ad_white"), 0.004, 2)]),
-    "spire": (cobbles(7, 0.9), [("ter_basalt", 5), ("rock3", 3), ("ad_maroon", 1.4), ("ad_rust", 1.2), ("ad_orange", 0.5), ("ad_teal", 0.35)], "ter_scorch", (7.6, 5.2), "ads", []),
-    "berg": (cobbles(22, 0.95, 0.8), [("ice_blue", 5), ("ice_white", 2), ("ice_deep", 2)], "ice_deep", (7.0, 5.4), "kraken",
-        [tufts(("ice_top", "ice_white"), 0.24, 11.0)]),
-    "veil": (hexes(11), [("oru_indigo2", 5), ("oru_indigo", 4), ("ad_teal", 0.7), ("ad_plum", 0.9), ("ad_navy", 2)], "ad_night", (7.2, 5.2), "ads",
-        [speck(("ad_cyan", "ad_lilac"), 0.004)]),
-    "pendulum": (slabs(18, 12, 0.33), [("ter_sand", 4), ("ivory2", 3), ("fabric_oat2", 3)], "ter_dirt2", (7.4, 5.2), "ads",
-        [tufts(("ter_sand", "ad_sand", "fabric_oat"), 0.5, 13.0)]),
-    "flaps": (slabs(12, 12, 0.0), [("fabric_oat2", 1), ("ad_maroon", 1)], "ter_soil", (8.0, 5.2), "ads", []),
-    "vault": (slabs(24, 16, 0.5), [("ivory2", 3), ("fabric_oat2", 4), ("ter_conc", 1.5)], "gold2", (7.8, 5.6), "ads",
-        [discs(("gold",), 26, 1.6, 2.6, 5, "gold2")]),
-    # --- the clans' and the free ports'
-    "anchor": (planks(40, 7), [("wood_warm2", 4), ("bark", 3), ("ter_dirt2", 3), ("bark2", 2)], "ter_soil", (7.8, 5.6), "ads",
-        [tufts(("ter_moss", "ter_grass3"), 0.22, 8.0)]),
-    "turbine": (rings(9, 20), [("hdeck", 3), ("hdeck2", 4), ("steel2", 2), ("rusty", 1.2)], "floor2", (7.8, 5.8), "ads",
-        [speck(("bare_metal",), 0.01, 1, False, 2)]),
-    "cascade": (slabs(12, 6, 0.5), [("ad_rust", 3), ("rust2", 4), ("rusty", 4), ("ter_dirt", 1)], "ter_soil", (8.2, 5.4), "ads",
-        [tufts(("ad_pine", "ad_green", "ad_teal"), 0.36, 7.0), speck(("ad_pink", "ad_white"), 0.003, 2)]),
-    "longship": (cobbles(6, 0.9, 0.8), [("ter_rego3", 3), ("ter_gravel", 3), ("ad_grey", 2), ("ter_dust", 2), ("ad_silver", 1)], "ter_sand", (7.4, 5.4), "ads",
-        [tufts(("ter_sand", "ad_sand"), 0.42, 14.0), speck(("ad_white", "ad_coral"), 0.003, 2, False, 2)]),
-    "printer": (slabs(16, 16, 0.0), [("ter_conc", 4), ("ter_conc2", 3), ("ter_rego2", 2), ("corv_navy", 0.6)], "ad_navy", (7.6, 5.4), "ads", []),
-    "lantern": (cobbles(11, 0.7, 1.0, 0.75), [("rock1", 4), ("rock2", 4), ("rock4", 3)], "ter_soil", (7.6, 5.2), "ads",
-        [speck(("gold", "ad_yellow"), 0.012, 1, False, 1), tufts(("rock3", "ter_dirt2"), 0.2, 9.0)]),
-    "reeds": (cobbles(9, 0.85), [("oru_stone", 4), ("oru_stone3", 3), ("oru_plum2", 2), ("oru_lilac2", 0.8)], "ad_pine", (7.0, 5.6), "ads",
-        [tufts(("ad_teal", "ad_green", "ad_pine"), 0.36, 8.0), speck(("ad_pink", "ad_lilac"), 0.003, 2)]),
-    "lens": (scales(16, 7), [("ad_navy", 4), ("ad_blue", 1.2), ("ad_sky", 0.7), ("ad_grey", 1.6), ("corv_navy", 4)], "gold2", (7.0, 5.4), "ads", []),
-    "toys": (jigsaw(18), [("ad_coral", 2), ("ad_yellow", 2), ("ad_sky", 2), ("fabric_sage", 3), ("fabric_oat", 3), ("ad_lilac", 1.5)], "ter_dirt2", (7.4, 5.4), "ads", []),
-    "relic": (cobbles(20, 0.9, 1.1), [("ter_basalt", 4), ("ad_coal", 4), ("ad_grey", 2)], "ad_night", (7.4, 5.4), "ads",
-        [speck(("ad_cyan",), 0.16, 1, True, 3), tufts(("ad_pine", "ad_teal"), 0.18, 9.0)]),
-    "scope": (rings(12, 24), [("ad_navy", 5), ("corv_navy", 4), ("ad_coal", 1.5)], "ad_night", (7.8, 5.6), "ads", [stars("ad_yellow", 34, 4), stars("ad_white", 40, 9)]),
-    # --- the Swarm's
-    "comb": (hexes(13), [("vn_resin2", 4), ("vn_slime", 3), ("vn_resin", 1.6), ("vn_egg2", 1.4)], "vn_deep", (7.6, 5.4), "nest", [speck(("vn_resin3",), 0.004, 1, False, 2)]),
-    "loom": (weave(12), [("oru_plum2", 6), ("oru_plum", 3), ("vn_heart2", 2), ("vn_bone2", 1.2), ("oru_plum3", 3)], "vn_deep", (7.6, 5.0), "nest", []),
-    "geode": (cobbles(10, 0.95), [("vn_shell2", 5), ("vn_shell", 4), ("vn_edge", 2), ("vn_vat", 1.5), ("vn_vat2", 0.15)], "vn_deep", (7.6, 5.6), "nest", [speck(("vn_vat2",), 0.006, 2, False, 2)]),
-    "honey": (scales(20, 9), [("vn_shell2", 4), ("vn_flesh", 3), ("vn_flesh2", 4)], "vn_rim", (7.6, 5.4), "nest",
-        [discs(("vn_resin", "vn_resin2"), 13, 3, 9, 6, "vn_resin3")]),
-    "nautilus": (scales(14, 6), [("vn_tendon", 3), ("vn_bone2", 3), ("vn_tendon2", 5), ("vn_ridge", 1.4)], "vn_flesh", (7.8, 5.4), "nest", []),
-    # --- the criminal bases
-    "lamptree": (slabs(22, 13, 0.4), [("steel2", 2), ("ad_rust", 1.6), ("blue2", 0.9), ("olive", 1.6), ("hdeck2", 3), ("ivory2", 0.9), ("ochre2", 1.4)], "ter_scorch", (5.6, 4.2), "ads",
-        [speck(("bare_metal",), 0.006, 1, False, 1)]),
-    "still": (slabs(11, 7, 0.5), [("copper", 2), ("rust2", 3), ("ter_dirt", 3), ("rusty", 3), ("teal2", 0.8)], "ter_soil", (6.0, 4.4), "ads",
-        [discs(("ochre",), 5, 2.5, 6, 8, "ochre2")]),
-    "dragon": (scales(18, 8), [("rust2", 3), ("ad_maroon", 3), ("opt_iron", 3), ("rusty", 3), ("ad_orange", 0.6)], "ter_scorch", (6.0, 4.4), "ads", []),
-    "ride": (rings(14, 26, 0.8), [("ad_maroon", 3), ("fabric_oat2", 3)], "ter_soil", (5.6, 4.8), "ads",
-        [speck(("ad_yellow", "ad_sky", "ad_pink", "ad_white", "ad_lime"), 0.018, 1, False, 2)]),
-    # --- the warships and war bases
-    "flame": (slabs(16, 11, 0.5), [("ter_conc", 4), ("ter_conc2", 4), ("corv_navy", 0.7), ("ter_rego3", 2)], "ad_navy", (6.6, 5.0), "ads", []),
-    "cannon": (drift(9), [("ter_grass1", 3), ("ter_grass2", 3), ("ter_grass3", 3)], "ter_grass3", (5.6, 4.6), "ads",
-        [tufts(("ter_tip", "ter_grass2", "ad_green"), 0.4, 6.0), discs(("ter_conc", "ter_rego3"), 13, 4, 6.5, 2, "ter_conc2"), speck(("ad_white", "ad_yellow", "ad_pink", "ad_sky"), 0.012, 2)]),
-    "anemone": (cobbles(8, 0.9), [("vn_flesh3", 3), ("vn_flesh", 4), ("vn_tendon2", 2), ("vn_shell2", 3), ("vn_bone2", 1)], "vn_deep", (6.4, 5.0), "nest",
-        [speck(("vn_bone", "vn_vat2", "vn_egg"), 0.012, 2, False, 2)]),
-    "drum": (rings(11, 22), [("vn_tendon2", 3), ("vn_bone2", 3), ("vn_flesh3", 2), ("vn_heart2", 2)], "vn_deep", (6.2, 4.8), "nest", []),
-    "prow": (cobbles(5, 0.95), [("ter_scorch", 4), ("smoke", 4), ("rock3", 3), ("ad_rust", 0.4)], "smoke_dark", (6.4, 4.8), "ads",
-        [discs(("ad_silver", "hdeck", "ad_white", "steel2"), 24, 1.6, 4.4, 7, "opt_iron2"), speck(("ad_orange", "ad_yellow"), 0.006, 1)]),
-    "organ": (slabs(14, 14, 0.0), [("opt_iron2", 1), ("ochre2", 1)], "ter_scorch", (6.4, 4.8), "ads", []),
+# The deck of each style of station: its tones with how often each comes, its
+# joints and its trim. They are the materials of the floor tiles themselves
+# (depth.py, kit_rough.py), so the court is the same stuff as the deck.
+DECK = {
+    "wood": ([("wood_warm2", 5), ("bark", 4)], "bark2", ("steel2", "gunmetal")),
+    "grey": ([("floor3", 5), ("hdeck2", 3), ("floor", 2)], "dark", ("steel2", "gunmetal")),
+    "white": ([("rock4", 6), ("ore_grey", 3)], "rock1", ("ivory2", "rock2")),
+    "clan": ([("rust_streak", 5), ("rusty", 2), ("grime", 1)], "grime", ("ochre2", "soot")),
+    "hive": ([("umbra_black", 6), ("red_dark", 2), ("gunmetal2", 1)], "umbra_black2", ("umbra_violet", "umbra_black2")),
+    "gilt": ([("bark", 5), ("wood_warm2", 2)], "bark2", ("corv_gold2", "corv_navy2")),
+    "den": ([("grime", 5), ("smoke", 2), ("rust_streak", 1)], "soot", ("rusty", "soot")),
 }
-CHECKED = ("flaps", "organ", "ride")                       # two colours, turn about
+
+
+def deck_of(place):
+    kit = place["kit"]
+    if kit in DECK:
+        return DECK[kit]
+    return DECK["grey" if any(q in place["on"] for q in ("works", "steel", "walk", "hangar")) else "wood"]
+
+
+# kind: (the models at its foot, how the deck is laid, the inlaid band, how long its pieces are, the book its colours are from)
+GROUND = {
+    "shuttle": (("shuttle_stand",), courses(8, 30), ("ivory2", "ivory2", "opt_yellow2"), 12, "ads"),
+    "spire": (("spire_kiln",), courses(11, 22), ("ad_rust", "ad_maroon", "ochre", "teal2", "ad_orange"), 4, "ads"),
+    "longship": (("longship_case",), planks(44, 8), ("ad_navy", "ivory2", "ad_navy", "ad_maroon"), 9, "ads"),
+    "loom": (("loom_frame",), weave(15), ("umbra_violet", "vn_heart2", "umbra_violet", "vn_bone2"), 6, "nest"),
+}
+
+
+def foot(names):
+    """Where the piece stands: its bottom layers, as a plan with (0, 0) in the middle."""
+    import wonders
+    pts = set()
+    for n in names:
+        m = wonders.MODELS["vx_wo_" + n]()
+        x, y = np.nonzero((m.g[:, :, :4] > 0).any(axis=2))
+        pts |= set(zip((x + 0.5 - m.cx).tolist(), (y + 0.5 - m.cy).tolist()))
+    return pts
+
+
+def away(pts, X, Y):
+    """How far each point of the plan is from the foot, its hollows filled in."""
+    p = np.array(sorted(pts))
+    out = np.full(X.shape, -1e9)
+    for i in range(72):                                    # the tight round shape about it, from 72 sides
+        a = i * math.tau / 72
+        d = np.array([math.cos(a), math.sin(a)])
+        out = np.maximum(out, X * d[0] + Y * d[1] - (p @ d).max())
+    return out
 
 
 def ground(kind):
-    cutter, mats, joint, (rx, ry), book, on_top = GROUND[kind]
-    free = FREE[kind]
-    nx, ny = int(rx + 1.5), int(ry + 1.5)
-    m = V.Model(2 * nx * S, 2 * ny * S, 5)
+    names, cut, band, piece, book = GROUND[kind]
+    place = FREE[kind]
+    tones, joint, (trim, edge) = deck_of(place)
+    pts = foot(names)
+    rx = max(abs(x) for x, _ in pts) + WIDE
+    ry = max(abs(y) for _, y in pts) + WIDE
+    m = V.Model(int(rx + 2) * 2, int(ry + 2) * 2, 4)
     m.book = book
     X, Y = np.meshgrid(np.arange(m.sx) + 0.5 - m.cx, np.arange(m.sy) + 0.5 - m.cy, indexing="ij")
-    a, b, gap, mx, my, _t = cutter(X, Y)
+    D = away(pts, X, Y)
 
-    def reach(x, y, rag):
-        """How far out, 1 at the edge: a wobbly round, never a clean oval."""
-        an = np.arctan2(y, x)
-        k = sum(map(ord, kind))
-        wob = 0.07 * np.sin(3 * an + k) + 0.05 * np.sin(5 * an + k * 1.7) + 0.03 * np.sin(9 * an + k * 0.6)
-        q = (np.abs(x / (rx * S)) ** 2.6 + np.abs(y / (ry * S)) ** 2.6) ** (1 / 2.6)
-        return q + wob + rag
+    rows = place["rows"]
+    g = np.array([[c == "#" for c in r] for r in rows])
+    tx = np.floor(place["at"][0] + X / S).astype(int) + g.shape[1] // 2
+    ty = np.floor(place["at"][1] - Y / S).astype(int) + g.shape[0] // 2
+    on = (D < WIDE) & (tx >= 0) & (ty >= 0) & (tx < g.shape[1]) & (ty < g.shape[0])
+    on &= g[np.clip(ty, 0, g.shape[0] - 1), np.clip(tx, 0, g.shape[1] - 1)]
 
-    def open_(x, y):
-        """Is that point on a tile that may be paved?"""
-        rows = free["rows"]
-        tx = np.floor(free["at"][0] + x / S).astype(int) + len(rows[0]) // 2
-        ty = np.floor(free["at"][1] - y / S).astype(int) + len(rows) // 2
-        g = np.array([[c == "#" for c in r] for r in rows])
-        ok = (tx >= 0) & (ty >= 0) & (tx < g.shape[1]) & (ty < g.shape[0])
-        return ok & g[np.clip(ty, 0, g.shape[0] - 1), np.clip(tx, 0, g.shape[1] - 1)]
+    # how far in from the edge, up to 4: so the kerb runs round every cut too
+    inn, left = np.zeros(X.shape, int), on.copy()
+    for _ in range(4):
+        inn += left
+        q = np.pad(left, 1)
+        left = left & q[2:, 1:-1] & q[:-2, 1:-1] & q[1:-1, 2:] & q[1:-1, :-2]
 
-    # whole stones, thinning out towards the edge; never over a wall or a step
-    loose = (h(a, b, 11) - 0.5) * 0.16
-    if cutter.__qualname__.startswith("drift"):
-        loose = (h(np.floor(X / 3), np.floor(Y / 3), 11) - 0.5) * 0.3
-    on = (reach(mx, my, loose) < 0.97) & open_(X, Y)
-    D = reach(X, Y, 0)
     top = np.full(X.shape, "", dtype=object)
-    up = np.zeros(X.shape, int)
-    if kind in CHECKED:
-        pick = np.mod(a + b, 2) * 0.5 + 0.25
+    if getattr(cut, "along", False):
+        a, b, gap = cut(X, Y, D - 7)
     else:
-        pick = h(a, b, 21)
-    if cutter.__qualname__.startswith("drift"):
-        pick = h(np.floor(X / 2), np.floor(Y / 2), 22)
-    total = float(sum(w for _, w in mats))
-    lo = 0.0
-    for name, w in mats:
-        top[on & (pick >= lo) & (pick < lo + w / total + 1e-9)] = name
+        a, b, gap = cut(X, Y)[:3]
+    pick, total, lo = h(a, b, 21), float(sum(w for _, w in tones)), 0.0
+    for name, w in tones:
+        top[(pick >= lo) & (pick <= lo + w / total)] = name
         lo += w / total
-    top[on & gap] = joint
-    up[on] = 1
-    up[on & gap] = 0
-    for lay in on_top:
-        lay(top, up, X, Y, on, gap, D)
+    top[gap] = joint
+    an = np.floor(np.arctan2(Y, X) * np.hypot(X, Y).mean() / piece).astype(int)
+    for i, name in enumerate(band):
+        top[(D < 7) & (np.mod(an, len(band)) == i)] = name
+    top[(D < 1.5) | ((D >= 5.5) & (D < 7))] = edge
+    top[(inn > 0) & (inn <= 3)] = trim
+    top[inn == 4] = edge
     top[~on] = ""
     Z = np.arange(m.sz)[None, None, :]
     for name in set(top[on].ravel()):
-        m.fill((top == name)[:, :, None] & (Z <= up[:, :, None]), name)
+        m.fill((top == name)[:, :, None] & (Z <= 1), name)
     return m
 
 

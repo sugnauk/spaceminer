@@ -1,0 +1,248 @@
+extends RefCounted
+## The round court each great station's landmark stands in (deck_wonders.gd): at
+## a key spot of its deck, on an avenue where it leaves the tower hall or in the
+## fork of two, with a walk right round it and paths to all that is near.
+## Angus, December 2026: "build paths around them as if they were landmarks",
+## "place them at fundamental locations".
+##
+## The plans (station_plans.gd) are shared by several stations; apply() cuts a
+## station's own court out of the free ground of its plan: housing in the way is
+## shortened or taken down, shops, landmarks seen from space and trams stay.
+
+const R := 9.0                  # tiles from the middle to the court's edge
+const LANE := 2.1               # half the width of a path
+const WALK := 3.0               # of the walk round the landmark and of a path's stone
+const FAR := 27.0               # a path no longer than this
+const KNEE := 62.0 / 5.5        # tiles from a dock to where its street turns (station_plans.py)
+## System key: the plan the place was picked on and the middle of its court.
+const COURTS := {
+	"kepler": ["colony", Vector2(79, 87)],
+	"haven": ["colony", Vector2(26, 113)],
+	"eidolon": ["colony", Vector2(73, 65)],
+	"farwatch": ["colony", Vector2(22, 57)],
+	"abandoned_works": ["colony", Vector2(93, 76)],
+	"crossroads": ["colony_b", Vector2(85, 108)],
+	"pale_reach": ["colony_b", Vector2(27, 101)],
+	"narrows": ["colony_b", Vector2(74, 115)],
+	"ember": ["concord", Vector2(57, 109)],
+	"glacier": ["concord", Vector2(60, 87)],
+	"highbank": ["concord", Vector2(65, 71)],
+	"aurora": ["concord", Vector2(136, 74)],
+	"ironwake": ["clans", Vector2(113, 57)],
+	"clan_hold": ["clans", Vector2(119, 84)],
+	"anvil": ["clans", Vector2(104, 76)],
+	"cinder": ["clans", Vector2(181, 93)],
+	"foundry": ["clans", Vector2(175, 19)],
+	"vharr_hive": ["swarm", Vector2(114, 61)],
+	"keth": ["swarm", Vector2(126, 55)],
+	"silith": ["swarm", Vector2(100, 99)],
+	"broodfall": ["swarm", Vector2(143, 56)],
+	"vharr_gate": ["swarm", Vector2(139, 126)],
+	"free_port": ["free_port", Vector2(85, 93)],
+}
+
+static var _made := {}
+
+## The middle of a station's court. One that changed hands and moved into
+## another shape takes the place of a station that has that shape.
+static func spot(shape: String, key: String) -> Vector2:
+	if not COURTS.has(key):
+		return Vector2.INF
+	if COURTS[key][0] == shape:
+		return COURTS[key][1]
+	var there: Array = COURTS.values().filter(func(c): return c[0] == shape)
+	return there[COURTS.keys().find(key) % there.size()][1] if not there.is_empty() else Vector2.INF
+
+## The station's plan with its court and paths: "court": its middle, "paths":
+## [[from, to], ...] in tiles. "@" is the raised round the landmark stands on.
+static func apply(pl: Dictionary, shape: String, key: String) -> Dictionary:
+	var c := spot(shape, key)
+	if c == Vector2.INF:
+		return pl
+	var id := shape + ":" + key
+	if _made.has(id):
+		return _made[id]
+	var out: Dictionary = pl.duplicate(true)
+	var rows: Array = out.rows
+	var tower := Vector2(pl.tower[0], pl.tower[1])
+	var paths: Array = _paths(pl, c, tower)
+	var cut := {}
+	for y in range(rows.size()):
+		for x in range((rows[y] as String).length()):
+			var q := Vector2(x + 0.5, y + 0.5)
+			var k: String = rows[y][x]
+			if q.distance_to(c) > R + FAR or not (k in ["=", "B", "x", "q", "a", "b", "c", "d", "e"]) or _in_shop(pl, q, 0.0):
+				continue
+			if q.distance_to(c) < R or paths.any(func(l): return Geometry2D.get_closest_point_to_segment(q, l[0], l[1]).distance_to(q) < LANE):
+				cut[Vector2i(x, y)] = true
+	# the houses in the way: what is left of each beside the court, if that is still a house
+	var ground := {}
+	var blocks: Array = []
+	for b in pl.blocks:
+		var r := Rect2i(b[0], b[1], b[2], b[3])
+		var left := _shorter(r, cut)
+		if left.size.x > 0:
+			blocks.append([left.position.x, left.position.y, left.size.x, left.size.y, b[4]])
+		if left != r:
+			for y in range(r.position.y, r.end.y):
+				for x in range(r.position.x, r.end.x):
+					if not left.has_point(Vector2i(x, y)):
+						ground[Vector2i(x, y)] = true
+	out.blocks = blocks
+	out.squares = pl.squares.filter(func(s): return not cut.keys().any(func(t): return Rect2i(s[0], s[1], s[2], s[3]).has_point(t)))
+	var near := _district(pl, c)
+	for t: Vector2i in ground:
+		rows[t.y] = _put(rows[t.y], t.x, near)
+	for t: Vector2i in cut:
+		if rows[t.y][t.x] != "-":
+			rows[t.y] = _put(rows[t.y], t.x, "=")
+	_tidy(rows, c)
+	out["court"] = c
+	out["paths"] = paths
+	_made[id] = out
+	return out
+
+static func _put(row: String, x: int, k: String) -> String:
+	return row.substr(0, x) + k + row.substr(x + 1)
+
+## Corners of raised floor too small to stand on, left between the paths.
+static func _tidy(rows: Array, c: Vector2):
+	var seen := {}
+	for y0 in range(maxi(1, int(c.y - R) - 8), mini(rows.size() - 1, int(c.y + R) + 9)):
+		for x0 in range(maxi(1, int(c.x - R) - 8), mini((rows[y0] as String).length() - 1, int(c.x + R) + 9)):
+			var bit: Array = [Vector2i(x0, y0)]
+			var i := 0
+			while i < bit.size() and bit.size() < 200:
+				var t: Vector2i = bit[i]
+				i += 1
+				if seen.has(t) or not ((rows[t.y] as String)[t.x] in ["a", "b", "c", "d", "e", "q"]):
+					bit.remove_at(i - 1)
+					i -= 1
+					continue
+				seen[t] = true
+				for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					bit.append(t + d)
+			if bit.size() < 14:
+				for t: Vector2i in bit:
+					rows[t.y] = _put(rows[t.y], t.x, "=")
+
+## The biggest part of house r clear of the cut tiles, off one of its ends.
+static func _shorter(r: Rect2i, cut: Dictionary) -> Rect2i:
+	var lo := r.end.x
+	var hi := r.position.x - 1
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if cut.has(Vector2i(x, y)):
+				lo = mini(lo, x)
+				hi = maxi(hi, x)
+	if hi < lo:
+		return r
+	var west := Rect2i(r.position, Vector2i(lo - r.position.x - 1, r.size.y))
+	var east := Rect2i(hi + 2, r.position.y, r.end.x - hi - 2, r.size.y)
+	var best := west if west.size.x >= east.size.x else east
+	return best if best.size.x >= 4 else Rect2i()
+
+static func _in_shop(pl: Dictionary, q: Vector2, more: float) -> bool:
+	return pl.shops.values().any(func(s): return Rect2(s[0], s[1], 8, 5).grow(more).has_point(q))
+
+## The district most of the open ground round c belongs to.
+static func _district(pl: Dictionary, c: Vector2) -> String:
+	var n := {}
+	for y in range(maxi(0, int(c.y) - 16), mini(pl.rows.size(), int(c.y) + 17)):
+		for x in range(maxi(0, int(c.x) - 16), mini((pl.rows[y] as String).length(), int(c.x) + 17)):
+			var k: String = pl.rows[y][x]
+			if k in ["a", "b", "c", "d", "e"]:
+				n[k] = int(n.get(k, 0)) + 1
+	var best := "a"
+	for k in n:
+		if n[k] > int(n.get(best, 0)):
+			best = k
+	return best
+
+## Paths from the court to the tower hall, the streets and the nearest shop
+## fronts: straight, over free ground, no two in nearly the same direction.
+static func _paths(pl: Dictionary, c: Vector2, tower: Vector2) -> Array:
+	var to: Array = [tower + (c - tower).normalized() * 19.0]
+	for d in pl.docks:
+		var dock := Vector2(d[0], d[1])
+		var knee := dock - Vector2.from_angle(deg_to_rad(float(d[2]))) * KNEE
+		to.append(Geometry2D.get_closest_point_to_segment(c, tower, knee))
+	var fronts: Array = pl.shops.values().map(func(s): return Vector2(s[0] + 4.0, s[1] + (6.5 if s[2] == "n" else -1.5)))
+	fronts.sort_custom(func(a, b): return a.distance_to(c) < b.distance_to(c))
+	to.append_array(fronts)
+	var out: Array = []
+	for q: Vector2 in to:
+		var way := q - c
+		if way.length() < R or way.length() > FAR or out.size() >= 5:
+			continue
+		if out.any(func(l): return absf(way.angle_to(l[1] - c)) < 0.7):
+			continue
+		if _free(pl, c, q):
+			out.append([c, q])
+	return out
+
+static func _free(pl: Dictionary, a: Vector2, b: Vector2) -> bool:
+	var side := (b - a).normalized().orthogonal() * LANE
+	for i in range(int(a.distance_to(b) * 2.0) + 1):
+		for s in [-1.0, 0.0, 1.0]:
+			var q: Vector2 = a.move_toward(b, i * 0.5) + side * s
+			if q.y < 1.0 or q.y >= pl.rows.size() - 1 or q.x < 1.0 or q.x >= (pl.rows[int(q.y)] as String).length() - 1:
+				return false
+			if pl.rows[int(q.y)][int(q.x)] in [" ", "#", "M", "+"] or _in_shop(pl, q, 0.4):
+				return false
+	return true
+
+# ------------------------------------------------------------ on the deck
+
+var room
+var c := Vector2.INF
+
+func _init(r):
+	room = r
+	c = r.plan.get("court", Vector2.INF)
+
+func has(p: Vector2, more := 0.0) -> bool:
+	return c != Vector2.INF and room._tiles(p).distance_to(c) < R + more
+
+## The landmark stands on a low round of the station's kerb stone, as big as
+## the piece needs (foot, world units). A walk of the same stone runs right
+## round it and on along every path, over the plain floor of the streets and the hall.
+func lay(gr, foot: Rect2):
+	if c == Vector2.INF:
+		return
+	var half: Vector2 = foot.size * 0.5 / room.T + Vector2(1.0, 1.0)
+	var mid: Vector2 = c + foot.get_center() / room.T
+	var stone := "vx_int_floor_walk_clan" if room.kit == "hive" else "vx_int_dp_isle"
+	for y in range(gr.h):
+		for x in range(gr.w):
+			var q := Vector2(x + 0.5, y + 0.5)
+			if q.distance_to(c) > FAR or gr.at(x, y) != gr.FLOOR or gr.za[y * gr.w + x] != 0.0 or not (room.ch(x, y) in ["=", "-", "O"]):
+				continue
+			var kind: String = "Tower hall" if room.ch(x, y) == "O" else "street"
+			var off := ((q - mid) / half).length()
+			if off < 1.08:
+				gr.put(x, y, room.WALK_Z, "vx_int_dp_isle", kind)
+			elif ((q - mid) / (half + Vector2(WALK, WALK))).length() < 1.0 or room.plan.paths.any(func(l): return Geometry2D.get_closest_point_to_segment(q, l[0], l[1]).distance_to(q) < WALK * 0.5):
+				gr.put(x, y, 0.0, stone, kind)
+			elif q.distance_to(c) < R:
+				gr.put(x, y, 0.0, "vx_int_floor_walk", kind)
+
+## Seats that face the landmark, green and light, between the ways in.
+func furnish():
+	if c == Vector2.INF:
+		return
+	var n := 0
+	for k in range(16):
+		var d := Vector2.from_angle((k + 0.5) * TAU / 16.0)
+		var q: Vector2 = c + d * (R - 1.1)
+		var open := false
+		for u in [1.6, 3.0]:             # a way in, or the street going by
+			var o: Vector2 = c + d * (R + u)
+			open = open or room.ch(floori(o.x), floori(o.y)) in ["=", "-", "O", "+"]
+		var p: Vector2 = room.at(0, q.x, q.y)
+		if open or room.blocked(p, 20.0) or room.on_track(p):
+			continue
+		n += 1
+		room._thing(["bench", "planter", "bench", "tree"][n % 4] if d.y < 0.5 else ["bench", "planter"][n % 2], p)
+		if n % 2 == 0:
+			room.lamp(p + Vector2(0, 14))

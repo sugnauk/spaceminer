@@ -57,14 +57,21 @@ func enter(walk, key: String):
 		return walk._enter(key)
 	return ex.node
 
-## {at: where the piece's middle is in its tile, rows: north to south, # where paving may lie}
+## {at: where the piece's middle is in its tile, rows: north to south, # where paving may lie,
+## kit: the station's style, on: the floor most of it lies on}
 static func look(room, a: Dictionary) -> Dictionary:
 	var q: Vector2 = Vector2(a.p.x, a.p.y - room.oy(0)) / room.T
 	var c := Vector2i(q.floor())
 	var rows: Array = []
+	var under := {}
 	for y in range(-NY, NY + 1):
 		var s := ""
 		for x in range(-NX, NX + 1):
-			s += "#" if DeckWonders.level(room, a.p, c.x + x, c.y + y) else "."
+			var free: bool = DeckWonders.level(room, a.p, c.x + x, c.y + y)
+			s += "#" if free else "."
+			if free and "grid" in room.FLOORS[0]:
+				var nm := str(room.FLOORS[0].grid.model(c.x + x, c.y + y))
+				under[nm] = int(under.get(nm, 0)) + 1
 		rows.append(s)
-	return {"at": [snappedf(q.x - c.x, 0.001), snappedf(q.y - c.y, 0.001)], "rows": rows}
+	return {"at": [snappedf(q.x - c.x, 0.001), snappedf(q.y - c.y, 0.001)], "rows": rows, "kit": str(room.kit),
+		"on": under.keys().reduce(func(m, k): return k if m == "" or under[k] > under[m] else m, "")}
