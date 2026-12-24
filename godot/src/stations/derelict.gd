@@ -254,6 +254,7 @@ var breach := {}                # missions play item 6: pressure doors, venting,
 var beam_st := {}               # field engineering: a Beam Relay laser mirror chamber (site_beam.gd)
 var fin := {}                   # a story's finale aboard an enemy flagship (site_finale.gd)
 var bunker := {}                # missions play item 5: gun nests, breach charges, the comms relay (site_bunker.gd)
+const Neighbours := preload("res://src/stations/neighbours.gd")
 const HOSTAGE_NAMES := ["Pell Arno", "Dessa Wynn", "Corin Tal", "Mags Oduya", "Lio Brandt", "Suri Kaye"]
 const VIP_HP := 90.0
 const FLEE_SPEED := 0.62        # times your walking speed: you can always catch them
@@ -798,6 +799,9 @@ func build():
 				hostages.append({"p": clear_spot(room_centre(int(hr[k])) + Vector2(-T, T * 0.5)), "following": false, "face": 0.0, "walk": 0.0, "moving": false,
 					"folk": Folk.make(["clerk", "jacket", "engineer", "flannel", "medic", "hoodie"][(int(mission.seed) + k) % 6], int(mission.seed) + k),
 					"name": HOSTAGE_NAMES[(int(mission.seed) + k) % HOSTAGE_NAMES.size()]})
+				if str(mission.get("race", "")) != "":      # one of the peaceful aliens
+					hostages[-1].folk = Neighbours.of(str(mission.race), "town", int(mission.seed) + k)
+					hostages[-1].name = str(mission.get("names", ["They"])[k % (mission.get("names", ["They"]) as Array).size()])
 			objective = {"kind": "hostage", "p": gp, "done": false, "taken": false}
 		"assassin":
 			objective = {"kind": "assassin", "p": gp, "done": false, "taken": false, "failed": false}
@@ -3529,11 +3533,23 @@ func gen_ship_cargo():
 			lots.append([str(k), units])
 	# spread the stacks through the hold rather than packing the first row
 	for i in range(lots.size()):
-		var p: Vector2 = spots[int(float(i) * float(spots.size()) / float(lots.size()))]
+		var p := _stack_spot(spots, int(float(i) * float(spots.size()) / float(lots.size())))
 		var units: int = lots[i][1]
 		var size := "1x1" if units <= cu else ("1x2" if units <= cu * 2 else "2x2")
 		cargo.append({"i": cargo.size(), "p": p, "k": "cargo:" + str(lots[i][0]), "n": units, "size": size, "tagged": false, "gone": false})
 		covers.append(Rect2(p - Vector2(9, 7), Vector2(18, 14)))
+
+## Where a stack goes: the spot at i, or on a drawn deck (whose doors aren't
+## all on the aisle) the next one along that doesn't shut a way through.
+func _stack_spot(spots: Array, i: int) -> Vector2:
+	if layout == null or layout.drawn.is_empty():
+		return spots[i]
+	for k in range(mini(8, spots.size())):
+		var p: Vector2 = spots[(i + k) % spots.size()]
+		var box := Rect2(p - Vector2(9, 7), Vector2(18, 14))
+		if not covers.any(func(c): return (c as Rect2).intersects(box)) and layout.leaves_way(covers + [box]):
+			return p
+	return spots[i]
 
 ## Room in your hold for a stack, after what's already tagged.
 func tag_room(cg: Dictionary) -> int:

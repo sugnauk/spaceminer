@@ -1,0 +1,13 @@
+{
+ "name": "vx_fermata_lamp",
+ "voxel": 1.5,
+ "w": 51,
+ "h": 52,
+ "pad": 1,
+ "depth": 55,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "base": 132,
+ "anchors": {},
+ "parts": {}
+}

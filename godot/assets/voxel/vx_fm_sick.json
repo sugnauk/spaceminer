@@ -1,0 +1,11 @@
+{
+ "name": "vx_fm_sick",
+ "voxel": 1.5,
+ "w": 78,
+ "h": 24,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
