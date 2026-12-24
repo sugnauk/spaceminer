@@ -30,6 +30,7 @@ const WHO := {
 	"averill": {"skin": 5, "names": ["Hedda Averill"]},
 	"solune": {"oruun": true, "names": ["Envoy Solune"]}, "ilu": {"oruun": true, "size": 0.72, "names": ["Ilu"]},
 	"auren": {"oruun": true, "names": ["Singer Auren"]}, "marune": {"oruun": true, "names": ["Marune"]},
+	"imbry": {"thessil": "elder", "head": 27.0, "wide": 1.18, "names": ["Envoy Imbry"]},      # head: thessil.gd HEADS
 	"sketh": {"model": "vx_vh_sketh", "head": 54.0, "wide": 2.8, "names": ["Brood-Marshal Sketh"]}, "voice": {"model": "vx_vh_voice", "talk": "vx_vh_voice_a", "head": 62.0, "wide": 2.7, "names": ["The Thousandth Voice"]},
 }
 
@@ -70,6 +71,8 @@ static func portrait(key: String) -> Texture2D:
 ## Someone as folk.gd or oruun.gd draws them.
 static func person(key: String) -> Dictionary:
 	var w: Dictionary = WHO[key]
+	if w.has("thessil"):
+		return {"race": "thessil", "role": "healer", "head": str(w.thessil), "seed": absi(hash(key)) % 100000}
 	if w.has("oruun"):
 		return {"role": key, "head": key, "seed": absi(hash(key)) % 100000}
 	return {"job": "c_" + key, "cloth": 0, "skin": int(w.get("skin", 0)), "head": "c_" + key, "seed": absi(hash(key)) % 100000}
@@ -81,6 +84,9 @@ static func draw(v, key: String, p: Vector2, face: float, z: float, order: float
 	if w.has("model"):
 		k /= big                     # (they tower over the dais as they are)
 		v.put(str(w.talk) if w.has("talk") and arms.begins_with("talk") else str(w.model), p, face, k, Color(0, 0, 0, 1), z, order)
+		return
+	if w.has("thessil"):
+		load("res://src/stations/oruun.gd").put(v, person(key), "idle", p, face, z, order, 0.0, arms if arms != "" else "idle", turn)
 		return
 	v.begin_group()                  # what they carry on their back is taller than they are
 	if w.has("oruun"):
@@ -103,7 +109,7 @@ static func meet(v, key: String, p: Vector2, z: float, order: float, you: Vector
 static func foe(e: Dictionary) -> String:
 	if not e.has("cast"):
 		var key := key_of(str(e.get("name", ""))) if e.get("boss", false) else ""
-		e.cast = key if key != "" and not WHO[key].has("oruun") and not WHO[key].has("model") else ""
+		e.cast = key if key != "" and not WHO[key].has("oruun") and not WHO[key].has("thessil") and not WHO[key].has("model") else ""
 	return str(e.cast)
 
 ## An enemy with a look of their own, gun in hand; on their knees with their

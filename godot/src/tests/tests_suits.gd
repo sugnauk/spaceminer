@@ -999,6 +999,8 @@ func test_cast():
 		var want: Array = ["head_c_" + k, "c_%s_idle" % k].map(func(n): return "vx_folk_" + n) + ["idle", "talk0", "talk1", "fold", "hips"].map(func(a): return "vx_folk_c_%s_a_%s" % [k, a])
 		if w.has("oruun"):
 			want = ["head_" + k, k + "_idle", k + "_talk0", k + "_talk1"].map(func(n): return "vx_chr_oruun_" + n)
+		elif w.has("thessil"):
+			want = ["vx_chr_thessil_head_" + str(w.thessil), "vx_chr_thessil_healer_idle"]
 		elif w.has("model"):
 			want = [str(w.model)]
 		missing += want.filter(func(n): return not has.call(n))

@@ -34,7 +34,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `onfoot/` | walking and fighting: guns, armour sets and their powers, enemies, bosses, loot, people's looks | rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew |
 | `planets/` | biomes, wildlife, giant beasts, cities, outposts, landing, ground missions, weather, adverts | planets, outposts, beasts, streets, roofs, giants, relay, lake, walk, bighunt, fields, big, wear |
 | `stations/` | stations, shops, hangars, lifts, trams, your base inside, mission sites in space, aboard motherships and criminal bases | rework, core, area, flagship, aboard, station, deep, mend |
-| `factions/` | factions, reputation, war ranks, diplomacy, colonies, faction looks, trust with the peaceful aliens (Oruun, Thessil) | core, diplomacy, kith |
+| `factions/` | factions, reputation, war ranks, diplomacy, colonies, faction looks, trust with the peaceful aliens (Oruun, Thessil) | core, diplomacy, kith, thessil |
 | `puzzles/` | Beam Relay rules and chambers | puzzles |
 | `progression/` | plans, goals, codex, the tutorial | core, goals, rework |
 | `ui/` | HUD, windows (`win_*`), menus, maps, cards. `stage3d` draws live 3D in any menu; a new kind of job needs a row in `job_model`, goods go through `ware_model`, Wristlink pages through `page_stage` ("3D in menus" in `docs/SYSTEMS.md`) | ui, rework, marks; also `godot/tools/ui_sweep.gd` |

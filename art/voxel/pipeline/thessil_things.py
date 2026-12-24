@@ -622,6 +622,19 @@ def pot(v):
     return m
 
 
+def small_bloom():
+    """The Bloom pack in flight: the shut bud with its roots tucked in."""
+    m = model(12, 12, 12)
+    ball(m, (0, 0, 3.4), 3.0, "th_bark")
+    for i in range(5):
+        a = TAU * i / 5
+        c, s = math.cos(a), math.sin(a)
+        leaf(m, (c * 2.8, s * 2.8, 2.4), (c * 1.2, s * 1.2, 9.0), 1.5)
+    ball(m, (0, 0, 7.0), 2.0, "th_petal")
+    ball(m, (0, 0, 9.0), 1.0, "th_bloom")
+    return m
+
+
 def models():
     out = {"vx_bot_sprig": sprig, "vx_bot_sprig_blink": lambda: sprig("blink")}
     for pose, n in {"walk": 4, "look": 2, "cheer": 2, "work": 2}.items():
@@ -629,6 +642,8 @@ def models():
             out["vx_bot_sprig_%s%d" % (pose, k)] = lambda pose=pose, k=k: sprig(pose, k)
     for i in range(4):
         out["vx_th_bloom%d" % i] = lambda i=i: bloom(i)
+    out["vx_boost_bloom"] = bloom
+    out["vx_foot_nade_bloom"] = small_bloom
     out["vx_thessil_boat"] = boat
     for i in range(3):
         out["vx_th_rock%d" % i] = lambda i=i: rock(i)

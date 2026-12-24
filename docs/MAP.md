@@ -165,7 +165,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `oruun_quarter.gd` (fifth deck at Crossroads)
 - their trust
 - work and gifts in `factions/kith.gd`
-- `careers/oruun_jobs.gd`
+- `careers/oruun_jobs.gd` on `careers/kith_jobs.gd` (what both races' jobs share)
 - `stations/kith_desk.gd` (stills: `tools/kith_shot.gd`)
 - crowd life in `station_crowd.gd`
 - what crowds say about you in `crowd_talk.gd`
@@ -174,7 +174,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 ## The Thessil
 
 - `art/voxel/pipeline/thessil_people.py` (people)
+- `art/voxel/pipeline/thessil_things.py` (Sprig, the Bloom pack, their boat, mission pieces, the envoy's glasshouse)
 - `godot/src/stations/thessil.gd` (who they are, their shops)
+- their work `careers/thessil_jobs.gd`, their gifts `onfoot/sprig.gd` and `bloom` in `onfoot/boosts.gd` + `throwables.gd`; trust and desk as for the Oruun
 - `godot/tools/thessil_sheet.gd`
 - drawn by `oruun.gd`
 - mixed into every friendly crowd
@@ -299,7 +301,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)
 - side_jobs → `sjobs` (police patrols, convoy raids, satellite repair and theft, rival labs, whole ships and dock thefts)
-- oruun_jobs → `ojobs` (the Oruun's bells, choir, silent ship and lane chimes)
+- oruun_jobs → `ojobs` (the Oruun's bells, choir, silent ship and lane chimes) + thessil_jobs → `tjobs` (the Thessil's sowing run, rounds, seed pods and blight), both on kith_jobs
 - conflict_jobs → `cjobs`
 - war_jobs → `wjobs` (the war room: mothership supply, scouting, war base sabotage)
 - war_side → `war` (who you went to war with)
@@ -357,6 +359,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - throwables → `scene.thrown` (what those throwables do: flash, foam wall, nail bomb, resin, decoy)
 - companions
 - glimmer → `scene.glimmer` (the Oruun's light on missions)
+- sprig → `scene.sprig` (the Thessil's seedling: carries, forages)
 - crew → `g.crew` (the people who live with you: who, berths, haggling, jobs, pods, paid rescues; `BERTHS`, `PRICE`, `RESCUE`) + crew_gen (who they are: random people, `SPECIAL` hand-made ones, and anyone in a crowd) + crew_look (drawing them)
 - foot_bot
 - foot_zoom
@@ -484,7 +487,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - airlock_seq
 - panels
 
-## `factions/` (test groups: core, diplomacy, kith)
+## `factions/` (test groups: core, diplomacy, kith, thessil)
 
 - factions
 - reputation

@@ -1487,6 +1487,7 @@ func _process(dt: float):
 	step_crew(dt)
 	acts.step(dt)
 	glimmer.step(dt)
+	sprig.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
@@ -2421,6 +2422,7 @@ func draw_room(v):
 	feel.draw(v)
 	acts.draw(v)
 	glimmer.draw(v)
+	sprig.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights: the nearest lamps, your suit lamp, muzzle flashes
 	var ls: Array = (map.lamps as Array).duplicate() if lmap == null else []
