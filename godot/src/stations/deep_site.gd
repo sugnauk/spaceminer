@@ -19,6 +19,7 @@ const Folk3 := preload("res://src/onfoot/folk.gd")
 const NAV := 12.0
 const BODY := 5.2                # how far off things people on foot keep
 
+var painted: Array = []          # the stars drawn below, for when the real sky is up
 var bars: Array = []             # covers that stop everyone until they open
 var lanes: Array = []            # [from, to]: ways through that furniture keeps off
 var nav_rev := 0                 # goes up when a way opens or shuts
@@ -67,14 +68,18 @@ func _below():
 	ground.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	below.add_child(ground)
 	var r := dice("stars")
-	var stars: Array = []
+	var pts: Array = []
 	for i in range(int(area.size.x * area.size.y / 5200.0)):
-		stars.append([area.position + Vector2(r.randf() * area.size.x, r.randf() * area.size.y), 0.6 + pow(r.randf(), 3.0) * 1.5, Color.from_hsv(r.randf_range(0.55, 0.68) if r.randf() < 0.7 else 0.09, 0.25, r.randf_range(0.25, 0.9))])
+		pts.append([area.position + Vector2(r.randf() * area.size.x, r.randf() * area.size.y), 0.6 + pow(r.randf(), 3.0) * 1.5, Color.from_hsv(r.randf_range(0.55, 0.68) if r.randf() < 0.7 else 0.09, 0.25, r.randf_range(0.25, 0.9))])
 	var sky := Node2D.new()
+	painted = [ground, sky]
 	sky.draw.connect(func():
-		for s in stars:
+		for s in pts:
 			sky.draw_rect(Rect2(s[0], Vector2(s[1], s[1])), s[2]))
 	below.add_child(sky)
+
+func air_sky() -> Dictionary:
+	return {"dark": 0.35, "hide": painted}
 
 func _step_below():
 	if below != null:

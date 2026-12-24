@@ -416,6 +416,8 @@ func plume(v, p: Vector2, back: Vector2, th: float, col: Color, k: float, h := 4
 	flames += 1
 	var len := (REST + 24.0 * th) * k * (0.92 + 0.08 * sin(float(g.time) * 40.0 + p.x))
 	Energy.exhaust(v, p, back.angle() + PI, len / 27.0, float(g.time) + p.x * 0.07, v.energy(col), h)
+	if g.get("space_air") != null:
+		g.space_air.exhaust(p + back * len * 0.55 - Vector2(0, h * float(v.view_tan)), back, len * 1.9, 7.0 * k, 0.35 + 0.65 * th)
 
 const ENGINE := Color("#4d9dff")
 const REST := 19.0             # px an engine flame stands with no thrust on

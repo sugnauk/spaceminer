@@ -1209,40 +1209,35 @@ func draw_under():
 		if not visible_at(rc.get_center(), rc.size.x):
 			continue
 		under.draw_rect(rc, Color(0.012, 0.018, 0.045))
-		var c := rc.get_center()
-		under.draw_circle(c + Vector2(-30, -10), 70.0, Color(0.25, 0.15, 0.45, 0.10))
-		under.draw_circle(c + Vector2(40, 20), 55.0, Color(0.1, 0.3, 0.5, 0.10))
-		var hr := RandomNumberGenerator.new()
-		hr.seed = 7
-		for i in range(90):
-			var sx := fposmod(hr.randf() * rc.size.x + t * (2.0 + hr.randf() * 4.0), rc.size.x)
-			var sy := hr.randf() * rc.size.y
-			var tw := 0.55 + 0.45 * sin(t * (1.0 + hr.randf() * 2.0) + float(i))
-			under.draw_circle(rc.position + Vector2(sx, sy), 0.5 + hr.randf() * 0.9, Color(0.85, 0.9, 1.0, tw))
-		# the planet's limb, lit from the west, sliding slowly across
-		var pc := rc.position + Vector2(rc.size.x * 0.85 + sin(t * 0.03) * 10.0, rc.size.y * 1.25)
-		var pr := rc.size.y * 0.95
-		var pts := PackedVector2Array()
-		for k in range(49):
-			var a := PI + PI * float(k) / 48.0
-			var q := pc + Vector2.from_angle(a) * pr
-			pts.append(Vector2(clampf(q.x, rc.position.x, rc.end.x), clampf(q.y, rc.position.y, rc.end.y)))
-		if pts.size() > 2:
-			under.draw_colored_polygon(pts, Color(0.16, 0.32, 0.5))
-		# cloud bands and the night side to the east
-		for b in range(4):
-			var br := pr * (0.97 - 0.09 * float(b))
-			under.draw_arc(pc, br, PI * 1.02, PI * 1.7, 40, Color(0.75, 0.85, 0.95, 0.10 + 0.04 * float(b % 2)), 3.0)
-		for b in range(6):
-			var aa := PI * (1.55 + 0.08 * float(b))
-			under.draw_line(pc + Vector2.from_angle(aa) * pr * 0.2, pc + Vector2.from_angle(aa) * pr, Color(0.0, 0.02, 0.06, 0.22), 14.0)
-		under.draw_arc(pc, pr, PI * 1.05, PI * 1.6, 32, Color(0.6, 0.85, 1.0, 0.7), 2.0)
+		g.bg.look_out(under, rc, Vector2(t * 1.5, 0.0), get_process_delta_time())
+		_obs_world(rc)
 		# now and then a ship's lights crossing
 		var u := fposmod(t * 0.05, 1.0)
 		if u < 0.3:
 			var sp := rc.position + Vector2(u / 0.3 * rc.size.x, rc.size.y * 0.3)
 			under.draw_circle(sp, 1.5, Color(1.0, 0.8, 0.5))
 			under.draw_line(sp, sp - Vector2(10, 0), Color(1.0, 0.8, 0.5, 0.35), 1.0)
+
+## The planet you orbit, itself, sliding slowly across under the glass.
+var obs_globe: ColorRect
+func _obs_world(rc: Rect2):
+	if g.planet_view == null:
+		return
+	if obs_globe == null:
+		var pane := Control.new()                # it stops at the edge of the glass
+		pane.clip_contents = true
+		pane.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pane.position = rc.position
+		pane.size = rc.size
+		pane.show_behind_parent = false
+		under.add_child(pane)
+		obs_globe = ColorRect.new()
+		obs_globe.material = g.planet_view.hd.material
+		obs_globe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pane.add_child(obs_globe)
+	var half := rc.size.x * 0.62
+	obs_globe.size = Vector2(half, half) * 2.0
+	obs_globe.position = Vector2(rc.size.x * 0.80 + sin(t * 0.03) * 10.0, rc.size.y * 1.62) - Vector2(half, half)
 
 ## v0.178 the cosy quarters of a hub base, v0.278 twice as wide: the
 ## kitchen, the dining table and a sofa facing the holo screen to the west, under the

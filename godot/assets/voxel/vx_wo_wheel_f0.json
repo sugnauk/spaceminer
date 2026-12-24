@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_wheel_f0",
+ "voxel": 1.5,
+ "w": 102,
+ "h": 20,
+ "pad": 1,
+ "depth": 100,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

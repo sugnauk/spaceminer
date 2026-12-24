@@ -602,6 +602,52 @@ def build_rail(end=False):
     return m
 
 
+def build_track():
+    """Four tiles of Lowtown's line: two rails sunk in the paving between worn
+    plates, a lit strip down the middle, nothing to trip over."""
+    m = V.Model(64, 34, 3)
+    m.box(-32, -15, 0, 32, 15, 1, "gunmetal2")
+    for y in (-15, 14):
+        m.box(-32, y, 0, 32, y + 1, 1.5, "opt_yellow")
+        for x in range(-32, 32, 8):
+            m.box(x, y, 1, x + 3, y + 1, 1.5, "dark")
+    for y in (-9.5, 7.5):
+        m.box(-32, y - 1, 0, 32, y + 3, 1, "dark")
+        m.box(-32, y, 0, 32, y + 2, 2, "steel")
+        m.box(-32, y + 0.5, 2, 32, y + 1, 2.5, "bare_metal")
+    m.box(-32, -1.5, 0, 32, 1.5, 1.5, "gunmetal")
+    m.box(-32, -0.5, 1, 32, 0.5, 2, "umbra_seam")
+    rnd = random.Random(5)
+    for x in range(-32, 32, 8):
+        m.box(x, -15, 0.5, x + 0.5, 15, 1, "dark")
+        for y in (-13.5, -5.5, 3, 11.5):
+            m.dot(x + 1.5, y + 0.6, 1, "bare_metal", 0.45)
+        if rnd.random() < 0.5:                      # a plate somebody has replaced
+            y = rnd.choice((-6, 3))
+            m.box(x + 1, y, 0.5, x + 7.5, y + 3, 1.1, rnd.choice(("copper", "steel2", "corv_navy")))
+    m.soft = False
+    return m
+
+
+def build_buffer():
+    """The end of that line: two sprung buffers on a braced block, a red lamp
+    either side. The track comes from -x."""
+    m = V.Model(20, 36, 24)
+    m.block(-4, -16, 0, 8, 16, 3, "gunmetal2", 0.8)
+    for y in (-9, 9):
+        m.bar((7, y, 2), (0, y, 13), 1.4, "steel2")
+        m.cylinder((-4, y, 9), 2.6, 4, "x", "dark")
+        m.cylinder((-6, y, 9), 3.2, 1.2, "x", "steel")
+    m.block(-3, -15, 5, 2, 15, 15, "corv_navy", 0.8)
+    for y in range(-14, 14, 6):
+        m.box(-3.5, y, 12.5, -3, y + 3, 14.5, "opt_yellow")
+    m.box(-3.5, -15, 6, -3, 15, 7, "umbra_seam")
+    for y in (-13, 13):
+        m.block(-2, y - 1.5, 15, 1, y + 1.5, 19, "lamp_red", 0.5)
+    m.soft = False
+    return m
+
+
 def build_canopy():
     """The platform canopy: ribbed glass and steel on branching posts, light
     strips under it and the station's name on the edge."""
@@ -896,6 +942,8 @@ MODELS = {
     "vx_city_train_nose": lambda: build_train(True),
     "vx_city_traindoor": build_traindoor,
     "vx_city_rail": build_rail,
+    "vx_lt_track": build_track,
+    "vx_lt_buffer": build_buffer,
     "vx_city_railend": lambda: build_rail(True),
     "vx_city_canopy": build_canopy,
     "vx_city_departures": build_departures,

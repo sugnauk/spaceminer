@@ -43,7 +43,7 @@ func _init(tests):
 	h = preload("res://src/tests/tests_missions.gd").new(tests)
 
 func suites() -> Array:
-	return [test_street_board, test_street_ways, test_street_forms, test_tail, test_tail_seen, test_tail_contact, test_chase, test_chase_lost, test_witness, test_street_guns, test_street_music, test_street_crowd]
+	return [test_street_board, test_street_ways, test_street_forms, test_street_lowtown, test_tail, test_tail_seen, test_tail_contact, test_chase, test_chase_lost, test_witness, test_street_guns, test_street_music, test_street_crowd]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -189,6 +189,25 @@ func _tail(room, on_told := Callable()) -> float:
 			_to(room, job.mark.p)
 			room.update_near()
 			room.interact())
+
+## Lowtown has streets of its own (city_lowtown.gd): the jobs find their way there.
+func test_street_lowtown():
+	var si: Dictionary = g.sites.site("city_gibbet")
+	var at := {"site_key": si.key, "site": si.name, "wi": g.sites.planet_of(si)}
+	for sv in ["", "split"]:
+		var room = _start("tail", sv, at)
+		if room == null:
+			return
+		var secs := _tail(room)
+		ok(g.ground.active().is_empty(), "Lowtown: a tail can be followed to its end (%d s, stage %s)" % [int(secs), room.street.job.stage])
+	for sd in [11, 4242, 777]:
+		at["seed"] = sd
+		var room2 = _start("chase", "", at)
+		var job = room2.street.job
+		ok(room2.street.nav.length(job.run.p, job.end_p) < INF, "Lowtown: a runner has somewhere to go")
+		_to(room2, room2.street.nav.at(room2.street.nav.near(job.run.p + Vector2(-130, 0), 8)))
+		room2._process(0.05)
+		ok(job.stage == "run" and job.total > 3500.0, "Lowtown: and it is a proper run (%d m to %s)" % [int(job.total / 12.0), str(job.RIDES[job.end_kind])])
 
 func test_tail():
 	for sv in ["", "split", "rival", "ambush"]:

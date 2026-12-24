@@ -488,9 +488,9 @@ static func _cave(p: Plan, rng: RandomNumberGenerator, dirt: Color, mid: Vector2
 ## thinning out into the country round it.
 class City:
 	const M := 44                   # country round the city, tiles
-	const ROOFS := {"neon": Color("#7f8aa6"), "rust": Color("#a06c50"), "ice": Color("#d2e1ec"), "glass": Color("#a99fd6"), "sand": Color("#d3ad7b")}
+	const ROOFS := {"neon": Color("#7f8aa6"), "rust": Color("#a06c50"), "hive": Color("#8a4a5a"), "ice": Color("#d2e1ec"), "glass": Color("#a99fd6"), "sand": Color("#d3ad7b")}
 	## The glow of the market's streets, then the showroom quarter's.
-	const NEON := {"neon": [Color("#ff5ab4"), Color("#4cc4f0")], "rust": [Color("#ff7a3a"), Color("#ffc65a")], "ice": [Color("#ff9ad0"), Color("#8fe4ff")],
+	const NEON := {"neon": [Color("#ff5ab4"), Color("#4cc4f0")], "hive": [Color("#ffb25a"), Color("#b99cff")], "rust": [Color("#ff7a3a"), Color("#ffc65a")], "ice": [Color("#ff9ad0"), Color("#8fe4ff")],
 		"glass": [Color("#e07cff"), Color("#6ff0e0")], "sand": [Color("#5ad8e0"), Color("#ffb84a")]}
 	var form: Dictionary
 	var plan: Plan
@@ -506,10 +506,11 @@ class City:
 	var liq: Color
 	var land: Color
 	var trees: Color
+	var own := {}                   # the ground of a city with streets of its own
 	var open := true                # houses may spread past the outline
 
 	func _init(s: Dictionary):
-		form = Form.FORMS[Form.form_of(s)]
+		form = Form.of(s)
 		wide = Form.width(form)
 		land = Color((LAND.get(str(s.get("ptype", "")), GREEN) as Array)[0])
 		trees = Color("#3f7a3c") if str(s.get("ptype", "")) in ["temperate", "ocean", ""] else land.lerp(Color("#4f8a74"), 0.45)
@@ -523,7 +524,8 @@ class City:
 		if y < 0:
 			ar = Form.areas(form)
 			ins = Form.mask(form, wide)
-			street = Form._streets(form, ar, ins, wide)
+			own = Air._own(form)
+			street = own.open if not own.is_empty() else Form._streets(form, ar, ins, wide)
 			plan = Plan.new(wide + M * 2, Form.H + M * 2)
 			roof = ROOFS[str(form.look)].lerp(land, 0.25)
 			lit = Air.LIT[str(form.look)]
@@ -647,7 +649,39 @@ class City:
 	func _wall(x: int, yy: int, c: Color, up: int, h: int, share := 45):
 		put(x, yy, c, up, lit[(h / 7) % 3] if hash(Vector2i(x, yy)) % 100 < share else Color.BLACK)
 
+	## A city with streets of its own (city_form.gd OWN): its rings, ledges and
+	## stairs a step up each level, its water, its pads and its line.
+	func _own_streets():
+		var glow := {"market": NEON[str(form.look)][0], "port": Color("#8fd8ff"), "show": NEON[str(form.look)][1]}
+		for yy in Form.H:
+			for x in wide:
+				var i := yy * wide + x
+				if int(own.surf[i]) == Form.SURF_RIVER:
+					_river(x, yy)
+				if own.open[i] == 0 or ins[i] == 0:
+					continue
+				var d := "market"
+				for a in ar:
+					if x >= a.r.position.x:
+						d = str(a.d)
+				var l := int(own.lv[i])
+				var edge: bool = int(own.lv[i - wide]) != l or own.ramp[i] != 0
+				var g: Color = glow[d]
+				put(x, yy, Color(Color("#5c6070").lerp(g, 0.06 + 0.03 * l).lerp(land, 0.25), 1), 1 + l * 2, Color(g * 0.9, 1) if edge or hash(Vector2i(x / 2, yy / 2)) % 23 == 0 else Color.BLACK, true, 0.8)
+		var kit = load(str(form.own))
+		for i in kit.PADS.size():
+			var c: Vector2 = kit.DOCKS + Vector2(kit.PADS[i][0], kit.PADS[i][1]) + Vector2(M, M)
+			plan.pad(c, 7.0 if i < 12 else 11.0, COOL)
+			if i % 3 == 1:
+				plan.box(Rect2i(Vector2i(c) - Vector2i(1, 4), Vector2i(3, 9)), Color("#dfe4ea"), 9)
+				plan.box(Rect2i(Vector2i(c) - Vector2i(4, 0), Vector2i(9, 3)), [Color("#c85a3c"), Color("#4a86b8")][i % 2], 8)
+		for x in range(17, wide - 17):
+			put(x, int(kit.LINE), Color("#c9d4de"), 4, Color("#8fd8ff") if x % 6 == 0 else Color.BLACK, true)
+
 	func _finish():
+		if not own.is_empty():
+			_own_streets()
+			return
 		for r: Rect2i in Form._river(form, ar, wide):
 			for yy in range(maxi(0, r.position.y), mini(Form.H, r.end.y)):
 				for x in range(maxi(0, r.position.x), mini(wide, r.end.x)):

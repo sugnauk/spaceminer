@@ -97,7 +97,8 @@ static func land(m: Dictionary, site: Dictionary):
 	for r in m.get("bare", []):
 		_mark(busy, r)               # no pools or crags in a village or on a road
 	m.gullies = [m.gorge.water] if m.has("gorge") else []
-	_gullies(m, rng, nat, busy)
+	if not m.has("place"):           # an outpost's own plan says where its water runs
+		_gullies(m, rng, nat, busy)
 	# outcrops, most of them out in the wild, a few as cover on the site
 	var n := 0
 	for k in range(900):

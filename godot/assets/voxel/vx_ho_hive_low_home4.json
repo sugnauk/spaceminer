@@ -1,0 +1,1 @@
+{"name": "vx_ho_hive_low_home4", "voxel": 1.5, "w": 118, "h": 16, "pad": 1, "depth": 79, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_hive_low_home4", 0.0, 27.0, 0], ["vx_ho_hive_low_home4_s1", 0.0, -7.0, 68]], "reach": 68}

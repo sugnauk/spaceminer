@@ -20,6 +20,7 @@ extends RefCounted
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Adverts := preload("res://src/planets/city_adverts.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const Wonders := preload("res://src/art/wonders.gd")
 const T := 24.0
 const POOR := 0.36
 const RICH := 0.68
@@ -27,7 +28,7 @@ const SURF_RIVER := 7
 const FLOOR := -6400.0           # over paint on the ground, under everything else
 const LINE := 102.0              # width of a line of washing as modelled (vx_we_wash_*)
 ## How a kind of housing (city_form.gd FORMS look) changes what a street is worth.
-const LOOK := {"rust": -0.12, "sand": -0.05, "glass": 0.12}
+const LOOK := {"rust": -0.12, "hive": -0.1, "sand": -0.05, "glass": 0.12}
 ## Terraces of the market canyon, riverside up.
 const CANYON := [0.22, 0.32, 0.46, 0.55, 0.62, 0.74]
 
@@ -39,6 +40,8 @@ var was := 0.0
 
 ## How well off the street is at a tile of a whole city, 0 to 1.
 static func wealth(m: Dictionary, t: Vector2i) -> float:
+	if m.has("plan"):                    # a city with streets of its own says so itself
+		return clampf(load(str(m.plan)).wealth(m, t) + float(m.get("worth", 0.0)), 0.0, 1.0)
 	var w := 0.12                    # between the districts: alleys, ring roads, the south street
 	if t.y < 17:
 		w = 0.6                      # the boulevard along the train
@@ -69,7 +72,7 @@ static func city(m: Dictionary, form: Dictionary, street: PackedByteArray, W: in
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1)) ^ 0x3ea2
 	m.worth = float(LOOK.get(str(form.look), 0.0))
-	m.steam = []
+	m.steam = m.get("steam", [])       # the hot springs' (city_wonders.gd)
 	m.strays = []
 	m.sweepers = []
 	var full := _taken(m, W)
@@ -108,6 +111,9 @@ static func _taken(m: Dictionary, W: int) -> PackedByteArray:
 	for k in m.kiosks:
 		if k.has("room") and str(k.kind) != "sf_showroom":
 			_take(out, W, H, (k.room as Rect2).grow(T * 0.5))
+	for a in m.get("wonders", []):         # room round a great piece, not only what of it is solid
+		var room: Vector2 = Wonders.KINDS[a.kind].room
+		_take(out, W, H, Rect2(a.p - room * 0.5, room))
 	for a in m.ads:
 		if a.kind == "ground":
 			_take(out, W, H, Rect2(a.p - Vector2(50, 26), Vector2(100, 52)))
@@ -218,9 +224,10 @@ static func _drips(m: Dictionary, full: PackedByteArray, W: int, p: Vector2, rng
 ## Something cooking in every kind of street, and somebody behind it.
 static func _food(m: Dictionary, full: PackedByteArray, W: int, rng: RandomNumberGenerator):
 	var done: Array = []
+	var gap := float(m.get("food_gap", 20.0))
 	for k in range(2600):
 		var t := Vector2i(rng.randi_range(6, W - 10), rng.randi_range(13, int(m.h) - 8))
-		if full[t.y * W + t.x] != 0 or done.any(func(q): return Vector2(q - t).length() < 20.0) or not _free(m, full, W, Rect2i(t - Vector2i(1, 1), Vector2i(5, 4))):
+		if full[t.y * W + t.x] != 0 or done.any(func(q): return Vector2(q - t).length() < gap) or not _free(m, full, W, Rect2i(t - Vector2i(1, 1), Vector2i(5, 4))):
 			continue
 		done.append(t)
 		var p := (Vector2(t) + Vector2(1.5, 1.0)) * T

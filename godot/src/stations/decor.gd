@@ -117,6 +117,7 @@ func _init(game):
 static func _all() -> Dictionary:
 	var out := PIECES.duplicate()
 	out.merge(Keepsakes.rows())
+	out.merge(preload("res://src/galaxy/odd_rocks.gd").rows())      # what you broke out of a rock yourself
 	return out
 
 # ------------------------------------------------------------------ store
@@ -178,6 +179,8 @@ func price(key: String) -> float:
 func buy_lock(key: String) -> String:
 	if not CATALOGUE.has(key):
 		return "Unknown item"
+	if str(CATALOGUE[key].cat) == "find":
+		return "Found inside big rocks, never sold"
 	var sys := str(CATALOGUE[key].get("system", ""))
 	if sys != "" and sys != str(g.db.systems[g.db.system_of(int(g.S.current))].key):
 		return "Sold only at " + sold_at(key)

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_hearth_fire_2",
+ "voxel": 1.5,
+ "w": 52,
+ "h": 44,
+ "pad": 1,
+ "depth": 56,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
