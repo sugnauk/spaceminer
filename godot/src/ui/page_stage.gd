@@ -96,7 +96,7 @@ func gather():
 		var s = lively if d.get("lively", false) else calm
 		var spec: Dictionary = d.spec
 		if str(spec.get("paint", "")) != "":
-			spec.li = Ware.paint(s, str(spec.paint))
+			spec.li = Ware.paint(s, str(spec.paint), str(d.model))
 		s.show_item("%s#%d" % [d.model, n] if s == calm else "show%d" % n, c, str(d.model), spec)
 		n += 1
 	for s in [calm, lively]:
