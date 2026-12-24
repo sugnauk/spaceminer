@@ -30,6 +30,7 @@ const CALL_SPEED := 620.0       # coming when you call it
 const CALL_FROM := 760.0        # from no further away than this
 const TRAM_L := 117.0           # half a tram's length and width
 const TRAM_W := 28.0
+const TRAM_NOSE := 7.0         # you stop this far before its ends
 const TRAM_WAIT := 5.0
 const DOCK_NAMES := ["CAPITAL DOCK", "MAIN HANGAR", "SHUTTLE PADS", "MOORING ARM", "TRAFFIC HANGAR"]
 const DOCK_SUBS := ["XL ships", "M and L ships", "S ships", "The Worldbreaker's arm", "Freight and ferries"]
@@ -991,16 +992,19 @@ func blocked(p: Vector2, r: float) -> bool:
 			return true
 	if super(p, r):
 		return true
+	if riding >= 0 or r <= 6.5:
+		return false
 	for tr in trams:
-		if riding >= 0:
-			break
-		var a := tram_at(tr, float(tr.at))
-		var d: Vector2 = p - (a[0] as Vector2)
-		if absf(d.x) < 135.0 and absf(d.y) < 135.0 and r > 6.5:
-			var f := Vector2.from_angle(float(a[1]))
-			if absf(d.dot(f)) < TRAM_L and absf(d.dot(f.orthogonal())) < TRAM_W:
-				return absf(((player.p as Vector2) - (a[0] as Vector2)).dot(f.orthogonal())) >= TRAM_W - 1.0
+		# no deeper than you are already: if one has you inside it, you can walk out
+		if _tram_depth(tr, p) > maxf(0.0, _tram_depth(tr, player.p)) + 0.001:
+			return true
 	return false
+
+## How far inside a tram a point is, from its nearest side or end; 0 or less outside.
+func _tram_depth(tr: Dictionary, p: Vector2) -> float:
+	var a := tram_at(tr, float(tr.at))
+	var d := (p - (a[0] as Vector2)).rotated(-float(a[1]))
+	return minf(TRAM_L + TRAM_NOSE - absf(d.x), TRAM_W - absf(d.y))
 
 ## Where you ride up the tower, on a station with Oruun homes in it.
 func tower_door() -> Vector2:

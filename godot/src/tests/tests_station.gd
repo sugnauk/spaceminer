@@ -22,7 +22,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff]
+	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -202,6 +202,43 @@ func test_trams():
 	room.update_near()
 	ok(room.near is Dictionary and str(room.near.kind) == "tram", "stand at a stop to get on")
 	_off()
+
+## A tram stops you at its nose and its tail as it does at its sides, and lets
+## you out if you are ever inside it.
+func test_tram_solid():
+	var through: Array = []
+	var stuck: Array = []
+	for key in ["kepler", "concord_prime", "clan_hold"]:
+		var room = _enter(key)
+		for i in range(room.trams.size()):
+			var tr: Dictionary = room.trams[i]
+			tr.at = float(tr.len) * 0.5
+			room._place_tram(tr)
+			var c: Vector2 = tr.car.p
+			var f := Vector2.from_angle(tr.car.a)
+			for way in [f, -f, f.orthogonal(), -f.orthogonal()]:
+				var ends: bool = absf(way.dot(f)) > 0.5
+				room.player.p = c + way * (170.0 if ends else 60.0)
+				_stride(room, -way, 400)
+				if (room.player.p - c).dot(way) < (room.TRAM_L if ends else room.TRAM_W) - 1.0:
+					through.append([key, i, way])
+				room.player.p = c + way * 4.0
+				_stride(room, way, 400)
+				if room._tram_depth(tr, room.player.p) > 0.0:
+					stuck.append([key, i, way])
+	ok(through.is_empty(), "no walking through a tram, from its ends or its sides %s" % str(through))
+	ok(stuck.is_empty(), "and nobody is stuck inside one %s" % str(stuck))
+	_off()
+
+## Steps of one unit, an axis at a time, as exchange.gd walk() takes them.
+func _stride(room, dir: Vector2, n: int):
+	for _i in range(n):
+		var p: Vector2 = room.player.p
+		if not room.blocked(p + Vector2(dir.x, 0), 7.0):
+			p.x += dir.x
+		if not room.blocked(p + Vector2(0, dir.y), 7.0):
+			p.y += dir.y
+		room.player.p = p
 
 ## You come out at the dock your ship's class berths at, and go back that way.
 func test_docks():
