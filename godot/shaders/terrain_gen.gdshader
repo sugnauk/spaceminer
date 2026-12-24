@@ -329,13 +329,14 @@ void fragment() {
 		if (yard > 0 && fd.g > 0.1) {
 			// whole stones or none, so the edge of the paving is made of stones
 			stone = yard_stone(gt);
+			if (yard == 4) stone.c.y = gt.y;                 // boards are sawn off along the edge
 			bool laid = false;
 			for (int i = 0; i < 5; i++) {
 				vec2 o = i == 4 ? vec2(0.0) : vec2(i < 2 ? -5.0 : 5.0, i % 2 == 0 ? -5.0 : 5.0);
 				laid = laid || abs(tile_at(ivec2(floor((stone.c + o) / float(tile_tx)))).b * 255.0 - 3.0) < 0.5;
 			}
 			float w = field_at(soft, stone.c).g + (fbm(stone.c * 0.055 + 27.0) - 0.5) * 0.5;
-			if (laid && w > 0.36 + stone.id * 0.24 && (yard == 1 || yard == 8 || fract(stone.id * 31.0) > 0.025)) slab = 1.0;
+			if (laid && w > (yard == 4 ? 0.4 + stone.id * 0.06 : 0.36 + stone.id * 0.24) && (yard == 4 || yard == 1 || yard == 8 || fract(stone.id * 31.0) > 0.025)) slab = 1.0;
 			edging = yard == 1 && laid && w > 0.3 && w < 0.56;
 		}
 	}
@@ -676,6 +677,7 @@ void fragment() {
 		float up;
 		int sm = yard_look(stone, gt, up);
 		if (yard == 1) over = 0.0;                    // raked every day
+		if (yard == 4 || yard == 8) over -= 0.1;
 		if (over < 0.7 || (over < 0.78 && up > 0.6)) { mat = sm; h = base_h + lv * level_h + (n2 - 0.5) * 0.5 + 0.5 + up; }
 	}
 	if (edging && !foot && !brink) {

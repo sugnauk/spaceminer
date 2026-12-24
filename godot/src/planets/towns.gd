@@ -59,11 +59,11 @@ const PAVES := {
 	"rime": [4, 141, 153, 142, 142],
 	"glasswater": [1, 128, 60, 129, 126],
 	"tribune": [2, 36, 33, 129, 138],
-	"shale": [3, 152, 140, 153, 124],
+	"shale": [3, 140, 140, 60, 124],
 	"wakefall": [6, 7, 8, 69, 135],
 	"pyre": [5, 135, 34, 6, 137],
 	"slagheap": [7, 45, 69, 152, 35],
-	"cradle": [8, 35, 6, 60, 9],
+	"cradle": [8, 6, 35, 34, 9],
 }
 const ALL := ["arms", "yard", "suits", "food"]
 const NAMES := {"arms": "a gun hall", "yard": "a ship yard", "suits": "an armour hall", "food": "a food hall"}

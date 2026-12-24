@@ -5,4 +5,4 @@ bump: minor
 - Rope bridges cross the river at Fort Tribune, logs slide down to the sawmill at Rime Depot, and conveyors run up the heaps at Slagheap Outpost.
 - Every shop and counter in them is at most 13 seconds' walk from your ship.
 - Fort Shale stands behind a real wall, with battlements, five towers and a gate you walk through. Pyre Waypoint's terraces are held up by walls of field stone.
-- Roads and yards in these outposts are laid stone by stone, each place in its own: flagstones, cobbles, cut blocks, boards, bricks, basalt or old hull plates, with moss and earth between.
+- Each of these outposts has ground of its own: raked gravel at Glasswater, boards at Cryos and Rime, sandstone bricks laid zigzag at Shale, dark shell scales at Cradle, cobbles at Tribune, basalt at Pyre, bricks at Slagheap and old hull plates at Wakefall.
