@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -3814,6 +3814,50 @@ func test_ship_kits():
 	ok(makers.size() == 8, "ship kits: all eight makers have a ship in their own style %s" % str(makers.keys()))
 	ok(missing.is_empty(), "ship kits: every fitting has its model %s" % str(missing))
 	ok(shut.is_empty(), "ship kits: you can walk from the seat to the ramp in every ship %s" % str(shut))
+
+## Decks drawn by hand (ship_decks.gd): they hold as much of your gear as the
+## worked out plan did, you can walk to all of it, and the crew have a table, a
+## bunk each and stations they can reach.
+func test_ship_decks():
+	var SL = preload("res://src/stations/ship_layout.gd")
+	var Decks = preload("res://src/stations/ship_decks.gd")
+	for key in Decks.PLANS:
+		var h: Dictionary = g.db.data.HULLS.filter(func(q): return str(q.key) == key)[0]
+		var dims: Vector2 = SL.shuttle_dims("vx_ship_" + key)
+		var lay = SL.new(key, Vector2(600, 300), dims, h)
+		lay.build(null)
+		ok(not lay.drawn.is_empty(), "%s: its drawn deck is the size of its hull" % key)
+		if lay.drawn.is_empty():
+			continue
+		var plain := h.duplicate()
+		plain.key = "plain"
+		var was = SL.new("plain", Vector2(600, 300), dims, plain)
+		was.build(null)
+		var a: Dictionary = lay.capacity()
+		var b: Dictionary = was.capacity()
+		ok(b.keys().all(func(k): return float(a.get(k, 0)) >= float(b[k])), "%s: room for as much gear as before %s %s" % [key, a, b])
+		var far: Array = []
+		for e in lay.storage:
+			if lay.clear_near(e.use).distance_to(e.use) > 30.0:
+				far.append(e.kind)
+		var rooms := {}
+		for p in lay.walk():
+			rooms[str(lay.rows[int((p.y - lay.o.y) / lay.T)][2])] = true
+		for r in lay.drawn.rooms:
+			if str(r[0]) != "nose" and not rooms.has(str(r[0])):
+				far.append(r[0])
+		ok(far.is_empty(), "%s: you can walk to every room and fitting %s" % [key, far])
+		var n := {}
+		far.clear()
+		for s in lay.spots():
+			n[s.kind] = int(n.get(s.kind, 0)) + 1
+			var reach := 36.0 if s.kind in ["seat", "bunk", "gun"] else 9.0   # a double bed is wide
+			if s.p.distance_to(s.by) > reach:
+				far.append([s.kind, snappedf(s.p.distance_to(s.by), 0.1)])
+		ok(int(n.get("seat", 0)) >= 4 and int(n.get("bunk", 0)) >= 2 and ["brew", "helm", "gun", "engine", "med", "hold"].all(func(k): return n.has(k)), "%s: a table, bunks and stations for a crew %s" % [key, n])
+		ok(far.is_empty(), "%s: the crew can walk to all of them %s" % [key, far])
+		var door: Vector2 = lay.tile(lay.door_x(5), 6)
+		ok(lay.leaves_way([]) and not lay.leaves_way([Rect2(door - Vector2(14, 12), Vector2(28, 24))]), "%s: furniture may not shut a doorway" % key)
 
 func _ship_way(lay) -> bool:
 	var st := 6.0

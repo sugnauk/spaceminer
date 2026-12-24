@@ -29,6 +29,11 @@ extends RefCounted
 ## 0..deck-1, ramp rows deck..deck+1. Origin: the ship's centre column,
 ## nose edge. The layout is centred on the given point.
 
+## Hand-drawn decks (ship_decks.gd): a ship with a row there has its own rooms,
+## doors, painted floor, pieces and lamps; `drawn` holds it. Rooms are still
+## runs of rows with a bulkhead between them (damage, air, boarding read them
+## so), but a hatch can stand anywhere along its bulkhead: door_x().
+
 ## v0.240 maker cabins: every deck is built from its hull's own maker's kit
 ## (art/voxel/pipeline/ship_cabin.py, vx_sc_<maker>_<piece>; mk() names a
 ## piece). A joint ship has the lead maker's bridge and hold and the partner's
@@ -38,9 +43,12 @@ extends RefCounted
 const Vary := preload("res://src/art/vx_vary.gd")
 const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
+const Decks := preload("res://src/stations/ship_decks.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const V := 1.5
+const SLAB := 11                 # rows of a painted deck to a model (ship_decks.py)
+const SLAB_Z := 6.75             # they are thin: they lie at the top of the deck
 const SUN := Vector2(0.28, 0.5)  # shadow offset per unit of height
 const DECK_Z := 9.0              # 6 voxels
 ## Hull models are drawn this many times flight scale in the hangar, and
@@ -72,6 +80,8 @@ const LAMPS := {
 	"hal": [Color(1.0, 0.78, 0.52), 0.92, Color(1.0, 0.74, 0.36), 0.42],
 }
 
+var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)
+var walked: Array = []           # walk()
 var maker := "opt"               # whose kit the bridge, hold and structure are
 var mate := "opt"                # and the crew quarters
 var glows: Array = []            # small lights of the fittings: [pos, radius, colour, strength]
@@ -265,6 +275,15 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	if cols == 3:
 		ramp_c0 = 0
 		ramp_c1 = 2
+	if int(h.get("arena", 0)) <= 0:
+		drawn = Decks.plan(key, cols, deck)
+	if not drawn.is_empty():
+		for rm in drawn.rooms:
+			var ins0 := (1 if cols >= 5 else 0) if str(rm[0]) in ["nose", "bridge"] else 0
+			for i in range(int(rm[1])):
+				rows.append([ins0, cols - 1 - ins0, rm[0]])
+		o = centre - Vector2(cc * T, (deck + 2) * 0.5 * T)
+		return
 	# sections: nose, bridge, then a hall (small jets) or hab + cargo
 	var nose := 1 if deck < 9 else 2
 	# a story flagship's bridge is an arena (`arena`: rows, site_finale.gd)
@@ -370,6 +389,10 @@ func bulkheads() -> Array:
 			out.append(r)
 	return out
 
+## Where along its bulkhead the hatch at this row stands (tile units).
+func door_x(r: int) -> float:
+	return float(drawn.doors[r]) + 0.5 if not drawn.is_empty() and drawn.doors.has(r) else cc
+
 ## Where the ramp meets the hangar floor.
 func ramp_foot() -> Vector2:
 	return tile(cc, deck + 1.9)
@@ -382,7 +405,7 @@ func build(_room, fill := 0.5):
 	# deck slabs (baked), the nose model over the nose rows
 	for r in range(rows.size()):
 		var sp: Array = rows[r]
-		if sp[2] == "nose":
+		if sp[2] == "nose" or not drawn.is_empty():
 			continue
 		for c in range(sp[0], sp[1] + 1):
 			var kind := str(sp[2])
@@ -396,6 +419,10 @@ func build(_room, fill := 0.5):
 			if channel_at(c, r):
 				nm = "vx_sd_sh_chan_v2" if r % 4 == 1 else "vx_sd_sh_chan"
 			statics.append([nm, tile(c + 0.5, r + 0.5), 0.0, 0.0, -8000.0 + o.y + r * T, 1.0])
+	if not drawn.is_empty():
+		for r in range(0, deck, SLAB):       # one painting, in slabs
+			var n := mini(SLAB, deck - r)
+			statics.append(["vx_sk_%s_deck_%d" % [hull, r / SLAB], tile(cc, r + n * 0.5), 0.0, SLAB_Z, -8001.0 + o.y + r * T, 1.0, Vector2i(cols, n)])
 	var nose_rows := last_row("nose") + 1
 	statics.append([mk("nose"), tile(cc, nose_rows * 0.5), 0.0, 0.0, -8000.0 + o.y, minf(1.0, ns)])
 	statics.append([mk("ramp"), tile(cc, deck + 1.0), 0.0, 0.0, -8000.0 + o.y + deck * T, minf(1.0, maxf(0.75, ns))])
@@ -442,7 +469,7 @@ func build(_room, fill := 0.5):
 		var c0: int = maxi(int(sp3[0]), 0)
 		var c1: int = mini(int(sp3[1]), cols - 1)
 		for c in range(c0, c1 + 1):
-			if absf(c + 0.5 - cc) < 0.6:
+			if absf(c + 0.5 - door_x(r)) < 0.6:
 				props.append([mk("hatch", prev), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
 				solids.append(Rect2(tile(c + 1, r) - Vector2(4, 3), Vector2(4, 6)))
@@ -472,6 +499,9 @@ func build(_room, fill := 0.5):
 	lamps.append(tile(cc, b0 + 1.0))
 	# rooms: fittings along both sides of the centre aisle (fittings())
 	var want: Dictionary = fittings(plan, cls)
+	if not drawn.is_empty():
+		want = {}
+		_build_drawn()
 	for kind in ["cell", "crew", "med", "hab", "hall"]:
 		var r0 := first_row(kind)
 		if r0 < 0 or not want.has(kind):
@@ -483,11 +513,11 @@ func build(_room, fill := 0.5):
 		var hall := maxi(first_row("hall"), b0 + 2)
 		bench_p = tile(cc, mini(hall, deck - 1) + 0.3)
 	var h0 := first_row("hab")
-	if h0 >= 0 and plan != "industrial" and not low_key:
+	if h0 >= 0 and drawn.is_empty() and plan != "industrial" and not low_key:
 		var pp := tile(cc - 0.5, last_row("hab") + 0.85)
 		if not blocked(Rect2(pp - Vector2(5, 5), Vector2(10, 10)), pp):
 			props.append([mk("plant", "hab"), pp, 0.0, DECK_Z, pp.y])
-	if h0 >= 0:
+	if h0 >= 0 and drawn.is_empty():
 		mess(h0, last_row("hab"))
 	if big:
 		build_capital()
@@ -515,6 +545,27 @@ func build(_room, fill := 0.5):
 		refresh_crates(_room.g.hold)
 	elif k0 >= 0:
 		_fill_boxes(k0, fill)
+
+## The ship's own partitions, fittings and pieces, where its plan puts them.
+func _build_drawn():
+	for w in drawn.parts:
+		var y := float(w[1])
+		while y < float(w[2]) - 0.05:
+			var at := tile(w[0], minf(y + 0.5, float(w[2]) - 0.5))
+			props.append(["vx_sk_%s_part" % hull, at, 0.0, DECK_Z, at.y + 11.0])
+			y += 1.0
+		solids.append(Rect2(tile(w[0], w[1]) - Vector2(4, 0), Vector2(8, (float(w[2]) - float(w[1])) * T)))
+	for f in drawn.fit:
+		_fit(str(f[0]), tile(f[1], f[2]), str(rows[int(f[2])][2]), "vx_sk_%s_%s" % [hull, f[3]] if f.size() > 3 else "")
+	for e in drawn.set:
+		var p := tile(e[1], e[2])
+		props.append(["vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, p.y])
+		for b in e.slice(3):
+			solids.append(Rect2(tile(b[0], b[1]), Vector2(float(b[2]) - float(b[0]), float(b[3]) - float(b[1])) * T))
+	for q in drawn.get("seats", []):
+		var p := tile(q[0], q[1])
+		props.append([mk("jump_seat"), p, 0.0, DECK_Z, p.y])
+		solids.append(Rect2(p - Vector2(7, 6), Vector2(14, 12)))
 
 ## A big crew deck's mess: a table with its stools on a rug either side of
 ## the aisle, where the fittings along the walls leave room.
@@ -659,11 +710,20 @@ func place(kind: String, side: int, x: int, r: int):
 	var w: int = f[0]
 	var rr: int = f[1]
 	var cx := (x + w * 0.5) if side == 0 else (cols - x - w * 0.5)
-	var p := tile(cx, r + (0.4 if rr == 1 else rr * 0.5))
+	_fit(kind, tile(cx, r + (0.4 if rr == 1 else rr * 0.5)), str(rows[r][2]))
+
+## Stand a fitting at p: its model (the maker's, or the ship's own), what of
+## it is solid, where you use it and its light.
+func _fit(kind: String, p: Vector2, room: String, own := ""):
+	var w: int = FIT[kind][0]
+	var rr: int = FIT[kind][1]
 	var ang := 0.0
-	var model := mk(kind, str(rows[r][2]))
+	var model := own if own != "" else mk(kind, room)
 	var half := Vector2(w * T * 0.42, 8.0) if rr == 1 else Vector2(w * T * 0.3, rr * T * 0.47)
 	var order := p.y
+	if own != "" and kind == "bunk":
+		var s0 := Decks.BERTHS.get(own, Vector2.ZERO) as Vector2
+		half = s0 * T if s0 != Vector2.ZERO else half
 	match kind:
 		"stand", "jump_seat":
 			ang = PI * 0.5 if kind == "stand" else 0.0
@@ -678,7 +738,7 @@ func place(kind: String, side: int, x: int, r: int):
 			has_bench = true
 			bench_p = p
 		"bunk", "med_bed":
-			order = p.y + 20.0
+			order = p.y + (20.0 if own == "" else 0.0)
 	if kind != "cell":
 		solids.append(Rect2(p - half, half * 2.0))
 	if not kind in ["stand", "fridge", "wall"]:
@@ -742,24 +802,23 @@ func refresh_crates(hold):
 	crate_solids.clear()
 	if k0 < 0 or lots.is_empty():
 		return
-	var depth := cargo_rows(k0) * 2
 	var run := side_run()
-	var w := run * 2
-	# lots alternate sides of the aisle; what overflows one side tries the
-	# other, then the next layer up
-	var queues: Array = [[], []]
+	var bays: Array = drawn.get("bays", [[0, k0, run, cargo_rows(k0)], [cols - run, k0, run, cargo_rows(k0)]])
+	# lots take the bays in turn (either side of the aisle, or where a drawn
+	# deck has them); what overflows one tries the next, then the next layer up
+	var queues: Array = bays.map(func(_b): return [])
 	for i in range(lots.size()):
-		queues[i % 2].append(lots[i])
+		queues[i % bays.size()].append(lots[i])
 	for layer in range(3):
-		for side in [0, 1]:
+		for side in range(bays.size()):
 			var left: Array = queues[side]
+			var w := int(bays[side][2]) * 2
 			queues[side] = []
 			if left.is_empty():
 				continue
-			var pk: Dictionary = hold.pack(left, w * depth, w)
-			var x0 := 0.0 if side == 0 else float(cols - run)
+			var pk: Dictionary = hold.pack(left, w * int(bays[side][3]) * 2, w)
 			for c in pk.crates:
-				var cxy := Vector2(x0 + (float(c.x) + float(c.w) * 0.5) * 0.5, k0 + (float(c.y) + float(c.h) * 0.5) * 0.5)
+				var cxy := Vector2(float(bays[side][0]) + (float(c.x) + float(c.w) * 0.5) * 0.5, float(bays[side][1]) + (float(c.y) + float(c.h) * 0.5) * 0.5)
 				var bp := tile(cxy.x, cxy.y)
 				var ang := PI * 0.5 if str(c.size) == "1x2" and int(c.w) == 2 else 0.0
 				var lift := DECK_Z + layer * 15.0
@@ -768,7 +827,7 @@ func refresh_crates(hold):
 					var hs := Vector2(float(c.w), float(c.h)) * T * 0.25
 					crate_solids.append(Rect2(bp - hs, hs * 2.0))
 			for c in pk.overflow:
-				(queues[1] if side == 0 else queues[0]).append({"id": c.id, "units": c.units})
+				queues[(side + 1) % bays.size()].append({"id": c.id, "units": c.units})
 
 ## Storage drawn with what is in it: a gun in each filled bay of the gun
 ## walls, a suit standing in each filled pod (stations/armoury_wall.gd),
@@ -850,6 +909,78 @@ func blocked(box: Rect2, p: Vector2) -> bool:
 			return true
 	return false
 
+## The nearest place to p where a body can stand and be walked to: on a deck
+## drawn by hand something may stand in the middle of the ship.
+func clear_near(p: Vector2) -> Vector2:
+	if drawn.is_empty():
+		return p
+	var best := p
+	var bd := INF
+	for q in walk():
+		var d: float = (q as Vector2).distance_squared_to(p)
+		if d < bd:
+			bd = d
+			best = q
+	return best
+
+## Every place on a drawn deck you can walk to from the pilot's seat, a third
+## of a tile apart (built once; the hold's crates don't count).
+func walk() -> Array:
+	if not walked.is_empty():
+		return walked
+	var st := T / 3.0
+	var from := seat_p + Vector2(0, 20)
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	while not todo.is_empty():
+		var n: Vector2i = todo.pop_back()
+		var p := from + Vector2(n) * st
+		walked.append(p)
+		for d in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+			var m: Vector2i = n + d
+			var q := from + Vector2(m) * st
+			if seen.has(m) or not on_deck(q) or q.y > tile(0, deck).y - 6.0:
+				continue
+			seen[m] = true
+			var box := Rect2(q - Vector2(6, 4), Vector2(12, 8))
+			if not solids.any(func(s): return (s as Rect2).intersects(box)):
+				todo.append(m)
+	return walked
+
+## Whether everywhere on a drawn deck can still be walked to with these boxes
+## set down on it (your own furniture, decor_mode.gd).
+func leaves_way(boxes: Array) -> bool:
+	var st := T / 3.0
+	var from := seat_p + Vector2(0, 20)
+	var free := {}
+	for p in walk():
+		var box := Rect2((p as Vector2) - Vector2(6, 4), Vector2(12, 8))
+		if not boxes.any(func(b): return (b as Rect2).intersects(box)):
+			free[Vector2i(((p - from) / st).round())] = true
+	if not free.has(Vector2i.ZERO):
+		return false
+	var seen := {Vector2i.ZERO: true}
+	var todo: Array = [Vector2i.ZERO]
+	while not todo.is_empty():
+		var n: Vector2i = todo.pop_back()
+		for d in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+			if free.has(n + d) and not seen.has(n + d):
+				seen[n + d] = true
+				todo.append(n + d)
+	return free.size() - seen.size() < 4         # a nook behind a plant is no loss
+
+## Where the crew sit, sleep and stand, from the ship's plan:
+## [{kind, p, face, by}]. kind is seat (at the mess table), brew (by the
+## galley), bunk, helm, gun, engine, med or hold; p the place itself, face the
+## way they look there (radians), by the nearest floor to walk to before they
+## sit or lie down. [] on a deck not drawn by hand.
+func spots() -> Array:
+	var out: Array = []
+	for q in drawn.get("spots", []):
+		var p := tile(q[1], q[2])
+		out.append({"kind": str(q[0]), "p": p, "face": deg_to_rad(float(q[3])), "by": clear_near(p)})
+	return out
+
 func _ramp_zone(p: Vector2) -> bool:
 	var q := (p - o) / T
 	return q.x >= ramp_c0 and q.x <= ramp_c1 + 1 and q.y >= deck - 1.0 and q.y <= deck + 2.5
@@ -922,6 +1053,8 @@ func light(lm):
 			continue
 		room_light(lm, r0, r)
 		r0 = r
+	for l in drawn.get("lights", []):
+		lm.pool(tile(l[0], l[1]), float(l[2]) * T, l[3], l[4])
 	lm.pool(helm_p + Vector2(0, 10), T * 1.9, InteriorLight.CYAN, 0.5)
 	for gl in glows:
 		lm.pool(gl[0], gl[1], gl[2], gl[3])
@@ -930,6 +1063,8 @@ func light(lm):
 
 ## One room (rows r0 to r1 - 1): lamps evenly over it, strips down its sides.
 func room_light(lm, r0: int, r1: int):
+	if not drawn.is_empty():
+		return                   # its own lamps, one by one (light())
 	var kind := str(rows[r0][2])
 	var lamp: Array = LAMPS[mate if kind in ["hab", "crew", "med"] else maker]
 	var c0 := float(rows[r0][0])
