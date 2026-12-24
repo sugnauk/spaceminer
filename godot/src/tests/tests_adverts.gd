@@ -3,6 +3,7 @@ extends RefCounted
 ## art/ad_picks.gd): that every sheet can be painted, that the words fit, and
 ## that what hangs in a city or a station is real and out of the way.
 
+const WallPaint := preload("res://src/art/wall_paint.gd")
 const Adverts := preload("res://src/art/adverts.gd")
 const Copy := preload("res://src/art/ad_copy.gd")
 const Picks := preload("res://src/art/ad_picks.gd")
@@ -206,6 +207,15 @@ func test_advert_station():
 			if ["ship", "food", "gun", "shop"].has(str(pr[0]).get_slice("#", 2).get_slice("_", 0)) if Adverts.frame_of(pr[0]) == "art" else (Adverts.slots[pr[0]].list as Array).any(func(s): return s.t in ["ship", "food", "gun", "shop"]):
 				sold += 1
 	ok(not _count(room).is_empty() and sold == 0, "nobody sells anything on a fleet's walls %s" % str(_count(room)))
+	# graffiti: other pieces next door and on the station, and Gallows Rock has some
+	var mixes: Array = []
+	for q in [["kepler", true], ["ember", true], ["kepler", false]]:
+		g.S.current = g.db.capital_planet(g.db.system_by_key(q[0]))
+		mixes.append(load("res://src/art/ad_picks.gd").new(g, 1, {"city": q[1]}).graffs("any", WallPaint.FRONT if q[1] else WallPaint.ALONG))
+	ok(mixes.all(func(l): return l.size() >= 3) and not mixes[0].any(func(n): return mixes[1].has(n)) and mixes[0].filter(func(n): return mixes[2].has(n)).size() < 3, "each place has graffiti of its own %s" % str(mixes))
+	g.S.current = g.db.capital_planet(g.db.system_by_key("outlaw_port"))
+	room = _dock(ex.DEN, {"wi": g.S.current, "label": "X", "region": "den", "style": "den"})
+	ok(room.props.any(func(f): return f.any(func(pr): return str(pr[0]).contains("#course#"))), "somebody has been at Gallows Rock with a can")
 	ex._unmount()
 	g.S.current = 0
 

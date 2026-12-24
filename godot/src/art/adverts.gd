@@ -17,6 +17,7 @@ extends RefCounted
 
 const Copy := preload("res://src/art/ad_copy.gd")
 const Banners := preload("res://src/art/banners.gd")
+const WallPaint := preload("res://src/art/wall_paint.gd")
 const Sheet := "res://assets/ui/adverts"
 const PRE := "vx_ad#"
 const NAMES := ["black", "night", "coal", "grey", "silver", "white", "cream", "sand", "brown", "bark", "maroon", "red", "coral", "rust", "orange", "yellow",
@@ -59,10 +60,6 @@ static func slot(frame: String, list: Array = [], off := 0.0) -> String:
 static func art(poster: String, wide: float) -> String:
 	return "%sart#%s#%d" % [PRE, poster, roundi(wide)]
 
-## Paint of the same kind lying on the ground.
-static func floor_art(pic: String, wide: float) -> String:
-	return "%sfloor#%s#%d" % [PRE, pic, roundi(wide)]
-
 ## The thing itself as a hologram, a live model turning in the air over its
 ## lamp: `size` across, its middle `up` above where it is put.
 static func show(what: String, size: float, up: float, col: Color) -> String:
@@ -81,9 +78,6 @@ static func hang(v, s: Dictionary, pos: Vector2, lift: float, order, turn := 0.0
 		return
 	if s.hang == "shrine":
 		Aftermath.draw_shrine(v, s.who, pos, lift, float(order) if order != null else pos.y, clock())
-		return
-	if s.has("flat"):
-		Banners.lay(v, s.hang, pos, lift, s.wide, float(order) if order != null else pos.y)
 		return
 	Banners.hang(v, s.hang, pos, lift, s.wide, order, turn)
 	if s.wide > 40.0 and v.lights.size() < SPILL:
@@ -114,8 +108,8 @@ static func model(v, nm: String):
 		return {"name": nm, "w": size / v.VOXEL, "h": size / v.VOXEL, "depth": 40, "clear": true, "hang": "show", "model": nm.get_slice("#", 2), "wide": size, "up": float(nm.get_slice("#", 4)), "col": Color(nm.get_slice("#", 5)), "tex": null}
 	if frame_of(nm) == "shrine":
 		return {"name": nm, "w": 54.0 / v.VOXEL, "h": 26.0 / v.VOXEL, "depth": 36, "clear": true, "hang": "shrine", "who": nm.get_slice("#", 2), "tex": null}
-	if frame_of(nm) == "floor":
-		return {"name": nm, "w": float(nm.get_slice("#", 3)) / v.VOXEL, "h": 40, "depth": 1, "clear": true, "hang": nm.get_slice("#", 2), "flat": true, "wide": float(nm.get_slice("#", 3)), "tex": null}
+	if frame_of(nm) in ["house", "course", "hand", "ground"]:
+		return WallPaint.model(nm)
 	if frame_of(nm) == "art":
 		var wide := float(nm.get_slice("#", 3))
 		var pic := nm.get_slice("#", 2)
