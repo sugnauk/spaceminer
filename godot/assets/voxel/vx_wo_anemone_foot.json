@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_anemone_foot",
+ "voxel": 1.5,
+ "w": 88,
+ "h": 62,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

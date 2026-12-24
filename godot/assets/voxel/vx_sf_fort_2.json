@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_fort_2",
+ "voxel": 1.5,
+ "w": 44,
+ "h": 30,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

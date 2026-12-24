@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_prow_hull",
+ "voxel": 1.5,
+ "w": 86,
+ "h": 60,
+ "pad": 1,
+ "depth": 110,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_drum_arm_1",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 16,
+ "pad": 1,
+ "depth": 70,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
