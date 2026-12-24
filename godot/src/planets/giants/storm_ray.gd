@@ -1014,7 +1014,7 @@ func covered(x: Vector2) -> bool:
 
 func _open_up(k: String):
 	if sc.spare_mags() <= 0 and int(sc.player.ammo) < int(sc.stats().mag) / 2:
-		_mags()
+		brain.mags()
 	if k == "feed":
 		spire = _nearest_spire()
 		if spire.is_empty():
@@ -1028,12 +1028,6 @@ func _open_up(k: String):
 	strain = 0.0
 	brain.fresh()
 	_to("tofeed")
-
-## A fight this long takes more than you carried in: your ship drops
-## magazines at each new stage of it, and when you are down to nothing.
-func _mags():
-	sc.g.loadout.restock(false)
-	sc.g.notify("Your ship dropped you full magazines", Color("#8fe07a"))
 
 func _long(k: String) -> float:
 	return float(OPENS[k]) * h.by_tier(OPEN) * (1.35 if k == "feed" and h.read("roost") else 1.0) + (0.9 if k == "feed" and broken("horns") else 0.0)
@@ -1188,7 +1182,7 @@ func _st_break(dt: float):
 			_kick("lean", 2.2 * (1.0 if i % 2 == 0 else -1.0))
 	if mt > 2.5:
 		changed = true
-		_mags()
+		brain.mags()
 		brain.stop()
 		brain.recent = []
 		_then()
@@ -1212,7 +1206,7 @@ func _st_run(dt: float):
 	pose("hover")
 	if (_reach(dt, c, 70.0) or mt > 10.0) and ((sc.player.p as Vector2).distance_to(c) < 620.0 or mt > 13.0):
 		h.to("last")
-		_mags()
+		brain.mags()
 		h.sound("ray_scream", 3.0)
 		_to("bay")
 

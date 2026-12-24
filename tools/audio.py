@@ -2368,6 +2368,21 @@ def giant_sfx():
         x[s0:s0 + m] += (highpass(nz(m), 900) * 0.7 + sine(np.linspace(r.uniform(500, 1300), 240, m), 0.07)[:m]) * env(m, 0.0005, 0.02) * r.uniform(0.4, 1)
     x += sine(np.linspace(96, 40, n), 0.9)[:n] * env(n, 0.001, 0.2) * 1.2
     write_wav("giant_crack", norm(x, 0.9))
+    n = int(SR * 0.26)                                                     # two clacks of its jaws: the same before every blow
+    x = np.zeros(n)
+    for at, f in ((0.0, 620), (0.09, 940)):
+        m = int(SR * 0.13); s0 = int(SR * at)
+        x[s0:s0 + m] += (sine(np.linspace(f, f * 0.8, m), 0.13)[:m] + sine(np.linspace(f * 2.7, f * 2.3, m), 0.13)[:m] * 0.4 + highpass(nz(m), 1800) * 0.5) * env(m, 0.0005, 0.035)
+    write_wav("giant_tell", norm(x, 0.75))
+    n = int(SR * 1.9)                                                      # winded: the air goes out of it in heaves
+    x = (band(nz(n), 180, 1300) * 0.9 + voice(74, 41, 1.9, 0.6, 620, 4.0) * 0.8) * (0.35 + 0.65 * np.clip(sine(1.6, 1.9)[:n], 0, 1)) * env(n, 0.08, 1.3, r=0.6)
+    write_wav("giant_tired", norm(hall(x, 0.2, 0.3, 2), 0.8))
+    n = int(SR * 0.85)                                                     # its neck comes round
+    x = band(nz(n), 130, 1700) * np.interp(np.linspace(0, 1, n), [0, 0.4, 0.6, 1], [0, 0.8, 1, 0]) ** 2 + sine(np.linspace(58, 34, n), 0.85)[:n] * env(n, 0.2, 0.4, r=0.3) * 0.5
+    write_wav("giant_lash", norm(x, 0.85))
+    n = int(SR * 1.3)                                                      # a wave runs out through the sand
+    x = band(nz(n), 350, 3000) * np.linspace(1, 0, n) ** 1.2 * (0.7 + 0.3 * sine(13.0, 1.3)[:n]) + lp_fast(nz(n), 120, 2) * 3.0 * env(n, 0.02, 0.7, r=0.3)
+    write_wav("giant_wave", norm(x, 0.75))
 
 
 def ray_sfx():

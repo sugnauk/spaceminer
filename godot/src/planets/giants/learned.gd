@@ -3,7 +3,8 @@ extends RefCounted
 ## onfoot/duel.gd, for something the size of a hall): it attacks in orders, a
 ## few moves strung together that it always plays the same way, and each order
 ## ends in an opening. A roll timed through a blow pays: for EDGE_T seconds
-## your shots do more, and time holds back a moment. Used by storm_ray.gd.
+## your shots do more, and time holds back a moment. Used by storm_ray.gd and
+## great_worm.gd.
 ##
 ## The beast owns this, calls step() each step, asks next() what to do and
 ## tells it done(). SEQS there: a list a phase of {k, moves, end, near, far}:
@@ -115,6 +116,12 @@ func dodged():
 	slow_t = SLOW_T
 	sc.g.audio.play("foot_whizz", Vector2.ZERO, -2.0)
 	sc.acts.glitter(sc.player.p, "spark", 6, 12.0)
+
+## A fight this long takes more than you carried in: your ship drops magazines
+## at each new stage of it, and when you are down to nothing.
+func mags():
+	sc.g.loadout.restock(false)
+	sc.g.notify("Your ship dropped you full magazines", Color("#8fe07a"))
 
 ## What your shots are worth now.
 func bonus() -> float:

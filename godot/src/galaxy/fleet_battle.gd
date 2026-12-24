@@ -638,6 +638,7 @@ func safe_step(e: Dictionary, dt: float):
 	var s: Dictionary = g.pilot.st()
 	if float(s.calm) < SAFE_CALM:
 		return
+	g.damage.spread.calm(dt)
 	if g.damage.scar() > SCAR_LEFT:
 		g.damage.st().scar = maxf(SCAR_LEFT, g.damage.scar() - SAFE_SCAR * dt)
 	var top: float = g.damage.hull_cap()

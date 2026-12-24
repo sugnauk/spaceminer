@@ -99,7 +99,7 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 			shots += before - int(sc.player.ammo)
 		var now: float = float(sc.player.hp) + float(sc.player.shield)
 		if now < last_hp - 1.0:
-			hits.append([w.st if not (w.has_method("holds") and w.holds()) else "held", int(last_hp - now)])
+			hits.append(["held" if w.has_method("holds") and w.holds() else w.move if kind == "worm" and w.st != "path" else w.st, int(last_hp - now)])
 			if trace:
 				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)] + (" arms %s wet %s" % [str(w.arms.map(func(a): return a.st + "%.1f" % a.t)), str(h.lake.wet.get("t", -1.0)).left(4)] if kind == "kraken" else ""))
 		last_hp = now
@@ -131,7 +131,7 @@ func think():
 		sc.medpen()
 		pens += was - int(g.personal.st().medpens)
 	# get out of what is coming, as soon as it has been seen
-	for m in (w.marks() if not kind in ["ray", "stilt"] else []):
+	for m in (w.marks() if not kind in ["ray", "worm", "stilt"] else []):
 		if m.has("a0"):                                # an arm coming round
 			_duck(m)
 			continue
@@ -164,71 +164,114 @@ func think():
 		if kind == "kraken":
 			_keep_dry(p)
 		return
-	if kind != "worm":
-		call("_think_" + kind, p)
-		if kind == "kraken":
-			_keep_dry(p)
+	call("_think_" + kind, p)
+	if kind == "kraken":
+		_keep_dry(p)
+
+## The Great worm: every blow has its own way out, and rock is a trap for it.
+func _dodge_worm(p: Vector2) -> bool:
+	var to := Vector2.ZERO
+	var id := "%s%d" % [w.move, w.brain.si]
+	for m in w.marks():
+		var c: Vector2 = m.p
+		var l := p.distance_to(c)
+		if m.has("ring"):
+			var gap: float = l - float(m.r)
+			if gap > 0.0 and gap < 30.0 and h.rock(p).is_empty() and _seen(id + "r") and _knows(id + "r"):
+				_roll_to((c - p).normalized())
+				return true
+		elif m.has("wait"):
+			_seen(id + "r")
+		elif m.has("a0"):
+			if l > float(m.r) + 8.0 or not _seen(id):
+				continue
+			var tang: Vector2 = (p - c).normalized().orthogonal() * float(m.way)      # the way it comes round
+			var arc: float = angle_difference(float(m.a0), (p - c).angle()) * float(m.way) * l
+			if float(m.k) >= 1.0 and arc > 0.0 and arc < 105.0 and _knows(id):
+				_roll_to(-tang)
+				return true
+			to += (p - c).normalized()
+		elif m.has("to"):
+			var q := Geometry2D.get_closest_point_to_segment(p, m.p, m.to)
+			if p.distance_to(q) < float(m.r) + 13.0 and _seen(id + "l"):
+				var n: Vector2 = (Vector2(m.to) - Vector2(m.p)).normalized().orthogonal()
+				to = n * (1.0 if (p - q).dot(n) >= 0.0 else -1.0)
+				if float(m.k) > 0.86 and _knows(id + "l"):
+					_roll_to(to)
+					return true
+		elif l < float(m.r) + 13.0 and _seen("%d,%d" % [int(c.x) / 40, int(c.y) / 40]):
+			to += (p - c).normalized() if l > 2.0 else Vector2(1, 0.3).normalized()
+			if float(m.k) > 0.85 and _knows("%d,%d" % [int(c.x) / 40, int(c.y) / 40]):
+				_roll_to(to.normalized())
+				return true
+	if to.length() > 0.1:
+		move_dir = to.normalized()
+		sprint = true
+		return true
+	return false
+
+func _think_worm(p: Vector2):
+	var pl: Dictionary = sc.player
+	if h.phase == "wake":
+		go(near_rock(p))
 		return
-	var on: Dictionary = h.rock(p)
-	match h.phase:
-		"wake":
-			var s := near_rock(p)
-			go(s)
-			return
-	var soft: float = w.open()
-	var d: float = p.distance_to(w.look_at())
-	match str(w.st):
-		"stun":
-			shoot()
-			if soft_spot() != Vector2.INF and p.distance_to(soft_spot()) < 60.0:
-				move_dir = (p - soft_spot()).normalized()
-		"stand", "last", "crouch":
-			if w.st == "last" and p.distance_to(w.base) < 245.0:
-				move_dir = (p - w.base).normalized()
-				sprint = true
-			elif w.st != "crouch" and p.distance_to(w.base) > 300.0:
-				move_dir = (w.base - p).normalized()
-			if w.gape > 0.55 and w.mouth != Vector2.INF and p.distance_to(w.mouth) < 290.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.02 * care:
-				nade_to = w.mouth
-				if sc.grenade():
-					nades += 1
-					nade_t = sc.t
-			shoot()
-		"pit":
+	if h.phase == "run":
+		if int(pl.ammo) < int(sc.stats().mag):
+			sc.reload()
+		go(w.p, 150.0)
+		return
+	var busy := _dodge_worm(p)
+	if float(pl.roll) > 0.0:
+		return
+	var soft := soft_spot()
+	var on: bool = w.st in w.OPENS
+	if not busy:
+		if w.st == "coil":
+			_through_coil(p)
+		elif w.st == "pit":
 			move_dir = (p - Vector2(w.ring.p)).normalized() if p.distance_to(w.ring.p) > 4.0 else Vector2.RIGHT
-			sprint = p.distance_to(w.ring.p) < 190.0
-		"coil":
-			# out through a gap, while there is one
-			var best := Vector2.ZERO
-			var bs := -INF
-			for k in range(24):
-				var a := k * TAU / 24.0
-				var q: Vector2 = Vector2(w.ring.p) + Vector2.from_angle(a) * float(w.ring.r)
-				var lo := INF
-				for c in w.line:
-					if Vector2(c.x, c.y).distance_to(q) < 62.0:
-						lo = minf(lo, absf(c.z - h.ground(q) - 10.0))
-				var sc_ := minf(lo, 90.0) - p.distance_to(q) * 0.25
-				if sc_ > bs:
-					bs = sc_
-					best = q
-			if p.distance_to(w.ring.p) < float(w.ring.r) + 40.0:
-				move_dir = (best - p).normalized() if p.distance_to(best) > 14.0 else (best - Vector2(w.ring.p)).normalized()
-				sprint = true
-			shoot()
-		"run":
-			if int(pl.ammo) < int(sc.stats().mag):
-				sc.reload()
-			go(w.p, 150.0)
-		_:
-			if on.is_empty():
-				go(near_rock(p))
-			elif w.st == "hunt" and w.p.distance_to(p) < 330.0 and int(pl.ammo) > 0 and rng.randf() < 0.02:
-				fire((w.p - p).normalized())       # come and get me
-			if w.st == "path":
-				shoot()
-	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st == "hunt":
+			sprint = p.distance_to(w.ring.p) < 200.0
+		elif on:
+			var off: float = p.distance_to(soft)
+			if soft != Vector2.INF and off > 240.0:
+				go(soft, 180.0)
+			elif off < 60.0:
+				move_dir = (p - soft).normalized()
+		elif w.st in ["stand", "last"]:
+			if p.distance_to(w.base) < 250.0:
+				move_dir = (p - Vector2(w.base)).normalized()
+				sprint = w.move == "inhale"
+			elif p.distance_to(w.base) > 310.0:
+				go(w.base, 270.0)
+		elif w.st == "hunt" and not w.wary and h.rock(p).is_empty() and near_rock(p).distance_to(p) < 260.0:
+			go(near_rock(p))
+	if w.st in ["stand", "last", "gasp"] and w.gape > 0.55 and w.mouth != Vector2.INF and p.distance_to(w.mouth) < 290.0 and int(g.personal.st().grenades) > 0 and sc.t - nade_t > 3.0 and rng.randf() < 0.02 * care:
+		nade_to = w.mouth
+		if sc.grenade():
+			nades += 1
+			nade_t = sc.t
+	shoot()
+	if not on and w.gape < 0.5 and int(pl.ammo) < int(sc.stats().mag) * 0.6 and float(pl.reload) <= 0.0:
 		sc.reload()
+
+## Out through a gap, while there is one.
+func _through_coil(p: Vector2):
+	var best := Vector2.ZERO
+	var bs := -INF
+	for k in range(24):
+		var a := k * TAU / 24.0
+		var q: Vector2 = Vector2(w.ring.p) + Vector2.from_angle(a) * float(w.ring.r)
+		var lo := INF
+		for c in w.line:
+			if Vector2(c.x, c.y).distance_to(q) < 62.0:
+				lo = minf(lo, absf(c.z - h.ground(q) - 10.0))
+		var sc_ := minf(lo, 90.0) - p.distance_to(q) * 0.25
+		if sc_ > bs:
+			bs = sc_
+			best = q
+	if p.distance_to(w.ring.p) < float(w.ring.r) + 40.0:
+		move_dir = (best - p).normalized() if p.distance_to(best) > 14.0 else (best - Vector2(w.ring.p)).normalized()
+		sprint = true
 
 ## The Hillback: keep rock at your back, and shoot whatever is soft.
 func _think_hill(p: Vector2):
