@@ -30,6 +30,7 @@ const Biomes := preload("res://src/planets/biomes.gd")
 const Flora := preload("res://src/planets/flora.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
+const Wonders := preload("res://src/art/wonders.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
@@ -544,7 +545,7 @@ func _ride(to: String):
 ## (stations/carriage.gd), the camera follows it down the line, and you walk off
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
-const TRAIN_Y := 10.4 * 24.0      # the line
+const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
 var train_ads: Array = []         # what the cars wear: [middle car, front and back] by turns (city_adverts.gd)
 var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
@@ -556,7 +557,7 @@ func _train(at: String) -> Carriage:
 		var c := Carriage.new("train", "vx_city_train", "vx_city_traindoor", trains.size() * 2 + 1)
 		if not train_ads.is_empty():
 			c.ads = train_ads[trains.size() % train_ads.size()][0]
-		c.p = Vector2(map.stops[at].x, TRAIN_Y)
+		c.p = Vector2(map.stops[at].x, float(map.get("train_y", TRAIN_Y)))
 		c.z = ground_lift(c.p)
 		trains[at] = c
 	return trains[at]
@@ -732,6 +733,27 @@ const MISSION_LOOKS := {
 		"fill_col": Color(0.3, 0.22, 0.2), "rim_col": Color(1.0, 0.45, 0.2), "zenith": Color(0.35, 0.25, 0.25), "haze": Color(0.7, 0.45, 0.35),
 		"ranges": Color(0.35, 0.26, 0.24), "fog": Color(0.6, 0.4, 0.32, 0.6), "lamp": Color(1.0, 0.45, 0.15), "lamp_k": 1.1, "lamp_r": 160.0},
 }
+
+## The air out here (art/air.gd): sun coming down between the trees, clouds
+## going over open ground, and in a capital the neon standing in wet air and
+## on wet streets. [clouds, rays, dust] by what grows there; the hour and the
+## mist's colour come from the look.
+const WILD_AIRS := {"meadow": [0.34, 0.25, 0.25], "woodland": [0.2, 0.75, 0.5], "savanna": [0.3, 0.3, 0.4], "marsh": [0.22, 0.55, 0.5],
+	"beach": [0.24, 0.2, 0.0], "jungle": [0.14, 0.95, 0.6], "desert": [0.12, 0.0, 0.3], "oasis": [0.12, 0.35, 0.3], "badlands": [0.26, 0.15, 0.3],
+	"ironwood": [0.28, 0.35, 0.4], "ashland": [0.36, 0.0, 0.6], "emberwood": [0.26, 0.4, 0.7], "fungal": [0.22, 0.6, 0.9], "mire": [0.3, 0.5, 0.7],
+	"snowfield": [0.34, 0.1, 0.35], "taiga": [0.24, 0.6, 0.4], "tundra": [0.36, 0.15, 0.2], "crystal": [0.18, 0.4, 0.7], "glowwild": [0.12, 0.45, 1.0]}
+const DRY_CITIES := ["desert", "metallic", "volcanic"]          # it hasn't rained here in years
+func air_mood() -> Dictionary:
+	if map.has("areas"):
+		return {"glow": 1.0, "life": 1.4, "haze": 0.18, "haze_col": (look.haze as Color).lerp(Color(1.0, 0.8, 0.95), 0.45), "bleed": 0.35, "motes": 0.3, "edge": 0.34,
+			"wet": 0.12 if str(site.get("ptype", "")) in DRY_CITIES else 0.85, "hush": str(mission.type) == "none"}
+	if int(map.biome) == 1:
+		return {"haze": 0.0, "edge": 0.34}             # no air to hang in
+	var a: Array = WILD_AIRS.get(Biomes.key_of(site), [0.2, 0.2, 0.2])
+	var clear := 1.0 - float(wx.strength)
+	var day := clampf(float(look.sun_power) * 2.2 - 0.6, 0.0, 1.0) * clear
+	return {"clouds": float(a[0]) * day, "rays": float(a[1]) * day, "motes": float(a[2]) * clear,
+		"haze_col": (look.haze as Color).lerp(look.sun_col, 0.5), "haze": 0.08 + 0.1 * float(a[1]) * clear}
 
 func mission_look(lk: Dictionary):
 	var kind := str(map.get("kind", ""))
@@ -2336,6 +2358,9 @@ func draw_room(v):
 	for a in giants:
 		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
 			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
+	for a in map.get("wonders", []):
+		if Wonders.seen(a, view_rect):
+			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)
 	for o in ore_nodes:
 		if visible_at(o.p, 50.0):
 			var hl := 0.25 if near is Dictionary and near.get("ref") == o else 0.0
@@ -2392,6 +2417,8 @@ func draw_room(v):
 		depth.draw(v)
 	if store != null:
 		store.draw(v)
+	if map.has("marks"):
+		Gen.towns().draw(self, v)
 	if day != null:
 		day.draw(v)
 	flora.draw(v)
@@ -2551,6 +2578,8 @@ func draw_shade():
 		depth.shade(shade)
 	if store != null:
 		store.shade(shade)
+	if map.has("bridges"):
+		Gen.towns().shade(self, shade)
 	if day != null:
 		day.shade(shade)
 	fauna.shade()

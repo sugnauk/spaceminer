@@ -20,7 +20,11 @@ var puffs: Array = []          # {p, r, z, t}
 
 # ---------------------------------------------------------------- crates
 
+static var special := {}       # "job:<id>" -> hot, live or core (careers/special_cargo.gd)
+
 static func kind(id: String) -> String:
+	if special.has(id):
+		return str(special[id])
 	if id.begins_with("ore:"):
 		return "ore"
 	return "black" if id.begins_with("illicit:") else "crate"

@@ -559,7 +559,7 @@ func decor_featured(n: int) -> Array:
 	var plants: Array = Decor.keys_in("plant")
 	var rest: Array = []
 	for k in Decor.CATALOGUE:
-		if not str(Decor.CATALOGUE[k].cat) in ["plant", "keepsake"] or k == "tree_big":
+		if not str(Decor.CATALOGUE[k].cat) in ["plant", "keepsake", "find"] or k == "tree_big":
 			rest.append(k)
 	var out: Array = [plants[rng.randi() % plants.size()]]
 	while out.size() < n and not rest.is_empty():

@@ -325,6 +325,7 @@ func fly(dir: Vector2, dt: float):
 		if not st.free_boost and not surge:
 			S.energy = float(S.energy) - 25.0 * dt
 	accel *= brownout_factor()
+	top *= g.freight.drag()         # a train of containers (freight.gd)
 	var rfx = g.get("rfx")
 	if rfx != null:
 		top *= rfx.speed_mult()     # region effects (region_fx.gd)
@@ -335,7 +336,7 @@ func fly(dir: Vector2, dt: float):
 	if v.length() > top * 1.05:
 		# dropping out of cruise sheds the extra speed fast
 		v = v.limit_length(lerpf(v.length(), top, minf(1.0, dt * 2.5)))
-	var turn_rate := float(st.turn) * 1.6 / sqrt(mass_now() / 12.0) * lerpf(1.0, 0.4, cruise_k)
+	var turn_rate: float = float(st.turn) * 1.6 / sqrt(mass_now() / 12.0) * lerpf(1.0, 0.4, cruise_k) * g.freight.helm()
 	var facing := float(S.facing)
 	var want_face := facing
 	if dir.length() > 0.05:

@@ -20,8 +20,8 @@ const FACE_H := 84.0             # one length of street wall (world units)
 const FACES := 2
 const DROP := 330.0              # how far down the city lies
 const SLIDE := 0.24              # how much of your walk the city below follows
-const FACE_OF := {"neon": "a", "ice": "a", "rust": "b", "sand": "b", "glass": "c"}
-const NEON_OF := {"neon": ["cyan", "pink"], "ice": ["cyan", "cyan"], "rust": ["amber", "pink"], "sand": ["amber", "cyan"], "glass": ["pink", "cyan"]}
+const FACE_OF := {"neon": "a", "ice": "a", "rust": "b", "hive": "b", "sand": "b", "glass": "c"}
+const NEON_OF := {"neon": ["cyan", "pink"], "ice": ["cyan", "cyan"], "rust": ["amber", "pink"], "hive": ["amber", "pink"], "sand": ["amber", "cyan"], "glass": ["pink", "cyan"]}
 const NEON := {"cyan": Color(0.25, 0.85, 1.0), "pink": Color(1.0, 0.35, 0.8), "amber": Color(1.0, 0.66, 0.25)}
 ## The air over each kind of world.
 const AIR := {"desert": Color(0.3, 0.19, 0.12), "metallic": Color(0.26, 0.2, 0.15), "volcanic": Color(0.34, 0.1, 0.07), "toxic": Color(0.15, 0.22, 0.09),

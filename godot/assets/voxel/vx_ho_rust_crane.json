@@ -1,0 +1,1 @@
+{"name": "vx_ho_rust_crane", "voxel": 1.5, "w": 118, "h": 41, "pad": 1, "depth": 79, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_rust_crane", 0.0, 27.5, 0], ["vx_ho_rust_crane_s1", 0.0, -18.5, 65]], "reach": 105}

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_rink_lights",
+ "voxel": 1.5,
+ "w": 218,
+ "h": 12,
+ "pad": 1,
+ "depth": 62,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

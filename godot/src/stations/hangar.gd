@@ -573,6 +573,16 @@ func home_fleet() -> Array:
 const SUN_WAY := -2.2            # where the sun stands in space, as the voxel light has it
 const COOLING := 50.0             # seconds her drives glow after she has set down
 var set_down := -COOLING         # when that was
+## The sky outside, turned as she is turned: nose up, the star goes round you.
+func air_sky() -> Dictionary:
+	if not (external or aboard) or fly != null or (aboard and g.lightspeed.busy()):
+		return {}
+	var o := {"dark": 0.12, "hide": [stars]}
+	if aboard:
+		var to := Vector2.from_angle(SUN_WAY - float(g.S.facing) - PI * 0.5)
+		o["sun"] = Vector2(0.5, 0.5) + Vector2(to.x * 0.36, to.y * 0.34)
+	return o
+
 func air_lights(air):
 	if ship == null:
 		return

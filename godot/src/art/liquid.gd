@@ -131,6 +131,8 @@ func at(p: Vector2) -> bool:
 	if wet.is_empty():
 		return false
 	var t := Gen.tile_of(p)
+	if sc.map.has("span") and sc.map.span.has(t.y * Gen.W + t.x):
+		return false              # over it, on a bridge
 	return t.x >= 0 and t.y >= 0 and t.x < Gen.W and t.y < Gen.H and wet[t.y * Gen.W + t.x] == 1
 
 ## Where the water that mirrors something at p begins (world y), or INF: the
