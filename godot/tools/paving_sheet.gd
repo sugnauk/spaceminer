@@ -11,7 +11,6 @@ const CELL := Vector2i(640, 400)
 const CODE := """shader_type canvas_item;
 render_mode unshaded;
 uniform float seed = 7.0;
-uniform int paving = 1;
 uniform sampler2D pal : filter_nearest;
 float h21(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031 + seed * 0.0137);
@@ -35,8 +34,8 @@ void fragment() {
 	float h; float up;
 	bool fine = UV.x > 0.75;
 	vec2 at = q * 1.5 + 900.0;
-	int m = pave(paving, at, fine, h);
-	pave(paving, at + vec2(-0.5, -0.5), fine, up);
+	int m = pave(at, fine, h);
+	pave(at + vec2(-0.5, -0.5), fine, up);
 	COLOR = vec4(texelFetch(pal, ivec2(m, 0), 0).rgb * (1.0 + clamp(h - up, -0.5, 0.5) * 0.7), 1.0);
 }"""
 
@@ -60,16 +59,14 @@ func _initialize():
 		if i < 224:
 			im.set_pixel(i, 0, Color(hit.get_string(2)))
 		i += 1
-	var sh := Shader.new()
-	sh.code = CODE
 	for k in range(first, names.size() + 1):
 		var c := k - first
 		var r := ColorRect.new()
 		r.size = Vector2(CELL) - Vector2(4, 4)
 		r.position = Vector2(c % COLS * CELL.x, c / COLS * CELL.y)
 		var mt := ShaderMaterial.new()
-		mt.shader = sh
-		mt.set_shader_parameter("paving", int(Paving.OF_CITY[names[k - 1]]))
+		mt.shader = Shader.new()
+		mt.shader.code = CODE.replace("#include", "#define PAVING %d\n#include" % int(Paving.OF_CITY[names[k - 1]]))
 		mt.set_shader_parameter("pal", ImageTexture.create_from_image(im))
 		r.material = mt
 		view.add_child(r)

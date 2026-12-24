@@ -6,7 +6,48 @@
 // Materials are rows of voxlib.MATERIALS.
 
 // Never use rows 7 and 8 here: a wall below them is drawn as a steel kerb.
+// Only the city's own pattern is compiled: PAVING is its number, 0 for the plain
+// deck (terrain.gd makes a shader per number, tools/paving_sheet.gd too).
+#ifndef PAVING
+#define PAVING 0
+#endif
 
+// plain slabs in rows, each row pushed along by `push` of a slab: for the
+// finer pattern of most cities. Three tones and the joint between them.
+int slabs(vec2 p, vec2 size, float push, float gap, ivec4 m, out float h) {
+	float row = floor(p.y / size.y);
+	float x = p.x / size.x + row * push;
+	vec2 f = vec2(fract(x) * size.x, p.y - row * size.y);
+	h = 0.0;
+	if (f.x < gap || f.y < gap) { h = -0.5; return m.w; }
+	float t = h21(vec2(floor(x), row) + 71.0);
+	return t > 0.7 ? m.x : (t > 0.28 ? m.y : m.z);
+}
+
+vec2 turned(vec2 p) { return vec2(p.x + p.y, p.y - p.x) * 0.70710678; }
+
+// how far a point is from the nearest joint of a field of odd-shaped cells,
+// and which cell it is in
+float cells(vec2 g, float odd, out vec2 id) {
+	vec2 gi = floor(g);
+	vec2 r0 = vec2(0.0);
+	float d1 = 1e5;
+	id = gi;
+	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+		vec2 c = gi + vec2(float(i), float(j));
+		vec2 r = c + 0.5 + (vec2(h21(c + 1.0), h21(c + 47.0)) - 0.5) * odd - g;
+		if (dot(r, r) < d1) { d1 = dot(r, r); r0 = r; id = c; }
+	}
+	float e = 1e5;
+	for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+		vec2 c = id + vec2(float(i), float(j));
+		vec2 r = c + 0.5 + (vec2(h21(c + 1.0), h21(c + 47.0)) - 0.5) * odd - g;
+		if (dot(r0 - r, r0 - r) > 1e-5) e = min(e, dot(0.5 * (r0 + r), normalize(r - r0)));
+	}
+	return e;
+}
+
+#if PAVING == 1
 // fans: rows of overlapping scales, each filled with arcs of small cobbles
 int pave_fans(vec2 p, bool fine, out float h) {
 	h = 0.0;
@@ -42,7 +83,8 @@ int pave_fans(vec2 p, bool fine, out float h) {
 	if (ring > 6.5) return t > 0.6 ? 209 : (t > 0.2 ? 44 : 90);    // a rim of blue stone round each fan
 	return t > 0.8 ? 60 : (t > 0.42 ? 128 : (t > 0.12 ? 129 : 119));
 }
-
+#define PAVE pave_fans
+#elif PAVING == 2
 int pave_basalt(vec2 p, bool fine, out float h) {
 	h = 0.0;
 	if (fine) {                                  // cast iron plates, copper let into the joints
@@ -74,7 +116,8 @@ int pave_basalt(vec2 p, bool fine, out float h) {
 	if (in_d < 2.0) return t > 0.55 ? 76 : 135;  // the worn edge of each stone
 	return t > 0.72 ? 38 : (t > 0.4 ? 135 : (t > 0.16 ? 137 : 77));
 }
-
+#define PAVE pave_basalt
+#elif PAVING == 3
 int pave_facets(vec2 p, bool fine, out float h) {
 	h = 0.0;
 	float s = fine ? 14.0 : 36.0;
@@ -98,7 +141,8 @@ int pave_facets(vec2 p, bool fine, out float h) {
 	if (t > 0.4) return face == 0 ? 176 : (face == 1 ? 177 : 90);
 	return face == 0 ? 90 : (face == 1 ? 192 : 91);
 }
-
+#define PAVE pave_facets
+#elif PAVING == 4
 int pave_flags(vec2 p, bool fine, out float h) {
 	h = 0.0;
 	float snow = vnoise(p * 0.02 + 31.0) * 0.6 + vnoise(p * 0.07 + 11.0) * 0.28 + vnoise(p * 0.35) * 0.12;
@@ -135,21 +179,8 @@ int pave_flags(vec2 p, bool fine, out float h) {
 	float t = h21(near_c + 23.0);
 		return t > 0.8 ? 208 : (t > 0.5 ? 209 : (t > 0.2 ? 178 : 194));
 }
-
-// plain slabs in rows, each row pushed along by `push` of a slab: for the
-// finer pattern of most cities. Three tones and the joint between them.
-int slabs(vec2 p, vec2 size, float push, float gap, ivec4 m, out float h) {
-	float row = floor(p.y / size.y);
-	float x = p.x / size.x + row * push;
-	vec2 f = vec2(fract(x) * size.x, p.y - row * size.y);
-	h = 0.0;
-	if (f.x < gap || f.y < gap) { h = -0.5; return m.w; }
-	float t = h21(vec2(floor(x), row) + 71.0);
-	return t > 0.7 ? m.x : (t > 0.28 ? m.y : m.z);
-}
-
-vec2 turned(vec2 p) { return vec2(p.x + p.y, p.y - p.x) * 0.70710678; }
-
+#define PAVE pave_flags
+#elif PAVING == 5
 // Anvilgate: forge plates laid cornerwise, riveted, some still blue from the heat
 int pave_iron(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(12.0), 0.0, 0.8, ivec4(77, 79, 56, 95), h);
@@ -170,7 +201,8 @@ int pave_iron(vec2 p, bool fine, out float h) {
 	if (t > 0.74) return length(f - 17.0) < 9.0 + vnoise(p * 0.2) * 4.0 ? 102 : 77;
 	return t > 0.3 ? 77 : 79;
 }
-
+#define PAVE pave_iron
+#elif PAVING == 6
 // Last Light: a cloister floor, eight-sided black stones and small gold ones
 int pave_cloister(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(20.0, 10.0), 0.5, 0.7, ivec4(180, 179, 171, 95), h);
@@ -182,13 +214,14 @@ int pave_cloister(vec2 p, bool fine, out float h) {
 	if (abs(s * 0.7 - (q.x + q.y)) < 0.7 || (oct > 0.0 && oct < 0.7)) { h = -0.5; return 95; }
 	if (oct < 0.0) {
 		vec2 k = s * 0.5 - q;
-		return k.x + k.y < 3.6 ? 61 : 62;
+		return k.x + k.y < 3.6 ? 62 : 68;
 	}
 	float t = h21(c + 12.0);
 	if (oct > 3.0 && oct < 4.2) return 177;
 	return t > 0.75 ? 179 : (t > 0.35 ? 192 : 94);
 }
-
+#define PAVE pave_cloister
+#elif PAVING == 7
 // Concordia: marble, navy eight-pointed stars set in cream
 int pave_star(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(32.0), 0.0, 0.7, ivec4(209, 194, 90, 62), h);
@@ -205,9 +238,10 @@ int pave_star(vec2 p, bool fine, out float h) {
 	if (g.x + g.y < 9.0) return g.x + g.y < 8.0 ? 90 : 61;
 	if (min(g.x, g.y) < 0.6 || min(q.x, q.y) < 0.6) { h = -0.5; return 118; }
 	float t = vnoise(p * 0.05 + c * 9.0) + (vnoise(p * vec2(0.3, 0.08)) - 0.5) * 0.25;
-	return abs(t - 0.5) < 0.03 ? 119 : (h21(c * 2.0 + step(c * s + s * 0.5, p) + 4.0) > 0.5 ? 129 : 128);
+	return abs(t - 0.5) < 0.014 ? 119 : (h21(c * 2.0 + step(c * s + s * 0.5, p) + 4.0) > 0.5 ? 129 : 128);
 }
-
+#define PAVE pave_star
+#elif PAVING == 8
 // Port Mercato: little black and white stones in waves, as on old sea fronts
 int pave_waves(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(8.0), 0.0, 0.8, ivec4(206, 43, 207, 192), h);
@@ -220,9 +254,10 @@ int pave_waves(vec2 p, bool fine, out float h) {
 	float t = h21(b + 3.0);
 	bool pale = w > 0.44;
 	if (h < 0.0) return pale ? 118 : 192;
-	return pale ? (t > 0.86 ? 60 : (t > 0.4 ? 129 : 119)) : (t > 0.6 ? 206 : (t > 0.25 ? 201 : 207));
+	return pale ? (t > 0.94 ? 60 : (t > 0.55 ? 129 : 119)) : (t > 0.6 ? 206 : (t > 0.25 ? 201 : 207));
 }
-
+#define PAVE pave_waves
+#elif PAVING == 9
 // Bankside: a basket weave of green marble with brass let into it
 int pave_weave(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(turned(p), vec2(22.0), 0.0, 0.7, ivec4(197, 198, 202, 62), h);
@@ -240,7 +275,8 @@ int pave_weave(vec2 p, bool fine, out float h) {
 	if (abs(vnoise(p * 0.07 + t * 40.0) - 0.5) < 0.018) return 43;
 	return t > 0.8 ? 87 : (t > 0.4 ? 198 : (lying ? 206 : 197));
 }
-
+#define PAVE pave_weave
+#elif PAVING == 10
 // Bannerhold: the Clans' chevrons, red stone between iron grey
 int pave_chevron(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(24.0, 12.0), 0.5, 0.9, ivec4(78, 6, 79, 95), h);
@@ -256,7 +292,8 @@ int pave_chevron(vec2 p, bool fine, out float h) {
 	if (mod(band, 4.0) < 0.5) return t > 0.8 ? 55 : 205;
 	return t > 0.7 ? 118 : (t > 0.35 ? 116 : 114);
 }
-
+#define PAVE pave_chevron
+#elif PAVING == 11
 // Ashport: burnt setts in rows, a course on end every so often
 int pave_setts(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(36.0, 18.0), 0.5, 0.9, ivec4(135, 38, 104, 101), h);
@@ -268,7 +305,8 @@ int pave_setts(vec2 p, bool fine, out float h) {
 	int m = slabs(q, vec2(13.0, 6.4), 0.5, 0.8, ivec4(69, 105, 212, 101), h);
 	return m != 101 && vnoise(p * 0.03 + 8.0) + vnoise(p * 0.3) * 0.2 > 0.78 ? 104 : m;
 }
-
+#define PAVE pave_setts
+#elif PAVING == 12
 // Grindhollow: the round cores the drills bring up, sawn and set in grit
 int pave_cores(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(turned(p), vec2(16.0), 0.0, 0.8, ivec4(68, 66, 6, 9), h);
@@ -286,11 +324,12 @@ int pave_cores(vec2 p, bool fine, out float h) {
 	h = 0.5;
 	if (d > 0.86) return 35;
 	float r = d + (vnoise(p * 0.25 + c) - 0.5) * 0.2;      // the layers of the rock
-	int a = t > 0.8 ? 68 : (t > 0.5 ? 34 : (t > 0.25 ? 38 : 104));
-	int b = t > 0.8 ? 212 : (t > 0.5 ? 35 : (t > 0.25 ? 77 : 142));
-	return fract(r * 3.0) < 0.5 ? a : b;
+	int a = t > 0.8 ? 33 : (t > 0.5 ? 34 : (t > 0.25 ? 38 : 104));
+	int b = t > 0.8 ? (h21(floor(p / 2.0)) > 0.8 ? 62 : 34) : (t > 0.5 ? 35 : (t > 0.25 ? 77 : 142));
+	return fract(r * 1.7 + t) < 0.55 ? a : b;
 }
-
+#define PAVE pave_cores
+#elif PAVING == 13
 // Keelyard: long strakes of old hull plate, welded, in worn ship's paint
 int pave_strakes(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(10.0, 60.0), 0.37, 0.8, ivec4(153, 211, 141, 142), h);
@@ -308,28 +347,8 @@ int pave_strakes(vec2 p, bool fine, out float h) {
 	if (worn > 0.62) return worn > 0.68 ? 69 : bare;
 	return t > 0.86 ? 205 : (t > 0.5 ? 206 : (t > 0.24 ? 194 : 39));
 }
-
-// how far a point is from the nearest joint of a field of odd-shaped cells,
-// and which cell it is in
-float cells(vec2 g, float odd, out vec2 id) {
-	vec2 gi = floor(g);
-	vec2 r0 = vec2(0.0);
-	float d1 = 1e5;
-	id = gi;
-	for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-		vec2 c = gi + vec2(float(i), float(j));
-		vec2 r = c + 0.5 + (vec2(h21(c + 1.0), h21(c + 47.0)) - 0.5) * odd - g;
-		if (dot(r, r) < d1) { d1 = dot(r, r); r0 = r; id = c; }
-	}
-	float e = 1e5;
-	for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
-		vec2 c = id + vec2(float(i), float(j));
-		vec2 r = c + 0.5 + (vec2(h21(c + 1.0), h21(c + 47.0)) - 0.5) * odd - g;
-		if (dot(r0 - r, r0 - r) > 1e-5) e = min(e, dot(0.5 * (r0 + r), normalize(r - r0)));
-	}
-	return e;
-}
-
+#define PAVE pave_strakes
+#elif PAVING == 14
 // Thousandvoice: black shell held in a net of amber resin
 int pave_resin(vec2 p, bool fine, out float h) {
 	h = 0.0;
@@ -344,7 +363,8 @@ int pave_resin(vec2 p, bool fine, out float h) {
 	if (e > 9.0 && e < 10.2) return 142;
 	return t > 0.75 ? 211 : (t > 0.4 ? 212 : 213);
 }
-
+#define PAVE pave_resin
+#elif PAVING == 15
 // Kethmaw: overlapping plates of shell, red along their edges
 int pave_scales(vec2 p, bool fine, out float h) {
 	h = 0.0;
@@ -367,7 +387,8 @@ int pave_scales(vec2 p, bool fine, out float h) {
 	}
 	return 95;
 }
-
+#define PAVE pave_scales
+#elif PAVING == 16
 // Prismhollow: grown circuits, bright threads winding through dark glass
 int pave_circuit(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(16.0), 0.0, 0.7, ivec4(10, 207, 192, 206), h);
@@ -379,14 +400,15 @@ int pave_circuit(vec2 p, bool fine, out float h) {
 	float d = min(length(f), length(f - s));
 	float t = h21(c + 31.0);
 	float k = abs(d - s * 0.5);
-	if (k < 0.8) return vnoise(p * 0.02 + 14.0) > 0.52 ? 53 : 206;
+	if (k < 0.8) return vnoise(p * 0.02 + 14.0) > 0.62 ? 53 : 206;
 	if (abs(k - 5.0) < 0.5) return 207;
 	if (length(f - s * 0.5) < 2.6 && t > 0.7) { h = 0.5; return length(f - s * 0.5) < 1.4 ? 63 : 206; }
 	vec2 e = fract(p / s);
 	if (min(e.x, e.y) < 0.02) return 193;
 	return d < s * 0.5 ? (t > 0.5 ? 10 : 192) : 201;
 }
-
+#define PAVE pave_circuit
+#elif PAVING == 17
 // Warmcomb: small cells of wax, a few open with honey light in them
 int pave_comb(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(18.0, 9.0), 0.5, 0.8, ivec4(141, 211, 212, 213), h);
@@ -402,10 +424,11 @@ int pave_comb(vec2 p, bool fine, out float h) {
 	h = 0.0;
 	if (e < 1.1) return 68;
 	h = -0.5;
-	if (n > 0.72) { h = -1.0; return e > 3.0 ? 190 : 62; }
+	if (n > 0.8) { h = -1.0; return e > 3.0 ? 190 : 62; }
 	return n > 0.6 ? 103 : (n > 0.42 ? 141 : (n > 0.2 ? 211 : 212));
 }
-
+#define PAVE pave_comb
+#elif PAVING == 18
 // Gatecomb: two sizes of stone locked together, theirs and ours
 int pave_gate(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(28.0, 14.0), 0.5, 0.8, ivec4(65, 66, 204, 202), h);
@@ -427,7 +450,8 @@ int pave_gate(vec2 p, bool fine, out float h) {
 	if (!big) return t > 0.6 ? 205 : 56;
 	return t > 0.7 ? 204 : (t > 0.35 ? 65 : 66);
 }
-
+#define PAVE pave_gate
+#elif PAVING == 19
 // Shaftside: pit props sawn into boards, iron straps across them
 int pave_boards(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(30.0, 15.0), 0.5, 0.9, ivec4(38, 5, 77, 105), h);
@@ -446,7 +470,8 @@ int pave_boards(vec2 p, bool fine, out float h) {
 	if (grain > 0.74) return 142;
 	return t > 0.7 ? 141 : (t > 0.4 ? 34 : (t > 0.15 ? 212 : 211));
 }
-
+#define PAVE pave_boards
+#elif PAVING == 20
 // Lanesend: terrazzo, chips of every colour in big pale slabs
 int pave_chips(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(24.0), 0.0, 1.0, ivec4(198, 206, 43, 21), h);
@@ -462,7 +487,8 @@ int pave_chips(vec2 p, bool fine, out float h) {
 	}
 	return h21(floor(p / 56.0) + 2.0) > 0.5 ? 119 : 129;
 }
-
+#define PAVE pave_chips
+#elif PAVING == 21
 // Lowtown: whatever plate there was, cut to fit
 int pave_scrap(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(40.0, 14.0), 0.31, 0.9, ivec4(39, 69, 40, 9), h);
@@ -491,9 +517,10 @@ int pave_scrap(vec2 p, bool fine, out float h) {
 	if (t > 0.8) return 206;
 	if (t > 0.7) return 205;
 	if (t > 0.54) return fract(p.x / 4.0) < 0.3 ? 6 : 39;
-	return t > 0.36 ? 40 : (t > 0.2 ? 105 : (t > 0.1 ? 96 : 77));
+	return t > 0.36 ? 40 : (t > 0.2 ? 105 : (t > 0.1 ? 170 : 77));
 }
-
+#define PAVE pave_scrap
+#elif PAVING == 22
 // Tollmarket: blocks that seem to stand up, in three shades of ochre
 int pave_blocks(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(turned(p), vec2(12.0), 0.0, 0.8, ivec4(205, 56, 213, 62), h);
@@ -513,7 +540,8 @@ int pave_blocks(vec2 p, bool fine, out float h) {
 	if (top) return odd ? 103 : 68;
 	return r.x < 0.0 ? 211 : 212;
 }
-
+#define PAVE pave_blocks
+#elif PAVING == 23
 // Lights-On: office lino in squares, worn through, weeds in the gaps
 int pave_lino(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(20.0), 0.0, 0.6, ivec4(209, 194, 208, 201), h);
@@ -523,14 +551,15 @@ int pave_lino(vec2 p, bool fine, out float h) {
 	float t = h21(c + 33.0);
 	if (t > 0.94) {                                  // one is gone
 		h = -0.5;
-		return vnoise(p * 0.3) > 0.62 ? 138 : 104;
+		return vnoise(p * 0.3) > 0.55 ? 146 : 203;
 	}
-	if (f.x < 0.7 || f.y < 0.7) { h = -0.5; return vnoise(p * 0.07 + 20.0) > 0.62 ? 138 : 203; }
+	if (f.x < 0.7 || f.y < 0.7) { h = -0.5; return vnoise(p * 0.07 + 20.0) > 0.62 ? 146 : 203; }
 	bool pale = mod(c.x + c.y, 2.0) < 0.5;
 	if (vnoise(p * vec2(0.5, 0.12) + t * 20.0) > 0.88) return 118;
 	return pale ? (t > 0.5 ? 129 : 119) : (t > 0.5 ? 146 : 147);
 }
-
+#define PAVE pave_lino
+#elif PAVING == 24
 // Archfoot: an old floor of great rings, half under the dust
 int pave_rings(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(48.0, 24.0), 0.5, 1.0, ivec4(118, 117, 40, 6), h);
@@ -554,7 +583,8 @@ int pave_rings(vec2 p, bool fine, out float h) {
 	if (mod(ring, 2.0) > 0.5 && fract(d / 12.4) > 0.42 && fract(d / 12.4) < 0.6 && fract(a) > 0.25 && fract(a) < 0.75) return 176;      // worn letters
 	return t > 0.92 ? 173 : (t > 0.35 ? 180 : 178);
 }
-
+#define PAVE pave_rings
+#elif PAVING == 25
 // Earshot: panels over the ice, a warm wire looping through each
 int pave_heated(vec2 p, bool fine, out float h) {
 	if (fine) return slabs(p, vec2(14.0), 0.0, 0.7, ivec4(209, 194, 180, 201), h);
@@ -574,41 +604,20 @@ int pave_heated(vec2 p, bool fine, out float h) {
 	bool right = mod(lane, 2.0) < 0.5;
 	if (abs(q.x - 15.0) < 0.6 && f.y > 12.0 && f.y < 36.0 && ((f.x > s * 0.5) != (mod(floor((f.y - 12.0) / 8.0), 2.0) > 0.5))) wire = true;
 	if (wire) return t > 0.45 ? 190 : 76;
-	return t > 0.6 ? 209 : (t > 0.2 ? 194 : 44);
+	return t > 0.6 ? 209 : (t > 0.08 ? 194 : 44);
 }
+#define PAVE pave_heated
+#endif
 
-int pave(int kind, vec2 p, bool fine, out float h) {
-	switch (kind) {
-		case 1: return pave_fans(p, fine, h);
-		case 2: return pave_basalt(p, fine, h);
-		case 3: return pave_facets(p, fine, h);
-		case 4: return pave_flags(p, fine, h);
-		case 5: return pave_iron(p, fine, h);
-		case 6: return pave_cloister(p, fine, h);
-		case 7: return pave_star(p, fine, h);
-		case 8: return pave_waves(p, fine, h);
-		case 9: return pave_weave(p, fine, h);
-		case 10: return pave_chevron(p, fine, h);
-		case 11: return pave_setts(p, fine, h);
-		case 12: return pave_cores(p, fine, h);
-		case 13: return pave_strakes(p, fine, h);
-		case 14: return pave_resin(p, fine, h);
-		case 15: return pave_scales(p, fine, h);
-		case 16: return pave_circuit(p, fine, h);
-		case 17: return pave_comb(p, fine, h);
-		case 18: return pave_gate(p, fine, h);
-		case 19: return pave_boards(p, fine, h);
-		case 20: return pave_chips(p, fine, h);
-		case 21: return pave_scrap(p, fine, h);
-		case 22: return pave_blocks(p, fine, h);
-		case 23: return pave_lino(p, fine, h);
-		case 24: return pave_rings(p, fine, h);
-		case 25: return pave_heated(p, fine, h);
-	}
+int pave(vec2 p, bool fine, out float h) {
+#if PAVING > 0
+	return PAVE(p, fine, h);
+#else
 	h = 0.0;
 	return 114;
+#endif
 }
 
 // the line of light along the edge of a raised terrace, and dirt on the stone
-int pave_line(int kind) { int l[26] = int[](53, 189, 49, 191, 163, 187, 181, 189, 185, 64, 187, 156, 189, 185, 190, 58, 63, 190, 72, 189, 183, 184, 189, 72, 173, 163); return l[kind]; }
-int pave_dirt(int kind) { int l[26] = int[](104, 118, 101, 171, 194, 101, 95, 118, 118, 207, 101, 101, 213, 77, 213, 95, 193, 142, 202, 213, 118, 101, 142, 203, 178, 194); return l[kind]; }
+const int PAVE_LINE[26] = int[](53, 189, 49, 191, 163, 187, 181, 189, 185, 64, 187, 156, 189, 185, 190, 58, 63, 190, 72, 189, 183, 184, 189, 72, 173, 163);
+const int PAVE_DIRT[26] = int[](104, 118, 101, 171, 194, 101, 95, 118, 118, 207, 101, 101, 213, 77, 213, 95, 193, 142, 202, 213, 118, 101, 142, 203, 178, 194);

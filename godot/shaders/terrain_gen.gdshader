@@ -56,8 +56,6 @@ uniform int m_out = 33;               // bare rock on top of an outcrop
 uniform int deck = 0;
 // v0.94 market canyon: each level its own floor (1 = on)
 uniform int tiers = 0;
-// what a capital is paved with (paving.gdshaderinc, src/planets/city_paving.gd)
-uniform int paving = 0;
 // how much cleaner than most the four corners of this chunk are (city_wear.gd
 // tidy(): NW, NE, SW, SE), and the chunk's own place, in chunks
 uniform vec4 tidy = vec4(0.0);
@@ -94,6 +92,9 @@ float fbm(vec2 p) {
 	return s;
 }
 
+// what a capital is paved with (src/planets/city_paving.gd); terrain.gd puts
+// the city's number in this line
+#define PAVING 0
 #include "res://shaders/paving.gdshaderinc"
 
 vec4 tile_at(ivec2 t) {
@@ -388,10 +389,10 @@ void fragment() {
 			mat = (g4.x < 0.012 || g4.y < 0.012) ? 53 : ((gf.x < 0.04 || gf.y < 0.04) ? 6 : 10);
 		}
 		if (surf > 4.5 && surf < 5.5) mat = 9;
-		bool paved = paving > 0 && tiers == 0 && !stair && (surf < 0.5 || (surf > 2.5 && surf < 3.5) || (surf > 5.5 && surf < 6.5));
+		bool paved = PAVING > 0 && tiers == 0 && !stair && (surf < 0.5 || (surf > 2.5 && surf < 3.5) || (surf > 5.5 && surf < 6.5));
 		if (paved) {
 			float ph;
-			mat = pave(paving, gt, surf > 2.5 && surf < 3.5, ph);
+			mat = pave(gt, surf > 2.5 && surf < 3.5, ph);
 			h = base_h + lv * level_h + ph;
 		}
 		bool river = surf > 6.5 && surf < 7.5;
@@ -477,7 +478,7 @@ void fragment() {
 		pth += neat;
 		// grime: dark patches, the odd puddle, worn paint at the edges
 		float gr = river ? 0.0 : fbm(gt * 0.035 + 40.0);
-		if (gr > gth && mat != 53 && mat != 9 && mat != 97 && !wet(mat)) mat = paved ? pave_dirt(paving) : (gr > gth + 0.05 ? 101 : 104);
+		if (gr > gth && mat != 53 && mat != 9 && mat != 97 && !wet(mat)) mat = paved ? PAVE_DIRT[PAVING] : (gr > gth + 0.05 ? 101 : 104);
 		if (!river && fbm(gt * 0.05 + 77.0) > pth && mat != 53 && !wet(mat)) { mat = LIQ + 9; h -= 0.3; }
 		vec2 mh = fract(gt / (tt * 5.0)) - 0.5;
 		if (!river && length(mh) < 0.05 && h21(floor(gt / (tt * 5.0)) + 2.0) > 0.6) mat = length(mh) < 0.035 ? 8 : 7;
@@ -504,7 +505,7 @@ void fragment() {
 			// amber in the terminal's lounge
 			int neon[6] = int[](64, 41, 58, 53, 46, 53);
 			int lvi = clamp(int(lv + 0.5), 0, 5);
-			int line = tiers == 1 ? neon[lvi] : (paving > 0 ? pave_line(paving) : (lvi == 3 ? 41 : 53));
+			int line = tiers == 1 ? neon[lvi] : (PAVING > 0 ? PAVE_LINE[PAVING] : (lvi == 3 ? 41 : 53));
 			if (surf < 8.5) {
 				// a channel: steel lips, grate bars level with the deck, and
 				// far down between them lit coolant running
@@ -524,9 +525,9 @@ void fragment() {
 				float bt = h21(floor(gt / 12.0) + 71.0);
 				mat = sm ? 9 : (bt > 0.6 ? 116 : (bt > 0.25 ? 118 : 119));
 				if (sm) h -= 0.3;
-				if (paving > 0 && tiers == 0) {
+				if (PAVING > 0 && tiers == 0) {
 					float ph;
-					mat = pave(paving, gt, true, ph);
+					mat = pave(gt, true, ph);
 					h = base_h + lv * level_h + 4.0 + ph;
 				}
 				if (in_d < 1.0) { mat = 7; h = base_h + lv * level_h + 3.5; }
