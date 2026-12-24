@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.330.0 (2026-12-24)
+
+- Nine more planet outposts have a plan, ground and houses of their own: Fort Halo, Vesper Waypoint, Lyceum Depot, Coffer Depot, Redmarch Waypoint, Bellows Rest, Coldwake Outpost, Lamplight Waypoint and Carapace Depot.
+- New landmarks to find there: a sun tower in rings of mirrors, a bell tower, an observatory, a bank vault behind a moat, a windmill in fields of red grain, a pair of great bellows, a trawler caught in the ice, a gate of lanterns and the shell of something very old.
+- New ground underfoot: pebbles laid in waves and the ends of logs, and a brass bridge over the moat.
+
 ## v0.329.0 (2026-12-24)
 
 - The war with the Rustbanner Clans has its ending: "First Hands", three missions after The Hunt if you went to war with the Clans.
