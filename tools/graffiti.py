@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-"""Painted graffiti: sprayed pictures with thin, runny writing round them, some
-for the fun of it, some political. Hung on walls (or laid on the ground) by
-godot/src/art/banners.gd like the posters, but with no sheet: the wall shows
-round the paint.
+"""The graffiti designs: sprayed pictures with quick writing round them, some
+for the fun of it, some political. tools/blocks.py turns them into the blocks
+the game paints its walls with; run that after a change:
 
-    python3 tools/graffiti.py [name ...]       # graf_any_3, or a piece: koi
+    python3 tools/blocks.py [piece ...]
 
-Writes godot/assets/posters/graf_<who>_<n>.webp; who sprays it: any, concord
-(against the Concord, in its own streets), rust (Clan country), outlaw. The
-wall and the cans are in spray.py, letters and shading in letters.py. A new
-piece is a function here and a place in PIECES. Needs pillow, numpy and scipy.
+PIECES says who sprays what: any, concord (against the Concord, in its own
+streets), rust (Clan country), outlaw. The wall and the cans are in spray.py,
+letters and shading in letters.py. A new piece is a function here and a place
+at the end of a list in PIECES. Needs pillow, numpy and scipy.
 font(), flat(), noise(), drips() and CAN serve tools/murals.py too.
 """
 
 import math
-import multiprocessing
 import os
 import sys
 
@@ -26,9 +24,7 @@ import letters as L  # noqa: E402
 import spray as S  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-OUT = os.path.join(ROOT, "godot", "assets", "posters")
 FONTS = os.path.join(ROOT, "tools", "fonts")
-SIZE = 640  # the longer side of a finished one
 CAN = {
     "pink": (255, 60, 170),
     "cyan": (40, 230, 255),
@@ -845,19 +841,3 @@ PIECES = {
     "rust": [clan, chain, mend, mug],
     "outlaw": [knows, key, dice, crow],
 }
-
-
-def make(job):
-    nm, fn = job
-    im = fn()
-    k = min(1.0, SIZE / max(im.size))
-    im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
-    im.save(os.path.join(OUT, nm + ".webp"), quality=78)
-    return nm, fn.__name__, im.size
-
-
-if __name__ == "__main__":
-    jobs = [("graf_%s_%d" % (who, i), fn) for who, fs in PIECES.items() for i, fn in enumerate(fs)]
-    with multiprocessing.Pool(4) as pool:
-        for done in pool.imap(make, [j for j in jobs if not sys.argv[1:] or j[0] in sys.argv[1:] or j[1].__name__ in sys.argv[1:]]):
-            print(*done)

@@ -299,27 +299,6 @@ func _shuffled(what: String, pool: Array) -> Array:
 		_turn[what + "!"] = _some(pool, pool.size())
 	return _turn[what + "!"]
 
-## Painted graffiti (tools/graffiti.py) for a wall `room`: {name, wide, tall}.
-## The one that fills it best, less so each time it has been used here.
-## on: "art" for a wall, "floor" for the ground.
-func graf(room: Vector2, on := "art") -> Dictionary:
-	var who := str({"clans": "rust", "syndicate": "outlaw", "concord": "concord"}.get(rule, "any"))
-	if rng.randf() < 0.6 and (rule != "syndicate" or items.city):
-		who = "any"
-	var best := ""
-	var most := 0.0
-	for n in graffs(who):
-		var w := minf(room.x, room.y / Banners.height(n, 1.0))
-		var worth: float = w * w * Banners.height(n, 1.0) * rng.randf_range(0.8, 1.2) / (1.0 + int(sprayed.get(n, 0)))
-		if worth > most:
-			best = n
-			most = worth
-	if best == "":
-		return {}
-	sprayed[best] = int(sprayed.get(best, 0)) + 1
-	var wide := minf(room.x, room.y / Banners.height(best, 1.0))
-	return {"name": Adverts.art(best, wide) if on == "art" else Adverts.floor_art(best, wide), "wide": wide, "tall": Banners.height(best, wide)}
-
 ## Graffiti in the wall's own blocks (art/wall_paint.gd) for a room of this many
 ## cells: the piece that fills it best, less so each time it has been used
 ## here; "" if none fits.
@@ -329,15 +308,15 @@ func graf_cells(room: Vector2) -> String:
 		who = "any"
 	var best := ""
 	var most := 0.0
-	for n in graffs(who):
-		var c := WallPaint.size(str(n).trim_prefix("graf_"))
-		var worth: float = c.x * c.y * rng.randf_range(0.8, 1.2) / (1.0 + int(sprayed.get(n, 0)))
-		if c.x <= room.x and c.y <= room.y and worth > most:
+	for n in graffs(who, room) + (graffs("any", room) if who != "any" else []):
+		var c := WallPaint.size(n)
+		var worth: float = c.x * c.y * rng.randf_range(0.8, 1.2) / (1.0 + int(sprayed.get(n, 0))) * (1.0 if str(n).begins_with(who) else 0.45)
+		if worth > most:
 			best = n
 			most = worth
 	if best != "":
 		sprayed[best] = int(sprayed.get(best, 0)) + 1
-	return best.trim_prefix("graf_")
+	return best
 
 ## The same as a painted stretch of blockwork for a wall `room` (world units):
 ## {parts (WallPaint.wall()), wide, tall}, {} if none fits.
@@ -349,13 +328,11 @@ func graf_wall(room: Vector2) -> Dictionary:
 	var c := Vector2(WallPaint.size(pic) + WallPaint.RIM) * u
 	return {"parts": WallPaint.wall(pic), "wide": c.x, "tall": c.y}
 
-## The painted graffiti of one kind (any, concord, rust, outlaw) this place
-## has: a few in a row of the list, other ones in the system next door and on
-## its station, so no two places near each other look alike.
-func graffs(who: String) -> Array:
-	var all: Array = []
-	while Banners.picture("graf_%s_%d" % [who, all.size()]) != null:
-		all.append("graf_%s_%d" % [who, all.size()])
+## The graffiti of one kind (any, concord, rust, outlaw) this place has for a
+## room: a few in a row of those that fit, other ones in the system next door
+## and on its station, so no two places near each other look alike.
+func graffs(who: String, room := WallPaint.FRONT) -> Array:
+	var all: Array = WallPaint.of(who, room)
 	if all.is_empty():
 		return all
 	var n := all.size() if all.size() < 5 else maxi(3, ceili(all.size() * 0.4))

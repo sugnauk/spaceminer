@@ -18,6 +18,7 @@ const BOOK := 14                 # voxlib.py BOOK_NO["spray"]
 const FINE := 0.5                # blocks of a terrace or hall wall, in voxels
 const RIM := Vector2i(6, 5)      # what a wall's blockwork is wider and taller than its piece
 const FRONT := Vector2(76, 56)     # the room on a house, cells
+const ALONG := Vector2(106, 41)    # and on a wall one level high
 const FOOT := 4                  # cells between a house's foot and the piece on it
 const JOINT := 7                 # cells between the joints of a blind wall
 # wall and joint of the housing in each look (city_blocks.py LOOKS), and of the
@@ -37,6 +38,18 @@ static func all() -> Dictionary:
 static func size(pic: String) -> Vector2i:
 	var p: Array = all().get(pic, [])
 	return Vector2i(str(p[0][0]).length(), (p[0] as Array).size()) if not p.is_empty() else Vector2i.ZERO
+
+## The pieces one lot sprays (any, concord, rust, outlaw) that go in a room of
+## so many cells, in order.
+static func of(who: String, room: Vector2) -> Array:
+	var out: Array = []
+	while all().has("%s_%d" % [who, out.size()]):
+		out.append("%s_%d" % [who, out.size()])
+	return out.filter(func(n): return size(n).x <= room.x and size(n).y <= room.y)
+
+## The same lying on the ground.
+static func floor_paint(pic: String) -> String:
+	return "vx_ad#ground#" + pic
 
 static var fronts := {}          # model name -> a painted house, the ones of the city you are in
 
@@ -58,7 +71,7 @@ static func _over(pic: String, fine: float, y: float, lift: float) -> Array:
 
 ## The same on a stretch of blockwork: [{name, off, lift}, ...].
 static func wall(pic: String, of := "stone") -> Array:
-	return [{"name": "vx_ad#wall#%s#%s" % [pic, of], "off": Vector2.ZERO, "lift": 0.0}] + _over(pic, FINE * 0.5, 2.4, 2.0 * FINE * 1.5)
+	return [{"name": "vx_ad#course#%s#%s" % [pic, of], "off": Vector2.ZERO, "lift": 0.0}] + _over(pic, FINE * 0.5, 2.4, 2.0 * FINE * 1.5)
 
 static func model(nm: String):
 	var pic := nm.get_slice("#", 2)
@@ -67,7 +80,8 @@ static func model(nm: String):
 	var s = null
 	match nm.get_slice("#", 1):
 		"house": s = fronts.get(nm)
-		"wall": s = _sheet(pic, nm.get_slice("#", 3))
+		"course": s = _sheet(pic, nm.get_slice("#", 3))
+		"ground": s = _flat(pic)
 		"hand": s = _hand(pic, float(nm.get_slice("#", 3)), int(nm.get_slice("#", 4)))
 	if s != null:
 		s.name = nm
@@ -203,3 +217,28 @@ static func _hand(pic: String, fine: float, part: int) -> Dictionary:
 	px[3] = BOOK
 	return {"w": w, "h": h, "depth": d, "pad": 1, "fine": fine, "voxel": 1.5, "volume_atlas": true, "clear": true, "anchors": {}, "parts": {},
 		"tex": ImageTexture.create_from_image(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px))}
+
+## Both layers flat on the ground, one cell thick.
+static func _flat(pic: String) -> Dictionary:
+	var p: Array = all()[pic]
+	var w := str(p[1][0]).length() + 2
+	var h := (p[1] as Array).size() + 2
+	var px := PackedByteArray()
+	px.resize(w * 2 * h * 4)
+	for y in range(h - 2):
+		for x in range(w - 2):
+			var up := h - 3 - y
+			var ink := _ink(p[1], x, up)
+			if ink < 0:
+				ink = _ink(p[0], x / 2, up / 2)
+			if ink < 0 or hash(Vector2i(x, y)) % 9 == 0:      # walked on
+				continue
+			var t := ((y + 1) * w * 2 + x + 1) * 4
+			px[t] = 1
+			px[t + 1] = ink
+			px[t + 3] = 255
+			px[t + w * 4] = ink
+			px[t + w * 4 + 3] = 255
+	px[3] = BOOK
+	return {"w": w, "h": h, "depth": 1, "pad": 1, "fine": FINE, "voxel": 1.5, "volume_atlas": true, "clear": true, "anchors": {}, "parts": {},
+		"tex": ImageTexture.create_from_image(Image.create_from_data(w * 2, h, false, Image.FORMAT_RGBA8, px))}

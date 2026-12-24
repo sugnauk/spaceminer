@@ -24,8 +24,8 @@ TABLE = np.stack([c for _n, c in INK])
 NAME = {n: i for i, (n, _c) in enumerate(INK)}
 NONE = 255
 WIDE, HIGH = 66, 50              # cells a piece fills at most, and one that runs along a wall
-WIDE2, HIGH2 = 98, 37
-ROOM, ROOM2 = (76, 56), (106, 43)   # and with the names, mist and runs round it
+WIDE2, HIGH2 = 98, 36
+ROOM, ROOM2 = (76, 56), (106, 41)   # and with the names, mist and runs round it
 OLD = np.array((62, 56, 72), np.float32) / 255     # what an old name has faded toward
 
 
@@ -316,7 +316,7 @@ def _one(job):
 
 
 def main():
-    """python3 tools/blocks.py [NAME ...]: godot/assets/graffiti.json, every
+    """python3 tools/blocks.py [PIECE ...]: godot/assets/graffiti.json, every
     piece as two layers of rows of letters, A for the first ink, a dot for none."""
     import json
     from multiprocessing import Pool

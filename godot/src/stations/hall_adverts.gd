@@ -14,7 +14,7 @@ const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Grid := preload("res://src/stations/deck_grid.gd")
 const T := 24.0
-const HALF := {"wall": 35.0, "banner": 19.0, "tag": 38.0, "poster": 15.0, "tv": 31.0, "art": 31.0}
+const HALF := {"wall": 35.0, "banner": 19.0, "tag": 43.0, "poster": 15.0, "tv": 31.0, "art": 31.0}
 const SCREEN := "vx_int_screen"
 const BIG := 1.5                 # a television where a wall screen was
 const FACE := 5.0                # from a back wall's middle to just before its face
@@ -197,9 +197,8 @@ func _along(f: int, x0: float, x1: float, y: float, z: float, gap: float):
 		for i in range(n):
 			var p := Vector2(x + h * (i * 2 + 1), y)
 			if q[0] == "tag":
-				var b: Dictionary = picks[f].graf(Vector2(h * 2.0, WALL - 1.0))
-				if not b.is_empty():
-					room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
+				for w in picks[f].graf_wall(Vector2(h * 2.0, WALL - 1.0)).get("parts", []):
+					room.props[f].append([w.name, p + w.off, 0.0, room.HALL_SLOT, z + w.lift, p.y + w.off.y * 0.1, 1.0])
 				continue
 			if q[0] == "art":
 				_art(f, q[1], p, z + 1.0, Vector2(h * 2.0 - 3.0, WALL - 3.0))

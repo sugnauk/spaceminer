@@ -59,10 +59,6 @@ static func slot(frame: String, list: Array = [], off := 0.0) -> String:
 static func art(poster: String, wide: float) -> String:
 	return "%sart#%s#%d" % [PRE, poster, roundi(wide)]
 
-## Paint of the same kind lying on the ground.
-static func floor_art(pic: String, wide: float) -> String:
-	return "%sfloor#%s#%d" % [PRE, pic, roundi(wide)]
-
 ## The thing itself as a hologram, a live model turning in the air over its
 ## lamp: `size` across, its middle `up` above where it is put.
 static func show(what: String, size: float, up: float, col: Color) -> String:
@@ -78,9 +74,6 @@ static func model_of(poster: String) -> String:
 static func hang(v, s: Dictionary, pos: Vector2, lift: float, order, turn := 0.0):
 	if s.hang == "show":
 		_show(v, s, pos, lift, float(order) if order != null else pos.y)
-		return
-	if s.has("flat"):
-		Banners.lay(v, s.hang, pos, lift, s.wide, float(order) if order != null else pos.y)
 		return
 	Banners.hang(v, s.hang, pos, lift, s.wide, order, turn)
 	if s.wide > 40.0 and v.lights.size() < SPILL:
@@ -109,10 +102,8 @@ static func model(v, nm: String):
 	if frame_of(nm) == "show":
 		var size := float(nm.get_slice("#", 3))
 		return {"name": nm, "w": size / v.VOXEL, "h": size / v.VOXEL, "depth": 40, "clear": true, "hang": "show", "model": nm.get_slice("#", 2), "wide": size, "up": float(nm.get_slice("#", 4)), "col": Color(nm.get_slice("#", 5)), "tex": null}
-	if frame_of(nm) in ["house", "wall", "hand"]:
+	if frame_of(nm) in ["house", "course", "hand", "ground"]:
 		return WallPaint.model(nm)
-	if frame_of(nm) == "floor":
-		return {"name": nm, "w": float(nm.get_slice("#", 3)) / v.VOXEL, "h": 40, "depth": 1, "clear": true, "hang": nm.get_slice("#", 2), "flat": true, "wide": float(nm.get_slice("#", 3)), "tex": null}
 	if frame_of(nm) == "art":
 		var wide := float(nm.get_slice("#", 3))
 		var pic := nm.get_slice("#", 2)

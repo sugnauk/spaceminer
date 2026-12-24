@@ -22,7 +22,7 @@ const Depth := preload("res://src/planets/city_depth.gd")
 const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const T := 24.0
-const HALF := {"wall": 35.0, "banner": 19.0, "tag": 38.0, "poster": 15.0, "tv": 31.0}      # half their widths
+const HALF := {"wall": 35.0, "banner": 19.0, "tag": 43.0, "poster": 15.0, "tv": 31.0}      # half their widths
 const WallPaint := preload("res://src/art/wall_paint.gd")
 const LONG := 64.0               # and of a long piece of graffiti
 const STEP := 36.0               # one level of terrace wall
@@ -161,7 +161,8 @@ static func _ground(m: Dictionary, r: Rect2, n: int, keep: Array, rng: RandomNum
 	for i in range(n * 12):
 		var p := r.position + Vector2(rng.randf() * r.size.x, rng.randf() * r.size.y)
 		if n > 0 and _fits(m, p, Vector2(110, 60), keep, 6.0):
-			_put(m, "ground", "tag", p, 0.0, FLOOR + p.y)
+			if _fits(m, p, Vector2(118, 92), keep, 0.0):       # all of it on the level
+				_put(m, "ground", "tag", p, 0.0, FLOOR + p.y)
 			n -= 1
 
 ## Bare stretches along every terrace wall.
@@ -376,11 +377,12 @@ static func put(sc):
 			if a.get("host") != null:
 				_paint_house(sc, picks, a.host)
 				continue
-			var b: Dictionary = picks.graf_wall(a.room) if a.kind == "tag" else picks.graf(Vector2(110, 90), "floor")
+			if a.kind == "ground":
+				sc.props.append([WallPaint.floor_paint(picks.graf_cells(WallPaint.FRONT)), a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, 0.0])
+				continue
+			var b: Dictionary = picks.graf_wall(a.room)
 			for q in b.get("parts", []):
 				sc.props.append([q.name, a.p + q.off, 0.0, 1.0, 0, Vector2.ZERO, a.order + q.off.y * 0.1, float(a.z) + q.lift + (float(a.room.y) - float(b.tall)) * 0.35])
-			if b.has("name"):
-				sc.props.append([b.name, a.p, 0.0, 1.0, 0, Vector2.ZERO, a.order, 0.0])
 			continue
 		if a.kind == "art":
 			var b: Dictionary = picks.art(a.p, a.what, a.room)
