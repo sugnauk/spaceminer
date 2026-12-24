@@ -209,6 +209,8 @@ const HULL := {
 	"mistral": ["vector_dash", "shield_overcharge"],
 	"aurelia": ["decoy_holo", "shield_overcharge"],
 	"capstan": ["gravity_well", "grav_hook", "shield_overcharge"],
+	"cantor": ["vector_dash", "shield_overcharge"],
+	"chorale": ["shield_overcharge", "decoy_holo"],
 	"samara": ["vector_dash", "decoy_holo"],
 	"arbour": ["repair_drones", "shield_overcharge"],
 }

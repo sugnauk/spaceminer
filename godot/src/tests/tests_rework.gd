@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -2790,7 +2790,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 95 and keys.has("blackcap") and keys.has("merlin") and keys.has("claymore") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "95 hulls including the new ones, the Thessil's two, the fighters and the Skiff starter")
+	ok(keys.size() == 97 and keys.has("blackcap") and keys.has("merlin") and keys.has("claymore") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "97 hulls including the new ones, the Oruun's and the Thessil's two each, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -6582,6 +6582,20 @@ func test_combat_ladder():
 	L.ensure_offers()
 	ok(g.S.contracts.offers.size() == n0, "ladder: rungs are not posted twice")
 
+## Mining with the starter: viable, but slower than the combat ladder. Runs
+## before the other suites (FIRST in tests.gd): what they leave in the modules
+## (timers above all) moved the result anywhere from 287 to 546.
+func test_starter_mining():
+	var P = g.pay
+	var probe = preload("res://src/tests/balance_probe.gd").new(g, t)
+	t.fresh()
+	var mine: float = probe.mining_rate(0, 300.0)
+	t.fresh()                   # one run swings from 300 to 700 with the rocks it meets: the mean of two
+	mine = (mine + float(probe.mining_rate(0, 300.0))) * 0.5
+	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
+	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
+	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
+
 ## v0.26 economy: board tiers gate on ships, reward bands, career parity,
 ## costs that follow the hull, and the hours a ladder pilot takes.
 func test_economy_v26():
@@ -6648,14 +6662,7 @@ func test_economy_v26():
 				continue     # the board's Elite tier is mid-game work
 			var f: float = float(rates[k]) / P.rate(rank)
 			ok(f >= 0.6 and f <= 1.4, "parity: %s pays %.2f x the rank-%d rate" % [k, f, rank])
-	# mining with the starter: viable, but slower than the combat ladder
 	t.fresh()
-	var mine: float = probe.mining_rate(0, 300.0)
-	t.fresh()                   # one run swings from 300 to 700 with the rocks it meets: the mean of two
-	mine = (mine + float(probe.mining_rate(0, 300.0))) * 0.5
-	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
-	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
-	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
 	# pacing targets from #91, for a pilot on paid work 60% of the time
 	var m6: Dictionary = probe.career_path(0.6)
 	print("  economy: ladder path at 60%% paid time %s" % str(m6))

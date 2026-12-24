@@ -18,6 +18,7 @@ How each maker's opens (godot/src/art/gangway.gd moves the parts):
 | umb | a slanted seam parts | black plates unfold like an accordion | slanted halves |
 | tid | one round-cornered door | a copper gangplank, rope rails | a porthole door swings |
 | hal | crimson and brass doors | the deck runs out and sinks into stairs | a pair of saloon doors |
+| oru | the Oruun's: as hal | plum and gold doors | stairs of plum and gold | a pair of saloon doors |
 | ths | the Thessil's: as tid, dark green and copper outside | a copper gangplank, roped rails | a leaf door swings |
 
 Fine voxels (32 to a tile), x = east, +y = north, z = up. The way in is 96
@@ -35,7 +36,7 @@ import numpy as np  # noqa: E402
 import kit_station as K  # noqa: E402
 import voxlib as V  # noqa: E402
 from atelier import model  # noqa: E402
-from ship_cabin import S, front, paint, raise_top, thessil  # noqa: E402
+from ship_cabin import S, front, paint, raise_top, oruun, thessil  # noqa: E402
 
 M = V.M
 OPEN = 96            # the way in
@@ -486,6 +487,7 @@ PARTS = {
             "step_2": lambda s: hal_step(s, 2), "step_3": lambda s: hal_step(s, 3), "rail": lambda s: rail(s, "brass"),
             "in": lambda s: in_leaf(s, 8, "hal")},
 }
+PARTS["oru"] = {p: (lambda s, f=f: oruun(f(s))) for p, f in PARTS["hal"].items()}
 
 
 def ths_out(m):
