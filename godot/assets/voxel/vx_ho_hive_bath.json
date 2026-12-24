@@ -1,1 +1,0 @@
-{"name": "vx_ho_hive_bath", "voxel": 1.5, "w": 118, "h": 17, "pad": 1, "depth": 105, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_hive_bath", 0.0, 37.5, 0], ["vx_ho_hive_bath_s1", 0.0, -7.5, 75]], "reach": 94}
