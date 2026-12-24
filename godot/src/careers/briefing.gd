@@ -32,6 +32,7 @@ const POOLS := {
 	"sow": ["fast"], "rounds": ["hull"], "herd": ["fast", "hull"], "blight": ["hull"],
 	"freight": ["hull", "train"],
 	"cradle": ["hull"], "pitch": ["hull"], "verse": ["hull"], "iron": ["fast", "hull"], "feed": ["fast", "hull"], "proof": ["hull"],
+	"attune": ["fast"], "vigil": ["hull"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
@@ -278,6 +279,8 @@ func objectives(o: Dictionary) -> Array:
 			steps = g.tjobs.steps(o, here, go)
 		"cradle", "pitch", "verse", "iron", "feed", "proof":
 			steps = g.jjobs.steps(o, here, go)
+		"attune", "vigil":
+			steps = g.kjobs.steps(o, here, go)
 		"freight":
 			steps = g.freight.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":

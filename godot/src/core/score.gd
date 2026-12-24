@@ -443,7 +443,7 @@ func place_theme() -> String:
 			return faction_theme(g.reputation.aboard())
 		if str(o.get("lair", "")) != "":
 			return "outlaw"
-		if ex.node.scene_file_path == ex.QUARTER:
+		if ex.node.scene_file_path in [ex.QUARTER, ex.FERMATA]:
 			return "oruun"
 		if bool(o.get("home", false)):
 			return "you"
@@ -478,6 +478,8 @@ func space_theme() -> String:
 	for m in g.mothers.here(wi):
 		if (m.p as Vector2).distance_to(g.S.player) < g.mothers.REACH * 2.0:
 			return faction_theme(str(m.fac))
+	if g.fermata.here(wi) and g.fermata.pos().distance_to(g.S.player) < g.fermata.REACH * 2.0:
+		return "oruun"
 	if g.dens.gloom() > 0.3:
 		return "outlaw"
 	var si: int = g.db.system_of(wi)

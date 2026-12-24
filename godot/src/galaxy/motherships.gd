@@ -187,6 +187,8 @@ func _here(wi: int) -> Array:
 	return out
 
 func by_id(id: String) -> Dictionary:
+	if id == g.fermata.ID:
+		return g.fermata.as_host()
 	for m in all():
 		if str(m.id) == id:
 			return m
@@ -241,7 +243,7 @@ func pos(wi: int, kind: String) -> Vector2:
 ## signal), moved off the two berths where a mothership or a war base may
 ## stand. A mothership can come to any station planet outside the home cluster.
 func clear_spot(wi: int, p: Vector2) -> Vector2:
-	return g.dens.clear_spot(wi, _clear(wi, p))
+	return g.fermata.clear_spot(wi, g.dens.clear_spot(wi, _clear(wi, p)))
 
 func _clear(wi: int, p: Vector2) -> Vector2:
 	var si: int = g.db.system_of(wi)
