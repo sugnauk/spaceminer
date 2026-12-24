@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_mouse_3",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 24,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_mend_2",
+ "voxel": 1.5,
+ "w": 40,
+ "h": 30,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

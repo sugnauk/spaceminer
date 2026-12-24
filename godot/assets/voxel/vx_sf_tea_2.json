@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_tea_2",
+ "voxel": 1.5,
+ "w": 44,
+ "h": 34,
+ "pad": 1,
+ "depth": 42,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

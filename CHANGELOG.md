@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.331.0 (2026-12-24)
+
+- Every criminal base, mothership and war base has a decoration of its own: a mast of stolen ship lamps at Gallows Rock, a welded dragon at Splitrock, the old liner's carousel at The Last Call, a drum that beats itself on the Vharr war base, and six more.
+- Small things now change between your visits. In a quiet corner of every city, station, base and outpost something has moved on when you come back: a sapling in a pot, a stray cat in a box, a robot somebody is putting back together.
+- Every great station now has a decoration of its own that no other place has: Ember Verge's glass spire, Eidolon Rift's sand pendulum, Cinder's garden under the ladle, Keth's living loom, the toy line still running at Abandoned Works, and eighteen more. Most of them move, so look again on your next visit.
+- Each stands at the heart of its station, on a big avenue or where two meet, in a round court with seats, a walk all the way round and paths to the tower hall and the nearest shops.
+
 ## v0.330.0 (2026-12-24)
 
 - Nine more planet outposts have a plan, ground and houses of their own: Fort Halo, Vesper Waypoint, Lyceum Depot, Coffer Depot, Redmarch Waypoint, Bellows Rest, Coldwake Outpost, Lamplight Waypoint and Carapace Depot.
