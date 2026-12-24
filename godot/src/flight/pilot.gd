@@ -167,6 +167,9 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 		return false
 	if g.get("devmode") != null and g.devmode.god():
 		return false               # developer mode god mode
+	if g.deep.inside():
+		g.deep.hurt(amt / (g.combat.flag_max() + shield_max()), from)      # no ship is ever lost in there
+		return false
 	if g.get("entrances") != null and g.entrances.on():
 		return false               # you are watching something huge arrive
 	if g.get("lightspeed") != null and g.lightspeed.jumping():
