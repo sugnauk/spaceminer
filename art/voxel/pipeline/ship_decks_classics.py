@@ -5,7 +5,7 @@ of their hull.
 
 | Ship | What she is | Her own pieces |
 |---|---|---|
-| margrave | a ballroom | piano, band, supper, mirror, candles; tailor, shell, cots |
+| margrave | a ballroom | piano, band, supper, mirror, candles; tailor, shell, drone, cots |
 | turbot | a fish and chip shop, for the look of it | fryer, ice, booth; drive, trap (the hidden hold, open), cots |
 """
 import math
@@ -15,12 +15,18 @@ from ship_decks_kit import (K, M, CRV, TID, Deck, bear, bench, book, bottles, br
                             lantern, line3, model, mug, np, plate, rod, rug, table, toolwall, vice)
 
 SHAPES = {
-    "margrave": (21, [("nose", 2, 6), ("bridge", 3, 4), ("hab", 11, 0), ("crew", 6, 0), ("workdeck", 7, 0), ("cargo", 9, 0)]),
+    "margrave": (29, [("nose", 2, 10), ("bridge", 3, 9), ("hab", 3, 8), ("hab", 4, 7), ("hab", 4, 6), ("crew", 3, 5), ("crew", 3, 4),
+                      ("workdeck", 4, 3), ("workdeck", 3, 2), ("cargo", 4, 1), ("cargo", 5, 0)]),
     "turbot": (13, [("nose", 2, 3), ("bridge", 3, 3), ("hab", 6, 0), ("workdeck", 4, 0), ("cargo", 3, 0)]),
 }
 
 
 # ================================================================ the Margrave
+
+
+def rooms(at, kind):
+    """A room that widens as the hull does: every part of it."""
+    return np.logical_or.reduce([q for k, q in at.items() if k.rstrip("23") == kind])
 
 
 def margrave_deck():
@@ -29,36 +35,36 @@ def margrave_deck():
     d, at, _ = deck(SHAPES["margrave"], "corv_navy")
     n = grain(d, 401)
     bridge(d, at, "corv_navy", "umbra_black2", "gold2")
-    h = at["hab"]
+    h = rooms(at, "hab")
     row = np.floor(d.Y / 0.42)
     d.put(h, "wood_warm2")
     d.put(h & (np.mod(np.floor((d.X + row * 0.42) / 0.84) + row, 2) == 0), "wood_warm")
     d.put(h & (np.mod(d.Y, 0.42) < 0.035), "bark")
-    r, a = polar(d, 10.5, 10.9)
-    star = r < 3.1 * (0.5 + 0.5 * np.abs(np.abs(np.mod(a, 45) - 22.5) / 22.5) ** 1.6)
-    d.put(h & (r < 3.7), "bark")
-    d.put(h & (r < 3.55), "ivory2")
+    r, a = polar(d, 14.5, 11.3)
+    star = r < 2.75 * (0.5 + 0.5 * np.abs(np.abs(np.mod(a, 45) - 22.5) / 22.5) ** 1.6)
+    d.put(h & (r < 3.3), "bark")
+    d.put(h & (r < 3.15), "ivory2")
     d.put(h & star, "corv_navy")
     d.put(h & star & (np.mod(a + 22.5, 45) < 22.5), "gold2")
     d.put(h & (r < 0.55), "ivory2")
     d.put(h & (r < 0.4), "red2")
-    d.put(h & (np.abs(r - 3.62) < 0.04), "gold2")
-    for x0, x1 in ((0.2, 4.4), (16.6, 20.8)):
-        rug(d, x0, 7.2, x1, 15.4, "red2", "gold2", 0.1)
-    c = at["crew"]
+    d.put(h & (np.abs(r - 3.22) < 0.04), "gold2")
+    for x0, x1 in ((6.25, 10.2), (18.8, 22.75)):
+        rug(d, x0, 12.15, x1, 15.6, "red2", "gold2", 0.1)
+    c = rooms(at, "crew")
     d.put(c, "corv_navy")
     u, v = np.mod(d.X, 1.0) - 0.5, np.mod(d.Y, 1.0) - 0.5
     d.put(c & (np.abs(u) + np.abs(v) < 0.09), "gold2")
     d.put(c & (np.abs(np.abs(u) + np.abs(v) - 0.5) < 0.025), "blue2")
-    rug(d, 7.4, 17.6, 13.6, 21.4, "ivory2", "gold2", 0.2)
-    w = at["workdeck"]
+    rug(d, 11.4, 17.6, 17.6, 21.4, "ivory2", "gold2", 0.2)
+    w = rooms(at, "workdeck")
     d.put(w, "floor3")
-    d.plates(w, tuple(range(3, 21, 3)), (24.4, 26.8), "dark")
-    for x in (9.0, 12.0):                                                      # the shell hoist's rails, aft to the magazine
+    d.plates(w, tuple(range(4, 28, 3)), (24.4, 26.8), "dark")
+    for x in (13.0, 16.0):                                                      # the shell hoist's rails, aft to the magazine
         d.put(d.area(x - 0.08, 22, x + 0.08, 38), "steel2", 1)
     d.put(w & (n > 0.988), "ivory2")
-    hold(d, at["cargo"], 29, 38, ((0, 30, 5, 6), (16, 30, 5, 6)), "hdeck2", "dark", "gold2", 403)
-    for x in (9.0, 12.0):
+    hold(d, rooms(at, "cargo"), 29, 38, ((0, 33, 7, 5), (22, 33, 7, 5)), "hdeck2", "dark", "gold2", 403)
+    for x in (13.0, 16.0):
         d.put(d.area(x - 0.08, 29, x + 0.08, 38), "steel2", 1)
     return d
 
@@ -87,21 +93,21 @@ def piano():
 
 
 def band():
-    """Five chairs, five stands. The cello has its own seat belt."""
-    m = model(196, 72, 58)
-    m.box(-94, -30, 0, 94, 32, 5, "wood_warm2")
-    front(m, -94, 94, 1, 4, "gold2")
-    for k in range(5):
-        x, y = -74 + k * 37, 14 - abs(k - 2) * 5
+    """Four chairs, four stands. The cello has its own seat belt."""
+    m = model(160, 72, 58)
+    m.box(-76, -30, 0, 76, 32, 5, "wood_warm2")
+    front(m, -76, 76, 1, 4, "gold2")
+    for k in range(4):
+        x, y = -55 + k * 37, 14 - abs(k - 1.5) * 5
         chair(m, x, y, "red2", 0, 15)
         rod(m, x, y - 19, 0.9, 5, 24, "gold2")
         m.box(x - 6, y - 20, 24, x + 6, y - 18, 32, "bark")
         front(m, x - 4, x + 4, 26, 31, "ivory", proud=1)
     for z, r in ((13, 8), (25, 6.5), (19, 5)):                                  # the cello, left on the second chair
-        m.ellipsoid((-37, 5, 15 + z), (r, 3, r), "rusty")
-    m.box(-38, 3, 42, -36, 5, 56, "bark2")
-    rod(m, 74, 8, 8, 15, 23, "copper")                                         # and a drum on the last
-    rod(m, 74, 8, 8.6, 22, 23.6, "ivory")
+        m.ellipsoid((-18, 5, 15 + z), (r, 3, r), "rusty")
+    m.box(-19, 3, 42, -17, 5, 56, "bark2")
+    rod(m, 56, 8, 8, 15, 23, "copper")                                         # and a drum on the last
+    rod(m, 56, 8, 8.6, 22, 23.6, "ivory")
     return m
 
 
@@ -197,6 +203,30 @@ def shell():
     for x in (-5, 0, 5):
         m.box(x - 1, -48, 39, x + 1, -34, 41, "ivory")
     return m
+
+
+def drone():
+    """One of the four, on its cradle, ready to go."""
+    m = model(100, 76, 34)
+    X, Y = K.xy(m)
+    m.box(-34, -16, 0, 34, 16, 5, "gunmetal2")
+    for k in range(9):
+        m.box(-34 + k * 8, -17, 1, -30 + k * 8, 17, 4, "hazard" if k % 2 else "hazard_k")
+    for x in (-22, 18):
+        m.box(x - 3, -10, 5, x + 3, 10, 11, "steel2")
+    for z in range(11, 25):
+        s = 1 - abs(z - 17) / 11.0
+        q = (np.abs(Y) < (X + 44) * 0.36 * s + 1) & (X > -44) & (X < 34)
+        m.g[q, z] = M["ivory" if z > 14 else "corv_navy"]
+        m.g[q & (np.abs(X - 6) < 3), z] = M["gold2"]
+    for s in (-1, 1):
+        m.cylinder((26, s * 13, 17), 6, 18, "x", "gunmetal")
+        m.cylinder((42, s * 13, 17), 4.6, 3, "x", "helix_glow")
+        m.box(-10, s * 20 - 1.5, 14, 30, s * 20 + 1.5, 18, "gold2")
+    m.box(-24, -4, 22, -10, 4, 25, "helix_glow")
+    up = model(76, 100, 34)                                                    # nose to the bow
+    up.g[:] = np.rot90(m.g, -1, (0, 1))
+    return up
 
 
 # ================================================================ the Turbot
@@ -351,7 +381,7 @@ def trap():
 
 
 PIECES = {
-    "margrave": {"piano": piano, "band": band, "supper": supper, "mirror": mirror, "candles": candles, "tailor": tailor, "shell": shell,
+    "margrave": {"piano": piano, "band": band, "supper": supper, "mirror": mirror, "candles": candles, "tailor": tailor, "shell": shell, "drone": drone,
                  **cots(CRV, ("bark", "ivory", "corv_navy", "gold2", None, 6), ("bark", "ivory", "red2", "gold2", book, 5))},
     "turbot": {"fryer": fryer, "ice": ice, "booth": booth, "drive": drive, "trap": trap,
                **cots(TID, ("wood_warm2", "ivory2", "teal2", "ivory", None, 6), ("wood_warm2", "ivory2", "rusty", "ochre", bear, 7))},
