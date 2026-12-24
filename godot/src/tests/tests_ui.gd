@@ -10,7 +10,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models, test_ware_models]
+	return [test_front_menu, test_toasts, test_settings_pages, test_dev_mode, test_dev_jumps, test_job_models, test_ware_models, test_codex_models, test_page_stage, test_page_models]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -74,7 +74,7 @@ func test_settings_pages():
 		g.settings.motion = before
 		g.saver.save_settings()
 	ui.open("achievements")
-	ok(ui.body.get_child_count() >= 3, "Achievements page builds as a badge grid")
+	ok(ui.body.find_children("*", "Label", true, false).size() >= 3, "Achievements page builds as a badge grid")
 	ui.close()
 	ui.settings_page = "audio"
 
@@ -184,6 +184,92 @@ func test_job_models():
 	ok(it.turn.x > 0.5, "dragging turns it")
 	ca.stage.held = null
 	g.ui.close()
+
+## Every Codex entry has something to show over its projector.
+func test_codex_models():
+	var CM = preload("res://src/ui/codex_model.gd")
+	var st = preload("res://src/ui/stage3d.gd").new(g)
+	g.add_child(st)
+	var bad: Array = []
+	for e in g.codex.entries():
+		var d: Dictionary = CM.of(g, str(e.key))
+		if d.has("world"):
+			continue
+		if d.is_empty() or (st._lay(d.spec.figure, d.spec.draw) if d.spec.has("figure") else st.volume(str(d.model))).is_empty():
+			bad.append(str(e.key))
+	ok(bad.is_empty(), "every Codex entry has a model (without: %s)" % [bad])
+	st.free()
+
+## Put the open page's slots on their stages now, not at the end of the frame.
+func _gather():
+	for c in g.ui.body.get_children():
+		if c.has_method("gather"):
+			c.gather()
+
+## The card pages: their pictures are 3D slots on two stages, only what is in
+## sight is read, and a page nobody touches is not drawn again and again.
+func test_page_stage():
+	g.S.discovered["1"] = true          # an ore for the price cards
+	g.codex.discover("fac_concord", true)
+	g.codex.ui_cat = "factions"
+	g.codex.ui_entry = "fac_concord"
+	for p in ["home", "shipyard", "ships", "codex"] + g.ui.STAGED:
+		g.ui.open(p)
+		_gather()
+		var two: Array = g.ui.get_meta("page_stages")
+		ok(two[0].items.size() + two[1].items.size() > 0, "%s shows models" % p)
+		if p == "ships":
+			ok(two[0].items.size() == g.db.data.HULLS.size(), "every ship on the market has its model")
+	g.ui.open("home")
+	_gather()
+	var calm = g.ui.get_meta("page_stages")[0]
+	for i in range(4):
+		calm._process(0.1)
+	var was: int = calm.seen_as
+	calm._process(0.1)
+	ok(calm.calm and calm.again <= 0 and calm.seen_as == was, "a page left alone is not drawn again")
+	g.ui.close()
+
+## Every upgrade, good, building, blueprint, base room, outpost module and
+## achievement the pages list has a model.
+func test_page_models():
+	var Models = preload("res://src/ui/page_model.gd")
+	var st = preload("res://src/ui/stage3d.gd").new(g)
+	g.add_child(st)
+	var all: Array = []
+	for t in Models.TABLES:
+		for k in Models.TABLES[t]:
+			var m = Models.TABLES[t][k]
+			for i in range(m.size() if m is Array else 1):
+				all.append(["%s %s" % [t, k], Models.of(t, k, i)])
+	for i in range(g.db.res_count):
+		all.append([g.db.res(i).name, Models.res(g, i)])
+	for i in range(g.db.data.UNITS.size()):
+		all.append([g.db.unit(i).key, Models.unit(g, i)])
+	for b in g.db.data.STRUCTURES:
+		all.append([b.key, Models.struct(str(b.key))])
+	for u in g.db.data.UP:
+		all.append([u.key, Models.upgrade(str(u.key))])
+	for b in g.crafting.listed():
+		all.append([b.key, Models.blueprint(g, b)])
+	var bad: Array = []
+	for e in all:
+		var d: Dictionary = e[1]
+		if (st.worn(d.model) if d.spec.lie == "worn" else st.volume(d.model)).is_empty():
+			bad.append(e[0])
+	ok(all.size() > 200 and bad.is_empty(), "all %d things on the pages have a model (without: %s)" % [all.size(), bad])
+	st.free()
+	# nothing the game lists falls through to a table's stand-in
+	var none: Array = []
+	for l in [["goods", g.merchant.ORDER], ["mega", g.db.data.MEGA.map(func(x): return x.key)], ["colony", g.colonies.ORDER], ["outpost", g.outposts.MODULES.keys()], ["feat", g.codex.feats.categories()],
+			["tech", g.ftech.DEFS.map(func(x): return x.key)], ["plan", g.db.data.PLANS.map(func(x): return x.key)]]:
+		for k in l[1]:
+			if not Models.TABLES[l[0]].has(str(k)):
+				none.append("%s %s" % [l[0], k])
+	for k in g.home.MODULES:
+		if Models.room(str(k)).model == Models.TABLES.room[""]:
+			none.append("room " + str(k))
+	ok(none.is_empty(), "everything has a row of its own (without: %s)" % [none])
 
 ## Everything a shop sells has a model to show, on its row and on its card.
 func test_ware_models():

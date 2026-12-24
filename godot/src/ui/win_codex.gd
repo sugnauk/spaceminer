@@ -14,6 +14,10 @@ extends RefCounted
 ## progress toward the ones still locked.
 
 const Style := preload("res://src/ui/ui_style.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
+const Models := preload("res://src/ui/page_model.gd")
+const CodexModel := preload("res://src/ui/codex_model.gd")
+const PlanetHD := preload("res://src/galaxy/planet_hd.gd")
 const Feats := preload("res://src/progression/feats.gd")
 
 var g
@@ -51,6 +55,7 @@ func build(parent: Container, page: String, width := 900.0):
 
 func build_codex(parent: Container, width: float):
 	var cx = g.codex
+	parent = PageStage.page(ui, parent)
 	var n: int = cx.count()
 	var tot: int = cx.total()
 	var head: HBoxContainer = ui.hbox([ui.lbl("%d / %d" % [n, tot], 16, ui.C_CYAN), ui.lbl("  ENTRIES DISCOVERED", 8, ui.C_DIM)])
@@ -130,6 +135,7 @@ func build_codex(parent: Container, width: float):
 	if e.is_empty():
 		v.add_child(ui.lbl("No entries here yet.", 8, ui.C_DIM))
 		return
+	v.add_child(_picture(str(e.key), cx.is_unlocked(str(e.key)), tw - 24.0))
 	v.add_child(ui.lbl(cx.cat_name(str(e.cat)).to_upper(), 8, ui.C_DIM))
 	if cx.is_unlocked(str(e.key)):
 		v.add_child(ui.title_lbl(str(e.title).to_upper(), 16, Color.WHITE))
@@ -138,6 +144,41 @@ func build_codex(parent: Container, width: float):
 	else:
 		v.add_child(ui.title_lbl("???", 16, ui.C_DIM))
 		v.add_child(ui.wrap_lbl("Not yet discovered.  Hint: " + str(e.hint), 8, ui.C_DIM, tw - 24.0))
+
+## The entry itself, standing over a projector: turn it by dragging. One you
+## have not found yet: a ship is a dark shape, anything else is not shown.
+func _picture(key: String, on: bool, w: float) -> Control:
+	var px := Vector2(w, clampf(w * 0.5, 180.0, 330.0))
+	var d: Dictionary = CodexModel.of(g, key)
+	if d.has("world") and on:
+		return PageStage.plate(_globe(str(d.world), px), ui.C_CYAN)
+	if d.is_empty() or d.has("world") or not (on or key.begins_with("ship_")):
+		var q: Label = ui.lbl("?", 32, Color(ui.C_DIM, 0.6))
+		q.custom_minimum_size = px
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		return PageStage.plate(q, ui.C_DIM, false)
+	var spec: Dictionary = (d.spec as Dictionary).merged({"glow": Color(ui.C_CYAN, 0.7 if on else 0.35), "room": float(d.spec.room) * 0.9, "dim": 0.0 if on else 0.94}, true)
+	return PageStage.plate(PageStage.showpiece(str(d.model), spec, px), ui.C_CYAN, on)
+
+const GLOBE := {"body": 0.86, "tilt": 0.5, "lights": 0.8, "ring_in": 50.0, "ring_out": 51.0}
+
+## A world of that kind.
+func _globe(kind: String, px: Vector2) -> Control:
+	var box := Control.new()
+	box.custom_minimum_size = px
+	var hd = PlanetHD.new(256)
+	box.add_child(hd)
+	var r := ColorRect.new()
+	r.material = hd.material
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.size = Vector2(px.y, px.y)
+	r.position = (px - r.size) * 0.5
+	box.add_child(r)
+	for k in GLOBE:
+		hd.material.set_shader_parameter(k, GLOBE[k])
+	hd.show_planet(PlanetHD.describe({"type": kind, "seed": 1000 + hash(kind) % 500, "color": "#ffffff"}))
+	return box
 
 # ------------------------------------------------------------ achievements
 
@@ -197,14 +238,13 @@ func card(a: Dictionary) -> PanelContainer:
 	var c := PanelContainer.new()
 	c.add_theme_stylebox_override("panel", Style.panel(col if on else Color(0, 0, 0, 0), 10.0, Color(col, 0.9) if on else Color(ui.C_STEEL_LIGHT, 0.6)))
 	c.custom_minimum_size = Vector2(300, 66)
-	var badge: Label = ui.lbl("★" if on else "◇", 32, col if on else Color(ui.C_STEEL_LIGHT, 0.9))
-	badge.custom_minimum_size.x = 40
-	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var m := Models.of("feat", Feats.cat_of(a), g.db.data.ACHIEVEMENTS.find(a))
+	var badge := PageStage.plate(PageStage.slot(m.model, m.spec.merged({"hover": c, "glow": Color(col, 0.55 if on else 0.0), "dim": 0.0 if on else 0.75}), Vector2(66, 58)), col if on else ui.C_STEEL_LIGHT, on)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var nm: Label = ui.lbl(str(a.name).to_upper(), 8, Color.WHITE if on else ui.C_DIM)
 	nm.add_theme_font_override("font", ui.ui_caps)
 	var sub := Feats.cat_of(a) + ("  ·  " + str(Feats.TIER_NAMES[tier]) if tier != "" else "") + "  ·  +%d XP" % int(Feats.xp_of(a))
-	var info: VBoxContainer = ui.vbox([nm, ui.wrap_lbl(str(a.desc), 8, ui.C_TEXT if on else Color(ui.C_DIM, 0.8), 230), ui.lbl(sub, 8, Color(col, 0.85) if on else Color(ui.C_DIM, 0.7))])
+	var info: VBoxContainer = ui.vbox([nm, ui.wrap_lbl(str(a.desc), 8, ui.C_TEXT if on else Color(ui.C_DIM, 0.8), 210), ui.lbl(sub, 8, Color(col, 0.85) if on else Color(ui.C_DIM, 0.7))])
 	var pr: Array = fe.progress_of(a)
 	if not on and pr.size() == 2 and float(pr[1]) > 1.0:
 		var bar = ui.bar(200, 4, col)

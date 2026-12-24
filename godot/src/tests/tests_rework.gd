@@ -1695,7 +1695,7 @@ func test_career_ui():
 	pic.free()
 	for tb in ["trade", "career"]:
 		g.ui.open(tb)
-		ok(g.ui.body.get_child_count() > 3, "the %s window builds" % tb)
+		ok(g.ui.body.find_children("*", "Label", true, false).size() > 3, "the %s window builds" % tb)
 	g.ui.close()
 
 # ------------------------------------------------------------------ plots
@@ -9469,7 +9469,7 @@ func test_hub_apps():
 	# crafting: X opens the Craft app; gear from stock is on its Bench page
 	ok(not g.rewards.has_method("open_bench"), "the 3x3 grid bench is retired")
 	ui.toggle("win_craft")
-	ok(ui.tab == "craft" and ui.body.get_child_count() > 3, "X opens the Craft app's recipe book")
+	ok(ui.tab == "craft" and ui.body.find_children("*", "Label", true, false).size() > 3, "X opens the Craft app's recipe book")
 	for i in range(g.db.res_count):
 		g.S.discovered[str(i)] = true
 	ui.open("refine")
