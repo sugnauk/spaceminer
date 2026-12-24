@@ -15,7 +15,7 @@ extends RefCounted
 ## the bosses you beat (onfoot/bosses.gd) and when each was heard of
 ## (galaxy/legacy.gd). ad_picks.gd asks here() for a place; city_adverts.gd and
 ## hall_adverts.gd hang what it gets. A new one is a row in a table below and
-## a picture from tools/murals.py or tools/posters_ads.py AFTER.
+## a picture from tools/murals.py.
 
 const Banners := preload("res://src/art/banners.gd")
 const PRE := "vx_ad#shrine#"
@@ -25,20 +25,33 @@ const PICTURE := [29.0, 14.5]    # its picture: how wide, how high over the grou
 const PX := 640                  # you, before you are paint
 
 ## Bosses with a mural: bosses.gd TABLE keys (tools/murals.py BOSSES).
-const BOSSES := ["ivy", "tinman"]
+const BOSSES := ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden"]
+## Giant beasts with one: giants.gd KINDS -> the story flags that kill one too.
+const GIANTS := {"worm": ["worm_slain"], "hill": ["hill_dead"], "kraken": ["lodger_slain", "ravager_killed"], "ray": []}
+const NEWEST := 2                # go up everywhere; the older ones take turns, other ones in each system
 ## What you are painted for, best first: flag, the painted parts you_<n>_back
 ## and _front, and the scene's light on you: from the front, on your left edge
 ## and your right, and the colour of its shadows.
 const YOU := [
+	{"flag": "light_all", "n": "light", "key": "#fff0d2", "rim_l": "#ffcc66", "rim_r": "#8cc8ff", "dark": "#0e1230"},
+	{"flag": "light_trade", "n": "trade", "key": "#ffe0cc", "rim_l": "#ffd9a0", "rim_r": "#ff4c50", "dark": "#1a040c"},
 	{"flag": "song_home", "n": "home", "key": "#ffe6cc", "rim_l": "#ffa04c", "rim_r": "#8cc8ff", "dark": "#1c0c2c"},
+	{"flag": "song_lure", "n": "lure", "key": "#ffdcc0", "rim_l": "#ff7a3c", "rim_r": "#a08cff", "dark": "#200616"},
 ]
 const STAND := [0.44, 0.615]     # how high you are in it, and where your feet are, of its height
 ## New posters: flag -> the poster.
-const POSTERS := {"song_home": "after_home"}
-## Old ones sprayed over: flag -> posters.
-const SPOILED := {"light_trade": ["vote_concord_3"]}
+const POSTERS := {"light_all": "after_light", "light_trade": "after_nolight", "song_home": "after_home", "song_lure": "after_bells"}
+## Old ones sprayed over: flag -> {poster: what hangs in its place}.
+const SPOILED := {"light_trade": {"vote_concord_3": "spoiled_vote_concord_3"}, "light_all": {"vote_concord_3": "spoiled_lit_concord_3"}}
 ## The dead: flag -> who (a face of assets/cast) and the systems that knew them.
-const DEAD := {"roake_dead": {"who": "roake", "at": ["kepler", "outlaw_port"]}}
+const DEAD := {
+	"roake_dead": {"who": "roake", "at": ["kepler", "outlaw_port"]},
+	"corran_dead": {"who": "corran", "at": ["kepler", "outlaw_port", "free_port"]},
+	"fenn_dead": {"who": "fenn", "at": ["crossroads", "foundry"]},
+	"marr_dead": {"who": "marr", "at": ["narrows", "crossroads"]},
+	"teague_killed": {"who": "teague", "at": ["outlaw_port", "clan_hold"]},
+	"sorrel_killed": {"who": "sorrel", "at": ["concord_prime", "highbank"]},
+}
 
 var g
 var likeness := ""               # how you looked when you were last painted
@@ -67,11 +80,19 @@ func here(si: int) -> Dictionary:
 		if _flag(y.flag):
 			out.murals.append(you(y))
 			break
-	var beaten: Array = BOSSES.filter(func(k): return g.bosses.wins(k) > 0)
 	var t := {}
-	for k in beaten:
-		t[k] = _when("outlaw", str(g.bosses.TABLE[k].name))
+	for k in BOSSES:
+		if g.bosses.wins(k) > 0:
+			t[k] = _when("outlaw", str(g.bosses.TABLE[k].name))
+	for k in GIANTS:
+		if g.giants.kills(k) > 0 or GIANTS[k].any(_flag):
+			t[k] = (g.giants.KINDS[k].names.map(func(n): return _when("giant", n)) + GIANTS[k].map(func(f): return _when("story", f)) + [0.0]).max()
+	var beaten: Array = t.keys()
 	beaten.sort_custom(func(a, b): return float(t[a]) > float(t[b]))
+	var older := beaten.slice(NEWEST)
+	beaten = beaten.slice(0, NEWEST)
+	for i in range(older.size()):
+		beaten.append(older[(i + absi(hash(si))) % older.size()])
 	for k in beaten:
 		out.murals.append("mural_" + str(k))
 	for f in POSTERS:
@@ -80,7 +101,7 @@ func here(si: int) -> Dictionary:
 	for f in SPOILED:
 		if _flag(f):
 			for n in SPOILED[f]:
-				out.spoiled[n] = "spoiled_" + str(n)
+				out.spoiled[n] = SPOILED[f][n]
 	for f in DEAD:
 		if _flag(f) and str(g.db.systems[si].key) in DEAD[f].at:
 			out.dead.append(DEAD[f].who)

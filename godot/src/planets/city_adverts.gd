@@ -279,6 +279,13 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 
 ## The banner stretched over the face of a hoarding that stands at p.
 static func _hoard(sc, picks, p: Vector2, order: float, z: float, what := "goods"):
+	if what == "any" and not picks.after.murals.is_empty() and sc.map.get("fronts", []).is_empty():     # an outpost has no tall front: two murals side by side
+		var two: Array = picks.after.murals.slice(0, 2)
+		for i in range(two.size()):
+			var q := p + Vector2((i * 2 - 1) * 29.0 if two.size() > 1 else 0.0, 10)
+			var m: Dictionary = picks.fit(two[i], q, Vector2(58, 68))
+			sc.props.append([m.name, q, 0.0, 1.0, 0, Vector2.ZERO, order + 0.3, z + 16.0])
+		return
 	var b: Dictionary = picks.art(p, what, Vector2(116, 70))
 	if not b.is_empty():
 		sc.props.append([b.name, p + Vector2(0, 10), 0.0, 1.0, 0, Vector2.ZERO, order + 0.3, z + 15.0 + (70.0 - float(b.tall)) * 0.5])

@@ -336,7 +336,7 @@ VOTES = [
 
 
 # painted by murals.py: the mood of each one's light
-AFTER = {"home": "violet"}
+AFTER = {"home": "violet", "bells": "deep", "nolight": "blood", "light": "gold"}
 
 
 def way(n):

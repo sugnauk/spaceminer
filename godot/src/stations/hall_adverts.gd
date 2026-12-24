@@ -22,6 +22,7 @@ const FLOOR := -8000.0
 const WALL := 36.0               # a back wall's height
 const STOREY := 45.0             # station_deck.gd ROOF
 const APART := 300.0             # between two big banners on the houses
+const NEAR := 110.0              # and in a small station, between those that must go up
 const RULE := {"concord": "concord", "rust": "clans", "vharr": "swarm"}
 ## What hangs on the walls, by the kind of place: [frame, what].
 const HANG := {
@@ -34,6 +35,8 @@ var picks: Array = []            # one for each floor: the way to a shop is on t
 var kind := "station"
 var rng := RandomNumberGenerator.new()
 var turn := 0
+var deeds: Array = []            # murals still to hang in a criminal base
+var gone := 0                   # the dead who have their candles
 var track: Array = []            # points along the tube
 
 func _init(r):
@@ -56,6 +59,8 @@ func build():
 	for f in range(room.FLOORS.size()):
 		o["shops"] = _shops(f)
 		picks.append(Picks.new(g, int(rng.randi()), o))
+		if kind == "den" and f == 0:
+			deeds = picks[0].after.murals.slice(0, 4)      # on whichever deck has a wall for them
 		_screens(f)
 		if room.is_quarter(f):
 			continue                      # the Oruun don't advertise
@@ -200,6 +205,10 @@ func _along(f: int, x0: float, x1: float, y: float, z: float, gap: float):
 				if not b.is_empty():
 					room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
 				continue
+			if q[0] == "art" and kind == "den" and not deeds.is_empty():      # who fell, small, where their sort drinks
+				var b: Dictionary = picks[f].fit(deeds.pop_front(), p, Vector2(h * 2.0 - 3.0, WALL - 1.0))
+				room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
+				continue
 			if q[0] == "art":
 				_art(f, q[1], p, z + 1.0, Vector2(h * 2.0 - 3.0, WALL - 3.0))
 				continue
@@ -230,11 +239,14 @@ func _walls(f: int):
 	var tall_ones: Array = big.filter(func(h): return h.up >= 2 and float(h.wide) >= 70.0)      # murals of your deeds first, near the lifts
 	var lift: Vector2 = room.lifts[0].p if not room.lifts.is_empty() else Vector2.ZERO
 	tall_ones.sort_custom(func(a, b): return lift.distance_squared_to(a.p) < lift.distance_squared_to(b.p))
-	var murals: Array = picks[0].after.murals.slice(0, 3)
-	for h in tall_ones:
+	var new_up: Array = picks[0].after.posters.slice(0, 1)
+	var murals: Array = picks[0].after.murals.slice(0, 3 - new_up.size()) + new_up
+	tall_ones = tall_ones.filter(func(h): return not hung.has(h.p))
+	var far: Array = tall_ones.filter(func(h): return hung.all(func(q): return (q as Vector2).distance_to(h.p) >= APART))
+	for h in far + tall_ones.filter(func(h): return not far.has(h)):      # nearer to the others where there is no better place
 		if murals.is_empty():
 			break
-		if hung.any(func(q): return (q as Vector2).distance_to(h.p) < APART):
+		if hung.any(func(q): return (q as Vector2).distance_to(h.p) < (APART if far.has(h) else NEAR)):
 			continue
 		hung.append(h.p)
 		var b: Dictionary = picks[0].fit(murals.pop_front(), h.p, Vector2(minf(float(h.wide) - 6.0, 140.0), minf(float(h.up) * STOREY - 14.0, 156.0)))
@@ -321,3 +333,23 @@ func _hall(f: int):
 		if x1 - x >= 2:
 			_along(f, x * T + 6.0, x1 * T - 6.0, y, 0.0, 60.0)
 		x = x1 + 1
+	if kind == "den":
+		_units(f)
+
+## The shut shops of Gallows Rock: who fell on the back wall, and candles for
+## the dead before it.
+func _units(f: int):
+	var dead: Array = picks[f].after.dead.slice(gone)
+	for z in range(Items.ZONES.size()):
+		if room.zone_open(z) or room.zone_floor(z) != f or room.big_store(z):
+			continue
+		var r: Rect2 = room.shop_rect(z)
+		if not deeds.is_empty():
+			var p := Vector2(r.get_center().x, r.position.y + 5.0)
+			var b: Dictionary = picks[f].fit(deeds.pop_front(), p, Vector2(minf(r.size.x - 30.0, 96.0), 104.0))
+			room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, 3.0, p.y, 1.0])
+			room.lamps[f].append(p + Vector2(0, 26))
+		if not dead.is_empty():
+			var q := Vector2(r.position.x + 46.0, r.end.y - 58.0)
+			room.props[f].append([picks[f].shrine(dead.pop_front()), q, 0.0, room.HALL_SLOT, 0.0, q.y, 1.0])
+			gone += 1

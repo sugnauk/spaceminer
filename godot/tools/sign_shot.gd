@@ -2,7 +2,8 @@ extends SceneTree
 ## Dev tool: shops with their signs (stations/shop_signs.gd), anywhere.
 ##   xvfb-run -a godot --path godot -s res://tools/sign_shot.gd -- out_dir PLACE stop [stop ...]
 ## PLACE: a station's system key, den (Gallows Rock), quarter (the Oruun),
-## ship:concord or base:vharr (a mothership or war base), or a site key such
+## ship:concord or base:vharr (a mothership or war base), lair:kitchens (a
+## criminal base), or a site key such
 ## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
 ## (ad_news_0, ad_tag_3: art/adverts.gd), is_NAME for the nearest thing whose
@@ -62,6 +63,11 @@ func start():
 		st.body = str(g.landing.site(place).body)
 		g.landing.resumed = true
 		g.sites.enter(place, int(st.pad), {"district": "port"})
+		return
+	if place.begins_with("lair:"):
+		var o3: Dictionary = g.dens.dock_opts(place.get_slice(":", 1))
+		g.S.current = int(o3.get("wi", g.S.current))
+		g.exchange._swap(g.exchange.LAIR, o3)
 		return
 	if ":" in place:
 		var m: Dictionary = g.mothers.by_id(place)

@@ -16,20 +16,19 @@ Writes godot/assets/posters/<name>.webp:
   spoiled_<poster>   a poster of posters_ads.py, sprayed over
   mem_<who>          the picture in a memorial
 
-A mural is a scene (SCENES) of the game's own models rendered with Blender, a
-sky behind it, a title cut out of voxels (TITLES) and lines of lettering, all
+A mural is a scene of the game's own models rendered with Blender, a
+sky behind it, a title cut out of voxels and lines of lettering, all
 of it brushed on to the wall. The bosses stand as their duel poses them:
 godot/tools/pose_dump.gd writes the pose, so Godot has to be on the path.
+Scenes and wording are in mural_scenes.py.
 
 --paint keeps the last render (art/brand/posters/) and redoes only the paint;
 --quick renders small and rough. Needs what posters.py needs. A new one: a
-scene and a row in WORDS below, run this, then import with lossy compression
+scene and its rows in mural_scenes.py, its name in a table below, run this, then import with lossy compression
 like the other posters (docs/SYSTEMS.md).
 """
-import json
 import math
 import os
-import subprocess
 import sys
 
 import numpy as np
@@ -39,11 +38,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import posters as S  # noqa: E402
 import posters_ads as A  # noqa: E402
 import graffiti as G  # noqa: E402
+from mural_scenes import FRONT, SCENES, WORDS  # noqa: E402
 
 A.S = S
 W, H = MURAL = (1212, 1400)      # a mural is painted this big
 OUT_W = 768
-VOX = 1.5                        # limbs.gd: a voxel in the game's units
 RIM = 46                         # bare wall round the paint
 
 
@@ -52,246 +51,6 @@ def paper(size, rim):
     global W, H, RIM
     W, H = size
     RIM = rim
-
-# ------------------------------------------------------------------ bodies
-
-
-def mesh(name):
-    """A model about its foot, in its own colours, not yet placed."""
-    if ("raw", name) not in S.cache:
-        g = S.V.read_vox(os.path.join(S.ROOT, "art", "voxel", "source", "vx_%s.vox" % name))
-        g[g == 239] = 0
-        ob = S.B.fast_mesh(g, name)
-        ob.data.transform(__import__("mathutils").Matrix.Translation((0, 0, g.shape[2] / 2)))
-        A.own(ob, name)
-        S.cache[("raw", name)] = ob.data
-        return ob
-    ob = S.bpy.data.objects.new(name, S.cache[("raw", name)])
-    S.bpy.context.scene.collection.objects.link(ob)
-    return ob
-
-
-def body(boss, pose, at, yaw, high, heat=0):
-    """A boss in a pose of their duel, `high` units from floor to crown.
-    yaw 0 faces the camera."""
-    from mathutils import Matrix, Vector
-    path = os.path.join(S.KEEP, "pose_%s_%s_%d.json" % (boss, pose, heat))
-    if not os.path.exists(path):
-        subprocess.run(["godot", "--headless", "--path", os.path.join(S.ROOT, "godot"), "-s", "res://tools/pose_dump.gd", "--", path, boss, pose, str(heat)],
-                       check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    rows = json.load(open(path))
-    head = max(r[1][2] for r in rows if r[0].endswith("_head")) + 14
-    k = high / head
-    flip = Matrix.Diagonal((1, -1, 1, 1))              # the game's y runs towards the camera
-    base = Matrix.Translation(at) @ Matrix.Rotation(math.radians(yaw - 90), 4, "Z") @ Matrix.Scale(k, 4)
-    for name, p, way, pivot in rows:
-        name = name[3:]
-        f = S.B.fine("vx_" + name)
-        turn = Matrix(way).transposed().to_4x4()
-        part = Matrix.Translation(p) @ turn @ Matrix.Translation(Vector(pivot) * -VOX) @ Matrix.Scale(VOX * f, 4)
-        mesh(name).matrix_world = base @ flip @ part @ flip
-    S.bpy.context.view_layer.update()
-
-
-def person(layers, at, yaw, high):
-    """Somebody made of layers (folk.gd, oruun.gd): each hangs at its own
-    height over the feet. yaw 0 faces the camera."""
-    from mathutils import Matrix
-    k = high / 26.0
-    base = Matrix.Translation(at) @ Matrix.Rotation(math.radians(yaw - 90), 4, "Z") @ Matrix.Scale(k, 4)
-    for name in layers:
-        f = S.B.fine("vx_" + name)
-        z = float(S.B.manifest("vx_" + name).get("base", 0)) * f
-        mesh(name).matrix_world = base @ Matrix.Translation((0, 0, z)) @ Matrix.Scale(f, 4)
-
-
-def oruun(at, yaw, high, rng, pose=None):
-    tone = ["lilac", "orchid", "pale", "plum", "violet"][rng.integers(5)]
-    pose = pose or ["wave0", "wave1", "clasp"][rng.integers(3)]
-    role = ["kin", "singer", "tuner"][rng.integers(3)]
-    person(["chr_oruun_%s_%s" % (role, pose), "chr_oruun_hands_%s_%s" % (tone, pose), "chr_oruun_head_" + {"lilac": "lilac", "orchid": "orchid", "pale": "pale", "plum": "deep", "violet": "violet"}[tone]], at, yaw, high)
-
-
-# ------------------------------------------------------------------ scenes
-
-
-def open_scene(world, cam, look, lens):
-    S.stage(world, cam=cam, look=look, lens=lens)
-
-
-def s_ivy():
-    """Her own graveyard by moonlight: she stands on a fresh mound over an open
-    grave with a light in it, the spade over her head."""
-    open_scene((0.05, 0.07, 0.10), (0, -52, 15), (0, 0, 8.2), 42)
-    at = S.ground(["ter_dirt", "ter_dirt2", "ter_moss"], "ter_dirt", 3.0, 5)
-    rng = np.random.default_rng(12)
-    for j, y in enumerate((16, 27, 39, 54, 72, 92)):
-        for i in range(-5, 6):
-            x = i * 9.5 + (j % 2) * 4.7 + rng.uniform(-1.2, 1.2)
-            if abs(x) < 7 and y < 20:
-                continue
-            A.stand("ivy_stone_%d" % rng.integers(3), (x, y, at(x, y) - 0.6), rng.uniform(-14, 14), rng.uniform(6.5, 9.5))
-            if rng.random() < 0.32:
-                A.stand("ivy_lantern", (x + 3.6, y - 2, at(x + 3.6, y - 2)), 0, 3.4)
-                S.B.light_point((x + 3.6, y - 4, at(x, y) + 3), 900, (0.35, 1, 0.55), 0.6)
-    for x, y, h, n in ((-27, 34, 34, "fl_dead"), (26, 30, 38, "fl_dead_v2"), (-44, 60, 40, "fl_dead"), (43, 66, 44, "fl_dead"), (15, 88, 36, "fl_dead")):
-        A.stand(n if os.path.exists(os.path.join(S.ROOT, "art", "voxel", "source", "vx_%s.vox" % n)) else "fl_dead", (x, y, at(x, y) - 1), rng.uniform(0, 360), h)
-    A.stand("ivy_mound", (0, 2, 0), 0, 4.5)
-    body("ivy", "rage", (0, 0, 3.0), -16, 18.5)
-    A.stand("ivy_stone_1", (-14, 3, -0.6), 16, 9)
-    A.stand("ivy_stone_2", (14, 4, -0.6), -14, 8.5)
-    A.stand("ivy_lantern", (-9.5, -4, 0), 20, 5)
-    A.stand("ivy_lantern", (9.5, -4, 0), -20, 5)
-    S.B.light_point((-9.5, -7, 5), 3600, (0.35, 1, 0.5), 1)
-    S.B.light_point((9.5, -7, 5), 3600, (0.35, 1, 0.5), 1)
-    S.B.light_area((-16, -34, 34), (0, 0, 16), 8, 3.4e4, (1, 0.86, 0.8))
-    S.B.light_area((20, 24, 34), (0, 0, 14), 10, 5.5e4, (0.55, 0.75, 1))
-    S.B.light_area((-24, 20, 22), (0, 0, 14), 9, 3.5e4, (0.3, 1, 0.6))
-    return (58, 190)
-
-
-def s_tinman():
-    """His smelter: he comes out of the furnace light with the sledge up, slag
-    running past his feet."""
-    open_scene((0.06, 0.02, 0.012), (0, -54, 15), (0, 0, 8.6), 42)
-    S.ground(["ter_basalt", "gunmetal2", "ter_scorch"], "ter_basalt", 0, 3)
-    for y in (34, 58, 84, 112):
-        for x in (-29, 29):
-            A.stand("tin_pillar", (x * (1 + y * 0.006), y, 0), 0, 34)
-            S.B.light_point((x * 0.72, y - 3, 10), 2600, (1, 0.32, 0.06), 1.5)
-    for x, y in ((-10, 2), (10, 4), (-13, 16), (12, 22), (0, 36), (-8, 52), (10, 60)):
-        A.stand("tin_slag_%d" % (abs(x) % 3), (x, y, 0), x * 20, scale=0.20)
-        S.B.light_point((x, y, 2.5), 2600, (1, 0.35, 0.05), 1.5)
-    for x, y, h, r in ((-15, 6, 5, 20), (15, 8, 5, 80), (-24, 20, 8, 140), (25, 22, 8, 30)):
-        A.stand("tin_scrap_%d" % (int(h) % 4), (x, y, 0), r, h)
-    A.stand("tin_mouth", (0, 92, 0), 0, 46)
-    S.B.light_point((0, 80, 18), 1.6e5, (1, 0.42, 0.08), 8)
-    for x in (-13, 14):
-        A.stand("tin_ladle", (x, 48, 20), 0, 12)
-        S.B.light_point((x, 38, 36), 9000, (1, 0.5, 0.1), 2)
-    body("tinman", "rage", (0, 0, 0), -14, 19, 2)
-    S.B.light_area((-18, -38, 30), (0, 0, 14), 8, 2.6e4, (1, 0.80, 0.62))
-    S.B.light_area((24, 18, 30), (0, 0, 14), 9, 6e4, (1, 0.42, 0.10))
-    S.B.light_area((-26, 14, 22), (0, 0, 14), 9, 3.6e4, (0.35, 0.65, 1))
-    return (60, 190)
-
-
-def s_home_back():
-    """Crossroads the night she came in: the sixth ship over the towers, lane
-    spires alight, her people on the terraces with every lamp they own."""
-    open_scene((0.12, 0.06, 0.16), (0, -54, 15), (0, 0, 9.5), 38)
-    rng = np.random.default_rng(6)
-    S.ground(["gunmetal", "umbra_black", "gunmetal2"], "gunmetal2", 0, 1)
-    for x, y, h in ((-34, 60, 40), (36, 64, 44), (-56, 90, 58), (58, 96, 54), (-20, 112, 40), (22, 116, 46)):
-        A.stand("lane_spire_concord", (x, y, -2), 30, h)
-        S.B.light_point((x, y - 12, h * 0.7), 5000, (1, 0.7, 0.3), 3)
-    for y, n in ((2, 8), (9, 10), (17, 12), (26, 14), (37, 18)):
-        for i in range(n):
-            x = (i - (n - 1) / 2) * 5.0 + rng.uniform(-1, 1)
-            if abs(x) < 6.5 + y * 0.10:
-                continue
-            oruun((x, y + rng.uniform(-2, 2), 0), -x * 1.2 + rng.uniform(-20, 20), rng.uniform(8, 10), rng)
-            if rng.random() < 0.4:
-                A.stand("or_lantern", (x + 2.4, y - 2, 0), 0, 6)
-                S.B.light_point((x + 2.4, y - 4, 6), 700, (1, 0.62, 0.25), 0.5)
-    for x, y in ((-17, 13), (17, 13), (-24, 30), (24, 30)):
-        A.stand("or_banner", (x, y, 0), 0, 19)
-    A.craft("vx_sixth_ship", (2, 74, 38), (-24, -10, 200), 84)
-    for loc, s in (((-26, 40, 27), 9.0), ((25, 46, 30), 8.0), ((-6, 50, 25), 6.0)):
-        A.craft("vx_oruun_skiff", loc, (-18, -10, 210), s, 16, (1, 0.75, 0.35))
-    S.B.light_area((0, 20, 20), (2, 74, 45), 20, 5e4, (1, 0.66, 0.36))
-    S.B.light_area((-50, 40, 60), (2, 74, 45), 24, 8e4, (0.65, 0.5, 1))
-    S.B.light_area((-22, -34, 26), (0, 14, 8), 12, 3e4, (1, 0.86, 0.72))
-    S.B.light_area((26, -8, 24), (0, 14, 8), 10, 3e4, (0.5, 0.8, 1))
-    return (62, 230)
-
-
-def s_after_home():
-    """One of the forty with her head back, singing; the ship over the towers."""
-    open_scene((0.12, 0.06, 0.16), (0, -46, 13), (0, 0, 4.6), 50)
-    rng = np.random.default_rng(3)
-    S.ground(["gunmetal", "umbra_black", "gunmetal2"], "gunmetal2", 0, 1)
-    for x, y, h in ((-19, 70, 24), (20, 78, 27), (0, 120, 28)):
-        A.stand("lane_spire_concord", (x, y, -2), 30, h)
-        S.B.light_point((x, y - 12, h * 0.7), 4000, (1, 0.7, 0.3), 3)
-    person(["chr_oruun_marune_talk1", "chr_oruun_head_marune"], (0, 0, 0), -14, 17)
-    for x, y, h in ((-7, 6, 13), (7, 5, 12.5), (-11, 13, 13), (11, 13, 13), (-4, 15, 13), (4, 16, 13), (-15, 22, 13), (15, 22, 13), (0, 25, 13), (-8, 26, 13), (8, 26, 13)):
-        oruun((x, y, 0), -x * 2, h, rng, ["wave0", "wave1", "clasp"][rng.integers(3)])
-    for x in (-8.5, 8.5):
-        A.stand("or_lantern", (x, -3, 0), 0, 9)
-        S.B.light_point((x, -5, 8), 1500, (1, 0.6, 0.25), 0.6)
-    A.craft("vx_sixth_ship", (1, 74, 27), (-30, -14, 215), 60)
-    for loc, s in (((-10, 44, 17), 6.0), ((12, 50, 14), 5.0)):
-        A.craft("vx_oruun_skiff", loc, (-18, -10, 215), s, 14, (1, 0.75, 0.35))
-    S.B.light_area((0, 20, 20), (1, 74, 27), 20, 5e4, (1, 0.66, 0.36))
-    S.B.light_area((-40, 40, 60), (1, 74, 27), 24, 9e4, (0.65, 0.5, 1))
-    S.B.light_area((-14, -30, 24), (0, 0, 13), 8, 1.3e4, (1, 0.88, 0.76))
-    S.B.light_area((16, 12, 24), (0, 0, 13), 6, 2.6e4, (0.5, 0.8, 1))
-    return (56, 220)
-
-
-def s_roake():
-    """At her set, the dishes she listened with behind her, candles before."""
-    open_scene((0.05, 0.05, 0.10), (0, -40, 13), (0, 0, 7.6), 48)
-    S.ground(["ter_rego1", "ter_rego3", "ter_rego2"], "ter_rego2", 3, 28)
-    person(["folk_c_roake_idle", "folk_c_roake_a_fold", "folk_head_c_roake"], (0, 0, 0), -12, 20)
-    for x, y, h, r in ((-15, 30, 24, 30), (17, 42, 27, -30), (-32, 70, 30, 20), (3, 80, 28, 0)):
-        A.stand("lm_megadish", (x, y, 0), r, h)
-    for x in (-10, 10):
-        A.stand("int_clut_crates", (x, -1, 0), x * 3, 7.4)
-    for x, h in ((-11.6, 4.4), (-8.8, 3.4), (8.4, 4.0), (11.4, 4.8)):
-        A.stand("mem_lights_0", (x, -2, 7.0), x * 9, h)
-        S.B.light_point((x, -4, 10), 500, (1, 0.6, 0.25), 0.4)
-    S.B.light_area((-12, -26, 22), (0, 0, 13), 6, 1.1e4, (1, 0.86, 0.72))
-    S.B.light_area((14, 14, 22), (0, 0, 14), 6, 2.4e4, (0.65, 0.35, 1))
-    S.B.light_area((-15, 14, 16), (0, 0, 14), 6, 1.4e4, (0.3, 0.7, 1))
-    return (46, 150)
-
-
-def s_home_front():
-    """The ones nearest, backs to us, hands up."""
-    open_scene((0.12, 0.06, 0.16), (0, -54, 15), (0, 0, 9.5), 38)
-    rng = np.random.default_rng(9)
-    for i in range(9):
-        x = (i - 4) * 5.0 + rng.uniform(-0.8, 0.8)
-        oruun((x, -14 + abs(x) * -0.12, -3.2 + abs(x) * 0.02), 180 - x * 1.4 + rng.uniform(-14, 14), 10, rng, ["wave0", "wave1"][i % 2])
-    for x in (-22, 22):
-        A.stand("or_lantern", (x, -14, 0), 0, 11)
-        S.B.light_point((x * 0.86, -16, 4), 2600, (1, 0.6, 0.25), 0.8)
-    S.B.light_area((0, 24, 26), (0, -14, 0), 12, 6e4, (1, 0.70, 0.35))
-    S.B.light_area((-30, -10, 20), (0, -14, 0), 10, 2.4e4, (0.6, 0.45, 1))
-    return None
-
-
-# scene, sky (top to foot), a planet (picture, x, y, across, tint, how much of
-# it), stars, haze (top, foot, how much), the ring of light (x, y, radius,
-# colour), sparks (colour, how many)
-SCENES = {
-    "ivy": (s_ivy, [(0, (6, 10, 30)), (0.5, (22, 62, 74)), (1, (60, 120, 92))], ("planet_frozen", 0.60, 0.30, 900, (150, 235, 190), 0.45), 420,
-            ((30, 84, 92), (70, 130, 100), 0.72), None, ((150, 255, 170), 90)),
-    "tinman": (s_tinman, [(0, (20, 6, 8)), (0.5, (120, 34, 10)), (1, (255, 130, 40))], None, 0,
-               ((90, 24, 10), (235, 104, 30), 0.60), None, ((255, 190, 90), 260)),
-    "home": (s_home_back, [(0, (20, 12, 56)), (0.45, (96, 44, 128)), (0.8, (236, 116, 128)), (1, (255, 196, 140))], ("planet_gas", 0.24, 0.27, 620, (240, 170, 190), 0.35), 520,
-             ((110, 60, 140), (240, 140, 130), 0.55), None, ((255, 214, 130), 150)),
-    "after_home": (s_after_home, [(0, (16, 10, 52)), (0.45, (92, 40, 130)), (0.8, (236, 110, 130)), (1, (255, 196, 140))], ("planet_gas", 0.70, 0.36, 560, (240, 170, 190), 0.35), 420,
-                   ((110, 60, 140), (240, 140, 130), 0.55), None, ((255, 214, 130), 120)),
-    "roake": (s_roake, [(0, (8, 6, 30)), (0.5, (54, 26, 92)), (1, (170, 84, 90))], ("planet_frozen", 0.74, 0.22, 420, (200, 170, 255), 0.5), 420,
-              ((44, 26, 84), (130, 70, 100), 0.6), None, ((255, 190, 100), 80)),
-}
-# name: what is cut in voxels: (text, letters this many voxels high, face,
-# side, edge), then lines of lettering: over the title and under it
-WORDS = {
-    "ivy": ([("IVY SORROW", 15, "helix_white", "red", "red_glow"), ("DUG HER OWN GRAVE", 11, "red", "red", "helix_white")], "THE VEIL SLEEPS EASY TONIGHT",
-            ["SHE BURIED EVERY PILOT WHO CAME LOOKING", "THEN ONE OF THEM DUG BACK"], (214, 255, 222), (6, 20, 22), "red"),
-    "tinman": ([("THE TINMAN", 15, "atlas_cream", "rust", "window"), ("SOLD FOR SCRAP", 12, "hazard", "rust", "window")], "LAST SHIFT AT THE OLD SMELTER",
-               ["HE MELTED DOWN WHOLE CREWS FOR PARTS", "SOMEBODY TURNED THE HEAT UP ON HIM"], (255, 236, 206), (30, 8, 4), "orange"),
-    "home": ([("BROUGHT HER HOME", 11, "atlas_cream", "rust", "window"), ("AND ALL FORTY SANG", 11, "gold", "rust", "window")], "THE SIXTH SHIP IS BACK AT CROSSROADS",
-             ["FORTY SINGERS WENT OUT. FORTY CAME IN.", "ONE PILOT FLEW HER WING THE WHOLE WAY"], (255, 240, 214), (36, 12, 44), "yellow"),
-    "after_home": ([("SHE'S", 13, "atlas_cream", "umbra_violet", "helix_cyan"), ("HOME", 15, "gold", "rust", "window")], "THE LOST SIXTH SHIP",
-                   ["FORTY ABOARD. ALL FORTY.", "COME AND HEAR THEM SING", "CROSSROADS RING, EVERY NIGHT"], (255, 240, 214), (30, 10, 46), "violet"),
-    "roake": ([("SELA ROAKE", 13, "atlas_cream", "gold2", "window")], "IN MEMORY OF CAPTAIN",
-              ["SHE HEARD IT FIRST", "PIRATE. LISTENER. KEEPER OF HALF A SONG.", "LEAVE A LIGHT. TURN YOUR RADIO ON."], (255, 238, 208), (16, 8, 30), "yellow"),
-}
 
 # ----------------------------------------------------------------- lettering
 
@@ -494,7 +253,7 @@ def you(key):
     paper(MURAL, 46)
     if not S.PAINT:
         render("you_%s_back" % key, SCENES[key][0])
-        render("you_%s_front" % key, FRONTS[key])
+        render("you_%s_front" % key, FRONT)
         cut_title(key)
     sd = sum(map(ord, key))
     im = S.P.vignette(sparks(scene(key, "you_%s_back" % key), key), 0.30)
@@ -528,21 +287,21 @@ def framed(key, name, size, small, tubes):
 
 
 def poster(key):
-    framed(key, key, (768, 1536), (384, 768), A.TUBES["violet"])
+    framed(key, key, (768, 1536), (384, 768), A.TUBES[POSTERS[key]])
 
 
 def memorial(key):
     framed(key, "mem_" + key, (900, 1172), (512, 667), ((255, 190, 90), A.TUBES[MEMORIALS[key]][0]))
 
 
-FRONTS = {"home": s_home_front}
-YOU = ["home"]
-BOSSES = ["ivy", "tinman"]
-SPOILED = {                      # poster: (what is sprayed over it, its paint)
-    "vote_concord_3": ("WHAT WAS|IN THE|VAULT?", "lime", [("20 YEARS IN A BOX", 0.80, 0.90, 4, "pink"), ("ASK HOLT", 0.52, 0.10, 6, "cyan")]),
+YOU = ["home", "lure", "trade", "light"]
+BOSSES = ["ivy", "dax", "tinman", "vesna", "king", "keeper", "malo", "vale", "marshal", "greenwing", "thorn", "warden", "worm", "hill", "kraken", "ray"]      # and the giants, by giants.gd KINDS
+SPOILED = {                      # picture: (the poster under it, what is sprayed over it, its paint, more of it)
+    "vote_concord_3": ("vote_concord_3", "WHAT WAS|IN THE|VAULT?", "lime", [("20 YEARS IN A BOX", 0.80, 0.90, 4, "pink"), ("ASK HOLT", 0.52, 0.10, 6, "cyan")]),
+    "lit_concord_3": ("vote_concord_3", "SHE READ|IT ALL|OUT", "yellow", [("STEER BY IT", 0.80, 0.90, 4, "cyan"), ("HIGHBANK", 0.52, 0.10, 6, "pink")]),
 }
-MEMORIALS = {"roake": "violet"}     # who: the other light of its frame
-POSTERS = ["after_home"]             # new ones: after_<deed>
+MEMORIALS = {"roake": "violet", "corran": "ember", "fenn": "teal", "marr": "blood", "teague": "gold", "sorrel": "deep"}     # who: the other light of its frame
+POSTERS = {"after_home": "violet", "after_bells": "deep", "after_nolight": "blood", "after_light": "gold"}      # new ones, and their light (posters_ads.py AFTER)
 
 
 def tube(im, mask, col, power=1.0):
@@ -561,8 +320,8 @@ def sprayed(im, m, col):
 
 def spoiled(key):
     """The poster still hangs, but nobody reads it now."""
-    text, col, more = SPOILED[key]
-    im = Image.open(os.path.join(S.OUT, key + ".webp")).convert("RGBA")
+    under, text, col, more = SPOILED[key]
+    im = Image.open(os.path.join(S.OUT, under + ".webp")).convert("RGBA")
     face = np.asarray(im.getchannel("A"))
     w, h = im.size
     for t, wide, y, turn, c in more:
