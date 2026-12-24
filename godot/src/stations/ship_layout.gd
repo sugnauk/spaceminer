@@ -141,6 +141,12 @@ const GROWN := {
 	"cantor": {"k": 1.5, "aft": 2.9, "folded": 0.6, "tail": 2.9},
 	"chorale": {"k": 1.25, "aft": 1.0, "tail": 3.7, "wide": 2.2},
 	"arbour": {"k": 1.4, "aft": 6.2},
+	"merlin": {"k": 1.6, "aft": 0.75},
+	"goshawk": {"k": 1.31, "aft": 3.75},
+	"gyrfalcon": {"aft": 11.0},
+	"buckler": {"k": 1.6, "aft": 1.0},
+	"mace": {"k": 1.3, "aft": 3.0},
+	"claymore": {"aft": 5.0},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.
