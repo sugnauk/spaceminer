@@ -4,3 +4,4 @@ bump: minor
 - Each has its own interior and nose: a falconer's loft, a perfumery, an ice rink, a shield painter's, a smithy and a distillery.
 - Hangar bays are a little wider, so ships with long wings fit.
 - When you board a ship, the hull round its rooms keeps its shape instead of vanishing in patches.
+- Cargo aboard a drifting ship no longer blocks the only door out of the hold.
