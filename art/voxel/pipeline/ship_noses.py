@@ -21,6 +21,7 @@ Places are in tiles: x from the ship's centre line, y down from the front of
 the deck (rows under 0 are ahead of it, inside the hull). Heights are voxels
 over the deck, 32 to the tile.
 """
+import glob
 import importlib
 import json
 import math
@@ -72,6 +73,10 @@ def outline(key, size=None):
     cols = min(max(int(man["h"] * fine * k * h.get("deck_w", 0.85)), 3), 21)
     cols -= cols % 2 == 0
     rows = min(max(int(math.floor(man["w"] * fine * k + 0.5)) - 1, 5), 64)
+    for f in glob.glob(os.path.join(ROOT, "godot/src/stations/ship_decks*.gd")):         # a deck that brings its own size
+        own = re.search(r'^\t"%s": \{\n\t\t"size": \[(\d+), (\d+)\], "own": true' % key, open(f).read(), re.M)
+        if own:
+            cols, rows = int(own.group(1)), int(own.group(2))
     cols, rows = size or (cols, rows)
     u = k * g.get("k", 1.0) * fine
     ahead = max(0.0, man["w"] * u - rows - 2) * 0.5 - g.get("aft", 0.0)
@@ -801,7 +806,7 @@ SIDES = {"seeker": ("hlx", 2.3, seeker_side), "broadsword": ("war", 2.3, broadsw
          "nightjar": ("umb", 2.3, nightjar_side), "nomad": ("hlx", 2.3, nomad_side)}
 
 
-MORE = ("ship_noses_hull", "ship_noses_bay", "ship_noses_small", "ship_noses_large", "ship_noses_thessil")
+MORE = ("ship_noses_hull", "ship_noses_bay", "ship_noses_small", "ship_noses_large", "ship_noses_thessil", "ship_noses_cut")
 
 
 def models(want=()):

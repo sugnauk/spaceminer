@@ -3529,11 +3529,23 @@ func gen_ship_cargo():
 			lots.append([str(k), units])
 	# spread the stacks through the hold rather than packing the first row
 	for i in range(lots.size()):
-		var p: Vector2 = spots[int(float(i) * float(spots.size()) / float(lots.size()))]
+		var p := _stack_spot(spots, int(float(i) * float(spots.size()) / float(lots.size())))
 		var units: int = lots[i][1]
 		var size := "1x1" if units <= cu else ("1x2" if units <= cu * 2 else "2x2")
 		cargo.append({"i": cargo.size(), "p": p, "k": "cargo:" + str(lots[i][0]), "n": units, "size": size, "tagged": false, "gone": false})
 		covers.append(Rect2(p - Vector2(9, 7), Vector2(18, 14)))
+
+## Where a stack goes: the spot at i, or on a drawn deck (whose doors aren't
+## all on the aisle) the next one along that doesn't shut a way through.
+func _stack_spot(spots: Array, i: int) -> Vector2:
+	if layout == null or layout.drawn.is_empty():
+		return spots[i]
+	for k in range(mini(8, spots.size())):
+		var p: Vector2 = spots[(i + k) % spots.size()]
+		var box := Rect2(p - Vector2(9, 7), Vector2(18, 14))
+		if not covers.any(func(c): return (c as Rect2).intersects(box)) and layout.leaves_way(covers + [box]):
+			return p
+	return spots[i]
 
 ## Room in your hold for a stack, after what's already tagged.
 func tag_room(cg: Dictionary) -> int:
