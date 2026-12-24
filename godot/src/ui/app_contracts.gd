@@ -232,7 +232,7 @@ func _cargo(out: Array):
 	for j in m.st().jobs:
 		var jj: Dictionary = j
 		var tl: float = m.time_left(jj)
-		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), "cargo", "Haul %d %s to %s" % [int(jj.n), m.goods_name(str(jj.res)), g.universe.station_name(int(jj.to))],
+		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), "cargo", "Haul %d %s to %s" % [int(jj.n), m.load_name(jj), g.universe.station_name(int(jj.to))],
 			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
 		e.src = jj
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
@@ -256,7 +256,7 @@ func _cargo(out: Array):
 		var oo: Dictionary = o
 		var tw: String = str(m.TWIST_TEXT[oo.twist])
 		var sl: String = g.sruns.label(oo) if g.get("sruns") != null else ""
-		var e := _e("cargo:o%d" % int(oo.id), "cargo", "%s %d %s to %s" % [sl + ":" if sl != "" else "Haul", int(oo.n), m.goods_name(str(oo.res)), g.universe.station_name(int(oo.to))],
+		var e := _e("cargo:o%d" % int(oo.id), "cargo", "%s %d %s to %s" % [sl + ":" if sl != "" else "Haul", int(oo.n), m.load_name(oo), g.universe.station_name(int(oo.to))],
 			g.fmt(float(oo.pay)) + " CR", "%d jump%s%s" % [int(oo.hops), "" if int(oo.hops) == 1 else "s", ("  ·  " + tw) if tw != "" else ""], false)
 		e.src = oo
 		e.fac = str(oo.get("fac", ""))

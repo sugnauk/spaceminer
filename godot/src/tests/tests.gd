@@ -99,6 +99,7 @@ const GROUPS := {
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
 	"mining": "res://src/tests/tests_mining.gd",
+	"cargo": "res://src/tests/tests_cargo.gd",
 	"freight": "res://src/tests/tests_freight.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",

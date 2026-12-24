@@ -41,6 +41,25 @@ func build_trade(body: VBoxContainer):
 	var ev: String = m.event_text(si)
 	if ev != "":
 		body.add_child(ui.lbl("Station event: " + ev, 8, ui.C_GOLD))
+	_deals(body)
+	# v0.173: mined ore sells only on a station market; stage 2 of the UI
+	# overhaul moved the selling to the bay's cargo screen (prices shown here)
+	var ind = g.industry
+	if ind.hold_ore() > 0:
+		body.add_child(ui.header("Mined ore aboard"))
+		if at:
+			body.add_child(ui.lbl("Refine it here: fewer units that sell for more. Quick wastes half of it, slow a third.", 8, ui.C_DIM))
+		var og := Page.grid(ui, 240.0, 5)
+		body.add_child(og)
+		for i in range(g.S.cargo.size()):
+			var n := int(g.S.cargo[i])
+			if n <= 0:
+				continue
+			var lock: String = ind.hold_lock(i) if at else "Dock to sell"
+			og.add_child(Page.card(ui, Page.cell_w(og), {"icon": "ore", "col": Color(str(g.db.res(i).get("color", "#9fb4c8"))), "title": str(g.db.res(i).name), "tag": "×%d" % n,
+				"sub": "Sell at your bay" if lock == "" else lock, "chips": ([["%s CR each" % g.fmt(ind.hold_price(i)), Style.GOLD]] if lock == "" else []) + ([["%d refined" % int(g.refinery.refined(i).n), Style.GOOD]] if int(g.refinery.refined(i).n) > 0 else []),
+				"acts": _refine_acts(i) if at else []}))
+	_batches(body)
 	# task 8.1: goods grouped by tier, each with the station's stock
 	var cat := ""
 	var gr: GridContainer = null
@@ -54,20 +73,6 @@ func build_trade(body: VBoxContainer):
 			gr = Page.grid(ui, 300.0, 4)
 			body.add_child(gr)
 		gr.add_child(_good_card(k, si, at, Page.cell_w(gr)))
-	# v0.173: mined ore sells only on a station market; stage 2 of the UI
-	# overhaul moved the selling to the bay's cargo screen (prices shown here)
-	var ind = g.industry
-	if ind.hold_ore() > 0:
-		body.add_child(ui.header("Mined ore aboard"))
-		var og := Page.grid(ui, 240.0, 5)
-		body.add_child(og)
-		for i in range(g.S.cargo.size()):
-			var n := int(g.S.cargo[i])
-			if n <= 0:
-				continue
-			var lock: String = ind.hold_lock(i) if at else "Dock to sell"
-			og.add_child(Page.card(ui, Page.cell_w(og), {"icon": "ore", "col": Color(str(g.db.res(i).get("color", "#9fb4c8"))), "title": str(g.db.res(i).name), "tag": "×%d" % n,
-				"sub": "Sell at your bay" if lock == "" else lock, "chips": [["%s CR each" % g.fmt(ind.hold_price(i)), Style.GOLD]] if lock == "" else []}))
 	var hv: float = m.hold_value()
 	if hv > 0.0:
 		var ins: float = float(m.st().insured)
@@ -79,7 +84,7 @@ func build_trade(body: VBoxContainer):
 	var cw := Page.cell_w(cg)
 	for j in m.st().jobs:
 		var tl: float = m.time_left(j)
-		cg.add_child(Page.card(ui, cw, {"icon": GOOD_ICONS.get(str(j.res), "crate"), "col": Style.GOOD, "title": "%d %s" % [int(j.n), m.goods_name(str(j.res))], "tag": g.fmt(m.payout(j)) + " CR", "tag_col": Style.GOLD,
+		cg.add_child(Page.card(ui, cw, {"icon": GOOD_ICONS.get(str(j.res), "crate"), "col": Style.GOOD, "title": "%d %s" % [int(j.n), m.load_name(j)], "tag": g.fmt(m.payout(j)) + " CR", "tag_col": Style.GOLD,
 			"sub": "To %s" % g.universe.station_name(int(j.to)), "chips": [["ACTIVE", Style.GOOD]] + ([["%ds left" % int(tl), Style.BAD if tl < 60.0 else Style.GOLD]] if tl < INF else [])}))
 	if at:
 		for o in m.offers(si):
@@ -90,7 +95,7 @@ func build_trade(body: VBoxContainer):
 			if str(o.twist) == "smuggle" and g.get("smuggling") != null:
 				lines.append([g.smuggling.run_text(o), Style.DIM])
 			var no_room: bool = (m.smuggle_room() if str(o.twist) == "smuggle" else m.room()) < int(o.n)
-			cg.add_child(Page.card(ui, cw, {"icon": GOOD_ICONS.get(str(o.res), "crate"), "title": "%d %s" % [int(o.n), m.goods_name(str(o.res))], "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
+			cg.add_child(Page.card(ui, cw, {"icon": GOOD_ICONS.get(str(o.res), "crate"), "title": "%d %s" % [int(o.n), m.load_name(o)], "tag": g.fmt(float(o.pay)) + " CR", "tag_col": Style.GOLD,
 				"sub": "To %s" % g.universe.station_name(int(o.to)), "lines": lines,
 				"chips": [["%d jump%s" % [int(o.hops), "" if int(o.hops) == 1 else "s"], Style.CYAN]] + ([[tw, Style.GOLD]] if tw != "" else []),
 				"acts": [ui.btn("Accept", func(): m.accept(int(o.id)), no_room, "Not enough room in the hold" if no_room else "", 8)]}))
@@ -117,6 +122,70 @@ func build_trade(body: VBoxContainer):
 				if pr > 0.0:
 					chips.append(["%s %s %s" % ["Sells" if side == 0 else "Buys", str(m.GOODS[k].name).split(" ")[-1], g.fmt(pr)], Style.DIM if kn.stale else (Style.CYAN if side == 0 else Style.GOLD)])
 		pg.add_child(Page.card(ui, Page.cell_w(pg), {"icon": "exchange", "px": Vector2(40, 40), "dim": bool(kn.stale), "title": g.universe.station_name(s2), "tag": _age(float(kn.age)) + (", stale" if kn.stale else ""), "tag_col": Style.DIM, "chips": chips}))
+
+## What is worth flying for right now (careers/deals.gd).
+func _deals(body: VBoxContainer):
+	var ui = g.ui
+	var m = g.merchant
+	var here: int = m.here_si()
+	var ds: Array = g.deals.list().slice(0, 4)
+	if ds.is_empty():
+		return
+	body.add_child(ui.header("Deals right now"))
+	var gr := Page.grid(ui, 380.0, 2)
+	body.add_child(gr)
+	for d in ds:
+		var glut: bool = float(m.EVENTS.get(str(d.kind), 1.0)) < 1.0
+		var from: String = "here" if int(d.buy) == here else "at " + g.universe.station_name(int(d.buy))
+		var to: String = "here" if int(d.sell) == here else "at " + g.universe.station_name(int(d.sell))
+		var go: int = int(d.buy) if int(d.buy) != here and int(m.st().hold.get(str(d.k), 0)) <= 0 else int(d.sell)
+		var n: int = mini(m.room(), int(d.stock))
+		var c := Page.card(ui, Page.cell_w(gr), {"icon": GOOD_ICONS.get(str(d.k), "crate"), "col": Style.GOLD, "title": m.goods_name(str(d.k)), "tag": "+%s CR each" % g.fmt(float(d.pays) - float(d.cost)), "tag_col": Style.GOOD,
+			"sub": g.deals.clock(d),
+			"lines": [["Buy %s for %s CR" % [from, g.fmt(float(d.cost))], Style.CYAN], ["Sell %s for %s CR" % [to, g.fmt(float(d.pays))], Style.GOLD]],
+			"chips": [["%s: %s" % ["Too much of it" if glut else str(m.EVENT_NAMES.get(str(d.kind), str(d.kind).capitalize())), g.universe.station_name(int(d.buy if glut else d.sell))], Style.DIM], ["%d jump%s" % [int(d.hops), "" if int(d.hops) == 1 else "s"], Style.DIM]],
+			"acts": ([ui.btn("Buy %d" % n, func(): m.buy(str(d.k), n), n <= 0, "No room in the hold" if n <= 0 else "", 8)] if int(d.buy) == here and m.docked() else [])
+				+ ([ui.btn("Show on the map", func(): _show_system(go), false, "", 8)] if go != here else [])})
+		ui.add_live(c.get_meta("sub"), func(): return g.deals.clock(d))
+		gr.add_child(c)
+
+func _show_system(si: int):
+	var ui = g.ui
+	if ui.gmap.is_empty():
+		ui.Galaxy.new(g).free()
+	ui.gmap.sys = si
+	ui.gmap.level = 1.0
+	ui.open("galaxy")
+
+func _refine_acts(i: int) -> Array:
+	var ui = g.ui
+	var rf = g.refinery
+	var no: String = rf.lock(i)
+	var out: Array = []
+	for how in rf.WAYS:
+		var p: Dictionary = rf.plan(i, how)
+		out.append(ui.btn("%s: +%d%%, %d min" % [rf.WAYS[how].name, roundi((float(rf.WAYS[how].pay) - 1.0) * 100.0), ceili(float(p.t) / 60.0)], func(): rf.start(i, how), no != "", no if no != "" else
+			"%d raw units become %d. They sell for about %s CR here, against %s CR raw." % [int(p.raw), int(p.n), g.fmt(roundf(float(p.cr))), g.fmt(roundf(float(p.was)))], 8))
+	return out
+
+func _batches(body: VBoxContainer):
+	var ui = g.ui
+	var rf = g.refinery
+	var bs: Array = rf.st().batches
+	if bs.is_empty():
+		return
+	body.add_child(ui.header("Refinery"))
+	var gr := Page.grid(ui, 300.0, 4)
+	body.add_child(gr)
+	for b in bs:
+		var no: String = rf.take_lock(b)
+		var say := func(): return "Ready at %s" % g.universe.station_name(int(b.si)) if rf.left(b) <= 0.0 else "%d:%02d left at %s" % [int(rf.left(b)) / 60, int(rf.left(b)) % 60, g.universe.station_name(int(b.si))]
+		var c := Page.card(ui, Page.cell_w(gr), {"icon": "ingot", "col": Color(str(g.db.res(int(b.i)).get("color", "#9fb4c8"))), "title": str(g.db.res(int(b.i)).name), "tag": "×%d" % int(b.n), "sub": say.call(),
+			"bar": clampf(1.0 - rf.left(b) / maxf(1.0, float(b.ready) - float(b.t0)), 0.0, 1.0),
+			"chips": [["%s, from %d raw" % [str(rf.WAYS[b.how].name), int(b.raw)], Style.DIM]],
+			"acts": [ui.btn("Take it", func(): rf.take(b), no != "", no, 8)]})
+		ui.add_live(c.get_meta("sub"), say)
+		gr.add_child(c)
 
 ## One commodity at this station: what it costs against its usual price, how
 ## full the station's store is, and what you can do with it.

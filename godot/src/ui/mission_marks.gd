@@ -134,7 +134,7 @@ func _cargo(out: Array):
 			continue
 		var wi: int = g.universe.station_planet(to)
 		var key := "cargo:%s" % str(j.get("id", j.get("res", "")))
-		out.append(_t(key, "Haul %d %s to %s" % [int(j.n), m.goods_name(str(j.res)), g.universe.station_name(to)], _cat_col("cargo"), wi, Vector2.ZERO,
+		out.append(_t(key, "Haul %d %s to %s" % [int(j.n), m.load_name(j), g.universe.station_name(to)], _cat_col("cargo"), wi, Vector2.ZERO,
 			"DELIVER: " + str(g.universe.station_name(to)).to_upper(), "station"))
 
 func _plots(out: Array):

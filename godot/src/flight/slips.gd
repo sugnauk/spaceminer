@@ -16,6 +16,7 @@ const SLIPS := {
 	"crash": ["ship", 0.05, 6.5, "You hit something at speed: {v}% of the hull", "Let go of the boost near rocks and stations."],
 	"blowout": ["alert", 1.0, 6.2, "You let {n} hot rocks blow up beside you", "Let go of the trigger when a rock turns red, and it cools down."],
 	"strike": ["alert", 2.0, 5.8, "{n} bolts from a storm rock came down your beam", "Let go of the trigger when a storm rock flares, and go on once it has struck."],
+	"cargo": ["alert", 1.0, 5.9, "You let {n} dangerous loads go off aboard", "Watch the card on the left: fly the way the load needs, or leave it at the station."],
 	"burst": ["alert", 1.0, 6.1, "You were beside {n} molten rocks when they burst", "A molten rock bursts a few seconds after it breaks. Get outside the ring, then come back for the ore."],
 	"low": ["alert", 6.0, 6.0, "You kept fighting for {t} with the hull under 30%", "Under a third of the hull, run. She patches herself up once nobody is shooting."],
 	"vents": ["gear", 1.0, 5.5, "You never used the {n} vent charges you had left", "Venting puts out every fire at once. The charges are filled again when you dock."],
