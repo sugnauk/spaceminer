@@ -5,6 +5,9 @@ extends RefCounted
 ## module to sell or repair it.
 
 const Style := preload("res://src/ui/ui_style.gd")
+const Page := preload("res://src/ui/page_kit.gd")
+const PageStage := preload("res://src/ui/page_stage.gd")
+const Models := preload("res://src/ui/page_model.gd")
 const Outposts := preload("res://src/planets/outposts.gd")
 
 static var view := -1        # the claim's planet being planned (-1: where you are, or your first)
@@ -26,8 +29,8 @@ static func build(ui, body: VBoxContainer):
 				view = here
 				pick = ""
 				sel = -1, lock != "", "A flat plot with ore seams, and a new landing site on this planet", 8)
-		cb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		body.add_child(cb)
+		body.add_child(Page.card(ui, minf(w, 520.0), {"px": Vector2(150, 104), "title": "Land claim", "tag": g.fmt(op.claim_cost(here)) + " CR", "tag_col": Style.GOLD,
+			"sub": "A flat plot with ore seams, and a new landing site on this planet", "acts": [cb]}.merged(Models.pic("vx_struct_outpost"))))
 	if op.claims().is_empty():
 		body.add_child(ui.lbl("No outposts yet.", 8, Style.DIM))
 		return
@@ -131,28 +134,30 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 	if not off.is_empty():
 		body.add_child(ui.lbl("%d module(s) knocked offline by raiders: click one to repair it." % off.size(), 8, Style.BAD))
 	body.add_child(ui.header("Modules"))
+	var grid := Page.grid(ui, 330.0, 3)
+	body.add_child(grid)
 	for k in Outposts.SHOP_ORDER:
 		var key: String = k
 		var m3: Dictionary = Outposts.MODULES[key]
 		var sz: Vector2i = Outposts.size_of(key)
 		var pwr: int = op.module_power(wi, key)
 		var lif: int = op.module_life(wi, key)
-		var bits := "%s CR  ·  %dx%d" % [g.fmt(float(m3.cost)), sz.x, sz.y]
+		var chips: Array = [["%d×%d" % [sz.x, sz.y], Style.CYAN]]
 		if pwr != 0:
-			bits += "  ·  %+d power" % pwr
+			chips.append(["%+d power" % pwr, Style.GOOD if pwr > 0 else Style.GOLD])
 		if lif != 0:
-			bits += "  ·  %+d life" % lif
+			chips.append(["%+d life" % lif, Style.GOOD if lif > 0 else Style.GOLD])
 		var spots: Array = op.free_spots(wi, key)
 		var why := ""
 		if spots.is_empty():
 			why = op.place_lock(wi, key, 0, 0)
 			if why == "" or why.begins_with("That space") or why.begins_with("Keep") or why.begins_with("Drills"):
 				why = "No room for it"
-		var b: Button = ui.btn("%s  ·  %s%s" % [str(m3.name), bits, ("  ·  " + why) if why != "" else ""], func():
+		var b: Button = ui.btn("Place", func():
 			pick = key
-			sel = -1, why != "", str(m3.desc), 8)
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		body.add_child(b)
+			sel = -1, why != "", why, 8)
+		grid.add_child(Page.card(ui, Page.cell_w(grid), {"px": Vector2(104, 84), "title": str(m3.name), "tag": g.fmt(float(m3.cost)) + " CR", "tag_col": Style.GOLD, "sub": str(m3.desc), "dim": why != "",
+			"chips": chips, "lines": [[why, Style.BAD]] if why != "" else [], "acts": [b]}.merged(Models.of("outpost", key))))
 	var rs: Array = op.recipes_here(wi)
 	if not rs.is_empty():
 		var names: Array = []
@@ -163,7 +168,7 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 
 ## The plot: GW x GH cells, seams, modules and (while placing) green spots.
 class PlotMap extends Control:
-	const PX := 40.0
+	const PX := 52.0
 	var g
 	var wi := -1
 	var spots := {}
@@ -178,6 +183,14 @@ class PlotMap extends Control:
 		if str(ui_s.pick) != "":
 			for q in g.outposts.free_spots(wi, str(ui_s.pick)):
 				spots[q] = true
+		# every module stands on its squares
+		for cl in g.outposts.cells(wi):
+			var m := Models.of("outpost", str(cl.key))
+			var r := cell_rect(Vector2i(int(cl.x), int(cl.y)), Outposts.size_of(str(cl.key)))
+			var s := PageStage.slot(m.model, m.spec.merged({"room": 1.05, "dim": 0.0 if bool(cl.get("on", true)) else 0.6}, true), r.size)
+			s.position = r.position
+			s.size = r.size
+			add_child(s)
 
 	func cell_rect(q: Vector2i, s := Vector2i.ONE) -> Rect2:
 		return Rect2(Vector2(q) * PX + Vector2(3, 3), Vector2(s) * PX - Vector2(2, 2))
@@ -194,17 +207,14 @@ class PlotMap extends Control:
 			var r := cell_rect(Vector2i(int(sm.x), int(sm.y)))
 			var c := r.get_center()
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -9), c + Vector2(9, 0), c + Vector2(0, 9), c + Vector2(-9, 0)]), Color(0.95, 0.75, 0.3, 0.8))
-		var f: Font = g.ui.ui_bold
 		for cl in op.cells(wi):
 			var key := str(cl.key)
 			var r2 := cell_rect(Vector2i(int(cl.x), int(cl.y)), Outposts.size_of(key))
 			var col := Color(str(Outposts.MODULES[key].col))
 			var on := bool(cl.get("on", true))
-			draw_rect(r2, col.darkened(0.35) if on else Color(0.25, 0.08, 0.08))
+			draw_rect(r2, Color(col.darkened(0.45), 0.7) if on else Color(0.25, 0.08, 0.08))
 			var hot: bool = int(cl.id) == int(ui_s.sel)
 			draw_rect(r2, col.lightened(0.3) if hot else (col if on else Color("#ff5d5d")), false, 2.0 if hot else 1.0)
-			var ab := str(Outposts.MODULES[key].name).substr(0, 4).to_upper()
-			draw_string(f, r2.position + Vector2(3, 14), ab, HORIZONTAL_ALIGNMENT_LEFT, r2.size.x - 4, 9, Color.WHITE if on else Color("#ff9a9a"))
 
 	func _gui_input(e: InputEvent):
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:

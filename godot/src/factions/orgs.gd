@@ -143,7 +143,8 @@ func rank(k: String) -> int:
 	return r
 
 func rank_name(k: String) -> String:
-	return g.reputation.RANKS[rank(k)]
+	var kin: String = g.kith.race_of(k)
+	return g.reputation.RANKS[rank(k)] if kin == "" else g.kith.rank_name(kin)
 
 func hostile(k: String) -> bool:
 	return known(k) and rank(k) == 0
@@ -155,6 +156,8 @@ func progress(k: String) -> float:
 	return clampf((value(k) - lo) / maxf(1.0, hi - lo), 0.0, 1.0)
 
 func next_text(k: String) -> String:
+	if g.kith.race_of(k) != "":
+		return g.kith.next_text(g.kith.race_of(k))
 	var r := rank(k)
 	if r >= STEPS.size():
 		return "Top rank"
@@ -166,7 +169,7 @@ func change(k: String, pts: float, why := "") -> float:
 		return 0.0
 	var before := rank(k)
 	var v := value(k)
-	var nv := clampf(v + pts, float(RANGE[0]), float(RANGE[1]))
+	var nv := clampf(v + pts, float(RANGE[0]), minf(float(RANGE[1]), g.kith.cap(k)))
 	if nv == v:
 		return 0.0
 	st().rep[k] = nv
@@ -177,7 +180,7 @@ func change(k: String, pts: float, why := "") -> float:
 			lg.pop_front()
 	var after := rank(k)
 	if after != before and why != "" and not g.smoke:
-		g.notify("%s: you are now %s (%s)" % [name_of(k), g.reputation.RANKS[after], why], Color("#c79bff") if after > before else Color("#ff8a4a"))
+		g.notify("%s: you are now %s (%s)" % [name_of(k), rank_name(k), why], Color("#c79bff") if after > before else Color("#ff8a4a"))
 	return nv - v
 
 ## Everyone in system si who `earns` this event gains (once each).

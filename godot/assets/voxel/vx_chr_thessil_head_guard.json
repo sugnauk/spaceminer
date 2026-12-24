@@ -1,0 +1,15 @@
+{
+ "name": "vx_chr_thessil_head_guard",
+ "voxel": 1.5,
+ "w": 44,
+ "h": 34,
+ "pad": 1,
+ "depth": 29,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.25,
+ "true_shade": true,
+ "base": 52
+}

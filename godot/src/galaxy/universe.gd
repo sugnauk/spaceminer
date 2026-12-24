@@ -522,7 +522,7 @@ func _step_spool(dt: float):
 ## Burn drive fuel for a trip that has just started.
 func burn(to_wi: int, amount := -1.0):
 	var s := st()
-	s.drive = maxf(0.0, float(s.drive) - (amount if amount >= 0.0 else drive_cost(to_wi)))
+	s.drive = maxf(0.0, float(s.drive) - (amount if amount >= 0.0 else drive_cost(to_wi)) * g.crew.fuel_k())
 	s.trips = int(s.trips) + 1
 
 ## Fill the drive tank at a station or fuel stop. Returns credits spent.

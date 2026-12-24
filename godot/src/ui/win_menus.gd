@@ -122,6 +122,11 @@ func build_settings():
 					g.settings.render = rmodes[i]
 					g.saver.save_settings()
 					g.render_scale.apply())))
+			var amodes := ["full", "light", "off"]
+			ui.body.add_child(ui.setting_row("Atmosphere", "Moving light, glow, haze and dust in the air. Light leaves out the haze and dust, for slower computers.",
+				ui.option(["Full", "Light", "Off"], maxi(0, amodes.find(str(g.settings.get("air", "full")))), func(i):
+				g.settings.air = amodes[i]
+				g.saver.save_settings())))
 			var fleets := [0, 40, 60, 80, 120]
 			ui.body.add_child(ui.setting_row("Fleet battle size", "Warships in the air at once in a fleet battle. Auto is %d here; more needs a faster computer." % (g.battle.CAP_WEB if OS.has_feature("web") else g.battle.CAP),
 				ui.option(["Auto", "40", "60", "80", "120"], maxi(0, fleets.find(int(g.settings.get("battle_ships", 0)))), func(i):

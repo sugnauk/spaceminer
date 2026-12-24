@@ -3,7 +3,8 @@ extends RefCounted
 ## tint slots (voxel.gd set_tint) are nearly all spoken for, so these have two
 ## rows of their own in the tints texture and need no slot: a put() tinted
 ## with cloth() or skin() paints a model's orange / orange2 with one of them.
-## Keep each list to its share of the 64 columns (SKIN_AT and up are skins).
+## Keep each list to its share of the 64 columns (HAIR_AT and up is hair, SKIN_AT
+## and up are skins).
 
 const SKIN_AT := 40
 
@@ -20,6 +21,14 @@ const SKIN := [
 	["#9a6440", "#774228"], ["#7f4f33", "#5f331f"], ["#6e4428", "#502c18"], ["#573420", "#3e2114"], ["#4a2c1a", "#341c10"],
 ]
 const ORANGE := 18              # a prisoner's jumpsuit
+## [hair, its shaded locks], for heads put together from the player's own hair
+## styles (crew_look.gd): columns HAIR_AT and up.
+const HAIR_AT := 27
+const HAIR := [
+	["#1a1410", "#0d0a08"], ["#3a2416", "#24150c"], ["#6a4220", "#482b13"], ["#b07a3a", "#835726"], ["#e0c070", "#b3934a"], ["#d8d8d8", "#a6a8ae"],
+	["#a8301c", "#7a2013"], ["#74787e", "#53565b"], ["#3a8fd8", "#27659b"], ["#d03a8a", "#952862"], ["#8a4ad0", "#613294"], ["#2ab8a0", "#1d8472"],
+]
+const HAIR_NATURAL := 8         # the first of them; the rest is dye
 
 const WORN := 0.9               # green of a tint that means "r is a wardrobe column"
 const ROW := 3                  # first of the two rows (voxel.gd _init)
@@ -30,10 +39,15 @@ static func cloth(i: int, flash := 0.0) -> Color:
 static func skin(i: int, flash := 0.0) -> Color:
 	return Color(float(SKIN_AT + posmod(i, SKIN.size())) / 255.0, WORN, flash, 1.0)
 
+static func hair(i: int, flash := 0.0) -> Color:
+	return Color(float(HAIR_AT + posmod(i, HAIR.size())) / 255.0, WORN, flash, 1.0)
+
 ## Fill the two rows of a voxel layer's tints image.
 static func fill(img: Image):
 	for y in range(2):
 		for i in range(CLOTH.size()):
 			img.set_pixel(i, ROW + y, Color(CLOTH[i][y]))
+		for i in range(HAIR.size()):
+			img.set_pixel(HAIR_AT + i, ROW + y, Color(HAIR[i][y]))
 		for i in range(SKIN.size()):
 			img.set_pixel(SKIN_AT + i, ROW + y, Color(SKIN[i][y]))

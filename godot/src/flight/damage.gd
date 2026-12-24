@@ -490,7 +490,7 @@ func spot_pos(layout, id: String) -> Vector2:
 	if absf(off) < 0.3:
 		r = roundf(r) + (0.3 if off >= 0.0 else -0.3)
 	var dx := -0.28 if i % 2 == 0 else 0.28
-	return layout.tile(layout.cc + dx, r)
+	return layout.clear_near(layout.tile(layout.cc + dx, r))
 
 func in_space() -> bool:
 	return g.get("aboard") != null and g.aboard.active()

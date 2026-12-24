@@ -49,7 +49,7 @@ FLAGS = ("pack_mule",)
 WALKS = ("idle", "walk0", "walk0h", "walk1", "walk1h")
 
 
-def piece(grid, kind):
+def piece(grid, kind, book=None):
     m = S._model()
     m.g[:] = grid
     ii, jj, kk = np.nonzero(m.g)
@@ -57,6 +57,7 @@ def piece(grid, kind):
     hy = int(max(F.SY // 2 - jj.min(), jj.max() + 1 - F.SY // 2))
     z0, z1 = int(kk.min()), int(kk.max()) + 1
     out = V.Model(hx * 2, hy * 2, z1)
+    out.book = book
     cx, cy = F.SX // 2, F.SY // 2
     out.g = m.g[cx - hx:cx + hx, cy - hy:cy + hy, :z1].copy()
     out.extra = dict(m.extra)
@@ -143,7 +144,7 @@ def main():
                 (folk.crop(m) if name.startswith("folk_") else m).export("vx_bare_" + name, blend=False, preview=False)
                 n += 1
         for kind, g in pieces.items():
-            piece(g, kind).export("vx_cloth_%s_%s" % (owner, kind), blend=False, preview=False)
+            piece(g, kind, m.book).export("vx_cloth_%s_%s" % (owner, kind), blend=False, preview=False)
             n += 1
         if pieces:
             print(owner, " ".join(pieces))

@@ -2,7 +2,7 @@ extends RefCounted
 ## The Oruun Quarter: a fifth deck on top of a human station where Oruun
 ## families live (exchange.gd builds it as one more floor, reached by the
 ## same lift; docs/SYSTEMS.md "The Oruun"). A street of homes runs along the
-## mezzanine, with the Envoy's House (a contract desk) and the Listening
+## mezzanine, with the Envoy's House (kith_desk.gd: their work and gifts) and the Listening
 ## Room open among them. Below are the Low Kitchen (three dishes), the court
 ## of the Great Chime, the workshop with the technology the Oruun share, and
 ## a garden along a stream.
@@ -14,6 +14,7 @@ extends RefCounted
 const Cast := preload("res://src/onfoot/cast.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
+const Thessil := preload("res://src/stations/thessil.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 
 ## Systems whose capital station has a quarter.
@@ -22,7 +23,8 @@ const ID := "quarter"
 const KIT := "oruun"
 const FLOOR := {"id": ID, "name": "ORUUN QUARTER", "lv": 5, "w": 48, "stairs": [12, 27, 42], "crowd": 34, "sub": "Homes · kitchen · workshop · envoy", "isles": [], "bays": []}
 const AISLES := [4.5, 11.0, 21.0, 35.0, 45.5]
-const SHARE := 0.78             # Oruun in the quarter's crowd
+const SHARE := 0.52             # Oruun in the quarter's crowd: the door is open to everyone
+const GREEN := 0.35             # and Thessil among the rest
 const STREAM_ROW := 29
 const STREAM := [9, 46]         # its first column, and one past its last
 ## The light in here (exchange.gd light_floor).
@@ -34,7 +36,7 @@ const LILAC := Color("#a583d6")       # its colour on the area map
 const PLACES := {
 	"kitchen": {"zone": -2, "name": "The Low Kitchen", "sub": "Oruun dishes, eat in or take away", "r": [12.0, 14.0, 8.0, 5.0], "entry": [16.0, 19.4]},
 	"workshop": {"zone": -3, "name": "Resonance Workshop", "sub": "What the Oruun build, on show", "r": [36.0, 14.0, 8.0, 7.0], "entry": [40.0, 22.0]},
-	"envoy": {"zone": -4, "name": "Envoy's House", "sub": "Contract desk", "r": [14.0, 0.0, 6.0, 4.0], "entry": [17.0, 4.6]},
+	"envoy": {"zone": -4, "name": "Envoy's House", "sub": "Work for the Oruun, and what they give friends", "r": [14.0, 0.0, 6.0, 4.0], "entry": [17.0, 4.6]},
 	"listening": {"zone": -5, "name": "Listening Room", "sub": "Stories of the Oruun", "r": [34.0, 0.0, 7.0, 4.0], "entry": [37.5, 4.6]},
 	"chime": {"zone": -7, "name": "The Great Chime", "sub": "The court and its pool", "r": [22.0, 14.0, 12.0, 11.0], "entry": [28.0, 24.4]},
 }
@@ -49,16 +51,18 @@ const TALK := {
 		"The Swarm took our home worlds. The Concord opened its docks to us, and the lane wardens here gave us this deck. We remember who made room."]},
 	"envoy": {"name": "Envoy Solune", "verb": "Listen", "lines": [
 		"We hold no territory and want none. We ask for a deck, a dock and honest neighbours, and we pay for them with what we know.",
-		"The work on my desk is the station's own work. Do it well and people here will hear about it. We hear most things."]},
+		"The work on my desk is ours, and we ask it of nobody we would not eat with. Bring one delivery home whole and you are a guest here. We hear most things."]},
 	"story": {"name": "Singer Auren", "verb": "Listen", "lines": [
 		"Sit, sit. We do not write our history down. We sing it, and every singer adds one note of their own.",
 		"An Oruun ship has no engine room. It has a choir. Forty voices hold one chord and the hull moves with it. Yes, we get sore throats.",
 		"When the Vharr came we could have made weapons of sound. The old singers refused. So we left singing, all of us, on nine ships. Five arrived.",
 		"The Rustbanner Clans call us the Hummers. They think it is an insult. We have made it into quite a good song."]},
 	"glimmer": {"name": "Glimmer", "verb": "Look", "model": "vx_or_glimmer", "lines": [
-		"A small companion that floats beside its owner and hums when something valuable, or something dangerous, is close by. Oruun children get one at birth. It is not for sale: the Oruun give their tools to people they trust."]},
+		"A small companion that floats beside its owner and hums when something valuable, or something dangerous, is close by. Oruun children get one at birth. It is not for sale: the Oruun give one to a guest who has done them a kindness."],
+		"yours": "Yours has a brother. This one leans out of its glass whenever yours goes by, and the two of them hum at each other until somebody separates them."},
 	"cutter": {"name": "Resonance cutter", "verb": "Look", "model": "vx_or_cutter", "lines": [
-		"It finds the note a rock breaks at and holds it, so ore falls out whole. The makers will not sell one. They lend tools to people they have worked with, and they have not worked with you yet."]},
+		"It finds the note a rock breaks at and holds it, so ore falls out whole. The makers will not sell one. They lend tools to friends, and the Envoy keeps the list of friends."],
+		"yours": "The same as the one on your belt. The makers would like you to know that yours is slightly better, and that they argued about it."},
 	"chorus": {"name": "Chorus projector", "verb": "Look", "model": "vx_or_chorus", "lines": [
 		"Five of these singing together make a shield out of standing waves. It covers everyone nearby, not only the one who carries it. The Oruun share it with friends and never with armies."]},
 	# after the sixth ship (tools/content_act3.py), by how it ended
@@ -118,12 +122,14 @@ static func talk(item: Dictionary) -> Dictionary:
 	return TALK.get(str(item.key), {})
 
 ## The card for something you can listen to or look at.
-static func fill_info(d: Dictionary, item: Dictionary):
+static func fill_info(d: Dictionary, item: Dictionary, g = null):
 	var k := talk(item)
 	if k.is_empty():
 		return
 	d.name = str(k.name)
 	d.desc = str(k.lines[int(item.get("line", 0)) % (k.lines as Array).size()])
+	if g != null and k.has("yours") and g.kith.has(str(item.key)):
+		d.desc = str(k.yours)
 	d.verb = str(k.verb)
 	d.model = str(k.get("model", ""))
 	d.info_only = true
@@ -213,7 +219,7 @@ func _street():
 	prop("vx_or_alcove", 17.0, 0.6, Vector2(136, 14))
 	prop("vx_or_desk", 17.0, 2.7, Vector2(84, 20))
 	keeper(int(PLACES.envoy.zone), "singer", "elder", 17.0, 1.75, PI * 0.5, PLACES.envoy.r, false, "solune")
-	show(int(PLACES.envoy.zone), {"kind": "missions", "key": "legal"}, 16.2, 2.7, 16.1, 3.9)
+	show(int(PLACES.envoy.zone), {"kind": "kith", "key": "oruun"}, 16.2, 2.7, 16.1, 3.9)
 	show(int(PLACES.envoy.zone), {"kind": "oruun", "key": "envoy"}, 17.9, 2.7, 18.0, 3.9)
 	for x in [14.6, 19.4]:
 		prop("vx_or_banner", x, 1.3)
@@ -238,6 +244,7 @@ func _kitchen():
 	prop("vx_or_kitchen", 16.0, 15.2, Vector2(168, 30))
 	keeper(z, "kin", "dusk", 15.1, 16.45, PI * 0.5, PLACES.kitchen.r)
 	keeper(z, "cook", "chef", 17.6, 16.4, PI * 0.5, PLACES.kitchen.r)
+	room.keepers.back()["oruun"] = Thessil.worker("cook", rng, room.HALL_SLOT)      # a neighbour cooks here too
 	prop("vx_or_counter", 16.0, 17.5, Vector2(168, 18))
 	block(12.0, 14.6, 12.5, 17.9)
 	block(19.5, 14.6, 20.0, 17.9)
@@ -362,7 +369,7 @@ func use(d: Dictionary):
 ## A display in the quarter: a dish on the counter, a tool over its plinth.
 func draw_item(v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 	var m := str(inf.model)
-	if m == "" or str(d.item.kind) == "missions" or not v.has_sprite(m):
+	if m == "" or str(d.item.kind) == "kith" or not v.has_sprite(m):
 		return
 	var tint := Color(0, 0, 0.25 + 0.25 * sin(room.t * 8.0) if hl else 0.0, 1)
 	if str(d.item.kind) == "food":

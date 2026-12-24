@@ -201,7 +201,7 @@ func _plan_rooms():
 		rooms = Spread.rooms_of(ship)
 		doors = Spread.doors_of(rooms)
 	for d in doors:
-		d.p = ship.tile(ship.cc, d.r)
+		d.p = ship.tile(ship.door_x(int(d.r)), d.r)
 
 func room_at(p: Vector2) -> int:
 	var y: float = (p.y - ship.o.y) / T
@@ -420,9 +420,12 @@ func lines() -> Array:
 ## with the holes over it cut out. v is the layer that draws it.
 func floor_name(v, st: Array) -> String:
 	var c := Vector2i(floori((st[1].x - ship.o.x) / T), floori((st[1].y - ship.o.y) / T))
-	if not tiles.has(c) or float(st[4]) > -7500.0 + ship.o.y + ship.deck * T:
+	var here: Array = tiles.get(c, [])
+	if st.size() > 6:                    # a slab of a painted deck: every hole over it
+		var on := Rect2(st[1] - Vector2(st[6]) * T * 0.5, Vector2(st[6]) * T)
+		here = holes.filter(func(h): return not h.w.p and on.grow(float(h.r) * 2.0).has_point(h.p))
+	if here.is_empty() or float(st[4]) > -7500.0 + ship.o.y + ship.deck * T:
 		return str(st[0])
-	var here: Array = tiles[c]
 	var nm := "%s#%d" % [st[0], hash([c, here.map(func(h): return [h.p, h.r, h.w.s])])]
 	if not v.sprites.has(nm):
 		var q = read(v, str(st[0]))
@@ -465,8 +468,10 @@ static func bite(q: Dictionary, at: Vector2, c: Vector2, r: float, sd: int, hot:
 	no.fractal_octaves = 2
 	no.frequency = 0.13
 	var gap := r * 0.72                      # between beams
-	for y in range(H):
-		for x in range(W):
+	var mid := (c - at) / u + Vector2(W, H) * 0.5
+	var far := r * 3.0 / u                   # nothing past here is touched
+	for y in range(maxi(0, floori(mid.y - far)), mini(H, ceili(mid.y + far))):
+		for x in range(maxi(0, floori(mid.x - far)), mini(W, ceili(mid.x + far))):
 			var i0 := y * row + x * 4
 			if px[i0 + 3] < 128:
 				continue

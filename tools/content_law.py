@@ -270,6 +270,11 @@ ORGS = {
                         line="Burglars with good manners. They read the guest list, wait for the lights to go out and take one thing.",
                         trade=["fence"], earns=["run", "fence"], minds=["betrayal"],
                         access=[[3, "inner_circle", "Its fixers offer runs a tier harder"]]),
+    # A peaceful alien race: its ranks, work and gifts are factions/kith.gd
+    "oruun": dict(name="Oruun", kind="settlement", faction="",
+                  docks=[], reach=["crossroads"],
+                  line="Neighbours who lost their worlds to the Swarm. They work by sound, sell none of it, and give their tools to friends.",
+                  trade=[], earns=["rescue"], minds=[], access=[]),
 }
 
 def validate_law(identity_authorities):
