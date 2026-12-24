@@ -128,7 +128,7 @@ void fragment() {
 				}
 				float k = open * open * wet;
 				add += rf * 1.05 * k * (0.35 + 1.0 * pud);
-				shade = k * (0.08 + 0.26 * pud) * (1.0 - smoothstep(0.5, 0.9, min(here.r, min(here.g, here.b))));   // wet stone is darker, paint stays
+				shade = k * (0.05 + 0.26 * pud) * (1.0 - smoothstep(0.5, 0.9, min(here.r, min(here.g, here.b))));   // wet stone is darker, paint stays
 			}
 		}
 		float sky = 1.0;
