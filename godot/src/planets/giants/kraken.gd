@@ -1953,6 +1953,12 @@ func _reach_spot() -> Vector2:
 			var q: Vector2 = c + fwd().rotated((k + 1) / 2 * 0.24 * (1.0 if k % 2 else -1.0)) * r
 			if lake.firm(q, 12.0) and not sc.blocked(q, 7.0):
 				return q
+	# the ice is gone round its face: the nearest that is left, on any side
+	for r in range(112, 640, 24):
+		for k in range(24):
+			var q: Vector2 = c + fwd().rotated((k + 1) / 2 * TAU / 24.0 * (1.0 if k % 2 else -1.0)) * r
+			if lake.firm(q, 12.0) and not sc.blocked(q, 7.0):
+				return q
 	return c + fwd() * 112.0
 
 func loot() -> Array:
