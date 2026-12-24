@@ -16,9 +16,11 @@ const REACH := Vector2(190, 290) # half its width, and how far up the screen it 
 const NONE := Color(0, 0, 0, 1)
 const RIM := 128.0               # how high a blast stack's rim is, voxels (forge_stack, 166 less CUT)
 ## The form of a city -> the kind it has. Meridian has pieces of its own.
-const OF_FORM := {"crater": "forge", "spire": "prism", "dome": "frost", "fort": "pavise", "island": "crane", "isles": "ribs", "moon": "globe", "river": "mast"}
+const OF_FORM := {"crater": "forge", "spire": "prism", "dome": "frost", "fort": "pavise", "island": "crane", "isles": "screen", "moon": "globe", "river": "mast"}
+## The banners that shine in a dark place.
+const BRIGHT := ["food_burger", "ship_dreadminer", "ship_aurelia", "ship_prospector", "food_ribs", "ship_trawler"]
 ## What each kind shows. room: a banner that fits it, `of` them; hue: from, to,
-## the colour of its tubes; not: kinds it never takes; else: when none fits. Or
+## the colour of its tubes; only: none but these; not: kinds it never takes; else: when none fits. Or
 ## holo: a hologram of a ship.
 const SHOWS := {
 	"forge": {"room": Vector2(130, 214), "hue": [-0.06, 0.13], "not": "food", "else": ["shop_guns", "gun_cinderjaw"]},
@@ -26,7 +28,7 @@ const SHOWS := {
 	"frost": {"room": Vector2(124, 182), "hue": [0.38, 0.80], "else": ["shop_pharmacy", "shop_threads", "food_brew"]},
 	"pavise": {"room": Vector2(234, 150), "else": ["ship_warhammer", "ship_culverin"]},
 	"crane": {"room": Vector2(212, 134), "else": ["ship_packhorse", "ship_nightjar"]},
-	"ribs": {"room": Vector2(118, 164), "hue": [-0.12, 0.12], "not": "food", "else": ["shop_guns", "shop_decor"]},
+	"screen": {"room": Vector2(330, 210), "only": BRIGHT, "else": BRIGHT},
 	"globe": {"holo": true},
 	"mast": {"room": Vector2(188, 120), "of": 2, "else": ["ship_albatross", "ship_nightjar"]}}
 
@@ -39,7 +41,7 @@ static func draw(v, a: Dictionary, lift: float, t: float):
 		"frost": _frost(v, a, lift, t)
 		"pavise": _pavise(v, a, lift, t)
 		"crane": _crane(v, a, lift, t)
-		"ribs": _ribs(v, a, lift, t)
+		"screen": _screen(v, a, lift, t)
 		"globe": _globe(v, a, lift, t)
 		"mast": _mast(v, a, lift, t)
 
@@ -161,19 +163,16 @@ static func _crane(v, a: Dictionary, lift: float, t: float):
 	for s in [-1.0, 1.0]:
 		_light(v, p + Vector2(s * 128.0, 30), lift + 90.0, 90.0, Color(1.0, 0.3, 0.25), 0.5 + 0.4 * float(fposmod(t + s * 0.5, 2.0) < 1.0))
 
-## A banner on a plate of black shell between two ribs of bone, red light
-## under it as slow as breathing.
-static func _ribs(v, a: Dictionary, lift: float, t: float):
+## One picture, the biggest there is, with next to nothing holding it up.
+static func _screen(v, a: Dictionary, lift: float, t: float):
 	var p: Vector2 = a.p
 	var o := p.y
-	var top := lift + 8.0 * V
-	v.put("vx_ag_ribs_base", p, 0.0, 1.0, NONE, lift, o - 3.0)
-	v.put("vx_ag_ribs_back", p, 0.0, 1.0, NONE, top, o - 1.0)
-	_banner(v, a, p + Vector2(0, 4), top + (122.0 * V - Banners.height(a.pic, a.wide)) * 0.5, o)
 	for s in [-1.0, 1.0]:
-		v.put("vx_ag_ribs_rib", p + Vector2(s * 57.0, 2), 0.0 if s < 0.0 else PI, 1.0, NONE, lift + 5.0 * V, o + 1.0)
-	_light(v, p + Vector2(0, 44), lift + 60.0, 230.0, Color(1.0, 0.9, 0.78), 1.15)
-	_light(v, p + Vector2(0, 40), lift + 12.0, 150.0, Color(1.0, 0.16, 0.14), 0.7 + 0.2 * sin(t * 1.1))
+		v.put("vx_ag_screen_foot", p + Vector2(s * float(a.wide) * 0.36, 0), 0.0, 1.0, NONE, lift, o - 1.0)
+	_banner(v, a, p + Vector2(0, 4), lift + 30.0, o)
+	var glow := Banners.tube(a.pic)
+	for s in [-1.0, 0.0, 1.0]:
+		_light(v, p + Vector2(s * 110.0, 46), lift + 40.0, 190.0, glow, 0.9 + 0.08 * sin(t * 1.3 + s))
 
 ## A hologram turning inside a globe on landing legs.
 static func _globe(v, a: Dictionary, lift: float, t: float):

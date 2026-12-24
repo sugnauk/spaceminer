@@ -286,6 +286,8 @@ func _home() -> String:
 	return str(g.sites.capitals.maker(si))
 
 func _suits(n: String, how: Dictionary) -> bool:
+	if how.has("only"):
+		return how.only.has(n)
 	if n.begins_with(how.get("not", "-")) or (Banners.height(n, 1.0) > 1.3) != (how.room.y > how.room.x):
 		return false
 	var h := Banners.tube(n).h

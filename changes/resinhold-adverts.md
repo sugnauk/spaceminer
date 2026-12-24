@@ -1,3 +1,3 @@
 bump: patch
 
-- Resinhold has new giant adverts, held between two tall ribs of bone on black Vharr shell.
+- Resinhold's giant adverts are now the biggest screens in any city: one bright picture each, on two thin stilts.
