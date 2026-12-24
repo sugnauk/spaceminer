@@ -1,0 +1,21 @@
+{
+ "name": "vx_bot_sprig_walk0",
+ "voxel": 1.5,
+ "w": 94,
+ "h": 54,
+ "pad": 1,
+ "depth": 42,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    13.5,
+    0.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5,
+ "facing": "+x",
+ "eye_z": 14
+}
