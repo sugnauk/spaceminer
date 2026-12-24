@@ -1,0 +1,12 @@
+{
+ "name": "vx_gb_crab_wrist",
+ "voxel": 1.5,
+ "w": 121,
+ "h": 99,
+ "pad": 1,
+ "depth": 88,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.62
+}

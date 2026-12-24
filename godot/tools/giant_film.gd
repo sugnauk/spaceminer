@@ -16,7 +16,11 @@ extends SceneTree
 ## bay_snap_late, bay_frost, bay_spit, pant, again, death, dead. For the Storm ray put ray: in
 ## front: ray:signs, sign1, sign2, bait, camp, map, lurk, wake, pass, clap,
 ## clap_late, lash, bolts, skim, wall (into a spire), feed, overload, spent,
-## orbs, cage, cross, break, run, spin, nova, cut, death, dead. Frames count from the start of the move; you can't be
+## orbs, cage, cross, break, run, spin, nova, cut, death, dead. For the Volcano crab put crab: in front: crab:signs, sign1, sign2,
+## bait, camp, map, sleep, wake, smash, late, hammer, snip, sweep, scuttle,
+## jam (into a column), bombs, erupt, dive, tide, spray, rings, grab, held,
+## leap, open, stuck, burst, spent, break, run, bay, spin, death, dead, and
+## flood: before a move for the lava risen. Frames count from the start of the move; you can't be
 ## put down. full: a picture a frame (out_<frame>.png) at full size with the
 ## screen display instead of one sheet; out.jpg with a range of frames gives
 ## numbered pictures ready for ffmpeg.
@@ -82,7 +86,7 @@ func board():
 	m.seed = 7
 	if what in ["dead"]:
 		m.hunt.done = true
-		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"]}[kind]
+		m.hunt.broken = {"worm": ["collar", "jaws"], "hill": ["brow", "horns"], "kraken": ["arms", "eye"], "ray": ["left", "tail"], "crab": ["back", "c0"]}[kind]
 	g.ground.st().active = m
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})
@@ -360,6 +364,93 @@ func _setup_ray(h):
 			w._to(what)
 	room.player.p = spot
 
+func _setup_crab(h):
+	h.terms.read = ["tracks", "moult", "wreck"] if not what.begins_with("sign") else []
+	var c: Vector2 = h.field.get_center()
+	match what:
+		"map":
+			room.zoom = 0.42
+			spot = c
+			return
+		"signs", "sign1", "sign2":
+			spot = h.signs[{"signs": 0, "sign1": 1, "sign2": 2}[what]].p + Vector2(20, 90)
+			return
+		"bait":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(20, 54)
+			return
+		"camp":
+			spot = h.camp + Vector2(40, 30)
+			return
+		"sleep":
+			spot = w.p + Vector2(-60, 260)
+			return
+		"dead":
+			spot = w.loot_at().p
+			return
+		"wake":
+			h.phase = "bait"
+			spot = h.baits[0].p + Vector2(-60, 150)
+			h._baited(h.baits[0])
+			return
+	h.phase = "fight"
+	h.cam_k = 1.0
+	w.bitten = true
+	w.shut = false
+	if what.begins_with("flood"):
+		what = what.trim_prefix("flood")
+		h.lake.flood(1.0)
+		h.lake.rise = 1.0
+	spot = c + Vector2(40, 130)
+	w.p = spot + Vector2(-80, -205)
+	w.yaw = (spot - w.p).angle()
+	for k in w.q:
+		w.q[k] = [w.REST[k], 0.0]
+	w._plant()
+	w._settle()
+	w.changed = what in ["dive", "tide", "spray", "rings", "grab", "held", "leap", "hammer"]
+	match what:
+		"stuck":
+			w.brain.told["near"] = true
+			w._to("smash")
+			w.brain.ending = "stuck"
+			w.brain.seq = []
+			w.brain.si = 0
+		"open", "burst", "spent":
+			if what == "burst":
+				w.part.c0 = 0.0
+			w._open_up(what)
+		"jam":
+			spot = h.slabs[1].p + Vector2(130, 20)
+			w.p = h.slabs[1].p + Vector2(-330, -20)
+			w._to("scuttle")
+			w.mt = 9.0
+		"held":
+			w.grab_at = spot
+			w._seize()
+		"break":
+			w.hp = w.top * 0.6
+			w._to("break")
+		"run":
+			w.changed = true
+			w.hp = w.top * 0.25
+			w._run()
+		"bay", "spin", "death":
+			w.changed = true
+			w.hp = w.top * 0.2
+			h.phase = "last"
+			w.p = w.bay_at()
+			w.yaw = PI * 0.5
+			spot = w.p + Vector2(60, 230)
+			w.blown = what != "bay"
+			w._plant()
+			w._to(what)
+			if what == "death":
+				w._die()
+		_:
+			w._to(what)
+	room.player.p = spot
+
 func _setup_kraken(h):
 	h.terms.read = ["rig", "carcass", "dome"] if not what.begins_with("sign") else []
 	var c: Vector2 = h.field.get_center()
@@ -474,7 +565,7 @@ func _process(dt: float) -> bool:
 		OS.kill(OS.get_process_id())       # it never got going: see the log
 		return true
 	game.controls.device = "pad"
-	if kind != "worm" or w.swallow.is_empty():
+	if not (kind == "worm" and not w.swallow.is_empty() or kind == "crab" and w.holds()):
 		room.player.p = spot
 	room.aim = (w.look_at() - spot).normalized() if w.look_at() != spot else Vector2.UP
 	room.player.face = room.aim.angle()

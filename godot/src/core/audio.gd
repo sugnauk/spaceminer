@@ -238,7 +238,8 @@ func _ready():
 		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack", "giant_tell", "giant_tired", "giant_lash", "giant_wave",
 		"hill_horn", "hill_call", "hill_roar", "hill_snort", "hill_step", "hill_rise", "hill_crash", "hill_hurt", "hill_groan", "hill_death", "hill_tree",
 		"krak_crack", "krak_groan", "krak_burst", "krak_slam", "krak_splash", "krak_drip", "krak_rise", "krak_whoosh", "krak_sing", "krak_roar", "krak_hurt", "krak_cut", "krak_spit", "krak_death",
-		"ray_call", "ray_wing", "ray_charge", "ray_strike", "ray_breath", "ray_tell", "ray_clap", "ray_lash", "ray_pass", "ray_scream", "ray_orb", "ray_nova", "ray_tired", "ray_feed", "ray_hurt", "ray_cut", "ray_crash"]
+		"ray_call", "ray_wing", "ray_charge", "ray_strike", "ray_breath", "ray_tell", "ray_clap", "ray_lash", "ray_pass", "ray_scream", "ray_orb", "ray_nova", "ray_tired", "ray_feed", "ray_hurt", "ray_cut", "ray_crash",
+		"vc_burn", "vc_groan", "vc_step", "vc_raise", "vc_tell", "vc_smash", "vc_sweep", "vc_snip", "vc_scuttle", "vc_rumble", "vc_boom", "vc_bomb", "vc_splash", "vc_dive", "vc_wake", "vc_surge", "vc_spray", "vc_grab", "vc_click", "vc_crash", "vc_hurt", "vc_tired", "vc_crack", "vc_roar"]
 	for n in names:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):
