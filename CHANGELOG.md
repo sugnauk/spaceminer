@@ -2,6 +2,37 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.317.0 (2026-12-24)
+
+- A new giant beast for the big hunt: the Volcano crab, on worlds of ash and fire. Asleep it is a small volcano in a lake of lava. Watch it long enough and it looks back.
+- Fifteen attacks in changing orders over three phases: it hammers the shore with two claws that don't match, runs you down sideways, and coughs burning rock that leaves pools behind.
+- Its shell is hard. Crack a claw, get it to run into a basalt column, or wait until it erupts: then its back stands open, and you can shoot into the fire.
+- Hurt, it brings the lava up over the shore, dives, and comes up where you don't want it. If its long claw catches you, shoot until it lets go.
+- Lava on its hunting ground is real: it burns, it spreads, and it shows you the way out if you fall in.
+- Hedda knows about it too, and you may meet a Volcano crab with no contract.
+
+## v0.316.0 (2026-12-24)
+
+- Every capital city now has giant adverts of its own, standing in the market's river and behind the train at the spaceport and the showroom.
+- Each kind of city has its own design: blast furnaces pouring metal in Anvilgate, a ship hologram among crystals in Prism Reach, a banner frozen in ice in Hearthmoor, beacon towers, a harbour crane, glowing resin, a glass globe and stacked neon screens.
+- They advertise ships from the city's own maker first.
+- The Ice kraken now fights like a boss you learn: three stages, eighteen attacks, always strung together in the same few orders, and an opening to shoot after each.
+- Its arms burst up under you to a beat, cross over you, sweep one way and back, and pound rings through the ice you roll through. When they tire they lie flat: that is when to cut them.
+- With its arms cut it leaps out of the lake at you, raises a cage of arms round you, snaps with its beak, and sweeps a jet of cold that freezes the holes shut again.
+- At bay on the ice it slaps left, right and with both arms, and throws its whole body down on you.
+- Some slams, rams and bites are held back to catch an early roll. The same sound comes just before its blows. Breaking its crown, fins or an eye takes attacks away from it.
+- Rolls are quicker in this fight, a close dodge makes your shots count for more, and if you go down you wake at the camp to try again, three times.
+
+## v0.315.0 (2026-12-24)
+
+- The Hillback now fights like a boss you learn: three stages, thirteen attacks, always strung together in the same few orders, and an opening to shoot after each.
+- New attacks: it stamps after you to a beat, hooks its horns one way and back, spins right round with its tail out, and splits the ground in cracks you can stand between.
+- Once its shell has split it jumps and comes down on you, and spits hot sap off its back that burns where it lies.
+- Some charges and stamps are held back to catch an early roll. The same sound comes just before its blows.
+- After its attacks it drops to its knees, gets its horns stuck in the ground, or stands with its back open. That is when to shoot. A charge into rock still stuns it, and now ends its attack early.
+- Rolls are quicker in this fight, a close dodge makes your shots count for more, and if you go down you wake at the camp to try again, three times.
+- The Ice kraken's parts can always be reached, even when the ice has broken all round its head.
+
 ## v0.314.0 (2026-12-24)
 
 - A fire aboard now spreads from room to room until it reaches the reactor. Shut a bulkhead door, put it out by hand, or press X to vent the ship.
