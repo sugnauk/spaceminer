@@ -1,6 +1,6 @@
 extends RefCounted
 ## Linked runs (src/careers/runs.gd, stations/site_run.gd): the call, every
-## job of all five in its real place, what carries over, and what it does in
+## job of all twelve in its real place, what carries over, and what it does in
 ## the fight at the end. (dev: -- --smoke --group=runs).
 
 const Runs := preload("res://src/careers/runs.gd")
@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_run_table, test_run_call, test_run_jobs, test_run_course, test_run_carry, test_run_noise, test_run_ends, test_run_vesna, test_run_after, test_run_card]
+	return [test_run_table, test_run_call, test_run_jobs, test_run_course, test_run_carry, test_run_noise, test_run_ends, test_run_vesna, test_run_spoil, test_run_war, test_run_after, test_run_card]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -78,10 +78,10 @@ func test_run_table():
 		if not g.bosses.TABLE.has(k) or g.people.def(str(d.who)).is_empty() or not Runs.PERKS.has(k) or d.steps.size() != 3:
 			bad.append(k)
 		for sd in d.steps:
-			var known: bool = g.jobs.MINUTES.has(str(sd.type)) if str(sd.at) == "space" else (g.ground.TYPES if str(sd.at) == "orbit" else g.ground.SURFACE_TYPES).has(str(sd.type))
+			var known: bool = g.jobs.MINUTES.has(str(sd.type)) if str(sd.at) == "space" else (g.ground.TYPES.has(str(sd.type)) or g.ground.DEEP_TYPES.has(str(sd.type)) if str(sd.at) == "orbit" else g.ground.SURFACE_TYPES.has(str(sd.type)))
 			if not known or str(sd.brief) == "" or str(sd.won) == "" or not RunCard.ICONS.has(str(sd.type)):
 				bad.append("%s %s" % [k, sd.name])
-	ok(bad.is_empty() and Runs.RUNS.size() == 5, "five runs, each three known jobs from a real contact %s" % str(bad))
+	ok(bad.is_empty() and Runs.RUNS.size() == 12 and g.bosses.TABLE.keys().all(func(k): return Runs.RUNS.has(k)), "a run for each of the twelve bosses, each three known jobs from a real contact %s" % str(bad))
 
 func test_run_call():
 	var r = g.runs
@@ -134,8 +134,16 @@ func test_run_jobs():
 				var m: Dictionary = g.runs.make_ground(k, i)
 				ok(str(m.type) == str(sd.type) and float(m.reward) > 0.0 and not "%" in str(m.desc) and str(m.foe) != "", "%s: %s" % [k, m.name])
 				ok(str(m.get("dil", sd.get("dil", ""))) == str(sd.get("dil", m.get("dil", ""))), "%s %d: the offer it should have" % [k, i + 1])
+				ok(bool(m.illegal) == bool(sd.get("illegal", false)) and str(m.get("sv", "")) == str(sd.get("sv", m.get("sv", ""))) and (not sd.has("place") or str(m.site) in sd.place), "%s %d: the variation and place it says" % [k, i + 1])
 				g.runs._take_ground(k, m)
-				var into: bool = g.sites.enter(str(m.site_key)) if m.has("site_key") else g.ground.board()
+				if str(m.type) == "strike":
+					ok(not g.ground.board(), "%s: the picket comes first" % k)
+					m.picket_done = true
+				var high := str(m.type) in ["rooftop", "afterhours"]
+				if high:                                # reached by a lift from the street
+					g.ground.ensure_mode()
+				var into: bool = g.scenes.enter("roofs" if str(m.type) == "rooftop" else "afterhours", {"mission": m, "way": "lift" if str(m.type) == "rooftop" else "front"}) if high \
+					else (g.sites.enter(str(m.site_key)) if m.has("site_key") else g.ground.board())
 				var room = g.scenes.mode_node
 				ok(into and str(room.mission.get("run", "")) == k, "%s %d: %s opens" % [k, i + 1, m.site])
 				for n in range(20):
@@ -390,6 +398,78 @@ func test_run_vesna():
 	ok(room.enemies.filter(func(e): return str(e.role) == "sniper").size() >= 2 and not SiteRun.boss(room).get("asleep", false), "raise the alarm and she has snipers out")
 	_exit(room)
 
+## The seven bosses whose best move your jobs can ruin.
+func test_run_spoil():
+	var worn: Array = Runs.RUNS.keys().filter(func(k): return Runs.RUNS[k].has("spoil"))
+	ok(worn.size() == 7, "seven of them: %s" % str(worn))
+	for k in worn:
+		var d: Dictionary = Runs.RUNS[k].spoil
+		begin(k)
+		var at_i := int(Runs.RUNS[k].help[0])
+		var res := [{}, {}, {}]
+		res[at_i] = {"ok": false}
+		ok(not _finale(k, res).run_fx.has("spoil"), "%s: not if you lost that job" % k)
+		var m := _finale(k, [{}, {}, {}])
+		ok(str(m.run_fx.get("spoil", "")) == str(d.move) and int(m.get("beasts", 0)) == 0, "%s: %s is ruined" % [k, d.move])
+		m.erase("mtwist")
+		var room = _enter(m)
+		var du = room.duel
+		if Runs.RUNS[k].steps.any(func(x): return x.get("sneak", false)):
+			var n0 := _guards(room)
+			var hp0 := float(SiteRun.boss(room).max_hp)
+			_exit(room)
+			for heat in [-1, 1]:
+				var m2 := _finale(k, [{"heat": heat}, {"alive": true}, {"heat": heat}])
+				room = _enter(m2)
+				ok((_guards(room) - n0) * heat > 0 and is_equal_approx(float(SiteRun.boss(room).max_hp), hp0 * 0.85), "%s: %s guards (%d, was %d), and a weak spot" % [k, "more" if heat > 0 else "fewer", _guards(room), n0])
+				_exit(room)
+			room = _enter(m)
+			du = room.duel
+		if du.b == null:
+			ok(false, "%s: there is a fight" % k)
+			_exit(room)
+			continue
+		for ph in range(3):
+			ok(du.b.SEQS[ph].any(func(q): return q.moves.any(func(x): return x != d.move)), "%s: something left to do in phase %d" % [k, ph + 1])
+		ok(du.spoil_at > 0.0 and du.spoil_at < float(du.b.MOVES[d.move].t), "%s: it goes wrong partway" % k)
+		for e in room.enemies:
+			e.dead = not e.has("named")
+		room.player.p = (du.box as Rect2).get_center() + Vector2(60, 30)
+		du.begin("fight")
+		while not du.b.SEQS[du.phase].any(func(q): return (q.moves as Array).has(d.move)):
+			du.phase += 1
+		var hits := 0
+		for i in range(900):
+			room.player.hp = 9999.0
+			du.act(0.05)
+			du.b.step(0.05)
+			if m.get("run_spoiled", false):
+				break
+		ok(bool(m.get("run_spoiled", false)) and str(du.opened.get("k", "")) == str(du.b.CRACKED) and float(du.opened.t) > 2.5, "%s: it goes wrong, and leaves them open" % k)
+		for i in range(1600):
+			room.player.hp = 9999.0
+			du.act(0.05)
+			du.b.step(0.05)
+			if du.mv == str(d.move):
+				hits += 1
+		ok(hits == 0 and du.ph == "fight", "%s: and is never tried again" % k)
+		_exit(room)
+
+func test_run_war():
+	var was: String = g.war.foe()
+	open_all()
+	g.runs.st().runs = {}
+	var hold := int(g.bosses.homes("malo")[0])
+	g.war.st().foe = ""
+	ok(g.runs.callers(hold).has("malo"), "Faulk rings about Malo")
+	g.war.st().foe = "rust"
+	ok(not g.runs.callers(hold).has("malo") and not g.runs.at_war("vale"), "but not while you are at war with the Clans")
+	g.war.st().foe = "concord"
+	ok(g.runs.at_war("marshal"), "Customs answers to the Concord")
+	g.war.st().foe = "vharr"
+	ok(not g.runs.shunned("thorn") and "at war with us" in g.runs.call_line("thorn"), "Ilith asks all the same")
+	g.war.st().foe = was
+
 ## What the contacts do for you afterwards.
 func test_run_after():
 	var r = g.runs
@@ -406,6 +486,16 @@ func test_run_after():
 	var hs: Array = g.jobs.helpers({"kind": "jumpers", "faction": "concord", "foe": "pirates", "tier": 0, "id": 1})
 	ok(hs.any(func(h): return str(h[0]) == "frontier") and g.vworld_has(g.jobs.HELP_CLS.frontier) if g.has_method("vworld_has") else hs.any(func(h): return str(h[0]) == "frontier"), "a Gulf Pact ship on bounties")
 	ok(FileAccess.file_exists("res://assets/voxel/%s.json" % g.jobs.HELP_CLS.frontier), "in a real ship")
+	ok(r.space_bonus({"kind": "salvage", "reward": {"credits": 10000.0}}) == 1500.0 and r.space_bonus({"kind": "convoy", "reward": {"credits": 10000.0}}) == 0.0, "Tarrant: salvage pays more")
+	ok(r.fine_mult() == 0.5 and r.scent() == 0.5 and r.ally_for({"kind": "supply", "foe": "vharr"}) == "rust", "Okafor, Ilith and Haldane keep their word")
+	var ports: Array = range(g.db.systems.size()).filter(func(si): return g.galaxy.culture_key(si) == "traders")
+	ok(not ports.is_empty() and ports.all(func(si): return r.port_discount(si) == Runs.PORT_OFF), "Breck: cheaper at the free ports")
+	var clan: Array = range(g.db.systems.size()).filter(func(si): return g.reputation.station_faction(si) == "rust")
+	ok(not clan.is_empty() and r.sell_mult(int(clan[0])) == Runs.CLAN_SELL, "Faulk: Clan stations pay more")
+	g.personal.st().medpens = 1
+	r.nursed = false
+	r.on_dock()
+	ok(int(g.personal.st().medpens) == int(g.personal.MEDPEN_MAX), "Haven's medics fill your belt")
 	r.st().runs = {}
 
 func _tiles(n: Node, out: Array) -> Array:
