@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_pavise_tower",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 58,
+ "pad": 1,
+ "depth": 146,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -22,7 +22,7 @@ extends RefCounted
 ## Four kinds of place (KINDS den): sand with tables of bare rock in it (the
 ## worm); "plain": grass, trees that get knocked flat, standing rocks you can't
 ## walk through and that a charge breaks; "ice": a frozen lake (ice_lake.gd)
-## with old thick floes in it, whose holes never close; "rock": bare iron rock
+## with old thick floes in it, whose holes only its breath closes; "rock": bare iron rock
 ## under a thunderstorm, with storm spires that lightning charges.
 
 const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hill": preload("res://src/planets/giants/hillback.gd"),

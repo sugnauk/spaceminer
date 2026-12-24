@@ -54,7 +54,7 @@ const KINDS := {
 		"desc": "%s, an Ice kraken, pulled a drilling crew through the ice at %s on %s. It lives under the lake, and the lake is what you'll be standing on. Track it, bait it and kill it",
 		"slabs": [[0.14, 0.38], [0.33, 0.70], [0.35, 0.21], [0.66, 0.24], [0.69, 0.70], [0.87, 0.42]],
 		"rumour": "A drilling crew at %s on %s went quiet, and their crawler went through the ice. The old hands call it %s and won't say more. It's frozen country, and you'll be standing on a lake",
-		"tip": "An arm that slams lies flat for a moment, and every hole in the ice stays open",
+		"tip": "Its arms tire after each run of blows and lie flat: that's when to cut them. Holes stay open until its breath freezes them",
 		"signs": [
 			{"key": "rig", "label": "Look at the crushed drill crawler", "at": [0.215, 0.62], "model": "vx_gb_krak_rig", "k": 1.0, "a": 0.0, "say": "The drill went right through one of its arms before it folded. That arm is half gone already"},
 			{"key": "carcass", "label": "Look at the frozen carcass", "at": [0.5, 0.15], "model": "vx_gb_krak_carcass", "k": 1.0, "a": 0.0, "say": "Seized from below, through a ring of cracks. You know the look of it now: more warning before it strikes"},
