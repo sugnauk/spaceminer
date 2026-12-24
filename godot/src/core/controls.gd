@@ -101,6 +101,7 @@ const DEFS := [
 	["ability_1", "Ship ability 1", "Flight", "flight", [KEY_1], [JOY_BUTTON_DPAD_LEFT], {}],
 	["ability_2", "Ship ability 2", "Flight", "flight", [KEY_2], [JOY_BUTTON_DPAD_UP], {}],
 	["ability_3", "Ship ability 3", "Flight", "flight", [KEY_3], [JOY_BUTTON_DPAD_RIGHT], {}],
+	["ability_4", "Chorus projector (an Oruun gift)", "Flight", "flight", [KEY_4], [], {"pad": "quick"}],
 	# war battles stage 5 (ultimates.gd): V, which moved the scanner to C; both
 	# bumpers on a pad ("c<button>+<button>" is a chord)
 	["ult", "Ultimate (needs a full war charge)", "Flight", "flight", [KEY_V], ["c%d+%d" % [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]], {}],
@@ -980,6 +981,8 @@ func quick_entries() -> Array:
 				if str(ks[i]) != "":
 					var slot := i
 					out.append(["Ability: " + str(g.abilities.def(ks[i]).name), func(): g.abilities.use(slot), "ability_%d" % (i + 1), "flight", false])
+			if g.abilities.given() != "":
+				out.append(["Ability: " + str(g.abilities.def(g.abilities.given()).name), func(): g.abilities.use(g.abilities.GIVEN_SLOT), "ability_4", "flight", false])
 			if g.ults.ready():
 				out.append(["Ultimate: " + str(g.ults.def(g.ults.kind()).name), func(): g.ults.use(), "ult", "flight", false])
 		out.append(["Aim at: " + pl.aim_name(), func(): g.do_action("sub_aim"), "sub_aim", "ship", true])

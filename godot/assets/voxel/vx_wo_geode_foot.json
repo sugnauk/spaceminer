@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_geode_foot",
+ "voxel": 1.5,
+ "w": 130,
+ "h": 86,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

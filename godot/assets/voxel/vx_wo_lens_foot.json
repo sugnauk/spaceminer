@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_lens_foot",
+ "voxel": 1.5,
+ "w": 118,
+ "h": 96,
+ "pad": 1,
+ "depth": 34,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

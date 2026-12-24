@@ -12,6 +12,7 @@ extends "res://src/stations/deck_room.gd"
 ## Gallows Rock is a hollowed rock, not one of these: it keeps exchange.gd.
 
 const Plans := preload("res://src/stations/station_plans.gd")
+const Courts := preload("res://src/stations/deck_courts.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Carriage := preload("res://src/stations/carriage.gd")
@@ -52,7 +53,6 @@ const SCATTER := {"a": ["planter", "bench", "vend", "tree", "planter", "bench", 
 var shape := "colony"
 var plan: Dictionary = {}
 var marks
-var wonders                     # what there is to find here (deck_wonders.gd)
 var car_ads: Array = []         # what its cars wear (hall_adverts.gd _transit)
 var trams: Array = []           # {pts, len, lo, hi (where it halts), at, dir, wait, dock, car (carriage.gd), sides}
 var house_fronts: Array = []    # {p: the foot of its front, up: storeys, wide, deep}: where banners hang (station_ads.gd, hall_adverts.gd)
@@ -63,6 +63,7 @@ var ride_t := 0.0               # how far along the ride is, 0 to 1
 var ride_end := 0
 var stops: Array = []           # {p, line, end, label}
 var tower := Vector2.ZERO
+var court                       # round the station's landmark (deck_courts.gd)
 var doorways: Array = []        # kept clear while the deck is dressed: before each lift
 var homes := false              # there is an Oruun quarter up the tower
 var place := ""                 # the district you are in
@@ -82,8 +83,8 @@ static func dock_of(cls: String) -> int:
 
 ## The deck as its map needs it (area_map.gd), without the scene: you can look
 ## it up from the hangar below.
-static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ := false) -> Dictionary:
-	var pl: Dictionary = Plans.PLANS[shape_]
+static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ := false, key := "") -> Dictionary:
+	var pl: Dictionary = Courts.apply(Plans.PLANS[shape_], shape_, key)
 	var gr := Grid.new(int(pl.size[0]), int(pl.size[1]))
 	var legend := {"O": {"place": "Tower hall"}, "=": {}, "-": {}, "+": {}, "B": {"z": WALK_Z}, "M": {"z": WALK_Z}}
 	for k in DISTRICTS:
@@ -117,7 +118,8 @@ func make_plan() -> Dictionary:
 	shape = shape_of(g, region, int(opts.get("wi", g.S.current)))
 	ZOOM = 2.6                      # a step back: there is height to see here
 	homes = not OruunQuarter.floor_for(g, int(opts.get("wi", g.S.current)), bool(opts.get("home", false))).is_empty()
-	plan = Plans.PLANS[shape]
+	plan = Courts.apply(Plans.PLANS[shape], shape, str(g.db.systems[g.db.system_of(int(opts.get("wi", g.S.current)))].key))
+	court = Courts.new(self)
 	lift_hint = "at your dock: your ship; press M for the map"
 	for r in plan.rows:
 		row_of.append(r)
@@ -131,6 +133,7 @@ func make_plan() -> Dictionary:
 	gr.from_mask(plan.rows, legend)
 	_pave(gr)
 	_terrace(gr)
+	court.lay(gr, Wonders.foot(self))
 	var shops := {}
 	for id in plan.shops:
 		var s: Array = plan.shops[id]
@@ -352,6 +355,7 @@ func furnish(f: int):
 	_streets()
 	wonders = Wonders.new(self)
 	wonders.build()
+	court.furnish()
 	_fill()
 	start_day()
 	doorways.clear()
@@ -558,6 +562,8 @@ func _streets():
 			var side := (b - a).normalized().orthogonal()
 			for u in range(1, int(L / (7.0 * T)) + 1):
 				var p := a.lerp(b, minf(0.96, (u - 0.5) * 7.0 * T / L))
+				if court.has(p, 1.5):
+					continue
 				for s in [-1.0, 1.0]:
 					var q: Vector2 = p + side * s * 3.45 * T
 					if not blocked(q, 14.0) and place_at(q) == "street" and not _on_platform(q):
@@ -569,7 +575,7 @@ func _streets():
 					add_prop("vx_int_dp_festoon", p, HALL_SLOT, 0.0, Vector2.ZERO, 36.0, p.y + 0.5)
 				if not tram and k == 0:
 					var q: Vector2 = p + (b - a).normalized() * 3.5 * T
-					if not blocked(q, 40.0) and place_at(q) == "street":
+					if not blocked(q, 40.0) and place_at(q) == "street" and not court.has(q, 1.5):
 						_thing("tree" if u % 2 else "planter", q)
 					if not blocked(p, 24.0) and place_at(p) == "street":
 						_thing("bench", p)

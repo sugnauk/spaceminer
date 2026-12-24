@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -6326,6 +6326,40 @@ func _place_music(sc, room):
 	sc.reset()
 	g.audio.score.job(true)
 	ok(sc.last_call == "done", "nor is doing one")
+
+## Every sound the code plays by name has audio, and repeats still play while
+## game time is held (a boarding fight in a story finale).
+func test_sound_effects():
+	var au = g.audio
+	var re := RegEx.create_from_string("audio\\.play\\(\"([a-z0-9_]+)\"\\s*[,)]")
+	var named := 0
+	var silent: Array = []
+	var dirs: Array = ["res://src"]
+	var files: Array = ["res://game.gd"]
+	while not dirs.is_empty():
+		var dir: String = dirs.pop_back()
+		for d in DirAccess.get_directories_at(dir):
+			dirs.append(dir + "/" + d)
+		for f in DirAccess.get_files_at(dir):
+			if f.ends_with(".gd"):
+				files.append(dir + "/" + f)
+	for f in files:
+		for m in re.search_all(FileAccess.get_file_as_string(f)):
+			named += 1
+			if not au.streams.has(m.get_string(1)):
+				silent.append("%s in %s" % [m.get_string(1), str(f).get_file()])
+	ok(named > 200 and silent.is_empty(), "every sound played by name has audio (%d) %s" % [named, str(silent)])
+	var gap := float(au.LIMITS.gun_light[1])
+	au.last.erase("gun_light")
+	au.playing.gun_light = 0
+	var held := float(g.time)
+	au.play("gun_light", Vector2.ZERO)
+	ok(int(au.playing.gun_light) == 1, "a shot is heard")
+	au.play("gun_light", Vector2.ZERO)
+	ok(int(au.playing.gun_light) == 1, "a second in the same instant is not")
+	OS.delay_msec(int(gap * 1000.0) + 5)
+	au.play("gun_light", Vector2.ZERO)
+	ok(int(au.playing.gun_light) == 2 and float(g.time) == held, "the next one is, though game time stands still")
 
 func test_audio_mix():
 	var au = g.audio

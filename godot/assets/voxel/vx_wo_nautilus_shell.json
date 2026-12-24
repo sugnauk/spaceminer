@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_nautilus_shell",
+ "voxel": 1.5,
+ "w": 126,
+ "h": 68,
+ "pad": 1,
+ "depth": 104,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

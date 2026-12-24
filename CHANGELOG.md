@@ -2,6 +2,26 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.333.0 (2026-12-24)
+
+- Nine more planet outposts have a plan, ground and houses of their own: Brimstone Outpost, Rivet Rest, Camp Tempest, Camp Paradox, Pithead Depot, Severance Outpost, Fort Driftbone, Camp Chorus and Lattice Waypoint.
+- New landmarks to find there: a bath house over hot springs, the press that riveted a town together, a coil that catches lightning, a ring with only one side, a pithead with its wheels turning, a clock over a company gate, a skull with a street running down its ribs, an organ of bone and a tower of lit comb.
+- New ground underfoot: sand melted to glass by lightning, comb, and steel tread plate.
+
+## v0.332.0 (2026-12-24)
+
+- The Oruun and the Thessil have a third level of trust: Partner. You earn it by finishing a joint project with a human ship maker, once a Friend's trust is full.
+- Six new missions in two stories: build a shield for many with the Oruun and Corvane Systems, and bring a rusted tug back to life with the Thessil and Tidewright Yards.
+- Oruun gift for a Partner: the Chorus projector, an ability on key 4 of every ship you fly. It shields you and every ally close by for 7 seconds.
+- Thessil gift for a Partner: the Mender graft. It slowly heals your hull, even in a fight, and closes the damage only a repair dock could.
+
+## v0.331.0 (2026-12-24)
+
+- Every criminal base, mothership and war base has a decoration of its own: a mast of stolen ship lamps at Gallows Rock, a welded dragon at Splitrock, the old liner's carousel at The Last Call, a drum that beats itself on the Vharr war base, and six more.
+- Small things now change between your visits. In a quiet corner of every city, station, base and outpost something has moved on when you come back: a sapling in a pot, a stray cat in a box, a robot somebody is putting back together.
+- Every great station now has a decoration of its own that no other place has: Ember Verge's glass spire, Eidolon Rift's sand pendulum, Cinder's garden under the ladle, Keth's living loom, the toy line still running at Abandoned Works, and eighteen more. Most of them move, so look again on your next visit.
+- Each stands at the heart of its station, on a big avenue or where two meet, in a round court with seats, a walk all the way round and paths to the tower hall and the nearest shops.
+
 ## v0.330.0 (2026-12-24)
 
 - Nine more planet outposts have a plan, ground and houses of their own: Fort Halo, Vesper Waypoint, Lyceum Depot, Coffer Depot, Redmarch Waypoint, Bellows Rest, Coldwake Outpost, Lamplight Waypoint and Carapace Depot.

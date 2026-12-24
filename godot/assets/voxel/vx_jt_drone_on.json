@@ -1,0 +1,23 @@
+{
+ "name": "vx_jt_drone_on",
+ "voxel": 1.5,
+ "w": 82,
+ "h": 70,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {
+  "engine": [
+   [
+    -16.5,
+    -21.0
+   ],
+   [
+    -16.5,
+    21.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

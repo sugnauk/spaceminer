@@ -3,13 +3,16 @@ extends SceneTree
 ##   godot --path godot --fixed-fps 20 -s res://tools/kith_shot.gd -- out_dir view...
 ## views: bells, choir, hush, found, tune (the Oruun's jobs in flight),
 ## sow, rounds, herd, blight (the Thessil's),
-## desk:<work|gifts|you>[:<trust>] (the Envoy's desk), dark, light (a wreck
+## cradle, pitch, verse, iron, feed, proof (the joint projects), project:<oruun|thessil> (the desk while one runs),
+## chorus (the Chorus projector over a choir under fire), desk:<work|gifts|you>[:<trust>] (the Envoy's desk), dark, light (a wreck
 ## without Glimmer and with), sprig, bloom (their gifts on a job; bloom with crew),
-## glasshouse[:<work|gifts|you>] (their envoy's corner of the quarter, and the desk), cut (the resonance cutter on a pressure door).
+## glasshouse[:<work|gifts|you>[:3]] (their envoy's corner of the quarter, and the desk), cut (the resonance cutter on a pressure door).
 ## On-foot views one per run, or last. Run under xvfb-run. God mode is on.
 
-const FLY := {"bells": "bells", "choir": "choir", "hush": "hush", "found": "hush", "tune": "tune",
-	"sow": "sow", "rounds": "rounds", "herd": "herd", "blight": "blight"}
+const FLY := {"bells": "bells", "choir": "choir", "hush": "hush", "found": "hush", "tune": "tune", "chorus": "choir",
+	"sow": "sow", "rounds": "rounds", "herd": "herd", "blight": "blight",
+	"cradle": "cradle", "pitch": "pitch", "verse": "verse", "iron": "iron", "feed": "feed", "proof": "proof"}
+const JOINT := {"cradle": "oruun", "pitch": "oruun", "verse": "oruun", "iron": "thessil", "feed": "thessil", "proof": "thessil"}
 const GREEN := ["sow", "rounds", "herd", "blight", "sprig", "bloom", "glasshouse"]
 const WALK := 160               # frames until a site is up
 
@@ -50,7 +53,7 @@ func _process(_dt: float) -> bool:
 	elif view[0] == "glasshouse":
 		var r = g.exchange.node
 		r.player.p = r.at(r.fl, 22.4, 4.7)
-	elif not view[0] in ["desk", "glasshouse"]:
+	elif not view[0] in ["desk", "glasshouse", "project"]:
 		_walk()
 	if at < _last():
 		return false
@@ -61,7 +64,7 @@ func _process(_dt: float) -> bool:
 
 ## The frame a view's picture is taken on.
 func _last() -> int:
-	return 0 if view.is_empty() else 75 if FLY.has(view[0]) else 45 if view[0] in ["desk", "glasshouse"] else WALK + 40
+	return 0 if view.is_empty() else 75 if FLY.has(view[0]) else 45 if view[0] in ["desk", "glasshouse", "project"] else WALK + 40
 
 func _open():
 	if g.ui.get("front") != null and g.ui.front != null:
@@ -88,17 +91,43 @@ func _open():
 		g.kith.did("oruun", "bells")
 	if trust > 1 and race == "oruun":
 		g.orgs.change("oruun", 140.0)
+	if trust > 2:
+		for k in g.kith.waiting(race):
+			g.kith.give(race, k)
+		g.kith.partner(race)
+	if view[0] == "chorus":
+		g.kith.partner("oruun")
+		g.kith.give("oruun", "chorus")
 	if view[0] != "desk" and view[0] != "dark" and race == "oruun":
 		for k in ["glimmer", "cutter"]:
 			g.kith.give("oruun", k)
+	if JOINT.has(view[0]):
+		race = JOINT[view[0]]
+		g.kith.did(race, str(g.kith.RACES[race].first))
+		g.orgs.change(race, 500.0)
+	if view[0] == "project":
+		for r in g.kith.RACES:
+			g.kith.did(r, str(g.kith.RACES[r].first))
+			g.orgs.change(r, 500.0)
+			for k in g.kith.waiting(r):
+				g.kith.give(r, k)
 	if FLY.has(view[0]):
-		o = g.kith.job(race, FLY[view[0]])
+		o = g.kith.job(race, FLY[view[0]], 1 if JOINT.has(view[0]) else -1)
 		g.kith.offers(race)
 		print(view[0], " ", g.kith.take(race, o))
 		g.rocks.ensure(int(o.planet))
 		g.S.current = int(o.planet)
 		g.S.player = o.site
 		g.rebuild_all()
+	elif view[0] == "project":
+		var wi: int = g.db.capital_planet(g.db.system_by_key("crossroads"))
+		g.S.current = wi
+		g.exchange._swap(g.exchange.QUARTER, {"wi": wi})
+		var r = g.exchange.node
+		var th: bool = view[1] == "thessil"
+		r.player.p = r.at(r.fl, 23.5 if th else 16.1, 4.6 if th else 4.4)
+		r.cam = r.player.p
+		r.open_modal(load("res://src/stations/kith_desk.gd").new(g, r, view[1]))
 	elif view[0] == "desk":
 		var wi: int = g.db.capital_planet(g.db.system_by_key("crossroads"))
 		g.S.current = wi
@@ -153,6 +182,66 @@ func _fly():
 			g.zoom_target = 0.95
 			if o.has("mid"):
 				g.S.player = (o.mid as Vector2) + Vector2(-60, 130)
+		"chorus":
+			g.zoom = 0.95
+			g.zoom_target = 0.95
+			if o.has("mid"):
+				g.S.player = (o.mid as Vector2) + Vector2(-60, 130)
+			if at == 52:
+				g.S.energy = 9999.0
+				g.abilities.use(g.abilities.GIVEN_SLOT)
+		"cradle":
+			g.S.player = (sp.p as Vector2) + Vector2(-95, 85)
+			sp.t = clampf(float(sp.t), 4.0, 5.5)
+			_hold(sp.p, 420.0)
+		"pitch":
+			g.zoom = 1.0
+			g.zoom_target = 1.0
+			if at == 3:
+				o.turn = 1.9
+				for i in range(2):
+					o.spots[i].st = "done"
+				o.got = 2
+				o.spots[2].t = 3.0
+			if at > 3:
+				g.S.player = g.jjobs.place(o)
+				g.S.facing = ((g.S.player as Vector2) - (o.site as Vector2)).angle() + PI * 0.5
+		"verse":
+			g.zoom = 0.85
+			g.zoom_target = 0.85
+			if o.has("mid"):
+				g.S.player = (o.mid as Vector2) + Vector2(-40, 150)
+				if at == 5:
+					g.jjobs._raid(o, (o.mid as Vector2) + Vector2(-300, -200), 4, "Pirates on the line (wave 2 of 3). Stay close and sing", g.jjobs.ships(o))
+					for s in g.jjobs.raiders(o):
+						s.p = (o.mid as Vector2) + Vector2(330, -260) + Vector2(randf_range(-160, 160), randf_range(-60, 60))
+			if at == 52:
+				g.S.energy = 9999.0
+				g.abilities.use(g.abilities.GIVEN_SLOT)
+		"iron":
+			for x in o.spots:
+				if bool(x.real):
+					g.S.player = (x.p as Vector2) + Vector2(-150, 110)
+					x.t = clampf(float(x.t), 9.0, 11.0)
+			_hold(g.S.player, 460.0)
+		"feed":
+			g.zoom = 1.05
+			g.zoom_target = 1.05
+			var s: Dictionary = g.jjobs.tug(o)
+			if at == 3:
+				s.p = (sp.p as Vector2) + Vector2(-60, 10)
+				s.model = "vx_jt_tug1"
+				o.got = 1
+				o.wave = 1
+			sp.t = minf(float(sp.t), 3.0)
+			g.S.player = (sp.p as Vector2) + Vector2(150, 120)
+		"proof":
+			var s: Dictionary = g.jjobs.tug(o)
+			g.S.player = (s.p as Vector2) + Vector2(-150, 100)
+			if at == 5:
+				s.hp = g.combat.hp_cap(s) * 0.74
+				o.next = 0.0
+			_hold(s.p, 300.0)
 		"hush":
 			g.S.player = Vector2(o.embers[2][0], o.embers[2][1]) + Vector2(-90, 70)
 		"found":
@@ -190,6 +279,12 @@ func _fly():
 				o.left = 9
 				for i in range(6):
 					o.clots.append({"p": (o.site as Vector2) + Vector2.from_angle(0.3 + i * 0.5) * (250.0 + 40.0 * (i % 3)), "v": Vector2.ZERO, "hp": 2, "k": i % 2})
+
+## Raiders kept this far off, so that they are in the picture and not on top of it.
+func _hold(p: Vector2, r: float):
+	for s in g.jjobs.raiders(o):
+		if (s.p as Vector2).distance_to(p) < r or (s.p as Vector2).distance_to(p) > r + 60.0:
+			s.p = p + ((s.p as Vector2) - p).normalized() * (r + 30.0)
 
 func _walk():
 	room = g.scenes.mode_node

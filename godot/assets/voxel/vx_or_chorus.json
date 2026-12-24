@@ -1,10 +1,10 @@
 {
  "name": "vx_or_chorus",
  "voxel": 1.5,
- "w": 46,
- "h": 42,
+ "w": 50,
+ "h": 50,
  "pad": 1,
- "depth": 48,
+ "depth": 64,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
