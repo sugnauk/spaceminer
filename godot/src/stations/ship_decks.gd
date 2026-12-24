@@ -31,7 +31,8 @@ extends RefCounted
 const MORE := [preload("res://src/stations/ship_decks_small.gd"), preload("res://src/stations/ship_decks_medium.gd"),
 	preload("res://src/stations/ship_decks_quiet.gd"), preload("res://src/stations/ship_decks_work.gd"), preload("res://src/stations/ship_decks_long.gd"),
 	preload("res://src/stations/ship_decks_guard.gd"),
-	preload("res://src/stations/ship_decks_night.gd")]
+	preload("res://src/stations/ship_decks_night.gd"), preload("res://src/stations/ship_decks_dash.gd"),
+	preload("res://src/stations/ship_decks_slim.gd")]
 const WARM := Color(1.0, 0.76, 0.48)
 const FIRE := Color(1.0, 0.5, 0.18)
 const LAMP := Color(1.0, 0.86, 0.68)

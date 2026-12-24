@@ -86,8 +86,8 @@ static func _content_hulls() -> Array:
 static func spec(size: String) -> Dictionary:
 	match size:
 		"S_pad":
-			return {"w": 66, "h": 36, "bay_d": 26, "side": SIDE, "cls": "S", "name": "PAD DECK",
-				"bays": _row(4, 13, SIDE, "S", 11.5), "zoom": 3.6, "wide": 1.4, "pace": 1.0,
+			return {"w": 78, "h": 36, "bay_d": 26, "side": SIDE, "cls": "S", "name": "PAD DECK",
+				"bays": _row(4, 16, SIDE, "S", 11.5), "zoom": 3.6, "wide": 1.4, "pace": 1.0,
 				"lamp": {"col": Color(1.0, 0.84, 0.6), "h": 40.0, "r": 200.0, "every": 7},
 				"sun": 0.9, "amb": Color(0.24, 0.26, 0.32)}
 		"M":
@@ -103,8 +103,8 @@ static func spec(size: String) -> Dictionary:
 		"XL":
 			var bays: Array = [{"x0": SIDE, "w": 58, "cls": "XL", "cy": 47.0}]
 			for i in range(2):
-				bays.append({"x0": SIDE + 58 + i * 13, "w": 13, "cls": "S", "cy": 81.5})
-			return {"w": 98, "h": 106, "bay_d": 96, "side": SIDE, "cls": "XL", "name": "CAPITAL HANGAR",
+				bays.append({"x0": SIDE + 58 + i * 16, "w": 16, "cls": "S", "cy": 81.5})
+			return {"w": 104, "h": 106, "bay_d": 96, "side": SIDE, "cls": "XL", "name": "CAPITAL HANGAR",
 				"bays": bays, "zoom": 1.35, "wide": 0.4, "pace": 1.55,
 				"lamp": {"col": Color(1.0, 0.82, 0.62), "h": 160.0, "r": 560.0, "every": 16},
 				"sun": 0.75, "amb": Color(0.2, 0.24, 0.32)}
