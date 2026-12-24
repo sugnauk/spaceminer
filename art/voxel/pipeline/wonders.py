@@ -31,22 +31,10 @@ import numpy as np  # noqa: E402
 
 import finer as F  # noqa: E402
 import voxlib as V  # noqa: E402
+import wonders_cities  # noqa: E402
+from wonder_kit import grid, limb, water_flower  # noqa: E402
 
 TAU = math.tau
-
-
-def grid(m):
-    return np.broadcast_arrays(*m._grid())
-
-
-def limb(m, a, b, r0, r1, mat):
-    """A round bar from a to b, r0 thick to r1."""
-    X, Y, Z = m._grid()
-    a, b = np.asarray(a, float), np.asarray(b, float)
-    v = b - a
-    t = np.clip(((X - a[0]) * v[0] + (Y - a[1]) * v[1] + (Z - a[2]) * v[2]) / max(float(v @ v), 1e-9), 0, 1)
-    d = (X - a[0] - t * v[0]) ** 2 + (Y - a[1] - t * v[1]) ** 2 + (Z - a[2] - t * v[2]) ** 2
-    m.fill(d <= (r0 + (r1 - r0) * t) ** 2, mat)
 
 
 # ---------------------------------------------------------- the moon garden
@@ -783,29 +771,20 @@ def wheel_garden():
             m.fill((np.hypot(X - x, Y - y) < r) & (Z >= h - 2) & (Z < h - 1) & ~((X > x) & (np.abs(Y - y) < 0.9)), rnd.choice(("ad_teal", "ad_green")))
         for _ in range(3):
             a, q = rnd.uniform(0, TAU), rnd.uniform(0.3, 0.6)
-            _lotus(m, cx + math.cos(a) * rx * q, cy + math.sin(a) * ry * q, h - 1, rnd.choice(("ad_pink", "ad_cream")), 0.8)
+            water_flower(m, cx + math.cos(a) * rx * q, cy + math.sin(a) * ry * q, h - 1, rnd.choice(("ad_pink", "ad_cream")), 0.8)
     m.g[:, :, -1] = 0
     return m
 
 
-def _lotus(m, x, y, z, c, k=1.0):
-    """A water flower open flat, a light in its heart."""
-    for ring, (n, r, up) in enumerate(((8, 4.6, 1.6), (6, 2.9, 3.2))):
-        for i in range(n):
-            a = i * TAU / n + ring * 0.4
-            limb(m, (x, y, z), (x + math.cos(a) * r * k, y + math.sin(a) * r * k, z + up * k), 1.3 * k, 0.8 * k, "ad_white" if ring and c == "ad_pink" else c)
-    m.ellipsoid((x, y, z + 2.4 * k), (1.5 * k, 1.5 * k, 1.8 * k), "neon_amber")
-
-
 def lotus():
     m = V.Model(14, 14, 10)
-    _lotus(m, 0, 0, 1, "ad_pink", 1.15)
+    water_flower(m, 0, 0, 1, "ad_pink", 1.15)
     return m
 
 
 def lotus_v2():
     m = V.Model(14, 14, 10)
-    _lotus(m, 0, 0, 1, "ad_cream", 1.15)
+    water_flower(m, 0, 0, 1, "ad_cream", 1.15)
     return m
 
 
@@ -952,6 +931,8 @@ MODELS = {"vx_wo_" + n: f for n, f in list(globals().items()) if callable(f) and
 for _k, _r in enumerate((22, 34, 47, 61)):
     MODELS["vx_wo_orrery_arm_%d" % _k] = (lambda r=_r, k=_k: _arm(r, k))
 
+
+MODELS.update(wonders_cities.MODELS)
 
 
 def main():

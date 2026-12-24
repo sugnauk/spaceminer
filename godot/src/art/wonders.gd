@@ -20,6 +20,9 @@ const KINDS := {
 	"chess": {"room": Vector2(96, 60), "solid": [Rect2(-40, -10, 80, 22)], "reach": Vector3(60, 70, 30)},
 	"snowbots": {"room": Vector2(90, 48), "solid": [Rect2(-36, -8, 72, 18)], "reach": Vector3(60, 80, 30)},
 	"wheel": {"room": Vector2(0, 0), "solid": [], "reach": Vector3(170, 200, 110)},
+	"quench": {"room": Vector2(256, 208), "solid": [Rect2(-104, -80, 208, 160)], "reach": Vector3(140, 190, 110)},
+	"lift": {"room": Vector2(272, 200), "solid": [Rect2(-112, -72, 224, 146)], "reach": Vector3(140, 260, 110)},
+	"chute": {"room": Vector2(248, 200), "solid": [Rect2(-88, -78, 176, 156), Rect2(-108, -50, 216, 100)], "reach": Vector3(130, 230, 110)},
 	"canary": {"room": Vector2(48, 48), "solid": [Rect2(-12, -8, 24, 16)], "reach": Vector3(40, 90, 30), "k": 0.9, "glow": Color(1.0, 0.86, 0.5)},
 	"mouse_forge": {"room": Vector2(72, 48), "solid": [Rect2(-26, -8, 44, 22)], "reach": Vector3(50, 60, 40), "glow": Color(1.0, 0.55, 0.2)}}
 
@@ -40,6 +43,9 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 		"chess": _chess(v, a, lift, t, tint)
 		"snowbots": _snowbots(v, a.p, lift)
 		"wheel": _wheel(v, a.p, lift, t)
+		"quench": _quench(v, a.p, lift, t)
+		"lift": _lift(v, a.p, lift, t)
+		"chute": _chute(v, a.p, lift, t)
 		_: _still(v, a, lift, tint)
 
 ## The last tree of the moon, on its island: petals blow off it over the
@@ -165,3 +171,91 @@ static func _wheel(v, p: Vector2, lift: float, t: float):
 		v.put("vx_cd_koi_" + str(int(t * 5.0 + i) % 4), k, atan2(-cos(a) * 26.0, sin(a) * 150.0), 0.62, NONE, lift - 1.0, k.y)
 	v.add_light(q + Vector2(0, 40), lift + 70.0, 170.0, Color(1.0, 0.72, 0.4), 0.9)
 	v.add_light(p + Vector2(60, 60), lift + 50.0, 190.0, Color(0.6, 0.9, 1.0), 0.7)
+
+## Anvilgate's quench: every few seconds the carousel moves on a quarter. The
+## iron takes its heat at the kiln at the back and gives it up in the pool in
+## front of you.
+static func _quench(v, p: Vector2, lift: float, t: float):
+	const STEP := 5.0
+	var o := p.y
+	var n := floorf(t / STEP)
+	var u := fposmod(t, STEP) / STEP
+	var turn := (n + smoothstep(0.0, 0.42, u)) * PI * 0.5
+	v.put("vx_wo_quench_floor", p, 0.0, 1.0, NONE, lift, o - 100.0)
+	v.put("vx_wo_quench_kiln", p + Vector2(0, -78), 0.0, 1.0, NONE, lift, o - 78.0)
+	v.put("vx_wo_quench_arms", p, turn, 1.0, NONE, lift + 11.0 * V, o)
+	var low := smoothstep(0.45, 0.56, u) * (1.0 - smoothstep(0.86, 0.98, u))
+	for i in range(4):
+		var a := turn + i * PI * 0.5
+		var q := p + Vector2(cos(a), sin(a)) * 45.0 * V
+		var at := posmod(int(n) + i, 4)              # where it is going: 0 east, 1 the pool in front, 2 west, 3 the kiln
+		var look := "_hot"
+		if at == 1:
+			look = "_hot" if u < 0.55 else ("" if u < 0.72 else "_cool")
+		elif at == 2 or (at == 3 and u < 0.7):
+			look = "_cool"
+		elif at == 3:
+			look = ""
+		v.put("vx_wo_quench_bar" + look, q, 0.0, 1.0, NONE, lift + (30.0 - (24.0 * low if at == 1 else 0.0)) * V, q.y + 0.5)
+		if look == "_hot":
+			v.add_light(q + Vector2(0, 12), lift + 40.0, 90.0, Color(1.0, 0.6, 0.25), 0.9)
+	var steam := (u - 0.52) / 0.46
+	if steam > 0.0 and steam < 1.0:
+		for i in range(7):
+			var w := fposmod(steam * 1.6 + i * 0.143, 1.0)
+			var q := p + Vector2(sin(i * 2.4) * 22.0 + sin(t + i) * 4.0, 74.0)
+			v.put("vx_wo_quench_puff", q, i * 1.3, (0.35 + 0.8 * w) * (1.0 - w * w) * minf(1.0, 4.0 * (1.0 - steam)), NONE, lift + 12.0 + 80.0 * w, q.y + 6.0)
+	v.add_light(p + Vector2(0, -52), lift + 34.0, 150.0, Color(1.0, 0.6, 0.28), 1.0 + 0.1 * sin(t * 7.0) * sin(t * 3.1))
+	v.add_light(p + Vector2(0, 60), lift + 40.0, 170.0, Color(0.55, 0.85, 1.0), 0.6)
+
+## Shaftside's first lift, up and down over its shaft, a tree in the cage.
+static func _lift(v, p: Vector2, lift: float, t: float):
+	var o := p.y
+	v.put("vx_wo_lift_shaft", p, 0.0, 1.0, NONE, lift, o - 100.0)
+	v.put("vx_wo_lift_front", p, 0.0, 1.0, NONE, lift, o - 60.0)
+	var run := 0.5 - 0.5 * cos(t * 0.35)
+	var up := 4.0 + 25.0 * run
+	v.put("vx_wo_lift_cage", p, 0.0, 1.0, NONE, lift + up * V, o - 1.0)
+	for i in range(int((92.0 - 58.0 - up) / 6.0) + 1):         # its rope
+		v.put("vx_wo_lift_rope", p, 0.0, 1.0, NONE, lift + (92.0 - 6.0 * i) * V, o - 0.5)
+	v.put("vx_wo_lift_frame", p, 0.0, 1.0, NONE, lift, o)
+	v.put("vx_wo_lift_sheave" + ["", "_f1", "_f2"][posmod(int(run * 26.0), 3)], p + Vector2(0, 1), 0.0, 1.0, NONE, lift + 90.0 * V, o + 1.0)
+	v.add_light(p + Vector2(0, 30), lift + up * V + 50.0, 170.0, Color(1.0, 0.78, 0.5), 0.9)
+	for x in [-76.0, 76.0]:
+		v.add_light(p + Vector2(x, 76), lift + 34.0, 120.0, Color(1.0, 0.84, 0.66), 0.6)
+
+## Lanesend's parcel chute: crates go up the lift in the middle and round the
+## spiral back to its foot. The numbers are CHUTE_* in wonders_cities.py.
+static func _chute(v, p: Vector2, lift: float, t: float):
+	var o := p.y
+	v.put("vx_wo_chute_base", p, 0.0, 1.0, NONE, lift, o - 100.0)
+	v.put("vx_wo_chute_back", p, 0.0, 1.0, NONE, lift, o - 60.0)
+	v.put("vx_wo_chute_tower", p, 0.0, 1.0, NONE, lift, o)
+	v.put("vx_wo_chute_front", p, 0.0, 1.0, NONE, lift, o + 60.0)
+	const N := 9
+	for i in range(N):
+		var u := fposmod(t * 0.045 + float(i) / N, 1.0)
+		var q := p
+		var z := 0.0
+		var yaw := 0.0
+		var by := 0.0
+		if u < 0.62:                                              # round and down
+			var a := u / 0.62 * 2.0 * TAU
+			q += Vector2(cos(a), sin(a)) * 44.0 * V
+			z = lerpf(74.0, 8.0, u / 0.62)
+			yaw = a
+			by = -40.0 + 0.1 * z if sin(a) < 0.0 else 70.0 + 0.1 * (74.0 - z)
+		elif u < 0.72:                                            # along the belt
+			q.x += lerpf(44.0, 0.0, (u - 0.62) / 0.1) * V
+			z = 8.0
+			by = 2.0
+		elif u < 0.93:                                            # up
+			z = lerpf(8.0, 78.0, (u - 0.72) / 0.21)
+			by = -0.5
+		else:                                                     # and out onto the top
+			q.x += lerpf(0.0, 44.0, (u - 0.93) / 0.07) * V
+			z = lerpf(78.0, 74.0, (u - 0.93) / 0.07)
+			by = 3.0
+		v.put("vx_cb_crate_1x1", q, yaw, 0.62, NONE, lift + z * V, o + by)
+	v.add_light(p + Vector2(0, 40), lift + 90.0, 200.0, Color(1.0, 0.82, 0.55), 0.9)
+	v.add_light(p + Vector2(0, 90), lift + 40.0, 170.0, Color(0.7, 0.85, 1.0), 0.6)

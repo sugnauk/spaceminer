@@ -13,8 +13,9 @@ const OF_CITY := {
 	"city_gibbet": [["moon", "market", Vector2(94, 106.6)], ["boats", "market", Vector2(2, 104), Vector2(52, 104)]],
 	"city_boreal": [["rink", "show", Vector2(64, 34)], ["snowbots", "show", Vector2(50, 40)]],
 	"city_sovereign": [["wheel", "market", Vector2(26, 106.4)]],
-	"city_steadfast": [["canary", "market", Vector2(40, 60)]],
-	"city_forgeheart": [["mouse_forge", "show", Vector2(78, 30)]],
+	"city_steadfast": [["lift", "port", Vector2(64, 60)], ["canary", "market", Vector2(40, 60)]],
+	"city_waymark": [["chute", "show", Vector2(64, 78)]],
+	"city_forgeheart": [["quench", "show", Vector2(64, 36)], ["mouse_forge", "show", Vector2(78, 30)]],
 }
 const WET := ["moon", "boats", "wheel"]
 
