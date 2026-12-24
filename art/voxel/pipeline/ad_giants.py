@@ -16,6 +16,7 @@ which is why a tall one comes in parts.
 | vx_ag_frost_base, _back, _rim | dome city: a banner frozen into a slab of ice |
 | vx_ag_pavise_tower, _beam | walled city: two beacon towers with a war banner slung between |
 | vx_ag_crane_base, _leg, _beam, _trolley, _board | harbour city: a gantry crane with a hoarding on its hook |
+| vx_ag_ribs_base, _back, _rib | Vharr city: a banner on a plate of black shell between two bowed ribs |
 | vx_ag_globe_base, _back, _front | pressure city: a hologram in a globe |
 | vx_ag_mast_base, _pole, _screen, _screen_v2 | the other river cities: two great screens on a mast |
 | vx_ag_prism_back, _front, _side | crystal city: the giant crystals a hologram hangs among, and the emitter at their feet |
@@ -435,6 +436,51 @@ def crane_board():
     return m
 
 
+# ---------------------------------------------------------- Vharr city
+
+
+def ribs_base():
+    """A low back of black shell in the mire, one red seam along its front."""
+    m = V.Model(150, 50, 14)
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    d = (np.abs(X) / 73) ** 2.6 + (np.abs(Y) / 23) ** 2.6
+    top = 11 * np.clip(1.06 - d, 0, 1) ** 0.45
+    on = (d < 1) & (Z < top)
+    m.fill(on, "vn_shell")
+    m.fill(on & (F.noise3(m.g.shape, 9, 3) > 0.6), "vn_shell2")
+    m.fill(on & (np.abs(d - 0.62) < 0.035), "vn_edge")
+    m.fill(on & (np.abs(d - 0.86) < 0.03), "vn_vein")
+    return m
+
+
+def ribs_back():
+    """The plate behind the banner."""
+    m = V.Model(96, 12, 126)
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    s = (np.abs(X) / 46) ** 6 + (np.abs(Z - 61) / 62) ** 6
+    on = (s < 1) & (Y > -1) & (Y < 5)
+    m.fill(on, "vn_shell")
+    m.fill(on & (F.noise3(m.g.shape, 11, 5) > 0.6), "vn_shell2")
+    m.fill(on & (s > 0.84), "vn_edge")
+    return m
+
+
+def ribs_rib():
+    """A rib as tall as the banner, bowed out and in again over its top. The
+    other side is the same one turned round."""
+    m = V.Model(72, 20, 146)
+    a, b, c = (np.asarray(q, float) for q in ((-12, 0, 2), (-44, 0, 104), (25, 0, 136)))
+    pts = [a * (1 - t) ** 2 + 2 * b * t * (1 - t) + c * t * t for t in np.linspace(0, 1, 26)]
+    for k in range(25):
+        r = 6.6 - 5.6 * (k / 25.0) ** 1.3
+        line3(m, tuple(pts[k]), tuple(pts[k + 1]), "vn_bone" if k > 3 else "vn_bone2", r=r)
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    m.fill((m.g == V.M["vn_bone"]) & (F.noise3(m.g.shape, 7, 8) > 0.74), "vn_bone2")
+    m.ellipsoid((-12, 0, 3), (12, 9, 13), "vn_shell2")            # the socket it grows from
+    m.fill((m.g == V.M["vn_shell2"]) & (np.abs(Z - 11) < 1), "vn_edge")
+    return m
+
+
 # ---------------------------------------------------------- pressure city
 
 
@@ -526,10 +572,10 @@ def mast_rail():
     return m
 
 
-OWN = {"vx_ag_frost": "kraken"}        # whose colours a design borrows (voxlib.py BOOKS)
+OWN = {"vx_ag_frost": "kraken", "vx_ag_ribs": "nest"}        # whose colours a design borrows (voxlib.py BOOKS)
 MODELS = {"vx_ag_" + f.__name__: f for f in (
     forge_base, forge_stack, forge_frame, prism_back, prism_side, prism_front, frost_base, frost_back, frost_rim, pavise_tower, pavise_beam,
-    crane_base, crane_leg, crane_beam, crane_trolley, crane_board, globe_base, globe_back, globe_front,
+    crane_base, crane_leg, crane_beam, crane_trolley, crane_board, ribs_base, ribs_back, ribs_rib, globe_base, globe_back, globe_front,
     mast_base, mast_pole, mast_rail)}
 
 
