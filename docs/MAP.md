@@ -185,6 +185,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - crowd life in `station_crowd.gd`
 - what crowds say about you in `crowd_talk.gd`
 - their days in `routines.gd` + `day_shift.gd`
+- `art/voxel/pipeline/fine_oruun.py` (their ships Cantor and Chorale), `ship_decks_oruun.py` + `stations/ship_decks_oruun.gd` (inside them); in traffic through `factions/kith_ships.gd`
 
 ## The Thessil
 
@@ -202,7 +203,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 - bus
 - stores
-- save (migration, packed belts)
+- save (writing in steps, backups, migration, packed belts)
+- belt_pack (one belt as save columns, a slice at a time)
+- page_saver (browser: saves when the page is hidden or closed)
 - db
 - loader
 - scenes

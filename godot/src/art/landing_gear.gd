@@ -32,14 +32,14 @@ const ENGINE_MATS := [12, 13, 98, 99, 100, 108, 109, 110, 111, 112, 113]
 ## A maker's word in content.json `brand` -> its leg design; the lead maker's
 ## on a joint ship. DEFAULT for a hull of nobody's in particular.
 const STYLES := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
-	"tidewright": "tid", "halcyon": "hal", "security": "sec", "unregistered": "gaf", "thessil": "ths"}
+	"tidewright": "tid", "halcyon": "hal", "security": "sec", "unregistered": "gaf", "thessil": "ths", "oruun": "oru"}
 const DEFAULT := "opt"
 ## Every design drops out of the belly: half the foot's length along the ship
 ## and half its width, in leg voxels. The outer half of most shows past the
 ## hull's edge, lights and all, where _edge() finds hull enough over the rest;
 ## a HIDDEN one stands where _tuck() finds the hull covers all of it.
 const FEET := {"umb": Vector2(23, 8), "opt": Vector2(17, 9), "war": Vector2(23, 7), "hlx": Vector2(16, 9.5), "atl": Vector2(18, 9),
-	"crv": Vector2(22, 8.6), "tid": Vector2(18, 8.4), "hal": Vector2(25, 7.6), "sec": Vector2(19, 9), "gaf": Vector2(17, 9), "ths": Vector2(18, 8.4)}
+	"crv": Vector2(22, 8.6), "tid": Vector2(18, 8.4), "hal": Vector2(25, 7.6), "sec": Vector2(19, 9), "gaf": Vector2(17, 9), "ths": Vector2(18, 8.4), "oru": Vector2(25, 7.6)}
 const HIDDEN := ["umb"]
 const INSET := 1.5               # how far inside the hull's edge the middle of a foot stands (leg voxels)
 const OVER := [1.0, 4.0, 7.0, 10.0, 13.0]       # where the hull must cover a foot: in from its edge,

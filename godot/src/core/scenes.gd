@@ -111,6 +111,21 @@ func sim_held() -> bool:
 		return true
 	return in_mode() and not bool(modes.get(mode, {}).get("keep_sim", true))
 
+## Can the game be saved in the middle of what is on screen? A site from your
+## contract keeps its opened crates and progress on the contract, and stations,
+## surfaces and prison keep theirs in their stores. A ship you boarded, the pit
+## and the battles held for you (hold_sim) only hand over what happened when
+## you leave: saved half way, you would load with the loot and the fight still
+## to come. Those are saved on the way in and on the way out instead.
+func can_save() -> bool:
+	return not in_mode() or _saves(mode, mode_opts)
+
+func _saves(name: String, opts: Dictionary) -> bool:
+	if bool(opts.get("hold_sim", false)) or not bool(modes.get(name, {}).get("keep_sim", true)):
+		return false
+	var m: Dictionary = opts.get("mission", {})
+	return m.is_empty() or is_same(m, g.ground.active())
+
 ## Switch view inside the space game (no transition).
 func go(name: String) -> bool:
 	if not views.has(name) or name == view:
@@ -193,6 +208,8 @@ func enter(name: String, opts := {}) -> bool:
 		ld.want_mode_art(name)
 	var ready := func() -> bool:
 		return (path == "" or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_IN_PROGRESS) and (ld == null or not ld.busy())
+	if not _saves(name, opts) and g.save_block() == "":
+		g.saver.begin(g.saver.here(), true)     # packed while the sequence plays, written in _mount
 	return transition(str(def.sequence), str(opts.get("label", "")), func(): _mount(name, opts), ready, str(opts.get("sub", "")), opts)
 
 ## v0.77: swap one mode scene for another behind the new mode's sequence
@@ -229,6 +246,10 @@ func _free_mode_node():
 
 func _mount(name: String, opts: Dictionary):
 	var def: Dictionary = modes[name]
+	if not _saves(name, opts) and g.save_block() == "" and not g.saver.finish():
+		g.saver.warn()
+	if not can_save():
+		g.save_t = g.AUTOSAVE_EVERY       # out of a place you couldn't save in: save soon
 	mode = name
 	mode_opts = opts
 	_space_visible(false)
@@ -272,6 +293,8 @@ func _unmount():
 		else:
 			mode_node.queue_free()
 	mode_node = null
+	if not can_save():
+		g.save_t = g.AUTOSAVE_EVERY       # what happened in there is saved at once
 	mode = ""
 	mode_opts = {}
 	_space_visible(true)
