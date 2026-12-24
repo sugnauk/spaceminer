@@ -63,10 +63,9 @@ const SHIP_K := 2.2
 const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 ## Hulls drawn bigger than their class, so the rooms aboard sit inside their
 ## outline: `k` times the size, the stern running on `aft` tiles past the
-## ramp's foot, and the share of the beam left with the wings folded. `tail`
-## is how far (tiles) either side of the middle the stern stays when she is
-## open: what sticks out past that is cleared (hull_cut.gd). `wide` is how
-## far past the widest room the hull beside the deck is cut down with it.
+## ramp's foot, and the share of the beam left with the wings folded. `wide` is how
+## far past the widest room the hull beside the deck is cut down with it,
+## `tail` how far (tiles) from the middle line the stern stays when she is open.
 const GROWN := {
 	"sojourn": {"k": 1.1, "aft": 3.0},
 	"stevedore": {"k": 1.05, "aft": 2.0},
