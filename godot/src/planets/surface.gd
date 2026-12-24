@@ -2381,6 +2381,8 @@ func draw_room(v):
 		depth.draw(v)
 	if store != null:
 		store.draw(v)
+	if map.has("marks"):
+		Gen.towns().draw(self, v)
 	if day != null:
 		day.draw(v)
 	flora.draw(v)
@@ -2535,6 +2537,8 @@ func draw_shade():
 		depth.shade(shade)
 	if store != null:
 		store.shade(shade)
+	if map.has("bridges"):
+		Gen.towns().shade(self, shade)
 	if day != null:
 		day.shade(shade)
 	fauna.shade()
