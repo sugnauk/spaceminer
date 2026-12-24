@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_floe_supper",
+ "voxel": 1.5,
+ "w": 100,
+ "h": 80,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

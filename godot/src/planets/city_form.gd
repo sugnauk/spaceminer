@@ -256,6 +256,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	_country(m, form, ins, W, rng)
 	load("res://src/planets/city_adverts.gd").city(m, form, ar, street, W, site)
 	load("res://src/planets/city_wonders.gd").city(m, ar, W, site)
+	m.paving = load("res://src/planets/city_paving.gd").of(site)
 	load("res://src/planets/city_wear.gd").city(m, form, street, W, site)
 	return m
 

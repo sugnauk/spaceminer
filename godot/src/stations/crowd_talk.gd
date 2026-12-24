@@ -22,6 +22,7 @@ var pool_t := 0.0
 var wait := FIRST
 var cur: Dictionary = {}        # {who, line, t, len, tone, back, mate}
 var said := 0
+var tag := ""                   # the name of who says hello (regulars.gd)
 
 func _init(game, system: int, at: Callable):
 	g = game
@@ -35,7 +36,7 @@ func step(dt: float, me: Vector2, people: Array, quiet := false):
 	if pool_t <= 0.0:
 		pool_t = 60.0
 		pool = g.legacy.gossip(si)
-	if quiet:
+	if quiet and tag == "":
 		_end()
 		wait = maxf(wait, 2.0)
 		return
@@ -67,6 +68,16 @@ func step(dt: float, me: Vector2, people: Array, quiet := false):
 		return
 	_say(best, str(x.line), str(x.tone), str(x.back), best.get("talk") if best.get("talk") != null else _mate(best, people))
 
+## Somebody you know says hello, whatever else was being said.
+func hello(n: Dictionary, line: String, name_: String):
+	_end()
+	_say(n, line, "any")
+	tag = name_
+	wait = maxf(wait, GAP.x)
+
+func greeting() -> bool:
+	return tag != ""
+
 ## Somebody beside them to answer.
 func _mate(n: Dictionary, people: Array):
 	for m in people:
@@ -89,6 +100,7 @@ func _next():
 		wait = g.legacy.rng.randf_range(GAP.x, GAP.y)
 
 func _end():
+	tag = ""
 	if not cur.is_empty():
 		cur.who.erase("heed")
 		cur = {}
@@ -105,7 +117,11 @@ func _draw():
 	var k := clampf(minf(float(cur.t) / 0.15, (float(cur.len) - float(cur.t)) / 0.25), 0.0, 1.0)
 	var size_ := f.get_multiline_string_size(str(cur.line), HORIZONTAL_ALIGNMENT_LEFT, w, fs)
 	var pad := Vector2(10, 7) * sc
-	var box := Vector2(minf(w, size_.x), size_.y) + pad * 2.0
+	var small := int(10 * sc)
+	var top := small * 1.5 if tag != "" else 0.0
+	if tag != "":
+		size_.x = maxf(size_.x, f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, small).x)
+	var box := Vector2(minf(w, size_.x), size_.y + top) + pad * 2.0
 	var tip: Vector2 = over.call(cur.who.p)
 	if not Rect2(Vector2.ZERO, vs).grow(30.0).has_point(tip):
 		return
@@ -115,4 +131,6 @@ func _draw():
 	draw_rect(Rect2(at, box), bg)
 	draw_colored_polygon(PackedVector2Array([Vector2(tip.x - 6.0 * sc, at.y + box.y), Vector2(tip.x + 6.0 * sc, at.y + box.y), Vector2(tip.x, at.y + box.y + 8.0 * sc)]), bg)
 	draw_rect(Rect2(at, Vector2(box.x, 2.0)), Color(col, 0.9 * k))
-	draw_multiline_string(f, at + pad + Vector2(0, f.get_ascent(fs)), str(cur.line), HORIZONTAL_ALIGNMENT_LEFT, w, fs, -1, Color(0.93, 0.96, 1.0, k))
+	if tag != "":
+		draw_string(f, at + pad + Vector2(0, f.get_ascent(small)), tag, HORIZONTAL_ALIGNMENT_LEFT, -1, small, Color(col, k))
+	draw_multiline_string(f, at + pad + Vector2(0, top + f.get_ascent(fs)), str(cur.line), HORIZONTAL_ALIGNMENT_LEFT, w, fs, -1, Color(0.93, 0.96, 1.0, k))

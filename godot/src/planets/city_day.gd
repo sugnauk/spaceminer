@@ -21,6 +21,8 @@ extends RefCounted
 const Routines := preload("res://src/stations/routines.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Neighbours := preload("res://src/stations/neighbours.gd")
+const Circle := preload("res://src/stations/circle.gd")
 const T := 24.0
 const SITES := 2
 const GANG := 3
@@ -55,12 +57,14 @@ var seen := {}
 var tick := 0.0
 var sun := -1.0
 var light                         # the light map people and shops are lit by; the ground keeps its own
+var mix := {}                     # whose people live here (neighbours.gd)
 var rng := RandomNumberGenerator.new()
 
 func _init(scene):
 	s = scene
 	g = s.g
 	clock = g.routines
+	mix = Neighbours.mix(g, int(g.db.system_of(_wi())))
 	rng.seed = int(s.site.get("seed", 1)) ^ 0x6d31
 	for k in s.keepers:
 		if k.has("zone"):
@@ -73,11 +77,11 @@ func _init(scene):
 				places.append({"p": p, "face": (PI if o.x > 0.0 else 0.0) if bar else -PI * 0.5, "shop": x, "bar": bar, "taken": null})
 	_yard()
 	for i in range(sites.size() * GANG * Routines.GANGS.size()):
-		var n := _person("d%d" % i, "dock", Folk.make("dockhand", _wi() * 131 + i * 17))
+		var n := _person("d%d" % i, "dock", Neighbours.make(mix, "dockhand", _wi() * 131 + i * 17))
 		n.rt.merge({"gang": i % 3, "site": i / (GANG * 3), "nr": (i / 3) % GANG})
 		hands.append(n)
 	for i in range(places.size()):
-		var n := _person("g%d" % i, "guest", Folk.make("town", _wi() * 57 + i * 23))
+		var n := _person("g%d" % i, "guest", Neighbours.make(mix, "town", _wi() * 57 + i * 23))
 		if places[i].bar:
 			n.rt.merge({"bar": true, "from": 16.0 + rng.randf() * 4.0, "to": 0.5 + rng.randf() * 3.5} if i % 4 else {"bar": true, "from": 10.0, "to": 21.0})
 		else:
@@ -86,7 +90,7 @@ func _init(scene):
 		guests.append(n)
 	for i in range(s.npcs.size()):
 		s.npcs[i]["nr"] = i
-		if str(s.npcs[i].model) == "folk" and str(s.npcs[i].folk.job) in Folk.TOWN and i % 6 == 0:
+		if str(s.npcs[i].model) == "folk" and str(s.npcs[i].folk.job) in Folk.TOWN and not s.npcs[i].folk.has("race") and i % 6 == 0:
 			s.npcs[i]["bag"] = true
 	_travellers()
 	_staff()
@@ -121,7 +125,7 @@ func _shop(k: Dictionary):
 	shops.append(x)
 	k["away"] = true
 	for i in range(2 if Routines.RELIEF.has(id) else 1):
-		var n := _person("k%s:%d" % [id, i], "keeper", Folk.make(Folk.keeper_job(id), int(k.p.x + k.p.y) + i * 501))
+		var n := _person("k%s:%d" % [id, i], "keeper", Neighbours.make(mix, Folk.keeper_job(id), int(k.p.x + k.p.y) + i * 501))
 		n.rt.merge({"shop": x, "nr": i})
 		x.staff.append(n)
 
@@ -499,7 +503,7 @@ func _go_off(n: Dictionary):
 		rt.path = (x.way as Array).duplicate()
 	elif rt.has("place"):
 		var x: Dictionary = rt.place.shop
-		n["bag"] = not bool(rt.place.bar) and str(n.folk.job) in Folk.TOWN
+		n["bag"] = not bool(rt.place.bar) and str(n.folk.job) in Folk.TOWN and not n.folk.has("race")
 		rt.path = [x.door + Vector2(0, -30), x.door + Vector2(0, 16)]
 	_free(n)
 	n.erase("legs")
@@ -513,6 +517,7 @@ func _bed(n: Dictionary, now: bool):
 		return
 	n["abed"] = asleep
 	if asleep:
+		Circle.leave(n)
 		_drop(n)
 		indoors.append(n)
 	else:

@@ -273,6 +273,7 @@ var loot_log: Array = []
 var prompt := ""
 var near = null                 # {kind, ...}
 var acts = Acts.new(self)      # what people are doing, as voxel models (acts.gd)
+var sprig = preload("res://src/onfoot/sprig.gd").new(self)          # the Thessil's seedling, the same way
 var glimmer = preload("res://src/onfoot/glimmer.gd").new(self)      # the Oruun's light, if it follows you
 var feel = GunFeel.new(self)   # kick, hits, near misses and their sounds (gun_feel.gd)
 var tactics = FoeTactics.new(self)   # how soldiers fight together (foe_tactics.gd)
@@ -960,6 +961,7 @@ func _process(dt: float):
 	step_mission(dt)
 	acts.step(dt)
 	glimmer.step(dt)
+	sprig.step(dt)
 	feel.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
@@ -1542,7 +1544,7 @@ func grenade() -> bool:
 	if grenades() <= 0 or dead or float(player.roll) > 0.0:
 		if grenades() <= 0 and t - float(player.get("nade_warn", -9.0)) > 2.0:
 			player.nade_warn = t
-			g.notify(g.controls.fill("No %ss: field supplies shops sell them, and {nade_next} changes grenade" % g.boosts.nade_name(g.boosts.nade()).to_lower()), Color("#ffb347"))
+			g.notify("The Bloom pack is growing a new flower: %d seconds" % ceili(g.boosts.grow) if g.boosts.nade() == "bloom" else g.controls.fill("No %ss: field supplies shops sell them, and {nade_next} changes grenade" % g.boosts.nade_name(g.boosts.nade()).to_lower()), Color("#ffb347"))
 		return false
 	var to: Vector2 = player.p + aim * 180.0
 	if bot != null:
@@ -4127,6 +4129,7 @@ func draw_room(v):
 	feel.draw(v)
 	acts.draw(v)
 	glimmer.draw(v)
+	sprig.draw(v)
 	acts.draw_shots(v, GUN_H)
 	# lights (the lamps themselves are in the light map, relight(); a kind
 	# of site can keep some live, live_lamp(), such as flickering ones)

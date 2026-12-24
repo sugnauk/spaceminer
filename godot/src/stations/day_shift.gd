@@ -22,6 +22,7 @@ extends RefCounted
 const Routines := preload("res://src/stations/routines.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const Neighbours := preload("res://src/stations/neighbours.gd")
 const SITES := 2                # places where dock hands work
 const GANG := 3                 # hands on a shift at each
 const CRATES := 9               # they move from one pallet to the other, and back
@@ -150,7 +151,7 @@ func people(c):
 		if by[z].size() == 1 and Routines.duty(id, h) != -2 and not room.big_store(z):
 			_shop(z, id, by[z][0])
 	for i in range(sites.size() * GANG * Routines.GANGS.size()):
-		var n := _person("d%d:%d" % [_wi(), i], "dock", Folk.make("dockhand", _wi() * 131 + i * 17))
+		var n := _person("d%d:%d" % [_wi(), i], "dock", Neighbours.make(crowd.mix, "dockhand", _wi() * 131 + i * 17))
 		n.rt.merge({"gang": i % 3, "site": i / (GANG * 3), "nr": (i / 3) % GANG, "load": false})
 		n.style = "crew"
 		hands.append(n)
@@ -302,7 +303,7 @@ func _shop(z: int, id: String, k: Dictionary):
 	var first: Dictionary = room.keeper_who(k)
 	k["away"] = true                # until somebody comes on
 	for i in range(2 if Routines.RELIEF.has(id) else 1):
-		var folk: Dictionary = first if i == 0 else Folk.make(Folk.keeper_job(id), int(first.seed) + 501, int(first.cloth))
+		var folk: Dictionary = first if i == 0 else Neighbours.make(crowd.mix, Folk.keeper_job(id), int(first.seed) + 501, int(first.cloth))
 		var n := _person("k%d:%s:%d" % [_wi(), id, i], "keeper", folk, int(k.fl))
 		if i == 0 and k.has("oruun"):
 			n.style = "oruun"

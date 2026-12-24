@@ -6,6 +6,7 @@ extends RefCounted
 ##   section(ui, body)   the list on the Wristlink's Crew & hire page
 ## All but the last are station counters (stations/char_panels.gd Base).
 
+const Circle := preload("res://src/stations/circle.gd")
 const Panels := preload("res://src/stations/char_panels.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -123,8 +124,7 @@ class Haggle extends Card:
 				l.erase(n)
 		if n.get("spot") is Dictionary and not (n.spot as Dictionary).is_empty():
 			n.spot.taken = null
-		if n.get("talk") is Dictionary:
-			n.talk.talk = null
+		Circle.leave(n)
 		room.near = null
 
 	func rebuild():

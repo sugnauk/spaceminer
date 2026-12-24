@@ -1,0 +1,12 @@
+{
+ "name": "vx_sk_castellan_clocks",
+ "voxel": 1.5,
+ "w": 90,
+ "h": 26,
+ "pad": 1,
+ "depth": 56,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

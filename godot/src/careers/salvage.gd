@@ -605,6 +605,7 @@ func draw_voxel(v, wi: int):
 	g.junk.draw_voxel(v, wi)
 	g.sjobs.draw_voxel(v, wi)
 	g.ojobs.draw_voxel(v, wi)
+	g.tjobs.draw_voxel(v, wi)
 	g.wjobs.draw_voxel(v, wi)
 
 ## Warship wrecks (combat.salvage calls this).

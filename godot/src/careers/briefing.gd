@@ -29,6 +29,7 @@ const POOLS := {
 	"prospect": ["fast"], "combat": ["hull", "fast"], "convoy": ["all", "hull"], "blockade": ["unseen", "hull"],
 	"patrol": ["fast", "hull"], "plunder": ["hull", "fast"], "repair": ["fast", "hull"], "satheft": ["ghost", "fast"], "rivallab": ["hull", "fast"], "prize": ["fast", "hull"], "lift": ["ghost", "fast"],
 	"bells": ["fast"], "choir": ["hull"], "hush": ["fast", "hull"], "tune": ["fast", "hull"],
+	"sow": ["fast"], "rounds": ["hull"], "herd": ["fast", "hull"], "blight": ["hull"],
 	"freight": ["hull", "train"],
 }
 const BONUS_TEXT := {
@@ -95,6 +96,22 @@ const LINES := {
 	"tune": [
 		"The lane chimes off {place} have gone flat. {n} of them. Ships drift when the lanes are out of tune, and then we are asked to find the ships.",
 		"Chimes are simple. Each has one distance where it can hear you. Sit there, breathe with it, and it remembers its note. {n} of them, off {place}.",
+	],
+	"sow": [
+		"{n} dead rocks off {place}. The seeds have wings, but they need a push: fly past close and fast and they do the rest. Come at it like you're late for something.",
+		"There was a forest where you came from, I expect. Give these {n} a chance at one. Off {place}, close by, no slowing down.",
+	],
+	"rounds": [
+		"{n} ships with sick aboard, off {place}, and one of me. Take the medicine round. I've put a clock on each, and I've been honest about them, so choose with your head.",
+		"There's a fever on {n} ships off {place}. It isn't a bad one if you're quick. Hold beside each while the doses go over. Nobody dies of this, but some of them lose the season.",
+	],
+	"herd": [
+		"{n} seed pods have got out of the nursery off {place}. They aren't clever and they aren't tame. They'll run from your ship, so be where you don't want them to go.",
+		"Somebody left the nursery open off {place}. I'm not saying who. {n} pods. Get round behind them and walk them home, gently.",
+	],
+	"blight": [
+		"There's blight drifting in on a garden off {place}. Shoot it before it lands. If you're out of time, fly into it: your shield burns it, and shields grow back.",
+		"Five beds off {place}, eleven years in the ground, and a cloud of rot coming. {n} clots. Every bed you save is a bed.",
 	],
 	"deep_nebula": [
 		"There's a cloud off {place} with the bones of something in it, and another of the same swimming underneath. Go in along the ribs, in something small. Shoot the gold lamps on its sides when it's out of the cloud. They're all it has.",
@@ -238,6 +255,8 @@ func objectives(o: Dictionary) -> Array:
 			steps = g.sjobs.steps(o, here, go)
 		"bells", "choir", "hush", "tune":
 			steps = g.ojobs.steps(o, here, go)
+		"sow", "rounds", "herd", "blight":
+			steps = g.tjobs.steps(o, here, go)
 		"freight":
 			steps = g.freight.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":

@@ -51,6 +51,9 @@ const KINDS := {
 	# given by the Oruun (factions/kith.gd), never sold: not in ORDER
 	"glimmer": {"name": "Glimmer", "price": 0.0, "model": "vx_bot_glimmer", "hover": true,
 		"desc": "A light the Oruun grew for you. Follows you aboard ships and bases too, and knows when a room is wrong (onfoot/glimmer.gd)."},
+	# given by the Thessil, the same way
+	"sprig": {"name": "Sprig", "price": 0.0, "model": "vx_bot_sprig", "hover": false, "scale": 0.5,
+		"desc": "A seedling that learned to walk. Carries 4 things for you, and forages while you work (onfoot/sprig.gd)."},
 }
 const ORDER := ["tink", "rollo", "glim"]
 ## Crew jobs (one engineer and one co-pilot per hull; gunners per turret).
