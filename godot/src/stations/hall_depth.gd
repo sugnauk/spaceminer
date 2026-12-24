@@ -205,8 +205,10 @@ func draw_live(ci: CanvasItem):
 	for n in room.crowd.floors[f]:
 		if n.vis and str(n.state) != "gone":
 			_blob(ci, n.p, 12.0, 0.5)
+	if room.day != null:
+		room.day.draw_dark(ci)
 	for k in room.keepers:
-		if int(k.fl) == f and room.visible_at(k.p, 30.0, float(k.z)):
+		if int(k.fl) == f and not k.has("away") and room.visible_at(k.p, 30.0, float(k.z)):
 			_blob(ci, k.p, 12.0, 0.5)
 	_blob(ci, room.player.p, 12.0, 0.55)
 	for i in range(DRONES):

@@ -48,9 +48,10 @@ MASK = S.MASK
 AY = np.abs(Y)
 LEGS = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit", "kneel")
 BASE = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit")
-CHAT = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "lean")
+CHAT = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "lean", "eat0", "eat1")
 SERVE = ("wave0", "wave1", "point", "clasp")
 WORK = ("work0", "work1", "type0", "type1", "carry", "bound")
+TOWN = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan")
 
 # ----------------------------------------------------------------- the jobs
 # look: a garment and trousers from looks.py; else a garment of its own:
@@ -81,6 +82,8 @@ GARB = {
     "officer": dict(shirt="corv_navy", sleeve=("corv_navy", "corv_navy2"), cuff="teal", hand="dark", legs=("corv_navy2", "dark"), boots=("tall", "dark", "gunmetal")),
     "pilot": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="gunmetal2", hand="dark", legs=("orange", "orange2"), boots=("tall", "dark", "gunmetal")),
     "inmate": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="orange2", hand="bark", legs=("orange", "orange2"), boots=("flat", "gunmetal2", "gunmetal")),
+    "cleaner": dict(shirt="orange", sleeve=("orange", "orange2"), cuff="opt_yellow2", hand="opt_yellow", legs=("gunmetal", "gunmetal2"), boots=("tall", "opt_yellow", "opt_yellow2"), roll=True),
+    "attendant": dict(shirt="gunmetal", sleeve=("gunmetal", "gunmetal2"), cuff="orange", hand="white2", legs=("gunmetal2", "dark"), boots=("tall", "dark", "orange")),
 }
 JOBS = tuple(GARB)                # cast.py adds the story's people to GARB later
 # the hard pieces of a job, in the shapes the armour uses (suits.py _pad): the
@@ -109,12 +112,14 @@ GROUPS = {
     "chef": SERVE + ("work0", "work1", "type0", "type1"), "barkeep": SERVE + ("type0", "type1"), "vendor": SERVE + ("type0", "type1", "carry"),
     "armourer": SERVE + ("type0", "type1"), "clerk": SERVE + ("type0", "type1"),
     "jacket": ("bound", "work1"), "hoodie": ("bound", "work1"), "flannel": ("bound", "work1"),
+    "cleaner": ("sweep0", "sweep1", "wave0", "wave1", "carry"), "attendant": SERVE + ("sign0", "sign1", "type0", "type1", "carry"),
     "coat": SERVE + ("type0", "type1"),             # keeps the shop nobody mentions
 }
 
 
 def poses(job):
-    return BASE + CHAT + GROUPS.get(job, ()) + (("rifle",) if job in ARMED else ())
+    return BASE + CHAT + GROUPS.get(job, ()) + (("rifle",) if job in ARMED else ()) \
+        + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
 
 
 # ----------------------------------------------------------------- garments
@@ -348,6 +353,35 @@ def _top(job, m, f):
         box(7.6, -2, 15, 8.9, 0, 16, "lamp_green")
         box(7.6, 1, 15, 8.9, 2, 16, "lamp_amber")
         S.belt(m, f, mat="gunmetal2", buckle="steel")
+    elif job == "cleaner":                       # tunic with a reflective band, a tank of cleaner, cloth and spray
+        put(m, T(13, 27, g=1), "orange")
+        put(m, T(17, 19, g=1), "stencil")
+        put(m, T(17.9, 18.4, g=1), "opt_yellow")
+        put(m, T(19, 27, g=1, x0=4, y0=-0.6, y1=0.6), "orange2")
+        S.belt(m, f, mat="opt_yellow2", buckle="steel")
+        _apron(m, f, "gunmetal", "opt_yellow", z0=6, top=15, w=4.5)
+        S.rbox(m, -10, -4, 15, -5.5, 4, 26, "helix_white")
+        box(-10, -4, 16, -5.5, 4, 21, "helix_glow", only_solid=True)
+        box(-9, -1, 26, -7, 1, 28, "opt_yellow")
+        S.seg(m, (-7, -4, 17), (1, -7, 14), 0.7, "dark")
+        box(5, 3, 9, 7, 6, 14, "ivory")
+        box(1, -8, 10, 4, -6, 15, "helix_cyan")
+        box(2, -8, 15, 5, -7, 17, "war_red")
+        S.collar(m, "orange2", "orange2", z1=29)
+    elif job == "attendant":                     # flight deck vest: lit bands, a number on the back, a radio
+        put(m, T(14, 27, g=1), "orange")
+        _open(m, f, 1.0, "gunmetal", z0=22)
+        for z in (16, 20):
+            put(m, T(z, z + 1.4, g=1), "lamp_white", only_solid=True)
+        put(m, T(20, 27, g=1) & (np.abs(AY - 3.5) < 0.7), "stencil", only_solid=True)
+        S.rbox(m, -8, -3.5, 17, -5, 3.5, 26, "gunmetal2")
+        box(-8.9, -2, 19, -8, 2, 24, "lamp_amber")
+        box(-7, 2, 26, -6, 3, 33, "dark")
+        S.belt(m, f, mat="dark", buckle="orange")
+        box(5, 2, 23, 7, 5, 26, "dark")
+        box(6, 3, 24, 7.5, 4, 25, "lamp_green")
+        box(-1, -8, 8, 1.5, -6.4, 15, "orange2")
+        S.collar(m, "gunmetal", "orange", z1=29)
     elif job == "inmate":
         put(m, T(14, 27, g=1), "orange")
         put(m, T(16, 27, g=1, x0=4, y0=-0.6, y1=0.6), "orange2")
@@ -447,6 +481,40 @@ def _held(m, pose):
             m.box(8 + i, -2, int(z), 9 + i, 5, int(z) + 1, "gunmetal2")
             if 0 < i < 8:
                 m.box(8 + i, -1, int(z) + 1, 9 + i, 4, int(z) + 2, "engine_dim" if i % 3 else "cyan_dim")
+    elif pose.startswith("eat"):                                    # a box of noodles and two sticks
+        x, y, z = hand(1)
+        m.box(int(x) + 1, int(y) - 3, int(z) - 1, int(x) + 5, int(y) + 1, int(z) + 4, "ivory")
+        m.box(int(x) + 1, int(y) - 3, int(z) + 1, int(x) + 5, int(y) + 1, int(z) + 2, "war_red")
+        m.box(int(x) + 2, int(y) - 2, int(z) + 4, int(x) + 4, int(y), int(z) + 5, "ochre2")
+        x, y, z = hand(-1)
+        S.seg(m, (x + 1, y, z + 1), (9.5, 0.5, 23.5) if pose == "eat0" else (8, 0.5, 30), 0.6, "wood_warm")
+    elif pose == "bag":                                             # carrier bag, a lit print on its sides
+        x, y, z = hand(-1)
+        y0 = int(y) - 1
+        for dx in (-2, 2):
+            m.box(int(x) + dx, y0, 7, int(x) + dx + 1, y0 + 1, int(z) + 1, "dark")
+        m.box(int(x) - 4, y0 - 2, 0, int(x) + 5, y0 + 2, 8, "ivory")
+        m.box(int(x) - 4, y0 - 2, 6, int(x) + 5, y0 + 2, 7, "orange")
+        m.box(int(x) - 2, y0 - 2, 2, int(x) + 3, y0 + 2, 5, "neon_pink" if "neon_pink" in M else "cyan_dim")
+        m.box(int(x) - 2, y0 - 1, 8, int(x) + 2, y0 + 1, 10, "teal")   # something sticking out
+    elif pose.startswith("sweep"):
+        (x0, y0, z0), (x1, y1, z1) = hand(1), hand(-1)
+        k = z0 / (z0 - z1)                                          # on through both hands, to the floor
+        fx, fy = x0 + (x1 - x0) * k * 0.86, y0 + (y1 - y0) * k * 0.86
+        S.seg(m, (x0 - (fx - x0) * 0.25, y0 - (fy - y0) * 0.25, z0 + 5), (fx, fy, 3), 0.8, "steel2")
+        m.box(int(fx) - 1, int(fy) - 6, 2, int(fx) + 2, int(fy) + 6, 4, "opt_yellow")
+        m.box(int(fx) - 1, int(fy) - 6, 0, int(fx) + 2, int(fy) + 6, 2, "teal")
+    elif pose == "torch":
+        x, y, z = hand(-1)
+        m.box(int(x) - 1, int(y) - 1, int(z) - 1, int(x) + 5, int(y) + 1, int(z) + 1, "gunmetal2")
+        m.box(int(x) + 4, int(y) - 2, int(z) - 2, int(x) + 6, int(y) + 2, int(z) + 2, "steel2")
+        m.box(int(x) + 6, int(y) - 1, int(z) - 1, int(x) + 7, int(y) + 1, int(z) + 1, "lamp_white")
+    elif pose.startswith("sign"):
+        for side in (1, -1):
+            x, y, z = hand(side)
+            up = (x + 1, y + 2 * side, z + 12) if pose == "sign0" else (x + 3, y - 9 * side, z + 9)
+            S.seg(m, (x, y, z), up, 1.3, "lamp_amber")
+            S.seg(m, (x, y, z - 2), (x, y, z + 1.5), 1.2, "dark")
     elif pose == "carry":
         S.rbox(m, 6, -6, 15, 15, 6, 23, "fabric_oat2")
         m.box(6, -6, 18, 15, 6, 19, "orange", only_solid=True)
