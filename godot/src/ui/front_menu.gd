@@ -165,6 +165,10 @@ func _build_title():
 	holder.add_child(tag)
 	holder.add_child(ui.spacer(14))
 	var has_save: bool = FileAccess.file_exists(g.saver.here())
+	if not g.saver.newer.is_empty():
+		holder.add_child(ui.wrap_lbl("Your save is from a newer version of the game, so it can't be opened here. It has not been changed: update the game to play it. " +
+			("Continue plays the game you started on this version." if has_save else "Until then you can start a new game, which is saved separately."), 8, Color("#ffce69"), 440))
+		holder.add_child(ui.spacer(6))
 	focus_first = null
 	if has_save:
 		holder.add_child(_ship_card(Vector2(150, 84)))

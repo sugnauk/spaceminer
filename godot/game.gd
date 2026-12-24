@@ -692,9 +692,6 @@ func _ready():
 	ui = UI.new(self)
 	if saver.pre_atlas:
 		notify.call_deferred("This save is from the old galaxy. It is kept as a .pre-atlas backup and a new game has started.", Color("#ffce69"))
-	if not saver.newer.is_empty():
-		ui.notify.call_deferred("Your save is from a newer version of the game, so it can't be opened here. It has not been changed: update the game to play it. " +
-			("This is the game you started on this version." if loaded else "Until then you have a new game, saved separately."), Color("#ffce69"), 30.0)
 	add_child(ui)
 	add_child(ui.hub)        # the Wristlink hub's own layer, above the scenes
 	pmark("ui")
