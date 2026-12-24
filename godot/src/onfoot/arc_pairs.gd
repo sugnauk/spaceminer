@@ -2,7 +2,8 @@ extends RefCounted
 ## The energy blade and shield that wake up when you wear all of a set of
 ## Relic armour (helmet, body and legs), for any place you fight on foot
 ## (scene.pair). PAIRS says which sets have one: Angus wants them only on the
-## top tier, on sets you get as drops, so each is a named boss's (bosses.gd).
+## top tier, on sets no shop sells: a named boss's (bosses.gd), or made on your
+## own bench from a giant beast's parts (`made` in suits.gd).
 ## Models are vx_ap_<set>_* from art/voxel/pipeline/arc_pairs.py; the light is
 ## a hologram (put_limb() with an energy() tint).
 ##
@@ -24,6 +25,7 @@ extends RefCounted
 ##     throw    send the shield: it goes from one to the next, three at most,
 ##              and comes back
 ##     split    the blade comes apart into two that swing out wide and back
+##     dome, burrow, arms, leap, erupt, roots    the giants' (giant_arts.gd)
 ##   `turns`: a shield raised in the last TIMED seconds sends rounds back
 ##   a gun key, or the next gun   back to the gun
 ##
@@ -33,6 +35,7 @@ extends RefCounted
 const Limbs := preload("res://src/art/limbs.gd")
 const Body := preload("res://src/onfoot/duels/body.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Arts := preload("res://src/onfoot/giant_arts.gd")
 
 ## cuts: [[dmg, s, reach, half arc, push, breaks guards]]. arc: how far round
 ## the front the shield covers; cost: charge a point of damage takes off it.
@@ -49,24 +52,25 @@ const PAIRS := {
 	"mantis": {"col": "#7dff2e", "rush": "lunge", "special": "plates", "arc": 0.95, "cost": 0.95, "slow": 0.62, "grip": 12.0,
 		"cuts": [[27.0, 0.30, 38.0, 1.0, 4.0, false], [27.0, 0.30, 38.0, 1.0, 4.0, false], [52.0, 0.46, 52.0, 0.4, 8.0, false]],
 		"does": "What the shield blocks lights its plates. Loose them at whoever is near your aim."},
-	"greatworm": {"col": "#ff9d1c", "rush": "ram", "special": "none", "arc": 1.05, "cost": 0.85, "slow": 0.6, "grip": 12.5,
-		"cuts": [[34.0, 0.4, 38.0, 1.1, 6.0, false], [34.0, 0.4, 38.0, 1.1, 6.0, false], [64.6, 0.6, 42.0, 1.4, 16.0, true]],
-		"does": ""},
-	"hillback": {"col": "#b2ee34", "rush": "ram", "special": "none", "arc": 1.05, "cost": 0.85, "slow": 0.6, "grip": 12.5,
-		"cuts": [[34.0, 0.4, 38.0, 1.1, 6.0, false], [34.0, 0.4, 38.0, 1.1, 6.0, false], [64.6, 0.6, 42.0, 1.4, 16.0, true]],
-		"does": ""},
-	"kraken": {"col": "#17e6cc", "rush": "ram", "special": "none", "arc": 1.05, "cost": 0.85, "slow": 0.6, "grip": 12.5,
-		"cuts": [[34.0, 0.4, 38.0, 1.1, 6.0, false], [34.0, 0.4, 38.0, 1.1, 6.0, false], [64.6, 0.6, 42.0, 1.4, 16.0, true]],
-		"does": ""},
-	"stormray": {"col": "#8cc2ff", "rush": "ram", "special": "none", "arc": 1.05, "cost": 0.85, "slow": 0.6, "grip": 12.5,
-		"cuts": [[34.0, 0.4, 38.0, 1.1, 6.0, false], [34.0, 0.4, 38.0, 1.1, 6.0, false], [64.6, 0.6, 42.0, 1.4, 16.0, true]],
-		"does": ""},
-	"crab": {"col": "#ff5512", "rush": "ram", "special": "none", "arc": 1.05, "cost": 0.85, "slow": 0.6, "grip": 12.5,
-		"cuts": [[34.0, 0.4, 38.0, 1.1, 6.0, false], [34.0, 0.4, 38.0, 1.1, 6.0, false], [64.6, 0.6, 42.0, 1.4, 16.0, true]],
-		"does": ""},
-	"stilt": {"col": "#ff5cb0", "rush": "ram", "special": "none", "arc": 1.05, "cost": 0.85, "slow": 0.6, "grip": 12.5,
-		"cuts": [[34.0, 0.4, 38.0, 1.1, 6.0, false], [34.0, 0.4, 38.0, 1.1, 6.0, false], [64.6, 0.6, 42.0, 1.4, 16.0, true]],
-		"does": ""},
+	# the giants' own, made on your bench (giant_arts.gd)
+	"greatworm": {"col": "#ff9d1c", "rush": "ram", "special": "burrow", "arc": 1.05, "cost": 0.85, "slow": 0.6, "grip": 12.5,
+		"cuts": [[36.0, 0.40, 38.0, 1.1, 6.0, false], [36.0, 0.40, 38.0, 1.1, 6.0, false], [68.0, 0.58, 42.0, 1.4, 16.0, true]],
+		"does": "Burrow with it in your hands: under the floor nothing can see or hurt you, and you burst up beneath your enemies."},
+	"hillback": {"col": "#b2ee34", "rush": "ram", "special": "dome", "arc": 1.3, "cost": 0.6, "slow": 0.45, "grip": 12.5,
+		"cuts": [[47.0, 0.50, 36.0, 1.2, 12.0, false], [47.0, 0.50, 36.0, 1.2, 12.0, false], [90.0, 0.80, 42.0, 1.5, 30.0, true]],
+		"does": "Plant the shield and it grows into a dome all round you: their shots stop on it, yours go through."},
+	"kraken": {"col": "#17e6cc", "rush": "spin", "special": "arms", "arc": 1.0, "cost": 0.95, "slow": 0.68, "grip": 12.5,
+		"cuts": [[28.0, 0.31, 42.0, 1.2, 3.0, false], [28.0, 0.31, 42.0, 1.2, 3.0, false], [54.0, 0.46, 50.0, 1.5, 8.0, false]],
+		"does": "Arms burst out of the floor and hold up to four enemies where they stand."},
+	"stormray": {"col": "#8cc2ff", "rush": "lunge", "special": "leap", "arc": 0.85, "cost": 1.1, "slow": 0.78, "grip": 12.5,
+		"cuts": [[26.0, 0.28, 38.0, 1.1, 3.0, false], [26.0, 0.28, 38.0, 1.1, 3.0, false], [50.0, 0.43, 50.0, 0.4, 8.0, false]],
+		"does": "Leap over the whole fight. Lightning strikes where you land and jumps on to whoever stands near."},
+	"crab": {"col": "#ff5512", "rush": "ram", "special": "erupt", "arc": 1.15, "cost": 0.75, "slow": 0.5, "grip": 12.5,
+		"cuts": [[41.0, 0.43, 36.0, 1.2, 9.0, false], [41.0, 0.43, 36.0, 1.2, 9.0, false], [80.0, 0.70, 42.0, 1.5, 24.0, true]],
+		"does": "Erupt: lava bombs fly all round you and burn where they land."},
+	"stilt": {"col": "#ff8412", "rush": "lunge", "special": "roots", "arc": 0.95, "cost": 0.95, "slow": 0.65, "grip": 12.5,
+		"cuts": [[30.0, 0.33, 44.0, 1.0, 4.0, false], [30.0, 0.33, 44.0, 1.0, 4.0, false], [58.0, 0.50, 56.0, 0.4, 8.0, false]],
+		"does": "Send roots along the floor: they run through a whole line of enemies and pin them there."},
 }
 const FULL := 100.0
 const BACK := 30.0               # a broken shield is up again at this much
@@ -104,6 +108,10 @@ const RUSH := {"rh": Vector3(-6, 10, 19), "bd": Vector3(-0.8, 0.45, 0.3), "be": 
 const THRUST0 := {"rh": Vector3(-2, 9, 19), "bd": Vector3(1, 0, 0.05), "be": Vector3(0, 0, -1), "lh": Vector3(8, -8, 18), "sd": Vector3(0.8, -0.6, 0)}
 const THRUST1 := {"rh": Vector3(16, 2, 20), "bd": Vector3(1, 0, 0), "be": Vector3(0, 0, -1), "lh": Vector3(0, -11, 17), "sd": Vector3(0.3, -1, 0)}
 
+## Over the fight, blade high, and coming down on it.
+const OVER := {"rh": Vector3(-2, 7, 30), "bd": Vector3(-0.3, 0.1, 1), "be": Vector3(1, 0, 0.2), "lh": Vector3(6, -10, 22), "sd": Vector3(0.7, -0.6, -0.2)}
+const DOWN := {"rh": Vector3(12, 3, 12), "bd": Vector3(0.7, 0, -0.7), "be": Vector3(0.7, 0, 0.7), "lh": Vector3(2, -12, 20), "sd": Vector3(0.4, -0.9, 0)}
+
 var s                            # the scene
 var g
 var key := ""                    # the set you have all of, "" for none
@@ -131,6 +139,8 @@ var darts: Array = []            # {p, v, t, e, a}
 var sound_t := -9.0
 var now := REST.duplicate()      # the pose, eased
 var arcs: Array = []             # {t, n, flip, a, r}
+var back := false                # it comes out again when you come up
+var arts = null                  # what a giant's set does (giant_arts.gd)
 
 func _init(scene):
 	s = scene
@@ -161,8 +171,10 @@ func _snd(n: String, db: float):
 
 ## The melee key. True when it was ours to answer.
 func toggle() -> bool:
-	if key == "" or s.dead or float(s.player.roll) > 0.0:
-		return false
+	if key == "" or s.dead or float(s.player.roll) > 0.0 or s.might.busy():
+		return false                 # (under the floor the key brings you up: powers.gd)
+	if flying_high():
+		return true
 	if out:
 		away()
 		s.player.cool = 0.2
@@ -189,13 +201,13 @@ func away():
 func held(aiming: bool) -> bool:
 	if not out:
 		return aiming
-	block = aiming and not broken and not _gone("throw") and float(s.player.roll) <= 0.0
+	block = aiming and not broken and not _gone("throw") and not flying_high() and float(s.player.roll) <= 0.0
 	return false
 
 func attack() -> bool:
 	if s.dead or float(s.player.roll) > 0.0 or not rush.is_empty() or not cut.is_empty():
 		return false
-	if _gone("split"):
+	if _gone("split") or flying_high():
 		return false
 	if block:
 		return _rush()
@@ -226,8 +238,23 @@ func special():
 		return
 	match str(kit().special):
 		"plant": _plant()
+		"dome":
+			_plant()
+			if not planted.is_empty():
+				planted.p = s.player.p + s.aim * 14.0 if s.floor_at(s.player.p + s.aim * 14.0) else s.player.p
+				arts.grow()
+		"burrow":
+			if s.might.can(float(s.might.kit.COST)):
+				away()
+				back = true
+			s.might.press()
+		"arms", "leap", "erupt", "roots": arts.use(str(kit().special))
 		"plates": _loose()
 		_: _throw()
+
+## In the middle of a Storm ray's leap?
+func flying_high() -> bool:
+	return arts != null and arts.busy()
 
 ## Is the thrown half of the pair still in the air?
 func _gone(what: String) -> bool:
@@ -316,6 +343,13 @@ func holes() -> float:
 
 ## Damage on its way to you: what is left of it behind the shield.
 func guard(dmg: float, from: Vector2, air := false) -> float:
+	if flying_high():
+		return 0.0
+	if arts != null and arts.inside(s.player.p) and not arts.inside(from):
+		planted.hit = 1.0
+		var held_off := minf(dmg * (AIR if air else 1.0), charge / float(kit().cost))
+		_take(held_off * float(kit().cost))
+		return dmg - held_off
 	if not out or broken or not (block or not rush.is_empty()):
 		return dmg
 	var a: float = (from - s.player.p).angle()
@@ -367,7 +401,7 @@ func stops(b: Dictionary, np: Vector2) -> bool:
 	if planted.is_empty():
 		return false
 	var side := Vector2.from_angle(float(planted.a) + PI * 0.5) * WIDE
-	var x = Geometry2D.segment_intersects_segment(b.p, np, planted.p - side, planted.p + side)
+	var x = arts.meets(b.p, np) if str(kit().special) == "dome" else Geometry2D.segment_intersects_segment(b.p, np, planted.p - side, planted.p + side)
 	if x == null:
 		return false
 	planted.hit = 1.0
@@ -389,7 +423,13 @@ func _load(hits: int):
 	var mag := int(s.stats().mag)
 	s.player.ammo = mini(maxi(mag, int(s.player.ammo)), int(s.player.ammo) + maxi(1, int(roundf(mag * LOAD))) * hits)
 
+## Your feet off the floor.
+func lift() -> float:
+	return 0.0 if arts == null else arts.lift()
+
 func pace() -> float:
+	if flying_high():
+		return 0.0
 	if not out:
 		return 1.0
 	return float(kit().slow) if block else (0.75 if not cut.is_empty() else 1.0)
@@ -408,6 +448,10 @@ func step(dt: float):
 		darts.clear()
 		flying.clear()
 		plates.fill(0.0)
+		back = false
+		if arts != null:
+			arts.off()
+		arts = Arts.new(self) if Arts.NAMES.has(str(kit().get("special", ""))) else null
 	if key == "":
 		return
 	if was == "" and s.t < 5.0 and not g.smoke and not s.enemies.is_empty():
@@ -446,6 +490,12 @@ func step(dt: float):
 	_step_rush(dt)
 	_step_darts(dt)
 	_step_flying(dt)
+	if arts != null:
+		arts.step(dt)
+	if back and not s.might.busy():      # up out of the floor, blade in hand
+		back = false
+		out = true
+		wake = 0.0
 	for q in arcs:
 		q.t = float(q.t) + dt
 	arcs = arcs.filter(func(q): return float(q.t) < 0.2)
@@ -598,6 +648,8 @@ func pose() -> String:
 	return "act:pair:" + (Gait.pose(float(s.player.walk), true) if s.player.moving else "idle")
 
 func _want() -> Dictionary:
+	if flying_high():
+		return OVER if float(arts.leap.t) < float(Arts.LEAP.t) * 0.7 else DOWN
 	if not rush.is_empty():
 		if str(kit().rush) == "spin":
 			var q := float(rush.t) / float(rush.k.t) * TAU
@@ -640,6 +692,8 @@ func _shield(v, c: Vector3, sd: Vector3, order: float, big := 1.0, melt := 0.0):
 	var y := Vector3(0, 0, 1).cross(x).normalized()
 	var w := Basis(x, y, x.cross(y))
 	_light(v, "shield", c + x * (2.0 if str(kit().special) == "plates" else 0.0), w, order + 0.0008, big, melt)
+	if key == "stilt":              # what grows on it is no hologram
+		v.put_limb("vx_ap_stilt_leaves", c + x * 0.4, w, Vector3(0, 0, 10.5), big, melt, order + 0.001)
 	if str(kit().special) != "plates":
 		return
 	for i in range(PLATES):
@@ -652,12 +706,15 @@ func _shield(v, c: Vector3, sd: Vector3, order: float, big := 1.0, melt := 0.0):
 func draw(v):
 	if key == "" or s.dead:
 		return
+	if arts != null:
+		arts.draw(v)
 	if not planted.is_empty():
 		var p: Vector2 = planted.p
 		var z: float = s.ground_lift(p)
 		var w := Basis(Vector3(0, 0, 1), float(planted.a))
 		v.put_limb("vx_ap_%s_foot" % key, Vector3(p.x, p.y, z), w, Vector3(1, 0, 0), 1.0, 0.0, p.y + 0.1)
-		_light(v, "wall", Vector3(p.x, p.y, z + 16.5), w, p.y + 0.2, 1.0, maxf(0.0, 1.0 - float(planted.t) * 5.0), 3.0)
+		if arts == null:
+			_light(v, "wall", Vector3(p.x, p.y, z + 16.5), w, p.y + 0.2, 1.0, maxf(0.0, 1.0 - float(planted.t) * 5.0), 3.0)
 		v.add_light(p, z + 14.0, 90.0, col(), 1.0 + float(planted.hit))
 	for d in darts:
 		var p: Vector2 = d.p
@@ -693,7 +750,7 @@ func draw(v):
 			var bd: Vector3 = w * now.bd
 			var held_as := _axes(bd, w * now.be)
 			var near: float = order.call(ha + bd.normalized() * 6.0) + 0.002
-			v.put_limb("vx_ap_%s_hilt" % key, ha, held_as, Vector3(1, 0, 1.5), 1.0, 0.0, near + 0.001)
+			v.put_limb("vx_ap_%s_hilt" % key, ha, held_as, Vector3(-1 if key == "stilt" else 1, 0, 1.5), 1.0, 0.0, near + 0.001)
 			if _gone("split"):
 				continue
 			var long: float = kit().grip
@@ -722,7 +779,7 @@ func ammo_text() -> String:
 
 func hints() -> Array:
 	var c = g.controls
-	return [[c.label("ads"), "Block"], [c.label("reload"), {"plant": "Plant shield", "plates": "Loose plates", "throw": "Throw shield", "split": "Throw blade"}[str(kit().special)]]]
+	return [[c.label("ads"), "Block"], [c.label("reload"), {"plant": "Plant shield", "plates": "Loose plates", "throw": "Throw shield", "split": "Throw blade"}.get(str(kit().special), Arts.DOES.get(str(kit().special), ""))]]
 
 ## Its tiles beside the grenade and the roll, in place of the plain strike.
 func tiles() -> Array:
@@ -734,4 +791,9 @@ func tiles() -> Array:
 		list.append({"icon": "armour", "name": "Plates", "col": me, "key": c.label("reload"), "count": str(lit()), "dim": lit() == 0})
 	if out and str(kit().special) in ["throw", "split"]:
 		list.append({"icon": "melee" if _gone("split") or str(kit().special) == "split" else "armour", "name": "Throw", "col": me, "key": c.label("reload"), "dim": throw_cd > 0.0})
+	if out and arts != null:
+		var w := str(kit().special)
+		var short: bool = not s.might.can(float(s.might.kit.COST)) if w == "burrow" else broken if w == "dome" else broken or throw_cd > 0.0 or charge < Arts.COST
+		var wait: float = clampf(1.0 - s.might.charge / float(s.might.kit.COST), 0.0, 1.0) if w == "burrow" else 0.0 if w == "dome" else throw_cd / Arts.CD
+		list.append({"icon": "armour" if w == "dome" else "melee", "name": Arts.NAMES[w], "col": me, "key": c.label("reload"), "dim": short, "cd": snappedf(wait, 0.05)})
 	return list

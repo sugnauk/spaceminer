@@ -139,6 +139,12 @@ const PERKS := {
 	"forge": {"name": "Forge born", "text": "5% more health, 12% less damage from explosions", "hp": 0.05, "blast": 0.12},
 	"graft": {"name": "Living shell", "text": "5% more health and stamina returns 10% faster", "hp": 0.05, "stam_rate": 0.10},
 	"fortune": {"name": "Golden hands", "text": "reload 5% faster, 5% more credits from bodies and crates", "reload": 0.05, "loot": 0.05},
+	# and the giants'
+	"hill": {"name": "Old as hills", "text": "5% more health and health shots heal 10% more", "hp": 0.05, "heal": 0.10},
+	"deep": {"name": "Cold blooded", "text": "10% more stamina and shield 10% stronger", "stam": 0.10, "shield": 0.10},
+	"storm": {"name": "Storm charged", "text": "move 3% faster and shield recharges half a second sooner", "spd": 0.03, "shield_wait": 0.5},
+	"furnace": {"name": "Furnace heart", "text": "12% less damage from explosions, 8% less when under a third of your health", "blast": 0.12, "last": 0.08},
+	"rooted": {"name": "Rooted", "text": "shots spread 5% less and reload 5% faster", "spread": 0.05, "reload": 0.05},
 }
 ## Set -> its perk.
 const SET_PERK := {
@@ -149,6 +155,7 @@ const SET_PERK := {
 	"bastion": "reload", "colossus": "mags", "breacher": "nades", "bull": "lungs", "aegis": "shield", "carapace": "tough", "dread": "last", "bulwark": "padding",
 	"tiburon": "wind", "slagplate": "scav", "greatworm": "fleet",
 	"drover": "trail", "praetor": "honour", "warbrand": "forge", "broodsworn": "graft", "corsair": "fortune",
+	"hillback": "hill", "kraken": "deep", "stormray": "storm", "crab": "furnace", "stilt": "rooted",
 }
 const MK_MAX := 3
 
@@ -274,7 +281,9 @@ static func perk_text(key: String) -> String:
 
 ## What wearing all of a set wakes (arc_pairs.gd, powers.gd), " Whole set: ..." or "".
 static func whole_text(key: String) -> String:
-	var w: String = preload("res://src/onfoot/arc_pairs.gd").text(key) + preload("res://src/onfoot/powers.gd").text(key)
+	var w: String = preload("res://src/onfoot/arc_pairs.gd").text(key)      # (the Great worm's says its burrow too)
+	if w == "":
+		w = preload("res://src/onfoot/powers.gd").text(key)
 	return "" if w == "" else " " + w
 
 ## The same in a few words: "energy blade and shield".

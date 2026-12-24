@@ -1,8 +1,8 @@
 {
  "name": "vx_ap_stilt_hilt",
  "voxel": 1.5,
- "w": 18,
- "h": 16,
+ "w": 26,
+ "h": 18,
  "pad": 1,
  "depth": 6,
  "volume_atlas": true,

@@ -9,6 +9,8 @@ pair a set, named for it:
     <set>_plate_0, _1     a loose plate of it: dark, and charged
     <set>_wall, _foot     the shield stood on the floor, and its base
     <set>_half            half a blade, for one that comes apart in the air
+    <set>_dome, _seg, _bomb, _pool, _root, _leaves    what the giants' sets do with
+                          them (giant_arts.gd): see each one
     <set>_arm, _fore      your arms, for poses no sleeve model has
     arc_0..2              what a cut leaves in the air, as it goes round
 
@@ -19,7 +21,7 @@ light is a hologram: its voxels are half that size again, and are painted with
 the fire ramp only for how solid they are (EDGE to FAINT). The game gives the
 colour, the see-through and the scan lines (voxel.gd put_limb() with an
 energy() tint; `holo` in shaders/voxel.gdshader). Everything here uses the
-shared colours, so it needs no palette book.
+shared colours, except the solid parts of the giants' sets (BOOK).
 """
 from boss_kit import Model, limb, main, np
 
@@ -607,24 +609,35 @@ def crab_hilt():
 
 
 def crab_shield():
-    """Basalt: a bank of six-sided columns, cracks of fire running up through
-    them from the foot."""
-    m, x, y, z = shield_grid(34, 34)
-    col = np.floor((y + 17) / 4.0)
-    mid = (col + 0.5) * 4.0 - 17
-    tall = np.array([4, 8, 13, 16, 12.5, 15, 10, 6, 3, 3])[np.clip(col.astype(int), 0, 9)]
-    foot = np.array([-6, -10, -13, -15.5, -14, -15, -12, -8, -4, -4])[np.clip(col.astype(int), 0, 9)]
-    c = 2.6 - (mid / 9.5) ** 2 * 1.5 + (col % 2) * 0.9
-    skin = np.abs(x - c) < 0.55
-    top = tall - np.abs(y - mid) * 0.55
-    bot = foot + np.abs(y - mid) * 0.55
-    on = (col >= 0) & (col < 8) & (z < top) & (z > bot) & skin
+    """The crab's own shell in light: one broad dome with a spine at either
+    side and small teeth along its brow, split by a few cracks of lava."""
+    m, x, y, z = shield_grid(42, 32)
+    a = np.abs(y)
+    h = z + 1.0
+    side = np.interp(h, (-12, -9, -4, 1, 6, 10, 12.4), (5.0, 9.0, 13.2, 15.4, 14.6, 10.6, 5.6))
+    spine = 4.4 * np.clip(1 - np.abs(h - 2.6 - (a - 15) * 0.35) / 2.3, 0, 1)
+    brow = 12.6 - 0.030 * a ** 2 + 1.5 * np.clip(1 - np.abs(np.mod(a, 5.0) - 2.5) / 1.3, 0, 1)
+    c = 3.4 - 0.0125 * (y ** 2 + 1.3 * z ** 2)
+    skin = np.abs(x - c) < 0.5
+    on = (a < side + spine) & (h < brow) & (h > -12) & skin
     m.fill(on, FAINT)
-    m.fill(on & (np.abs(np.mod(z + col * 2.7, 7.0) - 3.5) < 0.4), LINE)
-    m.fill(on & ((np.abs(y - mid) > 1.45) | (top - z < 0.9) | (z - bot < 0.9)), EDGE)
-    for y0, k, h in ((0.0, 0.0, 11.0), (-1.0, -0.62, 5.0), (1.0, 0.55, 7.5)):
-        run = np.abs(y - y0 - (z + 12) * k - np.sin(z * 0.8) * 0.8) < 0.7
-        m.fill(on & run & (z > -13) & (z < h), HOT)
+    m.fill(on & (np.floor(z * 2) % 2 == 0), WEB)
+    # the grooves of a shell: a mask of its middle, not a grid
+    m.fill(on & (np.abs(a - 6.2 - 1.8 * np.sin(h * 0.42 + 0.7)) < 0.4) & (h > -9) & (h < 9), LINE)
+
+    def crack(pts, w):
+        d = np.full(y.shape, 99.0)
+        for (y0, z0), (y1, z1) in zip(pts, pts[1:]):
+            ly, lz = y1 - y0, z1 - z0
+            u = np.clip(((y - y0) * ly + (z - z0) * lz) / (ly * ly + lz * lz), 0, 1)
+            d = np.minimum(d, np.hypot(y - y0 - ly * u, z - z0 - lz * u))
+        return on & (d < w)
+    for pts in ([(0, 0), (2.4, 3.2), (1.6, 6.0), (4.6, 10.4)], [(0, 0), (-3.4, 1.4), (-6.0, 0.2), (-9.4, 3.4), (-13.4, 2.4)],
+                [(0, 0), (1.4, -3.6), (5.2, -5.4), (7.0, -9.4)], [(-6.0, 0.2), (-7.4, -4.0), (-5.6, -8.2)], [(2.4, 3.2), (6.8, 2.2), (9.4, 5.0)]):
+        m.fill(crack(pts, 0.85), EDGE)
+        m.fill(crack(pts, 0.4), HOT)
+    m.fill(on & (np.hypot(y, z) < 1.8), HOT)
+    m.fill(rim(on), EDGE)
     return m
 
 
@@ -650,7 +663,7 @@ def stilt_blade():
 
 
 def stilt_hilt():
-    m, x, y, z = cells(16, 14, 6, (-2, 0, 0))
+    m, x, y, z = cells(24, 16, 6, (2, 0, 0))
     grip(m, x, np.hypot(y, z), "sw_bark2", "sw_rope", "sw_bone")
     for s in (-1, 1):                                                   # two roots
         c = 0.4 - 0.9 * np.sin(y * s * 0.9)
@@ -658,7 +671,29 @@ def stilt_hilt():
         m.fill(g, "sw_bark")
         m.fill(g & (y * s > 3.8), "sw_bone2")
     m.fill((np.hypot(x - 0.4, y) < 1.7) & (np.abs(z) < 1.7), "sw_leaf")
-    m.fill((np.hypot(x - 0.4, y) < 0.95) & (np.abs(z) < 2.3), "sw_bloom")
+    m.fill((np.hypot(x - 0.4, y) < 0.95) & (np.abs(z) < 2.3), "sw_glow2")
+    for px, s, k in ((2.6, 1, 0), (6.0, -1, 1)):            # leaves up the foot of the blade
+        leaf(m, x, y - s * 1.2, z, px, 0.0, s * 0.8, 4.4, 1.3, k)
+    return m
+
+
+def leaf(m, u, v, d, u0, v0, turn, long, wide, k):
+    """A leaf in the plane u, v, its stalk at u0, v0; d is across it."""
+    c, s = np.cos(turn), np.sin(turn)
+    p, q = (u - u0) * c + (v - v0) * s, -(u - u0) * s + (v - v0) * c
+    f = p / long
+    on = (f > 0) & (f < 1) & (np.abs(q) < wide * np.sin(np.pi * np.clip(f, 0, 1) ** 0.7) + 0.2) & (np.abs(d) < 0.8)
+    m.fill(on, ("sw_leaf", "sw_leaf3", "sw_moss")[k % 3])
+    m.fill(on & (np.abs(q) < 0.45), ("sw_leaf3", "sw_leaf", "sw_leaf3")[k % 3])
+
+
+def stilt_leaves():
+    """The leaves on the rim of its shield, where four of the threads end."""
+    m, x, y, z = cells(8, 42, 42)
+    for i, big in ((1, 1.0), (4, 0.85), (6, 1.0)):
+        b = 2 * np.pi * i / 8 - 0.12
+        for j, off in enumerate((-0.75, 0.55)):
+            leaf(m, y, z, x, np.cos(b) * 14.6, np.sin(b) * 14.6, b + off, 5.4 * big, 1.7 * big, i + j)
     return m
 
 
@@ -684,7 +719,124 @@ def stilt_shield():
 
 
 def stilt_cast():
-    return _cast("sw_bark", "sw_bone2", "sw_bloom")
+    return _cast("sw_bark", "sw_bone2", "sw_glow2")
+
+
+# ------------------------------------- what the giants' sets do with them
+# (godot/src/onfoot/giant_arts.gd)
+
+
+def hillback_dome():
+    """Half a dome (y above 0) of shell plates, 36 cells in radius, standing
+    on the floor: the game draws the far half behind you and the near before."""
+    m, x, y, z = cells(76, 38, 38, (0, 18.5, 18.5), True)
+    x, y, z = np.broadcast_arrays(x, y, z)
+    r = np.sqrt(x * x + y * y + z * z)
+    skin = (np.abs(r - 35.2) < 0.55) & (y >= 0) & (z >= 0)
+    n = 74                                              # plates, evenly spread over the whole ball
+    k = np.arange(n) + 0.5
+    up = 1 - 2 * k / n
+    a = np.pi * (1 + 5 ** 0.5) * k
+    c = np.stack([np.sqrt(1 - up ** 2) * np.cos(a), np.sqrt(1 - up ** 2) * np.sin(a), up])
+    p = np.stack([x[skin], y[skin], z[skin]]) / r[skin]
+    near = np.sort(np.degrees(np.arccos(np.clip(p.T @ c, -1, 1))), axis=1)
+    seam, mid = near[:, 1] - near[:, 0], near[:, 0]
+
+    def some(on):
+        q = np.zeros(skin.shape, bool)
+        q[skin] = on
+        return q
+    m.fill(some((mid > 7.0) & (np.floor(z[skin] * 2) % 3 == 0)), FAINT)
+    m.fill(some(np.abs(mid - 7.2) < 0.55), WEB)          # a growth ring in each
+    m.fill(some(seam < 1.7), LINE)
+    m.fill(some(seam < 0.8), EDGE)
+    m.fill(some(z[skin] < 1.6), EDGE)
+    m.fill(some(z[skin] < 0.8), HOT)
+    return m
+
+
+def hillback_foot():
+    m, x, y, z = cells(10, 16, 6, (0, 0, 2.5))
+    on = (np.abs(y) < 6.5) & (np.abs(x) < 2.6 - 0.18 * np.abs(y)) & (z < 3.0 - 0.3 * np.abs(y))
+    m.fill(on, "hb_hide")
+    m.fill(on & (np.abs(np.abs(y) - 3.4) < 0.6), "hb_rim")
+    m.fill(on & (np.abs(y) < 1.6) & (np.abs(x) < 1.0) & (z > 1.2), "hb_sap")
+    return m
+
+
+def kraken_seg():
+    """A joint of an arm of light, +x along it, its suckers underneath."""
+    m, x, y, z = cells(16, 14, 14, (0, 0, 0), True)
+    r = np.hypot(y, z)
+    on = (np.abs(x) < 6.6) & (r < 5.4) & (r > 4.2)
+    m.fill(on, FAINT)
+    m.fill(on & (np.floor(x) % 3 == 0), WEB)
+    m.fill(on & (z > 0) & (np.abs(np.abs(y) - 2.4) < 0.5), LINE)
+    m.fill(on & (np.abs(y) < 0.7) & (z > 0), EDGE)
+    for c in (-3.3, 3.3):
+        cup = np.hypot(np.hypot(x - c, y), (z + 5.2) * 1.4)
+        m.fill(cup < 2.5, EDGE)
+        m.fill(cup < 1.3, HOT)
+    return m
+
+
+def crab_bomb():
+    """A gout of half-set lava: dark crust over a bright heart."""
+    m, x, y, z = cells(16, 16, 16, (0, 0, 0))
+    r = np.sqrt(x * x + y * y + z * z)
+    a, b = np.arctan2(y, x), np.arctan2(z, np.hypot(x, y))
+    lump = 5.6 + 0.8 * np.sin(a * 3 + 1.1) * np.cos(b * 2) + 0.6 * np.sin(b * 5 + a)
+    on = r < lump
+    m.fill(on, "cr_glow2")
+    crack = np.abs(np.sin(a * 2.5 + b * 1.7) + 0.55 * np.sin(b * 4.0 - a)) < 0.45
+    m.fill(on & (r > lump - 1.3) & ~crack, "cr_rock")
+    m.fill(on & (r > lump - 0.7) & ~crack & (np.sin(a * 7) * np.sin(b * 6) > 0.35), "cr_rock2")
+    m.fill(on & crack & (r > lump - 1.4), "cr_glow")
+    return m
+
+
+def crab_pool():
+    """What a bomb leaves on the floor, 26 cells in radius."""
+    m, x, y, z = cells(56, 56, 2, (0, 0, 0), True)
+    x, y, z = np.broadcast_arrays(x, y, z)
+    r, a = np.hypot(x, y), np.arctan2(y, x)
+    edge = 21 + 3.0 * np.sin(a * 3 + 0.6) + 1.8 * np.sin(a * 7)
+    on = (np.abs(z) < 0.5) & (r < edge)
+    crust = np.sin(x * 0.42 + 1.5 * np.sin(y * 0.25)) + np.sin(y * 0.47 + 1.3 * np.sin(x * 0.3))
+    m.fill(on, WEB)
+    m.fill(on & (np.abs(crust) < 0.28), EDGE)
+    m.fill(on & (np.abs(crust) < 0.12), HOT)
+    m.fill(on & (crust > 0.9), FAINT)
+    m.fill(on & (r > edge - 1.4), LINE)
+    return m
+
+
+def stilt_root():
+    """A root out of the floor, bent over to a pale point like the beast's own
+    feet. +x is the way it leans; its foot is at the floor."""
+    m, x, y, z = cells(32, 16, 48, (8, 0, 23.5))
+    x, y, z = np.broadcast_arrays(x, y, z)
+
+    def bar(pts, r0, r1):
+        on, along = np.zeros(x.shape, bool), np.zeros(x.shape)
+        for i, (px, py, pz) in enumerate(pts):
+            u = i / (len(pts) - 1.0)
+            new = (np.sqrt((x - px) ** 2 + (y - py) ** 2 + (z - pz) ** 2) < r0 + (r1 - r0) * u) & ~on
+            along = np.where(new, u, along)
+            on = on | new
+        return on, along
+    u = np.linspace(0, 1, 40)
+    main_, k = bar(list(zip(16 * u ** 2.4 + 1.3 * np.sin(u * 6), 1.5 * np.sin(u * 5), 42 * u - 9 * u ** 5)), 3.1, 0.7)
+    side, _ = bar([(1.5 - 6 * q, 5 * q, 9 + 11 * q - 5 * q * q) for q in np.linspace(0, 1, 14)], 1.7, 0.6)
+    m.fill(side, "sw_bark2")
+    m.fill(main_, "sw_bark")
+    m.fill(main_ & (np.sin(np.arctan2(y, x) * 3 + z * 0.3) > 0.5), "sw_bark2")
+    m.fill(main_ & (np.sin(np.arctan2(y, x) * 3 + z * 0.3) < -0.75), "sw_ridge")
+    m.fill(main_ & (k > 0.72), "sw_bone2")
+    m.fill(main_ & (k > 0.84), "sw_bone")
+    for h, w in ((0.34, 0.02), (0.62, 0.03)):                # and its light, where it bends
+        m.fill(main_ & (np.abs(k - h) < w), "sw_glow2")
+    return m
 
 
 # -------------------------------------------------------------------- arms
@@ -740,7 +892,7 @@ def arc(k):
 
 PARTS = {}
 for _key in ARMS:
-    for _p in ("blade", "hilt", "shield", "cast", "half", "wall", "foot"):
+    for _p in ("blade", "hilt", "shield", "cast", "half", "wall", "foot", "dome", "seg", "bomb", "pool", "root", "leaves"):
         if "%s_%s" % (_key, _p) in globals():
             _fn = globals()["%s_%s" % (_key, _p)]
             PARTS["%s_%s" % (_key, _p)] = (lambda fn=_fn: thin(fn())) if _p in ("blade", "half") else _fn

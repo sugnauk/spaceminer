@@ -7,6 +7,11 @@ the beast shows in what the plate is made of.
 
     greatworm  lapped shell with bone lips, a helm shut to a point like
                the worm's jaws, and its teeth stood round the neck as a collar
+    hillback   shell stone under living turf, horns and a snapping beak
+    kraken     deep blue hide, a crown of ice, four arms for a cape
+    stormray   slim and dark, the ray's wings for a cloak
+    crab       basalt columns lit from inside, a claw on the shoulder
+    stilt      bark, root points and six amber eyes under a cloak of leaves
 
 Room for guns: nothing on the back past 9 from the middle, the right thigh
 (l.side < 0) clear.

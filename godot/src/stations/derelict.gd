@@ -1250,7 +1250,7 @@ func player_bob(pose: String) -> float:
 	if float(player.roll) > 0.0:
 		return 0.0                    # a low slide (acts.gd)
 	if pose.begins_with("act:"):
-		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving else 0.0) + might.lift()
+		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
 	if pose in ["aim", "low", "idle"]:
 		return 0.0
 	if pose.begins_with("aim_"):

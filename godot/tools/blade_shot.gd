@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: the energy blade and shield of a set of armour (onfoot/arc_pairs.gd)
 ## at work in a real site, as stills. Run under xvfb-run:
-##   godot --path godot -s res://tools/blade_shot.gd -- out_prefix <set> [zoom]
+##   godot --path godot -s res://tools/blade_shot.gd -- out_prefix <set> [zoom] [first moment]
 ## Saves <out_prefix>_<moment>.png: rest, block, cut, rush, special.
 var game: Node
 var frame := 0
@@ -15,12 +15,17 @@ var spot := Vector2.ZERO
 var dir := Vector2.RIGHT
 const MOMENTS := ["rest", "block", "cut", "rush", "special"]
 const WAIT := [30, 30, 11, 9, 16]
+## A giant's trick is worth more than one look: seconds after it is used.
+const LATER := {"dome": [0.8], "burrow": [0.6, 1.95], "arms": [0.7, 1.5], "leap": [0.28, 0.64], "erupt": [0.4, 0.75], "roots": [0.3, 0.9]}
+var used := 0.0
+var later: Array = []
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
 	if a.size() > 1: key = a[1]
 	if a.size() > 2: zoom = float(a[2])
+	if a.size() > 3: step = MOMENTS.find(a[3])       # start at this one
 	root.size = Vector2i(1280, 800)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
@@ -60,7 +65,7 @@ func _begin():
 			pr.attack()
 		"special":
 			for i in range(3):
-				_foe(spot + dir * 130.0 + dir.orthogonal() * (i - 1) * 40.0)
+				_foe(spot + dir * (130.0 if pr.arts == null else 78.0 + 20.0 * i) + dir.orthogonal() * (i - 1) * 36.0)
 			for i in range(5):
 				pr.plates[i] = 1.0
 			pr.special()
@@ -79,9 +84,9 @@ func _process(_dt: float) -> bool:
 		g.personal.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
 		g.ground.ensure_mode()
 		g.scenes.enter("derelict", {"mission": {"id": "shot", "type": "clear", "illegal": true, "foe": "guard", "tier": 1, "seed": 11, "name": "Blade test", "site": "Test site", "wi": int(g.S.current), "reward": 0}})
-	if frame < 200:
+	if frame < 90:
 		return false
-	if frame == 200:
+	if frame == 90:
 		room = g.scenes.mode_node
 		preload("res://src/onfoot/foot_zoom.gd").level = zoom
 		var best := -1.0
@@ -109,9 +114,21 @@ func _process(_dt: float) -> bool:
 			room.bullets.append({"p": spot + dir * 110.0, "v": -dir * 500.0, "dmg": 1.0, "player": false, "life": 1.0, "col": Color("#ff6a4a"), "shot": "tracer"})
 	elif frame > at:
 		Input.action_release("ads")
-	if moment == "special" and key == "dread" and frame > at and (frame - at) % 6 == 1:
+	if moment == "special" and key in ["dread", "hillback"] and frame > at and (frame - at) % 6 == 1:
 		room.fire()
 		room.bullets.append({"p": spot + dir * 110.0, "v": -dir * 500.0, "dmg": 1.0, "player": false, "life": 1.0, "col": Color("#ff6a4a"), "shot": "tracer"})
+	if moment == "special" and frame == at:
+		used = room.t
+		later = LATER.get(str(room.pair.kit().special), []).duplicate()
+	if moment == "special" and not later.is_empty():
+		if room.t - used >= float(later[0]):
+			later.pop_front()
+			root.get_texture().get_image().save_png("%s_special_%d.png" % [out, later.size()])
+		if not later.is_empty() or room.pair.arts != null:
+			if not later.is_empty():
+				return false
+			OS.kill(OS.get_process_id())
+			return true
 	if frame == at + int(WAIT[step]):
 		root.get_texture().get_image().save_png("%s_%s.png" % [out, moment])
 		step += 1
