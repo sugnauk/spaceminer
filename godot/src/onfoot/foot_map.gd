@@ -41,6 +41,8 @@ func shown() -> bool:
 		var m = n.get(key)
 		if m != null and is_instance_valid(m) and (not (m is CanvasItem) or (m as CanvasItem).visible):
 			return false
+	if g.touch and n.get("beam_st") is Dictionary and not n.beam_st.is_empty():
+		return false          # a Beam Relay chamber on a phone: the camera shows the room itself
 	if n.get("leaving") == true or n.get("dead") == true:
 		return false
 	# UI overhaul stage 3: a shop's item card fills that corner
