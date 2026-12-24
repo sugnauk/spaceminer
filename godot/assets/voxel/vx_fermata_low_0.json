@@ -1,0 +1,13 @@
+{
+ "name": "vx_fermata_low_0",
+ "voxel": 1.5,
+ "w": 51,
+ "h": 372,
+ "pad": 1,
+ "depth": 152,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "base": -142,
+ "anchors": {},
+ "parts": {}
+}

@@ -895,6 +895,13 @@ SIGNS = [
     ("ENVOY'S|HOUSE", "CONTRACTS", "oruun", e_shell, {}),
     ("LISTENING|ROOM", "STORIES", "oruun", e_shell, {}),
     ("THE GREAT|CHIME", "THE COURT", "oruun", e_chime, {}),
+    # --- aboard the Fermata (home_garden.gd)
+    ("LAMPKEEPER'S|STAIR", "THE LAMP", "oruun", e_shell, {}),
+    ("THE SEED|ROOM", "CUTTINGS", "oruun", e_leafdish, {}),
+    ("CHOIR|LOFT", "PRACTICE AT SIX", "oruun", e_chime, {}),
+    ("THE SHARED|TABLE", "ORUUN AND THESSIL FOOD", "oruun", e_leafdish, {}),
+    ("THE|NURSERY", "SEEDLINGS", "oruun", e_leafdish, {}),
+    ("THE|LAMP", "HER HEART", "oruun", e_shell, {}),
 ]
 
 
