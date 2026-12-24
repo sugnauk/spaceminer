@@ -219,14 +219,14 @@ static func from_npc(n: Dictionary, key: String) -> Dictionary:
 	var r := rng_of("met:" + key)
 	var style := str(n.get("style", ""))
 	var look: Dictionary = n.get("look", {}) if n.get("look") is Dictionary else {}
-	var kind := "oruun" if style == "oruun" else "human"
+	var kind := "oruun" if style == "oruun" or n.get("folk", {}).has("race") else "human"
 	var plate: Dictionary = n.get("plate", {}) if n.get("plate") is Dictionary else {}
 	var folk: Dictionary = look.get("folk", n.get("folk", {})) if kind == "oruun" else n.get("folk", {})
 	var wears := str(folk.get("job", "town"))
 	var job: String = TRADE.get(wears, pick(JOB_ORDER, r)) if kind == "human" else pick(JOB_ORDER, r)
 	var rank := 1 if r.randf() < (0.35 if style in ["guard", "crew"] else 0.12) else 0
 	var c := base(name_for(kind, r), kind, job, rank, traits_for(r, 1), r)
-	if kind == "oruun" and not look.has("folk"):
+	if kind == "oruun" and not folk.has("face"):
 		folk = oruun_folk(pick(Oruun.TORSOS, r), str(look.get("head", "dusk")), int(c.cloth), int(c.seed))
 	c.folk = plain(folk)
 	c.cloth = int(folk.get("cloth", c.cloth))

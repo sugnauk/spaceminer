@@ -29,6 +29,7 @@ extends RefCounted
 
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 const Rarity := preload("res://src/onfoot/rarity.gd")
+const Circle := preload("res://src/stations/circle.gd")
 
 const MOST := 16                              # people you can have
 const BERTHS := {"S": 0, "M": 3, "L": 6, "XL": 10, "X": 10}
@@ -233,14 +234,13 @@ func settle(room, crowd):
 	for n in gone:
 		if not (n.spot as Dictionary).is_empty():
 			n.spot.taken = null
-		if n.get("talk") is Dictionary:
-			n.talk.talk = null
+		Circle.leave(n)
 		crowd.npcs.erase(n)
 		for f in crowd.floors:
 			f.erase(n)
 	var place := _place(room)
 	var day := int(float(st().clock) / DAY)
-	var hands: Array = crowd.npcs.filter(func(n): return str(n.style) == "human" and str(n.look.helmet) == "" and str(n.bot) == "")
+	var hands: Array = crowd.npcs.filter(func(n): return str(n.style) == "human" and str(n.look.helmet) == "" and str(n.bot) == "" and not n.has("regular"))
 	var r := Gen.rng_of("day:%s:%d" % [place, day])
 	var new: Array = []
 	for i in range(2 + r.randi() % 2):

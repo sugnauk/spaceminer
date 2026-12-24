@@ -4,7 +4,8 @@ extends SceneTree
 ## District is port, market or show; x and y are tiles in it, or "all" for
 ## tiles of the whole city. A fourth number sets the city's clock (city_day.gd),
 ## and "shop:cafe:0:23" or "yard:0:0:14" goes to a shop's front or the dock
-## hands, "clean:0:0:14" or "guard:0:0:22" to somebody on duty. Add "bench" to print
+## hands, "clean:0:0:14" or "guard:0:0:22" to somebody on duty,
+## "reg:0:0:14" to a regular saying hello, "chat:0:0:14" to people in a group. Add "bench" to print
 ## frame times, "nohud" to hide the HUD, "zoom=1.5" for a wider or closer view than the default.
 
 var game: Node
@@ -61,7 +62,7 @@ func _process(_dt: float) -> bool:
 		st.pad = g.landing.assign_pad(key)
 		st.body = str(g.landing.site(key).body)
 		g.landing.resumed = true
-		_open("all" if str(stops[0][0]) in ["shop", "yard", "clean", "guard"] else str(stops[0][0]))
+		_open("all" if str(stops[0][0]) in ["shop", "yard", "clean", "guard", "reg", "chat"] else str(stops[0][0]))
 	if frame < 30 or g.scenes.busy():
 		since = 0                     # the veil takes a few frames to clear
 		return false
@@ -113,12 +114,23 @@ func _process(_dt: float) -> bool:
 		sc.player.p = sc.day.shops.filter(func(x): return x.id == n[1])[0].door + Vector2(50, 26)
 	elif str(n[0]) in ["clean", "guard"]:
 		sc.player.p = sc.day.staff.filter(func(q): return str(q.rt.kind) == n[0])[int(n[1])].p + Vector2(40, 30)
+	elif str(n[0]) == "reg":
+		sc.player.p = sc.regulars.all[int(n[1])].p + Vector2(30, 22)
+	elif str(n[0]) == "chat":
+		var l: Array = sc.npcs.filter(func(q): return q.get("ring") != null and is_same(q.ring.who[0], q))
+		l.sort_custom(func(a, b): return a.ring.who.size() > b.ring.who.size())
+		sc.player.p = l[int(n[1])].ring.mid + Vector2(44, 34)
 	elif str(n[0]) == "yard":
 		sc.player.p = (sc.day.sites[0].a + sc.day.sites[0].b) * 0.5 + Vector2(0, 62)
 	else:
 		sc.player.p = sc._free_spot((Vector2(n[1], n[2]) + off) * sc.T)
 	sc.cam = sc.player.p
 	sc._process(0.0)
+	if str(n[0]) == "reg":
+		sc.regulars.greeted.clear()
+		sc.regulars.hello(sc.regulars.all[int(n[1])])
+		sc.talk.cur.len = 90.0
+		sc.regulars.all[int(n[1])].hail = 60.0
 	return false
 
 func _open(d: String):
