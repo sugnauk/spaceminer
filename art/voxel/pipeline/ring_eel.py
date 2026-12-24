@@ -57,51 +57,45 @@ RED = "#ff4a26"
 
 
 @nb.njit(cache=True, parallel=True)
-def _berg(G, c, N, D, r, m, seed, layer):
-    """A lump cut by flat faces, its edges bright, old dirt in layers."""
-    lo = np.floor(c - r * 1.05).astype(np.int64)
-    hi = np.ceil(c + r * 1.05).astype(np.int64) + 1
+def _berg(G, c, B, r, m, seed, layer):
+    """A worn lump: round masses run together, dimpled by melting, with a few
+    soft bands of older ice. No edges anywhere."""
+    lo = np.floor(c - r * 1.15).astype(np.int64)
+    hi = np.ceil(c + r * 1.15).astype(np.int64) + 1
+    w1, w2, soft = max(5.0, r * 0.55), max(3.0, r * 0.22), r * 0.16
     for x in nb.prange(max(lo[0], 0), min(hi[0], G.shape[0])):
         for y in range(max(lo[1], 0), min(hi[1], G.shape[1])):
             for z in range(max(lo[2], 0), min(hi[2], G.shape[2])):
                 if G[x, y, z]:
                     continue
                 dx, dy, dz = x + 0.5 - c[0], y + 0.5 - c[1], z + 0.5 - c[2]
-                n = (s3.vn(x / 9.0, y / 9.0, z / 9.0, seed) - 0.5) * min(3.0, r * 0.12)
-                b0, b1 = -1e9, -1e9
-                for k in range(N.shape[0]):
-                    q = dx * N[k, 0] + dy * N[k, 1] + dz * N[k, 2] - D[k]
-                    if q > b0:
-                        b1, b0 = b0, q
-                    elif q > b1:
-                        b1 = q
-                if b0 + n > 0:
+                e = 0.0
+                for k in range(B.shape[0]):
+                    q = math.sqrt((dx - B[k, 0]) ** 2 + (dy - B[k, 1]) ** 2 + ((dz - B[k, 2]) / B[k, 4]) ** 2) - B[k, 3]
+                    e += math.exp(-min(max(q / soft, -30.0), 30.0))
+                d = -soft * math.log(max(e, 1e-12))
+                if d > r * 0.2:
                     continue
-                t = dx * layer[0] + dy * layer[1] + dz * layer[2]
-                w = s3.vn(x / 40.0, y / 40.0, z / 40.0, seed + 3) * 16
-                b = 0.45 * math.sin((t + w * 1.6) / 9.0) + 2.4 * (s3.vn(x / 15.0, y / 15.0, z / 15.0, seed + 7) - 0.5) + 0.5 * (s3._h(x, y, z, 8) - 0.5)
-                k = m[1] if b > 0.55 else (m[2] if b < -0.45 else m[0])
-                if r > 26 and math.sin((t + w * 1.8) / 19.0) > 0.95:
-                    k = m[4]
-                if r > 9 and b1 > b0 - 0.035 * min(r, 40.0) and b0 + n > -1.8 and s3.vn(x / 7.0, y / 7.0, z / 7.0, seed + 5) > 0.36:
-                    k = m[3]
-                G[x, y, z] = k
+                d += (s3.vn(x / w1, y / w1, z / w1, seed) - 0.5) * r * 0.20 + (s3.vn(x / w2, y / w2, z / w2, seed + 9) - 0.5) * r * 0.06
+                if d > 0:
+                    continue
+                t = dx * layer[0] + dy * layer[1] + dz * layer[2] + s3.vn(x / 55.0, y / 55.0, z / 55.0, seed + 3) * 34
+                b = 0.5 * math.sin(t / 21.0) + 1.9 * (s3.vn(x / 34.0, y / 34.0, z / 34.0, seed + 7) - 0.5) + 0.22 * (s3._h(x, y, z, 8) - 0.5)
+                G[x, y, z] = m[1] if b > 0.50 else (m[2] if b < -0.55 else m[0])
 
 
 _berg_one = nb.njit(cache=True)(_berg.py_func)
 
 
-def berg(s, p, r, rg, flat=0.72, faces=11):
-    A = np.linalg.qr(rg.normal(0, 1, (3, 3)))[0]
-    k = np.arange(faces + 9) + 0.5                                   # faces spread evenly, then knocked about
-    b, a = np.arccos(1 - 2 * k / len(k)), k * 2.399963
-    N = np.column_stack([np.cos(a) * np.sin(b), np.sin(a) * np.sin(b), np.cos(b)]) @ A + rg.normal(0, 0.22, (len(k), 3))
-    N /= np.linalg.norm(N, axis=1)[:, None]
-    q = np.array((1.0, rg.uniform(0.6, 1.0), flat))
-    N = N / q
-    D = r * rg.uniform(0.66, 0.97, len(k))
+def berg(s, p, r, rg, flat=0.8, lumps=5):
+    """One lump of ice: round masses round a middle, melted together."""
+    a, u = rg.uniform(0, 6.283, lumps), rg.uniform(-0.5, 0.5, lumps)
+    far = rg.uniform(0.30, 0.52, lumps) * r
+    far[0] *= 0.2                                                    # one in the middle holds it together
+    B = np.column_stack([np.cos(a) * far, np.sin(a) * far, u * far * flat, r * rg.uniform(0.40, 0.54, lumps), np.full(lumps, flat)])
+    B[0, 3] = r * 0.60
     y = rg.normal(0, 1, 3)
-    (_berg if r > 30 else _berg_one)(s.g, np.asarray(p, float), N, D, float(r), np.array([M[q] for q in ("ice", "ice3", "ice2", "ice_e", "ice_d")], np.int64), int(rg.integers(1, 90)), y / np.linalg.norm(y))
+    (_berg if r > 30 else _berg_one)(s.g, np.asarray(p, float), B, float(r), np.array([M[q] for q in ("ice", "ice3", "ice2")], np.int64), int(rg.integers(1, 90)), y / np.linalg.norm(y))
 
 
 class Ring:
@@ -160,7 +154,7 @@ class Ring:
                 continue
             q = rg.random()
             if q < 0.5:
-                berg(s, p, 2.5 + 5 * rg.random() ** 2, rg, faces=6)
+                berg(s, p, 2.5 + 5 * rg.random() ** 2, rg)
             else:
                 d = self.along(p) * (5 + 26 * rg.random() ** 2) * streak
                 s.bar(p, p + d, 0.7 + 0.7 * rg.random(), ("ice", "ice_d", "ice2"), mode=1)
@@ -430,7 +424,7 @@ def shed(s, P, R, F, n, seed, lo=0.2, hi=1.0, far=1.6, size=(3, 13)):
         a = rg.normal(0, 0.9)
         v = F[i] @ np.array((-0.5 * rg.random(), math.sin(a), math.cos(a)))
         o = 1.25 + far * rg.random() ** 1.7
-        berg(s, P[i] + v * R[i] * o - F[i][:, 0] * R[i] * (o - 1) * 0.9, size[0] + (size[1] - size[0]) * rg.random() ** 2, rg, faces=8)
+        berg(s, P[i] + v * R[i] * o - F[i][:, 0] * R[i] * (o - 1) * 0.9, size[0] + (size[1] - size[0]) * rg.random() ** 2, rg)
 
 
 def racer(s, x, y, z, yaw, k=0.36, jet=62):
@@ -504,7 +498,7 @@ def scene_berg():
     rg = np.random.default_rng(8)
     # a mountain of ice, whole but for the way it has just burned
     for p, r in (((250, 700, 150), 250), ((520, 860, 140), 270), ((170, 960, 130), 200), ((700, 1080, 130), 200), ((330, 560, 120), 150)):
-        berg(s, p, r, rg, flat=0.62, faces=22)
+        berg(s, p, r, rg, lumps=8)
     way = [(120, 330, 170), (215, 470, 176), (300, 620, 182), (400, 730, 186), (520, 760, 190), (640, 690, 194), (700, 560, 196)]
     W, _ = smooth(way, 1, 160)
     for i in range(0, 159):                                          # its lid is gone; the walls still run
@@ -521,7 +515,7 @@ def scene_berg():
     for i in range(120):                                             # what it threw out ahead of it
         a = rg.normal(-math.pi / 2, 0.75)
         q = 215 + 190 * rg.random() ** 0.8
-        berg(s, h + np.array((math.cos(a) * q, math.sin(a) * q, rg.normal(0, 40))), 4 + 26 * rg.random() ** 2.6, rg, faces=9)
+        berg(s, h + np.array((math.cos(a) * q, math.sin(a) * q, rg.normal(0, 40))), 4 + 26 * rg.random() ** 2.6, rg)
     cc, d = racer(s, 232, 505, 192, 58, 0.38, 90)
     for q in (0.12, 0.3, 0.45, 0.6):
         s.light(W[int(159 * q)] + (0, 0, -30), 190, RED, 1.5)
@@ -573,8 +567,8 @@ def scene_jaws():
     cc, _d = racer(s, 420, 292, 178, -98, 0.38, 60)
     rg = np.random.default_rng(31)
     # the gap: you fit, it doesn't
-    berg(s, (215, 175, 150), 165, rg, flat=0.8, faces=20)
-    berg(s, (640, 150, 150), 178, rg, flat=0.8, faces=20)
+    berg(s, (215, 175, 150), 165, rg, flat=0.8)
+    berg(s, (640, 150, 150), 178, rg, flat=0.8)
     keep = [(420, 292, 178, 85), (430, 180, 178, 60), (455, 470, 180, 170)]
     ring.fill(s, 22, 32, (36, 96), keep, spread=300, zs=20, power=1.5)
     ring.fill(s, 210, 33, (6, 36), keep, spread=420, zs=32)
