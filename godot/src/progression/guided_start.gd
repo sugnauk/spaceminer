@@ -20,11 +20,12 @@ extends CanvasLayer
 ##   done
 ##
 ## Every step moves on when you actually do the thing (check() looks at the
-## game, never at a clock; only a tour stop waits for Glim's few words). Doing
-## a later thing first skips ahead: launch in the middle of the tour and it
-## carries on in space. An objective card shows the step everywhere, with a
-## marker and Glim's trail on foot and the waypoint in space, and a Skip
-## button. Key names come from the bindings and follow a pad. Skipping leaves
+## game, never at a clock; only a tour stop waits for Glim's few words).
+## Launching in the middle of the tour carries on in space, but looking at the
+## holo table, taking a job there or trying the pilot seat never ends the tour.
+## Losing the free starter costs no wait until it is done (free_ship()).
+## An objective card shows the step everywhere, with a marker and Glim's trail
+## on foot and the waypoint in space, and a Skip button. Key names come from the bindings and follow a pad. Skipping leaves
 ## you with a base (Kepler Yard when none was picked) and a normal game.
 ##
 ## State: S.guided (store). The default is "done", so older saves never enter
@@ -107,7 +108,7 @@ func _init(game):
 
 func store_default() -> Dictionary:
 	return {"step": "done", "contract": -1, "job": "", "pay": 0.0, "done0": 0, "flown": 0.0, "turned": 0.0, "boosted": 0.0, "cruised": 0.0, "skipped": false,
-		"stop": 0, "shops": [], "bought": false, "career": "", "routed": false, "handed": false, "said": []}
+		"stop": 0, "shops": [], "bought": false, "career": "", "routed": false, "handed": false, "said": [], "back": ""}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	var sec = s.get(store_key, {})
@@ -209,7 +210,7 @@ func resume():
 			# scenes are not saved: wake up in the base again
 			if scene() == null and int(g.S.current) == g.base.base_wi():
 				if step() == "launch":
-					set_step("board")
+					set_step(seat_back("board"))
 				g.exchange.enter_base()
 
 ## The chooser's answer: set up the base, then either wake in it (guided)
@@ -252,14 +253,13 @@ func finish(skipped := false):
 # --------------------------------------------------------- the first job
 
 ## The holo table asks: is it time to pick the first job? Opens the picker
-## and says so; otherwise the table is the Contracts app as always.
+## and says so; otherwise the table is the Contracts app as always. Opened
+## early, the tour carries on from the same stop afterwards.
 func open_picker() -> bool:
 	if not active() or not step() in ["walk", "tour", "pick"] or not job().is_empty():
 		return false
 	if picker != null:
 		return true
-	if step() != "pick":
-		set_step("pick")
 	var room = scene()
 	picker = FirstJob.new(g, room)
 	picker.closed.connect(func(): picker = null)
@@ -282,6 +282,8 @@ func take_job(key_: String) -> bool:
 	s.done0 = int(g.S.contracts.get("done", 0))
 	if step() == "pick":
 		set_step("board" if on_foot() else "job")
+	elif step() in ["walk", "tour"]:
+		say("early", "Ooh, keen! That one's yours, it'll wait for you. Let me finish showing you round first.")
 	return true
 
 ## The first job while it is running ({} otherwise).
@@ -293,6 +295,30 @@ func job() -> Dictionary:
 
 func job_done() -> bool:
 	return int(st().contract) >= 0 and job().is_empty() and int(g.S.contracts.get("done", 0)) > int(st().done0)
+
+## Your ship was shot down or wrecked (pilot.die): is the next one free of the
+## med bay's wait? Only while learning, in the free starter, in your base's own
+## system, so the tutorial is no way round the wait in the wider game.
+func free_ship() -> bool:
+	return active() and g.base.chosen() and g.ownership.is_starter(int(g.S.hull_id)) \
+		and g.db.system_of(int(g.S.current)) == g.db.system_of(g.base.base_wi())
+
+## You wake at the base on the same step: the autopilot sets off for it again.
+func on_ship_lost():
+	if not active():
+		return
+	var s := st()
+	s.routed = false
+	s.handed = false
+	s.leg = ""
+	last_p = null
+	track_t = 0.0
+
+## Where getting up from the pilot seat puts you: back in the tour if you sat
+## down in the middle of it, else `other`.
+func seat_back(other: String) -> String:
+	var b := str(st().get("back", ""))
+	return b if b != "" else other
 
 ## Scene helpers: what the player is standing in (exchange_dock.gd hosts the
 ## hangar and the base).
@@ -427,19 +453,23 @@ func check_tour(dt: float):
 	var s := st()
 	var x = stop_station()
 	if x == null:
-		set_step("pick")
+		end_tour()
 		return
 	if talk_t >= 0.0:
 		talk_t -= dt
 		if talk_t < 0.0:
 			s.stop = int(s.stop) + 1
 			if int(s.stop) >= TOUR.size():
-				set_step("pick")
+				end_tour()
 		return
 	var n = scene()
 	if (n.player.p as Vector2).distance_to(x.p) < TOUR_R and int(n.room_at(n.player.p).get("id", -1)) == int(x.room):
 		talk_t = 0.0 if g.smoke else TALK_T
 		say("stop_" + str(x.kind), str(TOUR[int(s.stop)][3]))
+
+## On to the holo table, or to your ship when you took a job there already.
+func end_tour():
+	set_step("pick" if job().is_empty() else "board")
 
 func on_deck() -> bool:
 	var n = scene()
@@ -501,6 +531,7 @@ func check(dt := 0.0):
 	if k in ["walk", "tour", "pick", "board", "launch"]:
 		# getting into the seat or out into space is always a step ahead
 		if deck_launching() and k != "launch" and not (k == "pick" and picker != null):
+			s.back = k if k in ["walk", "tour"] else ""
 			set_step("launch")
 			return
 		if seen_inside and in_space():
@@ -525,7 +556,7 @@ func check(dt := 0.0):
 				set_step("board" if on_foot() else "job")
 		"launch":
 			if in_base() and not deck_launching():
-				set_step("board" if not job().is_empty() else "pick")      # got up again
+				set_step(seat_back("board" if not job().is_empty() else "pick"))      # got up again
 		"fly":
 			if in_space():
 				check_flight(dt)

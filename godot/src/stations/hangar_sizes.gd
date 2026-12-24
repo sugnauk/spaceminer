@@ -86,25 +86,25 @@ static func _content_hulls() -> Array:
 static func spec(size: String) -> Dictionary:
 	match size:
 		"S_pad":
-			return {"w": 78, "h": 36, "bay_d": 26, "side": SIDE, "cls": "S", "name": "PAD DECK",
-				"bays": _row(4, 16, SIDE, "S", 11.5), "zoom": 3.6, "wide": 1.4, "pace": 1.0,
+			return {"w": 94, "h": 36, "bay_d": 26, "side": SIDE, "cls": "S", "name": "PAD DECK",
+				"bays": _row(4, 20, SIDE, "S", 11.5), "zoom": 3.6, "wide": 1.4, "pace": 1.0,
 				"lamp": {"col": Color(1.0, 0.84, 0.6), "h": 40.0, "r": 200.0, "every": 7},
 				"sun": 0.9, "amb": Color(0.24, 0.26, 0.32)}
 		"M":
-			return {"w": 110, "h": 56, "bay_d": 46, "side": SIDE, "cls": "M", "name": "HANGAR M",
-				"bays": _row(3, 32, SIDE, "M", 22.0), "zoom": 2.6, "wide": 0.95, "pace": 1.15,
+			return {"w": 119, "h": 56, "bay_d": 46, "side": SIDE, "cls": "M", "name": "HANGAR M",
+				"bays": _row(3, 35, SIDE, "M", 22.0), "zoom": 2.6, "wide": 0.95, "pace": 1.15,
 				"lamp": {"col": Color(1.0, 0.86, 0.66), "h": 70.0, "r": 300.0, "every": 9},
 				"sun": 0.85, "amb": Color(0.23, 0.26, 0.31)}
 		"L":
-			return {"w": 90, "h": 72, "bay_d": 62, "side": SIDE, "cls": "L", "name": "HANGAR L",
-				"bays": _row(2, 38, SIDE, "L", 29.5), "zoom": 1.85, "wide": 0.56, "pace": 1.35,
+			return {"w": 94, "h": 72, "bay_d": 62, "side": SIDE, "cls": "L", "name": "HANGAR L",
+				"bays": _row(2, 40, SIDE, "L", 29.5), "zoom": 1.85, "wide": 0.56, "pace": 1.35,
 				"lamp": {"col": Color(1.0, 0.84, 0.64), "h": 110.0, "r": 420.0, "every": 12},
 				"sun": 0.8, "amb": Color(0.21, 0.25, 0.31)}
 		"XL":
-			var bays: Array = [{"x0": SIDE, "w": 58, "cls": "XL", "cy": 47.0}]
+			var bays: Array = [{"x0": SIDE, "w": 65, "cls": "XL", "cy": 47.0}]
 			for i in range(2):
-				bays.append({"x0": SIDE + 58 + i * 16, "w": 16, "cls": "S", "cy": 81.5})
-			return {"w": 104, "h": 106, "bay_d": 96, "side": SIDE, "cls": "XL", "name": "CAPITAL HANGAR",
+				bays.append({"x0": SIDE + 65 + i * 20, "w": 20, "cls": "S", "cy": 81.5})
+			return {"w": 119, "h": 106, "bay_d": 96, "side": SIDE, "cls": "XL", "name": "CAPITAL HANGAR",
 				"bays": bays, "zoom": 1.35, "wide": 0.4, "pace": 1.55,
 				"lamp": {"col": Color(1.0, 0.82, 0.62), "h": 160.0, "r": 560.0, "every": 16},
 				"sun": 0.75, "amb": Color(0.2, 0.24, 0.32)}

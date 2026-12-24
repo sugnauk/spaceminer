@@ -233,7 +233,10 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 
 # ------------------------------------------------------------------ death
 
+## None while the tutorial runs (guided_start.gd free_ship()).
 func claim_time() -> float:
+	if g.get("guided") != null and g.guided.free_ship():
+		return 0.0
 	return CLAIM_TIME + CLAIM_REPEAT * minf(4.0, float(st().get("heat", 0.0)))
 
 func expedite_fee() -> float:
@@ -256,10 +259,14 @@ func die(by: String, out := false):
 	if g.get("jobs") != null:
 		g.jobs.on_drone_lost()
 	s.deaths = int(s.deaths) + 1
-	s.heat = float(s.get("heat", 0.0)) + 1.0
+	g.S.relaunch = 0.0
+	if g.get("guided") == null or not g.guided.free_ship():      # a tutorial loss never lengthens a later wait
+		s.heat = float(s.get("heat", 0.0)) + 1.0
+		g.S.relaunch = claim_time()
+	if g.get("guided") != null:
+		g.guided.on_ship_lost()
 	g.S.stats["drones_lost"] = int(g.S.stats.get("drones_lost", 0)) + 1
 	g.S.stats["deaths"] = int(g.S.stats.get("deaths", 0)) + 1
-	g.S.relaunch = claim_time()
 	g.S.flag_hp = g.combat.flag_max()
 	s.sh_f = -1.0
 	s.sh_r = -1.0
@@ -310,6 +317,9 @@ func wake(who: String, lost: String):
 	if lost != "":
 		g.S.relaunch = 0.0
 		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"), false)
+		return
+	if float(g.S.relaunch) <= 0.0:
+		g.combat.alert("Ship destroyed by %s. No harm done: a new one is ready for you, free of charge" % who, Color("#ff6b4a"), false)
 		return
 	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
 

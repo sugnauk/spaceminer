@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -2790,7 +2790,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 89 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "89 hulls including the new ones, the Thessil's two, the fighters and the Skiff starter")
+	ok(keys.size() == 97 and keys.has("blackcap") and keys.has("merlin") and keys.has("claymore") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "97 hulls including the new ones, the Oruun's and the Thessil's two each, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -6582,6 +6582,20 @@ func test_combat_ladder():
 	L.ensure_offers()
 	ok(g.S.contracts.offers.size() == n0, "ladder: rungs are not posted twice")
 
+## Mining with the starter: viable, but slower than the combat ladder. Runs
+## before the other suites (FIRST in tests.gd): what they leave in the modules
+## (timers above all) moved the result anywhere from 287 to 546.
+func test_starter_mining():
+	var P = g.pay
+	var probe = preload("res://src/tests/balance_probe.gd").new(g, t)
+	t.fresh()
+	var mine: float = probe.mining_rate(0, 300.0)
+	t.fresh()                   # one run swings from 300 to 700 with the rocks it meets: the mean of two
+	mine = (mine + float(probe.mining_rate(0, 300.0))) * 0.5
+	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
+	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
+	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
+
 ## v0.26 economy: board tiers gate on ships, reward bands, career parity,
 ## costs that follow the hull, and the hours a ladder pilot takes.
 func test_economy_v26():
@@ -6648,14 +6662,7 @@ func test_economy_v26():
 				continue     # the board's Elite tier is mid-game work
 			var f: float = float(rates[k]) / P.rate(rank)
 			ok(f >= 0.6 and f <= 1.4, "parity: %s pays %.2f x the rank-%d rate" % [k, f, rank])
-	# mining with the starter: viable, but slower than the combat ladder
 	t.fresh()
-	var mine: float = probe.mining_rate(0, 300.0)
-	t.fresh()                   # one run swings from 300 to 700 with the rocks it meets: the mean of two
-	mine = (mine + float(probe.mining_rate(0, 300.0))) * 0.5
-	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
-	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
-	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
 	# pacing targets from #91, for a pilot on paid work 60% of the time
 	var m6: Dictionary = probe.career_path(0.6)
 	print("  economy: ladder path at 60%% paid time %s" % str(m6))
@@ -6741,6 +6748,146 @@ func test_guided_start():
 	gs.skip()
 	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps the base you picked")
 	leave_home_base()
+
+## The holo table and the pilot seat never cut the base tour short.
+func test_guided_table():
+	var gs = g.guided
+	for early in ["walk", "tour"]:
+		for take in [false, true]:
+			var tag := "guided: the holo table in the %s step, %s: " % [early, "a job taken" if take else "closed again"]
+			t.fresh()
+			gs.on_begin(false)
+			g.ui.modal.hide()
+			gs.pick(1)
+			var room = g.exchange.node
+			if early == "tour":
+				room.player.walk = gs.WALK_D + 1.0
+				gs.check(0.1)
+				gs.st().stop = 2
+			for s in room.stations:
+				if str(s.kind) == "ops":
+					room.near = s
+			room.interact()
+			ok(gs.picker != null and gs.step() == early, tag + "it opens and you stay on the step (%s)" % gs.step())
+			if gs.picker == null:
+				continue
+			if take:
+				gs.picker.choose("repair")
+			else:
+				gs.picker.close()
+			gs.check(0.1)
+			ok(gs.picker == null and gs.step() == early and gs.job().is_empty() != take, tag + "the step carries on (%s)" % gs.step())
+			room.player.walk = gs.WALK_D + 1.0
+			gs.check(0.1)
+			ok(gs.step() == "tour" and int(gs.st().stop) == (2 if early == "tour" else 0), tag + "from the same stop (%d)" % int(gs.st().stop))
+			# the pilot seat and up again, also through a save
+			room.player.seated = true
+			gs.check(0.1)
+			ok(gs.step() == "launch", tag + "the pilot seat offers the launch")
+			room.player.seated = false
+			gs.check(0.1)
+			ok(gs.step() == "tour", tag + "getting up goes back to the tour (%s)" % gs.step())
+			for i in range(12):
+				if gs.step() != "tour":
+					break
+				room.player.p = gs.stop_station().p
+				gs.check(0.1)
+				gs.check(0.1)
+			ok(gs.step() == ("board" if take else "pick"), tag + "after the last stop comes %s (%s)" % ["your ship" if take else "the holo table", gs.step()])
+			room.player.seated = true
+			gs.check(0.1)
+			room.player.seated = false
+			gs.check(0.1)
+			ok(gs.step() == ("board" if take else "pick"), tag + "and the seat no longer leads back to the tour (%s)" % gs.step())
+			leave_home_base()
+
+## Dying in the tutorial: the next ship is there at once, on the same step.
+func test_guided_loss():
+	var gs = g.guided
+	for jk in ["repair", "mine", "drone"]:
+		for at in ["fly", "pick", "job", "station", "careers"]:
+			var tag := "guided loss (%s, %s): " % [jk, at]
+			t.fresh()
+			gs.on_begin(false)
+			g.ui.modal.hide()
+			gs.pick(1)
+			leave_home_base()
+			if at == "job" or at == "fly":
+				gs.take_job(jk)
+			gs.set_step(at)
+			gs.check(1.0)
+			var cr := float(g.S.credits)
+			g.S.player = (g.S.player as Vector2) + Vector2(2000, 0)
+			g.pilot.die("pirates")
+			ok(not g.combat.flag_down() and is_equal_approx(float(g.S.credits), cr), tag + "no wait and no cost")
+			ok(int(g.S.current) == g.base.base_wi() and (g.S.player as Vector2).length() < 100.0 and g.combat.flag_hp() == g.combat.flag_max(), tag + "a whole ship at your base")
+			gs.check(1.0)
+			ok(gs.step() == at, tag + "still on the same step (%s)" % gs.step())
+			if at == "fly":
+				_guided_fly(gs)
+				ok(gs.step() == "job", tag + "the flight lesson can still be finished (%s)" % gs.step())
+				gs.check(1.0)
+			if at in ["fly", "job"]:
+				var o: Dictionary = gs.job()
+				ok(not o.is_empty() and g.ship.autopilot and g.waypoint != null and (g.waypoint as Vector2).distance_to(g.jobs.target(o).p) < 60.0, tag + "the autopilot heads for the job again")
+				_guided_job(gs, o, jk)
+				ok(gs.step() == "station", tag + "the job can still be done (%s)" % gs.step())
+			elif at == "station":
+				ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(gs.station_port().p) < 1.0, tag + "the autopilot heads for the station again")
+	# ore lost on the way to the station: back to the rock for more
+	t.fresh()
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(1)
+	leave_home_base()
+	gs.take_job("mine")
+	gs.set_step("job")
+	g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	var m: Dictionary = gs.job()
+	g.S.cargo[int(m.res)] = int(m.n)
+	gs.check(1.0)
+	ok(gs.hauling(), "guided loss: hauling the ore")
+	g.pilot.die("pirates")
+	gs.check(1.0)
+	g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	ok(gs.step() == "job" and not gs.hauling() and (g.waypoint as Vector2).distance_to(m.site) < 400.0, "guided loss: with the ore gone it takes you back to the rock")
+	_guided_job(gs, m, "mine")
+	ok(gs.step() == "station", "guided loss: and the ore can be brought in after all (%s)" % gs.step())
+	# no way round the wait in the wider game
+	ok(float(g.pilot.st().heat) == 0.0, "guided loss: tutorial losses don't lengthen a later wait")
+	var away := -1
+	for i in range(g.db.planets.size()):
+		if g.db.system_of(i) != g.db.system_of(g.base.base_wi()):
+			away = i
+			break
+	var home := int(g.S.current)
+	g.S.current = away
+	ok(not gs.free_ship(), "guided loss: another system has the normal wait")
+	g.S.current = home
+	gs.skip()
+	ok(not gs.free_ship(), "guided loss: so does a skipped tutorial")
+	g.pilot.die("pirates")
+	ok(g.combat.flag_down() and is_equal_approx(float(g.S.relaunch), g.pilot.CLAIM_TIME + g.pilot.CLAIM_REPEAT), "guided loss: after the tutorial the wait is back, as it was")
+	g.S.relaunch = 0.0
+
+## Finish the first job as the game would.
+func _guided_job(gs, o: Dictionary, jk: String):
+	if jk == "mine":
+		g.jobs.step(int(g.S.current), g.S.player, 0.1)
+		g.S.cargo[int(o.res)] = int(o.n)
+		g.S.player = gs.station_port().p
+	elif jk == "drone":
+		g.jobs.step(int(g.S.current), g.S.player, 0.1)
+		for x in g.jobs.group(o):
+			g.combat.destroy(int(o.planet), x)
+	else:
+		g.S.player = (g.jobs.target(o).p as Vector2) + Vector2(60, 0)
+	g.S.velocity = Vector2.ZERO
+	for i in range(200):
+		if gs.job().is_empty():
+			break
+		g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	gs.check(0.1)
 
 ## Thrust, turn, boost and cruise, as the flight lesson asks.
 func _guided_fly(gs):
