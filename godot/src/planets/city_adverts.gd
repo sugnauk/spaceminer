@@ -28,6 +28,7 @@ const STEP := 36.0               # one level of terrace wall
 const LOW := 102.0               # height of a low row of housing (vx_cb_low_*)
 const FLOOR := -6500.0           # paint on the ground sorts under everything
 const SHOWCASE := "city_terra"   # the capital that has the giant pieces (_grand)
+const Giants := preload("res://src/art/ad_giants.gd")
 const LINE_Y := 8.0 * T          # just behind the mag-train
 const ROOFS := 2                 # one low roof in this many carries a hoarding, where one fits
 
@@ -45,6 +46,8 @@ static func city(m: Dictionary, form: Dictionary, ar: Array, street: PackedByteA
 	_walls(m, rng)
 	if str(site.get("key", "")) == SHOWCASE:
 		_grand(m, ar, keep)
+	elif Giants.OF_FORM.has(str(m.form)):
+		_giants(m, ar, str(Giants.OF_FORM[str(m.form)]))
 	_houses(m, ar, street, W, rng)
 	for a in ar:
 		var r: Rect2i = a.r
@@ -228,6 +231,22 @@ static func _grand(m: Dictionary, ar: Array, keep: Array):
 			m.ads[-1].merge({"size": 330.0, "up": 210.0})
 		m.neon = Rect2(r.position.x + 8 * T, 127.0 * T, 78 * T, 5 * T)          # the south street under the market
 
+## The giants of the other capitals (art/ad_giants.gd): two in the market's
+## river, either side of the jetty, and one before the great tower of the
+## spaceport and of the showroom, where you get off the train.
+static func _giants(m: Dictionary, ar: Array, kind: String):
+	m.giants = []
+	for a in ar:
+		var r: Rect2i = a.r
+		if str(a.d) == "market":
+			for x in [35.0, 92.0]:
+				m.giants.append({"kind": kind, "p": Vector2(r.position.x + x, 109.6) * T})
+	for pr in m.props:
+		if str(pr[0]) == "vx_city_arcology" and str(load("res://src/planets/city_form.gd").area_at(m, pr[1]).d) != "market":
+			var p := Vector2((pr[1] as Vector2).x, LINE_Y + 4.0)
+			m.giants.append({"kind": kind, "p": p})
+			m.ads = m.ads.filter(func(q): return q.kind != "board" or q.z != 26.0 or absf((q.p as Vector2).x - p.x) > Giants.REACH.x + 56.0)
+
 ## One front of the neon street: banners side by side to the roof, tubes
 ## between them, and here and there a hologram over the paving.
 static func _packed(m: Dictionary, front: Vector2, wide: float, i: int):
@@ -296,6 +315,9 @@ static func put(sc):
 	for s in shops:
 		if s.zone == "guns":
 			s.name = str(picks.items.GunData.HOUSES[picks.items.house()].name)
+	sc.giants = []
+	for a in m.get("giants", []):
+		sc.giants.append(picks.giant(a))
 	sc.train_ads = []
 	if town:
 		for i in range(3):

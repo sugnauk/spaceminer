@@ -1,0 +1,12 @@
+{
+ "name": "vx_ag_globe_front",
+ "voxel": 1.5,
+ "w": 112,
+ "h": 112,
+ "pad": 1,
+ "depth": 110,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}
