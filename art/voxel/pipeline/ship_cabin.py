@@ -17,6 +17,7 @@ Run from the repo root:
 | Umbra Works | umb | matte black facets, thin violet seams, nothing left out |
 | Tidewright Yards | tid | a tug's cabin: rounded teal lockers, copper pipe and rims, ochre canvas |
 | Halcyon Coachworks | hal | a liner's: crimson lacquer edged in brass, ivory seats, parquet |
+| the Oruun | oru | plum lacquer edged in gold, pale stone underfoot, oat cloth, round gold light |
 | the Thessil | ths | grown: leaf panels bound in copper, wooden boards, oat cloth, pink light (book "thessil") |
 
 Pieces: floor, floor_v2 (worn), hall (the aisle), hold, hold_v2, wall (a
@@ -84,11 +85,34 @@ S = {
     "ths": dict(a="th_deep2", a2="wood_warm2", k="th_bark", k2="th_bark2", t="th_copper", t2="th_copper2", light="th_bloom",
                 glow="th_bloom", cloth="th_oat", cloth2="th_oat2", bed="th_deep", bed2="th_lime2", top="wood_warm", top2="th_copper",
                 f="wood_warm2", f2="th_bark2", f3="wood_warm", h="wood_warm2", h2="th_bark2", shape="round"),
+    "oru": dict(a="oru_plum", a2="oru_indigo", k="oru_plum3", k2="oru_indigo2", t="gold", t2="gold2", light="oru_glow",
+                glow="oru_glow2", cloth="fabric_oat", cloth2="fabric_oat2", bed="oru_indigo", bed2="gold2", top="wood_warm", top2="gold",
+                f="oru_stone3", f2="oru_stone2", f3="oru_stone", h="oru_stone", h2="oru_plum3", shape="round"),
 }
 # what every maker shares (screens, bare steel) as the Thessil have it
 THS_SWAP = {"cyan": "th_bloom", "cyan_dim": "th_petal2", "steel": "th_copper", "steel2": "th_copper2", "teal": "th_sage", "teal2": "th_sage2",
             "gunmetal": "th_bark", "gunmetal2": "th_bark2", "engine": "th_bloom", "engine_ring": "th_petal", "engine_halo": "th_petal2",
             "engine_rim": "th_petal2", "engine_dim": "th_petal2"}
+
+
+# and as the Oruun have it: every screen of theirs is gold
+ORU_SWAP = {"cyan": "oru_glow", "cyan_dim": "oru_glow2", "steel": "oru_lilac2", "steel2": "oru_plum2", "teal": "oru_lilac", "teal2": "oru_plum2",
+            "gunmetal": "oru_indigo", "gunmetal2": "oru_indigo2", "engine": "oru_glow", "engine_ring": "oru_glow", "engine_halo": "oru_glow2",
+            "engine_rim": "oru_glow2", "engine_dim": "oru_glow2"}
+
+
+def recolour(m, table):
+    """Swap materials in a finished piece by name."""
+    swap = np.arange(256, dtype=m.g.dtype)
+    for a, b in table.items():
+        swap[M[a]] = M[b]
+    m.g = swap[m.g]
+    return m
+
+
+def oruun(m):
+    """A finished piece in the Oruun's own colours."""
+    return recolour(m, ORU_SWAP)
 
 
 def thessil(m):
@@ -1013,7 +1037,7 @@ def plant(s):
     paint(m, np.hypot(X, Y) < 4.4, "bark2")
     for k in range(10, 26):
         m.fill((np.hypot(x - math.sin(k * 0.25), y) < 0.9) & (z >= k) & (z < k + 1), "bark")
-    n = {"opt": 1, "war": 2, "hlx": 3, "atl": 4, "crv": 5, "umb": 6, "tid": 7, "hal": 8, "ths": 9}[[k for k in S if S[k] is s][0]]
+    n = {"opt": 1, "war": 2, "hlx": 3, "atl": 4, "crv": 5, "umb": 6, "tid": 7, "hal": 8, "ths": 9, "oru": 10}[[k for k in S if S[k] is s][0]]
     leaves(m, [((0, 0, 30), (6, 6, 5)), ((4, -3, 25), (4.6, 4, 3.4)), ((-5, 2, 24), (4, 4.6, 3.4)), ((0, 1, 35), (3.4, 3.4, 2.6))], n, holes=0.22)
     return m
 
@@ -1092,6 +1116,7 @@ def mirror(m):
 
 MODELS = {"vx_sc_%s_%s" % (b, p): (lambda f=f, s=s: f(s)) for b, s in S.items() for p, f in PIECES.items()}
 MODELS.update({n: (lambda f=f: thessil(f())) for n, f in MODELS.items() if n.startswith("vx_sc_ths_")})
+MODELS.update({n: (lambda f=f: oruun(f())) for n, f in MODELS.items() if n.startswith("vx_sc_oru_")})
 for _n in range(1, 5):
     MODELS["vx_sc_food_%d" % _n] = lambda n=_n: food(n)
 

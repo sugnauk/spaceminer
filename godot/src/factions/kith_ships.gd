@@ -16,6 +16,8 @@ extends RefCounted
 ## bell   the palette rows its engine bells glow in (voxlib.py V.M; a colour of
 ##        a book is found by number, as landing_gear.gd finds the blue ones)
 const SHIPS := {
+	"vx_ship_cantor": {"race": "oruun", "role": "courier", "code": "ORU", "glow": Color("#ffd873"), "bell": [154, 181, 182]},
+	"vx_ship_chorale": {"race": "oruun", "role": "hauler", "code": "ORU", "glow": Color("#ffd873"), "bell": [154, 181, 182]},
 	"vx_ship_samara": {"race": "thessil", "role": "courier", "code": "THS", "glow": Color("#ff7fae"), "bell": [204, 205, 206]},
 	"vx_ship_arbour": {"race": "thessil", "role": "hauler", "code": "THS", "glow": Color("#ff7fae"), "bell": [204, 205, 206]},
 }
