@@ -15,7 +15,7 @@ extends RefCounted
 const DESIGNS := {
 	"neon": {
 		"tall": ["gate", "pods", "tenement", "glass", "steps", "bath", "data", "court", "stack", "dome", "drums"],
-		"low": ["gables", "saw", "garage", "terrace", "vaults", "shrine", "laundry", "cistern", "bowl", "nursery", "arcade"]},
+		"low": ["gables", "saw", "garage", "terrace", "vaults", "shrine", "laundry", "cistern", "bowl", "ramp", "nursery", "arcade"]},
 	"hive": {                           # a brood city: grown, not built (city_hive.py)
 		"tall": ["spires", "comb", "ribs", "clutch", "shell", "kiln", "beetle", "horns", "shelves", "sponge"],
 		"low": ["blisters", "comb", "tents", "racks", "baths", "burrow", "maw", "barnacles"]},
