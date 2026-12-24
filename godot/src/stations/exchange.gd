@@ -1484,7 +1484,8 @@ func rescue_desk():
 	var l: Dictionary = hangar_lift()
 	var at0: Vector2 = lift_front(l)
 	desk_fl = floor_of(at0)
-	for i in range(120):                  # round and out from it, never right in front
+	desk_p = desk_place()
+	for i in range(120 if desk_p == Vector2.INF else 0):      # round and out from it, never right in front
 		var p: Vector2 = at0 + Vector2.from_angle(i * 2.4) * Vector2(1.2, 0.8) * (2.6 + 0.07 * i) * T
 		if absf(floor_z(p) - floor_z(at0)) < 1.0 and absf(floor_z(p + Vector2(0, 14)) - floor_z(at0)) < 1.0 and not blocked(p, 26.0) and not blocked(p + Vector2(0, 20), 10.0) and bank.cars.all(func(c): return absf(c.front().x - p.x) > 46.0 or absf(c.front().y + 10.0 - p.y) > 46.0):
 			desk_p = p
@@ -1493,6 +1494,10 @@ func rescue_desk():
 		return
 	desk_who = Folk.make("medic", int(opts.get("wi", 0)) * 31 + 7)
 	solids.append(Rect2(desk_p - Vector2(24, 16), Vector2(48, 24)))
+
+## A place kept for it, or INF: wherever there is room by the lift.
+func desk_place() -> Vector2:
+	return Vector2.INF
 
 ## The rescue desk with somebody behind it.
 func draw_desk(v):
