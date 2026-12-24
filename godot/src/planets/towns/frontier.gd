@@ -192,3 +192,83 @@ static func cryos_town(m: Dictionary):
 	put(m, "vx_ter_mast", 98, 42, Vector2(20, 20))
 	near(m, "vx_hs_silo", Vector2(104, 58), 5.0)
 	near(m, "vx_hs_silo", Vector2(110, 56), 5.0)
+
+# -------------------------------------------------- Fort Halo: rings of mirrors
+
+const SUN := Vector2(66, 47)
+
+static func halo_land(m: Dictionary):
+	ground(m, 3)
+	oval(SUN, Vector2(61, 45), 0.5, lv(m, 2))
+	oval(SUN, Vector2(56, 41), 0.5, lv(m, 1))
+	oval(SUN, Vector2(12, 8.5), 0.3, lv(m, 2))              # the tower's own mound
+	store(m, "food", Vector2i(11, 50), 1, 0.5)
+	store(m, "suits", Vector2i(88, 50), 1, 0.5)
+	pad(m, Vector2i(58, 66), 1)
+	area(P([60, 86, 72, 86, 74, 108, 58, 108]), 0.8, lv(m, 1))      # the way in from the south
+
+static func halo_town(m: Dictionary):
+	# round the tower, round the whole field, and spokes between
+	var ring := func(k: float, half: float):
+		var a: Array = []
+		for i in range(33):
+			var q: Vector2 = SUN + Vector2(cos(i * TAU / 32.0) * 1.34, sin(i * TAU / 32.0)) * k
+			a.append_array([q.x, q.y])
+		road(m, a, half, -1, PLAZA, false)
+	ring.call(12.0, 1.5)
+	ring.call(38.2, 1.4)
+	road(m, [66, 59, 66, 67], 2.0, -1, PLAZA)
+	road(m, [66, 80, 66, 90, 66, 104], 1.8, -1, PLAZA)
+	road(m, [74, 72, 82, 72, 98, 71, 106, 71], 1.7, -1, PLAZA)
+	road(m, [58, 72, 48, 72, 36, 71, 27, 71], 1.7, -1, PLAZA)
+	for a in [-0.42, -1.05, -2.09, -2.72]:
+		var d := Vector2(cos(a) * 1.34, sin(a))
+		var p := SUN + d * 12.0
+		var q := SUN + d * 38.0
+		road(m, [p.x, p.y, q.x, q.y], 1.2, -1, PLAZA)
+	counters(m, [61, 62.6, 71, 62.6, 77, 76])
+	mark(m, "vx_om_suntower", SUN.x, SUN.y - 1.0, Vector2(66, 51), 3.1, {"top": 46, "light": "#fff0b8", "r": 460.0, "high": 150.0, "e": 1.9})
+	m.bare.append(Rect2i(Vector2i(SUN) + Vector2i(-7, 0), Vector2i(14, 12)))      # nothing in its doorway
+	smith(m, 44, 83)
+	ore(m, 106, 95, Vector2(7, 5))
+	homes(m, [16, 34, 116, 34, 24, 83, 110, 82, 34, 90, 92, 92, 14, 76, 119, 76, 48, 94, 82, 95, 12, 96, 120, 98], ["vx_ter_solar", "vx_ter_tanks", "vx_int_crates", "vx_hs_lifesup", "vx_int_clut_canisters"], 2)
+	for k in [18.0, 25.0, 32.0]:      # mirrors, each turned to the tower
+		var n := int(k * 1.05)
+		for i in range(n):
+			var a: float = (i + 0.5 * (int(k) % 2)) * TAU / n
+			var q: Vector2 = SUN + Vector2(cos(a) * 1.34, sin(a)) * k
+			if fits(m, q * T, Vector2(50, 24)):
+				put(m, "vx_ob_mirror_%d" % posmod(roundi((a + PI) / (TAU / 8.0)), 8), q.x, q.y, Vector2(39, 18), 1.9)
+				m.bare.append(Rect2i(Gen.tile_of(q * T) - Vector2i(4, 4), Vector2i(9, 9)))
+
+# -------------------------------------- Vesper Waypoint: shelves that face the evening
+
+static func vesper_land(m: Dictionary):
+	m.land.bed = Gen.biomes().WATER
+	m.land.glint = Color(1.0, 0.8, 0.6, 0.3)
+	ground(m, 4)
+	area(P([-5, 14, 40, 16, 60, 9, 108, 10, 114, 30, 140, 44, 140, 110, -5, 110]), 1.4, lv(m, 3))
+	area(P([-5, 27, 30, 30, 50, 42, 62, 45, 106, 44, 122, 55, 140, 61, 140, 110, -5, 110]), 1.2, lv(m, 2))
+	area(P([-5, 46, 22, 48, 44, 60, 56, 78, 90, 84, 112, 93, 140, 97, 140, 110, -5, 110]), 1.4, lv(m, 1))
+	store(m, "yard", Vector2i(64, 12), 3, 0.5)
+	store(m, "suits", Vector2i(86, 58), 2, 0.5)
+	pad(m, Vector2i(60, 50), 2)
+	area(P([-5, 68, 14, 70, 30, 84, 50, 92, 72, 110, -5, 110]), 2.0, wet(m, 0))
+	ridge(m)
+
+static func vesper_town(m: Dictionary):
+	m.land.tree = 0.09
+	# one street along each shelf, and stairs across them all
+	road(m, [6, 38, 24, 40, 44, 50, 54, 55, 62, 57], 1.7, -1, PLAZA)
+	road(m, [73, 58, 84, 54, 104, 53, 118, 60, 128, 68], 1.7, -1, PLAZA)
+	road(m, [68, 64, 76, 76, 88, 79.5, 104, 80, 120, 84, 130, 88], 1.7, -1, PLAZA)
+	road(m, [7, 57, 22, 58, 36, 68, 48, 82, 66, 89, 86, 92, 106, 100], 1.7, -1, PLAZA)
+	road(m, [8, 22, 30, 23, 48, 30, 58, 40, 74, 41, 96, 40.6, 108, 38, 120, 46], 1.7, -1, PLAZA)
+	road(m, [66, 41, 67, 52], 1.9, -1, PLAZA)
+	road(m, [30, 23, 32, 34, 31, 43, 32, 52, 30, 62], 1.6, -1, PLAZA)
+	road(m, [76, 76, 74, 83, 74, 91], 1.6, -1, PLAZA)
+	counters(m, [59, 60.4, 78.4, 61, 68, 67.6])
+	mark(m, "vx_om_belltower", 44, 70, Vector2(63, 51), 3.1, {"top": 45, "n": 4, "fps": 2.2, "light": "#ffc27a", "r": 330.0, "high": 110.0, "e": 1.7})
+	smith(m, 52, 48)
+	ore(m, 118, 92, Vector2(7, 3))
+	homes(m, [10, 32, 20, 35, 40, 41, 12, 43, 24, 45, 42, 56, 12, 52, 24, 53, 12, 63, 24, 66, 34, 76, 58, 82, 60, 92, 84, 88, 96, 90, 88, 96, 12, 18, 24, 19, 38, 21, 48, 22, 40, 34, 54, 34, 112, 40, 124, 50, 124, 60, 80, 47, 96, 48, 124, 76, 126, 82, 110, 86, 122, 20, 120, 30], ["vx_st_beds", "vx_fl_shroom", "vx_int_clut_sacks", "vx_st_line", "vx_fl_shroom_v2"], 1)
