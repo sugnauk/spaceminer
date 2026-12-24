@@ -12,8 +12,8 @@ Units are hull voxels, x forward, port +y.
 """
 import numpy as np
 
-from fine_works import Rig as Hull
 from fine_small import cargo
+from fine_works import Rig as Hull
 
 UT = ("umbra_black2", "umbra_black", "war_gun2", "war_gun")      # face tones, dark to light
 WT = ("war_gun2", "war_gun", "steel2", "steel")
@@ -68,7 +68,7 @@ def gem(m, half, zc, top, bot, tones, seam, rim, rimw=1.0, seamw=.6, flat="umbra
 def cab(m, pts, z, hh, slope, frame):
     """Faceted glass let into the hull."""
     d = m.dist(pts)
-    q = field(m, d > 0, z - 4, z + np.minimum(d * slope, hh) + .5, "glass")
+    field(m, d > 0, z - 4, z + np.minimum(d * slope, hh) + .5, "glass")
     m.ink((d > 0) & (d < .9), frame)
     m.ink((d > 0) & (m.a2 < .5), frame)
     m.ink((d > .9) & (m.y2 > .5) & (np.minimum(d * slope, hh) < hh), "engine_dim")
@@ -178,6 +178,33 @@ def plates(m, on, h, d, top, step, line, lift=(), x0=-999, x1=999):
     m.ink(f & ((np.abs(h - top * .52) < m.f * .9) | ((np.mod((m.x2 + m.a2 * .35) / step, 1) < m.f * 1.1 / step) & (low | (np.mod(n, 2) == 0)))), line)
 
 
+def finish(m, t, zc, lights, step, line, tone, insets=(), slats=()):
+    """The last pass: a row of small lights under the rim, inset deck plates
+    with bolts at their corners, and slatted radiators let into the deck."""
+    lamp, x0, x1 = lights
+    side = (m.X > x0) & (m.X < x1) & (np.abs(m.Z - zc + m.f * 4) < m.f) & (np.mod(m.X, step) < m.f * 2.6)
+    m.paint(side, lamp)
+    for a, b, c, d in insets:
+        r = m.rect(a, b, c, d) & t
+        e = m.rect(a + m.f, b - m.f, c + m.f, d - m.f) & t
+        m.ink(r, line)
+        m.ink(e, tone)
+        for x in (a + m.f * 3, b - m.f * 3):
+            for y in (c + m.f * 3, d - m.f * 3):
+                m.ink((np.abs(m.x2 - x) < m.f) & (np.abs(m.a2 - y) < m.f), "steel2")
+        m.keep |= r
+    for a, b, c, d in slats:
+        r = m.rect(a, b, c, d) & t
+        m.cut(r, 1, "dark")
+        m.sheet(r & (np.mod(np.floor(m.x2 / (m.f * 2)), 2) == 0), line, 1)
+        m.keep |= r
+
+
+def seams(m, y0, y1, step, line, only):
+    """Joints across the wings, square to the way they sweep."""
+    m.ink((m.a2 > y0) & (m.a2 < y1) & (np.mod(m.a2 + m.x2 * .25, step) < m.f), line, only=only)
+
+
 def exhaust(m, x, w, zc, hh, glow, look):
     """Wide flat nozzle across the stern, bevelled, lit to its lip."""
     m.fill((m.X > x - 1.2) & (m.X < x + 4) & (m.AY < w + 1.2 - np.maximum(np.abs(m.Z - zc) - hh * .4, 0)) & (np.abs(m.Z - zc) < hh + .9), look)
@@ -248,7 +275,6 @@ def merlin():
     gun(m, 2, 17, 7.6, zc + 1.5, .9, "umbra_seam", "war_gun2", "umbra_black2")
     slit(m, on, (d > 1.6) & (d < 3.4) & (m.x2 < -19) & (m.a2 > 9), "umbra_seam", "umbra_black2")
     exhaust(m, -32, 6, zc, 1.9, "umbra_seam", "umbra_black")
-    ye = lambda x: 16.5 * (37 - x) / 49 if x > -12 else 8 + 8.5 * (x + 31) / 19
     broad(m, [(3, 10.5), (11, 24), (4, 25.6), (-26, 6), (-14, 4)], zc, 4.6, 1.4, .05, bend=(18, 1.3))
     m.nav(2, 17.4, -29)
     m.anchor("seat", 6, 0)
@@ -271,7 +297,6 @@ def goshawk():
     m.ink((q < 6), "war_gun2")
     m.ink((q < 6) & ((q > 5.1) | (m.a2 < .5)), "umbra_violet")
     gun(m, 6, 30, 8.8, zc + 3.0, 1.2, "umbra_seam", "war_gun2", "umbra_black2")
-    ye = lambda x: (31 * (54 - x) / 66 if x > -12 else 31 * (x + 46) / 34)
     broad(m, [(3, 20), (16, 43.5), (4, 46), (-38, 10.5), (-24, 8)], zc, 6.6, 1.8, .05, bend=(33, 1.3))
     m.nav(1, 32, -43)
     m.anchor("seat", 8, 0)
@@ -317,6 +342,8 @@ def gyrfalcon():
     y = lambda x: 36 if x > -52 else 36 + (x + 52) * 23 / 40
     broad(m, [(0, 32), (-36, 52), (-55, 52), (-64, 20), (-14, 22)], zc, 10, 3, 0, bend=(42, 1.4))
     m.nav(-36, 42, -88)
+    finish(m, t, zc, ("umbra_seam", -84, 80), 7, "umbra_black2", "war_gun2", [(-74, -62, 3, 12), (54, 64, 2, 7)], [(-60, -54, 8, 16)])
+    seams(m, 38, 52, 6, "umbra_black2", ("war_gun", "war_gun2", "umbra_black"))
     m.anchor("seat", 34, 0)
     m.anchor("door", -30, -30)
     m.anchor("tractor", 0, 0)
@@ -339,11 +366,11 @@ def buckler():
     m.ink((d2 > 0) & (d2 < .6), "war_red")
     m.vent(-21, -11, .2, 2.0, slat="steel", gap="dark", depth=1)
     m.keep |= d2 > 0
-    ye = lambda x: (18 - (x + 9) * 9.4 / 21 if x > -9 else 18 + (x + 9) * 4 / 11 if x > -20 else 14 + (x + 20) * 6.5 / 7) - 3.6
-    ye = lambda x: 18 - (x + 9) * 9.4 / 21 if x > -9 else 18 + (x + 9) * 4 / 11 if x > -20 else 14 + (x + 20) * 6.5 / 7
     m.bell(-32, 4.4, zc, 3.8, 6.5, shell="gunmetal", band="war_red2")
     broad(m, [(1, 11), (9, 27), (2.5, 28.6), (-25, 6.5), (-14, 5)], zc, 5.4, 1.4, .05, look=WL)
     m.nav(4.4, 26.8, -25)
+    finish(m, t, zc, ("lamp_amber", -24, 26), 4, "war_gun2", "steel2", [(-13, -5, 5.4, 9.4)], [(-19, -15, 4.6, 8)])
+    seams(m, 17, 27, 3.6, "war_gun2", ("steel2", "war_gun"))
     m.anchor("seat", 6, 0)
     m.anchor("door", -12, -10)
     m.anchor("tractor", 0, 0)
@@ -366,12 +393,12 @@ def mace():
     m.vent(-30, -12, .6, 3.6, slat="steel", gap="dark", step=1.4, depth=2)
     m.keep |= d2 > 0
     slit(m, on, (d > 2.2) & (d < 4) & (m.x2 > -18) & (m.x2 < -2) & (m.a2 > 27), "war_red", "war_gun2")
-    ye = lambda x: (34 if x > -20 else 34 + (x + 20) * 17 / 26) - 5.4
-    ye = lambda x: 34 if x > -20 else 34 + (x + 20) * 17 / 26
     for y, r in ((5.8, 5.2), (16.4, 4)):
         m.bell(-54, y, zc, r, 9, shell="gunmetal", band="war_red2")
     broad(m, [(-5, 29), (9, 49.5), (-3, 52.5), (-44, 15), (-26, 14)], zc, 8.4, 2.2, .05, look=WL)
     m.nav(0.5, 48.8, -43)
+    finish(m, t, zc, ("lamp_amber", -42, 44), 6, "war_gun2", "steel2", [(-30, -18, 11, 19), (-14, 2, 13, 22)], [(6, 12, 11, 17)])
+    seams(m, 33, 50, 5, "war_gun2", ("steel2", "war_gun"))
     m.anchor("seat", 12, 0)
     m.anchor("door", -22, -24)
     m.anchor("tractor", 0, 0)
@@ -415,6 +442,8 @@ def claymore():
         m.bell(-104, y, zc, r, 14, shell="gunmetal", band="war_red2")
     wing(m, [(-12, 32), (-84, 53), (-74, 25)], zc, ("war_gun", "steel2"), "war_red", 0, 2.8, 1.8)
     m.nav(-76.5, 48.6, -88)
+    finish(m, t, zc, ("lamp_amber", -86, 90), 8, "war_gun2", "steel2", [(12, 22, 4, 10), (26, 34, 2, 6)], [(-88, -80, 3, 14)])
+    seams(m, 35, 52, 6, "war_gun2", ("steel2", "war_gun"))
     m.anchor("seat", -10, 0)
     m.anchor("door", -40, -28)
     m.anchor("tractor", 0, 0)
@@ -425,4 +454,4 @@ def claymore():
 
 MODELS = {"vx_ship_" + f.__name__: f for f in (merlin, goshawk, gyrfalcon, buckler, mace, claymore)}
 CLEAN = dict(dirt=0.25, chips=0.3, rust=0.0, soot=0.5, panels=False)      # the cut faces stay plain
-USED = {"merlin": (0, CLEAN), "goshawk": (0, CLEAN), "gyrfalcon": (10, CLEAN), "buckler": (0, CLEAN), "mace": (6, CLEAN), "claymore": (10, CLEAN)}
+USED = {"merlin": (0, CLEAN), "goshawk": (0, CLEAN), "gyrfalcon": (46, CLEAN), "buckler": (10, CLEAN), "mace": (30, CLEAN), "claymore": (50, CLEAN)}
