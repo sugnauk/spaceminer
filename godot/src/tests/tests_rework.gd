@@ -10498,10 +10498,17 @@ func test_landings():
 		ok(sc.pfly == null and L.landed(), "over the pad it sets down and you are at the ramp")
 		sc.start_pad_fly("out")
 		ok(sc.pfly != null and sc.pfly.mode == "out", "lift-off is flown from the same pad")
+		var up_burn := 0.0
+		var off_burn := 0.0
 		for i in range(30 * 8):
 			sc._process(1.0 / 30.0)
+			if sc.pfly != null and sc.pfly.stage == "rise":
+				up_burn = maxf(up_burn, sc.pfly.thrust)
+			elif sc.pfly != null:
+				off_burn = maxf(off_burn, sc.pfly.thrust)
 			if not L.landed():
 				break
+		ok(up_burn <= 0.12 and off_burn > 1.0, "straight up on the jets: the main engines only build up as it flies off (%.2f, %.2f)" % [up_burn, off_burn])
 		ok(not L.landed(), "the flown lift-off hands over to the climb and you are back in space")
 	# --- an old save without the store gets the default
 	var old: Dictionary = g.S.duplicate(true)
