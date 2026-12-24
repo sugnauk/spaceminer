@@ -9,7 +9,9 @@ extends RefCounted
 ## station's own court out of the free ground of its plan: housing in the way is
 ## shortened or taken down, shops, landmarks seen from space and trams stay.
 
+const Wonders := preload("res://src/stations/deck_wonders.gd")
 const R := 9.0                  # tiles from the middle to the court's edge
+const TILE := 24.0
 const LANE := 2.1               # half the width of a path
 const WALK := 3.0               # of the walk round the landmark and of a path's stone
 const FAR := 27.0               # a path no longer than this
@@ -32,7 +34,7 @@ const COURTS := {
 	"clan_hold": ["clans", Vector2(119, 84)],
 	"anvil": ["clans", Vector2(104, 76)],
 	"cinder": ["clans", Vector2(181, 93)],
-	"foundry": ["clans", Vector2(175, 19)],
+	"foundry": ["clans", Vector2(84, 76)],
 	"vharr_hive": ["swarm", Vector2(114, 61)],
 	"keth": ["swarm", Vector2(126, 55)],
 	"silith": ["swarm", Vector2(100, 99)],
@@ -191,6 +193,44 @@ static func _free(pl: Dictionary, a: Vector2, b: Vector2) -> bool:
 			if pl.rows[int(q.y)][int(q.x)] in [" ", "#", "M", "+"] or _in_shop(pl, q, 0.4):
 				return false
 	return true
+
+# ------------------------------------------------- criminal bases and warships
+
+## Their decks are drawn by hand and the piece stands where the main ways
+## cross; here it only gets its walk, and a path each way there is room for.
+static func walk(room_, gr, place: String):
+	var q: Vector2 = Wonders.rows(room_, place)[0][1]
+	var foot: Rect2 = Wonders.foot(room_, place)
+	var mid := q + foot.get_center() / TILE
+	var half := foot.size * 0.5 / TILE + Vector2(0.6, 0.6)
+	var i0: int = int(q.y) * gr.w + int(q.x)
+	var z: float = gr.za[i0]
+	var open := func(x: int, y: int) -> bool:
+		return gr.at(x, y) == gr.FLOOR and absf(gr.za[y * gr.w + x] - z) < 0.5
+	var on := {}
+	for y in range(int(mid.y - half.y) - 4, int(mid.y + half.y) + 5):
+		for x in range(int(mid.x - half.x) - 4, int(mid.x + half.x) + 5):
+			if ((Vector2(x + 0.5, y + 0.5) - mid) / (half + Vector2(2, 2))).length() < 1.0:
+				on[Vector2i(x, y)] = true
+	for d: Vector2i in gr.DIRS:
+		var strip: Array = []
+		var far := int(absf(half.x * d.x + half.y * d.y)) + 1
+		for u in range(far, far + 12):
+			var three: Array = [-1, 0, 1].map(func(s): return Vector2i(mid) + d * u + Vector2i(d.y, d.x) * s)
+			if not three.all(func(t): return open.call(t.x, t.y)):
+				break
+			strip.append_array(three)
+		if strip.size() >= 12:           # shorter is no path, only a tooth
+			for t in strip:
+				on[t] = true
+	# the kerb's stone, or plain plating where the floor is that stone already
+	var same := on.keys().filter(func(t): return open.call(t.x, t.y) and gr.model(t.x, t.y) == "vx_int_dp_isle").size()
+	var stone := "vx_int_floor_walk" if same * 2 > on.size() else "vx_int_dp_isle"
+	if room_.kit == "hive":
+		stone = "vx_int_floor_walk_clan"
+	for t in on:
+		if open.call(t.x, t.y):
+			gr.tile[t.y * gr.w + t.x] = stone
 
 # ------------------------------------------------------------ on the deck
 

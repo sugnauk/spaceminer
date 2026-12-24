@@ -11,6 +11,7 @@ const Cast := preload("res://src/onfoot/cast.gd")
 const Plans := preload("res://src/stations/mother_plans.gd")
 const Desk := preload("res://src/stations/mother_desk.gd")
 const MotherItems := preload("res://src/stations/mother_items.gd")
+const Courts := preload("res://src/stations/deck_courts.gd")
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const StoryStops := preload("res://src/stations/story_stops.gd")
 const PARK := 150.0             # a parked ship is drawn no longer than this
@@ -64,6 +65,7 @@ func pick_region(o: Dictionary, args: Array):
 func make_plan() -> Dictionary:
 	var p: Dictionary = Plans.plan(str(opts.get("mother", "ship:concord")))
 	items.open = p.shops.keys()
+	Courts.walk(self, p.floors[0].grid, str(opts.get("mother", "ship:concord")))
 	return p
 
 func make_crowd(seed_: int):

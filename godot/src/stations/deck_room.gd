@@ -447,8 +447,6 @@ func draw_statics_chunk(v, f: int, r: Rect2, _pool := false):
 	for st in _near(0, Rect2(r.position - Vector2(40, 40), r.size + Vector2(80, 300)), f):
 		if r.grow(34.0).has_point((st[1] as Vector2) - Vector2(0, float(st[4]) * vt)):
 			v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
-	if f == 0 and wonders != null:
-		wonders.draw_ground(v, r)
 	var c := r.get_center()
 	var ls := _near(2, r.grow(150.0), f)
 	ls.sort_custom(func(p, q): return p.distance_squared_to(c) < q.distance_squared_to(c))

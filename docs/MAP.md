@@ -21,7 +21,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `city_depth` (street depth)
 - `city_blocks` (housing, city walls and landmarks of a whole capital)
 - `buildkit` (parts for any building: wall and roof textures, windows, shop fronts, roofs) + `city_plain` (ordinary housing of every capital, a row a kind) + `city_skins` (each city's colours for it) + `city_towers` (the towers behind every capital, the port's terminal and control tower) + `city_houses` (builds them all; the neon cities' feature buildings) + `city_hive` (the Vharr city's, grown) + `city_rust` (the furnace cities') + `city_ice` (the ice cities') + `city_sand` (the walled desert cities') + `city_glass` (the crystal cities')
-- `wonders` + `wonders_cities` + `wonders_stations` + `wonders_decks` + `wonders_ground` (the paving round each of those) + `wonder_kit` (the one great piece of each place and its small finds; the capitals' machines, water and gardens; the stations' pieces; those of the criminal bases, motherships and war bases; what they are drawn with)
+- `wonders` + `wonders_cities` + `wonders_stations` + `wonders_decks` + `wonder_kit` (the one great piece of each place and its small finds; the capitals' machines, water and gardens; the stations' pieces; those of the criminal bases, motherships and war bases; what they are drawn with)
 - `flagship` (the walk-in flagship stores of an outpost: floors, walls, showpieces, forge, build berth) + `flagship_halls` (their armour hall and food hall: the giant suit in parts, fitting bay, press, the fire and its belt of dishes)
 - `outpost_homes` (two houses for every planet outpost with its own plan) + `outpost_marks` (their landmarks) + `outpost_bridges` (their bridges, piece by piece) + `outpost_second` (houses, landmarks, tracks and walls of the second nine)
 - `deserted`
@@ -510,6 +510,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - prison
 - station_crowd
 - deck_wonders (the great piece and small finds of a station, criminal base, mothership or war base)
+- deck_courts (the round court each station's landmark stands in, the walk round it and the paths to it)
 - airlock_seq
 - panels
 

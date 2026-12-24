@@ -7,6 +7,8 @@ const Wonders := preload("res://src/art/wonders.gd")
 const CityWonders := preload("res://src/planets/city_wonders.gd")
 const SmallFinds := preload("res://src/art/small_finds.gd")
 const DeckWonders := preload("res://src/stations/deck_wonders.gd")
+const Courts := preload("res://src/stations/deck_courts.gd")
+const Items := preload("res://src/stations/shop_items.gd")
 const StationDeck := preload("res://src/stations/station_deck.gd")
 const FS := preload("res://src/factions/faction_style.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
@@ -57,32 +59,67 @@ func test_wonder_models():
 ## stations of one plan use the same one.
 func test_wonder_stations():
 	var walk = load("res://src/tests/tests_station.gd").new(t)
-	var used := {}
-	var twice: Array = []
-	for key in DeckWonders.OF_STATION:
-		if key == "concord_prime" or key == "den" or ":" in key:
-			continue        # its five areas are walked in the station group; the others below
+	var plans := {}
+	var bad: Array = []
+	for key in Courts.COURTS:
+		var row: Array = Courts.COURTS[key]
+		var pl: Dictionary = Courts.apply(StationDeck.Plans.PLANS[row[0]], row[0], key)
+		var lost := _cut_off(pl)
+		var by_street := range(48).any(func(k): return _at(StationDeck.Plans.PLANS[row[0]], row[1] + Vector2.from_angle(k * TAU / 48.0) * (Courts.R - 0.6)) in ["=", "-", "O"])
+		if not lost.is_empty() or pl.paths.is_empty() and not by_street:
+			bad.append([key, lost])
+		if plans.values().any(func(q): return q[0] == row[0] and q[1].distance_to(row[1]) < 6.0):
+			bad.append([key, "same spot"])
+		plans[key] = row
 		var si: int = g.db.system_by_key(key)
-		var row: Array = DeckWonders.OF_STATION[key][0]
-		var plan: String = StationDeck.shape_of(g, FS.station_key(g, si), g.db.capital_planet(si))
-		var id := "%s %s" % [plan, row[1]]
-		if used.has(id):
-			twice.append(key)
-		used[id] = true
-		if used.keys().any(func(u): return u != id and u.begins_with(plan + " ")):
-			continue
+		if plans.values().filter(func(q): return q[0] == row[0]).size() > 1 and OS.get_environment("ALL_COURTS") == "":
+			continue        # one of each shape is walked for real (ALL_COURTS=1: every one)
 		var room = walk._enter(key)
+		ok(room.shape == row[0], "%s: its court was picked on the plan it has (%s)" % [key, room.shape])
 		var seen: Dictionary = walk._walk(room, room.lift_front(room.hangar_lift()))
 		var shut := range(room.plan.docks.size()).filter(func(i): return not walk._near(seen, room.dock_point(i, 2.6) * T, 40.0))
 		shut.append_array(room.stops.filter(func(q): return not walk._near(seen, q.p, 46.0)))
-		ok(room.wonders.list.size() == 1 and shut.is_empty(), "%s: its %s stands there and you still get everywhere %s" % [key, row[0], str(shut)])
+		for z in range(Items.ZONES.size()):
+			if room.zone_open(z) and not walk._near(seen, room.shop_entry(z), 16.0):
+				shut.append(Items.ZONES[z].id)
+		var kind: String = DeckWonders.OF_STATION[key][0][0]
+		ok(room.wonders.list.size() == 1 and shut.is_empty(), "%s: its %s stands there and you still get everywhere %s" % [key, kind, str(shut)])
 		var a: Dictionary = room.wonders.list[0]
 		var hit: Array = room.props[0].filter(func(q): return Wonders.solids(a).any(func(r): return r.has_point(q[1])))
 		ok(hit.is_empty(), "%s: nothing stands in it %s" % [key, str(hit)])
+		var round_ := range(24).filter(func(k): return not walk._near(seen, _middle(room, a) + Vector2.from_angle(k * TAU / 24.0) * Vector2(5.6, 4.9) * T, 30.0))
+		ok(round_.is_empty(), "%s: and you can walk right round it %s" % [key, str(round_)])
 		_small_seen(room, key)
-		_ground_fits(room, key)
 		walk._off()
-	ok(twice.is_empty(), "stations of one shape keep theirs in different squares %s" % str(twice))
+	ok(plans.size() == 23 and bad.is_empty(), "every station's landmark has a court of its own with paths to it, and no shop or dock is cut off %s" % str(bad))
+
+func _middle(room, a: Dictionary) -> Vector2:
+	return a.p + DeckWonders.foot(room).get_center()
+
+func _at(pl: Dictionary, q: Vector2) -> String:
+	return pl.rows[int(q.y)][int(q.x)]
+
+## Shops and docks of a plan you can't walk to from its tower hall.
+func _cut_off(pl: Dictionary) -> Array:
+	var shut := {}
+	for s in pl.shops.values():
+		for y in range(5):
+			for x in range(8):
+				shut[Vector2i(s[0] + x, s[1] + y)] = true
+	var at := Vector2i(int(pl.tower[0]), int(pl.tower[1]) + 12)
+	var seen := {at: true}
+	var next: Array = [at]
+	while not next.is_empty():
+		var t: Vector2i = next.pop_back()
+		for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			var q: Vector2i = t + d
+			if not seen.has(q) and not shut.has(q) and not (pl.rows[q.y][q.x] in [" ", "#", "B", "x", "M"]):
+				seen[q] = true
+				next.append(q)
+	var out: Array = pl.shops.keys().filter(func(k): return not seen.has(Vector2i(pl.shops[k][0] + 4, pl.shops[k][1] + (5 if pl.shops[k][2] == "n" else -1))))
+	return out + range(pl.docks.size()).filter(func(i):
+		var q := Vector2(pl.docks[i][0], pl.docks[i][1]) - Vector2.from_angle(deg_to_rad(float(pl.docks[i][2]))) * 4.0
+		return not seen.has(Vector2i(q)))
 
 ## A small find for each, on floor you can walk to and not out past the windows.
 func _small_seen(room, key: String):
@@ -94,13 +131,6 @@ func _small_seen(room, key: String):
 	var out: Array = at.filter(func(p):
 		return ground != null and not ground.has(Vector2i(floori(p.x / T), floori((p.y + 34.0 - room.oy(0)) / T))))
 	ok(at.size() == SmallFinds.of(key).size() and out.is_empty(), "%s: and there is a corner for its small find %s" % [key, str(at.map(func(p): return (p / T).round()))])
-
-## The paving round a piece was cut to this place's level floor (tools/wonder_ground.gd).
-func _ground_fits(room, key: String):
-	var a: Dictionary = room.wonders.list[0]
-	var cut: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://../art/voxel/pipeline/wonder_ground.json")).get(a.kind, {})
-	ok(FileAccess.file_exists("res://assets/voxel/vx_wo_ground_%s.json" % a.kind) and cut == load("res://tools/wonder_ground.gd").look(room, a),
-		"%s: the paving round its %s ends where the floor does (if not: tools/wonder_ground.gd, then wonders.py ground_)" % [key, a.kind])
 
 ## The criminal bases, motherships and war bases.
 func test_wonder_decks():
@@ -124,7 +154,6 @@ func test_wonder_decks():
 		var hit: Array = room.props[0].filter(func(q): return Wonders.solids(room.wonders.list[0]).any(func(r): return r.has_point(q[1])))
 		ok(hit.is_empty(), "%s: nothing stands in it %s" % [key, str(hit)])
 		_small_seen(room, key)
-		_ground_fits(room, key)
 	walk._off()
 
 ## They move on when you have been away, keep their corner, and stay put

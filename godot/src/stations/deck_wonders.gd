@@ -60,29 +60,13 @@ static func rows(room_, place_ := "") -> Array:
 	var sys: Dictionary = room_.g.db.systems[room_.g.db.system_of(int(room_.opts.get("wi", room_.g.S.current)))]
 	return OF_STATION.get(str(sys.key), [])
 
-## The ground the piece in the station's court takes up, round its middle.
-static func foot(room_) -> Rect2:
+## The ground the great piece takes up, round its middle.
+static func foot(room_, place_ := "") -> Rect2:
 	var out := Rect2()
-	for row in rows(room_):
-		if row.size() == 1:
-			for q: Rect2 in Wonders.solids({"kind": row[0], "p": Vector2.ZERO}):
-				out = q if out.size == Vector2.ZERO else out.merge(q)
+	for row in rows(room_, place_).slice(0, 1):
+		for q: Rect2 in Wonders.solids({"kind": row[0], "p": Vector2.ZERO}):
+			out = q if out.size == Vector2.ZERO else out.merge(q)
 	return out
-
-## Is tile (x, y) open floor level with p: may the paving of a piece lie on it?
-static func level(room_, p: Vector2, x: int, y: int) -> bool:
-	var q: Vector2 = room_.at(0, x + 0.5, y + 0.5)
-	if "grid" in room_.FLOORS[0]:
-		var gr = room_.FLOORS[0].grid
-		if gr.at(x, y) != gr.FLOOR or absf(gr.za[y * gr.w + x] - room_.base_z(p)) > 0.5 or absf(gr.zb[y * gr.w + x] - room_.base_z(p)) > 0.5:
-			return false
-		if room_.has_method("place_at") and room_.place_at(q) in ["", "dock", "M"]:
-			return false
-	elif absf(room_.floor_z(q) - room_.floor_z(p)) > 0.5 or q.x < 0.0 or q.x > room_.floor_w(0) * room_.T:
-		return false
-	if room_.has_method("on_track") and room_.on_track(q):
-		return false
-	return not range(Items.ZONES.size()).any(func(z): return room_.zone_open(z) and room_.zone_floor(z) == 0 and room_.shop_rect(z).has_point(q))
 
 func build():
 	for row in rows(room, place):
@@ -118,13 +102,6 @@ func settle():
 		room.solids.append(SmallFinds.solid(a))
 	for a in list:
 		a["turn"] = SmallFinds.times(room.g, key) - 1
-
-## The paving round each piece, baked with the floor it lies on.
-func draw_ground(v, r: Rect2):
-	for a in list:
-		var nm := "vx_wo_ground_" + str(a.kind)
-		if v.has_sprite(nm) and r.grow_individual(240, 180, 240, 240).has_point(a.p):
-			v.put(nm, a.p, 0.0, 1.0, Wonders.NONE, room.floor_z(a.p) - 1.5, room.base_z(a.p) * 10.0 + a.p.y - room.oy(0) - 8450.0)
 
 func draw(v):
 	SmallFinds.draw(v, small, room.view_rect, room.base_z)

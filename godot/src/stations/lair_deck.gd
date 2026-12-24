@@ -7,6 +7,7 @@ extends "res://src/stations/deck_room.gd"
 
 const Plans := preload("res://src/stations/lair_plans.gd")
 const Desk := preload("res://src/stations/lair_desk.gd")
+const Courts := preload("res://src/stations/deck_courts.gd")
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const LairItems := preload("res://src/stations/lair_items.gd")
 const PARK := 150.0
@@ -63,7 +64,9 @@ func pick_region(o: Dictionary, args: Array):
 	kit = "den"
 
 func make_plan() -> Dictionary:
-	return Plans.plan(lair)
+	var p: Dictionary = Plans.plan(lair)
+	Courts.walk(self, p.floors[0].grid, "lair:" + lair)
+	return p
 
 func setup(game, o := {}):
 	super(game, o)

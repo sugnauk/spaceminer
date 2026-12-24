@@ -33,8 +33,6 @@ func _initialize():
 	layer.material.set_shader_parameter("amb_col", Color(0.36, 0.34, 0.42))
 	layer.draw_fn = func(v):
 		v.material.set_shader_parameter("sun_dir", Vector3(-0.45, 0.6, 0.65))
-		if v.has_sprite("vx_wo_ground_" + str(cur.kind)):
-			v.put("vx_wo_ground_" + str(cur.kind), cur.p, 0.0, 1.0, Wonders.NONE, -1.5, -8800.0)
 		Wonders.draw(v, cur, 0.0, t)
 		v.put("vx_int_dp_kerb", cur.p + Vector2(Wonders.KINDS[cur.kind].reach.x * 0.8, 40), 0.0)
 	root.add_child(layer)
