@@ -337,8 +337,11 @@ func furnish(f: int):
 	for b in plan.blocks:
 		_housing(Rect2i(b[0], b[1], b[2], b[3]), int(b[4]))
 	n = 0
+	var kept := Wonders.squares(self)
 	for s in plan.squares:
 		n += 1
+		if n - 1 in kept:
+			continue
 		var k: String = Plans.DISTRICTS_KEYS[int(s[4])] if int(s[4]) < 5 else "q"
 		var set_: Array = DISTRICTS[k].dress[n % 2]
 		var cx: float = s[0] + s[2] * 0.5

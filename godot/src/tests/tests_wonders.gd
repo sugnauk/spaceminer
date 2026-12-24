@@ -6,6 +6,8 @@ extends RefCounted
 const Wonders := preload("res://src/art/wonders.gd")
 const CityWonders := preload("res://src/planets/city_wonders.gd")
 const DeckWonders := preload("res://src/stations/deck_wonders.gd")
+const StationDeck := preload("res://src/stations/station_deck.gd")
+const FS := preload("res://src/factions/faction_style.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const T := 24.0
@@ -21,7 +23,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_wonder_models, test_wonder_cities]
+	return [test_wonder_models, test_wonder_stations, test_wonder_cities]
 
 ## Stands in for the voxel layer and writes down what it is asked to draw.
 class Pad:
@@ -49,6 +51,35 @@ func test_wonder_models():
 		if not k in cities or CityWonders.OF_CITY[k].any(func(r): return not Wonders.KINDS.has(r[0])):
 			bad.append(k)
 	ok(bad.is_empty(), "and each belongs to a real place %s" % str(bad))
+
+## One station of every plan that has a square for them, and that no two
+## stations of one plan use the same one.
+func test_wonder_stations():
+	var walk = load("res://src/tests/tests_station.gd").new(t)
+	var used := {}
+	var twice: Array = []
+	for key in DeckWonders.OF_STATION:
+		if key == "concord_prime":
+			continue        # its five areas are walked in the station group
+		var si: int = g.db.system_by_key(key)
+		var row: Array = DeckWonders.OF_STATION[key][0]
+		var plan: String = StationDeck.shape_of(g, FS.station_key(g, si), g.db.capital_planet(si))
+		var id := "%s %s" % [plan, row[1]]
+		if used.has(id):
+			twice.append(key)
+		used[id] = true
+		if used.keys().any(func(u): return u != id and u.begins_with(plan + " ")):
+			continue
+		var room = walk._enter(key)
+		var seen: Dictionary = walk._walk(room, room.lift_front(room.hangar_lift()))
+		var shut := range(room.plan.docks.size()).filter(func(i): return not walk._near(seen, room.dock_point(i, 2.6) * T, 40.0))
+		shut.append_array(room.stops.filter(func(q): return not walk._near(seen, q.p, 46.0)))
+		ok(room.wonders.list.size() == 1 and shut.is_empty(), "%s: its %s stands there and you still get everywhere %s" % [key, row[0], str(shut)])
+		var a: Dictionary = room.wonders.list[0]
+		var hit: Array = room.props[0].filter(func(q): return Wonders.solids(a).any(func(r): return r.has_point(q[1])))
+		ok(hit.is_empty(), "%s: nothing stands in it %s" % [key, str(hit)])
+		walk._off()
+	ok(twice.is_empty(), "stations of one shape keep theirs in different squares %s" % str(twice))
 
 func test_wonder_cities():
 	for site in g.sites.capitals.sites():

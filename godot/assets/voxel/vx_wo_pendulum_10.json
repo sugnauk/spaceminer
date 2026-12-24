@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_pendulum_10",
+ "voxel": 1.5,
+ "w": 76,
+ "h": 26,
+ "pad": 1,
+ "depth": 92,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

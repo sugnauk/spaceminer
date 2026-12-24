@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_relic_stone",
+ "voxel": 1.5,
+ "w": 48,
+ "h": 38,
+ "pad": 1,
+ "depth": 74,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

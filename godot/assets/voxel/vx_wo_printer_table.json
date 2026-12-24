@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_printer_table",
+ "voxel": 1.5,
+ "w": 120,
+ "h": 94,
+ "pad": 1,
+ "depth": 96,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

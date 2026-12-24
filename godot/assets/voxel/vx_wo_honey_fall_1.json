@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_honey_fall_1",
+ "voxel": 1.5,
+ "w": 102,
+ "h": 84,
+ "pad": 1,
+ "depth": 94,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

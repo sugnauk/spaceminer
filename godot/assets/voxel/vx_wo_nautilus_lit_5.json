@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_nautilus_lit_5",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 6,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

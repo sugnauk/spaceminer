@@ -7,6 +7,7 @@ extends RefCounted
 ##
 ## A wonder is {kind, p (its middle on the floor)}, and what a kind needs besides.
 
+const Stations := preload("res://src/art/wonders_stations.gd")
 const V := 1.5                   # a voxel, world units
 const NONE := Color(0, 0, 0, 1)
 ## kind -> the ground it takes (world units), what of it you can't walk
@@ -43,6 +44,29 @@ const KINDS := {
 	"bath": {"room": Vector2(248, 184), "solid": [Rect2(-104, -56, 208, 114), Rect2(-60, -78, 120, 160)], "reach": Vector3(130, 200, 100)},
 	"pact": {"room": Vector2(216, 88), "solid": [Rect2(-96, -20, 34, 40), Rect2(58, -22, 40, 44), Rect2(-22, 10, 44, 30)], "reach": Vector3(120, 170, 70)},
 	"canary": {"room": Vector2(48, 48), "solid": [Rect2(-12, -8, 24, 16)], "reach": Vector3(40, 90, 30), "k": 0.9, "glow": Color(1.0, 0.86, 0.5)},
+	"shuttle": {"room": Vector2(204, 152), "solid": [Rect2(-86, -44, 172, 92), Rect2(-50, -62, 100, 126)], "reach": Vector3(110, 190, 80)},
+	"spire": {"room": Vector2(204, 164), "solid": [Rect2(-80, -44, 160, 90), Rect2(-54, -66, 108, 134)], "reach": Vector3(105, 200, 85)},
+	"berg": {"room": Vector2(180, 148), "solid": [Rect2(-70, -36, 140, 74), Rect2(-44, -56, 88, 114)], "reach": Vector3(95, 220, 75)},
+	"veil": {"room": Vector2(212, 144), "solid": [Rect2(-88, -36, 176, 74), Rect2(-54, -56, 108, 114)], "reach": Vector3(105, 180, 75)},
+	"pendulum": {"room": Vector2(204, 156), "solid": [Rect2(-82, -38, 164, 78), Rect2(-50, -62, 100, 126)], "reach": Vector3(105, 200, 80)},
+	"flaps": {"room": Vector2(204, 96), "solid": [Rect2(-93, -26, 186, 54)], "reach": Vector3(110, 190, 50)},
+	"vault": {"room": Vector2(198, 112), "solid": [Rect2(-84, -43, 168, 88)], "reach": Vector3(102, 190, 59)},
+	"anchor": {"room": Vector2(210, 150), "solid": [Rect2(-90, -37, 180, 76), Rect2(-55, -62, 111, 126)], "reach": Vector3(108, 220, 78)},
+	"turbine": {"room": Vector2(186, 146), "solid": [Rect2(-78, -60, 156, 122)], "reach": Vector3(96, 190, 76)},
+	"cascade": {"room": Vector2(214, 162), "solid": [Rect2(-92, -40, 184, 84), Rect2(-57, -68, 114, 138)], "reach": Vector3(110, 240, 84)},
+	"longship": {"room": Vector2(214, 106), "solid": [Rect2(-92, -40, 184, 82)], "reach": Vector3(110, 190, 56)},
+	"printer": {"room": Vector2(194, 150), "solid": [Rect2(-82, -37, 164, 76), Rect2(-50, -62, 101, 126)], "reach": Vector3(100, 180, 78)},
+	"comb": {"room": Vector2(194, 114), "solid": [Rect2(-82, -26, 164, 54), Rect2(-50, -44, 101, 90)], "reach": Vector3(100, 200, 60)},
+	"loom": {"room": Vector2(202, 108), "solid": [Rect2(-86, -24, 172, 50), Rect2(-53, -41, 106, 84)], "reach": Vector3(104, 190, 57)},
+	"geode": {"room": Vector2(208, 138), "solid": [Rect2(-89, -33, 178, 69), Rect2(-55, -56, 110, 114)], "reach": Vector3(107, 180, 72)},
+	"honey": {"room": Vector2(202, 156), "solid": [Rect2(-86, -39, 172, 80), Rect2(-53, -65, 106, 132)], "reach": Vector3(104, 200, 81)},
+	"nautilus": {"room": Vector2(196, 114), "solid": [Rect2(-83, -26, 166, 54), Rect2(-51, -44, 102, 90)], "reach": Vector3(101, 190, 60)},
+	"lantern": {"room": Vector2(208, 160), "solid": [Rect2(-89, -40, 178, 83), Rect2(-55, -67, 110, 136)], "reach": Vector3(107, 220, 83)},
+	"reeds": {"room": Vector2(216, 166), "solid": [Rect2(-93, -42, 186, 86), Rect2(-57, -70, 115, 142)], "reach": Vector3(111, 190, 86)},
+	"lens": {"room": Vector2(194, 154), "solid": [Rect2(-82, -38, 164, 79), Rect2(-50, -64, 101, 130)], "reach": Vector3(100, 200, 80)},
+	"toys": {"room": Vector2(218, 168), "solid": [Rect2(-94, -42, 188, 88), Rect2(-58, -71, 116, 144)], "reach": Vector3(112, 160, 87)},
+	"relic": {"room": Vector2(206, 160), "solid": [Rect2(-88, -40, 176, 83), Rect2(-54, -67, 109, 136)], "reach": Vector3(106, 190, 83)},
+	"scope": {"room": Vector2(214, 166), "solid": [Rect2(-92, -42, 184, 86), Rect2(-57, -70, 114, 142)], "reach": Vector3(110, 230, 86)},
 	"mouse_forge": {"room": Vector2(72, 48), "solid": [Rect2(-26, -8, 44, 22)], "reach": Vector3(50, 60, 40), "glow": Color(1.0, 0.55, 0.2)}}
 
 static func seen(a: Dictionary, view: Rect2) -> bool:
@@ -84,7 +108,9 @@ static func draw(v, a: Dictionary, lift: float, t: float, tint := NONE):
 		"maze": _maze(v, a.p, lift, t)
 		"bath": _bath(v, a.p, lift, t)
 		"pact": _pact(v, a.p, lift, t)
-		_: _still(v, a, lift, tint)
+		_:
+			if not Stations.draw(v, a, lift, t):
+				_still(v, a, lift, tint)
 
 ## The last tree of the moon, on its island: petals blow off it over the
 ## water, moths go round its lanterns, koi swim round its foot, and the one
