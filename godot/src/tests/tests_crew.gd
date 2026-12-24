@@ -318,7 +318,7 @@ func test_crew_aboard():
 			continue
 		_lived_in(room, m, "aboard " + k)
 		g.aboard.alarm = true
-		for i in range(300):
+		for i in range(440):         # the Monarch is 64 rows long, and they sleep a long way from the engines
 			m.step(0.05)
 		ok(m.alarm and m.folk.all(func(b): return b.place != null and not bool(b.sit)), "aboard %s: everyone at their station in the alarm" % k)
 		g.aboard.alarm = false

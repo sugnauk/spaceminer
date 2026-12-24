@@ -631,7 +631,8 @@ func build(_room, fill := 0.5):
 			props.append([mk("plant", "hab"), pp, 0.0, DECK_Z, pp.y])
 	if h0 >= 0 and drawn.is_empty():
 		mess(h0, last_row("hab"))
-	if big or (not drawn.is_empty() and first_row("bay") >= 0):
+	big = big or (not drawn.is_empty() and first_row("bay") >= 0)
+	if big:
 		build_capital()
 	if carrier:
 		# the flight deck console: at the head of the bay, or by the hold on
