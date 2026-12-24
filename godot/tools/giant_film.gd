@@ -6,11 +6,14 @@ extends SceneTree
 ## (a grenade down its throat), pit, tail, coil, run, last, strike, inhale,
 ## swallow, death, dead, snaps, breach_late, arch, plough, slam, slam_late,
 ## sweep, sweep_back, strike_late, tail_late, gasp, roar. For the Hillback put hill: in front: hill:signs, bait,
-## crag, camp, map, sleep, wake, walk, charge, crash, wall, stamp, shake, hook,
-## sweep, burst, pant, run, last, roar, gulp, death, dead. For the Ice kraken
+## crag, camp, map, sleep, wake, walk, charge, charge_late, crash, wall, stamp,
+## stamp_late, tread, hook, hook_back, whip, rake, shake, drop, sap, burst, wind,
+## stuck, pant, run, last, roar, gulp, death, dead. For the Ice kraken
 ## put kraken: in front: kraken:signs, sign1, sign2, bait, camp, map, lurk, wake,
-## punch, slam, floe, sweep, throw, cut, surface, ram, crash, loom, gulp, fall,
-## run, last, snap, slap, spit, death, dead. For the Storm ray put ray: in
+## slam, floe, burst, slam_late, cross, sweep, sweep_back, throw, pound, spent,
+## cut, surface, ram, ram_late, crash, leap, cage, spit, frost, snap, snap_late,
+## slump, gulp, fall, run, last, and at bay: bay_slaps, bay_crush, bay_snap,
+## bay_snap_late, bay_frost, bay_spit, pant, again, death, dead. For the Storm ray put ray: in
 ## front: ray:signs, sign1, sign2, bait, camp, map, lurk, wake, pass, clap,
 ## clap_late, lash, bolts, skim, wall (into a spire), feed, overload, spent,
 ## orbs, cage, cross, break, run, spin, nova, cut, death, dead. Frames count from the start of the move; you can't be
@@ -239,24 +242,18 @@ func _setup_hill(h):
 			w.yaw = -1.35
 			w._plant()
 			w._paw(spot)
-		"stamp":
-			spot = w.p + Vector2(230, 130)
-			w._stamp()
-		"shake":
-			w._shake()
-		"hook":
-			spot = w.p + Vector2(230, 110)
-			w._hook()
-		"sweep":
-			w.yaw = 0.5
-			w._plant()
-			spot = w.p - Vector2(230, 60)
-			w._sweep()
+		"stamp", "stamp_late", "tread", "hook", "hook_back", "whip", "rake", "shake", "drop", "sap", "charge_late":
+			w.changed = what in ["drop", "sap", "charge_late"]
+			spot = w.p + (Vector2(330, 150) if what in ["rake", "drop", "sap", "charge_late"] else Vector2(240, 120))
+			room.player.p = spot
+			w.brain.seq = ["hook", "hook_back"] if what == "hook_back" else [what]
+			w.brain.ending = "stuck" if what == "rake" else "pant" if w.changed else "wind"
+			w._next()
 		"burst":
 			w._burst()
-		"pant":
-			w.changed = true
-			w._to("pant")
+		"pant", "wind", "stuck":
+			w.changed = what == "pant"
+			w._open(what)
 		"run":
 			w.hp = w.top * 0.2
 			w._run()
@@ -269,8 +266,18 @@ func _setup_hill(h):
 			w._plant()
 			spot = h.lair + Vector2(130, 300)
 			w._to("last")
-			w.turn = 0
+			if what != "last":
+				w.brain.seq = ["roar"]
+				w.brain.ending = "pant"
 	room.player.p = spot
+
+## Its next move is this one, and then it opens up.
+func _krak_order(m: String, end: String):
+	w.brain.stop()
+	w.brain.seq = [m]
+	w.brain.ending = end
+	w.move = m
+	w._next()
 
 func _setup_ray(h):
 	h.terms.read = ["scar", "wreck", "roost"] if not what.begins_with("sign") else []
@@ -390,64 +397,67 @@ func _setup_kraken(h):
 	w.st = "deep"
 	spot = c + Vector2(130, 90)
 	room.player.p = spot
-	if what in ["punch", "slam", "floe", "sweep", "throw", "cut"]:
+	if what in ["burst", "slam", "slam_late", "floe", "cross", "sweep", "sweep_back", "throw", "pound", "spent", "cut"]:
 		if what == "floe":
 			spot = h.slabs[4].p + Vector2(20, 10)
 		room.player.p = spot
 		for i in range(3):
 			var a: Dictionary = w.arms[i]
-			a.p = w.lake.inside(spot + [Vector2(-190, -110), Vector2(170, -190), Vector2(-60, -330)][i])
+			a.p = w.lake.inside(spot + [Vector2(-190, -110), Vector2(170, -190), Vector2(-60, -260)][i])
 			a.bear = (spot - a.p).angle()
 			a.z = w.DOWN
 			a.pose = w.Body.POSES.up.duplicate()
 			w._put(a, "idle")
 			w._break_out(a.p, 44.0)
-		match what:
-			"punch":
-				w._mark(w.arms[3], spot + Vector2(10, -70))
-			"slam", "floe", "cut":
-				w._do(w.arms[0], "slam")
-			"sweep":
-				w._do(w.arms[0], "sweep")
-			"throw":
-				w._do(w.arms[2], "throw")
+		_krak_order("slam" if what in ["floe", "spent", "cut"] else what, "spent")
 		return
 	if what == "surface":
-		w._surface()
+		for a in w.arms:
+			a.hp = 0.0
+			a.st = "gone"
+		w.part.arms = 0.0
 		return
 	w.changed = true
 	for a in w.arms:
 		a.st = "gone"
 		a.hp = 0.0
 	w.part.arms = 0.0
+	w.hp = w.top * w.TURN
 	w.st = "swim"
 	w.glow = 1.0
 	w.p = spot + Vector2(-330, -120)
 	match what:
 		"swim":
 			w.p = spot + Vector2(-200, -80)
-		"ram":
-			spot += Vector2(0, 60)
-			w._line_up()
 		"crash":
 			spot = h.slabs[4].p + Vector2(190, 40)
-			w.p = h.slabs[4].p + Vector2(-330, -60)
+			w.p = h.slabs[4].p + Vector2(-230, -60)
 			room.player.p = spot
+			_krak_order("ram", "beach")
 			w._line_up()
-		"loom", "gulp":
-			w._loom()
+		"ram", "ram_late", "leap", "cage", "spit", "frost", "snap", "snap_late", "slump", "gulp":
+			room.player.p = spot
+			_krak_order({"slump": "snap", "gulp": "spit"}.get(what, what), "slump")
 		"fall":
 			w.lake.open(spot, 90.0)
 			w.lake.open(spot + Vector2(110, 10), 60.0)
 		"run":
 			w.hp = w.top * 0.2
 			w._run()
-		"last", "snap", "slap", "spit", "death":
+		"last", "death":
 			w.hp = w.top * 0.1
 			w.p = h.lair
 			spot = h.lair + Vector2(150, 330)
 			room.player.p = spot
 			w._haul()
+		_:                                             # bay_...
+			w.hp = w.top * 0.2
+			h.phase = "last"
+			spot = h.lair + Vector2(120, 300)
+			room.player.p = spot
+			w._at_bay()
+			w._to("last")
+			_krak_order(what.trim_prefix("bay_") if what.begins_with("bay_") else "snap", "pant")
 	room.player.p = spot
 
 func _process(dt: float) -> bool:
@@ -470,19 +480,14 @@ func _process(dt: float) -> bool:
 	room.player.face = room.aim.angle()
 	if kind == "hill" and what == "gulp" and f == 160:
 		room.throw_nade(spot, w._mouth_p(), true)
-	elif what == "gulp" and f == 90:
+	elif what == "gulp" and f == 90 and kind != "kraken":
 		room.throw_nade(spot, w.mouth, true)
 	if what == "swallow" and f == 90:
 		w._swallow()
 	if kind == "kraken":
-		if what == "cut" and f == 95:
+		if what == "cut" and f == 130:
 			w._strike(w.spots.filter(func(x): return x[1] == "arm" and int(x[4].i) == 0)[0], 9999.0)
-		if what in ["snap", "slap", "spit"] and f == 215:
-			w.last = {"snap": "", "slap": "snap", "spit": "snap"}[what]
-			w.turn = 1 if what == "slap" else 0
-			if what == "snap":
-				w._snap()
-		if what == "gulp" and f == 135:
+		if what == "gulp" and w.st == "spit" and w.t > 0.0 and w.brain.once("fed"):
 			room.throw_nade(spot, Vector2(w.hp3.x, w.hp3.y) + w.fwd() * 60.0, true)
 		if what == "death" and f == 215:
 			w._die()
