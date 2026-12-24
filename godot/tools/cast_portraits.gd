@@ -4,12 +4,14 @@ extends SceneTree
 ## clear behind. Run under xvfb-run after cast.py, then import.
 ##   godot --path godot -s res://tools/cast_portraits.gd -- [key,key...] [sheet.png]
 ## Writes res://assets/cast/<key>.png; with a sheet, all of them on one page too.
+## BIG=4 OUT=/some/dir draws them that much larger, elsewhere (tools/graffiti.py).
 
 const Voxel = preload("res://src/art/voxel.gd")
 const Cast = preload("res://src/onfoot/cast.gd")
-const PX := 192
+var big := maxi(1, int(OS.get_environment("BIG")))
+var PX := 192 * big
 const TILT := 66.0               # from straight down: near eye level
-const ZOOM := 9.4
+var ZOOM := 9.4 * big
 const FACE := 1.2                # turned a little to one side
 
 func _initialize():
@@ -54,7 +56,7 @@ func _run(keys: Array, sheet: String):
 	for i in range(keys.size()):
 		var im: Image = vps[i].get_texture().get_image()
 		im.convert(Image.FORMAT_RGBA8)
-		im.save_png("res://assets/cast/%s.png" % keys[i])
+		im.save_png("%s/%s.png" % [OS.get_environment("OUT") if OS.has_environment("OUT") else "res://assets/cast", keys[i]])
 		page.blend_rect(im, Rect2i(0, 0, PX, PX), Vector2i(i % 7, i / 7) * PX)
 	if sheet != "":
 		page.save_png(sheet)

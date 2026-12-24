@@ -23,6 +23,7 @@ const Picks := preload("res://src/art/ad_picks.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const T := 24.0
 const HALF := {"wall": 35.0, "banner": 19.0, "tag": 38.0, "poster": 15.0, "tv": 31.0}      # half their widths
+const LONG := 64.0               # and of a long piece of graffiti
 const STEP := 36.0               # one level of terrace wall
 const LOW := 102.0               # height of a low row of housing (vx_cb_low_*)
 const FLOOR := -6500.0           # paint on the ground sorts under everything
@@ -181,7 +182,7 @@ static func _run(m: Dictionary, rng: RandomNumberGenerator, x0: float, x1: float
 		var k := rng.randf()
 		var kind := "tag" if k < 0.42 else ("poster" if k < 0.7 else "art")
 		var n := 1 if kind != "poster" else 1 + rng.randi() % 3
-		var half: float = HALF[kind] if kind != "art" else ((30.0 if rng.randf() < 0.5 else 54.0) if drop >= 2 else 32.0)
+		var half: float = (HALF.tag if rng.randf() < 0.4 else LONG) if kind == "tag" else HALF[kind] if kind != "art" else ((30.0 if rng.randf() < 0.5 else 54.0) if drop >= 2 else 32.0)
 		var w: float = half * 2.0 * n
 		if at + w > x1:
 			at += 40.0
@@ -193,7 +194,7 @@ static func _run(m: Dictionary, rng: RandomNumberGenerator, x0: float, x1: float
 		for i in range(n):
 			var p := foot + Vector2((i * 2 + 1) * half, 0)
 			match kind:
-				"tag": _tag(m, p, 1.0, Vector2(74, drop * STEP - 2.0))
+				"tag": _tag(m, p, 1.0, Vector2(half * 2.0 - 2.0, drop * STEP - 1.0))
 				"poster": _put(m, "poster", "paper", p, 1.0 + rng.randf() * 1.0, p.y)
 				_: _art(m, "vote" if rng.randf() < 0.25 else "any", p + Vector2(0, 2), 1.5, Vector2(half * 2.0 - 4.0, drop * STEP - 3.0))
 		if kind == "poster" and rng.randf() < 0.3:          # and somebody has been at it with a can
@@ -262,7 +263,7 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 			if k < 0.7:
 				_art(m, "vote" if k < 0.1 else ("shop" if k < 0.3 else "any"), front + Vector2(rng.randf_range(-16, 16), 4), 10.0, Vector2(minf(r.size.x * T - 34.0, 118.0), LOW - 16.0))
 			if k >= 0.7 and k < 0.88:
-				_tag(m, front + Vector2(rng.randf_range(-16, 16), 2), 1.0, Vector2(104, 72))
+				_tag(m, front + Vector2(rng.randf_range(-8, 8), 2), 1.0, Vector2(minf(r.size.x * T - 16.0, 160.0), LOW - 8.0))
 			elif k >= 0.88:
 				for i in range(2):
 					_put(m, "poster", "paper", front + Vector2(-40.0 + 30.0 * i, 2), 2.0, front.y + 2.0)
