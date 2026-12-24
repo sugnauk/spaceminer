@@ -1094,7 +1094,8 @@ func test_jobs():
 			continue
 		kinds[str(o.kind)] = true
 		ok(float(o.reward.credits) > 0.0 and int(o.tier) >= 0 and int(o.tier) <= 2, "mission %s has a tier and pays" % o.kind)
-		if J.is_field(o) and int(o.planet) == int(g.S.current):
+		# (a freight charter loads here: where it takes the train is what counts)
+		if J.is_field(o) and int(o.get("to", o.planet) if str(o.kind) == "freight" else o.planet) == int(g.S.current):
 			away = false
 	for k in ["deliver", "extract", "jumpers", "salvage", "prospect"]:
 		ok(kinds.has(k), "the board posts %s missions" % k)

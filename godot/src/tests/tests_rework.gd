@@ -5937,8 +5937,11 @@ func test_decor():
 	var lo := 1e9
 	var hi := 0.0
 	for k in d.CATALOGUE:
-		lo = minf(lo, d.price(k))
-		hi = maxf(hi, d.price(k))
+		if str(d.CATALOGUE[k].cat) == "find":      # from inside big rocks, never sold
+			ok(d.buy_lock(k) != "", "%s cannot be bought" % k)
+		else:
+			lo = minf(lo, d.price(k))
+			hi = maxf(hi, d.price(k))
 		ok(ResourceLoader.exists("res://assets/voxel/" + str(d.CATALOGUE[k].model) + ".png"), "decor model %s exists" % k)
 	ok(d.CATALOGUE.size() >= 30 and lo >= 200.0 and hi <= 15000.0, "%d decor pieces priced 200 to 15,000 CR" % d.CATALOGUE.size())
 	ok(d.keys_in("plant").size() >= 12, "at least a dozen plants")
