@@ -17,7 +17,8 @@ from ship_decks_kit import (K, M, CRV, TID, Deck, bear, bench, book, bottles, br
 SHAPES = {
     "margrave": (29, [("nose", 2, 10), ("bridge", 3, 9), ("hab", 3, 8), ("hab", 4, 7), ("hab", 4, 6), ("crew", 3, 5), ("crew", 3, 4),
                       ("workdeck", 4, 3), ("workdeck", 3, 2), ("cargo", 4, 1), ("cargo", 5, 0)]),
-    "turbot": (13, [("nose", 2, 3), ("bridge", 3, 3), ("hab", 6, 0), ("workdeck", 4, 0), ("cargo", 3, 0)]),
+    "turbot": (17, [("nose", 2, 5), ("bridge", 3, 5), ("hab", 1, 2), ("hab", 1, 1), ("hab", 4, 0), ("workdeck", 2, 0), ("workdeck", 2, 1),
+                    ("cargo", 1, 2), ("cargo", 2, 3)]),
 }
 
 
@@ -238,21 +239,21 @@ def turbot_deck():
     d, at, _ = deck(SHAPES["turbot"], "wood_warm2")
     n = grain(d, 411)
     bridge(d, at, "teal2", "atlas_green2", "ivory2")
-    h = at["hab"]
+    h = rooms(at, "hab")
     k = 0.5
     t = (np.floor(d.X / k) + np.floor(d.Y / k)) % 2 == 0
     d.put(h, "ivory2")
     d.put(h & t, "teal2")
     d.put(h & ((np.mod(d.X, k) < 0.03) | (np.mod(d.Y, k) < 0.03)), "ter_conc")
     d.put(h & (n > 0.985), "ochre2")
-    d.put(d.area(7.1, 5, 13, 7.6) & h, "bark")
-    d.planks(d.area(7.1, 5, 13, 7.6) & h, ("bark", "wood_warm2"), "bark2", 8, "x", 5)
-    w = at["workdeck"]
+    d.put(d.area(9.0, 5, 15, 7.6) & h, "bark")
+    d.planks(d.area(9.0, 5, 15, 7.6) & h, ("bark", "wood_warm2"), "bark2", 8, "x", 5)
+    w = rooms(at, "workdeck")
     d.put(w, "floor3")
-    d.plates(w, (3, 6.5, 10), (13.0,), "dark")
+    d.plates(w, (3.5, 8.5, 13.5), (13.0,), "dark")
     d.put(w & (n > 0.98), "rust2")
-    d.grate(d.area(0.4, 13.9, 12.6, 14.4), "steel2", "dark", 4)
-    hold(d, at["cargo"], 15, 18, ((0, 16, 3, 2), (10, 16, 3, 2)), "hdeck2", "dark", "teal2", 413)
+    d.grate(d.area(1.4, 14.0, 15.6, 14.5), "steel2", "dark", 4)
+    hold(d, rooms(at, "cargo"), 15, 18, ((3, 16, 4, 2), (10, 16, 4, 2)), "hdeck2", "dark", "teal2", 413)
     return d
 
 
