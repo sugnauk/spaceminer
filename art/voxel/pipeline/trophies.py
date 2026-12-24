@@ -210,6 +210,13 @@ def crab(pose):
     return f.done()
 
 
+def stilt(pose):
+    f = Figure(0.135, (108, 96, 80), (0, 0), 3.4)
+    f.pose(pose)
+    f.land(27, 18, lambda x, y, n, q: 3.0 + 0.8 * n + 0.6 * (q > 0.6), ("sw_leaf4", "sw_leaf4", "sw_moss2", "sw_soil", "sw_rim"), 61)
+    return f.done()
+
+
 # ------------------------------------------------------------------ the stand
 
 
@@ -237,7 +244,7 @@ def stand(gold=False):
     return m
 
 
-FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "crab": crab}
+FIGURES = {"kraken": kraken, "worm": worm, "hill": hill, "ray": ray, "crab": crab, "stilt": stilt}
 
 
 def make(n, poses):

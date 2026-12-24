@@ -2,13 +2,17 @@ extends SceneTree
 ## Dev tool: shops with their signs (stations/shop_signs.gd), anywhere.
 ##   xvfb-run -a godot --path godot -s res://tools/sign_shot.gd -- out_dir PLACE stop [stop ...]
 ## PLACE: a station's system key, den (Gallows Rock), quarter (the Oruun),
-## ship:concord or base:vharr (a mothership or war base), or a site key such
+## ship:concord or base:vharr (a mothership or war base), lair:kitchens (a
+## criminal base), or a site key such
 ## as city_terra or outpost_<planet>. stop: a shop's zone id (guns, cafe),
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
 ## (ad_news_0, ad_tag_3: art/adverts.gd), is_NAME for the nearest thing whose
 ## model or banner is called that (is_mural_ivy, is_shrine), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
-## further away, and ^ or v before it to stand north or south of the shop.
+## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
+## In the environment: DEEDS=song_home,roake_dead,boss:ivy story flags and beaten
+## bosses, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
+## the armour you wear.
 ## In a city, NOHUD=1 hides the screen furniture and BENCH=1 prints how long a
 ## frame takes at each stop.
 
@@ -45,6 +49,13 @@ func start():
 	g.ui.visible = false
 	g.S = g.new_state(true)
 	g.rebuild_all()
+	for d in OS.get_environment("DEEDS").split(",", false):
+		if d.begins_with("boss:"):
+			g.bosses.st().wins[d.trim_prefix("boss:")] = 1
+		else:
+			g.story.st().flags[d] = true
+	for slot in ["helmet", "torso", "legs"] if OS.has_environment("DRESS") else []:
+		g.personal.look()[slot] = OS.get_environment("DRESS")
 	if surface():
 		var st: Dictionary = g.landing.st()
 		st.site = place
@@ -52,6 +63,11 @@ func start():
 		st.body = str(g.landing.site(place).body)
 		g.landing.resumed = true
 		g.sites.enter(place, int(st.pad), {"district": "port"})
+		return
+	if place.begins_with("lair:"):
+		var o3: Dictionary = g.dens.dock_opts(place.get_slice(":", 1))
+		g.S.current = int(o3.get("wi", g.S.current))
+		g.exchange._swap(g.exchange.LAIR, o3)
 		return
 	if ":" in place:
 		var m: Dictionary = g.mothers.by_id(place)

@@ -20,6 +20,7 @@ uniform vec3 sky : source_color = vec3(0.45, 0.6, 0.75);
 uniform vec3 cloud : source_color = vec3(0.8, 0.85, 0.9);
 uniform float neon = 0.0;                    // a city's lights down in the water
 uniform float melt = 0.0;                    // 1: hot liquid in a baked model is lava with plates on it, not only a glow (a refinery's sea)
+uniform bool crust = false;                  // the lava of a city: mostly dark plates (liq_crust)
 uniform vec4 bile = vec4(0.0);               // a pool of bile in a baked floor: its middle and half its size (vharr_nest.gd _pool_wave has its outline)
 uniform float dance = 0.0;                   // light thrown up the banks: 0 = no water in view, or none that throws any
 uniform float bank = 6.0;                    // how much of the bank shows on screen (world units)
@@ -94,7 +95,7 @@ void fragment() {
 		refl.a *= 1.0 - smoothstep(35.0, 95.0, axis);      // far from its bank the water has the sky to itself
 		float cl = liq_noise(vec2(w.x * 0.012 - TIME * 0.03, w.y * 0.03) + off * 0.05);
 		vec3 over = mix(sky, cloud, smoothstep(0.45, 0.75, cl));
-		if (neon > 0.0 && kind != 5) {
+		if (neon > 0.0 && (kind != 5 || crust)) {
 			// lit signs and windows, drawn out down the water in broken streaks
 			float x = floor((wp.x + off.x * 1.4) / 3.0);
 			vec3 on = smoothstep(vec3(0.60), vec3(0.82), vec3(liq_noise(vec2(x * 0.17, 3.0)), liq_noise(vec2(x * 0.17, 13.0)), liq_noise(vec2(x * 0.21, 23.0))));
@@ -111,7 +112,9 @@ void fragment() {
 			sunk.rgb /= max(sunk.a, 0.01);
 			lum *= 1.0 - 0.6 * texture(deep, (q - vec2(4.0, 7.0)) / deep_rect.zw).a * (1.0 - sunk.a);
 		}
-		vec3 col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, sunk, TIME);
+		vec3 col;
+		if (crust && kind == 5) col = liq_crust(w, shore, over, TIME);
+		else col = liq_color(kind, w, w + wv.xy * 16.0, wv, shore, lum, refl, over, sunk, TIME);
 		col = mix(col, LIQ_FOAM[kind] * clamp(lum, 0.35, 1.0), step(0.38, ring) * 0.55);
 		COLOR = vec4(col, 1.0);
 	} else if (bile.z > 0.0 && bile_in(wp) > 0.0) {

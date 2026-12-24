@@ -491,6 +491,7 @@ func _cube(it: Dictionary, i: int) -> Cube:
 		c.material = ShaderMaterial.new()
 		c.material.shader = FREE
 		c.material.set_shader_parameter("palette", load(Voxel.DIR + "palette.png"))
+		c.material.set_shader_parameter("coats", load(Voxel.DIR + "coats.png"))
 		c.material.set_shader_parameter("tints", vox.tints_tex)
 		if it.clip and not it.has("frame"):
 			it.frame = Control.new()

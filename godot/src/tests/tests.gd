@@ -34,6 +34,9 @@ func fresh():
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
 	g.giants.rng.seed = 2626      # giant beasts: which one, and where
+	if g.deep.inside():
+		g.deep._go_out("left")    # the giants fought in your ship
+	g.deep.then = Callable()
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
@@ -94,6 +97,7 @@ const GROUPS := {
 	"company": "res://src/tests/tests_company.gd",
 	"giants": "res://src/tests/tests_giants.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
+	"hollow": "res://src/tests/tests_hollow.gd",
 	"relay": "res://src/tests/tests_relay.gd",
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
@@ -210,6 +214,10 @@ func run():
 		return
 	if "--giant-bot" in OS.get_cmdline_user_args():
 		preload("res://src/tests/giant_probe.gd").new(g, self).run()
+		g.get_tree().quit(0)
+		return
+	if "--moon-bot" in OS.get_cmdline_user_args():
+		preload("res://src/tests/moon_probe.gd").new(g, self).run()
 		g.get_tree().quit(0)
 		return
 	if "--mission-bot" in OS.get_cmdline_user_args():

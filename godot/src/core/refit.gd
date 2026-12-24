@@ -1,7 +1,7 @@
 extends RefCounted
 ## Ship customisation (v0.24, ticket #78): paint schemes and small mods,
-## bought per owned hull and stored per hull. Paint swaps a model's orange
-## safety paint (materials orange/orange2) for a tint slot; mods are minor
+## bought per owned hull and stored per hull. Paint covers the hull's own
+## plating (coat() below) through a tint slot; mods are minor
 ## stat tweaks applied in ship.compute() and ship.gun_dps(). Both go with
 ## the ship when an uninsured hull is lost (purchases.lose_uninsured).
 ## Reached as g.purchases.refit.
@@ -12,9 +12,9 @@ extends RefCounted
 const PAINT_SLOT := 54
 const Ups := preload("res://src/core/upgrades.gd")
 
-## Named schemes (v0.80: liveries). col: main colour, on the hull's safety
-## paint (orange); col2: trim colour, on its stripes and chevrons (orange2;
-## left out = a darker shade of col). kind:
+## Named schemes (v0.80: liveries). col: main colour, on the hull's
+## plates; col2: trim colour, on its accents, stripes and safety paint
+## (left out = a darker shade of col). kind:
 ##   "basic"   any hull, sold at every paint shop.
 ##   "maker"   a maker's signature livery: only on that maker's hulls.
 ##   "faction" needs Friendly standing with `faction`, and is sold only at
@@ -143,13 +143,20 @@ static func swatch(p: Dictionary, sz: Vector2) -> Control:
 		sw.add_child(tr)
 	return sw
 
+## Write a scheme for hull i into a voxel layer's tint slot. The slot's alpha
+## says which hull it is, so the shader finds the row of coats.png with the
+## plates that paint covers there; glass, engines, bare machinery, dirt and
+## chips stay (art/voxel/pipeline/coats.py: run it after adding a hull).
+static func coat(v, slot: int, p: Dictionary, i: int):
+	v.set_tint(slot, Color(Color(str(p.get("col", "#ffffff"))), float(254 - i) / 255.0), accent_of(p))
+
 ## Write a hull's paint into a voxel layer's tint slot (main and trim).
 ## Returns false (and writes nothing) for a factory finish.
 static func paint_into(v, slot: int, S: Dictionary, i: int) -> bool:
-	var c := paint_color(S, i)
-	if c.a <= 0.0:
+	var p := paint_def(paint_of(S, i))
+	if p.is_empty():
 		return false
-	v.set_tint(slot, c, paint_accent(S, i))
+	coat(v, slot, p, i)
 	return true
 
 static func mods_of(S: Dictionary, i: int) -> Array:
