@@ -320,6 +320,42 @@ def almond(m, x0, fore, aft, b, p, hh):
     m.keep |= n < 1.15
 
 
+def blister(m, pts, hh, slope, mouth=None, vents=None, top="war_gun"):
+    """A faceted housing standing on the back, following the skin under it, a
+    violet line round its foot. mouth: how deep its open front end is, lit at
+    the back; vents: (x0, x1, y0, y1) louvres let into its top."""
+    d = m.dist(pts)
+    on = d > 0
+    up = np.minimum(d * slope, hh)
+    field(m, on, m.top() - 1.5, m.top() + up + m.f * .4, UT[0])
+    flat = on & (up >= hh)
+    m.ink(on & (m.y2 <= 0), UT[2])
+    m.ink(on & (m.y2 > 0), UT[1])
+    m.ink(flat, top)
+    m.ink((d > -m.f * 1.1) & (d <= m.f * .3), "umbra_violet")
+    if mouth:
+        x = max(p[0] for p in pts) - mouth
+        q = (m.x2 > x) & (d > m.f * 2) | (m.x2 > x + mouth - m.f * 2.2) & m.rect(x, x + mouth, min(p[1] for p in pts if p[0] > x) + m.f * 2, max(p[1] for p in pts if p[0] > x) - m.f * 2)
+        m.cut(q & on, int(hh / m.f), "dark")
+        m.ink(q & on & (m.x2 < x + m.f * 2.2), "umbra_seam")
+    if vents:
+        r = on & m.rect(*vents)
+        m.cut(r, 1, "dark")
+        m.sheet(r & (np.mod(np.floor(m.x2 / (m.f * 2)), 2) == 0), "steel2", 1)
+    m.keep |= d > -m.f * 2
+
+
+def plate(m, pts, tone="war_gun"):
+    """An access panel a voxel proud of the back, a bolt near each corner."""
+    d = m.dist(pts)
+    m.sheet(d > 0, "umbra_black2", 1)
+    m.ink(d > m.f * 1.1, tone)
+    cx, cy = np.mean(pts, 0)
+    for x, y in pts:
+        m.ink((np.abs(m.x2 - x - (cx - x) * .28) < m.f * .7) & (np.abs(m.a2 - y - (cy - y) * .28) < m.f * .7), "steel2")
+    m.keep |= d > 0
+
+
 def merlin():
     m = start(78, 74, 32, 0.4)
     zc = 9
@@ -329,6 +365,9 @@ def merlin():
     dress(m, s, 6.5, (8.4, 17), 9, .026)
     almond(m, 8, 15, 10, 4.6, 1.5, 3.6)
     gun(m, 3, 18, 6.4, zc + 1.5, .85, "umbra_seam", "war_gun2", "umbra_black2")
+    blister(m, [(-1, 0), (-3, 2.4), (-15, 2.0), (-26, .8), (-26, 0)], 2.4, 2.4, vents=(-13, -5, -1, 1.1))   # her spine, canopy to stern
+    blister(m, [(1, 4.1), (1, 7.0), (-10, 6.6), (-17, 4.7), (-17, 3.7), (-9, 3.9)], 2.0, 2.4, 2.4, (-9, -4.5, 4.8, 5.9))   # an intake behind each gun
+    plate(m, [(-20, 2.6), (-20, 4.0), (-25, 2.8), (-25, 1.8)])
     exhaust(m, -32, 5.4, zc, 1.9, "umbra_seam", "umbra_black")
     m.nav(6, 23, -29)
     m.anchor("seat", 8, 0)
@@ -351,6 +390,10 @@ def goshawk():
     m.ink((r < 6) & ((r > 5.1) | (m.a2 < .5)), "umbra_violet")
     m.keep |= r < 7
     gun(m, 8, 30, 8.4, zc + 2.4, 1.15, "umbra_seam", "war_gun2", "umbra_black2")
+    blister(m, [(5, 0), (3, 3.6), (-3.5, 3.2), (-5, 1.8), (-5, 0)], 2.4, 2.2, vents=(-3, 0, -1, 1.8))   # canopy to turret
+    blister(m, [(-19, 0), (-20.5, 3.8), (-30, 3.0), (-40, 1.2), (-40, 0)], 3.0, 2.2, vents=(-30, -22, -1, 1.9))   # and her spine on to the stern
+    blister(m, [(5, 7.9), (5, 11.8), (-3, 13.2), (-9, 11.8), (-14, 9.6), (-14, 8.4), (-9, 7.8)], 2.8, 2.2, 3.4, (-8, -2.5, 9.2, 11.6))   # an intake behind each gun
+    blister(m, [(-16, 14.5), (-15, 17), (-27, 14.0), (-30, 10.5), (-28, 10)], 1.2, 1.6)   # over the engines
     m.nav(8, 38, -43)
     m.anchor("engine", -30, 16)
     m.anchor("engine", -30, -16)
