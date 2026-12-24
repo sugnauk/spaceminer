@@ -1,0 +1,1 @@
+{"name": "vx_ho_glass_lens", "voxel": 1.5, "w": 118, "h": 33, "pad": 1, "depth": 102, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_glass_lens", 0.0, 29.5, 0], ["vx_ho_glass_lens_s1", 0.0, -16.5, 59]], "reach": 135}

@@ -1,0 +1,1 @@
+{"name": "vx_ho_rust_skips", "voxel": 1.5, "w": 118, "h": 31, "pad": 1, "depth": 67, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_rust_skips", 0.0, 30.5, 0], ["vx_ho_rust_skips_s1", -1.0, 9.0, 32], ["vx_ho_rust_skips_s2", -1.0, -21.0, 62]], "reach": 113}

@@ -1,0 +1,1 @@
+{"name": "vx_ho_neon_home8", "voxel": 1.5, "w": 118, "h": 27, "pad": 1, "depth": 109, "volume_atlas": true, "anchors": {}, "parts": {}, "fine": 0.666667, "cuts": [["vx_ho_neon_home8", 0.0, 32.5, 61], ["vx_ho_neon_home8_s1", 0.0, 32.5, 0], ["vx_ho_neon_home8_s2", 0.0, -12.0, 161]], "reach": 165}

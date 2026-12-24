@@ -17,7 +17,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -154,26 +154,70 @@ func test_city_form():
 		var tall: int = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_cb_block_") or (str(pr[0]).begins_with("vx_ho_") and not "_low_" in str(pr[0]))).size()
 		ok(tall > 100, "%s: housing fills it (%d blocks)" % [str(form.name), tall])
 
+## A capital with streets of its own (city_lowtown.gd): the train stops in the
+## heart of each district, all of it can be walked to, no house stands in the
+## ship yard, and the picture from the air is the same city.
+func test_lowtown():
+	var s: Dictionary = g.sites.site("city_gibbet")
+	var form: Dictionary = CityForm.of(s)
+	ok(form.has("own"), "Lowtown has streets of its own")
+	var Low = load(str(form.own))
+	var m: Dictionary = Gen.generate(s)
+	var W := int(m.w)
+	var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
+	var lost: Array = []
+	for p in m.kiosks.map(func(k): return k.p + Vector2(0, 16)) + m.pads.map(func(k): return k.c) + m.displays.map(func(k): return k.p) + m.stops.values():
+		var t := Gen.tile_of(p)
+		if seen[t.y * W + t.x] == 0:
+			lost.append(t)
+	ok(lost.is_empty(), "every counter, pad, ship and stop can be walked to %s" % str(lost))
+	var shops: Array = m.kiosks.filter(func(k): return str(k.kind) == "sf_shop").map(func(k): return str(k.zone))
+	var want: Array = CityForm.city().SHOW_SHOPS.duplicate()
+	for row in CityForm.city().CANYON_SHOPS:
+		want += row.map(func(q): return q[0])
+	shops.sort()
+	want.sort()
+	ok(shops == want, "it has the same shops as any capital (%d of %d)" % [shops.size(), want.size()])
+	ok((m.pads as Array).size() == 14 and (m.displays as Array).size() == 17, "fourteen pads and seventeen ships")
+	for i in range(14):
+		for j in range(i):
+			if (m.pads[i].r as Rect2i).grow(1).intersects(m.pads[j].r):
+				ok(false, "pads %d and %d are apart" % [i + 1, j + 1])
+	var yard := PackedVector2Array(Low.WALL)
+	ok(not m.houses.any(func(h): return Geometry2D.is_point_in_polygon(Vector2(h.get_center()), yard)), "no house among the ships")
+	var near: Array = m.areas.filter(func(a): return absf(m.stops[a.d].x / 24.0 - (a.r as Rect2i).get_center().x) < 6.0 and absf(m.stops[a.d].y / 24.0 - 88.0) < 16.0)
+	ok(near.size() == 3, "the train stops in the middle of every district (%d)" % near.size())
+	var air: Image = CityAir.paint(s)
+	ok(air.get_size() == Vector2i(W, CityForm.H) * CityAir.PX and air.get_pixelv(Vector2i(Low.SINK * CityAir.PX) + Vector2i(0, 24)).b > 0.3, "from the air you see the pool")
+
 ## The houses of a capital (houses.gd): every design is there, none stands
-## beside its like, and two cities don't build the same street.
+## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.
 func test_houses():
 	var Houses = CityForm.Houses
 	for look in Houses.DESIGNS:
-		var gone: Array = (Houses.models(look) + Houses.models(look, true)).filter(func(n): return Houses.reach(n) <= 0.0)
+		var gone: Array = (Houses.models(look) + Houses.models(look, true) + Houses.models(look, false, true) + Houses.models(look, true, true)).filter(func(n): return Houses.reach(n) <= 0.0)
 		ok(gone.is_empty(), "%s: every house design has a model %s" % [look, str(gone)])
 	var streets: Array = []
-	for key in ["city_gibbet", "city_terra"]:
+	for key in ["city_gibbet", "city_terra", "city_resinhold", "city_forgeheart", "city_boreal", "city_warhall", "city_lumen"]:
+		var look_: String = {"city_resinhold": "hive", "city_forgeheart": "rust", "city_boreal": "ice", "city_warhall": "sand", "city_lumen": "glass"}.get(key, "neon")
+		var set_: Dictionary = Houses.DESIGNS[look_]
 		var m: Dictionary = Gen.generate(g.sites.site(key))
 		var hs: Array = m.props.filter(func(pr): return str(pr[0]).begins_with("vx_ho_"))
 		var twins := 0
-		var kinds := {}
+		var kinds = {}
 		for i in range(hs.size()):
 			kinds[hs[i][0]] = true
 			for j in range(i):
 				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 11.0 * CityForm.T:
 					twins += 1
 		ok(twins == 0, "%s: no house stands beside its like (%d do)" % [key, twins])
-		ok(kinds.size() == Houses.DESIGNS.neon.tall.size() + Houses.DESIGNS.neon.low.size(), "%s: every design is built somewhere (%d)" % [key, kinds.size()])
+		var plain: Array = Houses.models(look_) + Houses.models(look_, true)
+		var shown: int = hs.filter(func(pr): return pr[0] not in plain).size()
+		ok(shown > 0 and shown * 5 < hs.size(), "%s: mostly ordinary housing, %d feature buildings among %d" % [key, shown, hs.size()])
+		var full: int = m.quarters.filter(func(q): return hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size() >= 3).size()
+		ok(m.quarters.size() == 3 and full == 3, "%s: a high street for each of its three areas, %d well filled %s" % [key, full, str(m.quarters)])
+		kinds = kinds.keys().filter(func(n): return n in plain)
+		ok(kinds.size() == set_.tall.size() + set_.low.size(), "%s: every kind of ordinary house is built somewhere (%d)" % [key, kinds.size()])
 		streets.append(hs.slice(0, 40).map(func(pr): return pr[0]))
 	ok(streets[0] != streets[1], "two cities don't build the same street")
 

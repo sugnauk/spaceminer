@@ -48,8 +48,9 @@ func start():
 	# the housing by the end of the south street nearer the back stairs
 	var best := Vector2.INF
 	var bd := INF
-	for fx in [-0.10, 0.04, 0.96, 1.10]:
-		var i: int = h.nav.near(Vector2(mk.position.x + mk.size.x * fx, 132.0 * T), 8)
+	var ends: Array = s.map.get("back_ends", [-0.10, 0.04, 0.96, 1.10].map(func(fx): return Vector2(mk.position.x + mk.size.x * fx, 132.0 * T)))
+	for q: Vector2 in ends:
+		var i: int = h.nav.near(q, 8)
 		if i < 0:
 			continue
 		var p: Vector2 = h.nav.at(i)
@@ -60,6 +61,8 @@ func start():
 		# two ways that really differ, about as long as each other
 		var apart := _apart(a, b)
 		var v: float = h.Nav.measure(b, p) - 2.0 * apart
+		if h.Nav.measure(a, p) < 2600.0 or apart < 220.0:       # too short a walk for a job, or no choice in it
+			v += 1.0e5
 		if v < bd:
 			bd = v
 			best = p

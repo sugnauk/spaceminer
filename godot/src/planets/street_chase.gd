@@ -181,7 +181,10 @@ func _ride_out():
 	var a: Rect2 = h.area(here)
 	var y := 132.0 * T
 	var x: float = clampf(run.p.x + (500.0 if run.p.x < a.get_center().x else -500.0), a.position.x + 12.0 * T, a.end.x - 12.0 * T)
-	end_p = h.nav.at(h.nav.near(Vector2(x, y), 30))
+	for off in [0.0, 7.0, -7.0, 14.0, -14.0]:        # not into a corner nobody can walk to
+		end_p = h.nav.at(h.nav.near(Vector2(x + off * T, y), 30))
+		if h.nav.length(run.p, end_p) < INF:
+			break
 	end_at = end_p + Vector2(34.0, 8.0)
 
 ## Two or three of the gang at the head of a stair they will come down.
