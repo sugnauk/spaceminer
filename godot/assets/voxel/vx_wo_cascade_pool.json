@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_cascade_pool",
+ "voxel": 1.5,
+ "w": 134,
+ "h": 102,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

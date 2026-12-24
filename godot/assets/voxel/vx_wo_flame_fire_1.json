@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_flame_fire_1",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 22,
+ "pad": 1,
+ "depth": 36,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

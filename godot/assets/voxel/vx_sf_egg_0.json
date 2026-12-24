@@ -1,0 +1,12 @@
+{
+ "name": "vx_sf_egg_0",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 30,
+ "pad": 1,
+ "depth": 26,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

@@ -1,0 +1,12 @@
+{
+ "name": "vx_wo_comb_wall",
+ "voxel": 1.5,
+ "w": 120,
+ "h": 68,
+ "pad": 1,
+ "depth": 116,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

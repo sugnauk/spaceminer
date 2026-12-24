@@ -22,7 +22,7 @@ var g
 var streams := {}
 var pool2d: Array = []
 var pool_ui: Array = []
-var last := {}            # name -> time last played
+var last := {}            # name -> time last played (real seconds, not g.time)
 var playing := {}         # name -> count currently playing
 var loops := {}
 var stems := {}
@@ -237,7 +237,7 @@ func _ready():
 		"kell_servo", "kell_claw", "kell_chain", "kell_horn", "kell_steam", "kell_swing", "kell_hammer", "kell_ladle", "kell_door", "kell_jet", "kell_pour", "kell_stamp",
 		"kell_ingot", "kell_burst", "kell_down", "kell_step",
 		"holt_draw", "holt_step", "holt_swish", "holt_ring", "holt_order", "holt_lock", "holt_whistle", "holt_gun", "holt_klaxon", "holt_door", "holt_slam",
-		"holt_light", "light_on",
+		"holt_light", "light_on", "wash_tick", "wash_clunk", "wash_done",
 		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
@@ -342,7 +342,7 @@ func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
 	if not streams.has(name):
 		return
 	var lim: Array = LIMITS.get(name, [4, 0.03])
-	var now: float = g.time
+	var now := Time.get_ticks_msec() / 1000.0      # real time: g.time stands still in held scenes
 	if now - float(last.get(name, -99.0)) < float(lim[1]):
 		return
 	if int(playing.get(name, 0)) >= int(lim[0]):

@@ -322,3 +322,83 @@ static func coldwake_town(m: Dictionary):
 	homes(m, [12, 40, 24, 34, 34, 38, 90, 36, 100, 40, 92, 48, 108, 52, 116, 50, 110, 66, 118, 70, 108, 78, 12, 80, 18, 90, 10, 96, 30, 28, 110, 32, 20, 26, 86, 20, 100, 24, 116, 98], ["vx_st_line", "vx_int_clut_barrels", "vx_int_crates", "vx_st_logs", "vx_int_clut_sacks"], 2)
 	for q in [[44, 58], [48, 82], [70, 86], [90, 82], [42, 92], [82, 94]]:      # huts on the ice, a hole beside each
 		mark(m, "vx_om_icehut", q[0], q[1], Vector2(60, 39), 1.5, {"light": "#ffc27a", "r": 90.0, "high": 14.0, "e": 0.9})
+
+# ------------------------------------- Brimstone Outpost: hot water, step by step
+
+## Middle, size and level of each pool; every one runs over into the next.
+const _SPRINGS := [[60, 30.5, 13, 5, 4], [43, 43, 10, 5, 3], [75, 44, 12, 5.5, 3], [25, 45, 6, 3.6, 3], [28, 57, 11, 5.5, 2], [57, 57, 10, 5, 2], [90, 57, 11, 5.5, 2], [109, 53, 7, 4.5, 2], [16, 72, 9, 5.5, 1], [38, 72, 8, 4.5, 1]]
+
+static func brimstone_land(m: Dictionary):
+	m.land.bed = [53, 90, 135, 0.09]              # clear and hot, not the forest's murk
+	m.land.glint = Color(0.5, 1.0, 0.95, 0.4)
+	ground(m, 4)
+	area(P([-5, 28, 20, 31, 46, 36, 74, 36, 100, 31, 128, 27, 128, 110, -5, 110]), 1.2, lv(m, 3))
+	area(P([-5, 46, 24, 49, 44, 49, 74, 50, 96, 46, 128, 44, 128, 110, -5, 110]), 1.2, lv(m, 2))
+	area(P([-5, 60, 28, 63, 58, 62, 90, 63, 110, 58, 128, 57, 128, 110, -5, 110]), 1.2, lv(m, 1))
+	area(P([-5, 92, 30, 94, 60, 99, 128, 98, 128, 110, -5, 110]), 1.6, lv(m, 0))
+	store(m, "arms", Vector2i(80, 70), 1, 0.5)
+	pad(m, Vector2i(53, 70), 1)
+	for p in _SPRINGS:
+		oval(Vector2(p[0], p[1] - 0.5), Vector2(p[2] + 1.2, p[3] + 0.6), 0.5, flat(m, p[4]))
+	for p in _SPRINGS:
+		oval(Vector2(p[0], p[1]), Vector2(p[2], p[3]), 0.5, wet(m, p[4]))
+	ridge(m)
+
+static func brimstone_town(m: Dictionary):
+	# up between the pools to the bath house
+	road(m, [61, 71, 68, 66, 73, 60, 73, 53, 66, 51, 59, 48, 57, 41, 50, 37, 43, 34, 41, 28, 46, 25], 1.6, -1, PLAZA)
+	road(m, [54, 78, 44, 81, 28, 82, 10, 84], 1.7, -1, PLAZA)
+	road(m, [67, 78, 74, 84, 84, 90, 100, 90, 116, 88], 1.7, -1, PLAZA)
+	road(m, [61, 84, 60, 92, 62, 102], 1.7, -1, PLAZA)
+	road(m, [73, 55, 80, 51, 98, 50, 114, 46], 1.4, -1, PLAZA)
+	road(m, [66, 51, 50, 51, 38, 50, 14, 52], 1.4, -1, PLAZA)
+	counters(m, [57, 67.4, 71, 72, 71, 78])
+	mark(m, "vx_om_bathhouse", 60, 22.5, Vector2(150, 54), 3.0, {"top": 29, "light": "#ffc27a", "r": 330.0, "high": 40.0, "e": 1.5})
+	for p in _SPRINGS:
+		m.vents.append(Vector2(p[0] + 2.0, p[1]) * T)
+		glow(m, p[0], p[1], "#5ff0e0", 60.0 + p[2] * 12.0, 8.0, 0.7)
+		var lo: float = float(p[4])
+		m.place["edges"] = m.place.get("edges", []) + [["vx_ob_poollip", Vector2(p[0], p[1]), func(i): return m.nat_pre[i] == WET and m.lv[i] == p[4], lo - 0.72, 1.35, 42.0]]
+	m.vents.append(Vector2(60, 17) * T)
+	ore(m, 112, 72, Vector2(4, 5))
+	homes(m, [34, 24, 82, 23, 96, 24, 26, 34, 92, 37, 106, 36, 12, 36, 12, 60, 104, 64, 44, 64, 30, 77, 46, 86, 34, 87, 18, 88, 74, 94, 50, 90, 90, 95, 106, 95, 114, 80, 110, 24, 16, 24], ["vx_st_well", "vx_st_line", "vx_int_clut_barrels", "vx_fl_shroom", "vx_st_logs"], 2)
+
+# ------------------------------------------ Rivet Rest: round decks on the sand
+
+## Middle and size of each deck. They stand two levels over the desert.
+const _DECKS := [[27, 51, 23, 16.5], [106, 50, 25.5, 19.5], [66.5, 72, 14, 13], [66, 32, 19, 12], [28, 21, 14, 8], [106, 19, 14, 7.5], [25, 86, 15, 9], [109, 85, 15, 9], [62, 100, 13, 7]]
+
+static func rivet_land(m: Dictionary):
+	ground(m, 1)
+	area(P([-5, -5, 140, -5, 140, 12, 100, 10, 60, 13, 20, 10, -5, 12]), 2.0, lv(m, 2))
+	for d in _DECKS:
+		oval(Vector2(d[0], d[1]), Vector2(d[2], d[3]), 0.12, flat(m, 3))
+	store(m, "suits", Vector2i(13, 41), 3, 0.2)
+	store(m, "yard", Vector2i(87, 36), 3, 0.2)
+	var r := Rect2i(59, 65, Gen.PAD, Gen.PAD)
+	Gen._stamp(m, r, 3, Gen.SURF_PAD)
+	m.pads.append({"r": r, "c": Vector2(r.get_center()) * T + Vector2(12, 12), "size": Gen.PAD, "n": 1, "big": false})
+	oval(Vector2(80, 101), Vector2(6, 4.5), 0.6, lv(m, 2))           # sand banked up against the last one: the way down
+
+static func rivet_town(m: Dictionary):
+	for d in _DECKS:                        # plate round the edge, sand in the middle
+		var on := {}
+		oval(Vector2(d[0], d[1]), Vector2(d[2] + 0.4, d[3] + 0.4), 0.12, func(i): on[i] = true)
+		oval(Vector2(d[0], d[1]), Vector2(d[2] - 2.6, d[3] - 2.4), 0.12, func(i): on.erase(i))
+		for i in on:
+			if m.lv[i] == 3:
+				surf(m, PLAZA).call(i)
+	for b in [[66, 63, 66, 54, 66, 42], [55, 68, 48, 65, 41, 62], [78, 68, 84, 65, 90, 63], [57, 79, 47, 82, 37, 85], [76, 79, 86, 83, 97, 84], [65, 82, 63, 90, 62, 96], [28, 37, 27, 31, 28, 25], [106, 33, 105, 28, 106, 23], [50, 32, 44, 35, 38, 39], [82, 32, 87, 34, 92, 37]]:
+		Bridges.bridge(m, "truss", b, 3)
+	road(m, [70, 100, 76, 100, 82, 101, 90, 102, 96, 102], 1.5, -1, PLAZA, false)
+	counters(m, [62, 62.4, 71, 62.6, 56.6, 72])
+	mark(m, "vx_om_rivetpress", 66, 31, Vector2(129, 54), 2.7, {"top": 41, "n": 3, "fps": 2.2, "light": "#ff8a3c", "r": 300.0, "high": 50.0, "e": 1.5})
+	m.vents.append(Vector2(58, 26) * T)
+	smith(m, 25, 86)
+	ore(m, 101, 101.5, Vector2(8, 4.5))
+	homes(m, [22, 21, 34, 21, 100, 19, 112, 19, 14, 85, 36, 84, 103, 82, 115, 83, 109, 89, 57, 99, 67, 100, 28, 17, 106, 15], ["vx_int_clut_barrels", "vx_ter_tanks", "vx_int_crates", "vx_int_clut_pipes", "vx_st_line"], 1)
+	homes(m, [48, 20, 86, 20, 8, 70, 46, 92, 84, 92, 126, 74, 46, 52, 82, 50, 10, 100, 124, 100], ["vx_wd_tent", "vx_ter_debris_1", "vx_int_clut_junk", "vx_ter_solar", "vx_ter_scrapwall"], 0)
+	for d in _DECKS:
+		var c := Vector2(d[0], d[1])
+		var sz := Vector2(d[2] + 1.5, d[3] + 1.5)
+		m.place["edges"] = m.place.get("edges", []) + [["vx_ob_deckskirt", c, func(i): return m.lv[i] == 3 and ((Vector2(i % Gen.W + 0.5, i / Gen.W + 0.5) - c) / sz).length_squared() < 1.0, 1.0, 1.0, 48.0]]

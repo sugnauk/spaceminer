@@ -128,7 +128,7 @@ func step(dt: float):
 		if pick >= 1.0:
 			pick = 0.0
 			h.m["pass"] = true
-			h.g.audio.play("cash", Vector2.ZERO, -8.0)
+			h.g.audio.play("purchase", Vector2.ZERO, -8.0)
 			h.g.notify("You have the pass. Keep your gun away and the front door is yours", h.GOOD)
 			h.send_off(clerk)
 			clerk = {}

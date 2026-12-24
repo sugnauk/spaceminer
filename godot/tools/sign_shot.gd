@@ -8,13 +8,14 @@ extends SceneTree
 ## "all" for every shop there, ad_FRAME_N for the Nth advert in that frame
 ## (ad_news_0, ad_tag_3: art/adverts.gd), is_NAME for the nearest thing whose
 ## model or banner is called that (is_mural_ivy, is_shrine), wo_KIND a wonder
-## (wo_orrery: art/wonders.gd), ad0 or ad1 for a hung keepsake banner, or
+## (wo_orrery: art/wonders.gd; wo_ its first; PLACE,PLACE goes through several), sf_KIND a small find (art/small_finds.gd; BACK=5 in
+## the environment is your fifth visit), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
 ## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
 ## bosses and giants, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
 ## the armour you wear.
-## In a city, NOHUD=1 hides the screen furniture and BENCH=1 prints how long a
+## NOHUD=1 hides the screen furniture, UP=3 looks three tiles further up on a deck and BENCH=1 prints how long a
 ## frame takes at each stop.
 
 const Items := preload("res://src/stations/shop_items.gd")
@@ -25,6 +26,7 @@ var bench := 0
 var out := "/tmp"
 var place := ""
 var stops: Array = []
+var places: PackedStringArray
 var at := -1
 var since := 0
 var zoom0 := 0.0
@@ -32,7 +34,8 @@ var zoom0 := 0.0
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
-	place = args[1]
+	places = args[1].split(",")
+	place = places[0]
 	stops = Array(args.slice(2))
 	root.size = Vector2i(320, 180)
 	var main: Node = load("res://main.tscn").instantiate()
@@ -57,6 +60,10 @@ func start():
 			g.giants.st().kills[d.trim_prefix("giant:")] = 1
 		else:
 			g.story.st().flags[d] = true
+	if OS.has_environment("BACK"):
+		g.S.play_time = 1e6
+		for p in load("res://src/art/small_finds.gd").OF:
+			g.sites.st().back[p] = [int(OS.get_environment("BACK")) - 1, 0.0]
 	for slot in ["helmet", "torso", "legs"] if OS.has_environment("DRESS") else []:
 		g.personal.look()[slot] = OS.get_environment("DRESS")
 	if place.begins_with("city_at_"):         # city_at_SYSTEM: that system's capital
@@ -114,7 +121,7 @@ func _process(_dt: float) -> bool:
 	if g.entrances.on():
 		g.entrances.stop()             # a city's first sight would hold the camera
 	if at < 0:
-		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(1100, 620)
+		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(800, 520)
 		zoom0 = float(room.zoom if surface() else room.ZOOM)
 		if stops.has("all"):
 			stops = []
@@ -135,6 +142,14 @@ func _process(_dt: float) -> bool:
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, place.replace(":", "_"), str(stops[at]).replace(":", "_")])
 	at += 1
 	since = 0
+	if at >= stops.size() and places.size() > 1:
+		places.remove_at(0)
+		place = places[0]
+		at = -1
+		if g.exchange.node != null:
+			g.exchange._unmount()
+		start()
+		return false
 	if at >= stops.size():
 		OS.kill(OS.get_process_id())
 		return true
@@ -162,18 +177,30 @@ func _process(_dt: float) -> bool:
 		room._process(0.0)
 	else:
 		room.ZOOM = zoom0 * k
+		if OS.has_environment("NOHUD"):
+			room.panel.visible = false
+			game.ui.visible = false
+			game.foot_map.visible = false
+		if OS.has_environment("UP"):
+			room.cam_rate = 0.0
+			room.cam.y -= float(OS.get_environment("UP")) * room.T
 	return false
 
 ## [floor, the shop's floor] for a stop, or [] if there is none here.
 func spot(room, s: String) -> Array:
 	if s.begins_with("wo_"):
 		for a in room.map.get("wonders", []) if surface() else room.wonders.list:
-			if str(a.kind) == s.trim_prefix("wo_"):
+			if str(a.kind) == s.trim_prefix("wo_") or s == "wo_":
 				var out_ := 0.0
 				for r in load("res://src/art/wonders.gd").solids(a):
 					out_ = maxf(out_, (r as Rect2).end.y - a.p.y)
 				print("%s at tile %s" % [a.kind, (a.p as Vector2) / room.T])
 				return [0, Rect2(a.p - Vector2(30, out_), Vector2(0, out_ * 2.0))]
+		return []
+	if s.begins_with("sf_"):
+		for a in room.small if surface() else room.wonders.small:
+			if str(a.kind) == s.trim_prefix("sf_"):
+				return [0, Rect2(a.p + Vector2(-40, 0), Vector2.ZERO)]
 		return []
 	if s.begins_with("is_"):
 		var best: Array = []

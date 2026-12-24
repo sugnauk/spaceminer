@@ -106,6 +106,14 @@ const DEFS := {
 		"desc": "Marks one target for 8 s: it takes 30% more damage and your missiles lock on at once."},
 }
 
+## Abilities that come with something you were given (factions/kith.gd), not with
+## a hull: on key 4 (ability_4) of every ship you fly.
+const GIVEN := {
+	"chorus": {"name": "Chorus", "short": "CHO", "kind": "defence", "cd": 40.0, "cost": 0.35, "wind": 0.4, "col": Color("#ffcf7a"), "built": true,
+		"desc": "The Chorus projector sings: for 7 s you and every ally within 340 m stand behind a shield of standing waves."},
+}
+const GIVEN_SLOT := 3
+
 ## Each hull's abilities in key order (1, 2, 3), from the approved plan.
 const HULL := {
 	"skiff": ["swarm_rockets"],
@@ -202,6 +210,11 @@ const HULL := {
 }
 
 const SLOTS := 3
+const CHORUS_R := 340.0
+const CHORUS_T := 7.0
+const CHORUS_K := 1.5           # your own faces hold this much more meanwhile
+const CHORUS_FILL := 0.5        # share of a face it gives back as it starts
+const CHORUS_POOL := 0.6        # what each ally's holds: share of its hull and shields
 const ARC_R := 180.0
 const ARC_DMG := 5.0            # seconds of your guns, to each ship in the ring
 const ARC_CHAIN := 3
@@ -291,6 +304,8 @@ var cds := {}               # ability -> seconds left
 var ready_pulse := {}       # ability -> 1..0 HUD pulse after it came ready
 var charging := {}          # {k, t, max} while one winds up
 var overcharge_t := 0.0
+var chorus_t := 0.0             # s the Chorus projector still sings
+var sung := {}                  # ship id: damage the song still takes for it
 var phase_t := 0.0
 var jam_t := 0.0
 var slow_t := 0.0
@@ -352,6 +367,8 @@ func st() -> Dictionary:
 func clear():
 	charging = {}
 	overcharge_t = 0.0
+	chorus_t = 0.0
+	sung.clear()
 	phase_t = 0.0
 	jam_t = 0.0
 	slow_t = 0.0
@@ -369,7 +386,7 @@ func clear():
 # ---------------------------------------------------------------- slots
 
 func def(k: String) -> Dictionary:
-	return DEFS.get(k, {})
+	return DEFS.get(k, GIVEN.get(k, {}))
 
 ## The ship's abilities in key order; "" where a slot's ability isn't built yet.
 func slots(hull_id := -1) -> Array:
@@ -382,6 +399,10 @@ func slots(hull_id := -1) -> Array:
 ## Every ability a hull lists, built or not (shops and cards).
 func listed(hull_id: int) -> Array:
 	return HULL.get(str(g.db.hull(hull_id).get("key", "")), [])
+
+## What key 4 does: "" until you have been given something for it.
+func given() -> String:
+	return "chorus" if g.get("kith") != null and (g.kith.has("chorus") or g.jjobs.loan()) else ""
 
 func cost(k: String) -> float:
 	return float(def(k).get("cost", 0.0)) * float(g.ship.st.get("capacitor", 100.0))
@@ -423,10 +444,12 @@ func busy_why() -> String:
 ## Key 1, 2 or 3 (slot 0..2).
 func use(slot: int) -> bool:
 	var ks := slots()
-	if slot < 0 or slot >= ks.size():
+	var k := given() if slot == GIVEN_SLOT else ""
+	if k == "" and (slot < 0 or slot >= ks.size()):
 		_deny("This ship has no ability %d" % (slot + 1))
 		return false
-	var k: String = ks[slot]
+	if k == "":
+		k = ks[slot]
 	if k == "":
 		var nm: String = def(listed(int(g.S.hull_id))[slot]).get("name", "")
 		_deny("%s arrives in a coming update" % nm)
@@ -506,6 +529,8 @@ func fire(k: String):
 			_wing()
 		"target_painter":
 			_paint()
+		"chorus":
+			_chorus()
 
 # ----------------------------------------------------------------- damage
 
@@ -743,6 +768,42 @@ func _overcharge():
 	_ring(g.S.player, 20.0, 90.0, 0.5, Color(col, 0.7), 3.0)
 	_burst(g.S.player, 40.0, 0.3, col)
 	_boom("ab_shield", 0.08, col, 1.5)
+
+## Whoever is about and isn't your enemy.
+func _friends(r: float) -> Array:
+	var w: Dictionary = g.S.worlds[_wi()]
+	return (w.get("warships", []) as Array).filter(func(s): return float(s.hp) > 0.0 and not s.get("disabled", false) and not g.combat.foe_of_player(s) and (s.p as Vector2).distance_to(g.S.player) < r)
+
+func _chorus():
+	var pl = g.pilot
+	chorus_t = CHORUS_T
+	sung.clear()
+	var s: Dictionary = pl.st()
+	for f in ["f", "r"]:
+		s["sh_" + f] = minf(pl.shield_max(), pl.shield(f) + pl.shield_max() * CHORUS_FILL)
+	_join()
+	var col: Color = def("chorus").col
+	_ring(g.S.player, 20.0, CHORUS_R, 0.6, col, 5.0, 14.0)
+	_dome(g.S.player, 20.0, CHORUS_R, 0.6, col)
+	_boom("ab_shield", 0.06, col, 1.0)
+	_sfx("or_ring", g.S.player, -2.0)
+
+## Whoever flies into the song is covered too, once each.
+func _join():
+	for s in _friends(CHORUS_R):
+		if not sung.has(int(s.id)):
+			sung[int(s.id)] = (g.combat.hp_cap(s) + g.combat.sh_cap(s)) * CHORUS_POOL
+
+## combat.hit(): what is left of a hit on a ship the song covers.
+func covered(s: Dictionary, amt: float) -> float:
+	if chorus_t <= 0.0 or amt <= 0.0 or not sung.has(int(s.get("id", -1))):
+		return amt
+	var id := int(s.id)
+	if (s.p as Vector2).distance_to(g.S.player) > CHORUS_R or g.combat.foe_of_player(s):
+		return amt
+	var took := minf(float(sung[id]), amt)
+	sung[id] = float(sung[id]) - took
+	return amt - took
 
 func _dash():
 	var dir: Vector2 = g.input_dir if (g.input_dir as Vector2).length() > 0.1 else Vector2.from_angle(float(g.S.facing))
@@ -1579,7 +1640,7 @@ func _sfx(n: String, p: Vector2, db: float):
 # ------------------------------------------------------------- the hooks
 
 func shield_mult() -> float:
-	return 2.0 if overcharge_t > 0.0 else 1.0
+	return 2.0 if overcharge_t > 0.0 else CHORUS_K if chorus_t > 0.0 else 1.0
 
 func phased() -> bool:
 	return phase_t > 0.0
@@ -1677,7 +1738,7 @@ func step(wi: int, dt: float):
 		cds[k] = maxf(0.0, was - dt)
 		if was > 0.0 and float(cds[k]) <= 0.0:
 			cds.erase(k)
-			if ks.has(k):
+			if ks.has(k) or GIVEN.has(k):
 				ready_pulse[k] = 1.0
 				_sfx("ab_ready", g.S.player, -12.0)
 	for k in ready_pulse.keys():
@@ -1685,6 +1746,11 @@ func step(wi: int, dt: float):
 		if float(ready_pulse[k]) <= 0.0:
 			ready_pulse.erase(k)
 	overcharge_t = maxf(0.0, overcharge_t - dt)
+	if chorus_t > 0.0:
+		chorus_t = maxf(0.0, chorus_t - dt)
+		_join()
+		if chorus_t <= 0.0:
+			sung.clear()
 	phase_t = maxf(0.0, phase_t - dt)
 	jam_t = maxf(0.0, jam_t - dt)
 	if not charging.is_empty():
@@ -1859,8 +1925,11 @@ func hud_slots() -> Array:
 	var out: Array = []
 	var ks := slots()
 	var listed_ks := listed(int(g.S.hull_id))
-	for i in range(ks.size()):
-		var k: String = ks[i]
+	var at := range(ks.size())
+	if given() != "":
+		at.append(GIVEN_SLOT)
+	for i in at:
+		var k: String = given() if i == GIVEN_SLOT else ks[i]
 		var lk: String = listed_ks[i] if i < listed_ks.size() else ""
 		var d := def(k if k != "" else lk)
 		var cd := float(d.get("cd", 1.0))

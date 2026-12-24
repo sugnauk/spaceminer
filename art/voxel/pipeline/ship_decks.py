@@ -64,6 +64,7 @@ class Deck:
     def __init__(self, cols, rows, base):
         self.cols, self.rows = cols, rows
         self.nose, self.fore = 2, 5        # rows of glazed nose, and of nose and bridge
+        self.side = 1 if cols >= 5 else 0  # columns left out either side of the bridge
         self.c = np.full((rows * 32, cols * 32), M[base], np.uint8)
         self.h = np.zeros((rows * 32, cols * 32), np.int8)
         v, u = np.mgrid[0:rows * 32, 0:cols * 32]
@@ -162,7 +163,7 @@ class Deck:
     def slabs(self, ship):
         out = {}
         # the glazed nose is a model of its own, and the bridge a tile narrower each side
-        side = 1 if self.cols >= 5 else 0
+        side = self.side
         self.c[(self.Y < self.nose) | ((self.Y < self.fore) & ((self.X < side) | (self.X >= self.cols - side)))] = 0
         self.c[self.gone] = 0
         for n, r0 in enumerate(range(0, self.rows, SLAB)):
