@@ -16,7 +16,7 @@ const Wardrobe := preload("res://src/art/wardrobe.gd")
 const Machines := preload("res://src/art/machines.gd")
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 
-const BOT_K := {"vx_bot_tink": 0.72, "vx_bot_rollo": 0.72, "vx_bot_glim": 0.72, "vx_rb_mender": 0.38}
+const BOT_K := {"vx_bot_tink": 0.72, "vx_bot_rollo": 0.72, "vx_bot_glim": 0.72, "vx_rb_mender": 0.3}
 static var made := {}            # who -> what drawing them needs that a save can't hold
 
 static func _key(c: Dictionary) -> String:
