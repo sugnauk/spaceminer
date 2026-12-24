@@ -64,6 +64,7 @@ func _run(g):
 		var lost: Array = (m.kiosks as Array).filter(func(k): return not _walks(m, seen, k.p)).map(func(k): return str(k.label))
 		lost.append_array((m.ore as Array).filter(func(k): return not _walks(m, seen, k.p)).map(func(_k): return "ore"))
 		print("%s: %d houses, %d ore, %d adverts, %d paved tiles cut off, not reached %s, %d ms" % [nm, homes, m.ore.size(), m.ads.size(), bad, str(lost), t])
+	await create_timer(6.0).timeout      # the game is still loading its models; quitting then hangs
 	quit()
 
 func _px(r: Rect2) -> Rect2i:
