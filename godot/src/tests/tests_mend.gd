@@ -6,13 +6,15 @@ extends RefCounted
 
 var t
 var g
+var deaths := 0                  # ships lost before this one
 
 func _init(tests):
 	t = tests
 	g = tests.g
 
 func suites() -> Array:
-	return [test_mend_places, test_mend_work, test_mend_docked, test_mend_air, test_mend_bots, test_mend_per_ship]
+	return [test_mend_places, test_mend_work, test_mend_docked, test_mend_air, test_mend_bots, test_mend_per_ship,
+		test_spread_fire, test_spread_ways_out, test_spread_reactor, test_spread_eject, test_spread_waits, test_spread_tale]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -269,3 +271,202 @@ func test_mend_per_ship():
 	g.S.damage = old.damage
 	ok(dm.scar() == 0.2 and int(dm.st().ship) == int(g.S.hull_id), "mend: an old save's damage stays with the ship you fly")
 	dm.repaired()
+
+# --------------------------------------------- damage that spreads (spread.gd)
+
+## Out in the open with nothing wrong.
+func _clear(k: String):
+	_fly(k)
+	g.aboard.force_exit()
+	g.S.relaunch = 0.0
+	g.travel(0)
+	g.S.player = Vector2(2600, 0)
+	g.damage.spread.reset()
+	g.pilot.st().sh_f = 0.0
+	g.pilot.st().sh_r = 0.0
+	g.pilot.st().calm = 0.0
+	deaths = _deaths()
+
+func _deaths() -> int:
+	return int(g.S.stats.get("deaths", 0))
+
+func _lost() -> bool:
+	return _deaths() > deaths
+
+## A burning hole in the first or the last room.
+func _burn(aft := false, k := 0.3):
+	g.damage.tear(0.02, g.S.player + Vector2(-300.0 if aft else 300.0, 20))
+	g.damage.st().scar = 0.02
+	var w: Dictionary = g.damage.wounds().back()
+	w.f = 1.0
+	w.k = k
+	w.x = -0.9 if aft else 0.9
+
+func _run(secs: float):
+	for i in range(int(secs / 0.1)):
+		if _lost():
+			return
+		g.S.play_time = float(g.S.play_time) + 0.1
+		g.damage.spread.step(0.1)
+
+func test_spread_fire():
+	_clear("nomad")
+	var sp = g.damage.spread
+	_burn()
+	_run(1.0)
+	var n: int = sp.rooms.size()
+	ok(sp.live() and n >= 2 and sp.doors.size() == n - 1, "spread: the ship's rooms are known from the seat (%d)" % n)
+	ok(absf(sp.eta() - (sp.SPREAD_T * n - 1.0)) < 1.0, "spread: the card says when it reaches the reactor (%.0f s)" % sp.eta())
+	ok(sp.can() == "vent", "spread: and that you can vent")
+	_run(sp.SPREAD_T)
+	ok(g.damage.fires().size() == 2 and sp.room_of(g.damage.fires()[1]) == 1 and sp.heat() == 0.0, "spread: a fire left alone gets into the next room")
+	var spots: Array = g.damage.spots().filter(func(s): return str(s.kind) == "fire")
+	ok(spots.size() == 2, "spread: both are there to put out")
+	_run(sp.SPREAD_T * (n - 1) + 5.0)
+	ok(sp.heat() > 0.0 and sp.crit() == 0.0, "spread: then the reactor heats up")
+	_run(sp.HEAT_T)
+	ok(sp.crit() > 0.0 and not _lost(), "spread: then it is critical")
+	_run(30.0)
+	ok(_lost(), "spread: and only then is she lost")
+	ok(str(g.losses.st().last.how).contains("reached the reactor"), "spread: the screen says what did it (%s)" % str(g.losses.st().last.how))
+	ok(sp.crit() == 0.0 and g.damage.fires().is_empty() and g.damage.wounds().is_empty(), "spread: the next ship is whole")
+	# a ship of one room has fewer steps, but the same warnings
+	_clear("sparrow")
+	_burn()
+	_run(1.0)
+	ok(sp.rooms.size() == 1 and absf(sp.eta() - sp.SPREAD_T) < 2.0, "spread: one room: the reactor is next")
+	_run(60.0)
+	ok(not _lost() and sp.heat() > 0.5, "spread: over a minute to do something about it")
+
+func test_spread_ways_out():
+	var sp = g.damage.spread
+	# vent
+	_clear("nomad")
+	_burn()
+	_run(sp.SPREAD_T + 2.0)
+	ok(sp.act() and sp.vents() == sp.VENTS - 1, "spread: venting takes a charge")
+	_run(sp.VENT_T + 1.0)
+	ok(g.damage.fires().is_empty() and float(sp.rooms[0].air) < 0.3, "spread: the air goes and every fire with it")
+	_run(60.0)
+	ok(float(sp.rooms[0].air) > 0.6 and not sp.trouble(), "spread: life support fills her up again")
+	# by hand, the fire it spread to as well
+	_clear("nomad")
+	_burn()
+	_run(sp.SPREAD_T + 2.0)
+	var room = _aboard()
+	ok(room.repair.fires.size() == 2 and room.repair.rooms == sp.rooms, "spread: both fires are on the deck")
+	for f in room.repair.fires.duplicate():
+		ok(room.repair.room_at(f.p) == sp.room_of(f.w) and room.repair.free.any(func(q): return q.distance_to(f.p) < 16.0), "spread: in its own room, where you can get at it")
+		_do(room, str(f.id))
+	ok(g.damage.fires().is_empty(), "spread: put out by hand")
+	g.aboard.force_exit()
+	# shut in
+	_clear("nomad")
+	_burn()
+	_run(1.0)
+	sp.doors[0].shut = true
+	ok(sp.sealed(0) and sp.eta() == INF, "spread: a shut door holds it")
+	_run(60.0)
+	ok(g.damage.fires().is_empty() and sp.heat() == 0.0, "spread: and it dies when its air is gone")
+	# docking
+	_clear("nomad")
+	_burn(true)
+	_run(sp.SPREAD_T + 5.0)
+	ok(sp.heat() > 0.0, "spread: a fire aft is at the reactor sooner")
+	sp.st().vents = 0
+	ok(g.exchange.dock() and g.damage.fires().is_empty() and sp.heat() == 0.0 and sp.vents() == sp.VENTS, "spread: a dock's crew puts it out and fills the charges")
+	g.exchange.launch_done()
+	ok(g.S.damage.log.is_empty() or g.S.damage.log.has("dock"), "spread: flying out unmended is written down")
+	g.damage.repaired()
+
+func test_spread_reactor():
+	var sp = g.damage.spread
+	var mx: float
+	_clear("nomad")
+	mx = g.combat.flag_max()
+	g.S.flag_hp = mx * 0.05
+	ok(not g.pilot.take_hit(mx * 0.1, Vector2(2700, 0), "rust") and sp.crit() > 12.0 and not _lost(), "spread: a hull with nothing left is not lost at once (%.0f s)" % sp.crit())
+	var c0: float = sp.crit()
+	ok(not g.pilot.take_hit(mx * 0.05, Vector2(2700, 0), "rust") and sp.crit() < c0 - 1.0, "spread: hits take time off the clock")
+	for i in range(100):
+		g.combat.step_player(0, 0.1, false)
+	ok(g.combat.flag_hp() < 2.0, "spread: the hull doesn't mend itself meanwhile")
+	ok(sp.can() == "shut" and sp.act() and sp.dark() and g.damage.guns_offline() and g.damage.shields_offline() and g.pilot.engine_mult() == 0.0, "spread: shut the reactor down and you drift with no power")
+	c0 = sp.crit()
+	_run(5.0)
+	ok(is_equal_approx(sp.crit(), c0), "spread: the clock stands still")
+	_run(sp.DARK_T)
+	ok(sp.crit() == 0.0 and not sp.dark() and g.combat.flag_hp() > mx * 0.05 and g.pilot.engine_mult() > 0.0, "spread: and then she flies again, just")
+	g.pilot.take_hit(mx, Vector2(2700, 0), "rust")
+	ok(sp.crit() > 0.0 and sp.crit() <= sp.CRIT_T[1], "spread: the second time is shorter (%.0f s)" % sp.crit())
+	g.S.flag_hp = mx * 0.2
+	_run(0.2)
+	ok(sp.crit() == 0.0, "spread: getting the hull back stops it too")
+	g.pilot.take_hit(mx * 0.6, Vector2(2700, 0), "rust")
+	ok(g.pilot.take_hit(mx * 3.0, Vector2(2700, 0), "rust") and _lost(), "spread: keep taking hits and it goes early")
+	# a save in the middle of it
+	_clear("nomad")
+	_burn()
+	_run(sp.SPREAD_T + 1.0)
+	sp.st().crit = 11.0
+	var box := {"damage": JSON.parse_string(JSON.stringify(g.S.damage))}
+	g.damage.store_migrate(box, 1)
+	ok(box.damage.crit == 11.0 and box.damage.blaze.size() == 1 and box.damage.blaze[0].r == 1, "spread: it is all in the save")
+	g.damage.repaired()
+
+func test_spread_eject():
+	var sp = g.damage.spread
+	_clear("nomad")
+	g.loadout.pack_add("gold", 2)
+	g.loadout.locker()["gold"] = 3
+	ok(not sp.eject() and not _lost(), "spread: no ejecting from a sound ship")
+	sp.critical("rust", "hull")
+	ok(not sp.eject() and not _lost(), "spread: the first press only asks")
+	ok(sp.eject(), "spread: the second one goes")
+	ok(int(g.loadout.pack().filter(func(it): return str(it.k) == "gold").size()) == 1 and g.loadout.locker().is_empty(), "spread: you keep what is on you and lose what was aboard")
+	ok(bool(g.loss_screen.last.out) and str(g.losses.st().last.title) == "Ship lost", "spread: the screen says so")
+	g.loadout.pack().clear()
+	g.S.relaunch = 0.0
+
+func test_spread_waits():
+	var sp = g.damage.spread
+	_clear("nomad")
+	_burn()
+	_run(1.0)
+	var b: float = g.damage.fires()[0].b
+	g.scenes.mode = "derelict"
+	_run(100.0)
+	g.scenes.mode = ""
+	ok(is_equal_approx(float(g.damage.fires()[0].b), b), "spread: nothing burns down while you are away from the ship")
+	# nothing wrong, nothing to do
+	_clear("nomad")
+	_run(5.0)
+	ok(not sp.trouble() and sp.can() == "" and sp.headline().is_empty() and sp.rooms.is_empty(), "spread: a sound ship has nothing on the card")
+	# a playtest bot answers by itself
+	_burn()
+	sp.auto = true
+	_run(12.0)
+	sp.auto = false
+	ok(g.damage.fires().is_empty(), "spread: the mission bot vents")
+	g.damage.repaired()
+
+func test_spread_tale():
+	var sp = g.damage.spread
+	_clear("nomad")
+	var mx: float = g.combat.flag_max()
+	for i in range(6):
+		g.pilot.take_hit(mx * 0.03, Vector2(2700, 0), "rust")
+	_burn(true)
+	g.damage.wounds().back().f = 1.0
+	_run(sp.SPREAD_T + sp.HEAT_T + 40.0)
+	var d: Dictionary = g.loss_screen.last
+	var ks: Array = d.slips.map(func(s): return s.k)
+	ok(_lost() and ks.has("reactor") and ks.has("noshut") and ks.has("vents") and ks.has("shield"), "spread: the screen lists what you did wrong %s" % str(ks))
+	ok(d.slips.all(func(s): return not str(s.text).contains("{")) and str(d.tip) != "" and float(d.slips[0].ago) >= float(d.slips.back().ago), "spread: in the order it happened, with what to do next time")
+	g.S.relaunch = 0.0
+	g.loss_screen.open(d)
+	ok(g.ui.modal.visible, "spread: and it opens")
+	g.ui.modal.hide()
+	g.pilot.die("rust")
+	ok(g.loss_screen.last.slips.is_empty() and str(g.loss_screen.last.tip) != "", "spread: a new ship starts with a clean book")
+	g.S.relaunch = 0.0

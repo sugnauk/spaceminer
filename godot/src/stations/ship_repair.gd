@@ -18,8 +18,10 @@ extends RefCounted
 ##    It never kills you.
 ##
 ## Letting go keeps the progress. A companion bot works through the list by
-## itself (companions.gd step_crew). Nothing here spreads or runs out of time.
+## itself (companions.gd step_crew). What spreads, and the rooms, their air and
+## their doors, are flight/spread.gd: it goes on while you walk about in here.
 
+const Spread := preload("res://src/flight/spread.gd")
 const HullMarks := preload("res://src/art/hull_marks.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const Blasts := preload("res://src/art/blasts.gd")
@@ -36,23 +38,16 @@ const REACH := 13.0              # how far past a spot's edge you can work on it
 const HOLE_R := Vector2(9.0, 17.0)      # smallest and biggest hole (world units)
 const FIRE_R := 13.0             # this close burns
 const BURN := 5.0                # health a second in a fire
-const GASP := 2.0                # and without air
-const HURT_MAX := 0.6            # the ship itself never takes more of your health than this
-
-const LEAK := 0.04               # share of a room's air a big hole takes a second
-const SUPPLY := 0.06             # what life support puts back, times what is missing
-const FLOW := 0.5                # through an open door, times the difference
-const THIN := 0.35               # low air
-const NO_FIRE := 0.12            # too thin for a fire
-const HELMET_AIR := 60.0
-const BREATH := 5.0
+const HURT_MAX := Spread.HURT_MAX
+const THIN := Spread.THIN        # low air
+const NO_FIRE := Spread.NO_FIRE  # too thin for a fire
 const LOW_PACE := 0.65
-const ROOMS := {"bridge": "Bridge", "hab": "Crew quarters", "cargo": "Hold", "bay": "Shuttle bay", "engine": "Engine room", "med": "Med bay", "crew": "Crew bay", "cell": "Brig", "hall": "Cabin"}
 
 var room                         # hangar.gd
 var g
 var ship                         # its ShipLayout
 var dm                           # flight/damage.gd
+var sp                           # flight/spread.gd
 var free: Array = []             # deck you can walk to: half-tile nodes
 var holes: Array = []            # {id, p, r, w}
 var fires: Array = []            # {id, p, w}
@@ -64,7 +59,7 @@ var work := {}                   # what you are doing: {id, kind, p, r, t}
 var prog := {}                   # spot id -> 0..1 done
 var step_of := {}                # fuse id -> 0 burnt, 1 pulled, 2 new one in
 var shut_t := {}                 # fuse id -> seconds its closed lid still shows
-var breath := HELMET_AIR
+var breath := Spread.HELMET_AIR
 var warned := ""
 var bits: Array = []             # {n, p, z, v, vz, t, life, s}
 var acc := 0.0
@@ -75,15 +70,13 @@ func _init(r):
 	g = r.g
 	ship = r.ship
 	dm = g.damage
+	sp = dm.spread
 	rng.seed = 811
 	_plan_rooms()
 	if not room.aboard:
-		for w in dm.wounds():
-			w.f = 0.0                    # the ground crew saw to it
+		sp.port()                        # the ground crew saw to the fires
 	place()
 	breath = breath_max()
-	if room.aboard:
-		_settle_air()
 
 func done():
 	dm.places = {}
@@ -148,7 +141,7 @@ func _spot(p: Vector2, taken: Array, r: float) -> Vector2:
 	return p
 
 func _sig() -> int:
-	return hash(dm.wounds().map(func(w): return [w.s, w.x, w.y, roundi(float(w.k) * 12.0), w.p, float(w.f) > 0.0]))
+	return hash([dm.wounds().map(func(w): return [w.s, w.x, w.y, roundi(float(w.k) * 12.0), w.p, float(w.f) > 0.0]), dm.fires().map(func(f): return f.s)])
 
 ## Find each hole and fire its place on the deck.
 func place():
@@ -160,7 +153,7 @@ func place():
 	fires.clear()
 	tiles.clear()
 	dm.places = {}
-	if dm.wounds().is_empty():
+	if dm.wounds().is_empty() and dm.fires().is_empty():
 		return
 	if free.is_empty():
 		_walk_deck()
@@ -174,6 +167,8 @@ func place():
 		var p: Vector2 = old[id] if old.has(id) else _spot(over(w), taken, r)
 		taken.append([p, r])
 		holes.append({"id": id, "p": p, "r": r, "w": w})
+		if room.aboard:
+			w.r = room_at(p)
 		dm.places[id] = p
 		if not w.p:
 			for c in range(floori((p.x - r * 1.9 - ship.o.x) / T), floori((p.x + r * 1.9 - ship.o.x) / T) + 1):
@@ -181,29 +176,32 @@ func place():
 					if not tiles.has(Vector2i(c, q)):
 						tiles[Vector2i(c, q)] = []
 					tiles[Vector2i(c, q)].append(holes.back())
-	for h in holes:
-		if float(h.w.f) > 0.0:
-			var id2 := "fire:%d" % int(h.w.s)
-			var mid: Vector2 = ship.tile(ship.cc, ship.deck * 0.55)
-			var p2: Vector2 = old[id2] if old.has(id2) else _spot(h.p + (mid - h.p).normalized() * 26.0, taken, 12.0)
-			taken.append([p2, 12.0])
-			fires.append({"id": id2, "p": p2, "w": h.w})
-			dm.places[id2] = p2
+	for f in dm.fires():
+		var id2 := "fire:%d" % int(f.s)
+		var mid := middle(sp.room_of(f) if room.aboard else 0)
+		var from: Vector2 = dm.places["hole:%d" % int(f.s)] if dm.places.has("hole:%d" % int(f.s)) else mid
+		var p2: Vector2 = old[id2] if old.has(id2) else _spot(from + (mid - from).limit_length(26.0), taken, 12.0)
+		taken.append([p2, 12.0])
+		fires.append({"id": id2, "p": p2, "w": f})
+		dm.places[id2] = p2
+
+## The middle of a room's deck.
+func middle(i: int) -> Vector2:
+	var rm: Dictionary = rooms[clampi(i, 0, rooms.size() - 1)]
+	return ship.tile(ship.cc, (float(rm.r0) + float(rm.r1)) * 0.5)
 
 # ------------------------------------------------------------------- rooms
 
 func _plan_rooms():
-	var shut: Array = dm.st().get("shut", []) if room.aboard else []
-	var r0 := 0
-	for r in ship.hatches + [ship.deck]:
-		var kind := str(ship.rows[r - 1][2])
-		rooms.append({"name": str(ROOMS.get(kind, "Cabin")), "r0": r0, "r1": r, "air": 1.0})
-		if r < ship.deck:
-			var is_shut: bool = shut.has(int(r))
-			doors.append({"r": int(r), "p": ship.tile(ship.cc, r), "shut": is_shut, "k": 1.0 if is_shut else 0.0})
-		r0 = r
-	if rooms.size() == 1:
-		rooms[0].name = "Cabin"
+	if room.aboard:
+		sp.plan(ship)
+		rooms = sp.rooms
+		doors = sp.doors
+	else:
+		rooms = Spread.rooms_of(ship)
+		doors = Spread.doors_of(rooms)
+	for d in doors:
+		d.p = ship.tile(ship.cc, d.r)
 
 func room_at(p: Vector2) -> int:
 	var y: float = (p.y - ship.o.y) / T
@@ -216,25 +214,7 @@ func air_at(p: Vector2) -> float:
 	return float(rooms[room_at(p)].air) if room.aboard else 1.0
 
 func step_air(dt: float):
-	var d: Array = rooms.map(func(rm): return (1.0 - float(rm.air)) * SUPPLY)
-	for h in holes:
-		if not h.w.p:
-			d[room_at(h.p)] -= LEAK * (0.45 + 0.55 * float(h.w.k))
-	for i in range(doors.size()):
-		if not doors[i].shut:
-			var f := (float(rooms[i].air) - float(rooms[i + 1].air)) * FLOW
-			d[i] -= f
-			d[i + 1] += f
-	for i in range(rooms.size()):
-		rooms[i].air = clampf(float(rooms[i].air) + float(d[i]) * dt, 0.0, 1.0)
-
-## What is left by the time you get up from the seat.
-func _settle_air():
-	var age := 0.0
-	for w in dm.open_wounds():
-		age = maxf(age, float(w.t))
-	for i in range(int(minf(age, 60.0) / 0.25)):
-		step_air(0.25)
+	sp.step_air(dt)
 
 func toggle(i: int):
 	var d: Dictionary = doors[i]
@@ -254,22 +234,14 @@ func blocks(box: Rect2) -> bool:
 # --------------------------------------------------------------------- you
 
 func suited() -> bool:
-	var h := str(g.personal.look().get("helmet", ""))
-	return h != "" and not g.personal.bareheaded() and not g.personal.is_clothes("helmet", h)
+	return sp.suited()
 
 func breath_max() -> float:
-	return HELMET_AIR if suited() else BREATH
+	return Spread.HELMET_AIR if suited() else Spread.BREATH
 
 ## How fast you walk: slower with nothing to breathe.
 func pace() -> float:
 	return LOW_PACE if room.aboard and breath <= 0.0 and air_at(room.player.p) < THIN else 1.0
-
-func _hurt(amt: float):
-	if g.get("roles") == null or (g.get("devmode") != null and g.devmode.god()):
-		return
-	var top: float = g.personal.max_hp() * HURT_MAX
-	if g.roles.injury() < top:
-		g.roles.set_injury(minf(top, g.roles.injury() + amt))
 
 func _step_you(dt: float):
 	var p: Vector2 = room.player.p
@@ -280,7 +252,7 @@ func _step_you(dt: float):
 			g.audio.play("alert", Vector2.ZERO, -8.0)
 			g.notify("Hardly any air in here: %s" % ("your helmet has %d s" % int(breath) if suited() else "you have no helmet on. Seal the hole or get behind a door"), Color("#7fd8ff"))
 		if breath <= 0.0:
-			_hurt(GASP * dt)
+			sp.hurt_you(Spread.GASP * dt)
 			if warned == "in":
 				warned = "out"
 				g.notify("Out of air: get to a room that has some", Color("#ff8a4a"))
@@ -290,7 +262,7 @@ func _step_you(dt: float):
 			warned = ""
 	for f in fires:
 		if p.distance_to(f.p) < FIRE_R:
-			_hurt(BURN * dt)
+			sp.hurt_you(BURN * dt)
 
 # -------------------------------------------------------------------- work
 
@@ -402,7 +374,6 @@ func step(dt: float):
 		dm._age(dt)                       # (in space damage.gd step() does)
 	_step_work(dt)
 	if room.aboard:
-		step_air(dt)
 		_step_you(dt)
 		for f in fires:
 			if air_at(f.p) < NO_FIRE:
@@ -650,6 +621,9 @@ func draw(v):
 	for d in doors:
 		if float(d.k) > 0.02:
 			v.put(ship.mk("door", str(ship.rows[int(d.r) - 1][2])), d.p, 0.0, 1.0, Voxel.cut(PLAIN, clampf(float(d.k), 0.36, 0.999)) if float(d.k) < 1.0 else PLAIN, 0.0, d.p.y + 0.2)
+	if room.aboard and (sp.crit() > 0.0 or sp.heat() > 0.0) and not sp.dark():
+		var beat := 0.5 + 0.5 * sin(t * (6.0 if sp.crit() <= 0.0 else (12.0 if sp.crit() > 8.0 else 24.0)))
+		v.add_light(ship.tile(ship.cc, ship.deck - 0.8), Z + 20.0, 170.0, Color(1.0, 0.2, 0.1), (0.5 + 1.6 * beat) * maxf(sp.heat(), 1.0 if sp.crit() > 0.0 else 0.0))
 	if room.aboard and not dm.open_wounds().is_empty():
 		var rm: Dictionary = rooms[room_at(room.player.p)]
 		if float(rm.air) < 0.85:                    # the alarm lamp of the room you are in

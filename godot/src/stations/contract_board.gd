@@ -27,6 +27,7 @@ const Kiosk := preload("res://src/ui/kiosk.gd")
 const Tiers := preload("res://src/careers/tiers.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const App := preload("res://src/ui/app_contracts.gd")
+const Stage3D := preload("res://src/ui/stage3d.gd")
 
 ## Career order down the BOARD tab.
 const RUN_W := 380.0              # the run card, inside the panel
@@ -37,6 +38,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 	var tab := "board"
 	var sel := ""
 	var show_locked := false
+	var card_stage             # the picked job's, on its card
 
 	func _init(game, r, k := "legal"):
 		key = k
@@ -176,6 +178,11 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 
 	func rebuild():
 		clear()
+		list_stage().begin()
+		_fill()
+		row_stage.finish()
+
+	func _fill():
 		heading("BACK ROOM" if key == "illegal" else "CONTRACT BOARD", place())
 		var gr = g.get("ground")
 		if key == "illegal" and gr != null and gr.hidden_lock() != "":
@@ -213,7 +220,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			box.add_child(App.stripe_row(g, e, str(e.key) == sel, func():
 				sel = str(e.key)
 				g.audio.play("tick", Vector2.ZERO)
-				rebuild()))
+				rebuild(), row_stage))
 			if str(e.key) == sel:
 				pick = e
 		if not locked.is_empty():
@@ -241,23 +248,33 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		card.add_theme_constant_override("separation", 2)
 		# desktop: pinned above the bars; touch, and a run's long card: at the
 		# end of the list (scrolls)
+		if card_stage == null or not is_instance_valid(card_stage):
+			card_stage = Stage3D.new(g)
+		card_stage.begin()
+		var both := Stage3D.under(card_stage, card, true)
 		var long: bool = App.HuntCard.wants(g, e)
 		if g.touch or e.has("run") or long:
-			box.add_child(card)
+			box.add_child(both)
 		else:
-			actions.add_child(card)
-		card.add_child(Kiosk.caps(g, "%s · %s" % [str(cat[0]), "ACTIVE" if e.active else "ON OFFER"], (cat[1] as Color).lightened(0.2)))
+			actions.add_child(both)
+		# what it is about, in 3D beside its title and story
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 12)
+		card.add_child(top)
+		var named: bool = e.get("gm") is Dictionary and e.gm.has("named")
+		top.add_child(App.hero(g, card_stage, e, Vector2(200, 200 if named else 150)))
+		var words := VBoxContainer.new()
+		words.add_theme_constant_override("separation", 2)
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(words)
+		words.add_child(Kiosk.caps(g, "%s · %s" % [str(cat[0]), "ACTIVE" if e.active else "ON OFFER"], (cat[1] as Color).lightened(0.2)))
 		var t: Label = g.ui.title_lbl(str(e.title).to_upper(), 16, Style.WHITE)
 		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		t.custom_minimum_size.x = 80.0
-		card.add_child(t)
-		# a named boss: who you are after, in the armour and with the gun
-		var pic: Control = g.bosses.portrait(e.gm, Vector2(0, 140 if e.has("run") else 210)) if e.get("gm") is Dictionary else null
-		if pic != null:
-			card.add_child(pic)
+		words.add_child(t)
 		if str(e.desc) != "":
-			card.add_child(para(str(e.desc), Style.TEXT))
+			words.add_child(para(str(e.desc), Style.TEXT))
 		if e.has("run"):
 			card.add_child(App.RunCard.build(g, str(e.run), RUN_W))
 		if long:
@@ -287,12 +304,21 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		var pay := HBoxContainer.new()
 		pay.add_theme_constant_override("separation", 8)
 		pay.add_child(Kiosk.caps(g, "REWARD", Style.DIM))
-		var note: Label = g.ui.lbl("paid on completion", 8, Style.DIM)
+		var parts: Array = App.reward_parts(str(e.reward))
+		var sum := str(parts[0]) if not parts.is_empty() else str(e.reward)
+		var wares := App.reward_tiles(g, card_stage, e)
+		if wares != null:
+			parts.erase(g.db.mats_text(e.job.reward.items))
+		var note: Label = g.ui.lbl("paid on completion" if parts.size() < 2 else " · ".join(parts.slice(1)), 8, Style.DIM)
+		note.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		note.clip_text = true
 		pay.add_child(note)
-		pay.add_child(g.ui.title_lbl(str(e.reward), 16, Style.GOLD))
+		pay.add_child(g.ui.title_lbl(sum, 16, Style.GOLD))
 		card.add_child(pay)
+		if wares != null:
+			card.add_child(wares)
+		card_stage.finish()
 		if str(e.lock) != "" and (not e.active or e.has("run")):
 			card.add_child(para(str(e.lock), Style.BAD))
 		var k: String = str(e.key)
@@ -302,7 +328,7 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 			rebuild()
 		if e.accept is Callable:
 			var acc: Callable = e.accept
-			var a := action("Accept: %s" % str(e.reward), func():
+			var a := action("Accept: %s" % sum, func():
 				acc.call()
 				g.audio.play("collect", Vector2.ZERO)
 				rebuild())

@@ -8767,7 +8767,7 @@ func _crash_hub(speed: float) -> float:
 	var before: float = cb.flag_hp() + pl.shield("f") + pl.shield("r")
 	g.S.velocity = Vector2(0, -speed)
 	g.S.player = g.ship.collide(Vector2(0, float(g.ship.bodies(int(g.S.current))[0][1]) + g.ship.SHIP_R - 4.0), 0.016)
-	if cb.flag_down():
+	if cb.flag_down() or g.damage.spread.crit() > 0.0:
 		return INF
 	return before - (cb.flag_hp() + pl.shield("f") + pl.shield("r"))
 
@@ -8972,7 +8972,8 @@ func test_collisions_v28():
 		g.exchange.appr = {}
 		g.S.player = Vector2(0, 400)
 	# last, since dying moves you to the med bay
-	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can destroy the ship")
+	ok(_crash_hub(top * 2.6) == INF, "collisions: a full-boost head-on crash can cost you the ship")
+	g.damage.repaired()
 	g.S.relaunch = 0.0
 	g.S.flag_hp = cb.flag_max()
 
