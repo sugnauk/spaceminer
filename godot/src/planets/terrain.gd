@@ -271,6 +271,7 @@ func _make(c: Vector2i) -> Dictionary:
 	var deck := str(map.get("kind", "")) == "city"
 	mt.set_shader_parameter("deck", 1 if deck else 0)
 	mt.set_shader_parameter("tiers", _tiers(c))
+	mt.set_shader_parameter("paving", int(map.get("paving", 0)) if deck else 0)
 	mt.set_shader_parameter("river_liq", int(map.get("liquid", 1)))
 	if deck and bool(map.get("whole", false)):
 		mt.set_shader_parameter("tidy", load("res://src/planets/city_wear.gd").tidy(map, Rect2i(c * CHUNK, Vector2i(CHUNK, CHUNK))))
