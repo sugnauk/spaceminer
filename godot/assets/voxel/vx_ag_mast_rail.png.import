@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://diuyuphr3rda0"
-path="res://.godot/imported/vx_ag_mast_screen.png-31266eb7ca5cbe4ca9c99d7ba1f82146.ctex"
+uid="uid://b3yhf4h4rkgcc"
+path="res://.godot/imported/vx_ag_mast_rail.png-21224a056b68c7cc551f2c7de934f6c9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_ag_mast_screen.png"
-dest_files=["res://.godot/imported/vx_ag_mast_screen.png-31266eb7ca5cbe4ca9c99d7ba1f82146.ctex"]
+source_file="res://assets/voxel/vx_ag_mast_rail.png"
+dest_files=["res://.godot/imported/vx_ag_mast_rail.png-21224a056b68c7cc551f2c7de934f6c9.ctex"]
 
 [params]
 

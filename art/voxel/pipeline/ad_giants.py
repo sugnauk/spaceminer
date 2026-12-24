@@ -12,7 +12,7 @@ which is why a tall one comes in parts.
 
 | Model | What |
 |---|---|
-| vx_ag_forge_base, _stack, _frame | furnace city: two blast stacks pouring metal either side of a banner in a red-hot frame |
+| vx_ag_forge_base, _stack, _frame | furnace city: two banked blast stacks either side of a banner in an iron frame |
 | vx_ag_frost_base, _back, _rim | dome city: a banner frozen into a slab of ice |
 | vx_ag_pavise_tower, _beam | walled city: two beacon towers with a war banner slung between |
 | vx_ag_crane_base, _leg, _beam, _trolley, _board | harbour city: a gantry crane with a hoarding on its hook |
@@ -65,7 +65,7 @@ def pour(m, x0, y0, z0, x1, y1, z1, seed):
 
 
 def forge_base():
-    """The plinth in the lava: basalt piers, a hot gutter along its front."""
+    """The plinth in the lava: basalt piers, a dull gutter along its front."""
     m = V.Model(200, 52, 24)
     rough(m, 0, 5, ("ter_basalt", "ter_scorch"), 3, 5)
     m.box(-94, -18, 0, 94, 20, 11, "ter_basalt")
@@ -80,17 +80,21 @@ def forge_base():
                 m.box(x + 4 + k * 2 + 0.5, -20, 2, x + 5 + k * 2 + 0.5, -18, 10, "opt_iron2")
     for x0, x1 in ((-60, -12), (12, 60)):                     # the gutters from the stacks to the spout in the middle
         m.box(x0, -15, 13, x1, -9, 16, "opt_iron")
-        m.box(x0, -14, 15, x1, -10, 16, "fire_yellow")
+        m.box(x0, -13, 15, x1, -11, 16, "fire_deep")
     m.box(-13, -24, 8, 13, -8, 17, "opt_iron")
-    m.box(-10, -23, 16, 10, -9, 17, "fire_yellow")
-    pour(m, -7, -25, 0, 7, -23, 16, 2)                        # and over the edge
+    m.box(-10, -23, 16, 10, -9, 17, "opt_iron2")
+    m.box(-3, -23, 16, 3, -9, 17, "fire_orange")
+    pour(m, -3, -25, 0, 3, -23, 16, 2)                        # and a thin run over the edge
     m.box(-10, -26, 0, -7, -22, 18, "opt_yellow2")
     m.box(7, -26, 0, 10, -22, 18, "opt_yellow2")
     return m
 
 
+CUT = 38                         # voxels; ad_giants.gd RIM is what is left of the 166 to its rim
+
+
 def forge_stack():
-    """A blast stack: banded iron, stoves at its foot, metal poured down the front."""
+    """A blast stack: banded iron, a few slits lit, no taller than the banner."""
     m = V.Model(54, 54, 176)
     m.cylinder((0, 0, 0), 24, 14, "z", "ter_basalt")
     m.cylinder((0, 0, 14), 21, 52, "z", "opt_iron", r2=18)
@@ -99,31 +103,25 @@ def forge_stack():
     m.cylinder((0, 0, 156), 13, 10, "z", "opt_iron2", r2=19)
     m.cylinder((0, 0, 166), 19, 4, "z", "copper")
     m.cylinder((0, 0, 168), 15, 4, "z", 0)
-    m.cylinder((0, 0, 165), 15, 3, "z", "liq_lava")
+    m.cylinder((0, 0, 165), 15, 3, "z", "ter_scorch")         # ash, with embers in the middle
     X, Y, Z = np.broadcast_arrays(*m._grid())
     R = np.hypot(X, Y)
+    ash = (m.g == V.M["ter_scorch"]) & (Z > 164)
+    m.fill(ash & (F.noise3(m.g.shape, 5, 6) - R * 0.03 > 0.28), "fire_deep")
     on = m.g > 0
     ang = np.arctan2(X, -Y)
     for z in (14, 38, 64, 84, 104, 124, 144):                 # bands, with rivets
         r = float(R[on & (np.abs(Z - z - 1) < 1)].max())
         m.cylinder((0, 0, z), r + 1.5, 3, "z", "copper")
         m.fill((np.abs(Z - z - 1.5) < 0.6) & (R > r + 0.6) & (R < r + 2) & (np.abs(ang * 8 / math.pi % 1 - 0.5) < 0.12), "opt_iron2")
-    for z in (46, 74, 94, 114, 134):                          # slits, the fire behind them
+    for z in (46, 134):                                       # slits, a low fire behind them
         hot = on & (R > 9) & (np.abs(ang) > 0.5) & (np.abs(ang) < 1.35) & (Z > z) & (Z < z + 7) & (np.abs(ang * 14 / math.pi % 1 - 0.5) < 0.24)
-        m.fill(hot & (m.g > 0), "fire_orange")
-        m.fill(hot & (Z < z + 3), "fire_yellow")
+        m.fill(hot & (m.g > 0), "fire_deep")
+        m.fill(hot & (Z < z + 3), "fire_orange")
     rnd = random.Random(4)
     for _ in range(60):                                       # plates and soot
         a, z = rnd.uniform(-1.6, 1.6), rnd.uniform(16, 150)
         m.fill((np.abs(ang - a) < 0.16) & (np.abs(Z - z) < rnd.uniform(2, 5)) & np.isin(m.g, (V.M["opt_iron"], V.M["ter_basalt"])), rnd.choice(("opt_iron2", "ter_scorch", "rust2")))
-    # the tap high on the front, its fall and the runner that catches it
-    m.box(-7, -24, 98, 7, -10, 101, "opt_iron")
-    m.box(-7, -24, 101, -5, -10, 106, "opt_yellow2")
-    m.box(5, -24, 101, 7, -10, 106, "opt_yellow2")
-    m.box(-5, -24, 100, 5, -8, 103, "fire_yellow")
-    pour(m, -5, -25, 12, 5, -22, 103, 8)
-    m.box(-9, -27, 10, 9, -18, 15, "opt_iron")
-    m.box(-7, -26, 14, 7, -19, 16, "fire_yellow")
     for sx in (-1, 1):                                        # the ladder and a down pipe
         line3(m, (sx * 19, -14, 14), (sx * 15, -11, 150), "pipe", r=1.6)
     for z in range(20, 150, 5):
@@ -132,12 +130,13 @@ def forge_stack():
     m.cylinder((0, 0, 118), 21, 2, "z", "opt_iron2")          # the gallery
     m.fill((np.abs(R - 20.4) < 0.8) & (Z > 120) & (Z < 126) & (np.abs(ang * 12 / math.pi % 1 - 0.5) < 0.16), "opt_yellow2")
     m.fill((np.abs(R - 20.4) < 0.8) & (Z > 125) & (Z < 127), "opt_yellow")
-    m.box(-7, -24, 118, 7, -14, 128, 0)
-    return m
+    out = V.Model(54, 54, 176 - CUT)                          # a length taken out of its middle
+    out.g[:, :, :] = np.concatenate((m.g[:, :, :68], m.g[:, :, 68 + CUT:]), axis=2)
+    return out
 
 
 def forge_frame():
-    """What the banner hangs in (87 x 140 voxels of it): iron with a red-hot
+    """What the banner hangs in (87 x 140 voxels of it): iron with a dull
     inner rim, a crown of teeth and lamps."""
     m = V.Model(98, 16, 160)
     m.box(-47, 0, 0, 47, 6, 150, "opt_iron2")
@@ -146,9 +145,9 @@ def forge_frame():
     m.box(-47, -4, 0, 47, 6, 4, "opt_iron")
     m.box(-47, -4, 147, 47, 6, 153, "opt_iron")
     for x in (-44.5, 43.5):
-        m.box(x - 0.5, -2, 3, x + 1.5, 0, 148, "fire_yellow")
-    m.box(-44, -3, 146, 44, 0, 147.5, "fire_yellow")
-    m.box(-44, -5, 4, 44, 0, 5, "fire_orange")
+        m.box(x - 0.5, -2, 3, x + 1.5, 0, 148, "copper")
+    m.box(-44, -3, 146, 44, 0, 147.5, "copper")
+    m.box(-44, -5, 4, 44, 0, 5, "fire_deep")
     for x in range(-42, 44, 12):
         m.box(x, -5, 149, x + 4, 5, 157, "copper")
         m.box(x + 1, -6, 151, x + 3, -4, 154, "molten")
@@ -562,59 +561,46 @@ def globe_base():
 
 
 def mast_base():
-    m = V.Model(150, 54, 26)
-    for x, r in ((-52, 14), (52, 14), (0, 22)):               # moored drums
-        m.cylinder((x, 0, 0), r, 9, "z", "umbra_black")
-        m.cylinder((x, 0, 6), r + 1, 2, "z", "neon_cyan" if x else "neon_pink")
-    m.box(-70, -12, 9, 70, 12, 14, "gunmetal2")
-    m.box(-71, -13, 13, 71, 13, 15, "steel2")
-    for x in range(-64, 66, 16):
-        m.box(x, -14, 9, x + 8, -12, 12, "cyan_dim")
-    m.box(-16, -14, 14, 16, 14, 24, "gunmetal")
-    m.box(-12, -15, 16, 12, -13, 21, "neon_pink")
+    """A low stone pier for the two masts, one line of light round it."""
+    m = V.Model(156, 46, 16)
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    def pier(g, h):
+        return (np.clip(np.abs(X) - 55, 0, None) ** 2 + Y ** 2 < (19 - g) ** 2) & (Z < h)
+    m.fill(pier(0, 9), "steel2")
+    m.fill(pier(-1, 5) & (Z > 3), "cyan_dim", )
+    m.fill(pier(2, 10) & (Z >= 9), "gunmetal2")
+    for x in (-67, 67):                                       # the feet of the masts
+        m.box(x - 5, -4, 9, x + 5, 6, 13, "steel")
     return m
 
 
 def mast_pole():
-    m = V.Model(54, 30, 186)
-    for x in (-19, 19):
-        m.box(x - 4, -2, 0, x + 4, 8, 174, "gunmetal2")
-        m.box(x - 1, -3, 0, x + 1, -1, 172, "umbra_seam")
-    for z in range(4, 172, 16):
-        line3(m, (-19, 4, z), (19, 4, z + 16), "steel2", r=1.4)
-        line3(m, (19, 4, z), (-19, 4, z + 16), "steel2", r=1.4)
-    m.box(-25, -4, 170, 25, 10, 176, "steel2")
-    m.box(-1, 2, 176, 1, 4, 183, "steel")
-    m.box(-2, 1, 182, 2, 5, 184, "lamp_red")
+    """One of the pair: a slim mast, its lamp on top."""
+    m = V.Model(16, 14, 200)
+    m.box(-2.5, -1, 0, 2.5, 4, 186, "steel2")
+    m.box(-1, -2, 0, 1, -1, 184, "steel")
+    m.box(-3.5, -2, 186, 3.5, 5, 188, "steel")
+    m.box(-1, 1, 188, 1, 3, 195, "steel")
+    m.box(-1, 1, 195, 1, 3, 197, "lamp_red")
     return m
 
 
-def mast_screen(a="neon_cyan", b="neon_pink"):
-    """A screen (126 x 79 voxels of banner) in two colours of tube."""
-    m = V.Model(138, 14, 90)
-    m.box(-66, 0, 0, 66, 6, 86, "umbra_black")
-    m.box(-67, -3, 0, 67, 6, 3, "gunmetal")
-    m.box(-67, -3, 83, 67, 6, 86, "gunmetal")
+def mast_rail():
+    """What a banner hangs between: a thin rail with a clamp at each mast."""
+    m = V.Model(142, 10, 8)
+    m.box(-67, 0, 2, 67, 2, 4, "steel2")
     for s in (-1, 1):
-        m.box(min(s * 67, s * 64), -3, 0, max(s * 67, s * 64), 6, 86, "gunmetal")
-    m.box(-67, -5, 86, 20, -3, 88, a)
-    m.box(-69, -5, 30, -67, -3, 88, a)
-    m.box(-20, -5, 1, 67, -3, 3, b)
-    m.box(67, -5, 1, 69, -3, 58, b)
-    for x in range(-60, 62, 20):
-        m.box(x, 0, 86, x + 6, 5, 88, "steel2")
+        m.box(s * 67 - 3.5, -3, 0, s * 67 + 3.5, 3, 6, "steel")
+    for x in (-44, 44):
+        m.box(x - 1.5, -2, 1, x + 1.5, 2, 5, "steel")
     return m
-
-
-def mast_screen_v2():
-    return mast_screen("neon_violet", "neon_amber")
 
 
 OWN = {"vx_ag_frost": "kraken", "vx_ag_amber": "nest"}        # whose colours a design borrows (voxlib.py BOOKS)
 MODELS = {"vx_ag_" + f.__name__: f for f in (
     forge_base, forge_stack, forge_frame, prism_back, prism_side, prism_front, frost_base, frost_back, frost_rim, pavise_tower, pavise_beam,
     crane_base, crane_leg, crane_beam, crane_trolley, crane_board, amber_base, amber_back, amber_rim, globe_base, globe_back, globe_front,
-    mast_base, mast_pole, mast_screen, mast_screen_v2)}
+    mast_base, mast_pole, mast_rail)}
 
 
 def main():
