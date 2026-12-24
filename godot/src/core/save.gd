@@ -3,6 +3,7 @@ extends RefCounted
 ## saves and bounded offline progression.
 
 const Refit := preload("res://src/core/refit.gd")
+const BeltPack := preload("res://src/core/belt_pack.gd")
 
 var g
 const PATH := "user://beltbreaker.save"
@@ -38,31 +39,236 @@ var pre_atlas := false           # the last load found a pre-atlas save and star
 func _init(game):
 	g = game
 
+## Saves found to come from a newer version of the game (load_game). They are
+## never written over: the game you play here goes into a file of its own.
+var newer := {}
+var at := ""                     # tests: play this file instead of your own
+
 ## The save being played: your own, or developer mode's test game.
 func here() -> String:
-	return TEST_PATH if bool(g.settings.get(TEST, false)) else PATH
+	var p: String = at if at != "" else TEST_PATH if bool(g.settings.get(TEST, false)) else PATH
+	while newer.has(p):
+		p = p.get_basename() + ".older.save"
+	return p
 
+# --------------------------------------------------------------- writing
+
+## Writing a save is a job in small steps, so an autosave can be spread over
+## many frames (step()) while save() runs them all at once:
+##   pack   every belt into columns (belt_pack.gd), nearly all of the work
+##   press  the state, as bytes, is compressed a block at a time
+##   write  the blocks go to <save>.tmp
+##   check  the .tmp is read back and must hold the same bytes
+##   decode and those bytes must come back as a save
+##   swap   .bak1 -> .bak2, save -> .bak1, .tmp -> save
+## Until the swap nothing but the .tmp has been touched, so a full disk costs
+## you this save and never an older one.
+var job := {}                    # the save being written: {path, step, packs, todo, hold, bytes, blocks}
+var failed := false              # the last save could not be written
+var told := false                # and you have been told
+
+## Save completely, straight away.
 func save(path := here()) -> bool:
-	g.S.version = VERSION
-	g.S.time_saved = Time.get_unix_time_from_system()
+	begin(path)
+	return saving() and finish()
+
+## Start writing a save; step() carries it on. `hold`: pack, but wait for
+## finish() to write (scenes.gd: the moment before a fight you can't save in).
+func begin(path := here(), hold := false):
+	job = {}
+	if newer.has(path):
+		return
+	job = {"path": path, "S": g.S, "step": "pack", "packs": {}, "todo": [], "hold": hold, "bytes": PackedByteArray(), "blocks": []}
+	job.todo = _unpacked()
+
+func saving() -> bool:
+	return not job.is_empty()
+
+## Forget a save that is half done. Its file was never touched.
+func drop():
+	if saving() and str(job.step) in ["check", "decode", "swap"]:
+		_remove(str(job.path) + ".tmp")
+	job = {}
+
+## Carry the job on for about `usec` microseconds.
+func step(usec: int):
+	if job.is_empty():
+		return
+	if not is_same(job.S, g.S):          # another game was loaded meanwhile
+		drop()
+		return
+	if str(job.step) == "pack":
+		var until := Time.get_ticks_usec() + usec
+		if job.todo.is_empty():
+			job.todo = _unpacked()       # worlds reached since
+		while not job.todo.is_empty():
+			var b: BeltPack = job.packs[int(job.todo[0])]
+			b.step(until)
+			if not b.done():
+				return
+			job.todo.pop_front()
+			if Time.get_ticks_usec() >= until:
+				return
+		if job.hold:
+			return
+	elif str(job.step) == "press":
+		_press(Time.get_ticks_usec() + usec)
+		return
+	_advance()
+
+## Do all that is left of the job now, or a whole save if there is none.
+## True once the save is on disk.
+func finish() -> bool:
+	if job.is_empty():
+		begin()
+		if job.is_empty():
+			return false
+	while not job.is_empty():
+		if str(job.step) == "pack":
+			for wi in job.packs:
+				job.packs[wi].all()
+			for wi in _unpacked():
+				job.packs[wi].all()
+		elif str(job.step) == "press":
+			_press(-1)
+			continue
+		_advance()
+	return not failed
+
+## Worlds with a belt that this job has not packed: starts a pack for each.
+## The one you are at, and any your fleets mine, come last: least changes in
+## them before the file is written.
+func _unpacked() -> Array:
+	var quiet: Array = []
+	var busy: Array = []
+	for wi in range(g.S.worlds.size()):
+		var w = g.S.worlds[wi]
+		if job.packs.has(wi) or not _has_belt(w):
+			continue
+		job.packs[wi] = BeltPack.new(w.rocks)
+		if _changes(wi):
+			busy.append(wi)
+		else:
+			quiet.append(wi)
+	return quiet + busy
+
+func _has_belt(w) -> bool:
+	return w is Dictionary and w.get("rocks", []) is Array and not (w.get("rocks", []) as Array).is_empty()
+
+func _changes(wi: int) -> bool:
+	return wi == int(g.S.current) or not (g.S.worlds[wi].get("units", []) as Array).is_empty()
+
+func _advance():
+	var path: String = job.path
 	var tmp := path + ".tmp"
-	# compressed: a late game with many generated rings is about a fifth of
-	# its raw size (a 19 MB save becomes under 4 MB)
-	var f := FileAccess.open_compressed(tmp, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	var good := true
+	match str(job.step):
+		"pack":
+			g.S.version = VERSION
+			g.S.time_saved = Time.get_unix_time_from_system()
+			job.bytes = _to_bytes(_packed_with(g.S, job.packs))
+			job.packs = {}
+			job.step = "press"
+		"write":
+			good = _write(tmp, job.bytes.size(), job.blocks)
+			job.blocks = []
+			job.step = "check"
+		"check":
+			good = _check(tmp, job.bytes)
+			job.step = "decode"
+		"decode":
+			var s = bytes_to_var(job.bytes.slice(4))
+			good = s is Dictionary and s.get("worlds") is Array
+			job.bytes = PackedByteArray()
+			job.step = "swap"
+		"swap":
+			good = _swap(path)
+			if good:
+				job = {}
+				failed = false
+				told = false
+	if not good:
+		_remove(tmp)
+		job = {}
+		failed = true
+
+## The state as store_var lays it out, so read() is one get_var: the length,
+## then the bytes. (One more byte where the last block would be empty.)
+func _to_bytes(state: Dictionary) -> PackedByteArray:
+	var body := var_to_bytes(state)
+	var out := PackedByteArray()
+	out.resize(4)
+	out.encode_u32(0, body.size())
+	out.append_array(body)
+	if out.size() % BLOCK == 0:
+		out.append(0)
+	return out
+
+## Compress blocks until the clock passes `until` (-1: all of them). A late
+## game with many generated rings is about a fifth of its raw size (a 19 MB
+## save becomes under 4 MB), too much to compress in one frame.
+const BLOCK := 65536
+
+func _press(until: int):
+	while job.blocks.size() * BLOCK < job.bytes.size():
+		var from: int = job.blocks.size() * BLOCK
+		job.blocks.append(job.bytes.slice(from, from + BLOCK).compress(FileAccess.COMPRESSION_ZSTD))
+		if until >= 0 and Time.get_ticks_usec() >= until:
+			return
+	job.step = "write"
+
+## The file FileAccess.open_compressed() would write (it reads this one back):
+## its mark, the method, the block size, the length, the size of every block,
+## the blocks and its mark again.
+func _write(tmp: String, length: int, blocks: Array) -> bool:
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
 	if f == null:
 		return false
-	f.store_var(packed(g.S))
+	var head := "GCPF".to_ascii_buffer()
+	head.resize(16 + blocks.size() * 4)
+	head.encode_u32(4, FileAccess.COMPRESSION_ZSTD)
+	head.encode_u32(8, BLOCK)
+	head.encode_u32(12, length)
+	for i in range(blocks.size()):
+		head.encode_u32(16 + i * 4, blocks[i].size())
+	var good := f.store_buffer(head)
+	for b in blocks:
+		good = good and f.store_buffer(b)
+	good = good and f.store_buffer("GCPF".to_ascii_buffer())
+	f.flush()
+	good = good and f.get_error() == OK
 	f.close()
-	# rotate backups: .bak1 -> .bak2, current -> .bak1, tmp -> current
-	var dir := DirAccess.open(path.get_base_dir())
-	if dir:
-		var name := path.get_file()
-		if FileAccess.file_exists(path + ".bak1"):
-			dir.rename(name + ".bak1", name + ".bak2")
-		if FileAccess.file_exists(path):
-			dir.rename(name, name + ".bak1")
-		dir.rename(name + ".tmp", name)
+	return good
+
+func _check(tmp: String, bytes: PackedByteArray) -> bool:
+	var f := FileAccess.open_compressed(tmp, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	return f != null and f.get_length() == bytes.size() and f.get_buffer(bytes.size()) == bytes
+
+## Rotate the backups and put the new save in place. If any step fails the
+## ones before it are undone.
+func _swap(path: String) -> bool:
+	var moves: Array = []
+	if FileAccess.file_exists(path + ".bak1"):
+		moves.append([path + ".bak1", path + ".bak2"])
+	if FileAccess.file_exists(path):
+		moves.append([path, path + ".bak1"])
+	moves.append([path + ".tmp", path])
+	for i in range(moves.size()):
+		if DirAccess.rename_absolute(moves[i][0], moves[i][1]) != OK:
+			for j in range(i - 1, -1, -1):
+				DirAccess.rename_absolute(moves[j][1], moves[j][0])
+			return false
 	return true
+
+func _remove(path: String):
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+
+## Tell the player, once, that the game is not being saved.
+func warn():
+	if failed and not told:
+		told = true
+		g.notify("The game couldn't be saved. Your last save is still there: check that the disk isn't full", Color("#ff6b4a"))
 
 func read(path: String) -> Dictionary:
 	if not FileAccess.file_exists(path):
@@ -93,6 +299,7 @@ func read(path: String) -> Dictionary:
 ## change to belt generation can't scramble a saved belt). A rock with
 ## extra fields (formation layers and names, contract prizes) keeps those in
 ## `x` by its row; one with a missing or odd field is kept whole in `raw`.
+## belt_pack.gd does the packing.
 const ROCK_B := ["type", "shape"]                         # small ints, one byte each
 const ROCK_I := ["id", "a0"]
 const ROCK_F := ["max", "size", "spin_w", "speed"]        # fixed per rock
@@ -100,93 +307,40 @@ const ROCK_F := ["max", "size", "spin_w", "speed"]        # fixed per rock
 ## for the rocks that changed: ore taken (`amount` below `a0`), damage (`hp`
 ## below `max`), a chipped face, a shove from a blast.
 const ROCK_SPARSE := {"amount": "a0", "hp": "max", "chip": 0.0, "drift": Vector2.ZERO}
-const ROCK_NUM := ["id", "type", "sec", "amount", "a0", "shape", "hp", "max", "chip", "size", "spin", "spin_w", "speed"]
 
 ## A copy of the state to write: worlds with rocks get them packed. Only
 ## the top level, the worlds list and each world dictionary are copied; the
 ## live state is never changed.
 func packed(S: Dictionary) -> Dictionary:
+	var packs := {}
+	for wi in range(S.worlds.size()):
+		if _has_belt(S.worlds[wi]):
+			packs[wi] = BeltPack.new(S.worlds[wi].rocks)
+			packs[wi].all()
+	return _packed_with(S, packs)
+
+func _packed_with(S: Dictionary, packs: Dictionary) -> Dictionary:
 	var out := S.duplicate()
 	var ws: Array = []
-	for w in S.worlds:
-		if w is Dictionary and w.get("rocks", []) is Array and not (w.get("rocks", []) as Array).is_empty():
-			var c: Dictionary = w.duplicate()
-			c.rk = pack_rocks(w.rocks)
-			c.erase("rocks")
-			ws.append(c)
-		else:
+	for wi in range(S.worlds.size()):
+		var w = S.worlds[wi]
+		if not _has_belt(w):
 			ws.append(w)
+			continue
+		var b: BeltPack = packs[wi]
+		if _changes(wi) or b.n + b.raw.size() != w.rocks.size():
+			b.catch_up(w.rocks)             # rocks mined or broken since they were packed
+		var c: Dictionary = w.duplicate()
+		c.rk = b.data()
+		c.erase("rocks")
+		ws.append(c)
 	out.worlds = ws
 	return out
 
-## A rock the columns can hold exactly: every field there, of the usual type.
-func _rock_ok(r) -> bool:
-	if not r is Dictionary:
-		return false
-	for k in ROCK_NUM:
-		if not r.has(k) or not (r[k] is int or r[k] is float):
-			return false
-	if not (r.has("p") and r.p is Vector2 and r.has("drift") and r.drift is Vector2 and r.has("rare") and r.rare is bool):
-		return false
-	return int(r.type) >= 0 and int(r.type) < 255 and int(r.sec) >= -1 and int(r.sec) < 254 and int(r.shape) >= 0 and int(r.shape) < 256
-
 func pack_rocks(rocks: Array) -> Dictionary:
-	var cols := {}
-	for k in ROCK_B:
-		cols[k] = PackedByteArray()
-	for k in ROCK_I:
-		cols[k] = PackedInt32Array()
-	for k in ROCK_F:
-		cols[k] = PackedFloat32Array()
-	var sec := PackedByteArray()
-	var spin := PackedByteArray()        # the turn a rock shows: 256 steps is plenty
-	var p := PackedVector2Array()
-	var rare := PackedByteArray()
-	var sparse := {}
-	for k in ROCK_SPARSE:
-		sparse[k] = {}
-	var extra := {}
-	var raw: Array = []
-	var std := {"rare": true, "p": true, "drift": true}
-	for k in ROCK_NUM:
-		std[k] = true
-	for r in rocks:
-		if not _rock_ok(r):
-			raw.append(r)
-			continue
-		var row: int = p.size()
-		for k in ROCK_B + ROCK_I:
-			cols[k].append(int(r[k]))
-		for k in ROCK_F:
-			cols[k].append(float(r[k]))
-		sec.append(int(r.sec) + 1)
-		spin.append(int(fposmod(float(r.spin), TAU) / TAU * 256.0) % 256)
-		p.append(r.p)
-		rare.append(1 if r.rare else 0)
-		for k in ROCK_SPARSE:
-			var base = ROCK_SPARSE[k]
-			var at = r[base] if base is String else base
-			if r[k] != at:
-				sparse[k][row] = r[k]
-		var x := {}
-		for k in r:
-			if not std.has(k):
-				x[k] = r[k]
-		if not x.is_empty():
-			extra[row] = x
-	cols.sec = sec
-	cols.spin = spin
-	cols.p = p
-	cols.rare = rare
-	cols.n = p.size()
-	for k in ROCK_SPARSE:
-		if not sparse[k].is_empty():
-			cols["s_" + k] = sparse[k]
-	if not extra.is_empty():
-		cols.x = extra
-	if not raw.is_empty():
-		cols.raw = raw
-	return cols
+	var b := BeltPack.new(rocks)
+	b.all()
+	return b.data()
 
 func unpack_rocks(rk) -> Array:
 	var out: Array = []
@@ -232,6 +386,13 @@ func load_game(path := here()) -> bool:
 		var s := read(p)
 		if s.is_empty():
 			continue
+		# a save from a newer version may hold things this one would lose, so
+		# it is refused and left alone, backups too. What you play instead is
+		# kept in <save>.older.save (here()), and picked up again next time.
+		if int(s.get("version", 0)) > VERSION:
+			var mine := path == here()
+			newer[path] = true
+			return mine and load_game(here())
 		# a save from before the atlas is not migrated: it is copied aside as
 		# <save>.pre-atlas (once; nothing is deleted) and a new game starts.
 		# The first save of the new game rotates the old file into .bak1.
@@ -266,6 +427,7 @@ func keep_old(p: String, old_v: int):
 		return
 	copy_file(p, dst)
 
+## Copies a file and reads the copy back. A copy that came out wrong is removed.
 func copy_file(from: String, to: String) -> bool:
 	var src := FileAccess.open(from, FileAccess.READ)
 	if src == null:
@@ -275,14 +437,17 @@ func copy_file(from: String, to: String) -> bool:
 	var out := FileAccess.open(to, FileAccess.WRITE)
 	if out == null:
 		return false
-	out.store_buffer(bytes)
+	var good := out.store_buffer(bytes) and out.get_error() == OK
 	out.close()
-	return true
+	if good and FileAccess.get_file_as_bytes(to) == bytes:
+		return true
+	_remove(to)
+	return false
 
 ## Start fresh (menu): the current save is copied aside as
 ## beltbreaker.fresh-<date>-<time>.save (kept, never rotated away), then the
-## game resets as a brand new one. Returns the backup's path ("" if there
-## was no save to keep). Only the newest FRESH_KEEP backups are kept.
+## game resets as a brand new one. If the backup can't be made nothing is
+## reset. Only the newest FRESH_KEEP backups are kept.
 const FRESH_KEEP := 3
 
 func backup_current(path := here()) -> String:
@@ -303,16 +468,24 @@ func backup_current(path := here()) -> String:
 			dir.remove(olds.pop_front())
 	return dst
 
-func start_fresh() -> String:
-	if not g.smoke:
-		save()
-	var b := backup_current()
+## The game as it is now, saved and backed up. True when it is safe to reset:
+## also when there was no save to lose.
+func back_up_first(path := here()) -> bool:
+	var saved := save(path)
+	if not FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".bak1") and not FileAccess.file_exists(path + ".bak2"):
+		return true
+	return saved and backup_current(path) != ""
+
+## False when the backup failed: the game goes on as it was.
+func start_fresh() -> bool:
+	if not back_up_first():
+		return false
 	if OS.has_feature("web"):
 		# give the browser's file store a moment to take the backup first
 		g.get_tree().create_timer(1.0).timeout.connect(g.reset_progress)
 	else:
 		g.reset_progress()
-	return b
+	return true
 
 ## Bring any older save up to VERSION while keeping its progress.
 func migrate(s: Dictionary) -> Dictionary:
