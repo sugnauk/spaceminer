@@ -2,7 +2,7 @@
 (voxel). Drawn by godot/src/art/landing_gear.gd (STYLES there). Run from the
 repo root, then import in Godot:
 
-    python3 art/voxel/pipeline/gear_legs.py [opt war hlx atl crv umb tid hal sec gaf ths]
+    python3 art/voxel/pipeline/gear_legs.py [opt war hlx atl crv umb tid hal sec gaf ths oru]
 
 vx_gear_<style>_0..11   one foot: 0 folded up in its well, 7 down and hanging,
                         8..11 taking the ship's weight (the hull sinks by SINK
@@ -18,6 +18,7 @@ vx_gear_<style>_0..11   one foot: 0 folded up in its well, 7 down and hanging,
   hal  Halcyon: a slender ivory boat with brass rails and a warm light
   sec  System Security: a white wedge skid, red and blue light bars
   gaf  Unregistered: mismatched plates bolted round a stolen repulsor
+  oru  the Oruun: a slender plum boat with gold rails and gold light
   ths  the Thessil: a seed pod bound in copper, on pink light
 
 The foot stands on the middle of the grid, +x out from the ship and y along
@@ -343,7 +344,20 @@ def ths(k):
     return m
 
 
-STYLES = {"opt": opt, "war": war, "hlx": hlx, "atl": atl, "crv": crv, "umb": umb, "tid": tid, "hal": hal, "sec": sec, "gaf": gaf, "ths": ths}
+ORU_SWAP = {"brass": "gold", "ivory": "oru_lilac", "red2": "oru_plum2", "window": "oru_glow", "window_dim": "oru_glow2"}
+
+
+def oru(k):
+    """Halcyon's boat in the Oruun's colours."""
+    m = hal(k)
+    swap = np.arange(256, dtype=m.g.dtype)
+    for a, b in ORU_SWAP.items():
+        swap[V.M[a]] = V.M[b]
+    m.g = swap[m.g]
+    return m
+
+
+STYLES = {"opt": opt, "war": war, "hlx": hlx, "atl": atl, "crv": crv, "umb": umb, "tid": tid, "hal": hal, "sec": sec, "gaf": gaf, "ths": ths, "oru": oru}
 
 
 def main(only=()):
