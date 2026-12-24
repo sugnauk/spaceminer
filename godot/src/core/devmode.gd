@@ -78,7 +78,7 @@ func start_test() -> bool:
 	if testing():
 		return true
 	if not g.smoke and not g.no_save:
-		if not g.saver.save(g.saver.PATH) or not g.saver.save(g.saver.TEST_PATH):
+		if not g.saver.save() or not g.saver.save(g.saver.TEST_PATH):
 			g.notify("Dev: the test game couldn't be saved, so nothing was changed", WARN)
 			return false
 	g.settings[g.saver.TEST] = true

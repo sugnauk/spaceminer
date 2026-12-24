@@ -181,13 +181,13 @@ const LEGACY := {
 	"--area-only": "--group=area", "--hunts-only": "--group=hunts", "--galaxy-only": "--group=galaxy",
 	"--goals-only": "--group=goals", "--jobs-only": "--only=test_contracts,test_jobs",
 	"--perf-only": "--only=test_perf,test_no_pixel_art", "--autoplay-only": "--only=test_autoplay",
-	"--economy-only": "--only=test_economy_v26",
+	"--economy-only": "--only=test_economy_v26,test_starter_mining",
 }
 var held := {}     # suite objects, held so their callables stay valid
 
 func core_suites() -> Array:
 	return [test_content, test_generation, test_orbit, test_orbit_turns, test_site_lookups, test_conservation, test_formation, test_delivery,
-		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_offline, test_progression, test_plans,
+		test_processing, test_market, test_contracts, test_jobs, test_ship, test_units, test_fleet_scaling, test_save, test_save_failed_write, test_save_fresh_backup, test_save_spread, test_save_on_foot, test_save_newer, test_offline, test_progression, test_plans,
 		test_galaxy, test_fuel, test_roaming, test_layout_v6, test_claims, test_factions, test_regen, test_combat, test_colonies, test_endgame, test_ui_kit, test_exchange, test_loops, test_stress, test_perf, test_no_pixel_art, test_ferries, test_autoplay]
 
 func group_suites(name: String) -> Array:
@@ -201,7 +201,7 @@ func group_suites(name: String) -> Array:
 ## Suites that need a game nothing has touched yet, so they run before the
 ## others: the scripted player's pace shifts with what earlier suites leave in
 ## the modules (its first upgrade came anywhere from 132 to 303 s).
-const FIRST := ["core.test_autoplay"]
+const FIRST := ["core.test_autoplay", "rework.test_starter_mining"]
 func is_first(e: Array) -> bool:
 	return "%s.%s" % [e[0], e[1].get_method()] in FIRST
 
@@ -2560,6 +2560,200 @@ func test_hangar_ops(hg):
 		ok(str(tr.state) == "launching", "once aboard, the ship launches")
 	hg.player.p = keep_p
 	hg.player.seated = keep_seat
+
+## Audit item 2: a save that can't be written leaves every older one alone.
+func clear_saves(path: String):
+	for e in ["", ".bak1", ".bak2", ".tmp"]:
+		var p: String = path + e
+		if DirAccess.dir_exists_absolute(p):
+			for f in DirAccess.get_files_at(p):
+				DirAccess.remove_absolute(p + "/" + f)
+			DirAccess.remove_absolute(p)
+		elif FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+
+func credits_in(path: String) -> float:
+	return float(g.saver.read(path).get("credits", -1.0))
+
+func test_save_failed_write():
+	var path := "user://test_fail.save"
+	clear_saves(path)
+	for c in [1.0, 2.0, 3.0]:
+		g.S.credits = c
+		g.saver.save(path)
+	var kept := func() -> bool: return credits_in(path) == 3.0 and credits_in(path + ".bak1") == 2.0 and credits_in(path + ".bak2") == 1.0
+	ok(kept.call(), "three saves: the newest and two backups")
+	g.S.credits = 4.0
+	# the disk fills up: only part of the file gets there
+	for part in [0.0, 0.01, 0.9]:
+		g.saver.begin(path)
+		while str(g.saver.job.step) != "check":
+			g.saver.step(1000000)
+		var bytes := FileAccess.get_file_as_bytes(path + ".tmp")
+		var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+		f.store_buffer(bytes.slice(0, int(bytes.size() * part)))
+		f.close()
+		ok(not g.saver.finish() and g.saver.failed, "a save cut short is reported as failed (%d%%)" % int(part * 100.0))
+		ok(kept.call() and not FileAccess.file_exists(path + ".tmp"), "and the save and both backups are untouched")
+	# the .tmp can't even be opened
+	DirAccess.make_dir_absolute(path + ".tmp")
+	ok(not g.saver.save(path) and kept.call(), "no file to write to: the save fails and nothing is lost")
+	DirAccess.remove_absolute(path + ".tmp")
+	# a rename that fails half way is undone
+	DirAccess.remove_absolute(path + ".bak2")
+	DirAccess.make_dir_absolute(path + ".bak2")
+	FileAccess.open(path + ".bak2/x", FileAccess.WRITE).close()
+	ok(not g.saver.save(path) and credits_in(path) == 3.0 and credits_in(path + ".bak1") == 2.0, "backups that won't rotate: the save fails and the files stay where they were")
+	clear_saves(path)
+	ok(g.saver.save(path) and not g.saver.failed and credits_in(path) == 4.0, "with room again it saves")
+	clear_saves(path)
+
+## Audit item 3: Start Fresh resets nothing it could not back up.
+func test_save_fresh_backup():
+	var path := "user://test_fresh2.save"
+	clear_saves(path)
+	DirAccess.make_dir_absolute(path + ".tmp")
+	ok(g.saver.back_up_first(path), "no save to lose: a reset is fine, even if nothing can be written")
+	DirAccess.remove_absolute(path + ".tmp")
+	ok(g.saver.save(path), "a save to lose")
+	DirAccess.make_dir_absolute(path + ".tmp")
+	ok(not g.saver.back_up_first(path), "the game as it is can't be saved: no reset")
+	DirAccess.remove_absolute(path + ".tmp")
+	ok(not g.saver.copy_file(path, "user://no_such_folder/x.save"), "a copy that can't be written says so")
+	ok(g.saver.back_up_first(path), "saved and backed up: a reset is fine")
+	clear_saves(path)
+	for f in DirAccess.get_files_at("user://"):
+		if f.begins_with("test_fresh2.fresh-"):
+			DirAccess.remove_absolute("user://" + f)
+
+## Audit item 4: an autosave is spread over many frames, and what it writes is
+## the game as it stands at the end.
+func test_save_spread():
+	var path := "user://test_spread.save"
+	clear_saves(path)
+	for wi in range(6):
+		g.rocks.ensure(wi)
+	var w: Dictionary = g.S.worlds[int(g.S.current)]
+	g.saver.begin(path)
+	g.saver.step(1)
+	var steps := 1
+	ok(g.saver.saving() and not FileAccess.file_exists(path), "one step does not write the save")
+	while not g.saver.job.packs[int(g.S.current)].done():
+		g.saver.step(1)
+		steps += 1
+		if not g.saver.saving() or str(g.saver.job.step) != "pack":
+			break
+	ok(steps > 20 and str(g.saver.job.step) == "pack", "packing is spread over many frames (%d)" % steps)
+	# you mine on while it saves
+	var gone: Dictionary = w.rocks[3]
+	w.rocks.remove_at(3)
+	w.rocks[7].amount = int(w.rocks[7].amount) - 1
+	w.rocks[7].hp = float(w.rocks[7].hp) * 0.5
+	var new_rock: Dictionary = w.rocks[9].duplicate(true)
+	new_rock.id = int(w.next_id)
+	w.next_id = int(w.next_id) + 1
+	w.rocks.append(new_rock)
+	g.S.credits = 777.0
+	while g.saver.saving():
+		g.saver.step(1)
+	ok(not g.saver.failed and credits_in(path) == 777.0, "the save lands, with the credits you have now")
+	var by := {}
+	for r in g.saver.read(path).worlds[int(g.S.current)].rocks:
+		by[int(r.id)] = r
+	var same: bool = by.size() == w.rocks.size() and not by.has(int(gone.id))
+	for r in w.rocks:
+		var b: Dictionary = by.get(int(r.id), {})
+		same = same and not b.is_empty() and int(b.amount) == int(r.amount) and int(b.type) == int(r.type) and absf(float(b.hp) - float(r.hp)) < 0.01 * float(r.max) and (b.p as Vector2).distance_to(r.p) < 0.1 and b.size() == r.size()
+	ok(same, "mined, broken and new rocks are saved as they are at the end")
+	# a full save in the middle of one takes over; another game drops it
+	g.saver.begin(path)
+	g.saver.step(1)
+	g.S.credits = 888.0
+	ok(g.saver.save(path) and not g.saver.saving() and credits_in(path) == 888.0, "Save and quit does not wait for an autosave")
+	g.saver.begin(path)
+	g.saver.step(1)
+	g.S = g.new_state(true)
+	g.saver.step(1)
+	ok(not g.saver.saving() and credits_in(path) == 888.0, "an autosave of a game no longer played is dropped")
+	clear_saves(path)
+
+## Audit item 1: autosave on foot. Where the game can't be saved half way, it
+## is saved on the way in and soon after the way out.
+func test_save_on_foot():
+	var path := "user://test_foot.save"
+	clear_saves(path)
+	g.saver.at = path
+	var sc = g.scenes
+	var run := func():
+		for i in range(4000):
+			g.autosave(1.0 if g.save_t < g.AUTOSAVE_EVERY and not g.saver.saving() else 0.01)
+			if i > 25 and not g.saver.saving():
+				return
+	g.save_t = 0.0
+	g.saver.drop()
+	sc.register_mode("test_room", {"scene": "", "keep_sim": true})
+	var m := {"id": "t1", "type": "clear"}
+	for c in [["a station", {}, true], ["your contract's site", {"mission": m}, true], ["a ship you boarded", {"mission": {"type": "ship"}}, false], ["a battle held for you", {"mission": m, "hold_sim": true}, false]]:
+		clear_saves(path)
+		g.ground.st().active = m
+		g.S.credits = 10.0
+		sc.enter("test_room", c[1])
+		ok(sc.in_mode() and sc.can_save() == c[2], "%s: %s" % [c[0], "can be saved in" if c[2] else "can't be saved half way"])
+		ok(FileAccess.file_exists(path) != c[2], "%s: saved on the way in only if it has to be" % c[0])
+		g.S.credits = 20.0
+		run.call()
+		ok(credits_in(path) == (20.0 if c[2] else 10.0), "%s: %s" % [c[0], "autosaved inside" if c[2] else "not autosaved inside"])
+		ok(g.save_now() == c[2], "%s: and the same for saving by hand" % c[0])
+		g.S.credits = 30.0
+		sc._unmount()
+		if not c[2]:
+			ok(g.save_t >= g.AUTOSAVE_EVERY, "%s: saved at once on the way out" % c[0])
+		run.call()
+		ok(credits_in(path) == 30.0, "%s: autosaved after it" % c[0])
+	g.ground.st().active = {}
+	sc.modes.erase("test_room")
+	g.saver.drop()
+	g.saver.at = ""
+	g.save_t = 0.0
+	clear_saves(path)
+
+## Audit minor items A and B: a save that failed is not called saved, and one
+## from a newer version is refused and kept safe from the game you play instead.
+func test_save_newer():
+	var path := "user://test_newer.save"
+	var own := "user://test_newer.older.save"
+	clear_saves(path)
+	clear_saves(own)
+	g.saver.at = path
+	ok(g.ui.front.save_text() == "Game saved" and FileAccess.file_exists(path), "a save that worked says so")
+	DirAccess.make_dir_absolute(path + ".tmp")
+	ok(g.ui.front.save_text() != "Game saved" and g.saver.failed, "one that failed does not")
+	DirAccess.remove_absolute(path + ".tmp")
+	var s: Dictionary = g.S.duplicate()
+	s.version = g.saver.VERSION + 1
+	s.credits = 5555.0
+	var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	f.store_var(s)
+	f.close()
+	var was := FileAccess.get_md5(path)
+	ok(not g.saver.load_game() and not g.saver.newer.is_empty(), "a save from a newer version is refused")
+	ok(g.saver.here() == own, "the game you play instead has its own file")
+	g.S.credits = 42.0
+	for i in range(3):
+		ok(g.save_now(), "and saves there")
+	ok(not g.saver.save(path), "nothing may write over the newer save")
+	ok(FileAccess.get_md5(path) == was and not FileAccess.file_exists(path + ".bak1"), "the newer save is untouched, byte for byte")
+	# the next start on this version
+	g.saver.newer.clear()
+	g.S.credits = 0.0
+	ok(g.saver.load_game() and float(g.S.credits) == 42.0 and g.saver.here() == own, "next time that game is picked up again")
+	# and an update opens the newer save as if nothing had happened
+	g.saver.newer.clear()
+	ok(credits_in(path) == 5555.0 and g.saver.here() == path, "the newer save waits where it was")
+	g.saver.at = ""
+	g.saver.failed = false
+	clear_saves(path)
+	clear_saves(own)
 
 func test_save():
 	g.S.credits = 1234.0

@@ -151,6 +151,18 @@ body {
 	text-align: center;
 	z-index: 1;
 }
+
+#status-notice button {
+	display: block;
+	margin: 1rem auto 0;
+	padding: 0.7rem 1.6rem;
+	border: 0;
+	border-radius: 0.3rem;
+	background: #e0e0e0;
+	color: #201418;
+	font: inherit;
+	font-weight: 600;
+}
 		</style>
 		$GODOT_HEAD_INCLUDE
 	</head>
@@ -202,7 +214,9 @@ body {
 		<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
-const engine = new Engine(GODOT_CONFIG);
+const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
+	'onProgress': (current) => window.bbWasmProgress && window.bbWasmProgress(current),
+}));
 
 // Render resolution. The engine sizes the canvas from devicePixelRatio every
 // frame, so capping it here renders fewer pixels on high-DPI screens and the
@@ -243,6 +257,43 @@ const engine = new Engine(GODOT_CONFIG);
 
 	let initializing = true;
 	let statusMode = '';
+	let lost = false;
+
+	// The browser took the graphics away: on phones, mostly because the page
+	// needed more memory than it may have. Nothing can be drawn any more, so
+	// say so in place of the engine's alert. Before the game is up the engine
+	// may trip over it first ("null is not an object"): graphicsLost() asks.
+	const canvas = document.getElementById('canvas');
+	function graphicsLost() {
+		if (lost) return true;
+		try {
+			const gl = canvas.getContext('webgl2');
+			return !!gl && gl.isContextLost();
+		} catch (e) {
+			return false;
+		}
+	}
+	function showGraphicsLost() {
+		if (lost) return;      // the engine's error and the event both lead here
+		lost = true;
+		const early = initializing;
+		setStatusNotice(early
+			? 'Your device ran out of graphics memory while the game was starting.\nClosing other tabs and apps helps.'
+			: 'The browser stopped the game\'s graphics.\nReload to carry on from your last save.');
+		const button = document.createElement('button');
+		button.textContent = 'Reload';
+		button.addEventListener('click', () => window.location.reload());
+		statusNotice.appendChild(button);
+		// the loading screen may be gone by now: the notice stands on its own
+		document.body.appendChild(statusNotice);
+		statusNotice.style.display = 'block';
+		initializing = false;
+	}
+	canvas.addEventListener('webglcontextlost', (ev) => {
+		ev.stopImmediatePropagation();
+		ev.preventDefault();
+		showGraphicsLost();
+	});
 
 	function setStatusMode(mode) {
 		if (statusMode === mode || !initializing) {
@@ -271,6 +322,10 @@ const engine = new Engine(GODOT_CONFIG);
 
 	function displayFailureNotice(err) {
 		console.error(err);
+		if (graphicsLost()) {
+			showGraphicsLost();
+			return;
+		}
 		if (err instanceof Error) {
 			setStatusNotice(err.message);
 		} else if (typeof err === 'string') {
@@ -324,22 +379,88 @@ const engine = new Engine(GODOT_CONFIG);
 		const qs = new URLSearchParams(window.location.search);
 		const devArgs = qs.has('perf') ? ['--', '--profile', 'user://perf.json', qs.get('perf') === 'exchange' ? '--perf-exchange' : '--perf-run'] : [];
 		if (devArgs.length && qs.get('args')) devArgs.push(...qs.get('args').split(','));
-		engine.startGame({
-			'args': devArgs,
-			'onProgress': function (current, total) {
-				// the download fills the first 75%; the game's own loading
-				// screen picks the bar up from there, in the same place
-				if (current > 0 && total > 0) {
-					statusFill.classList.remove('indeterminate');
-					statusFill.style.clipPath = 'inset(0 ' + (100 - 75 * current / total).toFixed(1) + '% 0 0)';
-					const mb = (n) => (n / 1048576).toFixed(1);
-					statusText.textContent = current >= total
-						? 'Starting engine'
-						: 'Downloading ' + mb(current) + ' / ' + mb(total) + ' MB';
-				} else {
-					statusFill.classList.add('indeterminate');
+		const pack = (GODOT_CONFIG['mainPack'] || GODOT_CONFIG['executable'] + '.pck');
+		const sizes = GODOT_CONFIG['fileSizes'] || {};
+		const wasmSize = sizes[GODOT_CONFIG['executable'] + '.wasm'] || 0;
+		const got = { pack: 0, wasm: 0 };
+		// the download fills the first 75%; the game's own loading
+		// screen picks the bar up from there, in the same place
+		const onProgress = () => {
+			const total = (sizes[pack] || 0) + wasmSize;
+			const current = Math.min(got.pack + got.wasm, total);
+			if (current > 0 && sizes[pack] > 0) {
+				statusFill.classList.remove('indeterminate');
+				statusFill.style.clipPath = 'inset(0 ' + (100 - 75 * current / total).toFixed(1) + '% 0 0)';
+				const mb = (n) => (n / 1048576).toFixed(1);
+				statusText.textContent = current >= total
+					? 'Starting engine'
+					: 'Downloading ' + mb(current) + ' / ' + mb(total) + ' MB';
+			} else {
+				statusFill.classList.add('indeterminate');
+			}
+		};
+
+		window.bbWasmProgress = (n) => { got.wasm = n; onProgress(); };
+
+		// The game's data (over 200 MB) is held in memory once. The engine's own
+		// startGame() holds it two or three times over while it starts (the
+		// pieces as they come, the whole, and the copy in its file system),
+		// which is more than a phone gives a page.
+		async function downloadPack() {
+			const response = await fetch(pack);
+			if (!response.ok) throw new Error('Failed loading file \'' + pack + '\'');
+			let data = new Uint8Array(sizes[pack] || 0);
+			let at = 0;
+			const reader = response.body.getReader();
+			for (;;) {
+				const { done, value } = await reader.read();
+				if (done) break;
+				if (at + value.length > data.length) {
+					// not the size we were told
+					const more = new Uint8Array(Math.max(at + value.length, Math.ceil(data.length * 1.2)));
+					more.set(data.subarray(0, at));
+					data = more;
 				}
-			},
+				data.set(value, at);
+				at += value.length;
+				got.pack = at;
+				onProgress();
+			}
+			if (sizes[pack] && at < sizes[pack]) throw new Error('The download of the game was cut short');
+			return at === data.length ? data : data.slice(0, at);
+		}
+		async function withRetry(job, tries) {
+			for (;;) {
+				try {
+					return await job();
+				} catch (err) {
+					if (--tries <= 0) throw err;
+					got.pack = 0;
+					await new Promise((resolve) => setTimeout(resolve, 1000));
+				}
+			}
+		}
+		// The engine's file system copies what it is given with slice(): hand it
+		// the array itself. If a later engine does it another way it copies again.
+		function handOver(data) {
+			const slice = Uint8Array.prototype.slice;
+			Uint8Array.prototype.slice = function (from, to) {
+				return this.buffer === data.buffer && from === 0 && to === this.length ? this : slice.call(this, from, to);
+			};
+			try {
+				engine.copyToFS(pack, data.buffer);
+			} finally {
+				Uint8Array.prototype.slice = slice;
+			}
+		}
+
+		Promise.all([
+			withRetry(downloadPack, 4),
+			engine.init(GODOT_CONFIG['executable']),
+		]).then((parts) => {
+			handOver(parts[0]);
+			parts.length = 0;
+			return engine.start({ 'args': ['--main-pack', pack].concat(devArgs) });
 		}).then(() => {
 			setStatusMode('hidden');
 		}, displayFailureNotice);
