@@ -1,0 +1,6 @@
+bump: minor
+- Nine more planet outposts have a plan of their own: Cryos Depot is a railway town, Rime Depot saws logs in the bend of a frozen river, Glasswater Outpost keeps water gardens, Fort Tribune sits under a dam, Fort Shale is a star-shaped fort, Wakefall Depot lives in the furrow of a crashed ship, Pyre Waypoint climbs a hill to its beacon, Slagheap Outpost works between hills of slag, and Cradle Outpost winds round a sleeping Vharr egg.
+- Each has its own houses and one landmark, from a snow plough with steam up to a siege gun nobody has fired in forty years.
+- These nine now have one or two of the big stores each. The outpost's description says which.
+- Rope bridges cross the river at Fort Tribune, logs slide down to the sawmill at Rime Depot, and conveyors run up the heaps at Slagheap Outpost.
+- Every shop and counter in them is at most 13 seconds' walk from your ship.

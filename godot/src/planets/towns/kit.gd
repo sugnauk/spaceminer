@@ -79,6 +79,18 @@ static func lv(m: Dictionary, l: int) -> Callable:
 static func nat(m: Dictionary, k: int) -> Callable:
 	return func(i): m.nat_pre[i] = k
 
+## Water (lava, ice) on level l.
+static func wet(m: Dictionary, l: int) -> Callable:
+	return func(i):
+		m.lv[i] = l
+		m.nat_pre[i] = WET
+
+## Bare ground on level l, whatever was there.
+static func flat(m: Dictionary, l: int) -> Callable:
+	return func(i):
+		m.lv[i] = l
+		m.nat_pre[i] = 0
+
 static func surf(m: Dictionary, s: int) -> Callable:
 	return func(i):
 		if m.surf[i] == G and m.nat_pre[i] < 2:
@@ -109,13 +121,14 @@ static func ridge(m: Dictionary):
 
 # ------------------------------------------------------------ stores and pads
 
-## One of the four big stores with its top left corner at o, on level l.
-static func store(m: Dictionary, kind: String, o: Vector2i, l: int):
+## One of the four big stores with its top left corner at o, on level l; `room`
+## is how much level ground lies round it (less where something runs close by).
+static func store(m: Dictionary, kind: String, o: Vector2i, l: int, room := 0.68):
 	Gen.flagship().plan(m, kind, o)
 	var sz := Vector2(Gen.flagship().size(kind))
 	m.stamps[-1].lv = l
 	m.stamps[-2].lv = l
-	oval(Vector2(o) + sz * 0.5 + Vector2(0, 0.5), sz * 0.68 + Vector2(1, 2.5), 1.6, func(i):
+	oval(Vector2(o) + sz * 0.5 + Vector2(0, 0.5), sz * room + Vector2(1, 2.5), 1.6, func(i):
 		m.lv[i] = l
 		m.nat_pre[i] = 0)
 
@@ -197,6 +210,15 @@ static func slopes(m: Dictionary):
 			m.ramp[i] = {Vector2i(0, -1): 1, Vector2i(1, 0): 2, Vector2i(-1, 0): 3}.get(f[2], 4)
 			m.surf[i] = PATH
 
+## A kerb of stone along the edge of every terrace that drops to the south
+## between levels `from` and `to`: where the ground is dark, it draws the hill.
+static func kerb(m: Dictionary, from: int, to: int):
+	for y in range(12, Gen.H - 5):
+		for x in range(4, Gen.W - 4):
+			var i := Gen.idx(x, y)
+			if m.lv[i] >= from and m.lv[i] <= to and [Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 1)].any(func(d): return m.lv[Gen.idx(x + d.x, y + d.y)] < m.lv[i]):
+				surf(m, PLAZA).call(i)
+
 ## Paving that spreads out before a store's front, with a loose edge.
 static func apron(m: Dictionary):
 	for st in m.stores:
@@ -227,7 +249,7 @@ static func size_of(md: String) -> Vector2:
 
 static func fits(m: Dictionary, p: Vector2, sz: Vector2, on := G) -> bool:
 	var box := Rect2(p - sz * 0.5, sz).grow(9.0)
-	for r in m.solids:
+	for r in m.solids + m.place.get("over", []):
 		if (r as Rect2).intersects(box):
 			return false
 	var a := Gen.tile_of(box.position)

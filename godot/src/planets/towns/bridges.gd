@@ -5,7 +5,8 @@ extends RefCounted
 ## you stand there (surface_gen.gd elev() and _walk_step() ask it). Kinds:
 ##   pier    planks on piles, ropes and lamps      boats   planks over moored hulls
 ##   truss   yellow steel arch over the ice        iron    plates and chains over lava
-##   timber  logs with a crossed rail
+##   timber  logs with a crossed rail        rope    slats on ropes, hung with creepers
+## track() lays rails, log slides and conveyors the same way (outpost_second.py).
 
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Kit := preload("res://src/planets/towns/kit.gd")
@@ -14,8 +15,8 @@ const STEP := 48.0               # a piece along the road, world units (32 voxel
 const EDGE := 27.0               # its rails from the middle
 const TOP := 24.0                # the walking side over the foot of the model
 const HUMP := 0.25               # how far it stands over the bank, in levels
-const LAMPS := {"pier": "#ffcf8a", "boats": "#ffcf8a", "truss": "#ffd890", "iron": "#ff7a2c", "timber": "#ffc27a"}
-const DECKS := {"pier": 2, "boats": 2, "truss": 1, "iron": 2, "timber": 1}
+const LAMPS := {"pier": "#ffcf8a", "boats": "#ffcf8a", "truss": "#ffd890", "iron": "#ff7a2c", "timber": "#ffc27a", "rope": "#ffcf8a"}
+const DECKS := {"pier": 2, "boats": 2, "truss": 1, "iron": 2, "timber": 1, "rope": 2}
 
 ## A road on level l along the points a (tiles) that bridges whatever lies
 ## lower or wet on its way. half: of the road on dry land.
@@ -38,12 +39,12 @@ static func bridge(m: Dictionary, kind: String, a: Array, l: int, half := 1.4):
 	for r in runs:
 		_lay(m, kind, c.slice(maxi(0, r[0] - 5), mini(c.size(), r[1] + 7)), l)
 
-static func _lay(m: Dictionary, kind: String, c: PackedVector2Array, l: int):
+## A curve (tiles) cut into pieces of about `step` world units, all of one length.
+static func _cut(c: PackedVector2Array, step: float) -> PackedVector2Array:
 	var long := 0.0
 	for i in range(1, c.size()):
 		long += c[i].distance_to(c[i - 1]) * T
-	var n := maxi(2, ceili(long / STEP))
-	# n pieces of equal length, each along its own bit of the curve
+	var n := maxi(2, ceili(long / step))
 	var at: PackedVector2Array = []
 	var walked := 0.0
 	var k := 1
@@ -54,6 +55,48 @@ static func _lay(m: Dictionary, kind: String, c: PackedVector2Array, l: int):
 			walked += c[k].distance_to(c[k - 1]) * T
 			k += 1
 		at.append(c[k - 1].lerp(c[k], clampf((want - walked) / maxf(0.01, c[k].distance_to(c[k - 1]) * T), 0.0, 1.0)) * T)
+	return at
+
+## Something that runs along the points a (tiles) piece by piece. On the ground
+## (rails), or from level `from` to level `to` on trestles; `sc` its size, `n`
+## frames at `fps`, moving towards the last point.
+static func track(m: Dictionary, model: String, a: Array, more := {}):
+	var sc := float(more.get("sc", 1.0))
+	var at := _cut(Kit.curve(Kit.P(a)), STEP * sc)
+	var n := at.size() - 1
+	var high: bool = more.has("from")
+	for i in range(n):
+		var p := (at[i] + at[i + 1]) * 0.5
+		var turn := (at[i + 1] - at[i]).angle()
+		var back := absf(turn) > PI * 0.5
+		if back:                               # models are lit from one side: never upside down
+			turn = wrapf(turn + PI, -PI, PI)
+		var k := {"model": model, "p": p, "a": turn, "sc": sc * 1.03, "order": 0.0 if high else -62.0}
+		if more.has("n"):
+			k.n = more.n
+			k.fps = -float(more.fps) if back else float(more.fps)
+		if not high:
+			m.marks.append(k)
+			m.bare.append(Rect2i(Gen.tile_of(p) - Vector2i(2, 2), Vector2i(5, 5)))
+			continue
+		var l := lerpf(more.from, more.to, (i + 0.5) / n)
+		k.up = l
+		m.marks.append(k)
+		var box := Rect2(at[i], Vector2.ZERO).expand(at[i + 1]).grow(14.0 * sc)
+		m.place["over"] = m.place.get("over", []) + [box]
+		var t := Gen.tile_of(p)
+		var tall: float = (l - m.lv[Gen.idx(clampi(t.x, 0, Gen.W - 1), clampi(t.y, 0, Gen.H - 1))]) * Gen.LEVEL_H     # voxels off the ground
+		if tall < 26.0:
+			m.solids.append(box.grow(-6.0 * sc))
+		if tall > 5.0:
+			var j := clampi(ceili(tall / 9.0) - 1, 0, 7)
+			m.marks.append({"model": "vx_ob_leg_%d" % j, "p": p, "a": turn, "sc": 1.0, "up": l, "z": -9.0 * (j + 1) * Gen.VOX, "order": -2.0})
+			m.solids.append(Rect2(p - Vector2(8, 8), Vector2(16, 16)))
+		m.bare.append(Rect2i(t - Vector2i(2, 2), Vector2i(5, 5)))
+
+static func _lay(m: Dictionary, kind: String, c: PackedVector2Array, l: int):
+	var at := _cut(c, STEP)
+	var n := at.size() - 1
 	var up := l + HUMP
 	var left := PackedVector2Array()
 	var right := PackedVector2Array()

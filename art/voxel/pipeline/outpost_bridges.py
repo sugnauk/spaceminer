@@ -81,6 +81,19 @@ def deck(kind, v=0):
             m.box(x, -14, TOP - 0.8, x + 0.6, 14, TOP, "bark2")
         for y in (-14, 14):
             m.cylinder((0, y, TOP - 6), 2.6, STEP, "x", "bark2")
+    elif kind == "rope":                                     # slats on two cables, a few gone, creepers under it
+        for i in range(8):
+            x = -h + i * 4
+            if v and i == 5:
+                continue
+            m.box(x, -14 + rnd.uniform(-2, 1), TOP - 1.8, x + 2.7, 14 + rnd.uniform(-1, 2), TOP - rnd.uniform(0, 0.8), rnd.choice(("wood_warm", "wood_warm2", "bark", "wood_warm")))
+        for y in (-12, 12):
+            m.bar((-h, y, TOP - 2.6), (h, y, TOP - 2.6), 1.1, "ochre2")
+        for _ in range(5):
+            x, y = rnd.uniform(-14, 14), rnd.choice((-13, 13))
+            z = rnd.uniform(4, 9)
+            m.bar((x, y, TOP - 3), (x + rnd.uniform(-1.5, 1.5), y, z), 0.8, "leaf2")
+            m.dot(x, y, z, rnd.choice(("leaf1", "leaf3")), 1.6)
     m.soft = False
     return m
 
@@ -128,6 +141,20 @@ def side(kind, n=0):
                 k = i / 19.0
                 m.dot(-h + 5 + k * (STEP - 5), 0, z - math.sin(k * math.pi) * d, "steel2" if i % 2 else "opt_iron2", 1.1)
         return m
+    if kind == "rope":
+        m = Model(STEP, 14, 26)
+        for z, d in ((14, 2.5), (8, 1.5)):
+            m.sag((-h, 0, z), (h, 0, z), d, 0.8, "ochre")
+        for x in range(-16, 16, 4):
+            m.bar((x + 1, 0, 0), (x + 1 + (2 if x % 8 else -2), 0, 12), 0.45, "ochre2")
+        rnd = random.Random(30 + n)
+        for _ in range(4):
+            x = rnd.uniform(-14, 14)
+            m.dot(x, 0, 12, rnd.choice(("leaf1", "leaf2", "leaf3")), rnd.uniform(1.3, 2.2))
+        if n % 2 == 0:
+            m.bar((-h + 2, 0, 12), (-h + 2, 0, 9), 0.5, "gunmetal")
+            m.dot(-h + 2, -0.5, 7.5, "lamp_amber", 1.8)
+        return m
     m = Model(STEP, 8, 30)                                   # timber: a plain rail, crossed
     m.bar((-h + 1, 0, 0), (-h + 1, 0, 14), 1.6, "bark2")
     m.bar((-h, 0, 12.5), (h, 0, 12.5), 1.3, "bark")
@@ -166,6 +193,16 @@ def gate(kind):
         m.box(-2, -4.8, 11, 2, 4.8, 21, "ember")
         m.dot(0, 0, 30, "furnace", 2.6)
         m.dot(0, 0, 32, "lamp_amber", 1.6)
+    elif kind == "rope":                                     # a carved trunk, roots and all
+        m.bar((0, 0, 0), (0, 0, 32), 4, "bark", 3)
+        for i in range(5):
+            a = i * math.tau / 5
+            m.bar((0, 0, 6), (math.cos(a) * 6.5, math.sin(a) * 6.5, 0), 1.7, "bark2", 1)
+        for z in (14, 25):
+            m.bar((0, 0, z), (0, 0, z + 2), 4.3, "ochre")
+        m.dot(0, 0, 33, "leaf2", 4.5)
+        m.dot(2, -2, 35, "leaf3", 2.8)
+        m.dot(0, -4.6, 20, "lamp_amber", 2)
     else:
         m.cylinder((0, 0, 14), 3, 28, "z", "bark")
         m.block(-5, -5, 0, 5, 5, 5, "rock4", 1)
@@ -175,7 +212,7 @@ def gate(kind):
     return m
 
 
-KINDS = {"pier": (2, 2), "boats": (2, 2), "truss": (1, 9), "iron": (2, 1), "timber": (1, 2)}
+KINDS = {"pier": (2, 2), "boats": (2, 2), "truss": (1, 9), "iron": (2, 1), "timber": (1, 2), "rope": (2, 2)}
 
 
 def main():
