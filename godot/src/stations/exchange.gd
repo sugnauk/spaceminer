@@ -58,6 +58,7 @@ const Showroom := preload("res://src/stations/showroom.gd")
 const Terminal := preload("res://src/stations/shop_terminal.gd")
 const HallDepth := preload("res://src/stations/hall_depth.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
+const Thessil := preload("res://src/stations/thessil.gd")
 const OruunQuarter := preload("res://src/stations/oruun_quarter.gd")
 const POOL := "vx_or_basin"     # the Oruun quarter's pool, baked apart from the floor
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -584,15 +585,18 @@ func build():
 		LIFTS.append(l.p / T)
 	door = hangar_lift().p
 
-## Who keeps shop z (its keepers from number `first` on): an Oruun in some.
+## Who keeps shop z (its keepers from number `first` on): an Oruun or a
+## Thessil in some.
 func staff(z: int, first: int):
 	var who: Dictionary = Oruun.shops(int(opts.get("wi", 0)), float(rs.get("crowd", {}).get("oruun", 0.0)))
-	if not who.has(str(Items.ZONES[z].id)):
+	var id := str(Items.ZONES[z].id)
+	var green: Dictionary = Thessil.shops(int(opts.get("wi", 0)), float(rs.get("crowd", {}).get("thessil", 0.0)), who)
+	if not who.has(id) and not green.has(id):
 		return
 	var or_rng := RandomNumberGenerator.new()
 	or_rng.seed = 91 + int(opts.get("wi", 0)) * 31 + z
 	for k in keepers.slice(first):
-		k["oruun"] = Oruun.worker(str(who[str(Items.ZONES[z].id)]), or_rng, ZONE_SLOT + int(Items.ZONES[z].sector))
+		k["oruun"] = Oruun.worker(str(who[id]), or_rng, ZONE_SLOT + int(Items.ZONES[z].sector)) if who.has(id) else Thessil.worker(str(green[id]), or_rng, ZONE_SLOT + int(Items.ZONES[z].sector))
 
 ## Task 5.7: the style's own set dressing. A Clan hold hangs war banners
 ## along the foot of the mezzanine, between the stairs and the service bays.
@@ -1266,6 +1270,8 @@ func enter_floor(f: int):
 	if is_quarter(f) and g.get("codex") != null:
 		g.codex.meet_oruun()
 	if crowd != null:
+		if g.get("codex") != null and crowd.npcs.any(func(n): return str(n.look.get("race", "")) == "thessil"):
+			g.codex.discover("fac_thessil")
 		crowd.wake(f)
 	if baked_floor != f:
 		rebake_floor()

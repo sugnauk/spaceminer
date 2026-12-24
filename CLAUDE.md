@@ -15,6 +15,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `tools/` | `content.py` (data; stories in `content_story.py` + `content_side_stories.py` + `content_act2.py` + `content_act3.py`), `release.py` (CI release), `audio.py`, `score.py` + `score_epic.py` + `score_places.py` (music), `brand*.py` (icon, loading screens, logo), `posters.py` + `posters_ads.py` (painted advert banners, in the same style: the station specials; ships, guns, food, shops and campaigns in neon frames), `graffiti.py` (sprayed walls), `murals.py` + `mural_scenes.py` (murals, posters and memorials that go up after your deeds), `test.sh` |
 | `changes/` | Patch-note fragments (one per PR) |
 | The Oruun | `art/voxel/pipeline/oruun_people.py` (people) + `oruun.py` (their quarter) + `oruun_space.py` (lane chimes, bells, lamps in space); `godot/src/stations/oruun.gd`, `oruun_quarter.gd` (fifth deck at Crossroads), their trust, work and gifts in `factions/kith.gd`, `careers/oruun_jobs.gd`, `stations/kith_desk.gd` (stills: `tools/kith_shot.gd`), crowd life in `station_crowd.gd`, what crowds say about you in `crowd_talk.gd`, their days in `routines.gd` + `day_shift.gd` |
+| The Thessil | `art/voxel/pipeline/thessil_people.py` (people), `godot/src/stations/thessil.gd` (who they are, their shops), `godot/tools/thessil_sheet.gd`; drawn by `oruun.gd`, mixed into every friendly crowd |
 | `DEVELOPMENT_ROADMAP.md`, `docs/galaxy/` | Design history per stage; galaxy plan (tick `GALAXY_PROGRESS.md` in galaxy PRs) |
 
 ## Systems (`godot/src/`)

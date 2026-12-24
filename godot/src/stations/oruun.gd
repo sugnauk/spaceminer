@@ -7,7 +7,8 @@ extends RefCounted
 ## of their own, one model a pose); folk, a person of onfoot/folk.gd (the same
 ## outfits and gestures as the humans round them) with an Oruun head and bare
 ## hands; or armour, wear {torso, legs}, a set of suits.py over the shared
-## body. Models: art/voxel/pipeline/oruun_people.py.
+## body. Models: art/voxel/pipeline/oruun_people.py. race: whose head, hands
+## and robes they are ("oruun" when it says nothing; thessil.gd draws with this).
 
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -108,6 +109,7 @@ static func put(v, who: Dictionary, pose_: String, p: Vector2, face: float, z: f
 		Folk.stand(v, who.folk, p, face, pose_, z, order, pose_ != "idle" and pose_ != "sit", arms, turn)
 		return
 	var none := Color(0, 0, 0, 1)
+	var own := "vx_chr_%s_" % str(who.get("race", "oruun"))
 	var up := z - (sit_drop if pose_ == "sit" else 0.0)
 	v.begin_group()
 	if who.has("wear"):
@@ -117,11 +119,11 @@ static func put(v, who: Dictionary, pose_: String, p: Vector2, face: float, z: f
 		v.put("vx_chr_legs_%s_%s" % [w.legs, pose_], p, face, 1.0, col, z, order + 0.0005)
 		Cloth.torso(v, who, str(w.torso), p, face, col, up, order, pose_, Cloth.FREE, z)
 		v.put("vx_chr_arms_%s_%s" % [w.torso, pose_], p, face, 1.0, col, z, order + 0.0012)
-		v.put("vx_chr_oruun_hands_%s_%s" % [who.tone, pose_], p, face, 1.0, none, z, order + 0.0014)
+		v.put(own + "hands_%s_%s" % [who.tone, pose_], p, face, 1.0, none, z, order + 0.0014)
 	else:
-		var robe := "vx_chr_oruun_%s_%s" % [who.role, arms if pose_ == "idle" and arms != "" else pose_]
-		v.put(robe if v.has_sprite(robe) else "vx_chr_oruun_%s_%s" % [who.role, pose_], p, face, 1.0, none, z, order)
-	v.put("vx_chr_oruun_head_" + str(who.head), p, face + turn, 1.0, none, up, order + 0.002)
+		var robe := own + "%s_%s" % [who.role, arms if pose_ == "idle" and arms != "" else pose_]
+		v.put(robe if v.has_sprite(robe) else own + "%s_%s" % [who.role, pose_], p, face, 1.0, none, z, order)
+	v.put(own + "head_" + str(who.head), p, face + turn, 1.0, none, up, order + 0.002)
 	v.end_group()
 
 ## The pose for someone walking (or not) or sitting.
@@ -132,16 +134,17 @@ static func pose(walk: float, moving: bool, sitting: bool) -> String:
 
 ## Every model someone dressed this way needs (tests).
 static func models(who: Dictionary) -> Array:
-	var out: Array = ["vx_chr_oruun_head_" + str(who.head)]
+	var own := "vx_chr_%s_" % str(who.get("race", "oruun"))
+	var out: Array = [own + "head_" + str(who.head)]
 	for ps in POSES.slice(0, 6):
 		if who.has("folk"):
 			out += ["vx_folk_%s_%s" % [who.folk.job, ps], "vx_folk_%s_a_%s" % [who.folk.job, ps]]
 			if who.folk.has("hands"):
-				out.append("vx_chr_oruun_hands_%s_%s" % [who.tone, ps])
+				out.append(own + "hands_%s_%s" % [who.tone, ps])
 		elif who.has("wear"):
-			out += ["vx_chr_legs_%s_%s" % [who.wear.legs, ps], "vx_chr_arms_%s_%s" % [who.wear.torso, ps], "vx_chr_oruun_hands_%s_%s" % [who.tone, ps]]
+			out += ["vx_chr_legs_%s_%s" % [who.wear.legs, ps], "vx_chr_arms_%s_%s" % [who.wear.torso, ps], own + "hands_%s_%s" % [who.tone, ps]]
 		else:
-			out.append("vx_chr_oruun_%s_%s" % [who.role, ps])
+			out.append(own + "%s_%s" % [who.role, ps])
 	if who.has("wear") and not who.has("folk"):
 		out.append("vx_chr_torso_" + str(who.wear.torso))
 		for part in Suits.HANGING.get(str(who.wear.torso), []):

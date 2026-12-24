@@ -9489,6 +9489,13 @@
    "hint": "Take the lift to the top deck at Crossroads."
   },
   {
+   "key": "fac_thessil",
+   "cat": "factions",
+   "title": "The Thessil",
+   "text": "Broad, green and unhurried, with gold eyes set high and leaves where humans have hair. The Vharr stripped the world they came from, and they have been good guests ever since. They hold no territory and keep no war fleet. The Thessil grow what others build: medicine, food, clothes, even ships. You will find them behind pharmacy counters, on dock crews and wherever a station has a plant that is doing better than it should.",
+   "hint": "Meet one on a friendly station."
+  },
+  {
    "key": "fac_police",
    "cat": "factions",
    "title": "System security",

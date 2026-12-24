@@ -142,7 +142,7 @@ Peaceful purple aliens who live among humans (stage 2 of 4: people, their first 
 
 - `stations/oruun.gd` draws them and picks who they are. Someone is either in robes or a warden's dress of their own (`role`: a body, plus arms and hands per gesture) or wears the same outfits as humans (`wear`: a `folk.gd` outfit from `TORSOS` or `JOBS`, or an armour set from `ARMOUR`), drawn by `folk.gd stand()` with the Oruun head as `who.face` and `vx_chr_oruun_hands_<tone>_<pose>` as `who.hands`. Never put the shared human head under them: it shows round their narrower skull. Work headgear is part of the head model (`heads` in `JOBS`). Models: `oruun_people.py`, run after `folk.py`.
 - `station_crowd.gd` makes a share of each crowd Oruun (`faction_style.gd STATIONS crowd.oruun`, none on Swarm stations) with dice of its own (`or_rng`). A guard or dock hand who comes up Oruun keeps the job. Where the share is `SHOP_SHARE` or more, one to three shops have an Oruun keeper (`Oruun.shops()`, `k.oruun`), and some hangar crew and pilots are Oruun (`hangar.gd _oruun_hands()`).
-- Company, for everyone in a crowd: `_chat()` sends someone to a person standing about, humans and Oruun first; both hold state `talk` (`n.talk` is the other one), face each other and nod. `_free_spot()` prefers a seat across from someone.
+- Company, for everyone in a crowd: `_chat()` sends someone to a person standing about, one of another people first (`people(n)`: human, oruun or thessil); both hold state `talk` (`n.talk` is the other one), face each other and nod. `_free_spot()` prefers a seat across from someone, best of all from another people (`_company()`). The quarter is home to all three (`SHARE`, `GREEN`).
 - `stations/oruun_quarter.gd` is a deck up the tower of the capital station of each system in `SYSTEMS` (Crossroads): its own scene (`oruun_deck.gd`, an `exchange.gd` with this one floor), reached by the tower lift in `station_deck.gd` (`homes`, `tower_door()`, dock opts `quarter` and `from_quarter`). To give another station one, add its key. Use a room's own `FLOORS`, or `Exchange.floors_at(g, wi)` without a room; `BASE_FLOORS` is the four every station has.
 - The deck is a normal exchange floor with its own layout, light (`LOOK`, applied by `exchange.gd light_floor()`) and hall kit. Its places are displays with a negative zone (`PLACES`), so code that reads `Items.ZONES[zone]` must check the sign.
 - Display kind `oruun` is something to listen to or look at (`TALK`); it is never for sale. The three dishes are normal `personal.gd FOODS`.
@@ -151,6 +151,14 @@ Peaceful purple aliens who live among humans (stage 2 of 4: people, their first 
 - Jobs (`careers/oruun_jobs.gd`, `g.ojobs`, store `ojobs`), handed over by `jobs.gd` like `side_jobs.gd`, ships tagged `ojob`: `bells` (`left` whole ones, cracked by `BELL_HULL` of your hull), `choir` (`SONG_R`: `_sing()` mends shields), `hush` (no marker: `near_k` drives the hum, `embers` light as you pass), `tune` (hold on `note_r()`, which breathes; tuned chimes stay in `S.ojobs.lit`).
 - Gifts at work: `onfoot/glimmer.gd` steps and draws in every `derelict.gd` scene while Glimmer is the active companion; `kith.cut_k()` speeds every cutting torch, `kith.ore()` adds to whole rocks in `rocks.shatter()`, `acts.gd _note()` draws the cutter.
 - Tests: group `kith`. Stills: `godot --path godot --fixed-fps 20 -s res://tools/kith_shot.gd -- out_dir bells choir hush found tune desk:work light cut`.
+
+### The Thessil
+
+The second peaceful people: broad, green, leaves for hair (stage 1 of 4: people). They live mixed in with everyone and have no deck of their own.
+
+- `stations/thessil.gd` picks who they are, with the same calls as `oruun.gd` (`worker`, `passer`, `dressed`, `in_role`, `shops`). They carry `"race": "thessil"` and are drawn by `Oruun.put()`, which takes the model names from the race. In a crowd they have style `oruun` too, meaning a neighbour race: ask `station_crowd.gd people(n)` which.
+- Shares are `faction_style.gd STATIONS crowd.thessil`, rolled with dice of their own (`th_rng`). They keep shops the Oruun don't (`SHOPS`), and work the hangars. The codex entry `fac_thessil` opens on the first deck where you are among them.
+- Models: `art/voxel/pipeline/thessil_people.py` (`vx_chr_thessil_*`, colour book `thessil`), run after `folk.py`. Review: `godot/tools/thessil_sheet.gd` (`heads`, `roles`, `town`, `poses`); in the game `station_tour.gd` with `0:mixed:1.6`.
 - Quarter test: `tools/test.sh rework.test_oruun_quarter`. Shots of every kind of dress with `looks_sheet.gd -- out.png oruun`.
 
 ### Stations inside

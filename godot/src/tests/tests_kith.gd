@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_trust, test_bells, test_choir, test_hush, test_tune, test_desk, test_glimmer, test_cutter]
+	return [test_trust, test_bells, test_choir, test_hush, test_tune, test_desk, test_glimmer, test_cutter, test_thessil]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -231,6 +231,38 @@ class Site extends RefCounted:
 	var dark := {}
 	var deck_z := 0.0
 	var player := {"p": Vector2.ZERO, "face": 0.0}
+
+## The Thessil: every head, hand and robe has a model, and they are about where friends are.
+func test_thessil():
+	var T = preload("res://src/stations/thessil.gd")
+	var O = preload("res://src/stations/oruun.gd")
+	var v = load("res://src/art/voxel.gd").new(null)
+	var bare: Array = []
+	var all: Array = []
+	for h in T.TONES:
+		all.append(T.dressed("jacket", h))
+		all.append(T.dressed("scav", h))
+	for r in T.ROLES:
+		for h in T.HEADS[r]:
+			all.append(T.in_role(r, h))
+	for j in T.JOBS:
+		for h in T.JOBS[j].heads:
+			all.append(T.dressed(T.JOBS[j].torso, h, 0, 0, j))
+	for w in all:
+		for m in O.models(w):
+			if not v.has_sprite(m) and not bare.has(m):
+				bare.append(m)
+	ok(bare.is_empty(), "everything a Thessil wears has a model %s" % str(bare.slice(0, 6)))
+	for key in ["concord_prime", "free_port", "vharr_hive"]:
+		var mix: Dictionary = g.exchange.FactionStyle.station(key).get("crowd", {}) if "FactionStyle" in g.exchange else preload("res://src/factions/faction_style.gd").station(key).get("crowd", {})
+		var keeps: Dictionary = T.shops(3, float(mix.get("thessil", 0.0)), {"cafe": "cook"})
+		ok(not keeps.has("cafe") and keeps.size() <= 2, "%s: they keep shops the Oruun don't %s" % [key, str(keeps.keys())])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var own := 0
+	for i in range(300):
+		own += 1 if T.passer(rng).has("role") else 0
+	ok(own > 30 and own < 110, "out among humans most wear what the shops sell (%d of 300 in their own dress)" % own)
 
 func test_cutter():
 	_setup()

@@ -4187,10 +4187,10 @@ func test_oruun_quarter():
 	ok(cut.is_empty(), "every counter, room and seat can be reached on foot %s" % str(cut.slice(0, 5)))
 	ok(not _reached(seen, room.at(f, 28.0, 19.3)), "but nobody wades into the pool")
 	# who lives here
-	var here := 0
+	var kinds := {}
 	for n in room.crowd.floors[f]:
-		here += 1 if str(n.style) == "oruun" else 0
-	ok(here * 2 > (room.crowd.floors[f] as Array).size() and here < (room.crowd.floors[f] as Array).size() and below > 0, "most people in the quarter are Oruun, with human guests, and some Oruun are down on the main deck (%d here, %d below)" % [here, below])
+		kinds[room.crowd.people(n)] = int(kinds.get(room.crowd.people(n), 0)) + 1
+	ok(kinds.size() == 3 and int(kinds.oruun) > int(kinds.human) and below > 0, "Oruun, Thessil and humans all live in the quarter, and some are down on the main deck (%s here, %d below)" % [str(kinds), below])
 	var inside := true
 	for _i in range(600):
 		room.crowd.step(0.1, f)

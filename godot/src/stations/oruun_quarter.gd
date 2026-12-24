@@ -14,6 +14,7 @@ extends RefCounted
 const Cast := preload("res://src/onfoot/cast.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
+const Thessil := preload("res://src/stations/thessil.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 
 ## Systems whose capital station has a quarter.
@@ -22,7 +23,8 @@ const ID := "quarter"
 const KIT := "oruun"
 const FLOOR := {"id": ID, "name": "ORUUN QUARTER", "lv": 5, "w": 48, "stairs": [12, 27, 42], "crowd": 34, "sub": "Homes · kitchen · workshop · envoy", "isles": [], "bays": []}
 const AISLES := [4.5, 11.0, 21.0, 35.0, 45.5]
-const SHARE := 0.78             # Oruun in the quarter's crowd
+const SHARE := 0.52             # Oruun in the quarter's crowd: the door is open to everyone
+const GREEN := 0.35             # and Thessil among the rest
 const STREAM_ROW := 29
 const STREAM := [9, 46]         # its first column, and one past its last
 ## The light in here (exchange.gd light_floor).
@@ -242,6 +244,7 @@ func _kitchen():
 	prop("vx_or_kitchen", 16.0, 15.2, Vector2(168, 30))
 	keeper(z, "kin", "dusk", 15.1, 16.45, PI * 0.5, PLACES.kitchen.r)
 	keeper(z, "cook", "chef", 17.6, 16.4, PI * 0.5, PLACES.kitchen.r)
+	room.keepers.back()["oruun"] = Thessil.worker("cook", rng, room.HALL_SLOT)      # a neighbour cooks here too
 	prop("vx_or_counter", 16.0, 17.5, Vector2(168, 18))
 	block(12.0, 14.6, 12.5, 17.9)
 	block(19.5, 14.6, 20.0, 17.9)

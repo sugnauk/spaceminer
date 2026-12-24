@@ -185,7 +185,7 @@ static func stand(v, who: Dictionary, p: Vector2, face: float, ps: String, z: fl
 	var top := z + up - (DROP * k if low else 0.0)
 	v.put(base + "a_" + am, p, face, k, tn, z + up if am in LOW else top, order + 0.0012)
 	if who.has("hands"):             # bare hands of another people, over the gloves
-		var hm := "vx_chr_oruun_hands_%s_%s" % [who.hands, am]
+		var hm := "vx_chr_%s_hands_%s_%s" % [who.get("race", "oruun"), who.hands, am]
 		if v.has_sprite(hm):
 			v.put(hm, p, face, k, Color(0, 0, flash, 1), z + up if am in LOW else top, order + 0.0014)
 	if who.has("face"):              # a head with colours of its own

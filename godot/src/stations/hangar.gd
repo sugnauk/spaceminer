@@ -59,6 +59,7 @@ const HullFit := preload("res://src/art/hull_fit.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const PortFx := preload("res://src/art/port_fx.gd")
 const Oruun := preload("res://src/stations/oruun.gd")
+const Thessil := preload("res://src/stations/thessil.gd")
 const FactionStyle := preload("res://src/factions/faction_style.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
@@ -534,17 +535,23 @@ func build():
 	staff = HangarStaff.new(self)
 	staff.build()
 
-## Some of a friendly station's deck crew and pilots are Oruun (oruun.gd).
+## Some of a friendly station's deck crew and pilots are Oruun (oruun.gd) or
+## Thessil (thessil.gd).
 func _oruun_hands():
 	if home or g == null or g.get("S") == null:
 		return
 	var si := int(g.db.system_of(int(g.S.current)))
-	var share := float(FactionStyle.station(FactionStyle.station_key(g, si)).get("crowd", {}).get("oruun", 0.0))
+	var mix: Dictionary = FactionStyle.station(FactionStyle.station_key(g, si)).get("crowd", {})
+	var share := float(mix.get("oruun", 0.0))
 	var r := RandomNumberGenerator.new()
 	r.seed = 4177 + int(g.S.current)
 	for n in npcs:
 		if r.randf() < share * 2.0:      # they like ships
 			n["oruun"] = Oruun.worker("pilot" if n.model == "pilot" else "crew", r, SLOT)
+	r.seed = 7331 + int(g.S.current)
+	for n in npcs:
+		if not n.has("oruun") and r.randf() < float(mix.get("thessil", 0.0)) * 1.5:
+			n["oruun"] = Thessil.worker("pilot" if n.model == "pilot" else "crew", r, SLOT)
 
 ## v0.62 home hangar: the other hulls you own (keys), to fill the other bays.
 func home_fleet() -> Array:
