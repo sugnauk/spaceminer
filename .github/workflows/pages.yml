@@ -1,11 +1,8 @@
 name: Deploy Godot Web to Pages
+# release.yml starts this after every merge, once the new version is stamped.
+# A run is never cut short: when merges come faster than runs finish, GitHub
+# keeps the newest one waiting and skips those in between.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'godot/**'
-      - '.github/workflows/pages.yml'
-      - '.github/workflows/build.yml'
   workflow_dispatch:
 
 permissions:
@@ -15,7 +12,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
