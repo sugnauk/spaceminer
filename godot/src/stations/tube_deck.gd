@@ -15,6 +15,7 @@ const Rooms := preload("res://src/stations/tube_rooms.gd")
 const TubeCrowd := preload("res://src/stations/tube_crowd.gd")
 const TubeMap := preload("res://src/stations/tube_map.gd")
 const Stores := preload("res://src/stations/station_stores.gd")
+const Houses := preload("res://src/art/houses.gd")
 
 ## In the order of the plan's areas and stops, letters "a" to "e" in its rows.
 const AREAS := [
@@ -26,8 +27,8 @@ const AREAS := [
 ## A block of neon beside the line, by the kind in the plan: models, how deep
 ## its foot is (tiles), half its width and its height (world units).
 const TOWERS := {
-	-1: [["vx_cb_block_neon", "vx_cb_block_neon_v2", "vx_cb_block_neon_v3", "vx_cb_block_neon_v4", "vx_cb_block_neon_v5", "vx_cb_block_neon_v6"], 4.0, 62.0, 148.0],
-	-2: [["vx_cb_low_neon", "vx_cb_low_neon_v2"], 3.0, 62.0, 104.0],
+	-1: [[], 4.0, 62.0, 220.0],       # a tall house and a low one (houses.gd deals them)
+	-2: [[], 3.0, 62.0, 116.0],
 	-3: [["vx_cb_spire"], 4.0, 50.0, 236.0],
 	-4: [["vx_city_tower_0", "vx_city_tower_1", "vx_city_tower_2", "vx_city_tower_3"], 2.5, 40.0, 226.0],
 	-5: [["vx_city_arcology"], 3.5, 60.0, 300.0]}
@@ -143,6 +144,8 @@ func setup(game, o := {}):
 	var hall := bool(o.get("from_hall", false))
 	o.erase("from_hall")
 	super(game, o)
+	vox.material.set_shader_parameter("livery_from", int(Houses.SLOTS[0]))
+	Houses.paint(vox, "neon", 7)
 	if hall:                          # out of the hall of big ships, through its gate
 		player.p = gate_point() + Vector2(0, 1.6 * T)
 		player.face = PI * 0.5
@@ -281,6 +284,7 @@ func _between():
 			if row_of[y][x] == ":":
 				var k := Vary.cell_hash(x, y, 8) % 23
 				add_static("vx_sm_roof" + str({0: "_v2", 1: "_v3", 2: "_v4", 3: "_v5"}.get(k, "")), at(0, x + 0.5, y + 0.5), HALL_SLOT, 0.0, 0.0, -9900.0 + y * T)
+	var deal := Houses.deal("neon", 7)
 	for b in plan.blocks:
 		var kind := int(b[4])
 		var salt := Vary.cell_hash(b[0], b[1], 41)
@@ -289,7 +293,7 @@ func _between():
 			_house(foot, b[2], int(b[3]) - ceili(kind * BEHIND / T), kind, salt)
 			continue
 		var w: Array = TOWERS[kind]
-		var nm: String = w[0][salt % (w[0] as Array).size()]
+		var h: Array = deal.next(Vector2(b[0], b[1]), 99.0, kind == -2) if (w[0] as Array).is_empty() else [w[0][salt % (w[0] as Array).size()], 0]
 		var p := foot + Vector2(b[2] * T * 0.5, -float(w[1]) * T * 0.5)
 		for y in range(int(b[3])):         # its yard
 			for x in range(int(b[2])):
@@ -297,14 +301,14 @@ func _between():
 		var r := Rect2(p.x - w[2], p.y - w[3] - 60.0, w[2] * 2.0, w[3] + 120.0)
 		for cy in range(floori(r.position.y / (CELL * T)), floori(r.end.y / (CELL * T)) + 1):
 			for cx in range(floori(r.position.x / (CELL * T)), floori(r.end.x / (CELL * T)) + 1):
-				towers.get_or_add(Vector2i(cx, cy), []).append([nm, p, -5000.0 + foot.y])
+				towers.get_or_add(Vector2i(cx, cy), []).append([h[0], p, -5000.0 + foot.y, h[1]])
 
 func draw_statics_chunk(v, f: int, r: Rect2, pool := false):
 	super(v, f, r, pool)
 	if stores != null:
 		stores.draw_fixed(v, r)
 	for q in towers.get(Vector2i(floori(r.get_center().x / (CELL * T)), floori(r.get_center().y / (CELL * T))), []):
-		v.put(q[0], q[1], 0.0, 1.0, Color(0, 0, 0, 1), 0.0, q[2])
+		v.put(q[0], q[1], 0.0, 1.0, Color(float(q[3]) / 255.0, 0, 0, 1), 0.0, q[2])
 
 ## A platform the length of a car's doors, on the area's own floor.
 func _stop(i: int):
