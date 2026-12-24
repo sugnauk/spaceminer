@@ -902,7 +902,9 @@ func generate():
 			if (z as Rect2).grow(4.0).has_point(p):
 				nd.zone = z
 				break
+		nd["id"] = npcs.size()
 		npcs.append(nd)
+	npcs = npcs.filter(func(n): return not g.crew.st().hired.has(g.crew.key_of(self, n)))      # who joined your crew
 	_showcase()
 	_stands()
 	_place_ship()
@@ -1042,6 +1044,7 @@ func _showcase():
 ## featured stock the way the station exchange fills its pedestals; walk up
 ## to one for the same shop card, and buy it there with the use key.
 const Showroom := preload("res://src/stations/showroom.gd")
+const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Terminal := preload("res://src/stations/shop_terminal.gd")
 var term                         # the shop terminal prompt while you are in a shop
 ## The city showroom has no ore, so its paint shop borrows mineral slots.
@@ -2034,6 +2037,10 @@ func update_near():
 	if giant != null and giant.near_last():
 		return
 	SiteOffer.last(self)
+	if near == null and contract.is_empty() and calm and modal == null and pfly == null:
+		near = g.crew.beside(self, npcs)
+		if near != null:
+			prompt = g.controls.prompt("interact") + " Talk to %s  ·  %s" % [str(near.c.name), str(near.what)]
 
 func interact():
 	if near == null:
@@ -2042,6 +2049,9 @@ func interact():
 		return
 	if str(near.kind).begins_with("mech_"):
 		mech.interact(near)
+		return
+	if str(near.kind) == "person":
+		CrewUI.talk_to(g, self, near)
 		return
 	acts.used(near)
 	match str(near.kind):

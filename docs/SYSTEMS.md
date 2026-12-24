@@ -190,6 +190,18 @@ Every contract is at most `galaxy.LOCAL` (2) jumps from the board that posts it:
 - `stations/crowd_talk.gd` puts it over people's heads in `exchange.gd` (so every deck room too) and in cities (`surface.gd`), with an answer from whoever is beside them.
 - Friends: `friend(f)` is standing 15 and three jobs for them, or standing 35. Hull under 35% with enemies near and their space within three jumps: `send_wing()`, 2 ships (3 at Trusted), once in 25 min of play per faction, never against police or their own. In a fleet battle your side is losing (`_relief()`), a friendly third fleet adds a fifth of your side's strength, once.
 
+### Your crew
+
+`onfoot/crew.gd` (`g.crew`, store `S.crew`, tests `crew`, pictures `godot/tools/crew_shot.gd` and `crew_sheet.gd`):
+
+- People: `crew_gen.gd`. `roll(key)` makes the same person from the same key: a human (folk clothes, a ready-made head with other hair and colours, an armour set), an Oruun or a robot, with a job (`JOBS`), a rank 0..3, a skill 1..3 and traits (`TRAITS`). `special(key)` is one of the hand-made `SPECIAL`. `from_npc(n, key)` turns anyone in a crowd into somebody you can hire, looking as they do there. Nobody wears armour only bosses drop (tested). No new art: `crew_look.gd` draws them with `folk.gd`, `suits.gd`, `oruun.gd` and the robots.
+- Hiring: `settle(room, crowd)` runs when a station's crowd is made: hired people are gone from it and two or three others are looking for a ship (`n.mate`, other ones each `DAY`). `beside()` is who you stand next to. `haggle()` / `offer()` / `drink()` / `hire()` are the deal: they have a price they would settle for that nobody is told, and `PATIENCE`; who walks off won't talk for `SULK`. Keys of the hired stay in `S.crew.hired`.
+- Aboard: `berths()` by hull class (S 0, M 3, L 6, XL and X 10); `aboard()` is the first of the list who fit, are on duty and well. The rest are at your home base. Changing ship needs nothing.
+- Work: `as_bot(job)` stands in for a companion bot in `companions.on_job()`, `gunners()` take idle turrets in `pilot.turret_crew()`, `perk()` feeds `personal.perk()`, `fuel_k()` the jump drive, `sale()` the economy, and a medic aboard heals you (`roles.step`). `LEARN` seconds aboard a star.
+- Losing a ship: `wrecked(p)` from `pilot.die()` puts everyone aboard in a pod near the wreck. It waits with no limit. Pods use the shape of `roles.rescues()` and are drawn with them (`finds_fx`); fly up slowly to pick one up. `book(id)` is the paid rescue at the desk in every station (`exchange.gd rescue_desk()`). They come back hurt (`HURT`). Only somebody who was still hurt when the ship went (`fly_hurt`) has a pod with a limit (`HURT_AIR`) and can die; never with the trait `lucky`.
+- `stations/crew_life.gd` (`room.mates` of `hangar.gd` and `home_base.gd`): places come from `ship_layout.spots()` where a ship has them, else from the furniture; a ship with no mess gets a table of its maker's kit (`_set_table()`). `trouble()` sends everyone to their `POST` in armour.
+- Screens: `ui/crew_ui.gd`.
+
 ### The grand ship hall (`stations/ship_hall.gd`)
 
 - `SalesHall.enter` opens it in place of the small hall at the stations in `sales_hall.gd` `GRAND_AT` (Concord Prime, Central Free Port, Clan Hold). It extends `sales_hall.gd` and is still the "sales_hall" mode, so shops, map, music and rentals treat both alike. A city's showroom keeps the small hall.

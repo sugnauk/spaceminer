@@ -430,9 +430,10 @@ func upgrade(slot: String, key: String) -> bool:
 	g.notify("Upgraded: %s" % str(info(slot, key).name), Color("#8fe07a"))
 	return true
 
-## What the perk of the torso you wear adds to a stat (suits.gd PERKS), else 0.
+## What the perk of the torso you wear adds to a stat (suits.gd PERKS) and your
+## crew aboard (crew.gd), else 0.
 func perk(stat: String) -> float:
-	return float(Suits.perk_of(str(look().get("torso", ""))).get(stat, 0.0))
+	return float(Suits.perk_of(str(look().get("torso", ""))).get(stat, 0.0)) + (g.crew.perk(stat) if g.get("crew") != null else 0.0)
 
 func grenade_max() -> int:
 	return GRENADE_MAX + int(perk("nades"))
@@ -991,19 +992,20 @@ const SIT_DROP := 4.5
 ## Every layer carries the skull as an invisible stand-in (heads.py MASK),
 ## so they stack in one order whichever way you face.
 static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk: Dictionary, bare := false, own := {}):
-	var hc := slot_tint(int(lk.get("hair_slot", SLOT_HAIR)))
+	var hc: Color = lk.get("hair_tint", slot_tint(int(lk.get("hair_slot", SLOT_HAIR))))      # the tints: somebody else, drawn in your world
+	var sc: Color = lk.get("skin_tint", slot_tint(int(lk.get("skin_slot", SLOT_SKIN))))
+	var tc: Color = lk.get("helmet_tint", slot_tint(SLOT_HELMET))
 	var hel := "" if bare else str(lk.get("helmet", ""))
 	if hel != "" and not OPEN_HELMETS.has(hel):
-		v.put("vx_chr_neck_bare", p, face, 1.0, slot_tint(SLOT_SKIN), lift, order + 0.0002)
-		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, slot_tint(SLOT_HELMET), lift, order + 0.003)
+		v.put("vx_chr_neck_bare", p, face, 1.0, sc, lift, order + 0.0002)
+		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, tc, lift, order + 0.003)
 		return
 	var z := order + 0.002
-	var skin := int(lk.get("skin_slot", SLOT_SKIN))      # a picture of someone else brings its own colours
 	for l in FACE_LAYERS:
 		var k := face_of(lk, str(l[0]))
 		if k != "":
 			var slot := int(l[1])
-			var tn: Color = hc if slot == SLOT_HAIR else slot_tint(skin if slot == SLOT_SKIN else slot)
+			var tn: Color = hc if slot == SLOT_HAIR else (sc if slot == SLOT_SKIN else slot_tint(slot))
 			# ears that stand clear of the head poke out through the hair
 			var over: bool = str(l[0]) == "ear" and EARS_OVER.has(k)
 			var deep := order + 0.0026 if str(l[0]) == "mark" and MARKS_OVER.has(k) else z
@@ -1019,6 +1021,6 @@ static func draw_head(v, p: Vector2, face: float, lift: float, order: float, lk:
 		v.put("vx_chr_jewel_" + jw, p, face, 1.0, slot_tint(0), lift, order + 0.00275)
 	var ex := face_of(lk, "extra")
 	if hel != "":
-		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, slot_tint(SLOT_HELMET), lift, order + 0.003)
+		Cloth.topped(v, own, "vx_chr_helmet_" + hel, "helm_" + hel, p, face, tc, lift, order + 0.003)
 	if ex != "":
-		v.put("vx_chr_extra_" + ex, p, face, 1.0, slot_tint(SLOT_HELMET), lift, order + (0.0028 if hel != "" else 0.0031))
+		v.put("vx_chr_extra_" + ex, p, face, 1.0, tc, lift, order + (0.0028 if hel != "" else 0.0031))

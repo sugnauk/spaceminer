@@ -182,6 +182,8 @@ func gun_dps(sizes: Array, cls: String) -> float:
 func crew_fee() -> float:
 	var t := 0.0
 	var free: Array = g.companions.free_turrets() if g.get("companions") != null else guns(true)
+	if g.get("crew") != null:
+		free = free.slice(g.crew.gunners().size())      # your crew take the first ones
 	for sz in free:
 		t += float(CREW_FEE.get(sz, 400.0))
 	return t
