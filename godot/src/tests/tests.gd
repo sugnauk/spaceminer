@@ -29,13 +29,16 @@ func ok(cond: bool, what: String):
 		printerr("FAIL: " + what)
 
 func fresh():
-	# every suite starts from the same random sequence and the same clock, so
-	# runs are repeatable whichever suites came before (CI runs them in parts)
-	g.time = 0.0
+	# every suite starts from the same random sequence, so runs are repeatable.
+	# (g.time runs on: modules remember moments by it, so it can't go back)
+	if g.scenes.in_mode():        # a site, deck or city a suite left open
+		g.scenes._unmount()
 	seed(1234)
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops
 	g.giants.rng.seed = 2626      # giant beasts: which one, and where
+	if g.exchange.inside():
+		g.exchange._unmount()
 	if g.deep.inside():
 		g.deep._go_out("left")    # the giants fought in your ship
 	g.deep.then = Callable()
@@ -83,6 +86,13 @@ func fresh():
 	g.industry.flow = {}
 	g.rebuild_all()
 	g.ship.autopilot = false
+	g.ship.boost = false
+	g.ship.cruise_k = 0.0         # still flying fast from the suite before
+	g.ship.cruise_spool = 0.0
+	g.ship.cruise_auto = false
+	g.ship.cruise_toggle = false
+	g.lightspeed.phase = ""
+	g.lightspeed.spool = 0.0
 	g.ship.compute()
 
 ## Test groups, in the order the full suite runs them. Each value is a
@@ -179,29 +189,27 @@ const FIRST := ["core.test_autoplay"]
 func is_first(e: Array) -> bool:
 	return "%s.%s" % [e[0], e[1].get_method()] in FIRST
 
-## Part k of n of the suites, for running them side by side: the longest first,
-## each to the part with the least to do. Times come from TIMES, written by
+## Part k of n of the suites, for running them side by side: a stretch of the
+## list each, cut where the time is even. Neighbours stay together, so a new
+## suite doesn't shuffle who runs after whom. Times come from TIMES, written by
 ## tools/test_times.py; a suite it doesn't know counts as NEW_MS.
 const TIMES := "res://src/tests/times.json"
 const NEW_MS := 1500.0
 func share(todo: Array, k: int, n: int) -> Array:
 	var times: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TIMES))
-	var order: Array = []
-	for i in range(todo.size()):
-		order.append([-float(times.get("%s.%s" % [todo[i][0], todo[i][1].get_method()], NEW_MS)), i])
-	order.sort()               # (equal times keep their order: the index decides)
-	var load_ms: Array = []
-	load_ms.resize(n)
-	load_ms.fill(0.0)
+	var ends: Array = []
+	var sum := 0.0
+	for e in todo:
+		sum += float(times.get("%s.%s" % [e[0], e[1].get_method()], NEW_MS))
+		ends.append(sum)
 	var mine: Array = []
-	for e in order:
-		var at := load_ms.find(load_ms.min())
-		load_ms[at] -= e[0]
-		if at == k - 1:
-			mine.append(e[1])
-	mine.sort()
+	for i in range(todo.size()):
+		# the part its middle falls in
+		var mid: float = (ends[i] + (ends[i - 1] if i > 0 else 0.0)) / 2.0
+		if clampi(int(mid / sum * n) + 1, 1, n) == k:
+			mine.append(todo[i])
 	print("Part %d of %d: %d of %d suites" % [k, n, mine.size(), todo.size()])
-	return mine.map(func(i): return todo[i])
+	return mine
 
 ## Reads --group=a,b  --only=test_x,test_y  --part=k/n  --list  --timings (and
 ## the old --xxx-only flags) and returns [groups, only-names, [k, n] or []].
