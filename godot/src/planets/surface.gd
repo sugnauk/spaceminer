@@ -2481,6 +2481,8 @@ func draw_shade():
 		depth.shade(shade)
 	if store != null:
 		store.shade(shade)
+	if map.has("bridges"):
+		Gen.towns().shade(self, shade)
 	fauna.shade()
 	if giant != null:
 		giant.shade()

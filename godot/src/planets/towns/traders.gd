@@ -1,6 +1,8 @@
 extends "res://src/planets/towns/kit.gd"
 ## Outposts of the free traders.
 
+const Bridges := preload("res://src/planets/towns/bridges.gd")
+
 # --------------------------------------------------- Tradewind Rest: islands
 
 static func tradewind_land(m: Dictionary):
@@ -18,9 +20,11 @@ static func tradewind_land(m: Dictionary):
 	ridge(m)
 
 static func tradewind_town(m: Dictionary):
-	for e in [[27, 46, 28, 56, 44, 62, 50, 70], [46, 40, 58, 46, 60, 52, 54, 62, 50, 70], [58, 50, 72, 54, 84, 60], [46, 34, 58, 30, 68, 28], [72, 28, 88, 32, 102, 44], [72, 26, 96, 22, 116, 24],
-			[122, 26, 132, 34, 134, 44, 122, 52], [57, 78, 70, 86, 84, 92], [86, 92, 98, 84, 103, 72], [42, 78, 30, 82, 18, 86], [92, 92, 114, 94, 132, 92]]:
-		road(m, e, 1.25, 1, PLAZA)
+	# piers round the harbour, planks over moored boats to the outer islands
+	for e in [[27, 46, 28, 56, 44, 62, 50, 72], [46, 40, 56, 44, 60, 52, 54, 62, 50, 72], [58, 50, 72, 54, 88, 60], [57, 78, 70, 86, 84, 92], [86, 92, 98, 84, 103, 70]]:
+		Bridges.bridge(m, "pier", e, 1)
+	for e in [[46, 34, 58, 30, 68, 28], [72, 28, 88, 32, 102, 46], [72, 26, 96, 22, 116, 24], [122, 26, 132, 34, 134, 44, 120, 52], [44, 78, 30, 82, 18, 86], [92, 92, 114, 94, 132, 92]]:
+		Bridges.bridge(m, "boats", e, 1)
 	counters(m, [60, 74, 60, 80, 40, 74])
 	mark(m, "vx_om_lighthouse", 14, 80, Vector2(80, 46), 1.9, {"light": "#ffe6a8", "r": 210.0, "high": 60.0, "e": 1.5, "sweep": 170.0})
 	smith(m, 23, 85)

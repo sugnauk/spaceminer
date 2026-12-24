@@ -170,6 +170,8 @@ static func elev(m: Dictionary, p: Vector2) -> float:
 	if t.x < 0 or t.y < 0 or t.x >= W or t.y >= H:
 		return float(MAX_LV) + 1.0
 	var i := t.y * W + t.x
+	if m.has("span") and m.span.has(i):          # on a bridge (towns/bridges.gd)
+		return m.span[i]
 	var l := float(m.lv[i])
 	var r: int = m.ramp[i]
 	if r == 0:
@@ -952,6 +954,12 @@ static func _walk_step(m: Dictionary, a: Vector2i, b: Vector2i) -> bool:
 		return false
 	var ia := a.y * W + a.x
 	var ib := b.y * W + b.x
+	if m.has("span") and (m.span.has(ia) or m.span.has(ib)):
+		if m.span.has(ia) and m.span.has(ib):
+			return true
+		var on := ia if m.span.has(ia) else ib         # off its end, not over its side
+		var off := ib if on == ia else ia
+		return int(m.lv[off]) == floori(m.span[on]) and int(m.get("nat", m.nat_pre)[off]) < NAT_GULLY and m.ramp[off] == 0
 	var la := int(m.lv[ia])
 	var lb := int(m.lv[ib])
 	if la == lb and m.ramp[ia] == 0 and m.ramp[ib] == 0:

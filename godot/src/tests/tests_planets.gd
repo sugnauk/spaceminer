@@ -671,7 +671,31 @@ func test_outpost_town():
 		if not sc.vox.has_sprite(str(pr[0])):
 			missing[str(pr[0])] = true
 	for key in Towns.TOWNS:
-		for k in Gen.generate(g.sites.site(key)).marks:
+		var m: Dictionary = Gen.generate(g.sites.site(key))
+		# nothing is far from the ship, and every bridge takes you across
+		var far: PackedFloat32Array = Towns.steps(m)
+		for k in m.kiosks:
+			var secs: float = Towns.away(far, k.p) * Gen.T / 112.0
+			ok(secs < 15.0, "%s: %s is a short walk from the ship (%.0f s)" % [key, str(k.label), secs])
+		for b in m.bridges:              # by the rule of surface.gd step_ok(), bank to bank
+			var way: Array = []
+			for i in range(b.l.size()):
+				way.append((b.l[i] + b.r[i]) * 0.5)
+			way.push_front(way[0] * 1.6 - way[1] * 0.6)
+			way.append(way[-1] * 1.6 - way[-2] * 0.6)
+			var stuck := ""
+			for i in range(way.size() - 1):
+				for j in range(24):
+					var a: Vector2 = way[i].lerp(way[i + 1], j / 24.0)
+					var c: Vector2 = way[i].lerp(way[i + 1], (j + 1) / 24.0)
+					if absf(Gen.elev(m, c) - Gen.elev(m, a)) > 0.4 or [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 5), Vector2(0, -5)].any(func(d): return absf(Gen.elev(m, c + d) - Gen.elev(m, c)) > 0.6):
+						stuck = str(c / Gen.T)
+			ok(stuck == "", "%s: you can walk over its bridge %s" % [key, stuck])
+		for i in m.span:
+			if far[i] == INF:
+				ok(false, "%s: you can stand on every part of its bridges" % key)
+				break
+		for k in m.marks:
 			for i in range(int(k.get("n", 1)) if k.has("model") else 0):
 				var md := str(k.model) + ("_%d" % i if int(k.get("n", 1)) > 1 else "")
 				if not sc.vox.has_sprite(md):

@@ -8,6 +8,7 @@ extends SceneTree
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Towns := preload("res://src/planets/towns.gd")
 const PX := 5
+const WALK := 112.0              # world units a second; you sprint at 162
 
 func _initialize():
 	var main: Node = load("res://main.tscn").instantiate()
@@ -21,7 +22,7 @@ func _run(g):
 	g.S = g.new_state(true)
 	g.rebuild_all()
 	var cols := {1: Color(0.75, 0.6, 0.35), 2: Color(0.9, 0.8, 0.1), 3: Color(0.6, 0.62, 0.68), 6: Color(0.85, 0.45, 0.15), 8: Color(0.2, 0.2, 0.3), 9: Color(0.5, 0.5, 0.75)}
-	for key in Towns.TOWNS:
+	for key in Towns.TOWNS.keys() + (["outpost_scoria"] if a.size() > 1 and "scoria" in a[1] else []):
 		var nm: String = str(key).trim_prefix("outpost_")
 		if a.size() > 1 and not nm in a[1].split(","):
 			continue
@@ -53,7 +54,7 @@ func _run(g):
 			if str(p[0]).begins_with("vx_oh_") or str(p[0]).begins_with("vx_om_"):
 				homes += 1
 				img.fill_rect(_px(Rect2(p[1] - p[5] * 0.5, p[5])), Color(0.8, 0.15, 0.1))
-		for k in m.marks:
+		for k in m.get("marks", []):
 			if k.has("model"):
 				img.fill_rect(_px(Rect2(k.p - Vector2(30, 20) * k.sc, Vector2(60, 40) * k.sc)), Color(1, 0.4, 0.3))
 		for k in m.kiosks:
@@ -63,6 +64,9 @@ func _run(g):
 		img.save_png("%s/%s.png" % [a[0] if a.size() > 0 else "/tmp", nm])
 		var lost: Array = (m.kiosks as Array).filter(func(k): return not _walks(m, seen, k.p)).map(func(k): return str(k.label))
 		lost.append_array((m.ore as Array).filter(func(k): return not _walks(m, seen, k.p)).map(func(_k): return "ore"))
+		var far := Towns.steps(m)
+		var walk: Array = (m.kiosks as Array).filter(func(k): return str(k.get("zone", "")) in ["", "guns", "armour", "yard", "grill"]).map(func(k): return "%s %ds" % [str(k.get("zone", k.kind)).trim_prefix("sf_"), roundi(Towns.away(far, k.p) * Gen.T / WALK)])
+		print("%s: walks from the ship: %s" % [nm, ", ".join(walk)])
 		print("%s: %d houses, %d ore, %d adverts, %d paved tiles cut off, not reached %s, %d ms" % [nm, homes, m.ore.size(), m.ads.size(), bad, str(lost), t])
 	await create_timer(6.0).timeout      # the game is still loading its models; quitting then hangs
 	quit()

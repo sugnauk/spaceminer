@@ -1,6 +1,7 @@
 extends RefCounted
 ## Tools the outpost plans are drawn with (planets/towns.gd). Everything is in
 ## tiles. An outline is a hand's: noise pushes every edge about a little.
+## A bridge is one call too: bridge() in bridges.gd.
 ## Order: <name>_land() sets levels (m.lv), water and rock (m.nat_pre), the
 ## stores and the pad; <name>_town() draws roads and decks, then houses.
 
@@ -148,6 +149,54 @@ static func road(m: Dictionary, a: Array, half := 1.6, l := -1, s := PATH, lamps
 			var side := (c[i + 1] - c[i - 1]).orthogonal().normalized() * (half + 0.9) * (1.0 if i % 44 == 12 else -1.0)
 			m.place["lamps"] = m.place.get("lamps", []) + [c[i] + side]
 
+## Where a road meets the next terrace it goes up it: a slope three to five
+## tiles wide, so that nobody walks round to find one.
+static func slopes(m: Dictionary):
+	var on := func(x: int, y: int) -> bool:
+		var i := Gen.idx(x, y)
+		return int(m.surf[i]) in [PATH, PLAZA] and m.ramp[i] == 0 and not m.span.has(i)
+	var ok := func(x: int, y: int, d: Vector2i) -> bool:
+		var i := Gen.idx(x, y)
+		var l := int(m.lv[i])
+		var up := Gen.idx(x + d.x, y + d.y)
+		var foot := Gen.idx(x - d.x, y - d.y)
+		for j in [i, up, foot]:
+			if m.nat_pre[j] >= WET or m.ramp[j] != 0 or m.span.has(j) or int(m.surf[j]) in [Gen.SURF_PAD, Gen.SURF_DAIS]:
+				return false
+		var p := (Vector2(x, y) + Vector2(0.5, 0.5)) * T
+		return int(m.lv[up]) == l + 1 and int(m.lv[foot]) == l and not (m.solids as Array).any(func(r): return (r as Rect2).grow(14.0).has_point(p))
+	var found: Array = []
+	for y in range(8, Gen.H - 4):
+		for x in range(4, Gen.W - 4):
+			if not on.call(x, y):
+				continue
+			for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
+				var side := Vector2i(absi(d.y), absi(d.x))
+				if ok.call(x, y, d) and ok.call(x + side.x, y + side.y, d) and ok.call(x - side.x, y - side.y, d) and on.call(x + d.x * 2, y + d.y * 2):
+					var n := 0             # the middle of the road first
+					for k in range(-2, 3):
+						n += 1 if on.call(x + side.x * k, y + side.y * k) else 0
+					found.append([n, Vector2i(x, y), d, side])
+	found.sort_custom(func(a, b): return a[0] > b[0])
+	var made: Array = []
+	for f in found:
+		var c: Vector2i = f[1]
+		var l := int(m.lv[Gen.idx(c.x, c.y)])
+		if made.any(func(q): return q[1] == l and Vector2(q[0] - c).length() < 7.0) or not (ok.call(c.x, c.y, f[2]) and ok.call(c.x + f[3].x, c.y + f[3].y, f[2]) and ok.call(c.x - f[3].x, c.y - f[3].y, f[2])):
+			continue
+		made.append([c, l])
+		var row: Array = [c]
+		for s in [1, -1]:
+			for k in range(1, 3):
+				var q: Vector2i = c + f[3] * k * s
+				if not ok.call(q.x, q.y, f[2]) or (k > 1 and not on.call(q.x, q.y)):
+					break
+				row.append(q)
+		for q in row:
+			var i := Gen.idx(q.x, q.y)
+			m.ramp[i] = {Vector2i(0, -1): 1, Vector2i(1, 0): 2, Vector2i(-1, 0): 3}.get(f[2], 4)
+			m.surf[i] = PATH
+
 ## Paving that spreads out before a store's front, with a loose edge.
 static func apron(m: Dictionary):
 	for st in m.stores:
@@ -188,7 +237,7 @@ static func fits(m: Dictionary, p: Vector2, sz: Vector2, on := G) -> bool:
 	for y in range(a.y, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			var i := Gen.idx(x, y)
-			if m.surf[i] != on or m.nat_pre[i] != 0 or m.lv[i] != m.lv[Gen.idx(a.x, a.y)]:
+			if m.surf[i] != on or m.span.has(i) or m.nat_pre[i] != 0 or m.lv[i] != m.lv[Gen.idx(a.x, a.y)]:
 				return false
 	return true
 
@@ -240,6 +289,7 @@ static func ore(m: Dictionary, x: float, y: float, r := Vector2(8, 6)):
 ## What every town gets last.
 static func settle(m: Dictionary, site: Dictionary):
 	apron(m)
+	slopes(m)
 	if m.place.has("smith"):
 		var p: Vector2 = m.place.smith
 		Gen._prop(m, "vx_oh_smith", p, 0.0, HOME)

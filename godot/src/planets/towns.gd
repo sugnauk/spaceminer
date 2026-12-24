@@ -5,14 +5,16 @@ extends RefCounted
 ##   towns/kit.gd                 drawing tools: areas, roads, decks, houses, pads
 ##   towns/<region>.gd            the plans: <name>_land() shapes the ground,
 ##                                <name>_town() puts the place on it
-## Models: outpost_homes.py (two houses a town), outpost_marks.py (landmarks).
+## Models: outpost_homes.py (two houses a town), outpost_marks.py (landmarks), outpost_bridges.py.
+##   towns/bridges.gd             bridges you walk over, with what they cross in view below
 ## `about` is the first sentence of the outpost's description.
 
+const Gen := preload("res://src/planets/surface_gen.gd")
 const DIR := "res://src/planets/towns/"
 const TOWNS := {
-	"outpost_vulcan": {"in": "frontier", "size": Vector2i(112, 116), "stores": ["arms"],
+	"outpost_vulcan": {"in": "frontier", "size": Vector2i(112, 98), "stores": ["arms"],
 		"about": "Ledges on the side of a live volcano, and a river of lava that turns the smithy's wheel."},
-	"outpost_amethyst": {"in": "frontier", "size": Vector2i(116, 104), "stores": ["suits"],
+	"outpost_amethyst": {"in": "frontier", "size": Vector2i(116, 98), "stores": ["suits"],
 		"about": "A town inside a split geode, built round the crystals at its heart."},
 	"outpost_nyx": {"in": "frontier", "size": Vector2i(136, 104), "stores": ["yard"],
 		"about": "A ship yard on the floor of a crater, with a great dish listening from its rim."},
@@ -20,11 +22,11 @@ const TOWNS := {
 		"about": "A town on the lip of an open mine. The digger at the bottom never stops."},
 	"outpost_oblivion": {"in": "frontier", "size": Vector2i(140, 104), "stores": ["food", "arms"],
 		"about": "Clearings in a glowing forest, with paved paths between them. The oldest tree has houses round its trunk."},
-	"outpost_hoarfrost": {"in": "concord", "size": Vector2i(132, 100), "stores": ["food", "suits"],
+	"outpost_hoarfrost": {"in": "concord", "size": Vector2i(112, 96), "stores": ["food", "suits"],
 		"about": "Two halves of a town on either side of a crack in the ice, where a saw cuts blue blocks all day."},
-	"outpost_ashfall": {"in": "rust", "size": Vector2i(128, 100), "stores": ["food"],
+	"outpost_ashfall": {"in": "rust", "size": Vector2i(116, 100), "stores": ["food"],
 		"about": "Mud houses and awnings round the only water for days."},
-	"outpost_oathstone": {"in": "rust", "size": Vector2i(164, 84), "stores": ["arms", "suits"],
+	"outpost_oathstone": {"in": "rust", "size": Vector2i(136, 84), "stores": ["arms", "suits"],
 		"about": "A clan town along a canyon road, by the chained stone where crews swear their oaths."},
 	"outpost_tradewind": {"in": "traders", "size": Vector2i(144, 104), "stores": ["food", "yard"],
 		"about": "Houses on stilts across a string of islands, with causeways between them and a lighthouse at the end."},
@@ -60,6 +62,8 @@ static func begin(m: Dictionary, site: Dictionary):
 	m.land = (m.land as Dictionary).duplicate(true)
 	m.bare = []
 	m.marks = []
+	m.span = {}              # tile -> level of the bridge over it (towns/bridges.gd)
+	m.bridges = []
 	m.vents = []
 	m.field = Rect2i()
 	_plan(site).seeded(int(site.get("seed", 1)))
@@ -80,12 +84,61 @@ static func draw(s, v):
 		var p: Vector2 = k.p
 		if not s.visible_at(p, 190.0):
 			continue
-		var z: float = s.ground_lift(p) + float(k.get("z", 0.0))
+		var z: float = ((Gen.BASE_H + float(k.up) * Gen.LEVEL_H) * Gen.VOX if k.has("up") else s.ground_lift(p)) + float(k.get("z", 0.0))
 		if k.has("model"):
 			var n := int(k.get("n", 1))
-			v.put(str(k.model) + ("_%d" % (int(s.t * float(k.fps)) % n) if n > 1 else ""), p, 0.0, float(k.sc), Color(0, 0, 0, 1), z, p.y + float(k.get("order", 0.0)))
+			v.put(str(k.model) + ("_%d" % (int(s.t * float(k.fps)) % n) if n > 1 else ""), p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, p.y + float(k.get("order", 0.0)))
 		if k.has("light"):
 			var q := p
 			if k.has("sweep"):               # a lamp that goes round
 				q += Vector2.from_angle(s.t * 0.7) * float(k.sweep)
 			v.add_light(q, z + float(k.get("high", 40.0)), float(k.get("r", 160.0)), Color(str(k.light)), float(k.get("e", 1.0)) * (0.92 + 0.08 * sin(s.t * 7.0)))
+
+## What the bridges throw on the water, ice or lava below them.
+static func shade(s, ci: CanvasItem):
+	for b in s.map.get("bridges", []):
+		var l: PackedVector2Array = b.l
+		var r: PackedVector2Array = b.r
+		for i in range(l.size() - 1):
+			if s.visible_at(l[i], 120.0):
+				var down := Vector2(12, 22 - (Gen.BASE_H + float(b.under) * Gen.LEVEL_H) * Gen.VOX * s.vox.view_tan)
+				ci.draw_colored_polygon(PackedVector2Array([l[i] + down, l[i + 1] + down, r[i + 1] + down, r[i] + down]), Color(0, 0, 0, 0.38))
+
+# ------------------------------------------------------ how far things are
+
+## Tiles walked from the ship to every tile (diagonals count 1.41). Slow: for
+## the tests and tools/town_sheet.gd, which keep a town's walks short.
+static func steps(m: Dictionary) -> PackedFloat32Array:
+	var far := PackedFloat32Array()
+	far.resize(Gen.W * Gen.H)
+	far.fill(INF)
+	var from := Gen.tile_of(m.spawn)
+	far[Gen.idx(from.x, from.y)] = 0.0
+	var edge: Array = [from]
+	while not edge.is_empty():
+		var next: Array = []
+		for t in edge:
+			var d := far[Gen.idx(t.x, t.y)]
+			for s in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
+				var n: Vector2i = t + s
+				if n.x < 1 or n.y < 1 or n.x >= Gen.W - 1 or n.y >= Gen.H - 1:
+					continue
+				var c := d + (1.0 if s.x == 0 or s.y == 0 else 1.414)
+				if c >= far[Gen.idx(n.x, n.y)] - 0.01:
+					continue
+				if s.x != 0 and s.y != 0:
+					if not (Gen._walk_step(m, t, t + Vector2i(s.x, 0)) and Gen._walk_step(m, t + Vector2i(s.x, 0), n)):
+						continue
+				elif not Gen._walk_step(m, t, n):
+					continue
+				far[Gen.idx(n.x, n.y)] = c
+				next.append(n)
+		edge = next
+	return far
+
+static func away(far: PackedFloat32Array, p: Vector2) -> float:
+	var best := INF
+	for d in [Vector2(0, 24), Vector2(0, -24), Vector2(30, 0), Vector2(-30, 0)]:
+		var t := Gen.tile_of(p + d)
+		best = minf(best, far[Gen.idx(t.x, t.y)])
+	return best

@@ -1,5 +1,6 @@
 """Where the people of each planet outpost live (`vx_oh_<town>_0`, `_1`): two
-houses a town, built from what the land has, so no two outposts share a roof.
+ordinary houses a town, told apart by walls, roof and colour. The layout and the
+one landmark make the place, not the houses.
 
     python3 outpost_homes.py [town ...]     then import in Godot
 
@@ -14,7 +15,6 @@ import sys
 import numpy as np
 
 from finer import V, noise3
-from flora import prism
 from settlement import dome, door, footing, pane, patch, shell
 
 Model = V.Model
@@ -78,16 +78,14 @@ def vulcan(v):
 
 def hoarfrost(v):
     m = Model(66, 40, 34)
-    if v == 0:                                               # snow houses, grown together
-        dome(m, -9, 3, 16, 19, ("rock_ice", "helix_white2", "white2"), 5, wall=3)
-        dome(m, 14, 4, 11, 13, ("helix_white2", "rock_ice", "white2"), 6, wall=2)
-        m.block(-15, -18, 0, -3, -8, 11, "rock_ice", 3)
+    if v == 0:                                               # two insulated domes and a porch
+        dome(m, -9, 3, 16, 19, ("ivory", "white2", "ivory"), 5, wall=4)
+        dome(m, 14, 4, 11, 13, ("war_red", "war_red2", "war_red"), 6, wall=3)
+        m.block(-15, -18, 0, -3, -8, 11, "ivory", 2)
         door(m, -9, -18, 7, 9, "war_red")
         pane(m, 14, -6.4, 3.5, 5, 4)
         m.block(3, 8, 10, 7, 12, 24, "opt_iron", 0.5)
         m.dot(5, 10, 24.5, "ember", 1.4)
-        for i in range(5):
-            m.bar((24 + i * 1.6, 0, 0), (25 + i * 1.6, 3, 15), 0.6, "wood_warm2")     # skis and poles
     else:                                                    # a cabin on runners: it moves when the ice does
         for y in (-9, 11):
             m.bar((-27, y, 1), (24, y, 1), 1.2, "opt_iron2")
@@ -124,19 +122,16 @@ def tradewind(v):
         door(m, 0, -9, 8, 18, "ivory")
         for x in (-13, 13):
             pane(m, x, -9, 12, 7, 5)
-    else:                                                    # a boat turned over
-        X, Y, Z = m._grid()
-        w = 13 * np.sqrt(np.maximum(0, 1 - (X / 27.0) ** 2))
-        on = (np.abs(X) < 27) & (Z >= 8) & (((Y - 2) / np.maximum(w, 0.1)) ** 2 + ((Z - 8) / 17.0) ** 2 < 1)
-        m.fill(on, "war_red")
-        m.fill(on & (Z < 16), "ivory")
-        m.fill(on & (np.mod(Z, 3) < 0.5), "bark2")
-        m.fill((np.abs(Y - 2) < 1) & (np.abs(X) < 26) & (Z > 8) & (Z < 8 + 18.2 * np.sqrt(np.maximum(0, 1 - (X / 27.0) ** 2))), "wood_warm2")
-        door(m, -4, -11, 8, 17, "blue2")
-        pane(m, 8, -10.4, 11, 6, 4)
-        pane(m, -15, -9, 11, 5, 4)
-        m.bar((18, 4, 8), (18, 4, 30), 0.7, "bark2")
-        m.box(18.5, 3.6, 23, 27, 4.4, 29, "ochre")
+    else:                                                    # the same house in red, tin roof, a lookout
+        m.block(-22, -9, 8, 22, 13, 20, "war_red", 1)
+        planks(m, -22, 22, -9, 9, 20, "ivory", 5)
+        gable(m, -22, 22, -9, 13, 20, 7, ("steel2", "steel2", "gunmetal"), 3)
+        m.block(-6, -3, 25, 6, 7, 31, "ivory", 0.5)
+        m.box(-4, -3.4, 26, 4, -2.8, 29.5, "window")
+        gable(m, -6, 6, -3, 7, 31, 3, ("war_red", "war_red2"), 1.5)
+        door(m, -11, -9, 8, 18, "ivory")
+        pane(m, 2, -9, 12, 7, 5)
+        pane(m, 14, -9, 12, 7, 5)
     m.dot(25, -16, 14, "lamp_amber", 1.4)
     for i in range(5):                                       # steps down
         m.box(12, -18 - i, 6 - i * 1.4, 22, -17 - i, 7.4 - i * 1.4, "wood_warm2")
@@ -208,29 +203,22 @@ def helios(v):
 
 
 def amethyst(v):
-    m = Model(66, 42, 38)
-    X, Y, Z = m._grid()
-    gem = ("umbra_violet", "liq_violet", "blue2", "heat_blue")
-    if v == 0:                                               # a cracked stone, lived in
-        n = noise3(m.g.shape, 7.0, 31)
-        d = ((X / 25) ** 2 + ((Y - 3) / 15) ** 2 + ((Z - 6) / 20) ** 2)
-        patch(m, d < 0.8 + n * 0.4, ("rock3", "rock2", "rock4"), 31, 6.0)
-        cut = ((X - 2) / 16) ** 2 + ((Z - 8) / 13) ** 2
-        m.fill((cut < 1) & (Y < -4), 0)
-        ring_ = (cut < 1) & (Y > -5) & (Y < -2) & (m.g > 0)
-        m.fill(ring_, "umbra_violet")
-        m.fill(ring_ & (cut < 0.72), "wood_warm2")
-        m.fill((cut > 1) & (cut < 1.18) & (Y < -4) & (m.g > 0), "liq_violet")
-        door(m, 2, -4, 8, 11, "ivory")
-        for x in (-6, 10):
-            pane(m, x, -4, 4, 4, 5)
-        for x, y, h in ((-8, 4, 14), (6, 6, 18), (14, 3, 10)):
-            prism(m, (x, y, 18), (x * 0.02, 0, 1), h, 2.6, gem)
-    else:                                                    # white walls, roof of cut crystal
-        m.block(-24, -9, 0, 24, 13, 14, "white2", 2)
+    m = Model(66, 42, 36)
+    if v == 0:                                               # a stone cottage, slate roof
+        m.block(-23, -9, 0, 23, 13, 14, "rock4", 1.5)
+        footing(m, (np.abs(m._grid()[0][:, :, 0]) < 24) & (np.abs(m._grid()[1][:, :, 0] - 2) < 12), 31, 4)
+        gable(m, -23, 23, -9, 13, 14, 9, ("corv_navy", "gunmetal", "corv_navy"), 2.5)
+        m.block(14, 5, 18, 19, 10, 31, "rock2", 1)
+        door(m, -11, -9, 8, 11, "umbra_violet")
+        pane(m, 2, -9, 4.5, 7, 5)
+        pane(m, 14, -9, 4.5, 7, 5)
+    else:                                                    # white walls, a flat roof with a skylight
+        m.block(-24, -9, 0, 24, 13, 15, "white2", 2)
         m.box(-24.4, -9.4, 0, 24.4, 13.4, 2.4, "rock3")
-        for i, x in enumerate(range(-22, 23, 9)):
-            prism(m, (x, 14, 13), (0, -1, 0.32), 27, 5.2, gem if i % 2 else (gem[1], gem[0], gem[2], gem[3]))
+        m.box(-24.6, -9.6, 14, 24.6, 13.6, 16, "umbra_violet")
+        m.block(-14, -2, 16, 4, 8, 20, "gunmetal", 0.5)
+        m.box(-12.5, -0.5, 19, 2.5, 6.5, 20.6, "window")
+        m.block(12, 0, 16, 19, 8, 22, "steel2", 1)
         door(m, -12, -9, 8, 11, "umbra_violet")
         pane(m, 2, -9, 4.5, 9, 5)
         pane(m, 15, -9, 4.5, 6, 5)
@@ -275,22 +263,18 @@ def ashfall(v):
 def oblivion(v):
     m = Model(66, 46, 36)
     X, Y, Z = m._grid()
-    if v == 0:                                               # a cap as wide as the house is high
+    if v == 0:                                               # a round timber house, shingled
         d = np.hypot(X, Y - 2)
-        n = noise3(m.g.shape, 5.0, 41)
-        m.fill((d < 12.5 + np.exp(-Z / 3) * 2) & (Z < 23), "ivory2")
-        m.fill((d < 13) & (Z < 23) & (np.sin(np.arctan2(Y - 2, X) * 18) > 0.8), "wood_warm")
-        cap = ((np.hypot(X, (Y - 5) * 1.25) / 22) ** 2 + ((Z - 21) / 12) ** 2 < 1) & (Z >= 21)
-        patch(m, cap, ("umbra_violet", "liq_violet", "umbra_violet"), 42, 7.0)
-        m.fill(cap & (n > 0.66) & (Z > 24), "ivory")
-        m.fill(cap & (Z < 22.5), "ivory2")
-        m.fill(cap & (Z < 22) & (np.mod(np.arctan2(Y - 2, X) * 12, 1) < 0.3), "lamp_amber")
-        door(m, 0, -10, 8, 11, "leaf2")
-        pane(m, -9, -6.8, 5, 4, 5)
-        pane(m, 9, -6.8, 5, 4, 5)
-        for x, y, h in ((-20, -8, 9), (22, -6, 7), (17, -13, 5)):
-            m.bar((x, y, 0), (x, y, h), 1.2, "ivory2")
-            m.ellipsoid((x, y, h), (4.6, 4.2, 2.6), "liq_violet")
+        m.fill((d < 16) & (Z < 15), "ivory2")
+        m.fill((d < 16.6) & (Z < 15) & (np.sin(np.arctan2(Y - 2, X) * 16) > 0.86), "bark2")
+        m.fill((d < 16.8) & (Z < 3), "rock4")
+        roof = (Z >= 14) & (d < 21 - (Z - 14) * 1.35) & (Z < 29)
+        m.fill(roof, "leaf2")
+        m.fill(roof & (np.mod(Z, 3) < 1), "ter_moss")
+        m.fill((d < 2.6) & (Z >= 27) & (Z < 32), "bark2")
+        door(m, 0, -13.4, 8, 11, "wood_warm")
+        pane(m, -9.5, -11, 5, 5, 5)
+        pane(m, 9.5, -11, 5, 5, 5)
     else:                                                    # logs under moss, roots over the roof
         for i in range(6):
             for y in (-9, 13):
