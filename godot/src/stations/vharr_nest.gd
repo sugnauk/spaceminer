@@ -1082,7 +1082,7 @@ func win(line: String):
 		_tell()
 
 func _tell():
-	var l: Array = TOLD.get(sv(), [])
+	var l: Array = TOLD.get(sv(), []) if not mission.has("carry") else []     # Fern is nobody's egg
 	if l.is_empty():
 		return
 	var text := str(l[g.codex.nest_done(sv()) % l.size()])

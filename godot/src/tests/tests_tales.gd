@@ -299,6 +299,8 @@ func test_own_gus():
 		room._egg_lost()
 		ok(not room.carry.is_empty() and room.alarm, "she never hatches, but everybody hears")
 		_run(room, 0.3)
+		room.win("Fern is home")
+		ok(not room.TOLD.egg.any(func(x): return g.comms.said.has(x)), "nobody calls her an egg")
 	g.scenes.exit()
 	g.ground.st().active = m
 	g.ground.complete()
