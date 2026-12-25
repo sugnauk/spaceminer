@@ -1,8 +1,8 @@
 {
  "name": "vx_wk_glaive_high_l",
  "voxel": 1.5,
- "w": 140,
- "h": 112,
+ "w": 134,
+ "h": 104,
  "pad": 1,
  "depth": 18,
  "volume_atlas": true,

@@ -7973,7 +7973,7 @@
   {
    "key": "scythe",
    "name": "Scythe",
-   "brand": "Unregistered",
+   "brand": "Umbra Works x WarTech Arms",
    "cls": "M",
    "tier": 2,
    "role": "Raider",
@@ -8003,7 +8003,7 @@
    "gear": "Armoured wings; boarding hooks",
    "deck_w": 0.4,
    "color": "#d8d2c0",
-   "desc": "A black raider with bone on every edge and two lit eyes over a beak. No yard admits to building it. Several will sell you one.",
+   "desc": "A black raider with bone on every edge and two lit eyes over a beak. Umbra says WarTech built it. WarTech says Umbra did. Both will sell you one.",
    "value": 225000,
    "hours": 4.3
   },

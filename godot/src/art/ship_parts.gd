@@ -279,9 +279,8 @@ static func _collar(v, head: String, spot: Vector2, a: float, k: float, z: float
 
 # ------------------------------------------------------------- your ship
 
-## Once a frame: what your ship is doing, as drives.
-## Where a hull's marks of one kind are now (its lamps, its cargo pods): those
-## on a wing go where the wing goes. Hull px, as in the manifest.
+## Where a hull's marks of one kind are now (its lamps, its engines, its cargo pods): those
+## on a wing (a part with `hold`) go where the wing goes. Hull px, as in the manifest.
 static func ride(v, hull: String, key: String, st) -> Array:
 	var s = v.sprite(hull)
 	var out: Array = []
@@ -294,12 +293,18 @@ static func ride(v, hull: String, key: String, st) -> Array:
 			var h: Array = p.hold
 			if st != null and spot.x >= float(h[0]) and spot.x <= float(h[1]) and spot.y * float(p.s) > float(h[2]):
 				var at := Vector3(p.at[0], p.at[1], p.at[2])
-				var q: Vector3 = at + (joint(p, 0, st)[0] as Basis) * (Vector3(spot.x, spot.y, float(a[2]) if a.size() > 2 else at.z) - at)
+				var j := joint(p, 0, st)
+				var q: Vector3 = at + (j[1] as Vector3) + (j[0] as Basis) * (Vector3(spot.x, spot.y, float(a[2]) if a.size() > 2 else at.z) - at)
 				spot = Vector2(q.x, q.y)
 				break
 		out.append(spot)
 	return out
 
+## The same marks out in the world, on a hull drawn at sc.
+static func spots(v, hull: String, key: String, st, pos: Vector2, ang: float, sc: float) -> Array:
+	return ride(v, hull, key, st).map(func(q): return pos + (q * sc).rotated(ang))
+
+## Once a frame: what your ship is doing, as drives.
 func step():
 	var now: float = g.time
 	var dt := clampf(now - last_t, 0.0, 0.1) if last_t >= 0.0 else 0.0

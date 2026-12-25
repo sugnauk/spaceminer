@@ -65,7 +65,6 @@ const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 ## outline: `k` times the size, the stern running on `aft` tiles past the
 ## ramp's foot, and the share of the beam left with the wings folded. `wide` is how
 ## far past the widest room the hull beside the deck is cut down with it,
-## `kit` whose cabins an unregistered ship has if not a clan's,
 ## `tail` how far (tiles) from the middle line the stern stays when she is open.
 const GROWN := {
 	"sojourn": {"k": 1.1, "aft": 3.0},
@@ -150,10 +149,10 @@ const GROWN := {
 	"claymore": {"aft": 5.0},
 	"margrave": {"k": 0.75, "aft": 10.5, "wide": 9.0},
 	"turbot": {"k": 1.4, "aft": 5.1, "wide": 3.0},
-	"scythe": {"k": 1.1, "aft": 5.35, "kit": "WarTech"},
-	"sirocco": {"k": 1.5, "aft": 3.0},
+	"scythe": {"k": 1.1, "aft": 5.35},
+	"sirocco": {"k": 1.47, "aft": 3.0},
 	"katar": {"k": 1.5, "aft": 2.05},
-	"glaive": {"k": 1.5, "aft": 2.45},
+	"glaive": {"k": 1.47, "aft": 2.45},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.
@@ -379,7 +378,7 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	plan = plan_for(h) if not h.is_empty() else "standard"
 	cls = str(h.get("cls", "M"))
 	low_key = plan == "stealth"
-	var kt := kits(str(GROWN.get(key, {}).get("kit", h.get("brand", h.get("key", "")))))
+	var kt := kits(str(h.get("brand", h.get("key", ""))))
 	maker = kt[0]
 	mate = kt[1]
 	var sz := size_for(dims, cls, h)

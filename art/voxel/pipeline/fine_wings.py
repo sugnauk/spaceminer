@@ -240,7 +240,7 @@ def katar():
         m.vent(-32, -23, 22, 28, slat=GREY, step=1)
         m.barrel(18, 44, 22.4, 13, 2.1, hot="lamp_amber")
         m.bell(-48, 25, 13, 5.6, 12, band=BAND)
-    m.pair("vx_wk_katar_wing", (0, 25, 13), block, move="slide", drive=["fight"], out=[0.0, -SLIDE * 1.5, 0.0], flip=("out",))
+    m.pair("vx_wk_katar_wing", (0, 25, 13), block, move="slide", drive=["fight"], out=[0.0, -SLIDE * 1.5, 0.0], hold=[-90, 72, 27], s=-1, flip=("out", "s"))
     fuselage(m)
     WT.number(m, WT.SEVEN, -28.5, 13, .7)
     m.nav(-34, 32, -41)
@@ -257,7 +257,7 @@ SHUT, OPEN = -.74, .38
 
 
 def glaive():
-    m = Rig(108, 90, 36, .52)
+    m = Rig(108, 83, 36, .52)
     px, py = PIVOT
     r2 = np.hypot(m.x2 - px, m.a2 - py)
 
@@ -266,18 +266,18 @@ def glaive():
 
         def at(a, b):                      # a out along the blade, b towards its front
             return px + a * sa + b * ca, py + a * ca - b * sa
-        pts = [at(-2, 8), at(12, 8.4), at(28, 6), at(33, 3), at(33, -3), at(28, -6), at(10, -8.4), at(-2, -7)]
+        pts = [at(-2, 8), at(12, 8.4), at(26, 6), at(30, 3), at(30, -3), at(26, -6), at(10, -8.4), at(-2, -7)]
         m.prism(pts, z0, z0 + 6.4, c, bevel=1.6, under=1.4, trim=GREY, tw=.9)
         d = m.dist(pts)
         a = (m.x2 - px) * sa + (m.a2 - py) * ca
         b = (m.x2 - px) * ca - (m.a2 - py) * sa
-        m.sheet((d > 2) & (a > 10) & (a < 21) & (np.abs(b) < 4), GREY, 1)
-        m.ink((d > 1.4) & (a > 22.6) & (a < 24.6), RED)
-        m.ink((d > 1.4) & (a > 26) & (a < 27.6), LAMP)
+        m.sheet((d > 2) & (a > 10) & (a < 20) & (np.abs(b) < 4), GREY, 1)
+        m.ink((d > 1.4) & (a > 21.8) & (a < 23.4), RED)
+        m.ink((d > 1.4) & (a > 24.6) & (a < 25.8), LAMP)
         m.ink((d > 0) & (d < 1.5) & (b > 2) & (a > 8), RED)
         m.cut((np.abs(a - 9) < .5) & (d > .8), 1, "dark")
         m.g[(r2 < 7.6), int(z0 / m.f):int((z0 + 7.4) / m.f)] = 0        # it turns round the drum
-        tx, ty = at(33, 0)
+        tx, ty = at(30, 0)
         z = z0 + 3.2
         m.loft([(tx - 13, 2.2, z - 2.4, z, z + 2.4), (tx - 6, 3.4, z - 3.6, z, z + 3.6), (tx + 6, 3.4, z - 3.6, z, z + 3.6), (tx + 11, 2, z - 2.4, z, z + 2.4)], GUN, yc=ty, top=2.6, bot=2.6)
         m.paint((np.abs(m.X - tx - 7) < 1) & (np.abs(m.AY - ty) < 4) & (np.abs(m.Z - z) < 4.4), RED, only=(GUN,))
