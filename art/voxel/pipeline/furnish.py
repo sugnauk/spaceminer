@@ -31,6 +31,7 @@ import voxlib as V  # noqa: E402
 from atelier import cushion, leaves, model, rr_mask, slab  # noqa: E402
 from props import anchors, block, crate, local, pot, seat_post  # noqa: E402
 from walls import bar, bar_ns, lights, ring, rod, roomy, rows  # noqa: E402
+from cards import top as games_top  # noqa: E402
 
 M = V.M
 line3 = KL.line3
@@ -1208,22 +1209,11 @@ def drone_dock():
 
 
 def game_table():
-    """The den's crew: a hand of durak half played, three stools round it."""
+    """The den's games table, a match under way, three stools round it."""
     m = model(60, 54, 32)
     disc(m, 0, 0, 10, 0, 2, "gunmetal2")
     disc(m, 0, 0, 4, 2, 14, "gunmetal")
-    disc(m, 0, 0, 18, 14, 18, "umbra_black2")
-    disc(m, 0, 0, 18, 17, 18, "gunmetal", 16)
-    X, Y, Z = m._grid()
-    r = np.hypot(X, Y)
-    m.fill((r < 13) & (Z >= 17) & (Z < 18), "teal_glow_dim")
-    m.fill((r < 12) & (Z >= 17) & (Z < 18), "corv_navy2")
-    for x, y, z, ink in ((-3, 4, 18, "gold"), (0, 5, 18, None), (0, 5, 19, None), (0, 5, 20, None),       # the pack on its trump
-                         (-8, -4, 18, "fabric_rust"), (-6, -6, 19, "blue2"), (3, -5, 18, "teal")):        # a card beaten, one to beat
-        m.box(x, y, z, x + 5, y + 6, z + 1, "ivory" if ink else "corv_navy")
-        m.box(x + 1.5, y + 2, z, x + 3.5, y + 4, z + 1, ink or "teal2")
-    rod(m, -14, 0, 18, 22, 1.8, "fabric_rust")
-    rod(m, 13, -6, 18, 22, 1.8, "olive")
+    games_top(m, 18, 16, 14)
     for k in range(3):
         a = k * TAU / 3 + 0.52
         x, y = 25 * math.cos(a), 21 * math.sin(a)

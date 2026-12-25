@@ -22,7 +22,7 @@ const KEY := "cards"             # the kind of thing to use a table is
 const PIECES := ["cards", "cards_s"]     # decor.gd: with its seats, and small
 const PROMPT := "Play Broadside"
 const TABLE := "vx_bh_game"      # the base's own game table
-const ABOARD := {"ghostrunner": "cards", "lodestar": "game"}     # ships whose deck carries one (ship_decks.gd set)
+const ABOARD := {"ghostrunner": "cards", "lodestar": "game", "flint": "games"}     # ships whose deck carries one (ship_decks.gd set)
 const REACH := 20.0              # from the table's edge
 const STAKES := [0, 50, 100, 250, 500, 1000, 2500]
 

@@ -12,7 +12,7 @@ extends RefCounted
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Players := preload("res://src/broadside/people.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
-const SEAT := Vector2(-33, 3)      # from the card table to whoever plays there
+const SEAT := Vector2(-33, 3)      # from the games table to whoever plays there
 const R := 9.0                  # tiles from the middle to the court's edge
 const TILE := 24.0
 const LANE := 2.1               # half the width of a path
@@ -294,7 +294,7 @@ func furnish():
 		if n % 2 == 0:
 			room.lamp(p + Vector2(0, 14))
 
-## A card table by the walk, and whoever plays Broadside here beside it
+## A games table by the walk, and whoever plays Broadside here beside it
 ## (broadside/people.gd host()). You step up to it from the south.
 func _card_table():
 	var who := Players.host(str(room.g.db.systems[room.g.db.system_of(int(room.opts.get("wi", room.g.S.current)))].key))

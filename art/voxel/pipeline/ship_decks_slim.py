@@ -11,7 +11,7 @@ godot/src/stations/ship_decks_slim.gd.
 | petrel | a bird watcher's hide | nests, scope |
 | tern | an ice cream parlour | freezer, cone |
 | starling | a silent disco | ball, decks |
-| flint | a library where nobody talks | shelf, chess, cot |
+| flint | a library where nobody talks | shelf, games table, cot |
 | badger | a beekeeper's shed | hive, jars, cot |
 | drover | a bakery on a round | oven, trays, cot |
 | limpet | a potter's studio | wheel, kiln, pots, cot |
@@ -22,6 +22,7 @@ godot/src/stations/ship_decks_slim.gd.
 from ship_decks import K, M, S, cushion, front, line3, model, np, rod, rr_mask
 from ship_decks_medium import cot, mug
 from ship_decks_small import blob, checks, grain, hazard, small, tread
+from cards import top as games_top
 
 TAU = np.pi * 2
 
@@ -565,7 +566,7 @@ def shelf():
     return m
 
 
-def chess():
+def games():
     """Two armchairs and a game that has been on since the last war."""
     m = model(76, 44, 30)
     for s, c in ((-1, "st_wine"), (1, "atlas_green2")):
@@ -577,14 +578,9 @@ def chess():
             m.box(x - 9, y, 14, x + 8, y + 4, 15, "wood_warm2")
         for a in (-8, 6):
             m.box(x + a, -11, 0, x + a + 2, 11, 3, "bark2")
-    rod(m, 0, 0, 2, 0, 13, "wood_warm2")
-    rod(m, 0, 0, 6, 0, 2, "wood_warm2")
-    m.box(-9, -9, 13, 9, 9, 15, "wood_warm")
-    for i in range(8):
-        for j in range(8):
-            m.box(-8 + i * 2, -8 + j * 2, 14, -6 + i * 2, -6 + j * 2, 15.6, "ivory2" if (i + j) % 2 else "umbra_black")
-    for x, y, c, h in ((-7, -3, "ivory", 3), (-7, 5, "ivory", 5), (-3, 1, "ivory", 3), (1, -1, "red2", 3), (5, -5, "red2", 5), (5, 3, "red2", 4), (3, 7, "red2", 3)):
-        m.box(x, y, 16, x + 2, y + 2, 16 + h, c)
+    rod(m, 0, 0, 2, 0, 12, "gunmetal")
+    rod(m, 0, 0, 6, 0, 2, "gunmetal2")
+    games_top(m, 15, 12, 12)
     return m
 
 
@@ -1033,7 +1029,7 @@ PIECES = {
     "petrel": {"nests": nests, "scope": scope},
     "tern": {"freezer": freezer, "cone": cone},
     "starling": {"ball": ball, "decks": decks},
-    "flint": {"shelf": shelf, "chess": chess, "cot": f_bed},
+    "flint": {"shelf": shelf, "games": games, "cot": f_bed},
     "badger": {"hive": hive, "jars": jars, "cot": b_cot},
     "drover": {"oven": oven, "trays": trays, "cot": d_cot},
     "limpet": {"wheel": wheel, "kiln": kiln, "pots": pots, "cot": l_cot},
