@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_departures, test_ship_moves, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_ship_ways, test_departures, test_ship_moves, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -3947,10 +3947,79 @@ func test_gangways():
 				way.step(0.05, [far], [far])
 			var mid := Rect2(d.p - Vector2(4, 2), Vector2(8, 4))
 			var shut: bool = way.blocks(mid)
-			for i in range(8):
+			for i in range(20):
 				way.step(0.05, [far], [d.p + Vector2(0, 30)])
 			ok(shut and not way.blocks(mid), "%s: the door between rooms opens for you" % h.key)
 	ok(seen.size() == Way.Parts.KITS.size(), "every maker's was tried %s" % [seen.keys()])
+
+## Every door between rooms, in every ship: walk at it down the middle and well
+## off it, from both sides; nobody may be stopped (Gangway.lead, WAYS).
+func test_ship_ways():
+	var SL = preload("res://src/stations/ship_layout.gd")
+	var Way = preload("res://src/art/gangway.gd")
+	for kind in Way.Parts.WAYS:
+		var bad: Array = []
+		for q in Way.Parts.WAYS[kind].parts:
+			if not ResourceLoader.exists("res://assets/voxel/vx_gw_%s_%s.png" % [kind.get_slice("_", 0), q.m]):
+				bad.append(q.m)
+			for n in range(1, q.keys.size()):
+				if float(q.keys[n][0]) <= float(q.keys[n - 1][0]) or float(q.keys[n][0]) > 1.0:
+					bad.append("keys of %s" % q.m)
+		ok(bad.is_empty(), "%s: every part of the door is there %s" % [kind, bad])
+	var narrow: Array = []
+	var stuck: Array = []
+	var slow: Array = []
+	var n_doors := 0
+	for h in g.db.data.HULLS:
+		var lay = SL.new(str(h.key), Vector2(600, 300), SL.shuttle_dims("vx_ship_" + str(h.key)), h)
+		lay.build(null)
+		var way = lay.way
+		way.hold = 1.0                           # (the ramp is not what is tried here)
+		for d in way.doors:
+			n_doors += 1
+			if d.kind == "":
+				narrow.append("%s %d" % [h.key, d.r])
+				continue
+			for side in [1.0, -1.0]:
+				for x in [-12.0, 0.0, 12.0]:
+					var at := func(y: float) -> bool: return lay.blocked(Rect2(d.p + Vector2(x - 6.0, side * y - 3.6), Vector2(12, 7.2)), d.p + Vector2(x, side * y))
+					var y := 10.0
+					while y < 84.0 and not at.call(y + 3.0):
+						y += 3.0
+					if y < 16.0:
+						continue                 # something stands right there
+					var p: Vector2 = d.p + Vector2(x, side * y)
+					var far := p + Vector2(0, 9999)
+					for i in range(20):
+						way.step(0.1, [far], [far])
+					for i in range(20):              # (you came from somewhere)
+						way.step(1.0 / 60.0, [far], [p])
+					var held := 0
+					var frames := 0
+					while (p.y - d.p.y) * side > -12.0 and frames < 120:
+						var was := p
+						var by: Vector2 = way.lead(p, Vector2(0, -side * 104.0 / 60.0), 6.0)
+						for c in [Vector2(by.x, 0), Vector2(0, by.y)]:
+							var box := Rect2(p + c - Vector2(6, 3.6), Vector2(12, 7.2))
+							if not lay.blocked(box, p + c) and not way.blocks(box):
+								p += c
+						held += 1 if absf(p.y - was.y) < 0.1 else 0
+						frames += 1
+						way.step(1.0 / 60.0, [far], [p])
+					if frames >= 120:
+						stuck.append("%s %d from %s, %d off" % [h.key, d.r, "aft" if side > 0.0 else "ahead", x])
+					elif held > 24:
+						slow.append("%s %d %d" % [h.key, d.r, held])
+		if not way.doors.is_empty():             # sealed against a leak: shut, whoever stands there
+			var d: Dictionary = way.doors[0]
+			d.locked = true
+			for i in range(30):
+				way.step(0.1, [d.p], [d.p + Vector2(0, 20)])
+			if d.k > 0.0 or not way.blocks(Rect2(d.p - Vector2(6, 3), Vector2(12, 6))):
+				stuck.append("%s will not seal" % h.key)
+	ok(n_doors > 200 and narrow.is_empty(), "every ship has the wide doors %d %s" % [n_doors, narrow])
+	ok(stuck.is_empty(), "nobody is stopped at a door between rooms %s" % [stuck.slice(0, 8)])
+	ok(slow.is_empty(), "nor kept waiting half a second %s" % [slow.slice(0, 8)])
 
 func test_ship_moves():
 	var SL = preload("res://src/stations/ship_layout.gd")

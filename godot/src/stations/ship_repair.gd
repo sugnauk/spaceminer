@@ -228,9 +228,13 @@ func toggle(i: int):
 	dm.st().shut = doors.filter(func(q): return q.shut).map(func(q): return q.r)
 	g.audio.play("clamp", Vector2.ZERO, -4.0)
 
+## The doors of the deck (gangway.gd) that stand in this bulkhead.
+func leaves(d: Dictionary) -> Array:
+	return ship.way.doors.filter(func(w): return int(w.r) == int(d.r))
+
 func blocks(box: Rect2) -> bool:
 	for d in doors:
-		if d.shut and d.all.any(func(p): return Rect2(p - Vector2(12, 5), Vector2(24, 10)).intersects(box)):
+		if d.shut and leaves(d).any(func(w): return Rect2(w.p - Vector2(w.half + 4.0, 5), Vector2(w.half * 2.0 + 8.0, 10)).intersects(box)):
 			return true
 	return false
 
@@ -386,6 +390,8 @@ func step(dt: float):
 		room.baked_scale = Vector2.ZERO       # cut the deck again
 	for d in doors:
 		d.k = move_toward(float(d.k), 1.0 if d.shut else 0.0, dt * 3.5)
+		for w in leaves(d):
+			w.locked = d.shut                 # (a wide door shuts itself and stays shut)
 	for id in shut_t.keys():
 		shut_t[id] = float(shut_t[id]) - dt
 		if float(shut_t[id]) <= 0.0:
@@ -628,7 +634,11 @@ func draw(v):
 			v.add_light(p, Z + 10.0, 44.0, Color(0.55, 0.85, 1.0), 1.4 if on else 0.35)
 	for d in doors:
 		if float(d.k) > 0.02:
-			for p in d.all:
+			for w in leaves(d):
+				var p: Vector2 = w.p
+				if w.kind != "":              # its own leaves are across: a red lamp over them says why
+					v.add_light(p + Vector2(0, 6), Z + 22.0, 60.0, Color(1.0, 0.2, 0.1), float(d.k) * (0.9 + 0.5 * sin(t * 4.0)))
+					continue
 				v.put(ship.mk("door", str(ship.rows[int(d.r) - 1][2])), p, 0.0, 1.0, Voxel.cut(PLAIN, clampf(float(d.k), 0.36, 0.999)) if float(d.k) < 1.0 else PLAIN, 0.0, p.y + 0.2)
 	if room.aboard and (sp.crit() > 0.0 or sp.heat() > 0.0) and not sp.dark():
 		var beat := 0.5 + 0.5 * sin(t * (6.0 if sp.crit() <= 0.0 else (12.0 if sp.crit() > 8.0 else 24.0)))

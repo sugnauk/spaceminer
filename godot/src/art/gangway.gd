@@ -36,8 +36,13 @@ const DECK := 12.0               # the deck's height in them
 const REACH := 4.2 * T           # the stern opens for somebody this near the ramp
 const STAY := 0.5                # and waits this long before it shuts
 const WALK_K := 0.8              # out far enough to walk on
-const IN_REACH := 38.0           # a door between rooms
-const IN_T := 0.3
+const IN_REACH := {"": 38.0, "s": 52.0, "b": 68.0}   # a door between rooms opens for anybody this near
+const IN_AHEAD := 100.0          # and for whoever walks towards it, from this far
+const IN_T := 0.3                # the narrow hatch
+const SIDE := {"s": 1, "b": 2}   # the wide ones: tiles of frame each side of the middle one
+const WIDE := {"s": 18.0, "b": 27.0}   # and half their opening
+const HATCH := 8.0
+const LEAD := 20.0               # how near a door steps are bent towards it
 
 var ship                         # ShipLayout
 var kit: Dictionary
@@ -45,8 +50,10 @@ var k := 1.0                     # the stern: 0 shut, 1 open
 var want := true
 var stay := 0.0
 var hold := -1.0                 # dev: the stern stays at this (tools/way_shot.gd)
+var hold_in := -1.0              # dev: and every door between rooms at this
 var fresh := true                # not stepped yet: the first step sets it at once
-var doors: Array = []            # {p, k, want, maker}
+var doors: Array = []            # {p, r, c, k, want, maker, kind, half, dir, locked}: kind a row of WAYS, or "" for a hatch
+var last: Array = []             # where the people were, to tell who is coming
 var fx                           # PortFx: gas from the seals
 var t := 0.0
 
@@ -59,8 +66,10 @@ func lay():
 	doors.clear()
 	for r in ship.hatches:
 		var room := str(ship.rows[r - 1][2])
-		for x in [ship.door_x(r)] + ship.drawn.get("ways", {}).get(r, []).map(func(c): return c + 0.5):
-			doors.append({"p": ship.tile(x, r), "k": 1.0, "want": true, "maker": ship.mk("x", room).split("_")[2]})
+		for c in ship.door_cols(r):
+			var kind: String = ship.way_kind(r, c)
+			doors.append({"p": ship.tile(c + 0.5, r), "r": r, "c": c, "k": 1.0, "want": true, "maker": ship.mk("x", room).split("_")[2],
+				"kind": kind, "half": HATCH if kind == "" else WIDE[kind.get_slice("_", 1)], "dir": 1.0, "locked": false})
 	fresh = true
 
 func sill() -> Vector2:
@@ -95,8 +104,23 @@ func step(dt: float, comers: Array, people: Array, may := true, at_once := false
 		if want and k0 < hit and k >= hit:
 			_gas(0.35, 1.7 * T)
 	for d in doors:
-		d.want = people.any(func(p): return absf(p.y - d.p.y) < IN_REACH and absf(p.x - d.p.x) < T * 1.3)
-		d.k = (1.0 if d.want else 0.0) if at_once else move_toward(d.k, 1.0 if d.want else 0.0, dt / IN_T)
+		var kind: Dictionary = Parts.WAYS.get(d.kind, {})
+		d.want = false
+		for i in range(people.size()):
+			var q: Vector2 = people[i] - d.p
+			var from: Vector2 = last[i] - d.p if last.size() == people.size() else q
+			var coming: bool = absf(from.y) - absf(q.y) > 8.0 * dt
+			if absf(q.x) < float(d.half) + T * (1.0 if not coming else 1.7) and absf(q.y) < (IN_AHEAD if coming and d.kind != "" else float(IN_REACH["" if d.kind == "" else d.kind.get_slice("_", 1)])) and not d.locked:
+				d.want = true
+				if d.k <= 0.0:
+					d.dir = -1.0 if q.y < 0.0 else 1.0      # (swing doors turn away from you)
+		var was_k: float = d.k
+		d.k = (1.0 if d.want else 0.0) if at_once else move_toward(d.k, 1.0 if d.want else 0.0, dt / float(kind.get("time", IN_T)))
+		if hold_in >= 0.0:
+			d.k = hold_in
+		if not at_once and play.is_valid() and kind.has("snd") and was_k <= 0.0 and d.k > 0.0:
+			play.call(str(kind.snd[0]), float(kind.snd[1]))
+	last = people.duplicate()
 	fresh = false
 	if fx != null:
 		fx.step(dt)
@@ -112,11 +136,43 @@ func _gas(sc: float, aft := 4.0):
 func busy() -> bool:
 	return k > 0.0 and not want
 
+## Your step, bent towards the middle of a door you walk at a little off it:
+## with a thumb on a phone nobody has to aim, or catches on a post.
+func lead(p: Vector2, by: Vector2, r: float) -> Vector2:
+	if absf(by.y) < absf(by.x) * 0.8:
+		return by
+	for d in doors:
+		var off: Vector2 = p - d.p
+		if d.kind == "" or off.y * by.y >= 0.0 or absf(off.y) > LEAD:
+			continue
+		if not d.has("lane"):
+			d.lane = _lane(d, r)
+		var over: float = off.x - clampf(off.x, d.lane.x, d.lane.y)
+		if over != 0.0 and absf(over) < LEAD:
+			by.x -= signf(over) * minf(absf(over), absf(by.y) * 0.9)
+	return by
+
+## How far to either side of a door's middle somebody this wide can go straight
+## through it, past what stands before and behind it.
+func _lane(d: Dictionary, r: float) -> Vector2:
+	var best := Vector2(0, 0)
+	var from := 99.0
+	for x in range(-int(d.half), int(d.half) + 1, 2):
+		var way := Rect2(d.p + Vector2(x - r, -18.0), Vector2(r * 2.0, 36.0))
+		if ship.solids.any(func(s): return (s as Rect2).intersects(way)):
+			from = 99.0
+			continue
+		if from > 90.0:
+			from = x
+		if x - from > best.y - best.x or best == Vector2.ZERO:
+			best = Vector2(from, x)
+	return best
+
 func blocks(box: Rect2) -> bool:
 	if k < WALK_K and ramp_rect().grow_individual(0, 2, 0, 0).intersects(box):
 		return true
 	for d in doors:
-		if d.k < 0.5 and Rect2(d.p - Vector2(12, 4), Vector2(24, 8)).intersects(box):
+		if d.k < float(Parts.WAYS.get(d.kind, {}).get("clear", 0.5)) and Rect2(d.p - Vector2(d.half + 4.0, 4), Vector2(d.half * 2.0 + 8.0, 8)).intersects(box):
 			return true
 	return false
 
@@ -125,7 +181,16 @@ func draw(v):
 		fx = PortFx.new(v, null)
 	put(v, kit.parts, ship.maker, sill(), k)
 	for d in doors:
-		put(v, Parts.IN[d.maker], d.maker, d.p, d.k)
+		if d.kind == "":
+			put(v, Parts.IN[d.maker], d.maker, d.p, d.k)
+		else:
+			put(v, Parts.WAYS[d.kind].parts, d.maker, d.p, d.k, 0.0, false, null, d.dir)
+			# the lamps of the frame, on its face and on the floor before it: brighter as it moves
+			var glow: Color = kit.light if d.maker == ship.maker else Parts.KITS[d.maker].light
+			var stir: float = sin(d.k * PI)
+			for x in [-1.0, 1.0]:
+				v.add_light(d.p + Vector2(x * (float(d.half) + 8.0), 13.0), 30.0, 46.0, glow, 0.75 + 0.8 * stir)
+			v.add_light(d.p + Vector2(0, 6), 8.0, 40.0 + float(d.half), glow, 0.35 + 0.7 * stir)
 	var lamp: Color = kit.light
 	var out: float = k * k
 	v.add_light(sill() + Vector2(0, 10.0 + 26.0 * out), 16.0, 60.0 + 30.0 * out, lamp, 0.25 + 0.55 * out)
@@ -150,7 +215,7 @@ static func outside(v, maker: String, at: Vector2, k: float, z := 0.0, order = n
 		put(v, Parts.KITS[maker].parts, maker, at, k, z, true, order)
 
 ## Every part of a kit where k puts it. order: of its sill.
-static func put(v, parts: Array, maker: String, at: Vector2, k: float, z := 0.0, bare := false, order = null):
+static func put(v, parts: Array, maker: String, at: Vector2, k: float, z := 0.0, bare := false, order = null, dir := 1.0):
 	var y: float = at.y if order == null else float(order)
 	var ps: Array = []            # where each part's joint is, and its axes, for those that hang on it
 	var i := 0
@@ -158,6 +223,8 @@ static func put(v, parts: Array, maker: String, at: Vector2, k: float, z := 0.0,
 		i += 1
 		var on: Array = ps[int(q.on)] if q.has("on") else [Vector3.ZERO, Basis.IDENTITY]
 		var s := sample(q.get("keys", []), k)
+		if q.has("swing"):
+			s[1] *= dir
 		var off: Vector3 = q.at + Vector3(s[3], s[4], s[5])
 		var p: Vector3 = on[0] + on[1] * off
 		var b: Basis = on[1] * turned(s[0], s[1], s[2])
