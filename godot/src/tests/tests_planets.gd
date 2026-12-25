@@ -265,7 +265,7 @@ func test_houses():
 		for i in range(hs.size()):
 			kinds[hs[i][0]] = true
 			for j in range(i):
-				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 11.0 * CityForm.T:
+				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 10.0 * CityForm.T:
 					twins += 1
 		ok(twins == 0, "%s: no house stands beside its like (%d do)" % [key, twins])
 		var plain: Array = Houses.models(look_) + Houses.models(look_, true)

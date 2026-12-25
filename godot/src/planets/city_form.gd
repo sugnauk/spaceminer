@@ -720,7 +720,7 @@ static func _quarters(m: Dictionary, deal, look: String, plots: Array, areas: Ar
 		var best: Array = []
 		for s in spots:
 			var far: float = (s[0] as Vector2).distance_to((s[0] as Vector2).clamp(r.position, r.end))
-			var v: float = float(s[1]) * 6.0 - far
+			var v: float = float(s[1]) * 6.0 - far - (150.0 if s[1] < 4.0 else 0.0)      # too few houses for a high street
 			if (best.is_empty() or v > best[0]) and not deal.parts.any(func(o): return (o[0] as Vector2).distance_to(s[0]) < Houses.WIDE.x * 3.5):
 				best = [v, s[0]]
 		if best.is_empty():

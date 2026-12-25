@@ -281,7 +281,11 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	Low._walls(m, open, rng)
 	_market(m, at, rng)
 	# street furniture, thick in the market, working gear on the apron
-	var avoid: Array = _city().keep_clear(m)
+	_yard(m, open)
+	m.ads = []
+	var hall: Rect2 = m.kiosks.filter(func(k): return k.kind == "sf_showroom")[0].room
+	load("res://src/planets/city_adverts.gd")._news(m, AREAS, _city().keep_clear(m))
+	var avoid: Array = _city().keep_clear(m) + [Rect2(Vector2(m.cargo.position) * T, Vector2(m.cargo.size) * T)]
 	for a in AREAS:
 		m.district = "" if a.d == "show" else str(a.d)
 		var r := Rect2(a.r)
@@ -290,7 +294,7 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 			if open[int(p.y) * W + int(p.x)] == 1:
 				_city()._fill_one(m, rng, avoid, p * T)
 	m.district = ""
-	m.showroom = Rect2i((m.kiosks.filter(func(k): return k.kind == "sf_showroom")[0].room as Rect2).position / T, (m.kiosks.filter(func(k): return k.kind == "sf_showroom")[0].room as Rect2).size / T)
+	m.showroom = Rect2i(hall.position / T, hall.size / T)
 	Gen.flora().greens(m, site, _city().keep_clear(m))
 	_form()._edge(m, form, G.ins, open, W, rng)
 	_skyline(m, G, rng)
@@ -308,6 +312,33 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	m.paving = load("res://src/planets/city_paving.gd").of(site)
 	load("res://src/planets/city_wear.gd").city(m, form, open, W, site)
 	return m
+
+## Where freight is loaded (city_day.gd): level, empty ground as near your ship as there is.
+func _yard(m: Dictionary, open: PackedByteArray):
+	var r: Rect2i = AREAS.filter(func(a): return a.d == "port")[0].r
+	var c: Vector2 = m.pads[0].c / T
+	m.cargo = Rect2i()
+	for size in [Vector2i(36, 10), Vector2i(28, 9), Vector2i(22, 14)]:
+		var bd := INF
+		for y in range(12, H - 6 - size.y, 2):
+			for x in range(r.position.x + 2, r.end.x - size.x - 2, 2):
+				var b := Rect2i(Vector2i(x, y), size)
+				var d := Vector2(b.get_center()).distance_to(c)
+				if d < bd and _level_ground(m, open, b) and not m.pads.any(func(p): return (p.r as Rect2i).grow(1).intersects(b)):
+					bd = d
+					m.cargo = b
+		if m.cargo.size.x > 0:
+			return
+
+func _level_ground(m: Dictionary, open: PackedByteArray, b: Rect2i) -> bool:
+	var l: int = m.lv[b.position.y * W + b.position.x]
+	for y in range(b.position.y, b.end.y):
+		for x in range(b.position.x, b.end.x):
+			var i := y * W + x
+			if open[i] == 0 or m.block[i] != 0 or m.ramp[i] != 0 or m.lv[i] != l:
+				return false
+	var box := Rect2(Vector2(b.position) * T, Vector2(b.size) * T)
+	return not (m.solids + m.keep).any(func(s): return (s as Rect2).intersects(box))
 
 ## How well off a street is (city_wear.gd): better the higher it lies, best
 ## among the ships on sale, worst on the apron and in the back lanes.

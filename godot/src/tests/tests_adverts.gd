@@ -116,7 +116,9 @@ func test_advert_city():
 		n[a.kind] = int(n.get(a.kind, 0)) + 1
 	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 20 and int(n.get("poster", 0)) > 15 and int(n.get("art", 0)) + int(n.get("board", 0)) >= 40, "a city is covered in it %s" % str(n))
 	var wrong := 0
-	var avoid: Array = load("res://src/planets/city_gen.gd").keep_clear(m)
+	var part := m.duplicate()
+	part.erase("showroom")               # that is all of its ship district: the news wall stands among the hulls
+	var avoid: Array = load("res://src/planets/city_gen.gd").keep_clear(part)
 	for a in m.ads:
 		if a.kind in ["news", "easel"]:
 			var p: Vector2 = a.p
@@ -134,6 +136,7 @@ func test_advert_giants():
 	var seen := {}
 	var left: Array = []
 	var bad: Array = []
+	var planned := {}                     # the ones with streets of their own
 	for s in g.sites.capitals.sites():
 		if str(s.kind) != "city" or str(s.key) == Ads.SHOWCASE:
 			continue
@@ -152,7 +155,9 @@ func test_advert_giants():
 			for n in o.pics:
 				if Banners.picture(n) == null or Banners.height(n, o.wide) > how.room.y + 0.5 or o.wide > how.room.x + 0.5:
 					bad.append([s.name, n])
-		if not seen.has(fk):
+		if CityForm.of(s).has("own"):
+			planned[fk] = s
+		elif not seen.has(fk):
 			seen[fk] = s
 	g.S.current = was
 	print("    giants: ", seen.keys().map(func(k): return [k, seen[k].key]))
@@ -171,6 +176,9 @@ func test_advert_giants():
 		if m.giants.size() != 4 or wet != 2:
 			wrong.append([fk, m.giants.size(), wet])
 	ok(wrong.is_empty(), "two in the river and one before each great tower %s" % str(wrong))
+	for s in planned.values():
+		if "#" in str(CityForm.of(s).own):
+			ok(CityForm.generate(s).giants.size() == 3, "%s: one behind each district" % s.name)
 
 func _count(room) -> Dictionary:
 	var n := {}

@@ -38,11 +38,13 @@ const ROOFS := 2                 # one low roof in this many carries a hoarding,
 static func city(m: Dictionary, form: Dictionary, ar: Array, street: PackedByteArray, W: int, site: Dictionary):
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1)) ^ 0xad5
-	m.ads = []
+	if not m.has("ads"):                   # a city with a plan of its own has its news walls up already
+		m.ads = []
 	var keep: Array = load("res://src/planets/city_gen.gd").keep_clear(m)
 	for d in m.stops:                      # room to get on and off the train
 		keep.append(Rect2(m.stops[d] - Vector2(7, 5) * T, Vector2(14, 8) * T))
-	_news(m, ar, keep)
+	if m.ads.is_empty():
+		_news(m, ar, keep)
 	_line(m, W)
 	var flat := RandomNumberGenerator.new()          # what hangs on walls has dice of its own, so it never moves what stands in the way
 	flat.seed = rng.seed + 11
