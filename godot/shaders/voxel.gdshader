@@ -178,20 +178,32 @@ float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-vec4 cell(sampler2D tex, ivec2 c, ivec2 size) {
+// size: the data map's width and height, how many panels it takes (1, or 4 in a
+// packed atlas: art/packed_tex.gd), and the width of a row of panels.
+vec4 cell(sampler2D tex, ivec2 c, ivec4 size) {
 	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y) return vec4(0.0);
-	return texelFetch(tex, c, 0);
+	if (size.z == 1) return texelFetch(tex, c, 0);
+	int x = c.x * 4;
+	return vec4(texelFetch(tex, ivec2(x, c.y), 0).r, texelFetch(tex, ivec2(x + 1, c.y), 0).r, texelFetch(tex, ivec2(x + 2, c.y), 0).r, texelFetch(tex, ivec2(x + 3, c.y), 0).r);
 }
 
-float hgt(sampler2D tex, ivec2 c, ivec2 size) {
-	vec4 d = cell(tex, c, size);
-	return d.a > 0.5 ? d.r * 255.0 : 0.0;
+// the r and a of cell() alone: the height, and what is there
+vec2 cell_ra(sampler2D tex, ivec2 c, ivec4 size) {
+	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y) return vec2(0.0);
+	if (size.z == 1) return texelFetch(tex, c, 0).ra;
+	return vec2(texelFetch(tex, ivec2(c.x * 4, c.y), 0).r, texelFetch(tex, ivec2(c.x * 4 + 3, c.y), 0).r);
+}
+
+float hgt(sampler2D tex, ivec2 c, ivec4 size) {
+	vec2 d = cell_ra(tex, c, size);
+	return d.y > 0.5 ? d.x * 255.0 : 0.0;
 }
 
 // material of voxel (c, z) in a volume atlas (0 = empty)
-int vox(sampler2D tex, ivec2 c, int z, ivec2 size) {
+int vox(sampler2D tex, ivec2 c, int z, ivec4 size) {
 	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y || z < 0) return 0;
-	vec4 d = texelFetch(tex, ivec2(c.x + size.x * (1 + z), c.y), 0);
+	int x = c.x + size.x * (size.z + z);
+	vec4 d = texelFetch(tex, x < size.w ? ivec2(x, c.y) : ivec2(x - size.w, c.y + size.y), 0);
 	return d.a > 0.5 ? int(d.r * 255.0 + 0.5) : 0;
 }
 
@@ -205,7 +217,7 @@ int vox(sampler2D tex, ivec2 c, int z, ivec2 size) {
 // ripple width is then its flutter, and the next two texels are where it is
 // held and one over its length, then how far its tip has bent and whether it
 // is held at a point (1) or all along an upright pole (0).
-int plume_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int row, vec4 h1) {
+int plume_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int row, vec4 h1) {
 	int still = vox(tex, c, z, size);
 	if (still == 239) return still;                    // what it is on, in the way
 	vec4 at = texelFetch(cloths, ivec2(2, row), 0);
@@ -222,7 +234,7 @@ int plume_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int row, vec4 h1) {
 	return m == 239 ? 0 : m;
 }
 
-int cloth_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int row, vec4 h0, vec4 h1) {
+int cloth_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int row, vec4 h0, vec4 h1) {
 	if (z < 0 || z >= int(h0.x) || abs(c.x) > 128 || abs(c.y) > 128) return 0;
 	if (h0.w > 1.5) return plume_vox(tex, c, z, size, row, h1);
 	vec4 b = texelFetch(cloths, ivec2(3 + z * 2, row), 0);
@@ -270,7 +282,7 @@ vec3 skin_at(vec3 p, int skin) {
 // Row: 0 = (height of the box it turns in, the model's own depth, the ground: nothing
 // under this height shows, nor the model past this x);
 // 1-3 = the turn and shift from the box back into the model.
-int limb_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin) {
+int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, vec3 shift, ivec2 cut, int skin) {
 	if (z < cut.x) return 0;
 	vec3 at = turn * (vec3(vec2(c), float(z)) + 0.5) + shift;
 	if (skin >= 0) at = skin_at(at, skin);
@@ -281,7 +293,7 @@ int limb_vox(sampler2D tex, ivec2 c, int z, ivec2 size, int depth, mat3 turn, ve
 }
 
 // is column c liquid at height z?
-bool liquid_at(sampler2D tex, ivec2 c, int z, ivec2 size, bool atlas) {
+bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
 	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
 	return m >= LIQ0 && m < LIQ0 + LIQ_N;
 }
@@ -326,7 +338,7 @@ bool in_hole(ivec2 c) {
 // real side; 2 = where the hull runs on past the deck, raised to wall_z.
 // 0 = hollow: over the deck itself nothing of the hull is left, or its
 // ribs and nacelles would stand about in the rooms (or the way in).
-int wall(sampler2D tex, ivec2 c, ivec2 size) {
+int wall(sampler2D tex, ivec2 c, ivec4 size) {
 	if (hgt(tex, c, size) <= 0.0 || in_rect(c, door_rect)) return 0;
 	if (in_nose(c)) {
 		for (int d = 1; d <= int(nose_w.y); d++) {
@@ -349,7 +361,7 @@ int wall(sampler2D tex, ivec2 c, ivec2 size) {
 
 // a column's top under the cut: in the hole its wall or what the slice
 // leaves; outside it whole on the cut-hull layer
-float hgt_cut(sampler2D tex, ivec2 c, ivec2 size, float cutz) {
+float hgt_cut(sampler2D tex, ivec2 c, ivec4 size, float cutz) {
 	float h = hgt(tex, c, size);
 	if (!hole_on) return min(h, cutz);
 	if (!in_hole(c)) return h;
@@ -561,7 +573,18 @@ void fragment() {
 		flash = 0.0;
 	}
 	int depth = limb ? ldepth : int(zmax + 0.5);
-	ivec2 size = atlas ? ivec2(tsize.x / (1 + depth), tsize.y) : tsize;   // data map size
+	ivec4 size = ivec4(tsize, 1, 1 << 20);      // data map size, and how it is laid out (cell())
+	if (atlas) {
+		vec4 corner = texelFetch(TEXTURE, ivec2(0), 0);
+		if (corner.a > 0.99 && corner.g + corner.b < 0.001) {     // packed (art/packed_tex.gd)
+			size = ivec4(tsize.x / (4 + depth), tsize.y, 4, 1 << 20);
+			if (tsize.x % (4 + depth) != 0) {     // in two rows
+				int cols = (5 + depth) / 2;
+				size = ivec4(tsize.x / cols, tsize.y / 2, 4, 0);
+				size.w = size.x * cols;
+			}
+		} else size.x = tsize.x / (1 + depth);
+	}
 	bool blocky = rock_beds && !atlas && tsize.y == tsize.x * 2;    // an asteroid: a second map below the first
 	if (blocky) size.y = tsize.x;
 	vec2 p0 = UV * vec2(tsize);                 // ground-level texel position of this pixel
@@ -619,7 +642,7 @@ void fragment() {
 			vec3 r = turn * vec3(dir, -1.0 / k);
 			vec3 iv = 1.0 / mix(r, vec3(1e-5), lessThan(abs(r), vec3(1e-5)));
 			vec3 b0 = skin < 0 ? vec3(0.0) : texelFetch(skins, ivec2(4, skin), 0).xyz;
-			vec3 b1 = skin < 0 ? vec3(vec2(size), float(depth)) : texelFetch(skins, ivec2(5, skin), 0).xyz;
+			vec3 b1 = skin < 0 ? vec3(vec2(size.xy), float(depth)) : texelFetch(skins, ivec2(5, skin), 0).xyz;
 			vec3 u0 = (b0 - o) * iv;
 			vec3 u1 = (b1 - o) * iv;
 			vec3 lo = min(u0, u1);
@@ -651,9 +674,9 @@ void fragment() {
 				int z0 = int(floor(zin - 1e-4));
 				int z1 = int(floor(max(zout, 0.0)));
 				// nothing in this column, or the ray passes over it: one look, not four
-				vec4 top = cutting || cloth || limb ? vec4(1.0) : cell(TEXTURE, c, size);
+				vec2 top = cutting || cloth || limb ? vec2(1.0) : cell_ra(TEXTURE, c, size);
 				// (under 1, alpha also says how high the stand-ins of art/layers.gd reach here)
-				float reach = max(top.a > 0.5 ? top.r * 255.0 : 0.0, top.a > 0.998 ? 0.0 : floor(top.a * 255.0 + 0.5) - (top.a > 0.5 ? 128.0 : 0.0));
+				float reach = max(top.y > 0.5 ? top.x * 255.0 : 0.0, top.y > 0.998 ? 0.0 : floor(top.y * 255.0 + 0.5) - (top.y > 0.5 ? 128.0 : 0.0));
 				bool over = !cutting && !cloth && !limb && float(z1) >= reach;
 				for (int zz = 0; zz < 4; zz++) {
 					int z = z0 - zz;
@@ -838,7 +861,7 @@ void fragment() {
 
 	// albedo
 	vec3 albedo;
-	int book = book_row(texelFetch(TEXTURE, ivec2(0), 0).a, mat, atlas);
+	int book = book_row(cell(TEXTURE, ivec2(0), size).a, mat, atlas);
 	vec4 prow = texelFetch(palette, ivec2(mat, book + 1), 0);
 	float emit = prow.r * 4.0;
 	float metal = prow.g;
@@ -882,7 +905,7 @@ void fragment() {
 					if (coat.r > 0.6) paint = second;
 					if (pat > 0) {                  // a rare colourway
 						vec3 at = vec3(vec2(c) + 0.5, max(hz - 0.01, 0.0));
-						vec3 box = vec3(vec2(size), float(depth));
+						vec3 box = vec3(vec2(size.xy), float(depth));
 						if (limb) {                 // a wing: where it sits on its hull
 							at = turn * (vec3(hp, hz) - vec3(sn, 0.0) * 0.5 - vec3(0.0, 0.0, side ? 0.0 : 0.5)) + shift;
 							vec4 l4 = texelFetch(limbs, ivec2(4, int(zmax_row + 0.5) - 1), 0);
@@ -978,7 +1001,7 @@ void fragment() {
 			// a model that asks for it (voxlib "true_shade": red in its empty
 			// corner texel) is only shaded where a voxel really is in the way,
 			// so a nose or a hat brim doesn't grey out everything below it
-			if (atlas && !cutting && texelFetch(TEXTURE, ivec2(0), 0).r > 0.5) {
+			if (atlas && !cutting && cell(TEXTURE, ivec2(0), size).r > 0.5) {
 				int sv = vox(TEXTURE, ivec2(floor(q)), int(floor(rise)), size);
 				if (sv == 0 || sv == 238) continue;
 			}
@@ -1080,7 +1103,7 @@ void fragment() {
 						float s = float(i) * 1.25;
 						int m = vox(TEXTURE, ivec2(floor(q2 - dn * s)), int(floor(hz + s / k)), size);
 						if (m > 0 && (m < LIQ0 || m >= LIQ0 + LIQ_N)) {
-							int mb = book_row(texelFetch(TEXTURE, ivec2(0), 0).a, m, atlas);
+							int mb = book_row(cell(TEXTURE, ivec2(0), size).a, m, atlas);
 							vec4 e = texelFetch(palette, ivec2(m, mb + 1), 0);
 							refl = vec4(texelFetch(palette, ivec2(m, mb), 0).rgb * (0.7 * min(lum, 1.2) + e.r * 3.0), 1.0);
 							break;

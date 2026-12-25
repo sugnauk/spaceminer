@@ -52,6 +52,7 @@ const LEVELS := [
 const LEVEL_OF := {"small": 0, "light": 1, "medium": 2, "heavy": 3, "capital": 4}
 const HULL_LEVEL := {"S": 1, "M": 2, "L": 3, "XL": 4, "X": 4}      # your own ship's class
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const FStyle = preload("res://src/factions/faction_style.gd")
 const Voxel = preload("res://src/art/voxel.gd")
 
@@ -289,7 +290,7 @@ func cut_up(name: String, n: int) -> Array:
 			out.append("%s_brk_%d" % [name, k])
 	else:
 		var s = v.sprite(name)
-		var img: Image = cutting.img if cutting.get("key", "") == key else (s.tex.get_image() if s != null and s.get("volume_atlas", false) else null)
+		var img: Image = cutting.img if cutting.get("key", "") == key else (Packed.pixels(s.tex) if s != null and s.get("volume_atlas", false) else null)
 		if img != null and not img.is_empty():
 			var made: Array
 			if cutting.get("key", "") == key:
@@ -301,7 +302,7 @@ func cut_up(name: String, n: int) -> Array:
 				made = slice(img, int(s.w), int(s.h), int(s.depth), n, hash(name))
 			for k in range(n):
 				var nm := "%s~%d_%d" % [name, n, k]
-				v.sprites[nm] = {"tex": ImageTexture.create_from_image(made[k].img), "w": made[k].w, "h": int(s.h), "depth": int(s.depth), "volume_atlas": true,
+				v.sprites[nm] = {"tex": Packed.of(made[k].img, made[k].w, int(s.h), int(s.depth)), "w": made[k].w, "h": int(s.h), "depth": int(s.depth), "volume_atlas": true,
 					"fine": float(s.get("fine", 1.0)), "anchors": {}, "off": (float(made[k].x) + float(made[k].w) * 0.5 - float(s.w) * 0.5) * v.VOXEL * float(s.get("fine", 1.0))}
 				out.append(nm)
 	pieces[key] = out
@@ -408,7 +409,7 @@ func _warm():
 				cut_up(nm, n)
 				return
 			if cutting.get("key", "") != key:
-				var img: Image = m.tex.get_image()
+				var img: Image = Packed.pixels(m.tex)
 				if img == null or img.is_empty():
 					cut_up(nm, n)
 					return

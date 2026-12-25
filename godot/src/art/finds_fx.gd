@@ -16,6 +16,7 @@ extends RefCounted
 ## wrecks are cut from real hulls (art/blasts.gd slice). Shots:
 ## godot/tools/find_shot.gd.
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const E = preload("res://src/art/energy.gd")
 const Blasts = preload("res://src/art/blasts.gd")
 const NONE := Color(0, 0, 0, 1)
@@ -386,7 +387,7 @@ func halves(hull: String) -> Array:
 	var v = g.vworld.layer
 	var out: Array = []
 	var s = v.sprite(hull)
-	var img: Image = s.tex.get_image() if s != null and s.get("volume_atlas", false) else null
+	var img: Image = Packed.pixels(s.tex) if s != null and s.get("volume_atlas", false) else null
 	if img != null and not img.is_empty():
 		img.convert(Image.FORMAT_RGBA8)
 		var fine := float(s.get("fine", 1.0))
@@ -401,7 +402,7 @@ func halves(hull: String) -> Array:
 						data[i] = Blasts.M_SOOT
 					i = data.find(m, i + 1)
 			var nm := "%s~cold_%d" % [hull, k]
-			v.sprites[nm] = {"tex": ImageTexture.create_from_image(Image.create_from_data(o.get_width(), o.get_height(), false, Image.FORMAT_RGBA8, data)),
+			v.sprites[nm] = {"tex": Packed.of(Image.create_from_data(o.get_width(), o.get_height(), false, Image.FORMAT_RGBA8, data), made[k].w, int(s.h), int(s.depth)),
 				"w": made[k].w, "h": int(s.h), "depth": int(s.depth), "volume_atlas": true, "fine": fine, "anchors": {},
 				"off": (float(made[k].x) + float(made[k].w) * 0.5 - float(s.w) * 0.5) * v.VOXEL * fine}
 			out.append(nm)

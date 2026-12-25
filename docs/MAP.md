@@ -257,7 +257,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - audio + score (the clans' music: themes that swell with the action, short calls; music of missions, planets, cities and bosses) + music_files (the web build fetches its music as you play) + ship_sound (your engine and your ship's moving parts)
 - perf
 - photo
-- render_scale
+- render_scale (browser drawing resolution; `phone()`: is this a phone's browser)
 - build_info
 - devtools (dev only)
 - devmode (F8 cheats, god mode, the test game: a copy of the save in its own file) + dev_jump → `devmode.jump` (its jumps to any boss, beast, mission, story step or place)
@@ -705,6 +705,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - machines (moving parts of your fleet and companions)
 - lively (wind in the trees, running water, turning signs; plant shapes by place)
 - hull_fit (guns, turrets, radiators, dishes)
+- packed_tex (voxel models at a quarter of the graphics memory, browser build)
 - hull_marks → `damage.marks` (holes and welded plates cut into your own hull's voxels)
 - ship_parts → `vworld.fit.parts` (everything on a ship that moves with what it does; `put_hull()` draws a hull with its parts)
 - landing_gear (each maker's legs, clamps and jets fitted to any hull)
