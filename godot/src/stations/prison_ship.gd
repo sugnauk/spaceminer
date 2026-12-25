@@ -9,6 +9,10 @@ extends "res://src/stations/deep_site.gd"
 ##   riot      prisoners hold the ship: put their leader down and shut or
 ##             clear every wing
 ##   trapped   the same, with three of the crew locked in cells
+##   operate   Doc Hexley's (onfoot/crew_tales_own.gd): find the patient's cell,
+##             and hold its door while the doctor works. The guards come in
+##             squads, and one within DOOR_R of the door stops the work. Then
+##             walk the patient out
 ##
 ## What is only here:
 ##
@@ -27,6 +31,8 @@ extends "res://src/stations/deep_site.gd"
 ## the seeds; who is in which cell, the furniture and the rounds change.
 ## Models: art/voxel/pipeline/prison_ship.py (vx_ph_*).
 
+const CrewLook := preload("res://src/onfoot/crew_look.gd")
+
 const MID := 28                  # the tile row down the middle of the spine
 const WING_X := [32, 49, 66]     # where each pair of wings leaves it
 const STEPS := [19, 15, 12, 10]  # how a wing curves away: the top row of each step
@@ -38,6 +44,10 @@ const POOL_T := 0.85             # s in the light before they are sure
 const EYE_V := 66.0
 const WALL_HI := 34.5
 const WALL_LO := 10.0
+const DOOR_R := 92.0             # a guard this near the patient, and the doctor has to stop
+const OPERATE_T := 80.0
+const OP_GAP := 16.0
+const OP_SQUADS := 4
 const NAMES := ["Oren Vask", "Tilly Marsh", "Decker Roan", "Imre Fold", "Sana Quill", "Bo Lachlan", "Yusuf Kerr", "Nadia Prow"]
 const GUARDS := ["Officer Hale", "Officer Brandt", "Officer Osei"]
 const LEADERS := ["Red Maro", "The Deacon", "Long Hanna", "Cutter Bly"]
@@ -56,6 +66,9 @@ var levers := {"locks": true, "lights": true, "air": true}
 var tower_p := Vector2.ZERO
 var gate_k: Array = []           # how far down each gate is drawn
 var told := {}
+var doc := {}                    # Doc Hexley, out of the fight while at work
+var bed := {}                    # the patient's cell
+var jam := false
 
 func riot() -> bool:
 	return sv() in ["riot", "trapped"]
@@ -266,7 +279,7 @@ func _cells():
 		order[i] = order[j]
 		order[j] = h
 	match sv():
-		"breakout", "bounty":
+		"breakout", "bounty", "operate":
 			# never in the first pair of wings
 			for i in order:
 				if int(cells[i].n) % 3 != 0:
@@ -295,7 +308,7 @@ func _cells():
 			c.who = Folk3.make("inmate" if kind != "crew" else "officer", hash([int(mission.seed), i]))
 			c.face = PI * 0.5 if c.north else -PI * 0.5
 			c.at = (c.p as Vector2) + Vector2(5.0 * s, 6 if c.north else -14)
-		var see: bool = kind == "crew" or kind == "target" and sv() == "breakout"
+		var see: bool = kind == "crew" or kind == "target" and sv() in ["breakout", "operate"]
 		var front := Vector2(float(c.x), float(c.y) + (18.0 if c.north else -14.0))
 		if sv() == "bounty":
 			use("look", front, 0.9, "Look at who is in here", "Looking", {"i": i})
@@ -441,6 +454,11 @@ func unlock(i: int):
 
 func _let_out(c: Dictionary):
 	var kind := str(c.kind)
+	if kind == "target" and sv() == "operate":
+		bed = c
+		c.asleep = true
+		g.notify("%s is alive, just. Get the doctor in here" % str(mission.who), Color("#8fe07a"))
+		return
 	c.kind = ""
 	if kind == "" or c.get("asleep", false) and kind in ["friend", "danger"]:
 		return
@@ -720,6 +738,8 @@ func _step_job(_dt: float):
 				if sv() == "breakout":
 					g.ground.crime(mission)
 				win("%s aboard. Out through the hatch" % ("Everyone's" if n > 1 else "They're"))
+		"operate":
+			_operate(_dt)
 		"bounty":
 			if not boss.is_empty() and boss.has("street") and boss.dead:
 				win("%s is down. Back out the way you came" % str(boss.name))
@@ -730,12 +750,70 @@ func _step_job(_dt: float):
 						surrender(e, false)
 				win("The leader is down and every wing is shut. The ship is quiet")
 
+## The doctor sees the patient, and works until it is done or somebody is at
+## the door.
+func _operate(dt: float):
+	if objective.get("cured", false):
+		if hostages.all(func(h): return (h.p as Vector2).distance_to(hatch) < 110.0):
+			win("%s aboard, and sitting up. Out through the hatch" % str(mission.who))
+		return
+	if bed.is_empty():
+		return
+	if doc.is_empty():
+		var near_it: Array = allies.filter(func(a): return a.has("mate") and not a.down and (a.p as Vector2).distance_to(bed.p) < 130.0)
+		if near_it.is_empty():
+			return
+		doc = near_it[0]
+		allies.erase(doc)
+		doc.p = (bed.at as Vector2) + Vector2(-15, 5)
+		if not alarm:
+			raise_alarm()
+		squads = OP_SQUADS
+		squad_t = 5.0
+		g.comms.say(str(doc.name), "In the cell", "Lamp. No, higher. Right. Nobody talks to me, and nobody comes through that door.", Color("#ffce69"), true)
+		return
+	doc.moving = false
+	doc.face = ((bed.at as Vector2) - (doc.p as Vector2)).angle()
+	squad_t = minf(squad_t, OP_GAP)
+	var was := jam
+	jam = enemies.any(func(e): return not e.dead and not e.get("surrendered", false) and not e.get("turned", false) and (e.p as Vector2).distance_to(bed.p) < DOOR_R)
+	if jam and not was:
+		g.notify("They're at the door! The doctor has had to stop", Color("#ff6b4a"))
+	if jam:
+		return
+	var had := float(objective.get("work", 0.0))
+	objective.work = had + dt
+	if had < OPERATE_T * 0.5 and float(objective.work) >= OPERATE_T * 0.5:
+		g.comms.say(str(doc.name), "In the cell", "Halfway. He's got the veins of a man twice his age. Keep them off me.", Color("#ffce69"))
+	if float(objective.work) < OPERATE_T:
+		return
+	objective.cured = true
+	bed.kind = ""
+	bed.asleep = false
+	doc.to = doc.p
+	allies.append(doc)
+	doc = {}
+	hostages.append({"p": bed.at, "following": true, "face": bed.face, "walk": 0.0, "v": Vector2.ZERO, "moving": false, "name": str(mission.who), "folk": bed.who})
+	g.audio.play("contract", Vector2.ZERO)
+	g.notify("Done, and still breathing. Walk them both out", Color("#8fe07a"))
+
 func objective_text() -> String:
 	if objective.get("failed", false):
 		return "Failed. Leave by the hatch"
 	if objective.done:
 		return "Done: leave through the hatch in the engine room"
 	match sv():
+		"operate":
+			if objective.get("cured", false):
+				return "Walk %s back to the hatch, %d m" % [str(mission.who), metres(hatch)]
+			if not doc.is_empty():
+				var k := int(100.0 * float(objective.get("work", 0.0)) / OPERATE_T)
+				return "Get them away from the door! The doctor has stopped at %d%%" % k if jam else "Hold the door while the doctor operates: %d%%" % k
+			if not bed.is_empty():
+				return "Bring the doctor to the cell, %d m" % metres(bed.p)
+			for c in cells:
+				if str(c.kind) == "target":
+					return "%s is in %s, %d m%s" % [str(mission.who), str(wings[int(c.n)].name).replace("Wing", "wing"), metres(c.p), "" if key else ". The watch post keeps a key"]
 		"breakout":
 			if not hostages.is_empty():
 				return "Walk %s back to the hatch, %d m" % [str(hostages[0].name), metres(hatch)]
@@ -768,7 +846,9 @@ func bot_opens() -> Array:
 
 func bot_wants() -> Array:
 	match sv():
-		"breakout", "trapped":
+		"operate" when not bed.is_empty():
+			return [[hatch if objective.get("cured", false) else bed.p, {}]]
+		"breakout", "trapped", "operate":
 			var l := _todo(["cell"], func(u): return str(cells[int(u.i)].kind) in ["target", "crew"])
 			return l if not l.is_empty() else [[hatch, {}]]
 		"bounty":
@@ -835,6 +915,9 @@ func draw_room(v):
 			var down: bool = c.get("asleep", false)
 			Folk3.draw(v, who, c.at, to if near_you else float(c.face), 0.0, float(c.at.y) + 0.1, 0.0, false, "" if down else Folk3.doing(who, "talk" if near_you else "wait", t), "sit" if down else "")
 			v.end_group()
+	if not doc.is_empty() and visible_at(doc.p, 80.0):
+		CrewLook.draw(v, doc.mate, doc.p, float(doc.face), 0.0, float(doc.p.y) + 0.2, {"arms": Folk3.doing(CrewLook.who(doc.mate), "work", t), "sit": true, "t": t})
+		v.add_light(doc.p + Vector2(0, 10), 44.0, 120.0, Color(1.0, 0.95, 0.82), 1.3)
 	for w in wings:
 		if w.shut and visible_at((w.mouth as Rect2).get_center(), 80.0):
 			var p: Vector2 = (w.mouth as Rect2).get_center()

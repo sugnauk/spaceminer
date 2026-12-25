@@ -182,7 +182,11 @@ func does(job: String, k: int) -> String:
 	return ""
 
 func heal_k(c: Dictionary) -> float:
-	return (2.0 if (c.traits as Array).has("tough") else 1.0) * (2.0 if list().any(func(m): return str(m.job) == "medic" and not is_same(m, c) and (m.pod as Dictionary).is_empty()) else 1.0)
+	if g.bonds.deeds.sickbay() and not bool(c.ride):
+		return AT_ONCE
+	return (2.0 if (c.traits as Array).has("tough") else 1.0) * (2.0 if list().any(func(m): return str(m.job) == "medic" and not is_same(m, c) and (m.pod as Dictionary).is_empty()) else 1.0) * g.bonds.deeds.mend_k()
+
+const AT_ONCE := 1.0e6           # a sickbay at your base (onfoot/crew_deeds.gd)
 
 ## What they have to say, a different thing each time.
 func line(c: Dictionary) -> String:
@@ -430,7 +434,7 @@ func marks() -> Array:
 	return adrift().filter(func(c): return float(c.pod.op) <= 0.0).map(func(c): return ["pod:%d" % int(c.id), "Pick up %s" % str(c.name), GOOD, int(c.pod.wi), c.pod.p, str(c.name).to_upper()])
 
 func rescue_fee(c: Dictionary) -> float:
-	return RESCUE[int(c.rank)]
+	return 0.0 if g.bonds.deeds.boats() else RESCUE[int(c.rank)]
 
 func book(id: int) -> bool:
 	var c := by_id(id)

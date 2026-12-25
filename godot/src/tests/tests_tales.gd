@@ -15,7 +15,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_own_words, test_own_marlow, test_own_tock, test_own_sparrow, test_own_gus, test_own_ends, test_own_save]
+	return [test_own_words, test_own_marlow, test_own_tock, test_own_sparrow, test_own_gus, test_own_bartholomew, test_own_hexley, test_own_ginger, test_own_solenne, test_own_fennel, test_own_velvet, test_own_nightshift, test_own_ends, test_own_save]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -30,6 +30,8 @@ func _open_all():
 	g.crew.st().list = []
 	g.crew.st().erase("deeds")
 	g.crew.st().erase("auk")
+	g.crew.st().erase("licence")
+	g.S.credits = 5.0e7
 	for w in g.S.worlds:
 		w.warships = []
 
@@ -306,6 +308,268 @@ func test_own_gus():
 	g.ground.complete()
 	_moved(c, 3, "home, in her pot")
 
+## On foot on a planet: land, go up to what you came for and take it.
+func _fetch(c: Dictionary, word: String):
+	var m := _take(c)
+	g.S.current = int(m.wi)
+	ok(g.sites.enter(str(m.site_key), 0), "%s: down" % word)
+	var room = g.sites.scene()
+	ok(room != null and str(room.objective.kind) == "fetch" and word in room.objective_text(), "%s: %s" % [word, room.objective_text()])
+	ok(room.allies.any(func(x): return x.has("mate")), "%s: together" % word)
+	ok(not room.blocked(room.objective.p, 7.0) and room.path_to(room.player.p, room.objective.p).size() > 0, "%s: you can walk to it" % word)
+	for e in room.enemies:
+		e.dead = true
+	room.player.p = room.objective.p + Vector2(0, 16)
+	room.update_near()
+	ok(room.near is Dictionary and str(room.near.kind) == "sf_fetch", "%s: %s" % [word, room.prompt])
+	room.interact()
+	_run(room, 0.2)
+	ok(room.objective.done and "ship" in room.objective_text(), "%s: taken" % word)
+	g.scenes.exit()
+	g.ground.st().active = m
+	g.ground.complete()
+
+func _core(c: Dictionary, word: String):
+	_take(c)
+	var room = _board(word)
+	ok(word in room.objective_text(), room.objective_text())
+	room.player.p = room.objective.p + Vector2(0, 20)
+	room.update_near()
+	room.interact()
+	_run(room, 0.3)
+	_home(room)
+
+## A healer's rounds with nobody from the Thessil in it.
+func _rounds(c: Dictionary):
+	var o := _take(c)
+	ok(not o.has("kith") and int(o.n) >= 3, "rounds of %d ships" % int(o.n))
+	var tj = g.tjobs
+	g.S.velocity = Vector2.ZERO
+	for i in range(4000):
+		if not g.S.contracts.active.has(o):
+			break
+		var sp: Dictionary = tj.urgent(o)
+		for x in g.S.worlds[int(o.planet)].warships.filter(func(w): return str(w.fac) == "rust"):
+			g.S.worlds[int(o.planet)].warships.erase(x)
+		g.S.player = sp.p if not sp.is_empty() else o.site
+		tj.step(o, int(o.planet), g.S.player, 0.1)
+		if i == 1:
+			ok(str(tj.ships(o)[0].model) == str(g.bonds.step_def(c).model), "in their own ships")
+	ok(not g.S.contracts.active.has(o), "everybody seen to")
+
+func test_own_bartholomew():
+	_open_all()
+	var c := _friend("bartholomew")
+	_fetch(c, "ward tags")
+	_moved(c, 1, "thirty nine of forty")
+	_take(c)
+	var room = _board("the company store")
+	ok("Matron" in room.objective_text(), room.objective_text())
+	for ch in room.objective.charges:
+		room.plant(ch)
+	_run(room, 0.3)
+	_home(room)
+	_moved(c, 2, "the night staff is up")
+	_take(c)
+	room = _board("Hollis Deep")
+	ok("Wyn" in room.objective_text(), room.objective_text())
+	room.crew.following = true
+	ok("back" in room.objective_text(), room.objective_text())
+	for e in room.enemies:
+		e.dead = true
+	room.crew.p = room.exit_p
+	room.player.p = room.exit_p
+	_run(room, 0.2)
+	_home(room)
+	_moved(c, 3, "bed forty is green")
+
+func test_own_hexley():
+	_open_all()
+	var c := _friend("hexley")
+	_rounds(c)
+	_moved(c, 1, "it is the tonic")
+	_core(c, "sealed file")
+	_moved(c, 2, "six hundred names")
+	var m := _take(c)
+	var room = _board("the prison ship")
+	ok("Corrie" in room.objective_text(), room.objective_text())
+	var at: int = range(room.cells.size()).filter(func(i): return str(room.cells[i].kind) == "target")[0]
+	var bed: Dictionary = room.cells[at]
+	room.unlock(at)
+	ok(is_same(room.bed, bed) and room.hostages.is_empty(), "he can't be moved")
+	ok("doctor" in room.objective_text(), room.objective_text())
+	for e in room.enemies:
+		e.dead = true
+	room.player.p = room.clear_spot(bed.p + Vector2(0, 60.0 if bed.north else -60.0))
+	for x in room.allies:
+		x.p = room.player.p
+	room._step_job(0.05)
+	ok(not room.doc.is_empty() and room.allies.is_empty() and room.alarm, "the doctor gets to work, and everybody hears")
+	room._step_job(1.0)
+	var had := float(room.objective.work)
+	var e: Dictionary = room.spawn_enemy(room.player.p, 0, "")
+	room._step_job(1.0)
+	ok(room.jam and float(room.objective.work) == had and "door" in room.objective_text(), room.objective_text())
+	e.dead = true
+	var came := 0
+	for i in range(1700):
+		room.player.hp = 1.0e6
+		room.step_mission(0.05)
+		came = maxi(came, room.alive())
+		for x in room.enemies:
+			x.dead = true
+	ok(came >= 2, "guards came for the door (%d)" % came)
+	ok(room.objective.get("cured", false) and room.hostages.size() == 1 and room.allies.size() == 1, "done, and both on their feet")
+	room.hostages[0].p = room.hatch
+	room._step_job(0.05)
+	ok(room.objective.done, "out")
+	g.scenes.exit()
+	g.ground.st().active = m
+	g.ground.complete()
+	_moved(c, 3, "he will live")
+
+func test_own_ginger():
+	_open_all()
+	var c := _friend("ginger")
+	var o := _take(c)
+	ok(g.dens.found("liner") and int(o.planet) == int(g.dens.one("liner").wi) and (o.site as Vector2).distance_to(g.dens.pos("liner")) < 1.0, "a course to the Last Call")
+	g.jobs.step(int(o.planet), o.site, 0.1)
+	g.pit.settle(0, false, 100.0, 0.0)
+	ok(g.S.contracts.active.has(o), "losing does not count")
+	g.pit.settle(0, true, 100.0, 0.0)
+	_moved(c, 1, "a win in the pit")
+	_meet(c, _take(c))
+	_moved(c, 2, "Nan has said her piece")
+	_take(c)
+	var room = _board("Dock Four")
+	ok(room.allies.size() == 3 and "5:00" in room.objective_text() and "shift bell" in room.objective_text(), "%s (%d beside you)" % [room.objective_text(), room.allies.size()])
+	for i in range(3020):
+		room.player.hp = 1.0e6
+		room.step_mission(0.1)
+		if i % 100 == 99:
+			for e in room.enemies:
+				e.dead = true
+	ok(room.objective.done, "the shift bell")
+	_home(room)
+	_moved(c, 3, "the hour is up")
+	g.bonds.deeds.st().ginger = 0             # and from then on, wherever you hold a place
+	g.ground.st().active = {"id": "x1", "type": "defend", "foe": "bandit", "tier": 1, "wi": int(g.S.current), "seed": 7, "illegal": false, "name": "Hold it", "desc": "", "site": "An outpost", "reward": 100.0}
+	room = _board("an ordinary outpost")
+	ok(room.allies.size() == 2 and room.allies[0].name == "Nan Brody" and "wave" in room.objective_text(), "Nan and Pell turn up (%d)" % room.allies.size())
+	g.scenes.exit()
+
+func test_own_solenne():
+	_open_all()
+	var c := _friend("solenne")
+	var o := _take(c)
+	ok(g.life.water_of(int(o.planet)) == "veil", "in the Bride's own water")
+	var mj = g.mjobs
+	var from: Vector2 = o.site
+	g.S.velocity = Vector2(300, 0)
+	for i in range(100):
+		mj.step(o, int(o.planet), from, 0.1)
+	ok(int(o.got) == 0, "you hear nothing at speed")
+	g.S.velocity = Vector2.ZERO
+	var n := 0
+	while g.S.contracts.active.has(o) and n < 1000:
+		g.S.player = mj.target(o).p
+		mj.step(o, int(o.planet), g.S.player, 0.1)
+		n += 1
+	ok(n > 300 and n < 500, "five stones, and she comes up (%d s)" % int(n * 0.1))
+	_moved(c, 1, "somebody is singing")
+	o = _take(c)
+	g.jobs.spawn_jumper(o)
+	ok(not g.jobs.target_ship(o).is_empty() and g.life.water_of(int(o.planet)) == "veil", "hunters")
+	g.economy.complete(o)
+	_moved(c, 2, "driven off")
+	o = _take(c)
+	var c0: Vector2 = o.site
+	for i in range(400):                       # in the wrong place
+		var gap := float((o.get("ring", {}) as Dictionary).get("gap", 0.0))
+		mj.step(o, int(o.planet), c0 + Vector2.from_angle(gap + PI) * 300.0, 0.05)
+	ok(int(o.n) == 0 and g.S.contracts.active.has(o), "outside the gap she only begins again")
+	n = 0
+	var hp: float = g.combat.flag_max()
+	while g.S.contracts.active.has(o) and n < 6000:
+		var ring: Dictionary = o.get("ring", {})
+		mj.step(o, int(o.planet), c0 + Vector2.from_angle(float(ring.get("gap", 0.0))) * 300.0, 0.05)
+		n += 1
+	ok(n * 0.05 > 45.0 and n * 0.05 < 120.0 and g.combat.flag_max() == hp, "five verses (%d s)" % int(n * 0.05))
+	_moved(c, 3, "and nobody sang alone")
+
+func test_own_fennel():
+	_open_all()
+	var c := _friend("fennel")
+	_rounds(c)
+	_moved(c, 1, "Thursday")
+	_fetch(c, "wild")
+	_moved(c, 2, "somebody from outdoors")
+	_core(c, "Fennel's stolen pot")
+	_moved(c, 3, "home, and furious")
+
+func test_own_velvet():
+	_open_all()
+	var c := _friend("velvet")
+	var o := _take(c)
+	var mj = g.mjobs
+	g.S.velocity = Vector2.ZERO
+	for i in range(70):
+		g.S.player = o.site + Vector2(120, 0)
+		mj.step(o, int(o.planet), g.S.player, 0.1)
+	ok(str(o.st) == "run" and mj.buyers(o).size() >= 3, "%d buyers' ships" % mj.buyers(o).size())
+	mj.step(o, int(o.planet), o.site + Vector2(900, 0), 0.1)
+	ok(g.S.contracts.active.has(o) and float(o.done) < 0.5, "not clear of them yet")
+	mj.step(o, int(o.planet), o.site + Vector2(mj.CLEAR_R + 50.0, 0), 0.1)
+	_moved(c, 1, "clear, with the umbrella")
+	ok("Selka" in g.bonds._world(g.bonds.find_place(c, g.bonds.step_def(c))), "on the moon in question")
+	_fetch(c, "deed")
+	_moved(c, 2, "one moon")
+	_take(c)
+	var room = _board("three buyers")
+	ok(int(room.objective.waves) == 3, "three of them")
+	var met: Array = []
+	for i in range(900):
+		room.player.hp = 1.0e6
+		room.step_mission(0.1)
+		for e in room.enemies:
+			if e.get("buyer", false) and not e.get("surrendered", false):
+				met.append(str(e.name))
+				e.hp = float(e.max_hp) * 0.3
+			elif not e.get("buyer", false):
+				e.dead = true
+		room.check_objective()
+	ok(met.size() == 3 and met[2] == "Dame Persis Oake", "%s" % str(met))
+	ok(room.enemies.filter(func(e): return e.get("surrendered", false)).size() == 3 and room.objective.done, "and all three sat down")
+	_home(room)
+	_moved(c, 3, "three satisfied customers")
+
+func test_own_nightshift():
+	_open_all()
+	var c := _friend("nightshift")
+	ok("Marr" in str(g.bonds.page(c).lines), "Marr is looking for them")
+	_meet(c, _take(c))
+	_moved(c, 1, "a second paper")
+	var m := _take(c)
+	ok(str(m.type) == "witness" and str(m.who) == "Wren Adeyo", "Wren Adeyo, in %s" % str(m.site))
+	ok(g.sites.enter(str(m.site_key), 0), "in the street")
+	var room = g.sites.scene()
+	ok(room.street != null and str(room.street.job.vip.name) == "Wren Adeyo", "she is there")
+	g.scenes.exit()
+	g.ground.st().active = m
+	g.ground.complete()
+	_moved(c, 2, "on the train")
+	m = _take(c)
+	g.ground.ensure_mode()
+	ok(g.scenes.enter("afterhours", {"label": "UP", "sub": "", "mission": m, "way": "roof"}), "up the tower")
+	room = g.scenes.mode_node
+	ok("desk" in room.objective_text(), room.objective_text())
+	room._finish(room.goals[0])
+	ok(room.objective.done and g.comms.said.has(str(m.words.got)), "copied, in their own words")
+	g.scenes.exit()
+	g.ground.st().active = m
+	g.ground.complete()
+	_moved(c, 3, "eight years of books")
+
 ## Both ends of every story, picked on the talk itself.
 func test_own_ends():
 	for key in Own.OWN:
@@ -341,11 +605,51 @@ func test_own_ends():
 					g.crew.st().clock = float(g.crew.st().clock) + g.bonds.deeds.HAUL_EVERY + 1.0
 					g.bonds.deeds.step()
 					ok(float(g.S.credits) > cr, "the Auk pays")
+				"bartholomew0":
+					ok(g.crew.rescue_fee(c) == 0.0, "boats for nothing")
+				"bartholomew1":
+					c.ride = false
+					ok(g.crew.heal_k(c) > 1000.0, "well at once")
+				"hexley0":
+					ok(g.personal.medpen_price() == g.personal.MEDPEN_PRICE * 0.5, "half price")
+				"hexley1":
+					ok(g.bonds.deeds.fine_k() == 0.5, "half the fine")
+				"ginger0":
+					ok(g.bonds.deeds.dockers(), "Nan and Pell will come")
+				"ginger1":
+					ok(g.bonds.deeds.purse_k() == 1.5 and g.legacy.gossip(0).any(func(x): return str(x.k) == "legend"), "a story in every bar")
+				"solenne0":
+					var f: Dictionary = g.life.make("bride", Vector2.ZERO)
+					g.life._anger(f, 10.0)
+					ok(float(f.mad) == 0.0, "the Bride never turns on you")
+				"solenne1":
+					ok(range(g.db.planets.size()).any(func(w): return g.life.marks(w).any(func(x): return x.big)) or g.life.about(int(g.S.current)).all(func(h): return h.giant == ""), "giants on the map")
+				"fennel0":
+					ok(g.bonds.deeds.mend_k() == 2.0, "twice as quick to mend")
+				"fennel1":
+					ok(float(g.S.credits) == cr, "no pots sold yet")
+					g.crew.st().clock = float(g.crew.st().clock) + g.bonds.deeds.HAUL_EVERY + 1.0
+					g.bonds.deeds.step()
+					ok(float(g.S.credits) > cr, "Meridian pays")
+				"velvet0":
+					ok(float(g.S.credits) < cr and g.bonds.deeds.sale() > 0.0, "it cost you, and they trust you")
+				"velvet1":
+					ok(float(g.S.credits) > cr, "Haddon pays %d" % int(float(g.S.credits) - cr))
+				"nightshift0":
+					ok(g.bonds.deeds.scan_k() == 0.5, "half the scans")
+				"nightshift1":
+					ok(str(c.name) == "Daybreak" and g.bonds.deeds.unseen() < 1.0 and str(c.special) == "nightshift", "a new name")
 				"gus0":
 					var off := range(400).filter(func(_x): return g.bonds.deeds.warned()).size()
 					ok(off > 140 and off < 260 and g.bonds.deeds.sight_k("vharr") < 1.0 and g.bonds.deeds.sight_k("rust") == 1.0, "half the ambushes (%d of 400)" % off)
 				"gus1":
 					ok(g.bonds.deeds.homely() == 2.0 and not g.bonds.deeds.warned(), "twice as quick to settle")
+	# nothing in your pocket for Velvet's buyers
+	_open_all()
+	var v := _friend("velvet")
+	g.bonds.tale(v).merge({"state": "end", "step": 3}, true)
+	g.S.credits = 10.0
+	ok(str(g.bonds.page(v).say[0].off) != "" and str(g.bonds.page(v).say[1].off) == "", "you can't pay them back with nothing")
 	# no berth for Tansy
 	_open_all()
 	var c := _friend("marlow")
