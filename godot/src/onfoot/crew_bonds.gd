@@ -143,7 +143,13 @@ func fill(c: Dictionary, text: String) -> String:
 	for i in range(2):                    # a name may hold another
 		for k in names:
 			text = text.replace("{%s}" % k, str(_pick(c, names[k], k)))
-	return text.replace("{me}", str(c.name))
+	if text.contains("{npc}"):
+		text = text.replace("{npc}", str(Own.PEOPLE[npc_of(step_def(c))].name))
+	return deeds.fill(text.replace("{me}", str(c.name))) if text.contains("{") else text
+
+## Who waits for you in a step "meet": somebody else when they are dead.
+func npc_of(sd: Dictionary) -> String:
+	return str(sd.npc2) if sd.has("npc2") and g.story.flag(str(sd.npc) + "_dead") else str(sd.get("npc", "marr"))
 
 func _world(at: Dictionary) -> String:
 	if at.has("site_key"):
@@ -269,6 +275,8 @@ func lock(c: Dictionary) -> String:
 		return "You're helping %s first" % str(current().name)
 	if sd.has("sys") and system_of(sd) < 0:
 		return "Nobody will clear you for that system yet"
+	if str(sd.get("way", "")) == "pit" and g.dens.hostile(g.pit.DEN):
+		return "The Evening Set won't have you aboard the Last Call"
 	if in_space(sd):
 		if g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 			return "You already have %d space missions" % g.jobs.MAX_ACTIVE
@@ -352,7 +360,8 @@ func _sites(sd: Dictionary, si: int) -> Array:
 			continue
 		if (city or str(x.get("foe", "")) != "") and (str(sd.type) != "hunt" or _beast(x) != ""):
 			out.append(x)
-	return out
+	var there := out.filter(func(x): return str(x.body) == str(sd.get("body", "")))
+	return out if there.is_empty() else there
 
 func _beast(site: Dictionary) -> String:
 	return str(g.ground.Hunting.HUNTERS.get(g.ground.Hunting.Biomes.key_of(site), [""])[0])
@@ -364,6 +373,8 @@ func find_place(c: Dictionary, sd: Dictionary) -> Dictionary:
 	if str(sd.at) == "meet":
 		var wi: int = g.universe.station_planet(system_of(sd))
 		return {"wi": wi, "place": station_name(wi)}
+	if str(sd.get("way", "")) == "pit":
+		return {"wi": int(g.dens.one(g.pit.DEN).wi)}
 	for si in range(g.db.systems.size()):
 		if sd.has("sys"):
 			if si == system_of(sd):
@@ -379,7 +390,9 @@ func find_place(c: Dictionary, sd: Dictionary) -> Dictionary:
 			if int(e[0]) > near:
 				continue
 			if str(sd.at) in ["orbit", "space"]:
-				for wi in _worlds(int(e[1])):
+				var ws := _worlds(int(e[1]))
+				var wet := ws.filter(func(wi): return g.life.water_of(wi) == str(sd.get("water", "")))
+				for wi in ws if wet.is_empty() else wet:
 					spots.append({"wi": wi})
 			else:
 				for x in _sites(sd, int(e[1])):
@@ -416,7 +429,7 @@ func make_ground(c: Dictionary, sd: Dictionary) -> Dictionary:
 	for f in ["boss", "who"]:
 		if sd.has(f):
 			m[f] = fill(c, str(sd[f]))
-	for f in ["theme", "night", "sv", "wild", "scene", "item", "wake", "clock", "carry"]:
+	for f in ["theme", "night", "sv", "wild", "scene", "item", "wake", "clock", "carry", "words", "with", "buyers"]:
 		if sd.has(f):
 			m[f] = sd[f]
 	gr.extras(m)
@@ -439,6 +452,8 @@ func make_space(c: Dictionary, sd: Dictionary) -> Dictionary:
 		o.sweep = 0
 	if kind != "talk":
 		jb.make(o, reward, top)
+	if kind == "rounds":
+		o.model = str(sd.model)
 	o.merge({"faction": "", "tier": ti, "planet": wi, "site": jb.rim_pos(wi) if kind != "talk" else Vector2.ZERO, "foe": g.conflicts.PIRATES, "mate": int(c.id), "mate_step": int(t.step), "who": str(c.name), "brief": fill(c, str(sd.brief)),
 		"cname": _title(c, sd)}, true)
 	reward.items = {}
@@ -452,14 +467,17 @@ func make_space(c: Dictionary, sd: Dictionary) -> Dictionary:
 	if sd.has("label"):
 		o.label = str(sd.label)
 	if kind == "talk":
-		o.npc = str(sd.npc)
-		o.npc_name = str(Own.PEOPLE[sd.npc].name)
+		o.npc = npc_of(sd)
+		o.npc_name = str(Own.PEOPLE[o.npc].name)
 		o.page = 0
 	if sd.has("lone"):
 		o.merge({"lone": sd.lone, "n": 1, "need": 1, "cargo": ""}, true)
 		o.erase("bonus")
 	if kind == "shadow":
 		g.mjobs.size(o, sd)
+	if str(sd.get("way", "")) == "pit":
+		o.site = g.dens.pos(g.pit.DEN)
+		g.dens.find(g.pit.DEN, "%s has given you a course to the Last Call" % str(c.name))
 	if kind == "jumpers":
 		o.cls = str(sd.get("cls", jb.JUMPER_CLASS[ti]))
 		o.escorts = int(sd.get("escorts", jb.JUMPER_ESCORTS[ti]))

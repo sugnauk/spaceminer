@@ -1884,7 +1884,7 @@ func hear_r() -> float:
 	return HEAR_R * (1.35 if not plan.is_empty() else 1.0)
 
 func see_r() -> float:
-	return SEE_R * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
+	return SEE_R * g.bonds.deeds.unseen() * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
 
 ## Does everyone here take you for somebody who may be here? (after_hours.gd)
 func passes() -> bool:
@@ -2758,14 +2758,18 @@ func spawn_wave():
 	for i in range(rooms.size()):
 		if i != start_room and room_centre(i).distance_to(exit_p) > T * 10.0:
 			far.append(i)
+	var lead := {}
 	for k in range(n):
 		var ri: int = far[k % far.size()]
 		var r: Rect2i = rooms[ri]
 		var e := spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), ri)
 		e.state = "fight"
 		e.hunt = true
+		if lead.is_empty():
+			lead = e
 	g.audio.play("alert", Vector2.ZERO)
-	g.notify("Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)] if not CrewSite.timed(self) else "More scavengers at the doors", Color("#ff8a4a"))
+	var says := CrewSite.wave(self, lead)
+	g.notify(says if says != "" else "Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)], Color("#ff8a4a"))
 
 ## Walk the corridors toward you when you're out of sight.
 func hunt(e: Dictionary, dt: float):

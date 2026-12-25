@@ -72,7 +72,7 @@ func start():
 		best = h.nav.at(h.nav.near(Vector2(mk.get_center().x, 132.0 * T), 30))
 		busy = h.nav.route(best, stop)
 		calm = busy
-	var nm: String = NAMES[absi(int(h.m.seed)) % NAMES.size()]
+	var nm: String = str(h.m.get("who", NAMES[absi(int(h.m.seed)) % NAMES.size()]))
 	var hp: float = VIP_HP * (1.0 if s.tier_n() <= 2 else 0.9)
 	vip = {"p": best, "hp": hp, "max_hp": hp, "face": PI * 0.5, "walk": 0.0, "v": Vector2.ZERO, "moving": false, "dead": false, "who": nm,
 		"name": nm, "folk": h.Folk.make("kaftan" if h.rng.randf() < 0.5 else "blazer", int(h.m.seed) % 88888)}
