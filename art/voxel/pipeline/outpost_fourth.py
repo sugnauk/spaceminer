@@ -1,6 +1,7 @@
 """The fourth nine planet outposts: two houses each (`vx_oh_<town>_0`, `_1`), their
 landmarks (`vx_om_*`), and the pieces laid out over their ground (`vx_ob_*`: the
-lips of hot pools, lightning rods, the skirts of steel decks, a company wall, ribs).
+lips of hot pools, lightning rods, the skirts of steel decks, a company wall, bottle kilns,
+lift nets, reed).
 
     python3 outpost_fourth.py [name ...]     then import in Godot
 
@@ -153,28 +154,91 @@ def rivet(v):
     return m
 
 
-def chorus(v):
-    """Vharr housing for singers: a skin of plates, throats of bone out of the back."""
-    m = Model(66, 42, 40)
+def shingles(m, x0, x1, cy, ry, z0, rise, seed, mats=("st_wine", "red_dark", "gb_hide"), over=3.0):
+    """A Vharr roof: rows of shell laid like slates over a bowed frame, a bone ridge with a horn at each end."""
     X, Y, Z = m._grid()
-    cx = -6 if v == 0 else 6
-    q = (np.abs(X - cx) / 20.0) ** 2.3 + (np.abs(Y - 2) / 12.0) ** 2.3 + (Z / (15.0 + 3 * v)) ** 2.3
-    on = q < 1
-    patch(m, on, ("umbra_black", "red_dark", "st_wine"), 331 + v, 7.0)
-    m.fill(on & (np.abs(np.mod((X - cx) / 7.0, 1) - 0.5) < 0.07) & (q > 0.82), "ivory2")
-    s = 1 if v == 0 else -1
-    for i, (h, r) in enumerate(((34, 3.4), (28, 2.9), (22, 2.5), (17, 2.1))):       # its own small organ
-        x = cx + s * (14 + i * 4.8)
-        m.bar((x, 4, 0), (x + s * 1.0, 5, h), r * 0.8, "ivory2", r)
-        drum(m, x + s, 5, h - 2, h + 2.4, r + 0.6, "ivory")
-        drum(m, x + s, 5, h + 1, h + 2.5, r - 0.6, "red_dark")
-        m.box(x - 0.9, 0, h * 0.42, x + 0.9, 4, h * 0.42 + 2.4, "red_glow_dim")
-    m.fill(((X - cx) ** 2 / 40 + Z ** 2 / 130 < 1) & (Y < -4) & (Y > -12), "ivory2")
-    m.fill(((X - cx) ** 2 / 22 + Z ** 2 / 90 < 1) & (Y < -4.4), 0)
-    m.fill(((X - cx) ** 2 / 22 + Z ** 2 / 90 < 1) & (Y < -4) & (Y > -5.4), "lamp_red_dim")
-    for x in (cx - 11, cx + 11):
-        m.dot(x, -7.6, 6, "ivory2", 2.6)
-        m.dot(x, -8.8, 6.2, "lamp_amber", 1.8)
+    u = np.abs(Y - cy) / ry                                   # 0 at the ridge, 1 at the eaves
+    mid, half = (x0 + x1) / 2.0, (x1 - x0) / 2.0 + over
+    lift = 2.6 * (np.abs(X - mid) / half) ** 3                # its ends turn up a little
+    top = z0 + rise * (1 - np.clip(u, 0, 1)) ** 1.3 + lift
+    on = (u <= 1) & (np.abs(X - mid) <= half - 2.5 * u) & (Z < top) & (Z >= top - 5) & (Z > z0 - 1.6)
+    row = np.floor(np.abs(Y - cy) / 2.7)
+    col = np.floor((X + 1.7 * np.mod(row, 2)) / 3.4)
+    tone = np.mod(np.sin(row * 12.9 + col * 78.2 + seed) * 437.5, 1)
+    m.fill(on, mats[0])
+    m.fill(on & (tone < 0.34), mats[1])
+    m.fill(on & (tone > 0.86), mats[2])
+    m.fill(on & (np.mod(np.abs(Y - cy), 2.7) > 2.1), "umbra_black")
+    m.fill(on & (np.mod(np.abs(Y - cy), 2.7) < 0.6) & (tone > 0.5), mats[2])
+    m.fill((np.abs(Z - z0 - 0.4 - lift) < 1.0) & (np.abs(u - 0.97) < 0.05) & (np.abs(X - mid) <= half - 2.4), "bark2")
+    m.bar((x0 - over, cy, z0 + rise + 2.2), (x0 + 3, cy, z0 + rise + 0.6), 1.0, "ivory2")
+    m.bar((x0 + 3, cy, z0 + rise + 0.6), (x1 - 3, cy, z0 + rise + 0.6), 1.0, "ivory2")
+    m.bar((x1 - 3, cy, z0 + rise + 0.6), (x1 + over, cy, z0 + rise + 2.2), 1.0, "ivory2")
+    for s, x in ((-1, x0 - over), (1, x1 + over)):
+        m.bar((x, cy, z0 + rise + 2.2), (x + s * 2.4, cy, z0 + rise + 6), 1.0, "ivory", 0.4)
+
+
+def reedwall(m, x0, x1, y0, y1, z0, z1, seed):
+    """Mats of mire reed between dark posts."""
+    X, Y, Z = m._grid()
+    m.block(x0, y0, z0, x1, y1, z1, "wood_warm2", 0.5)
+    on = (X > x0) & (X < x1) & (Y > y0 - 1) & (Y < y0 + 1.2) & (Z > z0) & (Z < z1) & (m.g > 0)
+    weave = np.mod(np.floor(X / 2.0) + np.floor(Z / 1.5), 2) < 1
+    m.fill(on & weave, "fabric_oat2")
+    m.fill(on & (noise3(m.g.shape, 7.0, seed) > 0.66), "wood_warm2")
+    for x in np.linspace(x0, x1, max(2, int((x1 - x0) / 11) + 1)):
+        m.box(x - 0.9, y0 - 1.0, 0, x + 0.9, y0 + 0.6, z1, "bark2")
+    m.box(x0 - 0.6, y0 - 1.2, z0 - 1.2, x1 + 0.6, y1 + 0.6, z0 + 0.4, "bark2")
+
+
+def stilts(m, x0, x1, y0, y1, z, n=4):
+    for x in np.linspace(x0 + 1.5, x1 - 1.5, n):
+        for y in (y0 + 1, y1 - 1):
+            m.bar((x, y, 0), (x, y, z), 1.2, "bark2")
+
+
+def chorus(v):
+    """Mire folk: reed walls up off the wet, a roof of old shell, the catch hung out to dry."""
+    m = Model(66, 42, 40)
+    if v == 0:
+        stilts(m, -25, 25, -9, 13, 5)
+        m.box(-26, -15, 4.4, 26, 13, 6, "bark")                 # the porch runs along the front
+        planks(m, -26, 26, -15.2, 4.4, 6, "bark2", 4)
+        reedwall(m, -23, 23, -7, 12, 6, 16, 331)
+        shingles(m, -23, 23, 4.5, 11.5, 15.5, 12, 1.0)
+        m.box(-4, -8.4, 6, 4, -7, 14.4, "bark2")
+        m.box(-3, -8.8, 6, 3, -7.6, 13.6, "st_wine")
+        for x in (-15, 13):
+            pane(m, x, -7.6, 8.4, 7, 4.4)
+        for i in range(3):
+            m.box(-4, -19 + i * 1.6, 0, 4, -15 + i, 1.5 + i * 1.5, "bark")
+        for x in (-25, 25):
+            m.bar((x, -14, 6), (x, -14, 14), 0.8, "bark2")
+        m.dot(-25, -14, 14.6, "lamp_amber", 1.5)
+        m.sag((8, -13.6, 13), (25, -13.6, 13), 1.0, 0.4, "bark2")   # fish on a line
+        for i in range(5):
+            m.bar((10 + i * 3, -13.6, 12), (10 + i * 3, -13.6, 8.6), 0.8, ("vapour2", "copper", "steel2")[i % 3], 0.4)
+        m.bar((8, -13.6, 6), (8, -13.6, 13), 0.7, "bark2")
+    else:
+        stilts(m, -17, 13, -7, 13, 5, 3)
+        m.box(-18, -13, 4.4, 28, 13, 6, "bark")
+        planks(m, -18, 28, -13.2, 4.4, 6, "bark2", 4)
+        stilts(m, 15, 27, -11, 12, 5, 2)
+        reedwall(m, -15, 11, -6, 12, 6, 18, 332)
+        shingles(m, -15, 11, 5, 10.5, 17.5, 11, 2.0, ("red_dark", "st_wine", "gb_hide"))
+        m.box(-11, -7.4, 6, -3, -6, 15, "bark2")
+        m.box(-10, -7.8, 6, -4, -6.6, 14, "gb_hide")
+        pane(m, 5, -6.6, 9, 6, 5)
+        for i in range(3):
+            m.box(-11, -17 + i * 1.6, 0, -3, -13 + i, 1.5 + i * 1.5, "bark")
+        for x in (15, 27):                                    # an open side for barrels and nets
+            m.bar((x, -10, 6), (x, -10, 17), 0.9, "bark2")
+        for i in range(9):
+            m.box(12, -12 + i * 2.8, 17 + i * 0.4, 29, -9.4 + i * 2.8, 18 + i * 0.4, "wood_warm2" if i % 2 else "fabric_oat2")
+        drum(m, 19, 4, 6, 12, 3.4, "wood_warm2")
+        drum(m, 19, 4, 8, 9, 3.7, "gunmetal")
+        drum(m, 25, 0, 6, 11, 3.0, "wood_warm")
+        m.dot(21, -10, 15.4, "lamp_amber", 1.5)
     return m
 
 
@@ -289,36 +353,43 @@ def severance(v):
 
 
 def driftbone(v):
-    """Bone and brick: walls of baked dust, and rafters nobody had to cut."""
+    """Potters: brick from their own clay, slate, and shelves of ware by the door."""
     m = Model(66, 40, 36)
-    X, Y, Z = m._grid()
-    if v == 0:
-        m.block(-24, -8, 0, 24, 13, 11, "rock4", 1)
-        courses(m, -24, 24, -8, 0, 11, "rock2", 2.8)
-        on = vault(m, -25, 25, 2.5, 12.4, 10, 12, "fabric_oat2")          # hide over ribs
-        m.fill(on & (noise3(m.g.shape, 8.0, 351) > 0.62), "fabric_oat")
-        for x in range(-25, 26, 10):
-            for i in range(17):
-                q = math.pi * i / 16
-                m.dot(x, 2.5 + math.cos(q) * 13, 9.6 + math.sin(q) * 13, "ivory", 1.5)
-        door(m, -5, -8, 8, 9, "rust2")
-        for x in (-15, 5, 15):
-            pane(m, x, -8, 3.6, 5, 4.4)
-    else:
-        m.block(-20, -9, 0, 14, 13, 16, "rock1", 1)
-        courses(m, -20, 14, -9, 0, 16, "rock3", 2.8)
-        m.block(-21, -10, 15.4, 15, 14, 17.4, "rock4", 1)
-        for x in (-17, -9, -1, 7, 12):                        # beam ends
-            rod(m, (x, -12, 14), (x, -8, 14), 1.3, "ivory")
-        door(m, -11, -9, 8, 10, "teal2")
-        pane(m, 5, -9, 5, 6, 5)
-        dome(m, 21, 3, 9, 11, ("fabric_oat2", "fabric_oat", "ochre2"), 352, wall=3)
-        for s in (-1, 1):                                     # tusks beside the door
-            for i in range(9):
-                t = i / 8.0
-                m.dot(-11 + s * (7.4 - t * t * 4), -11.6, t * 17, "ivory" if i % 3 else "ivory2", 1.7 - t * 0.9)
-        m.dot(-14, 5, 18, "leaf1", 2.4)
-        m.dot(-8, 7, 18, "leaf3", 2.0)
+    if v == 0:                                               # a low pair of cottages
+        m.block(-26, -8, 0, 26, 13, 13, "rust", 0.5)
+        m.fill((m.g > 0) & (noise3(m.g.shape, 6.0, 351) > 0.62), "rust2")
+        courses(m, -26, 26, -8, 0, 13, "rust2", 2.4)
+        m.box(-26.6, -8.8, 0, 26.6, 13.6, 2, "rock3")
+        gable(m, -26, 26, -8, 13, 13, 9, ("st_belly2", "gunmetal", "st_belly2"), 2)
+        door(m, -5, -8, 7, 9, "teal2")
+        door(m, 5, -8, 7, 9, "blue2")
+        for x in (-18, 18):
+            pane(m, x, -8, 4, 8, 5)
+        flue(m, 0, 4, 18, 29, "rust2", 2.6)
+        for x in (-1.2, 1.2):
+            drum(m, x, 4, 28.6, 31.4, 0.9, "rust")
+    else:                                                    # a shop with its room over it
+        m.block(-20, -8, 0, 10, 13, 21, "rust", 0.5)
+        m.fill((m.g > 0) & (noise3(m.g.shape, 6.0, 352) > 0.6), "rust2")
+        courses(m, -20, 10, -8, 0, 21, "rust2", 2.4)
+        m.box(-20.6, -8.8, 0, 10.6, 13.6, 2, "rock3")
+        m.box(-20.6, -8.6, 11, 10.6, -7, 12.4, "fabric_oat")
+        gable(m, -20, 10, -8, 13, 21, 8, ("st_belly2", "gunmetal", "st_belly2"), 2)
+        door(m, -13, -8, 7, 9, "teal2")
+        pane(m, 1, -8, 3.4, 11, 6)
+        for x in (-13, 2):
+            pane(m, x, -8, 14, 6, 4.6)
+        flue(m, 6, 6, 24, 33, "rust2", 2.0)
+        m.block(10, -3, 0, 27, 13, 9, "rock4", 0.5)
+        for i in range(8):
+            m.box(9, -5 + i * 2.4, 9 + i * 0.7, 28, -2.4 + i * 2.4, 10 + i * 0.7, "rusty" if i % 3 else "opt_iron")
+        pane(m, 19, -3, 3, 7, 4)
+        for z in (3, 7):                                     # ware for sale
+            m.box(12, -8, z, 27, -5, z + 0.8, "wood_warm2")
+        for x in (12, 26):
+            m.box(x, -8, 0, x + 1, -5, 8, "bark2")
+        for i in range(10):
+            m.dot(13.8 + (i % 5) * 2.8, -6.6, (4.8, 8.8)[i // 5], ("fabric_oat", "teal2", "rust", "ivory", "blue2")[(i * 3) % 5], 1.15)
     return m
 
 
@@ -495,43 +566,56 @@ def rivetpress(step=0):
     return m
 
 
-def boneorgan(_s=0):
-    """Camp Chorus: a fan of throats taller than houses. The wind plays it; they only choose the note."""
-    m = Model(104, 52, 78)
+def smokehouse(_s=0):
+    """Camp Chorus: where the whole camp's catch is hung and smoked. Open along the front, warm inside."""
+    m = Model(116, 60, 60)
     X, Y, Z = m._grid()
-    q = (np.abs(X) / 50.0) ** 2.2 + (np.abs(Y - 2) / 19.0) ** 2.2 + (Z / 20.0) ** 2.2
-    on = q < 1
-    patch(m, on, ("umbra_black", "red_dark", "st_wine"), 391, 9.0)
-    m.fill(on & (np.abs(np.mod(np.arctan2(Z, X) * 8 / math.pi, 1) - 0.5) < 0.05) & (q > 0.8), "red2")
-    pipes = []
-    for i in range(13):
-        t = (i - 6) / 6.0
-        pipes.append((t * 40, 6.0, 68 - abs(t) ** 1.5 * 40, 4.4 - abs(t) * 1.4, t))
-    for i in range(10):
-        t = (i - 4.5) / 4.5
-        pipes.append((t * 34, -3.0, 40 - abs(t) ** 1.6 * 20, 3.4 - abs(t) * 0.9, t))
-    for x, y, h, r, t in pipes:                               # every one leans out of the middle
-        top = (x * 1.16, y + 1.5, h)
-        foot = (x * 0.84, y, 8)
-        n = 9
-        for k in range(n):
-            a, b = k / n, (k + 1) / n
-            p, s = ([foot[j] + (top[j] - foot[j]) * w for j in range(3)] for w in (a, b))
-            m.bar(p, s, r * (0.72 + 0.28 * a) + (0.45 if k % 3 == 0 else 0), "ivory2" if k % 3 == 0 else "ivory", r * (0.72 + 0.28 * b))
-        drum(m, top[0], top[1], h - 2, h + r + 1.2, r + 0.9, "ivory2")
-        drum(m, top[0], top[1], h + r - 0.4, h + r + 1.3, r - 0.5, "red_dark")
-        k = 0.36                                              # its mouth, lit from inside
-        p = [foot[j] + (top[j] - foot[j]) * k for j in range(3)]
-        m.bar((p[0] - r * 0.4, p[1] - r * 0.9, p[2]), (p[0] + r * 0.4, p[1] - r * 0.9, p[2]), 1.5, "red_dark")
-        m.bar((p[0] - r * 0.3, p[1] - r * 1.05, p[2] - 0.3), (p[0] + r * 0.3, p[1] - r * 1.05, p[2] - 0.3), 0.8, "red_glow")
-    m.fill((X ** 2 / 90 + Z ** 2 / 190 < 1) & (Y < -10) & (Y > -20), "ivory2")          # a way in under it
-    m.fill((X ** 2 / 58 + Z ** 2 / 140 < 1) & (Y < -10), 0)
-    m.fill((X ** 2 / 58 + Z ** 2 / 140 < 1) & (Y < -9.6) & (Y > -11), "red_glow_dim")
-    for s in (-1, 1):
-        for x in (17, 32, 45):
-            y = -19 + (x - 17) * 0.34
-            m.bar((s * x, y, 0), (s * x, y, 8), 1.5, "umbra_black", 0.9)
-            m.dot(s * x, y, 10, "lamp_amber", 2.1)
+    stilts(m, -50, 50, -17, 22, 6, 9)
+    m.box(-53, -24, 5, 53, 23, 7, "bark")                       # deck
+    planks(m, -53, 53, -24.2, 5, 7, "bark2", 4)
+    m.fill((np.abs(X) < 53) & (Y > -24) & (Y < 23) & (Z >= 6.4) & (Z < 7) & (np.mod(X, 4) < 0.6), "bark2")
+    m.block(-48, 14, 7, 48, 19, 24, "wood_warm2", 0.5)          # back wall; the ends in reed
+    reedwall(m, -48, -31, -11, 19, 7, 24, 391)
+    reedwall(m, 31, 48, -11, 19, 7, 24, 392)
+    for x in range(-24, 25, 12):                              # posts of the open middle
+        m.bar((x, -12, 7), (x, -12, 25), 1.5, "bark2")
+        m.bar((x, -12, 19), (x - 5, -12, 25), 0.8, "bark2")
+        m.bar((x, -12, 19), (x + 5, -12, 25), 0.8, "bark2")
+    m.fill((np.abs(X) < 30) & (Y > -9) & (Y < -6.4) & (Z > 7) & (Z < 9), "ember")           # the long bed of coals
+    m.fill((np.abs(X) < 30) & (Y > -9) & (Y < -7) & (Z >= 8) & (Z < 10) & (noise3(m.g.shape, 3.0, 393) > 0.6), "fire_orange")
+    for y, z in ((-19, 17), (-13, 21)):                            # rows of eel and flatfish
+        m.bar((-30, y, z), (30, y, z), 0.7, "bark2")
+        for x in (-30, -11, 11, 30):
+            m.bar((x, y, 7), (x, y, z), 0.9, "bark2")
+        for i in range(23):
+            x = -28 + i * 2.55 + (y > -15) * 1.1
+            if abs(x) < 11:                                   # the way in stays clear
+                continue
+            n = 5.5 + (i * 7 % 5) * 0.8
+            m.bar((x, y, z - 0.6), (x, y, z - n), 0.9, ("copper", "rust", "vapour2", "rust2")[(i * 3 + int(y)) % 4], 0.45)
+    shingles(m, -48, 48, 7, 17, 24, 19, 3.0, over=5.0)
+    for x in (-26, 0, 26):                                    # smoke lofts along the ridge
+        m.block(x - 7, 1, 38, x + 7, 12, 47, "bark", 0.5)
+        for z in (39, 41.4, 43.8):
+            m.box(x - 6, 0.4, z, x + 6, 1.6, z + 1.2, "ember" if z < 43 else "bark2")
+        gable(m, x - 7, x + 7, 1, 12, 47, 5, ("red_dark", "st_wine"), 1.6)
+    for s in (-1, 1):                                         # doors, windows, barrels
+        m.box(s * 39 - 4, -12.6, 7, s * 39 + 4, -11, 18, "bark2")
+        m.box(s * 39 - 3, -13, 7, s * 39 + 3, -11.6, 17, "st_wine")
+        m.dot(s * 32.6, -14, 17, "lamp_amber", 1.7)
+        m.dot(s * 46.6, -14, 17, "lamp_amber", 1.7)
+        for i, (x, y) in enumerate(((36, -21), (34, -15), (49, -13))):
+            drum(m, s * x, y, 7, 13 + i % 2, 3.0, ("wood_warm2", "wood_warm")[i % 2])
+            drum(m, s * x, y, 9, 10, 3.3, "gunmetal")
+    for i in range(4):                                        # broad steps up from the landing
+        m.box(-10, -30 + i * 1.7, 0, 10, -23, 1.6 + i * 1.6, "bark")
+        m.box(-10, -30.2 + i * 1.7, 0.8 + i * 1.6, 10, -29.4 + i * 1.7, 1.6 + i * 1.6, "bark2")
+    m.box(-49, -23, 7, -40, -18, 11, "wood_warm2")              # the gutting bench
+    m.box(-49.6, -23.6, 11, -39.4, -17.4, 12, "steel2")
+    for i in range(3):
+        m.bar((-47.5 + i * 3, -22, 12.6), (-46.5 + i * 3, -18.6, 12.6), 0.8, "vapour2", 0.4)
+    m.box(40, -23, 7, 49, -17, 10.5, "wood_warm")               # and a crate of ice
+    m.box(41, -22, 10, 48, -18, 11.4, "rock_ice")
     return m
 
 
@@ -680,58 +764,54 @@ def clockgate(_s=0):
     return m
 
 
-def driftskull(_s=0):
-    """Fort Driftbone: the head of it. People have lived behind the teeth since before the fort."""
-    m = Model(108, 60, 60)
+def potbank(_s=0):
+    """Fort Driftbone: the works. Throwing below, painting above, and a cart way through the middle."""
+    m = Model(124, 52, 58)
     X, Y, Z = m._grid()
-    n = noise3(m.g.shape, 7.0, 411)
-    back = (np.abs(X) / (41 - np.clip(Z - 26, 0, 40) * 0.12)) ** 2.4 + (np.abs(Y - 9) / 18.0) ** 2.4 + (np.abs(Z - 27) / 27.0) ** 2.4 < 1
-    m.fill(back, "ivory")
-    w = np.interp(Y, (-28, -20, -4, 8), (15, 21, 28, 30))
-    top = np.interp(Y, (-28, -18, 0, 8), (17, 25, 40, 46))
-    snout = (np.abs(X) < w) & (Y > -27) & (Y < 9) & (Z < top - (np.abs(X) / w) ** 3 * 9) & (Z > 9)
-    m.fill(snout, "ivory")
-    bone = m.g > 0
-    m.fill(bone & (n > 0.6), "ivory2")
-    m.fill(bone & (n < 0.3), "fabric_oat")
-    m.fill(bone & (np.abs(X + 6 * np.sin(Y * 0.3) + 4 * np.sin(Z * 0.4)) < 0.5) & (Z > 24), "fabric_oat2")      # sutures
+    m.block(-56, -10, 0, 56, 18, 28, "rust", 0.5)
+    m.block(-14, -13, 0, 14, 18, 35, "rust", 0.5)               # the middle stands forward
+    brick = m.g > 0
+    m.fill(brick & (noise3(m.g.shape, 7.0, 411) > 0.6), "rust2")
+    m.fill(brick & (noise3(m.g.shape, 5.0, 412) > 0.8), "rusty")
+    m.fill(brick & (np.mod(Z, 2.4) < 0.5) & (noise3(m.g.shape, 2.0, 413) > 0.3), "rust2")
+    m.fill(brick & (Z < 3), "rock3")
+    for z in (15, 27):
+        m.box(-56.6, -10.6, z, 56.6, -9, z + 1.3, "fabric_oat2")
+    m.box(-14.6, -13.6, 27, 14.6, -12, 28.3, "fabric_oat2")
+    gable(m, -56, 56, -10, 18, 28, 12, ("st_belly2", "gunmetal", "st_belly2", "gunmetal2"), 2)
+    for i in range(12):                                       # the middle's own gable faces the yard
+        m.box(-15.6 + i * 1.32, -14, 35 + i, 15.6 - i * 1.32, 6, 36 + i, "rust" if i % 3 else "rust2")
+        for s in (-1, 1):
+            x = s * (15.8 - i * 1.32)
+            m.box(min(x, x + s * 1.8), -15, 35 + i, max(x, x + s * 1.8), 6, 36.6 + i, "gunmetal")
+    arch = (np.abs(X) < 6.4) & (np.hypot(X, np.maximum(Z - 9, 0)) < 6.4)
+    m.fill((np.hypot(X, np.maximum(Z - 9, 0)) < 8) & (Y < -12) & (Y > -14), "fabric_oat2")
+    m.fill(arch & (Y < 6), 0)
+    m.fill(arch & (Y >= 5) & (Y < 6.5), "window_dim")
+    m.dot(0, -2, 14, "lamp_amber", 1.6)
+    ring(m, (0.0, 40.0), 0, 3.4, -14.8, -13, "ivory")            # a clock, going
+    ring(m, (0.0, 40.0), 3.2, 4.2, -15, -13, "bark2")
+    m.bar((0, -15.2, 40), (0, -15.2, 42.6), 0.5, "bark2")
+    m.bar((0, -15.2, 40), (1.8, -15.2, 39.4), 0.5, "bark2")
+    for x in (-8, 0, 8):
+        pane(m, x, -13, 19, 5, 6)
     for s in (-1, 1):
-        c = (s * 25.0, -3.0, 32.0)                             # the sockets, a lamp far in
-        e = ((X - c[0]) / 8.4) ** 2 + ((Y - c[1] - 1) / 13.0) ** 2 + ((Z - c[2] + 1) / 7.4) ** 2
-        m.fill(e < 1, 0)
-        m.fill((e >= 1) & (e < 1.7) & bone, "fabric_oat2")
-        m.fill((e >= 1) & (e < 1.4) & bone, "bark2")
-        m.fill((e < 1.08) & (Y > 6) & (Y < 9), "window_dim")
-        m.dot(c[0], 6.6, 31, "lamp_amber", 2.6)
-        for i in range(10):                                   # brow and cheek
-            t = i / 9.0
-            m.dot(s * (13 + t * 25), -10 + t * 12, 40.5 + math.sin(t * math.pi) * 2.6 - t * 3, "ivory", 2.4)
-            m.dot(s * (19 + t * 20), -15 + t * 20, 19 - t * 3, "ivory2", 2.8)
-        for i in range(15):                                   # horns that curl round beside the cheek
-            q = 1.7 - i * 0.25
-            m.dot(s * (38 + math.cos(q) * 11), 8 - i * 0.5, 33 + math.sin(q) * 12, "ochre2" if i % 3 == 0 else "fabric_oat2", 5.2 - i * 0.29)
-        e = ((X - s * 5.4) / 2.6) ** 2 + ((Y + 24) / 6.0) ** 2 + ((Z - 18.6) / 2.8) ** 2
-        m.fill(e < 1, 0)
-    jaw = (np.abs(X) < w + 1) & (np.abs(X) > w - 5) & (Y > -25) & (Y < 6) & (Z < 5)
-    m.fill(jaw, "ivory2")
-    m.fill((np.abs(X) < 15) & (Y > -27) & (Y < -21) & (Z < 4) & (np.abs(X) > 7), "ivory2")
-    m.fill((np.abs(X) < 20) & (Y > -20) & (Z < 9), 0)
-    m.fill((np.abs(X) < 20) & (Y > -9) & (Y < -7) & (Z < 9.4), "wood_warm2")      # a front wall behind the teeth
-    m.fill((np.abs(X) < 20) & (Y > -9.4) & (Y < -8.6) & (Z < 9.4) & (np.mod(X, 3) < 0.5), "bark2")
-    m.box(-3.4, -10, 0, 3.4, -8.6, 8.4, "teal2")
-    for x in (-12, 12):
-        m.box(x - 3, -10, 3, x + 3, -8.8, 7, "window")
-    for i in range(12):                                       # teeth, a gap where the road goes in
-        x = -13.6 + i * 2.5
-        if abs(x) > 4.4:
-            m.bar((x, -25 + abs(x) * 0.06, 11), (x, -25.6, 3.4 + (i % 3) * 0.8), 1.35, "ivory", 0.5)
-    for s in (-1, 1):
-        for y in (-18, -12, -6, 0):
-            m.bar((s * (w[0, int((y + 30) * 2), 0] - 1.6), y, 11), (s * (w[0, int((y + 30) * 2), 0] - 1.8), y, 3.6), 1.5, "ivory", 0.6)
-    for x, y, r in ((-39, -4, 4), (40, -2, 5), (-44, 6, 5), (45, 8, 4), (31, -10, 3)):        # half buried
-        patch(m, ((X - x) / r) ** 2 + ((Y - y) / r) ** 2 + (Z / (r * 0.7)) ** 2 < 1, ("ter_rego2", "ter_rego1", "ter_basalt"), 414, 4.0)
-    for s in (-1, 1):
-        lamp(m, s * 9, -28.4, 9)
+        for i in range(4):
+            x = s * (20.5 + i * 10)
+            pane(m, x, -10, 18.4, 6, 6)
+            if i != 2:
+                pane(m, x, -10, 5, 6, 7)
+        door(m, s * 40.5, -10, 8, 11, "teal2")
+        for x in (24, 48):
+            flue(m, s * x, 8, 32, 47, "rust2", 2.4)
+            drum(m, s * x, 8, 46.4, 50, 1.3, "rust")
+        for z in (0, 4):                                      # boards of drying ware along the wall
+            m.box(s * 25 - 8, -16, z + 2.6, s * 25 + 8, -12.4, z + 3.4, "wood_warm2")
+        for x in (-8, 7):
+            m.box(s * 25 + x, -16, 0, s * 25 + x + 1, -12.4, 8, "bark2")
+        for i in range(12):
+            m.dot(s * 25 - 6.4 + (i % 6) * 2.6, -14.4, 4.6 + (i // 6) * 4, ("fabric_oat", "ivory", "rust", "fabric_oat")[(i * 5) % 4], 1.2)
+        lamp(m, s * 17.4, -17, 13)
     return m
 
 
@@ -817,56 +897,195 @@ def cowall(k):
     return m
 
 
-def ribarch(k):
-    """A pair of the giant's ribs with the bone they hang from; you walk between them. 0 the widest."""
-    w, h = ((40, 60), (35, 50), (29, 40), (22, 29))[k]
-    m = Model(w * 2 + 14, 22, h + 12)
-    for s in (-1, 1):
-        n = 26
-        last = None
-        for i in range(n + 1):
-            t = i / n                                         # from the spine out, round and down
-            q = math.pi * 0.5 - t * math.pi * 0.60
-            x = s * w * math.cos(q) * (1.0 if t < 0.8 else 1.0 - (t - 0.8) * 0.35)
-            z = h * (0.18 + 0.82 * math.sin(q)) if q > 0 else h * 0.18 * (1 - (t - 0.8333) / 0.1667)
-            p = (x, -1.5 + 3 * math.sin(t * 3), max(0, z))
-            if last:
-                m.bar(last, p, 3.0 - 1.1 * t, "ivory" if i % 5 else "ivory2", 3.0 - 1.1 * (t + 1 / n))
-            last = p
-        for i in range(5):                                    # dust banked round the foot
-            m.dot(last[0] + math.cos(i * 1.3) * 3, last[1] + math.sin(i * 1.3) * 3, 0, ("ter_rego2", "ter_rego1")[i % 2], 2.6)
-    m.block(-6, -7, h - 3, 6, 7, h + 4, "ivory", 2)
-    m.block(-7, -8, h - 1, 7, -5.4, h + 5, "ivory2", 2)
-    m.block(-7, 5.4, h - 1, 7, 8, h + 5, "ivory2", 2)
-    m.bar((0, 0, h + 3), (0, 3, h + 10), 2.2, "ivory", 1.0)
-    m.sag((-w * 0.72, -2, h * 0.76), (w * 0.72, -2, h * 0.76), 5, 0.4, "bark2")     # somebody hung lamps in it
-    for i in range(1, 6):
-        t = i / 6.0
-        m.dot((t * 2 - 1) * w * 0.72, -2, h * 0.76 - 20 * t * (1 - t) - 1.8, "lamp_amber", 1.5)
+def kiln(k):
+    """A bottle kiln: brick, iron hoops, eight fires round its foot. 0 tall, 1 fat, 2 small."""
+    r0, h, neck = ((15.5, 62, 4.6), (18.5, 50, 6.2), (12.0, 40, 4.0))[k]
+    m = Model(int(r0 * 2) + 14, int(r0 * 2) + 14, h + 6)
+    X, Y, Z = m._grid()
+    d = np.hypot(X, Y)
+    a = np.arctan2(Y, X)
+    r = np.interp(Z / h, (0, 0.10, 0.26, 0.40, 0.55, 0.72, 0.92, 1.0), (r0, r0 * 1.02, r0 * 0.98, r0 * 0.86, r0 * 0.62, neck * 1.2, neck, neck * 1.12))
+    on = (d < r) & (Z < h)
+    m.fill(on, "rust2")
+    m.fill(on & (noise3(m.g.shape, 6.0, 421 + k) > 0.6), "rusty")
+    row = np.floor(Z / 2.0)
+    m.fill(on & (d > r - 1) & (np.mod(Z, 2.0) < 0.5) & (noise3(m.g.shape, 2.0, 424) > 0.28), "rock2")
+    m.fill(on & (d > r - 1) & (np.mod(a * r0 / 3.4 + 0.5 * np.mod(row, 2), 1) < 0.13), "rock2")
+    m.fill(on & (Z > h * 0.70) & (noise3(m.g.shape, 4.0, 427 + k) > 0.95 - (Z / h - 0.6) * 1.6), "soot")    # years of it
+    m.fill((d < neck * 0.72) & (Z > h - 5), 0)
+    m.fill((d < neck * 0.72) & (Z > h - 6) & (Z <= h - 5), "ember")
+    m.fill((d < r + 0.8) & (d > r - 1) & (Z > h - 3) & (Z < h), "rock3")
+    for q in (0.12, 0.27, 0.41):
+        m.fill((np.abs(d - r) < 0.8) & (np.abs(Z - h * q) < 0.8), "opt_iron2")
+    m.fill((d < r0 + 1.6) & (Z < 2), "rock3")
+    for i in range(8):                                        # fire mouths
+        q = math.tau * (i + 0.5) / 8
+        if math.sin(q) > 0.5:
+            continue
+        x, y = math.cos(q) * r0, math.sin(q) * r0
+        m.block(x - 2.6, y - 2.2, 0, x + 2.6, y + 2.2, 6.4, "rock4", 0.7)
+        m.box(x - 1.5, y - 3, 1, x + 1.5, y, 4.6, "furnace")
+        m.box(x - 0.9, y - 3.2, 1, x + 0.9, y, 2.6, "molten")
+    m.block(-4.4, -r0 - 1.6, 0, 4.4, -r0 + 5, 13, "rock4", 0.7)       # the way in, bricked up while it burns
+    m.box(-3, -r0 - 2.2, 0, 3, -r0, 11, "rust")
+    for z in range(2, 11, 2):
+        m.box(-3, -r0 - 2.4, z, 3, -r0 - 1.8, z + 0.5, "rock2")
+    m.box(-0.8, -r0 - 2.6, 6, 0.8, -r0 - 1.6, 7.6, "molten")            # the hole you watch the colour through
     return m
 
 
-def tailbone(k):
-    """One bone of the tail, half in the dust."""
-    m = Model(24, 20, 16)
-    r = 7.0 - k * 1.4
-    m.block(-r, -r * 0.6, 0, r, r * 0.6, r * 0.9, "ivory", 2)
-    m.fill((m.g > 0) & (noise3(m.g.shape, 4.0, 451 + k) > 0.6), "ivory2")
+def potrack(k):
+    """Boards of ware out in the air: 0 raw, 1 fired and stacked in crates of straw."""
+    m = Model(44, 22, 22)
+    if k == 0:
+        for x in (-18, -6, 6, 18):
+            for y in (-4, 4):
+                m.box(x - 0.6, y - 0.6, 0, x + 0.6, y + 0.6, 15 if y < 0 else 18, "bark2")
+        for z in (3, 8, 13):
+            m.box(-19, -5, z, 19, 5, z + 1, "wood_warm")
+            for i in range(11):
+                for y in (-3, 2.6):
+                    t = (i * 3 + z + int(y)) % 5
+                    x = -16.6 + i * 3.3
+                    if t < 4:
+                        drum(m, x, y, z + 1, z + 3 + t % 2, 1.2, "fabric_oat" if t else "vapour2", 1.5 if t % 2 else 0.9)
+        m.box(-20, 0.5, 18, 20, 7, 19, "fabric_oat2")
+    else:
+        for x, y, z in ((-12, 1, 0), (1, 3, 0), (13, 0, 0), (-5, 2, 8)):
+            m.block(x - 5.6, y - 5, z, x + 5.6, y + 5, z + 7, "wood_warm2", 0.5)
+            for q in (1.5, 4.2):
+                m.box(x - 5.9, y - 5.4, z + q, x + 5.9, y + 5.4, z + q + 1.6, "wood_warm")
+            m.box(x - 4.8, y - 4.2, z + 6, x + 4.8, y + 4.2, z + 7.6, "ter_sand")
+            for i in range(6):
+                m.dot(x - 3.2 + (i % 3) * 3.2, y - 2 + (i // 3) * 4, z + 8, ("ivory", "teal2", "blue2", "ivory", "rust")[(i + int(x)) % 5], 1.5)
+    return m
+
+
+def claycart():
+    """A tub of wet clay on rails nobody bothered to finish."""
+    m = Model(34, 22, 16)
     for s in (-1, 1):
-        m.bar((s * r * 0.8, 0, r * 0.5), (s * (r + 4), 1, r * 0.2), r * 0.3, "ivory2", r * 0.14)
-    m.bar((0, 0, r * 0.7), (0, 2, r * 1.7), r * 0.3, "ivory", r * 0.15)
+        for x in (-7, 7):
+            rod(m, (x, s * 6 - 1, 3), (x, s * 6 + 1, 3), 3, "opt_iron2")
+    m.block(-12, -7, 4, 12, 7, 11, "opt_iron", 1)
+    m.box(-12.4, -7.4, 10, 12.4, 7.4, 11.4, "rusty")
+    patch(m, (((m._grid()[0]) / 11) ** 2 + (m._grid()[1] / 6.4) ** 2 + ((m._grid()[2] - 10.6) / 4.4) ** 2 < 1) & (m._grid()[2] > 10.6), ("wood_warm", "rust2", "fabric_rust"), 429, 4.0)
+    m.bar((12, 0, 7), (16, 0, 9), 0.8, "opt_iron2")
+    return m
+
+
+LIFT = (0.0, 0.0, 0.0, 0.12, 0.35, 0.65, 0.9, 1.0, 1.0, 1.0, 0.65, 0.25)
+
+
+def liftnet(step=0):
+    """A net on four bent poles, let down into the mire and hauled up again: it waits at both ends."""
+    up = LIFT[step]
+    m = Model(76, 52, 62)
+    m.box(-34, 6, 6, -14, 20, 7.6, "bark")                     # the platform it is worked from
+    planks(m, -34, -14, 5.8, 6, 7.6, "bark2", 3)
+    for x in (-32, -16):
+        for y in (8, 18):
+            m.bar((x, y, 0), (x, y, 7), 1.1, "bark2")
+    m.block(-32, 11, 7.6, -23, 19, 16, "wood_warm2", 0.5)         # a hut one person fits in
+    gable(m, -32, -23, 11, 19, 16, 4, ("st_wine", "red_dark"), 1.4)
+    m.box(-29.6, 10.4, 7.6, -25.6, 11.6, 14, "window_dim")
+    c = np.array((10.0, 2.0, 0.0))
+    top = np.array((c[0] - 3 + up * 1.5, c[1] + 2, 30 + up * 20))
+    m.bar((-17, 13, 7), (-17, 13, 26), 1.2, "bark2")               # mast, boom and a stone to balance it
+    m.bar((-27, 14.6, 26 - up * 9), tuple(top), 1.2, "bark", 0.8)
+    m.dot(-27, 14.6, 23 - up * 9, "rock3", 3.0)
+    z = 1.5 + up * 21
+    rim = [np.array((c[0] + sx * 20, c[1] + sy * 14, z + 1.5)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    for p in rim:                                            # the poles bow out to its corners
+        mid = (top + p) / 2 + np.array(((p[0] - c[0]) * 0.22, (p[1] - c[1]) * 0.22, 3.0))
+        last = top
+        for i in range(1, 9):
+            t = i / 8.0
+            q = top * (1 - t) ** 2 + mid * 2 * t * (1 - t) + p * t * t
+            m.bar(tuple(last), tuple(q), 0.8, "wood_warm", 0.7)
+            last = q
+    X, Y, Z = m._grid()
+    u, v = (X - c[0]) / 20.0, (Y - c[1]) / 14.0
+    sag = z + 1.5 - 5.5 * up * (1 - u * u) * (1 - v * v)
+    net = (np.abs(u) <= 1) & (np.abs(v) <= 1) & (np.abs(Z - sag) < 0.6)
+    mesh = (np.mod(X + Y, 5.0) < 0.75) | (np.mod(X - Y, 5.0) < 0.75) | (np.abs(u) > 0.96) | (np.abs(v) > 0.95)
+    m.fill(net & mesh, "fabric_oat")
+    if up > 0.4:                                              # what was in the way
+        rnd = random.Random(12)
+        for i in range(9):
+            x, y = c[0] + rnd.uniform(-6, 6), c[1] + rnd.uniform(-4, 4)
+            m.bar((x - 1.4, y, z - 5.0 * up + 2.4), (x + 1.4, y + rnd.uniform(-1, 1), z - 5.0 * up + 2.4 + (step + i) % 2), 0.9, ("vapour", "copper", "steel")[i % 3], 0.5)
+        for i in range(10):
+            x, y = c[0] + rnd.uniform(-9, 9), c[1] + rnd.uniform(-6, 6)
+            m.box(x, y, max(0, z - 12 + i % 5), x + 0.5, y + 0.5, max(0.5, z - 10 + i % 5), "vapour")
+    m.dot(-17, 13, 27.4, "lamp_amber", 1.6)
+    m.soft = False
+    return m
+
+
+def fishrack(k):
+    """Rows of the catch out to dry: 0 whole, 1 split."""
+    m = Model(48, 22, 24)
+    for x in (-20, 0, 20):
+        m.bar((x, -6, 0), (x, 0, 19), 0.9, "bark2")
+        m.bar((x, 6, 0), (x, 0, 19), 0.9, "bark2")
+    for y, z in ((-3.4, 9), (0, 18.6), (3.4, 9)):
+        m.bar((-22, y, z), (22, y, z), 0.7, "bark")
+        for i in range(14):
+            x = -19.6 + i * 3
+            if abs(x) > 1.4 and (i * 5 + int(z)) % 7:
+                n = 5.4 + (i * 3 % 4) * 0.6
+                c = ("copper", "rust", "vapour2")[(i + int(z)) % 3] if k == 0 else ("rust", "rust2", "copper")[(i + int(z)) % 3]
+                m.bar((x, y, z - 0.6), (x, y - 0.4, z - n), 0.9 + k * 0.3, c, 0.5)
+    return m
+
+
+def reedbed(k):
+    """Mire reed in its row, standing in the water it grows in."""
+    m = Model(36, 18, 24)
+    rnd = random.Random(450 + k)
+    for i in range(34):
+        x, y = rnd.uniform(-15, 15), rnd.uniform(-5, 5)
+        h = rnd.uniform(9, 17)
+        tip = (x + rnd.uniform(-2.4, 2.4), y + rnd.uniform(-1, 1), h)
+        m.bar((x, y, 0), tip, 0.6, ("leaf2", "st_moss3", "leaf1", "olive")[i % 4], 0.4)
+        if i % 3 == 0:
+            m.bar(tip, (tip[0], tip[1], h + 3.4), 1.0, ("gb_hide", "st_wine", "rust2")[i % 9 // 3], 0.8)
+    m.soft = False
+    return m
+
+
+def punt():
+    """A flat boat, a pole and a basket."""
+    m = Model(56, 22, 14)
+    X, Y, Z = m._grid()
+    w = 6.6 * np.clip(1.15 - (np.abs(X) / 26.0) ** 4, 0, 1)
+    keel = 2.6 * (np.abs(X) / 26.0) ** 3
+    hull = (np.abs(X) < 25) & (np.abs(Y) < w) & (Z >= keel) & (Z < 4.6 + keel)
+    m.fill(hull, "bark")
+    m.fill(hull & (np.abs(Y) < w - 1.3) & (np.abs(X) < 23) & (Z > keel + 1.4), 0)
+    m.fill(hull & (np.abs(Y) >= w - 1.4) & (Z > 3.6 + keel), "st_wine")
+    for x in (-13, 3, 14):
+        m.box(x - 1.4, -6, 3, x + 1.4, 6, 4, "wood_warm2")
+    drum(m, -5, 0, 1.4, 5.6, 3.2, "fabric_oat2")
+    for i in range(4):
+        m.dot(-6.4 + i * 1.1, -1 + i % 2 * 1.6, 5.8, ("vapour2", "copper")[i % 2], 0.9)
+    m.bar((-18, -3, 5), (22, 2, 6), 0.6, "wood_warm")
+    m.bar((22, 0, 6), (22, 0, 10), 0.5, "bark2")
+    m.dot(22, 0, 10.6, "lamp_amber", 1.2)
     return m
 
 
 lattice_house.__name__ = "lattice"
 TOWNS = {f.__name__: f for f in (brimstone, tempest, paradox, rivet, chorus, lattice_house, pithead, severance, driftbone)}
-MARKS = {"bathhouse": (bathhouse, 1), "stormcoil": (stormcoil, 4), "twistring": (twistring, 1), "rivetpress": (rivetpress, 3), "boneorgan": (boneorgan, 1),
-         "combtower": (combtower, 1), "headframe": (headframe, 3), "clockgate": (clockgate, 1), "driftskull": (driftskull, 1)}
-PIECES = {"poollip": (poollip, 3), "stormrod": (lambda _i: stormrod(), 1), "deckskirt": (deckskirt, 3), "cowall": (cowall, 3), "ribarch": (ribarch, 4), "tailbone": (tailbone, 3)}
+MARKS = {"bathhouse": (bathhouse, 1), "stormcoil": (stormcoil, 4), "twistring": (twistring, 1), "rivetpress": (rivetpress, 3), "smokehouse": (smokehouse, 1),
+         "combtower": (combtower, 1), "headframe": (headframe, 3), "clockgate": (clockgate, 1), "potbank": (potbank, 1)}
+PIECES = {"poollip": (poollip, 3), "stormrod": (lambda _i: stormrod(), 1), "deckskirt": (deckskirt, 3), "cowall": (cowall, 3), "kiln": (kiln, 3), "potrack": (potrack, 2),
+          "claycart": (lambda _i: claycart(), 1), "liftnet": (liftnet, len(LIFT)), "fishrack": (fishrack, 2), "reedbed": (reedbed, 3), "punt": (lambda _i: punt(), 1)}
 
 # Cut in two at this height, as in outpost_third.py: Kit.mark() needs the same number as `top`.
-# A piece with a number of its own (ribarch_0) is `<name>_0_top`.
-CUT = {"bathhouse": 29, "stormcoil": 45, "twistring": 43, "rivetpress": 41, "boneorgan": 37, "combtower": 45, "headframe": 44, "clockgate": 44, "driftskull": 30, "ribarch_0": 36, "ribarch_1": 36}
+# A piece with a number of its own (kiln_0) is `<name>_0_top`.
+CUT = {"bathhouse": 29, "stormcoil": 45, "twistring": 43, "rivetpress": 41, "smokehouse": 30, "combtower": 45, "headframe": 44, "clockgate": 44, "potbank": 28, "kiln_0": 32, "kiln_1": 26}
 
 
 def main():

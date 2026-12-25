@@ -80,9 +80,9 @@ const TOWNS := {
 	"outpost_severance": {"in": "outlands", "size": Vector2i(134, 104), "stores": ["arms"],
 		"about": "A company wall with one gate in it. Neat blocks on one side, and on the other everybody who was let go."},
 	"outpost_driftbone": {"in": "outlands", "size": Vector2i(134, 112), "stores": ["arms", "food"],
-		"about": "The main street runs between the ribs of something enormous, from its tail up to its skull."},
+		"about": "A pottery town on a world with no sun. The kilns burn day and night, and half the plates in the region came out of them."},
 	"outpost_chorus": {"in": "vharr", "size": Vector2i(126, 106), "stores": ["arms", "suits"],
-		"about": "Five fingers of dry land in a black mire, and an organ of bone that the wind plays."},
+		"about": "A Vharr fishing camp round a black lagoon, with lift nets, reed beds and a smokehouse. It is named for what croaks there at dusk."},
 	"outpost_lattice": {"in": "vharr", "size": Vector2i(132, 108), "stores": ["arms", "yard"],
 		"about": "A Vharr town laid out like comb, every street the wall of a cell, round a tower of lit wax."},
 }
@@ -125,8 +125,8 @@ const PAVES := {
 	"paradox": [3, 180, 173, 172, 171],
 	"pithead": [1, 135, 35, 135, 152],
 	"severance": [3, 36, 33, 129, 138],
-	"driftbone": [1, 60, 149, 59, 129],
-	"chorus": [4, 60, 149, 210, 56],
+	"driftbone": [3, 45, 69, 153, 35],
+	"chorus": [4, 153, 141, 152, 142],
 	"lattice": [12, 171, 170, 60, 67],
 }
 const ALL := ["arms", "yard", "suits", "food"]
@@ -187,7 +187,7 @@ static func draw(s, v):
 		var z: float = ((Gen.BASE_H + float(k.up) * Gen.LEVEL_H) * Gen.VOX if k.has("up") else s.ground_lift(p)) + float(k.get("z", 0.0))
 		if k.has("model"):
 			var n := int(k.get("n", 1))
-			v.put(str(k.model) + ("_%d" % posmod(int(s.t * float(k.fps)), n) if n > 1 else ""), p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, p.y + float(k.get("order", 0.0)))
+			v.put(str(k.model) + ("_%d" % posmod(int(s.t * float(k.fps)) + int(k.get("ph", 0)), n) if n > 1 else ""), p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, p.y + float(k.get("order", 0.0)))
 		if k.has("light"):
 			var q := p
 			if k.has("sweep"):               # a lamp that goes round

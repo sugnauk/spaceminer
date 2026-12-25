@@ -2,16 +2,12 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://byeu5chs8l4nr"
-path="res://.godot/imported/vx_ob_tailbone_0.png-5054922d2cbd79a5312adceb67cb73b7.ctex"
-metadata={
-"vram_texture": false
-}
+uid="uid://bymdyixxkfdae"
+valid=false
 
 [deps]
 
 source_file="res://assets/voxel/vx_ob_tailbone_0.png"
-dest_files=["res://.godot/imported/vx_ob_tailbone_0.png-5054922d2cbd79a5312adceb67cb73b7.ctex"]
 
 [params]
 
