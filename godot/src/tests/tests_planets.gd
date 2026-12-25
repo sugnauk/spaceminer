@@ -941,7 +941,13 @@ func test_wild_plans():
 		if not first.has(pl):
 			first[pl] = s
 	ok(twice.is_empty(), "no layout twice on the same kind of land %s" % str(twice))
-	ok(first.size() == 35, "every layout is used somewhere (%d)" % first.size())
+	ok(first.size() == 35 + Plans.OWN.size(), "every layout is used somewhere (%d)" % first.size())
+	ok(Plans.OWN.all(func(k): return by_land.keys().filter(func(q): return str(q).begins_with(k + " on ")).size() == 1), "each hand-placed site has a plan of its own")
+	for k in Plans.LEFT:                      # what a story leaves there
+		for f in Plans.LEFT[k]:
+			var s: Dictionary = g.sites.site(k).duplicate()
+			s.after = f
+			first["%s after %s" % [k, f]] = s
 	var gone := {}
 	for pl in first:
 		var m: Dictionary = Gen.generate(first[pl])
