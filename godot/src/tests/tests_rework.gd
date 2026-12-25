@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -5650,7 +5650,7 @@ func test_base_looks():
 		for s in room.stations:
 			ok(range(16).any(func(k): return not room.blocked(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0, 6.0) and room.floor_at(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0)), "you can stand at the %s" % str(s.kind))
 		room.free()
-	ok(seen.size() == g.base.OPTIONS.size(), "every starting location looks different")
+	ok(seen.size() == g.base.OPTIONS.size(), "every base location looks different")
 	for look in Look.ROOMS:
 		for key in Look.ROOMS[look]:
 			for q in Look.ROOMS[look][key]:
@@ -6071,12 +6071,51 @@ func test_base_doorways():
 		leave_home_base()
 	base_to("yard")
 
-## Move the home base, free of charge, to the starting location with this look.
+## Move the home base, free of charge, to the location with this look.
 func base_to(look: String):
 	var Look := preload("res://src/stations/base_look.gd")
 	g.base.st().wi = g.universe.station_planet(int(Look.BY_SYSTEM.find_key(look)))
 	g.S.current = g.base.base_wi()
 	ok(str(g.home.st().shape) == look, "a base there takes the %s shape" % look)
+
+## The looks of the other locations are styles you buy at the planner. One you
+## own is free to go back to, and a bought one moves with the base.
+func test_base_styles():
+	var hm = g.home
+	var room = enter_home_base()
+	ok(room.look == "yard" and str(hm.st().shape) == "yard" and g.base_hull.kit() == "yard", "a new base is in Kepler's style")
+	g.S.credits = 100.0
+	ok(not hm.set_style("ice") and str(hm.st().shape) == "yard" and float(g.S.credits) == 100.0, "a style has to be paid for")
+	g.S.credits = 100000.0
+	var rooms: int = hm.cells().size()
+	for st in room.stations:
+		if str(st.kind) == "planner":
+			room.near = st
+	room.player.seated = false
+	room.interact()
+	var card := func(k: String) -> Button: return room.modal.box.find_children("*", "Button", true, false).filter(func(b): return str(b.get_meta("style", "")) == k)[0]
+	ok(card.call("yard").disabled and not card.call("den").disabled, "the planner sells the styles you don't have")
+	card.call("ice").pressed.emit()
+	ok(str(hm.st().shape) == "ice" and is_equal_approx(float(g.S.credits), 100000.0 - hm.STYLE_PRICE), "buying one puts the base in it")
+	room.modal.close()
+	leave_home_base()
+	room = enter_home_base()
+	ok(room.look == "ice" and g.base_hull.kit() == "frost" and hm.cells().size() == rooms, "inside and from space, with every room you had")
+	leave_home_base()
+	ok(hm.set_style("yard") and hm.set_style("ice") and is_equal_approx(float(g.S.credits), 100000.0 - hm.STYLE_PRICE), "changing between styles you own is free")
+	g.base.st().wi = g.universe.station_planet(1)
+	ok(str(hm.st().shape) == "ice" and hm.owns_style("forge") and not hm.owns_style("den"), "a style you chose moves with the base, and the place's own comes free")
+	ok(hm.set_style("forge"), "the base can go with the place again")
+	g.base.st().wi = g.universe.station_planet(20)
+	ok(str(hm.st().shape) == "den", "and then takes the look of wherever it moves")
+	var old := {"base": {"wi": 0, "home": hm.st().duplicate(true)}}
+	for k in ["style", "styles", "local"]:
+		old.base.home.erase(k)
+	var h: Dictionary = hm.ensure(old.base)
+	ok(str(h.style) == "" and str(h.shape) == "den", "a base from before styles keeps the look it has")
+	g.base.st().wi = 0
+	hm.st()
+	g.travel(0)
 
 ## Away from Kepler the rooms stand in another shape: whatever you buy first,
 ## each can be walked to from the hub, none stand on each other, and from
@@ -6921,26 +6960,25 @@ func test_guided_start():
 		var mid := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": pair[0]}}
 		g.stores.migrate(mid, 10)
 		ok(str(mid.guided.step) == pair[1] and mid.guided.has("shops"), "guided: a save stopped at %s carries on at %s (%s)" % [pair[0], pair[1], str(mid.guided.step)])
-	# a new game (Start fresh reloads into one) begins with the base chooser
+	# a new game (Start fresh reloads into one) begins with the home base card,
+	# which has one place to start and no others
 	gs.on_begin(false)
-	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base chooser")
+	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base card")
+	var card_text := "\n".join(g.ui.modal.find_children("*", "Label", true, false).filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return str(l.text)))
+	for i in range(g.base.OPTIONS.size()):
+		ok(card_text.contains(str(g.base.OPTIONS[i].name)) == (i == gs.START_BASE), "guided: the card offers one place to start (%s)" % str(g.base.OPTIONS[i].name))
 	g.ui.modal.hide()
 	gs.skip()
 	ok(not gs.active() and bool(gs.st().skipped), "guided: Skip tutorial ends it")
 	ok(g.travel_events.first_trip(), "guided: and the way to your first job is safe from ambushes")
-	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
-	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
+	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.START_BASE].si)].first)
+	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up your base")
 	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
-	# the whole flow, once from every base, with a different first job
+	# the whole flow, once with each first job
 	var keys: Array = FirstJob.JOBS.map(func(j): return str(j.key))
-	for i in range(g.base.OPTIONS.size()):
-		_guided_run(i, str(keys[i % keys.size()]))
-	# turned off in the chooser, skipped or launched early
-	t.fresh()
-	gs.on_begin(false)
-	g.ui.modal.hide()
-	gs.pick(2, false)
-	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[2].si)), "guided: turning it off in the chooser starts at the base you picked")
+	for k in keys:
+		_guided_run(gs.START_BASE, k)
+	# skipped or launched early
 	t.fresh()
 	gs.on_begin(false)
 	g.ui.modal.hide()
@@ -6962,7 +7000,7 @@ func test_guided_start():
 	gs.check(0.1)
 	ok(gs.step() == "pick", "guided: dropping the job goes back to picking one")
 	gs.skip()
-	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps the base you picked")
+	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps your base")
 	leave_home_base()
 
 ## The holo table and the pilot seat never cut the base tour short.

@@ -563,25 +563,25 @@ func test_base_at_capital():
 		if int(g.base.OPTIONS[i].si) == 1:
 			ember = i
 	g.base.choose(ember)
-	ok(g.base.base_wi() == g.db.capital_planet(1), "an Ember Cut Yard start puts your base at Forgeheart, beside the station")
+	ok(g.base.base_wi() == g.db.capital_planet(1), "the Ember Cut Yard base sits at Forgeheart, beside the station")
 
-## A lawless start (Angus, 2026-12-20): a base beside Gallows Rock, where no
-## authority's law runs and the den port shares your base's space.
+## A lawless home: a base beside Gallows Rock, where no authority's law runs
+## and the den port shares your base's space.
 func test_lawless_base():
 	var at := -1
 	for i in range(g.base.OPTIONS.size()):
 		if int(g.base.OPTIONS[i].si) == g.universe.outlaw_si():
 			at = i
-	ok(at >= 0, "the base chooser offers a start at Gallows Rock")
+	ok(at >= 0, "Gallows Rock is one of the base locations")
 	var si: int = g.universe.outlaw_si()
-	ok(not (g.galaxy.owner(si) in ["concord", "rust", "vharr"]), "the lawless start is outside every faction's territory (%s)" % g.galaxy.owner(si))
+	ok(not (g.galaxy.owner(si) in ["concord", "rust", "vharr"]), "the lawless base is outside every faction's territory (%s)" % g.galaxy.owner(si))
 	ok(g.authority.key_of(si) == "syndicate" and g.authority.penalty("contraband", si).is_empty(), "no law runs there: smuggled goods are legal")
 	ok(g.base.choose(at), "you can set up the base there")
 	var wi: int = g.base.base_wi()
 	ok(wi == g.universe.outlaw_wi() and g.base.hub_kind(wi) == "hub", "the base hub sits in the outlaw port's space")
 	var dp: Dictionary = g.exchange.den_port(wi)
 	ok(not dp.is_empty() and (dp.c as Vector2).length() > 400.0, "the den port still docks beside your base, clear of its hub (%d away)" % int((dp.c as Vector2).length()))
-	ok(g.base.option_of_base().name == "Gallows Rock Hideout", "the base is named for its start")
+	ok(g.base.option_of_base().name == "Gallows Rock Hideout", "the base is named for its place")
 	for k in range(60):
 		g.sim_step(1.0)
 	ok(g.contracts_app.entries().size() > 0, "the board has work at the hideout (%d)" % g.contracts_app.entries().size())

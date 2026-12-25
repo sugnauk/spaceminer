@@ -147,6 +147,21 @@ const THEMES := {
 		"wood": ["south"]},
 }
 const THEME_PRICE := 2500.0
+
+## Base styles, bought at the planner: the walls, furniture and tone inside
+## (base_look.gd), the shape of the rooms (SHAPES) and the roofs from space
+## (base_hull.gd kit()) of one of the named locations. You own every one you
+## bought, Kepler's, and the one that goes with the place your base stands
+## in; changing between those is free. h.style is the one you chose ("" goes
+## with the place, h.local), h.styles the ones you bought, h.shape the one
+## in use.
+const STYLES := {
+	"yard": {"name": "Kepler Yard", "kit": "yard", "desc": "White panels, brass and planting, in one solid block."},
+	"ice": {"name": "Glacier Drift", "kit": "frost", "desc": "Frosted walls, heat pipes and pines, round a tower of living rooms."},
+	"forge": {"name": "Ember Cut", "kit": "forge", "desc": "Riveted iron, gears and molten metal, in long terraces."},
+	"den": {"name": "Gallows Rock", "kit": "rock", "desc": "Patched plates, music and loot, in a hook of rooms round a gap."},
+}
+const STYLE_PRICE := 15000.0
 const SELL_BACK := 0.5
 
 ## Hangar bay classes, smallest first. X-class hulls berth in an XL bay.
@@ -173,7 +188,7 @@ static func default_home() -> Dictionary:
 	for s in HUB_STARTER:
 		cells.append({"id": id, "key": str(s[0]), "wing": str(s[1]), "x": 0, "y": 0})
 		id += 1
-	var h := {"v": 4, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
+	var h := {"v": 4, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "style": "", "styles": [], "guns": [], "items": [],
 		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0,
 		"hangar": {"order": [], "hidden": [], "new": []}, "arm": {"wall": 1, "pod": 1}}
 	relayout(h)
@@ -211,6 +226,8 @@ static func ensure(b: Dictionary) -> Dictionary:
 		h.cells = good
 	if not THEMES.has(str(h.theme)):
 		h.theme = "steel"
+	if not STYLES.has(str(h.style)):
+		h.style = ""
 	# v0.181 paint and mods moved out of the workshop into their own bay:
 	# a base from before that had a workshop gets the bay free
 	h.v = 4
@@ -263,8 +280,8 @@ static func add_common(h: Dictionary):
 ## stacks below the quarters.
 const SOUTH_SLOTS := [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1, 3)]
 
-## The base's shape where it stands (h.shape, a base_look.gd look: st() sets
-## it from the planet). Kepler's "yard" is the solid block relayout() packs;
+## The base's shape (h.shape, a base_look.gd look: st() sets it from the
+## planet, or set_style() to one you own). Kepler's "yard" is the solid block relayout() packs;
 ## these move the rooms south of the hangar row, everything else stays:
 ##   ice    a tower of living rooms going south
 ##   forge  long terraces either side, the museum below them to the east
@@ -573,8 +590,11 @@ func _checked(b: Dictionary) -> Dictionary:
 	# doesn't rearrange your rooms
 	if int(h.get("shape_wi", -1)) != int(b.get("wi", 0)):
 		h["shape_wi"] = int(b.get("wi", 0))
-		h["shape"] = BaseLook.key_for(g, int(h.shape_wi))
+		h["local"] = BaseLook.key_for(g, int(h.shape_wi))
+		h["shape"] = str(h.local) if str(h.style) == "" else str(h.style)
 		relayout(h)
+	elif not h.has("local"):             # a save from before styles were sold
+		h["local"] = str(h.shape)
 	return h
 
 ## Starter layouts for a station you own, by its speciality: the hub, a
@@ -975,6 +995,25 @@ func set_theme(key: String) -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - THEME_PRICE
 	lay().theme = key
+	return true
+
+func owns_style(key: String) -> bool:
+	return key == "yard" or key == str(st().local) or (st().styles as Array).has(key)
+
+## Put the home base in a style, buying it first when it isn't yours yet.
+func set_style(key: String) -> bool:
+	var h := st()
+	if not STYLES.has(key) or key == str(h.shape):
+		return false
+	if not owns_style(key):
+		if float(g.S.credits) < STYLE_PRICE:
+			g.notify("Not enough credits", Color("#ff8a4a"))
+			return false
+		g.S.credits = float(g.S.credits) - STYLE_PRICE
+		(h.styles as Array).append(key)
+	h.style = "" if key == str(h.local) else key
+	h.shape = key
+	relayout(h)
 	return true
 
 # ----------------------------------------------------------- hangar bays
