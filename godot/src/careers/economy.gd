@@ -99,7 +99,7 @@ func price(i: int, wi: int, player := false) -> float:
 	if g.colonies.crowned(wi, "industrial_ring"):
 		f += 0.25
 	if player:
-		f += float(g.ship.st.get("sale", 0.0)) + g.crew.sale()
+		f += float(g.ship.st.get("sale", 0.0)) + g.crew.sale() + g.bonds.deeds.sale()
 		if g.ship.E("cargo").name == "Shielded hold" and g.db.rarity(i) >= 1:
 			f += 0.1
 	return maxf(base * FLOOR, p * f)
@@ -361,12 +361,6 @@ func _make_contract() -> Dictionary:
 	o.reward = reward
 	return o
 
-## The pay tier a contract was priced at (payscale.gd), for its XP.
-func contract_tier(o: Dictionary) -> int:
-	if str(o.get("kind", "")) == "combat":
-		return g.ladder.pay_tier(int(o.get("rung", 0)))
-	return int(o.get("tier", 0))
-
 func faction_name(key: String) -> String:
 	if g.factions.is_ai(key):
 		return str(g.factions.def(key).name)
@@ -494,9 +488,7 @@ func complete(o: Dictionary):
 	g.audio.play("contract", Vector2.ZERO)
 	g.audio.score.job(true)
 	if g.goals:
-		var xp: float = roundf(g.pay.xp_for(float(r.credits), contract_tier(o)) + 40.0)
-		g.goals.add_xp(xp)
-		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR · +" + str(int(xp)) + " XP", Color("#7be07b"))
+		g.goals.toast("contract", "Mission complete", "+" + g.fmt(float(r.credits)) + " CR", Color("#7be07b"))
 	if int(g.S.contracts.done) >= 10:
 		g.progress.unlock_achievement("contracts10")
 	if o.has("run"):

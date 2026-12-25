@@ -16,8 +16,8 @@ extends RefCounted
 ##  * Low-signature hulls ("stealth": Wraith, Eclipse, Ghostrunner) are only
 ##    scanned from closer in (pilot.signature()).
 ##  * Police scans: checkpoints and police ships scan you in lawful space;
-##    customs scan some dockings at public stations in lawful space (never at
-##    your own base, and lawless freeports don't care). Found goods are confiscated and reported.
+##    customs cutters fly a beat at the gates (flight/watch.gd). Nothing is rolled: keep out of
+##    their range. Only the Vharr search every ship. Found goods are confiscated and reported.
 ##    Flying off before a scan finishes is evading (a crime of its own).
 ##    Task 6.5: with anything banned aboard, the scan opens with a hail
 ##    (smuggling.gd): declare, bribe or stay quiet.
@@ -47,7 +47,7 @@ const GOODS := {
 	"spawnglass": {"name": "Vharr spawnglass", "price": 1250.0, "col": Color("#c08cff"), "desc": "Living alien glass. Researchers and cults pay well."},
 	"cindrite": {"name": "Cindrite", "price": 650.0, "col": Color("#ff4a6a"), "desc": "Restricted ore: unstable, and illegal to mine or carry."},
 }
-const HOLD := 40                  # smuggler's hold, units
+const HOLD := 40                  # the least any ship can carry in the open, units
 const COMPARTMENT := [0, 10, 25, 50]
 const COMPARTMENT_PRICE := [0.0, 6000.0, 18000.0, 45000.0]
 const SCAN_TIME := 3.0
@@ -56,6 +56,7 @@ const EVADE_RANGE := 750.0
 const DEEP_SCAN := 0.15           # chance a core-space scan finds the compartment
 const HEAVY := 20                 # units found that count as trafficking
 const PICKUP := 60.0
+const PRICE_FLOOR := 0.12        # what a flooded market still pays: a huge stash in one place is about 40 min of work
 
 var rng := RandomNumberGenerator.new()
 var crates: Array = []            # [{wi, p, goods {k: n}}]
@@ -109,6 +110,11 @@ func hidden_hold_used() -> int:
 func hidden_hold_room() -> int:
 	return maxi(0, hidden_hold_cap() - hidden_hold_used())
 
+## Units of open hold left for contraband: as much as the ship's hold takes, like
+## ore and freight, so a hauler carries off what a fighter leaves.
+func open_room() -> int:
+	return maxi(0, maxi(HOLD, int(g.ship.st.get("cap", HOLD))) - count("hold"))
+
 func compartment_cap() -> int:
 	return int(COMPARTMENT[clampi(int(st().compartment), 0, COMPARTMENT.size() - 1)]) + (g.auctions.secret_hold() if g.get("auctions") != null else 0)
 
@@ -127,7 +133,7 @@ func add(k: String, n: int) -> int:
 	if a > 0:
 		s.hidden[k] = int(s.hidden.get(k, 0)) + a
 		put += a
-	var b := mini(n - a, maxi(0, HOLD - count("hold")))
+	var b := mini(n - a, open_room())
 	if b > 0:
 		s.hold[k] = int(s.hold.get(k, 0)) + b
 		put += b
@@ -158,7 +164,7 @@ func _on_contract(info: Dictionary):
 		return
 	if str(site.kind) == "hideout":
 		var k: String = ["starsalt", "driftmoss", "burnrush"][rng.randi() % 3]
-		drop(int(site.wi), site.p, {k: rng.randi_range(6, 14)})
+		drop(int(site.wi), site.p, {k: rng.randi_range(20, 45)})
 		g.notify("The lab's stash is unguarded: fly over it to load it", Color("#ffd27a"))
 	elif str(site.kind) == "nest":
 		drop(int(site.wi), site.p, {"spawnglass": rng.randi_range(2, 4)})
@@ -171,7 +177,7 @@ func _on_destroyed(info: Dictionary):
 	if cls == "pdturret" or rng.randf() > 0.35:
 		return
 	var k: String = ["starsalt", "driftmoss", "burnrush"][rng.randi() % 3]
-	drop(int(info.get("wi", g.S.current)), info.get("p", Vector2.ZERO), {k: rng.randi_range(2, 5)})
+	drop(int(info.get("wi", g.S.current)), info.get("p", Vector2.ZERO), {k: rng.randi_range(2, 10)})
 
 func pickup(wi: int):
 	for c in crates.duplicate():
@@ -214,12 +220,13 @@ func scanner_near() -> Dictionary:
 		var pt: Dictionary = g.traffic.police_near(g.S.player, r)
 		if not pt.is_empty():
 			return {"p": pt.p, "by": "police"}
-	return {}
+	# customs cutters on their beat in front of the gates (flight/watch.gd)
+	return g.watch.near(wi, g.S.player, r)
 
 ## How close a scanner must be: shorter for low-signature hulls.
 func scan_range() -> float:
 	var sig: float = g.pilot.signature() if g.get("pilot") != null else 1.0
-	return SCAN_RANGE * sig * (g.rfx.detect_mult() if g.get("rfx") != null else 1.0)
+	return SCAN_RANGE * sig * g.watch.load_mult() * (g.rfx.detect_mult() if g.get("rfx") != null else 1.0)
 
 func start_scan(from: Vector2, by: String):
 	scan_t = SCAN_TIME
@@ -311,23 +318,21 @@ func step_scan(dt: float, docked: bool):
 		if scan_t <= 0.0:
 			resolve_scan()
 		return
-	# customs check you at public stations by the system's customs number
-	# (task 6.2: authority customs x coverage): never at your own base, a
-	# depot, or where nobody patrols
+	# only the Vharr go through every ship that docks. Elsewhere it is the
+	# patrols and cutters outside that have to catch you
 	var public := public_dock()
 	if docked or public:
 		if public and not dock_scanned:
 			dock_scanned = true
-			var csi: int = g.db.system_of(int(g.S.current))
-			var om: float = g.orgs.scan_mult(csi) if g.get("orgs") != null else 1.0
-			if rng.randf() < g.authority.customs(csi) / 100.0 * om:
+			if g.authority.key_of(g.db.system_of(int(g.S.current))) == "swarm":
 				start_scan(g.S.player, "customs")
 	else:
 		dock_scanned = false
 		var sc := scanner_near()
 		# you are only scanned once per approach
 		if not sc.is_empty() and not g.law.in_prison():
-			start_scan(sc.p, str(sc.by))
+			if rng.randf() < g.bonds.deeds.scan_k():      # else they wave you on
+				start_scan(sc.p, str(sc.by))
 			scan_cool = 60.0
 
 var scan_cool := 0.0
@@ -358,7 +363,7 @@ func price(k: String) -> float:
 	var si := str(g.db.system_of(int(g.S.current)))
 	var sold := float(st().sold.get(si, {}).get(k, 0.0))
 	var om: float = g.orgs.sell_mult(int(si), "fence") if g.get("orgs") != null else 1.0
-	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, 0.35, 1.0) * g.pay.found_mult() * om * g.dens.price_k(k))
+	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, PRICE_FLOOR, 1.0) * g.pay.found_mult() * om * g.dens.price_k(k))
 
 func sale_value() -> float:
 	var v := 0.0

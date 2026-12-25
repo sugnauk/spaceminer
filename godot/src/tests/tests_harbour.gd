@@ -65,8 +65,6 @@ func test_harbour_ring():
 			for b in range(a):
 				near = minf(near, l.berths[a].ship.distance_to(l.berths[b].ship) - (l.berths[a].size.y + l.berths[b].size.y) * 0.5)
 		ok(near > -30.0, "no ship lies on another (%.0f apart)" % near)
-		var hub: Vector2 = g.drawer.dev_hub(int(g.S.current))
-		ok(not box.grow(40.0).has_point(hub) and l.c.distance_to(hub) < l.r - 100.0, "the commercial hub floats between base and ring")
 		for i in range(20):
 			g.time += 7.0
 			var at: Vector2 = v._tram(l.track, i % 2)[0]

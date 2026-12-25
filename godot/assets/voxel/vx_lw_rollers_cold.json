@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_rollers_cold",
+ "voxel": 1.5,
+ "w": 152,
+ "h": 50,
+ "pad": 1,
+ "depth": 24,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

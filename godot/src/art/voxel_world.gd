@@ -198,6 +198,7 @@ func draw_layer(v):
 				draw_struct(v, b)
 	g.universe.draw_voxel(v, wi)
 	g.salvage.draw_voxel(v, wi)
+	g.watch.draw_voxel(v, wi)
 	g.life.draw_voxel(v)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
@@ -214,7 +215,6 @@ func draw_layer(v):
 		g.ground.draw_voxel(v, wi)
 	if g.get("fuel") != null:
 		d.draw_rescue_voxel(v)
-	d.draw_development_voxel(v)
 	if has_grinder():
 		for c in crushers():
 			if d.visible(c, 60):

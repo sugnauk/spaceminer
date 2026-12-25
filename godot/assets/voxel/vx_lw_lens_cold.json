@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_lens_cold",
+ "voxel": 1.5,
+ "w": 88,
+ "h": 84,
+ "pad": 1,
+ "depth": 92,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

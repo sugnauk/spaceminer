@@ -31,6 +31,7 @@ extends RefCounted
 var g
 
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
+const BaseLook := preload("res://src/stations/base_look.gd")
 
 ## Cell size in tiles (the scene's rooms are carved inside their cells).
 const CW := 12
@@ -146,6 +147,21 @@ const THEMES := {
 		"wood": ["south"]},
 }
 const THEME_PRICE := 2500.0
+
+## Base styles, bought at the planner: the walls, furniture and tone inside
+## (base_look.gd), the shape of the rooms (SHAPES) and the roofs from space
+## (base_hull.gd kit()) of one of the named locations. You own every one you
+## bought, Kepler's, and the one that goes with the place your base stands
+## in; changing between those is free. h.style is the one you chose ("" goes
+## with the place, h.local), h.styles the ones you bought, h.shape the one
+## in use.
+const STYLES := {
+	"yard": {"name": "Kepler Yard", "kit": "yard", "desc": "White panels, brass and planting, in one solid block."},
+	"ice": {"name": "Glacier Drift", "kit": "frost", "desc": "Frosted walls, heat pipes and pines, round a tower of living rooms."},
+	"forge": {"name": "Ember Cut", "kit": "forge", "desc": "Riveted iron, gears and molten metal, in long terraces."},
+	"den": {"name": "Gallows Rock", "kit": "rock", "desc": "Patched plates, music and loot, in a hook of rooms round a gap."},
+}
+const STYLE_PRICE := 15000.0
 const SELL_BACK := 0.5
 
 ## Hangar bay classes, smallest first. X-class hulls berth in an XL bay.
@@ -172,7 +188,7 @@ static func default_home() -> Dictionary:
 	for s in HUB_STARTER:
 		cells.append({"id": id, "key": str(s[0]), "wing": str(s[1]), "x": 0, "y": 0})
 		id += 1
-	var h := {"v": 4, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "guns": [], "items": [],
+	var h := {"v": 4, "layout": "hub", "cells": cells, "next_id": id, "theme": "atelier", "style": "", "styles": [], "guns": [], "items": [],
 		"hydro": 0.0, "pantry": 0, "decor": [], "range_best": 0, "range_hits": 0, "delivered": 0, "refund": 0.0,
 		"hangar": {"order": [], "hidden": [], "new": []}, "arm": {"wall": 1, "pod": 1}}
 	relayout(h)
@@ -210,6 +226,8 @@ static func ensure(b: Dictionary) -> Dictionary:
 		h.cells = good
 	if not THEMES.has(str(h.theme)):
 		h.theme = "steel"
+	if not STYLES.has(str(h.style)):
+		h.style = ""
 	# v0.181 paint and mods moved out of the workshop into their own bay:
 	# a base from before that had a workshop gets the bay free
 	h.v = 4
@@ -262,6 +280,50 @@ static func add_common(h: Dictionary):
 ## stacks below the quarters.
 const SOUTH_SLOTS := [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1, 3)]
 
+## The base's shape (h.shape, a base_look.gd look: st() sets it from the
+## planet, or set_style() to one you own). Kepler's "yard" is the solid block relayout() packs;
+## these move the rooms south of the hangar row, everything else stays:
+##   ice    a tower of living rooms going south
+##   forge  long terraces either side, the museum below them to the east
+##   den    a hook of rooms round a gap
+## storage, south: places in the order you buy them; chain: one row of places
+## the racks and the south wing's bought rooms share. Each place must touch a
+## room every base has, or the place before it in its list. The firing range
+## needs its first square under a room, or one west of it (hub_door()). The
+## museum is entered from the east, or from above through its second square:
+## its other walls are full, so no room but the range touches them. The
+## square west of the armoury is the ore crusher's (base_hull.gd).
+const SHAPES := {
+	"ice": {"common": Vector2i(0, 1), "quarters": Vector2i(0, 2), "range": Vector2i(-2, 1), "museum": Vector2i(-3, 2),
+		"storage": [Vector2i(2, 1), Vector2i(3, 1), Vector2i(4, 1)],
+		"south": [Vector2i(0, 3), Vector2i(1, 3), Vector2i(0, 4), Vector2i(1, 4)]},
+	"forge": {"common": Vector2i(0, 1), "quarters": Vector2i(2, 1), "range": Vector2i(4, 1), "museum": Vector2i(2, 2),
+		"storage": [Vector2i(-1, 1), Vector2i(-2, 1), Vector2i(-3, 1)],
+		"south": [Vector2i(0, 2), Vector2i(-1, 2), Vector2i(-2, 2), Vector2i(-3, 2)]},
+	"den": {"common": Vector2i(-3, 1), "quarters": Vector2i(-1, 1), "range": Vector2i(1, 1), "museum": Vector2i(-6, 1),
+		"chain": [Vector2i(0, 2), Vector2i(0, 3), Vector2i(-1, 3), Vector2i(-2, 3), Vector2i(-3, 3), Vector2i(-3, 2), Vector2i(1, 2)]},
+}
+
+## Move the rooms relayout() has packed to their places in this shape.
+static func reshape(h: Dictionary):
+	var s: Dictionary = SHAPES.get(str(h.get("shape", "")), {})
+	if s.is_empty():
+		return
+	var used := {"storage": 0, "south": 0, "chain": 0}
+	var by_id: Array = (h.cells as Array).filter(func(c): return str(c.key) != "core" and str(c.get("wing", "")) != "north")
+	by_id.sort_custom(func(a, b): return int(a.id) < int(b.id))
+	for c in by_id:
+		var k := str(c.key)
+		var p := Vector2i(int(c.x), int(c.y))       # the row by the hub keeps its place
+		if k != "storage" and s.has(k):
+			p = s[k]
+		elif k == "storage" or str(c.wing) == "south":
+			var list := "chain" if s.has("chain") else ("storage" if k == "storage" else "south")
+			p = s[list][used[list]] if used[list] < (s[list] as Array).size() else Vector2i(6 + used[list], 0)
+			used[list] += 1
+		c.x = p.x
+		c.y = p.y
+
 ## Place a hub base's rooms in one solid block round the hub at (0, 0):
 ##   north  hangar bays, one per ship, in the order set at the hangar
 ##          terminal; the cargo bay keeps its place just west of the hub's
@@ -269,6 +331,7 @@ const SOUTH_SLOTS := [Vector2i(0, 2), Vector2i(1, 2), Vector2i(0, 3), Vector2i(1
 ##   west   the armoury; the firing range below the common room
 ##   east   the workshop, paint and refinery; equipment racks below them
 ##   south  the quarters and the common room, the rest below (SOUTH_SLOTS)
+## Away from Kepler the rooms south of the hangar row then move (SHAPES).
 static func relayout(h: Dictionary):
 	var by := {"north": [], "west": [], "east": [], "south": []}
 	for c in h.cells:
@@ -345,6 +408,7 @@ static func relayout(h: Dictionary):
 		c.x = bx
 	for c in by.north:
 		c.y = -cell_size(c).y
+	reshape(h)
 
 ## v0.181 can you paint and mod at home? A hub base needs its paint and
 ## mods bay; an owned station's workshop still does it all.
@@ -511,7 +575,8 @@ func st() -> Dictionary:
 	# its rooms: once a frame, and again when a room comes or goes
 	var b: Dictionary = g.base.st()
 	if not _seen.is_empty() and not g.smoke and int(_seen[0]) == Engine.get_process_frames() \
-			and is_same(b.get("home"), _seen[1]) and (_seen[1].cells as Array).size() == int(_seen[2]):
+			and is_same(b.get("home"), _seen[1]) and (_seen[1].cells as Array).size() == int(_seen[2]) \
+			and int(_seen[1].get("shape_wi", -1)) == int(b.get("wi", 0)):
 		return _seen[1]
 	var h := _checked(b)
 	_seen = [Engine.get_process_frames(), h, (h.cells as Array).size()]
@@ -521,6 +586,15 @@ func _checked(b: Dictionary) -> Dictionary:
 	var h := ensure(b)
 	if str(h.layout) == "grid":
 		g.S.credits = float(g.S.credits) + to_hub(h)
+	# its shape is settled when it moves in: a new owner of the system
+	# doesn't rearrange your rooms
+	if int(h.get("shape_wi", -1)) != int(b.get("wi", 0)):
+		h["shape_wi"] = int(b.get("wi", 0))
+		h["local"] = BaseLook.key_for(g, int(h.shape_wi))
+		h["shape"] = str(h.local) if str(h.style) == "" else str(h.style)
+		relayout(h)
+	elif not h.has("local"):             # a save from before styles were sold
+		h["local"] = str(h.shape)
 	return h
 
 ## Starter layouts for a station you own, by its speciality: the hub, a
@@ -894,15 +968,18 @@ static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> 
 	return true
 
 ## Rooms that meet at a doorway, not along the whole wall: those of two wings,
-## and the workshops over the racks.
+## the workshops over the racks, and a room over the museum.
 static func one_door(a: Dictionary, b: Dictionary, d: Vector2i) -> bool:
 	if str(a.key) == "core" or str(b.key) == "core":
 		return false
-	return str(a.get("wing", "")) != str(b.get("wing", "")) or (str(a.get("wing", "")) == "east" and d.y == 1)
+	return str(a.get("wing", "")) != str(b.get("wing", "")) or (d.y == 1 and (str(a.get("wing", "")) == "east" or str(b.key) == "museum"))
 
 ## Is grid square q a better place for the doorway than `was`? The armoury's
-## doors are at its east end, by the hub; anywhere else the first square does.
+## doors are at its east end, by the hub, and the way down into the museum is
+## between its ships and its flags; anywhere else the first square does.
 static func door_first(a: Dictionary, b: Dictionary, q: Vector2i, was: Vector2i) -> bool:
+	if str(b.key) == "museum":
+		return q.x == int(b.x) + 1
 	return (str(a.key) == "armoury" or str(b.key) == "armoury") and q.x > was.x
 
 # ----------------------------------------------------------------- themes
@@ -918,6 +995,25 @@ func set_theme(key: String) -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - THEME_PRICE
 	lay().theme = key
+	return true
+
+func owns_style(key: String) -> bool:
+	return key == "yard" or key == str(st().local) or (st().styles as Array).has(key)
+
+## Put the home base in a style, buying it first when it isn't yours yet.
+func set_style(key: String) -> bool:
+	var h := st()
+	if not STYLES.has(key) or key == str(h.shape):
+		return false
+	if not owns_style(key):
+		if float(g.S.credits) < STYLE_PRICE:
+			g.notify("Not enough credits", Color("#ff8a4a"))
+			return false
+		g.S.credits = float(g.S.credits) - STYLE_PRICE
+		(h.styles as Array).append(key)
+	h.style = "" if key == str(h.local) else key
+	h.shape = key
+	relayout(h)
 	return true
 
 # ----------------------------------------------------------- hangar bays

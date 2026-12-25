@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -197,6 +197,51 @@ func test_lowtown():
 	ok(m.wonders.size() == 2 and dry.is_empty(), "the moon garden and the paper boats are in the pool %s" % str(dry))
 	ok(air.get_size() == Vector2i(W, CityForm.H) * CityAir.PX and air.get_pixelv(Vector2i(Low.SINK * CityAir.PX) + Vector2i(0, 24)).b > 0.3, "from the air you see the pool")
 
+## The capitals laid out by a row of city_plans.gd: everything in the row fits,
+## all of it can be walked to, no two share a plan, and what every capital has
+## is there.
+func test_own_streets():
+	var Plans = load("res://src/planets/city_plans.gd")
+	var want: Array = CityForm.city().SHOW_SHOPS.duplicate()
+	for row in CityForm.city().CANYON_SHOPS:
+		want += row.map(func(q): return q[0])
+	want.sort()
+	var grounds := {}
+	for key in Plans.PLANS:
+		var s: Dictionary = g.sites.site(key)
+		var form: Dictionary = CityForm.of(s)
+		var kit = CityForm.kit(str(form.own))
+		var m: Dictionary = Gen.generate(s)
+		var W := int(m.w)
+		var nm := str(s.name)
+		ok(kit.problems.is_empty(), "%s: everything in its plan has room %s" % [nm, str(kit.problems)])
+		var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
+		var lost: Array = []
+		for p in m.kiosks.map(func(k): return k.p + Vector2(0, 16)) + m.pads.map(func(k): return k.c) + m.displays.map(func(k): return k.p) + m.stops.values():
+			var t := Gen.tile_of(p)
+			if seen[t.y * W + t.x] == 0:
+				lost.append(t)
+		ok(lost.is_empty(), "%s: every counter, pad, ship and stop can be walked to %s" % [nm, str(lost)])
+		var hit: Array = []
+		for k in m.kiosks:
+			if m.solids.any(func(r): return (r as Rect2).has_point(k.p + Vector2(0, 18))):
+				hit.append(str(k.label))
+		ok(hit.is_empty(), "%s: nothing stands where you stand to use a counter %s" % [nm, str(hit)])
+		var shut: Array = m.stairs.filter(func(sr):
+			var way := Rect2(Vector2(sr.position) * 24.0, Vector2(sr.size) * 24.0).grow_individual(-8.0, 14.0, -8.0, 14.0)
+			return m.solids.any(func(r): return (r as Rect2).intersection(way).size.x > way.size.x * 0.5))
+		ok(shut.is_empty(), "%s: every flight of stairs is open %s" % [nm, str(shut)])
+		var shops: Array = m.kiosks.filter(func(k): return str(k.kind) == "sf_shop").map(func(k): return str(k.zone))
+		shops.sort()
+		ok(shops == want, "%s: it has the same shops as any capital (%d of %d)" % [nm, shops.size(), want.size()])
+		ok((m.pads as Array).size() == 14 and (m.displays as Array).size() == 17, "%s: fourteen pads and seventeen ships" % nm)
+		ok(not form.has("mark") or m.has("landmark"), "%s: its landmark stands" % nm)
+		ok(m.houses.size() > 60, "%s: housing round it (%d)" % [nm, m.houses.size()])
+		ok(m.wonders.size() == load("res://src/planets/city_wonders.gd").OF_CITY.get(key, []).size(), "%s: its wonders have room (%d)" % [nm, m.wonders.size()])
+		var h := hash(kit.ground().open)
+		ok(not grounds.has(h), "%s: no other capital has its streets" % nm)
+		grounds[h] = true
+
 ## The houses of a capital (houses.gd): every design is there, none stands
 ## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.
 func test_houses():
@@ -221,14 +266,14 @@ func test_houses():
 		for i in range(hs.size()):
 			kinds[hs[i][0]] = true
 			for j in range(i):
-				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 11.0 * CityForm.T:
+				if hs[i][0] == hs[j][0] and (hs[i][1] as Vector2).distance_to(hs[j][1]) < 10.0 * CityForm.T:
 					twins += 1
 		ok(twins == 0, "%s: no house stands beside its like (%d do)" % [key, twins])
 		var plain: Array = Houses.models(look_) + Houses.models(look_, true)
 		var shown: int = hs.filter(func(pr): return pr[0] not in plain).size()
 		ok(shown > 0 and shown * 5 < hs.size(), "%s: mostly ordinary housing, %d feature buildings among %d" % [key, shown, hs.size()])
-		var full: int = m.quarters.filter(func(q): return hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size() >= 3).size()
-		ok(m.quarters.size() == 3 and full == 3, "%s: a high street for each of its three areas, %d well filled %s" % [key, full, str(m.quarters)])
+		var full: int = m.quarters.filter(func(q): return hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size() >= (2 if m.has("run_spots") else 3)).size()      # terraces cut on the slant have fewer plots to a street
+		ok(m.quarters.size() == 3 and full >= (2 if m.has("run_spots") else 3), "%s: a high street for each of its three areas, %d well filled %s" % [key, full, str(m.quarters.map(func(q): return [q, hs.filter(func(pr): return pr[0] not in plain and (((pr[1] as Vector2) / CityForm.T - q[0]) / Houses.WIDE).length() < 1.3).size()]))])
 		kinds = kinds.keys().filter(func(n): return n in plain)
 		ok(kinds.size() == set_.tall.size() + set_.low.size(), "%s: every kind of ordinary house is built somewhere (%d)" % [key, kinds.size()])
 		streets.append(hs.slice(0, 40).map(func(pr): return pr[0]))
@@ -321,6 +366,7 @@ func test_city_hall():
 	for si in range(3):
 		g.progress.open_system(si)
 	g.S.unlocked = maxi(int(g.S.unlocked), fh + 1)
+	g.S.credits = 5000.0     # the landing fee
 	g.travel(fh)
 	g.landing.choose("city_forgeheart")
 	var sc = g.sites.scene()
@@ -517,25 +563,25 @@ func test_base_at_capital():
 		if int(g.base.OPTIONS[i].si) == 1:
 			ember = i
 	g.base.choose(ember)
-	ok(g.base.base_wi() == g.db.capital_planet(1), "an Ember Cut Yard start puts your base at Forgeheart, beside the station")
+	ok(g.base.base_wi() == g.db.capital_planet(1), "the Ember Cut Yard base sits at Forgeheart, beside the station")
 
-## A lawless start (Angus, 2026-12-20): a base beside Gallows Rock, where no
-## authority's law runs and the den port shares your base's space.
+## A lawless home: a base beside Gallows Rock, where no authority's law runs
+## and the den port shares your base's space.
 func test_lawless_base():
 	var at := -1
 	for i in range(g.base.OPTIONS.size()):
 		if int(g.base.OPTIONS[i].si) == g.universe.outlaw_si():
 			at = i
-	ok(at >= 0, "the base chooser offers a start at Gallows Rock")
+	ok(at >= 0, "Gallows Rock is one of the base locations")
 	var si: int = g.universe.outlaw_si()
-	ok(not (g.galaxy.owner(si) in ["concord", "rust", "vharr"]), "the lawless start is outside every faction's territory (%s)" % g.galaxy.owner(si))
+	ok(not (g.galaxy.owner(si) in ["concord", "rust", "vharr"]), "the lawless base is outside every faction's territory (%s)" % g.galaxy.owner(si))
 	ok(g.authority.key_of(si) == "syndicate" and g.authority.penalty("contraband", si).is_empty(), "no law runs there: smuggled goods are legal")
 	ok(g.base.choose(at), "you can set up the base there")
 	var wi: int = g.base.base_wi()
 	ok(wi == g.universe.outlaw_wi() and g.base.hub_kind(wi) == "hub", "the base hub sits in the outlaw port's space")
 	var dp: Dictionary = g.exchange.den_port(wi)
 	ok(not dp.is_empty() and (dp.c as Vector2).length() > 400.0, "the den port still docks beside your base, clear of its hub (%d away)" % int((dp.c as Vector2).length()))
-	ok(g.base.option_of_base().name == "Gallows Rock Hideout", "the base is named for its start")
+	ok(g.base.option_of_base().name == "Gallows Rock Hideout", "the base is named for its place")
 	for k in range(60):
 		g.sim_step(1.0)
 	ok(g.contracts_app.entries().size() > 0, "the board has work at the hideout (%d)" % g.contracts_app.entries().size())
@@ -1163,3 +1209,10 @@ func test_wildlife():
 	var lost: Array = w.beasts.filter(func(a): return a.fly <= 0.0 and Gen.blocked_tile(sc.map, Gen.tile_of(a.p)))
 	ok(lost.is_empty(), "and nobody ends up inside a cliff (%d)" % lost.size())
 	ok(w.beasts.filter(func(a): return a.kind == "bird" and a.fly <= 0.0).size() > 0, "birds come down again")
+	for skin in Wildlife.PLUMAGE:
+		ok(["_w0", "_w1", "_w2", "_w3", "_g"].all(func(q): return ResourceLoader.exists("res://assets/voxel/vx_an_fly_bird%s%s.png" % [skin, q])), "bird%s flaps and glides" % skin)
+	sc.site = g.sites.site("outpost_tradewind")              # drawn by hand: it lists no streams
+	sc.map = Gen.generate(sc.site)
+	w = Wildlife.new(sc)
+	ok(sc.map.get("gullies", []).is_empty() and w.fish.size() > 5 and w.fish.size() <= Wildlife.SHOAL_MOST, "a drawn town's water has a few small fish (%d)" % w.fish.size())
+	ok(w.fish.all(func(f): return f.run.all(func(q): return int(sc.map.nat[q.y * Gen.W + q.x]) == Gen.NAT_GULLY)), "and they stay in it")

@@ -356,7 +356,7 @@ class Missions extends Base:
 		clear()
 		var gr = g.get("ground")
 		if key == "illegal":
-			heading("BACK ROOM", "Hidden sources. Big pay, and a crimestat if you take it.")
+			heading("BLACK MARKET CONTRACTS", "Big pay, and a crimestat if you're seen.")
 		else:
 			heading("CONTRACT HUB", "Legal on-foot work: bandits, rescues, bounties.")
 		if gr == null:

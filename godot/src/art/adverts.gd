@@ -9,12 +9,13 @@ extends RefCounted
 ## slot() files what one frame shows and gives back a model name ("vx_ad#...")
 ## that goes anywhere a model name does. voxel.gd sprite() knows it as the
 ## empty frame; put() asks now() for what is on it at this moment.
-## art() names a painted banner the same way (ships, guns, dishes, shops and
-## campaigns have one each); the voxel sheets are for what changes: prices,
+## art() names a board or a painting (banners.gd) the same way (ships, guns,
+## dishes, shops and campaigns have a board each); the voxel sheets are for what changes: prices,
 ## notices, wanted bills, the news.
 ## Where they hang: planets/city_adverts.gd and stations/hall_adverts.gd.
 ## The words: ad_copy.gd.
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const Copy := preload("res://src/art/ad_copy.gd")
 const Banners := preload("res://src/art/banners.gd")
 const WallPaint := preload("res://src/art/wall_paint.gd")
@@ -55,10 +56,10 @@ static func slot(frame: String, list: Array = [], off := 0.0) -> String:
 	slots[nm] = {"frame": frame, "list": list, "off": off, "last": null}
 	return nm
 
-## A painted banner (art/banners.gd, tools/posters_ads.py) `wide` across, as a
-## model name: it hangs with its foot bar at the lift it is put at.
-static func art(poster: String, wide: float) -> String:
-	return "%sart#%s#%d" % [PRE, poster, roundi(wide)]
+## A board or a painting (art/banners.gd) `wide` across, as a model name: it
+## hangs with its foot at the lift it is put at, or stands there on its legs.
+static func art(poster: String, wide: float, stand := false) -> String:
+	return "%sart#%s#%d%s" % [PRE, poster, roundi(wide), "#stand" if stand else ""]
 
 ## The thing itself as a hologram, a live model turning in the air over its
 ## lamp: `size` across, its middle `up` above where it is put.
@@ -79,17 +80,19 @@ static func hang(v, s: Dictionary, pos: Vector2, lift: float, order, turn := 0.0
 	if s.hang == "shrine":
 		Aftermath.draw_shrine(v, s.who, pos, lift, float(order) if order != null else pos.y, clock())
 		return
-	Banners.hang(v, s.hang, pos, lift, s.wide, order, turn)
+	if v.rise.is_valid() and Banners.board(s.hang):      # a model of its own: put() raises it again
+		lift -= v.rise.call(pos)
+	Banners.hang(v, s.hang, pos, lift, s.wide, order, turn, s.stand)
 	if s.wide > 40.0 and v.lights.size() < SPILL:
 		var c := Banners.tube(s.hang)
 		if c != Color.BLACK:                  # its neon on the ground before it
-			v.add_light(pos + Vector2(0, 22), minf(lift, 60.0) + 16.0, s.wide * 1.7, c, 0.75)
+			v.add_light(pos + Vector2(0, 22), minf(lift, 60.0) + 16.0, s.wide * 1.5, c, 0.4)
 
 static func _show(v, s: Dictionary, pos: Vector2, lift: float, order: float):
 	v.put("vx_ch_table" if s.wide < 200.0 else "vx_cd_globe_base", pos, 0.0, clampf(s.wide / 160.0, 0.5, 1.3), Color(0, 0, 0, 1), lift, order)
 	Holo.draw(v, s.model, pos, lift + s.up + sin(clock() * 0.9 + pos.x) * 3.0, s.wide, s.col, order + 1.0, clock())
 	if v.lights.size() < SPILL + 2:
-		v.add_light(pos + Vector2(0, 10), lift + 30.0, s.wide * 1.6, s.col, 1.1)
+		v.add_light(pos + Vector2(0, 10), lift + 30.0, s.wide * 1.4, s.col, 0.7)
 
 static func is_ad(nm: String) -> bool:
 	return nm.begins_with(PRE)
@@ -113,7 +116,7 @@ static func model(v, nm: String):
 	if frame_of(nm) == "art":
 		var wide := float(nm.get_slice("#", 3))
 		var pic := nm.get_slice("#", 2)
-		return {"name": nm, "w": wide / v.VOXEL, "h": 4, "depth": Banners.height(pic, wide) / v.VOXEL, "clear": true, "hang": pic, "wide": wide, "tex": null}
+		return {"name": nm, "w": wide / v.VOXEL, "h": 4, "depth": Banners.height(pic, wide) / v.VOXEL, "clear": true, "hang": pic, "wide": wide, "stand": nm.ends_with("#stand"), "tex": null}
 	var s = v.sprite("vx_ad_" + frame_of(nm))
 	if s == null or not slots.has(nm):
 		return s
@@ -716,5 +719,5 @@ static func compose(frame: String, spec: Dictionary) -> Dictionary:
 					data[top + 1] = 0
 					data[top + 3] = 0
 	var s: Dictionary = man.duplicate()
-	s.tex = ImageTexture.create_from_image(Image.create_from_data(tw, int(b.th), false, Image.FORMAT_RGBA8, data))
+	s.tex = Packed.of(Image.create_from_data(tw, int(b.th), false, Image.FORMAT_RGBA8, data), mw, int(b.th), int(man.depth))
 	return s

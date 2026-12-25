@@ -223,6 +223,25 @@ static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
 	var nc := int(round(float(area) / 34.0 * float(spec[2])))
 	if d.ship_mode == false and i != d.start_room:
 		nc = clampi(nc, 2, 9)
+	cover(d, r, nc, keep, rng)
+	# clutter: small and walk-through, it just dresses the floor
+	var clut: Array = lk.clutter
+	for k in range(area / 45):
+		var p := Vector2((r.position.x + rng.randf_range(0.8, r.size.x - 0.8)) * T, (r.position.y + rng.randf_range(1.2, r.size.y - 0.8)) * T)
+		if clear(d, p, Vector2(20, 16), keep, 4.0):
+			d.props.append([str(clut[rng.randi() % clut.size()]), p, 0.0, d.RUST_SLOT, 0.0, p.y - 4.0])
+	loot(d, i, keep, rng)
+	# lamps: one per ~9 tiles across
+	var nl := maxi(1, r.size.x / 9) * maxi(1, r.size.y / 9)
+	var cols := maxi(1, r.size.x / 9)
+	for k in range(nl):
+		var cx := (k % cols + 0.5) / float(cols)
+		var cy := (k / cols + 0.5) / float(maxi(1, r.size.y / 9))
+		d.lamps.append(Vector2((r.position.x + r.size.x * cx) * T, (r.position.y + r.size.y * cy) * T))
+
+## nc barricades and stacks of cases about room r.
+static func cover(d, r: Rect2i, nc: int, keep: Array, rng: RandomNumberGenerator):
+	var T: float = d.T
 	for k in range(nc):
 		var cases := rng.randf() < 0.4
 		var sz := Vector2(32, 14) if not cases else Vector2(26, 20)
@@ -232,29 +251,32 @@ static func room(d, i: int, theme: String, rng: RandomNumberGenerator):
 				d.covers.append(Rect2(p - sz * 0.5, sz))
 				d.props.append(["vx_int_cover_cases" if cases else "vx_int_cover_barricade", p, 0.0, d.RUST_SLOT, 0.0, p.y])
 				break
-	# clutter: small and walk-through, it just dresses the floor
-	var clut: Array = lk.clutter
-	for k in range(area / 45):
-		var p := Vector2((r.position.x + rng.randf_range(0.8, r.size.x - 0.8)) * T, (r.position.y + rng.randf_range(1.2, r.size.y - 0.8)) * T)
-		if clear(d, p, Vector2(20, 16), keep, 4.0):
-			d.props.append([str(clut[rng.randi() % clut.size()]), p, 0.0, d.RUST_SLOT, 0.0, p.y - 4.0])
+
+## The loot crates of room i.
+static func loot(d, i: int, keep: Array, rng: RandomNumberGenerator, tries := 10):
+	var r: Rect2i = d.rooms[i]
+	var T: float = d.T
+	var area := r.size.x * r.size.y
 	# loot crate in most rooms, two in a big one
 	var n_loot := (1 if rng.randf() < 0.65 or i == d.goal_room else 0) + (1 if area > 220 and rng.randf() < 0.5 else 0)
 	for k in range(n_loot):
-		for attempt in range(10):
-			var lp := Vector2((r.end.x - rng.randf_range(1.2, 3.0)) * T if k == 0 else (r.position.x + rng.randf_range(1.2, 3.0)) * T,
+		for attempt in range(tries):
+			var side := rng.randf_range(1.2, 3.0) if attempt < 10 else rng.randf_range(1.2, r.size.x - 1.2)
+			var lp := Vector2((r.end.x - side) * T if k == 0 else (r.position.x + side) * T,
 				(r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T)
 			if clear(d, lp, Vector2(20, 14), keep):
 				d.crates.append({"p": lp, "rare": i == d.goal_room and str(d.mission.type) == "vault" and k == 0, "open": false})
 				d.solids.append(Rect2(lp - Vector2(10, 7), Vector2(20, 14)))
 				break
-	# lamps: one per ~9 tiles across
-	var nl := maxi(1, r.size.x / 9) * maxi(1, r.size.y / 9)
-	var cols := maxi(1, r.size.x / 9)
-	for k in range(nl):
-		var cx := (k % cols + 0.5) / float(cols)
-		var cy := (k / cols + 0.5) / float(maxi(1, r.size.y / 9))
-		d.lamps.append(Vector2((r.position.x + r.size.x * cx) * T, (r.position.y + r.size.y * cy) * T))
+
+## A room drawn by hand (site_art.gd) has its furniture: it gets some cover
+## where there is space, and its loot.
+static func supply(d, i: int, rng: RandomNumberGenerator):
+	var r: Rect2i = d.rooms[i]
+	var keep := keep_out(d, i)
+	if i != d.start_room:
+		cover(d, r, clampi(r.get_area() / 80, 1, 5), keep, rng)
+	loot(d, i, keep, rng, 60)
 
 ## Corridor lamps every ~10 tiles of corridor floor (outside rooms).
 static func corridor_lamps(d, rng: RandomNumberGenerator):
@@ -287,7 +309,7 @@ static func open_up(d):
 	var body := Vector2(8.0, 5.0)                 # half a walker's box, derelict.gd blocked()
 	var owner := {}                               # middle of a piece -> its prop
 	for q in d.props:
-		if str(q[0]).begins_with("vx_int_"):
+		if str(q[0]).begins_with("vx_int_") and q.size() < 8:      # a piece placed by hand stays
 			owner[Vector2i((q[1] as Vector2).round())] = q
 	var way := AStarGrid2D.new()
 	way.region = Rect2i(0, 0, d.mw, d.mh)

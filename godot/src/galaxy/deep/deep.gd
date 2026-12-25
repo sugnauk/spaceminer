@@ -15,6 +15,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Hollow := preload("res://src/galaxy/deep/hollow.gd")
 const Sea := preload("res://src/galaxy/deep/sea.gd")
 const Ring := preload("res://src/galaxy/deep/ring.gd")
+const Shoal := preload("res://src/galaxy/deep/shoal.gd")
 const PLACES := {
 	"moon": {"name": "Moon worm", "rock": "hollow", "place": Hollow, "beast": preload("res://src/galaxy/deep/moon_worm.gd"), "start": Vector2(-2150, 1000), "face": -1.1},
 	"nebula": {"name": "Nebula leviathan", "rock": "reef", "place": Sea, "beast": preload("res://src/galaxy/deep/leviathan.gd"), "start": Vector2(-3440, 715), "face": -0.5},
@@ -34,6 +35,7 @@ var g
 var kind := ""                    # which of PLACES you are in
 var h                             # where you are, or null
 var w                             # what lives there
+var shoal                         # ... and what swims beside it (shoal.gd)
 var under: Node2D                 # voxels down its holes, or under its cloud
 var drawn: Array = []             # every node put up for it
 var hud: CanvasLayer
@@ -128,6 +130,7 @@ func _go_in(what: String, o: Dictionary):
 	hint_t = 0.0
 	_heal()
 	w = pl.beast.new(self)
+	shoal = Shoal.new(self, what)
 	_arm()
 	if g.vworld != null and not g.smoke:
 		_dress(str(pl.rock))
@@ -215,6 +218,7 @@ func _go_out(how: String):
 	_disarm()
 	h = null
 	w = null
+	shoal = null
 	g.pilot.clear_missiles()
 	g.S.player = door
 	g.S.velocity = Vector2.ZERO
@@ -275,6 +279,7 @@ func step(dt: float, trigger: bool):
 	w.step(dt)
 	if h == null:
 		return                     # out already (tests have no dark)
+	shoal.step(dt)
 	g.step_effects(dt)
 	var m: Vector2 = w.me()
 	if clock > 3.0 and w.gone_out(m):
@@ -557,6 +562,7 @@ func zoom_ok(z: float) -> float:
 func draw_layer(vw, v):
 	w.draw(v, false)
 	w.draw_rest(v)
+	shoal.draw(v)
 	vw.step_debris()
 	vw.draw_debris(v)
 	g.blasts.draw_voxel(v)

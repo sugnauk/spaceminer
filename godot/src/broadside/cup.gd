@@ -139,7 +139,7 @@ func fits(si: int) -> bool:
 func square(si: int) -> int:
 	var Deck = load("res://src/stations/station_deck.gd")
 	var shape: String = Deck.shape_of(g, g.exchange.FStyle.station_key(g, si), g.universe.station_planet(si))
-	return Fest.pick(Courts.apply(Deck.Plans.PLANS[shape], shape, str(g.db.systems[si].key)))
+	return Fest.pick(Courts.apply(shape, str(g.db.systems[si].key)))
 
 ## The nearest station that has waited longest.
 func place() -> int:

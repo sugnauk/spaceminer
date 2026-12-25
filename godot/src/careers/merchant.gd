@@ -555,7 +555,7 @@ func goods_name(k: String) -> String:
 ## Room left for a smuggled load: the contraband holds.
 func smuggle_room() -> int:
 	var c = g.contraband
-	return c.hidden_hold_room() + maxi(0, c.compartment_cap() - c.count("hidden")) + maxi(0, c.HOLD - c.count("hold"))
+	return c.hidden_hold_room() + maxi(0, c.compartment_cap() - c.count("hidden")) + c.open_room()
 
 ## Units of one contraband good still aboard, in any hold.
 func contra_have(k: String) -> int:

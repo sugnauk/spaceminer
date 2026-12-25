@@ -258,9 +258,9 @@ func medpen_room() -> bool:
 func buy_medpen() -> bool:
 	if int(p().st().medpens) < int(p().MEDPEN_MAX):
 		return p().buy_medpen()
-	if int(st().medcab) >= int(capacity().meds) or float(g.S.credits) < float(p().MEDPEN_PRICE):
+	if int(st().medcab) >= int(capacity().meds) or float(g.S.credits) < p().medpen_price():
 		return false
-	g.S.credits = float(g.S.credits) - float(p().MEDPEN_PRICE)
+	g.S.credits = float(g.S.credits) - p().medpen_price()
 	st().medcab = int(st().medcab) + 1
 	g.notify("Belt full: the medpen goes in the ship's med station", Color("#8fe07a"))
 	return true

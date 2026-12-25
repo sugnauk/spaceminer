@@ -28,6 +28,27 @@ func ok(cond: bool, what: String):
 		failures.append(what)
 		printerr("FAIL: " + what)
 
+## For tests of guns, blades and grenades, which are about the weapon and not
+## the place: the site's furniture is cleared away and you stand at the left end
+## of its longest open stretch, two tiles free on either side.
+func open_floor(room):
+	room.solids.clear()
+	room.covers.clear()
+	var best := Vector2i(room.exit_p / room.T)
+	var most := -1
+	for q: Vector2i in room.tiles:
+		var free := 12
+		for y in range(-2, 3):
+			var n := 0
+			while n < free and room.tiles.has(q + Vector2i(n - 2, y)):
+				n += 1
+			free = n
+		if free > most:
+			most = free
+			best = q
+	room.player.p = (Vector2(best) + Vector2(0.5, 0.5)) * room.T
+	room.build_nav()
+
 func fresh():
 	# every suite starts from the same random sequence, so runs are repeatable.
 	# (g.time runs on: modules remember moments by it, so it can't go back)
@@ -119,9 +140,11 @@ const GROUPS := {
 	"robots": "res://src/tests/tests_robots.gd",
 	"wreckers": "res://src/tests/tests_wreckers.gd",
 	"company": "res://src/tests/tests_company.gd",
+	"hits": "res://src/tests/tests_hits.gd",
 	"giants": "res://src/tests/tests_giants.gd",
 	"museum": "res://src/tests/tests_museum.gd",
 	"harbour": "res://src/tests/tests_harbour.gd",
+	"line": "res://src/tests/tests_line.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
 	"hollow": "res://src/tests/tests_hollow.gd",
 	"relay": "res://src/tests/tests_relay.gd",
@@ -167,6 +190,7 @@ const GROUPS := {
 	"cups": "res://src/tests/tests_cup.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
+	"crime": "res://src/tests/tests_crime.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
 	"festivals": "res://src/tests/tests_festivals.gd",
@@ -3500,34 +3524,25 @@ func test_perf():
 	ok(g.ui.tab == "guide" and g.ui.hub_of(g.ui.tab) == "market", "K opens the Market app at the buyer's guide")
 	g.ui.close()
 
-## Gameplay loops feed each other: every loop pays corp XP, and colonies and
+## Gameplay loops feed each other: colonies and
 ## warships show up as goals.
 func test_loops():
 	g.S.credits = 5.0e6
 	for i in range(g.db.res_count):
 		g.S.stock[i] = 400
-	var xp := func() -> float:
-		var c: Dictionary = g.goals.state()
-		var x := float(c.xp)
-		for l in range(1, int(c.level)):
-			x += g.goals.xp_need(l)
-		return x
 	# your station goal
-	var x0: float = xp.call()
 	g.S.current = 0
 	ok(g.goals.candidates().has("colony:0"), "working a planet puts opening your station there on the goal list")
-	x0 = xp.call()
-	ok(g.goals.complete("colony:0") and g.colonies.stage(0) == 1 and xp.call() > x0, "finishing the station goal opens it and pays XP")
+	ok(g.goals.complete("colony:0") and g.colonies.stage(0) == 1, "finishing the station goal opens it")
 	# combat: kills and salvage
 	var cb = g.combat
 	var e: Dictionary = cb.spawn(0, "vharr", "corvette", Vector2(1500, 0))
-	x0 = xp.call()
 	cb.destroy(0, e)
-	ok(xp.call() > x0, "destroying an enemy warship pays corp XP")
-	x0 = xp.call()
 	var wr: Array = g.S.worlds[0].wrecks
+	ok(not wr.is_empty(), "destroying an enemy warship leaves a wreck")
+	var cut := int(g.S.stats.get("salvaged", 0))
 	cb.salvage(0, wr[wr.size() - 1])
-	ok(xp.call() > x0, "salvaging a wreck pays corp XP")
+	ok(int(g.S.stats.get("salvaged", 0)) == cut + 1, "the wreck can be salvaged")
 	# warship goal once a shipyard stands
 	g.S.worlds[0].structures.append({"key": "shipyard", "p": Vector2(-260, -120), "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
 	var ship_goal := ""
@@ -3536,13 +3551,9 @@ func test_loops():
 			ship_goal = str(k)
 	ok(ship_goal != "" and not g.goals.goal_def(ship_goal).is_empty(), "a shipyard puts a warship on the goal list (%s)" % ship_goal)
 	# exploration
-	x0 = xp.call()
 	var open: Array = g.discoveries.open(0)
 	if not open.is_empty():
 		g.discoveries.claim(0, open[0])
-	ok(open.is_empty() or xp.call() > x0, "a discovery pays corp XP")
-	x0 = xp.call()
+	ok(open.is_empty() or g.discoveries.open(0).size() < open.size(), "a discovery can be claimed once")
 	g.galaxy.arrive(2)
-	var x1: float = xp.call()
-	g.galaxy.arrive(2)
-	ok(x1 > x0 and is_equal_approx(xp.call(), x1), "the first visit to a system pays XP, later visits don't")
+	ok(g.galaxy.state().visited.has("2"), "the first visit to a system is remembered")

@@ -1,8 +1,8 @@
 extends RefCounted
 ## Loop probe (dev): plays one round of every gameplay loop from the same
 ## mid-game state and prints what each round changed in the shared
-## currencies (credits, corp XP, plans, stock, standing, faction goods,
-## milestones). Then it flags loops that are cut off: no XP, credits only,
+## currencies (credits, plans, stock, standing, faction goods,
+## milestones). Then it flags loops that are cut off: credits only,
 ## nothing another loop uses, or a payout that falls behind the game.
 ## v0.26: credits per minute are compared with payscale.gd's mid-game rate.
 ## Run: godot --headless --path godot -- --smoke --loops
@@ -30,13 +30,6 @@ func setup():
 	g.goals.state()
 	g.ship.compute()
 
-func xp_total() -> float:
-	var c: Dictionary = g.goals.state()
-	var x := float(c.xp)
-	for l in range(1, int(c.level)):
-		x += g.goals.xp_need(l)
-	return x
-
 func stock_value(lo: int, hi: int) -> float:
 	var v := 0.0
 	for i in range(lo, mini(hi, g.db.res_count)):
@@ -45,7 +38,7 @@ func stock_value(lo: int, hi: int) -> float:
 
 func snap() -> Dictionary:
 	var s := {
-		"credits": float(g.S.credits), "xp": xp_total(), "plans": float(g.plans.owned_count()),
+		"credits": float(g.S.credits), "plans": float(g.plans.owned_count()),
 		"raw": stock_value(0, 32), "made": stock_value(32, 999),
 	}
 	for f in AIS:
@@ -240,7 +233,7 @@ func loop_plans():
 
 # ------------------------------------------------------------------ report
 
-const KEYS := ["credits", "xp", "plans", "raw", "made", "rep_vharr", "rep_rust", "rep_concord", "fgoods"]
+const KEYS := ["credits", "plans", "raw", "made", "rep_vharr", "rep_rust", "rep_concord", "fgoods"]
 
 func report():
 	print("")
@@ -262,10 +255,8 @@ func report():
 		for k in d:
 			if float(d[k]) > 0.0:
 				gains.append(k)
-		if not d.has("xp") or float(d.xp) <= 0.0:
-			print("  %-12s gives no corp XP: it does not feed progression" % loop)
-		if gains == ["credits"] or gains == ["credits", "xp"] or gains == ["xp", "credits"]:
-			print("  %-12s pays only credits and XP: no goods, standing or plans come out of it" % loop)
+		if gains == ["credits"]:
+			print("  %-12s pays only credits: no goods, standing or plans come out of it" % loop)
 		if gains.is_empty():
 			print("  %-12s gains nothing measurable" % loop)
 	var cpm := {}

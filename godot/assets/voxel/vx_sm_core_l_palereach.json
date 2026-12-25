@@ -1,0 +1,12 @@
+{
+ "name": "vx_sm_core_l_palereach",
+ "voxel": 1.5,
+ "w": 80,
+ "h": 236,
+ "pad": 1,
+ "depth": 176,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "true_shade": true
+}

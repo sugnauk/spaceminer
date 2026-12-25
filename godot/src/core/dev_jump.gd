@@ -99,6 +99,8 @@ func list(cat: String) -> Array:
 				out.append(["mother:" + str(m.id), "%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)]])
 			if g.fermata.wi() >= 0:
 				out.append(["fermata", "Home ship: the Fermata"])
+			for id in g.yards.PLACES:
+				out.append(["line:" + id, "Old freight line: %s" % str(g.line.STATIONS[id].name)])
 			for id in g.dens.DENS:
 				if g.dens.si_of(id) >= 0:
 					out.append(["den:" + id, "Criminal base: %s" % str(g.dens.DENS[id].name)])
@@ -422,6 +424,11 @@ func _place(key: String) -> bool:
 		"fermata":
 			_travel(g.fermata.wi())
 			return _inside(ex.FERMATA, (g.fermata.dock_opts() as Dictionary).merged({"wi": g.fermata.wi()}), "fermata")
+		"line":                                  # opens it, if it was still shut
+			if not g.line.open(id):
+				g.story.st().flags[g.line.STATIONS[id].flags[0]] = true
+			_travel(g.yards.wi_of(id))
+			return _inside(ex.LINE, (g.yards.dock_opts(id) as Dictionary).merged({"wi": g.yards.wi_of(id)}), "line")
 		"mother", "den":
 			var den := kind == "den"
 			var m: Dictionary = g.dens.one(id) if den else g.mothers.by_id(id)

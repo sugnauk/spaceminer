@@ -142,6 +142,11 @@ func _draw_inner():
 			var fq := to_map(q[0])
 			if inside(fq):
 				ci.draw_circle(fq, maxf(1.5, float(q[1]) * s), g.fermata.COL, true, -1.0, true)
+	for m in g.yards.here(wi):
+		for q in g.yards.layout(str(m.model)).solid.slice(0, 30):
+			var yq := to_map((m.p as Vector2) + Vector2(q[0], q[1]))
+			if inside(yq):
+				ci.draw_circle(yq, maxf(1.5, float(q[2]) * s), g.yards.COL if m.open else Color(g.yards.COL, 0.45), true, -1.0, true)
 	for m in g.dens.here(wi):
 		if g.dens.found(str(m.id)):
 			for q in g.dens.layout(str(m.model)).solid.slice(0, 24):
@@ -173,6 +178,7 @@ func _draw_inner():
 			q = c + (q - c).normalized() * (R - 5.0)
 			pc2.a = 0.55
 		ci.draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0, true)
+	g.watch.draw_map(self, wi)
 	# charted debris fields (orbit_junk.gd): small hollow squares
 	for f in g.junk.marks(wi):
 		var fq := to_map(f.p)
