@@ -1,5 +1,5 @@
 extends Node2D
-## Galaxy at Large main node: owns the save state (S), runs the simulation loop and
+## Interstellar Contractor main node: owns the save state (S), runs the simulation loop and
 ## exposes helpers and player commands to the modules in res://src.
 
 const DB = preload("res://src/core/db.gd")
@@ -802,7 +802,7 @@ func _ready():
 		if not smoke and not dev_flags:
 			guided.on_begin(loaded)
 		if not smoke:
-			ui.notify(("Welcome back to Galaxy at Large " if loaded else "Welcome to Galaxy at Large ") + version_label(), UI.C_ACC, 15.0)
+			ui.notify(("Welcome back to Interstellar Contractor " if loaded else "Welcome to Interstellar Contractor ") + version_label(), UI.C_ACC, 15.0)
 			ups.tell_refund()
 		if float(S.get("plans_refund", 0.0)) > 0.0:
 			# v0.66: a save from before research was removed

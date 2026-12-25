@@ -2,7 +2,7 @@
 
 The full per-system notes. Search it (`grep -i <word>`) instead of reading it whole. Which file does what: `docs/MAP.md`. One entry a line, so two pull requests rarely touch the same line.
 
-Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Keep it current alongside CLAUDE.md when you add or move a system.
+Interstellar Contractor (repo `spaceminer`, old names Galaxy at Large and Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Keep it current alongside CLAUDE.md when you add or move a system.
 
 ## Layout
 
@@ -106,7 +106,7 @@ Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel spac
 | `art/voxel/pipeline/gun_mods.py` | Gun attachments: 12 models in gun cells, where each gun takes them (`MOUNTS`), each gun's colours (`livery()`) and every pose a gun is drawn in. Writes data only (`assets/voxel/gun_mods.json`), no pictures: the game puts them on the gun's own model as it runs. Run it after adding a gun or moving a pose in `guns.py` |
 | `art/voxel/pipeline/guns.py` | Personal guns (`Gun` DSL in gun-local cells): every gun in `gun_data.gd WEAPONS` as the shop model `vx_gun_*`, wall model `vx_int_gun_*`, held `vx_chr_gun_*`, lowered `vx_chr_gunlow_*`, slung across the back `vx_chr_gunback_*`/`gunback2_*` (big guns) and holstered `vx_chr_gunhip_*` (sidearms). Built at 2x character resolution: the manifest's `"fine": 0.5` makes `voxel.gd put()` scale it down by itself (suits in `suits.py` use it too) |
 | `godot/shaders/`, `godot/assets/` | Shaders; music, sfx, fonts, brand, voxel models |
-| `tools/` | `content.py` (data), `release.py` (CI release), `audio.py` (generated sound), `brand_render.py` (icon) + `brand_scenes.py` (loading screens and title) + `brand.py` (puts them together: `SCREENS`, icons, logo, boot picture, and the web page's copy in `godot/web/shell.html`; Blender needed: `pip install bpy scipy`), `foot_sweep.sh`, `test.sh` |
+| `tools/` | `content.py` (data), `release.py` (CI release), `audio.py` (generated sound), `brand_logo.py` (logo and icon) + `brand_render.py` (their shared Blender helpers) + `brand_scenes.py` (loading screens and title) + `brand.py` (puts them together: `SCREENS`, icons, logo, boot picture, and the web page's copy in `godot/web/shell.html`; Blender needed: `pip install bpy scipy`), `foot_sweep.sh`, `test.sh` |
 | `tests/fixtures/` | Old saves for migration tests |
 | `changes/` | Patch-note fragments (one per PR) |
 | `DEVELOPMENT_ROADMAP.md` | Design history per stage; read only the section you need |

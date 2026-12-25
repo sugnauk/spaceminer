@@ -20,6 +20,7 @@ var shade: ColorRect
 var holder: Control
 var focus_first: Button
 var fade := 0.0
+var built_for := 0.0    # height of the view the title screen was laid out for
 
 func _init(game, owner_ui):
 	g = game
@@ -27,6 +28,9 @@ func _init(game, owner_ui):
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
+	resized.connect(func():
+		if visible and mode == "title" and absf(size.y - built_for) > 1.0:
+			_build())
 
 func active() -> bool:
 	return mode != ""
@@ -153,39 +157,52 @@ func _build_title():
 	add_child(grad)
 	holder = VBoxContainer.new()
 	holder.set_anchors_preset(Control.PRESET_LEFT_WIDE)
+	# the logo is as wide as the buttons under it, and the column fits the
+	# height of the view: a phone has 360 units of it, a small window 540
+	var tall: float = size.y if size.y > 0.0 else 540.0
+	var small := tall < 450.0
+	var w := clampf(tall * 0.52, 260.0, 440.0)
+	built_for = tall
 	holder.offset_left = 64
-	holder.offset_right = 64 + 440
+	holder.offset_right = 64 + w
 	holder.alignment = BoxContainer.ALIGNMENT_CENTER
-	holder.add_theme_constant_override("separation", 8)
+	holder.add_theme_constant_override("separation", 6 if small else 8)
 	add_child(holder)
-	var logo: TextureRect = ui.logo_rect(420)
-	holder.add_child(logo)
+	holder.add_child(ui.logo_rect(w))
 	var tag: Label = ui.lbl("EXPLORE   ·   TRADE   ·   FIGHT   ·   GO ROGUE", 8, ui.C_CYAN)
 	tag.add_theme_font_override("font", ui.ui_caps)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.visible = not small      # wider than a phone's buttons
 	holder.add_child(tag)
-	holder.add_child(ui.spacer(14))
+	if not small:
+		holder.add_child(ui.spacer(6))
 	var has_save: bool = FileAccess.file_exists(g.saver.here())
 	if not g.saver.newer.is_empty():
 		holder.add_child(ui.wrap_lbl("Your save is from a newer version of the game, so it can't be opened here. It has not been changed: update the game to play it. " +
-			("Continue plays the game you started on this version." if has_save else "Until then you can start a new game, which is saved separately."), 8, Color("#ffce69"), 440))
+			("Continue plays the game you started on this version." if has_save else "Until then you can start a new game, which is saved separately."), 8, Color("#ffce69"), w))
 		holder.add_child(ui.spacer(6))
 	focus_first = null
 	if has_save:
-		holder.add_child(_ship_card(Vector2(150, 84)))
-		holder.add_child(_menu_btn("CONTINUE", "play", "", func(): _start(), true))
-		holder.add_child(_menu_btn("NEW GAME", "race", "Back up this save and start fresh", func(): ui.confirm_fresh()))
+		var bits := _save_summary().split("  •  ")
+		holder.add_child(_menu_btn("CONTINUE", "play", "%s  •  %s" % [bits[0], bits[1]], func(): _start(), true))
+		holder.add_child(_menu_btn("NEW GAME", "race", "", func(): ui.confirm_fresh()))
 	else:
-		holder.add_child(_menu_btn("START", "play", "Your corporation's first prospecting licence", func(): _start(), true))
-	holder.add_child(_menu_btn("SETTINGS", "gear", "Audio, display, accessibility and controls", func(): open_window("settings")))
+		holder.add_child(_menu_btn("START", "play", "", func(): _start(), true))
+	holder.add_child(_menu_btn("SETTINGS", "gear", "", func(): open_window("settings")))
 	if OS.get_name() != "Web":
 		holder.add_child(_menu_btn("QUIT", "power", "", func(): get_tree().quit()))
-	holder.add_child(ui.spacer(26))
+	if not small:
+		holder.add_child(ui.spacer(12))
 	var hint: Label = ui.lbl(("A to continue  •  Start for settings" if g.controls.shown_device() == "pad" else "Enter to continue  •  Esc for settings") if not g.touch else "Tap a button to begin", 8, ui.C_DIM)
+	hint.visible = not small     # no height left for it with a save's four buttons
 	holder.add_child(hint)
-	# version, bottom-left
+	# version, bottom-left; bottom-right on a phone, clear of the buttons
 	var ver: Label = ui.lbl(g.version_label(), 8, Color(ui.C_DIM, 0.8))
 	ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	ver.position = Vector2(64, -28)
+	if small:
+		ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+		ver.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	ver.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(ver)
 
@@ -251,23 +268,6 @@ func _build_pause():
 	side.add_child(fill)
 	side.add_child(ui.lbl(g.version_label(), 8, Color(ui.C_DIM, 0.7)))
 
-## Your ship as it flies today, on a lit plate beside its name and your
-## career so far.
-func _ship_card(px: Vector2) -> Control:
-	var hull: Dictionary = g.db.hull(int(g.S.hull_id))
-	var bits := _save_summary().split("  •  ")
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	var thumb: Texture2D = g.vworld.hull_thumb(int(g.S.hull_id), Vector2i(px * 1.5)) if g.vworld else null
-	row.add_child(Page.plate(ui.vicon(thumb, px), Style.NEON, px + Vector2(8, 8)))
-	var who: Label = ui.title_lbl(str(hull.get("name", bits[0])).to_upper(), 13, ui.C_TEXT)
-	var where: Label = ui.lbl(str(g.db.planets[int(g.S.current)].name), 8, ui.C_CYAN)
-	var what: Label = ui.lbl("%s  •  %s" % [bits[1], bits[2]], 8, ui.C_GOLD)
-	var col: VBoxContainer = ui.vbox([who, where, what])
-	col.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(col)
-	return row
-
 ## Big menu button: voxel icon and caps label on the left, an optional dim
 ## subtitle on the right, lit ice white when hovered or focused.
 func _menu_btn(text: String, icon: String, sub: String, cb: Callable, first := false) -> Button:
@@ -276,7 +276,7 @@ func _menu_btn(text: String, icon: String, sub: String, cb: Callable, first := f
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.icon = Style.icon(icon, ui.C_ACC, 2)
 	b.add_theme_constant_override("h_separation", 12)
-	b.custom_minimum_size = Vector2(0, 44)
+	b.custom_minimum_size = Vector2(0, 40 if mode == "title" and size.y < 450.0 else 44)
 	b.add_theme_font_override("font", ui.ui_caps)
 	b.add_theme_font_size_override("font_size", ui.fs(16) - (2 if mode == "title" else 5))
 	b.add_theme_color_override("font_color", Color.WHITE)
