@@ -15,6 +15,7 @@ extends RefCounted
 ## Where they hang: planets/city_adverts.gd and stations/hall_adverts.gd.
 ## The words: ad_copy.gd.
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const Copy := preload("res://src/art/ad_copy.gd")
 const Banners := preload("res://src/art/banners.gd")
 const WallPaint := preload("res://src/art/wall_paint.gd")
@@ -716,5 +717,5 @@ static func compose(frame: String, spec: Dictionary) -> Dictionary:
 					data[top + 1] = 0
 					data[top + 3] = 0
 	var s: Dictionary = man.duplicate()
-	s.tex = ImageTexture.create_from_image(Image.create_from_data(tw, int(b.th), false, Image.FORMAT_RGBA8, data))
+	s.tex = Packed.of(Image.create_from_data(tw, int(b.th), false, Image.FORMAT_RGBA8, data), mw, int(b.th), int(man.depth))
 	return s

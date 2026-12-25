@@ -17,7 +17,26 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home]
+	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home, test_packed_models]
+
+## The browser's quarter-size models (art/packed_tex.gd) hold every voxel: one
+## row, two rows, a corner that carries flags, one that is solid.
+func test_packed_models():
+	var Packed = load("res://src/art/packed_tex.gd")
+	for n in ["vx_ship_scythe", "vx_gb_ray_skin", "vx_city_fountain_f3", "vx_dp_levi_skull", "vx_ad_board", "vx_war_dreadnought_bare", "vx_chr_arms_aegis_low", "vx_cup_post", "vx_int_food_coffee"]:
+		var path: String = "res://assets/voxel/%s.png" % n
+		var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/%s.json" % n))
+		var im: Image = Packed.read_file(path)
+		ok(im != null, "%s can be read without the graphics card" % n)
+		if im == null:
+			continue
+		var small: Image = Packed.pack(im, int(s.w), int(s.h), int(s.depth))
+		ok(small != null and small.get_width() <= Packed.WIDE * 1.1 and small.get_data_size() < im.get_data_size() * 0.3, "%s packs small" % n)
+		var want := Image.create_empty(im.get_width(), im.get_height(), false, Image.FORMAT_RGBA8)
+		var map := Rect2i(0, 0, int(s.w), int(s.h))
+		want.blit_rect_mask(im, im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i.ZERO)      # nothing in what is empty
+		want.blit_rect(im, map, Vector2i.ZERO)
+		ok(Packed.unpack(small, int(s.w), int(s.h), int(s.depth)).get_data() == want.get_data(), "%s comes back voxel for voxel" % n)
 
 func test_air_rows():
 	var lost: Array = []

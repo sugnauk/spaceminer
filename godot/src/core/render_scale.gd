@@ -8,8 +8,9 @@ extends Node
 ##   auto  - starts at native and steps down (1.5x, then 1x) while frames
 ##           run long in play, so slow machines settle near 60fps by
 ##           themselves; it never steps back up during a session
-## On a phone the shell itself stops at 2 pixels per page pixel (1.5, then 1,
-## after the browser took the graphics away), unless the setting is full.
+## On a phone the shell itself starts at 1.5 pixels per page pixel, and at 1 for
+## two weeks after the browser took the graphics away; once play is smooth this
+## node lets it go up to 2 (raise()). The setting full goes past that.
 ## Desktop builds ignore all of this.
 
 const SLOW_MS := 19.0        # average frame above this (about 52fps) is slow
@@ -22,6 +23,7 @@ var acc := 0.0
 var n := 0
 var wait := SETTLE
 var steps := 0               # auto: how many times it has stepped down
+var raised := false
 
 func _init(game):
 	g = game
@@ -29,6 +31,26 @@ func _init(game):
 
 func _ready():
 	apply()
+	var b = bridge()
+	if b and int(b.losses) > 0 and str(g.settings.get("air", "full")) == "full":
+		g.settings["air"] = "light"       # full keeps copies of the whole screen
+
+## A phone or tablet's browser: little graphics memory (docs/SYSTEMS.md,
+## "Starting in a browser").
+static var _phone = null
+static func phone() -> bool:
+	if _phone == null:
+		_phone = false
+		if OS.has_feature("web"):
+			var b = JavaScriptBridge.get_interface("bbRender")
+			_phone = b != null and bool(b.phone)
+	return _phone
+
+## The graphics went while playing and the page started over by itself: skip
+## the start menu, once.
+func resuming() -> bool:
+	var b = bridge()
+	return b != null and bool(b.resume)
 
 func bridge() -> JavaScriptObject:
 	if not web:
@@ -85,7 +107,12 @@ func _process(dt: float):
 	var avg := acc / n * 1000.0
 	acc = 0.0
 	n = 0
-	if avg > SLOW_MS:
+	if avg <= 17.5 and not raised and phone():
+		raised = true
+		wait = SETTLE
+		bridge().call("raise")
+	elif avg > SLOW_MS:
+		raised = true
 		var cur := ratio()
 		var next := 1.5 if cur > 1.6 else 1.0
 		set_cap(next)

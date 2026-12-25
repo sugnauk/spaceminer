@@ -21,6 +21,7 @@ extends RefCounted
 ## itself (companions.gd step_crew). What spreads, and the rooms, their air and
 ## their doors, are flight/spread.gd: it goes on while you walk about in here.
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const Spread := preload("res://src/flight/spread.gd")
 const HullMarks := preload("res://src/art/hull_marks.gd")
 const Voxel := preload("res://src/art/voxel.gd")
@@ -436,7 +437,7 @@ func floor_name(v, st: Array) -> String:
 		for h in here:
 			bite(q, st[1], h.p, float(h.r), int(h.w.s), float(h.w.t) < 60.0)
 		var s: Dictionary = (v.sprite(str(st[0])) as Dictionary).duplicate()
-		s.tex = ImageTexture.create_from_image(Image.create_from_data(int(q.w) * (1 + int(q.d)), int(q.h), false, Image.FORMAT_RGBA8, q.px))
+		s.tex = Packed.of(Image.create_from_data(int(q.w) * (1 + int(q.d)), int(q.h), false, Image.FORMAT_RGBA8, q.px), int(q.w), int(q.h), int(q.d))
 		v.sprites[nm] = s
 	return nm
 
@@ -445,7 +446,7 @@ static func read(v, nm: String):
 	var s = v.sprite(nm)
 	if s == null or not s.get("volume_atlas", false):
 		return null
-	var im: Image = (s.tex as Texture2D).get_image()
+	var im: Image = Packed.pixels(s.tex)
 	if im == null or im.is_empty():
 		return null
 	if im.is_compressed():

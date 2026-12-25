@@ -18,6 +18,7 @@ extends RefCounted
 ## ([x, y, height], like fit_gun). Models: art/voxel/pipeline/gear_legs.py
 ## (gear), docking.py (fire).
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
 const KithShips := preload("res://src/factions/kith_ships.gd")
@@ -82,7 +83,7 @@ static func spec(v, model: String) -> Dictionary:
 		s = v.sprite(Parts.body_of(v, model))
 	var u: float = Voxel.VOXEL * float(s.get("fine", 1.0))
 	var k := clampf(sz.y / (84.0 * Voxel.VOXEL), 0.45, 0.8)
-	var img: Image = s.tex.get_image() if s.get("volume_atlas", false) else null
+	var img: Image = Packed.pixels(s.tex) if s.get("volume_atlas", false) else null
 	if img != null and img.is_compressed():
 		img.decompress()
 	var legs: Array = []
