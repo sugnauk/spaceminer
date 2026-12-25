@@ -1251,7 +1251,6 @@ func apply_touch():
 	ui.portrait.theme = ui.theme_res
 	ui.touch_ctrl.visible = t
 	ui.alerts.visible = not t
-	ui.title_sub.visible = not t      # makes room for the speed over the ship
 	radar_lbl.visible = not t
 	weapon.visible = not t
 	prompts.visible = not t
