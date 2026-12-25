@@ -597,7 +597,7 @@ func _ram(b: Dictionary):
 			return
 
 func _trample(b: Dictionary, way: Vector2):
-	if h.me().distance_to(b.p) < 20.0 and float(s.player.roll) <= 0.0:
+	if h.me().distance_to(b.p) < 20.0 and not s.rolls.dodged():
 		s.hurt_player(18.0 * float(s.td().dmg), b.p, true)
 		s.player.p = s.move(h.me(), way.orthogonal() * 22.0, 7.0)
 		b.cool = 0.9

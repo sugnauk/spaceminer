@@ -505,7 +505,7 @@ func again():
 	want_shut = 0.0
 	brain.stop()
 	brain.recent = []
-	brain.edge = 0.0
+	sc.rolls.edge = 0.0
 	wary = 0
 	lake.freeze(h.field.get_center(), 4000.0)
 	lake.mercy = 4.0
@@ -544,7 +544,6 @@ func wake(b: Dictionary):
 func step(dt: float, off: bool):
 	t += dt
 	flash = maxf(0.0, flash - dt * 6.0)
-	brain.step(dt)
 	reel = maxf(0.0, reel - dt)
 	_waves_step(dt)
 	gape = move_toward(gape, want_gape, dt * 3.4)

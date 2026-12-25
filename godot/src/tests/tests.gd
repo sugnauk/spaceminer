@@ -143,6 +143,7 @@ const GROUPS := {
 	"giants": "res://src/tests/tests_giants.gd",
 	"museum": "res://src/tests/tests_museum.gd",
 	"harbour": "res://src/tests/tests_harbour.gd",
+	"line": "res://src/tests/tests_line.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
 	"hollow": "res://src/tests/tests_hollow.gd",
 	"relay": "res://src/tests/tests_relay.gd",

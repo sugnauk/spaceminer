@@ -2,6 +2,32 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.350.0 (2026-12-25)
+
+- Small animals now warn you in all nine giant boss fights. They feel a blow coming and get out of its way, so watch where they run.
+- On foot: lizards round the Great worm, lopers round the Hillback, waddlers on the ice of the Ice kraken, jellies that light up under the Storm ray, small crabs round the Volcano crab, and birds in the crown of the Stiltwalker.
+- In space: a shoal swims beside the Moon worm, the Nebula leviathan and the Ring eel, and keeps to where they won't strike.
+- The dodge roll on foot has real weight: you push off hard, land with a thud, and need a moment to get up. Nothing can hurt you while you roll, but a hit can land while you get up, so pick your moment.
+- Roll at the last moment and it pays, in every fight: time slows for a beat, you get stamina back, and your shots hit harder for two seconds while you glow gold. Rolling early still keeps you safe, but earns nothing.
+- Your armour's weight sets your roll. Light suits roll far and are up at once, medium ones sit in between, and heavy ones roll short and get up slowly. Your inventory shows which one you have.
+- In heavy armour a roll knocks down the people in its way.
+- Press roll a little early and it comes as soon as you are back on your feet.
+- The birds are redrawn: gulls, jungle macaws and city pigeons with real wings, tails and feet, and they glide between wingbeats
+- Small fish now swim in the lakes, rivers and harbours of outposts and wild sites that had none
+- 22 stations each have a tower of their own, on deck and from space, instead of one shared by their whole faction
+- Clans: an armoured keep at Clan Hold, a blast furnace at Anvil, refinery stacks at Cinder, a mine's winding gear at Ironwake and a ship's bridge at Foundry
+- Concord: an ore house at Ember Verge, a glass winter garden at Glacier Drift, a domed bank at Highbank and a grand hotel with roof pools at Aurora Expanse
+- Vharr: a crown of ribs at Vharr Hive, stacked cells at Keth, grown crystal at Silith, a nursery ramp at Broodfall and a turning tower at Vharr Gate
+- Independent: a flight school at Kepler Reach, a town hall at Haven, an abbey at Eidolon Rift, a great dish at Farwatch, homes in a cooling tower at Abandoned Works, a look-out at Crossroads, a lighthouse at Pale Reach and a toll house at The Narrows
+- The Works: a repair yard shut for thirty years drifts at Abandoned Works. Three missions for Hobb Tarrant take it back, and the last one asks who it should mend
+- Open, it is a station of its own to dock at and walk through, with a plate forge, cranes over the slip, robots at work and Posy Lund at the desk
+- Posy mends any ship you own, wherever you left it, and fits the usual upgrades to it without you flying it there
+- The first lane of the old freight line runs from The Works to your home base: one jump, no fuel, no toll. Haulers and freighters you aren't flying earn on it, and the money waits at home
+
+## v0.349.1 (2026-12-25)
+
+- New versions reach the website much sooner: code is now tested once instead of three times.
+
 ## v0.349.0 (2026-12-25)
 
 - Adverts are built in the game's own blocks now: neon drawings on dark panels in the capitals, block boards like the shop signs in stations and at outposts.

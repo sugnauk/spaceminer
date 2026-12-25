@@ -53,6 +53,10 @@ func draw_more(_v):
 func map_pois(_f: int) -> Array:
 	return []
 
+## Do the makers advertise here?
+func adverts() -> bool:
+	return true
+
 ## Where the parcel drones cross floor f.
 func flyway(f: int) -> Vector2:
 	return at(f, 0.0, FLOORS[f].grid.h * 0.5)
@@ -117,7 +121,8 @@ func build():
 	shop_signs.build()
 	ads = StationAds.new(self)
 	ads.build()
-	HallAdverts.new(self).build()
+	if adverts():
+		HallAdverts.new(self).build()
 	door = hangar_lift().p
 	_sort_cells()
 

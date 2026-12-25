@@ -76,6 +76,7 @@ const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
 const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const FoeCompany := preload("res://src/onfoot/foe_company.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
+const Rolls := preload("res://src/onfoot/rolls.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -101,9 +102,6 @@ const SHIP_SLOT := 56                 # the ship floorplan's hull tint (ship_lay
 const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on tile edges
 const ZOOM := 3.4
 const SPEED := 112.0
-const ROLL_T := 0.32
-const ROLL_CD := 0.9
-const ROLL_SPEED := 300.0
 const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
 const OUT_T := 6.0               # and in your hands, muzzle down, this long after that
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
@@ -283,6 +281,7 @@ var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
+var rolls = Rolls.new(self)          # the dodge roll: how far, how safe, what a close one pays (rolls.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -975,7 +974,7 @@ func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func _process(dt: float):
 	if g == null:
 		return
-	dt = duel.slow(feel.slow(dt))
+	dt = rolls.slow(feel.slow(dt))
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -1001,6 +1000,7 @@ func _process(dt: float):
 	robots.step(dt)
 	wreckers.step(dt)
 	company.step(dt)
+	rolls.step(dt)
 	duel.step(dt)
 	tricks.step(dt)
 	pair.step(dt)
@@ -1149,9 +1149,8 @@ func step_player(dt: float):
 	# still moving.
 	var dir: Vector2 = Gait.ease_move(player, raw, dt)
 	player.stick_aim = stick.length() > 0.2
-	if float(player.roll) > 0.0:
-		player.roll = float(player.roll) - dt
-		p = move(p, player.roll_dir * ROLL_SPEED * dt, 7.0)
+	if rolls.busy():
+		p = rolls.move(p, dt)
 	else:
 		player.moving = dir.length() > 0.02
 		if player.moving:
@@ -1306,7 +1305,7 @@ func player_pose() -> String:
 	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
-	if float(player.roll) > 0.0:
+	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled())
 	if pose.begins_with("act:"):
 		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
@@ -1369,24 +1368,22 @@ func _unhandled_input(e: InputEvent):
 					swapped()
 				break
 
-## A fight you learn: rolls come sooner, and one asked for early still comes.
+## A fight you learn, where every close dodge slows time.
 func quick_rolls() -> bool:
 	return duel.live()
 
 func roll():
 	if duel.holds():
 		return
-	if quick_rolls() and (float(player.roll) > 0.0 or float(player.roll_cd) > 0.0):
-		duel.keep_roll = Duel.ROLL_KEEP      # asked for a little early: it comes as soon as it can
+	if rolls.busy():
+		rolls.keep = Rolls.KEEP      # asked for a little early: it comes as soon as it can
 		return
-	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0 or SiteOffer.laden(self):
+	if SiteOffer.laden(self):
 		return
 	if not spend_dodge(g.personal.ROLL_STAMINA):
 		return
 	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
-	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
-	player.roll = ROLL_T
-	player.roll_cd = ROLL_CD if not quick_rolls() else Duel.ROLL_CD
+	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
 ## when the reload ends, a part-used magazine kept for the next one. With
@@ -1487,6 +1484,8 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
+	if rolls.busy():
+		return false
 	if pair.out:
 		return pair.attack()
 	if might.busy():
@@ -1585,7 +1584,7 @@ func grenades() -> int:
 
 ## Throw one of your grenades (the kind you picked, boosts.gd) at the cursor (ahead of you on a pad).
 func grenade() -> bool:
-	if grenades() <= 0 or dead or float(player.roll) > 0.0:
+	if grenades() <= 0 or dead or rolls.busy():
 		if grenades() <= 0 and t - float(player.get("nade_warn", -9.0)) > 2.0:
 			player.nade_warn = t
 			g.notify("The Bloom pack is growing a new flower: %d seconds" % ceili(g.boosts.grow) if g.boosts.nade() == "bloom" else g.controls.fill("No %ss: field supplies shops sell them, and {nade_next} changes grenade" % g.boosts.nade_name(g.boosts.nade()).to_lower()), Color("#ffb347"))
@@ -1792,7 +1791,7 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func melee() -> bool:
 	if pair.toggle() or might.press():
 		return false
-	if melee_cd > 0.0 or dead or float(player.roll) > 0.0:
+	if melee_cd > 0.0 or dead or rolls.busy():
 		return false
 	melee_cd = float(MELEE.cd)
 	g.audio.play("clamp", Vector2.ZERO, -2.0)
@@ -1834,7 +1833,10 @@ func alert_near(p: Vector2, r: float, room := -1):
 
 ## air: drone fire and blasts, which cover doesn't stop.
 func hurt_player(dmg: float, from: Vector2, air := false):
-	if dead or float(player.roll) > 0.0 or duel.calm():
+	if dead or duel.calm():
+		return
+	if rolls.going():
+		rolls.missed(dmg, from)
 		return
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
@@ -2369,6 +2371,8 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		if dmg < 0.0:
 			return
 		blast = true                           # its own plate decides, not what it stands behind
+	elif mine:
+		dmg *= rolls.bonus()
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -4198,6 +4202,7 @@ func draw_room(v):
 	elif not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
+		rolls.draw(v)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin())
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
@@ -4247,6 +4252,13 @@ func ground_lift(_p: Vector2) -> float:
 func draw_enemy(v, e: Dictionary):
 	if duel.owns(e):
 		return                             # duel.gd draws it
+	var over: float = rolls.fallen(e)
+	if over > 0.0:
+		rolls.lay(v, e, over, draw_up.bind(v, e))
+	else:
+		draw_up(v, e)
+
+func draw_up(v, e: Dictionary):
 	var z := ground_lift(e.p)
 	var tn := Color(0, 0, 0.6 * float(e.hit), 1)
 	var role := str(e.get("role", ""))
@@ -4465,7 +4477,7 @@ func hud_tiles() -> Array:
 	var out: Array = [
 		{"icon": "grenade", "name": "Grenade" if g.boosts.nade() == "frag" else g.boosts.nade_name(g.boosts.nade()).get_slice(" ", 0), "col": Color("#8fe07a") if g.boosts.nade() == "frag" else Color(str(g.boosts.ITEMS[g.boosts.nade()].col)), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
 		{"icon": "melee", "name": "Strike", "col": Style.CYAN, "key": c.label("melee"), "cd": snappedf(melee_cd / float(MELEE.cd), 0.1)},
-		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / ROLL_CD, 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
+		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
 	if pair.key != "":
 		out.remove_at(1)
 		out.append_array(pair.tiles())
