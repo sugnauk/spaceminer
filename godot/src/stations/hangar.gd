@@ -695,11 +695,6 @@ func build_bays():
 			for lx in cols:
 				lamps.append(Vector2(c.x + float(lx) * T, y * T))
 			y += float(lamp.every)
-		# a fuel cart by the walkway
-		var fc := Vector2((x0 + bw - 1.1) * T, (BAY_D - 1.9) * T)
-		if b != bay:
-			props.append(["vx_int_fuel_cart", fc, 0.0, SLOT, 0.0, fc.y])
-			solids.append(Rect2(fc - Vector2(12, 7), Vector2(24, 14)))      # your bay's cart drives (hangar_ops.gd)
 	for x in [0, W - 1]:
 		props.append([Vary.tile("vx_int_wall_back", x, 0, 24), Vector2((x + 0.5) * T, -4.5), 0.0, SLOT, 0.0, -4.5])
 
@@ -961,7 +956,7 @@ func _process(dt: float):
 			baked_scale = Vector2.ZERO      # re-bake with the cutaway deck
 			g.audio.play("tick", Vector2.ZERO)
 			if ops != null:
-				ops.arrived()               # the fuel cart and a hand come out
+				ops.arrived()               # a hand comes out with the fuel hose
 	step_doors(dt)
 	if launch >= 0.0 and fly == null:
 		var was := launch

@@ -141,8 +141,8 @@ func _lane(s: int):
 				_prop("vx_bd_rack", p)
 				_prop("vx_bd_rack_v2", p + Vector2(0, 34))
 			2:
-				_prop("vx_int_fuel_cart", p + Vector2(-30, 0))
-				_prop("vx_int_fuel_cart", p + Vector2(28, 14), PI)
+				_prop("vx_int_crates", p + Vector2(-30, 0))
+				_prop("vx_int_clut_canisters", p + Vector2(28, 14))
 			3:
 				_prop("vx_bd_tanks", p + Vector2(18, 0))
 				_prop("vx_int_clut_barrels", p + Vector2(-44, 8))

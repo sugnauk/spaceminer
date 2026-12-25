@@ -54,7 +54,7 @@ const NAMES := {
 	"gilt": {"a": "Exchange court", "b": "Lantern market", "c": "Silk row", "d": "Chandlers' quay", "e": "Free yards", "q": "The lofts"},
 	"": {"a": "Town square", "b": "Mess row", "c": "Stores", "d": "Shipworks", "e": "Workshops", "q": "Habs"}}
 const SCATTER := {"a": ["planter", "bench", "vend", "tree", "planter", "bench", "tree"], "b": ["planter", "stall", "cart_food", "table", "bench", "vend", "planter"], "c": ["planter", "bench", "plant", "stall"],
-	"d": ["cargo", "cart", "barrels", "rack"], "e": ["cargo", "loader", "barrels", "rack", "cases"], "q": ["planter", "bench", "green", "tree", "table"]}
+	"d": ["cargo", "cases", "barrels", "rack"], "e": ["cargo", "loader", "barrels", "rack", "cases"], "q": ["planter", "bench", "green", "tree", "table"]}
 
 var shape := "colony"
 var plan: Dictionary = {}
@@ -775,7 +775,7 @@ func _bay(i: int):
 		if i == my_dock():
 			add_prop("vx_lf_%s_post" % b.kit, b.post(), HALL_SLOT, 0.0, Vector2(14, 10))
 		var put := 0                      # freight standing by, at the side where there is room
-		for c in [[1.0, "cases", -34.0], [1.0, "cart", 22.0], [-1.0, "cases", -34.0], [-1.0, "cart", 22.0]]:
+		for c in [[1.0, "cases", -34.0], [1.0, "barrels", 22.0], [-1.0, "cases", -34.0], [-1.0, "barrels", 22.0]]:
 			var q: Vector2 = b.r.get_center() + Vector2(float(c[0]) * (b.r.size.x * 0.5 + 34.0), float(c[2]))
 			var tl := _tiles(q)
 			if put < 2 and ch(floori(tl.x), floori(tl.y)) in ["+", "=", "-"] and not blocked(q, 22.0) and not on_track(q):
@@ -971,8 +971,6 @@ func _thing(kind: String, p: Vector2):
 			add_prop("vx_int_rack", p, HALL_SLOT, 0.0, Vector2(26, 12))
 		"cases":
 			add_prop("vx_int_cover_cases", p, HALL_SLOT, 0.0, Vector2(32, 22))
-		"cart":
-			add_prop("vx_int_fuel_cart", p, HALL_SLOT, 0.0, Vector2(26, 16))
 		"loader":
 			add_prop("vx_int_loader_bot", p, HALL_SLOT, 0.0, Vector2(20, 16))
 		"barrels":
