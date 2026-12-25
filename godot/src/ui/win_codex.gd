@@ -243,7 +243,7 @@ func card(a: Dictionary) -> PanelContainer:
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var nm: Label = ui.lbl(str(a.name).to_upper(), 8, Color.WHITE if on else ui.C_DIM)
 	nm.add_theme_font_override("font", ui.ui_caps)
-	var sub := Feats.cat_of(a) + ("  ·  " + str(Feats.TIER_NAMES[tier]) if tier != "" else "") + "  ·  +%d XP" % int(Feats.xp_of(a))
+	var sub := Feats.cat_of(a) + ("  ·  " + str(Feats.TIER_NAMES[tier]) if tier != "" else "")
 	var info: VBoxContainer = ui.vbox([nm, ui.wrap_lbl(str(a.desc), 8, ui.C_TEXT if on else Color(ui.C_DIM, 0.8), 210), ui.lbl(sub, 8, Color(col, 0.85) if on else Color(ui.C_DIM, 0.7))])
 	var pr: Array = fe.progress_of(a)
 	if not on and pr.size() == 2 and float(pr[1]) > 1.0:

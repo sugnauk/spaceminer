@@ -363,8 +363,6 @@ func trip(r: Dictionary, convoy := false) -> Dictionary:
 	out.goods = got
 	r.trips = int(r.trips) + 1
 	r.earned = float(r.earned) + credits
-	if g.get("goals") != null:
-		g.goals.on_trade_trip(credits)
 	r.goods = int(r.goods) + got
 	r.stolen = int(r.stolen) + stolen
 	g.factions.change(fac, 0.6 if convoy else 0.3, "")

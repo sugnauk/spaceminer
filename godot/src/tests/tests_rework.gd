@@ -6869,7 +6869,6 @@ func test_economy_v26():
 			wb = i
 	ok(P.cost_mult(wb) > 15.0 and P.cost_mult(0) == 1.0, "costs: repairs and drive fuel scale with the hull (x%.1f for the Worldbreaker)" % P.cost_mult(wb))
 	ok(is_equal_approx(g.purchases.insure_fee(wb), roundf(float(g.db.hull(wb).price) * 0.1 / 10.0) * 10.0), "costs: an insurance claim is a tenth of the price")
-	ok(P.xp_for(8000.0, 2) < P.xp_for(8000.0, 0), "pay: XP per credit falls as pay rises, so levels keep their pace")
 	# career parity: every career within 40% of the rank's rate
 	var probe = preload("res://src/tests/balance_probe.gd").new(g, t)
 	for rank in range(5):
@@ -9193,14 +9192,12 @@ func test_codex_v27():
 	cx.mark_read("sys_ember")
 	ok(not cx.is_new("sys_ember"), "reading an entry clears its NEW mark")
 	# --- achievements from real career events
-	var xp0 := float(g.goals.state().xp) + float(g.goals.state().level) * 1e6
 	g.ladder.on_complete(g.ladder.make_offer(0))
 	var wo: Dictionary = g.ladder.make_offer(4)
 	g.ladder.on_complete(wo)
 	cx.scan()
 	ok(fe.unlocked("ladder_drone") and fe.unlocked("warlord1"), "combat ladder contracts unlock their rung achievements")
 	ok(cx.is_unlocked("thr_warlord_%d" % g.ladder.WARLORDS.find(str(wo.target))) and cx.st().warlords.size() == 1 and not fe.unlocked("warlord_all"), "the warlord you sank is logged by name")
-	ok(float(g.goals.state().xp) + float(g.goals.state().level) * 1e6 > xp0, "achievements pay XP")
 	for i in range(23):
 		g.bus.emit_event("ship_destroyed", {"who": "rust", "cls": "fighter", "p": Vector2.ZERO, "wi": 0, "by": "you"})
 	cx.scan()
@@ -9724,7 +9721,7 @@ func test_hub_reachability():
 		"cargo_insurance", "codex", "achievements", "settings", "controls", "contracts_onfoot", "back_room",
 		"law", "fines", "prison", "contraband", "companions", "crew", "haulers", "rentals", "mining_wing", "wingmen",
 		"dropship_crew", "rescue_calls", "merc_board", "mining_contracts", "crafting", "crafting_grid", "craft_goals", "craft_queue",
-		"nearest_bench", "insurance", "insurance_claim", "notifications", "away_report", "corp_level", "alerts", "base_plan",
+		"nearest_bench", "insurance", "insurance_claim", "notifications", "away_report", "alerts", "base_plan",
 		"hire", "trophies", "ore_line", "ships", "base_storage", "active_contracts", "plots", "logistics_overlay"]
 	var lost: Array = []
 	for f in audit:

@@ -777,8 +777,6 @@ func draw_grinder_readouts(w: Dictionary):
 			lines.append(["+" + g.fmt(float(ty.cr)) + " CR", Color("#ffd27a")])
 		if int(ty.stock) > 0:
 			lines.append(["+" + str(int(ty.stock)) + " to stock", Color("#9fe8ff")])
-		if float(ty.get("xp", 0.0)) > 0.0:
-			lines.append(["+" + str(int(ty.xp)) + " XP", Color("#7fe6ff")])
 		var wpx := 168.0
 		var hpx := 30.0 + 20.0 * lines.size() + (14.0 if queued > 0 else 4.0)
 		var r := Rect2(Vector2(-wpx * 0.5, 10.0), Vector2(wpx, hpx))
