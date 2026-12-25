@@ -562,6 +562,9 @@ func test_nest_heart():
 	for u in _uses(room, "artery"):
 		ok(_use(room, u), "an artery is cut")
 	ok(room.plates() == 1.0 and _use(room, _first(room, "finish")) and room.stopped and room.objective.done, "with all three cut it can be finished by hand")
+	ok(str(room.TOLD.heart[0]) in g.comms.said and g.codex.nest_done("heart") == 1, "the Voice says something about the heart you stopped, and something else next time")
+	g.codex.scan()
+	ok(g.codex.is_unlocked("lore_scent"), "and a job in a nest teaches you how they give orders")
 	ok(not room.leaving and room.dying >= 0.0 and "Get out" in room.objective_text(), "then the nest starts to die")
 	_run(room, 1.0)
 	ok(room.doors.all(func(d): return not room.blocked(d.p, 7.0)), "its doors hang open")

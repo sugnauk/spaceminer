@@ -589,16 +589,13 @@ func draw_more(v):
 		stores.draw(v)
 	var tr: Dictionary = trams[0]
 	for e in [-1.0, 1.0]:
-		_draw_car(v, float(tr.at) + e * CAR, TRACK * stop_side(0), _worn(1 + int(e > 0.0)))
+		_draw_car(v, float(tr.at) + e * CAR, TRACK * stop_side(0))
 	for i in range(express.size()):
 		for e in [-1.0, 0.0, 1.0]:
-			_draw_car(v, float(express[i]) + e * CAR, -TRACK * stop_side(0), _worn(i + 2 + int(e)))
-
-func _worn(i: int) -> Dictionary:
-	return car_ads[i % car_ads.size()] if not car_ads.is_empty() else {}
+			_draw_car(v, float(express[i]) + e * CAR, -TRACK * stop_side(0))
 
 ## A car nobody gets into.
-func _draw_car(v, s: float, off: float, worn := {}):
+func _draw_car(v, s: float, off: float):
 	var q := along(s, off)
 	if not visible_at(q[0], 180.0):
 		return
@@ -610,5 +607,4 @@ func _draw_car(v, s: float, off: float, worn := {}):
 		for x in [-36.0, 36.0]:
 			for e in [-4.25, 4.25]:
 				v.put(sk("vx_sm_tramdoor"), (q[0] as Vector2) + f * (x + e) * 1.5 + n * 17.8 * 1.5, q[1], 1.0, tint(HALL_SLOT), 9.0, o + (0.9 if n.y > -0.2 else -0.9))
-	Carriage.banners(v, worn, Carriage.KINDS.tram, q[0], q[1], 0.0, o + 1.0)
 	v.add_light(q[0], 44.0, 130.0, lamp_col, 0.5)
