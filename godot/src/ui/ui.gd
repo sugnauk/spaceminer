@@ -476,9 +476,6 @@ var tracker: PanelContainer
 var tracker_rows: VBoxContainer
 var alerts: VBoxContainer
 var alert_cards: Array = []
-var corp_row: HBoxContainer
-var corp_lbl: Label
-var corp_bar
 
 ## The Wristlink app a page belongs to ("" for none).
 func hub_of(t: String) -> String:

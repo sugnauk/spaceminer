@@ -695,8 +695,11 @@ func test_giant_end():
 	_run([sc, h, h.beast], 4.0)
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
-	var parts: Array = h.beast.loot()
-	ok(parts.size() >= 1 + (m.hunt.broken as Array).size() and str(parts[0].k) == "gw_ember", "a part for every piece you broke (%d)" % parts.size())
+	h.open_parts(l.p)
+	var parts: Array = sc.drops[-1].items
+	ok(sc.loot_ui != null and parts.all(func(i): return i.has("hid")) and h.beast.loot_at().is_empty(), "its parts are searched, and what you leave lies there")
+	sc.close_loot()
+	ok(parts.size() >= 1 + (m.hunt.broken as Array).size() and parts.any(func(i): return str(i.k) == "gw_ember"), "a part for every piece you broke (%d)" % parts.size())
 	var heads: Array = g.giants.heads()
 	ok(heads.size() == 1 and str(heads[0].name) == str(m.hunt.name) and g.giants.about(heads[0]).contains("Veteran"), "its head is yours: " + g.giants.about(heads[0]))
 	ok(str(g.home.trophies()[0]).contains(str(m.hunt.name)), "first on the trophy wall")

@@ -17,7 +17,16 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home, test_packed_models]
+	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home, test_packed_models, test_poster_sizes]
+
+## In a browser a poster is known by its size and never goes on the card whole.
+func test_poster_sizes():
+	var Packed = load("res://src/art/packed_tex.gd")
+	for n in ["mural_crab", "mem_corran", "you_home_back"]:
+		var path := "res://assets/posters/%s.webp" % n
+		var im: Image = Packed.source(path)
+		ok(im != null and Packed.size_of_file(path) == im.get_size(), "%s says its size without being loaded" % n)
+	ok(Packed.size_of_file("res://assets/posters/none.webp") == Vector2i.ZERO, "a missing poster has no size")
 
 ## The browser's quarter-size models (art/packed_tex.gd) hold every voxel: one
 ## row, two rows, a corner that carries flags, one that is solid.

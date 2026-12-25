@@ -58,10 +58,9 @@ extends RefCounted
 ##
 ## Galaxy 6.4, records and response:
 ##  * Who saw it (witness()): a police ship close by, the station's sensors
-##    or a gate's cameras up close, a working comms relay nearby, a passing
-##    pilot (half the time), else a patrol sweep with the local coverage as
-##    the chance, fading to nothing past the patrol lanes. A crime deep in a
-##    remote asteroid field goes unseen; one by a station never does. Every
+##    or a gate's cameras up close, a working comms relay nearby, the
+##    satellite ring round a safe area (attacks only), a passing pilot. A crime
+##    deep in a remote asteroid field goes unseen; an attack by a station never does. Every
 ##    record says who reported it.
 ##  * Local and faction-wide records: a warrant of 2+ under an authority
 ##    that belongs to a faction (Concord, Clans, Swarm) reaches every other
@@ -121,8 +120,8 @@ const POLICE_EYE := 1400.0         # a police ship this close always reports
 const STATION_EYE := 3000.0        # station sensors
 const GATE_EYE := 2500.0           # gate cameras
 const RELAY_EYE := 8000.0          # a working comms relay watches this far
-const TRAFFIC_EYE := 1500.0        # a passing pilot this close...
-const TRAFFIC_REPORT := 0.5        # ...calls it in this often
+const TRAFFIC_EYE := 1500.0        # a passing pilot this close calls it in
+const ATTACKS := ["assault", "murder", "police_assault", "police_kill", "piracy", "hunter_kill"]
 ## Faction-wide records: a warrant this high spreads to the authority's
 ## other systems, SPREAD_DROP levels lower, after SPREAD_TIME (x SPREAD_SLOW
 ## with no working relay in the system; a relay hack adds SPREAD_TIME).
@@ -283,14 +282,15 @@ func tell_wanted(si: int, before: int, icon: String, body: String):
 		"facts": level_facts(n, si), "secs": 7.0, "alarm": true})
 
 ## Would anyone report a crime at planet wi, position p?
-func witnessed(wi: int, p: Vector2) -> bool:
-	return witness(wi, p) != ""
+func witnessed(wi: int, p: Vector2, kind := "assault") -> bool:
+	return witness(wi, p, kind) != ""
 
 ## Who reports a crime at planet wi, position p ("" when nobody does).
-## Task 6.2: whoever's law runs here watches by its coverage (Clan and Swarm
-## patrols included); nobody watches where nobody patrols. Task 6.4: the
-## eyes are real things near you, and patrol sweeps fade out past the lanes.
-func witness(wi: int, p: Vector2) -> String:
+## Every eye is a real thing near you; nobody watches where nobody patrols.
+## Sensors, cameras and the satellite ring (flight/watch.gd) only know an
+## attack when they see one: anything quieter takes a patrol, a relay or a
+## passing pilot.
+func witness(wi: int, p: Vector2, kind := "assault") -> String:
 	var si: int = g.db.system_of(wi)
 	var cov: float = g.authority.coverage_at(wi, p)
 	if cov <= 0.0:
@@ -298,29 +298,26 @@ func witness(wi: int, p: Vector2) -> String:
 	for o in g.S.worlds[wi].get("warships", []):
 		if o.get("police", false) and o.p.distance_to(p) < POLICE_EYE:
 			return "a patrol"
+	var attack := kind in ATTACKS
 	var sp: Array = g.exchange.spots(wi) if g.get("exchange") != null else []
-	if not sp.is_empty() and g.universe.has_station(wi) and p.distance_to(Vector2(sp[0])) < STATION_EYE:
+	if attack and not sp.is_empty() and g.universe.has_station(wi) and p.distance_to(Vector2(sp[0])) < STATION_EYE:
 		return "station sensors"
-	if wi == g.universe.station_planet(si) and g.get("gates") != null:
+	if attack and wi == g.universe.station_planet(si) and g.get("gates") != null:
 		for gt in g.gates.of_system(si):
 			if p.distance_to(Vector2(gt.p)) < GATE_EYE:
 				return "gate cameras"
 	for s in g.universe.sites(wi):
 		if str(s.kind) == "relay" and not relay_down(str(s.id)) and p.distance_to(Vector2(s.p)) < RELAY_EYE:
 			return "a comms relay"
+	if attack and g.watch.inside(wi, p):
+		return "the satellite ring"
 	if g.get("traffic") != null:
 		for a in g.traffic.agents_in(wi):
 			if str(a.get("role", "")) == "bandit":
 				continue
 			var at = g.traffic.where(a)[0]
 			if at != null and (at as Vector2).distance_to(p) < TRAFFIC_EYE:
-				if rng.randf() < TRAFFIC_REPORT:
-					return "a passing pilot"
-				break
-	var A = g.authority
-	var sweep := 1.0 - clampf((A.lane_dist(wi, p) - A.LANE_NEAR) / (A.LANE_FAR - A.LANE_NEAR), 0.0, 1.0)
-	if rng.randf() < clampf(cov / 100.0, 0.0, 0.95) * sweep:
-		return "a patrol sweep"
+				return "a passing pilot"
 	return ""
 
 func relay_down(id: String) -> bool:
@@ -342,7 +339,7 @@ func on_crime(info: Dictionary):
 	if info.has("witnessed"):
 		by = str(info.get("by", "the authorities")) if bool(info.witnessed) else ""
 	else:
-		by = witness(wi, p)
+		by = witness(wi, p, kind)
 	if by == "":
 		return
 	var rec: Array = st().record

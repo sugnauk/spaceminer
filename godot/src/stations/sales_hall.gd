@@ -461,6 +461,7 @@ func build_tiles():
 		var ch: Dictionary = c
 		var b = Voxel.Baked.new(vox, ch.rect, func(v): _draw_tiles(v, ch))
 		b.calm = true
+		b.roam = true
 		world.add_child(b)
 		world.move_child(b, at)
 		at += 1

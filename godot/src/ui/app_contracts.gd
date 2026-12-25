@@ -5,7 +5,7 @@ extends RefCounted
 ## on the Trade terminal, and merc, rescue and crew work in the Pilot
 ## record. This app reads all of them into one shape and shows them in one
 ## list with filters (the Contracts app's tabs: All, Active, Combat, Cargo,
-## On foot, Salvage, Back room), a detail card, Accept, Pin to
+## On foot, Salvage, Black Market), a detail card, Accept, Pin to
 ## tracker and Route. Missions can be taken anywhere (proposal decision 2);
 ## cargo contracts and rescue calls still need you docked, as before.
 ##
@@ -33,7 +33,7 @@ const CATS := {
 	"combat": ["COMBAT", Style.BAD, "combat"], "mining": ["MINING", Color("#d49cff"), "ore"],
 	"cargo": ["CARGO", Style.CYAN, "inventory"],
 	"onfoot": ["ON FOOT", Color("#f29ac9"), "onfoot"], "salvage": ["SALVAGE", Style.GOOD, "salvage"],
-	"backroom": ["BACK ROOM", Style.WARN, "backroom"],
+	"backroom": ["BLACK MARKET", Style.WARN, "backroom"],
 	"crew": ["CREW", Color("#6fb4ff"), "onfoot"],
 }
 
@@ -75,10 +75,6 @@ func entries() -> Array:
 			out.append_array(g.get(m).entries(self))
 	_rescue(out)
 	_extras(out)
-	# v0.93: Back Room work is posted only at the outlaw port (Gallows
-	# Rock); jobs you already took stay with you everywhere
-	if not at_den():
-		out = out.filter(func(e): return e.active or str(e.cat) != "backroom")
 	return out
 
 ## Docked at Gallows Rock, the outlaw port (exchange_dock.gd at_den)?
@@ -86,11 +82,6 @@ func at_den() -> bool:
 	var ex = g.get("exchange")
 	return ex != null and ex.has_method("at_den") and ex.at_den()
 
-## "Back Room work is posted at Gallows Rock, Ember Verge."
-func den_hint() -> String:
-	if g.get("universe") == null:
-		return ""
-	return "Back Room work is posted only at %s, the outlaw port out in lawless independent space. Dock there to see it; jobs you've taken stay here." % g.universe.outlaw_where()
 
 ## A board title from a contract's one-line description: first letter up,
 ## the rest as written (String.capitalize() title-cased every word, split
@@ -108,6 +99,8 @@ func _e(key: String, cat: String, title: String, reward: String, sub: String, ac
 		"fac": "", "jumps": -1}
 
 func _space_cat(o: Dictionary) -> String:
+	if g.bmarket.is_ours(str(o.get("kind", ""))) and g.bmarket.left() <= 0:
+		return "backroom"
 	match g.jobs.category(o):
 		"combat", "jumpers", "escort":
 			return "combat"
@@ -204,12 +197,12 @@ func _ground(out: Array):
 		out.append(e)
 	for key in ["legal", "illegal"]:
 		if key == "illegal" and gr.hidden_lock() != "":
-			continue      # Back Room jobs stay hidden until it deals with you
+			continue      # Black Market Contracts open after a few regular jobs (blackmarket.gd)
 		for m in gr.offers(key):
 			var mm: Dictionary = m
 			var e := _e("ground:" + str(mm.id), "backroom" if bool(mm.illegal) else "onfoot", str(mm.name), g.fmt(float(mm.reward)) + " CR",
 				gr.place_name(mm), false)
-			e.desc = str(mm.desc) + (" Illegal: a crimestat if you're caught." if bool(mm.illegal) else "")
+			e.desc = str(mm.desc) + (" Illegal: a crimestat if you're seen." if bool(mm.illegal) and not bool(mm.get("outlaws", false)) else "")
 			e.log = gr.log_key(mm)
 			e.tier = Tiers.idx_of(int(mm.get("tier", 1)))
 			e.foot = true
@@ -225,6 +218,9 @@ func _ground(out: Array):
 						g.notify("Contract accepted: " + str(mm.name), Style.GOOD)
 			out.append(e)
 
+func _cargo_cat(o: Dictionary) -> String:
+	return "backroom" if str(o.get("twist", "")) == "smuggle" and g.bmarket.left() <= 0 else "cargo"
+
 func _cargo(out: Array):
 	var m = g.get("merchant")
 	if m == null:
@@ -232,7 +228,7 @@ func _cargo(out: Array):
 	for j in m.st().jobs:
 		var jj: Dictionary = j
 		var tl: float = m.time_left(jj)
-		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), "cargo", "Haul %d %s to %s" % [int(jj.n), m.load_name(jj), g.universe.station_name(int(jj.to))],
+		var e := _e("cargo:%s" % str(jj.get("id", jj.res)), _cargo_cat(jj), "Haul %d %s to %s" % [int(jj.n), m.load_name(jj), g.universe.station_name(int(jj.to))],
 			g.fmt(m.payout(jj)) + " CR", ("%ds left" % int(tl)) if tl < INF else "No deadline", true)
 		e.src = jj
 		e.desc = "Cargo contract from the trade terminal. Deliver at the station hub."
@@ -256,7 +252,7 @@ func _cargo(out: Array):
 		var oo: Dictionary = o
 		var tw: String = str(m.TWIST_TEXT[oo.twist])
 		var sl: String = g.sruns.label(oo) if g.get("sruns") != null else ""
-		var e := _e("cargo:o%d" % int(oo.id), "cargo", "%s %d %s to %s" % [sl + ":" if sl != "" else "Haul", int(oo.n), m.load_name(oo), g.universe.station_name(int(oo.to))],
+		var e := _e("cargo:o%d" % int(oo.id), _cargo_cat(oo), "%s %d %s to %s" % [sl + ":" if sl != "" else "Haul", int(oo.n), m.load_name(oo), g.universe.station_name(int(oo.to))],
 			g.fmt(float(oo.pay)) + " CR", "%d jump%s%s" % [int(oo.hops), "" if int(oo.hops) == 1 else "s", ("  ·  " + tw) if tw != "" else ""], false)
 		e.src = oo
 		e.fac = str(oo.get("fac", ""))
@@ -570,20 +566,18 @@ func build(body: VBoxContainer, page: String):
 	var gr = g.get("ground")
 	var list: Array = filtered(page)
 	var head := "Taken anywhere. Cargo contracts and rescue calls are posted at stations: dock to see them."
-	if page == "c_backroom" and gr != null and gr.hidden_lock() != "":
-		body.add_child(ui.wrap_lbl(str(gr.hidden_lock()) + ". Back Room jobs show here once it deals with you.", 8, Style.BAD, 600))
-		return
-	if page == "c_backroom" and not at_den():
-		head = den_hint()
+	if page == "c_backroom":
+		body.add_child(ui.title_lbl("BLACK MARKET CONTRACTS", 16, Style.WARN))
+		if gr != null and gr.hidden_lock() != "":
+			body.add_child(ui.wrap_lbl(str(gr.hidden_lock()) + ".", 8, Style.BAD, 600))
+			return
+		head = "Robbery, smuggling and worse. Nobody is after you until somebody sees you."
 	body.add_child(ui.wrap_lbl(head, 8, Style.DIM, 600))
 	if page != "c_backroom":
 		var word: String = g.dilemmas.hub_text()      # what your answers on jobs did to your name
 		if word != "":
 			body.add_child(ui.wrap_lbl(word, 8, Style.WARN, 600))
-		_filter_row(body)
-	if page == "c_backroom" and not at_den() and g.get("universe") != null:
-		var dwi: int = g.universe.outlaw_wi()
-		body.add_child(ui.btn("Route to " + str(g.universe.OUTLAW_NAME), func(): _route(dwi, g.exchange.den_centre(dwi) if dwi == int(g.S.current) else null), false, "Set a course for the outlaw port", 8))
+	_filter_row(body)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_stage().begin()

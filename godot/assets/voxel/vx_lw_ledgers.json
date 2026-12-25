@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_ledgers",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 24,
+ "pad": 1,
+ "depth": 66,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

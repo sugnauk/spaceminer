@@ -8,7 +8,7 @@ extends RefCounted
 ##  * Shut, it drifts dark and has no dock. Open, port() gives exchange_dock.gd
 ##    one, so the lane, the approach, the hangar and the launch are a station's
 ##    own.
-##  * Only the model that shows is loaded: each is about 42 MB of graphics
+##  * Only the model that shows is loaded: each is about 40 MB of graphics
 ##    memory, so never ask for both.
 ##
 ## Nothing is saved: it all follows from what is open.
@@ -25,6 +25,24 @@ const PLACES := {
 		"sparks": [[-150, 96, 92], [20, 160, 80]],
 		"ember": [-678, 102, 100],
 		"berthed": ["vx_ship_leviathan", -60.0, 12.0]},
+	"trade": {"sub": "Ore terminal of the old freight line", "at": PI * 0.5,
+		"hail": "The Trade House to visiting pilot. You are expected. You were expected thirty years ago, but never mind. Come in along the lane.",
+		"dead": "Automatic beacon. This terminal is closed for counting. Please return in the morning.",
+		"lights": [[-480, -40, 150, 330, "#ffd9a0", 1.0], [-170, 0, 150, 260, "#ffd9a0", 0.7], [130, 0, 150, 260, "#ffd9a0", 0.7], [430, -20, 150, 240, "#ffd9a0", 0.7],
+			[-174, 180, 120, 240, "#bfe0ff", 0.6], [6, 180, 120, 240, "#bfe0ff", 0.6], [186, 180, 120, 240, "#bfe0ff", 0.6], [336, 180, 120, 240, "#bfe0ff", 0.6], [-470, 230, 110, 260, "#bfe0ff", 0.5]],
+		"dark": [[-480, -40, 110, 280, "#ff2a30", 0.8], [-20, 160, 90, 240, "#ff2a30", 0.8], [330, 60, 110, 240, "#ff2a30", 0.7]],
+		# ore running out of the arms: [x, y, height it leaves, height it lands]
+		"pour": [[-174, 147, 78, 50], [6, 147, 78, 50]],
+		"berthed": ["vx_ship_leviathan", -60.0, 12.0]},
+	"gate": {"sub": "Harbour of refuge of the old freight line", "at": PI * 0.5,
+		"hail": "Gatehouse to visiting pilot. If you're bleeding, berth one. If you're only bored, also berth one. Come in along the lane.",
+		"dead": "Automatic beacon. The harbour light is out. Do not follow the harbour light.",
+		"lights": [[426, -144, 230, 620, "#ffe2a0", 1.9], [-365, 18, 170, 320, "#bfe0ff", 0.7], [-54, -267, 130, 280, "#e8fff4", 1.0], [132, -270, 110, 180, "#8affc0", 0.8],
+			[-123, 270, 120, 200, "#ffd9a0", 0.7], [3, 270, 120, 200, "#ffd9a0", 0.7], [129, 270, 120, 200, "#ffd9a0", 0.7], [426, 180, 140, 230, "#bfe0ff", 0.6], [150, 18, 130, 260, "#ffd9a0", 0.6]],
+		"dark": [[-365, 18, 120, 300, "#ff2a30", 0.8], [-54, -267, 100, 240, "#ff2a30", 0.7], [426, 180, 110, 240, "#ff2a30", 0.7]],
+		# the harbour light: [x, y, height, how far its beam falls]
+		"lamp": [426, -144, 200, 900.0],
+		"berthed": ["vx_ship_kingfisher", -60.0, 12.0], "moored": ["vx_ship_swift", 426.0, 180.0, 98.0]},
 }
 const HAULER := "vx_unit_freighter"      # the line's own robots fly these
 const FLIGHT := 46.0           # s between two of them on the lane
@@ -199,7 +217,7 @@ func _draw(v, m: Dictionary):
 		i += 1
 		var p := c + Vector2(q[0], q[1])
 		if g.drawer.visible(p, float(q[3])):
-			# dark, its last lamps come and go; lit, only the forge breathes
+			# dark, its last lamps come and go; lit, only the first (a forge) breathes
 			var fl: float = 0.35 + 0.65 * absf(sin(t * 0.7 + i * 1.9)) if not m.open else (0.88 + 0.12 * sin(t * 2.3) * sin(t * 1.1) if i == 1 else 1.0)
 			v.add_light(p, float(q[2]), float(q[3]), Color(str(q[4])), float(q[5]) * fl)
 	if m.open:
@@ -219,7 +237,7 @@ func _at_work(v, d: Dictionary, c: Vector2, deck: float, h: Dictionary, t: float
 	var bp := c + Vector2(float(q[1]), row)
 	if g.drawer.visible(bp, 200.0):
 		v.put(str(q[0]), bp, PI, 1.0, v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), float(q[2]), ORDER + 100.0)
-	for j in range(d.sparks.size()):
+	for j in range(d.get("sparks", []).size()):
 		var s: Array = d.sparks[j]
 		var p := c + Vector2(s[0], s[1])
 		if fmod(t * 0.21 + j * 0.43, 1.0) < 0.6 and g.drawer.visible(p, 90.0):
@@ -229,10 +247,34 @@ func _at_work(v, d: Dictionary, c: Vector2, deck: float, h: Dictionary, t: float
 			for k in range(4):
 				var u := fmod(t * 1.9 + k * 0.27 + j * 0.13, 1.0)
 				_halo(v, p + Vector2((k - 1.5) * 24.0 * u, 46.0 * u * u - 12.0 * u), float(s[2]) - deck, 3.5, Color(1.0, 0.7, 0.35), 0.9 * (1.0 - u))
+	for j in range(d.get("pour", []).size()):
+		var s: Array = d.pour[j]
+		var p := c + Vector2(s[0], s[1])
+		if fmod(t * 0.09 + j * 0.37, 1.0) < 0.7 and g.drawer.visible(p, 90.0):
+			for k in range(9):
+				var u := fmod(t * 1.3 + k / 9.0, 1.0)
+				_halo(v, p + Vector2(sin(k * 7.3) * 5.0, 0.0), lerpf(float(s[2]), float(s[3]), u * u) - deck, 5.0, Color("#c8703a").lerp(Color("#8a4a2c"), float(k % 3) * 0.4), 0.85)
+			_halo(v, p, float(s[3]) - deck, 20.0, Color(0.62, 0.45, 0.34), 0.28)
+	if d.has("moored"):
+		var s: Array = d.moored
+		var p := c + Vector2(s[1], s[2])
+		if g.drawer.visible(p, 160.0):
+			v.put(str(s[0]), p, PI, 0.7, v.engines(Color(0, 0, 0, 1), v.ENGINES_OFF), float(s[3]) - deck, ORDER + 100.0)
+	if d.has("lamp"):
+		var s: Array = d.lamp
+		var p := c + Vector2(s[0], s[1])
+		var f := Vector2.from_angle(t * 0.35)
+		_halo(v, p, float(s[2]) - deck, 62.0 + 26.0 * maxf(0.0, f.y), Color("#ffe2a0"), 0.55)
+		for k in range(24):                  # its two beams, swept round, thinner as they go
+			var u := (k + 0.6) / 24.0
+			for side in [1.0, -1.0]:
+				var b: Vector2 = p + f * side * float(s[3]) * u
+				if g.drawer.visible(b, 200.0):
+					_halo(v, b, float(s[2]) - deck, 40.0 + 60.0 * u, Color("#ffe8b8"), 0.12 * (1.0 - u))
 	# heat over the forge
-	var e: Array = d.ember
+	var e: Array = d.get("ember", [0, 0, 0])
 	var ep := c + Vector2(e[0], e[1])
-	if g.drawer.visible(ep, 260.0):
+	if d.has("ember") and g.drawer.visible(ep, 260.0):
 		for j in range(6):
 			var f := fmod(t * 0.13 + j * 0.171, 1.0)
 			_halo(v, ep + Vector2(sin(j * 2.1 + t * 0.4) * 26.0 + f * 30.0, 0.0), float(e[2]) - deck + f * 130.0, 34.0 + f * 46.0, Color("#ff8a3a").lerp(Color(0.4, 0.42, 0.48), f), 0.2 * sin(f * PI))
@@ -241,9 +283,10 @@ func _at_work(v, d: Dictionary, c: Vector2, deck: float, h: Dictionary, t: float
 ## The line's haulers: one comes in from the lane and turns off along the
 ## arms, the next one leaves. They keep clear of the way in, which is yours.
 func _traffic(v, door: Vector2, t: float):
-	for k in range(2):
-		var f := fmod(t / FLIGHT + k * 0.5, 1.0)
-		var out := k == 1
+	var long := 3 if g.line.run_way() >= 0 else 1          # since the full run they fly in threes
+	for k in range(2 * long):
+		var f := fmod(t / FLIGHT + (k % 2) * 0.5 - (k / 2) * 0.045 + 1.0, 1.0)
+		var out := k % 2 == 1
 		var u := f if out else 1.0 - f
 		var p := door + Vector2(300.0 + u * u * 5200.0, (260.0 if out else -330.0) * smoothstep(0.0, 0.12, u))
 		if u < 0.02 or not g.drawer.visible(p, 120.0):

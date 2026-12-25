@@ -68,7 +68,7 @@ const V := 1.5
 const BAYS := [-10.5, 0.0, 10.5]
 const RACK_LIFT := 3.0
 const CASE_BED := 8.0
-const COUNTER_BED := 6.0
+const COUNTER_BED := 9.0
 const MANNEQUIN_LIFT := 3.0
 ## Shops laid out here, and the bases this file draws.
 const SHOPS := ["guns", "armour"]
@@ -83,7 +83,7 @@ const FOOD_BED := 8.0
 const FITTED := ["contracts", "barber", "threads", "cafe", "noodles", "grill", "bar"]
 const KITCHENS := {"noodles": "noodles", "grill": "grill", "cafe": "cafe", "bar": "bar"}
 ## Kept in step with shops.py: where dishes lie on the food counter.
-const DELI_BED := 7.0
+const DELI_BED := 10.0
 const DELI_BAYS := [-26.0, -11.0, 4.0, 19.0]
 const DELI_TILL := 33.0
 ## Stage 4c fittings: base -> [model under the item, its bed (voxels up),

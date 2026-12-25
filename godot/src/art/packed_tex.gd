@@ -97,6 +97,18 @@ static func pixels(t: Texture2D) -> Image:
 			return im
 	return unpack(t.get_image(), t.w, t.h, t.d)
 
+## How big an imported picture is, without loading it. Zero if it can't tell.
+static func size_of_file(path: String) -> Vector2i:
+	var cfg := ConfigFile.new()
+	if cfg.load(path + ".import") != OK:
+		return Vector2i.ZERO
+	var f := FileAccess.open(str(cfg.get_value("remap", "path", "")), FileAccess.READ)
+	if f == null or f.get_buffer(4).get_string_from_ascii() != "GST2":
+		return Vector2i.ZERO
+	f.seek(8)
+	var w_ := f.get_32()
+	return Vector2i(w_, f.get_32())
+
 ## The pixels of a picture's file, by way of the graphics card if need be.
 static func source(path: String) -> Image:
 	var im := read_file(path)

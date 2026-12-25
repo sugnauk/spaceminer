@@ -306,6 +306,8 @@ func _unmount():
 ## space shows. The planet itself goes only for a mode registered with "far":
 ## most places leave straight for a view of it, and it takes a moment to draw.
 func _rest(on: bool, planet: bool):
+	if g.get("loader") != null:
+		g.loader.moved(on)
 	if on and g.vworld:
 		g.vworld.rest_rocks()
 	if g.bg:

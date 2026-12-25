@@ -1,0 +1,14 @@
+{
+ "name": "vx_cut_line_gate_3",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 286,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 3,
+ "pieces": 4,
+ "anchors": {},
+ "parts": {}
+}

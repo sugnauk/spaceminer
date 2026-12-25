@@ -178,6 +178,7 @@ func _draw_inner():
 			q = c + (q - c).normalized() * (R - 5.0)
 			pc2.a = 0.55
 		ci.draw_polyline(PackedVector2Array([q + Vector2(0, -3), q + Vector2(3, 0), q + Vector2(0, 3), q + Vector2(-3, 0), q + Vector2(0, -3)]), pc2, 1.0, true)
+	g.watch.draw_map(self, wi)
 	# charted debris fields (orbit_junk.gd): small hollow squares
 	for f in g.junk.marks(wi):
 		var fq := to_map(f.p)

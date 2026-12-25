@@ -260,21 +260,16 @@ func make_run(k: String, si: int, to: int, kk: String, rr := {}) -> Dictionary:
 		"pay": run_pay(hops, kk, n, risk, trust(k)), "tier": tier_of_risk(risk), "contact": k,
 		"risk": snappedf(risk, 0.01), "checks": int(rr.checks)}
 
-## "For Vesna Crowe. 2 customs checks on the quiet route, about 45% chance
-## of a scan. Uninsurable."
+## "For Vesna Crowe. 2 stops with a customs patrol on the quietest route."
 func run_text(o: Dictionary) -> String:
 	if str(o.get("twist", "")) != "smuggle":
 		return ""
 	var who := ""
 	if o.has("contact"):
 		who = "For %s. " % str(contact(str(o.contact)).get("name", "a contact"))
-	var risk := float(o.get("risk", -1.0))
-	if risk < 0.0:
-		risk = exposure(int(o.get("from", 0)), int(o.to), str(o.res))
-		o.risk = snappedf(risk, 0.01)
 	var checks := int(o.get("checks", 0))
-	var t := "%s%s on the least monitored route, about %d%% chance of a scan. Contraband is never insured." % [who,
-		("%d customs check%s" % [checks, "" if checks == 1 else "s"]) if checks > 0 else "No customs", roundi(risk * 100.0)]
+	var t := "%s%s on the quietest route. Contraband is never insured." % [who,
+		("%d stop%s with a customs patrol" % [checks, "" if checks == 1 else "s"]) if checks > 0 else "No customs"]
 	return t
 
 # ------------------------------------------------------------- the hail

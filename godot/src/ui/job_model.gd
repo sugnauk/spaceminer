@@ -170,7 +170,7 @@ static func _thing(m: String, beside := []) -> Dictionary:
 	return d
 
 static func _crates(res: String, n: int) -> Dictionary:
-	var id := res if res.begins_with("ore:") else "goods:" + res
+	var id := res if ":" in res else "goods:" + res
 	var d := _thing(CargoFx.hold_crate(id, "2x2"))
 	d.spec.li = int(CargoFx.tint(id).r * 255.0 + 0.5)
 	if n > 4:
@@ -224,6 +224,12 @@ static func _foot(g, m: Dictionary) -> Dictionary:
 	if g.ground.DEEP_TYPES.has(ty):
 		var d := _ship(g.ground.deep_model(m))
 		return d
+	if ty == "rob":
+		var best := ""
+		for k in m.get("stash", {}):
+			if best == "" or int(m.stash[k]) > int(m.stash[best]):
+				best = str(k)
+		return _crates(best, 40) if best != "" else _thing("vx_rf_vault")
 	if ty == "convoy":
 		return _ship("vx_cv_corp_haul" if foe == "guard" else "vx_cv_pir_haul")
 	if ty == "rooftop" and str(m.get("sv", "")) == "jammers":

@@ -154,7 +154,7 @@ func _land():
 	var struck: Array = []
 	for e in s.enemies:
 		var d: Vector2 = e.p - p
-		if not foe(e) or d.length() > float(LEAP.r) + float(e.get("r", 10.0)) - 10.0 or not s.los(p, e.p):
+		if not foe(e) or d.length() > float(LEAP.r) + HitShape.girth(e, p) - HitShape.BODY or not s.los(p, e.p):
 			continue
 		n += 1
 		struck.append(e)
@@ -265,7 +265,7 @@ func _step_bombs(dt: float):
 		pools.append({"p": p, "t": 0.0, "a": float(b.a), "next": 0.4})
 		var n := 0
 		for e in s.enemies:
-			if foe(e) and e.p.distance_to(p) < float(ERUPT.r) + float(e.get("r", 10.0)) - 10.0 and s.los(p, e.p):
+			if foe(e) and e.p.distance_to(p) < float(ERUPT.r) + HitShape.girth(e, p) - HitShape.BODY and s.los(p, e.p):
 				n += 1
 				hurt(e, float(ERUPT.dmg), p)
 				if loose(e):

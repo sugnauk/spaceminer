@@ -1,7 +1,7 @@
 extends RefCounted
 ## Home base and remote mining crews (v0.23).
 ##
-## You have one base, chosen at the start from a few options. It is where
+## You have one base. Every new game starts at Kepler Yard. It is where
 ## everything is: your hub and ore crusher, industry, hangar, fleet, storage
 ## and med bay. Other systems have trade stations (shops, fuel, contracts),
 ## not a base of yours, and most planets have nothing at all at the centre.
@@ -21,11 +21,11 @@ extends RefCounted
 var g
 var store_key := "base"
 
-## Base options: [system index, name, blurb]. The base sits at the system's
-## capital planet (universe.station_planet). All three are in the starting
-## region, Concord space at the centre of the atlas; the chooser shows each
-## one's live security level beside the blurb, so the blurbs say what the
-## place is like rather than how lawful it is.
+## Base locations with a name and look of their own: [system index, name,
+## blurb]. The base sits at the system's capital planet
+## (universe.station_planet). Every new game starts at the first
+## (guided_start.gd START_BASE); you can move to the others, or to any other
+## station, later (home.gd relocate()).
 const OPTIONS := [
 	{"si": 0, "name": "Kepler Yard", "tag": "Concord heartland · balanced",
 		"desc": "Where most careers start: the Ring Docks sign on new pilots, the belts are rich, prices fair, and Concord Prime and the Central Free Port are one jump away."},
@@ -113,7 +113,7 @@ func hub_kind(wi: int) -> String:
 func has_hub(wi: int) -> bool:
 	return hub_kind(wi) == "hub"
 
-## Pick a base (new games). Moves you there and opens its ring.
+## Set up your base (new games). Moves you there and opens its ring.
 func choose(i: int) -> bool:
 	if i < 0 or i >= OPTIONS.size():
 		return false
