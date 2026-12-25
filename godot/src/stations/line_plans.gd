@@ -16,6 +16,11 @@ const DARK := "vx_int_floor_dark"
 const DOCK := "vx_int_hangar_deck"
 const OPEN := "vx_lw_slip"
 
+## What each piece blocks, in world units (line_deck.gd, line_dead.gd).
+const BOX := {"rollers": Vector2(218, 62), "press": Vector2(84, 46), "lathe": Vector2(150, 34), "tools": Vector2(156, 18), "board": Vector2(180, 12), "board_2": Vector2(180, 12), "board_3": Vector2(180, 12),
+	"medwall": Vector2(162, 20), "reels": Vector2(124, 26), "stretcher": Vector2(92, 30), "wagon": Vector2(126, 62), "ledgers": Vector2(90, 18), "scales": Vector2(134, 38), "spout": Vector2(60, 34),
+	"engine": Vector2(126, 52), "lockers": Vector2(134, 22)}
+
 const WHITE := "#ffe9c8"
 const FIRE := "#ff7a2a"
 const BLUE := "#6fb4ff"

@@ -50,6 +50,7 @@ const Suits := preload("res://src/onfoot/suits.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
+const LineDead := preload("res://src/stations/line_dead.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
@@ -473,7 +474,7 @@ func site_theme() -> String:
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:

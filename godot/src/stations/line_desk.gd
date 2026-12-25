@@ -164,6 +164,8 @@ func _line():
 	box.add_child(para("A lane runs from here to your home base: one jump, no fuel, no toll, and nobody else flies it.", Style.TEXT))
 	var h: int = mini(g.line.haulers().size(), g.line.SHIPS_MAX * n)
 	box.add_child(para("%s CR a minute, waiting for you at home. %d of your own freight ships work the line. It has room for %d." % [g.fmt(g.line.rate() * 60.0), h, g.line.SHIPS_MAX * n], Style.WHITE))
+	if g.line.run_way() >= 0:
+		box.add_child(para("The whole line flies together now, and %s." % ("carries twice as much for everybody" if g.line.run_way() == 0 else "your own freight ships carry twice as much"), Color("#8fe07a")))
 	if h == 0:
 		box.add_child(para("Own a hauler or a freighter you aren't flying and it earns out here by itself.", Style.DIM))
 	box.add_child(para("Earned so far: %s CR." % g.fmt(float(g.line.st().earned)), Style.DIM))
