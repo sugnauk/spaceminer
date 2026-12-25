@@ -100,7 +100,7 @@ func test_city_wear():
 	for pr in mine:
 		var nm: String = str(pr[0]).trim_prefix("vx_we_")
 		n[nm] = int(n.get(nm, 0)) + 1
-		var tile := Gen.tile_of(pr[1])
+		var tile := Gen.tile_of(pr[1]) - (Vector2i.ONE if nm.begins_with("lit_") else Vector2i.ZERO)      # litter lies on the corner of its tile
 		var w: float = Wear.wealth(m, tile)
 		if (nm.begins_with("lit_poor") or nm in ["skip", "scrap", "drum"]) and w >= Wear.POOR or (nm.begins_with("lit_rich") or nm == "bar") and w < Wear.RICH:
 			wrong.append([nm, w])
@@ -114,7 +114,7 @@ func test_city_wear():
 	ok(not m.sweepers.is_empty() and m.strays.any(func(s): return s[0] == "rat") and m.strays.any(func(s): return s[0] == "dog"), "sweepers uptown, strays downtown")
 	var keep: Array = Wear.keep_clear(m)
 	var blocking := mine.filter(func(pr): return pr[5] != Vector2.ZERO and not str(pr[0]) in ["vx_we_leak", "vx_we_vent"] and (m.block[Gen.idx(Gen.tile_of(pr[1]).x, Gen.tile_of(pr[1]).y)] != 0 or keep.any(func(r): return (r as Rect2).has_point(pr[1]))))
-	ok(blocking.is_empty(), "nothing stands before a counter, on a stair or on a pad (%d)" % blocking.size())
+	ok(blocking.is_empty(), "nothing stands before a counter, on a stair or on a pad %s" % str(blocking.map(func(pr): return [pr[0], pr[1] / T])))
 	var over := 0                    # nothing hangs over an advert or a mural
 	for pr in mine:
 		if str(pr[0]) in ["vx_we_spout", "vx_we_rail_a", "vx_we_rail_b"]:

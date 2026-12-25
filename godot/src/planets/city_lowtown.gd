@@ -369,24 +369,24 @@ static func _lamp(m: Dictionary, p: Vector2):
 
 ## The stop in the middle of a district: the train on the line, canopies, a
 ## barrier along the edge and the two kiosks (city_gen.gd _platform()).
-static func _stop(m: Dictionary, d: String, x: float):
-	m.solids.append(Rect2((x - 12.2) * T, (LINE - 1.3) * T, 24.4 * T, 2.5 * T))
+static func _stop(m: Dictionary, d: String, x: float, line := LINE):
+	m.solids.append(Rect2((x - 12.2) * T, (line - 1.3) * T, 24.4 * T, 2.5 * T))
 	for sx in [-7.0, 7.0]:
-		_prop(m, "vx_city_canopy", Vector2(x + sx, LINE + 2.6))
+		_prop(m, "vx_city_canopy", Vector2(x + sx, line + 2.6))
 	for i in range(16):
 		var bx := x - 15.0 + 2.0 * i
 		if absf(bx - x) > 2.5:
-			_prop(m, "vx_city_barrier", Vector2(bx, LINE + 1.5), Vector2(T, 6))
+			_prop(m, "vx_city_barrier", Vector2(bx, line + 1.5), Vector2(T, 6))
 	var NAMES: Dictionary = City().NAMES
 	var to: Array = City().DISTRICTS.filter(func(o): return o != d)
 	for i in range(2):
-		var kp := Vector2(x - 4.0 + 8.0 * i, LINE + 3.6)
+		var kp := Vector2(x - 4.0 + 8.0 * i, line + 3.6)
 		m.kiosks.append({"kind": "sf_train", "to": str(to[i]), "p": kp * T, "label": "Mag-train to the " + str(NAMES[to[i]]), "model": "vx_int_kiosk_brand"})
 		_prop(m, "vx_int_kiosk_brand", kp, Vector2(16, 10), 1.2)
 		_lamp(m, kp + Vector2(0, 0.6))
-	m.stops[d] = Vector2(x, LINE + 5.2) * T
-	m.keep.append(Rect2((x - 16.0) * T, (LINE - 2.0) * T, 32.0 * T, 9.0 * T))
-	m.npc_zones.append(Rect2((x - 15.0) * T, (LINE + 2.6) * T, 30.0 * T, 3.6 * T))
+	m.stops[d] = Vector2(x, line + 5.2) * T
+	m.keep.append(Rect2((x - 16.0) * T, (line - 2.0) * T, 32.0 * T, 9.0 * T))
+	m.npc_zones.append(Rect2((x - 15.0) * T, (line + 2.6) * T, 30.0 * T, 3.6 * T))
 
 ## Its track lies in the paving, so you can walk over it.
 static func _line(m: Dictionary):

@@ -20,7 +20,7 @@ static func size_km(site: Dictionary) -> Vector2:
 	return Vector2(Form.width(form), Form.H) * KM
 
 static func _own(form: Dictionary) -> Dictionary:
-	return load(str(form.own)).ground() if form.has("own") else {}
+	return Form.kit(str(form.own)).ground() if form.has("own") else {}
 
 static func at_sea(site: Dictionary) -> bool:
 	return bool(Form.of(site).get("sea", false))
@@ -76,7 +76,7 @@ static func paint(site: Dictionary) -> Image:
 						q = (lit[rng.randi() % 3] as Color) * rng.randf_range(0.6, 1.0)
 					img.set_pixel(x * PX + px, y * PX + py, Color(q, 1.0))
 	if not own.is_empty():
-		var plan = load(str(form.own))
+		var plan = Form.kit(str(form.own))
 		for i in range(plan.PADS.size()):
 			_pad(img, plan.DOCKS + Vector2(plan.PADS[i][0], plan.PADS[i][1]), 7 if i < 12 else 11)
 		_rail(img, ins, W, int(plan.LINE))

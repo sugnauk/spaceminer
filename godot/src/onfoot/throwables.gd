@@ -217,7 +217,7 @@ func _bloom(q: Dictionary, dt: float):
 	if float(q.t) < BLOOM_OPEN:
 		return
 	if not s.dead and (s.player.p as Vector2).distance_to(q.p) < BLOOM_R:
-		s.player.hp = maxf(float(s.player.hp), minf(s.g.personal.max_hp(), float(s.player.hp) + BLOOM_YOU * dt))
+		s.player.hp = maxf(float(s.player.hp), minf(s.g.personal.max_hp(), float(s.player.hp) + BLOOM_YOU * s.g.needs.strength() * dt))
 	for a in s.allies + ([s.vip] if not s.vip.is_empty() else []):
 		if not a.has("hp") or not a.has("max_hp") or a.get("dead", false) or (a.p as Vector2).distance_to(q.p) > BLOOM_R:
 			continue
