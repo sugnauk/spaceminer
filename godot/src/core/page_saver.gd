@@ -47,8 +47,12 @@ func _init(game):
 	cb = JavaScriptBridge.create_callback(_gone)
 	JavaScriptBridge.get_interface("bbPage").cb = cb
 
+## Also called by web/shell.html when the browser takes the graphics away:
+## bbPage.saved tells it that a game was being played, and is safe.
 func _gone(_args):
+	JavaScriptBridge.get_interface("bbPage").saved = false
 	if g.S.is_empty() or g.title_up() or not g.save_now():
 		return
 	var path: String = g.saver.here()
-	JavaScriptBridge.get_interface("bbPage").put(ProjectSettings.globalize_path(path), Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(path)))
+	var page := JavaScriptBridge.get_interface("bbPage")
+	page.saved = page.put(ProjectSettings.globalize_path(path), Marshalls.raw_to_base64(FileAccess.get_file_as_bytes(path)))

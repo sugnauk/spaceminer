@@ -3,6 +3,7 @@ extends RefCounted
 ## its model, picture and sound, and what each ability does in a fight
 ## (onfoot/gun_tricks.gd). dev: -- --smoke --group=guns
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
@@ -531,7 +532,8 @@ func test_mod_models():
 			ok(s != null and s.tex != base.tex, "%s shows what is on it (%s)" % [gd.key, pose])
 			if s == null or s.tex == base.tex:
 				continue
-			ok(s.tex.get_width() == int(s.w) * (1 + int(s.depth)) and s.tex.get_height() == int(s.h), "its sheet has all its slices")
+			var im: Image = Packed.pixels(s.tex)
+			ok(im.get_width() == int(s.w) * (1 + int(s.depth)) and im.get_height() == int(s.h), "its sheet has all its slices")
 			ok((int(s.w) - int(base.w)) % 2 == 0 and (int(s.h) - int(base.h)) % 2 == 0, "and it stays where the gun was")
 			ok(_solid(s) > _solid(base) + 40, "with more to it than the bare gun")
 	ok(v.sprite("vx_gun_spitter+hush").tex == v.sprite("vx_gun_spitter").tex, "a Vharr gun stays as it is")
@@ -539,7 +541,7 @@ func test_mod_models():
 
 ## How many voxels a model has.
 func _solid(s: Dictionary) -> int:
-	var im: Image = s.tex.get_image()
+	var im: Image = Packed.pixels(s.tex)
 	if im.is_compressed():
 		im.decompress()
 	im.clear_mipmaps()
