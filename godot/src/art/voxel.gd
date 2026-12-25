@@ -108,7 +108,7 @@ func _init(game = null):
 	# (the orange2 stripes; a darker shade of row 0 unless set_tint says);
 	# row 2: energy colours, with their heat in alpha (energy());
 	# rows 3 and 4: what people wear and their skin (wardrobe.gd)
-	tints_img = Image.create(64, 5, false, Image.FORMAT_RGBA8)
+	tints_img = Image.create(64, 5 + INKS, false, Image.FORMAT_RGBA8)
 	tints_img.fill(Color(0.9, 0.6, 0.2))
 	for i in range(64):
 		tints_img.set_pixel(i, 1, Color(0.9 * 0.74, 0.6 * 0.74, 0.2 * 0.74))
@@ -125,9 +125,15 @@ func _init(game = null):
 ## Set tint slot i. For livery slots (48+), trim is the colour on a model's
 ## orange2 stripes; left out it is a darker shade of c, as it always was.
 ## An alpha under 1 names the hull the paint is on (refit.gd coat()).
-func set_tint(i: int, c: Color, trim := Color(0, 0, 0, 0)):
+## pattern: how the paint of a hull is laid on (refit.gd PATTERNS; 0 = plain),
+## with up to INKS more colours (shaders/ship_pattern.gdshaderinc).
+const INKS := 4
+func set_tint(i: int, c: Color, trim := Color(0, 0, 0, 0), pattern := 0, inks := []):
+	var second := trim if trim.a > 0.0 else Color(c.r * 0.74, c.g * 0.74, c.b * 0.74)
 	tints_img.set_pixel(i, 0, c)
-	tints_img.set_pixel(i, 1, trim if trim.a > 0.0 else Color(c.r * 0.74, c.g * 0.74, c.b * 0.74))
+	tints_img.set_pixel(i, 1, Color(second, float(255 - pattern) / 255.0))
+	for n in range(mini(inks.size(), INKS)):
+		tints_img.set_pixel(i, 5 + n, Color(str(inks[n])))
 	tints_tex.update(tints_img)
 
 func has_sprite(name: String) -> bool:
@@ -263,13 +269,13 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## livery: the tint column of its painted parts, as put()'s tint.r.
 ## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
-func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := []):
+func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := [], on := []):
 	var s = sprite(name)
 	if s == null:
 		return
 	var f := float(s.get("fine", 1.0))
 	var u := VOXEL * scale * f
-	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f, bent)
+	var row := Limbs.keep(Vector3(float(s.w), float(s.h), float(s.depth)), way, pivot / f, (ground - at.z) / u, upto / f, bent, on)
 	if row.is_empty():
 		return
 	var ts := Vector2(float(s.w), float(s.h))

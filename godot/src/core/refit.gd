@@ -19,8 +19,13 @@ const Ups := preload("res://src/core/upgrades.gd")
 ##   "maker"   a maker's signature livery: only on that maker's hulls.
 ##   "faction" needs Friendly standing with `faction`, and is sold only at
 ##             stations that faction runs (reputation.station_faction).
+##   "auction" a rare colourway: only won at a ship auction (careers/auctions.gd),
+##             for the hull it was sold on. rank: 1 rare, 2 epic, 3 legendary.
+## pattern: a key of PATTERNS; inks: its other colours, in the order the pattern
+## takes them (shaders/ship_pattern.gdshaderinc).
 ## brand on a basic scheme is the maker whose house colour it is (half price
 ## on that maker's hulls). k scales the class price.
+const PATTERNS := {"blend": 1, "halves": 2, "dipped": 3, "grid": 4, "rings": 5, "patches": 6, "weather": 7, "seams": 8, "line": 9, "metal": 10, "cloud": 11}
 const PAINTS := [
 	{"key": "hazard", "name": "Hazard Yellow", "col": "#f2c230", "brand": "Optimus Heavy Industries"},
 	{"key": "warcrimson", "name": "WarTech Crimson", "col": "#c8323a", "brand": "WarTech Arms"},
@@ -69,6 +74,21 @@ const PAINTS := [
 	{"key": "war_concord2", "name": "Commodore's Gold", "col": "#f4efe0", "col2": "#d6a03a", "brand": "", "kind": "faction", "faction": "concord", "war": 5, "k": 3.0},
 	{"key": "war_rust2", "name": "Marshal's Banner", "col": "#8a1f1a", "col2": "#e0b03a", "brand": "", "kind": "faction", "faction": "rust", "war": 5, "k": 3.0},
 	{"key": "war_vharr2", "name": "Herald Ember", "col": "#16080c", "col2": "#ff3a48", "brand": "", "kind": "faction", "faction": "vharr", "war": 5, "k": 3.0},
+	# rare colourways: only at auction
+	{"key": "rare_halves", "name": "Half and Half", "col": "#33383f", "col2": "#ece4d0", "inks": ["#ece4d0", "#33383f"], "pattern": "halves", "brand": "", "kind": "auction", "rank": 1},
+	{"key": "rare_pearl", "name": "Pearl", "col": "#eef0f6", "col2": "#a98be0", "inks": ["#a98be0", "#8a6cc4"], "pattern": "line", "brand": "", "kind": "auction", "rank": 1},
+	{"key": "rare_dune", "name": "Dune", "col": "#8a5a24", "col2": "#33383f", "inks": ["#d8c8a4", "#4a4f2a"], "pattern": "patches", "brand": "", "kind": "auction", "rank": 1},
+	{"key": "rare_afterglow", "name": "Afterglow", "col": "#c8202c", "col2": "#ece4d0", "inks": ["#5a34a0", "#b02c86", "#e8701c", "#f4bc28"], "pattern": "blend", "brand": "", "kind": "auction", "rank": 2},
+	{"key": "rare_blueprint", "name": "Blueprint", "col": "#1c2c66", "col2": "#f6f4e4", "inks": ["#3a78d8", "#f6f4e4"], "pattern": "grid", "brand": "", "kind": "auction", "rank": 2},
+	{"key": "rare_gold", "name": "Solid Gold", "col": "#e2a932", "col2": "#33383f", "pattern": "metal", "brand": "", "kind": "auction", "rank": 3},
+	{"key": "rare_snow", "name": "Snowfield", "col": "#eef2f6", "col2": "#33383f", "inks": ["#a9bfd0", "#5d6f82"], "pattern": "patches", "brand": "", "kind": "auction", "rank": 1},
+	{"key": "rare_dipped", "name": "Dipped", "col": "#ece4d0", "col2": "#b58a3a", "inks": ["#27479c", "#172c66", "#e2a932"], "pattern": "dipped", "brand": "", "kind": "auction", "rank": 1},
+	{"key": "rare_verdigris", "name": "Verdigris", "col": "#b3683a", "col2": "#5a3524", "inks": ["#5fb09a", "#93d3bb"], "pattern": "weather", "brand": "", "kind": "auction", "rank": 1},
+	{"key": "rare_deep", "name": "Deep Water", "col": "#1a7ea0", "col2": "#ece4d0", "inks": ["#131f45", "#184a86", "#35b3ac", "#a9ecd2"], "pattern": "blend", "brand": "", "kind": "auction", "rank": 2},
+	{"key": "rare_radar", "name": "Radar", "col": "#0d1f1a", "col2": "#7dffb0", "inks": ["#1f6b4a", "#7dffb0"], "pattern": "rings", "brand": "", "kind": "auction", "rank": 2},
+	{"key": "rare_rose", "name": "Rose Gold", "col": "#d98f74", "col2": "#ece4d0", "pattern": "metal", "brand": "", "kind": "auction", "rank": 2},
+	{"key": "rare_seam", "name": "Gold Seam", "col": "#17191f", "col2": "#b58a3a", "inks": ["#e2a932"], "pattern": "seams", "brand": "", "kind": "auction", "rank": 3},
+	{"key": "rare_nebula", "name": "Nebula", "col": "#1c1838", "col2": "#c9b8ff", "inks": ["#40297a", "#8a3f9e", "#e27cb0"], "pattern": "cloud", "brand": "", "kind": "auction", "rank": 3},
 ]
 ## Paint price by hull class; a brand's own house colour costs half.
 const PAINT_PRICE := {"S": 1500.0, "M": 4000.0, "L": 10000.0, "XL": 25000.0, "X": 50000.0}
@@ -149,7 +169,8 @@ static func swatch(p: Dictionary, sz: Vector2) -> Control:
 ## plates that paint covers there; glass, engines, bare machinery, dirt and
 ## chips stay (art/voxel/pipeline/coats.py: run it after adding a hull).
 static func coat(v, slot: int, p: Dictionary, i: int):
-	v.set_tint(slot, Color(Color(str(p.get("col", "#ffffff"))), float(254 - i) / 255.0), accent_of(p))
+	v.set_tint(slot, Color(Color(str(p.get("col", "#ffffff"))), float(254 - i) / 255.0), accent_of(p),
+		int(PATTERNS.get(str(p.get("pattern", "")), 0)), p.get("inks", []))
 
 ## Write a hull's paint into a voxel layer's tint slot (main and trim).
 ## Returns false (and writes nothing) for a factory finish.
@@ -230,6 +251,8 @@ func paint_lock(i: int, key: String) -> String:
 	if key == "" or p.is_empty() or paints_owned(i).has(key):
 		return ""
 	match str(p.get("kind", "basic")):
+		"auction":
+			return "Only won at a ship auction"
 		"story":
 			return "" if g.get("story") != null and g.story.flag(str(p.story)) else str(p["from"])
 		"maker":
@@ -255,7 +278,7 @@ func paint_lock(i: int, key: String) -> String:
 func paints_for(i: int) -> Array:
 	var out: Array = []
 	for p in PAINTS:
-		if str(p.get("kind", "basic")) in ["maker", "story"] and paint_lock(i, str(p.key)) != "":
+		if str(p.get("kind", "basic")) in ["maker", "story", "auction"] and paint_lock(i, str(p.key)) != "":
 			continue
 		out.append(p)
 	return out

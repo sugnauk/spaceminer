@@ -11,6 +11,8 @@ render_mode unshaded, skip_vertex_transform;
 // slice at height z in tile first + z (red: material, alpha: solid). Colours
 // come from the same palette and tints as in voxel.gdshader.
 
+#include "res://shaders/ship_pattern.gdshaderinc"
+
 uniform sampler2D atlas : filter_nearest;
 uniform sampler2D who : filter_nearest;         // same tiles: whose colours each voxel takes (red: tint column, green: a wardrobe one)
 uniform bool mixed = false;                     // use it; else li and worn for all
@@ -158,10 +160,23 @@ void fragment() {
 		if (paint.a < 0.998) {                  // a painted ship: the whole hull
 			vec4 coat = texelFetch(coats, ivec2(m, 254 - int(paint.a * 255.0 + 0.5)), 0);
 			if (coat.r > 0.1) {
-				if (coat.r > 0.6) paint = texelFetch(tints, ivec2(tl % 64, 1), 0);
+				vec4 second = texelFetch(tints, ivec2(tl % 64, 1), 0);
+				int pat = 255 - int(second.a * 255.0 + 0.5);
+				if (coat.r > 0.6) paint = second;
+				if (pat > 0) {                      // a rare colourway
+					bool rim = false;
+					if (pat == 4 || pat == 5) {
+						// top edges that stand clear by a few voxels
+						if (full(c + ivec3(0, 0, 1)) < 0.5) for (int i = 0; i < 4; i++) {
+							ivec3 b = c + ivec3(i < 2 ? i * 2 - 1 : 0, i < 2 ? 0 : i * 2 - 5, 0);
+							rim = rim || full(b) + full(b - ivec3(0, 0, 1)) + full(b - ivec3(0, 0, 3)) < 0.5;
+						}
+					}
+					paint.rgb = ship_pattern(pat, tints, tl % 64, vec3(c) + 0.5, vec3(size), coat.r > 0.6, rim, 1.0 / max(px, 0.01), paint.rgb);
+				}
 				float s = coat.g * 255.0 / 128.0;
 				albedo = mix(texelFetch(palette, ivec2(m, book), 0).rgb, mix(paint.rgb * min(s, 1.0), vec3(1.0), max(s - 1.0, 0.0) * 0.5), coat.b);
-				metal = mix(metal, 0.15, coat.b);
+				metal = mix(metal, pat == 10 ? 0.75 : 0.15, coat.b);
 			}
 		}
 	}
