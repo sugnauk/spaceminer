@@ -47,6 +47,8 @@ func fresh():
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
+	g.auctions.rng.seed = 4646     # ship auctions: how long rivals think
+	g.auctions.bid = {}
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
 	if g.get("tactics") != null:
 		g.tactics.rng.seed = 7311  # enemy tactics: aces, running (space combat stage 3)
@@ -69,6 +71,7 @@ func fresh():
 	g.kith.clear()
 	g.ojobs.clear()
 	g.tjobs.clear()
+	g.fjobs.clear()
 	g.chop.clear()
 	g.heists.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
@@ -115,6 +118,7 @@ const GROUPS := {
 	"wreckers": "res://src/tests/tests_wreckers.gd",
 	"company": "res://src/tests/tests_company.gd",
 	"giants": "res://src/tests/tests_giants.gd",
+	"museum": "res://src/tests/tests_museum.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
 	"hollow": "res://src/tests/tests_hollow.gd",
 	"relay": "res://src/tests/tests_relay.gd",
@@ -161,6 +165,7 @@ const GROUPS := {
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
+	"festivals": "res://src/tests/tests_festivals.gd",
 	"joint": "res://src/tests/tests_joint.gd",
 	"fermata": "res://src/tests/tests_fermata.gd",
 	"thessil": "res://src/tests/tests_thessil.gd",
@@ -170,6 +175,7 @@ const GROUPS := {
 	"mend": "res://src/tests/tests_mend.gd",
 	"crew": "res://src/tests/tests_crew.gd",
 	"war": "res://src/tests/tests_war.gd",
+	"auctions": "res://src/tests/tests_auctions.gd",
 	"act3": "res://src/tests/tests_act3.gd",
 	"light": "res://src/tests/tests_light.gd",
 	"hands": "res://src/tests/tests_hands.gd",

@@ -174,6 +174,8 @@ static func model_of(p: Dictionary, st: Dictionary) -> String:
 ## A hull and its parts. The numbers are those of voxel.gd put(). A hull that
 ## is drawn as anything but itself (cut open, a hologram, cloaked) stays whole.
 static func put_hull(v, hull: String, pos: Vector2, ang: float, sc := 1.0, tint := Color(0, 0, 0, 1), lift := 0.0, order = null, st = null):
+	hull = v.worn(hull, tint)
+	tint = v.bare(tint)
 	var s = v.sprite(hull)
 	if s == null:
 		return
@@ -202,6 +204,8 @@ static func has_wings(v, hull: String) -> bool:
 
 ## The parts alone. keep_off: a deck laid open, over which nothing hangs.
 static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint: Color, lift: float, o: float, st: Dictionary, keep_off := Rect2()):
+	hull = v.worn(hull, tint)
+	tint = v.bare(tint)
 	var paint := tint
 	paint.r = float(int(round(tint.r * 255.0)) % 64) / 255.0       # no engines on a part
 	for q in pose(v, hull, st):
@@ -245,7 +249,8 @@ static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint
 		if p.get("shut", false) and drive(p, st) < 0.04:      # behind closed doors
 			continue
 		# (beside an open deck a wing is drawn as a turned part even when it lies flat: its box has no margin, and shows as a thin line)
-		if b.z.z > 0.9999 and not fill and not p.has("ground") and not (wing and keep_off.has_area()):
+		var on := _on_hull(v, hull, p, name, pv, int(round(tint.r * 255.0)) % 64) if wing or p.has("hold") else []
+		if b.z.z > 0.9999 and not fill and not p.has("ground") and not (wing and keep_off.has_area()) and (on.is_empty() or turned >= MAX_TURNED):
 			var a := ang + atan2(b.x.y, b.x.x)
 			var back := Vector2.ZERO
 			if name.begins_with("vx_wk_head_"):
@@ -262,7 +267,20 @@ static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint
 			var L := float(v.sprite(name).w) * float(v.sprite(name).get("fine", 1.0))
 			upto = L * (dr - 0.5)
 		v.put_limb(name, Vector3(spot.x, spot.y, z), way, Vector3(pv[0], pv[1], pv[2]) / VOXEL, k, 0.0, ord,
-			lift + float(p.ground) * sc if p.has("ground") else -INF, upto, paint.r)
+			lift + float(p.ground) * sc if p.has("ground") else -INF, upto, paint.r, [], on)
+
+## Where a wing sits on its hull at rest, for a paint with a pattern (tint slot
+## li) to run on over it: art/limbs.gd keep(). [] when the paint is plain.
+static func _on_hull(v, hull: String, p: Dictionary, name: String, pv: Array, li: int) -> Array:
+	if li < 48 or v.tints_img.get_pixel(li, 1).a8 == 255:
+		return []
+	var h: Dictionary = v.sprite(hull)
+	var s: Dictionary = v.sprite(name)
+	var uh := float(h.get("fine", 1.0)) * VOXEL
+	var k := float(p.get("scale", 1.0))
+	var us := float(s.get("fine", 1.0)) * VOXEL * k
+	var at := Vector3(p.at[0], p.at[1], p.at[2]) - Vector3(pv[0], pv[1], pv[2]) * k - Vector3(float(s.w), float(s.h), 0.0) * 0.5 * us
+	return [at / uh + Vector3(float(h.w), float(h.h), 0.0) * 0.5, us / uh, Vector3(float(h.w), float(h.h), float(h.depth))]
 
 static func _collar(v, head: String, spot: Vector2, a: float, k: float, z: float, ord: float, ph: float):
 	if turned >= MAX_TURNED:

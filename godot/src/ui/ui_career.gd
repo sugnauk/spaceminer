@@ -275,7 +275,7 @@ func build_career(body: VBoxContainer):
 
 const RECORDS := [["base", "#7fb2ff"], ["home", "#7fb2ff"], ["flagship", "#ffce69"], ["plots", "#c78bff"], ["salvage", "#8fe07a"],
 	["explore", "#3ee8d8"], ["merc", "#ff7a5a"], ["outlaws", "#ff5a4a"], ["gevents", "#7fb2ff"], ["wranks", "#ffce69"], ["finale", "#ffce69"],
-	["roles", "#8fe07a"], ["crafting", "#ffb35c"], ["travel_events", "#9fb4c8"]]
+	["roles", "#8fe07a"], ["crafting", "#ffb35c"], ["travel_events", "#9fb4c8"], ["auctions", "#ffd36a"]]
 
 ## Companion bots: your follower on foot, their crew jobs aboard (gunner,
 ## engineer, co-pilot) and upgrade chips.

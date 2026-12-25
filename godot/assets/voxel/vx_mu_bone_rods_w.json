@@ -1,0 +1,16 @@
+{
+ "name": "vx_mu_bone_rods_w",
+ "voxel": 1.5,
+ "w": 106,
+ "h": 32,
+ "pad": 1,
+ "depth": 78,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "mid": [
+  -24.5,
+  3.0
+ ]
+}

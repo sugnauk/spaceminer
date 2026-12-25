@@ -493,6 +493,14 @@ def e_ship(m, x, z):
     m.box(x - 7, -3.6, z + 11.4, x + 5, -2, z + 12.6, "neon_amber", only_solid=True)
 
 
+def e_gavel(m, x, z):
+    m.box(x - 10, -2.4, z, x + 6, 2.4, z + 3, "wood_warm")
+    m.box(x - 9, -2.6, z + 3, x + 5, 2.6, z + 4.4, "fire_yellow")
+    m.bar((x - 1, -0.4, z + 11), (x + 12, -0.4, z + 21), 1.2, "wood_warm")
+    m.bar((x - 7.6, -0.4, z + 15.4), (x + 1.4, -0.4, z + 6.4), 3.6, "bare_metal")
+    m.bar((x - 5.2, -0.4, z + 13), (x - 1, -0.4, z + 8.8), 4.2, "fire_yellow")
+
+
 def e_anvil(m, x, z):
     _poly(m, [(x - 7, z), (x + 7, z), (x + 5, z + 3), (x + 3, z + 7), (x + 9, z + 9), (x + 9, z + 14), (x - 5, z + 14), (x - 12, z + 12.5), (x - 5, z + 9), (x - 3, z + 7), (x - 5, z + 3)], -2.6, 2.6, "war_gun")
     m.box(x - 6, -2.8, z + 13, x + 9, 2.8, z + 14.4, "bare_metal")
@@ -823,6 +831,9 @@ SIGNS = [
     ("GREEN|THUMB", "PLANTS AND FURNITURE", "wood", e_plant, {"body": "atlas_green", "body2": "atlas_green2", "strip": "bark2"}),
     ("CHROMA|WORKS", "SHIP PAINT", "neon", e_paint, {"glow": "neon_cyan", "ink": "neon_pink", "many": ["neon_pink", "neon_amber", "neon_cyan", "neon_violet"], "face": "fast"}),
     ("SHIP SALES|HALL", "EVERY HULL", "deco", e_ship, {"body": "teal2", "strip": "gunmetal2", "slab": "gunmetal2"}),
+    # --- the auction houses (stations/auction_house.gd)
+    ("THE|ROUND", "SHIP AUCTIONS", "deco", e_gavel, {}),
+    ("THE|DROP", "SHIP AUCTIONS", "steel", e_gavel, {"hazard": True, "body": "opt_iron", "rim": "opt_iron2", "ink": "neon_red", "side": "opt_iron2", "mat": "fire_yellow"}),
     # --- the areas of a grand ship hall (stations/ship_hall.gd AREAS)
     ("MINING|SHIPS", "DIG AND SCOOP", "steel", e_drill, {"hazard": True, "body": "opt_iron", "rim": "opt_iron2", "ink": "fire_yellow", "side": "opt_iron2"}),
     ("WAR|SHIPS", "GUNS FIRST", "steel", e_missile, {"ink": "neon_red", "body": "vapour2", "rim": "war_gun", "side": "red_dark", "mat": "fire_white"}),

@@ -1,0 +1,11 @@
+{
+ "name": "vx_au_tier1_aisle",
+ "voxel": 1.5,
+ "w": 40,
+ "h": 64,
+ "pad": 1,
+ "depth": 25,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

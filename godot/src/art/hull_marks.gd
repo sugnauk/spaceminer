@@ -30,6 +30,8 @@ const PLATES := [69, 76, 8]      # rust, iron, steel
 const FOAM := 60
 const WELD := 107
 
+const Refit := preload("res://src/core/refit.gd")
+
 var g
 var src := {}                    # body -> {w, h, d, fine, px}: the whole hull's voxels
 var made := {}                   # body -> {sig, tex}
@@ -116,7 +118,7 @@ func _take():
 func step():
 	_take()
 	if job.is_empty() and not src.is_empty():
-		var key: String = "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
+		var key: String = Refit.model_of(g.S, int(g.S.hull_id), g.db)
 		for b in src.keys():
 			if str(b).trim_suffix("_bare") != key or wounds().is_empty():
 				src.erase(b)

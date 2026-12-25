@@ -163,6 +163,7 @@ var lightspeed              # v0.68 lightspeed hops inside a planet's space (src
 var nav                     # semi-automatic course to the tracked mission (src/galaxy/navigator.gd)
 var giants                  # the giant beasts: contracts, what you have killed (src/planets/giants/giants.gd)
 var bosses                  # named outlaws who carry the rare gear (src/onfoot/bosses.gd)
+var auctions                # ship auctions: rare colourways and one-off ships (src/careers/auctions.gd)
 var laurels                 # ships you earn, not buy (src/careers/laurels.gd)
 var outlaws                 # named outlaws: the persistent wanted list (src/careers/outlaws.gd)
 var battle                  # fleet battles: a siege fought out where you are (src/galaxy/fleet_battle.gd)
@@ -226,10 +227,13 @@ var ojobs                   # the Oruun's own work: bells, choir, hush, tune (sr
 var tjobs                   # the Thessil's: sow, rounds, herd, blight (src/careers/thessil_jobs.gd)
 var jjobs                   # the two joint projects with human ship makers (src/careers/joint_jobs.gd)
 var kjobs                   # story missions round the Fermata (src/careers/kin_jobs.gd)
+var festivals               # Song Night and The Bloom: when, where, how big (src/stations/festivals.gd)
+var fjobs                   # work for them (src/careers/festival_jobs.gd)
 var kith                    # the peaceful races: trust, their envoys and gifts (src/factions/kith.gd)
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
 var dhunts                  # her giants in space, for small ships (src/careers/deep_hunts.gd)
+var museum                  # what the museum at your base has a record of (src/careers/museum.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
 var deep: RefCounted          # giants fought in your ship, inside places of their own (galaxy/deep/)
 var runs                    # three linked jobs and then a named boss (src/careers/runs.gd)
@@ -492,6 +496,8 @@ func _ready():
 	laurels = load("res://src/careers/laurels.gd").new(self)
 	stores.register(outlaws)
 	stores.register(laurels)
+	auctions = load("res://src/careers/auctions.gd").new(self)
+	stores.register(auctions)
 	outlaws.connect_bus()
 	battle = load("res://src/galaxy/fleet_battle.gd").new(self)
 	titans = load("res://src/galaxy/titans.gd").new(self)
@@ -611,6 +617,9 @@ func _ready():
 	kjobs = load("res://src/careers/kin_jobs.gd").new(self)
 	kith = load("res://src/factions/kith.gd").new(self)
 	stores.register(kith)
+	festivals = load("res://src/stations/festivals.gd").new(self)
+	stores.register(festivals)
+	fjobs = load("res://src/careers/festival_jobs.gd").new(self)
 	chop = load("res://src/careers/chop.gd").new(self)
 	stores.register(chop)
 	pit = load("res://src/careers/pit.gd").new(self)
@@ -631,6 +640,9 @@ func _ready():
 	stores.register(runs)
 	bhunts = load("res://src/careers/big_hunts.gd").new(self)
 	stores.register(bhunts)
+	museum = load("res://src/careers/museum.gd").new(self)
+	stores.register(museum)
+	museum.connect_bus()
 	dhunts = load("res://src/careers/deep_hunts.gd").new(self)
 	stores.register(dhunts)
 	jobs.connect_bus()
@@ -1642,6 +1654,7 @@ var dev_grinder := 0.0          # dev (--grinder): seconds to the next demo deli
 func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, unload := false):
 	time += dt
 	S.play_time = float(S.play_time) + dt
+	festivals.step(dt)
 	deep.tick(dt)
 	dhunts.look()
 	if deep.inside():
@@ -1716,6 +1729,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	merc.step(dt)
 	outlaws.step(dt)
 	laurels.step(dt)
+	auctions.step(dt)
 	people.step(dt)
 	gevents.step(dt)
 	legacy.step(dt)
@@ -1734,6 +1748,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	dilemmas.step()
 	runs.step(dt)
 	bhunts.step(dt)
+	museum.step(dt)
 	dhunts.step(dt)
 	outposts.step(dt)
 	roles.step(dt, fuel.at_station())
@@ -1932,6 +1947,11 @@ func sales_hall_enter() -> bool:
 ## brings you back to the showroom.
 func sales_hall_enter_city(site_key: String, pad: int) -> bool:
 	return load("res://src/stations/sales_hall.gd").enter(self, {"from_city": {"site_key": site_key, "pad": pad}})
+
+## A ship auction (src/stations/auction_house.gd), "round" or "drop": in place of
+## the station you are docked at.
+func auction_enter(house: String) -> bool:
+	return load("res://src/stations/sales_hall.gd").enter(self, {"house": house, "title": str(auctions.HOUSES[house].name).to_upper()})
 
 func relocate_cost(wi: int) -> float:
 	return purchases.relocate_cost(wi)

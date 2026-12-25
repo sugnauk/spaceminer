@@ -3240,10 +3240,10 @@ func test_showroom_v24():
 				own_sig = str(pp.key)
 			elif not hb.contains(str(pp.brand)) and other_sig == "":
 				other_sig = str(pp.key)
-	ok(own_sig != "" and rf.paint_lock(hal, own_sig) == "" and rf.paint_lock(hal, other_sig).begins_with("Only on"), "a maker's signature livery fits only that maker's hulls")
+	ok(own_sig != "" and rf.paint_lock(hal, own_sig) == rf.ONLY and rf.paint_lock(hal, other_sig).begins_with("Only on"), "a maker's signature livery fits only that maker's hulls, and only the auctions still have it")
 	ok(not rf.paints_for(hal).any(func(pp): return str(pp.key) == other_sig), "other makers' signatures aren't listed for a hull")
-	cr = float(g.S.credits)
-	ok(rf.apply_paint(hal, own_sig) and is_equal_approx(float(g.S.credits), cr - 6000.0) and rf.paint_accent(g.S, hal) == Color(str(rf.paint_def(own_sig).col2)), "a signature livery costs 1.5x and paints its own trim colour")
+	rf.give(hal, own_sig)
+	ok(rf.paint_accent(g.S, hal) == Color(str(rf.paint_def(own_sig).col2)) and rf.paints_for(hal).any(func(pp): return str(pp.key) == own_sig), "a signature livery you own is listed and paints its own trim colour")
 	ok(not rf.apply_paint(hal, other_sig), "another maker's signature can't be bought")
 	if not g.S.has("standing"):
 		g.S.standing = {}
@@ -3288,7 +3288,7 @@ func test_showroom_v24():
 	var pstock: Array = items.stock("paint")
 	ok(not pstock.is_empty() and str(pstock[0].kind) == "paintshop" and pstock.slice(1).all(func(it): return str(it.kind) == "paint"), "CHROMA WORKS sells paint: its catalogue counter, then featured liveries")
 	ok(pstock.any(func(it): return str(it.key) == own_sig) and items.info({"kind": "paint", "key": own_sig}).lock == "Applied", "the paint shop features your maker's signature and knows it's applied")
-	var pcard: Dictionary = items.info({"kind": "paint", "key": "racer"})
+	var pcard: Dictionary = items.info({"kind": "paint", "key": "arctic"})
 	ok(pcard.has("swatch") and (pcard.swatch as Array).size() == 2 and float(pcard.price) > 0.0 and float(pcard.price) <= 5000.0, "paint cards show main and trim colours and the price for your hull")
 	rf.apply_paint(hal, "glacier")
 	if g.vworld != null:
@@ -5094,7 +5094,7 @@ func test_base_reach():
 			rows[b.get_meta("service")] = true
 	var want := {}
 	for s in room.stations:
-		if not str(s.kind) in ["gun_bay", "pod", "trophy", "bay", "lift", "board", "utility"]:
+		if not str(s.kind) in ["gun_bay", "pod", "trophy", "exhibit", "bay", "lift", "board", "utility"]:
 			want[str(s.kind)] = true
 	ok(want.keys().all(func(k): return rows.has(k)), "it lists every service the base has %s" % str(want.keys().filter(func(k): return not rows.has(k))))
 	room.modal.use("workshop")
@@ -6012,7 +6012,7 @@ func test_decor():
 	var lo := 1e9
 	var hi := 0.0
 	for k in d.CATALOGUE:
-		if str(d.CATALOGUE[k].cat) == "find":      # from inside big rocks, never sold
+		if str(d.CATALOGUE[k].cat) == "find" or d.CATALOGUE[k].get("prize", false):      # from inside big rocks, or a festival's thanks: never sold
 			ok(d.buy_lock(k) != "", "%s cannot be bought" % k)
 		else:
 			lo = minf(lo, d.price(k))

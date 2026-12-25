@@ -54,6 +54,8 @@ const SCENE := "res://src/stations/sales_hall.tscn"
 ## The big trading stations sell from a hall with every ship at full size and
 ## open to walk into (ship_hall.gd).
 const GRAND := "res://src/stations/ship_hall.tscn"
+## A ship auction (auction_house.gd), where the options name a house.
+const AUCTION := "res://src/stations/auction_house.tscn"
 const GRAND_AT := ["Concord Prime", "Central Free Port", "Clan Hold"]
 
 const T := 24.0
@@ -160,6 +162,8 @@ var font: Font
 
 ## The hall this station has (a city's showroom always leads to the small one).
 static func scene_for(game, o := {}) -> String:
+	if o.has("house"):
+		return AUCTION
 	if o.has("from_city") or game.get("db") == null:
 		return SCENE
 	var si: int = game.db.system_of(int(game.S.current))
@@ -181,7 +185,7 @@ static func enter(game, o := {}) -> bool:
 			ex._swap(scene, oo)
 			return true
 		ResourceLoader.load_threaded_request(scene)
-		ex._begin(scene, oo, "airlock", "SHIP SALES HALL")
+		ex._begin(scene, oo, "airlock", str(o.get("title", "SHIP SALES HALL")))
 		return true
 	var sc = game.get("scenes")
 	if sc == null or not sc.has_method("register_mode"):
@@ -189,7 +193,7 @@ static func enter(game, o := {}) -> bool:
 	if str(sc.modes.get("sales_hall", {}).get("scene", "")) != scene:
 		var seq := "airlock" if sc.sequences.has("airlock") else "fade"
 		sc.register_mode("sales_hall", {"scene": scene, "sequence": seq, "exit_sequence": seq, "keep_sim": true})
-	var od := {"label": "SHIP SALES HALL", "sub": "Every hull from all eight makers", "wi": int(game.S.current)}
+	var od := {"label": str(o.get("title", "SHIP SALES HALL")), "sub": "Ship auctions" if o.has("house") else "Every hull from all eight makers", "wi": int(game.S.current)}
 	od.merge(o, true)
 	# v0.77: from a capital city's showroom the hall replaces the city scene
 	if sc.in_mode() and sc.has_method("switch"):
@@ -252,7 +256,7 @@ func setup(game, o := {}):
 	build()
 	build_tiles()
 	refresh_paints()
-	overlay = SalesUI.Overlay.new(g, self)
+	overlay = new_overlay()
 	add_child(overlay)
 	player.p = Vector2(LIFT_P.x * T, (LIFT_P.y - 3.2) * T)
 	player.face = -PI * 0.5
@@ -277,6 +281,9 @@ func setup(game, o := {}):
 	_process(0.0)
 	if args.has("--sh-deal") and near != null:
 		interact()
+
+func new_overlay():
+	return SalesUI.Overlay.new(g, self)
 
 func new_depth():
 	return SalesDepth.new(self)
@@ -899,8 +906,7 @@ func _process(dt: float):
 	cam = cam.lerp(f, minf(1.0, dt * 5.0)) if dt > 0.0 else f
 	var hw := vs.x * 0.5 / zoom
 	var hh := vs.y * 0.5 / (zoom * sy)
-	cam.x = clampf(cam.x, minf(hw - 60.0, W * T * 0.5), maxf(W * T - hw + 60.0, W * T * 0.5))
-	cam.y = clampf(cam.y, north - 260.0 + hh * 0.2, maxf(H * T - hh + 60.0, north - 260.0 + hh * 0.2))
+	clamp_cam(hw, hh)
 	world.scale = Vector2(zoom, zoom * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -915,6 +921,11 @@ func _process(dt: float):
 	if overlay != null:
 		overlay.queue_redraw()
 		overlay.refresh()
+
+## Keep the view over the hall. hw, hh: half of what it shows.
+func clamp_cam(hw: float, hh: float):
+	cam.x = clampf(cam.x, minf(hw - 60.0, W * T * 0.5), maxf(W * T - hw + 60.0, W * T * 0.5))
+	cam.y = clampf(cam.y, north - 260.0 + hh * 0.2, maxf(H * T - hh + 60.0, north - 260.0 + hh * 0.2))
 
 func walk(dt: float):
 	# v0.57 eased steps: the input ramps up and down over a beat (Gait)

@@ -81,6 +81,8 @@ const MODULES := {
 		"desc": "Your bunk, a wardrobe mirror and a locker. Rest to heal up."},
 	"common": {"name": "Common room", "size": [2, 1], "cost": 0, "power": 0, "life": 0, "col": "#d03a8a", "hub": true,
 		"desc": "The hearth, the books and a long table, next door to your quarters."},
+	"museum": {"name": "Museum", "size": [3, 2], "cost": 60000, "power": 0, "life": 0, "col": "#d6a03a", "hub": true,
+		"desc": "A great hall for everything you have found, beaten and flown, with a leviathan's bones in the middle."},
 	"reactor": {"name": "Reactor", "size": [1, 1], "cost": 5000, "power": 8, "life": 0, "col": "#ffb347",
 		"desc": "+8 power."},
 	"lifesup": {"name": "Life support", "size": [1, 1], "cost": 5000, "power": -1, "life": 8, "col": "#7fe6ff",
@@ -88,7 +90,7 @@ const MODULES := {
 }
 ## Order modules appear in the planner.
 const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl", "ore", "storage", "armoury", "workshop", "paint",
-	"trophy", "ops", "range", "hire", "hydro", "obs", "quarters", "reactor", "lifesup"]
+	"trophy", "ops", "range", "hire", "hydro", "obs", "museum", "quarters", "reactor", "lifesup"]
 
 ## What a new base (and an older save's base) starts with.
 const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["storage", -1, 1], ["quarters", 0, 1], ["ops", 1, 1]]
@@ -102,7 +104,7 @@ const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["stor
 ## Owned stations (colonies) keep the old grid planner ("layout": "grid").
 const WING_OF := {"cargo": "north", "hangar_s": "north", "hangar_m": "north", "hangar_l": "north", "hangar_xl": "north",
 	"armoury": "west", "range": "west", "workshop": "east", "paint": "east", "storage": "east", "ore": "east",
-	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south", "obs": "south", "common": "south"}
+	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south", "obs": "south", "common": "south", "museum": "south"}
 const WING_NAMES := {"north": "North · Hangar", "west": "West · Armoury", "east": "East · Workshop", "south": "South · Quarters"}
 const WING_ORDER := ["north", "west", "east", "south"]
 ## The first room of each side wing: every base has one, and it stays.
@@ -301,6 +303,8 @@ static func relayout(h: Dictionary):
 		var p := Vector2i(0, 1)
 		if str(c.key) == "common":
 			p = Vector2i(-2, 1)
+		elif str(c.key) == "museum":
+			p = Vector2i(-5, 1)
 		elif str(c.key) != "quarters":
 			p = SOUTH_SLOTS[n] if n < SOUTH_SLOTS.size() else Vector2i(0, 2 + n)
 			n += 1
@@ -880,7 +884,7 @@ static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> 
 		return false
 	match str(a.get("wing", "")):
 		"south":
-			return d.y == 1 or ka in ["common", "quarters"] and kb in ["common", "quarters"]
+			return d.y == 1 or ka in ["common", "quarters", "museum"] and kb in ["common", "quarters", "museum"]
 		"east":
 			return d.x == 1 or ka == "workshop"   # one way down to the racks
 	return true
@@ -1343,7 +1347,7 @@ const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2]
 	["corridor", 3, 1]]
 
 const DEV_HUB := ["armoury", "range", "workshop", "paint", "storage", "ore",
-	"quarters", "common", "hydro", "trophy", "hire", "obs"]
+	"quarters", "common", "hydro", "trophy", "hire", "obs", "museum"]
 
 func dev_full():
 	var h := st()

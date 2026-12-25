@@ -1,0 +1,11 @@
+{
+ "name": "vx_au_tier0",
+ "voxel": 1.5,
+ "w": 40,
+ "h": 55,
+ "pad": 1,
+ "depth": 19,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

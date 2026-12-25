@@ -6,7 +6,7 @@ extends RefCounted
 ## (voxel.gdshader limb_vox).
 
 const ROWS := 230                 # parts on screen at once
-const WIDE := 4
+const WIDE := 6
 static var data := PackedFloat32Array()
 static var tex: ImageTexture
 static var n := 0
@@ -33,8 +33,10 @@ static func commit():
 ## table is full, or none of it is above the ground (given from the
 ## pivot). upto: nothing of the model past this x, from its middle, is drawn.
 ## bent: [its row, low corner, high corner] of one that art/bent.gd bends: the
-## box it fits in then, from the model's middle and foot.
-static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto := INF, bent := []) -> Array:
+## box it fits in then, from the model's middle and foot. on: [corner, scale,
+## box] of the painted hull this is a wing of, so that its pattern runs on over
+## the wing (shaders/ship_pattern.gdshaderinc), all in the hull's voxels.
+static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto := INF, bent := [], on := []) -> Array:
 	table()
 	var now := Engine.get_process_frames()
 	if now != frame:
@@ -68,6 +70,12 @@ static func keep(size: Vector3, way: Basis, pivot: Vector3, ground := -INF, upto
 		data[e + 5 + i * 4] = r.y
 		data[e + 6 + i * 4] = r.z
 		data[e + 7 + i * 4] = to[i]
+	var c: Vector3 = on[0] if not on.is_empty() else Vector3.ZERO
+	var b: Vector3 = on[2] if not on.is_empty() else Vector3.ZERO
+	for i in range(3):
+		data[e + 16 + i] = c[i]
+		data[e + 20 + i] = b[i]
+	data[e + 19] = float(on[1]) if not on.is_empty() else 0.0
 	dirty = true
 	n += 1
 	return [n - 1, Rect2((Vector2(mid.x - half.x, mid.y - half.y)).floor(), (Vector2(half.x, half.y) * 2.0).ceil() + Vector2.ONE), foot, tall]

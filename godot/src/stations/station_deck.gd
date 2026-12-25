@@ -21,6 +21,7 @@ const DayShift := preload("res://src/stations/day_shift.gd")
 const TramLines := preload("res://src/stations/tram_lines.gd")
 const CardTable := preload("res://src/broadside/table.gd")
 const DockLift := preload("res://src/stations/dock_lift.gd")
+const Festival := preload("res://src/stations/festival_deck.gd")
 
 const WALK_Z := 6.0             # the districts stand this far over the streets
 const ROOF := 45.0              # height of a storey of housing (vx_sm_house)
@@ -72,9 +73,11 @@ var shaft                       # what of them is under the floor
 var desk_at := Vector2.INF      # the rescue desk's own place
 var court                       # round the station's landmark (deck_courts.gd)
 var doorways: Array = []        # kept clear while the deck is dressed: before each lift
+var house_at := Vector2.INF      # the doors of the auction house, where there is one
 var homes := false              # there is an Oruun quarter up the tower
 var place := ""                 # the district you are in
 var row_of: PackedStringArray = []
+var fest                        # the festival being held here (festival_deck.gd), or null
 
 ## The plan of the station in this style at planet wi.
 static func shape_of(g_, style: String, wi: int) -> String:
@@ -345,9 +348,20 @@ func _lay_floor(f: int):
 				var p := at(f, x + 0.5, y + 0.5) + Vector2(Grid.DIRS[d]) * T * 0.5
 				add_static("vx_int_dp_kerb", p, HALL_SLOT, [PI, -PI * 0.5, 0.0, PI * 0.5][d], z - WALK_Z, [-8450.0, -8400.0, -8300.0, -8400.0][d] + y * T)
 
+func pick_region(o: Dictionary, args: Array):
+	super(o, args)
+	if str(o.get("festival", "")) != "":
+		rs = Festival.light(rs, str(o.festival), float(o.get("festival_dim", 1.0)))
+		lamp_col = Color(str(rs.lamp))
+		lamp_k = float(rs.lamp_k)
+		pool_col = Color(str(rs.pool))
+
 func furnish(f: int):
 	marks = Marks.new(self)
 	_tower_hall()
+	if str(opts.get("festival", "")) != "":
+		fest = Festival.new(self, str(opts.festival))
+		fest.claim(Festival.pick(plan))
 	var n := 0
 	for m in plan.marks:
 		n += 1
@@ -357,6 +371,8 @@ func furnish(f: int):
 	n = 0
 	for s in plan.squares:
 		n += 1
+		if fest != null and n - 1 == fest.square:
+			continue
 		var k: String = Plans.DISTRICTS_KEYS[int(s[4])] if int(s[4]) < 5 else "q"
 		var set_: Array = DISTRICTS[k].dress[n % 2]
 		var cx: float = s[0] + s[2] * 0.5
@@ -368,11 +384,14 @@ func furnish(f: int):
 		if zone_open(z):
 			_shell(z)
 	_streets()
+	_house_place()
 	_desk_place()
 	wonders = Wonders.new(self)
 	wonders.build()
 	court.furnish()
 	_fill()
+	if fest != null:
+		fest.build()
 	start_day()
 	court.sit()
 	doorways.clear()
@@ -388,6 +407,8 @@ func make_crowd(seed_: int):
 	return with_day(super(seed_))
 
 func with_day(c):
+	if fest != null:
+		fest.gather(c)
 	if day != null:
 		day.people(c)
 	return c
@@ -770,6 +791,41 @@ func my_bay():
 
 ## The rescue desk's place: in line with your lifts and as near them as there
 ## is room for a stand of its own, chosen before the deck is dressed.
+## The auction house (exchange.gd house()) is behind the widest front that faces
+## an open street near the tower.
+func _house_place():
+	house_at = Vector2.INF
+	if house() == "":
+		return
+	var tower := Vector2(plan.tower[0], plan.tower[1])
+	var best := INF
+	for b in plan.blocks:
+		if int(b[2]) < 6:
+			continue
+		for x in range(2, int(b[2]) - 1):
+			var q := Vector2(float(b[0]) + x + 0.5, float(b[1] + b[3]) + 0.4)
+			var cost := q.distance_to(tower)
+			if cost >= best:
+				continue
+			var clear := true
+			for y in range(0, 4):
+				for dx in range(-2, 3):
+					clear = clear and DISTRICTS.has(ch(floori(q.x) + dx, floori(q.y) + y)) and not blocked(at(0, q.x + dx, q.y + y + 0.4), 8.0)
+			if clear:
+				best = cost
+				house_at = at(0, q.x, q.y)
+	if house_at == Vector2.INF:
+		return
+	bf = 0
+	add_house_door(0, house_at, WALK_Z)
+	doorways.append(Rect2(house_at - Vector2(48, 8), Vector2(96, 96)))
+
+func has_hall() -> bool:
+	return house_at != Vector2.INF
+
+func gate_point() -> Vector2:
+	return house_at + Vector2(0, 1.5 * T) if has_hall() else Vector2(-1e6, 0)
+
 func _desk_place():
 	if bank.cars.is_empty() or str(rs.get("crowd", {}).get("plate", "")) == "vharr":
 		return
@@ -1105,6 +1161,8 @@ func _process(dt: float):
 		_step_trams(dt)
 		for b in bays:
 			b.step(dt)
+		if fest != null:
+			fest.play.step(dt)
 	cam_rate = move_toward(cam_rate, 16.0 if riding >= 0 and trams[riding].car.riding() else 5.0, dt * 14.0)
 	super(dt)
 
@@ -1142,6 +1200,11 @@ func setup(game, o := {}):
 		shaft = DockLift.Shaft.new(self)
 		world.add_child(shaft)
 		world.move_child(shaft, vox.get_index())
+	if o.get("from_auction", false) and has_hall():
+		player.p = gate_point() + Vector2(0, 0.8 * T)
+		player.face = PI * 0.5
+		cam = player.p
+	o.erase("from_auction")
 	if o.get("from_quarter", false):
 		o.erase("from_quarter")
 		player.p = tower_door()
@@ -1162,6 +1225,8 @@ func update_near():
 		near = {"kind": "tram", "p": tower_door(), "up": true, "title": "TOWER LIFT", "what": "Up to the Oruun Quarter"}
 	if near == null and court != null:
 		near = court.table_near(player.p)
+	if near == null and fest != null:
+		near = fest.play.near(player.p)
 	if near == null:
 		for s in stops:
 			if (player.p as Vector2).distance_to(s.p) < 84.0:
@@ -1183,6 +1248,9 @@ func interact():
 		return
 	if near is Dictionary and near.get("cards", false):
 		open_modal(CardTable.Board.new(g, self, court.host))
+		return
+	if near is Dictionary and near.has("fest"):
+		fest.play.use(str(near.fest))
 		return
 	if near is Dictionary and near.get("up", false):
 		if g.get("exchange") != null:
@@ -1218,6 +1286,8 @@ func draw_more(v):
 	marks.draw(v)
 	if wonders != null:
 		wonders.draw(v)
+	if fest != null:
+		fest.draw(v)
 	for b in bigs:
 		var q: Vector2 = b[1]
 		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):

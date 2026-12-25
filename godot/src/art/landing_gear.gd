@@ -56,6 +56,9 @@ static var hulls := {"vx_rust_frigate": {"style": "gaf", "heavy": false}}  # mod
 static func learn(table: Array):
 	for h in table:
 		hulls["vx_ship_" + str(h.key)] = {"style": style_of(str(h.get("brand", ""))), "heavy": str(h.get("cls", "S")) in HEAVY}
+	for p in preload("res://src/core/refit.gd").PAINTS:      # and the one-off ships made from them
+		if p.has("model"):
+			hulls[str(p.model)] = hulls.get("vx_ship_" + str(p.hull), {"style": DEFAULT, "heavy": false})
 
 static func style_of(brand: String) -> String:
 	var lead := brand.to_lower().get_slice(" x ", 0)

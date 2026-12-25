@@ -110,7 +110,7 @@ func hidden_hold_room() -> int:
 	return maxi(0, hidden_hold_cap() - hidden_hold_used())
 
 func compartment_cap() -> int:
-	return COMPARTMENT[clampi(int(st().compartment), 0, COMPARTMENT.size() - 1)]
+	return int(COMPARTMENT[clampi(int(st().compartment), 0, COMPARTMENT.size() - 1)]) + (g.auctions.secret_hold() if g.get("auctions") != null else 0)
 
 ## Load goods: the hidden hold fills first, then the shielded compartment,
 ## the rest goes in the open hold. Returns what fitted.
