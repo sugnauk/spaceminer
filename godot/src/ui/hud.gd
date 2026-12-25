@@ -59,6 +59,8 @@ var gauge_icons := {}             # v0.202: cargo / fuel / drive icons on the st
 var prison_seen := false        # the prison card opened itself once this stay
 var comms_open := ""            # "fence" while the black market panel is up
 var style_now := ""
+var pod_box
+var pod_call: Button
 var drive_box                   # Kit.Card: out of drive fuel with no way to buy it (fuel.gd 4.5)
 var drive_burn: Button
 var drive_call: Button
@@ -441,6 +443,16 @@ func _build_cards():
 	dc.position.y += 90.0
 	ui.root.add_child(dc)
 	dc.hide()
+	# in an escape pod (escape_pod.gd): over the pod, clear of it
+	var ec := Kit.Card.new(ui, "danger", 420.0)
+	pod_box = ec
+	ec.set_text("SHIP LOST", "ESCAPE POD", "")
+	pod_call = ec.add_button("Call for rescue", func(): g.epod.call_rescue(), true)
+	ec.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	ec.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ec.position.y += 90.0
+	ui.root.add_child(ec)
+	ec.hide()
 	var cl := Kit.Card.new(ui, "danger", 460.0)
 	ui.claim_box = cl
 	cl.set_text("INSURANCE CLAIM", "SHIP DESTROYED", "")
@@ -790,9 +802,17 @@ func refresh_hud():
 			ui.modal.hide()
 		if not ui.modal.visible:
 			comms_open = ""
-	ui.claim_box.visible = claim and not title_up and not g.battle.pod_on()     # the pod has its own label
+	ui.claim_box.visible = claim and not title_up and not g.battle.pod_on() and not g.epod.on()     # a pod has its own label
+	pod_box.visible = g.epod.on() and not title_up and not g.epod.pod.held
+	weapon.visible = not g.touch and not g.epod.on()
+	if g.epod.on():
+		var pod_t: Array = g.epod.card()
+		_put(pod_box.body, str(pod_t[1]))
+		pod_box.body.show()
+		pod_call.visible = str(pod_t[2]) != ""
+		pod_call.text = str(pod_t[2])
 	if claim:
-		_put(ui.claim_lbl, "Your cargo is lost. You woke in the med bay at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
+		_put(ui.claim_lbl, "Your cargo is lost. You are at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
 		ui.claim_lbl.show()
 		ui.claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())
 	var fu: float = g.fuel.frac()
@@ -978,6 +998,8 @@ func _prompt_line():
 ## trigger, unload and return. Keys with no binding drop out.
 func context_prompts() -> Array:
 	var out: Array = []
+	if g.epod.on():
+		return out           # nothing aboard a pod but its beacon (interact.gd)
 	var pl = g.get("pilot")
 	var fight: bool = pl != null and pl.engaged()
 	if fight:

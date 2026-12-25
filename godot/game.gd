@@ -135,6 +135,7 @@ var base_hull               # your base from space, built from its rooms (src/st
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
 var losses                  # what dying costs, and what is safe (src/careers/losses.gd)
+var epod                    # the escape pod out of a lost ship, and your wreck (src/flight/escape_pod.gd)
 var ownership               # ship copies and insurance claims (src/careers/ownership.gd)
 var aboard                  # walk your ship in space (src/flight/aboard.gd)
 var interact                # v0.58 the one interact key in flight (src/flight/interact.gd)
@@ -585,6 +586,7 @@ func _ready():
 	dropped = load("res://src/onfoot/floor_items.gd").new(self)
 	stores.register(dropped)
 	losses = load("res://src/careers/losses.gd").new(self)
+	epod = load("res://src/flight/escape_pod.gd").new(self)
 	stores.register(losses)
 	gmods = load("res://src/onfoot/gun_mods.gd").new(self)
 	stores.register(gmods)
@@ -1305,6 +1307,7 @@ func toggle_fullscreen():
 
 func rebuild_all():
 	battle.pod = {}
+	epod.reset()
 	battle.prep = 0.0
 	galaxy.state()
 	for wi in range(S.worlds.size()):
@@ -1772,6 +1775,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	flagship.step(dt, unload)
 	ownership.step(dt)
 	losses.step(dt)
+	epod.step_wrecks()
 	aboard.step(dt)
 	personal.step(dt)
 	crafting.step(dt)

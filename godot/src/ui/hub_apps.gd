@@ -336,7 +336,7 @@ func build_insurance(body: VBoxContainer):
 	body.add_child(ui.header("If you died now"))
 	var you: String = ls.text(ls.carried(), 8)
 	var ship: String = "" if ls.capital_away() else ls.text(ls.stowed_aboard(), 8)
-	body.add_child(ui.wrap_lbl("On you, waiting %d minutes where you fall if you die on foot, gone if your ship blows up: %s" % [int(ls.BOX_TIME / 60.0), you if you != "" else "nothing"], 8, Style.TEXT, _w()))
+	body.add_child(ui.wrap_lbl("On you, waiting %d minutes where you fall if you die on foot, gone with your ship unless you eject in time: %s" % [int(ls.BOX_TIME / 60.0), you if you != "" else "nothing"], 8, Style.TEXT, _w()))
 	body.add_child(ui.wrap_lbl("Lost if your ship goes too: %s, and all cargo in its hold" % (ship if ship != "" else "nothing in its lockers"), 8, Style.TEXT, _w()))
 	body.add_child(ui.wrap_lbl("Always safe: your credits, station storage, and your base's armoury, safe and cargo bay", 8, Style.GOOD, _w()))
 	for b in g.loadout.boxes():

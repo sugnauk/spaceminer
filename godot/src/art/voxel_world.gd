@@ -96,6 +96,8 @@ func has_hull() -> bool:
 func ship_shown() -> bool:
 	if g.get("battle") != null and g.battle.pod_on():
 		return false          # you are in the escape pod (fleet_battle.gd)
+	if g.epod.on():
+		return false
 	return has_hull() and not (g.get("photo") != null and g.photo.hiding_self())
 
 ## v0.24 hull models are built at true scale per class (0.18 m per voxel
