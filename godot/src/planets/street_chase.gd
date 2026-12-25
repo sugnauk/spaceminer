@@ -110,6 +110,14 @@ func _ways():
 	var mk: Rect2 = h.area("market")
 	for right: bool in [true, false]:
 		var stops: Array = []
+		if s.map.has("run_spots"):               # a city with streets of its own says where (city_plan.gd)
+			for k in range(1, maxi(s.map.run_spots[0].size(), s.map.run_spots[1].size()) if end_kind != "ship" else 2):
+				var l: Array = s.map.run_spots[int(right)]
+				right = not right
+				if k < l.size():
+					stops.append(h.nav.at(h.nav.near(l[k], 8)))
+			_add_way(stops)
+			continue
 		for y in ([36.0, 52.0, 68.0, 84.0] if end_kind != "ship" else [40.0]):
 			var x: float = mk.position.x + mk.size.x * (h.rng.randf_range(0.68, 0.84) if right else h.rng.randf_range(0.16, 0.32))
 			right = not right
@@ -117,6 +125,11 @@ func _ways():
 			if i >= 0:
 				stops.append(h.nav.at(i))
 		_add_way(stops)
+	if s.map.has("run_spots") and ways.all(func(w): return w.ledges.is_empty()):
+		for q: Vector2 in s.map.run_spots[0] + s.map.run_spots[1]:      # by way of any one spot, so long as there is a corner to cut
+			_add_way([h.nav.at(h.nav.near(q, 8))])
+			if not ways[-1].ledges.is_empty():
+				break
 
 func _add_way(stops: Array):
 	var tiles := PackedInt64Array()
@@ -136,6 +149,8 @@ func _pick_way():
 		var v := INF                 # how near you it comes in its first stretch
 		for k in range(0, mini(26, w.ids.size()), 3):
 			v = minf(v, h.nav.at(w.ids[k]).distance_to(h.me()) - k * 2.0)
+		if w.ledges.is_empty():      # rather one with a drop you can cut them off by
+			v -= 200.0
 		if v > bv:
 			bv = v
 			ids = w.ids
@@ -178,6 +193,10 @@ func _ride_out():
 		end_at = (Vector2(jt.position) + Vector2(13.0, float(jt.size.y) + 1.35)) * T
 		end_p = h.nav.at(h.nav.near((Vector2(jt.position) + Vector2(13.0, float(jt.size.y) - 1.5)) * T, 6))
 		return
+	if here == "market" and s.map.has("run_end"):
+		end_p = h.nav.at(h.nav.near(s.map.run_end, 12))
+		end_at = end_p + Vector2(34.0, 8.0)
+		return
 	var a: Rect2 = h.area(here)
 	var y := 132.0 * T
 	var x: float = clampf(run.p.x + (500.0 if run.p.x < a.get_center().x else -500.0), a.position.x + 12.0 * T, a.end.x - 12.0 * T)
@@ -187,10 +206,11 @@ func _ride_out():
 			break
 	end_at = end_p + Vector2(34.0, 8.0)
 
-## Two or three of the gang at the head of a stair they will come down.
+## Two or three of the gang on the way, at the head of a stair if one comes
+## soon, and near enough that you meet them before you catch up.
 func _post_friends():
-	var at := int(ids.size() * 0.22)
-	for i in range(at, ids.size()):
+	var at := mini(int(ids.size() * 0.22), 48)
+	for i in range(at, mini(at + 24, ids.size())):
 		if s.map.ramp[ids[i]] != 0:
 			at = i
 			break
