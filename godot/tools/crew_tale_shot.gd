@@ -4,18 +4,20 @@ extends SceneTree
 ## Works out where it is: somebody on a station's deck, a site on foot or space.
 ## k=v: page=<n> of the talk (0: before it), goal=1 stand by what you came for
 ## (its number for several), done=<n> of those already seen to, out=1 supper is
-## over, at=<x,y> your place from there, zoom=<n>, secs=<n> played first, size=1600x900.
+## over, run=<n> seconds of the mission itself played first in space (as it starts,
+## with a few rings or ships about), op=1 the doctor at work on the prison ship, at=<x,y> your place from there, zoom=<n>, secs=<n> played first, size=1600x900.
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 var game: Node
 var frame := 0
 var a := []
-var o := {"zoom": "1.45", "secs": "0.4", "size": "1600x900", "page": "0", "at": "", "goal": "0", "done": "0", "out": "0"}
+var o := {"zoom": "1.45", "secs": "0.4", "size": "1600x900", "page": "0", "at": "", "goal": "0", "done": "0", "out": "0", "run": "0", "op": "0"}
 var c := {}
 var sd := {}
 var job := {}
 var room
 var began := -1
+var played := 0.0
 
 func _initialize():
 	a = OS.get_cmdline_user_args()
@@ -80,7 +82,14 @@ func _go(g):
 	print(g.bonds.take(c), " ", g.bonds.now_text(c))
 	g.S.current = int(g.bonds.tale(c).at.wi)
 	if not g.bonds.in_space(sd):
-		g.ground.board()
+		var m: Dictionary = g.ground.active()
+		if str(m.type) == "afterhours":
+			g.ground.ensure_mode()
+			g.scenes.enter("afterhours", {"label": "UP", "sub": "", "mission": m, "way": "roof"})
+		elif m.has("site_key"):
+			g.sites.enter(str(m.site_key), 0)
+		else:
+			g.ground.board()
 		return
 	job = g.S.contracts.active.back()
 	if str(sd.at) == "meet":
@@ -106,6 +115,18 @@ func _place(g):
 				room.modal.pick("on")
 		return
 	var ob: Dictionary = room.objective
+	if int(o.op) > 0:
+		for i in range(room.cells.size()):
+			if str(room.cells[i].kind) == "target":
+				var bed: Dictionary = room.cells[i]
+				room.unlock(i)
+				room.player.p = room.clear_spot(bed.p + Vector2(30, 70.0 if bed.north else -70.0))
+				room.player.face = PI * 0.5 if bed.north else -PI * 0.5
+				for x in room.allies:
+					x.p = room.player.p
+				room._step_job(0.05)
+				room.squad_t = 0.4
+		return
 	for i in range(int(o.done)):
 		room.plant(ob.charges[i])
 	var to: Vector2 = room.player.p
@@ -131,11 +152,30 @@ func _place(g):
 ## In space: keep beside the ship the job is about.
 func _hold(g):
 	var s := {}
+	if played < float(o.run):                 # the first of it, quickly
+		for i in range(int(float(o.run) / 0.05)):
+			var ring: Dictionary = job.get("ring", {})
+			g.S.velocity = Vector2.ZERO
+			g.S.player = (g.mjobs.target(job).p as Vector2) + (Vector2.from_angle(float(ring.gap)) * 300.0 if ring.has("gap") else Vector2(40, 60) if str(job.st) == "wait" or str(job.way) == "song" else Vector2.ZERO)
+			g.mjobs.step(job, int(job.planet), g.S.player, 0.05)
+		played = float(o.run)
 	match str(job.kind):
 		"shadow":
-			s = g.mjobs.prey(job)
+			if str(job.way) in ["song", "night"]:
+				var ring: Dictionary = job.get("ring", {})
+				s = {"p": g.mjobs.target(job).p}
+				if ring.has("gap"):
+					g.S.player = (s.p as Vector2) + Vector2.from_angle(float(ring.gap)) * 300.0
+					g.S.velocity = Vector2.ZERO
+					return
+			elif str(job.way) == "slip" and str(job.st) == "run":
+				return
+			else:
+				s = g.mjobs.prey(job)
 		"jumpers":
 			s = g.jobs.target_ship(job)
+		"rounds":
+			s = g.tjobs.urgent(job)
 		"convoy":
 			var l: Array = g.jobs.convoy(job)
 			s = l[0] if not l.is_empty() else {}

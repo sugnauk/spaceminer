@@ -473,7 +473,6 @@ func step(dt: float, off: bool):
 		_aim_points()
 		sand.step(dt)
 		return
-	brain.step(dt)
 	_rings(dt)
 	if off and st != "dying":
 		_shape()
@@ -1747,7 +1746,7 @@ func again():
 	want_gape = 0.0
 	brain.stop()
 	brain.recent = []
-	brain.edge = 0.0
+	sc.rolls.edge = 0.0
 	wary = false
 	heard_t = -99.0
 	if h.phase == "last":

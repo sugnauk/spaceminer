@@ -4,7 +4,7 @@ extends RefCounted
 ## the criminal bases. An exchange.gd (and every deck_room.gd) builds one when
 ## all else stands, so it only uses what is left: bare back walls, house
 ## fronts, the odd clear spot of floor. What a sheet shows is ad_picks.gd's
-## business: painted banners (art/banners.gd) for what is sold, real goods, the shops of this floor with the way to them, whoever
+## business: boards in blocks (art/banners.gd) for what is sold, on the fronts of the houses, real goods, the shops of this floor with the way to them, whoever
 ## rules here. Every old wall screen becomes a television with the news on.
 ##
 ## Aboard a fleet's own ship nobody sells anything on the walls: its campaigns,
@@ -26,9 +26,9 @@ const NEAR := 110.0              # and in a small station, between those that mu
 const RULE := {"concord": "concord", "rust": "clans", "vharr": "swarm"}
 ## What hangs on the walls, by the kind of place: [frame, what].
 const HANG := {
-	"station": [["art", "any"], ["poster", "wanted"], ["tag", "tag"], ["tv", "news"], ["poster", "paper"], ["tag", "tag"]],
-	"fleet": [["art", "vote"], ["tv", "news"], ["poster", "notice"]],
-	"den": [["tag", "tag"], ["art", "goods"], ["tag", "tag"], ["wall", "notice"], ["tag", "tag"], ["tv", "news"], ["art", "any"]]}
+	"station": [["poster", "wanted"], ["tag", "tag"], ["tv", "news"], ["poster", "paper"], ["tag", "tag"]],
+	"fleet": [["tv", "news"], ["poster", "notice"]],
+	"den": [["tag", "tag"], ["art", "deeds"], ["tag", "tag"], ["wall", "notice"], ["tag", "tag"], ["tv", "news"]]}
 const GAP := 340.0               # bare wall between two of them, about; criminals leave less
 
 var room
@@ -110,11 +110,13 @@ func _transit():
 ## A lit hoarding that stands beside the line, whichever way that runs.
 func _board(p: Vector2, turn_: float, what: String):
 	var n := Vector2.from_angle(turn_).orthogonal() * -1.0
-	var b: Dictionary = picks[0].art(p, what, Vector2(112, 72))
+	var b: Dictionary = picks[0].art(p, what, Vector2(122, 110), true)
 	if b.is_empty():
 		return
-	room.props[0].append(["vx_ad_board", p, turn_, room.HALL_SLOT, 0.0, p.y, 1.0])
-	room.props[0].append([b.name, p + n * 10.0, turn_, room.HALL_SLOT, 15.0 + (72.0 - float(b.tall)) * 0.5, p.y + 0.4, 1.0])
+	if not b.board:
+		room.props[0].append(["vx_ad_board", p, turn_, room.HALL_SLOT, 0.0, p.y, 1.0])
+		b = picks[0].fit(b.n, p, Vector2(112, 72))
+	room.props[0].append([b.name, p if b.board else p + n * 10.0, turn_, room.HALL_SLOT, 0.0 if b.board else 15.0 + (72.0 - float(b.tall)) * 0.5, p.y + 0.4, 1.0])
 	room.glow(p + n * 40.0, 120.0, Color(b.get("tone", Color(0.4, 0.85, 1.0)), 0.3))
 
 func _shops(f: int) -> Array:
@@ -127,15 +129,13 @@ func _shops(f: int) -> Array:
 func _put(f: int, frame: String, what: String, p: Vector2, z: float, order = null, k := 1.0):
 	room.props[f].append([picks[f].frame(frame, p, what), p, 0.0, room.HALL_SLOT, z, p.y if order == null else order, k])
 
-## A painted banner in the `space` (wide, high) above z: art/banners.gd.
+## An advert in the `space` (wide, high) above z: art/banners.gd.
 func _art(f: int, what: String, p: Vector2, z: float, space: Vector2):
 	var b: Dictionary = picks[f].art(p, what, space)
 	if b.is_empty():
 		return
 	z += (space.y - float(b.tall)) * 0.5
-	room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z + float(b.low), p.y, 1.0])
-	if b.has("plate"):
-		room.props[f].append([b.plate, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
+	room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
 
 func _screens(f: int):
 	for i in range(room.props[f].size()):
@@ -201,12 +201,11 @@ func _along(f: int, x0: float, x1: float, y: float, z: float, gap: float):
 				for w in picks[f].graf_wall(Vector2(h * 2.0, WALL - 1.0)).get("parts", []):
 					room.props[f].append([w.name, p + w.off, 0.0, room.HALL_SLOT, z + w.lift, p.y + w.off.y * 0.1, 1.0])
 				continue
-			if q[0] == "art" and kind == "den" and not deeds.is_empty():      # who fell, small, where their sort drinks
+			if q[0] == "art":                    # who fell, small, where their sort drinks
+				if deeds.is_empty():
+					continue
 				var b: Dictionary = picks[f].fit(deeds.pop_front(), p, Vector2(h * 2.0 - 3.0, WALL - 1.0))
 				room.props[f].append([b.name, p, 0.0, room.HALL_SLOT, z, p.y, 1.0])
-				continue
-			if q[0] == "art":
-				_art(f, q[1], p, z + 1.0, Vector2(h * 2.0 - 3.0, WALL - 3.0))
 				continue
 			_put(f, q[0], q[1], p, z + (1.0 if q[0] in ["tag", "wall"] else 2.0))
 			if q[0] in ["tv", "wall"] and kind != "den":
@@ -253,8 +252,8 @@ func _walls(f: int):
 			continue
 		if big.has(h) and not hung.any(func(q): return (q as Vector2).distance_to(h.p) < APART):
 			hung.append(h.p)
-			var tall := minf(float(h.up) * STOREY - 12.0, 150.0)
-			_art(0, "vote" if hung.size() % 5 == 2 else ("shop" if hung.size() % 3 == 0 else "any"), h.p + Vector2(0, 4), room.WALK_Z + float(h.up) * STOREY - 5.0 - tall, Vector2(minf(float(h.wide) - 8.0, 150.0), tall))
+			var tall := minf(float(h.up) * STOREY + 4.0, 166.0)
+			_art(0, "vote" if hung.size() % 5 == 2 else ("shop" if hung.size() % 3 == 0 else "any"), h.p + Vector2(0, 4), room.WALK_Z + maxf(float(h.up) * STOREY - 5.0 - tall, 4.0), Vector2(minf(float(h.wide) - 8.0, 150.0), tall))
 			room.lamps[0].append(h.p + Vector2(0, 26))
 		elif rng.randf() < 0.3:
 			_along(0, h.p.x - float(h.wide) * 0.5 + 6.0, h.p.x + float(h.wide) * 0.5 - 6.0, h.p.y + 5.0, room.WALK_Z + 4.0, GAP)

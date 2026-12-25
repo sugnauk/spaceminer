@@ -43,7 +43,7 @@ from showroom import CLOTH, bottle, dark, fold, garment, glint, pack, plate  # n
 from street import text  # noqa: E402
 
 SEAT_Z = 7
-DELI_BED = 7
+DELI_BED = 10
 DELI_BAYS = (-26.0, -11.0, 4.0, 19.0)
 DENIM = ("corv_navy", "fabric_oat", "olive", "gunmetal2", "steel2", "fabric_rust")
 TAU = math.tau
@@ -177,36 +177,36 @@ def build_barber_pole(f=0):
 def build_till():
     """A panelled sales desk: a till with keys and a drawer, a card reader,
     a wrapped parcel, a bell."""
-    m = V.Model(20, 13, 15)
+    m = V.Model(20, 13, 17)
     L = KL.Lights()
     m.box(-8.5, -3.5, 0, 8.5, 4, 1, "dark")
-    m.box(-9, -4, 1, 9, 4, 8, "wood_warm")
+    m.box(-9, -4, 1, 9, 4, 10, "wood_warm")
     for px in np.arange(-8.6, 8.5, 1.5):
-        m.box(px + 1.1, -4.01, 1, px + 1.5, -3.5, 6, "wood_warm2", only_solid=True)
-    m.box(-9.3, -4.4, 6, 9.3, -3.8, 7, "orange")
-    m.box(-9.3, -4.4, 7, 9.3, -3.8, 7.5, "orange2")
-    m.block(-10, -5, 8, 10, 5, 9, "ivory", 0.8)
-    m.box(-10, -5.01, 8, 10, -4.6, 8.4, "ivory2", only_solid=True)
-    m.block(1, -1.5, 9, 7, 3, 10.4, "gunmetal", 0.5)
-    m.box(1.4, -1.8, 9.2, 6.6, -1.3, 10, "steel2")
-    m.box(3.5, -2, 9.5, 4.5, -1.6, 9.8, "dark")
+        m.box(px + 1.1, -4.01, 1, px + 1.5, -3.5, 8, "wood_warm2", only_solid=True)
+    m.box(-9.3, -4.4, 8, 9.3, -3.8, 9, "orange")
+    m.box(-9.3, -4.4, 9, 9.3, -3.8, 9.5, "orange2")
+    m.block(-10, -5, 10, 10, 5, 11, "ivory", 0.8)
+    m.box(-10, -5.01, 10, 10, -4.6, 10.4, "ivory2", only_solid=True)
+    m.block(1, -1.5, 11, 7, 3, 12.4, "gunmetal", 0.5)
+    m.box(1.4, -1.8, 11.2, 6.6, -1.3, 12, "steel2")
+    m.box(3.5, -2, 11.5, 4.5, -1.6, 11.8, "dark")
     for k in range(8):
-        m.box(1.8 + (k % 4) * 1.1, -0.8 + (k // 4) * 1.0, 10.4, 2.5 + (k % 4) * 1.1, -0.2 + (k // 4) * 1.0, 10.9, "ivory" if k % 3 else "war_red")
-    m.block(1.6, 1.4, 10.4, 6.4, 2.4, 14, "gunmetal2", 0.4)
-    m.box(2, 1.1, 11, 6, 1.6, 13.5, "cyan_dim")
-    text(m, 2.4, 5.6, 12.4, 0.9, "helix_glow", 3, 0.5)
-    text(m, 2.4, 5, 11.5, 0.9, "helix_glow", 4, 0.5)
-    m.block(8, -3, 9, 9.4, -1, 9.8, "dark", 0.3)
-    m.box(8.3, -2.6, 9.6, 9.1, -1.8, 10, "lamp_green_dim")
-    m.box(-7.5, -3, 9, -3.6, 0.5, 10.8, "orange2")
-    m.box(-5.8, -3.1, 9, -5.3, 0.6, 11, "ivory")
-    m.box(-7.6, -1.5, 9, -3.5, -1, 11, "ivory")
-    m.dot(-5.9, -1.2, 11.2, "ivory", 0.6)
-    m.dot(-5.1, -1.2, 11.2, "ivory", 0.6)
-    m.cylinder((-1.4, -2.6, 9), 0.9, 0.7, "z", "corv_gold", r2=0.5)
-    m.dot(-1.4, -2.6, 9.9, "corv_gold2", 0.35)
+        m.box(1.8 + (k % 4) * 1.1, -0.8 + (k // 4) * 1.0, 12.4, 2.5 + (k % 4) * 1.1, -0.2 + (k // 4) * 1.0, 12.9, "ivory" if k % 3 else "war_red")
+    m.block(1.6, 1.4, 12.4, 6.4, 2.4, 16, "gunmetal2", 0.4)
+    m.box(2, 1.1, 13, 6, 1.6, 15.5, "cyan_dim")
+    text(m, 2.4, 5.6, 14.4, 0.9, "helix_glow", 3, 0.5)
+    text(m, 2.4, 5, 13.5, 0.9, "helix_glow", 4, 0.5)
+    m.block(8, -3, 11, 9.4, -1, 11.8, "dark", 0.3)
+    m.box(8.3, -2.6, 11.6, 9.1, -1.8, 12, "lamp_green_dim")
+    m.box(-7.5, -3, 11, -3.6, 0.5, 12.8, "orange2")
+    m.box(-5.8, -3.1, 11, -5.3, 0.6, 13, "ivory")
+    m.box(-7.6, -1.5, 11, -3.5, -1, 13, "ivory")
+    m.dot(-5.9, -1.2, 13.2, "ivory", 0.6)
+    m.dot(-5.1, -1.2, 13.2, "ivory", 0.6)
+    m.cylinder((-1.4, -2.6, 11), 0.9, 0.7, "z", "corv_gold", r2=0.5)
+    m.dot(-1.4, -2.6, 11.9, "corv_gold2", 0.35)
     m.soft = False
-    L.add(m, 4.5, 1, 12, "cyan_dim")
+    L.add(m, 4.5, 1, 14, "cyan_dim")
     L.finish(m, beacon=False)
     return m
 
@@ -408,7 +408,7 @@ def build_fitting():
 
 # ------------------------------------------------------------------ food
 
-DELI = (76, 17, 17)
+DELI = (76, 17, 19)
 
 
 def build_deli():
@@ -420,26 +420,26 @@ def build_deli():
     m.box(-35.5, -5, 0, 36, 6, 1, "dark")
     m.box(-36, -6, 1, 36, 6, DELI_BED, "white2")
     for px in np.arange(-36, 35, 6):
-        m.sink(px + 0.4, px + 5.6, 1.5, 4.2, -6, 0.5, "white")
+        m.sink(px + 0.4, px + 5.6, 1.5, 7.2, -6, 0.5, "white")
         m.box(px + 0.4, -6.01, 1.5, px + 5.6, -5.5, 1.9, "steel", only_solid=True)
-    m.box(-36, -6.4, 4.4, 36, -5.9, 5.2, "orange")
-    m.box(-36, -6.4, 5.2, 36, -5.9, 5.6, "orange2")
+    m.box(-36, -6.4, 7.4, 36, -5.9, 8.2, "orange")
+    m.box(-36, -6.4, 8.2, 36, -5.9, 8.6, "orange2")
     for y in (-8, -7):                                               # the tray rail: two bars
-        m.bar((-36, y, 5.6), (28, y, 5.6), 0.36, "bare_metal")
+        m.bar((-36, y, 8.6), (28, y, 8.6), 0.36, "bare_metal")
     for px in range(-34, 28, 10):
-        m.box(px, -8.2, 4.8, px + 0.6, -6, 5.4, "steel2")
-    m.block(-30, -8.3, 6, -24, -6.4, 6.4, "war_red2", 0.3)                # a tray left on it
-    m.box(-36, -6, 6, 28, 6, DELI_BED, "steel2")
-    m.box(-35.5, -5.5, 6.4, 27.5, 4.6, DELI_BED, "bare_metal")
+        m.box(px, -8.2, 7.8, px + 0.6, -6, 8.4, "steel2")
+    m.block(-30, -8.3, 9, -24, -6.4, 9.4, "war_red2", 0.3)                # a tray left on it
+    m.box(-36, -6, 9, 28, 6, DELI_BED, "steel2")
+    m.box(-35.5, -5.5, 9.4, 27.5, 4.6, DELI_BED, "bare_metal")
     for bx in DELI_BAYS:
-        m.block(bx - 6.4, -4.4, 6.4, bx + 6.4, 3.6, DELI_BED, "ivory", 0.8)
-        m.block(bx - 5.8, -3.8, 6.4, bx + 5.8, 3, DELI_BED, "white", 0.8)
-        plate(m, bx, -7, 5.6, 6)
-        text(m, bx - 2.4, bx + 2.4, 6.4, -7.2, "stencil", int(bx) + 60, 0.4)
+        m.block(bx - 6.4, -4.4, 9.4, bx + 6.4, 3.6, DELI_BED, "ivory", 0.8)
+        m.block(bx - 5.8, -3.8, 9.4, bx + 5.8, 3, DELI_BED, "white", 0.8)
+        plate(m, bx, -7, 8.6, 6)
+        text(m, bx - 2.4, bx + 2.4, 9.4, -7.2, "stencil", int(bx) + 60, 0.4)
     for bx in (-18.5, -3.5, 11.5):
         m.box(bx - 0.25, -5.4, DELI_BED, bx + 0.25, 4.6, DELI_BED + 1.2, "steel")
     for x in np.arange(-35, 27, 1.0):                                     # a cold line at the back
-        m.box(x, 3.9, 6.4, x + 0.5, 4.5, DELI_BED, "engine_halo")
+        m.box(x, 3.9, 9.4, x + 0.5, 4.5, DELI_BED, "engine_halo")
     m.block(28, -6, DELI_BED, 37, 6, DELI_BED + 1.5, "wood_warm", 0.6)
     m.box(28, -6.2, DELI_BED, 37, -5.8, DELI_BED + 0.6, "wood_warm2")
     z = DELI_BED + 1.5
@@ -456,11 +456,11 @@ def build_deli():
             m.cylinder((x, -3.4, z + q), 0.9, 0.3, "z", "ivory2")
     m.block(33.5, -4.6, z, 35.8, -2.8, z + 1.6, "steel", 0.3)
     m.box(34, -4.2, z + 1.5, 35.3, -3.2, z + 2.2, "ivory")
-    m.box(-36, 5.4, DELI_BED, 28, 6, DELI_BED + 7, "glass")
-    m.box(-36, 5, DELI_BED + 7, 28, 6, DELI_BED + 7.5, "bare_metal")
+    m.box(-36, 5.4, DELI_BED, 28, 6, DELI_BED + 6, "glass")
+    m.box(-36, 5, DELI_BED + 6, 28, 6, DELI_BED + 6.5, "bare_metal")
     for bx in DELI_BAYS:
-        m.box(bx - 4, 4.4, DELI_BED + 7, bx + 4, 5, DELI_BED + 7.4, "lamp_amber")
-        L.add(m, bx + 0.5, 4.6, DELI_BED + 7, "lamp_amber")
+        m.box(bx - 4, 4.4, DELI_BED + 6, bx + 4, 5, DELI_BED + 6.4, "lamp_amber")
+        L.add(m, bx + 0.5, 4.6, DELI_BED + 6, "lamp_amber")
     L.add(m, 33.5, 2.5, DELI_BED + 5, "cyan_dim")
     L.finish(m, beacon=False)
     return m
@@ -471,7 +471,7 @@ def build_deli_lid():
     line, short glints between."""
     m = V.Model(*DELI)
     m.soft = False
-    zt = DELI_BED + 7
+    zt = DELI_BED + 6
     for px in (-36, -18.75, -3.75, 11.25, 27.5):
         m.box(px, -6, DELI_BED, px + 0.5, -5.5, zt, "bare_metal")
         m.box(px - 0.25, -6, DELI_BED, px + 0.75, -5.2, DELI_BED + 0.7, "steel2")

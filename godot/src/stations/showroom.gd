@@ -68,7 +68,7 @@ const V := 1.5
 const BAYS := [-10.5, 0.0, 10.5]
 const RACK_LIFT := 3.0
 const CASE_BED := 8.0
-const COUNTER_BED := 6.0
+const COUNTER_BED := 9.0
 const MANNEQUIN_LIFT := 3.0
 ## Shops laid out here, and the bases this file draws.
 const SHOPS := ["guns", "armour"]
@@ -83,7 +83,7 @@ const FOOD_BED := 8.0
 const FITTED := ["contracts", "barber", "threads", "cafe", "noodles", "grill", "bar"]
 const KITCHENS := {"noodles": "noodles", "grill": "grill", "cafe": "cafe", "bar": "bar"}
 ## Kept in step with shops.py: where dishes lie on the food counter.
-const DELI_BED := 7.0
+const DELI_BED := 10.0
 const DELI_BAYS := [-26.0, -11.0, 4.0, 19.0]
 const DELI_TILL := 33.0
 ## Stage 4c fittings: base -> [model under the item, its bed (voxels up),
@@ -437,8 +437,8 @@ static func _supplies(room, z: int, items: Array, at: Callable, browse: Callable
 	for lx in [0.95, 7.05]:
 		var w: Vector2 = at.call(lx, 0.85)
 		room.add_prop("vx_sh_med_cabinet" if stims else "vx_sh_nade_crate", w, slot, 0.0, Vector2(24, 12) if stims else Vector2(18, 12), fz, w.y)
-	for i in range(mini(5, items.size())):
-		var p: Vector2 = at.call(1.3 + i * 1.8, 2.75) if i < 4 else at.call(6.7, 4.15)      # the region's own, by the window
+	for i in range(mini(6, items.size())):
+		var p: Vector2 = at.call(1.3 + i * 1.8, 2.75) if i < 4 else at.call(1.3 if i < items.size() - 1 else 6.7, 4.15)      # the region's own, by the window
 		room.add_prop("vx_sh_stand", p, slot, 0.0, Vector2(24, 14), fz, p.y)
 		room.add_display(p, items[i], z, "bench", 0.0, 0.0, false, Vector2.ZERO)
 		browse.call(p)

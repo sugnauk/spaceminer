@@ -145,6 +145,7 @@ var foot_map                # the on-foot minimap (src/onfoot/foot_map.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
 var marks                   # where active jobs want you, for the maps (src/ui/mission_marks.gd)
 var personal
+var needs                   # hunger and thirst (src/onfoot/needs.gd)
 var boosts                  # combat stims, shock and smoke grenades, shield cells (src/onfoot/boosts.gd)
 var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
@@ -238,6 +239,8 @@ var kith                    # the peaceful races: trust, their envoys and gifts 
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
 var dhunts                  # her giants in space, for small ships (src/careers/deep_hunts.gd)
+var line                    # the old freight line you open again: its stations and lanes (src/galaxy/old_line.gd)
+var yards                   # those stations in space, to dock at (src/galaxy/line_yards.gd)
 var harbour                 # your ships moored round your base, and the collection (src/careers/harbour.gd)
 var museum                  # what the museum at your base has a record of (src/careers/museum.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
@@ -554,6 +557,7 @@ func _ready():
 	aboard = Aboard.new(self)
 	interact = Interact.new(self)
 	personal = Personal.new(self)
+	needs = load("res://src/onfoot/needs.gd").new(self)
 	boosts = load("res://src/onfoot/boosts.gd").new(self)
 	stores.register(personal)
 	ground = Ground.new(self)
@@ -656,6 +660,9 @@ func _ready():
 	stores.register(bhunts)
 	harbour = load("res://src/careers/harbour.gd").new(self)
 	stores.register(harbour)
+	line = load("res://src/galaxy/old_line.gd").new(self)
+	stores.register(line)
+	yards = load("res://src/galaxy/line_yards.gd").new(self)
 	museum = load("res://src/careers/museum.gd").new(self)
 	stores.register(museum)
 	museum.connect_bus()
@@ -815,7 +822,7 @@ func _ready():
 			zoom_target = zoom
 	for i in range(args.size()):
 		if args[i] == "--craft-demo":
-			# dev: a stocked bench for screenshots (-- --demo --craft-demo [--bench KEY] [--card level|tier])
+			# dev: a stocked bench for screenshots (-- --demo --craft-demo [--bench KEY] [--card tier])
 			for k in range(db.res_count):
 				if not db.is_money(k):
 					S.stock[k] = 0 if db.tier(k) >= 4 else (60 if db.tier(k) <= 2 else 14)
@@ -835,9 +842,7 @@ func _ready():
 		if args[i] == "--bench" and i + 1 < args.size():
 			ui.open.call_deferred("refine")
 		if args[i] == "--card" and i + 1 < args.size():
-			if args[i + 1] == "level":
-				goals.add_xp(goals.xp_need(int(goals.state().level)) - float(goals.state().xp) + 5.0)
-			else:
+			if args[i + 1] == "tier":
 				goals.state().tiers.erase("3")
 		if args[i] == "--demo":
 			demo()
@@ -1771,6 +1776,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	runs.step(dt)
 	bhunts.step(dt)
 	harbour.step(dt)
+	line.step(dt)
 	museum.step(dt)
 	dhunts.step(dt)
 	outposts.step(dt)

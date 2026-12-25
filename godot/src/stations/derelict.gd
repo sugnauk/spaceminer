@@ -40,6 +40,7 @@ extends Node2D
 ## for the bounty. Leaving hands what you took back to boarding.on_leave().
 
 const Cast := preload("res://src/onfoot/cast.gd")
+const HitShape := preload("res://src/core/hit_shape.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -50,6 +51,7 @@ const Suits := preload("res://src/onfoot/suits.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
+const LineDead := preload("res://src/stations/line_dead.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
@@ -76,6 +78,7 @@ const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
 const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const FoeCompany := preload("res://src/onfoot/foe_company.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
+const Rolls := preload("res://src/onfoot/rolls.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -102,9 +105,6 @@ const SHIP_SLOT := 56                 # the ship floorplan's hull tint (ship_lay
 const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on tile edges
 const ZOOM := 3.4
 const SPEED := 112.0
-const ROLL_T := 0.32
-const ROLL_CD := 0.9
-const ROLL_SPEED := 300.0
 const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
 const OUT_T := 6.0               # and in your hands, muzzle down, this long after that
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
@@ -284,6 +284,7 @@ var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
+var rolls = Rolls.new(self)          # the dodge roll: how far, how safe, what a close one pays (rolls.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -386,6 +387,10 @@ func setup(game, o := {}):
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
+	if plan.has("calm_r"):             # and nobody inside what was set down after them
+		for e in enemies:
+			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):
+				e.p = clear_spot(e.p)
 	relight()
 	floor_layer = make_floor()
 	floor_layer.calm = true
@@ -475,7 +480,7 @@ func site_theme() -> String:
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -772,12 +777,17 @@ func build():
 			continue
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
-	if art() != null:
+	if art() != null and str(mission.type) != "defend":
 		# a small place is still held by a proper crew
 		var posts := side_rooms() + [goal_room]
 		for k in range(CREW_MIN - enemies.size()):
 			var i: int = posts[k % posts.size()]
 			spawn_enemy(room_centre(i) + Vector2.from_angle(rng.randf() * TAU) * T * 2.0, i)
+		if plan.has("calm_r"):         # an open deck (line_dead.gd): nobody at the door, fewer in all
+			enemies = enemies.filter(func(e): return e.p.distance_to(exit_p) > float(plan.calm_r) * T)
+			while enemies.size() > int(plan.crew_max):
+				var far: Array = enemies.filter(func(e): return int(e.get("room", -1)) != goal_room)
+				enemies.erase(far[rng.randi() % far.size()] if not far.is_empty() else enemies.back())
 	# objective
 	var gp := room_centre(goal_room)
 	match str(mission.type):
@@ -978,7 +988,7 @@ func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func _process(dt: float):
 	if g == null:
 		return
-	dt = duel.slow(feel.slow(dt))
+	dt = rolls.slow(feel.slow(dt))
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -1004,6 +1014,7 @@ func _process(dt: float):
 	robots.step(dt)
 	wreckers.step(dt)
 	company.step(dt)
+	rolls.step(dt)
 	duel.step(dt)
 	tricks.step(dt)
 	pair.step(dt)
@@ -1153,9 +1164,8 @@ func step_player(dt: float):
 	# still moving.
 	var dir: Vector2 = Gait.ease_move(player, raw, dt)
 	player.stick_aim = stick.length() > 0.2
-	if float(player.roll) > 0.0:
-		player.roll = float(player.roll) - dt
-		p = move(p, player.roll_dir * ROLL_SPEED * dt, 7.0)
+	if rolls.busy():
+		p = rolls.move(p, dt)
 	else:
 		player.moving = dir.length() > 0.02
 		if player.moving:
@@ -1203,8 +1213,26 @@ func want_sprint(raw: Vector2) -> bool:
 		return true
 	return (g.controls.device == "pad" or g.touch) and raw.length() > 0.97
 
-## Stamina comes back a beat after you stop spending it: quickly and to
-## full while you're fed, slowly and only part way when you're not.
+## Pay for a dodge out of your stamina. False, and you're told, when there
+## isn't enough. Somebody without stamina (no "stam") dodges free.
+func spend_dodge(cost: float) -> bool:
+	if not player.has("stam"):
+		return true
+	if float(player.stam) < cost:
+		if t - float(player.get("stam_warn", -9.0)) > 1.5:
+			player.stam_warn = t
+			g.notify("Too winded to roll: let your stamina come back", Color("#ffb347"))
+		return false
+	player.stam = float(player.stam) - cost
+	player.stam_t = t
+	return true
+
+## Give some of it back.
+func give_dodge(amount: float):
+	if player.has("stam"):
+		player.stam = minf(maxf(float(player.stam), g.personal.stamina_cap()), float(player.stam) + amount)
+
+## Stamina comes back a beat after you stop spending it.
 func step_stamina(dt: float):
 	if not player.has("stam"):
 		return
@@ -1212,8 +1240,8 @@ func step_stamina(dt: float):
 	if t - float(player.get("stam_t", -99.0)) > g.personal.STAMINA_DELAY and float(player.stam) < cap:
 		player.stam = minf(cap, float(player.stam) + g.personal.stamina_regen() * dt)
 
-## Eat from your food pouch on the go (shops stage 3): the dish's stamina
-## at once and its buff. Never from the ship's fridge: that's back home.
+## Eat or drink from your pouch on the go: whatever fills the most of what
+## you're short of. Never from the ship's fridge: that's back home.
 func eat_food() -> bool:
 	var gr = g.get("gear")
 	if gr == null:
@@ -1221,7 +1249,7 @@ func eat_food() -> bool:
 	var pouch: Dictionary = gr.st().pouch
 	var best := ""
 	for k in pouch.keys():
-		if int(pouch[k]) > 0 and (best == "" or float(g.personal.FOODS.get(str(k), {}).get("stam", 0.0)) > float(g.personal.FOODS.get(best, {}).get("stam", 0.0))):
+		if int(pouch[k]) > 0 and (best == "" or g.needs.use_of(g.personal.FOODS.get(str(k), {})) > g.needs.use_of(g.personal.FOODS.get(best, {}))):
 			best = str(k)
 	if best == "":
 		if t - float(player.get("food_warn", -9.0)) > 2.0:
@@ -1230,7 +1258,6 @@ func eat_food() -> bool:
 		return false
 	if not gr.eat(best):
 		return false
-	player.stam = minf(maxf(g.personal.STAMINA_MAX, g.personal.stamina_cap()), float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
 	sparks.append({"p": player.p, "t": 0.5, "col": Color(1.0, 0.75, 0.3)})
 	acts.healed(true)
 	return true
@@ -1293,7 +1320,7 @@ func player_pose() -> String:
 	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
-	if float(player.roll) > 0.0:
+	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled())
 	if pose.begins_with("act:"):
 		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
@@ -1356,30 +1383,22 @@ func _unhandled_input(e: InputEvent):
 					swapped()
 				break
 
-## A fight you learn: rolls come sooner, and one asked for early still comes.
+## A fight you learn, where every close dodge slows time.
 func quick_rolls() -> bool:
 	return duel.live()
 
 func roll():
 	if duel.holds():
 		return
-	if quick_rolls() and (float(player.roll) > 0.0 or float(player.roll_cd) > 0.0):
-		duel.keep_roll = Duel.ROLL_KEEP      # asked for a little early: it comes as soon as it can
+	if rolls.busy():
+		rolls.keep = Rolls.KEEP      # asked for a little early: it comes as soon as it can
 		return
-	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0 or SiteOffer.laden(self):
+	if SiteOffer.laden(self):
 		return
-	if player.has("stam"):
-		if float(player.stam) < g.personal.ROLL_STAMINA:
-			if t - float(player.get("stam_warn", -9.0)) > 1.5:
-				player.stam_warn = t
-				g.notify("Too winded to roll: let your stamina come back, or eat", Color("#ffb347"))
-			return
-		player.stam = float(player.stam) - g.personal.ROLL_STAMINA
-		player.stam_t = t
+	if not spend_dodge(g.personal.ROLL_STAMINA):
+		return
 	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
-	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
-	player.roll = ROLL_T
-	player.roll_cd = ROLL_CD if not quick_rolls() else Duel.ROLL_CD
+	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
 ## when the reload ends, a part-used magazine kept for the next one. With
@@ -1480,6 +1499,8 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
+	if rolls.busy():
+		return false
 	if pair.out:
 		return pair.attack()
 	if might.busy():
@@ -1578,7 +1599,7 @@ func grenades() -> int:
 
 ## Throw one of your grenades (the kind you picked, boosts.gd) at the cursor (ahead of you on a pad).
 func grenade() -> bool:
-	if grenades() <= 0 or dead or float(player.roll) > 0.0:
+	if grenades() <= 0 or dead or rolls.busy():
 		if grenades() <= 0 and t - float(player.get("nade_warn", -9.0)) > 2.0:
 			player.nade_warn = t
 			g.notify("The Bloom pack is growing a new flower: %d seconds" % ceili(g.boosts.grow) if g.boosts.nade() == "bloom" else g.controls.fill("No %ss: field supplies shops sell them, and {nade_next} changes grenade" % g.boosts.nade_name(g.boosts.nade()).to_lower()), Color("#ffb347"))
@@ -1726,7 +1747,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	for e in enemies:
 		if e.dead:
 			continue
-		var dd: float = e.p.distance_to(p)
+		var dd: float = maxf(0.0, e.p.distance_to(p) - maxf(0.0, HitShape.girth(e, p) - HitShape.BODY))
 		if dd < r and los(p, e.p):
 			e.stagger = STAGGER
 			e.shield_down = SHIELD_DOWN
@@ -1785,7 +1806,7 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func melee() -> bool:
 	if pair.toggle() or might.press():
 		return false
-	if melee_cd > 0.0 or dead or float(player.roll) > 0.0:
+	if melee_cd > 0.0 or dead or rolls.busy():
 		return false
 	melee_cd = float(MELEE.cd)
 	g.audio.play("clamp", Vector2.ZERO, -2.0)
@@ -1794,7 +1815,7 @@ func melee() -> bool:
 		if e.dead:
 			continue
 		var d: Vector2 = e.p - player.p
-		if d.length() > float(MELEE.r) + 8.0 + float(e.get("r", 10.0)) - 10.0 or absf(angle_difference(aim.angle(), d.angle())) > float(MELEE.arc):
+		if d.length() > float(MELEE.r) + 8.0 + HitShape.girth(e, player.p) - HitShape.BODY or absf(angle_difference(aim.angle(), d.angle())) > float(MELEE.arc):
 			continue
 		hit = true
 		# a takedown: an enemy that hasn't seen you, struck from behind
@@ -1827,7 +1848,10 @@ func alert_near(p: Vector2, r: float, room := -1):
 
 ## air: drone fire and blasts, which cover doesn't stop.
 func hurt_player(dmg: float, from: Vector2, air := false):
-	if dead or float(player.roll) > 0.0 or duel.calm():
+	if dead or duel.calm():
+		return
+	if rolls.going():
+		rolls.missed(dmg, from)
 		return
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
@@ -1877,7 +1901,7 @@ func hear_r() -> float:
 	return HEAR_R * (1.35 if not plan.is_empty() else 1.0)
 
 func see_r() -> float:
-	return SEE_R * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
+	return SEE_R * g.bonds.deeds.unseen() * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
 
 ## Does everyone here take you for somebody who may be here? (after_hours.gd)
 func passes() -> bool:
@@ -2362,6 +2386,8 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		if dmg < 0.0:
 			return
 		blast = true                           # its own plate decides, not what it stands behind
+	elif mine:
+		dmg *= rolls.bonus()
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2428,6 +2454,8 @@ func leave_body(e: Dictionary):
 	if not its.is_empty() and not e.has("kept") and g.boosts.buff("luck") > 0.0 and rng.randf() < g.boosts.buff("luck"):
 		its = merge(its + body_loot(e))        # a lucky streak (boosts.gd)
 	its.append_array(g.bosses.spoils(e, mission))
+	if not e.has("kept"):                  # a robot that got up again keeps what you found on it found
+		its = CrateLoot.cover(its)         # searched one find at a time, like a crate
 	if not its.is_empty():
 		drops.append({"p": e.p, "wreck": int(e.get("n", -1)), "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else special(e) if special(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
@@ -2457,7 +2485,7 @@ func step_bullets(dt: float):
 		if b.get("nade", false):
 			var hit_body := false
 			for e in enemies:
-				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < float(e.get("r", 10.0)):
+				if not e.dead and HitShape.on_line(HitShape.foe(e), b.p, np):
 					hit_body = true
 					break
 			hit_body = hit_body or wild_hit(b.p, np)
@@ -2496,7 +2524,7 @@ func step_bullets(dt: float):
 		if b.player:
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
-				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < float(e.get("r", 10.0)):
+				if not e.dead and not (b.get("hits", []) as Array).has(ei) and HitShape.on_line(HitShape.foe(e), b.p, np):
 					hurt_enemy(e, float(b.dmg) * tricks.hit(b, e), b.get("from", player.p), false, not b.has("from"))
 					if not b.has("from"):
 						pair.fed(float(b.dmg))
@@ -2505,8 +2533,9 @@ func step_bullets(dt: float):
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not e.has("duel") and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
 					sparks.append({"p": e.p, "t": 0.12, "col": b.col})
-					if not gfx.hit(str(b.get("gun", "")), e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H):
-						acts.splash(e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H)
+					var skin: Vector2 = e.p - (b.v as Vector2).normalized() * (HitShape.girth(e, e.p - b.v) - 4.0 if not e.has("r") else 6.0)
+					if not gfx.hit(str(b.get("gun", "")), skin, (b.v as Vector2).angle(), GUN_H):
+						acts.splash(skin, (b.v as Vector2).angle(), GUN_H)
 					if float(b.get("leech", 0.0)) > 0.0:
 						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
 					# a charged Arc-9 slug punches through
@@ -2524,7 +2553,7 @@ func step_bullets(dt: float):
 		else:
 			if b.has("rv"):
 				for e2 in enemies:
-					if not e2.dead and bool(e2.get("rival", false)) != bool(b.rv) and Geometry2D.get_closest_point_to_segment(e2.p, b.p, np).distance_to(e2.p) < 10.0:
+					if not e2.dead and bool(e2.get("rival", false)) != bool(b.rv) and HitShape.on_line(HitShape.foe(e2), b.p, np):
 						hurt_enemy(e2, float(b.dmg), b.from, false, false)
 						b.life = -1.0
 						break
@@ -2751,14 +2780,18 @@ func spawn_wave():
 	for i in range(rooms.size()):
 		if i != start_room and room_centre(i).distance_to(exit_p) > T * 10.0:
 			far.append(i)
+	var lead := {}
 	for k in range(n):
 		var ri: int = far[k % far.size()]
 		var r: Rect2i = rooms[ri]
 		var e := spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), ri)
 		e.state = "fight"
 		e.hunt = true
+		if lead.is_empty():
+			lead = e
 	g.audio.play("alert", Vector2.ZERO)
-	g.notify("Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)] if not CrewSite.timed(self) else "More scavengers at the doors", Color("#ff8a4a"))
+	var says := CrewSite.wave(self, lead)
+	g.notify(says if says != "" else "Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)], Color("#ff8a4a"))
 
 ## Walk the corridors toward you when you're out of sight.
 func hunt(e: Dictionary, dt: float):
@@ -3449,6 +3482,7 @@ func loot_demo():
 	if blocked(dp, 6.0):
 		dp = player.p + Vector2(22, -10)
 	drops.append({"p": dp, "items": [{"k": "gun:rifle:1", "n": 1}, {"k": "suit:helmet:scav", "n": 1}, {"k": "tags", "n": 2}], "kind": "body", "name": "Bandit"})
+	CrateLoot.cover(drops.back().items)
 	match what:
 		"crate":
 			if not crates.is_empty():
@@ -3943,6 +3977,8 @@ func _dying(p: Vector2) -> bool:
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
+	if art() != null and theme() != "derelict":
+		return art().lamp_at(p)          # company sites and outposts have their power
 	match theme():
 		"ship":
 			if DeadShip.applies(self):
@@ -4212,6 +4248,7 @@ func draw_room(v):
 	elif not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
+		rolls.draw(v)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin())
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
@@ -4261,6 +4298,13 @@ func ground_lift(_p: Vector2) -> float:
 func draw_enemy(v, e: Dictionary):
 	if duel.owns(e):
 		return                             # duel.gd draws it
+	var over: float = rolls.fallen(e)
+	if over > 0.0:
+		rolls.lay(v, e, over, draw_up.bind(v, e))
+	else:
+		draw_up(v, e)
+
+func draw_up(v, e: Dictionary):
 	var z := ground_lift(e.p)
 	var tn := Color(0, 0, 0.6 * float(e.hit), 1)
 	var role := str(e.get("role", ""))
@@ -4479,7 +4523,7 @@ func hud_tiles() -> Array:
 	var out: Array = [
 		{"icon": "grenade", "name": "Grenade" if g.boosts.nade() == "frag" else g.boosts.nade_name(g.boosts.nade()).get_slice(" ", 0), "col": Color("#8fe07a") if g.boosts.nade() == "frag" else Color(str(g.boosts.ITEMS[g.boosts.nade()].col)), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
 		{"icon": "melee", "name": "Strike", "col": Style.CYAN, "key": c.label("melee"), "cd": snappedf(melee_cd / float(MELEE.cd), 0.1)},
-		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / ROLL_CD, 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
+		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
 	if pair.key != "":
 		out.remove_at(1)
 		out.append_array(pair.tiles())

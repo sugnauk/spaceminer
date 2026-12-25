@@ -208,6 +208,8 @@ class Deal extends RefCounted:
 		var can: Array = (low if small else tall).filter(func(q): return small or q[1] <= rows).map(func(q): return q[0])
 		if can.is_empty():
 			return []
+		if not small and can.all(func(c): return placed.get(c, []).any(func(p): return _off(p, at) < 14.5)):
+			can += low.map(func(q): return q[0])      # every tall one that fits has its like next door
 		var nm: String = _far(placed, can, at, 3)
 		return [nm, int(_far(inked, SLOTS, at, 2))]
 

@@ -81,7 +81,7 @@ const FEATURES := {
 	"crafting_grid": "craft_bench", "craft_goals": "goals", "goal_tree": "goals",
 	"craft_queue": "craft_bench", "craft_bench": "craft_bench", "nearest_bench": "craft_bench",
 	# Home
-	"home": "home", "corp_level": "home", "alerts": "home", "away_report": "home",
+	"home": "home", "alerts": "home", "away_report": "home",
 	"goals": "goals", "victory": "goals", "log": "log", "notifications": "log",
 	"news": "news", "galaxy_news": "news", "history": "news", "history_log": "news",
 	"people": "people", "characters": "people", "leaders": "people", "rivals": "people",

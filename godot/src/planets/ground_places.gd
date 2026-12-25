@@ -668,7 +668,7 @@ class City:
 				var edge: bool = int(own.lv[i - wide]) != l or own.ramp[i] != 0
 				var g: Color = glow[d]
 				put(x, yy, Color(Color("#5c6070").lerp(g, 0.06 + 0.03 * l).lerp(land, 0.25), 1), 1 + l * 2, Color(g * 0.9, 1) if edge or hash(Vector2i(x / 2, yy / 2)) % 23 == 0 else Color.BLACK, true, 0.8)
-		var kit = load(str(form.own))
+		var kit = Form.kit(str(form.own))
 		for i in kit.PADS.size():
 			var c: Vector2 = kit.DOCKS + Vector2(kit.PADS[i][0], kit.PADS[i][1]) + Vector2(M, M)
 			plan.pad(c, 7.0 if i < 12 else 11.0, COOL)

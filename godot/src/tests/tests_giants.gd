@@ -32,7 +32,7 @@ func suites() -> Array:
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
-		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_giant_armour]
+		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -45,6 +45,58 @@ func _leave():
 
 func _model(n: String) -> bool:
 	return FileAccess.file_exists("res://assets/voxel/%s.json" % n)
+
+# ------------------------------------------------------- the small animals
+
+## They are gone from where a blow lands before it lands, and never in its way.
+func test_lookouts():
+	var asks := [["worm", func(): return _worm(["breach"])], ["worm", func(): return _worm(["plough"])], ["hill", func(): return _hill_order(["tread"])], ["hill", func(): return _hill_order(["rake"], "stuck")],
+		["kraken", func(): return _krak_order(["slam"])], ["kraken", func(): return _krak_order(["burst"])], ["kraken", func(): return _krak_order(["ram"])], ["ray", func(): return _ray("skim")],
+		["crab", func(): return _crab("smash")], ["crab", func(): return _crab("scuttle")]]
+	var names := ["breach", "plough", "tread", "rake", "slam", "burst", "ram", "skim", "smash", "scuttle"]
+	for n in range(asks.size()):
+		var x: Array = asks[n]
+		var q: Array = x[1].call()
+		var sc = q[0]
+		var L = q[1].lookouts
+		var way := "%s, %s" % [x[0], names[n]]
+		ok(L.kind == x[0] and L.all.size() >= 6 and _model(str(L.info.nm) + "_w0"), "%s: small animals live here (%d)" % [x[0], L.all.size()])
+		for i in range(L.all.size()):                    # all of them round your feet
+			var a: Dictionary = L.all[i]
+			a.p = sc.player.p + Vector2.from_angle(i * 2.4) * 22.0
+			a.home = a.p
+			a.to = a.p
+		var life := _life()
+		var fled := [-1.0, 0.0]
+		_run(q, 14.0, func():
+			fled[1] += STEP
+			if fled[0] < 0.0 and L.frightened() * 2 > L.all.size():
+				fled[0] = fled[1]
+			return _life() < life or q[2].st in q[2].OPENS)
+		var near: int = L.all.filter(func(a): return (a.p as Vector2).distance_to(sc.player.p) < 34.0).size()
+		ok(_life() < life and fled[0] > 0.0 and fled[1] - fled[0] > 0.4, "%s: they run %.1f s before it hurts" % [way, fled[1] - fled[0]])
+		ok(near * 4 <= L.all.size(), "%s: and are out of it when it does (%d of %d left)" % [way, near, L.all.size()])
+		if x[0] == "kraken":
+			ok(L.all.all(func(a): return q[1].lake.on(a.p)), "%s: they stay on the lake" % way)
+		if x[0] == "crab":
+			ok(L.all.filter(func(a): return q[1].lake.deep(a.p) > 0.0).is_empty(), "%s: none of them runs into the lava" % way)
+	# birds in a crown
+	var q := _stilt("spear")
+	var L = q[1].lookouts
+	var life := _life()
+	var t0 := [-1.0, 0.0]
+	_run(q, 8.0, func():
+		t0[1] += STEP
+		if t0[0] < 0.0 and L.frightened() * 2 > L.all.size():
+			t0[0] = t0[1]
+		return _life() < life)
+	ok(t0[0] > 0.0 and t0[1] - t0[0] > 0.4, "stilt: the birds are up %.1f s before a leg falls" % (t0[1] - t0[0]))
+	_order(q[2], [], "")
+	q[2]._to("spent") if "spent" in q[2].OPENS else null
+	q[2].wane = 9.0
+	_run(q, 6.0)
+	ok(L.frightened() == 0, "and back in its crown while it is worn out")
+	_leave()
 
 # --------------------------------------------------------------- contracts
 
@@ -500,7 +552,7 @@ func test_worm_dodges():
 		_run(q, 12.0, func():
 			q[0].player.roll = 0.2
 			return w.st in w.OPENS)
-		ok(_life() == life and w.brain.dodges > 0 and w.brain.EDGE_K > 1.0, "%s: a roll goes through it, and your shots count for more" % m)
+		ok(_life() == life and w.brain.dodges > 0 and q[0].rolls.EDGE_K > 1.0, "%s: a roll goes through it, and your shots count for more" % m)
 	# and what else each can be answered with
 	var q := _worm(["slam"])
 	var h = q[1]
@@ -643,8 +695,11 @@ func test_giant_end():
 	_run([sc, h, h.beast], 4.0)
 	var l: Dictionary = h.beast.loot_at()
 	ok(not l.is_empty() and not sc.blocked(l.p, 6.0), "it lies where you can reach it")
-	var parts: Array = h.beast.loot()
-	ok(parts.size() >= 1 + (m.hunt.broken as Array).size() and str(parts[0].k) == "gw_ember", "a part for every piece you broke (%d)" % parts.size())
+	h.open_parts(l.p)
+	var parts: Array = sc.drops[-1].items
+	ok(sc.loot_ui != null and parts.all(func(i): return i.has("hid")) and h.beast.loot_at().is_empty(), "its parts are searched, and what you leave lies there")
+	sc.close_loot()
+	ok(parts.size() >= 1 + (m.hunt.broken as Array).size() and parts.any(func(i): return str(i.k) == "gw_ember"), "a part for every piece you broke (%d)" % parts.size())
 	var heads: Array = g.giants.heads()
 	ok(heads.size() == 1 and str(heads[0].name) == str(m.hunt.name) and g.giants.about(heads[0]).contains("Veteran"), "its head is yours: " + g.giants.about(heads[0]))
 	ok(str(g.home.trophies()[0]).contains(str(m.hunt.name)), "first on the trophy wall")
@@ -1521,7 +1576,7 @@ func test_ray_dodges():
 			q[0].player.roll = 0.2
 			return w.st in w.OPENS)
 		ok(_life() == life and w.brain.dodges > 0, "%s: a roll goes through it" % m)
-		ok(w.brain.edge >= 0.0 and w.brain.EDGE_K > 1.0, "and your shots count for more after it")
+		ok(q[0].rolls.edge >= 0.0 and q[0].rolls.EDGE_K > 1.0, "and your shots count for more after it")
 	# and what each can be answered with besides
 	var q := _ray("nova")
 	var sc = q[0]

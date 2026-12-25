@@ -301,6 +301,8 @@ func plan_hangar():
 		trench(Rect2(sd, room.BAY_D * T, w - sd * 2.0, T))
 	layer = -1
 	for x in range(room.W):
+		if room.south != null and room.south.at(x):
+			continue              # the deck goes on (deck_south.gd)
 		skirt(Vector2((x + 0.5) * T, h))
 		room.props.append(["vx_int_wall_low", Vector2((x + 0.5) * T, h + 2.0), 0.0, room.SLOT, 0.0, h + 2.0])
 	var y0: int = room.lobby_y if room.external else 0

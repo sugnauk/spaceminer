@@ -74,7 +74,17 @@ def norm(x, peak=0.85):
     m = np.max(np.abs(x)) or 1
     return x / m * peak
 
+# Made from real recordings since the sound revamp (tools/sound_out.py): the
+# versions in here are no longer written.
+REPLACED = set("""bolt engine_loop engine_atlas engine_corvane engine_helix engine_optimus engine_umbra engine_wartech
+foe_dmr foe_light foe_rifle foe_shotgun foe_smg gun_dmr gun_heavy gun_light gun_lmg gun_plasma gun_rail gun_rifle
+gun_shotgun gun_smg gun_thump hit_hull hit_shield hit_take mag_in mag_out pump ship_break sw_cannon sw_distort
+sw_enemy sw_laser sw_rail sw_scatter""".split())
+
+
 def write_wav(name, x):
+    if name in REPLACED:
+        return
     os.makedirs(os.path.join(ROOT, "sfx"), exist_ok=True)
     x = np.clip(x, -1, 1)
     data = (x * 32767).astype("<i2").tobytes()
@@ -1296,6 +1306,20 @@ def foot_sfx():
     write_wav("mag_in", norm(parts(0.26, ((0.0, 0.6, slide), (0.09, 1.2, clack(0.07, 900, 240, 0.018)))), 0.55))
     write_wav("bolt", norm(parts(0.26, ((0.0, 0.8, clack(0.05, 1500, 430)), (0.1, 1.2, clack(0.06, 1100, 300, 0.014)))), 0.55))
     write_wav("dry", norm(clack(0.06, 2200, 900, 0.006), 0.35))
+
+    # the dodge roll (onfoot/rolls.gd): a boot shoves off, cloth and straps go
+    # over; then all of you comes down, and the kit on you a beat after
+    n = int(SR * 0.34)
+    x = band(nz(n), 350, 1700) * np.sin(np.linspace(0, np.pi, n)) ** 1.5 * 0.55
+    k = int(SR * 0.09)
+    x[:k] += sine(np.linspace(130, 60, k), 0.09) * env(k, 0.001, 0.03) * 0.9 + lp_fast(nz(k), 1200) * env(k, 0.001, 0.015) * 0.7
+    write_wav("foot_roll", norm(x, 0.5))
+    n = int(SR * 0.4)
+    x = sine(np.linspace(95, 34, n), 0.4) * env(n, 0.001, 0.08) * 1.6 + lp_fast(nz(n), 700) * env(n, 0.001, 0.05)
+    for at, a in ((0.045, 0.35), (0.085, 0.22), (0.14, 0.12)):
+        s0 = int(SR * at); c = clack(0.08, 1300, 340, 0.013)
+        x[s0:s0 + len(c)] += c * a
+    write_wav("foot_land", norm(x, 0.75))
 
 
 def ship_sfx():

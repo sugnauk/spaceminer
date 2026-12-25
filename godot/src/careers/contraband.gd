@@ -331,7 +331,8 @@ func step_scan(dt: float, docked: bool):
 		var sc := scanner_near()
 		# you are only scanned once per approach
 		if not sc.is_empty() and not g.law.in_prison():
-			start_scan(sc.p, str(sc.by))
+			if rng.randf() < g.bonds.deeds.scan_k():      # else they wave you on
+				start_scan(sc.p, str(sc.by))
 			scan_cool = 60.0
 
 var scan_cool := 0.0

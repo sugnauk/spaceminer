@@ -164,7 +164,7 @@ func _slam():
 	var n := 0
 	for e in s.enemies:
 		var d: Vector2 = e.p - p
-		if not foe(e) or d.length() > float(SLAM.r) + float(e.get("r", 10.0)) - 10.0 or not s.los(p, e.p):
+		if not foe(e) or d.length() > float(SLAM.r) + HitShape.girth(e, p) - HitShape.BODY or not s.los(p, e.p):
 			continue
 		n += 1
 		push(e, d.normalized() * float(SLAM.push))

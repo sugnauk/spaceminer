@@ -296,7 +296,7 @@ func objectives(o: Dictionary) -> Array:
 			if o.has("lone"):
 				steps = [[go, here], ["Find %s" % str(o.lone.name), sp], ["Stay beside her, all the way in  %d%%" % int(jb.progress_of(o) * 100.0), false]]
 			else:
-				steps = [["Meet the convoy at %s" % place, sp], ["Escort it to the rim  %d%%" % int(jb.progress_of(o) * 100.0), false],
+				steps = [["Meet the convoy at %s" % place, sp], [("Bring it in to your base" if o.has("train") else "Escort it to the rim") + "  %d%%" % int(jb.progress_of(o) * 100.0), false],
 				["Get %d of %d through  (%d so far)" % [int(o.get("need", 0)), int(o.get("n", 0)), int(o.get("got", 0))], int(o.get("got", 0)) >= int(o.get("need", 0)) and moving == 0]]
 		"blockade":
 			var close: bool = here and bool(o.get("spawned", false)) and g.S.player.distance_to(o.site) < jb.CORDON_R

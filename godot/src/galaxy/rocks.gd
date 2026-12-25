@@ -258,8 +258,8 @@ func remaining(w: Dictionary) -> int:
 var clear_memo := {}
 
 ## How built-up a planet looks (0..1): a fixed default per planet, not tied
-## to mining (v0.71). Capitals are busy worlds with city lights, traffic
-## lanes and a commercial hub; other planets get a seeded quieter look.
+## to mining (v0.71). Capitals are busy worlds with city lights and
+## traffic lanes; other planets get a seeded quieter look.
 func development(wi: int) -> float:
 	if wi < 0 or wi >= g.db.planets.size():
 		return 0.0

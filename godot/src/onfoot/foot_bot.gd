@@ -223,6 +223,8 @@ static func dev_kit(g, kit: String):
 	# a player heads out fed with a meal or two to go (shops stage 3)
 	if kit != "starter" and g.get("gear") != null:
 		g.personal.apply_food("ration")
+		g.needs.put("hunger", 100.0)
+		g.needs.put("thirst", 100.0)
 		g.gear.st().pouch = {"ration": 1, "coffee": 1}
 
 func _process(dt: float):
@@ -750,9 +752,9 @@ func _think(dt: float):
 		_heed_heart()
 		return
 	# nobody in sight: top up the magazine and get on with the job; sprint
-	# while there's stamina to spare, eat when it's low
+	# while there's stamina to spare, eat when hungry or thirsty
 	sprint = float(pl.get("stam", 0.0)) > 50.0
-	if float(pl.get("stam", 100.0)) < 25.0 and room.has_method("eat_food") and g.get("gear") != null and g.gear.count(g.gear.st().pouch) > 0:
+	if g.needs.strength() < 0.8 and room.has_method("eat_food") and g.get("gear") != null and g.gear.count(g.gear.st().pouch) > 0:
 		room.eat_food()
 	if int(pl.ammo) < int(gs.mag) * 0.5 and float(pl.reload) <= 0.0:
 		room.reload()

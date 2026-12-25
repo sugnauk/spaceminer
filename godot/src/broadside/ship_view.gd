@@ -107,7 +107,7 @@ func _draw():
 	var tint: Color = Look.CLASS.get(d.cls, Look.CLASS.M)
 	var body: Color = Look.col("card").lerp(tint, 0.16)
 	var edge := Edition.edge(ed, d, tint.lerp(body, 0.45))
-	Look.plate(self, Rect2(1, 6, size.x, size.y), Color(0, 0, 0, 0.32), Color(0, 0, 0, 0), 0, 11)
+	Look.shade(self, r, 6.0 if not dead else 2.0)
 	Look.plate(self, Rect2(0, 3, size.x, size.y), body.darkened(0.5), Color(0, 0, 0, 0), 0, 10)
 	if mood == "can":
 		edge = Look.col("go").lightened(0.2) if hot else Look.col("mine")
@@ -126,7 +126,10 @@ func _draw():
 	if glow > 0.0:
 		draw_rect(art, Color(tint, 0.3 * glow))
 	var pw := minf(size.x - 6.0, (top - HEAD - 3.0) / 0.6)       # all of it in sight, above the cards
-	Edition.ship(self, g, Rect2(size.x - pw - 4.0, HEAD + 0.5, pw, pw * 0.6), d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
+	var own_ := Rect2(size.x - pw - 4.0, HEAD + 0.5, pw, pw * 0.6)
+	if ed != "blueprint":            # it stands off its card
+		Edition.ship(self, g, Rect2(own_.position + Vector2(3.0, 6.0), own_.size), d, "standard", Color(0, 0, 0, 0.42), foe)
+	Edition.ship(self, g, own_, d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
 	if not dead:
 		Edition.over(self, g, art, d, ed, t)
 	if tall > 0.0:
@@ -137,7 +140,9 @@ func _draw():
 		_slots()
 	if tell != "":
 		Look.shout(self, Vector2(6, HEAD + 10.0), tell, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 9.5 if tint_ != "dim" else 8.0, Look.col(tint_), k, at_)
-	Look.shout(self, Vector2(8, art.end.y - tall - 3.0), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 8.5, Look.col("head"), k, at_)
+	var big := clampf((art.end.y - tall - HEAD) * 0.36, 17.0, 34.0)      # what it does, as a thing
+	Look.icon(self, str(Ships.ABILITIES[s.ab].icon), Rect2(5, art.end.y - tall - big - 1.0, big, big), tint, 0.55 if dead else 1.0)
+	Look.shout(self, Vector2(8.0 + big, art.end.y - tall - 4.0), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12.0 - big, 8.5, Look.col("head"), k, at_)
 	Look.corners(self, art, body, 7.0)
 	var tiny := size.x < 80.0        # its worth lies on the picture then
 	var px := Look.fit(Look.FACE, str(d.name), size.x - (14.0 if tiny else 38.0), 9.5)

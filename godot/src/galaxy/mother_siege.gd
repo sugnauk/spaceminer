@@ -400,7 +400,7 @@ func _broadside(e: Dictionary, side: String, dt: float):
 			g.titans.shots.append({"a": a, "b": b, "t": -0.16 * n - 0.07 * k, "dur": a.distance_to(b) / 760.0, "side": side, "at_you": false, "big": true, "on": foe})
 		n += 1
 	if n > 0:
-		g.audio.play("sw_cannon", place(e, side), 1.0)
+		g.audio.play("sw_capital", place(e, side), 1.0)
 
 ## A shell of a broadside lands (titans._step_shots).
 func landed(e: Dictionary, m: Dictionary):
@@ -428,7 +428,7 @@ func _shell(e: Dictionary, dt: float):
 		var a := _muzzle(s)
 		g.titans.shots.append({"a": a, "b": b, "t": 0.0, "dur": maxf(0.7, a.distance_to(b) / SHELL_V), "side": str(e.foe), "at_you": true})
 		if not g.smoke:
-			g.audio.play("sw_cannon", s.p, -2.0)
+			g.audio.play("sw_capital", s.p, -2.0)
 		return
 
 # --------------------------------------------------------------- the parts

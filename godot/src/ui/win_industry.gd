@@ -113,7 +113,7 @@ func build_industry():
 ## Factions window (stage 4 pages live in ui_diplomacy.gd).
 
 
-## Home > Goals (v0.71: one goals page): corporation level and the goal list
+## Home > Goals (v0.71: one goals page): the goal list
 ## (ui_craft.gd), then the Vharr incursion and relic sites.
 func build_goals():
 	g.goals_ui.build(ui.body)

@@ -72,10 +72,31 @@ const BY_CITY := {"city_forgeheart": "crater", "city_boreal": "dome", "city_lume
 const OWN := {"city_gibbet": {"name": "Pressure city", "gap": 32, "shape": "own", "look": "neon", "edge": "dome", "every": 6, "liquid": 4,
 	"own": "res://src/planets/city_lowtown.gd", "line": "a round pit, a ring of pads and a breakers' yard on one train line"}}
 
+## The capitals whose streets are a row of city_plans.gd: the look, country and
+## landmark of their shape, laid out by city_plan.gd ("file#city").
+const PLAN := "res://src/planets/city_plan.gd"
+static var _kits := {}
+
 ## A city's form: its own, or its shape's.
 static func of(site: Dictionary) -> Dictionary:
 	var key := str(site.get("key", ""))
-	return OWN[key] if OWN.has(key) else FORMS[form_of(site)]
+	if OWN.has(key):
+		return OWN[key]
+	var f: Dictionary = FORMS[form_of(site)]
+	if load("res://src/planets/city_plans.gd").PLANS.has(key):
+		f = f.duplicate()
+		f.shape = "own"
+		f.own = PLAN + "#" + key
+	return f
+
+## Who lays out a city with streets of its own, from its form's `own`: AREAS, W,
+## LINE, DOCKS, PADS, outline(), ground(), wealth() and generate().
+static func kit(own: String):
+	if not "#" in own:
+		return load(own)
+	if not _kits.has(own):
+		_kits[own] = load(own.get_slice("#", 0)).new(own.get_slice("#", 1))
+	return _kits[own]
 
 static func form_of(site: Dictionary) -> String:
 	return BY_CITY.get(str(site.get("key", "")), BY_TYPE.get(str(site.get("ptype", "")), "river"))
@@ -92,7 +113,7 @@ static func _size(d: String) -> Vector2i:
 ## Where each district stands: [{d, r}] west to east, rects in tiles.
 static func areas(form: Dictionary) -> Array:
 	if form.has("own"):
-		return load(str(form.own)).AREAS.duplicate(true)
+		return kit(str(form.own)).AREAS.duplicate(true)
 	var out: Array = []
 	var x := MARGIN
 	for d in form.order:
@@ -103,7 +124,7 @@ static func areas(form: Dictionary) -> Array:
 
 static func width(form: Dictionary) -> int:
 	if form.has("own"):
-		return load(str(form.own)).W
+		return kit(str(form.own)).W
 	var w := MARGIN * 2 + int(form.gap) * 2
 	for d in form.order:
 		w += _size(d).x
@@ -127,7 +148,7 @@ static func area_at(m: Dictionary, p: Vector2) -> Dictionary:
 ## The city's outline as polygons (tiles): one, or one for each island.
 static func outline(form: Dictionary) -> Array:
 	if str(form.shape) == "own":
-		return form.outline if form.has("outline") else load(str(form.own)).outline()
+		return form.outline if form.has("outline") else kit(str(form.own)).outline()
 	var ar := areas(form)
 	var x0 := float(ar[0].r.position.x)
 	var x1 := float(ar[2].r.end.x)
@@ -210,7 +231,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	var fk := form_of(site)
 	var form: Dictionary = of(site)
 	if form.has("own"):
-		return load(str(form.own)).generate(site, form, fk)
+		return kit(str(form.own)).generate(site, form, fk)
 	var ar := areas(form)
 	var parts: Array = []
 	for a in ar:
@@ -230,6 +251,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	m.whole = true
 	m.district = ""
 	m.areas = ar
+	m.calm = true                    # kept clearer (city_wear.gd)
 	m.stops = {}
 	m.liquid = int(form.liquid)
 	if form.has("style"):
@@ -695,7 +717,7 @@ static func _quarters(m: Dictionary, deal, look: String, plots: Array, areas: Ar
 		var best: Array = []
 		for s in spots:
 			var far: float = (s[0] as Vector2).distance_to((s[0] as Vector2).clamp(r.position, r.end))
-			var v: float = float(s[1]) * 6.0 - far
+			var v: float = float(s[1]) * 6.0 - far - 40.0 * maxf(0.0, 6.0 - s[1])      # too few houses for a high street
 			if (best.is_empty() or v > best[0]) and not deal.parts.any(func(o): return (o[0] as Vector2).distance_to(s[0]) < Houses.WIDE.x * 3.5):
 				best = [v, s[0]]
 		if best.is_empty():

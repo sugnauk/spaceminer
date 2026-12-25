@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_forge_cold",
+ "voxel": 1.5,
+ "w": 170,
+ "h": 150,
+ "pad": 1,
+ "depth": 30,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

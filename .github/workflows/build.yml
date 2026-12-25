@@ -1,12 +1,24 @@
 name: Test and export
 # The one place the game is tested and exported. godot.yml calls it for pull
-# requests, pages.yml for main. One job imports the assets, then the tests (in
-# parts, side by side) and the exports all start at once.
+# requests, release.yml and pages.yml for main. One job imports the assets, then
+# the tests (in parts, side by side) and the exports all start at once.
+# Code is only tested once: a run that passes leaves a "passed-<state>" artifact,
+# and any later run on the same code skips the tests.
 on:
   workflow_call:
+    inputs:
+      exports:
+        description: JSON list of builds to export (Web, Windows, Linux)
+        type: string
+        default: '[]'
+      always_export:
+        description: Export even when this code has already passed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read         # to look up an earlier pass
 
 env:
   GODOT_VERSION: 4.8-rc3
@@ -16,7 +28,7 @@ jobs:
     name: Import and compile
     runs-on: ubuntu-latest
     outputs:
-      done: ${{ steps.passed.outputs.cache-hit }}
+      done: ${{ steps.passed.outputs.done }}
       state: ${{ steps.state.outputs.state }}
     steps:
       - uses: actions/checkout@v4
@@ -29,30 +41,40 @@ jobs:
             tests
             .github
       - name: Name what is being tested
+        # the version number is left out: the release commit only changes that
         id: state
-        run: echo "state=$(git rev-parse HEAD:godot HEAD:tools HEAD:tests HEAD:.github | sha256sum | cut -c1-40)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "state=$( {
+            git ls-tree -r HEAD -- godot tools tests .github | grep -v $'\tgodot/project.godot$'
+            git show HEAD:godot/project.godot | sed 's/^config\/version=.*/config\/version=/'
+          } | sha256sum | cut -c1-40)" >> "$GITHUB_OUTPUT"
       - name: Has exactly this already passed?
-        # a push that only touches notes or docs doesn't need a second run
-        # (pages.yml always needs the web build, so only for pull requests)
+        # artifacts, not the cache: main can't read a cache saved by a pull
+        # request. A pass from a fork doesn't count, and if the look-up fails
+        # the tests run.
         id: passed
-        if: github.event_name == 'pull_request'
-        uses: actions/cache/restore@v4
-        with:
-          path: passed.txt
-          key: passed-${{ steps.state.outputs.state }}
-          lookup-only: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.state.outputs.state }}
+        run: |
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=passed-$STATE&per_page=100" \
+            --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == ${{ github.repository_id }})] | length') || found=0
+          if [ "${found:-0}" -gt 0 ]; then
+            echo "done=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::This code already passed: not testing it again"
+          fi
       - uses: ./.github/actions/godot
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.done != 'true' || (inputs.always_export && inputs.exports != '[]')
         with:
           imported: 'false'
       - name: Validate generated content
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.done != 'true'
         run: |
           python3 tools/content.py
           git diff --exit-code godot/content.json
       - name: Imported assets of an earlier run on main
         # Godot checks every file against it and imports only what changed
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.done != 'true' || (inputs.always_export && inputs.exports != '[]')
         id: import
         uses: actions/cache/restore@v4
         with:
@@ -60,16 +82,16 @@ jobs:
           key: import-${{ env.GODOT_VERSION }}-${{ github.sha }}
           restore-keys: import-${{ env.GODOT_VERSION }}-
       - name: Import project
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.done != 'true' || (inputs.always_export && inputs.exports != '[]')
         run: godot --headless --path godot --editor --import --quit
       - name: Compile every script
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.done != 'true'
         run: godot --headless --path godot -s res://tools/compile_all.gd
       - name: Pack imported assets
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.done != 'true' || (inputs.always_export && inputs.exports != '[]')
         run: tar -cf /tmp/imported.tar godot/.godot
       - uses: actions/upload-artifact@v4
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: steps.passed.outputs.done != 'true' || (inputs.always_export && inputs.exports != '[]')
         with:
           name: imported
           path: /tmp/imported.tar
@@ -77,7 +99,7 @@ jobs:
           compression-level: 1
       - name: Keep the imported assets for later runs
         # only main's are kept: every pull request can read those
-        if: steps.passed.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        if: (steps.passed.outputs.done != 'true' || (inputs.always_export && inputs.exports != '[]')) && github.ref == 'refs/heads/main'
         uses: actions/cache/save@v4
         with:
           path: godot/.godot
@@ -102,15 +124,15 @@ jobs:
   export:
     name: Export ${{ matrix.name }}
     needs: prepare
-    if: needs.prepare.outputs.done != 'true'
+    if: inputs.exports != '[]' && (needs.prepare.outputs.done != 'true' || inputs.always_export)
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: Windows, preset: Windows Desktop, file: windows/GalaxyAtLarge.exe }
-          - { name: Linux, preset: Linux, file: linux/GalaxyAtLarge.x86_64 }
-          - { name: Web, preset: Web, file: web/index.html }
+        name: ${{ fromJSON(inputs.exports) }}
+    env:
+      PRESET: ${{ matrix.name == 'Windows' && 'Windows Desktop' || matrix.name }}
+      FILE: ${{ matrix.name == 'Web' && 'web/index.html' || matrix.name == 'Linux' && 'linux/GalaxyAtLarge.x86_64' || 'windows/GalaxyAtLarge.exe' }}
     steps:
       - uses: actions/checkout@v4
         with: *sparse
@@ -122,9 +144,9 @@ jobs:
       - name: Export
         timeout-minutes: 30     # normally under 10; later website deploys wait for it
         run: |
-          mkdir -p "godot/build/$(dirname "${{ matrix.file }}")"
-          godot --headless --path godot --export-release "${{ matrix.preset }}" "build/${{ matrix.file }}"
-          test -s "godot/build/${{ matrix.file }}"
+          mkdir -p "godot/build/$(dirname "$FILE")"
+          godot --headless --path godot --export-release "$PRESET" "build/$FILE"
+          test -s "godot/build/$FILE"
       - name: Finish the web build
         if: matrix.name == 'Web'
         run: |
@@ -143,11 +165,13 @@ jobs:
   passed:
     name: All passed
     needs: [prepare, test, export]
-    if: github.event_name == 'pull_request'
+    # also when there was nothing to export
+    if: ${{ !cancelled() && needs.test.result == 'success' && needs.export.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
-      - run: echo "${{ needs.prepare.outputs.state }}" > passed.txt
-      - uses: actions/cache/save@v4
+      - run: echo "${{ github.sha }}" > passed.txt
+      - uses: actions/upload-artifact@v4
         with:
+          name: passed-${{ needs.prepare.outputs.state }}
           path: passed.txt
-          key: passed-${{ needs.prepare.outputs.state }}
+          retention-days: 30
