@@ -1,17 +1,21 @@
 extends RefCounted
-## The Tinman (onfoot/duel.gd): a furnace that walks. His plate turns shots
-## until he overreaches; then it is the boiler on his back, or the fire in his
-## chest while the door hangs open. Cold, lit, then white hot. His smelter has
-## four pillars to hide behind, and to have him run into.
+## The Tinman (onfoot/duel.gd): a furnace that walks, and the job is to let his
+## fire go out. First his own hammer has to break the two coal chutes in the
+## back wall. Then the bellows on his shoulders, that swell when he works up a
+## blow. Last the great furnace itself: he goes back to it for heat, holding
+## its two doors, and you shut them on him. Cold, he drinks from the slag down
+## the walls, his chest wide open. Four pillars to hide behind, and to have him
+## run into.
 ## Body: tinman_body.gd. Models: art/voxel/pipeline/boss_tinman.py.
 
 const Body := preload("res://src/onfoot/duels/tinman_body.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
 const Limbs := preload("res://src/art/limbs.gd")
+const Fighter := preload("res://src/onfoot/duels/fighter.gd")      # only for its shadows
 const VOX := 1.5
 
-const HP := 5200.0
+const HP := 9000.0
 const HARD := 1.0
 const WIDE := 17.0               # how near you can stand, how big a target he is
 const BODY := 14.0               # what he needs to get past a pillar
@@ -50,42 +54,48 @@ const POSES := {
 	"melt": {"lean": 0.46, "z": 9.6, "open": 1.0, "nod": 0.5, "rh": Vector3(13, 9, 14), "hd": Vector3(0.75, 0.35, -0.5), "lh": Vector3(9, -14, 9), "gd": Vector3(0.6, -0.6, -0.3), "wide": 7.4, "step": 6.0},
 	"rage": {"lean": -0.30, "z": 17.6, "nod": -0.3, "open": 0.5, "rh": Vector3(1, 17, 41), "hd": Vector3(0.05, 0.25, 0.95), "lh": Vector3(1, -17, 36), "gd": Vector3(0.3, -0.5, 0.8), "wide": 8.0, "step": 0.0},
 	"knees": {"lean": 0.5, "z": 8.4, "open": 1.0, "nod": 0.6, "rh": Vector3(10, 14, 9), "hd": Vector3(0.5, 0.8, -0.25), "lh": Vector3(9, -14, 8), "gd": Vector3(0.6, -0.7, -0.3), "wide": 7.4, "step": 5.0},
+	# both hands on the furnace doors, and leaning into it
+	"hold": {"lean": 0.20, "z": 15.6, "fwd": 2.0, "open": 1.0, "nod": -0.25, "rh": Vector3(9, 19, 27), "hd": Vector3(-0.2, 0.5, -0.85), "lh": Vector3(9, -19, 27), "gd": Vector3(-0.1, -0.5, -0.85), "wide": 8.6, "step": 0.0},
+	"drink": {"lean": -0.22, "z": 11.6, "fwd": -3.0, "open": 1.0, "nod": -0.4, "rh": Vector3(-10, 17, 11), "hd": Vector3(-0.8, 0.4, -0.4), "lh": Vector3(-6, -17, 12), "gd": Vector3(-0.5, -0.8, -0.2), "wide": 8.4, "step": 3.0},
 	"dead": {"lean": 1.42, "z": 6.0, "fwd": -4.0, "open": 0.6, "nod": 0.1, "side": 0.12, "rh": Vector3(22, 16, 4), "hd": Vector3(0.6, 0.8, 0.0), "lh": Vector3(20, -16, 4), "gd": Vector3(0.8, -0.6, 0.0), "wide": 7.4, "step": 3.0},
 }
 
 const MOVES := {
 	# quick: his shoulder drops and it comes round. Roll in, past his fist
-	"swing": {"t": 1.15, "link": 0.72, "cue": "tin_creak", "track": 0.32, "rate": 5.0, "go": [0.24, 0.52, 86.0],
-		"keys": [[0.30, "swing_back", ""], [0.42, "swing_back", ""], [0.54, "swing_hit", "in"], [0.66, "swing_through", "out"], [0.82, "swing_through", ""], [1.15, "stalk", ""]],
-		"hits": [{"at": 0.47, "to": 0.58, "k": "arc", "r": 64.0, "a": [-1.35, 1.2], "dmg": 56.0, "push": 80.0}],
-		"do": [[0.44, "whoosh"], [0.54, "swung"]]},
+	"swing": {"t": 1.63, "link": 1.20, "cue": "tin_creak", "track": 0.68, "rate": 5.0, "go": [0.57, 0.97, 86.0],
+		"keys": [[0.71, "swing_back", ""], [0.90, "swing_back", ""], [1.02, "swing_hit", "in"], [1.14, "swing_through", "out"], [1.30, "swing_through", ""], [1.63, "stalk", ""]],
+		"hits": [{"at": 0.95, "to": 1.06, "k": "arc", "r": 64.0, "a": [-1.35, 1.2], "dmg": 56.0, "push": 80.0}],
+		"do": [[0.92, "whoosh"], [1.02, "swung"]]},
 	# ... and back the other way
-	"back": {"t": 1.1, "link": 0.70, "cue": "tin_creak", "track": 0.30, "rate": 5.0, "go": [0.20, 0.48, 86.0],
-		"keys": [[0.26, "back_wind", ""], [0.38, "back_wind", ""], [0.50, "back_hit", "in"], [0.62, "back_through", "out"], [0.78, "back_through", ""], [1.1, "stalk", ""]],
-		"hits": [{"at": 0.43, "to": 0.54, "k": "arc", "r": 64.0, "a": [-1.2, 1.35], "dmg": 56.0, "push": 80.0}],
-		"do": [[0.40, "whoosh"], [0.50, "swung"]]},
+	"back": {"t": 1.53, "link": 1.13, "cue": "tin_creak", "track": 0.59, "rate": 5.0, "go": [0.48, 0.88, 86.0],
+		"keys": [[0.62, "back_wind", ""], [0.81, "back_wind", ""], [0.93, "back_hit", "in"], [1.05, "back_through", "out"], [1.21, "back_through", ""], [1.53, "stalk", ""]],
+		"hits": [{"at": 0.86, "to": 0.97, "k": "arc", "r": 64.0, "a": [-1.2, 1.35], "dmg": 56.0, "push": 80.0}],
+		"do": [[0.83, "whoosh"], [0.93, "swung"]]},
 	# held: up it goes, and it waits for you to flinch
-	"slam": {"t": 1.55, "cue": "tin_heave", "track": 1.05, "rate": 2.6, "go": [1.02, 1.27, 110.0],
-		"keys": [[0.45, "slam_up", "out"], [1.16, "slam_top", ""], [1.28, "slam_hit", "in"], [1.55, "stuck", ""]],
-		"hits": [{"at": 1.24, "to": 1.36, "k": "disc", "d": 54.0, "r": 38.0, "dmg": 92.0, "push": 120.0}],
-		"do": [[1.17, "whoosh"], [1.27, "slammed"]]},
-	"blast": {"t": 1.35, "link": 1.15, "cue": "tin_cock", "track": 0.62, "rate": 4.5,
-		"keys": [[0.28, "aim", ""], [0.70, "aim", ""], [0.76, "fired", "out"], [1.0, "fired", ""], [1.35, "stalk", ""]],
-		"hits": [], "do": [[0.70, "fire"]]},
+	"slam": {"held": 1, "t": 1.86, "cue": "tin_heave", "track": 1.28, "rate": 2.6, "go": [1.30, 1.57, 110.0],
+		"keys": [[0.57, "slam_up", "out"], [1.47, "slam_top", ""], [1.59, "slam_hit", "in"], [1.86, "stuck", ""]],
+		"hits": [{"at": 1.55, "to": 1.67, "k": "disc", "d": 54.0, "r": 38.0, "dmg": 92.0, "push": 120.0}],
+		"do": [[1.48, "whoosh"], [1.58, "slammed"]]},
+	"blast": {"t": 1.65, "link": 1.45, "cue": "tin_cock", "track": 0.73, "rate": 4.5,
+		"keys": [[0.42, "aim", ""], [1.00, "aim", ""], [1.06, "fired", "out"], [1.30, "fired", ""], [1.65, "stalk", ""]],
+		"hits": [], "do": [[1.00, "fire"]]},
 	# a foot scrapes, then he comes, and does not stop for pillars
-	"charge": {"t": 3.0, "cue": "tin_scrape", "track": 0.68, "rate": 4.5,
-		"keys": [[0.30, "dig", ""], [0.78, "dig", ""], [0.92, "run", "in"]],
-		"hits": [], "do": [[0.25, "scrape"], [0.50, "scrape"], [0.80, "off"]]},
+	"charge": {"t": 3.35, "cue": "tin_scrape", "track": 0.88, "rate": 4.5,
+		"keys": [[0.45, "dig", ""], [1.13, "dig", ""], [1.27, "run", "in"]],
+		"hits": [], "do": [[0.38, "scrape"], [0.76, "scrape"], [1.15, "off"]]},
 	"slag": {"t": 1.35, "cue": "tin_drag", "track": 0.6, "rate": 3.5,
 		"keys": [[0.34, "scoop", ""], [0.70, "scoop", ""], [0.84, "fling", "in"], [1.02, "fling", ""], [1.35, "stalk", ""]],
 		"hits": [], "do": [[0.36, "drag"], [0.80, "sling"]]},
-	"steam": {"t": 1.25, "cue": "tin_whistle", "track": 0.2, "rate": 3.0,
-		"keys": [[0.24, "hunch", ""], [0.48, "hunch", ""], [0.56, "burst", "out"], [0.95, "burst", ""], [1.25, "rest", ""]],
-		"hits": [{"at": 0.52, "to": 0.80, "k": "ring", "r": 74.0, "dmg": 46.0, "push": 150.0}],
-		"do": [[0.51, "steam"]]},
+	"steam": {"t": 1.69, "cue": "tin_whistle", "track": 0.69, "rate": 3.0,
+		"keys": [[0.50, "hunch", ""], [0.92, "hunch", ""], [1.00, "burst", "out"], [1.39, "burst", ""], [1.69, "rest", ""]],
+		"hits": [{"at": 0.96, "to": 1.24, "k": "ring", "r": 74.0, "dmg": 46.0, "push": 150.0}],
+		"do": [[0.95, "steam"]]},
 	"roar": {"t": 3.6, "cue": "tin_roar", "track": 1.35, "rate": 2.2,
 		"keys": [[0.45, "swell", "out"], [1.45, "swell", ""], [1.58, "roar", "in"], [3.25, "roar", ""], [3.6, "stalk", ""]],
 		"hits": [], "do": [[1.5, "fire_on"], [3.2, "fire_off"]]},
+	# back to the great furnace for more, or cold, to the slag along the walls (_feed())
+	"stoke": {"t": 9.0, "cue": "tin_heave", "keys": [[9.0, "stalk", ""]], "hits": [], "do": [[0.0, "feed"]]},
+	"drink": {"t": 9.0, "cue": "tin_creak", "keys": [[9.0, "stalk", ""]], "hits": [], "do": [[0.0, "feed"]]},
 }
 
 ## near, far: how far off you have to be. end: the opening it leaves (OPENS).
@@ -94,32 +104,51 @@ const SEQS := [
 		{"k": "hammer", "moves": ["swing", "back", "slam"], "end": "stuck", "far": 150.0},
 		{"k": "feint", "moves": ["swing", "slam"], "end": "stuck", "far": 150.0},
 		{"k": "shot", "moves": ["swing", "blast"], "end": "vent", "far": 150.0},
-		{"k": "reach", "moves": ["blast", "slam"], "end": "stuck", "near": 90.0, "far": 230.0},
-		{"k": "rush", "moves": ["charge"], "end": "vent", "near": 110.0},
+		{"k": "reach", "moves": ["blast", "slam"], "end": "stuck", "near": 60.0, "far": 230.0},
+		{"k": "rush", "moves": ["charge"], "end": "vent", "near": 110.0, "reach": true},
 	],
 	[
 		{"k": "crowd", "moves": ["swing", "slam", "steam"], "end": "vent", "far": 150.0},
 		{"k": "hammer", "moves": ["swing", "back", "steam"], "end": "vent", "far": 150.0},
-		{"k": "rain", "moves": ["slag", "charge"], "end": "vent", "near": 90.0},
+		{"k": "rain", "moves": ["slag", "charge"], "end": "vent", "near": 90.0, "reach": true},
 		{"k": "burn", "moves": ["slag", "blast", "slam"], "end": "stuck", "near": 90.0, "far": 230.0},
-		{"k": "rush", "moves": ["charge", "swing", "slam"], "end": "stuck", "near": 110.0},
+		{"k": "rush", "moves": ["charge", "swing", "slam"], "end": "stuck", "near": 110.0, "reach": true},
 	],
 	[
 		{"k": "forge", "moves": ["swing", "back", "slam", "blast"], "end": "melt", "far": 150.0},
-		{"k": "pair", "moves": ["charge", "charge"], "end": "melt", "near": 80.0},
+		{"k": "pair", "moves": ["charge", "charge"], "end": "melt", "near": 80.0, "reach": true},
 		{"k": "roar", "moves": ["roar"], "end": "vent"},
 		{"k": "crowd", "moves": ["swing", "steam", "slam"], "end": "melt", "far": 150.0},
 		{"k": "rain", "moves": ["slag", "roar"], "end": "vent", "near": 90.0},
+		{"k": "stoke", "moves": ["stoke"], "end": "vent"},
+		{"k": "drink", "moves": ["drink"], "end": "vent"},
 	],
 ]
 
 const OPENS := {
-	"stuck": {"t": 2.0, "spot": "any", "pose": "stuck"},      # the sledge is in the floor, his back to the lamps
-	"stun": {"t": 2.6, "spot": "front", "pose": "stun"},      # he met a pillar
-	"vent": {"t": 1.6, "spot": "front", "pose": "vent"},      # out of breath, the door hanging
-	"melt": {"t": 2.2, "spot": "any", "pose": "melt"},        # white hot and on one knee
-	"down": {"t": 3.0, "spot": "any", "pose": "melt"},        # shot off his feet while he roared
+	"stuck": {"t": 3.5, "spot": "any", "pose": "stuck"},      # the sledge is in the floor, his back to the lamps
+	"stun": {"t": 3.5, "spot": "front", "pose": "stun"},      # he met a pillar
+	"vent": {"t": 3.5, "spot": "front", "pose": "vent"},      # out of breath, the door hanging
+	"melt": {"t": 3.5, "spot": "any", "pose": "melt"},        # white hot and on one knee
+	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const TARGETS := [
+	[{"k": "chute_l", "hp": 0.06, "own": true, "world": true, "lure": true}, {"k": "chute_r", "hp": 0.06, "own": true, "world": true, "lure": true}],
+	[{"k": "bellow_l", "hp": 0.07, "in": BELLOWS_IN, "open": OPEN_ALL}, {"k": "bellow_r", "hp": 0.07, "in": BELLOWS_IN, "open": OPEN_ALL}],
+	[{"k": "door_l", "hp": 0.05, "own": true, "world": true, "r": 17.0, "size": 15.0}, {"k": "door_r", "hp": 0.05, "own": true, "world": true, "r": 17.0, "size": 15.0}],
+]
+const CHEST := [{"k": "fire", "hp": 0.09, "in": {"blast": [0.4, 9.0], "slam": [0.6, 9.0]}, "open": OPEN_ALL}]      # the chutes are gone already
+const COLD := [{"k": "fire", "hp": 0.07, "own": true, "size": 15.0}]
+const OPEN_ALL := ["stuck", "stun", "vent", "melt"]
+const BELLOWS_IN := {"steam": [0.15, 9.0], "slag": [0.2, 9.0], "charge": [0.2, 9.0], "blast": [0.3, 9.0], "slam": [0.4, 9.0]}
+const AGAIN := ["Still warm, are you? I'm not done.", "I've bent better than you flat."]
+const CHUTE_R := 58.0            # his hammer this near one brings it down
+const FEED_V := 190.0
+const FEED_T := 4.2              # s he holds the doors, or drinks
+const FEED_OUT := 0.95           # ... the last of them drawing breath for what comes out
+const FEED_FAR := 185.0          # the furnace's own breath: how far, how wide
+const FEED_A := 0.75
+const FEED_R := 78.0             # ... and his, at the slag
 const RUN := 330.0
 const RUN_T := 1.5
 const RUN_R := 25.0
@@ -130,7 +159,6 @@ const FLAME_R := 240.0
 const FLAME_A := 0.40
 const FLAME_DMG := 16.0          # every FLAME_T
 const FLAME_T := 0.22
-const FLOOR := 0.06              # of his health shot out of the open door ends the roar
 const POOL_R := 27.0
 const POOL_T := 7.0
 const POOL_DMG := 10.0           # every POOL_TICK you stand in it
@@ -165,6 +193,16 @@ var burn_t := 0.0
 var glow := 0.4
 var shown := "rest"
 var o := {}                      # tinman_body.gd rig(), this frame
+var chutes: Array = []           # {p, r: Rect2, up}: what feeds the furnace
+var furnace := Vector2.ZERO      # the middle of its mouth, on the floor
+var shut := [0.0, 0.0]           # its doors, 0 wide open .. 1
+var barred := [false, false]
+var cold := false
+var orders := 0                  # since he last went for more heat
+var feed := {}                   # he is at it: {k, to, t, got: he is there}
+var puff := [0.0, 0.0]           # how full each bellows is
+var hints := 0
+var glint := 0.0
 var clank := 0.0
 var fume := 0.0
 var gone := -1.0                 # s since he fell
@@ -196,6 +234,11 @@ func setup() -> Vector2:
 	var top := r.position.y
 	stand.append(["vx_tin_mouth", Vector2(c.x, top + 14.0), PI])
 	s.solids.append(Rect2(Vector2(c.x - 40.0, top), Vector2(80, 26)))
+	furnace = Vector2(c.x, top + 26.0)
+	for x in [-1, 1]:
+		var cp := Vector2(c.x + x * r.size.x * 0.27, top + 13.0)
+		chutes.append({"p": cp, "r": Rect2(cp - Vector2(20, 13), Vector2(40, 22)), "up": true})
+		s.solids.append(chutes[-1].r)
 	anvil = Vector2(c.x - T * 3.0, top + T * 1.9)
 	stand.append(["vx_tin_anvil", anvil, 0.0])
 	s.solids.append(Rect2(anvil - Vector2(14, 8), Vector2(28, 16)))
@@ -230,6 +273,12 @@ func setup() -> Vector2:
 
 func reset():
 	gone = -1.0
+	feed = {}
+	cold = false
+	barred = [false, false]
+	orders = 0
+	for x in chutes:
+		x.up = true
 	pools = []
 	globs = []
 	run = {}
@@ -253,6 +302,10 @@ func met(first: bool):
 
 func turned(n: int):
 	run = {}
+	feed = {}
+	cold = false
+	barred = [false, false]
+	orders = 1
 	flame = {}
 	globs = []
 	show_("rage")
@@ -299,36 +352,190 @@ func show_(p: String):
 
 func opening(k: String):
 	show_(str(OPENS[k].pose))
-	if k in ["vent", "melt", "down"]:
+	feed = {}
+	run = {}
+	flame = {}
+	if k in ["vent", "melt", "stagger"]:
 		sound("tin_vent", -2.0)
-	if k in ["melt", "down"]:
+	if k in ["melt", "stagger"]:
 		kick({"z": -40.0, "lean": 1.2})
 		s.shake = maxf(s.shake, 0.4)
 
 func closed(k: String):
+	orders += 1
 	show_("stalk")
 	if k == "stuck":
 		sound("tin_creak", -4.0)
 		kick({"lean": -1.6, "z": 26.0})
 
-## A weak spot that shows outside the openings: the fire, while he roars.
 func showing() -> String:
-	return "front" if d.mv == "roar" and d.mt > 0.4 and d.mt < 3.3 else ""
+	return ""
 
 func spots() -> Array:
-	if o.is_empty():
-		return []
-	var k := str(d.opened.get("k", "vent"))
-	return [Body.drum(o)] if k == "stuck" else ([Body.fire(o)] if k in ["vent", "stun"] else [Body.fire(o), Body.drum(o)])
+	return [] if o.is_empty() else [Body.fire(o)]
 
-func took(dmg: float):
-	if not flame.is_empty() or d.mv == "roar":
-		flame.took = float(flame.get("took", 0.0)) + dmg
-		if float(flame.took) > float(d.e.max_hp) * FLOOR:
-			flame = {}
-			sound("tin_clang", 0.0)
-			s.acts.smoke(d.at, 24.0, 1.8)
-			d.open_up("down")
+func took(_dmg: float):
+	pass
+
+# --------------------------------------------------------------- his targets
+
+func aim_set(n: int) -> Array:
+	if n == 0 and not chutes.any(func(x): return x.up):
+		return CHEST
+	if n == 2 and cold and lanes.is_empty():      # nowhere to drink from: he gets them open again
+		_hot_again()
+	return COLD if n == 2 and cold else TARGETS[n]
+
+func spot_of(k: String) -> Vector3:
+	var i := int(k.ends_with("_r"))
+	if k.begins_with("chute"):
+		return Vector3(chutes[i].p.x, chutes[i].p.y + 12.0, 24.0)
+	if k.begins_with("door"):
+		return Vector3(furnace.x + (34.0 if i == 1 else -34.0), furnace.y + 8.0, 18.0)
+	if o.is_empty():
+		return Vector3(d.at.x, d.at.y, 30.0)
+	return Body.fire(o) if k == "fire" else _bellow(i) + (o.chest as Basis) * Vector3(0, 0, 5) * VOX
+
+func bared(k: String) -> bool:
+	if k.begins_with("chute"):
+		return chutes[int(k.ends_with("_r"))].up
+	if k == "fire":
+		return d.mv == "drink" and not feed.is_empty() and feed.got
+	return d.mv == "stoke" and not feed.is_empty() and feed.got
+
+func broke(k: String):
+	var i := int(k.ends_with("_r"))
+	sound("tin_clang", 1.0)
+	kick({"lean": -2.0, "side": 1.6 if i == 0 else -1.6})
+	if k.begins_with("chute"):
+		chutes[i].up = false
+		sound("break_big", 0.0)
+		for j in range(10):
+			var a := Vector2.from_angle(PI * j / 9.0)
+			s.acts.smoke(chutes[i].p + a * 16.0, rnd(4.0, 26.0), 1.3, true)
+			s.acts.chips(chutes[i].p + Vector2(0, 10), a, 3, 20.0, "vx_act_stone", 1.6)
+		d.g.notify("Coal chute smashed. %s" % ("His fire sinks" if d.left() == 0 else "One more feeds him"), Color("#8fe07a"))
+	elif k.begins_with("bellow"):
+		var w := _bellow(i)
+		_bit("vx_tin_bellow", w)
+		s.acts.smoke(Vector2(w.x, w.y), w.z, 1.4)
+		sound("tin_steam", -2.0, 1.4)
+	elif k.begins_with("door"):
+		barred[i] = true
+		sound("hangar_door", 0.0)
+		if d.left() == 0:
+			cold = true
+			orders = 0
+			sound("tin_vent", 0.0)
+	else:
+		s.acts.smoke(d.at, 30.0, 2.0)
+
+func may(x: Dictionary) -> bool:
+	if d.phase < 2:
+		return true
+	var ms: Array = x.moves
+	var need := "drink" if cold else "stoke"
+	if ms.has("stoke") or ms.has("drink"):
+		return ms.has(need) and orders >= 1
+	return orders < 2 and not (cold and ms.has("roar"))      # two orders on what he has, then he needs more
+
+func slipped():
+	pass
+
+## In front of a chute while there is one (the bot): he follows, and swings.
+func post() -> Vector2:
+	if d.phase == 2 and not feed.is_empty() and str(feed.k) == "stoke":
+		return furnace + Vector2(120.0 if s.player.p.x > furnace.x else -120.0, 78.0)
+	var best := Vector2.INF
+	for x in chutes if d.phase == 0 else []:
+		var p: Vector2 = (x.p as Vector2) + Vector2(0, 32)
+		if x.up and (best == Vector2.INF or p.distance_to(s.player.p) < best.distance_to(s.player.p)):
+			best = p
+	return best
+
+func dust_col() -> Color:
+	return Color(0.86, 0.72, 0.58)
+
+func sign_():
+	glint = float(d.TELL)
+	kick({"z": 26.0, "lean": -0.9})
+	sound("tin_scrape", 0.0, 1.5)
+
+func rnd(a: float, b: float) -> float:
+	return d.rng.randf_range(a, b)
+
+## Where a bellows is bolted on: 0 his left, 1 his right.
+func _bellow(i: int) -> Vector3:
+	return (o.waist as Vector3) + (o.chest as Basis) * Vector3(-6.5, 11.5 if i == 1 else -11.5, 5.0) * VOX
+
+## His hammer has come down at c: near enough to a chute?
+func _smash(c: Vector2, r_: float):
+	for i in range(chutes.size()):
+		if chutes[i].up and d.phase == 0 and ((chutes[i].p as Vector2) + Vector2(0, 8)).distance_to(c) < r_:
+			var a: Dictionary = d.aim_of("chute_l" if i == 0 else "chute_r")
+			if not a.is_empty():
+				d.chip(a, float(d.e.max_hp) * 0.06)
+
+func _hot_again():
+	cold = false
+	barred = [false, false]
+	sound("tin_flame", -4.0)
+
+# --------------------------------------------------- going back for more heat
+
+func _feed(dt: float):
+	var at_: Vector2 = d.at
+	if not feed.got:
+		feed.t = float(feed.t) + dt
+		var y: Vector2 = (feed.to as Vector2) - at_
+		d.turn_to(y.angle(), 5.0, dt)
+		d.walk(y.limit_length(FEED_V * dt))
+		d.e.moving = true
+		if y.length() < 7.0 or float(feed.t) > 3.2:
+			feed.got = true
+			feed.t = 0.0
+			from = q.duplicate()
+			sound("tin_flame", -2.0)
+			sound("tin_roar", -6.0, 0.8)
+		return
+	var was: float = feed.t
+	feed.t = was + dt
+	if feed.k == "stoke":
+		d.turn_to(-PI * 0.5, 8.0, dt)
+	else:
+		d.turn_to(d.to_you().angle(), 1.6, dt)
+	if was < FEED_T - FEED_OUT and float(feed.t) >= FEED_T - FEED_OUT:
+		sound("tin_whistle", 1.0)
+	if float(feed.t) < FEED_T:
+		if fmod(float(feed.t), 0.4) < dt:
+			kick({"z": -10.0, "lean": 0.4})
+		return
+	# out it comes
+	sound("tin_boom", 1.0)
+	sound("tin_steam", 0.0)
+	s.shake = 1.0
+	if feed.k == "stoke":
+		var c := furnace
+		d.scar_fan(c, FEED_FAR, PI * 0.5 - FEED_A, PI * 0.5 + FEED_A)
+		var y: Vector2 = s.player.p - c
+		if y.length() < FEED_FAR and absf(angle_difference(PI * 0.5, y.angle())) < FEED_A:
+			d.strike(78.0, 170.0, c)
+		breath = 0.55
+	else:
+		d.scar_disc(at_, FEED_R)
+		if d.to_you().length() < FEED_R + 5.0:
+			d.strike(60.0, 150.0)
+		_hot_again()
+	orders = 0
+	feed = {}
+	if d.ph != "fight":
+		return
+	d.mv = ""
+	d.si += 1
+	if cold == false:
+		d.new_aims()
+
+var breath := 0.0                # s left of what the furnace throws out
 
 func event(n: String):
 	var f := Vector2.from_angle(d.yaw)
@@ -338,6 +545,7 @@ func event(n: String):
 			sound("tin_swing", -2.0)
 		"swung":
 			kick({"turn": 1.6 if d.mv == "swing" else -1.6, "z": -14.0})
+			_smash(p + f * 40.0, 46.0)
 		"slammed":
 			var c := p + f * 54.0
 			sound("tin_slam", 1.0)
@@ -348,6 +556,7 @@ func event(n: String):
 				s.acts.smoke(c + a * 16.0, 3.0, 0.8, true)
 				s.acts.chips(c + a * 8.0, a, 2, 4.0, "vx_act_stone", 1.3)
 			_break(c, 34.0)
+			_smash(c, CHUTE_R)
 		"fire":
 			var m := Body.muzzle(o)
 			var a0: float = d.yaw
@@ -392,6 +601,21 @@ func event(n: String):
 			flame.merge({"t": 0.0, "tick": 0.0})
 			sound("tin_flame", 0.0)
 			kick({"lean": 1.0, "z": -20.0})
+		"feed":
+			var to := furnace + Vector2(0, 26)
+			if d.mv == "drink" and not lanes.is_empty():
+				var best := INF
+				for lane in lanes:
+					var r: Rect2 = lane.r
+					var x := r.get_center().x + (34.0 if r.get_center().x < d.box.get_center().x else -34.0)
+					var c := Vector2(x, clampf(p.y, r.position.y + 20.0, r.end.y - 20.0))
+					if c.distance_to(p) < best:
+						best = c.distance_to(p)
+						to = c
+			feed = {"k": d.mv, "to": to, "t": 0.0, "got": false}
+			if hints < 4:
+				hints += 1
+				d.g.notify("He is after more fire. Shoot the furnace doors shut, from the side" if d.mv == "stoke" else "He is cold, and drinks from the slag. Shoot the fire in his chest", Color("#8fe07a"))
 		"fire_off":
 			flame = {}
 
@@ -415,6 +639,9 @@ func _fell(pl: Dictionary):
 
 ## Moves he runs himself. True: this one isn't over by the clock.
 func tick(n: String, _mt: float, dt: float) -> bool:
+	if not feed.is_empty():
+		_feed(dt)
+		return true
 	if n == "charge" and not run.is_empty():
 		_run(dt)
 		return true
@@ -461,6 +688,9 @@ func _run(dt: float):
 		d.si += 1
 		if wall:
 			sound("tin_clang", -2.0)
+			_smash(d.at + f * 26.0, CHUTE_R)
+			if d.ph != "fight" or not d.opened.is_empty():
+				return
 			s.shake = maxf(s.shake, 0.6)
 			kick({"lean": -2.2, "z": 24.0})
 		if d.si < d.seq.size():
@@ -473,25 +703,43 @@ func due(p: Vector2) -> float:
 	var f := Vector2.from_angle(d.yaw)
 	var y: Vector2 = p - d.at
 	var side := absf(y.dot(f.orthogonal()))
-	if d.mv == "blast" and d.mt < 0.72 and y.length() < 250.0 and side < y.length() * 0.36:
-		t = minf(t, 0.70 - d.mt + y.length() / 620.0)
+	if d.mv == "blast" and d.mt < 1.02 and y.length() < 250.0 and side < y.length() * 0.36:
+		t = minf(t, 1.00 - d.mt + y.length() / 620.0)
 	if d.mv == "charge" and y.dot(f) > 0.0 and side < RUN_R + 8.0:
-		t = minf(t, maxf(0.0, (0.80 - d.mt) if run.is_empty() else 0.0) + maxf(0.0, y.dot(f) - RUN_R) / RUN)
+		t = minf(t, maxf(0.0, (1.15 - d.mt) if run.is_empty() else 0.0) + maxf(0.0, y.dot(f) - RUN_R) / RUN)
 	for gl in globs:
 		if p.distance_to(gl.p1) < POOL_R:
 			t = minf(t, float(gl.T) - float(gl.t))
+	if not feed.is_empty() and feed.got:
+		var z: Vector2 = p - furnace
+		if z.length() < FEED_FAR + 10.0 and absf(angle_difference(PI * 0.5, z.angle())) < FEED_A + 0.05 if feed.k == "stoke" else y.length() < FEED_R + 8.0:
+			t = minf(t, FEED_T - float(feed.t))
 	return t
 
 # ------------------------------------------------------------- every frame
 
 ## Everything that isn't him: slag, pools, bits of plate, pillars settling.
 func step(dt: float):
+	glint = maxf(0.0, glint - dt)
+	breath = maxf(0.0, breath - dt)
+	if hints == 0 and d.ph == "fight" and d.phase == 0:
+		hints = 1
+		d.g.notify("Two coal chutes in the back wall feed his fire. Get his hammer to break them", Color("#8fe07a"))
+	for i in range(2):
+		shut[i] = move_toward(float(shut[i]), 1.0 if barred[i] else 0.0, dt * 4.5)
+		var full := 0.0
+		if d.mv != "" and BELLOWS_IN.has(d.mv):
+			full = clampf(d.mt / maxf(0.3, d.first(MOVES[d.mv]) if d.first(MOVES[d.mv]) != INF else 1.0), 0.0, 1.0)
+		elif not d.opened.is_empty():
+			full = 0.5 + 0.4 * sin(float(s.t) * 6.0 + i * 2.0)
+		puff[i] = lerpf(float(puff[i]), full, minf(1.0, dt * 9.0))
 	for gl in globs:
 		gl.t = float(gl.t) + dt
 		if float(gl.t) >= float(gl.T):
 			pools.append({"p": gl.p1, "r": POOL_R, "t": 0.0, "T": POOL_T, "k": d.rng.randi() % 3})
 			sound("acid_splash", -3.0)
 			s.acts.smoke(gl.p1, 4.0, 0.9)
+			d.scar_disc(gl.p1, POOL_R)
 			if s.player.p.distance_to(gl.p1) < POOL_R and d.ph == "fight":
 				d.strike(28.0, 30.0, gl.p1)
 	globs = globs.filter(func(x): return float(x.t) < float(x.T))
@@ -579,6 +827,13 @@ func _pose(dt: float):
 				s.shake = 1.0
 				for i in range(12):
 					s.acts.smoke(d.at + Vector2.from_angle(d.yaw) * 26.0 + Vector2.from_angle(TAU * i / 12.0) * 22.0, 3.0, 1.0, true)
+	elif not feed.is_empty() and feed.got:
+		var to := _named("hold" if feed.k == "stoke" else "drink")
+		if float(feed.t) > FEED_T - FEED_OUT:                # it is about to come out: he shakes with it
+			var k := (float(feed.t) - FEED_T + FEED_OUT) / FEED_OUT
+			to.lean = float(to.lean) - 0.30 * k + 0.05 * sin(float(s.t) * 40.0) * k
+			to.z = float(to.z) - 2.6 * k
+		q = Body.mix(q, to, 1.0 - exp(-dt * 9.0))
 	elif d.mv != "":
 		var a := from
 		var t0 := 0.0
@@ -613,7 +868,7 @@ func _pose(dt: float):
 	o = Body.rig(Vector3(d.at.x, d.at.y, 0), d.yaw, qq, feet)
 	if d.mv in ["swing", "back", "slam", "slag"] and dt > 0.0:
 		trail.append([Body.sledge(o), 0.16])
-	var hot: float = 0.35 + 0.3 * d.phase
+	var hot: float = 0.35 + 0.3 * d.phase if not cold else 0.1
 	if not d.opened.is_empty() or d.mv in ["roar", "steam"]:
 		hot += 0.6
 	glow = lerpf(glow, hot if gone < 0.0 else maxf(0.0, 0.6 - gone * 0.3), minf(1.0, dt * 6.0))
@@ -652,7 +907,34 @@ func draw(v):
 		if s.visible_at(x[1], 80.0):
 			v.put(x[0], x[1], x[2], 1.0, Color(0, 0, 0, 1), 0.0, (x[1] as Vector2).y)
 	if s.visible_at(stand[0][1], 90.0):
-		v.add_light(stand[0][1] + Vector2(0, 30), 26.0, 190.0, HOT, 1.5 + 0.2 * sin(tt * 7.0))
+		var wide := 1.0 - 0.45 * (float(shut[0]) + float(shut[1]))
+		v.add_light(stand[0][1] + Vector2(0, 30), 26.0, 190.0, HOT, (1.5 + 0.2 * sin(tt * 7.0)) * wide)
+		for i in range(2):
+			var sd := -1.0 if i == 0 else 1.0
+			var a: float = lerpf(1.95, 0.0, float(shut[i])) * sd
+			var hinge := Vector3(furnace.x + sd * 21.0, furnace.y - 2.0, 4.5)
+			if not feed.is_empty() and feed.k == "stoke" and feed.got and not barred[i]:
+				a += 0.06 * sin(tt * 31.0 + i) * sd
+			# closed, a leaf runs from its hinge to the middle, its face to the room
+			var bx := Vector3(-sd * cos(a), sin(absf(a)), 0.0)
+			v.put_limb("vx_tin_leaf", hinge, Basis(bx, Vector3(0, 0, 1).cross(bx), Vector3(0, 0, 1)), Vector3.ZERO, 1.0, 0.0, furnace.y + 1.0 + 12.0 * sin(absf(a)), 0.0)
+		if not feed.is_empty() and feed.got and feed.k == "stoke":
+			var u := clampf((float(feed.t) - FEED_T + FEED_OUT) / FEED_OUT, 0.0, 1.0)
+			v.add_light(furnace + Vector2(0, 24), 30.0, 160.0 + 140.0 * u, HOT.lerp(WHITE, u), 1.5 + 2.5 * u)
+			for i in range(3 + int(5.0 * u)):
+				Blasts.flame(v, furnace + Vector2(sin(i * 2.4) * 17.0, 4.0 + 10.0 * u), tt + i * 0.37, 0.5 + 0.7 * u, 0.0, 12.0 + 4.0 * (i % 4), furnace.y + 3.0)
+		if breath > 0.0:
+			var u := 1.0 - breath / 0.55
+			for i in range(26):
+				var a := PI * 0.5 + FEED_A * 0.92 * sin(i * 2.4)
+				var far := FEED_FAR * minf(1.0, u * 2.2) * (0.25 + 0.75 * fmod(i * 0.618, 1.0))
+				Blasts.flame(v, furnace + Vector2.from_angle(a) * far, tt + i, 1.5 * (1.0 - 0.6 * u), 0.0, 8.0, furnace.y + far + 4.0)
+			v.add_light(furnace + Vector2(0, 70), 24.0, 280.0, HOT, 4.0 * (1.0 - u))
+	for x in chutes:
+		if s.visible_at(x.p, 80.0):
+			v.put("vx_tin_chute" if x.up else "vx_tin_chute_x", x.p, 0.0, 1.0, Color(0, 0, 0, 1), 0.0, (x.p as Vector2).y)
+			if x.up:
+				v.add_light((x.p as Vector2) + Vector2(0, 30), 40.0, 120.0, Color(1.0, 0.78, 0.5), 2.0)
 	for lane in lanes:
 		for x in lane.bits:
 			v.put(x[0], x[1], x[2], 1.0, Color(0, 0, 0, 1), 0.0, -9000.0 + (x[1] as Vector2).y)
@@ -689,28 +971,40 @@ func draw(v):
 	if d.phase >= 1:
 		lost.pad = true
 	var y0: float = d.yaw
-	o.merge({"heat": d.phase, "lost": lost, "flash": 0.0 if gone >= 0.0 else 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
+	var more: Array = []
+	for i in range(2):
+		var x: Dictionary = d.aim_of("bellow_l" if i == 0 else "bellow_r")
+		if d.phase == 0 or not x.is_empty() and float(x.left) > 0.0 or d.phase == 1 and x.is_empty():
+			var w := _bellow(i)
+			var tilt := (o.chest as Basis) * Basis(Vector3(1, 0, 0), 0.22 if i == 0 else -0.22)
+			more.append(["bellow", w, tilt, Vector3.ZERO, 0.82 + 0.42 * float(puff[i]), w + tilt.z * 8.0])
+	o.merge({"more": more, "heat": 0 if cold else d.phase, "lost": lost, "flash": 0.0 if gone >= 0.0 else 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
 		"toes": [y0 - 0.2, y0 + 0.2], "glow": glow}, true)
 	Body.draw(v, o)
 	_hot_air(v, tt)
+	if glint > 0.0:
+		var u := 1.0 - glint / float(d.TELL)
+		var w := Body.sledge(o)
+		Energy.orb(v, Vector2(w.x, w.y), 9.0 * sin(u * PI) + 1.0, v.energy(Color(1.0, 0.98, 0.9), 0.2), tt, w.z, d.at.y + 60.0)
+		v.add_light(Vector2(w.x, w.y), w.z, 140.0, WHITE, 3.0 * sin(u * PI))
 
 ## Smoke off his stacks, steam, the roar.
 func _hot_air(v, tt: float):
 	if gone < 0.0 or gone < 4.0:
 		for sd in [-1.0, 1.0]:
 			var st := Body.stack(o, sd)
-			if d.phase == 2:
+			if d.phase == 2 and not cold:
 				Blasts.flame(v, Vector2(st.x, st.y), tt + sd, 0.4, 0.0, st.z, d.at.y + 3.5)
-	if d.mv == "steam" and d.mt > 0.5 and d.mt < 1.05:
-		var u := clampf((d.mt - 0.5) / 0.55, 0.0, 1.0)
+	if d.mv == "steam" and d.mt > 0.92 and d.mt < 1.42:
+		var u := clampf((d.mt - 0.92) / 0.5, 0.0, 1.0)
 		for i in range(14):
 			var a := TAU * i / 14.0 + 0.3
 			var r := lerpf(14.0, 74.0, 1.0 - pow(1.0 - u, 2.0))
 			var p: Vector2 = d.at + Vector2.from_angle(a) * r
 			Energy.puff(v, p, u, 0.9, v.energy(Color(0.80, 0.86, 0.9), -0.2), 12.0 + 10.0 * u, p.y)
-	if d.mv == "blast" and d.mt < 0.72:
+	if d.mv == "blast" and d.mt < 1.02:
 		var m := Body.muzzle(o)
-		var k := clampf(d.mt / 0.7, 0.0, 1.0)
+		var k := clampf(d.mt / 1.0, 0.0, 1.0)
 		v.add_light(Vector2(m.x, m.y), m.z, 40.0 + 50.0 * k, HOT, 2.4 * k)
 	if d.mv == "roar":
 		var f := Body.fire(o)
@@ -744,20 +1038,6 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 			ci.draw_line(ca, cb, Color(1.0, 0.8, 0.5, 0.45 * k), 4.0 * k + 0.8)
 	if d.ph != "fight":
 		return
-	var f := Vector2.from_angle(d.yaw)
-	if d.mv == "blast" and d.mt < 0.72:
-		d.fan(ci, d.at, 250.0, d.yaw - 0.33, d.yaw + 0.33, d.mt / 0.7)
-	elif d.mv == "roar" and d.mt < 1.5:
-		d.fan(ci, d.at, FLAME_R, d.yaw - FLAME_A, d.yaw + FLAME_A, d.mt / 1.5)
-	elif d.mv == "charge" and run.is_empty():
-		var u := clampf(d.mt / 0.8, 0.0, 1.0)
-		var w := f.orthogonal() * RUN_R
-		var end: Vector2 = d.at + f * 400.0
-		for i in range(1, 50):
-			var p: Vector2 = d.at + f * 8.0 * i
-			if not s.floor_at(p):
-				end = p
-				break
-		ci.draw_colored_polygon(PackedVector2Array([d.at + w, end + w, end - w, d.at - w]), Color(1.0, 0.35, 0.15, 0.05 + 0.13 * u * u))
 	for gl in globs:
-		d.fan(ci, gl.p1, POOL_R, 0.0, TAU, clampf(float(gl.t) / float(gl.T), 0.0, 1.0))
+		if float(gl.t) > 0.0:
+			Fighter.shade(ci, gl.p1, POOL_R, float(gl.t) / float(gl.T))

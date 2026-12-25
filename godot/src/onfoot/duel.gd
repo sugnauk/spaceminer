@@ -30,6 +30,21 @@ extends RefCounted
 ##   do       [[s, name]]: told to the moveset's event()
 ##   cue      the sound that says which one is coming
 ##
+##   held     the one it makes you wait for: always the same last sign, TELL s
+##            before it falls (the moveset's sign())
+##
+## Nothing is drawn on the floor before a blow. What they do with their body is
+## the warning; the dust afterwards (scar()) fills just the ground that hurt.
+## Movesets without TARGETS are still to be redone and keep their faint marks.
+##
+## TARGETS (one list a phase) are what glows gold on them: {k, hp: share of
+## their health, in: {move: [from s, to s]}, open: [openings it shows in],
+## side: "front" or "back", world: it isn't on them, r: how big it is then,
+## lure: no shot breaks it}. The moveset's spot_of(k) says where it is, shown(k)
+## has the last word on when, broke(k) what happens. Break the whole list and
+## they stagger: STAG_T s in which every shot does its worst. Then the list is
+## new (aim_set()).
+##
 ## A moveset has: HP, HARD, POSES, MOVES, SEQS, OPENS, SAY, setup(), reset(), event(),
 ## tick() (true: it runs this move itself), pose(), step(), draw(), draw_fx(),
 ## turned(phase), over(), gate (the model that shuts you in), col (its voice)
@@ -62,6 +77,16 @@ const AGAIN := 1.0               # the same, on a second try
 const TURN_T := 2.3
 const FELL_T := 1.9
 const REST := [1.0, 0.8, 0.65]   # s of walking between orders, a phase
+const STAG_K := 2.2              # ... with every target broken
+const TELL := 0.24               # s before a held blow that it gives itself away
+const LOCK := 0.25               # s before a blow they stop turning to you
+const END_POSE := 0.25           # s the last pose of an order stands before the opening
+const FAR_OFF := 220.0           # further than this for FAR_T s and they come to you
+const FAR_T := 3.0
+const FREEZE := [0.05, 0.08]     # s both of you stop when a blow lands: light, heavy
+const FREEZE_BREAK := 0.12
+const HEAVY := 44.0              # dmg from which a blow is a heavy one
+const SCAR_T := 1.3              # s the dust shows where a blow went
 const NEAR := 38.0               # a lunge stops this short of you
 const GOLD := Color("#ffd27a")
 const NAP_T := 4.0               # s it takes one you found asleep to be a danger
@@ -104,6 +129,12 @@ var dodges := 0
 var cleared := false
 var provoked := 0                # hits he took before the fight
 var rng := RandomNumberGenerator.new()
+var learn := false               # nothing marked before a blow; targets, staggers
+var book := {}                   # the moveset's constants
+var aims: Array = []             # this phase's targets: {k, x: its row, hp, left, lit: s since a shot}
+var far_t := 0.0                 # s you have kept well away
+var scars: Array = []            # where blows went: {pts, t, bits: [[p, size, from]], tone}
+var staggers := 0
 
 func _init(scene):
 	s = scene
@@ -165,6 +196,8 @@ func stage(k: String, who: Dictionary, room: Rect2):
 	e = who
 	rng.seed = int(s.mission.get("seed", 7)) ^ 0xd0e1
 	b = load(MOVESETS[key]).new(self)
+	book = (b.get_script() as Script).get_script_constant_map()
+	learn = book.has("TARGETS")
 	box = room
 	at = b.setup()
 	e.p = at
@@ -231,13 +264,31 @@ func step(dt: float):
 			if pt >= FELL_T:
 				_again()
 	if ph in ["fight", "intro", "turn", "fell"]:
-		s.music_heat = 3.0
+		s.music_heat = heat()
+	for x in scars:
+		x.t = float(x.t) + dt
+	scars = scars.filter(func(x): return float(x.t) < SCAR_T)
+	for a in aims:
+		a.lit = float(a.lit) + dt
 	b.step(dt)
 	_shove()
+
+## How loud the music is: it has somewhere to go.
+func heat() -> float:
+	if ph == "fell":
+		return 0.6
+	if ph == "intro":
+		return 1.0
+	if ph == "turn" or str(opened.get("k", "")) == "stagger":
+		return 3.0
+	return [1.6, 2.2, 3.0][phase]
 
 func begin(to: String):
 	ph = to
 	pt = 0.0
+	if to == "fight":
+		far_t = 0.0
+		new_aims()
 	if to == "intro":
 		s.player.moving = false
 		s.player.roll = 0.0
@@ -246,6 +297,8 @@ func begin(to: String):
 		b.met(falls == 0)
 		if falls == 0:
 			g.comms.say(str(e.name), str(s.mission.get("site", "")), str(e.get("line", "")), b.col, true, true)
+		elif book.has("AGAIN"):
+			g.comms.say(str(e.name), "", str(book.AGAIN[(falls - 1) % book.AGAIN.size()]), b.col, true, true)
 
 ## Only you and the boss are left in here.
 ## Nobody starts inside a pillar or an anvil: his floor is dressed after
@@ -328,6 +381,7 @@ func _again():
 	phase = 0
 	e.hp = e.max_hp
 	last_seq = ""
+	scars = []
 	b.reset()
 	_ways()
 	s.cam = s.player.p
@@ -363,6 +417,8 @@ func _fight(dt: float):
 		if float(opened.t) <= 0.0:
 			var was := str(opened.k)
 			opened = {}
+			if was == "stagger":
+				new_aims()
 			b.closed(was)
 			rest = REST[phase]
 		return
@@ -382,6 +438,7 @@ func _fight(dt: float):
 	# between orders: turn, walk, choose
 	rest -= dt
 	var d := to_you()
+	far_t = far_t + dt if d.length() > FAR_OFF else 0.0
 	turn_to(d.angle(), 2.6, dt)
 	if d.length() > float(b.REACH) * 0.8:
 		walk(Vector2.from_angle(yaw) * float(b.SPEED) * (1.0 + 0.15 * phase) * (1.0 if d.length() < 130.0 else 1.5) * dt)
@@ -410,6 +467,11 @@ func _choose(give: float) -> Dictionary:
 		for q in orders:                 # the one you ruined: that is what they reach for
 			if (q.moves as Array).has(spoil):
 				return q
+	if learn and (far_t >= FAR_T or give == 0.0 and d > 130.0):      # you kept away: they come to you
+		var cross: Array = orders.filter(func(q): return q.get("reach", false))
+		if not cross.is_empty():
+			far_t = 0.0
+			return cross[rng.randi() % cross.size()]
 	var all: Array = orders.filter(func(q): return str(q.k) != last_seq)
 	var fit: Array = all.filter(func(q): return d < float(q.get("far", 999.0)) + give and d >= float(q.get("near", 0.0)))
 	if fit.is_empty():
@@ -418,10 +480,11 @@ func _choose(give: float) -> Dictionary:
 
 ## This phase's orders, without a move that has gone wrong for good.
 func _orders() -> Array:
+	var fit: Array = b.SEQS[phase].filter(func(q): return b.may(q)) if learn else b.SEQS[phase]
 	if spoil == "" or not s.mission.get("run_spoiled", false):
-		return b.SEQS[phase]
+		return fit
 	var out: Array = []
-	for q in b.SEQS[phase]:
+	for q in fit:
 		var ms: Array = (q.moves as Array).filter(func(x): return str(x) != spoil)
 		if not ms.is_empty():
 			out.append((q as Dictionary).merged({"moves": ms}, true))
@@ -455,6 +518,10 @@ func _play(dt: float):
 	if mv == spoil and mt >= spoil_at and not s.mission.get("run_spoiled", false):
 		_misfire()
 		return
+	if learn and m.has("held"):
+		var w := first(m) - TELL
+		if was < w and mt >= w:
+			b.sign_()
 	if mt < float(m.get("track", 0.0)):
 		turn_to(to_you().angle(), float(m.get("rate", 4.0)), dt)
 	if m.has("go") and mt > float(m.go[0]) and was < float(m.go[1]) and to_you().length() > NEAR:
@@ -467,6 +534,11 @@ func _play(dt: float):
 				return
 	for i in range((m.get("hits", []) as Array).size()):
 		var h: Dictionary = m.hits[i]
+		if learn and mt >= float(h.at) and was <= float(h.to):
+			var gone_: Vector2 = landed.get(["scar", i], Vector2.INF)
+			if gone_.distance_to(at) > 24.0:           # a blow that runs leaves its dust all the way
+				landed[["scar", i]] = at
+				scar_blow(h)
 		if mt >= float(h.at) and was <= float(h.to) and not landed.has(i):
 			if inside(h, s.player.p):
 				landed[i] = true
@@ -477,9 +549,28 @@ func _play(dt: float):
 					s.hurt_ally(a, bite(float(h.dmg)), at)
 	if b.tick(mv, mt, dt):
 		return
-	if mv != "" and mt >= float(m.t if si + 1 >= seq.size() else m.get("link", m.t)):
+	if mv != "" and mt >= (last(m) if si + 1 >= seq.size() else float(m.get("link", m.t))):
 		mv = ""
 		si += 1
+
+## When the first blow of a move falls.
+static func first(m: Dictionary) -> float:
+	var t := INF
+	for h in m.get("hits", []):
+		t = minf(t, float(h.at))
+	return float(m.get("held", t)) if t == INF else t
+
+## When a move that ends an order is over: they stand in its last pose a moment
+## and go straight into the opening.
+func last(m: Dictionary) -> float:
+	if not learn or ending == "" or (m.get("hits", []) as Array).is_empty():
+		return float(m.t)
+	var t := 0.0
+	for h in m.hits:
+		t = maxf(t, float(h.to))
+	for x in m.get("do", []):
+		t = maxf(t, float(x[0]))
+	return minf(float(m.t), t + END_POSE)
 
 ## Where the lunge it is in will have taken it.
 func ahead() -> Vector2:
@@ -511,6 +602,8 @@ func strike(dmg: float, push := 60.0, from := Vector2.INF):
 	var p: Vector2 = at if from == Vector2.INF else from
 	s.hurt_player(bite(dmg), p, true)
 	if ph == "fight":
+		if learn and dmg >= 20.0:
+			s.feel.hold = maxf(s.feel.hold, FREEZE[int(dmg >= HEAVY)])
 		shove(p, push)
 
 func shove(from: Vector2, push: float):
@@ -520,6 +613,231 @@ func shove(from: Vector2, push: float):
 func dodged():
 	if s.rolls.clean():
 		dodges += 1
+		if learn and ph == "fight":
+			b.slipped()
+
+# ------------------------------------------------------------------ targets
+
+func new_aims():
+	aims = []
+	for x in b.aim_set(phase) if learn else []:
+		var hp := float(e.max_hp) * float(x.hp)
+		aims.append({"k": str(x.k), "x": x, "hp": hp, "left": hp, "lit": 9.0})
+
+func left() -> int:
+	return aims.filter(func(a): return float(a.left) > 0.0).size()
+
+## Can this one be shot just now?
+func shown(a: Dictionary) -> bool:
+	if ph != "fight" or float(a.left) <= 0.0 or str(opened.get("k", "")) == "stagger" or away():
+		return false
+	var x: Dictionary = a.x
+	if x.has("own"):
+		return b.bared(str(a.k))
+	if mv != "":
+		var w: Array = (x.get("in", {}) as Dictionary).get(mv, [])
+		return not w.is_empty() and mt >= float(w[0]) and mt <= float(w[1])
+	return (x.get("open", []) as Array).has(str(opened.get("k", "")))
+
+func showing() -> Array:
+	return aims.filter(func(a): return shown(a) and not a.x.get("lure", false))
+
+## Places on the floor to help a thumb aim at (ui/touch.gd).
+func lures() -> Array:
+	var out: Array = []
+	for a in showing():
+		var w: Vector3 = b.spot_of(str(a.k))
+		var p := Vector2(w.x, w.y)
+		if not a.x.get("world", false):
+			p = at + (p - at).limit_length(float(b.WIDE) * 0.5)
+		out.append({"p": p})
+	return out
+
+## The target on them that a shot from here meets: the nearest to its line.
+func _met(from: Vector2) -> Dictionary:
+	var best := {}
+	var near := INF
+	var face := absf(angle_difference(yaw, (from - at).angle()))
+	for a in showing():
+		var side := str(a.x.get("side", ""))
+		if a.x.get("world", false) or side == "front" and face > 1.35 or side == "back" and face < 1.25:
+			continue
+		var w: Vector3 = b.spot_of(str(a.k))
+		var off := absf((Vector2(w.x, w.y) - from).dot((s.aim as Vector2).orthogonal()))
+		if off < near:
+			near = off
+			best = a
+	return best
+
+func _wear(a: Dictionary, dmg: float):
+	a.left = float(a.left) - dmg
+	a.lit = 0.0
+	if float(a.left) <= 0.0:
+		snap(a)
+
+func aim_of(k: String) -> Dictionary:
+	for a in aims:
+		if str(a.k) == k:
+			return a
+	return {}
+
+## One of them gives. The last one takes them off their feet.
+func snap(a: Dictionary):
+	if ph != "fight" or a.get("gone", false):
+		return
+	a.gone = true
+	a.left = 0.0
+	var w: Vector3 = b.spot_of(str(a.k))
+	s.feel.hold = maxf(s.feel.hold, FREEZE_BREAK)
+	s.shake = maxf(s.shake, 0.6)
+	for i in range(8):
+		s.acts.chips(Vector2(w.x, w.y), Vector2.from_angle(TAU * i / 8.0), 2, w.z, "vx_act_spark", 1.3)
+	g.audio.play("break_big", Vector2.ZERO, -4.0)
+	b.broke(str(a.k))
+	if left() == 0:
+		staggers += 1
+		open_up("stagger")
+
+## A shot of yours at something of theirs that isn't on them. True: it met it.
+func shot(q: Dictionary, np: Vector2) -> bool:
+	if not learn or ph != "fight":
+		return false
+	for a in showing():
+		if not a.x.get("world", false):
+			continue
+		var w: Vector3 = b.spot_of(str(a.k))
+		var c := Vector2(w.x, w.y)
+		var p := Geometry2D.get_closest_point_to_segment(c, q.p, np)
+		if p.distance_to(c) < float(a.x.r) and s.los(q.p, p):
+			chip(a, float(q.dmg))
+			s.sparks.append({"p": p, "t": 0.15, "col": GOLD})
+			return true
+	return false
+
+func burst(p: Vector2, r: float, dmg: float):
+	if not learn or ph != "fight":
+		return
+	for a in showing():
+		var w: Vector3 = b.spot_of(str(a.k))
+		if a.x.get("world", false) and Vector2(w.x, w.y).distance_to(p) < r + float(a.x.r):
+			chip(a, dmg * 0.7)
+
+## It costs them as if it had been part of them.
+func chip(a: Dictionary, dmg: float):
+	dmg *= s.rolls.bonus()
+	_wear(a, dmg)
+	if ph == "fight":
+		e.hp = maxf(1.0, float(e.hp) - take(dmg))
+		e.hit = 1.0
+
+# ------------------------------------------------------------ what a blow leaves
+
+func scar_blow(h: Dictionary):
+	var c := at + Vector2.from_angle(yaw) * float(h.get("d", 0.0))
+	if h.has("safe"):
+		scar_disc(c, float(h.safe), true)
+	elif h.has("a"):
+		scar_fan(c, float(h.r), yaw + float(h.a[0]), yaw + float(h.a[1]))
+	else:
+		scar_disc(c, float(h.r))
+
+func scar_disc(c: Vector2, r: float, hollow := false):
+	var pts := PackedVector2Array()
+	for i in range(28):
+		pts.append(c + Vector2.from_angle(TAU * i / 28.0) * r)
+	scar(pts, c, hollow)
+
+func scar_fan(c: Vector2, r: float, a0: float, a1: float):
+	var pts := PackedVector2Array([c])
+	for i in range(17):
+		pts.append(c + Vector2.from_angle(lerpf(a0, a1, i / 16.0)) * r)
+	scar(pts, c)
+
+func scar_line(p: Vector2, a: float, far: float, w: float):
+	var f := Vector2.from_angle(a)
+	var n := f.orthogonal() * w
+	scar(PackedVector2Array([p + n, p + f * far + n, p + f * far - n, p - n]), p + f * far * 0.5)
+	if learn:                                  # one long crack down the middle of it
+		var line := PackedVector2Array()
+		for i in range(int(far / 16.0) + 1):
+			line.append(p + f * minf(far, 16.0 * i) + n * rng.randf_range(-0.35, 0.35))
+		scars[-1].cracks = [line] if line.size() > 1 else []
+
+## Dust over just the ground a blow reached: thick along its edge, thinner
+## inside, thrown out from c, over cracks that run as far as it did.
+## hollow: only its edge (the ground inside was safe).
+func scar(pts: PackedVector2Array, c: Vector2, hollow := false):
+	if not learn:
+		return
+	var out: Array = []
+	var n := pts.size()
+	var long := 0.0
+	for i in range(n):
+		long += pts[i].distance_to(pts[(i + 1) % n])
+	var gap := maxf(2.2, long / 220.0)
+	var puff := 0.0
+	var big := maxf(13.0, long / 26.0)
+	for i in range(n):
+		var a := pts[i]
+		var z := pts[(i + 1) % n]
+		var l := a.distance_to(z)
+		var x := 0.0
+		while x < l:
+			var p := a.lerp(z, x / l)
+			var far := maxf(8.0, p.distance_to(c))
+			var deep := rng.randf()
+			out.append([p.lerp(c, 12.0 * deep * deep / far), rng.randf_range(1.4, 3.4), 0.95 - 0.55 * deep])
+			x += gap
+			puff += gap
+			if puff > big:
+				puff = 0.0
+				_puff(p.lerp(c, 7.0 / far), 0.62)
+	var cracks: Array = []
+	if not hollow:
+		var box_ := Rect2(pts[0], Vector2.ZERO)
+		for p in pts:
+			box_ = box_.expand(p)
+		var room := box_.get_area()
+		for i in range(clampi(int(room / 60.0), 30, 170)):
+			var p := box_.position + box_.size * Vector2(rng.randf(), rng.randf())
+			if Geometry2D.is_point_in_polygon(p, pts):
+				out.append([p, rng.randf_range(1.2, 3.0), rng.randf_range(0.2, 0.6)])
+				if i % maxi(5, int(room / 1500.0)) == 0:
+					_puff(p, 0.8)
+		var last_ := Vector2.INF
+		for i in range(n):                      # cracks, from the middle nearly to the edge
+			var to := c.lerp(pts[i], 0.94)
+			if to.distance_to(c) < 10.0 or to.distance_to(last_) < maxf(20.0, long / 8.0):
+				continue
+			last_ = to
+			var line := PackedVector2Array([c])
+			for k in range(1, 6):
+				line.append(c.lerp(to, k / 5.0) + (to - c).orthogonal().normalized() * rng.randf_range(-4.0, 4.0) * (1.0 - k / 6.0))
+			cracks.append(line)
+	scars.append({"pts": pts, "c": c, "t": 0.0, "bits": out, "hollow": hollow, "cracks": cracks})
+	if scars.size() > 9:
+		scars.pop_front()
+
+func _puff(p: Vector2, sc: float):
+	if s.floor_at(p):
+		s.acts.smoke(p, 2.0, sc * rng.randf_range(0.8, 1.2), true)
+
+## Dust in squares the size of everything else here, over ground gone dark.
+func _draw_scars(ci: CanvasItem):
+	var tone: Color = b.dust_col()
+	for x in scars:
+		var u := float(x.t) / SCAR_T
+		var k := minf(1.0, (1.0 - u) * 1.7)
+		var go := 1.0 - pow(1.0 - clampf(float(x.t) / 0.12, 0.0, 1.0), 2.0)
+		if not x.hollow and go >= 1.0:
+			ci.draw_colored_polygon(x.pts, Color(tone.darkened(0.85), 0.42 * k))
+			ci.draw_colored_polygon(x.pts, Color(tone, 0.10 * k))
+		for line in x.cracks if go >= 1.0 else []:
+			ci.draw_polyline(line, Color(0.03, 0.02, 0.02, 0.75 * k), 2.0)
+		for q in x.bits:
+			var p: Vector2 = (x.c as Vector2).lerp(q[0], go)
+			var z: float = float(q[1]) * (0.8 + 0.5 * u)
+			ci.draw_rect(Rect2((p - Vector2(z, z) * 0.5).snappedf(0.75), Vector2(z, z)), Color(tone.darkened(0.35 * float(int(p.x * 7.0) % 3) * 0.5), float(q[2]) * k * 0.8))
 
 func open_up(k: String, t := -1.0):
 	var o: Dictionary = b.OPENS[k]
@@ -569,17 +887,24 @@ func hurt(dmg: float, from: Vector2, blast: bool) -> float:
 		s.sparks.append({"p": at + (from - at).normalized() * 14.0, "t": 0.15, "col": Color(1.0, 0.85, 0.5)})
 		return -1.0
 	var k := PLATE
-	if bare(from):
+	var met := _met(from) if learn else {}
+	if str(opened.get("k", "")) == "stagger":
+		k = STAG_K * s.rolls.bonus()
+	elif bare(from):
 		k = OPEN_K * s.rolls.bonus()
+	elif not met.is_empty():
+		k = s.rolls.bonus()
 	else:
 		if absf(angle_difference(yaw, (from - at).angle())) > 2.0:
 			k = BEHIND
-		if s.rolls.edge > 0.0:
+		if s.rolls.edge > 0.0 and not learn:
 			k = maxf(k, EDGE_PLATE)
 		if blast:
 			k = maxf(k, 0.3)
 		glance = k < 0.3
-	return take(dmg * k)
+	if not met.is_empty():
+		_wear(met, dmg * k)
+	return take(dmg * k) if ph == "fight" else -1.0
 
 ## Counts it against the phase it is in: one never runs into the next.
 func take(dmg: float) -> float:
@@ -646,6 +971,10 @@ func due(p: Vector2) -> float:
 				best = minf(best, maxf(0.0, float(h.at) - mt))
 	return minf(best, b.due(p))
 
+## Somewhere worth standing in this fight, or INF.
+func post() -> Vector2:
+	return b.post() if learn and ph == "fight" and opened.is_empty() else Vector2.INF
+
 # -------------------------------------------------------------------- draw
 
 func draw(v):
@@ -670,11 +999,13 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 	if b == null:
 		return
 	ci.draw_set_transform(Vector2(0, -up * tan_v))
+	if learn:
+		_draw_scars(ci)
 	_fx(ci, tan_v)
 	ci.draw_set_transform(Vector2.ZERO)
 
 func _fx(ci: CanvasItem, tan_v: float):
-	if ph == "fight" and mv != "":
+	if ph == "fight" and mv != "" and not learn:
 		for h in b.MOVES[mv].get("hits", []):
 			if h.get("hide", false) or mt > float(h.to):
 				continue
@@ -689,6 +1020,8 @@ func _fx(ci: CanvasItem, tan_v: float):
 				var q := Vector2(w.x, w.y - w.z * tan_v)
 				var r := 11.0 + 1.6 * sin(float(s.t) * 9.0)
 				var sq := 1.0 / maxf(0.2, cos(atan(tan_v)))
+				if learn and not opened.is_empty() and str(opened.k) != "stagger":
+					continue
 				for i in range(4):
 					var a := PI * 0.25 + PI * 0.5 * i + float(s.t) * 0.8
 					var pts := PackedVector2Array()
@@ -697,6 +1030,25 @@ func _fx(ci: CanvasItem, tan_v: float):
 						pts.append(q + Vector2(o.x, o.y * sq))
 					ci.draw_polyline(pts, Color(0.1, 0.05, 0.0, 0.7), 3.0)
 					ci.draw_polyline(pts, Color(GOLD, 1.0), 1.8)
+
+	if ph == "fight":
+		_draw_aims(ci, tan_v)
+
+## A gold ring round each target you can shoot, that empties as it gives.
+func _draw_aims(ci: CanvasItem, tan_v: float):
+	for a in showing():
+		var w: Vector3 = b.spot_of(str(a.k))
+		var q := Vector2(w.x, w.y - w.z * tan_v)
+		var hit := clampf(1.0 - float(a.lit) / 0.15, 0.0, 1.0)
+		var r := float(a.x.get("size", 13.0)) + 1.2 * sin(float(s.t) * 8.0) + 3.0 * hit
+		var sq := 1.0 / maxf(0.2, cos(atan(tan_v)))
+		var whole := PackedVector2Array()
+		for i in range(33):
+			var o := Vector2.from_angle(-PI * 0.5 + TAU * i / 32.0) * r
+			whole.append(q + Vector2(o.x, o.y * sq))
+		var n := clampi(int(ceil(32.0 * float(a.left) / float(a.hp))), 2, 32)
+		ci.draw_polyline(whole, Color(0.08, 0.04, 0.0, 0.75), 5.0)
+		ci.draw_polyline(whole.slice(0, n + 1), GOLD.lerp(Color.WHITE, hit), 2.8)
 
 ## A faint patch that fills as the blow comes.
 static func fan(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, u: float):
@@ -744,6 +1096,13 @@ func draw_hud(ci: CanvasItem, vs: Vector2):
 		ci.draw_rect(Rect2(x + w * float(c) - 1, y - 2, 2, 14), Color(0.02, 0.05, 0.08, show))
 	for i in range(TRIES):
 		ci.draw_circle(Vector2(x + w + 14 + i * 12, y + 5), 3.6, Color(0.87, 0.95, 0.98, show * (0.95 if i < tries else 0.2)))
+	for i in range(aims.size()):           # what is left to break before they stagger
+		var c := Vector2(x - 16 - i * 17, y + 5)
+		var dia := PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)])
+		var on: bool = float(aims[i].left) > 0.0
+		ci.draw_colored_polygon(dia, Color(GOLD, show) if on else Color(0.02, 0.05, 0.08, 0.7 * show))
+		dia.append(dia[0])
+		ci.draw_polyline(dia, Color(GOLD, show * (1.0 if on else 0.45)), 1.5)
 	if ph == "intro" and falls == 0:
 		_word(ci, f, vs, vs.y * 0.76, str(e.name), 44, Color(1, 1, 1, sin(clampf((pt - 0.8) / 1.7, 0.0, 1.0) * PI)))
 

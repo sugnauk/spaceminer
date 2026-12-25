@@ -47,6 +47,7 @@ var shown := "rest"
 var o := {}
 var gone := -1.0                 # s since they fell
 var dt_ := 0.0
+var glint := 0.0
 
 func _init(duel):
 	d = duel
@@ -123,6 +124,47 @@ func showing() -> String:
 
 func took(_dmg: float):
 	pass
+
+# what duel.gd asks of the ones with TARGETS
+
+func aim_set(n: int) -> Array:
+	return book.TARGETS[n]
+
+func spot_of(_k: String) -> Vector3:
+	return Vector3(d.at.x, d.at.y, 30.0)
+
+func bared(_k: String) -> bool:
+	return false
+
+func broke(_k: String):
+	kick({"lean": -1.6, "side": 1.2})
+
+## Can they play this order (SEQS) just now?
+func may(_q: Dictionary) -> bool:
+	return true
+
+## You rolled through one at the last moment.
+func slipped():
+	pass
+
+func post() -> Vector2:
+	return Vector2.INF
+
+func dust_col() -> Color:
+	return Color(0.80, 0.74, 0.66)
+
+## The last sign before a held blow: a glint, a dip, a sound. Always these.
+func sign_():
+	glint = duel_tell()
+	kick({"z": -22.0, "lean": 0.8})
+	sound("foot_whizz", 2.0, 0.6)
+
+func duel_tell() -> float:
+	return float(d.TELL)
+
+## The end of what they hold, where a glint shows.
+func edge_at() -> Vector3:
+	return (o.ha_r as Vector3) + (o.hd as Vector3) * float(book.get("TIP", 15.0)) * VOX
 
 func start_at() -> Vector2:
 	return (d.box as Rect2).get_center() + Vector2(0, -s.T * 2.2)
@@ -321,10 +363,13 @@ func dust(c: Vector2, r: float, n := 10, stones := true):
 
 func step(dt: float):
 	dt_ = dt
+	glint = maxf(0.0, glint - dt)
 	for m in marks.duplicate():
 		m.t = float(m.t) + dt
 		if float(m.t) >= float(m.T):
 			marks.erase(m)
+			if float(m.dmg) > 0.0:
+				d.scar_disc(m.p, float(m.r))
 			landed_on(m)
 			if d.ph == "fight" and float(m.dmg) > 0.0:
 				if s.player.p.distance_to(m.p) < float(m.r) + 5.0:
@@ -336,10 +381,16 @@ func step(dt: float):
 		x.t = float(x.t) + dt
 		if float(x.t) >= float(x.T):
 			bars.erase(x)
+			d.scar_line(x.p, float(x.a), float(x.far), float(x.w))
 			barred(x)
 			line_hit(x.p, float(x.a), float(x.far), float(x.w), float(x.dmg), float(x.push))
 	for w in rings:
 		w.r = float(w.r) + float(w.v) * dt
+		if d.learn and fmod(float(w.r), 26.0) < float(w.v) * dt:      # the front of it is dust, thrown along
+			for i in range(9):
+				var p: Vector2 = (w.p as Vector2) + Vector2.from_angle(TAU * i / 9.0 + float(w.r)) * float(w.r)
+				if (d.box as Rect2).has_point(p):
+					s.acts.smoke(p, 3.0, 0.7, true)
 		if d.ph == "fight" and not w.hit and absf(s.player.p.distance_to(w.p) - float(w.r)) < float(w.w):
 			w.hit = true
 			d.strike(float(w.dmg), 40.0, w.p)
@@ -567,7 +618,19 @@ func draw(v):
 		v.add_light(d.at + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)      # so dark clothes read in a dark room
 	if d.ph in ["intro", "fight", "turn"]:
 		v.add_light(s.player.p, 44.0, 130.0, Color(0.85, 0.92, 1.0), 0.7)      # ... and so do you
+	if glint > 0.0 and not o.is_empty() and not away():
+		var u := 1.0 - glint / duel_tell()
+		var w := edge_at()
+		Energy.orb(v, Vector2(w.x, w.y), 7.0 * sin(u * PI) + 1.0, v.energy(Color(1.0, 0.98, 0.9), 0.2), float(s.t), w.z, d.at.y + 60.0)
+		v.add_light(Vector2(w.x, w.y), w.z, 130.0, Color(1.0, 0.97, 0.88), 3.0 * sin(u * PI))
 	draw_more(v)
+
+## The shadow under something on its way down: it grows as it comes.
+static func shade(ci: CanvasItem, p: Vector2, r: float, u: float):
+	var pts := PackedVector2Array()
+	for i in range(20):
+		pts.append(p + Vector2.from_angle(TAU * i / 20.0) * r * (0.25 + 0.5 * u))
+	ci.draw_colored_polygon(pts, Color(0.0, 0.0, 0.0, 0.18 + 0.36 * u))
 
 func draw_more(_v):
 	pass
@@ -576,15 +639,22 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 	draw_trail(ci, tan_v)
 	if d.ph != "fight":
 		return
-	for m in marks:
+	for m in marks if d.learn else []:
+		if (book.get("FALLS", []) as Array).has(str(m.k)):
+			shade(ci, m.p, float(m.r), clampf(float(m.t) / float(m.T), 0.0, 1.0))
+	for m in marks if not d.learn else []:
 		d.fan(ci, m.p, float(m.r), 0.0, TAU, clampf(float(m.t) / float(m.T), 0.0, 1.0))
-	for x in bars:
+	for x in bars if not d.learn else []:
 		lane(ci, x.p, float(x.a), float(x.far), float(x.w), clampf(float(x.t) / float(x.T), 0.0, 1.0))
 	for w in rings:
 		var pts := PackedVector2Array()
 		for i in range(49):
 			pts.append((w.p as Vector2) + Vector2.from_angle(TAU * i / 48.0) * float(w.r))
 		var k := 1.0 - float(w.r) / float(w.R)
+		if d.learn:                          # a wall of dust, as wide as what it does
+			ci.draw_polyline(pts, Color(dust_col(), 0.10 + 0.22 * k), 2.0 * float(w.w))
+			ci.draw_polyline(pts, Color(dust_col().lightened(0.3), 0.25 + 0.4 * k), 3.0)
+			continue
 		ci.draw_polyline(pts, Color(glow_, 0.18 + 0.3 * k), 13.0)
 		ci.draw_polyline(pts, Color(glow_.lightened(0.5), 0.5 + 0.5 * k), 3.0)
 	draw_marks(ci, tan_v)

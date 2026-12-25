@@ -404,6 +404,75 @@ def mouth():
     return worn(m, 53)
 
 
+def leaf():
+    """One door of the great furnace: hinge at x 0, its inner edge at x 13."""
+    m = Model(28, 6, 30)
+    X, Y, Z = m._grid()
+    top = 14 + np.sqrt(np.clip(169 - (13 - X) ** 2, 0, None)) * 0.92
+    on = (X > -0.6) & (X < 13.0) & (Z < top) & (np.abs(Y) < 1.3)
+    m.fill(on, IRON2)
+    edge = on & ((X < 1.4) | (X > 11.4) | (Z < 2) | (Z > top - 2.2))
+    m.fill(edge | ((X > -0.6) & (X < 13.0) & (Z < top) & (np.abs(Y) < 1.9) & edge), YEL)
+    for z in (6, 10, 14, 18):                                           # slots the fire shows through
+        m.fill((X > 3.6) & (X < 9.4) & (np.abs(Z - z) < 0.6) & (np.abs(Y) < 1.6), "furnace")
+    for z in (4, 17):
+        m.bar((-0.4, 0, z - 1.5), (-0.4, 0, z + 1.5), 1.7, "tn_edge")
+    m.box(9.6, 1.0, 11.4, 11.2, 2.8, 15.0, "tn_brass")
+    return worn(m, 55)
+
+
+def chute(broken=False):
+    """A coal hopper on the back wall, and the trough it feeds the furnace by."""
+    m = Model(32, 22, 40)
+    X, Y, Z = m._grid()
+    n = noise3(m.g.shape, 4, 56)
+    # legs and the wide box over them
+    for x in (-9, 9):
+        for y in (-5, 5):
+            m.bar((x, y, 0), (x, y, 16), 1.2, IRON2)
+    wx = np.interp(Z, (10, 20, 33), (4.0, 11.0, 12.0))
+    wy = np.interp(Z, (10, 20, 33), (3.4, 7.0, 7.6))
+    q = np.maximum(np.abs(X) - wx, np.abs(Y) - wy)
+    box = (q < 0) & (Z > 10) & (Z < 33)
+    m.fill(box, YEL)
+    m.fill((q < 0.9) & (q > -1) & (np.abs(Z - 32) < 1.0), "tn_brass")
+    m.fill((q < 0.9) & (q > -1) & (np.abs(Z - 20) < 0.9), IRON2)
+    hazard(m, box & (q > -1) & (Z > 21.5) & (Z < 25.5))
+    m.fill((q < -1.3) & (Z > 28), 0)
+    m.fill((q < -1.2) & (Z > 24) & (Z < 30.5 + 2.4 * n), "soot")
+    coals(m, (q < -1.2) & (Z > 27) & (Z < 30.5 + 2.4 * n) & (n > 0.5), 1, 60)            # it is alight already
+    # a mouth at the front, the coal in it catching
+    m.fill((np.abs(X) < 5.2) & (Y > 1) & (Y < 9.5) & (Z > 4) & (Z < 13 - 0.5 * Y), IRON2)
+    m.fill((np.abs(X) < 4.0) & (Y > 2) & (Y < 9.6) & (Z > 5.4) & (Z < 11.8 - 0.5 * Y), 0)
+    coals(m, (np.abs(X) < 4.0) & (Y > 1) & (Y < 8.6) & (Z > 5.2) & (Z < 7.4 + n), 1, 57)
+    m.bar((-13, 4, 21), (-13, 8.5, 29), 0.9, "tn_edge")
+    m.box(-14.4, 7.4, 28, -11.6, 10.0, 31, "lamp_red")
+    if broken:                                                           # stove in, its coal across the floor
+        m.fill((Z > 15 + 9 * n + 0.35 * X), 0)
+        heap = (np.hypot(X / 13.0, (Y - 3) / 7.5) < 0.75 + 0.35 * n) & (Z < 7.5 * (1.15 - np.hypot(X / 13.0, (Y - 3) / 7.5)) + 2 * n)
+        m.fill(heap, "soot")
+        m.fill(heap & (n > 0.6), "tn_black")
+        m.fill(heap & (n < 0.26), "ember")
+        for a, b in (((-12, 7, 0), (-3, 9, 6)), ((4, 8, 1), (13, 5, 3))):
+            m.bar(a, b, 1.1, YEL2)
+    return worn(m, 58)
+
+
+def bellow():
+    """One lung: ribbed hide between two boards. Pivot: the middle of its foot."""
+    m = Model(14, 12, 18)
+    X, Y, Z = m._grid()
+    z = np.clip(Z - 1.5, 0, 13)
+    rib = 0.75 * np.abs(((z / 2.6) % 1) - 0.5) * 2
+    q = rr((X, Y), (5.4, 3.9), 1.8) + rib + np.abs(z - 6.5) * 0.10
+    m.fill((q < 0) & (Z > 1) & (Z < 15), "tn_cop")
+    m.fill((q < 0) & (Z > 1) & (Z < 15) & (rib > 0.5), "soot")
+    for lo in (0, 14.4):
+        m.fill((rr((X, Y), (5.8, 4.3), 1.6) < 0) & (Z >= lo) & (Z < lo + 1.8), YEL)
+    m.bar((0, 0, 15), (0, 0, 17.6), 1.5, "tn_brass")
+    return worn(m, 59)
+
+
 def shutter():
     """One tile of the slab that drops behind you."""
     m = Model(17, 8, 28)
@@ -474,7 +543,7 @@ def scrap(k):
     return worn(m, 80 + k)
 
 
-PARTS = {"door": door, "hips": hips, "head": head, "pad": pad, "pad_x": lambda: pad(True), "arm": arm, "fore": fore, "fist": fist,
+PARTS = {"door": door, "leaf": leaf, "chute": chute, "chute_x": lambda: chute(True), "bellow": bellow, "hips": hips, "head": head, "pad": pad, "pad_x": lambda: pad(True), "arm": arm, "fore": fore, "fist": fist,
          "thigh": thigh, "shin": shin, "foot": foot, "gun": gun, "pillar": pillar, "pillar_x": lambda: pillar(True),
          "channel": channel, "channel_end": lambda: channel(True), "mouth": mouth, "shutter": shutter, "ladle": ladle, "anvil": anvil, "glob": glob}
 for _k in range(3):

@@ -9,7 +9,7 @@ extends "res://src/onfoot/duels/fighter.gd"
 ## the whole of it seizes. Beaten, the suit kneels, and she climbs out.
 ## Models: art/voxel/pipeline/boss_kell.py.
 
-const HP := 5400.0
+const HP := 9500.0
 const HARD := 1.5
 const WIDE := 17.0
 const BODY := 11.0
@@ -59,17 +59,17 @@ const POSES := {
 }
 
 const MOVES := {
-	"swing": {"t": 1.50, "link": 1.05, "cue": "kell_servo", "track": 0.50, "rate": 3.6, "go": [0.50, 0.74, 60.0],
-		"keys": [[0.42, "swing_back", "out"], [0.62, "swing_back", ""], [0.74, "swing_hit", "in"], [0.88, "swing_thru", "out"], [1.12, "swing_thru", ""], [1.50, "stalk", ""]],
-		"hits": [{"at": 0.68, "to": 0.80, "k": "arc", "r": 80.0, "a": [-1.4, 1.4], "dmg": 40.0, "push": 110.0}], "do": [[0.62, "whoosh"]]},
+	"swing": {"t": 1.87, "link": 1.42, "cue": "kell_servo", "track": 0.78, "rate": 3.6, "go": [0.83, 1.07, 60.0],
+		"keys": [[0.70, "swing_back", "out"], [0.99, "swing_back", ""], [1.11, "swing_hit", "in"], [1.25, "swing_thru", "out"], [1.49, "swing_thru", ""], [1.87, "stalk", ""]],
+		"hits": [{"at": 1.05, "to": 1.17, "k": "arc", "r": 80.0, "a": [-1.4, 1.4], "dmg": 40.0, "push": 110.0}], "do": [[0.99, "whoosh"]]},
 	# the claw, on the way back from it: no time to stand there
-	"claw": {"t": 1.05, "link": 0.80, "cue": "kell_claw", "track": 0.34, "rate": 5.0, "go": [0.36, 0.54, 70.0],
-		"keys": [[0.28, "claw_back", "out"], [0.40, "claw_back", ""], [0.52, "claw_out", "in"], [0.70, "claw_out", ""], [1.05, "stalk", ""]],
-		"hits": [{"at": 0.46, "to": 0.58, "k": "arc", "r": 80.0, "a": [-0.42, 0.42], "dmg": 32.0, "push": 90.0}], "do": [[0.50, "snap"]]},
+	"claw": {"t": 1.45, "link": 1.20, "cue": "kell_claw", "track": 0.59, "rate": 5.0, "go": [0.68, 0.88, 70.0],
+		"keys": [[0.61, "claw_back", "out"], [0.80, "claw_back", ""], [0.92, "claw_out", "in"], [1.10, "claw_out", ""], [1.45, "stalk", ""]],
+		"hits": [{"at": 0.86, "to": 0.98, "k": "arc", "r": 80.0, "a": [-0.42, 0.42], "dmg": 32.0, "push": 90.0}], "do": [[0.90, "snap"]]},
 	# held far too long
-	"slam": {"t": 2.10, "cue": "kell_servo", "track": 1.10, "rate": 2.8, "go": [1.12, 1.32, 66.0],
-		"keys": [[0.50, "slam_up", "out"], [1.18, "slam_up", ""], [1.34, "slam", "in"], [1.80, "slam", ""], [2.10, "stuck", ""]],
-		"hits": [{"at": 1.29, "to": 1.42, "k": "disc", "d": 50.0, "r": 40.0, "dmg": 54.0, "push": 130.0}], "do": [[1.20, "whoosh"], [1.34, "hit"]]},
+	"slam": {"held": 1, "t": 2.36, "cue": "kell_servo", "track": 1.28, "rate": 2.8, "go": [1.37, 1.57, 66.0],
+		"keys": [[0.61, "slam_up", "out"], [1.44, "slam_up", ""], [1.60, "slam", "in"], [2.06, "slam", ""], [2.36, "stuck", ""]],
+		"hits": [{"at": 1.55, "to": 1.68, "k": "disc", "d": 50.0, "r": 40.0, "dmg": 54.0, "push": 130.0}], "do": [[1.46, "whoosh"], [1.60, "hit"]]},
 	"toss": {"t": 2.70, "link": 2.35, "cue": "kell_claw", "track": 2.0, "rate": 3.0,
 		"keys": [[0.30, "scoop", "out"], [0.58, "wind", ""], [0.72, "lob", "in"], [0.96, "scoop", ""], [1.22, "wind", ""], [1.36, "lob", "in"], [1.60, "scoop", ""], [1.86, "wind", ""], [2.00, "lob", "in"], [2.70, "vent", ""]],
 		"hits": [], "do": [[0.70, "throw"], [1.34, "throw"], [1.98, "throw"]]},
@@ -86,9 +86,9 @@ const MOVES := {
 		"keys": [[0.40, "reach", "out"], [0.66, "reach", ""], [0.80, "pull", "in"], [1.10, "call", "out"], [2.30, "call", ""], [3.10, "stalk", ""]],
 		"hits": [], "do": [[0.74, "mouths"]]},
 	# and the whole four tons of it, in a straight line
-	"barge": {"t": 1.90, "link": 1.60, "cue": "kell_steam", "track": 0.92, "rate": 3.4,
-		"keys": [[0.40, "lower", "out"], [1.00, "lower", ""], [1.10, "barge", "in"], [1.22, "barge", ""], [1.46, "skid", "out"], [1.90, "stalk", ""]],
-		"hits": [], "do": [[0.50, "rev"], [1.06, "charge"]]},
+	"barge": {"t": 2.09, "link": 1.79, "cue": "kell_steam", "track": 0.98, "rate": 3.4,
+		"keys": [[0.48, "lower", "out"], [1.19, "lower", ""], [1.29, "barge", "in"], [1.41, "barge", ""], [1.65, "skid", "out"], [2.09, "stalk", ""]],
+		"hits": [], "do": [[0.60, "rev"], [1.25, "charge"]]},
 }
 
 const SEQS := [
@@ -98,17 +98,18 @@ const SEQS := [
 		{"k": "late", "moves": ["claw", "slam"], "end": "stuck", "far": 150.0},
 		{"k": "toss", "moves": ["toss"], "end": "vent", "near": 80.0},
 		{"k": "stamps", "moves": ["stamps", "swing"], "end": "vent"},
+		{"k": "barge", "moves": ["barge"], "end": "vent", "near": 90.0, "reach": true},
 	],
 	[
 		{"k": "pour", "moves": ["pour", "swing"], "end": "vent"},
 		{"k": "swing", "moves": ["swing", "claw", "slam"], "end": "stuck", "far": 150.0},
 		{"k": "late", "moves": ["swing", "stamps"], "end": "vent", "far": 150.0},
-		{"k": "barge", "moves": ["barge"], "end": "vent", "near": 90.0},
+		{"k": "barge", "moves": ["barge"], "end": "vent", "near": 90.0, "reach": true},
 		{"k": "stamps", "moves": ["stamps", "slam"], "end": "stuck"},
 		{"k": "toss", "moves": ["toss", "claw"], "end": "vent", "near": 80.0},
 	],
 	[
-		{"k": "barge", "moves": ["barge", "barge"], "end": "vent", "near": 70.0},
+		{"k": "barge", "moves": ["barge", "barge"], "end": "vent", "near": 70.0, "reach": true},
 		{"k": "doors", "moves": ["doors", "slam"], "end": "stuck"},
 		{"k": "swing", "moves": ["claw", "swing", "slam"], "end": "stuck", "far": 150.0},
 		{"k": "pour", "moves": ["pour", "barge"], "end": "vent"},
@@ -117,11 +118,24 @@ const SEQS := [
 ]
 
 const OPENS := {
-	"vent": {"t": 2.0, "spot": "any", "pose": "vent"},          # the furnace on her back blows off steam
-	"stuck": {"t": 2.0, "spot": "any", "pose": "stuck"},        # the hammer is in the floor
-	"dent": {"t": 1.8, "spot": "any", "pose": "stun"},          # four tons, and something that didn't move
-	"quenched": {"t": 4.2, "spot": "any", "pose": "stun"},      # cold water on hot iron: nothing in the suit will turn
+	"vent": {"t": 3.5, "spot": "any", "pose": "vent"},          # the furnace on her back blows off steam
+	"stuck": {"t": 3.5, "spot": "any", "pose": "stuck"},        # the hammer is in the floor
+	"dent": {"t": 5.0, "spot": "any", "pose": "stun"},          # four tons, and something that didn't move
+	"quenched": {"t": 5.0, "spot": "any", "pose": "stun"},      # cold water on hot iron: nothing in the suit will turn
+	"skid": {"t": 3.5, "spot": "back", "pose": "skid"},         # past you, her back to you, and she has to turn it all round
+	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const TARGETS := [
+	[{"k": "claw", "hp": 0.05, "in": CLAW_IN, "open": OPEN_ALL}, {"k": "yoke", "hp": 0.05, "in": YOKE_IN, "open": OPEN_ALL}],
+	[{"k": "vent_l", "size": 10.0, "hp": 0.05, "in": BACK_IN, "open": OPEN_ALL}, {"k": "vent_r", "size": 10.0, "hp": 0.05, "in": BACK_IN, "open": OPEN_ALL}],
+	[{"k": "yoke", "hp": 0.04, "in": YOKE_IN, "open": OPEN_ALL}, {"k": "vent_l", "size": 10.0, "hp": 0.04, "in": BACK_IN, "open": OPEN_ALL}, {"k": "vent_r", "size": 10.0, "hp": 0.04, "in": BACK_IN, "open": OPEN_ALL}],
+]
+const OPEN_ALL := ["vent", "stuck", "dent", "quenched", "skid"]
+const CLAW_IN := {"claw": [0.3, 9.0], "toss": [0.2, 9.0]}
+const YOKE_IN := {"swing": [0.35, 9.0], "slam": [0.35, 9.0], "pour": [0.4, 9.0]}
+const BACK_IN := {"stamps": [0.3, 9.0], "pour": [0.3, 9.0], "doors": [0.3, 9.0], "toss": [0.3, 9.0], "swing": [0.35, 9.0], "slam": [0.35, 9.0]}
+const FALLS := ["stamp", "ingot"]
+const AGAIN := ["You're back. Good. Nothing's any use after one heat.", "Third time in the fire. Now we see what you're made of."]
 const SAY := ["", ""]             # the chapter's own lines (turned())
 const EMBER := Color(1.0, 0.56, 0.20)
 const STEAM := Color(0.86, 0.94, 1.0)
@@ -272,6 +286,34 @@ func closed(k: String):
 func spots() -> Array:
 	return [] if o.is_empty() else [Body.on_chest(o, Vector3(6.0, 0.0, 13.0))]
 
+func spot_of(k: String) -> Vector3:
+	if o.is_empty():
+		return Vector3(d.at.x, d.at.y, 34.0)
+	match k:
+		"claw":
+			return (o.ha_l as Vector3) + (o.gd as Vector3) * 5.0 * VOX
+		"yoke":
+			return (o.ha_r as Vector3) + (o.hd as Vector3) * 7.0 * VOX
+	return Body.on_chest(o, Vector3(-11.0, 10.0 if k == "vent_r" else -10.0, 22.0))
+
+func broke(k: String):
+	super(k)
+	sound("kell_steam", 0.0, 1.3)
+	sound("kell_down", -6.0, 1.5)
+	var w := spot_of(k)
+	for i in range(5):
+		s.acts.smoke(Vector2(w.x, w.y) + Vector2(rnd(-8, 8), rnd(-8, 8)), w.z, 1.2)
+
+func dust_col() -> Color:
+	return Color(0.80, 0.68, 0.56)
+
+func sign_():
+	super()
+	sound("kell_servo", 0.0, 1.6)
+
+func edge_at() -> Vector3:
+	return (o.ha_r as Vector3) + (o.hd as Vector3) * 21.0 * VOX
+
 # ------------------------------------------------------------------ her blows
 
 func event(n: String):
@@ -378,7 +420,7 @@ func tick(n: String, mt: float, dt: float) -> bool:
 	if n == "barge" and not run.is_empty():
 		_rush(dt)
 		if d.mv == "barge":
-			d.mt = minf(mt, 1.20) if not run.is_empty() else 1.21
+			d.mt = minf(mt, 1.40) if not run.is_empty() else 1.41
 			return not run.is_empty()
 		return true
 	return false
@@ -416,6 +458,8 @@ func _rush(dt: float):
 		run = {}
 		sound("kell_servo", 0.0, 0.7)
 		dust(d.at, 20.0, 10)
+		if d.ph == "fight" and d.si + 1 >= d.seq.size():
+			d.open_up("skid")
 
 ## What she has just run into, wide as she is.
 func _in_way(p: Vector2, f: Vector2) -> Dictionary:
@@ -462,6 +506,8 @@ func due(p: Vector2) -> float:
 	var t := super(p)
 	if not run.is_empty() and in_line(p, d.at, float(run.a), float(run.left), 26.0):
 		t = minf(t, maxf(0.0, p.distance_to(d.at) - 26.0) / RUSH)
+	if d.mv == "barge" and run.is_empty() and d.mt < 1.25 and in_line(p, d.at, d.yaw, RUSH_FAR, 26.0):
+		t = minf(t, 1.25 - d.mt + maxf(0.0, p.distance_to(d.at) - 26.0) / RUSH)
 	for m in mouths:
 		if float(m.on) > 0.0 and absf(p.x - (m.p as Vector2).x) < JET_W + 2.0:
 			t = minf(t, jet_cd)
@@ -567,8 +613,3 @@ func draw_more(v):
 		for y in [-4.6, 4.6]:
 			var c: Vector3 = Body.on_chest(o, Vector3(-12.5, y, 30.0))
 			s.acts.smoke(Vector2(c.x, c.y), c.z, 1.2, true)
-
-func draw_marks(ci: CanvasItem, _tan_v: float):
-	if d.mv == "barge" and (d.mt < 1.08 or not run.is_empty()):
-		var a: float = d.yaw if run.is_empty() else float(run.a)
-		lane(ci, d.at, a, reach_of(d.at, a, RUSH_FAR if run.is_empty() else float(run.left)), 22.0, clampf(d.mt / 1.06, 0.0, 1.0))

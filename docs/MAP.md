@@ -419,7 +419,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - folk (everyone who isn't you or an enemy: outfit, hands, where they look)
 - cast (the stories' own people: `key_of(name)`, how they look in person, in a fight and in pictures; portraits in `assets/cast`)
 - bosses (named outlaws who wear a rare set and hold a named gun: contracts, drops, what shops may not sell)
-- duel → `scene.duel` + `duels/` (bosses you have to learn: three phases, sequences of moves, plate and weak spots, dodging, three tries; one file per boss: tinman + tinman_body, ivy, dax, keeper, vale, greenwing, marshal, king, vesna, malo, thorn, warden, holt (she is the last fight of `vault_raid`, not a contract), kell (the same in `dock_raid`); all but the first stand on fighter (poses, feet, cloth, breakable cover, marks and rings on the floor) and body (the rig))
+- duel → `scene.duel` + `duels/` (bosses you have to learn: three phases, sequences of moves, gold targets and staggers, dust where a blow landed, dodging, three tries; one file per boss: tinman + tinman_body, ivy, dax, keeper, vale, greenwing, marshal, king, vesna, malo, thorn, warden, holt (she is the last fight of `vault_raid`, not a contract), kell (the same in `dock_raid`); all but the first stand on fighter (poses, feet, cloth, breakable cover, marks and rings on the floor) and body (the rig))
 - cloth (capes and coat tails that swing as people move)
 - carry (where packs, slung guns and the pistol go so nothing clips)
 - loadout

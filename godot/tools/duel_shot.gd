@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: a duel boss (src/onfoot/duel.gd) in the real fight, one still a
 ## moment asked for. Run under xvfb-run:
-##   godot --path godot -s res://tools/duel_shot.gd -- out_dir boss [phase:move@seconds[@distance],...]
+##   godot --path godot -s res://tools/duel_shot.gd -- out_dir boss [phase:move@seconds[@distance],...] [WxH]
 ## A move can also be an opening (phase:open.stuck@0.5), "wait", "intro",
 ## "turn" or "won". You stand still and can't die, `distance` in front of them.
 var game: Node
@@ -20,7 +20,8 @@ func _initialize():
 	out = a[0] if a.size() > 0 else out
 	key = a[1] if a.size() > 1 else key
 	want = Array(a[2].split(",")) if a.size() > 2 else want
-	root.size = Vector2i(1280, 800)
+	var wide: PackedStringArray = (a[3] if a.size() > 3 else "1280x800").split("x")
+	root.size = Vector2i(int(wide[0]), int(wide[1]))
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
@@ -78,6 +79,9 @@ func next():
 	d.ph = "fight"
 	d.pt = 5.0
 	d.rest = 99.0
+	if d.learn:
+		d.scars = []
+		d.new_aims()
 	match str(spec.mv):
 		"wait":
 			d.at = home
@@ -132,6 +136,8 @@ func _process(dt: float) -> bool:
 	var d = room.duel
 	room.player.hp = game.personal.max_hp()      # nothing kills you, and nothing is saved in the settings
 	room.hurt_flash = 0.0
+	if game.ui.get("toasts") is Array:
+		game.ui.toasts.clear()
 	if str(spec.mv) == "wait":
 		d.ph = "wait"
 		d.provoked = 0

@@ -6,7 +6,7 @@ extends "res://src/onfoot/duels/fighter.gd"
 ## and the only safe place in the hall is beside him.
 ## Models: art/voxel/pipeline/boss_king.py.
 
-const HP := 7400.0
+const HP := 12500.0
 const HARD := 1.95
 const WIDE := 17.0
 const BODY := 11.0
@@ -56,21 +56,21 @@ const POSES := {
 
 const MOVES := {
 	# steady: right to left, all the way through
-	"cleave": {"t": 1.35, "link": 1.00, "cue": "king_heave", "track": 0.52, "rate": 4.0, "go": [0.48, 0.70, 96.0],
-		"keys": [[0.40, "cleave_back", "out"], [0.56, "cleave_back", ""], [0.68, "cleave_hit", "in"], [0.80, "cleave_thru", "out"], [1.02, "cleave_thru", ""], [1.35, "stalk", ""]],
-		"hits": [{"at": 0.62, "to": 0.75, "k": "arc", "r": 88.0, "a": [-1.35, 1.35], "dmg": 48.0, "push": 90.0}], "do": [[0.58, "whoosh"], [0.68, "burn"]]},
+	"cleave": {"t": 1.73, "link": 1.38, "cue": "king_heave", "track": 0.73, "rate": 4.0, "go": [0.82, 1.02, 96.0],
+		"keys": [[0.70, "cleave_back", "out"], [0.94, "cleave_back", ""], [1.06, "cleave_hit", "in"], [1.18, "cleave_thru", "out"], [1.40, "cleave_thru", ""], [1.73, "stalk", ""]],
+		"hits": [{"at": 1.00, "to": 1.13, "k": "arc", "r": 88.0, "a": [-1.35, 1.35], "dmg": 48.0, "push": 90.0}], "do": [[0.96, "whoosh"], [1.06, "burn"]]},
 	# quick, and back: he hasn't finished
-	"reap": {"t": 1.15, "link": 0.80, "cue": "king_grunt", "track": 0.34, "rate": 4.5, "go": [0.30, 0.50, 84.0],
-		"keys": [[0.24, "reap_back", "out"], [0.36, "reap_back", ""], [0.48, "reap_hit", "in"], [0.60, "reap_thru", "out"], [0.80, "reap_thru", ""], [1.15, "stalk", ""]],
-		"hits": [{"at": 0.42, "to": 0.55, "k": "arc", "r": 88.0, "a": [-1.35, 1.35], "dmg": 44.0, "push": 90.0}], "do": [[0.38, "whoosh"], [0.48, "burn"]]},
+	"reap": {"t": 1.59, "link": 1.24, "cue": "king_grunt", "track": 0.59, "rate": 4.5, "go": [0.68, 0.88, 84.0],
+		"keys": [[0.59, "reap_back", "out"], [0.80, "reap_back", ""], [0.92, "reap_hit", "in"], [1.04, "reap_thru", "out"], [1.24, "reap_thru", ""], [1.59, "stalk", ""]],
+		"hits": [{"at": 0.86, "to": 0.99, "k": "arc", "r": 88.0, "a": [-1.35, 1.35], "dmg": 44.0, "push": 90.0}], "do": [[0.82, "whoosh"], [0.92, "burn"]]},
 	# held, over his head, as long as he likes. Then the floor opens in front of it
-	"fall": {"t": 2.10, "cue": "king_heave", "track": 1.30, "rate": 2.6, "go": [1.30, 1.50, 70.0],
-		"keys": [[0.50, "high", "out"], [1.00, "high_top", ""], [1.42, "high_top", ""], [1.52, "fall_hit", "in"], [1.76, "fall_hit", ""], [2.10, "stuck", ""]],
-		"hits": [{"at": 1.47, "to": 1.60, "k": "disc", "d": 50.0, "r": 44.0, "dmg": 70.0, "push": 140.0}], "do": [[1.40, "whoosh"], [1.52, "split"]]},
+	"fall": {"held": 1, "t": 2.23, "cue": "king_heave", "track": 1.33, "rate": 2.6, "go": [1.42, 1.62, 70.0],
+		"keys": [[0.55, "high", "out"], [1.10, "high_top", ""], [1.55, "high_top", ""], [1.65, "fall_hit", "in"], [1.89, "fall_hit", ""], [2.23, "stuck", ""]],
+		"hits": [{"at": 1.60, "to": 1.73, "k": "disc", "d": 50.0, "r": 44.0, "dmg": 70.0, "push": 140.0}], "do": [[1.53, "whoosh"], [1.65, "split"]]},
 	# steady: the point of it, and him behind it, right across the hall
-	"skewer": {"t": 1.85, "link": 1.55, "cue": "king_step", "track": 0.66, "rate": 4.2, "go": [0.78, 1.10, 290.0],
-		"keys": [[0.44, "skewer_back", "out"], [0.80, "skewer_back", ""], [0.92, "skewer_run", "in"], [1.24, "skewer_run", ""], [1.85, "stalk", ""]],
-		"hits": [{"at": 0.84, "to": 1.16, "k": "arc", "r": 80.0, "a": [-0.38, 0.38], "dmg": 56.0, "push": 150.0}], "do": [[0.76, "whoosh"], [0.80, "charge"]]},
+	"skewer": {"t": 2.13, "link": 1.83, "cue": "king_step", "track": 0.85, "rate": 4.2, "go": [1.06, 1.38, 290.0],
+		"keys": [[0.61, "skewer_back", "out"], [1.08, "skewer_back", ""], [1.20, "skewer_run", "in"], [1.52, "skewer_run", ""], [2.13, "stalk", ""]],
+		"hits": [{"at": 1.12, "to": 1.44, "k": "arc", "r": 80.0, "a": [-0.38, 0.38], "dmg": 56.0, "push": 150.0}], "do": [[1.04, "whoosh"], [1.08, "charge"]]},
 	# up. You wouldn't think so. The mark first, then the ring that runs out of it
 	"leap": {"t": 2.05, "link": 1.75, "cue": "king_crouch", "track": 0.54, "rate": 4.0,
 		"keys": [[0.44, "crouch", "out"], [0.60, "crouch", ""], [0.84, "leap", "out"], [1.16, "leap", ""], [1.32, "land", "in"], [1.66, "land", ""], [2.05, "stalk", ""]],
@@ -97,31 +97,42 @@ const SEQS := [
 	[
 		{"k": "sweep", "moves": ["cleave", "reap"], "end": "stuck", "far": 170.0},
 		{"k": "late", "moves": ["cleave", "fall"], "end": "stuck", "far": 170.0},
-		{"k": "lance", "moves": ["skewer"], "end": "spent", "near": 70.0},
+		{"k": "lance", "moves": ["skewer"], "end": "spent", "near": 70.0, "reach": true},
 		{"k": "pull", "moves": ["pull"], "end": "spent"},
-		{"k": "leap", "moves": ["leap", "reap"], "end": "stuck", "near": 80.0},
+		{"k": "leap", "moves": ["leap", "reap"], "end": "stuck", "near": 80.0, "reach": true},
 	],
 	[
 		{"k": "horns", "moves": ["horns"], "end": "spent"},
 		{"k": "court", "moves": ["kneel"], "end": "stuck"},
 		{"k": "sweep", "moves": ["cleave", "reap", "fall"], "end": "stuck", "far": 170.0},
-		{"k": "lance", "moves": ["skewer", "reap", "leap"], "end": "spent", "near": 60.0},
+		{"k": "lance", "moves": ["skewer", "reap", "leap"], "end": "spent", "near": 60.0, "reach": true},
 		{"k": "pull", "moves": ["pull"], "end": "spent"},
 	],
 	[
 		{"k": "eclipse", "moves": ["eclipse"], "end": "spent"},
 		{"k": "crown", "moves": ["horns", "skewer"], "end": "stuck"},
 		{"k": "sweep", "moves": ["reap", "cleave", "reap", "fall"], "end": "stuck", "far": 170.0},
-		{"k": "court", "moves": ["leap", "kneel"], "end": "stuck"},
-		{"k": "pull", "moves": ["skewer", "pull"], "end": "spent", "near": 50.0},
+		{"k": "court", "moves": ["leap", "kneel"], "end": "stuck", "reach": true},
+		{"k": "pull", "moves": ["skewer", "pull"], "end": "spent", "near": 50.0, "reach": true},
 	],
 ]
 
 const OPENS := {
-	"stuck": {"t": 2.0, "spot": "any", "pose": "stuck"},      # the keel is in the deck
-	"spent": {"t": 1.8, "spot": "front", "pose": "spent"},    # his chest stands open while it cools
-	"burst": {"t": 2.7, "spot": "any", "pose": "burst"},      # shot in the maw: it went off in his arm
+	"stuck": {"t": 3.5, "spot": "any", "pose": "stuck"},      # the keel is in the deck
+	"spent": {"t": 3.5, "spot": "front", "pose": "spent"},    # his chest stands open while it cools
+	"burst": {"t": 3.5, "spot": "any", "pose": "burst"},      # shot in the maw: it went off in his arm
+	"stagger": {"t": 5.0, "spot": "any", "pose": "burst"},
 }
+const TARGETS := [
+	[{"k": "blade", "hp": 0.09, "in": BLADE_IN, "open": OPEN_ALL}],
+	[{"k": "maw", "hp": 0.045, "in": {"pull": [0.42, 1.78]}, "open": OPEN_ALL}, {"k": "crown", "hp": 0.045, "in": CROWN_IN, "open": OPEN_ALL}],
+	[{"k": "blade", "hp": 0.045, "in": BLADE_IN, "open": OPEN_ALL}, {"k": "crown", "hp": 0.045, "in": CROWN_IN, "open": OPEN_ALL}],
+]
+const OPEN_ALL := ["stuck", "spent", "burst"]
+const BLADE_IN := {"cleave": [0.35, 9.0], "reap": [0.35, 9.0], "fall": [0.4, 9.0], "skewer": [0.4, 9.0]}
+const CROWN_IN := {"horns": [0.3, 9.0], "kneel": [0.4, 9.0], "eclipse": [0.4, 9.0], "leap": [1.35, 9.0]}
+const FALLS := ["leap"]
+const AGAIN := ["You stand up a great deal, for something that will kneel.", "Up again. They all stood up, at first."]
 const SAY := ["They knelt. All of them. So will you.", "Then see what a king is for."]
 const FIRE := Color(1.0, 0.36, 0.12)
 const VOID := Color(0.60, 0.36, 1.0)
@@ -259,7 +270,7 @@ func torso() -> String:
 	return "torso_1" if float((o.get("q", q) as Dictionary).get("open", 0.0)) > 0.4 else "torso_0"
 
 func showing() -> String:
-	return "front" if not hold_.is_empty() else ""
+	return "front" if not hold_.is_empty() and d.phase != 1 else ""
 
 func spots() -> Array:
 	if o.is_empty():
@@ -272,12 +283,40 @@ func _mouth() -> Vector3:
 	return (o.ha_l as Vector3) + (o.gd as Vector3) * MOUTH * VOX
 
 func took(dmg: float):
-	if hold_.is_empty():
+	if hold_.is_empty() or d.phase == 1:      # then it is one of his targets
 		return
 	hold_.took = float(hold_.took) + dmg
 	if float(hold_.took) > float(d.e.max_hp) * BURST:
 		hold_ = {}
 		d.open_up("burst")
+
+func spot_of(k: String) -> Vector3:
+	if o.is_empty():
+		return Vector3(d.at.x, d.at.y, 40.0)
+	match k:
+		"blade":
+			return (o.ha_r as Vector3) + (o.hd as Vector3) * TIP * 0.5 * VOX
+		"maw":
+			return _mouth()
+	return (o.neck as Vector3) + (o.hdway as Basis) * Vector3(1, 0, 10) * VOX
+
+func broke(k: String):
+	super(k)
+	sound("king_burst", -2.0, 1.3)
+	if k == "crown":                 # what is still up there drops
+		for x in horns_:
+			if not x.gone:
+				bit("vx_king_horn", x.p, 40.0)
+		horns_ = horns_.filter(func(x): return x.gone)
+		bars = bars.filter(func(x): return str(x.k) != "horn")
+	elif k == "maw" and not hold_.is_empty() and d.left() > 0:
+		d.open_up("burst")
+
+func dust_col() -> Color:
+	return Color(0.80, 0.66, 0.60)
+
+func edge_at() -> Vector3:
+	return (o.ha_r as Vector3) + (o.hd as Vector3) * TIP * VOX
 
 # ------------------------------------------------------------------ his blows
 
@@ -397,7 +436,7 @@ func tick(n: String, mt: float, dt: float) -> bool:
 		feet = []
 		if u >= 1.0:
 			fly = {}
-	if n == "skewer" and mt > 0.8 and mt < 1.16:
+	if n == "skewer" and mt > 1.04 and mt < 1.44:
 		_break_front(56.0)
 	if not hold_.is_empty():
 		hold_.t = float(hold_.t) + dt
@@ -500,7 +539,7 @@ func draw_more(v):
 	for f in [Vector2(-0.32, -0.16), Vector2(0.0, -0.10), Vector2(0.32, -0.16), Vector2(-0.32, 0.30), Vector2(0.0, 0.30), Vector2(0.32, 0.30)]:
 		v.add_light((d.box as Rect2).get_center() + (d.box as Rect2).size * (f as Vector2), 90.0, 250.0, Color(1.0, 0.80, 0.66) if d.phase == 0 or gone >= 0.0 else Color(1.0, 0.56, 0.48), [0.85, 0.7, 0.6][d.phase] * (1.0 - 0.95 * night))
 	if d.mv == "eclipse" and d.mt < 2.4:
-		v.add_light(d.at, 40.0, 104.0, Color(0.55, 0.72, 1.0), 2.6 * clampf(d.mt / 0.8, 0.0, 1.0))
+		v.add_light(d.at, 40.0, 116.0, Color(0.55, 0.72, 1.0), 5.0 * clampf(d.mt / 0.8, 0.0, 1.0))
 	for x in hot:
 		var u: float = float(x.t) / HOT_T
 		var k := clampf(float(x.t) / 0.15, 0.0, 1.0) * (1.0 - u)
@@ -543,17 +582,3 @@ func draw_more(v):
 			var k := fposmod(tt * 0.9 + i * 0.1, 1.0)
 			var p := m2 + Vector2.from_angle(i * 2.4 + tt * 0.6) * (150.0 * (1.0 - k) + 6.0)
 			Energy.orb(v, p, 1.6 + 1.2 * k, c, tt + i, lerpf(4.0, m.z, k), p.y)
-
-func draw_marks(ci: CanvasItem, _tan_v: float):
-	if d.mv == "eclipse" and d.mt < 2.44:
-		var u := clampf(d.mt / 2.34, 0.0, 1.0)
-		var pts := PackedVector2Array()
-		for i in range(49):
-			pts.append(d.at + Vector2.from_angle(TAU * i / 48.0) * 74.0)
-		ci.draw_colored_polygon(pts.slice(0, 48), Color(0.35, 0.65, 1.0, 0.10 + 0.10 * u))
-		ci.draw_polyline(pts, Color(0.55, 0.85, 1.0, 0.5 + 0.4 * u), 2.0)
-		# everywhere else, closing in on it
-		var out := PackedVector2Array()
-		for i in range(49):
-			out.append(d.at + Vector2.from_angle(TAU * i / 48.0) * lerpf(560.0, 78.0, u))
-		ci.draw_polyline(out, Color(1.0, 0.35, 0.15, 0.25 + 0.5 * u), 4.0)

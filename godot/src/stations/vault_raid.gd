@@ -269,7 +269,7 @@ func objective_text() -> String:
 					q = x
 			return "Open the vault's two locks: %d of 2. Nearest: %s, %d m" % [cuts(), str(q.name), int((q.p as Vector2).distance_to(player.p) / 10.0)]
 		"boss":
-			return "Beat %s. %s" % [str(sketh.name), ["Shoot when she stops to reload", "A blast door stops a broadside, once", "Only a blast door stops the Light"][duel.phase]]
+			return "Beat %s. %s" % [str(sketh.name), ["Break her sword arm: shoot the gold ring", "Shoot out her wall guns. A blast door stops a broadside, once", "Shoot the dial. Only a blast door stops the Light"][duel.phase]]
 		"kneel", "ask":
 			return "Listen to %s" % str(sketh.name)
 	return "Back to your ship at the harbour mouth: %d s%s" % [ceili(fuse), "" if lured() else ". They want the Light back"]

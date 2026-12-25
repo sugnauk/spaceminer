@@ -268,7 +268,7 @@ func objective_text() -> String:
 				return "Work the crane beside the old ship, and clear the foundry's door: %d m" % far.call(goals[1])
 			return "The foundry is open, at the far end of Scrap Row"
 		"boss":
-			return "Beat %s. %s" % [str(sketh.name), ["Shoot when she stops to let off steam", "Stay out of the poured metal, and off the plates", "Get her to charge into a water tower"][duel.phase]]
+			return "Beat %s. %s" % [str(sketh.name), ["Shoot the gold rings on her claw and hammer", "Shoot the steam vents on her back, and keep off the plates", "Get her to charge into a water tower"][duel.phase]]
 		"kneel":
 			return "Cut the last chain, at the winch"
 		"helm":

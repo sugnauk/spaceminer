@@ -18,7 +18,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win,
-		test_duel_ivy, test_duel_dax, test_duel_keeper,
+		test_duel_rules, test_duel_scars, test_duel_furnace, test_duel_ivy, test_duel_dax, test_duel_keeper,
 		test_duel_vale, test_duel_greenwing, test_duel_marshal, test_duel_king,
 		test_duel_malo, test_duel_vesna, test_duel_thorn, test_duel_warden]
 
@@ -193,7 +193,7 @@ func test_duel_dodge():
 	room.player.p = d.at + Vector2(0, 50)
 	d.yaw = PI * 0.5
 	d.seq = ["swing"]
-	run(2.0, func(): return d.mt > 0.42)
+	run(2.0, func(): return d.mt > 0.86)
 	var hp := float(room.player.hp)
 	room.player.roll_cd = 0.0
 	room.player.stam = 60.0
@@ -216,6 +216,8 @@ func test_duel_moves():
 	for mv in d.b.MOVES:
 		god.call()
 		var was: float = float(room.player.hp) + float(room.player.shield)
+		if mv in ["stoke", "drink"]:           # test_duel_furnace
+			continue
 		play(mv, 70.0 if mv != "charge" else 120.0, 6.0)
 		ok(d.mv == "", "%s ends" % mv)
 		if mv != "slag":
@@ -234,17 +236,6 @@ func test_duel_moves():
 	d.seq = ["charge"]
 	run(4.0, func(): return not d.opened.is_empty())
 	ok(not pl.up and str(d.opened.get("k", "")) == "stun" and not room.solids.has(pl.r), "he runs into a pillar: it falls, he reels")
-	# the roar cut short
-	d.b.reset()
-	d.stop()
-	d.rest = 99.0
-	room.player.p = d.at + Vector2(0, 90)
-	d.seq = ["roar"]
-	run(3.0, func(): return d.mt > 1.0)
-	d.yaw = PI * 0.5
-	for i in range(6):
-		room.hurt_enemy(d.e, 60.0, room.player.p, false)
-	ok(str(d.opened.get("k", "")) == "down", "enough into the open door ends the roar")
 	leave()
 
 func test_duel_phases():
@@ -324,6 +315,8 @@ func _all_moves(key: String, far: Dictionary, near := 70.0):
 		d.ending = ""
 		run(8.0, func(): return d.mv == "" and d.seq.is_empty())
 		ok(d.mv == "", "%s: %s ends" % [key, mv])
+		if mv == "under":                       # she comes up at a grave, not at you
+			continue
 		run(2.5, func(): return float(room.player.hp) + float(room.player.shield) < was - 8.0)
 		ok(float(room.player.hp) + float(room.player.shield) < was - 8.0, "%s: %s hurts whoever stands there" % [key, mv])
 	d.b.reset()
@@ -372,6 +365,138 @@ func _win(key: String):
 	ok(d.e.dead and d.ph == "won" and bool(room.objective.done) and not room.solids.has(d.gates[0].r), "%s falls, the doors open, the contract is done" % key)
 	leave()
 
+## What the redone ones keep to: wind-ups you have time to read, one held blow
+## that always gives itself away, openings long enough for a gun.
+func test_duel_rules():
+	var redone := 0
+	for key in Duel.MOVESETS:
+		var bo: Dictionary = (load(Duel.MOVESETS[key]) as Script).get_script_constant_map()
+		if not bo.has("TARGETS"):
+			continue
+		redone += 1
+		var bad: Array = []
+		for n in bo.MOVES:
+			var m: Dictionary = bo.MOVES[n]
+			var one: float = Duel.first(m)
+			if one < 0.8 or m.has("held") and one > 1.61:
+				bad.append("%s falls at %.2f" % [n, one])
+		for k in bo.OPENS:
+			if float(bo.OPENS[k].t) < 3.5:
+				bad.append("%s is short" % k)
+		if float(bo.OPENS.stagger.t) < 5.0 or bo.AGAIN.size() < 2:
+			bad.append("stagger or lines")
+		for ph in range(3):
+			if not bo.SEQS[ph].any(func(q): return q.get("reach", false)):
+				bad.append("nothing reaches in %d" % ph)
+			var on := {}
+			for q in bo.SEQS[ph]:
+				on[q.end] = true
+				for i in range(q.moves.size()):
+					on[q.moves[i]] = true
+					if i == 0:
+						continue
+					var a: Dictionary = bo.MOVES[q.moves[i - 1]]
+					var z: float = Duel.first(bo.MOVES[q.moves[i]])
+					if not (a.hits as Array).is_empty() and z != INF and float(a.get("link", a.t)) - float(a.hits[-1].at) + z < 0.75:
+						bad.append("%s after %s" % [q.moves[i], q.moves[i - 1]])
+				if q.moves.size() > 3 + int(ph == 2):
+					bad.append("%s is long" % q.k)
+			for x in bo.TARGETS[ph]:
+				var inn: Array = (x.get("in", {}) as Dictionary).keys()
+				if not x.has("own") and not inn.any(func(n): return on.has(n)):
+					bad.append("%s never shows in %d" % [x.k, ph])
+				for n in inn + (x.get("open", []) as Array):
+					if not bo.MOVES.has(n) and not bo.OPENS.has(n):
+						bad.append("%s in no %s" % [x.k, n])
+		ok(bad.is_empty(), "%s: keeps to the rules %s" % [key, str(bad)])
+	ok(redone >= 6, "%d bosses are redone" % redone)
+
+## Dust falls on just the ground that hurt; a stagger; you can't stay away.
+func test_duel_scars():
+	enter("tinman")
+	begin()
+	room.player.hp = 9999.0
+	for mv in ["swing", "slam"]:
+		play(mv, 60.0, 0.1)
+		d.scars = []
+		var h: Dictionary = d.b.MOVES[mv].hits[0]
+		run(3.0, func(): return not d.scars.is_empty())
+		var bad := 0
+		var c: Vector2 = d.at + Vector2.from_angle(d.yaw) * float(h.get("d", 0.0))
+		for i in range(200):
+			var p: Vector2 = c + Vector2.from_angle(i * 2.4) * (float(h.r) + 14.0) * sqrt(i / 200.0)
+			if Geometry2D.is_point_in_polygon(p, d.scars[0].pts) and not d.inside(h, p):
+				bad += 1
+		ok(bad == 0 and d.scars[0].bits.size() > 60, "%s: dust only where it hurt (%d wrong)" % [mv, bad])
+	d.stop()
+	d.b.reset()
+	d.phase = 1
+	d.new_aims()
+	d.e.hp = float(d.e.max_hp) * 0.6
+	d.open_up("stuck")
+	ok(d.showing().size() == 2 and d.lures().size() == 2, "both bellows show, and a thumb is helped to them")
+	d.snap(d.aim_of("bellow_l"))
+	ok(d.left() == 1 and str(d.opened.k) == "stuck", "one gone, one to go")
+	d.snap(d.aim_of("bellow_r"))
+	ok(str(d.opened.k) == "stagger", "both gone: he staggers")
+	var hp := float(d.e.hp)
+	room.hurt_enemy(d.e, 50.0, room.player.p, false)
+	ok(hp - float(d.e.hp) > 100.0, "and takes high damage (%.0f of 50)" % (hp - float(d.e.hp)))
+	run(6.0, func(): return d.opened.is_empty())
+	ok(d.left() == 2, "then he has them again")
+	# keep well away and he comes to you
+	d.stop()
+	d.rest = 0.1
+	d.far_t = 3.0
+	d.at = d.box.position + Vector2(60, 200)
+	room.player.p = Vector2(d.box.end.x - 60, d.box.position.y + 200)
+	run(6.0, func(): return not d.seq.is_empty())
+	ok(d.b.SEQS[1].any(func(q): return q.k == d.last_seq and q.get("reach", false)), "stay away and he comes to you (%s)" % d.last_seq)
+	leave()
+
+## The Tinman's job, stage by stage: chutes, then the furnace doors, then his own fire.
+func test_duel_furnace():
+	enter("tinman")
+	begin()
+	room.player.hp = 9999.0
+	for i in range(2):
+		var c: Vector2 = d.b.chutes[i].p
+		d.stop()
+		d.rest = 99.0
+		d.at = c + Vector2(0, 74)
+		room.player.p = c + Vector2(0, 28)
+		d.yaw = -PI * 0.5
+		d.seq = ["slam"]
+		run(3.0, func(): return not d.b.chutes[i].up)
+		ok(not d.b.chutes[i].up, "his own hammer breaks chute %d" % i)
+	ok(str(d.opened.get("k", "")) == "stagger", "both down and he staggers")
+	d.phase = 2
+	d.stop()
+	d.new_aims()
+	d.rest = 99.0
+	d.e.hp = float(d.e.max_hp) * 0.3
+	room.player.p = d.b.furnace + Vector2(150, 110)
+	d.seq = ["stoke"]
+	run(6.0, func(): return not d.showing().is_empty())
+	ok(d.showing().size() == 2, "he goes back to the furnace and holds its doors")
+	for k in ["door_l", "door_r"]:
+		var w: Vector3 = d.b.spot_of(k)
+		for i in range(40):
+			if float(d.aim_of(k).left) > 0.0:
+				d.shot({"p": Vector2(w.x + 20, w.y + 60), "dmg": 40.0}, Vector2(w.x, w.y))
+	ok(d.b.cold and str(d.opened.get("k", "")) == "stagger", "shot shut, both of them, he goes cold")
+	run(7.0, func(): return d.opened.is_empty())
+	ok(d.b.lanes.is_empty() or str(d.aims[0].k) == "fire", "then it is the fire in his chest")
+	if not d.b.lanes.is_empty():
+		d.stop()
+		d.rest = 99.0
+		d.seq = ["drink"]
+		run(6.0, func(): return not d.showing().is_empty())
+		ok(d.showing().size() == 1, "which he opens up to drink from the slag")
+		run(6.0, func(): return d.mv == "")
+		ok(not d.b.cold and d.left() == 2, "let him, and he is hot again")
+	leave()
+
 func test_duel_ivy():
 	_ground("ivy")
 	begin()
@@ -403,9 +528,36 @@ func test_duel_ivy():
 	hp = float(d.e.hp)
 	run(3.0, func(): return float(d.b.drain.get("t", 0.0)) > 0.8)
 	ok(not d.b.drain.is_empty() and float(d.e.hp) > hp, "ivy: what it takes from you she keeps")
-	for i in range(3):
-		room.hurt_enemy(d.e, 60.0, room.player.p, false)
-	ok(str(d.opened.get("k", "")) == "spill" and d.b.drain.is_empty(), "ivy: shot while she drinks, it all comes out")
+	hp = float(d.aim_of("drum").left)
+	room.hurt_enemy(d.e, 60.0, room.player.p, false)
+	ok(float(d.aim_of("drum").left) <= hp - 60.0, "ivy: the drum she drinks into can be shot")
+	for i in range(20):
+		if d.left() > 0:
+			room.hurt_enemy(d.e, 60.0, room.player.p, false)
+	ok(str(d.opened.get("k", "")) == "stagger" and d.b.drain.is_empty(), "ivy: enough into it and she is off her feet")
+	# the graves: stand at one and it closes, but never the last
+	d.b.reset()
+	d.stop()
+	d.rest = 99.0
+	d.new_aims()
+	d.at = d.box.get_center()
+	ok(d.b.open_holes().size() == 5, "ivy: five graves stand open (%d)" % d.b.open_holes().size())
+	for x in d.b.holes:
+		if not x.shut:
+			room.player.p = x.p
+			run(1.6)
+	ok(d.b.open_holes().size() == 1, "ivy: stand at one and it is filled in, but not the last (%d open)" % d.b.open_holes().size())
+	var last: Vector2 = d.b.open_holes()[0].p
+	room.player.hp = 9999.0
+	room.player.p = last + Vector2(0, 90)
+	d.seq = ["under"]
+	run(6.0, func(): return not d.opened.is_empty())
+	ok(str(d.opened.get("k", "")) == "climb" and d.at.distance_to(last) < 12.0, "ivy: with one left she comes up there, and has to climb")
+	d.b.turned(1)
+	ok(d.b.open_holes().size() == 3, "ivy: a new stage opens three again")
+	d.b.halt()
+	d.stop()
+	d.begin("fight")
 	room.player.p = d.box.get_center() + Vector2(0, 90)
 	_win("ivy")
 

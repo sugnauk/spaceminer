@@ -108,7 +108,8 @@ static func drum(o: Dictionary) -> Vector3:
 static func stack(o: Dictionary, s: float) -> Vector3:
 	return (o.waist as Vector3) + (o.chest as Basis) * (DRUM + Vector3(-3.4, 7.2 * s, 28)) * VOX
 
-## Draws a rig. o besides: heat 0..2, lost {"pad": true, "gun": true, "sledge": true}, flash, order, ground.
+## Draws a rig. o besides: heat 0..2, lost {"pad": true, "gun": true, "sledge": true}, flash, order, ground,
+## more: [[model, at, way, pivot, scale, middle]] for what else hangs on him.
 static func draw(v, o: Dictionary):
 	var fl: float = o.get("flash", 0.0)
 	var heat: int = o.get("heat", 0)
@@ -157,11 +158,13 @@ static func draw(v, o: Dictionary):
 		put.call("hammer_%d" % heat, h, hw, Vector3(-GRIP, 0, 6), h + d * 14.0 * VOX)
 	if not lost.has("gun"):
 		put.call("gun", o.ha_l, Limbs.aim(o.gd), Vector3(-0.2, 0, 2.6), (o.ha_l as Vector3) + (o.gd as Vector3) * 5.0 * VOX)
+	for x in o.get("more", []):
+		all.append([v.near(x[5]), x[0], x[1], x[2], x[3], x[4]])
 	all.sort_custom(func(a, b): return a[0] < b[0])
 	var low: float = o.get("ground", -INF)
 	for i in range(all.size()):
 		var a: Array = all[i]
-		v.put_limb(N + a[1], a[2], a[3], a[4], 1.0, fl, float(o.order) + i * 0.02, low)
+		v.put_limb(N + a[1], a[2], a[3], a[4], a[5] if a.size() > 5 else 1.0, fl, float(o.order) + i * 0.02, low)
 	# what burns in him
 	var f := fire(o)
 	var on: float = o.get("glow", 0.5)

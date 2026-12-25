@@ -826,6 +826,12 @@ func _duel(dt: float):
 		t0 = t
 	stats.duel_s = snappedf(t - t0, 0.1)
 	var open: bool = d.bare(p)
+	# a target of theirs that shows is as good as an opening
+	var see: Array = d.lures().filter(func(x): return room.los(p, x.p)) if d.learn and str(d.opened.get("k", "")) != "stagger" else []
+	if not see.is_empty():
+		see.sort_custom(func(a, b): return (a.p as Vector2).distance_to(p) < (b.p as Vector2).distance_to(p))
+		aim_dir = (see[0].p as Vector2) - p
+		open = true
 	strafe_t -= dt
 	if strafe_t <= 0.0:
 		strafe_t = rng.randf_range(0.9, 2.2)
@@ -839,13 +845,16 @@ func _duel(dt: float):
 		strafe = -strafe
 		move_dir = (d.box.get_center() - p).normalized()
 	# shoot: all of it into an opening, a little at the plate otherwise
-	if int(pl.ammo) > 0 and float(pl.reload) <= 0.0 and float(pl.cool) <= 0.0 and room.los(p, d.at) and (open or int(pl.ammo) > int(room.stats().mag) * 0.6):
+	if int(pl.ammo) > 0 and float(pl.reload) <= 0.0 and float(pl.cool) <= 0.0 and (not see.is_empty() or room.los(p, d.at)) and (open or int(pl.ammo) > int(room.stats().mag) * 0.6):
 		room.fire()
 	elif int(pl.ammo) < int(room.stats().mag) * 0.6 and float(pl.reload) <= 0.0 and not open:
 		room.reload()
 	var hide := _shelter(d, p)
 	if hide != Vector2.INF:
 		move_dir = _go(hide, dt) if p.distance_to(hide) > 7.0 else Vector2.ZERO
+	elif d.post() != Vector2.INF:          # work to do that no gun does
+		var go: Vector2 = d.post()
+		move_dir = _go(go, dt) if p.distance_to(go) > 12.0 else Vector2.ZERO
 	var due: float = d.due(p)
 	var k := "%s%d%d" % [d.mv, d.si, int(d.falls)]
 	if due < 9.0 and str(read.get("k", "")) != k:
