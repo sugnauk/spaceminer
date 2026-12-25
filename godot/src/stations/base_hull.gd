@@ -42,8 +42,12 @@ func _init(game):
 func on(wi: int) -> bool:
 	return wi >= 0 and g.get("base") != null and g.get("home") != null and wi == int(g.base.base_wi())
 
-## The set of models it wears (base_deck.gd hub_key).
+## The set of models it wears: of the style you chose (home.gd STYLES), or
+## what goes with the place (base_deck.gd hub_key).
 func kit() -> String:
+	var style := str((g.base.st().get("home", {}) as Dictionary).get("style", ""))
+	if style != "":
+		return str(g.home.STYLES[style].kit)
 	return g.vworld.deck().hub_key(int(g.base.base_wi())) if g.get("vworld") != null else "yard"
 
 func model(piece: String) -> String:

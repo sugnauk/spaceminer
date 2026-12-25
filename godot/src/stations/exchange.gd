@@ -1777,6 +1777,7 @@ func rebake_floor():
 		var f := fl
 		var b = Voxel.Baked.new(vox, r, func(v): draw_statics_chunk(v, f, r))
 		b.calm = true
+		b.roam = true
 		var sd := Node2D.new()
 		sd.draw.connect(func(): depth.draw_fixed(sd, f, r))
 		b.holder.add_child(sd)
@@ -1793,6 +1794,7 @@ func rebake_floor():
 		var pr := Rect2(st[1], Vector2.ZERO).grow_individual(140.0, 100.0, 140.0, 100.0)
 		var b = Voxel.Baked.new(vox, pr, func(v): draw_statics_chunk(v, f, pr, true))
 		b.calm = true
+		b.roam = true
 		world.add_child(b)
 		world.move_child(b, vox.get_index())
 		bakes.append(b)

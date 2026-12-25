@@ -63,10 +63,9 @@ func _w() -> float:
 ## v0.218: pictures first: your numbers, what you track as cards with bars,
 ## the apps as tiles that say what is going on in each, then the news.
 func build_home(body: VBoxContainer):
-	var cl: Dictionary = g.goals.corp_level() if g.get("goals") != null else {}
 	var wi := int(g.S.current)
 	body = PageStage.page(ui, body)
-	body.add_child(_front(cl, wi))
+	body.add_child(_front(wi))
 	# alerts the HUD is showing now
 	var alerts: Array = []
 	for c in ui.get("alert_cards") if ui.get("alert_cards") != null else []:
@@ -132,7 +131,7 @@ func build_home(body: VBoxContainer):
 	body.add_child(_left(ui.btn("Full log", func(): ui.open("log"), false, "", 8)))
 
 ## Home's top: you and the ship you fly, standing there, and your numbers.
-func _front(cl: Dictionary, wi: int) -> Control:
+func _front(wi: int) -> Control:
 	var w: float = ui.content_size().x - 26.0
 	var narrow := w < 760.0
 	var high := 190.0 if narrow else 250.0
@@ -156,8 +155,6 @@ func _front(cl: Dictionary, wi: int) -> Control:
 	row.add_child(v)
 	var cw := 190.0 if narrow else 280.0
 	var tiles: Array = [_hero(cw, "vx_find_cr", Style.GOLD, "Credits", g.fmt(float(g.S.credits)) + " CR", "%d plans owned" % g.plans.owned_count(), -1.0)]
-	if not cl.is_empty():
-		tiles.append(_hero(cw, "vx_struct_tradeport", Style.CYAN, "Corporation", "LEVEL %d" % int(cl.level), "%s / %s XP" % [g.fmt(cl.xp), g.fmt(cl.next)], float(cl.frac)))
 	for x in tiles:
 		x.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		v.add_child(x)

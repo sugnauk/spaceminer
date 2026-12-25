@@ -232,6 +232,7 @@ func build_tiles():
 	var at := floor_layer.get_index() + 1
 	var b = Voxel.Baked.new(vox, ch.rect, func(v): _draw_tiles(v, ch))
 	b.calm = true
+	b.thin = true
 	world.add_child(b)
 	world.move_child(b, at)
 	ch["layer"] = b

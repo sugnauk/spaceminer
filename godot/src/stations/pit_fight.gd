@@ -205,7 +205,7 @@ func _rush(e: Dictionary, dt: float) -> bool:
 	e.p = move(e.p, step, 7.0)
 	e.moving = true
 	e.walk = float(e.walk) + dt * 3.0
-	var hit := d.length() < 26.0 and float(player.roll) <= 0.0
+	var hit := d.length() < 26.0 and not rolls.dodged()
 	if hit:
 		hurt_player(RUSH_DMG, was)
 		player.p = move(player.p, step.normalized() * 34.0, 6.0)

@@ -6,7 +6,7 @@ Kept in its own file so the tables can grow without touching content.py.
 ACHIEVEMENTS_V27: added to content.py's ACHIEVEMENTS (the old ones keep their
 keys, so saves keep them). Extra fields:
   cat     achievement category shown in the window
-  tier    "bronze", "silver" or "gold" (sets the XP reward)
+  tier    "bronze", "silver" or "gold"
   metric  the counter it watches (src/progression/feats.gd: metric())
   goal    the value that unlocks it
 

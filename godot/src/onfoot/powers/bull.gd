@@ -125,7 +125,7 @@ func _gore():
 	for i in range(s.enemies.size()):
 		var e: Dictionary = s.enemies[i]
 		var d: Vector2 = e.p - s.player.p
-		if not foe(e) or run.hits.has(i) or is_same(e, run.on) or d.length() > REACH + float(e.get("r", 10.0)) - 10.0 or (d.length() > 10.0 and absf(angle_difference(dir.angle(), d.angle())) > 1.1) or not s.los(s.player.p, e.p):
+		if not foe(e) or run.hits.has(i) or is_same(e, run.on) or d.length() > REACH + HitShape.girth(e, s.player.p) - HitShape.BODY or (d.length() > 10.0 and absf(angle_difference(dir.angle(), d.angle())) > 1.1) or not s.los(s.player.p, e.p):
 			continue
 		run.hits.append(i)
 		n += 1

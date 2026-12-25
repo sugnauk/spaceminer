@@ -304,7 +304,7 @@ func objectives(o: Dictionary) -> Array:
 			if o.has("lone"):
 				steps = [[go, here], ["Find %s" % str(o.lone.name), sp], ["Stay beside her, all the way in  %d%%" % int(jb.progress_of(o) * 100.0), false]]
 			else:
-				steps = [["Meet the convoy at %s" % place, sp], ["Escort it to the rim  %d%%" % int(jb.progress_of(o) * 100.0), false],
+				steps = [["Meet the convoy at %s" % place, sp], [("Bring it in to your base" if o.has("train") else "Escort it to the rim") + "  %d%%" % int(jb.progress_of(o) * 100.0), false],
 				["Get %d of %d through  (%d so far)" % [int(o.get("need", 0)), int(o.get("n", 0)), int(o.get("got", 0))], int(o.get("got", 0)) >= int(o.get("need", 0)) and moving == 0]]
 		"blockade":
 			var close: bool = here and bool(o.get("spawned", false)) and g.S.player.distance_to(o.site) < jb.CORDON_R
@@ -519,7 +519,7 @@ func on_fail(o: Dictionary, why: String):
 ## m.vip_min (the engineer's), m.left (hostiles still standing).
 const FOOT_POOLS := {
 	"clear": ["fast", "unhurt"], "rescue": ["fast", "unhurt", "sweep"], "bounty": ["unhurt", "sweep", "fast"],
-	"core": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
+	"core": ["fast", "unhurt"], "rob": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
 	"strike": ["fast", "unhurt"], "defend": ["unhurt"], "hostage": ["fast", "unhurt", "sweep"],
 	"escort": ["vip", "unhurt"], "assassin": ["fast", "unhurt"],
 	"hulk": ["fast", "unhurt"], "refinery": ["fast", "unhurt"], "nest": ["fast", "unhurt"],
@@ -613,7 +613,7 @@ func foot_complete(m: Dictionary) -> float:
 	elif st == "missed":
 		lines.append("✗ Bonus missed: " + bt)
 	if g.get("goals") != null and not bool(m.get("tutorial", false)):
-		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": "Back Room" if bool(m.get("illegal", false)) else "Contract Hub",
+		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": "Black Market" if bool(m.get("illegal", false)) else "Contract Hub",
 			"credits": g.dilemmas.pay(m), "bonus": extra, "lines": lines,
 			"thanks": THANKS[absi(str(m.get("id", "")).hash()) % THANKS.size()]})
 	return extra
@@ -623,4 +623,4 @@ func foot_fail(m: Dictionary, why: String):
 	if g.get("goals") == null:
 		return
 	g.goals.push_card({"kind": "failed", "title": str(m.get("name", "Contract")),
-		"from": "Back Room" if bool(m.get("illegal", false)) else "Contract Hub", "why": why})
+		"from": "Black Market" if bool(m.get("illegal", false)) else "Contract Hub", "why": why})

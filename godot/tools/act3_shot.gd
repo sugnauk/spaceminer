@@ -206,6 +206,7 @@ func _vault(sc, v: PackedStringArray):
 	if o.has("boss"):
 		d.phase = int(o.boss) - 1
 		d.b.turned(d.phase)
+		d.new_aims()
 		if o.has("mv"):
 			d.rest = 99.0
 			d.at = d.box.get_center() + Vector2(0, -50)

@@ -205,6 +205,21 @@ def gun():
     return m
 
 
+def tank():
+    """The gourd on her back that Bitterroot drinks from: acid in a ribbed
+    skin, tied on with thorn. Pivot: its foot, against her spine."""
+    m = Model(16, 17, 21)
+    X, Y, Z = m._grid()
+    m.ellipsoid((-1.0, 0, 6.4), (4.6, 5.4, 5.8), AC)
+    m.ellipsoid((-0.6, 0, 12.6), (2.6, 2.9, 3.4), AC)
+    t = np.arctan2(Y, X + 1.0)
+    m.fill((m.g > 0) & (np.cos(t * 5) > 0.86), HI2)
+    for z, r in ((3.0, 5.2), (10.4, 3.9)):
+        m.fill((np.abs(np.hypot(X + 1.0, Y * 0.9) - r) < 0.8) & (np.abs(Z - z) < 0.8), TH)
+    arc(m, [(-0.6, 0, 15), (0.4, 2.0, 17.6), (2.6, 5.0, 16.0)], 0.9, 0.7, TH)
+    return m
+
+
 def glob(k):
     m = Model(12, 10, 9)
     m.ellipsoid((0, 0, 4), (3.4 + k, 3.0, 3.0), AC)
@@ -375,7 +390,7 @@ def gate():
     return m
 
 
-PARTS = {"torso": torso, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
+PARTS = {"tank": tank, "torso": torso, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
          "mane": mane, "mane_end": lambda: mane(True), "claws": claws, "gun": gun, "hound_sit": lambda: hound(4),
          "briar": briar, "briar_x": briar_x, "hedge": hedge, "trophy": trophy, "tree": tree, "gate": gate}
 for _k in range(2):

@@ -534,8 +534,6 @@ func destroy(wi: int, s: Dictionary):
 		g.kith.harmed(s, "kill")
 	if g.get("jobs") != null:
 		g.jobs.on_kill(s)
-	if (s.get("by_player", false) if line else hostile(str(s.fac), "you")) and g.get("goals") != null:
-		g.goals.on_kill(float(cls(str(s.cls)).cost), s.p if wi == int(g.S.current) and not g.smoke else null)
 	# automatic reinforcement: replace losses where a shipyard and parts allow
 	if str(s.fac) == "you" and not s.has("from"):
 		var fl: Dictionary = navy().fleets[clampi(int(s.fleet), 0, navy().fleets.size() - 1)]
@@ -1041,8 +1039,6 @@ func salvage(wi: int, x: Dictionary):
 	g.S.stats["salvaged"] = int(g.S.stats.get("salvaged", 0)) + 1
 	if g.get("salvage") != null:
 		g.salvage.on_wreck(x)
-	if g.get("goals") != null:
-		g.goals.on_salvage(float(c.cost), x.p if not g.smoke else null)
 	var fac := str(x.fac)
 	var n2 := navy()
 	var gain := 2 if SIZE[str(x.cls)] in ["heavy", "capital"] else 1

@@ -1,0 +1,14 @@
+{
+ "name": "vx_line_works_open_2",
+ "voxel": 1.5,
+ "w": 122,
+ "h": 278,
+ "pad": 1,
+ "depth": 62,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "piece": 2,
+ "pieces": 5,
+ "anchors": {},
+ "parts": {}
+}

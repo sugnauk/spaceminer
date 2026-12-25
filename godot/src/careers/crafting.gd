@@ -794,8 +794,6 @@ func finish(j: Dictionary):
 	tr.push_front(str(j.key))
 	st()["tray"] = tr.slice(0, TRAY_MAX)
 	g.notify("Crafted: " + msg, Color("#8fe07a"))
-	if str(b.kind) != "part" and g.get("goals") != null and g.goals.has_method("add_xp"):
-		g.goals.add_xp((float(j.worth) if j.has("worth") else craft_cost(b, int(j.get("hull", g.S.hull_id)))) / 12.0)
 
 ## The last things made, newest first (blueprint keys).
 func tray() -> Array:

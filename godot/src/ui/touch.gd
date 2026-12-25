@@ -698,6 +698,16 @@ class Foot extends Control:
 			reach = float(r.stats().get("range", reach))
 		var best = null
 		var best_s := INF
+		var gold: Array = r.duel.lures() if "duel" in r else []      # a boss's targets come before the boss
+		for q in gold:
+			var to: Vector2 = (q.p as Vector2) - p
+			var ang := 0.0 if dir == Vector2.ZERO else absf(dir.angle_to(to))
+			var sc := to.length() * (1.0 + ang * 3.0)
+			if ang <= cone and to.length() <= reach and to.length() > 1.0 and sc < best_s:
+				best_s = sc
+				best = q
+		if best != null:
+			return best
 		for e in r.enemies:
 			if bool(e.get("dead", false)):
 				continue

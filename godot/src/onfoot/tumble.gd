@@ -1,7 +1,7 @@
 extends RefCounted
 ## The dodge roll as a real tumble: you drop to a knee, go over your shoulder
 ## tucked up in a ball, and come up on a knee again. Looks only: how far and
-## how long you roll is derelict.gd's (ROLL_T, ROLL_SPEED).
+## how long you roll is rolls.gd's.
 ##
 ## Nothing is drawn frame by frame. The whole stack of models that makes a
 ## person (personal.gd draw()) is put as if they were upright, then over()
@@ -28,8 +28,11 @@ static func angle(u: float) -> float:
 
 ## The height you stand at, so that what is lowest just touches the floor.
 static func lift(u: float) -> float:
-	var a := angle(u)
-	return (Vector2(LONG * cos(a), DEEP * sin(a)).length() - MID.z) * PX + HOP * sin(PI * u)
+	return rest(angle(u)) + HOP * sin(PI * u)
+
+## The same for somebody a radians over, tumbling or knocked flat.
+static func rest(a: float) -> float:
+	return (Vector2(LONG * cos(a), DEEP * sin(a)).length() - MID.z) * PX
 
 ## The chest with its cape or coat as it was modelled: cloth.gd's own swings
 ## from upright shoulders.

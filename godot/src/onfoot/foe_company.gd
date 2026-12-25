@@ -291,7 +291,7 @@ func _move(e: Dictionary, tg: Dictionary, d: Vector2, sp: float, dt: float):
 			_stop(e)
 			e.p = s.clear_spot(e.p)
 			e.next = 1.4
-			if _you(tg) and s.player.p.distance_to(e.p) < 24.0 and float(s.player.roll) <= 0.0 and pinned_by().is_empty():
+			if _you(tg) and s.player.p.distance_to(e.p) < 24.0 and pinned_by().is_empty() and not s.rolls.dodged():
 				_go(e, "pin")
 				e.on = (e.p - s.player.p).angle() if e.p.distance_to(s.player.p) > 2.0 else float(s.player.face) + PI
 				e.p = s.player.p + Vector2.from_angle(float(e.on)) * 15.0

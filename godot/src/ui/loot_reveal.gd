@@ -1,6 +1,7 @@
 extends HFlowContainer
 ## The things in the crate, body or box you're searching, a card each
-## (inv_screen.gd container_strip()). In a crate you've just opened they are
+## (inv_screen.gd container_strip()). In a crate you've just opened, and on
+## any body you haven't searched (your own body box is never covered), they are
 ## covered (entries carry "hid", crate_loot.gd cover()): the search goes
 ## through them one at a time, best last, and lingers longer the rarer the
 ## thing under the cover is. A card turns over with its tier's flash and note,

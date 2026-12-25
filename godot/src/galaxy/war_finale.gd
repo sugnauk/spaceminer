@@ -481,7 +481,7 @@ func _lure(e: Dictionary, x: Dictionary, dt: float):
 		x.st = "burn"
 		if not g.smoke:
 			g.progress.show_banner("ALL SHIPS, FIRE", "", COL, 4)
-			g.audio.play("sw_cannon", g.S.player, 3.0)
+			g.audio.play("sw_capital", g.S.player, 3.0)
 			g.flash(Color("#fff0d0"), 0.4)
 	boom_t -= dt
 	var all: Array = g.battle.ships(e, str(e.foe))

@@ -100,6 +100,23 @@ def torso(k):
     return worn(m, 3)
 
 
+def vent(s):
+    """A steam vent off the furnace, on her shoulder: a fat brass pot with a
+    slotted cap. Pivot: its foot. s: which side its elbow turns in from."""
+    m = Model(16, 18, 18)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y)
+    m.bar((0, -6.0 * s, 2.4), (0, 0, 2.4), 1.8, IR2)
+    m.fill((r < 4.4) & (Z > 0.6) & (Z < 11), BR)
+    for z in (1.4, 5.8, 10.4):
+        m.fill((r < 5.1) & (np.abs(Z - z) < 0.8), IR)
+    m.fill((r < 3.6) & (Z > 10) & (Z < 13), DA)
+    for i in range(4):
+        m.bar((3.4 * np.cos(i * 1.57 + 0.8), 3.4 * np.sin(i * 1.57 + 0.8), 11), (3.4 * np.cos(i * 1.57 + 0.8), 3.4 * np.sin(i * 1.57 + 0.8), 14), 0.8, IR2)
+    m.fill((r < 4.8 - (Z - 13.4) * 0.9) & (Z > 13.4) & (Z < 16.4), BR2)
+    return worn(m, 7)
+
+
 def cab(empty):
     """The roll cage, and Kell strapped in under it. Her own middle is the
     model's: the pivot is the seat's foot."""
@@ -593,7 +610,7 @@ def floor():
     return m
 
 
-PARTS = {"torso_0": lambda: torso(0), "torso_1": lambda: torso(1), "head_0": lambda: cab(0), "head_1": lambda: cab(1), "hips": hips, "pad": pad, "arm": arm, "fore": fore,
+PARTS = {"vent_l": lambda: vent(-1), "vent_r": lambda: vent(1), "torso_0": lambda: torso(0), "torso_1": lambda: torso(1), "head_0": lambda: cab(0), "head_1": lambda: cab(1), "hips": hips, "pad": pad, "arm": arm, "fore": fore,
          "fist": fist, "thigh": thigh, "shin": shin, "foot": foot, "hammer_0": lambda: hammer(0), "hammer_1": lambda: hammer(1), "claw_0": lambda: claw(0), "claw_1": lambda: claw(1),
          "mould": mould, "mould_x": lambda: mould(True), "quench": quench, "quench_x": lambda: quench(True), "stamp": stamp, "stamp_bed": stamp_bed,
          "ladle_0": lambda: ladle(0), "ladle_1": lambda: ladle(1), "furnace_0": lambda: furnace(0), "furnace_1": lambda: furnace(1), "names": names,

@@ -98,8 +98,6 @@ func chart(si: int) -> bool:
 	st().charted[str(si)] = float(g.S.play_time)
 	st().data = float(st().data) + CHART_VALUE * (1.0 + 0.1 * float(g.galaxy.sys(si).get("rank", 0))) * g.pay.found_mult()
 	g.notify("Charted %s: exploration data logged" % str(g.galaxy.sys(si).name), Color("#7fd3ff"))
-	if g.goals:
-		g.goals.add_xp(250.0)
 	g.bus.emit_event("scanned", {"by": "you", "wi": g.universe.station_planet(si), "charted": si})
 	return true
 

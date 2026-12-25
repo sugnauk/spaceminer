@@ -40,6 +40,7 @@ extends Node2D
 ## for the bounty. Leaving hands what you took back to boarding.on_leave().
 
 const Cast := preload("res://src/onfoot/cast.gd")
+const HitShape := preload("res://src/core/hit_shape.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -50,6 +51,7 @@ const Suits := preload("res://src/onfoot/suits.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
+const LineDead := preload("res://src/stations/line_dead.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
@@ -76,6 +78,7 @@ const FoeRobots := preload("res://src/onfoot/foe_robots.gd")
 const FoeWreckers := preload("res://src/onfoot/foe_wreckers.gd")
 const FoeCompany := preload("res://src/onfoot/foe_company.gd")
 const Duel := preload("res://src/onfoot/duel.gd")
+const Rolls := preload("res://src/onfoot/rolls.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const ArcPairs := preload("res://src/onfoot/arc_pairs.gd")
 const Powers := preload("res://src/onfoot/powers.gd")
@@ -86,6 +89,7 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
 const SiteDepth := preload("res://src/stations/site_depth.gd")
 const SiteOffer := preload("res://src/stations/site_offer.gd")
+const SiteRob := preload("res://src/stations/site_rob.gd")
 
 const T := 24.0
 const V := 1.5
@@ -101,9 +105,6 @@ const SHIP_SLOT := 56                 # the ship floorplan's hull tint (ship_lay
 const NAV_FINE := 8.0                 # ship mode: nav cell size, centred on tile edges
 const ZOOM := 3.4
 const SPEED := 112.0
-const ROLL_T := 0.32
-const ROLL_CD := 0.9
-const ROLL_SPEED := 300.0
 const STANCE_T := 2.0            # v0.83.1 the weapon stays up this long after a shot
 const OUT_T := 6.0               # and in your hands, muzzle down, this long after that
 const FIGHT_R := 460.0           # a hostile this close who has seen you keeps it up
@@ -283,6 +284,7 @@ var brood = Brood.new(self)          # the Vharr's own soldiers (brood.gd)
 var robots = FoeRobots.new(self)     # old security machines (foe_robots.gd)
 var wreckers = FoeWreckers.new(self)   # the Wreckers' specialists (foe_wreckers.gd)
 var company = FoeCompany.new(self)   # company security's specialists (foe_company.gd)
+var rolls = Rolls.new(self)          # the dodge roll: how far, how safe, what a close one pays (rolls.gd)
 var duel = Duel.new(self)            # a boss you have to learn (duel.gd)
 var gfx = GunFx.new(self)   # each gun's own blast, round, hit and handling (gun_fx.gd)
 var tricks = GunTricks.new(self)   # what each gun of yours can do (gun_tricks.gd)
@@ -385,6 +387,10 @@ func setup(game, o := {}):
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
+	if plan.has("calm_r"):             # and nobody inside what was set down after them
+		for e in enemies:
+			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):
+				e.p = clear_spot(e.p)
 	relight()
 	floor_layer = make_floor()
 	floor_layer.calm = true
@@ -433,7 +439,9 @@ func setup(game, o := {}):
 
 ## The baked picture everything stands on (planets/high_place.gd has its own).
 func make_floor() -> Node2D:
-	return Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
+	var b = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
+	b.thin = true
+	return b
 
 func stats() -> Dictionary:
 	return g.personal.gun_stats(g.personal.gun())
@@ -474,7 +482,7 @@ func site_theme() -> String:
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -483,7 +491,7 @@ func generate():
 	start_room = int(plan.start)
 	goal_room = int(plan.goal)
 	# the goal room is what the job is about
-	var gk: String = {"vault": "vault", "core": "server", "assassin": "office", "raid": "command", "strike": "command"}.get(str(mission.type), "")
+	var gk: String = {"vault": "vault", "core": "server", "assassin": "office", "raid": "command", "strike": "command", "rob": "server" if site_theme() == "facility" else "store"}.get(str(mission.type), "")
 	if gk != "":
 		plan.rooms[goal_room].kind = gk
 	exit_p = room_centre(start_room) if not plan.has("exit") else plan.exit
@@ -771,12 +779,17 @@ func build():
 			continue
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
-	if art() != null:
+	if art() != null and str(mission.type) != "defend":
 		# a small place is still held by a proper crew
 		var posts := side_rooms() + [goal_room]
 		for k in range(CREW_MIN - enemies.size()):
 			var i: int = posts[k % posts.size()]
 			spawn_enemy(room_centre(i) + Vector2.from_angle(rng.randf() * TAU) * T * 2.0, i)
+		if plan.has("calm_r"):         # an open deck (line_dead.gd): nobody at the door, fewer in all
+			enemies = enemies.filter(func(e): return e.p.distance_to(exit_p) > float(plan.calm_r) * T)
+			while enemies.size() > int(plan.crew_max):
+				var far: Array = enemies.filter(func(e): return int(e.get("room", -1)) != goal_room)
+				enemies.erase(far[rng.randi() % far.size()] if not far.is_empty() else enemies.back())
 	# objective
 	var gp := room_centre(goal_room)
 	match str(mission.type):
@@ -797,6 +810,8 @@ func build():
 			b.dmg = float(foe.dmg) * 1.5
 			b.name = str(mission.get("boss", "The boss"))
 			g.bosses.fit(b, mission)
+		"rob":
+			objective = {"kind": "rob", "p": gp, "done": false, "taken": false}      # site_rob.gd
 		"raid", "strike":
 			# plant a charge on three relay cores: the goal room and two more
 			var spots: Array = [gp]
@@ -975,7 +990,7 @@ func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func _process(dt: float):
 	if g == null:
 		return
-	dt = duel.slow(feel.slow(dt))
+	dt = rolls.slow(feel.slow(dt))
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -1001,6 +1016,7 @@ func _process(dt: float):
 	robots.step(dt)
 	wreckers.step(dt)
 	company.step(dt)
+	rolls.step(dt)
 	duel.step(dt)
 	tricks.step(dt)
 	pair.step(dt)
@@ -1020,6 +1036,7 @@ func _process(dt: float):
 	SiteFinale.step(self, dt)
 	SiteOffer.step(self, dt)
 	SiteRun.step(self, dt)
+	SiteRob.step(self)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -1149,9 +1166,8 @@ func step_player(dt: float):
 	# still moving.
 	var dir: Vector2 = Gait.ease_move(player, raw, dt)
 	player.stick_aim = stick.length() > 0.2
-	if float(player.roll) > 0.0:
-		player.roll = float(player.roll) - dt
-		p = move(p, player.roll_dir * ROLL_SPEED * dt, 7.0)
+	if rolls.busy():
+		p = rolls.move(p, dt)
 	else:
 		player.moving = dir.length() > 0.02
 		if player.moving:
@@ -1306,7 +1322,7 @@ func player_pose() -> String:
 	return "idle" if hold == "" else hold
 
 func player_bob(pose: String) -> float:
-	if float(player.roll) > 0.0:
+	if rolls.busy():
 		return acts.Tumble.lift(acts.rolled())
 	if pose.begins_with("act:"):
 		return (Gait.bounce(float(player.walk), true, 0.5) if player.moving and not pair.flying_high() else 0.0) + might.lift() + pair.lift()
@@ -1369,24 +1385,22 @@ func _unhandled_input(e: InputEvent):
 					swapped()
 				break
 
-## A fight you learn: rolls come sooner, and one asked for early still comes.
+## A fight you learn, where every close dodge slows time.
 func quick_rolls() -> bool:
 	return duel.live()
 
 func roll():
 	if duel.holds():
 		return
-	if quick_rolls() and (float(player.roll) > 0.0 or float(player.roll_cd) > 0.0):
-		duel.keep_roll = Duel.ROLL_KEEP      # asked for a little early: it comes as soon as it can
+	if rolls.busy():
+		rolls.keep = Rolls.KEEP      # asked for a little early: it comes as soon as it can
 		return
-	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0 or SiteOffer.laden(self):
+	if SiteOffer.laden(self):
 		return
 	if not spend_dodge(g.personal.ROLL_STAMINA):
 		return
 	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
-	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
-	player.roll = ROLL_T
-	player.roll_cd = ROLL_CD if not quick_rolls() else Duel.ROLL_CD
+	rolls.begin(dir.normalized() if dir.length() > 0.1 else aim)
 
 ## Reload from your spare magazines (shops stage 2): the gun is topped up
 ## when the reload ends, a part-used magazine kept for the next one. With
@@ -1487,6 +1501,8 @@ func step_gun(gs: Dictionary, dt: float):
 ## rounds burst_gap apart then waits; the LMG spins up from rate0 to rate
 ## over spin_t of held fire; a charge gun's capacitor fills between shots.
 func fire() -> bool:
+	if rolls.busy():
+		return false
 	if pair.out:
 		return pair.attack()
 	if might.busy():
@@ -1585,7 +1601,7 @@ func grenades() -> int:
 
 ## Throw one of your grenades (the kind you picked, boosts.gd) at the cursor (ahead of you on a pad).
 func grenade() -> bool:
-	if grenades() <= 0 or dead or float(player.roll) > 0.0:
+	if grenades() <= 0 or dead or rolls.busy():
 		if grenades() <= 0 and t - float(player.get("nade_warn", -9.0)) > 2.0:
 			player.nade_warn = t
 			g.notify("The Bloom pack is growing a new flower: %d seconds" % ceili(g.boosts.grow) if g.boosts.nade() == "bloom" else g.controls.fill("No %ss: field supplies shops sell them, and {nade_next} changes grenade" % g.boosts.nade_name(g.boosts.nade()).to_lower()), Color("#ffb347"))
@@ -1733,7 +1749,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	for e in enemies:
 		if e.dead:
 			continue
-		var dd: float = e.p.distance_to(p)
+		var dd: float = maxf(0.0, e.p.distance_to(p) - maxf(0.0, HitShape.girth(e, p) - HitShape.BODY))
 		if dd < r and los(p, e.p):
 			e.stagger = STAGGER
 			e.shield_down = SHIELD_DOWN
@@ -1743,6 +1759,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	wild_blast(p, r, dmg)
 	if by_player:
 		SiteRun.blast(self, p, r)
+		duel.burst(p, r, dmg)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
 		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6) * (1.0 - g.personal.perk("blast")), p, true)
@@ -1792,7 +1809,7 @@ func _move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func melee() -> bool:
 	if pair.toggle() or might.press():
 		return false
-	if melee_cd > 0.0 or dead or float(player.roll) > 0.0:
+	if melee_cd > 0.0 or dead or rolls.busy():
 		return false
 	melee_cd = float(MELEE.cd)
 	g.audio.play("clamp", Vector2.ZERO, -2.0)
@@ -1801,7 +1818,7 @@ func melee() -> bool:
 		if e.dead:
 			continue
 		var d: Vector2 = e.p - player.p
-		if d.length() > float(MELEE.r) + 8.0 + float(e.get("r", 10.0)) - 10.0 or absf(angle_difference(aim.angle(), d.angle())) > float(MELEE.arc):
+		if d.length() > float(MELEE.r) + 8.0 + HitShape.girth(e, player.p) - HitShape.BODY or absf(angle_difference(aim.angle(), d.angle())) > float(MELEE.arc):
 			continue
 		hit = true
 		# a takedown: an enemy that hasn't seen you, struck from behind
@@ -1834,7 +1851,10 @@ func alert_near(p: Vector2, r: float, room := -1):
 
 ## air: drone fire and blasts, which cover doesn't stop.
 func hurt_player(dmg: float, from: Vector2, air := false):
-	if dead or float(player.roll) > 0.0 or duel.calm():
+	if dead or duel.calm():
+		return
+	if rolls.going():
+		rolls.missed(dmg, from)
 		return
 	if g.get("devmode") != null and g.devmode.god():
 		return                     # developer mode god mode
@@ -2369,6 +2389,8 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		if dmg < 0.0:
 			return
 		blast = true                           # its own plate decides, not what it stands behind
+	elif mine:
+		dmg *= rolls.bonus()
 	var full := dmg
 	if not blast and shielded(e, from):
 		dmg *= SHIELD_PASS
@@ -2435,6 +2457,8 @@ func leave_body(e: Dictionary):
 	if not its.is_empty() and not e.has("kept") and g.boosts.buff("luck") > 0.0 and rng.randf() < g.boosts.buff("luck"):
 		its = merge(its + body_loot(e))        # a lucky streak (boosts.gd)
 	its.append_array(g.bosses.spoils(e, mission))
+	if not e.has("kept"):                  # a robot that got up again keeps what you found on it found
+		its = CrateLoot.cover(its)         # searched one find at a time, like a crate
 	if not its.is_empty():
 		drops.append({"p": e.p, "wreck": int(e.get("n", -1)), "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else special(e) if special(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
@@ -2460,11 +2484,14 @@ func step_bullets(dt: float):
 			tricks.steer(b, dt)
 		var np: Vector2 = b.p + b.v * dt
 		b.life = float(b.life) - dt
+		if b.player and duel.learn and duel.shot(b, np):
+			b.life = -1.0
+			continue
 		# launcher rounds: burst where they land, on a wall or on a body
 		if b.get("nade", false):
 			var hit_body := false
 			for e in enemies:
-				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < float(e.get("r", 10.0)):
+				if not e.dead and HitShape.on_line(HitShape.foe(e), b.p, np):
 					hit_body = true
 					break
 			hit_body = hit_body or wild_hit(b.p, np)
@@ -2503,7 +2530,7 @@ func step_bullets(dt: float):
 		if b.player:
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
-				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < float(e.get("r", 10.0)):
+				if not e.dead and not (b.get("hits", []) as Array).has(ei) and HitShape.on_line(HitShape.foe(e), b.p, np):
 					hurt_enemy(e, float(b.dmg) * tricks.hit(b, e), b.get("from", player.p), false, not b.has("from"))
 					if not b.has("from"):
 						pair.fed(float(b.dmg))
@@ -2512,8 +2539,9 @@ func step_bullets(dt: float):
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not e.has("duel") and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
 					sparks.append({"p": e.p, "t": 0.12, "col": b.col})
-					if not gfx.hit(str(b.get("gun", "")), e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H):
-						acts.splash(e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H)
+					var skin: Vector2 = e.p - (b.v as Vector2).normalized() * (HitShape.girth(e, e.p - b.v) - 4.0 if not e.has("r") else 6.0)
+					if not gfx.hit(str(b.get("gun", "")), skin, (b.v as Vector2).angle(), GUN_H):
+						acts.splash(skin, (b.v as Vector2).angle(), GUN_H)
 					if float(b.get("leech", 0.0)) > 0.0:
 						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
 					# a charged Arc-9 slug punches through
@@ -2531,7 +2559,7 @@ func step_bullets(dt: float):
 		else:
 			if b.has("rv"):
 				for e2 in enemies:
-					if not e2.dead and bool(e2.get("rival", false)) != bool(b.rv) and Geometry2D.get_closest_point_to_segment(e2.p, b.p, np).distance_to(e2.p) < 10.0:
+					if not e2.dead and bool(e2.get("rival", false)) != bool(b.rv) and HitShape.on_line(HitShape.foe(e2), b.p, np):
 						hurt_enemy(e2, float(b.dmg), b.from, false, false)
 						b.life = -1.0
 						break
@@ -2876,6 +2904,8 @@ func check_objective():
 			objective.done = crew.following and crew.p.distance_to(exit_p) < 60.0
 		"raid":
 			objective.done = charges_left() == 0
+		"rob":
+			objective.done = SiteRob.done(self)
 		"defend" when not CrewSite.timed(self):
 			objective.done = int(objective.wave) >= int(objective.waves) and alive() == 0
 		"hostage":
@@ -2891,7 +2921,7 @@ func check_objective():
 				for e in enemies:
 					if e.get("vip", false) and e.dead and not e.get("escaped", false):
 						objective.done = true
-						g.ground.crime(mission)
+						SiteRob.took(self)
 		"escort":
 			objective.done = not objective.failed and str(objective.stage) == "return" and vip.p.distance_to(exit_p) < 60.0
 	if objective.done:
@@ -2934,6 +2964,8 @@ func objective_text() -> String:
 			return "Find the vault and crack it (E)"
 		"rescue":
 			return "Lead the crew to the airlock" if crew.following else "Find the trapped crew (%s to free them)" % g.controls.prompt("interact")
+		"rob":
+			return SiteRob.text(self)
 		"raid":
 			return "Plant charges on the relay cores: %d of %d left (%s)" % [charges_left(), (objective.charges as Array).size(), g.controls.prompt("interact")]
 		"defend":
@@ -3064,7 +3096,7 @@ func update_near():
 			elif tag_room(cg) <= 0:
 				prompt = "%d %s: no room in your hold" % [int(cg.n), nm]
 			else:
-				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [int(cg.n), nm]
+				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [mini(int(cg.n), tag_room(cg)) if cg.has("stash") else int(cg.n), nm]
 			return
 	SiteOffer.last(self)
 
@@ -3090,9 +3122,11 @@ func interact():
 			if objective.kind == "vault":
 				var vi: Array = CrateLoot.cover(vault_loot())
 				drops.append({"p": objective.p + Vector2(0, 22), "items": vi, "kind": "body", "name": "The vault", "hint": "What you left in it.", "ask": "Search the vault"})
-				open_loot("THE VAULT", "Relic gear. Take what fits; the alarm is already ringing.", vi)
-			g.ground.crime(mission)
-			raise_alarm()
+				open_loot("THE VAULT", "Relic gear. Take what fits, and get out before anyone notices.", vi)
+			if bool(mission.get("illegal", false)):
+				SiteRob.took(self)
+			else:
+				raise_alarm()
 		"crew":
 			crew.following = true
 			g.notify("The crew is following you: get them to the airlock", Color("#8fe07a"))
@@ -3100,6 +3134,7 @@ func interact():
 			plant(near.c)
 		"hostage":
 			near.h.following = true
+			SiteRob.took(self)
 			g.notify("%s is free and following you" % str(near.h.name), Color("#8fe07a"))
 		"revive":
 			revive(near.a)
@@ -3453,6 +3488,7 @@ func loot_demo():
 	if blocked(dp, 6.0):
 		dp = player.p + Vector2(22, -10)
 	drops.append({"p": dp, "items": [{"k": "gun:rifle:1", "n": 1}, {"k": "suit:helmet:scav", "n": 1}, {"k": "tags", "n": 2}], "kind": "body", "name": "Bandit"})
+	CrateLoot.cover(drops.back().items)
 	match what:
 		"crate":
 			if not crates.is_empty():
@@ -3504,6 +3540,10 @@ func gen_cargo():
 	if ship_mode:
 		gen_ship_cargo()
 		return
+	_gen_loose()
+	SiteRob.lay(self)
+
+func _gen_loose():
 	if SiteBeam.applies(self):
 		return
 	var cr := RandomNumberGenerator.new()
@@ -3620,11 +3660,15 @@ func tag_room(cg: Dictionary) -> int:
 
 ## You point, they carry: tag a stack and the next free robot fetches it.
 func tag_cargo(cg: Dictionary) -> bool:
+	if not cg.tagged and not cg.gone:
+		SiteRob.split(self, cg)
 	if cg.tagged or cg.gone or tag_room(cg) < int(cg.n):
 		if not cg.tagged and not cg.gone:
 			g.notify("No room in your hold for that", Color("#ff8a4a"))
 		return false
 	cg.tagged = true
+	if cg.has("stash"):
+		SiteRob.took(self)
 	haul_jobs.append(cg)
 	if bots.is_empty():
 		spawn_bots()
@@ -3754,9 +3798,12 @@ func bot_arrived(b: Dictionary):
 	else:
 		var id := str(j.k).substr(6)
 		var put: int = g.hold.load_units(id, int(j.n))
-		if not mission.get("hauled") is Array:
-			mission["hauled"] = []
-		mission.hauled.append(int(j.i))
+		if j.has("stash"):
+			SiteRob.stowed(self, j, put)
+		else:
+			if not mission.get("hauled") is Array:
+				mission["hauled"] = []
+			mission.hauled.append(int(j.i))
 		var nm: String = g.hold.item_info(id).name
 		if put > 0:
 			g.notify("Loader robot stowed %d %s in your hold" % [put, nm], Color("#56d8ff"))
@@ -3932,6 +3979,8 @@ func _dying(p: Vector2) -> bool:
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
+	if art() != null and theme() != "derelict":
+		return art().lamp_at(p)          # company sites and outposts have their power
 	match theme():
 		"ship":
 			if DeadShip.applies(self):
@@ -4118,7 +4167,10 @@ func draw_room(v):
 	for cg in cargo:
 		if not cg.gone and visible_at(cg.p, 30.0):
 			var hl2 := 0.3 if near is Dictionary and near.get("cg") == cg else 0.0
-			v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), deck_z, cg.p.y)
+			if cg.has("stash"):
+				v.put(CargoFx.hold_crate(str(cg.stash), str(cg.size)), cg.p, 0.0, 1.0, CargoFx.tint(str(cg.stash), hl2), deck_z, cg.p.y)
+			else:
+				v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), deck_z, cg.p.y)
 			if cg.tagged:
 				v.put("vx_act_tag", cg.p, t * 1.8, 0.7, Color(0, 0, 0, 1), deck_z + 26.0 + sin(t * 4.0) * 1.5, cg.p.y + 0.3)
 				v.add_light(cg.p, 18.0, 40.0, Color(0.35, 0.9, 1.0), 0.7)
@@ -4198,6 +4250,7 @@ func draw_room(v):
 	elif not dead:
 		var pose := player_pose()
 		var lift := deck_z + player_bob(pose)
+		rolls.draw(v)
 		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, player.p.y + 0.1, pose, player_look(), feel.your_kick(), acts.spin())
 	else:
 		g.personal.draw(v, player.p, float(player.face), deck_z, player.p.y + 0.1, "act:work1:kneel", player_look())
@@ -4247,6 +4300,13 @@ func ground_lift(_p: Vector2) -> float:
 func draw_enemy(v, e: Dictionary):
 	if duel.owns(e):
 		return                             # duel.gd draws it
+	var over: float = rolls.fallen(e)
+	if over > 0.0:
+		rolls.lay(v, e, over, draw_up.bind(v, e))
+	else:
+		draw_up(v, e)
+
+func draw_up(v, e: Dictionary):
 	var z := ground_lift(e.p)
 	var tn := Color(0, 0, 0.6 * float(e.hit), 1)
 	var role := str(e.get("role", ""))
@@ -4465,7 +4525,7 @@ func hud_tiles() -> Array:
 	var out: Array = [
 		{"icon": "grenade", "name": "Grenade" if g.boosts.nade() == "frag" else g.boosts.nade_name(g.boosts.nade()).get_slice(" ", 0), "col": Color("#8fe07a") if g.boosts.nade() == "frag" else Color(str(g.boosts.ITEMS[g.boosts.nade()].col)), "key": c.label("grenade"), "count": str(n), "dim": n <= 0},
 		{"icon": "melee", "name": "Strike", "col": Style.CYAN, "key": c.label("melee"), "cd": snappedf(melee_cd / float(MELEE.cd), 0.1)},
-		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / ROLL_CD, 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
+		{"icon": "roll", "name": "Roll", "col": Style.CYAN, "key": c.label("roll"), "cd": snappedf(clampf(float(player.roll_cd) / rolls.whole(), 0.0, 1.0), 0.1), "dim": stam < g.personal.ROLL_STAMINA}]
 	if pair.key != "":
 		out.remove_at(1)
 		out.append_array(pair.tiles())

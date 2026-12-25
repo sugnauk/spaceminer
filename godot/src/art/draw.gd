@@ -136,6 +136,7 @@ func draw_world(node):
 	if g.get("dogfight") != null:
 		g.dogfight.draw(self, wi)
 	g.contraband.draw(self, wi)
+	g.watch.draw(self, wi)
 	g.salvage.draw(self, wi)
 	g.life.draw(self)
 	g.roles.draw(self, wi)
@@ -777,8 +778,6 @@ func draw_grinder_readouts(w: Dictionary):
 			lines.append(["+" + g.fmt(float(ty.cr)) + " CR", Color("#ffd27a")])
 		if int(ty.stock) > 0:
 			lines.append(["+" + str(int(ty.stock)) + " to stock", Color("#9fe8ff")])
-		if float(ty.get("xp", 0.0)) > 0.0:
-			lines.append(["+" + str(int(ty.xp)) + " XP", Color("#7fe6ff")])
 		var wpx := 168.0
 		var hpx := 30.0 + 20.0 * lines.size() + (14.0 if queued > 0 else 4.0)
 		var r := Rect2(Vector2(-wpx * 0.5, 10.0), Vector2(wpx, hpx))
@@ -812,30 +811,6 @@ func draw_development(w: Dictionary, wi: int):
 				ci.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color("#5a6a7a"))
 				if fmod(g.time + k * 0.2, 2.0) < 0.2:
 					ci.draw_circle(p, 6.0, Color(1, 0.4, 0.4, 0.6))
-	if c >= 0.75:
-		var hub := dev_hub(wi)
-		if visible(hub, 150):
-			label(hub + Vector2(0, 50), "COMMERCIAL HUB", Color("#ffd08a"))
-
-func dev_hub(wi: int) -> Vector2:
-	var R := float(g.db.planets[wi].radius)
-	if g.base_hull.on(wi):
-		if g.harbour.sections() > 0:       # between the base and its harbour
-			var l: Dictionary = g.harbour.view.layout()
-			return l.c + Vector2.from_angle(-PI / 3.0) * (l.r - 150.0)
-		return Vector2(720, 340)           # clear of your base as it grows
-	return Vector2(R * 0.32, -R * 0.22)
-
-## Voxel pass of the planetary transformation: the commercial hub's trade
-## port. (The decorative shuttles that flew in and out of the world's centre,
-## right through your home base, were removed: real traffic covers this.)
-func draw_development_voxel(v):
-	var wi := int(g.S.current)
-	var c: float = g.rocks.development(wi)
-	if c >= 0.75 and v.has_sprite("vx_struct_tradeport"):
-		var hub := dev_hub(wi)
-		if visible(hub, 150):
-			v.put("vx_struct_tradeport", hub, 0.0, 1.6)
 
 ## Logistics overlay: assignments, routes, structure status and sectors.
 func draw_overlay(w: Dictionary, wi: int):

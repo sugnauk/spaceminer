@@ -97,11 +97,21 @@ func board():
 	g.S.current = g.sites.planet_of(st)
 	g.sites.enter(str(st.key), 0, {})
 
+## Two groups of its small animals by you, as they are once a fight has gone on a while.
+func _herd(h):
+	for a in h.lookouts.all:
+		if h.awake() and a.has("set") and int(a.set) < 2 and str(h.lookouts.info.way) != "crown":
+			var c: Vector2 = room.player.p + Vector2(-95 if int(a.set) == 0 else 90, 45 if int(a.set) == 0 else -40)
+			a.p = c + Vector2.from_angle(float(a.ph)) * 34.0
+			a.home = c
+			a.to = a.p
+
 func setup():
 	room = game.sites.scene()
 	room._dev_storm = 0.0
 	var h = room.giant
 	w = h.beast
+	_herd.call_deferred(h)
 	if kind != "worm":
 		call("_setup_" + kind, h)
 		return

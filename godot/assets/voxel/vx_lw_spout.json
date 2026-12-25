@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_spout",
+ "voxel": 1.5,
+ "w": 62,
+ "h": 88,
+ "pad": 1,
+ "depth": 118,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

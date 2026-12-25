@@ -21,8 +21,10 @@ extends RefCounted
 ## SURFACE_TYPES.hunt) keeps its terms in m.hunt: see terms().
 
 const Biomes := preload("res://src/planets/biomes.gd")
+const HitShape := preload("res://src/core/hit_shape.gd")
 const Beasts := preload("res://src/planets/beasts.gd")
 const HerdLife := preload("res://src/planets/herd_life.gd")
+const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
 const T := 24.0
 
 ## name, health, temper, damage a hit, and the body: [item, least, most, chance]
@@ -274,11 +276,16 @@ func hand_over() -> bool:
 func reach(a: Dictionary) -> float:
 	return float(fauna.SPEC[a.kind][6]) * a.k + 6.0
 
+## How far its body reaches towards a point (reach() is how close it has to be to bite).
+func wide(a: Dictionary, to: Vector2) -> float:
+	var h := HitShape.beast(a, reach(a))
+	return maxf(reach(a), HitShape.edge(h[1], h[2], to - (a.p as Vector2)))
+
 func on_line(p: Vector2, q: Vector2) -> Dictionary:
 	var best := INF
 	var out := {}
 	for a in fauna.beasts:
-		if a.has("hp") and not Beasts.safe(a) and a.p.distance_squared_to(p) < best and Geometry2D.get_closest_point_to_segment(a.p, p, q).distance_to(a.p) < reach(a):
+		if a.has("hp") and not Beasts.safe(a) and a.p.distance_squared_to(p) < best and HitShape.on_line(HitShape.beast(a, reach(a)), p, q):
 			best = a.p.distance_squared_to(p)
 			out = a
 	return out
@@ -289,7 +296,7 @@ func shot(b: Dictionary, q: Vector2):
 	if a.is_empty() or (b.get("wild", []) as Array).any(func(o): return is_same(o, a)):
 		return
 	var dir: Vector2 = (b.v as Vector2).normalized()
-	sc.acts.splash(a.p - dir * 6.0, dir.angle(), sc.GUN_H)
+	sc.acts.splash(a.p - dir * (wide(a, a.p - dir) - 8.0), dir.angle(), sc.GUN_H)
 	if float(b.get("knock", 0.0)) > 0.0 and float(a.max) < 120.0:
 		a.p = sc.move(a.p, dir * float(b.knock), float(fauna.SPEC[a.kind][6]))
 	hurt(a, float(b.dmg), b.get("from", sc.player.p))
@@ -305,7 +312,7 @@ func swing(r: float, arc: float, dmg: float) -> bool:
 		if not a.has("hp") or Beasts.safe(a):
 			continue
 		var d: Vector2 = a.p - sc.player.p
-		if d.length() < r + reach(a) and absf(angle_difference(sc.aim.angle(), d.angle())) < arc:
+		if d.length() < r + wide(a, sc.player.p) and absf(angle_difference(sc.aim.angle(), d.angle())) < arc:
 			hit = true
 			hurt(a, dmg, sc.player.p)
 	return hit
@@ -422,7 +429,7 @@ func _die(a: Dictionary, from: Vector2):
 ## Its body lies where it fell, to be searched.
 func lay_down(a: Dictionary, hint := ""):
 	var clean := is_clean(a)
-	sc.drops.append({"p": a.p, "items": body(a), "kind": "body", "name": a.name, "hint": hint if hint != "" else ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
+	sc.drops.append({"p": a.p, "items": CrateLoot.cover(body(a)), "kind": "body", "name": a.name, "hint": hint if hint != "" else ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
 		"who": a.name if a.alpha and not str(a.name).begins_with("Alpha") else "the " + str(a.name).to_lower(),
 		"an": {"nm": a.nm + ("_d2" if cos(a.face) < 0.0 and not a.kind in ON_BACK else "_d"), "live": a.nm, "face": a.face, "k": a.k, "t0": sc.t, "alpha": a.alpha}})
 	var spent: Array = sc.drops.filter(func(d): return d.has("an") and (d.items as Array).is_empty())
@@ -539,7 +546,7 @@ func step(a: Dictionary, dt: float) -> bool:
 				a.bit = true
 				if tg.has("who"):
 					_maim(a, tg, 1.0)
-				elif float(sc.player.roll) <= 0.0:
+				elif not sc.rolls.dodged():
 					sc.g.audio.play("beast_bite", Vector2.ZERO)
 					sc.hurt_player(float(a.dmg), a.p, true)
 			if a.t <= 0.0:
@@ -587,7 +594,7 @@ func maul(a: Dictionary, p: Vector2, r: float, k: float, arc := PI, facing := 0.
 	var there := func(q: Vector2) -> bool:
 		var d: Vector2 = q - p
 		return d.length() < r * sqrt(a.k) + 6.0 and (arc >= PI or d.length() < 8.0 or absf(angle_difference(facing, d.angle())) < arc)
-	if not sc.dead and float(sc.player.roll) <= 0.0 and there.call(sc.player.p):
+	if not sc.dead and there.call(sc.player.p) and not sc.rolls.dodged():
 		sc.hurt_player(float(a.dmg) * k, a.p, true)
 		hit = true
 	for e in sc.enemies:

@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_ear",
+ "voxel": 1.5,
+ "w": 126,
+ "h": 118,
+ "pad": 1,
+ "depth": 96,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

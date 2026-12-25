@@ -366,6 +366,7 @@ func test_city_hall():
 	for si in range(3):
 		g.progress.open_system(si)
 	g.S.unlocked = maxi(int(g.S.unlocked), fh + 1)
+	g.S.credits = 5000.0     # the landing fee
 	g.travel(fh)
 	g.landing.choose("city_forgeheart")
 	var sc = g.sites.scene()
@@ -562,25 +563,25 @@ func test_base_at_capital():
 		if int(g.base.OPTIONS[i].si) == 1:
 			ember = i
 	g.base.choose(ember)
-	ok(g.base.base_wi() == g.db.capital_planet(1), "an Ember Cut Yard start puts your base at Forgeheart, beside the station")
+	ok(g.base.base_wi() == g.db.capital_planet(1), "the Ember Cut Yard base sits at Forgeheart, beside the station")
 
-## A lawless start (Angus, 2026-12-20): a base beside Gallows Rock, where no
-## authority's law runs and the den port shares your base's space.
+## A lawless home: a base beside Gallows Rock, where no authority's law runs
+## and the den port shares your base's space.
 func test_lawless_base():
 	var at := -1
 	for i in range(g.base.OPTIONS.size()):
 		if int(g.base.OPTIONS[i].si) == g.universe.outlaw_si():
 			at = i
-	ok(at >= 0, "the base chooser offers a start at Gallows Rock")
+	ok(at >= 0, "Gallows Rock is one of the base locations")
 	var si: int = g.universe.outlaw_si()
-	ok(not (g.galaxy.owner(si) in ["concord", "rust", "vharr"]), "the lawless start is outside every faction's territory (%s)" % g.galaxy.owner(si))
+	ok(not (g.galaxy.owner(si) in ["concord", "rust", "vharr"]), "the lawless base is outside every faction's territory (%s)" % g.galaxy.owner(si))
 	ok(g.authority.key_of(si) == "syndicate" and g.authority.penalty("contraband", si).is_empty(), "no law runs there: smuggled goods are legal")
 	ok(g.base.choose(at), "you can set up the base there")
 	var wi: int = g.base.base_wi()
 	ok(wi == g.universe.outlaw_wi() and g.base.hub_kind(wi) == "hub", "the base hub sits in the outlaw port's space")
 	var dp: Dictionary = g.exchange.den_port(wi)
 	ok(not dp.is_empty() and (dp.c as Vector2).length() > 400.0, "the den port still docks beside your base, clear of its hub (%d away)" % int((dp.c as Vector2).length()))
-	ok(g.base.option_of_base().name == "Gallows Rock Hideout", "the base is named for its start")
+	ok(g.base.option_of_base().name == "Gallows Rock Hideout", "the base is named for its place")
 	for k in range(60):
 		g.sim_step(1.0)
 	ok(g.contracts_app.entries().size() > 0, "the board has work at the hideout (%d)" % g.contracts_app.entries().size())
@@ -1208,3 +1209,10 @@ func test_wildlife():
 	var lost: Array = w.beasts.filter(func(a): return a.fly <= 0.0 and Gen.blocked_tile(sc.map, Gen.tile_of(a.p)))
 	ok(lost.is_empty(), "and nobody ends up inside a cliff (%d)" % lost.size())
 	ok(w.beasts.filter(func(a): return a.kind == "bird" and a.fly <= 0.0).size() > 0, "birds come down again")
+	for skin in Wildlife.PLUMAGE:
+		ok(["_w0", "_w1", "_w2", "_w3", "_g"].all(func(q): return ResourceLoader.exists("res://assets/voxel/vx_an_fly_bird%s%s.png" % [skin, q])), "bird%s flaps and glides" % skin)
+	sc.site = g.sites.site("outpost_tradewind")              # drawn by hand: it lists no streams
+	sc.map = Gen.generate(sc.site)
+	w = Wildlife.new(sc)
+	ok(sc.map.get("gullies", []).is_empty() and w.fish.size() > 5 and w.fish.size() <= Wildlife.SHOAL_MOST, "a drawn town's water has a few small fish (%d)" % w.fish.size())
+	ok(w.fish.all(func(f): return f.run.all(func(q): return int(sc.map.nat[q.y * Gen.W + q.x]) == Gen.NAT_GULLY)), "and they stay in it")

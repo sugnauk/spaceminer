@@ -100,6 +100,32 @@ def bush(m, x, y, z, r, rnd, mats=LEAVES):
 # ============================================================ the five looks
 
 
+def porch(m, st, rnd, rib_a, rib_b):
+    """The tower's way in."""
+    s = STYLES[st]
+    # the way in, to the south: a porch two storeys high, four lift doors
+    m.box(-44, -106, 3, 44, -80, 42, s["body"])
+    m.box(-48, -113, 38, 48, -80, 43, s["dark"])
+    KI.shell_paint(m, 38, 43, s["trim"])
+    for x in range(-42, 43, 12):                             # its roof is planted, or patched
+        if st in ("white", "gilt"):
+            bush(m, x, -98, 43, 4.5, rnd)
+        else:
+            KI.round_box(m, x - 4, -103, 43, x + 4, -92, 46 + (x // 12) % 2 * 2, rib_b if x % 24 else rib_a)
+    KI.face_paint(m, -47, 47, 39, 41, s["dim"])
+    m.box(-34, -107, 27, 34, -105, 36, s["dark"])            # its board
+    for x in range(-30, 31, 6):
+        m.box(x, -107.9, 29, x + 3.4, -106, 34, s["glow"] if x % 4 else s["dim"])
+    for x in (-32, -11, 11, 32):
+        m.box(x - 8, -107, 5, x + 8, -104, 26, s["dark"])
+        m.box(x - 6.5, -106, 5, x - 0.5, -103, 24, "steel")
+        m.box(x + 0.5, -106, 5, x + 6.5, -103, 24, "steel")
+        m.box(x - 0.6, -107, 9, x + 0.6, -105, 20, s["glow"])
+    for x in (-46, 46):                                      # pillars of the porch
+        m.box(x - 3, -112, 3, x + 3, -106, 39, rib_a)
+        m.box(x - 1, -112.9, 8, x + 1, -111, 34, s["glow"])
+
+
 def build_core(st):
     """The tower's foot, as wide as the tower is from space: three drums, each
     set back from the one below, terraces on the setbacks, rows of lit
@@ -164,27 +190,7 @@ def build_core(st):
     KI.disc_slab(m, 0, 0, 34, 174, 175, s["trim"], r0=32)
     KI.disc_slab(m, 0, 0, 20, 170, 172, s["dim"], r0=16)
     KI.disc_slab(m, 0, 0, 8, 170, 173, s["glow"], r0=5)
-    # the way in, to the south: a porch two storeys high, four lift doors
-    m.box(-44, -106, 3, 44, -80, 42, s["body"])
-    m.box(-48, -113, 38, 48, -80, 43, s["dark"])
-    KI.shell_paint(m, 38, 43, s["trim"])
-    for x in range(-42, 43, 12):                             # its roof is planted, or patched
-        if st in ("white", "gilt"):
-            bush(m, x, -98, 43, 4.5, rnd)
-        else:
-            KI.round_box(m, x - 4, -103, 43, x + 4, -92, 46 + (x // 12) % 2 * 2, rib_b if x % 24 else rib_a)
-    KI.face_paint(m, -47, 47, 39, 41, s["dim"])
-    m.box(-34, -107, 27, 34, -105, 36, s["dark"])            # its board
-    for x in range(-30, 31, 6):
-        m.box(x, -107.9, 29, x + 3.4, -106, 34, s["glow"] if x % 4 else s["dim"])
-    for x in (-32, -11, 11, 32):
-        m.box(x - 8, -107, 5, x + 8, -104, 26, s["dark"])
-        m.box(x - 6.5, -106, 5, x - 0.5, -103, 24, "steel")
-        m.box(x + 0.5, -106, 5, x + 6.5, -103, 24, "steel")
-        m.box(x - 0.6, -107, 9, x + 0.6, -105, 20, s["glow"])
-    for x in (-46, 46):                                      # pillars of the porch
-        m.box(x - 3, -112, 3, x + 3, -106, 39, rib_a)
-        m.box(x - 1, -112.9, 8, x + 1, -111, 34, s["glow"])
+    porch(m, st, rnd, rib_a, rib_b)
     if st == "clan":                                         # patched plate, banners, trophies
         for _ in range(60):
             aa, z = rnd.uniform(0, math.tau), rnd.randint(8, 160)

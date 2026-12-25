@@ -2,6 +2,140 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.354.0 (2026-12-25)
+
+- Ships you watch leave the hangar are now outside when you launch: near the dock, waiting for clearance, then off to another station.
+- A ship that was about to go when you left follows you out of the same dock.
+- The insides of the ships move. Cupboards, lockers, drawers and fridges open as you walk up to them and shut behind you, with things on the shelves.
+- The helm's screens rise out of the desk, the throttle moves and the pilot's seat turns to meet you. Engine fans and the vents in the walls spin slowly in port and fast in flight.
+- Kettles rattle, medical scanners sweep, jump seats fold, lamps and plants sway, and workshop drills, lathes, saws and grinders run while you stand at them.
+- Nearly every ship has moving pieces of her own: the Halberd's shell carousel, the Castellan's clockwork, the Scrapjaw's claw, the Trawler's winch, the Bullock's cable reel, the Seneschal's merry-go-round, the Ghostrunner's smuggling hatch and many more.
+- With reduced motion on, only what you walk up to moves.
+
+## v0.353.0 (2026-12-25)
+
+- Six boss fights are rebuilt: Ivy Sorrow, the Tinman, Admiral Holt, Forgemistress Kell, Thornmother and the Crownless King.
+- Their attacks are no longer drawn on the floor beforehand. Watch how they wind up; dust and cracks then show exactly how far the blow reached.
+- During their attacks the part to shoot glows gold: an arm, a weapon, a tank, a furnace door. Break every one and the boss staggers and takes far more damage.
+- Ivy comes up out of the open grave nearest you. Stand at a grave to fill it in; leave her only one and she has to climb out.
+- The Tinman runs on fire: get his hammer to smash his coal chutes, burst his bellows, then shut the furnace doors on him.
+- Holt's wall guns can be shot to pieces and stay that way, Kell has vents on her back, and rolling under Thornmother's leap brings her down.
+- Staying far away no longer works: they come to you. Bosses also have something new to say when you try again.
+- Boss music builds from stage to stage instead of starting at full volume.
+
+## v0.352.1 (2026-12-25)
+
+- Stations, hangars and your home base need far less graphics memory in the browser version, about half as much at the worst moment, so a phone is much less likely to stop the game inside.
+- Docking on a phone or in a browser no longer lines up thousands of models to load.
+- On foot, phones let go of the pictures only space shows.
+
+## v0.352.0 (2026-12-25)
+
+- Black Market Contracts: after three regular missions a second contracts page opens, with robberies, smuggling and worse, wherever you are
+- Seven new crimes on foot, from robbing a drug crew's cave to emptying the customs lock-up
+- Stashes to steal, from a few crates to hundreds of units: your loader robots carry out what your ship can hold, and contraband now fills your whole hold
+- Take the prize without being seen and nobody is after you: no alarm, no wanted level
+- Safe stations have a ring of satellites that sees every attack inside it. They can't look into your hold
+- Customs no longer rolls dice: cutters patrol the gates and their scan range is drawn around them, so keep out of it. Big loads are seen from further off. The Vharr still search every ship
+- Selling a huge load in one place now pushes its price down much further, so spread it around
+- Ships are hit where you see them: shots at the nose, wings and stern of a warship now land, where many used to fly straight through.
+- Your own ship is hit by its real size too, so a big ship is a big target and a small one is hard to hit. Enemy rounds do a little less each to make up for it.
+- You bump into the whole length of a warship, not just its middle, and turrets fire from where they sit on the hull.
+- Robots, Vharr, raider bikes, hounds and wild animals can be hit anywhere on their bodies.
+- Corporation levels and XP are gone. They unlocked nothing, so nothing gets locked: your ships, gear, money and standing are what count.
+- Old saves load as before and keep everything else. The small credit payout for each level goes too.
+- Ship mastery stays as it was.
+- Finding a kind of ore for the first time pays three times as much, so the first minutes stay quick without level payouts.
+- Every new game now starts at one home base, Kepler Yard. You can still move your base to other systems later in your career.
+- The looks of Glacier Drift, Ember Cut and Gallows Rock are now base styles you can buy at your base planner for 15,000 CR each: walls, furniture, the shape of the rooms and the outside. Once you own a style, switching back to it is free, and it comes with you when you move.
+- The Commercial Hub beside your home base and at other capital planets is gone: you could never dock there.
+- Shop counters, tills and food counters now stand at a proper height beside the people using them.
+
+## v0.351.0 (2026-12-25)
+
+- Broadside: a card you click no longer sticks to the mouse or gets left on top of the table. Click a card, then click a ship to play it.
+- Broadside: you can hold up your next card while the other player thinks, and a click beside a ship's page closes it.
+- Broadside, the card game, now gives you two orders a turn: play cards, discard, fire a ship or swap two of your ships, in any mix.
+- Discard any cards you don't want and draw as many. The first discard of a turn is free.
+- You decide when a full ship fires, and which enemy card it shoots off.
+- Pick a ship for any battle you like, and change cards of your first hand before the match begins.
+- The computer players, the lesson and the rule book know the new rules. A match saved under the old rules is paid back.
+- The card table fills the whole screen, with felt, a leather rail and a lamp over it, and every ship shows what it does as a 3D icon. Ships fire missiles at each other.
+- With a card held up, a click on your ship plays it. It used to open the ship's page instead after you had picked your fleet.
+- Station hangars go on past the walkway now, and you can walk all of it. Every kind of station has its own: an arrivals hall round a garden for the Concord, a breakers' yard and forge for the Clans, grown chambers for the Swarm, a bazaar with an auction floor at Free Port, a garage with freight and a canteen in the colonies, and a maze of containers with a back room for the Syndicate.
+- The deck crew wander into these places, and your area map shows them.
+- The other sixteen capitals have streets of their own too, so no two capitals share a plan: a mall in Concordia, a river walk in Bankside, a canal through Ashport, dock basins in Keelyard, a walled old town in Tollmarket and more
+- Each has a busy high street, ordinary streets with real blocks of houses, and quiet back alleys
+- Company facilities have three new maps: a data centre with halls of servers, a factory building loaders on two lines, and a research campus round a garden. The old office floors still turn up now and then.
+- Mining outposts have three new maps: an open pit with benches cut down to the seam, a railhead with an ore train, and a camp strung along a ravine.
+- Easy jobs get a smaller part of these places.
+- Every body is now searched like a crate: finds are covered and turn over one at a time, best last. That goes for people, robots, the animals you skin and the giants.
+- Parts you leave on a giant stay beside it until you go, instead of being lost when you close the window.
+- Ships have new engines. Six kinds cover every hull by who built it, from WarTech's ragged afterburner to Umbra's near silence, and big ships sound lower and answer slower than small ones.
+- Your engine starts up when you launch, bites when you push the throttle, kicks on boost and runs down when you land. Flying fast has its own rush.
+- Ship guns, missiles and hits have new sounds, and capital ships have a deeper cannon of their own.
+- Most guns on foot, their reloads and enemy gunfire are rebuilt from recordings of real guns.
+- You can hear your ship move: landing gear, ramp, folding wings, turrets, docking clamps, steering jets and missiles loading, each in its maker's style.
+- The Full Run: once all three stations of the old freight line are open, bring the whole line home in one convoy. Eight ships, your own haulers among them, and a choice about who the line is for
+- The Works, The Trade House and The Gatehouse: the mission that takes each one back now plays on that station's own deck, dark, with its machines cold
+- The last station of the old freight line can be taken back: The Gatehouse, a harbour with its own lighthouse in the Narrows. Three missions, and a choice at the end
+- When you are losing a fight and nobody else is coming, its boats fly to you wherever you are. The rescue ship closes your hull while it stays beside you
+- Its hospital fills your health shots and gets hurt crew back on their feet, free. Dr. Sloane also hears where rare finds lie, and marks them on your chart one at a time
+- A third lane home: one jump from the Narrows to your base, no fuel, no toll
+- The second station of the old freight line can be taken back: The Trade House, an ore terminal with eight great silos off the Central Free Port. Three missions, and a choice at the end
+- Ore you leave in any station's storage is carried home to your base's cargo bay for free, a boat every two minutes. You still sell it yourself. Ida Penrose keeps the books, and leaves a station's ore alone if you ask
+- A second lane home: one jump from the Central Free Port to your base, no fuel, no toll
+
+## v0.350.0 (2026-12-25)
+
+- Small animals now warn you in all nine giant boss fights. They feel a blow coming and get out of its way, so watch where they run.
+- On foot: lizards round the Great worm, lopers round the Hillback, waddlers on the ice of the Ice kraken, jellies that light up under the Storm ray, small crabs round the Volcano crab, and birds in the crown of the Stiltwalker.
+- In space: a shoal swims beside the Moon worm, the Nebula leviathan and the Ring eel, and keeps to where they won't strike.
+- The dodge roll on foot has real weight: you push off hard, land with a thud, and need a moment to get up. Nothing can hurt you while you roll, but a hit can land while you get up, so pick your moment.
+- Roll at the last moment and it pays, in every fight: time slows for a beat, you get stamina back, and your shots hit harder for two seconds while you glow gold. Rolling early still keeps you safe, but earns nothing.
+- Your armour's weight sets your roll. Light suits roll far and are up at once, medium ones sit in between, and heavy ones roll short and get up slowly. Your inventory shows which one you have.
+- In heavy armour a roll knocks down the people in its way.
+- Press roll a little early and it comes as soon as you are back on your feet.
+- The birds are redrawn: gulls, jungle macaws and city pigeons with real wings, tails and feet, and they glide between wingbeats
+- Small fish now swim in the lakes, rivers and harbours of outposts and wild sites that had none
+- 22 stations each have a tower of their own, on deck and from space, instead of one shared by their whole faction
+- Clans: an armoured keep at Clan Hold, a blast furnace at Anvil, refinery stacks at Cinder, a mine's winding gear at Ironwake and a ship's bridge at Foundry
+- Concord: an ore house at Ember Verge, a glass winter garden at Glacier Drift, a domed bank at Highbank and a grand hotel with roof pools at Aurora Expanse
+- Vharr: a crown of ribs at Vharr Hive, stacked cells at Keth, grown crystal at Silith, a nursery ramp at Broodfall and a turning tower at Vharr Gate
+- Independent: a flight school at Kepler Reach, a town hall at Haven, an abbey at Eidolon Rift, a great dish at Farwatch, homes in a cooling tower at Abandoned Works, a look-out at Crossroads, a lighthouse at Pale Reach and a toll house at The Narrows
+- The Works: a repair yard shut for thirty years drifts at Abandoned Works. Three missions for Hobb Tarrant take it back, and the last one asks who it should mend
+- Open, it is a station of its own to dock at and walk through, with a plate forge, cranes over the slip, robots at work and Posy Lund at the desk
+- Posy mends any ship you own, wherever you left it, and fits the usual upgrades to it without you flying it there
+- The first lane of the old freight line runs from The Works to your home base: one jump, no fuel, no toll. Haulers and freighters you aren't flying earn on it, and the money waits at home
+
+## v0.349.1 (2026-12-25)
+
+- New versions reach the website much sooner: code is now tested once instead of three times.
+
+## v0.349.0 (2026-12-25)
+
+- Adverts are built in the game's own blocks now: neon drawings on dark panels in the capitals, block boards like the shop signs in stations and at outposts.
+- Adverts say less: a few big words, the thing itself, and who sells it.
+- Adverts in the capitals keep to the busy high streets, back alleys are nearly bare, and the neon is dimmer.
+- The giant adverts of the capitals and each station's own special have the new look too.
+- Eight capitals have streets of their own: Meridian, Anvilgate, Hearthmoor, Prism Reach, Port Mercato, Bannerhold, Kethmaw and Last Light no longer share one plan
+- Street jobs in those cities run new routes that follow their terraces and stairs
+- Those cities have a variety of streets now: a busy high street with stalls, lanterns and a crowd, ordinary streets, and quiet back alleys with washing lines and bins
+- Calmer paving and less litter, so the shops and people stand out
+- Lantern strings no longer hang in front of shop names there
+- Bartholomew, Doc Hexley, Ginger, Solenne, Fennel, Velvet and Nightshift each have a story of their own once they trust you: three missions together, and a choice at the end that changes something for good. All eleven hand-made crew have one now.
+- Follow the Bride's song from rock to rock, drive off her hunters, and stay the night to sing with her.
+- Hold a cell door on a prison ship while Doc Hexley operates, and hold Dock Four until the shift bell.
+- Win a pit fight for Ginger's bet, get Velvet away from three angry buyers, and find her deed to a moon on the moon itself.
+- Walk Nightshift's one good deed to the train, and break in for the ledger that proves it.
+- Nobody leaves your crew unless you choose it.
+- Hunger and thirst: two bars that run down slowly as you play. Above half you feel nothing; below it your health shots heal less and your stamina comes back more slowly. They never kill you.
+- Stamina for dodging and sprinting is its own thing now. It always fills to the top, and eating no longer refills it.
+- Sidestep, a new stim sold at every stim shop: your stamina comes back twice as fast for two minutes.
+- Drinks fill thirst, meals fill hunger, and soups do some of both. The bonus from your last meal and the one from your last drink now work together.
+- Ship fridges hold more in bigger ships: 12 packs each in a small ship, 18 in a medium one, 30 in a large one and 48 in a capital ship.
+- An EAT button on touch screens when you are hungry or thirsty.
+
 ## v0.348.1 (2026-12-25)
 
 - The browser version needs far less graphics memory, so it should start on an iPhone at the first try. The ships, people and buildings look the same.

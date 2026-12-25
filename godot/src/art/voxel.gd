@@ -276,7 +276,7 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	if atlas:
 		# tells the shader the texture is a volume atlas (and whether r is a
 		# wardrobe column)
-		if absf(tint.g - Wardrobe.WORN) > 0.01:
+		if absf(tint.g - Wardrobe.WORN) > 0.01 and absf(tint.g - GOLD_PUT) > 0.002:
 			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 	if s.has("ticker"):
@@ -319,7 +319,9 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## livery: the tint column of its painted parts, as put()'s tint.r.
 ## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
-func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := [], on := []):
+const GOLD_LIMB := 205.0 / 255.0     # green of a limb that glows gold (flash is how strongly: over 0.8 it goes white)
+const GOLD_PUT := 251.0 / 255.0      # the same in put()'s tint: gold() below
+func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := [], on := [], gold := 0.0):
 	var s = sprite(name)
 	if s == null:
 		return
@@ -331,7 +333,11 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var ts := Vector2(float(s.w), float(s.h))
 	var box: Rect2 = row[1]
 	box.position += ts * 0.5
-	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, GOLD_LIMB, gold, 1) if gold > 0.0 else Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+
+## put()'s tint for a model that glows gold, k 0..1: something to shoot at.
+static func gold(k: float) -> Color:
+	return Color(0, GOLD_PUT, k, 1) if k > 0.0 else Color(0, 0, 0, 1)
 
 ## Sort key for something off the ground: how near the camera it is.
 func near(at: Vector3) -> float:
@@ -634,6 +640,20 @@ class Baked extends Node2D:
 	## Last word on the bake's material (a floor lit by another light map than
 	## the live layer's, e.g. a ship's deck): called with it before each bake.
 	var tune := Callable()
+	## A viewport keeps a depth buffer as big as its picture. With this on, a
+	## phone moves the finished picture into a plain texture and lets both go.
+	## Not for a layer whose vp others draw from.
+	var thin := false
+	var still: Texture2D
+	var turn := 0
+	## For a place of many pictures (thin as well): a phone draws one only as it
+	## comes near the screen, and lets it go when it is far off.
+	var roam := false
+	var asked: Array = []        # [scale, view_tan] it should be drawn for
+	var drawn := false           # and whether it is
+	var far_t := 0.0
+	var part := Rect2(0, 0, 1, 1)        # the part of rect that `still` shows
+	static var made := [0, 0]    # [frame, pictures drawn in it]
 
 	func _init(live_vox: Node2D, r: Rect2, draw: Callable):
 		live = live_vox
@@ -644,6 +664,7 @@ class Baked extends Node2D:
 		vp.transparent_bg = true
 		vp.disable_3d = true
 		vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		vp.size = Vector2i(2, 2)
 		add_child(vp)
 		holder = Node2D.new()
 		vp.add_child(holder)
@@ -654,6 +675,40 @@ class Baked extends Node2D:
 
 	## Render at the scale the parent shows it (world units -> screen pixels).
 	func bake(world_scale: Vector2, view_tan: float):
+		if roam and Packed.lean():
+			thin = true
+			asked = [world_scale, view_tan]
+			drawn = false
+			set_process(true)
+			return
+		_bake(world_scale, view_tan)
+
+	## On the screen, or within `more` screens of it.
+	func _near(more: float) -> bool:
+		var view := get_viewport_rect()
+		return view.grow(view.size.x * more).intersects(get_global_transform_with_canvas() * rect)
+
+	func _process(dt: float):
+		if asked.is_empty():
+			set_process(false)       # not one that roams
+			return
+		far_t = 0.0 if _near(0.8) else far_t + dt
+		if far_t > 2.0 and still != null:
+			still = null
+			drawn = false
+			queue_redraw()
+		if drawn:
+			return
+		var now := Engine.get_process_frames()
+		if made[0] != now:
+			made = [now, 0]
+		# one a frame, two when you would see the gap
+		if made[1] < 1 and _near(0.3) or made[1] < 2 and _near(0.0):
+			made[1] += 1
+			drawn = true
+			_bake(asked[0], asked[1])
+
+	func _bake(world_scale: Vector2, view_tan: float):
 		var mult := 1.0
 		if is_inside_tree():
 			mult = get_viewport().get_final_transform().get_scale().x
@@ -681,11 +736,36 @@ class Baked extends Node2D:
 		vox.view_tan = view_tan
 		vox.queue_redraw()
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		still = null
+		turn += 1
+		if thin and Packed.lean() and DisplayServer.get_name() != "headless":
+			RenderingServer.frame_post_draw.connect(_thin_down.bind(turn), CONNECT_ONE_SHOT)
+		queue_redraw()
+
+	func _thin_down(mine: int):
+		if mine != turn or not is_inside_tree():
+			return
+		var img := vp.get_texture().get_image()
+		if img == null or img.is_empty():
+			return
+		part = Rect2(Vector2.ZERO, Vector2.ONE)
+		still = null
+		if roam:                     # some pictures are mostly empty: keep what is in them
+			var used := img.get_used_rect()
+			var whole := Vector2(img.get_size())
+			part = Rect2(Vector2(used.position) / whole, Vector2(used.size) / whole)
+			img = img.get_region(used) if used.has_area() else null
+		if img != null:
+			still = ImageTexture.create_from_image(img)
+		vp.size = Vector2i(2, 2)
 		queue_redraw()
 
 	func _draw():
+		if still == null and vp.size.x <= 2:
+			return                   # nothing drawn yet
 		# half a pixel wide of its place, so two pictures side by side leave no gap
-		draw_texture_rect(vp.get_texture(), rect.grow_individual(0.0, 0.0, 0.6 / maxf(baked_scale.x, 0.1), 0.6 / maxf(baked_scale.y, 0.1)), false)
+		var at := Rect2(rect.position + part.position * rect.size, part.size * rect.size) if still != null else rect
+		draw_texture_rect(still if still != null else vp.get_texture(), at.grow_individual(0.0, 0.0, 0.6 / maxf(baked_scale.x, 0.1), 0.6 / maxf(baked_scale.y, 0.1)), false)
 
 	static func calm_floor(m: ShaderMaterial):
 		m.set_shader_parameter("flush_edges", true)

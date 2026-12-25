@@ -67,6 +67,7 @@ const Oruun := preload("res://src/stations/oruun.gd")
 const Thessil := preload("res://src/stations/thessil.gd")
 const FactionStyle := preload("res://src/factions/faction_style.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
+const DeckSouth := preload("res://src/stations/deck_south.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const ShipRepair := preload("res://src/stations/ship_repair.gd")
 const Dock := preload("res://src/stations/exchange_dock.gd")
@@ -98,6 +99,7 @@ var size := "S_pad"
 var spec: Dictionary = {}
 var W := 46                     # deck width (tiles)
 var H := 35                     # deck depth (tiles)
+var south = null                # the open area past the walkway, an own one per style (deck_south.gd)
 var BAYS := 4
 var BAY_D := 26                 # bays run rows 0..BAY_D-1; walkway below
 var bays: Array = []            # [{x0, w, cls, cy}]
@@ -227,11 +229,17 @@ func setup(game, o := {}):
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	floor_layer.calm = true
+	floor_layer.thin = true
 	floor_layer.tune = func(m): cabin.apply(m, float(vox.material.get_meta("interior_k", 1.0)))
 	world.add_child(floor_layer)
 	if depth != null:
-		hull_layer = Voxel.Baked.new(vox, Rect2(-40, H * T, W * T + 80, 90), func(v): depth.draw_under(v, -1))
+		hull_layer = Voxel.Baked.new(vox, Rect2(-40, H * T, W * T + 80, end_y() - H * T + 90), func(v):
+			depth.draw_under(v, -1)
+			if south != null:          # its floor lies in this picture, so the deck's own stays as small as it was
+				south.draw_floor(v))
+		hull_layer.tune = floor_layer.tune
 		hull_layer.calm = true
+		hull_layer.thin = true
 		world.add_child(hull_layer)
 		depth.add_layers(world)
 	world.add_child(vox)
@@ -455,10 +463,15 @@ func build():
 	solids.append(Rect2(-40, -40, rw + 80, 40))
 	solids.append(Rect2(-40, 0, 40, rh))
 	solids.append(Rect2(rw, 0, 40, rh))
-	solids.append(Rect2(-40, rh, rw + 80, 40))
+	if DeckSouth.fits(self):
+		south = DeckSouth.new(self)
+	else:
+		solids.append(Rect2(-40, rh, rw + 80, 40))
 	ops = Ops.new(self)
 	depth = DeckDepth.new(self)
 	depth.plan_hangar()
+	if south != null:
+		south.build()
 	# a lift at each end of the walkway, then the bays between them
 	if external:
 		build_lobby()
@@ -474,7 +487,7 @@ func build():
 		props.append([m, q, 0.0, SLOT, 0.0, q.y])
 		solids.append(Rect2(q - sz * 0.5, sz))
 	while x < W - 3.0:
-		if true:
+		if south == null or not south.at(int(x), 2):
 			var cp := Vector2(x * T, (H - 1.6) * T)
 			if k % 2 == 0:
 				Clutter.pile(add, "work" if home else "cargo", cp + Vector2(0, 0.3 * T), 3)
@@ -485,7 +498,7 @@ func build():
 				lamps.append(cp + Vector2(0, -2 * T))
 			k += 1
 		var mx := x + 5.0
-		if mx < W - 3.0:
+		if mx < W - 3.0 and (south == null or not south.at(int(mx), 2)):
 			Clutter.pile(add, ["work", "green", "work" if home else "cargo"][k % 3], Vector2(mx * T, (H - 1.1) * T), 2)
 		x += 10.0
 	# your ship
@@ -836,7 +849,16 @@ func hold_fill() -> float:
 	var cap := float(g.ship.st.get("cap", 0))
 	return clampf(float(g.total(g.S.cargo)) / cap, 0.0, 1.0) if cap > 0.0 else 0.0
 
+## The south end of the deck, with what lies past the walkway.
+func end_y() -> float:
+	return (H + (south.deep if south != null else 0)) * T
+
 func rand_spot() -> Vector2:
+	if south != null and rng.randf() < 0.4:
+		for _i in range(12):
+			var q: Vector2 = south.spot(rng)
+			if not blocked(q, 8.0):
+				return q
 	var y0 := float(lobby_y) + 1.0 if external else BAY_D - 1.0
 	for _i in range(30):
 		var p := Vector2(rng.randf_range(1.0, W - 1.0) * T, rng.randf_range(y0, H - 2.2) * T)
@@ -966,6 +988,7 @@ func _process(dt: float):
 	if launch >= 0.0 and fly == null:
 		var was := launch
 		launch += dt / launch_t
+		g.audio.ship.fly(0.08)              # lit and waiting for the door
 		if not external and bay < doors.size() and not doors[bay].open() and not g.smoke:
 			launch = minf(launch, 0.3)      # lifted off, engines up, waiting on the door
 		if was < 0.62 and launch >= 0.62 and bay < doors.size():
@@ -1044,7 +1067,7 @@ func _process(dt: float):
 	var top := hh - 200.0 - (0.0 if external else 90.0 * V * vt * 0.35 * (max_door() - 1.0))
 	if (external and wide) or fly != null:
 		top = -INF
-	cam.y = clampf(cam.y, top, maxf(H * T - hh + (95.0 if depth != null else 40.0), top))
+	cam.y = clampf(cam.y, top, maxf(end_y() - hh + (95.0 if depth != null else 40.0), top))
 	world.scale = Vector2(zoom_now, zoom_now * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	if fly != null and fly.shake > 0.0:
@@ -1157,7 +1180,9 @@ func step_cut(dt: float):
 		var people: Array = [player.p] + comers
 		if mates != null:
 			people.append_array(mates.folk.map(func(b): return b.p))
-		ship.way.step(dt, comers, people, not aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.way.step(dt, comers, people, not aboard, g.smoke, g.audio.ship.ramp.bind(ship.maker))
+		ship.moves.still = bool(g.settings.get("motion", false))
+		ship.moves.step(dt, people, aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy()))
 	cut.step(dt, open)
 
@@ -1254,6 +1279,8 @@ func step_traffic(tr: Dictionary, dt: float):
 			if tr.k >= 1.0:
 				if tr.state == "landing":
 					ops.landed(tr)
+				elif not home and not aboard and g != null and g.get("traffic") != null:
+					g.traffic.departures.gone(tr, ops.ship_name(tr))      # it's out there when you launch
 				tr.state = "parked" if tr.state == "landing" else "empty"
 				tr.wait = rng.randf_range(20.0, 60.0)
 				if door != null:
@@ -1473,7 +1500,7 @@ func refresh_bay():
 ## a teal glow at the bay consoles and your ship's cabin. Rebuilt with the
 ## ship's layout; the floor rebakes after it.
 func relight():
-	var lm := InteriorLight.Map.new(Rect2(-40, -90, W * T + 80, H * T + 130), 10.0)
+	var lm := InteriorLight.Map.new(Rect2(-40, -90, W * T + 80, end_y() + 130), 10.0)
 	var lamp: Dictionary = spec.lamp
 	var pr := clampf(float(lamp.r) * 0.55, 4.0 * T, 12.0 * T)
 	var dim := 0.68 if kit != null and kit.style == "white" else 1.0      # pale floors throw the light back
@@ -1490,6 +1517,8 @@ func relight():
 			lm.pool(Vector2((float(b.x0) + 0.9) * T, (BAY_D - 1.5) * T), T * 2.2, InteriorLight.TEAL, 0.5)
 		# a warm skirting glow along the back wall of the walkway
 		lm.strip(Vector2(T, (H - 0.6) * T), Vector2((W - 1) * T, (H - 0.6) * T), T * 1.2, InteriorLight.WARM, 0.25)
+	if south != null:
+		south.glow(lm)
 	lmap = lm
 	cabin = lm
 	if ship != null:
@@ -1556,6 +1585,7 @@ func start_launch():
 		g.hold.seen = {}                # next dock starts a fresh count
 	baked_scale = Vector2.ZERO          # the cutaway deck goes with the ship
 	g.audio.play("tick", Vector2.ZERO)
+	g.audio.ship.start()                # she lights while the door opens
 	if g.smoke:
 		launch = 1.0
 

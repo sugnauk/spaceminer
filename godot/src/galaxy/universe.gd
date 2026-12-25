@@ -332,6 +332,7 @@ func step(dt: float):
 	g.mothers.step(dt)
 	g.dens.step(dt)
 	g.fermata.step(dt)
+	g.yards.step(dt)
 	g.entrances.step(dt)
 	pump_t += dt
 	if pump_t >= 1.0:
@@ -566,6 +567,7 @@ func draw_voxel(v, wi: int):
 	g.mothers.draw_voxel(v, wi)
 	g.dens.draw_voxel(v, wi)
 	g.fermata.draw_voxel(v, wi)
+	g.yards.draw_voxel(v, wi)
 	for s in sites(wi):
 		if not g.drawer.visible(s.p, 220):
 			continue
@@ -584,6 +586,7 @@ func draw(dr, wi: int):
 	g.mothers.draw(dr, wi)
 	g.dens.draw(dr, wi)
 	g.fermata.draw(dr, wi)
+	g.yards.draw(dr, wi)
 	var near := 0.55
 	for s in sites(wi):
 		var col: Color = SEC_COLORS[security_of_planet(wi)] if not s.hostile else Color("#ff6a5a")

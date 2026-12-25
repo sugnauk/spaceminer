@@ -1,5 +1,5 @@
 extends RefCounted
-## Menus: settings, home base choice, reset confirmation and the
+## Menus: settings, the new game's home base, reset confirmation and the
 ## away report (achievements moved to win_codex.gd in v0.27). Split out of ui.gd, which keeps forwarders.
 
 const UI := preload("res://src/ui/ui.gd")
@@ -158,57 +158,38 @@ func build_settings():
 			rb.add_theme_color_override("font_color", ui.C_BAD)
 			ui.body.add_child(ui.setting_row("Reset progress", "Erase your save and its backups and start a brand new game. Settings are kept.", rb))
 
-## New game: pick where your base goes. Everything you own lives there.
-## Each choice shows where it is and what it is like to live there; the
-## guided start (src/progression/guided_start.gd) runs from here unless the
-## switch is off or you skip it.
-var guided_pick := true
-
+## New game: where your base is and what comes first. Every new pilot starts
+## at the same place (guided_start.gd START_BASE); a base moves later, from its
+## planner (home.gd relocate()).
 func choose_base():
 	for c in ui.modal.get_children():
 		c.queue_free()
 	var v := VBoxContainer.new()
-	v.custom_minimum_size = Vector2(1000, 0)
+	v.custom_minimum_size = Vector2(640, 0)
 	ui.modal.add_child(v)
-	v.add_child(ui.lbl("CHOOSE YOUR HOME BASE", 16, ui.C_ACC))
-	v.add_child(ui.wrap_lbl("Your base is where everything you own lives: hangar, fleet, industry, storage and med bay. You start there on foot. Other systems have trade stations, so mining far away means hiring a hauler to carry the ore home.", 8, ui.C_TEXT, 980))
+	v.add_child(ui.lbl("YOUR HOME BASE", 16, ui.C_ACC))
+	v.add_child(ui.wrap_lbl("Your base is where everything you own lives: hangar, fleet, industry, storage and med bay. You start there on foot. Other systems have trade stations, so mining far away means hiring a hauler to carry the ore home.", 8, ui.C_TEXT, 620))
 	v.add_child(ui.spacer(6))
-	# two cards a row, so four bases still fit a 720p screen
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	v.add_child(grid)
-	for i in range(g.base.OPTIONS.size()):
-		var o: Dictionary = g.base.OPTIONS[i]
-		var si := int(o.si)
-		var sysname: String = str(g.db.systems[si].name)
-		var wi: int = g.universe.station_planet(si)
-		var sec: String = g.universe.security(si)
-		var card := PanelContainer.new()
-		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_STEEL_LIGHT, 8.0))
-		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 2)
-		card.add_child(cv)
-		cv.add_child(ui.lbl(str(o.name), 10, ui.C_TEXT))
-		cv.add_child(ui.lbl("%s system  ·  planet %s  ·  %s space" % [sysname, str(g.db.planets[wi].name), g.universe.security_name(si)], 8, ui.C_CYAN))
-		var desc: Control = ui.wrap_lbl(str(o.tag) + ". " + str(o.desc), 8, ui.C_DIM, 476)
-		desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		cv.add_child(desc)
-		cv.add_child(ui.lbl("Hauler hire %s CR  ·  raid risk %d%%" % [g.fmt(float(g.base.RENT.get(sec, 1000.0))), int(100.0 * float(g.base.RAID_CHANCE.get(sec, 0.35)))], 8, ui.C_GOLD))
-		var idx := i
-		cv.add_child(ui.btn("Set up base here" + ("  (default)" if i == g.guided.DEFAULT_BASE else ""), func():
-			ui.modal.hide()
-			g.guided.pick(idx, guided_pick), false, "", 8))
-		grid.add_child(card)
+	var o: Dictionary = g.base.OPTIONS[g.guided.START_BASE]
+	var si := int(o.si)
+	var card := PanelContainer.new()
+	card.add_theme_stylebox_override("panel", ui.Style.panel(ui.C_STEEL_LIGHT, 8.0))
+	var cv := VBoxContainer.new()
+	cv.add_theme_constant_override("separation", 2)
+	card.add_child(cv)
+	cv.add_child(ui.lbl(str(o.name), 10, ui.C_TEXT))
+	cv.add_child(ui.lbl("%s system  ·  planet %s  ·  %s space" % [str(g.db.systems[si].name), str(g.db.planets[g.universe.station_planet(si)].name), g.universe.security_name(si)], 8, ui.C_CYAN))
+	cv.add_child(ui.wrap_lbl(str(o.desc), 8, ui.C_DIM, 600))
+	cv.add_child(ui.wrap_lbl("You can move your base to another system once you have earned %s CR in all." % g.fmt(g.home.RELOCATE_AT), 8, ui.C_GOLD, 600))
+	v.add_child(card)
 	v.add_child(ui.spacer(4))
-	v.add_child(ui.setting_row("Guided start", "See round your base, fly an easy first job, then spend your pay at the nearest station. Recommended for new pilots.", ui.switch(guided_pick, func():
-		guided_pick = not guided_pick
-		choose_base())))
-	var sk := ui.btn("Skip tutorial (base at %s)" % str(g.base.OPTIONS[g.guided.DEFAULT_BASE].name), func():
+	v.add_child(ui.wrap_lbl("The tutorial shows you round your base, takes you on an easy first job, then to the nearest station to spend your pay.", 8, ui.C_TEXT, 620))
+	v.add_child(ui.btn("Start with the tutorial", func():
 		ui.modal.hide()
-		g.guided.skip(), false, "Start playing at once with the default base", 8)
+		g.guided.pick(g.guided.START_BASE), false, "Recommended for new pilots", 8))
+	var sk := ui.btn("Skip tutorial", func():
+		ui.modal.hide()
+		g.guided.skip(), false, "Start playing at once", 8)
 	sk.add_theme_color_override("font_color", ui.C_DIM)
 	v.add_child(sk)
 	ui.modal.show()
