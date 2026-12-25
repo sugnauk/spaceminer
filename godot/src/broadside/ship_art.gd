@@ -13,7 +13,6 @@ static var _at := {}             # id -> its number
 static var _pics := {}           # id -> Texture2D
 static var _lines := {}          # the same as drawings
 static var _big := {}
-static var _stick := {}          # with a white edge, like a sticker
 static var _used := {}           # id -> the part of the picture with the ship on it
 
 static func pic(g, d: Dictionary) -> Texture2D:
@@ -51,36 +50,13 @@ static func load_all(g, cards: Array):
 			_used[id] = Rect2(one.get_used_rect())
 			_pics[id] = ImageTexture.create_from_image(one)
 
-## The picture cut out as a sticker, with a white edge round the ship.
-static func sticker(g, d: Dictionary) -> Texture2D:
-	var id := str(d.id)
-	if not _stick.has(id):
+## A picture for a large card: its pixels stay sharp. Only the last one is kept.
+static func large(g, d: Dictionary) -> Texture2D:
+	if _big.get("id", "") != str(d.id):
 		var tex := pic(g, d)
 		var im: Image = tex.get_image() if tex != null else null
 		if im == null or im.is_empty():
 			return tex
-		if im.is_compressed():
-			im.decompress()
-		im.convert(Image.FORMAT_RGBA8)
-		var all := Rect2i(Vector2i.ZERO, im.get_size())
-		var white := Image.create(all.size.x, all.size.y, false, Image.FORMAT_RGBA8)
-		white.fill(Color.WHITE)
-		var out := Image.create(all.size.x, all.size.y, false, Image.FORMAT_RGBA8)
-		for i in range(20):
-			out.blit_rect_mask(white, im, all, Vector2i((Vector2.from_angle(TAU * i / 12.0) * (3.4 if i < 12 else 1.7)).round()))
-		out.blend_rect(im, all, Vector2i.ZERO)
-		out.generate_mipmaps()
-		_stick[id] = ImageTexture.create_from_image(out)
-	return _stick[id]
-
-## A picture for a large card: its pixels stay sharp. Only the last one is kept.
-static func large(g, d: Dictionary) -> Texture2D:
-	if _big.get("id", "") != str(d.id):
-		var tex := sticker(g, d)
-		var im: Image = tex.get_image() if tex != null else null
-		if im == null or im.is_empty():
-			return tex
-		im.clear_mipmaps()
 		im.resize(im.get_width() * 3, im.get_height() * 3, Image.INTERPOLATE_NEAREST)
 		_big = {"id": str(d.id), "tex": ImageTexture.create_from_image(im)}
 	return _big.tex
@@ -125,4 +101,3 @@ static func clear():
 	_pics.clear()
 	_lines.clear()
 	_big.clear()
-	_stick.clear()

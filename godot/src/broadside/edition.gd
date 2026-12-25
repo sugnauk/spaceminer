@@ -128,7 +128,7 @@ static func back(ci: CanvasItem, r: Rect2, d: Dictionary, ed: String):
 
 ## The ship's picture in the place `at`; mirrored for the other side.
 static func ship(ci: CanvasItem, g, at: Rect2, d: Dictionary, ed: String, tint := Color.WHITE, flip := false):
-	var tex: Texture2D = Art.drawn(g, d) if ed == "blueprint" else (Art.large(g, d) if at.size.x > 280.0 else Art.sticker(g, d))
+	var tex: Texture2D = Art.drawn(g, d) if ed == "blueprint" else (Art.large(g, d) if at.size.x > 280.0 else Art.pic(g, d))
 	if tex == null:
 		return
 	if ed == "scarred":

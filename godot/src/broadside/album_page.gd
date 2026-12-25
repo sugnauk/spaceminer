@@ -211,9 +211,8 @@ func _swatch(c: Control, what: String, i: int, can: bool):
 		c.draw_texture_rect_region(Card.ART, r, Card.back_rect(i), dim)
 		return
 	var f: Array = Album.FELTS[i]
-	c.draw_rect(r, Color("#39414c") * dim)
-	c.draw_rect(r.grow(-2), Color(f[2]).lightened(0.12) * dim)
-	c.draw_rect(r.grow(-5), Color(f[3]) * dim, false, 1.0)
+	Look.plate(c, r, Color(f[2]).lightened(0.12) * dim, Color("#4b5468") * dim, 2, 8)
+	Look.plate(c, r.grow(-4), Color(0, 0, 0, 0), Color(f[3]) * dim, 1, 5)
 
 func _how_many(q: Array) -> String:
 	var n: int = q[1].size()

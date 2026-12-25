@@ -299,9 +299,9 @@ func place(at_once := false):
 				var y := hand_y() - (13.0 if up else 0.0) if p == 0 else -full.y + 15.0
 				var ok: bool = mine and _useful(c)
 				var from_mid := i - (l.size() - 1) * 0.5
-				var lean := from_mid * (0.035 if p == 0 else -0.05)
-				y += from_mid * from_mid * (1.0 if p == 0 else -1.2)
-				y -= 3.0 if p == 0 else 0.0
+				var lean := from_mid * (0.018 if p == 0 else -0.03)
+				y += from_mid * from_mid * (0.5 if p == 0 else -0.8)
+				y -= 1.0 if p == 0 else 0.0
 				_put(order, c, Vector2(x0 + step * i, y), full, p == 0, mine, p == 0 and not ok, up)
 				cards[c].lean = 0.0 if up else lean
 	for i in range(order.size()):
@@ -890,15 +890,14 @@ func leave_page():
 func _buttons():
 	labels.who = g.ui.wrap_lbl("", 8, Color.WHITE, SIDE_W - 58.0)
 	labels.who.custom_minimum_size.y = 40.0
-	labels.who.add_theme_font_override("font", Look.BIG)
-	labels.who.add_theme_constant_override("line_spacing", -1)
+	labels.who.add_theme_font_override("font", Look.FACE)
 	labels.who.set_meta("done", true)
 	side.add_child(labels.who)
 	var gap := Control.new()
 	labels.gap = gap
 	side.add_child(gap)
 	for q in [["dump", "Jettison", func(): set_mode("dump")], ["call", "Reinforce", func(): set_mode("call")], ["cancel", "Cancel", cancel], ["drop", "Put it face down", func(): go({"k": "drop", "cards": picks.duplicate()})], ["skip", "Faster", skip]]:
-		var b: Button = Look.action_bar(g, q[1], q[2], {"dump": "red", "call": "blue"}.get(q[0], TINT), "", q[0] != "cancel")
+		var b: Button = Look.action_bar(g, q[1], q[2], TINT, "", q[0] != "cancel")
 		btns[q[0]] = b
 		side.add_child(b)
 	var fill := Control.new()
@@ -978,32 +977,33 @@ static func glow_tex() -> GradientTexture2D:
 func _draw_table():
 	var c := felt
 	var w := board_w()
-	c.draw_rect(Rect2(Vector2.ZERO, fits), Look.col("outline").darkened(0.25))
+	c.draw_rect(Rect2(Vector2.ZERO, fits), Color("#0b0e16"))
 	var felt_: Array = Look.felt(table.album.chosen("felt"))
 	Look.bed(c, Rect2(3, 3, w + 4, fits.y - 6), Color(felt_[2]), Color(felt_[3]), Color(felt_[4]), glow_tex())
 	var sx := fits.x - SIDE_W - 7.0
-	Look.plate(c, Rect2(sx, 3, SIDE_W + 4, fits.y - 6), Look.col("side"), Look.col("outline"), 3, 14)
+	Look.plate(c, Rect2(sx, 3, SIDE_W + 4, fits.y - 6), Look.col("side"), Color("#4b5468"), 1, 16)
 	if m == null:
 		return
 	var face := int(People.who(who).face)
-	Look.plate(c, Rect2(fits.x - 58.0, 9, 51, 52), Color("#ffe2a8"), Look.col("outline"), 3, 10)
-	c.draw_texture_rect_region(Card.ART, Rect2(fits.x - 54.5, 12.5, 44, 45), Rect2((face % 13) * Card.W + 17, (face / 13) * (Card.H + Card.SIDE) + 30, 44, 45))
+	Look.plate(c, Rect2(fits.x - 57.0, 10, 49, 50), Color("#2b3247"), Look.col("edge"), 1, 11)
+	c.draw_texture_rect_region(Card.ART, Rect2(fits.x - 54.5, 12.5, 44, 45), Rect2((face % 13) * Card.W + 17, (face / 13) * (Card.H + Card.SIDE) + 30, 42, 43))
+	Look.corners(c, Rect2(fits.x - 54.5, 12.5, 44, 45), Color("#2b3247"), 9.0)
 	var n: int = maxi(views[0].size(), 1)
 	for i in range(n):
 		var x := lane_x(i, n)
 		for y0 in [far_y(), near_y()]:
 			Look.plate(c, Rect2(x.x - 1, y0 - 1, x.y + 2, sh + 5), Color(0, 0, 0, 0.16), Color(0, 0, 0, 0), 0, 11)
-	var f: Font = Look.TEXT
+	var f: Font = Look.FACE
 	var pa := pack_at()
 	for q in [[0.0, "Pack %d" % m.pack.size()], [58.0, "Out %d" % (m.bin[0].size() + m.bin[1].size())]]:
 		var r := Rect2(pa + Vector2(q[0] - 1, 9), Vector2(50, 73))
-		Look.plate(c, r, Color(0, 0, 0, 0.25), Color(1, 1, 1, 0.25), 1, 6)
+		Look.plate(c, r, Color(0, 0, 0, 0.25), Color(Look.col("edge"), 0.4), 1, 7)
 		Card.ink(c, f, pa + Vector2(q[0], 96), q[1], HORIZONTAL_ALIGNMENT_CENTER, 48, 9, (Style.BAD if q[0] == 0.0 and m.pack.size() <= 5 else (Style.WARN if q[0] == 0.0 and m.pack.size() <= 10 else Style.TEXT)), k)
 	var l := words()
 	var ww := (w - 350.0) * 0.5 - 14.0
 	var y := hand_y() + 18.0
-	Look.shout(c, Vector2(14, y + 2), l[0], HORIZONTAL_ALIGNMENT_LEFT, ww, 20, Color("#ffe14d"), k)
-	Card.ink(c, f, Vector2(14, y + 17.0), l[1], HORIZONTAL_ALIGNMENT_LEFT, ww, 9, Style.WARN if note_t > 0.0 else Color.WHITE, k)
+	Look.shout(c, Vector2(14, y + 2), l[0], HORIZONTAL_ALIGNMENT_LEFT, ww, 17, Look.col("head"), k, Vector2.ZERO, 0)
+	Card.ink(c, f, Vector2(14, y + 17.0), l[1], HORIZONTAL_ALIGNMENT_LEFT, ww, 8.5, Style.WARN if note_t > 0.0 else Color.WHITE, k)
 	if show_i >= 0 and not ended:
 		for q in [[-1.0, score[0], MINE, "You"], [1.0, score[1], THEIRS, str(People.who(who).name)]]:
 			Look.shout(c, Vector2(w * 0.5 - 80.0 + q[0] * 70.0, y + 34.0), str(q[1]), HORIZONTAL_ALIGNMENT_CENTER, 160, 48, q[2], k, Vector2.ZERO, 8)
@@ -1012,21 +1012,19 @@ func _draw_table():
 		var sc := _score(m.leads())
 		var pw: Array = m.result().power
 		var x1 := w - ww - 6.0
-		Look.shout(c, Vector2(x1, y + 2), "%d : %d" % [sc[0], sc[1]], HORIZONTAL_ALIGNMENT_RIGHT, ww, 20, Look.col("mine").lightened(0.2) if sc[0] > sc[1] else (Look.col("theirs").lightened(0.2) if sc[1] > sc[0] else Color.WHITE), k)
-		Card.ink(c, f, Vector2(x1, y + 17.0), "battles, you and them", HORIZONTAL_ALIGNMENT_RIGHT, ww, 9, Color(1, 1, 1, 0.85), k)
-		Card.ink(c, f, Vector2(x1, y + 29.0), "fleet power %d : %d" % [pw[0], pw[1]], HORIZONTAL_ALIGNMENT_RIGHT, ww, 9, Color(1, 1, 1, 0.85), k)
+		Look.shout(c, Vector2(x1, y + 2), "%d : %d" % [sc[0], sc[1]], HORIZONTAL_ALIGNMENT_RIGHT, ww, 17, Look.col("mine").lightened(0.2) if sc[0] > sc[1] else (Look.col("theirs").lightened(0.2) if sc[1] > sc[0] else Color.WHITE), k)
+		Card.ink(c, f, Vector2(x1, y + 17.0), "battles, you and them", HORIZONTAL_ALIGNMENT_RIGHT, ww, 8.5, Color(1, 1, 1, 0.85), k)
+		Card.ink(c, f, Vector2(x1, y + 29.0), "fleet power %d : %d" % [pw[0], pw[1]], HORIZONTAL_ALIGNMENT_RIGHT, ww, 8.5, Color(1, 1, 1, 0.85), k)
 		if int(table.st().stake) > 0:
-			Card.ink(c, f, Vector2(x1, y + 41.0), "%d cr each" % int(table.st().stake), HORIZONTAL_ALIGNMENT_RIGHT, ww, 9, Style.GOLD, k)
+			Card.ink(c, f, Vector2(x1, y + 41.0), "%d cr each" % int(table.st().stake), HORIZONTAL_ALIGNMENT_RIGHT, ww, 8.5, Style.GOLD, k)
 
 func _bubble(c: Control, f: Font):
-	var tw := f.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0
-	var r := Rect2(board_w() - tw - 2.0, 12.0, tw, 24.0)
-	var tail := PackedVector2Array([Vector2(r.end.x - 6, 18), Vector2(r.end.x + 13, 27), Vector2(r.end.x - 6, 31)])
-	Look.plate(c, Rect2(r.position + Vector2(0, 3), r.size), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 11)
-	Look.plate(c, r, Color("#fffaf0"), Look.col("outline"), 2, 11)
-	c.draw_colored_polygon(tail, Color("#fffaf0"))
-	c.draw_polyline(PackedVector2Array([tail[0] + Vector2(4, 1), tail[1], tail[2] + Vector2(4, 0)]), Look.col("outline"), 2.0, true)
-	Card.ink(c, f, r.position + Vector2(11, 16.5), say, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#3a2314"), k)
+	var tw := f.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 20.0
+	var r := Rect2(board_w() - tw - 2.0, 12.0, tw, 20.0)
+	Look.plate(c, Rect2(r.position + Vector2(0, 3), r.size), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 10)
+	c.draw_colored_polygon(PackedVector2Array([Vector2(r.end.x - 3, 17), Vector2(r.end.x + 9, 24), Vector2(r.end.x - 3, 27)]), Color("#f1e6d2"))
+	Look.plate(c, r, Color("#f1e6d2"), Color(0, 0, 0, 0), 0, 10)
+	Card.ink(c, f, r.position + Vector2(10, 13.5), say, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color("#33291f"), k)
 
 ## Between the rows: both powers, and who leads by how much.
 func _draw_clash():
@@ -1052,32 +1050,31 @@ func _draw_clash():
 		var mine_ := Look.col("mine")
 		var theirs_ := Look.col("theirs")
 		if show_i == i:
-			Look.plate(clash, Rect2(x.x, y, x.y, STRIP - 5.0), Color(1, 0.9, 0.4, 0.3 + 0.15 * sin(t * 14.0)), Color(0, 0, 0, 0), 0, 10)
+			Look.plate(clash, Rect2(x.x, y, x.y, STRIP - 5.0), Color(Look.col("go"), 0.18 + 0.08 * sin(t * 14.0)), Color(0, 0, 0, 0), 0, 10)
 		for q in [[d < 0.0, theirs_, roundi(shown[1][i]), -10.5], [d > 0.0, mine_, roundi(shown[0][i]), 10.5]]:
 			if not q[0]:
 				_token(Vector2(mid, y + 20.0 + q[3]), q[1], q[2], false, d == 0.0)
-		for q in [[d < 0.0, theirs_, roundi(shown[1][i]), -7.0], [d > 0.0, mine_, roundi(shown[0][i]), 7.0]]:
+		for q in [[d < 0.0, theirs_, roundi(shown[1][i]), -10.5], [d > 0.0, mine_, roundi(shown[0][i]), 10.5]]:
 			if q[0]:
 				_token(Vector2(mid, y + 20.0 + q[3]), q[1], q[2], true, false)
 		if next >= 0:                # what your cards would make of it
-			Look.shout(clash, Vector2(mid + 30.0, y + 33.0), "%d?" % next, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffe14d"), k)
+			Look.shout(clash, Vector2(mid + 30.0, y + 34.0), "%d?" % next, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Look.col("head"), k)
 			if (d > 0.0) != (nd > 0.0):
-				Look.shout(clash, Vector2(x.x, y + 33.0), "Takes it!" if x.y > 118.0 else "Leads!", HORIZONTAL_ALIGNMENT_RIGHT, x.y * 0.5 - 30.0, 11, mine_.lightened(0.25), k)
+				Look.shout(clash, Vector2(x.x, y + 33.0), "takes it" if x.y > 118.0 else "leads", HORIZONTAL_ALIGNMENT_RIGHT, x.y * 0.5 - 30.0, 9.5, mine_.lightened(0.25), k)
 		elif d != 0.0:
-			Look.shout(clash, Vector2(mid + 30.0, y + (31.0 if d > 0.0 else 17.0)), "+%d" % int(absf(d)) if absf(d) >= 1.0 else "Tie", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, (mine_ if d > 0.0 else theirs_).lightened(0.3), k)
+			Look.shout(clash, Vector2(mid + 30.0, y + (34.0 if d > 0.0 else 13.0)), "+%d" % int(absf(d)) if absf(d) >= 1.0 else "tie", HORIZONTAL_ALIGNMENT_LEFT, -1, 9.5, (mine_ if d > 0.0 else theirs_).lightened(0.3), k)
 
-## A ship's power as a counter on the table; the one that leads lies on top.
+## A ship's power on a round tag; the one that leads is lit.
 func _token(p: Vector2, tint: Color, n: int, lead: bool, even: bool):
-	var s := Vector2(52, 25) if lead else Vector2(42, 19)
-	var r := Rect2(p - s * 0.5, s)
-	Look.plate(clash, Rect2(r.position + Vector2(0, 3), s), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 10)
-	Look.plate(clash, r, tint if lead or even else tint.lerp(Color("#8a7a70"), 0.55), Look.col("outline"), 2, 10)
+	var q := Vector2(46, 19)
+	var r := Rect2(p - q * 0.5, q)
 	if lead:
-		clash.draw_style_box(Look.box(Color(0, 0, 0, 0), Color(1, 1, 1, 0.55), 1, 8), r.grow(-3))
-	Look.shout(clash, Vector2(r.position.x, p.y + (6.5 if lead else 5.0)), str(n), HORIZONTAL_ALIGNMENT_CENTER, s.x, 19 if lead else 14, Color.WHITE if lead or even else Color(1, 1, 1, 0.75), k, Vector2.ZERO, 4)
+		Look.plate(clash, r.grow(3), Color(tint, 0.16), Color(0, 0, 0, 0), 0, 12)
+	Look.plate(clash, r, Color("#161c2b").lerp(tint, 0.34 if lead else 0.1), Color(tint, 0.95 if lead else 0.35), 1, 9)
+	Card.ink(clash, Look.FACE, Vector2(r.position.x, p.y + 5.5), str(n), HORIZONTAL_ALIGNMENT_CENTER, q.x, 16, tint.lightened(0.45) if lead else (Look.col("ink") if even else Look.col("dim")), k)
 
 func _draw_fx():
-	var f: Font = Look.TEXT
+	var f: Font = Look.FACE
 	if say_t > 0.0 and say != "" and m != null and over_ == null:
 		_bubble(fx, f)
 	for e in bolts:

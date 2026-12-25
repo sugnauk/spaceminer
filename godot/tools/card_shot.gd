@@ -19,7 +19,6 @@ func _initialize():
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0: out = a[0]
 	if a.size() > 1: what = a[1]
-	if a.has("toon"): load("res://src/broadside/look.gd").now = "toon"
 	touch = a.has("touch")
 	root.size = Vector2i(1688, 780) if touch else Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()

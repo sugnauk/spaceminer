@@ -8,7 +8,7 @@ const Edition := preload("res://src/broadside/edition.gd")
 const Card := preload("res://src/broadside/card.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const Style := preload("res://src/ui/ui_style.gd")
-const RARE := [Color("#ffffff"), Color("#7fe3b4"), Color("#6fb4ff"), Color("#c79bff"), Color("#f6c75a")]
+const RARE := [Color("#a9b4c4"), Color("#7fe3b4"), Color("#6fb4ff"), Color("#c79bff"), Color("#f6c75a")]
 const HEAD := 17.0
 
 var g
@@ -60,45 +60,35 @@ func _process(dt: float):
 
 func _draw():
 	var r := Rect2(Vector2.ZERO, size)
-	var art := Rect2(5, HEAD, size.x - 10, size.y - HEAD * 2.0)
+	var art := Rect2(4, HEAD, size.x - 8, size.y - HEAD * 2.0)
 	var level := Album.rarity(d)
-	var line := Look.col("outline")
 	var tint: Color = Look.CLASS.get(d.cls, Look.CLASS.M)
-	Look.plate(self, Rect2(1, 4, size.x, size.y), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0), 0, 10)
-	if is_hovered() or has_focus():
-		Look.plate(self, r.grow(3), Color.WHITE, line, 1, 12)
 	var foot := str(Album.RARITY[level]) if line_ == "" else line_
-	if ed == "":
-		var grey := Look.col("page").darkened(0.16) if Look.wood() else Look.col("page").lightened(0.06)
-		Look.plate(self, r, grey, Color(line, 0.45), 2, 10)
-		Edition.ship(self, g, art, d, "standard", Color(0.0, 0.0, 0.0, 0.42))
-		Look.shout(self, Vector2(0, size.y * 0.5 + 9.0), "?", HORIZONTAL_ALIGNMENT_CENTER, size.x, 26, Color(1, 1, 1, 0.85), 2.0, Vector2.ZERO, 6)
-		Card.ink(self, Look.BIG, Vector2(8, 11.5), str(d.name), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 10, Look.col("dim"))
-		Card.ink(self, Look.TEXT, Vector2(8, size.y - 4), foot, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 9, Look.col("dim"))
-		return
-	Look.plate(self, r, tint, line, 2, 10)
-	draw_rect(art.grow(1), line)
-	if ed == "standard":
-		draw_rect(art, tint.lerp(Look.col("card"), 0.62))
-		Look.rays(self, art, art.get_center(), Color(1, 1, 1, 0.3), 11, 0.2)
+	var have := ed != ""
+	var body: Color = Look.col("card").lerp(tint, 0.16) if have else Look.col("page").lightened(0.03)
+	Look.plate(self, Rect2(1, 3, size.x, size.y), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0), 0, 11)
+	if is_hovered() or has_focus():
+		Look.plate(self, r.grow(3), Color(Look.col("go"), 0.3), Color(0, 0, 0, 0), 0, 13)
+	Look.plate(self, r, body, Edition.edge(ed, d, tint.lerp(body, 0.45)) if have else Color(Look.col("calm_edge"), 0.6), 1, 10)
+	if not have:
+		Edition.ship(self, g, art, d, "standard", Color(0.0, 0.0, 0.0, 0.5))
 	else:
-		Edition.back(self, art, d, ed)
-	Edition.ship(self, g, art, d, ed)
-	Edition.over(self, g, art, d, ed, t)
-	Look.shout(self, Vector2(8, 11.5), str(d.name), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 10, Color.WHITE, 2.0, Vector2.ZERO, 4)
-	Look.shout(self, Vector2(8, size.y - 4.5), foot, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 9, RARE[level] if line_ == "" else Color("#ffe9a8"), 2.0, Vector2.ZERO, 4)
-	if pips and line_ == "":
-		var have: int = g.broadside.album.owned(str(d.id)).size()
-		for i in range(have if have > 1 else 0):
-			draw_circle(Vector2(size.x - 10 - i * 7, size.y - 8), 3.0, line)
-			draw_circle(Vector2(size.x - 10 - i * 7, size.y - 8), 2.0, Color("#ffd84a"))
+		if ed == "standard":
+			draw_rect(art, Look.col("card").darkened(0.22))
+			Look.light(self, art, art.get_center(), art.size * Vector2(1.3, 1.5), Color(tint, 0.42), Edition.soft())
+		else:
+			Edition.back(self, art, d, ed)
+		Edition.ship(self, g, art, d, ed)
+		Edition.over(self, g, art, d, ed, t)
+		Look.corners(self, art, body, 7.0)
+	var k := 2.0
+	Card.ink(self, Look.FACE, Vector2(8, 11.5), str(d.name), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 9.5, Look.col("ink") if have else Look.col("dim"), k)
+	Card.ink(self, Look.FACE, Vector2(8, size.y - 5.0), foot, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 8.5, RARE[level] if have else Color(RARE[level], 0.6), k)
+	if pips and have and line_ == "":
+		var n: int = g.broadside.album.owned(str(d.id)).size()
+		for i in range(n if n > 1 else 0):
+			draw_circle(Vector2(size.x - 9 - i * 6, size.y - 8), 1.8, Look.col("go"))
 	if fresh:
-		var c := Vector2(size.x - 8, 6)
-		var pts := PackedVector2Array()
-		for i in range(20):
-			pts.append(c + Vector2.from_angle(TAU * i / 20.0) * (17.0 if i % 2 else 13.0))
-		draw_colored_polygon(pts, line)
-		for i in range(20):
-			pts[i] = c + (pts[i] - c) * 0.88
-		draw_colored_polygon(pts, Look.col("red"))
-		Look.shout(self, c + Vector2(-20, 3.5), "New!", HORIZONTAL_ALIGNMENT_CENTER, 40, 9, Color.WHITE, 2.0, Vector2.ZERO, 3)
+		var tag := Rect2(size.x - 28.0, 3.0, 24.0, 11.0)
+		Look.plate(self, tag, Look.col("go"), Color(0, 0, 0, 0), 0, 6)
+		Card.ink(self, Look.FACE, tag.position + Vector2(0, 8.6), "New", HORIZONTAL_ALIGNMENT_CENTER, tag.size.x, 8, Look.col("go_ink"), k)

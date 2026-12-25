@@ -79,7 +79,7 @@ static func sign_(ci: CanvasItem, suit: int, p: Vector2, n := 13, k := 1.0, tint
 ## Words on a surface that is itself drawn k times as large, kept sharp: the
 ## letters are made at their real size. `base` is where that surface's own
 ## drawing is moved to.
-static func ink(ci: CanvasItem, f: Font, at: Vector2, text: String, align: int, w: float, px: int, col: Color, k := 1.0, base := Vector2.ZERO, line := 0):
+static func ink(ci: CanvasItem, f: Font, at: Vector2, text: String, align: int, w: float, px: float, col: Color, k := 1.0, base := Vector2.ZERO, line := 0):
 	ci.draw_set_transform(base + at, 0.0, Vector2.ONE / k)
 	var ww := w * k if w > 0.0 else -1.0
 	if line > 0:
@@ -90,13 +90,26 @@ static func ink(ci: CanvasItem, f: Font, at: Vector2, text: String, align: int, 
 static func back_rect(i: int) -> Rect2:
 	return Rect2(BACK_AT[i] * W, 4 * (H + SIDE), W, H + SIDE)
 
+## A box with round corners, as a line of points.
+static func round_(r: Rect2, n: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for q in [[r.position + Vector2(n, n), 2], [Vector2(r.end.x - n, r.position.y + n), 3], [r.end - Vector2(n, n), 0], [Vector2(r.position.x + n, r.end.y - n), 1]]:
+		for i in range(6):
+			pts.append(q[0] + Vector2.from_angle((q[1] + i / 5.0) * PI * 0.5) * n)
+	return pts
+
 func _draw():
 	var r := Rect2(Vector2.ZERO, size)
 	var k := size.x / W
-	draw_rect(Rect2(Vector2(2, 3 + (4 if picked or held else 0)) * k, size - Vector2(1, 0)), Color(0, 0, 0, 0.32))
+	var n := 4.0 * k
+	draw_colored_polygon(round_(Rect2(Vector2(2, 3 + (4 if picked or held else 0)) * k, size - Vector2(1, 0)), n), Color(0, 0, 0, 0.32))
 	var src := Rect2((c % 13) * W, (c / 13) * (H + SIDE), W, H + SIDE) if up else back_rect(back)
-	draw_texture_rect_region(ART, r, src, Color(0.52, 0.55, 0.62) if dull else Color.WHITE)
-	if picked or has_focus():
-		draw_rect(r.grow(1), Color("#ffe14d") if picked else Color.WHITE, false, 2.0)
-	elif barred:
-		draw_rect(r.grow(0.5), Color("#ff5468"), false, 1.0)
+	var pts := round_(r, n)
+	var uv := PackedVector2Array()
+	for p in pts:
+		uv.append((src.position + p / size * src.size) / ART.get_size())
+	draw_colored_polygon(pts, Color(0.52, 0.55, 0.62) if dull else Color.WHITE, uv, ART)
+	if picked or has_focus() or barred:
+		var line := round_(r.grow(0.5), n)
+		line.append(line[0])
+		draw_polyline(line, Color("#ffc873") if picked else (Color.WHITE if has_focus() else Color("#f0787c")), 2.0 if picked or has_focus() else 1.0, true)
