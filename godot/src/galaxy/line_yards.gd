@@ -94,7 +94,7 @@ func pos(id: String) -> Vector2:
 		taken.append(m.p)
 	for s in g.universe.sites(wi):
 		taken.append(s.p)
-	for x in g.exchange.spots(wi):
+	for x in g.galaxy.exchange_spots(wi):          # (not g.exchange: time away is caught up before it exists)
 		taken.append(x)
 	for gt in g.gates.of_system(si):
 		if gt.has("p"):

@@ -121,6 +121,11 @@ func test_line_yard():
 		_setup()
 		var wi: int = g.yards.wi_of(id)
 		var p: Vector2 = g.yards.pos(id)
+		var ex = g.exchange
+		g.exchange = null                         # as when a save is loaded after time away
+		g.yards.spots = {}
+		ok(g.yards.pos(id) == p, "%s is found before the exchange is there" % id)
+		g.exchange = ex
 		var rg: Dictionary = g.rocks.ring(wi)
 		ok(p.distance_to(rg.c) > float(rg.out) + g.yards.HALF.y, "%s hangs clear of the belt" % id)
 		var near: Array = g.universe.sites(wi).map(func(s): return s.p) + g.dens.here(wi).map(func(m): return m.p) + [g.mothers.pos(wi, "ship"), g.mothers.pos(wi, "base")]
