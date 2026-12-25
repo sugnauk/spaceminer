@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.344.0 (2026-12-25)
+
+- The locked safe on the armoury's back wall is gone. The boss guns' board goes up there once you have a boss's gun.
+- Rooms at your home base that stand side by side now have a way through between them: the armoury opens onto the cargo bay and the common room, the workshop onto your quarters and the hangar bays.
+- Furniture has moved out of the new doorways.
+- Fort Driftbone's brick roads now take steps wherever they cross a cliff, and lead right down into both clay pits.
+
 ## v0.343.0 (2026-12-25)
 
 - Broadside cups go from station to station: the Dockside Cup takes two wins in a row, the Lanes Cup three, the Captains' Cup four, the last against the champion

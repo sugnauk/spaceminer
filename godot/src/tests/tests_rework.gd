@@ -9040,6 +9040,7 @@ func test_codex_v27():
 	cx.scan()
 	ok(cx.is_unlocked("lore_people") and cx.is_unlocked("lore_first_hands") and cx.is_unlocked("guide_war"), "Concord Prime, the hunt and a war explain where people came from, the Clans' claim and the truce")
 	g.war.st().ended = 0
+	ok(cx.is_unlocked("thr_vh_sketh"), "and what a marshal is")
 	ok(cx.is_unlocked("lore_makers") and cx.is_unlocked("lore_glass_memory"), "the Hollow Brood tells you who the makers are, and what the glass is")
 	g.story.st().chains = had
 	g.contraband.st().hold.erase("spawnglass")
