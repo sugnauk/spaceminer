@@ -277,6 +277,7 @@ func build_people(body: VBoxContainer):
 			sg.add_child(Page.card(ui, Page.cell_w(sg), {"pic": _face(who), "px": Vector2(56, 56), "col": col if col != Style.DIM else Style.STEEL_LIGHT, "title": str(r.name),
 				"tag": pp.name_of(who), "tag_col": Style.DIM, "sub": str(r.pitch), "chips": [[str(r.line), col]]}))
 		body.add_child(sg)
+	load("res://src/ui/captain_ui.gd").section(ui, body)
 	var dir: Array = pp.directory()
 	for grp in dir:
 		body.add_child(ui.header(str(pp.ROLE_NAMES.get(grp[0], grp[0]))))

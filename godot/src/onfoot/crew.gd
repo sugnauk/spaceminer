@@ -287,6 +287,9 @@ func beside(room, people: Array, looking := false):
 			best = n
 	if best == null:
 		return null
+	if best.has("regular") and best.regular.has("captain"):
+		var i := int(best.regular.captain)
+		return {"kind": "person", "n": best, "captain": i, "p": best.p, "at": best.p, "title": str(best.regular.name).to_upper(), "what": g.captains.title(i)}
 	var c := person(room, best)
 	return {"kind": "person", "n": best, "c": c, "p": best.p, "at": best.p, "title": str(c.name).to_upper(), "what": pitch(c, best.has("mate"))}
 

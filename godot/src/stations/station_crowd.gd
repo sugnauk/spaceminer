@@ -630,12 +630,16 @@ func _spot_for(n: Dictionary, want: String) -> Dictionary:
 				return s
 	return _free_spot(int(n.fl), want, people(n))
 
-## A regular's corner: the seats and places by one of the food counters, or
-## wherever they are, and one of them to begin with.
-func settle_in(n: Dictionary, near: Vector2):
+## The seats round here are the ones they go back to.
+func stay_in(n: Dictionary, near: Vector2):
 	var l: Array = room.spots[int(n.fl)].filter(func(s): return str(s.kind) in ["sit", "lean", "watch"] and (s.p as Vector2).distance_to(near) < 420.0)
 	l.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(near) < (b.p as Vector2).distance_squared_to(near))
 	n["haunt"] = l.slice(0, 12)
+
+## A regular's corner: the seats and places by one of the food counters, or
+## wherever they are, and one of them to begin with.
+func settle_in(n: Dictionary, near: Vector2):
+	stay_in(n, near)
 	for s in n.haunt:
 		if s.taken == null:
 			Circle.leave(n)

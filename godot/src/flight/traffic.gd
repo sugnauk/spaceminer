@@ -1054,6 +1054,8 @@ func ambush(a: Dictionary, wi: int, job := -1) -> Dictionary:
 			e.outlaw = true
 			e.aggro = true
 	remove(a)
+	if a.has("captain"):
+		g.captains.attacked(int(a.captain), o)
 	return o
 
 func _raided(wi: int, bandit: bool, k: String, p: Vector2) -> Dictionary:

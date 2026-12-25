@@ -371,6 +371,8 @@ func faction_name(key: String) -> String:
 ## Who posted a board offer: a Concord body by name with its faction
 ## ("Kepler Mining Authority (Concord)"), else the faction.
 func poster_name(o: Dictionary) -> String:
+	if o.has("captain"):
+		return str(g.captains.who(int(o.captain)).name)
 	var org := str(o.get("org", ""))
 	var fac := str(o.get("faction", ""))
 	if fac == "" and str(o.get("who", "")) != "":
@@ -467,6 +469,8 @@ func complete(o: Dictionary):
 		g.wjobs.done(o)
 	g.earn(float(r.credits) + extra)
 	g.casting.thank(o)
+	if o.has("captain"):
+		g.captains.job_done(o)
 	for k in r.items:
 		g.S.stock[int(k)] = int(g.S.stock[int(k)]) + int(r.items[k])
 	if r.has("blueprint"):

@@ -141,6 +141,7 @@ func draw_world(node):
 	g.life.draw(self)
 	g.roles.draw(self, wi)
 	g.crew.draw(self, wi)
+	g.captains.draw(self, wi)
 	if g.get("travel_events") != null:
 		g.travel_events.draw(self, wi)
 	g.explore.draw(self, wi)

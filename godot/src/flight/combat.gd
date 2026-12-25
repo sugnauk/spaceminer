@@ -507,6 +507,8 @@ func destroy(wi: int, s: Dictionary):
 	w.warships.erase(s)
 	if s.get("hauler", false) and g.get("base") != null:
 		g.base.on_lost(s)
+	if s.has("captain"):
+		g.captains.shot_down(wi, s)
 	if s.get("flagship", false) and g.get("flagship") != null:
 		g.flagship.on_lost(s)
 	if s.has("bay_wing") and g.get("flagship") != null:

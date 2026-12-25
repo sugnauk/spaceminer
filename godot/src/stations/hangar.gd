@@ -800,6 +800,9 @@ func call_in(tr: Dictionary):
 	var b := int(tr.bay)
 	tr.model = traffic_model(b)
 	tr.erase("guest")
+	tr.erase("captain")
+	if not home and not aboard and _captain_in(tr):
+		return
 	if home or g == null or g.get("auctions") == null or g.S.is_empty() or traffic.any(func(o): return o.has("guest")):
 		return
 	var want := str(bays[b].cls)
@@ -814,6 +817,22 @@ func call_in(tr: Dictionary):
 	vox.lots.erase(GUEST_SLOT)
 	if str(who.paint) != "":
 		Refit.coat(vox, GUEST_SLOT, Refit.paint_def(str(who.paint)), int(who.hull))
+
+## A captain docked here (galaxy/captains.gd) whose ship fits the bay: theirs
+## is the ship you see, about every other time.
+func _captain_in(tr: Dictionary) -> bool:
+	if g == null or g.get("captains") == null or g.S.is_empty() or vox == null or rng.randf() < 0.45:
+		return false
+	var b := int(tr.bay)
+	var want := str(bays[b].cls)
+	for i in g.captains.docked_at(int(g.S.current)):
+		var m: String = g.captains.model(i)
+		if traffic.any(func(o): return int(o.get("captain", -1)) == i) or key_cls(m.trim_prefix("vx_ship_")) != want or not vox.has_sprite(m) or not Sizes.fits(bays[b], BAY_D, hull_dims(m), want):
+			continue
+		tr["captain"] = i
+		tr.model = m
+		return true
+	return false
 
 func coat_of(tr: Dictionary) -> Color:
 	return tint(GUEST_SLOT) if tr.has("guest") and str(tr.guest.paint) != "" else Color(0, 0, 0, 1)
@@ -2211,6 +2230,8 @@ class Hud extends Control:
 			for tr in room.traffic:
 				if int(tr.bay) == b and tr.has("guest") and str(tr.state) in ["parked", "boarding"]:
 					draw_string(font, sp + Vector2(-30, 18), str(tr.guest.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffd36a"))
+				elif int(tr.bay) == b and tr.has("captain") and str(tr.state) in ["parked", "boarding"]:
+					draw_string(font, sp + Vector2(-30, 18), str(room.g.captains.who(int(tr.captain)).ship), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#8fd8ff"))
 		if room.external:
 			var ap: Vector2 = room.to_screen(Vector2(room.W * 0.5 * room.T, (room.lobby_y + 0.4) * room.T), 30.0)
 			draw_string(font, ap + Vector2(-60, -10), "DOCKING ARM A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffb347"))
