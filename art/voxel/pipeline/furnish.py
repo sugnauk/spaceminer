@@ -636,39 +636,39 @@ def table_bar():
 def counter():
     """The shared shop and lobby counter, 2 tiles: sunk front panels under a
     lit lip, a screen facing the customer, a card pad, a few goods."""
-    m = model(68, 24, 26)
+    m = model(68, 24, 33)
     m.box(-30, -8, 0, 30, 8, 3, "gunmetal2")
-    m.box(-30, -8, 3, 30, 8, 13, "white2")
+    m.box(-30, -8, 3, 30, 8, 19, "white2")
     for k in range(5):
         x = -29 + k * 11.8
-        m.box(x, -9, 3, x + 10.8, -8, 12, "white")
-        m.box(x + 1.5, -9, 5, x + 9.3, -8, 10, 0)
-    m.box(-5, -9.6, 5, 5, -8, 10, "gunmetal")
-    m.box(-4, -9.9, 6, 4, -9, 9, "cyan_dim")
+        m.box(x, -9, 3, x + 10.8, -8, 18, "white")
+        m.box(x + 1.5, -9, 5, x + 9.3, -8, 16, 0)
+    m.box(-5, -9.6, 11, 5, -8, 16, "gunmetal")
+    m.box(-4, -9.9, 12, 4, -9, 15, "cyan_dim")
     for s in (-1, 1):
         a, b = sorted((s * 30, s * 33))
-        m.box(a, -10, 0, b, 10, 13, "gunmetal")
-        m.box(a, -10, 6, b, 10, 8, "orange")
-    m.box(-30, -9, 12, 30, -8, 13, "window_dim")
-    slab(m, rr_mask(m, -33, -11, 33, 11, 2), 13, 15, "orange")
-    slab(m, rr_mask(m, -32, -10, 32, 10, 2), 14, 15, "white")
-    m.box(-31, 3, 14, 31, 9, 15, "white2")
+        m.box(a, -10, 0, b, 10, 19, "gunmetal")
+        m.box(a, -10, 12, b, 10, 14, "orange")
+    m.box(-30, -9, 18, 30, -8, 19, "window_dim")
+    slab(m, rr_mask(m, -33, -11, 33, 11, 2), 19, 21, "orange")
+    slab(m, rr_mask(m, -32, -10, 32, 10, 2), 20, 21, "white")
+    m.box(-31, 3, 20, 31, 9, 21, "white2")
     # the till: a tilted screen on a stand
-    m.box(-6, 2, 15, 6, 6, 16, "gunmetal")
+    m.box(-6, 2, 21, 6, 6, 22, "gunmetal")
     for k in range(7):
-        m.box(-9, 1 + k * 0.7, 16 + k, 9, 3 + k * 0.7, 17 + k, "gunmetal2")
-        m.box(-8, 0.2 + k * 0.7, 16 + k, 8, 1 + k * 0.7, 17 + k, "cyan_dim" if 0 < k < 6 else "gunmetal2")
+        m.box(-9, 1 + k * 0.7, 22 + k, 9, 3 + k * 0.7, 23 + k, "gunmetal2")
+        m.box(-8, 0.2 + k * 0.7, 22 + k, 8, 1 + k * 0.7, 23 + k, "cyan_dim" if 0 < k < 6 else "gunmetal2")
     for k in (2, 4):
-        m.box(-6, 0.2 + k * 0.7, 16 + k, 1 + k, 1 + k * 0.7, 17 + k, "cyan")
-    block(m, 16, -3, 7, 6, 15, 17, "gunmetal", -10)                 # card pad
-    block(m, 16, -3, 4.5, 3, 17, 18, "cyan_dim", -10, soft=0)
-    m.box(17.4, -6, 17, 18.6, -5, 18, "lamp_green")
-    crate(m, -21, -1, 11, 9, 15, 7, "orange", "gunmetal", 9, "case")
-    rod(m, -12, -4, 15, 19, 1.7, "ivory")                            # pens in a mug
-    line3(m, (-12, -4, 18), (-11, -4, 22), "war_red")
-    line3(m, (-12.6, -4, 18), (-13.4, -3, 21), "corv_navy")
-    rod(m, 26, 2, 15, 18, 2.6, "fabric_oat")
-    bush(m, [((26, 2, 20), (4, 3.6, 3))], 4)
+        m.box(-6, 0.2 + k * 0.7, 22 + k, 1 + k, 1 + k * 0.7, 23 + k, "cyan")
+    block(m, 16, -3, 7, 6, 21, 23, "gunmetal", -10)                 # card pad
+    block(m, 16, -3, 4.5, 3, 23, 24, "cyan_dim", -10, soft=0)
+    m.box(17.4, -6, 23, 18.6, -5, 24, "lamp_green")
+    crate(m, -21, -1, 11, 9, 21, 7, "orange", "gunmetal", 9, "case")
+    rod(m, -12, -4, 21, 25, 1.7, "ivory")                            # pens in a mug
+    line3(m, (-12, -4, 24), (-11, -4, 28), "war_red")
+    line3(m, (-12.6, -4, 24), (-13.4, -3, 27), "corv_navy")
+    rod(m, 26, 2, 21, 24, 2.6, "fabric_oat")
+    bush(m, [((26, 2, 26), (4, 3.6, 3))], 4)
     return anchors(m, lights=[[0.75, -0.75], [12.75, 3.75]], screen=[[0.0, -0.75]], keeper=[[0.0, -12.0]], customer=[[0.0, 12.0]])
 
 
