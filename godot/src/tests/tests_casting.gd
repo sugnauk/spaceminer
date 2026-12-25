@@ -248,6 +248,28 @@ func test_reveal():
 		for i in range(60):
 			x.search(0.5)
 	ok(Reveal.found(its).size() == its.size(), "and the search ends with all of it uncovered")
+	# bodies are searched the same way
+	var e: Dictionary = room.enemies[0]
+	e.boss = true                            # (always something on a boss)
+	var on: Array = []
+	for i in range(40):
+		room.drops.clear()
+		room.leave_body(e)
+		if not room.drops.is_empty():
+			on = room.drops[0].items
+			break
+	ok(not on.is_empty() and Reveal.found(on).is_empty(), "everything on a body is covered")
+	room.open_drop(room.drops[0])
+	cards = _reveals().filter(func(n): return is_same(n.items, on))
+	ok(cards.size() == 1, "searching it opens the same screen (%d)" % cards.size())
+	for x in cards:
+		for i in range(on.size() * 4):
+			x.search(0.5)
+	ok(Reveal.found(on).size() == on.size(), "which finds it all")
+	room.close_loot()
+	room.open_drop(room.drops[0])
+	ok(Reveal.found(on).size() == on.size(), "once: it isn't covered again")
+	room.close_loot()
 	g.scenes.exit({})
 
 func _reveals() -> Array:

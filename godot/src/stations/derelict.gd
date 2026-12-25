@@ -2424,6 +2424,8 @@ func leave_body(e: Dictionary):
 	if not its.is_empty() and not e.has("kept") and g.boosts.buff("luck") > 0.0 and rng.randf() < g.boosts.buff("luck"):
 		its = merge(its + body_loot(e))        # a lucky streak (boosts.gd)
 	its.append_array(g.bosses.spoils(e, mission))
+	if not e.has("kept"):                  # a robot that got up again keeps what you found on it found
+		its = CrateLoot.cover(its)         # searched one find at a time, like a crate
 	if not its.is_empty():
 		drops.append({"p": e.p, "wreck": int(e.get("n", -1)), "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else special(e) if special(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
@@ -3438,6 +3440,7 @@ func loot_demo():
 	if blocked(dp, 6.0):
 		dp = player.p + Vector2(22, -10)
 	drops.append({"p": dp, "items": [{"k": "gun:rifle:1", "n": 1}, {"k": "suit:helmet:scav", "n": 1}, {"k": "tags", "n": 2}], "kind": "body", "name": "Bandit"})
+	CrateLoot.cover(drops.back().items)
 	match what:
 		"crate":
 			if not crates.is_empty():

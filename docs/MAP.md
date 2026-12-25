@@ -628,7 +628,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - page_kit (picture cards, stat tiles and portraits for Wristlink pages)
 - ui_style (the ice glass look, icons, gun pictures; no orange)
 - slot_grid
-- loot_reveal (a crate searched one find at a time: covers, timing, 3D cards)
+- loot_reveal (a crate or body searched one find at a time: covers, timing, 3D cards)
 - crate_grid (cargo crates)
 - stage3d (one live 3D scene behind any page: models turned any way, in perspective, in the rectangle of any control, with a glow; shader `voxel_free.gdshader`; use it for 3D in menus)
 - inv_screen (inventory and loot screen, on stage3d)

@@ -5,7 +5,7 @@ extends SceneTree
 ## A page is any ui.open() id (inventory, c_all, galaxy, settings ...),
 ## "hud" (flying, no window), "hud_fight" (weapons free, toasts piled up), or "set:<page>" for a settings page
 ## (audio, display, access, controls, game), "loot" for a searched body
-## (the loot panel), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
+## (the loot panel; "loot:<seconds>" for one being searched), "crate:<tier>[:vault]" for a mission crate with a good find in it, "search:<tier>:<seconds>" for one being searched, "fac:<page>" for a Factions page (rep, standing, trade, tech). "<page>@<px>" scrolls the window down first.
 ## "codex:<entry>[:found]" is one Codex entry, "hangar_full" the Hangar with six ships,
 ## "busy:<page>" any page of a company with something of everything.
 ## "died_ship" the card after losing your ship, "site died_site" the one after dying on foot.
@@ -271,14 +271,13 @@ func _process(_dt: float) -> bool:
 		var crate = load("res://src/ui/win_inventory.gd").LootPanel.new(game, "SUPPLY CRATE", "Take what fits in your inventory.", found)
 		ui.root.add_child(crate)
 		if pg.begins_with("search:"):
-			var cards = crate.find_children("*", "HFlowContainer", true, false).filter(func(n): return n.has_method("uncover"))[0]
-			for i in range(int(float(pg.get_slice(":", 2)) * 60.0)):
-				cards._process(1.0 / 60.0)
-			cards.set_process(false)       # hold it there for the picture
-	elif pg == "loot":
+			hold_search(crate, float(pg.get_slice(":", 2)))
+	elif pg == "loot" or pg.begins_with("loot:"):
 		var its: Array = [{"k": "gun:shotgun:1", "n": 1}, {"k": "suit:torso:scrapmail", "n": 1}, {"k": "medpen", "n": 2}, {"k": "tags", "n": 7}, {"k": "cr", "n": 340}]
-		var lp = load("res://src/ui/win_inventory.gd").LootPanel.new(game, "RUSTBANNER RAIDER", "Search them for anything useful.", its)
+		var lp = load("res://src/ui/win_inventory.gd").LootPanel.new(game, "RUSTBANNER RAIDER", "Search them for anything useful.", its if pg == "loot" else load("res://src/onfoot/crate_loot.gd").cover(its))
 		ui.root.add_child(lp)
+		if pg != "loot":
+			hold_search(lp, float(pg.get_slice(":", 1)))
 
 		pass
 	elif pg.begins_with("creator:") or pg.begins_with("zone:"):
@@ -398,3 +397,10 @@ func _process(_dt: float) -> bool:
 		ui.scroll.set_deferred("scroll_vertical", scroll)
 	wait = 60 if step == 0 else 20
 	return false
+
+## Run a search on for so many seconds and hold it there for the picture.
+func hold_search(panel, secs: float):
+	var cards = panel.find_children("*", "HFlowContainer", true, false).filter(func(n): return n.has_method("uncover"))[0]
+	for i in range(int(secs * 60.0)):
+		cards._process(1.0 / 60.0)
+	cards.set_process(false)

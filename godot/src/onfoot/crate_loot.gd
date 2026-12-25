@@ -153,7 +153,8 @@ static func best(its: Array) -> String:
 			top = str(e.k)
 	return top
 
-## Cover everything in a crate just opened, for the search to uncover one by
+## Cover everything in a crate just opened or on a body just down (people,
+## robots, animals, giants), for the search to uncover one by
 ## one (ui/loot_reveal.gd): the credits, then up to the best of it last.
 static func cover(its: Array) -> Array:
 	var out: Array = sort(its)

@@ -2673,6 +2673,7 @@ func test_hunting():
 	ok(sc.objective.done and h.quarry().is_empty(), "killing it finishes the hunt")
 	var body: Dictionary = sc.drops.filter(func(d): return d.has("an") and d.an.alpha)[0]
 	var gives: Array = body.items.map(func(i): return i.k)
+	ok(body.items.all(func(i): return i.has("hid")), "you find it all by searching")
 	ok(gives.has("trophy") and gives.has("prime"), "an alpha gives a trophy and a prime hide (%s)" % str(gives))
 	sc.near = null
 	sc.player.p = body.p + Vector2(12, 0)
