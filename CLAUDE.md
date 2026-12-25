@@ -36,7 +36,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `stations/` | stations, shops, hangars, lifts, trams, your base inside, mission sites in space, aboard motherships and criminal bases | rework, core, area, flagship, aboard, station, deep, mend, festivals, museum |
 | `factions/` | factions, reputation, war ranks, diplomacy, colonies, faction looks, trust with the peaceful aliens (Oruun, Thessil) | core, diplomacy, kith, thessil, joint, fermata |
 | `puzzles/` | Beam Relay rules and chambers | puzzles |
-| `broadside/` | the card game: rules, a card for every ship, its opponents, the table on the screen | broadside |
+| `broadside/` | the card game: rules, a card for every ship, its opponents, the cups that go from station to station, the table on the screen | broadside, cups |
 | `progression/` | plans, goals, codex, the tutorial | core, goals, rework |
 | `ui/` | HUD, windows (`win_*`), menus, maps, cards. `stage3d` draws live 3D in any menu; a new kind of job needs a row in `job_model`, goods go through `ware_model`, Wristlink pages through `page_stage` ("3D in menus" in `docs/SYSTEMS.md`) | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
 | `art/` | voxel drawing, liquids, explosions, energy, adverts, ship parts and effects | core, air |

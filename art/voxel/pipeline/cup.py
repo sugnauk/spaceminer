@@ -181,8 +181,8 @@ def dais():
 
 
 def board():
-    """A great upright board: eight name plates, brass lines that run to the
-    middle, a lamp for each who is through."""
+    """A great upright board: eight name plates, four for those who are through
+    and brass lines that run to the middle."""
     m = new(156, 14, 62)
     x, y, z = grid(m)
     for s in (-1, 1):
@@ -197,25 +197,23 @@ def board():
 
     def bar_(x0, z0, x1, z1, mat):
         m.fill(f & (x > min(x0, x1)) & (x < max(x0, x1)) & (z > min(z0, z1)) & (z < max(z0, z1)), mat)
-    for s in (-1, 1):
+    for s in (-1, 1):                                         # dark plates: the game puts the faces on
         for i in range(4):
-            zz = 18.5 + i * 9.4
-            bar_(s * 68, zz - 3.2, s * 44, zz + 3.2, "ivory" if (i + (s > 0)) % 4 != 1 else "ivory2")
-            bar_(s * 67, zz - 2.2, s * 61, zz + 2.2, ("teal2", "copper", "leaf2", "fabric_rust")[(i + (s > 0) * 2) % 4])
-            bar_(s * 59, zz + 0.2, s * 47, zz + 1.2, "gunmetal")
-            bar_(s * 59, zz - 1.6, s * 51, zz - 0.8, "steel")
-            won = i in (0, 3)
-            bar_(s * 44, zz - 0.5, s * 39, zz + 0.5, "lamp_amber" if won else "gold2")
+            zz = 20.4 + i * 9.4
+            bar_(s * 69, zz - 4.1, s * 44, zz + 4.1, "gold2")
+            bar_(s * 68.2, zz - 3.4, s * 44.8, zz + 3.4, "gunmetal")
+            bar_(s * 58, zz + 0.4, s * 47, zz + 1.4, "steel")
+            bar_(s * 58, zz - 1.6, s * 51, zz - 0.8, "gunmetal2")
+            bar_(s * 44, zz - 0.5, s * 39, zz + 0.5, "gold2")
         for i in range(2):
-            z0 = 18.5 + i * 18.8
+            z0 = 20.4 + i * 18.8
             bar_(s * 40, z0, s * 39, z0 + 9.4, "gold2")
-            bar_(s * 40, z0 + 4.2, s * 33, z0 + 5.2, "lamp_amber" if i == 0 else "gold2")
-            bar_(s * 33, z0 + 1.4, s * 21, z0 + 8.0, "ivory")
-            bar_(s * 31, z0 + 5.0, s * 24, z0 + 6.0, "gunmetal")
-            bar_(s * 31, z0 + 3.4, s * 26, z0 + 4.2, "steel")
-            bar_(s * 21, z0 + 4.2, s * 17, z0 + 5.2, "gold2")
-        bar_(s * 18, 23.0, s * 17, 42.6, "gold2")
-        bar_(s * 17, 32.2, s * 11, 33.2, "gold2")
+            bar_(s * 40, z0 + 4.2, s * 34, z0 + 5.2, "gold2")
+            bar_(s * 34, z0 + 0.6, s * 20, z0 + 8.8, "gold2")
+            bar_(s * 33.2, z0 + 1.3, s * 20.8, z0 + 8.1, "gunmetal")
+            bar_(s * 20, z0 + 4.2, s * 17, z0 + 5.2, "gold2")
+        bar_(s * 18, 24.6, s * 17, 44.4, "gold2")
+        bar_(s * 17, 34.0, s * 11, 35.0, "gold2")
     m.fill((np.hypot(x, z - 33) < 10.5) & f, "gold2")
     m.fill((np.hypot(x, z - 33) < 9.3) & f, "corv_navy")
     cup = (np.abs(x) < np.interp(z, [26, 27.4, 27.5, 29.5, 31, 33, 39], [3.6, 3.6, 0.9, 0.9, 3.0, 4.6, 5.2])) & (z > 26) & (z < 39)

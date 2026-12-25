@@ -72,13 +72,13 @@ func stakes(who: String) -> Array:
 	return STAKES.filter(func(x): return x == 0 or (x <= int(People.who(who).most) and x <= int(g.S.credits)))
 
 ## A match begins: what is put on it leaves your account.
-func open(who: String, deck: String, stake: int, seed_: int) -> Rules:
+func open(who: String, deck: String, stake: int, seed_: int, for_cup := 0) -> Rules:
 	var m := Rules.new()
 	m.start(seed_, deck, {"pick": true})
 	if not stakes(who).has(stake):
 		stake = 0
 	g.S.credits = float(g.S.credits) - stake
-	st().merge({"on": true, "who": who, "deck": deck, "stake": stake, "game": m.save()}, true)
+	st().merge({"on": true, "who": who, "deck": deck, "stake": stake, "game": m.save(), "for_cup": for_cup}, true)
 	return m
 
 ## The match under way, or null.
@@ -96,6 +96,10 @@ func drop():
 	g.S.credits = float(g.S.credits) + int(st().stake)
 	st().merge({"on": false, "stake": 0, "game": {}}, true)
 
+## Is the match under way one of the cup that is on?
+func in_cup() -> bool:
+	return bool(st().on) and int(st().get("for_cup", 0)) > 0 and not cup.cur().is_empty() and int(st().for_cup) == int(cup.cur().n)
+
 ## Count a finished match, once: 0 you won, 1 they did, -1 a draw. Returns what
 ## you are paid.
 func count(winner: int) -> int:
@@ -106,11 +110,14 @@ func count(winner: int) -> int:
 	var l := tally(who)
 	l[[0, 1, 2][winner] if winner >= 0 else 2] += 1
 	st().tally[who] = l
+	var match_ := in_cup()
 	var pay := int(st().stake) * (2 if winner == 0 else (1 if winner < 0 else 0))
 	g.S.credits = float(g.S.credits) + pay
 	st().merge({"on": false, "stake": 0, "game": {}}, true)
+	if match_:
+		pay = cup.played(winner)
 	if winner == 0:
-		prize = album.won(who)
+		prize = album.won(who, match_)
 	return pay
 
 ## Dev: straight to a table (-- --demo --broadside [person] [deck] [seed]);

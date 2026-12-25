@@ -666,7 +666,7 @@ func test_album():
 	g.stores.migrate(old, int(old.get("version", 0)))
 	ok(old.broadside.cards == {} and old.broadside.beaten == [] and int(old.broadside.tally.oda[0]) == 1, "an older save gets an empty album and keeps the rest")
 	for e in Album.EDITIONS:
-		var from: bool = e in ["standard", "signed"] or Album.FROM.values().any(func(f): return f.has(e))
+		var from: bool = e in ["standard", "signed", "cup"] or Album.FROM.values().any(func(f): return f.has(e))
 		ok(from, "%s cards can be found" % e)
 	for w in Album.SIGNED:
 		ok(People.LIST.has(w) and Ships.has(Album.SIGNED[w]), "%s has a card to sign" % w)

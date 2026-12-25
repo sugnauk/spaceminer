@@ -354,9 +354,9 @@ func pick_region(o: Dictionary, args: Array):
 	super(o, args)
 	if str(o.get("festival", "")) != "":
 		rs = Festival.light(rs, str(o.festival), float(o.get("festival_dim", 1.0)))
-	elif str(o.get("cup", "")) != "":
-		rs = CupDeck.light(rs, str(o.cup))
-	if str(o.get("festival", "")) != "" or str(o.get("cup", "")) != "":
+	elif bool(o.get("cup", false)):
+		rs = CupDeck.light(rs)
+	if str(o.get("festival", "")) != "" or bool(o.get("cup", false)):
 		lamp_col = Color(str(rs.lamp))
 		lamp_k = float(rs.lamp_k)
 		pool_col = Color(str(rs.pool))
@@ -367,9 +367,8 @@ func furnish(f: int):
 	if str(opts.get("festival", "")) != "":
 		fest = Festival.new(self, str(opts.festival))
 		fest.claim(Festival.pick(plan))
-	elif str(opts.get("cup", "")) != "":
-		cup = CupDeck.new(self, str(opts.cup))
-		cup.trophy = str(opts.get("cup_trophy", cup.trophy))
+	elif bool(opts.get("cup", false)):
+		cup = CupDeck.new(self)
 		cup.claim(Festival.pick(plan))
 	var n := 0
 	for m in plan.marks:
@@ -1240,6 +1239,8 @@ func update_near():
 		near = court.table_near(player.p)
 	if near == null and fest != null:
 		near = fest.play.near(player.p)
+	if near == null and cup != null:
+		near = cup.near(player.p)
 	if near == null:
 		for s in stops:
 			if (player.p as Vector2).distance_to(s.p) < 84.0:
@@ -1261,6 +1262,11 @@ func interact():
 		return
 	if near is Dictionary and near.get("cards", false):
 		open_modal(CardTable.Board.new(g, self, court.host))
+		return
+	if near is Dictionary and near.get("cup", false):
+		var b = CardTable.Board.new(g, self, "")
+		b.at_cup = true
+		open_modal(b)
 		return
 	if near is Dictionary and near.has("fest"):
 		fest.play.use(str(near.fest))

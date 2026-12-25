@@ -28,7 +28,7 @@ const EDITIONS := {
 	"scarred": ["Battle-scarred", "It was in the wreck. It shows.", "Ships you destroy, wrecks you strip"],
 	"signed": ["Captain's Signature", "Signed by somebody who lost it to you.", "The first win against each opponent"],
 	"first": ["First Edition", "From the first print run, with its stamp.", "Rare, mostly from masters"],
-	"cup": ["Champion", "Made for the winner of a cup. There is one for each.", "Winning a cup"],
+	"cup": ["Champion", "Blue enamel and gold orbits, made for whoever wins a cup.", "Winning a cup"],
 	"legendary": ["Legendary", "Gold, all the way round.", "The rarest of all"],
 }
 
@@ -47,6 +47,7 @@ const FELTS := [["Steel", 0, "#141b26", "#8a6430", "#ff9e42"], ["Green felt", 15
 const FROM := {
 	"win": {"foil": 8.0, "holo": 3.0, "full": 3.0, "maker": 4.0, "first": 0.6, "legendary": 0.4},
 	"pack": {"foil": 12.0, "holo": 5.0, "full": 3.0, "maker": 6.0, "blueprint": 3.0, "first": 0.5, "legendary": 0.5},
+	"cup": {"foil": 14.0, "holo": 6.0, "full": 5.0, "maker": 6.0, "first": 1.2, "legendary": 0.8},
 	"job": {"blueprint": 14.0, "maker": 8.0, "foil": 5.0},
 	"kill": {"scarred": 35.0, "foil": 3.0},
 	"wreck": {"scarred": 60.0, "blueprint": 5.0, "foil": 3.0},
@@ -147,6 +148,20 @@ func _keep(r: RandomNumberGenerator):
 ## A card from somewhere (FROM), one of `ids` (all when empty). Cards you lack
 ## come up more often. Returns what give() does.
 func draw(from: String, ids: Array = [], luck := 1.0) -> Dictionary:
+	var c := _roll(from, ids, luck)
+	return give(c[0], c[1])
+
+## Three different ones somebody you beat at a cup lets you choose from (cup.gd).
+func spoils(who: String, luck: float) -> Array:
+	var ids: Array = Ships.deck(str(People.who(who).decks[0])).duplicate()
+	var l: Array = []
+	for i in range(3):
+		var c := _roll("cup", ids, luck)
+		ids.erase(c[0])
+		l.append({"id": c[0], "ed": c[1]})
+	return l
+
+func _roll(from: String, ids: Array, luck: float) -> Array:
 	var r := _rng()
 	var pool: Array = ids if not ids.is_empty() else Ships.ids()
 	var ed := "standard"
@@ -171,7 +186,7 @@ func draw(from: String, ids: Array = [], luck := 1.0) -> Dictionary:
 		if not has(id, ed):
 			break
 	_keep(r)
-	return give(id, ed)
+	return [id, ed]
 
 ## Put a card in the album: {id, ed, new: the first of that ship, spare: credits
 ## for one you had already}.
@@ -188,13 +203,14 @@ func give(id: String, ed: String) -> Dictionary:
 	return {"id": id, "ed": ed, "new": first, "spare": 0}
 
 ## What a match won gives you (table.gd count(), which runs once a match).
-func won(who: String) -> Array:
+func won(who: String, cup := false) -> Array:
 	var o := People.who(who)
 	var l: Array = []
 	if SIGNED.has(who) and not st().beaten.has(who):
 		st().beaten.append(who)
 		l.append(give(SIGNED[who], "signed"))
-	l.append(draw("win", Ships.deck(str(st().deck)), LUCK[o.level]))
+	if not cup:                      # there you take one of theirs (spoils())
+		l.append(draw("win", Ships.deck(str(st().deck)), LUCK[o.level]))
 	return l
 
 func can_buy() -> bool:

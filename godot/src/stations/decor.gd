@@ -122,6 +122,7 @@ static func _all() -> Dictionary:
 	var out := PIECES.duplicate()
 	out.merge(Keepsakes.rows())
 	out.merge(preload("res://src/stations/festivals.gd").rows())      # from a festival's stalls, and its thanks
+	out.merge(preload("res://src/broadside/cup.gd").rows())      # trophies
 	out.merge(preload("res://src/galaxy/odd_rocks.gd").rows())      # what you broke out of a rock yourself
 	return out
 
@@ -186,6 +187,8 @@ func buy_lock(key: String) -> String:
 		return "Unknown item"
 	if str(CATALOGUE[key].cat) == "find":
 		return "Found inside big rocks, never sold"
+	if str(CATALOGUE[key].cat) == "cup":
+		return "Won at a Broadside cup, never sold"
 	if CATALOGUE[key].has("fest"):
 		return "A gift, never sold" if CATALOGUE[key].get("prize", false) else g.festivals.stall_lock(str(CATALOGUE[key].fest))
 	var sys := str(CATALOGUE[key].get("system", ""))

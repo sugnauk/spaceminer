@@ -46,6 +46,20 @@ Rarity follows the ship: small and medium ones are common, large ones uncommon, 
 
 These numbers are first guesses. Nobody has collected with them yet.
 
+## Cups
+
+Angus, 25 December 2026: "Series of tournaments for a different number of wins inna row", with all three trophies and the enamel card. Lose once and you are out.
+
+| Cup | Wins in a row | Players | Fee | Winner | Runner-up | Trophy | Champion card |
+|---|---|---|---|---|---|---|---|
+| Dockside | 2 | 4 | 200 | 800 | 200 | Orbit | uncommon or rare ship |
+| Lanes | 3 | 8 | 1,000 | 8,000 | 2,000 | Gate | rare or epic |
+| Captains' | 4 | 8 and the champion | 2,500 | 20,000 | 5,000 | Prow | epic or legendary |
+
+Winning one opens the next. After every match won you take one of three cards from whoever you beat, in place of the usual card for a win; first wins still bring their signed ship. In a cup's cards about 46%, 66% and 86% are special (Foil 14, Holographic 6, Full Art 5, Manufacturer 6, First 1.2, Legendary 0.8, times 1.4, 2.0 and 2.6). The other players' matches follow the odds measured below, by level.
+
+The fees, purses and odds are first guesses, and nobody has played a cup yet.
+
 ## Measured (computer against computer, not people; December 2026)
 
 Before choosing, about 200 to 600 matches a rule, Veteran against Veteran:
