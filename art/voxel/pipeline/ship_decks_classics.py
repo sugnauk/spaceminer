@@ -6,7 +6,7 @@ of their hull.
 | Ship | What she is | Her own pieces |
 |---|---|---|
 | margrave | a ballroom | piano, band, supper, mirror, candles; tailor; the long gun, its shells, wells under the turrets, drones, cots |
-| turbot | a fish and chip shop, for the look of it | fryer, ice, booth; pots, tank, rail and spuds in one prong, spares and a bike in the other; the turret's well, drive, trap (the hidden hold, open), cots |
+| turbot | a fish and chip shop, for the look of it | fryer, ice, booth; pots, tank, rail and spuds in one prong, spares and a bike in the other, a scope in the point of each; smoker, cells; the turret's well, drive, trap (the hidden hold, open), cots |
 """
 import math
 
@@ -18,8 +18,8 @@ SHAPES = {
     "margrave": (33, [("magazine", 4, 10), ("magazine", 4, 9), ("magazine", 1, 8), ("crew", 3, 8), ("crew", 3, 7), ("crew", 2, 6),
                       ("workdeck", 2, 6), ("workdeck", 4, 5), ("workdeck", 2, 4), ("bridge", 1, 4), ("bridge", 4, 3), ("bridge", 1, 2),
                       ("hab", 3, 2), ("hab", 3, 1), ("cargo", 1, 1), ("cargo", 4, 0)]),
-    "turbot": (29, [("workdeck", 2, 10), ("workdeck", 2, 9), ("workdeck", 2, 8), ("workdeck", 2, 7), ("bridge", 3, 7, 1), ("hab", 4, 6, 1), ("hab", 2, 6, 4), ("workdeck", 2, 6, 4), ("workdeck", 2, 7, 5),
-                    ("cargo", 1, 7, 6), ("cargo", 2, 8, 8)]),
+    "turbot": (29, [("workdeck", 2, 11), ("workdeck", 2, 10), ("workdeck", 2, 9), ("workdeck", 2, 8), ("workdeck", 2, 7), ("bridge", 3, 6, 1),
+                    ("hab", 1, 5, 1), ("hab", 3, 4, 1), ("hab", 2, 4), ("workdeck", 2, 4), ("workdeck", 2, 5), ("cargo", 1, 6), ("cargo", 2, 8)]),
 }
 
 
@@ -339,29 +339,29 @@ def turbot_deck():
     d, at, _ = deck(SHAPES["turbot"], "wood_warm2")
     d.nose = d.fore = 0
     n = grain(d, 411)
-    d.gone |= d.area(12, 0, 17, 7)                                             # open space between the prongs
-    q = d.area(7, 0, 12, 7)                                                    # the cold store: white tiles, a drain, frost
+    d.gone |= d.area(12, 0, 17, 9)                                             # open space between the prongs
+    q = d.area(7, 0, 12, 9)                                                    # the cold store: white tiles, a drain, frost
     d.put(q, "ivory")
     d.put(q & ((np.mod(d.X, 0.5) < 0.035) | (np.mod(d.Y, 0.5) < 0.035)), "steel2")
     d.put(q & (n > 0.95), "aqua")
-    d.grate(d.area(10.5, 1.6, 10.8, 6.2), "steel2", "dark", 4)
-    q = d.area(17, 0, 22, 7)                                                   # the garage: plates, oil, a marked bay
+    d.grate(d.area(10.5, 3.6, 10.8, 8.2), "steel2", "dark", 4)
+    q = d.area(17, 0, 22, 9)                                                   # the garage: plates, oil, a marked bay
     d.put(q, "floor3")
-    d.plates(q, (19.0, 21.0), (2.0, 4.0, 6.0), "dark")
+    d.plates(q, (19.0, 21.0), (2.0, 4.0, 6.0, 8.0), "dark")
     d.put(q & (n > 0.98), "rust2")
-    d.put(d.ring(19.4, 5.2, 0, 0.42, 1.5) | d.ring(18.5, 5.7, 0, 0.18), "dark")
-    frame(d, 18.7, 3.2, 20.7, 6.2, 0.08, "ochre2")
-    q = d.area(7, 7, 22, 8)                                                    # past the cargo door
+    d.put(d.ring(19.4, 7.2, 0, 0.42, 1.5) | d.ring(18.5, 7.7, 0, 0.18), "dark")
+    frame(d, 18.7, 5.2, 20.7, 8.2, 0.08, "ochre2")
+    q = d.area(7, 9, 22, 10)                                                    # past the cargo door
     d.put(q, "floor3")
     d.plates(q, tuple(range(8, 22, 2)), (), "dark")
-    e = d.area(12, 7, 17, 7.35)
+    e = d.area(12, 9, 17, 9.35)
     d.put(e, "hazard")
     d.put(e & (np.mod(d.X + d.Y, 0.6) < 0.3), "hazard_k")
-    b = d.area(7, 8, 25, 11)
+    b = d.area(6, 10, 25, 13)
     d.put(b, "wood_warm2")
     d.planks(b, ("wood_warm2", "wood_warm"), "bark2", 8, "x", 6)
-    rug(d, 13.2, 9.0, 17.0, 10.7, "teal2", "ivory2", 0.15)
-    flight(d, 25, 6, 28, 11, "teal2", "atlas_green2", "ivory2")
+    rug(d, 13.2, 11.0, 17.0, 12.7, "teal2", "ivory2", 0.15)
+    flight(d, 25, 8, 28, 13, "teal2", "atlas_green2", "ivory2")
     h = rooms(at, "hab")
     k = 0.5
     t = (np.floor(d.X / k) + np.floor(d.Y / k)) % 2 == 0
@@ -369,20 +369,74 @@ def turbot_deck():
     d.put(h & t, "teal2")
     d.put(h & ((np.mod(d.X, k) < 0.03) | (np.mod(d.Y, k) < 0.03)), "ter_conc")
     d.put(h & (n > 0.985), "ochre2")
-    q = d.area(14.5, 11, 20.0, 13.2) & h
+    q = d.area(14.5, 13, 20.0, 15.2) & h
     d.put(q, "bark")
     d.planks(q, ("bark", "wood_warm2"), "bark2", 8, "x", 5)
-    q = d.area(25, 11, 28, 15)                                                 # the way out to the cockpit
+    q = d.area(25, 13, 28, 17)                                                 # the way out to the cockpit
     d.put(q, "teal2")
-    d.plates(q, (26.5,), (13.0,), "atlas_green2")
+    d.plates(q, (26.5,), (15.0,), "atlas_green2")
     d.put(q & (np.abs(np.abs(d.X - 26.5) - 1.1) < 0.05), "ivory2")
-    w = d.area(6, 17, 25, 21) & rooms(at, "workdeck")
+    w = d.area(4, 19, 25, 23) & rooms(at, "workdeck")
     d.put(w, "floor3")
-    d.plates(w, (9, 14.5, 20), (19.0,), "dark")
+    d.plates(w, (7, 9, 14.5, 20), (21.0,), "dark")
     d.put(w & (n > 0.98), "rust2")
-    d.grate(d.area(7.4, 20.55, 23.6, 20.95) & w, "steel2", "dark", 4)
-    hold(d, rooms(at, "cargo"), 21, 24, ((8, 22, 5, 2), (16, 22, 5, 2)), "hdeck2", "dark", "teal2", 413)
+    d.grate(d.area(5.4, 22.55, 23.6, 22.95) & w, "steel2", "dark", 4)
+    hold(d, rooms(at, "cargo"), 23, 26, ((8, 24, 5, 2), (16, 24, 5, 2)), "hdeck2", "dark", "teal2", 413)
     return d
+
+
+def scope():
+    """In the very point of each prong: a window, and a sight for its gun."""
+    m = model(30, 18, 40)
+    m.box(-13, 2, 0, 13, 8, 12, "teal2")
+    m.box(-12, 4, 12, 12, 8, 30, "gunmetal2")
+    front(m, -9, 9, 15, 27, "aqua", proud=1)
+    front(m, -9, 9, 20, 21, "gunmetal2", proud=1)
+    front(m, -1, 1, 15, 27, "gunmetal2", proud=1)
+    for s in (-1, 1):
+        m.cylinder((s * 5, -6, 14), 2.4, 10, "y", "steel2")
+        front(m, s * 9 - 1, s * 9 + 1, 4, 7, "lamp_amber", proud=1)
+    m.box(-12, 3, 30, 12, 8, 33, "rusty")
+    return m
+
+
+def smoker():
+    """Kippers by the hour. The alarm over it was taken down long ago."""
+    m = model(66, 48, 72)
+    m.box(-28, -18, 0, 28, 18, 5, "gunmetal2")
+    m.box(-27, -16, 5, 27, 17, 46, "rusty")
+    m.box(-29, -18, 45, 29, 18, 49, "gunmetal2")
+    m.box(-22, -17, 18, 22, -12, 42, "fire_orange")
+    for k in range(6):
+        front(m, -20 + k * 7, -16 + k * 7, 24, 38, "bark2" if k % 2 else "ochre", proud=2)
+    front(m, -22, 22, 38, 40, "steel2", proud=2)
+    front(m, -20, 20, 8, 14, "dark", proud=1)
+    front(m, -16, 14, 9, 11, "fire_yellow", proud=2)
+    for x in (-24, 23):
+        front(m, x, x + 1, 8, 44, "copper", proud=2)
+    rod(m, 14, 6, 6, 49, 70, "gunmetal")
+    rod(m, 14, 6, 7, 62, 65, "copper")
+    m.box(-24, -8, 49, -2, 10, 57, "wood_warm")
+    m.box(-22, -6, 57, -4, 8, 58, "bark")
+    return m
+
+
+def cells():
+    """Three tall fuel cells, two of them hers."""
+    m = model(68, 60, 60)
+    m.box(-30, -24, 0, 30, 24, 5, "gunmetal2")
+    for x, y, c in ((-16, -6, "teal2"), (15, -6, "teal2"), (0, 13, "ochre2")):
+        rod(m, x, y, 13, 5, 46, "steel2")
+        rod(m, x, y, 13.8, 10, 15, c)
+        rod(m, x, y, 13.8, 34, 39, c)
+        rod(m, x, y, 9, 46, 51, "gunmetal")
+        rod(m, x, y, 4, 51, 55, "copper")
+        front(m, int(x) - 2, int(x) + 2, 19, 31, "helix_glow", proud=1)
+    for x in (-16, 15):
+        m.box(x - 2, -21, 18, x + 2, -18, 32, "helix_glow")
+        line3(m, (x, -6, 53), (0, 13, 53), "copper", r=1.6)
+    line3(m, (27, -20, 8), (27, 20, 40), "red2", r=1.6)
+    return m
 
 
 def gate():
@@ -677,7 +731,7 @@ PIECES = {
                  "well": lambda: well("gold2", "corv_navy", "lamp_blue"), "part": lambda: part("corv_navy", "gunmetal2", "gold2"),
                  **cots(CRV, ("bark", "ivory", "corv_navy", "gold2", None, 6), ("bark", "ivory", "red2", "gold2", book, 5))},
     "turbot": {"fryer": fryer, "ice": ice, "booth": booth, "drive": drive, "trap": trap, "gate": gate, "gun": prong_gun, "rail": rail, "tank": lobsters,
-               "spuds": spuds, "pots": pots, "spares": spares, "bike": bike,
+               "spuds": spuds, "pots": pots, "spares": spares, "bike": bike, "scope": scope, "smoker": smoker, "cells": cells,
                "well": lambda: well("rusty", "ivory2", "lamp_amber"), "part": lambda: part("ivory2", "teal2", "rusty"),
                **cots(TID, ("wood_warm2", "ivory2", "teal2", "ivory", None, 6), ("wood_warm2", "ivory2", "rusty", "ochre", bear, 7))},
 }

@@ -2,7 +2,7 @@
  "name": "vx_sk_turbot_deck_2",
  "voxel": 1.5,
  "w": 930,
- "h": 66,
+ "h": 130,
  "pad": 1,
  "depth": 4,
  "volume_atlas": true,
