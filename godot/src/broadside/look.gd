@@ -132,28 +132,6 @@ static func dress(n: Node):
 	for q in n.get_children():
 		dress(q)
 
-## A soft light, kept inside a box.
-static func light(ci: CanvasItem, r: Rect2, at: Vector2, size: Vector2, tint: Color, glow: Texture2D):
-	var q := Rect2(at - size * 0.5, size)
-	var c := q.intersection(r)
-	if c.has_area():
-		var u := Vector2(glow.get_size())
-		ci.draw_texture_rect_region(glow, c, Rect2((c.position - q.position) / q.size * u, c.size / q.size * u), tint)
-
-## The table: dark, a few stars deep in it, warm where the lamp falls.
-static func bed(ci: CanvasItem, r: Rect2, fill: Color, line: Color, lamp: Color, glow: Texture2D):
-	plate(ci, r, fill, Color("#3a4358"), 2, 18)
-	var q := r.grow(-3)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 11
-	for i in range(90):
-		ci.draw_circle(q.position + q.size * Vector2(rng.randf_range(0.02, 0.98), rng.randf_range(0.02, 0.98)), rng.randf_range(0.4, 0.9), Color(0.85, 0.9, 1.0, rng.randf_range(0.10, 0.35)))
-	light(ci, q, Vector2(r.get_center().x, r.position.y + r.size.y * 0.42), Vector2(r.size.x * 1.25, r.size.y * 1.5), Color(lamp, 0.34), glow)
-	light(ci, q, Vector2(r.position.x + r.size.x * 0.5, r.end.y), Vector2(r.size.x * 0.9, r.size.y * 0.7), Color(lamp, 0.18), glow)
-	corners(ci, r.grow(-1), Color("#0b0e16"), 17.0)
-	ci.draw_style_box(box(Color(0, 0, 0, 0), Color("#4b5468"), 2, 18), r)
-	ci.draw_style_box(box(Color(0, 0, 0, 0), Color(line, 0.6), 1, 13), r.grow(-6))
-
 ## A thing that lies on the table: its shadow, its edge, its top. `up` is how
 ## thick it is.
 static func slab(ci: CanvasItem, r: Rect2, top: Color, up := 3.0, round_ := 9, line := Color(0, 0, 0, 0)):
@@ -188,6 +166,18 @@ static func shout(ci: CanvasItem, at: Vector2, text: String, align: int, w: floa
 		ci.draw_string_outline(FACE, Vector2.ZERO, text, align, ww, roundi(px * k), roundi(line * k), Color(col("line"), 0.8 * tint.a))
 	ci.draw_string(FACE, Vector2.ZERO, text, align, ww, roundi(px * k), tint)
 	ci.draw_set_transform(base)
+
+## One of the game's 3D icons (ui_style.gd), with its shadow under it.
+static func icon(ci: CanvasItem, name: String, r: Rect2, tint: Color, fade := 1.0):
+	var tex: Texture2D = Style.icon(name, tint, 6)
+	ci.draw_texture_rect(tex, Rect2(r.position + Vector2(0.8, 2.0) * r.size.x / 22.0, r.size), false, Color(0, 0, 0, 0.5 * fade))
+	ci.draw_texture_rect(tex, r, false, Color(1, 1, 1, fade))
+
+## A shadow that is soft at its edge: `up` is how far a thing is off the table.
+static func shade(ci: CanvasItem, r: Rect2, up := 5.0, round_ := 11):
+	for i in range(4):
+		var n := up * (0.9 - i * 0.45)
+		plate(ci, Rect2(r.position + Vector2(up * 0.25, up), r.size).grow(n), Color(0, 0, 0, 0.13), Color(0, 0, 0, 0), 0, round_ + int(maxf(n, 0.0) * 2.0))
 
 static func felt(i: int) -> Array:
 	return Album.FELTS[i]

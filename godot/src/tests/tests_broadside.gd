@@ -1,6 +1,6 @@
 extends RefCounted
-## Broadside: the 52 cards, what a ship takes, firing, Jettisons, the last
-## hands, every ability, who wins, what an opponent is told, the tables and the
+## Broadside: the 52 cards, what a ship takes, the orders of a turn,
+## firing, discards, the last hands, every ability, who wins, what an opponent is told, the tables and the
 ## match on the screen. Run with tools/test.sh broadside.
 
 const Rules := preload("res://src/broadside/rules.gd")
@@ -10,6 +10,7 @@ const People := preload("res://src/broadside/people.gd")
 const Lesson := preload("res://src/broadside/lesson.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
 const CardTable := preload("res://src/broadside/table.gd")
+const Style := preload("res://src/ui/ui_style.gd")
 const Album := preload("res://src/broadside/album.gd")
 const AlbumPage := preload("res://src/broadside/album_page.gd")
 const H := 0                     # suits: add the rank less two
@@ -25,7 +26,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_deal, test_pick, test_ships_take, test_fire, test_jettison, test_endgame, test_winner, test_abilities, test_cards, test_opponents, test_matches, test_tables, test_station, test_screen, test_mouse, test_lesson, test_album, test_finds, test_album_page]
+	return [test_deal, test_pick, test_ships_take, test_orders, test_fire, test_discard, test_swap, test_endgame, test_winner, test_abilities, test_cards, test_opponents, test_matches, test_tables, test_station, test_screen, test_mouse, test_whole_screen, test_lesson, test_album, test_finds, test_album_page]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -57,8 +58,19 @@ func match_(mine: Array, theirs: Array, pack: Array, ab := [["plain", 0, 10], ["
 	m.pack.reverse()
 	return m
 
+## Play cards, and leave the turn at that.
 func put(m: Rules, ship: int, cards: Array) -> bool:
-	return m.play({"k": "play", "cards": cards, "ship": ship})
+	var p: int = m.turn
+	var did: bool = m.play({"k": "play", "cards": cards, "ship": ship})
+	if did and m.turn == p and m.can_pass():
+		m.play({"k": "pass", "cards": []})
+	return did
+
+func shoot(m: Rules, ship: int, card := -1) -> bool:
+	return m.play({"k": "fire", "cards": [], "ship": ship, "card": card})
+
+func dump(m: Rules, cards: Array) -> bool:
+	return m.play({"k": "dump", "cards": cards})
 
 func test_deal():
 	var sum := 0
@@ -70,10 +82,10 @@ func test_deal():
 		m.start(sd)
 		var all := m.all_cards()
 		all.sort()
-		if all != range(52) or m.hands[0].size() != 5 or m.hands[1].size() != 5 or m.fleets[0].size() != 4 or m.fleets[1].size() != 4 or m.dumps[m.first] != 3 or m.dumps[1 - m.first] != 5:
+		if all != range(52) or m.hands[0].size() != 5 or m.hands[1].size() != 5 or m.fleets[0].size() != 4 or m.fleets[1].size() != 4:
 			ok(false, "a fair deal, seed %d" % sd)
 			return
-	ok(true, "52 different cards, five each, four ships each, three Jettisons for who starts and five for the other")
+	ok(true, "52 different cards, five each, four ships each")
 	var a := Rules.new()
 	var b := Rules.new()
 	a.start(77, "outlaw")
@@ -90,18 +102,18 @@ func test_pick():
 	for sd in range(20):
 		var m := Rules.new()
 		m.start(sd, "swarm", {"pick": true})
-		ok(m.picking() and m.pool.size() == Rules.POOL and m.fleets == [[], []], "ten ships on the table, none taken") if sd == 0 else null
+		ok(m.picking() and m.pool.size() == Rules.POOL and m.taken() == 0, "ten ships on the table, none taken") if sd == 0 else null
 		var who: Array = []
 		var ai := AI.new()
 		ai.rng.seed = sd
 		while m.picking():
 			who.append(m.turn == m.first)
-			ok(m.plays(m.turn).is_empty() and not m.legal({"k": "drop", "cards": [m.hands[m.turn][0]]}), "no cards before the ships") if who.size() == 1 and sd == 0 else null
+			ok(m.plays(m.turn).is_empty() and not m.legal({"k": "dump", "cards": [m.hands[m.turn][0]]}), "no cards before the ships") if who.size() == 1 and sd == 0 else null
 			ai.think(m.view(m.turn), "regular")
 			if not m.play(ai.best):
 				ok(false, "a legal pick")
 				break
-		ok(who == [false, true, true, false, true, false, false, true], "you take turns to lead and to answer") if sd == 0 else null
+		ok(who == [false, true, true, false, true, false, false, true], "you take turns, whoever starts the match last") if sd == 0 else null
 		if m.fleets[0].size() != 4 or m.fleets[1].size() != 4 or m.turn != m.first:
 			ok(false, "two fleets of four, and whoever starts, starts")
 		for i in range(4):
@@ -110,9 +122,23 @@ func test_pick():
 				if (a.hunt == Rules.HUNT) != Rules.hunts(a, m.fleets[1 - p][i]):
 					ok(false, "a hunter gains from its prey, and only from that")
 				fair[p] += 1 if a.hunt > 0 else 0
+		if sd == 0:
+			var p: int = m.turn
+			var h: Array = m.hands[p].duplicate()
+			ok(m.opening == 2 and not m.legal({"k": "play", "cards": [h[0]], "ship": 0}), "first you look over your hand")
+			ok(m.play({"k": "hand", "cards": h.slice(0, 2)}) and m.hands[p].size() == 5 and not m.hands[p].has(h[0]) and m.hands[p].has(h[4]) and m.pack.has(h[0]), "two cards changed, and they go back in the pack")
+			ok(m.turn == 1 - p and m.play({"k": "hand", "cards": []}) and m.turn == p and m.opening == 0, "the other keeps theirs, and the match begins")
+			ok(not m.legal({"k": "hand", "cards": []}) and m.orders == 1, "once only; whoever starts has one order in the first turn")
 		var again := Rules.new()
 		if not again.load_(JSON.parse_string(JSON.stringify(m.save()))) or again.table() != m.table() or again.leads() != m.leads():
 			ok(false, "a save picks the same ships")
+	var free := Rules.new()
+	free.start(3, "galactic", {"pick": true})
+	var ids: Array = free.pool.duplicate()
+	free.play({"k": "pick", "id": ids[0], "ship": 2})
+	ok(free.fleets[1 - free.first][2].id == ids[0] and not free.legal({"k": "pick", "id": ids[0], "ship": 0}), "a ship goes to the battle you say, and is gone from the table")
+	free.play({"k": "pick", "id": ids[1], "ship": 0})
+	ok(not free.legal({"k": "pick", "id": ids[2], "ship": 0}) and free.legal({"k": "pick", "id": ids[2], "ship": 2}), "one ship a battle, and theirs needn't be answered")
 	ok(fair[0] + fair[1] > 30, "what you answer with is often a hunter (%d)" % (fair[0] + fair[1]))
 	var h := Rules.make("skiff")
 	var x := Rules.make("titan.rust")
@@ -125,7 +151,7 @@ func test_ships_take():
 	var m := match_([H + 6, D + 6, H + 2, S + 9, C + 9], [H + 0, D + 0, C + 0, S + 0, H + 1], range(27, 36))
 	ok(not m.legal({"k": "play", "cards": [H + 6, H + 2], "ship": 0}), "only cards of one rank go together")
 	ok(not m.legal({"k": "play", "cards": [H + 0], "ship": 0}), "and only your own")
-	ok(put(m, 0, [H + 6]), "a card goes on a ship")
+	ok(m.play({"k": "play", "cards": [H + 6], "ship": 0}), "a card goes on a ship")
 	ok(m.fleets[0][0].power() == 18 and m.hands[0].size() == 5 and m.turn == 1, "it adds what it is worth, you draw back to five, and the turn passes")
 	put(m, 0, [H + 0])
 	ok(not m.legal({"k": "play", "cards": [H + 2], "ship": 0}) and m.legal({"k": "play", "cards": [H + 2], "ship": 1}), "that ship can't take the suit again, another can")
@@ -134,48 +160,82 @@ func test_ships_take():
 	ok(not m.fleets[0][0].takes([S + 1]) and not m.fleets[0][0].takes([C + 1]) and not m.fleets[0][0].takes([H + 2]), "a suit it holds never goes there again")
 	ok(m.fleets[0][0].takes([D + 6]) and not m.fleets[0][0].takes([D + 1, S + 1]), "the one it lacks does, alone")
 
-## A full ship fires.
+## Two orders a turn.
+func test_orders():
+	var m := match_([H + 6, D + 7, H + 2, S + 9, C + 9], [H + 0, D + 0, C + 0, S + 0, H + 1], range(27, 36))
+	ok(m.orders == 1 and not m.can_pass(), "one in the first turn, and it can't be left out")
+	m.play({"k": "play", "cards": [H + 6], "ship": 0})
+	ok(m.turn == 1 and m.orders == 2, "then the other side has two")
+	m.play({"k": "play", "cards": [H + 0], "ship": 0})
+	ok(m.turn == 1 and m.orders == 1 and m.hands[1].size() == 5 and m.can_pass(), "after one you hold five again and have one left")
+	m.play({"k": "play", "cards": [D + 0], "ship": 0})
+	ok(m.turn == 0 and m.told.any(func(e): return e == ["turn", 0]), "after two the turn passes")
+	m.play({"k": "play", "cards": [D + 7], "ship": 0})
+	ok(m.play({"k": "pass", "cards": []}) and m.turn == 1, "and you may stop after one")
+
+## A full ship may fire.
 func test_fire():
 	var m := match_([H + 3, D + 3, C + 3, S + 3, H + 1], [H + 0, D + 9, C + 9, S + 9, D + 1], range(27, 36))
-	put(m, 1, [H + 3, D + 3, C + 3, S + 3])
-	ok(m.fleets[1][1].done == -1 and m.fleets[0][1].done == 1 and m.sunk(0) == 1, "with all four suits it sinks a weaker ship")
-	ok(m.turn == 0 and m.hands[0].size() == 5 and m.told.any(func(e): return e[0] == "again"), "and you go again, with five cards")
+	m.orders = 2
+	m.play({"k": "play", "cards": [H + 3, D + 3, C + 3, S + 3], "ship": 1})
+	ok(m.fleets[1][1].done == 0 and m.told.any(func(e): return e[0] == "full") and m.shots(0).size() == 1, "with all four suits a ship can fire, when you say so")
+	ok(shoot(m, 1) and m.fleets[1][1].done == -1 and m.fleets[0][1].done == 1 and m.sunk(0) == 1, "it sinks a weaker ship")
+	ok(m.turn == 0 and m.orders == 1 and m.told.any(func(e): return e[0] == "again"), "and that order is not spent")
 	ok(range(52).all(func(c): return not m.fleets[0][1].takes([c]) and not m.fleets[1][1].takes([c])), "that battle is over for both")
 	ok(m.leads()[1] > 0.0 and m.result().score == [1, 0], "and won, whatever the powers")
-	# a weaker one shoots off the best card
-	m = match_([H + 0, H + 1, D + 5], [H + 9, D + 9, D + 1], range(27, 36))
-	m.fleets[0][0].lay([D + 0, C + 0, S + 0], null)
+	# a weaker one shoots off a card of your choice
+	m = match_([H + 1, D + 5], [H + 9, D + 9, D + 1], range(27, 36))
+	m.orders = 2
+	m.fleets[0][0].lay([H + 0, D + 0, C + 0, S + 0], null)
 	m.fleets[1][0].lay([S + 12], null)
 	m.fleets[1][0].lay([C + 9], null)
-	put(m, 0, [H + 0])
-	ok(m.fleets[1][0].done == 0 and m.wreck == [S + 12] and m.fleets[1][0].power() == 10 + 11, "a stronger ship loses its best card")
-	ok(m.fleets[1][0].takes([S + 9]) and m.turn == 1, "its place is free again, and the turn passes")
-	ok(m.view(1).unseen.count(S + 12) == 0, "everybody saw it go")
+	m.fleets[1][0].base = 30
+	ok(m.shots(0).size() == 2 and not m.legal({"k": "fire", "ship": 0, "card": H + 9}), "against a stronger ship you aim at one of its cards")
+	ok(shoot(m, 0, C + 9) and m.fleets[1][0].done == 0 and m.wreck == [C + 9] and m.fleets[1][0].power() == 30 + 14, "and that one is shot off, not the best")
+	ok(m.fleets[1][0].takes([C + 1]) and m.turn == 0 and m.orders == 1, "its place is free again, and an order spent")
+	ok(m.view(1).unseen.count(C + 9) == 0, "everybody saw it go")
+	ok(m.shots(0).is_empty(), "a ship fires once a turn")
+	put(m, 1, [H + 1])
 	put(m, 0, [H + 9])
-	ok(m.fleets[0][0].done == 0, "three suits don't fire")
+	ok(m.turn == 0 and m.shots(0).size() == 2, "and again in the next, while it is full")
+	ok(m.shots(1).is_empty(), "three suits don't fire")
 	# three sunk is the end at once
 	m = match_([H + 0, H + 1, H + 2], [D + 0, D + 1], range(27, 36))
 	for i in range(3):
-		m.fleets[0][i].lay([D + 9, C + 9, S + 9], null)
-	put(m, 0, [H + 0])
+		m.fleets[0][i].lay([H + 8, D + 9, C + 9, S + 9], null)
+	shoot(m, 0)
 	ok(not m.over and m.turn == 0, "one sunk")
-	put(m, 1, [H + 1])
+	shoot(m, 1)
 	ok(m.over and m.result().winner == 0 and not m.hands[0].is_empty(), "more than half of their fleet sunk ends it there")
 
-func test_jettison():
+func test_discard():
 	var m := match_([H + 0, D + 1, C + 5, S + 3, H + 9], [H + 1, D + 0, C + 0, S + 0, H + 2], range(27, 40))
-	m.dumps = [3, 5]
-	ok(m.play({"k": "dump", "cards": [H + 0]}), "one card goes")
-	ok(m.turn == 0 and m.hands[0].size() == 5 and m.hands[0].has(27) and m.dumps[0] == 2, "you draw one and it is still your turn")
-	ok(not m.can_dump(0), "not twice a turn")
+	m.orders = 2
+	ok(dump(m, [H + 0, D + 1, S + 3]), "any cards go, as many as you like")
+	ok(m.turn == 0 and m.orders == 2 and m.hands[0].size() == 5 and m.hands[0].has(27) and m.hands[0].has(29), "you draw as many, and it costs no order")
+	ok(m.pack[0] == S + 3 and m.pack.size() == 13 and m.bin[0].is_empty(), "they go under the pack")
+	ok(dump(m, [H + 9]) and m.orders == 1 and m.bin[0] == [H + 9], "a second time it costs one, and the cards are gone")
 	put(m, 0, [C + 5])
-	ok(m.turn == 1 and m.can_dump(1), "then you play")
+	ok(m.turn == 1 and m.view(1).free, "the other side has a free one too")
 	put(m, 0, [H + 1])
-	ok(m.can_dump(0), "and next turn you may again")
-	m.dumps = [0, 0]
-	ok(not m.can_dump(0), "while there are any left")
-	m = match_([H + 0, D + 1], [H + 1, D + 0], [])
-	ok(not m.can_dump(0), "nor once the pack is gone")
+	ok(m.turn == 0 and m.view(0).free, "and next turn you have one again")
+	m = match_([H + 0, D + 1, D + 3], [H + 1, D + 0], [])
+	ok(dump(m, [H + 0]) and m.hands[0] == [D + 1, D + 3] and m.bin[0] == [H + 0], "once the pack is gone nothing is drawn for it")
+
+func test_swap():
+	var m := match_([H + 0, D + 1, C + 5], [H + 1, D + 0, C + 0], range(27, 40))
+	m.orders = 2
+	m.fleets[0][0].lay([S + 9], null)
+	m.fleets[0][0].cls = "S"
+	m.fleets[1][2].cls = "XL"
+	var s = m.fleets[0][0]
+	ok(m.switches(0).size() == 3 and m.play({"k": "swap", "cards": [], "ship": 0, "with": 2}), "two of your ships change places")
+	ok(m.fleets[0][2] == s and s.held.size() == 1 and s.hunt == Rules.HUNT and m.orders == 1 and m.swaps == [1, 2], "with their cards, and hunt what they face now")
+	m.play({"k": "swap", "cards": [], "ship": 1, "with": 2})
+	ok(m.fleets[0][1] == s and s.hunt == 0 and m.turn == 1, "or no longer")
+	ok(m.switches(0).is_empty(), "twice a match")
+	m.fleets[1][0].done = 1
+	ok(m.switches(1).size() == 1, "never a ship whose battle is over")
 
 func test_endgame():
 	var m := match_([H + 0, D + 1, C + 5, S + 3, H + 9], [H + 1, D + 0, C + 0, S + 0, H + 2], [30])
@@ -190,28 +250,24 @@ func test_endgame():
 	put(m, 0, [D + 5])
 	put(m, 1, [C + 6])
 	ok(m.over and m.moves().is_empty(), "until both hands are empty")
-	# a card thrown away for nothing, only when nothing fits
+	# nothing fits: the turn can be given up, and a match never hangs
 	m = match_([H + 0, H + 4], [D + 0, D + 1], [])
-	ok(not m.legal({"k": "drop", "cards": [H + 0]}), "you can't throw a card away while one fits")
-	for s in m.fleets[0]:
-		s.lay([H + 7], null)
-	ok(m.plays(0).is_empty() and m.moves().all(func(q): return q.k == "drop"), "with hearts barred everywhere nothing fits")
-	ok(m.play({"k": "drop", "cards": [H + 0]}) and same(m.bin[0], [H + 0]), "then one goes face down")
+	ok(not m.can_pass(), "you can't pass while a card fits")
+	for q in m.fleets[0]:
+		q.lay([H + 7], null)
+	ok(m.plays(0).is_empty() and m.can_pass(), "with hearts barred everywhere you can")
 	# a side that is full waits; when both are, it is over
 	m = match_([H + 0, H + 1], [D + 0, D + 1, D + 2], [])
-	for s in m.fleets[0]:
-		s.lay([D + 9, C + 9, S + 9], null)
-		s.done = 1 if s == m.fleets[0][0] else 0
+	for q in m.fleets[0]:
+		q.lay([H + 5, D + 9, C + 9, S + 9], null)
+	m.fleets[0][0].done = 1
 	m.fleets[1][0].done = -1
-	m.fleets[0][2].seen = 15
-	m.fleets[1][1].lay([H + 12], null)
 	m.fleets[1][1].base = 90
-	put(m, 1, [H + 0])
-	ok(not m.can_go(0) and m.turn == 1 and not m.over, "with no place left you wait")
-	put(m, 2, [D + 0])
-	ok(m.turn == 1 and not m.over, "while they play on")
-	put(m, 1, [D + 1])
-	ok(m.over, "until nothing they hold fits")
+	m.fleets[1][2].base = 90
+	m.turn = 1
+	ok(not m.can_go(0), "full ships with nothing to hit can do no more")
+	m.play({"k": "play", "cards": [D + 0], "ship": 2})
+	ok(m.can_go(0), "until there is a card to shoot off")
 
 func test_winner():
 	var m := match_([], [], [])
@@ -225,6 +281,13 @@ func test_winner():
 	ok(m.result().score == [1, 1] and m.result().winner == 1 and m.result().tie, "level on battles, the greater fleet power wins")
 	set_.call([12, 10, 8], [10, 10, 10])
 	ok(m.result().winner == -1, "level on both is a draw")
+	m.fleets[0][0].done = 1
+	m.fleets[1][0].done = -1
+	set_.call([1, 10, 8], [40, 10, 10])
+	ok(m.result().winner == 0 and m.result().tie, "and before power, whoever sank more")
+	m.fleets[0][0].done = 0
+	m.fleets[1][0].done = 0
+	set_.call([12, 10, 8], [10, 10, 10])
 	m.fleets[1][1].ab = "ties"
 	ok(m.result().winner == 1, "and a ship that holds the line wins a level battle")
 
@@ -282,7 +345,7 @@ func test_abilities():
 	ok(m.fleets[0][0].power() == 13, "one on itself doesn't")
 	m = one("smuggle", 6)
 	m.play({"k": "dump", "cards": [H + 0]})
-	ok(m.fleets[0][0].power() == 12, "smuggle: a Jettison adds two")
+	ok(m.fleets[0][0].power() == 12, "smuggle: a discard adds two")
 	m = one("salvage", 6)
 	m.play({"k": "dump", "cards": [H + 0]})
 	ok(m.fleets[0][0].power() == 11, "salvage: one for each card thrown away")
@@ -290,9 +353,9 @@ func test_abilities():
 	m._meet(0)
 	ok(m.fleets[0][0].power() == 16, "swarm: two for each ship of yours")
 	m.fleets[0][1].done = -1
-	m.fleets[1][2].lay([D + 9, C + 9, S + 9], null)
+	m.fleets[1][2].lay([H + 1, D + 9, C + 9, S + 9], null)
 	m.turn = 1
-	put(m, 2, [H + 1])
+	shoot(m, 2)
 	ok(m.sunk(1) == 1 and m.fleets[0][0].power() == 14, "and two less when one is sunk")
 	m = one("underdog", 5)
 	m.fleets[1][0].base = 11
@@ -512,16 +575,21 @@ func test_screen():
 			var j: int = range(10).filter(func(q): return b.m.pool[q] != "")[0]
 			b.tap(b.m.hands[0][0])
 			b.draft.tap(j)
-			if b.m.fleets[0].size() == 1 and b.draft.chosen == j:
+			if b.m.taken(0) == 1 and b.draft.chosen == j:
 				g.S.broadside.game = JSON.parse_string(JSON.stringify(g.S.broadside.game))
 				b.close()                # got up in the middle of it
 				b = CardTable.Board.new(g, null)
 				g.add_child(b)
-				ok(b.draft != null and b.m.fleets[0].size() == 1, "a half picked fleet waits for you")
+				ok(b.draft != null and b.m.taken(0) == 1, "a half picked fleet waits for you")
 				b.draft.tap(j)
 			b.draft.tap(j)
 			continue
 		if b.draft != null:
+			continue
+		if b.my_move() and b.m.opening > 0:
+			ok(b.mode == "hand" and b.btns.hand.visible and not b.btns.dump.visible, "then you may change your first hand")
+			b.tap(b.m.hands[0][0])
+			b.order("hand")
 			continue
 		if b.my_move():
 			break
@@ -534,10 +602,15 @@ func test_screen():
 	b.done_page()
 	for c in mv.cards:
 		b.tap(c)
-	b.tap_ship(b.views[0][mv.ship])
-	ok(b.m.log.size() == n + 1, "a card, then a ship, plays it")
-	_run(b, 12.0)
-	ok(b.m.log.size() > n + 1, "and they answer")
+	b.views[0][mv.ship].pressed.emit()
+	ok(b.m.log.size() == n + 1 and b.over_ == null, "a card, then a ship, plays it and opens nothing")
+	b.wait = 0.0
+	if b.my_move():
+		ok(b.btns.done.visible, "one order given, you may end your turn")
+		b.go({"k": "pass", "cards": []})
+	n = b.m.log.size()
+	_run(b, 20.0)
+	ok(b.m.log.size() > n and b.my_move(), "and they answer")
 	var was: Array = [b.m.hands.duplicate(true), b.m.pack.duplicate(), b.m.leads(), b.m.log.size()]
 	b.close()
 	g.S.broadside = JSON.parse_string(JSON.stringify(g.S.broadside))
@@ -604,7 +677,7 @@ func test_mouse():
 	over.add_child(b)
 	b.over_.hide()                   # it is gone a frame later only
 	b._close_page()
-	b.m = match_([H + 5, C + 5, D + 9, S + 3, H + 1], [H + 8, C + 8, D + 8, S + 8, H + 2], [S, S + 1, S + 2, S + 4, C + 1, C + 2, C + 3])
+	b.m = match_([H + 5, C + 5, D + 9, S + 3, H + 1], [H + 8, C + 8, D + 8, S + 8, H + 2], [S, S + 1, S + 2, S + 4, C + 1, C + 2, C + 3, D + 1, D + 2, D + 3, D + 4, C + 6, C + 9, C + 10, S + 9, S + 10])
 	b._seat()
 	b.layout()
 	b.wait = 0.0
@@ -630,6 +703,7 @@ func test_mouse():
 	_click(b, mid.call(b.views[0][1]))
 	ok(b.m.log.size() == 1 and b.over_ == null and b.note_t > 0.0, "but not played, and it says why")
 	b.go(b.m.plays(1)[0])
+	b.go({"k": "pass", "cards": []})
 	ok(b.picks == [D + 9], "it stays up when they have played")
 	b.wait = 0.0
 	b.place(true)
@@ -645,12 +719,73 @@ func test_mouse():
 	ok(b.cards[D + 9].held, "a card can be dragged")
 	_mouse(b, to, false)
 	ok(b.m.fleets[0][1].held.size() == 1 and b.cards.all(func(c): return not c.held), "onto a ship")
+	b.go({"k": "pass", "cards": []})
+	b.go(b.m.plays(1).filter(func(q): return q.ship == 0)[0])
+	b.go({"k": "pass", "cards": []})
+	# the orders beside the hand
+	b.wait = 0.0
+	b.place(true)
+	b._words()
+	_click(b, mid.call(b.btns.dump))
+	ok(b.mode == "dump" and b.picks.is_empty(), "Discard asks which cards")
+	var h: Array = b.hand_order(0)
+	for c in [h[0], h[3]]:
+		_click(b, mid.call(b.cards[c]))
+	ok(b.picks == [h[0], h[3]], "any of them, of any rank")
+	_click(b, mid.call(b.btns.dump))
+	ok(not b.m.hands[0].has(h[0]) and not b.m.hands[0].has(h[3]) and b.m.hands[0].size() == 5 and b.m.orders == 2 and b.mode == "", "and a second click throws them away and draws two")
+	b.wait = 0.0
+	b.place(true)
+	b._words()
+	_click(b, mid.call(b.btns.swap))
+	_click(b, mid.call(b.views[0][0]))
+	var held = b.m.fleets[0][0]
+	_click(b, mid.call(b.views[0][2]))
+	ok(b.m.fleets[0][2] == held and b.m.orders == 1, "Swap and two ships change their places")
+	b.m.fleets[0][1].lay([H + 4, C + 4, S + 6], null)
+	b.m.fleets[1][1].base = 90
+	b.m.fleets[1][1].lay([H + 10, D + 10], null)
+	b.wait = 0.0
+	b.place(true)
+	b._words()
+	ok(b.guns[1].visible and not b.guns[0].visible, "a full ship has a button to fire")
+	_click(b, mid.call(b.guns[1]))
+	ok(b.aim == 1 and b.aim_c == H + 10 and b.m.fleets[1][1].held.size() == 2, "against a stronger ship you take aim")
+	var foe = b.views[1][1]
+	_click(b, foe.get_global_transform() * foe.slot(1, foe.goal).get_center())
+	ok(b.aim_c == D + 10, "at the card you click")
+	_click(b, mid.call(b.guns[1]))
+	ok(b.m.wreck == [D + 10] and b.m.turn == 1, "and the next click shoots it off")
+	b.go(b.m.plays(1).filter(func(q): return q.ship == 0)[0])
+	b.go({"k": "pass", "cards": []})
+	b.wait = 0.0
+	b.place(true)
+	b._words()
+	h = b.hand_order(0)
+	var from: Vector2 = mid.call(b.cards[h[1]])
+	to = mid.call(b.btns.dump)
+	_mouse(b, from, true)
+	_move(b, from, to, true)
+	_mouse(b, to, false)
+	ok(not b.m.hands[0].has(h[1]), "a card can be dragged to Discard too")
 	b.inspect(b.views[0][0])
 	_click(b, Vector2(6, 6))
 	ok(b.over_ == null, "a click beside a page puts it away")
 	b.close()
 	over.queue_free()
 	g.S.broadside = g.broadside.store_default()
+
+func test_whole_screen():
+	var Notch := load("res://src/broadside/notch.gd")
+	ok(Notch.parse("47 47 21 844", Vector2(1688, 780)) == Vector3(94, 94, 42), "it keeps clear of a phone's notch and bar")
+	ok(Notch.parse("0 0 0 1440", Vector2(1440, 800)) == Vector3.ZERO and Notch.parse("null", Vector2(1440, 800)) == Vector3.ZERO, "where there is none it takes nothing")
+	var b = CardTable.Board.new(g, null)
+	g.add_child(b)
+	ok(b.cloth.size == b.get_viewport_rect().size, "the cloth covers the whole screen")
+	for a in Ships.ABILITIES:
+		if not Style.has_icon(str(Ships.ABILITIES[a].get("icon", ""))):
+			ok(false, "%s has its icon" % a)
+	b.close()
 
 func test_lesson():
 	g.S.broadside = g.broadside.store_default()
