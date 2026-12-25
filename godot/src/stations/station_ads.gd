@@ -16,7 +16,7 @@ const Grid := preload("res://src/stations/deck_grid.gd")
 const STOREY := 45.0             # station_deck.gd ROOF
 const TALLEST := 165.0
 const APART := 700.0             # world units between two of the same poster
-const MOST := 5
+const MOST := 2
 const GOLD := Color(1.0, 0.86, 0.66)
 
 var room

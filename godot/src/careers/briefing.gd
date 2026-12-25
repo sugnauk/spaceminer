@@ -293,7 +293,10 @@ func objectives(o: Dictionary) -> Array:
 		"convoy":
 			var sp := bool(o.get("spawned", false))
 			var moving: int = jb.convoy(o).size() if sp else 0
-			steps = [["Meet the convoy at %s" % place, sp], ["Escort it to the rim  %d%%" % int(jb.progress_of(o) * 100.0), false],
+			if o.has("lone"):
+				steps = [[go, here], ["Find %s" % str(o.lone.name), sp], ["Stay beside her, all the way in  %d%%" % int(jb.progress_of(o) * 100.0), false]]
+			else:
+				steps = [["Meet the convoy at %s" % place, sp], ["Escort it to the rim  %d%%" % int(jb.progress_of(o) * 100.0), false],
 				["Get %d of %d through  (%d so far)" % [int(o.get("need", 0)), int(o.get("n", 0)), int(o.get("got", 0))], int(o.get("got", 0)) >= int(o.get("need", 0)) and moving == 0]]
 		"blockade":
 			var close: bool = here and bool(o.get("spawned", false)) and g.S.player.distance_to(o.site) < jb.CORDON_R
@@ -308,6 +311,8 @@ func objectives(o: Dictionary) -> Array:
 			steps = g.jjobs.steps(o, here, go)
 		"attune", "vigil":
 			steps = g.kjobs.steps(o, here, go)
+		"shadow":
+			steps = g.mjobs.steps(o, here, go)
 		"fguests", "ffetch", "flights", "farrive":
 			steps = g.fjobs.steps(o, here, go)
 		"freight":
@@ -325,6 +330,8 @@ func objectives(o: Dictionary) -> Array:
 			steps = [[go, here], ["Fly to %s and go aboard" % str(o.place), false], ["Do the job and get back to your ship", false]]
 		"land":
 			steps = [[go, here], ["Land at %s" % str(g.sites.site(str(o.site_key)).get("name", "the site")), false], ["Do the job and take off again", false]]
+		"talk" when o.has("mate"):
+			steps = [[go, here], ["Dock and find %s by the lift to the hangars" % str(o.npc_name), false]]
 		"talk":
 			steps = [[go, here], ["Dock and meet %s in the Oruun quarter, up the tower lift" % str(o.npc_name), false]]
 		"deliver", "rare":

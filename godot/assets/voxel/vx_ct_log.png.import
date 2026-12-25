@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dl8723cmjqldx"
-path="res://.godot/imported/vx_arm_crest.png-b30f29becc16e02c7ea2f53cf42bb3bf.ctex"
+uid="uid://6jjt1rdofjpo"
+path="res://.godot/imported/vx_ct_log.png-95ad74fa4e6947470d42cd773b8abe7a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_arm_crest.png"
-dest_files=["res://.godot/imported/vx_arm_crest.png-b30f29becc16e02c7ea2f53cf42bb3bf.ctex"]
+source_file="res://assets/voxel/vx_ct_log.png"
+dest_files=["res://.godot/imported/vx_ct_log.png-95ad74fa4e6947470d42cd773b8abe7a.ctex"]
 
 [params]
 

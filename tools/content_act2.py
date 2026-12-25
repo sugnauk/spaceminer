@@ -43,6 +43,11 @@ CROWN = [
     "...when it opens its mouth there, the five ships will sing as the sixth does...",
 ]
 
+CROWN_HEARD = [
+    ["talbot", "Farwatch", "Where all roads cross. Oh no. It is going to Crossroads. It wants the other five ships."],
+    ["Ilu", "Crossroads", "The archivist let me hear it. My grandmother changed one note. We have a word for that note. It means: come closer. Or it means: run. I'm sorry. I'm only eleven."],
+]
+
 ACT2 = {
     "the_hunt": dict(
         name="The Hunt", who="talbot", side="concord", org="", need=-100, after=["dead_air"],
@@ -176,13 +181,15 @@ ACT2 = {
                  start=[["sketh", "Open channel", "No guest, then. I will have the floors watched. I would think less of you if you did not come."],
                         ["talbot", "Farwatch", "Come at it from behind. Its guns can't see its own tail. Then in through the drains, I'm sorry to say."]],
                  hears=CROWN,
-                 done=[["talbot", "Farwatch", "Where all roads cross. Oh no. It is going to Crossroads. It wants the other five ships."],
-                       ["Ilu", "Crossroads", "The archivist let me hear it. My grandmother changed one note. We have a word for that note. It means: come closer. Or it means: run. I'm sorry. I'm only eleven."]],
+                 done=[["sketh", "Open channel", "You came by the drains, so nobody has told you why. Scent does not cross between the stars. The Voice cannot call us home. There were lights to steer by once. Somebody put them out."],
+                       ["sketh", "Open channel", "Then we found a cold ship, and it sang. You were born, and then you looked for a purpose. I was given the purpose first. I am told yours is the harder way."],
+                       *CROWN_HEARD],
                  alt={"hunt_guest": dict(kind="talk", foe="", name="A guest of the Hollow Brood", npc="knots", npc_name="the nerve knots",
                                          text="Dock at the Hollow Brood as Sketh's guest, and quietly put the recorder to three of its nerve knots to learn where the Broodcrown goes next",
                                          brief="You are a guest, so walk like one. The base is one animal and it talks to itself through its nerves. Put the recorder to three of them when nobody is standing close.",
                                          start=[["sketh", "The Hollow Brood", "The maw is open to you, guest. Look at anything. Touch nothing. I will be by the heart, if you have questions. Your kind always has questions."],
                                                 ["talbot", "Farwatch", "I would ask them. I would also keep the recorder in your sleeve."]],
+                                         done=CROWN_HEARD,
                                          stops=[
                                              dict(key="sketh", name="Brood-Marshal Sketh", fl=0, x=31.0, y=27.6, look=["vharr", ""], where="Feeding cavern", lines=[
                                                  "You think we killed your sixth ship. We found it cold, with its lights out, between two stars. We were starving too.",

@@ -228,14 +228,17 @@ static func driftbone_land(m: Dictionary):
 	ridge(m)
 
 static func driftbone_town(m: Dictionary):
+	flight(m, 52, 55, 41, 2)                 # up to the works
+	for f in [[105, 109, 81, 1], [105, 109, 85, 0], [28, 32, 89, 1], [22, 26, 92, 0]]:
+		flight(m, f[0], f[1], f[2], f[3])    # down into the clay pits
 	oval(Vector2(60, 30.5), Vector2(18, 4.6), 1.2, func(i): if m.lv[i] == 3: surf(m, PLAZA).call(i))          # the works' yard
 	road(m, [66, 58, 63, 50, 55, 44, 54, 34], 2.0, -1, PLAZA)
 	road(m, [63, 65, 54, 64, 46, 67, 26, 68, 6, 67], 1.8, -1, PLAZA)
 	road(m, [76, 64, 84, 65, 92, 67, 108, 67, 128, 65], 1.8, -1, PLAZA)
 	road(m, [73, 58, 80, 50, 86, 41, 104, 40, 128, 42], 1.5, -1, PLAZA)
 	road(m, [55, 45, 44, 44, 30, 45, 8, 42], 1.5, -1, PLAZA)
-	road(m, [68, 71, 67, 80, 60, 88, 46, 92, 34, 92], 1.6, -1, PLAZA)
-	road(m, [74, 71, 80, 80, 92, 84, 101, 87], 1.6, -1, PLAZA)
+	road(m, [68, 71, 67, 80, 60, 87, 46, 90, 36, 87, 30.5, 87, 29.5, 90, 24, 90.4], 1.6, -1, PLAZA)
+	road(m, [74, 71, 80, 78, 91, 80, 101, 78, 107, 79, 107.5, 84], 1.6, -1, PLAZA)
 	road(m, [62, 87, 72, 96, 90, 103, 108, 106], 1.5, -1, PLAZA)
 	counters(m, [59, 61.6, 80, 60.6, 80, 69])
 	mark(m, "vx_om_potbank", 60, 24, Vector2(172, 40), 1.7, {"top": 28, "light": "#ffc27a", "r": 330.0, "high": 30.0, "e": 1.4})

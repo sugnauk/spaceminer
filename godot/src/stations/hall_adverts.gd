@@ -21,14 +21,15 @@ const FACE := 5.0                # from a back wall's middle to just before its 
 const FLOOR := -8000.0
 const WALL := 36.0               # a back wall's height
 const STOREY := 45.0             # station_deck.gd ROOF
-const APART := 300.0             # between two big banners on the houses
+const APART := 760.0             # between two big banners on the houses
 const NEAR := 110.0              # and in a small station, between those that must go up
 const RULE := {"concord": "concord", "rust": "clans", "vharr": "swarm"}
 ## What hangs on the walls, by the kind of place: [frame, what].
 const HANG := {
-	"station": [["art", "any"], ["poster", "paper"], ["tv", "news"], ["wall", "shop"], ["art", "any"], ["poster", "wanted"], ["art", "vote"], ["tag", "tag"]],
-	"fleet": [["art", "vote"], ["tv", "news"], ["poster", "notice"], ["art", "vote"], ["wall", "notice"]],
-	"den": [["tag", "tag"], ["art", "goods"], ["tag", "tag"], ["wall", "notice"], ["tag", "tag"], ["art", "vote"], ["tv", "news"], ["art", "any"]]}
+	"station": [["art", "any"], ["poster", "wanted"], ["tag", "tag"], ["tv", "news"], ["poster", "paper"], ["tag", "tag"]],
+	"fleet": [["art", "vote"], ["tv", "news"], ["poster", "notice"]],
+	"den": [["tag", "tag"], ["art", "goods"], ["tag", "tag"], ["wall", "notice"], ["tag", "tag"], ["tv", "news"], ["art", "any"]]}
+const GAP := 340.0               # bare wall between two of them, about; criminals leave less
 
 var room
 var picks: Array = []            # one for each floor: the way to a shop is on that floor
@@ -73,16 +74,11 @@ func build():
 	if kind == "station" and room.get("trams") != null:
 		_transit()
 
-const LINE := 7.0 * T            # along the tube, from one lit board to the next
+const LINE := 28.0 * T           # along the tube, from one lit board to the next
 
-## Public transport: the cars are wrapped in adverts, a hologram turns over
-## every stop, and boards light the way along the tube.
+## Public transport: a hologram turns over every stop and a board stands by the
+## tube now and then. The cars wear none.
 func _transit():
-	for i in range(6):
-		room.car_ads.append(picks[0].wrap("tram", Vector2(i * 1000.0, -9000.0)))
-	for i in range(room.trams.size()):
-		if room.trams[i].get("car") != null:
-			room.trams[i].car.ads = room.car_ads[i % 6]
 	for s in room.stops:
 		var f: Vector2 = s.f
 		if f.x < 0.0:
@@ -231,7 +227,7 @@ func _walls(f: int):
 			n += 1
 		if n >= 2:
 			var a: Vector2 = room.at(f, c.x, c.y)
-			_along(f, a.x + 4.0, a.x + n * T - 4.0, a.y + FACE - 4.5, float(runs[c]), 70.0 if kind != "den" else 90.0)
+			_along(f, a.x + 4.0, a.x + n * T - 4.0, a.y + FACE - 4.5, float(runs[c]), GAP if kind != "den" else 90.0)
 	if f != 0 or room.get("house_fronts") == null:
 		return
 	var big: Array = room.ads.fronts() if room.ads != null else []
@@ -260,8 +256,8 @@ func _walls(f: int):
 			var tall := minf(float(h.up) * STOREY - 12.0, 150.0)
 			_art(0, "vote" if hung.size() % 5 == 2 else ("shop" if hung.size() % 3 == 0 else "any"), h.p + Vector2(0, 4), room.WALK_Z + float(h.up) * STOREY - 5.0 - tall, Vector2(minf(float(h.wide) - 8.0, 150.0), tall))
 			room.lamps[0].append(h.p + Vector2(0, 26))
-		elif rng.randf() < 0.8:
-			_along(0, h.p.x - float(h.wide) * 0.5 + 6.0, h.p.x + float(h.wide) * 0.5 - 6.0, h.p.y + 5.0, room.WALK_Z + 4.0, 90.0)
+		elif rng.randf() < 0.3:
+			_along(0, h.p.x - float(h.wide) * 0.5 + 6.0, h.p.x + float(h.wide) * 0.5 - 6.0, h.p.y + 5.0, room.WALK_Z + 4.0, GAP)
 
 ## News walls, and easels with bills on them where there is room to walk round.
 func _floors(f: int):
@@ -288,7 +284,7 @@ func _floors(f: int):
 			_stand(f, "news", "news", p, Vector2(112, 30))
 		else:
 			_stand(f, "easel", "notice" if kind == "fleet" else "paper", p, Vector2(34, 12))
-		if spots_.size() >= clampi(gr.w * gr.h / 700, 2, 9):
+		if spots_.size() >= clampi(gr.w * gr.h / 1400, 2, 4):
 			return
 
 func _stand(f: int, frame: String, what: String, p: Vector2, solid: Vector2):
