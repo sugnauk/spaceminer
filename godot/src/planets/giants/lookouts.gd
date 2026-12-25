@@ -25,7 +25,7 @@ const KINDS := {
 	"crab": {"nm": "vx_an_crab", "way": "ground", "grid": [5, 2], "heads": 3, "pace": [16.0, 200.0], "step": 3.0, "shade": 6.0, "hop": 0.0, "k": 1.2, "say": "Watch the small crabs: they run from where it will strike"},
 	"kraken": {"nm": "vx_an_waddler", "way": "ground", "grid": [4, 2], "heads": 4, "pace": [14.0, 205.0], "step": 3.0, "shade": 7.0, "hop": 0.0, "k": 0.95, "say": "Watch the waddlers: they scatter from where an arm will come up"},
 	"ray": {"nm": "vx_an_jelly", "way": "drift", "grid": [5, 2], "heads": 2, "pace": [10.0, 170.0], "step": 1.0, "shade": 8.0, "hop": 0.0, "k": 0.85, "say": "Watch the jellies: they light up where its lightning will fall"},
-	"stilt": {"nm": "vx_an_fly_bird", "way": "crown", "grid": [9, 1], "heads": 1, "pace": [95.0, 230.0], "step": 1.0, "shade": 4.0, "hop": 0.0, "k": 1.1, "say": "Watch the birds in its crown: they burst out before it strikes"}}
+	"stilt": {"nm": "vx_an_fly_bird", "way": "crown", "grid": [9, 1], "heads": 1, "pace": [95.0, 230.0], "step": 1.0, "shade": 4.0, "hop": 0.0, "k": 0.83, "say": "Watch the birds in its crown: they burst out before it strikes"}}
 const PAD := 84.0                 # they want to be this far outside it
 const BY_YOU := 125.0             # the nearest two groups feed about this far from you
 const HIDE_R := 340.0             # how far one looks for something to get behind
