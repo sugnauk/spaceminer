@@ -578,7 +578,6 @@ func step(dt: float, off: bool):
 		_settle()
 		_push()
 		return
-	brain.step(dt)
 	if h.phase in ["signs", "bait"]:
 		_sleep(dt)
 		return
@@ -1888,7 +1887,7 @@ func again():
 			hp = minf(hp, top * maxf(HALF + 0.05, 1.0 - JOINT * gone_legs()))
 	brain.stop()
 	brain.recent = []
-	brain.edge = 0.0
+	sc.rolls.edge = 0.0
 	under_t = 0.0
 	p = h.lair if h.phase == "last" else h.inside(h.camp + Vector2(0, -560.0), 110.0)
 	vel = Vector2.ZERO

@@ -655,14 +655,19 @@ func damage_cut() -> float:
 ## v0.35: speed follows the weight of everything worn. Older armour keeps
 ## its own speed on top of its class weight being zero.
 func suit_speed() -> float:
+	var legacy := float(TORSO.get(str(look().get("torso", "")), {}).get("speed", 1.0))
+	return (Suits.SPEED_BASE - Suits.SPEED_PER * suit_weight()) * legacy * (1.0 + perk("spd"))
+
+## 0 in your shirt, up to 4.6 in the heaviest of everything. It also sets how
+## you roll (rolls.gd).
+func suit_weight() -> float:
 	var w := 0.0
 	var lk := look()
 	for sl in ["helmet", "torso", "legs", "pack"]:
 		var k := str(lk.get(sl, ""))
 		if Suits.is_set(k) or Suits.is_pack(k):
 			w += float(piece_class(sl, k)) * float(Suits.WEIGHT[sl])
-	var legacy := float(TORSO.get(str(lk.get("torso", "")), {}).get("speed", 1.0))
-	return (Suits.SPEED_BASE - Suits.SPEED_PER * w) * legacy * (1.0 + perk("spd"))
+	return w
 
 func speed_mult() -> float:
 	return suit_speed() * (1.0 + food_buff("spd")) * (1.0 + boost("spd"))

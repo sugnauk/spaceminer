@@ -12,7 +12,7 @@ extends RefCounted
 ## leaves out what flies and drifts.
 ##
 ## Models: art/voxel/pipeline/fauna.py: vx_an_<name> standing, _e head down,
-## _w0.._w3 walking or flapping, _d dead.
+## _w0.._w3 walking or flapping, _g gliding, _d dead.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Lively := preload("res://src/art/lively.gd")
@@ -30,12 +30,14 @@ const SPEC := {
 	"stalker": [26.0, 142.0, 0.0, 7.0, 13.0, 0.0, 8.0], "ravager": [18.0, 116.0, 0.0, 7.0, 20.0, 0.0, 13.0],
 	"burrower": [16.0, 118.0, 0.0, 6.0, 17.0, 0.0, 12.0], "rimeclaw": [20.0, 120.0, 0.0, 8.0, 19.0, 0.0, 13.0], "mirejaw": [14.0, 106.0, 0.0, 7.0, 18.0, 0.0, 12.0],
 	"razorwing": [60.0, 160.0, 0.0, 9.0, 24.0, 0.0, 12.0],
-	"bird": [9.0, 9.0, 72.0, 2.5, 4.0, 0.0, 3.0]}
+	"bird": [9.0, 9.0, 72.0, 2.5, 5.4, 0.0, 3.0]}
 ## Drawn this big (1 = as modelled).
-const SIZE := {"beetle": 0.62, "frog": 0.6, "crab": 0.62, "waddler": 0.7, "lizard": 0.8, "snail": 0.7, "bird": 0.8, "hopper": 0.85, "moth": 0.7, "jelly": 0.85, "fish": 0.75}
+const SIZE := {"beetle": 0.62, "frog": 0.6, "crab": 0.62, "waddler": 0.7, "lizard": 0.8, "snail": 0.7, "bird": 0.6, "hopper": 0.85, "moth": 0.7, "jelly": 0.85, "fish": 0.75}
 const PLUMAGE := ["", "_v2", "_v3"]
 const ROAM := 110.0              # how far a herd strays from home
 const KEEP := 260.0              # simulated this far outside the view
+const WAYS: Array[Vector2i] = [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP]
+const SHOAL_MOST := 40           # small fish in the water of a hand-drawn place
 const CEILING := 120.0           # how high a startled bird goes
 const NOISE := 210.0             # shots are heard this far
 
@@ -99,6 +101,41 @@ func _country():
 			for k in range(clampi(r.size() / 5, 1, 6)):
 				if r.size() > 4:
 					fish.append({"run": r, "u": rng.randf(), "v": rng.randf_range(0.6, 1.3), "ph": rng.randf() * TAU})
+		if sc.map.get("gullies", []).is_empty():
+			_shoals()
+
+## Small fish for the water of hand-drawn towns and sites, which list no
+## streams: each keeps to a wandering run of tiles of its own.
+func _shoals():
+	var nat = sc.map.get("nat", sc.map.get("nat_pre"))
+	if nat == null:
+		return
+	var own := RandomNumberGenerator.new()
+	own.seed = rng.seed ^ 0x3f15
+	var wet := func(q: Vector2i) -> bool: return q.x >= 0 and q.y >= 0 and q.x < Gen.W and q.y < Gen.H and int(nat[q.y * Gen.W + q.x]) == Gen.NAT_GULLY
+	var level := func(q: Vector2i) -> int: return int(sc.map.lv[q.y * Gen.W + q.x])      # never up a waterfall
+	var open: Array[Vector2i] = []             # clear of the banks
+	for i in range(nat.size()):
+		var q := Vector2i(i % Gen.W, i / Gen.W)
+		if wet.call(q) and WAYS.all(func(d): return wet.call(q + d)):
+			open.append(q)
+	if open.is_empty():
+		return
+	var free := {}
+	for q in open:
+		free[q] = true
+	for k in range(clampi(open.size() / 30, 1, SHOAL_MOST)):
+		var run: Array[Vector2i] = [open[own.randi() % open.size()]]
+		var d: Vector2i = WAYS[own.randi() % 4]
+		while run.size() < 14:
+			var on: Array = WAYS.filter(func(e): return e != -d and free.has(run[-1] + e) and not run.has(run[-1] + e) and level.call(run[-1] + e) == level.call(run[-1]))
+			if on.is_empty():
+				break
+			if not d in on or own.randf() < 0.25:
+				d = on[own.randi() % on.size()]
+			run.append(run[-1] + d)
+		if run.size() > 4:
+			fish.append({"run": run, "u": own.randf(), "v": own.randf_range(0.6, 1.3), "ph": own.randf() * TAU, "k": own.randf_range(0.5, 0.62)})
 
 func _city():
 	for i in range(6 if not bool(sc.map.get("whole", false)) else 16):
@@ -275,10 +312,14 @@ func frame(a: Dictionary) -> String:
 	if a.has("fr"):
 		return a.nm + a.fr               # its own move (beasts.gd)
 	if a.fly > 0.0:
-		return "vx_an_fly_" + str(a.nm).trim_prefix("vx_an_") + "_w%d" % (int(a.wing) % 4)
+		var lands: bool = a.fly < 2.6                    # up and down on the beat, wings out in between
+		return "vx_an_fly_" + str(a.nm).trim_prefix("vx_an_") + _beat(a.wing, a.fly > 1.0 if lands else a.z > CEILING * 0.75 and fposmod(a.wing, 28.0) > 14.0)
 	if a.going:
 		return a.nm + "_w%d" % (int(a.walk) % 4)
 	return a.nm + "_e" if a.head else a.nm
+
+func _beat(wing: float, glides: bool) -> String:
+	return "_g" if glides else "_w%d" % (int(wing) % 4)
 
 ## Where a drifting thing is now: [point, height, heading].
 func _at(d: Dictionary) -> Array:
@@ -307,7 +348,7 @@ func draw(v):
 	for f in fish:
 		var at := _swim(f)
 		if sc.visible_at(at[0], 30.0):
-			sc.water.sink("vx_an_fish_w%d" % (int(sc.t * 6.0 + f.ph) % 4), at[0], at[1], SIZE.fish, sc.ground_lift(at[0]) + 1.0)
+			sc.water.sink("vx_an_fish_w%d" % (int(sc.t * 6.0 + f.ph) % 4), at[0], at[1], f.get("k", SIZE.fish), sc.ground_lift(at[0]) + 1.0)
 	if _still():
 		return
 	var lit := 0
@@ -326,7 +367,8 @@ func draw(v):
 			var side := (i + 1) / 2 * (1 if i % 2 == 0 else -1)
 			var p := Vector2(x - absf(side) * 26.0, flock.y * Gen.H * T + side * 24.0 + sin(sc.t * 0.2) * 40.0)
 			if sc.visible_at(p - Vector2(0, 190.0 * v.view_tan), 40.0):
-				v.put(flock.nm + "_w%d" % (int(sc.t * 6.0 + i * 1.3) % 4), p, 0.0, 0.85, Color(0, 0, 0, 1), 190.0 + sin(sc.t + i) * 5.0, p.y + 400.0)
+				var beat: float = sc.t * 6.0 + i * 5.3
+				v.put(flock.nm + _beat(beat, fposmod(beat, 20.0) > 12.0), p, 0.0, 0.64, Color(0, 0, 0, 1), 190.0 + sin(sc.t + i) * 5.0, p.y + 400.0)
 
 ## The pose asked for, or the one last seen while it loads.
 func _ready(v, nm: String, a: Dictionary) -> String:

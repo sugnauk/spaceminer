@@ -175,7 +175,7 @@ func test_duel_plate():
 	ok(hit.call(back) < 50.0, "... from the front only")
 	d.open_up("stuck")
 	ok(hit.call(back) >= 149.0 and hit.call(front) >= 149.0, "bent over his sledge he is open all round")
-	d.edge = 1.0
+	room.rolls.edge = 1.0
 	ok(hit.call(front) > 190.0, "and more so just after a dodge")
 	leave()
 
@@ -199,14 +199,13 @@ func test_duel_dodge():
 	room.player.stam = 60.0
 	room.roll()
 	run(0.25)
-	ok(float(room.player.hp) == hp and d.dodges == 1 and d.edge > 0.0, "roll through it and it pays")
+	ok(float(room.player.hp) == hp and d.dodges == 1 and room.rolls.edge > 0.0, "roll through it and it pays")
 	room.player.roll = 0.05
 	room.player.roll_cd = 0.12
 	room.roll()
-	ok(d.keep_roll > 0.0, "a roll asked for early is remembered")
+	ok(room.rolls.keep > 0.0, "a roll asked for early is remembered")
 	run(0.25)
 	ok(float(room.player.roll) > 0.0, "and comes")
-	ok(is_equal_approx(Duel.ROLL_CD, 0.45) and Duel.ROLL_CD > room.ROLL_T, "quicker rolls, but never back to back")
 	leave()
 
 func test_duel_moves():

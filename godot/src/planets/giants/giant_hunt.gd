@@ -33,6 +33,7 @@ const BEASTS := {"worm": preload("res://src/planets/giants/great_worm.gd"), "hil
 const LavaLake := preload("res://src/planets/giants/lava_lake.gd")
 const IceLake := preload("res://src/planets/giants/ice_lake.gd")
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
+const Lookouts := preload("res://src/planets/giants/lookouts.gd")
 const Wild := preload("res://src/planets/giants/wild_giant.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
 const Hunts := preload("res://src/careers/big_hunts.gd")
@@ -59,6 +60,7 @@ var terms: Dictionary
 var info: Dictionary             # giants.gd KINDS
 var rng := RandomNumberGenerator.new()
 var beast
+var lookouts                     # the small animals round it, which feel its blows coming
 var phase := "signs"
 var t := 0.0                     # s in this phase
 var field: Rect2
@@ -122,6 +124,7 @@ func _init(scene, at: Node):
 	if not icy:
 		bed = SandBed.new(self, at, sc.look, ASH if rocky else CINDER if fiery else sc.map.land.get("pal", {}), plain or rocky or woody or fiery)
 	beast = _make_beast()
+	lookouts = Lookouts.new(self)
 	if wild(sc.contract):
 		loose = Wild.new(self)
 	if bool(terms.get("gone", false)):
@@ -495,6 +498,7 @@ func _beast(dt: float, off: bool):
 	if bed != null:
 		bed.begin()
 	beast.step(dt * (Hunts.FED if fighting() and str(terms.get("mix", "")) == "meat" else 1.0), off)
+	lookouts.step(dt)
 	if loose != null and not off and phase == "bait":
 		loose.step(dt)
 		met = met or loose.met
@@ -563,6 +567,8 @@ func _baited(b: Dictionary):
 	beast.wake(b)
 	sound("machine_stop" if g.audio.streams.has("machine_stop") else "clamp", -2.0)
 	g.notify(str(info.get("bait_say", "The bait is set. Get clear of it")), RED)
+	if str(lookouts.info.get("say", "")) != "":
+		g.notify(str(lookouts.info.say), ICE)
 
 ## Its name, once it shows itself.
 func title():
@@ -615,10 +621,6 @@ func _lying(dt: float):
 ## Whether rolls come quickly here, as in a boss fight (surface.gd).
 func quick() -> bool:
 	return beast.has_method("again") and fighting()
-
-## Time holds back after a close dodge.
-func slow(dt: float) -> float:
-	return beast.brain.slow(dt) if beast.has_method("again") else dt
 
 ## How hard the storm over this place blows, or -1: the country's own weather.
 func rain() -> float:
@@ -824,7 +826,7 @@ func blast(p: Vector2, r: float, dmg: float):
 ## A blow on everybody within r of p. k: share of what it hits for.
 func blow(p: Vector2, r: float, dmg: float) -> bool:
 	var hit := false
-	if not sc.dead and not hold() and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(p) < r:
+	if not sc.dead and not hold() and sc.player.p.distance_to(p) < r and not sc.rolls.dodged():
 		sc.hurt_player(dmg, p, true)
 		shove(sc.player, p, 26.0)
 		hit = true
@@ -900,6 +902,7 @@ func draw(v):
 		if not refilled:
 			v.put("vx_dec_crates", camp, 0.4, 1.0, Color(0, 0, 0.2, 1), gz, camp.y)
 			v.add_light(camp, gz + 12.0, 60.0, Color(1.0, 0.75, 0.3), 0.6)
+	lookouts.draw(v)
 	beast.draw(v)
 
 ## Hedda by her fire, down behind her crates while it is awake.
@@ -1038,6 +1041,7 @@ func shade():
 	if rocky:
 		for s in slabs:
 			sc._shadow(s.p + Vector2(10, 4), 98.0 if int(s.state) < 2 else 78.0, 0.8)
+	lookouts.shade()
 	beast.shade()
 
 func fx(ci: CanvasItem, vt: float):

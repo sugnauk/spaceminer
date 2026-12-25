@@ -539,7 +539,7 @@ func step(a: Dictionary, dt: float) -> bool:
 				a.bit = true
 				if tg.has("who"):
 					_maim(a, tg, 1.0)
-				elif float(sc.player.roll) <= 0.0:
+				elif not sc.rolls.dodged():
 					sc.g.audio.play("beast_bite", Vector2.ZERO)
 					sc.hurt_player(float(a.dmg), a.p, true)
 			if a.t <= 0.0:
@@ -587,7 +587,7 @@ func maul(a: Dictionary, p: Vector2, r: float, k: float, arc := PI, facing := 0.
 	var there := func(q: Vector2) -> bool:
 		var d: Vector2 = q - p
 		return d.length() < r * sqrt(a.k) + 6.0 and (arc >= PI or d.length() < 8.0 or absf(angle_difference(facing, d.angle())) < arc)
-	if not sc.dead and float(sc.player.roll) <= 0.0 and there.call(sc.player.p):
+	if not sc.dead and there.call(sc.player.p) and not sc.rolls.dodged():
 		sc.hurt_player(float(a.dmg) * k, a.p, true)
 		hit = true
 	for e in sc.enemies:
