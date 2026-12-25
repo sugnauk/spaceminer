@@ -51,6 +51,7 @@ const Crowd := preload("res://src/stations/station_crowd.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const Regulars := preload("res://src/stations/regulars.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
+const CrewMeet := preload("res://src/stations/crew_meet.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
 const PaintShop := preload("res://src/stations/paint_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
@@ -166,6 +167,7 @@ var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
 var desk_fl := 0
 var desk_who := {}              # who works at it
+var meet                         # somebody one of your crew has come to see (crew_meet.gd)
 var door := Vector2.ZERO        # the hangar lift
 var near = null                 # display, or {"kind": "lift", "p", ...}
 var view_rect := Rect2(0, 0, 4000, 4000)
@@ -271,6 +273,7 @@ func setup(game, o := {}):
 	_regulars()
 	g.crew.settle(self, crowd)
 	rescue_desk()
+	meet = CrewMeet.new(self)
 	var over_them := CrewUI.Signs.new(g, self)
 	add_child(over_them)
 	move_child(over_them, panel.get_index())
@@ -1506,7 +1509,8 @@ func update_near():
 func meet_near():
 	if desk_p != Vector2.INF and fl == desk_fl and player.p.distance_to(desk_p + Vector2(0, 14)) < 30.0:
 		return {"kind": "person", "p": desk_p, "desk": true, "title": "RESCUE DESK", "what": "Send a crew out for a lost pod"}
-	return g.crew.beside(self, crowd.floors[fl], shop_at(player.p) >= 0)
+	var them = meet.near()
+	return them if them != null else g.crew.beside(self, crowd.floors[fl], shop_at(player.p) >= 0)
 
 ## The rescue desk stands by the lift to the hangars, where there is room.
 func rescue_desk():
@@ -1603,6 +1607,8 @@ func interact():
 		"person":
 			if d.get("desk", false):
 				open_modal(CrewUI.Desk.new(g, self))
+			elif d.get("meet", false):
+				meet.open()
 			else:
 				CrewUI.talk_to(g, self, d)
 			return
@@ -1926,6 +1932,7 @@ func draw_room(v):
 		if day != null:
 			day.draw(v)
 	draw_desk(v)
+	meet.draw(v)
 	depth.draw_drones(v)
 	if buddy != null:
 		buddy.draw(v)

@@ -252,7 +252,6 @@ static func generate(site: Dictionary) -> Dictionary:
 	m.district = ""
 	m.areas = ar
 	m.stops = {}
-	m.roads = []
 	m.liquid = int(form.liquid)
 	if form.has("style"):
 		m.style = str(form.style)
@@ -295,10 +294,7 @@ static func _place(m: Dictionary, part: Dictionary, at: Vector2i, d: String, por
 				m.props.append(q)
 		elif m.has(k) and v is Array and k != "areas" and k != "walls" and k != "lanes" and k != "gates":
 			(m[k] as Array).append_array(_shift(v, off, at))
-		elif k == "lanes":
-			for y in v:
-				m.roads.append({"y": float(y), "x0": off.x + 8.0 * T, "x1": off.x + 146.0 * T, "trucks": true})
-		elif k == "gates" or k == "walls":
+		elif k == "lanes" or k == "gates" or k == "walls":
 			continue
 		elif k == "train_p":
 			m.stops[d] = (v as Vector2) + off
@@ -764,7 +760,7 @@ static func _clear(ar: Array, street: PackedByteArray, W: int, x: int, y: int) -
 	return 12
 
 ## Lamps, trees, benches, cables and people along the streets, rails on the
-## bridges, cars down the south street.
+## bridges.
 static func _dress(m: Dictionary, form: Dictionary, ar: Array, street: PackedByteArray, W: int, rng: RandomNumberGenerator):
 	var x0: int = ar[0].r.position.x
 	var x1: int = ar[2].r.end.x
@@ -803,7 +799,7 @@ static func _dress(m: Dictionary, form: Dictionary, ar: Array, street: PackedByt
 		if str(a.d) == "market":
 			for sx in [61.7, 66.3]:
 				_prop(m, "vx_cb_span", Vector2((float(a.r.position.x) + sx) * T, 107.5 * T), Vector2.ZERO, 0.62)
-	# people about, cars down the south street
+	# people about
 	var C = city()
 	for a in ar:
 		var r: Rect2i = a.r
@@ -811,7 +807,6 @@ static func _dress(m: Dictionary, form: Dictionary, ar: Array, street: PackedByt
 	for i in range(2):
 		var gx: int = ar[i].r.end.x
 		C._crowd(m, Rect2(Vector2(gx, BOUL.x + 1) * T, Vector2(int(form.gap), 3) * T), 3, rng)
-	m.roads.append({"y": (float(SOUTH.x) + 3.0) * T, "x0": float(x0) * T, "x1": float(x1 - 2) * T, "trucks": false})
 	# cables and lanterns over the alleys
 	for y in range(20, SOUTH.x - 2, 7):
 		for i in range(2):

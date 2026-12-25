@@ -7,8 +7,8 @@ extends RefCounted
 ##    the city moves. It fills m.ads with {kind (a frame of adverts.gd), what
 ##    (ad_picks.gd frame()), p, z, order} and adds the solids of what stands.
 ##  * put(): what they show, when the place is built round you (surface.gd):
-##    the frames join its props. The old blank billboards and half the plain
-##    neon signs become adverts here too.
+##    the frames join its props. The old blank billboards become adverts here
+##    too.
 ##
 ## Paper and paint go on bare stretches of terrace wall and on house fronts;
 ## hoardings on roofs with nothing to walk on behind them. What is for sale (and
@@ -31,7 +31,12 @@ const FLOOR := -6500.0           # paint on the ground sorts under everything
 const SHOWCASE := "city_terra"   # the capital that has the giant pieces (_grand)
 const Giants := preload("res://src/art/ad_giants.gd")
 const LINE_Y := 8.0 * T          # just behind the mag-train
-const ROOFS := 2                 # one low roof in this many carries a hoarding, where one fits
+const ROOFS := 14                # one low roof in this many carries a hoarding, where one fits
+## Few and far between, by Angus's wish: how much of what could hang does.
+const FRONTS := 0.12             # house fronts with a banner
+const BILLS := 0.18              # and with paper
+const ON_WALLS := {"art": 0.2, "poster": 0.35}      # places on the terrace walls that are not left bare
+const ALONG := 45.0              # tiles from one board behind the train line to the next
 
 # ------------------------------------------------------------------- where
 
@@ -56,10 +61,10 @@ static func city(m: Dictionary, form: Dictionary, ar: Array, street: PackedByteA
 	_houses(m, ar, street, W, flat)
 	for a in ar:
 		var r: Rect2i = a.r
-		_standing(m, Rect2(Vector2(r.position) * T, Vector2(r.size) * T), 8, keep, rng)
+		_standing(m, Rect2(Vector2(r.position) * T, Vector2(r.size) * T), 4, keep, rng)
 		_ground(m, Rect2(Vector2(r.position) * T, Vector2(r.size) * T), 5, keep, rng)
-	_standing(m, Rect2(0, 12 * T, W * T, 5 * T), 4, keep, rng)
-	_standing(m, Rect2(0, 129 * T, W * T, 6 * T), 4, keep, rng)
+	_standing(m, Rect2(0, 12 * T, W * T, 5 * T), 2, keep, rng)
+	_standing(m, Rect2(0, 129 * T, W * T, 6 * T), 2, keep, rng)
 
 static func outpost(m: Dictionary, site: Dictionary):
 	var rng := RandomNumberGenerator.new()
@@ -217,6 +222,9 @@ static func _run(m: Dictionary, rng: RandomNumberGenerator, x0: float, x1: float
 		if used.any(func(u): return u.x < at + w and u.y > at):
 			at += 24.0
 			continue
+		if rng.randf() > float(ON_WALLS.get(kind, 1.0)):
+			at += w + rng.randf_range(14.0, 70.0)
+			continue
 		var foot := Vector2(at, float(y) * T + 2.0)
 		for i in range(n):
 			var p := foot + Vector2((i * 2 + 1) * half, 0)
@@ -228,17 +236,16 @@ static func _run(m: Dictionary, rng: RandomNumberGenerator, x0: float, x1: float
 			_tag(m, foot + Vector2(w * 0.5, 2.5), 0.5, Vector2(minf(w, 74.0), 34.0))
 		at += w + rng.randf_range(14.0, 70.0)
 
-## Boards all along the mag-train, seen over it from the platforms and the
-## boulevard and passed on every ride, and a hologram at each platform.
+## A board behind the mag-train now and then, and a hologram at each platform.
+## The cars themselves wear none.
 static func _line(m: Dictionary, W: int):
 	var x := 16.0 * T if not m.has("train_y") else INF      # not where the line lies in the paving
 	while x < (W - 16) * T:
 		if not m.props.any(func(pr): return absf((pr[1] as Vector2).x - x) < 70.0 and (pr[1] as Vector2).y > 7.6 * T and (pr[1] as Vector2).y < 9.4 * T):
 			_put(m, "board", "goods", Vector2(x, LINE_Y), 26.0)
-		x += 7.5 * T
+		x += ALONG * T
 	for d in m.stops:
-		for s in [-1.0, 1.0]:
-			m.ads.append({"kind": "show", "what": "goods", "p": m.stops[d] + Vector2(s * 13.5, -1.0) * T, "z": 0.0, "order": m.stops[d].y - T, "size": 96.0, "up": 104.0})
+		m.ads.append({"kind": "show", "what": "goods", "p": m.stops[d] + Vector2(13.5, -1.0) * T, "z": 0.0, "order": m.stops[d].y - T, "size": 96.0, "up": 104.0})
 
 ## The giant pieces: an advert the height of each district's great tower, a
 ## ship turning in the air over the market, and one street packed with neon.
@@ -276,19 +283,14 @@ static func _giants(m: Dictionary, ar: Array, kind: String):
 			m.giants.append({"kind": kind, "p": p})
 			m.ads = m.ads.filter(func(q): return q.kind != "board" or q.z != 26.0 or absf((q.p as Vector2).x - p.x) > Giants.REACH.x + 56.0)
 
-## One front of the neon street: banners side by side to the roof, tubes
-## between them, and here and there a hologram over the paving.
+## One front of the neon street: a banner on two in three, and here and there
+## a hologram over the paving.
 static func _packed(m: Dictionary, front: Vector2, wide: float, i: int):
-	var n := maxi(2, int(wide / 58.0))
-	for k in range(n):
-		var x := front.x - wide * 0.5 + wide * (k + 0.5) / n
-		_art(m, "shop" if (i + k) % 3 == 0 else ("vote" if (i + k) % 7 == 0 else "any"), Vector2(x, front.y + 4), 14.0 + (i + k) % 2 * 6.0, Vector2(wide / n - 5.0, 82.0))
 	if i % 3 == 0:                        # one across the whole front
 		_art(m, "goods", front + Vector2(0, 5), 108.0, Vector2(wide - 6.0, 78.0))
-	else:
-		for k in range(n):
-			_art(m, "any", Vector2(front.x - wide * 0.5 + wide * (k + 0.5) / n, front.y + 5), 106.0 + (i + k) % 2 * 8.0, Vector2(wide / n - 8.0, 74.0))
-	if i % 4 == 1:
+	elif i % 3 == 1:
+		_art(m, "shop", Vector2(front.x + (wide * 0.2 if i % 2 == 0 else -wide * 0.2), front.y + 4), 16.0, Vector2(minf(wide * 0.5, 70.0), 82.0))
+	if i % 8 == 1:
 		m.ads.append({"kind": "show", "what": "goods", "p": front + Vector2(0, 54), "z": 0.0, "order": front.y + 56.0, "size": 116.0, "up": 128.0})
 		m.solids.append(Rect2(front + Vector2(-22, 40), Vector2(44, 28)))
 	m.lamps.append(front + Vector2(0, 40))
@@ -315,11 +317,11 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 			_packed(m, front, r.size.x * T, int(c.x / T))
 		elif open:
 			var k := rng.randf()
-			if k < 0.7:
-				_art(m, "vote" if k < 0.1 else ("shop" if k < 0.3 else "any"), front + Vector2(rng.randf_range(-16, 16), 4), 10.0, Vector2(minf(r.size.x * T - 34.0, 118.0), LOW - 16.0))
+			if k < FRONTS:
+				_art(m, "vote" if k < FRONTS * 0.15 else ("shop" if k < FRONTS * 0.45 else "any"), front + Vector2(rng.randf_range(-16, 16), 4), 10.0, Vector2(minf(r.size.x * T - 34.0, 118.0), LOW - 16.0))
 			if k >= 0.7 and k < 0.88:
 				_tag(m, front + Vector2(rng.randf_range(-8, 8), 2), 1.0, Vector2(minf(r.size.x * T - 16.0, 160.0), LOW - 8.0), c)
-			elif k >= 0.88:
+			elif k >= 1.0 - BILLS * 0.5:
 				for i in range(2):
 					_put(m, "poster", "paper", front + Vector2(-40.0 + 30.0 * i, 2), 2.0, front.y + 2.0)
 		if r.size.y == 3 and Form._clear(keep, street, W, r.position.x, r.position.y) >= 6 and rng.randi() % ROOFS == 0 and c.distance_to(last) > 12.0 * T:
@@ -407,11 +409,6 @@ static func put(sc):
 	sc.giants = []
 	for a in m.get("giants", []):
 		sc.giants.append(picks.giant(a))
-	sc.train_ads = []
-	if town:
-		for i in range(3):
-			var p := Vector2(i * 1000.0, -9000.0)
-			sc.train_ads.append([picks.wrap("train", p), picks.wrap("nose", p + Vector2(300, 0)), picks.wrap("nose", p + Vector2(600, 0))])
 	var boards := 0
 	for i in range(sc.props.size()):
 		var pr: Array = sc.props[i]
@@ -423,10 +420,6 @@ static func put(sc):
 			if boards != 2:
 				_hoard(sc, picks, p, float(pr[6]) if pr.size() > 6 and pr[6] != null else p.y, float(pr[7]) if pr.size() > 7 else 0.0)
 			to = picks.frame("news", p, "news") if boards == 2 else "vx_ad_board"
-		elif nm.begins_with("vx_cd_sign_") and pr.size() > 7 and (int(p.x) + int(p.y)) % 5 < 2:
-			var b: Dictionary = picks.art(p, "any", Vector2(66, 36) if float(pr[7]) < 20.0 else Vector2(44, 52))
-			if not b.is_empty():
-				to = b.name
 		if to != "":
 			pr = pr.duplicate()
 			pr[0] = to

@@ -955,6 +955,10 @@ func _job():
 			for i in [2, 4, 7, 6, 9]:
 				var p := in_room_at(i, {2: 0.0, 4: 6.6, 7: 0.0, 6: 4.6, 9: 0.4}[i], {2: 0.4, 4: 0.6, 7: 1.0, 6: 2.8, 9: 0.6}[i])
 				use("sensor", p, 1.3, "Set a sensor", "Setting it", {"at": p + Vector2(0, -12), "mark": true, "place": ROOMS[i][0], "read": -1.0})
+		"egg" when mission.has("carry"):          # somebody's own, planted in the best room
+			var p := in_room_at(5, 0.0, -1.4)
+			covers.append(Rect2(p - Vector2(16, 10), Vector2(32, 20)))
+			use("royal", p + Vector2(0, 28), 2.2, "Lift %s out" % str(mission.carry.name), "Loosening the roots", {"at": p, "mark": true, "gone": false})
 		"egg":
 			for q in [[5, Vector2(0, -1.4)], [9, Vector2(3.4, -2.2)], [11, Vector2(-4.6, 4.6)]]:
 				var p := in_room_at(q[0], q[1].x, q[1].y)
@@ -968,6 +972,11 @@ func want_sprint(raw: Vector2) -> bool:
 	return carry.is_empty() and super(raw)
 
 func _egg_lost():
+	if mission.has("carry"):          # it doesn't hatch, it tells everybody
+		carry.stir = 0.0
+		raise_alarm()
+		g.notify("%s heard that, so all of them heard it" % str(mission.carry.name), Color("#ff6b4a"))
+		return
 	carry = {}
 	lost_eggs += 1
 	brood._sound("acid_splash", player.p, 0.0)
@@ -1064,7 +1073,7 @@ func used(u: Dictionary):
 				if str(w.k) == "royal":
 					w.mark = false
 			g.audio.play("contract", Vector2.ZERO, -4.0)
-			g.notify("You have it. No running, and no noise: it can hear", Color("#8fe07a"))
+			g.notify("You have it. No running, and no noise: it can hear" if not mission.has("carry") else "You have %s. No running, and no noise: what she hears, they hear" % str(mission.carry.name), Color("#8fe07a"))
 
 func win(line: String):
 	var was: bool = objective.done
@@ -1073,7 +1082,7 @@ func win(line: String):
 		_tell()
 
 func _tell():
-	var l: Array = TOLD.get(sv(), [])
+	var l: Array = TOLD.get(sv(), []) if not mission.has("carry") else []     # Fern is nobody's egg
 	if l.is_empty():
 		return
 	var text := str(l[g.codex.nest_done(sv()) % l.size()])
@@ -1105,7 +1114,7 @@ func _step_job(dt: float):
 				win("The whole nest is on the map. Back out the way you came")
 		"egg":
 			if not carry.is_empty() and (player.p as Vector2).distance_to(hatch) < 90.0:
-				win("The egg is on your ship, still shut")
+				win("The egg is on your ship, still shut" if not mission.has("carry") else "%s is back in her pot" % str(mission.carry.name))
 
 func unread() -> int:
 	return uses.filter(func(u): return str(u.k) == "sensor" and float(u.read) < READ_T).size()
@@ -1136,6 +1145,8 @@ func objective_text() -> String:
 				return "Wait for the last readings, %d left%s" % [unread(), tail]
 			return "Set a sensor in %s, %d m. %d of 5 read%s" % [str(u.place).to_lower(), metres(u.p), 5 - unread(), tail]
 		"egg":
+			if mission.has("carry"):
+				return "Carry %s back to your ship, %d m. Keep it quiet" % [str(mission.carry.name), metres(hatch)] if not carry.is_empty() else "Find %s in the royal chamber, %d m" % [str(mission.carry.name), metres(nearest("royal").p)]
 			if not carry.is_empty():
 				return "Carry the egg back to your ship, %d m. Keep it quiet" % metres(hatch)
 			var u := nearest("royal")
@@ -1281,7 +1292,7 @@ func mood_line() -> String:
 
 func exit_prompt() -> String:
 	if not carry.is_empty() and not objective.done:
-		return g.controls.prompt("interact") + " Get the egg aboard"
+		return g.controls.prompt("interact") + " Get %s aboard" % ("the egg" if not mission.has("carry") else str(mission.carry.name))
 	return super()
 
 # --------------------------------------------------------------------- light
@@ -1413,6 +1424,10 @@ func draw_room(v):
 				v.put("vx_vn_cocoon_open" if u.shut else ("vx_vn_cocoon" if int(u.k2) % 2 == 0 else "vx_vn_cocoon_b"), p, 0.0, 1.0, NONE, 0.0, p.y)
 				if not u.shut:
 					v.add_light(p + Vector2(0, 14), 30.0, 90.0, AMBER, 0.8)
+			"royal" when mission.has("carry"):
+				if not u.gone:
+					v.put(str(mission.carry.model), p, 0.0, 1.0, NONE, 0.0, p.y + 4.0)
+					v.add_light(p + Vector2(0, 16), 36.0, 110.0, Color(0.55, 1.0, 0.6), 0.9 + 0.2 * sin(t * 2.0))
 			"royal":
 				v.put("vx_vn_royal_empty" if u.gone else "vx_vn_royal", p, 0.0, 1.0, NONE, 0.0, p.y + 4.0)
 				if not u.gone:
@@ -1427,7 +1442,7 @@ func draw_room(v):
 	if not carry.is_empty() and not dead:
 		var back: Vector2 = player.p - Vector2.from_angle(float(player.face)) * 9.0
 		var s := float(carry.stir)
-		v.put("vx_vn_royal_egg", back + Vector2(sin(t * 40.0) * s, 0), float(player.face), 0.62, NONE, 15.0, player.p.y + (0.3 if sin(float(player.face)) < 0.0 else -0.3))
+		v.put("vx_vn_royal_egg" if not mission.has("carry") else str(mission.carry.model), back + Vector2(sin(t * 40.0) * s, 0), float(player.face), 0.62, NONE, 15.0, player.p.y + (0.3 if sin(float(player.face)) < 0.0 else -0.3))
 		v.add_light(back, 30.0, 80.0 + 40.0 * s, AMBER, 0.6 + s)
 
 func _draw_heart(v):

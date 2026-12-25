@@ -265,7 +265,7 @@ static func generate(site: Dictionary, form: Dictionary, key: String) -> Diction
 	var G := ground()
 	var m := {"w": W, "h": H, "district": "", "joined": true, "whole": true, "biome": Gen.biome_of(site), "style": str(form.get("style", Gen.style_of(site))), "shops": bool(site.get("shops", false)),
 		"kind": "city", "beast": "", "form": key, "own": int(site.get("seed", 1)), "liquid": int(form.liquid), "survivors": [], "boss_p": Vector2.ZERO,
-		"areas": [], "stops": {}, "roads": [], "lanes": [], "walls": [], "train_y": LINE * T, "focus_city": true, "plan": str(form.own), "back_ends": BACK_ENDS.map(func(p): return p * T), "food_gap": 34.0,
+		"areas": [], "stops": {}, "lanes": [], "walls": [], "train_y": LINE * T, "focus_city": true, "plan": str(form.own), "back_ends": BACK_ENDS.map(func(p): return p * T), "food_gap": 34.0,
 		"giant_spots": [Vector2(76, 17) * T, Vector2(304, 17.5) * T, Vector2(548, 23) * T]}
 	for k in ["pads", "npc_zones", "props", "solids", "covers", "kiosks", "ore", "salvage", "lamps", "rooms", "foes", "crates", "npcs", "stamps", "shop_lamps", "shop_stands", "keepers", "displays", "daises", "globes", "fans", "beds", "keep", "streets"]:
 		m[k] = []
@@ -529,8 +529,6 @@ static func _docks(m: Dictionary, G: Dictionary, site: Dictionary, rng: RandomNu
 	for i in range(90):
 		var a := rng.randf() * TAU
 		_try_level(m, ["vx_cd_stack", "vx_cd_stack_v2", "vx_cd_stack_v3"][i % 3], DOCKS + Vector2.from_angle(a) * (APRON - Vector2(6, 6)) * rng.randf_range(0.9, 1.0), Vector2(84, 38))
-	m.roads.append({"y": (BAND.y - 1.4) * T, "x0": 212.0 * T, "x1": 282.0 * T, "trucks": true})
-	m.roads.append({"y": (BAND.y - 1.4) * T, "x0": 326.0 * T, "x1": 396.0 * T, "trucks": true})
 
 ## A counter's own unit: the shell of a shop with an open front.
 static func _booth(m: Dictionary, r: Rect2):

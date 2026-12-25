@@ -265,6 +265,7 @@ class Signs extends Control:
 	var g
 	var room
 	var desk: Control
+	var them: Control
 	var tags: Array = []
 
 	func _init(game, r):
@@ -273,6 +274,7 @@ class Signs extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_anchors_preset(Control.PRESET_FULL_RECT)
 		desk = _tag("RESCUE DESK", Crew.GOOD)
+		them = _tag(str(room.meet.who.get("name", "")).to_upper(), Color("#ffce69"))
 		for i in range(4):
 			tags.append(_tag("Looking for a ship", Crew.COL))
 
@@ -294,6 +296,9 @@ class Signs extends Control:
 		desk.visible = false
 		if not busy and room.desk_p != Vector2.INF and int(room.desk_fl) == int(room.fl) and (room.desk_p as Vector2).distance_to(room.player.p) < SEEN * 1.6:
 			_put(desk, room.desk_p, 34.0)
+		them.visible = false
+		if not busy and room.meet.here() and (room.meet.p as Vector2).distance_to(room.player.p) < SEEN * 2.0:
+			_put(them, room.meet.p, 46.0)
 		var i := 0
 		if not busy and room.crowd != null:
 			for n in room.crowd.floors[room.fl]:

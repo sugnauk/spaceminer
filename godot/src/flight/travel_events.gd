@@ -307,7 +307,7 @@ func roll_hop(wi: int) -> String:
 
 ## A gang you let go leaves you alone in its system for a while (dilemmas.gd).
 func _spared(kind: String, wi: int) -> String:
-	return "" if kind == "ambush" and (g.dilemmas.truce(g.db.system_of(wi)) or on_job(wi)) else kind
+	return "" if kind == "ambush" and (g.dilemmas.truce(g.db.system_of(wi)) or on_job(wi) or g.bonds.deeds.warned()) else kind
 
 ## An accepted job is close by, or at the far end of this hop: you are working.
 func on_job(wi: int) -> bool:
