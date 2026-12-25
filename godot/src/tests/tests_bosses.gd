@@ -334,20 +334,21 @@ func test_collection():
 	ok(room.arm_boards.size() == 1 and room.arm_boards[0][2] == [1] and room.arm_walls.map(func(w): return w[2]) == [[0, 2], [3]], "the Arc-9 hangs in the middle, the rest share the two walls: %s" % str(room.arm_walls))
 	ok(room.stand_spots.size() == 2 and room.stand_spots[0][2].rare and str(room.stand_spots[0][2].e.key) == "dread" and not room.stand_spots[1][2].rare, "the Dread King stands on a plinth, the Courier in a pod")
 	var solids: int = room.solids.size()
+	ok(not room.solids.any(func(so): return so != room.arm_solids[0] and so.intersects(room.arm_keep.grow(-1.0))), "nothing else stands where the board hangs")
 	for s in room.stations:
 		if str(s.kind) == "gun_bay" and int(s.i) == 1:
 			room.near = s
 	room.player.seated = false
 	room.interact()
 	room.step_armoury()
-	ok(g.personal.st().guns.any(func(x): return str(x.key) == "arc9") and room.arm_boards[0][2].is_empty() and st.guns.size() == 3, "you take it off the board, and the hall closes up")
+	ok(g.personal.st().guns.any(func(x): return str(x.key) == "arc9") and room.arm_boards.is_empty() and room.arm_art != null and st.guns.size() == 3, "you take it off the board, and the hall closes up")
 	st.guns.pop_back()
 	room.step_armoury()
 	ok(room.arm_walls.map(func(w): return w[2]) == [[0], [1]], "a gun fewer leaves no gap on a wall")
 	for sl in ["helmet", "torso", "legs"]:
 		g.personal.st().owned[sl].erase("courier")
 	room.step_armoury()
-	ok(room.stand_spots.size() == 1 and room.solids.size() == solids - 1, "nor does a suit fewer on the floor")
+	ok(room.stand_spots.size() == 1 and room.solids.size() == solids - 2, "nor does a suit fewer on the floor")
 	ex.undock()
 	if ex.node != null and ex.node.has_method("room_at") and float(ex.node.launch) >= 0.0:
 		ex.launch_done()
