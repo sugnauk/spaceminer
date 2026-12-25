@@ -13,7 +13,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_trade, test_line_yard, test_line_deck]
+	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_trade, test_line_gate, test_line_yard, test_line_deck]
 
 func _setup(flag := ""):
 	t.fresh()
@@ -32,6 +32,8 @@ func test_line_story():
 		ok(g.line.way("works") == b and g.line.lanes().size() == 1, "taken back, it is open and has its lane")
 		side._play("line_trade", b)
 		ok(g.line.way("trade") == b and g.line.lanes().size() == 1, "and so is The Trade House")
+		side._play("line_gate", b)
+		ok(g.line.way("gate") == b and g.line.lanes().size() == 1, "and The Gatehouse")
 	for id in g.line.STATIONS:
 		var d: Dictionary = g.line.STATIONS[id]
 		ok(g.line.si_of(id) >= 0 and g.story.steps(str(d.chain)).size() == 3, "%s has its system and three missions" % d.name)
@@ -153,6 +155,68 @@ func test_line_trade():
 	ok(g.cbay.used("base") <= g.cbay.cells("base") and int(g.cbay.items("base").get(iron, 0)) + g.line.on_way() + int(g.cbay.items(a).get(iron, 0)) == 5000, "a full bay stops it, and nothing is lost")
 	t.fresh()
 
+## The Gatehouse: boats when you are losing, beds, and one word of a find at a time.
+func test_line_gate():
+	_setup()
+	g.S.play_time = 5000.0
+	var wi := int(g.S.current)
+	g.S.worlds[wi].warships = []
+	var foe: Dictionary = g.combat.spawn_pirate(wi, "fighter", (g.S.player as Vector2) + Vector2(300, 0))
+	foe.state = "engage"
+	g.S.flag_hp = g.combat.flag_max() * 0.2
+	g.legacy._rescue()
+	ok(g.legacy.wing().is_empty(), "shut, nobody comes")
+	for b in [0, 1]:
+		_setup(["gate_public", "gate_private"][b])
+		g.S.play_time = 5000.0
+		g.S.worlds[wi].warships = []
+		foe = g.combat.spawn_pirate(wi, "fighter", (g.S.player as Vector2) + Vector2(300, 0))
+		foe.state = "engage"
+		g.S.flag_hp = g.combat.flag_max() * 0.9
+		g.legacy._rescue()
+		ok(g.legacy.wing().is_empty(), "nor while you are winning")
+		g.S.flag_hp = g.combat.flag_max() * 0.2
+		g.legacy._rescue()
+		ok(g.legacy.wing().size() == 2 + b and str(g.legacy.wing()[0].model) == str(g.line.BOATS[0]), "losing, its boats come (%d)" % g.legacy.wing().size())
+		var hp: float = g.combat.flag_hp()
+		g.legacy._wing_home(1.0)
+		ok(g.combat.flag_hp() > hp, "and the rescue ship closes your hull")
+		for k in range(200):
+			g.line.tend(1.0)
+		ok(g.combat.flag_hp() <= g.combat.flag_max() * g.line.TEND_TO + 0.01, "but not all the way")
+		g.S.worlds[wi].warships = []
+		g.S.flag_hp = g.combat.flag_max() * 0.2
+		g.S.worlds[wi].warships.append(foe)
+		g.legacy._rescue()
+		ok(g.legacy.wing().is_empty() and g.line.boats_wait() > 0.0, "they need time between two calls")
+		g.S.play_time = 5000.0 + g.line.boats_cool()
+		g.legacy._rescue()
+		ok(not g.legacy.wing().is_empty(), "and then come again")
+		g.S.worlds[wi].warships = []
+	g.personal.st().medpens = 0
+	ok(g.line.patch_up() and int(g.personal.st().medpens) == int(g.personal.MEDPEN_MAX) and not g.line.patch_up(), "the hospital fills your belt, for nothing")
+	# a system with hidden places in it
+	var far := -1
+	for si in range(g.db.systems.size()):
+		var hid: bool = g.galaxy.planets_of(si).any(func(w): return g.discoveries.open(int(w)).any(func(p): return g.finds.hidden_kind(str(p.kind))))
+		if hid and far < 0:
+			far = si
+	ok(far >= 0, "there are hidden places")
+	var base: int = g.universe.station_planet(far)
+	g.base.st().wi = base
+	g.galaxy.reveal(far, 3, "test")
+	g.S.play_time = 90000.0
+	var n: int = g.line.unheard().size()
+	ok(n > 0 and g.line.hark(), "she hears of one of them (%d)" % n)
+	var q: Dictionary = g.line.tip()
+	ok(not q.is_empty() and g.finds.place_seen(int(q.wi), q) and g.line.unheard().size() == n - 1, "and it is on your chart")
+	g.S.play_time = 200000.0
+	ok(not g.line.hark(), "one at a time")
+	g.discoveries.found(int(q.wi)).append(int(q.id))
+	ok(g.line.tip().is_empty(), "fetched, it is off her list")
+	ok(n < 2 or g.line.hark(), "and the next one comes")
+	t.fresh()
+
 ## The Works in space: a dark hulk, then a dock like a station's.
 func test_line_yard():
 	for id in g.yards.PLACES:
@@ -220,7 +284,7 @@ func test_line_deck():
 		for pl in all:
 			ok(names.has(pl), "you can walk to %s" % pl)
 		for m in room.deck.marks:
-			if m[0] in ["desk", "counter"]:
+			if m[0] in ["desk", "counter", "surgeon"]:
 				ok(got.call(m[1], float(m[2]) + 1.6), "and stand at the desk")
 		for q in room.deck.robots:
 			if q.size() == 5:
@@ -233,6 +297,8 @@ func test_line_deck():
 		var most := int(g.S.hull_id)
 		if id == "works":
 			ok(desk.ship == most and desk.part != "", "the desk opens on the ship you fly")
+		elif id == "gate":
+			ok(desk.tab == "help", "the desk opens on what they can do for you")
 		else:
 			g.cbay.items(str(g.db.system_by_key("kepler")))["ore:0"] = 40
 			desk.rebuild()

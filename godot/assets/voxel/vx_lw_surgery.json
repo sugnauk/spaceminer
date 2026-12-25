@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_surgery",
+ "voxel": 1.5,
+ "w": 110,
+ "h": 66,
+ "pad": 1,
+ "depth": 84,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

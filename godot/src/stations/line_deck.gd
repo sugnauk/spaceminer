@@ -16,12 +16,16 @@ const DESK_R := 210.0           # whoever runs it speaks when you come this near
 const LOOK := {"works": {"bg": "#04060c", "amb": "#2c303c", "lamp": "#ffe2b8", "lamp_k": 0.7, "pool": "#ffd9a01c", "hall": "#4a505c", "sun": 0.42, "grain": 0.1,
 	"crowd": {"plate": "brace", "guard": 0.0, "crew": 0.7, "helmet": 0.2, "bot": 0.2, "size": 1.0, "oruun": 0.06}},
 	"trade": {"bg": "#04060c", "amb": "#30333c", "lamp": "#ffe2b8", "lamp_k": 0.7, "pool": "#ffd9a01c", "hall": "#4e525c", "sun": 0.42, "grain": 0.1,
-	"crowd": {"plate": "brace", "guard": 0.0, "crew": 0.6, "helmet": 0.2, "bot": 0.25, "size": 1.0, "oruun": 0.1}}}
+	"crowd": {"plate": "brace", "guard": 0.0, "crew": 0.6, "helmet": 0.2, "bot": 0.25, "size": 1.0, "oruun": 0.1}},
+	"gate": {"bg": "#04060c", "amb": "#30343e", "lamp": "#ffe2b8", "lamp_k": 0.7, "pool": "#ffd9a01c", "hall": "#525862", "sun": 0.42, "grain": 0.08,
+	"crowd": {"plate": "brace", "guard": 0.0, "crew": 0.6, "helmet": 0.15, "bot": 0.2, "size": 1.0, "oruun": 0.12}}}
 ## Who is behind the desk (cast.gd), and what they say when you come in.
 const RUNS := {"works": {"who": "lund", "desk": "The yard office",
 	"hi": ["The kettle's on. What's broken?", "Yours again! I never let anybody else touch it."]},
 	"trade": {"who": "penrose", "desk": "The counting house",
-	"hi": ["Good morning. Ore on the left, complaints on the right. There is nobody on the right.", "Your account, pilot. It is up to date. It always was."]}}
+	"hi": ["Good morning. Ore on the left, complaints on the right. There is nobody on the right.", "Your account, pilot. It is up to date. It always was."]},
+	"gate": {"who": "sloane", "desk": "The surgeon's desk",
+	"hi": ["Sit. No, not there, that's sterile. Where does it hurt?", "It's only you today. Good. I hate a queue."]}}
 
 var line := "works"
 var pads: Array = []
@@ -112,6 +116,20 @@ func _place(kind: String, p: Vector2):
 			add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2.ZERO)
 			_round(p, Vector2(59, 56))
 			_watch(p, Vector2(20, 72))
+		"ear":
+			big.append([lw("ear"), p, -7000.0])
+			_round(p, Vector2(74, 70))
+			for i in range(6):
+				_watch(p, Vector2.from_angle(0.2 + i * 0.55) * Vector2(92, 88))
+		"lens":
+			big.append([lw("lens"), p, -7000.0])
+			_round(p, Vector2(56, 53))
+			for i in range(3):
+				_watch(p, Vector2.from_angle(1.0 + i * 0.57) * Vector2(74, 72))
+		"surgery":
+			add_prop(lw("surgery"), p, HALL_SLOT, 0.0, Vector2(138, 60))
+		"sickbed", "sickbed_2":
+			add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2(54, 92))
 		"belt":
 			add_prop(lw("belt"), p, HALL_SLOT, 0.0, Vector2(196, 34))
 		"crane":
@@ -128,15 +146,15 @@ func _place(kind: String, p: Vector2):
 			add_static(lw("cradle"), p, HALL_SLOT, 0.0, 0.5, p.y - 60.0)
 		"plates_0", "plates_1":
 			add_prop("vx_ld_" + kind, p, HALL_SLOT, 0.0, Vector2(132, 34))
-		"rollers", "press", "lathe", "tools", "board", "board_2", "engine", "lockers", "wagon", "scales", "spout", "ledgers":
-			var sz: Vector2 = {"rollers": Vector2(218, 62), "press": Vector2(84, 46), "lathe": Vector2(150, 34), "tools": Vector2(156, 18), "board": Vector2(180, 12), "board_2": Vector2(180, 12), "wagon": Vector2(126, 62), "ledgers": Vector2(90, 18), "scales": Vector2(134, 38), "spout": Vector2(60, 34), "engine": Vector2(126, 52), "lockers": Vector2(134, 22)}[kind]
+		"rollers", "press", "lathe", "tools", "board", "board_2", "board_3", "medwall", "reels", "stretcher", "engine", "lockers", "wagon", "scales", "spout", "ledgers":
+			var sz: Vector2 = {"rollers": Vector2(218, 62), "press": Vector2(84, 46), "lathe": Vector2(150, 34), "tools": Vector2(156, 18), "board": Vector2(180, 12), "board_2": Vector2(180, 12), "board_3": Vector2(180, 12), "medwall": Vector2(162, 20), "reels": Vector2(124, 26), "stretcher": Vector2(92, 30), "wagon": Vector2(126, 62), "ledgers": Vector2(90, 18), "scales": Vector2(134, 38), "spout": Vector2(60, 34), "engine": Vector2(126, 52), "lockers": Vector2(134, 22)}[kind]
 			if kind == "spout":            # its mast stands at the back of it, over the gallery's edge
 				add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2.ZERO)
 				solids.append(Rect2(p + Vector2(-30, -62), Vector2(60, 36)))
 			else:                          # the board has a lamp lit for every station open
-				var two: bool = kind == "board" and g != null and g.line.open("trade")
-				add_prop(lw("board_2" if two else kind), p, HALL_SLOT, 0.0, sz)
-			if kind in ["press", "lathe", "engine", "board", "board_2", "wagon"]:
+				var lit: int = g.line.opened().size() if g != null and kind.begins_with("board") else 1
+				add_prop(lw("board_%d" % lit if lit > 1 else kind), p, HALL_SLOT, 0.0, sz)
+			if kind in ["press", "lathe", "engine", "board", "board_2", "board_3", "wagon", "reels"]:
 				_watch(p, Vector2(-14, sz.y * 0.5 + 14.0))
 		"crates":
 			add_prop(["vx_int_crate_2x2", "vx_int_crates", "vx_int_cargo_box"][int(p.x) % 3], p, HALL_SLOT, 0.0, Vector2(32, 24))
@@ -146,7 +164,7 @@ func _place(kind: String, p: Vector2):
 			add_prop("vx_md_rust_table", p, HALL_SLOT, 0.0, Vector2(30, 14))
 			for s in [-1.0, 1.0]:
 				add_spot("sit", p + Vector2(s * 11.0, 1.0), 0.0 if s < 0 else PI, 1)
-		"desk", "counter":
+		"desk", "counter", "surgeon":
 			boss = p + Vector2(0, -40)
 			add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2(120, 38) if kind == "desk" else Vector2(120, 42))
 			solids.append(Rect2(boss - Vector2(9, 7), Vector2(18, 14)))
@@ -155,9 +173,9 @@ func _place(kind: String, p: Vector2):
 func map_pois(f: int) -> Array:
 	var out: Array = []
 	for m in deck.marks:
-		var nm: String = {"forge": "The forge", "desk": str(RUNS[line].desk), "board": "The line's board", "board_2": "The line's board", "counter": str(RUNS[line].desk), "heap": "The stockpile"}.get(str(m[0]), "")
+		var nm: String = {"forge": "The forge", "desk": str(RUNS[line].desk), "board": "The line's board", "board_2": "The line's board", "board_3": "The line's board", "counter": str(RUNS[line].desk), "surgeon": str(RUNS[line].desk), "surgery": "The operating table", "ear": "The listening table", "lens": "The harbour light", "heap": "The stockpile"}.get(str(m[0]), "")
 		if nm != "":
-			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk" if m[0] in ["desk", "counter"] else "service", "name": nm, "minor": not m[0] in ["desk", "counter"]})
+			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk" if m[0] in ["desk", "counter", "surgeon"] else "service", "name": nm, "minor": not m[0] in ["desk", "counter", "surgeon"]})
 	return out
 
 # ------------------------------------------------------------------- moving

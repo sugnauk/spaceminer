@@ -17,8 +17,15 @@ extends RefCounted
 ##    a station (careers/cargo_bay.gd "<si>") and brings it to your base's cargo
 ##    bay for nothing. You still sell it yourself. hold() leaves a station out.
 ##
+##  * The Gatehouse: its boats come when you are losing a fight and no faction
+##    that owes you one is on its way (legacy.gd _rescue()). The first is a
+##    rescue ship: while it is with you, tend() closes your hull. patch_up()
+##    fills your medpens and gets your crew back on their feet. hark() passes on
+##    where something rare lies: one hidden place at a time (finds.gd).
+##
 ## Save (stores "line"): {earned: credits ever, hauled: units ever, next: when
-## the next boat goes, hold: {"<si>": true}}. What is open is read from the
+## the next boat goes, hold: {"<si>": true}, heard: when the last word came,
+## tip: {wi, id, kind} or {}, tips: words ever}. What is open is read from the
 ## story's flags, so there is nothing to get out of step.
 
 ## flags: the two endings, the one open to everybody first.
@@ -27,16 +34,24 @@ const STATIONS := {
 		"runs": "Posy Lund", "does": "Mends and upgrades any ship"},
 	"trade": {"name": "The Trade House", "system": "free_port", "chain": "line_trade", "flags": ["trade_public", "trade_private"],
 		"runs": "Ida Penrose", "does": "Hauls your ore home from any station"},
+	"gate": {"name": "The Gatehouse", "system": "narrows", "chain": "line_gate", "flags": ["gate_public", "gate_private"],
+		"runs": "Dr. Winifred Sloane", "does": "Help in a fight, healing, word of rare finds"},
 }
 const COUNT := 3               # stations the line has in all, built or not (Angus, 2026-12-25)
 const HAULERS := ["hauler", "freighter", "space train", "transport", "lifter"]     # roles that carry freight
 const PER_SHIP := 4.0          # credits a second a hauler of yours earns on the lanes
 const LINE := 6.0              # and what the line's own robots carry, for each open station
 const SHIPS_MAX := 8           # haulers that find work, for each open station
-const BILLS := {"works": 8.0, "trade": 6.0}     # credits a second from strangers, where they are let in
+const BILLS := {"works": 8.0, "trade": 6.0, "gate": 4.0}     # credits a second from strangers, where they are let in
 const HAUL_T := 120.0          # galaxy seconds between two ore boats
 const HAUL := 6                # crates one brings home
 const HAUL_OWN := 12           # with nobody else's ore in the way
+const BOATS := ["vx_ship_kingfisher", "vx_ship_swift", "vx_ship_swift"]     # who comes: the rescue ship first
+const BOATS_COOL := [1500.0, 750.0]     # s between two calls: open to all, yours alone
+const TEND := 0.02             # share of your hull a second, with the rescue ship beside you
+const TEND_TO := 0.8           # and how far it gets you
+const HARK_T := [600.0, 1200.0]         # s between two words of a find: strangers bring more of them
+const HARK_R := 6              # jumps from your base they come from
 const PAY_T := 5.0
 const MEND_K := 0.02           # of a ship's price, to make it whole from anywhere
 const OWN_K := 0.5             # off an upgrade in a yard that is yours alone
@@ -49,7 +64,7 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"earned": 0.0, "hauled": 0, "next": 0.0, "hold": {}}
+	return {"earned": 0.0, "hauled": 0, "next": 0.0, "hold": {}, "heard": 0.0, "tip": {}, "tips": 0}
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -117,6 +132,7 @@ func step(dt: float):
 	var went := _t
 	_t = 0.0
 	haul()
+	hark()
 	var r := rate()
 	if r > 0.0:
 		st().earned = float(st().earned) + g.accounts.deposit(g.base.base_wi(), "line", r * went, r)
@@ -244,3 +260,103 @@ func haul() -> int:
 			st()["hauled"] = int(st().get("hauled", 0)) + n
 			return n
 	return 0
+
+# ---------------------------------------------------------- The Gatehouse
+
+## How many of its boats come: two, or three when they are yours alone.
+func boats() -> int:
+	return 2 + maxi(0, way("gate"))
+
+func boats_cool() -> float:
+	return float(BOATS_COOL[maxi(0, way("gate"))])
+
+func boats_ready() -> bool:
+	return open("gate") and boats_wait() <= 0.0
+
+## Seconds until they can come again.
+func boats_wait() -> float:
+	return maxf(0.0, float(g.legacy.st().aid.get("line", -INF)) + boats_cool() - g.legacy.now())
+
+## The rescue ship is with you: it closes your hull, as far as a yard is not needed.
+func tend(dt: float):
+	if g.combat.flag_down() or g.damage.spread.crit() > 0.0:
+		return
+	var top: float = minf(g.damage.hull_cap(), g.combat.flag_max() * TEND_TO)
+	var hp: float = g.combat.flag_hp()
+	if hp >= top:
+		return
+	g.S.flag_hp = minf(top, hp + g.combat.flag_max() * TEND * dt)
+	if not g.smoke:
+		for k in range(3):
+			var a := randf() * TAU
+			g.abfx.spark((g.S.player as Vector2) + Vector2.from_angle(a) * randf_range(6.0, 20.0), Vector2.from_angle(a) * 14.0, 0.6, Color("#8fe07a"))
+
+## People of yours who are still hurt.
+func hurt_crew() -> Array:
+	return g.crew.list().filter(func(c): return float(c.hurt) > 0.0 and (c.pod as Dictionary).is_empty())
+
+func patch_lock() -> String:
+	if not open("gate"):
+		return "The Gatehouse is shut"
+	if int(g.personal.st().medpens) >= int(g.personal.MEDPEN_MAX) and hurt_crew().is_empty():
+		return "Nobody needs it"
+	return ""
+
+## At the hospital: free, as often as you like.
+func patch_up() -> bool:
+	if patch_lock() != "":
+		return false
+	g.personal.st().medpens = maxi(int(g.personal.st().medpens), int(g.personal.MEDPEN_MAX))
+	for c in hurt_crew():
+		c.hurt = 0.0
+	return true
+
+## The find they told you of, while it is still there: {wi, id, kind, p} or {}.
+func tip() -> Dictionary:
+	var q: Dictionary = st().get("tip", {})
+	if q.is_empty():
+		return {}
+	for p in g.discoveries.open(int(q.wi)):
+		if int(p.id) == int(q.id):
+			return q.merged({"p": p.p})
+	return {}
+
+func hark_wait() -> float:
+	return maxf(0.0, float(st().get("heard", 0.0)) + float(HARK_T[maxi(0, way("gate"))]) - g.legacy.now())
+
+## Hidden places nobody has shown you yet, nearest to your base: [{wi, id, kind, far}].
+func unheard() -> Array:
+	var out: Array = []
+	var h := home_si()
+	for si in range(g.db.systems.size()):
+		if not g.progress.system_open(si):
+			continue
+		var far: int = 0 if si == h else g.galaxy.hops(h, si)
+		if far < 0 or far > HARK_R:
+			continue
+		for wi in g.galaxy.planets_of(si):
+			if int(wi) >= g.S.worlds.size():
+				continue
+			for p in g.discoveries.open(int(wi)):
+				if not g.finds.place_seen(int(wi), p):
+					out.append({"wi": int(wi), "id": int(p.id), "kind": str(p.kind), "far": far})
+	out.sort_custom(func(a, b): return a.far < b.far)
+	return out
+
+## One word at a time: the next comes when that one is fetched and its time is up.
+func hark() -> bool:
+	if not open("gate") or not tip().is_empty() or hark_wait() > 0.0:
+		return false
+	st()["heard"] = g.legacy.now()
+	var all := unheard()
+	if all.is_empty():
+		return false
+	var q: Dictionary = all[0]
+	g.intel.learn("place", g.finds.place_key(int(q.wi), int(q.id)), g.db.system_of(int(q.wi)), "the Gatehouse", {"wi": q.wi, "id": q.id, "kind": q.kind})
+	st()["tip"] = {"wi": q.wi, "id": q.id, "kind": q.kind}
+	st()["tips"] = int(st().get("tips", 0)) + 1
+	g.comms.say(str(STATIONS.gate.runs), "THE GATEHOUSE", "Somebody on my table talks in their sleep. %s off %s. It's on your chart. Go before they remember telling me." % [tip_name(q), str(g.db.planets[int(q.wi)].name)], g.yards.COL)
+	return true
+
+func tip_name(q: Dictionary) -> String:
+	return str(g.discoveries.KINDS[str(q.kind)].name)

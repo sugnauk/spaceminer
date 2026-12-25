@@ -926,6 +926,8 @@ func aboard_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 	for f in ["wild", "wild_kind", "race", "names"]:
 		if sd.has(f):
 			m[f] = sd[f]
+	if str(sd.job) == "beam":                 # a mirror chamber to walk (stations/site_beam.gd)
+		m.chamber = preload("res://src/puzzles/beam_chambers.gd").pick(int(m.tier), int(m.seed))
 	return m
 
 func _job(id: int) -> Dictionary:

@@ -560,6 +560,21 @@ def penrose(m, f):
         tube(m, 6.4, 3.4 + i, 0.6, 20, 25.4, c)
 
 
+def sloane(m, f):
+    """The surgeon at the Gatehouse: a white coat gone grey at the hem, sleeves up, her instruments in a roll at the belt."""
+    coat(m, f, "white2", "ivory2", "steel2", half=1.8, shirt="teal2", hem=5)
+    S.belt(m, f, mat="bark2", buckle="steel", g=2)
+    for i in range(4):                                              # the roll
+        put(m, (X > 5) & (X < 8) & (np.abs(Y + 5.4 - i * 1.3) < 0.5) & (Z > 8.4) & (Z < 13.4 + i % 2), "steel" if i % 2 else "teal")
+    put(m, (X > 4.6) & (X < 7.4) & (Y > -7) & (Y < -1) & (Z > 7.6) & (Z < 11), "bark")
+    seg(m, (5.6, -3.4, 27), (7, -2.6, 20), 0.7, "dark")             # what she listens with
+    seg(m, (5.6, 3.4, 27), (7, 1.2, 20), 0.7, "dark")
+    seg(m, (7, -2.6, 20), (7.4, 1.2, 18), 0.7, "dark")
+    m.box(7, 0, 15, 8.6, 3, 18, "bare_metal")
+    m.box(6, 4, 21, 7.6, 7, 24, "atlas_green")                      # her badge
+    S.collar(m, "white2", "ivory2", z1=30)
+
+
 def morrow(m, f):
     """Lane warden on the take: a grey-blue slicker, lane lamps, a fat envelope."""
     coat(m, f, "steel2", "gunmetal", "hazard", half=1.4, shirt="gunmetal2", hem=3)
@@ -658,6 +673,7 @@ G["c_fenn"] = dict(shirt="ter_path", legs=("ter_dirt2", "bark2"), boots=("cuff",
 G["c_shaw"] = dict(shirt="war_red2", legs=("bark2", "dark"), boots=("tall", "bark", "gold"), top=shaw, **sleeve("fabric_oat", "fabric_oat2", "gold", "dark"))
 G["c_voll"] = dict(shirt="ter_rego1", legs=("wood_warm2", "bark2"), boots=("cuff", "bark2", "white"), top=voll, **sleeve("ter_rego1", "ter_rego2", "war_red2", "wood_warm2"))
 G["c_penrose"] = dict(shirt="ivory", legs=("corv_navy", "corv_navy2"), boots=("flat", "bark2", "gold"), top=penrose, **sleeve("ivory", "ivory2", "corv_navy", "ivory"))
+G["c_sloane"] = dict(shirt="white2", legs=("steel2", "gunmetal2"), boots=("tall", "bark2", "steel"), top=sloane, **sleeve("white2", "teal2", "steel2", "teal2", roll=True))
 G["c_lund"] = dict(shirt="white", legs=("neon_pink2", "umbra_violet"), boots=("cuff", "white2", "teal"), top=lund, **sleeve("white", "white2", "teal", "teal", roll=True))
 G["c_morrow"] = dict(shirt="gunmetal2", legs=("gunmetal2", "dark"), boots=("tall", "dark", "hazard"), top=morrow, **sleeve("steel2", "gunmetal", "hazard", "dark"))
 G["c_abara"] = dict(shirt="ivory", legs=("ivory2", "fabric_oat2"), boots=("flat", "wood_warm2", "gold"), top=abara, **sleeve("ivory", "ivory2", "gold", "bark"))
@@ -945,6 +961,13 @@ def eyeshade(m):
     H.put(m, (np.hypot(hx - 1, hz - 34.5) < 0.9) & (hy > 5) & (hy < 6.6), "opt_yellow")
 
 
+def mirror(m):
+    """A surgeon's lamp on its band, pushed up on her forehead."""
+    H.put(m, P.rb(-5.4, 5.4, -5.4, 5.4, 28, 46, 2.6) & (hz > 37.6) & (hz < 38.8), "gunmetal")
+    H.put(m, (hx > 4.4) & (hx < 7.4) & (np.hypot(hy, hz - 39.4) < 2.5), "steel")
+    H.put(m, (hx > 6.4) & (hx < 7.8) & (np.hypot(hy, hz - 39.4) < 1.6), "lamp_white")
+
+
 def warden_cap(m):
     peaked(m, "gunmetal", "hazard", "white", "dark", "lamp_amber")
 
@@ -970,6 +993,7 @@ FACES.update({
     "voll": (dict(skin="slim", lid="", eyes="moss", nose="button", mouth="level", ear="round", brow="straight", hair="shag", colour="blond", detail="tired", mark="kohl"), bandage),
     "lund": (dict(skin="round", lid="lashes", eyes="teal", nose="button", mouth="grin", ear="round", brow="straight", hair="spacebuns", colour="rose", mark="freckles"), pencil),
     "penrose": (dict(skin="slim", lid="", eyes="blue", nose="straight", mouth="smile", ear="round", brow="straight", hair="bun", colour="white", detail="lines", extra="glasses", paint="redlip"), eyeshade),
+    "sloane": (dict(skin="slim", lid="narrow", eyes="grey", nose="straight", mouth="level", ear="round", brow="stern", hair="crop", colour="iron", detail="lines", mark="scar"), mirror),
     "morrow": (dict(skin="slim", lid="narrow", eyes="hazel", nose="straight", mouth="smirk", ear="round", brow="slit", hair="slick", colour="black", beard="goatee"), warden_cap),
 })
 

@@ -15,8 +15,8 @@ The Works (Abandoned Works) repairs any ship and fits it the usual upgrade marks
 ## Part 3: The Trade House (built)
 Central Free Port, shape "Ore terminal" (Angus's pick of three, 2026-12-25). Ida Penrose runs it. It hauls the ore you leave at other stations home, free; you still sell it yourself at ordinary prices. Angus: "the trade house sounds too op, the rest is fine", so it doesn't sell for you and takes no contraband. Same files as part 2.
 
-## Part 4: The Gatehouse (not started)
-The Narrows: sends help in a fight, heals you, tips you off about rare finds. The Works also brings any ship of yours to you, still to be built.
+## Part 4: The Gatehouse (built)
+The Narrows, shape "Harbour light" (Angus's pick of three, 2026-12-25). Dr. Winifred Sloane runs it. Its boats come when you are losing a fight, its hospital heals you and your crew for nothing, and she passes on where something rare lies, one find at a time. Same files as part 2. The Works also brings any ship of yours to you, still to be built.
 
 Three missions each, the last with a choice. At most one asks for help at a time, nothing is lost while you are away, and income collects at home. Stations you already own (`factions/colonies.gd`) stay and can join.
 
