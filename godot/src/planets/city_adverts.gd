@@ -130,9 +130,12 @@ static func _fits(m: Dictionary, p: Vector2, size: Vector2, keep: Array, room :=
 	if a.x < 1 or a.y < 2 or b.x >= Gen.W - 1 or b.y >= Gen.H - 1:
 		return false
 	var l := int(m.lv[Gen.idx(a.x, a.y)])
+	var drawn: bool = (m.get("place", {}) as Dictionary).has("key")        # an outpost with a plan: never on its roads
 	for y in range(a.y - 1, b.y + 1):
 		for x in range(a.x, b.x + 1):
 			var i := Gen.idx(x, y)
+			if drawn and int(m.surf[i]) == Gen.SURF_PLAZA:
+				return false
 			if int(m.lv[i]) != l or int(m.ramp[i]) != 0 or m.block[i] != 0 or (m.has("nat") and int(m.nat[i]) != 0):
 				return false
 	return true

@@ -5,6 +5,7 @@ extends RefCounted
 const Liquid := preload("res://src/art/liquid.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Towns := preload("res://src/planets/towns.gd")
+const Kit := preload("res://src/planets/towns/kit.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const CityAir := preload("res://src/planets/city_air.gd")
 const CityShop := preload("res://src/planets/city_shop.gd")
@@ -612,7 +613,7 @@ func test_outposts():
 const Flagship := preload("res://src/planets/flagship.gd")
 
 func test_outpost_map():
-	for key in ["outpost_scoria"] + Towns.TOWNS.keys():
+	for key in Towns.TOWNS:
 		var s: Dictionary = g.sites.site(key)
 		var m: Dictionary = Gen.generate(s)
 		var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
@@ -731,34 +732,45 @@ func test_outpost_shops():
 	sh_a.free()
 	yd.free()
 
-## The flagship stores of an outpost on foot (flagship.gd).
+## The flagship stores of an outpost on foot (flagship.gd): two outposts have all four between them.
 func test_outpost_stores():
-	var s: Dictionary = g.sites.site("outpost_scoria")
-	g.S.current = g.sites.planet_of(s)
 	g.S.credits = 5e7
-	g.sites.enter("outpost_scoria")
-	var sc = g.sites.scene()
-	ok(sc != null and sc.store != null and sc.store.ships.size() == 2 and sc.store.staff.size() == 19 and sc.store.halls.sitters.size() > 12, "two full-size ships in the yard, staff in every store and people at the tables (%d, %d)" % [sc.store.staff.size() if sc != null and sc.store != null else 0, sc.store.halls.sitters.size() if sc != null and sc.store != null else 0])
-	if sc == null or sc.store == null:
-		return
 	var kinds := {}
-	for st in sc.stands:
-		kinds[str(st.item.kind)] = int(kinds.get(str(st.item.kind), 0)) + 1
-		ok(str(sc.stand_info(st).get("name", "")) != "", "a card for the %s on its stand" % str(st.item.kind))
+	for key in ["outpost_cutpurse", "outpost_emberlode"]:
+		g.S.current = g.sites.planet_of(g.sites.site(key))
+		g.sites.enter(key)
+		var sc = g.sites.scene()
+		ok(sc != null and sc.store != null and sc.store.staff.size() >= 8, "%s: staff in both stores (%d)" % [key, sc.store.staff.size() if sc != null and sc.store != null else 0])
+		if sc == null or sc.store == null:
+			return
+		for st in sc.stands:
+			kinds[str(st.item.kind)] = int(kinds.get(str(st.item.kind), 0)) + 1
+			ok(str(sc.stand_info(st).get("name", "")) != "", "a card for the %s on its stand" % str(st.item.kind))
+		var missing := {}
+		for pr in sc.props:
+			if not sc.vox.has_sprite(str(pr[0])):
+				missing[str(pr[0])] = true
+		for d in sc.store.halls.dishes:
+			if not sc.vox.has_sprite("vx_int_food_" + str(d)):
+				missing[str(d)] = true
+		ok(missing.is_empty(), "%s: every piece of the stores is built %s" % [key, str(missing.keys())])
+		if key == "outpost_cutpurse":
+			_guns_and_ships(sc)
+		else:
+			ok(sc.store.halls.sitters.size() > 12, "people at the tables (%d)" % sc.store.halls.sitters.size())
+			var din: Dictionary = sc.stands.filter(func(st): return str(st.item.kind) == "food")[0]
+			var had := float(g.S.credits)
+			sc.use_stand(din)
+			ok(float(g.S.credits) < had, "buy a dish off the food hall's counter")
+		sc.leave()
+		if g.get("scenes") != null and g.scenes.in_mode():
+			g.scenes.exit()
+		g.landing.st().site = ""
 	ok(int(kinds.get("gun", 0)) == 5 and int(kinds.get("localgun", 0)) == 3 and int(kinds.get("localship", 0)) == 2 and int(kinds.get("hull", 0)) == 3, "the whole gun range, the local makes and three ship models are out %s" % str(kinds))
 	ok(int(kinds.get("suitset", 0)) == 8 and int(kinds.get("helmet", 0)) == 7 and int(kinds.get("pack", 0)) == 4 and int(kinds.get("food", 0)) == 12, "eight suits, seven helmets, four packs and twelve dishes are out %s" % str(kinds))
-	var missing := {}
-	for pr in sc.props:
-		if not sc.vox.has_sprite(str(pr[0])):
-			missing[str(pr[0])] = true
-	for d in sc.store.halls.dishes:
-		if not sc.vox.has_sprite("vx_int_food_" + str(d)):
-			missing[str(d)] = true
-	ok(missing.is_empty(), "every piece of the stores is built %s" % str(missing.keys()))
-	var din: Dictionary = sc.stands.filter(func(st): return str(st.item.kind) == "food")[0]
-	var had := float(g.S.credits)
-	sc.use_stand(din)
-	ok(float(g.S.credits) < had, "buy a dish off the food hall's counter")
+
+func _guns_and_ships(sc):
+	ok(sc.store.ships.size() == 2, "two full-size ships in the yard (%d)" % sc.store.ships.size())
 	var term: Dictionary = sc.kiosks.filter(func(k): return k.has("hull"))[1]
 	ok(int(term.hull) == int(sc.store.ships[1].hull) and str(term.label).contains("CR"), "the terminal by a ship names it and its price (%s)" % str(term.label))
 	sc.use_kiosk(term)
@@ -775,10 +787,6 @@ func test_outpost_stores():
 		var key := int(hs[0].item.key)
 		sc.use_stand(hs[0])
 		ok(g.S.hull_owned.has(key), "buy a ship from its model (%s)" % str(g.db.hull(key).name))
-	sc.leave()
-	if g.get("scenes") != null and g.scenes.in_mode():
-		g.scenes.exit()
-	g.landing.st().site = ""
 
 ## An outpost with a plan of its own, on foot (towns.gd): it has no gun hall,
 ## so its smith has a hut.
@@ -815,7 +823,7 @@ func test_outpost_town():
 					if absf(Gen.elev(m, c) - Gen.elev(m, a)) > 0.4 or [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 5), Vector2(0, -5)].any(func(d): return absf(Gen.elev(m, c + d) - Gen.elev(m, c)) > 0.6):
 						stuck = str(c / Gen.T)
 			ok(stuck == "", "%s: you can walk over its bridge %s" % [key, stuck])
-		if key == "outpost_driftbone":       # its brick roads take steps wherever they meet a cliff
+		if key == "outpost_driftbone" or str(Towns.TOWNS[key].in) in ["works", "makers", "lasts"]:       # roads take steps wherever they meet a cliff
 			var over := 0
 			for y in range(9, Gen.H - 5):
 				for x in range(5, Gen.W - 5):
@@ -823,7 +831,15 @@ func test_outpost_town():
 						var t := Vector2i(x, y)
 						if int(m.surf[Gen.idx(x, y)]) == Gen.SURF_PLAZA and int(m.surf[Gen.idx(x + d.x, y + d.y)]) == Gen.SURF_PLAZA and m.lv[Gen.idx(x, y)] != m.lv[Gen.idx(x + d.x, y + d.y)] and not Gen._walk_step(m, t, t + d):
 							over += 1
-			ok(over == 0, "Driftbone: no road runs over a cliff (%d tiles do)" % over)
+			ok(over == 0, "%s: no road runs over a cliff (%d tiles do)" % [key, over])
+		var hung := ""                   # and in none does a whole road stop at a cliff with no way up near by
+		for y in range(12, Gen.H - 6):
+			for x in range(6, Gen.W - 6):
+				for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+					var t := Vector2i(x, y)
+					if [-1, 0, 1].all(func(k): return Kit._hangs(m, t + Vector2i(d.y, d.x) * k, t + Vector2i(d.y, d.x) * k + d, 20)):
+						hung = str(t)
+		ok(hung == "", "%s: its roads have steps up every cliff %s" % [key, hung])
 		for i in m.span:
 			if far[i] == INF:
 				ok(false, "%s: you can stand on every part of its bridges" % key)
@@ -970,7 +986,13 @@ func test_wild_plans():
 		if not first.has(pl):
 			first[pl] = s
 	ok(twice.is_empty(), "no layout twice on the same kind of land %s" % str(twice))
-	ok(first.size() == 35, "every layout is used somewhere (%d)" % first.size())
+	ok(first.size() == 35 + Plans.OWN.size(), "every layout is used somewhere (%d)" % first.size())
+	ok(Plans.OWN.all(func(k): return by_land.keys().filter(func(q): return str(q).begins_with(k + " on ")).size() == 1), "each hand-placed site has a plan of its own")
+	for k in Plans.LEFT:                      # what a story leaves there
+		for f in Plans.LEFT[k]:
+			var s: Dictionary = g.sites.site(k).duplicate()
+			s.after = f
+			first["%s after %s" % [k, f]] = s
 	var gone := {}
 	for pl in first:
 		var m: Dictionary = Gen.generate(first[pl])

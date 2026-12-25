@@ -76,6 +76,9 @@ func _country():
 				short -= int(h[2]) - heads
 				for k in range(heads):
 					_add(str(h[0]).trim_suffix("_v2"), "_v2" if str(h[0]).ends_with("_v2") else "", home, 46.0)
+	for q in sc.map.get("pens", []):               # kept animals: [kind, middle, heads, how far apart] (towns/works.gd)
+		for k in range(int(q[2])):
+			_add(str(q[0]), "", q[1], float(q[3]))
 	var b := int(land.birds)
 	if b >= 0:
 		for i in range(4):

@@ -2,6 +2,22 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.346.0 (2026-12-25)
+
+- The last twenty planet outposts have towns of their own, so no two of the 56 share a plan any more.
+- Working towns on the frontier: a cement works, a bush airfield, peat cutters, growing tunnels, date and wool stations, a stone quarry, steam power, charcoal burners, chain smiths, a freight yard, a relay station, a vineyard, a washing camp, a night market and ice-road hauliers.
+- Vharr towns: dyers, rope makers, resin tappers and mushroom growers.
+- Main roads in these towns climb cliffs on proper staircases.
+
+## v0.345.0 (2026-12-25)
+
+- Old Marlow, Tock, Sparrow, and Gus and Fern each have a story of their own once they trust you: three missions together, and a choice at the end that changes something for good.
+- Sit down to supper at Mother Slake's table in her Kitchens, then get back to your ship.
+- Wake three old machines in the dark time office of the Works, and hold it for four minutes until payday.
+- Chase a freight hauler, take a stolen ship back without breaking it, and bring it home.
+- Follow a Swarm ship without being noticed, talk to Hessil the Echo at Vharr Gate, and carry Fern out of a nest.
+- Nobody leaves your crew unless you choose it.
+
 ## v0.344.2 (2026-12-25)
 
 - Far fewer adverts: trains and trams wear none any more, and house fronts, walls, roofs and platforms in cities and stations are mostly bare again.
