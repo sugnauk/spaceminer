@@ -174,6 +174,17 @@ static func flight(m: Dictionary, x0: int, x1: int, y: int, l: int):
 		m.ramp[Gen.idx(x, y)] = 1
 		m.surf[Gen.idx(x, y)] = PLAZA
 
+## The same with a staircase built on it, five tiles wide from x0, so it reads as steps from
+## afar whatever the road is laid with. kind: 0 stone, 1 timber, 2 Vharr (outpost_fifth.py stair()).
+static func stair(m: Dictionary, kind: int, x0: int, y: int, l: int):
+	flight(m, x0, x0 + 4, y, l)
+	var p := Vector2(x0 + 2.5, y + 0.5) * T
+	m.marks.append({"model": "vx_ob_stair_%d" % kind, "p": p, "sc": 1.0, "up": l, "order": -62.0})
+	m.bare.append(Rect2i(x0 - 2, y - 2, 9, 5))
+	for s in [-1.0, 1.0]:                             # its walls, and the lamps on them
+		m.solids.append(Rect2(p + Vector2(s * 62.6 - 3.0, -13.0), Vector2(6, 26)))
+		m.marks.append({"p": p + Vector2(s * 62.6, -15.0), "light": "#ff8a4a" if kind == 2 else "#ffcf8a", "r": 90.0, "high": 40.0, "e": 0.8, "up": l})
+
 ## Where a road meets the next terrace it goes up it: a slope three to five
 ## tiles wide, so that nobody walks round to find one.
 static func slopes(m: Dictionary):
