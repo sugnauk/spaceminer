@@ -106,8 +106,21 @@ func step(dt: float):
 	var husk: Dictionary = st().husk
 	if not husk.is_empty() and int(husk.wi) != int(g.S.current):
 		st().husk = {}
-	if auto and g.bhunts.now() >= float(st().next) and not g.scenes.in_mode() and not g.scenes.busy() and not g.combat.flag_down() and not g.law.in_prison():
+	if auto and g.bhunts.now() >= float(st().next) and can_ring():
 		ring()
+
+## Nothing is going on that she would talk over.
+func can_ring() -> bool:
+	return not g.scenes.in_mode() and not g.scenes.busy() and not g.combat.flag_down() and not g.law.in_prison()
+
+## You asked for one of them by name (careers/museum.gd): it is the one she has for you now.
+func call_for(beast: String) -> bool:
+	if not unlocked() or not active().is_empty() or not BEASTS.has(beast):
+		return false
+	if str(st().open.get("beast", "")) != beast:
+		st().open = make(-1, beast)
+	st().met = true
+	return true
 
 func ring() -> bool:
 	if not unlocked() or not (st().open as Dictionary).is_empty() or not active().is_empty():

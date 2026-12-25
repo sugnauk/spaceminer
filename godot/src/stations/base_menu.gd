@@ -20,7 +20,8 @@ const ROWS := {
 	"YOU": [["armoury", "Armoury", "Guns and suits you keep here"], ["suitbench", "Armour bench", "Raise armour to Mk III"],
 		["mirror", "Wardrobe", "Change how you look"], ["galley", "Kitchen", "Cook a meal"], ["hydro", "Garden", "Pick food packs"],
 		["bunk", "Bed", "Sleep to heal; you wake here"], ["range", "Firing range", "Your scores"], ["tank", "Fish tank", "Feed, stock and restyle it"],
-		["cards", "Games table", "Play Broadside, the card game of two fleets"]],
+		["cards", "Games table", "Play Broadside, the card game of two fleets"],
+		["curator", "Museum", "The curator: digs, the collection and the till"]],
 	"CARGO": [["cargo", "Cargo control", "Move cargo between ship, bay and stations"], ["storage", "Ship storage", "Spare ship parts"],
 		["ore", "Ore line", "Stock and refining"]],
 }
@@ -55,6 +56,8 @@ func news(kind: String) -> String:
 		"hydro":
 			var r := int(g.home.st().pantry)
 			return "%d ripe" % r if r > 0 else ""
+		"curator":
+			return "The till holds %s CR" % g.fmt(floorf(float(g.museum.st().till))) if float(g.museum.st().till) >= 100.0 else ""
 		"bunk":
 			return "You are injured" if float(g.roles.injury()) > 0.0 else ""
 	return ""

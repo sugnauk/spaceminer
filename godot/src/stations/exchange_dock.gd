@@ -880,6 +880,8 @@ func _swap(path: String, opts: Dictionary):
 	var ps: PackedScene = ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED else load(path)
 	node = ps.instantiate()
 	stage.add_child(node)
+	if path == SCENE and not opts.has("festival_dim"):
+		g.festivals.dock(opts)
 	node.setup(g, opts)
 	Air.mount(g, node)
 	if opts.has("mother"):

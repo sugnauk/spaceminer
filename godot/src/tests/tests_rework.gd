@@ -5094,7 +5094,7 @@ func test_base_reach():
 			rows[b.get_meta("service")] = true
 	var want := {}
 	for s in room.stations:
-		if not str(s.kind) in ["gun_bay", "pod", "trophy", "bay", "lift", "board", "utility"]:
+		if not str(s.kind) in ["gun_bay", "pod", "trophy", "exhibit", "bay", "lift", "board", "utility"]:
 			want[str(s.kind)] = true
 	ok(want.keys().all(func(k): return rows.has(k)), "it lists every service the base has %s" % str(want.keys().filter(func(k): return not rows.has(k))))
 	room.modal.use("workshop")
@@ -6012,7 +6012,7 @@ func test_decor():
 	var lo := 1e9
 	var hi := 0.0
 	for k in d.CATALOGUE:
-		if str(d.CATALOGUE[k].cat) == "find":      # from inside big rocks, never sold
+		if str(d.CATALOGUE[k].cat) == "find" or d.CATALOGUE[k].get("prize", false):      # from inside big rocks, or a festival's thanks: never sold
 			ok(d.buy_lock(k) != "", "%s cannot be bought" % k)
 		else:
 			lo = minf(lo, d.price(k))

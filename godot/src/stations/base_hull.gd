@@ -20,8 +20,10 @@ const DOOR_LIFT := {"hangar_s": 20.0, "hangar_m": 30.0, "hangar_l": 40.0, "hanga
 const DIRS := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]   # east, north, west, south: the bits of a mask
 ## The works yard: plots of PLOT half squares, west of the armoury and the
 ## common room, where no room ever goes (home.gd relayout). The crusher has
-## the corner by the armoury; buildings and parked drones fill the rest.
+## the corner by the armoury; buildings and parked drones fill the rest. A
+## museum takes that ground: only the crusher stays, and the yard stands further west.
 const YARD_X := -4                   # the half square its east side touches
+const YARD_MUSEUM := -6              # and how much further west with a museum
 const PLOT := 3
 const YARD_COLS := 2
 const BERTHS := 6                    # parked vehicles a plot holds
@@ -31,6 +33,7 @@ const LAND_SINK := 22.0              # how far a landing ship drops into its bay
 
 var _sig := 0
 var _plan := {}
+var yard_x := YARD_X
 
 func _init(game):
 	g = game
@@ -91,6 +94,7 @@ func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 		for x in range(s.x):
 			for y in range(s.y):
 				sq[at + Vector2i(x, y)] = true
+	yard_x = YARD_X + (YARD_MUSEUM if cells.any(func(c): return str(c.key) == "museum") else 0)
 	var yards := gaps(sq)
 	var on_ := {}
 	for q in sq.keys() + yards:
@@ -104,8 +108,12 @@ func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 		plots.append(mid(c, Vector2(PLOT, PLOT), HALF))
 		_mark(on_, c, PLOT)
 	_mark(on_, Vector2i(YARD_X - 2, 0), 2)
+	if not plots.is_empty():
+		for x in range(yard_x, YARD_X - 2):      # the deck from the crusher to the yard
+			for y in range(2):
+				on_[Vector2i(x, y)] = true
 	var bits := gaps(on_)
-	if built + sheds > 0:                    # clutter round the crusher
+	if built + sheds > 0 and yard_x == YARD_X:      # clutter round the crusher
 		for q in [Vector2i(-3, 0), Vector2i(-3, 1), Vector2i(-3, 2), Vector2i(-1, 2)]:
 			bits.append(q + Vector2i(YARD_X, 0))
 		_mark(on_, plot(-1), PLOT)
@@ -121,9 +129,10 @@ func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 
 ## The corner of plot i, in half squares (-1: the crusher's).
 func plot(i: int) -> Vector2i:
-	i += 1
+	if yard_x == YARD_X:
+		i += 1
 	# the first row, then on down past the common room
-	return Vector2i(YARD_X - PLOT * (i % YARD_COLS + 1), PLOT * (i / YARD_COLS))
+	return Vector2i(yard_x - PLOT * (i % YARD_COLS + 1), PLOT * (i / YARD_COLS))
 
 func _mark(on_: Dictionary, c: Vector2i, n: int):
 	for x in range(n):

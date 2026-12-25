@@ -120,7 +120,7 @@ const KIOSKS := {
 	"storage": ["Storage room / ship lockers", "inventory"], "workshop": ["Workshop", "shipyard"], "craft": ["Workshop bench", "craft_bench"],
 	"galley": ["Galley", "craft_bench"], "trophy": ["Trophy pedestal", "achievements"], "ops": ["Mission terminal / hub holo table", "c_all"], "map": ["Hub galaxy map console", "galaxy"], "hterm": ["Hangar terminal (base gallery)", "shipyard"], "fit": ["Empty armoury slot (fit a gun wall or suit pod)", "base"], "paint": ["Paint and mods bay (base)", "shipyard"],
 	"hire": ["Hire hall", "crew"], "hydro": ["Hydroponics", "base"], "bunk": ["Bunk", "base"], "mirror": ["Mirror", "career"],
-	"cards": ["Games table (base and ship)", "base"], "range": ["Firing range", "career"], "ore": ["Ore line", "industry"], "utility": ["Utility room", "base"],
+	"cards": ["Games table (base and ship)", "base"], "curator": ["Museum curator (home base)", "base"], "exhibit": ["Museum exhibit (home base)", "base"], "range": ["Firing range", "career"], "ore": ["Ore line", "industry"], "utility": ["Utility room", "base"],
 	# sales hall (stations/sales_hall.gd)
 	"desk": ["Sales desk", "ships"], "deal": ["Ship display", "ships"],
 	"hull": ["Hull display (Concord Yards)", "ships"], "unit": ["Drone and vehicle display", "fleet"],
