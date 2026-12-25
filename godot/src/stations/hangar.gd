@@ -229,6 +229,7 @@ func setup(game, o := {}):
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	floor_layer.calm = true
+	floor_layer.thin = true
 	floor_layer.tune = func(m): cabin.apply(m, float(vox.material.get_meta("interior_k", 1.0)))
 	world.add_child(floor_layer)
 	if depth != null:
@@ -238,6 +239,7 @@ func setup(game, o := {}):
 				south.draw_floor(v))
 		hull_layer.tune = floor_layer.tune
 		hull_layer.calm = true
+		hull_layer.thin = true
 		world.add_child(hull_layer)
 		depth.add_layers(world)
 	world.add_child(vox)

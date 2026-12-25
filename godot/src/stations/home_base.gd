@@ -261,6 +261,7 @@ func setup(game, o := {}):
 		var hole := int(r.id)
 		var lo = Voxel.Baked.new(nfvox, Rect2(Vector2(r.rect.position) * T, Vector2(r.rect.size) * T).grow(T), func(v): depth.draw_under(v, hole, -1))
 		lo.calm = true
+		lo.roam = true
 		layers.append(lo)
 		world.add_child(lo)
 	for r in rooms:
@@ -268,6 +269,7 @@ func setup(game, o := {}):
 		var rect := Rect2(Vector2(rr.rect.position) * T - Vector2(3.0 * T, 3.0 * T), Vector2(rr.rect.size) * T + Vector2(6.0 * T, 6.5 * T))
 		var lay = Voxel.Baked.new(nfvox if wood_room(rr) else fvox, rect, func(v): draw_statics(v, rr))
 		lay.calm = true
+		lay.roam = true
 		layers.append(lay)
 		world.add_child(lay)
 	for r in rooms:                  # over every room's plain floor
@@ -275,6 +277,7 @@ func setup(game, o := {}):
 		var own := int(r.id)
 		var up = Voxel.Baked.new(nfvox, rc.grow_side(SIDE_BOTTOM, 2.0 * T), func(v): depth.draw_under(v, own, 1))
 		up.calm = true
+		up.roam = true
 		layers.append(up)
 		world.add_child(up)
 	depth.add_layers(world)
