@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.348.1 (2026-12-25)
+
+- The browser version needs far less graphics memory, so it should start on an iPhone at the first try. The ships, people and buildings look the same.
+- If your phone still takes the graphics away, the game now saves, restarts by itself with lighter graphics and puts you back where you were.
+- Long sessions in the browser no longer keep every model you have ever seen in memory.
+
 ## v0.348.0 (2026-12-25)
 
 - Your home base has a shape of its own at each starting location: a tower of living rooms at Glacier Drift, long terraces at Ember Cut, and a hook of rooms round a gap at Gallows Rock. Kepler Yard keeps its block.
