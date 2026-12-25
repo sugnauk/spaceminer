@@ -65,6 +65,7 @@ const CargoScene := preload("res://src/stations/cargo_scene.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const BaseLook := preload("res://src/stations/base_look.gd")
+const Museum := preload("res://src/stations/museum.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
 const CardTable := preload("res://src/broadside/table.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
@@ -185,6 +186,7 @@ var cut
 var ship_room := -1
 var cargo = null                # v0.190 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
+var museum = null               # the museum's hall (museum.gd)
 var tank = null                 # the fish tank in the armoury (fish_tank.gd)
 var tank_glow: Array = []       # its light on the room: an entry of cosy
 var close_up := 0.0            # 0..1: the camera leans in while you set the tank up
@@ -369,6 +371,9 @@ func style(v, col: Color, k: float, lift := 0.0, walls_only := false):
 const ROOM_LIGHT := {"cargo": "soft", "hangar_s": "soft", "hangar_m": "soft", "hangar_l": "soft", "hangar_xl": "soft",
 	"hydro": "green", "reactor": "sodium", "lifesup": "cyan", "ops": "cyan", "range": "soft"}
 
+func rc_mid(rc: Rect2i) -> Vector2:
+	return (Vector2(rc.position) + Vector2(rc.size) * 0.5) * T
+
 func relight(th: Dictionary):
 	if tiles.is_empty():
 		return
@@ -383,6 +388,9 @@ func relight(th: Dictionary):
 	for r in rooms:
 		var rr: Rect2i = r.rect
 		var col: Color = cols.get(ROOM_LIGHT.get(str(r.key), ""), InteriorLight.WARM)
+		if str(r.key) == "museum":
+			lm.pool(rc_mid(rr), T * 18.0, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
+			continue
 		var nx := maxi(1, roundi(rr.size.x / 5.0))
 		var ny := maxi(1, roundi(rr.size.y / 5.0))
 		for i in range(nx):
@@ -701,14 +709,25 @@ func build():
 func wood_room(r: Dictionary) -> bool:
 	if not hub:
 		return false
+	if str(r.key) == "museum":
+		return true
 	var w: Array = g.home.theme().get("wood", [])
 	return w.has(str(Home.WING_OF.get(str(r.key), "")))
+
+## The museum's hall, made when first asked for: its floor and walls come before the room.
+func hall(r: Dictionary):
+	if museum == null:
+		museum = Museum.new(self, r)
+	return museum
 
 ## One wall piece on the tile q (art/voxel/pipeline/walls.py): timber in a
 ## wood room, else the theme's panels, which differ from tile to tile.
 const WOOD_WALL := {"vx_bw_wall": "vx_at_wall_wood", "vx_bw_low": "vx_at_wall_wood_low", "vx_bw_side": "vx_at_wall_wood_low_side",
 	"vx_int_wall_back_window": "vx_at_wall_wood_window"}
 func add_wall(q: Vector2i, nm: String, p: Vector2, order: float, ang := 0.0):
+	if str(room_by_id[int(tiles[q])].key) == "museum":
+		wwalls.append([hall(room_by_id[int(tiles[q])]).nm("low" if nm == "vx_bw_low" else ("side" if nm == "vx_bw_side" else ("wall_pic" if posmod(q.x, 4) == 1 else "wall"))), p, order, ang])
+		return
 	if wood_room(room_by_id[int(tiles[q])]):
 		wwalls.append([Vary.tile(str(WOOD_WALL.get(nm, "vx_at_wall_wood")), q.x, q.y, 31), p, order, ang])
 		return
@@ -1369,9 +1388,11 @@ func floor_tile(r: Dictionary, q: Vector2i):
 	elif lx >= 2 and ly >= 2 and lx <= rect.size.x - 3 and ly <= rect.size.y - 3:
 		nm = "vx_int_floor_shop"
 		slot = int(r.slot)
-	if nm == "vx_int_floor_dark" and wood_room(r):
+	if key == "museum":
+		nm = hall(r).tile(lx, ly)
+	elif nm == "vx_int_floor_dark" and wood_room(r):
 		nm = "vx_at_floor_wood"         # v0.184 the south wing's wooden boards
-	r.statics.append([Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
+	r.statics.append([nm if key == "museum" else Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
 
 ## v0.182 the observation deck's glass floor: room-local tiles 2..7 across,
 ## 2..5 down.
@@ -1422,6 +1443,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 			build_crew(r)
 		"obs":
 			build_obs(r)
+		"museum":
+			hall(r).build()
 		"cargo":
 			build_cargo(r)
 		"quarters":
@@ -2120,7 +2143,7 @@ func relayout():
 
 func draw_statics(v, r: Dictionary):
 	for st in r.statics:
-		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
+		v.put(st[0], st[1], st[2], 1.01 if str(r.key) == "museum" else 1.0, tint(st[3]), st[4], st[5])      # so wide a floor shows hairlines between its slabs
 	if ship != null and int(r.id) == ship_room and arrive < 0.0 and launch < 0.0:
 		ship.draw_statics(v)
 	if lit == null:
@@ -2275,6 +2298,8 @@ func draw_room(v):
 		cargo.draw(v, t)
 	if tank != null and visible_at(tank.p, 120.0):
 		tank.draw(v)
+	if museum != null:
+		museum.draw(v)
 	draw_armoury(v)
 	draw_storage(v)
 	draw_trophies(v)
