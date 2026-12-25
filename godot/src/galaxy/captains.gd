@@ -7,7 +7,9 @@ extends RefCounted
 ## you have met. In the system you are in, whoever the timetable puts in space
 ## flies there as an ordinary traffic agent (flight/traffic.gd) with the extra
 ## key "captain"; whoever is docked has their ship in the hangar
-## (hangar.gd call_in()) and a seat at the bar (stations/regulars.gd).
+## (hangar.gd call_in()) and is about the station: eating, going round the shops,
+## watching (doing(); stations/regulars.gd plays it). What the locals put on
+## (events()) draws some of them off their route (_event_for()).
 ##
 ## They remember what you do. A record (rec()) keeps how they feel about you
 ## (-3 to 3) and your last deeds; hail() turns that into what they say. Shot
@@ -16,6 +18,10 @@ extends RefCounted
 ## slowly and they come aboard, to be set down at any station, or sold at the
 ## outlaw port. They come back later in another ship. Now and then one dies, and
 ## a newcomer takes over the route (`gen`).
+##
+## Any of them will join your crew for a price (ui/captain_ui.gd), unless they
+## hate you. A crew member with the key "captain" is that captain, and off the
+## timetable for as long as they are yours (hired()).
 ##
 ## Store: {met: {number: rec}, pods: [pod], saved, sold}. A rec is {feel, met,
 ## deeds: [[key, play time]], gen, out (back from this play time), ships (lost),
@@ -103,6 +109,31 @@ const TRADE := {
 	"smuggler": ["Me? I move things. Quietly.", "I've never been scanned twice by the same patrol."],
 }
 
+## What they do ashore between landing and leaving, in this order or the other
+## way round, and what they say about it. An event comes before all of it.
+const DAY := ["eat", "shop", "watch"]
+const DOING := {"eat": "Having something to eat", "shop": "Looking round the shops", "watch": "Watching the station go by",
+	"song": "Here for Song Night", "bloom": "Here for The Bloom", "cup": "Here for the Broadside cup"}
+const SAY_DAY := {
+	"eat": ["Two days of ration bars. You have no idea how good this is.", "I plan my whole route round where the food is.", "Always eat before you fly. Then you only have to worry about the flying."],
+	"shop": ["I said I'd only look.", "Everything's cheaper two jumps from here. It always is.", "I need one coupling. I've been here an hour."],
+	"watch": ["I like to watch a place go about its day. Then I go.", "You hear more news standing here than on any channel."],
+	"song": ["I came all this way for Song Night. I can't sing. I sing anyway.", "Turned down a good load to be here. Listen to that. Worth it."],
+	"bloom": ["They let me water it. Me! I've killed every plant I ever owned.", "I flew in just to see it open. I'll be late everywhere this week."],
+	"cup": ["I've got money on the quiet one at the end.", "I play a bit myself. Not like that, though."],
+}
+const EVENT_GO := 4              # one captain in this many goes to an event within NEAR_HOPS of home
+const EVENT_STAY := 0.4          # for this much of the time it is on
+## Asked to join your crew by somebody they hate.
+const HATE := -2                 # feel up to which they never will
+const NO_CREW := {
+	"robbed": "Work for you? You emptied my hold. No. Not for any money.",
+	"shot": "You shot my ship down, and now you want me on yours? No.",
+	"left": "You left me drifting. I'm not getting on a ship with you.",
+	"sold": "You sold me. You'd do it again. No.",
+	"": "No. Not on your ship. You know why.",
+}
+
 var g
 var store_key := "captains"
 var rng := RandomNumberGenerator.new()   # chances only; who they are never comes from it
@@ -150,7 +181,27 @@ func now() -> float:
 
 ## Lost their ship, or being held: not on the timetable.
 func out(i: int) -> bool:
-	return float(_peek(i, "out", 0.0)) > now() or not pod_of(i).is_empty()
+	return float(_peek(i, "out", 0.0)) > now() or not pod_of(i).is_empty() or hired(i)
+
+## They are one of your crew.
+func hired(i: int) -> bool:
+	return has(i) and g.crew.list().any(func(c): return int(c.get("captain", -1)) == i)
+
+## Captain i as somebody to hire (onfoot/crew.gd haggle).
+func hand(i: int) -> Dictionary:
+	return (who(i).who as Dictionary).merged({"captain": i}, true)
+
+## Why they won't join you, "" when they would.
+func refusal(i: int) -> String:
+	return str(NO_CREW.get(_grudge(i), NO_CREW[""])) if feel(i) <= HATE else ""
+
+## What it does to their price: a friend asks less, somebody wary more.
+func ask_k(i: int) -> float:
+	return 1.0 - 0.1 * feel(i) if feel(i) >= 0 else 1.35
+
+## You let them go: they look for a ship, and then fly their round again.
+func let_go(i: int):
+	rec(i).out = now() + BACK
 
 # -------------------------------------------------------------- who they are
 
@@ -282,24 +333,62 @@ func table(i: int) -> Array:
 func at(i: int, time := -1.0) -> Dictionary:
 	_make()
 	var tb := table(i)
-	var t: float = (now() if time < 0.0 else time) + float(tb[2])
+	var t: float = now() if time < 0.0 else time
+	var ev := _event_for(i, t)
+	t += float(tb[2])
 	var round_ := int(t / float(tb[1]))
 	t -= round_ * float(tb[1])
 	var legs: Array = tb[0]
 	for n in range(legs.size()):
 		if t < float(legs[n].dur) or n == legs.size() - 1:
-			return (legs[n] as Dictionary).merged({"t": t, "serial": round_ * legs.size() + n, "next": legs[(n + 1) % legs.size()]})
+			return (legs[n] as Dictionary).merged({"t": t, "serial": round_ * legs.size() + n, "next": legs[(n + 1) % legs.size()]}).merged(ev, true)
 		t -= float(legs[n].dur)
 	return {}
+
+## What the locals are putting on at a station now: [{kind (of DOING), wi, t0, t1}].
+func events() -> Array:
+	var l: Array = []
+	for e in [[g.festivals, ""], [g.broadside.cup, "cup"]]:
+		if e[0].phase() == "on":
+			var c: Dictionary = e[0].cur()
+			l.append({"kind": str(e[1]) if e[1] != "" else str(c.kind), "wi": g.universe.station_planet(int(c.si)), "t0": float(c.t0), "t1": float(c.t1)})
+	return l
+
+func _goes(i: int, e: Dictionary) -> bool:
+	if posmod(hash([i, e.kind, int(e.t0)]), EVENT_GO) != 0:
+		return false
+	var h: int = g.traffic.lane_hops(g.db.system_of(int(_cast(i, int(_peek(i, "gen", 0))).home)), g.db.system_of(int(e.wi)))
+	return h >= 0 and h <= NEAR_HOPS
+
+## The part of their leg an event changes, {} when they aren't at one at `t`.
+func _event_for(i: int, t: float) -> Dictionary:
+	for e in events():
+		var all := float(e.t1) - float(e.t0)
+		var from := float(e.t0) + all * (1.0 - EVENT_STAY) * posmod(hash([e.kind, i]), 100) / 100.0
+		if t >= from and t < from + all * EVENT_STAY and _goes(i, e):
+			return {"k": "dock", "wi": int(e.wi), "t": t - from, "dur": all * EVENT_STAY, "event": e.kind}
+	return {}
+
+## What they are busy with while docked: a key of DOING.
+func doing(i: int) -> String:
+	var a := at(i)
+	if a.has("event"):
+		return str(a.event)
+	var n := clampi(int(3.0 * float(a.t) / float(a.dur)), 0, 2)
+	return DAY[n if i % 2 == 0 else [1, 0, 2][n]]
 
 ## They are about: alive, free, and not already gone from where the clock has them.
 func about(i: int, a: Dictionary) -> bool:
 	return not out(i) and int(a.serial) > int(skip.get(i, -1))
 
-## Whose round passes planet wi.
+## Whose round passes planet wi, or who comes for what is on there.
 func round_of(wi: int) -> Array:
 	_make()
-	return by_port.get(wi, [])
+	var l: Array = by_port.get(wi, [])
+	for e in events():
+		if int(e.wi) == wi:
+			l = l + range(COUNT).filter(func(i): return not l.has(i) and _goes(i, e))
+	return l
 
 ## The captains docked at wi now, friends first.
 func docked_at(wi: int) -> Array:
@@ -312,6 +401,8 @@ func docked_at(wi: int) -> Array:
 func whereabouts(i: int) -> String:
 	if not pod_of(i).is_empty():
 		return "Aboard your ship" if bool(pod_of(i).aboard) else "Adrift in an escape pod"
+	if hired(i):
+		return "In your crew"
 	if out(i):
 		return "Looking for another ship" if last(i) != "sold" else "Not seen since"
 	if feel(i) < FRIEND:
@@ -320,7 +411,7 @@ func whereabouts(i: int) -> String:
 	var a := at(i)
 	match str(a.k):
 		"dock":
-			return "Docked at %s, %d min left" % [g.traffic.station_label(int(a.wi)), ceili((float(a.dur) - float(a.t)) / 60.0)]
+			return "%s, at %s for %d min more" % [DOING[doing(i)], g.traffic.station_label(int(a.wi)), ceili((float(a.dur) - float(a.t)) / 60.0)]
 		"work":
 			return "Out at the belt off %s" % str(g.db.planets[int(a.wi)].name)
 		"in":
@@ -359,6 +450,11 @@ func mood(i: int) -> String:
 func mood_col(i: int) -> Color:
 	return GOOD if feel(i) > 0 else (BAD if feel(i) < 0 else COL)
 
+## The last thing they hold against you, "" for nothing.
+func _grudge(i: int) -> String:
+	var l: Array = (_peek(i, "deeds", []) as Array).filter(func(d): return int(DEEDS[str(d[0])]) < 0)
+	return str(l.back()[0]) if not l.is_empty() else ""
+
 ## Which of the lines fit: what you last did to them, or how they feel.
 func _topic(i: int, pool: Dictionary, fresh: bool) -> String:
 	var l := last(i)
@@ -367,10 +463,7 @@ func _topic(i: int, pool: Dictionary, fresh: bool) -> String:
 	if int(_peek(i, "met", 0)) <= (1 if fresh else 0):
 		return "new" if l == "" else l
 	if feel(i) < 0:
-		for d in range(rec(i).deeds.size() - 1, -1, -1):      # what they hold against you
-			if int(DEEDS[str(rec(i).deeds[d][0])]) < 0:
-				l = str(rec(i).deeds[d][0])
-				break
+		l = _grudge(i)
 		return l if pool.has(l) else "wary"
 	if pool.has(l) and int(_peek(i, "met", 0)) % 2 == 0:
 		return l
@@ -389,12 +482,16 @@ func radio(i: int) -> String:
 	var l: Array = RADIO[_topic(i, RADIO, false)]
 	return _fill(i, str(l[(int(_peek(i, "met", 0)) + i) % l.size()]))
 
-## Something about their life, for a chat at the bar.
-func chat(i: int, n: int) -> String:
+## Something about their life, for a chat ashore: first what they are up to
+## (`does`, a key of DOING, when you can see it).
+func chat(i: int, n: int, does := "") -> String:
 	if feel(i) < 0:
 		return _fill(i, str(SAY.wary[n % SAY.wary.size()]))
 	var c := who(i)
 	var a := at(i)
+	if n == 0 and str(a.k) == "dock":
+		var day: Array = SAY_DAY[does if does != "" else doing(i)]
+		return str(day[(i + int(_peek(i, "met", 0))) % day.size()])
 	var pool: Array = (TRADE[c.trade] as Array).duplicate()
 	for k in c.who.traits:
 		pool.append_array(Gen.TRAITS[k].lines)

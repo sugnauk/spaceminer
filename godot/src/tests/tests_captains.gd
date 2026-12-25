@@ -13,7 +13,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_captain_cast, test_captain_rounds, test_captains_flying, test_captains_at_station, test_captain_memory, test_captain_pods, test_captain_calls, test_captain_work, test_captain_save]
+	return [test_captain_cast, test_captain_rounds, test_captains_flying, test_captains_at_station, test_captain_day, test_captain_event, test_captain_hire, test_captain_memory, test_captain_pods, test_captain_calls, test_captain_work, test_captain_save]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -181,7 +181,7 @@ func test_captains_at_station():
 	g.exchange._swap(g.exchange.hall_scene(o), o)
 	var room = g.exchange.node
 	var seated: Array = room.regulars.captains if room.get("regulars") != null else []
-	ok(seated.size() == mini(l.size(), room.regulars.CAPTAINS), "docked captains sit at the station (%d of %d docked)" % [seated.size(), l.size()])
+	ok(seated.size() == mini(l.size(), room.regulars.CAPTAINS), "docked captains are about the station (%d of %d docked)" % [seated.size(), l.size()])
 	var n: Dictionary = seated[0]
 	var i := int(n.regular.captain)
 	room.player.p = n.p
@@ -336,3 +336,105 @@ func test_captain_save():
 	cp._make()
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	ok(ms < 400.0, "two hundred captains are worked out in %.0f ms" % ms)
+
+## Mount wi's hall, with whoever is docked in it.
+func _hall(wi: int):
+	var o := {"wi": wi, "label": "TEST", "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+	g.festivals.dock(o)
+	g.exchange._swap(g.exchange.hall_scene(o), o)
+	return g.exchange.node
+
+## They eat, go round the shops and look on, in the hall and by the clock.
+func test_captain_day():
+	_start()
+	var cp = g.captains
+	var wi := int(g.S.current)
+	var seen := {}
+	for n in range(120):
+		g.S.play_time = 3000.0 + n * 10.0
+		for i in cp.docked_at(wi):
+			seen[cp.doing(i)] = true
+	ok(seen.size() == cp.DAY.size(), "between landing and leaving they eat, shop and look on %s" % str(seen.keys()))
+	while cp.docked_at(wi).is_empty():
+		g.S.play_time += 10.0
+	var room = _hall(wi)
+	var n: Dictionary = room.regulars.captains[0]
+	ok(str(n.errand) == cp.doing(int(n.regular.captain)), "you find them at what the clock says")
+	seen.clear()
+	var sat := false
+	var shops := {}
+	var bag := false
+	for k in range(6000):
+		room.player.p = n.p + Vector2(150, 0)       # nobody walks about far from you
+		room.crowd.step(0.1, int(n.fl))
+		if str(n.state) == "act":
+			seen[str(n.errand)] = true
+			sat = sat or (str(n.errand) == "eat" and str(n.spot.get("kind", "")) == "sit")
+			if str(n.errand) == "shop" and str(n.spot.get("kind", "")) == "browse":
+				shops[n.spot.p] = true
+		bag = bag or n.has("bag")
+		if bag and sat and shops.size() >= 2 and seen.size() == 3:
+			break
+	ok(seen.size() == 3, "and while you watch they go on to the next thing %s" % str(seen.keys()))
+	ok(sat and shops.size() >= 2, "sitting down to eat, and looking in at more than one shop (%d)" % shops.size())
+	ok(bag or str(n.folk.get("race", "")) != "", "they leave the shops with something")
+	g.exchange._unmount()
+
+## Song Night and the cups draw captains off their routes.
+func test_captain_event():
+	_start()
+	var cp = g.captains
+	var fs = g.festivals
+	fs.plan("song")
+	var c: Dictionary = fs.cur()
+	var wi: int = g.universe.station_planet(int(c.si))
+	g.S.play_time = float(c.t0) + 0.5 * (float(c.t1) - float(c.t0))
+	var l: Array = cp.docked_at(wi).filter(func(i): return cp.at(i).has("event"))
+	ok(l.size() >= 2, "captains come to Song Night (%d there halfway through)" % l.size())
+	var strangers: Array = l.filter(func(i): return not cp.by_port[wi].has(i))
+	ok(not strangers.is_empty(), "some of them never pass there otherwise (%d)" % strangers.size())
+	cp.rec(l[0]).feel = 3
+	ok(cp.whereabouts(l[0]).begins_with("Here for Song Night"), "a friend's card says so: %s" % cp.whereabouts(l[0]))
+	ok(cp.chat(l[0], 0) in cp.SAY_DAY.song, "and they talk about it")
+	g.S.current = wi
+	var room = _hall(wi)
+	var n: Dictionary = room.regulars.captains[0]
+	ok(room.fest != null and str(n.errand) == "song" and (n.p as Vector2).distance_to(room.fest.c) < 420.0, "you find them on its ground")
+	g.exchange._unmount()
+	g.S.play_time = float(c.t1) + 1.0
+	ok(cp.events().is_empty() and not cp.at(l[0]).has("event"), "afterwards they are back on their round")
+
+## Hiring one: not if they hate you, and never in two places.
+func test_captain_hire():
+	_start()
+	var cp = g.captains
+	var wi := int(g.S.current)
+	g.S.credits = 900000.0
+	g.S.play_time = 5000.0
+	while cp.docked_at(wi).is_empty():
+		g.S.play_time += 10.0
+	var i: int = cp.docked_at(wi)[0]
+	var fair: float = g.crew.asks(cp.hand(i))
+	cp.deed(i, "shot")
+	ok(cp.refusal(i) == cp.NO_CREW.shot, "one you shot down won't join you, and says why: %s" % cp.refusal(i))
+	cp.rec(i).feel = -1
+	ok(cp.refusal(i) == "" and g.crew.asks(cp.hand(i)) > fair, "one who only mistrusts you asks for more")
+	cp.rec(i).feel = 3
+	ok(g.crew.asks(cp.hand(i)) < fair, "and a friend for less")
+	var room = _hall(wi)
+	room.open_modal(CaptainUI.Talk.new(g, room, i))
+	var n: Dictionary = room.modal.npc()
+	ok(not n.is_empty(), "they are in the hall")
+	var h = load("res://src/ui/crew_ui.gd").Haggle.new(g, room, cp.hand(i), "cap:%d" % i, n)
+	room.open_modal(h)
+	h.offer(float(h.h.ask))
+	ok(cp.hired(i) and cp.whereabouts(i) == "In your crew", "you agree on a price and they are yours")
+	ok(not room.crowd.npcs.has(n) or str(n.state) == "gone", "they leave the hall")
+	ok(not cp.docked_at(wi).has(i) and cp.out(i), "and their route")
+	g.exchange._unmount()
+	g.crew.list()[-1] = JSON.parse_string(JSON.stringify(g.crew.list().back()))
+	ok(cp.hired(i), "a save keeps that")
+	g.crew.dismiss(int(g.crew.list().filter(func(c): return int(c.get("captain", -1)) == i)[0].id))
+	ok(not cp.hired(i) and cp.out(i), "let go, they look for a ship first")
+	g.S.play_time += cp.BACK + 1.0
+	ok(not cp.out(i), "and then they fly again")

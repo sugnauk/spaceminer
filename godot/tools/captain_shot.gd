@@ -4,7 +4,8 @@ extends SceneTree
 ## bar: one at a station saying hello. card: talking to a friend. robbed: to one
 ## you robbed. captive: the choice at the outlaw port. pod: one adrift by their
 ## wreck. fly: one passing by, calling you up. people: the Wristlink's page.
-## hangar: their ships in the bays.
+## hangar: their ships in the bays. eat, shop, song: one busy with that. hire:
+## asking a friend to join you. refuse: asking one who hates you.
 
 var game: Node
 var frame := 0
@@ -79,28 +80,43 @@ func _go(what: String):
 	g.S.current = wi
 	while cp.docked_at(wi).size() < 3:
 		g.S.play_time += 40.0
+	if what in ["eat", "shop"]:
+		while cp.docked_at(wi).is_empty() or cp.doing(cp.docked_at(wi)[0]) != what:
+			g.S.play_time += 20.0
+	elif what == "song":
+		g.festivals.plan("song")
+		g.festivals.cur().help = 7
+		g.festivals.cur().level = 2
+		wi = g.universe.station_planet(int(g.festivals.cur().si))
+		g.S.current = wi
+		g.S.play_time = float(g.festivals.cur().t0) + 1400.0
 	var l: Array = cp.docked_at(wi)
 	g.ui.visible = what in ["pod", "fly", "people"]
 	match what:
-		"bar", "card", "robbed", "captive":
+		"bar", "card", "robbed", "captive", "eat", "shop", "song", "hire", "refuse":
 			if what == "captive":
 				wi = g.universe.outlaw_wi()
 				g.S.current = wi
 				cp.eject(l[0], wi, Vector2.ZERO).aboard = true
 				cp.deed(l[0], "shot")
-			elif what == "card":
+			elif what in ["card", "hire"]:
 				cp.deed(l[0], "rescued")
 				cp.deed(l[0], "job")
 			var o := {"wi": wi, "style": "den", "label": "GALLOWS ROCK"} if what == "captive" else {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+			g.festivals.dock(o)
 			g.exchange._swap(g.exchange.DEN if what == "captive" else g.exchange.hall_scene(o), o)
 			var room = g.exchange.node
 			if what == "captive":
 				return
+			for x in room.regulars.captains:      # they stay where they are
+				x.t = 500.0
 			for i in range(60):
 				room._process(0.05)
 			var who: int = cp.docked_at(wi)[0]
 			if what == "robbed":
 				cp.deed(who, "robbed")
+			elif what == "refuse":
+				cp.deed(who, "shot")
 			var n: Dictionary = room.regulars.captains.filter(func(x): return int(x.regular.captain) == who)[0]
 			room.player.p = n.p + Vector2(30, 22)
 			room.enter_floor(room.floor_of(n.p))
@@ -108,9 +124,17 @@ func _go(what: String):
 			room.player.face = -PI * 0.75
 			for i in range(8):
 				room._process(0.05)
-			if what != "bar":
+			if what in ["eat", "shop", "song"]:
+				room.talk.hello(n, cp.chat(who, 0, what), str(cp.who(who).name))
+				room.talk.cur.len = 90.0
+			elif what == "hire":
+				room.open_modal(load("res://src/ui/crew_ui.gd").Haggle.new(g, room, cp.hand(who), "cap:%d" % who, n))
+			elif what != "bar":
 				g.crew.beside(room, [n])
 				load("res://src/ui/crew_ui.gd").talk_to(g, room, {"captain": who})
+				if what == "refuse":
+					room.modal.said = cp.refusal(who)
+					room.modal.rebuild()
 			elif room.talk.greeting():
 				room.talk.cur.len = 90.0
 				n.hail = 60.0

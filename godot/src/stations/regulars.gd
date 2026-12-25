@@ -15,7 +15,11 @@ const Gen := preload("res://src/onfoot/crew_gen.gd")
 const PEOPLES := ["human", "oruun", "thessil", "human"]
 const Look := preload("res://src/onfoot/crew_look.gd")
 const CAPTAINS := 3
+const DAY := ["eat", "shop", "watch"]       # as captains.gd DAY
+const STOPS := {"eat": 2, "shop": 4, "watch": 2}      # places they go to before the next of these
 const BAR := 420.0
+const COUNTER := 130.0
+const SHOW := 300.0
 const NEAR := 66.0
 const WAVE := 2.4
 ## {me} their name, {pal} another regular's first name, {day} the time of day.
@@ -42,6 +46,10 @@ var talk                        # crowd_talk.gd
 var clear_of: Callable          # may somebody at p be seen saying something?
 var all: Array = []             # the people of the crowd who play them
 var captains: Array = []        # and those who play the captains docked here
+var room                        # their station (exchange.gd)
+var eat_at: Array = []          # its food counters
+var show = null                 # what the locals put on there (festival_deck.gd, cup_deck.gd)
+var showing := ""               # and which that is, of captains.gd DOING
 var greeted := {}               # this visit
 
 func _init(game, place: String, bubbles, seen: Callable):
@@ -80,16 +88,21 @@ func seat(crowd: Dictionary, from: Array):
 		n.mate_met.name = c.name
 		all.append(n)
 
-## The captains docked here (galaxy/captains.gd): up to CAPTAINS of them, at the bar.
+## The captains docked here (galaxy/captains.gd): up to CAPTAINS of them, each in the
+## place of somebody who is already doing what they are.
 func seat_captains(from: Array, bars: Array):
 	var l: Array = g.captains.docked_at(int(g.S.current)).slice(0, CAPTAINS)
 	from = from.filter(func(n): return not n.has("regular"))
-	# whoever is sitting at a bar already, each a few seats from the last
-	var sat: Array = from.filter(func(n): return n.spot is Dictionary and str(n.spot.get("kind", "")) == "sit" and bars.any(func(p): return (n.p as Vector2).distance_to(p) < BAR))
-	if sat.size() >= l.size():
-		from = sat
+	eat_at = bars
 	for i in range(mini(l.size(), from.size())):
-		var n: Dictionary = from[i * from.size() / l.size()]
+		var does: String = g.captains.doing(l[i])
+		var pool: Array = from.filter(func(n): return suits(n, does))
+		if pool.is_empty():
+			pool = from
+		var n: Dictionary = pool[(i * 7 + l[i]) % pool.size()]
+		from = from.filter(func(m): return not is_same(m, n))
+		n["errand"] = does
+		n["stops"] = int(STOPS.eat) if does == "eat" else 0
 		var c: Dictionary = g.captains.who(l[i])
 		n["regular"] = {"id": "cap:%d" % l[i], "name": c.name, "race": c.who.kind, "nr": i, "captain": l[i]}
 		n["face_id"] = n.regular.id
@@ -99,6 +112,55 @@ func seat_captains(from: Array, bars: Array):
 		n["mate_key"] = n.regular.id
 		n["mate_met"] = c.who
 		captains.append(n)
+
+## Somebody in the crowd is where a captain doing this would be.
+func suits(n: Dictionary, does: String) -> bool:
+	var kind := str(n.spot.get("kind", "")) if n.spot is Dictionary else ""
+	match does:
+		"eat":
+			return kind == "sit" and eat_at.any(func(p): return (n.p as Vector2).distance_to(p) < BAR)
+		"shop":
+			return kind == "browse"
+		"watch":
+			return kind == "watch"
+	return show != null and int(n.fl) == room.floor_of(show.c) and (n.p as Vector2).distance_to(show.c) < SHOW
+
+## What a captain does next (station_crowd.gd _pick): queues for something to
+## eat and sits down with it, goes round a few shops and buys something, looks
+## on for a while, and round again. At an event they stay, but for a meal.
+func want(n: Dictionary) -> String:
+	if int(n.stops) >= int(STOPS.get(str(n.errand), 5)):
+		n.stops = 0
+		n.errand = DAY[(DAY.find(str(n.errand)) + 1) % DAY.size()]
+		if str(n.errand) == "watch" and show != null and int(n.fl) == room.floor_of(show.c):
+			n.errand = showing
+	n.stops = int(n.stops) + 1
+	haunt(n)
+	match str(n.errand):
+		"eat":
+			n.erase("bag")
+			return "queue" if int(n.stops) < int(STOPS.eat) and not counters(n).is_empty() else "sit"
+		"shop":
+			return "queue" if int(n.stops) == int(STOPS.shop) else "browse"
+	return "watch"
+
+## The queues they would join: for food, or at the other shops.
+func counters(n: Dictionary) -> Array:
+	return room.queues[int(n.fl)].filter(func(q): return eat_at.any(func(p): return (q.slots[0] as Vector2).distance_to(p) < COUNTER) == (str(n.errand) == "eat"))
+
+## The places they keep to for what they are doing; none: any of that sort.
+func haunt(n: Dictionary):
+	n.erase("haunt")
+	match str(n.errand):
+		"eat":
+			var by: Array = eat_at.filter(func(p): return room.floor_of(p) == int(n.fl))
+			if not by.is_empty():
+				room.crowd.stay_in(n, by[int(n.regular.nr) % by.size()], ["sit"])
+		"shop", "watch":
+			pass
+		_:
+			if show != null and not show.places.is_empty() and int(n.fl) == room.floor_of(show.c):
+				room.crowd.stay_in(n, show.places[(int(n.regular.nr) * 5 + int(n.stops) * 3) % show.places.size()])
 
 func step(dt: float, me: Vector2, quiet: bool):
 	for n in all + captains:

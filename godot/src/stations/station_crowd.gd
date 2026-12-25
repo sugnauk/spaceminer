@@ -50,6 +50,7 @@ const SPACE := 15.0             # walkers steer to keep about this far from othe
 const ACCEL := 150.0            # how fast people speed up, slow down and swerve (wu/s^2)
 const CORNER := 18.0            # how early they turn for the next waypoint (rounds corners)
 const TURN := 7.0               # how fast they turn to face where they go
+const LATE := 160.0               # a place in a queue is lost from this far
 const STAY := {"sit": [25.0, 60.0], "browse": [5.0, 12.0], "lean": [10.0, 25.0], "watch": [6.0, 14.0], "queue": [2.5, 5.0], "wander": [1.0, 4.0]}
 
 var room
@@ -494,15 +495,21 @@ func _reappear(n: Dictionary):
 func _queue_step(n: Dictionary):
 	var q: Dictionary = n.q
 	var i: int = n.qi
-	if i > 0 and q.occ[i - 1] == null:
-		q.occ[i] = null
+	var ahead = q.occ[i - 1] if i > 0 else null
+	# somebody still a long way off, who may not even be moving, holds nobody up
+	var late: bool = ahead != null and str(ahead.state) == "walk" and (ahead.p as Vector2).distance_to(q.slots[i - 1]) > LATE
+	if i > 0 and (ahead == null or late):
+		q.occ[i] = ahead
+		if late:
+			ahead.qi = i
+			ahead.path = (ahead.path as Array).slice(0, -1) + [q.slots[i]]
 		q.occ[i - 1] = n
 		n.qi = i - 1
 		n.path = [q.slots[i - 1]]
 		n.state = "walk"
 		return
 	if i == 0 and float(n.t) <= 0.0:
-		if room.get("day") != null and str(n.style) == "human" and not n.folk.has("race") and Folk.dice(n.folk, tick) < 0.6:
+		if room.get("day") != null and str(n.style) == "human" and not n.folk.has("race") and (Folk.dice(n.folk, tick) < 0.6 or n.has("errand")):
 			n["bag"] = true             # what they came for
 		_leave(n)
 		choose(n)
@@ -535,6 +542,8 @@ func _leave(n: Dictionary):
 
 ## What someone feels like doing, by the floor's plan.
 func _pick(n: Dictionary) -> String:
+	if n.has("errand"):             # a captain ashore
+		return room.regulars.want(n)
 	var plan: Dictionary = PLANS.get(str(room.FLOORS[int(n.fl)].id), PLANS.gear)
 	if str(n.style) == "guard" or str(n.look.get("job", "")) == "guard":
 		plan = {"wander": 0.6, "lean": 0.2, "watch": 0.1, "lift": 0.1}
@@ -550,7 +559,7 @@ func _pick(n: Dictionary) -> String:
 ## Join the back of a counter queue (place: stand there already).
 func _join_queue(n: Dictionary, place: bool) -> bool:
 	var f: int = n.fl
-	var qs: Array = room.queues[f]
+	var qs: Array = room.queues[f] if not n.has("errand") else room.regulars.counters(n)
 	if qs.is_empty():
 		return false
 	for _try in range(4):
@@ -624,15 +633,21 @@ static func people(n: Dictionary) -> String:
 
 ## Where n goes for this: a regular mostly to their own corner (n.haunt).
 func _spot_for(n: Dictionary, want: String) -> Dictionary:
-	if n.has("haunt") and or_rng.randf() < OWN:
+	if n.has("haunt") and (n.has("errand") or or_rng.randf() < OWN):
 		for s in n.haunt:
 			if s.taken == null:
 				return s
-	return _free_spot(int(n.fl), want, people(n))
+	var s := _free_spot(int(n.fl), want, people(n))
+	if n.has("errand") and not s.is_empty():      # a captain goes to one of the nearer ones
+		for _k in range(3):
+			var o := _free_spot(int(n.fl), want, people(n))
+			if not o.is_empty() and (o.p as Vector2).distance_squared_to(n.p) < (s.p as Vector2).distance_squared_to(n.p) and (o.p as Vector2).distance_to(n.p) > 60.0:
+				s = o
+	return s
 
 ## The seats round here are the ones they go back to.
-func stay_in(n: Dictionary, near: Vector2):
-	var l: Array = room.spots[int(n.fl)].filter(func(s): return str(s.kind) in ["sit", "lean", "watch"] and (s.p as Vector2).distance_to(near) < 420.0)
+func stay_in(n: Dictionary, near: Vector2, kinds := ["sit", "lean", "watch"]):
+	var l: Array = room.spots[int(n.fl)].filter(func(s): return str(s.kind) in kinds and (s.p as Vector2).distance_to(near) < 420.0)
 	l.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(near) < (b.p as Vector2).distance_squared_to(near))
 	n["haunt"] = l.slice(0, 12)
 

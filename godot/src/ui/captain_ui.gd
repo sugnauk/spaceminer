@@ -34,6 +34,16 @@ class Card extends CrewUI.Card:
 	func accent() -> Color:
 		return g.captains.COL if g != null else Color("#8fd8ff")
 
+	## Who plays them in this station's crowd, or {}.
+	func npc() -> Dictionary:
+		var rg = room.get("regulars") if room != null else null
+		var l: Array = rg.captains.filter(func(n): return int(n.regular.captain) == i) if rg != null else []
+		return l[0] if not l.is_empty() else {}
+
+	## What you see them doing here (stations/regulars.gd), "" anywhere else.
+	func errand() -> String:
+		return str(npc().get("errand", ""))
+
 	## Them, their ship, and what is between you.
 	func them():
 		var cp = g.captains
@@ -55,6 +65,9 @@ class Card extends CrewUI.Card:
 		stage.show_item("ship", ship, cp.model(i), {"glow": Color(accent(), 0.4)})
 		v.add_child(g.ui.lbl("The %s" % str(cp.who(i).ship), 12, Color.WHITE))
 		v.add_child(para(cp.title(i), g.ui.C_TEXT))
+		var does := errand()
+		if does != "":
+			v.add_child(para(str(cp.DOING[does]), g.ui.C_DIM))
 		v.add_child(g.ui.lbl(cp.mood(i), 8, cp.mood_col(i)))
 		for d in CaptainUI.deeds(g, i):
 			v.add_child(para(d[0], d[1]))
@@ -96,7 +109,7 @@ class Talk extends Card:
 				said = "As it happens, yes. I'd rather it was you." if not job.is_empty() else "Not today. Ask me next time."
 				rebuild())
 		action("Talk some more", func():
-			said = cp.chat(i, n)
+			said = cp.chat(i, n, errand())
 			n += 1
 			rebuild(), false, "", cp.feel(i) < cp.FRIEND)
 		if cp.feel(i) >= 0 and cp.now() - float(cp.rec(i).drink) > 1.0:
@@ -104,6 +117,20 @@ class Talk extends Card:
 				if cp.drink(i, DRINK):
 					said = "That's kind of you. To clear skies."
 				rebuild(), float(g.S.credits) < DRINK, "", false)
+
+		action("Ask them to join your crew", func():
+			var key := "cap:%d" % i
+			said = cp.refusal(i)
+			if said == "" and g.crew.hire_lock(key) == "":
+				var r = room
+				var them_c: Dictionary = cp.hand(i)
+				var them_: Dictionary = npc()
+				close()
+				r.open_modal(CrewUI.Haggle.new(g, r, them_c, key, them_ if not them_.is_empty() else null))
+				return
+			if said == "":
+				said = "Let me think about it. Ask me another time." if g.crew.list().size() < g.crew.MOST else "You've no room for me. Let somebody go first."
+			rebuild(), false, "", false)
 
 class Captive extends Card:
 	func rebuild():

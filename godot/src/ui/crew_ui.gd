@@ -130,6 +130,7 @@ class Haggle extends Card:
 
 	## They go and fetch their bag.
 	func leaves():
+		n["state"] = "gone"
 		for l in [room.get("npcs")] + (room.crowd.floors if room.get("crowd") != null else []):
 			if l is Array:
 				l.erase(n)

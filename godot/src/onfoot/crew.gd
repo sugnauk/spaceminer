@@ -311,6 +311,8 @@ func asks(c: Dictionary) -> float:
 	for t in c.traits:
 		k += float(Gen.TRAITS[t].get("ask", 0.0))
 	k *= 0.9 + 0.2 * float(int(c.seed) % 101) / 100.0
+	if c.has("captain"):
+		k *= g.captains.ask_k(int(c.captain))
 	return round_to(PRICE[int(c.rank)] * k)
 
 static func round_to(v: float) -> float:
@@ -392,7 +394,9 @@ func hire(c: Dictionary, price: float, key := "") -> Dictionary:
 	m.merge({"id": int(s.next), "hurt": 0.0, "duty": true, "fly_hurt": false, "ride": false, "pod": {}, "xp": 0.0, "paid": price, "saved": 0, "from": int(g.S.current)}, true)
 	s.next = int(s.next) + 1
 	list().append(m)
-	if key != "":
+	if c.has("captain"):          # captains.gd keeps them off their timetable
+		g.captains.rec(int(c.captain))
+	elif key != "":
 		s.hired[key] = true
 	g.notify("%s joins your crew" % str(m.name), GOOD)
 	return m
@@ -403,6 +407,8 @@ func dismiss(id: int):
 		if str(g.bonds.tale(c).state) == "on":
 			g.bonds.drop(c)
 		list().erase(c)
+		if c.has("captain"):
+			g.captains.let_go(int(c.captain))
 		g.notify("%s leaves your crew" % str(c.name), BAD)
 
 ## Up your list: who gets a berth first.
@@ -511,6 +517,8 @@ func step(dt: float, docked: bool):
 			pd.air = float(pd.air) - d
 			if float(pd.air) <= 0.0:
 				list().erase(c)
+				if c.has("captain"):
+					g.captains._dies(int(c.captain))
 				s.lost = int(s.lost) + 1
 				g.notify("%s's pod ran out of air. They are gone" % str(c.name), Color("#ff6b4a"))
 

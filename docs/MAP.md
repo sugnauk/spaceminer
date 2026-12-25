@@ -292,7 +292,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - news
 - legacy (what your deeds leave behind: wreck fields, crowd talk, friends who come when you are losing)
 - people
-- captains → `g.captains` (two hundred captains with a face, a ship, a home and a timetable: flying, docked, at the bar, in escape pods, and what they remember of you)
+- captains → `g.captains` (two hundred captains with a face, a ship, a home and a timetable: flying, docked, eating, shopping, at festivals and cups, in escape pods, in your crew, and what they remember of you)
 - routes
 - gates
 - finds

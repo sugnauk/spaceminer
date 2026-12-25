@@ -340,6 +340,11 @@ func _regulars():
 			food.append(shop_entry(z))
 	regulars.seat(crowd.mix, free)
 	if g.get("captains") != null:
+		regulars.room = self
+		for k in ["cup", "fest"]:
+			if get(k) != null and get(k).c != Vector2.INF:
+				regulars.show = get(k)
+				regulars.showing = "cup" if k == "cup" else str(get(k).kind)
 		regulars.seat_captains(free, food)
 	for n in regulars.all + regulars.captains:
 		n.look.helmet = ""
@@ -348,8 +353,8 @@ func _regulars():
 		if str(n.state) == "gone":
 			n.t = 0.1
 		var by: Array = food.filter(func(p): return floor_of(p) == int(n.fl) and (not has_method("area_of") or call("area_of", p / T) == call("area_of", n.p / T)))
-		if n.regular.has("captain") and str(n.spot.get("kind", "")) == "sit":
-			crowd.stay_in(n, n.p)
+		if n.regular.has("captain") and regulars.suits(n, str(n.errand)):
+			regulars.haunt(n)
 			continue
 		crowd.settle_in(n, by[int(n.regular.nr) % by.size()] if not by.is_empty() else n.p)
 
