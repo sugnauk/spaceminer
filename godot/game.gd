@@ -1933,6 +1933,11 @@ func sales_hall_enter() -> bool:
 func sales_hall_enter_city(site_key: String, pad: int) -> bool:
 	return load("res://src/stations/sales_hall.gd").enter(self, {"from_city": {"site_key": site_key, "pad": pad}})
 
+## A ship auction (src/stations/auction_house.gd), "round" or "drop": in place of
+## the station you are docked at.
+func auction_enter(house: String) -> bool:
+	return load("res://src/stations/sales_hall.gd").enter(self, {"house": house, "title": str(auctions.HOUSES[house].name).to_upper()})
+
 func relocate_cost(wi: int) -> float:
 	return purchases.relocate_cost(wi)
 

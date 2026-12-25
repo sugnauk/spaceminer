@@ -1,0 +1,11 @@
+{
+ "name": "vx_au_stage",
+ "voxel": 1.5,
+ "w": 214,
+ "h": 214,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

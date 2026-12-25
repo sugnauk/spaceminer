@@ -176,7 +176,7 @@ void fragment() {
 				}
 				float s = coat.g * 255.0 / 128.0;
 				albedo = mix(texelFetch(palette, ivec2(m, book), 0).rgb, mix(paint.rgb * min(s, 1.0), vec3(1.0), max(s - 1.0, 0.0) * 0.5), coat.b);
-				metal = mix(metal, pat == 10 ? 0.75 : 0.15, coat.b);
+				metal = mix(metal, pat == 8 ? 0.75 : 0.15, coat.b);
 			}
 		}
 	}

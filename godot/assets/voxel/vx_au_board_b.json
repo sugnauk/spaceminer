@@ -1,0 +1,11 @@
+{
+ "name": "vx_au_board_b",
+ "voxel": 1.5,
+ "w": 152,
+ "h": 10,
+ "pad": 1,
+ "depth": 68,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

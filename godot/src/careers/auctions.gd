@@ -16,8 +16,8 @@ extends RefCounted
 ## (RIVALS); tell() is what you can read off them. A jump scares the careful and
 ## annoys the stubborn. GOING seconds of silence, three times, and it is sold.
 ##
-## Winning gives you the ship, in those colours and no others are lost: it joins
-## your fleet (or is a second one) and the colours are that hull's to keep. A
+## Winning gives you the ship: it joins your fleet (or is a second one) and its
+## colours are that hull's to keep. A
 ## one-off that a rival wins is flown by them, and comes back to the block later.
 ## You can put up a ship of your own; the house keeps FEE.
 ##
@@ -44,23 +44,23 @@ const HOUSES := {
 	"round": {"name": "The Round", "system": "free_port", "motto": "Ships with a name",
 		"makers": ["Helix", "Corvane", "Halcyon", "Atlas", "System Security", "WarTech"],
 		"rivals": ["marr", "tarrant", "crowe", "sorrel"], "one": ["lot_number_one", "lot_evening", "lot_yards"],
-		"rare": ["rare_halves", "rare_pearl", "rare_blueprint", "rare_gold", "rare_deep", "rare_dipped", "rare_rose"],
+		"rare": ["rare_halves", "rare_pearl", "rare_blueprint", "rare_gold", "rare_deep", "rare_dipped", "rare_snow"],
 		"open": "Ladies, gentlemen and captains: the Round is open."},
 	"drop": {"name": "The Drop", "system": "outlaw_port", "motto": "Ships with a past",
 		"makers": ["Umbra", "WarTech", "Optimus", "Tidewright", "Atlas", "Unregistered"],
 		"rivals": ["crowe", "marr", "morrow", "tarrant"], "one": ["lot_banner", "lot_noname", "lot_lamp"],
-		"rare": ["rare_halves", "rare_afterglow", "rare_dune", "rare_gold", "rare_verdigris", "rare_seam", "rare_nebula", "rare_radar", "rare_snow"],
+		"rare": ["rare_halves", "rare_afterglow", "rare_dune", "rare_gold", "rare_seam", "rare_nebula", "rare_radar", "rare_snow"],
 		"open": "No names, no questions, no refunds. The Drop is open."},
 }
 
 ## think: seconds before they answer; late: only once it is going; jump: times
 ## their limit when somebody leaps ahead; taste: makers they pay over for.
 const RIVALS := {
-	"marr": {"think": [0.7, 1.5], "jump": 1.0, "taste": ["WarTech", "Umbra"], "tells": ["Answers at once. Really wants this one.", "Slower to answer than before.", "Looking at the door."]},
-	"tarrant": {"think": [1.6, 3.2], "jump": 0.92, "taste": ["Optimus", "Atlas", "Tidewright"], "tells": ["Nods along with every bid.", "Checks the notes before each bid.", "Has put the notes away."]},
-	"crowe": {"think": [1.2, 2.6], "jump": 1.05, "taste": ["Umbra", "Unregistered"], "tells": ["Leaning forward. Won't be pushed.", "Fingers drumming on the rail.", "Folded arms, sat back."]},
-	"sorrel": {"think": [0.8, 1.6], "late": true, "jump": 0.95, "taste": ["Corvane", "Halcyon", "Helix"], "tells": ["Waits for the hammer, every time.", "Polishing a pair of glasses.", "Reading something else."]},
-	"morrow": {"think": [1.0, 2.8], "jump": 0.97, "bluff": true, "taste": ["WarTech", "Helix"], "tells": ["Smiling. It could mean anything.", "Still smiling. It could mean anything.", "Smiling a bit less."]},
+	"marr": {"name": "Ysolde Marr", "think": [0.7, 1.5], "jump": 1.0, "taste": ["WarTech", "Umbra"], "tells": ["Answers at once. Really wants this one.", "Slower to answer than before.", "Looking at the door."]},
+	"tarrant": {"name": "Hobb Tarrant", "think": [1.6, 3.2], "jump": 0.92, "taste": ["Optimus", "Atlas", "Tidewright"], "tells": ["Nods along with every bid.", "Checks the notes before each bid.", "Has put the notes away."]},
+	"crowe": {"name": "Vesna Crowe", "think": [1.2, 2.6], "jump": 1.05, "taste": ["Umbra", "Unregistered"], "tells": ["Leaning forward. Won't be pushed.", "Fingers drumming on the rail.", "Folded arms, sat back."]},
+	"sorrel": {"name": "Benedek Sorrel", "think": [0.8, 1.6], "late": true, "jump": 0.95, "taste": ["Corvane", "Halcyon", "Helix"], "tells": ["Waits for the hammer, every time.", "Polishing a pair of glasses.", "Reading something else."]},
+	"morrow": {"name": "Dace Morrow", "think": [1.0, 2.8], "jump": 0.97, "bluff": true, "taste": ["WarTech", "Helix"], "tells": ["Smiling. It could mean anything.", "Still smiling. It could mean anything.", "Smiling a bit less."]},
 }
 
 const PARTS := ["engines", "plating", "papers"]
@@ -227,7 +227,7 @@ func found(l: Dictionary, part: String) -> String:
 	if not l.finds.has(part):
 		return SOUND[part]
 	var f: Array = l.finds[part]
-	return "%s: %s CR to %s" % [f[0], g.fmt(absf(float(f[1]))), "put right" if float(f[1]) > 0.0 else "the good"]
+	return "%s: %s" % [f[0], "%s CR to mend" % g.fmt(float(f[1])) if float(f[1]) > 0.0 else "worth %s CR" % g.fmt(-float(f[1]))]
 
 func mend_cost(l: Dictionary) -> float:
 	var c := 0.0
@@ -300,6 +300,13 @@ func let_go():
 
 func set_limit(l: Dictionary, v: float):
 	l.limit = maxf(0.0, v)
+
+## One step more or less; the first sets it at what the house thinks, and below
+## the next bid there is none.
+func nudge_limit(l: Dictionary, by: int):
+	var least := ask() if not bid.is_empty() and bid.lot == l else open_price(l)
+	var v := float(l.limit) + step_size(l) * by if float(l.limit) > 0.0 else maxf(least, float(l.worth))
+	set_limit(l, v if v >= least else 0.0)
 
 func _take(who: String, price: float):
 	bid.price = price
@@ -384,6 +391,13 @@ func _hammer() -> String:
 		if Refit.paint_def(str(l.paint)).has("model"):
 			s.one[str(l.paint)] = who
 	return "sold"
+
+## Nobody waits for you: the rest of the bidding in one go, once you are out.
+func skip() -> String:
+	var got := ""
+	while not bid.is_empty() and not you_in() and got not in ["sold", "unsold"] and not bool(bid.over):
+		got = step_bid(0.5)
+	return got
 
 ## The room moves on: the lot is done with.
 func finish():

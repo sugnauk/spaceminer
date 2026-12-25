@@ -1,0 +1,12 @@
+{
+ "name": "vx_au_paddle",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 14,
+ "pad": 1,
+ "depth": 31,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

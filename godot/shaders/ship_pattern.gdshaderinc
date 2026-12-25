@@ -54,22 +54,20 @@ vec3 ship_pattern(int pat, sampler2D inks, int li, vec3 at, vec3 box, bool trim,
 		float n = pat_noise(at / 24.0);
 		return n > 0.58 ? pat_ink(inks, li, 2) : n < 0.40 ? pat_ink(inks, li, 3) : own;
 	}
-	if (pat == 7) {                             // weathered from the top down
-		float n = pat_noise(at / 18.0) * 0.75 + at.z / max(box.z, 1.0) * 0.25 + grain * 0.06;
-		return n > 0.68 ? pat_ink(inks, li, 3) : n > 0.55 ? pat_ink(inks, li, 2) : own;
-	}
-	if (pat == 8) {                             // seams
+
+	if (pat == 7) {                             // seams
 		float n = min(abs(pat_noise(at / 30.0) - 0.5), abs(pat_noise(at / 34.0 + 40.0) - 0.47) * 1.3);
 		return n < 0.022 * max(1.0, wide * 0.7) ? pat_ink(inks, li, 2) : own;
 	}
-	if (pat == 9) {                             // a line down the back and a band on each wing
-		float out_ = abs(off) / max(box.y * 0.5, 1.0);
-		return abs(off) < max(2.4, wide) ? pat_ink(inks, li, 2) : out_ > 0.62 && out_ < 0.70 ? pat_ink(inks, li, 3) : own;
-	}
-	if (pat == 11) {                            // a cloud, with stars
+
+	if (pat == 9) {                             // a cloud, with stars
 		if (grain > 0.494) return vec3(1.0);
 		float n = pat_noise(at / 30.0) * 0.8 + pat_noise(at / 12.0) * 0.2 + grain * 0.06;
 		return n < 0.44 ? own : pat_ink(inks, li, n < 0.54 ? 2 : n < 0.64 ? 3 : 4);
 	}
-	return own;                                 // 10: plain metal
+	if (pat == 10) {                            // a line down the back and a band on each wing
+		float out_ = abs(off) / max(box.y * 0.5, 1.0);
+		return abs(off) < max(2.4, wide) ? pat_ink(inks, li, 2) : out_ > 0.62 && out_ < 0.70 ? pat_ink(inks, li, 3) : own;
+	}
+	return own;                                 // 8: plain metal
 }
