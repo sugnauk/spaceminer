@@ -799,8 +799,8 @@ func step_prison(dt: float):
 func ensure_mode():
 	var sc = g.get("scenes")
 	if sc != null and not sc.modes.has(PRISON_MODE):
-		sc.register_mode(PRISON_MODE, {"scene": PRISON_SCENE, "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
-		sc.register_mode(SHAFT_MODE, {"scene": SHAFT_SCENE, "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
+		sc.register_mode(PRISON_MODE, {"scene": PRISON_SCENE, "sequence": "fade", "exit_sequence": "fade", "keep_sim": true, "far": true})
+		sc.register_mode(SHAFT_MODE, {"scene": SHAFT_SCENE, "sequence": "fade", "exit_sequence": "fade", "keep_sim": true, "far": true})
 
 func enter_cells() -> bool:
 	if not in_prison() or breaking():

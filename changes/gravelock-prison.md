@@ -6,3 +6,4 @@ bump: minor
 - After a breakout the whole Concord wants you and paying won't change it. A new job under Contracts does: break into a Concord records office at night and delete your file.
 - Dying only lands you in prison if you're wanted at level 3 or higher, and never in lawless space.
 - Boulders on some snow, sand and ash sites were invisible but still in the way. You can see them now.
+- On phones, places you walk around in use less graphics memory, so the game is less likely to stop.
