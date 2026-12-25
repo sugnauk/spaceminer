@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.339.0 (2026-12-25)
+
+- Four new ships. Halcyon sells the Sirocco, a small luxury racer drawn as one crescent of a wing.
+- The Scythe is a black raider with bone edges, for sale to anyone with the money. Umbra and WarTech each say the other built it.
+- WarTech sells two fighters that open up when a fight starts: the Katar slides its wings apart, and the Glaive scissors four blades, a gun on the end of each.
+- All four can be walked. Aboard are a picnic, a court that weighs out the loot, a knife thrower's practice room and a barber's.
+
 ## v0.338.0 (2026-12-25)
 
 - Thirty-two more ships, from the Strix to the Duskwing, have working machinery ahead of the pilot instead of games, shops and living rooms: a crucible in the Cauldron, a missile on its loading arms in the Bombard, the Drover's turning drum. Each has its own main instrument for the job she does.
