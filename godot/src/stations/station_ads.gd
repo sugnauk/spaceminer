@@ -43,11 +43,10 @@ func build():
 		_hang_near(to, full if not full.is_empty() else walls, APART * 0.6)
 	# and round the rest of the station, a good walk apart
 	walls.sort_custom(func(a, b): return int(full.has(a)) * 1e5 + a.up * 1000 + a.wide > int(full.has(b)) * 1e5 + b.up * 1000 + b.wide)
-	for w in walls:
-		if hung.size() >= MOST:
-			break
-		if not _close(w.p, APART):
-			_hang(w)
+	for apart in [APART, APART * 0.4]:           # closer together where good walls are few
+		for w in walls:
+			if hung.size() < MOST and not _close(w.p, apart):
+				_hang(w)
 
 ## Every house front two storeys or more high that can be seen from open ground
 ## before it: {p: its foot's middle, up: storeys, wide}.
