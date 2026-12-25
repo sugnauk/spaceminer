@@ -118,7 +118,6 @@ var wx := {"kind": "", "phase": "calm", "strength": 0.0, "left": 0.0}   # the we
 var veil: ColorRect               # the storm drawn over the world
 var mech = null                  # your mech here (mech.gd), or null
 var traffic: Array = []           # v0.94 city spaceport: ships landing, parked, lifting off
-var vehicles: Array = []          # v0.94 fuel trucks and cargo crawlers on the taxiways
 var depth = null                  # cast shadows and what moves: city streets (city_depth.gd), every other site (wild_depth.gd)
 var flora = null                  # what grows here (flora.gd)
 var duel_zoom := 1.0
@@ -402,12 +401,11 @@ func can_pad_fly() -> bool:
 	return not (g.get("settings") != null and bool(g.settings.get("motion", false)))
 
 ## v0.94 the spaceport's traffic: every pad but yours sees ships land, sit
-## a while and lift off again; fuel trucks and cargo crawlers run the
-## taxiways. Seeded, so the same visit starts the same way.
+## a while and lift off again. Nothing drives in a city: its streets are for
+## people on foot. Seeded, so the same visit starts the same way.
 const TRAFFIC_Z := 560.0          # height a ship comes down from (wu)
 func _traffic_setup():
 	traffic = []
-	vehicles = []
 	keepers = (map.get("keepers", []) as Array).duplicate()
 	if str(map.get("kind", "")) != "city" or (map.pads as Array).is_empty():
 		return
@@ -438,19 +436,6 @@ func _traffic_setup():
 			tr.z = 0.0
 			_traffic_park(tr, true)
 		traffic.append(tr)
-	var models := ["vx_city_fueltruck", "vx_city_crawler"]
-	var cars := ["vx_cd_car", "vx_cd_car_v2", "vx_cd_car_v3"]
-	for rd in map.get("roads", []):
-		var n := 2 if bool(rd.trucks) else 9          # the taxiways' trucks, the south street's cars
-		for k in range(n):
-			var dir := 1.0 if k % 2 == 0 else -1.0
-			vehicles.append({"model": models[k % 2] if bool(rd.trucks) else cars[k % 3], "p": Vector2(rng.randf_range(float(rd.x0), float(rd.x1)), float(rd.y) + dir * (10.0 if bool(rd.trucks) else 16.0)),
-				"dir": dir, "speed": rng.randf_range(38.0, 62.0) * (1.0 if bool(rd.trucks) else 2.0), "x0": rd.x0, "x1": rd.x1, "wait": 0.0})
-	for li in range((map.get("lanes", []) as Array).size() if not bool(map.get("whole", false)) else 0):
-		for k in range(2):
-			var dir := 1.0 if (li + k) % 2 == 0 else -1.0
-			vehicles.append({"model": models[(li + k) % 2], "p": Vector2(rng.randf_range(10.0, 140.0) * T, float(map.lanes[li]) + (k * 2 - 1) * 10.0),
-				"dir": dir, "speed": rng.randf_range(38.0, 62.0), "x0": 8.0 * T, "x1": 146.0 * T, "wait": 0.0})
 
 func _traffic_pick(tr: Dictionary):
 	var pool: Array = tr.pool
@@ -500,18 +485,6 @@ func _traffic_step(dt: float):
 					tr.state = "gone"
 					tr.z = TRAFFIC_Z
 					tr.t = rng.randf_range(6.0, 30.0)
-	for vh in vehicles:
-		if float(vh.wait) > 0.0:
-			vh.wait = float(vh.wait) - dt
-			continue
-		var np: Vector2 = vh.p + Vector2(float(vh.dir) * float(vh.speed) * dt, 0)
-		# give way to you
-		if np.distance_to(player.p) < 40.0:
-			continue
-		vh.p = np
-		if vh.p.x > float(vh.x1) or vh.p.x < float(vh.x0):
-			vh.dir = -float(vh.dir)
-			vh.wait = rng.randf_range(1.0, 4.0)
 
 func _traffic_draw(v):
 	for tr in traffic:
@@ -525,11 +498,6 @@ func _traffic_draw(v):
 		Gear.fly_by(v, str(tr.model), c, -PI * 0.5, float(tr.k), float(tr.z), gl, c.y + float(tr.len) * 0.45, str(tr.state) != "sit", t)
 		if str(tr.state) != "sit":
 			v.add_light(c, gl + float(tr.z), 150.0, Color(0.45, 0.75, 1.0), 1.2)
-	for vh in vehicles:
-		var p: Vector2 = vh.p
-		if visible_at(p, 40.0):
-			v.put(str(vh.model), p, 0.0 if float(vh.dir) > 0.0 else PI, 1.0, Color(0, 0, 0, 1), ground_lift(p), p.y)
-			v.add_light(p + Vector2(float(vh.dir) * 30.0, 0), ground_lift(p) + 10.0, 60.0, Color(1.0, 0.9, 0.7), 0.6)
 	for kp in keepers:
 		var p2: Vector2 = kp.p
 		if visible_at(p2, 30.0) and not kp.has("away"):
@@ -583,7 +551,6 @@ func _ride(to: String):
 ## at the other end. Use or Esc hurries it.
 const RIDE_SPEED := 1000.0        # world units a second
 const TRAIN_Y := 10.4 * 24.0      # the line, where the map has no `train_y` of its own
-var train_ads: Array = []         # what the cars wear: [middle car, front and back] by turns (city_adverts.gd)
 var giants: Array = []            # the giant adverts here (art/ad_giants.gd)
 var cam_rate := 6.0               # how fast the camera catches up (faster aboard)
 var ride := {}                    # {from, to, at (district you got on in), d (and off), t, dur}
@@ -592,8 +559,6 @@ var trains := {}                  # district -> the middle car of the train at i
 func _train(at: String) -> Carriage:
 	if not trains.has(at):
 		var c := Carriage.new("train", "vx_city_train", "vx_city_traindoor", trains.size() * 2 + 1)
-		if not train_ads.is_empty():
-			c.ads = train_ads[trains.size() % train_ads.size()][0]
 		c.p = Vector2(map.stops[at].x, float(map.get("train_y", TRAIN_Y)))
 		c.z = ground_lift(c.p)
 		trains[at] = c
@@ -643,8 +608,6 @@ func _trains_draw(v):
 			var p := c.p + Vector2(e * CityGen.TRAIN_CAR, 0)
 			if visible_at(p, 200.0):
 				v.put("vx_city_train_nose", p, 0.0 if e > 0.0 else PI, 1.0, Color(0, 0, 0, 1), c.z, c.order())
-				if not train_ads.is_empty():
-					Carriage.banners(v, train_ads[trains.keys().find(at) % train_ads.size()][1 if e > 0.0 else 2], c.d, p, 0.0 if e > 0.0 else PI, c.z, c.order() + 0.4)
 		if visible_at(c.p, 200.0):
 			c.draw(v)
 			c.light(v, Color(0.5, 0.9, 1.0))

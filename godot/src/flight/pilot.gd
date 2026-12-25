@@ -805,7 +805,10 @@ func step(dt: float, docked: bool):
 			var spent := rearm()
 			# v0.24: repairs are no longer automatic: walk to the damage in
 			# your hangar (cheaper) or pay for the full station repair
-			if repair_cost() > 0.0:
+			if repair_cost() > 0.0 and g.bonds.deeds.mended(int(g.S.current)):
+				repair_now()
+				g.notify("The families of Lights-On have mended your ship. They won't hear of money", Color("#8fe07a"))
+			elif repair_cost() > 0.0:
 				g.notify("Ship damaged: fix it aboard in the hangar, or pay the station repair (%s CR)" % g.fmt(repair_cost()), Color("#ffb347"))
 			if spent > 0.0:
 				g.notify("Rearmed: -%s CR" % g.fmt(spent), Color("#ffd27a"))

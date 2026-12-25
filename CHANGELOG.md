@@ -2,6 +2,33 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.345.0 (2026-12-25)
+
+- Old Marlow, Tock, Sparrow, and Gus and Fern each have a story of their own once they trust you: three missions together, and a choice at the end that changes something for good.
+- Sit down to supper at Mother Slake's table in her Kitchens, then get back to your ship.
+- Wake three old machines in the dark time office of the Works, and hold it for four minutes until payday.
+- Chase a freight hauler, take a stolen ship back without breaking it, and bring it home.
+- Follow a Swarm ship without being noticed, talk to Hessil the Echo at Vharr Gate, and carry Fern out of a nest.
+- Nobody leaves your crew unless you choose it.
+
+## v0.344.2 (2026-12-25)
+
+- Far fewer adverts: trains and trams wear none any more, and house fronts, walls, roofs and platforms in cities and stations are mostly bare again.
+- Cities: no more cars, trucks or crawlers going back and forth through the streets and squares. They belong to people on foot.
+
+## v0.344.1 (2026-12-25)
+
+- Vharr nests now tell you something about who made them. Finish a job inside one and you hear from the Voice, from someone you cut free, or from the nest itself. What you hear changes each time.
+- Four new Codex entries on the Vharr: brood-marshals, orders by scent, the ones who don't fight and the worlds they took.
+- Break into the Hollow Brood instead of visiting as a guest, and Brood-Marshal Sketh now tells you why the Swarm needs its singers.
+
+## v0.344.0 (2026-12-25)
+
+- The locked safe on the armoury's back wall is gone. The boss guns' board goes up there once you have a boss's gun.
+- Rooms at your home base that stand side by side now have a way through between them: the armoury opens onto the cargo bay and the common room, the workshop onto your quarters and the hangar bays.
+- Furniture has moved out of the new doorways.
+- Fort Driftbone's brick roads now take steps wherever they cross a cliff, and lead right down into both clay pits.
+
 ## v0.343.0 (2026-12-25)
 
 - Broadside cups go from station to station: the Dockside Cup takes two wins in a row, the Lanes Cup three, the Captains' Cup four, the last against the champion

@@ -1,10 +1,14 @@
 # Crew stories: what is done and what is left
 
-A handover note, so the work can go on from the repository alone. How it works: `docs/SYSTEMS.md`, "Stories of your crew". Tests: `tools/test.sh mates crew`.
+A handover note, so the work can go on from the repository alone. How it works: `docs/SYSTEMS.md`, "Stories of your crew". Tests: `tools/test.sh mates crew tales`.
 
 ## Done (part 1, PR 809)
 
 The bar of four steps, the talk (a strip along the bottom of the screen), lockers for all eleven hand-made people and all seven trades, crew who come along on foot, and one mission for each trade (`crew_tales.gd TRADE`). The tests run through every mission; nobody has played them by hand, and how fast the bar fills (`SETTLED`, `TRUSTED`, `PER_*` in `crew_bonds.gd`) is a first guess.
+
+## Done (part 2)
+
+Marlow, Tock, Sparrow and Gus: `crew_tales_own.gd OWN` (words, missions, the choice), `crew_deeds.gd` (what each ending changes). Test group `tales` plays every mission to its end and picks both endings. Nobody has played them by hand; how long the vault, the sale and the Little Auk's runs pay is a first guess (`VAULT`, `SALE`, `HAUL`, `HAUL_EVERY`).
 
 ## Decided
 
@@ -15,7 +19,7 @@ The bar of four steps, the talk (a strip along the bottom of the screen), locker
 
 ## Left
 
-Part 2: Marlow, Tock, Sparrow, Gus. Part 3: the other seven. Nothing of either is started. Each has three missions and a choice:
+Part 3: the seven from Bartholomew down (the first four are done, kept here as the pattern). Each has three missions and a choice:
 
 | Who (`SPECIAL` key) | Story | Missions | Choice |
 |---|---|---|---|
@@ -33,7 +37,7 @@ Part 2: Marlow, Tock, Sparrow, Gus. Part 3: the other seven. Nothing of either i
 
 ## How to go on
 
-- `story()` in `crew_bonds.gd` returns `{}` for anyone with `special`: give it a `SPECIAL` table in `crew_tales.gd` in the same shape as `TRADE`, with three steps.
-- A choice at the end is new: `page()` has one answer (`thanks`) when `state` is "end", and `finish()` takes none. It needs two answers, the pick saved on `tale`, and the lasting effect.
-- Some missions need more than the ordinary job types: a table to sit at, waking machines, following a song, a pit fight as a step.
-- Still pictures: `crew_story_shot.gd`, `crew_site_shot.gd`, `crew_things_sheet.gd` in `godot/tools/` (pass `--no-loading`).
+- Add the person's key to `OWN` in `crew_tales_own.gd`: three steps and a `choice` of two. Its header lists every field, `PEOPLE` holds whoever they send you to. Give the endings their effects in `crew_deeds.gd pick()` and a query there for whoever needs it.
+- Ready to reuse: somebody to talk to on a station (`at` "meet"), a ship to chase or follow (`shadow`), one named ship to bring home (`lone`), a thing to fetch (`item`), machines to wake in the dark (`wake`), holding out against a clock (`clock`), something to carry out of a nest (`carry`), a scene of its own (`scene`).
+- Still new: following a song, a pit fight as a step, holding a door while somebody operates.
+- Still pictures: `crew_tale_shot.gd` for any mission, `crew_story_shot.gd who=<key> page=end` for the choice. The machine draws slowly: two at a time at most (4 GB each), 1280x720, `--no-loading`.
