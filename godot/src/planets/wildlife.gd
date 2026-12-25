@@ -17,6 +17,7 @@ extends RefCounted
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
+const HerdLife := preload("res://src/planets/herd_life.gd")
 const T := 24.0
 ## walk and run speed (world units a second), how close you get before it
 ## bolts, world units a walk frame, shadow radius, hop height, body radius
@@ -48,6 +49,7 @@ var flock := {}                  # birds passing high overhead
 var threats: Array = []          # this frame: [point, reach]
 var shots := 0
 var hunt = null                  # hunting.gd, null where weapons are locked
+var life = null                  # herd_life.gd, with it
 
 ## stocked = false: a den aboard a station brings its own (stations/site_beasts.gd).
 func _init(scene, stocked := true):
@@ -62,13 +64,17 @@ func _init(scene, stocked := true):
 		_country()
 		if not sc.nofire:
 			hunt = Hunting.new(self)
+			life = HerdLife.new(self)
 
 func _country():
 	for h in land.herds:
+		var short := HerdLife.missing(sc, str(h[0]).trim_suffix("_v2"))      # since you hunted here
 		for i in range(int(h[1])):
 			var home := _spot(150.0)
 			if home != Vector2.ZERO:
-				for k in range(int(h[2])):
+				var heads := maxi(0, int(h[2]) - short)
+				short -= int(h[2]) - heads
+				for k in range(heads):
 					_add(str(h[0]).trim_suffix("_v2"), "_v2" if str(h[0]).ends_with("_v2") else "", home, 46.0)
 	var b := int(land.birds)
 	if b >= 0:
@@ -115,7 +121,7 @@ func _add(kind: String, skin: String, home: Vector2, spread: float):
 		if _ok(q, float(SPEC[kind][6])):
 			p = q
 			break
-	beasts.append({"kind": kind, "nm": "vx_an_" + kind + skin, "home": home, "p": p, "to": p, "face": rng.randf() * TAU, "walk": rng.randf() * 9.0,
+	beasts.append({"kind": kind, "nm": "vx_an_" + kind + skin, "home": home, "den": home, "p": p, "to": p, "face": rng.randf() * TAU, "walk": rng.randf() * 9.0,
 		"wait": rng.randf_range(0.0, 5.0), "head": rng.randf() < 0.5, "run": 0.0, "going": false, "k": rng.randf_range(0.88, 1.1) * float(SIZE.get(kind, 1.0)), "turn": 1.0 if rng.randf() < 0.5 else -1.0, "z": 0.0, "fly": 0.0, "wing": rng.randf() * 4.0})
 
 func _float(kind: String, p: Vector2):
@@ -158,8 +164,10 @@ func step(dt: float):
 	var big = sc.get("giant")                          # parks have animals too, but no giants
 	if big != null and big.awake():                    # everything clears out for one
 		threats.append([big.beast.p, 640.0])
+	if life != null:
+		life.tick(dt)
 	for a in beasts:
-		if sc.visible_at(a.p, KEEP) and (hunt == null or not hunt.step(a, minf(dt, 0.1))):
+		if sc.visible_at(a.p, KEEP) and (hunt == null or not hunt.step(a, minf(dt, 0.1))) and (life == null or not life.step(a, minf(dt, 0.1))):
 			_step(a, minf(dt, 0.1))
 
 func _scare(a: Dictionary, reach: float) -> Vector2:
@@ -227,7 +235,8 @@ func _fly(a: Dictionary, dt: float):
 	var down: bool = a.fly < 2.6
 	if down and not a.get("land", false):
 		a.land = true
-		var q := _near(a.p)
+		var q: Vector2 = a.perch if a.has("perch") else _near(a.p)
+		a.erase("perch")
 		if q == Vector2.ZERO:
 			a.fly = 4.0               # nowhere here: once more round
 			a.land = false

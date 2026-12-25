@@ -22,6 +22,7 @@ extends RefCounted
 
 const Biomes := preload("res://src/planets/biomes.gd")
 const Beasts := preload("res://src/planets/beasts.gd")
+const HerdLife := preload("res://src/planets/herd_life.gd")
 const T := 24.0
 
 ## name, health, temper, damage a hit, and the body: [item, least, most, chance]
@@ -348,10 +349,17 @@ func hurt(a: Dictionary, dmg: float, from: Vector2, mine := true):
 				if b.has("hp") and b.temper == "hunter" and b.st == "calm" and b.p.distance_to(a.p) < 420.0:
 					_rouse(b)
 		"stout":
-			a.mad = MAD_T
-			if a.st == "calm":
-				a.st = "hunt"
-				a.cd = 0.4
+			_vex(a, MAD_T, 0.4)
+			if fauna.get("life") != null:
+				for b in fauna.life.herd(a):        # and so do the others of its herd
+					if b.p.distance_to(a.p) < 170.0 and float(b.mad) <= 0.0:
+						_vex(b, MAD_T * 0.6, rng.randf_range(0.5, 1.3))
+
+func _vex(a: Dictionary, secs: float, wait: float):
+	a.mad = secs
+	if a.st == "calm":
+		a.st = "hunt"
+		a.cd = wait
 
 ## It runs from you and is gone once out of sight.
 func _leave(a: Dictionary, wait := 0.0):
@@ -396,13 +404,9 @@ func _die(a: Dictionary, from: Vector2):
 		fauna.lost(a)
 	sc.g.audio.play("beast_hurt", Vector2.ZERO)
 	sc.acts.smoke(a.p, 4.0, 0.7, true)
-	var clean := is_clean(a)
-	sc.drops.append({"p": a.p, "items": body(a), "kind": "body", "name": a.name, "hint": ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
-		"who": a.name if a.alpha and not str(a.name).begins_with("Alpha") else "the " + str(a.name).to_lower(),
-		"an": {"nm": a.nm + ("_d2" if cos(a.face) < 0.0 and not a.kind in ON_BACK else "_d"), "live": a.nm, "face": a.face, "k": a.k, "t0": sc.t, "alpha": a.alpha}})
-	var spent: Array = sc.drops.filter(func(d): return d.has("an") and (d.items as Array).is_empty())
-	if spent.size() > MAX_BODIES:
-		sc.drops.erase(spent[0])
+	lay_down(a)
+	if fauna.get("life") != null:
+		fauna.life.lost(a)
 	var stats: Dictionary = sc.g.S.stats
 	stats["hunted"] = int(stats.get("hunted", 0)) + 1
 	if a.alpha:
@@ -414,6 +418,16 @@ func _die(a: Dictionary, from: Vector2):
 		terms.got = int(terms.got) + 1
 	elif terms.mode == "alpha" and a.alpha:
 		terms.done = true
+
+## Its body lies where it fell, to be searched.
+func lay_down(a: Dictionary, hint := ""):
+	var clean := is_clean(a)
+	sc.drops.append({"p": a.p, "items": body(a), "kind": "body", "name": a.name, "hint": hint if hint != "" else ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
+		"who": a.name if a.alpha and not str(a.name).begins_with("Alpha") else "the " + str(a.name).to_lower(),
+		"an": {"nm": a.nm + ("_d2" if cos(a.face) < 0.0 and not a.kind in ON_BACK else "_d"), "live": a.nm, "face": a.face, "k": a.k, "t0": sc.t, "alpha": a.alpha}})
+	var spent: Array = sc.drops.filter(func(d): return d.has("an") and (d.items as Array).is_empty())
+	if spent.size() > MAX_BODIES:
+		sc.drops.erase(spent[0])
 
 func is_clean(a: Dictionary) -> bool:
 	return not a.blast and int(a.hits) <= CLEAN + int(float(a.max) / 60.0)
@@ -458,7 +472,7 @@ func step(a: Dictionary, dt: float) -> bool:
 	var far := d.length()
 	var own: bool = a.kind in Beasts.KINDS
 	if a.st == "calm":
-		var near: float = Beasts.LURK if a.kind == "mirejaw" else (NOTICE * sc.see_mult() * sc.g.runs.scent() if not tg.has("who") else FOE_NOTICE)
+		var near: float = Beasts.LURK if a.kind == "mirejaw" else (NOTICE * sc.see_mult() * sc.g.runs.scent() * (HerdLife.BLIND if str(a.get("act", "")) == "eat" else 1.0) if not tg.has("who") else FOE_NOTICE)
 		if a.temper == "hunter" and not off and far < near and sc.los(a.p, tp):
 			_rouse(a)
 		return own and beasts.rest(a, dt)
