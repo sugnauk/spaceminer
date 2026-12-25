@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import station_bodies as S  # noqa: E402
+import station_layouts as OWN  # noqa: E402
 import voxlib as V  # noqa: E402
 
 K = 5.5                        # the tower, streets and dry docks come out at a person's scale
@@ -49,6 +50,7 @@ SHOPS = {
     "ship": (["outfit", "outfit2", "paint"], ["fleet", "modules"]),
     "yard": (["systems", "ordnance", "gear"], ["haulers", "bots", "decor"]),
 }
+COURT = 9.0                    # radius of a landmark's court (deck_courts.gd R)
 AISLE = 5                      # clear floor in front of a row of shops
 # what each district wants to stand by: a dock (index) or a landmark
 WANT = {
@@ -67,6 +69,16 @@ SKIP = {("clans", "d", 0), ("colony", "t", 0)}      # no room for it among the s
 # what is built on free ground: [width, depth, storeys]; squares have none
 SQUARES = [(12, 8, 0), (9, 7, 0), (12, 8, 0), (9, 7, 0), (9, 6, 0), (8, 6, 0)]
 BLOCKS = [(18, 7, 5), (13, 8, 4), (11, 6, 5), (14, 6, 3), (9, 6, 4), (8, 5, 3), (6, 5, 4), (7, 4, 2), (5, 4, 3), (4, 3, 2), (4, 3, 1), (3, 3, 1)]
+
+
+# what a station's own layout may build with instead ("houses")
+HOUSES = {
+    "": BLOCKS,
+    "rows": [(26, 5, 2), (18, 5, 2), (18, 5, 1), (12, 5, 2), (8, 4, 2), (6, 4, 2), (5, 4, 1), (4, 3, 1), (3, 3, 1)],                       # long low terraces
+    "towers": [(7, 7, 5), (6, 6, 5), (7, 6, 4), (6, 5, 4), (5, 5, 5), (5, 4, 4), (5, 4, 3), (4, 3, 2), (4, 3, 1), (3, 3, 1)],         # tall, apart
+    "sheds": [(16, 11, 1), (12, 9, 1), (18, 8, 2), (10, 7, 1), (8, 6, 2), (6, 5, 1), (4, 4, 1), (4, 3, 1), (3, 3, 1)],               # big flat works
+    "heap": [(6, 5, 3), (5, 4, 1), (7, 4, 4), (4, 4, 2), (5, 3, 5), (4, 3, 3), (3, 3, 2), (3, 3, 1)],                              # small ones, any height
+}
 
 
 def hidden(n):
@@ -135,8 +147,49 @@ def stack(ids, cols):
     return out, y - (AISLE if north else 0)
 
 
-def plan(shape):
-    p, m, trams = S.body(shape)
+def bodies(shape, _made={}):
+    if shape not in _made:
+        _made[shape] = S.body(shape)
+    return _made[shape]
+
+
+def inside(shape, x, y):
+    """A hall's shape: [half width, half depth, power], 2 being round, 8 square."""
+    a, b, n = shape
+    return (np.abs(x) / a) ** n + (np.abs(y) / b) ** n < 1
+
+
+def settle(hard, walk, shops, at):
+    """The nearest place to `at` where a hand-drawn group of shops fits: each
+    with two tiles of floor behind and in front; the street may come up to it."""
+    H, W = hard.shape
+    bad = hard | walk
+    ok = np.ones((H, W), bool)
+    for _, dx, dy, side in shops:
+        for b, x, y, w, h in ((bad, dx, dy - 2, SW, SD + 4), (hard, dx, dy + SD if side == "n" else dy - AISLE, SW, AISLE)):
+            f = fits(b, w, h)
+            q = np.zeros((H, W), bool)
+            r0, r1, c0, c1 = max(0, -y), min(H, f.shape[0] - y), max(0, -x), min(W, f.shape[1] - x)
+            q[r0:r1, c0:c1] = f[r0 + y:r1 + y, c0 + x:c1 + x]
+            ok &= q
+    ok = np.argwhere(ok)
+    if not len(ok):
+        return None
+    r, c = ok[int(np.argmin(np.hypot(ok[:, 0] - at[1], ok[:, 1] - at[0])))]
+    return int(r), int(c)
+
+
+def court_of(key):
+    """Where a station's landmark stands (deck_courts.gd COURTS)."""
+    src = open(os.path.join(V.REPO, "godot", "src", "stations", "deck_courts.gd")).read()
+    q = re.search(r'"%s": \["(\w+)", Vector2\((\d+), (\d+)\)\]' % key, src)
+    return int(q.group(2)), int(q.group(3))
+
+
+def plan(shape, key=""):
+    """The deck of a shape; with a key, that station's own layout of it (station_layouts.py)."""
+    own_ = OWN.LAYOUTS[key] if key else {}
+    p, m, trams = bodies(shape)
     d = S.SHAPES[shape]
     x0, y0 = float(p.X.min()), float(p.Y.min())
     W, H = int(np.ptp(p.X) / K) + 1, int(np.ptp(p.Y) / K) + 1
@@ -146,7 +199,8 @@ def plan(shape):
     deck = m[np.ix_(ii, jj)].T
     X, Y = np.meshgrid(xs, ys)
     tx, ty = d["tower"]
-    hall = np.hypot(X - tx, Y - ty) < HALL
+    hall_ = own_.get("hall", (HALL / K, HALL / K, 2))
+    hall = inside(hall_, (X - tx) / K, (Y - ty) / K)
     start = (int((ty - y0) / K), int((tx - x0) / K))
     inner = shrink(deck)
     inner &= reach(inner, start)              # the Claw's horns hang outside: closed
@@ -161,8 +215,16 @@ def plan(shape):
             on = (u > -9) & (u < L + 9)
             street |= on & (np.abs(v) < STREET)
             rail |= on & (np.abs(v) < K * 0.5)
+    lane = np.zeros_like(deck)
+    for pts, half in own_.get("lanes", []):       # its side streets, in tiles
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            n = max((bx - ax) ** 2 + (by - ay) ** 2, 1e-6)
+            u = np.clip((((X - x0) / K - ax) * (bx - ax) + ((Y - y0) / K - ay) * (by - ay)) / n, 0, 1)
+            lane |= np.hypot((X - x0) / K - ax - u * (bx - ax), (Y - y0) / K - ay - u * (by - ay)) < half
     street &= inner & ~hall
     hall &= inner
+    avenue = street.copy()
+    street |= lane & inner & ~hall
     walk = street | hall
     hard = ~inner
     marks = []
@@ -178,13 +240,31 @@ def plan(shape):
         w, h = int(round(a / K)), int(round(b / K))
         fp = np.zeros_like(deck)
         fp[r0:r0 + h, c0:c0 + w] = True
-        if (fp & (walk | ~inner)).any():
-            fp &= inner & ~walk
+        if (fp & (avenue | hall | ~inner)).any():
+            fp &= inner & ~avenue & ~hall
+        street &= ~fp
+        walk &= ~fp
         marks.append([MARKS[kind], c0, r0, w, h, fp])
         hard |= fp
     # ------------------------------------------------------------- shops
     shops, parts = {}, []
-    todo = [(n, SHOPS[n]) for n in ("ship", "yard", "food", "gear", "hub")]
+    todo = [(n, SHOPS[n]) for n in ("ship", "yard", "food", "gear", "hub")] if not key else []
+    if key:
+        cx, cy = court_of(key)
+        hard |= np.hypot((X - x0) / K - cx, (Y - y0) / K - cy) < COURT + 1.0      # the landmark's court stays as it is
+    for name, at_, near_ in own_.get("groups", []):
+        q = settle(hard, walk, at_, near_)
+        if q is None:
+            raise SystemExit("%s: no room for %s" % (key, at_))
+        r, c = q
+        off = math.hypot(c - near_[0], r - near_[1])
+        if off > 3:
+            print("  %s: %s stands %d tiles off, at %d, %d" % (key, at_[0][0], off, c, r))
+        for z, dx, dy, side in at_:
+            shops[z] = [c + dx, r + dy, side]
+            parts.append((DISTRICTS.index(name), r + dy - (0 if side == "n" else AISLE), c + dx, SW, SD + AISLE))
+        for _, dx, dy, side in at_:
+            hard[r + dy - (1 if side == "n" else AISLE):r + dy + SD + (AISLE if side == "n" else 1), c + dx:c + dx + SW] = True
     while todo:
         name, ids = todo.pop(0)
         want = WANT[shape][name]
@@ -246,7 +326,17 @@ def plan(shape):
     # the ground nobody needs the station's own mass: housing wall to wall,
     # tallest against the hull. The hull is true, the way round it is short.
     near = grow(walk | unit, 5)
-    for w, h, _ in SQUARES:
+    for cx, cy, w, h in own_.get("squares", []):
+        ok = np.argwhere(fits(~open_ | built, w, h))
+        if len(ok):
+            r, c = (int(v) for v in ok[int(np.argmin(np.hypot(ok[:, 0] + h / 2 - cy, ok[:, 1] + w / 2 - cx)))])
+            if math.hypot(c + w / 2 - cx, r + h / 2 - cy) > 6:
+                print("  %s: a square stands at %d, %d, not %d, %d" % (key, c + w / 2, r + h / 2, cx, cy))
+            built[r:r + h, c:c + w] = True
+            squares.append([c, r, w, h, int(own[r + h // 2, c + w // 2])])
+    if key and not any(q[2] >= 12 and q[3] >= 8 for q in squares):
+        raise SystemExit("%s: needs a square of 12 x 8 for festivals and cups" % key)
+    for w, h, _ in SQUARES if not own_.get("squares") else []:
         ok = np.argwhere(fits(~open_ | grow(built, 3), w, h))
         if len(ok):
             r, c = (int(v) for v in ok[int(np.argmin([rng.random() * 0.2 - near[r:r + h, c:c + w].mean() for r, c in ok]))])
@@ -255,7 +345,7 @@ def plan(shape):
     need = grow(walk, 4) | grow(unit, 4) | grow(mark, 3) | grow(built, 2) | yard
     rim = grow(~inner, 9)
     mass = np.zeros_like(deck)
-    for w, h, n in BLOCKS:
+    for w, h, n in HOUSES[own_.get("houses", "")]:
         hh = h + hidden(n)
         while True:
             ok = np.argwhere(fits(~inner | need | mass, w, hh))
@@ -269,10 +359,10 @@ def plan(shape):
     # yards between them that lead nowhere are roofed over
     walls = solid | ~inner
     wide = fits_at(~walls, 3)
-    lane = inner & ~need & ~mass & ~wide
-    solid |= lane & grow(mass, 2)
+    gap = inner & ~need & ~mass & ~wide
+    solid |= gap & grow(mass, 2)
     if not reach(~solid, start)[~solid & need].all():
-        solid &= ~lane
+        solid &= ~gap
     # everything you can stand on must be reached with room to pass
     free = ~grow_out(solid, 0)
     seen_ = reach(free, start)
@@ -290,7 +380,7 @@ def plan(shape):
     g[street] = "="
     g[hall] = "O"
     g[rail & street] = "-"
-    g[(lost | (lane & solid)) & (g != "#")] = "x"
+    g[(lost | (gap & solid)) & (g != "#")] = "x"
     docks = []
     for deg, x, y in d["docks"]:
         cs, sn = math.cos(math.radians(deg)), math.sin(math.radians(deg))
@@ -304,7 +394,7 @@ def plan(shape):
     lines = [[[round((a - x0) / K, 2), round((b - y0) / K, 2)] for a, b in t] for t in trams]
     return {"size": [W, H], "at": [round(x0, 1), round(y0, 1)], "tower": [round((tx - x0) / K, 2), round((ty - y0) / K, 2)],
             "shops": shops, "docks": docks, "marks": [q[:5] for q in marks], "blocks": blocks, "squares": squares, "trams": lines,
-            "rows": ["".join(r) for r in g]}
+            "rows": ["".join(r) for r in g], "hall": [round(v, 2) for v in hall_]}
 
 
 HEAD = '''extends RefCounted
@@ -339,7 +429,19 @@ def main():
     path = os.path.join(V.REPO, "godot", "src", "stations", "station_plans.gd")
     args = sys.argv[1:]
     folder = args.pop(args.index("--png") + 1) if "--png" in args else ""
-    want = [a for a in args if a != "--png"] or list(S.SHAPES)
+    want = [a for a in args if a != "--png"] or list(S.SHAPES) + list(OWN.LAYOUTS)
+    own = [a for a in want if a in OWN.LAYOUTS]
+    want = [a for a in want if a in S.SHAPES]
+    out = os.path.join(os.path.dirname(path), "layouts")
+    os.makedirs(out, exist_ok=True)
+    for key in own:
+        q = plan(OWN.LAYOUTS[key]["shape"], key)
+        q["shape"] = OWN.LAYOUTS[key]["shape"]
+        print(key, q["shape"], "blocks", len(q["blocks"]), "squares", len(q["squares"]))
+        if folder:
+            png(key, q, folder)
+        with open(os.path.join(out, key + ".json"), "w") as f:
+            f.write("{\n" + ",\n".join("%s: %s" % (json.dumps(k), json.dumps(v)) for k, v in q.items()) + "\n}\n")
     new = {}
     for s in want:
         new[s] = plan(s)

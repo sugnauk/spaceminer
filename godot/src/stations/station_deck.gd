@@ -96,7 +96,7 @@ static func dock_of(cls: String) -> int:
 ## The deck as its map needs it (area_map.gd), without the scene: you can look
 ## it up from the hangar below.
 static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ := false, key := "") -> Dictionary:
-	var pl: Dictionary = Courts.apply(Plans.PLANS[shape_], shape_, key)
+	var pl: Dictionary = Courts.apply(shape_, key)
 	var gr := Grid.new(int(pl.size[0]), int(pl.size[1]))
 	var legend := {"O": {"place": "Tower hall"}, "=": {}, "-": {}, "+": {}, "B": {"z": WALK_Z}, "M": {"z": WALK_Z}}
 	for k in DISTRICTS:
@@ -130,7 +130,7 @@ func make_plan() -> Dictionary:
 	shape = shape_of(g, region, int(opts.get("wi", g.S.current)))
 	ZOOM = 2.6                      # a step back: there is height to see here
 	homes = not OruunQuarter.floor_for(g, int(opts.get("wi", g.S.current)), bool(opts.get("home", false))).is_empty()
-	plan = Courts.apply(Plans.PLANS[shape], shape, str(g.db.systems[g.db.system_of(int(opts.get("wi", g.S.current)))].key))
+	plan = Courts.apply(shape, str(g.db.systems[g.db.system_of(int(opts.get("wi", g.S.current)))].key))
 	court = Courts.new(self)
 	lift_hint = "at your dock: your ship; press M for the map"
 	for r in plan.rows:
@@ -195,8 +195,8 @@ func _terrace(gr):
 			if ch(x, y) != "O":
 				continue
 			var d := Vector2(x + 0.5, y + 0.5) - tower
-			var r := d.length()
-			if r < 12.6 or r > 17.4:
+			var r := hall_ring(d)
+			if r < 0.62 or r > 0.855:
 				continue
 			var clear := absf(d.x) > 5.4 or d.y < 0.0       # the way to the lift doors
 			for dk in plan.docks:
@@ -205,6 +205,12 @@ func _terrace(gr):
 					clear = false
 			if clear:
 				gr.put(x, y, WALK_Z, "vx_int_dp_isle", "Tower hall")
+
+## How far out in the tower hall d (tiles from its middle) is: 1 at its wall.
+## A station's own layout says how wide, deep and square its hall is.
+func hall_ring(d: Vector2) -> float:
+	var h: Array = plan.get("hall", [20.36, 20.36, 2])
+	return pow(pow(absf(d.x) / float(h[0]), float(h[2])) + pow(absf(d.y) / float(h[1]), float(h[2])), 1.0 / float(h[2]))
 
 func ch(x: int, y: int) -> String:
 	return " " if y < 0 or y >= row_of.size() or x < 0 or x >= row_of[y].length() else row_of[y][x]
@@ -474,7 +480,8 @@ func _tower_hall():
 	var ring: Array = []
 	for k in range(40):
 		var a := k * TAU / 40.0
-		var q := tower + Vector2(cos(a), sin(a)) * 15.0
+		var way := Vector2(cos(a), sin(a))
+		var q := tower + way * 0.737 / hall_ring(way)
 		if FLOORS[0].grid.at(int(q.x), int(q.y)) == Grid.FLOOR and FLOORS[0].grid.height(q) > 1.0:
 			ring.append(at(0, q.x, q.y))
 	var i := 0
