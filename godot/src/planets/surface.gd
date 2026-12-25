@@ -169,7 +169,7 @@ func setup(game, o := {}):
 		gsite = site.duplicate()
 		gsite.kind = "lair"
 		gsite.lair = str(contract.named)
-	map = Gen.generate(gsite)
+	map = Gen.generate(Gen.wild_plans().as_left(gsite, g.get("story")))
 	map.seed = int(site.seed)
 	nofire = str(site.get("law", "")) == "nofire"
 	if contract.is_empty():

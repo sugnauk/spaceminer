@@ -24,7 +24,8 @@ extends "res://src/stations/deep_site.gd"
 ##
 ## The shape is a field (f()): so many tiles inside the wall, less than nothing
 ## outside it. Feet, eyes and walls all ask it, so nothing here follows the
-## tiles. Rooms and tunnels are the same every time, mirrored for half of the
+## tiles. There are two maps (m.map): the long nest (ROOMS) and the shell, wound
+## round its heart (SHELL). Each is the same every time, mirrored for half of the
 ## seeds; outlines, eggs, sleepers and what lies about change. What the
 ## nest gives away about its makers is in TOLD, a line a job. Models: art/voxel/pipeline/vharr_nest.py
 ## (vx_vn_*).
@@ -78,6 +79,38 @@ const LINKS := [
 	[9, 10, [Vector2(84.5, 58), Vector2(88, 62)], false],
 	[1, 8, [Vector2(34, 57.5), Vector2(37, 63)], false],
 	[8, 7, [Vector2(47, 62), Vector2(50.5, 55)], false]]
+## The second map, the shell: the same kinds of chamber wound round the heart.
+## The way in goes once round the outside and then once round the heart; the
+## doors are short cuts from one turn to the next. In the order of ROOMS.
+const SHELL := [
+	["The way in", Vector2(99, 52), Vector2(5.4, 5.0)],
+	["The brood bed", Vector2(22, 66), Vector2(7.6, 6.6)],
+	["The high brood", Vector2(32, 43), Vector2(7.2, 6.6)],
+	["The dry pocket", Vector2(13.5, 45), Vector2(4.4, 4.0)],
+	["The acid pool", Vector2(27, 18), Vector2(9.6, 8.2)],
+	["The royal chamber", Vector2(82, 44), Vector2(5.8, 5.2)],
+	["The vats", Vector2(58, 18), Vector2(10.2, 8.0)],
+	["The resting hall", Vector2(50, 64), Vector2(10.6, 7.6)],
+	["The bone pit", Vector2(62, 80), Vector2(4.8, 4.2)],
+	["The low brood", Vector2(80, 66), Vector2(7.2, 6.2)],
+	["The old wreck", Vector2(85, 21), Vector2(8.6, 6.4)],
+	["The heart", Vector2(55, 42), Vector2(10.6, 9.6)]]
+const SHELL_LINKS := [
+	[0, 9, [Vector2(95, 60), Vector2(89, 64)], false],
+	[9, 8, [Vector2(76, 75), Vector2(70, 79)], false],
+	[8, 1, [Vector2(48, 82), Vector2(33, 77)], false],
+	[1, 3, [Vector2(14, 58), Vector2(12.5, 51)], false],
+	[3, 4, [Vector2(12.5, 35), Vector2(17, 27)], false],
+	[4, 6, [Vector2(39, 13.5), Vector2(46, 13)], false],
+	[6, 10, [Vector2(69, 13.5), Vector2(75, 16)], false],
+	[10, 5, [Vector2(89, 31), Vector2(86, 38)], false],
+	[5, 7, [Vector2(75, 52), Vector2(67, 57)], false],
+	[7, 2, [Vector2(38, 57), Vector2(32, 51)], false],
+	[9, 7, [Vector2(71, 67.5), Vector2(64, 66.5)], true],
+	[1, 7, [Vector2(31, 67.5), Vector2(38, 66.5)], true],
+	[4, 2, [Vector2(30, 28), Vector2(32, 35)], true],
+	[6, 11, [Vector2(59, 27), Vector2(56, 32)], true],
+	[2, 11, [Vector2(38.5, 44), Vector2(43.5, 42.5)], true]]
 const TUNNEL_R := 1.6
 const FAR := 7.0                 # tiles from a wall at which nothing is left of the nest
 const EGGS_IN := {1: 4, 2: 4, 9: 4, 11: 1}
@@ -103,7 +136,6 @@ const NEAR_WAKE := 38.0          # walk this close to a sleeper and it stirs
 const BROOD_MAX := 9             # young ones about at once
 const CLUTCH_HP := 34.0
 
-const POOL_C := Vector2(44.5, 24.0)
 const POOL_R := Vector2(5.0, 3.7)
 const SURGE := 1.62              # how far out of its bed the gland sends it
 const SURGE_WARN := 1.6
@@ -130,6 +162,9 @@ const WORK := Color(1.0, 0.76, 0.48)
 const ROOM_COL := [WORK, AMBER, AMBER, BLOOD, BILE, AMBER, VIOLET, DUSK, BLOOD, AMBER, Color(0.5, 0.78, 1.0), BLOOD, BLOOD]
 const CREW := ["Marlow Reyes", "Ines Tamm", "Piet Aldous", "Hana Sorrel", "Joss Whitlock", "Dev Okafor"]
 
+var halls: Array = ROOMS          # this map's chambers and tunnels
+var links: Array = LINKS
+var pool_c := Vector2(44.5, 24.0)
 var field := PackedFloat32Array()        # f() at every half tile
 var fw := 0
 var fh := 0
@@ -191,13 +226,13 @@ func _grow():
 	field.fill(-FAR)
 	var owner := PackedInt32Array()          # the room each half tile belongs to
 	owner.resize(fw * fh)
-	owner.fill(ROOMS.size())
+	owner.fill(halls.size())
 	var best := PackedFloat32Array()
 	best.resize(fw * fh)
 	best.fill(-0.7)
-	for i in range(ROOMS.size()):
-		var c := at(ROOMS[i][1].x, ROOMS[i][1].y) / T
-		var r: Vector2 = ROOMS[i][2]
+	for i in range(halls.size()):
+		var c := at(halls[i][1].x, halls[i][1].y) / T
+		var r: Vector2 = halls[i][2]
 		var dc := dice("room%d" % i)
 		var a := [dc.randf() * TAU, dc.randf() * TAU, dc.randf() * TAU]
 		for y in range(maxi(0, floori((c.y - r.y - FAR) * 2)), mini(fh, ceili((c.y + r.y + FAR) * 2) + 1)):
@@ -211,9 +246,9 @@ func _grow():
 				if v > best[k]:
 					best[k] = v
 					owner[k] = i
-	for li in range(LINKS.size()):
-		var l: Array = LINKS[li]
-		var pts: Array = [ROOMS[l[0]][1]] + (l[2] as Array) + [ROOMS[l[1]][1]]
+	for li in range(links.size()):
+		var l: Array = links[li]
+		var pts: Array = [halls[l[0]][1]] + (l[2] as Array) + [halls[l[1]][1]]
 		var run: Array = []
 		for i in range(pts.size() - 1):
 			for k in range(7):
@@ -243,12 +278,12 @@ func _grow():
 
 ## How deep into a room (tiles; less than nothing outside it).
 func room_depth(i: int, p: Vector2) -> float:
-	var q := (p - at(ROOMS[i][1].x, ROOMS[i][1].y)) / T
-	var l := (q / (ROOMS[i][2] as Vector2)).length()
+	var q := (p - at(halls[i][1].x, halls[i][1].y)) / T
+	var l := (q / (halls[i][2] as Vector2)).length()
 	return q.length() * (1.0 / l - 1.0) if l > 0.01 else 4.0
 
 func mid(i: int) -> Vector2:
-	return at(ROOMS[i][1].x, ROOMS[i][1].y)
+	return at(halls[i][1].x, halls[i][1].y)
 
 ## A place in room i, off its middle by so many tiles.
 func in_room_at(i: int, x: float, y: float) -> Vector2:
@@ -260,11 +295,17 @@ func generate():
 	side = "vharr"
 	mw = 114
 	mh = 77
+	if second():
+		halls = SHELL
+		links = SHELL_LINKS
+		pool_c = Vector2(27, 18.5)
+		mw = 114
+		mh = 93
 	flip = int(mission.seed) % 2 == 1
 	bs = {"name": "the hole you cut", "hall": "#5c2430", "theme": "nest", "posts": []}
 	vox.set_tint(RUST_SLOT, Color(str(bs.hall)))
 	gr = Grid.new(mw, mh)
-	names = ROOMS.map(func(r): return r[0]) + [TUNNELS]
+	names = halls.map(func(r): return r[0]) + [TUNNELS]
 	_grow()
 	settle(names)
 	for i in range(names.size()):
@@ -280,7 +321,7 @@ func generate():
 	player.p = hatch + Vector2(-24 if flip else 24, 40)
 	for r in runs:
 		for i in range(r.size() - 1):
-			if range(ROOMS.size()).all(func(k): return room_depth(k, r[i]) < 3.2):
+			if range(halls.size()).all(func(k): return room_depth(k, r[i]) < 3.2):
 				lanes.append([r[i], r[i + 1]])
 	_floor()
 	_shell()
@@ -363,6 +404,8 @@ func _shell():
 			var p := Vector2(x + r.randf_range(-7, 7), y + r.randf_range(-6, 6))
 			x += 26.0
 			var d := -f(p)
+			if second() and ((p / T - at(56, 45) / T) / Vector2(36, 31)).length() < 1.0:
+				d = minf(d, 3.2)                 # between the turns it is solid
 			if d < 0.95 or d > FAR - 0.35:
 				continue
 			var top := minf(_clear_h(p + Vector2(0, -10)) * 0.92 + 3.0, 34.0 + 12.0 * minf(d, 2.4) + r.randf_range(-5, 5))
@@ -386,15 +429,15 @@ func _haze_mesh() -> Array:
 # --------------------------------------------------------------------- doors
 
 func _doors():
-	for i in range(LINKS.size()):
-		if not LINKS[i][3]:
+	for i in range(links.size()):
+		if not links[i][3]:
 			continue
 		var run: Array = runs[i]
 		var best := -INF
 		var at_i := 1
 		for k in range(1, run.size() - 1):
 			var v := INF
-			for m in range(ROOMS.size()):
+			for m in range(halls.size()):
 				v = minf(v, -room_depth(m, run[k]))
 			if v > best:
 				best = v
@@ -479,7 +522,7 @@ func see_r() -> float:
 # ------------------------------------------------------------------ the acid
 
 func _pool_bed():
-	var c := at(POOL_C.x, POOL_C.y)
+	var c := at(pool_c.x, pool_c.y)
 	var r := dice("pool")
 	var y := -POOL_R.y * T
 	while y <= POOL_R.y * T:
@@ -506,7 +549,7 @@ var bile_mat: ShaderMaterial
 ## The pool is drawn live over the baked floor: it rolls, bubbles and spits.
 func sea_material() -> ShaderMaterial:
 	if bile_mat == null:
-		var c := at(POOL_C.x, POOL_C.y)
+		var c := at(pool_c.x, pool_c.y)
 		bile_mat = load("res://src/art/liquid.gd").floor_material().duplicate()
 		bile_mat.set_shader_parameter("bile", Vector4(c.x, c.y, POOL_R.x * T, POOL_R.y * T))
 	return bile_mat
@@ -516,7 +559,7 @@ func _pool_wave(a: float) -> float:
 
 ## Is p in the pool, were it k times its size?
 func pool_at(p: Vector2, k := 1.0) -> bool:
-	var q := (p - at(POOL_C.x, POOL_C.y)) / T / POOL_R
+	var q := (p - at(pool_c.x, pool_c.y)) / T / POOL_R
 	return q.length() < k * _pool_wave(q.angle())
 
 func in_acid(p: Vector2) -> bool:
@@ -529,7 +572,7 @@ func _step_acid(dt: float):
 		var u: float = float(surge.t) - SURGE_WARN
 		surge.k = 1.0 if u < 0.0 else 1.0 + (SURGE - 1.0) * minf(1.0, u * 2.2) * clampf((SURGE_T - u) * 1.4, 0.0, 1.0)
 		if u >= 0.0 and u - dt < 0.0:
-			feel.sound("acid_splash", feel.far_db(at(POOL_C.x, POOL_C.y), 0.0))
+			feel.sound("acid_splash", feel.far_db(at(pool_c.x, pool_c.y), 0.0))
 		if u > SURGE_T:
 			surge.t = -1.0
 			surge.k = 1.0
@@ -537,9 +580,9 @@ func _step_acid(dt: float):
 	if acid_t > 0.0:
 		return
 	acid_t = 0.25
-	if visible_at(at(POOL_C.x, POOL_C.y), 330.0) and rng.randf() < 0.8:
+	if visible_at(at(pool_c.x, pool_c.y), 330.0) and rng.randf() < 0.8:
 		var a := rng.randf() * TAU                          # it fumes
-		acts.smoke(at(POOL_C.x, POOL_C.y) + Vector2(cos(a) * POOL_R.x, sin(a) * POOL_R.y) * T * sqrt(rng.randf()) * 0.85 * float(surge.k), 6.0, rng.randf_range(1.2, 1.8))
+		acts.smoke(at(pool_c.x, pool_c.y) + Vector2(cos(a) * POOL_R.x, sin(a) * POOL_R.y) * T * sqrt(rng.randf()) * 0.85 * float(surge.k), 6.0, rng.randf_range(1.2, 1.8))
 	if in_acid(player.p):
 		hurt_player(ACID_DMG * 0.25 * (0.8 + 0.12 * tier_n()), player.p + Vector2(0, 1), true)
 	for a in allies:
@@ -565,8 +608,8 @@ func build_nav():
 				walk_astar.set_point_solid(c, true)
 				astar.set_point_solid(c, true)
 	for grid in [astar, walk_astar]:
-		var lo := nav_cell(at(POOL_C.x, POOL_C.y) - POOL_R * T * 1.2)
-		var hi := nav_cell(at(POOL_C.x, POOL_C.y) + POOL_R * T * 1.2)
+		var lo := nav_cell(at(pool_c.x, pool_c.y) - POOL_R * T * 1.2)
+		var hi := nav_cell(at(pool_c.x, pool_c.y) + POOL_R * T * 1.2)
 		for x in range(lo.x, hi.x + 1):
 			for y in range(lo.y, hi.y + 1):
 				if pool_at(nav_centre(Vector2i(x, y)), 1.12):
@@ -954,7 +997,7 @@ func _job():
 		"map":
 			for i in [2, 4, 7, 6, 9]:
 				var p := in_room_at(i, {2: 0.0, 4: 6.6, 7: 0.0, 6: 4.6, 9: 0.4}[i], {2: 0.4, 4: 0.6, 7: 1.0, 6: 2.8, 9: 0.6}[i])
-				use("sensor", p, 1.3, "Set a sensor", "Setting it", {"at": p + Vector2(0, -12), "mark": true, "place": ROOMS[i][0], "read": -1.0})
+				use("sensor", p, 1.3, "Set a sensor", "Setting it", {"at": p + Vector2(0, -12), "mark": true, "place": halls[i][0], "read": -1.0})
 		"egg" when mission.has("carry"):          # somebody's own, planted in the best room
 			var p := in_room_at(5, 0.0, -1.4)
 			covers.append(Rect2(p - Vector2(16, 10), Vector2(32, 20)))
@@ -1177,11 +1220,11 @@ func free_at(p: Vector2, sz: Vector2, place: String, gap := 15.0) -> bool:
 			return false
 	if sz.x == 44.0 and [-24.0, 0.0, 24.0].any(func(x): return f(p + Vector2(x, 28)) < 0.8):
 		return false                         # a clutch: room to kneel at it
-	if place == ROOMS[4][0] and pool_at(p, 1.0 + (sz.x * 0.5 + 16.0) / (POOL_R.y * T)):
+	if place == halls[4][0] and pool_at(p, 1.0 + (sz.x * 0.5 + 16.0) / (POOL_R.y * T)):
 		return false
-	if place == ROOMS[0][0] and p.distance_to(hatch + Vector2(0, 20)) < 70.0:
+	if place == halls[0][0] and p.distance_to(hatch + Vector2(0, 20)) < 70.0:
 		return false
-	return super(p, sz, place, gap)
+	return super(p, sz, place, maxf(gap, 22.0) if sz.x == 44.0 else gap)
 
 func _dress():
 	var cut := hatch + Vector2(0, -34)
@@ -1220,7 +1263,7 @@ func _dress():
 			statics.append(["vx_vn_vein" + ["", "_v2", "_v3"][r.randi() % 3], (run[i] as Vector2) + d.orthogonal().normalized() * r.randf_range(-14, 14), d.angle(), RUST_SLOT, -0.6, -8900.0])
 			if i % 8 == 1:
 				lamps.append(run[i])
-	for i in range(ROOMS.size()):
+	for i in range(halls.size()):
 		for k in range(3 + int(rooms[i].get_area() / 60)):
 			var p := _in_place(i)
 			if f(p) > 1.4 and not (i == 4 and pool_at(p, 1.5)) and p.distance_to(hatch) > 70.0:
@@ -1319,8 +1362,8 @@ func lamp_light(i: int, p: Vector2) -> Array:
 
 func paint_light(lm):
 	lm.pool(hatch, T * 3.6, WORK, 0.95)
-	if _lit(at(POOL_C.x, POOL_C.y)):
-		lm.pool(at(POOL_C.x, POOL_C.y), T * 6.6, BILE, 0.85)
+	if _lit(at(pool_c.x, pool_c.y)):
+		lm.pool(at(pool_c.x, pool_c.y), T * 6.6, BILE, 0.85)
 	if not stopped:
 		lm.pool(heart_p, T * 6.5, BLOOD, 0.9)
 	for v in vats:
@@ -1347,7 +1390,7 @@ func stage(what: String) -> Vector2:
 			return c.p + Vector2(30, 46)
 		"surge":
 			surge = {"t": SURGE_WARN + 0.5, "cd": SURGE_CD, "k": 1.0}
-			return at(POOL_C.x, POOL_C.y) + Vector2(0, 172)
+			return at(pool_c.x, pool_c.y) + Vector2(0, 172)
 		"open", "awake":
 			if what == "awake":
 				raise_alarm()
@@ -1457,7 +1500,7 @@ func _draw_heart(v):
 
 ## Acid out of its bed: a ring of it that goes as far as it burns.
 func _draw_surge(v):
-	var c := at(POOL_C.x, POOL_C.y)
+	var c := at(pool_c.x, pool_c.y)
 	if float(surge.t) < 0.0 or not visible_at(c, 330.0):
 		return
 	if float(surge.t) < SURGE_WARN:

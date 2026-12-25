@@ -124,6 +124,8 @@ static func dev_mission(g, base: Dictionary) -> Dictionary:
 				base.wild_kind = args[i + 1]
 			"--g-sv":
 				base.sv = args[i + 1]
+			"--g-map":              # 0 or 1: which of a big mission's two maps
+				base.map = int(args[i + 1])
 	base.desc = str(base.get("desc", ""))
 	return base
 
