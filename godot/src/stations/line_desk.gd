@@ -1,7 +1,7 @@
 extends "res://src/stations/char_panels.gd".Base
 ## The desk of a station of the old freight line (line_deck.gd). The Works: what
 ## to do to which of your ships. The Trade House: the ore it brings home for
-## you. Both: what the line earns. Rules: galaxy/old_line.gd.
+## you. The Gatehouse: its boats, its beds and the last find it heard of. All: what the line earns. Rules: galaxy/old_line.gd.
 
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -13,7 +13,7 @@ var part := ""                  # the upgrade picked
 
 func _init(game, r):
 	line = r.line
-	tab = "ore" if line == "trade" else "yard"
+	tab = {"trade": "ore", "gate": "help"}.get(line, "yard")
 	super(game, r)
 
 func leave_text() -> String:
@@ -29,7 +29,7 @@ func standing() -> String:
 	return "Open to everybody" if g.line.way(line) == 0 else "Yours alone"
 
 func kiosk_tabs() -> Array:
-	return [["ore", "YOUR ORE"] if line == "trade" else ["yard", "YOUR SHIPS"], ["line", "THE LINE"]]
+	return [{"trade": ["ore", "YOUR ORE"], "gate": ["help", "HELP"]}.get(line, ["yard", "YOUR SHIPS"]), ["line", "THE LINE"]]
 
 func kiosk_tab() -> String:
 	return tab
@@ -49,6 +49,8 @@ func rebuild():
 		_line()
 	elif line == "trade":
 		_ore()
+	elif line == "gate":
+		_help()
 	else:
 		_yard()
 
@@ -119,6 +121,35 @@ func _ore():
 	if g.cbay.used("base") >= g.cbay.cells("base"):
 		box.add_child(para("The bay is full, so the boats wait. Nothing is lost.", Color("#ffb060")))
 	box.add_child(para("Brought home so far: %s units." % g.fmt(int(g.line.st().get("hauled", 0))), Style.DIM))
+
+func _help():
+	_caps("YOU AND YOUR CREW")
+	var pens: int = int(g.personal.st().medpens)
+	var hurt: Array = g.line.hurt_crew()
+	box.add_child(para("%d of %d health shots on your belt. %s" % [pens, int(g.personal.MEDPEN_MAX), "Nobody in your crew is hurt." if hurt.is_empty() else "Hurt: %s." % ", ".join(hurt.map(func(c): return str(c.name)))], Style.TEXT))
+	var why: String = g.line.patch_lock()
+	action("Patch everybody up: free", func():
+		if g.line.patch_up():
+			g.audio.play("purchase", Vector2.ZERO, -4.0)
+			g.notify("Patched up, and your belt is full", Color("#8fe07a"))
+		rebuild(), why != "", why)
+	_caps("THE BOATS")
+	box.add_child(para("When you are losing a fight, %s come to you, wherever you are. The rescue ship closes your hull while it flies beside you." % ("two boats" if g.line.boats() == 2 else "three boats"), Style.TEXT))
+	var w: float = g.line.boats_wait()
+	box.add_child(para("They are in their houses, fuelled and ready." if w <= 0.0 else "Just back from a call. Ready again in %d minutes." % ceili(w / 60.0), Color("#8fe07a") if w <= 0.0 else Style.DIM))
+	_caps("WHAT SHE HEARD")
+	var q: Dictionary = g.line.tip()
+	if q.is_empty():
+		box.add_child(para("Nothing yet. When somebody lets slip where something rare lies, she calls you and marks it on your chart.", Style.DIM))
+		return
+	var si: int = g.db.system_of(int(q.wi))
+	box.add_child(para("%s off %s, in %s. Nobody else has been there." % [g.line.tip_name(q), str(g.db.planets[int(q.wi)].name), str(g.db.systems[si].name)], Style.WHITE))
+	var here: bool = si == g.db.system_of(int(g.S.current))
+	action("Plot a course", func():
+		g.galaxy.plan_dest(si)
+		g.audio.play("tick", Vector2.ZERO)
+		g.notify("Course plotted to %s" % str(g.db.systems[si].name), accent())
+		rebuild(), here, "It is in this system")
 
 ## A row was picked: the list stays where it was.
 func _again():

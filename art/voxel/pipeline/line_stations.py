@@ -1,7 +1,7 @@
 """The stations of the old freight line from space, shut and open.
 Built on warbases.py's Mother, but smaller: each has to stay under 40 MB of
 graphics memory (width x height x layers x 4 bytes), for phones.
-    python3 line_stations.py [works trade works_slip works_round works_frame] [--shut | --open]
+    python3 line_stations.py [works trade gate works_slip works_round works_frame] [--shut | --open]
 
 vx_line_<name>_<shut|open>_0..n   the pieces, harbour mouth at +x
 vx_line_<name>_<shut|open>.json   harbour, solid parts, lights
@@ -660,7 +660,132 @@ def trade(state, cut=False):
     return b
 
 
-ALL = {"works": works, "trade": trade, "works_slip": works_slip, "works_round": works_round, "works_frame": works_frame}
+# ----------------------------------------------------------- The Gatehouse
+
+def dish(b, cx, cy, r, z, deep=12, skin="white2", lean=0.0):
+    """A radio dish looking up: ribbed bowl, rim, a horn on three legs."""
+    x, y = b.x, b.y
+    d = np.hypot(x - cx, y - cy); a = np.arctan2(y - cy, x - cx)
+    m = d < r
+    b.slab(b.disc(cx, cy, r * 0.3), z - 10, z + 1, "steel2", rim="hazard")
+    b.raise_to(m, z, z + 2 + deep * (d / r) ** 2, "ter_conc2")
+    b.top(m, skin)
+    b.top(m & (np.mod(a * 12 / np.pi, 2) < 0.14 + 1.2 / np.maximum(d, 4)), "steel2")
+    for q in (0.38, 0.7):
+        b.top(m & (np.abs(d - r * q) < 0.7), "steel2")
+    b.top(m & (d > r - 2), "blue")
+    b.top(m & (d > r - 1.1) & (np.mod(a * 10 / np.pi, 2) < 0.12), "lamp_amber")
+    for k in range(3):
+        an = k * 2.094 + 0.5
+        for q in np.linspace(0.05, 0.96, 40):
+            px, py = cx + np.cos(an) * r * q, cy + np.sin(an) * r * q
+            zz = z + deep + 14 - 13 * q
+            p = b.disc(px, py, 0.9)
+            b.g[p, int(zz):int(zz) + 2] = V.M["steel2"]
+    b.slab(b.disc(cx, cy, 3.4), z + deep + 9, z + deep + 17, "steel2", rim="lamp_amber")
+
+
+def cross(b, cx, cy, s, z=None):
+    """The hospital's mark, green on white."""
+    x, y = b.x, b.y
+    m = b.disc(cx, cy, s * 1.55)
+    b.top(m, "white2"); b.top(m & (np.hypot(x - cx, y - cy) > s * 1.38), "teal")
+    b.top((np.abs(x - cx) < s * 0.32) & (np.abs(y - cy) < s) | (np.abs(y - cy) < s * 0.32) & (np.abs(x - cx) < s), "atlas_green")
+
+
+def ward(b, x0, x1, y0, y1, z0, z1):
+    """A hospital wing: white, a glazed ridge, a row of lit windows."""
+    m = b.rect(x0, x1, y0, y1)
+    b.slab(m, z0, z1, "white2", rim="steel2")
+    s = m & (b.y < y0 + 1.2)
+    b.g[s & (np.mod(b.x - x0, 7) > 2), z0 + (z1 - z0) // 2:z1 - 4] = V.M["window"]
+    b.g[m & ~b.inset(m, 1), z1 - 3:z1 - 2] = V.M["teal"]
+    r = b.rect(x0 + 5, x1 - 5, (y0 + y1) / 2 - 4, (y0 + y1) / 2 + 4)
+    b.slab(r, z1, z1 + 4, "steel2", top="glass", rim="ter_conc")
+    b.top(b.inset(r, 1) & (np.mod(b.x, 6) < 1), "gunmetal")
+    b.top(b.inset(r, 1) & (np.mod(b.x, 18) < 5), "window")
+
+
+def beacon(b, cx, cy, z0, z1, r=9):
+    """A lighthouse: a banded shaft and a great lamp under a cap."""
+    x, y = b.x, b.y
+    d = np.hypot(x - cx, y - cy)
+    b.slab(d < r + 6, z0, z0 + 6, "ter_conc", rim="steel")
+    b.slab(d < r, z0 + 6, z1 - 12, "white2")
+    for z in range(z0 + 10, z1 - 14, 12):
+        b.g[d < r, z:z + 5] = V.M["blue"]
+    b.slab(d < r + 3, z1 - 12, z1 - 9, "steel2", rim="hazard")
+    b.slab(d < r, z1 - 9, z1 - 1, "lamp_amber")
+    a = np.arctan2(y - cy, x - cx)
+    b.g[(d < r + 0.8) & (d > r - 1.5) & (np.mod(a * 6 / np.pi, 2) < 0.3), z1 - 9:z1] = V.M["steel2"]
+    b.slab(d < r * 0.62, z1 - 1, z1 + 3, "ter_conc", rim="blue")
+    b.slab(d < 2, z1 + 3, z1 + 6, "steel2")
+
+
+def gate(state, cut=False):
+    """The Gatehouse, a harbour of refuge: two curved arms round the berth, a
+    lamp at the mouth, dishes at the head, the hospital on the north arm and
+    the boat houses on the south one. Cut, what stands on its deck is left to
+    line_decks.py."""
+    b = Line(833, sy=284)
+    x, y = b.x, b.y
+    cx, cy = 20.0, -6.0
+    d = np.hypot((x - cx) * 0.72, y - cy)
+    a = np.arctan2(y - cy, (x - cx) * 0.72)
+    arc = (d < 124) & (d > 82) & (np.abs(a) > 0.55)
+    b.body(arc, 18)
+    b.top(arc & (np.abs(d - 116) < 1.8), "blue")
+    b.slab(arc & (d > 119.5), 18, 26, "ter_conc2", rim="steel")          # the sea wall
+    b.top(arc & (d > 119.5) & (np.mod(a * 44 / np.pi, 2) < 0.12), "lamp_amber")
+    for s in (-1, 1):                                                    # a round head at the end of each arm
+        hx, hy = cx + np.cos(0.55) * 103 / 0.72, cy + np.sin(0.55 * s) * 103
+        q = np.hypot(x - hx, y - hy)
+        b.slab(q < 32, 4, 20, "ter_conc", rim="steel2")
+        b.top((q < 29) & (q > 26), "blue")
+        if s > 0 and not cut:
+            beacon(b, hx, hy, 20, 70, 12)
+        elif s < 0:
+            b.slab(q < 20, 20, 32, "ter_conc2", rim="blue")
+            b.pad(hx, hy, 17, 32, "hdeck", "hazard", "lamp_white")
+    # the berth between them, on struts, its floor open to space at the head
+    dy, half = -6.0, 40
+    berth(b, -112, 206, dy, half, 60)
+    v = np.abs(y - dy)
+    bay = np.mod(x + 112, 34)
+    hole = b.rect(-108, 24, dy - half, dy + half) & (bay > 7) & (v > 11) & (v < 32)
+    b.g[hole] = 0
+    b.slab(hole & (np.abs(np.abs(bay - 20.5) - (v - 11) * 0.6) < 1.5), 5, 8, "steel2")
+    for xx in (-70, -10, 50):
+        for s in (-1, 1):
+            b.girder((xx, dy + s * half), (xx, dy + s * 84), 4, 5, 12, "steel2", "lamp_amber")
+
+    def on(an, r=102):
+        return cx + np.cos(an) * r / 0.72, cy + np.sin(an) * r
+
+    px, py = on(np.pi)
+    b.slab(b.disc(px, py, 36), 16, 20 if cut else 38, "ter_conc", rim="steel")
+    b.top(b.disc(px, py, 33) & ~b.disc(px, py, 30), "blue")
+    if not cut:
+        dish(b, px, py, 33, 46, 12)
+        for an in (2.42, -2.42):
+            dish(b, *on(an), 17, 30, 7)
+        ward(b, -62, 26, 82, 108, 18, 34)
+        cross(b, 44, 96, 9)
+        for k in range(3):                                               # the boat houses
+            x0 = -58 + k * 42
+            b.shed(x0, x0 + 34, -120, -96, 18, 30, stripe=True)
+            b.top(b.rect(x0 + 4, x0 + 30, -95, -85) & (np.mod(x, 6) < 3), "hazard")
+        b.tower(74, 92, 18, 54, 8)
+    b.girder((-164, 0), (-216, 0), 5, 8, 14, "steel2", "lamp_red")
+    for s in (-1, 1):
+        b.slab(b.rect(-206, -200, *sorted((s * 4, s * 74))), 9, 13, "steel2")
+        b.solar(-222, -184, *sorted((s * 10, s * 74)), 12)
+    b.ports([12, 15, 22], ("ter_conc", "ter_conc2", "steel2"), "window", "window_dim", every=4)
+    b.done("gate", state, (206, 60, dy, half, 9))
+    return b
+
+
+ALL = {"works": works, "trade": trade, "gate": gate, "works_slip": works_slip, "works_round": works_round, "works_frame": works_frame}
 
 if __name__ == "__main__":
     names = [a for a in sys.argv[1:] if not a.startswith("--")] or list(ALL)

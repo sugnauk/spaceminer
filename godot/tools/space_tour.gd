@@ -60,6 +60,9 @@ const SPOTS := {
 	"works_mouth": ["", "works+", Vector2(760, 126), 0.8],
 	"trade": ["", "trade", Vector2(0, 0), 0.75],
 	"trade_open": ["", "trade+", Vector2(0, 0), 0.75],
+	"gate": ["", "gate", Vector2(180, 18), 0.75],
+	"gate_open": ["", "gate+", Vector2(180, 18), 0.75],
+	"gate_mouth": ["", "gate+", Vector2(560, 18), 0.8],
 	"trade_mouth": ["", "trade+", Vector2(660, 126), 0.8],
 	"job_lift": ["", "job:lift", Vector2(96, 70), 1.3],          # Splitrock's jobs (careers/side_jobs.gd)
 	"job_tow": ["", "job:lift+", Vector2(-160, 170), 1.3],

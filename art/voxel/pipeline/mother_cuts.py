@@ -66,5 +66,5 @@ def cut(kind, f):
 
 
 if __name__ == "__main__":
-    for a in sys.argv[1:] or [k + "_" + f for k in ("mother", "warbase") for f in ("concord", "vharr", "rust")] + ["den_kitchens", "den_split", "den_liner", "line_works", "line_trade"]:
+    for a in sys.argv[1:] or [k + "_" + f for k in ("mother", "warbase") for f in ("concord", "vharr", "rust")] + ["den_kitchens", "den_split", "den_liner", "line_works", "line_trade", "line_gate"]:
         cut(*a.split("_"))

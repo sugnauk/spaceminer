@@ -285,6 +285,9 @@ def board(lit=1):
         m.box(x - 5, 0, z - 9, x + 5, 1, z - 6, "ivory2")
     if lit > 1:                                                # and the second one's lane
         line3(m, (0, 0.8, 38), (0, 0.8, 17), "lamp_green_dim", r=0.8)
+    if lit > 2:
+        line3(m, (44, 0.8, 30), (44, 0.8, 14), "lamp_green_dim", r=0.8)
+        line3(m, (44, 0.8, 14), (0, 0.8, 14), "lamp_green_dim", r=0.8)
     line3(m, (-44, 0.8, 30), (-44, 0.8, 14), "lamp_green_dim", r=0.8)      # the lane home
     line3(m, (-44, 0.8, 14), (0, 0.8, 14), "lamp_green_dim", r=0.8)
     m.box(-3, -1, 11, 5, 1, 17, "gold")
@@ -652,8 +655,265 @@ def counter():
 TRADE = dict({"silo_" + k: (lambda k=k: silo(k)) for k in ORE}, heap=heap, belt=belt, spout=spout, wagon=wagon, ledgers=ledgers, scales=scales, counter=counter, board_2=lambda: board(2))
 
 
+# ----------------------------------------------------------- The Gatehouse
+
+def lens():
+    """The harbour light, seen from the gallery round it: a lamp as tall as a
+    house behind rings of cut glass, on a bath it turns in."""
+    m = V.Model(86, 82, 92)
+    q8 = 0.72                                                  # of the drawing's size
+    X, Y = K.xy(m)
+    d = np.hypot(X, Y * 1.06) / q8
+    a = np.arctan2(Y, X)
+    KI.disc_slab(m, 0, 0, 37.4, 0, 2, "gunmetal")
+    m.g[(d < 50) & (d > 44), 3:8] = M[BODY]
+    m.g[(d < 50) & (d > 48.6), 5:7] = M[TRIM]
+    m.g[(d < 50) & (d > 44) & (np.mod(a * 16 / math.pi, 2) < 0.2), 8] = M["hazard"]
+    m.g[(d < 44), 3] = M["hdeck3"]
+    KI.disc_slab(m, 0, 0, 24.5, 2, 11, "steel2")                 # the bath
+    KI.disc_slab(m, 0, 0, 25.2, 10, 12, "brass")
+    KI.disc_slab(m, 0, 0, 21.6, 12, 18, BODY2)
+    KI.disc_slab(m, 0, 0, 22.2, 14, 15, TRIM)
+    KI.disc_slab(m, 0, 0, 6.5, 18, 74, "lamp_amber")             # the lamp in the middle
+    KI.disc_slab(m, 0, 0, 3.6, 18, 75, "lamp_white")
+    for z in range(19, 74):                                    # glass, ring over ring, fattest at its waist
+        k = (z - 19) % 7
+        r = 18 + 9 * math.sin(math.pi * (z - 17) / 58.0) + (1.6 - abs(k - 3) * 0.7)
+        ring = (d < r) & (d > r - 3.2)
+        q = np.mod(a * 6 / math.pi + 0.2, 2)
+        m.g[ring & (q > 0.14), z] = M[["glass", "white2", "lamp_amber", "lamp_white", "lamp_amber", "white2", "glass"][k]]
+        m.g[ring & (q <= 0.14), z] = M["brass"]
+    for z in (17, 45, 73):
+        r = 19 + 9 * math.sin(math.pi * (z - 16) / 58.0)
+        m.g[(d < r + 1.6) & (d > r - 2), z:z + 2] = M["brass"]
+    KI.disc_slab(m, 0, 0, 15.8, 74, 78, "brass")
+    KI.disc_slab(m, 0, 0, 12.2, 78, 82, BODY2)
+    KI.disc_slab(m, 0, 0, 12.7, 79, 81, TRIM)
+    KI.disc_slab(m, 0, 0, 4.3, 82, 87, "steel2")
+    for i in range(12):                                        # the rail round it
+        q = i * math.tau / 12
+        x, y = 34 * math.cos(q), 34 * math.sin(q) / 1.06
+        m.box(x - 1, y - 1, 7, x + 1, y + 1, 18, "bare_metal")
+    m.g[(d < 47.8) & (d > 46.2), 17:19] = M["brass"]
+    m.box(18, -26, 3, 27, -18, 14, "gunmetal2")                # what turns it
+    KI.disc_slab(m, 22, -22, 5, 14, 17, MOVES)
+    return done(m, 240, dapple=0.06)
+
+
+def ear():
+    """The listening table: the lanes for six jumps round in light, a mast up
+    the middle that every dish on the roof runs down to, headphones on hooks."""
+    m = V.Model(124, 116, 96)
+    X, Y = K.xy(m)
+    d = np.hypot(X, Y * 1.06)
+    a = np.arctan2(Y, X)
+    KI.disc_slab(m, 0, 0, 50, 0, 2, "gunmetal")
+    m.g[(d < 46) & (d > 24), 2:16] = M[BODY]
+    m.g[(d < 46) & (d > 44.6), 6:9] = M[TRIM]
+    m.g[(d < 46) & (d > 44.6) & (np.mod(a * 12 / math.pi, 2) < 0.12), 2:16] = M["steel2"]
+    m.g[(d < 49) & (d > 38), 16:18] = M["white2"]
+    m.g[(d <= 38) & (d > 14), 15] = M["corv_navy"]
+    for r in (20, 27, 34):
+        m.g[(np.abs(d - r) < 0.6), 16] = M["blue"]
+    rnd = random.Random(8)
+    pts = []
+    for i in range(15):                                        # stations, and the lanes between
+        q, r = i * math.tau / 15 + rnd.uniform(-0.15, 0.15), rnd.uniform(18, 35)
+        pts.append((r * math.cos(q), r * math.sin(q) / 1.06))
+    for i, (x, y) in enumerate(pts):
+        x1, y1 = pts[(i + 1) % 15]
+        line3(m, (x, y, 16), (x1, y1, 16), "neon_cyan" if i % 3 else "lamp_green_dim", r=0.6)
+    for i, (x, y) in enumerate(pts):
+        m.box(x - 1.4, y - 1.4, 16, x + 1.4, y + 1.4, 18 + (i % 4), "lamp_amber" if i in (4, 11) else "lamp_white")
+    KI.disc_slab(m, 0, 0, 13, 2, 22, "steel2")                 # the mast
+    KI.disc_slab(m, 0, 0, 13.6, 18, 20, "hazard")
+    KI.disc_slab(m, 0, 0, 7, 22, 88, BODY2)
+    for z in range(28, 86, 12):
+        KI.disc_slab(m, 0, 0, 7.8, z, z + 2, TRIM if (z // 12) % 2 else "copper")
+    for i in range(5):
+        q = i * math.tau / 5 + 0.3
+        tube(m, [(9 * math.cos(q), 9 * math.sin(q), 22), (10 * math.cos(q), 10 * math.sin(q), 60), (5 * math.cos(q), 5 * math.sin(q), 90)], ["copper", "red2", "blue", "dark", "ochre2"][i], r=0.9)
+    KI.disc_slab(m, 0, 0, 10, 86, 91, "steel2")
+    KI.disc_slab(m, 0, 0, 3, 91, 94, "lamp_red")
+    for i in range(6):                                         # where they sit and listen
+        q = i * math.tau / 6 + 0.52
+        x, y = 43 * math.cos(q), 43 * math.sin(q) / 1.06
+        m.box(x - 5, y - 4, 18, x + 5, y + 4, 22, "gunmetal2")
+        m.box(x - 4, y - 3, 22, x + 4, y + 1, 23, "lamp_amber" if i % 2 else "neon_cyan")
+        KI.disc_slab(m, x + 7.5, y, 2.4, 18, 20, "dark")
+        m.box(x + 6, y - 1, 20, x + 9, y + 1, 21, "red2")
+    return done(m, 241, dapple=0.08)
+
+
+def surgery():
+    """The table under the big lamp, and the four steel arms Dr. Sloane doesn't trust."""
+    m = V.Model(108, 64, 84)
+    m.box(-46, -24, 0, 46, 24, 1, "white2")
+    m.box(-46, -24, 1, 46, -22, 2, "teal"); m.box(-46, 22, 1, 46, 24, 2, "teal")
+    m.box(-10, -7, 1, 10, 7, 13, "steel2")                     # the table
+    m.box(-14, -9, 1, 14, 9, 4, "gunmetal")
+    m.box(-28, -11, 13, 28, 11, 16, "bare_metal")
+    m.box(-27, -10, 16, 27, 10, 19, "teal2")
+    m.box(-27, -8, 19, -17, 8, 21, "white2")
+    m.box(-6, -10.6, 16, 22, 10.6, 20, "white")
+    m.box(12, -11, 19, 16, 11, 21, "teal")
+    for sx in (-1, 1):                                         # the arms, folded back
+        for y in (-1, 1):
+            KI.disc_slab(m, sx * 38, y * 14, 5, 1, 9, "gunmetal")
+            KI.disc_slab(m, sx * 38, y * 14, 3.6, 9, 26, BODY)
+            KI.disc_slab(m, sx * 38, y * 14, 4.2, 20, 23, TRIM)
+            tube(m, [(sx * 38, y * 14, 26), (sx * 34, y * 12, 42), (sx * 22, y * 9, 38), (sx * 18, y * 8, 28)], "white2", r=1.8)
+            KI.disc_slab(m, sx * 34, y * 12, 3, 40, 44, "hazard")
+            m.box(sx * 18 - 1, y * 8 - 1, 24, sx * 18 + 1, y * 8 + 1, 28, "bare_metal")
+    tube(m, [(0, 22, 0), (0, 22, 70), (0, 4, 76)], "steel2", r=2.0)       # the lamp over it
+    KI.disc_slab(m, 0, 0, 17, 68, 74, BODY2)
+    KI.disc_slab(m, 0, 0, 17.6, 69, 71, TRIM)
+    for i in range(7):
+        q = i * math.tau / 6
+        r = 0 if i == 6 else 11
+        KI.disc_slab(m, r * math.cos(q), r * math.sin(q), 3.6, 66, 69, "lamp_white")
+    return done(m, 242, dapple=0.04)
+
+
+def sickbed(blanket="blue2", full=False):
+    """A ward bed: rails, a chart, a lamp and a screen that counts for you."""
+    m = V.Model(46, 74, 52)
+    for x in (-15, 12):
+        for y in (-28, 24):
+            m.box(x, y, 0, x + 3, y + 3, 9, "bare_metal")
+            m.box(x, y, 0, x + 3, y + 3, 2, "dark")
+    m.box(-16, -30, 9, 16, 28, 12, "white2")
+    m.box(-15, -29, 12, 15, 27, 16, "white")
+    m.box(-11, 14, 16, 11, 25, 19, "ivory")
+    m.box(-16, -30, 13, 16, 9, 18 if full else 17, blanket)
+    m.box(-16, 5, 17, 16, 9, 19, "white2")
+    for y in (-18, -7):
+        m.box(-16, y, 16, 16, y + 2, 18, "white2") if blanket == "blue2" else m.box(-16, y, 16, 16, y + 1, 18, "ivory2")
+    m.box(-17, 28, 6, 17, 30, 26, "steel2")
+    m.box(-15, 27.4, 18, 15, 28, 24, "blue")
+    m.box(-17, -32, 6, 17, -30, 19, "steel2")
+    m.box(-6, -33, 9, 6, -32, 18, "ivory2")
+    for y in range(-24, 20, 8):
+        for x in (-17, 16):
+            m.box(x, y, 14, x + 1, y + 1, 22, "bare_metal")
+    for x in (-17, 16):
+        m.box(x, -24, 21, x + 1, 18, 22, "bare_metal")
+    m.box(9, 28, 0, 13, 32, 46, "steel2")                      # the screen
+    m.box(2, 25, 32, 20, 29, 46, "gunmetal2")
+    m.box(3, 24, 34, 19, 25, 44, "corv_navy")
+    for i, z in enumerate((36, 37, 41, 35, 37, 37, 40, 36)):
+        m.box(4 + i * 1.8, 23.4, z, 5.8 + i * 1.8, 24, z + 1, "lamp_green")
+    m.box(4, 23.4, 42, 9, 24, 43, "lamp_amber")
+    return done(m, 243, dapple=0.05)
+
+
+def medwall():
+    """Two hundred small drawers, every one labelled in the same square hand."""
+    m = V.Model(112, 20, 64)
+    m.box(-52, 0, 0, 52, 9, 60, BODY)
+    m.box(-54, -2, 59, 54, 9, 62, "white2")
+    m.box(-52, -1, 0, 52, 0, 4, "gunmetal")
+    rnd = random.Random(3)
+    for i in range(13):
+        for k in range(4):
+            x, z = -51 + i * 8, 6 + k * 6
+            m.box(x, -1, z, x + 7, 0, z + 5, "white2")
+            m.box(x + 1, -1.6, z + 2.6, x + 5, -1, z + 4, rnd.choice(["ivory2", "ivory2", "teal", "opt_yellow", "red2"]))
+            m.box(x + 2.5, -2, z + 1, x + 4.5, -1, z + 2, "bare_metal")
+    m.box(-52, -5, 30, 52, 2, 32, "bare_metal")
+    for row, z in enumerate((34, 46)):                         # glass-fronted shelves
+        m.box(-50, -1, z - 1, 50, 6, z + 11, "dark")
+        x = -49
+        while x < 46:
+            w = rnd.choice([3, 4, 5])
+            c = rnd.choice(["teal", "white2", "red_dark", "gold2", "blue", "atlas_green", "ivory"])
+            m.box(x, -3, z, x + w, 1, z + rnd.randint(5, 9), c)
+            m.box(x + 1, -2.4, z + 5, x + w - 1, 1, z + 9, c)
+            x += w + 1.4
+        for x in range(-50, 52, 25):
+            m.box(x, -4, z - 1, x + 1.4, 0, z + 11, "steel2")
+    m.box(-9, -4, 51, 9, -2, 61, "white2")                     # the green cross
+    m.box(-1.6, -5, 52, 1.6, -4, 60, "atlas_green"); m.box(-5, -5, 54.4, 5, -4, 57.6, "atlas_green")
+    return done(m, 244, dapple=0.06)
+
+
+def surgeon():
+    """Her desk: a sheet of steel, a microscope, an ash-grey pile of charts, tea gone cold."""
+    m = V.Model(92, 38, 40)
+    m.box(-42, -12, 0, -24, 12, 15, BODY); m.box(24, -12, 0, 42, 12, 15, BODY)
+    for x in (-41, 25):
+        for z in (2, 7):
+            m.box(x, -13, z, x + 16, -12, z + 4, "white2"); m.box(x + 6, -13.8, z + 1, x + 10, -13, z + 3, "bare_metal")
+    m.box(-24, -10, 4, 24, -8, 14, "teal2")
+    m.box(-44, -15, 15, 44, 15, 18, "bare_metal")
+    m.box(-44, -16, 15, 44, -15, 17, TRIM)
+    m.box(-38, -4, 18, -26, 8, 20, "gunmetal")                 # the microscope
+    tube(m, [(-32, 6, 20), (-32, 6, 28), (-32, -2, 33)], "white2", r=1.8)
+    tube(m, [(-32, -1, 24), (-32, 3, 36)], "dark", r=2.0)
+    m.box(-35, -3, 23, -29, 3, 24, "steel2")
+    for i in range(6):                                         # charts
+        m.box(-18 + i * 0.6, -6 + (i % 3) * 0.7, 18 + i, -4 + i * 0.5, 6, 19 + i, "ivory2" if i % 2 else "fabric_oat2")
+    m.box(2, -8, 18, 16, 2, 19, "ivory"); line3(m, (12, -4, 20), (18, 2, 22), "blue", r=0.6)
+    for y in (-6, -4, -2, 0):
+        m.box(4, y, 19, 13, y + 0.7, 19.6, "steel2")
+    KI.disc_slab(m, 24, -7, 3, 18, 23, "white2"); KI.disc_slab(m, 24, -7, 2.2, 22, 23, "bark2")
+    KI.disc_slab(m, 35, 6, 4, 18, 20, "gunmetal")              # the lamp
+    tube(m, [(35, 6, 20), (36, 7, 32), (29, 0, 37)], "steel2", r=1.0)
+    m.box(23, -5, 34, 33, 4, 37, "teal"); m.box(24, -4, 33, 32, 3, 34, "lamp_white")
+    tube(m, [(-20, -8, 19), (-14, -11, 19), (-6, -10, 19)], "dark", r=0.8); KI.disc_slab(m, -5, -10, 2, 18, 20, "bare_metal")   # what she listens with
+    return done(m, 245, dapple=0.05)
+
+
+def reels():
+    """The radio wall: tape turning in four machines, everything said out there since the lamp was lit."""
+    m = V.Model(88, 24, 66)
+    m.box(-39, 0, 0, 39, 10, 62, BODY2)
+    m.box(-41, -2, 61, 41, 10, 64, BODY)
+    m.box(-41, -2.4, 62, 41, -2, 63, TRIM)
+    for i in range(4):
+        x = -38.6 + i * 19.2
+        m.box(x, -1, 22, x + 18, 0, 59, "gunmetal2")
+        for zc, r in ((49, 6.6), (34, 6.6)):
+            for q in range(64):
+                a = q * math.tau / 64
+                for rr in np.arange(0, r, 0.7):
+                    K.vox(m, int(x + 9 + rr * math.cos(a)), -2, int(zc + rr * math.sin(a)), "bare_metal" if rr > r - 1.2 or (q % 21) < 4 else ("dark" if rr > 2 else "white2"))
+        line3(m, (x + 15.6, -2, 49), (x + 15.6, -2, 34), "bark2", r=0.6)
+        m.box(x + 2, -1.6, 24, x + 6, -1, 26, "lamp_green" if i != 2 else "lamp_amber")
+        m.box(x + 8, -1.6, 24, x + 16, -1, 26, "ivory2")
+    m.box(-41, -9, 17, 41, 2, 20, "bare_metal")                # the shelf, with what they listen on
+    m.box(-39, -1, 0, 39, 0, 17, "gunmetal")
+    for i in range(8):
+        m.box(-38 + i * 9.6, -2, 3, -31 + i * 9.6, -1, 15, BODY)
+        m.box(-36 + i * 9.6, -2.6, 9, -33 + i * 9.6, -2, 11, "steel2")
+    for x in (-26, 14):
+        KI.disc_slab(m, x, -5, 3, 20, 22, "dark"); KI.disc_slab(m, x + 8, -5, 3, 20, 22, "dark")
+        tube(m, [(x, -5, 22), (x + 4, -5, 26), (x + 8, -5, 22)], "steel2", r=0.8)
+    return done(m, 246, dapple=0.06)
+
+
+def stretcher():
+    m = V.Model(66, 28, 26)
+    for x in (-22, 20):
+        for y in (-9, 7):
+            KI.disc_slab(m, x + 1, y + 1, 2.2, 0, 3, "dark")
+    line3(m, (-22, 0, 3), (20, 0, 14), "bare_metal", r=1.2); line3(m, (20, 0, 3), (-22, 0, 14), "bare_metal", r=1.2)
+    m.box(-28, -10, 14, 28, 10, 16, "steel2")
+    m.box(-26, -9, 16, 26, 9, 19, "ochre2")
+    m.box(16, -8, 19, 25, 8, 21, "white2")
+    for x in (-14, 4):
+        m.box(x, -10, 18, x + 3, 10, 20, "dark")
+    for y in (-10, 9):
+        m.box(-31, y, 15, 31, y + 1.6, 17, "bare_metal")
+    return done(m, 247, dapple=0.06)
+
+
+GATE = dict(lens=lens, ear=ear, surgery=surgery, sickbed=sickbed, sickbed_2=lambda: sickbed("teal2", True), medwall=medwall, surgeon=surgeon, reels=reels, stretcher=stretcher, board_3=lambda: board(3))
+
+
 PIECES = {f.__name__: f for f in (forge, crane_n, crane, rib, rollers, press, lathe, tools, board, desk, lockers, engine, slip, cradle)}
 PIECES.update(TRADE)
+PIECES.update(GATE)
 
 
 def main():
