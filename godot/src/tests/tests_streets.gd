@@ -106,7 +106,7 @@ func test_street_ways():
 	for d in ["market", "show"]:
 		ok(nav.length(room.ramp_p, room.map.stops[d]) < INF, "you can walk from your ship to the %s" % d)
 	# a body really can walk one, stairs and all
-	var from: Vector2 = room.map.stops.market
+	var from: Vector2 = nav.at(nav.near(room.map.run_spots[0][0], 8)) if room.map.has("run_spots") else room.map.stops.market
 	var to: Vector2 = nav.at(nav.near(room.street.area("market").get_center() + Vector2(300, 700), 12))
 	_to(room, from)
 	room.street.over = true
@@ -114,7 +114,7 @@ func test_street_ways():
 	while i < 1600 and not room.bot.go(room, to, 12.0):
 		room._process(0.05)
 		i += 1
-	ok(room.player.p.distance_to(to) < 20.0, "you walk from the platform to the river (%d s, %d units short)" % [i / 20, int(room.player.p.distance_to(to))])
+	ok(room.player.p.distance_to(to) < 20.0, "you walk from the top of the market to the river (%d s, %d units short)" % [i / 20, int(room.player.p.distance_to(to))])
 	ok(nav.level(from) - nav.level(to) >= 4, "that is down %d levels" % (nav.level(from) - nav.level(to)))
 
 ## Every shape of city has room for these jobs.
@@ -132,7 +132,10 @@ func test_street_forms():
 		var job = room.street.job
 		var nav = room.street.nav
 		if ty == "chase":
-			_to(room, nav.at(nav.near(job.run.p + Vector2(-130, 0), 8)))
+			for d in [Vector2(-130, 0), Vector2(130, 0), Vector2(0, 90), Vector2(0, -90)]:      # from a side with nothing in between
+				_to(room, nav.at(nav.near(job.run.p + d, 8)))
+				if room.street.seen(job.run.p):
+					break
 			room._process(0.05)
 			ok(job.stage == "run" and job.total > 3500.0 and not job.ledges.is_empty(), "%s: a run of %d m to %s, %d drops" % [form, int(job.total / 12.0), str(job.RIDES[job.end_kind]), job.ledges.size()])
 		else:

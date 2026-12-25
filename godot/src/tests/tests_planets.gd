@@ -17,7 +17,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_own_streets, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -195,6 +195,51 @@ func test_lowtown():
 				dry.append([a.kind, q])
 	ok(m.wonders.size() == 2 and dry.is_empty(), "the moon garden and the paper boats are in the pool %s" % str(dry))
 	ok(air.get_size() == Vector2i(W, CityForm.H) * CityAir.PX and air.get_pixelv(Vector2i(Low.SINK * CityAir.PX) + Vector2i(0, 24)).b > 0.3, "from the air you see the pool")
+
+## The capitals laid out by a row of city_plans.gd: everything in the row fits,
+## all of it can be walked to, no two share a plan, and what every capital has
+## is there.
+func test_own_streets():
+	var Plans = load("res://src/planets/city_plans.gd")
+	var want: Array = CityForm.city().SHOW_SHOPS.duplicate()
+	for row in CityForm.city().CANYON_SHOPS:
+		want += row.map(func(q): return q[0])
+	want.sort()
+	var grounds := {}
+	for key in Plans.PLANS:
+		var s: Dictionary = g.sites.site(key)
+		var form: Dictionary = CityForm.of(s)
+		var kit = CityForm.kit(str(form.own))
+		var m: Dictionary = Gen.generate(s)
+		var W := int(m.w)
+		var nm := str(s.name)
+		ok(kit.problems.is_empty(), "%s: everything in its plan has room %s" % [nm, str(kit.problems)])
+		var seen: PackedByteArray = Gen.reach(m, Gen.tile_of(m.spawn))
+		var lost: Array = []
+		for p in m.kiosks.map(func(k): return k.p + Vector2(0, 16)) + m.pads.map(func(k): return k.c) + m.displays.map(func(k): return k.p) + m.stops.values():
+			var t := Gen.tile_of(p)
+			if seen[t.y * W + t.x] == 0:
+				lost.append(t)
+		ok(lost.is_empty(), "%s: every counter, pad, ship and stop can be walked to %s" % [nm, str(lost)])
+		var hit: Array = []
+		for k in m.kiosks:
+			if m.solids.any(func(r): return (r as Rect2).has_point(k.p + Vector2(0, 18))):
+				hit.append(str(k.label))
+		ok(hit.is_empty(), "%s: nothing stands where you stand to use a counter %s" % [nm, str(hit)])
+		var shut: Array = m.stairs.filter(func(sr):
+			var way := Rect2(Vector2(sr.position) * 24.0, Vector2(sr.size) * 24.0).grow_individual(-8.0, 14.0, -8.0, 14.0)
+			return m.solids.any(func(r): return (r as Rect2).intersection(way).size.x > way.size.x * 0.5))
+		ok(shut.is_empty(), "%s: every flight of stairs is open %s" % [nm, str(shut)])
+		var shops: Array = m.kiosks.filter(func(k): return str(k.kind) == "sf_shop").map(func(k): return str(k.zone))
+		shops.sort()
+		ok(shops == want, "%s: it has the same shops as any capital (%d of %d)" % [nm, shops.size(), want.size()])
+		ok((m.pads as Array).size() == 14 and (m.displays as Array).size() == 17, "%s: fourteen pads and seventeen ships" % nm)
+		ok(not form.has("mark") or m.has("landmark"), "%s: its landmark stands" % nm)
+		ok(m.houses.size() > 60, "%s: housing round it (%d)" % [nm, m.houses.size()])
+		ok(m.wonders.size() == load("res://src/planets/city_wonders.gd").OF_CITY.get(key, []).size(), "%s: its wonders have room (%d)" % [nm, m.wonders.size()])
+		var h := hash(kit.ground().open)
+		ok(not grounds.has(h), "%s: no other capital has its streets" % nm)
+		grounds[h] = true
 
 ## The houses of a capital (houses.gd): every design is there, none stands
 ## beside its like, feature buildings are few and stand in quarters, and two cities don't build the same street.

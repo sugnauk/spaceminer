@@ -251,7 +251,8 @@ static func _grand(m: Dictionary, ar: Array, keep: Array):
 		var r := Rect2(Vector2((a.r as Rect2i).position) * T, Vector2((a.r as Rect2i).size) * T)
 		if _near(m, "show", "ship", r.position + r.size * Vector2(0.5, 0.36), r, Vector2(56, 40), keep):
 			m.ads[-1].merge({"size": 330.0, "up": 210.0})
-		m.neon = Rect2(r.position.x + 8 * T, 127.0 * T, 78 * T, 5 * T)          # the south street under the market
+		if not m.has("run_spots"):             # a city with a plan of its own names its street there (city_plans.gd)
+			m.neon = Rect2(r.position.x + 8 * T, 127.0 * T, 78 * T, 5 * T)      # the south street under the market
 
 ## The giants of the other capitals (art/ad_giants.gd): two in the market's
 ## river, either side of the jetty, and one before the great tower of the

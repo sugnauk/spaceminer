@@ -166,6 +166,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `auction_shot.gd` (the ship auctions in the running game: both rooms, the catalogue, selling, bidding, their doors)
 - `bay_shot.gd` for a dock's loading bay: its cargo lift up, sinking, down, with your cargo, and the rescue desk
 - `town_sheet.gd` for the outposts' plans as flat maps
+- `plan_shot.gd` for the capitals' street plans from the air, headless, and what doesn't fit in them
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
@@ -460,7 +461,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - volcano_crab + crab_body + lava_lake (the Volcano crab and the lava it lives in)
 - learned (attack orders, dodges and openings for giants, as in the boss fights)
 - survey (field surveys: record plants, animals, clues)
-- capitals + city_gen (the three districts) + city_form (one city per planet in a shape that fits it: outline, streets, housing) + city_lowtown (Lowtown's own streets, a file a city, named in `city_form.OWN`) + city_air (that shape from the air) + city_depth (walls, light strings, cast shadows, air traffic)
+- capitals + city_gen (the three districts) + city_form (one city per planet in a shape that fits it: outline, streets, housing) + city_lowtown (Lowtown's own streets, a file a city, named in `city_form.OWN`) + city_plans (street plans of other capitals as data, a row a city) + city_plan (builds a city from its row) + city_air (that shape from the air) + city_depth (walls, light strings, cast shadows, air traffic)
 - city_wonders (where a city's great piece and small finds stand)
 - city_paving (what each capital's ground is paved with; patterns in `shaders/paving.gdshaderinc`)
 - city_shop

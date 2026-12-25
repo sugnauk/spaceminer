@@ -198,7 +198,7 @@ func _level(G: Dictionary, used: Array, r: Rect2i, line := true) -> bool:
 
 ## Where every shop, pad and ship stands: {shops, sellers, pads, counters, hulls}.
 func places(G: Dictionary) -> Dictionary:
-	var used: Array = []
+	var used: Array = G.stairs.map(func(r): return (r as Rect2i).grow_individual(1, 1, 1, 2))
 	var out := {"shops": [], "sellers": [], "pads": [], "counters": [], "hulls": []}
 	for kind in ["shops", "sellers"]:
 		for s in row[kind]:
@@ -285,11 +285,12 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	for a in AREAS:
 		m.district = "" if a.d == "show" else str(a.d)
 		var r := Rect2(a.r)
-		for i in range({"market": 1500, "port": 900, "show": 300}[a.d]):
+		for i in range({"market": 1500, "port": 900, "show": 600}[a.d]):
 			var p := r.position + Vector2(rng.randf(), rng.randf()) * r.size
 			if open[int(p.y) * W + int(p.x)] == 1:
 				_city()._fill_one(m, rng, avoid, p * T)
 	m.district = ""
+	m.showroom = Rect2i((m.kiosks.filter(func(k): return k.kind == "sf_showroom")[0].room as Rect2).position / T, (m.kiosks.filter(func(k): return k.kind == "sf_showroom")[0].room as Rect2).size / T)
 	Gen.flora().greens(m, site, _city().keep_clear(m))
 	_form()._edge(m, form, G.ins, open, W, rng)
 	_skyline(m, G, rng)
@@ -298,6 +299,10 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	_form()._country(m, form, G.ins, W, rng)
 	m.areas = AREAS.duplicate(true)
 	m.back_ends = _back_ends(m)
+	_runs(m)
+	if row.has("neon"):
+		var n: Array = row.neon
+		m.neon = Rect2(n[0] * T, n[1] * T, n[2] * T, n[3] * T)
 	load("res://src/planets/city_adverts.gd").city(m, form, m.areas, open, W, site)
 	load("res://src/planets/city_wonders.gd").city(m, m.areas, W, site)
 	m.paving = load("res://src/planets/city_paving.gd").of(site)
@@ -470,15 +475,17 @@ func _show(m: Dictionary, site: Dictionary, at: Dictionary):
 		_prop(m, "vx_int_platform_hero", c, Vector2(150, 110) if hero else Vector2(110, 64), 1.7 if hero else 0.85)
 		m.displays.append({"p": c * T, "i": i, "hero": true} if hero else {"p": c * T, "i": i})
 		_lamp(m, c + Vector2(0, 3.7 if hero else 2.1))
-	m.showroom = Rect2i(room.grow(10.0))
+	var floor_ := Rect2i(room.grow(10.0))
 	var desk := _room(m, Vector2(row.desk[0], row.desk[1]), Vector2(330, 70), 24.0)
 	m.kiosks.append({"kind": "sf_showroom", "zone": "yard", "p": desk * T, "label": str(site.get("maker", "Ship")) + " showroom · every hull for sale", "model": "vx_int_kiosk_brand",
-		"room": Rect2(Vector2(m.showroom.position) * T, Vector2(m.showroom.size) * T)})
+		"room": Rect2(Vector2(floor_.position) * T, Vector2(floor_.size) * T)})
 	_prop(m, "vx_int_counter", desk, Vector2(54, 12), 1.6)
 	_prop(m, "vx_int_holo_globe", desk + Vector2(-4, 0), Vector2(20, 14))
 	m.kiosks.append({"kind": "sf_hall", "p": (desk + Vector2(6, 0)) * T, "label": "Ship Sales Hall · walk in among every hull", "model": "vx_int_kiosk_brand"})
 	_prop(m, "vx_int_kiosk_brand", desk + Vector2(6, 0), Vector2(16, 10), 1.4)
 	_lamp(m, desk + Vector2(0, 0.6))
+	for c in at.hulls:                        # nothing stands in the way of a look at a ship
+		m.keep.append(Rect2(c * T, Vector2.ZERO).grow(300.0 if c == at.hulls[0] else 150.0))
 	for i in range(at.hulls.size()):          # a lit truss over the hero and every third, a sheet of figures by each
 		var c: Vector2 = at.hulls[i]
 		var hero := i == 0
@@ -507,6 +514,10 @@ func _market(m: Dictionary, at: Dictionary, rng: RandomNumberGenerator):
 				if Depth._free(m, Rect2((Vector2(x, y) + Vector2(0.2, 0.3)) * T, Vector2(14, 10))):
 					_city()._post(m, (Vector2(x, y) + Vector2(0.5, 0.5)) * T)
 	var stalls: Array = []
+	for i in range(at.shops.size()):          # strings of lights over the walk before every other shop
+		var q: Vector2i = at.shops[i][1]
+		if i % 2 == 0 and _clear(m, Vector2(q) + Vector2(4.0, 7.6), Vector2(20, 14)) and m.block[(q.y + 7) * W + q.x - 5] == 0 and m.block[(q.y + 7) * W + q.x + 13] == 0:
+			Depth.lights(m, q.x - 5.5, q.x + 13.5, q.y + 7.7, i)
 	for s in at.shops:
 		for dx in [-3.5, 11.5]:
 			stalls.append([s[1].x + dx, s[1].y + 6.5])
@@ -595,6 +606,33 @@ func _people(m: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
 				_city()._crowd(m, Rect2(Vector2(t) * T, Vector2(6, 3) * T), 3 if a.d == "market" else 2, rng)
 				left -= 1
 
+## The way a courier runs (street_chase.gd): one spot a level, top to bottom,
+## down either side of the market, each as far from any stairs as it can be,
+## and where the ride waits at the end.
+func _runs(m: Dictionary):
+	var r: Rect2i = AREAS.filter(func(a): return a.d == "market")[0].r
+	var mid := r.get_center().x
+	var best := {}
+	for y in range(14, H - 8, 2):
+		for x in range(r.position.x + 6, r.end.x - 6, 2):
+			var i := y * W + x
+			if m.reached[i] == 0 or m.ramp[i] != 0 or not Depth._free(m, Rect2((Vector2(x, y) - Vector2(0.3, 0.3)) * T, Vector2(1.6, 1.6) * T)):
+				continue
+			var d := 60.0
+			for s: Rect2i in m.stairs:
+				d = minf(d, (Vector2(s.get_center()) - Vector2(x, y)).length())
+			var at := [int(m.lv[i]), x > mid]
+			if d > float(best.get(at, [0.0])[0]):
+				best[at] = [d, (Vector2(x, y) + Vector2(0.5, 0.5)) * T]
+	m.run_spots = [[], []]
+	for l in range(5, -1, -1):
+		for side in 2:
+			if best.has([l, side == 1]):
+				m.run_spots[side].append(best[[l, side == 1]][1])
+	var ends: Array = [m.run_spots[0][-1], m.run_spots[1][-1]]
+	ends.sort_custom(func(a, b): return a.distance_to(m.stops.market) > b.distance_to(m.stops.market))
+	m.run_end = ends[0]
+
 ## Where somebody might lie low, for the street jobs: the far corners of the
 ## market and of what lies next to it.
 func _back_ends(m: Dictionary) -> Array:
@@ -605,12 +643,12 @@ func _back_ends(m: Dictionary) -> Array:
 		for x in range(8, W - 8, 4):
 			var i := y * W + x
 			var d := stop.distance_to(Vector2(x, y))
-			if m.reached[i] == 1 and m.block[i] == 0 and d > 45.0 and d < 170.0:
+			if m.reached[i] == 1 and m.block[i] == 0 and d > 45.0 and d < 210.0:
 				far.append([d, Vector2(x + 0.5, y + 0.5)])
 	far.sort_custom(func(a, b): return a[0] > b[0])
 	for e in far:
 		if out.all(func(q): return q.distance_to(e[1]) > 40.0):
 			out.append(e[1])
-		if out.size() == 8:
+		if out.size() == 12:
 			break
 	return out.map(func(q): return q * T)
