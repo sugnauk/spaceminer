@@ -1,0 +1,11 @@
+{
+ "name": "vx_ph_wheel",
+ "voxel": 1.5,
+ "w": 246,
+ "h": 138,
+ "pad": 1,
+ "depth": 56,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

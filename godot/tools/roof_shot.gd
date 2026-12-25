@@ -1,7 +1,7 @@
 extends SceneTree
 ## Dev tool: the rooftops and the after-hours floor (planets/rooftops.gd,
 ## after_hours.gd), staged and saved as screenshots. Run under xvfb-run:
-##   godot --path godot --fixed-fps 20 -s res://tools/roof_shot.gd -- out_dir CITY sv weather seed spot [spot ...] [bench]
+##   godot --path godot --fixed-fps 20 -s res://tools/roof_shot.gd -- out_dir CITY sv weather seed[:map] spot [spot ...] [bench]
 ## CITY is a capital's shape (city_form.gd); sv a variation (gang, bounty,
 ## jammers, home, works); weather clear, rain or fog. Spots:
 ##   all       the whole map, small
@@ -18,6 +18,7 @@ var out := "/tmp"
 var a: PackedStringArray
 var spots: Array = []
 var bench := false
+var clean := false              # no menus or readouts over the picture
 var frame := 0
 var at := -1
 var since := 0
@@ -29,7 +30,9 @@ func _initialize():
 	a = OS.get_cmdline_user_args()
 	out = a[0]
 	for x in a.slice(5):
-		if x == "bench":
+		if x == "clean":
+			clean = true
+		elif x == "bench":
 			bench = true
 		else:
 			spots.append(x)
@@ -54,6 +57,11 @@ func _process(_dt: float) -> bool:
 		else:
 			_enter()
 		return false
+	sc.hud.visible = not clean
+	if clean:
+		for l in root.find_children("*", "CanvasLayer", true, false):
+			if l.get_script() != null and str(l.get_script().resource_path).begins_with("res://src/ui/"):
+				l.offset.x = 9000.0
 	RenderingServer.viewport_set_active(root.get_viewport_rid(), since >= HOLD - 4)
 	since += 1
 	if since == 1:
@@ -66,7 +74,7 @@ func _process(_dt: float) -> bool:
 		return false
 	if bench:
 		print("%s: %.1f ms of game code a frame, %d quads, %d enemies" % [spots[at], us / n, sc.vox.drawn, sc.enemies.size()])
-	root.get_texture().get_image().save_png("%s/%s_%s_%s.png" % [out, a[1], a[2], spots[at]])
+	root.get_texture().get_image().save_png("%s/%s_%s_%s%s.png" % [out, a[1], a[2], spots[at], "_map2" if sc.second() else ""])
 	at += 1
 	since = 0
 	us = 0.0
@@ -91,7 +99,7 @@ func _enter():
 			break
 	var ty := "afterhours" if a[2] in ["home", "works"] else "rooftop"
 	var m: Dictionary = g.ground.street_offer(0, 1, ty)
-	m.merge({"site_key": si.key, "site": si.name, "wi": g.sites.planet_of(si), "tier": 2, "seed": int(a[4]), "sv": a[2], "weather": a[3]}, true)
+	m.merge({"site_key": si.key, "site": si.name, "wi": g.sites.planet_of(si), "tier": 2, "seed": int(a[4].get_slice(":", 0)), "map": int(a[4].get_slice(":", 1)) if ":" in a[4] else 0, "sv": a[2], "weather": a[3]}, true)
 	m.erase("dil")
 	g.S.current = int(m.wi)
 	g.ground.st().active = m
@@ -108,7 +116,7 @@ func _set_up(spot: String):
 	sc.overview = 0.0
 	match spot:
 		"all":
-			sc.overview = 0.21
+			sc.overview = 0.14 if sc.second() else 0.17
 		"plank":
 			var pl = sc.planks[1]
 			_go(pl.ends[0] + Vector2(-40, 10), pl.ends[1])
