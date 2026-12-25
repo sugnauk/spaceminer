@@ -980,7 +980,12 @@ func generate():
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), ri)
 	# the contract's objective
 	var ty := str(contract.get("type", "none"))
+	if contract.has("item"):                # one of your crew came for something (crew_tales_own.gd)
+		ty = "fetch"
 	match ty:
+		"fetch":
+			var sp: Vector2 = map.boss_p if map.boss_p != Vector2.ZERO else (map.wreck.p if map.has("wreck") else map.focus)
+			objective = {"kind": "fetch", "p": clear_spot(sp + Vector2(0, 14)), "done": false, "taken": false}
 		"bounty":
 			objective = {"kind": "bounty", "p": map.boss_p, "done": false, "taken": false}
 			var b := spawn_enemy(map.boss_p, 0, "")
@@ -1776,7 +1781,7 @@ const OPEN_SEE := 620.0           # v0.55: in the open they spot you as far as a
 
 func see_r() -> float:
 	# v0.84: storms close it right in; on a night job, the dark (night_ops.gd)
-	return OPEN_SEE * see_mult() * NightOps.sight(self) * (street.sight() if street != null else 1.0)
+	return OPEN_SEE * g.bonds.deeds.unseen() * see_mult() * NightOps.sight(self) * (street.sight() if street != null else 1.0)
 
 func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine := true):
 	super(e, dmg * (street.guard(e, mine) if street != null else 1.0), from, blast, mine)
@@ -1953,6 +1958,8 @@ func check_objective():
 					objective.done = true
 		"rescue":
 			objective.done = crew.following and crew.p.distance_to(ramp_p) < 70.0
+		"fetch":
+			objective.done = objective.taken
 		"salvage":
 			var left := 0
 			for s in salvage_pts:
@@ -1987,6 +1994,8 @@ func objective_text() -> String:
 			return ""
 		return "Done: walk back to your ship and take off to finish the contract"
 	match str(objective.kind):
+		"fetch":
+			return "%s, %d m" % [str(contract.item.where), int((objective.p as Vector2).distance_to(player.p) / 10.0)]
 		"clear":
 			if bool(objective.get("raid", false)):
 				return "Raid! Drive the raiders off your claim: %d left" % alive()
@@ -2052,6 +2061,10 @@ func update_near():
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
 		prompt = g.controls.prompt("interact") + " Climb into the mech" + ("  ·  ore bin %s" % g.sites.kit.hopper_text() if g.sites.kit.hopper_units() > 0 else "")
+		return
+	if str(objective.get("kind", "")) == "fetch" and not objective.taken and p.distance_to(objective.p) < 34.0:
+		near = {"kind": "sf_fetch", "at": objective.p}
+		prompt = g.controls.prompt("interact") + " Take %s" % str(contract.item.name)
 		return
 	for st in stands:
 		if p.distance_to(st.p + Vector2(0, 10)) < STAND_R:
@@ -2164,6 +2177,12 @@ func interact():
 		"floor":
 			if g.dropped.take(near.it) > 0 and str(near.it.k).begins_with("gun:"):
 				swapped()
+		"sf_fetch":
+			objective.taken = true
+			loot_log.append(str(contract.item.name))
+			g.notify("You have: %s" % str(contract.item.name), Color("#8fe07a"))
+			g.audio.play("collect", Vector2.ZERO)
+			alert_near(player.p, 260.0)
 		"sf_salvage":
 			work = {"kind": "salvage", "ref": near.ref, "acc": 0.0}
 		"sf_ore":
@@ -2233,6 +2252,7 @@ func use_kiosk(k: Dictionary):
 				return
 			g.S.credits = float(g.S.credits) - 30.0
 			player.hp = minf(g.personal.max_hp(), float(player.hp) + 25.0)
+			g.needs.fill({"food": 60.0, "water": 60.0})
 			g.notify("A hot meal at the galley (30 CR)", Color("#8fe07a"))
 		"sf_fuel":
 			g.S.fuel = g.fuel.cap()
@@ -2389,6 +2409,8 @@ func draw_room(v):
 			v.put("vx_ter_ore_%d" % int(o.v), o.p, float(int(o.p.x) % 7), sc, Color(float(o.res) / 255.0, 0, hl, 1), ground_lift(o.p), o.p.y)
 			if int(o.n) > 0:
 				v.add_light(o.p, 14.0 + ground_lift(o.p), 60.0, Color(g.db.res(int(o.res)).color), 0.5)
+	if str(objective.get("kind", "")) == "fetch" and not objective.taken and visible_at(objective.p, 60.0):
+		CrewSite.stand(self, v, contract.item, objective.p, ground_lift(objective.p))
 	for s in salvage_pts:
 		if not s.done and visible_at(s.p, 40.0):
 			v.add_light(s.p, 10.0 + ground_lift(s.p), 50.0, Color(1.0, 0.75, 0.3) if str(s.kind) == "part" else Color(1.0, 0.3, 0.2), 0.5 + 0.3 * sin(t * 4.0))

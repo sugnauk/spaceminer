@@ -84,7 +84,7 @@ func again(i: int) -> bool:
 	return i < beaten()
 
 func purse(i: int) -> float:
-	return g.pay.tidy(g.ground.pay_for(int(TIER[i])) * PURSE_K * (AGAIN_K if again(i) else 1.0) * g.orgs.pay_mult(str(g.dens.DENS[DEN].org)))
+	return g.pay.tidy(g.ground.pay_for(int(TIER[i])) * PURSE_K * (AGAIN_K if again(i) else 1.0) * g.orgs.pay_mult(str(g.dens.DENS[DEN].org)) * g.bonds.deeds.purse_k())
 
 func rest_left(i: int) -> float:
 	return maxf(0.0, float(st().rest.get(str(i), 0.0)) - g.dens.clock())
@@ -137,5 +137,6 @@ func settle(i: int, won: bool, purse_: float, stake: float) -> Dictionary:
 	if first:
 		s.beaten = i + 1
 	g.S.credits = float(g.S.credits) + cr
+	g.mjobs.pit_won()
 	g.orgs.change(str(g.dens.DENS[DEN].org), STAND if first else STAND_AGAIN, "a win in the pit")
 	return {"cr": purse_ + stake, "first": first}

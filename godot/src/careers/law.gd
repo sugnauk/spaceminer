@@ -338,7 +338,7 @@ func on_crime(info: Dictionary):
 	else:
 		if g.get("reputation") != null:
 			g.reputation.on_crime(kind, si, str(info.get("victim", "")), 0)
-		var amt: float = (float(c[1]) + float(info.get("amount", 0.0))) * g.runs.fine_mult()
+		var amt: float = (float(c[1]) + float(info.get("amount", 0.0))) * g.runs.fine_mult() * g.bonds.deeds.fine_k()
 		var f: Dictionary = st().fines.get(str(si), {"amount": 0.0, "since": float(g.S.play_time)})
 		f.amount = float(f.amount) + amt
 		st().fines[str(si)] = f
