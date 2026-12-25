@@ -481,7 +481,7 @@ func _port(m: Dictionary, site: Dictionary, at: Dictionary):
 		if q.x > 0.0:
 			Depth.globe(m, q * T)
 		for e in [["vx_city_billboard", Vector2(14, 10), 9.0], ["vx_int_vending", Vector2(20, 12), 6.0], ["vx_decor_table_round", Vector2(20, 16), 14.0]]:
-			q = _room(m, tw + Vector2(s * e[2], 7.0), e[1])
+			q = _room(m, tw + Vector2(s * e[2], 7.0), Vector2(76, 30) if e[2] == 9.0 else e[1])      # a board is wider than its post
 			if q.x > 0.0:
 				_prop(m, e[0], q, e[1])
 				_lamp(m, q)
