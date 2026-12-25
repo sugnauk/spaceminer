@@ -20,6 +20,7 @@ extends RefCounted
 ## (crafting.gd, kind "gunmod"), found guns sometimes carry one (found()).
 ## The page they are fitted on: ui/gun_fit.gd.
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const SLOTS := ["sight", "muzzle", "under"]
 const SLOT_NAMES := {"sight": "Sight", "muzzle": "Muzzle", "under": "Under the barrel"}
 ## fx: what it does to a gun's stats (personal.gd gun_stats()), as factors:
@@ -270,7 +271,7 @@ static func compose(s: Dictionary, key: String, pose: String, mods: Array):
 	var gun: Dictionary = data().guns[key]
 	mods = mods.filter(func(m): return fits(key, m) and not (pose == "chr_gunhip" and MODS[m].slot == "muzzle"))    # a holster has no room for it
 	var tex: Texture2D = s.tex
-	var src: Image = tex.get_image() if tex != null else null
+	var src: Image = Packed.pixels(tex)
 	if mods.is_empty() or src == null or src.is_empty():
 		return s
 	if src.is_compressed():
@@ -396,7 +397,7 @@ static func _sprite(s: Dictionary, px: PackedByteArray, w: int, h: int, d: int) 
 	out.w = float(w)
 	out.h = float(h)
 	out.depth = float(d)
-	out.tex = ImageTexture.create_from_image(Image.create_from_data(w * (1 + d), h, false, Image.FORMAT_RGBA8, px))
+	out.tex = Packed.of(Image.create_from_data(w * (1 + d), h, false, Image.FORMAT_RGBA8, px), w, h, d)
 	return out
 
 ## One attachment lying on its side, as guns lie in shops; what: "<key>" or
