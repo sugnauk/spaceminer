@@ -475,6 +475,20 @@ func _done(a: Dictionary, cur: int) -> bool:
 	var lg: Dictionary = a.leg
 	return str(lg.k) == "jump" or (str(lg.k) == "dock" and a.plan.is_empty()) or int(lg.get("wi", cur)) != cur
 
+## Somebody who stopped for you (their leg "engaged", with no plan left) flies
+## off and jumps afterwards, from where they were last: `at` on their agent,
+## which whoever draws them meanwhile (flight/escape_pod.gd) may move.
+func _stopped(a: Dictionary, cur: int):
+	var p = g.traffic.where(a)[0]
+	if p != null:
+		a["at"] = p
+	if str(a.leg.k) != "engaged" or not a.has("at") or not (a.plan.is_empty() or a.has("off_to")):
+		return
+	var to: int = homes[0] if homes[0] != cur else homes[1]
+	var far: Vector2 = g.traffic.exit_pts(cur, to).back()
+	a["off_to"] = to              # made again each time, as `at` may have moved
+	a.plan = [{"k": "fly", "wi": cur, "pts": [a.at, (a.at as Vector2).lerp(far, 0.5), far], "spd": g.traffic.CRUISE, "flash_out": true}, {"k": "jump", "from": cur, "to": to, "dur": FOREVER}]
+
 func step(dt: float, docked: bool):
 	tick += dt
 	if tick < 0.5:
@@ -491,6 +505,8 @@ func step(dt: float, docked: bool):
 		if _done(a, cur):
 			skip[int(a.captain)] = maxi(int(skip.get(int(a.captain), -1)), int(a.get("serial", -1)))
 			g.traffic.remove(a)
+		else:
+			_stopped(a, cur)
 	if g.guided.active():
 		return
 	hail_t -= d

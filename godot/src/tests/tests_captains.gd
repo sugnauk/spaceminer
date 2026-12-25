@@ -142,6 +142,29 @@ func test_captains_flying():
 	tf.tick(s, 1.0, wi)
 	f = cp.friend_near(Vector2.ZERO, 1.0e6)
 	ok(int(f.get("i", -1)) == i and int(f.id) == int(s.id), "a passing captain would stop for you")
+	# they stop for you, as flight/escape_pod.gd has them do, then go their way
+	cp.tick = 1.0
+	cp.step(0.0, false)
+	s.leg = {"k": "engaged", "wi": wi, "t": 0.0, "dur": 60.0}
+	s.plan = []
+	cp.tick = 1.0
+	cp.step(0.0, false)
+	s["at"] = Vector2(1234, 5678)
+	cp.tick = 1.0
+	cp.step(0.0, false)
+	s.leg.t = 60.0
+	tf.tick(s, 0.1, wi)
+	ok(str(s.leg.k) == "fly" and (tf.where(s)[0] as Vector2).distance_to(s.at) < 60.0, "one who stopped for you flies on from there")
+	for n in range(4000):
+		if str(s.leg.k) != "jump":
+			tf.tick(s, 0.1, wi)
+	cp.tick = 1.0
+	cp.step(0.0, false)
+	ok(not is_same(cp.agent(i), s), "jumps, and is back on the timetable")
+	for a in cp.flying():
+		tf.remove(a)
+	s = cp.fly(i, cp.at(i))
+	tf.tick(s, 1.0, wi)
 	cp.deed(i, "sold")
 	ok(cp.friend_near(Vector2.ZERO, 1.0e6).is_empty() and int(cp.foe_near(Vector2.ZERO, 1.0e6).get("i", -1)) == i, "one you sold would not")
 	tf.remove(s)
