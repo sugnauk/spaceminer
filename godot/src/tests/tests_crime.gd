@@ -64,7 +64,7 @@ func test_crimes():
 		for i in range(20):
 			var m: Dictionary = b.offer(r, k)
 			var whole: bool = bool(m.illegal) and g.ground.TYPES.has(str(m.type)) and float(m.reward) > 0.0 and not "%" in str(m.desc) and str(m.desc).contains(str(m.site))
-			if m.has("stash"):
+			if m.has("stash") and str(m.type) != "store":      # a station's store: tests_raid_deck.gd
 				sizes[m.haul] = int(sizes.get(m.haul, 0)) + 1
 				var band: Array = b.SIZES[m.haul]
 				whole = whole and b.units(m) >= int(band[0]) and b.units(m) <= int(band[1]) + 16

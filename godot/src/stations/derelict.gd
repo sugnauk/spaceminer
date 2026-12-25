@@ -3636,13 +3636,17 @@ func tag_cargo(cg: Dictionary) -> bool:
 	g.notify("Tagged: your loader robots are coming for it", Color("#56d8ff"))
 	return true
 
+## Where your robots come in and put things down (store_deck.gd: the loading lock).
+func load_p() -> Vector2:
+	return exit_p
+
 func spawn_bots():
 	var n := 2
 	var h: Dictionary = g.db.hull(int(g.S.hull_id))
 	if str(h.get("cls", "S")) in ["L", "XL", "C"]:
 		n = 3
 	for i in range(n):
-		bots.append({"p": exit_p + Vector2(-14.0 + 14.0 * i, -T * 0.6), "home": exit_p + Vector2(-14.0 + 14.0 * i, -T * 0.4), "path": [],
+		bots.append({"p": load_p() + Vector2(-14.0 + 14.0 * i, -T * 0.6), "home": load_p() + Vector2(-14.0 + 14.0 * i, -T * 0.4), "path": [],
 			"job": {}, "carry": "", "face": PI * 0.5, "k": rng.randf() * 3.0, "wait": 0.6 * i, "stage": ""})
 
 func path_to(a: Vector2, b: Vector2) -> Array:
@@ -3753,7 +3757,7 @@ func bot_arrived(b: Dictionary):
 		for i in range(covers.size() - 1, -1, -1):
 			if (covers[i] as Rect2).has_point(j.p):
 				covers.remove_at(i)
-		b.path = path_to(b.p, exit_p + Vector2(0, -T * 0.6))
+		b.path = path_to(b.p, load_p() + Vector2(0, -T * 0.6))
 		g.audio.play("clamp", Vector2.ZERO, -8.0)
 	else:
 		var id := str(j.k).substr(6)

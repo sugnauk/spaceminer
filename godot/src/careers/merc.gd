@@ -30,6 +30,7 @@ var store_key := "merc"
 
 ## v0.48 difficulty tiers (tiers.gd, index 0 Easy .. 4 Elite): what each
 ## tier sends against you.
+const Loads := preload("res://src/careers/ship_loads.gd")
 const KithShips := preload("res://src/factions/kith_ships.gd")
 const Tiers := preload("res://src/careers/tiers.gd")
 const ESCORT_RAIDERS := [2, 3, 4, 5, 6]
@@ -469,16 +470,15 @@ func spawn_trader(wi: int):
 	t.scripted = true
 	t.trader = true
 	t.dest = to
-	var keys: Array = g.merchant.ORDER
-	t.goods = {keys[rng.randi() % keys.size()]: rng.randi_range(8, 20)}
+	t.items = Loads.by_class(rng, "corvette")
 	if g.universe.security_of_planet(wi) != "core" and rng.randf() < 0.3:
 		# a pirate smuggling run: drugs, and fair game
 		t.fac = "rust"
 		t.crew = "pirate"
 		t.convoy_rust = true
 		t.outlaw = true
-		t.goods = {}
-		t.drugs = {["starsalt", "driftmoss", "burnrush"][rng.randi() % 3]: rng.randi_range(6, 12)}
+		t.items = {}
+		t.drugs = Loads.drugs(rng)
 		for i in range(2):
 			var e: Dictionary = g.combat.spawn_pirate(wi, "fighter", from + Vector2(30 * (i * 2 - 1), 30))
 			e.escort_of = int(t.id)
@@ -533,6 +533,9 @@ func raid(a: Dictionary, wi: int, job := -1) -> bool:
 		o.pirated = true
 		g.law.report("piracy", wi, g.S.player, {"victim": "concord"})
 	var what := {"hauler": "hauler %s", "miner": "mining team %s", "bandit": "bandit runner %s"}.get(str(a.role), "%s") as String
+	if a.get("convoy", false):
+		g.combat.alert("You stopped convoy %s. Break its guards, then take what you can before help comes" % str(a.call), Color("#ffb347"))
+		return true
 	g.combat.alert("Interdicted the %s. Disable it, then dock and board it or crack its hold" % (what % str(a.call)), Color("#ffb347"))
 	return true
 

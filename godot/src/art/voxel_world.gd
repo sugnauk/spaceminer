@@ -199,6 +199,7 @@ func draw_layer(v):
 	g.universe.draw_voxel(v, wi)
 	g.salvage.draw_voxel(v, wi)
 	g.watch.draw_voxel(v, wi)
+	g.sraid.draw_voxel(v, wi)
 	g.life.draw_voxel(v)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)

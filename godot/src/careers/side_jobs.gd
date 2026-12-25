@@ -30,6 +30,7 @@ extends RefCounted
 var g
 var store_key := "sjobs"
 
+const Loads := preload("res://src/careers/ship_loads.gd")
 const KINDS := ["patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift"]
 const NAMES := {"patrol": "Ride along", "plunder": "Crew wanted", "repair": "Satellite repair", "satheft": "Satellite theft", "rivallab": "Rival lab", "prize": "Whole ship", "lift": "Dock theft"}
 const MINUTES := {"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0}
@@ -199,7 +200,7 @@ func setup(o: Dictionary):
 				s.cripple = true
 				s.aggro = true                 # fair game for your guns: the crime is charged once, on the first one you stop
 				s.a = lane.angle()
-				s.goods = {"parts": 4 + 2 * tier}
+				s.items = Loads.roll(r, "L" if i == 0 and tier >= 2 else "M", "yard")
 				o.spots.append({"p": p, "t": 0.0, "st": "wait", "ship": int(s.id)})
 			for i in range(1 + tier + extra(o)):
 				var s := _ship(o, "concord", ["fighter", "gunship", "corvette"][i % 3], site + lane * (120.0 - 170.0 * i) + out * (110.0 if i % 2 == 0 else -110.0), "police")
@@ -396,7 +397,9 @@ func _read(o: Dictionary, wi: int, sp: Dictionary, s: Dictionary):
 	s.away = (s.p as Vector2) + ((s.p as Vector2) - (g.S.player as Vector2)).normalized() * 20000.0
 	s.outlaw = true                       # a proven smuggler: nobody minds your guns now
 	s.aggro = true
-	s.goods = {"parts": 5}
+	var lr := RandomNumberGenerator.new()
+	lr.seed = hash([int(o.id), "load"])
+	s.drugs = Loads.drugs(lr)              # what the papers didn't say
 	for i in range(1 + int(o.get("tier", 0)) / 2 + extra(o)):
 		var e := _ship(o, "rust", "fighter", (s.p as Vector2) + Vector2.from_angle(TAU * i / 3.0) * 240.0, "pirate")
 		e.aggro = true
