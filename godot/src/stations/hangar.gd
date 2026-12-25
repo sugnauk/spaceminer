@@ -1400,6 +1400,15 @@ func floor_area() -> String:
 		return "ship:%d" % int(g.S.hull_id)
 	return "bay" if not aboard and not home else ""
 
+## Put a panel up (the tutorial's cards: guided_start.gd).
+func open_modal(m):
+	if modal != null:
+		modal.queue_free()
+	modal = m
+	add_child(m)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
+	m.closed.connect(func(): modal = null)
+
 ## v0.158 the bay services terminal (hangar_ops.gd): your ship's state, the
 ## deck board, and the ground crew sent out to repair, rearm and refuel.
 func open_ops():

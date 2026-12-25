@@ -252,12 +252,16 @@ func ping_range() -> float:
 func ping() -> int:
 	if ping_cd > 0.0:
 		return -1
+	if not g.first_ship.has("scan"):
+		g.notify("No scanner on her yet: it comes with your first job", Color("#ffcf4a"))
+		return -1
 	if g.get("travel_events") != null and g.travel_events.scan_blocked():
 		g.notify("Scanner ping blocked: meteor storm static", Color("#ffb347"))
 		return -1
 	ping_cd = PING_COOL
 	ping_fx = 1.0
 	ping_at = g.S.player
+	g.guided.on_ping()
 	st().pings = int(st().pings) + 1
 	var wi := int(g.S.current)
 	var me: Vector2 = g.S.player

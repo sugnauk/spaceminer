@@ -110,7 +110,7 @@ func build_home(body: VBoxContainer):
 	body.add_child(grid)
 	for i in range(Routes.APPS.size()):
 		var a: Array = Routes.APPS[i]
-		if str(a[0]) != "home":
+		if str(a[0]) != "home" and g.opening.app_open(str(a[0])):
 			grid.add_child(_app_tile(a, i, aw))
 	# galaxy news (10.1)
 	if g.get("news") != null:

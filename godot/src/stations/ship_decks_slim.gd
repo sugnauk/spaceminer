@@ -13,6 +13,20 @@ const VIOLET := Color(0.7, 0.45, 1.0)
 const BERTHS := {}
 
 const PLANS := {
+	# moving day: a mattress, three boxes and a kettle
+	"cruiser": {
+		"size": [3, 14],
+		"rooms": [["nose", 2], ["bridge", 3], ["hall", 5], ["cargo", 4]],
+		"doors": {}, "parts": [],
+		"fit": [["stand", 0.5, 5.45], ["tiny_locker", 2.5, 5.4], ["fridge", 0.5, 10.4], ["med_station", 2.5, 10.4]],
+		"set": [
+			["bed", 0.52, 7.55, [0.0, 6.25, 0.95, 8.85]],
+			["crate", 2.55, 6.7, [2.15, 6.3, 3.0, 7.1]],
+			["chair", 2.5, 7.8, [2.1, 7.4, 3.0, 8.3]],
+			["boxes", 2.52, 9.35, [2.1, 8.8, 3.0, 9.9]]],
+		"bays": [[0, 11, 1, 2], [2, 11, 1, 1]],
+		"lights": [[1.5, 3.4, 1.8, SKY, 0.6], [0.5, 6.2, 1.7, WARM, 1.0], [2.4, 7.0, 1.6, LAMP, 0.9], [0.8, 9.0, 1.6, WARM, 0.7], [1.5, 12.0, 1.8, LAMP, 0.7]],
+	},
 	# three rounds before breakfast
 	"tusker": {
 		"size": [3, 12],

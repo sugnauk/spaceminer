@@ -7,7 +7,7 @@ var systems: Array = []      # SYSTEMS with "first" and "count" planet indices
 var slots: Array = ["weapon", "engine", "cargo", "reactor", "scanner", "tractor", "bay", "cooling", "aux"]
 var res_count := 0
 var struct_by_key: Dictionary = {}
-var starter := 0            # the free starter hull (v0.87: the Skiff; it was hull 0, the Prospector)
+var starter := 0            # the free starter hull (the Cruiser, built up a part at a time: first_ship.gd; the Skiff and the Prospector before her)
 var mega_by_key: Dictionary = {}
 
 # Default palettes for generated planets that do not specify colours.

@@ -2322,6 +2322,13 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 	thumbs[key] = vp
 	return vp.get_texture()
 
+## Forget the pictures of a model that looks different now.
+func drop_thumbs(name: String):
+	for k in thumbs.keys():
+		if str(k).begins_with(name + "|"):
+			thumbs[k].queue_free()
+			thumbs.erase(k)
+
 func hull_thumb(i: int, size := Vector2i(128, 72), angle := -0.55, tilt := THUMB_TAN) -> Texture2D:
 	var t := paint_tint() if i == int(g.S.hull_id) else Color(0, 0, 0, 1)
 	return thumb(Refit.model_of(g.S, i, g.db), size, angle, t, tilt)

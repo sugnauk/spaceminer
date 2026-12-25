@@ -159,6 +159,8 @@ func has_sprite(name: String) -> bool:
 	return sprite(name) != null
 
 func sprite(name: String):
+	if stands.has(name):
+		name = stands[name]
 	if sprites.has(name):
 		var old = sprites[name]
 		if Packed.on and old != null:
@@ -380,6 +382,7 @@ var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
 var unique := 0             # distinct textures among them
 var showing := {}           # and those, kept as long as the drawing stands
+static var stands := {}      # model -> the one drawn in its place (first_ship.gd: a ship still being built)
 static var now := 0         # msec, once a drawing (sprite(), forget())
 
 func _flush():

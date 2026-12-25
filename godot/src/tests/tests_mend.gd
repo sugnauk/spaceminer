@@ -74,7 +74,7 @@ func _do(room, id: String) -> float:
 	return s
 
 func test_mend_places():
-	for k in ["hound", "skiff", "mule", "nomad", "harrow", "worldbreaker"]:
+	for k in ["hound", "skiff", "cruiser", "mule", "nomad", "harrow", "worldbreaker"]:
 		_fly(k)
 		_hurt(6)
 		var n: int = g.damage.open_wounds().size()

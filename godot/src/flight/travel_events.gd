@@ -207,6 +207,8 @@ func lock() -> String:
 		return "new game"
 	if g.get("guided") != null and g.guided.active() and play < TUTORIAL_GRACE:
 		return "tutorial"
+	if not g.first_ship.has("guns"):
+		return "no guns"
 	if not ev.is_empty():
 		return "event in progress"
 	if g.pilot.claim_pending() or g.combat.flag_down():

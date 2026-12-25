@@ -688,6 +688,9 @@ func open(t: String):
 	if dest == "":
 		push_warning("ui.open: no route for '%s'" % t)
 		dest = "home"
+	if not g.S.is_empty() and g.opening.page_lock(dest) != "":      # a new pilot's Wristlink opens a step at a time
+		g.notify("%s: %s" % [Routes.page_label(dest), g.opening.page_lock(dest).to_lower()], C_GOLD)
+		return
 	if (dest == "system" or (dest == "galaxy" and tab == "system")) and not g.S.is_empty():
 		# the System tab is the galaxy map zoomed into the system you're in
 		if gmap.is_empty():

@@ -117,7 +117,15 @@ func hull_cost(i: int) -> float:
 ## v0.24: every ship is for sale for credits alone, no parts, but for the
 ## few you can only earn (careers/laurels.gd).
 func hull_lock(i: int) -> String:
+	if g.first_ship.sales_lock() != "":
+		return g.first_ship.sales_lock()
+	if retired(i):
+		return "No longer built"
 	return g.laurels.lock(i)
+
+## A hull nobody sells any more (the Skiff, once every pilot's first ship).
+func retired(i: int) -> bool:
+	return i != int(g.db.starter) and float(g.db.hull(i).get("price", 0.0)) <= 0.0
 
 # ------------------------------------------------------------ insurance
 

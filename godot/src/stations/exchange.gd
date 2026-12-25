@@ -1113,6 +1113,8 @@ func zone_open(z: int) -> bool:
 		return DEN_ZONES.has(id)
 	if id == "hidden":
 		return fence
+	if id == "yard" and not g.first_ship.complete():
+		return false
 	return not rs.get("closed", []).has(id)
 
 ## A closed shop: a low front with its unit piled with cargo, walled off.

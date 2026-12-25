@@ -172,6 +172,8 @@ static func scene_for(game, o := {}) -> String:
 ## Enter the hall: through the exchange host when docked, else as the
 ## "sales_hall" scene mode. Returns false while something else is running.
 static func enter(game, o := {}) -> bool:
+	if game.first_ship.shut():       # not before your own first ship is finished
+		return false
 	var scene := scene_for(game, o)
 	var ex = game.get("exchange")
 	if ex != null and ex.get("node") != null:

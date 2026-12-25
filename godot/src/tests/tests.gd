@@ -207,6 +207,7 @@ const GROUPS := {
 	# run inside core (test_galaxy_stage6, test_goals); selectable on their own
 	"galaxy": "res://src/tests/tests_galaxy.gd",
 	"goals": "res://src/tests/tests_goals.gd",
+	"opening": "res://src/tests/tests_opening.gd",
 }
 ## Old per-area flags, kept so existing notes still work.
 const LEGACY := {
@@ -444,16 +445,16 @@ func test_content():
 		ok(not m.has("plan"), "megastructure %s needs no charter: it crowns a Great station (v0.77)" % m.key)
 	# legacy indices stay stable for old saves
 	ok(g.db.res(0).name == "Stone" and g.db.res(1).name == "Iron" and g.db.hull(0).name == "Prospector", "legacy indices preserved")
-	# v0.87: the Skiff is the free starter; the Prospector is a ship you buy
+	# the Cruiser is the free starter (the Skiff before it); the Prospector is a ship you buy
 	var st: int = g.db.starter
-	ok(st != 0 and str(g.db.hull(st).key) == "skiff" and float(g.db.hull(st).price) == 0.0, "the Skiff is the free starter hull")
-	ok(float(g.db.hull(0).price) > 0.0 and float(g.db.hull(0).cargo) > float(g.db.hull(st).cargo), "the Prospector is sold, with more hold than the Skiff")
-	ok(int(g.S.hull_id) == st and g.S.hull_owned == [st], "a new game starts in the Skiff")
+	ok(st != 0 and str(g.db.hull(st).key) == "cruiser" and float(g.db.hull(st).price) == 0.0, "the Cruiser is the free starter hull")
+	ok(float(g.db.hull(0).price) > 0.0 and float(g.db.hull(0).cargo) > float(g.db.hull(st).cargo), "the Prospector is sold, with more hold than the Cruiser")
+	ok(int(g.S.hull_id) == st and g.S.hull_owned == [st], "a new game starts in the Cruiser")
 	var old: Dictionary = g.S.duplicate(true)
 	old.hull_owned = [0]
 	old.hull_id = 0
 	g.saver.sanitize(old)
-	ok(int(old.hull_id) == 0 and old.hull_owned.has(0) and old.hull_owned.has(st), "an older save keeps flying its Prospector and gets the Skiff too")
+	ok(int(old.hull_id) == 0 and old.hull_owned.has(0) and old.hull_owned.has(st), "an older save keeps flying its Prospector and gets the Cruiser too")
 	ok(g.purchases.insured(st), "the starter is always insured")
 
 # ------------------------------------------------------------- generation

@@ -93,7 +93,7 @@ func test_fixtures():
 		ok(int(g.S.version) == g.saver.VERSION, "fixture %s migrates to v%d" % [name, g.saver.VERSION])
 		ok(g.base.chosen() and g.base.base_wi() == 0 and g.base.has_hub(0), "fixture %s keeps its base at Terra" % name)
 		ok(float(g.S.credits) == credits + float(g.S.get("plans_refund", 0.0)) + float(g.S.ship_ups.refund), "fixture %s keeps its credits (plus the research and upgrade refunds)" % name)
-		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the v0.87 Skiff starter)" % name)
+		ok(g.S.hull_owned == hulls + ([] if hulls.has(g.db.starter) else [g.db.starter]), "fixture %s keeps its hulls (plus the Cruiser, the starter)" % name)
 		var units2 := 0
 		for w in g.S.worlds:
 			units2 += w.units.size()
@@ -2796,11 +2796,11 @@ func test_ships_v24():
 		var h: Dictionary = g.db.hull(i)
 		keys.append(str(h.key))
 		ok(FileAccess.file_exists("res://assets/voxel/vx_ship_%s.json" % h.key), "%s has a voxel model" % h.name)
-		if i != g.db.starter:
+		if i != g.db.starter and not g.purchases.retired(i):
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
-		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 103 and keys.has("scythe") and keys.has("sirocco") and keys.has("katar") and keys.has("glaive") and keys.has("margrave") and keys.has("turbot") and keys.has("blackcap") and keys.has("merlin") and keys.has("claymore") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "103 hulls including the new ones, the Oruun's and the Thessil's two each, the fighters and the Skiff starter")
+		ok(g.purchases.retired(i) or (g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
+	ok(keys.size() == 104 and keys.has("scythe") and keys.has("sirocco") and keys.has("katar") and keys.has("glaive") and keys.has("margrave") and keys.has("turbot") and keys.has("blackcap") and keys.has("merlin") and keys.has("claymore") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "103 hulls including the new ones, the Oruun's and the Thessil's two each, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -6872,10 +6872,9 @@ func test_guided_start():
 	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
 	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
 	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
-	# the whole flow, once from every base, with a different first job
-	var keys: Array = FirstJob.JOBS.map(func(j): return str(j.key))
+	# the whole flow: every base as far as the shops, the first one to the end
 	for i in range(g.base.OPTIONS.size()):
-		_guided_run(i, str(keys[i % keys.size()]))
+		_guided_run(i, "repair")
 	# turned off in the chooser, skipped or launched early
 	t.fresh()
 	gs.on_begin(false)
@@ -6893,9 +6892,9 @@ func test_guided_start():
 	gs.check(0.1)
 	ok(gs.step() == "fly", "guided: launching in the middle of the tour carries on in space")
 	_guided_fly(gs)
-	ok(gs.step() == "pick" and gs.act_text("pick") == "Pick a job", "guided: with no job yet you pick one from the card (%s)" % gs.step())
+	ok(gs.step() == "pick" and gs.act_text("pick") == "See the jobs", "guided: with no job yet you pick one from the card (%s)" % gs.step())
 	gs._act()
-	ok(gs.picker != null, "guided: the card's button opens the three jobs in space")
+	ok(gs.picker != null, "guided: the card's button opens the five jobs in space")
 	if gs.picker != null:
 		gs.picker.choose("drone")
 	ok(gs.step() == "job" and gs.picker == null, "guided: and picking one starts it (%s)" % gs.step())
@@ -6961,7 +6960,7 @@ func test_guided_table():
 ## Dying in the tutorial: the next ship is there at once, on the same step.
 func test_guided_loss():
 	var gs = g.guided
-	for jk in ["repair", "mine", "drone"]:
+	for jk in ["repair", "find", "mine", "drone", "haul"]:
 		for at in ["fly", "pick", "job", "station", "careers"]:
 			var tag := "guided loss (%s, %s): " % [jk, at]
 			t.fresh()
@@ -7038,6 +7037,12 @@ func _guided_job(gs, o: Dictionary, jk: String):
 		for x in g.jobs.group(o):
 			g.combat.destroy(int(o.planet), x)
 	else:
+		if o.has("lost"):
+			g.first_ship.set_stage(maxi(1, g.first_ship.stage()))
+			g.S.player = o.site
+			g.explore.ping_cd = 0.0
+			g.explore.ping()
+			ok(not o.has("lost"), "guided: a ping near where it was last seen finds the lost satellite")
 		g.S.player = (g.jobs.target(o).p as Vector2) + Vector2(60, 0)
 	g.S.velocity = Vector2.ZERO
 	for i in range(200):
@@ -7092,7 +7097,7 @@ func _guided_run(bi: int, jk: String):
 			break
 		seen.append(str(mt[1]))
 		gs.check(0.1)
-		ok(gs.talk_t < 0.0, tag + "the %s stop waits until you are there" % str(mt[1]))
+		ok(gs.talk_t < 0.0 or from.distance_to(stop.p) < gs.TOUR_R, tag + "the %s stop waits until you are there" % str(mt[1]))
 		var stand := _guided_reach(room, from, stop.p, gs.TOUR_R - 4.0)
 		ok(stand != Vector2.INF, tag + "you can walk to the %s" % str(mt[1]))
 		if stand == Vector2.INF:
@@ -7103,7 +7108,7 @@ func _guided_run(bi: int, jk: String):
 		gs.check(0.1)
 	ok(seen.size() == gs.TOUR.size() and gs.step() == "pick", tag + "the tour shows all %d rooms, then the holo table (%s, now %s)" % [gs.TOUR.size(), str(seen), gs.step()])
 	ok(gs.marker_target().size() == 2 and str(gs.marker_target()[1]) == "HOLO TABLE", tag + "the holo table is marked")
-	ok(gs.open_picker() and gs.picker != null, tag + "the holo table opens the three first jobs")
+	ok(gs.open_picker() and gs.picker != null, tag + "the holo table opens the five opening jobs")
 	if gs.picker != null:
 		gs.picker.choose(jk)
 	var o: Dictionary = gs.job()
@@ -7159,10 +7164,13 @@ func _guided_run(bi: int, jk: String):
 	g.interact.use()
 	gs.check(0.1)
 	if ex.in_hangar():
-		ok(gs.step() == "deck", tag + "docking moves on to the lift (%s)" % gs.step())
+		ok(gs.step() == "fit" and g.first_ship.stage() == 0, tag + "docking brings you to the part you earned (%s)" % gs.step())
 		ex.node.player.seated = false
 		if "arrive" in ex.node:
 			ex.node.arrive = -1.0
+		gs.check(0.1)
+		gs.check(0.1)
+		ok(gs.step() == "deck" and g.first_ship.stage() == 1 and g.first_ship.has("scan") and not g.first_ship.has("mine"), tag + "the scanner goes on, then the lift (%s)" % gs.step())
 		ok(gs.marker_target().size() == 2, tag + "the lift is marked")
 		ex.go_up() if ex.has_method("go_up") else ex._swap(ex.SCENE, ex.dock_opts if "dock_opts" in ex else {"wi": int(g.S.current), "bay": 1, "label": "STATION", "sub": "", "region": ex.FStyle.station_key(g, g.galaxy.system_of(int(g.S.current)))})
 		gs.check(0.1)
@@ -7182,13 +7190,55 @@ func _guided_run(bi: int, jk: String):
 	ok(gs.shops_left().is_empty() and gs.step() == "shop", tag + "looking round the shops is not enough: buy something")
 	g.S.credits = float(g.S.credits) - 120.0
 	gs.check(0.1)
-	ok(bool(gs.st().bought) and gs.step() == "careers", tag + "buying one thing ends the tour with what to do next (%s)" % gs.step())
+	ok(bool(gs.st().bought) and gs.step() == "next" and gs.act_text("next") == "Take the job", tag + "buying one thing ends the shopping with the next job (%s)" % gs.step())
+	if bi != 0:
+		gs.skip()
+		ok(g.first_ship.complete(), tag + "skipping the rest hands you the finished ship")
+		ex._unmount()
+		return
+	for i in range(1, 5):
+		_guided_part(i, tag)
+	ok(gs.step() == "careers", tag + "with the last part on comes what to do next (%s)" % gs.step())
 	ok(gs.career_row.visible and gs.career_row.get_child_count() == gs.CAREERS.size() and gs.act_text("careers") == "Open contracts", tag + "one button per career, plus Open contracts")
 	gs.pick_career("trade")
 	ok(not gs.active() and not bool(gs.st().skipped) and g.ui.win.visible and str(g.ui.tab) == "trade", tag + "picking a career finishes it and opens its app")
 	g.ui.close()
 	if ex.node != null:
 		ex._unmount()
+
+## One of the later opening jobs, from the station's hangar and back to it.
+func _guided_part(i: int, tag: String):
+	var gs = g.guided
+	var ex = g.exchange
+	var jk := str(gs.next_job().key)
+	tag += "job %d (%s): " % [i + 1, jk]
+	gs._act()
+	ok(gs.step() in ["board", "launch"] and str(gs.job().get("starter", "")) == jk and gs.earns().contains(str(g.first_ship.PARTS[i][1]).to_lower()), tag + "the card's button takes it (%s)" % gs.step())
+	if ex.node != null and gs.on_deck():
+		ok(gs.marker_target().size() == 2, tag + "the way back to the ship is marked")
+		ex._swap(ex.HANGAR, ex.node.opts)
+	ex.node.arrive = -1.0
+	ex.node.player.seated = false
+	gs.check(0.1)
+	ok(str(gs.marker_target()[1]) == "PILOT SEAT", tag + "the pilot seat is marked in the station's hangar")
+	ex.node.player.seated = true
+	gs.check(0.1)
+	ok(gs.step() == "launch", tag + "the seat offers the launch (%s)" % gs.step())
+	ex._unmount()
+	gs.check(0.1)
+	ok(gs.step() == "job", tag + "out in space the job is on, without the flight lesson (%s)" % gs.step())
+	gs.check(1.0)
+	_guided_job(gs, gs.job(), jk)
+	ok(gs.step() == "station" and gs.jobs_done() == i + 1 and g.first_ship.stage() == i, tag + "it is done and its part is waiting (%s)" % gs.step())
+	g.S.player = gs.station_port().p
+	g.S.velocity = Vector2.ZERO
+	g.interact.use()
+	gs.check(0.1)
+	if ex.node != null and "arrive" in ex.node:
+		ex.node.arrive = -1.0
+	gs.check(0.1)
+	gs.check(0.1)
+	ok(g.first_ship.stage() == i + 1 and gs.step() == ("careers" if i == 4 else "next"), tag + "docking fits it (%s, %d parts)" % [gs.step(), g.first_ship.stage()])
 
 ## The first spot within r of `to` that can be walked to from `from`
 ## (Vector2.INF when there is none).
@@ -9079,7 +9129,7 @@ func test_codex_v27():
 	g.S[cx.store_key] = cx.store_default()
 	g.S.achievements = {}
 	cx.scan()
-	ok(cx.is_unlocked("sys_kepler") and cx.is_unlocked("world_temperate") and cx.is_unlocked("ship_skiff") and cx.is_unlocked("maker_optimus") and cx.is_unlocked("lore_charter") and cx.is_unlocked("guide_records"), "a new game's codex starts with home, its planet and the starter ship")
+	ok(cx.is_unlocked("sys_kepler") and cx.is_unlocked("world_temperate") and cx.is_unlocked("ship_cruiser") and cx.is_unlocked("maker_helix") and cx.is_unlocked("lore_charter") and cx.is_unlocked("guide_records"), "a new game's codex starts with home, its planet and the starter ship")
 	ok(bool(cx.st().primed) and cx.unread() == 0, "the first scan is silent")
 	ok(not cx.is_unlocked("sys_ember") and not cx.is_unlocked("thr_rust_gunship"), "undiscovered entries stay locked")
 	# --- discovery from events
@@ -9224,10 +9274,10 @@ func test_codex_v27():
 	g.ui.open("codex")
 	var texts := _texts(g.ui.body)
 	ok(g.ui.tab == "codex" and g.ui.win.visible and texts.has("???") and texts.has("Not yet discovered.  Hint: Own or inspect the Nightjar."), "the codex shows a locked entry as ??? with its hint")
-	cx.ui_entry = "ship_skiff"
+	cx.ui_entry = "ship_cruiser"
 	g.ui.refresh()
 	texts = _texts(g.ui.body)
-	ok(texts.has(str(cx.entry("ship_skiff").text)), "an unlocked entry shows its text")
+	ok(texts.has(str(cx.entry("ship_cruiser").text)), "an unlocked entry shows its text")
 	g.ui.open("achievements")
 	var cards := 0
 	for n in g.ui.body.find_children("*", "PanelContainer", true, false):

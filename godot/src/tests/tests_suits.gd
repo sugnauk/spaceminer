@@ -1089,12 +1089,12 @@ func test_armoury_wall():
 	var SL := preload("res://src/stations/ship_layout.gd")
 	var p = g.personal
 	var lo = g.loadout
-	# every ship but fighters, the Hound and the Skiff has a gun wall and a pod
+	# every ship but fighters, the Hound, the Skiff and the Cruiser has a gun wall and a pod
 	var bare: Array = []
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
 		var c: Dictionary = g.gear.layout_for(i).capacity()
-		var tiny: bool = SL.plan_for(h) in ["fighter", "hound"] or str(h.key) == "skiff"
+		var tiny: bool = SL.plan_for(h) in ["fighter", "hound"] or str(h.key) in ["skiff", "cruiser"]
 		if not tiny and (int(c.guns) < AW.BAYS or int(c.stands) < 1):
 			bare.append(str(h.key))
 	ok(bare.is_empty(), "armoury: every ship bigger than a fighter has a gun wall and a suit pod %s" % str(bare))
