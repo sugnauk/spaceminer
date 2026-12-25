@@ -1,0 +1,12 @@
+{
+ "name": "vx_hb_yard_tram",
+ "voxel": 1.5,
+ "w": 24,
+ "h": 12,
+ "pad": 1,
+ "depth": 8,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {},
+ "parts": {}
+}

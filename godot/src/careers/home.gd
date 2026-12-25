@@ -936,7 +936,7 @@ var _bay_sig := ""
 
 ## What building a bay for hull hi costs (a hub base; else nothing).
 func bay_fee(hi: int) -> float:
-	if not str(st().layout) == "hub" or (g.S.hull_owned as Array).has(hi):
+	if not str(st().layout) == "hub" or (g.S.hull_owned as Array).has(hi) or g.harbour.would_moor(hi):
 		return 0.0
 	if str(g.db.hull(hi).get("cls", "S")) == "X":
 		return BAY_FEE_X
@@ -954,8 +954,10 @@ func hangar() -> Dictionary:
 	return hg
 
 ## Ships shown in the gallery, left to right: every hull you own that you
-## haven't hidden, in your order (new ones join the end).
+## haven't hidden and that isn't moored outside (harbour.gd), in your order
+## (new ones join the end). A moored one you fly has a bay meanwhile.
 func gallery() -> Array:
+	g.harbour.sync()
 	var hg := hangar()
 	var owned: Array = g.S.hull_owned
 	var out: Array = []
@@ -965,7 +967,7 @@ func gallery() -> Array:
 	for hi in owned:
 		if not out.has(int(hi)) and not (hg.hidden as Array).has(int(hi)):
 			out.append(int(hi))
-	return out
+	return out.filter(func(hi): return hi == int(g.S.hull_id) or not g.harbour.moored(hi))
 
 ## Keep the north wing in step with your ships: a bay per ship shown, in
 ## gallery order; old bought bay modules are refunded in full the first
@@ -974,8 +976,9 @@ func sync_bays():
 	var h := st()
 	if str(h.layout) != "hub":
 		return
+	g.harbour.sync()
 	var hg := hangar()
-	var sig := "%s|%s|%s" % [str(g.S.hull_owned), str(hg.order), str(hg.hidden)]
+	var sig := "%s|%s|%s|%s|%d" % [str(g.S.hull_owned), str(hg.order), str(hg.hidden), str(g.harbour.st().berths), _guest()]
 	if sig == _bay_sig and h.cells.any(func(c): return str(c.get("wing", "")) == "north"):
 		return
 	_bay_sig = sig
@@ -1027,6 +1030,10 @@ func sync_bays():
 		g.S.credits = float(g.S.credits) + refund
 		h.refund = float(h.get("refund", 0.0)) + refund
 	relayout(h)
+
+## The moored ship you fly, which has a bay for now (-1: none).
+func _guest() -> int:
+	return int(g.S.hull_id) if g.harbour.moored(int(g.S.hull_id)) else -1
 
 ## Hangar terminal: move a ship one bay left (-1) or right (+1).
 func move_ship(hi: int, d: int) -> bool:
@@ -1121,7 +1128,7 @@ func unberthed() -> Array:
 	var b := berths()
 	var out: Array = []
 	for hi in g.S.hull_owned:
-		if not b.values().has(int(hi)):
+		if not b.values().has(int(hi)) and not g.harbour.moored(int(hi)):
 			out.append(int(hi))
 	return out
 

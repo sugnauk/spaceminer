@@ -104,6 +104,8 @@ func hull_cost(i: int) -> float:
 	if g.get("reputation") != null:
 		c = roundf(c * (1.0 - g.reputation.discount_here()))
 		c = roundf(c * (1.0 - g.wranks.discount(i)))      # a war fleet's commission price
+	if g.get("harbour") != null:
+		c = roundf(c * (1.0 - g.harbour.discount(i)))     # half of its maker's ships are yours
 	for w in g.S.worlds:
 		for b in w.structures:
 			if b.key == "shipyard":

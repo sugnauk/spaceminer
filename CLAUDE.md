@@ -33,7 +33,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `careers/` | jobs of every kind, story, economy and trade, ship auctions, mining and salvage, law and crime, crafting, home base, what dying costs | casting, core, rework, missions, offers, runs, side, war, raids, hunts, flagship, goals, freight, cargo, auctions |
 | `onfoot/` | walking and fighting: guns, armour sets and their powers, enemies, bosses, loot, people's looks | rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates |
 | `planets/` | biomes, wildlife, giant beasts, cities, outposts, landing, ground missions, weather, adverts | planets, outposts, beasts, streets, roofs, giants, relay, lake, walk, bighunt, fields, big, wear, wonders |
-| `stations/` | stations, shops, hangars, lifts, trams, your base inside, mission sites in space, aboard motherships and criminal bases | rework, core, area, flagship, aboard, station, deep, mend, festivals, museum |
+| `stations/` | stations, shops, hangars, lifts, trams, your base inside, mission sites in space, aboard motherships and criminal bases | rework, core, area, flagship, aboard, station, deep, mend, festivals, museum, harbour |
 | `factions/` | factions, reputation, war ranks, diplomacy, colonies, faction looks, trust with the peaceful aliens (Oruun, Thessil) | core, diplomacy, kith, thessil, joint, fermata |
 | `puzzles/` | Beam Relay rules and chambers | puzzles |
 | `broadside/` | the card game: rules, a card for every ship, its opponents, the cups that go from station to station, the table on the screen | broadside, cups |

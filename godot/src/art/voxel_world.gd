@@ -184,6 +184,10 @@ func draw_layer(v):
 		return
 	if has_station() and d.visible(Vector2.ZERO, maxf(1100.0, g.base_hull.reach() + 200.0) if g.base_hull.on(wi) else 1100.0):
 		draw_station(v, w)
+	if home_hull():
+		g.harbour.view.draw(v, liv)
+	else:
+		g.harbour.view.away()
 	if has_megas():
 		draw_megas(v, wi)
 	for b in w.structures:

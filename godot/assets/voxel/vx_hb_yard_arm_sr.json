@@ -1,0 +1,23 @@
+{
+ "name": "vx_hb_yard_arm_sr",
+ "voxel": 1.5,
+ "w": 46,
+ "h": 62,
+ "pad": 1,
+ "depth": 23,
+ "volume_atlas": true,
+ "fine": 1.33333,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    -46.0
+   ],
+   [
+    0.0,
+    0.0
+   ]
+  ]
+ },
+ "parts": {}
+}

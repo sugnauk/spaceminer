@@ -16,6 +16,7 @@ extends RefCounted
 ##   tow      near a disabled ship: hand it to the Shears whole (careers/chop.gd)
 ##   enlist   at a fleet battle you have not joined: hail a side (fleet_battle.gd)
 ##   gate     in a jump gate's ring: start the gate sequence (gates.gd)
+##   swap     beside a ship moored at your base: change over to it (harbour.gd)
 ##   land     over a planet's or moon's landing zone (landing.gd): lands at
 ##            the default site (landing.default_site())
 ##   haul     loose cargo in drone range: send the loader drones (haul.gd)
@@ -77,6 +78,8 @@ func _find() -> Dictionary:
 		o = g.battle.hail()
 	if o.is_empty():
 		o = g.gates.interact() if g.get("gates") != null else {}
+	if o.is_empty():
+		o = g.harbour.prompt()
 	if o.is_empty():
 		o = _land()
 	if o.is_empty():
