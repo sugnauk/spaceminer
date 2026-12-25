@@ -7,6 +7,7 @@ extends RefCounted
 ##                                <name>_town() puts the place on it
 ## Models: outpost_homes.py (two houses a town), outpost_marks.py (landmarks), outpost_bridges.py;
 ## outpost_second.py, _third and _fourth have the houses and landmarks of later ones.
+## outpost_fifth.py has those of towns/works.gd, with what each trade leaves about.
 ##   towns/bridges.gd             bridges you walk over, with what they cross in view below
 ## `about` is the first sentence of the outpost's description.
 
@@ -85,6 +86,20 @@ const TOWNS := {
 		"about": "A Vharr fishing camp round a black lagoon, with lift nets, reed beds and a smokehouse. It is named for what croaks there at dusk."},
 	"outpost_lattice": {"in": "vharr", "size": Vector2i(132, 108), "stores": ["arms", "yard"],
 		"about": "A Vharr town laid out like comb, every street the wall of a cell, round a tower of lit wax."},
+	"outpost_clinker": {"in": "works", "size": Vector2i(130, 104), "stores": ["arms", "yard"],
+		"about": "A cement town. The kiln is as long as a street, it has not stopped turning in years, and everything is a little grey."},
+	"outpost_coldlamp": {"in": "works", "size": Vector2i(134, 104), "stores": ["yard"],
+		"about": "A bush pilots' airfield in the snow, with lamps down both sides of the runway and coffee on in the tower."},
+	"outpost_scaffold": {"in": "works", "size": Vector2i(124, 102), "stores": ["food"],
+		"about": "Peat cutters' houses on legs. They cut the bog in long straight rows and press it into fuel for half the system."},
+	"outpost_hollowsong": {"in": "works", "size": Vector2i(130, 106), "stores": ["food", "yard"],
+		"about": "Vharr dyers live here, among stone vats of every colour and long cloths hung out to dry."},
+	"outpost_null": {"in": "works", "size": Vector2i(130, 104), "stores": ["suits", "food"],
+		"about": "Nothing grows on this world but what is under glass here: tunnel after tunnel of greens, lit all night."},
+	"outpost_payday": {"in": "works", "size": Vector2i(126, 104), "stores": ["suits", "food"],
+		"about": "A date plantation, every row with its own water, and a packing house in the shade of its arches."},
+	"outpost_tongs": {"in": "works", "size": Vector2i(132, 104), "stores": ["food", "yard"],
+		"about": "A wool station. The woolbacks come in off the badlands to be shorn, and the bales go out on the next ship."},
 }
 ## What roads and yards are laid with (shaders/yard_stone.gdshaderinc): kind (1 raked gravel with
 ## edging stones, 2 cobbles, 3 bricks laid zigzag, 4 boards, 5 basalt columns, 6 hull plates,
@@ -128,6 +143,13 @@ const PAVES := {
 	"driftbone": [3, 45, 69, 153, 35],
 	"chorus": [4, 153, 141, 152, 142],
 	"lattice": [12, 171, 170, 60, 67],
+	"clinker": [7, 129, 119, 126, 117],
+	"coldlamp": [13, 6, 117, 5, 126],
+	"scaffold": [4, 153, 141, 153, 142],
+	"hollowsong": [9, 210, 60, 36, 178],
+	"null": [13, 117, 118, 119, 135],
+	"payday": [3, 148, 149, 140, 124],
+	"tongs": [1, 152, 69, 153, 125],
 }
 const ALL := ["arms", "yard", "suits", "food"]
 const NAMES := {"arms": "a gun hall", "yard": "a ship yard", "suits": "an armour hall", "food": "a food hall"}

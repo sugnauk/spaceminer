@@ -770,7 +770,7 @@ func test_outpost_town():
 					if absf(Gen.elev(m, c) - Gen.elev(m, a)) > 0.4 or [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 5), Vector2(0, -5)].any(func(d): return absf(Gen.elev(m, c + d) - Gen.elev(m, c)) > 0.6):
 						stuck = str(c / Gen.T)
 			ok(stuck == "", "%s: you can walk over its bridge %s" % [key, stuck])
-		if key == "outpost_driftbone":       # its brick roads take steps wherever they meet a cliff
+		if key == "outpost_driftbone" or str(Towns.TOWNS[key].in) in ["works"]:       # roads take steps wherever they meet a cliff
 			var over := 0
 			for y in range(9, Gen.H - 5):
 				for x in range(5, Gen.W - 5):
@@ -778,7 +778,7 @@ func test_outpost_town():
 						var t := Vector2i(x, y)
 						if int(m.surf[Gen.idx(x, y)]) == Gen.SURF_PLAZA and int(m.surf[Gen.idx(x + d.x, y + d.y)]) == Gen.SURF_PLAZA and m.lv[Gen.idx(x, y)] != m.lv[Gen.idx(x + d.x, y + d.y)] and not Gen._walk_step(m, t, t + d):
 							over += 1
-			ok(over == 0, "Driftbone: no road runs over a cliff (%d tiles do)" % over)
+			ok(over == 0, "%s: no road runs over a cliff (%d tiles do)" % [key, over])
 		for i in m.span:
 			if far[i] == INF:
 				ok(false, "%s: you can stand on every part of its bridges" % key)
