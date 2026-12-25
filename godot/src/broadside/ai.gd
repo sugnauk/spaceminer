@@ -270,6 +270,9 @@ func think(v: Dictionary, level := "regular", way := "even"):
 	_lv = LEVELS[level]
 	_way = WAYS.get(way, {})
 	_spent = 0
+	if not v.pool.is_empty():
+		_pick()
+		return
 	var l := _rate()
 	best = l[0][0]
 	odds = clampf(l[0][1], 0.0, 1.0)
@@ -277,6 +280,49 @@ func think(v: Dictionary, level := "regular", way := "even"):
 	if busy:
 		_top = l.slice(0, 4).map(func(e): return [e[0], 0.0, 0, e[1]])
 		_next = 0
+
+## Which ship to take: what it is worth by itself, what may come of it, how it
+## goes with the hand, and how it stands against the ship it has to face, or
+## against the best answer there is.
+func _pick():
+	busy = false
+	var foe = _v.foes[_v.mine.size()] if _v.foes.size() > _v.mine.size() else null
+	var hi := -INF
+	var all: Array = _v.pool.map(func(id): return Rules.make(id))
+	for s in all:
+		var x := _worth(s, foe, _v.hand)
+		if foe != null:
+			x -= _worth(foe, s, [])
+		elif _name != "casual":      # it leads: they answer with what suits them best
+			var worst := INF
+			for q in all:
+				if q != s:
+					worst = minf(worst, _worth(s, q, []) - _worth(q, s, []))
+			x = x * 0.5 + worst * 0.5
+		x += rng.randfn(0.0, 1.0) * {"casual": 6.0, "regular": 2.5, "veteran": 1.0, "master": 0.5}[_name]
+		if x > hi:
+			hi = x
+			best = {"k": "pick", "cards": [], "id": s.id}
+
+static func _worth(s: Rules.Ship, foe, hand: Array) -> float:
+	var x := s.base + _hope(s, 3.5)
+	if foe != null and s.ab == "underdog" and foe.base > s.base:
+		x += s.n
+	if foe != null and Rules.hunts(s, foe):
+		x += Rules.HUNT
+	if s.ab == "swarm":
+		x += s.n * Rules.FLEET
+	if not hand.is_empty():          # what each card would be worth there
+		var tot := 0.0
+		for c in hand:
+			if s.takes([c]):
+				var q := s.copy()
+				q.lay([c], foe if foe != null else s)
+				tot += q.power() - s.power() - 8.0
+			else:
+				tot -= 8.0
+		x += tot / hand.size() * 1.5
+	return x
 
 func stop():
 	busy = false

@@ -1,0 +1,12 @@
+{
+ "name": "vx_ww_haul_bow_p1",
+ "voxel": 1.5,
+ "w": 244,
+ "h": 162,
+ "pad": 1,
+ "depth": 35,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

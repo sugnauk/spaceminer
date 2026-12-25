@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: Broadside (src/broadside) in the game.
 ##   xvfb-run -a godot --path godot -s res://tools/card_shot.gd -- out.png [what] [touch]
 ## what: board (a match under way), pick (cards held up), fire (a ship going down),
-## show (the showdown), end, win, setup, fancy (your ships in special editions), ship (one card, large), rules, dump; album,
+## draft and answer (picking the ships), show (the showdown), end, win, setup, fancy (your ships in special editions), ship (one card, large), rules, dump; album,
 ## editions (one ship in all ten), pack; station (the table in a great station; station:<system> for another), or
 ## table (the table you buy, standing in the quarters), common (the base's own
 ## game table), hull (the table aboard your ship); touch: the phone layout.
@@ -149,8 +149,8 @@ func _process(_dt: float) -> bool:
 			game.S.credits = 5000.0
 			b.deal("sable", "galactic", 100, 21)
 			b.wait = 0.0
-			var want: int = {"show": 99, "end": 99, "early": 4}.get(what, 13)
-			while not b.m.over and (b.m.log.size() < want or b.m.turn != 0):
+			var want: int = {"show": 99, "end": 99, "early": 12, "draft": 0, "answer": 0}.get(what, 21)
+			while not b.m.over and (b.m.log.size() < want or b.m.turn != 0 or (what == "answer" and (b.draft.foe() == null))):
 				ai.think(b.m.view(b.m.turn), "veteran")
 				b.go(ai.best)
 			for p in range(2):
@@ -164,10 +164,17 @@ func _process(_dt: float) -> bool:
 		node.player.p = node.court.cards_at + Vector2(6, 26)
 		node.player.face = -PI * 0.5
 		node.cam = node.player.p
-	if frame == 90 and what in ["pick", "ship", "rules", "dump", "end", "win"]:
+	if frame == 90 and what in ["pick", "ship", "rules", "dump", "end", "win", "answer"]:
 		var b = node.modal
 		match what:
 			"pick": b.tap(b.m.plays(0).back().cards[0])
+			"answer":                    # a ship held up against theirs
+				for i in range(b.m.pool.size()):
+					if b.m.pool[i] != "" and b.Rules.hunts(b.draft.views[i].s, b.draft.foe()):
+						b.draft.tap(i)
+						break
+				if b.draft.chosen < 0:
+					b.draft.tap(4)
 			"ship": b.inspect(b.views[0][1])
 			"rules": b.rules_page()
 			"dump":

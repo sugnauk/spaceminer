@@ -8,6 +8,10 @@ extends RefCounted
 ## A side that can take no more waits while the other plays on; when neither
 ## can, whoever leads more battles wins.
 ##
+## The fleets are picked from ten ships on the table: one of you puts a ship into
+## a battle, the other answers it. Every size hunts another (HUNTS): a ship that
+## faces its prey is worth HUNT more, so what you answer with matters.
+##
 ## A card is an int: suit * 13 + rank, rank 0 (a two) to 12 (an ace, worth 14).
 ## A move is a Dictionary: {k: "play", cards, ship}, {k: "dump", cards: [c]} (a
 ## Jettison: you still have to play), {k: "drop", cards: [c]} (only when nothing
@@ -19,9 +23,13 @@ extends RefCounted
 const Ships := preload("res://src/broadside/ships.gd")
 const HAND := 5
 const FLEET := 4
+const POOL := 10                 # ships on the table to pick from
+const LEADS := [1, 0, 0, 1]      # who puts a ship into each battle first: 0 whoever starts the match
+const HUNTS := {"S": "XL", "M": "S", "L": "M", "XL": "L"}     # small ships swarm the giants, and so on down
+const HUNT := 8
 const DUMPS := [3, 5]            # Jettisons: whoever starts, and the other (even odds: docs/BROADSIDE.md)
 const SUNK := 500.0              # the lead of a ship that sank its foe
-const VERSION := 2               # of the rules: a match saved under others can't go on
+const VERSION := 3               # of the rules: a match saved under others can't go on
 const SUITS := ["Hearts", "Diamonds", "Clubs", "Spades"]
 const SYSTEMS := ["Reactors", "Shields", "Weapons", "Engines"]
 const RANKS := ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
@@ -32,6 +40,8 @@ class Ship extends RefCounted:
 	var ab := ""                     # its ability (ships.gd ABILITIES)
 	var n := 0                       # the number in it
 	var suit := -1                   # the suit in it
+	var cls := ""                    # its size
+	var hunt := 0                    # what it gains from facing its prey
 	var base := 0
 	var sum := 0                     # its cards, with what the ability adds to each
 	var extra := 0                   # what the ability has earned apart from cards
@@ -46,12 +56,12 @@ class Ship extends RefCounted:
 	func copy() -> Ship:
 		var s := Ship.new()
 		s.id = id; s.ab = ab; s.n = n; s.suit = suit; s.base = base; s.sum = sum; s.extra = extra
-		s.plays = plays; s.ranks = ranks; s.seen = seen; s.used = used; s.last = last; s.done = done
+		s.cls = cls; s.hunt = hunt; s.plays = plays; s.ranks = ranks; s.seen = seen; s.used = used; s.last = last; s.done = done
 		s.held = held.duplicate()
 		return s
 
 	func power() -> int:
-		var p := base + sum + extra
+		var p := base + sum + extra + hunt
 		match ab:
 			"variety": p += n * ((seen & 1) + (seen >> 1 & 1) + (seen >> 2 & 1) + (seen >> 3 & 1))
 			"cargo":
@@ -170,6 +180,7 @@ class Ship extends RefCounted:
 			ranks |= 1 << (int(q[0]) % 13)
 		return e[0]
 
+var pool: Array = []             # the ships to pick from: ids, "" for one that is taken
 var fleets: Array = [[], []]
 var hands: Array = [[], []]
 var pack: Array = []             # the last is drawn next
@@ -202,11 +213,13 @@ static func make(id: String) -> Ship:
 	s.ab = d.ab
 	s.n = d.n
 	s.suit = d.suit
+	s.cls = "XL" if d.cls == "X" else str(d.cls)
 	s.base = d.base
 	return s
 
 ## A new match. `set_` may fix things for the tutorial and the tests:
-## {fleets: [[ids], [ids]], pack: [cards], first: 0 or 1}.
+## {fleets: [[ids], [ids]], pack: [cards], first: 0 or 1, pick: true}. With
+## `pick` the ships lie on the table and the two of you take turns (picker()).
 func start(sd: int, deck_ := "galactic", set_ := {}):
 	seed_ = sd
 	deck = deck_
@@ -226,7 +239,8 @@ func start(sd: int, deck_ := "galactic", set_ := {}):
 		pack = pack.filter(func(c): return not top.has(c)) + top
 	fleets = [[], []]
 	hands = [[], []]
-	for i in range(FLEET):
+	pool = docks.slice(0, POOL) if set_.get("pick", false) else []
+	for i in range(FLEET if pool.is_empty() else 0):
 		for p in range(2):
 			fleets[p].append(make(docks.pop_back()))
 	if set_.has("fleets"):
@@ -234,8 +248,30 @@ func start(sd: int, deck_ := "galactic", set_ := {}):
 	for i in range(HAND):
 		for p in range(2):
 			hands[p].append(pack.pop_back())
-	for f in range(FLEET):
-		_meet(f)
+	if picking():
+		turn = picker()
+	else:
+		for f in range(FLEET):
+			_meet(f)
+
+## The ships it was picked from, as they lay; [] when they were dealt.
+func table() -> Array:
+	var l: Array = pool.duplicate()
+	for e in log:
+		if str(e.k) == "pick":
+			l[int(e.at)] = str(e.id)
+	return l
+
+func picking() -> bool:
+	return not pool.is_empty() and fleets[1].size() + fleets[0].size() < FLEET * 2
+
+## Who takes a ship now. One of you puts a ship into a battle and the other
+## answers it; then it is the other way round.
+func picker() -> int:
+	var i: int = mini(fleets[0].size(), fleets[1].size())
+	if fleets[0].size() != fleets[1].size():
+		return 0 if fleets[0].size() < fleets[1].size() else 1
+	return first if LEADS[i] == 0 else 1 - first
 
 static func _mix(l: Array, rng: RandomNumberGenerator):
 	for i in range(l.size() - 1, 0, -1):
@@ -248,10 +284,14 @@ static func _mix(l: Array, rng: RandomNumberGenerator):
 func _meet(i: int):
 	for p in range(2):
 		var s: Ship = fleets[p][i]
+		s.hunt = HUNT if hunts(s, fleets[1 - p][i]) else 0
 		if s.ab == "underdog" and fleets[1 - p][i].base > s.base:
 			s.extra += s.n
 		if s.ab == "swarm":
 			s.extra = s.n * fleets[p].size()
+
+static func hunts(a: Ship, b: Ship) -> bool:
+	return HUNTS.get(a.cls, "-") == b.cls
 
 func final() -> bool:
 	return pack.is_empty()
@@ -293,6 +333,8 @@ func legal(m: Dictionary) -> bool:
 	for i in range(l.size()):
 		if not h.has(l[i]) or l.find(l[i]) != i:
 			return false
+	if picking():
+		return str(m.get("k", "")) == "pick" and l.is_empty() and str(m.get("id", "")) != "" and pool.has(str(m.id))
 	match str(m.get("k", "")):
 		"play":
 			var i := int(m.get("ship", -1))
@@ -305,6 +347,8 @@ func legal(m: Dictionary) -> bool:
 func moves() -> Array:
 	if over:
 		return []
+	if picking():
+		return pool.filter(func(id): return id != "").map(func(id): return {"k": "pick", "cards": [], "id": id})
 	var h: Array = hands[turn]
 	var out := plays(turn)
 	if out.is_empty():
@@ -325,6 +369,18 @@ func play(m: Dictionary) -> bool:
 	var again := false
 	told = []
 	log.append(m.duplicate(true))
+	if m.k == "pick":
+		log[-1].at = pool.find(str(m.id))
+		pool[log[-1].at] = ""
+		fleets[p].append(make(str(m.id)))
+		told.append(["pick", p, str(m.id)])
+		if picking():
+			turn = picker()
+		else:                        # both fleets stand: whoever starts, starts
+			turn = first
+			for i in range(FLEET):
+				_meet(i)
+		return true
 	for c in m.cards:
 		hands[p].erase(c)
 	if m.k != "play":
@@ -421,7 +477,7 @@ func _draw(p: int):
 ## How the battles stand: a number a lane, above 0 when player 0 is ahead.
 func leads() -> Array:
 	var out: Array = []
-	for i in range(fleets[0].size()):
+	for i in range(mini(fleets[0].size(), fleets[1].size())):
 		out.append(edge(fleets[0][i], fleets[1][i]))
 	return out
 
@@ -465,7 +521,7 @@ func view(p: int) -> Dictionary:
 				unseen.erase(e[0])
 	return {"hand": hands[p].duplicate(), "mine": fleets[p].map(func(s): return s.copy()), "foes": fleets[1 - p].map(func(s): return s.copy()),
 		"foe_hand": hands[1 - p].size(), "pack": pack.size(), "binned": bin[1 - p].size(), "dumps": [dumps[p], dumps[1 - p]], "dumped": dumped,
-		"unseen": unseen.keys(), "final": final()}
+		"unseen": unseen.keys(), "final": final(), "pool": pool.filter(func(id): return id != "") if picking() else []}
 
 ## All 52 cards, wherever they are; a test counts them.
 func all_cards() -> Array:
@@ -478,15 +534,15 @@ func all_cards() -> Array:
 # ------------------------------------------------------------------- saving
 
 func save() -> Dictionary:
-	return {"v": VERSION, "seed": seed_, "deck": deck, "log": log.duplicate(true)}
+	return {"v": VERSION, "seed": seed_, "deck": deck, "pick": not pool.is_empty(), "log": log.duplicate(true)}
 
 ## Play a saved match up to where it was. False when it no longer fits (the
 ## cards of the ships have changed since).
 func load_(s: Dictionary, set_ := {}) -> bool:
 	if int(s.get("v", 1)) != VERSION or not s.has("seed") or not s.get("log") is Array:
 		return false
-	start(int(s.seed), str(s.get("deck", "galactic")), set_)
+	start(int(s.seed), str(s.get("deck", "galactic")), {"pick": bool(s.get("pick", false))}.merged(set_, true))
 	for m in s.log:
-		if not m is Dictionary or not play({"k": str(m.get("k", "")), "cards": Array(m.get("cards", [])).map(func(c): return int(c)), "ship": int(m.get("ship", -1))}):
+		if not m is Dictionary or not play({"k": str(m.get("k", "")), "cards": Array(m.get("cards", [])).map(func(c): return int(c)), "ship": int(m.get("ship", -1))} if str(m.get("k", "")) != "pick" else {"k": "pick", "cards": [], "id": str(m.get("id", ""))}):
 			return false
 	return true

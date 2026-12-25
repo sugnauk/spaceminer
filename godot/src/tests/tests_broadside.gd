@@ -25,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_deal, test_ships_take, test_fire, test_jettison, test_endgame, test_winner, test_abilities, test_cards, test_opponents, test_matches, test_tables, test_station, test_screen, test_lesson, test_album, test_finds, test_album_page]
+	return [test_deal, test_pick, test_ships_take, test_fire, test_jettison, test_endgame, test_winner, test_abilities, test_cards, test_opponents, test_matches, test_tables, test_station, test_screen, test_lesson, test_album, test_finds, test_album_page]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -84,6 +84,42 @@ func test_deal():
 		for s in f:
 			ids.append(s.id)
 	ok(ids.all(func(i): return ids.count(i) == 1 and Ships.deck("outlaw").has(i)), "ships come from the chosen deck, none twice")
+
+func test_pick():
+	var fair := [0, 0]
+	for sd in range(20):
+		var m := Rules.new()
+		m.start(sd, "swarm", {"pick": true})
+		ok(m.picking() and m.pool.size() == Rules.POOL and m.fleets == [[], []], "ten ships on the table, none taken") if sd == 0 else null
+		var who: Array = []
+		var ai := AI.new()
+		ai.rng.seed = sd
+		while m.picking():
+			who.append(m.turn == m.first)
+			ok(m.plays(m.turn).is_empty() and not m.legal({"k": "drop", "cards": [m.hands[m.turn][0]]}), "no cards before the ships") if who.size() == 1 and sd == 0 else null
+			ai.think(m.view(m.turn), "regular")
+			if not m.play(ai.best):
+				ok(false, "a legal pick")
+				break
+		ok(who == [false, true, true, false, true, false, false, true], "you take turns to lead and to answer") if sd == 0 else null
+		if m.fleets[0].size() != 4 or m.fleets[1].size() != 4 or m.turn != m.first:
+			ok(false, "two fleets of four, and whoever starts, starts")
+		for i in range(4):
+			for p in range(2):
+				var a = m.fleets[p][i]
+				if (a.hunt == Rules.HUNT) != Rules.hunts(a, m.fleets[1 - p][i]):
+					ok(false, "a hunter gains from its prey, and only from that")
+				fair[p] += 1 if a.hunt > 0 else 0
+		var again := Rules.new()
+		if not again.load_(JSON.parse_string(JSON.stringify(m.save()))) or again.table() != m.table() or again.leads() != m.leads():
+			ok(false, "a save picks the same ships")
+	ok(fair[0] + fair[1] > 30, "what you answer with is often a hunter (%d)" % (fair[0] + fair[1]))
+	var h := Rules.make("skiff")
+	var x := Rules.make("titan.rust")
+	ok(Rules.hunts(h, x) and not Rules.hunts(x, h), "small ships hunt the giants")
+	for d in Ships.DECKS:
+		if Ships.deck(d).size() < Rules.POOL:
+			ok(false, "ten ships in the deck " + d)
 
 func test_ships_take():
 	var m := match_([H + 6, D + 6, H + 2, S + 9, C + 9], [H + 0, D + 0, C + 0, S + 0, H + 1], range(27, 36))
@@ -469,8 +505,24 @@ func test_screen():
 	ok(b.m == null and b.over_ != null, "a table asks who you play, and with which ships")
 	b.deal("oda", "frontier", 250, 12)
 	ok(int(g.S.credits) == 750 and bool(g.S.broadside.on), "what you put on it is paid at once")
-	for i in range(400):
+	ok(b.draft != null and b.views == [[], []], "first the ships are picked")
+	for i in range(900):
 		b._process(0.05)
+		if b.draft != null and b.my_move():
+			var j: int = range(10).filter(func(q): return b.m.pool[q] != "")[0]
+			b.tap(b.m.hands[0][0])
+			b.draft.tap(j)
+			if b.m.fleets[0].size() == 1 and b.draft.chosen == j:
+				g.S.broadside.game = JSON.parse_string(JSON.stringify(g.S.broadside.game))
+				b.close()                # got up in the middle of it
+				b = CardTable.Board.new(g, null)
+				g.add_child(b)
+				ok(b.draft != null and b.m.fleets[0].size() == 1, "a half picked fleet waits for you")
+				b.draft.tap(j)
+			b.draft.tap(j)
+			continue
+		if b.draft != null:
+			continue
 		if b.my_move():
 			break
 	ok(b.my_move(), "your turn comes")
