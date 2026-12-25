@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path godot -s res://tools/town_sheet.gd -- out_dir [name,name ...]
 ## Lighter ground is higher. Blue: water, lava, ice. Brown: rock. Pink: ramps.
 ## Tan and grey: roads and paving. Orange: ore. Red: houses. White: counters.
-## Bright red: paving nobody can reach.
+## Bright red: paving nobody can reach. Also lists roads that meet a ledge without steps.
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Towns := preload("res://src/planets/towns.gd")
 const PX := 5
@@ -22,7 +22,7 @@ func _run(g):
 	g.S = g.new_state(true)
 	g.rebuild_all()
 	var cols := {1: Color(0.75, 0.6, 0.35), 2: Color(0.9, 0.8, 0.1), 3: Color(0.6, 0.62, 0.68), 6: Color(0.85, 0.45, 0.15), 8: Color(0.2, 0.2, 0.3), 9: Color(0.5, 0.5, 0.75)}
-	for key in Towns.TOWNS.keys() + (["outpost_scoria"] if a.size() > 1 and "scoria" in a[1] else []):
+	for key in Towns.TOWNS:
 		var nm: String = str(key).trim_prefix("outpost_")
 		if a.size() > 1 and not nm in a[1].split(","):
 			continue
@@ -64,12 +64,33 @@ func _run(g):
 		img.save_png("%s/%s.png" % [a[0] if a.size() > 0 else "/tmp", nm])
 		var lost: Array = (m.kiosks as Array).filter(func(k): return not _walks(m, seen, k.p)).map(func(k): return str(k.label))
 		lost.append_array((m.ore as Array).filter(func(k): return not _walks(m, seen, k.p)).map(func(_k): return "ore"))
+		for q in gaps(m):
+			print("%s: a road meets a ledge without steps at %s" % [nm, str(q)])
 		var far := Towns.steps(m)
 		var walk: Array = (m.kiosks as Array).filter(func(k): return str(k.get("zone", "")) in ["", "guns", "armour", "yard", "grill"]).map(func(k): return "%s %ds" % [str(k.get("zone", k.kind)).trim_prefix("sf_"), roundi(Towns.away(far, k.p) * Gen.T / WALK)])
 		print("%s: walks from the ship: %s" % [nm, ", ".join(walk)])
 		print("%s: %d houses, %d ore, %d adverts, %d paved tiles cut off, not reached %s, %d ms" % [nm, homes, m.ore.size(), m.ads.size(), bad, str(lost), t])
 	await create_timer(6.0).timeout      # the game is still loading its models; quitting then hangs
 	quit()
+
+## Where paving carries on over a ledge and nobody can climb it: one tile for each such place.
+static func gaps(m: Dictionary) -> Array:
+	var bad: Array = []
+	var good: Array = []
+	for y in range(10, Gen.H - 3):
+		for x in range(3, Gen.W - 3):
+			var i := Gen.idx(x, y)
+			if m.ramp[i] != 0:
+				good.append(Vector2i(x, y))
+			for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+				var j := Gen.idx(x + d.x, y + d.y)
+				if m.surf[i] in [1, 3] and m.surf[j] in [1, 3] and m.lv[i] != m.lv[j] and m.ramp[i] == 0 and m.ramp[j] == 0 and not m.span.has(i) and not m.span.has(j) and m.nat[i] < 2 and m.nat[j] < 2:
+					bad.append(Vector2i(x, y))
+	var out: Array = []
+	for b in bad:
+		if not good.any(func(q): return Vector2(q - b).length() < 4.5) and not out.any(func(q): return Vector2(q - b).length() < 6.0):
+			out.append(b)
+	return out
 
 func _px(r: Rect2) -> Rect2i:
 	return Rect2i(r.position / Gen.T * PX, r.size / Gen.T * PX)
