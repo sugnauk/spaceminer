@@ -101,7 +101,8 @@ func build():
 	face.custom_minimum_size = Vector2(46, 80)
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.draw.connect(func():
-		face.draw_texture_rect_region(Card.ART, Rect2(0, 0, 44, 83), Rect2((int(o.face) % 13) * Card.W + 17, (int(o.face) / 13) * (Card.H + Card.SIDE) + 4, 44, 83)))
+		face.draw_texture_rect_region(Card.ART, Rect2(0, 0, 44, 83), Rect2((int(o.face) % 13) * Card.W + 17, (int(o.face) / 13) * (Card.H + Card.SIDE) + 4, 42, 79))
+		Look.corners(face, Rect2(0, 0, 44, 83), Look.col("page"), 7.0))
 	row.add_child(face)
 	var ab := VBoxContainer.new()
 	row.add_child(ab)
