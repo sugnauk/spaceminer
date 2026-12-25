@@ -198,7 +198,7 @@ func _detail() -> Control:
 	if place != "base" and not sel_id.begins_with("job:"):
 		var lk: String = cb.sell_lock(sel_id, n)
 		if lk == "":
-			line += "  ·  sells here for %s CR a unit (%s CR)" % [g.fmt(cb.sell_price(sel_id)), g.fmt(roundf(cb.sell_price(sel_id) * n))]
+			line += "  ·  sells here for %s CR a unit (%s CR)" % [g.fmt(cb.sell_price(sel_id, n)), g.fmt(roundf(cb.sell_price(sel_id, n) * n))]
 			col = g.ui.C_GOLD
 		else:
 			line += "  ·  " + lk
@@ -265,7 +265,7 @@ func _sell_row(where: String, id: String, n: int, lk: String, offer: float) -> C
 	h.add_child(wh)
 	var pr: Label
 	if lk == "":
-		pr = g.ui.lbl("%s CR each" % g.fmt(cb.sell_price(id)), 8, g.ui.C_GOLD)
+		pr = g.ui.lbl("%s CR each" % g.fmt(cb.sell_price(id, n)), 8, g.ui.C_GOLD)
 	else:
 		pr = g.ui.lbl(lk, 8, g.ui.C_BAD if id.begins_with("illicit:") else g.ui.C_DIM)
 		pr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

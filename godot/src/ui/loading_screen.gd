@@ -87,7 +87,8 @@ func _process(dt: float):
 	if not loading and fade == 0.0:
 		# draw the world underneath for a couple of frames: anything still not
 		# loaded loads now, behind the screen, not in the first frames of play
-		if not g.visible:
+		# (not once you are in a room: space would show through behind it)
+		if not g.visible and not g.exchange.inside() and not g.scenes.in_mode():
 			g.visible = true
 		shown_world += 1
 		if shown_world < 3 or t < 0.6:

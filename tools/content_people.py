@@ -40,6 +40,11 @@ PEOPLE = {
                    line="Keeper of the relic vaults. Trades exotic tech for refined goods and asks where you found things."),
     "okafor": dict(name="Commissioner Lune Okafor", role="boss", side="customs", home="kepler", title="Customs Commissioner",
                    line="Runs every Concord inspector. Honest declarations buy her goodwill; lies are remembered."),
+    # --- the peaceful races (factions/kith.gd has their work)
+    "solune": dict(name="Envoy Solune", role="guide", side="oruun", home="crossroads", title="Envoy of the Oruun",
+                   line="Speaks for five ships that arrived. Hums between sentences and does not notice."),
+    "imbry": dict(name="Envoy Imbry", role="guide", side="thessil", home="crossroads", title="Envoy of the Thessil",
+                  line="Forty years a healer, then an envoy. Will ask if you have eaten before asking why you came."),
     # --- the Rustbanner Clans
     "vosk": dict(name="High Banner Grenna Vosk", role="leader", side="rust", home="clan_hold", title="High Banner of the Clans",
                  line="Won the banner in a duel at Bannerhold. Pays debts, collects them, and enjoys both."),

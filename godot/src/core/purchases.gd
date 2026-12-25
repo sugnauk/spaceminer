@@ -104,6 +104,8 @@ func hull_cost(i: int) -> float:
 	if g.get("reputation") != null:
 		c = roundf(c * (1.0 - g.reputation.discount_here()))
 		c = roundf(c * (1.0 - g.wranks.discount(i)))      # a war fleet's commission price
+	if g.get("harbour") != null:
+		c = roundf(c * (1.0 - g.harbour.discount(i)))     # half of its maker's ships are yours
 	for w in g.S.worlds:
 		for b in w.structures:
 			if b.key == "shipyard":
@@ -185,7 +187,7 @@ func hull_sold_here(hid := -1) -> bool:
 ## Small work ships and light fighters a station yard may stock (hull keys).
 ## Only class S hulls: anything bigger is sold on planets.
 const WORKBOATS := ["prospector", "mule", "cutter", "pilgrim", "barnacle", "halyard", "badger", "petrel", "drover", "limpet", "cuttle"]
-const FIGHTERS := ["sparrow", "kestrel", "hound", "talon", "swift", "vesper", "gemini", "starling", "flint", "tusker", "stiletto", "partisan", "tern", "mistral"]
+const FIGHTERS := ["sparrow", "kestrel", "hound", "talon", "swift", "vesper", "gemini", "starling", "flint", "tusker", "stiletto", "partisan", "tern", "mistral", "sirocco", "katar", "glaive"]
 ## How many of each a station stocks, by its system's security: Core yards
 ## lean to work boats, the Frontier and Outer Rim to fighters. Four in all,
 ## so the yard's six displays keep room for insurance (shop_items.gd).

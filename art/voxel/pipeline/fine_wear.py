@@ -37,6 +37,8 @@ DIRT = {
     "blue2": ("corv_navy", "grime", "steel2"), "ivory": ("ivory2", "atlas_cream2", "steel"), "ivory2": ("atlas_cream2", "heat_gold", "steel2"),
     "gold": ("gold2", "heat_gold", "steel"), "gold2": ("heat_gold", "grime", "steel2"), "white2": ("steel", "steel2", "gunmetal"),
     "hazard": ("heat_gold", "grime", "steel2"), "hazard_k": ("soot", "grime", "steel2"), "white": ("white2", "steel", "steel2"),
+    "oru_plum": ("oru_plum2", "oru_plum3", "oru_lilac2"), "oru_plum2": ("oru_plum3", "soot", "oru_lilac2"),
+    "oru_lilac": ("oru_lilac2", "oru_plum", "oru_pale"), "oru_lilac2": ("oru_plum", "oru_plum2", "oru_pale"),
 }
 TABLE = np.zeros((3, 256), np.uint8)
 for _a, _t in DIRT.items():

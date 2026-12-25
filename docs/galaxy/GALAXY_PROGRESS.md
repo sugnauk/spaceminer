@@ -84,7 +84,8 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done (merged and tested).
 - [x] 9.5l Loyalty and envoy jobs: resistance and pacification work moves an occupied system's loyalty, envoy and proof couriers move faction tension (plan step 4)
 - [x] 9.5m Show the why: cause lines on shortages, cargo runs and conflict warnings, a law countdown for occupied systems, and the systems that changed hands partly because of you (plan step 5)
 - [ ] 9.5b Late-game loop: story chains, base network, ship collection
-  - [x] (a) first story chains: Okafor's The Leaky Lane (Concord customs) and Kell's Cold Forges (Clans), `careers/story.gd`, data in `tools/content_story.py`; more chains, (b) base network and (c) ship collection still to do
+  - [x] (a) first story chains: Okafor's The Leaky Lane (Concord customs) and Kell's Cold Forges (Clans), `careers/story.gd`, data in `tools/content_story.py`; more chains and (b) base network still to do
+  - [x] (c) ship collection: every ship by maker with rewards, moored in a ring round the home base, `careers/harbour.gd`
 - [x] 9.6 Anti-snowball and soak: 50-hour soak (`tests_galaxy.gd test_soak`) alone and with a one-faction loyalist; fixes and tuning below
 - [x] Galaxy dev tools (with the phases): `--devtools` launch flag only; F9 atlas graph view, economy and faction inspectors; F10 galaxy time acceleration and a one-hour skip (`core/devtools.gd`, screenshots with `godot/tools/devtools_shot.gd`)
 - [x] 10.1 News feed: delayed reports from real sim events, with source, under Home > News

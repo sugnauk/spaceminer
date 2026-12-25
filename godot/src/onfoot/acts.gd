@@ -22,8 +22,10 @@ const Cast := preload("res://src/onfoot/cast.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const CrewLook := preload("res://src/onfoot/crew_look.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
+const Tumble := preload("res://src/onfoot/tumble.gd")
 
 const PX := 0.75                 # a fine voxel in world units
 const SIT_DROP := 4.5            # on your knees, everything above the hips is this much lower
@@ -55,6 +57,7 @@ var seqs: Array = []             # {n, k, p, z, a, sc, t0, dur, vz, loop, order}
 var beads: Array = []            # molten metal along a cut: {p, z, t0}
 var acc := 0.0
 var beat := 0.0
+var rolling := false             # a dodge roll was under way at the last beat
 var cut_to := {}                 # the door being cut, to see it give way
 var was_reload := 0.0
 var later := {}                  # what follows once the lid is up: {t, p, what}
@@ -121,6 +124,14 @@ func face(was: float) -> float:
 	var d: Vector2 = at() - s.player.p
 	return d.angle() if d.length() > 2.0 else was
 
+## How far through a dodge roll you are, 0..1.
+func rolled() -> float:
+	return clampf(1.0 - float(s.player.roll) / float(s.ROLL_T), 0.0, 1.0)
+
+## How far you have gone over in one, radians: personal.gd draw() turns you.
+func spin() -> float:
+	return Tumble.angle(rolled()) if float(s.player.roll) > 0.0 else 0.0
+
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
 	var pl: Dictionary = s.player
@@ -128,7 +139,7 @@ func pose() -> String:
 	if pl.moving:
 		legs = Gait.pose(float(pl.walk), true)
 	if float(pl.roll) > 0.0:
-		return "act:sit:slide"
+		return Tumble.pose(rolled())
 	var hand := int(t() * 6.0) % 2
 	if not held.is_empty():
 		match str(held.kind):
@@ -169,12 +180,12 @@ func pose() -> String:
 			return "act:%s:%s:gun" % ["load" if str(s.stats().get("hold", "rifle")) == "rifle" else "loadp", legs]
 	return ""
 
-## On one knee, sliding: how pose() is worn. {} if it isn't one of ours.
+## On one knee, tucked up: how pose() is worn. {} if it isn't one of ours.
 static func parse(ps: String) -> Dictionary:
 	if not ps.begins_with("act:"):
 		return {}
 	var w := ps.split(":")
-	return {"arms": w[1], "legs": w[2], "tool": w[3] if w.size() > 3 else "", "low": w[2] in ["kneel", "slide"]}
+	return {"arms": w[1], "legs": w[2], "tool": w[3] if w.size() > 3 else "", "low": w[2] in ["kneel", "tuck"]}
 
 static func body_model(a: Dictionary) -> String:
 	var n := str(a.arms) + ("" if str(a.legs) == "idle" else "_" + str(a.legs))
@@ -550,7 +561,11 @@ func _done(was: Dictionary):
 func _work():
 	beat += 0.05
 	var pl: Dictionary = s.player
-	if float(pl.roll) > 0.0:
+	var over: bool = float(pl.roll) > 0.0
+	if over != rolling:             # you push off, and your boots come down again
+		rolling = over
+		smoke(pl.p, s.ground_lift(pl.p) - 5.0, 0.75, true)
+	if over or not s.pair.rush.is_empty():
 		smoke(pl.p, s.ground_lift(pl.p) - 5.0, 0.45, true)
 		return
 	if held.is_empty():
@@ -599,9 +614,33 @@ static func cut_point(u: float, half: float) -> Vector2:
 
 # ------------------------------------------------------------------- draw
 
+## Somebody of your own crew (crew_bonds.gd ally()), in the armour they own, gun
+## in hand: down when they are hurt, and at work when they have work to do.
+func mate(v, b: Dictionary, lift: float, order: float):
+	var c: Dictionary = b.mate
+	var p: Vector2 = b.p
+	if b.get("down", false) or b.get("dead", false):
+		var n := "vx_folk_dockhand_down"
+		if CrewLook.is_bot(c) or CrewLook.shell(c):
+			CrewLook.draw(v, c, p, float(b.face), lift, order, {"gear": true, "helmet": true})
+		else:
+			var who: Dictionary = c.folk
+			if Folk.FALLERS.has(who.get("job", "")):
+				n = "vx_folk_%s_down" % who.job
+			lying(v, n, p, float(b.face), 1.0, lift, order - 4.0, Folk.Wardrobe.cloth(int(c.cloth)))
+		v.put("vx_act_cross", p, t() * 1.6, 0.8 + 0.1 * sin(t() * 6.0), Color(0, 0, 0, 1), lift + 22.0 + sin(t() * 3.0) * 2.0, order + 0.1)
+		v.add_light(p, lift + 20.0, 46.0, Color(1.0, 0.25, 0.25), 0.6 + 0.3 * sin(t() * 6.0))
+		return
+	var act := str(b.get("act", ""))
+	CrewLook.draw(v, c, p, float(b.face), lift, order, {"walk": float(b.get("walk", 0.0)), "moving": bool(b.get("moving", false)), "gear": true, "helmet": true, "act": act, "work": act != "", "t": t(),
+		"gun": str(b.get("gun", "")) if act == "" else "", "aim": t() - float(b.get("aim_t", -9.0)) < 1.6})
+
 ## A crew member, hostage or engineer b in whatever state they are in.
 ## tied: they are held here on their knees. hurt: on their knees, waiting.
 func person(v, b: Dictionary, lift: float, order: float, tied := false, tint := Color(0, 0, 0, 1), hurt := false):
+	if b.has("mate"):
+		mate(v, b, lift, order)
+		return
 	var p: Vector2 = b.p
 	var fc := float(b.face)
 	var up := float(b.get("up_t", -9.0))

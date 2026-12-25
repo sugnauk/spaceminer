@@ -20,6 +20,7 @@ extends RefCounted
 ## Station and home hangars only (not moored outside, not aboard).
 
 const Folk := preload("res://src/onfoot/folk.gd")
+const Cast := preload("res://src/onfoot/cast.gd")
 const Char := preload("res://src/stations/char_panels.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -216,7 +217,7 @@ func board(tr: Dictionary):
 	var lp: Vector2 = room.lift_near(c).front()
 	tr.state = "boarding"
 	pilots.append({"p": lp, "path": [Vector2(lp.x, (room.BAY_D + 1.6) * T), Vector2(foot.x, (room.BAY_D + 1.6) * T), foot],
-		"face": -PI * 0.5, "walk": 0.0, "tr": tr, "board": true, "t": 0.0})
+		"face": -PI * 0.5, "walk": 0.0, "tr": tr, "board": true, "t": 0.0, "who": str(tr.get("guest", {}).get("who", ""))})
 
 ## A traffic ship just landed: its pilot heads for the lift, a hand checks it.
 func landed(tr: Dictionary):
@@ -226,23 +227,26 @@ func landed(tr: Dictionary):
 	var foot := Vector2(c.x - 0.6 * T, (room.BAY_D - 3.2) * T)
 	var lp: Vector2 = room.lift_near(c).front()
 	pilots.append({"p": foot, "path": [Vector2(foot.x, (room.BAY_D + 1.6) * T), Vector2(lp.x, (room.BAY_D + 1.6) * T), lp],
-		"face": PI * 0.5, "walk": 0.0, "tr": null, "board": false, "t": 0.0})
+		"face": PI * 0.5, "walk": 0.0, "tr": null, "board": false, "t": 0.0, "who": str(tr.get("guest", {}).get("who", ""))})
 	var spot := Vector2(c.x + 1.4 * T, (room.BAY_D - 3.0) * T)
 	var start := Vector2(c.x + 3.0 * T, (room.BAY_D + 2.4) * T)
 	crew.append({"p": start, "path": [Vector2(spot.x, start.y), spot, Vector2(spot.x, start.y), start], "face": -PI * 0.5,
 		"walk": 0.0, "job": "check", "work": 6.0, "t": 1.5})
-	announce("%s %02d · %s down and clamped" % [pad_word(int(tr.bay)), int(tr.bay) + 1, hull_name(str(tr.model))])
+	announce("%s %02d · %s down and clamped" % [pad_word(int(tr.bay)), int(tr.bay) + 1, ship_name(tr)])
 
 func cleared_out(tr: Dictionary):
 	if on and not room.home:
-		announce("%s %02d · %s cleared for departure" % [pad_word(int(tr.bay)), int(tr.bay) + 1, hull_name(str(tr.model))])
+		announce("%s %02d · %s cleared for departure" % [pad_word(int(tr.bay)), int(tr.bay) + 1, ship_name(tr)])
 
 func inbound(tr: Dictionary):
 	if on and not room.home:
-		announce("%s %02d · inbound %s, keep the bay clear" % [pad_word(int(tr.bay)), int(tr.bay) + 1, hull_name(str(tr.model))])
+		announce("%s %02d · inbound %s, keep the bay clear" % [pad_word(int(tr.bay)), int(tr.bay) + 1, ship_name(tr)])
 
 func pad_word(b: int) -> String:
 	return "Pad" if str(room.bays[b].cls) == "S" and room.size == "S_pad" else "Bay"
+
+func ship_name(tr: Dictionary) -> String:
+	return str(tr.guest.name) if tr.has("guest") else hull_name(str(tr.model))
 
 func hull_name(m: String) -> String:
 	var key := m.trim_prefix("vx_ship_")
@@ -388,6 +392,9 @@ func draw(v, t: float):
 	for p in pilots:
 		if not room.visible_at(p.p, 30.0):
 			continue
+		if str(p.who) != "":
+			Cast.draw(v, str(p.who), p.p, float(p.face), room.floor_z(p.p), (p.p as Vector2).y + 0.1)
+			continue
 		Folk.draw(v, Folk.of(p, "pilot", int(p.p.x) + int(p.board)), p.p, float(p.face), room.floor_z(p.p), (p.p as Vector2).y + 0.1, float(p.walk), true)
 	if term_p != Vector2.INF and room.visible_at(term_p, 60.0):
 		v.add_light(term_p + Vector2(0, 6), 14.0, 26.0, Color(0.45, 0.95, 1.0), 0.55 + (0.25 * sin(t * 4.0) if busy() else 0.0))
@@ -462,7 +469,7 @@ class Terminal extends Char.Base:
 			for tr in room.traffic:
 				if int(tr.bay) != b:
 					continue
-				who = ops.hull_name(str(tr.model))
+				who = ops.ship_name(tr)
 				st = {"parked": "parked" if not bool(tr.get("home", false)) else "stored", "boarding": "boarding", "launching": "departing", "landing": "inbound", "empty": "open"}.get(str(tr.state), str(tr.state))
 				if str(tr.state) == "empty":
 					who = "—"

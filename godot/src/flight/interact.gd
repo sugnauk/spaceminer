@@ -16,6 +16,7 @@ extends RefCounted
 ##   tow      near a disabled ship: hand it to the Shears whole (careers/chop.gd)
 ##   enlist   at a fleet battle you have not joined: hail a side (fleet_battle.gd)
 ##   gate     in a jump gate's ring: start the gate sequence (gates.gd)
+##   swap     beside a ship moored at your base: change over to it (harbour.gd)
 ##   land     over a planet's or moon's landing zone (landing.gd): lands at
 ##            the default site (landing.default_site())
 ##   haul     loose cargo in drone range: send the loader drones (haul.gd)
@@ -77,6 +78,8 @@ func _find() -> Dictionary:
 		o = g.battle.hail()
 	if o.is_empty():
 		o = g.gates.interact() if g.get("gates") != null else {}
+	if o.is_empty():
+		o = g.harbour.prompt()
 	if o.is_empty():
 		o = _land()
 	if o.is_empty():
@@ -225,10 +228,10 @@ func draw_fx(fx: Node2D):
 	var col2 := C_HELD if held else C_CHIP
 	var line := "%s  %s" % [g.controls.prompt("use"), str(o.text)]
 	if g.touch:
-		line = "USE  ·  " + str(o.text)
+		line = str(o.text)
 	var fs := 14
 	var w := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
-	var at: Vector2 = g.S.player + Vector2(0, 150.0 * k)
+	var at: Vector2 = g.S.player + Vector2(0, (112.0 if g.touch else 150.0) * k)
 	fx.draw_set_transform(at, 0.0, Vector2(k, k))
 	var r := Rect2(Vector2(-w * 0.5, 0), Vector2(w, 26))
 	fx.draw_rect(r, Color(0.03, 0.05, 0.09, 0.82))

@@ -154,6 +154,8 @@ func fill_galaxy_side(side: VBoxContainer):
 		side.add_child(ui.lbl("Supply %d%%: war goods cut off or short, garrison thinning" % int(sp * 100.0), 8, ui.C_BAD if sp < 0.6 else ui.C_DIM))
 	for m in g.mothers.known_in(si):
 		side.add_child(ui.lbl("%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)], 8, g.factions.color(str(m.fac))))
+	if si == g.fermata.si():
+		side.add_child(ui.lbl("Home ship: the %s" % g.fermata.NAME, 8, g.fermata.COL))
 	for m in g.dens.known_in(si):
 		side.add_child(ui.lbl("Hidden dock: %s, %s" % [str(m.name), str(m.sub).to_lower()], 8, Color("#ff6a6a")))
 	if gs.contested.has(str(si)):
@@ -283,6 +285,11 @@ func system_facts(si: int) -> Array:
 		var ct: String = g.colonies.ftext(si)
 		if ct != "":
 			out.append(["Colony", ct])
+	var fest: String = g.festivals.text(si)
+	if fest != "":
+		out.append(["Festival", fest])
+	if g.broadside.cup.text(si) != "":
+		out.append(["Broadside", g.broadside.cup.text(si)])
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null and kn >= 1 else 0
 	out.append(["Contracts", ("%d open" % jobs if jobs > 0 else "None posted") if kn >= 1 else UNKNOWN])
 	out.append(["Jumps", jumps_text(si, here)])
@@ -393,6 +400,11 @@ func _side_header(side: VBoxContainer, si: int, here: int, kn: int):
 	var idn: Dictionary = g.galaxy.identity(si)
 	if not idn.is_empty():
 		grid.add_child(_tile("PEOPLE", g.galaxy.population_text(int(idn.population)).replace(" million", "M").replace(" billion", "B") if kn >= 2 else "?", -1.0, Style.TEXT))
+	var fest: String = g.festivals.text(si)
+	if fest != "":
+		v.add_child(ui.wrap_lbl(fest, 8, g.festivals.COL[g.festivals.cur().kind], 260))
+	if g.broadside.cup.text(si) != "":
+		v.add_child(ui.wrap_lbl(g.broadside.cup.text(si), 8, g.broadside.cup.COL, 260))
 	var path: Array = g.galaxy.route(here, si, false)
 	grid.add_child(_tile("JUMPS", "HERE" if si == here else (str(path.size() - 1) if path.size() >= 2 else "?"), -1.0, Style.GOOD if si == here else Style.TEXT))
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null else 0

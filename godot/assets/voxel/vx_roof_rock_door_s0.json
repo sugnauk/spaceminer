@@ -2,7 +2,7 @@
  "name": "vx_roof_rock_door_s0",
  "voxel": 1.5,
  "w": 35,
- "h": 35,
+ "h": 48,
  "pad": 1,
  "depth": 3,
  "volume_atlas": true,

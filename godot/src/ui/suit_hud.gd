@@ -59,6 +59,9 @@ var hints                      # reload and aim keys
 var squad_lbl: Label
 var prompt_box: PanelContainer
 var prompt_line
+var corner_r: VBoxContainer      # credits, crimestat, notifications
+var corner_l: VBoxContainer      # routes and vitals
+var on_touch := false
 var prompt_at = null            # screen point the chip floats over, or null
 var prompt_sig := ""
 var combat := {}
@@ -118,6 +121,7 @@ func _build():
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_theme_constant_override("separation", 6)
 	add_child(right)
+	corner_r = right
 	credits = ui.title_lbl("", 16, Style.GOLD)
 	credits.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	right.add_child(credits)
@@ -137,6 +141,7 @@ func _build():
 	bl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bl.add_theme_constant_override("separation", 8)
 	add_child(bl)
+	corner_l = bl
 	nav = Kit.PromptLine.new(ui, 3)
 	bl.add_child(nav)
 	vitals = PanelContainer.new()
@@ -297,6 +302,7 @@ func set_prompt(text: String, at = null):
 ## guns and tiles (Kit.IconTile states), squad, squad_col}. {} hides it (out of combat the vitals read your suit).
 func set_combat(d: Dictionary):
 	combat = d
+	vitals.visible = not bool(d.get("quiet", false))       # a safe site on a phone needs the room more
 	weapon.visible = not d.is_empty() and not g.touch     # touch: the combat buttons sit there
 
 func set_nav(on: bool):
@@ -320,6 +326,8 @@ func _process(dt: float):
 	if g == null or g.S.is_empty():
 		return
 	_fit()
+	if g.touch != on_touch:
+		_touch_layout(g.touch)
 	if prompt_box.visible:
 		var vs := get_viewport_rect().size
 		var p: Vector2
@@ -333,6 +341,18 @@ func _process(dt: float):
 		return
 	t = 0.0
 	refresh()
+
+## On touch (touch.gd) the thumbs own the bottom corners and the map and the
+## small buttons the top right one: the vitals stand between the thumbs and the
+## credits beside the buttons. HEAL has a button, so the belt goes.
+func _touch_layout(on: bool):
+	on_touch = on
+	belt.visible = not on
+	corner_l.offset_left = 178 if on else 16
+	corner_l.offset_bottom = -10 if on else -14
+	corner_r.offset_right = -318 if on else -16
+	for b in [hp_bar, ar_bar, st_bar]:
+		b.custom_minimum_size.x = 130 if on else 200
 
 func _put(l: Label, s: String):
 	if l.text != s:

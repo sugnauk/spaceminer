@@ -6,20 +6,13 @@ how a nose is built.
 |---|---|
 | trawler | the anchor windlass: chain, anchor, bell, lobster pots |
 | castellan | the works of a tower clock, going round flat on the floor |
-| consul | a cellar: racks of bottles, and a trolley with one on ice |
 | kingfisher | an orange dinghy ready to go, rings, flares |
-| floe | a plunge tub in the ice, a stove, snowshoes, a log pile |
-| aurelia | a spinning wheel among baskets of wool |
+| floe | the harpoon's winch across the bow, the ice radar in the bank behind it |
 | bullock | a copper still and its barrels |
-| percheron | tack room: saddle, bales, a wagon wheel |
-| mattock | the band's brass, left out ready |
-| cataphract | the dog's basket |
 | chamberlain | small drones in their cradles, one opened up |
 | lifeline | the oxygen garden: green water, bubbling |
-| wraith | raked sand, three stones and a small tree |
 | quarryman | marble, half cut, and the arch it is for |
 | packhorse | the parcel belt, coming round from the chute |
-| lodestar | the inside of one enormous geode |
 | scrapjaw | traffic lights, hubcaps and other people's signs |
 """
 import math
@@ -27,7 +20,10 @@ import random
 
 import numpy as np
 
+import bow_works as P
+import kit_station as K
 import voxlib as V
+from nose_kit import PAL, flush, tray, winch
 from ship_cabin import DECK, S, cushion
 from ship_noses import bay
 from ship_noses_hull import console, shelf
@@ -133,54 +129,6 @@ def bottle(n, x, y, z, c, along=True):
         n.drum(x, y, 1, z + 7, z + 11, "gold")
 
 
-def consul():
-    s = S["crv"]
-    n = bay("consul", "bow", 1.5)
-    n.deck(s, ("bark2", "bark", "bark"))
-    n.planks(("wood_warm2", "bark"), "bark2", 9, False)
-    n.glass(s, 20)
-    rug = n.spot(0, -0.35, 0.95)
-    n.on(rug, "corv_navy")
-    n.on(rug & ~n.spot(0, -0.35, 0.86), "corv_gold")
-    n.on(n.spot(0, -0.35, 0.5) & ~n.spot(0, -0.35, 0.45), "corv_gold")
-    rnd = random.Random(2)
-    # racks following the glass: lattice, and a neck in most of the holes
-    for x, y, w in ((-1.72, 0.55, 0.36), (1.72, 0.55, 0.36), (-1.5, -0.45, 0.34), (1.5, -0.45, 0.34), (-1.0, -1.25, 0.34), (1.0, -1.25, 0.34), (0.0, -1.55, 0.6)):
-        n.box(x - w, y - 0.2, x + w, y + 0.18, 0, 25, "wood_warm2")
-        n.box(x - w - 0.04, y - 0.24, x + w + 0.04, y + 0.22, 25, 27, "wood_warm")
-        k = x - w + 0.1
-        while k < x + w - 0.05:
-            for r in range(4):
-                n.box(k - 0.06, y + 0.15, k + 0.06, y + 0.19, 2 + r * 6, 7 + r * 6, "dark")
-                if rnd.random() < 0.82:
-                    n.barrel(k, y + 0.15, y + 0.26, 1.4, 4.5 + r * 6, rnd.choice(("st_wine", "leaf2", "gold", "red2", "corv_gold")))
-            k += 0.17
-        for q in range(2):
-            bottle(n, x - w / 2 + q * w, y, 27, ("leaf2", "st_wine", "ochre2")[int(x * 10 + q) % 3], False)
-    # the trolley: a bucket of ice, glasses, a cake stand
-    for z in (4, 15):
-        n.box(-0.5, -0.65, 0.5, -0.1, z, z + 2, "corv_gold")
-        n.box(-0.46, -0.61, 0.46, -0.14, z + 1, z + 2, "ivory")
-    for x in (-0.47, 0.47):
-        for y in (-0.62, -0.13):
-            n.box(x - 0.03, y - 0.03, x + 0.03, y + 0.03, 2, 20, "corv_gold")
-            n.axle(x - 0.03, x + 0.03, y, 2.4, 2, "dark")
-    n.drum(-0.24, -0.38, 4.6, 17, 25, "bare_metal", 5.6)
-    n.drum(-0.24, -0.38, 4.6, 24, 25.5, "ivory")
-    n.pipe([(-0.26, -0.38, 22), (-0.2, -0.3, 32)], 1.9, "leaf2")
-    n.pipe([(-0.21, -0.32, 30), (-0.19, -0.28, 34)], 1.6, "gold")
-    for x, y in ((0.12, -0.48), (0.27, -0.3), (0.38, -0.5), (0.1, -0.24)):
-        n.drum(x, y, 0.6, 17, 21, "ivory")
-        n.drum(x, y, 1.7, 21, 25, "gold2")
-    # crates of straw
-    for sx in (-1, 1):
-        n.box(sx * 1.8 - 0.3, 1.05, sx * 1.8 + 0.3, 1.6, 0, 9, "wood_warm")
-        n.box(sx * 1.8 - 0.25, 1.1, sx * 1.8 + 0.25, 1.55, 8, 10, "ochre2")
-        for q in range(3):
-            n.box(sx * 1.8 - 0.2, 1.14 + q * 0.15, sx * 1.8 + 0.12, 1.21 + q * 0.15, 10, 12, "leaf2" if q % 2 else "st_wine")
-    return n.m
-
-
 def ring_buoy(n, x, y, z, r=10):
     gx, gy, gz = n.m._grid()
     q = np.hypot(np.hypot(gx - n.x(x), gy - n.y(y)) - r, gz - DECK - z) < 3.4
@@ -234,107 +182,76 @@ def kingfisher():
 
 
 def floe():
-    s = S["tid"]
+    """The harpoon's winch, built right across her bow: the line runs out
+    through the fairlead at the tip, rams hold it down, its oil comes aft in
+    pipes. In the bank behind it the ice radar, a fan of glass that looks only
+    ahead, with the harpoon's mark on it; line out to port, strain to starboard."""
+    s, pal = S["tid"], PAL["tid"]
     n = bay("floe", "bow", 1.3)
-    n.deck(s, ("wood_warm", "bark", "wood_warm2"))
-    n.planks(("wood_warm", "fabric_oat"), "wood_warm2", 8)
-    n.glass(s)
-    snow = n.room & ((n.Y < -1.05) | (n.half(0) - np.abs(n.X) < 0.52 + 0.12 * np.sin(n.Y * 5)) & (n.Y < 0.25))
-    n.on(snow, "helix_white2", 3)
-    # the tub, sunk in snow, blue water with ice in it, steps, a towel
-    n.drum(0, -0.45, 31, 0, 13, "wood_warm2")
-    gx, gy, gz = n.m._grid()
-    r = np.hypot(gx, gy - n.y(-0.45))
-    ang = np.degrees(np.arctan2(gy - n.y(-0.45), gx))
-    n.m.fill((r < 31.5) & (r > 27) & (gz > DECK) & (gz < DECK + 14) & (np.mod(ang, 15) < 13), "wood_warm")
-    n.m.fill((r > 30) & (r < 32) & ((np.abs(gz - DECK - 4) < 1) | (np.abs(gz - DECK - 10) < 1)), "copper")
-    n.m.g[np.hypot(n.X * 32, (n.Y + 0.45) * 32) < 27, DECK + 11:DECK + 15] = 0
-    w = np.hypot(n.X * 32, (n.Y + 0.45) * 32) < 27
-    n.m.g[w, DECK + 10] = M["st_teal2"]
-    swirl = w & (np.abs(np.mod(np.hypot(n.X * 32 - 4, (n.Y + 0.4) * 32), 11) - 5) < 0.8)
-    n.m.g[swirl, DECK + 10] = M["st_haze2"]
-    for x, y, q in ((-0.4, -0.75, 5), (0.35, -0.95, 4), (0.45, -0.2, 6), (-0.2, -0.1, 4), (-0.5, -0.3, 3)):
-        n.box(x - q / 40, y - q / 48, x + q / 40, y + q / 48, 11, 13, "ivory")
-    n.box(-0.3, 0.5, 0.3, 0.75, 0, 6, "wood_warm")
-    n.box(0.62, 0.15, 0.95, 0.45, 13, 15, "red2")
-    n.box(0.62, 0.25, 0.95, 0.31, 14, 16, "ivory")
-    # stove and its pipe one side, logs the other
-    n.box(-2.05, 0.35, -1.45, 0.95, 0, 3, "st_slate")
-    n.box(-2.0, 0.4, -1.5, 0.9, 3, 17, "gunmetal2")
-    n.box(-2.04, 0.36, -1.46, 0.94, 17, 19, "gunmetal")
-    n.box(-1.88, 0.88, -1.62, 0.93, 6, 13, "ember")
-    n.drum(-1.75, 0.55, 3.4, 19, 36, "gunmetal")
-    n.drum(-1.65, 0.78, 3.4, 19, 24, "red2")
-    for k in range(15):
-        row, c = divmod(k, 4)
-        n.barrel(1.5 + c * 0.17 + (row % 2) * 0.05, 0.35, 0.95, 2.7, 3 + row * 5, ("bark", "rusty")[k % 2])
-        n.barrel(1.5 + c * 0.17 + (row % 2) * 0.05, 0.93, 0.99, 2.1, 3 + row * 5, "fabric_oat")
-    # snowshoes and a sledge against the glass
-    for x in (-1.5, -1.2):
-        q = (((n.X - x) / 0.13) ** 2 + ((n.Y + 0.85) / 0.34) ** 2) < 1
-        rim = q & ~((((n.X - x) / 0.085) ** 2 + ((n.Y + 0.85) / 0.28) ** 2) < 1)
-        n.m.g[q & ((np.floor(n.X * 32) + np.floor(n.Y * 32)) % 3 == 0), DECK + 6] = M["ivory2"]
-        n.m.g[rim, DECK + 5:DECK + 8] = M["wood_warm2"]
-    for x in (1.25, 1.55):
-        n.pipe([(x, -0.35, 5), (x, -1.0, 5), (x, -1.2, 9)], 1.1, "red2")
+    n.deck(s, ("gunmetal", "gunmetal2", "steel2"), [(-1.7, -1.7, 1.7, -0.35)])
+    for y in (-1.75, -0.42):
+        P.frame(n, pal, y, 5, 14, 0.15)
+    winch(n, pal, 0, -0.92, 15, 1.9)
+    # the line, up through the fairlead
+    n.box(-0.32, -1.98, 0.32, -1.62, 0, 13, "gunmetal2")
+    n.box(-0.32, -1.66, 0.32, -1.6, 11, 15, "copper", False)
+    for x in (-0.22, 0.22):
+        n.drum(x, -1.7, 3.4, 12, 22, "copper")
+    n.pipe([(0.1, -0.95, 31), (0.05, -1.4, 23), (0.0, -1.98, 16)], 1.5, "fabric_oat")
+    # her motor to port, the brake to starboard, tanks and pipes along the hull
+    P.duct(n, pal, -1.72, -1.2, -0.55, 8, 9, "line", None, 2)
+    P.duct(n, pal, 1.72, -1.2, -0.55, 8, 9, "warm", None, 2)
+    n.gear(1.72, -0.88, 0.2, 18, 20, "red2", 0, "copper", 4)
     for k in range(4):
-        n.box(1.2, -0.95 + k * 0.17, 1.6, -0.85 + k * 0.17, 6, 8, "wood_warm")
-    n.bush([(-0.55, -1.4, 6, (6, 5, 9)), (0.55, -1.42, 6, (6, 5, 9))], 5, ("pine1", "pine2", "ivory"), 0.3, "helix_white2")
-    return n.m
+        n.box(-1.86, -1.08 + k * 0.12, -1.58, -1.03 + k * 0.12, 16, 18.5, "gunmetal2")
+    for sx in (-1, 1):
+        P.ram(n, pal, (sx * 0.98, -1.82, 8), (sx * 0.42, -1.66, 12))
+        P.run(n, pal, [(sx * 1.28, -1.62, 5), (sx * 2.0, -1.35, 5), (sx * 2.12, -0.75, 5), (sx * 2.18, -0.3, 5)], ("trim2", "hot"), 0.12, 1.5)
+    P.bank(n, pal, -0.32, 1.62, 9)
+    n.glass(s)
+    ax, ay = 0.0, 1.42
+    d = np.hypot(n.X - ax, n.Y - ay)
+    a = np.degrees(np.arctan2(n.X - ax, ay - n.Y))                # 0 dead ahead, + to starboard
 
-
-def aurelia():
-    s = S["hal"]
-    n = bay("aurelia", "bow", 1.5)
-    n.deck(s, ("fabric_oat", "wood_warm2", "fabric_oat2"))
-    n.planks(("wood_warm", "wood_warm2"), "bark", 8)
-    n.glass(s, 20)
-    # a woven rug, stripe by stripe
-    d = np.hypot(n.X / 1.45, (n.Y + 0.3) / 1.05)
-    for k, c in enumerate(("fabric_rust", "ivory2", "teal2", "fabric_oat", "ochre2", "fabric_rust", "ivory2", "teal2")):
-        n.on(d < 1 - k * 0.125, c)
-    # the wheel
-    n.axle(-0.16, -0.08, -0.45, 15, 19, "wood_warm")
-    gx, gy, gz = n.m._grid()
-    yz = np.hypot(gy - n.y(-0.45), gz - DECK - 19)
-    slab = np.broadcast_to(np.abs(gx - n.x(-0.12)) < 3, n.m.g.shape)
-    an = np.degrees(np.arctan2(gz - DECK - 19, gy - n.y(-0.45)))
-    n.m.g[slab & np.broadcast_to((yz < 12.5) & (yz > 3) & (np.mod(an, 45) > 9), n.m.g.shape)] = 0
-    n.axle(-0.2, 0.0, -0.45, 3, 19, "gold")
-    for y in (-0.75, -0.15):
-        n.pipe([(-0.12, y, 0), (-0.12, -0.45, 18)], 1.6, "wood_warm2")
-    n.box(-0.2, -0.45, 0.62, -0.25, 7, 10, "wood_warm2")
-    for x, y in ((0.55, -0.5), (0.55, -0.2)):
-        n.box(x - 0.04, y - 0.04, x + 0.04, y + 0.04, 0, 8, "wood_warm2")
-    n.drum(0.5, -0.35, 1.2, 10, 24, "wood_warm")
-    n.ball(0.5, -0.35, 23, (6, 5, 6), "ivory")
-    n.axle(0.18, 0.42, -0.35, 3.2, 14, "fabric_rust")
-    n.pipe([(-0.1, -0.85, 19), (0.3, -0.38, 15)], 0.7, "ivory")
-    n.drum(0.55, 0.45, 8, 8, 11, "wood_warm")                  # stool, cushion
-    n.drum(0.55, 0.45, 7, 11, 13, "fabric_sage")
-    for a in range(3):
-        n.drum(0.55 + 0.17 * math.cos(a * 2.1), 0.45 + 0.17 * math.sin(a * 2.1), 1.3, 0, 8, "bark")
-    # baskets of wool round the glass, and hanks on a rail
-    colours = (("fabric_rust", "red2", "ochre"), ("teal2", "blue2", "st_haze2"), ("ivory", "fabric_oat", "ivory2"), ("oru_plum2", "oru_lilac", "neon_pink2"), ("leaf1", "fabric_sage", "ochre2"), ("ochre", "fabric_rust", "ivory"))
-    for (x, y, r), cs in zip(((-1.72, 0.4, 12), (1.72, 0.4, 12), (-1.42, -0.55, 11), (1.42, -0.55, 11), (-0.72, -1.28, 11), (0.8, -1.3, 11)), colours):
-        n.drum(x, y, r - 2, 0, 10, "wood_warm2", r)
-        for z in (2, 5, 8):
-            n.drum(x, y, r - 1.6 + z * 0.2, z, z + 1, "wood_warm")
-        n.drum(x, y, r - 2, 9, 11, "bark2")
-        for k in range(6):
-            a = k * math.tau / 5
-            q = 0 if k == 5 else r * 0.55 / 32
-            z = 14 if k == 5 else 11
-            n.ball(x + math.cos(a) * q, y + math.sin(a) * q, z, 4.6, cs[k % 3])
-            n.box(x + math.cos(a) * q - 0.1, y + math.sin(a) * q - 0.015, x + math.cos(a) * q + 0.1, y + math.sin(a) * q + 0.015, z + 4, z + 5, cs[(k + 1) % 3])
-    n.box(-0.45, -1.62, 0.45, -1.56, 0, 27, "wood_warm")
-    for k, c in enumerate(("fabric_rust", "ochre", "ivory", "teal2", "oru_plum2")):
-        n.box(-0.42 + k * 0.175, -1.55, -0.29 + k * 0.175, -1.46, 9, 26, c)
-    # the cat's cushion
-    n.drum(-1.8, 1.25, 10, 0, 4, "oru_plum2", 11)
-    n.ball(-1.8, 1.25, 5, (8, 6, 4), "fabric_oat")
-    n.ball(-1.62, 1.15, 7, 3, "ivory")
-    n.chest(1.45, 1.0, 2.05, 1.5, 0, 9, "wood_warm2", "gold")
+    def fan(r0, r1, w):
+        return (d > r0) & (d < r1) & (np.abs(a) < w) & n.room
+    body = (fan(0.0, 1.78, 53) | (np.hypot(n.X - ax, n.Y - ay + 0.04) < 0.2)) & (n.Y < 1.6)
+    n.m.g[body, DECK:DECK + 11] = M["gunmetal2"]
+    n.m.g[body, DECK + 11] = M["copper"]
+    n.m.g[K.erode(body, 2), DECK + 11] = M["rusty"]
+    face = fan(0.24, 1.66, 48.5)
+    n.m.g[face, DECK + 10:DECK + 12] = 0
+    n.m.g[face, DECK + 9] = M["dark"]
+    # range arcs, bearings, the beam and what it leaves behind it
+    beam = 19.0
+    n.m.g[face & (a < beam) & (a > beam - 14) & ((np.floor(n.X * 32) + np.floor(n.Y * 32)) % 2 == 0), DECK + 9] = M["teal2"]
+    for r in (0.62, 0.98, 1.34):
+        n.m.g[face & (np.abs(d - r) < 0.02), DECK + 9] = M["st_teal2"]
+    for b in (-32, -16, 0, 16, 32):
+        n.m.g[face & (np.abs(np.radians(a - b)) * d < 0.016) & (np.mod(d, 0.18) < 0.09), DECK + 9] = M["st_teal2"]
+    n.m.g[face & (np.abs(np.radians(a - beam)) * d < 0.03), DECK + 9] = M["teal_glow"]
+    for x, y, r, k in ((-0.55, 0.38, 0.17, 1), (-0.14, 0.1, 0.11, 2), (0.3, 0.52, 0.13, 3), (0.74, 0.3, 0.12, 4), (-0.98, 0.42, 0.09, 5), (0.02, 0.8, 0.07, 6), (0.36, 0.02, 0.08, 7)):
+        t = np.arctan2(n.Y - y, n.X - x)
+        e = np.hypot(n.X - x, (n.Y - y) * 1.25) / (1 + 0.16 * np.sin(t * 2 + k) + 0.13 * np.sin(t * 5 + k * 2))
+        n.m.g[face & (e < r), DECK + 9:DECK + 11] = M["rock_ice"]
+        n.m.g[face & (e < r * 0.55), DECK + 11] = M["ivory"]
+    u, v = np.abs(n.X + 0.55), np.abs(n.Y - 0.38)
+    corner = (np.maximum(u, v) < 0.28) & (np.maximum(u, v) > 0.235) & (np.minimum(u, v) > 0.13)
+    n.m.g[corner, DECK + 9:DECK + 12] = M["lamp_red"]
+    n.drum(ax, ay - 0.02, 4.6, 11, 14, "copper")
+    n.drum(ax, ay - 0.02, 2.6, 14, 15, "lamp_amber")
+    # line out, to port: a counter, and the tools for it under it
+    flush(n, pal, -2.45, 0.02, -1.6, 0.42, 9)
+    for k in range(4):
+        n.box(-2.37 + k * 0.185, 0.09, -2.23 + k * 0.185, 0.35, 9, 10, "ivory" if k < 3 else "lamp_red")
+        n.box(-2.32 + k * 0.185, 0.15, -2.28 + k * 0.185, 0.29, 10, 11, "dark")
+    tray(n, pal, -2.35, 0.72, -1.25, 1.42, 9)
+    # the strain on it, to starboard
+    P.gauge(n, pal, 1.88, 0.2, 0.33, 11, 0.6)
+    P.gauge(n, pal, 2.12, 0.92, 0.26, 11, 3.6)
+    P.gauge(n, pal, 1.5, 0.98, 0.26, 11, 5.2)
+    for k in range(5):
+        n.box(1.4 + k * 0.18, 1.36, 1.5 + k * 0.18, 1.45, 8, 10, ("lamp_green", "lamp_green", "lamp_amber", "lamp_red_dim", "lamp_red_dim")[k])
     return n.m
 
 
@@ -385,166 +302,6 @@ def bullock():
         n.drum(1.52 + (k % 4) * 0.15, 1.13 + (k // 4) * 0.23, 0.8, 12, 15, "fabric_oat")
     n.keg(-1.55, -0.55, 9, 18, "wood_warm")
     n.keg(1.62, -0.45, 8, 16, "wood_warm2")
-    return n.m
-
-
-def percheron():
-    s = S["atl"]
-    n = bay("percheron", "box", 1.2)
-    n.deck(s, ("wood_warm2", "bark2", "bark"))
-    n.planks(("wood_warm2", "bark"), "bark2", 10)
-    r = np.random.RandomState(8).rand(*n.X.shape)
-    n.on(n.room & (r > 0.9), "ochre2")
-    n.on(n.room & (r > 0.97), "opt_yellow2")
-    n.glass(s)
-    # the saddle on its stand
-    for y in (-0.75, -0.05):
-        for sx in (-1, 1):
-            n.pipe([(sx * 0.34, y, 0), (0, y, 16)], 1.6, "bark")
-    n.barrel(0, -0.95, 0.15, 5, 16, "bark")
-    gx, gy, gz = n.m._grid()
-    X, Y, Z = gx, gy - n.y(-0.4), gz - DECK
-    blanket = (np.abs(Y) < 15) & (np.abs(np.hypot(X, (Z - 13) * 1.05) - 12.5) < 1.3) & (Z > 4)
-    n.m.fill(blanket, "red2")
-    n.m.fill(blanket & (np.mod(Y, 7) < 2), "ochre")
-    n.m.fill(blanket & (np.mod(Y + 3, 7) < 1), "teal2")
-    seat = (np.abs(Y) < 11) & (np.abs(np.hypot(X, Z - 14 - Y * Y * 0.045) - 13) < 1.9) & (Z > 13)
-    n.m.fill(seat, "rusty")
-    n.m.fill(seat & (np.abs(X) < 7) & (np.abs(Y) < 7), "rust2")
-    n.pipe([(0, -0.72, 27), (0, -0.78, 35)], 2, "rusty")
-    n.drum(0, -0.79, 4, 34, 36, "fabric_oat")
-    n.pipe([(-0.24, -0.04, 27), (-0.12, 0.0, 33), (0.12, 0.0, 33), (0.24, -0.04, 27)], 2.2, "rusty")
-    for sx in (-1, 1):
-        n.pipe([(sx * 0.43, -0.4, 14), (sx * 0.47, -0.36, 6)], 1.2, "bark")
-        n.box(sx * 0.47 - 0.08, -0.42, sx * 0.47 + 0.08, -0.3, 3, 5, "bare_metal")
-    # bales, stacked like steps to the glass
-    for x, y, z, w in ((-1.5, -0.75, 0, 0.42), (-1.65, -0.8, 11, 0.36), (-1.75, 0.1, 0, 0.36), (1.65, 0.9, 0, 0.4), (-0.8, -1.35, 0, 0.42)):
-        n.box(x - w, y - 0.27, x + w, y + 0.27, z, z + 11, "ochre2")
-        q = (np.abs(n.X - x) < w) & (np.abs(n.Y - y) < 0.27) & (r > 0.6)
-        n.m.g[q, DECK + z + 10] = M["opt_yellow2"]
-        for k in (-0.5, 0.5):
-            n.box(x + k * w - 0.02, y - 0.28, x + k * w + 0.02, y + 0.28, z, z + 11.6, "bark2")
-    # a wagon wheel lying on its hub, a bucket of carrots, horseshoes, rope
-    n.gear(1.45, -0.55, 0.62, 4, 8, "wood_warm", 1, "gunmetal", 8)
-    dd = np.hypot(n.X - 1.45, n.Y + 0.55)
-    n.m.g[(dd > 0.58) & (dd < 0.66), DECK + 4:DECK + 8] = M["gunmetal"]
-    n.drum(1.45, -0.55, 5, 0, 11, "bark")
-    n.drum(1.95, 0.25, 7, 0, 10, "teal2", 8.5)
-    n.drum(1.95, 0.25, 7, 9, 10.5, "dark")
-    for k in range(6):
-        a = k * 1.05
-        n.pipe([(1.95 + 0.1 * math.cos(a), 0.25 + 0.1 * math.sin(a), 9), (1.95 + 0.19 * math.cos(a), 0.25 + 0.19 * math.sin(a), 13)], 1.7, "fabric_rust")
-        n.ball(1.95 + 0.2 * math.cos(a), 0.25 + 0.2 * math.sin(a), 14, 1.6, "leaf1")
-    n.coil(-1.8, 0.95, 9, 0, 3, ("fabric_oat", "ochre2"))
-    for k in range(3):
-        x = 0.35 + k * 0.28
-        q = (np.hypot(n.X - x, n.Y + 1.35) < 0.12) & (np.hypot(n.X - x, n.Y + 1.33) > 0.065) & ~((np.abs(n.X - x) < 0.05) & (n.Y > -1.35))
-        n.on(q, "bare_metal", 2)
-    n.drum(0.95, 0.75, 2, 0, 3, "gunmetal2")
-    n.drum(0.95, 0.75, 4, 2, 3, "gunmetal2")
-    n.drum(0.95, 0.75, 3, 3, 11, "window")
-    n.drum(0.95, 0.75, 4, 11, 13, "gunmetal2")
-    return n.m
-
-
-def mattock():
-    s = S["opt"]
-    n = bay("mattock", "box", 1.3)
-    n.deck(s, ("wood_warm2", "bark2", "bark"))
-    n.planks(("red2", "red_dark"), "bark2", 16)
-    n.on(n.room & ~n.spot(0, -0.3, 1.75), "bark2")
-    n.on(n.room & n.spot(0, -0.3, 1.75) & ~n.spot(0, -0.3, 1.68), "brass")
-    n.glass(s)
-    # the big drum on its stand, facing in
-    n.barrel(0, -1.35, -0.75, 18, 19, "red2")
-    n.barrel(0, -0.78, -0.7, 16.5, 19, "ivory")
-    n.barrel(0, -0.72, -0.69, 8, 19, "opt_yellow")
-    n.barrel(0, -0.71, -0.68, 6, 19, "red2")
-    for y in (-1.35, -0.8):
-        for k in range(12):
-            a = k * math.tau / 12
-            n.ball(math.cos(a) * 0.57, y, 19 + math.sin(a) * 18, 1.6, "brass")
-    for sx in (-1, 1):
-        n.box(sx * 0.42 - 0.05, -1.3, sx * 0.42 + 0.05, -0.75, 0, 6, "gunmetal2")
-        n.drum(sx * 0.68, -1.2, 1, 0, 28, "steel")             # cymbals
-        n.drum(sx * 0.72, -1.2, 10, 28, 29, "gold", 9)
-        n.drum(sx * 0.72, -1.2, 2.4, 29, 31, "brass")
-    # a sousaphone: one great curl and a bell to the ceiling
-    n.coil(-1.45, -0.55, 11, 3, 2, ("gold", "brass"))
-    n.pipe([(-1.15, -0.55, 6), (-1.12, -0.8, 14), (-1.3, -0.75, 20)], 2.6, "gold")
-    n.drum(-1.35, -0.72, 4, 20, 26, "gold", 7)
-    n.drum(-1.35, -0.72, 7, 26, 31, "gold", 14)
-    n.drum(-1.35, -0.72, 11, 30, 31.5, "brass", 12)
-    n.drum(-1.35, -0.72, 6, 30, 32, "bark2")
-    # a trombone on its stand, a tuba lying in its case
-    n.drum(1.05, -0.35, 1.2, 0, 13, "gunmetal")
-    for x in (1.0, 1.12):
-        n.pipe([(x, -0.95, 15), (x, 0.35, 13)], 1.0, "gold")
-    n.pipe([(1.0, 0.35, 13), (1.12, 0.35, 13)], 1.0, "gold")
-    n.barrel(1.28, -0.95, -0.55, 2, 16, "gold", 8)
-    n.box(1.4, 0.05, 2.1, 0.95, 0, 7, "umbra_black2")
-    n.box(1.44, 0.09, 2.06, 0.91, 6, 8, "red2")
-    n.coil(1.68, 0.38, 6, 6, 1, ("brass",))
-    n.pipe([(1.5, 0.4, 9), (1.5, 0.7, 9), (1.75, 0.76, 9)], 2, "gold")
-    n.drum(1.85, 0.7, 5, 7, 10, "gold", 6)
-    # stands with their music, snares, a crate of drinks
-    for x, y in ((-0.55, 0.15), (0.45, 0.2), (-1.65, 0.45)):
-        n.drum(x, y, 1, 0, 17, "gunmetal")
-        n.box(x - 0.2, y - 0.1, x + 0.2, y + 0.04, 16, 18, "gunmetal")
-        n.box(x - 0.17, y - 0.08, x - 0.01, y + 0.04, 18, 19, "ivory")
-        n.box(x + 0.01, y - 0.08, x + 0.17, y + 0.04, 18, 19, "ivory2")
-        for k in range(2):
-            n.box(x - 0.15, y - 0.05 + k * 0.05, x - 0.03, y - 0.03 + k * 0.05, 19, 19.6, "st_slate")
-    for x, y, c in ((-1.85, 1.15, "blue2"), (1.75, 1.3, "teal2")):
-        n.drum(x, y, 9, 4, 13, c)
-        n.drum(x, y, 9.4, 11, 13, "brass")
-        n.drum(x, y, 8, 12, 14, "ivory")
-        n.drum(x, y, 4, 0, 4, "gunmetal")
-    n.pipe([(-1.95, 1.05, 15), (-1.7, 1.3, 15)], 0.8, "wood_warm")
-    return n.m
-
-
-def cataphract():
-    s = S["war"]
-    n = bay("cataphract", "prow", 0.75)
-    n.deck(s, ("floor3", "dark", "hdeck2"))
-    n.glass(s, 20)
-    rug = n.room & (np.abs(n.X) < 0.95) & (n.Y > -1.55) & (n.Y < 0.9)
-    n.on(rug, "fabric_sage")
-    n.on(rug & (np.mod(np.floor(n.X * 32), 8) < 2), "olive2")
-    n.on(rug & (np.mod(np.floor(n.Y * 32), 8) < 2), "red2")
-    # a basket fit for something large, a blanket trodden flat, the dog
-    n.drum(0, -0.75, 27, 0, 8, "wood_warm2", 29)
-    for z in (1, 4, 7):
-        n.drum(0, -0.75, 28 + z * 0.2, z, z + 1, "wood_warm")
-    q = np.hypot(n.X, n.Y + 0.75) < 0.72
-    n.m.g[q, DECK + 5:DECK + 9] = 0
-    n.m.g[q, DECK + 4] = M["red2"]
-    n.m.g[q & ((np.floor(n.X * 32 + n.Y * 20) % 9) < 2), DECK + 4] = M["ivory2"]
-    n.ball(0.02, -0.82, 8, (18, 13, 8), "bark")
-    n.ball(0.3, -0.6, 8, (11, 10, 7), "bark")
-    n.ball(-0.28, -0.52, 9, (8, 7, 6), "bark")
-    n.ball(-0.34, -0.36, 8, (4.5, 5, 3.6), "fabric_oat")
-    n.ball(-0.36, -0.22, 9, 1.6, "dark")
-    for x in (-0.48, -0.1):
-        n.ball(x, -0.55, 11, (2.8, 4, 4), "bark2")
-    n.pipe([(0.5, -0.65, 7), (0.45, -0.35, 7), (0.15, -0.25, 7)], 2.4, "bark2")
-    n.pipe([(-0.42, -0.68, 13), (-0.12, -0.72, 13)], 1.2, "war_red")
-    # his things: bowls, a bone, a ball, a rope, a rubber torpedo
-    for x, c in ((-1.0, "water"), (1.0, "food")):
-        n.drum(x, 0.35, 8, 0, 5, "bare_metal", 7)
-        n.drum(x, 0.35, 5.6, 4, 5.4, "st_teal2" if c == "water" else "rusty")
-    n.ball(0.75, 0.25, 4, 4, "ochre")
-    n.pipe([(-0.6, 0.5, 2), (-0.3, 0.62, 2)], 1.4, "ivory")
-    for x, y in ((-0.62, 0.45), (-0.62, 0.55), (-0.28, 0.57), (-0.28, 0.67)):
-        n.ball(x, y, 2, 2, "ivory")
-    n.pipe([(0.2, 0.5, 2), (0.4, 0.62, 2), (0.6, 0.55, 2)], 1.4, ("teal2", "ivory2"))
-    n.box(-1.3, 0.85, -0.9, 1.35, 0, 15, "war_gun")
-    n.box(-1.26, 1.34, -0.94, 1.38, 4, 11, "red2")
-    n.box(-1.14, 1.37, -1.06, 1.4, 5, 10, "ivory")
-    n.box(0.9, 0.85, 1.3, 1.35, 0, 9, "wood_warm")
-    for x, y, c in ((1.0, 1.0, "red2"), (1.2, 1.1, "ochre"), (1.05, 1.22, "teal2")):
-        n.ball(x, y, 9, 3, c)
     return n.m
 
 
@@ -640,48 +397,6 @@ def lifeline():
         n.box(a, 0.75, b, 1.25, 0, 8, "wood_warm")
         cushion(n.m, n.x(a + 0.05), n.y(1.22), n.x(b - 0.05), n.y(0.78), DECK + 8, DECK + 11, "fabric_sage", "ivory2")
     n.bush([(-0.75, -0.75, 3, (6, 5, 5)), (0.75, -0.75, 3, (6, 5, 5)), (-1.95, 0.25, 3, (7, 5, 5)), (1.95, 0.25, 3, (7, 5, 5))], 21, bloom="ivory")
-    return n.m
-
-
-def wraith():
-    s = S["umb"]
-    n = bay("wraith", "step", 1.2)
-    n.deck(s, ("umbra_black", "umbra_black2", "umbra_black2"))
-    n.glass(s, 32)
-    X, Y = n.X, n.Y
-    bed = n.room & (Y < 0.95) & (np.abs(X) < 3.9)
-    n.on(bed, "umbra_black2", 5)
-    sand = bed & (np.abs(X) < 3.8) & (Y < 0.85)
-    stones = ((-1.9, -0.5, 13, 9, 13), (-1.45, -0.05, 7, 6, 7), (1.1, -0.85, 9, 7, 9), (2.7, 0.15, 10, 8, 8))
-    d = np.min([np.hypot((X - a) * 32 / 1.25, (Y - b) * 32) - w * 0.8 for a, b, w, _, _ in stones], axis=0)
-    wave = np.where(d < 17, d, 17 + (Y + 0.08 * np.sin(X * 2.4)) * 32)
-    line = np.mod(np.floor(wave), 5) < 2
-    n.m.g[sand, DECK + 3:DECK + 5] = 0
-    n.m.g[sand, DECK + 3] = M["ivory2"]
-    n.m.g[sand & line, DECK + 3] = M["ter_dust"]
-    n.m.g[sand & ~line, DECK + 4] = M["ivory2"]
-    for a, b, w, l, h in stones:
-        n.ball(a, b, 4, (w, l, h), "st_slate")
-        n.ball(a - 0.05, b - 0.04, 6, (w * 0.8, l * 0.75, h * 0.95), "st_ash")
-        q = (np.hypot((X - a) * 32 / 1.2, (Y - b) * 32) < w * 0.9)
-        n.m.g[q & (n.m.g[:, :, DECK + 4] == 0) & sand, DECK + 4] = M["st_moss3"]
-    # the tree in its tray, bent by a wind there isn't
-    n.box(-0.6, -0.45, 0.6, 0.3, 4, 11, "st_teal")
-    n.box(-0.54, -0.39, 0.54, 0.24, 10, 12, "st_moss2")
-    n.pipe([(0.2, 0.0, 12), (0.28, -0.05, 18), (0.05, -0.08, 22), (-0.2, -0.05, 25), (-0.55, 0.0, 26)], 2.4, "bark")
-    n.pipe([(0.1, -0.08, 21), (0.4, -0.12, 28)], 1.6, "bark")
-    n.bush([(-0.6, 0.0, 28, (10, 8, 4)), (-0.2, -0.12, 32, (10, 8, 4)), (0.42, -0.12, 32, (10, 7, 4)), (0.1, -0.2, 36, (8, 6, 3))], 9, ("pine1", "pine2", "leaf2"), 0.12, "neon_pink2")
-    # the rake, a paper lamp each side, slate steps, a cushion
-    n.pipe([(3.1, -0.9, 6), (2.0, -1.0, 6)], 1.2, "wood_warm")
-    n.box(3.05, -1.15, 3.15, -0.65, 5, 8, "wood_warm")
-    for sx in (-1, 1):
-        n.box(sx * 3.4 - 0.18, -0.55, sx * 3.4 + 0.18, -0.19, 4, 6, "bark2")
-        n.box(sx * 3.4 - 0.15, -0.52, sx * 3.4 + 0.15, -0.22, 6, 20, "window")
-        n.box(sx * 3.4 - 0.18, -0.55, sx * 3.4 + 0.18, -0.19, 20, 22, "bark2")
-        for z in (10, 15):
-            n.box(sx * 3.4 - 0.16, -0.53, sx * 3.4 + 0.16, -0.21, z, z + 1, "bark2")
-        n.drum(sx * 2.2, 1.32, 10, 0, 5, "umbra_violet" if sx < 0 else "st_wine")
-        n.drum(sx * 2.2, 1.32, 3, 4, 5.5, "umbra_black2")
     return n.m
 
 
@@ -794,54 +509,6 @@ def packhorse():
     return n.m
 
 
-def lodestar():
-    s = S["atl"]
-    n = bay("lodestar", "prow", 2.2)
-    n.deck(s, ("st_ink", "st_ink2", "st_ink"))
-    n.glass(s, 30)
-    X, Y = n.X, n.Y
-    rnd = np.random.RandomState(17)
-    noise = np.kron(rnd.rand(X.shape[0] // 5 + 1, X.shape[1] // 5 + 1), np.ones((5, 5)))[:X.shape[0], :X.shape[1]]
-    # the rind: rock outside, a pale band, then crystal in to the middle
-    d = np.hypot(X / 3.75, (Y + 0.35) / 1.55)
-    d = d + (noise - 0.5) * 0.07
-    rock = (d < 1.0) & n.room & (Y < 1.05)
-    h = np.where(d > 0.86, 17, np.where(d > 0.8, 14, np.floor(5 + np.maximum(d - 0.35, 0) * 18))).astype(int)
-    for lo, hi, c in ((0.86, 2.0, "rock2"), (0.8, 0.86, "ivory2"), (0.74, 0.8, "st_haze2"), (0.55, 0.74, "oru_lilac2"), (0.0, 0.55, "oru_plum2")):
-        for i, j in zip(*np.nonzero(rock & (d >= lo) & (d < hi))):
-            n.m.g[i, j, DECK:DECK + h[i, j] + int(noise[i, j] * 3)] = M[c]
-    n.m.g[rock & (d > 0.86) & (noise > 0.7), DECK + 16:DECK + 18] = M["rock3"]
-    # points of crystal all leaning in
-    r = random.Random(23)
-    for k in range(120):
-        a = r.uniform(0, math.tau)
-        q = r.uniform(0.3, 0.83)
-        x, y = math.cos(a) * q * 3.6, -0.35 + math.sin(a) * q * 1.45
-        if y > 0.85:
-            continue
-        z0 = 5 + max(q - 0.35, 0) * 18
-        long = r.uniform(6, 13) * (0.7 + q * 0.6)
-        lean = 0.012 * long
-        c = r.choice(("oru_lilac", "oru_lilac2", "umbra_violet", "oru_orchid", "oru_pale"))
-        w = r.uniform(2.0, 3.6)
-        for t in range(int(long)):
-            f = t / long
-            n.drum(x - math.cos(a) * lean * f, y - math.sin(a) * lean * f, w * (1 - max(0, f - 0.6) * 2.2), z0 + t, z0 + t + 1, "oru_pale" if f > 0.8 else c)
-    # one clear pillar grown in the middle, lit from under
-    n.drum(0, -0.4, 11, 4, 8, "neon_violet", 9)
-    for x, y, w, hh in ((0, -0.4, 8, 32), (-0.25, -0.3, 5, 21), (0.27, -0.42, 5.5, 25), (0.1, -0.12, 4, 17)):
-        n.drum(x, y, w, 6, 6 + hh * 0.75, "oru_lilac")
-        n.drum(x, y, w, 6 + hh * 0.75, 6 + hh, "oru_pale", 0.8)
-        n.box(x - 0.02, y + w / 32 - 0.05, x + 0.03, y + w / 32 + 0.02, 8, 6 + hh * 0.7, "ivory")
-    # what cut it open: a hammer, a lamp, small stones laid out by colour
-    for sx in (-1, 1):
-        n.box(sx * 2.3 - 0.55, 1.1, sx * 2.3 + 0.55, 1.55, 0, 9, "atlas_green2")
-        n.box(sx * 2.3 - 0.58, 1.08, sx * 2.3 + 0.58, 1.57, 9, 11, "atlas_cream")
-        for k in range(5):
-            n.ball(sx * 2.3 - 0.42 + k * 0.21, 1.32, 12, 2.8, ("teal", "red2", "opt_yellow", "leaf1", "blue")[k])
-    return n.m
-
-
 def scrapjaw():
     s = S["opt"]
     n = bay("scrapjaw", "step", 1.5)
@@ -908,9 +575,8 @@ def scrapjaw():
     return n.m
 
 
-NOSES = {"trawler": trawler, "castellan": castellan, "consul": consul, "kingfisher": kingfisher, "floe": floe, "aurelia": aurelia,
-         "bullock": bullock, "percheron": percheron, "mattock": mattock, "cataphract": cataphract, "chamberlain": chamberlain,
-         "lifeline": lifeline, "wraith": wraith, "quarryman": quarryman, "packhorse": packhorse, "lodestar": lodestar, "scrapjaw": scrapjaw}
+NOSES = {"trawler": trawler, "castellan": castellan, "kingfisher": kingfisher, "floe": floe, "bullock": bullock,
+         "chamberlain": chamberlain, "lifeline": lifeline, "quarryman": quarryman, "packhorse": packhorse, "scrapjaw": scrapjaw}
 SIDES = {
     "trawler": ("tid", 2.3, shelf("wood_warm", ("red2", "teal2", "ivory2", "brass"), 11)),
     "castellan": ("crv", 2.3, shelf("wood_warm2", ("corv_gold", "ivory", "brass", "steel"), 12)),

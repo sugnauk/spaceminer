@@ -45,6 +45,7 @@ const CargoFx := preload("res://src/art/cargo_fx.gd")
 const Armoury := preload("res://src/stations/armoury_wall.gd")
 const Decks := preload("res://src/stations/ship_decks.gd")
 const Noses := preload("res://src/stations/ship_noses.gd")
+const CardTable := preload("res://src/broadside/table.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const Gangway := preload("res://src/art/gangway.gd")
@@ -63,7 +64,9 @@ const SHIP_K := 2.2
 const M_PER_VOX := {"S": 0.18, "M": 0.27, "L": 0.45, "XL": 0.72, "X": 1.08}
 ## Hulls drawn bigger than their class, so the rooms aboard sit inside their
 ## outline: `k` times the size, the stern running on `aft` tiles past the
-## ramp's foot, and the share of the beam left with the wings folded.
+## ramp's foot, and the share of the beam left with the wings folded. `wide` is how
+## far past the widest room the hull beside the deck is cut down with it,
+## `tail` how far (tiles) from the middle line the stern stays when she is open.
 const GROWN := {
 	"sojourn": {"k": 1.1, "aft": 3.0},
 	"stevedore": {"k": 1.05, "aft": 2.0},
@@ -135,6 +138,22 @@ const GROWN := {
 	"tern": {"k": 1.1},
 	"drover": {"k": 1.05},
 	"mistral": {"k": 1.2},
+	"samara": {"k": 1.62, "aft": 4.5, "folded": 0.64},
+	"cantor": {"k": 1.5, "aft": 2.9, "folded": 0.6, "tail": 2.9},
+	"chorale": {"k": 1.25, "aft": 1.0, "tail": 3.7, "wide": 2.2},
+	"arbour": {"k": 1.4, "aft": 6.2},
+	"merlin": {"k": 1.6, "aft": 0.75},
+	"goshawk": {"k": 1.31, "aft": 3.75},
+	"gyrfalcon": {"aft": 11.0},
+	"buckler": {"k": 1.6, "aft": 1.0},
+	"mace": {"k": 1.3, "aft": 3.0},
+	"claymore": {"aft": 5.0},
+	"margrave": {"k": 0.75, "aft": 10.5, "wide": 9.0},
+	"turbot": {"k": 1.4, "aft": 5.1, "wide": 3.0},
+	"scythe": {"k": 1.1, "aft": 5.35},
+	"sirocco": {"k": 1.47, "aft": 3.0},
+	"katar": {"k": 1.5, "aft": 2.05},
+	"glaive": {"k": 1.47, "aft": 2.45},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.
@@ -144,7 +163,7 @@ const MAX_ROWS := 64
 ## A maker's word in content.json `brand` -> its kit.
 const MAKERS := {"optimus": "opt", "wartech": "war", "helix": "hlx", "atlas": "atl", "corvane": "crv", "umbra": "umb",
 	"tidewright": "tid", "halcyon": "hal", "security": "hlx", "unregistered": "opt",
-	"rust": "opt", "vharr": "umb", "concord": "hlx"}   # faction ships: the kit nearest their own look
+	"thessil": "ths", "oruun": "oru", "rust": "opt", "vharr": "umb", "concord": "hlx"}   # faction ships: the kit nearest their own look
 ## Each maker's light: ceiling lamps [colour, strength], the strip under the
 ## wall lining [colour, strength].
 const LAMPS := {
@@ -156,6 +175,8 @@ const LAMPS := {
 	"umb": [Color(1.0, 0.78, 0.6), 0.75, Color(0.62, 0.3, 1.0), 0.5],
 	"tid": [Color(1.0, 0.76, 0.48), 0.92, Color(1.0, 0.62, 0.32), 0.34],
 	"hal": [Color(1.0, 0.78, 0.52), 0.92, Color(1.0, 0.74, 0.36), 0.42],
+	"ths": [Color(1.0, 0.82, 0.6), 0.85, Color(1.0, 0.5, 0.7), 0.4],
+	"oru": [Color(1.0, 0.84, 0.58), 0.85, Color(1.0, 0.8, 0.36), 0.46],
 }
 
 var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)
@@ -174,6 +195,8 @@ var rows: Array = []             # per deck row: [first col, last col, kind]
 var ramp_c0 := 2
 var ramp_c1 := 4
 var cc := 3.5                    # centre line (tile units)
+var hx := 3.5                    # the pilot's own line: the same, but for a cockpit out to one side
+var hb := 2                      # the first row of the bridge
 var o := Vector2.ZERO            # top-left corner of the grid (world)
 var seat_p := Vector2.ZERO
 var bench_p := Vector2.ZERO
@@ -185,6 +208,7 @@ var hatches: Array = []          # deck rows with a bulkhead across them (ship_r
 var mends = null                 # ship_repair.gd: the holes in the deck
 var plan := "standard"
 var cls := "M"
+var boards: Array = []           # where a games table stands (broadside/table.gd ABOARD)
 var storage: Array = []          # fittings: {kind, p, w, use, cap, slots}
 var crate_props: Array = []      # [model, pos, angle, lift, order, tint]
 var crate_solids: Array = []
@@ -374,11 +398,15 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 	if not drawn.is_empty():
 		for rm in drawn.rooms:
 			var ins0 := (1 if cols >= 5 else 0) if str(rm[0]) in ["nose", "bridge"] else 0
+			var ins1 := ins0
 			if rm.size() > 2:        # a deck in the hull's own shape: columns left out either side
 				ins0 = int(rm[2])
+				ins1 = int(rm[3]) if rm.size() > 3 else ins0
 				shaped = true
 			for i in range(int(rm[1])):
-				rows.append([ins0, cols - 1 - ins0, rm[0]])
+				rows.append([ins0, cols - 1 - ins1, rm[0]])
+		hx = float(drawn.helm[0]) if drawn.has("helm") else cc
+		hb = int(drawn.helm[1]) if drawn.has("helm") else first_row("bridge")
 		o = centre - Vector2(cc * T, (deck + 2) * 0.5 * T)
 		return
 	# sections: nose, bridge, then a hall (small jets) or hab + cargo
@@ -446,6 +474,8 @@ func _init(key: String, centre: Vector2, dims := Vector2(72, 40), h := {}):
 		if arena > 0 and kind == "bridge":
 			ins = maxi(0, (cols - 15) / 2)
 		rows.append([ins, cols - 1 - ins, kind])
+	hx = cc
+	hb = first_row("bridge")
 	o = centre - Vector2(cc * T, (deck + 2) * 0.5 * T)
 
 ## The service channels sunk in the deck under a grate: one down either side
@@ -479,6 +509,10 @@ func last_row(kind: String) -> int:
 ## The deck rows with a bulkhead across them: what divides the ship into rooms.
 func bulkheads() -> Array:
 	var out: Array = []
+	if drawn.has("helm"):            # (its rooms lie round the bridge: the plan says where)
+		out = drawn.doors.keys()
+		out.sort()
+		return out
 	for r in range(1, rows.size()):
 		var kind: String = rows[r][2]
 		var prev: String = rows[r - 1][2]
@@ -489,6 +523,56 @@ func bulkheads() -> Array:
 ## Where along its bulkhead the hatch at this row stands (tile units).
 func door_x(r: int) -> float:
 	return float(drawn.doors[r]) + 0.5 if not drawn.is_empty() and drawn.doors.has(r) else cc
+
+## The first and last column of the bridge.
+func bridge_span() -> Array:
+	return drawn.helm.slice(2) if drawn.has("helm") else rows[hb].slice(0, 2)
+
+## Whether the nose ahead of the screens reaches a bulkhead here (a bridge
+## with rooms ahead of it).
+func nose_at(c: int, r: int) -> bool:
+	if not drawn.has("helm") or r > hb or r < hb - 3:
+		return false
+	var s := bridge_span()
+	return c >= int(s[0]) and c <= int(s[1])
+
+## Whether that nose lies inside the rooms ahead of it, not beside them.
+func nose_in() -> bool:
+	return hb > 0 and int(bridge_span()[1]) <= int(rows[hb - 1][1])
+
+## The hull's own side wherever such a deck widens or narrows from one row to
+## the next, but where a bulkhead already stands.
+func _steps():
+	var shut := bulkheads()
+	for r in range(1, deck):
+		if r in shut:
+			continue
+		var a: Array = rows[r - 1]
+		var b: Array = rows[r]
+		for c in range(mini(a[0], b[0]), maxi(a[1], b[1]) + 1):
+			if (c >= int(a[0]) and c <= int(a[1])) == (c >= int(b[0]) and c <= int(b[1])):
+				continue
+			props.append([wall_at(c, r), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+			solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
+
+## Open space between two prongs of the hull (`gap` in the plan): walls down
+## both its sides, and the door her cargo used to come in by across the end.
+func _gap():
+	var x0 := int(drawn.gap[0])
+	var n := int(drawn.gap[1])
+	var x1 := int(drawn.gap[2])
+	for r in range(n):
+		var room := str(rows[r][2])
+		props.append([mk("side_e", room), tile(x0, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
+		props.append([mk("side", room), tile(x1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
+	props.append(["vx_sk_%s_gate" % hull, tile((x0 + x1) * 0.5, n), 0.0, 0.0, o.y + n * T])
+	solids.append(Rect2(tile(x0, 0) - Vector2(0, 4), Vector2((x1 - x0) * T, n * T + 8.0)))      # (no wider: the points are one tile across)
+
+func in_gap(p: Vector2) -> bool:
+	if not drawn.has("gap"):
+		return false
+	var q := (p - o) / T
+	return q.x > float(drawn.gap[0]) and q.x < float(drawn.gap[2]) and q.y < float(drawn.gap[1])
 
 ## Where the ramp meets the hangar floor.
 func ramp_foot() -> Vector2:
@@ -530,36 +614,41 @@ func build(_room, fill := 0.5):
 		props.append([mk("side_e", str(sp2[2])), tile(sp2[1] + 1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
 		solids.append(Rect2(tile(sp2[0], r) - Vector2(4, 0), Vector2(8, T)))
 		solids.append(Rect2(tile(sp2[1] + 1, r) - Vector2(4, 0), Vector2(8, T)))
-	# the step where the narrow bridge meets the full-width rooms
-	var wide0 := last_row("bridge") + 1
-	if wide0 < rows.size() and int(rows[wide0 - 1][0]) > 0:
-		var ins := int(rows[wide0 - 1][0])
-		for c in range(int(rows[wide0][0]), int(rows[wide0][1]) + 1):
-			if c >= ins and c < cols - ins:
-				continue
-			props.append([wall_at(c, wide0), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
-			solids.append(Rect2(tile(c, wide0) - Vector2(0, 4), Vector2(T, 8)))
-	# and wherever else a deck in its hull's shape narrows or widens without a
-	# bulkhead (a gangway between two holds)
-	if shaped:
-		var shut := bulkheads()
-		for r in range(wide0 + 1, deck):
-			var i0 := int(rows[r - 1][0])
-			var i1 := int(rows[r][0])
-			if i0 == i1 or r in shut:
-				continue
-			for c in range(mini(i0, i1), cols - mini(i0, i1)):
-				if c >= maxi(i0, i1) and c < cols - maxi(i0, i1):
+	if drawn.has("gap"):
+		_gap()
+	if drawn.has("helm"):
+		_steps()
+	else:
+		# the step where the narrow bridge meets the full-width rooms
+		var wide0 := last_row("bridge") + 1
+		if wide0 < rows.size() and int(rows[wide0 - 1][0]) > 0:
+			var ins := int(rows[wide0 - 1][0])
+			for c in range(int(rows[wide0][0]), int(rows[wide0][1]) + 1):
+				if c >= ins and c < cols - ins:
 					continue
-				props.append([wall_at(c, r), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
-				solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
-	# a bridge wider than the nose glass (`arena`): plate either side of it
-	if wide0 > 0 and int(rows[wide0 - 1][0]) < int(rows[0][0]):
-		for c in range(int(rows[wide0 - 1][0]), int(rows[wide0 - 1][1]) + 1):
-			if c >= int(rows[0][0]) and c <= int(rows[0][1]):
-				continue
-			props.append([wall_at(c, nose_rows), tile(c + 0.5, nose_rows), 0.0, 0.0, o.y + nose_rows * T])
-			solids.append(Rect2(tile(c, nose_rows) - Vector2(0, 4), Vector2(T, 8)))
+				props.append([wall_at(c, wide0), tile(c + 0.5, wide0), 0.0, 0.0, o.y + wide0 * T])
+				solids.append(Rect2(tile(c, wide0) - Vector2(0, 4), Vector2(T, 8)))
+		# and wherever else a deck in its hull's shape narrows or widens without a
+		# bulkhead (a gangway between two holds)
+		if shaped:
+			var shut := bulkheads()
+			for r in range(wide0 + 1, deck):
+				var i0 := int(rows[r - 1][0])
+				var i1 := int(rows[r][0])
+				if i0 == i1 or r in shut:
+					continue
+				for c in range(mini(i0, i1), cols - mini(i0, i1)):
+					if c >= maxi(i0, i1) and c < cols - maxi(i0, i1):
+						continue
+					props.append([wall_at(c, r), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+					solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
+		# a bridge wider than the nose glass (`arena`): plate either side of it
+		if wide0 > 0 and int(rows[wide0 - 1][0]) < int(rows[0][0]):
+			for c in range(int(rows[wide0 - 1][0]), int(rows[wide0 - 1][1]) + 1):
+				if c >= int(rows[0][0]) and c <= int(rows[0][1]):
+					continue
+				props.append([wall_at(c, nose_rows), tile(c + 0.5, nose_rows), 0.0, 0.0, o.y + nose_rows * T])
+				solids.append(Rect2(tile(c, nose_rows) - Vector2(0, 4), Vector2(T, 8)))
 	# the stern either side of the ramp
 	for c in range(int(rows[deck - 1][0]), int(rows[deck - 1][1]) + 1):
 		if c >= ramp_c0 and c <= ramp_c1:
@@ -571,11 +660,20 @@ func build(_room, fill := 0.5):
 	solids.append(Rect2(tile(n0[0], 0) - Vector2(4, 0), Vector2(8, nose_rows * T)))
 	solids.append(Rect2(tile(n0[1] + 1, 0) - Vector2(4, 0), Vector2(8, nose_rows * T)))
 	solids.append(Rect2(tile(n0[0], 0) - Vector2(0, 4), Vector2((n0[1] - n0[0] + 1) * T, 14)))
+	if nose_rows == 0:               # rooms ahead of the bridge: a wall across the bow
+		for c in range(int(n0[0]), int(n0[1]) + 1):
+			if not in_gap(tile(c + 0.5, 0.5)):
+				props.append([wall_at(c, 0), tile(c + 0.5, 0), 0.0, 0.0, o.y])
 	# bulkheads with open hatches between bridge / hab / cargo
 	hatches = bulkheads()
 	if way == null:
 		way = Gangway.new(self)
 	way.lay()
+	if drawn.has("porch"):           # a bright frame round every door, and its light on the floor
+		for d in way.doors:
+			props.append(["vx_sk_%s_porch" % hull, d.p, 0.0, 0.0, d.p.y + 1.0])
+			glows.append([d.p + Vector2(0, 14), T * 1.5, drawn.porch, 1.1])
+			glows.append([d.p - Vector2(0, 16), T * 1.3, drawn.porch, 0.8])
 	for r in hatches:
 		var kind: String = rows[r][2]
 		var prev: String = rows[r - 1][2]
@@ -586,6 +684,13 @@ func build(_room, fill := 0.5):
 			c0 = mini(c0, int(rows[r][0]))
 			c1 = maxi(c1, int(rows[r][1]))
 		for c in range(c0, c1 + 1):
+			if nose_at(c, r):
+				continue             # the cockpit's own front stands there
+			if c in drawn.get("ways", {}).get(r, []):
+				props.append([mk("hatch", prev), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
+				solids.append(Rect2(tile(c + 1, r) - Vector2(4, 3), Vector2(4, 6)))
+				continue
 			if absf(c + 0.5 - door_x(r)) < 0.6:
 				props.append([mk("hatch", prev), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
@@ -601,19 +706,20 @@ func build(_room, fill := 0.5):
 		props.append([mk("engine"), tile(ex, deck + 0.75), 0.0, 0.0, o.y + (deck + 0.75) * T + 18.0])
 		solids.append(Rect2(tile(ex, deck) - Vector2(18, 0), Vector2(36, 1.6 * T)))
 	# bridge: helm, pilot seat, crew seats when there is room
-	var b0 := first_row("bridge")
-	var bw := int(rows[b0][1]) - int(rows[b0][0]) + 1 + (2 if int(rows[b0][0]) > 0 else 0)
-	helm_p = tile(cc, b0 + 0.25)
+	var b0 := hb
+	var bs := bridge_span()
+	var bw := int(bs[1]) - int(bs[0]) + 1 + (2 if int(rows[b0][0]) > 0 or drawn.has("helm") else 0)
+	helm_p = tile(hx, b0 + 0.25)
 	props.append([mk("helm"), helm_p, 0.0, DECK_Z, helm_p.y])
 	solids.append(Rect2(helm_p - Vector2(minf(33.0, (bw - 2) * T * 0.5), 8), Vector2(minf(66.0, (bw - 2) * T), 14)))
-	seat_p = tile(cc, b0 + 1.25)
+	seat_p = tile(hx, b0 + 1.25)
 	props.append([mk("seat"), seat_p, 0.0, DECK_Z, seat_p.y])
 	if bw >= 7:
-		for sx in [cc - 1.6, cc + 1.6]:
+		for sx in [hx - 1.6, hx + 1.6]:
 			var cp := tile(sx, b0 + 1.5)
 			props.append([mk("crew_seat"), cp, 0.0, DECK_Z, cp.y])
 			solids.append(Rect2(cp - Vector2(8, 7), Vector2(16, 14)))
-	lamps.append(tile(cc, b0 + 1.0))
+	lamps.append(tile(hx, b0 + 1.0))
 	# rooms: fittings along both sides of the centre aisle (fittings())
 	var want: Dictionary = fittings(plan, cls)
 	if not drawn.is_empty():
@@ -678,6 +784,8 @@ func _build_drawn():
 	for e in drawn.set:
 		var p := tile(e[1], e[2])
 		var row: float = drawn.get("floor", {}).get(e[0], e[2])
+		if str(CardTable.ABOARD.get(hull, "")) == str(e[0]):
+			boards.append(p)
 		props.append([("vx_sk_" + str(e[0])) if str(e[0]).begins_with("large_") else "vx_sk_%s_%s" % [hull, e[0]], p, 0.0, DECK_Z, tile(0, row).y])
 		for b in e.slice(3):
 			solids.append(Rect2(tile(b[0], b[1]), Vector2(float(b[2]) - float(b[0]), float(b[3]) - float(b[1])) * T))
@@ -1035,7 +1143,7 @@ func floor_z(p: Vector2) -> float:
 		return DECK_Z * clampf(1.0 - (q.y - deck) / 2.0, 0.0, 1.0)
 	var r := int(floor(q.y))
 	var sp := row_span(r)
-	if not sp.is_empty() and q.x >= float(sp[0]) and q.x <= float(sp[1]) + 1.0:
+	if not sp.is_empty() and q.x >= float(sp[0]) and q.x <= float(sp[1]) + 1.0 and not in_gap(p):
 		return DECK_Z
 	return 0.0
 
@@ -1179,6 +1287,9 @@ func near(p: Vector2, seated: bool, guns := 0):
 			return {"kind": "storage", "what": str(e.kind), "p": e.p}
 	if p.distance_to(cargo_p) < 26.0:
 		return {"kind": "cargo", "p": cargo_p}
+	for q in boards:
+		if absf(p.x - q.x) < 48.0 and absf(p.y - q.y) < 34.0:
+			return {"kind": "cards", "p": q}
 	return null
 
 func draw_statics(v):

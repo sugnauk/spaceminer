@@ -8,6 +8,7 @@ const Kin := preload("res://src/onfoot/brood_kin.gd")
 const Beasts := preload("res://src/planets/beasts.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Wildlife := preload("res://src/planets/wildlife.gd")
+const HerdLife := preload("res://src/planets/herd_life.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const STEP := 1.0 / 60.0
 
@@ -19,7 +20,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_dens, test_den_hunt, test_story_beasts]
+	return [test_brood_table, test_brood_places, test_brood_moves, test_brood_kin, test_brood_people, test_beast_table, test_beast_moves, test_beasts_at_work, test_herds, test_herd_hunters, test_dens, test_den_hunt, test_story_beasts]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -504,6 +505,138 @@ func _hunted_music(sc, a: Dictionary):
 	a.p = old[0]
 	a.st = old[1]
 	sc.enemies = old[2]
+
+# -------------------------------------------------------- herds left alone
+
+## A wild landing with no job, in this kind of country.
+func _wilds(land: String, plan := ""):
+	if g.scenes.in_mode():
+		g.scenes.exit({})
+	if not g.ground.active().is_empty():
+		g.ground.abandon()
+	g.bhunts.auto = false
+	var s: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and not q.get("story", false) and Biomes.key_of(q) == land and (plan == "" or str(q.get("plan", "")) == plan))[0]
+	g.S.current = g.sites.planet_of(s)
+	g.sites.enter(str(s.key), 0, {})
+	var sc = g.sites.scene()
+	sc.pfly = null
+	sc.fauna.beasts = sc.fauna.beasts.filter(func(a): return a.get("temper", "") != "hunter")
+	return sc
+
+## The biggest herd of a kind there, and you far off.
+func _herd_of(sc, kind: String) -> Array:
+	var best: Array = []
+	for a in sc.fauna.beasts:
+		if a.kind == kind:
+			var h: Array = sc.fauna.life.herd(a)
+			if h.size() > best.size():
+				best = h
+	return best
+
+func _live(sc, h: Array, secs: float):
+	var f = sc.fauna
+	for i in range(int(secs * 30.0)):
+		f.threats = [[sc.player.p, 0.0]]
+		f.life.tick(1.0 / 30.0)
+		for a in f.beasts.duplicate():
+			if h.any(func(b): return is_same(a, b)) or a.get("temper", "") == "hunter":
+				if not f.hunt.step(a, 1.0 / 30.0) and not f.life.step(a, 1.0 / 30.0):
+					f._step(a, 1.0 / 30.0)
+
+func test_herds():
+	_start()
+	var sc = _wilds("meadow", "falls")          # it has a stream
+	var f = sc.fauna
+	var h := _herd_of(sc, "antler")
+	ok(f.life != null and h.size() > 2, "a herd lives in the meadow (%d)" % h.size())
+	var bank: Vector2 = f.life.banks[0][0]
+	for a in h:
+		a.p = bank + Vector2(20, 0)
+		a.home = a.p
+	sc.player.p = h[0].p + Vector2(700, 0)
+	var did := {}
+	for i in range(40):
+		h[0].at_t = 0.0
+		_live(sc, h, 2.0)
+		did[str(h[0].act)] = true
+	ok(f.life.banks.size() > 0 and did.has("drink"), "it goes down to the stream to drink (%d places)" % f.life.banks.size())
+	ok(did.has("feed") and h.filter(func(a): return f.life.on_guard(a)).size() == 1, "it feeds, and one keeps watch (%s)" % str(did.keys()))
+	h[0].act = ""
+	sc.player.p = h[0].p + Vector2(90, 0)
+	f.life.still = 0.0
+	var from: Vector2 = sc.player.p
+	_live(sc, h, 0.1)
+	ok(h.all(func(a): return a.act == "cover" or a.run > 0.0), "walk up to one and all of them run")
+	_live(sc, h, 2.5)
+	ok(h.all(func(a): return a.p.distance_to(from) > 95.0), "well away from you")
+	# standing still
+	f.life.still = 9.0
+	var came := false
+	for i in range(30):
+		for a in h:
+			a.run = 0.0
+			a.act = ""
+		sc.player.p = h[0].p + Vector2(200, 0)
+		f.life.still = 9.0
+		f.life.was = sc.player.p
+		h[0].at_t = 0.0
+		f.life._choose(h[0])
+		if h[0].act == "look":
+			came = h[0].at.distance_to(sc.player.p) < 150.0
+			break
+	ok(came, "stand still, and they come for a look")
+	var key: String = str(sc.site.key)
+	var n: int = f.beasts.filter(func(a): return a.kind == "antler").size()
+	f.hunt._die(h[0], sc.player.p)
+	f.hunt._die(h[1], sc.player.p)
+	g.scenes.exit({})
+	g.sites.enter(key, 0, {})
+	sc = g.sites.scene()
+	var left: int = sc.fauna.beasts.filter(func(a): return a.kind == "antler").size()
+	ok(left == n - 2, "a hunted herd is smaller when you come back (%d of %d)" % [left, n])
+	g.scenes.exit({})
+	g.S.play_time = float(g.S.get("play_time", 0.0)) + 1300.0
+	g.sites.enter(key, 0, {})
+	left = g.sites.scene().fauna.beasts.filter(func(a): return a.kind == "antler").size()
+	ok(left >= n, "and whole again in time (%d)" % left)
+	g.scenes.exit({})
+
+func test_herd_hunters():
+	_start()
+	var sc = _wilds("woodland")
+	var f = sc.fauna
+	var h := _herd_of(sc, "antler")
+	sc.player.p = h[0].p + Vector2(900, 0)
+	f._add("stalker", "", h[0].p + Vector2(200, 0), 10.0)
+	var a: Dictionary = f.beasts[-1]
+	f.hunt.arm(a)
+	a.at_t = 0.0
+	_live(sc, h, 0.2)
+	ok(str(a.act) == "chase" and a.has("prey"), "a stalker goes after the herd by itself")
+	var q: Dictionary = a.prey
+	var bodies: int = sc.drops.size()
+	f.life._fell(a, q)
+	ok(sc.drops.size() == bodies + 1 and not f.beasts.any(func(b): return is_same(b, q)), "what it brings down lies there")
+	ok(str(a.act) == "eat" and HerdLife.missing(sc, "antler") == 0, "it eats, and the kill isn't yours")
+	f._add("bird", "", a.p + Vector2(300, 0), 5.0)
+	var b: Dictionary = f.beasts[-1]
+	for i in range(40):
+		f.life._birds()
+	ok(b.has("perch") and b.perch.distance_to(q.p) < 60.0, "and birds come down to it")
+	for i in range(200):
+		f._step(b, 1.0 / 30.0)
+	ok(b.p.distance_to(q.p) < 60.0 and b.fly <= 0.0, "right beside it (%d)" % int(b.p.distance_to(q.p)))
+	f._add("woolback", "", h[0].p, 30.0)
+	f._add("woolback", "", h[0].p, 30.0)
+	for w in f.beasts.slice(-2):
+		f.hunt.arm(w)
+	var w1: Dictionary = f.beasts[-2]
+	var w2: Dictionary = f.beasts[-1]
+	w2.den = w1.den
+	w2.p = w1.p + Vector2(40, 0)
+	f.hunt.hurt(w1, 5.0, sc.player.p)
+	ok(w1.st == "hunt" and w2.st == "hunt", "hurt one woolback and its herd turns on you")
+	g.scenes.exit({})
 
 # --------------------------------------------------------------------- dens
 

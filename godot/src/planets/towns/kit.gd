@@ -210,45 +210,54 @@ static func slopes(m: Dictionary):
 			m.ramp[i] = {Vector2i(0, -1): 1, Vector2i(1, 0): 2, Vector2i(-1, 0): 3}.get(f[2], 4)
 			m.surf[i] = PATH
 
+## The edge of a shape round c (tiles) as it looks from its south side: from angle a0 to
+## a1, out to where inside(i) stops, the tiles smoothed out of it.
+static func outline(c: Vector2, inside: Callable, a0 := -0.25, a1 := PI + 0.25) -> PackedVector2Array:
+	const N := 120
+	var rim: Array = []
+	for i in range(N + 1):
+		var d := Vector2.from_angle(lerpf(a0, a1, i / float(N)))
+		var r := 0.0
+		while r < 90.0:
+			var q := c + d * r
+			if q.x < 3.0 or q.y < 3.0 or q.x > Gen.W - 3 or q.y > Gen.H - 3 or not inside.call(Gen.idx(int(q.x), int(q.y))):
+				break
+			r += 0.2
+		rim.append(r)
+	var run: PackedVector2Array = []
+	for i in range(N + 1):
+		var sum := 0.0
+		var k := 0
+		for j in range(maxi(0, i - 3), mini(N, i + 3) + 1):
+			sum += rim[j]
+			k += 1
+		run.append(c + Vector2.from_angle(lerpf(a0, a1, i / float(N))) * (sum / k + 0.15))
+	return run
+
+## Pieces <model>_0.._2 along a line (tiles), standing on level `up`, open where a road climbs.
+static func edging(m: Dictionary, model: String, run: PackedVector2Array, up: float, sc := 1.0, step := 48.0, n := 0) -> int:
+	var at: PackedVector2Array = load("res://src/planets/towns/bridges.gd")._cut(run, step * sc)
+	for i in range(at.size() - 1):
+		var p := (at[i] + at[i + 1]) * 0.5
+		var t := Gen.tile_of(p)
+		var open := false
+		for y in range(-2, 3):
+			for x in range(-2, 3):
+				var j := Gen.idx(clampi(t.x + x, 0, Gen.W - 1), clampi(t.y + y, 0, Gen.H - 1))
+				open = open or m.ramp[j] != 0 or m.surf[j] == Gen.SURF_PAD
+		if open or (m.stores as Array).any(func(st): return Rect2(Vector2(st.o) * T, Vector2(Gen.flagship().size(str(st.kind))) * T).grow(16.0).has_point(p)):
+			continue
+		m.marks.append({"model": "%s_%d" % [model, n % 3], "p": p, "a": wrapf((at[i + 1] - at[i]).angle(), -PI * 0.5, PI * 0.5), "sc": 1.03 * sc, "up": up})
+		m.bare.append(Rect2i(t - Vector2i(1, 1), Vector2i(3, 3)))
+		n += 1
+	return n
+
 ## The steps of a hill round c (tiles), levels `from` to `to`, held up by walls of
 ## field stone where they face you, open where a road climbs. After slopes().
 static func terrace(m: Dictionary, model: String, c: Vector2, from: int, to: int):
-	const N := 120
 	var n := 0
 	for l in range(from, to + 1):
-		var rim: Array = []
-		for i in range(N + 1):
-			var d := Vector2.from_angle(lerpf(-0.25, PI + 0.25, i / float(N)))
-			var r := 0.0
-			var q := c
-			while r < 90.0:
-				q = c + d * r
-				if q.x < 3.0 or q.y < 3.0 or q.x > Gen.W - 3 or q.y > Gen.H - 3 or m.lv[Gen.idx(int(q.x), int(q.y))] < l:
-					break
-				r += 0.2
-			rim.append(r)
-		var run: PackedVector2Array = []
-		for i in range(N + 1):                 # the tiles smoothed out of it
-			var sum := 0.0
-			var k := 0
-			for j in range(maxi(0, i - 3), mini(N, i + 3) + 1):
-				sum += rim[j]
-				k += 1
-			run.append(c + Vector2.from_angle(lerpf(-0.25, PI + 0.25, i / float(N))) * (sum / k + 0.15))
-		var at: PackedVector2Array = load("res://src/planets/towns/bridges.gd")._cut(run, 48.0)
-		for i in range(at.size() - 1):
-			var p := (at[i] + at[i + 1]) * 0.5
-			var t := Gen.tile_of(p)
-			var open := false
-			for y in range(-2, 3):
-				for x in range(-2, 3):
-					var j := Gen.idx(clampi(t.x + x, 0, Gen.W - 1), clampi(t.y + y, 0, Gen.H - 1))
-					open = open or m.ramp[j] != 0 or m.surf[j] == Gen.SURF_PAD
-			if open or (m.stores as Array).any(func(st): return Rect2(Vector2(st.o) * T, Vector2(Gen.flagship().size(str(st.kind))) * T).grow(16.0).has_point(p)):
-				continue
-			m.marks.append({"model": "%s_%d" % [model, n % 3], "p": p, "a": wrapf((at[i + 1] - at[i]).angle(), -PI * 0.5, PI * 0.5), "sc": 1.03, "up": float(l - 1)})
-			m.bare.append(Rect2i(t - Vector2i(1, 1), Vector2i(3, 3)))
-			n += 1
+		n = edging(m, model, outline(c, func(i): return m.lv[i] >= l), float(l - 1), 1.0, 48.0, n)
 
 ## Paving that spreads out before a store's front, with a loose edge.
 static func apron(m: Dictionary):
@@ -261,7 +270,7 @@ static func apron(m: Dictionary):
 static func put(m: Dictionary, model: String, x: float, y: float, solid := Vector2.ZERO, sc := 1.0):
 	Gen._prop(m, model, Vector2(x, y) * T, 0.0, sc, solid * sc)
 
-## The landmark. `more` as towns.gd draw() reads it: n frames at fps, light, r, high, sweep.
+## The landmark. `more` as towns.gd draw() reads it: n frames at fps (`ph` frames ahead), light, r, high, sweep.
 ## top: a big one is drawn in two parts, cut this many voxels up (outpost_third.py CUT).
 static func mark(m: Dictionary, model: String, x: float, y: float, solid: Vector2, sc := 1.0, more := {}):
 	var k := {"model": model, "p": Vector2(x, y) * T, "sc": sc}
@@ -281,7 +290,7 @@ static func glow(m: Dictionary, x: float, y: float, col: String, r := 150.0, hig
 
 ## How much ground a model covers.
 static func size_of(md: String) -> Vector2:
-	return {"vx_oh_": Vector2(116, 54), "vx_ter": Vector2(84, 34), "vx_cd_": Vector2(64, 40), "vx_wd_": Vector2(62, 40), "vx_hs_": Vector2(70, 46)}.get(md.left(6), Vector2(44, 24))
+	return {"vx_oh_": Vector2(116, 54), "vx_ter": Vector2(84, 34), "vx_cd_": Vector2(64, 40), "vx_wd_": Vector2(62, 40), "vx_hs_": Vector2(70, 46), "vx_ob_": Vector2(62, 24)}.get(md.left(6), Vector2(44, 24))
 
 static func fits(m: Dictionary, p: Vector2, sz: Vector2, on := G) -> bool:
 	var box := Rect2(p - sz * 0.5, sz).grow(9.0)
@@ -350,6 +359,8 @@ static func settle(m: Dictionary, site: Dictionary):
 	slopes(m)
 	if m.place.has("terrace"):
 		terrace.callv([m] + m.place.terrace)
+	for e in m.place.get("edges", []):         # [model, middle, inside(tile), level it stands on, size, step]
+		edging(m, e[0], outline(e[1], e[2]), e[3], e[4], e[5])
 	if m.place.has("smith"):
 		var p: Vector2 = m.place.smith
 		Gen._prop(m, "vx_oh_smith", p, 0.0, HOME)

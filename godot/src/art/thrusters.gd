@@ -15,6 +15,7 @@ extends RefCounted
 const STD := "vx_rcs_std"
 const LOW := "vx_rcs_low"
 const Energy := preload("res://src/art/energy.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const BLUE := Color("#4d9dff") # the main engines' (art/strikes.gd ENGINE)
 const FADE := 0.16             # seconds a flame takes to die back
 const FLAME := 1.05            # size of a full flame on a nozzle of size 1 (27 px long)
@@ -155,6 +156,7 @@ static func fire(v, st: Dictionary, all: Array, hull: String, pos: Vector2, ang:
 		drawn = 0
 		glows.clear()
 	var k := size_of(v, hull) * sc
+	col = KithShips.flame(hull, col)
 	var tint: Color = v.energy(col)
 	for i in range(all.size()):
 		var on := float(st.on[i])

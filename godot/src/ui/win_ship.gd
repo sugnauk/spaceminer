@@ -10,6 +10,7 @@ const PageStage := preload("res://src/ui/page_stage.gd")
 const Models := preload("res://src/ui/page_model.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Items := preload("res://src/stations/shop_items.gd")
+const Harbour := preload("res://src/careers/harbour.gd")
 
 var ui: UI
 var g
@@ -128,9 +129,9 @@ func hull_stats(i: int) -> Dictionary:
 		"Mining x": float(h.get("mining", 1.0)) if g.db.mines(i) else 0.0, "Tractor x": float(h.get("tractor", 1.0)), "Scan x": float(h.get("scan", 1.0)),
 		"Fuel tank": 60.0 * sqrt(float(h.get("mass", 10)) / 10.0) * float(h.get("fuel", 1.0)), "Drones": float(h.get("drones", 0))}
 
-const BRANDS := ["Optimus Heavy Industries", "WarTech Arms", "Helix Dynamics", "Atlas Haulage", "Corvane Systems", "Umbra Works", "Tidewright Yards", "Halcyon Coachworks"]
-## Whose hulls no yard sells (careers/laurels.gd hands them out).
-const EARNED_BRANDS := ["System Security", "Unregistered"]
+const BRANDS := Harbour.MAKERS
+## Makers with no showroom: most of their hulls careers/laurels.gd hands out.
+const EARNED_BRANDS := ["System Security", "Unregistered", "The Thessil", "The Oruun"]
 const CLASSES := ["S", "M", "L", "XL", "X"]
 const CLASS_NAMES := {"S": "SMALL", "M": "MEDIUM", "L": "LARGE", "XL": "EXTRA LARGE", "X": "CAPITAL"}
 var yard_group := "class"      # "class" or "brand"
@@ -143,21 +144,20 @@ func brand_match(h: Dictionary, brand: String) -> bool:
 
 ## The maker a hull is filed under: the first named in its brand.
 func main_brand(h: Dictionary) -> String:
-	var b := str(h.get("brand", ""))
-	var best := ""
-	var at := 1 << 30
-	for br in BRANDS:
-		var k := b.find(str(br).split(" ")[0])
-		if k >= 0 and k < at:
-			at = k
-			best = br
-	return best if best != "" else b
+	return Harbour.maker(h)
 
 func mounts_text(sizes: Array, mining: bool) -> String:
 	return Refit.mounts_text(sizes, mining)
 
 func loadout_text(h: Dictionary) -> String:
 	return Refit.loadout_text(h)
+
+## Out to the ring round your base, or in to a bay.
+func moor_btn(i: int) -> Button:
+	if g.harbour.moored(i):
+		return ui.btn("Bring inside", func(): g.harbour.bring_in(i), false, "Give it a bay in the hangar instead of its berth outside")
+	var why: String = g.harbour.moor_lock(i)
+	return ui.btn("Moor outside", func(): g.harbour.moor(i), why != "", why if why != "" else "Give it a berth in the ring round your base")
 
 func yard_tag(i: int) -> String:
 	if g.S.hull_owned.has(i):
@@ -286,6 +286,8 @@ func build_shipyard():
 	elif not owned2 and not g.purchases.hull_sold_here(sel):
 		mid.add_child(ui.wrap_lbl(g.purchases.hull_market_note() + ".", 8, ui.C_CYAN, 320))
 	elif sel != int(g.S.hull_id):
+		if owned2 and g.harbour.open():
+			acts.add_child(moor_btn(sel))
 		var all_in: float = g.purchases.buy_cost(sel)
 		var label: String = "Fly this hull" if owned2 else "Buy " + g.fmt(all_in) + " CR"
 		acts.add_child(ui.shop_gate(ui.btn(label, func(): g.select_hull(sel), not owned2 and not g.industry.can_pay(all_in, {}), g.industry.missing_text(all_in, {})), "yard", not owned2, label))
@@ -353,6 +355,26 @@ func build_refit(box: VBoxContainer, i: int):
 	if not kept.is_empty():
 		box.add_child(ui.lbl("MODS FITTED", 8, ui.C_ACC))
 		box.add_child(ui.wrap_lbl(", ".join(kept), 8, ui.C_GOOD, 420))
+	build_works(box, i)
+
+## What came built into a ship won at auction. More than work at once: pick.
+func build_works(box: VBoxContainer, i: int):
+	var rf = g.purchases.refit
+	var w: Dictionary = rf.works_of(g.S, i)
+	if w.have.is_empty():
+		return
+	box.add_child(ui.lbl("BUILT IN BY AN EARLIER OWNER", 8, ui.C_ACC))
+	if w.have.size() <= rf.WORKS_ON:
+		for k in w.have:
+			box.add_child(ui.lbl(rf.works_line(str(k)), 8, ui.C_GOOD))
+		return
+	box.add_child(ui.lbl("%d of %d work at once" % [w.on.size(), rf.WORKS_ON], 8, ui.C_DIM))
+	for k in w.have:
+		var key := str(k)
+		var on: bool = w.on.has(key)
+		var b: Button = ui.btn(("● " if on else "○ ") + rf.works_line(key), func(): rf.set_works(i, key, not on); ui.refresh(), not on and w.on.size() >= rf.WORKS_ON, "Turn another off first" if not on and w.on.size() >= rf.WORKS_ON else "", 8)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		box.add_child(b)
 
 
 func build_equipment(cols: HBoxContainer, remote: bool):

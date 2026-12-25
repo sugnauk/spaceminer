@@ -1114,6 +1114,7 @@ func step(dt: float, docked: bool):
 		if in_prison():
 			return
 		g.runs.on_dock()
+		g.auctions.on_dock(int(g.S.current))
 	else:
 		dock_noted = false
 		g.runs.nursed = false

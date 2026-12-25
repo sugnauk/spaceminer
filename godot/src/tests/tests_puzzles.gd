@@ -1,7 +1,8 @@
 extends RefCounted
 ## Field engineering puzzles: every Beam Relay chamber is solvable by its
 ## stored solution in exactly par moves, starts with its doors shut, and a
-## contract builds a playable site. Run with tools/test.sh puzzles.
+## contract builds a playable site.
+## Run with tools/test.sh puzzles.
 
 const Beam := preload("res://src/puzzles/beam.gd")
 const Chambers := preload("res://src/puzzles/beam_chambers.gd")
@@ -15,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_beam_rules, test_beam_colours, test_beam_chambers, test_beam_contract]
+	return [test_beam_rules, test_beam_colours, test_beam_chambers, test_beam_walk, test_beam_doorway, test_beam_contract]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -90,6 +91,135 @@ func test_beam_chambers():
 		var idx := Chambers.pick(tier, 12345)
 		ok(idx >= 0 and idx < Chambers.count(), "tier %d picks a chamber" % tier)
 		ok(int(Chambers.get_chamber(idx).tier) == tier, "a tier %d job gets a tier %d chamber" % [tier, tier])
+
+## Board a chamber the way a contract does.
+func _board(i: int):
+	t.fresh()
+	var m: Dictionary = g.ground.make_offer(false, "beam")
+	m.chamber = i
+	m.wi = int(g.S.current)
+	g.ground.st().active = m
+	g.ground.board()
+	return g.scenes.mode_node
+
+## Walk to a point against the room's real walls. False if something stops you.
+func _walk_to(room, to: Vector2) -> bool:
+	for _i in range(200):
+		var d: Vector2 = to - room.player.p
+		if d.length() < 0.5:
+			return true
+		var was: Vector2 = room.player.p
+		room.player.p = room.move(was, d.limit_length(2.0), 7.0)
+		SiteBeam.step(room, 0.016)
+		if room.player.p.is_equal_approx(was):
+			return false
+	return false
+
+## The way to a cell, door by door, as Beam.walk_reach() finds it.
+func _way(b: Dictionary, from: Vector2i, to: Vector2i) -> Array:
+	var prev := {from: from}
+	var todo: Array = [from]
+	var keep: Dictionary = b.st.doors.duplicate()
+	while not todo.is_empty() and not prev.has(to):
+		var q: Vector2i = todo.pop_front()
+		Beam.settle_fresh(b.c, b.st, q)
+		for d in Beam.STEPS:
+			if not prev.has(q + d) and Beam.walkable(b.c, b.st, q + d, int(b.st.held) >= 0):
+				prev[q + d] = q
+				todo.append(q + d)
+	b.st.doors = keep
+	if not prev.has(to):
+		return []
+	var out: Array = [to]
+	while out[0] != from:
+		out.push_front(prev[out[0]])
+	return out
+
+## Every chamber can be worked on foot, as you'd do it: walk there past the
+## real walls, face the piece, and press what the prompt offers.
+func test_beam_walk():
+	for i in Chambers.count():
+		var room = _board(i)
+		if room == null:
+			ok(false, "chamber %d boards" % i)
+			continue
+		var b: Dictionary = room.beam_st
+		var why := ""
+		for s in b.ch.solution:
+			var kind := str(s[0])
+			var q := Vector2i(int(s[1][0]), int(s[1][1]))
+			var sv: Array = s[3] if kind == "place" else (s[1] if kind == "stand" else s[2])
+			why = _go(room, Vector2i(int(sv[0]), int(sv[1])))
+			if why != "":
+				break
+			if kind == "stand":
+				continue
+			room.player.face = Vector2(q - SiteBeam.cell_of(room.player.p)).angle()
+			if kind == "place" and int(b.st.held) != int(s[2]):
+				SiteBeam.turn(room)
+			room.update_near()
+			if kind == "turn" and b.st.cubes.has(q):
+				SiteBeam.turn(room)          # a standing cube turns with the other button
+				SiteBeam.step(room, 0.016)
+				continue
+			var want := "beam_" + kind
+			var nr: Dictionary = room.near if room.near is Dictionary else {}
+			if str(nr.get("kind", "")) != want or nr.get("q") != q:
+				why = "%s %s: USE offers %s" % [kind, str(q), str(nr)]
+				break
+			room.interact()
+			SiteBeam.step(room, 0.016)
+		if why == "":
+			why = "the console is out of reach"
+			for d in Beam.STEPS:
+				if not _way(b, SiteBeam.cell_of(room.player.p), b.c.console + d).is_empty():
+					why = _go(room, b.c.console + d)
+					room.update_near()
+					room.interact()
+					break
+		ok(why == "" and bool(b.done), "%s: can be walked and worked to the end (%s)" % [b.ch.name, why])
+
+func _go(room, to: Vector2i) -> String:
+	var from: Vector2i = SiteBeam.cell_of(room.player.p)
+	var way := _way(room.beam_st, from, to)
+	if way.is_empty():
+		return "no way from %s to %s" % [str(from), str(to)]
+	for q in way:
+		if not _walk_to(room, SiteBeam.at(q)):
+			return "stopped at %s on the way to %s" % [str(room.player.p / 24.0), str(q)]
+	return ""
+
+## A door that shuts as you leave it, and a field you lift a cube beside,
+## never hold you fast.
+func test_beam_doorway():
+	var room = _board(0)
+	var b: Dictionary = room.beam_st
+	var door := Vector2i(4, 4)
+	b.st.cubes.erase(Vector2i(3, 4))
+	for way in [Vector2(-1, 0), Vector2(1, 0)]:
+		b.st.doors[door] = true
+		room.player.p = SiteBeam.at(door)
+		var free := true
+		for _i in range(40):
+			var was: Vector2 = room.player.p
+			room.player.p = room.move(was, way * 1.5, 7.0)
+			SiteBeam.step(room, 0.016)      # nothing lights its receiver: it shuts behind you
+			free = free and not room.player.p.is_equal_approx(was)
+		ok(free and not bool(b.st.doors[door]), "a door shutting behind you lets you walk on (%s)" % str(way))
+		for _i in range(40):
+			room.player.p = room.move(room.player.p, -way * 1.5, 7.0)
+		ok(SiteBeam.cell_of(room.player.p) != door, "and a shut door still stops you")
+	ok("Door 1 of 2 is locked" in SiteBeam.objective_text(room), "the objective names the locked door")
+	room.player.p = SiteBeam.at(door + Vector2i(-1, 0))
+	room.player.face = 0.0
+	room.update_near()
+	ok("Locked" in str(room.prompt), "and so does the door when you face it")
+	var was_touch: bool = g.touch
+	g.touch = true
+	var pads: Array = g.ui.touch_ctrl.foot.buttons().map(func(x): return x.label)
+	ok(pads.has("TURN") and not pads.has("FIRE"), "touch: a chamber has a TURN button and no trigger")
+	ok(g.controls.prompt("reload") == "[TURN]" and g.controls.prompt("interact") == "[USE]", "touch: prompts name the buttons on the glass")
+	g.touch = was_touch
 
 func test_beam_contract():
 	var m: Dictionary = g.ground.make_offer(false, "beam")

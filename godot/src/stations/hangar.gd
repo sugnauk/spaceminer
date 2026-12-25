@@ -46,6 +46,7 @@ extends Node2D
 ## Room space: world units, +x east, +y south. Tiles are 16 voxels = 24 wu.
 
 const Gangway := preload("res://src/art/gangway.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
@@ -74,6 +75,7 @@ const InvWin := preload("res://src/ui/win_inventory.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
+const CardTable := preload("res://src/broadside/table.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
 const HangarStaff := preload("res://src/stations/hangar_staff.gd")
 const Kit := preload("res://src/stations/hangar_kit.gd")
@@ -84,6 +86,7 @@ const T := 24.0
 const V := 1.5
 const VIEW_DEG := FootZoom.VIEW_DEG   # the shared on-foot camera angle
 const SPEED := 104.0
+const GUEST_SLOT := 52          # tint slot of an auction rival's ship
 const SLOT := 56
 const ARRIVE_T := 5.0           # seconds of landing inside the hangar (S pads)
 const LAUNCH_T := 4.0
@@ -519,8 +522,9 @@ func build():
 				traffic.append({"bay": b, "model": "vx_ship_" + pick, "state": "parked", "k": 0.0, "wait": INF, "home": true})
 		else:
 			var st := "parked" if rng.randf() < 0.7 else "empty"
-			traffic.append({"bay": b, "model": traffic_model(b), "state": st, "k": 0.0,
-				"wait": rng.randf_range(6.0, 40.0)})
+			var tr := {"bay": b, "model": "", "state": st, "k": 0.0, "wait": rng.randf_range(6.0, 40.0)}
+			call_in(tr)
+			traffic.append(tr)
 		# the bay is kept clear: crew walk round, not under, a parked ship
 		var bw := float(bays[b].w) - 1.8
 		solids.append(Rect2((c2.x - bw * 0.5 * T), T, bw * T, (BAY_D - 5.0) * T))
@@ -773,6 +777,34 @@ func build_tube():
 	solids.append(Rect2(tube.position.x - 6.0, tube.position.y, 6.0, tube.size.y - T))
 	solids.append(Rect2(tube.end.x, tube.position.y, 6.0, tube.size.y - T))
 
+## Whose culture runs the system this hangar is in.
+func culture() -> String:
+	return str(g.galaxy.culture_key(g.db.system_of(int(g.S.current)))) if g != null and g.get("galaxy") != null and not g.S.is_empty() else "frontier"
+
+## Which ship calls at a traffic bay next: now and then a rival from the ship
+## auctions (careers/auctions.gd), in what they won.
+func call_in(tr: Dictionary):
+	var b := int(tr.bay)
+	tr.model = traffic_model(b)
+	tr.erase("guest")
+	if home or g == null or g.get("auctions") == null or g.S.is_empty() or traffic.any(func(o): return o.has("guest")):
+		return
+	var want := str(bays[b].cls)
+	var who: Dictionary = g.auctions.guest(int(g.S.current), func(i):
+		var h: Dictionary = g.db.hull(i)
+		var m := "vx_ship_" + str(h.key)
+		return str(h.cls) == want and vox.has_sprite(m) and Sizes.fits(bays[b], BAY_D, hull_dims(m), want))
+	if who.is_empty():
+		return
+	tr["guest"] = who
+	tr.model = "vx_ship_" + str(g.db.hull(int(who.hull)).key)
+	vox.lots.erase(GUEST_SLOT)
+	if str(who.paint) != "":
+		Refit.coat(vox, GUEST_SLOT, Refit.paint_def(str(who.paint)), int(who.hull))
+
+func coat_of(tr: Dictionary) -> Color:
+	return tint(GUEST_SLOT) if tr.has("guest") and str(tr.guest.paint) != "" else Color(0, 0, 0, 1)
+
 ## A traffic hull for a bay (bay -1: ships passing the windows): one of the
 ## game's hulls of the bay's class that fits it.
 func traffic_model(b: int) -> String:
@@ -783,7 +815,7 @@ func traffic_model(b: int) -> String:
 			if str(h.get("cls", "S")) != want:
 				continue
 			var m := "vx_ship_" + str(h.key)
-			if vox == null or not vox.has_sprite(m):
+			if vox == null or not vox.has_sprite(m) or not KithShips.calls_at(m, culture()):
 				continue
 			if b >= 0 and not Sizes.fits(bays[b], BAY_D, hull_dims(m), want):
 				continue
@@ -791,7 +823,7 @@ func traffic_model(b: int) -> String:
 	if b < 0:
 		# a mix of small and medium ships outside
 		for h in (g.db.data.HULLS if g != null and g.get("db") != null else []):
-			if str(h.get("cls", "")) == "M" and vox.has_sprite("vx_ship_" + str(h.key)):
+			if str(h.get("cls", "")) == "M" and vox.has_sprite("vx_ship_" + str(h.key)) and KithShips.calls_at("vx_ship_" + str(h.key), culture()):
 				pool.append("vx_ship_" + str(h.key))
 	if pool.is_empty():
 		pool = TRAFFIC
@@ -1082,7 +1114,7 @@ func lift_dests() -> Array:
 	return out
 
 func room_is_plain() -> bool:
-	return bool(opts.get("home", false)) or opts.has("mother") or opts.has("lair")
+	return bool(opts.get("home", false)) or opts.has("mother") or opts.has("lair") or opts.has("fermata")
 
 func lift_here() -> String:
 	return "HANGAR"
@@ -1209,7 +1241,7 @@ func step_traffic(tr: Dictionary, dt: float):
 					ops.board(tr)           # its pilot walks out first, then it launches
 				else:
 					tr.state = "landing"
-					tr.model = traffic_model(int(tr.bay))
+					call_in(tr)
 					ops.inbound(tr)
 		"landing", "launching":
 			if door != null:
@@ -1240,6 +1272,8 @@ func update_near():
 				near = ds
 			elif near == null:
 				near = repair.near_door(player.p)
+		if near == null and not player.seated and decor_ui != null:
+			near = g.broadside.near(decor_ui, player.p)
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
 	for l in lifts:
@@ -1284,7 +1318,7 @@ func interact():
 		return
 	match str(near.kind):
 		"mate":
-			modal = CrewUI.Mate.new(g, self, near.c)
+			modal = CrewUI.talk(g, self, near.c)
 			add_child(modal)
 			modal.closed.connect(func(): modal = null)
 		"floor":
@@ -1323,6 +1357,10 @@ func interact():
 				open_craft("galley")
 			else:
 				open_inventory(InvWin.focus_for(str(near.get("what", ""))))
+		"cards":
+			modal = CardTable.Board.new(g, self)
+			add_child(modal)
+			modal.closed.connect(func(): modal = null)
 		"terminal":
 			open_ops()
 		"lift":
@@ -1788,10 +1826,11 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 		p = c + Vector2(away * slide * (half * 2.0 + 30.0 * T), 0)
 		z = lerpf(1.0, HOVER_Z, smoothstep(0.0, 0.3, k)) * cs
 	var up := z - cs
-	if k > 0.0:
+	var burn := 0.9 * smoothstep(0.3, 0.7, k)          # lifted off on its jets first
+	if burn > 0.0:
 		for ex in [-1.6, 1.6]:
 			var ep := Vector2(-half, ex * T * cs) if external else Vector2(ex * T * cs, half)
-			v.add_light(p + ep, z + 10.0 * cs, 110.0 * cs, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, k * 4.0))
+			v.add_light(p + ep, z + 10.0 * cs, 110.0 * cs, Color(1.0, 0.55, 0.25), 1.4 * minf(1.0, burn * 4.0))
 	var order: float = c.y + (hull_dims(m).y * V * fit_scale(m) * 0.5 if external else half)
 	if not external and p.y - half <= DOOR_Y + 0.5 * T:
 		order = DOOR_Y - 6.0
@@ -1799,12 +1838,12 @@ func draw_hull(v, m: String, b: int, k: float, _sc := 1.0, paint := Color(0, 0, 
 	if visible_at(p, reach, z) and (external or p.y + half > DOOR_Y - 2.0 * T):
 		# parked ships idle on a pilot light; engines light up for launch
 		var mine: bool = m == "vx_ship_" + hull_key and b == bay and g != null and g.get("vworld") != null and not g.S.is_empty()
-		HullFit.Parts.put_hull(v, m, p, ang, fit_scale(m), v.engines(paint, v.ENGINES_IDLE if k <= 0.0 else v.ENGINES_RUN), z, order, g.vworld.fit.parts.parked(1.0 - smoothstep(0.12, 0.34, k)) if mine else HullFit.Parts.state(1.0 - smoothstep(0.12, 0.34, k)))
+		HullFit.Parts.put_hull(v, m, p, ang, fit_scale(m), v.engines(paint, Gear.bells(burn)), z, order, g.vworld.fit.parts.parked(1.0 - smoothstep(0.12, 0.34, k)) if mine else HullFit.Parts.state(1.0 - smoothstep(0.12, 0.34, k)))
 		if not external:
 			var sc := fit_scale(m)
 			Gear.draw(v, m, p, ang, sc, 1.0 - smoothstep(0.3, 0.42, k), up, 0.0, order, paint)
 			Gear.jets(v, m, p, ang, sc, up, 0.0, order, smoothstep(0.02, 0.12, k) * (1.0 - smoothstep(0.42, 0.6, k)), t)
-			Gear.burn(v, m, p, ang, sc, z, order, 0.9 * smoothstep(0.3, 0.7, k), t)
+			Gear.burn(v, m, p, ang, sc, z, order, burn, t)
 		# your own hull wears what you fitted to it (guns, turrets, radiators, mast)
 		if m == "vx_ship_" + hull_key and g != null and not g.S.is_empty():
 			var h: Dictionary = g.db.hull(int(g.S.hull_id))
@@ -1848,7 +1887,7 @@ func draw_through(v):
 		_hull_through(v, "vx_ship_" + hull_key, bay, launch, paint_tint())
 	for tr in traffic:
 		if str(tr.state) in ["launching", "landing"]:
-			_hull_through(v, str(tr.model), int(tr.bay), float(tr.k) if str(tr.state) == "launching" else 1.0 - float(tr.k), Color(0, 0, 0, 1))
+			_hull_through(v, str(tr.model), int(tr.bay), float(tr.k) if str(tr.state) == "launching" else 1.0 - float(tr.k), coat_of(tr))
 	v.lights = vox.lights.duplicate()      # lit as it is under the shield
 
 func _hull_through(v, m: String, b: int, k: float, paint: Color):
@@ -1909,12 +1948,12 @@ func draw_room(v):
 	for tr in traffic:
 		match str(tr.state):
 			"parked", "boarding":
-				draw_hull(v, str(tr.model), int(tr.bay), 0.0)
+				draw_hull(v, str(tr.model), int(tr.bay), 0.0, 1.0, coat_of(tr))
 				draw_way(v, tr)
 			"launching":
-				draw_hull(v, str(tr.model), int(tr.bay), float(tr.k))
+				draw_hull(v, str(tr.model), int(tr.bay), float(tr.k), 1.0, coat_of(tr))
 			"landing":
-				draw_hull(v, str(tr.model), int(tr.bay), 1.0 - float(tr.k))
+				draw_hull(v, str(tr.model), int(tr.bay), 1.0 - float(tr.k), 1.0, coat_of(tr))
 			"flyby":
 				draw_flyby(v, tr)
 	# your ship: landing and launching as a whole hull, the cutaway between
@@ -2096,7 +2135,11 @@ class Hud extends Control:
 			suit.set_prompt("")
 			return
 		var jobs: Array = room.repair.lines() if room.repair != null and room.launch < 0.0 and room.in_ship() else []
-		suit.set_objective("DAMAGE CONTROL" if not jobs.is_empty() else "", jobs)
+		var raid: Array = g.aboard.card() if room.aboard else []
+		if raid.is_empty():
+			suit.set_objective("DAMAGE CONTROL" if not jobs.is_empty() else "", jobs)
+		else:
+			suit.set_objective(raid[0], raid[1])
 		var msg := ""
 		if room.launch >= 0.0:
 			var dr = room.doors[room.bay] if room.bay < room.doors.size() and not room.external else null
@@ -2108,7 +2151,7 @@ class Hud extends Control:
 				msg = "Bay door opening  ·  %d%%" % int(dr.k * 100.0)
 		elif room.repair != null and room.repair.busy():
 			msg = {"fire": "Putting the fire out", "hole": "Welding", "fuse": "Working on the fuses"}[str(room.repair.work.kind)] + "  ·  %d%%" % int(room.repair.progress() * 100.0)
-		elif room.aboard and g.get("aboard") != null and g.aboard.alert_text() != "":
+		elif room.aboard and g.get("aboard") != null and g.aboard.alert_text() != "" and not (room.near is Dictionary and str(room.near.kind) == "seat"):
 			msg = g.aboard.alert_text()
 		elif room.player.seated:
 			msg = g.controls.fill("{interact} Leave pilot seat   Hold {launch} Launch")
@@ -2116,7 +2159,7 @@ class Hud extends Control:
 			msg = str(room.near.label) if str(room.near.kind) in ["repair", "floor", "bulkhead"] else "{interact} " + str(room.near.label) if str(room.near.kind) == "mate" else {"seat": "{interact} Take the pilot seat", "bench": "{interact} Crafting bench", "cargo": "{interact} Cargo hold and crates", "storage": "{interact} Ship storage",
 				"lift": "{interact} Lift into your base" if room.home else "{interact} Lift to the concourse", "board": "{interact} Board and launch",
 				"bunk": "{interact} Rest in the bunk", "med_bed": "{interact} Med bay: heal up", "flight_deck": "{interact} Flight deck: launch and stow ships",
-				"terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")
+				"cards": "{interact} " + CardTable.PROMPT, "terminal": "{interact} Bay services: repair, rearm, refuel"}.get(str(room.near.kind), "")
 			if room.aboard and str(room.near.kind) == "seat":
 				msg = "{interact} Take the pilot seat and fly"
 			elif str(room.near.kind) == "gun_bay":
@@ -2135,6 +2178,9 @@ class Hud extends Control:
 			var col := Color("#ffb347") if b == room.bay else Color(0.6, 0.75, 0.9)
 			var word := "PAD 0" if str(room.bays[b].cls) == "S" else "BAY 0"
 			draw_string(font, sp + Vector2(-30, 0), word + str(b + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
+			for tr in room.traffic:
+				if int(tr.bay) == b and tr.has("guest") and str(tr.state) in ["parked", "boarding"]:
+					draw_string(font, sp + Vector2(-30, 18), str(tr.guest.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffd36a"))
 		if room.external:
 			var ap: Vector2 = room.to_screen(Vector2(room.W * 0.5 * room.T, (room.lobby_y + 0.4) * room.T), 30.0)
 			draw_string(font, ap + Vector2(-60, -10), "DOCKING ARM A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffb347"))

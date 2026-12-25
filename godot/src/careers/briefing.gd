@@ -32,6 +32,8 @@ const POOLS := {
 	"sow": ["fast"], "rounds": ["hull"], "herd": ["fast", "hull"], "blight": ["hull"],
 	"freight": ["hull", "train"],
 	"cradle": ["hull"], "pitch": ["hull"], "verse": ["hull"], "iron": ["fast", "hull"], "feed": ["fast", "hull"], "proof": ["hull"],
+	"attune": ["fast"], "vigil": ["hull"],
+	"fguests": ["fast"], "ffetch": ["fast"], "flights": ["fast"], "farrive": ["hull"],
 }
 const BONUS_TEXT := {
 	"fast": "Bonus: finish within %d min", "hull": "Bonus: keep your hull above half",
@@ -81,6 +83,30 @@ const LINES := {
 	"deep": [
 		"There's a moon off {place} with a split in its side, and something in there eats light. The tunnels are narrow, so go in something small. Shoot where it glows, and don't be in front of it.",
 		"Off {place}: a moon that breathes. It chewed those tunnels itself, so it knows them better than you do. Go in small, find the hollow, and don't let it get at the crystal.",
+	],
+	"fguests_song": [
+		"{n} small ships, each with singers on it, each lost in a different way. They will sing at you while you help them aboard. Please do not join in until you have landed.",
+	],
+	"fguests_bloom": [
+		"People have come a very long way for this, on {n} very small ships, and none of them will fit in our dock. Would you fetch them? They're lovely. They'll want to sit by the window.",
+	],
+	"ffetch_song": [
+		"The boat with our bells was hit on the way in. The crew is safe and the bells are not. They are drifting by {place}. Catch them as you would catch something asleep.",
+	],
+	"ffetch_bloom": [
+		"We've lost the seedlings! Not lost, exactly, they're right there off {place}, floating about in their trays. Go slowly, would you? They bruise.",
+	],
+	"flights_song": [
+		"A lantern on every mark of the way in, so that the late ones can find us. Do not stop between them. A lantern left alone thinks that nobody is coming.",
+	],
+	"flights_bloom": [
+		"I'd like flowers all the way in from the rim. They light up when somebody flies by, and they stay lit if they've got company. So, quickly, one after another. You'll see.",
+	],
+	"farrive_song": [
+		"The rest of the choir is coming in by {place}, {n} ships of them, singing on an open channel. I asked them to stop. They sang louder. Pirates can hear it too.",
+	],
+	"farrive_bloom": [
+		"{n} ships of growers, coming in by {place} with everything they own that's in flower. They've never been shot at. I'd like it to stay that way.",
 	],
 	"bells": [
 		"Six glass bells for one of our ships off {place}. They were blown on this deck, and they do not travel well. Fly as if somebody were asleep in your hold.",
@@ -180,10 +206,12 @@ func _init(game):
 func briefing(o: Dictionary) -> Dictionary:
 	var from: String = g.economy.poster_name(o) if g.get("economy") != null else str(o.get("faction", ""))
 	# story work: the named character speaks for themselves
-	if (o.has("story") or o.has("run")) and str(o.get("brief", "")) != "":
+	if (o.has("story") or o.has("run") or o.has("mate")) and str(o.get("brief", "")) != "":
 		var who: String = g.people.name_of(str(o.who)) if g.get("people") != null else str(o.get("who", ""))
 		return {"from": from, "text": str(o.brief), "sign": who}
 	var kind := str(o.get("kind", ""))
+	if o.has("fkind"):
+		kind += "_" + str(o.fkind)      # each festival asks in its own words
 	var opts: Array = LINES.get("sweep" if o.has("sweep") else "deep_" + str(o.beast) if LINES.has("deep_" + str(o.get("beast", ""))) else kind, [])
 	if opts.is_empty():
 		return {"from": from, "text": "", "sign": ""}
@@ -278,6 +306,10 @@ func objectives(o: Dictionary) -> Array:
 			steps = g.tjobs.steps(o, here, go)
 		"cradle", "pitch", "verse", "iron", "feed", "proof":
 			steps = g.jjobs.steps(o, here, go)
+		"attune", "vigil":
+			steps = g.kjobs.steps(o, here, go)
+		"fguests", "ffetch", "flights", "farrive":
+			steps = g.fjobs.steps(o, here, go)
 		"freight":
 			steps = g.freight.steps(o, here, go)
 		"supply", "scout", "warbase", "muster":

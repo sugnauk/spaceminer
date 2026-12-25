@@ -27,7 +27,10 @@ door: frame, slat_0..3.
 Lift pieces: back (floor, rear and side walls of the car), front (portal,
 header and sign, open in the middle), door_0..5 (its two leaves, shut to
 open), shaft_0, shaft_1 (west and east half of one storey of the shaft's back wall, seen while you ride),
-car (the open platform you ride on), post (the call post beside it).
+car (the open platform you ride on), post (the call post beside it), cargo
+(the platform of a dock's cargo lift, 5 x 4 tiles, striped), cargo_wall (a
+storey of the north wall of its shaft), cargo_rail (the rail round the
+opening, open to the south), rescue (the board behind a rescue desk).
 
 A floor tile is 16 x 16 world voxels, two cells each (manifest "fine": 0.5).
 x = east, +y = NORTH, z = up; the camera sees tops and SOUTH (-y) faces.
@@ -575,6 +578,100 @@ def lift_car(s):
     return m
 
 
+CW, CD = 80, 64                 # the cargo lift: five tiles by four
+
+
+def lift_cargo(s):
+    """A dock's cargo lift: a ribbed platform in the dock's own stripes, its
+    top level with the floor."""
+    if s is S["white"]:                                                # ivory plates would glare
+        s = dict(s, f="hdeck", f2="gunmetal2", f3="hdeck3", k2="ivory2")
+    m = model(CW, CD, 8)
+    X, Y = K.xy(m)
+    full = np.ones_like(X, bool)
+    m.col((np.abs(X) < 37) & (np.abs(Y) < 29), 0, 3, s["k2"])          # girders
+    m.col(full, 3, 7, s["k"])
+    m.col(full, 7, 7.5, s["f2"])
+    deck = (np.abs(X) < 38.5) & (np.abs(Y) < 30.5)
+    m.col(deck, 7, 8, s["f"])
+    m.col(deck & (np.abs(Y % 16 - 8) < 0.5), 7.5, 8, s["f2"])          # seams
+    m.col(deck & (np.abs(X % 20 - 10) < 0.5), 7.5, 8, s["f2"])
+    rib = deck & (np.abs(X) < 30) & (np.abs(Y) < 24) & (np.floor(X / 2) % 2 == 0) & (np.abs(Y % 16 - 8) > 2)
+    m.col(rib, 7.5, 8, s["f3"])
+    edge = (np.abs(X) > 34) | (np.abs(Y) > 26.5)
+    m.col(deck & edge, 7.5, 8, s["t"])                                 # the striped border
+    m.col(deck & edge & (np.floor((X + Y) / 4) % 2 == 0), 7.5, 8, s["k2"])
+    for x in (-30, 30):                                                # tie-down rings
+        for y in (-22, 22):
+            m.col(np.abs(np.hypot(X - x, Y - y) - 2) < 0.7, 7.5, 8, "bare_metal")
+    m.box(-36, -32, 4.5, 36, -31, 6, s["l"])                           # light under its front lip
+    return m
+
+
+def lift_cargo_wall(s):
+    """One storey (48 high) of the shaft's north wall, as wide as the lift."""
+    m = model(CW, 8, 48)
+    m.box(-40, 0, 0, 40, 4, 48, s["k2"])
+    for x in np.arange(-40, 40, 16):
+        m.box(x + 1, -1, 5, x + 15, 1, 23, s["a2"])
+        m.box(x + 1, -1, 27, x + 15, 1, 46, s["a2"])
+    m.box(-40, -3, 0, 40, 1, 3, s["k"])                                # the ring beam, lit
+    m.box(-40, -3.5, 1, 40, -2.5, 2, s["l"])
+    for x in (-27, 23):                                                # guide rails
+        m.box(x, -3, 0, x + 4, 0, 48, s["k"])
+        m.box(x + 1, -4, 0, x + 3, -3, 48, "bare_metal")
+    for z in np.arange(8, 48, 8):
+        m.box(-6, -2, z, 6, 0, z + 2, s["t"] if int(z) % 16 == 0 else s["a"])
+    return m
+
+
+def lift_cargo_rail(s):
+    """The rail round the opening on three sides, a lit post at each corner."""
+    m = model(CW + 8, CD + 8, 20, True)
+    X, Y = K.xy(m)
+    lip = ((np.abs(X) > 40) | (np.abs(Y) > 32)) & (np.abs(X) < 43) & (np.abs(Y) < 35)
+    m.col(lip, 0, 1.5, s["t"])
+    m.col(lip & (np.floor((X + Y) / 4) % 2 == 0), 0, 1.5, s["k2"])
+    for sx in (-1, 1):
+        for y in (-33.5, 33.5):
+            m.block(sx * 41.5 - 2.5, y - 2, 0, sx * 41.5 + 2.5, y + 2, 15, s["a"], r=1)
+            m.box(sx * 41.5 - 2, y - 2.5, 3, sx * 41.5 + 2, y + 2.5, 5, s["k2"])
+            m.box(sx * 41.5 - 1.5, y - 1.5, 15, sx * 41.5 + 1.5, y + 1.5, 18, s["l"])
+        x = sx * 41.5
+        for z in (6, 11):
+            m.box(x - 0.8, -32, z, x + 0.8, 32, z + 1.5, s["a"])
+        for y in (-16, 0, 16):
+            m.box(x - 1, y - 1, 0, x + 1, y + 1, 12.5, s["k"])
+    for z in (6, 11):
+        m.box(-39, 32.7, z, 39, 34.3, z + 1.5, s["a"])
+    for x in (-20, 0, 20):
+        m.box(x - 1, 32.5, 0, x + 1, 34.5, 12.5, s["k"])
+    return m
+
+
+def rescue_board(s):
+    """The board behind a rescue desk: two posts, a panel with a lit cross and
+    a lamp over the counter. In the station's own metal."""
+    m = model(48, 14, 46, True)
+    for sg in (-1, 1):
+        a, b = sorted((sg * 19, sg * 23))
+        m.box(a, 1, 0, b, 5, 42, s["a2"])
+        m.box(min(sg * 18, sg * 24), 0, 0, max(sg * 18, sg * 24), 6, 3, s["k2"])
+    m.box(-20, 2, 3, 20, 4.5, 40, s["a2"])
+    m.box(-18.5, 1.5, 5, 18.5, 3, 22, s["a"])
+    m.box(-18.5, 1.5, 24, 18.5, 3, 39, s["k2"])
+    m.box(-18.5, 1, 22.5, 18.5, 2.5, 23.5, "lamp_green")
+    m.box(-4.5, 0.5, 30, 4.5, 2, 33, "lamp_green")                     # the cross
+    m.box(-1.5, 0.5, 27, 1.5, 2, 36, "lamp_green")
+    for sg in (-1, 1):
+        for z in (28, 31, 34):
+            m.box(min(sg * 8, sg * 16), 1, z, max(sg * 8, sg * 16), 2, z + 1, "lamp_green_dim")
+    m.box(-24, -6, 41, 24, 6, 44, s["a"])                              # the canopy
+    m.box(-24, -6.5, 41, 24, -5.5, 43, s["t"])
+    m.box(-18, -3, 40.5, 18, -1.5, 41, s["l"])
+    return m
+
+
 PIECES = {"plate": lambda s: plate(s, 0), "plate_v2": lambda s: plate(s, 1), "plate_v3": lambda s: plate(s, 2),
           "tile": lambda s: tile(s, 0), "tile_v2": lambda s: tile(s, 1),
           "walk": lambda s: walk(s, 0), "walk_v2": lambda s: walk(s, 1), "walk_v3": lambda s: walk(s, 2), "line": line,
@@ -586,7 +683,8 @@ PIECES = {"plate": lambda s: plate(s, 0), "plate_v2": lambda s: plate(s, 1), "pl
           "frame": lambda s: recoloured(DK.frame, door_swap(s))}
 for _i in range(4):
     PIECES["slat_%d" % _i] = lambda s, i=_i: recoloured(lambda: DK.slat(i), door_swap(s))
-LIFTS = {"back": lift_back, "front": lift_front, "post": lift_post, "shaft_0": lambda s: lift_shaft(s, 0), "shaft_1": lambda s: lift_shaft(s, 1), "car": lift_car}
+LIFTS = {"back": lift_back, "front": lift_front, "post": lift_post, "shaft_0": lambda s: lift_shaft(s, 0), "shaft_1": lambda s: lift_shaft(s, 1), "car": lift_car,
+         "cargo": lift_cargo, "cargo_wall": lift_cargo_wall, "cargo_rail": lift_cargo_rail, "rescue": rescue_board}
 for _i in range(DOOR_F):
     LIFTS["door_%d" % _i] = lambda s, i=_i: lift_door(s, i)
 

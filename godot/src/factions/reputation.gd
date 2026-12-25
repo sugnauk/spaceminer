@@ -500,7 +500,7 @@ func rival_of(o: Dictionary) -> String:
 		return g.cjobs.rival(o)    # conflict contracts name their foe
 	if o.has("story") and g.get("story") != null:
 		return g.story.rival(o)    # story chains name theirs too
-	if o.has("run"):
+	if o.has("run") or o.has("mate"):
 		return ""                  # a named outlaw's crew, whom nobody claims
 	match str(o.get("kind", "")):
 		"jumpers", "bounty":

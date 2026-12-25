@@ -94,6 +94,8 @@ func _init(live_vox, parent: Node):
 ## time the hull starts to open, so it follows the scene's relights.
 func restyle():
 	layer.material = live.material.duplicate()
+	layer.lots = live.lots
+	parts.lots = live.lots
 	parts.material = live.material.duplicate()
 	layer.material.set_shader_parameter("hole_on", true)
 	layer.material.set_shader_parameter("hole_rect", hole)
@@ -168,15 +170,28 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	if ship.shaped:
 		var r1 := 0                     # (the nose too: its own glass stands there)
 		for r in range(1, ship.deck + 1):
-			if r == ship.deck or int(ship.rows[r][0]) != int(ship.rows[r1][0]):
+			if r == ship.deck or int(ship.rows[r][0]) != int(ship.rows[r1][0]) or int(ship.rows[r][1]) != int(ship.rows[r1][1]):
 				var c0 := int(ship.rows[r1][0])
 				holes.append(texels(Rect2(ship.tile(c0, r1), Vector2(int(ship.rows[r1][1]) + 1 - c0, r - r1) * ship.T).grow(u * float(wall_w)), s, u))
 				r1 = r
-		# what is left of the tail is cut down to the wall's height
-		stern_x = holes[-1].x + float(wall_w)
-		holes.append(Vector4(0.0, 0.0, stern_x, float(s.h)))
+		var aft: float = holes[-1].x
+		if ship.drawn.has("helm") and not ship.nose_in():      # a cockpit beside the rooms ahead of it
+			var hs: Array = ship.bridge_span()
+			holes.append(texels(Rect2(ship.tile(hs[0], ship.hb - 2), Vector2(int(hs[1]) + 1 - int(hs[0]), 2) * ship.T).grow(u * float(wall_w)), s, u))
+		# what is left of the tail is cut down to the wall's height, but for
+		# engines further out than any room: they stand over nothing
+		stern_x = aft + float(wall_w)
+		# (`tail` for one with fins there: they go, not down to stumps)
+		var tail := float(ShipLayout.GROWN.get(ship.hull, {}).get("tail", 99.0)) * ShipLayout.T / u
+		holes.append(Vector4(0.0, maxf(hole.y, roundf(float(s.h) * 0.5 - tail)), stern_x, minf(hole.w, roundf(float(s.h) * 0.5 + tail))))
 		layer.material.set_shader_parameter("stern_x", stern_x)
 		door.x = 0.0                    # the way out runs through the tail
+		if ship.drawn.get("bow", false):
+			hole.z = float(s.w)         # round the bridge and the nose as well: left whole, a thin bow hangs in the air in pieces
+		# (a ring round the rooms would stand in front of them)
+		var wide: float = roundf(float(ShipLayout.GROWN.get(ship.hull, {}).get("wide", 0.0)) * ShipLayout.T / u)
+		hole.y -= wide
+		hole.w += wide
 	_set_holes()
 	var open: Rect2 = Noses.hole(ship)
 	fore = texels(open, s, u) if open.has_area() else Vector4.ZERO
@@ -293,4 +308,5 @@ func _draw_layer(v):
 		var clear := Rect2(c - half, deck.position.y, half * 2.0, deck.size.y)
 		Gear.draw(v, model, p, ang, scale, 1.0, 0.0, 0.0, order, Color(tint.r, 0, 0, 1), clear)
 	var body: String = Parts.body_of(v, model) if winged and not shell() else model
-	v.put(skin.call(v, body) if skin != null else body, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)
+	body = v.worn(body, tint)
+	v.put(skin.call(v, body) if skin != null else body, p, ang, scale, Voxel.cut(v.bare(tint), minf(slice(), 0.999)), lift, order)

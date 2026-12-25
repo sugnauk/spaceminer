@@ -7,21 +7,17 @@ ahead of the cockpit. See ship_noses.py for how a nose is built.
 | lancer | a racing engine out of its bike, chrome pipes the length of the nose |
 | heron | the map plotter: a pen on a gantry over a coast it is half way round |
 | blackcap | one very large camera: bellows, plate holder, red lamps |
-| hawkmoth | a moth house: a lamp under gauze among flowers that open at night |
-| duskwing | a canoe on its rack, paddles, lanterns, split logs |
-| strix | a model railway up a hill, through it, and round again |
 | ghostrunner | a vault door that isn't quite shut, and what is behind it |
 | eclipse | a black sphere, and the ring of light round it |
 """
 import math
-import random
 
 import numpy as np
 
 import voxlib as V
 from atelier import leaves  # noqa: F401
-from ship_cabin import DECK, S, front
-from ship_noses import Nose, desk, rack, slim
+from ship_cabin import DECK, S
+from ship_noses import Nose, desk, slim
 
 M = V.M
 
@@ -223,175 +219,6 @@ def blackcap():
     return n.m
 
 
-def hawkmoth():
-    s = S["umb"]
-    n = Nose("hawkmoth")
-    n.deck(s, ("ter_soil", "ter_soil", "umbra_black2"))
-    r = np.random.RandomState(3).rand(*n.X.shape)
-    n.on(n.full & (r > 0.72), "st_moss2")
-    n.on(n.full & (r > 0.93), "st_moss3")
-    n.close(s, 26)
-    n.step(s)
-    path = n.full & (np.abs(n.X - 0.3 * np.sin(n.Y * 1.4)) < 0.26) & (n.Y > -2.9)
-    n.on(path & (np.mod(n.Y * 2.2, 1) < 0.8), "st_slate", 2)
-    # the lamp, gauze round it, moths at the gauze
-    n.drum(0, -2.1, 10, 0, 6, "gunmetal2")
-    n.drum(0, -2.1, 5, 6, 30, "window")
-    n.drum(0, -2.1, 3, 8, 31, "fire_white")
-    gx, gy, gz = n.m._grid()
-    d = np.hypot(gx, gy - n.y(-2.1))
-    a = np.degrees(np.arctan2(gy - n.y(-2.1), gx))
-    z = gz - DECK
-    n.m.fill((np.abs(d - 19) < 0.8) & (z > 0) & (z < 33) & ((np.mod(a, 30) < 4) | (np.mod(z, 8) < 1)), "steel2")
-    n.m.fill((d < 20) & (z >= 33) & (z < 35) & (d > 14), "umbra_violet")
-    rnd = random.Random(9)
-    for k in range(17):
-        t, h = rnd.uniform(0, math.tau), rnd.randint(8, 34)
-        x, y = math.cos(t) * 0.66, -2.1 + math.sin(t) * 0.66
-        c = rnd.choice(("ivory", "fabric_oat", "oru_lilac", "ter_dust"))
-        for q in (-1, 1):
-            n.box(x - 0.09 if q < 0 else x + 0.02, y - 0.05, x - 0.02 if q < 0 else x + 0.09, y + 0.05, h, h + 2, c)
-        n.box(x - 0.02, y - 0.06, x + 0.02, y + 0.06, h, h + 2, "bark")
-    # flowers that open at night: great pale trumpets, violet heads, fern
-    for i, (x, y, hh) in enumerate(((-0.95, -3.4, 17), (0.95, -3.5, 20), (-1.6, -1.9, 23), (1.55, -1.5, 19), (-1.9, -0.2, 21), (1.95, 0.0, 24), (-1.2, -0.75, 15), (1.15, -0.4, 14))):
-        n.pipe([(x, y, 0), (x + 0.05, y + 0.03, hh)], 1.3, "pine1")
-        n.drum(x + 0.05, y + 0.05, 2, hh, hh + 5, "oru_pale", 7)
-        n.drum(x + 0.05, y + 0.05, 2.4, hh + 4, hh + 6, "neon_violet" if i % 2 else "helix_glow")
-    n.bush([(-1.75, -1.1, 4, (8, 8, 6)), (1.75, -0.8, 4, (8, 8, 6)), (-1.35, -2.8, 3, (7, 7, 5)), (1.4, -2.5, 3, (7, 8, 5)), (-2.0, 0.75, 4, (9, 8, 6)), (2.05, 0.8, 4, (9, 8, 6))],
-           11, ("pine1", "pine2", "teal2"), 0.3, "oru_lilac")
-    n.bush([(-0.75, 0.4, 3, (7, 6, 5)), (0.8, 0.5, 3, (7, 6, 5))], 12, ("pine2", "pine1", "st_moss3"), 0.3, "neon_pink")
-    for x, y in ((-0.4, 1.0), (0.55, -0.3), (-0.5, -0.9)):
-        n.ball(x, y, 3, 2.4, "lamp_blue")
-    # a stool and a notebook, where someone sits up with them
-    n.drum(-1.35, 1.35, 7, 8, 10, "wood_warm2")
-    n.drum(-1.35, 1.35, 2, 0, 8, "bark")
-    n.box(1.15, 1.2, 1.55, 1.55, 0, 7, "wood_warm2")
-    n.box(1.2, 1.25, 1.48, 1.48, 7, 9, "ivory")
-    return n.m
-
-
-def duskwing():
-    s = S["umb"]
-    n = Nose("duskwing")
-    n.deck(s, ("wood_warm2", "bark2", "bark"))
-    n.planks(("bark", "wood_warm2"), "bark2", 8, False)
-    n.close(s, 30)
-    n.ribs(s, (-4.6, -2.6, -0.7), "lamp_amber", 18)
-    n.step(s)
-    # the canoe, bow up the nose
-    gx, gy, gz = n.m._grid()
-    yy = (n.y(-2.55) - gy) / (3.35 * 32)                       # -1 bow .. 1 stern
-    z = gz - DECK
-    beam = 0.68 * 32 * np.sqrt(np.clip(1 - np.abs(yy) ** 2.6, 0, 1))
-    sheer = 21 + 8 * np.abs(yy) ** 3
-    low = 5 + 5 * np.abs(yy) ** 4
-    t = np.clip((z - low) / np.maximum(sheer - low, 1), 0, 1)
-    skin = beam * np.sqrt(np.clip(t * 1.6, 0, 1))
-    hull = (np.abs(yy) < 1) & (z >= low) & (z < sheer) & (np.abs(gx) < skin)
-    hollow = (np.abs(yy) < 0.97) & (z >= low + 2.5) & (np.abs(gx) < skin - 2)
-    n.m.fill(hull & ~hollow, "rusty")
-    n.m.fill(hull & ~hollow & (z >= sheer - 2), "wood_warm")
-    n.m.fill(hull & hollow & (z < low + 3.5), "wood_warm")
-    n.m.fill(hull & hollow & (np.mod(gy, 9) < 2) & (t < 0.8) & (np.abs(gx) > skin - 3.2), "fabric_oat2")
-    for y in (-4.1, -2.6, -1.1):                               # the thwarts
-        n.box(-0.56, y - 0.09, 0.56, y + 0.09, 18, 20, "fabric_oat")
-    n.box(-0.3, -3.6, 0.3, -3.1, 10, 17, "olive")              # a rolled tent, a pack, rope
-    n.box(-0.32, -3.4, 0.32, -3.34, 10, 18, "ochre")
-    n.axle(-0.4, 0.4, -2.0, 5, 15, "fabric_sage")
-    n.coil(0.05, -1.6, 7, 12, 2, ("fabric_oat", "fabric_oat2"))
-    for x, y in ((-0.45, -4.4), (0.45, -4.4), (-0.6, -0.9), (0.6, -0.9)):
-        n.box(x - 0.08, y - 0.06, x + 0.08, y + 0.06, 0, 9, "bark")
-    # a paddle down each gunwale
-    for sx in (-1, 1):
-        n.pipe([(sx * 0.95, -2.4, 13), (sx * 1.05, 0.0, 13)], 1.5, "wood_warm")
-        n.box(sx * 1.05 - 0.11, 0.0, sx * 1.05 + 0.11, 0.6, 12, 14, "red2" if sx < 0 else "teal2")
-        # lanterns, and split logs nearest the pilot
-        n.drum(sx * 1.35, -0.2, 5, 0, 3, "gunmetal2")
-        n.drum(sx * 1.35, -0.2, 3.4, 3, 11, "window")
-        n.drum(sx * 1.35, -0.2, 4.6, 11, 13, "gunmetal2")
-        for k in range(9):
-            r, c = divmod(k, 4) if k < 8 else (2, 1)
-            n.barrel(sx * 1.36 - 0.24 + c * 0.16 + (r % 2) * 0.06, 0.9, 1.6, 2.7, 3 + r * 5, "rusty")
-            n.barrel(sx * 1.36 - 0.24 + c * 0.16 + (r % 2) * 0.06, 1.58, 1.64, 2.2, 3 + r * 5, "fabric_oat")
-    return n.m
-
-
-def strix():
-    s = S["umb"]
-    n = Nose("strix")
-    n.deck(s, ("wood_warm2", "bark2", "bark"))
-    n.close(s, 30)
-    n.step(s)
-    X, Y = n.X, n.Y
-    # the baseboard, and a hill that climbs to the front
-    board = (np.abs(X) < np.array([n.half(y) - 0.42 for y in Y[0]])[None, :]) & (Y > -4.4) & (Y < 1.0)
-    noise = np.kron(np.random.RandomState(5).rand(X.shape[0] // 4 + 1, X.shape[1] // 4 + 1), np.ones((4, 4)))[:X.shape[0], :X.shape[1]]
-    rise = np.clip((0.1 - Y) * 5.2, 0, 24) * (1 - 0.35 * np.clip(np.abs(X), 0, 1.4)) + noise * 2.2
-    h = np.where(board, 7 + np.floor(np.clip(rise, 0, 26)), 0).astype(int)
-    track = np.zeros(X.shape, bool)
-    lane = np.zeros(X.shape, int)
-    for k in range(700):                                        # one line: round the village, then up in a spiral
-        t = k / 700.0
-        a = t * math.tau * 2.5 + 1.2
-        y = 0.25 - t * 3.6 + 0.42 * math.sin(a)
-        w = max(0.3, float(n.half(min(max(y, -4), 1.0))) - 0.95)
-        q = np.hypot(X - math.cos(a) * w, Y - y) < 0.12
-        track |= q
-        lane[q] = 8 + int(t * 19)
-    h = np.where(track & board, lane, h)
-    for i, j in zip(*np.nonzero(h)):
-        c = "leaf1" if noise[i, j] > 0.6 else ("ter_grass3" if noise[i, j] > 0.25 else "ter_moss")
-        if h[i, j] > 24:
-            c = "ter_dust" if noise[i, j] > 0.4 else "rock4"
-        n.m.g[i, j, DECK:DECK + 5] = M["wood_warm"]
-        n.m.g[i, j, DECK + 5:DECK + h[i, j]] = M["ter_dirt"]
-        n.m.g[i, j, DECK + h[i, j] - 1] = M["ter_gravel" if track[i, j] else c]
-    ties = track & board & (np.mod(np.floor(X * 32) + np.floor(Y * 32), 5) < 2)
-    for i, j in zip(*np.nonzero(ties)):
-        n.m.g[i, j, DECK + h[i, j] - 1] = M["bark2"]
-
-    def top(x, y):
-        i, j = int(x * 32 + n.m.sx / 2), int(n.y(y) + n.m.sy / 2)
-        return int(h[i, j])
-    # the train: an engine and four trucks, somewhere on the way up
-    for k, c in enumerate(("red2", "bark2", "teal2", "ochre2", "gunmetal")):
-        t = 0.215 - k * 0.017
-        a = t * math.tau * 2.5 + 1.2
-        y = 0.25 - t * 3.6 + 0.42 * math.sin(a)
-        w = max(0.3, float(n.half(y)) - 0.95)
-        x, z = math.cos(a) * w, 8 + int(t * 19)
-        n.box(x - 0.1, y - 0.09, x + 0.1, y + 0.09, z, z + 6 + (k == 0) * 2, c)
-        n.box(x - 0.06, y - 0.05, x + 0.06, y + 0.05, z + 6, z + 8 + (k == 0) * 3, ("brass", "ter_grass1", "ivory2", "dark", "red2")[k])
-    # a viaduct arch, houses, a church, trees
-    for i, (x, y, c) in enumerate(((-0.5, 0.45, "ivory"), (-0.2, 0.6, "fabric_oat"), (0.15, 0.48, "ivory2"), (0.45, 0.62, "fabric_rust"), (0.1, 0.1, "ivory"), (-0.35, 0.05, "fabric_oat"))):
-        z = top(x, y)
-        n.box(x - 0.09, y - 0.08, x + 0.09, y + 0.08, z, z + 6, c)
-        for q in range(4):
-            n.box(x - 0.11 + q * 0.028, y - 0.1, x + 0.11 - q * 0.028, y + 0.1, z + 6 + q, z + 7 + q, "red2" if i % 2 else "rusty")
-        n.box(x - 0.03, y + 0.08, x + 0.03, y + 0.1, z + 2, z + 4, "window")
-    z = top(0.55, 0.15)
-    n.box(0.47, 0.05, 0.63, 0.3, z, z + 7, "ter_conc")
-    n.box(0.5, 0.0, 0.6, 0.1, z, z + 14, "ter_conc")
-    n.drum(0.55, 0.05, 2.6, z + 14, z + 20, "teal2", 0.4)
-    rnd = random.Random(4)
-    for _ in range(46):
-        y = rnd.uniform(-3.9, 0.8)
-        x = rnd.uniform(-1, 1) * (n.half(y) - 0.5)
-        i, j = int(x * 32 + n.m.sx / 2), int(n.y(y) + n.m.sy / 2)
-        if board[i, j] and not track[max(i - 3, 0):i + 4, max(j - 3, 0):j + 4].any():
-            z = h[i, j]
-            n.drum(x, y, 0.8, z, z + 2, "bark")
-            n.drum(x, y, 2.8, z + 1, z + 9, "pine1" if rnd.random() < 0.6 else "pine2", 0.5)
-    # the controller, and a chair-high stool
-    n.box(-1.75, 1.2, -1.1, 1.65, 0, 12, "wood_warm2")
-    n.box(-1.7, 1.24, -1.15, 1.6, 12, 14, "gunmetal2")
-    n.drum(-1.3, 1.42, 4, 14, 17, "red2")
-    n.box(-1.65, 1.3, -1.5, 1.4, 14, 16, "lamp_green")
-    n.drum(1.45, 1.4, 7, 9, 12, "fabric_rust")
-    n.drum(1.45, 1.4, 2, 0, 9, "bark")
-    return n.m
-
-
 def ghostrunner():
     s = S["umb"]
     n = Nose("ghostrunner")
@@ -497,8 +324,7 @@ def eclipse():
     return n.m
 
 
-NOSES = {"halberd": halberd, "lancer": lancer, "heron": heron, "blackcap": blackcap, "hawkmoth": hawkmoth, "duskwing": duskwing,
-         "strix": strix, "ghostrunner": ghostrunner, "eclipse": eclipse}
+NOSES = {"halberd": halberd, "lancer": lancer, "heron": heron, "blackcap": blackcap, "ghostrunner": ghostrunner, "eclipse": eclipse}
 
 
 def shelf(back, things, seed, lamp="lamp_amber"):

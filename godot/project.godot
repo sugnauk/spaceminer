@@ -5,7 +5,7 @@ config/name="Galaxy at Large"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Beltbreaker"
 run/main_scene="res://main.tscn"
-config/version="0.331.0"
+config/version="0.342.0"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.png"
 config/windows_native_icon="res://assets/brand/icon.ico"
@@ -38,4 +38,11 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/canvas_textures/default_texture_filter=1
+
+; every 2D pass in flight (each SubViewport, each frame) keeps a buffer of this
+; many items: 2 MB at the engine's 16384, and 53 of them in the first half minute.
+; A pass with more items than this takes another buffer. Phones run out of
+; graphics memory otherwise ("Starting in a browser" in docs/SYSTEMS.md).
+gl_compatibility/item_buffer_size.web=2048
+
 environment/defaults/default_clear_color=Color(0.027, 0.047, 0.086, 1)

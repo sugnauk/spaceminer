@@ -15,12 +15,15 @@ const ROOFS := ORDER + 5.0e5
 const SHIP_SHADE := ORDER + 8.0e5
 const CORE_R := 50.0                 # the hub's tower is solid; you fly over the rest
 const DOOR_R := {"hangar_s": 31.0, "hangar_m": 68.0, "hangar_l": 108.0, "hangar_xl": 168.0}
+const DOOR_L := {"hangar_s": 44.0, "hangar_m": 96.0, "hangar_l": 156.0, "hangar_xl": 236.0}      # half its length; DOOR_R is half its width
 const DOOR_LIFT := {"hangar_s": 20.0, "hangar_m": 30.0, "hangar_l": 40.0, "hangar_xl": 48.0}
 const DIRS := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]   # east, north, west, south: the bits of a mask
 ## The works yard: plots of PLOT half squares, west of the armoury and the
 ## common room, where no room ever goes (home.gd relayout). The crusher has
-## the corner by the armoury; buildings and parked drones fill the rest.
+## the corner by the armoury; buildings and parked drones fill the rest. A
+## museum takes that ground: only the crusher stays, and the yard stands further west.
 const YARD_X := -4                   # the half square its east side touches
+const YARD_MUSEUM := -6              # and how much further west with a museum
 const PLOT := 3
 const YARD_COLS := 2
 const BERTHS := 6                    # parked vehicles a plot holds
@@ -30,6 +33,7 @@ const LAND_SINK := 22.0              # how far a landing ship drops into its bay
 
 var _sig := 0
 var _plan := {}
+var yard_x := YARD_X
 
 func _init(game):
 	g = game
@@ -78,7 +82,8 @@ func plan() -> Dictionary:
 
 func _signature(h: Dictionary, built: int, sheds: int, world: int) -> int:
 	var hg: Dictionary = h.get("hangar", {})
-	return hash([g.S.hull_owned, hg.get("order"), hg.get("hidden"), h.get("cells", []).size(), h.get("next_id"), built, sheds, world])
+	return hash([g.S.hull_owned, hg.get("order"), hg.get("hidden"), h.get("cells", []).size(), h.get("next_id"), built, sheds, world,
+		g.harbour.st().berths, int(g.S.hull_id) if g.harbour.moored(int(g.S.hull_id)) else -1])
 
 func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 	var rooms: Array = []
@@ -90,6 +95,7 @@ func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 		for x in range(s.x):
 			for y in range(s.y):
 				sq[at + Vector2i(x, y)] = true
+	yard_x = YARD_X + (YARD_MUSEUM if cells.any(func(c): return str(c.key) == "museum") else 0)
 	var yards := gaps(sq)
 	var on_ := {}
 	for q in sq.keys() + yards:
@@ -103,8 +109,12 @@ func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 		plots.append(mid(c, Vector2(PLOT, PLOT), HALF))
 		_mark(on_, c, PLOT)
 	_mark(on_, Vector2i(YARD_X - 2, 0), 2)
+	if not plots.is_empty():
+		for x in range(yard_x, YARD_X - 2):      # the deck from the crusher to the yard
+			for y in range(2):
+				on_[Vector2i(x, y)] = true
 	var bits := gaps(on_)
-	if built + sheds > 0:                    # clutter round the crusher
+	if built + sheds > 0 and yard_x == YARD_X:      # clutter round the crusher
 		for q in [Vector2i(-3, 0), Vector2i(-3, 1), Vector2i(-3, 2), Vector2i(-1, 2)]:
 			bits.append(q + Vector2i(YARD_X, 0))
 		_mark(on_, plot(-1), PLOT)
@@ -120,9 +130,10 @@ func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 
 ## The corner of plot i, in half squares (-1: the crusher's).
 func plot(i: int) -> Vector2i:
-	i += 1
+	if yard_x == YARD_X:
+		i += 1
 	# the first row, then on down past the common room
-	return Vector2i(YARD_X - PLOT * (i % YARD_COLS + 1), PLOT * (i / YARD_COLS))
+	return Vector2i(yard_x - PLOT * (i % YARD_COLS + 1), PLOT * (i / YARD_COLS))
 
 func _mark(on_: Dictionary, c: Vector2i, n: int):
 	for x in range(n):
@@ -149,7 +160,7 @@ static func gaps(sq: Dictionary) -> Array:
 
 ## The landing door you use: the one over the ship you fly, or the first bay's
 ## when that ship has no bay of its own. {p: where to fly to,
-## at: its place on the plan, r: radius}
+## at: its place on the plan, r: half its width, half: half its size}
 func door() -> Dictionary:
 	var pl := plan()
 	var id: int = g.home.bay_of(int(g.S.hull_id)) if g.home.site < 0 else -1
@@ -158,14 +169,14 @@ func door() -> Dictionary:
 		if DOOR_R.has(r.key) and (best.is_empty() or int(r.id) == id):
 			best = r
 	if best.is_empty():
-		return {"p": Vector2(0, -CELL.y), "at": Vector2.ZERO, "r": 46.0}
+		return {"p": Vector2(0, -CELL.y), "at": Vector2.ZERO, "r": 46.0, "half": Vector2(46, 46)}
 	# you line up with it as you see it, up on its roof
 	var at := door_at(best)
-	return {"p": at - Vector2(0, float(DOOR_LIFT[best.key]) * tan(deg_to_rad(g.play_angle()))), "at": at, "r": float(DOOR_R[best.key])}
+	return {"p": at - Vector2(0, float(DOOR_LIFT[best.key]) * tan(deg_to_rad(g.play_angle()))), "at": at, "r": float(DOOR_R[best.key]), "half": Vector2(DOOR_R[best.key], DOOR_L[best.key])}
 
 func door_at(r: Dictionary) -> Vector2:
 	# a small bay's door is at its south end, as base_hull.py r_bay has it
-	return r.at + Vector2(0, 24.0 if str(r.key) == "hangar_s" else 0.0)
+	return r.at + Vector2(0, 16.0 if str(r.key) == "hangar_s" else 0.0)
 
 ## The ore crusher's place in the yard.
 func crusher() -> Vector2:
@@ -264,6 +275,7 @@ func draw(v, liv: Color):
 ## Aircraft warning lights on the masts.
 func draw_fx(vw):
 	var n := 0
+	g.harbour.view.draw_fx(vw)
 	for r in plan().rooms:
 		n += 3
 		if g.drawer.visible(r.at, 300.0):

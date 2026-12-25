@@ -2,9 +2,9 @@
 gas and dust they throw, as real 3D models played frame by frame. Drawn by
 godot/src/art/landing_gear.gd (fire; the gear is gear_legs.py), godot/src/art/port_fx.gd
 (fire, gas, dust), godot/src/stations/bay_door.gd (the space door) and
-home_base.gd (the roof iris). Run from the repo root:
+home_base.gd (the roof door). Run from the repo root:
 
-    python3 art/voxel/pipeline/docking.py [plume hover thrust vent wash plasma door iris]
+    python3 art/voxel/pipeline/docking.py [plume hover thrust vent wash plasma door roof]
 
 vx_fx_plume_0..5     a main engine's burn, along -x, with shock diamonds.
 vx_fx_hover_0..5     a hover jet pointing down, splashing out at its foot.
@@ -16,7 +16,7 @@ vx_bd_frame          the space door's frame, deep pillars with a gear rack.
 vx_bd_slat_0..3      its four slats, low to high, that lock tooth in slot.
 vx_bd_bolt           a lock pin; vx_bd_gear_0..3 a pillar's drive cog;
 vx_bd_beacon_0..8    the turning beacon (8: off); vx_bd_lamp a lit sill lamp.
-vx_bd_iris_0..9      the roof iris over a base's bay, part open to open.
+vx_bd_roof_0..9      the roof door over a base's bay, part open to open (leaves: roof_doors.py).
 """
 import os
 import sys
@@ -26,9 +26,11 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import voxlib as V  # noqa: E402
+from roof_doors import leaves  # noqa: E402
 from wreckage import fbm, paint_heat, points  # noqa: E402
 
-PLUME_F, HOVER_F, VENT_F, WASH_F, PLASMA_F, IRIS_F = 6, 6, 8, 10, 6, 10
+PLUME_F, HOVER_F, VENT_F, WASH_F, PLASMA_F, ROOF_F = 6, 6, 8, 10, 6, 10
+ROOF = (54, 72)      # the roof door's opening: half width, half length (home_base.gd ROOF_OPEN)
 
 JET = ["jet_dark", "jet_deep", "jet_blue", "jet_pale", "jet_white"]
 JET_STEPS = [-9, 0.2, 0.42, 0.64, 0.84, 9]
@@ -314,49 +316,37 @@ def lamp():
     return m
 
 
-def iris(k):
-    """Ten blades round a hole, each lying over the next; they swing back
-    into the rim as it opens."""
-    n = 132
-    m = V.Model(n, n, 9)
+def roof(k):
+    """The rectangular door over a base's bay: two leaves that slide back
+    into their frame. It starts part open, so you see what comes up."""
+    hw, hh = ROOF
+    m = V.Model(2 * hw + 24, 2 * hh + 24, 9)
     p = points(m)
-    x, y = p[..., 0], p[..., 1]
-    r = np.hypot(x, y)
-    a = np.arctan2(y, x)
-    t = k / (IRIS_F - 1)
-    hole = 16 + 38 * smooth(0, 1, t)
-    turn = 0.9 * t
-    N = 10
-    # each blade's inner edge is a straight line at `hole` from the middle
-    d = np.stack([x * np.cos(turn + i * 2 * np.pi / N) + y * np.sin(turn + i * 2 * np.pi / N) for i in range(N)], -1)
-    solid = (d.max(-1) > hole) & (r < 58)
-    # the blade you see is the one whose swept sector you are in
-    sweep = a - turn - 0.9 * np.log(np.maximum(r, 1) / 58.0)
-    f = (sweep / (2 * np.pi / N)) % 1.0
-    who = np.floor(sweep / (2 * np.pi / N)).astype(int) % N
-    z = p[..., 2]
-    top = 3 + 2.6 * f                                         # it slopes under its neighbour
-    blade = solid & (z > 1.5) & (z < top)
-    m.fill(blade, "white2")
-    m.fill(blade & (who % 2 == 0), "white")
-    m.fill(blade & ((f < 0.07) | (f > 0.93)), "gunmetal")
-    m.fill(blade & (f > 0.42) & (f < 0.56) & (r > 34), "orange")
-    m.fill(blade & (d.max(-1) < hole + 3), "hazard")
-    m.fill(blade & (d.max(-1) < hole + 3) & (np.floor((a + 3.1416) * r / 5) % 2 < 1), "hazard_k")
-    rim = (r > 56) & (r < 65)
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    f = 0.2 + 0.8 * smooth(0, 1, k / (ROOF_F - 1))
+    q, paint = leaves(x, y, hw + 1, hh + 1, f)
+    body = (z > 1.5) & (z < 4)
+    m.fill(q & body, "white2")
+    role = {"alt": "white", "seam": "gunmetal", "trim": "orange"}
+    for mask, r in paint:
+        m.fill(mask & body, role.get(r, r))
+    out = np.maximum(np.abs(x) - hw, np.abs(y) - hh)       # out from the opening
+    cut = np.abs(x) - hw + np.abs(y) - hh < 17             # the frame's corners are cut off
+    rim = (out > 0) & (out < 11) & cut
     m.fill(rim & (z < 8), "gunmetal")
     m.fill(rim & (z >= 7) & (z < 8), "steel2")
-    m.fill((r > 58) & (r < 60) & (z < 9), "orange2")
-    b = np.floor((a + 3.1416) / (2 * np.pi / 40))
-    m.fill((r > 62) & (r < 64) & (z >= 7) & (z < 9) & (b % 4 == 0), "lamp_amber")
-    m.fill((r > 63.5) & (r < 65) & (z < 8) & (b % 2 == 0), "gunmetal2")
+    m.fill(rim & (out > 2) & (out < 4), "orange2")
+    along = np.where(np.abs(x) - hw > np.abs(y) - hh, y, x)
+    b = np.floor((along + 300) / 9)
+    m.fill(rim & (out > 6) & (out < 8) & (z >= 7) & (b % 4 == 0), "lamp_amber")
+    m.fill(rim & (out > 9) & (z < 8) & (b % 2 == 0), "gunmetal2")
     return m
 
 
 MAKE = [("vx_fx_plume_%d", plume, PLUME_F),
         ("vx_fx_hover_%d", hover, HOVER_F), ("vx_fx_thrust_%d", lambda k: hover(k, False), HOVER_F), ("vx_fx_vent_%d", vent, VENT_F), ("vx_fx_wash_%d", wash, WASH_F),
         ("vx_fx_plasma_%d", plasma, PLASMA_F), ("vx_bd_slat_%d", slat, 4), ("vx_bd_gear_%d", cog, 4),
-        ("vx_bd_beacon_%d", beacon, 9), ("vx_bd_iris_%d", iris, IRIS_F)]
+        ("vx_bd_beacon_%d", beacon, 9), ("vx_bd_roof_%d", roof, ROOF_F)]
 
 
 def main(only=()):

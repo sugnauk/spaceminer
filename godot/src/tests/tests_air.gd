@@ -17,7 +17,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside]
+	return [test_air_rows, test_air_wilds, test_air_room, test_skies, test_space_weather, test_far_life, test_sky_outside, test_sky_home]
 
 func test_air_rows():
 	var lost: Array = []
@@ -221,4 +221,27 @@ func test_sky_outside():
 	a._process(0.05)
 	r.free()
 	ok(g.bg.sun_put == null, "and the star is where it was once you leave")
+	layer.visible = was
+
+## Your home base floats in space: the sky is behind it whatever Atmosphere is set to.
+func test_sky_home():
+	t.fresh()
+	var was_air: String = g.settings["air"]
+	g.exchange._swap(g.exchange.BASE, {"wi": g.base.base_wi(), "home": true, "label": "HOME BASE", "sub": ""})
+	var room = g.exchange.node
+	var a = Air.new()
+	a.open(g, room)
+	var layer = g.bg.get_parent()
+	var was: bool = layer.visible
+	layer.visible = false
+	g.settings["air"] = "full"
+	a._process(0.05)
+	ok(layer.visible and room.bg.color.a < 0.5 and not room.sky.visible, "the system's own sky is behind your home base")
+	g.settings["air"] = "light"
+	a._process(0.05)
+	ok(not layer.visible and room.sky.visible and room.sky.get_index() > room.bg.get_index() and room.sky.get_index() < room.world.get_index(), "with less atmosphere a still picture of it is, over the dark and under the rooms")
+	ok(not room.shafts.is_empty() and room.shafts.all(func(q): return not room.tiles.has(q)), "the narrow gaps between its rooms stay dark")
+	g.settings["air"] = was_air
+	a.free()
+	g.exchange.step_out()
 	layer.visible = was

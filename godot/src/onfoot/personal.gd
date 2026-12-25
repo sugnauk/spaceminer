@@ -16,6 +16,7 @@ const GunFeel := preload("res://src/onfoot/gun_feel.gd")
 const Acts := preload("res://src/onfoot/acts.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
 const Carry := preload("res://src/onfoot/carry.gd")
+const Tumble := preload("res://src/onfoot/tumble.gd")
 
 var g
 var store_key := "char"
@@ -239,6 +240,11 @@ const FOODS := {
 	# the Oruun kitchen (oruun_quarter.gd): long, gentle meals
 	"chime_bowl": {"name": "Chime-fruit bowl", "price": 45, "stam": 60.0, "mins": 25.0, "local": true, "spd": 0.05, "cut": 0.02},
 	"lownote_broth": {"name": "Low-note broth", "price": 55, "stam": 85.0, "mins": 25.0, "local": true, "cut": 0.05},
+	# only off the stalls of a festival (stations/festivals.gd DISHES)
+	"bell_cakes": {"name": "Bell cakes", "price": 60, "stam": 70.0, "mins": 30.0, "local": true, "spd": 0.08, "cut": 0.04},
+	"hush_tea": {"name": "Hush tea", "price": 45, "stam": 40.0, "mins": 30.0, "local": true, "cut": 0.08},
+	"petal_tart": {"name": "Petal tart", "price": 60, "stam": 80.0, "mins": 30.0, "local": true, "heal": 100.0, "cut": 0.04},
+	"nectar_cup": {"name": "Nectar cup", "price": 45, "stam": 45.0, "mins": 30.0, "local": true, "dmg": 0.08},
 	"sunroot_cakes": {"name": "Sunroot cakes", "price": 30, "stam": 50.0, "mins": 20.0, "local": true, "dmg": 0.05},
 	# v0.25: grown in your base's hydroponics garden, never sold
 	"greens": {"name": "Base-grown greens", "price": 0, "stam": 30.0, "mins": 15.0, "local": true},
@@ -899,18 +905,21 @@ func food_tex(key: String) -> Texture2D:
 ## guns slung on your back, the sidearm on your thigh. A look passed in lk
 ## (a site dressing you in something else) carries no guns unless it has
 ## "guns": [{key}] and "gun" (the drawn index, -1 for none). kick: how far
-## the drawn gun has jumped back in your hands (gun_feel.gd), 0..1.
-func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick = 0.0):
+## the drawn gun has jumped back in your hands (gun_feel.gd), 0..1. spin: how
+## far you have gone over forwards, radians (tumble.gd); cloth is held still then.
+func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle", lk := {}, kick = 0.0, spin := 0.0):
 	if lk.is_empty() and g != null and g.get("photo") != null and g.photo.hiding_self():
 		return    # photo mode: hide yourself
 	var guns: Array = []
 	var drawn := -1
+	var own_guns := false
 	var bare := false
 	if lk.is_empty():
 		lk = look()
 		bare = bareheaded()
 		guns = st().guns
 		drawn = clampi(int(st().gun), 0, guns.size() - 1) if not guns.is_empty() else -1
+		own_guns = true
 	elif lk.get("guns") is Array:
 		guns = lk.guns
 		drawn = int(lk.get("gun", -1))
@@ -949,6 +958,7 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	if not v.has_sprite(bname):
 		v.put("vx_chr_player_idle", p, face, 1.0, Color(0, 0, 0, 1), lift, order)
 		return
+	var from: int = v.queue.size()
 	v.begin_group()
 	if not bladed:
 		v.put(bname, p, face, 1.0, slot_tint(SLOT_SUIT), lift, order)
@@ -965,8 +975,11 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var tk := [v.get_instance_id(), "tops"]        # the feathers on your hat, the flag on your pack
 	if not cloth.has(tk):
 		cloth[tk] = {"you": true}
-	var own: Dictionary = cloth[tk]
-	if tor != "":
+	var own: Dictionary = cloth[tk] if spin == 0.0 else {}
+	if tor != "" and spin != 0.0:
+		Tumble.torso(v, tor, p, face, slot_tint(SLOT_TORSO), lift, order, str(lk.get("pack", "")) != "")
+		v.put(Acts.arms_model(act, tor), p, face, 1.0, slot_tint(SLOT_TORSO), low, order + 0.0012)
+	elif tor != "":
 		var ck := [v.get_instance_id(), tor]      # its cape or coat tails, swinging in this view
 		if not cloth.has(ck):
 			if cloth.size() > 40:
@@ -980,11 +993,17 @@ func draw(v, p: Vector2, face: float, lift: float, order: float, pose := "idle",
 	var pk := str(lk.get("pack", ""))
 	if pk != "":
 		Carry.put_pack(v, pk, tor, p, face, slot_tint(SLOT_TORSO), lift, order, 1.0, own)
+	if spin != 0.0:
+		guns = Tumble.slung(guns, st().gun if own_guns else int(lk.get("gun", -1)))
+	var guns_at: int = v.queue.size()
 	Carry.put_guns(v, p, face, lift, order, guns, drawn, tor, pk, legs, arms if act.is_empty() else str(act.arms), 1.0, Color(0, 0, 0, 1), kick)
+	var guns_to: int = v.queue.size()
 	if not act.is_empty():
 		Acts.put_tool(v, act, p, face, low, order)
 	draw_head(v, p, face, lift, order, lk, bare, own)
 	v.end_group()
+	if spin != 0.0:
+		Tumble.over(v, from, guns_at, guns_to, p, face, low, order, spin)
 
 var cloth := {}                    # [voxel layer, what you wear] -> your loose cloth there (cloth.gd)
 

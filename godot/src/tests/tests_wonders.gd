@@ -77,7 +77,7 @@ func test_wonder_stations():
 		var room = walk._enter(key)
 		ok(room.shape == row[0], "%s: its court was picked on the plan it has (%s)" % [key, room.shape])
 		var seen: Dictionary = walk._walk(room, room.lift_front(room.hangar_lift()))
-		var shut := range(room.plan.docks.size()).filter(func(i): return not walk._near(seen, room.dock_point(i, 2.6) * T, 40.0))
+		var shut := range(room.plan.docks.size()).filter(func(i): return not room.bays.any(func(b): return b.dock == i and walk._near(seen, b.front(), 14.0)))
 		shut.append_array(room.stops.filter(func(q): return not walk._near(seen, q.p, 46.0)))
 		for z in range(Items.ZONES.size()):
 			if room.zone_open(z) and not walk._near(seen, room.shop_entry(z), 16.0):

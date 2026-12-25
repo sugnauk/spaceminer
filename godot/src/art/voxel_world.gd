@@ -112,7 +112,7 @@ var paint_applied := ""
 
 func paint_tint() -> Color:
 	var key: String = Refit.paint_of(g.S, int(g.S.hull_id))
-	if key == "" or Refit.paint_def(key).is_empty():
+	if key == "" or Refit.paint_def(key).is_empty() or Refit.paint_def(key).has("model"):
 		return Color(0, 0, 0, 1)
 	var on := "%s@%d" % [key, int(g.S.hull_id)]
 	if on != paint_applied:
@@ -121,7 +121,7 @@ func paint_tint() -> Color:
 	return Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1)
 
 func hull_name() -> String:
-	return "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
+	return Refit.model_of(g.S, int(g.S.hull_id), g.db)
 
 func struct_name(b: Dictionary) -> String:
 	if b.has("outpost"):
@@ -184,6 +184,10 @@ func draw_layer(v):
 		return
 	if has_station() and d.visible(Vector2.ZERO, maxf(1100.0, g.base_hull.reach() + 200.0) if g.base_hull.on(wi) else 1100.0):
 		draw_station(v, w)
+	if home_hull():
+		g.harbour.view.draw(v, liv)
+	else:
+		g.harbour.view.away()
 	if has_megas():
 		draw_megas(v, wi)
 	for b in w.structures:
@@ -194,6 +198,7 @@ func draw_layer(v):
 				draw_struct(v, b)
 	g.universe.draw_voxel(v, wi)
 	g.salvage.draw_voxel(v, wi)
+	g.life.draw_voxel(v)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
 	g.trade.draw_voxel(v, wi)
@@ -286,7 +291,7 @@ func draw_me(v):
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
 	if ship_shown():
 		var lit: float = 0.35 + 0.65 * g.strikes.burning()
-		for p in v.anchor(hull_name(), "engine", g.S.player, float(g.S.facing), hull_scale()):
+		for p in fit.parts.spots(v, hull_name(), "engine", fit.parts.me, g.S.player, float(g.S.facing), hull_scale()):
 			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), lit)
 
 func rock_tone(tone: String) -> Color:
@@ -1442,7 +1447,7 @@ const MAX_DEBRIS := 420
 const M_EMBER := 49
 const M_MOLTEN := 31
 const CHIP := ROCK_VOX / VOXEL
-var debris: Array = []      # {p, z, v, vz, a, av, m, tint, s, life, max, ore, hot}
+var debris: Array = []      # {p, z, v, vz, a, av, m, tint, s, life, max, ore, hot}; y: it sorts no further back than this
 var debris_i := 0
 var cube_tex := {}          # "mat|size" -> ImageTexture
 var last_t := -1.0
@@ -1565,7 +1570,7 @@ func draw_debris(v):
 			# too small to see their order: batch them with the rocks
 			v.put_ground(chip(m, 1 + 2 * int(d.s), int(d.get("i", 0))), d.p - Vector2(0, d.z * v.view_tan), d.a, Color(d.tint, 0, 0, 1), 2.0 * float(d.s) + 2.0, CHIP)
 		else:
-			v.put_tex(chip(m, 1 + 2 * int(d.s), int(d.get("i", 0))), d.p, d.a, sc * CHIP, Color(d.tint, 0, 0, 1), 2.0 * float(d.s) + 2.0, d.z, d.p.y + d.z * 0.01)
+			v.put_tex(chip(m, 1 + 2 * int(d.s), int(d.get("i", 0))), d.p, d.a, sc * CHIP, Color(d.tint, 0, 0, 1), 2.0 * float(d.s) + 2.0, d.z, maxf(d.p.y, float(d.get("y", -INF))) + d.z * 0.01)
 
 ## A rock that vanished since the last frame broke apart: it bursts into
 ## a shower of cubes from its body plus a flash and shock ring.
@@ -1601,7 +1606,7 @@ func _my_plumes():
 		return
 	var ang := float(g.S.facing)
 	var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
-	for p in layer.anchor(hull_name(), "engine", g.S.player, ang, hull_scale()):
+	for p in fit.parts.spots(layer, hull_name(), "engine", fit.parts.me, g.S.player, ang, hull_scale()):
 		plume(p, Vector2.from_angle(ang + PI), g.strikes.burning(), Color(0.3, 0.6, 1.0), hsc)
 
 func draw_over():
@@ -1943,20 +1948,21 @@ func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0
 	return name
 
 ## Engine plumes for a faction ship (fx layer).
-func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
-	crew_plumes(FStyle.fx(fac).plume, name, pos, ang, th)
+func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float, parts = null):
+	crew_plumes(FStyle.fx(fac).plume, name, pos, ang, th, 1.0, parts)
 
-## The same in any plume style (faction_style.gd CREWS), for a model drawn at k.
-func crew_plumes(st: Dictionary, name: String, pos: Vector2, ang: float, th: float, k := 1.0):
+## The same in any plume style (faction_style.gd CREWS), for a model drawn at k,
+## its moving parts as in `parts` (ship_parts.gd state).
+func crew_plumes(st: Dictionary, name: String, pos: Vector2, ang: float, th: float, k := 1.0, parts = null):
 	if not fx_drawing and g.strikes.on():
 		var fk := clampf(layer.size_of(name).x * k / 70.0, 0.45, 2.0) * float(st.len) * 0.8
-		for p in layer.anchor(name, "engine", pos, ang, k):
+		for p in fit.parts.spots(layer, name, "engine", parts, pos, ang, k):
 			g.strikes.plume(layer, p, Vector2.from_angle(ang + PI), th, st.col, fk)
-	if _defer_fx("crew_plumes", [st, name, pos, ang, th, k]):
+	if _defer_fx("crew_plumes", [st, name, pos, ang, th, k, parts]):
 		return
 	var sc := clampf(layer.size_of(name).x * k / 70.0, 0.45, 2.0) * float(st.len)
 	var back := Vector2.from_angle(ang + PI)
-	for p in layer.anchor(name, "engine", pos, ang, k):
+	for p in fit.parts.spots(layer, name, "engine", parts, pos, ang, k):
 		faction_plume(p, back, th, st, sc)
 
 func faction_plume(p: Vector2, back: Vector2, th: float, st: Dictionary, sc: float):
@@ -2318,7 +2324,7 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 
 func hull_thumb(i: int, size := Vector2i(128, 72), angle := -0.55, tilt := THUMB_TAN) -> Texture2D:
 	var t := paint_tint() if i == int(g.S.hull_id) else Color(0, 0, 0, 1)
-	return thumb("vx_ship_" + str(g.db.hull(i).key), size, angle, t, tilt)
+	return thumb(Refit.model_of(g.S, i, g.db), size, angle, t, tilt)
 
 func unit_thumb(k: int, size := Vector2i(128, 56)) -> Texture2D:
 	return thumb(unit_name(str(g.db.unit(k).key)), size)

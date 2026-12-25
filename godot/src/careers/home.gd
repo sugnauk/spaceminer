@@ -81,6 +81,8 @@ const MODULES := {
 		"desc": "Your bunk, a wardrobe mirror and a locker. Rest to heal up."},
 	"common": {"name": "Common room", "size": [2, 1], "cost": 0, "power": 0, "life": 0, "col": "#d03a8a", "hub": true,
 		"desc": "The hearth, the books and a long table, next door to your quarters."},
+	"museum": {"name": "Museum", "size": [3, 2], "cost": 60000, "power": 0, "life": 0, "col": "#d6a03a", "hub": true,
+		"desc": "A great hall for everything you have found, beaten and flown, with a leviathan's bones in the middle."},
 	"reactor": {"name": "Reactor", "size": [1, 1], "cost": 5000, "power": 8, "life": 0, "col": "#ffb347",
 		"desc": "+8 power."},
 	"lifesup": {"name": "Life support", "size": [1, 1], "cost": 5000, "power": -1, "life": 8, "col": "#7fe6ff",
@@ -88,7 +90,7 @@ const MODULES := {
 }
 ## Order modules appear in the planner.
 const SHOP_ORDER := ["corridor", "hangar_s", "hangar_m", "hangar_l", "hangar_xl", "ore", "storage", "armoury", "workshop", "paint",
-	"trophy", "ops", "range", "hire", "hydro", "obs", "quarters", "reactor", "lifesup"]
+	"trophy", "ops", "range", "hire", "hydro", "obs", "museum", "quarters", "reactor", "lifesup"]
 
 ## What a new base (and an older save's base) starts with.
 const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["storage", -1, 1], ["quarters", 0, 1], ["ops", 1, 1]]
@@ -102,7 +104,7 @@ const STARTER := [["core", 0, 0], ["hangar_m", 1, 0], ["armoury", -2, 0], ["stor
 ## Owned stations (colonies) keep the old grid planner ("layout": "grid").
 const WING_OF := {"cargo": "north", "hangar_s": "north", "hangar_m": "north", "hangar_l": "north", "hangar_xl": "north",
 	"armoury": "west", "range": "west", "workshop": "east", "paint": "east", "storage": "east", "ore": "east",
-	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south", "obs": "south", "common": "south"}
+	"quarters": "south", "hydro": "south", "trophy": "south", "hire": "south", "obs": "south", "common": "south", "museum": "south"}
 const WING_NAMES := {"north": "North · Hangar", "west": "West · Armoury", "east": "East · Workshop", "south": "South · Quarters"}
 const WING_ORDER := ["north", "west", "east", "south"]
 ## The first room of each side wing: every base has one, and it stays.
@@ -301,6 +303,8 @@ static func relayout(h: Dictionary):
 		var p := Vector2i(0, 1)
 		if str(c.key) == "common":
 			p = Vector2i(-2, 1)
+		elif str(c.key) == "museum":
+			p = Vector2i(-5, 1)
 		elif str(c.key) != "quarters":
 			p = SOUTH_SLOTS[n] if n < SOUTH_SLOTS.size() else Vector2i(0, 2 + n)
 			n += 1
@@ -880,7 +884,7 @@ static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> 
 		return false
 	match str(a.get("wing", "")):
 		"south":
-			return d.y == 1 or ka in ["common", "quarters"] and kb in ["common", "quarters"]
+			return d.y == 1 or ka in ["common", "quarters", "museum"] and kb in ["common", "quarters", "museum"]
 		"east":
 			return d.x == 1 or ka == "workshop"   # one way down to the racks
 	return true
@@ -932,7 +936,7 @@ var _bay_sig := ""
 
 ## What building a bay for hull hi costs (a hub base; else nothing).
 func bay_fee(hi: int) -> float:
-	if not str(st().layout) == "hub" or (g.S.hull_owned as Array).has(hi):
+	if not str(st().layout) == "hub" or (g.S.hull_owned as Array).has(hi) or g.harbour.would_moor(hi):
 		return 0.0
 	if str(g.db.hull(hi).get("cls", "S")) == "X":
 		return BAY_FEE_X
@@ -950,8 +954,10 @@ func hangar() -> Dictionary:
 	return hg
 
 ## Ships shown in the gallery, left to right: every hull you own that you
-## haven't hidden, in your order (new ones join the end).
+## haven't hidden and that isn't moored outside (harbour.gd), in your order
+## (new ones join the end). A moored one you fly has a bay meanwhile.
 func gallery() -> Array:
+	g.harbour.sync()
 	var hg := hangar()
 	var owned: Array = g.S.hull_owned
 	var out: Array = []
@@ -961,7 +967,7 @@ func gallery() -> Array:
 	for hi in owned:
 		if not out.has(int(hi)) and not (hg.hidden as Array).has(int(hi)):
 			out.append(int(hi))
-	return out
+	return out.filter(func(hi): return hi == int(g.S.hull_id) or not g.harbour.moored(hi))
 
 ## Keep the north wing in step with your ships: a bay per ship shown, in
 ## gallery order; old bought bay modules are refunded in full the first
@@ -970,8 +976,9 @@ func sync_bays():
 	var h := st()
 	if str(h.layout) != "hub":
 		return
+	g.harbour.sync()
 	var hg := hangar()
-	var sig := "%s|%s|%s" % [str(g.S.hull_owned), str(hg.order), str(hg.hidden)]
+	var sig := "%s|%s|%s|%s|%d" % [str(g.S.hull_owned), str(hg.order), str(hg.hidden), str(g.harbour.st().berths), _guest()]
 	if sig == _bay_sig and h.cells.any(func(c): return str(c.get("wing", "")) == "north"):
 		return
 	_bay_sig = sig
@@ -1023,6 +1030,10 @@ func sync_bays():
 		g.S.credits = float(g.S.credits) + refund
 		h.refund = float(h.get("refund", 0.0)) + refund
 	relayout(h)
+
+## The moored ship you fly, which has a bay for now (-1: none).
+func _guest() -> int:
+	return int(g.S.hull_id) if g.harbour.moored(int(g.S.hull_id)) else -1
 
 ## Hangar terminal: move a ship one bay left (-1) or right (+1).
 func move_ship(hi: int, d: int) -> bool:
@@ -1117,7 +1128,7 @@ func unberthed() -> Array:
 	var b := berths()
 	var out: Array = []
 	for hi in g.S.hull_owned:
-		if not b.values().has(int(hi)):
+		if not b.values().has(int(hi)) and not g.harbour.moored(int(hi)):
 			out.append(int(hi))
 	return out
 
@@ -1343,7 +1354,7 @@ const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2]
 	["corridor", 3, 1]]
 
 const DEV_HUB := ["armoury", "range", "workshop", "paint", "storage", "ore",
-	"quarters", "common", "hydro", "trophy", "hire", "obs"]
+	"quarters", "common", "hydro", "trophy", "hire", "obs", "museum"]
 
 func dev_full():
 	var h := st()

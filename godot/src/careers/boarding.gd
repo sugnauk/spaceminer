@@ -254,6 +254,8 @@ func board(o: Dictionary) -> bool:
 	if (lawful(o) or str(o.get("crew", "")) == "police") and not o.get("pirated", false) and g.get("law") != null:
 		o.pirated = true
 		g.law.report("piracy", int(g.S.current), o.p, {"victim": str(o.fac)})
+	if o.get("boardjob", false):
+		m.merge(g.bonds.ship_of(int(o.get("bounty", -1))), true)
 	g.ground.ensure_mode()
 	if not g.scenes.enter("derelict", {"label": "BOARDING", "sub": ship_name(o), "mission": m}):
 		return false

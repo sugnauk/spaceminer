@@ -2,6 +2,178 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.342.0 (2026-12-25)
+
+- Broadside starts with picking ships. Ten lie on the table: one of you puts a ship into a battle, the other answers it, four times over.
+- Every size of ship hunts another and is worth 8 more against it: small ships hunt capital ships, capital hunts large, large hunts medium, medium hunts small.
+- You see your cards while you pick, so you can take ships that suit them. The other players pick with a plan of their own, and all ships are balanced again.
+- The 160 raider camps, crash sites, ore fields, caves and old forts out on the planets have new, hand-drawn grounds: 35 layouts in place of five, and never the same one twice on the same kind of land.
+- Camps now hold river crossings, islands, gulches, hut villages on stilts, a ring of land haulers and the ribs of an ancient ship.
+- Crash sites have real broken ships: an escort down a hillside, a freighter in a lake, a courier at the end of its furrow, a cargo barge across a gorge and a mail boat standing on its nose.
+- Mines have a giant bucket wheel digger, a winding tower over hand-dug pits, a crater rim, a ridge vein and a hillside quarry.
+- Caves open behind waterfalls, across coves, up a mountain, in a fallen-in lava tunnel and among rock arches.
+- Old forts guard island gun batteries, launch silos, a mountain pass, a walled depot and a listening post on a high ridge.
+
+## v0.341.1 (2026-12-25)
+
+- The browser version uses about half the graphics memory while it starts on a phone, so the browser should stop closing its graphics.
+- Phones now draw at two pixels per screen point. For the sharpest picture, set Render resolution to Full in Settings.
+- If the graphics are stopped all the same, reloading starts the game at a lower resolution.
+
+## v0.341.0 (2026-12-25)
+
+- Broadside has a new way to attack. Every ship has one place for each suit; fill all four and it fires. A weaker ship opposite is sunk and you go again, a stronger one loses its best card. Sink three to win.
+- Matches start with four ships a side and are about a third shorter. Whoever goes second gets more Jettisons, so both have an even chance. The abilities of the ships are balanced again and there is a new lesson.
+- Broadside looks like a table you sit at: the pack, the chips, the lamps for ships sunk, the rule book and the other player's name card all lie on it. Warmer light everywhere.
+- Every ship on its card is photographed in 3D from an angle of its own: from the bow, over the engines, banking or diving, with a place in space behind it to suit its maker: belts, ringed worlds, nebulas, stations and battles.
+- Card tables are now games tables, with a match laid out on them. The Flint has one too.
+- New: collect Broadside cards. Every ship has a card to find, in up to ten editions, from Foil and Blueprint to Battle-scarred and Legendary. They change how your ships look on the table and never make you stronger.
+- Cards come from matches you win, packs for credits at any games table, pirates and warships you destroy, wrecks you strip, contracts, landmarks and criminal bases. Everyone you beat for the first time signs one for you.
+- An album at every games table: sort it by maker, class, deck or rarity, and choose which edition each of your ships plays with.
+- A growing collection opens new card backs and tables.
+- The Sirocco, Scythe, Katar and Glaive have Broadside cards of their own.
+- Broadside uses less memory on phones.
+- A Broadside match you left at the table under the old rules is called off, and your stake comes back.
+- Festivals: the Oruun hold Song Night and the Thessil hold The Bloom on the great stations, by turns. Each lasts about two station days, and the news and the galaxy map tell you where the next one is.
+- The station dresses up for it: a tree of glass bells and a singing choir, or a giant flower that opens, with stalls, guests and warmer light.
+- Sing the choir's song back on the lit floor steps, bring pollen to the flower, or let a lantern go. The more you help, the bigger the festival grows.
+- Festival work from its host: fetch guests, catch bells and seeds adrift, light the lane to the dock, and guard the ships coming in.
+- Festival dishes, six souvenirs for your ship and base that are only sold there, and two that are only given as thanks.
+- What you chose in The Open Song and First Bloom changes the festivals and what people there say.
+- New room for your home base: a museum. It fills by itself with models of the ships you have flown, the ores you have mined, giant beasts, relics, alien gifts, war flags, station treasures and the cards of Broadside rivals you beat.
+- In the middle stands the skeleton of an old Nebula leviathan. Kill the living one that guards its cloud and you bring some of the bones home. Three hunts make it whole, and then you name it.
+- Walk up to any display to read what each thing is, and when and where you got it.
+- The curator can redo the hall in three looks: pale stone, black stone and brass, or parquet and green.
+- Robots come to visit and pay at the door, more of them as the hall fills.
+- The people working in your base are now robots, in the ship workshop too. Crew you hired stay as they are.
+- Ship auctions: bid against named rivals at The Round (Central Free Port) and The Drop (Gallows Rock). Random ships come up in every sale.
+- Look the ships over for faults first, set yourself a limit, then bid one step at a time or jump ahead. Watch the rivals: their faces give them away.
+- Twelve rare colourways for any ship, only won at auction: Half and Half, Pearl, Blueprint, Solid Gold, Deep Water, Dipped, Snowfield, Afterglow, Dune, Gold Seam, Nebula and Radar.
+- Six one-off ships, each with its own look and something only it does.
+- Every auction ship has modifications built in by an earlier owner, such as faster engines, a second skin or a bigger hold. Rarer ships have more, up to three. They stay with the ship whatever you paint it.
+- Sell a ship you no longer need under the hammer.
+- A rival who beats you flies the ship they won: you may find it docked in a hangar.
+- CHROMA WORKS now mixes six plain colours. The others turn up at the auctions, and every colour you own stays yours.
+- Space is alive: twenty kinds of wild animals live amongst the asteroids, a different set for each kind of planet. Schools scatter from fast ships and gunfire, hunters lunge at small fry, and if you lie still some come to look at you
+- Hunt them from your ship. Hold fire and your guns find the animal ahead; small ones bolt, big ones warn you and then charge, so slip aside, or let it charge into a rock and stun itself. Rocks are cover for you and for them
+- Five giants, one of a kind, each with its own attacks. They leave you be until you shoot
+- Fly over a body to haul in its hide, horn, chitin and meat: the same goods as hunting on foot, for buyers, crafting and your kitchen
+- A scanner ping puts herds on your maps, and the codex has ten new entries
+
+## v0.340.0 (2026-12-25)
+
+- New: Broadside, a card game of our own. Two fleets face each other ship by ship, and every card you play adds its power to one of your ships. Win more of the battles than the other player.
+- Every ship in the game has a card, 176 of them, each with its own power and one ability, in ten ship decks from Frontier to Legends.
+- Seven people to play against, from a dock hand who learned it last week to Old Marrec at Crossroads. Find them at the card tables in the great stations, or play any of them at your own table.
+- Card tables for your base and your ship, and a lesson that teaches the game as you play. Put credits on a match if you like, or play for fun.
+- When the browser refuses 3D graphics (WebGL2), the start page now says what to do, and the game starts by itself once the graphics are back.
+
+## v0.339.0 (2026-12-25)
+
+- Four new ships. Halcyon sells the Sirocco, a small luxury racer drawn as one crescent of a wing.
+- The Scythe is a black raider with bone edges, for sale to anyone with the money. Umbra and WarTech each say the other built it.
+- WarTech sells two fighters that open up when a fight starts: the Katar slides its wings apart, and the Glaive scissors four blades, a gun on the end of each.
+- All four can be walked. Aboard are a picnic, a court that weighs out the loot, a knife thrower's practice room and a barber's.
+
+## v0.338.0 (2026-12-25)
+
+- Thirty-two more ships, from the Strix to the Duskwing, have working machinery ahead of the pilot instead of games, shops and living rooms: a crucible in the Cauldron, a missile on its loading arms in the Bombard, the Drover's turning drum. Each has its own main instrument for the job she does.
+- The Turbot's rooms reach her left rim and the points of both front prongs: a cold store with its catch hung up on one side, a garage with a jet bike on the other.
+- Every door inside the Turbot has a lit frame and a mat, so you can see the way through.
+
+## v0.337.0 (2026-12-25)
+
+- Two new ships. Corvane sells the Margrave, a dreadnought built round one long gun, with four turrets and a drone bay in each flank.
+- Tidewright sells the Turbot, a fast, flat, round smuggler with a hidden hold, a turret on its back and its cockpit out on the side.
+- Both can be walked, and their rooms fill the hull with the bridge where you see the cockpit. The long gun runs the length of the Margrave, past the drone bays to a ballroom. The Turbot is a fish and chip shop, if anyone asks.
+
+## v0.336.0 (2026-12-24)
+
+- Nobody ambushes you between the tutorial and the end of your first job.
+- Attacked while walking around your ship: an alarm goes off before they are in range, and the hull holds for 25 seconds so you can get back to the pilot seat. The autopilot keeps its distance instead of flying into them.
+- Your home base's hangar doors are now rectangular, from space and over your ship inside, and your bay's landing marker matches.
+- Lightspeed is calm: no more flashes, lightning, pulsing light or shaking on the way between planets, through gates or on short hops. Ribbons of soft light and long star streaks stream past instead.
+- The planets you pass on the way are the real ones, looking just as they do when you arrive.
+- Every station dock now ends in a loading bay with a working cargo lift. Dock hands load and unload it, and it goes down to the hangar and back.
+- At your own dock, use the post beside the cargo lift to move cargo between your ship and the station. What you move rides on the lift.
+- The big "Your ship" gate next to the lifts is gone. The lifts take you to your ship.
+- The rescue desk has a stand of its own beside the lifts.
+- Dodging on foot is a real roll now: you drop to a knee, tumble over tucked up with whatever armour, cape and pack you wear, and come up on your feet. Distance, timing and stamina are the same.
+- With an energy blade and shield out, the shield charge is a run and the lunge a long stride, with dust behind you, instead of gliding along standing still.
+- The Fermata has come to rest at Crossroads: a home ship the Oruun and the Thessil built together, out past the rocks. Anybody may dock and walk her garden deck.
+- Two new stories for Partners, four missions each: The Open Song with the Oruun and First Bloom with the Thessil. What you choose at the end changes the Fermata for good.
+- A fourth level of trust: Kin. Finish a race's story and it gives you its two ships, the Cantor and Chorale or the Samara and Arbour.
+- Your home base has space behind it again: the nebula, stars and sun of the system it floats in, also on phones and with Atmosphere turned down.
+- Ships now lift off and land on the thrusters under the hull. The main engines stay at a low flame and only build up once the ship flies forward.
+- Twenty more ships have working machinery ahead of the pilot instead of gardens, ponds and snow: the Pilgrim, Petrel, Badger, Barnacle, Vesper, Hawkmoth, Wraith, Lodestar, Nomad, Harrow, Dray, Capstan, Dragline, Albatross, Poleaxe, Culverin, Leviathan, Bastion, Derrick and Clydesdale
+- Each ship's machine fits its job, with its own main instrument, such as a bombsight, a crane level or a container plan
+- The Swift, Floe, Dreadminer and Monarch have working machinery and instruments in front of the pilot instead of scenery: an attitude ball, an ice radar behind the harpoon winch, a rock scanner between the drill drives, and a plot of the ten drones behind their launch tubes.
+- Realign the relay: the contract now says which door is locked and what opens it, a ring marks the crystal to light, and shut doors glow red.
+- Realign the relay: the camera stands further back, so you see the beams and both halves of the room.
+- Realign the relay: a door closing behind you no longer holds you fast, and a cube beside the airlock or the reset lever can be picked up.
+- On a phone, relay rooms have a USE and a TURN button in place of the weapons, and prompts on foot name the button on the screen instead of a key.
+- The salvage laser now bites: the cut burns in the metal at its real height, the hull glows and cools where the beam has been, and pieces tear off with a jolt and a crunch.
+- Missiles and mining charges go off against the side of what they hit, not on top of it.
+- Shops on a station now open into each other: the walls between them stand only beside the counters, so you can walk along a whole row without going back out to the street.
+- You can slip out between two shop entrances, where something invisible used to stop you.
+- You can no longer walk through the front or back of a station's trams.
+
+## v0.335.0 (2026-12-24)
+
+- Six new ships with hulls cut like stones. Umbra sells the Merlin (small duellist), the Goshawk (medium gunship with a turret that folds away) and the Gyrfalcon (stealth battleship).
+- WarTech sells the Buckler (small shield fighter), the Mace (four-gun brawler) and the Claymore (battleship with four turrets).
+- Each has its own interior: a falconer's loft, a perfumery, an ice rink, a shield painter's, a smithy and a distillery.
+- Ahead of the screens each has a pilot's instrument of its own, such as an attitude ball, a gravity plot or a battle table.
+- Hangar bays are a little wider, so ships with long wings fit.
+- When you board a ship, the hull round its rooms keeps its shape instead of vanishing in patches.
+- Cargo aboard a drifting ship no longer blocks the only door out of the hold.
+
+## v0.334.1 (2026-12-24)
+
+- The bow of the Arbour is a working machine now, in place of the spring: a main duct and turbine, tanks, valves and pipes, all feeding the pilot's instrument bank with its moving chart of the planets.
+
+## v0.334.0 (2026-12-24)
+
+- Taking the lift down to the hangar no longer makes you land your ship again. She stays parked on her pad and you walk out of the lift.
+- Two Oruun ships now fly in normal traffic: the Cantor, a small courier with two long blades, and the Chorale, a hauler that carries a great ring. Look for them around Crossroads and in Concord space.
+- Their insides are built as well and reach out into the wings under raised, lit cabins, from a rack of glass bells to the room where the Chorale's ring is tuned. You will walk them once you can earn one.
+- The Oruun never sell their ships. Firing on one costs you their trust.
+- The browser version needs about a quarter less memory to start, so it should stop failing on phones at "Starting engine".
+- If the browser does stop the game's graphics, you now get a clear message and a reload button.
+- The game now saves itself on foot too: in stations, on planets, in contract missions and with a window open. Ships you board, the pit and the big story battles are saved as you go in and as you come out.
+- In the browser, the game also saves when you switch tab, leave the app or close the page.
+- Autosaves no longer freeze the game once you have visited many asteroid belts.
+- If a save can't be written (a full disk, for example), your last save and both backups stay as they were, and the game tells you.
+- Start Fresh only starts over once your old save has really been backed up.
+- A save from a newer version of the game is left untouched, and a new game is kept in a file of its own beside it.
+- Two Thessil ships now fly in normal traffic: the Samara, a small dark green scout with one crescent wing, and the Arbour, a freighter with a garden under glass. Look for them around Crossroads and in Concord space.
+- Their insides are built as well, wide behind the cockpit: a woven nest and a chart desk aboard the Samara, leaf beds and a garden with a stream and a tree in it aboard the Arbour. Ahead of the screens lie a pool of floating stars and a spring that falls from pool to pool. You will walk them once you can earn one.
+- The Thessil never sell their ships. Firing on one costs you their trust.
+- Runaway seed pods no longer race off in pairs when you leave them alone.
+- Walking a ship in space, engines standing further out than the rooms are no longer cut short.
+- If you lose your ship during the tutorial, a new one is ready at once and you carry on from the same step.
+- Using the holo table or sitting in the pilot seat during the base tour no longer skips the rest of the tour.
+
+## v0.333.1 (2026-12-24)
+
+- Stations now price materials as their stock moves, so buying a store out and selling it all back no longer makes money. The buy and sell buttons show the price for the whole lot.
+- Gunshots and other repeated sounds no longer cut out in story boarding fights.
+- The Beam Relay's cubes, mirrors and uplink, and lifting a clerk's pass, now make a sound. So do the salvage beam's clean patches, freed parts and bare hulls.
+- Colonies at mined-out planets no longer trip over a leftover from the old claim outposts.
+
+## v0.333.0 (2026-12-24)
+
+- Nine more planet outposts have a plan, ground and houses of their own: Brimstone Outpost, Rivet Rest, Camp Tempest, Camp Paradox, Pithead Depot, Severance Outpost, Fort Driftbone, Camp Chorus and Lattice Waypoint.
+- New landmarks to find there: a bath house over hot springs, the press that riveted a town together, a coil that catches lightning, a ring with only one side, a pithead with its wheels turning, a clock over a company gate, a skull with a street running down its ribs, an organ of bone and a tower of lit comb.
+- New ground underfoot: sand melted to glass by lightning, comb, and steel tread plate.
+
+## v0.332.0 (2026-12-24)
+
+- The Oruun and the Thessil have a third level of trust: Partner. You earn it by finishing a joint project with a human ship maker, once a Friend's trust is full.
+- Six new missions in two stories: build a shield for many with the Oruun and Corvane Systems, and bring a rusted tug back to life with the Thessil and Tidewright Yards.
+- Oruun gift for a Partner: the Chorus projector, an ability on key 4 of every ship you fly. It shields you and every ally close by for 7 seconds.
+- Thessil gift for a Partner: the Mender graft. It slowly heals your hull, even in a fight, and closes the damage only a repair dock could.
+
 ## v0.331.0 (2026-12-24)
 
 - Every criminal base, mothership and war base has a decoration of its own: a mast of stolen ship lamps at Gallows Rock, a welded dragon at Splitrock, the old liner's carousel at The Last Call, a drum that beats itself on the Vharr war base, and six more.

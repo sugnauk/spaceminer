@@ -4859,7 +4859,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Mining fortress",
-   "price": 5050000,
+   "price": 4750000,
    "hp": 8.0,
    "shield": 7.0,
    "regen": 1.4,
@@ -4890,7 +4890,7 @@
    "color": "#f2c230",
    "desc": "Optimus x WarTech star-fort: four L turrets round a pair of drills.",
    "value": 1100000,
-   "hours": 25.4
+   "hours": 23.9
   },
   {
    "key": "monarch",
@@ -4899,7 +4899,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Carrier",
-   "price": 5950000,
+   "price": 5400000,
    "hp": 6.5,
    "shield": 6.5,
    "regen": 1.1,
@@ -4927,7 +4927,7 @@
    "color": "#d8b25a",
    "desc": "Corvane carrier with launch bays for ten drones.",
    "value": 1400000,
-   "hours": 30.0
+   "hours": 27.2
   },
   {
    "key": "eclipse",
@@ -6924,7 +6924,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Core-drilling miner",
-   "price": 4700000,
+   "price": 4500000,
    "hp": 7.0,
    "shield": 5.6,
    "regen": 1.1,
@@ -6955,7 +6955,7 @@
    "color": "#f2c230",
    "desc": "Optimus drill rig. It takes hold of an asteroid with both arms and does not let go until the middle is gone.",
    "value": 1000000,
-   "hours": 23.8
+   "hours": 22.8
   },
   {
    "key": "kingfisher",
@@ -7183,7 +7183,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Heavy lifter",
-   "price": 4450000,
+   "price": 4350000,
    "hp": 7.0,
    "shield": 5.4,
    "regen": 0.9,
@@ -7212,7 +7212,7 @@
    "color": "#7fc268",
    "desc": "Atlas heavy lifter: eight tanks the size of houses, held on by arms the size of ships.",
    "value": 920000,
-   "hours": 22.6
+   "hours": 21.9
   },
   {
    "key": "limpet",
@@ -7512,6 +7512,610 @@
    "desc": "Halcyon cruiser shaped like something from a deep sea: a lit glass bell, and four long ribbons that taste the space behind it.",
    "value": 215000,
    "hours": 4.2
+  },
+  {
+   "key": "cantor",
+   "name": "Cantor",
+   "brand": "The Oruun",
+   "cls": "S",
+   "tier": 1,
+   "role": "Courier",
+   "price": 46000,
+   "earned": "Become Kin of the Oruun",
+   "hp": 0.9,
+   "shield": 2.0,
+   "regen": 1.6,
+   "cargo": 12,
+   "spd": 1.55,
+   "mass": 8,
+   "thrust": 1.6,
+   "turn": 5.4,
+   "mining": 0.6,
+   "tractor": 1.0,
+   "scan": 1.4,
+   "fuel": 1.3,
+   "guns": [
+    "S",
+    "S"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.1,
+   "energy": 1.3,
+   "gear": "Two tines that hold its shield's note",
+   "deck_w": 0.45,
+   "color": "#8a5cc8",
+   "desc": "An Oruun courier built like a tuning fork: two long tines either side of the pilot, humming one note between them. Never sold.",
+   "value": 36000,
+   "hours": 1.6
+  },
+  {
+   "key": "chorale",
+   "name": "Chorale",
+   "brand": "The Oruun",
+   "cls": "M",
+   "tier": 2,
+   "role": "Shield ship",
+   "price": 255000,
+   "earned": "Become Kin of the Oruun",
+   "hp": 2.2,
+   "shield": 4.2,
+   "regen": 1.7,
+   "cargo": 48,
+   "spd": 1.1,
+   "mass": 24,
+   "thrust": 2.1,
+   "turn": 3.3,
+   "mining": 0.6,
+   "tractor": 1.1,
+   "scan": 1.4,
+   "fuel": 1.6,
+   "guns": [
+    "M",
+    "M"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.2,
+   "energy": 1.7,
+   "gear": "A standing ring that carries its shield",
+   "deck_w": 0.45,
+   "color": "#8a5cc8",
+   "desc": "An Oruun ship that carries freight and keeps its neighbours safe: a great ring round a slim hull, and a strong shield. Never sold.",
+   "value": 175000,
+   "hours": 3.9
+  },
+  {
+   "key": "samara",
+   "name": "Samara",
+   "brand": "The Thessil",
+   "cls": "S",
+   "tier": 1,
+   "role": "Scout",
+   "price": 43000,
+   "earned": "Become Kin of the Thessil",
+   "hp": 1.0,
+   "shield": 1.5,
+   "regen": 1.5,
+   "cargo": 14,
+   "spd": 1.45,
+   "mass": 8,
+   "thrust": 1.5,
+   "turn": 5.2,
+   "mining": 0.6,
+   "tractor": 1.0,
+   "scan": 1.7,
+   "fuel": 1.4,
+   "guns": [
+    "S",
+    "S"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.1,
+   "energy": 1.1,
+   "gear": "Crescent wing with folding tips",
+   "deck_w": 0.45,
+   "color": "#2f6b47",
+   "desc": "A Thessil scout named for a winged seed: a round dark green hull in one smooth crescent of a wing, edged in copper. Never sold.",
+   "value": 34000,
+   "hours": 1.5
+  },
+  {
+   "key": "arbour",
+   "name": "Arbour",
+   "brand": "The Thessil",
+   "cls": "M",
+   "tier": 2,
+   "role": "Garden freighter",
+   "price": 245000,
+   "earned": "Become Kin of the Thessil",
+   "hp": 2.8,
+   "shield": 2.8,
+   "regen": 1.5,
+   "cargo": 90,
+   "spd": 1.05,
+   "mass": 26,
+   "thrust": 2.0,
+   "turn": 3.2,
+   "mining": 0.6,
+   "tractor": 1.2,
+   "scan": 1.2,
+   "fuel": 1.6,
+   "guns": [
+    "M",
+    "M"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.2,
+   "energy": 1.3,
+   "gear": "Garden under glass between two cargo bays",
+   "deck_w": 0.45,
+   "color": "#2f6b47",
+   "desc": "A Thessil freighter that carries its own weather: a long dark green hull with a garden under glass between two cargo bays. Never sold.",
+   "value": 165000,
+   "hours": 3.8
+  },
+  {
+   "key": "merlin",
+   "name": "Merlin",
+   "brand": "Umbra Works",
+   "cls": "S",
+   "tier": 1,
+   "role": "Stealth duellist",
+   "price": 58000,
+   "hp": 1.0,
+   "shield": 1.2,
+   "regen": 1.3,
+   "cargo": 4,
+   "spd": 1.45,
+   "mass": 9,
+   "thrust": 1.7,
+   "turn": 6.0,
+   "mining": 0.6,
+   "tractor": 1.0,
+   "scan": 1.1,
+   "fuel": 1.0,
+   "guns": [
+    "M",
+    "M"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.2,
+   "energy": 1.2,
+   "gear": "Raised wing tips; low signature",
+   "deck_w": 0.4,
+   "stealth": true,
+   "color": "#9a6cff",
+   "desc": "Umbra duellist drawn in one line from nose to wing tip. Two M guns, no patience, and gone before the echo.",
+   "value": 55000,
+   "hours": 2.0
+  },
+  {
+   "key": "goshawk",
+   "name": "Goshawk",
+   "brand": "Umbra Works",
+   "cls": "M",
+   "tier": 2,
+   "role": "Stealth gunship",
+   "price": 310000,
+   "hp": 3.0,
+   "shield": 2.6,
+   "regen": 1.2,
+   "cargo": 14,
+   "spd": 1.2,
+   "mass": 24,
+   "thrust": 2.8,
+   "turn": 4.0,
+   "mining": 0.6,
+   "tractor": 1.0,
+   "scan": 1.1,
+   "fuel": 1.1,
+   "guns": [
+    "L",
+    "L"
+   ],
+   "turrets": [
+    "M"
+   ],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.5,
+   "energy": 1.5,
+   "gear": "Folding turret; low signature",
+   "deck_w": 0.4,
+   "stealth": true,
+   "color": "#9a6cff",
+   "desc": "Umbra's black diamond with claws: two L guns on its faces and a turret that stays under the floor until it is wanted.",
+   "value": 290000,
+   "hours": 4.8
+  },
+  {
+   "key": "gyrfalcon",
+   "name": "Gyrfalcon",
+   "brand": "Umbra Works",
+   "cls": "XL",
+   "tier": 4,
+   "role": "Stealth battleship",
+   "price": 5400000,
+   "hp": 6.4,
+   "shield": 6.2,
+   "regen": 1.2,
+   "cargo": 120,
+   "spd": 0.95,
+   "mass": 72,
+   "thrust": 3.8,
+   "turn": 1.3,
+   "mining": 0.6,
+   "tractor": 1.0,
+   "scan": 1.5,
+   "fuel": 1.6,
+   "guns": [
+    "L",
+    "L",
+    "L",
+    "L"
+   ],
+   "turrets": [],
+   "mounts": 4,
+   "drones": 0,
+   "cool": 2.2,
+   "energy": 3.0,
+   "gear": "Eight weapon hatches; low signature",
+   "deck_w": 0.4,
+   "stealth": true,
+   "color": "#9a6cff",
+   "desc": "The largest ship Umbra will not confirm. Four L guns, eight flush hatches and a hold of silence.",
+   "value": 1400000,
+   "hours": 27.2
+  },
+  {
+   "key": "buckler",
+   "name": "Buckler",
+   "brand": "WarTech Arms",
+   "cls": "S",
+   "tier": 1,
+   "role": "Shield fighter",
+   "price": 55000,
+   "hp": 1.6,
+   "shield": 2.2,
+   "regen": 1.5,
+   "cargo": 6,
+   "spd": 1.15,
+   "mass": 13,
+   "thrust": 1.6,
+   "turn": 4.8,
+   "mining": 0.6,
+   "tractor": 0.8,
+   "scan": 1.0,
+   "fuel": 0.9,
+   "guns": [
+    "M",
+    "M"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.2,
+   "energy": 1.4,
+   "gear": "Oversized shield emitter",
+   "deck_w": 0.4,
+   "color": "#c8323a",
+   "desc": "WarTech shield fighter with a point at the front and an emitter two sizes too big behind the seat. It goes in first.",
+   "value": 50000,
+   "hours": 1.9
+  },
+  {
+   "key": "mace",
+   "name": "Mace",
+   "brand": "WarTech Arms",
+   "cls": "M",
+   "tier": 2,
+   "role": "Brawler",
+   "price": 290000,
+   "hp": 3.4,
+   "shield": 2.8,
+   "regen": 1.1,
+   "cargo": 16,
+   "spd": 1.15,
+   "mass": 27,
+   "thrust": 2.9,
+   "turn": 3.6,
+   "mining": 0.6,
+   "tractor": 0.8,
+   "scan": 1.0,
+   "fuel": 0.9,
+   "guns": [
+    "M",
+    "M",
+    "M",
+    "M"
+   ],
+   "turrets": [],
+   "mounts": 4,
+   "drones": 0,
+   "cool": 1.5,
+   "energy": 1.5,
+   "gear": "Four guns in the bow",
+   "deck_w": 0.4,
+   "color": "#c8323a",
+   "desc": "WarTech brawler: four M guns, forward wings and a bow made to be the first thing anyone meets.",
+   "value": 255000,
+   "hours": 4.5
+  },
+  {
+   "key": "claymore",
+   "name": "Claymore",
+   "brand": "WarTech Arms",
+   "cls": "XL",
+   "tier": 4,
+   "role": "Battleship",
+   "price": 5300000,
+   "hp": 8.2,
+   "shield": 6.0,
+   "regen": 1.1,
+   "cargo": 140,
+   "spd": 0.9,
+   "mass": 80,
+   "thrust": 3.6,
+   "turn": 1.2,
+   "mining": 0.6,
+   "tractor": 0.8,
+   "scan": 1.2,
+   "fuel": 1.2,
+   "guns": [
+    "XL",
+    "XL"
+   ],
+   "turrets": [
+    "L",
+    "L",
+    "M",
+    "M"
+   ],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 2.3,
+   "energy": 3.0,
+   "gear": "Command deck on its back",
+   "deck_w": 0.4,
+   "color": "#c8323a",
+   "desc": "WarTech battleship shaped like the thing it is named after: a long blade, two XL guns and a bridge where the hand would go.",
+   "value": 1350000,
+   "hours": 26.7
+  },
+  {
+   "key": "margrave",
+   "name": "Margrave",
+   "brand": "Corvane Systems",
+   "cls": "XL",
+   "tier": 4,
+   "role": "Dreadnought",
+   "price": 5950000,
+   "hp": 7.6,
+   "shield": 7.4,
+   "regen": 1.1,
+   "cargo": 150,
+   "spd": 0.85,
+   "mass": 86,
+   "thrust": 3.7,
+   "turn": 1.1,
+   "mining": 0.6,
+   "tractor": 0.8,
+   "scan": 1.3,
+   "fuel": 1.3,
+   "guns": [
+    "XL"
+   ],
+   "turrets": [
+    "L",
+    "L",
+    "M",
+    "M"
+   ],
+   "mounts": 3,
+   "drones": 4,
+   "cool": 2.4,
+   "energy": 3.2,
+   "gear": "Long gun down the keel; two drone bays",
+   "deck_w": 0.4,
+   "color": "#d8b25a",
+   "desc": "Corvane dreadnought: a dagger of stacked decks built round one gun as long as most ships. Four turrets see to everything the gun is not pointed at.",
+   "value": 1650000,
+   "hours": 30.0
+  },
+  {
+   "key": "turbot",
+   "name": "Turbot",
+   "brand": "Tidewright Yards",
+   "cls": "M",
+   "tier": 2,
+   "role": "Smuggler",
+   "price": 260000,
+   "hp": 2.6,
+   "shield": 2.2,
+   "regen": 1.1,
+   "cargo": 95,
+   "spd": 1.3,
+   "mass": 26,
+   "thrust": 2.9,
+   "turn": 4.0,
+   "mining": 0.6,
+   "tractor": 1.1,
+   "scan": 1.1,
+   "fuel": 1.3,
+   "guns": [
+    "M",
+    "M"
+   ],
+   "turrets": [
+    "M"
+   ],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.3,
+   "energy": 1.35,
+   "gear": "Hidden hold (14) that scans can't see; three containers on the rim",
+   "hidden": 14,
+   "deck_w": 0.4,
+   "color": "#2fc3ae",
+   "desc": "Tidewright runabout with too much engine: a flat round hull, two stubby prongs, a cockpit hung out on the side and a hold the paperwork leaves out.",
+   "value": 185000,
+   "hours": 4.0
+  },
+  {
+   "key": "scythe",
+   "name": "Scythe",
+   "brand": "Umbra Works x WarTech Arms",
+   "cls": "M",
+   "tier": 2,
+   "role": "Raider",
+   "price": 280000,
+   "hp": 3.2,
+   "shield": 2.0,
+   "regen": 1.0,
+   "cargo": 40,
+   "spd": 1.3,
+   "mass": 25,
+   "thrust": 3.1,
+   "turn": 3.9,
+   "mining": 0.6,
+   "tractor": 1.5,
+   "scan": 1.2,
+   "fuel": 1.1,
+   "guns": [
+    "L",
+    "M",
+    "M"
+   ],
+   "turrets": [],
+   "mounts": 3,
+   "drones": 0,
+   "cool": 1.4,
+   "energy": 1.4,
+   "gear": "Armoured wings; boarding hooks",
+   "deck_w": 0.4,
+   "color": "#d8d2c0",
+   "desc": "A black raider with bone on every edge and two lit eyes over a beak. Umbra says WarTech built it. WarTech says Umbra did. Both will sell you one.",
+   "value": 225000,
+   "hours": 4.3
+  },
+  {
+   "key": "sirocco",
+   "name": "Sirocco",
+   "brand": "Halcyon Coachworks",
+   "cls": "S",
+   "tier": 2,
+   "role": "Luxury racer",
+   "price": 49000,
+   "hp": 1.0,
+   "shield": 1.6,
+   "regen": 1.5,
+   "cargo": 6,
+   "spd": 1.58,
+   "mass": 9,
+   "thrust": 1.7,
+   "turn": 5.6,
+   "mining": 0.6,
+   "tractor": 1.0,
+   "scan": 1.2,
+   "fuel": 1.3,
+   "guns": [
+    "S",
+    "S"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.1,
+   "energy": 1.2,
+   "gear": "Long tanks in the wing tips",
+   "deck_w": 0.4,
+   "color": "#d8464f",
+   "desc": "Halcyon racer drawn as one crescent of crimson wing round a slim ivory hull. It wins often, and is late to the prize giving on purpose.",
+   "value": 42000,
+   "hours": 1.7
+  },
+  {
+   "key": "katar",
+   "name": "Katar",
+   "brand": "WarTech Arms",
+   "cls": "S",
+   "tier": 1,
+   "role": "Strike fighter",
+   "price": 55000,
+   "hp": 1.4,
+   "shield": 1.4,
+   "regen": 1.2,
+   "cargo": 4,
+   "spd": 1.35,
+   "mass": 11,
+   "thrust": 1.8,
+   "turn": 5.2,
+   "mining": 0.6,
+   "tractor": 0.8,
+   "scan": 1.0,
+   "fuel": 0.9,
+   "guns": [
+    "M",
+    "M"
+   ],
+   "turrets": [],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.35,
+   "energy": 1.3,
+   "gear": "Wings that slide open in a fight",
+   "deck_w": 0.4,
+   "color": "#c8323a",
+   "desc": "WarTech strike fighter, shut like a fist until somebody shoots. Then both wings slide out on their rails and let the heat go.",
+   "value": 51000,
+   "hours": 1.9
+  },
+  {
+   "key": "glaive",
+   "name": "Glaive",
+   "brand": "WarTech Arms",
+   "cls": "S",
+   "tier": 1,
+   "role": "Dogfighter",
+   "price": 55000,
+   "hp": 1.1,
+   "shield": 1.2,
+   "regen": 1.3,
+   "cargo": 4,
+   "spd": 1.45,
+   "mass": 10,
+   "thrust": 1.7,
+   "turn": 6.4,
+   "mining": 0.6,
+   "tractor": 0.8,
+   "scan": 1.0,
+   "fuel": 0.9,
+   "guns": [
+    "S",
+    "S",
+    "S",
+    "S"
+   ],
+   "turrets": [],
+   "mounts": 4,
+   "drones": 0,
+   "cool": 1.2,
+   "energy": 1.25,
+   "gear": "Wings that scissor apart in a fight",
+   "deck_w": 0.4,
+   "color": "#c8323a",
+   "desc": "WarTech dogfighter with two blades a side stacked on one great pivot. In a fight they scissor apart, a gun on the end of each.",
+   "value": 52000,
+   "hours": 1.9
   }
  ],
  "UNITS": [
@@ -10124,6 +10728,34 @@
    "hint": "Earn a Gaff: finish raids, heists and smuggling runs."
   },
   {
+   "key": "ship_cantor",
+   "cat": "ships",
+   "title": "Cantor",
+   "text": "Every Cantor has a note of its own, and dock crews who have worked at Crossroads long enough can tell you who is landing with their eyes shut. Pilots say the ship corrects them when they hum flat.",
+   "hint": "Earn a Cantor: become Kin of the Oruun."
+  },
+  {
+   "key": "ship_chorale",
+   "cat": "ships",
+   "title": "Chorale",
+   "text": "The Oruun crossed the dark behind rings like this one, small ships tucked in close and everybody singing to keep the shield up. They still fly them half empty, in case somebody needs the room.",
+   "hint": "Earn a Chorale: become Kin of the Oruun."
+  },
+  {
+   "key": "ship_samara",
+   "cat": "ships",
+   "title": "Samara",
+   "text": "The Thessil lay one down the week a pilot is born. It is ready to fly at about the same time the pilot is, and neither likes to be rushed.",
+   "hint": "Earn a Samara: become Kin of the Thessil."
+  },
+  {
+   "key": "ship_arbour",
+   "cat": "ships",
+   "title": "Arbour",
+   "text": "Haulers laugh at the glasshouse until they smell the galley. An Arbour has never once arrived with its crew in a bad mood, and nobody can say the same of a Packhorse.",
+   "hint": "Earn an Arbour: become Kin of the Thessil."
+  },
+  {
    "key": "ship_starling",
    "cat": "ships",
    "title": "Umbra Starling",
@@ -10467,6 +11099,90 @@
    "hint": "Own or inspect the Aurelia."
   },
   {
+   "key": "ship_merlin",
+   "cat": "ships",
+   "title": "Umbra Merlin",
+   "text": "One line, nose to wing tip, drawn in a single afternoon and never corrected. Merlin pilots duel by appointment, and the other side is seldom told.",
+   "hint": "Own or inspect the Merlin."
+  },
+  {
+   "key": "ship_goshawk",
+   "cat": "ships",
+   "title": "Umbra Goshawk",
+   "text": "Boarding crews have walked across a Goshawk's back admiring the inlay. The circle is a pair of doors, and the turret underneath can hear footsteps.",
+   "hint": "Own or inspect the Goshawk."
+  },
+  {
+   "key": "ship_gyrfalcon",
+   "cat": "ships",
+   "title": "Umbra Gyrfalcon",
+   "text": "Umbra builds no battleships and has said so in writing. The letter came from a very large, very dark room with four guns.",
+   "hint": "Own or inspect the Gyrfalcon."
+  },
+  {
+   "key": "ship_buckler",
+   "cat": "ships",
+   "title": "WarTech Buckler",
+   "text": "The emitter was meant for a gunship. Somebody drew a fighter round it, and the escort wings have refused to give it back.",
+   "hint": "Own or inspect the Buckler."
+  },
+  {
+   "key": "ship_mace",
+   "cat": "ships",
+   "title": "WarTech Mace",
+   "text": "Four guns, all pointing at whatever annoyed it. The bow is rated for contact, and the log books suggest it gets plenty.",
+   "hint": "Own or inspect the Mace."
+  },
+  {
+   "key": "ship_claymore",
+   "cat": "ships",
+   "title": "WarTech Claymore",
+   "text": "Two hands to swing, the yard says, meaning two crews. The command deck sits where the grip would be, and looks down the whole length of the blade.",
+   "hint": "Own or inspect the Claymore."
+  },
+  {
+   "key": "ship_margrave",
+   "cat": "ships",
+   "title": "Corvane Margrave",
+   "text": "The gun came first. Corvane then asked how much ship it would take to point it, and the answer had a chapel, a ballroom and four turrets.",
+   "hint": "Own or inspect the Margrave."
+  },
+  {
+   "key": "ship_turbot",
+   "cat": "ships",
+   "title": "Tidewright Turbot",
+   "text": "Flat, round and hard to pick up, like the fish. Every Turbot has made some famous run in record time, and no two pilots agree which.",
+   "hint": "Own or inspect the Turbot."
+  },
+  {
+   "key": "ship_scythe",
+   "cat": "ships",
+   "title": "Scythe",
+   "text": "Crews paint the edges white so that each other can see them. Everyone else sees two red windows and does the arithmetic.",
+   "hint": "Own or inspect the Scythe."
+  },
+  {
+   "key": "ship_sirocco",
+   "cat": "ships",
+   "title": "Halcyon Sirocco",
+   "text": "Halcyon's drawing office gave the wing to its oldest coachbuilder with a pencil and no ruler. The wind tunnel asked for no changes, which had never happened.",
+   "hint": "Own or inspect the Sirocco."
+  },
+  {
+   "key": "ship_katar",
+   "cat": "ships",
+   "title": "WarTech Katar",
+   "text": "The wings were meant to open for cooling. Test pilots reported that the other side tended to leave when they did, and the brochure was rewritten.",
+   "hint": "Own or inspect the Katar."
+  },
+  {
+   "key": "ship_glaive",
+   "cat": "ships",
+   "title": "WarTech Glaive",
+   "text": "Four guns on four blades on two pivots. The hangar crew's manual begins with a drawing of where not to stand.",
+   "hint": "Own or inspect the Glaive."
+  },
+  {
    "key": "sys_kepler",
    "cat": "places",
    "title": "Kepler Reach",
@@ -10754,6 +11470,13 @@
    "hint": "Visit a magnetic world."
   },
   {
+   "key": "site_fermata",
+   "cat": "places",
+   "title": "The Fermata",
+   "text": "The home ship the Oruun and the Thessil built together, parked for good past the rocks at Crossroads. She has no guns and no owner, and anybody may dock. A fermata is the mark over a note that says: hold this one for as long as it needs. Her lamp and her garden each have a story, and each race tells its own to a Partner.",
+   "hint": "Fly out past the rocks at Crossroads."
+  },
+  {
    "key": "site_relay",
    "cat": "places",
    "title": "Comms relays",
@@ -10969,6 +11692,76 @@
    "title": "Meteor storms",
    "text": "Fields of fast debris sweeping through open space. They batter hulls and blind scanners, and when they pass they leave rich rock in their wake.",
    "hint": "Ride out a meteor storm."
+  },
+  {
+   "key": "thr_wild_ice",
+   "cat": "threats",
+   "title": "Animals of the Ringwater",
+   "text": "Frost sprats swim in schools and glass char in pairs, clear enough to read a dial through. The sleet pike hunts them both, and any small ship that sits too close for too long. Pike hide makes good armour.",
+   "hint": "Meet a herd near a frozen or temperate world."
+  },
+  {
+   "key": "thr_wild_gas",
+   "cat": "threats",
+   "title": "Animals of the Cloudtops",
+   "text": "Cloud bream graze where a giant's weather leaks into space. Lantern squid leave a cloud of ink and are gone. Shoot a jet marlin and it will turn round and put its bill through your hull.",
+   "hint": "Meet a herd near a gas giant or a toxic world."
+  },
+  {
+   "key": "thr_wild_hot",
+   "cat": "threats",
+   "title": "Animals of the Emberwater",
+   "text": "Cinder carp and slag crabs live off warm dust and wear it as a shell. A kiln gurnard stokes itself when it is hurt and spits what it has.",
+   "hint": "Meet a herd near a volcanic, desert or metal world."
+  },
+  {
+   "key": "thr_wild_veil",
+   "cat": "threats",
+   "title": "Animals of the Veil",
+   "text": "Silkfins and bell drifters live where space itself is a little wrong. Drifters sting everything round them when touched. Choir eels do the same without being touched.",
+   "hint": "Meet a herd near a crystal, magnetic or anomalous world."
+  },
+  {
+   "key": "thr_wild_wreck",
+   "cat": "threats",
+   "title": "Animals of the dead ships",
+   "text": "Rivet biters eat hull plate, cable gar sleep in the ducts, and the lamplighter hangs a light in the dark for whoever comes to see. Look in debris fields.",
+   "hint": "Meet the herd that lives in a debris field."
+  },
+  {
+   "key": "thr_wild_rime",
+   "cat": "threats",
+   "title": "Old Rime",
+   "text": "A pike that never stopped growing, older than the first station, with ice on its back you could land on. It throws the ice. A giant leaves you be until you shoot it.",
+   "hint": "Find the giant of a cold world."
+  },
+  {
+   "key": "thr_wild_cock",
+   "cat": "threats",
+   "title": "The Weathercock",
+   "text": "Pilots over gas giants steer by it: where it points, the storm goes. When it is angry the lightning comes to where you are, so do not be there.",
+   "hint": "Find the giant of a cloudy world."
+  },
+  {
+   "key": "thr_wild_furnace",
+   "cat": "threats",
+   "title": "Old Furnace",
+   "text": "It swallowed a smelter once, they say, and has kept it lit. It leaves burning coals behind it and does not hurry.",
+   "hint": "Find the giant of a hot world."
+  },
+  {
+   "key": "thr_wild_bride",
+   "cat": "threats",
+   "title": "The Bride",
+   "text": "A long white veil, seen at the edge of crystal worlds. Her rings of light each have one gap. Fly through it.",
+   "hint": "Find the giant of a strange world."
+  },
+  {
+   "key": "thr_wild_master",
+   "cat": "threats",
+   "title": "The Harbourmaster",
+   "text": "It wears what is left of the ships that came to look at its lamp. When its mouth opens, everything goes in. Turn away from it and burn.",
+   "hint": "Find the giant that lives among wrecks."
   },
   {
    "key": "thr_reactor",
@@ -11654,6 +12447,105 @@
    "foe": "husk",
    "faction": "",
    "desc": "A mast in the deep sand of Pithead, bound in Vharr growth. It sings to nobody, all day, in forty stolen voices."
+  },
+  {
+   "key": "cold_frame",
+   "story": true,
+   "name": "Cold Frame",
+   "body": "cutpurse",
+   "planet": "cutpurse",
+   "kind": "camp",
+   "seed": 61204,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "ash",
+   "ptype": "volcanic",
+   "ore": 1,
+   "foe": "bandit",
+   "faction": "",
+   "house": "vx_lm_greenhouse",
+   "props": [
+    [
+     "vx_dec_greenhouse",
+     -9.5,
+     -4.5,
+     1.2,
+     50,
+     40
+    ],
+    [
+     "vx_dec_greenhouse",
+     9.5,
+     -4.5,
+     1.2,
+     50,
+     40
+    ],
+    [
+     "vx_fm_bed_green",
+     -5.0,
+     5.5,
+     1.0,
+     100,
+     24
+    ],
+    [
+     "vx_fm_bed_green_v2",
+     6.5,
+     5.5,
+     1.0,
+     100,
+     24
+    ]
+   ],
+   "desc": "Pirate greenhouses in the ash of Cutpurse. The heat is free, and so, as far as the pirates are concerned, are the growers."
+  },
+  {
+   "key": "first_garden",
+   "story": true,
+   "name": "The First Garden",
+   "body": "maw",
+   "planet": "maw",
+   "kind": "crash",
+   "seed": 77310,
+   "pads": 1,
+   "max_cls": "L",
+   "law": "lawless",
+   "biome": "temperate",
+   "ground": "sand",
+   "ptype": "metallic",
+   "ore": 0,
+   "foe": "husk",
+   "faction": "",
+   "props": [
+    [
+     "vx_fm_sick",
+     -8.0,
+     7.5,
+     1.0,
+     100,
+     24
+    ],
+    [
+     "vx_fm_sick",
+     1.0,
+     9.0,
+     1.0,
+     100,
+     24
+    ],
+    [
+     "vx_fm_shoot",
+     9.0,
+     5.5,
+     1.0,
+     24,
+     14
+    ]
+   ],
+   "desc": "A Thessil garden ship that never got off the ground, on the bare plain of the world the Vharr call Maw."
   }
  ],
  "MOONS": [
@@ -16173,6 +17065,22 @@
    "home": "kepler",
    "title": "Customs Commissioner",
    "line": "Runs every Concord inspector. Honest declarations buy her goodwill; lies are remembered."
+  },
+  "solune": {
+   "name": "Envoy Solune",
+   "role": "guide",
+   "side": "oruun",
+   "home": "crossroads",
+   "title": "Envoy of the Oruun",
+   "line": "Speaks for five ships that arrived. Hums between sentences and does not notice."
+  },
+  "imbry": {
+   "name": "Envoy Imbry",
+   "role": "guide",
+   "side": "thessil",
+   "home": "crossroads",
+   "title": "Envoy of the Thessil",
+   "line": "Forty years a healer, then an envoy. Will ask if you have eaten before asking why you came."
   },
   "vosk": {
    "name": "High Banner Grenna Vosk",
@@ -22843,6 +23751,537 @@
      "news": "Settlers of Barrow Hill move to new land on Mercato, a gift of the Charter Board. The Board says the old hill was, and always has been, a hill.",
      "flag": "board_covered",
      "result": "The settlers signed. They have good land, the Charter Board has its secret, and you have its money."
+    }
+   ]
+  },
+  "open_song": {
+   "name": "The Open Song",
+   "who": "solune",
+   "side": "oruun",
+   "need": 0,
+   "kith": "oruun",
+   "pitch": "The Oruun and the Thessil built a home ship together, the Fermata, and her lamp has never lit. Envoy Solune thinks it needs a pair of human ears.",
+   "steps": [
+    {
+     "kind": "attune",
+     "at": "crossroads",
+     "foe": "",
+     "tier": 0,
+     "name": "Out of tune",
+     "text": "Fly slowly round the Fermata off %s with Glimmer, and hold still wherever her hull hums wrong",
+     "brief": "You have seen her, parked out past the rocks. We built her with the Thessil, and she is finished, and she is not alive. An Oruun ship lights her own lamp when she is in tune. Something in her is sour. We have listened so long that we can no longer hear it. Would you?",
+     "start": [
+      [
+       "Lampkeeper Osha",
+       "Fermata",
+       "Oh, you're the pilot! Fly slowly, please. If you go fast all you'll hear is you."
+      ],
+      [
+       "Lampkeeper Osha",
+       "Fermata",
+       "Glimmer hums along with whatever is wrong. Follow it, and when it gets excited, hold still. It'll do the rest."
+      ]
+     ],
+     "done": [
+      [
+       "Lampkeeper Osha",
+       "Fermata",
+       "She rings! All the way down, I felt it in my feet! So why is it still dark in here?"
+      ],
+      [
+       "solune",
+       "Oruun Quarter",
+       "Because she knows the song now, and the song has a hole in it. There is a verse we lost. I had hoped it was only the hull."
+      ]
+     ]
+    },
+    {
+     "kind": "talk",
+     "mother": "ship:rust",
+     "foe": "",
+     "tier": 0,
+     "name": "The cook's verse",
+     "npc": "fermata_cook",
+     "npc_name": "Cook Oreth",
+     "text": "Dock with Old Thunder and find the Oruun family who still know the missing verse",
+     "brief": "When we came here one family did not stop at Crossroads. They went on, to the Rustbanner Clans, and they cook there now. The Clans call us Hummers and do not like visitors who want things. So do not take anything, please. Trade for it.",
+     "start": [
+      [
+       "solune",
+       "Oruun Quarter",
+       "Ask for Oreth, in the dry dock. Old Thunder's guns will let you by: I asked them nicely, and then I sent soup."
+      ]
+     ],
+     "stops": [
+      {
+       "key": "harrow",
+       "name": "Sten Harrow",
+       "fl": 0,
+       "x": 26.4,
+       "y": 29.6,
+       "look": [
+        "person",
+        "engineer"
+       ],
+       "where": "The Foundry",
+       "lines": [
+        "Quartermaster. You're here about my cook. Everyone who comes here about my cook wants to take my cook.",
+        "That family's fed this ship for eleven years. Nobody lays a hand on them, and nobody walks off with what's theirs. That's how it works here."
+       ],
+       "ask": {
+        "who": "Sten Harrow",
+        "frm": "Old Thunder, foundry",
+        "side": "rust",
+        "line": "You want a song off my deck. Fair enough. What does my deck get?",
+        "options": [
+         {
+          "label": "The whole song, when it's finished",
+          "text": "Old Thunder's galley hears it first, before Crossroads does. The Clans like being first.",
+          "vote": 1,
+          "stand": {
+           "rust": 4
+          },
+          "say": "First. Before the Hummers themselves? Ha! Go on down. Mind the wet floor."
+         },
+         {
+          "label": "A shift in the scrap line",
+          "text": "You work it off, elbow to elbow with the dockers. The Clans like that too.",
+          "vote": 1,
+          "stand": {
+           "rust": 6
+          },
+          "say": "You'd get your hands dirty for a tune? Huh. Grab some gloves on the way back, then. Go and see the cook."
+         }
+        ]
+       }
+      },
+      {
+       "key": "nettle",
+       "name": "Nettle",
+       "fl": 0,
+       "x": 47.0,
+       "y": 26.2,
+       "look": [
+        "person",
+        "smuggler"
+       ],
+       "where": "Scrap Row",
+       "after": 1,
+       "lines": [
+        "You're looking for the verse? I know the verse! Everybody my age knows it. Oreth sings it when the bread's in.",
+        "It goes hm, hm-hm, then there's a bit like a door closing. I always thought it was about bread."
+       ]
+      },
+      {
+       "key": "oreth",
+       "name": "Cook Oreth",
+       "fl": 0,
+       "x": 30.6,
+       "y": 44.0,
+       "look": [
+        "oruun",
+        "elder"
+       ],
+       "where": "Dry dock",
+       "after": 2,
+       "lines": [
+        "Solune sent you. Of course. I have been waiting eleven years for somebody to ask, and I was going to be very angry with them.",
+        "It was my grandmother's verse. We thought you all remembered it. We thought you had left it out because we left.",
+        "Tell them it is about closing the kitchen door quietly, because somebody is asleep. Here. I will sing it once. No, sit down first. Eat something."
+       ]
+      }
+     ],
+     "done": [
+      [
+       "solune",
+       "Oruun Quarter",
+       "It was about a door. We have written whole books about that gap, friend. It was about a kitchen door."
+      ],
+      [
+       "solune",
+       "Oruun Quarter",
+       "Oreth's children are flying here to teach it to the choir. I am going to clean my house."
+      ]
+     ]
+    },
+    {
+     "kind": "aboard",
+     "at": "free_port",
+     "foe": "",
+     "tier": 1,
+     "name": "Held for ransom",
+     "place": "The Tin Whistle",
+     "job": "hostage",
+     "held": "bandit",
+     "race": "oruun",
+     "names": [
+      "Oreth's eldest",
+      "Oreth's youngest",
+      "Their pilot"
+     ],
+     "text": "Board the pirates' den off %s, find Oreth's children with Glimmer and cut them loose",
+     "brief": "They did not arrive. There was a message instead, with a number in it. Pirates took their skiff in the lanes and towed it into a hollow rock. I will pay the number if you tell me to. But I have read it four times, and I do not believe the people who wrote it can count.",
+     "start": [
+      [
+       "solune",
+       "Oruun Quarter",
+       "Take Glimmer. It will lean towards them, it always does. And take the cutter: whatever they are locked behind, it has a note."
+      ]
+     ],
+     "done": [
+      [
+       "Oreth's youngest",
+       "Your ship",
+       "We sang the whole time. They hated it. One of them asked us to stop, and then he asked how the second part goes."
+      ],
+      [
+       "solune",
+       "Oruun Quarter",
+       "They are safe, they are loud, and they have eaten everything in my kitchen. Thank you. I will say it better when I can."
+      ]
+     ]
+    },
+    {
+     "kind": "vigil",
+     "at": "crossroads",
+     "foe": "pirates",
+     "tier": 2,
+     "name": "The last line",
+     "text": "Keep pirates away from the Fermata, off %s, while the choir finishes the song beside her",
+     "brief": "It is ready. All of it but one line. We sing it to her tonight, outside, where she can feel it. And the people from the Tin Whistle are coming, all of them, because they have been told what a lit lamp would be worth. We do not carry guns, partner. We carry on. Will you stand with us?",
+     "start": [
+      [
+       "Lampkeeper Osha",
+       "Fermata",
+       "I've polished it again. Just in case. Third time today."
+      ],
+      [
+       "solune",
+       "Beside the Fermata",
+       "Sing with us if you can. It keeps them safe, and you are not as flat as you think."
+      ]
+     ],
+     "done": [
+      [
+       "Lampkeeper Osha",
+       "Fermata",
+       "Something moved! In the glass! Nobody breathe!"
+      ]
+     ]
+    }
+   ],
+   "ending": {
+    "who": "solune",
+    "frm": "Beside the Fermata",
+    "side": "oruun",
+    "line": "Every singer adds one note of their own, and the last line is always left for a guest. We have never had a guest stay this long. What should she say, partner, to every ship that ever sees her light?"
+   },
+   "finale": [
+    {
+     "label": "Welcome. Come in",
+     "text": "A greeting. She sings it to every ship that comes up the lane.",
+     "stand": {
+      "oruun": 60
+     },
+     "deeds": {
+      "solune": "Wrote the last line of the Open Song, a welcome"
+     },
+     "flag": "song_welcome",
+     "after": [
+      [
+       "Lampkeeper Osha",
+       "Fermata",
+       "It's lit. It's LIT. She's humming it, can you hear her? Come in, come in, come in. Oh, I need to sit down."
+      ]
+     ],
+     "news": "A light has come on at Crossroads. The Oruun and Thessil home ship, the Fermata, lit her lamp last night, and pilots thirty minutes out say they could hear her humming.",
+     "result": "You gave the song its last line, a welcome. The Fermata's lamp is lit."
+    },
+    {
+     "label": "We remember you",
+     "text": "A remembrance, for everyone who didn't get this far.",
+     "stand": {
+      "oruun": 60
+     },
+     "deeds": {
+      "solune": "Wrote the last line of the Open Song, a remembrance"
+     },
+     "flag": "song_remember",
+     "after": [
+      [
+       "Lampkeeper Osha",
+       "Fermata",
+       "It's lit. She's singing it very quietly. Nobody up here is saying anything. I don't think we need to."
+      ]
+     ],
+     "news": "A light has come on at Crossroads. The Oruun and Thessil home ship, the Fermata, lit her lamp last night. Ships in the lanes dimmed their own as they went by.",
+     "result": "You gave the song its last line, a remembrance. The Fermata's lamp is lit."
+    },
+    {
+     "label": "Mind the kitchen door",
+     "text": "A joke. It's also, when you think about it, about somebody being asleep and safe.",
+     "stand": {
+      "oruun": 60
+     },
+     "deeds": {
+      "solune": "Wrote the last line of the Open Song, and it is a joke"
+     },
+     "flag": "song_joke",
+     "after": [
+      [
+       "Lampkeeper Osha",
+       "Fermata",
+       "It's lit! It's lit, and the whole choir's laughing, and I think SHE'S laughing! She's off the beat! She's perfect!"
+      ],
+      [
+       "solune",
+       "Beside the Fermata",
+       "Oreth will tell this story for the rest of their life. So will I."
+      ]
+     ],
+     "news": "A light has come on at Crossroads. The Oruun and Thessil home ship, the Fermata, lit her lamp last night, and asks all visitors to mind the kitchen door.",
+     "result": "You gave the song its last line, a joke. The Fermata's lamp is lit."
+    }
+   ]
+  },
+  "first_bloom": {
+   "name": "First Bloom",
+   "who": "imbry",
+   "side": "thessil",
+   "need": 0,
+   "kith": "thessil",
+   "pitch": "Nothing has ever flowered in the garden aboard the Fermata, the home ship the Thessil built with the Oruun. Envoy Imbry wants somebody to come and look at it with them.",
+   "steps": [
+    {
+     "kind": "talk",
+     "mother": "home:fermata",
+     "foe": "",
+     "tier": 0,
+     "name": "House call",
+     "npc": "fermata_garden",
+     "npc_name": "Envoy Imbry",
+     "text": "Dock with the Fermata off Crossroads, walk the garden with Imbry and look after what is sick",
+     "brief": "I'm going to ask you for something silly. Come for a walk. There's a garden on the Fermata, four years old, all buds, and it won't open. I've been a healer all my life and I don't know what hurts. Two pairs of eyes, that's all. Wear shoes you don't mind.",
+     "start": [
+      [
+       "imbry",
+       "The Glasshouse, Crossroads",
+       "I'll go ahead and put the kettle on. She's the big quiet one past the rocks. You can't miss her, she's very bad at hiding."
+      ]
+     ],
+     "stops": [
+      {
+       "key": "imbry",
+       "name": "Envoy Imbry",
+       "fl": 0,
+       "x": 30.6,
+       "y": 25.4,
+       "look": [
+        "thessil",
+        ""
+       ],
+       "where": "By the lamp",
+       "lines": [
+        "You came! Good. Look at it all. It's healthy, it's fed, it has music twice a day. And nothing. Not one flower.",
+        "There's a bed up in the nursery that's gone grey. Go and sit with it for a minute, would you? You have the Bloom with you. Let it breathe."
+       ]
+      },
+      {
+       "key": "bed",
+       "name": "The grey bed",
+       "fl": 0,
+       "x": 40.0,
+       "y": 21.6,
+       "look": [
+        "tend",
+        ""
+       ],
+       "where": "The Nursery",
+       "after": 1,
+       "lines": [
+        "(The leaves lift a little, and turn, all of them together, as if they were looking for somebody.)"
+       ]
+      },
+      {
+       "key": "brindle",
+       "name": "Gardener Brindle",
+       "fl": 0,
+       "x": 23.5,
+       "y": 4.4,
+       "look": [
+        "none",
+        ""
+       ],
+       "where": "The Seed Room",
+       "after": 2,
+       "lines": [
+        "They all turned? The same way? Oh. Oh no. Oh, I'm an idiot. They're LONELY.",
+        "A thing like this only flowers near another of its kind. We had more. We gave them away, when we first came here. To every ship that helped us. As a thank-you!",
+        "Eleven cuttings. I wrote them all down, look. Most of these ships are gone now. Most of them."
+       ]
+      }
+     ],
+     "done": [
+      [
+       "imbry",
+       "The Fermata",
+       "So it isn't sick. It's homesick. I should have known, I see that one in the mirror. We have to find it some family, friend."
+      ]
+     ]
+    },
+    {
+     "kind": "aboard",
+     "at": "haven",
+     "foe": "",
+     "tier": 1,
+     "name": "The one that lived",
+     "place": "The Good Neighbour",
+     "job": "clear",
+     "held": "husk",
+     "text": "Go aboard the Good Neighbour, adrift off %s, and clear the blight out of her garden",
+     "brief": "Ten of the eleven are gone. I've made the calls, and some of them were hard. But there was a freighter called the Good Neighbour, and her last captain wrote that the cutting had grown right through the mess hall and the crew ate under it. She's adrift now. Something's living in her that shouldn't be.",
+     "start": [
+      [
+       "Gardener Brindle",
+       "The Fermata",
+       "If it's still alive it'll be somewhere warm. By the reactor, or the kitchen. Please don't step on it. Sorry. I know you wouldn't."
+      ]
+     ],
+     "done": [
+      [
+       "Gardener Brindle",
+       "The Fermata",
+       "It's ENORMOUS. Look at it, it's got a spoon grown into it! You brought a piece? You brought a piece with the spoon!"
+      ],
+      [
+       "imbry",
+       "The Glasshouse, Crossroads",
+       "Twenty years in the dark, full of blight, and it kept a hand on the kitchen table. I'm not crying. Yes, I am. It's all right."
+      ]
+     ]
+    },
+    {
+     "kind": "land",
+     "at": "outlaw_port",
+     "foe": "",
+     "tier": 1,
+     "name": "Stolen green",
+     "site": "cold_frame",
+     "job": "rescue",
+     "race": "thessil",
+     "text": "Land at Cold Frame on Cutpurse and bring out the growers the pirates are keeping there",
+     "brief": "Something odd. There's fresh fruit in the market at Gallows Rock, and it's ours. Not bought. Grown, by hands I trained. Three of my growers went missing in the spring, and everyone told me people wander off. My people don't wander off. They put down roots.",
+     "start": [
+      [
+       "imbry",
+       "The Glasshouse, Crossroads",
+       "They'll be frightened, and they'll want to bring the seedlings. Let them. You won't win that one anyway."
+      ]
+     ],
+     "done": [
+      [
+       "Osier",
+       "Your ship",
+       "We'd planted the exit. A row of beans, all the way to the fence. Another month and we'd have climbed out. But thank you, this was faster."
+      ],
+      [
+       "Osier",
+       "Your ship",
+       "They have one of the cuttings! The pirates! They never knew what it was. They used it to prop a door open. It's on my lap."
+      ]
+     ]
+    },
+    {
+     "kind": "land",
+     "at": "vharr_gate",
+     "foe": "",
+     "tier": 2,
+     "name": "A handful of home",
+     "site": "first_garden",
+     "job": "salvage",
+     "quiet": true,
+     "wild": 1,
+     "parts": [
+      "Soil from the first tray",
+      "Soil from the second tray",
+      "Soil from the deep tray",
+      "Soil from the broken tray"
+     ],
+     "box": "The soil under the hull",
+     "text": "Slip past the Vharr to Maw, land by the first garden ship and bring home a handful of soil",
+     "brief": "It has company now, and it's thinking about it. I can tell. There's one thing left that I know how to give it. The Vharr call the world Maw. We called it Home, which I admit isn't very original. There's a garden ship there that never got off the ground. The soil in her trays is the last of ours.",
+     "start": [
+      [
+       "imbry",
+       "The Glasshouse, Crossroads",
+       "Don't fight anyone. Please. There's nothing left there to win. Land quietly, fill your pockets, come home."
+      ],
+      [
+       "imbry",
+       "The Glasshouse, Crossroads",
+       "I was nine when we left. I remember it smelled of rain. Tell me if it still does."
+      ]
+     ],
+     "done": [
+      [
+       "imbry",
+       "The Glasshouse, Crossroads",
+       "You've gone quiet. What is it? What did you find?"
+      ]
+     ]
+    }
+   ],
+   "ending": {
+    "who": "imbry",
+    "frm": "The Glasshouse, Crossroads",
+    "side": "thessil",
+    "line": "A shoot? A green one? In the soil under the hull? Everybody said that world was dead. I said it. I stood up in front of people and said it. Friend, you're the one who's standing there. What do we do?"
+   },
+   "finale": [
+    {
+     "label": "Bring the shoot home",
+     "text": "It grows up among family, in the garden aboard the Fermata. The flowers come up gold.",
+     "stand": {
+      "thessil": 60
+     },
+     "deeds": {
+      "imbry": "Carried the last shoot of the Thessil home world to the Fermata"
+     },
+     "flag": "bloom_gold",
+     "after": [
+      [
+       "Gardener Brindle",
+       "The Fermata",
+       "They're opening. All of them. All at once, they're GOLD, nobody told me they'd be gold! Come and see! Come and see!"
+      ]
+     ],
+     "news": "The garden aboard the Fermata at Crossroads is in flower for the first time, and it is gold. The Thessil say the colour hasn't been seen since they lost their world.",
+     "result": "You brought the shoot home. The Fermata's garden is in bloom, and it is gold."
+    },
+    {
+     "label": "Leave it where it grew",
+     "text": "You bring only soil. The flowers come up pink, and the Thessil begin to talk about going back one day.",
+     "stand": {
+      "thessil": 60
+     },
+     "deeds": {
+      "imbry": "Found the Thessil home world alive, and left it that way"
+     },
+     "flag": "bloom_pink",
+     "after": [
+      [
+       "Gardener Brindle",
+       "The Fermata",
+       "They're opening! All of them! Pink, every single one, all the way to the stream! Oh, come and see!"
+      ],
+      [
+       "imbry",
+       "The Glasshouse, Crossroads",
+       "It isn't dead. I keep saying it out loud. We've started a list, you know, of what to pack. It'll take fifty years. We're very good at waiting for things to come up."
+      ]
+     ],
+     "news": "The garden aboard the Fermata at Crossroads is in flower for the first time. The Thessil have asked for old maps of the world the Vharr took from them, and won't say why, but they are smiling.",
+     "result": "You left the shoot where it grew. The Fermata's garden is in bloom, and the Thessil world isn't dead."
     }
    ]
   }

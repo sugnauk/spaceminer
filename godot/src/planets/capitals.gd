@@ -169,6 +169,7 @@ func sites() -> Array:
 			for w in Wilds.for_planet(g, si, wi, ground(str(p2.type))):
 				out.append(w)
 				by_key[str(w.key)] = w
+	load("res://src/planets/wild_plans.gd").give(out)
 	cache = {key: out}
 	return out
 

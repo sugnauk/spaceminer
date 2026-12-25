@@ -38,7 +38,6 @@ const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Adverts := preload("res://src/art/adverts.gd")
 const BaseDecor := preload("res://src/stations/base_decor.gd")
-const Folk := preload("res://src/onfoot/folk.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
@@ -65,7 +64,11 @@ const CargoScene := preload("res://src/stations/cargo_scene.gd")
 const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const BaseLook := preload("res://src/stations/base_look.gd")
+const Museum := preload("res://src/stations/museum_hall.gd")
+const MuseumUI := preload("res://src/stations/museum_ui.gd")
+const Bots := preload("res://src/stations/service_bots.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
+const CardTable := preload("res://src/broadside/table.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
@@ -109,6 +112,9 @@ var wwalls: Array = []          # [model, pos, order, angle] on the wood wall la
 var world: Node2D
 var fx: Node2D
 var bg: ColorRect
+var sky: Node2D                 # the space the base floats in, as a still picture
+var sky_drawn := 0
+var shafts: Array = []          # tiles in the narrow gaps between rooms, where no sky shows
 var hud
 var modal = null
 var mates = null                # your crew at home (crew_life.gd)
@@ -125,7 +131,7 @@ var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
 var walls: Array = []           # [model, pos, order, angle] on the themed wall layer
 var stations: Array = []        # {kind, p, room, label, i}
 var lamps: Array = []
-var npcs: Array = []            # {p, model, slot, face, t; people: job, do (folk.gd doing())}
+var npcs: Array = []            # {p, face, t, model, slot}, or a robot: {p, face, t, bot, busy} (service_bots.gd)
 var targets: Array = []         # {p, down, room}
 var bullets: Array = []
 var sparks: Array = []
@@ -181,6 +187,7 @@ var cut
 var ship_room := -1
 var cargo = null                # v0.190 the cargo bay's crates and drones (cargo_scene.gd)
 var cosy: Array = []           # v0.178 warm lamp pools: [pos, radius, colour, k]
+var museum = null               # the museum's hall (museum.gd)
 var tank = null                 # the fish tank in the armoury (fish_tank.gd)
 var tank_glow: Array = []       # its light on the room: an entry of cosy
 var close_up := 0.0            # 0..1: the camera leans in while you set the tank up
@@ -213,6 +220,10 @@ func setup(game, o := {}):
 	bg.color = Color("#04060a")
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
+	sky = Node2D.new()
+	sky.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	sky.draw.connect(draw_sky)
+	add_child(sky)
 	world = Node2D.new()
 	add_child(world)
 	under = Node2D.new()
@@ -361,6 +372,9 @@ func style(v, col: Color, k: float, lift := 0.0, walls_only := false):
 const ROOM_LIGHT := {"cargo": "soft", "hangar_s": "soft", "hangar_m": "soft", "hangar_l": "soft", "hangar_xl": "soft",
 	"hydro": "green", "reactor": "sodium", "lifesup": "cyan", "ops": "cyan", "range": "soft"}
 
+func rc_mid(rc: Rect2i) -> Vector2:
+	return (Vector2(rc.position) + Vector2(rc.size) * 0.5) * T
+
 func relight(th: Dictionary):
 	if tiles.is_empty():
 		return
@@ -375,6 +389,9 @@ func relight(th: Dictionary):
 	for r in rooms:
 		var rr: Rect2i = r.rect
 		var col: Color = cols.get(ROOM_LIGHT.get(str(r.key), ""), InteriorLight.WARM)
+		if str(r.key) == "museum":
+			lm.pool(rc_mid(rr), T * 18.0, museum.AIR[museum.look][0], museum.AIR[museum.look][1])
+			continue
 		var nx := maxi(1, roundi(rr.size.x / 5.0))
 		var ny := maxi(1, roundi(rr.size.y / 5.0))
 		for i in range(nx):
@@ -580,7 +597,10 @@ func seat_pair(r: Dictionary, x: float, y: float, north := false):
 func dress(r: Dictionary):
 	for q in BaseLook.pieces(look, str(r.key)):
 		var x := float(q[1])
-		add_piece(str(q[0]), at(r, x if x >= 0.0 else float((r.rect as Rect2i).size.x) + x, float(q[2])), int(r.slot))
+		var p := at(r, x if x >= 0.0 else float((r.rect as Rect2i).size.x) + x, float(q[2]))
+		add_piece(str(q[0]), p, int(r.slot))
+		if str(q[0]) == CardTable.TABLE:
+			add_station(CardTable.KEY, p + Vector2(0, 1.1 * T), r, CardTable.PROMPT)
 
 func add_station(kind: String, p: Vector2, r: Dictionary, label: String, i := 0):
 	stations.append({"kind": kind, "p": p, "room": int(r.get("id", -1)), "label": label, "i": i})
@@ -598,7 +618,7 @@ func station_label(s: Dictionary) -> String:
 	if str(s.get("what", "")) == "galley":
 		return "Galley: cook a meal"
 	return str({"seat": "Take the pilot seat", "bench": "Crafting bench", "cargo": "Cargo hold and crates", "storage": "Ship storage",
-		"bunk": "Rest in the bunk", "med_bed": "Med bay: heal up"}.get(str(s.kind), ""))
+		"bunk": "Rest in the bunk", "cards": CardTable.PROMPT, "med_bed": "Med bay: heal up"}.get(str(s.kind), ""))
 
 func build():
 	if g.get("loadout") != null:
@@ -654,6 +674,7 @@ func build():
 		var rr := Rect2(Vector2(q) * T, Vector2(T, T))
 		bounds_w = rr if first else bounds_w.merge(rr)
 		first = false
+	find_shafts()
 	depth = DeckDepth.new(self)
 	depth.plan_base()
 	# floors (baked per room) and walls round every edge
@@ -689,14 +710,25 @@ func build():
 func wood_room(r: Dictionary) -> bool:
 	if not hub:
 		return false
+	if str(r.key) == "museum":
+		return true
 	var w: Array = g.home.theme().get("wood", [])
 	return w.has(str(Home.WING_OF.get(str(r.key), "")))
+
+## The museum's hall, made when first asked for: its floor and walls come before the room.
+func hall(r: Dictionary):
+	if museum == null:
+		museum = Museum.new(self, r)
+	return museum
 
 ## One wall piece on the tile q (art/voxel/pipeline/walls.py): timber in a
 ## wood room, else the theme's panels, which differ from tile to tile.
 const WOOD_WALL := {"vx_bw_wall": "vx_at_wall_wood", "vx_bw_low": "vx_at_wall_wood_low", "vx_bw_side": "vx_at_wall_wood_low_side",
 	"vx_int_wall_back_window": "vx_at_wall_wood_window"}
 func add_wall(q: Vector2i, nm: String, p: Vector2, order: float, ang := 0.0):
+	if str(room_by_id[int(tiles[q])].key) == "museum":
+		wwalls.append([hall(room_by_id[int(tiles[q])]).nm("low" if nm == "vx_bw_low" else ("side" if nm == "vx_bw_side" else ("wall_pic" if posmod(q.x, 4) == 1 else "wall"))), p, order, ang])
+		return
 	if wood_room(room_by_id[int(tiles[q])]):
 		wwalls.append([Vary.tile(str(WOOD_WALL.get(nm, "vx_at_wall_wood")), q.x, q.y, 31), p, order, ang])
 		return
@@ -1072,7 +1104,7 @@ func build_workshop(r: Dictionary):
 	dress(r)
 	add_prop("vx_int_rack", at(r, 12.5, 0.6), rs, 0.0, Vector2(26, 12))
 	seat_pair(r, 13.4, 7.2, true)      # a break from the bench, out of the way
-	npcs.append({"p": at(r, 13.0, 3.6), "model": "folk", "job": "engineer", "do": "work", "slot": rs, "face": PI, "t": 1.5})
+	npcs.append({"p": at(r, 13.0, 3.6), "bot": "smith", "busy": true, "face": PI, "t": 1.5})
 	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 
 ## The crafting bench: two robot arms build what you queue (craft_bench.gd).
@@ -1136,7 +1168,7 @@ func build_garden(r: Dictionary):
 	add_station("galley", at(r, 1.6, 5.8), r, "Galley: cook meals from your greens")
 	add_prop("vx_at_planter", at(r, 1.9, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
 	seat_pair(r, 8.45, 6.3)
-	npcs.append({"p": at(r, 7.35, 3.0), "model": "folk", "job": "vendor", "do": "browse", "slot": rs, "face": 0.0, "t": 0.5})
+	npcs.append({"p": at(r, 7.35, 3.0), "bot": "grower", "busy": true, "face": 0.0, "t": 0.5})
 
 ## Lounge and trophies: the trophy pedestals down the west wall under a
 ## banner. To the east the seats are drawn up round the fire: a sofa facing
@@ -1167,13 +1199,13 @@ func build_lounge(r: Dictionary):
 func build_crew(r: Dictionary):
 	var rs := int(r.slot)
 	add_prop("vx_int_counter", at(r, 1.8, 1.3), rs, 0.0, Vector2(52, 16))
-	npcs.append({"p": at(r, 1.8, 0.6), "model": "folk", "job": "clerk", "do": "serve", "slot": rs, "face": PI * 0.5, "t": 0.0})
+	npcs.append({"p": at(r, 1.8, 0.6), "bot": "clerk", "busy": true, "face": PI * 0.5, "t": 0.0})
 	add_station("hire", at(r, 1.8, 2.3), r, "Hire hall: crew, haulers and drones")
 	for bx in [0.7, 2.2]:
 		add_prop("vx_int_bunk", at(r, bx, 5.6), rs, 0.0, Vector2(22, 46), 0.0, at(r, bx, 5.6).y + 20.0)
 	dress(r)
-	npcs.append({"p": at(r, 7.0, 6.0), "model": "folk", "job": "pilot", "do": "talk", "slot": NPC_SLOT, "face": 0.0, "t": 2.0})
-	npcs.append({"p": at(r, 8.1, 6.0), "model": "folk", "job": "dockhand", "do": "talk", "slot": rs, "face": PI, "t": 3.0})
+	npcs.append({"p": at(r, 7.0, 6.0), "bot": "dome", "face": 0.0, "t": 2.0})
+	npcs.append({"p": at(r, 8.1, 6.0), "bot": "porter", "face": PI, "t": 3.0})
 	add_prop("vx_at_bookshelf", at(r, 8.0, 0.4), rs, 0.0, Vector2(48, 12))      # v0.184
 	cosy.append([at(r, 8.0, 4.0), T * 2.4, InteriorLight.WARM, 0.9])
 	cosy.append([at(r, 1.8, 1.3), T * 1.6, InteriorLight.WARM, 0.6])
@@ -1209,6 +1241,8 @@ func build_obs(r: Dictionary):
 ## What you see through an observation deck's glass: deep space, drifting
 ## stars, the edge of the planet the base orbits, now and then a ship.
 func draw_under():
+	for q in shafts:
+		under.draw_rect(Rect2(Vector2(q) * T, Vector2(T, T)).grow(0.5), Color("#04060a"))
 	for vr in obs_views:
 		var rc: Rect2 = vr
 		if not visible_at(rc.get_center(), rc.size.x):
@@ -1306,7 +1340,8 @@ func build_common(r: Dictionary):
 	add_piece("vx_bh_drinks", at(r, 16.0, 0.6), rs)
 	add_prop("vx_at_art", at(r, 18.0, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
 	add_prop("vx_at_rug", at(r, 17.4, 6.1), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 17.4, 6.1).y)
-	add_piece("vx_bh_game", at(r, 17.4, 6.0), rs)
+	add_piece(CardTable.TABLE, at(r, 17.4, 6.0), rs)
+	add_station(CardTable.KEY, at(r, 17.4, 7.1), r, CardTable.PROMPT)
 	cosy.append([at(r, 17.4, 4.6), T * 2.2, InteriorLight.WARM, 0.7])
 	dress(r)
 
@@ -1354,9 +1389,11 @@ func floor_tile(r: Dictionary, q: Vector2i):
 	elif lx >= 2 and ly >= 2 and lx <= rect.size.x - 3 and ly <= rect.size.y - 3:
 		nm = "vx_int_floor_shop"
 		slot = int(r.slot)
-	if nm == "vx_int_floor_dark" and wood_room(r):
+	if key == "museum":
+		nm = hall(r).tile(lx, ly)
+	elif nm == "vx_int_floor_dark" and wood_room(r):
 		nm = "vx_at_floor_wood"         # v0.184 the south wing's wooden boards
-	r.statics.append([Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
+	r.statics.append([nm if key == "museum" else Vary.tile(nm, q.x, q.y), p, 0.0, slot, 0.0, -10000.0 + p.y])
 
 ## v0.182 the observation deck's glass floor: room-local tiles 2..7 across,
 ## 2..5 down.
@@ -1407,6 +1444,8 @@ func build_room(r: Dictionary, berth: Dictionary):
 			build_crew(r)
 		"obs":
 			build_obs(r)
+		"museum":
+			hall(r).build()
 		"cargo":
 			build_cargo(r)
 		"quarters":
@@ -1449,12 +1488,12 @@ func build_room(r: Dictionary, berth: Dictionary):
 					k += 1
 		"hire":
 			add_prop("vx_int_counter", at(r, 5.0, 1.7), rs, 0.0, Vector2(52, 16))
-			npcs.append({"p": at(r, 5.0, 0.9), "model": "folk", "job": "clerk", "do": "serve", "slot": rs, "face": PI * 0.5, "t": 0.0})
+			npcs.append({"p": at(r, 5.0, 0.9), "bot": "clerk", "busy": true, "face": PI * 0.5, "t": 0.0})
 			add_station("hire", at(r, 5.0, 2.8), r, "Hire hall: crew, haulers and drones")
 			add_prop("vx_int_jump_seat", at(r, 1.6, 5.6), FLOOR_SLOT, 0.0, Vector2(16, 14))
 			add_prop("vx_int_jump_seat", at(r, 8.4, 5.6), FLOOR_SLOT, 0.0, Vector2(16, 14))
-			npcs.append({"p": at(r, 2.6, 5.4), "model": "folk", "job": "pilot", "do": "queue", "slot": NPC_SLOT, "face": 0.3, "t": 2.0})
-			npcs.append({"p": at(r, 7.4, 6.0), "model": "folk", "job": "dockhand", "do": "queue", "slot": slot_of("armoury"), "face": PI - 0.4, "t": 3.0})
+			npcs.append({"p": at(r, 2.6, 5.4), "bot": "dome", "face": 0.3, "t": 2.0})
+			npcs.append({"p": at(r, 7.4, 6.0), "bot": "porter", "face": PI - 0.4, "t": 3.0})
 		"hydro":
 			for pp in [at(r, 2.8, 2.8), at(r, 7.2, 2.8), at(r, 2.8, 5.6), at(r, 7.2, 5.6)]:
 				add_prop("vx_int_planter_big", pp, rs, 0.0, Vector2(30, 24))
@@ -1463,7 +1502,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			_clut(r, "green", 1.2, 0.8)
 			_clut(r, "green", 8.8, 0.8)
 			add_station("galley", at(r, 5.0, 1.8), r, "Galley: cook meals from your greens")
-			npcs.append({"p": at(r, 5.0, 4.2), "model": "folk", "job": "vendor", "do": "browse", "slot": int(r.slot), "face": PI * 0.5, "t": 0.5})
+			npcs.append({"p": at(r, 5.0, 4.2), "bot": "grower", "busy": true, "face": PI * 0.5, "t": 0.5})
 		"reactor":
 			add_prop("vx_struct_power", at(r, 5.0, 3.6), rs, 0.0, Vector2(84, 60), 0.0, null, 0.85)
 			add_station("utility", at(r, 5.0, 6.4), r, "Reactor: +8 power")
@@ -1494,7 +1533,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_prop("vx_int_fuel_cart", at(r, 19.5, 5.6), FLOOR_SLOT, 0.0, Vector2(26, 16))
 			add_prop("vx_int_rack", at(r, 13.2, 0.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 			suit_bench(at(r, 17.0, 4.6), r)
-			npcs.append({"p": at(r, 14.5, 4.5), "model": "folk", "job": "engineer", "do": "work", "slot": int(r.slot), "face": PI, "t": 1.5})
+			npcs.append({"p": at(r, 14.5, 4.5), "bot": "smith", "busy": true, "face": PI, "t": 1.5})
 		"range":
 			for yy in [1.6, 4.0, 6.4]:
 				add_prop("vx_int_cover_barricade", at(r, 4.6, yy), FLOOR_SLOT, PI * 0.5, Vector2(12, 34))
@@ -1594,6 +1633,8 @@ func _process(dt: float):
 	step_armoury()
 	if tank != null and visible_at(tank.p, 120.0):
 		tank.step(minf(dt, 0.1))
+	if museum != null:
+		museum.step(minf(dt, 0.1))
 	if pod_flash is Array:
 		pod_flash[1] = float(pod_flash[1]) + dt / 0.7
 		if float(pod_flash[1]) >= 1.0:
@@ -1651,7 +1692,11 @@ func _process(dt: float):
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
-	bg.size = vs
+	if bg.size != vs:
+		bg.size = vs
+		sky_drawn = 0
+	if sky_drawn < SKY_SETTLES and sky.visible:
+		sky.queue_redraw()
 	vox.view_tan = vt
 	wvox.view_tan = vt
 	wvox.queue_redraw()
@@ -1791,6 +1836,8 @@ func update_near():
 			near["aboard"] = true
 			return
 	near = reach.nearest(player.p, float(player.face))
+	if near == null:
+		near = g.broadside.near(decor_ui, player.p)
 	if mates != null and not bool(player.get("moving", false)):      # somebody closer than the thing beside them
 		var m = mates.near(player.p)
 		if m != null and (near == null or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
@@ -1860,7 +1907,7 @@ func interact():
 		g.dropped.take(s.it)
 		return
 	if str(s.kind) == "mate":
-		open_modal(CrewUI.Mate.new(g, self, s.c))
+		open_modal(CrewUI.talk(g, self, s.c))
 		return
 	if bool(s.get("aboard", false)):
 		interact_ship(s)
@@ -1928,6 +1975,12 @@ func interact():
 			open_modal(preload("res://src/stations/armour_bench.gd").new(g, self))
 		"tank":
 			open_modal(FishTank.TankPanel.new(g, self))
+		"cards":
+			open_modal(CardTable.Board.new(g, self))
+		"curator":
+			open_modal(MuseumUI.Desk.new(g, self))
+		"exhibit":
+			open_modal(MuseumUI.Exhibit.new(g, self, str(s.wing)))
 		"range":
 			open_modal(Panels.RangeDesk.new(g, self))
 		"ore":
@@ -1949,6 +2002,8 @@ func interact_ship(s: Dictionary):
 			g.notify(g.controls.fill("At the helm: hold {launch} to launch, {interact} to get up"), Color("#7fd3ff"))
 		"bench":
 			open_modal(CraftWin.Bench.new(g, self, "ship"))
+		"cards":
+			open_modal(CardTable.Board.new(g, self))
 		"cargo":
 			open_inventory("hold")
 		"gun_bay":
@@ -2095,7 +2150,7 @@ func relayout():
 
 func draw_statics(v, r: Dictionary):
 	for st in r.statics:
-		v.put(st[0], st[1], st[2], 1.0, tint(st[3]), st[4], st[5])
+		v.put(st[0], st[1], st[2], 1.01 if str(r.key) == "museum" else 1.0, tint(st[3]), st[4], st[5])      # so wide a floor shows hairlines between its slabs
 	if ship != null and int(r.id) == ship_room and arrive < 0.0 and launch < 0.0:
 		ship.draw_statics(v)
 	if lit == null:
@@ -2125,6 +2180,39 @@ func nearest_lamps(n: int) -> Array:
 ## The rooms that rest at a low light until you walk in (art/air.gd).
 func air_rooms() -> Array:
 	return rooms.map(func(r): return [Rect2(Vector2(r.rect.position) * T, Vector2(r.rect.size) * T), str(r.key)])
+
+## The base floats in space: the system's own sky behind it (art/air.gd).
+func air_sky() -> Dictionary:
+	return {"dark": 0.2, "hide": [sky]}
+
+## The same sky without its movement, where Atmosphere is light or off: drawn
+## for a few frames, until the nebula's picture is in, then left alone.
+const SKY_SETTLES := 8
+func draw_sky():
+	sky_drawn += 1
+	g.bg.look_out(sky, Rect2(Vector2.ZERO, bg.size), Vector2.ZERO, 0.0)
+	sky.draw_rect(Rect2(Vector2.ZERO, bg.size), Color(0.0, 0.0, 0.01, 0.2))
+
+## Narrow gaps between two rooms are the inside of the base: they stay dark.
+## Wider ones are open to space.
+const SHAFT_MOST := 6
+func find_shafts():
+	var all := Rect2i((bounds_w.position / T).round(), (bounds_w.size / T).round())
+	for y in range(all.position.y, all.end.y):
+		for x in range(all.position.x, all.end.x):
+			var q := Vector2i(x, y)
+			if not tiles.has(q) and (shut_in(q, Vector2i.RIGHT) or shut_in(q, Vector2i.DOWN)):
+				shafts.append(q)
+
+## Floor both ways along d from an empty tile, no more than SHAFT_MOST apart?
+func shut_in(q: Vector2i, d: Vector2i) -> bool:
+	var a := 1
+	while a <= SHAFT_MOST and not tiles.has(q - d * a):
+		a += 1
+	var b := 1
+	while a + b - 1 <= SHAFT_MOST and not tiles.has(q + d * b):
+		b += 1
+	return a + b - 1 <= SHAFT_MOST
 
 ## Glass in the roofs of the rooms you live in: where the sun comes down.
 const SKYLIGHTS := {"quarters": [Vector2(0.62, 0.66), Vector2(44, 40)], "hydro": [Vector2(0.5, 0.42), Vector2(26, 46)],
@@ -2170,11 +2258,9 @@ func draw_room(v):
 		if not bool(b.get("below", false)) and visible_at(b.p, 300.0 + LIFT_H):
 			var up := 0.0
 			var sc := float(b.scale)
-			var eng: int = Voxel.ENGINES_IDLE
 			if lk > 0.0 and int(b.hull) == int(g.S.hull_id):
 				up = lk * LIFT_H
 				sc *= 1.0 + lk * 0.35
-				eng = Voxel.ENGINES_RUN
 				v.add_light(b.p, 40.0, 160.0, Color(1.0, 0.7, 0.4), 0.9 * (1.0 - lk))
 			var bp: Vector2 = b.p
 			if hub:
@@ -2184,11 +2270,11 @@ func draw_room(v):
 					up += gu
 					sc *= 1.0 + gu / 400.0
 			var ord := float(bp.y) + up
-			if lk > 0.0 and int(b.hull) == int(g.S.hull_id) and up > IRIS_Z:
+			if lk > 0.0 and int(b.hull) == int(g.S.hull_id) and up > ROOF_Z:
 				ord = 1.0e6 + 1.0        # out through the roof
 			var wings := 1.0 - smoothstep(0.02, 0.3, lk) if int(b.hull) == int(g.S.hull_id) else 1.0      # folded in the bay, out as it lifts
 			var mine: bool = int(b.hull) == int(g.S.hull_id) and g.get("vworld") != null
-			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), eng), 4.0 + up, ord, g.vworld.fit.parts.parked(wings) if mine else Parts.state(wings))
+			Parts.put_hull(v, str(b.model), bp, float(b.get("ang", 0.0)), sc, v.engines(tint(int(b.slot)), Voxel.ENGINES_IDLE), 4.0 + up, ord, g.vworld.fit.parts.parked(wings) if mine else Parts.state(wings))
 			if hub and ship != null and (launch >= 0.0 or arrive >= 0.0) and int(b.hull) == int(g.S.hull_id):
 				draw_lift(v, b, bp, sc, up, ord)
 			else:
@@ -2202,7 +2288,7 @@ func draw_room(v):
 			else:
 				v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, lc, 0.6)
 	if ship != null and (launch >= 0.0 or arrive >= 0.0):
-		draw_iris(v)
+		draw_roof(v)
 	port.draw(v)
 	# the paint bay: your ship turning slowly in the booth, in its paint
 	for ps in paint_spot:
@@ -2219,6 +2305,8 @@ func draw_room(v):
 		cargo.draw(v, t)
 	if tank != null and visible_at(tank.p, 120.0):
 		tank.draw(v)
+	if museum != null:
+		museum.draw(v)
 	draw_armoury(v)
 	draw_storage(v)
 	draw_trophies(v)
@@ -2235,14 +2323,11 @@ func draw_room(v):
 	for n in npcs:
 		if not visible_at(n.p, 30.0):
 			continue
+		if n.has("bot"):
+			Bots.draw_npc(v, n, player.p, t, floor_z(n.p))
+			continue
 		var m2 := str(n.model)
 		var bob := 0.0
-		if m2 == "folk":
-			var who := Folk.of(n, str(n.job), int(n.p.x) + int(n.p.y))
-			var close: bool = player.p.distance_to(n.p) < 60.0
-			var look := Folk.toward(n.p, float(n.face), player.p) if close else Folk.glance(who, t)
-			Folk.draw(v, who, n.p, float(n.face), floor_z(n.p), n.p.y + 0.1, 0.0, false, Folk.doing(who, "talk" if close else str(n.do), t), "", look)
-			continue
 		if m2 == "vx_int_loader_bot":
 			bob = absf(sin(t * 2.0 + float(n.t))) * 1.5
 		var face: float = float(n.face) + sin(t * 0.4 + float(n.t)) * 0.25
@@ -2438,12 +2523,12 @@ func draw_spray(ps: Array, vt: float):
 			var sp := Vector2(sin(float(k) * 12.9898) * 8.0, cos(float(k) * 78.233) * 6.0) * u
 			fx.draw_circle(a.lerp(c, u * 0.8) + sp, 1.0 + u * 2.2, Color(col, 0.45 * (1.0 - u)))
 
-## v0.179 the roof over your ship's bay irises open for a launch or a
-## landing: ten blades swing back into their rim (vx_bd_iris_*, a voxel
+## v0.179 the roof over your ship's bay opens for a launch or a landing:
+## two leaves slide back into a rectangular frame (vx_bd_roof_*, a voxel
 ## model) high over the bay, and the hull goes up or comes down through it.
-const IRIS_Z := 96.0
-const IRIS_R := 99.0            # world radius of the model at scale 1
-func draw_iris(v):
+const ROOF_Z := 96.0
+const ROOF_OPEN := Vector2(81.0, 108.0)   # half its opening at scale 1, world units (docking.py ROOF)
+func draw_roof(v):
 	var b = flown_bay()
 	if b == null:
 		return
@@ -2452,10 +2537,10 @@ func draw_iris(v):
 	# and out of it again once you are down
 	var away := 1.0 - smoothstep(0.0, 0.07, launch) if launch >= 0.0 else smoothstep(0.88, 1.0, arrive)
 	var sz: Vector2 = v.size_of(str(b.model)) * float(b.scale)
-	var sc := maxf(sz.x, sz.y) * 0.72 / IRIS_R
-	v.put("vx_bd_iris_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), IRIS_Z + 700.0 * away, 1.0e6)
+	var sc := maxf(sz.x / ROOF_OPEN.y, sz.y / ROOF_OPEN.x) * 0.5 * 1.12      # she stands nose north, with room to spare
+	v.put("vx_bd_roof_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), ROOF_Z + 700.0 * away, 1.0e6)
 	for i in range(2):
-		v.add_light((b.p as Vector2) + Vector2.from_angle(t * 3.0 + i * PI) * IRIS_R * sc * 0.8, 50.0, 130.0, Color(1.0, 0.7, 0.25), 1.1)
+		v.add_light((b.p as Vector2) + Vector2.from_angle(t * 3.0 + i * PI) * ROOF_OPEN * sc, 50.0, 130.0, Color(1.0, 0.7, 0.25), 1.1)
 
 ## Landing gear, thrusters and vapour as the hull you fly lifts out of its
 ## bay or sets down in it. up: its height over where it parks.
@@ -2467,7 +2552,7 @@ func draw_lift(v, b: Dictionary, bp: Vector2, sc: float, up: float, order: float
 	var jets := smoothstep(0.1, 0.24, launch) if out else 1.0 - smoothstep(0.84, 0.92, arrive)
 	Gear.draw(v, m, bp, ang, sc, gear, up, 0.0, order, tint(int(b.slot)))
 	Gear.jets(v, m, bp, ang, sc, up, 0.0, order, jets, t)
-	Gear.burn(v, m, bp, ang, sc, 4.0 + up, order, (0.15 + 1.2 * smoothstep(0.55, 1.0, launch)) * jets if out else 0.15 * jets, t)
+	Gear.burn(v, m, bp, ang, sc, 4.0 + up, order, Gear.IDLE * jets, t)          # straight up and down: the jets carry it
 
 ## The vapour the jets roll out over the bay floor, and the struts' breath.
 func step_lift(dt: float):

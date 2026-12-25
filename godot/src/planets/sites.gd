@@ -38,7 +38,7 @@ func _init(game):
 	kit = GroundKit.new(game)
 
 func store_default() -> Dictionary:
-	return {"backpack": {}, "stripped": {}, "visits": {}, "mined": 0, "stowed": 0, "salvaged": 0, "back": {},
+	return {"backpack": {}, "stripped": {}, "visits": {}, "hunted": {}, "mined": 0, "stowed": 0, "salvaged": 0, "back": {},
 		"rover": {"owned": false, "hp": 1.0, "wrecked": false, "hopper": {}}, "tool": 0}
 
 func store_migrate(_s: Dictionary, _from: int):

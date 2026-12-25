@@ -456,7 +456,18 @@ class HangarTerm extends CharPanels.Base:
 			row.add_child(g.ui.btn("Fly this ship", func(): act("fly", hi), flying, "Make it your active ship", 8))
 			var lock: String = hm.hide_lock(hi)
 			row.add_child(g.ui.btn("Hide", func(): act("hide", hi), lock != "", lock if lock != "" else "Lower it into the vault below", 8))
+			if not g.harbour.moored(hi):
+				var why: String = lock if lock != "" else g.harbour.moor_lock(hi)
+				row.add_child(g.ui.btn("Moor outside", func(): act("moor", hi), why != "", why if why != "" else "Give it a berth in the ring round your base", 8))
 			box.add_child(row)
+		var out: Array = (g.harbour.st().berths as Array).filter(func(b): return b >= 0 and b != int(g.S.hull_id))
+		if not out.is_empty():
+			box.add_child(HSeparator.new())
+			box.add_child(g.ui.lbl("MOORED OUTSIDE", 8, accent().lightened(0.4)))
+			var mrow := HFlowContainer.new()
+			for hi3 in out:
+				mrow.add_child(g.ui.btn("Bring in the %s" % str(g.db.hull(hi3).name), func(): act("inside", hi3), false, "Build it a bay in this row", 8))
+			box.add_child(mrow)
 		var hid: Array = hm.hidden_ships()
 		if not hid.is_empty():
 			box.add_child(HSeparator.new())
@@ -483,6 +494,10 @@ class HangarTerm extends CharPanels.Base:
 				ok = room.before_change() != null and hm.hide_ship(hi)
 			"show":
 				ok = room.before_change() != null and hm.show_ship(hi)
+			"moor":
+				ok = room.before_change() != null and g.harbour.moor(hi)
+			"inside":
+				ok = room.before_change() != null and g.harbour.bring_in(hi)
 		if ok:
 			dirty = true
 			g.audio.play("tick", Vector2.ZERO)

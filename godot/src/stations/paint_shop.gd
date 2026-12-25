@@ -9,7 +9,7 @@ extends RefCounted
 const Ware := preload("res://src/ui/ware_model.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 
-const GROUPS := [["faction", "FACTION LIVERIES"], ["maker", "MAKER SIGNATURE"], ["two", "TWO-TONE LIVERIES"], ["solid", "SOLID COLOURS"]]
+const GROUPS := [["auction", "WON AT AUCTION"], ["faction", "FACTION LIVERIES"], ["set", "COLLECTED WHOLE"], ["maker", "MAKER SIGNATURE"], ["two", "TWO-TONE LIVERIES"], ["solid", "SOLID COLOURS"]]
 
 ## Which group a scheme is listed under.
 static func group_of(p: Dictionary) -> String:
@@ -62,6 +62,7 @@ class Counter extends CharPanels.Base:
 			for p in list:
 				grid.add_child(paint_btn(hi, p, cur))
 			box.add_child(grid)
+		box.add_child(g.ui.wrap_lbl("Rare colourways, two-tones and the makers' own liveries are only sold on a ship: see the auctions at the Central Free Port and Gallows Rock.", 8, g.ui.C_DIM))
 
 	func paint_btn(hi: int, p: Dictionary, cur: String) -> Control:
 		var rf = g.purchases.refit

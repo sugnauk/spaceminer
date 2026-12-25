@@ -1,0 +1,39 @@
+# Crew stories: what is done and what is left
+
+A handover note, so the work can go on from the repository alone. How it works: `docs/SYSTEMS.md`, "Stories of your crew". Tests: `tools/test.sh mates crew`.
+
+## Done (part 1, PR 809)
+
+The bar of four steps, the talk (a strip along the bottom of the screen), lockers for all eleven hand-made people and all seven trades, crew who come along on foot, and one mission for each trade (`crew_tales.gd TRADE`). The tests run through every mission; nobody has played them by hand, and how fast the bar fills (`SETTLED`, `TRUSTED`, `PER_*` in `crew_bonds.gd`) is a first guess.
+
+## Decided
+
+- Nobody ever leaves by themselves. They go only when the player picks it at the end of a story.
+- Every story ends in a choice between two good things, and both change something lasting.
+- Tie each to people, places and systems that exist. Stay off outposts, landmarks, the Clan war ending and the Oruun relic ships, and don't repeat the Fermata stories.
+- Show still pictures of any new look before merging it.
+
+## Left
+
+Part 2: Marlow, Tock, Sparrow, Gus. Part 3: the other seven. Nothing of either is started. Each has three missions and a choice:
+
+| Who (`SPECIAL` key) | Story | Missions | Choice |
+|---|---|---|---|
+| marlow, cook | The Same Stew Twice | Ask Old Harrow at Bannerhold; board a dead freighter for his half of the log; sit at Mother Slake's table in Slake's Kitchens and get out | Take his recipe book back, or leave it and take her youngest kitchen hand with you |
+| tock, engineer | Nineteen Years Late | Cut the master clock out of a debris field; wake the machines in a dark time office; hold off scavengers as the clock reaches zero and the lights come on | Pay the wages to the Lights-On families, or stop the clock and keep the vault |
+| sparrow, co-pilot | The Little Auk | Chase a Haddon hauler off Free Port; cripple and board the pirates' ship without breaking it; escort it home | She captains it and hauls for you (she leaves), or sells it and stays |
+| gus, engineer | Fern Hears Everything | A Vharr ship follows you: follow it back; meet Hessil the Echo at Vharr Gate; get Fern home from the Swarm | Keep the line open and Hessil warns of patrols, or she is just a fern |
+| bartholomew, medic | Forty Beds | Land on Severance (Abandoned Works) and search the bunker; wake the menders; follow the one lit tag to Shaftside, Haven, and a trapped miner | The menders go to Haven's miners, or run a sickbay at your base |
+| hexley, medic | Second Opinion | Medicine rounds in the Aurora Expanse; take a sealed clinic file from a guarded facility; hold the door on a prison ship while he operates | Publish the file, or hand it to the man he saved |
+| ginger, gunner (he) | The Bet | Win a pit fight at Last Call; find the dockers at Keelyard; hold the dock again | Tell the truth, or keep the legend (crowds repeat it) |
+| solenne, navigator | Somebody Singing | Follow the Bride's song from rock to rock; drive off hunters; stay the night | The Bride never harms you, or Archivist Talbot marks giants on your map |
+| fennel, medic | Grown, Not Made | Rounds to mining crews off Haven; find a wild plant; get a stolen pot out of a laboratory | Cuttings to every station (hurt crew mend faster), or a Meridian licence that pays for good |
+| velvet, quartermaster | One Careful Owner | Get out of the auction house past the buyers' ships; land on the moon; meet three armed buyers | Pay everybody back, or sell it a fourth time, to Felix Haddon |
+| nightshift, gunner (they) | Day Off | Marr stops you; find the person they let go before the syndicate does; break in for the proof | The evidence goes to Okafor, or stage a death and take a new name |
+
+## How to go on
+
+- `story()` in `crew_bonds.gd` returns `{}` for anyone with `special`: give it a `SPECIAL` table in `crew_tales.gd` in the same shape as `TRADE`, with three steps.
+- A choice at the end is new: `page()` has one answer (`thanks`) when `state` is "end", and `finish()` takes none. It needs two answers, the pick saved on `tale`, and the lasting effect.
+- Some missions need more than the ordinary job types: a table to sit at, waking machines, following a song, a pit fight as a step.
+- Still pictures: `crew_story_shot.gd`, `crew_site_shot.gd`, `crew_things_sheet.gd` in `godot/tools/` (pass `--no-loading`).

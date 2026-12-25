@@ -31,6 +31,10 @@ const WHO := {
 	"solune": {"oruun": true, "names": ["Envoy Solune"]}, "ilu": {"oruun": true, "size": 0.72, "names": ["Ilu"]},
 	"auren": {"oruun": true, "names": ["Singer Auren"]}, "marune": {"oruun": true, "names": ["Marune"]},
 	"imbry": {"thessil": "elder", "head": 27.0, "wide": 1.18, "names": ["Envoy Imbry"]},      # head: thessil.gd HEADS
+	"brindle": {"thessil": "grower", "role": "grower", "head": 27.0, "wide": 1.18, "names": ["Gardener Brindle"]}, "osier": {"thessil": "grower2", "role": "grower", "head": 27.0, "wide": 1.18, "names": ["Osier"]},
+	# robe: in the dress of a role of oruun.gd's, with a head of its own there
+	"osha": {"robe": ["warden", "warden"], "names": ["Lampkeeper Osha"]}, "oreth": {"robe": ["kin", "mauve"], "names": ["Cook Oreth"]},
+	"oreth_child": {"robe": ["kin", "young"], "names": ["Oreth's youngest"]},
 	"sketh": {"model": "vx_vh_sketh", "head": 54.0, "wide": 2.8, "names": ["Brood-Marshal Sketh"]}, "voice": {"model": "vx_vh_voice", "talk": "vx_vh_voice_a", "head": 62.0, "wide": 2.7, "names": ["The Thousandth Voice"]},
 }
 
@@ -72,7 +76,9 @@ static func portrait(key: String) -> Texture2D:
 static func person(key: String) -> Dictionary:
 	var w: Dictionary = WHO[key]
 	if w.has("thessil"):
-		return {"race": "thessil", "role": "healer", "head": str(w.thessil), "seed": absi(hash(key)) % 100000}
+		return {"race": "thessil", "role": str(w.get("role", "healer")), "head": str(w.thessil), "seed": absi(hash(key)) % 100000}
+	if w.has("robe"):
+		return {"role": str(w.robe[0]), "head": str(w.robe[1]), "seed": absi(hash(key)) % 100000}
 	if w.has("oruun"):
 		return {"role": key, "head": key, "seed": absi(hash(key)) % 100000}
 	return {"job": "c_" + key, "cloth": 0, "skin": int(w.get("skin", 0)), "head": "c_" + key, "seed": absi(hash(key)) % 100000}
@@ -85,7 +91,7 @@ static func draw(v, key: String, p: Vector2, face: float, z: float, order: float
 		k /= big                     # (they tower over the dais as they are)
 		v.put(str(w.talk) if w.has("talk") and arms.begins_with("talk") else str(w.model), p, face, k, Color(0, 0, 0, 1), z, order)
 		return
-	if w.has("thessil"):
+	if w.has("thessil") or w.has("robe"):
 		load("res://src/stations/oruun.gd").put(v, person(key), "idle", p, face, z, order, 0.0, arms if arms != "" else "idle", turn)
 		return
 	v.begin_group()                  # what they carry on their back is taller than they are
@@ -109,7 +115,7 @@ static func meet(v, key: String, p: Vector2, z: float, order: float, you: Vector
 static func foe(e: Dictionary) -> String:
 	if not e.has("cast"):
 		var key := key_of(str(e.get("name", ""))) if e.get("boss", false) else ""
-		e.cast = key if key != "" and not WHO[key].has("oruun") and not WHO[key].has("thessil") and not WHO[key].has("model") else ""
+		e.cast = key if key != "" and not WHO[key].has("oruun") and not WHO[key].has("thessil") and not WHO[key].has("robe") and not WHO[key].has("model") else ""
 	return str(e.cast)
 
 ## An enemy with a look of their own, gun in hand; on their knees with their

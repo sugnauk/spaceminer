@@ -1092,6 +1092,9 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		for m in g.mothers.known_in(si):
 			draw_mother(p + Vector2(-17, -11 + mi * 11), str(m.kind), g.factions.color(str(m.fac)), a)
 			mi += 1
+		if si == g.fermata.si():
+			draw_home_ship(p + Vector2(-17, -11 + mi * 11), a)
+			mi += 1
 		for m in g.dens.known_in(si):
 			draw_den(p + Vector2(-17, -11 + mi * 11), a)
 			mi += 1
@@ -1110,8 +1113,51 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 	var name_col := Color(1, 1, 1, a) if (si == sys_sel or si == hover or si == here) else Color(0.9, 0.93, 0.97, 0.92 * a)
 	if uncharted(si) and si != sys_sel and si != hover:
 		name_col = Color(0.75, 0.8, 0.9, 0.75 * a)
+	if g.festivals.text(si) != "":
+		draw_festival(p + Vector2(17, 9), a, t)
+	if g.broadside.cup.text(si) != "":
+		draw_cup(p + Vector2(17, 9), a, t)
 	if labels.has(si):
 		txt(labels[si], str(sy.name), name_col, 8, HORIZONTAL_ALIGNMENT_CENTER, 220)
+
+## A festival (stations/festivals.gd): a lantern for Song Night, a flower for The
+## Bloom. Steady while it is only announced, breathing light once it is on.
+func draw_festival(p: Vector2, a: float, t: float):
+	var kind := str(g.festivals.cur().kind)
+	var c: Color = g.festivals.COL[kind]
+	if g.festivals.phase() == "on":
+		glow(p, 17.0 + 3.0 * sin(t * 2.2), Color(c, 0.6 * a))
+	draw_circle(p, 7.5, Color(0.05, 0.02, 0.06, 0.88 * a))
+	if kind == "song":
+		draw_colored_polygon(PackedVector2Array([p + Vector2(-1.6, -4.2), p + Vector2(1.6, -4.2), p + Vector2(3.6, -0.6), p + Vector2(2.0, 3.0), p + Vector2(-2.0, 3.0), p + Vector2(-3.6, -0.6)]), Color(c, a))
+		draw_line(p + Vector2(0, 3.0), p + Vector2(0, 5.6), Color(c, a), 1.2, true)
+		draw_line(p + Vector2(0, -5.8), p + Vector2(0, -4.0), Color(c, a), 1.2, true)
+	else:
+		for i in range(6):
+			draw_circle(p + Vector2.from_angle(i * TAU / 6.0 + 0.3) * 3.4, 2.0, Color(c, a))
+		draw_circle(p, 1.7, Color(1.0, 0.86, 0.4, a))
+	draw_arc(p, 7.0, 0.0, TAU, 28, Color(c, 0.7 * a), 1.0, true)
+
+## A Broadside cup (broadside/cup.gd).
+func draw_cup(p: Vector2, a: float, t: float):
+	var c: Color = g.broadside.cup.COL
+	if g.broadside.cup.phase() == "on":
+		glow(p, 17.0 + 3.0 * sin(t * 2.2), Color(c, 0.6 * a))
+	draw_circle(p, 7.5, Color(0.03, 0.05, 0.14, 0.9 * a))
+	var pts := PackedVector2Array()
+	for q in [[-3.0, -3.8], [3.0, -3.8], [2.4, -0.6], [0.8, 1.0], [0.8, 2.4], [2.4, 3.8], [-2.4, 3.8], [-0.8, 2.4], [-0.8, 1.0], [-2.4, -0.6]]:
+		pts.append(p + Vector2(q[0], q[1]))
+	draw_colored_polygon(pts, Color(C_GOLD, a))
+	for s in [-1.0, 1.0]:
+		draw_arc(p + Vector2(s * 3.0, -2.2), 1.5, 0.0, TAU, 10, Color(C_GOLD, a), 0.9, true)
+	draw_arc(p, 7.0, 0.0, TAU, 28, Color(c, 0.8 * a), 1.0, true)
+
+## The Fermata (home_ship.gd): a crescent in its ring.
+func draw_home_ship(p: Vector2, a: float):
+	var c := Color(g.fermata.COL, a)
+	draw_circle(p, 5.5, Color(0.05, 0.02, 0.06, 0.85 * a))
+	draw_arc(p, 5.0, 0.0, TAU, 24, Color(c, 0.6 * a), 1.0, true)
+	draw_arc(p + Vector2(-1.4, 0.0), 2.8, -PI * 0.5, PI * 0.5, 12, c, 1.8, true)
 
 ## A criminal base you have found: a red hook.
 func draw_den(p: Vector2, a: float):

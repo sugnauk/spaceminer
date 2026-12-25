@@ -137,6 +137,7 @@ func draw_world(node):
 		g.dogfight.draw(self, wi)
 	g.contraband.draw(self, wi)
 	g.salvage.draw(self, wi)
+	g.life.draw(self)
 	g.roles.draw(self, wi)
 	g.crew.draw(self, wi)
 	if g.get("travel_events") != null:
@@ -819,6 +820,9 @@ func draw_development(w: Dictionary, wi: int):
 func dev_hub(wi: int) -> Vector2:
 	var R := float(g.db.planets[wi].radius)
 	if g.base_hull.on(wi):
+		if g.harbour.sections() > 0:       # between the base and its harbour
+			var l: Dictionary = g.harbour.view.layout()
+			return l.c + Vector2.from_angle(-PI / 3.0) * (l.r - 150.0)
 		return Vector2(720, 340)           # clear of your base as it grows
 	return Vector2(R * 0.32, -R * 0.22)
 

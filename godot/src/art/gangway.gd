@@ -59,7 +59,8 @@ func lay():
 	doors.clear()
 	for r in ship.hatches:
 		var room := str(ship.rows[r - 1][2])
-		doors.append({"p": ship.tile(ship.door_x(r), r), "k": 1.0, "want": true, "maker": ship.mk("x", room).split("_")[2]})
+		for x in [ship.door_x(r)] + ship.drawn.get("ways", {}).get(r, []).map(func(c): return c + 0.5):
+			doors.append({"p": ship.tile(x, r), "k": 1.0, "want": true, "maker": ship.mk("x", room).split("_")[2]})
 	fresh = true
 
 func sill() -> Vector2:

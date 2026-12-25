@@ -19,8 +19,17 @@ const Ups := preload("res://src/core/upgrades.gd")
 ##   "maker"   a maker's signature livery: only on that maker's hulls.
 ##   "faction" needs Friendly standing with `faction`, and is sold only at
 ##             stations that faction runs (reputation.station_faction).
+##   "auction" a rare colourway: only won at a ship auction (careers/auctions.gd),
+##             for the hull it was sold on. rank: 1 rare, 2 epic, 3 legendary.
+##             `model` is a whole ship of its own, one of the six one-offs
+##             (art/voxel/pipeline/lots.py): only on `hull`, and it changes what
+##             the ship can do while it is worn (`mods`: stat -> times).
+##   "set"     free on any hull once you own every ship by `maker`.
+## pattern: a key of PATTERNS; inks: its other colours, in the order the pattern
+## takes them (shaders/ship_pattern.gdshaderinc).
 ## brand on a basic scheme is the maker whose house colour it is (half price
 ## on that maker's hulls). k scales the class price.
+const PATTERNS := {"blend": 1, "halves": 2, "dipped": 3, "grid": 4, "rings": 5, "patches": 6, "seams": 7, "metal": 8, "cloud": 9, "line": 10}
 const PAINTS := [
 	{"key": "hazard", "name": "Hazard Yellow", "col": "#f2c230", "brand": "Optimus Heavy Industries"},
 	{"key": "warcrimson", "name": "WarTech Crimson", "col": "#c8323a", "brand": "WarTech Arms"},
@@ -62,6 +71,16 @@ const PAINTS := [
 	{"key": "war_sixth", "name": "Sixth Voice", "col": "#8f6fd0", "col2": "#e8c46a", "brand": "", "kind": "story", "story": "paint_war_sixth", "from": "Given by the Oruun for the sixth ship", "k": 0.0},
 	{"key": "war_light", "name": "Lamplit", "col": "#1c2733", "col2": "#ffcf72", "brand": "", "kind": "story", "story": "paint_war_light", "from": "Yours for the Patient Light", "k": 0.0},
 	{"key": "war_hands", "name": "First Hands", "col": "#7c2a1c", "col2": "#b9a7ef", "brand": "", "kind": "story", "story": "paint_war_hands", "from": "Yours for the ship in Old Thunder's dock", "k": 0.0},
+	# a maker's whole row in your collection (careers/harbour.gd): free, on any ship
+	{"key": "set_optimus", "name": "Foundry Pour", "col": "#2a2624", "col2": "#e2a932", "inks": ["#7a1c0c", "#d8481a", "#f4a428", "#ffe08a"], "pattern": "blend", "brand": "", "kind": "set", "maker": "Optimus Heavy Industries", "k": 0.0},
+	{"key": "set_wartech", "name": "Victory Parade", "col": "#c8202c", "col2": "#e2a932", "inks": ["#e2a932", "#f6f4e4"], "pattern": "line", "brand": "", "kind": "set", "maker": "WarTech Arms", "k": 0.0},
+	{"key": "set_helix", "name": "First Light", "col": "#1c2c66", "col2": "#f6f4e4", "inks": ["#5a4aa8", "#e27cb0", "#f7c890", "#fff4dc"], "pattern": "blend", "brand": "", "kind": "set", "maker": "Helix Dynamics", "k": 0.0},
+	{"key": "set_atlas", "name": "Million Miles", "col": "#1f4a34", "col2": "#ece4d0", "inks": ["#e2a932", "#ece4d0"], "pattern": "rings", "brand": "", "kind": "set", "maker": "Atlas Haulage", "k": 0.0},
+	{"key": "set_corvane", "name": "Board Room", "col": "#101a34", "col2": "#e2a932", "inks": ["#e2a932"], "pattern": "seams", "brand": "", "kind": "set", "maker": "Corvane Systems", "k": 0.0},
+	{"key": "set_umbra", "name": "Event Horizon", "col": "#0b0a12", "col2": "#b18cff", "inks": ["#241248", "#5a2cb0", "#c8a8ff"], "pattern": "cloud", "brand": "", "kind": "set", "maker": "Umbra Works", "k": 0.0},
+	{"key": "set_tidewright", "name": "Phosphor Tide", "col": "#06242c", "col2": "#7dffe0", "inks": ["#0c5a5e", "#1fb8a4", "#a8ffe4", "#e8fff6"], "pattern": "dipped", "brand": "", "kind": "set", "maker": "Tidewright Yards", "k": 0.0},
+	{"key": "set_halcyon", "name": "Opal", "col": "#f2eef4", "col2": "#e0b660", "inks": ["#ffb8c8", "#a8e8e0", "#c8b0ff"], "pattern": "cloud", "brand": "", "kind": "set", "maker": "Halcyon Coachworks", "k": 0.0},
+	{"key": "set_given", "name": "By Invitation", "col": "#cfd6de", "col2": "#33383f", "pattern": "metal", "brand": "", "kind": "set", "maker": "Given, never sold", "k": 0.0},
 	# war colours: `war` is the rank they need in that faction's war fleet (war_ranks.gd)
 	{"key": "war_concord", "name": "Concord Line", "col": "#24406a", "col2": "#e8dcc0", "brand": "", "kind": "faction", "faction": "concord", "war": 2, "k": 2.0},
 	{"key": "war_rust", "name": "Warband Soot", "col": "#2c2a24", "col2": "#c8642a", "brand": "", "kind": "faction", "faction": "rust", "war": 2, "k": 2.0},
@@ -69,7 +88,37 @@ const PAINTS := [
 	{"key": "war_concord2", "name": "Commodore's Gold", "col": "#f4efe0", "col2": "#d6a03a", "brand": "", "kind": "faction", "faction": "concord", "war": 5, "k": 3.0},
 	{"key": "war_rust2", "name": "Marshal's Banner", "col": "#8a1f1a", "col2": "#e0b03a", "brand": "", "kind": "faction", "faction": "rust", "war": 5, "k": 3.0},
 	{"key": "war_vharr2", "name": "Herald Ember", "col": "#16080c", "col2": "#ff3a48", "brand": "", "kind": "faction", "faction": "vharr", "war": 5, "k": 3.0},
+	# rare colourways: only at auction
+	{"key": "rare_halves", "name": "Half and Half", "col": "#ece4d0", "col2": "#33383f", "inks": ["#33383f", "#ece4d0"], "pattern": "halves", "brand": "", "from": "One side for each of two owners. They never agreed on anything else.", "kind": "auction", "rank": 1},
+	{"key": "rare_pearl", "name": "Pearl", "col": "#eef0f6", "col2": "#a98be0", "inks": ["#a98be0", "#8a6cc4"], "pattern": "line", "brand": "", "from": "Ground shell in the lacquer. It changes with the light.", "kind": "auction", "rank": 1},
+	{"key": "rare_dune", "name": "Dune", "col": "#8a5a24", "col2": "#33383f", "inks": ["#d8c8a4", "#4a4f2a"], "pattern": "patches", "brand": "", "from": "Hand-laid patches from the desert patrols. No two are the same.", "kind": "auction", "rank": 1},
+	{"key": "rare_afterglow", "name": "Afterglow", "col": "#c8202c", "col2": "#ece4d0", "inks": ["#5a34a0", "#b02c86", "#e8701c", "#f4bc28"], "pattern": "blend", "brand": "", "from": "Night at the nose, sunrise at the engines.", "kind": "auction", "rank": 2},
+	{"key": "rare_blueprint", "name": "Blueprint", "col": "#1c2c66", "col2": "#f6f4e4", "inks": ["#3a78d8", "#f6f4e4"], "pattern": "grid", "brand": "", "from": "The yard's own drawing, painted on the ship it became.", "kind": "auction", "rank": 2},
+	{"key": "rare_gold", "name": "Solid Gold", "col": "#e2a932", "col2": "#33383f", "pattern": "metal", "brand": "", "from": "Real leaf, over every plate that will take it.", "kind": "auction", "rank": 3},
+	{"key": "rare_snow", "name": "Snowfield", "col": "#eef2f6", "col2": "#33383f", "inks": ["#a9bfd0", "#5d6f82"], "pattern": "patches", "brand": "", "from": "From a survey crew that never wanted to be found.", "kind": "auction", "rank": 1},
+	{"key": "rare_dipped", "name": "Dipped", "col": "#ece4d0", "col2": "#b58a3a", "inks": ["#27479c", "#172c66", "#e2a932"], "pattern": "dipped", "brand": "", "from": "Lowered into the vat by its tail and lifted out slowly.", "kind": "auction", "rank": 1},
+	{"key": "rare_deep", "name": "Deep Water", "col": "#1a7ea0", "col2": "#ece4d0", "inks": ["#131f45", "#184a86", "#35b3ac", "#a9ecd2"], "pattern": "blend", "brand": "", "from": "Dark at the keel, sunlit on top, like the sea.", "kind": "auction", "rank": 2},
+	{"key": "rare_radar", "name": "Radar", "col": "#0d1f1a", "col2": "#7dffb0", "inks": ["#1f6b4a", "#7dffb0"], "pattern": "rings", "brand": "", "from": "The rings glow for an hour after the lights go out.", "kind": "auction", "rank": 2},
+	{"key": "rare_seam", "name": "Gold Seam", "col": "#17191f", "col2": "#b58a3a", "inks": ["#e2a932"], "pattern": "seams", "brand": "", "from": "Every crack it ever had, filled with gold.", "kind": "auction", "rank": 3},
+	{"key": "rare_nebula", "name": "Nebula", "col": "#1c1838", "col2": "#c9b8ff", "inks": ["#40297a", "#8a3f9e", "#e27cb0"], "pattern": "cloud", "brand": "", "from": "Painted by someone who had been inside one.", "kind": "auction", "rank": 3},
+	# one-off ships: only at auction, one of each in the galaxy
+	{"key": "lot_number_one", "name": "Number One", "hull": "kestrel", "model": "vx_ship_lot_number_one", "col": "#9aa3ab", "col2": "#e0631c", "brand": "", "kind": "auction", "rank": 3,
+		"from": "The first Kestrel ever built. It flew every test and was never painted.", "does": "+6% top speed, burns 10% more fuel", "mods": {"speed": 1.06, "burn": 1.1}},
+	{"key": "lot_banner", "name": "Vosk's Duel", "hull": "halberd", "model": "vx_ship_lot_banner", "col": "#7a1418", "col2": "#d6a03a", "brand": "", "kind": "auction", "rank": 3,
+		"from": "It won High Banner Vosk the Clans. One gun was shot off and replaced.", "does": "+8% gun damage, shields recharge 8% slower", "mods": {"guns": 1.08, "regen": 0.92}},
+	{"key": "lot_evening", "name": "Evening Star", "hull": "aurelia", "model": "vx_ship_lot_evening", "col": "#1c2c66", "col2": "#e2a932", "brand": "", "kind": "auction", "rank": 3,
+		"from": "Built for a wedding that never happened. Gilded by hand.", "does": "+8% shields, 5% less agile", "mods": {"shield": 1.08, "turn": 0.95}},
+	{"key": "lot_yards", "name": "Six Yards", "hull": "packhorse", "model": "vx_ship_lot_yards", "col": "#e8b428", "col2": "#1f8f84", "brand": "", "kind": "auction", "rank": 3,
+		"from": "Broken up six times and mended by six makers. Each left its colours.", "does": "+10% cargo space, 4% slower", "mods": {"cargo": 1.1, "speed": 0.96}},
+	{"key": "lot_noname", "name": "No Name", "hull": "ghostrunner", "model": "vx_ship_lot_noname", "col": "#17191f", "col2": "#5a626c", "brand": "", "kind": "auction", "rank": 3,
+		"from": "Seized by customs. Name, number and past painted over.", "does": "A hidden hold for 6 units, still locked when you buy it", "mods": {}, "hold": 6},
+	{"key": "lot_lamp", "name": "Little Lamp", "hull": "barnacle", "model": "vx_ship_lot_lamp", "col": "#eef0f6", "col2": "#c8202c", "brand": "", "kind": "auction", "rank": 3,
+		"from": "Forty years of rescues with a harbour light on its back.", "does": "Sees 25% further, 5% less cargo space", "mods": {"scan": 1.25, "cargo": 0.95}},
 ]
+## The plain colours every paint shop mixes. The other colours without a story or
+## a faction behind them, and the makers' own liveries, come up at the ship
+## auctions; one a ship already wears or owns stays its own.
+const SHOP := ["gunmetal", "arctic", "midnight", "hazard", "warcrimson", "glacier"]
 ## Paint price by hull class; a brand's own house colour costs half.
 const PAINT_PRICE := {"S": 1500.0, "M": 4000.0, "L": 10000.0, "XL": 25000.0, "X": 50000.0}
 ## Standing rank (reputation.gd RANKS) a faction livery needs: Friendly.
@@ -103,6 +152,8 @@ static func mod_def(key: String) -> Dictionary:
 		if m.key == key:
 			return m
 	return {}
+
+const ONLY := "Only won at a ship auction"
 
 ## Paint key on a hull ("" = factory finish).
 static func paint_of(S: Dictionary, i: int) -> String:
@@ -149,7 +200,14 @@ static func swatch(p: Dictionary, sz: Vector2) -> Control:
 ## plates that paint covers there; glass, engines, bare machinery, dirt and
 ## chips stay (art/voxel/pipeline/coats.py: run it after adding a hull).
 static func coat(v, slot: int, p: Dictionary, i: int):
-	v.set_tint(slot, Color(Color(str(p.get("col", "#ffffff"))), float(254 - i) / 255.0), accent_of(p))
+	v.set_tint(slot, Color(Color(str(p.get("col", "#ffffff"))), float(254 - i) / 255.0), accent_of(p),
+		int(PATTERNS.get(str(p.get("pattern", "")), 0)), p.get("inks", []))
+	if p.has("model"):
+		v.lots[slot] = {"of": "vx_ship_" + str(p.hull), "model": str(p.model)}
+
+## The model a hull of yours is drawn by: its own, or a one-off ship's.
+static func model_of(S: Dictionary, i: int, db) -> String:
+	return str(paint_def(paint_of(S, i)).get("model", "vx_ship_" + str(db.hull(i).key)))
 
 ## Write a hull's paint into a voxel layer's tint slot (main and trim).
 ## Returns false (and writes nothing) for a factory finish.
@@ -204,7 +262,77 @@ static func mult(S: Dictionary, i: int, stat: String) -> float:
 		var m := mod_def(str(key))
 		if str(m.get("stat", "")) == stat:
 			k += float(m.k)
-	return 1.0 + maxf(k, craft_k(S, i, stat)) + finish_k(S, i, stat)
+	return (1.0 + maxf(k, craft_k(S, i, stat)) + finish_k(S, i, stat)) * lot_k(S, i, stat)
+
+## Modifications an owner before you had built in. They only come with a ship
+## won at auction (careers/auctions.gd), stay with that hull whatever it wears,
+## and multiply with its marks and crafted mods. for: only on a ship with guns,
+## or one that mines.
+const WORKS := {
+	"overbored": {"name": "Overbored engines", "stat": "speed", "k": 1.08, "does": "+8% top speed"},
+	"gimbals": {"name": "Racing gimbals", "stat": "turn", "k": 1.12, "does": "+12% agility"},
+	"coils": {"name": "Hand-wound coils", "stat": "guns", "k": 1.10, "does": "+10% gun damage", "for": "guns"},
+	"feeds": {"name": "Quick feeds", "stat": "rate", "k": 1.08, "does": "+8% gun fire rate", "for": "guns"},
+	"skin": {"name": "Second skin", "stat": "hull", "k": 1.12, "does": "+12% hull"},
+	"emitters": {"name": "Twin emitters", "stat": "shield", "k": 1.12, "does": "+12% shields"},
+	"dynamo": {"name": "Shield dynamo", "stat": "regen", "k": 1.15, "does": "+15% shield recharge"},
+	"frames": {"name": "Stretched frames", "stat": "cargo", "k": 1.12, "does": "+12% cargo space"},
+	"lens": {"name": "Claim jumper's lens", "stat": "mining", "k": 1.12, "does": "+12% mining power", "for": "mines"},
+	"eyes": {"name": "Long eyes", "stat": "scan", "k": 1.25, "does": "Sees 25% further"},
+	"injectors": {"name": "Lean injectors", "stat": "burn", "k": 0.80, "does": "Burns 20% less fuel"},
+}
+const WORKS_ON := 3             # how many of them work at once on a ship
+
+## A hull's modifications: {have: every one it came with, on: the ones working}.
+static func works_of(S: Dictionary, i: int) -> Dictionary:
+	return S.get("auctions", {}).get("works", {}).get(str(i), {"have": [], "on": []})
+
+## Whether a modification does anything on a hull.
+static func works_fit(db, i: int, key: String) -> bool:
+	match str(WORKS[key].get("for", "")):
+		"guns":
+			return (db.hull(i).get("guns", []) as Array).any(func(z): return not str(z).ends_with("m"))
+		"mines":
+			return db.mines(i)
+	return true
+
+static func works_line(key: String) -> String:
+	return "%s: %s" % [WORKS[key].name, WORKS[key].does]
+
+## What an auction ship does to a stat (1.0 on any other): its built-in
+## modifications, and a one-off's own.
+static func lot_k(S: Dictionary, i: int, stat: String) -> float:
+	var k := float(paint_def(paint_of(S, i)).get("mods", {}).get(stat, 1.0))
+	for w in works_of(S, i).on:
+		if WORKS.has(w) and str(WORKS[w].stat) == stat:
+			k *= float(WORKS[w].k)
+	return k
+
+## Build modifications into a hull. Copies of it share them, like its marks.
+func add_works(i: int, keys: Array):
+	if keys.is_empty():
+		return
+	var all: Dictionary = g.auctions.st().works
+	if not all.has(str(i)):
+		all[str(i)] = {"have": [], "on": []}
+	var w: Dictionary = all[str(i)]
+	for k in keys:
+		if not w.have.has(k):
+			w.have.append(k)
+			if w.on.size() < WORKS_ON:
+				w.on.append(k)
+
+## Switch one on or off. Returns false when there is no room.
+func set_works(i: int, key: String, on: bool) -> bool:
+	var w := works_of(g.S, i)
+	if not w.have.has(key) or w.on.has(key) == on or on and w.on.size() >= WORKS_ON:
+		return false
+	if on:
+		w.on.append(key)
+	else:
+		w.on.erase(key)
+	g.ship.compute()
+	return true
 
 func paint_price(i: int, key: String) -> float:
 	var h: Dictionary = g.db.hull(i)
@@ -230,11 +358,18 @@ func paint_lock(i: int, key: String) -> String:
 	if key == "" or p.is_empty() or paints_owned(i).has(key):
 		return ""
 	match str(p.get("kind", "basic")):
+		"auction":
+			return ONLY
+		"basic":
+			return "" if key in SHOP else ONLY
 		"story":
 			return "" if g.get("story") != null and g.story.flag(str(p.story)) else str(p["from"])
+		"set":
+			return "" if g.get("harbour") != null and g.harbour.reached(str(p.maker), "paint") else "Own every ship by %s" % str(p.maker)
 		"maker":
 			if not str(g.db.hull(i).get("brand", "")).contains(str(p.brand)):
 				return "Only on %s hulls" % str(p.brand)
+			return ONLY
 		"faction":
 			var f := str(p.faction)
 			var rp = g.get("reputation")
@@ -255,7 +390,7 @@ func paint_lock(i: int, key: String) -> String:
 func paints_for(i: int) -> Array:
 	var out: Array = []
 	for p in PAINTS:
-		if str(p.get("kind", "basic")) in ["maker", "story"] and paint_lock(i, str(p.key)) != "":
+		if str(p.get("kind", "basic")) in ["basic", "maker", "story", "auction", "set"] and paint_lock(i, str(p.key)) != "":
 			continue
 		out.append(p)
 	return out
@@ -296,8 +431,26 @@ func apply_paint(i: int, key: String) -> bool:
 func rented(i: int) -> bool:
 	return g.get("purchases") != null and g.purchases.get("rentals") != null and g.purchases.rentals.is_rented(i)
 
-## A lost hull takes its paint, mods and upgrades with it.
+## A hull comes with a scheme (careers/auctions.gd): it wears it and keeps it.
+func give(i: int, key: String):
+	for k in ["paint", "paints"]:
+		if not g.S.has(k):
+			g.S[k] = {}
+	if not g.S.paints.has(str(i)):
+		g.S.paints[str(i)] = []
+	if key != "" and not g.S.paints[str(i)].has(key):
+		g.S.paints[str(i)].append(key)
+	if key != "":
+		g.S.paint[str(i)] = key
+
+## A lost hull takes its paint, mods and upgrades with it. A one-off ship finds
+## its way back to the auctions.
 func strip(i: int):
+	for k in paints_owned(i):
+		if paint_def(str(k)).has("model") and g.get("auctions") != null:
+			g.auctions.st().one[str(k)] = ""
+	if g.get("auctions") != null:
+		g.auctions.st().works.erase(str(i))
 	Ups.strip(g.S, i)
 	for k in ["paint", "paints", "mods"]:
 		if g.S.has(k):

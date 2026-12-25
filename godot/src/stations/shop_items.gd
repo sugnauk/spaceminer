@@ -526,8 +526,8 @@ func catalogue(zone: String) -> Array:
 	return out
 
 ## Featured paint at this station, for the ship you fly: the livery of the
-## faction that runs the station, your hull maker's signature, then two-tone
-## liveries picked by the station.
+## faction that runs the station, then the plain colours. (Everything else comes
+## up at the ship auctions, careers/auctions.gd.)
 func paint_featured() -> Array:
 	var out: Array = []
 	var rp = g.get("reputation")
@@ -540,9 +540,12 @@ func paint_featured() -> Array:
 		if kind == "faction" and str(p.faction) == sf:
 			if not out.any(func(x): return Refit.paint_kind(str(x)) == "faction"):
 				out.push_front(str(p.key))    # one livery from the station's faction
-		elif kind == "maker" and brand.contains(str(p.brand)):
+		elif kind == "set" and g.purchases.refit.paint_lock(hi, str(p.key)) == "":
 			out.append(str(p.key))
-		elif kind == "basic" and p.has("col2"):
+		elif kind == "maker" and brand.contains(str(p.brand)):
+			if g.purchases.refit.paint_lock(hi, str(p.key)) == "":
+				out.append(str(p.key))
+		elif kind == "basic" and g.purchases.refit.paint_lock(hi, str(p.key)) == "":
 			two.append(str(p.key))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242 + int(g.S.current) * 17
@@ -956,6 +959,8 @@ func info(item: Dictionary) -> Dictionary:
 			match str(pd.get("kind", "basic")):
 				"faction":
 					what = "Livery of the %s (needs Friendly standing, sold at their stations)" % (g.reputation.name_of(str(pd.faction)) if g.get("reputation") != null else str(pd.faction))
+				"set":
+					what = "Yours for owning every ship by %s, on any ship" % str(pd.maker)
 				"maker":
 					what = "%s signature livery, only on their hulls" % str(pd.brand)
 				_:
@@ -976,6 +981,8 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -16.0
 		"kith":
 			preload("res://src/stations/kith_desk.gd").fill_info(g, d, item)
+		"story_stop":
+			d.merge(preload("res://src/stations/story_stops.gd").info(g, item.sp), true)
 		"oruun":
 			preload("res://src/stations/oruun_quarter.gd").fill_info(d, item, g)
 		"shipdir":

@@ -202,6 +202,7 @@ func _plan_rooms():
 		doors = Spread.doors_of(rooms)
 	for d in doors:
 		d.p = ship.tile(ship.door_x(int(d.r)), d.r)
+		d.all = [d.p] + ship.drawn.get("ways", {}).get(int(d.r), []).map(func(c): return ship.tile(c + 0.5, d.r))   # (they shut together)
 
 func room_at(p: Vector2) -> int:
 	var y: float = (p.y - ship.o.y) / T
@@ -221,13 +222,14 @@ func toggle(i: int):
 	d.shut = not d.shut
 	var y: float = room.player.p.y - d.p.y
 	if d.shut and absf(y) < 13.0:             # out of the doorway
-		room.player.p = d.p + Vector2(0, 13.0 if y >= 0.0 else -13.0)
+		var by: Vector2 = d.all.reduce(func(a, b): return a if a.distance_to(room.player.p) < b.distance_to(room.player.p) else b)
+		room.player.p = by + Vector2(0, 13.0 if y >= 0.0 else -13.0)
 	dm.st().shut = doors.filter(func(q): return q.shut).map(func(q): return q.r)
 	g.audio.play("clamp", Vector2.ZERO, -4.0)
 
 func blocks(box: Rect2) -> bool:
 	for d in doors:
-		if d.shut and Rect2(d.p - Vector2(12, 5), Vector2(24, 10)).intersects(box):
+		if d.shut and d.all.any(func(p): return Rect2(p - Vector2(12, 5), Vector2(24, 10)).intersects(box)):
 			return true
 	return false
 
@@ -625,7 +627,8 @@ func draw(v):
 			v.add_light(p, Z + 10.0, 44.0, Color(0.55, 0.85, 1.0), 1.4 if on else 0.35)
 	for d in doors:
 		if float(d.k) > 0.02:
-			v.put(ship.mk("door", str(ship.rows[int(d.r) - 1][2])), d.p, 0.0, 1.0, Voxel.cut(PLAIN, clampf(float(d.k), 0.36, 0.999)) if float(d.k) < 1.0 else PLAIN, 0.0, d.p.y + 0.2)
+			for p in d.all:
+				v.put(ship.mk("door", str(ship.rows[int(d.r) - 1][2])), p, 0.0, 1.0, Voxel.cut(PLAIN, clampf(float(d.k), 0.36, 0.999)) if float(d.k) < 1.0 else PLAIN, 0.0, p.y + 0.2)
 	if room.aboard and (sp.crit() > 0.0 or sp.heat() > 0.0) and not sp.dark():
 		var beat := 0.5 + 0.5 * sin(t * (6.0 if sp.crit() <= 0.0 else (12.0 if sp.crit() > 8.0 else 24.0)))
 		v.add_light(ship.tile(ship.cc, ship.deck - 0.8), Z + 20.0, 170.0, Color(1.0, 0.2, 0.1), (0.5 + 1.6 * beat) * maxf(sp.heat(), 1.0 if sp.crit() > 0.0 else 0.0))

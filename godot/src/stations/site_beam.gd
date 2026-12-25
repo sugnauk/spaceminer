@@ -24,6 +24,7 @@ const T := 24.0
 const CELL := 2                     # tiles per puzzle cell
 const O := 2                        # tiles of frame round the chamber
 const REACH := 62.0                 # how far you reach to a piece (wu)
+const VIEW := 0.5                   # the camera stands back, to show the beams and the far side
 const BEAM_Z := 15.0                # beam height over the deck (wu)
 
 static func applies(s) -> bool:
@@ -84,6 +85,26 @@ static func setup(s):
 static func on(s) -> bool:
 	return not (s.beam_st as Dictionary).is_empty()
 
+## The camera keeps the chamber in the picture instead of the hull round it:
+## centred where it fits, else as far over as its walls.
+static func frame(s, focus: Vector2) -> Vector2:
+	if not on(s):
+		return focus
+	var c: Dictionary = s.beam_st.c
+	var z: float = s.ZOOM * s.FootZoom.shown * s.wide()
+	var half: Vector2 = s.get_viewport_rect().size * 0.5 / Vector2(z, z * cos(deg_to_rad(s.view_deg)))
+	var mid := (Vector2(O, O) + Vector2(int(c.w), int(c.h)) * CELL * 0.5) * T
+	var room := (Vector2(int(c.w), int(c.h)) * CELL * T * 0.5 - half).max(Vector2.ZERO)
+	var lo := mid - room
+	var hi := mid + room
+	if s.g.touch:
+		# a phone's panels and buttons cover the edges: let the room slide out from under them
+		lo.y -= 130.0 / (z * cos(deg_to_rad(s.view_deg)))
+		hi.y += 60.0 / (z * cos(deg_to_rad(s.view_deg)))
+		lo.x -= 40.0 / z
+		hi.x += 90.0 / z
+	return focus.clamp(lo, hi)
+
 # ------------------------------------------------------------- step
 
 static func step(s, _dt: float):
@@ -105,8 +126,9 @@ static func step(s, _dt: float):
 			s.sparks.append({"p": at(q), "t": 0.4, "col": Color(1.0, 0.8, 0.45)})
 	b.open = (st.doors as Dictionary).duplicate()
 
-## Does the chamber stop a walker's box? (me: where they stand, which never
-## traps them: a door can't shut on you anyway.)
+## Does the chamber stop a walker's box? What they already stand half in (a
+## door that shut as they left it, a field beside a cube they just lifted)
+## only stops them going further in, so nothing holds them fast.
 static func blocks(s, box: Rect2) -> bool:
 	if not on(s):
 		return false
@@ -114,6 +136,7 @@ static func blocks(s, box: Rect2) -> bool:
 	var c: Dictionary = b.c
 	var st: Dictionary = b.st
 	var holding := int(st.held) >= 0
+	var here := Rect2(s.player.p - box.size * 0.5, box.size)
 	var lo := cell_of(box.position)
 	var hi := cell_of(box.end)
 	for y in range(lo.y, hi.y + 1):
@@ -125,7 +148,7 @@ static func blocks(s, box: Rect2) -> bool:
 			var r := Rect2(at(q) - Vector2(half, half), Vector2(half, half) * 2.0)
 			if st.mir.has(q) or st.cubes.has(q) or str(c.cell.get(q, "")) == "x":
 				r = r.grow(-T * 0.35)          # a piece stands in its cell: walk round its corners
-			if r.intersects(box):
+			if r.intersects(box) and r.intersection(box).get_area() > r.intersection(here).get_area() + 0.01:
 				return true
 	return false
 
@@ -140,6 +163,34 @@ static func front(s) -> Vector2i:
 	elif absf(f.x) < absf(f.y) and f.y < 0.0:
 		d = Vector2i(0, -1)
 	return cell_of(s.player.p) + d
+
+## Is the piece you'd use right in front of you? Then it beats the airlock
+## and the reset lever beside it.
+static func faces(s) -> bool:
+	if not on(s) or bool(s.beam_st.done):
+		return false
+	var st: Dictionary = s.beam_st.st
+	var fq := front(s)
+	if int(st.held) >= 0:
+		return Beam.can_place(s.beam_st.c, st, fq)
+	return st.cubes.has(fq) or st.mir.has(fq)
+
+## The first door still shut and what it waits for: {q, by: [letters]}, or {}.
+static func locked(s) -> Dictionary:
+	var b: Dictionary = s.beam_st
+	var lv: Dictionary = b.tr.get("live", {})
+	for q in b.c.door:
+		if not bool(b.st.doors[q]):
+			return {"q": q, "by": (b.c.door[q] as Array).filter(func(k): return not lv.has(str(k)))}
+	return {}
+
+## What opens a door, in words.
+static func wants(s, d: Dictionary) -> String:
+	for k in d.by:
+		if (s.beam_st.c.plate as Dictionary).has(str(k)):
+			return "put a cube on the ringed floor plate"
+		return "send %s into the ringed crystal" % {"w": "the white beam", "r": "a red beam", "b": "a blue beam", "br": "a red and a blue beam"}[_need(s.beam_st.c, str(k))]
+	return "clear the beam's way"
 
 ## The nearest of some cells within reach, the one you face first.
 static func _pick_near(s, cells: Array) -> Variant:
@@ -169,12 +220,18 @@ static func near(s) -> bool:
 		s.near = {"kind": "beam_console"}
 		s.prompt = key + " Bring the relay online"
 		return true
-	if c.reset != Vector2i(-1, -1) and s.player.p.distance_to(at(c.reset) + Vector2(0, -T * 0.6)) < 30.0 and not bool(b.done):
+	if not faces(s) and c.reset != Vector2i(-1, -1) and s.player.p.distance_to(at(c.reset) + Vector2(0, -T * 0.6)) < 30.0 and not bool(b.done):
 		s.near = {"kind": "beam_reset"}
 		s.prompt = key + " Pull the reset lever (puts every cube and mirror back)"
 		return true
 	if bool(b.done):
 		return false
+	var fd := front(s)
+	if st.doors.has(fd) and not bool(st.doors[fd]):
+		s.near = {"kind": "beam_none"}
+		var lk := {"by": (c.door[fd] as Array).filter(func(k): return not (b.tr.live as Dictionary).has(str(k)))}
+		s.prompt = "Locked. To open this door, " + wants(s, lk)
+		return true
 	if int(st.held) >= 0:
 		var fq := front(s)
 		if Beam.can_place(c, st, fq) and fq != cell_of(s.player.p):
@@ -221,7 +278,7 @@ static func use(s, nr: Dictionary):
 		"beam_turn":
 			if Beam.turn(st, nr.q):
 				b.moves = int(b.moves) + 1
-				s.g.audio.play("click", Vector2.ZERO)
+				s.g.audio.play("tick", Vector2.ZERO)
 		"beam_reset":
 			b.st = Beam.new_state(c)
 			b.open = {}
@@ -230,7 +287,7 @@ static func use(s, nr: Dictionary):
 		"beam_console":
 			b.done = true
 			s.objective.taken = true
-			s.g.audio.play("chime", Vector2.ZERO)
+			s.g.audio.play("clear", Vector2.ZERO)
 			var par := int(b.par)
 			var tidy := par > 0 and int(b.moves) <= par + 2
 			s.g.notify("Relay realigned: the uplink is live%s" % (" · a tidy job (%d moves, par %d)" % [int(b.moves), par] if tidy else ""), Color("#8fe07a"))
@@ -244,12 +301,12 @@ static func turn(s) -> bool:
 	var st: Dictionary = b.st
 	if int(st.held) >= 0:
 		Beam.turn(st, null)
-		s.g.audio.play("click", Vector2.ZERO)
+		s.g.audio.play("tick", Vector2.ZERO)
 		return true
 	var q = _pick_near(s, (st.cubes as Dictionary).keys() + (st.mir as Dictionary).keys())
 	if q != null and Beam.turn(st, q):
 		b.moves = int(b.moves) + 1
-		s.g.audio.play("click", Vector2.ZERO)
+		s.g.audio.play("tick", Vector2.ZERO)
 		return true
 	return false
 
@@ -259,7 +316,11 @@ static func objective_text(s) -> String:
 	var b: Dictionary = s.beam_st
 	if bool(b.get("done", false)):
 		return "Relay realigned: head back to the airlock"
-	return "Steer the beams to open the doors and reach the uplink console"
+	var d := locked(s)
+	if d.is_empty():
+		return "The way is open: walk to the uplink console"
+	var n := 1 + (b.c.door as Dictionary).keys().find(d.q)
+	return "Door %d of %d is locked: %s" % [n, (b.c.door as Dictionary).size(), wants(s, d)]
 
 static func hud(s) -> Array:
 	var out: Array = []
@@ -274,8 +335,7 @@ static func hud(s) -> Array:
 	for k in c.recv:
 		if lv.has(k):
 			n += 1
-	out.append(["Receivers lit: %d of %d" % [n, (c.recv as Dictionary).size()], Color("#ffd27a")])
-	out.append(["Moves: %d%s" % [int(b.moves), ("  ·  par %d" % int(b.par)) if int(b.par) > 0 else ""], Color("#a7e2d6")])
+	out.append(["Crystals lit: %d of %d  ·  moves: %d%s" % [n, (c.recv as Dictionary).size(), int(b.moves), (" (par %d)" % int(b.par)) if int(b.par) > 0 else ""], Color("#ffd27a")])
 	out.append([s.g.controls.fill("{interact} pick up, set down, turn mirrors  ·  {reload} turn a cube  ·  your suit blocks beams"), Color("#8d99a8")])
 	if not (c.filt as Dictionary).is_empty():
 		out.append(["White light takes a filter's colour", Color("#8d99a8")])
@@ -305,6 +365,8 @@ static func draw(s, v):
 	var st: Dictionary = b.st
 	var none := Color(0, 0, 0, 1)
 	var lv: Dictionary = b.tr.get("live", {})
+	var next: Array = [] if bool(b.done) else locked(s).get("by", [])
+	var beat := 0.5 + 0.5 * sin(float(s.t) * 5.0)
 	var nq = s.near.get("q") if s.near is Dictionary else null
 	for q in c.cell:
 		var base := str(c.cell[q])
@@ -332,9 +394,14 @@ static func draw(s, v):
 		v.put(nm, at(rq), 0.0, 1.0, none, 0.0, at(rq).y)
 		if lit:
 			v.add_light(at(rq), 26.0, 70.0, Beam.COLS.get(nd, Beam.COLS.w), 0.9)
+		elif next.has(k):
+			# the crystal the next door waits for glows on and off
+			v.add_light(at(rq), 26.0, 70.0, Beam.COLS.get(nd, Beam.COLS.w), 0.15 + 0.85 * beat)
 	for q in c.plate_at:
 		var pressed: bool = lv.has(str(c.plate_at[q]))
 		v.put("vx_lb_plate_on" if pressed else "vx_lb_plate", at(q), 0.0, 1.0, none, 0.0, -8000.0 + at(q).y)
+		if not pressed and next.has(str(c.plate_at[q])):
+			v.add_light(at(q), 8.0, 60.0, Beam.COLS.w, 0.15 + 0.85 * beat)
 	for q in c.split:
 		v.put("vx_lb_split", at(q), _ang(int(c.split[q])), 1.0, none, 0.0, at(q).y)
 	for q in c.filt:
@@ -359,6 +426,7 @@ static func draw(s, v):
 		for k2 in range(CELL):
 			var off := Vector2(0, (k2 - 0.5) * T) if ns else Vector2((k2 - 0.5) * T, 0)
 			v.put("vx_ds_door_ns" if ns else "vx_ds_door_ew", p3 + off, 0.0, 1.0, s.tint(s.SITE_SLOT), 0.0, p3.y + off.y + 0.05)
+		v.add_light(p3, 24.0, 60.0, Color(1.0, 0.25, 0.18), 0.7)      # shut: red
 	var cp := at(c.console)
 	v.put("vx_lb_console", cp, 0.0, 1.0, none, 0.0, cp.y)
 	v.add_light(cp, 24.0, 80.0, Color(0.3, 1.0, 0.85) if bool(b.done) else Color(1.0, 0.75, 0.4), 0.8)
@@ -385,6 +453,14 @@ static func draw_fx(s):
 	var b: Dictionary = s.beam_st
 	var lift := Vector2(0, -BEAM_Z * s.vox.view_tan)
 	var flick := 0.85 + 0.15 * sin(float(s.t) * 23.0)
+	# a ring closes in on what the next door waits for
+	for k in ([] if bool(b.done) else locked(s).get("by", [])):
+		var c: Dictionary = b.c
+		var plate: bool = c.plate.has(k)
+		var cc: Color = Beam.COLS.w if plate else Beam.COLS.get(_need(c, k), Beam.COLS.w)
+		var beat := fposmod(float(s.t) * 0.9, 1.0)
+		var o: Vector2 = at(c.plate[k]) if plate else at(c.recv[k].q) + lift
+		s.fx_node.draw_arc(o, lerpf(40.0, 21.0, beat), 0, TAU, 40, Color(cc, 0.25 + 0.65 * beat), 2.5)
 	for sg in b.tr.get("segs", []):
 		var a := at(sg[0]) + lift
 		var e := at(sg[1]) + lift

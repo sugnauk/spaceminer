@@ -70,6 +70,10 @@ static func flora():
 static func towns():
 	return load("res://src/planets/towns.gd")
 
+## The hand-drawn plans of the wild sites (wild_plans.gd).
+static func wild_plans():
+	return load("res://src/planets/wild_plans.gd")
+
 static func flagship():
 	return load("res://src/planets/flagship.gd")
 
@@ -112,7 +116,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	H = dm.y
 	# a city is as tall as the ground can be: terrain heights cap at 250 texels
 	# (BASE_H + 5 levels, times RES 2), so 24 is the most a level can take
-	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else (LEVEL_WILD if towns().of(site).is_empty() else towns().LEVEL)
+	LEVEL_H = 24.0 if str(site.get("kind", "")) == "city" else (LEVEL_WILD if towns().of(site).is_empty() and wild_plans().plan_of(site) == "" else towns().LEVEL)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(site.get("seed", 1))
 	var m := {"w": W, "h": H, "district": str(site.get("district", "port")), "joined": bool(site.get("joined", false)), "biome": biome_of(site), "style": style_of(site), "shops": bool(site.get("shops", false)), "kind": str(site.get("kind", "outpost")), "beast": str(site.get("beast", "")), "pads": [], "npc_zones": [], "props": [], "solids": [],
@@ -140,7 +144,10 @@ static func generate(site: Dictionary) -> Dictionary:
 	_content(m, site, rng)
 	# 3. join every terrace up with ramps, then scatter on what's left
 	_edges(m)
-	_ramps(m, rng)
+	if m.has("wild_plan"):
+		wild_plans().ramps(m, rng)
+	else:
+		_ramps(m, rng)
 	if str(m.kind) != "city":
 		wild_depth().land(m, site)
 	_scatter(m, site, rng)
@@ -249,6 +256,9 @@ static func _stamp(m: Dictionary, r: Rect2i, level: int, s: int):
 static func _plan(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 	var kind: String = m.kind
 	var cx := W / 2
+	if wild_plans().plan_of(site) != "":
+		wild_plans().begin(m, site)
+		return
 	match kind:
 		"city":
 			city_gen().plan(m, site)
@@ -339,7 +349,7 @@ static func _terraces(m: Dictionary, site: Dictionary, rng: RandomNumberGenerato
 		city_gen().levels(m)
 		return
 	if m.has("place"):
-		towns().land(m, site)
+		(wild_plans() if m.has("wild_plan") else towns()).land(m, site)
 		return
 	if str(m.kind) in ["settlement", "gorge", "fortress", "fallen"]:
 		field_gen().levels(m, rng)
@@ -458,7 +468,9 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 		if int(st.surf) != SURF_GROUND:
 			_fill_surf(m, st.r, int(st.surf))
 	var cx := W / 2
-	match str(m.kind):
+	match str(m.kind) if not m.has("wild_plan") else "wild_plan":
+		"wild_plan":
+			wild_plans().town(m, site)
 		"city":
 			city_gen().content(m, site, rng)
 		"lz":
@@ -475,8 +487,9 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			site_depth().claim(m, site, CLAIM_MODELS)
 			site_depth().claim_edge(m, rng)
 		"camp":
-			_camp(m, rng)
+			_camp(m, rng, str(site.get("house", "vx_rust_outpost")))
 			wild_depth().camp(m, rng)
+			_story_props(m, site, Vector2((m.camp as Rect2i).get_center()) * T)
 		"den":
 			pass
 		"settlement", "gorge", "fortress", "fallen":
@@ -492,6 +505,7 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 		"crash":
 			_crash(m, rng)
 			wild_depth().crash(m, rng)
+			_story_props(m, site, Vector2((m.crash as Rect2i).get_center()) * T)
 		_:
 			_orefield(m, site, rng)
 			wild_depth().ore(m, rng)
@@ -780,10 +794,16 @@ static func _claim(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 		m.foes.append({"p": Vector2((float(plot.position.x) + rng.randf_range(2.0, float(plot.size.x) - 2.0)) * T, (float(plot.position.y) + rng.randf_range(1.0, float(plot.size.y) * 0.6)) * T), "room": 0})
 	m.boss_p = Vector2(plot.get_center()) * T
 
-static func _camp(m: Dictionary, rng: RandomNumberGenerator):
+## What a story's own site has besides (`props` in SITES): [model, tiles from
+## the middle, scale, half its solid size].
+static func _story_props(m: Dictionary, site: Dictionary, c: Vector2):
+	for q in site.get("props", []):
+		_prop(m, str(q[0]), c + Vector2(q[1], q[2]) * T, 0.0, float(q[3]), Vector2(q[4], q[5]))
+
+static func _camp(m: Dictionary, rng: RandomNumberGenerator, house := "vx_rust_outpost"):
 	var r: Rect2i = m.camp
 	var c := Vector2(r.get_center()) * T
-	_prop(m, "vx_rust_outpost", c + Vector2(0, -2.0 * T), 0.0, 1.0, Vector2(100, 70))
+	_prop(m, house, c + Vector2(0, -2.0 * T), 0.0, 1.0, Vector2(100, 70))
 	m.rooms.append(r)
 	# barricades and crates as cover in a loose ring
 	for i in range(10):
@@ -1017,9 +1037,9 @@ static func reach(m: Dictionary, from: Vector2i) -> PackedByteArray:
 ## between reached and unreached ground one level apart, and turn a run of
 ## three tiles on the low side into a ramp (rising north where it can, as
 ## those read best from the camera).
-static func _ramps(m: Dictionary, rng: RandomNumberGenerator):
-	var start := tile_of(m.spawn)
-	for round_i in range(40):
+static func _ramps(m: Dictionary, rng: RandomNumberGenerator, from := Vector2.ZERO):
+	var start := tile_of(from if from != Vector2.ZERO else m.spawn)
+	for round_i in range(40 if from == Vector2.ZERO else 90):
 		var seen := reach(m, start)
 		var cands: Array = []
 		for y in range(1, H - 1):

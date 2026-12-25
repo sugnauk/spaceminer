@@ -429,7 +429,7 @@ func _draw_lights():
 	var m: ShaderMaterial = lights.material
 	m.set_shader_parameter("clock", t if not calm() else t * 0.25)
 	var pu := fposmod(t + 20.0, PASS_EVERY) / 9.0
-	m.set_shader_parameter("passer", lerpf(view.position.x - 200.0, view.end.x + 500.0, pu) if pu < 1.0 and not bool(room.get("aboard")) else -1e5)
+	m.set_shader_parameter("passer", lerpf(view.position.x - 200.0, view.end.x + 500.0, pu) if pu < 1.0 and room.get("aboard") != true else -1e5)
 	if not idx.is_empty():
 		RenderingServer.canvas_item_add_triangle_array(lights.get_canvas_item(), idx, pts, cols, uvs)
 

@@ -42,7 +42,9 @@ func glow(fac: String) -> Color:
 	return Color("#56d8ff") if fac == "you" else Color(g.factions.def(fac).glow)
 
 const FStyle = preload("res://src/factions/faction_style.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const Thrusters := preload("res://src/art/thrusters.gd")
+const Refit := preload("res://src/core/refit.gd")
 
 ## Faction-styled model for a warship ("" when the layer lacks it).
 func styled(v, s: Dictionary) -> String:
@@ -77,6 +79,18 @@ func bought(s: Dictionary) -> String:
 	if crew(s) != "" or s.has("model"):
 		return ""
 	return FStyle.bought(str(s.fac), str(s.cls), int(s.get("id", 0)))
+
+const COAT_SLOT := 52           # tint slot of the one ship here in auction colours
+
+## The tint of a ship in colours of its own (careers/auctions.gd wear()).
+func coat_of(v, s: Dictionary) -> Color:
+	if not s.has("coat"):
+		return Color(0, 0, 0, 1)
+	if str(v.get_meta("coat", "")) != str(s.coat):
+		v.set_meta("coat", str(s.coat))
+		v.lots.erase(COAT_SLOT)
+		Refit.coat(v, COAT_SLOT, Refit.paint_def(str(s.coat)), int(s.coat_hull))
+	return Color(COAT_SLOT / 255.0, 0, 0, 1)
 
 ## What to call a ship: a crew's by its own name ("Grapnel"), else "".
 func crew_ship_name(s: Dictionary) -> String:
@@ -124,11 +138,12 @@ func draw_voxel(v, wi: int):
 		var up: float = ab.lift(s) if ab != null else 0.0
 		if s.has("model") and v.has_sprite(str(s.model)):
 			# a raided traffic ship keeps its own hull (traffic.gd ambush)
-			v.put(str(s.model), s.p, sa, float(s.get("sc", 1.0)), Color(0, 0, 0, 1), up)
+			v.put(str(s.model), s.p, sa, float(s.get("sc", 1.0)), coat_of(v, s), up)
 			if not s.get("disabled", false):
+				var fire := KithShips.flame(str(s.model), g.strikes.ENGINE)
 				for e in v.anchor(str(s.model), "engine", s.p, sa, float(s.get("sc", 1.0))):
-					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, g.strikes.ENGINE, 0.8)
-					g.strikes.plume(v, e, Vector2.from_angle(sa + PI), 0.7, g.strikes.ENGINE, clampf(v.size_of(str(s.model)).x * float(s.get("sc", 1.0)) / 70.0, 0.5, 2.0))
+					v.add_light(e - Vector2.from_angle(sa) * 6.0, 5.0, 40.0, fire, 0.8)
+					g.strikes.plume(v, e, Vector2.from_angle(sa + PI), 0.7, fire, clampf(v.size_of(str(s.model)).x * float(s.get("sc", 1.0)) / 70.0, 0.5, 2.0))
 		elif not cs.is_empty():
 			v.put(str(cs[0]), s.p, sa, float(cs[1]), Color(0, 0, clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0), 1), up)
 			var cd: Dictionary = FStyle.CREWS.get(crew(s), FStyle.fx(fac))
@@ -140,7 +155,7 @@ func draw_voxel(v, wi: int):
 			var hitf := clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)
 			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf, up, war_parts(v, s, nm, sa))
 			if str(s.cls) != "pdturret" and (str(s.state) != "idle" or fac != "you"):
-				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8)
+				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8, g.vworld.fit.parts.foes.get(int(s.id)))
 		else:
 			var m := model(s)
 			if not v.has_sprite(str(m[0])):

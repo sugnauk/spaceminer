@@ -11,6 +11,11 @@ extends RefCounted
 ## a fire, a hole in the hull) everybody drops it and runs to their station in
 ## armour, and comes back to the table when it is over.
 ##
+## Somebody who wants a word with you (crew_bonds.gd wanting()) isn't at the
+## table: they stand by the galley or a bunk with a small sign over them until
+## you come. Those who have settled in have a locker with their own thing on it
+## near the bunks (_set_lockers()).
+##
 ## Where: spots() of a ship drawn by hand (ship_layout.gd), else worked out
 ## from the furniture: chairs, sofas and tables, the galley or drinks machine,
 ## the posts by the bridge, guns and engines. A ship with no table has them
@@ -20,6 +25,7 @@ const Look := preload("res://src/onfoot/crew_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Crew := preload("res://src/onfoot/crew.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const Style := preload("res://src/ui/ui_style.gd")
 
 const T := 24.0
 const C := 12.0                  # a step of the way finding
@@ -36,8 +42,11 @@ const SEATS := {
 }
 ## Round a ship's mess table (art/voxel/pipeline/ship_cabin.py table()).
 const STOOLS := [[Vector2(-18, 11), -PI * 0.5], [Vector2(0, 11), -PI * 0.5], [Vector2(18, 11), -PI * 0.5], [Vector2(-11, -10), PI * 0.5], [Vector2(10, -10), PI * 0.5]]
+const LOCKER := 0.85             # a locker beside people (vx_mate_*)
+const LOCKER_FAR := 9            # cells from a bunk it may stand
 const HELLO := ["Captain.", "Morning, captain. Or evening. Who knows.", "There's a cup going spare.", "Welcome back, captain."]
 const SHOUT := ["Stations!", "Here we go again!", "Everybody up!"]
+const WORD := ["Captain. Got a minute?", "There you are. Can we talk?", "Captain, a word?"]
 const CALM := ["All clear. Kettle's still warm.", "Well, that was something."]
 
 var g
@@ -47,6 +56,9 @@ var places: Array = []           # {kind, p, face, by, z}
 var folk: Array = []             # who is here: {c, p, face, walk, moving, path, place, till, cup, k}
 var table := Vector2.INF        # the one set in here (_set_table())
 var table_of = null
+var lockers: Array = []          # {id, n, p, rect}
+var lockers_of = null
+var sign: Control
 var sig := ""
 var free := {}                   # cell -> can be stood on
 var solid_n := -1
@@ -56,6 +68,28 @@ var look_t := 0.0
 var routed := false              # one way worked out a frame
 var chat
 var rng := RandomNumberGenerator.new()
+
+## Over whoever wants a word.
+class Sign extends PanelContainer:
+	var life
+	var words: Label
+
+	func _init(l):
+		life = l
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8), Color(0.01, 0.05, 0.08, 0.9), life.g.bonds.COL, Color(0, 0, 0, 0), 0, 6.0, 2))
+		words = life.g.ui.lbl("", 9, Color("#ffe3a6"))
+		add_child(words)
+		visible = false
+
+	func _process(_dt: float):
+		var b: Dictionary = life.caller()
+		var r = life.room
+		visible = not b.is_empty() and not life.alarm and r.modal == null and r.visible_at(b.p, 60.0) and life.chat.cur.is_empty()
+		if visible:
+			words.text = "%s wants a word" % str(b.c.name)
+			reset_size()
+			position = r.to_screen(b.p, r.floor_z(b.p) + 40.0) - Vector2(size.x * 0.5, size.y)
 
 class Chat extends CrowdTalk:
 	const NEAR_IN := 130.0
@@ -100,6 +134,8 @@ func _init(game, r, on_ship := true):
 	chat = Chat.new(g, 0, func(p): return room.to_screen(p, room.floor_z(p) + 34.0))
 	chat.wait = 3.0
 	room.add_child(chat)
+	sign = Sign.new(self)
+	room.add_child(sign)
 
 # --------------------------------------------------------------- the places
 
@@ -124,10 +160,10 @@ func lay_out():
 				_add(str(s.kind), s.p, float(s.face), s.by, str(s.kind) == "seat")
 			return
 		props = ship.props
-		var b0: int = maxi(0, ship.first_row("bridge"))
+		var b0: int = maxi(0, ship.hb)
 		var nose := -PI * 0.5
-		_add("helm", ship.tile(ship.cc + 1.6, b0 + 1.6), nose)
-		_add("helm", ship.tile(ship.cc - 1.6, b0 + 1.6), nose)
+		_add("helm", ship.tile(ship.hx + 1.6, b0 + 1.6), nose)
+		_add("helm", ship.tile(ship.hx - 1.6, b0 + 1.6), nose)
 		for i in range(4):
 			_add("gun", g.damage.spot_pos(ship, "weapons") + Vector2((-1.0 if i % 2 == 0 else 1.0) * 22.0, 14.0 * float(i / 2)), PI if i % 2 == 0 else 0.0)
 		_add("engine", g.damage.spot_pos(ship, "engines") + Vector2(0, 12), nose)
@@ -244,6 +280,85 @@ func _ring():
 		if open(cell(p)):
 			places.append({"kind": "seat", "p": p, "face": (hub - p).angle(), "by": p, "seat": false})
 
+## A locker by the bunks for everybody who has settled in, against a wall and
+## where people can still walk round it. They stay put while the room stands.
+func _set_lockers():
+	var into: Array = room.ship.solids if ship_only else room.solids
+	if not is_same(lockers_of, room.ship if ship_only else room):
+		lockers = []
+		lockers_of = room.ship if ship_only else room
+	lockers = lockers.filter(func(l): return into.has(l.rect))      # the base was rebuilt under it
+	var from: Array = []
+	for kinds in [["bunk"], ["brew", "med"], ["seat", "side"]]:
+		for q in places:
+			if str(q.kind) in kinds and from.size() < 6:
+				from.append(q.by)
+		if not from.is_empty():
+			break
+	for c in here():
+		if g.bonds.level(c) < 1 or lockers.any(func(l): return int(l.id) == int(c.id)) or not room.vox.has_sprite(g.bonds.thing(c)):
+			continue
+		var p := _locker_spot(from)
+		if p == Vector2.INF:
+			return
+		var r := Rect2(p - Vector2(10, 5), Vector2(20, 10))
+		lockers.append({"id": int(c.id), "n": g.bonds.thing(c), "p": p, "rect": r})
+		into.append(r)
+		free = {}
+	solid_n = room.solids.size()
+
+func _locker_spot(from: Array) -> Vector2:
+	var best := Vector2.INF
+	var bd := INF
+	for f in from:
+		var o := cell(f)
+		var by: int = lockers.filter(func(l): return (l.p as Vector2).distance_to(f) < 60.0).size()      # one a bunk, where there's room
+		for y in range(-LOCKER_FAR, LOCKER_FAR + 1):
+			for x in range(-LOCKER_FAR, LOCKER_FAR + 1):
+				var a := o + Vector2i(x, y)
+				if not open(a) or not open(a + Vector2i(1, 0)):
+					continue
+				var p := mid_of(a) + Vector2(C * 0.5, 0.0)
+				var n := [open(a + Vector2i(0, -1)), open(a + Vector2i(1, -1))]
+				var wall: bool = not n[0] and not n[1]
+				var d: float = p.distance_to(f) + (0.0 if wall else 70.0) + 45.0 * by
+				if d >= bd or n[0] != n[1] or not _round(a, wall) or _in_use(p):
+					continue
+				bd = d
+				best = p
+	if best != Vector2.INF:                # up against what is behind it
+		for i in range(12):
+			if [-9.0, 0.0, 9.0].any(func(x): return room.blocked(best + Vector2(x, -7.0), 1.0)):
+				break
+			best.y -= 1.0
+	return best
+
+## Can you walk round a locker on this cell and the next? In front always, and
+## by the side unless there is nothing there to get to.
+func _round(a: Vector2i, wall: bool) -> bool:
+	for x in range(-1, 3):
+		if not open(a + Vector2i(x, 1)):
+			return false
+	for x in [-1, 2]:
+		if not open(a + Vector2i(x, 0)) or (not wall and not open(a + Vector2i(x, -1))):
+			return false
+	return true
+
+func _in_use(p: Vector2) -> bool:
+	if p.distance_to(room.player.p) < 30.0:
+		return true
+	for l in lockers:                      # what stands on one would hide the next
+		if absf(l.p.x - p.x) < 28.0 and absf(l.p.y - p.y) < 40.0:
+			return true
+	for q in places:
+		if p.distance_to(q.by) < 24.0 or p.distance_to(q.p) < 24.0:
+			return true
+	if ship_only:
+		if absf(p.x - room.ship.tile(room.ship.cc + 0.5, 0).x) < 26.0:
+			return true                    # the way through the ship
+		return room.ship.storage.any(func(e): return p.distance_to(e.use) < 24.0)
+	return room.stations.any(func(s): return p.distance_to(s.p) < 34.0)
+
 # -------------------------------------------------------------- finding a way
 
 static func cell(p: Vector2) -> Vector2i:
@@ -345,6 +460,7 @@ func refresh():
 	var s := ",".join(who.map(func(c): return str(int(c.id)))) + ("|%s" % str(room.ship.hull) if room.ship != null else "")
 	if solid_n != room.solids.size() or (s != sig and not who.is_empty()):
 		lay_out()
+		_set_lockers()
 		folk = []
 	if s == sig and not folk.is_empty():
 		return
@@ -444,6 +560,7 @@ func step(dt: float):
 	if look_t <= 0.0:
 		look_t = 0.5
 		refresh()
+		_wait_for_you()
 	if folk.is_empty():
 		chat.step(dt, room.player.p, [], true)
 		return
@@ -467,9 +584,11 @@ func step(dt: float):
 	if not alarm and chat.cur.is_empty():
 		for b in folk:
 			if not bool(b.hi) and (b.p as Vector2).distance_to(pp) < 60.0:
+				var word: bool = g.bonds.wants(b.c)
 				for x in folk:
-					x.hi = true
-				chat.say(b, HELLO[rng.randi() % HELLO.size()])
+					x.hi = x.hi or not word
+				b.hi = true
+				chat.say(b, WORD[rng.randi() % WORD.size()] if word else HELLO[rng.randi() % HELLO.size()])
 				break
 	chat.step(dt, pp, folk, room.modal != null or (alarm and chat.cur.is_empty()))
 
@@ -510,6 +629,26 @@ func _step(b: Dictionary, dt: float):
 		b.p = _stand(b, pl)
 		_arrive(b, pl)
 
+## Who in here wants a word with you, {} for nobody.
+func caller() -> Dictionary:
+	for b in folk:
+		if g.bonds.wants(b.c):
+			return b
+	return {}
+
+## They go and stand off by themselves, and wait there.
+func _wait_for_you():
+	var b := caller()
+	if b.is_empty() or alarm or b.next != null or b.place == null:
+		return
+	if str(b.place.kind) in ["seat", "side"]:
+		for k in ["brew", "bunk", "post"]:
+			var pl = _choose(b, k)
+			if pl != null:
+				_go(b, pl)
+				break
+	b.till = t + 30.0
+
 # --------------------------------------------------------------- you and them
 
 func near(p: Vector2):
@@ -522,11 +661,14 @@ func near(p: Vector2):
 		if d < bd and not bool(b.moving):
 			bd = d
 			best = b
-	return null if best == null else {"kind": "mate", "c": best.c, "b": best, "p": best.p, "label": "Talk to %s" % str(best.c.name)}
+	return null if best == null else {"kind": "mate", "c": best.c, "b": best, "p": best.p, "label": ("Hear what %s has to say" if g.bonds.wants(best.c) else "Talk to %s") % str(best.c.name)}
 
 func draw(v):
 	if table != Vector2.INF and is_same(table_of, room.ship):
 		v.put(room.ship.mk("table", "hab"), table, 0.0, 1.0, Color(0, 0, 0, 1), room.floor_z(table), table.y)
+	for l in lockers:
+		if room.visible_at(l.p, 40.0):
+			v.put(str(l.n), l.p, 0.0, LOCKER, Color(0, 0, 0, 1), room.floor_z(l.p), (l.p as Vector2).y + 4.0)
 	for b in folk:
 		if not room.visible_at(b.p, 40.0):
 			continue

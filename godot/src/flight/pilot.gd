@@ -133,7 +133,7 @@ func hull_mass() -> float:
 ## Each shield face; heavier hulls carry bigger generators.
 func shield_max() -> float:
 	var ab = g.get("abilities")
-	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * sub_factor("shields") * (ab.shield_mult() if ab != null else 1.0)
+	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * g.ship.Refit.lot_k(g.S, int(g.S.hull_id), "shield") * sub_factor("shields") * (ab.shield_mult() if ab != null else 1.0)
 
 func shield(face: String) -> float:
 	var v := float(st().get("sh_" + face, -1.0))
@@ -180,6 +180,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 		return false               # mid Vector Dash: shots pass through
 	if not crash:
 		amt *= evade()
+		g.aboard.struck()
 	var s := st()
 	s.calm = 0.0
 	var face := face_towards(from) if from != Vector2.INF else "f"
@@ -199,6 +200,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 		shield_flash.y = 1.0
 	amt -= absorbed
 	amt += through
+	amt = g.aboard.brace(amt)          # you are out of the seat: the hull holds for a while
 	if amt <= 0.0:
 		return false
 	g.S.flag_calm = 0.0
@@ -231,7 +233,10 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 
 # ------------------------------------------------------------------ death
 
+## None while the tutorial runs (guided_start.gd free_ship()).
 func claim_time() -> float:
+	if g.get("guided") != null and g.guided.free_ship():
+		return 0.0
 	return CLAIM_TIME + CLAIM_REPEAT * minf(4.0, float(st().get("heat", 0.0)))
 
 func expedite_fee() -> float:
@@ -254,10 +259,14 @@ func die(by: String, out := false):
 	if g.get("jobs") != null:
 		g.jobs.on_drone_lost()
 	s.deaths = int(s.deaths) + 1
-	s.heat = float(s.get("heat", 0.0)) + 1.0
+	g.S.relaunch = 0.0
+	if g.get("guided") == null or not g.guided.free_ship():      # a tutorial loss never lengthens a later wait
+		s.heat = float(s.get("heat", 0.0)) + 1.0
+		g.S.relaunch = claim_time()
+	if g.get("guided") != null:
+		g.guided.on_ship_lost()
 	g.S.stats["drones_lost"] = int(g.S.stats.get("drones_lost", 0)) + 1
 	g.S.stats["deaths"] = int(g.S.stats.get("deaths", 0)) + 1
-	g.S.relaunch = claim_time()
 	g.S.flag_hp = g.combat.flag_max()
 	s.sh_f = -1.0
 	s.sh_r = -1.0
@@ -308,6 +317,9 @@ func wake(who: String, lost: String):
 	if lost != "":
 		g.S.relaunch = 0.0
 		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"), false)
+		return
+	if float(g.S.relaunch) <= 0.0:
+		g.combat.alert("Ship destroyed by %s. No harm done: a new one is ready for you, free of charge" % who, Color("#ff6b4a"), false)
 		return
 	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
 
@@ -550,6 +562,7 @@ func step_missiles(dt: float):
 		var hit := false
 		if tp != Vector2.INF and m_pos[i].distance_to(tp) < 16.0:
 			hit = true
+			var at := skin(t, tp, v)
 			if m_tgt[i] == -1:
 				g.damage.spread.slips.missile()
 				g.combat.hit_player(ENEMY_MISSILE_DMG, "rust", m_pos[i] - v)   # with the hit feedback (combat_fx.gd)
@@ -562,13 +575,28 @@ func step_missiles(dt: float):
 				else:
 					killed = g.combat.player_damage(wi, t, MISSILE_DMG)
 				if not killed and g.get("cfx") != null and g.combat.find(w, int(t.get("id", -1))) == t:
-					g.cfx.landed(t, m_pos[i], had > 0.0, float(t.get("hp", 0.0)) < hp0, false, g.dogfight.HIT_R.get(g.dogfight.size_of(t), 14.0))
+					g.cfx.landed(t, at, had > 0.0, float(t.get("hp", 0.0)) < hp0, false, g.dogfight.HIT_R.get(g.dogfight.size_of(t), 14.0))
 			if i >= m_pos.size():
 				break      # the hit destroyed your ship and cleared every missile
-			g.fx_explosion(m_pos[i], 14.0, -1)
+			g.fx_explosion(at, 14.0, -1, false, true, g.strikes.LIFT * (2.0 if at.y < tp.y else 1.0))
 		if hit or m_life[i] <= 0.0:
 			_remove_missile(i)
 		i -= 1
+
+## Where a missile flying along v meets the hull of ship t ({}: yours) at tp:
+## it goes off there and not on the middle of the ship. Looks only.
+func skin(t: Dictionary, tp: Vector2, v: Vector2) -> Vector2:
+	var half := Vector2(14.0, 9.0)
+	var a := float(g.S.facing) if t.is_empty() else float(t.get("a", 0.0))
+	if g.strikes.on():
+		var m: Array = [g.vworld.hull_name(), g.vworld.hull_scale()] if t.is_empty() else g.blasts._hull(t)
+		var size: Vector2 = g.vworld.layer.size_of(str(m[0])) * float(m[1]) * 0.5
+		if size.x > 0.0:
+			half = size
+	var d := -v.normalized().rotated(-a)
+	# the edge of an ellipse as long and wide as the hull: a little inside it,
+	# or just clear on the far side, where the hull would hide it
+	return tp + (-v.normalized()) * (1.05 if v.y > 0.0 and absf(v.y) > absf(v.x) else 0.75) / sqrt(pow(d.x / half.x, 2) + pow(d.y / half.y, 2))
 
 ## Gunships and heavier ships fire missiles at you from medium range.
 func enemy_missiles(w: Dictionary, dt: float):
