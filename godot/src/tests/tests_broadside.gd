@@ -606,6 +606,7 @@ func test_screen():
 	ok(b.m.log.size() == n + 1 and b.over_ == null, "a card, then a ship, plays it and opens nothing")
 	b.wait = 0.0
 	if b.my_move():
+		b._words()
 		ok(b.btns.done.visible, "one order given, you may end your turn")
 		b.go({"k": "pass", "cards": []})
 	n = b.m.log.size()
