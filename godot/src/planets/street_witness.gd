@@ -60,6 +60,11 @@ func start():
 			continue
 		# two ways that really differ, about as long as each other
 		var apart := _apart(a, b)
+		if apart < 220.0 and s.map.has("run_spots"):      # a city whose crowds don't lie across the way
+			b = h.nav.other(p, stop, a)
+			if b.is_empty() or h.Nav.measure(b, p) > h.Nav.measure(a, p) * 1.35:
+				continue
+			apart = _apart(a, b)
 		var v: float = h.Nav.measure(b, p) - 2.0 * apart
 		if h.Nav.measure(a, p) < 2600.0 or apart < 220.0:       # too short a walk for a job, or no choice in it
 			v += 1.0e5
@@ -72,7 +77,7 @@ func start():
 		best = h.nav.at(h.nav.near(Vector2(mk.get_center().x, 132.0 * T), 30))
 		busy = h.nav.route(best, stop)
 		calm = busy
-	var nm: String = NAMES[absi(int(h.m.seed)) % NAMES.size()]
+	var nm: String = str(h.m.get("who", NAMES[absi(int(h.m.seed)) % NAMES.size()]))
 	var hp: float = VIP_HP * (1.0 if s.tier_n() <= 2 else 0.9)
 	vip = {"p": best, "hp": hp, "max_hp": hp, "face": PI * 0.5, "walk": 0.0, "v": Vector2.ZERO, "moving": false, "dead": false, "who": nm,
 		"name": nm, "folk": h.Folk.make("kaftan" if h.rng.randf() < 0.5 else "blazer", int(h.m.seed) % 88888)}

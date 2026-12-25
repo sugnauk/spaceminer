@@ -142,6 +142,7 @@ var foot_map                # the on-foot minimap (src/onfoot/foot_map.gd)
 var contracts_app           # every job in one list: the Wristlink's Contracts app (src/ui/app_contracts.gd)
 var marks                   # where active jobs want you, for the maps (src/ui/mission_marks.gd)
 var personal
+var needs                   # hunger and thirst (src/onfoot/needs.gd)
 var boosts                  # combat stims, shock and smoke grenades, shield cells (src/onfoot/boosts.gd)
 var ground
 var roles                   # role loops: dropship crew, rescue, med bay (src/careers/roles.gd)
@@ -552,6 +553,7 @@ func _ready():
 	aboard = Aboard.new(self)
 	interact = Interact.new(self)
 	personal = Personal.new(self)
+	needs = load("res://src/onfoot/needs.gd").new(self)
 	boosts = load("res://src/onfoot/boosts.gd").new(self)
 	stores.register(personal)
 	ground = Ground.new(self)

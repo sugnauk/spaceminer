@@ -80,8 +80,8 @@ int pave_fans(vec2 p, bool fine, out float h) {
 	vec2 f = vec2(fract(s), fract(d / 5.0));
 	if (f.x < 0.13 || f.y < 0.15) { h = -0.5; return 118; }
 	float t = h21(vec2(floor(s), ring) + best * 0.37);
-	if (ring > 6.5) return t > 0.6 ? 209 : (t > 0.2 ? 44 : 90);    // a rim of blue stone round each fan
-	return t > 0.8 ? 60 : (t > 0.42 ? 128 : (t > 0.12 ? 129 : 119));
+	if (ring > 6.5) return t > 0.85 ? 90 : 119;    // a rim of dark stone round each fan, quiet: there is a lot of it
+	return t > 0.95 ? 60 : (t > 0.5 ? 128 : 129);
 }
 #define PAVE pave_fans
 #elif PAVING == 2

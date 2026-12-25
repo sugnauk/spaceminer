@@ -9,7 +9,7 @@ extends Control
 ##                 panel (contract objective, docking steps)
 ##   top-right     credits, crimestat chip (when not zero), notifications
 ##   bottom-left   routes (Wristlink, Map) over the vitals: health, armour
-##                 and stamina bars, meal buff, health shot and food tiles
+##                 and stamina bars, hunger and thirst, meal buff, health shot and food tiles
 ##   bottom-right  in combat: a picture of each gun you carry, ammo, and a
 ##                 tile per ability (grenade, strike, roll, light, flare)
 ##   in the world  one prompt chip over the thing you can use, the same
@@ -24,6 +24,7 @@ const Kit := preload("res://src/ui/hud_kit.gd")
 const Law := preload("res://src/ui/law_kit.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const STEP := 0.1
+const NEED_LOOK := {"hunger": ["food", "#e8a860"], "thirst": ["water", "#5fb8f0"]}      # icon, colour
 
 var g
 var place: PanelContainer
@@ -45,6 +46,7 @@ var ar_bar
 var ar_lbl: Label
 var st_bar                     # shops stage 3: stamina (combat only)
 var st_lbl: Label
+var need_bars := {}            # hunger and thirst (onfoot/needs.gd): two thin bars in one row
 var vit_line: Label
 var belt: HBoxContainer         # health shot and food tiles
 var med_tile
@@ -181,6 +183,13 @@ func _build():
 	st_lbl = ui.lbl("", 8, Style.DIM)
 	st_lbl.custom_minimum_size.x = 70
 	vv.add_child(ui.hbox([Kit.Icon.new("stamina", Color("#f6e3a6"), 14.0), st_bar, st_lbl]))
+	var nr := []
+	for k in NEED_LOOK:
+		var nb = ui.bar(86, 4, Color(NEED_LOOK[k][1]))
+		nb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		need_bars[k] = nb
+		nr.append_array([Kit.Icon.new(NEED_LOOK[k][0], Color(NEED_LOOK[k][1]), 14.0), nb])
+	vv.add_child(ui.hbox(nr))
 	vit_line = Kit.caps(ui, "", Style.GOOD)
 	vv.add_child(vit_line)
 	# bottom-right: weapon block and squad line (combat only)
@@ -403,11 +412,17 @@ func refresh():
 	if stam >= 0.0:
 		st_bar.value = clampf(stam / maxf(p.STAMINA_MAX, p.stamina_cap()), 0.0, 1.0)
 		st_bar.queue_redraw()
-		var cap := float(combat.get("stam_cap", p.STAMINA_MAX))
-		_put(st_lbl, ("sprint %d" if combat.get("sprint", false) else "stamina %d") % int(stam) + ("" if cap >= p.STAMINA_MAX else "  hungry"))
+		_put(st_lbl, ("sprint %d" if combat.get("sprint", false) else "stamina %d") % int(stam))
+	for k in need_bars:
+		var nv: float = g.needs.value(k)
+		need_bars[k].value = nv / 100.0
+		need_bars[k].col = Color("#ff5a4a") if nv <= g.needs.LOW else Color(NEED_LOOK[k][1])
+		need_bars[k].queue_redraw()
 	var parts: Array = []
-	if float(p.st().get("fed", 0.0)) > 0.0:
-		var fk := str(p.st().get("fed_key", ""))
+	for w in ["fed", "sip"]:
+		if float(p.st().get(w, 0.0)) <= 0.0:
+			continue
+		var fk := str(p.st().get(w + "_key", ""))
 		var fd: Dictionary = p.FOODS.get(fk, {})
 		var buff := ""
 		if float(fd.get("dmg", 0.0)) != 0.0:
@@ -416,7 +431,8 @@ func refresh():
 			buff = " %+d%% SPEED" % int(round(float(fd.spd) * 100.0))
 		elif float(fd.get("cut", 0.0)) != 0.0:
 			buff = " %+d%% DAMAGE TAKEN" % -int(round(float(fd.cut) * 100.0))
-		parts.append("FED%s  %d MIN" % [buff, int(ceilf(float(p.st().fed) / 60.0))])
+		if buff != "":
+			parts.append("%s  %d MIN" % [buff.strip_edges(), int(ceilf(float(p.st()[w]) / 60.0))])
 	# out of a fight the belt only counts: its keys work in the field
 	var shots := int(p.st().get("medpens", 0))
 	var field: bool = not combat.is_empty() and not g.touch
