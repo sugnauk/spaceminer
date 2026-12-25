@@ -14,10 +14,18 @@ const PACE := 34.0              # units a second a robot goes on its round
 const DESK_R := 210.0           # whoever runs it speaks when you come this near
 
 const LOOK := {"works": {"bg": "#04060c", "amb": "#2c303c", "lamp": "#ffe2b8", "lamp_k": 0.7, "pool": "#ffd9a01c", "hall": "#4a505c", "sun": 0.42, "grain": 0.1,
-	"crowd": {"plate": "brace", "guard": 0.0, "crew": 0.7, "helmet": 0.2, "bot": 0.2, "size": 1.0, "oruun": 0.06}}}
+	"crowd": {"plate": "brace", "guard": 0.0, "crew": 0.7, "helmet": 0.2, "bot": 0.2, "size": 1.0, "oruun": 0.06}},
+	"trade": {"bg": "#04060c", "amb": "#30333c", "lamp": "#ffe2b8", "lamp_k": 0.7, "pool": "#ffd9a01c", "hall": "#4e525c", "sun": 0.42, "grain": 0.1,
+	"crowd": {"plate": "brace", "guard": 0.0, "crew": 0.6, "helmet": 0.2, "bot": 0.25, "size": 1.0, "oruun": 0.1}},
+	"gate": {"bg": "#04060c", "amb": "#30343e", "lamp": "#ffe2b8", "lamp_k": 0.7, "pool": "#ffd9a01c", "hall": "#525862", "sun": 0.42, "grain": 0.08,
+	"crowd": {"plate": "brace", "guard": 0.0, "crew": 0.6, "helmet": 0.15, "bot": 0.2, "size": 1.0, "oruun": 0.12}}}
 ## Who is behind the desk (cast.gd), and what they say when you come in.
 const RUNS := {"works": {"who": "lund", "desk": "The yard office",
-	"hi": ["The kettle's on. What's broken?", "Yours again! I never let anybody else touch it."]}}
+	"hi": ["The kettle's on. What's broken?", "Yours again! I never let anybody else touch it."]},
+	"trade": {"who": "penrose", "desk": "The counting house",
+	"hi": ["Good morning. Ore on the left, complaints on the right. There is nobody on the right.", "Your account, pilot. It is up to date. It always was."]},
+	"gate": {"who": "sloane", "desk": "The surgeon's desk",
+	"hi": ["Sit. No, not there, that's sterile. Where does it hurt?", "It's only you today. Good. I hate a queue."]}}
 
 var line := "works"
 var pads: Array = []
@@ -65,7 +73,7 @@ func draw_statics_chunk(v, f: int, r: Rect2, pool_ := false):
 	super(v, f, r, pool_)
 	for q in big:
 		if r.grow(130.0).has_point(q[1]):
-			v.put(q[0], q[1], 0.0, 1.0, tint(HALL_SLOT), 0.5, q[2])
+			v.put(q[0], q[1], 0.0, 1.0, tint(HALL_SLOT), base_z(q[1]) + 0.5, q[2])
 
 # ----------------------------------------------------------------- dressing
 
@@ -82,6 +90,13 @@ func furnish(f: int):
 func _watch(p: Vector2, d: Vector2):
 	add_spot("watch", p + d, (-d).angle(), 1)
 
+## Something round to walk round.
+func _round(p: Vector2, r: Vector2):
+	for i in range(13):
+		var y := (i - 6) / 6.5
+		var w := sqrt(1.0 - y * y) * r.x
+		solids.append(Rect2(p + Vector2(-w, y * r.y - r.y / 13.0), Vector2(w * 2.0, r.y / 6.5)))
+
 func _place(kind: String, p: Vector2):
 	match kind:
 		"forge":
@@ -92,6 +107,31 @@ func _place(kind: String, p: Vector2):
 				solids.append(Rect2(p + Vector2(-w, y - 7.0), Vector2(w * 2.0, 14.0)))
 			for i in range(5):
 				_watch(p, Vector2.from_angle(0.3 + i * 0.6) * Vector2(132, 118))
+		"heap":
+			big.append([lw("heap"), p, -7000.0])       # over the raised floor
+			_round(p, Vector2(127, 116))
+			for i in range(5):
+				_watch(p, Vector2.from_angle(0.3 + i * 0.6) * Vector2(146, 132))
+		"silo_iron", "silo_ice", "silo_gold", "silo_coal":
+			add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2.ZERO)
+			_round(p, Vector2(59, 56))
+			_watch(p, Vector2(20, 72))
+		"ear":
+			big.append([lw("ear"), p, -7000.0])
+			_round(p, Vector2(74, 70))
+			for i in range(6):
+				_watch(p, Vector2.from_angle(0.2 + i * 0.55) * Vector2(92, 88))
+		"lens":
+			big.append([lw("lens"), p, -7000.0])
+			_round(p, Vector2(56, 53))
+			for i in range(3):
+				_watch(p, Vector2.from_angle(1.0 + i * 0.57) * Vector2(74, 72))
+		"surgery":
+			add_prop(lw("surgery"), p, HALL_SLOT, 0.0, Vector2(138, 60))
+		"sickbed", "sickbed_2":
+			add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2(54, 92))
+		"belt":
+			add_prop(lw("belt"), p, HALL_SLOT, 0.0, Vector2(196, 34))
 		"crane":
 			add_prop(lw("crane_n"), p + Vector2(0, -124), HALL_SLOT, 0.0, Vector2(60, 22), 0.5)
 			add_prop(lw("crane"), p, HALL_SLOT, 0.0, Vector2.ZERO, 0.5, p.y + 125.0)
@@ -106,10 +146,15 @@ func _place(kind: String, p: Vector2):
 			add_static(lw("cradle"), p, HALL_SLOT, 0.0, 0.5, p.y - 60.0)
 		"plates_0", "plates_1":
 			add_prop("vx_ld_" + kind, p, HALL_SLOT, 0.0, Vector2(132, 34))
-		"rollers", "press", "lathe", "tools", "board", "engine", "lockers":
-			var sz: Vector2 = {"rollers": Vector2(218, 62), "press": Vector2(84, 46), "lathe": Vector2(150, 34), "tools": Vector2(156, 18), "board": Vector2(180, 12), "engine": Vector2(126, 52), "lockers": Vector2(134, 22)}[kind]
-			add_prop(lw(kind), p, HALL_SLOT, 0.0, sz)
-			if kind in ["press", "lathe", "engine", "board"]:
+		"rollers", "press", "lathe", "tools", "board", "board_2", "board_3", "medwall", "reels", "stretcher", "engine", "lockers", "wagon", "scales", "spout", "ledgers":
+			var sz: Vector2 = Plans.BOX[kind]
+			if kind == "spout":            # its mast stands at the back of it, over the gallery's edge
+				add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2.ZERO)
+				solids.append(Rect2(p + Vector2(-30, -62), Vector2(60, 36)))
+			else:                          # the board has a lamp lit for every station open
+				var lit: int = g.line.opened().size() if g != null and kind.begins_with("board") else 1
+				add_prop(lw("board_%d" % lit if lit > 1 else kind), p, HALL_SLOT, 0.0, sz)
+			if kind in ["press", "lathe", "engine", "board", "board_2", "board_3", "wagon", "reels"]:
 				_watch(p, Vector2(-14, sz.y * 0.5 + 14.0))
 		"crates":
 			add_prop(["vx_int_crate_2x2", "vx_int_crates", "vx_int_cargo_box"][int(p.x) % 3], p, HALL_SLOT, 0.0, Vector2(32, 24))
@@ -119,18 +164,18 @@ func _place(kind: String, p: Vector2):
 			add_prop("vx_md_rust_table", p, HALL_SLOT, 0.0, Vector2(30, 14))
 			for s in [-1.0, 1.0]:
 				add_spot("sit", p + Vector2(s * 11.0, 1.0), 0.0 if s < 0 else PI, 1)
-		"desk":
+		"desk", "counter", "surgeon":
 			boss = p + Vector2(0, -40)
-			add_prop(lw("desk"), p, HALL_SLOT, 0.0, Vector2(120, 38))
+			add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2(120, 38) if kind == "desk" else Vector2(120, 42))
 			solids.append(Rect2(boss - Vector2(9, 7), Vector2(18, 14)))
 			add_display(p + Vector2(0, 30), {"kind": "yard", "key": ""}, 0, "none", 0.0, 0.0, false, Vector2.ZERO)
 
 func map_pois(f: int) -> Array:
 	var out: Array = []
 	for m in deck.marks:
-		var nm: String = {"forge": "The forge", "desk": str(RUNS[line].desk), "board": "The line's board"}.get(str(m[0]), "")
+		var nm: String = {"forge": "The forge", "desk": str(RUNS[line].desk), "board": "The line's board", "board_2": "The line's board", "board_3": "The line's board", "counter": str(RUNS[line].desk), "surgeon": str(RUNS[line].desk), "surgery": "The operating table", "ear": "The listening table", "lens": "The harbour light", "heap": "The stockpile"}.get(str(m[0]), "")
 		if nm != "":
-			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk" if m[0] == "desk" else "service", "name": nm, "minor": m[0] != "desk"})
+			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk" if m[0] in ["desk", "counter", "surgeon"] else "service", "name": nm, "minor": not m[0] in ["desk", "counter", "surgeon"]})
 	return out
 
 # ------------------------------------------------------------------- moving
@@ -212,6 +257,17 @@ func _draw_hot():
 			var f := fmod(t * (0.16 + 0.05 * (j % 3)) + j * 0.137, 1.0)
 			var p := c + Vector2(sin(j * 12.9) * 38.0 + sin(t * 1.3 + j) * 9.0 * f, cos(j * 7.7) * 26.0 - (16.0 + f * 130.0) * vt)
 			hot.draw_rect(Rect2(p, Vector2.ONE * (2.0 if j % 4 == 0 else 1.5)), Color(1.0, 0.75 - 0.45 * f, 0.3 - 0.25 * f, 1.0 - f))
+	for i in range(deck.pours.size()):         # ore out of the arms, in long pulls
+		var q: Array = deck.pours[i]
+		var c := at(0, q[0], q[1])
+		if fmod(t * 0.07 + i * 0.31, 1.0) > 0.7 or not visible_at(c, 120.0):
+			continue
+		c.y -= float(q[2]) * vt
+		for j in range(34):
+			var u := fmod(t * 1.6 + j * 0.0294, 1.0)
+			var p := c + Vector2(sin(j * 12.9898) * (3.0 + 4.0 * u), float(q[3]) * vt * u * u)
+			hot.draw_rect(Rect2(p, Vector2.ONE * (2.5 if j % 3 else 3.5)), [Color("#a8542e"), Color("#c8703a"), Color("#6e3a26")][j % 3])
+		hot.draw_texture_rect(tx, Rect2(c + Vector2(-22, float(q[3]) * vt - 12), Vector2(44, 26)), false, Color(0.62, 0.45, 0.34, 0.25))
 	for i in range(deck.sparks.size()):
 		var q: Array = deck.sparks[i]
 		var c := at(0, q[0], q[1])

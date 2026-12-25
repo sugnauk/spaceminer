@@ -129,5 +129,7 @@ func dev_open(args: PackedStringArray):
 	var b := Board.new(g, null)
 	over.add_child(b)
 	b.closed.connect(over.queue_free)
+	g.ui.touch_ctrl.set_process_input(false)      # you are in space here, and its pad would take every tap
+	b.closed.connect(func(): g.ui.touch_ctrl.set_process_input(true))
 	if args.size() > 0 and People.LIST.has(args[0]):
 		b.deal.call_deferred(args[0], args[1] if args.size() > 1 and Ships.DECKS.has(args[1]) else "galactic", 0, int(args[2]) if args.size() > 2 else -1)

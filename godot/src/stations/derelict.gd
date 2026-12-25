@@ -50,6 +50,7 @@ const Suits := preload("res://src/onfoot/suits.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const SuitHud := preload("res://src/ui/suit_hud.gd")
 const SiteLayout := preload("res://src/stations/site_layout.gd")
+const LineDead := preload("res://src/stations/line_dead.gd")
 const SiteFurnish := preload("res://src/stations/site_furnish.gd")
 const SiteRun := preload("res://src/stations/site_run.gd")
 const SiteTwist := preload("res://src/stations/site_twist.gd")
@@ -384,6 +385,10 @@ func setup(game, o := {}):
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
+	if plan.has("calm_r"):             # and nobody inside what was set down after them
+		for e in enemies:
+			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):
+				e.p = clear_spot(e.p)
 	relight()
 	floor_layer = make_floor()
 	floor_layer.calm = true
@@ -473,7 +478,7 @@ func site_theme() -> String:
 func generate():
 	# v0.56: a planned site (src/stations/site_layout.gd) themed by the job:
 	# derelict, corporate facility, bunker or outpost, bigger with the tier
-	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
+	plan = SiteBeam.plan(self) if SiteBeam.applies(self) else LineDead.make(str(mission.deck), tier_n()) if mission.has("deck") else SiteLayout.plan(site_theme(), tier_n(), rng, Duel.arena(mission))
 	mw = int(plan.w)
 	mh = int(plan.h)
 	for rm in plan.rooms:
@@ -770,12 +775,17 @@ func build():
 			continue
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
-	if art() != null:
+	if art() != null and str(mission.type) != "defend":
 		# a small place is still held by a proper crew
 		var posts := side_rooms() + [goal_room]
 		for k in range(CREW_MIN - enemies.size()):
 			var i: int = posts[k % posts.size()]
 			spawn_enemy(room_centre(i) + Vector2.from_angle(rng.randf() * TAU) * T * 2.0, i)
+		if plan.has("calm_r"):         # an open deck (line_dead.gd): nobody at the door, fewer in all
+			enemies = enemies.filter(func(e): return e.p.distance_to(exit_p) > float(plan.calm_r) * T)
+			while enemies.size() > int(plan.crew_max):
+				var far: Array = enemies.filter(func(e): return int(e.get("room", -1)) != goal_room)
+				enemies.erase(far[rng.randi() % far.size()] if not far.is_empty() else enemies.back())
 	# objective
 	var gp := room_centre(goal_room)
 	match str(mission.type):
@@ -2439,6 +2449,8 @@ func leave_body(e: Dictionary):
 	if not its.is_empty() and not e.has("kept") and g.boosts.buff("luck") > 0.0 and rng.randf() < g.boosts.buff("luck"):
 		its = merge(its + body_loot(e))        # a lucky streak (boosts.gd)
 	its.append_array(g.bosses.spoils(e, mission))
+	if not e.has("kept"):                  # a robot that got up again keeps what you found on it found
+		its = CrateLoot.cover(its)         # searched one find at a time, like a crate
 	if not its.is_empty():
 		drops.append({"p": e.p, "wreck": int(e.get("n", -1)), "items": its, "kind": "body", "cuffed": e.get("cuffed", false), "name": ("%s's %s" % [str(e.name), "gear" if e.get("cuffed", false) else "body"]) if e.boss else special(e) if special(e) != "" else (str(ROLES[e.role].name) if ROLES.has(str(e.get("role", ""))) else str(foe.name).trim_suffix("s"))})
 
@@ -3457,6 +3469,7 @@ func loot_demo():
 	if blocked(dp, 6.0):
 		dp = player.p + Vector2(22, -10)
 	drops.append({"p": dp, "items": [{"k": "gun:rifle:1", "n": 1}, {"k": "suit:helmet:scav", "n": 1}, {"k": "tags", "n": 2}], "kind": "body", "name": "Bandit"})
+	CrateLoot.cover(drops.back().items)
 	match what:
 		"crate":
 			if not crates.is_empty():
@@ -3936,6 +3949,8 @@ func _dying(p: Vector2) -> bool:
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
+	if art() != null and theme() != "derelict":
+		return art().lamp_at(p)          # company sites and outposts have their power
 	match theme():
 		"ship":
 			if DeadShip.applies(self):

@@ -186,6 +186,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `content.py` (data; stories in `content_story.py` + `content_side_stories.py` + `content_act2.py` + `content_act3.py` + `content_first_hands.py`)
 - `release.py` (CI release)
 - `audio.py`
+- `sound_out.py` (engines, ship and foot guns, hits, moving parts from recordings: `sound_real.py`, `sound_ships.py`, `sound_guns.py`, `sound_kit.py`; cuts and credits in `sound_src/`)
 - `score.py` + `score_epic.py` + `score_places.py` (music)
 - `brand*.py` (icon, loading screens, logo)
 - `posters.py` + `posters_ads.py` (painted posters in the same style, no longer hung as adverts; `posters_ads.py` has the words of `ad_signs`)
@@ -253,7 +254,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - refit
 - rentals
 - controls
-- audio + score (the clans' music: themes that swell with the action, short calls; music of missions, planets, cities and bosses) + music_files (the web build fetches its music as you play)
+- audio + score (the clans' music: themes that swell with the action, short calls; music of missions, planets, cities and bosses) + music_files (the web build fetches its music as you play) + ship_sound (your engine and your ship's moving parts)
 - perf
 - photo
 - render_scale (browser drawing resolution; `phone()`: is this a phone's browser)
@@ -263,7 +264,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 ## `galaxy/` (test groups: galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow, line)
 
-- old_line → `g.line` (the old freight line: which stations are open, the fuel-free lanes home, what your haulers earn there, repairs and upgrades at The Works; test group: line)
+- old_line → `g.line` (the old freight line: which stations are open, the fuel-free lanes home, what your haulers earn there, repairs and upgrades at The Works, ore hauled home by The Trade House, help in fights, healing and tips from The Gatehouse; test group: line)
 - line_yards → `g.yards` (those stations in space: dark or lit model, where they hang, their docks, haulers on the lane; pictures: `space_tour.gd` works, works_open; test group: line)
 - deep/: deep → `g.deep` (giants fought in your own ship, in a place of their own: tries, blows, light) + hollow (the inside of the moon) + moon_worm (the Moon worm's moves) + moon_body + leviathan (the Nebula leviathan's) + levi_body + sea (its sea of cloud) + gut (inside it) + trail (how a long body follows its head) + deep_hud
 - deep/shoal → `g.deep.shoal` (the fish beside each giant in space, which swim where it won't strike)
@@ -517,6 +518,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - dock_lift → `room.bays` (the cargo lift in each dock's loading bay on a station deck, worked by the dock hands; your own dock's post moves your cargo)
 - carriage (trams and mag-trains you walk into like a lift: doors, seats, your steps) + tram_lines (which avenues have a tram)
 - deck_depth (terraces, trenches, trusses, hull and shadows in bases and hangars)
+- deck_south (the open area past a hangar's walkway, one per station style)
 - hangar_ops
 - hangar_staff → `hangar.staff` (bay attendants with wands, cleaners, guards)
 - crew_meet → `exchange.meet` (somebody a crew story sends you to, waiting on a deck) + crew_site (things to fetch, machines to wake, a clock to hold out against, people who stand with you, buyers who give in) + supper (Mother Slake's table)
@@ -540,7 +542,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - kith_desk (an envoy's desk)
 - deck_room + deck_grid + deck_crowd + deck_shade (a walkable deck of any shape cut to its outside model)
 - mother_deck + mother_plans + mother_desk + mother_items (aboard the motherships and war bases: harbour, street, war room, bridge)
-- line_deck + line_plans + line_items + line_desk (aboard the old freight line's stations, and the yard office)
+- line_deck + line_plans + line_items + line_desk (aboard the old freight line's stations, and the yard office) + line_dead (the same decks shut and dark, for their first missions)
 - lair_deck + lair_plans + lair_items + lair_desk (aboard the criminal bases, and the boss's table)
 - sales_hall + sales_ui + sales_depth (its makers' floors and walls, ship stands, columns, shadows)
 - ship_hall + hall_dress (the grand hall of three big stations, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)
@@ -557,6 +559,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - ship_layout
 - site_layout + site_furnish
 - site_art + dead_plans (mission sites drawn by hand: the kit, and the six deserted stations)
+- work_plans (three company facilities and three mining outposts drawn by hand)
 - derelict
 - site_twist
 - site_offer (the offer in the middle of a job, on foot)
@@ -616,7 +619,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - table (`g.broadside`: the save, stakes, where tables are)
 - cup (`g.broadside.cup`: the three cups, their calendar, rounds, prizes; test group: cups) + cup_page (the names board, the choice of three cards) + cup_deck (what goes up on a station's deck); models `art/voxel/pipeline/cup.py`, stills `godot/tools/cup_shot.gd`
 - album (`g.broadside.album`: the cards you own, editions, where they come from, backs and tables) + album_page, album_tile (the album on the screen) + edition (how each edition is drawn) + ship_art (the ships' pictures)
-- draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial)
+- draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial), notch (the whole screen on a phone)
 - the tables in stations' courts: `stations/deck_courts`; the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
 ## `progression/` (test groups: core, goals, rework)
@@ -638,7 +641,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - page_kit (picture cards, stat tiles and portraits for Wristlink pages)
 - ui_style (the ice glass look, icons, gun pictures; no orange)
 - slot_grid
-- loot_reveal (a crate searched one find at a time: covers, timing, 3D cards)
+- loot_reveal (a crate or body searched one find at a time: covers, timing, 3D cards)
 - crate_grid (cargo crates)
 - stage3d (one live 3D scene behind any page: models turned any way, in perspective, in the rectangle of any control, with a glow; shader `voxel_free.gdshader`; use it for 3D in menus)
 - inv_screen (inventory and loot screen, on stage3d)

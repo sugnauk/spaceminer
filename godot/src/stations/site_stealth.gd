@@ -195,8 +195,8 @@ static func _term(s, ri: int, kind: String, r: RandomNumberGenerator, used: Arra
 ## floor in front you can walk to.
 static func _spot(s, ri: int, r: RandomNumberGenerator, used: Array) -> Vector2:
 	var rect: Rect2i = s.rooms[ri]
-	var cand: Array = []
-	for y in range(rect.position.y, rect.end.y - 2):
+	var cand: Array = _art_walls(s, ri) if s.art() != null else []
+	for y in range(rect.position.y, rect.end.y - 2 if s.art() == null else rect.position.y):
 		for x in range(rect.position.x + 1, rect.end.x - 1):
 			var q := Vector2i(x, y)
 			if not s.tiles.has(q) or s.tiles.has(q + Vector2i(0, -1)) or not s.tiles.has(q + Vector2i(0, 1)):
@@ -224,6 +224,27 @@ static func _spot(s, ri: int, r: RandomNumberGenerator, used: Array) -> Vector2:
 			used.append(p)
 			return p
 	return Vector2.INF
+
+## The free north wall of a hand-drawn room (site_art.gd), whatever its shape;
+## for one that is open ground, the nearest walls round it.
+static func _art_walls(s, ri: int) -> Array:
+	var body: Dictionary = s.art().body
+	var c := Vector2(s.rooms[ri].get_center())
+	var own: Array = []
+	var near: Array = []
+	for q: Vector2i in s.tiles:
+		if s.tiles.has(q + Vector2i(0, -1)) or not (s.tiles.has(q + Vector2i(0, 1)) and s.tiles.has(q + Vector2i(-1, 0)) and s.tiles.has(q + Vector2i(1, 0))):
+			continue
+		var i := int(body.get(q, -1))
+		if i != ri and (i >= 0 or Vector2(q).distance_to(c) > 18.0):
+			continue
+		if s.plan.doors.any(func(d): return Vector2(d).distance_to(Vector2(q)) < 2.5):
+			continue
+		var box := Rect2((Vector2(q) + Vector2(0.05, 0.2)) * T, Vector2(0.9, 0.7) * T)
+		if (s.solids + s.covers).any(func(o): return (o as Rect2).intersects(box)):
+			continue
+		(own if i == ri else near).append(q)
+	return near if own.is_empty() else own
 
 # ------------------------------------------------------------- play
 

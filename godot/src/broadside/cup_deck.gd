@@ -188,7 +188,7 @@ func _ships():
 		if m.load_(room.g.broadside.st().game):
 			for p in range(2):
 				flip = cup.round_(cup.round_now()).find("you") % 2 == 1
-				ids[p] = m.fleets[p].map(func(s): return "" if int(s.done) < 0 else str(s.id))
+				ids[p] = m.fleets[p].map(func(s): return "" if s == null or int(s.done) < 0 else str(s.id))
 	if ids[0].is_empty() and ids[1].is_empty():
 		real = false
 	var most := HEAVY if room.g.touch else 99.0

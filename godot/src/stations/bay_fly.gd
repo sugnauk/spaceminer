@@ -38,6 +38,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const HudKit := preload("res://src/ui/hud_kit.gd")
 const Refit := preload("res://src/core/refit.gd")
 const HullFit := preload("res://src/art/hull_fit.gd")
+const ShipSound := preload("res://src/core/ship_sound.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Thrusters := preload("res://src/art/thrusters.gd")
 
@@ -166,10 +167,8 @@ func _start(s: String):
 			z = door_z
 			yaw = NOSE_IN
 			fwd = IN_SPEED
-			_play("launch", -6.0)
 			_say("BAY CONTROL", "Cleared to bay 0%d, door open. You have the stick: line up with the door and bring her in." % bn, 6.0)
 		"veil":
-			_play("launch", -4.0)
 			if mode == "in":
 				_say("BAY CONTROL", "Clean line. Your pad is lit: turn her round and set her down.", 4.0)
 			else:
@@ -180,8 +179,17 @@ func _start(s: String):
 			z = maxf(z, room.HOVER_Z * cs)
 			yaw = NOSE_OUT
 			fwd = 0.0
-			_play("launch")
+			if _ship() != null:
+				_ship().start()
 			_say("BAY CONTROL", "Bay 0%d, door open, shield up. You have the stick: line up and take her out." % bn, 6.0)
+
+## Your ship's own sounds (core/ship_sound.gd), when there is somebody to hear.
+func _ship():
+	return g.audio.ship if g != null and g.get("audio") != null else null
+
+func _part(what: String, rate := 1.0):
+	if _ship() != null:
+		_ship().part(what, 0.0, 0.5, "", rate)
 
 func _play(snd: String, db := 0.0):
 	if g != null and g.get("audio") != null:
@@ -313,14 +321,24 @@ func _step_fx(dt: float):
 	var was := gear
 	gear = move_toward(gear, 1.0 if down else 0.0, dt / GEAR_T)
 	if (was <= 0.0 and gear > 0.0) or (was >= 1.0 and gear < 1.0):
-		_play("clamp", -6.0)
+		_part("gear", ShipSound.GEAR_LOCK / GEAR_T)
+	var spread := wings
 	wings = move_toward(wings, 1.0 if stage == "settle" or (stage == "pad" and touched) or (stage == "lift" and st_t < LIFT_T * 0.4) else 0.0, dt / WINGS_T)
+	if (spread <= 0.0 and wings > 0.0) or (spread >= 1.0 and wings < 1.0):
+		if HullFit.Parts.has_wings(room.vox, model):
+			_part("wings")
 	clamp_k = move_toward(clamp_k, 1.0 if stage == "settle" and st_t > 0.15 else 0.0, dt / 0.5)
 	hover = move_toward(hover, 1.0 if stage in ["pad", "lift", "line"] else 0.0, dt / (0.5 if stage != "settle" else 0.7))
 	var want := {"approach": 0.45, "veil": 0.5 if mode == "in" else 1.1, "line": 0.55, "out": 1.4}.get(stage, 0.0) as float
 	if holding and stage in ["approach", "line"]:
 		want = 0.1
 	thrust = move_toward(thrust, want, dt * 1.6)
+	if _ship() != null and dt > 0.0:
+		if stage == "settle":
+			if st_t > 0.3:
+				_ship().stop()
+		else:
+			_ship().fly(minf(1.0, thrust / 1.4 + hover * 0.25), false, clampf(fwd / 520.0, 0.0, 1.0))
 	# the hover jets roll vapour out over the deck; the feet land in a ring of it
 	wash_t -= dt
 	if hover > 0.5 and wash_t <= 0.0 and dt > 0.0 and outside_k() <= 0.0:
@@ -329,7 +347,7 @@ func _step_fx(dt: float):
 	var touch: bool = z - PARK_Z * cs <= Gear.sink(room.vox, model, sc) + 0.01
 	if stage == "pad" and touch and not touched and over_pad():
 		shake = maxf(shake, 0.3)
-		_play("clamp")
+		_part("clamps")
 		room.port.wash(c, 0.0, hl * 1.7, 1.6, 0.4)
 	if stage == "settle" and touched and st_t < dt * 1.5:
 		# weight on: the struts breathe out
@@ -422,7 +440,6 @@ func _step_pad(dt: float):
 	if over and z <= PARK_Z * cs + 0.01:
 		_start("settle")
 		shake = maxf(shake, 0.2)
-		_play("tick")
 
 func _step_settle(dt: float):
 	p = p.lerp(c, minf(1.0, dt * 4.0))

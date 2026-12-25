@@ -117,7 +117,7 @@ KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "
 FOES = ["concord", "rust", "vharr", "pirates", "hunter"]
 SIDES = ("concord", "rust", "vharr")
 MOTHERS = tuple("%s:%s" % (a, b) for a in ("ship", "base") for b in SIDES) + ("home:fermata",)
-HELPERS = SIDES + ("customs", "lantern", "marr", "oruun")
+HELPERS = SIDES + ("customs", "lantern", "marr", "oruun", "line")
 
 STORIES = {
     # Act 1 of the main story. Act 2 reads the flags its decisions leave.
@@ -469,7 +469,7 @@ def validate_stories(people, orgs, contacts, commodities, sites):
                     assert b["label"] and b["flag"], (k, b)
                     check_outcome(k, b)
         for st in s["steps"] + [b for b in s["finale"] if "at" in b]:
-            assert "mother" in st or st["at"] in keys, (k, st["name"])
+            assert "mother" in st or st["at"] in keys or st["at"] == "home", (k, st["name"])
         for b in s["finale"]:
             assert b["label"] and b["result"] and b["news"] and b["flag"], k
             assert not end or end.get("when", "") == "" or end["other"]["result"], k
