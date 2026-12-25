@@ -1158,6 +1158,8 @@ func step_cut(dt: float):
 		if mates != null:
 			people.append_array(mates.folk.map(func(b): return b.p))
 		ship.way.step(dt, comers, people, not aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.moves.still = bool(g.settings.get("motion", false))
+		ship.moves.step(dt, people, aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy()))
 	cut.step(dt, open)
 

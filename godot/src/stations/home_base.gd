@@ -810,6 +810,8 @@ func step_cut(dt: float):
 		if mates != null:
 			people.append_array(mates.folk.map(func(m): return m.p))
 		ship.way.step(dt, [] if bool(player.seated) else [player.p], people, true, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.moves.still = bool(g.settings.get("motion", false))
+		ship.moves.step(dt, people, false, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	cut.step(dt, arrive < 0.0 and launch < 0.0 and lift_k() <= 0.0 and (in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy())))
 
 ## The gallery bay that holds your walkable deck.
