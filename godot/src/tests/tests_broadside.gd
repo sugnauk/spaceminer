@@ -10,7 +10,8 @@ const People := preload("res://src/broadside/people.gd")
 const Lesson := preload("res://src/broadside/lesson.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
 const CardTable := preload("res://src/broadside/table.gd")
-const ShipView := preload("res://src/broadside/ship_view.gd")
+const Album := preload("res://src/broadside/album.gd")
+const AlbumPage := preload("res://src/broadside/album_page.gd")
 const H := 0                     # suits: add the rank less two
 const D := 13
 const C := 26
@@ -24,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_deal, test_ships_take, test_reinforce, test_jettison, test_endgame, test_winner, test_abilities, test_cards, test_opponents, test_matches, test_tables, test_station, test_screen, test_lesson]
+	return [test_deal, test_ships_take, test_reinforce, test_jettison, test_endgame, test_winner, test_abilities, test_cards, test_opponents, test_matches, test_tables, test_station, test_screen, test_lesson, test_album, test_finds, test_album_page]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -254,10 +255,11 @@ func test_cards():
 			for i in Ships.deck(d):
 				in_deck[i] = true
 	var names := {}
+	var drawn: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/broadside/ships.json"))
 	for i in ids:
 		var c := Ships.card(i)
 		ok(in_deck.has(i) or i == "", "%s is in a themed deck" % i) if not in_deck.has(i) else null
-		if not ShipView.GIANTS.has(i) and not ResourceLoader.exists("res://assets/voxel/%s.png" % c.model):
+		if not drawn.has(i) and not ResourceLoader.exists("res://assets/voxel/%s.png" % c.model):
 			ok(false, "%s has its model %s" % [i, c.model])
 		if c.words == "" or c.text.contains("%") or c.text.contains("$") or names.has(c.name):
 			ok(false, "%s reads well: %s" % [i, c])
@@ -514,3 +516,151 @@ func test_lesson():
 	ok(b.ended and bool(g.S.broadside.taught) and not bool(g.S.broadside.on) and g.broadside.tally("pip") == [0, 0, 0], "then a short match of your own, which counts for nothing")
 	b.close()
 	g.S.broadside = g.broadside.store_default()
+
+# ------------------------------------------------------------ the album
+
+func _album():
+	g.S.broadside = g.broadside.store_default()
+	g.S.broadside.luck = 4242
+	return g.broadside.album
+
+## What you own, and that a match, a pack and a save each give it once.
+func test_album():
+	var al = _album()
+	ok(al.count(Ships.ids()) == 0 and al.owned("skiff").is_empty() and al.look("skiff") == "standard", "a new album is empty")
+	var c: Dictionary = al.give("skiff", "foil")
+	ok(c.new and c.spare == 0 and al.has("skiff") and al.look("skiff") == "foil", "a card goes in, and its edition is on the table")
+	var cr := float(g.S.credits)
+	c = al.give("skiff", "foil")
+	ok(c.spare == Album.SPARE and float(g.S.credits) == cr + Album.SPARE and al.owned("skiff").size() == 1, "one you have is worth %d cr and isn't kept twice" % Album.SPARE)
+	al.set_look("skiff", "legendary")
+	ok(al.look("skiff") == "foil", "an edition you lack can't be chosen")
+	al.give("skiff", "standard")
+	al.set_look("skiff", "standard")
+	ok(al.look("skiff") == "standard" and al.owned("skiff") == ["standard", "foil"], "you choose which one you play with")
+	# a match pays once, and only a win
+	var tb = g.broadside
+	for w in [0, 1, -1]:
+		_album()
+		tb.open("tamsin", "industrial", 0, 9)
+		tb.count(w)
+		var n: int = tb.prize.size()
+		ok(n == (2 if w == 0 else 0), "%s gives %d cards" % [["a win", "a loss", "a draw"][w], n])
+		tb.count(w)
+		ok(tb.prize.is_empty(), "and nothing more for the same match")
+		if w == 0:
+			ok(al.has(Album.SIGNED.tamsin, "signed"), "the first win against somebody is signed")
+			tb.open("tamsin", "industrial", 0, 9)
+			tb.count(0)
+			ok(tb.prize.size() == 1 and tb.prize[0].ed != "signed", "the second is not")
+			ok(Ships.deck("industrial").has(tb.prize[0].id), "the card is from the deck you played")
+	# packs
+	al = _album()
+	g.S.credits = Album.PACK - 1.0
+	ok(al.buy().is_empty() and float(g.S.credits) == Album.PACK - 1.0, "no pack without the money")
+	g.S.credits = float(Album.PACK)
+	var luck: int = al.st().luck
+	var one: Array = al.buy()
+	ok(one.size() == 3, "three cards in a pack")
+	al = _album()
+	g.S.credits = float(Album.PACK)
+	al.st().luck = luck
+	ok(str(al.buy()) == str(one), "loading the game again gives the same pack")
+	# nothing in it changes a match
+	al = _album()
+	var a := Rules.new()
+	a.start(77, "galactic")
+	for id in Ships.ids():
+		al.give(id, "legendary")
+	var b := Rules.new()
+	b.start(77, "galactic")
+	ok(JSON.stringify(a.save()) == JSON.stringify(b.save()), "owning every card changes nothing in a match")
+	# through a save, and from one made before there was an album
+	var s = JSON.parse_string(JSON.stringify(g.S.broadside))
+	g.S.broadside = s
+	ok(al.count(Ships.ids()) == Ships.ids().size() and al.look("skiff") == "legendary", "the album comes back from a save")
+	var old: Dictionary = g.S.duplicate(true)
+	old.broadside = {"game": {}, "on": false, "who": "oda", "tally": {"oda": [1, 0, 0]}}
+	g.stores.migrate(old, int(old.get("version", 0)))
+	ok(old.broadside.cards == {} and old.broadside.beaten == [] and int(old.broadside.tally.oda[0]) == 1, "an older save gets an empty album and keeps the rest")
+	for e in Album.EDITIONS:
+		var from: bool = e in ["standard", "signed"] or Album.FROM.values().any(func(f): return f.has(e))
+		ok(from, "%s cards can be found" % e)
+	for w in Album.SIGNED:
+		ok(People.LIST.has(w) and Ships.has(Album.SIGNED[w]), "%s has a card to sign" % w)
+	var sum := [0, 0, 0, 0, 0]
+	for id in Ships.ids():
+		sum[Album.rarity(Ships.card(id))] += 1
+	ok(sum.min() >= 5, "ships in every rarity: %s" % str(sum))
+	_album()
+
+## Cards out in space: the right ones, not too many.
+func test_finds():
+	var al = _album()
+	ok(Album.of_ship({"who": "rust", "cls": "frigate"}) == ["rust.frigate"], "a Clan frigate holds its own card")
+	ok(Album.of_ship({"who": "rust", "cls": "fighter", "crew": "pirate"}).all(func(x): return Ships.card(x).brand == "Pirates"), "pirates hold pirate cards")
+	ok(Album.of_ship({"who": "rust", "cls": "fighter", "hunter": true}) == ["hunter.headsman"], "a bounty hunter holds a Headsman")
+	ok(Album.of_ship({"who": "player", "cls": ""}).is_empty() and Album.of_ship({"who": "rust", "cls": "pdturret"}).is_empty(), "guns and you hold none")
+	for i in range(200):             # one long battle
+		al._on_destroyed({"who": "vharr", "cls": "fighter", "by": "you"})
+	var n: int = al.st().cards.size()
+	ok(n == 1 and al.has("vharr.fighter"), "a long battle holds one card")
+	al._on_destroyed({"who": "vharr", "cls": "corvette", "by": ""})
+	ok(not al.has("vharr.corvette"), "what others destroy is not yours")
+	var got := 0
+	for i in range(400):
+		if not al._maybe(Album.JOB, "job", []).is_empty():
+			got += 1
+	ok(got > 70 and got < 130, "about one contract in four holds a card (%d of 400)" % got)
+	al = _album()
+	var eds := {}
+	for i in range(1500):
+		var c: Dictionary = al.draw("pack", [], 1.0)
+		eds[c.ed] = int(eds.get(c.ed, 0)) + 1
+	ok(eds.standard > eds.foil and eds.foil > eds.get("legendary", 0), "special editions are rarer: %s" % str(eds))
+	_album()
+
+func test_album_page():
+	var al = _album()
+	var b = CardTable.Board.new(g, null)
+	g.add_child(b)
+	b.setup()
+	b.album_page()
+	var p = b.over_
+	ok(p is AlbumPage, "the album opens from the table")
+	for way in AlbumPage.SORTS:
+		if way[0] == "looks":
+			continue
+		var all := {}
+		for q in p.groups(way[0]):
+			for id in q[1]:
+				all[id] = true
+		ok(all.size() == Ships.ids().size(), "sorted by %s, every ship is somewhere" % str(way[1]).to_lower())
+	for e in Album.EDITIONS:
+		al.give("skiff", e)
+	for way in AlbumPage.SORTS:
+		p.by = way[0]
+		p.build()
+	p.card = "skiff"
+	p.build()
+	var rows: Array = p.frame.find_children("*", "Button", true, false).filter(func(x): return Album.EDITIONS.values().any(func(e): return x.text.begins_with(e[0] + "\n")))
+	ok(rows.size() == Album.EDITIONS.size(), "ten editions to choose from (%d)" % rows.size())
+	ok(not al.open(Album.BACKS, 1) and al.open(Album.BACKS, 0), "other card backs wait for a larger collection")
+	al.choose("back", 1)
+	ok(al.chosen("back") == 0, "and can't be chosen before")
+	for id in Ships.ids():
+		al.give(id, "standard")
+	ok(range(Album.BACKS.size()).all(func(i): return al.open(Album.BACKS, i)) and range(Album.FELTS.size()).all(func(i): return al.open(Album.FELTS, i)), "a full album opens them all")
+	al.choose("back", 6)
+	b.dress()
+	ok(al.chosen("back") == 6 and Album.BACKS.size() == CardTable.Board.Card.BACK_AT.size(), "every back has its picture")
+	rows[2].pressed.emit()
+	ok(al.look("skiff") == "holo", "a tap chooses one")
+	p.card = ""
+	g.S.credits = 1000.0
+	p.build()
+	p._pack_button().pressed.emit()
+	ok(p.got.size() == 3 and float(g.S.credits) < 1000.0, "a pack opens on the page")
+	b.close()
+	b.queue_free()
+	_album()

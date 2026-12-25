@@ -16,11 +16,30 @@ Our reading where the brief left room: the ability "treat a card as another suit
 
 ## Ships
 
-176 cards: every hull you can buy, the factions' ships, pirates, police, titans, motherships, the Fermata and your fleet's units. 23 abilities, most with two strengths. The base power goes with the ability, not with the ship's size or price, so a Skiff can beat a mothership.
+180 cards: every hull you can buy, the factions' ships, pirates, police, titans, motherships, the Fermata and your fleet's units. 23 abilities, most with two strengths. The base power goes with the ability, not with the ship's size or price, so a Skiff can beat a mothership.
 
 ## Opponents
 
 They see their own hand, what they threw away, the table and how many cards are left. A test swaps your hidden cards and checks that no level plays differently. Casual sees printed values and slips often; Regular knows abilities; Veteran also weighs Jettisons, reinforcements and what is left; Master deals the unseen cards out up to 20 times and answers for you.
+
+## Collection
+
+Cards are looks only: every deck can be played by everybody, and `broadside.test_album` checks that owning them all changes nothing in a match. No real money anywhere; packs cost 400 credits for three cards, and one you have already pays 40 back.
+
+| From | How often | Editions besides Standard |
+|---|---|---|
+| A match won | one card, from the deck you played | Foil 8%, Manufacturer 4, Holographic 3, Full Art 3, First 0.6, Legendary 0.4; times 1.6, 2.4 and 3.6 against Regular, Veteran and Master |
+| First win against somebody | their signed ship | Captain's Signature |
+| Pack | three cards | about 45% are special |
+| Pirates and warships you destroy | 5%, at most one in 4 minutes of play | Battle-scarred 35% |
+| Derelicts stripped bare | 20% | Battle-scarred 60%, Blueprint 5 |
+| Contracts done | 25% | Blueprint 14%, Manufacturer 8 |
+| Landmarks and criminal bases found | 50% | Full Art 30%, Holographic 8, First 1 |
+| A mothership you brought down | always | its own card, Battle-scarred |
+
+Rarity follows the ship: small and medium ones are common, large ones uncommon, famous ones and capital ships rare, famous capital ships epic, titans, motherships, the Sixth and the Fermata legendary. Ten editions of 180 ships are 1,800 cards; the album counts ships, not editions. Collections of 10 to 150 ships open card backs and tables, all of them the gold back.
+
+These numbers are first guesses. Nobody has collected with them yet.
 
 ## Measured (computer against computer, not people; December 2026)
 
@@ -46,5 +65,4 @@ Run `tools/broadside_sim.gd` for the same report.
 
 ## Still to do
 
-- The album, special editions of cards, and finding them as loot.
 - Nothing has been tried by people, or on a real iPhone.

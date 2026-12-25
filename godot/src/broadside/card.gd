@@ -10,6 +10,9 @@ const FULL := Vector2(W, H + SIDE)
 const SIGNS := {9: 0, 13: 12, 23: 28}    # size of a suit's sign -> how far down the last row
 const INKS := [Color("#ee7654"), Color("#f4be52"), Color("#5cc090"), Color("#7696e8")]     # a suit on a dark ground
 
+const BACK_AT := [0, 3, 4, 5, 6, 7, 8]     # where the backs lie in the last row (album.gd BACKS)
+static var back := 0             # the one you play with
+
 var c := 0
 var up := false                  # its face shows
 var can := false                 # you may pick it now
@@ -78,11 +81,14 @@ static func ink(ci: CanvasItem, f: Font, at: Vector2, text: String, align: int, 
 	ci.draw_multiline_string(f, Vector2.ZERO, text, align, ww, roundi(px * k), -1 if line == 0 else 1, col)
 	ci.draw_set_transform(base)
 
+static func back_rect(i: int) -> Rect2:
+	return Rect2(BACK_AT[i] * W, 4 * (H + SIDE), W, H + SIDE)
+
 func _draw():
 	var r := Rect2(Vector2.ZERO, size)
 	var k := size.x / W
 	draw_rect(Rect2(Vector2(2, 3 + (4 if picked or held else 0)) * k, size - Vector2(1, 0)), Color(0, 0, 0, 0.32))
-	var src := Rect2((c % 13) * W, (c / 13) * (H + SIDE), W, H + SIDE) if up else Rect2(0, 4 * (H + SIDE), W, H + SIDE)
+	var src := Rect2((c % 13) * W, (c / 13) * (H + SIDE), W, H + SIDE) if up else back_rect(back)
 	draw_texture_rect_region(ART, r, src, Color(0.52, 0.55, 0.62) if dull else Color.WHITE)
 	if picked or has_focus():
 		draw_rect(r.grow(1), Color("#ffe14d") if picked else Color.WHITE, false, 2.0)

@@ -2,7 +2,8 @@ extends SceneTree
 ## Dev tool: Broadside (src/broadside) in the game.
 ##   xvfb-run -a godot --path godot -s res://tools/card_shot.gd -- out.png [what] [touch]
 ## what: board (a match under way), pick (cards held up), seven (seven battles),
-## show (the showdown), end, setup, ship (one card, large), rules, call; station (the table in a great station; station:<system> for another), or
+## show (the showdown), end, win, setup, fancy (your ships in special editions), ship (one card, large), rules, call; album,
+## editions (one ship in all ten), pack; station (the table in a great station; station:<system> for another), or
 ## table (the table you buy, standing in the quarters), common (the base's own
 ## game table), hull (the table aboard your ship); touch: the phone layout.
 
@@ -99,7 +100,50 @@ func _process(_dt: float) -> bool:
 			b.teach()
 			b.wait = 0.0
 			b.place(true)
+		elif what in ["album", "one", "pack", "editions", "looks"]:
+			var al = game.broadside.album
+			var st = game.broadside.st()
+			st.luck = 77
+			for i in range(60):
+				al.draw(["win", "pack", "job", "wreck", "place"][i % 5], [], 2.0)
+			for e in al.EDITIONS:
+				al.give("ghostrunner", e)
+			st.fresh = st.fresh.slice(-6)
+			game.S.credits = 5000.0
+			b.dress()
+			b.album_page()
+			var p = b.over_
+			if what == "one":
+				p.card = "ghostrunner"
+			elif what == "pack":
+				p.got = [al.give("cantor", "legendary"), al.give("dragline", "blueprint"), al.give("rust.gunship", "scarred")]
+			elif what == "looks":
+				p.by = "looks"
+			elif what == "editions":
+				p.by = "maker"
+			p.build()
+			if what == "editions":        # one ship ten times over
+				for c in p.frame.get_children():
+					c.queue_free()
+				var T = load("res://src/broadside/album_tile.gd")
+				var gr := GridContainer.new()
+				gr.columns = 5
+				gr.add_theme_constant_override("h_separation", 10)
+				gr.add_theme_constant_override("v_separation", 14)
+				p.frame.add_child(gr)
+				var w: float = (p.frame.size.x - 80.0) / 5.0
+				var ids := ["ghostrunner", "vharr.cruiser", "rust.frigate", "cantor", "talon", "concord.fighter", "dragline", "seeker", "samara", "titan.vharr"]
+				var i := 0
+				for e in al.EDITIONS:
+					gr.add_child(T.new(game, load("res://src/broadside/ships.gd").card(ids[i]), e, w, str(al.EDITIONS[e][0])))
+					i += 1
 		elif what != "setup":
+			if what == "fancy":
+				game.broadside.st().merge({"felt": 1, "back": 5}, true)
+			if what == "fancy":              # your ships in special editions
+				for x in load("res://src/broadside/ships.gd").ids():
+					game.broadside.album.give(x, game.broadside.album.EDITIONS.keys()[1 + hash(x) % 9])
+			b.dress()
 			b.deal("sable", "galactic", 100, 21 if what != "seven" else 4)
 			b.wait = 0.0
 			var want: int = {"show": 99, "end": 99, "seven": 60}.get(what, 24)
@@ -118,7 +162,7 @@ func _process(_dt: float) -> bool:
 		node.player.p = node.court.cards_at + Vector2(6, 26)
 		node.player.face = -PI * 0.5
 		node.cam = node.player.p
-	if frame == 90 and what in ["pick", "ship", "rules", "call", "end"]:
+	if frame == 90 and what in ["pick", "ship", "rules", "call", "end", "win"]:
 		var b = node.modal
 		match what:
 			"pick": b.tap(b.m.plays(0).back().cards[0])
@@ -127,6 +171,10 @@ func _process(_dt: float) -> bool:
 			"call":
 				b.set_mode("call")
 				b.tap(b.m.hands[0][0])
+			"win":                       # what the end looks like when you win
+				b.table.prize = [b.table.album.give("ghostrunner", "signed"), b.table.album.give("culverin", "foil")]
+				b.paid = 200
+				b.end_page(0)
 			"end":
 				b._start_show()
 				b.fast = 2.5

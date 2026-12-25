@@ -8,13 +8,15 @@ extends RefCounted
 ## What is put on it is paid when the match starts, so leaving never wins it back.
 ##
 ## State: S.broadside (store): {game: rules.gd save(), on: a match is under way,
-## who: people.gd, deck, stake, tally: {who: [won, lost, drawn]}, taught}.
+## who: people.gd, deck, stake, tally: {who: [won, lost, drawn]}, taught}; the cards
+## you own are album.gd's part of it.
 
 const Rules := preload("res://src/broadside/rules.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const People := preload("res://src/broadside/people.gd")
 const Decor := preload("res://src/stations/decor.gd")
 const Board := preload("res://src/broadside/board.gd")
+const Album := preload("res://src/broadside/album.gd")
 
 const KEY := "cards"             # the kind of thing to use a table is
 const PIECES := ["cards", "cards_s"]     # decor.gd: with its seats, and small
@@ -26,16 +28,25 @@ const STAKES := [0, 50, 100, 250, 500, 1000, 2500]
 
 var g
 var store_key := "broadside"
+var album                        # album.gd: the cards you own
+var prize: Array = []            # what the last match won you, for the end page
 
 func _init(game):
 	g = game
 	Ships.load_data(g.db.data)
+	album = Album.new(g, self)
+	if g.get("bus") != null:
+		album.listen()
 
 func store_default() -> Dictionary:
-	return {"game": {}, "on": false, "who": "pip", "deck": "galactic", "stake": 0, "tally": {}, "taught": false}
+	return {"game": {}, "on": false, "who": "pip", "deck": "galactic", "stake": 0, "tally": {}, "taught": false,
+		"cards": {}, "look": {}, "fresh": [], "luck": 0, "packs": 0, "beaten": [], "next": 0.0, "back": 0, "felt": 0}
 
 func st() -> Dictionary:
-	return g.stores.section(self)
+	var s: Dictionary = g.stores.section(self)
+	if not s.has("cards"):           # from before there was an album
+		s.merge(store_default())
+	return s
 
 ## The table you placed that you stand at, as a thing to use, or null.
 func near(ui, p: Vector2):
@@ -85,6 +96,7 @@ func drop():
 ## Count a finished match, once: 0 you won, 1 they did, -1 a draw. Returns what
 ## you are paid.
 func count(winner: int) -> int:
+	prize = []
 	if not bool(st().on):
 		return 0
 	var who := str(st().who)
@@ -94,6 +106,8 @@ func count(winner: int) -> int:
 	var pay := int(st().stake) * (2 if winner == 0 else (1 if winner < 0 else 0))
 	g.S.credits = float(g.S.credits) + pay
 	st().merge({"on": false, "stake": 0, "game": {}}, true)
+	if winner == 0:
+		prize = album.won(who)
 	return pay
 
 ## Dev: straight to a table (-- --demo --broadside [person] [deck] [seed]);

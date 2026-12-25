@@ -2,7 +2,7 @@
 """Broadside's command cards, drawn pixel by pixel: godot/assets/ui/broadside_cards.png.
 
 13 columns (2 to ace) by 4 rows (hearts, diamonds, clubs, spades), 64 x 92 a
-card with 3 px of side below, then a row with the back. Read by
+card with 3 px of side below, then a row with the backs. Read by
 godot/src/broadside/card.gd (W, H, SIDE). Run it from the repo root.
 """
 import math
@@ -318,6 +318,86 @@ def back():
     return np.array(im)
 
 
+def more_back(kind):
+    """The backs you earn with a collection (album.gd BACKS), in its order."""
+    G = {"ore": ((58, 40, 22), (120, 88, 48), (236, 170, 60, 255), (98, 66, 34, 255)),
+         "raider": ((34, 14, 18), (92, 40, 44), (226, 70, 66, 255), (74, 26, 32, 255)),
+         "navy": ((214, 206, 184), (246, 240, 224), (176, 128, 44, 255), (186, 176, 150, 255)),
+         "brood": ((70, 10, 26), (140, 34, 54), (250, 120, 150, 255), (110, 20, 42, 255)),
+         "nebula": ((26, 18, 54), (78, 58, 128), (190, 160, 255, 255), (52, 38, 96, 255)),
+         "gold": ((150, 104, 28), (240, 200, 104), (255, 236, 168, 255), (118, 78, 18, 255))}[kind]
+    ground, light, line, dim = G
+    a = blank(ground, light, tuple(c // 2 for c in ground), tuple(c // 4 for c in ground))
+    im = Image.fromarray(a)
+    d = ImageDraw.Draw(im)
+    rng = np.random.default_rng(len(kind) * 31 + ord(kind[0]))
+    if kind == "nebula":
+        px = np.array(im)
+        yy, xx = np.mgrid[0:H, 0:W]
+        for cx, cy, r, col in ((16, 24, 30, (190, 60, 170)), (50, 62, 34, (40, 120, 210)), (36, 40, 20, (240, 140, 200))):
+            g = np.clip(1 - np.hypot(xx - cx, yy - cy) / r, 0, 1)[..., None] * 0.6
+            g = np.round(g * 6) / 6
+            px[7:H - 7, 7:W - 7, :3] = (px[:H, :W, :3] * (1 - g) + np.array(col) * g)[7:H - 7, 7:W - 7]
+        im = Image.fromarray(px)
+        d = ImageDraw.Draw(im)
+        for _ in range(46):
+            c = int(rng.integers(150, 255))
+            d.point((int(rng.integers(8, W - 8)), int(rng.integers(8, H - 8))), fill=(c, c, 255, 255))
+    d.rectangle((4, 4, W - 5, H - 5), outline=line)
+    d.rectangle((6, 6, W - 7, H - 7), outline=dim)
+    if kind != "nebula":
+        for y in range(8, H - 8):
+            for x in range(8, W - 8):
+                on = {"ore": (x // 4 + y // 4) % 2 == 0 and (x % 4 in (1, 2)) and y % 4 == 1,
+                      "raider": (x + y) % 10 < 2, "navy": (abs(x - W // 2) + y) % 12 < 2,
+                      "brood": (x * x // 9 + y * 3) % 17 < 3,
+                      "gold": (x + y) % 6 == 0 or (x - y) % 6 == 0}[kind]
+                if on:
+                    d.point((x, y), fill=dim)
+    cx, cy = W // 2, H // 2
+    d.ellipse((cx - 20, cy - 20, cx + 19, cy + 19), fill=tuple(int(c * 0.6) for c in ground) + (255,), outline=line)
+    white = (250, 246, 232, 255)
+    if kind == "ore":                     # a cut stone
+        d.polygon([(cx, cy - 14), (cx + 11, cy - 4), (cx, cy + 14), (cx - 11, cy - 4)], fill=line)
+        d.polygon([(cx, cy - 14), (cx, cy + 14), (cx - 11, cy - 4)], fill=(255, 214, 120, 255))
+        d.line((cx - 11, cy - 4, cx + 11, cy - 4), fill=(150, 96, 28, 255))
+        d.line((cx - 4, cy - 4, cx, cy + 14), fill=white)
+    elif kind == "raider":                # two blades crossed
+        for s in (-1, 1):
+            for o in range(3):
+                d.line((cx - s * 12 + o, cy + 12, cx + s * 10 + o, cy - 13), fill=line if o < 2 else white)
+            d.line((cx - s * 13, cy + 5, cx - s * 5, cy + 11), fill=(236, 190, 96, 255), width=2)
+    elif kind == "navy":                  # a star of eight over chevrons
+        for i in range(8):
+            t = np.pi * i / 4
+            n = 14 if i % 2 == 0 else 8
+            p = [(cx + n * np.sin(t), cy - 2 - n * np.cos(t)), (cx + 3 * np.sin(t + 0.6), cy - 2 - 3 * np.cos(t + 0.6)), (cx + 3 * np.sin(t - 0.6), cy - 2 - 3 * np.cos(t - 0.6))]
+            d.polygon(p, fill=line if i % 2 == 0 else white)
+    elif kind == "brood":                 # the flower on their hulls
+        for i in range(6):
+            t = np.pi * i / 3
+            x, y = cx + 9 * np.sin(t), cy - 9 * np.cos(t)
+            d.ellipse((x - 5, y - 5, x + 4, y + 4), fill=line)
+            d.ellipse((x - 2, y - 2, x + 1, y + 1), fill=(255, 196, 210, 255))
+        d.ellipse((cx - 4, cy - 4, cx + 3, cy + 3), fill=(255, 226, 120, 255))
+    elif kind == "nebula":                # a world with a ring
+        d.ellipse((cx - 9, cy - 9, cx + 8, cy + 8), fill=(110, 90, 220, 255))
+        d.ellipse((cx - 9, cy - 9, cx + 3, cy + 3), fill=(160, 140, 250, 255))
+        d.arc((cx - 17, cy - 6, cx + 16, cy + 5), 160, 380, fill=white)
+        d.arc((cx - 16, cy - 5, cx + 15, cy + 4), 160, 380, fill=line)
+    else:                                 # a crown
+        d.polygon([(cx - 13, cy + 9), (cx - 14, cy - 8), (cx - 6, cy), (cx, cy - 13), (cx + 6, cy), (cx + 14, cy - 8), (cx + 13, cy + 9)], fill=(255, 220, 120, 255))
+        d.rectangle((cx - 13, cy + 7, cx + 13, cy + 10), fill=white)
+        for x in (-8, 0, 8):
+            d.rectangle((cx + x - 1, cy + 3, cx + x, cy + 4), fill=(200, 50, 60, 255))
+    for x, y in ((9, 9), (W - 11, 9), (9, H - 11), (W - 11, H - 11)):
+        d.rectangle((x, y, x + 1, y + 1), fill=line)
+    return np.array(im)
+
+
+BACKS = ("ore", "raider", "navy", "brood", "nebula", "gold")
+
+
 def main():
     a = np.zeros((5 * (H + SIDE), 13 * W, 4), np.uint8)
     for s in range(4):
@@ -329,6 +409,8 @@ def main():
         for n, y in ((9, 0), (13, 12), (23, 28)):
             put(b := a[4 * (H + SIDE) + y:4 * (H + SIDE) + y + n, x + s * 24:x + s * 24 + n], o := shape(s, n), 0, 0, INK[s])
             b[o > 0, 3] = 255
+    for i, k in enumerate(BACKS):                  # from the fourth place on: card.gd BACK_AT
+        a[4 * (H + SIDE):, (3 + i) * W:(4 + i) * W] = more_back(k)
     out = sys.argv[1] if len(sys.argv) > 1 else OUT
     Image.fromarray(a).save(out)
 

@@ -46,7 +46,7 @@ const SUITS := ["Hearts", "Diamonds", "Clubs", "Spades"]
 ## [ability, its number, its suit, the ships]
 const CARDS := [
 	["plain", 0, -1, "packhorse halyard concord.cruiser war.cruiser rust.cruiser vharr.cruiser unit.hauler outrider sparrow"],
-	["low", 2, -1, "skiff prospector kestrel concord.fighter war.fighter gaff barnacle unit.shuttle"],
+	["low", 2, -1, "skiff prospector kestrel concord.fighter war.fighter gaff barnacle unit.shuttle sirocco"],
 	["low", 3, -1, "rust.fighter vharr.fighter vharr.sliver tern"],
 	["ore", 8, -1, "cutter badger quarryman mattock unit.barge"],
 	["ore", 10, -1, "dreadminer dragline forge derrick"],
@@ -55,14 +55,14 @@ const CARDS := [
 	["suit", 3, 0, "petrel war.interceptor rust.interceptor"],
 	["suit", 3, 1, "buckler police.exciseman"],
 	["ignore", 0, -1, "halberd concord.frigate war.frigate rust.frigate drover cataphract turbot"],
-	["pair", 4, -1, "concord.destroyer war.destroyer lancer partisan"],
+	["pair", 4, -1, "concord.destroyer war.destroyer lancer partisan katar"],
 	["pair", 6, -1, "rust.destroyer vharr.destroyer gemini"],
 	["few", 4, -1, "concord.battleship war.battleship palatine"],
 	["few", 3, -1, "warhammer bastion rust.battleship"],
 	["single", 0, -1, "concord.dreadnought war.dreadnought margrave claymore titan.concord titan.rust"],
 	["carrier", 10, -1, "concord.carrier war.carrier monarch seneschal rust.carrier mother.concord"],
 	["carrier", 7, -1, "pilgrim tender unit.carrier chamberlain vharr.cradle mother.rust"],
-	["raid", 6, -1, "pirate.flenser pirate.grapnel rust.gunship pirate.undertow pirate.marlinspike"],
+	["raid", 6, -1, "pirate.flenser pirate.grapnel rust.gunship pirate.undertow pirate.marlinspike scythe"],
 	["raid", 4, -1, "ghostrunner rust.corvette vharr.shrike"],
 	["free", 0, 0, "seeker condor"],
 	["free", 0, 1, "heron lifeline"],
@@ -72,7 +72,7 @@ const CARDS := [
 	["variety", 3, -1, "chorale unit.refinery cauldron"],
 	["court", 2, -1, "tusker consul war.gunship concord.gunship mace police.magistrate"],
 	["court", 3, -1, "culverin poleaxe pirate.gallowglass vharr.gunship police.truncheon"],
-	["first", 6, -1, "samara war.corvette concord.corvette vharr.corvette vesper"],
+	["first", 6, -1, "samara war.corvette concord.corvette vharr.corvette vesper glaive"],
 	["first", 9, -1, "flint hawkmoth merlin bombard"],
 	["cargo", 6, -1, "mule bullock percheron unit.freighter rust.hauler concord.hauler vharr.hauler"],
 	["cargo", 9, -1, "leviathan dray teamster clydesdale stevedore"],
@@ -216,6 +216,9 @@ static func _fits(c: Dictionary, rules: Array) -> bool:
 
 static func card(id: String) -> Dictionary:
 	return _all[id]
+
+static func has(id: String) -> bool:
+	return _all.has(id)
 
 static func ids() -> Array:
 	return _all.keys()

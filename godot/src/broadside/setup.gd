@@ -116,7 +116,11 @@ func build():
 	var can: Array = b.table.stakes(who)
 	if not can.has(stake):
 		stake = 0
-	three.add_child(Kiosk.action_bar(g, "Learn to play", b.teach, b.TINT, "", not bool(b.table.st().get("taught", false)) and ta == [0, 0, 0]))
+	var top := HBoxContainer.new()
+	top.add_child(Kiosk.action_bar(g, "Lesson", b.teach, b.TINT, "", not bool(b.table.st().get("taught", false)) and ta == [0, 0, 0], false, "Learn to play"))
+	var fresh: int = b.table.st().fresh.size()
+	top.add_child(Kiosk.action_bar(g, "Cards" if fresh == 0 else "Cards: %d new" % fresh, b.album_page, b.TINT, "", fresh > 0, false, "Your collection"))
+	three.add_child(top)
 	three.add_child(Kiosk.action_bar(g, "For fun" if stake == 0 else "For %d cr each" % stake, func():
 		stake = can[(can.find(stake) + 1) % can.size()]
 		g.audio.play("tick", Vector2.ZERO)

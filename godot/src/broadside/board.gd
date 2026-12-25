@@ -14,6 +14,10 @@ const People := preload("res://src/broadside/people.gd")
 const AI := preload("res://src/broadside/ai.gd")
 const Card := preload("res://src/broadside/card.gd")
 const ShipView := preload("res://src/broadside/ship_view.gd")
+const Tile := preload("res://src/broadside/album_tile.gd")
+const AlbumPage := preload("res://src/broadside/album_page.gd")
+const Album := preload("res://src/broadside/album.gd")
+const ShipArt := preload("res://src/broadside/ship_art.gd")
 const Lesson := preload("res://src/broadside/lesson.gd")
 const Setup := preload("res://src/broadside/setup.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -116,6 +120,7 @@ func _layer(draw: Callable) -> Control:
 	return c
 
 func _ready():
+	dress()
 	layout()
 	var old = table.resume()
 	if old != null:
@@ -149,6 +154,7 @@ func _seat():
 	score = [0, 0]
 	thinking = false
 	bolts = []
+	ShipArt.load_all(g, (m.fleets[0] + m.fleets[1]).map(func(s): return Ships.card(s.id)))
 	for i in range(m.fleets[0].size()):
 		_add_ships(i)
 	shown = [m.fleets[0].map(func(s): return float(s.power())), m.fleets[1].map(func(s): return float(s.power()))]
@@ -185,6 +191,7 @@ func _clear_ships():
 		for v in views[p]:
 			v.queue_free()
 	views = [[], []]
+	ShipArt.clear()                  # the last match's ships leave the memory
 
 func _add_ships(i: int):
 	for p in range(2):
@@ -734,6 +741,13 @@ func _close_page():
 		over_.queue_free()
 	over_ = null
 
+## The card backs you chose, on every card.
+func dress():
+	Card.back = table.album.chosen("back")
+	for c in cards:
+		c.queue_redraw()
+	felt.queue_redraw()
+
 func done_page():
 	_close_page()
 	place()
@@ -757,7 +771,8 @@ func sheet(w: float, h: float, veil := 0.62) -> Array:
 
 func end_page(winner: int, gave_up := false):
 	var r: Dictionary = m.result()
-	var s := sheet(330.0, 300.0, 0.35)
+	var won: Array = table.prize if lesson == null and winner == 0 else []
+	var s := sheet(360.0, 300.0 if won.is_empty() else 392.0, 0.35)
 	var v: VBoxContainer = s[1]
 	var o: Dictionary = People.who(who)
 	v.add_child(Kiosk.caps(g, ["VICTORY", "DEFEAT", "A DRAW"][winner], [MINE, THEIRS, TINT][winner], 16))
@@ -769,6 +784,8 @@ func end_page(winner: int, gave_up := false):
 	if paid > 0:
 		v.add_child(g.ui.wrap_lbl("%s cr paid to you" % g.ui.fmt(paid) if g.ui.has_method("fmt") else "%d cr paid to you" % paid, 8, Style.GOLD, s[2]))
 	var ta: Array = table.tally(who)
+	if not won.is_empty():
+		v.add_child(Tile.row(g, won))
 	if lesson == null:
 		v.add_child(g.ui.lbl("Against %s: won %d, lost %d, drawn %d" % [o.name, ta[0], ta[1], ta[2]], 8, g.ui.C_DIM))
 	var gap := Control.new()
@@ -785,6 +802,9 @@ func end_page(winner: int, gave_up := false):
 	_page(s[0])
 	_words()
 
+func album_page():
+	_page(AlbumPage.new(self))
+
 ## One ship, large, with all that is on it.
 func inspect(v):
 	var s: Rules.Ship = v.s
@@ -796,14 +816,7 @@ func inspect(v):
 	box.add_child(row)
 	var left := VBoxContainer.new()
 	row.add_child(left)
-	var px := ShipView.picture(g, d, Vector2i(230, 138))
-	if px != null:
-		var pic := TextureRect.new()
-		pic.texture = px
-		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		pic.custom_minimum_size = Vector2(210, 126)
-		left.add_child(pic)
+	left.add_child(Tile.new(g, d, v.ed, 210.0))
 	left.add_child(g.ui.wrap_lbl(str(d.words), 8, g.ui.C_DIM, 210.0))
 	var right := VBoxContainer.new()
 	right.add_theme_constant_override("separation", 6)
@@ -964,15 +977,17 @@ func _draw_table():
 	c.draw_rect(Rect2(3, fits.y - 4, w + 2, 1), Color("#12161c"))
 	var bed := rim.grow(-5)
 	c.draw_rect(bed.grow(1), Color("#0c1016"))
-	c.draw_rect(bed, Color("#141b26"))
+	var felt_: Array = Album.FELTS[table.album.chosen("felt")]
+	var lamp := Color(felt_[4])
+	c.draw_rect(bed, Color(felt_[2]))
 	for y in range(int(bed.position.y), int(bed.end.y), 4):
 		c.draw_rect(Rect2(bed.position.x, y, bed.size.x, 1), Color(0.6, 0.75, 1.0, 0.018))
 	# a brass line let into it
-	c.draw_rect(bed.grow(-3), Color("#8a6430"), false, 1.0)
+	c.draw_rect(bed.grow(-3), Color(felt_[3]), false, 1.0)
 	c.draw_rect(bed.grow(-2), Color(1.0, 0.85, 0.5, 0.16), false, 1.0)
 	# lamp light from above, and a cold strip along the middle
-	c.draw_texture_rect(glow_tex(), Rect2(w * 0.5 - 460, -200, 920, 620), false, Color(1.0, 0.62, 0.26, 0.3))
-	c.draw_texture_rect(glow_tex(), Rect2(-160, fits.y - 260, 620, 470), false, Color(1.0, 0.55, 0.22, 0.2))
+	c.draw_texture_rect(glow_tex(), Rect2(w * 0.5 - 460, -200, 920, 620), false, Color(lamp, 0.3))
+	c.draw_texture_rect(glow_tex(), Rect2(-160, fits.y - 260, 620, 470), false, Color(lamp, 0.2))
 	for q in [rim.position + Vector2(2.5, 2.5), Vector2(rim.end.x - 2.5, 5.5), Vector2(5.5, rim.end.y - 2.5), rim.end - Vector2(2.5, 2.5)]:
 		c.draw_circle(q, 1.5, Color("#9aa6b4"))
 	# wear: rings of old cups, scratches
@@ -1133,5 +1148,6 @@ func close():
 	if is_queued_for_deletion():
 		return
 	ai.stop()
+	ShipArt.clear()
 	closed.emit()
 	queue_free()

@@ -1,23 +1,22 @@
 extends Button
 ## One ship card on the table (table.gd): its picture, what it can do, and the
-## place for the cards played on it. The picture is the ship's own model.
+## place for the cards played on it. Yours look
+## the way you chose in the album (edition.gd).
 
 const Rules := preload("res://src/broadside/rules.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const Card := preload("res://src/broadside/card.gd")
+const Edition := preload("res://src/broadside/edition.gd")
 
 const TINTS := {"S": Color("#7fd9e6"), "M": Color("#7fe3b4"), "L": Color("#e8b25a"), "XL": Color("#ee7654"), "X": Color("#c79bff")}
 const HEAD := 14.0
-const GIANTS := ["titan.concord", "titan.rust", "titan.vharr", "mother.concord", "mother.rust", "mother.vharr", "fermata"]     # many models each: drawn by tools/broadside_giants.gd
-const GIANT_CELL := Vector2i(300, 180)
-static var _giants := {}
-
 var g
 var s: Rules.Ship
 var d := {}                      # its card (ships.gd)
 var foe := false
 var lane := 0
-var pic: Texture2D
+var ed := "standard"             # its edition
+var t := 0.0
 var mood := ""                   # "can": takes what you hold, "no": does not
 var hot := false                 # the pointer is over it, with cards
 var to := Vector2.ZERO
@@ -36,26 +35,20 @@ func _init(game, ship: Rules.Ship, theirs: bool, at: int):
 	s = ship
 	for k in ["normal", "hover", "pressed", "disabled", "focus"]:
 		add_theme_stylebox_override(k, StyleBoxEmpty.new())
-	pic = picture(g, d, Vector2i(150, 90), PI - 0.42 if foe else -0.42)
+	if not foe and g.get("broadside") != null:
+		ed = g.broadside.album.look(ship.id)
 	mouse_entered.connect(queue_redraw)
 	mouse_exited.connect(queue_redraw)
 	clip_contents = false
 
-## A ship's picture; null where there is no voxel art (tests).
-static func picture(g, d: Dictionary, px: Vector2i, angle := -0.42) -> Texture2D:
-	var i := GIANTS.find(str(d.id))
-	if i >= 0:
-		if not _giants.has(i):
-			var a := AtlasTexture.new()
-			a.atlas = load("res://assets/ui/broadside_giants.png")
-			a.region = Rect2(Vector2(i * GIANT_CELL.x, 0), GIANT_CELL)
-			_giants[i] = a
-		return _giants[i]
-	return g.vworld.thumb(str(d.model), px, angle, Color(0, 0, 0, 1), 0.5, 0.66) if g.vworld != null else null
-
 func glide(dt: float):
 	if position != to:
 		position = to if position.distance_to(to) < 0.5 else position.lerp(to, 1.0 - exp(-dt * 9.0))
+	if ed in Edition.SHINY and mood != "no" and not dead:
+		var was := int(t * 20.0)
+		t += dt
+		if int(t * 20.0) != was:
+			queue_redraw()
 	if hit > 0.0 or flash > 0.0:
 		hit = maxf(0.0, hit - dt * 2.2)
 		flash = maxf(0.0, flash - dt * 3.5)
@@ -93,6 +86,8 @@ func _draw():
 	elif mood == "no":
 		body = Color("#151a22")
 		edge = Color("#3a3f4a")
+	else:
+		edge = Edition.edge(ed, d, edge)
 	draw_rect(Rect2(Vector2(2, 4), size), Color(0, 0, 0, 0.35))
 	draw_rect(Rect2(0, 3, size.x, size.y), Color("#0a0e14"))        # its thickness
 	draw_rect(r, body)
@@ -102,14 +97,17 @@ func _draw():
 	var art := Rect2(2, HEAD + 1, size.x - 4, size.y - HEAD - 3)
 	for y in range(int(art.position.y) + 6, int(art.end.y), 8):
 		draw_rect(Rect2(art.position.x, y, art.size.x, 1), Color(1, 1, 1, 0.022))
+	if mood != "no" and not dead:
+		Edition.back(self, art, d, ed)
 	if glow > 0.0:
 		draw_rect(art, Color(tint, 0.25 * glow))
 	var dim := Color(1, 1, 1, 0.42) if mood == "no" else (Color(0.5, 0.36, 0.34) if dead else Color.WHITE)
-	if pic != null:
-		var wide := size.x > 126.0       # room for the ship beside its cards
-		var pw := minf(size.x * (0.86 if wide else 1.0), (size.y - HEAD) * 1.5)
-		var ph := pw * 0.6
-		draw_texture_rect(pic, Rect2(Vector2(size.x - pw if wide else (size.x - pw) * 0.5, HEAD + 1.0 + (maxf(0.0, size.y - HEAD - ph) * 0.3 if wide else 0.0)), Vector2(pw, ph)), false, dim)
+	var wide := size.x > 126.0           # room for the ship beside its cards
+	var pw := minf(size.x * (0.86 if wide else 1.0), (size.y - HEAD) * 1.5)
+	var ph := pw * 0.6
+	Edition.ship(self, g, Rect2(Vector2(size.x - pw if wide else (size.x - pw) * 0.5, HEAD + 1.0 + (maxf(0.0, size.y - HEAD - ph) * 0.3 if wide else 0.0)), Vector2(pw, ph)), d, ed, dim, foe)
+	if mood != "no" and not dead:
+		Edition.over(self, g, art, d, ed, t)
 	draw_rect(r, edge, false, 2.0 if mood == "can" else 1.0)
 	var f: Font = g.ui.ui_bold
 	var base := str(s.base)
