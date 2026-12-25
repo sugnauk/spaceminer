@@ -21,6 +21,7 @@ const STATIONS := {
 	"works": {"name": "The Works", "system": "abandoned_works", "chain": "line_works", "flags": ["works_public", "works_private"],
 		"runs": "Posy Lund", "does": "Mends and upgrades any ship"},
 }
+const COUNT := 3               # stations the line has in all, built or not (Angus, 2026-12-25)
 const HAULERS := ["hauler", "freighter", "space train", "transport", "lifter"]     # roles that carry freight
 const PER_SHIP := 4.0          # credits a second a hauler of yours earns on the lanes
 const LINE := 6.0              # and what the line's own robots carry, for each open station

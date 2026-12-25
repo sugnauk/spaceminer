@@ -20,7 +20,7 @@ OLD_LINE = {
                  text="Mend the yard's old power relays off %s and keep the scavengers off them while your drone works",
                  brief="(Posy Lund) The yard gets its power from relays outside, and they're nearly fine. Nearly! Park beside one and let your drone at it. Somebody else has seen the lights flicker, so you'll have company.",
                  start=[["Posy Lund", "The Works", "I'll call out what comes on. So far that's one kettle."]],
-                 done=[["Posy Lund", "The Works", "Cranes. Doors. Heating! There's a board here with eight lamps on it, one for each station on the line. Ours just went green."]]),
+                 done=[["Posy Lund", "The Works", "Cranes. Doors. Heating! There's a board here with three lamps on it, one for each station on the line. Ours just went green."]]),
             dict(kind="jumpers", at="abandoned_works", foe="pirates", tier=2, name="Finders keepers",
                  text="Break up the scavenger crew coming for the yard off %s",
                  brief="You lit it up, so now the whole Graveyard can see it. There's a crew on its way who say an empty yard belongs to whoever is parked in it. I'd be parked in it first.",

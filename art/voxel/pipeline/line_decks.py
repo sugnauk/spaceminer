@@ -267,7 +267,7 @@ def tools():
 
 
 def board():
-    """The line's board: eight stations on one blue line, a lamp for each.
+    """The line's board: three stations on one blue line, a lamp for each.
     The first is green."""
     m = V.Model(124, 16, 64)
     m.box(-60, 2, 6, 60, 7, 62, "gunmetal2")
@@ -276,15 +276,15 @@ def board():
     m.box(-60, 0, 6, 60, 2, 9, BODY)
     for x in range(-24, 24, 6):                                # its name, too worn to read
         m.box(x, -0.5, 59, x + 4, 0, 61, "blue")
-    pts = [(-48, 30), (-34, 40), (-20, 33), (-4, 44), (10, 34), (24, 22), (38, 30), (50, 42)]
+    pts = [(-44, 30), (0, 44), (44, 30)]
     for (x0, z0), (x1, z1) in zip(pts, pts[1:]):
         line3(m, (x0, 0.8, z0), (x1, 0.8, z1), "blue", r=1.0)
     for i, (x, z) in enumerate(pts):
         m.box(x - 4, -1, z - 4, x + 4, 1, z + 4, "bare_metal")
         m.box(x - 3, -2, z - 3, x + 3, -1, z + 3, "lamp_green" if i == 0 else "red_dark")
         m.box(x - 5, 0, z - 9, x + 5, 1, z - 6, "ivory2")
-    line3(m, (-48, 0.8, 30), (-48, 0.8, 14), "lamp_green_dim", r=0.8)      # the lane home
-    line3(m, (-48, 0.8, 14), (0, 0.8, 14), "lamp_green_dim", r=0.8)
+    line3(m, (-44, 0.8, 30), (-44, 0.8, 14), "lamp_green_dim", r=0.8)      # the lane home
+    line3(m, (-44, 0.8, 14), (0, 0.8, 14), "lamp_green_dim", r=0.8)
     m.box(-3, -1, 11, 5, 1, 17, "gold")
     return done(m, 209, dapple=0.05)
 

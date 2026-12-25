@@ -104,7 +104,7 @@ func _again():
 
 func _line():
 	var n: int = g.line.opened().size()
-	_caps("%d OF 8 STATIONS OPEN" % n)
+	_caps("%d OF %d STATIONS OPEN" % [n, g.line.COUNT])
 	box.add_child(para("A lane runs from here to your home base: one jump, no fuel, no toll, and nobody else flies it.", Style.TEXT))
 	var h: int = mini(g.line.haulers().size(), g.line.SHIPS_MAX * n)
 	box.add_child(para("%s CR a minute, waiting for you at home. %d of your own freight ships work the line. It has room for %d." % [g.fmt(g.line.rate() * 60.0), h, g.line.SHIPS_MAX * n], Style.WHITE))
