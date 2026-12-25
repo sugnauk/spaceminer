@@ -33,7 +33,7 @@ const Giants := preload("res://src/art/ad_giants.gd")
 const LINE_Y := 8.0 * T          # just behind the mag-train
 const ROOFS := 14                # one low roof in this many carries a hoarding, where one fits
 ## Few and far between, by Angus's wish: how much of what could hang does.
-const FRONTS := 0.08             # house fronts with a banner
+const FRONTS := 0.05             # house fronts with a board, off the high streets
 const BILLS := 0.18              # and with paper
 const ON_WALLS := {"art": 0.2, "poster": 0.35}      # places on the terrace walls that are not left bare
 const ALONG := 90.0              # tiles from one board behind the train line to the next
@@ -299,13 +299,18 @@ static func _giants(m: Dictionary, ar: Array, kind: String):
 			m.giants.append({"kind": kind, "p": p})
 			m.ads = m.ads.filter(func(q): return q.kind != "board" or q.z != 26.0 or absf((q.p as Vector2).x - p.x) > Giants.REACH.x + 56.0)
 
-## One front of the neon street: a board on one in three, and a hologram or two
+## Is this front on a high street? Those are m.neon and, where a city's plan
+## names more of them, m.high (rects, world units). Alleys are nearly bare.
+static func _high(m: Dictionary, p: Vector2) -> bool:
+	return (m.get("high", []) + ([m.neon] if m.has("neon") else [])).any(func(r): return (r as Rect2).has_point(p))
+
+## One front of a high street: a board on one in two, and a hologram or two
 ## over the paving.
 static func _packed(m: Dictionary, front: Vector2, wide: float, i: int):
-	if i % 6 == 0:                        # one across the whole front
+	if i % 4 == 0:                        # one across the whole front
 		_art(m, "goods", front + Vector2(0, 5), 108.0, Vector2(wide - 6.0, 108.0))
-	elif i % 6 == 3:
-		_art(m, "shop", Vector2(front.x + (wide * 0.2 if i % 12 == 3 else -wide * 0.2), front.y + 4), 16.0, Vector2(minf(wide * 0.5, 76.0), 164.0))
+	elif i % 4 == 2:
+		_art(m, "shop", Vector2(front.x + (wide * 0.2 if i % 8 == 2 else -wide * 0.2), front.y + 4), 16.0, Vector2(minf(wide * 0.5, 76.0), 164.0))
 	if i % 16 == 1:
 		m.ads.append({"kind": "show", "what": "goods", "p": front + Vector2(0, 54), "z": 0.0, "order": front.y + 56.0, "size": 116.0, "up": 128.0})
 		m.solids.append(Rect2(front + Vector2(-22, 40), Vector2(44, 28)))
@@ -327,9 +332,9 @@ static func _houses(m: Dictionary, ar: Array, street: PackedByteArray, W: int, r
 		for x in range(r.position.x, r.end.x):
 			open = open and r.end.y < Gen.H - 1 and range(r.end.y, r.end.y + 2).any(func(y): return street[y * W + x] == 1 or m.block[y * W + x] == 0)
 		var foot := Gen.tile_of(front + Vector2(0, 8))
-		if open and r.size.y == 4 and int(m.lv[Gen.idx(foot.x, foot.y)]) == int(m.lv[Gen.idx(foot.x, r.end.y - 1)]) and not (m.has("neon") and (m.neon as Rect2).has_point(front)):
+		if open and r.size.y == 4 and int(m.lv[Gen.idx(foot.x, foot.y)]) == int(m.lv[Gen.idx(foot.x, r.end.y - 1)]) and not _high(m, front):
 			m.fronts.append(front)
-		if open and m.has("neon") and (m.neon as Rect2).has_point(front):
+		if open and _high(m, front):
 			_packed(m, front, r.size.x * T, int(c.x / T))
 		elif open:
 			var k := rng.randf()
