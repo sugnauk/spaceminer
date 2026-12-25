@@ -1,30 +1,19 @@
-# Space animals in the boss fights: plan, not built
+# Animals in the boss fights
 
-Status 2026-12-25: paused by Angus. The land animals half is built in PR 808 (`planets/herd_life.gd`), not merged: it waits for Angus's yes. Nothing below is approved.
+Status 2026-12-25: Angus chose "Warnings only" (no baits), and no fish on planets: fish belong in space. The land animals (PR 808, `planets/herd_life.gd`) are merged. The warnings are built for all nine giants, with models the game already had: new art costs memory on the iPhone.
 
-What Angus asked: "Can we add some synergy to the animal boss fights with this these and a similar depth to the land animals". "These" was read as the space animals of PR 800 (`flight/space_life.gd`).
+Small animals near each boss react before it strikes, so watching them helps you dodge. They only show what the beast has already decided to do. Attack orders, timings, openings and damage are untouched.
 
-**Open question, on a card in the project thread:** build warnings and baits, warnings only, baits only, or none of it? Claude recommended both. The same answer covers merging PR 808. Angus wants still pictures before a look is merged, and no videos.
+| Boss | Animals | What they tell you |
+|---|---|---|
+| Great worm | lizards | run from where it swims under the sand, and from where it will come up |
+| Hillback | lopers | stop and stare as it squares up to you, then clear out of its lane |
+| Ice kraken | waddlers on the ice | scatter from where an arm will come up |
+| Storm ray | jellies | light up where lightning will fall, and hide behind a spire from the big one |
+| Volcano crab | small crabs | run from claws and bombs, and get behind a column before the lava |
+| Stiltwalker | birds in its crown | burst out before a leg falls, away from that side; back in the crown means it is safe |
+| Moon worm | silkfin | leave the hole it will come out of |
+| Nebula leviathan | cloud bream | keep off the light that swells, and take the gaps |
+| Ring eel | frost sprats | swim ahead of you through every row, hole and gap |
 
-## 1. Warnings
-Small animals near each of the nine bosses react before it strikes, so watching them helps you dodge. Existing models only: new art costs memory on the iPhone.
-
-- Ice kraken (`giants/kraken.gd`): fish under the ice flee from where an arm will come up.
-- Stiltwalker (`giants/stiltwalker.gd`): birds burst out of its crown before a leg falls.
-- Ring eel (`galaxy/deep/ring_eel.gd`): a shoal swims where it is safe.
-- The other six (Great worm, Hillback, Storm ray, Volcano crab, Moon worm, Nebula leviathan) have no design yet.
-
-These three were mocked up in the game and drew well. On foot: `FishBody.put()` (`art/fish_body.gd`) and `vx_an_fly_bird*` from the beast's draw in `giant_hunt.gd`; fish under ice use order -90 and a blue `v.energy()` tint. In space: `FishBody.put()` in `ring_eel.gd draw()`. The mock-up code was not kept.
-
-## 2. Baits
-Killing a space giant lets Hedda make a third bait at her camp (`BAITS` in `careers/big_hunts.gd`, `pots` in `giant_hunt.gd`). With it, that boss's openings last longer. How much longer is not decided. The three bosses in space have no camp, so where their bait is used is open too.
-
-| Space giant | Bait for |
-|---|---|
-| Old Rime | Ice kraken, Ring eel |
-| The Weathercock | Storm ray |
-| Old Furnace | Volcano crab, Great worm |
-| The Bride | Moon worm, Nebula leviathan |
-| The Harbourmaster | Hillback, Stiltwalker |
-
-The pairs are Claude's proposal. Kills are in `g.life.st().kills`.
+On foot: `planets/giants/lookouts.gd`. In space: `galaxy/deep/shoal.gd`. How to add one: `docs/SYSTEMS.md`.
