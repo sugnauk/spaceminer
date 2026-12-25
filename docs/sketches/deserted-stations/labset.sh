@@ -19,5 +19,9 @@ r('		cam = Vector2(mw, mh) * T * 0.5\n','		cam = Vector2(mw, mh) * T * 0.5\n		if
 open(p,'w').write(s)
 p='/tmp/lab/godot/src/stations/site_depth.gd'; s=open(p).read()
 r('			if not prison:\n','			if not prison and s.sk == null:\n'); r('			_channels()','			if s.sk == null: _channels()')
+r('		var k := Vary.cell_hash(q.x, q.y, 5)\n','		var k := Vary.cell_hash(q.x, q.y, 5)\n		if s.sk != null and s.sk.is_open(Vector2(q) + Vector2(0.5, 0.5)): continue\n')
+open(p,'w').write(s)
+p='/tmp/lab/godot/src/onfoot/foot_map.gd'; s=open(p).read()
+r('func shown() -> bool:\n','func shown() -> bool:\n	if OS.has_environment("DPLAN"): return false\n')
 open(p,'w').write(s)
 P

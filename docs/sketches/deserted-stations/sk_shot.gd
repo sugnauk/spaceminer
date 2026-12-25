@@ -24,11 +24,18 @@ func _process(_dt: float) -> bool:
 		g.ground.st().active = m
 		g.ground.board()
 	var s = g.scenes.mode_node if frame > 60 else null
+	if frame >= 100 and s != null:
+		root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
+		s.hud.visible = false
+		_hide(root)
+		if frame == 100: root.size = Vector2i(int(a[1]), int(a[2]))
+		for c in g.ui.get_children():
+			if c is CanvasItem: c.visible = false
 	if frame == 120:
 		s.enemies.clear(); s.crates.clear(); s.allies.clear()
 		var z := float(a[3])
 		if z == 0.0:
-			z = minf(float(a[1]) / (s.mw * 24.0 + 40.0), float(a[2]) / ((s.mh * 24.0 + 60.0) * cos(deg_to_rad(s.view_deg)))) / s.ZOOM
+			z = minf(s.get_viewport_rect().size.x / (s.mw * 24.0 + 40.0), s.get_viewport_rect().size.y / ((s.mh * 24.0 + 60.0) * cos(deg_to_rad(s.view_deg)))) / s.ZOOM
 		s.overview = z
 		s.hud.visible = false
 		g.ui.visible = false
@@ -37,3 +44,9 @@ func _process(_dt: float) -> bool:
 		OS.kill(OS.get_process_id())
 		return true
 	return false
+
+func _hide(n: Node):
+	for c in n.get_children(true):
+		var sc = c.get_script()
+		if sc != null and str(sc.resource_path).contains("foot_map") and c is CanvasItem: c.visible = false
+		_hide(c)

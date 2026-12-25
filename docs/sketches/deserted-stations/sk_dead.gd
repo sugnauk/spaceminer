@@ -80,25 +80,28 @@ func light(x: float, y: float, c: Color, k := 0.9, r := 4.5):
 
 func farm():
 	tint = Color("#5c6a50"); lamp = [L.WARM, L.SOFT]
-	hall = "vx_int_floor_walk_white"; back = "vx_int_wall_back_white"
+	hall = "vx_rf_pave"; back = "vx_int_wall_back_white"
 	var dk := room(5, 34, 11, 9, "airlock", "vx_int_bay_floor", 2)
 	way([Vector2(10.5, 34), Vector2(10.5, 27)], 3)
 	way([Vector2(6, 26), Vector2(72, 26)], 4)
 	var soil := "vx_ph_deck"
-	var g1 := room(13, 5, 10, 17, "store", "vx_int_floor_grate", 1)
-	var g2 := room(27, 9, 11, 13, "store", "vx_int_floor_grate", 1)
-	var g3 := room(42, 3, 10, 19, "store", "vx_int_floor_grate", 1)
-	var g4 := room(56, 10, 9, 12, "store", "vx_int_floor_grate", 1)
+	var g1 := room(13, 5, 10, 17, "store", "vx_pr_rock_floor", 1)
+	var g2 := room(27, 9, 11, 13, "store", "vx_pr_rock_floor", 1)
+	var g3 := room(42, 3, 10, 19, "store", "vx_pr_rock_floor", 1)
+	var g4 := room(56, 10, 9, 12, "store", "vx_pr_rock_floor", 1)
 	var h1 := room(20, 31, 14, 8, "mess", "vx_rf_plank" if false else "vx_int_floor_shop", 1)
-	var h2 := room(38, 31, 10, 17, "store", "vx_int_floor_grate", 1)
+	var h2 := room(38, 31, 10, 17, "store", "vx_pr_rock_floor", 1)
 	var h3 := room(52, 31, 11, 9, "hab", "vx_int_floor_plaza_v2_gilt", 1)
-	var dome := disc(79, 26, 10.5, "hub", "vx_int_floor_grate")
+	var dome := disc(79, 26, 10.5, "hub", "vx_pr_rock_floor")
 	var vault := room(74, 3, 11, 8, "engine", "vx_int_bay_floor", 2)
 	for d in [[18, 22, 24], [32.5, 22, 24], [47, 22, 24], [60.5, 22, 24]]:
 		way([Vector2(d[0], d[1] - 0.5), Vector2(d[0], d[2] + 0.5)], 3)
 	for d in [27, 43, 57.5]:
 		way([Vector2(d, 28), Vector2(d, 31.5)], 3)
 	way([Vector2(79.5, 10), Vector2(79.5, 17)], 3)
+	for q in [[17.5, 6, 23], [32, 10, 23], [46.5, 4, 23], [60, 11, 23], [42.5, 30, 46]]:
+		for yy in range(int(q[1]), int(q[2])):
+			for xx in [int(q[0]), int(q[0]) + 1]: fl[Vector2i(xx, yy)] = "vx_rn_walk"
 	# wheat gone wild
 	for r in range(4):
 		for c in range(2):
@@ -138,7 +141,11 @@ func farm():
 	p("wo_moon_base", 79, 25.0) if false else p("fl_pond", 76.2, 28.8)
 	p("fl_jungle", 79.4, 23.4, 0, 1.5); p("fl_palm", 73, 23); p("fl_palm", 85, 27.6); p("fl_bamboo", 72.4, 27); p("fl_fern", 82.6, 21.2)
 	p("fl_reeds", 74.0, 30.4); p("fl_fern", 84.4, 23.2); p("decor_bench", 80.4, 31.4); p("fl_bloom", 82.6, 32); p("fl_tallgrass", 75.4, 20); p("fl_tallgrass", 81, 28.8)
-	light(79, 25, L.SOFT, 1.0, 8.0)
+	for q in [[73.4, 20.4], [77, 18.4], [84.6, 20.6], [87, 24.6], [71.4, 25], [72, 30.6], [77.6, 33.2], [84.6, 31], [86.6, 28.6], [76, 24.6], [82, 26.2]]:
+		var n := int(q[0] * 10 + q[1]) % 5
+		p(["fl_fern", "fl_tallgrass", "fl_broad", "fl_bloom", "fl_bamboo"][n], q[0], q[1])
+	for q in [[75, 22], [78.4, 21], [81.6, 24.4], [77.6, 26.6], [83.4, 29.4], [79.6, 30], [74, 27.6], [85.6, 26]]: p("fl_c_clover" if int(q[0]) % 2 else "fl_c_moss", q[0], q[1])
+	light(79, 25, L.SOFT, 1.0, 8.0); light(74, 22, L.SOFT, 0.6, 4.5); light(85, 29, L.SOFT, 0.6, 4.5)
 	# seed store
 	for k in range(4): p("sj_none" if false else "int_rack", 76 + k * 2.2, 4.4)
 	p("int_clut_sacks", 76, 8.6); p("int_clut_sacks", 83, 8.8); p("int_crate_2x2", 82.6, 6.6); p("int_crate_1x2", 76.2, 6.6)
@@ -154,7 +161,7 @@ func farm():
 
 func yard():
 	tint = Color("#7a6034"); lamp = [L.HAZARD, L.WHITE]
-	hall = "vx_int_floor_grate"; back = "vx_rn_wall" if false else "vx_int_hull_ew"
+	hall = "vx_rn_walk"; back = "vx_rn_wall" if false else "vx_int_hull_ew"
 	var dk := room(4, 40, 12, 8, "airlock", "vx_int_bay_floor", 2)
 	var dock := room(20, 13, 58, 21, "hub", "vx_int_hangar_deck", 0)
 	way([Vector2(10, 40), Vector2(10, 7), Vector2(66, 7)], 3)
@@ -173,16 +180,14 @@ func yard():
 	for x in range(20, 78):
 		for y in [16, 30]: fl[Vector2i(x, y)] = "vx_int_floor_hazard"
 	for x in range(24, 74):
-		for y in range(20, 27): fl[Vector2i(x, y)] = "vx_int_floor_grate"
+		for y in range(20, 27): fl[Vector2i(x, y)] = "vx_rn_floor"
 	# the ship: engines, plated stern, bare ribs, the bow waiting
-	p("dw_roof_0", 34, 21.9, 90, 1, 0, 0); p("dw_roof_1", 34, 24.7, 90, 1, 0, 0); p("dw_engine", 26.0, 21.6, 90); p("dw_engine", 26.0, 25.2, 90)
-	for k in range(6): p("dw_rib", 43.2 + k * 2.6, 23.3)
-	p("dw_bow", 67, 23.3, 90)
+	p("ship_clydesdale_bare", 46, 23.4, 0, 2.2)
 	# gantries over it
-	p("xs_concord_gantry_xl", 39.4, 23.2, 0, 1.45, 30.0, 90.0); p("xs_concord_gantry_xl", 58.4, 23.2, 0, 1.45, 30.0, 90.0)
+	p("xs_concord_gantry_xl", 33.4, 23.2, 0, 1.45, 30.0, 90.0); p("xs_concord_gantry_xl", 58.4, 23.2, 0, 1.45, 30.0, 90.0)
 	light(39, 28, L.HAZARD, 1.0, 5.0); light(50, 23, L.WHITE, 1.0, 6.0); light(66, 29, L.HAZARD, 0.9, 5.0); light(28, 18, L.WHITE, 0.8, 5.0); light(58, 17, L.WHITE, 0.8, 5.0)
 	# tools round the slip
-	p("sm_scaffold", 45, 18.2); p("sm_scaffold", 50, 18.2); p("sm_scaffold", 47.6, 28.8); p("sm_scaffold", 55, 28.8)
+	p("sm_scaffold", 42, 17.6); p("sm_scaffold", 50, 17.6); p("dw_engine", 27, 23.4, 90); p("dw_rib", 62, 23.4); p("dw_rib", 64.4, 23.4); p("dw_rib", 66.8, 23.4)
 	p("fs_welder" , 53, 18.4); p("bd_rack", 23, 14.6); p("bd_tanks", 33.6, 15); p("bd_tanks", 72, 32)
 	p("dw_hull_0", 44, 31.8); p("dw_hull_1", 47, 32); p("dw_hull_2", 50.2, 31.6); p("int_ship_engine", 40, 31.6, 0, 1.4)
 	p("int_loader_bot", 56.6, 31.6); p("sm_hoist", 36, 31.4); p("dw_sled", 62.4, 15); p("int_crate_2x2", 65.6, 14.6); p("int_crate_2x2", 67.2, 14.6)
@@ -202,6 +207,7 @@ func yard():
 	# landing
 	p("int_locker", 6.4, 41.2); p("int_locker", 7.8, 41.2); p("int_crate_2x2", 13.8, 45); p("int_fuel_cart", 6.6, 45.4)
 	p("int_clut_cables", 28, 36.4); p("int_clut_pipes", 44, 36.2); p("int_clut_junk", 20, 7); p("int_clut_crates", 45, 6.6); p("int_clut_barrels", 10, 30)
+	open = [Rect2(77.6, 12, 14, 24)]
 	plan(86, 51, dk, office)
 	out = [["vx_dw_hull_1", 81.4, 20, 0.5], ["vx_dw_chunk_0", 82.4, 28, 1.2]]
 
@@ -253,6 +259,7 @@ func homes():
 	for f in [[7, 29], [20, 19], [26.5, 41], [53, 35], [57, 12], [72, 28]]: light(f[0], f[1], L.SOFT, 0.75, 4.5)
 	p("int_locker", 5, 44.4); p("int_bench", 8, 44.4); p("int_crate_2x2", 12, 48)
 	out = [["vx_dw_chunk_0", 44, 13, 0.4], ["vx_dw_chunk_1", 42, 26.6, 2.0], ["vx_decor_sofa", 45.6, 16.6, 0.8], ["vx_dw_hull_0", 46.6, 30, 0.7], ["vx_decor_bed", 42.6, 9.6, 2.2], ["vx_dw_chunk_2", 47.4, 9, 0.2], ["vx_at_plant", 41, 31, 0.0], ["vx_dw_rib", 44.6, 35.6, 1.0], ["vx_at_bookshelf", 44.4, 21.4 - 4.2, -0.5]]
+	open = [Rect2(38.6, 14, 11.4, 13)]
 	plan(90, 53, dk, plant)
 
 # --------------------------------------------------------- 4 the tram stop
@@ -279,10 +286,10 @@ func tram():
 			if Vector2((x + 0.5 - 43) / 14.5, (y + 0.5 - 27) / 14.0).length() < 1.0: set_t(x, y, "vx_rf_marble")
 	b.rooms.append({"r": Rect2i(34, 28, 18, 9), "kind": "lobby", "big": true, "shape": "open", "cut": Rect2i(), "cols": []})
 	var th := 2
-	p("wo_flaps_frame", 43, 28.6, 0, 1.2); p("ld_booth", 36, 32); p("ld_booth", 50, 32); p("int_kiosk_brand", 43, 33.4); p("ld_board", 43, 30.8)
+	p("ld_booth", 36, 32); p("ld_booth", 50, 32); p("int_kiosk_brand", 43, 33.4); p("ld_board", 43, 29.4, 0, 1.3)
 	for q in [[38, 36], [48, 36], [43, 38.4]]: p("decor_bench", q[0], q[1])
 	p("ld_luggage", 40, 35.6); p("ld_luggage", 46.6, 37.4); p("ld_lost" if false else "ld_cage", 33, 30)
-	light(43, 33, L.WARM, 1.0, 8.0)
+	light(43, 33, L.WARM, 0.6, 7.0)
 	var dk := room(38, 45, 11, 7, "airlock", "vx_int_bay_floor", 2)
 	way([Vector2(43.5, 40), Vector2(43.5, 45)], 4)
 	# shops along the lower platform, shutters half down
@@ -309,6 +316,7 @@ func tram():
 	p("int_clut_junk", 59, 22.6); p("dw_heap_0", 53, 23.4)
 	p("int_locker", 40, 46.2); p("int_locker", 41.4, 46.2); p("int_crate_2x2", 47, 49)
 	out = [["vx_sm_tram", 92.4, 17, 0.7]]
+	open = [Rect2(-3, 13, 6, 10), Rect2(85, 13, 8, 10)]
 	plan(88, 53, dk, b.rooms.size() - 1)
 
 # ------------------------------------------------------- 5 the observatory
@@ -334,15 +342,14 @@ func scope():
 	way([Vector2(45, 40), Vector2(47.5, 40)], 2); way([Vector2(49, 44), Vector2(52, 44)], 2)
 	var dk := room(43, 50, 11, 8, "airlock", "vx_int_bay_floor", 2)
 	# an arm of its own for the dishes, broken off half way
-	way([Vector2(34, 27), Vector2(20, 36)], 3, "vx_int_floor_grate")
-	var ds := disc(14, 39, 7.0, "engine", "vx_int_floor_grate")
-	way([Vector2(62, 27), Vector2(74, 34)], 3, "vx_int_floor_grate")
+	way([Vector2(34, 27), Vector2(20, 36)], 3, "vx_rn_walk")
+	var ds := disc(14, 39, 7.0, "engine", "vx_rn_walk")
+	way([Vector2(62, 27), Vector2(74, 34)], 3, "vx_rn_walk")
 	b.breaches = [Vector2(74, 34)]
 	# telescope
-	p("wo_dish_deck", 48, 16, 0, 1.1, 0, -30); p("om_observatory", 0, 0) if false else p("wk_condor_scope", 48.4, 14.0, -60, 1.7, 26.0, 40)
-	p("wo_lens_foot", 48, 16.4, 0, 0.9, 6, 0)
+	p("int_platform_hero", 48, 15.4, 0, 1.9, 0, -60); p("om_observatory", 0, 0) if false else p("wk_condor_scope", 48.4, 14.0, -60, 1.7, 26.0, 40)
 	p("wo_orrery_base", 0, 0) if false else p("sc_atl_console", 43, 22.4); p("sc_atl_console", 53, 22.4); p("rf_drawing", 41, 14.4, 90); p("rf_drawing", 55.4, 14.4, 90); p("at_bookshelf", 44, 9); p("at_bookshelf", 52, 9); p("at_bookshelf", 47, 7.6); p("at_bookshelf", 49.6, 7.6)
-	light(48, 16, L.CYAN, 0.9, 8.0); light(41, 22, L.WARM, 0.7, 3.5); light(55, 22, L.WARM, 0.7, 3.5)
+	light(48, 16, L.CYAN, 0.5, 8.0); light(41, 22, L.WARM, 0.7, 3.5); light(55, 22, L.WARM, 0.7, 3.5)
 	# west tip: the orrery room, east tip: the plate library
 	p("wo_orrery_base", 29, 12.6, 0, 0.8); p("wo_orrery_column", 29, 12.6, 0, 0.95, 6, 4); p("wo_orrery_sun", 29, 12.4, 0, 0.6, 34, 8); p("wo_orrery_p2", 31.4, 13.6, 0, 0.7, 24, 12); p("wo_orrery_p1", 26.6, 11.4, 0, 1, 24, 2)
 	light(29, 12.5, L.WARM, 1.0, 5.5)
@@ -361,57 +368,58 @@ func scope():
 	p("om_dish", 14, 38, 0, 1.25); p("int_clut_cables", 9.4, 42); p("int_clut_cables", 18.4, 42.4); p("sc_atl_console", 17.6, 35); light(14, 40, L.RED, 0.6, 5.0); light(24, 33, L.COLD, 0.6, 4.0)
 	p("int_locker", 45, 51.4); p("int_crate_2x2", 52, 55.2); light(48.5, 54, L.WARM, 0.8, 4.5)
 	out = [["vx_om_dish", 82, 40, 0.6], ["vx_dw_chunk_0", 77.6, 36.4, 0.2], ["vx_dw_rib", 78, 32, 1.1]]
+	open = [Rect2(71.4, 30, 12, 10)]
 	plan(90, 60, dk, dome)
 
 # ------------------------------------------------------------ 6 the reactor
 
 func core():
-	tint = Color("#6a4038"); lamp = [L.SODIUM, L.RED]
-	hall = "vx_int_floor_grate"; back = "vx_sc_war_wall"
-	var c := Vector2(44, 27)
-	var ck := disc(c.x, c.y, 8.5, "engine", "vx_int_bay_floor")
-	# one passage winds in to it: one turn and three quarters
-	var pts: Array = []
-	var a0 := 100.0
-	for k in range(0, 121):
-		var u := k / 120.0
-		var a := deg_to_rad(a0 + 560.0 * u)
-		var r := lerpf(24.0, 11.4, u)
-		pts.append(c + Vector2(cos(a) * r * 1.42, sin(a) * r * 0.93))
-	way(pts, 3)
-	way([pts.back(), c + (pts.back() - c) * 0.6], 3)
-	var dk := room(33, 50, 11, 7, "airlock", "vx_int_bay_floor", 2)
-	way([Vector2(38.5, 51), pts[1]], 3)
-	# rooms in the outer wall
-	var r1 := room(2, 34, 11, 9, "engine", "vx_int_bay_floor", 1)
-	var r2 := room(4, 6, 13, 9, "office", "vx_int_floor_walk", 1)
-	var r3 := room(38, 0, 14, 6, "med", "vx_int_floor_walk_v2_white", 0) if false else -1
-	var r4 := room(71, 5, 13, 10, "hab", "vx_int_floor_dark", 1)
-	var r5 := room(72, 36, 13, 10, "store", "vx_int_bay_floor", 1)
-	way([Vector2(12, 38), Vector2(16, 38)], 3); way([Vector2(14, 13), Vector2(20, 14)], 3); way([Vector2(68, 14), Vector2(73, 11)], 3); way([Vector2(64, 40), Vector2(73, 41)], 3)
+	tint = Color("#6a4038"); lamp = [L.SODIUM, L.WARM]
+	hall = "vx_int_floor_walk"; back = "vx_sc_war_wall"
+	var ck := room(32, 17, 24, 18, "hub", "vx_int_bay_floor", 4)
+	var pm := room(5, 14, 17, 16, "engine", "vx_rn_walk", 1)
+	var tb := room(62, 18, 23, 13, "engine", "vx_int_bay_floor", 1)
+	var ct := room(35, 3, 18, 8, "office", "vx_int_floor_walk", 1)
+	var fu := room(62, 38, 16, 10, "store", "vx_int_bay_floor", 1)
+	var su := room(36, 39, 16, 7, "hab", "vx_int_floor_dark", 1)
+	var dk := room(38, 50, 12, 7, "airlock", "vx_int_bay_floor", 2)
+	way([Vector2(44, 10.5), Vector2(44, 17.5)], 3); way([Vector2(44, 34.5), Vector2(44, 39.5)], 4); way([Vector2(44, 45.5), Vector2(44, 50.5)], 3)
+	way([Vector2(21.5, 23), Vector2(32.5, 23)], 4); way([Vector2(55.5, 25), Vector2(62.5, 25)], 4)
+	way([Vector2(70, 30.5), Vector2(70, 38.5)], 3)
+	# the cooling run round the outside, open to space at its corner
+	way([Vector2(13, 29.5), Vector2(13, 42.5), Vector2(36.5, 42.5)], 3, "vx_rn_walk")
+	b.breaches = [Vector2(13, 41.5)]
+	light(13, 41, L.COLD, 1.0, 4.5); light(24, 42, L.RED, 0.7, 3.5); light(13, 34, L.SODIUM, 0.7, 3.5)
 	# the core, still warm
-	p("wo_quench_floor", 44, 27, 0, 1.3, 0, -40); p("dw_reactor", 44, 26.4, 0, 1.5); p("rn_lamp", 38, 24); p("rn_lamp", 50, 24); p("rn_lamp", 38.4, 31); p("rn_lamp", 49.6, 31)
-	p("bd_tanks", 39.4, 21.4); p("bd_tanks", 48.4, 21.4)
-	light(44, 27, Color(0.35, 0.85, 1.0), 1.2, 9.0)
-	# pumps
-	p("rn_pump", 7, 37, 0, 0.9); p("rn_valve", 6, 40.4); p("rn_tank", 11, 41); light(7, 38, L.SODIUM, 0.9, 5.0)
-	# control room
-	p("rn_console", 10.4, 9.6, 0, 1.0); p("ph_screens", 10.4, 7.0); p("sc_war_seat", 8.4, 11.8); p("sc_war_seat", 12.4, 11.8); p("int_terminal", 15, 8); light(10.4, 10, L.TACTICAL, 0.7, 5.0)
-	# suit room
-	for k in range(5): p("sc_war_locker", 73 + k * 1.4, 6.4)
-	p("sc_war_bench", 75, 10); p("sc_war_bench", 80, 10); p("ld_mast" if false else "int_med_station", 82, 6.6); p("sc_war_bunk", 82.4, 12); light(77, 10, L.WARM, 0.9, 5.0)
+	for yy in range(21, 31):
+		for xx in range(39, 49):
+			fl[Vector2i(xx, yy)] = "vx_int_floor_hazard" if yy in [21, 30] or xx in [39, 48] else "vx_rn_grate"
+	p("dw_reactor", 44, 25.6, 0, 1.25)
+	for x in [36, 52]:
+		for y in [21, 31]: p("rn_lamp", x, y)
+	p("bd_tanks", 38, 18.6); p("bd_tanks", 49.6, 18.6); p("sc_war_console", 35, 26, 90); p("sc_war_console", 53, 28, -90); p("int_clut_pipes", 36.5, 33.4); p("int_clut_canisters", 50.6, 33.2)
+	light(44, 26, Color(0.35, 0.85, 1.0), 1.1, 8.0)
+	for q in [[36, 21], [52, 21], [36, 31], [52, 31]]: light(q[0], q[1], L.SODIUM, 0.7, 4.0)
+	# pump hall: three in a row and their valves
+	for k in range(3): p("rn_pump", 9.6, 17.4 + k * 4.2); p("rn_valve", 15.8, 17.6 + k * 4.2)
+	p("rn_tank", 19.6, 16); p("rn_tank", 19.6, 27.8)
+	for y in [17, 25]: light(10, y, L.SODIUM, 0.9, 5.0); light(17, y, L.WARM, 0.8, 4.0)
+	# turbine hall: two long machines
+	for y in [21.6, 27.8]:
+		p("ph_engine", 68, y); p("ph_engine", 74.6, y)
+	p("rn_rack", 81.6, 20); p("int_clut_barrels", 81.8, 28.4); p("int_terminal", 80.6, 24)
+	light(67, 24, L.WARM, 1.0, 6.0); light(76, 24, L.WARM, 1.0, 6.0)
+	# control room looks down on the core
+	p("ph_screens", 40, 3.9); p("ph_screens", 48, 3.9); p("rn_console", 40.4, 6.4); p("rn_console", 47.6, 6.4)
+	for x in [39, 42, 46.4, 49.4]: p("sc_war_seat", x, 8.2)
+	light(40, 6.6, L.TACTICAL, 0.6, 4.0); light(48, 6.6, L.WARM, 0.8, 4.0)
+	# suits and showers
+	for k in range(6): p("sc_war_locker", 37.6 + k * 1.3, 40.2)
+	p("sc_war_bench", 39.6, 42.6); p("int_med_station", 49.6, 40.2); p("sc_war_bench", 48.6, 44); light(40, 42, L.WARM, 0.9, 4.5); light(49, 42, L.WARM, 0.8, 4.0)
 	# fuel store
-	p("rn_fuel", 76, 39.6, 0, 0.9); p("rn_silo", 81.6, 40, 0, 0.8); p("rn_rack", 76, 44); light(78, 41, L.HAZARD, 0.9, 5.0)
-	for k in range(0, 121, 9):
-		light(pts[k].x, pts[k].y, L.SODIUM if (k / 9) % 4 else L.RED, 0.85, 3.8)
-	for k in [14, 33, 49, 62, 80, 97]: p(["int_clut_pipes", "int_clut_barrels", "int_clut_cables", "int_crate_2x2", "int_clut_canisters", "int_cover_cases"][k % 6], pts[k].x, pts[k].y - 0.6)
-	# where the outer wall burnt through
-	b.breaches = [pts[52]]
-	p("dw_heap_1", pts[51].x, pts[51].y); light(pts[52].x, pts[52].y, L.COLD, 1.0, 4.0)
-	# a short cut through the pipe duct
-	way([Vector2(60, 27), Vector2(76, 27)], 2, "vx_ph_duct")
-	p("int_locker", 35, 51.4); p("int_crate_2x2", 42, 54)
-	plan(88, 58, dk, ck)
+	p("rn_fuel", 65.4, 41.6); p("rn_rack", 66, 46.4); p("rn_rack", 72, 46.4); p("cs_hot", 75.6, 41); p("cs_hot", 75.6, 42.6); light(70, 43, L.HAZARD, 0.9, 5.5)
+	p("int_locker", 40, 51.4); p("int_crate_2x2", 47.6, 54.4); light(44, 53, L.WARM, 0.8, 4.0)
+	plan(90, 59, dk, ct)
 
 # ---------------------------------------------------------------- drawing
 
@@ -421,6 +429,7 @@ func floors(d):
 		d.statics.append([V.tile(fl[key], key.x, key.y), q, 0.0, d.RUST_SLOT, 0.0, -10000.0 + q.y])
 
 func furnish(d):
+	d.props = d.props.filter(func(pr): return not is_open((pr[1] as Vector2) / T))
 	if back != "vx_int_hull_ew":
 		for pr in d.props:
 			if str(pr[0]).begins_with("vx_int_hull_ew"):
@@ -450,6 +459,10 @@ func furnish(d):
 	for l in pools: d.lamps.append(Vector2(l[0], l[1]) * T)
 
 var big: Array = []
+var open: Array = []
+func is_open(q: Vector2) -> bool:
+	return open.any(func(o): return (o as Rect2).has_point(q))
+
 
 func draw(v, slot):
 	for q in big: v.put(q[0], q[1], q[2], q[3], Color((slot) / 255.0, 0, 0, 1) if false else Color(0, 0, 0, 1), q[4], q[5])
