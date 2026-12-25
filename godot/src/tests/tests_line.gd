@@ -13,7 +13,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_yard, test_line_deck]
+	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_trade, test_line_yard, test_line_deck]
 
 func _setup(flag := ""):
 	t.fresh()
@@ -30,6 +30,8 @@ func test_line_story():
 		ok(not g.line.open("works") and g.line.lanes().is_empty() and g.line.rate() == 0.0, "The Works is shut to begin with")
 		side._play("line_works", b)
 		ok(g.line.way("works") == b and g.line.lanes().size() == 1, "taken back, it is open and has its lane")
+		side._play("line_trade", b)
+		ok(g.line.way("trade") == b and g.line.lanes().size() == 1, "and so is The Trade House")
 	for id in g.line.STATIONS:
 		var d: Dictionary = g.line.STATIONS[id]
 		ok(g.line.si_of(id) >= 0 and g.story.steps(str(d.chain)).size() == 3, "%s has its system and three missions" % d.name)
@@ -115,6 +117,42 @@ func test_line_works():
 	ok(g.line.fit_cost(i, "engine") < full * 0.6, "a yard to yourself does it for half")
 	t.fresh()
 
+## The Trade House fetches the ore you left at stations, and only that.
+func test_line_trade():
+	_setup()
+	var iron := "ore:0"
+	var si: int = g.db.system_by_key("kepler")
+	var other: int = g.db.system_by_key("highbank")
+	for s in [si, other]:
+		g.galaxy.reveal(s, 3, "test")
+	var a := str(si)
+	if si == g.home.base_si():
+		a = str(other)
+	g.cbay.items(a)[iron] = 5000
+	g.cbay.items(a)["goods:x"] = 7
+	var cr: float = g.S.credits
+	ok(g.line.haul() == 0, "shut, it hauls nothing")
+	g.story.st().flags["trade_public"] = true
+	g.line.hold(a, true)
+	ok(g.line.haul() == 0 and g.line.ore_at().size() == 1, "nor from a station you told it to leave")
+	g.line.hold(a, false)
+	var n: int = g.line.haul()
+	ok(n > 0 and n <= g.line.HAUL * g.cbay.unit() and int(g.cbay.items(a)[iron]) == 5000 - n, "open, a boat takes a load (%d)" % n)
+	ok(int(g.cbay.items(a)["goods:x"]) == 7 and float(g.S.credits) == cr, "only ore, and for nothing")
+	ok(g.line.haul() == 0 and g.line.on_way() == n, "one boat at a time")
+	for s in g.cbay.st().ship:
+		s.eta = 0.0
+	ok(int(g.cbay.items("base").get(iron, 0)) == n and g.line.on_way() == 0, "it lands in your cargo bay")
+	g.line.st().next = 0.0
+	g.story.st().flags.erase("trade_public")
+	g.story.st().flags["trade_private"] = true
+	ok(g.line.haul() == mini(n * 2, 5000 - n), "with no strangers' ore aboard it takes twice as much")
+	for k in range(200):
+		g.line.st().next = 0.0
+		g.line.haul()
+	ok(g.cbay.used("base") <= g.cbay.cells("base") and int(g.cbay.items("base").get(iron, 0)) + g.line.on_way() + int(g.cbay.items(a).get(iron, 0)) == 5000, "a full bay stops it, and nothing is lost")
+	t.fresh()
+
 ## The Works in space: a dark hulk, then a dock like a station's.
 func test_line_yard():
 	for id in g.yards.PLACES:
@@ -174,10 +212,15 @@ func test_line_deck():
 		var names := {}
 		for c in free:
 			names[gr.place(c.x / 2, c.y / 2)] = true
-		for pl in ["The Slip", "The Forge", "The Gallery", "The Plate Shop", "The Engine Shop", "The Mess", "The Yard Office"]:
+		var all := {}
+		for r in gr.room:
+			if r != "":
+				all[r] = true
+		ok(all.size() >= 5, "%s has its places" % id)
+		for pl in all:
 			ok(names.has(pl), "you can walk to %s" % pl)
 		for m in room.deck.marks:
-			if m[0] == "desk":
+			if m[0] in ["desk", "counter"]:
 				ok(got.call(m[1], float(m[2]) + 1.6), "and stand at the desk")
 		for q in room.deck.robots:
 			if q.size() == 5:
@@ -188,7 +231,12 @@ func test_line_deck():
 		var desk = room.Desk.new(g, room)
 		desk.rebuild()
 		var most := int(g.S.hull_id)
-		ok(desk.ship == most and desk.part != "", "the desk opens on the ship you fly")
+		if id == "works":
+			ok(desk.ship == most and desk.part != "", "the desk opens on the ship you fly")
+		else:
+			g.cbay.items(str(g.db.system_by_key("kepler")))["ore:0"] = 40
+			desk.rebuild()
+			ok(desk.tab == "ore", "the desk opens on your ore")
 		desk.tab = "line"
 		desk.rebuild()
 		desk.free()

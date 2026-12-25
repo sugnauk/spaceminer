@@ -24456,6 +24456,136 @@
      "result": "The Works is yours alone. Posy Lund runs it, and upgrades there cost you half the credits."
     }
    ]
+  },
+  "line_trade": {
+   "name": "The Trade House",
+   "who": "tarrant",
+   "side": "haulers",
+   "org": "",
+   "need": 0,
+   "gate": "guided",
+   "after": [
+    "line_works"
+   ],
+   "charted": "free_port",
+   "pitch": "The second lamp on Posy's board belongs to an ore terminal off the Central Free Port. It is dark, and somebody aboard still answers the radio.",
+   "steps": [
+    {
+     "kind": "aboard",
+     "at": "free_port",
+     "foe": "",
+     "tier": 2,
+     "name": "Closed for counting",
+     "job": "clear",
+     "place": "The Trade House",
+     "held": "machine",
+     "text": "Go aboard the shut ore terminal off %s and stop the guard machines that keep its clerk indoors",
+     "brief": "Posy rang the next station down the line, for a laugh. A woman picked up and asked if we had an appointment. She's been in there thirty years, on and off. The guards let her in every morning. They won't let anybody else.",
+     "start": [
+      [
+       "Ida Penrose",
+       "The Trade House",
+       "Ida Penrose, accounts. The guards are very strict about visitors. I have written to somebody about it. Several times."
+      ]
+     ],
+     "done": [
+      [
+       "Ida Penrose",
+       "The Trade House",
+       "Oh, that's much quieter. Do wipe your feet. Eight silos, all full, all counted. I did them again on Tuesday."
+      ]
+     ]
+    },
+    {
+     "kind": "salvage",
+     "at": "free_port",
+     "foe": "",
+     "tier": 1,
+     "name": "Thirty-one boxes",
+     "text": "Cut the line's lost ore boxes out of the wreckage off %s before somebody melts them down",
+     "brief": "(Ida Penrose) The last train out was hit two hours from here. Thirty-one boxes, never delivered. The customers have been very patient. Would you cut them loose, please? They have a blue stripe and a number.",
+     "start": [
+      [
+       "Ida Penrose",
+       "The Trade House",
+       "I shall tick them off as you go. I have had the page ready for some time."
+      ]
+     ],
+     "done": [
+      [
+       "Ida Penrose",
+       "The Trade House",
+       "Thirty-one. Thirty-one! I'm sorry. I have something in my eye. It's the dust, in here."
+      ]
+     ]
+    },
+    {
+     "kind": "convoy",
+     "at": "free_port",
+     "foe": "pirates",
+     "tier": 2,
+     "name": "The first train out",
+     "text": "Escort a %d-ship ore train out of %s, the line's first in thirty years (%d must get through)",
+     "brief": "(Ida Penrose) The Works sent three haulers and the silos are open. It is the 6:40, and it is thirty years late. I should like it not to be any later. There are people out there who used to rob it, and I believe they have children now.",
+     "start": [
+      [
+       "Ida Penrose",
+       "The Trade House",
+       "The 6:40 is leaving. I have always wanted to say that again."
+      ],
+      [
+       "Posy Lund",
+       "The Works",
+       "I've got the kettle on for them at this end. Bring them all, please!"
+      ]
+     ],
+     "done": [
+      [
+       "Ida Penrose",
+       "The Trade House",
+       "Delivered, signed for and entered. The second lamp is green. I can see it from my desk."
+      ]
+     ]
+    }
+   ],
+   "ending": {
+    "who": "Ida Penrose",
+    "frm": "The Trade House",
+    "side": "haulers",
+    "line": "I've written your name at the top of the page. I hope that's all right. I shall stay, if there's a chair. One thing for the new book. Do we carry anybody's ore, or only yours?"
+   },
+   "finale": [
+    {
+     "label": "Anybody's ore",
+     "text": "Small miners ship with you too. A share of every load waits for you at home, and your own ore comes back six crates a trip.",
+     "stand": {
+      "haulers": 70,
+      "colonies": 40
+     },
+     "credits": 6000,
+     "deeds": {
+      "tarrant": "Asked for the copper in the old ore terminal, and was given a receipt"
+     },
+     "news": "The ore terminal off the Central Free Port opens after thirty years. The first customer in the queue has kept his ticket the whole time.",
+     "flag": "trade_public",
+     "result": "The Trade House is open to everybody. Ida Penrose runs it, brings your ore home from any station, and a share of every load waits at your base."
+    },
+    {
+     "label": "Only mine",
+     "text": "The boats fly for you alone. Your ore comes back twelve crates a trip.",
+     "stand": {
+      "wreckwrights": 40,
+      "haulers": -40
+     },
+     "credits": 6000,
+     "deeds": {
+      "tarrant": "Asked for the copper in the old ore terminal, and was shown the door by an accountant"
+     },
+     "news": "The old ore terminal off the Central Free Port is lit again, and its boats fly full. They all fly to the same place, and the owner is not taking calls.",
+     "flag": "trade_private",
+     "result": "The Trade House is yours alone. Ida Penrose runs it, and brings your ore home from any station, twice as much each trip."
+    }
+   ]
   }
  },
  "SUCCESSORS": {

@@ -266,9 +266,9 @@ def tools():
     return done(m, 208, dapple=0.08)
 
 
-def board():
+def board(lit=1):
     """The line's board: three stations on one blue line, a lamp for each.
-    The first is green."""
+    The first lit of them are green."""
     m = V.Model(124, 16, 64)
     m.box(-60, 2, 6, 60, 7, 62, "gunmetal2")
     m.box(-58, 1, 8, 58, 2, 60, "corv_navy")
@@ -281,8 +281,10 @@ def board():
         line3(m, (x0, 0.8, z0), (x1, 0.8, z1), "blue", r=1.0)
     for i, (x, z) in enumerate(pts):
         m.box(x - 4, -1, z - 4, x + 4, 1, z + 4, "bare_metal")
-        m.box(x - 3, -2, z - 3, x + 3, -1, z + 3, "lamp_green" if i == 0 else "red_dark")
+        m.box(x - 3, -2, z - 3, x + 3, -1, z + 3, "lamp_green" if i < lit else "red_dark")
         m.box(x - 5, 0, z - 9, x + 5, 1, z - 6, "ivory2")
+    if lit > 1:                                                # and the second one's lane
+        line3(m, (0, 0.8, 38), (0, 0.8, 17), "lamp_green_dim", r=0.8)
     line3(m, (-44, 0.8, 30), (-44, 0.8, 14), "lamp_green_dim", r=0.8)      # the lane home
     line3(m, (-44, 0.8, 14), (0, 0.8, 14), "lamp_green_dim", r=0.8)
     m.box(-3, -1, 11, 5, 1, 17, "gold")
@@ -397,7 +399,261 @@ def cradle():
     return done(m, 214, dapple=0.12)
 
 
+# ---------------------------------------------------------- The Trade House
+
+ORE = {"iron": ("rusty", "rust2", "copper"), "ice": ("teal", "rock_ice", "teal2"), "gold": ("gold2", "ochre", "gold"), "coal": ("rock2", "rock1", "steel2")}
+
+
+def heaped(m, inside, top, mats, seed):
+    """Ore, lying as it fell: lumps of a few sizes, lighter where they catch the light."""
+    X, Y = K.xy(m)
+    rnd = np.random.default_rng(seed)
+    n = np.zeros(X.shape)
+    for r, k in ((9, 2.4), (4, 1.7), (2, 1.2)):
+        n += k * (rnd.random((X.shape[0] // r + 2, X.shape[1] // r + 2)).repeat(r, 0).repeat(r, 1)[:X.shape[0], :X.shape[1]] - 0.5)
+    h = np.clip(top + n, 1, m.g.shape[2] - 1).astype(int)
+    pick = rnd.random((X.shape[0] // 3 + 1, X.shape[1] // 3 + 1)).repeat(3, 0).repeat(3, 1)[:X.shape[0], :X.shape[1]]
+    z = np.arange(m.g.shape[2])[None, None, :]
+    q = inside[:, :, None] & (z < h[:, :, None]) & (m.g == 0)
+    m.g[q] = M[mats[1]]
+    for lo, hi, c in ((0.0, 0.42, mats[0]), (0.88, 1.0, mats[2])):
+        m.g[q & ((pick >= lo) & (pick < hi))[:, :, None]] = M[c]
+
+
+def silo(kind):
+    """One of the great silos, cut open at the height of a man's chest: you
+    look over the rim at what is in it."""
+    m = V.Model(88, 84, 40)
+    X, Y = K.xy(m)
+    d = np.hypot(X, Y * 1.06)
+    a = np.arctan2(Y, X)
+    m.g[d < 40, 0:3] = M["gunmetal"]
+    m.g[(d < 37) & (d > 31), 3:26] = M[BODY]
+    side = (d < 37) & (d > 35.4)
+    m.g[side & (np.mod(a * 14 / math.pi, 2) < 0.18), 3:26] = M["steel2"]
+    for z in (8, 15):
+        m.g[side, z] = M["gunmetal2"]
+    m.g[side, 18:22] = M[ORE[kind][0]]
+    m.g[side, 23:25] = M[TRIM]
+    m.g[(d < 38.4) & (d > 30), 26:28] = M["white2"]
+    m.g[(d < 38.4) & (d > 30) & (np.mod(a * 10 / math.pi, 2) < 0.12), 27] = M["steel2"]
+    m.g[(d <= 31), 3:] = 0
+    heaped(m, d <= 31, 25 - d * 0.42, ORE[kind], len(kind) * 7)
+    for q in (0.6, 2.5, 3.8, 5.6):                             # posts of the rail that keeps you out
+        x, y = 34 * math.cos(q), 32 * math.sin(q)
+        m.box(x - 1.5, y - 1.5, 28, x + 1.5, y + 1.5, 38, "hazard")
+    m.g[(d < 34.8) & (d > 33), 36:38] = M["bare_metal"]
+    m.box(-9, -40, 5, 9, -34, 18, "gunmetal2")                 # its plate: how full, and of what
+    m.box(-7, -41, 8, 7, -40, 16, "ivory2")
+    m.box(-5, -41.6, 10, 5, -41, 14, ORE[kind][0])
+    m.box(11, -39, 8, 14, -36, 18, "gunmetal")
+    m.box(11.5, -40, 9, 13.5, -39, 9 + 8, "lamp_green")
+    return done(m, 220 + len(kind), dapple=0.1)
+
+
+def heap():
+    """The stockpile: a round pit with ore lying in a crescent, and the slewing
+    arm that has worked it for sixty years."""
+    m = V.Model(172, 156, 79)
+    X, Y = K.xy(m)
+    d = np.hypot(X, Y * 1.1)
+    a = np.arctan2(Y * 1.1, X)
+    m.g[d < 86, 0] = M["gunmetal"]
+    m.g[(d < 84) & (d > 76), 1:9] = M[BODY]
+    m.g[(d < 84) & (d > 82.4), 5:7] = M[TRIM]
+    m.g[(d < 84) & (d > 76), 9] = M["white2"]
+    m.g[(d < 80) & (d > 78.6), 10:12] = M["bare_metal"]        # the rail the arm runs on
+    m.g[(d < 84) & (d > 76) & (np.mod(a * 24 / math.pi, 2) < 0.2), 9] = M["hazard"]
+    m.g[d <= 76, 1] = M["hdeck2"]
+    m.g[(d <= 76) & (np.mod(a * 12 / math.pi, 2) < 0.06), 1] = M["gunmetal"]
+    ring = np.clip(1 - np.abs(d - 46) / 30, 0, 1)
+    end = np.clip((math.pi - np.abs(np.angle(np.exp(1j * (a - 1.9)))) - 0.5) * 1.7, 0, 1)
+    pile = ring * end * 44
+    heaped(m, (d < 75) & (pile > 2), pile, ORE["iron"], 31)
+    # the post, and two arms: the short one throws ore on, the long one digs it off
+    KI.disc_slab(m, 0, 0, 15, 1, 9, "gunmetal")
+    KI.disc_slab(m, 0, 0, 10, 9, 58, BODY2)
+    KI.disc_slab(m, 0, 0, 10.6, 44, 48, TRIM)
+    KI.disc_slab(m, 0, 0, 14, 58, 68, BODY)
+    KI.disc_slab(m, 0, 0, 14.6, 62, 65, "hazard")
+    KI.disc_slab(m, 0, 0, 9, 68, 74, "steel2")
+    KI.disc_slab(m, 0, 0, 3, 74, 78, "lamp_amber")
+    for an, r1 in ((-0.55, 76), (2.35, 58)):
+        c, s = math.cos(an), math.sin(an) / 1.1
+        for o in (-4.5, 4.5):
+            ox, oy = -s * o, c * o
+            for z in (56, 66):
+                line3(m, (c * 10 + ox, s * 10 + oy, z), (c * r1 + ox, s * r1 + oy, z - 8), MOVES, r=1.5)
+            for k in range(6):
+                q0, q1 = 12 + (r1 - 12) * k / 6, 12 + (r1 - 12) * (k + 1) / 6
+                line3(m, (c * q0 + ox, s * q0 + oy, 56 - 8 * k / 6), (c * q1 + ox, s * q1 + oy, 66 - 8 * (k + 1) / 6), "ochre2", r=0.9)
+        line3(m, (c * 12, s * 12, 61), (c * r1, s * r1, 53), "dark", r=2.6)
+    x, y = 76 * math.cos(-0.55), 76 * math.sin(-0.55) / 1.1
+    m.box(x - 7, y - 6, 12, x + 7, y + 6, 48, "steel2")        # the long arm's foot, on the rail
+    m.box(x - 8, y - 7, 11, x + 8, y + 7, 17, "hazard")
+    m.box(x - 5, y - 7, 30, x + 5, y - 6, 42, "window")
+    x, y = 58 * math.cos(2.35), 58 * math.sin(2.35) / 1.1
+    KI.disc_slab(m, x, y, 5, 38, 52, "dark")
+    return done(m, 226, dapple=0.12)
+
+
+def belt():
+    """A stretch of the ore belt, running."""
+    m = V.Model(130, 26, 24)
+    for x in range(-60, 61, 24):
+        m.box(x - 2, -10, 0, x + 2, 10, 12, "gunmetal")
+    m.box(-64, -11, 10, 64, -8, 17, BODY)
+    m.box(-64, 8, 10, 64, 11, 17, BODY)
+    m.box(-64, -12, 13, 64, -11, 15, TRIM)
+    m.box(-64, -8, 11, 64, 8, 13, "dark")
+    X, Y = K.xy(m)
+    heaped(m, (np.abs(X) < 64) & (np.abs(Y) < 7), 18.5 - np.abs(Y) * 0.7, ORE["iron"], 5)
+    for x in range(-60, 61, 12):
+        m.box(x, -12, 16, x + 3, -11, 18, "lamp_amber" if x % 24 else "steel2")
+    return done(m, 227, dapple=0.1)
+
+
+def spout():
+    """A loading arm on the quay: a lattice mast, a boom, a telescoping chute."""
+    m = V.Model(60, 86, 118)
+    m.box(-20, 18, 0, 20, 40, 6, "gunmetal")
+    m.box(-18, 20, 6, 18, 38, 14, MOVES)
+    for x in range(-18, 18, 6):
+        m.box(x, 19, 7, x + 3, 20, 13, "hazard_k")
+    for x in (-13, 8):
+        for y in (22, 32):
+            m.box(x, y, 14, x + 5, y + 5, 104, BODY)
+        for z in range(16, 98, 14):
+            tube(m, [(x + 2, 24, z), (x + 2, 34, z + 12)], "steel2", r=1.2)
+    for z in range(16, 98, 14):
+        tube(m, [(-10, 23, z), (10, 23, z + 12)], "steel2", r=1.3)
+        m.box(-10, 22, z, 10, 25, z + 2, "gunmetal2")
+    m.box(-15, -34, 98, -9, 40, 106, MOVES)                    # the boom, an enclosed belt in it
+    m.box(9, -34, 98, 15, 40, 106, MOVES)
+    m.box(-9, -34, 98, 9, 40, 110, BODY2)
+    m.box(-9, -34, 110, 9, 40, 111, "white2")
+    m.box(-3, -34, 111, 3, 40, 112, TRIM)
+    m.box(-12, 14, 74, 12, 22, 94, BODY)                       # the man in the box
+    m.box(-11, 13, 80, 11, 14, 90, "window")
+    KI.disc_slab(m, 0, -28, 11, 86, 100, BODY)
+    KI.disc_slab(m, 0, -28, 11.6, 90, 94, TRIM)
+    KI.disc_slab(m, 0, -28, 8.5, 70, 87, "white2")
+    KI.disc_slab(m, 0, -28, 9.2, 76, 79, "bare_metal")
+    KI.disc_slab(m, 0, -28, 6.5, 56, 71, BODY2)
+    KI.disc_slab(m, 0, -28, 7.4, 55, 58, "hazard")
+    KI.disc_slab(m, 0, -28, 5, 54, 56, "dark")
+    for x in (-13, 11):
+        for y in (-30, 0):
+            m.box(x, y, 96, x + 3, y + 6, 98, "lamp_white")
+    return done(m, 228, dapple=0.1)
+
+
+def wagon():
+    """One of the line's own ore boxes, open on top, blue stripe and all."""
+    m = V.Model(84, 46, 34)
+    m.box(-38, -18, 0, 38, 18, 5, "dark")
+    m.box(-40, -20, 5, 40, 20, 28, BODY)
+    X, Y = K.xy(m)
+    m.g[(np.abs(X) < 36) & (np.abs(Y) < 16), 7:] = 0
+    for x in range(-40, 40, 10):
+        m.box(x, -21, 5, x + 3, -20, 28, "steel2")
+        m.box(x, 20, 5, x + 3, 21, 28, "steel2")
+    m.box(-40, -21.6, 13, 40, -20, 19, TRIM)
+    m.box(-41, -21, 26, 41, -16, 29, "white2")
+    m.box(-41, 16, 26, 41, 21, 29, "white2")
+    m.box(-41, -21, 26, -36, 21, 29, "white2")
+    m.box(36, -21, 26, 41, 21, 29, "white2")
+    m.box(20, -22, 8, 34, -21.6, 24, "ivory2")
+    heaped(m, (np.abs(X) < 36) & (np.abs(Y) < 16), 29 - np.abs(X) * 0.12 - np.abs(Y) * 0.2, ORE["gold"], 12)
+    return done(m, 229, dapple=0.12)
+
+
+def ledgers():
+    """Thirty years of ledgers, one a month, and the ladder that reaches them."""
+    m = V.Model(64, 22, 66)
+    m.box(-28, 0, 0, 28, 9, 62, "wood_warm2")
+    m.box(-30, -2, 61, 30, 9, 65, "wood_warm")
+    rnd = random.Random(30)
+    for row in range(5):
+        z = 3 + row * 12
+        m.box(-26, -1, z, 26, 7, z + 10, "dark")
+        x = -26
+        while x < 24:
+            w, h = rnd.choice([2, 3, 3]), rnd.randint(7, 9)
+            m.box(x, -0.5 + rnd.random(), z, min(26, x + w), 6, z + h, rnd.choice(["blue2", "blue2", "corv_navy2", "blue", "fabric_oat2", "red2"]))
+            m.box(x, -1, z + h - 3, min(26, x + w), -0.4, z + h - 2, "gold2")
+            x += w + (3 if rnd.random() < 0.06 else 0)
+        m.box(-28, -2, z - 2, 28, 0, z, "wood_warm")
+    for x in (8, 20):
+        tube(m, [(x, -9, 0), (x, -3, 62)], "brass", r=0.9)
+    for k in range(9):
+        y = -8.6 + k * 0.62
+        m.box(8, y - 1, 4 + k * 6.5, 20, y + 1, 5 + k * 6.5, "wood_warm")
+    return done(m, 230, dapple=0.1)
+
+
+def scales():
+    """The assay bench: a brass balance, a tray for each ore, a lamp."""
+    m = V.Model(96, 34, 56)
+    m.box(-44, -12, 14, 44, 13, 18, "wood_warm")
+    m.box(-42, -10, 0, 42, 11, 14, "wood_warm2")
+    for x in range(-40, 40, 16):
+        m.box(x, -11, 3, x + 14, -10, 12, "wood_warm")
+        m.box(x + 5, -12, 7, x + 9, -11, 9, "brass")
+    KI.disc_slab(m, -20, 1, 7, 18, 21, "gunmetal")
+    m.box(-21, 0, 21, -19, 2, 50, "brass")
+    line3(m, (-37, 1, 45), (-3, 1, 49), "brass", r=1.2)
+    for x, z in ((-36, 45), (-4, 49)):
+        for o in (-5, 5):
+            line3(m, (x, 1, z), (x + o, 1, z - 16), "brass", r=0.5)
+        KI.disc_slab(m, x, 1, 6.5, z - 18, z - 16, "brass")
+    KI.disc_slab(m, -36, 1, 4, 29, 33, "rusty")
+    KI.disc_slab(m, -4, 1, 3, 33, 38, "steel2")
+    for i, k in enumerate(ORE):
+        x = 10 + i * 9
+        m.box(x, -9, 18, x + 7, 2, 20, "gunmetal2")
+        m.box(x + 1, -8, 20, x + 6, 1, 22, ORE[k][1])
+        m.box(x + 2, -6, 22, x + 5, -1, 24, ORE[k][0])
+    tube(m, [(40, 8, 18), (40, 8, 40), (30, 0, 46)], "gunmetal", r=1.0)
+    m.box(24, -4, 43, 33, 3, 46, "white2")
+    m.box(25, -3, 42, 32, 2, 43, "lamp_white")
+    return done(m, 231, dapple=0.1)
+
+
+def counter():
+    """Ida's desk: a banker's counter with a brass rail, the ledger open on it, a green lamp."""
+    m = V.Model(92, 38, 40)
+    m.box(-42, -13, 0, 42, 13, 15, "wood_warm2")
+    for x in range(-40, 40, 16):
+        m.box(x, -14, 3, x + 14, -13, 13, "wood_warm")
+        m.box(x + 2, -14.6, 5, x + 12, -14, 11, "blue2")
+    m.box(-44, -15, 15, 44, 15, 18, "wood_warm")
+    m.box(-44, -16, 15, 44, -15, 17, "brass")
+    m.box(-12, -8, 18, 12, 8, 20, "ivory")                     # the ledger
+    m.box(-0.5, -8, 20, 0.5, 8, 20.6, "fabric_oat2")
+    for y in range(-6, 7, 2):
+        m.box(-10, y, 20, -2, y + 0.7, 20.5, "steel2")
+        m.box(2, y, 20, 10 if y < 2 else 6, y + 0.7, 20.5, "steel2")
+    m.box(-13, -9, 18, 13, 9, 19, "blue2")
+    line3(m, (6, 6, 21), (13, 11, 24), "gold", r=0.6)
+    KI.disc_slab(m, -28, 2, 5, 18, 20, "brass")                # the lamp
+    m.box(-29, 1, 20, -27, 3, 32, "brass")
+    m.box(-36, -3, 31, -20, 6, 36, "atlas_green")
+    m.box(-35, -2, 30, -21, 5, 31, "lamp_white")
+    m.box(20, -6, 18, 38, 8, 24, "gunmetal2")                  # the adding machine
+    m.box(20, -2, 24, 38, 8, 28, BODY)
+    for i in range(12):
+        m.box(22 + i % 4 * 4, -5 + i // 4 * 3 - (i // 4), 24, 24 + i % 4 * 4, -4 + i // 4 * 3 - (i // 4), 25, "white2" if i % 5 else "red2")
+    m.box(25, 4, 28, 33, 6, 36, "white2")
+    KI.disc_slab(m, 14, -9, 2.4, 18, 23, "white2")
+    return done(m, 232, dapple=0.08)
+
+
+TRADE = dict({"silo_" + k: (lambda k=k: silo(k)) for k in ORE}, heap=heap, belt=belt, spout=spout, wagon=wagon, ledgers=ledgers, scales=scales, counter=counter, board_2=lambda: board(2))
+
+
 PIECES = {f.__name__: f for f in (forge, crane_n, crane, rib, rollers, press, lathe, tools, board, desk, lockers, engine, slip, cradle)}
+PIECES.update(TRADE)
 
 
 def main():

@@ -1,6 +1,7 @@
 extends "res://src/stations/char_panels.gd".Base
-## The yard office at The Works (line_deck.gd): what to do to which of your
-## ships, and what the old freight line earns. Rules: galaxy/old_line.gd.
+## The desk of a station of the old freight line (line_deck.gd). The Works: what
+## to do to which of your ships. The Trade House: the ore it brings home for
+## you. Both: what the line earns. Rules: galaxy/old_line.gd.
 
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -12,6 +13,7 @@ var part := ""                  # the upgrade picked
 
 func _init(game, r):
 	line = r.line
+	tab = "ore" if line == "trade" else "yard"
 	super(game, r)
 
 func leave_text() -> String:
@@ -27,7 +29,7 @@ func standing() -> String:
 	return "Open to everybody" if g.line.way(line) == 0 else "Yours alone"
 
 func kiosk_tabs() -> Array:
-	return [["yard", "YOUR SHIPS"], ["line", "THE LINE"]]
+	return [["ore", "YOUR ORE"] if line == "trade" else ["yard", "YOUR SHIPS"], ["line", "THE LINE"]]
 
 func kiosk_tab() -> String:
 	return tab
@@ -45,6 +47,8 @@ func rebuild():
 	heading(str(s.runs).to_upper(), str(s.name))
 	if tab == "line":
 		_line()
+	elif line == "trade":
+		_ore()
 	else:
 		_yard()
 
@@ -94,6 +98,27 @@ func _yard():
 			g.audio.play("build", Vector2.ZERO)
 			g.notify("%s fitted to the %s" % [nm, g.db.hull(ship).name], Color("#8fe07a"))
 		rebuild(), why != "", why)
+
+func _ore():
+	box.add_child(para("Leave ore at any station and the line brings it to your base's cargo bay, free. You sell it yourself, when and where you like.", Style.TEXT))
+	box.add_child(para("A boat goes every %d minutes and carries %d crates%s." % [roundi(g.line.HAUL_T / 60.0), g.line.load_cells(), "" if g.line.way(line) == 0 else ", twice what it would with strangers' ore aboard"], Style.DIM))
+	var all: Array = g.line.ore_at()
+	_caps("ORE YOU LEFT")
+	if all.is_empty():
+		box.add_child(para("Nothing is waiting. Unload ore into a station's storage and it shows here.", Style.DIM))
+	for o in all:
+		var off: bool = g.line.held(o.place)
+		box.add_child(Kiosk.list_row(g, str(o.name), "%s units · %s" % [g.fmt(o.units), "stays there" if off else "coming home"], Style.DIM if off else Color("#8fe07a"), accent(), false, func():
+			g.line.hold(o.place, not off)
+			_again()))
+	if not all.is_empty():
+		box.add_child(para("Pick a station to leave its ore where it is, or to have it fetched again.", Style.DIM))
+	_caps("YOUR BASE")
+	var way: int = g.line.on_way()
+	box.add_child(para("%d of %d crate spaces taken%s." % [g.cbay.used("base"), g.cbay.cells("base"), ", with %s units on the way" % g.fmt(way) if way > 0 else ""], Style.WHITE))
+	if g.cbay.used("base") >= g.cbay.cells("base"):
+		box.add_child(para("The bay is full, so the boats wait. Nothing is lost.", Color("#ffb060")))
+	box.add_child(para("Brought home so far: %s units." % g.fmt(int(g.line.st().get("hauled", 0))), Style.DIM))
 
 ## A row was picked: the list stays where it was.
 func _again():

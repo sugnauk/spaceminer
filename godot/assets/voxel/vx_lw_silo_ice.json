@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_silo_ice",
+ "voxel": 1.5,
+ "w": 90,
+ "h": 86,
+ "pad": 1,
+ "depth": 40,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
