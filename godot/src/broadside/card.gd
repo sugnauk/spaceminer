@@ -1,0 +1,90 @@
+extends Button
+## One command card on the table (table.gd). It glides to where it belongs. The
+## faces come from tools/broadside_cards.py.
+
+const ART := preload("res://assets/ui/broadside_cards.png")
+const W := 64
+const H := 92
+const SIDE := 3                  # its edge, below the face
+const FULL := Vector2(W, H + SIDE)
+const SIGNS := {9: 0, 13: 12, 23: 28}    # size of a suit's sign -> how far down the last row
+const INKS := [Color("#ee7654"), Color("#f4be52"), Color("#5cc090"), Color("#7696e8")]     # a suit on a dark ground
+
+var c := 0
+var up := false                  # its face shows
+var can := false                 # you may pick it now
+var dull := false                # in your hand, but no use now
+var picked := false
+var barred := false              # the last play on its ship: these suits can't follow
+var to := Vector2.ZERO           # where it belongs
+var goal := FULL                 # and how big it is there
+var wait := 0.0                  # s before it sets off
+var held := false                # on the pointer
+
+func _init(card: int):
+	c = card
+	size = FULL
+	for s in ["normal", "hover", "pressed", "disabled", "focus"]:
+		add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+
+func show_as(face: bool, playable := false, faint := false, pick := false, bar := false):
+	if face != up or playable != can or faint != dull or pick != picked or bar != barred:
+		up = face
+		can = playable
+		dull = faint
+		picked = pick
+		barred = bar
+		queue_redraw()
+	disabled = not can
+	focus_mode = Control.FOCUS_ALL if can else Control.FOCUS_NONE
+	mouse_filter = Control.MOUSE_FILTER_STOP if can else Control.MOUSE_FILTER_IGNORE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if can else Control.CURSOR_ARROW
+
+func glide(dt: float, pace := 13.0):
+	if held:
+		return
+	if wait > 0.0:
+		wait -= dt
+		return
+	var k := 1.0 - exp(-dt * pace)
+	if position != to:
+		position = to if position.distance_to(to) < 0.5 else position.lerp(to, k)
+	if size != goal:
+		size = goal if absf(size.x - goal.x) < 0.5 else size.lerp(goal, k)
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if size.x >= W else CanvasItem.TEXTURE_FILTER_LINEAR
+		queue_redraw()
+
+func snap():
+	wait = 0.0
+	position = to
+	size = goal
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if size.x >= W else CanvasItem.TEXTURE_FILTER_LINEAR
+	queue_redraw()
+
+## A suit's sign, n px (9, 13 or 23) at its own size, about p.
+static func sign_(ci: CanvasItem, suit: int, p: Vector2, n := 13, k := 1.0, tint := Color.WHITE):
+	var q := Vector2(n, n) * k
+	ci.draw_texture_rect_region(ART, Rect2((p - q * 0.5).round(), q), Rect2(W + suit * 24, 4 * (H + SIDE) + SIGNS[n], n, n), tint)
+
+## Words on a surface that is itself drawn k times as large, kept sharp: the
+## letters are made at their real size. `base` is where that surface's own
+## drawing is moved to.
+static func ink(ci: CanvasItem, f: Font, at: Vector2, text: String, align: int, w: float, px: int, col: Color, k := 1.0, base := Vector2.ZERO, line := 0):
+	ci.draw_set_transform(base + at, 0.0, Vector2.ONE / k)
+	var ww := w * k if w > 0.0 else -1.0
+	if line > 0:
+		ci.draw_string_outline(f, Vector2.ZERO, text, align, ww, roundi(px * k), roundi(line * k), Color(0.04, 0.05, 0.08, 0.85 * col.a))
+	ci.draw_multiline_string(f, Vector2.ZERO, text, align, ww, roundi(px * k), -1 if line == 0 else 1, col)
+	ci.draw_set_transform(base)
+
+func _draw():
+	var r := Rect2(Vector2.ZERO, size)
+	var k := size.x / W
+	draw_rect(Rect2(Vector2(2, 3 + (4 if picked or held else 0)) * k, size - Vector2(1, 0)), Color(0, 0, 0, 0.32))
+	var src := Rect2((c % 13) * W, (c / 13) * (H + SIDE), W, H + SIDE) if up else Rect2(0, 4 * (H + SIDE), W, H + SIDE)
+	draw_texture_rect_region(ART, r, src, Color(0.52, 0.55, 0.62) if dull else Color.WHITE)
+	if picked or has_focus():
+		draw_rect(r.grow(1), Color("#ffe14d") if picked else Color.WHITE, false, 2.0)
+	elif barred:
+		draw_rect(r.grow(0.5), Color("#ff5468"), false, 1.0)

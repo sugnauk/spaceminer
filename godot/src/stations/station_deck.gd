@@ -19,6 +19,7 @@ const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Carriage := preload("res://src/stations/carriage.gd")
 const DayShift := preload("res://src/stations/day_shift.gd")
 const TramLines := preload("res://src/stations/tram_lines.gd")
+const CardTable := preload("res://src/broadside/table.gd")
 const DockLift := preload("res://src/stations/dock_lift.gd")
 
 const WALK_Z := 6.0             # the districts stand this far over the streets
@@ -373,6 +374,7 @@ func furnish(f: int):
 	court.furnish()
 	_fill()
 	start_day()
+	court.sit()
 	doorways.clear()
 
 ## The station's hours (day_shift.gd). The Swarm keeps none.
@@ -1158,6 +1160,8 @@ func update_near():
 		near = {"kind": "tram", "p": mine.post(), "cargo": true, "title": "CARGO LIFT", "what": "Move cargo between your ship and the station"}
 	if near == null and homes and (player.p as Vector2).distance_to(tower_door()) < 44.0:
 		near = {"kind": "tram", "p": tower_door(), "up": true, "title": "TOWER LIFT", "what": "Up to the Oruun Quarter"}
+	if near == null and court != null:
+		near = court.table_near(player.p)
 	if near == null:
 		for s in stops:
 			if (player.p as Vector2).distance_to(s.p) < 84.0:
@@ -1176,6 +1180,9 @@ func interact():
 		return
 	if near is Dictionary and near.get("cargo", false):
 		my_bay().open(g)
+		return
+	if near is Dictionary and near.get("cards", false):
+		open_modal(CardTable.Board.new(g, self, court.host))
 		return
 	if near is Dictionary and near.get("up", false):
 		if g.get("exchange") != null:

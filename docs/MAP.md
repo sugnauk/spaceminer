@@ -121,6 +121,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_hill` (the Hillback the same way: shell halves, the ground on them, legs, head, crags, bait post)
 - `giant_kraken` (the Ice kraken: arm links, head, mantle, floes, ice and water effects)
 - `big_hunt` (Hedda's bait stands)
+- `cards` (the card tables you buy as decor)
 - `trophies` (the giants as toy figures on stands for your armoury, made from the fight's own parts; run `godot/tools/trophy_pose.gd` first)
 - `patient_light` (the Concord war ending: the Light, its case, the vault's locks and doors, the gun tower in a lane)
 - `first_hands` (the Clan war ending: welded hulks for the lanes, chains, winch, crane lever and containers of the dry dock, the old ship's wheel)
@@ -159,6 +160,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `bay_shot.gd` for a dock's loading bay: its cargo lift up, sinking, down, with your cargo, and the rescue desk
 - `town_sheet.gd` for the outposts' plans as flat maps
 - `wonder_sheet.gd` for the great pieces of each place
+- `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_giants.gd` draws the titans, motherships and the Fermata for their cards
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
 - `sky_shot.gd` for the sky of any system, its eclipses, flares and auroras
 - `freight_shot.gd` for a train of containers, `cargo_shot.gd` for the market's deals, the refinery and special cargo
@@ -560,6 +562,16 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - beam (Beam Relay rules, solver replay)
 - beam_chambers (graded chambers)
 - scene side in `stations/site_beam`
+
+## `broadside/` (test group: broadside)
+
+- rules (the card game's rules, a match as a seed and a list of moves, what an opponent may know)
+- ships (a card for every ship: abilities, base power, the ship decks)
+- ai (the four levels and how each person plays)
+- people (the opponents, what they say, which station each sits in)
+- table (`g.broadside`: the save, stakes, where tables are)
+- board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial)
+- the tables in stations' courts: `stations/deck_courts`; the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
 ## `progression/` (test groups: core, goals, rework)
 

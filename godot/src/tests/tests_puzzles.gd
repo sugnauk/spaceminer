@@ -1,7 +1,8 @@
 extends RefCounted
 ## Field engineering puzzles: every Beam Relay chamber is solvable by its
 ## stored solution in exactly par moves, starts with its doors shut, and a
-## contract builds a playable site. Run with tools/test.sh puzzles.
+## contract builds a playable site.
+## Run with tools/test.sh puzzles.
 
 const Beam := preload("res://src/puzzles/beam.gd")
 const Chambers := preload("res://src/puzzles/beam_chambers.gd")

@@ -153,6 +153,7 @@ const GROUPS := {
 	"scenarios": "res://src/tests/tests_scenarios.gd",
 	"nav": "res://src/tests/tests_nav.gd",
 	"puzzles": "res://src/tests/tests_puzzles.gd",
+	"broadside": "res://src/tests/tests_broadside.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"dens": "res://src/tests/tests_dens.gd",
