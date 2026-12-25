@@ -69,10 +69,9 @@ func set_mood(m: String):
 		queue_redraw()
 
 ## Its four places, a suit each: where a card of suit q lies, from its corner.
-const SMALL := 0.48
 func slot(q: int) -> Rect2:
-	var z := Vector2(Card.W, Card.H + Card.SIDE) * SMALL
-	var step := minf(z.x + 1.6, (size.x - 5.0 - z.x) / 3.0)
+	var z := Card.TAB
+	var step := minf(z.x + 2.0, (size.x - 5.0 - z.x) / 3.0)
 	return Rect2(Vector2((size.x - step * 3.0 - z.x) * 0.5 + step * q, size.y - z.y - 4.0), z)
 
 static func _short(f: Font, t: String, w: float, px: float) -> String:
@@ -106,16 +105,20 @@ func _draw():
 	if glow > 0.0:
 		draw_rect(art, Color(tint, 0.3 * glow))
 	var top := slot(0).position.y
-	var pw := minf(size.x * 0.96, (top - HEAD + 16.0) * 1.72)
-	Edition.ship(self, g, Rect2(size.x - pw - 1.0, HEAD - 4.0, pw, pw * 0.6), d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
+	var pw := minf(size.x - 6.0, (top - HEAD - 3.0) / 0.6)       # all of it in sight, above the cards
+	Edition.ship(self, g, Rect2(size.x - pw - 4.0, HEAD + 0.5, pw, pw * 0.6), d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
 	if not dead:
 		Edition.over(self, g, art, d, ed, t)
-	draw_rect(Rect2(art.position.x, top - 3.0, art.size.x, art.end.y - top + 3.0), Color(0.05, 0.065, 0.11, 0.8))
-	if s.held.is_empty() and mood != "can":
-		_ability(top - 3.0)
+	var words := s.held.is_empty() and mood != "can"
+	var tall := art.end.y - top + 2.0
+	if words:
+		tall = maxf(tall, Look.FACE.get_multiline_string_size(str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14.0, 8).y + 3.0)
+	draw_rect(Rect2(art.position.x, art.end.y - tall, art.size.x, tall), Color(0.05, 0.065, 0.11, 0.8))
+	if words:
+		Card.ink(self, Look.FACE, Vector2(8, art.end.y - tall + 9.0), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14.0, 8, Color("#dde2ec"), k, at_)
 	else:
 		_slots()
-		Look.shout(self, Vector2(8, top - 5.5), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 8.5, Look.col("head"), k, at_)
+	Look.shout(self, Vector2(8, art.end.y - tall - 3.0), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 8.5, Look.col("head"), k, at_)
 	Look.corners(self, art, body, 7.0)
 	var px := Look.fit(Look.FACE, str(d.name), size.x - 38.0, 9.5)
 	Card.ink(self, Look.FACE, Vector2(8, 8.5 + px * 0.33), _short(Look.FACE, str(d.name), size.x - 36.0, px), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.col("ink"), k, at_)
@@ -138,7 +141,3 @@ func _slots():
 		var here := one and not (s.seen >> q & 1)
 		Look.plate(self, r, Color(Look.col("go"), 0.2) if here else Color(1, 1, 1, 0.045), Color(Look.col("go"), 0.95) if here else Color(1, 1, 1, 0.16), 1, 3)
 		Card.sign_(self, q, r.get_center(), 13, 1.0, Color(1, 1, 1, 0.95 if here else 0.42))
-
-func _ability(y: float):
-	Card.ink(self, Look.FACE, Vector2(9, y + 11.0), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 9, Look.col("head"), k, at_)
-	Card.ink(self, Look.FACE, Vector2(9, y + 20.5), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 17.0, 8, Color("#cdd3df"), k, at_)

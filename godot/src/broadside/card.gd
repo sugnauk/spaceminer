@@ -7,6 +7,8 @@ const W := 64
 const H := 92
 const SIDE := 3                  # its edge, below the face
 const FULL := Vector2(W, H + SIDE)
+const TAB := Vector2(30, 21)     # tucked under a ship: its top edge, with rank and suit
+const RANK := Rect2(1, 3, 15, 17)        # where the rank is on a face
 const SIGNS := {9: 0, 13: 12, 23: 28}    # size of a suit's sign -> how far down the last row
 const INKS := [Color("#ee7654"), Color("#f4be52"), Color("#5cc090"), Color("#7696e8")]     # a suit on a dark ground
 
@@ -102,6 +104,9 @@ func _draw():
 	var r := Rect2(Vector2.ZERO, size)
 	var k := size.x / W
 	var n := 2.0 * k
+	if up and size.y < size.x:
+		_tab(r, n)
+		return
 	draw_colored_polygon(round_(Rect2(Vector2(2, 3 + (4 if picked or held else 0)) * k, size - Vector2(1, 0)), n), Color(0, 0, 0, 0.32))
 	var src := Rect2((c % 13) * W, (c / 13) * (H + SIDE), W, H + SIDE) if up else back_rect(back)
 	var pts := round_(r, n)
@@ -113,3 +118,12 @@ func _draw():
 		var line := round_(r.grow(0.5), n)
 		line.append(line[0])
 		draw_polyline(line, Color("#ffc873") if picked else (Color.WHITE if has_focus() else Color("#f0787c")), 2.0 if picked or has_focus() else 1.0, true)
+
+## Tucked under a ship, only what it is worth shows, as large as in your hand.
+func _tab(r: Rect2, n: float):
+	var shade := Color(0.52, 0.55, 0.62) if dull else Color.WHITE
+	draw_colored_polygon(round_(r, n), Color("#a8997a") * shade)
+	draw_colored_polygon(round_(Rect2(r.position, r.size - Vector2(0, 2)), n), Color("#e7dcc0") * shade)
+	var k := size.x / TAB.x
+	draw_texture_rect_region(ART, Rect2(Vector2(1.0, 1.0) * k, RANK.size * k), Rect2(Vector2((c % 13) * W, (c / 13) * (H + SIDE)) + RANK.position, RANK.size), shade)
+	draw_texture_rect_region(ART, Rect2(Vector2(16.0, 3.0) * k, Vector2(13, 13) * k), Rect2(W + (c / 13) * 24, 4 * (H + SIDE) + SIGNS[13], 13, 13), shade)

@@ -288,7 +288,7 @@ func place(at_once := false):
 				var nth := [0, 0, 0, 0]
 				for e in s.held:
 					var q: int = e[0] / 13
-					_put(order, e[0], v.to + v.slot(q).position + Vector2(0, -7.0 * nth[q]), full * ShipView.SMALL, true, false, s.done < 0)
+					_put(order, e[0], v.to + v.slot(q).position + Vector2(0, -5.0 * nth[q]), Card.TAB, true, false, s.done < 0)
 					nth[q] += 1
 		for p in [1, 0]:
 			var l := hand_order(p)
