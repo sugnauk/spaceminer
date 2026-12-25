@@ -20,6 +20,7 @@ var dull := false                # in your hand, but no use now
 var picked := false
 var barred := false              # the last play on its ship: these suits can't follow
 var to := Vector2.ZERO           # where it belongs
+var lean := 0.0                  # how it lies, in radians
 var goal := FULL                 # and how big it is there
 var wait := 0.0                  # s before it sets off
 var held := false                # on the pointer
@@ -53,6 +54,9 @@ func glide(dt: float, pace := 13.0):
 	var k := 1.0 - exp(-dt * pace)
 	if position != to:
 		position = to if position.distance_to(to) < 0.5 else position.lerp(to, k)
+	if rotation != lean:
+		rotation = lean if absf(rotation - lean) < 0.002 else lerpf(rotation, lean, k)
+	pivot_offset = size * 0.5
 	if size != goal:
 		size = goal if absf(size.x - goal.x) < 0.5 else size.lerp(goal, k)
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if size.x >= W else CanvasItem.TEXTURE_FILTER_LINEAR
@@ -62,6 +66,8 @@ func snap():
 	wait = 0.0
 	position = to
 	size = goal
+	rotation = lean
+	pivot_offset = size * 0.5
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if size.x >= W else CanvasItem.TEXTURE_FILTER_LINEAR
 	queue_redraw()
 

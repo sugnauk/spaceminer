@@ -109,6 +109,10 @@ func _process(_dt: float) -> bool:
 		return false
 	var im := vp.get_texture().get_image()
 	im.resize(im.get_width() / SS, im.get_height() / SS, Image.INTERPOLATE_LANCZOS)
+	for y in range(im.get_height()):       # no faint edges: the white rim follows them (ship_art.gd sticker())
+		for x in range(im.get_width()):
+			if im.get_pixel(x, y).a < 0.4:
+				im.set_pixel(x, y, Color(0, 0, 0, 0))
 	im.save_png("%s/ships_%d.png" % [out, sheet])
 	print("saved ", sheet)
 	return true

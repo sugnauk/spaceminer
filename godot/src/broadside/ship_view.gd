@@ -6,10 +6,11 @@ extends Button
 const Rules := preload("res://src/broadside/rules.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const Card := preload("res://src/broadside/card.gd")
+const Look := preload("res://src/broadside/look.gd")
 const Edition := preload("res://src/broadside/edition.gd")
 
 const TINTS := {"S": Color("#7fd9e6"), "M": Color("#7fe3b4"), "L": Color("#e8b25a"), "XL": Color("#ee7654"), "X": Color("#c79bff")}
-const HEAD := 14.0
+const HEAD := 17.0
 var g
 var s: Rules.Ship
 var d := {}                      # its card (ships.gd)
@@ -40,6 +41,7 @@ func _init(game, ship: Rules.Ship, theirs: bool, at: int):
 	mouse_entered.connect(queue_redraw)
 	mouse_exited.connect(queue_redraw)
 	clip_contents = false
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
 func glide(dt: float):
 	if position != to:
@@ -62,13 +64,14 @@ func set_mood(m: String):
 ## Where the cards on it lie, from its own corner: the first, and the step.
 func row(n: int) -> Array:
 	var w := Card.W * 0.5
-	var room := size.x - 8.0 - w
-	return [Vector2(4.0, size.y - (Card.H + Card.SIDE) * 0.5 - 3.0), minf(17.0, room / maxf(n - 1, 1))]
+	var room := size.x - 14.0 - w
+	return [Vector2(7.0, size.y - (Card.H + Card.SIDE) * 0.5 - 5.0), minf(17.0, room / maxf(n - 1, 1))]
 
-static func _short(f: Font, t: String, w: float) -> String:
-	if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x <= w:
+static func _short(f: Font, t: String, w: float, px: float) -> String:
+	w *= 40.0 / px
+	if f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x <= w:
 		return t
-	while t.length() > 2 and f.get_string_size(t + ".", HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x > w:
+	while t.length() > 2 and f.get_string_size(t + ".", HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x > w:
 		t = t.left(-1)
 	return t.strip_edges() + "."
 
@@ -77,69 +80,61 @@ func _draw():
 	at_ = off
 	draw_set_transform(off)
 	var r := Rect2(Vector2.ZERO, size)
-	var tint: Color = TINTS.get(d.cls, TINTS.M)
-	var edge := tint.darkened(0.45)
-	var body := Color("#1b2430")
+	var tint: Color = Look.CLASS.get(d.cls, Look.CLASS.M)
+	var line := Look.col("outline")
+	Look.plate(self, Rect2(1, 5, size.x, size.y), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 10)
 	if mood == "can":
-		edge = Color("#ffe14d") if hot else Color("#7fe3b4")
-		body = Color("#22372f") if not hot else Color("#3a3a24")
-	elif mood == "no":
-		body = Color("#151a22")
-		edge = Color("#3a3f4a")
+		Look.plate(self, r.grow(4 if hot else 3), Color("#ffe14d") if hot else Color.WHITE, line, 1, 12)
+	Look.plate(self, r, tint, line, 2, 10)
+	var art := Rect2(5, HEAD + 1, size.x - 10, size.y - HEAD - 6)
+	draw_rect(art.grow(1), line)
+	if ed == "standard":
+		draw_rect(art, tint.lerp(Look.col("card"), 0.62))
+		Look.rays(self, art, art.position + art.size * Vector2(0.62, 0.42), Color(1, 1, 1, 0.3), 11, 0.2)
 	else:
-		edge = Edition.edge(ed, d, edge)
-	draw_rect(Rect2(Vector2(2, 4), size), Color(0, 0, 0, 0.35))
-	draw_rect(Rect2(0, 3, size.x, size.y), Color("#0a0e14"))        # its thickness
-	draw_rect(r, body)
-	draw_rect(Rect2(1, 1, size.x - 2, HEAD), Color(tint, 0.22 if mood != "no" else 0.08))
-	draw_rect(Rect2(1, 1, size.x - 2, 1), Color(1, 1, 1, 0.18))
-	# the deck it stands on
-	var art := Rect2(2, HEAD + 1, size.x - 4, size.y - HEAD - 3)
-	for y in range(int(art.position.y) + 6, int(art.end.y), 8):
-		draw_rect(Rect2(art.position.x, y, art.size.x, 1), Color(1, 1, 1, 0.022))
-	if mood != "no" and not dead:
 		Edition.back(self, art, d, ed)
 	if glow > 0.0:
-		draw_rect(art, Color(tint, 0.25 * glow))
-	var dim := Color(1, 1, 1, 0.42) if mood == "no" else (Color(0.5, 0.36, 0.34) if dead else Color.WHITE)
+		draw_rect(art, Color(1, 1, 1, 0.45 * glow))
 	var wide := size.x > 126.0           # room for the ship beside its cards
 	var pw := minf(size.x * (0.86 if wide else 1.0), (size.y - HEAD) * 1.5)
 	var ph := pw * 0.6
-	Edition.ship(self, g, Rect2(Vector2(size.x - pw if wide else (size.x - pw) * 0.5, HEAD + 1.0 + (maxf(0.0, size.y - HEAD - ph) * 0.3 if wide else 0.0)), Vector2(pw, ph)), d, ed, dim, foe)
-	if mood != "no" and not dead:
+	Edition.ship(self, g, Rect2(Vector2(size.x - pw - 3 if wide else (size.x - pw) * 0.5, HEAD + 1.0 + (maxf(0.0, size.y - HEAD - ph) * 0.3 if wide else 0.0)), Vector2(pw, ph)), d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
+	if not dead:
 		Edition.over(self, g, art, d, ed, t)
-	draw_rect(r, edge, false, 2.0 if mood == "can" else 1.0)
-	var f: Font = g.ui.ui_bold
-	var base := str(s.base)
-	var bw := 8.0 + f.get_string_size(base, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
-	Card.ink(self, f, Vector2(5, 11), _short(f, str(d.name), size.x - bw - 10.0), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE if mood != "no" else Color("#7d8794"), k, at_)
-	draw_rect(Rect2(size.x - bw - 1, 1, bw, HEAD), tint.darkened(0.55))
-	Card.ink(self, f, Vector2(size.x - bw - 1, 11), base, HORIZONTAL_ALIGNMENT_CENTER, bw, 8, tint.lightened(0.4), k, at_)
-	var amber := Color("#f0c060") if mood != "no" else Color("#7a6a48")
-	var top := size.y - (Card.H + Card.SIDE) * 0.5 - 3.0
+	var top := size.y - (Card.H + Card.SIDE) * 0.5 - 4.0
 	if s.count == 0:
-		_ability(f, amber, top - 2.0)
+		_ability(top - 4.0)
 	else:
-		var word: String = Ships.ABILITIES[s.ab].short
-		Card.ink(self, f, Vector2(5, top - 4), word, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8, 8, amber, k, at_, 4)
+		Look.shout(self, Vector2(8, top - 4), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 9, Color("#ffe9a8"), k, at_, 4)
+	var base := str(s.base)
+	var px := Look.fit(Look.BIG, str(d.name), size.x - 36.0, 10.5)
+	Look.shout(self, Vector2(8, 8.0 + px * 0.35), _short(Look.BIG, str(d.name), size.x - 34.0, px), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color.WHITE, k, at_, 4)
+	var c := Vector2(size.x - 13.0, 10.0)      # what it is worth by itself
+	draw_circle(c + Vector2(0, 1), 11.5, line)
+	draw_circle(c, 9.5, Look.col("go"))
+	draw_circle(c + Vector2(0, -1.5), 7.5, Look.col("go").lightened(0.25))
+	Card.ink(self, Look.BIG, c + Vector2(-11, 4), base, HORIZONTAL_ALIGNMENT_CENTER, 22, 11, Look.col("go_ink"), k, at_)
 	# the suits it can't take now
-	var x := size.x - 10.0
+	var x := size.x - 14.0
 	for q in range(3, -1, -1):
 		if s.lock >> q & 1 and not (s.ab == "free" and s.suit == q):
-			var p := Vector2(x, HEAD + 10.0)
-			draw_circle(p, 8.0, Color(0.06, 0.05, 0.08, 0.86))
+			var p := Vector2(x, HEAD + 17.0)
+			draw_circle(p, 9.0, line)
+			draw_circle(p, 7.5, Color("#fff6e2"))
 			Card.sign_(self, q, p, 9)
-			draw_line(p + Vector2(-5, 5), p + Vector2(5, -5), Color("#ff5468"), 1.5)
-			draw_arc(p, 7.5, 0, TAU, 20, Color("#ff5468"), 1.0)
-			x -= 17.0
+			draw_line(p + Vector2(-5, 5), p + Vector2(5, -5), Color("#e02f3c"), 2.2)
+			draw_arc(p, 7.2, 0, TAU, 20, Color("#e02f3c"), 1.8)
+			x -= 19.0
+	if mood == "no" or dead:
+		Look.plate(self, r, Color(Look.col("outline"), 0.5), Color(0, 0, 0, 0), 0, 10)
 	if flash > 0.0:
-		draw_rect(r, Color(1.0, 0.85, 0.6, flash * 0.7))
+		Look.plate(self, r, Color(1.0, 0.95, 0.8, flash * 0.8), Color(0, 0, 0, 0), 0, 10)
 	if has_focus():
-		draw_rect(r.grow(2), Color.WHITE, false, 1.0)
+		draw_style_box(Look.box(Color(0, 0, 0, 0), Color.WHITE, 2, 12), r.grow(3))
 	draw_set_transform(Vector2.ZERO)
 
-func _ability(f: Font, col: Color, y: float):
-	var h := size.y - y - 2.0
-	draw_rect(Rect2(1, y, size.x - 2, h), Color(0.03, 0.05, 0.08, 0.72))
-	Card.ink(self, f, Vector2(5, y + 10), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 8, 8, col, k, at_)
-	Card.ink(self, f, Vector2(5, y + 20), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 9.0, 8, Color("#c4cfd8") if mood != "no" else Color("#66707c"), k, at_)
+func _ability(y: float):
+	var r := Rect2(4, y, size.x - 8, size.y - y - 3.0)
+	Look.plate(self, r, Look.col("card"), Look.col("outline"), 1, 6)
+	Card.ink(self, Look.BIG, Vector2(9, y + 12), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 10, Color("#c8401f") if Look.wood() else Color("#6a35d6"), k, at_)
+	Card.ink(self, Look.TEXT, Vector2(9, y + 21), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 17.0, 8, Look.col("card_ink"), k, at_)

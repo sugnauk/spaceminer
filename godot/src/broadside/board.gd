@@ -21,7 +21,7 @@ const ShipArt := preload("res://src/broadside/ship_art.gd")
 const Lesson := preload("res://src/broadside/lesson.gd")
 const Setup := preload("res://src/broadside/setup.gd")
 const Style := preload("res://src/ui/ui_style.gd")
-const Kiosk := preload("res://src/ui/kiosk.gd")
+const Look := preload("res://src/broadside/look.gd")
 
 const TINT := Color("#e0a24a")   # lamp light and brass
 const MINE := Color("#7fe3b4")
@@ -85,7 +85,7 @@ func _init(game, r, host_ := ""):
 	ai.rng.randomize()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	theme = Kiosk.skin(g, TINT)
+	theme = Look.skin(g, TINT)
 	add_to_group("pad_surface")
 	add_to_group("full_panel")       # no Wristlink button on top of it (wristlink.gd FULL)
 	stage = Control.new()
@@ -226,7 +226,7 @@ func layout():
 	stage.size = fits
 	sh = clampf(floorf((hand_y() - 13.0 - STRIP - 4.0 - far_y()) * 0.5), 90.0, 150.0)
 	labels.who.custom_minimum_size = Vector2(SIDE_W - 58.0, 40.0) * k
-	labels.gap.custom_minimum_size.y = 102.0 * k
+	labels.gap.custom_minimum_size.y = 107.0 * k
 	_side_size()
 	for n in [felt, ships, clash, hand_, fx]:
 		n.size = fits
@@ -235,6 +235,7 @@ func layout():
 		over_.size = seen
 		if over_.has_method("layout"):
 			over_.layout()
+			Look.dress(over_)
 
 func _side_size():
 	side.reset_size()                # it grows with the buttons there are, and not back
@@ -242,7 +243,7 @@ func _side_size():
 	side.size = Vector2(SIDE_W - 8.0, fits.y - 20.0) * k
 
 func pack_at() -> Vector2:
-	return Vector2(fits.x - SIDE_W + 4.0, 54.0)
+	return Vector2(fits.x - SIDE_W + 4.0, 59.0)
 
 func lane_x(i: int, n: int) -> Vector2:
 	var w := minf(196.0, (board_w() - 14.0) / n)
@@ -297,7 +298,12 @@ func place(at_once := false):
 				var up: bool = picks.has(c)
 				var y := hand_y() - (13.0 if up else 0.0) if p == 0 else -full.y + 15.0
 				var ok: bool = mine and _useful(c)
+				var from_mid := i - (l.size() - 1) * 0.5
+				var lean := from_mid * (0.035 if p == 0 else -0.05)
+				y += from_mid * from_mid * (1.0 if p == 0 else -1.2)
+				y -= 3.0 if p == 0 else 0.0
 				_put(order, c, Vector2(x0 + step * i, y), full, p == 0, mine, p == 0 and not ok, up)
+				cards[c].lean = 0.0 if up else lean
 	for i in range(order.size()):
 		hand_.move_child(cards[order[i]], i)
 	if at_once:
@@ -310,6 +316,7 @@ func _put(order: Array, c: int, to: Vector2, big: Vector2, face: bool, can := fa
 	var n = cards[c]
 	n.to = to.round()
 	n.goal = big
+	n.lean = 0.0
 	n.show_as(face, can, dull, pick, bar)
 	order.append(c)
 
@@ -735,6 +742,7 @@ func _page(p: Control):
 	p.size = seen
 	if p.has_method("layout"):
 		p.layout()
+	Look.dress(p)
 
 func _close_page():
 	if over_ != null and is_instance_valid(over_):
@@ -759,7 +767,7 @@ func sheet(w: float, h: float, veil := 0.62) -> Array:
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.draw.connect(func(): p.draw_rect(Rect2(Vector2.ZERO, p.size), Color(0.01, 0.015, 0.03, veil)))
 	var f := PanelContainer.new()
-	f.add_theme_stylebox_override("panel", Kiosk.frame(TINT))
+	f.add_theme_stylebox_override("panel", Look.frame(TINT))
 	p.add_child(f)
 	var big := 1.0 if g.touch else 1.45
 	f.size = Vector2(minf(w * big, seen.x - 20.0), minf(h * big, seen.y - 16.0))
@@ -775,7 +783,7 @@ func end_page(winner: int, gave_up := false):
 	var s := sheet(360.0, 300.0 if won.is_empty() else 392.0, 0.35)
 	var v: VBoxContainer = s[1]
 	var o: Dictionary = People.who(who)
-	v.add_child(Kiosk.caps(g, ["VICTORY", "DEFEAT", "A DRAW"][winner], [MINE, THEIRS, TINT][winner], 16))
+	v.add_child(Look.caps(g, ["VICTORY", "DEFEAT", "A DRAW"][winner], [MINE, THEIRS, TINT][winner], 16))
 	if gave_up:
 		v.add_child(g.ui.wrap_lbl("You resigned.", 8, g.ui.C_TEXT, s[2]))
 	else:
@@ -792,13 +800,13 @@ func end_page(winner: int, gave_up := false):
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
 	if lesson == null:
-		v.add_child(Kiosk.action_bar(g, "Rematch", func():
+		v.add_child(Look.action_bar(g, "Rematch", func():
 			var stake := int(over_.get_meta("stake", 0))
 			deal(who, m.deck, stake), TINT))
-	v.add_child(Kiosk.action_bar(g, "Another opponent" if lesson == null else "Choose an opponent", func():
+	v.add_child(Look.action_bar(g, "Another opponent" if lesson == null else "Choose an opponent", func():
 		lesson = null
 		setup(), TINT, "", lesson != null))
-	v.add_child(Kiosk.action_bar(g, "Leave the table", close, TINT, "", false))
+	v.add_child(Look.action_bar(g, "Leave the table", close, TINT, "", false))
 	_page(s[0])
 	_words()
 
@@ -836,7 +844,7 @@ func inspect(v):
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(gap)
-	box.add_child(Kiosk.action_bar(g, "Back to the table", done_page, TINT))
+	box.add_child(Look.action_bar(g, "Back to the table", done_page, TINT))
 	_page(sh_[0])
 
 const RULES := [["The aim", "Win more of the ship battles than the other player. Level on battles, the greater fleet power wins."],
@@ -856,25 +864,25 @@ func rules_page():
 	v.add_theme_constant_override("separation", 3)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(v)
-	s[1].add_child(Kiosk.caps(g, "BROADSIDE", TINT, 16))
+	s[1].add_child(Look.caps(g, "BROADSIDE", TINT, 16))
 	s[1].add_child(sc)
 	for r in RULES:
-		v.add_child(Kiosk.caps(g, str(r[0]), TINT))
+		v.add_child(Look.caps(g, str(r[0]), TINT))
 		v.add_child(g.ui.wrap_lbl(str(r[1]), 8, g.ui.C_TEXT, s[2] - 12.0))
-	s[1].add_child(Kiosk.action_bar(g, "Back", done_page if m != null else setup, TINT))
+	s[1].add_child(Look.action_bar(g, "Back", done_page if m != null else setup, TINT))
 	_page(s[0])
 
 func leave_page():
 	var s := sheet(320.0, 240.0)
-	s[1].add_child(Kiosk.caps(g, "LEAVE THE TABLE?", TINT, 16))
+	s[1].add_child(Look.caps(g, "LEAVE THE TABLE?", TINT, 16))
 	s[1].add_child(g.ui.wrap_lbl("The match waits for you at any table." if lesson == null else "You can take the lesson again any time.", 8, g.ui.C_TEXT, s[2]))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s[1].add_child(gap)
-	s[1].add_child(Kiosk.action_bar(g, "Get up, keep the match" if lesson == null else "Get up", close, TINT))
+	s[1].add_child(Look.action_bar(g, "Get up, keep the match" if lesson == null else "Get up", close, TINT))
 	if lesson == null:
-		s[1].add_child(Kiosk.action_bar(g, "Resign", resign, TINT, "", false))
-	s[1].add_child(Kiosk.action_bar(g, "Play on", done_page, TINT, "", false))
+		s[1].add_child(Look.action_bar(g, "Resign", resign, TINT, "", false))
+	s[1].add_child(Look.action_bar(g, "Play on", done_page, TINT, "", false))
 	_page(s[0])
 
 # ------------------------------------------------------------ the side
@@ -882,19 +890,22 @@ func leave_page():
 func _buttons():
 	labels.who = g.ui.wrap_lbl("", 8, Color.WHITE, SIDE_W - 58.0)
 	labels.who.custom_minimum_size.y = 40.0
+	labels.who.add_theme_font_override("font", Look.BIG)
+	labels.who.add_theme_constant_override("line_spacing", -1)
+	labels.who.set_meta("done", true)
 	side.add_child(labels.who)
 	var gap := Control.new()
 	labels.gap = gap
 	side.add_child(gap)
 	for q in [["dump", "Jettison", func(): set_mode("dump")], ["call", "Reinforce", func(): set_mode("call")], ["cancel", "Cancel", cancel], ["drop", "Put it face down", func(): go({"k": "drop", "cards": picks.duplicate()})], ["skip", "Faster", skip]]:
-		var b: Button = Kiosk.action_bar(g, q[1], q[2], TINT, "", q[0] != "cancel")
+		var b: Button = Look.action_bar(g, q[1], q[2], {"dump": "red", "call": "blue"}.get(q[0], TINT), "", q[0] != "cancel")
 		btns[q[0]] = b
 		side.add_child(b)
 	var fill := Control.new()
 	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(fill)
-	btns.rules = Kiosk.action_bar(g, "Rules", rules_page, TINT, "", false)
-	btns.leave = Kiosk.action_bar(g, "Leave", func(): (leave_page() if m != null and not m.over else close()), TINT, "", false)
+	btns.rules = Look.action_bar(g, "Rules", rules_page, TINT, "", false)
+	btns.leave = Look.action_bar(g, "Leave", func(): (leave_page() if m != null and not m.over else close()), TINT, "", false)
 	side.add_child(btns.rules)
 	side.add_child(btns.leave)
 
@@ -967,88 +978,60 @@ static func glow_tex() -> GradientTexture2D:
 func _draw_table():
 	var c := felt
 	var w := board_w()
-	c.draw_rect(Rect2(Vector2.ZERO, fits), Color("#0a0c10"))
-	# the metal rim, brushed, with a lit upper edge and bolts
-	var rim := Rect2(3, 3, w + 2, fits.y - 6)
-	c.draw_rect(rim, Color("#39414c"))
-	for y in range(3, int(fits.y) - 3, 3):
-		c.draw_rect(Rect2(3, y, w + 2, 1), Color(1, 1, 1, 0.012 + 0.03 * absf(sin(y * 12.9))))
-	c.draw_rect(Rect2(3, 3, w + 2, 1), Color("#8794a3"))
-	c.draw_rect(Rect2(3, fits.y - 4, w + 2, 1), Color("#12161c"))
-	var bed := rim.grow(-5)
-	c.draw_rect(bed.grow(1), Color("#0c1016"))
-	var felt_: Array = Album.FELTS[table.album.chosen("felt")]
-	var lamp := Color(felt_[4])
-	c.draw_rect(bed, Color(felt_[2]))
-	for y in range(int(bed.position.y), int(bed.end.y), 4):
-		c.draw_rect(Rect2(bed.position.x, y, bed.size.x, 1), Color(0.6, 0.75, 1.0, 0.018))
-	# a brass line let into it
-	c.draw_rect(bed.grow(-3), Color(felt_[3]), false, 1.0)
-	c.draw_rect(bed.grow(-2), Color(1.0, 0.85, 0.5, 0.16), false, 1.0)
-	# lamp light from above, and a cold strip along the middle
-	c.draw_texture_rect(glow_tex(), Rect2(w * 0.5 - 460, -200, 920, 620), false, Color(lamp, 0.3))
-	c.draw_texture_rect(glow_tex(), Rect2(-160, fits.y - 260, 620, 470), false, Color(lamp, 0.2))
-	for q in [rim.position + Vector2(2.5, 2.5), Vector2(rim.end.x - 2.5, 5.5), Vector2(5.5, rim.end.y - 2.5), rim.end - Vector2(2.5, 2.5)]:
-		c.draw_circle(q, 1.5, Color("#9aa6b4"))
-	# wear: rings of old cups, scratches
-	c.draw_arc(Vector2(w * 0.09, fits.y * 0.82), 15.0, 0.3, 5.6, 28, Color(1, 0.85, 0.6, 0.05), 2.0)
-	for i in range(14):
-		var p := Vector2(fmod(i * 137.7, w - 40.0) + 12.0, fmod(i * 71.3, fits.y - 40.0) + 16.0)
-		c.draw_line(p, p + Vector2(9 + i % 4 * 5, 3 - i % 7), Color(1, 1, 1, 0.045), 1.0)
-	# the side
-	var sx := fits.x - SIDE_W - 8.0
-	c.draw_rect(Rect2(sx, 3, SIDE_W + 5, fits.y - 6), Color("#232a34"))
-	c.draw_rect(Rect2(sx, 3, SIDE_W + 5, 1), Color("#6e7a88"))
-	c.draw_rect(Rect2(sx + 3, 6, SIDE_W - 1, fits.y - 12), Color("#10151d"))
+	c.draw_rect(Rect2(Vector2.ZERO, fits), Look.col("outline").darkened(0.25))
+	var felt_: Array = Look.felt(table.album.chosen("felt"))
+	Look.bed(c, Rect2(3, 3, w + 4, fits.y - 6), Color(felt_[2]), Color(felt_[3]), Color(felt_[4]), glow_tex())
+	var sx := fits.x - SIDE_W - 7.0
+	Look.plate(c, Rect2(sx, 3, SIDE_W + 4, fits.y - 6), Look.col("side"), Look.col("outline"), 3, 14)
 	if m == null:
 		return
 	var face := int(People.who(who).face)
-	c.draw_texture_rect_region(Card.ART, Rect2(fits.x - 53.0, 8, 44, 45), Rect2((face % 13) * Card.W + 17, (face / 13) * (Card.H + Card.SIDE) + 30, 44, 45))
-	c.draw_rect(Rect2(fits.x - 53.0, 8, 44, 45), Color(TINT, 0.7), false, 1.0)
+	Look.plate(c, Rect2(fits.x - 58.0, 9, 51, 52), Color("#ffe2a8"), Look.col("outline"), 3, 10)
+	c.draw_texture_rect_region(Card.ART, Rect2(fits.x - 54.5, 12.5, 44, 45), Rect2((face % 13) * Card.W + 17, (face / 13) * (Card.H + Card.SIDE) + 30, 44, 45))
 	var n: int = maxi(views[0].size(), 1)
 	for i in range(n):
 		var x := lane_x(i, n)
-		c.draw_rect(Rect2(x.x - 1, far_y() - 1, x.y + 2, sh + 5), Color(0, 0, 0, 0.28))
-		c.draw_rect(Rect2(x.x - 1, near_y() - 1, x.y + 2, sh + 5), Color(0, 0, 0, 0.28))
-	var f: Font = g.ui.ui_bold
+		for y0 in [far_y(), near_y()]:
+			Look.plate(c, Rect2(x.x - 1, y0 - 1, x.y + 2, sh + 5), Color(0, 0, 0, 0.16), Color(0, 0, 0, 0), 0, 11)
+	var f: Font = Look.TEXT
 	var pa := pack_at()
 	for q in [[0.0, "Pack %d" % m.pack.size()], [58.0, "Out %d" % (m.bin[0].size() + m.bin[1].size())]]:
 		var r := Rect2(pa + Vector2(q[0] - 1, 9), Vector2(50, 73))
-		c.draw_rect(r, Color(0, 0, 0, 0.4))
-		c.draw_rect(r, Color(TINT, 0.22), false, 1.0)
-		Card.ink(c, f, pa + Vector2(q[0], 96), q[1], HORIZONTAL_ALIGNMENT_CENTER, 48, 8, (Style.BAD if q[0] == 0.0 and m.pack.size() <= 5 else (Style.WARN if q[0] == 0.0 and m.pack.size() <= 10 else Style.TEXT)), k)
+		Look.plate(c, r, Color(0, 0, 0, 0.25), Color(1, 1, 1, 0.25), 1, 6)
+		Card.ink(c, f, pa + Vector2(q[0], 96), q[1], HORIZONTAL_ALIGNMENT_CENTER, 48, 9, (Style.BAD if q[0] == 0.0 and m.pack.size() <= 5 else (Style.WARN if q[0] == 0.0 and m.pack.size() <= 10 else Style.TEXT)), k)
 	var l := words()
 	var ww := (w - 350.0) * 0.5 - 14.0
 	var y := hand_y() + 18.0
-	Card.ink(c, f, Vector2(13, y), l[0], HORIZONTAL_ALIGNMENT_LEFT, ww, 16, Color.WHITE, k)
-	Card.ink(c, f, Vector2(13, y + 14.0), l[1], HORIZONTAL_ALIGNMENT_LEFT, ww, 8, Style.WARN if note_t > 0.0 else Style.DIM, k)
+	Look.shout(c, Vector2(14, y + 2), l[0], HORIZONTAL_ALIGNMENT_LEFT, ww, 20, Color("#ffe14d"), k)
+	Card.ink(c, f, Vector2(14, y + 17.0), l[1], HORIZONTAL_ALIGNMENT_LEFT, ww, 9, Style.WARN if note_t > 0.0 else Color.WHITE, k)
 	if show_i >= 0 and not ended:
 		for q in [[-1.0, score[0], MINE, "You"], [1.0, score[1], THEIRS, str(People.who(who).name)]]:
-			Card.ink(c, f, Vector2(w * 0.5 - 80.0 + q[0] * 70.0, y + 34.0), str(q[1]), HORIZONTAL_ALIGNMENT_CENTER, 160, 48, q[2], k)
-			Card.ink(c, f, Vector2(w * 0.5 - 80.0 + q[0] * 70.0, y + 52.0), q[3], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, Style.DIM, k)
+			Look.shout(c, Vector2(w * 0.5 - 80.0 + q[0] * 70.0, y + 34.0), str(q[1]), HORIZONTAL_ALIGNMENT_CENTER, 160, 48, q[2], k, Vector2.ZERO, 8)
+			Card.ink(c, f, Vector2(w * 0.5 - 80.0 + q[0] * 70.0, y + 52.0), q[3], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, Color(1, 1, 1, 0.85), k)
 	if show_i < 0 and lesson == null:
 		var sc := _score(m.leads())
 		var pw: Array = m.result().power
 		var x1 := w - ww - 6.0
-		Card.ink(c, f, Vector2(x1, y), "%d : %d" % [sc[0], sc[1]], HORIZONTAL_ALIGNMENT_RIGHT, ww, 16, MINE if sc[0] > sc[1] else (THEIRS if sc[1] > sc[0] else Style.TEXT), k)
-		Card.ink(c, f, Vector2(x1, y + 14.0), "battles you lead, and they do", HORIZONTAL_ALIGNMENT_RIGHT, ww, 8, Style.DIM, k)
-		Card.ink(c, f, Vector2(x1, y + 26.0), "fleet power %d : %d" % [pw[0], pw[1]], HORIZONTAL_ALIGNMENT_RIGHT, ww, 8, Style.DIM, k)
+		Look.shout(c, Vector2(x1, y + 2), "%d : %d" % [sc[0], sc[1]], HORIZONTAL_ALIGNMENT_RIGHT, ww, 20, Look.col("mine").lightened(0.2) if sc[0] > sc[1] else (Look.col("theirs").lightened(0.2) if sc[1] > sc[0] else Color.WHITE), k)
+		Card.ink(c, f, Vector2(x1, y + 17.0), "battles, you and them", HORIZONTAL_ALIGNMENT_RIGHT, ww, 9, Color(1, 1, 1, 0.85), k)
+		Card.ink(c, f, Vector2(x1, y + 29.0), "fleet power %d : %d" % [pw[0], pw[1]], HORIZONTAL_ALIGNMENT_RIGHT, ww, 9, Color(1, 1, 1, 0.85), k)
 		if int(table.st().stake) > 0:
-			Card.ink(c, f, Vector2(x1, y + 38.0), "%d cr each" % int(table.st().stake), HORIZONTAL_ALIGNMENT_RIGHT, ww, 8, Style.GOLD, k)
+			Card.ink(c, f, Vector2(x1, y + 41.0), "%d cr each" % int(table.st().stake), HORIZONTAL_ALIGNMENT_RIGHT, ww, 9, Style.GOLD, k)
 
 func _bubble(c: Control, f: Font):
-	var tw := f.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 14.0
-	var r := Rect2(board_w() - tw - 2.0, 8.0, tw, 17.0)
-	c.draw_rect(Rect2(r.position + Vector2(1, 3), r.size), Color(0, 0, 0, 0.4))
-	c.draw_rect(r, Color("#efe6d0"))
-	c.draw_colored_polygon(PackedVector2Array([Vector2(r.end.x, 11), Vector2(r.end.x + 8, 17), Vector2(r.end.x, 21)]), Color("#efe6d0"))
-	Card.ink(c, f, r.position + Vector2(7, 12), say, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#2a2320"), k)
+	var tw := f.get_string_size(say, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 22.0
+	var r := Rect2(board_w() - tw - 2.0, 12.0, tw, 24.0)
+	var tail := PackedVector2Array([Vector2(r.end.x - 6, 18), Vector2(r.end.x + 13, 27), Vector2(r.end.x - 6, 31)])
+	Look.plate(c, Rect2(r.position + Vector2(0, 3), r.size), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 11)
+	Look.plate(c, r, Color("#fffaf0"), Look.col("outline"), 2, 11)
+	c.draw_colored_polygon(tail, Color("#fffaf0"))
+	c.draw_polyline(PackedVector2Array([tail[0] + Vector2(4, 1), tail[1], tail[2] + Vector2(4, 0)]), Look.col("outline"), 2.0, true)
+	Card.ink(c, f, r.position + Vector2(11, 16.5), say, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#3a2314"), k)
 
 ## Between the rows: both powers, and who leads by how much.
 func _draw_clash():
 	if m == null:
 		return
-	var f: Font = g.ui.ui_bold
 	var n: int = views[0].size()
 	for i in range(n):
 		if i >= shown[0].size():
@@ -1066,29 +1049,35 @@ func _draw_clash():
 			q.lay(picks, b, m.final())
 			next = q.power()
 			nd = Rules.edge(q, b)
+		var mine_ := Look.col("mine")
+		var theirs_ := Look.col("theirs")
 		if show_i == i:
-			clash.draw_rect(Rect2(x.x, y, x.y, STRIP - 5.0), Color(TINT, 0.16 + 0.08 * sin(t * 14.0)))
-		var lead: Color = MINE if nd > 0.0 else (THEIRS if nd < 0.0 else Style.DIM)
-		clash.draw_rect(Rect2(x.x, y + 19.0, x.y, 2.0), Color(lead, 0.85 if nd != 0.0 else 0.3))
-		for q in [[1, y, d < 0.0, THEIRS, roundi(shown[1][i])], [0, y + 22.0, d > 0.0, MINE, roundi(shown[0][i])]]:
-			var r := Rect2(mid - 20.0, q[1], 40.0, 18.0)
-			var win: bool = q[2]
-			clash.draw_rect(r, Color(q[3]).darkened(0.72 if win else 0.86))
-			clash.draw_rect(r, Color(q[3], 0.95 if win else 0.35), false, 1.0)
-			Card.ink(clash, f, r.position + Vector2(0, 15), str(q[4]), HORIZONTAL_ALIGNMENT_CENTER, 40, 16, Color(q[3]).lightened(0.35) if win else Color("#9aa4ae"), k)
+			Look.plate(clash, Rect2(x.x, y, x.y, STRIP - 5.0), Color(1, 0.9, 0.4, 0.3 + 0.15 * sin(t * 14.0)), Color(0, 0, 0, 0), 0, 10)
+		for q in [[d < 0.0, theirs_, roundi(shown[1][i]), -10.5], [d > 0.0, mine_, roundi(shown[0][i]), 10.5]]:
+			if not q[0]:
+				_token(Vector2(mid, y + 20.0 + q[3]), q[1], q[2], false, d == 0.0)
+		for q in [[d < 0.0, theirs_, roundi(shown[1][i]), -7.0], [d > 0.0, mine_, roundi(shown[0][i]), 7.0]]:
+			if q[0]:
+				_token(Vector2(mid, y + 20.0 + q[3]), q[1], q[2], true, false)
 		if next >= 0:                # what your cards would make of it
-			var tx := "> %d" % next
-			Card.ink(clash, f, Vector2(mid + 24.0, y + 35.0), tx, HORIZONTAL_ALIGNMENT_LEFT, x.y * 0.5 - 24.0, 8, Style.WARN, k)
+			Look.shout(clash, Vector2(mid + 30.0, y + 33.0), "%d?" % next, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffe14d"), k)
 			if (d > 0.0) != (nd > 0.0):
-				Card.ink(clash, f, Vector2(x.x, y + 35.0), "takes it" if x.y > 118.0 else "leads", HORIZONTAL_ALIGNMENT_RIGHT, x.y * 0.5 - 24.0, 8, MINE, k)
+				Look.shout(clash, Vector2(x.x, y + 33.0), "Takes it!" if x.y > 118.0 else "Leads!", HORIZONTAL_ALIGNMENT_RIGHT, x.y * 0.5 - 30.0, 11, mine_.lightened(0.25), k)
 		elif d != 0.0:
-			var p := Vector2(x.x + x.y * 0.5 - 30.0, y + (28.0 if d > 0.0 else 13.0))
-			var u := -1.0 if d < 0.0 else 1.0
-			clash.draw_colored_polygon(PackedVector2Array([p + Vector2(-4, 3 * u), p + Vector2(4, 3 * u), p + Vector2(0, -4 * u)]), lead)
-			Card.ink(clash, f, Vector2(mid + 24.0, y + (35.0 if d > 0.0 else 13.0)), "+%d" % int(absf(d)) if absf(d) >= 1.0 else "tie", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, lead, k)
+			Look.shout(clash, Vector2(mid + 30.0, y + (31.0 if d > 0.0 else 17.0)), "+%d" % int(absf(d)) if absf(d) >= 1.0 else "Tie", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, (mine_ if d > 0.0 else theirs_).lightened(0.3), k)
+
+## A ship's power as a counter on the table; the one that leads lies on top.
+func _token(p: Vector2, tint: Color, n: int, lead: bool, even: bool):
+	var s := Vector2(52, 25) if lead else Vector2(42, 19)
+	var r := Rect2(p - s * 0.5, s)
+	Look.plate(clash, Rect2(r.position + Vector2(0, 3), s), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 10)
+	Look.plate(clash, r, tint if lead or even else tint.lerp(Color("#8a7a70"), 0.55), Look.col("outline"), 2, 10)
+	if lead:
+		clash.draw_style_box(Look.box(Color(0, 0, 0, 0), Color(1, 1, 1, 0.55), 1, 8), r.grow(-3))
+	Look.shout(clash, Vector2(r.position.x, p.y + (6.5 if lead else 5.0)), str(n), HORIZONTAL_ALIGNMENT_CENTER, s.x, 19 if lead else 14, Color.WHITE if lead or even else Color(1, 1, 1, 0.75), k, Vector2.ZERO, 4)
 
 func _draw_fx():
-	var f: Font = g.ui.ui_bold
+	var f: Font = Look.TEXT
 	if say_t > 0.0 and say != "" and m != null and over_ == null:
 		_bubble(fx, f)
 	for e in bolts:

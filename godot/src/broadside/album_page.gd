@@ -8,7 +8,7 @@ const Tile := preload("res://src/broadside/album_tile.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const Card := preload("res://src/broadside/card.gd")
 const ShipArt := preload("res://src/broadside/ship_art.gd")
-const Kiosk := preload("res://src/ui/kiosk.gd")
+const Look := preload("res://src/broadside/look.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 
 const SORTS := [["yours", "Yours"], ["maker", "Maker"], ["class", "Class"], ["deck", "Deck"], ["rarity", "Rarity"], ["looks", "Table"]]
@@ -69,7 +69,7 @@ func _new_frame() -> VBoxContainer:
 		remove_child(frame)
 		frame.queue_free()
 	frame = PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", Kiosk.frame(b.TINT))
+	frame.add_theme_stylebox_override("panel", Look.frame(b.TINT))
 	add_child(frame)
 	frame.size = Vector2(minf(size.x - 16.0, 760.0 if g.touch else 1080.0), minf(size.y - 14.0, 440.0 if g.touch else 620.0))
 	frame.position = ((size - frame.size) * 0.5).round()
@@ -89,9 +89,10 @@ func build():
 		_one()
 	else:
 		_grid()
+	Look.dress(self)
 
 func _pack_button() -> Button:
-	return Kiosk.action_bar(g, "Buy a pack: %d cr" % Album.PACK, func():
+	return Look.action_bar(g, "Buy a pack: %d cr" % Album.PACK, func():
 		got = album.buy()
 		g.audio.play("achievement" if got.any(func(c): return c.ed != "standard") else "place", Vector2.ZERO)
 		build(), b.TINT, "", false, not album.can_buy(), "Three cards. You have %d cr." % int(g.S.credits))
@@ -102,12 +103,12 @@ func _grid():
 	var ids := Ships.ids()
 	var head := HBoxContainer.new()
 	v.add_child(head)
-	head.add_child(Kiosk.caps(g, "YOUR CARDS", b.TINT, 16))
+	head.add_child(Look.caps(g, "YOUR CARDS", b.TINT, 16))
 	var n: Label = g.ui.lbl("%d of %d ships" % [album.count(ids), ids.size()], 8, g.ui.C_TEXT)
 	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	head.add_child(n)
-	v.add_child(Kiosk.tab_strip(g, SORTS, by, b.TINT, func(k):
+	v.add_child(Look.tab_strip(g, SORTS, by, b.TINT, func(k):
 		by = k
 		group = ""
 		_tick()
@@ -134,7 +135,7 @@ func _grid():
 		if q[0] == group:
 			here = q[1]
 		var have: int = album.count(q[1])
-		var x: Button = Kiosk.list_row(g, str(q[0]), _how_many(q), g.ui.C_DIM if have < q[1].size() or have == 0 else Style.GOOD, b.TINT, q[0] == group, func():
+		var x: Button = Look.list_row(g, str(q[0]), _how_many(q), g.ui.C_DIM if have < q[1].size() or have == 0 else Style.GOOD, b.TINT, q[0] == group, func():
 			group = q[0]
 			_tick()
 			build())
@@ -172,7 +173,7 @@ func _foot(v: VBoxContainer):
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	v.add_child(foot)
-	foot.add_child(Kiosk.action_bar(g, "Back", b.setup, b.TINT))
+	foot.add_child(Look.action_bar(g, "Back", b.setup, b.TINT))
 	foot.add_child(_pack_button())
 
 ## Card backs and tables, opened by how many ships you have a card of.
@@ -180,7 +181,7 @@ func _looks(cols: HBoxContainer, w: float):
 	for q in [["back", "CARD BACKS", Album.BACKS], ["felt", "TABLES", Album.FELTS]]:
 		var col := VBoxContainer.new()
 		cols.add_child(col)
-		col.add_child(Kiosk.caps(g, q[1], b.TINT))
+		col.add_child(Look.caps(g, q[1], b.TINT))
 		var sc := _scroll(col, (w - 12.0) * 0.5)
 		var v := VBoxContainer.new()
 		v.add_theme_constant_override("separation", 4)
@@ -197,7 +198,7 @@ func _looks(cols: HBoxContainer, w: float):
 			pic.draw.connect(func(): _swatch(pic, q[0], i, can))
 			row.add_child(pic)
 			var on: bool = album.chosen(q[0]) == i
-			row.add_child(Kiosk.list_row(g, str(q[2][i][0]), ("In use" if on else "Tap to use") if can else ("Every ship there is" if int(q[2][i][1]) < 0 else "With cards of %d ships" % int(q[2][i][1])), Style.GOLD if on else g.ui.C_DIM, b.TINT, on, func():
+			row.add_child(Look.list_row(g, str(q[2][i][0]), ("In use" if on else "Tap to use") if can else ("Every ship there is" if int(q[2][i][1]) < 0 else "With cards of %d ships" % int(q[2][i][1])), Style.GOLD if on else g.ui.C_DIM, b.TINT, on, func():
 				album.choose(q[0], i)
 				b.dress()
 				_tick()
@@ -250,7 +251,7 @@ func _one():
 	var right := VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(right)
-	right.add_child(Kiosk.caps(g, "EDITIONS", b.TINT))
+	right.add_child(Look.caps(g, "EDITIONS", b.TINT))
 	var sc := _scroll(right, 0.0)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
@@ -259,7 +260,7 @@ func _one():
 	var chosen: Button = null
 	for e in Album.EDITIONS:
 		var have: bool = album.has(card, e)
-		var x: Button = Kiosk.list_row(g, str(Album.EDITIONS[e][0]), str(Album.EDITIONS[e][1]) if have else str(Album.EDITIONS[e][2]), Style.GOLD if e == on else g.ui.C_DIM, b.TINT, e == on, func():
+		var x: Button = Look.list_row(g, str(Album.EDITIONS[e][0]), str(Album.EDITIONS[e][1]) if have else str(Album.EDITIONS[e][2]), Style.GOLD if e == on else g.ui.C_DIM, b.TINT, e == on, func():
 			album.set_look(card, e)
 			_tick()
 			build(), not have)
@@ -273,14 +274,14 @@ func _one():
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	v.add_child(foot)
-	foot.add_child(Kiosk.action_bar(g, "Back to the album", func():
+	foot.add_child(Look.action_bar(g, "Back to the album", func():
 		card = ""
 		_tick()
 		build(), b.TINT))
 
 func _pack():
 	var v := _new_frame()
-	v.add_child(Kiosk.caps(g, "A PACK OF THREE", b.TINT, 16))
+	v.add_child(Look.caps(g, "A PACK OF THREE", b.TINT, 16))
 	for i in range(2):
 		var gap := Control.new()
 		gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -290,7 +291,7 @@ func _pack():
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	v.add_child(foot)
-	foot.add_child(Kiosk.action_bar(g, "Back to the album", func():
+	foot.add_child(Look.action_bar(g, "Back to the album", func():
 		got = []
 		_tick()
 		build(), b.TINT))
