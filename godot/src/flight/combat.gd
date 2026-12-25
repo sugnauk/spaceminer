@@ -1168,6 +1168,9 @@ func step_player(wi: int, dt: float, trigger: bool):
 		if g.get("battle") != null and g.battle.pod_on():
 			g.battle.step_pod(dt)      # shot down in a fleet battle
 			return
+		if g.epod.on():
+			g.epod.step(dt, g.input_dir)      # the way out of a lost ship
+			return
 		g.S.relaunch = float(g.S.relaunch) - dt
 		g.S.player = Vector2(0, 60)
 		g.S.velocity = Vector2.ZERO

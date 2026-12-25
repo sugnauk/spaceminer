@@ -244,7 +244,7 @@ func expedite_fee() -> float:
 	var price := float(hh.get("value", hh.price))
 	return roundf(maxf(250.0, price * 0.12))
 
-## Ship destroyed (`out`: you ejected, with what is on you): everything aboard and on you is gone (careers/losses.gd), you wake in the med bay of the last station
+## Ship destroyed (`out`: you ejected, with what is on you): everything aboard is gone and what is on you stays in the wreck (careers/losses.gd); a pod gets you out (escape_pod.gd) to the last station
 ## you docked at, and the insurer replaces the hull after the claim wait.
 func die(by: String, out := false):
 	var s := st()
@@ -296,9 +296,12 @@ func die(by: String, out := false):
 		if not on_ship.is_empty():
 			g.losses.tell("Ship destroyed", how + " Your pod got out. What was aboard did not.", [], on_ship)
 		return
-	g.losses.tell("Ship lost" if out else "Ship destroyed", how, [] if out else g.losses.strip(), on_ship,
-		([["ship", "Insurance claim on your %s: %s" % [flown, claim_line()]]] if g.ownership.st().claims.size() > claims else [])
-		+ ([["rescue", "Your crew got out in %s near the wreck. Pick them up, or pay for a rescue at a station" % ("a pod" if pods.size() == 1 else "%d pods" % pods.size())]] if not pods.is_empty() else []), {}, tale)
+	var extra: Array = (([["ship", "Insurance claim on your %s: %s" % [flown, claim_line()]]] if g.ownership.st().claims.size() > claims else [])
+		+ ([["rescue", "Your crew got out in %s near the wreck. Pick them up, or pay for a rescue at a station" % ("a pod" if pods.size() == 1 else "%d pods" % pods.size())]] if not pods.is_empty() else []))
+	if g.epod.can():
+		g.epod.start({"who": who0, "lost": lost, "how": how, "out": out, "aboard": on_ship, "extra": extra, "tale": tale, "flown": flown, "model": tale.model})
+		return
+	g.losses.tell("Ship lost" if out else "Ship destroyed", how, [] if out else g.losses.strip(), on_ship, extra, {}, tale)
 	# v0.47: med bay aboard your parked capital set as where you wake
 	if g.get("flagship") != null and g.flagship.respawn_aboard():
 		g.combat.alert("Ship destroyed by %s. You wake in the %s's med bay%s" % [who0, str(g.db.hull(int(g.S.hull_id)).name),
@@ -306,8 +309,8 @@ func die(by: String, out := false):
 		return
 	wake(who0, lost)
 
-## The med bay of the last station you docked at. `lost`: your ship in a claim.
-func wake(who: String, lost: String):
+## The last station you docked at. `lost`: your ship in a claim. `by_pod`: how you got there (escape_pod.gd).
+func wake(who: String, lost: String, by_pod := ""):
 	var s := st()
 	var med := int(s.get("med_wi", 0))
 	if med != int(g.S.current) and med >= 0 and med < g.S.worlds.size() and g.progress.planet_open(med):
@@ -316,7 +319,13 @@ func wake(who: String, lost: String):
 	g.S.velocity = Vector2.ZERO
 	if lost != "":
 		g.S.relaunch = 0.0
+		if by_pod != "":
+			g.combat.alert("%s Your %s is in an insurance claim (%s); you have your %s" % [by_pod, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"), false)
+			return
 		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"), false)
+		return
+	if by_pod != "" and float(g.S.relaunch) > 0.0:
+		g.combat.alert("%s Your next ship is prepped in %ds (or expedite for %s CR)" % [by_pod, ceili(float(g.S.relaunch)), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
 		return
 	if float(g.S.relaunch) <= 0.0:
 		g.combat.alert("Ship destroyed by %s. No harm done: a new one is ready for you, free of charge" % who, Color("#ff6b4a"), false)

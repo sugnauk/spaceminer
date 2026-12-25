@@ -141,6 +141,8 @@ func _key(a: String) -> String:
 func _hint(q, can: String) -> String:
 	if can == "" and not g.damage.fires().is_empty() and not q.dark() and q.vent_t <= 0.0:
 		return "No vent charges left: put it out by hand" if not g.aboard.active() else "Put it out by hand"
+	if q.crit() > 0.0:
+		return "Eject and you keep your gear. Go down with her and it burns"
 	if can == "vent":
 		return "or put it out by hand"
 	return ""
