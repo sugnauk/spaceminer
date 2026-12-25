@@ -28,6 +28,10 @@ from depth import STYLES, name_seed  # noqa: E402
 M = V.M
 
 
+# what roof gear is made of: vent, hatch lid, tank, chest, flue
+GEAR = {"clan": ("opt_iron", "ochre2", "olive", "rusty", "rust_streak"), "white": ("rock2", "gold2", "ivory", "rock3", "ivory2")}
+
+
 class Tower:
     def __init__(self, st, key):
         self.st, self.key, self.s = st, key, STYLES[st]
@@ -64,6 +68,18 @@ class Tower:
         x = np.abs(self.X) / long
         w = np.clip(1 - x ** 2.4, 1e-3, 1)
         return np.where(x < 1, np.abs(self.Y) / w, 999), self.X, False
+
+    def oblong(self, hx, hy):
+        """A block hx by hy (half sizes); its tiers take r 0."""
+        ex, ey = np.abs(self.X) - hx, np.abs(self.Y) - hy
+        return np.maximum(ex, ey), np.where(ex > ey, self.Y, self.X), False
+
+    def wing(self, q, long, half):
+        """A round-ended wing running out from the middle towards q."""
+        u, v = self.X * math.cos(q) + self.Y * math.sin(q), -self.X * math.sin(q) + self.Y * math.cos(q)
+        over = np.maximum(u - (long - half), 0)
+        d = np.where(u < 0, np.maximum(np.abs(v) - half, -u), np.hypot(over, v) - half)
+        return d, np.where(over > 0, long - half + np.arctan2(over, np.abs(v) + 0.01) * half, u), False
 
     def tier(self, shape, r, z0, z1, body=None, step=14.0, half=5.0, wall=9, taper=0.0, rows=True, cap=True):
         """A storeyed block: lit rows of windows, a sill and a band of light
@@ -107,24 +123,24 @@ class Tower:
     def fit(self, kind, x, y, z):
         """What a working roof carries: a grilled vent, a hatch, a water tank
         on its side, a chest of tools."""
-        m, s = self.m, self.s
+        m, s, gear = self.m, self.s, GEAR[self.st]
         if kind == "vent":
-            KI.round_box(m, x - 7, y - 6, z, x + 7, y + 6, z + 8, "opt_iron")
+            KI.round_box(m, x - 7, y - 6, z, x + 7, y + 6, z + 8, gear[0])
             for u in range(-4, 5, 3):
                 m.box(x - 5, y + u, z + 7, x + 5, y + u + 1.2, z + 8, "soot")
             m.box(x - 5, y - 6.6, z + 2, x + 5, y - 5, z + 6, "soot")
         elif kind == "hatch":
             KI.round_box(m, x - 6, y - 6, z, x + 6, y + 6, z + 3, s["dark"])
-            KI.round_box(m, x - 4, y - 4, z + 3, x + 4, y + 4, z + 4, "ochre2", r=0)
+            KI.round_box(m, x - 4, y - 4, z + 3, x + 4, y + 4, z + 4, gear[1], r=0)
         elif kind == "tank":
-            m.cylinder((x - 10, y, z + 6), 5.5, 20, "x", "olive")
+            m.cylinder((x - 10, y, z + 6), 5.5, 20, "x", gear[2])
             for u in (-6, 5):
                 m.box(x + u, y - 6, z, x + u + 2, y + 6, z + 12, s["dark"])
         elif kind == "chest":
-            KI.round_box(m, x - 6, y - 4, z, x + 6, y + 4, z + 6, "rusty")
+            KI.round_box(m, x - 6, y - 4, z, x + 6, y + 4, z + 6, gear[3])
             m.box(x - 6, y - 4.4, z + 3, x + 6, y + 4.4, z + 4, s["dark"])
         elif kind == "flue":
-            m.cylinder((x, y, z), 3.4, 13, "z", "rust_streak")
+            m.cylinder((x, y, z), 3.4, 13, "z", gear[4])
             KI.disc_slab(m, x, y, 4.6, z + 12, z + 14, "soot")
 
     def fits(self, z, *things):
@@ -155,6 +171,26 @@ class Tower:
             KI.disc_slab(m, x, y, r * 0.5, z1 - 20, z1 - 19, self.s["dim"])
         for z in range(z1 - 20, z1 - 3):
             KI.disc_slab(m, x, y, r - 3, z, z + 1, "soot" if z > z1 - 15 else "rust_streak", r0=r - 4.5)
+
+    def dome(self, cx, cy, r, z, high, skin, ribs=12, rib=None, eye=0.0):
+        """A half dome of panes in ribs, open at the eye onto the light inside."""
+        g, d = self.m.g, np.hypot(self.X - cx, self.Y - cy)
+        a = np.arctan2(self.Y - cy, self.X - cx)
+        near = np.abs(((a * ribs / math.tau) % 1.0) - 0.5) * d * math.tau / ribs < 1.4
+        for k in range(high):
+            q = r * math.sqrt(max(1 - (k / high) ** 2, 0))
+            on = d < q
+            g[on, z + k] = M[skin]
+            g[on & (near if k % 9 else True) & (d > q - 3), z + k] = M[rib or self.s["trim"]]
+            if eye:
+                g[d < eye, z + k] = 0
+        if eye:
+            KI.disc_slab(self.m, cx, cy, eye, z + 2, z + 4, self.s["glow"])
+            KI.disc_slab(self.m, cx, cy, eye + 4, z + int(high * math.sqrt(max(1 - ((eye + 3) / r) ** 2, 0))) - 2, z + high, rib or self.s["trim"], r0=eye)
+
+    def hedge(self, pts, z, r=5.0):
+        for x, y in pts:
+            SM.bush(self.m, x, y, z, r, self.rnd)
 
     def lamp(self, x, y, z):
         self.m.box(x - 1, y - 1, z, x + 1, y + 1, z + 3, "lamp_amber")
@@ -367,8 +403,173 @@ def foundry(t):
     t.patch(16, 8, 84)
 
 
+def ember(t):
+    """Miners in a Concord hull: the ore house. White silos in a rank behind a
+    square sorting hall, a covered belt climbing to their heads."""
+    m, s = t.m, t.s
+    t.tier(t.sided(4), 78, 5, 48)
+    for x in (-54, 0, 54):                           # the silos, lids off the working ones
+        KI.disc_slab(m, x, 40, 26, 48, 140, s["body"])
+        for z in range(58, 136, 20):
+            KI.disc_slab(m, x, 40, 27, z, z + 2, s["trim"])
+        for q in range(12):
+            m.cylinder((x + math.cos(q * math.tau / 12) * 26, 40 + math.sin(q * math.tau / 12) * 26, 48), 1.6, 90, "z", s["trim"])
+        KI.disc_slab(m, x, 40, 28.5, 134, 142, s["trim"])
+        m.g[K.disc_mask(m, x, 40, 23), 128:142] = 0
+        KI.disc_slab(m, x, 40, 23, 126, 128, "rock1")
+        mat = {-54: "copper", 0: "rock2", 54: "ochre"}[x]
+        for _ in range(34):                          # what they hold
+            q, d = t.rnd.uniform(0, math.tau), 19 * math.sqrt(t.rnd.random())
+            m.ellipsoid((x + math.cos(q) * d, 40 + math.sin(q) * d, 131 - d * 0.1), (5, 5, 4), mat if t.rnd.random() < 0.75 else "rock1")
+    KI.round_box(m, -80, 34, 146, 80, 46, 158, s["dark"])                 # the belt house over them
+    KI.round_box(m, -82, 32, 156, 82, 48, 160, s["trim"])
+    for x in range(-74, 75, 12):
+        m.box(x, 33, 149, x + 7, 35, 154, s["glow"] if x % 5 else s["dim"])
+    for x in (-54, 0, 54):
+        for y in (22, 58):
+            m.box(x - 2, y - 2, 140, x + 2, y + 2, 150, s["dark"])
+        m.box(x - 2, 20, 148, x + 2, 60, 150, s["dark"])
+    for k in range(4):                               # the climbing belt, in its glazed tunnel
+        SM.line3(m, (-60 + k * 4, -52, 52), (62 + k * 4, 28, 150), s["body"] if k in (0, 3) else s["dark"], r=4)
+    for f in np.linspace(0.05, 0.95, 13):
+        x, y, z = -54 + 122 * f, -52 + 80 * f, 57 + 98 * f
+        m.box(x - 3, y - 3, z - 2, x + 3, y + 3, z + 1, s["glow"] if f < 0.99 else s["dim"])
+    for f in (0.35, 0.68):
+        x, y = -54 + 122 * f, -52 + 80 * f
+        m.box(x - 3, y - 3, 48, x + 3, y + 3, 48 + 98 * f, s["trim"])
+    KI.round_box(m, -70, -68, 48, -40, -38, 70, "ochre2")                 # the hopper at its foot
+    m.box(-66, -64, 66, -44, -42, 70, 0)
+    m.box(-66, -64, 62, -44, -42, 66, "copper")
+    t.fits(48, ("vent", 20, -62), ("tank", 48, -60), ("hatch", 66, -36), ("chest", 0, -64), ("chest", -20, -64), ("vent", 24, -20))
+    t.hedge([(x, y) for x in (-100, 100) for y in (-22, -2, 18)] + [(-92, 44), (92, 44)], 6, 6)
+
+
+def glacier(t):
+    """The winter garden: a cross of glass halls lit from within, planted, a
+    lantern where they meet. The one warm place on a run of ice."""
+    m, s, g = t.m, t.s, t.m.g
+    t.tier(t.round(), 88, 5, 26, step=12)
+    for axis in (0, 1):
+        A, B = (t.X, t.Y) if axis == 0 else (t.Y, t.X)
+        for z in range(26, 106):
+            w = 30.0 if z < 62 else 30 * math.sqrt(max(1 - ((z - 62) / 44) ** 2, 0))
+            on = (np.abs(A) < 84) & (np.abs(B) < w)
+            shell = on & ((np.abs(B) > w - 2.4) | (np.abs(A) > 81.5) | (z > 102))
+            end = np.abs(A) > 81.5
+            rib = (~end & (np.floor(np.abs(A)) % 12 < 1.5)) | (end & (np.floor(np.abs(B)) % 9 < 1.5)) | (z % 16 < 2) | (end & (np.abs(B) > w - 4))
+            g[on & ~shell, z] = 0
+            g[shell & rib, z] = M[s["trim"]]
+            # panes: lamplight low down, the green of the beds behind, sky on the crown
+            pane = np.floor(np.where(end, B / 9, A / 12))
+            g[shell & ~rib, z] = M["glass" if z > 78 else s["dim"]]
+            if 44 < z < 78:
+                g[shell & ~rib & ((pane * 5 + z // 16 * 3) % 7 < 2), z] = M[s["glow"]]
+            if z < 58:                               # palms and vines against the glass
+                leaf = (z - 26) < 14 + 9 * np.sin(A * 0.55 + B * 0.7) + 5 * np.sin(A * 1.7 + B * 1.3)
+                g[shell & ~rib & leaf, z] = M["leaf1" if z % 5 else "leaf3"]
+    for x, y in ((-1, 0), (1, 0), (0, 1), (0, -1)):  # stone ends, and the way in below
+        cx, cy = x * 84, y * 84
+        w, d = (4, 34) if x else (34, 4)
+        KI.round_box(m, cx - w, cy - d, 5, cx + w, cy + d, 30, s["body"])
+        m.box(cx - w - 1, cy - d - 1, 28, cx + w + 1, cy + d + 1, 31, s["trim"])
+    KI.disc_slab(m, 0, 0, 42, 26, 118, s["body"], r0=36)
+    for k in range(12):
+        q = (k + 0.5) * math.tau / 12
+        m.box(math.cos(q) * 39 - 4, math.sin(q) * 39 - 4, 88, math.cos(q) * 39 + 4, math.sin(q) * 39 + 4, 112, s["glow"] if k % 3 else s["dim"])
+    KI.disc_slab(m, 0, 0, 45, 114, 122, s["trim"], r0=34)
+    t.dome(0, 0, 40, 120, 42, "glass", ribs=16)
+    KI.disc_slab(m, 0, 0, 10, 158, 166, s["trim"])
+    KI.disc_slab(m, 0, 0, 7, 164, 170, s["glow"])
+    KI.disc_slab(m, 0, 0, 9, 170, 173, s["trim"])
+    for x in (-1, 1):                                # ponds and trees between the halls
+        for y in (-1, 1):
+            KI.disc_slab(m, x * 58, y * 56, 20, 26, 29, s["trim"])
+            KI.disc_slab(m, x * 58, y * 56, 17, 27, 29, "liq_water")
+            t.hedge([(x * 58 + math.cos(q) * 24, y * 56 + math.sin(q) * 24) for q in np.arange(0, 6.2, 1.05) if np.hypot(x * 58 + math.cos(q) * 24, y * 56 + math.sin(q) * 24) < 82
+                     and min(abs(x * 58 + math.cos(q) * 24), abs(y * 56 + math.sin(q) * 24)) > 36], 27, 6)
+    t.hedge([(math.cos(q) * 103, math.sin(q) * 103) for q in np.arange(-0.6, 3.8, 0.26)], 6, 6)
+
+
+def highbank(t):
+    """The bank: a long marble block behind a colonnade, a gold-ribbed dome on
+    its drum, strongroom towers at the back."""
+    m, s = t.m, t.s
+    KI.round_box(m, -96, -62, 5, 96, 56, 12, s["trim"])
+    KI.round_box(m, -100, -56, 5, 100, 50, 9, s["body"])
+    sq = t.oblong(88, 50)
+    t.tier(sq, 0, 12, 72, step=16, half=5)
+    for y in (-56, 53):                              # columns, front and back
+        for u in range(-84, 85, 14):
+            if y > 0 or abs(u) > 50 or True:
+                m.cylinder((u, y, 12), 4, 50, "z", s["trim"])
+                KI.disc_slab(m, u, y, 5.5, 12, 15, s["body"])
+                KI.disc_slab(m, u, y, 5.5, 58, 62, "gold2")
+        KI.round_box(m, -92, y - 7, 62, 92, y + 7, 74, s["body"])
+        m.box(-92, y - 7.8, 66, 92, y + 7.8, 69, "gold2")
+        KI.round_box(m, -94, y - 8, 73, 94, y + 8, 77, s["trim"])
+    for x in (-88, 88):
+        for y in (-36, -18, 0, 18, 36):
+            m.cylinder((x + (4 if x > 0 else -4), y, 12), 4, 58, "z", s["trim"])
+    t.tier(t.oblong(56, 40), 0, 72, 96, step=14)
+    KI.disc_slab(m, 0, 0, 46, 96, 100, s["trim"])
+    t.tier(t.round(), 42, 100, 128, step=11, half=3.6)
+    for k in range(20):
+        q = k * math.tau / 20
+        m.cylinder((math.cos(q) * 45, math.sin(q) * 45, 100), 2.2, 26, "z", s["trim"])
+    t.dome(0, 0, 43, 128, 38, s["body"], ribs=20, rib="gold2", eye=12)
+    for x in (-68, 68):                              # strongrooms: windowless, banded
+        KI.round_box(m, x - 17, 12, 72, x + 17, 46, 104, "rock2")
+        for z in (78, 88, 98):
+            m.box(x - 18, 11, z, x + 18, 47, z + 3, "gold2")
+        KI.round_box(m, x - 19, 10, 104, x + 19, 48, 108, s["trim"])
+        KI.disc_slab(m, x, 29, 10, 108, 111, s["dark"])
+        KI.disc_slab(m, x, 29, 6, 110, 112, "gold2")
+    t.hedge([(x, y) for x in (-74, 74) for y in (-34, -18, -2)], 73, 5.5)
+    t.hedge([(math.cos(q) * 103, math.sin(q) * 103) for q in np.arange(0.75, 2.5, 0.22)], 6, 6)
+    t.fits(5, ("vent", -30, 78), ("vent", 30, 78))
+
+
+def aurora(t):
+    """The grand hotel: three terraced wings round a slim tower, a pool on
+    every roof and gardens between."""
+    m, s = t.m, t.s
+    for k, (top, long) in enumerate(((86, 84), (66, 90), (66, 90))):
+        q = math.pi / 2 + k * math.tau / 3
+        c, d = math.cos(q), math.sin(q)
+        for z0, z1, ln, w in ((5, 46, long, 34), (46, 66, long - 18, 28), (66, 86, long - 40, 24)):
+            t.tier(t.wing(q, ln, w), 0, z0, z1, step=11, half=3.6)
+        for z, a0, a1, w in ((46, long - 14, long - 5, 22), (66, long - 34, long - 23, 17)):           # pools on the setbacks
+            u, v = t.X * c + t.Y * d, -t.X * d + t.Y * c
+            deck = (u > a0 - 2) & (u < a1 + 2) & (np.abs(v) < w + 2)
+            m.g[deck, z] = M[s["trim"]]
+            m.g[(u > a0) & (u < a1) & (np.abs(v) < w), z] = M["liq_water"]
+            for e in (-1, 1):
+                t.hedge([(c * (a0 + a1) / 2 - d * e * (w + 6), d * (a0 + a1) / 2 + c * e * (w + 6))], z, 4.5)
+    t.tier(t.round(), 34, 46, 146, step=10, half=3.4)
+    for z in range(65, 146, 20):                     # balconies wound round the tower
+        KI.disc_slab(m, 0, 0, 38, z, z + 2, s["trim"], r0=30)
+    KI.disc_slab(m, 0, 0, 40, 144, 148, s["trim"])
+    KI.disc_slab(m, 0, 0, 37, 147, 149, "wood_warm2")
+    KI.disc_slab(m, 0, 0, 40, 148, 152, s["trim"], r0=38)
+    KI.disc_slab(m, -8, -6, 21, 148, 151, s["trim"])
+    KI.disc_slab(m, -8, -6, 18, 149, 151, "liq_water")
+    KI.disc_slab(m, 20, 16, 11, 149, 162, s["body"])
+    KI.disc_slab(m, 20, 16, 14, 162, 165, "gold2")
+    KI.disc_slab(m, 20, 16, 4, 165, 168, s["glow"])
+    t.hedge([(math.cos(q) * 31, math.sin(q) * 31) for q in (1.6, 2.2, 2.8, 3.4, 5.4, 5.9)], 149, 5)
+    for k in range(3):                               # gardens in the corners
+        q = -math.pi / 2 + k * math.tau / 3
+        if k == 0:
+            continue
+        x, y = math.cos(q) * 80, math.sin(q) * 80
+        KI.disc_slab(m, x, y, 17, 5, 7, s["trim"])
+        KI.disc_slab(m, x, y, 14, 6, 8, "liq_water")
+        t.hedge([(x + math.cos(a) * 21, y + math.sin(a) * 21) for a in np.arange(0, 6.2, 0.8)], 6, 6)
+
+
 # station: its halls' style (depth.py STYLES), its kit from space (spacedock.py LOOKS), the tower
 TOWERS = {f.__name__: ("clan", "clans", f) for f in (clan_hold, anvil, cinder, ironwake, foundry)}
+TOWERS.update({f.__name__: ("white", "concord", f) for f in (ember, glacier, highbank, aurora)})
 
 
 def inside(key, fast=False):
