@@ -500,7 +500,7 @@ func test_worm_dodges():
 		_run(q, 12.0, func():
 			q[0].player.roll = 0.2
 			return w.st in w.OPENS)
-		ok(_life() == life and w.brain.dodges > 0 and w.brain.EDGE_K > 1.0, "%s: a roll goes through it, and your shots count for more" % m)
+		ok(_life() == life and w.brain.dodges > 0 and q[0].rolls.EDGE_K > 1.0, "%s: a roll goes through it, and your shots count for more" % m)
 	# and what else each can be answered with
 	var q := _worm(["slam"])
 	var h = q[1]
@@ -1521,7 +1521,7 @@ func test_ray_dodges():
 			q[0].player.roll = 0.2
 			return w.st in w.OPENS)
 		ok(_life() == life and w.brain.dodges > 0, "%s: a roll goes through it" % m)
-		ok(w.brain.edge >= 0.0 and w.brain.EDGE_K > 1.0, "and your shots count for more after it")
+		ok(q[0].rolls.edge >= 0.0 and q[0].rolls.EDGE_K > 1.0, "and your shots count for more after it")
 	# and what each can be answered with besides
 	var q := _ray("nova")
 	var sc = q[0]

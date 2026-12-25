@@ -1489,9 +1489,7 @@ func _city_los(a: Vector2, d: Vector2, n: int, top: float) -> bool:
 func _process(dt: float):
 	if g == null or not started:
 		return
-	dt = duel.slow(feel.slow(dt))
-	if giant != null:
-		dt = giant.slow(dt)
+	dt = rolls.slow(feel.slow(dt))
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -1535,6 +1533,7 @@ func _process(dt: float):
 	glimmer.step(dt)
 	sprig.step(dt)
 	feel.step(dt)
+	rolls.step(dt)
 	tactics.step(dt)
 	brood.step(dt)
 	robots.step(dt)
@@ -2501,7 +2500,8 @@ func draw_room(v):
 			var car := _train(ride.at)
 			lift += car.lift(player.p) - car.z
 			ord = car.your_order(player.p)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, {}, feel.your_kick())
+		rolls.draw(v)
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, {}, feel.your_kick(), acts.spin())
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)

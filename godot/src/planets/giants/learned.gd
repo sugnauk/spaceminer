@@ -2,19 +2,13 @@ extends RefCounted
 ## What makes a giant's fight one you learn (the same rules as a boss's in
 ## onfoot/duel.gd, for something the size of a hall): it attacks in orders, a
 ## few moves strung together that it always plays the same way, and each order
-## ends in an opening. A roll timed through a blow pays: for EDGE_T seconds
-## your shots do more, and time holds back a moment. Used by storm_ray.gd and
+## ends in an opening. A roll timed through a blow pays: for a moment
+## your shots do more and time holds back (onfoot/rolls.gd). Used by storm_ray.gd and
 ## great_worm.gd.
 ##
 ## The beast owns this, calls step() each step, asks next() what to do and
 ## tells it done(). SEQS there: a list a phase of {k, moves, end, near, far}:
 ## end names the opening after it, near and far how far off you must be.
-
-const EDGE_T := 2.0
-const EDGE_K := 1.35
-const SLOW_T := 0.28
-const SLOW_K := 0.35
-const KEEP := 0.25                # a roll asked for this much too early still comes
 
 var h                             # giant_hunt.gd
 var sc
@@ -25,30 +19,11 @@ var ending := ""
 var recent: Array = []
 var told := {}                    # what this move has done already
 var landed := {}                  # which of its blows have met you
-var edge := 0.0
-var slow_t := 0.0
 var dodges := 0
 
 func _init(hunt):
 	h = hunt
 	sc = h.sc
-
-func step(dt: float):
-	edge = maxf(0.0, edge - dt)
-	if float(sc.duel.keep_roll) > 0.0:
-		sc.duel.keep_roll = maxf(0.0, float(sc.duel.keep_roll) - dt)
-		if float(sc.player.roll) <= 0.0 and float(sc.player.roll_cd) <= 0.0:
-			sc.duel.keep_roll = 0.0
-			sc.roll()
-
-## Time holds back for a moment after a close dodge.
-func slow(dt: float) -> float:
-	if slow_t <= 0.0:
-		return dt
-	slow_t -= dt
-	if sc.g.smoke or sc.bot != null or sc.g.settings.get("motion", false):
-		return dt
-	return dt * SLOW_K
 
 func stop():
 	seq = []
@@ -109,13 +84,8 @@ func land(id, inside: Callable, dmg: float, from: Vector2, push := 30.0):
 			sc.hurt_ally(a, dmg * 0.4, from)
 
 func dodged():
-	if edge > EDGE_T - 0.3:
-		return
-	dodges += 1
-	edge = EDGE_T
-	slow_t = SLOW_T
-	sc.g.audio.play("foot_whizz", Vector2.ZERO, -2.0)
-	sc.acts.glitter(sc.player.p, "spark", 6, 12.0)
+	if sc.rolls.clean():
+		dodges += 1
 
 ## A fight this long takes more than you carried in: your ship drops magazines
 ## at each new stage of it, and when you are down to nothing.
@@ -125,4 +95,4 @@ func mags():
 
 ## What your shots are worth now.
 func bonus() -> float:
-	return EDGE_K if edge > 0.0 else 1.0
+	return sc.rolls.bonus()

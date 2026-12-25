@@ -332,7 +332,7 @@ func _move(e: Dictionary, tg: Dictionary, d: Vector2, dt: float):
 			_stop(e)
 			e.p = s.clear_spot(e.p)
 			var on_you: bool = not tg.is_empty() and tg.ally == null and not tg.get("vip", false) and not tg.has("foe") and not tg.has("beast")
-			if on_you and s.player.p.distance_to(e.p) < 20.0 and float(s.player.roll) <= 0.0:
+			if on_you and s.player.p.distance_to(e.p) < 20.0 and not s.rolls.dodged():
 				e.on = rng.randf() * TAU       # where on you it sits
 				e.fuse = FUSE
 				if not told:
@@ -388,7 +388,7 @@ func _near_line(p: Vector2, a: Vector2, b: Vector2) -> bool:
 
 func _jolt(e: Dictionary, to: Vector2):
 	var mid: Vector2 = (e.p + to) * 0.5
-	if _near_line(s.player.p, e.p, to) and float(s.player.roll) <= 0.0:
+	if _near_line(s.player.p, e.p, to) and not s.rolls.dodged():
 		s.hurt_player(float(e.dmg), mid, true)
 		_sound("foot_ward", s.player.p, 0.0)
 	for a in s.allies:
