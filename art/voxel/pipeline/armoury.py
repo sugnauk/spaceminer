@@ -19,7 +19,6 @@ vx_arm_wall_0..3  the same wall with that many bays, spread to fill it, so a
                 in step with armoury_wall.gd BAY_SETS). 0 is a closed cabinet.
 vx_arm_feature  the named guns' panel in the middle of the hall: a lit board in
                 a brass frame under picture lamps, 46 wide
-vx_arm_crest    what hangs on that board before you have a named gun
 vx_arm_named_<gun>  a boss's gun lying flat, muzzle to the right, over a brass
                 plate with its name (NAMED: keep in step with bosses.gd TABLE)
 vx_arm_rare     the raised plinth a boss's armour stands on (RARE_LIFT voxels)
@@ -187,23 +186,6 @@ def build_feature():
     return m
 
 
-def build_crest():
-    """A brass star in a ring: the board before any boss's gun hangs on it."""
-    m = V.Model(52, 6, 44)
-    m.extra["fine"] = 0.5
-    x, y, z = np.broadcast_arrays(*m._grid())
-    r, th = np.hypot(x, z - 22), np.arctan2(x, z - 22)
-    m.g[(r < 20) & (r > 17.5) & (y > 0)] = M["brass"]
-    m.g[(r < 18.6) & (r > 18) & (y > -1)] = M["gold"]
-    for n, size, y0, mat in ((4, 17, -1, "gold"),):
-        f = np.abs((th / (2 * np.pi / n)) % 1.0 - 0.5) * 2          # 1 on a ray, 0 between two
-        m.g[(r < 3.5 + (size - 3.5) * f ** 2.5) & (y > y0)] = M[mat]
-    m.g[(r < 4) & (y > -2)] = M["brass"]
-    for sx in (-1, 1):                                              # a bar out to each side
-        m.g[(sx * x > 20) & (sx * x < 25) & (np.abs(z - 22) < 1.5) & (y > 1)] = M["gold2"]
-    return m
-
-
 def build_rare():
     """The plinth a boss's armour stands on: two round steps in black stone
     with brass edges and a warm ring of light under the feet."""
@@ -285,7 +267,6 @@ MODELS = {
     "vx_arm_pod": build_pod,
     "vx_arm_plinth": build_plinth,
     "vx_arm_feature": build_feature,
-    "vx_arm_crest": build_crest,
     "vx_arm_rare": build_rare,
 }
 for _n in range(4):

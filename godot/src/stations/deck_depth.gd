@@ -241,6 +241,8 @@ func _walls():
 				room.add_prop(room.BaseLook.trough(room.look, "vx_int_dp_trough" + kit), p + Vector2(0, 8), 0, 0.0, Vector2(46, 13))
 
 func _free(r: Rect2) -> bool:
+	if room.get("arm_keep") is Rect2 and (room.arm_keep as Rect2).intersects(r):
+		return false
 	for s in room.solids:
 		if (s as Rect2).intersects(r):
 			return false

@@ -162,6 +162,18 @@ static func road(m: Dictionary, a: Array, half := 1.6, l := -1, s := PATH, lamps
 			var side := (c[i + 1] - c[i - 1]).orthogonal().normalized() * (half + 0.9) * (1.0 if i % 44 == 12 else -1.0)
 			m.place["lamps"] = m.place.get("lamps", []) + [c[i] + side]
 
+## Laid steps up a terrace that faces south, from level l at row y, x0 to x1 (tiles). The cliff
+## is squared off behind them, so draw the road straight over; before road().
+static func flight(m: Dictionary, x0: int, x1: int, y: int, l: int):
+	for x in range(x0, x1 + 1):
+		for k in range(-2, 3):
+			var i := Gen.idx(x, y + k)
+			if k <= 0 or m.nat_pre[i] < WET:       # water or clay at the foot stays
+				m.nat_pre[i] = 0
+				m.lv[i] = l + (1 if k < 0 else 0)
+		m.ramp[Gen.idx(x, y)] = 1
+		m.surf[Gen.idx(x, y)] = PLAZA
+
 ## Where a road meets the next terrace it goes up it: a slope three to five
 ## tiles wide, so that nobody walks round to find one.
 static func slopes(m: Dictionary):
