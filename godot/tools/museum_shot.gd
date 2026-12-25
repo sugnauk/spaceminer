@@ -45,6 +45,8 @@ func _process(_dt: float) -> bool:
 		for c in root.find_children("*", "CanvasLayer", true, false):
 			if not c.is_ancestor_of(node):
 				c.visible = false
+		if node.decor_ui.get("deco_btn") != null:
+			node.decor_ui.deco_btn.modulate.a = 0.0
 	if frame >= 60:
 		var r: Dictionary = node.first_room("museum")
 		node.player.p = node.at(r, 26.5, 6.6)

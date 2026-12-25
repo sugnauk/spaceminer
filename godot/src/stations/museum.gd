@@ -137,7 +137,7 @@ func draw(v):
 	if room.visible_at(stage_p, 260.0, 90.0):
 		for i in range(SECTIONS):
 			var j = v.sprite("vx_mu_bone_%d" % i)
-			var tint := Color(0, 0, 0, 1) if bones.has(i) else v.energy(Color(0.35, 0.85, 1.0).darkened(0.12 + 0.08 * sin(t * 1.6))) as Color
+			var tint := Color(0, 0, 0, 1) if bones.has(i) else v.energy(Color(0.35, 0.85, 1.0).darkened(0.52 + 0.06 * sin(t * 1.6))) as Color
 			v.put("vx_mu_bone_%d" % i, stage_p + Vector2(float(j.get("mid", 0.0)) * V * STAGE_K, 0), 0.0, STAGE_K, tint, 5.0 * V * STAGE_K, stage_p.y + 30.0)
 		v.add_light(stage_p + Vector2(-90, 60), 90.0, 220.0, Color(1.0, 0.94, 0.86), 0.28)
 		v.add_light(stage_p + Vector2(90, 60), 90.0, 220.0, Color(1.0, 0.94, 0.86), 0.28)
