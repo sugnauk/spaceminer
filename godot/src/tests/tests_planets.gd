@@ -776,7 +776,7 @@ func test_outpost_town():
 				for x in range(5, Gen.W - 5):
 					for d in [Vector2i(1, 0), Vector2i(0, 1)]:
 						var t := Vector2i(x, y)
-						if int(m.surf[Gen.idx(x, y)]) == Gen.SURF_PLAZA and int(m.surf[Gen.idx(x + d.x, y + d.y)]) == Gen.SURF_PLAZA and not Gen._walk_step(m, t, t + d):
+						if int(m.surf[Gen.idx(x, y)]) == Gen.SURF_PLAZA and int(m.surf[Gen.idx(x + d.x, y + d.y)]) == Gen.SURF_PLAZA and m.lv[Gen.idx(x, y)] != m.lv[Gen.idx(x + d.x, y + d.y)] and not Gen._walk_step(m, t, t + d):
 							over += 1
 			ok(over == 0, "Driftbone: no road runs over a cliff (%d tiles do)" % over)
 		for i in m.span:
