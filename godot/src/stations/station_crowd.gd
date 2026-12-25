@@ -637,13 +637,11 @@ func _spot_for(n: Dictionary, want: String) -> Dictionary:
 		for s in n.haunt:
 			if s.taken == null:
 				return s
-	var s := _free_spot(int(n.fl), want, people(n))
-	if n.has("errand") and not s.is_empty():      # a captain goes to one of the nearer ones
-		for _k in range(3):
-			var o := _free_spot(int(n.fl), want, people(n))
-			if not o.is_empty() and (o.p as Vector2).distance_squared_to(n.p) < (s.p as Vector2).distance_squared_to(n.p) and (o.p as Vector2).distance_to(n.p) > 60.0:
-				s = o
-	return s
+	if n.has("errand"):              # a captain goes on to one of the nearer ones
+		var l: Array = room.spots[int(n.fl)].filter(func(s): return str(s.kind) == want and s.taken == null and (s.p as Vector2).distance_to(n.p) > 60.0)
+		l.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(n.p) < (b.p as Vector2).distance_squared_to(n.p))
+		return l[or_rng.randi() % mini(6, l.size())] if not l.is_empty() else {}
+	return _free_spot(int(n.fl), want, people(n))
 
 ## The seats round here are the ones they go back to.
 func stay_in(n: Dictionary, near: Vector2, kinds := ["sit", "lean", "watch"]):
