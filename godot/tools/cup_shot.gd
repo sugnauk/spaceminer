@@ -1,0 +1,119 @@
+extends SceneTree
+## Dev tool: stills of the Broadside cups (broadside/cup*.gd) in the game.
+##   xvfb-run -a godot --path godot --fixed-fps 20 -s res://tools/cup_shot.gd -- out_dir stop ...
+## Stops: board (before you sit down), next (your second match), take (choose a
+## card), top (the last match), won, out, match (at the table), deck, map.
+## cup=dock|lanes|captains, at=<system key>, rounds=<won before the deck is drawn>.
+
+var game: Node
+var frame := 0
+var out := "/tmp"
+var key := "kepler"
+var kind := "lanes"
+var rounds := 0
+var stops: Array = []
+var i := -1
+var since := 0
+var over: CanvasLayer
+
+func _initialize():
+	var args := OS.get_cmdline_user_args()
+	out = args[0]
+	for a in args.slice(1):
+		if a.begins_with("at="):
+			key = a.substr(3)
+		elif a.begins_with("cup="):
+			kind = a.substr(4)
+		elif a.begins_with("rounds="):
+			rounds = int(a.substr(7))
+		elif not a.begins_with("--"):
+			stops.append(a)
+	root.size = Vector2i(320, 180)
+	var main: Node = load("res://main.tscn").instantiate()
+	root.add_child(main)
+	game = main if main.get("S") != null else main.get_child(0)
+
+func _start():
+	var g = game
+	if g.ui.get("front") != null:
+		g.ui.front.visible = false
+	g.ui.menu = false
+	g.S = g.new_state(true)
+	g.rebuild_all()
+	var si: int = g.db.system_by_key(key)
+	g.S.current = g.universe.station_planet(si)
+	g.rocks.ensure(int(g.S.current))
+	root.size = Vector2i(1600, 900)
+
+func _win(n: int, leave := false):
+	var cup = game.broadside.cup
+	for q in range(n):
+		cup.played(0)
+		if not leave or q < n - 1:
+			cup.take(0)
+
+func _go(s: String):
+	var g = game
+	var cup = g.broadside.cup
+	if over != null:
+		over.queue_free()
+	over = CanvasLayer.new()
+	over.layer = 90
+	root.add_child(over)
+	g.S.credits = 5000.0
+	g.S.broadside.on = false
+	cup.plan(kind, g.db.system_by_key(key), 0.0, 14)
+	cup.cur().told = 2
+	if s != "board":
+		cup.enter()
+	var n: int = {"next": 1, "take": 1, "top": int(cup.kind().wins) - 1, "won": int(cup.kind().wins), "deck": rounds}.get(s, 0)
+	_win(n, s == "take")
+	if s == "out":
+		cup.played(1)
+	if s == "deck":
+		if g.exchange.node != null:
+			g.exchange._unmount()
+		var wi := int(g.S.current)
+		g.exchange._swap(g.exchange.SCENE, {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.db.system_of(wi))})
+		var room = g.exchange.node
+		room.player.p = room.cup.c + Vector2(0, 66)
+		room.player.face = -PI * 0.5
+		return
+	if s == "map":
+		if g.exchange.node != null:
+			g.exchange._unmount()
+		g.visible = true
+		g.ui.visible = true
+		g.ui.open("map")
+		return
+	var b = load("res://src/broadside/board.gd").new(g, null)
+	b.at_cup = true
+	over.add_child(b)
+	if s == "match":
+		b.deal(cup.foe(), str(cup.cur().deck), 0, cup.deal_seed(), int(cup.cur().n))
+
+func _process(_dt: float) -> bool:
+	frame += 1
+	if frame == 3:
+		game.visible = false
+	if frame == 20:
+		_start()
+	if frame < 30:
+		RenderingServer.render_loop_enabled = false      # slow without a graphics card
+		return false
+	since += 1
+	var end := 90 if i >= 0 and i < stops.size() and stops[i] == "match" else 14
+	RenderingServer.render_loop_enabled = since >= end - 6
+	if i >= 0 and i < stops.size() and stops[i] == "deck":
+		game.exchange.node.cam = game.exchange.node.cup.c + Vector2(0, -14)
+	if i >= 0 and since == end:
+		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, kind, stops[i]])
+		print("saved ", stops[i])
+	if i < 0 or since > end:
+		i += 1
+		since = 0
+		if i >= stops.size():
+			OS.kill(OS.get_process_id())
+			return true
+		_go(stops[i])
+	return false

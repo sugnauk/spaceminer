@@ -1659,6 +1659,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	time += dt
 	S.play_time = float(S.play_time) + dt
 	festivals.step(dt)
+	broadside.cup.step(dt)
 	deep.tick(dt)
 	dhunts.look()
 	if deep.inside():

@@ -23,6 +23,8 @@ func _init(board):
 	if b.host != "" and who != b.host:
 		who = b.host
 		deck = str(People.who(who).decks[0])
+	if not People.LIST.has(who):     # last played at a cup
+		who = "pip"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 func _draw():

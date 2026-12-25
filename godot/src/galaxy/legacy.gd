@@ -577,6 +577,7 @@ func gossip(si: int) -> Array:
 				continue
 			out.append({"line": fill(str(l[0]), d), "back": fill(str(l[1]), d), "tone": tone, "k": str(d.k), "v": v})
 	out.append_array(g.festivals.gossip(si))
+	out.append_array(g.broadside.cup.gossip(si))
 	out.sort_custom(func(a, b): return float(a.v) > float(b.v))
 	return out
 

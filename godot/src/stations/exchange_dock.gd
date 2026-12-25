@@ -882,6 +882,7 @@ func _swap(path: String, opts: Dictionary):
 	stage.add_child(node)
 	if path == SCENE and not opts.has("festival_dim"):
 		g.festivals.dock(opts)
+		g.broadside.cup.dock(opts)
 	node.setup(g, opts)
 	Air.mount(g, node)
 	if opts.has("mother"):
