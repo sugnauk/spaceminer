@@ -64,7 +64,7 @@ const HELMET_AIR := 60.0
 const BREATH := 5.0
 const GASP := 2.0                # health a second without air
 const HURT_MAX := 0.6            # the ship itself never takes more of your health than this
-const ROOMS := {"bridge": "Bridge", "hab": "Crew quarters", "cargo": "Hold", "bay": "Shuttle bay", "engine": "Engine room", "med": "Med bay", "crew": "Crew bay", "cell": "Brig", "hall": "Cabin"}
+const ROOMS := {"bridge": "Bridge", "hab": "Crew quarters", "cargo": "Hold", "bay": "Shuttle bay", "engine": "Engine room", "med": "Med bay", "crew": "Crew bay", "cell": "Brig", "hall": "Cabin", "magazine": "Magazine"}
 
 const RED := Color("#ff6b4a")
 const AMBER := Color("#ffb347")

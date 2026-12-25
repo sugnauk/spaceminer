@@ -168,7 +168,7 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 	if ship.shaped:
 		var r1 := 0                     # (the nose too: its own glass stands there)
 		for r in range(1, ship.deck + 1):
-			if r == ship.deck or int(ship.rows[r][0]) != int(ship.rows[r1][0]):
+			if r == ship.deck or int(ship.rows[r][0]) != int(ship.rows[r1][0]) or int(ship.rows[r][1]) != int(ship.rows[r1][1]):
 				var c0 := int(ship.rows[r1][0])
 				holes.append(texels(Rect2(ship.tile(c0, r1), Vector2(int(ship.rows[r1][1]) + 1 - c0, r - r1) * ship.T).grow(u * float(wall_w)), s, u))
 				r1 = r

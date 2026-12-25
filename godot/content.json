@@ -4859,7 +4859,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Mining fortress",
-   "price": 5050000,
+   "price": 4750000,
    "hp": 8.0,
    "shield": 7.0,
    "regen": 1.4,
@@ -4890,7 +4890,7 @@
    "color": "#f2c230",
    "desc": "Optimus x WarTech star-fort: four L turrets round a pair of drills.",
    "value": 1100000,
-   "hours": 25.4
+   "hours": 23.9
   },
   {
    "key": "monarch",
@@ -4899,7 +4899,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Carrier",
-   "price": 5950000,
+   "price": 5400000,
    "hp": 6.5,
    "shield": 6.5,
    "regen": 1.1,
@@ -4927,7 +4927,7 @@
    "color": "#d8b25a",
    "desc": "Corvane carrier with launch bays for ten drones.",
    "value": 1400000,
-   "hours": 30.0
+   "hours": 27.2
   },
   {
    "key": "eclipse",
@@ -6924,7 +6924,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Core-drilling miner",
-   "price": 4700000,
+   "price": 4500000,
    "hp": 7.0,
    "shield": 5.6,
    "regen": 1.1,
@@ -6955,7 +6955,7 @@
    "color": "#f2c230",
    "desc": "Optimus drill rig. It takes hold of an asteroid with both arms and does not let go until the middle is gone.",
    "value": 1000000,
-   "hours": 23.8
+   "hours": 22.8
   },
   {
    "key": "kingfisher",
@@ -7183,7 +7183,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Heavy lifter",
-   "price": 4450000,
+   "price": 4350000,
    "hp": 7.0,
    "shield": 5.4,
    "regen": 0.9,
@@ -7212,7 +7212,7 @@
    "color": "#7fc268",
    "desc": "Atlas heavy lifter: eight tanks the size of houses, held on by arms the size of ships.",
    "value": 920000,
-   "hours": 22.6
+   "hours": 21.9
   },
   {
    "key": "limpet",
@@ -7744,7 +7744,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Stealth battleship",
-   "price": 5950000,
+   "price": 5400000,
    "hp": 6.4,
    "shield": 6.2,
    "regen": 1.2,
@@ -7774,7 +7774,7 @@
    "color": "#9a6cff",
    "desc": "The largest ship Umbra will not confirm. Four L guns, eight flush hatches and a hold of silence.",
    "value": 1400000,
-   "hours": 30.0
+   "hours": 27.2
   },
   {
    "key": "buckler",
@@ -7857,7 +7857,7 @@
    "cls": "XL",
    "tier": 4,
    "role": "Battleship",
-   "price": 5800000,
+   "price": 5300000,
    "hp": 8.2,
    "shield": 6.0,
    "regen": 1.1,
@@ -7889,7 +7889,86 @@
    "color": "#c8323a",
    "desc": "WarTech battleship shaped like the thing it is named after: a long blade, two XL guns and a bridge where the hand would go.",
    "value": 1350000,
-   "hours": 29.2
+   "hours": 26.7
+  },
+  {
+   "key": "margrave",
+   "name": "Margrave",
+   "brand": "Corvane Systems",
+   "cls": "XL",
+   "tier": 4,
+   "role": "Dreadnought",
+   "price": 5950000,
+   "hp": 7.6,
+   "shield": 7.4,
+   "regen": 1.1,
+   "cargo": 150,
+   "spd": 0.85,
+   "mass": 86,
+   "thrust": 3.7,
+   "turn": 1.1,
+   "mining": 0.6,
+   "tractor": 0.8,
+   "scan": 1.3,
+   "fuel": 1.3,
+   "guns": [
+    "XL"
+   ],
+   "turrets": [
+    "L",
+    "L",
+    "M",
+    "M"
+   ],
+   "mounts": 3,
+   "drones": 4,
+   "cool": 2.4,
+   "energy": 3.2,
+   "gear": "Long gun down the keel; two drone bays",
+   "deck_w": 0.4,
+   "color": "#d8b25a",
+   "desc": "Corvane dreadnought: a dagger of stacked decks built round one gun as long as most ships. Four turrets see to everything the gun is not pointed at.",
+   "value": 1650000,
+   "hours": 30.0
+  },
+  {
+   "key": "turbot",
+   "name": "Turbot",
+   "brand": "Tidewright Yards",
+   "cls": "M",
+   "tier": 2,
+   "role": "Smuggler",
+   "price": 260000,
+   "hp": 2.6,
+   "shield": 2.2,
+   "regen": 1.1,
+   "cargo": 95,
+   "spd": 1.3,
+   "mass": 26,
+   "thrust": 2.9,
+   "turn": 4.0,
+   "mining": 0.6,
+   "tractor": 1.1,
+   "scan": 1.1,
+   "fuel": 1.3,
+   "guns": [
+    "M",
+    "M"
+   ],
+   "turrets": [
+    "M"
+   ],
+   "mounts": 2,
+   "drones": 0,
+   "cool": 1.3,
+   "energy": 1.35,
+   "gear": "Hidden hold (14) that scans can't see; three containers on the rim",
+   "hidden": 14,
+   "deck_w": 0.4,
+   "color": "#2fc3ae",
+   "desc": "Tidewright runabout with too much engine: a flat round hull, two stubby prongs, a cockpit hung out on the side and a hold the paperwork leaves out.",
+   "value": 185000,
+   "hours": 4.0
   }
  ],
  "UNITS": [
@@ -10913,6 +10992,20 @@
    "title": "WarTech Claymore",
    "text": "Two hands to swing, the yard says, meaning two crews. The command deck sits where the grip would be, and looks down the whole length of the blade.",
    "hint": "Own or inspect the Claymore."
+  },
+  {
+   "key": "ship_margrave",
+   "cat": "ships",
+   "title": "Corvane Margrave",
+   "text": "The gun came first. Corvane then asked how much ship it would take to point it, and the answer had a chapel, a ballroom and four turrets.",
+   "hint": "Own or inspect the Margrave."
+  },
+  {
+   "key": "ship_turbot",
+   "cat": "ships",
+   "title": "Tidewright Turbot",
+   "text": "Flat, round and hard to pick up, like the fish. Every Turbot has made some famous run in record time, and no two pilots agree which.",
+   "hint": "Own or inspect the Turbot."
   },
   {
    "key": "sys_kepler",

@@ -318,7 +318,10 @@ LAID = {"merlin": 9, "goshawk": 12, "gyrfalcon": 17, "buckler": 9, "mace": 13, "
 # what they carry stays inside: no pods)
 # pads drawn for the turrets of a hull without moving parts (px; the others
 # have theirs in ship_parts.PADS)
-PADS = {"goshawk": [(-18, 0)], "claymore": [(-16.4, 24.6), (-16.4, -24.6), (-63.2, 24.6), (-63.2, -24.6)]}
+PADS = {"goshawk": [(-18, 0)], "claymore": [(-16.4, 24.6), (-16.4, -24.6), (-63.2, 24.6), (-63.2, -24.6)],
+        "margrave": [(12, 24), (12, -24), (-21.9, 33), (-21.9, -33)], "turbot": [(-6, 0)]}
+# a hull drawn round its one gun: nothing more is bolted on for it
+DRAWN = ("margrave",)
 
 
 def hull_needs():
@@ -361,12 +364,14 @@ def write_mounts(only=()):
             found["fit_gun"] = [on_top(hmap, x - LAID[key], y) for x, y, *_ in man["anchors"]["muzzle"][:len(need["guns"])]]
             found.pop("fit_rad", None)
             man["anchors"].pop("cargo", None)
+        if key in DRAWN:
+            found.pop("fit_gun", None)
         if key in PADS:
             found["fit_turret"] = [on_top(hmap, x, y) for x, y in PADS[key]]
         man["anchors"].update(found)
         with open(path, "w") as f:
             json.dump(man, f, indent=1)
-        short = len(found.get("fit_gun", [])) < len(need["guns"]) or len(found.get("fit_turret", [])) < len(need["turrets"])
+        short = key not in DRAWN and len(found.get("fit_gun", [])) < len(need["guns"]) or len(found.get("fit_turret", [])) < len(need["turrets"])
         print("%-24s %s%s" % (name, {k: len(a) for k, a in found.items()}, "  SHORT" if short else ""))
     import rcs                   # and the steering jets on the same hulls
     names = [n for n in rcs.ships() if n.startswith("vx_ship_") and (not only or n in only)]

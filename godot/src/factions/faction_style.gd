@@ -119,10 +119,10 @@ const BOUGHT := {
 	"concord": {
 		"fighter": ["", "halyard", "mistral", "vesper", "merlin"], "interceptor": ["", "starling", "halyard"],
 		"gunship": ["", "flint", "consul"], "corvette": ["", "consul", "strix", "aurelia", "goshawk"],
-		"frigate": ["", "castellan", "duskwing"], "destroyer": ["", "seneschal", "", "nocturne"], "cruiser": ["", "palatine", "cormorant", "gyrfalcon"]},
+		"frigate": ["", "castellan", "duskwing"], "destroyer": ["", "seneschal", "", "nocturne"], "cruiser": ["", "palatine", "cormorant", "gyrfalcon", "margrave"]},
 	"rust": {
 		"fighter": ["", "limpet", "barnacle"], "interceptor": ["", "cuttle", "badger"], "gunship": ["", "scrapjaw", "drover"],
-		"corvette": ["", "mattock", "bullock"], "frigate": ["", "percheron", "floe"],
+		"corvette": ["", "mattock", "bullock", "turbot"], "frigate": ["", "percheron", "floe"],
 		"destroyer": ["", "stevedore", "teamster", "dredger"], "cruiser": ["", "dragline", "clydesdale"]},
 	"you": {
 		"fighter": ["", "kestrel", "partisan", "sparrow", "buckler"], "interceptor": ["", "talon", "swift", "stiletto"],

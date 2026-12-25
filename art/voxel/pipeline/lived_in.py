@@ -45,7 +45,7 @@ BRAND = {
     "drover": "atlas", "bullock": "atlas", "percheron": "atlas", "dray": "atlas", "teamster": "atlas", "clydesdale": "atlas",
     "pilgrim": "corvane", "tender": "corvane", "monarch": "corvane",
     "badger": "optimus", "quarryman": "optimus", "mattock": "optimus", "dragline": "optimus", "cauldron": "optimus", "derrick": "optimus",
-    "halyard": "corvane", "castellan": "corvane", "consul": "corvane", "chamberlain": "corvane", "seneschal": "corvane", "palatine": "corvane",
+    "halyard": "corvane", "castellan": "corvane", "consul": "corvane", "chamberlain": "corvane", "seneschal": "corvane", "palatine": "corvane", "margrave": "corvane",
     "wraith": "umbra", "ghostrunner": "umbra", "nightjar": "umbra", "vesper": "umbra",
     "merlin": "umbra", "goshawk": "umbra", "gyrfalcon": "umbra",
 }
