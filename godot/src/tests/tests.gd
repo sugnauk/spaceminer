@@ -162,6 +162,7 @@ const GROUPS := {
 	"nav": "res://src/tests/tests_nav.gd",
 	"puzzles": "res://src/tests/tests_puzzles.gd",
 	"broadside": "res://src/tests/tests_broadside.gd",
+	"cups": "res://src/tests/tests_cup.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"dens": "res://src/tests/tests_dens.gd",

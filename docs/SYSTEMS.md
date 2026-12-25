@@ -592,6 +592,15 @@ The second peaceful people: broad, green, leaves for hair (stage 2 of 4: people,
 - Tests: group `thessil`. Stills: `kith_shot.gd -- out_dir sow rounds herd blight glasshouse glasshouse:gifts sprig bloom`, the last four one per run.
 - Quarter test: `tools/test.sh rework.test_oruun_quarter`. Shots of every kind of dress with `looks_sheet.gd -- out.png oruun`.
 
+### Broadside cups
+
+- `broadside/cup.gd` (`g.broadside.cup`, saved in `S.broadside.cup`): one cup at a time, `KINDS` dock, lanes, captains (2, 3, 4 wins in a row; winning one opens the next). The calendar works like the festivals' (`NOTICE`, `LAST`, `GAP`, `place()`, `fits()`), and a cup and a festival never share a deck. Once you have paid (`cur().in`) it stays until you are out or have taken your last card; nothing is cleared away while you stand on the deck (`here()`).
+- `round_(i)` is who plays in round i, in pairs; `rounds[i]` who came through. The others' matches are decided by `chance()` when yours is counted. `played(winner)` is called by `table.gd count()` only, so it doesn't matter which table the match is finished at; a level match is dealt again (`deal_seed()`), resigning is losing.
+- The match is an ordinary one with `for_cup` = the cup's `n`: `table.in_cup()`, `board.cup_match`. `board.at_cup` is the table on the cup's deck, which opens `cup_page.gd` instead of the setup page.
+- The deck: `exchange_dock.gd _swap()` asks `cup.dock(opts)`, `station_deck.gd` builds `cup_deck.gd` on the square a festival would take. `refresh()` follows the cup: who sits where, faces on the board, and the ships of light (your own match when you got up from one).
+- Trophies are `decor.gd` rows from `Cup.rows()` (`cat` "cup", given, never sold). The Champion edition is `"cup"` in `album.gd`, given by `cup.gd` only.
+- Newcomers who only play at cups: `People.CUP`. A new cup: a row in `KINDS`, `ORDER` and `DECOR`, and a trophy in `cup.py`.
+
 ### Festivals
 
 - `stations/festivals.gd` (`g.festivals`, store `festivals`) holds one at a time, Song Night (Oruun) and The Bloom (Thessil) by turns: `NOTICE` ahead by news, call and galaxy map, then `LAST`, then `GAP`. `fits()` says which stations can have one (no Swarm, no den, no tube deck), `TURNS` keeps them moving. `phase()`, `at(si)`, `at_world(wi)` answer "is it on, and here?".

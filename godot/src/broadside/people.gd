@@ -33,6 +33,25 @@ const LIST := {
 		"hello": "I've been waiting for somebody to sit there.", "ahead": "You have three turns to change my mind.", "behind": "Ah. Finally.", "sink": "One less light in the sky.",
 		"big": "I was saving those.", "won": "You're close. Come back.", "lost": "Forty years, and you do that. Again.", "even": "Neither of us. I can live with that."},
 }
+## Those you only meet at a cup (cup.gd).
+const CUP := {
+	"ines": {"folk": "pilot", "name": "Ines Darro", "job": "Ferry captain", "level": "casual", "way": "even", "face": 10, "decks": ["frontier", "galactic"], "most": 0,
+		"about": "Thirty years on the same ferry. Plays the way she docks: slowly, and right up against you.",
+		"hello": "I have a crossing in an hour. Let's see.", "ahead": "Mind the gap.", "behind": "We may be running late.", "sink": "Everybody off.",
+		"big": "Full boat.", "won": "On time, for once.", "lost": "Well sailed. I'll tell the passengers.", "even": "We've arrived together."},
+	"benno": {"folk": "jacket", "name": "Benno Hark", "job": "Won the Dockside three times", "level": "regular", "way": "raider", "face": 11, "decks": ["outlaw", "industrial"], "most": 0,
+		"about": "Has won the Dockside three times and will mention it. Goes for the nearest ship and keeps going.",
+		"hello": "Three times. Just so you know.", "ahead": "This is how I won the second one.", "behind": "This is how I nearly lost the third.", "sink": "Next!",
+		"big": "I practised that one.", "won": "They'll need a bigger plate.", "lost": "It's still three times.", "even": "Nobody counts draws."},
+	"auric": {"folk": "coat", "name": "Auric Sane", "job": "Ship auctioneer", "level": "veteran", "way": "merchant", "face": 13 + 11, "decks": ["legends", "galactic"], "most": 0,
+		"about": "Knows what every ship on the table is worth, and what you will pay to keep it.",
+		"hello": "Shall we open the bidding?", "ahead": "Going once.", "behind": "A strong bid. I respect it.", "sink": "Sold.",
+		"big": "I'll take the whole lot.", "won": "Going, going, gone.", "lost": "To the captain opposite. Congratulations.", "even": "No sale today."},
+	"vesper": {"folk": "officer", "name": "Vesper Dane", "job": "Champion of the lanes", "level": "master", "way": "legend", "face": 3 * 13 + 11, "decks": ["admiralty", "legends"], "most": 0,
+		"about": "Never looks at the table. Looks at you, and plays what you were afraid of.",
+		"hello": "I watched all your matches. All of them.", "ahead": "You did this in the first round, too.", "behind": "That one was new.", "sink": "You liked that ship.",
+		"big": "I've been wanting to show you these.", "won": "Come back. I mean it.", "lost": "There it is. Take good care of it.", "even": "Again. Right now."},
+}
 const TEACHER := {"name": "Pip Arlo", "job": "Dock hand", "level": "casual", "way": "even", "face": 9}
 
 ## Who sits at a great station's table, by the system's key: always the same one.
@@ -45,4 +64,4 @@ static func host(key: String) -> String:
 	return ["oda", "sable", "tamsin", "scan", "pip"][absi(hash(key)) % 5]
 
 static func who(id: String) -> Dictionary:
-	return LIST.get(id, LIST.pip)
+	return LIST.get(id, CUP.get(id, LIST.pip))

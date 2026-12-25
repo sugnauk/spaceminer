@@ -197,7 +197,7 @@ func place() -> int:
 	var best := -1
 	var cost := INF
 	for si in range(g.db.systems.size()):
-		if g.intel.level(si) < 1 or not fits(si):
+		if g.intel.level(si) < 1 or not fits(si) or g.broadside.cup.text(si) != "":      # a cup has the deck
 			continue
 		var d := reach(si)
 		if d > FAR:
