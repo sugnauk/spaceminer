@@ -6012,7 +6012,7 @@ func test_decor():
 	var lo := 1e9
 	var hi := 0.0
 	for k in d.CATALOGUE:
-		if str(d.CATALOGUE[k].cat) == "find":      # from inside big rocks, never sold
+		if str(d.CATALOGUE[k].cat) == "find" or d.CATALOGUE[k].get("prize", false):      # from inside big rocks, or a festival's thanks: never sold
 			ok(d.buy_lock(k) != "", "%s cannot be bought" % k)
 		else:
 			lo = minf(lo, d.price(k))
