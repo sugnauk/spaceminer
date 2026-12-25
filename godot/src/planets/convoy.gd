@@ -190,7 +190,7 @@ func _push(c: Dictionary):
 	if deck.is_empty() and inside(c, h.me(), 6.0):
 		var hard := float(c.sp) > 20.0
 		s.player.p = _aside(c, h.me())
-		if hard and float(s.player.roll) <= 0.0 and float(c.get("bump", 0.0)) <= 0.0:
+		if hard and float(c.get("bump", 0.0)) <= 0.0 and not s.rolls.dodged():
 			c.bump = 1.0
 			s.hurt_player(16.0, c.p, true)
 

@@ -407,6 +407,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - ground
 - gait
 - tumble (the dodge roll: a person's whole stack of models turned over)
+- rolls (what the dodge roll does: safe time, getting up, armour weight, clean rolls that pay, heavy rolls that knock people down)
 - acts (action poses and voxel effects on foot: loot, free, hack, cut, mine, heal, fight)
 - gun_data (`WEAPONS`: every gun; `HOUSES`: which gun shop sells which)
 - gun_mods → `gmods` (attachments: `MODS`, what they do, fitting, putting them on a gun's model)

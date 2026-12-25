@@ -622,10 +622,6 @@ func _lying(dt: float):
 func quick() -> bool:
 	return beast.has_method("again") and fighting()
 
-## Time holds back after a close dodge.
-func slow(dt: float) -> float:
-	return beast.brain.slow(dt) if beast.has_method("again") else dt
-
 ## How hard the storm over this place blows, or -1: the country's own weather.
 func rain() -> float:
 	return beast.storm if rocky else -1.0
@@ -830,7 +826,7 @@ func blast(p: Vector2, r: float, dmg: float):
 ## A blow on everybody within r of p. k: share of what it hits for.
 func blow(p: Vector2, r: float, dmg: float) -> bool:
 	var hit := false
-	if not sc.dead and not hold() and float(sc.player.roll) <= 0.0 and sc.player.p.distance_to(p) < r:
+	if not sc.dead and not hold() and sc.player.p.distance_to(p) < r and not sc.rolls.dodged():
 		sc.hurt_player(dmg, p, true)
 		shove(sc.player, p, 26.0)
 		hit = true
