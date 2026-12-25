@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.347.1 (2026-12-25)
+
+- The start menu shows again when your last save was made while landed on a planet. It was hidden behind a black screen.
+
 ## v0.347.0 (2026-12-25)
 
 - Paths at the older planet outposts now have steps wherever they meet a cliff, so you no longer walk along a road and end up at a drop.
