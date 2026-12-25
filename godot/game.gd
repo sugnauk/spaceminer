@@ -806,7 +806,7 @@ func _ready():
 			zoom_target = zoom
 	for i in range(args.size()):
 		if args[i] == "--craft-demo":
-			# dev: a stocked bench for screenshots (-- --demo --craft-demo [--bench KEY] [--card level|tier])
+			# dev: a stocked bench for screenshots (-- --demo --craft-demo [--bench KEY] [--card tier])
 			for k in range(db.res_count):
 				if not db.is_money(k):
 					S.stock[k] = 0 if db.tier(k) >= 4 else (60 if db.tier(k) <= 2 else 14)
@@ -826,9 +826,7 @@ func _ready():
 		if args[i] == "--bench" and i + 1 < args.size():
 			ui.open.call_deferred("refine")
 		if args[i] == "--card" and i + 1 < args.size():
-			if args[i + 1] == "level":
-				goals.add_xp(goals.xp_need(int(goals.state().level)) - float(goals.state().xp) + 5.0)
-			else:
+			if args[i + 1] == "tier":
 				goals.state().tiers.erase("3")
 		if args[i] == "--demo":
 			demo()

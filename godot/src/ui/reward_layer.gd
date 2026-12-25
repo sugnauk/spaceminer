@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Reward and crafting layer, above the HUD (its own CanvasLayer):
-## - level-up, new-recipe and new-tier cards (the HUD kit's reward card,
+## - new-recipe and new-tier cards (the HUD kit's reward card,
 ##   hud_kit.gd) with a burst of rays;
 ## - reward toasts, which go into the one notification stack (ui.notify).
 ## v0.28: the fallback MiniTracker is gone; the visor's objective tracker
@@ -78,37 +78,25 @@ func show_card(c: Dictionary):
 	if kind in ["debrief", "failed"]:
 		show_debrief(c)
 		return
-	var k := Kit.Card.new(g.ui, "reward", 340.0, Style.ACCENT if kind == "level" else Style.CYAN)
+	var k := Kit.Card.new(g.ui, "reward", 340.0, Style.CYAN)
 	card = k
-	var cap: String = {"level": "CORPORATION", "recipe": "NEW RECIPE", "tier": "CRAFTING"}.get(kind, "")
+	var cap: String = {"recipe": "NEW RECIPE", "tier": "CRAFTING"}.get(kind, "")
 	k.set_text(cap, str(c.title), "")
-	k.title.add_theme_font_size_override("font_size", 34 if kind == "level" else 22)
+	k.title.add_theme_font_size_override("font_size", 22)
 	k.title.add_theme_color_override("font_outline_color", Color(1.0, 0.55, 0.15, 0.6))
 	k.title.add_theme_constant_override("outline_size", 6)
-	if kind == "level":
-		var r: Dictionary = c.reward
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 8)
-		row.add_child(chip("+" + g.fmt(float(r.credits)) + " CR", "credits"))
-		k.box.add_child(row)
-		k.box.move_child(row, k.body.get_index())
-		k.body.text = str(c.next)
-		k.body.add_theme_color_override("font_color", Style.DIM)
-	else:
-		k.body.text = str(c.get("body", ""))
-		k.body.add_theme_color_override("font_color", Style.CYAN)
+	k.body.text = str(c.get("body", ""))
+	k.body.add_theme_color_override("font_color", Style.CYAN)
 	k.body.visible = k.body.text != ""
-	if kind != "level":
-		k.add_button("OPEN CRAFT", func():
-			g.ui.open("craft_bench")
-			close_card(), true)
+	k.add_button("OPEN CRAFT", func():
+		g.ui.open("craft_bench")
+		close_card(), true)
 	k.add_button("CONTINUE", func(): close_card())
 	root.add_child(card)
 	place_center(card)
-	card_t = 5.0 if kind == "level" else 4.5
+	card_t = 4.5
 	burst.t = 0.0
-	burst.col = Style.ACCENT if kind == "level" else Style.CYAN
+	burst.col = Style.CYAN
 	burst.center = card.position + card.size * 0.5
 	burst.visible = true
 	if not g.smoke:

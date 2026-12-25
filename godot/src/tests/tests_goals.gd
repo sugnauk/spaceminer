@@ -1,7 +1,7 @@
 extends RefCounted
 ## Crafting and progression checks: money ores versus crafting materials,
 ## the crafting bench, craft-only gear, upgrade materials, goals and "Make it"
-## orders, corporation levels and save compatibility. Run by tests.gd.
+## orders and save compatibility. Run by tests.gd.
 
 var g
 var t      # tests.gd harness (ok, fresh, step)
@@ -15,7 +15,7 @@ func ok(c: bool, what: String):
 
 func suites() -> Array:
 	return [test_split, test_material_trade, test_round_trip, test_output_export, test_local_cost, test_bench, test_grid_match, test_craft_gear, test_upgrade_mats, test_ship_marks, test_upgrade_refund, test_sustained,
-		test_goal_plan, test_make_it, test_corp_level, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_folding_wings, test_steering_jets]
+		test_goal_plan, test_make_it, test_tiers, test_save_compat, test_only_miners_mine, test_diggers, test_ship_parts, test_parts_leave_hull, test_folding_wings, test_steering_jets]
 
 func run_all():
 	for s in suites():
@@ -284,11 +284,9 @@ func test_bench():
 	ok(g.goals.craft_lock(st) != "", "steel needs its schematics")
 	g.S.plans["steel"] = true
 	ok(g.goals.craft_lock(st) == "", "the schematics unlock it")
-	var xp0 := float(g.goals.state().xp) + float(g.goals.state().level) * 1e6
 	g.S.stock[ri] = 4
 	g.S.stock[idx("Nickel")] = 4
 	ok(g.goals.craft("r_steel", 1) == 1, "steel crafted at the bench")
-	ok(float(g.goals.state().xp) + float(g.goals.state().level) * 1e6 > xp0, "crafting earns XP")
 
 func test_grid_match():
 	var c: Dictionary = g.goals.craft_by_key("r_ref_iron")
@@ -517,36 +515,33 @@ func test_make_it():
 	g.S.stock[idx("Copper wire")] = 400
 	ok(str(g.industry.auto_recipe("refinery").get("key", "")) != "wire", "Auto rotates away from piled-up goods")
 
-func test_corp_level():
+func test_tiers():
 	var c: Dictionary = g.goals.state()
-	var lv := int(c.level)
-	var cr := float(g.S.credits)
-	g.goals.add_xp(g.goals.xp_need(lv) + 1.0)
-	ok(int(c.level) == lv + 1, "enough XP levels up")
-	ok(float(g.S.credits) > cr, "a level pays credits")
-	ok(g.goals.xp_need(lv + 1) > g.goals.xp_need(lv), "each level needs more XP")
-	var cl: Dictionary = g.goals.corp_level()
-	ok(int(cl.level) == lv + 1 and float(cl.frac) >= 0.0 and float(cl.frac) < 1.0, "corp_level for the HUD")
 	# tier reveal state seeds silently
 	g.goals.check_tiers()
 	ok(c.has("tiers"), "tiers tracked")
 
 func test_save_compat():
-	# an older save has no corp state: it is created on demand at a fair level
+	# an older save has no corp state: it is created on demand
 	g.S.erase("corp")
 	g.S.earned = 2e5
 	g.S.stock[idx("Gold")] = 10
 	var cr := float(g.S.credits)
 	var c: Dictionary = g.goals.state()
-	ok(int(c.level) > 1, "an older save starts above level 1 (%d)" % int(c.level))
+	ok(c.has("goal") and not c.has("level"), "an older save gets its goals")
 	ok(int(g.S.stock[idx("Gold")]) == 0 and float(g.S.credits) > cr, "money ores in an older stock are cashed in")
 	var path := "user://test_goals.save"
-	g.goals.add_xp(10.0)
-	var lv := int(c.level)
+	# a save from when corporations had levels: they go, the rest stays
+	c.level = 12
+	c.xp = 340.0
+	c.crafted = 7
+	cr = float(g.S.credits)
 	ok(g.saver.save(path), "save with corp state")
 	g.S = g.new_state(true)
 	ok(g.saver.load_game(path), "load")
-	ok(g.S.has("corp") and int(g.S.corp.level) == lv, "corp level survives a save")
+	c = g.goals.state()
+	ok(int(c.crafted) == 7 and not c.has("level") and not c.has("xp"), "an old level is dropped, goals survive")
+	ok(is_equal_approx(float(g.S.credits), cr), "dropping the level costs no credits")
 	for e in ["", ".bak1", ".bak2"]:
 		if FileAccess.file_exists(path + e):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(path + e))

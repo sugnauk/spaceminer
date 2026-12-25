@@ -21,8 +21,6 @@ func discover(i: int, pos: Vector2):
 			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +" + g.fmt(bounty) + " CR", g.db.rarity_color(r), r)
 		else:
 			g.notify("New resource catalogued: " + g.db.res(i).name + " (+" + g.fmt(bounty) + " CR)", g.db.rarity_color(r))
-		if g.goals:
-			g.goals.add_xp(20.0 * (r + 1), pos if not g.smoke else null)
 		var ach := ["", "", "rare", "epic", "legendary", "mythic"]
 		if ach[r] != "":
 			unlock_achievement(ach[r])
@@ -111,13 +109,10 @@ func unlock_achievement(key: String):
 	g.S.achievements[key] = true
 	for a in g.db.data.ACHIEVEMENTS:
 		if a.key == key:
-			# v0.27: tiered achievements pay more XP (bronze 60, silver 150, gold 400)
-			var xp: float = float({"bronze": 60.0, "silver": 150.0, "gold": 400.0}.get(str(a.get("tier", "")), 60.0))
 			var tier: String = str(a.get("tier", "")).capitalize()
 			g.notify("Achievement: " + a.name + (" (" + tier + ")" if tier != "" else ""), Color("#ffb340"))
 			if g.goals:
-				g.goals.add_xp(xp)
-				g.goals.toast("achievement", "Achievement: " + str(a.name), str(a.desc) + " · +%d XP" % int(xp), Color("#ffb340"))
+				g.goals.toast("achievement", "Achievement: " + str(a.name), str(a.desc), Color("#ffb340"))
 			g.audio.play("achievement", Vector2.ZERO)
 
 func units_total() -> int:

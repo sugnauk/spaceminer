@@ -2,8 +2,8 @@ extends RefCounted
 ## Corporation goals and progression: the "next goal" chain (your stations,
 ## contracts and craft orders), crafting plans that
 ## expand a goal into its full recipe tree, "Make it" production orders that
-## steer Auto plants and ore policy behind the goal, and the corporation level
-## (XP from almost everything, with a reward at every level).
+## steer Auto plants and ore policy behind the goal. (Corporation levels and XP
+## were retired: they gated nothing.)
 ##
 ## State lives in S.corp and is created lazily, so older saves load unchanged.
 
@@ -14,10 +14,7 @@ var cache := {}           # goal key -> plan, rebuilt every tick
 var short_set := {}       # res index -> true while the running goal still needs it
 var cards: Array = []     # queued reward cards for reward_layer.gd
 var toasts: Array = []    # queued reward toasts for reward_layer.gd
-var pops: Array = []      # level-ups waiting to be merged into one card
 
-const XP_BASE := 120.0
-const XP_GROWTH := 1.32
 const MAX_GOALS := 6
 
 func _init(game):
@@ -36,21 +33,16 @@ func state() -> Dictionary:
 		cur_t = -1.0
 		streak = {}
 	if not g.S.has("corp"):
-		g.S.corp = {"xp": 0.0, "level": 1, "goal": "", "run": false, "seen": {}, "done": {}, "crafted": 0}
+		g.S.corp = {"goal": "", "run": false, "seen": {}, "done": {}, "crafted": 0}
 		seed_from_save()
+	# saves from before levels were retired
+	g.S.corp.erase("level")
+	g.S.corp.erase("xp")
 	return g.S.corp
 
-## A save from before corp levels starts at a level that matches what it has
-## already achieved (no back-paid rewards), with today's recipes already seen.
+## A save from before goals starts with today's recipes already seen.
 func seed_from_save():
 	var c: Dictionary = g.S.corp
-	var xp := float(g.S.get("earned", 0.0)) / 30.0 + float(g.plans.owned_count() if g.get("plans") != null else 0) * 40.0
-	var lvl := 1
-	while xp >= xp_need(lvl) and lvl < 99:
-		xp -= xp_need(lvl)
-		lvl += 1
-	c.level = lvl
-	c.xp = xp
 	# money ores no longer stay in stock: cash in what an older save holds
 	var cash := 0.0
 	for i in range(g.db.res_count):
@@ -63,66 +55,9 @@ func seed_from_save():
 		for r in g.industry.available_recipes(b):
 			c.seen[r.key] = true
 
-func xp_need(level: int) -> float:
-	return roundf(XP_BASE * pow(XP_GROWTH, level - 1) / 10.0) * 10.0
-
-func corp_level() -> Dictionary:
-	var c := state()
-	var need := xp_need(int(c.level))
-	return {"level": int(c.level), "frac": clampf(float(c.xp) / need, 0.0, 1.0), "xp": float(c.xp), "next": need}
-
-## What the next level pays, in credits.
-## v0.26: once you own a bought ship, never less than LEVEL_MINUTES of play
-## at your rank (payscale.gd), so a level-up still matters as pay rises.
-const LEVEL_MINUTES := 1.5
-
-func level_reward(level: int) -> Dictionary:
-	var need := xp_need(level)
-	var rk: int = g.pay.rank() if g.get("pay") != null else 0
-	var floor_cr: float = g.pay.rate(rk) * LEVEL_MINUTES if rk > 0 else 0.0
-	return {"credits": roundf(maxf(need * 1.2, floor_cr) / 10.0) * 10.0}
-
-func reward_text(r: Dictionary) -> String:
-	var parts: Array = ["+" + g.fmt(float(r.credits)) + " CR"]
-	return " · ".join(parts)
-
-func add_xp(amount: float, pos = null, label := ""):
-	if amount <= 0.0 or g.S.is_empty():
-		return
-	var c := state()
-	amount = maxf(1.0, roundf(amount))
-	c.xp = float(c.xp) + amount
-	if pos != null and not g.smoke:
-		g.float_text(pos + Vector2(randf_range(-8, 8), -44), "+" + str(int(amount)) + " XP" + (" " + label if label != "" else ""), Color("#7fe6ff"))
-	var from := int(c.level)
-	var got := {"credits": 0.0}
-	while float(c.xp) >= xp_need(int(c.level)):
-		c.xp = float(c.xp) - xp_need(int(c.level))
-		var r := level_reward(int(c.level))
-		c.level = int(c.level) + 1
-		g.earn(float(r.credits))
-		got.credits = float(got.credits) + float(r.credits)
-	if int(c.level) > from:
-		var head := "LEVEL " + str(int(c.level))
-		g.notify("Corporation level %d: %s" % [int(c.level), reward_text(got)], Color("#ffd27a"))
-		push_card({"kind": "level", "title": head, "from": from, "level": int(c.level), "reward": got,
-			"next": "Level %d at %s XP · %s" % [int(c.level) + 1, g.fmt(xp_need(int(c.level))), reward_text(level_reward(int(c.level)))]})
-		if g.audio:
-			g.audio.play("achievement", Vector2.ZERO)
-		g.flash(Color("#ffb347"), 0.3)
-
 func push_card(card: Dictionary):
 	if g.smoke:
 		return
-	# merge a level-up into one already waiting, so a burst shows a single card
-	if str(card.kind) == "level":
-		for c in cards:
-			if str(c.kind) == "level":
-				c.title = card.title
-				c.level = card.level
-				c.next = card.next
-				c.reward.credits = float(c.reward.get("credits", 0.0)) + float(card.reward.get("credits", 0.0))
-				return
 	# new recipes found together share one card
 	if str(card.kind) == "recipe":
 		for c in cards:
@@ -140,17 +75,10 @@ func toast(kind: String, text: String, sub: String, col: Color, action := ""):
 	if toasts.size() > 4:
 		toasts.pop_front()
 
-# ------------------------------------------------------------ XP sources
-
-## Ore delivered by the player or the fleet: XP scales with its value.
-func on_delivered(value: float, pos: Vector2, player: bool, vis: bool):
-	add_xp(value / 30.0, pos if (player and vis) else null)
-
-## A plant finished a batch: popup, combo count and XP.
+## A plant finished a batch: popup and combo count.
 func on_crafted(res: int, n: int, wi: int, pos: Vector2):
 	var c := state()
 	c.crafted = int(c.get("crafted", 0)) + n
-	var xp := float(g.db.res(res).value) * n / 10.0
 	var vis: bool = wi == int(g.S.current) and not g.smoke
 	if vis:
 		var s: Dictionary = streak.get(res, {"n": 0, "t": 0.0})
@@ -164,7 +92,6 @@ func on_crafted(res: int, n: int, wi: int, pos: Vector2):
 		g.fx_spark(pos, Color("#ffd27a"), 900.0)
 		if g.audio:
 			g.audio.play("tick", pos)
-	add_xp(xp, pos if vis else null)
 	if bool(c.run) and short_set.has(res):
 		var p := plan_current()
 		if not p.is_empty() and vis:
@@ -172,33 +99,14 @@ func on_crafted(res: int, n: int, wi: int, pos: Vector2):
 				if int(it.res) == res:
 					g.float_text(pos + Vector2(0, -60), "%s %d/%d" % [str(g.db.res(res).name), mini(int(g.S.stock[res]), int(it.need)), int(it.need)], Color("#9fe8ff"))
 
-## The other loops pay XP too, so every activity moves the corporation on.
-## Rates follow the rest of the file: about 1 XP per 30 CR of value.
-
-func on_kill(cost: float, pos = null):
-	add_xp(cost / 30.0, pos, "kill")
-
-func on_salvage(cost: float, pos = null):
-	add_xp(20.0 + cost / 100.0, pos, "salvage")
-
-func on_colony(cost: float, hub: bool):
-	var xp := (1500.0 if hub else 600.0) + cost / 60.0
-	add_xp(xp)
-	toast("colony", "Great station raised" if hub else "Station opened", "+%d XP" % int(xp), Color("#7be07b"))
-
-func on_trade_trip(credits: float):
-	add_xp(credits / 40.0)
+func on_colony(hub: bool):
+	toast("colony", "Great station raised" if hub else "Station opened", "", Color("#7be07b"))
 
 func on_treaty(fac: String):
-	add_xp(250.0)
-	toast("treaty", "Treaty signed with the " + str(g.factions.def(fac).name), "+250 XP", g.factions.color(fac))
-
-func on_discovery(rank: float, pos = null):
-	add_xp(40.0 + 20.0 * rank, pos, "find")
+	toast("treaty", "Treaty signed with the " + str(g.factions.def(fac).name), "", g.factions.color(fac))
 
 func on_system():
-	add_xp(200.0)
-	toast("system", "New system charted", "+200 XP", Color("#9fe8ff"))
+	toast("system", "New system charted", "", Color("#9fe8ff"))
 
 # ----------------------------------------------------------------- goals
 
@@ -252,7 +160,7 @@ func next_warship(wi: int) -> String:
 			best_cost = float(cb.cls(k).cost)
 	return best
 
-## {key, title, sub, mats, credits, xp} for a goal key, or {} if it is gone.
+## {key, title, sub, mats, credits} for a goal key, or {} if it is gone.
 func goal_def(key: String) -> Dictionary:
 	var p := key.split(":")
 	match p[0]:
@@ -261,14 +169,14 @@ func goal_def(key: String) -> Dictionary:
 				if str(o.id) == p[1]:
 					var r := int(o.res)
 					return {"key": key, "title": "Contract: %d %s" % [int(o.n), str(g.db.res(r).name)], "sub": "for " + g.economy.poster_name(o),
-						"mats": {str(r): int(o.n)}, "credits": 0.0, "xp": float(o.reward.credits) / 30.0, "done_text": "Contract fulfilled"}
+						"mats": {str(r): int(o.n)}, "credits": 0.0, "done_text": "Contract fulfilled"}
 			return {}
 		"gear":
 			var cr := craft_by_key(p[1])
 			if cr.is_empty() or craft_lock(cr) != "":
 				return {}
 			return {"key": key, "title": "Craft " + craft_name(cr), "sub": "tier %d %s gear" % [craft_tier(cr), g.db.tier_name(craft_tier(cr))],
-				"mats": craft_mats(cr), "credits": 0.0, "xp": gear_xp(cr) / 8.0, "done_text": "Crafted"}
+				"mats": craft_mats(cr), "credits": 0.0, "done_text": "Crafted"}
 		"colony", "hub":
 			var co = g.get("colonies")
 			var wi := int(p[1])
@@ -282,7 +190,7 @@ func goal_def(key: String) -> Dictionary:
 			var cost: float = co.hub_cost(wi) if hub else co.colony_cost(wi)
 			return {"key": key, "title": ("Raise a Great station at " if hub else "Open your station at ") + str(g.db.planets[wi].name),
 				"sub": "a shipyard, more traffic and its speciality's megastructure" if hub else "a habitat ring (open Corp > Stations to pick another speciality)",
-				"mats": co.hub_mats() if hub else co.colony_mats(), "credits": cost, "xp": (1500.0 if hub else 600.0) + cost / 60.0,
+				"mats": co.hub_mats() if hub else co.colony_mats(), "credits": cost,
 				"done_text": "Great station raised" if hub else "Station opened"}
 		"ship":
 			var cb = g.get("combat")
@@ -290,14 +198,14 @@ func goal_def(key: String) -> Dictionary:
 				return {}
 			var sc: Dictionary = cb.cls(p[1])
 			return {"key": key, "title": "Build a " + str(sc.name), "sub": "warship for your navy at " + str(g.db.planets[int(p[2])].name),
-				"mats": cb.mats(p[1]), "credits": float(sc.cost), "xp": float(sc.cost) / 30.0, "done_text": "Warship ordered"}
+				"mats": cb.mats(p[1]), "credits": float(sc.cost), "done_text": "Warship ordered"}
 		"craft":
 			if p.size() < 3:
 				return {}
 			var res := int(p[1])
 			var n := int(p[2])
 			return {"key": key, "title": "Make %d %s" % [n, str(g.db.res(res).name)], "sub": "your craft order",
-				"mats": {str(res): n}, "credits": 0.0, "xp": float(g.db.res(res).value) * n / 20.0, "done_text": "Order complete"}
+				"mats": {str(res): n}, "credits": 0.0, "done_text": "Order complete"}
 	return {}
 
 var cur_key := ""
@@ -532,9 +440,7 @@ func complete(key: String) -> bool:
 		c.goal = ""
 		c.run = false
 	cache = {}
-	toast("goal", str(def.done_text) + ": " + str(def.title).split(": ")[-1], "+%d XP" % int(def.xp), Color("#7be07b"), "")
-	if parts[0] in ["craft", "ship"]:
-		add_xp(float(def.xp))     # contracts pay XP in their own hooks
+	toast("goal", str(def.done_text) + ": " + str(def.title).split(": ")[-1], "", Color("#7be07b"), "")
 	refresh()
 	return true
 
@@ -576,9 +482,8 @@ func reveal_recipes():
 			for k in r.out:
 				outs.append(str(g.db.res(int(k)).name))
 			var name := ", ".join(outs)
-			push_card({"kind": "recipe", "title": name, "recipe": r, "level": 0,
+			push_card({"kind": "recipe", "title": name, "recipe": r,
 				"body": g.db.mats_text(r.inp) + " · " + str(g.db.struct_by_key[r.building].name)})
-			add_xp(40.0)
 
 # ------------------------------------------------------- HUD integration
 
@@ -588,8 +493,7 @@ func tracker_lines() -> Array:
 	var first: Array = [] if pin.is_empty() else [pin]
 	var p := plan_current()
 	if p.is_empty():
-		var cl := corp_level()
-		return first + [{"text": "Corp level %d" % int(cl.level), "progress": cl.frac, "value_text": "%s/%s XP" % [g.fmt(cl.xp), g.fmt(cl.next)], "color": Color("#7fe6ff")}]
+		return first
 	var out: Array = first + [{"text": str(p.def.title), "progress": float(p.frac), "value_text": "READY" if p.ready else "%d%%" % int(p.frac * 100.0), "color": Color("#7be07b") if p.ready else Color("#ffd27a")}]
 	var st := next_step(p)
 	if not st.is_empty():
@@ -709,7 +613,6 @@ func gear_made(c: Dictionary) -> bool:
 		return false
 	own.append(int(c.eq[1]))
 	state().crafted = int(state().get("crafted", 0)) + 1
-	add_xp(gear_xp(c) / 8.0, g.S.player)
 	cache = {}
 	return true
 
@@ -737,13 +640,6 @@ func craft(key: String, times := 1, pos = null) -> int:
 		return 0
 	var st := state()
 	st.crafted = int(st.get("crafted", 0)) + made
-	var value := 0.0
-	if c.has("eq"):
-		value = gear_xp(c)
-	else:
-		for k in c.out:
-			value += float(g.db.res(int(k)).value) * int(c.out[k]) * made
-	add_xp(value / 8.0, g.S.player if pos == null else pos)
 	if not g.smoke:
 		g.float_text(g.S.player + Vector2(0, -30), "CRAFTED  " + ("%d× " % made if made > 1 else "") + craft_name(c).to_upper(), Color("#ffd27a"))
 		g.fx_spark(g.S.player, Color("#ffd27a"), 2000.0)
@@ -753,9 +649,6 @@ func craft(key: String, times := 1, pos = null) -> int:
 			toast("craft", "Crafted " + craft_name(c), "Fit it in the Shipyard (B) · tier %d %s" % [craft_tier(c), g.db.tier_name(craft_tier(c))], Color("#7be07b"))
 	cache = {}
 	return made
-
-func gear_xp(c: Dictionary) -> float:
-	return maxf(400.0, float(g.db.eq(str(c.eq[0]), int(c.eq[1])).get("cost", 0)) * 0.3) + 200.0 * craft_tier(c)
 
 ## Cargo split for the HUD: {money, craft} unit counts and the money value.
 func hold_split(hold: Array) -> Dictionary:
@@ -824,9 +717,8 @@ func check_tiers():
 			for c in g.db.data.CRAFT:
 				if craft_tier(c) == t:
 					names.append(craft_name(c))
-		push_card({"kind": "tier", "title": "NEW TIER: " + g.db.tier_name(t).to_upper(), "level": 0,
+		push_card({"kind": "tier", "title": "NEW TIER: " + g.db.tier_name(t).to_upper(),
 			"body": "First %s found. New at Ship > Recipes (X): %s" % [str(g.db.res(i).name), ", ".join(names.slice(0, 3))]})
-		add_xp(100.0 * t)
 		if g.audio:
 			g.audio.play("discover_big", Vector2.ZERO)
 
