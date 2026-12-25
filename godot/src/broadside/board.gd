@@ -110,7 +110,6 @@ func _init(game, r, host_ := ""):
 	add_to_group("pad_surface")
 	add_to_group("full_panel")       # no Wristlink button on top of it (wristlink.gd FULL)
 	cloth = ColorRect.new()
-	cloth.set_anchors_preset(Control.PRESET_FULL_RECT)
 	cloth.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cloth.material = ShaderMaterial.new()
 	cloth.material.shader = preload("res://shaders/card_table.gdshader")
@@ -1267,7 +1266,7 @@ func _draw_tile(b: Control, z: Vector2, hot: bool, low: float, what: String):
 	var t := ["Play", "cards on a ship"]
 	match what:
 		"dump":
-			t = ["Discard" if n == 0 else "Discard %d" % n, "free" if not m.dumped else "costs an order"]
+			t = ["Discard" if n == 0 else "Discard %d" % n, "free" if not m.dumped else "1 order"]
 			on = on or (n > 0 and hot)
 		"fire":
 			var l := ready_().size()
