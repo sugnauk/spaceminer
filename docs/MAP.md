@@ -368,6 +368,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - oruun_jobs → `ojobs` (the Oruun's bells, choir, silent ship and lane chimes) + thessil_jobs → `tjobs` (the Thessil's sowing run, rounds, seed pods and blight), both on kith_jobs
 - joint_jobs → `jjobs` (the six missions of the two joint projects that make you a Partner)
 - kin_jobs → `kjobs` (two missions flown round the Fermata: her hull out of tune, the choir's last line)
+- mate_jobs → `mjobs` (a ship to chase or follow, for the big crew stories: kind `shadow`)
 - conflict_jobs → `cjobs`
 - war_jobs → `wjobs` (the war room: mothership supply, scouting, war base sabotage)
 - war_side → `war` (who you went to war with)
