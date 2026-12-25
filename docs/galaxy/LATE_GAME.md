@@ -10,7 +10,7 @@ Roadmap step 9.5b (b) and (c). Angus approved the plan and the ring harbour ("A,
 ## Part 2: The Works and the first lane (built)
 `galaxy/old_line.gd`, `galaxy/line_yards.gd`, `stations/line_deck.gd`, `tools/content_old_line.py`, tests in the group `line`. How it works: `docs/SYSTEMS.md`. Left for later: its first mission still goes through a derelict's rooms, not its own.
 
-The Works (Abandoned Works) repairs and refits any ship. A lane home between open neighbours: no fuel used, your freighters on it.
+The Works (Abandoned Works) repairs any ship and fits it the usual upgrade marks (no upgrades of its own: Angus, 2026-12-25, "too many different types of ship upgrades"). A lane home between open neighbours: no fuel used, your freighters on it.
 
 ## Part 3: the other seven, two or three at a time (not started)
 | Station | Where | What it does |

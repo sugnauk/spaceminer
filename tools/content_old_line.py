@@ -35,10 +35,10 @@ OLD_LINE = {
                  deeds={"tarrant": "Lost a yard full of copper, and gained somewhere to get his tug mended"},
                  news="A repair yard dead for thirty years opens its doors at Abandoned Works. The sign says all ships, any hour, and somebody has repainted the blue stripe.",
                  flag="works_public", result="The Works is open to everybody. Posy Lund runs it, and a share of every bill waits at your base."),
-            dict(label="Only my ships", text="No queue and no strangers. Every refit you order costs you half.",
+            dict(label="Only my ships", text="No queue and no strangers. Every upgrade there costs you half the credits.",
                  stand={"wreckwrights": 60, "haulers": -40}, credits=6000,
                  deeds={"tarrant": "Lost a yard full of copper to a pilot who wanted it all to themselves"},
                  news="The lights are back on in the old repair yard at Abandoned Works. The doors are not open. Whoever owns it now is not taking customers.",
-                 flag="works_private", result="The Works is yours alone. Posy Lund runs it, and refits there cost you half."),
+                 flag="works_private", result="The Works is yours alone. Posy Lund runs it, and upgrades there cost you half the credits."),
         ]),
 }

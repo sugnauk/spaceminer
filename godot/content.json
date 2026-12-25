@@ -24442,7 +24442,7 @@
     },
     {
      "label": "Only my ships",
-     "text": "No queue and no strangers. Every refit you order costs you half.",
+     "text": "No queue and no strangers. Every upgrade there costs you half the credits.",
      "stand": {
       "wreckwrights": 60,
       "haulers": -40
@@ -24453,7 +24453,7 @@
      },
      "news": "The lights are back on in the old repair yard at Abandoned Works. The doors are not open. Whoever owns it now is not taking customers.",
      "flag": "works_private",
-     "result": "The Works is yours alone. Posy Lund runs it, and refits there cost you half."
+     "result": "The Works is yours alone. Posy Lund runs it, and upgrades there cost you half the credits."
     }
    ]
   }

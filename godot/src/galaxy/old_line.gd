@@ -10,18 +10,16 @@ extends RefCounted
 ##    the account of your base like any other income (careers/accounts.gd), and
 ##    nothing out there is ever lost.
 ##  * The Works: mend() makes any ship of yours whole, wherever it lies, and
-##    fit() builds a modification into its hull (core/refit.gd WORKS), as the
-##    ships of an auction have them.
+##    fit() gives it its next upgrade mark, the same ones every station sells
+##    (core/upgrades.gd), whether you fly it or not.
 ##
 ## Save (stores "line"): {earned: credits ever}. What is open is read from the
 ## story's flags, so there is nothing to get out of step.
 
-const Refit := preload("res://src/core/refit.gd")
-
 ## flags: the two endings, the one open to everybody first.
 const STATIONS := {
 	"works": {"name": "The Works", "system": "abandoned_works", "chain": "line_works", "flags": ["works_public", "works_private"],
-		"runs": "Posy Lund", "does": "Mends and refits any ship"},
+		"runs": "Posy Lund", "does": "Mends and upgrades any ship"},
 }
 const HAULERS := ["hauler", "freighter", "space train", "transport", "lifter"]     # roles that carry freight
 const PER_SHIP := 4.0          # credits a second a hauler of yours earns on the lanes
@@ -30,9 +28,7 @@ const SHIPS_MAX := 8           # haulers that find work, for each open station
 const BILLS := 8.0             # credits a second from strangers' repairs
 const PAY_T := 5.0
 const MEND_K := 0.02           # of a ship's price, to make it whole from anywhere
-const FIT_K := 0.10            # of a ship's price, for one modification
-const FIT_MIN := 8000.0
-const OWN_K := 0.5             # off a refit in a yard that is yours alone
+const OWN_K := 0.5             # off an upgrade in a yard that is yours alone
 
 var store_key := "line"
 var g
@@ -146,27 +142,25 @@ func mend(i: int) -> bool:
 	g.damage.st().others.erase(str(i))
 	return true
 
-func fit_cost(i: int) -> float:
-	return g.pay.tidy(maxf(FIT_MIN, float(g.db.hull(i).price) * FIT_K) * (OWN_K if way("works") == 1 else 1.0))
-
-## What a hull could still have built in.
+## The upgrades a ship can take here: the same marks every station fits
+## (core/upgrades.gd), only for any ship you own and not just the one you fly.
 func fits(i: int) -> Array:
-	var have: Array = Refit.works_of(g.S, i).have
-	return Refit.WORKS.keys().filter(func(k): return not have.has(k) and Refit.works_fit(g.db, i, k))
+	return (g.db.data.UP as Array).map(func(u): return str(u.key)).filter(func(k): return g.ups.is_ship(k) and not (k in g.ups.MINING and not g.db.mines(i)))
+
+func fit_cost(i: int, k: String) -> float:
+	return roundf(float(g.ups.cost(k, i)) * (OWN_K if way("works") == 1 else 1.0))
 
 func fit_lock(i: int, k: String) -> String:
 	var why := _yard_lock(i)
-	if why != "":
+	if why == "":
+		why = g.ups.lock(k, i)
+	if why != "" or g.industry.can_pay(fit_cost(i, k), g.ups.mats(k, i)):
 		return why
-	if not k in fits(i):
-		return "Already built in" if Refit.works_of(g.S, i).have.has(k) else "It would do nothing on this ship"
-	if (Refit.works_of(g.S, i).have as Array).size() >= Refit.WORKS_ON:
-		return "No room for a fourth"
-	return "" if float(g.S.credits) >= fit_cost(i) else "Not enough credits"
+	return g.industry.missing_text(fit_cost(i, k), g.ups.mats(k, i))
 
 func fit(i: int, k: String) -> bool:
-	if fit_lock(i, k) != "":
+	if fit_lock(i, k) != "" or not g.industry.pay(fit_cost(i, k), g.ups.mats(k, i)):
 		return false
-	g.S.credits = float(g.S.credits) - fit_cost(i)
-	g.purchases.refit.add_works(i, [k])
+	g.ups.set_level(k, g.ups.level(k, i) + 1, i)
+	g.ship.compute()
 	return true

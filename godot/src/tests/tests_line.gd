@@ -2,8 +2,6 @@ extends RefCounted
 ## The old freight line (galaxy/old_line.gd): taking The Works back, the lane
 ## home, what your haulers earn on it, and what the yard does for your ships.
 
-const Refit := preload("res://src/core/refit.gd")
-
 var t
 var g
 
@@ -98,21 +96,23 @@ func test_line_works():
 			g.S.hull_id = int(h)
 	var scar := {"scar": 0.4, "wounds": [], "shut": [], "sub": {}, "hp": 0.3}
 	g.damage.st().others[str(i)] = scar
-	ok(g.line.mend_lock(i) != "" and g.line.fit_lock(i, "skin") != "", "a shut yard does nothing")
+	ok(g.line.mend_lock(i) != "" and g.line.fit_lock(i, "cargo") != "", "a shut yard does nothing")
 	g.story.st().flags["works_public"] = true
 	var cr: float = g.S.credits
 	ok(g.line.mend(i) and not g.line.hurt(i) and float(g.S.credits) < cr, "open, it mends a ship you are not flying")
 	ok(not g.line.mend(i), "once")
-	var full: float = g.line.fit_cost(i)
-	var hull: float = Refit.mult(g.S, i, "hull")
-	ok(g.line.fit(i, "skin") and Refit.mult(g.S, i, "hull") > hull * 1.1, "and builds a second skin into it")
-	ok(not g.line.fit(i, "skin"), "not twice")
-	for k in g.line.fits(i):
-		g.line.fit(i, k)
-	ok(Refit.works_of(g.S, i).have.size() == Refit.WORKS_ON, "three and no more")
+	for r in range(g.S.stock.size()):
+		g.S.stock[r] = 100000
+	var full: float = g.line.fit_cost(i, "cargo")
+	ok(full == float(g.ups.cost("cargo", i)), "an upgrade costs what it costs at any station")
+	ok(g.line.fit(i, "cargo") and g.ups.level("cargo", i) == 1 and g.ups.level("cargo") == 0, "and goes into the ship you picked, not the one you fly")
+	for k in range(6):
+		g.line.fit(i, "cargo")
+	ok(g.ups.level("cargo", i) <= 3 or g.ups.lock("cargo", i) != "", "the last marks are earned like anywhere (%d)" % g.ups.level("cargo", i))
+	full = g.line.fit_cost(i, "engine")
 	g.story.st().flags.erase("works_public")
 	g.story.st().flags["works_private"] = true
-	ok(g.line.fit_cost(i) < full * 0.6, "a yard to yourself does it for half")
+	ok(g.line.fit_cost(i, "engine") < full * 0.6, "a yard to yourself does it for half")
 	t.fresh()
 
 ## The Works in space: a dark hulk, then a dock like a station's.
