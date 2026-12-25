@@ -55,7 +55,7 @@ tools/test.sh galaxy.test_strategy   # one suite in one group
 - First run after a fresh clone: `godot --headless --path godot --editor --import --quit`. It takes about 20 minutes, so skip it for work that needs no game run (docs, data, Python art).
 - Suites start from fixed seeds (`fresh()` in `tests.gd`) with one frame between them; seed any new module-level RNG there too. A new suite file needs `suites()` and an entry in `GROUPS` in `tests.gd`.
 - Timing checks take the best of three samples. Probes (`--balance`, `--audit`, `--travel`, `--mission-bot`, perf flags) are listed in `docs/SYSTEMS.md`.
-- CI (`.github/workflows/build.yml`, called by `godot.yml` for PRs and `pages.yml` for main): validate `content.json`, import, compile every script, then the full suite in four parts and the Windows/Linux/Web exports, all side by side. Suites must not depend on what ran before them. A push that only touches docs or notes reuses the last pass.
+- CI (`.github/workflows/build.yml`, called by `godot.yml` for PRs, `release.yml` and `pages.yml` for main): validate `content.json`, import, compile every script, then the full suite in four parts and the web export, side by side. Code that already passed is not tested again. Suites must not depend on what ran before them.
 
 ## Conventions
 

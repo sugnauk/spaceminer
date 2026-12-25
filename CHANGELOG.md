@@ -2,6 +2,10 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.349.1 (2026-12-25)
+
+- New versions reach the website much sooner: code is now tested once instead of three times.
+
 ## v0.349.0 (2026-12-25)
 
 - Adverts are built in the game's own blocks now: neon drawings on dark panels in the capitals, block boards like the shop signs in stations and at outposts.
