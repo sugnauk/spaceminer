@@ -24,6 +24,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `wonders` + `wonders_cities` + `wonders_stations` + `wonders_decks` + `wonder_kit` (the one great piece of each place and its small finds; the capitals' machines, water and gardens; the stations' pieces; those of the criminal bases, motherships and war bases; what they are drawn with)
 - `flagship` (the walk-in flagship stores of an outpost: floors, walls, showpieces, forge, build berth) + `flagship_halls` (their armour hall and food hall: the giant suit in parts, fitting bay, press, the fire and its belt of dishes)
 - `outpost_homes` (two houses for every planet outpost with its own plan) + `outpost_marks` (their landmarks) + `outpost_bridges` (their bridges, piece by piece) + `outpost_second` (houses, landmarks, tracks and walls of the second nine) + `outpost_third` (the third nine, with mirrors, grain, lamp posts and the gas pipe) + `outpost_fourth` (the fourth nine, with pool lips, deck skirts, the company wall, lightning rods and ribs)
+- `wild_wrecks` (broken ships for the crash sites, `vx_ww_*`) + `wild_marks` (landmarks of the wild camps, mines, caves and forts, `vx_wm_*`)
 - `deserted`
 - `facility`
 - `bunker`
@@ -474,6 +475,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - night_ops
 - dropships
 - wilds
+- wild_plans (35 hand-drawn layouts of the wild sites, `wildsites/`, and which site gets which)
 - outposts
 - towns + `towns/` (planet outposts, a plan each: `TOWNS`, paving `PAVES`; tools in `kit.gd`, bridges, tracks and walls in `bridges.gd`, a file per region)
 - wild_depth (open ground: outcrops, gullies, landforms, camps, bunkers, caves)
@@ -590,7 +592,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - look (colours, plates, trays, chips and buttons of the table and its pages)
 - table (`g.broadside`: the save, stakes, where tables are)
 - album (`g.broadside.album`: the cards you own, editions, where they come from, backs and tables) + album_page, album_tile (the album on the screen) + edition (how each edition is drawn) + ship_art (the ships' pictures)
-- board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial)
+- draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial)
 - the tables in stations' courts: `stations/deck_courts`; the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
 ## `progression/` (test groups: core, goals, rework)

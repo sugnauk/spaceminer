@@ -17,7 +17,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
+	return [test_capitals, test_city_sites, test_city_map, test_city_form, test_lowtown, test_houses, test_city_depth, test_city_landing, test_city_hall, test_station_hulls, test_city_shops, test_shops_sell_only, test_shop_stands, test_base_at_capital, test_lawless_base, test_outposts, test_outpost_map, test_outpost_shops, test_outpost_stores, test_outpost_town, test_wilds, test_wild_plans, test_wild_maps, test_wild_land, test_wild_jobs, test_lively, test_biomes, test_flora, test_wildlife, test_liquids]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -898,6 +898,39 @@ func test_wild_land():
 				gone[str(pr[0])] = true
 		ok(gone.is_empty(), "%s: every landform has a model %s" % [str(s.kind), str(gone.keys())])
 	ok(seen.size() >= 4, "land checked on %d kinds of wild site" % seen.size())
+
+## Their hand-drawn layouts (planets/wild_plans.gd): dealt out, walkable, all there.
+func test_wild_plans():
+	const Plans := preload("res://src/planets/wild_plans.gd")
+	var by_land := {}
+	var first := {}
+	var twice: Array = []
+	for s in g.sites.all():
+		var pl: String = Plans.plan_of(s)
+		if pl == "":
+			continue
+		var k := "%s on %s" % [pl, load("res://src/planets/biomes.gd").key_of(s)]
+		if by_land.has(k):
+			twice.append(k)
+		by_land[k] = true
+		if not first.has(pl):
+			first[pl] = s
+	ok(twice.is_empty(), "no layout twice on the same kind of land %s" % str(twice))
+	ok(first.size() == 35, "every layout is used somewhere (%d)" % first.size())
+	var gone := {}
+	for pl in first:
+		var m: Dictionary = Gen.generate(first[pl])
+		var bad: Array = Plans.lost(m) + Plans.lost(m, Plans.BIGGEST) + Plans.adrift(m)
+		ok(bad.is_empty() and m.foes.size() >= 4 and m.crates.size() >= 2, "%s: all of it can be walked to, whatever ship you came in %s" % [pl, str(bad)])
+		match str(first[pl].kind):
+			"crash":
+				ok(m.salvage.size() == 5 and m.survivors.size() == 3 and m.has("wreck"), "%s: parts, a black box and survivors" % pl)
+			"ore":
+				ok(m.ore.size() >= 12, "%s: plenty of ore (%d)" % [pl, m.ore.size()])
+		for md in m.props.map(func(q): return str(q[0])) + m.marks.map(func(q): return str(q.get("model", "")) + ("_0" if q.has("n") else "")):
+			if md != "" and not FileAccess.file_exists("res://assets/voxel/%s.json" % md):
+				gone[md] = true
+	ok(gone.is_empty(), "every piece of them has a model %s" % str(gone.keys()))
 
 func test_wild_maps():
 	var seen_kinds := {}

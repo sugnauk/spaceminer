@@ -28,6 +28,11 @@ var glow := 0.0
 var sunk_t := -1.0               # s since it was sunk: it goes dark a little later
 var k := 1.0                     # how much larger the table is drawn (board.gd)
 var at_ := Vector2.ZERO
+var bare := false                # not in a match yet (draft.gd): no places for cards
+var words := false               # what it does is written out
+var tell := ""                   # a word on its picture
+var tint_ := "dim"
+var goal := Vector2.ZERO         # the size it is on its way to
 
 func _init(game, ship: Rules.Ship, theirs: bool, at: int):
 	g = game
@@ -44,7 +49,19 @@ func _init(game, ship: Rules.Ship, theirs: bool, at: int):
 	clip_contents = false
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
+## Somebody took it.
+func own(theirs: bool, at: int):
+	foe = theirs
+	lane = at
+	words = false
+	if not foe and g.get("broadside") != null:
+		ed = g.broadside.album.look(s.id)
+	queue_redraw()
+
 func glide(dt: float):
+	if goal != Vector2.ZERO and size != goal:
+		size = goal if size.distance_to(goal) < 0.7 else size.lerp(goal, 1.0 - exp(-dt * 9.0))
+		queue_redraw()
 	if position != to:
 		position = to if position.distance_to(to) < 0.5 else position.lerp(to, 1.0 - exp(-dt * 9.0))
 	if ed in Edition.SHINY and mood != "no" and not dead:
@@ -69,10 +86,10 @@ func set_mood(m: String):
 		queue_redraw()
 
 ## Its four places, a suit each: where a card of suit q lies, from its corner.
-func slot(q: int) -> Rect2:
+func slot(q: int, big := size) -> Rect2:
 	var z := Card.TAB
-	var step := minf(z.x + 2.0, (size.x - 5.0 - z.x) / 3.0)
-	return Rect2(Vector2((size.x - step * 3.0 - z.x) * 0.5 + step * q, size.y - z.y - 4.0), z)
+	var step := minf(z.x + 2.0, (big.x - 5.0 - z.x) / 3.0)
+	return Rect2(Vector2((big.x - step * 3.0 - z.x) * 0.5 + step * q, big.y - z.y - 4.0), z)
 
 static func _short(f: Font, t: String, w: float, px: float) -> String:
 	w *= 40.0 / px
@@ -97,33 +114,37 @@ func _draw():
 		Look.plate(self, r.grow(3), Color(edge, 0.28), Color(0, 0, 0, 0), 0, 13)
 	Look.plate(self, r, body, edge, 1, 10)
 	var art := Rect2(4, HEAD, size.x - 8, size.y - HEAD - 4)
+	var worded := words if bare else s.held.is_empty() and mood != "can"
+	var top := slot(0).position.y if not bare else art.end.y + 1.0
+	var tall := art.end.y - top + 2.0 if not bare else 0.0
+	if worded:
+		tall = maxf(tall, Look.FACE.get_multiline_string_size(str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14.0, 8).y + 3.0)
 	if ed == "standard":
-		Edition.place(self, Rect2(art.position, Vector2(art.size.x, slot(0).position.y - 3.0 - art.position.y)), d)
+		Edition.place(self, Rect2(art.position, Vector2(art.size.x, minf(top - 3.0, art.end.y) - art.position.y)), d)
 	else:
 		Edition.back(self, art, d, ed)
 	if glow > 0.0:
 		draw_rect(art, Color(tint, 0.3 * glow))
-	var top := slot(0).position.y
 	var pw := minf(size.x - 6.0, (top - HEAD - 3.0) / 0.6)       # all of it in sight, above the cards
 	Edition.ship(self, g, Rect2(size.x - pw - 4.0, HEAD + 0.5, pw, pw * 0.6), d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
 	if not dead:
 		Edition.over(self, g, art, d, ed, t)
-	var words := s.held.is_empty() and mood != "can"
-	var tall := art.end.y - top + 2.0
-	if words:
-		tall = maxf(tall, Look.FACE.get_multiline_string_size(str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14.0, 8).y + 3.0)
-	draw_rect(Rect2(art.position.x, art.end.y - tall, art.size.x, tall), Color(0.05, 0.065, 0.11, 0.8))
-	if words:
+	if tall > 0.0:
+		draw_rect(Rect2(art.position.x, art.end.y - tall, art.size.x, tall), Color(0.05, 0.065, 0.11, 0.8))
+	if worded:
 		Card.ink(self, Look.FACE, Vector2(8, art.end.y - tall + 9.0), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14.0, 8, Color("#dde2ec"), k, at_)
-	else:
+	elif not bare:
 		_slots()
+	if tell != "":
+		Look.shout(self, Vector2(6, HEAD + 10.0), tell, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 9.5 if tint_ != "dim" else 8.0, Look.col(tint_), k, at_)
 	Look.shout(self, Vector2(8, art.end.y - tall - 3.0), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 8.5, Look.col("head"), k, at_)
 	Look.corners(self, art, body, 7.0)
-	var px := Look.fit(Look.FACE, str(d.name), size.x - 38.0, 9.5)
-	Card.ink(self, Look.FACE, Vector2(8, 8.5 + px * 0.33), _short(Look.FACE, str(d.name), size.x - 36.0, px), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.col("ink"), k, at_)
-	var badge := Rect2(size.x - 23.0, 2.5, 19.0, 12.0)      # what it is worth by itself
-	Look.plate(self, badge, Color(tint, 0.28), Color(0, 0, 0, 0), 0, 6)
-	Card.ink(self, Look.FACE, badge.position + Vector2(0, 9.2), str(s.base), HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, 9, tint.lightened(0.45), k, at_)
+	var tiny := size.x < 80.0        # its worth lies on the picture then
+	var px := Look.fit(Look.FACE, str(d.name), size.x - (14.0 if tiny else 38.0), 9.5)
+	Card.ink(self, Look.FACE, Vector2(8, 8.5 + px * 0.33), _short(Look.FACE, str(d.name), size.x - (11.0 if tiny else 36.0), px), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.col("ink"), k, at_)
+	var badge := Rect2(size.x - 23.0, 2.5 if not tiny else HEAD + 0.5, 19.0, 12.0)      # what it is worth by itself
+	Look.plate(self, badge, Color(tint, 0.28) if not tiny else body.darkened(0.3), Color(0, 0, 0, 0), 0, 6)
+	Card.ink(self, Look.FACE, badge.position + Vector2(0, 9.2), str(s.base + s.hunt), HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, 9, tint.lightened(0.45), k, at_)
 	if mood == "no" or dead:
 		Look.plate(self, r, Color(Look.col("line"), 0.5), Color(0, 0, 0, 0), 0, 10)
 	if flash > 0.0:

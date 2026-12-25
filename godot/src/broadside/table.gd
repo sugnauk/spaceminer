@@ -71,7 +71,7 @@ func stakes(who: String) -> Array:
 ## A match begins: what is put on it leaves your account.
 func open(who: String, deck: String, stake: int, seed_: int) -> Rules:
 	var m := Rules.new()
-	m.start(seed_, deck)
+	m.start(seed_, deck, {"pick": true})
 	if not stakes(who).has(stake):
 		stake = 0
 	g.S.credits = float(g.S.credits) - stake
