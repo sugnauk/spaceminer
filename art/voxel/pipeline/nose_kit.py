@@ -12,6 +12,7 @@ PAL = {
     "crv": dict(body="corv_navy2", dark="gunmetal2", trim="corv_gold", trim2="corv_gold2", line="blue2", glow="teal_glow", hot="red2", warm="copper", face="ivory"),
     "umb": dict(body="war_gun2", dark="umbra_black", trim="umbra_violet", trim2="gunmetal2", line="gunmetal", glow="umbra_seam", hot="neon_pink2", warm="copper", face="ivory2"),
     "atl": dict(body="atlas_green", dark="gunmetal2", trim="atlas_cream", trim2="atlas_cream2", line="atlas_green2", glow="lamp_amber", hot="red2", warm="ochre", face="ivory"),
+    "hal": dict(body="red2", dark="gunmetal2", trim="brass", trim2="gold2", line="ivory2", glow="lamp_amber", hot="teal2", warm="copper", face="ivory"),
     "war": dict(body="war_gun", dark="war_gun2", trim="war_red", trim2="war_red2", line="steel2", glow="ember", hot="lamp_red", warm="brass", face="ivory2"),
 }
 

@@ -89,6 +89,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `ship_noses` (what stands between a cockpit's screens and the front of the hull, one a ship, and the sides of the bridge)
 - `bow_works` (built-in equipment ahead of a ship's screens: frames, duct, tanks, valves, rams, pipe runs, and an instrument bank with its dials)
 - `nose_kit` (built-in pilot equipment for the makers' noses: a palette a maker, glass let into the bank, tool tray, winch; on top of `bow_works`)
+- `ship_noses_gear` + `ship_noses_gear2` (one built-in machine ahead of the pilot on each of 32 older ships, Strix to Duskwing; read by `ship_noses`)
 - `ship_depth` (their deck channels, hull frames)
 - `wild_depth` (open ground on planets)
 - `nests` (nest and bones of the animals in derelicts and caves)

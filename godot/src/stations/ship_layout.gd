@@ -532,6 +532,10 @@ func nose_at(c: int, r: int) -> bool:
 	var s := bridge_span()
 	return c >= int(s[0]) and c <= int(s[1])
 
+## Whether that nose lies inside the rooms ahead of it, not beside them.
+func nose_in() -> bool:
+	return hb > 0 and int(bridge_span()[1]) <= int(rows[hb - 1][1])
+
 ## The hull's own side wherever such a deck widens or narrows from one row to
 ## the next, but where a bulkhead already stands.
 func _steps():
@@ -546,6 +550,25 @@ func _steps():
 				continue
 			props.append([wall_at(c, r), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 			solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
+
+## Open space between two prongs of the hull (`gap` in the plan): walls down
+## both its sides, and the door her cargo used to come in by across the end.
+func _gap():
+	var x0 := int(drawn.gap[0])
+	var n := int(drawn.gap[1])
+	var x1 := int(drawn.gap[2])
+	for r in range(n):
+		var room := str(rows[r][2])
+		props.append([mk("side_e", room), tile(x0, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
+		props.append([mk("side", room), tile(x1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
+	props.append(["vx_sk_%s_gate" % hull, tile((x0 + x1) * 0.5, n), 0.0, 0.0, o.y + n * T])
+	solids.append(Rect2(tile(x0, 0) - Vector2(0, 4), Vector2((x1 - x0) * T, n * T + 8.0)))      # (no wider: the points are one tile across)
+
+func in_gap(p: Vector2) -> bool:
+	if not drawn.has("gap"):
+		return false
+	var q := (p - o) / T
+	return q.x > float(drawn.gap[0]) and q.x < float(drawn.gap[2]) and q.y < float(drawn.gap[1])
 
 ## Where the ramp meets the hangar floor.
 func ramp_foot() -> Vector2:
@@ -587,6 +610,8 @@ func build(_room, fill := 0.5):
 		props.append([mk("side_e", str(sp2[2])), tile(sp2[1] + 1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
 		solids.append(Rect2(tile(sp2[0], r) - Vector2(4, 0), Vector2(8, T)))
 		solids.append(Rect2(tile(sp2[1] + 1, r) - Vector2(4, 0), Vector2(8, T)))
+	if drawn.has("gap"):
+		_gap()
 	if drawn.has("helm"):
 		_steps()
 	else:
@@ -633,12 +658,18 @@ func build(_room, fill := 0.5):
 	solids.append(Rect2(tile(n0[0], 0) - Vector2(0, 4), Vector2((n0[1] - n0[0] + 1) * T, 14)))
 	if nose_rows == 0:               # rooms ahead of the bridge: a wall across the bow
 		for c in range(int(n0[0]), int(n0[1]) + 1):
-			props.append([wall_at(c, 0), tile(c + 0.5, 0), 0.0, 0.0, o.y])
+			if not in_gap(tile(c + 0.5, 0.5)):
+				props.append([wall_at(c, 0), tile(c + 0.5, 0), 0.0, 0.0, o.y])
 	# bulkheads with open hatches between bridge / hab / cargo
 	hatches = bulkheads()
 	if way == null:
 		way = Gangway.new(self)
 	way.lay()
+	if drawn.has("porch"):           # a bright frame round every door, and its light on the floor
+		for d in way.doors:
+			props.append(["vx_sk_%s_porch" % hull, d.p, 0.0, 0.0, d.p.y + 1.0])
+			glows.append([d.p + Vector2(0, 14), T * 1.5, drawn.porch, 1.1])
+			glows.append([d.p - Vector2(0, 16), T * 1.3, drawn.porch, 0.8])
 	for r in hatches:
 		var kind: String = rows[r][2]
 		var prev: String = rows[r - 1][2]
@@ -1108,7 +1139,7 @@ func floor_z(p: Vector2) -> float:
 		return DECK_Z * clampf(1.0 - (q.y - deck) / 2.0, 0.0, 1.0)
 	var r := int(floor(q.y))
 	var sp := row_span(r)
-	if not sp.is_empty() and q.x >= float(sp[0]) and q.x <= float(sp[1]) + 1.0:
+	if not sp.is_empty() and q.x >= float(sp[0]) and q.x <= float(sp[1]) + 1.0 and not in_gap(p):
 		return DECK_Z
 	return 0.0
 

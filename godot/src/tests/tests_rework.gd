@@ -3932,6 +3932,11 @@ func test_ship_decks():
 			if str(r[0]) != "nose" and not rooms.has(str(r[0])):
 				far.append(r[0])
 		ok(far.is_empty(), "%s: you can walk to every room and fitting %s" % [key, far])
+		if lay.drawn.has("gap"):         # rooms in two prongs: right up into the point of each
+			for x in [float(lay.drawn.gap[0]) - 0.5, float(lay.drawn.gap[2]) + 0.5]:
+				var tip: Vector2 = lay.tile(x, 0.8)
+				ok(lay.clear_near(tip).distance_to(tip) < 9.0, "%s: you can walk to the point of the prong at %.1f" % [key, x])
+			ok(not lay.on_deck(lay.tile(lay.cc, 1.0)), "%s: and there is no floor between them" % key)
 		# a full hold: every crate is there to see, and you can still get by
 		var had: Array = g.S.cargo.duplicate()
 		g.S.cargo.fill(0)
