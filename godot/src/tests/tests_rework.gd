@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_ship_moves, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_departures, test_ship_moves, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -9711,6 +9711,49 @@ func test_traffic_v28():
 		var w: Array = tf.where(a)
 		ok(w[0] != null, "traffic: a flying ship has a position")
 		break
+
+## A ship that leaves the hangar while you are in it is outside when you
+## launch, waits for its clearance and jumps; the one still boarding follows
+## you out through the same dock.
+func test_departures():
+	var tf = g.traffic
+	var dep = tf.departures
+	tf.build()
+	var wi := -1
+	for st in tf.stations:
+		if bool(st.main) and not bool(st.get("own", false)):
+			wi = int(st.wi)
+			break
+	var was := int(g.S.current)
+	g.S.current = wi
+	var pt: Dictionary = g.exchange.dock_for(g.exchange.spots(wi)[0], "S", wi)
+	# (ships an event called up, purpose.gd, come and go on their own)
+	var fleet: Array = tf.agents.filter(func(a): return str(a.role) in tf.ROLES).map(func(a): return int(a.id))
+	var visitors := func(): return tf.agents.filter(func(a): return str(a.role) == "visitor")
+	dep.arrive()
+	for age in [400.0, 20.0, 4.0]:
+		dep.gone({"model": "vx_ship_mule"}, "Mule")
+		dep.left[-1].at -= age
+	dep.emerge(null, pt)
+	var out: Array = visitors.call()
+	ok(out.size() == 2, "departures: ships that left moments ago are outside, one from long ago has jumped (%d)" % out.size())
+	var near := out.all(func(a): return tf.where(a)[0] != null and (tf.where(a)[0] as Vector2).distance_to(pt.door) < 900.0)
+	ok(near and str(out[0].model) == "vx_ship_mule" and str(out[0].tag) == "Mule", "departures: they are near the dock, the same hulls you saw")
+	ok((tf.where(out[0])[0] as Vector2).distance_to(tf.where(out[1])[0]) > 60.0, "departures: each has a place of its own")
+	var solid: Array = g.exchange.bodies(wi)
+	ok([0, 1, 2, 3, 4].all(func(n): return not solid.any(func(q): return dep.wait_at(pt, n).distance_to(q[0]) < float(q[1]))), "departures: nobody waits inside the station's hull")
+	ok(out.all(func(a): return not tf.raidable(a)), "departures: no contract picks a passing visitor")
+	# the next one follows you out through the gate
+	var fo: Dictionary = dep.follow({"model": "vx_ship_sparrow", "name": "Sparrow"}, pt, 2, 4.0)
+	ok((tf.where(fo)[0] as Vector2).distance_to(pt.bay) < 1.0 and dep.at_gate(pt) and dep.took(pt, pt.bay), "departures: a ship still loading waits in its bay and has the gate held open")
+	for _i in range(900):
+		tf.step(0.2)
+		g.time += 0.2
+	ok(visitors.call().is_empty() and not dep.at_gate(pt), "departures: they all jump out in the end")
+	ok(fleet.all(func(id): return not tf.agent(id).is_empty()), "departures: the station's own fleet is untouched")
+	dep.arrive()
+	g.S.current = was
+	tf.build()
 
 ## Patrols scan ships that pass close, and turn into an intercepting police
 ## wing when you are wanted (level 2+) in a lawful system.

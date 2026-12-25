@@ -334,6 +334,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - lightspeed
 - region_fx → `rfx`
 - traffic
+- departures → `traffic.departures` (ships that left the hangar you were in are outside when you launch)
 - purpose
 - travel_events + ambush → `travel_events.amb` (the pirate ambush: snare ship, toll, crews, grudges) + calls → `travel_events.calls` (distress calls and dead ships, each on a clock) + trader → `travel_events.trader` (parked traders)
 - aboard

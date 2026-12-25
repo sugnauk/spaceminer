@@ -39,6 +39,7 @@ var guests := RandomNumberGenerator.new()   # which ships are the peaceful alien
 var next_id := 1
 var _building := false          # spawning a fleet: claim no freight
 var purpose                     # task 10.4: ships the sim's events call up (flight/purpose.gd)
+var departures                  # ships that left the hangar you were in (flight/departures.gd)
 
 const Energy = preload("res://src/art/energy.gd")
 const Blasts = preload("res://src/art/blasts.gd")
@@ -93,6 +94,7 @@ const MAKERS := ["ATL", "OHI", "HLX", "CRV", "WTA", "UMB", "FRP", "KSA"]
 func _init(game):
 	g = game
 	purpose = preload("res://src/flight/purpose.gd").new(game, self)
+	departures = preload("res://src/flight/departures.gd").new(game, self)
 
 # ------------------------------------------------------------------ API
 
@@ -129,7 +131,12 @@ func where(a: Dictionary) -> Array:
 			return [p, ph + PI * 0.5]
 		"work":
 			var drift := Vector2(sin(float(lg.t) * 0.3 + a.id) - sin(float(a.id)), cos(float(lg.t) * 0.23 + a.id) - cos(float(a.id))) * 10.0
-			return [lg.c + drift, float(lg.face)]
+			if lg.has("still"):
+				drift = Vector2.ZERO
+			var face := float(lg.face)
+			if lg.has("from"):
+				face = lerp_angle(float(lg.from), face, smoothstep(0.0, departures.TURN_T, float(lg.t)))
+			return [lg.c + drift, face]
 	return [null, 0.0]
 
 func count_in(wi: int) -> int:
@@ -356,7 +363,7 @@ func make(role: String, st: Dictionary, own := "") -> Dictionary:
 		var guest := own if own != "" else KithShips.guest(role, str(st.cul), system_key(int(st.si)), guests)
 		if guest != "":
 			model = guest
-			code = str(KithShips.SHIPS[guest].code)
+			code = str(KithShips.SHIPS.get(guest, {"code": code}).code)
 	var a := {"id": next_id, "role": role, "home": int(st.wi), "model": model, "sc": scale_of(model),
 		"fac": faction_for(role, str(st.cul)), "call": "%s-%03d" % [code, 100 + (next_id * 37) % 900],
 		"cargo": {}, "value": 0, "task": "", "dest": -1, "plan": [], "leg": {"k": "dock", "wi": int(st.wi), "t": 0.0, "dur": 60.0},
@@ -897,6 +904,7 @@ func step(dt: float):
 			tick(a, slow_t, cur)
 	if slow:
 		purpose.step(slow_t)
+		departures.sweep()
 		slow_t = 0.0
 		step_police(cur)
 	var now: float = g.time
@@ -1092,7 +1100,7 @@ func draw_voxel(v, wi: int):
 		# inside the door the hull slips behind the station's face
 		var inside := absf(p.x - dc.x) < 60.0 and p.y < dc.y + 30.0 and p.y > dc.y - 80.0
 		var order := (dc.y - 30.0) if inside else p.y + 40.0
-		v.put(m, p, ang, float(a.sc), Color(0, 0, 0, 1), 0.0, order)
+		v.put(m, p, ang, float(a.sc), g.combat_view.coat_of(v, a), 0.0, order)
 		Thrusters.other(v, "t%d" % int(a.id), m, p, ang, float(a.sc), 0.0, order, float(g.time), float(g.zoom))
 		var fire := KithShips.flame(m, g.strikes.ENGINE)
 		var col := fire
@@ -1173,7 +1181,7 @@ func draw_fx(fx: Node2D):
 				"patrol": col = Color(1.0, 0.85, 0.45)
 				"refugee": col = Color(0.75, 1.0, 0.8)
 				"salvager": col = Color(0.65, 0.85, 1.0)
-			fx.draw_string(font, p + Vector2(-90, -36), "%s  ·  %s" % [str(a.call), TAGS.get(str(a.role), "")], HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(col, al))
+			fx.draw_string(font, p + Vector2(-90, -36), "%s  ·  %s" % [str(a.call), a.get("tag", TAGS.get(str(a.role), ""))], HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(col, al))
 			fx.draw_string(font, p + Vector2(-130, -22), str(a.task), HORIZONTAL_ALIGNMENT_CENTER, 260, 9, Color(0.8, 0.85, 0.9, al * 0.8))
 
 ## Where ships enter and leave the system: a clap of plasma, and the comet of

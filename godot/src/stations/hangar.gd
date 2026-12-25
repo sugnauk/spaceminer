@@ -1279,6 +1279,8 @@ func step_traffic(tr: Dictionary, dt: float):
 			if tr.k >= 1.0:
 				if tr.state == "landing":
 					ops.landed(tr)
+				elif not home and not aboard and g != null and g.get("traffic") != null:
+					g.traffic.departures.gone(tr, ops.ship_name(tr))      # it's out there when you launch
 				tr.state = "parked" if tr.state == "landing" else "empty"
 				tr.wait = rng.randf_range(20.0, 60.0)
 				if door != null:
