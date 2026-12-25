@@ -216,7 +216,7 @@ func test_beam_doorway():
 	ok("Locked" in str(room.prompt), "and so does the door when you face it")
 	var was_touch: bool = g.touch
 	g.touch = true
-	var pads: Array = g.ui.touch_ctrl.foot.buttons().map(func(x): return x[1])
+	var pads: Array = g.ui.touch_ctrl.foot.buttons().map(func(x): return x.label)
 	ok(pads.has("TURN") and not pads.has("FIRE"), "touch: a chamber has a TURN button and no trigger")
 	ok(g.controls.prompt("reload") == "[TURN]" and g.controls.prompt("interact") == "[USE]", "touch: prompts name the buttons on the glass")
 	g.touch = was_touch

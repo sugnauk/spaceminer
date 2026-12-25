@@ -518,7 +518,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 - `app_contracts` (v0.204 stage 5: `stripe_row` shared with the station contract board has a `type_tile` (career icon, faction-colour foot), `Pips` difficulty, `dist_text`, `reward_parts` split; detail banner, `RouteStrip` from `route_stops(e)` (job planet, ground `gm.wi` or cargo `dest_si`)),
 - `mission_marks` (`marks`),
 - `minimap`,
-- `touch` (on foot, prompts name the button on the glass through `Foot.word()`, read by `controls.label()`: a renamed button needs its word there),
+- `touch` (phone controls; `touch_pad.gd` draws the tiles and holds their places: `trigger()` the corner, `place(i)` columns of two to its left, a place never moves. `buttons()` in flight and in `Foot` lists only what is usable now; add a button there. The HUD steps aside in `hud.gd _touch_gauges()`, `suit_hud.gd _touch_layout()`, `foot_map.gd`; pictures: `tools/touch_shot.gd`. On foot, prompts name the button on the glass through `Foot.word()`, read by `controls.label()`: a renamed button needs its word there),
 - `front_menu`,
 - `loading_screen` (shows one of `assets/brand/splash.json` at random, never the last one; the web page picks its own in `shell.html` and passes it on as `window.bbSplash`),
 - `kiosk`,

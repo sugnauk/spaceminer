@@ -634,6 +634,9 @@ func mouse_over_ui() -> bool:
 func blocking() -> bool:
 	return menu or (front != null and front.title_active()) or (modal != null and modal.visible) or capture != "" or (portrait != null and portrait.visible)
 
+func minimap_left() -> float:
+	return minimap.global_position.x
+
 func minimap_bottom() -> float:
 	return minimap.global_position.y + minimap.size.y * ui_scale
 

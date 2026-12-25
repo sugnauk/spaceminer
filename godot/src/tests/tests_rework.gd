@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -10094,13 +10094,13 @@ func _drag_to(foot, i: int, pos: Vector2):
 ## Tap a touch button by id (press and lift on its centre).
 func _tap_button(foot, id: String, i := 3) -> bool:
 	for b in foot.buttons():
-		if str(b[0]) == id:
-			_touch_at(foot, i, b[2], true)
-			_touch_at(foot, i, b[2], false)
+		if str(b.id) == id:
+			_touch_at(foot, i, b.at, true)
+			_touch_at(foot, i, b.at, false)
 			return true
 	return false
 
-## #98 decision 10: on-foot touch controls (stick, USE, the Wristlink bar;
+## #98 decision 10: on-foot touch controls (stick, USE, the small top row;
 ## in combat aim drag with assist, FIRE, ROLL, RLD, HEAL), driven here by
 ## simulated InputEventScreenTouch / InputEventScreenDrag events.
 func test_touch_foot_v28():
@@ -10124,7 +10124,7 @@ func test_touch_foot_v28():
 	ok(foot.active() and not tc.active(), "on foot the foot layout takes over from the flight one")
 	var W: float = foot.size.x
 	var H: float = foot.size.y
-	ok(foot.bar().size() == 6 and not foot.combat(), "outside a fight: the stick, USE and the Wristlink bar")
+	ok(not foot.combat() and _pad_ids(foot).has("use") and _pad_ids(foot).has("wrist") and not _pad_ids(foot).has("fire"), "outside a fight: the stick, USE and the small buttons")
 	# stick
 	var p0: Vector2 = room.player.p
 	var at := Vector2(70, H - 70)
@@ -10153,15 +10153,8 @@ func test_touch_foot_v28():
 	if room.modal != null:
 		room.modal.ride(range(room.modal.rows.size()).filter(func(k): return not room.modal.rows[k].here)[0])
 	ok(room.fl != fl0, "and a floor rides the lift")
-	# the bar opens the Wristlink; the layout gets out of the way
-	var jobs: Array = []
-	for b in foot.bar():
-		if str(b[0]) == "contracts":
-			jobs = b
-	var jc: Vector2 = (jobs[3] as Rect2).get_center()
-	_touch_at(foot, 2, jc, true)
-	_touch_at(foot, 2, jc, false)
-	ok(g.wristlink.is_open() and not foot.active(), "JOBS on the bar opens the Wristlink, and the controls step aside")
+	# the Wristlink button opens it; the layout gets out of the way
+	ok(_tap_button(foot, "wrist") and g.wristlink.is_open() and not foot.active(), "the Wristlink button opens it, and the controls step aside")
 	g.wristlink.close()
 	ok(foot.active(), "back when it closes")
 	room.open_modal(preload("res://src/stations/char_panels.gd").LawDesk.new(g, room))
@@ -10197,9 +10190,9 @@ func test_touch_foot_v28():
 	if dr == null:
 		g.set_touch(was_touch)
 		return
-	ok(foot.active() and foot.combat() and foot.bar().is_empty(), "in a fight the bar folds away")
-	var ids: Array = foot.buttons().map(func(b): return str(b[0]))
-	ok(ids.has("fire") and ids.has("roll") and ids.has("reload") and ids.has("medpen") and ids.has("use"), "FIRE, ROLL, RLD, HEAL and USE")
+	ok(foot.active() and foot.combat(), "in a fight the weapons come out")
+	var ids: Array = _pad_ids(foot)
+	ok(ids.has("fire") and ids.has("roll") and ids.has("reload") and ids.has("medpen") and ids.has("ads"), "FIRE, ROLL, RELOAD, HEAL and AIM")
 	# a guard in sight just off to the right, everyone else down
 	for e in dr.enemies:
 		e.dead = true
@@ -10242,7 +10235,17 @@ func test_touch_foot_v28():
 	ok(g.controls.aim_vector().normalized().dot(far) > 0.98 and foot.target == null, "aiming well away from anyone: no assist")
 	_touch_at(foot, 1, ap + far * foot.AIM_R, false)
 	ok(not tc.fire_held() and g.controls.aim_vector() == Vector2.ZERO, "lifting the aim thumb stops aiming and firing")
-	# ROLL, RLD, HEAL
+	# a drag off FIRE aims too, and AIM is held
+	var fb: Vector2 = foot.buttons().filter(func(b): return b.id == "fire")[0].at
+	_touch_at(foot, 1, fb, true)
+	_drag_to(foot, 1, fb + far * foot.AIM_R)
+	ok(tc.fire_held() and g.controls.aim_vector().normalized().dot(far) > 0.98, "a drag off FIRE aims by hand")
+	_touch_at(foot, 1, fb + far * foot.AIM_R, false)
+	_tap_button(foot, "ads")
+	ok(Input.is_action_pressed("ads"), "AIM brings the sights up")
+	_tap_button(foot, "ads")
+	ok(not Input.is_action_pressed("ads"), "and a second tap lowers them")
+	# ROLL, RELOAD, HEAL
 	dr.player.roll_cd = 0.0
 	_tap_button(foot, "roll")
 	ok(float(dr.player.roll) > 0.0, "ROLL dodges")
@@ -10259,10 +10262,69 @@ func test_touch_foot_v28():
 	ok(not foot.active(), "the layout sleeps again back in space")
 	g.set_touch(was_touch)
 
+func _pad_rect(b: Dictionary) -> Rect2:
+	var half := Vector2(float(b.get("w", b.r)), float(b.r))
+	return Rect2((b.at as Vector2) - half, half * 2.0)
+
+func _pad_ids(pad) -> Array:
+	return pad.buttons().map(func(b): return str(b.id))
+
+## In flight: only what you can use shows, abilities are buttons, a drag off
+## FIRE aims, no two buttons share a spot, and a phone keeps its button size.
+func test_touch_flight():
+	var tc = g.ui.touch_ctrl
+	var was_touch: bool = g.touch
+	if g.exchange.inside():
+		_leave_station()
+	g.set_touch(true)
+	var held_hull := int(g.S.hull_id)
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) == "talon":
+			g.S.hull_id = i
+	g.ship.compute()
+	var wi := int(g.S.current)
+	g.S.worlds[wi].warships = []
+	g.S.player = Vector2(9000, -7000)
+	g.dogfight.target_id = -1
+	tc.fight_t = -9.0
+	var ids := _pad_ids(tc)
+	ok(ids.has("mine") and ids.has("ping") and ids.has("ability_1") and ids.has("ability_2") and not ids.has("missile"), "nobody about: SCAN and the ship's abilities, no missiles %s" % str(ids))
+	g.combat.spawn(wi, "vharr", "fighter", g.S.player + Vector2(200, 0))
+	tc.fight_t = -9.0
+	ids = _pad_ids(tc)
+	ok(ids.has("missile") and ids.has("flares") and not ids.has("ping"), "a hostile close by brings missiles and flares out")
+	var close: Array = []
+	for size in [Vector2(832, 419), Vector2(640, 360), Vector2(1125, 513)]:
+		tc.size = size
+		var list: Array = tc.buttons()
+		for i in range(list.size()):
+			for j in range(i):
+				if _pad_rect(list[i]).intersects(_pad_rect(list[j])):
+					close.append([size, list[i].id, list[j].id])
+			if not Rect2(Vector2.ZERO, size).encloses(_pad_rect(list[i])):
+				close.append([size, list[i].id, "edge"])
+	ok(close.is_empty(), "buttons never overlap or leave the screen %s" % str(close))
+	tc.size = tc.get_viewport_rect().size
+	var fb: Vector2 = tc.buttons()[0].at
+	tc.press(1, fb)
+	ok(Input.is_action_pressed("mine") and g.controls.flight_aim_point() == null, "FIRE held still picks its own target")
+	tc.drag(1, fb + Vector2(0, -tc.AIM_R))
+	var at = g.controls.flight_aim_point()
+	ok(at != null and ((at as Vector2) - g.S.player).normalized().dot(Vector2.UP) > 0.98, "dragged off, it aims that way")
+	tc.lift(1, fb + Vector2(0, -tc.AIM_R))
+	ok(not Input.is_action_pressed("mine") and g.controls.flight_aim_point() == null, "and lifting stops both")
+	g.S.energy = g.ship.st.capacitor
+	tc.tap("ability_1")
+	ok(g.abilities.cooldown(g.abilities.slots()[0]) > 0.0 or not g.abilities.charging.is_empty(), "an ability button uses the ability")
+	g.S.worlds[wi].warships = []
+	g.S.hull_id = held_hull
+	g.ship.compute()
+	g.set_touch(was_touch)
+
 func _touch_fire(foot, down: bool) -> bool:
 	for b in foot.buttons():
-		if str(b[0]) == "fire":
-			_touch_at(foot, 4, b[2], down)
+		if b.id == "fire":
+			_touch_at(foot, 4, b.at, down)
 			return true
 	return false
 

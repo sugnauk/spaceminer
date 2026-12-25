@@ -363,7 +363,7 @@ func _build_bottom():
 	strip.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	strip.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	ui.root.add_child(strip)
-	var sr := HBoxContainer.new()
+	var sr := BoxContainer.new()
 	sr.add_theme_constant_override("separation", 16)
 	sr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.add_child(sr)
@@ -384,6 +384,7 @@ func _build_bottom():
 		row.add_theme_constant_override("separation", 8)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		sr.add_child(row)
+		l.set_meta("caption", true)
 	weapon = PanelContainer.new()
 	weapon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	weapon.add_theme_stylebox_override("panel", Kit.neon_box(Style.ACCENT, true, 0.72, 10.0))
@@ -487,7 +488,7 @@ func _centre(c: Control, dy: float):
 
 ## The cargo strip sits just above the bottom edge.
 func place_bottom():
-	if strip == null:
+	if strip == null or g.touch:
 		return
 	strip.offset_bottom = -10.0
 	strip.offset_top = strip.offset_bottom
@@ -739,6 +740,7 @@ func refresh_hud():
 		gauges.warn.shield = sh_f < 0.15 and pl.shield_max() > 0.0
 		gauges.warn.energy = g.ship.brownout < 1.0
 		gauges.warn.heat = g.ship.overheated or ht_f > 0.85
+		gauges.tiles = not g.touch      # on touch the abilities are buttons
 		gauges.abil = g.abilities.hud_slots() if g.get("abilities") != null else []
 		gauges.ult = g.ults.hud() if g.get("ults") != null else {}
 		gauges.combo = g.abilities.hud_combo() if g.get("abilities") != null else {}
@@ -1263,6 +1265,7 @@ func apply_touch():
 			into.move_child(n, i)
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if t else HORIZONTAL_ALIGNMENT_RIGHT
 	ui.ledger.visible = not t
+	_touch_gauges(t)
 	while ui.note_items.size() > (4 if t else 6):
 		var o: Array = ui.note_items.pop_front()
 		o[0].queue_free()
@@ -1302,6 +1305,38 @@ func apply_touch():
 	apply_style()
 	if ui.win.visible:
 		ui.refresh()
+
+## On touch the thumbs own the bottom of the screen: cargo, fuel and drive
+## stand under the credits with the notifications below them. Otherwise they
+## are the strip along the bottom, and notifications go under the radar.
+func _touch_gauges(t: bool):
+	var sr: BoxContainer = strip.get_child(0)
+	sr.vertical = t
+	sr.add_theme_constant_override("separation", 1 if t else 16)
+	for l in strip.find_children("*", "Label", true, false):
+		if l.has_meta("caption"):
+			l.visible = not t
+	for k in ["cargo", "fuel", "drive"]:
+		(ui.bars[k][0] as Control).custom_minimum_size.x = 56.0 if t else (84.0 if k == "drive" else 104.0)
+	for k in gauge_icons:
+		(gauge_icons[k] as Control).custom_minimum_size = Vector2.ONE * (14.0 if t else 22.0)
+	for n in [strip, ui.notes]:
+		var into: Node = ui.left_col if t else (ui.root if n == strip else ui.right_col)
+		if n.get_parent() != into:
+			n.get_parent().remove_child(n)
+			into.add_child(n)
+	strip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	ui.hud_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN if t else Control.SIZE_FILL
+	if not t:
+		ui.right_col.move_child(ui.notes, ui.alerts.get_index())
+		strip.anchor_left = 0.5
+		strip.anchor_right = 0.5
+		strip.anchor_top = 1.0
+		strip.anchor_bottom = 1.0
+		strip.offset_left = 0
+		strip.offset_right = 0
+		strip.offset_top = -10
+		strip.offset_bottom = -10
 
 ## Identify whether mining, transport or processing limits the operation.
 func diagnose(wi: int) -> String:

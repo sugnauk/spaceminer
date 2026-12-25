@@ -644,7 +644,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - area_map_ui (Map > Area)
 - belt_map (Map > Local, ore finder) + belt_stage (planet, ring, rocks and stations as a map picture)
 - minimap (flight radar)
-- touch
+- touch, touch_pad (phone controls: what shows when, and the look and places of the buttons; pictures: `tools/touch_shot.gd`)
 - front_menu
 - loading_screen
 - kiosk
