@@ -1186,6 +1186,8 @@ func walk(dt: float):
 	var p: Vector2 = player.p
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = dir * SPEED * float(spec.pace) * dt * (repair.pace() if repair != null else 1.0)
+	if ship != null and ship.way != null:
+		step = ship.way.lead(p, step, 6.0)
 	if not stopped(p + Vector2(step.x, 0), 6.0):
 		p.x += step.x
 	if not stopped(p + Vector2(0, step.y), 6.0):

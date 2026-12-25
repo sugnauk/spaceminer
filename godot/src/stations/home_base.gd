@@ -1755,6 +1755,8 @@ func walk(dt: float):
 	if not in_range():
 		player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = mv * SPEED * g.personal.speed_mult() * dt
+	if ship != null and ship.way != null:
+		step = ship.way.lead(p, step, 7.0)
 	if not stopped(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
 	if not stopped(p + Vector2(0, step.y), 7.0):
