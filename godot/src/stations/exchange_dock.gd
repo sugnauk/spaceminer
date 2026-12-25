@@ -888,6 +888,7 @@ func _swap(path: String, opts: Dictionary):
 	var ps: PackedScene = ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED else load(path)
 	node = ps.instantiate()
 	stage.add_child(node)
+	g.scenes._rest(true, false)
 	if path == SCENE and not opts.has("festival_dim"):
 		g.festivals.dock(opts)
 		g.broadside.cup.dock(opts)
@@ -911,6 +912,7 @@ func _unmount():
 		node.queue_free()
 		node = null
 	g.paused = paused_before
+	g.scenes._rest(false, false)
 	veil.queue_redraw()        # nothing of the inside stays on screen (mother_siege.gd draw_veil)
 	g.visible = true
 	g.ui.visible = true
