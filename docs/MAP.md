@@ -243,6 +243,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 - bus
 - stores
+- hit_shape (what a shot can hit on foot and the ellipse it is worked out with)
 - save (writing in steps, backups, migration, packed belts)
 - belt_pack (one belt as save columns, a slice at a time)
 - page_saver (browser: saves when the page is hidden or closed)
@@ -310,11 +311,12 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 ## `flight/` (test groups: core, rework, raids, mining, wildlife)
 
+- watch (satellite ring round safe stations, customs cutters at the gates, scan ranges on screen)
 - ship
 - space_life → `life` (the wild animals of space: herds, giants, hunting them from your ship), with space_life_data (waters, animals, what a body gives)
 - fracture → `crack` (breaking a big rock by hand: the charge, green band, tempers, blowouts)
 - pilot
-- dogfight
+- dogfight (also what a shot at a ship can hit: `half()`, `crosses()`)
 - combat + combat_view + damage (your hull's holes and fires: where, how bad, plated over, kept per ship; what there is to mend and its price) + spread → `damage.spread` (air, fires that spread room to room, the reactor's countdown, venting, shutting down, ejecting) + slips → `damage.spread.slips` (your mistakes, for the loss screen)
 - combat_fx → `cfx`
 - ship_guns → `sguns`
@@ -358,6 +360,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - laurels (ships you earn)
 - law (wanted, prison)
 - authority
+- blackmarket → `bmarket` (Black Market Contracts: when they open, robberies and other crimes, how big a stash is)
 - contraband
 - smuggling
 - intel
@@ -562,6 +565,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - work_plans (three company facilities and three mining outposts drawn by hand)
 - derelict
 - site_twist
+- site_rob (robbing a place on foot: the stash in stacks, being seen with it)
 - site_offer (the offer in the middle of a job, on foot)
 - site_run (a run's job or boss on foot: being seen, and what your jobs left you)
 - site_beam

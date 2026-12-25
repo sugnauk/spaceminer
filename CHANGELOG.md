@@ -2,6 +2,28 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.352.0 (2026-12-25)
+
+- Black Market Contracts: after three regular missions a second contracts page opens, with robberies, smuggling and worse, wherever you are
+- Seven new crimes on foot, from robbing a drug crew's cave to emptying the customs lock-up
+- Stashes to steal, from a few crates to hundreds of units: your loader robots carry out what your ship can hold, and contraband now fills your whole hold
+- Take the prize without being seen and nobody is after you: no alarm, no wanted level
+- Safe stations have a ring of satellites that sees every attack inside it. They can't look into your hold
+- Customs no longer rolls dice: cutters patrol the gates and their scan range is drawn around them, so keep out of it. Big loads are seen from further off. The Vharr still search every ship
+- Selling a huge load in one place now pushes its price down much further, so spread it around
+- Ships are hit where you see them: shots at the nose, wings and stern of a warship now land, where many used to fly straight through.
+- Your own ship is hit by its real size too, so a big ship is a big target and a small one is hard to hit. Enemy rounds do a little less each to make up for it.
+- You bump into the whole length of a warship, not just its middle, and turrets fire from where they sit on the hull.
+- Robots, Vharr, raider bikes, hounds and wild animals can be hit anywhere on their bodies.
+- Corporation levels and XP are gone. They unlocked nothing, so nothing gets locked: your ships, gear, money and standing are what count.
+- Old saves load as before and keep everything else. The small credit payout for each level goes too.
+- Ship mastery stays as it was.
+- Finding a kind of ore for the first time pays three times as much, so the first minutes stay quick without level payouts.
+- Every new game now starts at one home base, Kepler Yard. You can still move your base to other systems later in your career.
+- The looks of Glacier Drift, Ember Cut and Gallows Rock are now base styles you can buy at your base planner for 15,000 CR each: walls, furniture, the shape of the rooms and the outside. Once you own a style, switching back to it is free, and it comes with you when you move.
+- The Commercial Hub beside your home base and at other capital planets is gone: you could never dock there.
+- Shop counters, tills and food counters now stand at a proper height beside the people using them.
+
 ## v0.351.0 (2026-12-25)
 
 - Broadside: a card you click no longer sticks to the mouse or gets left on top of the table. Click a card, then click a ship to play it.

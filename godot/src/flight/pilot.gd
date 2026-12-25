@@ -551,6 +551,7 @@ func step_missiles(dt: float):
 			var want := (tp - m_pos[i]).normalized() * MISSILE_SPEED
 			v = v.lerp(want, minf(1.0, dt * 2.6))
 		m_vel[i] = v
+		var was: Vector2 = m_pos[i]
 		m_pos[i] += v * dt
 		# stage 3: a heavy ship's point defence can shoot your missile down
 		# and your own line's stops theirs behind it (fleet_battle.gd)
@@ -561,7 +562,7 @@ func step_missiles(dt: float):
 			i -= 1
 			continue
 		var hit := false
-		if tp != Vector2.INF and m_pos[i].distance_to(tp) < 16.0:
+		if tp != Vector2.INF and ((g.dogfight.crosses_me(was, m_pos[i], 3.0) if tp == g.S.player else m_pos[i].distance_to(tp) < 16.0) if t.is_empty() else g.dogfight.crosses(t, was, m_pos[i], 3.0)):
 			hit = true
 			var at := skin(t, tp, v)
 			if m_tgt[i] == -1:

@@ -291,12 +291,6 @@ func _build_right():
 	ui.hud_sub = ui.lbl("", 8, ui.C_DIM)
 	ui.hud_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	gv.add_child(ui.hud_sub)
-	# corporation level now lives in the Wristlink's Home; kept hidden for callers
-	ui.corp_lbl = ui.lbl("", 8, Color("#8fd8ff"))
-	ui.corp_bar = ui.bar(90, 6, ui.C_CYAN)
-	ui.corp_row = ui.hbox([ui.corp_lbl, ui.corp_bar])
-	ui.corp_row.hide()
-	gv.add_child(ui.corp_row)
 	ui.minimap = ui.Minimap.new(g)
 	right.add_child(ui.minimap)
 	radar_lbl = Kit.PromptItem.new(ui, "M", "LOCAL", func(): ui.toggle("win_map"))
@@ -627,10 +621,6 @@ func update_tracker():
 			if v == "" and e.has("progress"):
 				v = "%d%%" % int(float(e.progress) * 100.0)
 			rows.append([e.get("color", ui.C_CYAN), str(e.get("text", "")), v, "", float(e.get("progress", -1.0))])
-	if gl != null and gl.has_method("corp_level"):
-		var cl: Dictionary = gl.corp_level()
-		ui.corp_lbl.text = "CORP LV %d" % int(cl.get("level", 1))
-		ui.corp_bar.value = float(cl.get("frac", 0.0))
 	for o in jobs.slice(1):
 		if rows.size() >= 2:
 			break
