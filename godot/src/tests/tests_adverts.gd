@@ -108,13 +108,15 @@ func test_advert_news():
 	ok(told == g.news.feed(5).any(func(e): return str(e.text).contains("something remarkable")), "the screens show what the news feed shows")
 	ok(str(Adverts.bulletin()[0].outlet) == str(g.news.outlet(si)[0]).to_upper(), "read out by the station of whoever rules here")
 
-## In the capitals: plenty of it, on the walls, nothing in the way.
+## In the capitals: a few, far apart, on the walls, nothing in the way.
 func test_advert_city():
 	var m: Dictionary = CityForm.generate({"kind": "city", "seed": 77, "ptype": "temperate", "key": "city_terra"})
 	var n := {}
 	for a in m.ads:
 		n[a.kind] = int(n.get(a.kind, 0)) + 1
-	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 20 and int(n.get("poster", 0)) > 15 and int(n.get("art", 0)) + int(n.get("board", 0)) >= 40, "a city is covered in it %s" % str(n))
+	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 12 and int(n.get("poster", 0)) in range(3, 30), "a city has its paint and paper %s" % str(n))
+	var sold: int = int(n.get("art", 0)) + int(n.get("board", 0)) + int(n.get("show", 0))
+	ok(sold in range(8, 46), "and only a few adverts (%d)" % sold)
 	var wrong := 0
 	var avoid: Array = load("res://src/planets/city_gen.gd").keep_clear(m)
 	for a in m.ads:
@@ -195,7 +197,7 @@ func test_advert_station():
 	g.S.current = wi
 	var room = _dock(ex.SCENE, {"wi": wi, "label": "X", "region": ex.FStyle.station_key(g, si)})
 	var n := _count(room)
-	ok(int(n.get("tv", 0)) + int(n.get("news", 0)) >= 2 and int(n.get("art", 0)) >= 6, "a station has news and adverts %s" % str(n))
+	ok(int(n.get("tv", 0)) + int(n.get("news", 0)) >= 1 and int(n.get("art", 0)) in range(2, 14), "a station has news and a few adverts %s" % str(n))
 	var o: Dictionary = g.mothers.dock_opts("ship:vharr")
 	o["wi"] = int(g.mothers.by_id("ship:vharr").wi)
 	g.S.current = o.wi
