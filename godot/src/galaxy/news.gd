@@ -40,6 +40,7 @@ const KINDS := {
 	"discovery": {"name": "Discovery", "col": "#7fe7c4"},
 	"you": {"name": "Your doing", "col": "#ffce69"},
 	"people": {"name": "People", "col": "#e8b8ff"},
+	"festival": {"name": "Festival", "col": "#ffcf7a"},
 }
 ## What an era line counts each kind as.
 const ERA_WORDS := {
@@ -47,7 +48,7 @@ const ERA_WORDS := {
 	"colony": ["colony milestone", "colony milestones"], "discovery": ["discovery", "discoveries"],
 	"you": ["flip you helped", "flips you helped"], "siege": ["siege", "sieges"], "blockade": ["blockade", "blockades"],
 	"raid": ["raid", "raids"], "liberation": ["liberation", "liberations"], "economy": ["shortage", "shortages"],
-	"people": ["change of leaders", "changes of leaders"],
+	"people": ["change of leaders", "changes of leaders"], "festival": ["festival", "festivals"],
 }
 ## News outlets by the authority of the place a story comes from.
 const OUTLETS := {

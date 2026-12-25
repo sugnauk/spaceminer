@@ -38,6 +38,9 @@ const KINDS := {
 	"cradle": ["vx_jt_core", THING], "pitch": ["vx_jt_drone_on", SHIP], "verse": ["vx_or_chorus", THING],
 	"iron": ["vx_jt_tug_cold", SHIP], "feed": ["vx_jt_tug1", SHIP], "proof": ["vx_jt_tug2", SHIP],
 	"attune": ["vx_bot_glimmer", THING], "vigil": ["vx_oruun_skiff", SHIP]}
+## Work for a festival (festival_jobs.gd): what it is about, on Song Night and in The Bloom.
+const FEST := {"fguests": [["vx_oruun_skiff", SHIP], ["vx_thessil_boat", SHIP]], "ffetch": [["vx_or_bells", THING], ["vx_th_seed", THING]],
+	"flights": [["vx_fest_or_float0", THING], ["vx_fest_th_lamp", THING]], "farrive": [["vx_oruun_skiff", SHIP], ["vx_thessil_boat", SHIP]]}
 ## Jobs on foot about a thing or a place, not whoever holds it.
 const SITES := {
 	"core": ["vx_find_core", THING], "vault": ["vx_rf_vault", THING], "afterhours": ["vx_rf_safe", THING], "salvage": ["vx_dw_recorder", THING],
@@ -124,6 +127,12 @@ static func _space(g, o: Dictionary) -> Dictionary:
 			return _wing(FStyle.ship(str(o.get("foe", "vharr")), "dreadnought"), str(o.get("foe", "vharr")), 2)
 		"talk":
 			return _someone(g, str(o.get("who", o.get("target", ""))))
+	if FEST.has(kind):
+		var e: Array = FEST[kind][0 if str(o.get("fkind", "song")) == "song" else 1]
+		var fd := {"model": e[0], "spec": e[1].duplicate(), "extra": []}
+		if kind == "farrive":
+			fd.extra = [[e[0], Vector3(-46, -34, 0), 0.9], [e[0], Vector3(-46, 34, 0), 0.9]]
+		return fd
 	if KINDS.has(kind):
 		var what: String = KINDS[kind][0] if kind != "deep" else str(g.dhunts.about(o).model)
 		return {"model": what, "spec": KINDS[kind][1].duplicate(), "extra": []}

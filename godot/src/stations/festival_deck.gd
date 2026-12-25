@@ -11,9 +11,11 @@ extends RefCounted
 const Oruun := preload("res://src/stations/oruun.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const Play := preload("res://src/stations/festival_play.gd")
 const V := 1.5
 const NONE := Color(0, 0, 0, 1)
-const GUESTS := 40
+const GUESTS := [22, 28, 34, 40]      # by how big it has grown (festivals.gd LEVELS)
+const FLOATS := [30, 46, 62, 80]
 const FOLK := 0.3                # share of the crowd that are the people whose festival it is
 const GROUND := Vector2(292, 186)      # world units its round needs
 
@@ -35,12 +37,22 @@ var pieces: Array = []           # [strips, p, lift, order]
 var singers: Array = []          # {p, who, face, t}
 var places: Array = []           # where people stand and look on
 var lights: Array = []           # [p, height, radius, colour, strength]
-var open := 1.0                  # the Great Bloom: 0 a bud, 1 open
+var stalls: Array = []           # where they stand
+var opened := 0                  # how far you opened the Great Bloom yourself this visit
+var gold := false                # the Great Bloom is, once you brought the last shoot home
+var play                         # what you can do here (festival_play.gd)
 
 func _init(r, k: String):
 	room = r
 	kind = k
 	row = KINDS[k]
+	play = Play.new(self)
+	gold = room.g.get("festivals") != null and room.g.festivals.gold()
+
+## How big it is, 0 to 3: as you helped it grow, all the way in a picture.
+func level() -> int:
+	var f = room.g.get("festivals")
+	return f.level() if f != null and f.phase() == "on" and f.at(room.g.db.system_of(int(room.opts.get("wi", 0)))) == kind else int(room.opts.get("festival_level", 3))
 
 ## The light it is held in, before the deck is lit. dim: 0 the station's own
 ## light, 1 all the festival's.
@@ -90,6 +102,7 @@ func build():
 		_ground()
 	_streets()
 	_stalls()
+	play.build()
 
 func _strips(nm: String, n: int, p: Vector2, lift: float, order: float, fade := false):
 	var s = room.vox.sprite(nm + "_0")
@@ -109,6 +122,8 @@ func _ground():
 	for i in range(36):               # people stand round it and look on
 		var a := (i + 0.5) * TAU / 36.0
 		var p := c + Vector2(cos(a) * (GROUND.x * 0.5 + 16.0 + 14.0 * (i % 2)), sin(a) * (GROUND.y * 0.5 + 14.0 + 12.0 * (i % 2)))
+		if p.y > c.y + 60.0 and absf(p.x - c.x) < 160.0:
+			p.y += 62.0                # clear of where you sing, or where the pollen falls
 		if not room.blocked(p, 6.0):
 			room.add_spot("watch", p, (c - p).angle(), 0)
 			places.append(p)
@@ -204,6 +219,7 @@ func _stalls():
 			if put or room.on_track(p) or room.place_at(p) in ["", "M", "dock"] or [Vector2(-50, -12), Vector2(50, -12), Vector2(-50, 14), Vector2(50, 14), Vector2(0, 40), Vector2.ZERO].any(func(k): return room.blocked(p + k, 6.0)):
 				continue
 			put = true
+			stalls.append(p)
 			room.add_prop(str(row.stall), p, 0, 0.0, Vector2(92, 34))
 			room.lamp(p + Vector2(0, 26))
 			for s in [-20.0, 4.0, 26.0]:
@@ -220,7 +236,7 @@ func gather(crowd):
 	while places.size() % 7 == 0 and not places.is_empty():
 		places.pop_back()               # so that steps of seven reach every place
 	for p in crowd.npcs:
-		if n < GUESTS and not p.has("day"):
+		if n < int(GUESTS[level()]) and not p.has("day"):
 			if n < places.size():
 				crowd.settle_in(p, places[(n * 7) % places.size()])
 			n += 1
@@ -235,11 +251,12 @@ func draw(v):
 	if c != Vector2.INF and room.visible_at(c, 260.0, 120.0):
 		var z: float = room.floor_z(c)
 		if kind == "bloom":
-			var k := clampi(int(open * 3.99), 0, 3)
-			var s = v.sprite("vx_fest_th_bloom%d_0" % k)
+			var k := clampi(maxi(level(), opened), 0, 3)
+			var nm := "vx_fest_th_%s%d_" % ["gold" if gold else "bloom", k]
+			var s = v.sprite(nm + "0")
 			var w: float = (float(s.w) - 2.0 * float(s.pad) - 2.0) * 0.5 * V
 			for i in range(3):
-				v.put("vx_fest_th_bloom%d_%d" % [k, i], c + Vector2((i - 1) * w, 0), 0.0, 1.0, NONE, z + 9.0, c.y)
+				v.put(nm + str(i), c + Vector2((i - 1) * w, 0), 0.0, 1.0, NONE, z + 9.0, c.y)
 			v.add_light(c + Vector2(0, 20), z + 110.0, 210.0, Color(1.0, 0.62, 0.72), 0.9)
 		else:
 			v.add_light(c + Vector2(0, 30), z + 120.0, 220.0, Color(1.0, 0.78, 0.45), 0.9 + 0.08 * sin(t * 1.7))
@@ -250,13 +267,14 @@ func draw(v):
 		if room.visible_at(l[0], 60.0) and v.lights.size() < 11:
 			v.add_light(l[0], l[1], l[2], l[3], l[4])
 	_air(v, t)
+	play.draw(v)
 
 ## Lanterns rising from the ground of Song Night; petals coming down in The Bloom.
 func _air(v, t: float):
 	var vr: Rect2 = room.view_rect
 	if kind == "song":
 		var hall: Vector2 = room.at(0, room.tower.x, room.tower.y + 11.0)
-		for i in range(80):
+		for i in range(int(FLOATS[level()])):
 			var h := i * 0.6180339
 			var u := fposmod(t * 0.021 + h, 1.0)
 			var a := i * 2.4

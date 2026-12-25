@@ -20,6 +20,9 @@ into strips _0, _1, ..., drawn side by side (station_deck.gd add_big).
 | vx_fest_th_litter, _v2, _v3 | petals on the floor |
 | vx_fest_th_petal0..2 | petals in the air |
 | vx_fest_or_stall, vx_fest_th_stall | market stalls |
+| vx_fest_th_gold0..3_* | the Great Bloom once the last shoot came home |
+| vx_fest_th_lamp | a flower with a light in it, hung in space |
+| vx_fest_bells, _lamp, _step, _tree; _pot, _garland, _jar, _bloom | what the stalls sell and the hosts give (stations/festivals.gd DECOR) |
 """
 import math
 import os
@@ -359,7 +362,10 @@ def th_bowl():
     return m
 
 
-def th_bloom(k):
+GOLD = {"th_petal2": "gold2", "th_petal": "gold", "th_bloom": "th_eye"}
+
+
+def th_bloom(k, gold=False):
     """The Great Bloom, from a bud (0) to wide open (3): great leaves at the
     foot, three rounds of petals, a crown of lit stamens."""
     m = th_model(132, 104, 96)
@@ -372,6 +378,7 @@ def th_bloom(k):
     c = np.array((0, 0, 24.0))
     rounds = ((8, 56, 0.0, ("th_petal2", "th_petal", "th_petal")), (7, 46, 0.3, ("th_petal", "th_petal2", "th_bloom")), (6, 32, 0.6, ("th_bloom", "th_petal", "th_cream")))
     for ri, (n, r, turn, mats) in enumerate(rounds):
+        mats = tuple(GOLD.get(q, q) for q in mats) if gold else mats
         turn += 0.21
         oo = max(0.0, min(1.0, o * (1.12 - 0.2 * ri)))
         for i in range(n):
@@ -491,6 +498,182 @@ def th_stall():
     return m
 
 
+def th_lamp():
+    """A flower somebody lights in the dark: petals up round a warm heart."""
+    m = th_model(26, 26, 22)
+    for i in range(6):
+        a = TAU * i / 6
+        leaf(m, (0, 0, 3), (math.cos(a) * 11, math.sin(a) * 11, 6), 2.6, GREEN[i % 3], None, 1.5)
+    for ri, (n, r, h) in enumerate(((6, 8.5, 11), (5, 5.5, 14))):
+        for i in range(n):
+            a = TAU * i / n + ri * 0.5
+            leaf(m, (0, 0, 4), (math.cos(a) * r, math.sin(a) * r, h), 2.6, PETALS[0 if ri == 0 else 3], "th_cream", -1.6, 1)
+    ball(m, (0, 0, 8), 2.8, "th_eye")
+    return m
+
+
+# ================================================= what you take home with you
+
+
+def plinth(m, r, mats, z=3):
+    x, y, _ = grid(m)
+    d = np.hypot(x, y)
+    zz = grid(m)[2]
+    m.fill((d < r) & (zz < z - 1), mats[0])
+    m.fill((d < r - 0.9) & (zz < z), mats[1])
+    m.fill((np.abs(d - r + 0.4) < 0.5) & (np.abs(zz - z + 1.2) < 0.4), "gold")
+
+
+def bells():
+    """Three glass bells on a rack of plum wood."""
+    m = new(27, 13, 30)
+    x, y, z = grid(m)
+    m.block(-12, -4.5, 0, 12, 4.5, 2, "oru_plum3", r=2)
+    m.block(-11.4, -4, 2, 11.4, 4, 2.8, "oru_lilac2", r=2)
+    for s in (-1, 1):
+        tube(m, [(s * 10.5, 0, 2), (s * 11.6, 0, 13), (s * 9.4, 0, 25)], 1.2, "oru_plum", 0.9)
+        ball(m, (s * 9.4, 0, 26), 1.3, "gold")
+    tube(m, [(-9.6, 0, 24.6), (0, 0, 27), (9.6, 0, 24.6)], 0.9, "oru_plum", 0.9)
+    for i, (q, r) in enumerate(((-6, 2.9), (0.4, 3.7), (6.6, 2.5))):
+        top = 26.6 - abs(q) * 0.24
+        m.bar((q, 0, top), (q, 0, top - 3), 0.35, "gold")
+        bell(m, (q, 0, top - 3), r, i)
+    return m
+
+
+def lamp():
+    """A wishing lantern, tied down by its thread to a dish of gold."""
+    m = new(18, 18, 36)
+    plinth(m, 7, ("oru_plum3", "oru_lilac2"))
+    f = or_float(0)
+    zz = 13 * 2
+    a = f.g
+    cx, cy = (m.sx - a.shape[0]) // 2, (m.sy - a.shape[1]) // 2
+    dst = m.g[cx:cx + a.shape[0], cy:cy + a.shape[1], zz:zz + a.shape[2]]
+    src = a[:, :, :dst.shape[2]]
+    dst[src != 0] = src[src != 0]
+    line(m, [(0, 0, 3), (1.6, 0, 7), (-1.2, 0, 11), (0.3, 0, 16)], 0.45, "gold")
+    for i in range(5):
+        a = TAU * i / 5
+        ball(m, (math.cos(a) * 4.6, math.sin(a) * 4.6, 3.6), 0.9, GLASS[i % 3][0])
+    return m
+
+
+def tree():
+    """The Bell Tree, small enough to carry."""
+    m = new(30, 30, 44)
+    plinth(m, 11, ("oru_plum3", "oru_lilac2"), 3)
+    tube(m, [(0, 0, 2), (1.2, 0.4, 12), (-0.6, 0, 22), (0.4, 0, 34)], 2.3, "oru_plum", 0.9)
+    rng = random.Random(4)
+    k = 0
+    for ri, (z0, far, n) in enumerate(((14, 12.5, 6), (21, 10, 5), (28, 6.6, 4))):
+        for i in range(n):
+            a = TAU * i / n + ri * 0.55
+            e = (math.cos(a) * far, math.sin(a) * far, z0 + 7 - ri)
+            tube(m, [(0, 0, z0), (math.cos(a) * far * 0.55, math.sin(a) * far * 0.55, z0 + 7.5 - ri), e], 0.9, "oru_plum2", 0.5)
+            m.bar(e, (e[0], e[1], e[2] - 1.6), 0.3, "gold")
+            bell(m, (e[0], e[1], e[2] - 1.6), 1.9 + 0.5 * rng.random() - ri * 0.2, k)
+            k += 1
+    bell(m, (0.4, 0, 41), 2.2, 0)
+    ball(m, (0.4, 0, 42), 1.1, "gold")
+    return m
+
+
+def pot():
+    """One flower out of the beds, in a woven pot."""
+    m = th_model(26, 26, 32)
+    x, y, z = grid(m)
+    d = np.hypot(x, y)
+    r = np.interp(z, [0, 5, 9, 10], [5.2, 7.0, 6.4, 6.9])
+    pot_ = (z < 10) & (d < r)
+    m.fill(pot_, "th_oat2")
+    m.fill(pot_ & (np.mod(np.floor(np.arctan2(y, x) * 18 / TAU) + np.floor(z / 1.5), 2) < 1), "th_oat")
+    m.fill((d < 7.2) & (np.abs(z - 9.4) < 0.7) & (d > 5.8), "th_copper")
+    m.fill((d < 5.8) & (z > 8) & (z < 9.6), "th_bark2")
+    rng = random.Random(9)
+    for i in range(16):
+        a = i * 2.4
+        leaf(m, (math.cos(a) * 2.5, math.sin(a) * 2.5, 9), (math.cos(a) * 10, math.sin(a) * 10, rng.uniform(11, 18)), 2.1, GREEN[i % 3], None, 2.4)
+    for i in range(6):
+        a = i * TAU / 6 + 0.3
+        q = (math.cos(a) * 6.5, math.sin(a) * 6.5, 17 + (i % 3) * 1.6)
+        m.bar((q[0] * 0.3, q[1] * 0.3, 9), q, 0.5, "th_lime2")
+        flower(m, q, 3.6, 6, 0.3, 0.85, i, PETALS[i % 4])
+    m.bar((0, 0, 9), (0, 0, 23), 0.7, "th_lime2")
+    flower(m, (0, 0, 23.5), 7.4, 8, 0.45, 0.8, 1, PETALS[0])
+    ball(m, (0, 0, 25), 1.9, "th_eye")
+    return m
+
+
+def garland():
+    """A small gate of living wood."""
+    m = th_model(34, 16, 40)
+    rng = random.Random(6)
+    for s in (-1, 1):
+        m.block(s * 12 - 4, -4, 0, s * 12 + 4, 4, 4, "th_terra", r=2)
+        m.block(s * 12 - 3.2, -3.2, 3, s * 12 + 3.2, 3.2, 4.6, "th_bark2", r=2)
+    w = [(math.cos(math.pi * t / 30.0) * 12.4, math.sin(t * 0.7) * 1.2, 5 + 28 * math.sin(math.pi * t / 30.0) ** 0.6) for t in range(31)]
+    line(m, w, 1.5, "th_bark", 1.5)
+    line(m, [(p[0] * 0.94, -p[1], p[2] - 1) for p in w], 1.0, "th_deep2", 1.0)
+    for i, p in enumerate(w):
+        for q in range(4):
+            a = rng.uniform(0, TAU)
+            leaf(m, p, (p[0] + math.cos(a) * 4.6, p[1] + rng.uniform(-5, 4), p[2] + math.sin(a) * 4.4), 1.7, GREEN[(i + q) % 3], None, 0.7)
+        if i % 3 == 1:
+            flower(m, (p[0], p[1] - 3.4, p[2]), 3.5 - (i % 2) * 0.8, 6, 0.3, 0.88, i, PETALS[(i // 3) % 4])
+    return m
+
+
+def jar():
+    """A glass jar with a festival's worth of petals in it."""
+    m = th_model(18, 18, 26)
+    x, y, z = grid(m)
+    d = np.hypot(x, y)
+    r = np.interp(z, [0, 2, 5, 14, 18, 20], [4.8, 6.4, 7.0, 6.8, 5.0, 4.8])
+    body = (z < 20) & (d < r)
+    n = np.random.default_rng(3).random(m.g.shape)
+    n = np.repeat(np.repeat(np.repeat(n[::3, ::3, ::2], 3, 0), 3, 1), 2, 2)[:m.g.shape[0], :m.g.shape[1], :m.g.shape[2]]
+    for i, c in enumerate(("th_petal", "th_petal2", "th_bloom", "th_cream", "th_petal")):
+        m.fill(body & (z < 15.5) & (n >= i / 5.0) & (n < (i + 1) / 5.0), c)
+    m.fill(body & (z >= 15.5), "oru_pale")
+    m.fill(body & (d > r - 0.6) & (np.mod(np.arctan2(y, x) * 8 / TAU, 1) < 0.10), "th_cream2")
+    m.fill((d < 5.4) & (np.abs(z - 19) < 1), "th_copper")
+    m.fill((d < 5.0) & (z > 20) & (z < 22.5), "th_oat")
+    m.fill((d < 5.0) & (z > 20) & (z < 22.5) & (np.mod(np.floor(np.arctan2(y, x) * 12 / TAU), 2) < 1), "th_oat2")
+    flower(m, (0, -6.6, 18.6), 2.8, 6, 0.3, 0.9, 0, PETALS[3])
+    for i in range(6):
+        a = i * 1.1 + 0.4
+        m.fill(((x - math.cos(a) * 7.6) / 1.4) ** 2 + ((y - math.sin(a) * 7.4) / 0.9) ** 2 + (z / 0.9) ** 2 < 1, ("th_petal", "th_bloom")[i % 2])
+    return m
+
+
+def daughter():
+    """The Great Bloom's own seedling, in a glazed bowl."""
+    m = th_model(34, 34, 36)
+    x, y, z = grid(m)
+    d = np.hypot(x, y)
+    r = np.interp(z, [0, 2, 7, 9], [5, 7.5, 10.4, 10.8])
+    m.fill((z < 9) & (d < r), "th_teal2")
+    m.fill((z < 9) & (d < r) & (np.abs(np.mod(z, 4) - 2) < 0.5), "th_teal")
+    m.fill((np.abs(d - 10.3) < 0.8) & (np.abs(z - 8.6) < 0.7), "gold")
+    m.fill((d < 9.4) & (z > 7) & (z < 8.8), "th_deep2")
+    for i in range(8):
+        a = TAU * i / 8 + 0.2
+        leaf(m, (math.cos(a) * 2, math.sin(a) * 2, 8.5), (math.cos(a) * 15.5, math.sin(a) * 15.5, 11 + 3 * (i % 2)), 3.4, GREEN[i % 3], None, 4, 1)
+    line(m, [(0, 0, 8), (0.8, 0, 13), (0, 0, 17)], 2.0, "th_deep2", 1.5)
+    c = np.array((0, 0, 17.0))
+    for ri, (n, far, up, mats) in enumerate(((8, 14.5, 6.0, PETALS[0]), (7, 10.5, 9.5, ("th_petal", "th_petal2", "th_bloom")), (5, 6.0, 11.5, PETALS[3]))):
+        for i in range(n):
+            a = TAU * i / n + ri * 0.4
+            leaf(m, c, c + (math.cos(a) * far, math.sin(a) * far, up), far * 0.33, mats, "th_cream" if ri < 2 else "th_eye", -far * 0.18, 1, (-math.sin(a), math.cos(a), 0), 0.6)
+    for i in range(9):
+        a = i * 2.4
+        q = c + (math.cos(a) * 2.6, math.sin(a) * 2.6, 12 + i % 3)
+        m.bar(c, q, 0.4, "th_cream")
+        ball(m, q, 1.0, "th_eye")
+    return m
+
+
 # ================================================================ export
 
 
@@ -521,6 +704,10 @@ def models():
         out["vx_fest_th_litter" + e] = (lambda i=i: th_litter(i), 0)
     for i in range(4):
         out["vx_fest_th_bloom%d" % i] = (lambda i=i: th_bloom(i), 3)
+        out["vx_fest_th_gold%d" % i] = (lambda i=i: th_bloom(i, True), 3)
+    out["vx_fest_step"] = (lambda: or_pad(True), 0)
+    for k, fn in {"th_lamp": th_lamp, "bells": bells, "lamp": lamp, "tree": tree, "pot": pot, "garland": garland, "jar": jar, "bloom": daughter}.items():
+        out["vx_fest_" + k] = (fn, 0)
     return out
 
 

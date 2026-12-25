@@ -1124,6 +1124,8 @@ func _process(dt: float):
 		_step_trams(dt)
 		for b in bays:
 			b.step(dt)
+		if fest != null:
+			fest.play.step(dt)
 	cam_rate = move_toward(cam_rate, 16.0 if riding >= 0 and trams[riding].car.riding() else 5.0, dt * 14.0)
 	super(dt)
 
@@ -1181,6 +1183,8 @@ func update_near():
 		near = {"kind": "tram", "p": tower_door(), "up": true, "title": "TOWER LIFT", "what": "Up to the Oruun Quarter"}
 	if near == null and court != null:
 		near = court.table_near(player.p)
+	if near == null and fest != null:
+		near = fest.play.near(player.p)
 	if near == null:
 		for s in stops:
 			if (player.p as Vector2).distance_to(s.p) < 84.0:
@@ -1202,6 +1206,9 @@ func interact():
 		return
 	if near is Dictionary and near.get("cards", false):
 		open_modal(CardTable.Board.new(g, self, court.host))
+		return
+	if near is Dictionary and near.has("fest"):
+		fest.play.use(str(near.fest))
 		return
 	if near is Dictionary and near.get("up", false):
 		if g.get("exchange") != null:
