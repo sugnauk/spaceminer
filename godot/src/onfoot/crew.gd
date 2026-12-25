@@ -149,7 +149,7 @@ func gunners() -> Array:
 
 func perk(stat: String) -> float:
 	match stat:
-		"stam":
+		"need":
 			return 0.06 * skill("cook")
 		"hp":
 			return 0.03 * skill("cook")
@@ -174,7 +174,7 @@ func does(job: String, k: int) -> String:
 		"medic":
 			return "Your injuries heal aboard, health shots heal %d%% more, and hurt crew mend twice as fast" % (10 * k)
 		"cook":
-			return "Good meals: %d%% more stamina and %d%% more health on foot" % [6 * k, 3 * k]
+			return "Good meals: hunger and thirst come %d%% slower, and %d%% more health on foot" % [6 * k, 3 * k]
 		"navigator":
 			return "Better courses: %d%% less drive fuel" % (7 * k)
 		"trader":

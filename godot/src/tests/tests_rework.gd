@@ -2444,20 +2444,31 @@ func test_personal():
 	ok((p.st().guns + g.loadout.stowed() + g.gear.rack()).any(func(gd): return p.gun_name(gd).to_lower().contains("relic")), "loot guns carry a rarity")
 
 ## On-foot contracts: offers, the back room lock, boarding a derelict,
-## Shops stage 3: stamina on foot. Sprint and rolls spend it, it comes back
-## higher and faster when fed, and food from the pouch refills it.
+## Stamina on foot is for rolls and sprinting, and comes back by itself.
+## Hunger and thirst run down as you play and slow that and your healing;
+## food from the pouch fills them, not the stamina.
 func test_stamina(room):
 	var p = g.personal
 	var gr = g.gear
-	var fed0 := float(p.st().fed)
+	var nd = g.needs
+	var was := {}
+	for k in ["fed", "sip", "hunger", "thirst"]:
+		was[k] = p.st().get(k)
 	var pouch0: Dictionary = gr.st().pouch.duplicate()
 	p.st().fed = 0.0
-	ok(p.stamina_cap() == p.STAMINA_HUNGRY and p.stamina_regen() < p.STAMINA_REGEN, "hungry, stamina fills less and slower")
-	room.player.stam = p.STAMINA_HUNGRY
+	p.st().sip = 0.0
+	nd.put("hunger", 100.0)
+	nd.put("thirst", 100.0)
+	var cap: float = p.stamina_cap()
+	var regen: float = p.stamina_regen()
+	var heal: float = p.medpen_heal()
+	room.player.stam = cap
 	room.player.roll_cd = 0.0
 	room.player.roll = 0.0
 	room.roll()
-	ok(absf(float(room.player.stam) - (p.STAMINA_HUNGRY - p.ROLL_STAMINA)) < 0.01, "a dodge roll spends stamina")
+	ok(absf(float(room.player.stam) - (cap - p.ROLL_STAMINA)) < 0.01, "a dodge roll spends stamina")
+	room.give_dodge(500.0)
+	ok(is_equal_approx(float(room.player.stam), cap), "stamina given back stops at the top")
 	room.player.roll = 0.0
 	room.player.roll_cd = 0.0
 	room.player.stam = 5.0
@@ -2465,14 +2476,44 @@ func test_stamina(room):
 	ok(float(room.player.roll) <= 0.0, "too winded to roll")
 	room.player.stam_t = room.t - 5.0
 	room.step_stamina(1.0)
-	ok(absf(float(room.player.stam) - (5.0 + p.STAMINA_REGEN_HUNGRY)) < 0.01, "stamina comes back on its own")
+	ok(absf(float(room.player.stam) - (5.0 + regen)) < 0.01, "stamina comes back on its own")
+	# hunger and thirst
+	nd.put("hunger", nd.EASY)
+	ok(is_equal_approx(p.stamina_regen(), regen) and is_equal_approx(p.medpen_heal(), heal), "half full, you feel nothing")
+	for k in nd.NEEDS:
+		nd.put("hunger", 100.0)
+		nd.put("thirst", 100.0)
+		nd.put(k, 20.0)
+		ok(p.stamina_regen() < regen and p.medpen_heal() < heal and p.stamina_cap() == cap, "%s slows stamina and healing" % k)
+		nd.put(k, 0.0)
+		ok(is_equal_approx(p.stamina_regen(), regen * nd.WORST), "and at worst leaves some of it")
+	nd.put("hunger", 100.0)
+	nd.put("thirst", 100.0)
+	p.step(600.0)
+	ok(nd.value("thirst") < nd.value("hunger") and nd.value("hunger") < 95.0 and nd.value("thirst") > 80.0, "both run down as you play, thirst faster")
+	p.step(1.0e6)
+	ok(nd.value("hunger") == 0.0 and nd.value("thirst") == 0.0 and p.stamina_regen() > 0.0, "an empty bar never kills you")
 	gr.st().pouch = {}
 	ok(not room.eat_food(), "an empty pouch has nothing to eat")
+	room.player.stam = 5.0
+	nd.put("thirst", 100.0)
 	gr.st().pouch = {"tea": 1, "ration": 1}
-	ok(room.eat_food() and int(gr.st().pouch.get("ration", 0)) == 0 and float(room.player.stam) >= 5.0 + float(p.FOODS.ration.stam) and float(p.st().fed) > 0.0, "eating on the go takes the most filling dish and refills stamina")
-	ok(p.stamina_cap() == p.STAMINA_MAX, "fed, stamina fills to the top")
-	ok(p.food_text(p.FOODS.ration).contains("stamina") and not p.food_text(p.FOODS.ration).contains("health"), "food is stamina now, health is medpens")
-	p.st().fed = fed0
+	ok(room.eat_food() and int(gr.st().pouch.get("ration", 0)) == 0 and nd.value("hunger") == float(p.FOODS.ration.food) and float(room.player.stam) == 5.0, "hungry, you eat the most filling dish, and it leaves stamina alone")
+	nd.put("hunger", 100.0)
+	nd.put("thirst", 10.0)
+	gr.st().pouch = {"tea": 1, "ration": 1}
+	ok(room.eat_food() and int(gr.st().pouch.get("tea", 0)) == 0 and nd.value("thirst") > 60.0, "thirsty, you drink")
+	ok(p.food_buff("cut") > float(p.FOODS.ration.cut), "a meal and a drink both count")
+	ok(not p.food_text(p.FOODS.ration).contains("stamina") and p.food_text(p.FOODS.ration).contains("food"), "food says what it fills")
+	ok(p.FOODS.values().all(func(f): return float(f.get("food", 0.0)) + float(f.get("water", 0.0)) > 0.0 and not f.has("stam")), "every dish fills something")
+	for k in ["hunger", "thirst"]:
+		p.st().erase(k)
+	ok(nd.value("hunger") == 100.0 and nd.value("thirst") == 100.0, "an older save starts full")
+	for k in was:
+		if was[k] == null:
+			p.st().erase(k)
+		else:
+			p.st()[k] = was[k]
 	gr.st().pouch = pouch0
 
 ## fighting, loot, finishing; illegal jobs give a crimestat and dying with
@@ -3431,7 +3472,8 @@ func test_inventory():
 	ok(gr.wear_stored("torso", "medium") and str(p.look().torso) == "medium" and gr.stored_armour().is_empty(), "and back on")
 	p.st().fed = 0.0
 	ok(gr.buy_food("noodles") and float(p.st().fed) > 0.0 and gr.count(gr.st().pouch) == 0, "hungry, you eat food at the stall")
-	for i in range(4):
+	p.st().sip = 0.0
+	for i in range(5):               # the first is drunk there
 		gr.buy_food("tea")
 	ok(gr.count(gr.st().pouch) == gr.POUCH_MAX and gr.count(gr.st().fridge) == 1, "fed, food is packed to take away: pouch first, then the fridge")
 	var f0: int = gr.display().food
@@ -4511,6 +4553,7 @@ func test_station_floors():
 	g.roles.set_injury(40.0)
 	ok(g.gear.buy_food("coffee") and p.speed_mult() > sp0 * 1.05 and g.roles.injury() < 40.0, "coffee speeds you up on foot and patches injuries")
 	p.st().fed = 0.0
+	p.st().sip = 0.0
 	var dmg0: float = float(p.gun_stats(p.gun()).dmg)
 	ok(g.gear.buy_food("burger") and float(p.gun_stats(p.gun()).dmg) > dmg0, "a burger adds gun damage")
 	p.st().fed = 0.0
@@ -7745,7 +7788,7 @@ func test_crafting_v26():
 	cr.step(1000.0)
 	ok(int(gs.pouch.get("stirfry", 0)) == 1, "the meal goes in your pouch")
 	var hp0: float = g.personal.max_hp()
-	ok(g.gear.eat("stirfry") and absf(g.personal.food_buff("cut") - 0.06) < 0.0001 and g.personal.max_hp() == hp0 and g.personal.stamina_cap() == g.personal.STAMINA_MAX, "eating it gives its buff and full stamina (health stays with medpens)")
+	ok(g.gear.eat("stirfry") and absf(g.personal.food_buff("cut") - 0.06) < 0.0001 and g.personal.max_hp() == hp0, "eating it gives its buff (health stays with medpens)")
 	var F: Dictionary = g.personal.FOODS
 	var best := {"dmg": 0.0, "spd": 0.0, "cut": 0.0, "mins": 0.0}
 	for fk in F:

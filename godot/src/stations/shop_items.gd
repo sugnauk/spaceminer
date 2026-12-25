@@ -12,7 +12,7 @@ extends RefCounted
 ## along its front (row "s"):
 ##   Concourse (lobby): hangar lift, contract hub, back room, Concord Yards
 ##     and the doors to the ship sales hall.
-##   Consumables (food): a cafe, a noodle bar, a grill and a bar (stamina and
+##   Consumables (food): a cafe, a noodle bar, a grill and a bar (hunger, thirst and
 ##     small on-foot buffs, personal.gd FOODS), then combat stims and field
 ##     supplies (boosts.gd).
 ##   No two shops that stand together sell the same goods (test_no_overlap).
@@ -383,7 +383,7 @@ func stock(zone: String) -> Array:
 	if zone == "guns":
 		cap = 9
 	elif zone in ["food2", "rations"]:
-		cap = maxi(cap, 5)                     # what this region alone sells has the fifth stand
+		cap = maxi(cap, 6)                     # what this region alone sells has the last stand
 	# the one thing only this station sells stands at the front of Habitat Works
 	var special := keepsake() if zone == Keepsakes.ZONE else ""
 	if special != "":
@@ -834,9 +834,9 @@ func info(item: Dictionary) -> Dictionary:
 			if only != "":
 				d.desc += " Only %s." % REGION_NAME[only]
 			d.price = float(f.get("price", 0)) * markup("food")
-			d.verb = "Eat"
-			if g.get("gear") != null and float(p.st().fed) > 0.0:
-				d.desc += " You've eaten: it's packed to take away (pouch, then your ship's fridge)."
+			d.verb = "Drink" if p.is_drink(str(item.key)) else "Eat"
+			if g.get("gear") != null and not p.wants(str(item.key)):
+				d.desc += " You've had enough for now: it's packed to take away (pouch, then your ship's fridge)."
 				d.verb = "Take away"
 			d.model = FOOD_MODEL + str(item.key)
 			d.scale = 1.0
@@ -1192,7 +1192,7 @@ func dest_lock(item: Dictionary, d: String) -> String:
 			if int(p.st().medpens) >= int(p.MEDPEN_MAX):
 				return "Belt full"
 		"food":
-			if float(p.st().fed) > 0.0 and gr.count(gr.st().pouch) >= int(gr.POUCH_MAX):
+			if not p.wants(str(item.key)) and gr.count(gr.st().pouch) >= int(gr.POUCH_MAX):
 				return "Pouch full"
 	return ""
 

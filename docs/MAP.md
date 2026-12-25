@@ -424,6 +424,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - loadout
 - floor_items → `dropped`
 - suits (armour `SETS`, browsed by category `CATS`, a perk per set, upgrades to Mk III)
+- needs (hunger and thirst: how fast they run down, what they weaken)
 - boosts (stims, grenade kinds, shield cells: what the consumables shops sell; `LOCAL`: the stim and throwable only one region sells)
 - throwables → `scene.thrown` (what those throwables do: flash, foam wall, nail bomb, resin, decoy)
 - companions
