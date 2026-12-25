@@ -1,26 +1,19 @@
 extends SceneTree
 ## The stories of your crew in the game.
 ##   xvfb-run -a godot --path godot --rendering-driver opengl3 -s res://tools/crew_story_shot.gd -- OUT.png [k=v ...]
-## k=v: view = word (somebody wants a word), side, wide (the talk, two looks),
-## things (what they bring aboard, side by side), bunks; who=<SPECIAL key>;
-## hull=<key>; zoom=<n>; secs=<n>; size=1600x900; at=<x,y> your place from theirs.
+## k=v: view = word (somebody wants a word), talk, card, list (the Wristlink);
+## page = ask, more, take, end, thanks (which part of the talk); who = a
+## crew_gen.gd JOBS key; hull = <key>; bond = <points>; zoom=<n>; secs=<n>;
+## size=1600x900; at=<x,y> your place from theirs; seed=<text> who they are.
 
 const Gen := preload("res://src/onfoot/crew_gen.gd")
-const Talk := preload("res://src/ui/crew_talk.gd")
-const Style := preload("res://src/ui/ui_style.gd")
-const LINES := {
-	"marlow": ["Got a minute, captain? It's about this pot.", "I taught somebody to cook in it, once. Best hands I ever saw. You'll know her as Mother Slake, and what she cooks now isn't stew. She's still got my book."],
-	"tock": ["This clock came out of a dead ship. It hasn't run for nineteen years. Last night it started. It is running backwards, and I have worked out when it stops."],
-}
-const SAY := {"marlow": ["Let's go and get your book", "Tell me about her", "Not today"], "tock": ["Show me where it came from", "What happens then?", "Not today"]}
-
+const CrewUI := preload("res://src/ui/crew_ui.gd")
 var game: Node
 var frame := 0
-var o := {"view": "word", "who": "marlow", "hull": "sojourn", "zoom": "1.6", "secs": "6", "size": "1600x900", "at": "26,16"}
+var o := {"view": "word", "who": "cook", "page": "ask", "bond": "200", "seed": "pic", "hull": "sojourn", "zoom": "1.6", "secs": "6", "size": "1600x900", "at": "26,16"}
 var out := "/tmp/crew_story.png"
 var node
 var her := {}
-var tag: Control
 
 func _initialize():
 	var a := OS.get_cmdline_user_args()
@@ -47,13 +40,15 @@ func _process(_dt: float) -> bool:
 		for i in range(g.db.data.HULLS.size()):
 			if str(g.db.data.HULLS[i].key) == o.hull:
 				g.S.hull_id = i
-		var ks: Array = Gen.SPECIAL.keys()
-		ks.erase(o.who)
-		ks.push_front(o.who)
-		if str(o.get("ks", "")) != "":
-			ks = str(o.ks).split(",")
-		for k in ks.slice(0, 6):
-			g.crew.hire(Gen.special(k), 0.0)
+		g.ground.st().done = 12
+		var jobs: Array = Gen.JOBS.keys()
+		jobs.erase(o.who)
+		jobs.push_front(o.who)
+		for k in jobs.slice(0, 6):
+			var c := Gen.roll(str(o.seed) + str(k))
+			c.job = k
+			c = g.crew.hire(c, 0.0)
+			c.bond = float(o.bond) if k == o.who else 80.0
 		g.exchange._swap(g.exchange.HANGAR, {"wi": g.S.current, "aboard": true, "label": "ABOARD", "sub": ""})
 	if frame == 40:
 		node = g.exchange.node
@@ -81,22 +76,29 @@ func _process(_dt: float) -> bool:
 		node.player.p = m.nearest_free(her.p + off)
 		node.player.face = (her.p - node.player.p).angle()
 		her.face = (node.player.p - her.p).angle()
-		if view in ["side", "wide"]:
-			var talk := {"title": "Has something to tell you", "bond": 2, "lines": LINES[o.who], "say": SAY[o.who]}
-			node.modal = (Talk.Side if view == "side" else Talk.Wide).new(g, node, her.c, talk)
-			node.add_child(node.modal)
-		elif view == "word":
-			tag = PanelContainer.new()
-			tag.add_theme_stylebox_override("panel", Style.glass(Color(0.02, 0.10, 0.14, 0.8), Color(0.01, 0.05, 0.08, 0.9), Color("#ffce69"), Color(0, 0, 0, 0), 0, 6.0, 2))
-			tag.add_child(g.ui.lbl("%s wants a word" % str(her.c.name), 9, Color("#ffe3a6")))
-			node.add_child(tag)
+		var c: Dictionary = her.c
+		if str(o.page) in ["take", "end", "thanks"]:
+			g.bonds.take(c)
+		if str(o.page) in ["end", "thanks"]:
+			if g.ground.active().has("mate"):
+				g.ground.complete()
+			else:
+				g.economy.complete(g.S.contracts.active[0])
+			g.comms.clear()
+		match view:
+			"talk":
+				node.modal = load("res://src/ui/crew_talk.gd").new(g, node, c)
+				if o.page == "thanks":
+					g.bonds.answer(c, "thanks")
+				node.modal.said = "" if str(o.page) in ["ask", "end"] else str(o.page)
+				node.add_child(node.modal)
+			"card":
+				node.modal = CrewUI.Mate.new(g, node, c)
+				node.add_child(node.modal)
 	if frame > 40:
-		g.wristlink.chip.modulate.a = 0.0      # its tab, which the talk puts away
-		if view in ["side", "wide"]:
-			node.near = null
+		g.goals.toasts.clear()
+		g.ui.notes.visible = false
 		node.zoom_now = node.zoom * float(o.zoom)
-		if tag != null:
-			tag.position = node.to_screen(her.p, node.floor_z(her.p) + 40.0) - Vector2(tag.size.x * 0.5, tag.size.y)
 	if frame >= int(o.get("frames", "75")):
 		root.get_texture().get_image().save_png(out)
 		quit()

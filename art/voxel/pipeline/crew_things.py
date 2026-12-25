@@ -1,4 +1,4 @@
-"""What each hand-made member of your crew brings aboard: a footlocker with the
+"""What the people of your crew bring aboard: a footlocker with the
 one thing they would save from a fire on top of it (onfoot/crew_gen.gd SPECIAL).
 It stands by their bunk.
 
@@ -295,7 +295,171 @@ def nightshift():
     return m.done((-2, -8))
 
 
-KEYS = ("marlow", "sparrow", "bartholomew", "hexley", "ginger", "solenne", "fennel", "tock", "velvet", "gus", "nightshift")
+# --------------------------------------------------- everyone else, by trade
+
+def pilot():
+    """The stick out of the first ship they flew, on a stand, and their old goggles."""
+    m = Piece()
+    locker(m, "corv_navy2", "helix_white2", "orange")
+    m.slabr(-13, -4, 1, 8, TOP, TOP + 3, 1, "wood_warm2")
+    m.disc(-6, 2, 5, TOP + 3, TOP + 6, "gunmetal", r2=3)
+    m.disc(-6, 2, 3.4, TOP + 5, TOP + 8, "soot", r2=2.4)
+    m.path([(-6, 2, TOP + 7), (-6, 2.6, TOP + 14), (-5, 1.6, TOP + 21), (-5, .6, TOP + 25)], 1.9, "gunmetal2", 2.7)
+    m.slabr(-8.4, -2.4, -1.6, 3.6, TOP + 24, TOP + 29, 1.6, "soot")
+    m.disc(-6.6, 0, 1.1, TOP + 29, TOP + 30.4, "war_red")
+    m.disc(-3.4, 0, 1.1, TOP + 29, TOP + 30.4, "hazard")
+    m.box(-6.4, -3.4, TOP + 17, -4, -1, TOP + 21, "war_red")                 # the trigger
+    m.box(-9, -4.6, TOP + 1, -3, -3.8, TOP + 2.4, "brass")
+    for x in (8, 15):                                                       # goggles on the lid
+        m.wheel(x, TOP + 3.6, 2.2, 3.6, -8, -4.6, "brass")
+        m.wheel(x, TOP + 3.6, 0, 2.3, -7.2, -6, "helix_cyan")
+    m.box(11, -7.4, TOP + 3, 12, -5.4, TOP + 4.4, "brass")
+    m.path([(4.6, -5, TOP + 3), (5, 1, TOP + 1.4), (12, 4, TOP + 1.2), (18, 1, TOP + 1.4), (18.4, -5, TOP + 3)], 1.1, "bark2")
+    return m.done((8, -10))
+
+
+def gunner():
+    """A target with one hole in it, seven shots deep, and the shells beside it."""
+    m = Piece()
+    locker(m, "opt_iron", "gunmetal2", "war_red")
+    m.slabr(-17, 4, 7, 7, TOP, TOP + 27, 1, "wood_warm2")
+    m.slabr(-16, 3, 6, 5, TOP + 2, TOP + 26, .6, "ivory")
+    for r, c in ((9.6, "soot"), (7.6, "ivory"), (5.6, "war_red"), (3.4, "ivory"), (1.9, "soot")):
+        m.wheel(-5, TOP + 14, 0, r, 2.2, 3.4, c)
+    for x, z in ((8, 5), (-14, 24), (3.6, 24)):
+        m.ball(x if x < 6 else 4, 2.4, TOP + z - 1, .8, "brass")
+    for k, h in enumerate((11, 11, 11, 7)):
+        x = -14 + k * 4.4
+        m.disc(x, -7, 1.8, TOP, TOP + h, "brass")
+        m.disc(x, -7, 1.8, TOP + h, TOP + h + 4, "copper", r2=.6)
+    m.slabr(9, -8, 19, 6, TOP, TOP + 9, 1, "atlas_green2")                  # a tin of oil and rags
+    m.slabr(8.6, -8.4, 19.4, 6.4, TOP + 8, TOP + 10, 1, "atlas_green")
+    m.box(12, -9, TOP + 3, 16, -8, TOP + 6, "ivory")
+    m.path([(11, -1, TOP + 10), (11, -1, TOP + 14), (17, -1, TOP + 14), (17, -1, TOP + 10)], .8, "steel")
+    return m.done((-14, -9))
+
+
+def engineer():
+    """An engine they are building for no reason, one spare part at a time."""
+    m = Piece()
+    locker(m, "hazard", "gunmetal", "gunmetal2", "steel")
+    m.slabr(-17, -3, 5, 7, TOP, TOP + 2, 1, "gunmetal2")
+    z = TOP + 11
+    m.bar((-15, 2, z), (3, 2, z), 6, "steel2")
+    for x in (-12, -7, -2):
+        q = np.hypot(m.Y - 2, m.Z - z)
+        m.fill((np.abs(m.X - x) < 1.2) & (q < 7.6), "copper")
+    q = np.hypot(m.Y - 2, m.Z - z)
+    m.fill((m.X > 2) & (m.X < 7) & (q < 3 + (m.X - 2) * .9), "gunmetal")
+    m.fill((m.X > 5) & (m.X < 7.4) & (q < 4.6), "engine")
+    for x in (-13, 1):
+        m.box(x - 1, -2, TOP + 2, x + 1, 6, z - 4, "gunmetal")
+    m.path([(-10, -2, z + 5), (-9, -4, z + 9), (-4, -3, z + 9), (-3, -1, z + 6)], 1, "war_red")
+    m.path([(-13, 0, z + 5), (-12, 1, z + 11), (0, 1, z + 11), (0, 1, z + 5)], 1.1, "brass")
+    m.bar((9, -8, TOP + 1.2), (18, -3, TOP + 1.2), 1.2, "steel")             # a spanner
+    q = np.hypot(m.X - 18, m.Y + 3)
+    m.fill((q < 3.2) & (q > 1.4) & (m.Z >= TOP) & (m.Z < TOP + 2.4), "steel")
+    q = np.hypot(m.X - 13, m.Y - 5)
+    m.fill((q < 3.6 + (np.cos(np.arctan2(m.Y - 5, m.X - 13) * 9) > 0) * 1.2) & (q > 1.4) & (m.Z >= TOP) & (m.Z < TOP + 2.6), "corv_gold")
+    return m.done((6, -8))
+
+
+def medic():
+    """Their first bag, mended twice, and a drawing from somebody small."""
+    m = Piece()
+    locker(m, "helix_white2", "helix_white", "teal")
+    m.slabr(-18, -5, 4, 6, TOP, TOP + 13, 3, "bark2")
+    m.slabr(-17, -3.6, 3, 4.6, TOP + 12, TOP + 16, 3, "rusty")
+    m.path([(-12, 0, TOP + 15), (-12, 0, TOP + 21), (-2, 0, TOP + 21), (-2, 0, TOP + 15)], 1.1, "soot")
+    m.slabr(-12, -6.2, -2, -4.6, TOP + 2, TOP + 12, .6, "ivory")
+    m.box(-8.2, -6.8, TOP + 3.4, -5.8, -5.8, TOP + 10.6, "war_red")
+    m.box(-10.6, -6.8, TOP + 5.8, -3.4, -5.8, TOP + 8.2, "war_red")
+    m.box(-17, -5.8, TOP + 8, -13.4, -4.6, TOP + 11, "blue2")               # a patch
+    m.path([(8, -3, TOP + .8), (6, -8, TOP + .8), (11, -10, TOP + .8), (16, -7, TOP + .8), (14, -3, TOP + .8)], .9, "teal")
+    m.disc(8, -3, 2.2, TOP, TOP + 1.8, "steel")
+    m.slabr(7, 5, 19, 7, TOP, TOP + 15, .4, "wood_warm")                     # the drawing, framed
+    m.box(8.4, 4.2, TOP + 1.6, 17.6, 5.4, TOP + 13.4, "ivory")
+    m.ball(11, 4.2, TOP + 9.6, 1.5, "ochre")
+    m.box(10.4, 3.6, TOP + 3, 11.6, 4.6, TOP + 8, "blue")
+    m.ball(15, 4.2, TOP + 7.6, 1.2, "ochre")
+    m.box(14.4, 3.6, TOP + 3, 15.6, 4.6, TOP + 6.4, "war_red")
+    return m.done((14, -9))
+
+
+def cook():
+    """Knives in a roll nobody else may touch, and eight jars without labels."""
+    m = Piece()
+    locker(m, "wood_warm", "fabric_oat", "copper")
+    m.slabr(-19, -9, 5, 0, TOP, TOP + 1.6, 1, "bark2")
+    m.box(-19, -2, TOP + 1.6, 5, -.6, TOP + 2.6, "rusty")
+    for k, (w, h) in enumerate(((1.7, 6), (1.3, 5), (1, 4.4), (1.5, 5.6))):
+        x = -16 + k * 5.4
+        m.box(x - w, -7.6 + (6 - h), TOP + 1.6, x + w, -2, TOP + 2.8, "steel2")
+        m.box(x - 1, -2, TOP + 1.6, x + 1, 2.4, TOP + 3.6, "wood_warm2" if k % 2 else "soot")
+    m.slabr(-19, 5, 19, 10, TOP, TOP + 2, 1, "wood_warm2")                   # the spice rack
+    m.slabr(-19, 5, 19, 10, TOP + 13, TOP + 15, 1, "wood_warm2")
+    for s in (-19, 17):
+        m.box(s, 5, TOP, s + 2, 10, TOP + 24, "wood_warm2")
+    jars = ("war_red", "ochre", "leaf2", "orange2", "bark2", "ter_flower", "hazard", "leaf1")
+    for k, c in enumerate(jars):
+        x, z = -12.6 + (k % 4) * 8.4, TOP + 2 + (k // 4) * 13
+        m.disc(x, 7.2, 2.8, z, z + 6, c)
+        m.disc(x, 7.2, 2.8, z + 6, z + 7.4, "helix_white")
+        m.disc(x, 7.2, 2.2, z + 7.4, z + 9, "brass")
+    m.disc(12.4, -5, 5, TOP, TOP + 3, "ivory", r2=6)
+    m.disc(12.4, -5, 4.8, TOP + 2, TOP + 3, "orange2")
+    return m.done((-16, -9))
+
+
+def navigator():
+    """The sky they were born under, in brass, and a chart with a hole worn in it."""
+    m = Piece()
+    locker(m, "oru_indigo", "corv_navy", "corv_gold", "corv_gold")
+    x, y, z = -6, 2, TOP + 18
+    m.disc(x, y, 6, TOP, TOP + 2, "wood_warm2")
+    m.disc(x, y, 2, TOP + 2, TOP + 6, "corv_gold")
+    r = np.sqrt((m.X - x) ** 2 + (m.Y - y) ** 2 + (m.Z - z) ** 2)
+    ring = (r > 11) & (r < 13)
+    m.fill(ring & (np.abs(m.Y - y) < 1.1), "brass")
+    m.fill(ring & (np.abs((m.Z - z) - (m.X - x) * .42) < 1.2), "corv_gold")
+    m.fill((r > 9) & (r < 10.6) & (np.abs((m.Z - z) * .9 + (m.X - x) * .8) < 1.2), "steel")
+    m.bar((x, y, z - 11), (x, y, z + 11), .6, "brass")
+    m.ball(x, y, z, 3.4, "ochre")
+    m.ball(x + 7, y - 1, z + 3.4, 1.7, "teal")
+    m.ball(x - 6.4, y - 1, z - 3, 1.4, "war_red")
+    m.ball(x + 2, y - 5.4, z - 1.4, 1.2, "helix_cyan")
+    m.bar((8, 6, TOP + 2.4), (19, 2, TOP + 2.4), 2.3, "ivory2")              # charts, rolled
+    m.bar((9, 9, TOP + 2.4), (20, 6, TOP + 2.4), 2.1, "fabric_oat")
+    m.slabr(5, -10, 19, -1, TOP, TOP + .9, .4, "ivory")
+    m.path([(7, -8, TOP + 1), (11, -4, TOP + 1), (17, -6, TOP + 1)], .6, "war_red")
+    m.disc(11, -4, 1.1, TOP + .6, TOP + 1.6, "blue")
+    return m.done((5, -8))
+
+
+def trader():
+    """Honest scales, a ledger, and the first coin they ever made."""
+    m = Piece()
+    locker(m, "rust", "wood_warm2", "brass")
+    m.disc(-5, 3, 6, TOP, TOP + 2.4, "wood_warm")
+    m.bar((-5, 3, TOP + 2), (-5, 3, TOP + 25), 1.2, "brass")
+    m.ball(-5, 3, TOP + 26, 1.9, "corv_gold")
+    m.bar((-16, 3, TOP + 21), (6, 3, TOP + 24), 1, "brass")
+    for x, z in ((-16, 21), (6, 24)):
+        for s in (-4, 4):
+            m.bar((x, 3, TOP + z), (x + s, 3, TOP + z - 11), .5, "steel")
+        m.disc(x, 3, 3.4, TOP + z - 13, TOP + z - 11, "brass", r2=5)
+    for k in range(3):
+        m.disc(-16 + (k % 2) * .6, 3, 2.4, TOP + 10 + k * 1.5, TOP + 11.3 + k * 1.5, "gold")
+    m.ball(6, 3, TOP + 14.6, 2.2, "teal")
+    book(m, 12, -5, TOP, 6, 5, 4, "atlas_green2", -.12)
+    m.bar((8, -7, TOP + 4.6), (15, -3, TOP + 4.6), .6, "corv_gold")
+    m.box(-13, -10, TOP, -3, -5, TOP + 1.4, "soot")                          # the coin, under glass
+    m.disc(-8, -7.5, 2.2, TOP + 1.4, TOP + 2.4, "gold2")
+    return m.done((-13, -8))
+
+
+KEYS = ("marlow", "sparrow", "bartholomew", "hexley", "ginger", "solenne", "fennel", "tock", "velvet", "gus", "nightshift",
+        "pilot", "gunner", "engineer", "medic", "cook", "navigator", "trader")
 
 
 def main():

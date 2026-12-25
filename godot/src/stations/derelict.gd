@@ -837,6 +837,13 @@ func spawn_allies():
 		allies.append({"name": str(c.name), "p": p, "hp": g.roles.SQUAD_HP, "max_hp": g.roles.SQUAD_HP, "face": -PI * 0.5, "walk": 0.0,
 			"moving": false, "cool": rng.randf_range(0.2, 0.8), "to": p, "down": false, "slot": i, "folk": Folk.armed("pilot", hash(str(c.name)))})
 		i += 1
+	for c in g.bonds.along(mission):             # somebody of your own crew: it's their mission
+		var at := clear_spot(player.p + Vector2(-26.0, 10.0))
+		if not vip.is_empty():
+			vip.merge({"mate": c, "name": str(c.name), "who": str(c.name)}, true)      # they have work to do in there
+		else:
+			allies.append(g.bonds.ally(c, at, i))
+		g.bonds.arrived(mission)
 
 ## role: "" a plain trooper, "heavy", "sniper", "drone", or "?" to roll
 ## one from ROLE_ODDS for this faction and tier.
@@ -2135,7 +2142,7 @@ func revive(a: Dictionary):
 func downed(hired := false) -> int:
 	var n := 0
 	for a in allies:
-		if a.down and not (hired and a.get("marine", false)):
+		if a.down and not (hired and (a.get("marine", false) or a.has("mate"))):
 			n += 1
 	return n
 
@@ -2184,9 +2191,10 @@ func step_allies(dt: float):
 			if float(a.cool) <= 0.0:
 				a.cool = 1.0 / ALLY_RATE * rng.randf_range(0.8, 1.3)
 				var ang: float = (e.p - a.p).angle() + rng.randf_range(-0.1, 0.1)
-				bullets.append({"p": a.p + Vector2.from_angle(ang) * 12.0, "v": Vector2.from_angle(ang) * BULLET_SPEED, "dmg": ALLY_DMG, "player": true,
+				bullets.append({"p": a.p + Vector2.from_angle(ang) * 12.0, "v": Vector2.from_angle(ang) * BULLET_SPEED, "dmg": ALLY_DMG * float(a.get("hit", 1.0)), "player": true,
 					"from": a.p, "life": ALLY_RANGE / BULLET_SPEED, "col": Color("#8fd8ff")})
-				feel.other_shot(a, ang, "rifle", Color("#8fd8ff"))
+				feel.other_shot(a, ang, str(a.get("gun", "rifle")), Color("#8fd8ff"))
+				a["aim_t"] = t
 				if e.state == "patrol":
 					e.state = "fight"
 		else:
@@ -2650,7 +2658,11 @@ func hurt_vip(dmg: float, from: Vector2):
 		vip.hp = 0.0
 		vip.dead = true
 		sparks.append({"p": vip.p, "t": 0.8, "col": Color(1.0, 0.3, 0.3)})
-		fail_objective("%s was killed" % str(vip.get("who", "the engineer")))
+		fail_objective(("%s is hurt, and you had to get out" if vip.has("mate") else "%s was killed") % str(vip.get("who", "the engineer")))
+
+## Whoever you are escorting: the engineer, or one of your own crew.
+func _vip_name(first := true) -> String:
+	return str(vip.name) if vip.has("mate") else ("The engineer" if first else "the engineer")
 
 ## Hostages, the engineer and the crew follow you in a line. Out of sight
 ## of whoever they follow they take the corridors (A*) instead of walking
@@ -2783,7 +2795,7 @@ func step_mission(dt: float):
 					follow(vip, player.p, 30.0, dt)
 					if vip.p.distance_to(objective.p) < 50.0:
 						objective.stage = "work"
-						g.notify("The engineer is at the relay. Hold them off", Color("#ffb347"))
+						g.notify("%s is at the relay. Hold them off" % _vip_name(), Color("#ffb347"))
 						for k in range(2 + int(mission.tier)):
 							var e := spawn_enemy(exit_p + Vector2(rng.randf_range(-30, 30), rng.randf_range(-10, 10)), start_room)
 							e.state = "fight"
@@ -2796,7 +2808,7 @@ func step_mission(dt: float):
 					if float(objective.work) >= float(objective.need):
 						objective.stage = "return"
 						vip.erase("act")
-						g.notify("Relay fixed: get the engineer back to the airlock", Color("#8fe07a"))
+						g.notify("Relay fixed: get %s back to the airlock" % _vip_name(false), Color("#8fe07a"))
 				"return":
 					follow(vip, player.p, 30.0, dt)
 	for i in range(hostages.size()):
@@ -2902,13 +2914,13 @@ func objective_text() -> String:
 			return "Eliminate %s before they reach the escape pod" % str(mission.get("boss", "the target"))
 		"escort":
 			if objective.failed:
-				return "Failed: the engineer is dead. Leave by the airlock"
+				return "Failed: %s is %s. Leave by the airlock" % [_vip_name(false), "hurt" if vip.has("mate") else "dead"]
 			match str(objective.stage):
 				"lead":
-					return "Lead the engineer to the relay (%d m)" % int(vip.p.distance_to(objective.p) / 10.0)
+					return "Lead %s to the relay (%d m)" % [_vip_name(false), int(vip.p.distance_to(objective.p) / 10.0)]
 				"work":
-					return "Hold them off while the engineer works: %d%%" % int(100.0 * float(objective.work) / float(objective.need))
-			return "Get the engineer back to the airlock"
+					return "Hold them off while %s works: %d%%" % [_vip_name(false), int(100.0 * float(objective.work) / float(objective.need))]
+			return "Get %s back to the airlock" % _vip_name(false)
 	return ""
 
 func update_near():

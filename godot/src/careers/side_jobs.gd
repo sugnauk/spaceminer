@@ -130,6 +130,10 @@ func make(o: Dictionary, reward: Dictionary):
 			var what := str(g.boarding.hull_of(str(o.hull)).get("name", "ship"))
 			o.text = ("Bring in the %s off %s, a %s, in one piece" if str(o.kind) == "prize" else "Steal the %s from its mooring off %s, a %s") % [o.ship, at, what]
 
+## What a repair job mends: satellites, unless the job says something else.
+func thing(o: Dictionary) -> String:
+	return str(o.get("thing", "satellite"))
+
 func _sats(n: int) -> String:
 	return "a satellite" if n == 1 else "%d satellites" % n
 
@@ -267,7 +271,7 @@ func setup(o: Dictionary):
 	if not g.smoke:
 		g.notify({"patrol": "The patrol is with you. Pull up beside each marked ship and let the scanner work",
 			"plunder": "There's the convoy. Your crew moves when you do",
-			"repair": "Dead satellite ahead. Stop beside it and your repair drone gets to work",
+			"repair": "Dead %s ahead. Stop beside it and your repair drone gets to work" % thing(o),
 			"satheft": "Working satellites ahead, and a patrol. Wait for it to pass, then stop beside one",
 			"rivallab": "There it is. Burn every rig. The hired guns haven't seen you yet",
 			"prize": "That's the one. Cripple it: the Shears want it whole",
@@ -485,7 +489,7 @@ func _scavengers(o: Dictionary, sp: Dictionary):
 		var s := _ship(o, "rust", ["fighter", "fighter", "gunship", "corvette"][i % 4], (sp.p as Vector2) + Vector2.from_angle(a + i * 0.35) * 760.0, "pirate")
 		s.aggro = true
 		s.home = sp.p
-	g.combat.alert("Scavengers want that satellite: keep them off it", HARD, true, "Scavengers")
+	g.combat.alert("Scavengers want that %s: keep them off it" % thing(o), HARD, true, "Scavengers")
 
 func _steal(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var see: float = SPOT_R * (g.pilot.signature() if g.get("pilot") != null else 1.0)
@@ -688,7 +692,7 @@ func target(o: Dictionary) -> Dictionary:
 		"plunder":
 			lb = "CONVOY: %d OF %d STOPPED" % [int(o.got), int(o.need)]
 		"repair":
-			lb = "DEAD SATELLITE"
+			lb = "DEAD " + thing(o).to_upper()
 		"satheft":
 			lb = "WORKING SATELLITE"
 		"rivallab":
@@ -725,7 +729,7 @@ func steps(o: Dictionary, here: bool, go: String) -> Array:
 		"plunder":
 			return [[go, on], ["Cripple %d freighters  %d/%d" % [int(o.need), got, int(o.need)], got >= int(o.need)]]
 		"repair":
-			return [[go, on], ["Stop beside each dead satellite  %d/%d" % [got, int(o.need)], got >= int(o.need)]]
+			return [[go, on], ["Stop beside each dead %s  %d/%d" % [thing(o), got, int(o.need)], got >= int(o.need)]]
 		"prize", "lift":
 			var sps: Array = o.get("spots", [])
 			var off := sps.filter(func(sp): return str(sp.st) == "done" and not sp.has("a")).size()

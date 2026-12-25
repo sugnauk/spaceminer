@@ -935,7 +935,7 @@ func spawn_jumper(o: Dictionary):
 
 ## Work that names who you are up against: conflicts, stories and runs.
 func sided(o: Dictionary) -> bool:
-	return o.has("ckey") or o.has("story") or o.has("run")
+	return o.has("ckey") or o.has("story") or o.has("run") or o.has("mate")
 
 ## A renegade's ship says so (story.renegade): it isn't its old faction's.
 func _band(o: Dictionary, s: Dictionary) -> Dictionary:
@@ -1030,6 +1030,8 @@ func fail(o: Dictionary, why: String):
 	g.notify("Mission failed for %s: %s" % [g.economy.poster_name(o), why], Color("#ff6b4a"))
 	if o.has("run"):
 		g.runs.on_space(o, false)
+	if o.has("mate"):
+		g.bonds.on_space(o, false)
 
 ## Every frame on the current planet, with the player's position.
 func step(wi: int, pos: Vector2, dt: float):

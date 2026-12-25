@@ -327,7 +327,7 @@ func meet(si: int) -> Array:
 
 ## Contract cards: who a faction job is posted for ("" for none).
 func giver(o: Dictionary) -> String:
-	if (o.has("story") or o.has("run")) and str(o.get("who", "")) != "":
+	if (o.has("story") or o.has("run") or o.has("mate")) and str(o.get("who", "")) != "":
 		return name_of(str(o.who))    # story chains: the person telling it
 	var f := str(o.get("faction", ""))
 	if not HEADS.has(f):

@@ -1318,7 +1318,7 @@ func interact():
 		return
 	match str(near.kind):
 		"mate":
-			modal = CrewUI.Mate.new(g, self, near.c)
+			modal = CrewUI.talk(g, self, near.c)
 			add_child(modal)
 			modal.closed.connect(func(): modal = null)
 		"floor":

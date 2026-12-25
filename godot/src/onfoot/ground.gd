@@ -681,6 +681,8 @@ func abandon():
 		g.story.on_ground(was, false)
 	if was.has("run"):
 		g.runs.put_back(was)
+	if was.has("mate"):
+		g.bonds.put_back(was)
 	if g.bhunts.hers(was):
 		g.bhunts.put_back(was)
 
@@ -702,6 +704,8 @@ func fail(why: String):
 		g.story.on_ground(m, false)
 	if m.has("run"):
 		g.runs.on_ground(m, false)
+	if m.has("mate"):
+		g.bonds.on_ground(m, false)
 	if g.bhunts.hers(m):
 		g.bhunts.over(m, false)
 
@@ -790,6 +794,8 @@ func complete(loot_note := "") -> float:
 	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
 	if m.has("run"):
 		g.runs.on_ground(m, true, pay)
+	if m.has("mate"):
+		g.bonds.on_ground(m, true)
 	if g.bhunts.hers(m):
 		g.bhunts.over(m, true)
 	return pay

@@ -1,0 +1,19 @@
+{
+ "name": "vx_mate_cook",
+ "voxel": 1.5,
+ "w": 52,
+ "h": 52,
+ "pad": 1,
+ "depth": 42,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -8.0,
+    4.5
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.3333
+}

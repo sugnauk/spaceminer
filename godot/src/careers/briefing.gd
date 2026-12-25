@@ -206,7 +206,7 @@ func _init(game):
 func briefing(o: Dictionary) -> Dictionary:
 	var from: String = g.economy.poster_name(o) if g.get("economy") != null else str(o.get("faction", ""))
 	# story work: the named character speaks for themselves
-	if (o.has("story") or o.has("run")) and str(o.get("brief", "")) != "":
+	if (o.has("story") or o.has("run") or o.has("mate")) and str(o.get("brief", "")) != "":
 		var who: String = g.people.name_of(str(o.who)) if g.get("people") != null else str(o.get("who", ""))
 		return {"from": from, "text": str(o.brief), "sign": who}
 	var kind := str(o.get("kind", ""))

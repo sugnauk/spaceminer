@@ -174,6 +174,7 @@ const GROUPS := {
 	"msiege": "res://src/tests/tests_msiege.gd",
 	"mend": "res://src/tests/tests_mend.gd",
 	"crew": "res://src/tests/tests_crew.gd",
+	"mates": "res://src/tests/tests_mates.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"auctions": "res://src/tests/tests_auctions.gd",
 	"act3": "res://src/tests/tests_act3.gd",

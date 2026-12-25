@@ -129,22 +129,23 @@ static func clock(s: float) -> String:
 func at(job: String) -> Dictionary:
 	var best := {}
 	for c in aboard():
-		if str(c.job) == job and (best.is_empty() or int(c.skill) > int(best.skill)):
+		if str(c.job) == job and (best.is_empty() or g.bonds.stars(c) > g.bonds.stars(best)):
 			best = c
 	return best
 
 func skill(job: String) -> int:
-	return int(at(job).get("skill", 0))
+	var c := at(job)
+	return 0 if c.is_empty() else g.bonds.stars(c)
 
 ## Somebody at the engineer's or the co-pilot's post, as companions.gd knows
 ## its bots.
 func as_bot(job: String) -> Dictionary:
 	var c := at({"copilot": "pilot"}.get(job, job))
-	return {} if c.is_empty() else {"id": -100 - int(c.id), "name": str(c.name), "chips": int(c.skill) - 1, "kind": "", "mate": true}
+	return {} if c.is_empty() else {"id": -100 - int(c.id), "name": str(c.name), "chips": g.bonds.stars(c) - 1, "kind": "", "mate": true}
 
 ## Everyone who can take a turret: [{id, name, aim}].
 func gunners() -> Array:
-	return aboard().filter(func(c): return str(c.job) == "gunner").map(func(c): return {"id": int(c.id), "name": str(c.name), "aim": 0.5 + 0.12 * int(c.skill)})
+	return aboard().filter(func(c): return str(c.job) == "gunner").map(func(c): return {"id": int(c.id), "name": str(c.name), "aim": 0.5 + 0.12 * g.bonds.stars(c)})
 
 func perk(stat: String) -> float:
 	match stat:
@@ -192,6 +193,7 @@ func line(c: Dictionary) -> String:
 		l = ["It only hurts when I laugh. So no jokes.", "I'll be right as rain. Give me a day or two."]
 	elif int(c.get("saved", 0)) > 0:
 		l.append("You came back for me. I don't forget that.")
+	l.append_array(g.bonds.home_lines(c))
 	l.append_array(CHAT[str(c.job)])
 	c["said"] = int(c.get("said", -1)) + 1
 	return str(l[int(c.said) % l.size()])
@@ -391,6 +393,8 @@ func hire(c: Dictionary, price: float, key := "") -> Dictionary:
 func dismiss(id: int):
 	var c := by_id(id)
 	if not c.is_empty():
+		if str(g.bonds.tale(c).state) == "on":
+			g.bonds.drop(c)
 		list().erase(c)
 		g.notify("%s leaves your crew" % str(c.name), BAD)
 
@@ -444,6 +448,7 @@ func _pick_up(c: Dictionary):
 	c.ride = true
 	c.hurt = minf(float(c.hurt), HURT * 0.5)
 	c.saved = int(c.get("saved", 0)) + 1
+	g.bonds.add(c, g.bonds.PER_POD)
 	st().saved = int(st().saved) + 1
 	g.notify("%s is safe aboard" % str(c.name), GOOD)
 
@@ -465,6 +470,10 @@ func step(dt: float, docked: bool):
 		if float(s.met[k]) <= float(s.clock):
 			s.met.erase(k)
 	var on := aboard()
+	if not docked:
+		for c in on:
+			g.bonds.flew(c, d)
+	g.bonds.step()
 	for c in list().duplicate():
 		if (c.pod as Dictionary).is_empty():
 			if float(c.hurt) > 0.0:

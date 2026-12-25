@@ -71,8 +71,30 @@ func _start(l: Dictionary):
 		face.position = (crop.size - Vector2(150, 150)) * 0.5
 		crop.add_child(face)
 		face = crop
+	else:
+		_crew_face(str(l.who))
 	l.pic = picture(str(l.who))
 	g.audio.play("discover", Vector2.ZERO, -14.0)
+
+## One of your own crew: themselves, head and shoulders.
+func _crew_face(who: String):
+	var c: Array = g.crew.list().filter(func(x): return str(x.name) == who)
+	if c.is_empty():
+		return
+	face = Control.new()
+	face.clip_contents = true
+	face.size = Vector2(68, H - 20)
+	view.add_child(face)
+	var stage = load("res://src/ui/stage3d.gd").new(g)
+	var pic := Control.new()
+	pic.size = Vector2(150, 230)
+	pic.position = Vector2(-41, -14)
+	face.add_child(pic)
+	face.add_child(stage)
+	stage.size = face.size
+	stage.begin()
+	load("res://src/ui/crew_ui.gd").Card.figure(stage, "face", pic, c[0], false, {"room": 1.0, "clip": true})
+	stage.finish()
 
 ## Their picture: the stories' own people, then the face anyone in People has
 ## there. null (the helmeted bust) for the rest.
