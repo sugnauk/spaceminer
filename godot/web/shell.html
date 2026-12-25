@@ -152,6 +152,20 @@ body {
 	z-index: 1;
 }
 
+#status-notice ol {
+	margin: 0.8rem 0;
+	padding-left: 1.4rem;
+	text-align: left;
+}
+
+#status-notice small {
+	opacity: 0.7;
+}
+
+#status-notice.steps {
+	width: min(30rem, 100vw - 4rem);
+}
+
 #status-notice button {
 	display: block;
 	margin: 1rem auto 0;
@@ -337,11 +351,73 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 		initializing = false;
 	}
 
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
+	// Is there WebGL2 to be had? null when there is, or what the browser says
+	// is wrong ("" when it gives no reason).
+	function noGraphics() {
+		const probe = document.createElement('canvas');
+		let why = '';
+		probe.addEventListener('webglcontextcreationerror', (ev) => { why = ev.statusMessage || ''; });
+		try {
+			if (probe.getContext('webgl2')) return null;
+		} catch (e) {
+			why = String(e);
+		}
+		return why;
+	}
 
-	if (missing.length !== 0) {
+	// A browser can refuse WebGL2 for a while on a computer that has it: Chrome
+	// does for two minutes after a page's graphics were lost twice, and until it
+	// is restarted after its graphics process crashed a few times. So say what
+	// helps, keep asking, and start by ourselves once it is back.
+	const ASK_EVERY = 5000;
+	const ASK_TIMES = 60;      // five minutes
+	function waitForGraphics(why) {
+		const steps = document.createElement('ol');
+		[
+			'Wait a moment. If the graphics just crashed, the browser often allows them again after two minutes, and the game then starts by itself.',
+			'Quit the browser completely, not only this tab, and open it again.',
+			'In the browser\'s settings, search for "graphics acceleration" or "hardware acceleration" and turn it on.',
+			'Update the browser, or try another one.',
+		].forEach((text) => {
+			const li = document.createElement('li');
+			li.textContent = text;
+			steps.appendChild(li);
+		});
+		setStatusNotice('Your browser is not giving the game 3D graphics (WebGL2) right now.');
+		statusNotice.classList.add('steps');
+		statusNotice.appendChild(steps);
+		if (why) {
+			const said = document.createElement('small');
+			said.textContent = 'The browser says: ' + why;
+			statusNotice.appendChild(said);
+		}
+		const button = document.createElement('button');
+		button.textContent = 'Try again';
+		button.addEventListener('click', () => window.location.reload());
+		statusNotice.appendChild(button);
+		statusText.textContent = 'Waiting for graphics';
+		setStatusMode('notice');
+		let asked = 0;
+		const timer = setInterval(() => {
+			if (noGraphics() === null) {
+				clearInterval(timer);
+				statusNotice.classList.remove('steps');
+				statusText.textContent = 'Downloading';
+				begin();
+			} else if (++asked >= ASK_TIMES) {
+				clearInterval(timer);
+			}
+		}, ASK_EVERY);
+	}
+
+	const refused = noGraphics();
+	const missing = refused === null ? Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	}) : [];
+
+	if (refused !== null) {
+		waitForGraphics(refused);
+	} else if (missing.length !== 0) {
 		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
 			let serviceWorkerRegistrationPromise;
 			try {
@@ -373,6 +449,10 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}
 	} else {
+		begin();
+	}
+
+	function begin() {
 		setStatusMode('progress');
 		// dev: index.html?perf runs the profiler's fixed scenario and prints the
 		// report to the browser console (?perf=exchange for the exchange one)
