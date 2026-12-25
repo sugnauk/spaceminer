@@ -2,6 +2,38 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.343.0 (2026-12-25)
+
+- Broadside cups go from station to station: the Dockside Cup takes two wins in a row, the Lanes Cup three, the Captains' Cup four, the last against the champion
+- The news, a call and the galaxy map say where the next one is, and once you have sat down it waits for you
+- On the deck the two fleets fight in light over the middle table, and the board shows who is still in it
+- After every match you win you take one of three cards from the player you beat
+- Win a cup for its trophy, to stand in your ship or base, and a Champion card in blue enamel that comes from nowhere else
+- Four new players you only meet at the cups
+- Your crew make themselves at home: fly together, finish jobs and come back for their pods, and they go from New aboard to Settled in, Trusted and Family.
+- Somebody who has settled in brings a locker aboard with something of their own on it, by the bunks.
+- When they trust you, they want a word: a mission of their own, one for each trade, in space, in a city or on foot.
+- They come along on it, in their own armour and gun in hand, or you guard them while they work.
+- Family are a star better at their job than they were, and have new things to say at the table.
+- Your crew show their own face when they speak over the radio. Nobody ever leaves unless you decide it.
+- Fort Driftbone has been rebuilt as a pottery town: brick kilns that burn day and night, clay pits, and a works with ware drying in the yard. The skull and ribs are gone.
+- Camp Chorus has been rebuilt as a Vharr fishing camp round a black lagoon, with lift nets that rise and fall, reed beds and a smokehouse. The bone organ is gone.
+- Your ships now moor outside your home base in a ring of quays. The first four keep a bay in the hangar, and the ring grows a section with every three ships more, up to 24.
+- Fly up to a moored ship to change over to it on the spot. The Ship app and the hangar terminal choose who stays inside.
+- New page Ship > Collection: all 103 ships by maker, dark until they are yours, with how to get each, and the six one-off auction ships.
+- Collect a maker's ships for its rewards: with half of them the rest cost a tenth less, with three quarters its robots mend whatever you moor outside, and with all of them you get a colour nobody can buy, free for any ship.
+- A ship that moors outside needs no hangar bay, so you don't pay for one.
+- Land animals live their own lives: herds feed, go down to the water to drink, keep a lookout and hide from you behind rocks and trees.
+- Stand still for a while and curious animals come over for a look.
+- Stalkers, ravagers and rimeclaws hunt the herds. One busy eating notices you less, and birds gather where something lies dead.
+- Hurt a stout animal and its herd turns on you with it. A herd you hunted stays smaller for a while.
+- Fixed the light on foot dropping out for some seconds as a ship passed over.
+- New touch controls: square buttons with voxel icons, counts and recharge timers, and only the ones you can use right now.
+- Ship abilities have their own buttons on touch.
+- Drag off FIRE to aim by hand, in flight and on foot.
+- On touch, cargo, fuel, health and the map moved out from under your thumbs. Tap the radar to open the map.
+- On foot, touch gains AIM, BLOCK, shield cells and stims, and buttons to answer an offer in the middle of a job.
+
 ## v0.342.0 (2026-12-25)
 
 - Broadside starts with picking ships. Ten lie on the table: one of you puts a ship into a battle, the other answers it, four times over.
