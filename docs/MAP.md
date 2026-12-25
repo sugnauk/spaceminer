@@ -537,7 +537,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - decor_shop
 - decor + decor_mode (decorating your ship) + base_decor (the same in your home base)
 - keepsakes (the special only one station sells: `ITEMS`, a row per system) + station_ads → `room.ads` (its painted banners on the house fronts)
-- hall_adverts (adverts, news and graffiti under a roof, on trams and along the tube)
+- hall_adverts (adverts, news and graffiti under a roof and along the tube)
 - ship_layout
 - site_layout + site_furnish
 - derelict
