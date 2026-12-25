@@ -23,6 +23,10 @@ extends RefCounted
 ##    fills your medpens and gets your crew back on their feet. hark() passes on
 ##    where something rare lies: one hidden place at a time (finds.gd).
 ##
+##  * The whole line: with all three open, a chain of its own (line_run) brings
+##    every ship home in one convoy, yours among them: train(). Afterwards the
+##    line carries more, for everybody or for you: run_way().
+##
 ## Save (stores "line"): {earned: credits ever, hauled: units ever, next: when
 ## the next boat goes, hold: {"<si>": true}, heard: when the last word came,
 ## tip: {wi, id, kind} or {}, tips: words ever}. What is open is read from the
@@ -40,6 +44,11 @@ const STATIONS := {
 const COUNT := 3               # stations the line has in all, built or not (Angus, 2026-12-25)
 const HAULERS := ["hauler", "freighter", "space train", "transport", "lifter"]     # roles that carry freight
 const PER_SHIP := 4.0          # credits a second a hauler of yours earns on the lanes
+const RUN_K := 2.0             # times what the side you picked carries, once the full run is in
+const RUN := ["run_public", "run_private"]
+const TRAIN := 8               # ships in the full run
+const TRAIN_MINE := 4          # of them yours, if you have that many haulers
+const TRAIN_NEED := 5
 const LINE := 6.0              # and what the line's own robots carry, for each open station
 const SHIPS_MAX := 8           # haulers that find work, for each open station
 const BILLS := {"works": 8.0, "trade": 6.0, "gate": 4.0}     # credits a second from strangers, where they are let in
@@ -114,12 +123,31 @@ func haulers() -> Array:
 		var role := str(g.db.hull(h).get("role", "")).to_lower()
 		return h != int(g.S.hull_id) and not g.purchases.rentals.is_rented(h) and HAULERS.any(func(w): return role.contains(w)))
 
+## What the line does since its first full run: 0 carries for everybody, 1 for
+## you, -1 it has not flown yet.
+func run_way() -> int:
+	for i in range(RUN.size()):
+		if g.story.flag(RUN[i]):
+			return i
+	return -1
+
+## The ships of the full run, front to back: the biggest haulers you own among
+## the line's own freighters.
+func train() -> Array:
+	var mine := haulers()
+	mine.sort_custom(func(a, b): return float(g.db.hull(a).get("price", 0.0)) > float(g.db.hull(b).get("price", 0.0)))
+	var out: Array = mine.slice(0, TRAIN_MINE).map(func(h): return "vx_ship_" + str(g.db.hull(h).key))
+	while out.size() < TRAIN:
+		out.append("vx_unit_freighter")
+	return out
+
 ## Credits a second the line earns.
 func rate() -> float:
 	var n := opened().size()
 	if n == 0:
 		return 0.0
-	var r := LINE * n + PER_SHIP * mini(haulers().size(), SHIPS_MAX * n)
+	var w := run_way()
+	var r := LINE * n * (RUN_K if w == 0 else 1.0) + PER_SHIP * mini(haulers().size(), SHIPS_MAX * n) * (RUN_K if w == 1 else 1.0)
 	for id in BILLS:
 		if way(id) == 0:
 			r += float(BILLS[id])

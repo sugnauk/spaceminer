@@ -542,7 +542,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - kith_desk (an envoy's desk)
 - deck_room + deck_grid + deck_crowd + deck_shade (a walkable deck of any shape cut to its outside model)
 - mother_deck + mother_plans + mother_desk + mother_items (aboard the motherships and war bases: harbour, street, war room, bridge)
-- line_deck + line_plans + line_items + line_desk (aboard the old freight line's stations, and the yard office)
+- line_deck + line_plans + line_items + line_desk (aboard the old freight line's stations, and the yard office) + line_dead (the same decks shut and dark, for their first missions)
 - lair_deck + lair_plans + lair_items + lair_desk (aboard the criminal bases, and the boss's table)
 - sales_hall + sales_ui + sales_depth (its makers' floors and walls, ship stands, columns, shadows)
 - ship_hall + hall_dress (the grand hall of three big stations, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)

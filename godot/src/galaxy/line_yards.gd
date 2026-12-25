@@ -283,9 +283,10 @@ func _at_work(v, d: Dictionary, c: Vector2, deck: float, h: Dictionary, t: float
 ## The line's haulers: one comes in from the lane and turns off along the
 ## arms, the next one leaves. They keep clear of the way in, which is yours.
 func _traffic(v, door: Vector2, t: float):
-	for k in range(2):
-		var f := fmod(t / FLIGHT + k * 0.5, 1.0)
-		var out := k == 1
+	var long := 3 if g.line.run_way() >= 0 else 1          # since the full run they fly in threes
+	for k in range(2 * long):
+		var f := fmod(t / FLIGHT + (k % 2) * 0.5 - (k / 2) * 0.045 + 1.0, 1.0)
+		var out := k % 2 == 1
 		var u := f if out else 1.0 - f
 		var p := door + Vector2(300.0 + u * u * 5200.0, (260.0 if out else -330.0) * smoothstep(0.0, 0.12, u))
 		if u < 0.02 or not g.drawer.visible(p, 120.0):

@@ -1156,8 +1156,8 @@ const GRUDGE_AT := -15.0
 const ORG_HELP_AT := [100.0, 300.0]
 const ORG_GRUDGE_AT := -100.0
 const HELP_CLS := {"concord": "vx_concord_fighter", "rust": "vx_rust_fighter", "vharr": "vx_vharr_fighter",
-	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "thessil": "vx_thessil_boat", "lantern": "vx_pirate_gaff", "cinder_hand": "vx_pirate_flenser", "shears": "vx_pirate_grapnel", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel"}
-const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "thessil": "The Thessil", "lantern": "The pirates of Gallows Rock", "cinder_hand": "The Cinder Hand", "shears": "The Shears", "marr": "Ysolde Marr", "frontier": "The Gulf Pact"}
+	"customs": "vx_police_outrider", "oruun": "vx_oruun_skiff", "thessil": "vx_thessil_boat", "lantern": "vx_pirate_gaff", "cinder_hand": "vx_pirate_flenser", "shears": "vx_pirate_grapnel", "marr": "vx_hunter_headsman", "frontier": "vx_ship_kestrel", "line": "vx_ship_swift"}
+const HELP_NAMES := {"customs": "The police", "oruun": "The Oruun", "thessil": "The Thessil", "lantern": "The pirates of Gallows Rock", "cinder_hand": "The Cinder Hand", "shears": "The Shears", "marr": "Ysolde Marr", "frontier": "The Gulf Pact", "line": "The Gatehouse crew"}
 const HELP_KINDS := ["jumpers", "convoy", "patrol", "plunder", "repair", "supply", "prize", "choir", "tune", "rounds", "blight"]
 const HELP_MAX := 3
 ## Who rides along on these whatever your standing.
@@ -1177,7 +1177,7 @@ func helpers(o: Dictionary) -> Array:
 	if CREW_OF.has(kind):
 		# a crew that posts its own raid flies it with its own ships
 		out.append([f, int(CREW_OF[kind][1])] if f == "cinder_hand" else (CREW_OF[kind] as Array).duplicate())
-	_send(out, str(o.get("help", "")), 1)
+	_send(out, str(o.get("help", "")), 2 if o.has("train") else 1)
 	if g.get("story") != null:
 		_send(out, g.story.ally_for(o), 1)
 	_send(out, g.runs.ally_for(o), 1)
@@ -1268,9 +1268,10 @@ func convoy(o: Dictionary) -> Array:
 	return out
 
 ## Where a convoy sets off and where it is going: out from the station, but a ship
-## somebody is bringing home flies the other way.
+## somebody is bringing home, or a whole train of the freight line (o.train: the
+## models in it, galaxy/old_line.gd), flies the other way.
 func convoy_ends(o: Dictionary) -> Array:
-	return [o.site, CONVOY_START] if o.has("lone") else [CONVOY_START, o.site]
+	return [o.site, CONVOY_START] if o.has("lone") or o.has("train") else [CONVOY_START, o.site]
 
 func convoy_centre(ships: Array) -> Vector2:
 	var c := Vector2.ZERO
@@ -1291,8 +1292,13 @@ func convoy_progress(o: Dictionary) -> float:
 func spawn_convoy(o: Dictionary):
 	var wi := int(o.planet)
 	var n := int(o.n)
+	var ends := convoy_ends(o)
+	var back: Vector2 = ((ends[0] as Vector2) - ends[1]).normalized()
 	for k in range(n):
-		var x: Dictionary = g.combat.spawn(wi, "concord", "frigate", (convoy_ends(o)[0] as Vector2) + Vector2(k * 50.0 - (n - 1) * 25.0, 20.0 * (k % 2)))
+		var at := Vector2(k * 50.0 - (n - 1) * 25.0, 20.0 * (k % 2))
+		if o.has("train"):           # two by two, nose to tail
+			at = back * floorf(k * 0.5) * 150.0 + back.orthogonal() * (55.0 if k % 2 else -55.0)
+		var x: Dictionary = g.combat.spawn(wi, "concord", "frigate", (ends[0] as Vector2) + at)
 		x.scripted = true
 		x.convoy = true
 		x.cjob = int(o.id)
@@ -1300,13 +1306,15 @@ func spawn_convoy(o: Dictionary):
 		if o.has("lone"):            # one ship with a name of its own (crew_tales_own.gd)
 			x.merge({"model": str(o.lone.model), "name": str(o.lone.name), "tough": LONE_TOUGH}, true)
 			x.hp = g.combat.hp_cap(x)
+		elif o.has("train"):
+			g.casting.dress(x, str(o.train[k]))
 		elif str(o.get("faction", "")) == "vharr":
 			x.model = "vx_vharr_hauler"
 		else:
 			g.casting.dress(x, g.casting.ship("freight", ["M", "L"], [int(o.id), k]))
 	o.spawned = true
 	if wi == int(g.S.current) and not g.smoke:
-		g.notify("Convoy formed up off the station: stay close and it moves" if not o.has("lone") else "%s is under way. Stay close and she keeps moving" % str(o.lone.name), Color("#8fe07a"))
+		g.notify("The line is in, all of it. Stay close and it comes home" if o.has("train") else "Convoy formed up off the station: stay close and it moves" if not o.has("lone") else "%s is under way. Stay close and she keeps moving" % str(o.lone.name), Color("#8fe07a"))
 
 func spawn_convoy_wave(o: Dictionary, ships: Array):
 	var wi := int(o.planet)

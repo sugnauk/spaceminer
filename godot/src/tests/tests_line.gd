@@ -13,12 +13,13 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_trade, test_line_gate, test_line_yard, test_line_deck]
+	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_trade, test_line_gate, test_line_yard, test_line_deck, test_line_shut, test_line_run]
 
 func _setup(flag := ""):
 	t.fresh()
 	g.S = g.new_state(true)
 	g.S.credits = 1.0e8
+	g.line._t = 0.0
 	g.rebuild_all()
 	if flag != "":
 		g.story.st().flags[flag] = true
@@ -307,4 +308,78 @@ func test_line_deck():
 		desk.rebuild()
 		desk.free()
 		room.free()
+	t.fresh()
+
+## The first mission of each station, on its own deck before the lights are on.
+func test_line_shut():
+	var missions = load("res://src/tests/tests_missions.gd").new(t)
+	for id in g.line.STATIONS:
+		for lit in [false, true]:
+			_setup()
+			g.S.current = 0
+			g.S.worlds[0].warships = []
+			var m: Dictionary = g.ground.make_offer(false)
+			for k in ["run", "named", "mtwist", "boss"]:
+				m.erase(k)
+			m.merge({"type": "rescue" if id == "gate" else "clear", "foe": "machine", "tier": 3, "seed": 4242, "powered": lit, "deck": id, "wild": -1, "wi": 0}, true)
+			g.ground.st().active = m
+			g.ground.board()
+			var room = g.scenes.mode_node
+			ok(room != null and str(room.plan.place) == id, "%s, shut: its own deck" % id)
+			if lit:
+				var lost: Array = []
+				for i in range(room.rooms.size()):
+					if i != room.start_room and (room.path_to(room.exit_p, room.room_centre(i)).size() < 2 or room.blocked(room.room_centre(i), 8.0)):
+						lost.append(i)
+				ok(lost.is_empty(), "%s: every room can be walked to (%s)" % [id, lost])
+				var gone: Array = room.props.filter(func(q): return not room.vox.has_sprite(str(q[0]))).map(func(q): return q[0])
+				ok(gone.is_empty(), "%s: every piece has its model (%s)" % [id, gone])
+			else:
+				var pw: Dictionary = room.power
+				ok(pw.breaker != Vector2.INF and room.path_to(room.exit_p, pw.breaker + Vector2(0, 15)).size() > 1, "%s: the breaker can be reached in the dark" % id)
+			var stuck: Array = room.enemies.filter(func(e): return str(e.get("type", e.get("role", ""))) != "turret" and room.blocked(e.p, 4.0)).map(func(e): return [str(e.get("type", e.get("role", "?"))), e.p / 24.0])
+			ok(not room.enemies.is_empty() and stuck.is_empty(), "%s: %d guards, none of them in the furniture (%s)" % [id, room.enemies.size(), stuck])
+			missions._leave(room)
+	t.fresh()
+
+## With all three open the whole line comes home in one convoy.
+func test_line_run():
+	var side = load("res://src/tests/tests_side.gd").new(t)
+	for b in [0, 1]:
+		side._play("line_run", b)
+		ok(g.line.run_way() == b, "the full run is flown, and you said who it is for")
+	_setup("works_private")
+	var own: float = g.line.rate()
+	g.story.st().flags["run_public"] = true
+	ok(g.line.rate() == own + g.line.LINE, "for everybody: the line's own freighters earn twice as much")
+	g.story.st().flags.erase("run_public")
+	for i in range(g.db.data.HULLS.size()):
+		if str(g.db.hull(i).key) in ["mule", "packhorse"] and not g.S.hull_owned.has(i):
+			g.S.hull_owned.append(i)
+	own = g.line.rate()
+	g.story.st().flags["run_private"] = true
+	ok(is_equal_approx(g.line.rate(), own + g.line.PER_SHIP * g.line.haulers().size()), "yours first: your haulers do")
+	var tr: Array = g.line.train()
+	ok(tr.size() == g.line.TRAIN and str(tr[0]).begins_with("vx_ship_") and str(tr[-1]) == "vx_unit_freighter", "your haulers fly in it, ahead of the line's (%s)" % str(tr))
+	var o: Dictionary = g.story.make("line_run", 1, g.story.step_at("line_run", 1), -1)
+	ok(int(o.planet) == g.base.base_wi() and int(o.n) == g.line.TRAIN and int(o.need) == g.line.TRAIN_NEED, "it comes in where your base is: %s" % o.text)
+	ok(g.jobs.helpers(o)[0] == ["line", 2], "with two boats from the Gatehouse: %s" % g.jobs.odds_text(o))
+	g.S.current = int(o.planet)
+	g.S.worlds[int(o.planet)].warships = []
+	g.jobs.spawn_convoy(o)
+	var ships: Array = g.jobs.convoy(o)
+	var c: Vector2 = g.jobs.convoy_centre(ships)
+	ok(ships.size() == g.line.TRAIN and ships.map(func(x): return str(x.model)) == tr, "every ship is there, as itself")
+	ok(c.distance_to(o.site) < 900.0 and g.jobs.convoy_ends(o)[1] == g.jobs.CONVOY_START, "out at the edge, bound for your door")
+	o.wave = int(o.waves)                   # nobody about: the train just flies home
+	o.helped = true
+	g.S.contracts.active.append(o)
+	var n := 0
+	while g.S.contracts.active.has(o) and n < 1200:
+		n += 1
+		var on: Array = g.jobs.convoy(o)
+		if not on.is_empty():
+			g.S.player = g.jobs.convoy_centre(on) + Vector2(0, 200)
+		g.jobs.step(int(g.S.current), g.S.player, 0.5)
+	ok(int(o.got) == g.line.TRAIN and not g.S.contracts.active.has(o), "all of it gets in, in %d s" % (n / 2))
 	t.fresh()

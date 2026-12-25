@@ -147,7 +147,7 @@ func _place(kind: String, p: Vector2):
 		"plates_0", "plates_1":
 			add_prop("vx_ld_" + kind, p, HALL_SLOT, 0.0, Vector2(132, 34))
 		"rollers", "press", "lathe", "tools", "board", "board_2", "board_3", "medwall", "reels", "stretcher", "engine", "lockers", "wagon", "scales", "spout", "ledgers":
-			var sz: Vector2 = {"rollers": Vector2(218, 62), "press": Vector2(84, 46), "lathe": Vector2(150, 34), "tools": Vector2(156, 18), "board": Vector2(180, 12), "board_2": Vector2(180, 12), "board_3": Vector2(180, 12), "medwall": Vector2(162, 20), "reels": Vector2(124, 26), "stretcher": Vector2(92, 30), "wagon": Vector2(126, 62), "ledgers": Vector2(90, 18), "scales": Vector2(134, 38), "spout": Vector2(60, 34), "engine": Vector2(126, 52), "lockers": Vector2(134, 22)}[kind]
+			var sz: Vector2 = Plans.BOX[kind]
 			if kind == "spout":            # its mast stands at the back of it, over the gallery's edge
 				add_prop(lw(kind), p, HALL_SLOT, 0.0, Vector2.ZERO)
 				solids.append(Rect2(p + Vector2(-30, -62), Vector2(60, 36)))

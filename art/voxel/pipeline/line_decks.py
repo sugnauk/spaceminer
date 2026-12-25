@@ -911,9 +911,29 @@ def stretcher():
 GATE = dict(lens=lens, ear=ear, surgery=surgery, sickbed=sickbed, sickbed_2=lambda: sickbed("teal2", True), medwall=medwall, surgeon=surgeon, reels=reels, stretcher=stretcher, board_3=lambda: board(3))
 
 
+# The same machines on the day you find them, out for thirty years
+# (stations/line_dead.gd): what burned is slag, what shone is dull glass.
+OUT = {"liq_lava": "soot", "furnace": "rock1", "molten": "soot", "ember": "rock2", "red_dark": "rock1", "heat_blue": "steel2",
+       "lamp_white": "glass", "lamp_amber": "steel2", "white2": "ivory2", "lamp_green": "dark", "lamp_green_dim": "steel2", "lamp_red": "dark"}
+
+
+def cold(fn):
+    def f():
+        m = fn()
+        g = m.g.copy()
+        for a, b in OUT.items():
+            m.g[g == M[a]] = M[b]
+        return m
+    return f
+
+
+COLD = {f.__name__ + "_cold": cold(f) for f in (forge, press, rollers, lens)}
+COLD["board_cold"] = cold(board)
+
 PIECES = {f.__name__: f for f in (forge, crane_n, crane, rib, rollers, press, lathe, tools, board, desk, lockers, engine, slip, cradle)}
 PIECES.update(TRADE)
 PIECES.update(GATE)
+PIECES.update(COLD)
 
 
 def main():

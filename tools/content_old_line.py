@@ -1,5 +1,6 @@
 """The old freight line (docs/galaxy/LATE_GAME.md): a chain for each of its
-stations, three missions that take the station back, the last with a choice.
+stations, three missions that take the station back, the last with a choice, and
+one more for the day the whole line flies.
 content_story.py joins them to STORIES and documents the fields.
 
 Either ending opens the station: galaxy/old_line.gd STATIONS names the two
@@ -11,7 +12,7 @@ OLD_LINE = {
         name="The Works", who="tarrant", side="wreckwrights", org="", need=0, gate="guided", charted="abandoned_works",
         pitch="There is a repair yard adrift at Abandoned Works, big enough for any ship. It has been shut for thirty years, and something inside keeps it swept.",
         steps=[
-            dict(kind="aboard", at="abandoned_works", foe="", tier=2, name="Still on shift", job="clear", place="The Works", held="machine",
+            dict(kind="aboard", at="abandoned_works", foe="", tier=2, name="Still on shift", job="clear", place="The Works", deck="works", held="machine",
                  text="Go aboard the shut repair yard off %s and stop the guard machines that still patrol it",
                  brief="That freight company with the blue stripe had a yard out here. The company's gone. Nobody told the guards. Three of my best went in for the copper and came out faster than they went in.",
                  start=[["Posy Lund", "Private channel", "Hi! Posy Lund, engineer. I'd like the yard in one piece, please, so do shoot the guards and don't shoot the cranes."]],
@@ -45,7 +46,7 @@ OLD_LINE = {
         name="The Trade House", who="tarrant", side="haulers", org="", need=0, gate="guided", after=["line_works"], charted="free_port",
         pitch="The second lamp on Posy's board belongs to an ore terminal off the Central Free Port. It is dark, and somebody aboard still answers the radio.",
         steps=[
-            dict(kind="aboard", at="free_port", foe="", tier=2, name="Closed for counting", job="clear", place="The Trade House", held="machine",
+            dict(kind="aboard", at="free_port", foe="", tier=2, name="Closed for counting", job="clear", place="The Trade House", deck="trade", held="machine",
                  text="Go aboard the shut ore terminal off %s and stop the guard machines that keep its clerk indoors",
                  brief="Posy rang the next station down the line, for a laugh. A woman picked up and asked if we had an appointment. She's been in there thirty years, on and off. The guards let her in every morning. They won't let anybody else.",
                  start=[["Ida Penrose", "The Trade House", "Ida Penrose, accounts. The guards are very strict about visitors. I have written to somebody about it. Several times."]],
@@ -80,7 +81,7 @@ OLD_LINE = {
         name="The Gatehouse", who="tarrant", side="haulers", org="", need=0, gate="guided", after=["line_trade"], charted="narrows",
         pitch="The last lamp on the board is a harbour of refuge in the Narrows. Its light has been out for thirty years, and ships still steer for where it was.",
         steps=[
-            dict(kind="aboard", at="narrows", foe="", tier=2, name="Visiting hours", job="rescue", place="The Gatehouse", held="machine",
+            dict(kind="aboard", at="narrows", foe="", tier=2, name="Visiting hours", job="rescue", place="The Gatehouse", deck="gate", held="machine",
                  text="Go aboard the shut harbour off %s and bring out the crew its guard machines won't discharge",
                  brief="A surgeon called me about the third station. She rowed over to a dead harbour with a crew who needed beds, because it has beds. The guards let them in. It's the letting out they won't do. She's been operating by torch for four days, and she's not in a good mood.",
                  start=[["Dr. Winifred Sloane", "The Gatehouse", "Sloane, surgeon. The machines think my patients haven't been signed out. They're quite right. Come and sign them out, would you? Bring a gun."]],
@@ -111,5 +112,37 @@ OLD_LINE = {
                  deeds={"tarrant": "Turned away from the light in the Narrows with a hole in his tug"},
                  news="The harbour light in the Narrows is lit, and it isn't for you. Three boats sit under it with their engines warm, waiting for one pilot to call.",
                  flag="gate_private", result="The Gatehouse is yours alone. Dr. Sloane runs it, sends three boats when you are losing a fight, and hears of rare finds now and then."),
+        ]),
+    "line_run": dict(
+        name="The Full Run", who="tarrant", side="haulers", org="", need=0, gate="guided", after=["line_gate"], charted="free_port",
+        pitch="Three green lamps on the board, and no ship has ever flown the whole line since they went out. Ida Penrose has the timetable. Everybody wants to be on it.",
+        steps=[
+            dict(kind="jumpers", at="free_port", foe="pirates", tier=2, name="The timetable",
+                 text="Stop the crew off %s who bought a copy of the line's timetable",
+                 brief="(Ida Penrose) The first full run is on Thursday. A gentleman bought a timetable from my desk yesterday, and paid in cash, and asked which ship would be fullest. I sold it to him. It is a public document. I should like you to go and get it back.",
+                 start=[["Ida Penrose", "The Trade House", "He is reading it now, I expect. He asked whether we were usually on time. I was quite offended."]],
+                 done=[["Ida Penrose", "The Trade House", "Thank you. He had underlined Thursday. Twice."],
+                       ["Posy Lund", "The Works", "Everything that flies is washed, fuelled and pointing the right way. Your ships too! I polished yours."]]),
+            dict(kind="convoy", at="home", foe="pirates", tier=2, name="All stations", help="line", train=True,
+                 text="Bring all %d ships of the line's first full run in to your base at %s (%d must get through)",
+                 brief="(Posy Lund) Works to Trade House to Gatehouse to you! Every ship on the line, in one go, and your own haulers in with them. The last leg is the bit where somebody always tries something. Meet them at the edge and bring them home. I'm on the second one. Please don't lose the second one.",
+                 start=[["Ida Penrose", "The Trade House", "All stations, this is the 6:40. We are on time. I repeat, we are on time."],
+                        ["Dr. Winifred Sloane", "The Gatehouse", "Two of my boats are with you, and I have eight clean beds. I'd like to keep them clean."]],
+                 done=[["Posy Lund", "The Works", "We're in! That's the whole line! Is there tea? I brought the kettle."],
+                       ["Ida Penrose", "The Trade House", "Works, Trade House, Gatehouse, home. I have ruled a line under it. It took me thirty years to get to the bottom of that page."]]),
+        ],
+        ending=dict(who="Ida Penrose", frm="The Trade House", side="haulers",
+                    line="It can fly like that every day, if somebody tells me to print it. There is only one thing left to decide, and it goes at the top. Who is the line for?"),
+        finale=[
+            dict(label="Everybody on it", text="The line's own freighters carry for anybody, all day. They earn you twice as much.",
+                 stand={"haulers": 80, "colonies": 60}, credits=12000,
+                 deeds={"tarrant": "Rode the first full run of the old freight line, in the cab, and blew the horn"},
+                 news="Works, Trade House, Gatehouse, home. The old freight line flew its whole length for the first time in thirty years, and it was on time. The timetable is free.",
+                 flag="run_public", result="The whole line flies, for everybody. Its freighters earn you twice as much, and wait for no one."),
+            dict(label="My own ships first", text="Your haulers get the best loads on every leg. They earn you twice as much.",
+                 stand={"wreckwrights": 60, "haulers": -40}, credits=12000,
+                 deeds={"tarrant": "Watched the first full run of the old freight line go by, and wasn't asked aboard"},
+                 news="The old freight line flew its whole length for the first time in thirty years. Every box aboard had the same address on it.",
+                 flag="run_private", result="The whole line flies, and your ships go first. Every hauler you own earns twice as much on it."),
         ]),
 }

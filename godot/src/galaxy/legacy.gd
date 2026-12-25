@@ -146,6 +146,8 @@ const STORY_TALK := {
 	"works_private": [["Somebody has the old yard running again.", "For their own ships. I knocked. Nobody came."]],
 	"trade_public": [["The Trade House is weighing ore again. Anybody's.", "Mine came out four kilos heavier than I thought. She paid for the four kilos."]],
 	"gate_public": [["There's a light on in the Narrows. First time in thirty years.", "I followed it in with half a hull. She sewed up me and then the hull."]],
+	"run_public": [["I counted them in. Eight ships, one line, not a gap in it.", "My mother used to set the clock by that. Now I can."]],
+	"run_private": [["A whole freight line, and it all goes to one door.", "Must be some door."]],
 	"gate_private": [["There's a light on in the Narrows, but it isn't for us.", "One pilot's. When they're in trouble it goes out to them, they say."]],
 	"trade_private": [["Boats with a blue stripe, going by all day. Full ones.", "All for one pilot's base. I counted eleven."]],
 	"air_logged": [["Customs says a freelancer handed them the dead ship's log.", "Handed it over? Just like that?"]],

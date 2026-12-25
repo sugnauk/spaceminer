@@ -64,6 +64,8 @@ const SPOTS := {
 	"gate_open": ["", "gate+", Vector2(180, 18), 0.75],
 	"gate_mouth": ["", "gate+", Vector2(560, 18), 0.8],
 	"trade_mouth": ["", "trade+", Vector2(660, 126), 0.8],
+	"run": ["", "run", Vector2(0, 170), 0.9],                    # the freight line's full run: at the edge, and coming in
+	"run_home": ["", "run+", Vector2(-260, 170), 0.75],
 	"job_lift": ["", "job:lift", Vector2(96, 70), 1.3],          # Splitrock's jobs (careers/side_jobs.gd)
 	"job_tow": ["", "job:lift+", Vector2(-160, 170), 1.3],
 	"job_prize": ["", "job:prize", Vector2(-60, 260), 0.9],
@@ -153,6 +155,26 @@ func place(spot: Array) -> bool:
 					s.p += (s.p - job.site).normalized() * 3000.0
 				wait = 44                      # the tug takes its time
 		p = job.site
+	elif what.begins_with("run"):
+		if job_of != "run":
+			job_of = "run"
+			for i in range(g.db.data.HULLS.size()):
+				if str(g.db.hull(i).key) in ["mule", "packhorse", "leviathan", "clydesdale"] and not g.S.hull_owned.has(i):
+					g.S.hull_owned.append(i)
+			job = g.story.make("line_run", 1, g.story.step_at("line_run", 1), -1)
+			g.S.contracts.active = [job]
+			g.S.player = job.site
+			g.travel(int(job.planet))
+			g.jobs.spawn_convoy(job)
+			job.wave = int(job.waves)
+			for s in g.jobs.convoy(job):
+				s.a = ((g.jobs.CONVOY_START as Vector2) - job.site).angle()
+		if what.ends_with("+"):
+			var way: Vector2 = ((job.site as Vector2) - g.jobs.CONVOY_START).normalized()
+			var off: Vector2 = g.jobs.CONVOY_START + way * 1150.0 - g.jobs.convoy_centre(g.jobs.convoy(job))
+			for s in g.jobs.convoy(job):
+				s.p += off
+		p = g.jobs.convoy_centre(g.jobs.convoy(job))
 	elif what in ["exchange", "tower"] or what.begins_with("dock"):
 		var sp: Array = g.exchange.spots(wi)
 		if sp.is_empty():
