@@ -10,12 +10,13 @@ var banner := {}     # current discovery banner for the HUD {text, sub, color, t
 func _init(game):
 	g = game
 
-## First-time discoveries pay a cataloguing bounty; rare+ finds get a banner.
+## First-time discoveries pay a cataloguing bounty (150 CR and up: it keeps the
+## first minutes quick now that levels no longer pay); rare+ finds get a banner.
 func discover(i: int, pos: Vector2):
 	var r: int = g.db.rarity(i)
 	if not g.S.discovered.get(str(i), false):
 		g.S.discovered[str(i)] = true
-		var bounty := 50.0 * pow(r + 1, 2)
+		var bounty := 150.0 * pow(r + 1, 2)
 		g.earn(bounty)
 		if r >= 2:
 			show_banner("NEW DISCOVERY: " + g.db.res(i).name.to_upper(), g.db.rarity_name(i).to_upper() + " mineral  +" + g.fmt(bounty) + " CR", g.db.rarity_color(r), r)
