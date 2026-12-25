@@ -120,6 +120,7 @@ jobs:
       - name: Stamp build version
         run: printf '## Build stamp written by CI.\nconst COMMIT := "%s"\nconst DATE := "%s"\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%d)" > godot/src/core/build_info.gd
       - name: Export
+        timeout-minutes: 30     # normally under 10; later website deploys wait for it
         run: |
           mkdir -p "godot/build/$(dirname "${{ matrix.file }}")"
           godot --headless --path godot --export-release "${{ matrix.preset }}" "build/${{ matrix.file }}"
