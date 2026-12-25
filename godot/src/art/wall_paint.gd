@@ -11,6 +11,7 @@ extends RefCounted
 ## house() and wall() give what to put where; art/adverts.gd model() comes here
 ## for the models.
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const DIR := "res://assets/voxel/"
 const FILE := "res://assets/graffiti.json"
 const INK := 192                 # voxlib.py BOOK0
@@ -113,7 +114,7 @@ static func _most(count: Dictionary) -> int:
 ## foot). {} for one whose front has no room, and headless.
 static func _house(host: String, pic: String) -> Dictionary:
 	var f := FileAccess.open(DIR + host + ".json", FileAccess.READ)
-	var im: Image = (load(DIR + host + ".png") as Texture2D).get_image() if f != null else null
+	var im: Image = Packed.source(DIR + host + ".png") if f != null else null
 	if im == null or im.is_empty():
 		return {}
 	var from: Dictionary = JSON.parse_string(f.get_as_text())
@@ -190,7 +191,7 @@ static func _house(host: String, pic: String) -> Dictionary:
 					px[t + 3] = 0
 	var cut: Array = from.cuts[0] if from.has("cuts") else ["", 0.0, 0.0, 0]
 	from.piece = {"fine": fine, "y": float(cut[2]) + (wall + 2 - h * 0.5) * u, "foot": z0 * u}
-	from.tex = ImageTexture.create_from_image(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px))
+	from.tex = Packed.of(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px), w, h, d)
 	return from
 
 static func _sheet(pic: String, look: String) -> Dictionary:
@@ -219,7 +220,7 @@ static func _sheet(pic: String, look: String) -> Dictionary:
 			px[t + 3] = 255
 	px[3] = BOOK
 	return {"w": w, "h": h, "depth": d, "pad": 1, "fine": FINE, "voxel": 1.5, "volume_atlas": true, "anchors": {}, "parts": {},
-		"tex": ImageTexture.create_from_image(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px))}
+		"tex": Packed.of(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px), w, h, d)}
 
 ## One layer as a skin a cell thick, open between: part 0 or 1 is half of the
 ## writing, 2 the picture.
@@ -247,7 +248,7 @@ static func _hand(pic: String, fine: float, part: int) -> Dictionary:
 			px[t + 3] = 255
 	px[3] = BOOK
 	return {"w": w, "h": h, "depth": d, "pad": 1, "fine": fine, "voxel": 1.5, "volume_atlas": true, "clear": true, "anchors": {}, "parts": {},
-		"tex": ImageTexture.create_from_image(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px))}
+		"tex": Packed.of(Image.create_from_data(tw, h, false, Image.FORMAT_RGBA8, px), w, h, d)}
 
 ## Both layers flat on the ground, one cell thick.
 static func _flat(pic: String) -> Dictionary:

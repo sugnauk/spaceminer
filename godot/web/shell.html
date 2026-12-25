@@ -247,14 +247,25 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 		full = localStorage.getItem('bb_render') === 'full';
 	} catch (e) { /* storage blocked */ }
 	// A phone's screen has three pixels per page pixel, and each full-size
-	// picture the graphics keep then takes 15 MB, some seven of them. Two per
-	// page pixel is less than half of that. After the graphics were lost, this
-	// tab starts lower still. Only the setting Full goes past it.
-	let losses = 0;
-	try { losses = +sessionStorage.getItem('bb_lost') || 0; } catch (e) { /* storage blocked */ }
+	// picture the graphics keep then takes 15 MB, some seven of them. So a phone
+	// starts at 1.5 per page pixel, a quarter of that, and the game lets it go
+	// up to 2 once it runs smoothly (raise()). Only the setting Full goes past
+	// it. A phone that has dropped the graphics stays at 1 for two weeks,
+	// whatever the setting; a computer steps down for this tab only.
 	const phone = window.matchMedia('(pointer: coarse)').matches;
-	const limit = losses > 1 ? 1 : (losses === 1 ? 1.5 : (phone ? 2 : Infinity));
-	const ratio = () => Math.min(native(), cap, full ? Infinity : limit);
+	const KEEP = 14 * 86400e3;
+	let losses = 0;
+	try {
+		const was = JSON.parse((phone ? localStorage : sessionStorage).getItem('bb_lost') || 'null');
+		if (was && was.n && Date.now() - was.at < KEEP) losses = was.n;
+	} catch (e) { /* storage blocked */ }
+	let limit = phone ? (losses ? 1 : 1.5) : (losses > 1 ? 1 : (losses === 1 ? 1.5 : Infinity));
+	const ratio = () => Math.min(native(), cap, full && !(phone && losses) ? Infinity : limit);
+	let resume = false;
+	try {
+		resume = sessionStorage.getItem('bb_resume') === '1';
+		sessionStorage.removeItem('bb_resume');
+	} catch (e) { /* storage blocked */ }
 	const apply = () => {
 		const r = native() / ratio();
 		// a whole-number upscale stays crisp; anything else is smoothed
@@ -266,6 +277,13 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 	window.bbRender = {
 		native: native,
 		ratio: ratio,
+		phone: phone,
+		losses: losses,
+		resume: resume,        // the graphics went while playing: straight back in
+		raise: () => { if (phone && !losses) { limit = 2; apply(); } },
+		lost: () => {
+			try { (phone ? localStorage : sessionStorage).setItem('bb_lost', JSON.stringify({ n: losses + 1, at: Date.now() })); } catch (e) { /* storage blocked */ }
+		},
 		cap: (c, mode) => {
 			cap = c > 0 ? c : Infinity;
 			if (mode) full = mode === 'full';
@@ -304,11 +322,33 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 	function showGraphicsLost() {
 		if (lost) return;      // the engine's error and the event both lead here
 		lost = true;
-		try { sessionStorage.setItem('bb_lost', (+sessionStorage.getItem('bb_lost') || 0) + 1); } catch (e) { /* storage blocked */ }
+		// A phone also takes them from a page it has put away. That says nothing
+		// about how much the game uses.
+		if (!document.hidden && Date.now() - shownAt > 3000) window.bbRender.lost();
 		const early = initializing;
-		setStatusNotice(early
-			? 'Your device ran out of graphics memory while the game was starting.\nClosing other tabs and apps helps.'
-			: 'The browser stopped the game\'s graphics.\nReload to carry on from your last save.');
+		// The game itself still runs: it saves, and then the page starts over by
+		// itself, lighter. Not for ever: the third time in five minutes it asks.
+		let again = [];
+		try { again = JSON.parse(sessionStorage.getItem('bb_restarts') || '[]').filter((t) => Date.now() - t < 300e3); } catch (e) { /* storage blocked */ }
+		let playing = false;
+		try { playing = !!(window.bbPage && window.bbPage.cb && window.bbPage.cb()); } catch (e) { console.error(e); }
+		playing = playing || !!(window.bbPage && window.bbPage.saved);
+		const restart = again.length < 2;
+		try {
+			sessionStorage.setItem('bb_restarts', JSON.stringify(again.concat(Date.now())));
+			// back into the game once; if that fails too, to the start menu
+			if (restart && playing && !again.length) sessionStorage.setItem('bb_resume', '1');
+		} catch (e) { /* storage blocked: again is empty every time, so ask */ }
+		let stored = false;
+		try { stored = !!sessionStorage.getItem('bb_restarts'); } catch (e) { /* storage blocked */ }
+		if (restart && stored) {
+			setStatusNotice('Your device needed its graphics memory back.\nRestarting with lighter graphics.' + (playing ? '\nYour game is saved.' : ''));
+			setTimeout(() => window.location.reload(), 2000);     // time for the save, and for the browser to free the memory
+		} else {
+			setStatusNotice(early
+				? 'Your device ran out of graphics memory while the game was starting.\nClosing other tabs and apps helps.'
+				: 'The browser stopped the game\'s graphics.\nReload to carry on from your last save.');
+		}
 		const button = document.createElement('button');
 		button.textContent = 'Reload';
 		button.addEventListener('click', () => window.location.reload());
@@ -318,6 +358,8 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 		statusNotice.style.display = 'block';
 		initializing = false;
 	}
+	let shownAt = 0;
+	document.addEventListener('visibilitychange', () => { shownAt = Date.now(); });
 	canvas.addEventListener('webglcontextlost', (ev) => {
 		ev.stopImmediatePropagation();
 		ev.preventDefault();
