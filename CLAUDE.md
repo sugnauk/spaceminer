@@ -18,7 +18,7 @@ Add or move a module: one line in its section of `docs/MAP.md` and one entry in 
 | `godot/src/tests/` | Headless test suites and probes |
 | `art/voxel/pipeline/` | Python scripts that build every voxel model, a file per kit. New ones build on `finer.py`. Some run in order: after rebuilding a hull `ship_parts`, `hull_fittings`, `wings`, `rcs`; after changing a cape, torso, pack or gun `cloth`, `carry`; after adding a gun `gun_mods` |
 | `godot/tools/` | Screenshot and film scripts (`*_shot.gd` in the game, `*_sheet.gd` for models side by side, `*_tour.gd` for places) |
-| `tools/` | `content.py` (data and stories), `audio.py`, `score*.py` (music), `posters*.py`, `graffiti.py`, `brand*.py`, `release.py` (CI), `test.sh` |
+| `tools/` | `content.py` (data and stories), `audio.py`, `score*.py` (music), `posters*.py`, `broadside_cards.py`, `graffiti.py`, `brand*.py`, `release.py` (CI), `test.sh` |
 | `changes/` | Patch-note fragments, one per PR |
 
 ## Systems (`godot/src/`)
@@ -36,6 +36,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `stations/` | stations, shops, hangars, lifts, trams, your base inside, mission sites in space, aboard motherships and criminal bases | rework, core, area, flagship, aboard, station, deep, mend |
 | `factions/` | factions, reputation, war ranks, diplomacy, colonies, faction looks, trust with the peaceful aliens (Oruun, Thessil) | core, diplomacy, kith, thessil, joint, fermata |
 | `puzzles/` | Beam Relay rules and chambers | puzzles |
+| `broadside/` | the card game: rules, a card for every ship, its opponents, the table on the screen | broadside |
 | `progression/` | plans, goals, codex, the tutorial | core, goals, rework |
 | `ui/` | HUD, windows (`win_*`), menus, maps, cards. `stage3d` draws live 3D in any menu; a new kind of job needs a row in `job_model`, goods go through `ware_model`, Wristlink pages through `page_stage` ("3D in menus" in `docs/SYSTEMS.md`) | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
 | `art/` | voxel drawing, liquids, explosions, energy, adverts, ship parts and effects | core, air |

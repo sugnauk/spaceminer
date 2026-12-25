@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cd0phf2oh2eve"
-path="res://.godot/imported/durak_ships.png-1902e14729d16b7abc0ee17ad1e9c258.ctex"
+uid="uid://ckafuqx41u18g"
+path="res://.godot/imported/broadside_giants.png-19209dc4521247e99b76340021a3aaa6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/ui/durak_ships.png"
-dest_files=["res://.godot/imported/durak_ships.png-1902e14729d16b7abc0ee17ad1e9c258.ctex"]
+source_file="res://assets/ui/broadside_giants.png"
+dest_files=["res://.godot/imported/broadside_giants.png-19209dc4521247e99b76340021a3aaa6.ctex"]
 
 [params]
 

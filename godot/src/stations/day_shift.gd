@@ -169,6 +169,8 @@ func people(c):
 	_beds()
 	var by := {}
 	for k in room.keepers:
+		if int(k.zone) < 0:          # nobody's shop: a card player (deck_courts.gd)
+			continue
 		by.get_or_add(int(k.zone), []).append(k)
 	for z in by:
 		var id := str(Items.ZONES[z].id)

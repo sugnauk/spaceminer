@@ -158,7 +158,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `bay_shot.gd` for a dock's loading bay: its cargo lift up, sinking, down, with your cargo, and the rescue desk
 - `town_sheet.gd` for the outposts' plans as flat maps
 - `wonder_sheet.gd` for the great pieces of each place
-- `card_shot.gd` for durak: the game, its tables; `deck_sheet.gd` draws the ships on its picture cards
+- `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_giants.gd` draws the titans, motherships and the Fermata for their cards
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
 - `sky_shot.gd` for the sky of any system, its eclipses, flares and auroras
 - `freight_shot.gd` for a train of containers, `cargo_shot.gd` for the market's deals, the refinery and special cargo
@@ -560,7 +560,16 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - beam (Beam Relay rules, solver replay)
 - beam_chambers (graded chambers)
 - scene side in `stations/site_beam`
-- durak (the card game: the rules and the computer), its table, deck, save and screen in `stations/card_table`
+
+## `broadside/` (test group: broadside)
+
+- rules (the card game's rules, a match as a seed and a list of moves, what an opponent may know)
+- ships (a card for every ship: abilities, base power, the ship decks)
+- ai (the four levels and how each person plays)
+- people (the opponents, what they say, which station each sits in)
+- table (`g.broadside`: the save, stakes, where tables are)
+- board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial)
+- the tables in stations' courts: `stations/deck_courts`; the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
 ## `progression/` (test groups: core, goals, rework)
 

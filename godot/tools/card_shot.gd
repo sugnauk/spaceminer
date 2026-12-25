@@ -1,11 +1,10 @@
 extends SceneTree
-## Dev tool: durak (stations/card_table.gd) in the game.
+## Dev tool: Broadside (src/broadside) in the game.
 ##   xvfb-run -a godot --path godot -s res://tools/card_shot.gd -- out.png [what] [touch]
-## what: board (a game under way, your turn to beat a card), attack (your turn
-## to go on), late (the pack gone), setup (choosing a level), won, table (the
-## table you buy, standing in the
-## quarters), common (the base's own game table), ship (the table aboard your
-## ship in a station hangar); touch: the phone layout.
+## what: board (a match under way), pick (cards held up), seven (seven battles),
+## show (the showdown), end, setup, ship (one card, large), rules, call; station (the table in a great station; station:<system> for another), or
+## table (the table you buy, standing in the quarters), common (the base's own
+## game table), hull (the table aboard your ship); touch: the phone layout.
 
 var game: Node
 var node
@@ -53,7 +52,11 @@ func _process(_dt: float) -> bool:
 		g.rebuild_all()
 		if touch:
 			g.set_touch(true)
-		if what == "ship":
+		if what.begins_with("station"):      # station or station:<system key>
+			var key: String = what.get_slice(":", 1) if what.contains(":") else "crossroads"
+			g.S.current = g.db.capital_planet(g.db.system_by_key(key))
+			g.exchange._swap(g.exchange.SCENE, {"wi": g.S.current, "label": "STATION", "sub": ""})
+		elif what == "hull":
 			g.travel(0)
 			g.exchange._swap(g.exchange.HANGAR, {"wi": 0, "label": g.exchange.label(0).to_upper(), "sub": "", "arrive": false})
 		else:
@@ -64,7 +67,10 @@ func _process(_dt: float) -> bool:
 			g.exchange._swap(g.exchange.BASE, {"wi": wi, "home": true, "label": "HOME BASE", "sub": ""})
 	if frame == 60:
 		node = g.exchange.node
-		if what == "ship":
+		if what.begins_with("station"):
+			node.player.p = node.court.cards_at + Vector2(6, 26)
+			node.player.face = -PI * 0.5
+		elif what == "hull":
 			node.arrive = -1.0
 			node.player.seated = false
 			var s = node.ship
@@ -83,34 +89,58 @@ func _process(_dt: float) -> bool:
 			var r := stand(node.decor_ui, int(rm.id), rm.rect.size.x, rm.rect.size.y)
 			node.player.p = r.get_center() + Vector2(22.0, r.size.y * 0.5 + 9.0)
 			node.player.face = -PI * 0.5
-	if frame == 70 and what in ["board", "attack", "late", "setup", "won"]:
+	if frame == 70 and not what.begins_with("station") and not what in ["table", "common", "hull"]:
 		node.interact()
 		var b = node.modal
-		if what != "setup":
-			b.d.rng.seed = 11
-			b.start()
-			while not _there(b):         # both sides play until it looks as asked
-				if b.d.result != -1:
-					if what == "won" and b.d.result == 0:
-						break
-					b.start()
-				b.go(b.d.sound())
-				b.hold = 0.0
-			b.refresh()
-			for k in b.cards:
-				k.position = k.to
+		var AI = load("res://src/broadside/ai.gd")
+		var ai = AI.new()
+		ai.rng.seed = 5
+		if what == "lesson":
+			b.teach()
+			b.wait = 0.0
+			b.place(true)
+		elif what != "setup":
+			b.deal("sable", "galactic", 100, 21 if what != "seven" else 4)
+			b.wait = 0.0
+			var want: int = {"show": 99, "end": 99, "seven": 60}.get(what, 24)
+			while not b.m.over and (b.m.log.size() < want or b.m.turn != 0):
+				if what == "seven" and b.m.can_call(b.m.turn):
+					b.go({"k": "call", "cards": b.m.hands[b.m.turn].slice(0, 2)})
+				else:
+					ai.think(b.m.view(b.m.turn), "veteran")
+					b.go(ai.best)
+				if what == "seven" and b.m.log.size() > 26 and b.m.turn == 0:
+					break
+			b.pops = []
+			b.wait = 0.0
+			b.place(true)
+	if frame >= 90 and what.begins_with("station"):      # the lift walks you out meanwhile
+		node.player.p = node.court.cards_at + Vector2(6, 26)
+		node.player.face = -PI * 0.5
+		node.cam = node.player.p
+	if frame == 90 and what in ["pick", "ship", "rules", "call", "end"]:
+		var b = node.modal
+		match what:
+			"pick": b.tap(b.m.plays(0).back().cards[0])
+			"ship": b.inspect(b.views[0][1])
+			"rules": b.rules_page()
+			"call":
+				b.set_mode("call")
+				b.tap(b.m.hands[0][0])
+			"end":
+				b._start_show()
+				b.fast = 2.5
+				b.skip()
+	if frame == 100 and what == "show":
+		var b = node.modal
+		b._start_show()
+		b.set_process(false)
+		for i in range(400):
+			b._process(0.03)
+			if b.show_i == 1 and b.show_t > 0.72:
+				break
 	if frame < 135:
 		return false
 	root.get_texture().get_image().save_png(out)
 	print("saved ", out)
 	return true
-
-func _there(b) -> bool:
-	var d = b.d
-	if d.result != -1 or d.turn() != 0:
-		return false
-	match what:
-		"board": return d.attacker == 1 and d.table.size() == 2 and d.deck.size() < 18 and d.moves().size() > 2
-		"attack": return d.attacker == 0 and d.table.size() == 1 and not d.taking and d.moves().size() > 1
-		"late": return d.deck.is_empty() and d.hands[0].size() > 8
-	return false

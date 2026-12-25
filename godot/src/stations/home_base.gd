@@ -66,7 +66,7 @@ const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const DeckDepth := preload("res://src/stations/deck_depth.gd")
 const BaseLook := preload("res://src/stations/base_look.gd")
 const FishTank := preload("res://src/stations/fish_tank.gd")
-const CardTable := preload("res://src/stations/card_table.gd")
+const CardTable := preload("res://src/broadside/table.gd")
 const HullCut := preload("res://src/stations/hull_cut.gd")
 const Gear := preload("res://src/art/landing_gear.gd")
 const Parts := preload("res://src/art/ship_parts.gd")
@@ -1811,7 +1811,7 @@ func update_near():
 			return
 	near = reach.nearest(player.p, float(player.face))
 	if near == null:
-		near = g.durak.near(decor_ui, player.p)
+		near = g.broadside.near(decor_ui, player.p)
 	if mates != null and not bool(player.get("moving", false)):      # somebody closer than the thing beside them
 		var m = mates.near(player.p)
 		if m != null and (near == null or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):

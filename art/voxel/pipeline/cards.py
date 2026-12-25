@@ -1,11 +1,11 @@
-"""The card tables you buy as decor (godot/src/stations/card_table.gd).
+"""The card tables you buy as decor (godot/src/broadside/table.gd).
 
     python3 art/voxel/pipeline/cards.py [names...] [--fast]
 
 vx_decor_cards is the table with its two seats, two tiles wide; vx_decor_cards_s
 the table alone, one tile, which fits even the Skiff's deck. Made like the
 base's own game table (vx_bh_game in furnish.py) so they read as one make.
-The deck itself is drawn in the game (card_table.gd Card).
+The deck itself is drawn in the game (tools/broadside_cards.py).
 """
 import os
 import sys

@@ -20,7 +20,7 @@ const ROWS := {
 	"YOU": [["armoury", "Armoury", "Guns and suits you keep here"], ["suitbench", "Armour bench", "Raise armour to Mk III"],
 		["mirror", "Wardrobe", "Change how you look"], ["galley", "Kitchen", "Cook a meal"], ["hydro", "Garden", "Pick food packs"],
 		["bunk", "Bed", "Sleep to heal; you wake here"], ["range", "Firing range", "Your scores"], ["tank", "Fish tank", "Feed, stock and restyle it"],
-		["cards", "Card table", "Play durak against the computer"]],
+		["cards", "Card table", "Play Broadside, the card game of two fleets"]],
 	"CARGO": [["cargo", "Cargo control", "Move cargo between ship, bay and stations"], ["storage", "Ship storage", "Spare ship parts"],
 		["ore", "Ore line", "Stock and refining"]],
 }

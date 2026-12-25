@@ -75,7 +75,7 @@ const InvWin := preload("res://src/ui/win_inventory.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const Follow := preload("res://src/onfoot/companion_follow.gd")
 const DecorMode := preload("res://src/stations/decor_mode.gd")
-const CardTable := preload("res://src/stations/card_table.gd")
+const CardTable := preload("res://src/broadside/table.gd")
 const Ops := preload("res://src/stations/hangar_ops.gd")
 const HangarStaff := preload("res://src/stations/hangar_staff.gd")
 const Kit := preload("res://src/stations/hangar_kit.gd")
@@ -1247,7 +1247,7 @@ func update_near():
 			elif near == null:
 				near = repair.near_door(player.p)
 		if near == null and not player.seated and decor_ui != null:
-			near = g.durak.near(decor_ui, player.p)
+			near = g.broadside.near(decor_ui, player.p)
 	elif player.p.distance_to(board_p()) < 30.0:
 		near = {"kind": "board", "p": board_p()}
 	for l in lifts:

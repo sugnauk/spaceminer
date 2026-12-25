@@ -80,7 +80,7 @@ const PIECES := {
 	"bed": {"name": "Double bed", "model": "vx_decor_bed", "price": 4500, "cat": "furniture", "layer": "main", "size": [1, 2], "sway": false,
 		"desc": "A timber bed with crisp sheets and a navy blanket."},
 	"cards": {"name": "Card table", "model": "vx_decor_cards", "price": 2600, "cat": "furniture", "layer": "main", "size": [2, 1], "sway": false,
-		"glow": Color(0.45, 0.95, 0.9), "desc": "A lit table, two seats and a pack of cards. Walk up to it and play durak against the computer: easy, normal or hard."},
+		"glow": Color(0.45, 0.95, 0.9), "desc": "A lit table, two seats and a pack of cards. Walk up to it and play Broadside, two fleets and one pack of cards, against anybody who will sit down."},
 	"cards_s": {"name": "Small card table", "model": "vx_decor_cards_s", "price": 1400, "cat": "furniture", "layer": "main", "size": [1, 1], "sway": false,
 		"glow": Color(0.45, 0.95, 0.9), "desc": "The same lit table without the seats. It fits the smallest ship, and plays the same game."},
 	"shelf": {"name": "Bookshelf", "model": "vx_decor_shelf", "price": 1400, "cat": "furniture", "layer": "main", "size": [1, 1], "sway": false,
