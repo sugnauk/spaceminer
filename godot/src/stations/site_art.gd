@@ -23,10 +23,13 @@ const SOFT := ["fl_c_", "fl_fern", "fl_tallgrass", "fl_reeds", "fl_bloom", "ob_g
 	"sm_rail", "int_bay_edge", "int_clut_", "sf_", "decor_stool", "at_beanbag", "rf_washing", "decor_neon", "at_chair", "sc_war_seat", "sc_atl_seat"]
 ## Low enough to shoot over: it shelters like a barricade.
 const LOW := ["int_crate", "int_counter", "int_bench", "int_fuel_cart", "at_planter", "at_dining", "decor_table", "decor_bench", "decor_sofa",
-	"ld_luggage", "sc_war_bench", "sc_opt_table", "fs_produce", "decor_bed", "sc_tid_bunk", "sc_umb_bunk", "refinery_conveyor", "ob_belt", "wd_belt", "gh_ore", "ch_bench", "ph_desk", "fl_pond", "sm_bed",
+	"ld_luggage", "sc_war_bench", "sc_opt_table", "fs_produce", "decor_bed", "sc_tid_bunk", "sc_umb_bunk",
+	"refinery_conveyor", "ob_belt", "wd_belt", "gh_ore", "ch_bench", "ph_desk", "fl_pond", "sm_bed",
 	"int_bunk", "int_table", "bh_herbs", "int_planter", "at_workbench", "pr_rock_low", "wo_dig_pit"]
 ## A trunk or a post under a wide top.
 const POST := ["fl_broad", "fl_willow", "fl_birch", "fl_dead", "fl_jungle", "fl_palm", "fl_bamboo", "at_tree", "ob_lamppost", "rn_lamp", "ter_tree"]
+## Big and round: no invisible corners.
+const ROUND := ["int_platform_hero", "wo_orrery_base", "dw_reactor", "om_dish", "at_holo_table", "dw_engine", "rn_tank", "fs_hearth"]
 
 var tiles := {}
 var fl := {}               # tile -> floor model
@@ -297,7 +300,10 @@ func furnish(d):
 		if absf(sin(float(q[3]))) > 0.7:
 			z = Vector2(z.y, z.x)
 		var box := Rect2(at - z * 0.43, z * 0.86)
-		if _has(q[0], LOW):
+		if _has(q[0], ROUND):
+			d.solids.append(Rect2(at - z * Vector2(0.46, 0.27), z * Vector2(0.92, 0.54)))
+			d.solids.append(Rect2(at - z * Vector2(0.27, 0.46), z * Vector2(0.54, 0.92)))
+		elif _has(q[0], LOW):
 			d.covers.append(box)
 		else:
 			d.solids.append(box)

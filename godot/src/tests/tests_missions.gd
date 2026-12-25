@@ -1821,6 +1821,12 @@ func test_deserted_places():
 					ok(not (pw.vac as Dictionary).is_empty() or not (pw.vent as Dictionary).is_empty(), "%s: part of it has no air" % at)
 					ok(not room.crates.is_empty() and not room.enemies.is_empty(), "%s: loot and guards (%d, %d)" % [at, room.crates.size(), room.enemies.size()])
 				_leave(room)
+			# a boss's hall on top: one way in, and no way round it
+			var rng := RandomNumberGenerator.new()
+			var b: Dictionary = room_plan(tier, rng)
+			var hall: Rect2i = b.rooms[b.goal].r
+			ok(hall.size == Vector2i(22, 14) and int(b.dist[b.goal]) >= 2 and int(b.dist[b.goal]) < 99 and b.cuts[b.goal].size() in range(1, 8),
+				"%s, tier %d: a boss's hall opens on the station once (%s, %d away)" % [n, tier, str(b.cuts[b.goal]), int(b.dist[b.goal])])
 	DP.only = ""
 
 ## Every hand-drawn facility and outpost (stations/work_plans.gd), whole and as an
@@ -1871,7 +1877,13 @@ func test_work_places():
 							stuck += 1
 					ok(stuck == 0, "%s: no guard stands in the furniture (%d)" % [at, stuck])
 					_leave(room)
+				var b: Dictionary = room_plan(tier, RandomNumberGenerator.new(), th)
+				ok((b.rooms[b.goal].r as Rect2i).size == Vector2i(22, 14) and int(b.dist[b.goal]) in range(2, 99) and b.cuts[b.goal].size() in range(1, 8),
+					"%s, tier %d: a boss's hall opens on the place once (%s, %d away)" % [n, tier, str(b.cuts[b.goal]), int(b.dist[b.goal])])
 	WP.only = ""
+
+func room_plan(tier: int, rng: RandomNumberGenerator, theme := "derelict") -> Dictionary:
+	return preload("res://src/stations/site_layout.gd").plan(theme, tier, rng, Vector2i(22, 14))
 
 ## Missions play item 2: a deserted station's power and air
 ## (stations/site_power.gd). Sealed sections until the breaker is thrown,

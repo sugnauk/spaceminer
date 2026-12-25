@@ -309,7 +309,7 @@ static func open_up(d):
 	var body := Vector2(8.0, 5.0)                 # half a walker's box, derelict.gd blocked()
 	var owner := {}                               # middle of a piece -> its prop
 	for q in d.props:
-		if str(q[0]).begins_with("vx_int_"):
+		if str(q[0]).begins_with("vx_int_") and q.size() < 8:      # a piece placed by hand stays
 			owner[Vector2i((q[1] as Vector2).round())] = q
 	var way := AStarGrid2D.new()
 	way.region = Rect2i(0, 0, d.mw, d.mh)
