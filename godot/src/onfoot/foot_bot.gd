@@ -799,7 +799,7 @@ func _think(dt: float):
 ## Moves that come down a line: out of it sideways.
 const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl",
 	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall",
-	"gore", "saw", "fan", "carom", "spray", "strafe", "whistle", "snare", "lurk", "bite", "guns", "broadside", "beam"]
+	"gore", "saw", "fan", "carom", "spray", "haul", "whistle", "snare", "lurk", "bite", "guns", "broadside", "beam"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow

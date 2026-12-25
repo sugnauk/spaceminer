@@ -598,6 +598,9 @@ func torso() -> String:
 func head() -> String:
 	return "head"
 
+func sleeves() -> String:
+	return ""
+
 func draw(v):
 	for x in decals:
 		if s.visible_at(x[1], 60.0):
@@ -613,7 +616,7 @@ func draw(v):
 		v.put_limb(x.m, x.p, Basis(Vector3(0, 0, 1), a.x) * Basis(Vector3(0, 1, 0), a.y), Vector3(0, 0, 1.5), 1.0, 0.0, (x.p as Vector3).y, 0.0)
 	if not o.is_empty() and s.visible_at(d.at, 110.0) and not away():
 		o.merge({"flash": pale if gone >= 0.0 else pale + 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
-			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso(), "head": head(), "gold": d.glows()}, true)
+			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso(), "head": head(), "sleeves": sleeves(), "gold": d.glows()}, true)
 		Body.draw(v, spec, o, parts() + _cloth_parts())
 		v.add_light(d.at + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)      # so dark clothes read in a dark room
 	if d.ph in ["intro", "fight", "turn"]:
