@@ -3,6 +3,7 @@ extends Control
 ## the game sorted five ways, an outline for the ones you lack, one card with
 ## its editions, and packs for credits.
 
+const Edition := preload("res://src/broadside/edition.gd")
 const Album := preload("res://src/broadside/album.gd")
 const Tile := preload("res://src/broadside/album_tile.gd")
 const Ships := preload("res://src/broadside/ships.gd")
@@ -83,6 +84,7 @@ func _tick():
 
 func build():
 	ShipArt.clear()
+	Edition.clear()
 	if not got.is_empty():
 		_pack()
 	elif card != "":

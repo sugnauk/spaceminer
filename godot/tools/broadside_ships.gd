@@ -4,6 +4,7 @@ extends SceneTree
 ## could otherwise bring fourteen ships' models into a phone's memory, and the
 ## album all of them. Run it for a new ship or one that changed its looks; until
 ## then the ship is drawn live.
+## Sheet "props" photographs what stands in the places behind them (art/broadside).
 ## Each ship has its own angle: the poses below take turns within a maker's ships,
 ## and every ship turns a little further than the one before it. A ship that looks
 ## poor from there gets its own line in OWN.
@@ -25,6 +26,13 @@ const POSES := [
 	[-54, 42, -14, 0], [58, 34, 20, 14], [-148, 36, -12, 10], [-98, 30, -17, 20],
 ]
 const OWN := {}
+## What stands in the places behind the ships (tools/broadside_places.py), by model.
+const PROPS := {
+	"vx_rock_00_vol": [20, 30, 0, 0], "vx_rock_03_vol": [80, 20, 20, 0], "vx_rock_05_vol": [140, 35, -20, 0], "vx_rock_08_vol": [200, 25, 40, 0], "vx_rock_11_vol": [250, 30, 0, 0], "vx_rock_14_vol": [310, 20, 70, 0],
+	"vx_hub_dome": [30, 20, -10, 0], "vx_hub_spire": [60, 16, 8, 0], "vx_hub_cross": [20, 18, -6, 0], "vx_hub_bastion": [50, 22, 12, 0], "vx_hub_frost": [35, 20, 5, 0], "vx_gate_ring": [40, 60, 15, 0],
+	"vx_titan_concord": [118, 14, -4, 0], "vx_titan_rust": [70, 15, 5, 0], "vx_titan_vharr": [60, 18, 8, 0], "vx_mother_concord": [55, 14, -6, 0], "vx_mother_rust": [120, 16, 5, 0], "vx_mother_vharr": [70, 20, -8, 0],
+	"vx_warbase_concord": [40, 18, 0, 0], "vx_warbase_rust": [70, 20, 5, 0], "vx_titan_concord_brk": [100, 25, 18, 0], "vx_titan_rust_brk": [60, 25, -20, 0], "vx_fermata": [65, 22, 6, 0],
+}
 var vp: SubViewport
 var vox
 var cube
@@ -50,9 +58,16 @@ func _initialize():
 		FileAccess.open(out + "/ships.json", FileAccess.WRITE).store_string(JSON.stringify(ids))
 		print(ceili(float(ids.size()) / Art.PER), " sheets")
 		return
+	if args[1] == "props":
+		ids = PROPS.keys()
+		_set_up()
+		return
 	sheet = int(args[1])
 	var all: Array = JSON.parse_string(FileAccess.get_file_as_string(out + "/ships.json"))
 	ids = all.slice(sheet * Art.PER, (sheet + 1) * Art.PER)
+	_set_up()
+
+func _set_up():
 	vox = Voxel.new(null)
 	vp = SubViewport.new()
 	vp.disable_3d = true
@@ -77,6 +92,8 @@ func _initialize():
 
 ## The ship's own angle.
 func _pose(id: String) -> Array:
+	if PROPS.has(id):
+		return PROPS[id]
 	if OWN.has(id):
 		return OWN[id]
 	var brand: String = Ships.card(id).brand
@@ -103,6 +120,12 @@ func _volume(nm: String) -> Dictionary:
 	elif d is Dictionary and d.has("pieces") and not vox.has_sprite(nm):
 		for k in range(int(d.pieces)):
 			parts.append(["%s_%d" % [nm, k], (k - (int(d.pieces) - 1) * 0.5) * float(d.piece), 0.0])
+	if nm.ends_with("_vol"):         # an asteroid
+		var tx: Texture2D = load("res://assets/voxel/%s.png" % nm)
+		return {"tex": tx, "size": Vector3i(144, 144, 108), "cols": tx.get_width() / 144, "first": 0}
+	if nm.ends_with("_brk"):         # a broken titan
+		for k in range(5):
+			parts.append(["%s_%d" % [nm, k], (k - 2.0) * 288.0, 0.0])
 	if parts.is_empty():
 		if not vox.has_sprite(nm):
 			return {}
@@ -131,7 +154,7 @@ func _volume(nm: String) -> Dictionary:
 	return {"tex": ImageTexture.create_from_image(all), "size": Vector3i(sz.x, sz.y, deep), "cols": cols, "first": 0}
 
 func _show(id: String) -> bool:
-	var v := _volume(str(Ships.card(id).model))
+	var v := _volume(id if PROPS.has(id) else str(Ships.card(id).model))
 	if v.is_empty():
 		print("NO MODEL ", id)
 		return false
@@ -187,7 +210,7 @@ func _process(_dt: float) -> bool:
 		return false
 	i += 1
 	if i >= ids.size():
-		im.save_png("%s/ships_%d.png" % [out, sheet])
+		im.save_png("%s/props.png" % out if PROPS.has(str(ids[0])) else "%s/ships_%d.png" % [out, sheet])
 		print("saved ", sheet)
 		return true
 	if _show(str(ids[i])):

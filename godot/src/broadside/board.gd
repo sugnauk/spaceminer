@@ -10,6 +10,7 @@ extends Control
 
 signal closed
 
+const Edition := preload("res://src/broadside/edition.gd")
 const Rules := preload("res://src/broadside/rules.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const People := preload("res://src/broadside/people.gd")
@@ -1264,5 +1265,6 @@ func close():
 		return
 	ai.stop()
 	ShipArt.clear()
+	Edition.clear()
 	closed.emit()
 	queue_free()

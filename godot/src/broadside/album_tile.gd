@@ -74,8 +74,7 @@ func _draw():
 		Edition.ship(self, g, art, d, "standard", Color(0.0, 0.0, 0.0, 0.5))
 	else:
 		if ed == "standard":
-			draw_rect(art, Look.col("card").darkened(0.22))
-			Look.light(self, art, art.get_center(), art.size * Vector2(1.3, 1.5), Color(tint, 0.42), Edition.soft())
+			Edition.place(self, art, d)
 		else:
 			Edition.back(self, art, d, ed)
 		Edition.ship(self, g, art, d, ed)

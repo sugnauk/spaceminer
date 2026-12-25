@@ -4,6 +4,7 @@ extends RefCounted
 ## `r` is the part of the card with the picture, `t` runs for the ones that shine.
 
 const Art := preload("res://src/broadside/ship_art.gd")
+const Ships := preload("res://src/broadside/ships.gd")
 
 const SHINY := ["foil", "holo", "legendary"]     # drawn again as they move
 const GOLD := Color("#f6c75a")
@@ -16,6 +17,19 @@ const MAKERS := {
 	"Your": ["#54300c", "#ffb05a"], "The guild": ["#3a2a12", "#e6b060"],
 }
 
+## Where a maker's ships are seen: pictures on places.png (tools/broadside_places.py),
+## by turns, every other time the other way round.
+const PLACES := {
+	"Optimus": [0, 17, 1, 2, 14], "Atlas": [3, 4, 5, 13, 0], "Helix": [6, 7, 8, 2, 4], "Umbra": [9, 10, 11, 19, 4],
+	"Corvane": [12, 14, 7, 13, 4], "WarTech": [15, 16, 17, 1, 12], "Tidewright": [18, 5, 6, 13], "Halcyon": [19, 20, 10, 13],
+	"System": [14, 13, 12, 8], "The Oruun": [23, 9, 11], "Oruun": [23], "The Thessil": [5, 23, 18],
+	"Aurelian": [20, 13, 17, 12, 15], "Rustbanner": [21, 16, 0, 3, 1], "Vharr": [22, 1, 10, 15, 9], "Pirates": [16, 21, 1, 10],
+	"Your": [13, 3, 14, 0, 4, 8], "The guild": [0, 21],
+}
+const PLACE_SHEET := "res://assets/ui/broadside/places.png"
+
+static var _places: Texture2D
+static var _where := {}          # id -> [picture, turned round]
 static var _shine := {}          # "foil", "holo", "legendary" -> a band of light, twice as wide as it is shown
 static var _soft: GradientTexture2D
 
@@ -71,6 +85,32 @@ static func _glow(ci: CanvasItem, p: Vector2, w: float, col: Color, r: Rect2):
 	if c.has_area():
 		ci.draw_texture_rect_region(soft(), c, Rect2((c.position - q.position) / q.size * 64.0, c.size / q.size * 64.0), col)
 
+## The place behind a ship; `light` 1 is its full brightness.
+static func place(ci: CanvasItem, r: Rect2, d: Dictionary, light := 0.74):
+	if _places == null:
+		_places = load(PLACE_SHEET)
+	var id := str(d.id)
+	if not _where.has(id):
+		var n := {}
+		for k in Ships.ids():
+			var c := Ships.card(k)
+			var l: Array = [13, 8, 3, 10]
+			for b in PLACES:
+				if str(c.brand).begins_with(b):
+					l = PLACES[b]
+					break
+			var i: int = n.get(l, 0)
+			n[l] = i + 1
+			_where[str(k)] = [l[i % l.size()], (i / l.size()) % 2 == 1]
+	var at: Array = _where.get(id, [13, false])
+	var all := Vector2(Art.CELL)
+	var s := Vector2(minf(all.x, all.y * r.size.x / r.size.y), minf(all.y, all.x * r.size.y / r.size.x))
+	var o := Vector2(at[0] % Art.COLS, at[0] / Art.COLS) * all + (all - s) * 0.5
+	ci.draw_texture_rect_region(_places, Rect2(r.position, r.size * Vector2(-1.0 if at[1] else 1.0, 1.0)), Rect2(o, s).grow(-0.5), Color(light, light, light))
+
+static func clear():
+	_places = null
+
 static func back(ci: CanvasItem, r: Rect2, d: Dictionary, ed: String):
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(str(d.id))
@@ -90,12 +130,7 @@ static func back(ci: CanvasItem, r: Rect2, d: Dictionary, ed: String):
 			for i in range(1, int(r.size.y / step) + 1):
 				ci.draw_rect(Rect2(r.position.x, r.position.y + i * step, r.size.x, 1), Color(0.6, 0.8, 1.0, 0.24 if i % 4 == 0 else 0.1))
 		"full":
-			var h := rng.randf()
-			ci.draw_rect(r, Color.from_hsv(h, 0.6, 0.13))
-			for i in range(4):
-				_glow(ci, r.position + r.size * Vector2(rng.randf(), rng.randf()), r.size.x * rng.randf_range(0.35, 0.7), Color.from_hsv(fposmod(h + rng.randf_range(-0.12, 0.2), 1.0), 0.7, 0.9, 0.42), r)
-			for i in range(int(r.size.x * 0.4)):
-				ci.draw_rect(Rect2((r.position + r.size * Vector2(rng.randf(), rng.randf()) * 0.98).floor(), Vector2.ONE), Color(1, 1, 1, rng.randf_range(0.25, 0.95)))
+			place(ci, r, d, 1.0)
 		"maker":
 			var m := maker(str(d.brand))
 			ci.draw_rect(r, m[0])

@@ -98,8 +98,7 @@ func _draw():
 	Look.plate(self, r, body, edge, 1, 10)
 	var art := Rect2(4, HEAD, size.x - 8, size.y - HEAD - 4)
 	if ed == "standard":
-		draw_rect(art, Look.col("card").darkened(0.22))
-		Look.light(self, art, art.position + art.size * Vector2(0.6, 0.38), art.size * Vector2(1.3, 1.4), Color(tint, 0.42), Edition.soft())
+		Edition.place(self, Rect2(art.position, Vector2(art.size.x, slot(0).position.y - 3.0 - art.position.y)), d)
 	else:
 		Edition.back(self, art, d, ed)
 	if glow > 0.0:
