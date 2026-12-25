@@ -80,6 +80,10 @@ func buttons() -> Array:
 	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
 	if not it.is_empty():
 		list.append(["use", str(it.get("short", "USE")), Vector2(W - 214, H - 170), 26.0, false])
+	# with a line out there is only winding it in and packing it up
+	if g.fishing.fishing():
+		list[0][1] = "STRIKE" if g.fishing.phase == "bite" else "REEL"
+		list = list.filter(func(b): return b[0] in ["mine", "use"])
 	# small square buttons in two columns under the minimap
 	var small := [["cmd", "WRIST"], ["map", "MAP"], ["menu", "MENU"], ["quick", "CMD"], ["zoom_in", "+"], ["zoom_out", "-"]]
 	if OS.has_feature("web") or OS.has_feature("mobile"):
@@ -98,7 +102,7 @@ func hit(pos: Vector2) -> Array:
 	return []
 
 func active() -> bool:
-	return visible and is_visible_in_tree() and not g.ui.win.visible and not g.ui.blocking() and not g.controls.on_foot()
+	return visible and is_visible_in_tree() and not g.ui.win.visible and not g.ui.blocking() and not g.controls.on_foot() and g.fishing.phase != "landed"
 
 func _input(e):
 	if not active():

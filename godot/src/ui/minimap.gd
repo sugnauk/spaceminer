@@ -178,6 +178,13 @@ func _draw_inner():
 		var fq := to_map(f.p)
 		if inside(fq):
 			ci.draw_rect(Rect2(fq - Vector2(2, 2), Vector2(4, 4)), g.junk.COL, false, 1.0)
+	# shoals you know of (careers/fishing.gd): a small fish
+	for f in g.fishing.marks(wi):
+		var fq := to_map(f.p)
+		if inside(fq):
+			var fc: Color = f.col
+			ci.draw_circle(fq, 1.8, fc, true, -1.0, true)
+			ci.draw_colored_polygon(PackedVector2Array([fq + Vector2(-1.2, 0), fq + Vector2(-4.2, -2.2), fq + Vector2(-4.2, 2.2)]), fc)
 	# active jobs (every board): diamonds, edge pips when off the map; the
 	# tracked one is bigger, pulses and has a line from you (mission_marks.gd)
 	var MM = preload("res://src/ui/mission_marks.gd")

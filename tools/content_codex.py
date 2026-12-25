@@ -880,6 +880,9 @@ CODEX = [
  _c("guide_insurance", "guide", "Insurance and the med bay",
     "Lose your ship and the insurer replaces it for a tenth of its price, after a wait. It does not replace anything else: the cargo, what was in the lockers and what you were wearing are gone for good. Your credits and everything at your base are safe. You wake up in the med bay, or in Gravelock if you were wanted enough.",
     "Lose a ship."),
+ _c("guide_fishing", "guide", "Fishing in space",
+    "There are fish out here, and has anybody asked them why? They keep to five waters: ice rings, the cloudtops of gas giants, the dust of hot worlds, the Veil, and dead ships. A scanner ping finds their shoals. Fly in slowly, cast, and wait: something will come and nose at the lure. Strike when it takes it, not before. Then hold to wind in and let go to give line, and keep the strain in the green. When it runs, let it run. When it breaks to one side, steer to the other. Any station kitchen buys your catch, and your galley cooks it better. The small ones live happily in a tank. Each water also has one fish that everybody has a story about.",
+    "Land a fish in space."),
 ]
 
 def validate():

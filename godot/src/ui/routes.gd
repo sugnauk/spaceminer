@@ -28,7 +28,7 @@ const APPS := [
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"],
 		["colonies", "Stations"], ["outposts", "Outposts"], ["base", "Base"], ["crew", "Crew & hire"]]],
 	["market", "Market", "exchange", [["guide", "Advisor"], ["ships", "Ships"], ["trade", "Commodities"], ["market", "Ore prices"]]],
-	["records", "Records", "records", [["career", "Pilot record"], ["factions", "Factions"], ["law", "Law"], ["codex", "Codex"],
+	["records", "Records", "records", [["career", "Pilot record"], ["factions", "Factions"], ["law", "Law"], ["fishing", "Fishing"], ["codex", "Codex"],
 		["achievements", "Achievements"]]],
 ]
 
@@ -45,6 +45,7 @@ const FEATURES := {
 	"insurance": "insurance", "insurance_claim": "insurance",
 	# Records
 	"career": "career", "pilot_record": "career", "plots": "career", "salvage_log": "career", "exploration": "career",
+	"fishing": "fishing", "fish_log": "fishing", "tackle": "fishing",
 	"codex": "codex", "achievements": "achievements", "trophies": "achievements",
 	# Inventory
 	"inventory": "inventory", "body_storage": "inventory", "ship_storage": "inventory", "hold": "inventory",

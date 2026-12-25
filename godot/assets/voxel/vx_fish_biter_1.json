@@ -1,0 +1,20 @@
+{
+ "name": "vx_fish_biter_1",
+ "voxel": 1.5,
+ "w": 39,
+ "h": 25,
+ "pad": 1,
+ "depth": 21,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.4,
+ "true_shade": true,
+ "base": -9,
+ "at": [
+  -1.5,
+  -0.0
+ ],
+ "hinge": 4.8,
+ "long": 60
+}

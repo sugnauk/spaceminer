@@ -766,7 +766,8 @@ HUNT_VALUE = {"hide":60, "pelt":110, "chitin":90, "horn":80, "gland":120, "meat"
               "kr_hook":3200, "kr_crown":2600, "kr_fin":2400, "kr_eye":3400, "kr_ink":1800,
               "sr_vein":3000, "sr_sting":3200, "sr_scoop":2600, "sr_spark":1900,
               "vc_crusher":2900, "vc_cutter":2700, "vc_slab":3000, "vc_eye":2400, "vc_heart":1800,
-              "sw_shank":2700, "sw_point":2600, "sw_burl":2900, "sw_amber":1700}
+              "sw_shank":2700, "sw_point":2600, "sw_burl":2900, "sw_amber":1700,
+              "fish_ice":60, "fish_gas":80, "fish_hot":85, "fish_veil":95, "fish_wreck":75}
 # Everyone knows these. item: suit:<slot>:<set> (suits.gd, personal.gd) or
 # medpen; ref: its shop price, 0 when it is never sold.
 CRAFT_HIDES = [
@@ -832,6 +833,12 @@ CRAFT_HIDES = [
 CRAFT_ROASTS = [
  dict(food="huntroast", name="Hunter's roast", tier=1, time=12, loot={"meat":3}, ing={}),
  dict(food="gamestew", name="Trapper's stew", tier=1, time=15, loot={"meat":2}, ing={"greens":1}),
+ # from the fish you catch in space (godot/src/careers/fishing.gd)
+ dict(food="fishchips", name="Fish and chips", tier=1, time=12, loot={"fish_ice":2}, ing={"greens":1}),
+ dict(food="cloudrolls", name="Cloudtop rolls", tier=1, time=12, loot={"fish_gas":2}, ing={}),
+ dict(food="cinderfish", name="Blackened cinderfish", tier=1, time=15, loot={"fish_hot":2}, ing={}),
+ dict(food="veilbisque", name="Veil bisque", tier=1, time=18, loot={"fish_veil":2}, ing={"greens":1}),
+ dict(food="gazerpie", name="Stargazer pie", tier=1, time=18, loot={"fish_wreck":2}, ing={}),
 ]
 CRAFT_STARTER = ["mod_speed_1", "mod_mining_1", "mun_missile", "meal_stirfry"]
 

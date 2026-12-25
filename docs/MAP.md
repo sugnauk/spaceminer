@@ -81,6 +81,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `keepsakes` (the one special each station sells, 25 pieces and their moving parts)
 - `workbench` (the crafting bench, its three robot arms frame by frame)
 - `fish_tank` (the base's fish tank: fish, plants, pieces, water)
+- `space_fish` (the twenty fish you catch in space, each in three hinged lengths, the lures, the boom)
 - `lab` (field engineering puzzles)
 - `site_depth` (mission sites and puzzle chambers)
 - `ship_damage` (fuse boxes and welded plates for mending a ship aboard)
@@ -107,6 +108,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `set_powers` (the same for the other Relic sets' powers: fists, horns, hawk, chain, claws, spear, biters, worm, rings, arms)
 - `gun_fx` (every gun's muzzle blast, round, hit and magazine, a recipe a gun)
 - `food` + `food_regions` (a dish per food; the second file holds those sold in one region only)
+- `food_fish` (the five dishes made from fish caught in space)
 - `boosts` + `boosts_regions` (stims, grenades, shield cells; the second file holds those sold in one region only, the foam and the resin)
 - `figure` (the one body shape every person, suit and outfit is drawn on)
 - `folk` (everyone else on foot: outfits by job, arm poses, heads)
@@ -323,6 +325,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - plots
 - salvage + salvage_beam (its laser: `salvage.jet`, how it turns, sweeps and wears a hull down)
 - orbit_junk → `junk` (satellites, debris fields and clearance jobs, satellite theft)
+- fishing → `fishing` (space fishing: shoals, the cast, the fight, the box, cooks' orders), with fishing_data (waters, fish, tackle)
 - explore
 - merc
 - outlaws
@@ -611,6 +614,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - reward_layer
 - hull_alarm (damage control card)
 - rock_card (the scan and charge bar of a big rock)
+- fish_card (the strain on a fishing line, and the card of what you landed)
+- win_fishing (Records > Fishing: the log, your catch, orders, tackle)
 - loss_screen (a lost ship: what went wrong, what is gone)
 - law_kit (record sheet, wanted badges, case cards, local law) + law_card → `law_card` (pop-up cards for fines, warrants, scans, arrest)
 - map_board (the sheet every close-up map lies on) + map_photo (picture of the real place from above)

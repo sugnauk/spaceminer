@@ -3050,6 +3050,95 @@
      "greens": 1
     },
     "time": 15
+   },
+   {
+    "key": "meal_fishchips",
+    "kind": "meal",
+    "food": "fishchips",
+    "name": "Fish and chips",
+    "desc": "",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "fish_ice": 2
+    },
+    "ing": {
+     "greens": 1
+    },
+    "time": 12
+   },
+   {
+    "key": "meal_cloudrolls",
+    "kind": "meal",
+    "food": "cloudrolls",
+    "name": "Cloudtop rolls",
+    "desc": "",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "fish_gas": 2
+    },
+    "ing": {},
+    "time": 12
+   },
+   {
+    "key": "meal_cinderfish",
+    "kind": "meal",
+    "food": "cinderfish",
+    "name": "Blackened cinderfish",
+    "desc": "",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "fish_hot": 2
+    },
+    "ing": {},
+    "time": 15
+   },
+   {
+    "key": "meal_veilbisque",
+    "kind": "meal",
+    "food": "veilbisque",
+    "name": "Veil bisque",
+    "desc": "",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "fish_veil": 2
+    },
+    "ing": {
+     "greens": 1
+    },
+    "time": 18
+   },
+   {
+    "key": "meal_gazerpie",
+    "kind": "meal",
+    "food": "gazerpie",
+    "name": "Stargazer pie",
+    "desc": "",
+    "tier": 1,
+    "sources": [],
+    "price": 0,
+    "known": true,
+    "mats": {},
+    "loot": {
+     "fish_wreck": 2
+    },
+    "ing": {},
+    "time": 18
    }
   ],
   "time_value": 8.0,
@@ -12077,6 +12166,13 @@
    "title": "Insurance and the med bay",
    "text": "Lose your ship and the insurer replaces it for a tenth of its price, after a wait. It does not replace anything else: the cargo, what was in the lockers and what you were wearing are gone for good. Your credits and everything at your base are safe. You wake up in the med bay, or in Gravelock if you were wanted enough.",
    "hint": "Lose a ship."
+  },
+  {
+   "key": "guide_fishing",
+   "cat": "guide",
+   "title": "Fishing in space",
+   "text": "There are fish out here, and has anybody asked them why? They keep to five waters: ice rings, the cloudtops of gas giants, the dust of hot worlds, the Veil, and dead ships. A scanner ping finds their shoals. Fly in slowly, cast, and wait: something will come and nose at the lure. Strike when it takes it, not before. Then hold to wind in and let go to give line, and keep the strain in the green. When it runs, let it run. When it breaks to one side, steer to the other. Any station kitchen buys your catch, and your galley cooks it better. The small ones live happily in a tank. Each water also has one fish that everybody has a story about.",
+   "hint": "Land a fish in space."
   }
  ],
  "CODEX_CATS": [

@@ -253,6 +253,12 @@ const FOODS := {
 	# ... from game meat (src/planets/hunting.gd)
 	"huntroast": {"name": "Hunter's roast", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "dmg": 0.12, "heal": 50.0},
 	"gamestew": {"name": "Trapper's stew", "price": 0, "stam": 90.0, "mins": 45.0, "local": true, "meal": true, "cut": 0.08, "spd": 0.06},
+	# ... from fish caught in space (src/careers/fishing.gd), one a water
+	"fishchips": {"name": "Fish and chips", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "heal": 80.0, "spd": 0.06},
+	"cloudrolls": {"name": "Cloudtop rolls", "price": 0, "stam": 65.0, "mins": 45.0, "local": true, "meal": true, "spd": 0.13},
+	"cinderfish": {"name": "Blackened cinderfish", "price": 0, "stam": 90.0, "mins": 35.0, "local": true, "meal": true, "dmg": 0.14},
+	"veilbisque": {"name": "Veil bisque", "price": 0, "stam": 80.0, "mins": 55.0, "local": true, "meal": true, "cut": 0.07, "spd": 0.05},
+	"gazerpie": {"name": "Stargazer pie", "price": 0, "stam": 100.0, "mins": 45.0, "local": true, "meal": true, "cut": 0.10, "dmg": 0.05},
 }
 ## Shops stage 3: stamina on foot. Sprinting and dodge rolls spend it and
 ## it comes back on its own: to STAMINA_MAX and quickly while you're fed,

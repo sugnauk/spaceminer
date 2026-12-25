@@ -781,6 +781,7 @@ func _build_page(t: String):
 		"settings": build_settings()
 		"achievements": build_achievements()
 		"codex": build_codex()
+		"fishing": load("res://src/ui/win_fishing.gd").new(g).build(body, content_size().x - 20.0)
 		"trade": g.career_ui.build_trade(body)
 		"career": g.career_ui.build_career(body)
 		"inventory": w_inventory.build(body)

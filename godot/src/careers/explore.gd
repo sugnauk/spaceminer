@@ -296,6 +296,9 @@ func ping() -> int:
 	var fields: int = g.junk.chart(wi, me, reach)
 	if fields > 0:
 		g.notify("%d debris field%s charted: satellites and wreckage to salvage" % [fields, "" if fields == 1 else "s"], g.junk.COL)
+	var shoals: int = g.fishing.chart(wi, me, reach)
+	if shoals > 0:
+		g.notify("%d shoal%s of fish charted" % [shoals, "" if shoals == 1 else "s"], Color("#8fd8ff"))
 	if n > 0:
 		msg = "Scanner ping: %d new contact%s%s" % [n, "" if n == 1 else "s", ". Ping closer to pin them down" if locks < n else ""]
 	elif locks > 0:

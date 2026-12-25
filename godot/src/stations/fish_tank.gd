@@ -14,6 +14,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
+const FishBody := preload("res://src/art/fish_body.gd")
 
 const UNIT := 0.75
 const SIZE := Vector2(67, 22)      # floor the cabinet takes, world units
@@ -37,6 +38,14 @@ const FISH := {
 	"jelly": {"name": "Moon jelly", "room": 2, "swim": "drift", "speed": 3.0, "z": [38, 58], "h": 24, "beat": [0, 1, 2, 3], "rate": 2.6, "scale": 0.72, "about": "Pulses up, sinks down, thinks nothing"},
 	"seahorse": {"name": "Seahorse", "room": 1, "swim": "hover", "speed": 3.0, "z": [32, 46], "h": 20, "beat": [0, 1], "rate": 8.0, "scale": 0.8, "about": "Hangs about among the plants"},
 	"crab": {"name": "Red crab", "room": 1, "swim": "crawl", "speed": 6.0, "z": [26, 26], "h": 0, "beat": [0, 1], "rate": 6.0, "scale": 0.75, "about": "Walks the sand and eats what sinks"},
+	# wild: caught in space and brought home alive (careers/fishing.gd): you can
+	# stock as many as you have caught
+	"sprat": {"name": "Frost sprat", "room": 1, "swim": "school", "speed": 13.0, "z": [40, 60], "h": 8, "beat": [0], "rate": 9.0, "scale": 0.40, "wild": true, "about": "Turns all at once, even in a tank"},
+	"char": {"name": "Glass char", "room": 3, "swim": "cruise", "speed": 8.0, "z": [38, 56], "h": 10, "beat": [0], "rate": 5.0, "scale": 0.36, "wild": true, "about": "You can see the tank through it"},
+	"bream": {"name": "Cloud bream", "room": 2, "swim": "cruise", "speed": 7.0, "z": [38, 56], "h": 10, "beat": [0], "rate": 4.6, "scale": 0.36, "wild": true, "about": "Still faces into the wind it was born in"},
+	"carp": {"name": "Cinder carp", "room": 3, "swim": "cruise", "speed": 6.0, "z": [34, 48], "h": 10, "beat": [0], "rate": 4.0, "scale": 0.36, "wild": true, "about": "Keeps the water warm for the others"},
+	"silkfin": {"name": "Silkfin", "room": 2, "swim": "cruise", "speed": 5.0, "z": [40, 56], "h": 10, "beat": [0], "rate": 3.6, "scale": 0.36, "wild": true, "about": "Shows its fins to its own reflection"},
+	"biter": {"name": "Rivet biter", "room": 2, "swim": "cruise", "speed": 9.0, "z": [32, 46], "h": 10, "beat": [0], "rate": 5.4, "scale": 0.38, "wild": true, "about": "Keep it away from the cabinet hinges"},
 }
 ## What to choose for each part, in the order shown. Colours: water; sand;
 ## cabinet.
@@ -120,7 +129,12 @@ func count(k: String) -> int:
 	return int(set_up.fish.get(k, 0))
 
 func can_add(k: String) -> bool:
-	return used() + int(FISH[k].room) <= ROOM
+	return used() + int(FISH[k].room) <= ROOM and count(k) < alive(k)
+
+## How many of a kind you could stock: the shop's as many as you like, wild
+## ones what you have brought home.
+func alive(k: String) -> int:
+	return int(room.g.fishing.st().live.get(k, 0)) if FISH[k].has("wild") else ROOM
 
 ## One more (d 1) or one fewer (d -1) of a kind.
 func stock(k: String, d: int) -> bool:
@@ -339,6 +353,9 @@ func draw(v):
 		var sp: Dictionary = FISH[f.k]
 		var beat: Array = sp.beat
 		var sc := float(sp.get("scale", 1.0))
+		if sp.has("wild"):
+			FishBody.put(v, f.k, p + Vector2(f.p.x, -f.p.y) * UNIT, -float(f.yaw), {"beat": float(f.beat) * 1.2, "scale": sc, "lift": base + f.p.z * UNIT, "order": p.y + 0.2 - f.p.y * 0.008})
+			continue
 		_put(v, "%s_%d" % [f.k, beat[int(f.beat) % beat.size()]], f.p - Vector3(0, 0, float(sp.h) * 0.5 * sc), -float(f.yaw) if sp.swim != "crawl" and sp.swim != "drift" else 0.0, sc)
 	for b in bubbles:
 		_put(v, "bubble_%d" % (0 if b.t < 0.5 else 1 if b.t < 1.3 else 2 if sin(b.s) > 0.4 else 1), b.p)
@@ -369,6 +386,12 @@ class Pic extends Control:
 
 	func _process(dt: float):
 		t += dt
+		if FISH[kind].has("wild"):
+			var w := size.x * 0.52 / FishBody.length(vox, kind)
+			vox.scale = Vector2(w, w * cos(deg_to_rad(FootZoom.VIEW_DEG)))
+			vox.position = size * 0.5
+			vox.queue_redraw()
+			return
 		var s = vox.sprite("vx_ft_%s_0" % kind)
 		if s == null:
 			return
@@ -379,6 +402,9 @@ class Pic extends Control:
 
 	func show_it(v):
 		var sp: Dictionary = FISH[kind]
+		if sp.has("wild"):
+			FishBody.put(v, kind, Vector2.ZERO, 0.0, {"beat": t * float(sp.rate)})
+			return
 		var s = v.sprite("vx_ft_%s_0" % kind)
 		var beat: Array = sp.beat
 		v.put("vx_ft_%s_%d" % [kind, beat[int(t * float(sp.rate) * 0.7) % beat.size()]], Vector2.ZERO, 0.0, 1.0, Color(0, 0, 0, 1), -float(s.depth) * 0.5 * UNIT)
@@ -413,7 +439,10 @@ class TankPanel extends CharPanels.Base:
 		match tab:
 			"fish":
 				for k in FISH:
-					fish_row(tank, k)
+					if tank.alive(k) > 0:
+						fish_row(tank, k)
+				if not FISH.keys().any(func(k): return FISH[k].has("wild") and tank.alive(k) > 0):
+					box.add_child(para("Fish you catch in space can live here too: land one and choose \"For the tank\".", g.ui.C_DIM))
 			"scene":
 				for part in ["plants", "piece", "back", "air"]:
 					choices(tank, part)
@@ -434,7 +463,7 @@ class TankPanel extends CharPanels.Base:
 		words.add_child(g.ui.lbl(str(sp.name), 8, g.ui.C_TEXT if n > 0 else g.ui.C_DIM))
 		words.add_child(para("%s. Takes %d." % [sp.about, sp.room], g.ui.C_DIM))
 		var less: Button = g.ui.btn("-", func(): change(tank, k, -1), n < 1)
-		var more: Button = g.ui.btn("+", func(): change(tank, k, 1), not tank.can_add(k), "" if tank.can_add(k) else "The tank is full")
+		var more: Button = g.ui.btn("+", func(): change(tank, k, 1), not tank.can_add(k), "" if tank.can_add(k) else ("You have no more of them" if tank.count(k) >= tank.alive(k) else "The tank is full"))
 		for b in [less, more]:
 			b.custom_minimum_size = Vector2(44, 44) if g.touch else Vector2(28, 28)
 			b.size_flags_vertical = Control.SIZE_SHRINK_CENTER

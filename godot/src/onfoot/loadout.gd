@@ -66,6 +66,12 @@ const LOOT := {
 	"horn": {"name": "Horn and fang", "size": 1, "stack": 6, "value": 80.0, "col": "#f0e6cc", "icon": "horn"},
 	"gland": {"name": "Bio gland", "size": 1, "stack": 6, "value": 120.0, "col": "#8fe07a", "icon": "drop"},
 	"meat": {"name": "Game meat", "size": 1, "stack": 6, "value": 25.0, "col": "#d9705a", "icon": "meat"},
+	# cut from the fish you catch in space (careers/fishing.gd), for the galley
+	"fish_ice": {"name": "Ringwater fillet", "size": 1, "stack": 8, "value": 60.0, "col": "#a9d4ea", "icon": "meat"},
+	"fish_gas": {"name": "Cloudtop fillet", "size": 1, "stack": 8, "value": 80.0, "col": "#ecc9a0", "icon": "meat"},
+	"fish_hot": {"name": "Ember fillet", "size": 1, "stack": 8, "value": 85.0, "col": "#ff9a5c", "icon": "meat"},
+	"fish_veil": {"name": "Veil fillet", "size": 1, "stack": 8, "value": 95.0, "col": "#e79ad6", "icon": "meat"},
+	"fish_wreck": {"name": "Wreck fillet", "size": 1, "stack": 8, "value": 75.0, "col": "#a9c79a", "icon": "meat"},
 	"prime": {"name": "Prime hide", "size": 2, "stack": 2, "value": 420.0, "col": "#ffcf4a", "icon": "hide"},
 	"lumen": {"name": "Luminous organ", "size": 1, "stack": 3, "value": 600.0, "col": "#6ae8ff", "icon": "gem"},
 	"scute": {"name": "Burrower scute", "size": 2, "stack": 3, "value": 240.0, "col": "#b0653c", "icon": "shield"},

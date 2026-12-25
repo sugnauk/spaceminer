@@ -39,7 +39,7 @@ const ROWS := {
 	"guide_law": ["vx_police_bailiff", SHIP], "guide_reputation": ["vx_find_tags", THING], "guide_war": ["vx_war_battleship", SHIP], "guide_trade": ["vx_unit_freighter", SHIP],
 	"guide_smuggling": ["vx_ship_ghostrunner", SHIP], "guide_salvage": ["vx_ship_limpet", SHIP], "guide_explore": ["vx_ship_tern", SHIP], "guide_crafting": ["vx_at_workbench", THING],
 	"guide_cooking": ["vx_at_kitchen", THING], "guide_base": ["vx_at_holo_table", THING], "guide_decor": ["vx_at_sofa_n", THING], "guide_companions": ["vx_unit_deeprobot", THING],
-	"guide_travel": ["vx_pirate_grapnel", SHIP], "guide_insurance": ["vx_ship_lifeline", SHIP]}
+	"guide_travel": ["vx_pirate_grapnel", SHIP], "guide_insurance": ["vx_ship_lifeline", SHIP], "guide_fishing": ["vx_fish_lure_ice", THING]}
 
 ## A model too big for one file, cut in slices from stern to bow
 ## (<name>_0, _1 ...): the middle one, with the rest standing by it.

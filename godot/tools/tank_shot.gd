@@ -25,8 +25,10 @@ func _initialize():
 	game = main if main.get("S") != null else main.get_child(0)
 
 func _process(_dt: float) -> bool:
-	frame += 1
 	var g = game
+	if g.loading != null and is_instance_valid(g.loading):
+		return false
+	frame += 1
 	if frame == 40:
 		if g.ui.get("front") != null and g.ui.front != null:
 			g.ui.front.visible = false
