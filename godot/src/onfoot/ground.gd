@@ -152,15 +152,15 @@ const STREET_VAR_ODDS := 0.55
 ## (refinery.gd). deep_offer() makes them; m.sv says what for. {place, who}.
 const DEEP_ODDS := 0.4           # how often a board of either kind has one
 const DEEP_TYPES := {
-	"hulk": {"name": "Prison ship", "model": "vx_ph_ship", "scale": 1.15, "pay": 1.6, "crime": 2.3, "scene": "hulk", "legal": ["riot", "trapped", "bounty"], "illegal": ["breakout"],
+	"hulk": {"name": "Prison ship", "model": "vx_ph_ship", "model2": "vx_ph_wheel", "scale": 1.15, "pay": 1.6, "crime": 2.3, "scene": "hulk", "legal": ["riot", "trapped", "bounty"], "illegal": ["breakout"],
 		"sites": ["ISV Penance", "The Long Sentence", "ISV Contrition", "Harrow Gaol", "The Quiet Term", "ISV Forbearance"],
 		"foes": {"riot": ["bandit"], "trapped": ["bandit"], "bounty": ["guard"], "breakout": ["guard"]},
 		"desc": {
-			"riot": "The prisoners aboard %s have the ship. Cut your way in through the engine room, put their leader down on the bridge, and shut or clear all six wings.",
+			"riot": "The prisoners aboard %s have the ship. Cut your way in through the engine room, put their leader down on the bridge, and shut or clear every wing.",
 			"trapped": "There's a riot aboard %s and three of the crew are locked in cells somewhere in the wings. Cut your way in, get them out and walk them back.",
 			"bounty": "{who} is wanted in four systems and is hiding in plain sight: in a cell aboard %s, with the guards paid to say nothing. Cut your way in and look in the cells. The guards won't let you.",
 			"breakout": "{who} is locked up aboard %s and somebody wants them out. Cut your way in, open one cell and walk them back. If the alarm goes, three gates drop between you and your ship."}},
-	"refinery": {"name": "Refinery", "model": "vx_rn_works", "scale": 1.3, "pay": 1.55, "crime": 2.2, "scene": "refinery", "legal": ["meltdown", "raiders", "engineers"], "illegal": ["sabotage"],
+	"refinery": {"name": "Refinery", "model": "vx_rn_works", "model2": "vx_rn_falls", "scale": 1.3, "pay": 1.55, "crime": 2.2, "scene": "refinery", "legal": ["meltdown", "raiders", "engineers"], "illegal": ["sabotage"],
 		"sites": ["Cinder Works", "Old Kettle", "Number Nine Melt", "Brightpour", "The Ladle", "Slagmouth"],
 		"foes": {"meltdown": ["machine", "bandit"], "raiders": ["bandit", "wrecker", "rust"], "engineers": ["machine", "wrecker"], "sabotage": ["guard"]},
 		"desc": {
@@ -168,7 +168,7 @@ const DEEP_TYPES := {
 			"raiders": "%s has been taken by %s. Get aboard, fight your way over the melt and put their leader down. Mind the red tanks, and the crucible: it still pours.",
 			"engineers": "Four engineers are cut off at %s, on the islands over the melt, with %s between them and the landing arm. Cool the channels, get them out.",
 			"sabotage": "A rival wants %s cold for a month. Get past its guards, wreck the three pumps and the control room, and get off before the melt sets."}},
-	"nest": {"name": "Vharr nest", "model": "vx_vn_nest", "scale": 1.3, "pay": 1.65, "crime": 3.0, "scene": "nest", "legal": ["heart", "crew", "map"], "illegal": ["egg"],
+	"nest": {"name": "Vharr nest", "model": "vx_vn_nest", "model2": "vx_vn_shell", "scale": 1.3, "pay": 1.65, "crime": 3.0, "scene": "nest", "legal": ["heart", "crew", "map"], "illegal": ["egg"],
 		"sites": ["The Quiet Burrow", "Marrowhome", "The Red Hollow", "Old Softwall", "The Listening Dark", "Thornbed"],
 		"foes": {"heart": ["husk"], "crew": ["husk"], "map": ["husk"], "egg": ["husk"]},
 		"desc": {
@@ -495,6 +495,8 @@ func street_offer(si: int, salt: int, force := "", illegal := false) -> Dictiona
 	var m := {"id": "g%d" % int(s.seq), "type": ty, "illegal": illegal, "foe": foe, "tier": tier, "wi": g.sites.planet_of(site),
 		"reward": surface_pay(tier, float(td.pay) * g.dilemmas.pay_mult(illegal)), "seed": r.randi(), "site": str(site.name), "site_key": str(site.key),
 		"name": "%s: %s" % [str(td.name), str(site.name)]}
+	if ty == "rooftop":
+		m.map = which_map(m)
 	if HIGH_VARS.has(ty):
 		var kinds: Dictionary = HIGH_VARS[ty]
 		m.sv = str(kinds.keys()[r.randi() % kinds.size()])
@@ -552,6 +554,15 @@ func field_offer(si: int, salt: int, force := "", illegal := false) -> Dictionar
 	extras(m)
 	return m
 
+## The rooftops and the big places in space have two maps each: which one this
+## contract gets (not off the last bit of its seed, which mirrors the map).
+func which_map(m: Dictionary) -> int:
+	return absi(hash([int(m.seed), "map"])) % 2
+
+## What a big place looks like from space.
+func deep_model(m: Dictionary) -> String:
+	return str(DEEP_TYPES[str(m.type)]["model2" if int(m.get("map", 0)) == 1 else "model"])
+
 ## A prison ship or a refinery near one of this system's worlds, now and then
 ## ({} for none). Its own dice, like the street jobs'.
 func deep_offer(si: int, salt: int, force := "", illegal := false, sv := "") -> Dictionary:
@@ -578,6 +589,7 @@ func deep_offer(si: int, salt: int, force := "", illegal := false, sv := "") -> 
 	var m := {"id": "g%d" % int(s.seq), "type": ty, "sv": sv, "illegal": illegal, "foe": foe, "tier": tier, "wi": wi,
 		"reward": g.pay.tidy(minf(MAX_PAY, pay_for(tier) * float(td.crime if illegal else td.pay) * g.dilemmas.pay_mult(illegal))), "seed": r.randi(), "site": site,
 		"name": "%s: %s" % [str(td.name), site]}
+	m.map = which_map(m)
 	if sv == "bounty":
 		m.boss = FUGITIVES[r.randi() % FUGITIVES.size()]
 	if sv == "breakout":
@@ -881,7 +893,7 @@ func draw_voxel(v, wi: int):
 		return                   # else war_jobs.gd draws it
 	if DEEP_TYPES.has(str(m.type)):
 		var td: Dictionary = DEEP_TYPES[str(m.type)]
-		v.put(str(td.model), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))
+		v.put(deep_model(m), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))
 		v.add_light(p + Vector2(0, 40), 120.0, 340.0, Color(1.0, 0.55, 0.25) if str(m.type) != "nest" else Color(1.0, 0.3, 0.22), 0.9)
 		return
 	if v.has_sprite(WRECK_MODEL):

@@ -7,6 +7,7 @@ extends RefCounted
 const Score := preload("res://src/core/score.gd")
 var t
 var g
+var map := 0                     # which of each place's two maps _in() enters
 
 func _init(tests):
 	t = tests
@@ -15,7 +16,8 @@ func _init(tests):
 func suites() -> Array:
 	return [test_deep_board, test_hulk_ways, test_hulk_gates, test_hulk_watch, test_hulk_levers, test_breakout, test_fugitive, test_riot, test_trapped,
 		test_refinery_ways, test_channels, test_steam_tanks, test_crucible, test_meltdown, test_raiders, test_engineers, test_sabotage,
-		test_nest_ways, test_nest_doors, test_nest_noise, test_nest_sleepers, test_nest_acid, test_nest_vats, test_nest_heart, test_nest_crew, test_nest_map, test_nest_egg, test_crates]
+		test_nest_ways, test_nest_doors, test_nest_noise, test_nest_sleepers, test_nest_acid, test_nest_vats, test_nest_heart, test_nest_crew, test_nest_map, test_nest_egg, test_crates,
+		test_two_maps, test_wheel, test_wheel_jobs, test_falls, test_falls_jobs, test_shell, test_shell_jobs]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -26,7 +28,7 @@ func _in(ty: String, sv: String, patch := {}):
 	g.S.current = 0
 	g.S.worlds[0].warships = []
 	var o: Dictionary = g.ground.deep_offer(g.ground.system_here(), 1, ty, false, sv)
-	o.merge({"tier": 1, "seed": 4242, "reward": 1000.0, "wi": 0}, true)
+	o.merge({"tier": 1, "seed": 4242, "reward": 1000.0, "wi": 0, "map": map}, true)
 	o.merge(patch, true)
 	o.erase("dil")
 	o.erase("bonus")
@@ -104,7 +106,7 @@ func test_hulk_ways():
 			if not _there(room, room.hatch, p):
 				bad.append(room.names[i])
 		if room.riot():
-			ok(bad == ["The spine, aft", "Wing A", "Wing D"] or bad.is_empty() or bad.size() <= 3, "seed %d: with the gates down only the stretch between two gates is cut off (%s)" % [s, bad])
+			ok(bad == ["The spine, aft", "Wing A", "Wing D"] or bad.is_empty() or bad.size() <= (3 if map == 0 else 5), "seed %d: with the gates down only the stretch between two gates is cut off (%s)" % [s, bad])
 			for q in room.gates:
 				q.down = false
 				room.unblock(q.r)
@@ -150,7 +152,7 @@ func test_hulk_watch():
 	_run(room, 2.5)
 	ok(not room.alarm, "and then it sees nothing")
 
-func test_hulk_levers():
+func test_hulk_levers(wings := 6):
 	var room = _in("hulk", "breakout")
 	_empty(room)
 	var pull := func(what): return _use(room, room.uses.filter(func(u): return u.k == "lever" and u.what == what)[0])
@@ -162,7 +164,7 @@ func test_hulk_levers():
 	ok(out.size() == shut and shut >= 8, "their prisoners come out (%d)" % shut)
 	ok(out.any(func(e): return e.turned) and out.any(func(e): return not e.turned), "most to fight the guards, some to fight anyone")
 	room = _in("hulk", "riot")
-	var n: int = room.enemies.filter(func(e): return range(6).any(func(k): return room.in_wing(e.p, k)) and not e.boss).size()
+	var n: int = room.enemies.filter(func(e): return range(wings).any(func(k): return room.in_wing(e.p, k)) and not e.boss).size()
 	pull = func(what): return _use(room, room.uses.filter(func(u): return u.k == "lever" and u.what == what)[0])
 	for e in room.enemies:
 		if e.p.distance_to(room.uses.back().p) < 600.0:
@@ -190,8 +192,8 @@ func _walk_out(room):
 	if "watch_on" in room:
 		room.watch_on = false
 	room.player.p = room.clear_spot(room.hatch + Vector2(20, 20))
-	var s := _run(room, 60.0, func(): return room.objective.done)
-	ok(s < 59.0, "whoever follows you finds the way back (%d s)" % int(s))
+	var s := _run(room, 90.0, func(): return room.objective.done)      # (the second nest winds a long way round)
+	ok(s < 89.0, "whoever follows you finds the way back (%d s)" % int(s))
 
 func _paid(room, what: String):
 	var was: float = g.S.credits
@@ -215,7 +217,7 @@ func test_fugitive():
 	ok(room.objective.done, "down they go")
 	_paid(room, "the bounty")
 
-func test_riot():
+func test_riot(wings := 6):
 	var room = _in("hulk", "riot")
 	ok(room.gates.all(func(q): return q.down), "in a riot the gates are down already")
 	ok(room.enemies.filter(func(e): return e.has("street")).size() >= 8, "rioters wear what they were locked up in")
@@ -223,7 +225,7 @@ func test_riot():
 	_run(room, 0.2)
 	ok(not room.objective.done, "the leader isn't all of it")
 	for e in room.enemies:
-		if range(6).all(func(k): return not room.in_wing(e.p, k)):
+		if range(wings).all(func(k): return not room.in_wing(e.p, k)):
 			e.dead = true
 		else:
 			e.shocked = 999.0
@@ -258,7 +260,7 @@ func test_refinery_ways():
 	for s in range(8):
 		var room = _in("refinery", ["raiders", "engineers", "meltdown", "sabotage"][s % 4], {"seed": 300 + s * 41 + s / 4})
 		var cut: Array = range(room.names.size()).filter(func(i): return not _there(room, room.hatch, room.clear_spot(room._in_place(i)))).map(func(i): return room.names[i])
-		ok(cut == ["The valve house", "The far tanks", "The control room"], "seed %d: without a valve you get everywhere but past three channels (%s)" % [s, cut])
+		ok(cut == (["The valve house", "The control room"] if map == 1 else ["The valve house", "The far tanks", "The control room"]), "seed %d: without a valve you get everywhere but past a few channels (%s)" % [s, cut])
 		var pens := 0
 		for ch in room.chans:
 			for q in ch.tiles:
@@ -276,6 +278,12 @@ func test_refinery_ways():
 		var tight: Array = room.uses.filter(func(u): return room.blocked(u.p, 7.0)).map(func(u): return [u.k, u.p / room.T])
 		ok(tight.is_empty(), "seed %d: with room to stand at each (%s)" % [s, tight])
 		ok(room.tanks.size() >= 9 and room.pumps.size() == 3 and room.chans.all(func(ch): return ch.tiles.size() > 40), "seed %d: tanks, pumps and channels are all there (%d tanks)" % [s, room.tanks.size()])
+	# the edge of an island is ragged: never under where you work the controls
+	for s in range(8):
+		var room = _in("refinery", ["meltdown", "sabotage"][s / 2 % 2], {"seed": [16919, 48595, 56514, 72352, 119866, 191137, 230732, 88190][s]})
+		for i in range(4):
+			room.cool(i, 60.0)
+		ok(room.uses.all(func(u): return not room.blocked(u.p, 7.0) and _there(room, room.hatch, u.p)), "ragged edge %d: the controls can be worked" % s)
 	var us := Time.get_ticks_usec()
 	var room = _in("refinery", "raiders")
 	var made := (Time.get_ticks_usec() - us) / 1000.0
@@ -401,10 +409,10 @@ func test_sabotage():
 	_empty(room)
 	for u in room.uses.filter(func(x): return x.k in ["pump", "desk"]):
 		ok(_use(room, u), "a charge is set")
-	room.player.p = room.clear_spot(room.at(50.0, 47.5))
+	room.player.p = room.clear_spot(room.at(50.0, 47.5) if map == 0 else room.at(24.0, 81.0))
 	_run(room, 9.0, func(): return room.clock > 0.0)
 	ok(room.clock > 0.0 and room.pumps.all(func(q): return q.gone) and room.alarm, "they all go, and the clock starts")
-	ok(_there(room, room.at(84.0, 50.0), room.hatch) and room.chans.all(func(ch): return ch.set), "everything sets solid, so the way back is straight")
+	ok(_there(room, room.sp("desk") + Vector2(0, 60), room.hatch) and room.chans.all(func(ch): return ch.set), "everything sets solid, so the way back is straight")
 	room.player.p = room.clear_spot(room.hatch)
 	_run(room, 0.2)
 	ok(room.objective.done, "back at the landing arm it's done")
@@ -419,7 +427,7 @@ func _uses(room, k: String) -> Array:
 func test_nest_ways():
 	for s in range(8):
 		var room = _in("nest", ["heart", "crew", "map", "egg"][s % 4], {"seed": 100 + s * 37})
-		var bad: Array = range(room.ROOMS.size()).filter(func(i): return not _there(room, room.hatch, room.clear_spot(room.mid(i))))
+		var bad: Array = range(room.halls.size()).filter(func(i): return not _there(room, room.hatch, room.clear_spot(room.mid(i))))
 		ok(bad.is_empty(), "seed %d: every chamber can be walked to (%s)" % [s, bad])
 		var far: Array = room.uses.filter(func(u): return not u.shut and not _there(room, room.hatch, u.p)).map(func(u): return u.k)
 		ok(far.is_empty(), "seed %d: and everything there is to use (%s)" % [s, far])
@@ -513,7 +521,7 @@ func test_nest_sleepers():
 func test_nest_acid():
 	var room = _in("nest", "crew")
 	_empty(room)
-	var mid: Vector2 = room.at(room.POOL_C.x, room.POOL_C.y)
+	var mid: Vector2 = room.at(room.pool_c.x, room.pool_c.y)
 	ok(room.in_acid(mid) and not room.in_acid(room.in_room_at(4, 0.0, 6.2)), "the pool has an edge")
 	room.player.p = mid
 	room.player.hp = 100.0
@@ -640,3 +648,53 @@ func test_crates():
 		var held: Array = room.crates.map(func(c): return room.crate_loot(c))
 		ok(held.size() >= 2 and held.all(func(its): return its.size() >= 2 and str(its[0].k) == "cr"),
 			"%s: its crates hold what crates everywhere hold (%d crates)" % [w[0], held.size()])
+
+# -------------------------------------------------------- the second maps
+
+func _on_second(l: Array):
+	map = 1
+	for f in l:
+		f.call()
+	map = 0
+
+func test_two_maps():
+	var n := {}
+	for k in range(200):
+		var o: Dictionary = g.ground.deep_offer(0, k, ["hulk", "refinery", "nest"][k % 3])
+		n["%s%d" % [o.type, o.map]] = int(n.get("%s%d" % [o.type, o.map], 0)) + 1
+		if not (preload("res://src/art/voxel.gd").new(null).has_sprite(g.ground.deep_model(o)) if k < 12 else true):
+			ok(false, "%s has a look from space" % o.type)
+	ok(n.size() == 6 and n.values().all(func(x): return x > 15), "contracts share out both maps of each place (%s)" % n)
+	var room = _in("hulk", "breakout")
+	ok(room.wings.size() == 6, "a contract from before there were two keeps the first")
+	g.scenes.exit({})
+	g.ground.st().active = {}
+
+func test_wheel():
+	_on_second([test_hulk_ways, test_hulk_watch])
+	map = 1
+	var room = _in("hulk", "breakout")
+	_empty(room)
+	ok(room.wings.size() == 4 and room.cells.size() == 24, "four wings of six cells round the well")
+	var post: Vector2 = room.tower_p + Vector2(0, 100)
+	ok(room.los(room.wings[0].path[4], post), "nothing but air between a wing and the watch post")
+	ok(not room.floor_at(room.at(50.0, 25.0)), "and nobody walks on it")
+	room.raise_alarm()
+	ok(room.gates.all(func(q): return q.down), "the alarm drops the gates")
+	ok(_there(room, room.hatch, post) and _there(room, room.hatch, room.from), "round by the wings and the catwalks you still get to the post and the bridge")
+	map = 0
+
+func test_wheel_jobs():
+	_on_second([test_hulk_levers.bind(4), test_breakout, test_fugitive, test_riot.bind(4), test_trapped])
+
+func test_falls():
+	_on_second([test_refinery_ways, test_channels, test_steam_tanks, test_crucible])
+
+func test_falls_jobs():
+	_on_second([test_meltdown, test_raiders, test_engineers, test_sabotage])
+
+func test_shell():
+	_on_second([test_nest_ways, test_nest_doors, test_nest_noise, test_nest_sleepers, test_nest_acid, test_nest_vats])
+
+func test_shell_jobs():
+	_on_second([test_nest_heart, test_nest_crew, test_nest_map, test_nest_egg, test_crates])

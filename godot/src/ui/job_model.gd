@@ -213,7 +213,7 @@ static func _foot(g, m: Dictionary) -> Dictionary:
 			return _thing("vx_gb_trophy_stand")
 		return _beast(m.hunt)
 	if g.ground.DEEP_TYPES.has(ty):
-		var d := _ship(str(g.ground.DEEP_TYPES[ty].model))
+		var d := _ship(g.ground.deep_model(m))
 		return d
 	if ty == "convoy":
 		return _ship("vx_cv_corp_haul" if foe == "guard" else "vx_cv_pir_haul")
