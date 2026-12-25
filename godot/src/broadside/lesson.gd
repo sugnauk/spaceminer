@@ -4,15 +4,14 @@ extends RefCounted
 ## nothing is saved.
 
 const Rules := preload("res://src/broadside/rules.gd")
-const SET := {"first": 0, "fleets": [["sparrow", "outrider", "packhorse"], ["halyard", "concord.cruiser", "rust.cruiser"]], "docks": ["kestrel", "prospector"],
-	"pack": [5, 3, 50, 32, 20, 13, 33, 9, 40, 43, 15, 18, 36, 42, 8, 12, 17, 28, 11, 45, 7, 26, 22, 47, 4, 27]}
+const SET := {"first": 0, "fleets": [["sparrow", "outrider", "packhorse", "unit.hauler"], ["halyard", "concord.cruiser", "rust.cruiser", "vharr.cruiser"]],
+	"pack": [50, 9, 33, 32, 20, 5, 28, 40, 44, 17, 47, 43, 22, 29, 15, 12, 45, 3, 24, 37, 8, 19, 30, 41, 0, 26, 48, 11]}
 ## what: the move to make; say: [large, small]; reply: what the other side does.
 const STEPS := [
-	{"what": {"k": "play", "cards": [50], "ship": 0}, "say": ["Three battles", "Each ship fights the one it faces. Win more of them. Tap the king, then your first ship."], "reply": {"k": "play", "cards": [9], "ship": 0}},
-	{"what": {"k": "play", "cards": [33, 20], "ship": 0}, "say": ["Two at once", "That ship took spades, so spades are barred there now. Tap both nines and play them on it together."], "reply": {"k": "play", "cards": [32], "ship": 1}},
-	{"what": {"k": "dump", "cards": [40]}, "say": ["Jettison", "Your three is worth little. Press Jettison, tap the three, press again: you draw another card and still play."], "reply": {}},
-	{"what": {"k": "play", "cards": [12], "ship": 1}, "say": ["An ace!", "Worth 14, the most there is. Put it on your second ship and take the lead there."], "reply": {"k": "play", "cards": [43], "ship": 2}},
-	{"what": {"k": "call", "cards": [15, 42]}, "say": ["Reinforce", "Two weak cards can bring both sides a new ship. Press Reinforce, tap the four and the five, press again."], "reply": {}}]
+	{"what": {"k": "play", "cards": [50], "ship": 0}, "say": ["Four battles", "Each ship faces another. Tap the king, then your first ship: it grows by 13."], "reply": {"k": "play", "cards": [9], "ship": 0}},
+	{"what": {"k": "play", "cards": [33, 20], "ship": 0}, "say": ["Two at once", "A ship has a place for each suit. Tap both nines and play them there together."], "reply": {"k": "play", "cards": [32], "ship": 1}},
+	{"what": {"k": "dump", "cards": [28]}, "say": ["One heart short", "You hold no heart. Tap Jettison, then the four, then Throw it: you draw another and still play."], "reply": {}},
+	{"what": {"k": "play", "cards": [12], "ship": 0}, "say": ["Fire!", "An ace of hearts. Play it there: a full ship fires, and sinks what is weaker."], "reply": {}}]
 
 var b                            # board.gd
 var at := 0
@@ -68,9 +67,9 @@ func words() -> Array:
 	if not step().is_empty():
 		return step().say
 	if b.m.final():
-		return ["Final hand", "No more cards come. Play out what you hold; then the fleets fire."]
+		return ["Last cards", "The pack is empty. Play out what you hold."]
 	if free < 2:
-		return ["Your match", "The rest is yours. Try to lead in more battles when the pack runs out."]
+		return ["You go again", "Every ship you sink gives you another turn. Sink three to win."]
 	return []
 
 func finished():

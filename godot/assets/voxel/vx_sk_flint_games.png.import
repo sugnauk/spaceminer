@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dky681nr7q653"
-path="res://.godot/imported/vx_sk_flint_chess.png-4a3d2a8dac2236cdff71f79e24fb05c6.ctex"
+uid="uid://c557bpnafm725"
+path="res://.godot/imported/vx_sk_flint_games.png-e17e5c30d9630806610e53c9bd743cb4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_sk_flint_chess.png"
-dest_files=["res://.godot/imported/vx_sk_flint_chess.png-4a3d2a8dac2236cdff71f79e24fb05c6.ctex"]
+source_file="res://assets/voxel/vx_sk_flint_games.png"
+dest_files=["res://.godot/imported/vx_sk_flint_games.png-e17e5c30d9630806610e53c9bd743cb4.ctex"]
 
 [params]
 

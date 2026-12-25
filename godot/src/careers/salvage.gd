@@ -463,6 +463,8 @@ func _stripped(h: Dictionary):
 		s.boxes = int(s.boxes) + 1
 		g.notify("Black box recovered: stations pay for flight data", Color("#56d8ff"))
 		g.bus.emit_event("scanned", {"by": "you", "wi": int(g.S.current), "black_box": true, "site": id})
+	if g.get("broadside") != null:
+		g.broadside.album.wreck(str(h.model))    # a card out of its rec room
 	if rng.randf() < BLUEPRINT_CHANCE:
 		grant_bp()
 	if h.get("deep", false) and g.get("explore") != null:

@@ -10,7 +10,7 @@ extends RefCounted
 ##
 ## casual   sees printed values only and often picks a so-so move
 ## regular  knows abilities and matching cards, seldom throws anything away
-## veteran  weighs Jettisons, reinforcements and what is left in the pack
+## veteran  weighs Jettisons, matching cards kept back and what is left
 ## master   deals the unseen cards out many times, answers for you, and plays
 ##          the last hands to the end
 ##
@@ -25,14 +25,15 @@ const LEVELS := {
 ## How a person plays: what they like a little more (or less) than the odds say.
 const WAYS := {
 	"even": {},
-	"raider": {"call": 0.05, "combo": -0.005},
-	"miner": {"call": -0.03, "combo": 0.02, "dump": -0.01},
-	"merchant": {"dump": 0.012, "call": -0.01},
+	"raider": {"fire": 0.03, "combo": -0.005},
+	"miner": {"combo": 0.02, "dump": -0.01},
+	"merchant": {"dump": 0.012},
 	"officer": {"lead": 0.02},
 	"legend": {"read": true}}
 const AVG := 8.0                 # an average card
 const THINK := 1.1               # s of work a master spends at most
 const TRUST := 0.3               # and how much its first sight counts beside them
+const SHOT := 9.0                # power: what being about to fire is worth
 const TRIES := 20                # deals a master looks at
 
 var rng := RandomNumberGenerator.new()
@@ -54,22 +55,27 @@ var _deal := {}
 static func _phi(x: float) -> float:
 	return 1.0 / (1.0 + exp(-1.7 * x))
 
-## What a ship's ability may still bring, when about `k` more cards reach it.
+## What a ship may still gain besides the cards' own worth, when about `k` more
+## reach it: from its ability, and from firing.
 static func _hope(s: Rules.Ship, k: float) -> float:
+	var x := 0.0
+	var c := s.held.size()
 	match s.ab:
-		"low", "suit", "court": return k * s.n * 0.28
-		"ore": return k * 0.23 * (s.n - 3.0)
-		"variety": return minf(k * 0.7, 4.0 - (s.seen & 1) - (s.seen >> 1 & 1) - (s.seen >> 2 & 1) - (s.seen >> 3 & 1)) * s.n
-		"cargo": return 0.0 if s.count >= 4 else s.n * clampf((s.count + k - 1.5) / 3.0, 0.0, 1.0)
-		"first": return 0.0 if s.plays > 0 else s.n * minf(k, 1.0)
-		"carrier": return minf(s.n - s.extra, k * 2.5)
-		"raid": return minf(s.n - s.extra, k * 0.6)
-		"grow": return minf(5.0 - s.extra, k * 0.8)
-		"pair": return s.n * minf(k * 0.15, 1.0)
-		"late": return s.n * minf(k, 0.8)
-		"salvage": return minf(s.n - s.extra, k)
-		"smuggle": return minf(s.n - s.extra, k * 0.6)
-	return 0.0
+		"low", "suit", "court": x = k * s.n * 0.28
+		"ore": x = k * 0.23 * (s.n - 3.0)
+		"variety": x = minf(k, 4.0 - s.suits()) * s.n
+		"cargo": x = 0.0 if c >= 4 else s.n * clampf((c + k - 1.5) / 3.0, 0.0, 1.0)
+		"late": x = 0.0 if s.seen == 15 else s.n * clampf((c + k - 1.5) / 3.0, 0.0, 1.0)
+		"first": x = 0.0 if s.plays > 0 else s.n * minf(k, 1.0)
+		"carrier": x = minf(s.n - s.extra, k * 2.5)
+		"raid": x = minf(s.n - s.extra, k * 0.6)
+		"grow": x = minf(6.0 - s.extra, k * 0.8 * s.n)
+		"pair": x = s.n * minf(k * 0.15, 1.0)
+		"salvage": x = minf(s.n - s.extra, k)
+		"smuggle": x = minf(s.n - s.extra, k * 0.6)
+	if s.seen != 15:
+		x += SHOT * clampf(s.suits() + k * 0.8 - 3.0, 0.0, 1.0)
+	return x
 
 ## The odds for the side with fleet `a`. `ra`, `rb`: the worth of the cards it
 ## and the other may still play; `ka`, `kb`: how many.
@@ -92,14 +98,16 @@ static func value(a: Array, b: Array, ra: float, rb: float, ka: float, kb: float
 		var x: Rules.Ship = a[i]
 		var y: Rules.Ship = b[i]
 		var m := Rules.edge(x, y)
-		all += m
+		all += m if x.done == 0 else float(x.power() - y.power())
 		var s := 0.0
 		if x.open():
-			m += sa + (_hope(x, na) if wise else 0.0)
-			s += na
+			var z := minf(1.0, x.room() / maxf(na, 0.01))
+			m += sa * z + (_hope(x, na * z) if wise else 0.0)
+			s += na * z
 		if y.open():
-			m -= sb + (_hope(y, nb) if wise else 0.0)
-			s += nb
+			var z := minf(1.0, y.room() / maxf(nb, 0.01))
+			m -= sb * z + (_hope(y, nb * z) if wise else 0.0)
+			s += nb * z
 		var p: float
 		var t := 0.0                 # the chance of a level battle
 		if s <= 0.01:
@@ -143,23 +151,12 @@ static func after(st: Dictionary, m: Dictionary, wise: bool) -> float:
 	var avg: float = st.avg
 	var rest := _sum(st.hand) - _sum(l)
 	var got := mini(l.size() if pack > 0 else 0, pack)
-	var last: bool = pack == 0
 	match str(m.k):
 		"play":
 			var i: int = m.ship
 			a = a.duplicate()
-			var s: Rules.Ship = a[i].copy() if not wise else _lite(a[i])
-			s.lay(l, b[i], last)
-			a[i] = s
-			for j in range(a.size()):
-				if j != i and a[j].ab == "carrier" and a[j].extra < a[j].n:
-					a[j] = _lite(a[j])
-					a[j].extra += 1
-		"call":
-			a = a.duplicate()
 			b = b.duplicate()
-			a.append(_blank())
-			b.append(_blank())
+			_lay(a, b, i, l)
 	var foe: float = st.foe_sum if st.foe_sum >= 0.0 else st.foe_hand * avg
 	var left := pack - got
 	if st.has("sets"):               # what it keeps for a play of several cards
@@ -168,6 +165,20 @@ static func after(st: Dictionary, m: Dictionary, wise: bool) -> float:
 	var half := left * 0.5
 	# the other side moves next, and draws first
 	return value(a, b, rest + (got + half) * avg, foe + half * avg, kept + half, st.foe_hand + half, wise)
+
+## A play in copies of the fleets. True: a ship was sunk.
+static func _lay(a: Array, b: Array, i: int, l: Array) -> bool:
+	var s: Rules.Ship = a[i].copy()
+	a[i] = s
+	var full := s.lay(l, b[i])
+	for j in range(a.size()):
+		if j != i and a[j].ab == "carrier" and a[j].extra < a[j].n and a[j].done == 0:
+			a[j] = a[j].copy()
+			a[j].extra += 1
+	if not full:
+		return false
+	b[i] = b[i].copy()
+	return s.fire(b[i]) == -1
 
 ## How many cards of what is left could go out together with another.
 static func _pairing(hand: Array, gone: Array) -> float:
@@ -181,20 +192,6 @@ static func _pairing(hand: Array, gone: Array) -> float:
 			twice += 1.0
 		had |= b
 	return twice
-
-static func _lite(s: Rules.Ship) -> Rules.Ship:
-	var t := Rules.Ship.new()
-	t.id = s.id; t.ab = s.ab; t.n = s.n; t.suit = s.suit; t.base = s.base; t.sum = s.sum; t.extra = s.extra
-	t.plays = s.plays; t.ranks = s.ranks; t.lock = s.lock; t.seen = s.seen; t.used = s.used; t.count = s.count
-	return t
-
-static var _none: Rules.Ship
-static func _blank() -> Rules.Ship:
-	if _none == null:
-		_none = Rules.Ship.new()
-		_none.ab = "plain"
-		_none.base = 6
-	return _none
 
 # ------------------------------------------------------------ choosing
 
@@ -225,6 +222,8 @@ func _rate() -> Array:
 			x += float(_way.get("combo", 0.0)) - (0.01 if _name == "casual" else 0.0)
 			if m.cards.size() == 4 and _name == "casual":
 				x -= 0.05
+		if _way.has("fire") and _v.mine[m.ship].suits() + m.cards.size() >= 4:
+			x += _way.fire
 		if _way.has("lead"):         # likes to be just in front
 			var i: int = m.ship
 			var was := Rules.edge(_v.mine[i], _v.foes[i])
@@ -238,9 +237,6 @@ func _rate() -> Array:
 	if not bool(_v.dumped) and int(_v.pack) > 0 and _name != "casual":
 		var low: Array = h.duplicate()
 		low.sort_custom(func(a, b): return a % 13 < b % 13)
-		if _v.mine.size() < Rules.MOST and h.size() >= 2 and int(_v.ships_left) >= 2:
-			for q in _pairs(low):
-				out.append([{"k": "call", "cards": q}, after(st, {"k": "call", "cards": q}, wise) + float(_way.get("call", 0.0)) - (0.03 if _name == "regular" else 0.0)])
 		if int(_v.dumps[0]) > 0 and not stuck:
 			# a Jettison is worth the best play with the card it brings, on average
 			var top := -1.0
@@ -263,19 +259,9 @@ func _rate() -> Array:
 							good = maxf(good, after(s2, m, wise))
 					tot += good
 				out.append([{"k": "dump", "cards": [c]}, tot / tries + float(_way.get("dump", 0.0)) - 0.012])
-	if _name == "casual" and _v.pack > 0 and not bool(_v.dumped) and _v.mine.size() < Rules.MOST and h.size() >= 2 and rng.randf() < 0.04:
-		out.append([{"k": "call", "cards": h.slice(0, 2)}, 2.0])
 	for e in out:
 		e[1] += rng.randfn(0.0, 1.0) * float(_lv.slip)
 	out.sort_custom(func(a, b): return a[1] > b[1])
-	return out
-
-## The two cards it could best spare, in a few ways: the lowest, but not half a pair.
-static func _pairs(low: Array) -> Array:
-	var lone: Array = low.filter(func(c): return low.count(c) == 1 and not low.any(func(d): return d != c and d % 13 == c % 13))
-	var out: Array = [low.slice(0, 2)]
-	if lone.size() >= 2 and lone.slice(0, 2) != out[0]:
-		out.append(lone.slice(0, 2))
 	return out
 
 func think(v: Dictionary, level := "regular", way := "even"):
@@ -339,32 +325,24 @@ func _try(e: Array):
 	var side := 0
 	var hands := [mine, foe.duplicate()]
 	var fl := [a, b]
-	var deep := 99 if pack.size() + mine.size() + foe.size() <= 9 else (2 if m.k != "dump" else 3)
+	var deep := 99 if pack.size() + mine.size() + foe.size() <= 9 else (4 if m.k != "dump" else 5)
 	var mv := m
 	var x := 0.0
 	for t in range(deep):
 		var h: Array = hands[side]
 		for c in mv.cards:
 			h.erase(c)
-		var final := pack.is_empty()
+		var hot := false
 		if mv.k == "play":
-			var i: int = mv.ship
-			var s := _lite(fl[side][i])
-			s.lay(mv.cards, fl[1 - side][i], final)
-			fl[side][i] = s
-			for j in range(fl[side].size()):
-				if j != i and fl[side][j].ab == "carrier" and fl[side][j].extra < fl[side][j].n:
-					fl[side][j] = _lite(fl[side][j])
-					fl[side][j].extra += 1
-		elif mv.k == "call":
-			a.append(_blank())
-			b.append(_blank())
+			hot = _lay(fl[side], fl[1 - side], mv.ship, mv.cards)
 		while h.size() < Rules.HAND and not pack.is_empty():
 			h.append(pack.pop_back())
-		if mv.k != "dump" and not hands[1 - side].is_empty():
+		if mv.k != "dump" and not hot and not hands[1 - side].is_empty():
 			side = 1 - side
-		if hands[side].is_empty():
-			break
+		if hands[side].is_empty() or not fl[side].any(func(q): return q.open()):
+			side = 1 - side
+			if hands[side].is_empty() or not fl[side].any(func(q): return q.open()):
+				break
 		if t == deep - 1:
 			break
 		# the answer: the best at first sight

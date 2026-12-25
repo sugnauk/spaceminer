@@ -16,7 +16,7 @@ func _initialize():
 	var sd := int(a[4]) if a.size() > 4 else 1
 	Ships.load_data(JSON.parse_string(FileAccess.get_file_as_string("res://content.json")))
 	var ai := [AI.new(), AI.new()]
-	var n := {"games": 0, "first": 0, "wins": [0, 0], "draws": 0, "ties": 0, "turns": 0, "bin": 0, "size": {}, "calls": 0, "combos": 0, "drops": 0, "dumps": 0, "last": 0, "margin1": 0, "four": 0, "more": [0, 0], "low": [0, 0]}
+	var n := {"games": 0, "first": 0, "wins": [0, 0], "draws": 0, "ties": 0, "turns": 0, "bin": 0, "fired": 0, "sunk": 0, "ko": 0, "stuck": 0, "asked": 0, "combos": 0, "drops": 0, "dumps": 0, "last": 0, "margin1": 0, "four": 0, "more": [0, 0], "low": [0, 0]}
 	var ab := {}                     # ability#n -> [battles, points, final power, in a winning fleet]
 	var ids := {}
 	var usec := [0, 0]
@@ -32,6 +32,9 @@ func _initialize():
 		var combo4 := false
 		while not m.over:
 			var p: int = m.turn
+			if not m.dumped:
+				n.asked += 1
+				n.stuck += 1 if m.plays(p).is_empty() else 0
 			var t := Time.get_ticks_usec()
 			ai[p].think(m.view(p), lv[p])
 			while not ai[p].step(50000):
@@ -54,9 +57,10 @@ func _initialize():
 		n.games += 1
 		n.turns += m.tally.turns
 		n.bin += m.bin[0].size() + m.bin[1].size()
-		n.size[m.fleets[0].size()] = int(n.size.get(m.fleets[0].size(), 0)) + 1
+		n.ko += 1 if maxi(m.sunk(0), m.sunk(1)) * 2 > m.fleets[0].size() else 0
 		for k in range(2):
-			n.calls += m.tally.calls[k]
+			n.fired += m.tally.fired[k]
+			n.sunk += m.tally.sunk[k]
 			n.combos += m.tally.combos[k]
 			n.drops += m.tally.drops[k]
 			n.dumps += m.tally.dumps[k]
@@ -89,8 +93,8 @@ func _initialize():
 	print("%d matches, %s v %s, deck %s" % [n.games, lv[0], lv[1], deck])
 	print("wins %d : %d, draws %d, decided on power %d" % [n.wins[0], n.wins[1], n.draws, n.ties])
 	print("first player wins %.1f%%, who plays last wins %.1f%%" % [100.0 * n.first / maxf(g - n.draws, 1), 100.0 * n.last / maxf(g - n.draws, 1)])
-	print("turns %.1f, thrown away %.1f, reinforcements %.2f, combos %.2f, Jettisons %.2f, forced %.2f, four of a kind in %.1f%%" % [n.turns / g, n.bin / g, n.calls / g, n.combos / g, n.dumps / g, n.drops / g, 100.0 * n.four / g])
-	print("fleets ", n.size, ", within one battle %.0f%%, more cards wins %d : %d" % [100.0 * n.margin1 / g, n.more[0], n.more[1]])
+	print("turns %.1f, thrown away %.1f, broadsides %.2f, ships sunk %.2f, combos %.2f, Jettisons %.2f, forced %.2f, four of a kind in %.1f%%" % [n.turns / g, n.bin / g, n.fired / g, n.sunk / g, n.combos / g, n.dumps / g, n.drops / g, 100.0 * n.four / g])
+	print("third ship sunk %.0f%%, nothing fits %.1f%% of turns, within one battle %.0f%%, more cards wins %d : %d" % [100.0 * n.ko / g, 100.0 * n.stuck / maxf(n.asked, 1), 100.0 * n.margin1 / g, n.more[0], n.more[1]])
 	print("ms a decision %.1f / %.1f, longest %.0f" % [usec[0] / 1000.0 / maxf(decs[0], 1), usec[1] / 1000.0 / maxf(decs[1], 1), worst / 1000.0])
 	var keys := ab.keys()
 	keys.sort_custom(func(x, y): return ab[x][1] / ab[x][0] > ab[y][1] / ab[y][0])

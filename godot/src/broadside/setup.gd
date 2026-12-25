@@ -5,7 +5,7 @@ const People := preload("res://src/broadside/people.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const AI := preload("res://src/broadside/ai.gd")
 const Card := preload("res://src/broadside/card.gd")
-const Kiosk := preload("res://src/ui/kiosk.gd")
+const Look := preload("res://src/broadside/look.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 
 var b                            # board.gd
@@ -62,7 +62,7 @@ func build():
 		frame.queue_free()
 		remove_child(frame)
 	frame = PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", Kiosk.frame(b.TINT))
+	frame.add_theme_stylebox_override("panel", Look.frame(b.TINT))
 	add_child(frame)
 	frame.size = Vector2(minf(size.x - 16.0, 760.0 if g.touch else 1080.0), minf(size.y - 14.0, 440.0 if g.touch else 620.0))
 	frame.position = ((size - frame.size) * 0.5).round()
@@ -72,18 +72,18 @@ func build():
 	var w := frame.size.x - 28.0
 	var one := VBoxContainer.new()
 	cols.add_child(one)
-	one.add_child(Kiosk.caps(g, "WHO TO PLAY" if b.host == "" else "AT THIS TABLE", b.TINT))
+	one.add_child(Look.caps(g, "WHO TO PLAY" if b.host == "" else "AT THIS TABLE", b.TINT))
 	var l1 := _list(one, w * 0.29)
 	for k in (People.LIST.keys() if b.host == "" else [b.host]):
 		var o: Dictionary = People.LIST[k]
-		l1.add_child(Kiosk.list_row(g, str(o.name), "%s  ·  %s" % [AI.LEVELS[o.level].name, o.job], g.ui.C_DIM, b.TINT, k == who, func(): pick(k)))
+		l1.add_child(Look.list_row(g, str(o.name), "%s  ·  %s" % [AI.LEVELS[o.level].name, o.job], g.ui.C_DIM, b.TINT, k == who, func(): pick(k)))
 	var two := VBoxContainer.new()
 	cols.add_child(two)
-	two.add_child(Kiosk.caps(g, "SHIP DECK, FOR BOTH OF YOU", b.TINT))
+	two.add_child(Look.caps(g, "SHIP DECK, FOR BOTH OF YOU", b.TINT))
 	var l2 := _list(two, w * 0.31)
 	for k in Ships.DECKS:
 		var likes: bool = People.who(who).decks.has(k)
-		l2.add_child(Kiosk.list_row(g, str(Ships.DECKS[k][0]), "%d ships%s" % [Ships.deck(k).size(), "  ·  likes this one" if likes else ""], g.ui.C_DIM, b.TINT, k == deck, func():
+		l2.add_child(Look.list_row(g, str(Ships.DECKS[k][0]), "%d ships%s" % [Ships.deck(k).size(), "  ·  likes this one" if likes else ""], g.ui.C_DIM, b.TINT, k == deck, func():
 			deck = k
 			g.audio.play("tick", Vector2.ZERO)
 			build()))
@@ -93,7 +93,7 @@ func build():
 	cols.add_child(three)
 	var tw := w * 0.40 - 28.0
 	var o: Dictionary = People.who(who)
-	three.add_child(Kiosk.caps(g, "BROADSIDE", b.TINT, 16))
+	three.add_child(Look.caps(g, "BROADSIDE", b.TINT, 16))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	three.add_child(row)
@@ -101,7 +101,8 @@ func build():
 	face.custom_minimum_size = Vector2(46, 80)
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	face.draw.connect(func():
-		face.draw_texture_rect_region(Card.ART, Rect2(0, 0, 44, 83), Rect2((int(o.face) % 13) * Card.W + 17, (int(o.face) / 13) * (Card.H + Card.SIDE) + 4, 44, 83)))
+		face.draw_texture_rect_region(Card.ART, Rect2(0, 0, 44, 83), Rect2((int(o.face) % 13) * Card.W + 17, (int(o.face) / 13) * (Card.H + Card.SIDE) + 4, 42, 79))
+		Look.corners(face, Rect2(0, 0, 44, 83), Look.col("page"), 7.0))
 	row.add_child(face)
 	var ab := VBoxContainer.new()
 	row.add_child(ab)
@@ -116,16 +117,21 @@ func build():
 	var can: Array = b.table.stakes(who)
 	if not can.has(stake):
 		stake = 0
-	three.add_child(Kiosk.action_bar(g, "Learn to play", b.teach, b.TINT, "", not bool(b.table.st().get("taught", false)) and ta == [0, 0, 0]))
-	three.add_child(Kiosk.action_bar(g, "For fun" if stake == 0 else "For %d cr each" % stake, func():
+	var top := HBoxContainer.new()
+	top.add_child(Look.action_bar(g, "Lesson", b.teach, b.TINT, "", not bool(b.table.st().get("taught", false)) and ta == [0, 0, 0], false, "Learn to play"))
+	var fresh: int = b.table.st().fresh.size()
+	top.add_child(Look.action_bar(g, "Cards" if fresh == 0 else "Cards: %d new" % fresh, b.album_page, b.TINT, "", fresh > 0, false, "Your collection"))
+	three.add_child(top)
+	three.add_child(Look.action_bar(g, "For fun" if stake == 0 else "For %d cr each" % stake, func():
 		stake = can[(can.find(stake) + 1) % can.size()]
 		g.audio.play("tick", Vector2.ZERO)
 		build(), b.TINT, "", false, can.size() < 2, "Tap to change what you both put in"))
-	three.add_child(Kiosk.action_bar(g, "Deal", func(): b.deal(who, deck, stake), b.TINT))
+	three.add_child(Look.action_bar(g, "Deal", func(): b.deal(who, deck, stake), b.TINT))
 	var last := HBoxContainer.new()
-	last.add_child(Kiosk.action_bar(g, "Rules", b.rules_page, b.TINT, "", false))
-	last.add_child(Kiosk.action_bar(g, "Leave", b.close, b.TINT, "", false))
+	last.add_child(Look.action_bar(g, "Rules", b.rules_page, b.TINT, "", false))
+	last.add_child(Look.action_bar(g, "Leave", b.close, b.TINT, "", false))
 	three.add_child(last)
+	Look.dress(self)
 	var i := 0
 	for sc in [l1.get_parent(), l2.get_parent()]:
 		var at: int = keep[i]
