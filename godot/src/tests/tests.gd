@@ -69,6 +69,7 @@ func fresh():
 	g.kith.clear()
 	g.ojobs.clear()
 	g.tjobs.clear()
+	g.fjobs.clear()
 	g.chop.clear()
 	g.heists.clear()
 	g.legacy.rng.seed = 5505     # crowd talk
@@ -160,6 +161,7 @@ const GROUPS := {
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
+	"festivals": "res://src/tests/tests_festivals.gd",
 	"joint": "res://src/tests/tests_joint.gd",
 	"fermata": "res://src/tests/tests_fermata.gd",
 	"thessil": "res://src/tests/tests_thessil.gd",

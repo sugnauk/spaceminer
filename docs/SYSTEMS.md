@@ -585,6 +585,17 @@ The second peaceful people: broad, green, leaves for hair (stage 2 of 4: people,
 - Tests: group `thessil`. Stills: `kith_shot.gd -- out_dir sow rounds herd blight glasshouse glasshouse:gifts sprig bloom`, the last four one per run.
 - Quarter test: `tools/test.sh rework.test_oruun_quarter`. Shots of every kind of dress with `looks_sheet.gd -- out.png oruun`.
 
+### Festivals
+
+- `stations/festivals.gd` (`g.festivals`, store `festivals`) holds one at a time, Song Night (Oruun) and The Bloom (Thessil) by turns: `NOTICE` ahead by news, call and galaxy map, then `LAST`, then `GAP`. `fits()` says which stations can have one (no Swarm, no den, no tube deck), `TURNS` keeps them moving. `phase()`, `at(si)`, `at_world(wi)` answer "is it on, and here?".
+- Everything you do goes through `did(what)`: `HELP` counts towards `LEVELS`, `MOST` caps each thing, `TRUST` goes to that people. `level()` 0 to 3 drives the deck (lanterns, guests, how open the flower is), the stalls' prices and the prize.
+- The deck: `exchange_dock.gd _swap()` asks `festivals.dock(opts)` each time you come in, which sets or clears `opts.festival`; `station_deck.gd` then builds `festival_deck.gd` in the station's round court and `Festival.light()` changes the room light. A dev tool sets `opts.festival` and `festival_dim` itself, and is left alone.
+- Things placed on the deck look for a free spot (`room.blocked`), because courts differ. Check a new one on several stations (`test_decks`).
+- Souvenirs are `decor.gd` rows from `festivals.rows()`, locked outside their festival (`buy_lock`); one marked `prize` is only given.
+- Jobs (`careers/festival_jobs.gd`, `g.fjobs`, on `kith_jobs.gd`): `fguests`, `ffetch`, `flights`, `farrive`, offered by the host only. `dress()` draws the lit lane and the guests' boats outside.
+- A new kind of festival: a row in each table of `festivals.gd`, a stage in `festival_deck.gd`, a game in `festival_play.gd`, and names for the four jobs.
+- Stills: `godot --path godot --fixed-fps 20 -s res://tools/fest_shot.gd -- out_dir --no-loading bloom level=2 gold host pollen work stall you lane flights farrive map`.
+
 ### The Fermata and Kin
 
 The home ship both peaceful races share, and the last level of trust.

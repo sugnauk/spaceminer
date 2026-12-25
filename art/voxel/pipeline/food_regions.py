@@ -1,6 +1,6 @@
 """Galaxy at Large REGIONAL FOOD: the dishes only one region's kitchens cook
 (shop_items.gd REGION_MENU), seven each for the Concord, the Rustbanner
-Clans, the Vharr and the free ports. The rest of the food is food.py, whose
+Clans, the Vharr and the free ports, and two for each festival. The rest of the food is food.py, whose
 crockery, grid and rules these share.
 
 Run from the repo root:
@@ -801,6 +801,101 @@ def f_gold_rum():
     put(m, (X > -3.6) & (X < -2.9) & (Y > -2.2) & (Y < 3.2) & (Z > 9.6) & (Z < 13), "f_cream", only_solid=True)
     path(m, [(-6.8 - 0.9 * math.sin(t * 0.9), -4 + 1.7 * math.cos(t), 14.4 - t * 0.9) for t in np.linspace(0, 8, 44)], 0.95, "f_carrot")
     disc(m, 0, 7.8, 0.1, 0, 1, "f_carrot")
+    return m
+
+
+# -------------------------------------------- the festivals (stations/festivals.gd)
+
+
+def f_bell_cakes():
+    """Bell cakes (Song Night): three little sponge bells glazed violet, a
+    gold bead for a clapper, one bitten open on its berry middle."""
+    m = model()
+    dish(m, "corv_navy", "corv_gold", r=10.8, well="f_rice")
+    for x, y, r, bite in ((-3.8, -4.2, 4.0, True), (-3.4, 4.6, 4.0, False), (4.4, 0.3, 4.4, False)):
+        d = rad(x, y)
+        prof = np.interp(Z, [2, 3.2, 5, 8, 10.4, 11.6], [r * 1.16, r, r * 0.86, r * 0.76, r * 0.56, r * 0.2])
+        b = (Z > 2) & (Z < 11.6) & (d < prof)
+        put(m, b, "f_crumb")
+        run = 5.0 + 1.3 * np.sin(np.arctan2(Y - y, X - x) * 5 + x)
+        put(m, b & (Z > run) & (d > prof - 1.1), "f_ube")
+        put(m, b & (Z > 10.2), "f_ube")
+        put(m, b & (Z < 3.4), "f_crust2")
+        if bite:
+            put(m, b & (rad(x - 4.4, y - 0.6) < 3.1), None)
+            put(m, b & (rad(x - 4.4, y - 0.6) < 4.0) & (Z > 3.4) & (Z < 9.6), "f_crumb")
+            put(m, b & (rad(x - 4.4, y - 0.6) < 4.2) & (np.abs(Z - 6) < 1.4) & (np.abs(Y - y) < 2), "f_berry")
+        ball(m, x, y, 12.2, 1.3, "f_yolk")
+        gloss(m, x - r * 0.4, y + r * 0.3, 9.4, 0.9)
+    sprinkle(m, (Z > 8), "f_cream", 0.08)
+    sprig(m, 6.2, 7.0, 2.6, 2.4, 4)
+    return m
+
+
+def f_hush_tea():
+    """Hush tea (Song Night): violet tea in a glass bowl of a cup, a slice of
+    star fruit floating, a honey stick across it."""
+    m = model()
+    disc(m, 0, 0, 9.4, 0, 1, "corv_navy")
+    disc(m, 0, 0, 10, 1, 1.8, "corv_gold")
+    disc(m, 0, 0, 9, 1, 1.8, "corv_navy")
+    z = deep(m, "helix_white2", "helix_white", "f_ube", r=8, h=9.4)
+    put(m, (R < 6.8) & (np.abs(np.sin(R * 1.3 + TH)) > 0.86) & (Z > z - 0.9) & (Z < z), "f_berry2")
+    a5 = np.abs(((np.arctan2(Y + 1.5, X + 2.4) + math.pi / 5) % (math.tau / 5)) - math.pi / 5)
+    put(m, (rad(-2.4, -1.5) < 4.0 - 3.0 * a5) & (Z > z - 0.3) & (Z < z + 0.8), "f_yolk")
+    put(m, (rad(-2.4, -1.5) < 2.4 - 1.8 * a5) & (Z > z) & (Z < z + 0.9), "f_butter")
+    rod(m, (-7.6, 5.4, z + 1.6), (7.2, 3.0, z + 2.4), 0.6, "f_crust2")
+    ball(m, -7.4, 5.4, z + 1.8, 1.9, "f_honey")
+    gloss(m, -7, -1.6, 6.4, 0.9)
+    return m
+
+
+def f_petal_tart():
+    """Petal tart (The Bloom): a crimped shell, custard, and a whole flower
+    of fruit petals fanned on it, a slice gone."""
+    m = model()
+    dish(m, "f_mint", "f_herb2", r=10.9)
+    cut = np.abs(((TH - 2.9 + math.pi) % math.tau) - math.pi) < 0.36
+    wall = 8.8 + 0.5 * np.cos(TH * 18)
+    put(m, (R < wall) & (Z > 2) & (Z < 6.4), "f_crust")
+    put(m, (R < wall) & (Z > 5.6) & (Z < 6.6) & (np.cos(TH * 18) > 0), "f_crust2")
+    put(m, (R < 7.6) & (Z > 3), None)
+    put(m, (R < 7.6) & (Z > 3) & (Z < 5.6), "f_butter")
+    for n, r0, z0, c, c2, off in ((9, 5.6, 6.2, "f_berry", "f_berry2", 0.0), (7, 3.5, 7.4, "f_berry2", "f_cream", 0.3), (4, 1.6, 8.6, "f_cream", "f_berry2", 0.1)):
+        for k in range(n):
+            a = off + k * math.tau / n
+            px, py = r0 * math.cos(a), r0 * math.sin(a)
+            u, w = (X - px) * math.cos(a) + (Y - py) * math.sin(a), -(X - px) * math.sin(a) + (Y - py) * math.cos(a)
+            t = z0 + 0.32 * u
+            put(m, ((u / 2.5) ** 2 + (w / 1.75) ** 2 < 1) & (np.abs(Z - t) < 0.75), c)
+            put(m, ((u / 2.5) ** 2 + (w / 1.75) ** 2 < 1) & (np.abs(Z - t) < 0.75) & (u > 1.2), c2)
+    ball(m, 0, 0, 9.4, 1.4, "f_yolk")
+    put(m, cut & (Z > 2) & (R > 0.6), None)
+    gloss(m, -4.6, 3.8, 7.4, 0.8)
+    sprig(m, 7.8, -5.6, 2.4, 2.2, 4)
+    return m
+
+
+def f_nectar_cup():
+    """Nectar cup (The Bloom): a folded leaf for a glass, gold nectar, and a
+    small flower on the rim."""
+    m = model()
+    disc(m, 0, 0, 5.4, 0, 1.4, "f_crust2")
+    for z in np.arange(1.4, 15.4, 2 / 3.0):
+        q = (z - 1.4) / 14.0
+        r = 3.2 + 3.7 * q ** 0.7
+        put(m, (R < r) & (Z > z) & (Z < z + 0.67), "f_herb2")
+        put(m, (R < r) & (Z > z) & (Z < z + 0.67) & (np.abs(np.sin(TH * 3 + q)) < 0.10), "f_mint")
+    put(m, (R < 6.9) & (Z > 14.6) & (Z < 15.6 + 1.1 * np.sin(TH * 2)) & (R > 5.5), "f_herb")
+    put(m, (R < 5.7) & (Z > 13.2), None)
+    put(m, (R < 5.8) & (Z > 12.6) & (Z < 13.8), "f_honey")
+    put(m, (R < 3.6) & (np.sin(R * 2 + TH * 2) > 0.3) & (Z > 13.0) & (Z < 13.8), "f_yolk")
+    for k in range(6):
+        a = k * math.tau / 6
+        ball(m, -5.6 + 0.3 * math.cos(a), -2.6 + 2.0 * math.cos(a), 15.6 + 2.0 * math.sin(a), 1.35, "f_berry2" if k % 2 else "f_berry")
+    ball(m, -6.6, -2.6, 15.6, 1.2, "f_yolk")
+    rod(m, (1.6, 2.4, 12), (3.4, 5.6, 21), 0.55, "f_cream")
+    gloss(m, -5.4, 2.4, 10, 0.8)
     return m
 
 

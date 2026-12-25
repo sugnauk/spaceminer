@@ -226,6 +226,8 @@ var ojobs                   # the Oruun's own work: bells, choir, hush, tune (sr
 var tjobs                   # the Thessil's: sow, rounds, herd, blight (src/careers/thessil_jobs.gd)
 var jjobs                   # the two joint projects with human ship makers (src/careers/joint_jobs.gd)
 var kjobs                   # story missions round the Fermata (src/careers/kin_jobs.gd)
+var festivals               # Song Night and The Bloom: when, where, how big (src/stations/festivals.gd)
+var fjobs                   # work for them (src/careers/festival_jobs.gd)
 var kith                    # the peaceful races: trust, their envoys and gifts (src/factions/kith.gd)
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
@@ -611,6 +613,9 @@ func _ready():
 	kjobs = load("res://src/careers/kin_jobs.gd").new(self)
 	kith = load("res://src/factions/kith.gd").new(self)
 	stores.register(kith)
+	festivals = load("res://src/stations/festivals.gd").new(self)
+	stores.register(festivals)
+	fjobs = load("res://src/careers/festival_jobs.gd").new(self)
 	chop = load("res://src/careers/chop.gd").new(self)
 	stores.register(chop)
 	pit = load("res://src/careers/pit.gd").new(self)
@@ -1642,6 +1647,7 @@ var dev_grinder := 0.0          # dev (--grinder): seconds to the next demo deli
 func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, unload := false):
 	time += dt
 	S.play_time = float(S.play_time) + dt
+	festivals.step(dt)
 	deep.tick(dt)
 	dhunts.look()
 	if deep.inside():
