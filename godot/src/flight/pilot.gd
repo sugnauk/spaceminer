@@ -467,6 +467,7 @@ func fire_missile() -> bool:
 	var fwd := Vector2.from_angle(float(g.S.facing))
 	if not rail.is_empty():
 		g.vworld.fit.parts.fired_t = g.time
+	g.audio.play("sw_missile", Vector2.ZERO)
 	launch_missile(rail[0] if not rail.is_empty() else g.S.player + fwd * 16.0, (g.S.velocity as Vector2) + fwd * 160.0, lock_id, 0, kind)
 	if g.get("abilities") != null:
 		g.abilities.uncloak()     # a launch gives you away

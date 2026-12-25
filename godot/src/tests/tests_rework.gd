@@ -6561,28 +6561,38 @@ func test_audio_mix():
 			ex.node.start_launch()
 			ex.launch_done()
 	ok(au.zone() == "space" and not ex.inside(), "back in space after launching")
-	# engines by maker
-	var seen := {}
+	# engines by maker, thruster and size (core/ship_sound.gd)
+	var snd = au.ship
+	var used := {}
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
-		var pr: Dictionary = au.engine_profile(h)
-		var main := str(h.brand).split(" ")[0].to_lower()
-		if au.ENGINES.has(main):
-			ok(str(pr.brand) == main, "%s gets the %s engine" % [str(h.name), main])
-		seen[str(pr.brand)] = true
-	for b in ["optimus", "wartech", "helix", "atlas", "corvane", "umbra"]:
-		ok(seen.has(b) and au.engine_streams.has(b), "the %s engine loop exists and is used" % b)
-	ok(float(au.ENGINES.umbra.db) < float(au.ENGINES.helix.db) and float(au.ENGINES.umbra.db) < float(au.ENGINES.optimus.db), "Umbra engines are the quietest")
-	var small: Dictionary = au.engine_profile({"brand": "Atlas Haulage", "cls": "S"})
-	var big: Dictionary = au.engine_profile({"brand": "Atlas Haulage", "cls": "XL"})
-	ok(au.engine_level(big, 0.5).y < au.engine_level(small, 0.5).y, "bigger classes sound lower")
-	var idle: Vector2 = au.engine_level(small, 0.1)
-	var full: Vector2 = au.engine_level(small, 1.0)
-	ok(full.x > idle.x and full.y > idle.y, "pitch and volume follow thrust")
-	ok(au.engine_profile({"brand": "WarTech Arms x Corvane Systems", "cls": "L"}).brand == "wartech", "a collaboration uses the first maker's engine")
+		used[snd.drive_of(au.engine_brand_of(h))] = true
+		ok(snd.SIZES.has(str(h.get("cls", "M")).to_upper()), "%s has a size to sound like" % h.name)
+	for d in snd.DRIVES.values():
+		ok(used.has(d), "somebody flies the %s drive" % d)
+		for l in ["idle", "thrust", "boost", "start", "kick", "stop"]:
+			ok(ResourceLoader.exists("res://assets/sfx/real/eng_%s_%s.ogg" % [d, l]), "the %s drive has its %s" % [d, l])
+		ok(au.streams.has("eng_%s_start" % d) and (d == "ghost" or au.streams.has("eng_%s_push" % d)), "the %s drive can be started and pushed" % d)
+	ok(au.engine_brand_of({"brand": "WarTech Arms x Corvane Systems"}) == "wartech", "a collaboration uses the first maker's engine")
+	ok(float(snd.SIZES.XL[0]) < float(snd.SIZES.S[0]) and float(snd.SIZES.XL[1]) > float(snd.SIZES.S[1]), "bigger classes sound lower and answer later")
 	g.S.hull_id = 0
-	au.tick(0.1)
-	ok(au.engine_brand == au.engine_profile(g.db.hull(0)).brand or not au.loops.has("engine_loop"), "the engine player carries your hull's maker")
+	snd.stop()
+	for i in range(60):
+		snd.fly(0.1)
+		snd.step(0.05)
+	ok(snd.drive == snd.drive_of(snd.brand()) and snd.lit >= 1.0, "your hull's own drive is running")
+	var idle: Dictionary = snd.mix()
+	for i in range(60):
+		snd.fly(1.0, true, 1.0)
+		snd.step(0.05)
+	var full: Dictionary = snd.mix()
+	ok(float(full.thrust[0]) > float(idle.thrust[0]) and float(full.boost[0]) > 0.9 and float(full.idle[1]) > float(idle.idle[1]), "loudness and pitch follow the throttle")
+	for i in range(60):
+		snd.step(0.05)
+	ok(snd.players.values().all(func(p): return not p.playing), "nobody at the stick: it dies away")
+	for part in ["gear", "ramp", "wings"]:
+		for k in ["heavy", "sharp", "soft"]:
+			ok(au.streams.has("part_%s_%s" % [part, k]), "a %s %s can be heard" % [k, part])
 	# combat music (the rest of it is test_score)
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
@@ -6613,8 +6623,6 @@ func test_audio_mix():
 	var total := 0
 	# (the music moved to the v0.80 score, with its own budget below)
 	var files: Array = ["sfx/purchase.wav", "sfx/panel.wav", "sfx/place.wav"]
-	for b in au.ENGINES:
-		files.append("sfx/engine_%s.wav" % b)
 	for z in au.ZONES:
 		files.append("ambience/%s.ogg" % str(au.ZONES[z].bed))
 		for a in au.ZONES[z].accents:
@@ -6625,6 +6633,11 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+	var real := 0
+	for f in DirAccess.get_files_at("res://assets/sfx/real"):
+		if f.ends_with(".ogg"):
+			real += FileAccess.get_file_as_bytes("res://assets/sfx/real/" + f).size()
+	ok(real > 0 and real < 4500000, "engines, guns and moving parts stay under 4.5 MB (%d KB)" % (real / 1024))
 	# v0.80 score: long composed tracks, themes by place, a web budget
 	var mus := 0
 	var long_ok := true

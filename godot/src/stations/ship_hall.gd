@@ -983,7 +983,7 @@ func step_ship(dt: float):
 			fit_out()
 	var way = open_d.ship.way
 	if way != null and ready_step >= 3:
-		way.step(dt, [player.p], [player.p], true, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		way.step(dt, [player.p], [player.p], true, g.smoke, g.audio.ship.ramp.bind(str(way.ship.maker)))
 	cut.step(dt, ready_step >= 3 and ((at_it and is_same(best, open_d)) or (way != null and way.busy())))
 	if deck_bake != null:
 		deck_bake.visible = cut.k > 0.0 and ready_step >= 3
