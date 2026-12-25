@@ -73,6 +73,7 @@ var shaft                       # what of them is under the floor
 var desk_at := Vector2.INF      # the rescue desk's own place
 var court                       # round the station's landmark (deck_courts.gd)
 var doorways: Array = []        # kept clear while the deck is dressed: before each lift
+var house_at := Vector2.INF      # the doors of the auction house, where there is one
 var homes := false              # there is an Oruun quarter up the tower
 var place := ""                 # the district you are in
 var row_of: PackedStringArray = []
@@ -383,6 +384,7 @@ func furnish(f: int):
 		if zone_open(z):
 			_shell(z)
 	_streets()
+	_house_place()
 	_desk_place()
 	wonders = Wonders.new(self)
 	wonders.build()
@@ -789,6 +791,41 @@ func my_bay():
 
 ## The rescue desk's place: in line with your lifts and as near them as there
 ## is room for a stand of its own, chosen before the deck is dressed.
+## The auction house (exchange.gd house()) is behind the widest front that faces
+## an open street near the tower.
+func _house_place():
+	house_at = Vector2.INF
+	if house() == "":
+		return
+	var tower := Vector2(plan.tower[0], plan.tower[1])
+	var best := INF
+	for b in plan.blocks:
+		if int(b[2]) < 6:
+			continue
+		for x in range(2, int(b[2]) - 1):
+			var q := Vector2(float(b[0]) + x + 0.5, float(b[1] + b[3]) + 0.4)
+			var cost := q.distance_to(tower)
+			if cost >= best:
+				continue
+			var clear := true
+			for y in range(0, 4):
+				for dx in range(-2, 3):
+					clear = clear and DISTRICTS.has(ch(floori(q.x) + dx, floori(q.y) + y)) and not blocked(at(0, q.x + dx, q.y + y + 0.4), 8.0)
+			if clear:
+				best = cost
+				house_at = at(0, q.x, q.y)
+	if house_at == Vector2.INF:
+		return
+	bf = 0
+	add_house_door(0, house_at, WALK_Z)
+	doorways.append(Rect2(house_at - Vector2(48, 8), Vector2(96, 96)))
+
+func has_hall() -> bool:
+	return house_at != Vector2.INF
+
+func gate_point() -> Vector2:
+	return house_at + Vector2(0, 1.5 * T) if has_hall() else Vector2(-1e6, 0)
+
 func _desk_place():
 	if bank.cars.is_empty() or str(rs.get("crowd", {}).get("plate", "")) == "vharr":
 		return
@@ -1163,6 +1200,11 @@ func setup(game, o := {}):
 		shaft = DockLift.Shaft.new(self)
 		world.add_child(shaft)
 		world.move_child(shaft, vox.get_index())
+	if o.get("from_auction", false) and has_hall():
+		player.p = gate_point() + Vector2(0, 0.8 * T)
+		player.face = PI * 0.5
+		cam = player.p
+	o.erase("from_auction")
 	if o.get("from_quarter", false):
 		o.erase("from_quarter")
 		player.p = tower_door()

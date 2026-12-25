@@ -353,6 +353,26 @@ func build_refit(box: VBoxContainer, i: int):
 	if not kept.is_empty():
 		box.add_child(ui.lbl("MODS FITTED", 8, ui.C_ACC))
 		box.add_child(ui.wrap_lbl(", ".join(kept), 8, ui.C_GOOD, 420))
+	build_works(box, i)
+
+## What came built into a ship won at auction. More than work at once: pick.
+func build_works(box: VBoxContainer, i: int):
+	var rf = g.purchases.refit
+	var w: Dictionary = rf.works_of(g.S, i)
+	if w.have.is_empty():
+		return
+	box.add_child(ui.lbl("BUILT IN BY AN EARLIER OWNER", 8, ui.C_ACC))
+	if w.have.size() <= rf.WORKS_ON:
+		for k in w.have:
+			box.add_child(ui.lbl(rf.works_line(str(k)), 8, ui.C_GOOD))
+		return
+	box.add_child(ui.lbl("%d of %d work at once" % [w.on.size(), rf.WORKS_ON], 8, ui.C_DIM))
+	for k in w.have:
+		var key := str(k)
+		var on: bool = w.on.has(key)
+		var b: Button = ui.btn(("● " if on else "○ ") + rf.works_line(key), func(): rf.set_works(i, key, not on); ui.refresh(), not on and w.on.size() >= rf.WORKS_ON, "Turn another off first" if not on and w.on.size() >= rf.WORKS_ON else "", 8)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		box.add_child(b)
 
 
 func build_equipment(cols: HBoxContainer, remote: bool):

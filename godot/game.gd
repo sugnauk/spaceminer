@@ -162,6 +162,7 @@ var lightspeed              # v0.68 lightspeed hops inside a planet's space (src
 var nav                     # semi-automatic course to the tracked mission (src/galaxy/navigator.gd)
 var giants                  # the giant beasts: contracts, what you have killed (src/planets/giants/giants.gd)
 var bosses                  # named outlaws who carry the rare gear (src/onfoot/bosses.gd)
+var auctions                # ship auctions: rare colourways and one-off ships (src/careers/auctions.gd)
 var laurels                 # ships you earn, not buy (src/careers/laurels.gd)
 var outlaws                 # named outlaws: the persistent wanted list (src/careers/outlaws.gd)
 var battle                  # fleet battles: a siege fought out where you are (src/galaxy/fleet_battle.gd)
@@ -494,6 +495,8 @@ func _ready():
 	laurels = load("res://src/careers/laurels.gd").new(self)
 	stores.register(outlaws)
 	stores.register(laurels)
+	auctions = load("res://src/careers/auctions.gd").new(self)
+	stores.register(auctions)
 	outlaws.connect_bus()
 	battle = load("res://src/galaxy/fleet_battle.gd").new(self)
 	titans = load("res://src/galaxy/titans.gd").new(self)
@@ -1722,6 +1725,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	merc.step(dt)
 	outlaws.step(dt)
 	laurels.step(dt)
+	auctions.step(dt)
 	people.step(dt)
 	gevents.step(dt)
 	legacy.step(dt)
@@ -1939,6 +1943,11 @@ func sales_hall_enter() -> bool:
 ## brings you back to the showroom.
 func sales_hall_enter_city(site_key: String, pad: int) -> bool:
 	return load("res://src/stations/sales_hall.gd").enter(self, {"from_city": {"site_key": site_key, "pad": pad}})
+
+## A ship auction (src/stations/auction_house.gd), "round" or "drop": in place of
+## the station you are docked at.
+func auction_enter(house: String) -> bool:
+	return load("res://src/stations/sales_hall.gd").enter(self, {"house": house, "title": str(auctions.HOUSES[house].name).to_upper()})
 
 func relocate_cost(wi: int) -> float:
 	return purchases.relocate_cost(wi)

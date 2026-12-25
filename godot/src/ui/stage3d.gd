@@ -279,7 +279,7 @@ func _place(it: Dictionary, r: Rect2, i: float):
 		it.vol = _lay(it.figure, it.draw) if str(it.figure) != "" else person(it.get("look", {}))
 		it.pivot = Vector3(0, 0, 18.0)
 	else:
-		it.vol = volume(it.model)
+		it.vol = volume(vox.worn(it.model, Color8(int(it.li), 0, 0)))
 	var vol: Dictionary = it.vol
 	var big := Vector3(20, 20, 20)
 	if it.lie == "worn":
@@ -525,7 +525,7 @@ func _models():
 				((ahead if (it.way * (e.p as Vector3)).z > -1.0 else behind) as Array).append(e)
 			for e in behind + [null] + ahead:
 				if e == null:
-					_put(it, used, z + used, it.vol, it.mid, it.way, it.pivot, it.k, eye, {"flash": it.get("flash", 0.0), "dim": it.dim, "li": it.li})
+					_put(it, used, z + used, it.vol, it.mid, it.way, it.pivot, it.k, eye, {"flash": it.get("flash", 0.0), "dim": it.dim, "li": 0 if vox.lots.has(int(it.li)) else it.li})
 				else:
 					var v := volume(e.model)
 					if v.is_empty():

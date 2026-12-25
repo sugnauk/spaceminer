@@ -86,6 +86,7 @@ const T := 24.0
 const V := 1.5
 const VIEW_DEG := FootZoom.VIEW_DEG   # the shared on-foot camera angle
 const SPEED := 104.0
+const GUEST_SLOT := 52          # tint slot of an auction rival's ship
 const SLOT := 56
 const ARRIVE_T := 5.0           # seconds of landing inside the hangar (S pads)
 const LAUNCH_T := 4.0
@@ -521,8 +522,9 @@ func build():
 				traffic.append({"bay": b, "model": "vx_ship_" + pick, "state": "parked", "k": 0.0, "wait": INF, "home": true})
 		else:
 			var st := "parked" if rng.randf() < 0.7 else "empty"
-			traffic.append({"bay": b, "model": traffic_model(b), "state": st, "k": 0.0,
-				"wait": rng.randf_range(6.0, 40.0)})
+			var tr := {"bay": b, "model": "", "state": st, "k": 0.0, "wait": rng.randf_range(6.0, 40.0)}
+			call_in(tr)
+			traffic.append(tr)
 		# the bay is kept clear: crew walk round, not under, a parked ship
 		var bw := float(bays[b].w) - 1.8
 		solids.append(Rect2((c2.x - bw * 0.5 * T), T, bw * T, (BAY_D - 5.0) * T))
@@ -778,6 +780,30 @@ func build_tube():
 ## Whose culture runs the system this hangar is in.
 func culture() -> String:
 	return str(g.galaxy.culture_key(g.db.system_of(int(g.S.current)))) if g != null and g.get("galaxy") != null and not g.S.is_empty() else "frontier"
+
+## Which ship calls at a traffic bay next: now and then a rival from the ship
+## auctions (careers/auctions.gd), in what they won.
+func call_in(tr: Dictionary):
+	var b := int(tr.bay)
+	tr.model = traffic_model(b)
+	tr.erase("guest")
+	if home or g == null or g.get("auctions") == null or g.S.is_empty() or traffic.any(func(o): return o.has("guest")):
+		return
+	var want := str(bays[b].cls)
+	var who: Dictionary = g.auctions.guest(int(g.S.current), func(i):
+		var h: Dictionary = g.db.hull(i)
+		var m := "vx_ship_" + str(h.key)
+		return str(h.cls) == want and vox.has_sprite(m) and Sizes.fits(bays[b], BAY_D, hull_dims(m), want))
+	if who.is_empty():
+		return
+	tr["guest"] = who
+	tr.model = "vx_ship_" + str(g.db.hull(int(who.hull)).key)
+	vox.lots.erase(GUEST_SLOT)
+	if str(who.paint) != "":
+		Refit.coat(vox, GUEST_SLOT, Refit.paint_def(str(who.paint)), int(who.hull))
+
+func coat_of(tr: Dictionary) -> Color:
+	return tint(GUEST_SLOT) if tr.has("guest") and str(tr.guest.paint) != "" else Color(0, 0, 0, 1)
 
 ## A traffic hull for a bay (bay -1: ships passing the windows): one of the
 ## game's hulls of the bay's class that fits it.
@@ -1215,7 +1241,7 @@ func step_traffic(tr: Dictionary, dt: float):
 					ops.board(tr)           # its pilot walks out first, then it launches
 				else:
 					tr.state = "landing"
-					tr.model = traffic_model(int(tr.bay))
+					call_in(tr)
 					ops.inbound(tr)
 		"landing", "launching":
 			if door != null:
@@ -1861,7 +1887,7 @@ func draw_through(v):
 		_hull_through(v, "vx_ship_" + hull_key, bay, launch, paint_tint())
 	for tr in traffic:
 		if str(tr.state) in ["launching", "landing"]:
-			_hull_through(v, str(tr.model), int(tr.bay), float(tr.k) if str(tr.state) == "launching" else 1.0 - float(tr.k), Color(0, 0, 0, 1))
+			_hull_through(v, str(tr.model), int(tr.bay), float(tr.k) if str(tr.state) == "launching" else 1.0 - float(tr.k), coat_of(tr))
 	v.lights = vox.lights.duplicate()      # lit as it is under the shield
 
 func _hull_through(v, m: String, b: int, k: float, paint: Color):
@@ -1922,12 +1948,12 @@ func draw_room(v):
 	for tr in traffic:
 		match str(tr.state):
 			"parked", "boarding":
-				draw_hull(v, str(tr.model), int(tr.bay), 0.0)
+				draw_hull(v, str(tr.model), int(tr.bay), 0.0, 1.0, coat_of(tr))
 				draw_way(v, tr)
 			"launching":
-				draw_hull(v, str(tr.model), int(tr.bay), float(tr.k))
+				draw_hull(v, str(tr.model), int(tr.bay), float(tr.k), 1.0, coat_of(tr))
 			"landing":
-				draw_hull(v, str(tr.model), int(tr.bay), 1.0 - float(tr.k))
+				draw_hull(v, str(tr.model), int(tr.bay), 1.0 - float(tr.k), 1.0, coat_of(tr))
 			"flyby":
 				draw_flyby(v, tr)
 	# your ship: landing and launching as a whole hull, the cutaway between
@@ -2152,6 +2178,9 @@ class Hud extends Control:
 			var col := Color("#ffb347") if b == room.bay else Color(0.6, 0.75, 0.9)
 			var word := "PAD 0" if str(room.bays[b].cls) == "S" else "BAY 0"
 			draw_string(font, sp + Vector2(-30, 0), word + str(b + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
+			for tr in room.traffic:
+				if int(tr.bay) == b and tr.has("guest") and str(tr.state) in ["parked", "boarding"]:
+					draw_string(font, sp + Vector2(-30, 18), str(tr.guest.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffd36a"))
 		if room.external:
 			var ap: Vector2 = room.to_screen(Vector2(room.W * 0.5 * room.T, (room.lobby_y + 0.4) * room.T), 30.0)
 			draw_string(font, ap + Vector2(-60, -10), "DOCKING ARM A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffb347"))

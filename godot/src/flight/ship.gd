@@ -135,7 +135,7 @@ func compute():
 	s.streams = int(t.streams) + (2 if lode >= 1.5 else (1 if lode >= 1.2 else 0))
 	s.tractor_energy = float(t.energy)
 	var sc := E("scanner")
-	s.scan = float(sc.range) * float(h.get("scan", 1.0)) * (0.75 if envd.has("dark") else 1.0)
+	s.scan = float(sc.range) * float(h.get("scan", 1.0)) * Refit.lot_k(S, hid, "scan") * (0.75 if envd.has("dark") else 1.0)
 	s.labels = int(sc.get("labels", 0))
 	s.shielded = sc.has("shield")
 	s.reveal = sc.has("reveal")
@@ -151,7 +151,7 @@ func compute():
 	# set by the Fuel tanks upgrade rather than the hull
 	var mf := sqrt(float(h.mass) / 10.0)
 	s.fuel_cap = 60.0 * mf * float(h.get("fuel", 1.0)) * Ups.mult(S, hid, "fuel")
-	s.burn = 1.0 * mf
+	s.burn = 1.0 * mf * Refit.lot_k(S, hid, "burn")
 	st = s
 	if float(S.get("fuel", -1.0)) < 0.0 or float(S.fuel) > s.fuel_cap:
 		S.fuel = s.fuel_cap

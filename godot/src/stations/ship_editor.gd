@@ -221,6 +221,11 @@ func mod_rows(hi: int):
 		box.add_child(g.ui.lbl("✓ " + str(Refit.mod_def(str(mk)).name), 8, INK))
 	if mods.is_empty():
 		box.add_child(para("None from the shops on this ship.", g.ui.C_DIM))
+	var works: Dictionary = Refit.works_of(g.S, hi)
+	if not works.have.is_empty():
+		title("Built in by an earlier owner", "From the auction. %d work at once: pick them on the Wristlink's ship page." % Refit.WORKS_ON if works.have.size() > Refit.WORKS_ON else "From the auction. They stay with this hull.")
+		for k in works.on:
+			box.add_child(g.ui.lbl("✓ " + Refit.works_line(str(k)), 8, INK))
 
 # ------------------------------------------------------- the blueprint
 

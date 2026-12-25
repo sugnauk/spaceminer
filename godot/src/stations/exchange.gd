@@ -306,6 +306,10 @@ func setup(game, o := {}):
 	if i2 >= 0 and i2 + 1 < args.size() and int(args[i2 + 1]) < displays.size():
 		player.p = displays[int(args[i2 + 1])].p + Vector2(0, 18)
 		player.face = -PI * 0.5
+	if den and o.get("from_auction", false):
+		player.p = gate_point() + Vector2(0, 0.8 * T)
+		player.face = PI * 0.5
+		o.erase("from_auction")
 	if g.get("companions") != null:
 		buddy = Follow.new(g, self)
 		add_child(buddy)
@@ -952,9 +956,31 @@ func build_lobby(f: int):
 ## longer open onto the Sales Hall, which you walk into from a capital
 ## city's showroom (v0.77).
 func has_hall() -> bool:
-	return false
+	return house() != ""
+
+## The ship auction held here (careers/auctions.gd HOUSES), "" for none: The
+## Drop off Gallows Rock's lobby, The Round on the Central Free Port's deck.
+func house() -> String:
+	if g.get("auctions") == null or bool(opts.get("home", false)):
+		return ""
+	var h: String = g.auctions.house_at(g.db.system_of(int(opts.get("wi", g.S.current))))
+	return h if den == (h == "drop") else ""
+
+func hall_name() -> String:
+	return str(g.auctions.HOUSES[house()].name).to_upper() if house() != "" else "SHIP SALES HALL"
+
+## The doors of an auction house at p, for whoever builds them.
+func add_house_door(f: int, p: Vector2, z: float):
+	var rough := house() == "drop"
+	add_prop("vx_au_door" + ("_b" if rough else ""), p, HALL_SLOT, 0.0, Vector2(92, 18), z)
+	glow(p + Vector2(0, 1.4 * T), 110.0, Color(1.0, 0.35, 0.25, 0.26) if rough else Color(1.0, 0.76, 0.4, 0.3))
+	lamp(p + Vector2(0, 1.4 * T))
+	add_spot("watch", p + Vector2(2.6 * T, 1.8 * T), PI * 0.75, 0)
 
 func build_hall_gate(f: int):
+	if house() != "":
+		add_house_door(f, at(f, 38.5, 1.0), DECK_Z)
+		return
 	var gp := at(f, 38.5, 0.9)
 	add_prop("vx_int_showroom_gate", gp, ZONE_SLOT + 4, 0.0, Vector2(168, 20), DECK_Z)
 	add_prop("vx_int_banner", at(f, 34.4, 0.6), ZONE_SLOT + 4, 0.0, Vector2.ZERO, DECK_Z)
@@ -1299,6 +1325,8 @@ func _step_out(to: int):
 
 ## Into the ship sales hall (another scene); a note until it opens.
 func showroom() -> bool:
+	if house() != "":
+		return g.auction_enter(house())
 	if g.has_method("sales_hall_enter"):
 		g.call("sales_hall_enter")
 		return true
@@ -1467,7 +1495,10 @@ func update_near():
 		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < STEP:
 			near = {"kind": "lift", "p": l.p, "to": LIFT_ANY, "label": l.label}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
-		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
+		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": hall_name()}
+		if house() != "":
+			near["title"] = hall_name()
+			near["what"] = "Ship auctions: %s" % str(g.auctions.HOUSES[house()].motto).to_lower()
 
 ## With nothing else in reach: the rescue desk, or whoever you stand beside
 ## (onfoot/crew.gd). Inside a shop the use key is its terminal, so there only

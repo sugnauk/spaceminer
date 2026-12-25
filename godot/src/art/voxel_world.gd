@@ -112,7 +112,7 @@ var paint_applied := ""
 
 func paint_tint() -> Color:
 	var key: String = Refit.paint_of(g.S, int(g.S.hull_id))
-	if key == "" or Refit.paint_def(key).is_empty():
+	if key == "" or Refit.paint_def(key).is_empty() or Refit.paint_def(key).has("model"):
 		return Color(0, 0, 0, 1)
 	var on := "%s@%d" % [key, int(g.S.hull_id)]
 	if on != paint_applied:
@@ -121,7 +121,7 @@ func paint_tint() -> Color:
 	return Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1)
 
 func hull_name() -> String:
-	return "vx_ship_" + str(g.db.hull(int(g.S.hull_id)).key)
+	return Refit.model_of(g.S, int(g.S.hull_id), g.db)
 
 func struct_name(b: Dictionary) -> String:
 	if b.has("outpost"):
@@ -2319,7 +2319,7 @@ func thumb(name: String, size := Vector2i(128, 72), angle := -0.55, tint := Colo
 
 func hull_thumb(i: int, size := Vector2i(128, 72), angle := -0.55, tilt := THUMB_TAN) -> Texture2D:
 	var t := paint_tint() if i == int(g.S.hull_id) else Color(0, 0, 0, 1)
-	return thumb("vx_ship_" + str(g.db.hull(i).key), size, angle, t, tilt)
+	return thumb(Refit.model_of(g.S, i, g.db), size, angle, t, tilt)
 
 func unit_thumb(k: int, size := Vector2i(128, 56)) -> Texture2D:
 	return thumb(unit_name(str(g.db.unit(k).key)), size)

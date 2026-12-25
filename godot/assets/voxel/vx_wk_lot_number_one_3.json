@@ -1,0 +1,12 @@
+{
+ "voxel": 1.5,
+ "pad": 0,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "name": "vx_wk_lot_number_one_3",
+ "w": 54,
+ "h": 6,
+ "depth": 11
+}

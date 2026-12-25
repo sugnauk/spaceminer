@@ -326,7 +326,7 @@ func build_door_card(n):
 		title = "LIFT"
 		what = "Hangar and every floor" if room.fl == 0 else "Every floor of the exchange"
 	elif to == -2:
-		title = "SHIP SALES HALL"
+		title = room.hall_name()
 		what = "Walk in and browse every hull"
 	elif to >= 0:
 		var tf: Dictionary = room.FLOORS[to]
