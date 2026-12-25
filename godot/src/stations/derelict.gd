@@ -771,7 +771,7 @@ func build():
 			continue
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
-	if art() != null:
+	if art() != null and str(mission.type) != "defend":
 		# a small place is still held by a proper crew
 		var posts := side_rooms() + [goal_room]
 		for k in range(CREW_MIN - enemies.size()):
