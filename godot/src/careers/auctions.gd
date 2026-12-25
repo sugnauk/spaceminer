@@ -40,6 +40,11 @@ const RANK_COL := ["#8fa6b4", "#6fb4ff", "#be8cff", "#f6c85a"]
 ## What a scheme adds to a hull: a share of its price, and at least so much.
 const EXTRA := [[0.05, 1000.0], [0.18, 6000.0], [0.40, 18000.0], [0.80, 45000.0]]
 
+## How many built-in modifications (Refit.WORKS) a ship comes with, by the rank
+## of its colours, and what each adds to its worth.
+const WORKS_BY_RANK := [1, 1, 2, 3]
+const WORK_WORTH := 0.06
+
 const HOUSES := {
 	"round": {"name": "The Round", "system": "free_port", "motto": "Ships with a name",
 		"makers": ["Helix", "Corvane", "Halcyon", "Atlas", "System Security", "WarTech"],
@@ -84,7 +89,7 @@ func _init(game):
 	rng.randomize()
 
 func store_default() -> Dictionary:
-	return {"t": 0.0, "seed": 0, "sales": {}, "one": {}, "flown": {}, "won": 0, "lost": 0, "sold": 0, "spent": 0.0, "made": 0.0, "code": 0, "calls": []}
+	return {"t": 0.0, "seed": 0, "sales": {}, "one": {}, "flown": {}, "works": {}, "won": 0, "lost": 0, "sold": 0, "spent": 0.0, "made": 0.0, "code": 0, "calls": []}
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -190,13 +195,19 @@ func _lot(r: RandomNumberGenerator, i: int, paint: String, seller := "") -> Dict
 		if r.randf() < 0.42:
 			var f: Array = FINDS[part][r.randi() % (FINDS[part] as Array).size()]
 			finds[part] = [f[0], round_to(price * float(f[1]))]
-	return {"hull": i, "paint": paint, "worth": worth(i, paint), "finds": finds, "seen": [], "limit": 0.0, "to": "", "price": 0.0, "seller": seller}
+	var fits: Array = Refit.WORKS.keys().filter(func(k): return Refit.works_fit(g.db, i, k))
+	var own: Dictionary = Refit.paint_def(paint).get("mods", {})
+	fits = fits.filter(func(k): return not own.has(str(Refit.WORKS[k].stat)))      # a one-off has its own way with those
+	var works: Array = []
+	for n in range(WORKS_BY_RANK[clampi(int(Refit.paint_def(paint).get("rank", 0)), 0, 3)] - (1 if Refit.paint_def(paint).has("model") else 0)):
+		works.append(fits.pop_at(r.randi() % fits.size()))
+	return {"hull": i, "paint": paint, "works": works, "worth": worth(i, paint, works.size()), "finds": finds, "seen": [], "limit": 0.0, "to": "", "price": 0.0, "seller": seller}
 
 ## What a house thinks a ship in a scheme is worth.
-func worth(i: int, paint: String) -> float:
+func worth(i: int, paint: String, works := 0) -> float:
 	var price := float(g.db.hull(i).price)
 	var x: Array = EXTRA[clampi(int(Refit.paint_def(paint).get("rank", 0)), 0, 3)]
-	return round_to(price * 0.92 + maxf(price * float(x[0]), float(x[1])))
+	return round_to(price * 0.92 + maxf(price * float(x[0]), float(x[1])) + price * WORK_WORTH * works)
 
 static func round_to(v: float) -> float:
 	var a := absf(v)
@@ -415,6 +426,7 @@ func _win(l: Dictionary):
 	else:
 		g.S.hull_owned.append(i)
 	g.purchases.refit.give(i, key)
+	g.purchases.refit.add_works(i, l.get("works", []))
 	if Refit.paint_def(key).has("model"):
 		s.one[key] = "you"
 		if key == "lot_noname":
@@ -446,15 +458,19 @@ func can_sell() -> Array:
 func goes_with(i: int) -> String:
 	return Refit.paint_of(g.S, i) if g.ownership.copies(i) == 1 else ""
 
+## And its built-in modifications.
+func works_with(i: int) -> Array:
+	return (Refit.works_of(g.S, i).have as Array).duplicate() if g.ownership.copies(i) == 1 else []
+
 func own_worth(i: int) -> float:
-	return round_to(worth(i, goes_with(i)) * OWN)
+	return round_to(worth(i, goes_with(i), mini(works_with(i).size(), Refit.WORKS_ON)) * OWN)
 
 ## Put one of your ships up as the next lot. Returns its number or -1.
 func put_up(h: String, i: int) -> int:
 	if not bid.is_empty() or not can_sell().has(i):
 		return -1
 	var c := sale(h)
-	var l := {"hull": i, "paint": goes_with(i), "worth": own_worth(i), "finds": {}, "seen": [], "limit": 0.0, "to": "", "price": 0.0, "seller": "you"}
+	var l := {"hull": i, "paint": goes_with(i), "works": works_with(i), "worth": own_worth(i), "finds": {}, "seen": [], "limit": 0.0, "to": "", "price": 0.0, "seller": "you"}
 	c.lots.append(l)
 	return c.lots.size() - 1
 

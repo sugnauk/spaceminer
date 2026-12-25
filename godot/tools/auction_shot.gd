@@ -71,8 +71,10 @@ func show(v: String):
 		g.exchange._swap("res://src/stations/auction_house.tscn", {"house": house, "wi": int(g.S.current)})
 		room = g.exchange.node
 	if room.modal != null:
-		room.modal.closed.emit()
-		room.modal.queue_free()
+		var open = room.modal
+		open.closed.emit()
+		if is_instance_valid(open):
+			open.queue_free()
 		room.modal = null
 	g.auctions.finish()
 	var U = room.AuctionUI

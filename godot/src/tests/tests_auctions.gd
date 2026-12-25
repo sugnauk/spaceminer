@@ -15,7 +15,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_auction_paint, test_auction_sales, test_auction_bidding, test_auction_sell, test_auction_ones, test_auction_rooms]
+	return [test_auction_paint, test_auction_works, test_auction_sales, test_auction_bidding, test_auction_sell, test_auction_ones, test_auction_rooms]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -91,6 +91,7 @@ func test_auction_bidding():
 	ok(got == "sold" and str(l.to) == "you", "you win once they are past their limits")
 	ok(float(l.price) <= float(l.worth) and is_equal_approx(had - float(g.S.credits), float(l.price) + float(l.mend)), "and pay your bid, and the mending")
 	ok(g.S.hull_owned.has(int(l.hull)) and Refit.paint_of(g.S, int(l.hull)) == str(l.paint), "the ship is yours, in its colours")
+	ok(Refit.works_of(g.S, int(l.hull)).on == l.works and not l.works.is_empty(), "with what was built into it")
 	A.finish()
 	# let the next one go: a rival takes it and flies it
 	var l2: Dictionary = c.lots[1]
@@ -112,6 +113,55 @@ func test_auction_bidding():
 	ok(str(s2.get("model", "")) == "vx_ship_kestrel" and str(s2.get("coat", "")) == "rare_radar", "Marr flies beside you in what she won")
 	for who in Auctions.RIVALS:
 		ok(Cast.portrait(who) != null, "%s has a face" % who)
+
+## The modifications that come with a ship.
+func test_auction_works():
+	var A = g.auctions
+	var rf = g.purchases.refit
+	for h in Auctions.HOUSES:
+		for n in range(1, 41):
+			for l in A._catalogue(h, n).lots:
+				var one: bool = Refit.paint_def(str(l.paint)).has("model")
+				var want: int = Auctions.WORKS_BY_RANK[Auctions.rank(l)] - int(one)
+				if l.works.size() != want or not l.works.all(func(k): return Refit.works_fit(g.db, int(l.hull), str(k)) and l.works.count(k) == 1):
+					ok(false, "%s sale %d: wrong modifications on %s: %s" % [h, n, A.title(l, g.db), l.works])
+	ok(A.worth(9, "rare_gold", 3) > A.worth(9, "rare_gold"), "modifications add to the price")
+	var i: int = g.purchases._hull_id("kestrel")
+	if not g.S.hull_owned.has(i):
+		g.S.hull_owned.append(i)
+	g.select_hull(i)
+	g.ship.compute()
+	var read := func(k: String) -> float:
+		g.ship.compute()
+		match str(Refit.WORKS[k].stat):
+			"speed": return float(g.ship.st.top)
+			"turn": return float(g.ship.st.turn)
+			"guns", "rate": return g.ship.gun_dps(["M"], "frigate")
+			"hull": return g.combat.flag_max()
+			"shield": return g.pilot.shield_max()
+			"cargo": return float(g.ship.st.cap)
+			"mining": return float(g.ship.st.dmg)
+			"scan": return float(g.ship.st.scan)
+			"burn": return float(g.ship.st.burn)
+		return Refit.mult(g.S, i, str(Refit.WORKS[k].stat))
+	for k in Refit.WORKS:
+		A.st().works.clear()
+		var was: float = read.call(k)
+		rf.add_works(i, [k])
+		var now: float = read.call(k)
+		ok(absf(now / was - float(Refit.WORKS[k].k)) < 0.02, "%s does what it says (x%.3f)" % [Refit.WORKS[k].name, now / was])
+	A.st().works.clear()
+	rf.add_works(i, ["overbored", "skin", "eyes"])
+	rf.add_works(i, ["gimbals", "skin"])
+	var w: Dictionary = Refit.works_of(g.S, i)
+	ok(w.have.size() == 4 and w.on.size() == 3, "a second one adds what is new, and three work at once")
+	ok(not rf.set_works(i, "gimbals", true) and rf.set_works(i, "eyes", false) and rf.set_works(i, "gimbals", true), "you choose which three")
+	var page := VBoxContainer.new()
+	g.ui.w_ship.build_works(page, i)
+	ok(page.get_child_count() == 6, "on the ship's page")
+	page.free()
+	rf.strip(i)
+	ok(Refit.works_of(g.S, i).have.is_empty(), "they go with the ship")
 
 func test_auction_sell():
 	var A = g.auctions

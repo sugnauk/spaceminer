@@ -27,9 +27,14 @@ static func made(g, l: Dictionary) -> String:
 static func story(l: Dictionary) -> String:
 	return str(Refit.paint_def(str(l.paint)).get("from", "In its factory colours." if str(l.paint) == "" else "In a colour the paint shops stopped mixing."))
 
-## What has been seen of a lot: ["Engines sound", ...].
+## What has been seen of a lot, a short line each: ["Engines sound",
+## "Plating: 19.6K CR to mend"].
 static func seen(g, l: Dictionary) -> Array:
-	return (l.seen as Array).map(func(p): return g.auctions.found(l, str(p)))
+	return (l.seen as Array).map(func(p):
+		if not l.finds.has(p):
+			return Auctions.SOUND[p]
+		var v := float(l.finds[p][1])
+		return "%s: %s" % [Auctions.PART_NAMES[p], "%s CR to mend" % g.fmt(v) if v > 0.0 else "worth %s CR more" % g.fmt(-v)])
 
 # ---------------------------------------------------------------- overlay
 
@@ -163,8 +168,13 @@ class Lots extends CharPanels.Base:
 			box.add_child(Kiosk.caps(g, "One of a kind" if Refit.paint_def(str(l.paint)).has("model") else str(Auctions.RANKS[rk]) + " colours", Color(str(Auctions.RANK_COL[rk]))))
 		box.add_child(para(preload("res://src/ui/auction_ui.gd").story(l), UI.C_TEXT))
 		var does := str(Refit.paint_def(str(l.paint)).get("does", ""))
+		var built: Array = [UI.lbl("Built in, and yours if you win", 8, UI.C_DIM)]
 		if does != "":
-			box.add_child(plate(Style.GOOD, [UI.lbl("Only on this one", 8, UI.C_DIM), para(does, Style.GOOD)]))
+			built.append(para("Only on this one: " + does, Style.GOOD))
+		for w in l.get("works", []):
+			built.append(para(Refit.works_line(str(w)), Style.GOOD))
+		if built.size() > 1:
+			box.add_child(plate(Style.GOOD, built))
 		var h: Dictionary = g.db.hull(int(l.hull))
 		box.add_child(para("A new %s costs %s CR. The house thinks this one is worth %s CR.%s" % [str(h.name), g.fmt(float(h.price)), g.fmt(float(l.worth)),
 			" You own %d already." % g.ownership.copies(int(l.hull)) if g.S.hull_owned.has(int(l.hull)) else ""], UI.C_DIM))
@@ -224,7 +234,7 @@ class Lots extends CharPanels.Base:
 				own = hi
 				rebuild()))
 		if g.ownership.copies(own) == 1:
-			box.add_child(para("Its upgrades and colours go with it.", UI.C_DIM))
+			box.add_child(para("Its upgrades, modifications and colours go with it.", UI.C_DIM))
 		action("Put up the %s" % str(g.db.hull(own).name), func():
 			var n: int = A.put_up(room.house, own)
 			if n >= 0:
@@ -356,15 +366,15 @@ class Bidding extends Control:
 			big_px -= 1.0
 		line(v, "", nm, big_px, Style.WHITE, true)
 		line(v, "", me.made(g, l), 23, Style.DIM)
-		line(v, "", me.story(l), 23, Style.TEXT)
+		line(v, "", "One of a kind" if d.has("model") else str(["Colours no longer mixed", "Rare colours", "Epic colours", "Legendary colours"][Auctions.rank(l)]), 23, Color(str(Auctions.RANK_COL[Auctions.rank(l)])), true)
 		gap(v)
-		if d.has("does"):
-			line(v, "", "ONLY ON THIS ONE", 20, Style.CYAN)
-			line(v, "", str(d.does), 23, Style.GOOD)
-		else:
-			line(v, "", "COLOURS", 20, Style.CYAN)
-			line(v, "", str(["No longer mixed", "Rare", "Epic", "Legendary"][Auctions.rank(l)]), 24, Color(str(Auctions.RANK_COL[Auctions.rank(l)])), true)
-		gap(v)
+		if d.has("does") or not l.get("works", []).is_empty():
+			line(v, "", "BUILT IN", 20, Style.CYAN)
+			if d.has("does"):
+				line(v, "", str(d.does), 21, Style.GOOD)
+			for q in l.get("works", []):
+				line(v, "", Refit.works_line(str(q)), 21, Style.GOOD)
+			gap(v)
 		line(v, "seen_head", "", 20, Style.CYAN)
 		line(v, "seen", "", 21, Style.TEXT)
 		gap(v)

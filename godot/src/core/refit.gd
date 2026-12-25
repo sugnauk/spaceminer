@@ -253,9 +253,75 @@ static func mult(S: Dictionary, i: int, stat: String) -> float:
 			k += float(m.k)
 	return (1.0 + maxf(k, craft_k(S, i, stat)) + finish_k(S, i, stat)) * lot_k(S, i, stat)
 
-## What a one-off ship does to a stat (1.0 on any other).
+## Modifications an owner before you had built in. They only come with a ship
+## won at auction (careers/auctions.gd), stay with that hull whatever it wears,
+## and multiply with its marks and crafted mods. for: only on a ship with guns,
+## or one that mines.
+const WORKS := {
+	"overbored": {"name": "Overbored engines", "stat": "speed", "k": 1.08, "does": "+8% top speed"},
+	"gimbals": {"name": "Racing gimbals", "stat": "turn", "k": 1.12, "does": "+12% agility"},
+	"coils": {"name": "Hand-wound coils", "stat": "guns", "k": 1.10, "does": "+10% gun damage", "for": "guns"},
+	"feeds": {"name": "Quick feeds", "stat": "rate", "k": 1.08, "does": "+8% gun fire rate", "for": "guns"},
+	"skin": {"name": "Second skin", "stat": "hull", "k": 1.12, "does": "+12% hull"},
+	"emitters": {"name": "Twin emitters", "stat": "shield", "k": 1.12, "does": "+12% shields"},
+	"dynamo": {"name": "Shield dynamo", "stat": "regen", "k": 1.15, "does": "+15% shield recharge"},
+	"frames": {"name": "Stretched frames", "stat": "cargo", "k": 1.12, "does": "+12% cargo space"},
+	"lens": {"name": "Claim jumper's lens", "stat": "mining", "k": 1.12, "does": "+12% mining power", "for": "mines"},
+	"eyes": {"name": "Long eyes", "stat": "scan", "k": 1.25, "does": "Sees 25% further"},
+	"injectors": {"name": "Lean injectors", "stat": "burn", "k": 0.80, "does": "Burns 20% less fuel"},
+}
+const WORKS_ON := 3             # how many of them work at once on a ship
+
+## A hull's modifications: {have: every one it came with, on: the ones working}.
+static func works_of(S: Dictionary, i: int) -> Dictionary:
+	return S.get("auctions", {}).get("works", {}).get(str(i), {"have": [], "on": []})
+
+## Whether a modification does anything on a hull.
+static func works_fit(db, i: int, key: String) -> bool:
+	match str(WORKS[key].get("for", "")):
+		"guns":
+			return (db.hull(i).get("guns", []) as Array).any(func(z): return not str(z).ends_with("m"))
+		"mines":
+			return db.mines(i)
+	return true
+
+static func works_line(key: String) -> String:
+	return "%s: %s" % [WORKS[key].name, WORKS[key].does]
+
+## What an auction ship does to a stat (1.0 on any other): its built-in
+## modifications, and a one-off's own.
 static func lot_k(S: Dictionary, i: int, stat: String) -> float:
-	return float(paint_def(paint_of(S, i)).get("mods", {}).get(stat, 1.0))
+	var k := float(paint_def(paint_of(S, i)).get("mods", {}).get(stat, 1.0))
+	for w in works_of(S, i).on:
+		if WORKS.has(w) and str(WORKS[w].stat) == stat:
+			k *= float(WORKS[w].k)
+	return k
+
+## Build modifications into a hull. Copies of it share them, like its marks.
+func add_works(i: int, keys: Array):
+	if keys.is_empty():
+		return
+	var all: Dictionary = g.auctions.st().works
+	if not all.has(str(i)):
+		all[str(i)] = {"have": [], "on": []}
+	var w: Dictionary = all[str(i)]
+	for k in keys:
+		if not w.have.has(k):
+			w.have.append(k)
+			if w.on.size() < WORKS_ON:
+				w.on.append(k)
+
+## Switch one on or off. Returns false when there is no room.
+func set_works(i: int, key: String, on: bool) -> bool:
+	var w := works_of(g.S, i)
+	if not w.have.has(key) or w.on.has(key) == on or on and w.on.size() >= WORKS_ON:
+		return false
+	if on:
+		w.on.append(key)
+	else:
+		w.on.erase(key)
+	g.ship.compute()
+	return true
 
 func paint_price(i: int, key: String) -> float:
 	var h: Dictionary = g.db.hull(i)
@@ -370,6 +436,8 @@ func strip(i: int):
 	for k in paints_owned(i):
 		if paint_def(str(k)).has("model") and g.get("auctions") != null:
 			g.auctions.st().one[str(k)] = ""
+	if g.get("auctions") != null:
+		g.auctions.st().works.erase(str(i))
 	Ups.strip(g.S, i)
 	for k in ["paint", "paints", "mods"]:
 		if g.S.has(k):
