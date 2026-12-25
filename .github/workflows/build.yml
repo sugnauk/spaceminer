@@ -108,8 +108,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Windows, preset: Windows Desktop, file: windows/GalaxyAtLarge.exe }
-          - { name: Linux, preset: Linux, file: linux/GalaxyAtLarge.x86_64 }
+          - { name: Windows, preset: Windows Desktop, file: windows/InterstellarContractor.exe }
+          - { name: Linux, preset: Linux, file: linux/InterstellarContractor.x86_64 }
           - { name: Web, preset: Web, file: web/index.html }
     steps:
       - uses: actions/checkout@v4
@@ -136,7 +136,7 @@ jobs:
           touch godot/build/web/.nojekyll
       - uses: actions/upload-artifact@v4
         with:
-          name: GalaxyAtLarge-Godot-${{ matrix.name }}
+          name: InterstellarContractor-Godot-${{ matrix.name }}
           path: godot/build/${{ matrix.name == 'Web' && 'web' || matrix.name == 'Linux' && 'linux' || 'windows' }}/
           if-no-files-found: error
 

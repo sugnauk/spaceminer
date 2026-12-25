@@ -386,10 +386,10 @@ func run():
 		ran += await run_suite(e[0], e[1], timings)
 	var ms := Time.get_ticks_msec() - t0
 	if failures.is_empty():
-		print("Galaxy at Large tests: %d checks passed in %d ms (%d suites)" % [passed, ms, ran])
+		print("Interstellar Contractor tests: %d checks passed in %d ms (%d suites)" % [passed, ms, ran])
 		g.get_tree().quit(0)
 	else:
-		print("Galaxy at Large tests: %d passed, %d FAILED" % [passed, failures.size()])
+		print("Interstellar Contractor tests: %d passed, %d FAILED" % [passed, failures.size()])
 		for f in failures:
 			print("  - " + f)
 		g.get_tree().quit(1)

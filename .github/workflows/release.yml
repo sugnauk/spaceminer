@@ -75,5 +75,5 @@ jobs:
             echo "::error::Could not push v$VER to main: nothing was tagged or published"
             exit 1
           fi
-          gh release create "v$VER" --title "Galaxy at Large v$VER" --notes-file release_notes.md
+          gh release create "v$VER" --title "Interstellar Contractor v$VER" --notes-file release_notes.md
           gh workflow run pages.yml --ref main

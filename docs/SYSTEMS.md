@@ -2,7 +2,7 @@
 
 The full per-system notes. Search it (`grep -i <word>`) instead of reading it whole. Which file does what: `docs/MAP.md`. One entry a line, so two pull requests rarely touch the same line.
 
-Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Keep it current alongside CLAUDE.md when you add or move a system.
+Interstellar Contractor (repo `spaceminer`, old names Galaxy at Large and Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Keep it current alongside CLAUDE.md when you add or move a system.
 
 ## Layout
 

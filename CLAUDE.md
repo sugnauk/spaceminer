@@ -1,6 +1,6 @@
 # CLAUDE.md: codebase map
 
-Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Every session loads this file, so keep it under 8 KB. Look things up, don't read the docs whole:
+Interstellar Contractor (repo `spaceminer`, old names Galaxy at Large and Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Every session loads this file, so keep it under 8 KB. Look things up, don't read the docs whole:
 
 - `grep -i <word> docs/MAP.md`: which file, art kit or screenshot script does it. One line each.
 - `grep -i <word> docs/SYSTEMS.md`: how a system works (save keys, hooks, traps, how to add one).
