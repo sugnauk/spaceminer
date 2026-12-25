@@ -966,6 +966,7 @@ func _process(dt: float):
 	if launch >= 0.0 and fly == null:
 		var was := launch
 		launch += dt / launch_t
+		g.audio.ship.fly(0.08)              # lit and waiting for the door
 		if not external and bay < doors.size() and not doors[bay].open() and not g.smoke:
 			launch = minf(launch, 0.3)      # lifted off, engines up, waiting on the door
 		if was < 0.62 and launch >= 0.62 and bay < doors.size():
@@ -1157,7 +1158,7 @@ func step_cut(dt: float):
 		var people: Array = [player.p] + comers
 		if mates != null:
 			people.append_array(mates.folk.map(func(b): return b.p))
-		ship.way.step(dt, comers, people, not aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.way.step(dt, comers, people, not aboard, g.smoke, g.audio.ship.ramp.bind(ship.maker))
 	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy()))
 	cut.step(dt, open)
 
@@ -1547,6 +1548,7 @@ func start_launch():
 		g.hold.seen = {}                # next dock starts a fresh count
 	baked_scale = Vector2.ZERO          # the cutaway deck goes with the ship
 	g.audio.play("tick", Vector2.ZERO)
+	g.audio.ship.start()                # she lights while the door opens
 	if g.smoke:
 		launch = 1.0
 

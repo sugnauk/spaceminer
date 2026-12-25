@@ -74,7 +74,17 @@ def norm(x, peak=0.85):
     m = np.max(np.abs(x)) or 1
     return x / m * peak
 
+# Made from real recordings since the sound revamp (tools/sound_out.py): the
+# versions in here are no longer written.
+REPLACED = set("""bolt engine_loop engine_atlas engine_corvane engine_helix engine_optimus engine_umbra engine_wartech
+foe_dmr foe_light foe_rifle foe_shotgun foe_smg gun_dmr gun_heavy gun_light gun_lmg gun_plasma gun_rail gun_rifle
+gun_shotgun gun_smg gun_thump hit_hull hit_shield hit_take mag_in mag_out pump ship_break sw_cannon sw_distort
+sw_enemy sw_laser sw_rail sw_scatter""".split())
+
+
 def write_wav(name, x):
+    if name in REPLACED:
+        return
     os.makedirs(os.path.join(ROOT, "sfx"), exist_ok=True)
     x = np.clip(x, -1, 1)
     data = (x * 32767).astype("<i2").tobytes()

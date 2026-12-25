@@ -243,6 +243,20 @@ def foot_bolt(r, i):
     return deck(mix(0.5, (src("rack"), 0, 1)), 0.14, 0.55, -3)
 
 
+def far(name):
+    """The same gun in somebody else's hands: across the room, highs worn off."""
+    def run():
+        x = lowpass(OUT[name](), 3400, 1)
+        r = place(x, 0.5, 0.9, 0.013, 2600, 0.15, 170, 5)
+        return level(fades(r, 0.0003, 0.06), -17.5, 0.25)
+    return run
+
+
+for _k, _o in (("light", "pistol"), ("smg", "smg"), ("rifle", "rifle"), ("shotgun", "shotgun"), ("dmr", "dmr")):
+    for _i in (1, 2):
+        OUT["foe_%s_%d" % (_k, _i)] = far("foot_%s_%d" % (_o, _i))
+
+
 # ----------------------------------------------------------------- ship guns
 @make(-12.5, 3)
 def ship_cannon(r, i):
@@ -277,22 +291,6 @@ def ship_distort(r, i):
     return hull(lowpass(x, 9000, 1), 0.26, 0.6, 2600, 3)
 
 
-@make(-13, 1, 0.5)
-def ship_missile(r, i):
-    """Clamp lets go, the ejector kicks it off the rail, the motor lights and
-    it is gone ahead of you."""
-    d = 2.6; n = int(SR * d); t = ts(d)[:n]
-    roar = loop(src("burn"), n, 1.25 - 0.5 * np.clip(t / 1.8, 0, 1), r)
-    gas = loop(src("gas"), n, 1.0 - 0.45 * np.clip(t / 1.8, 0, 1), r)
-    up = np.clip(t / 0.05, 0, 1) * np.exp(-np.maximum(t - 0.25, 0) / 0.55)
-    flame = drive(unit(roar) * 0.8 + unit(gas) * 0.55, 2.2) * up[:, None]
-    near = np.exp(-np.maximum(t - 0.2, 0) / 0.35)[:, None]
-    flame = flame * near + lowpass(flame, 900) * (1 - near)
-    x = mix(d + 0.3, (steel("breech", 0.75), 0, 0.3), (steel("plate_a", 0.8, 0.05, 0.06), 0.03, 0.3), (cut(play(src("hiss"), 0.8), 0.06, 0.05), 0.035, 0.3),
-            (shot("m12_a", 0.5, 0.06, 0.12, 2, 3, -4), 0.16, 0.65), (thump(95, 40, 0.5, 0.14), 0.16, 0.6), (cut(play(src("rocket"), 0.8), 0.5, 0.2), 0.16, 0.6), (flame, 0.165, 0.75))
-    return hull(x, 0.22, 1.0, 1900, 3)
-
-
 # --------------------------------------------------------------------- hits
 @make(-15.5, 3)
 def hit_shield(r, i):
@@ -320,13 +318,12 @@ def hit_hull(r, i):
 
 @make(-11.5, 3, 0.35)
 def hit_take(r, i):
-    """A round into the hull you are sitting in. Mostly a blow in the chest,
-    then the frame ringing and loose things coming down."""
-    p = (1, 1.06, 0.94)[i]
-    x = mix(1.3, (shot("daly_a", 0.5 * p, 0.05, 0.09, 2.6, 3, -3), 0, 0.8), (steel(("plate_b", "plate_c", "plate_a")[i], 0.55 * p, 0.09, 0.14), 0, 0.8), (thump(90, 36, 0.45, 0.12), 0, 0.8),
-            (steel(("slam", "breech", "sheet")[i], 0.5 * p, 0.1, 0.12), 0.006, 0.45), (steel("groan", 0.6 * p, 0.25, 0.2), 0.05, 0.16),
-            (steel("debris", 0.85 * p, 0.35, 0.2), 0.16, 0.13), (steel("rattle", 0.8, 0.2, 0.2), 0.1, 0.07))
-    return hull(x, 0.45, 1.3, 1500, 6)
+    """The same round into plating as hit_hull, but yours: right behind the
+    seat, so it is lower, harder, and the cabin rings with it."""
+    p = (0.8, 0.85, 0.75)[i]
+    x = mix(1.0, (steel(("plate_a", "plate_b", "plate_c")[i], 0.85 * p, 0.06, 0.11), 0, 0.85), (shot("mosin_a", 0.75 * p, 0.014, 0.025, 2.6), 0, 0.65),
+            (steel(("sheet", "slam", "sheet")[i], 0.75 * p, 0.06, 0.1), 0.003, 0.55), (thump(115, 44, 0.3, 0.075), 0, 0.6), (steel("debris", 0.95 * p, 0.18, 0.15), 0.05, 0.15))
+    return hull(x, 0.4, 0.95, 2100, 4)
 
 
 # ------------------------------------------------------------- moving parts
@@ -368,22 +365,25 @@ def run(k, d, r, up=0.18):
 
 
 def gear(kit, r):
-    """Landing gear: doors unlock and swing, legs run out, feet lock."""
-    k = KIT[kit]; l = k["len"]; d = 2.1 * l
+    """Landing gear: doors unlock and swing, legs run out, feet lock. As long as
+    the legs take in the game (stations/bay_fly.gd GEAR_T)."""
+    k = KIT[kit]; d = 1.52; l = d / 2.1
     return hull(mix(d + 0.8, (unlock(k), 0, 0.55), (run(k, 0.55 * l, r, 0.1), 0.06, 0.3), (steel(k["plate"], k["pp"] * 1.15, 0.05, 0.06), 0.6 * l, 0.35),
                     (run(k, 1.35 * l, r), 0.68 * l, 0.42), (wind(0.7, r, 0.02, 0.16), d - 0.09, 0.14), (lock(k, r), d - 0.06, 1.0)), 0.28, 0.8, k["bright"])
 
 
 def ramp(kit, r):
-    """The way in: the seal lets go, the ramp comes down, it meets the deck."""
-    k = KIT[kit]; l = k["len"]; d = 2.7 * l
+    """The way in: the seal lets go, the ramp comes down, it meets the deck.
+    (audio.gd plays it a little faster or slower to fit the maker's ramp.)"""
+    k = KIT[kit]; d = 1.65; l = d / 2.7
     return hull(mix(d + 0.9, (unlock(k), 0, 0.5), (wind(0.9, r, 0.02, 0.28 * l), 0.08, 0.36), (run(k, d - 0.35, r, 0.3), 0.32, 0.4), (motor("roller", d - 0.5, 0.8, r, 0.3), 0.4, 0.12),
                     (lock(k, r, 1.5), d - 0.05, 1.0), (wind(0.5, r, 0.02, 0.12, 0.8), d + 0.12, 0.14)), 0.3, 1.0, k["bright"])
 
 
 def wings(kit, r):
-    """Wings swinging out for flight, and locking: two bolts, left and right."""
-    k = KIT[kit]; l = k["len"]; d = 1.6 * l
+    """Wings swinging out for flight, and locking: two bolts, left and
+    right (bay_fly.gd WINGS_T)."""
+    k = KIT[kit]; d = 0.95
     x = mix(d + 0.9, (unlock(k), 0, 0.5), (run(k, d - 0.08, r), 0.06, 0.45), (lock(k, r), d - 0.06, 0.85), (lock(k, r), d + 0.05, 0.65))
     if kit != "soft":
         teeth = motor("ratchet", d - 0.25, 0.75 if kit == "sharp" else 0.42, r, 0.25, 0.2, 0.3)
@@ -422,7 +422,7 @@ def part_missile(r, i):
     return hull(x, 0.28, 0.8, 2200)
 
 
-# ------------------------------------- three to choose from (Angus, round 3)
+# ------------------------------------------------- missile and scattergun
 def roar(d, r, power, speed, grains=("m12_a", "mosin_a", "arisaka")):
     """A rocket motor. What makes one sound like tearing cloth is thousands of
     small shocks on top of each other, so that is how it is built: hundreds of
@@ -452,26 +452,25 @@ def burn(d, r, rise, start, tau):
     return away(drive(unit(x), 2.4), start, tau)
 
 
-@make(-13, 1, 0.5)
-def ship_missile_a(r, i):
-    """Lights while still on the rail: a bang and a tearing roar straight away."""
-    x = mix(2.9, (shot("arisaka", 0.55, 0.06, 0.1, 2.6, 2), 0, 0.8), (steel("plate_a", 0.75, 0.05, 0.06), 0, 0.3), (thump(95, 38, 0.5, 0.14), 0, 0.6), (burn(2.3, r, 0.03, 0.28, 0.42), 0.012, 0.95))
-    return hull(x, 0.2, 1.0, 2400, 4)
-
-
-@make(-13, 1, 0.5)
-def ship_missile_b(r, i):
-    """Pushed out cold, a held breath, then the motor lights ahead of you."""
-    x = mix(3.2, (steel("breech", 0.6), 0, 0.5), (steel("knock_c", 0.8), 0.02, 0.5), (cut(play(src("hiss"), 0.75), 0.05, 0.06), 0.03, 0.35), (thump(110, 45, 0.3, 0.07), 0.02, 0.4),
-            (shot("arisaka", 0.48, 0.07, 0.12, 2.6, 2), 0.36, 0.85), (thump(90, 36, 0.6, 0.16), 0.36, 0.6), (burn(2.3, r, 0.05, 0.34, 0.5), 0.37, 0.95))
-    return hull(x, 0.22, 1.1, 2200, 4)
-
-
-@make(-13, 1, 0.4)
-def ship_missile_c(r, i):
-    """Small and fast: a crack and a rush past the canopy, gone in a second."""
-    x = mix(1.7, (shot("mosin_a", 0.8, 0.03, 0.05, 2.6), 0, 0.7), (steel("ar_bolt", 0.7), 0, 0.25), (thump(120, 48, 0.3, 0.08), 0, 0.45), (burn(1.2, r, 0.015, 0.14, 0.2), 0.006, 0.9), (away(play(src("fly"), 1.15), 0.2, 0.3), 0.02, 0.5))
-    return hull(x, 0.18, 0.8, 2800, 4)
+@make(-12.5, 1, 0.5)
+def ship_missile(r, i):
+    """It shoots off: thrown from the rail with a thump, the motor cracks alight
+    a blink later at full blast, and it streaks away, falling in pitch, the
+    brightness going first."""
+    lit, d = 0.075, 2.6
+    n = int(SR * d); t = ts(d)[:n]
+    # what flies: the burn, played at the speed that a thing leaving you has
+    raw = unit(roar(d * 1.7, r, lambda u: 1.0, lambda u: 1.0))
+    raw = raw + 0.5 * unit(loop(src("crackle"), len(raw), 0.8, r))
+    fly = play(raw, 0.62 + 0.95 * np.exp(-t / 0.34))[:n]
+    t = t[:len(fly)]
+    fly = drive(unit(fly), 3.0) * (np.minimum(t / 0.012, 1) * (0.42 + 0.58 * np.exp(-t / 0.13)))[:, None]
+    fly = away(fly, 0.16, 0.4, 420)
+    # the streak: a band of torn gas dropping fast as it goes
+    streak = paint(1.5, lambda q, f: bell(1, 0.55)(f / (420 + 4600 * np.exp(-q / 0.2))) * np.minimum(q / 0.02, 1) * np.exp(-q / 0.3), r, 0.8)
+    x = mix(2.9, (steel("breech", 0.8, 0.05, 0.04), 0, 0.35), (thump(120, 42, 0.4, 0.09), 0, 0.75), (shot("m12_a", 0.6, 0.04, 0.05, 2.2, 3), 0, 0.5),
+            (shot("arisaka", 0.7, 0.05, 0.09, 3.0, 2, 2), lit, 0.95), (thump(88, 34, 0.7, 0.2), lit, 0.7), (fly, lit, 1.0), (streak, lit, 0.6))
+    return hull(x, 0.16, 1.0, 2800, 5)
 
 
 def barrels(r, names, rate, gap, spread=0.7, push=2.4):
@@ -484,54 +483,12 @@ def barrels(r, names, rate, gap, spread=0.7, push=2.4):
     return drive(unit(x), 1.6)
 
 
-@make(-12.5, 2)
-def ship_scatter_a(r, i):
-    """Six barrels in a ripple: brrap, all inside a twentieth of a second."""
-    x = mix(1.0, (barrels(r, ("daly_a", "nova_b", "m12_a"), 0.8, 0.011), 0, 1), (thump(105, 42, 0.3, 0.08), 0.004, 0.55), (steel("breech", 0.6), 0.27, 0.2), (steel("ak_bolt", 0.55), 0.34, 0.16))
-    return hull(x, 0.28, 0.8, 2400, 6)
-
-
 @make(-12, 2)
-def ship_scatter_b(r, i):
+def ship_scatter(r, i):
     """All six in the same instant: one huge flat slam."""
     x = mix(1.2, (barrels(r, ("daly_a", "arisaka", "nova_b"), 0.58, 0.0015, 0.9, 3), 0, 1), (cut(play(src("flak"), 0.85), 0.1, 0.12), 0, 0.45), (thump(95, 36, 0.4, 0.11), 0, 0.7), (steel("plate_a", 0.6, 0.06, 0.08), 0.01, 0.3),
             (steel("breech", 0.48), 0.33, 0.24))
     return hull(x, 0.34, 1.0, 1900, 6)
-
-
-@make(-12.5, 2)
-def ship_scatter_c(r, i):
-    """A tight blast and a spray of shot, then the action cycles like a pump."""
-    x = mix(1.0, (barrels(r, ("nova_b", "ar_a", "daly_a"), 0.95, 0.004, 0.8), 0, 1), (thump(115, 48, 0.24, 0.06), 0, 0.5), (cut(play(src("crackle"), 0.9), 0.03, 0.06), 0.012, 0.25), (play(src("pump_action"), 0.72), 0.16, 0.3))
-    return hull(x, 0.26, 0.7, 2800, 6)
-
-
-@make(-12, 3, 0.35)
-def hit_take_a(r, i):
-    """A hard knock: something solid hits the plating right behind the seat."""
-    p = (1, 1.07, 0.93)[i]
-    x = mix(0.9, (drive(unit(steel(("knock_a", "knock_b", "knock_c")[i], 0.7 * p, 0.05, 0.07)), 2.5), 0, 1), (steel("sheet", 0.62 * p, 0.05, 0.08), 0.002, 0.5), (shot("mosin_a", 0.7 * p, 0.012, 0.02, 2.4), 0, 0.5),
-            (thump(120, 48, 0.2, 0.05), 0, 0.5), (steel("toolbox", 0.9, 0.15, 0.12), 0.07, 0.14))
-    return hull(x, 0.25, 0.6, 2300, 5)
-
-
-@make(-12, 3, 0.4)
-def hit_take_b(r, i):
-    """Felt more than heard: a dull boom through the frame, the cabin shakes,
-    and the structure groans as it settles."""
-    p = (1, 1.07, 0.93)[i]
-    x = mix(1.7, (lowpass(shot("arisaka", 0.36 * p, 0.08, 0.12, 2.6, 3), 1100, 1), 0, 0.9), (steel("big_thump", 0.75 * p, 0.12, 0.15), 0, 0.6), (thump(82, 34, 0.5, 0.14), 0, 0.7), (steel("knock_c", 0.5 * p, 0.08, 0.1), 0.004, 0.35),
-            (steel("rattle", 0.7, 0.3, 0.15), 0.05, 0.16), (cut(play(src("groan"), 0.5 * p), 0.7, 0.2), 0.22, 0.26))
-    return hull(x, 0.4, 1.2, 1300, 4)
-
-
-@make(-12, 3, 0.35)
-def hit_take_c(r, i):
-    """It goes through: a crack, metal tearing, air whistling out, bits landing."""
-    p = (1, 1.07, 0.93)[i]
-    x = mix(1.4, (shot("tikka_a", 0.75 * p, 0.02, 0.035, 3), 0, 0.85), (drive(unit(steel("sheet", 0.5 * p, 0.07, 0.09)), 2), 0.003, 0.65), (steel("knock_a", 0.6 * p), 0, 0.5), (thump(110, 42, 0.26, 0.07), 0, 0.5),
-            (steel("crackle", 0.6 * p, 0.03, 0.05), 0.012, 0.25), (wind(0.9, r, 0.03, 0.22, 0.9), 0.05, 0.17), (steel("debris", 0.9 * p, 0.4, 0.2), 0.13, 0.2))
-    return hull(x, 0.28, 0.8, 2500, 4)
 
 
 if __name__ == "__main__":
