@@ -382,7 +382,28 @@ def turbot_deck():
     d.put(w & (n > 0.98), "rust2")
     d.grate(d.area(5.4, 22.55, 23.6, 22.95) & w, "steel2", "dark", 4)
     hold(d, rooms(at, "cargo"), 23, 26, ((8, 24, 5, 2), (16, 24, 5, 2)), "hdeck2", "dark", "teal2", 413)
+    for x, y in ((12.5, 10), (12.5, 13), (26.5, 13), (14.5, 19), (14.5, 23)):   # a mat either side of every door
+        q = d.area(x - 0.62, y - 1.0, x + 0.62, y + 1.15)
+        d.put(q, "ochre")
+        d.put(q & (np.abs(d.X - x) > 0.52), "ivory")
+        d.put(q & (np.abs(d.X - x) < 0.44) & (np.mod(d.Y - y + np.abs(d.X - x) * 0.8, 0.5) < 0.16), "ivory")
     return d
+
+
+def porch():
+    """Round every door of hers: a bright frame with a lit arrow over it."""
+    m = model(48, 20, 50)
+    for s in (-1, 1):
+        x0, x1 = (9, 20) if s > 0 else (-20, -9)
+        m.box(x0, -7, 0, x1, 8, 42, "ivory")
+        m.box(x0, -8, 0, x1, 9, 5, "rusty")
+        front(m, x0 + 3, x1 - 3, 7, 38, "lamp_amber", proud=1)
+        m.box(x0 + 3, -5, 42, x1 - 3, 6, 43, "lamp_amber")
+    m.box(-20, -7, 36, 20, 8, 46, "rusty")
+    m.box(-21, -8, 45, 21, 9, 47, "ivory")
+    for k in range(6):                                                        # the arrow: this way
+        front(m, -k - 1, k + 1, 38 + k, 39 + k, "lamp_amber", proud=2)
+    return m
 
 
 def scope():
@@ -731,7 +752,7 @@ PIECES = {
                  "well": lambda: well("gold2", "corv_navy", "lamp_blue"), "part": lambda: part("corv_navy", "gunmetal2", "gold2"),
                  **cots(CRV, ("bark", "ivory", "corv_navy", "gold2", None, 6), ("bark", "ivory", "red2", "gold2", book, 5))},
     "turbot": {"fryer": fryer, "ice": ice, "booth": booth, "drive": drive, "trap": trap, "gate": gate, "gun": prong_gun, "rail": rail, "tank": lobsters,
-               "spuds": spuds, "pots": pots, "spares": spares, "bike": bike, "scope": scope, "smoker": smoker, "cells": cells,
+               "spuds": spuds, "pots": pots, "spares": spares, "bike": bike, "scope": scope, "porch": porch, "smoker": smoker, "cells": cells,
                "well": lambda: well("rusty", "ivory2", "lamp_amber"), "part": lambda: part("ivory2", "teal2", "rusty"),
                **cots(TID, ("wood_warm2", "ivory2", "teal2", "ivory", None, 6), ("wood_warm2", "ivory2", "rusty", "ochre", bear, 7))},
 }

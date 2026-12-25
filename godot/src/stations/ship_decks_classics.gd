@@ -17,7 +17,7 @@ const BERTHS := {}
 ## helm: where the pilot sits [column, first row of the bridge, the bridge's
 ## first and last column]: under the cockpit you see on the hull, wherever that
 ## is. gap: [first column, rows, last column + 1]: open space between two
-## prongs, from the bow back. ways: more hatches in a bulkhead than the one in `doors`.
+## prongs, from the bow back. porch: a lit frame round every door, of this light. ways: more hatches in a bulkhead than the one in `doors`.
 const PLANS := {
 	# the long gun lies down the middle of the ship as far as the bridge, which is
 	# under the tower with a drone bay either side; a ballroom aft of it. One wedge
@@ -89,7 +89,7 @@ const PLANS := {
 		"rooms": [["workdeck", 2, 11], ["workdeck", 2, 10], ["workdeck", 2, 9], ["workdeck", 2, 8], ["workdeck", 2, 7],
 			["bridge", 3, 6, 1], ["hab", 1, 5, 1], ["hab", 3, 4, 1], ["hab", 2, 4], ["workdeck", 2, 4], ["workdeck", 2, 5],
 			["cargo", 1, 6], ["cargo", 2, 8]],
-		"gap": [12, 9, 17],
+		"gap": [12, 9, 17], "porch": GOLD,
 		"doors": {10: 12, 13: 26, 19: 14, 23: 14}, "ways": {13: [12]}, "parts": [[25, 10, 13]],
 		"fit": [
 			["stand", 7, 10.45], ["stand", 8.1, 10.45], ["locker", 9.3, 10.4], ["med_station", 11.2, 10.4],

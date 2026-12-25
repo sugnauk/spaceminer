@@ -663,6 +663,11 @@ func build(_room, fill := 0.5):
 	if way == null:
 		way = Gangway.new(self)
 	way.lay()
+	if drawn.has("porch"):           # a bright frame round every door, and its light on the floor
+		for d in way.doors:
+			props.append(["vx_sk_%s_porch" % hull, d.p, 0.0, 0.0, d.p.y + 1.0])
+			glows.append([d.p + Vector2(0, 14), T * 1.5, drawn.porch, 1.1])
+			glows.append([d.p - Vector2(0, 16), T * 1.3, drawn.porch, 0.8])
 	for r in hatches:
 		var kind: String = rows[r][2]
 		var prev: String = rows[r - 1][2]
