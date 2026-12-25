@@ -144,6 +144,8 @@ const TALK := {
 const STORY_TALK := {
 	"works_public": [["The old yard at the Works mends anybody now.", "Got my tug done there. They even swept the hold."]],
 	"works_private": [["Somebody has the old yard running again.", "For their own ships. I knocked. Nobody came."]],
+	"trade_public": [["The Trade House is weighing ore again. Anybody's.", "Mine came out four kilos heavier than I thought. She paid for the four kilos."]],
+	"trade_private": [["Boats with a blue stripe, going by all day. Full ones.", "All for one pilot's base. I counted eleven."]],
 	"air_logged": [["Customs says a freelancer handed them the dead ship's log.", "Handed it over? Just like that?"]],
 	"air_clans": [["The dead ship's log went to the Clans, not to customs.", "Good. Now somebody will read it."]],
 	"roake_jailed": [["Sela Roake's in a cell. That pilot called it in.", "She had it coming. Maybe."]],

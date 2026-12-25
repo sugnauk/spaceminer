@@ -1,7 +1,7 @@
-"""The eight stations of the old freight line from space, shut and open.
+"""The stations of the old freight line from space, shut and open.
 Built on warbases.py's Mother, but smaller: each has to stay under 40 MB of
 graphics memory (width x height x layers x 4 bytes), for phones.
-    python3 line_stations.py [works works_slip works_round works_frame] [--shut | --open]
+    python3 line_stations.py [works trade works_slip works_round works_frame] [--shut | --open]
 
 vx_line_<name>_<shut|open>_0..n   the pieces, harbour mouth at +x
 vx_line_<name>_<shut|open>.json   harbour, solid parts, lights
@@ -509,7 +509,158 @@ def works(state, cut=False):
     return b
 
 
-ALL = {"works": works, "works_slip": works_slip, "works_round": works_round, "works_frame": works_frame}
+# ---------------------------------------------------------- The Trade House
+
+ORES = ["rusty", "copper", "teal", "gold2", "ter_rego2", "blue2", "brass", "rock_metal"]
+
+
+def silo(b, cx, cy, r, z0, z1, ore, lit=True):
+    """A storage silo: plated drum, hoops, a coned cap with a hatch, a band in the colour of its ore."""
+    x, y = b.x, b.y
+    d = np.hypot(x - cx, y - cy)
+    a = np.arctan2(y - cy, x - cx)
+    m = d < r
+    b.slab(d < r + 3, z0 - 2, z0 + 3, "gunmetal", rim="steel2")
+    b.slab(m, z0 + 3, z1, "ter_conc")
+    side = m & (d > r - 1.3)
+    b.g[side & (np.mod(a * r, 9) < 1), z0 + 3:z1] = V.M["steel2"]
+    for z in range(z0 + 10, z1 - 12, 9):
+        b.g[side, z:z + 1] = V.M["gunmetal"]
+    b.g[side, z1 - 11:z1 - 5] = V.M[ore]
+    b.g[side, z1 - 3:z1 - 1] = V.M["blue"]
+    b.raise_to(m, z1 - 1, z1 + (r - d) * 0.42, "ter_conc2")
+    b.top(m & (d > r - 2), "white2")
+    b.top(m & (np.mod(a * 8 / np.pi, 2) < 0.16) & (d < r - 2), "steel2")
+    b.top((d < r * 0.72) & (d > r * 0.72 - 2.2), ore)
+    b.slab(d < 5.5, z1 + r * 0.42 - 3, z1 + r * 0.42 + 3, "steel2", rim="hazard")
+    # a stair round the drum
+    if lit:
+        b.top(m & (d > r - 2) & (np.mod(a * r, 14) < 1.2), "lamp_amber")
+
+
+def gallery(b, p, q, w, z0, z1, mat="ter_conc2"):
+    """An enclosed belt on trestles from p to q, climbing z0 to z1."""
+    x, y = b.x, b.y
+    vx, vy = q[0] - p[0], q[1] - p[1]
+    n = np.hypot(vx, vy)
+    u = ((x - p[0]) * vx + (y - p[1]) * vy) / n
+    v = np.abs((x - p[0]) * vy - (y - p[1]) * vx) / n
+    m = (u > 0) & (u < n) & (v < w)
+    zz = z0 + (z1 - z0) * np.clip(u / n, 0, 1)
+    gz = np.arange(b.g.shape[2])[None, :]
+    legs = m & (np.mod(u, 30) < 3) & (v > w - 2)
+    i, j = np.nonzero(legs)
+    c = b.g[i, j]; c[(gz >= 5) & (gz < zz[i, j][:, None]) & (c == 0)] = V.M["steel2"]; b.g[i, j] = c
+    i, j = np.nonzero(m)
+    c = b.g[i, j]; lo = zz[i, j][:, None]
+    c[(gz >= lo) & (gz < lo + 8)] = V.M[mat]
+    c[(gz >= lo + 3) & (gz < lo + 5) & (np.mod(u[i, j], 8) < 4)[:, None]] = V.M["window"]
+    b.g[i, j] = c
+    top = m & (b.h() <= zz + 9)
+    b.top(top & (v < w), "steel2")
+    b.top(top & (v < 1.6), "blue")
+    b.top(top & (np.mod(u, 10) < 1), "gunmetal")
+
+
+def hull(b, a0, a1, yy, q, z, skin="white2"):
+    x, y = b.x, b.y
+    w = np.sqrt(np.clip(1 - ((y - yy) / q) ** 2, 0, 1))
+    e = np.clip(np.minimum(x - a0, a1 - x) / 7.0, 0, 1)
+    m = (np.abs(y - yy) < q * np.sqrt(np.clip(1 - (1 - e) ** 2, 0, 1))) & (x > a0) & (x < a1)
+    b.raise_to(m, max(2, z - q), z + q * w * np.sqrt(np.clip(e, 0.1, 1)), skin)
+    b.top(m & (np.mod(x - a0, 13) < 1.4), "steel2")
+    b.top(m & (np.abs(y - yy - 3) < 1.6), "blue")
+    b.top(m & (np.abs(y - yy + q * 0.55) < 1.4) & (np.mod(x - a0, 13) > 4) & (np.mod(x - a0, 13) < 10), "window")
+
+
+def berth(b, x0, x1, dy, half, px):
+    x, y = b.x, b.y
+    dk = b.rect(x0, x1, dy - half, dy + half)
+    b.g[dk] = 0
+    b.slab(dk, 4, 9, "gunmetal", top="hdeck2")
+    b.plates(dk, "hdeck3", "gunmetal2", 17, 13)
+    v = np.abs(y - dy)
+    b.top(dk & (v < 0.8) & (np.mod(x, 14) < 8), "lamp_white")
+    b.top(dk & (np.abs(v - half + 2) < 1) & (np.mod(x, 10) < 4), "lamp_blue")
+    b.pad(px, dy, 27, 9, "hdeck", "hazard", "lamp_white")
+    b.top(dk & (x > x1 - 6), "hazard")
+    b.top(dk & (x > x1 - 6) & (np.mod(y + 300, 8) < 4), "hazard_k")
+
+
+def trade(state, cut=False):
+    """The Trade House, an ore terminal: eight great silos in two rows, belts
+    over their tops, a round stockpile at the head and loading arms over the
+    berth. Cut, what stands on its deck is left to line_decks.py."""
+    b = Line(821, sy=276)
+    x, y = b.x, b.y
+    dy, half = -56.0, 40
+    base = b.rect(-92, 204, -12, 92) & (x - y < 206) & (x + y < 282)
+    b.body(base, 16)
+    berth(b, -92, 214, dy, half, 178)
+    b.girder((-92, dy - half - 6), (214, dy - half - 6), 6, 5, 14, "ter_conc2", "lamp_amber")
+    b.top(b.rect(-92, 214, dy - half - 7.2, dy - half - 4.8), "blue")
+    # silos, back row taller
+    k = 0
+    for row, (yy, z) in enumerate(((66, 54), (18, 44))):
+        for i in () if cut else range(4):
+            silo(b, -60 + i * 50 + row * 6, yy, 22, 16, z - (i % 2) * 3, ORES[k]); k += 1
+    # belts between the rows and up from the pile
+    if not cut:
+        gallery(b, (-88, 42), (176, 42), 5, 63, 63.5)
+        for k in range(4):                       # vents: a piece whose top is flat draws it in shade
+            b.slab(b.rect(-72 + k * 62, -66 + k * 62, 38.5, 41), 70, 76, "steel2", rim="hazard")
+    for i in () if cut else range(4):
+        gallery(b, (-60 + i * 50, 42), (-60 + i * 50, 58), 3.4, 63, 60)
+        gallery(b, (-54 + i * 50, 40), (-54 + i * 50, 24), 3.4, 62, 53)
+    # the stockpile: a round pit with ore heaped in a crescent, and the boom that works it
+    cx, cy = -160.0, 26.0
+    d = np.hypot(x - cx, y - cy); a = np.arctan2(y - cy, x - cx)
+    b.slab(d < 64, 4, 14, "gunmetal", rim="steel2")
+    b.slab(d < 60, 12, 18, "ter_conc2", rim="steel")
+    b.slab((d < 60) & (d > 54), 16, 26, "ter_conc", rim="blue")
+    b.top((d < 60) & (d > 54) & (np.mod(a * 30 / np.pi, 2) < 0.3), "lamp_amber")
+    n = smooth(b.rng, x.shape, 12, 3)
+    ring = np.clip(1 - np.abs(d - 33) / 20, 0, 1)
+    ends = np.clip((np.pi - np.abs(np.angle(np.exp(1j * (a - 2.6)))) - 0.55) * 2.2, 0, 1)
+    pile = ring * ends * (0 if cut else 30) * (0.8 + n * 0.45)
+    q = (d < 54) & (pile > 1.5)
+    b.raise_to(q, 17, 18 + pile, "rust2")
+    b.top(q & (n > 0.5), "rusty"); b.top(q & (n > 0.62), "copper"); b.top(q & (n < 0.38), "rock2")
+    if not cut:
+        b.slab(d < 9, 17, 58, "steel2", rim="hazard"); b.slab(d < 12, 50, 60, "ter_conc", rim="blue")
+        an = 2.2
+        b.girder((cx, cy), (cx + np.cos(an) * 50, cy + np.sin(an) * 50), 4.5, 52, 57, "ochre", "lamp_amber")
+        b.girder((cx, cy), (cx + np.cos(-1.9) * 46, cy + np.sin(-1.9) * 46), 4.5, 48, 53, "ochre", "lamp_amber")
+        gallery(b, (cx + 8, cy + 4), (-84, 42), 5, 50, 63)
+    if not cut:
+        b.boxes(124, 164, -4, 34, 16, 0.85, 2)
+    b.shed(124, 160, 58, 86, 16, 30, teeth=3)
+    # transfer tower at the far end, spouts out over the ship
+    b.shed(168, 200, 24, 62, 16, 72)
+    b.tower(178, -2, 16, 58, 8)
+    for cx2 in () if cut else (-58, 2, 62, 112):
+        b.slab(b.rect(cx2 - 7, cx2 + 7, -12, -1), 9, 46, "steel2", rim="hazard")
+        b.girder((cx2, 2), (cx2, dy + 6), 4.5, 42, 48, "ochre", "lamp_white")
+        b.slab(b.rect(cx2 - 5, cx2 + 5, dy + 2, dy + 12), 30, 50, "ochre2", rim="hazard_k")
+        b.slab(b.disc(cx2, dy + 7, 3), 22, 30, "dark")
+    pl = b.rect(-214, -100, -112, -44)
+    b.slab(pl, 4, 12, "gunmetal", top="hdeck2", rim="steel2")
+    b.boxes(-210, -102, -108, -46, 12, 0.88, 3)
+    b.slab(b.rect(-172, -148, -50, -30), 6, 14, "steel2")
+    for xx in (-60, 12, 84):
+        b.radiators(xx, xx + 56, -126, -108, 7)
+    b.girder((80, 88), (80, 125), 4, 12, 18, "steel2", "lamp_red")
+    b.slab(b.rect(21, 139, 108, 112), 11, 15, "steel2")
+    b.solar(20, 75, 98, 122, 14)
+    b.solar(85, 140, 98, 122, 14)
+    hull(b, -84, 30, 108, 12, 20); hull(b, -196, -112, 104, 12, 20, "ter_conc")
+    b.slab(b.rect(-40, -30, 88, 100), 12, 24, "steel2"); b.slab(b.rect(-158, -148, 84, 96), 10, 24, "steel2"); b.slab(b.rect(-114, -82, 103, 109), 14, 24, "steel2")
+    b.ports([20, 24], ("ter_conc", "ter_conc2", "steel2"), "window", "window_dim", every=4)
+    b.done("trade", state, (214, 176, dy, half, 9))
+    return b
+
+
+ALL = {"works": works, "trade": trade, "works_slip": works_slip, "works_round": works_round, "works_frame": works_frame}
 
 if __name__ == "__main__":
     names = [a for a in sys.argv[1:] if not a.startswith("--")] or list(ALL)

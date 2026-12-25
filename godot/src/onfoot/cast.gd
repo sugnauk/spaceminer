@@ -25,7 +25,7 @@ const WHO := {
 	"crowe": {"skin": 3, "names": ["Vesna Crowe"]}, "lamplighter": {"skin": 0, "names": ["The Lamplighter"]}, "merriweather": {"skin": 6, "names": ["Elder Joss Merriweather"]},
 	"tarrant": {"skin": 2, "names": ["Guildmaster Hobb Tarrant"]}, "tobin": {"skin": 5, "names": ["Tobin Reeve"]}, "corran": {"skin": 3, "names": ["Gil Corran"]},
 	"halloran": {"skin": 1, "names": ["Superintendent Vance Halloran"]}, "fenn": {"skin": 8, "names": ["Idris Fenn"]}, "shaw": {"skin": 2, "names": ["Brannick Shaw"]},
-	"voll": {"skin": 0, "names": ["Hanne Voll"]}, "lund": {"skin": 4, "names": ["Posy Lund"]}, "morrow": {"skin": 6, "names": ["Dace Morrow"]},
+	"voll": {"skin": 0, "names": ["Hanne Voll"]}, "lund": {"skin": 4, "names": ["Posy Lund"]}, "penrose": {"skin": 1, "names": ["Ida Penrose"]}, "morrow": {"skin": 6, "names": ["Dace Morrow"]},
 	"abara": {"skin": 9, "names": ["Speaker Nell Abara"]}, "quayle": {"skin": 2, "names": ["Hester Quayle"]}, "pip": {"skin": 2, "size": 0.72, "names": ["Pip Quayle"]},
 	"averill": {"skin": 5, "names": ["Hedda Averill"]},
 	"solune": {"oruun": true, "names": ["Envoy Solune"]}, "ilu": {"oruun": true, "size": 0.72, "names": ["Ilu"]},

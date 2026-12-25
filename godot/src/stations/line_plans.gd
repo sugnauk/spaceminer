@@ -5,6 +5,7 @@ extends RefCounted
 ##
 ## plan(id): what lair_plans.gd's plan() gives, and besides
 ## robots: [kind, x, y, facing] at a job, or [kind, x, y, x2, y2] on a round.
+## pours: [x, y, height, how far it falls]: ore running out of a loading arm.
 ## ships: [model, x, y, facing, height, half its length], up on the blocks in the slip.
 
 const Grid := preload("res://src/stations/deck_grid.gd")
@@ -20,13 +21,15 @@ const FIRE := "#ff7a2a"
 const BLUE := "#6fb4ff"
 
 static func plan(id: String) -> Dictionary:
-	var a := Grid.new(80, 40)
-	var p := {"shops": {}, "lifts": [], "marks": [], "lights": [], "sparks": [], "lamps": [], "robots": [], "ships": []}
+	var a := Grid.new(80, 40) if id == "works" else Grid.new(60, 36)
+	var p := {"shops": {}, "lifts": [], "marks": [], "lights": [], "sparks": [], "lamps": [], "robots": [], "ships": [], "pours": []}
 	match id:
+		"trade":
+			_trade(a, p)
 		_:
 			_works(a, p)
 	p["floors"] = [{"id": "deck", "name": str(p.deck), "lv": 1, "crowd": int(p.crowd), "sub": str(p.deck_sub), "grid": a}]
-	p["outside"] = {"model": "vx_cut_line_" + id, "pieces": 5, "piece": 360.0, "at": Vector2(40, 20), "lift": [-27.0], "scale": 1.0}
+	p["outside"] = {"model": "vx_cut_line_" + id, "pieces": 5 if id == "works" else 4, "piece": 360.0, "at": Vector2(a.w, a.h) * 0.5, "lift": [-27.0], "scale": 1.0}
 	return p
 
 ## The Works: the slip with its floor open to space, the forge at its head, and
@@ -66,3 +69,36 @@ static func _works(a, p: Dictionary):
 	p.sparks = [[38.8, 27.2, 40], [26.8, 27.0, 40], [50.2, 24.0, 62]]
 	p.lamps = [[22, 14], [29.6, 14], [36, 14.6], [41, 14.6], [47.6, 14.6], [52.6, 14.6], [59, 15], [64, 15], [17, 18.6], [26, 18.6], [36, 18.6], [46, 18.6], [56, 18.6], [66, 18.6],
 		[22, 29], [34, 29], [46, 29.4], [57, 29], [62.6, 24], [66, 22]]
+
+## The Trade House: the quay with its loading arms, the silos in two rows over
+## it with the belt between them, the stockpile in its round pit, and Ida
+## Penrose's counting house at the far end.
+static func _trade(a, p: Dictionary):
+	a.rect(19, 20, 56, 30, 0, DOCK, "The Quay")
+	a.octagon(2, 6, 19, 23, 5, UP, DARK, "The Stockpile")
+	a.rect(18, 16, 56, 20, UP, PLATE, "The Gallery")
+	a.rect(19, 7, 44, 19, UP, PLATE, "The Silos")
+	a.rect(45, 8, 56, 17, UP, PLATE, "The Counting House")
+	for x in [26, 47]:
+		a.stairs(x, 20, 4, 0, UP)
+	p.deck = "THE TRADE HOUSE"
+	p.deck_sub = "Quay · silos · stockpile · counting house"
+	p.crowd = 9
+	p.lifts = [{"id": "berth", "fl": 0, "x": 53.4, "y": 20.9, "to": -1, "label": "YOUR BERTH", "sign": "▼ YOUR BERTH"}]
+	p.marks = [["heap", 10.5, 14.6],
+		["silo_iron", 22.5, 9.5], ["silo_ice", 28.8, 9.5], ["silo_gold", 35.0, 9.5], ["silo_coal", 41.2, 9.5],
+		["silo_gold", 23.2, 15.6], ["silo_iron", 29.5, 15.6], ["silo_coal", 35.8, 15.6], ["silo_ice", 41.9, 15.6],
+		["belt", 24.0, 12.6], ["belt", 32.0, 12.6], ["belt", 40.0, 12.6],
+		["spout", 22.8, 22.4], ["spout", 33.4, 22.4], ["spout", 38.8, 22.4], ["spout", 44.2, 22.4],
+		["pad", 51.6, 25.4],
+		["wagon", 22.6, 28.6], ["wagon", 27.4, 28.6], ["wagon", 47.0, 28.7], ["loader", 31.0, 28.6],
+		["ledgers", 47.0, 8.6], ["board_2", 52.0, 8.5], ["counter", 52.2, 12.0], ["seats", 46.7, 12.0], ["seats", 47.6, 15.0],
+		["scales", 10.5, 21.4],
+		["crates", 41.4, 28.8], ["crates", 5.4, 20.0]]
+	p.ships = [["vx_ship_leviathan_bare", 37.5, 25.6, PI, 16.0, 175.0]]
+	p.robots = [["smith", 24.8, 27.2, PI * 0.5], ["clerk", 49.0, 10.6, -PI * 0.5], ["smith", 7.2, 21.2, -PI * 0.2],
+		["porter", 28.8, 22.8, 20.6, 25.4], ["porter", 19.5, 18.9, 54.0, 18.9], ["box", 30.0, 19.5, 55.0, 19.5]]
+	p.pours = [[33.4, 23.4, 84, 40], [38.8, 23.4, 84, 40], [44.2, 23.4, 84, 40]]
+	p.lights = [[10.5, 14.0, 120, 330, WHITE, 1.1], [24.0, 12.6, 90, 200, WHITE, 0.8], [32.4, 12.6, 90, 200, WHITE, 0.8], [40.0, 12.6, 90, 200, WHITE, 0.8],
+		[24.0, 24.6, 130, 230, WHITE, 0.8], [36.0, 25.0, 130, 230, WHITE, 0.9], [46.0, 25.0, 130, 220, WHITE, 0.8], [52.2, 10.6, 74, 140, BLUE, 0.7], [47.0, 11.0, 80, 130, WHITE, 0.6]]
+	p.lamps = [[21, 18.4], [28, 18.4], [36, 18.4], [44, 18.4], [52, 18.2], [48.6, 13.4], [54.6, 14.4], [6, 9], [15, 9], [6, 20.4], [15, 20.4], [21, 27], [30, 26.6], [42, 28.6], [51.6, 24], [54.6, 27]]

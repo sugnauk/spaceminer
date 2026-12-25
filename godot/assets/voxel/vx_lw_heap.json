@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_heap",
+ "voxel": 1.5,
+ "w": 174,
+ "h": 158,
+ "pad": 1,
+ "depth": 79,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
