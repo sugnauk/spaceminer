@@ -1207,6 +1207,8 @@ func step_player(wi: int, dt: float, trigger: bool):
 				if d < bd:
 					bd = d
 					best = s
+	if best.is_empty():
+		best = g.life.aim()        # no ship in reach: an animal (space_life.gd)
 	var df = g.get("dogfight")
 	if df != null:
 		df.target_id = int(best.get("id", -1))

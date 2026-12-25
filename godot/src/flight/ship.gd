@@ -353,7 +353,7 @@ func fly(dir: Vector2, dt: float):
 	# you are shooting at) while WASD strafes; a tap of the afterburner
 	# throws the ship sideways (dogfight.gd)
 	var df = g.get("dogfight")
-	var fight: bool = df != null and cruise_k <= 0.0 and not dry and df.in_fight()
+	var fight: bool = df != null and cruise_k <= 0.0 and not dry and (df.in_fight() or g.life.hunting())
 	if fight:
 		var wf = df.want_face()
 		if wf != null:

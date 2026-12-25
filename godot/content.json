@@ -3050,95 +3050,6 @@
      "greens": 1
     },
     "time": 15
-   },
-   {
-    "key": "meal_fishchips",
-    "kind": "meal",
-    "food": "fishchips",
-    "name": "Fish and chips",
-    "desc": "",
-    "tier": 1,
-    "sources": [],
-    "price": 0,
-    "known": true,
-    "mats": {},
-    "loot": {
-     "fish_ice": 2
-    },
-    "ing": {
-     "greens": 1
-    },
-    "time": 12
-   },
-   {
-    "key": "meal_cloudrolls",
-    "kind": "meal",
-    "food": "cloudrolls",
-    "name": "Cloudtop rolls",
-    "desc": "",
-    "tier": 1,
-    "sources": [],
-    "price": 0,
-    "known": true,
-    "mats": {},
-    "loot": {
-     "fish_gas": 2
-    },
-    "ing": {},
-    "time": 12
-   },
-   {
-    "key": "meal_cinderfish",
-    "kind": "meal",
-    "food": "cinderfish",
-    "name": "Blackened cinderfish",
-    "desc": "",
-    "tier": 1,
-    "sources": [],
-    "price": 0,
-    "known": true,
-    "mats": {},
-    "loot": {
-     "fish_hot": 2
-    },
-    "ing": {},
-    "time": 15
-   },
-   {
-    "key": "meal_veilbisque",
-    "kind": "meal",
-    "food": "veilbisque",
-    "name": "Veil bisque",
-    "desc": "",
-    "tier": 1,
-    "sources": [],
-    "price": 0,
-    "known": true,
-    "mats": {},
-    "loot": {
-     "fish_veil": 2
-    },
-    "ing": {
-     "greens": 1
-    },
-    "time": 18
-   },
-   {
-    "key": "meal_gazerpie",
-    "kind": "meal",
-    "food": "gazerpie",
-    "name": "Stargazer pie",
-    "desc": "",
-    "tier": 1,
-    "sources": [],
-    "price": 0,
-    "known": true,
-    "mats": {},
-    "loot": {
-     "fish_wreck": 2
-    },
-    "ing": {},
-    "time": 18
    }
   ],
   "time_value": 8.0,
@@ -11783,6 +11694,76 @@
    "hint": "Ride out a meteor storm."
   },
   {
+   "key": "thr_wild_ice",
+   "cat": "threats",
+   "title": "Animals of the Ringwater",
+   "text": "Frost sprats swim in schools and glass char in pairs, clear enough to read a dial through. The sleet pike hunts them both, and any small ship that sits too close for too long. Pike hide makes good armour.",
+   "hint": "Meet a herd near a frozen or temperate world."
+  },
+  {
+   "key": "thr_wild_gas",
+   "cat": "threats",
+   "title": "Animals of the Cloudtops",
+   "text": "Cloud bream graze where a giant's weather leaks into space. Lantern squid leave a cloud of ink and are gone. Shoot a jet marlin and it will turn round and put its bill through your hull.",
+   "hint": "Meet a herd near a gas giant or a toxic world."
+  },
+  {
+   "key": "thr_wild_hot",
+   "cat": "threats",
+   "title": "Animals of the Emberwater",
+   "text": "Cinder carp and slag crabs live off warm dust and wear it as a shell. A kiln gurnard stokes itself when it is hurt and spits what it has.",
+   "hint": "Meet a herd near a volcanic, desert or metal world."
+  },
+  {
+   "key": "thr_wild_veil",
+   "cat": "threats",
+   "title": "Animals of the Veil",
+   "text": "Silkfins and bell drifters live where space itself is a little wrong. Drifters sting everything round them when touched. Choir eels do the same without being touched.",
+   "hint": "Meet a herd near a crystal, magnetic or anomalous world."
+  },
+  {
+   "key": "thr_wild_wreck",
+   "cat": "threats",
+   "title": "Animals of the dead ships",
+   "text": "Rivet biters eat hull plate, cable gar sleep in the ducts, and the lamplighter hangs a light in the dark for whoever comes to see. Look in debris fields.",
+   "hint": "Meet the herd that lives in a debris field."
+  },
+  {
+   "key": "thr_wild_rime",
+   "cat": "threats",
+   "title": "Old Rime",
+   "text": "A pike that never stopped growing, older than the first station, with ice on its back you could land on. It throws the ice. A giant leaves you be until you shoot it.",
+   "hint": "Find the giant of a cold world."
+  },
+  {
+   "key": "thr_wild_cock",
+   "cat": "threats",
+   "title": "The Weathercock",
+   "text": "Pilots over gas giants steer by it: where it points, the storm goes. When it is angry the lightning comes to where you are, so do not be there.",
+   "hint": "Find the giant of a cloudy world."
+  },
+  {
+   "key": "thr_wild_furnace",
+   "cat": "threats",
+   "title": "Old Furnace",
+   "text": "It swallowed a smelter once, they say, and has kept it lit. It leaves burning coals behind it and does not hurry.",
+   "hint": "Find the giant of a hot world."
+  },
+  {
+   "key": "thr_wild_bride",
+   "cat": "threats",
+   "title": "The Bride",
+   "text": "A long white veil, seen at the edge of crystal worlds. Her rings of light each have one gap. Fly through it.",
+   "hint": "Find the giant of a strange world."
+  },
+  {
+   "key": "thr_wild_master",
+   "cat": "threats",
+   "title": "The Harbourmaster",
+   "text": "It wears what is left of the ships that came to look at its lamp. When its mouth opens, everything goes in. Turn away from it and burn.",
+   "hint": "Find the giant that lives among wrecks."
+  },
+  {
    "key": "thr_reactor",
    "cat": "threats",
    "title": "Reactor breaches",
@@ -12166,13 +12147,6 @@
    "title": "Insurance and the med bay",
    "text": "Lose your ship and the insurer replaces it for a tenth of its price, after a wait. It does not replace anything else: the cargo, what was in the lockers and what you were wearing are gone for good. Your credits and everything at your base are safe. You wake up in the med bay, or in Gravelock if you were wanted enough.",
    "hint": "Lose a ship."
-  },
-  {
-   "key": "guide_fishing",
-   "cat": "guide",
-   "title": "Fishing in space",
-   "text": "There are fish out here, and has anybody asked them why? They keep to five waters: ice rings, the cloudtops of gas giants, the dust of hot worlds, the Veil, and dead ships. A scanner ping finds their shoals. Fly in slowly, cast, and wait: something will come and nose at the lure. Strike when it takes it, not before. Then hold to wind in and let go to give line, and keep the strain in the green. When it runs, let it run. When it breaks to one side, steer to the other. Any station kitchen buys your catch, and your galley cooks it better. The small ones live happily in a tank. Each water also has one fish that everybody has a story about.",
-   "hint": "Land a fish in space."
   }
  ],
  "CODEX_CATS": [

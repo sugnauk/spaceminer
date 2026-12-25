@@ -19,7 +19,6 @@ extends RefCounted
 ##   land     over a planet's or moon's landing zone (landing.gd): lands at
 ##            the default site (landing.default_site())
 ##   haul     loose cargo in drone range: send the loader drones (haul.gd)
-##   fish     in a shoal: cast a line, or pack it up (careers/fishing.gd)
 ##   autopilot a waypoint is set but the autopilot is off: resume it
 ##   seat     parked or on autopilot: get up and walk the ship (aboard.gd)
 ##
@@ -61,8 +60,6 @@ func current() -> Dictionary:
 func _find() -> Dictionary:
 	if _blocked():
 		return {}
-	if g.fishing.fishing():
-		return g.fishing.prompt()
 	var o: Dictionary = g.finale.prompt() if g.get("finale") != null else {}
 	if o.is_empty():
 		o = g.wfinale.prompt()
@@ -86,8 +83,6 @@ func _find() -> Dictionary:
 		o = g.freight.interact()
 	if o.is_empty():
 		o = _haul()
-	if o.is_empty():
-		o = g.fishing.prompt()
 	if o.is_empty():
 		o = _autopilot()
 	if o.is_empty():
@@ -220,7 +215,7 @@ func draw_fx(fx: Node2D):
 	if L != null and not g.title_up():
 		L.beacons.draw_fx(fx)
 	var o := current()
-	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "tow", "land", "haul", "fish"] or g.fishing.fishing():
+	if o.is_empty() or not str(o.kind) in ["dock", "recover", "board", "tow", "land", "haul"]:
 		return
 	# the chip rides under your ship, the same size at every zoom, so it
 	# never hides behind the station or the flight rings

@@ -42,9 +42,9 @@ func fresh():
 	if g.deep.inside():
 		g.deep._go_out("left")    # the giants fought in your ship
 	g.deep.then = Callable()
+	g.life.rng.seed = 90210       # the animals of space: who goes where, what a body gives
+	g.life.clear()
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
-	g.fishing.rng.seed = 90210    # space fishing: who swims where, who bites
-	g.fishing.phase = ""
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
 	g.people.rng.seed = 1003      # rival hunts and freight runs (10.3)
@@ -121,8 +121,8 @@ const GROUPS := {
 	"lake": "res://src/tests/tests_lake.gd",
 	"walk": "res://src/tests/tests_hill.gd",
 	"mining": "res://src/tests/tests_mining.gd",
+	"wildlife": "res://src/tests/tests_space_life.gd",
 	"cargo": "res://src/tests/tests_cargo.gd",
-	"fishing": "res://src/tests/tests_fishing.gd",
 	"freight": "res://src/tests/tests_freight.gd",
 	"boosts": "res://src/tests/tests_boosts.gd",
 	"bosses": "res://src/tests/tests_bosses.gd",

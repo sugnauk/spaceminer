@@ -1,5 +1,5 @@
-"""Space fish: everything that swims in godot/src/careers/fishing.gd, and the
-tackle that catches it. Run from the repo root:
+"""Space fish: the wild animals of space (godot/src/flight/space_life.gd). Run
+from the repo root:
 
     python3 art/voxel/pipeline/space_fish.py [names ...] [--fast] [--sheet out.png]
 
@@ -15,7 +15,7 @@ lengths that overlap in a round joint, so the game bends it as it swims
 A length's manifest says where it belongs: "at", its middle seen from the
 fish's middle, and "hinge", how far along the fish its front joint is, both in
 cells (times "fine" gives voxels). A new fish: a function here, a row in FISH,
-and a row in fishing.gd FISH.
+and a row in space_life_data.gd KINDS.
 """
 import math
 import os
@@ -720,147 +720,9 @@ def crab(pose):
     return g, "fish2", 0.42, 9
 
 
-# ------------------------------------------------------------------- tackle
-
-
-def lure(kind):
-    """What hangs on the end of the line, its eye to the front (+x): each made
-    for its own water."""
-    g, x, y, z = grid(56, 40, 24)
-    c = 12
-    d = z - c
-    rnd = np.random.RandomState(7)
-
-    def ball(at, r, mat, sq=(1, 1, 1)):
-        g[((x - at[0]) / sq[0]) ** 2 + ((y - at[1]) / sq[1]) ** 2 + ((d - at[2]) / sq[2]) ** 2 < r * r] = M[mat]
-
-    def line(a, b, r0, r1, mat):
-        rod(g, x, y, z, (a[0], a[1], a[2] + c), (b[0], b[1], b[2] + c), r0, r1, mat)
-
-    def hooks(at, r=7.0):
-        for k in range(3):
-            q = TAU * k / 3 + 0.5
-            u, v = math.cos(q), math.sin(q)
-            line((at, 0, 0), (at - 5, u * r * 0.45, v * r * 0.45), 1.0, 0.9, "steel")
-            line((at - 5, u * r * 0.45, v * r * 0.45), (at - 5.4, u * r, v * r), 0.9, 0.9, "steel")
-            line((at - 5.4, u * r, v * r), (at - 1.5, u * r * 1.05, v * r * 1.05), 0.9, 0.5, "steel")
-
-    def eye(at):
-        ring = np.hypot(x - at, y)
-        g[(ring < 2.7) & (ring > 1.4) & (np.abs(d) < 0.9)] = M["steel"]
-
-    if kind == "spoon":                                  # a dished leaf of bright steel with a red stripe
-        t = (x + 13) / 26
-        w = 8.6 * np.sqrt(np.clip(t * (1 - t) * 4, 0, 1)) * (1.15 - 0.5 * t)
-        dish = d - 0.8 - 0.055 * y ** 2 + 1.0 * np.cos(t * math.pi)
-        leaf = (t > 0) & (t < 1) & (np.abs(y) < w) & (np.abs(dish) < 1.1)
-        g[leaf] = M["radiator"]
-        g[leaf & (np.abs(y) > w - 1.3)] = M["steel"]
-        g[leaf & (np.abs(y - 0.5 * x - 0.5) < 1.7)] = M["war_red"]
-        line((11, 0, 1.8), (14, 0, 0), 1.0, 0.9, "steel")
-        hooks(-14)
-        eye(15.6)
-    elif kind == "ice":                                  # a lead head with long shards of ice behind it
-        for k in range(9):
-            q = TAU * k / 9
-            r = 2.8 + 1.6 * (k % 3)
-            line((8, math.cos(q) * 1.4, math.sin(q) * 1.4), (-9 - 5.0 * (k % 3), math.cos(q) * r * 1.5, math.sin(q) * r), 2.3, 0.4, ("helix_white", "helix_cyan", "helix_glow")[k % 3])
-        ball((9, 0, 0), 4.6, "steel2")
-        ball((9, 0, 0), 4.7, "helix_cyan", (0.35, 1, 1))
-        for s in (-1, 1):
-            ball((11, s * 3.2, 1.8), 1.5, "helix_glow")
-        hooks(-10, 6.0)
-        eye(15)
-    elif kind == "spark":                                # a fly: striped body, hackle, two bright wings
-        for k in range(46):
-            q, up = rnd.uniform(0, TAU), rnd.uniform(5.5, 9.0)
-            line((5, 0, 0), (1 - rnd.uniform(0, 5), math.cos(q) * up, math.sin(q) * up), 0.75, 0.5, "opt_yellow" if k % 3 else "war_gun2")
-        for s in (-1, 1):
-            t = np.hypot((x + 4) / 11, (y - s * 8.5 - s * 0.35 * (-x - 4)) / 3.8)
-            g[(t < 1) & (np.abs(d - 3) < 0.8)] = M["radiator"]
-            g[(t < 1) & (t > 0.72) & (np.abs(d - 3) < 0.8)] = M["lamp_amber"]
-        body = (x / 13) ** 2 + (y / 3.1) ** 2 + (d / 3.1) ** 2 < 1
-        g[body] = M["war_gun2"]
-        g[body & (np.abs((x * 0.22) % 1 - 0.5) < 0.24)] = M["opt_yellow"]
-        ball((10, 0, 0), 3.6, "lamp_amber")
-        hooks(-12, 6.0)
-        eye(15)
-    elif kind == "ember":                                # a fat black plug, cracked and alight inside, with a diving lip
-        t = np.clip((x + 13) / 25, 0, 1)
-        r = 7.0 * np.sin(np.pi * np.clip(t * 0.86 + 0.10, 0, 1)) ** 0.7
-        body = (x > -13) & (x < 12) & (y ** 2 + (d * 1.1) ** 2 < r ** 2)
-        g[body] = M["war_gun2"]
-        n = noise3(g.shape, 5.0, 3)
-        g[body & (np.abs(n - 0.5) < 0.045)] = M["furnace"]
-        g[body & (np.abs(x - 6) < 1.0)] = M["copper"]
-        g[body & (np.abs(x + 9) < 1.0)] = M["copper"]
-        lip = (x > 9) & (x < 19) & (np.abs(y) < 5.6 - 0.02 * (x - 14) ** 2 * 3) & (np.abs(d + 1 + (x - 9) * 0.55) < 0.9)
-        g[lip] = M["copper"]
-        for s in (-1, 1):
-            ball((8, s * 4.0, 3.0), 1.9, "lamp_white")
-            ball((8.6, s * 4.6, 3.6), 1.2, "furnace")
-        hooks(-12)
-        eye(14)
-    elif kind == "bloom":                                # a night flower folded shut over its light
-        for k in range(6):
-            q = TAU * k / 6
-            u, v = math.cos(q), math.sin(q)
-            for i in range(12):
-                t = i / 11
-                r = 1.4 + 6.6 * math.sin(t * 2.5) ** 1.2
-                ball((10 - 22 * t, u * r, v * r), 2.5 - 1.3 * t, "umbra_violet" if t < 0.72 else "umbra_seam", (1, 1, 1))
-            line((10, u * 1.5, v * 1.5), (-1, u * 9.2, v * 9.2), 0.7, 0.6, "corv_gold")
-        ball((-6, 0, 0), 3.6, "umbra_seam")
-        ball((11, 0, 0), 2.7, "corv_gold")
-        hooks(-10, 6.0)
-        eye(15)
-    else:                                                # a berth lamp: green glass in a brass cage
-        glass = (np.abs(x) < 7.5) & (y ** 2 + d ** 2 < 5.0 ** 2)
-        g[glass] = M["green_glow"]
-        for k in range(6):
-            q = TAU * k / 6 + 0.3
-            line((-8, math.cos(q) * 5.8, math.sin(q) * 5.8), (8, math.cos(q) * 5.8, math.sin(q) * 5.8), 0.9, 0.9, "brass")
-        for at, r in ((-8.4, 6.6), (8.4, 6.6), (0, 6.2), (10.4, 4.6), (12.2, 2.6)):
-            g[(np.abs(x - at) < (0.7 if at == 0 else 1.1)) & (y ** 2 + d ** 2 < r * r) & ((at != 0) | (y ** 2 + d ** 2 > 25))] = M["brass" if at in (0, 10.4) else "rust2"]
-        hooks(-9)
-        eye(15)
-    return g, None, 0.4, c
-
-
-def boom(part):
-    """The fishing boom that unfolds on your hull: its foot with the reel, and the rod."""
-    if part == "foot":
-        g, x, y, z = grid(36, 30, 24)
-        r = np.hypot(x, y)
-        g[(r < 11) & (z < 3)] = M["gunmetal"]
-        g[(r < 11) & (r > 9.3) & (z < 4)] = M["steel2"]
-        g[(np.abs(y) > 5.5) & (np.abs(y) < 8) & (np.abs(x) < 8 - z * 0.18) & (z < 18) & (z > 2)] = M["steel2"]
-        d = np.hypot(x, z - 11)
-        g[(d < 8) & (np.abs(y) < 5.5)] = M["cyan_dim"]
-        g[(d < 8) & (np.abs(y) < 5.5) & (np.abs((y * 0.9) % 1 - 0.5) < 0.22)] = M["cyan"]
-        g[(d < 9.5) & (np.abs(np.abs(y) - 5.0) < 0.9)] = M["brass"]
-        g[(d < 2) & (np.abs(y) < 12) & (np.abs(y) > 7)] = M["brass"]
-        return g, None, 0.4, 0
-    g, x, y, z = grid(132, 14, 16)
-    c = 7
-    t = (x + 64) / 128
-    wide = 3.6 - 2.6 * t
-    on = (np.abs(y) < wide) & (np.abs(z - c) < wide) & (t > 0) & (t < 1)
-    g[on] = M["ivory"]
-    g[on & (t < 0.16)] = M["gunmetal2"]
-    for k in range(6):
-        g[on & (np.abs(t - 0.2 - k * 0.15) < 0.014)] = M["brass"]
-        q = 0.2 + k * 0.15
-        ring = np.hypot(y, z - c - (3.6 - 2.6 * q) - 1.6)
-        g[(np.abs(t - q) < 0.008) & (ring < 2.4) & (ring > 1.2)] = M["steel"]
-    g[(x - 62) ** 2 + y ** 2 + (z - c) ** 2 < 5] = M["lamp_amber"]
-    return g, None, 0.4, c
-
-
 FISH = {"sprat": sprat, "char": char_, "pike": pike, "rime": rime, "biter": biter, "gar": gar, "lamper": lamper, "master": master,
         "bream": bream, "marlin": marlin, "cock": cock, "carp": carp, "gurnard": gurnard, "furnace": furnace, "silkfin": silkfin, "eel": eel, "bride": bride}
 POSED = {"squid": squid, "jelly": jelly, "crab": crab}
-LURES = ["spoon", "ice", "spark", "ember", "bloom", "lamp"]
 
 
 def main():
@@ -875,14 +737,6 @@ def main():
                 g, book, fine, zc = fn(p)
                 save("vx_fish_%s_%d" % (n, p), g, book, fine, zc)
             print(n)
-    for k in LURES:
-        if not want or "lures" in want:
-            g, book, fine, zc = lure(k)
-            save("vx_fish_lure_" + k, g, book, fine, zc)
-    for k in ("foot", "rod"):
-        if not want or "boom" in want:
-            g, book, fine, zc = boom(k)
-            save("vx_fish_boom_" + k, g, book, fine, zc)
 
 
 if __name__ == "__main__":

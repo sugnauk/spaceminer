@@ -1101,10 +1101,7 @@ func open_fence():
 func frame(_dt: float):
 	if gauges == null:
 		return
-	var show_g: bool = style_now == "visor" and not g.pilot.claim_pending() and ui.left_col.visible and not (g.get("scenes") != null and g.scenes.in_mode()) and not g.fishing.fishing()
-	var arms: bool = not g.touch and not g.fishing.fishing()      # nor with a line out
-	if weapon.visible != arms:
-		weapon.visible = arms
+	var show_g: bool = style_now == "visor" and not g.pilot.claim_pending() and ui.left_col.visible and not (g.get("scenes") != null and g.scenes.in_mode())
 	if gauges.visible != show_g:
 		gauges.visible = show_g
 	var xf: Transform2D = g.get_global_transform_with_canvas()

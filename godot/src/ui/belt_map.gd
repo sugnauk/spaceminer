@@ -130,8 +130,8 @@ func _pin_all():
 		add.call(poi.p, str(g.discoveries.KINDS[poi.kind].name), POI.get(str(poi.kind), "scan"), Color(g.discoveries.KINDS[poi.kind].col), 5.0)
 	for f in g.junk.marks(wi):
 		add.call(f.p, str(f.get("name", "Debris field")), "salvage", g.junk.COL, 4.0)
-	for f in g.fishing.marks(wi):
-		add.call(f.p, f.name, "drop", f.col, 4.5)
+	for f in g.life.marks(wi):
+		add.call(f.p, f.name, "drop", f.col, 5.0 if f.big else 4.5)
 	for b in g.S.worlds[wi].structures:
 		var d: Dictionary = g.db.struct_by_key[b.key]
 		add.call(b.p, str(d.name), "industry", Color(d.color), 3.0)

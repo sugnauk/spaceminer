@@ -73,6 +73,8 @@ func buttons() -> Array:
 		["flares", "FLR", Vector2(W - 212, H - 100), 18.0, false],
 		["ping", "SCAN", Vector2(W - 128, H - 172), 18.0, false],
 	]
+	if not g.life.target.is_empty():
+		list[0][1] = "HUNT"        # an animal in your sights (space_life.gd)
 	if g.get("ults") != null and g.ults.ready():
 		list.append(["ult", "ULT", Vector2(W - 262, H - 84), 24.0, false])
 	# v0.58: the interact key as a gold USE button, only while there is
@@ -80,10 +82,6 @@ func buttons() -> Array:
 	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
 	if not it.is_empty():
 		list.append(["use", str(it.get("short", "USE")), Vector2(W - 214, H - 170), 26.0, false])
-	# with a line out there is only winding it in and packing it up
-	if g.fishing.fishing():
-		list[0][1] = "STRIKE" if g.fishing.phase == "bite" else "REEL"
-		list = list.filter(func(b): return b[0] in ["mine", "use"])
 	# small square buttons in two columns under the minimap
 	var small := [["cmd", "WRIST"], ["map", "MAP"], ["menu", "MENU"], ["quick", "CMD"], ["zoom_in", "+"], ["zoom_out", "-"]]
 	if OS.has_feature("web") or OS.has_feature("mobile"):
@@ -102,7 +100,7 @@ func hit(pos: Vector2) -> Array:
 	return []
 
 func active() -> bool:
-	return visible and is_visible_in_tree() and not g.ui.win.visible and not g.ui.blocking() and not g.controls.on_foot() and g.fishing.phase != "landed"
+	return visible and is_visible_in_tree() and not g.ui.win.visible and not g.ui.blocking() and not g.controls.on_foot()
 
 func _input(e):
 	if not active():

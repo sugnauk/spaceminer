@@ -5506,7 +5506,7 @@ func test_fish_tank():
 	var tk = room.tank
 	ok(tk != null and room.stations.any(func(q): return str(q.kind) == "tank" and room.floor_at(q.p) and not room.blocked(q.p, 6.0)), "the armoury's fish tank can be walked up to")
 	var want := []
-	for k in Tank.FISH.keys().filter(func(q): return not Tank.FISH[q].has("wild")):      # tests_fishing.gd has those
+	for k in Tank.FISH:
 		for b in Tank.FISH[k].beat:
 			want.append("%s_%d" % [k, b])
 	for set_ in Tank.PLANTING:

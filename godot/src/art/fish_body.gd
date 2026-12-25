@@ -1,5 +1,5 @@
 extends RefCounted
-## Draws the space fish (careers/fishing.gd) on any voxel layer. A fish comes in
+## Draws the space fish (flight/space_life.gd) on any voxel layer. A fish comes in
 ## three lengths joined at round hinges (art/voxel/pipeline/space_fish.py), so
 ## it bends as it swims and as it turns; jellies, squid and crabs are whole
 ## models in three poses.
@@ -50,36 +50,20 @@ static func put(v, key: String, at: Vector2, angle: float, opts := {}):
 
 static var last_a := 0.0
 
-## How long one is, nose to the root of its tail, in world units.
-static func length(v, key: String) -> float:
-	var s = v.sprite(PRE + key + "_0")
-	if s == null:
-		return 40.0
-	return float(s.get("long", s.w)) * float(s.fine) * VOXEL
+static var sizes := {}
 
-## All of it, tail and fins too: length and width in world units.
-static func span(v, key: String) -> Vector2:
-	var b := _box(v, key)
-	return b.size
+## Length and width of the body, nose to the root of its tail, fins left out,
+## in world units. Read from the models' own notes, so it needs no picture.
+static func solid(key: String) -> Vector2:
+	if not sizes.has(key):
+		var m: Dictionary = _about(PRE + key + "_0")
+		var f := float(m.get("fine", 0.4)) * VOXEL
+		var long := float(m.get("long", float(m.get("w", 60)) * 0.8)) * f
+		sizes[key] = Vector2(long, long * (0.7 if key in ["jelly", "crab"] else float(WIDE.get(key, 0.24))))
+	return sizes[key]
 
-## Where the middle of that is from the point put() draws it at.
-static func middle(v, key: String) -> Vector2:
-	return _box(v, key).get_center()
+const WIDE := {"eel": 0.10, "gar": 0.10, "marlin": 0.16, "pike": 0.16, "lamper": 0.45, "master": 0.42, "furnace": 0.32}
 
-static func _box(v, key: String) -> Rect2:
-	var out := Rect2()
-	var root := 0.0
-	for k in range(1 if key in POSED else 3):
-		var s = v.sprite(PRE + "%s_%d" % [key, k])
-		if s == null:
-			return Rect2(-20, -10, 40, 20)
-		var f := float(s.fine) * VOXEL
-		var half := Vector2(float(s.w), float(s.h)) * f * 0.5
-		var mid := Vector2.ZERO
-		if not key in POSED:
-			if k == 0:
-				root = float(s.hinge)
-			mid = Vector2(float(s.at[0]) - root, float(s.at[1])) * f
-		var r := Rect2(mid - half, half * 2.0)
-		out = r if k == 0 else out.merge(r)
-	return out
+static func _about(name: String) -> Dictionary:
+	var j = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/" + name + ".json"))
+	return j if j is Dictionary else {}

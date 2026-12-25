@@ -194,7 +194,7 @@ func draw_layer(v):
 				draw_struct(v, b)
 	g.universe.draw_voxel(v, wi)
 	g.salvage.draw_voxel(v, wi)
-	g.fishing.draw_voxel(v)
+	g.life.draw_voxel(v)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
 	g.trade.draw_voxel(v, wi)

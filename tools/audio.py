@@ -2003,67 +2003,6 @@ def boss2_sfx():
     write_wav("king_roar", norm(x * env(n, 0.06, 1.0, r=0.7), 0.85))
 
 
-def fish_sfx():
-    """Space fishing (careers/fishing.gd): the boom, the winch, a bite, a line
-    that parts, a fish aboard. Own random stream."""
-    r = np.random.default_rng(1225)
-
-    def nz(n):
-        return r.uniform(-1, 1, n)
-
-    def tone(a, b, d, dec, att=0.001):
-        n = int(SR * d)
-        return sine(np.linspace(a, b, n), d)[:n] * env(n, att, dec)
-
-    def hump(n, at, w):
-        return np.exp(-((np.linspace(0, 1, n) - at) / w) ** 2)
-
-    def put(x, y, at):
-        i = int(SR * at)
-        m = min(len(x) - i, len(y))
-        x[i:i + m] += y[:m]
-
-    def drop(f, d=0.16):                                          # a bubble: a note that slides up and is gone
-        return tone(f, f * 1.9, d, d * 0.35, 0.004)
-
-    n = int(SR * 0.9)                                             # the boom swings out and the line runs off the reel
-    x = band(nz(n), 700, 4200) * hump(n, 0.24, 0.13) * 0.7
-    for k in range(20):
-        put(x, tone(2600, 1900, 0.02, 0.006) * 0.35 * (1 - k / 22), 0.16 + 0.021 * k * (1 + k * 0.035))
-    put(x, drop(300, 0.2) * 0.9, 0.7)
-    write_wav("fish_cast", norm(x, 0.5))
-    n = int(SR * 0.05)                                            # one tooth of the winch
-    write_wav("fish_click", norm(tone(2300, 1500, 0.05, 0.007) + band(nz(n), 2500, 7000) * env(n, 0.0004, 0.004) * 0.5, 0.2))
-    n = int(SR * 0.22)                                            # something nosing at the lure
-    x = np.zeros(n)
-    put(x, drop(420, 0.1), 0.0)
-    put(x, drop(560, 0.1) * 0.6, 0.08)
-    write_wav("fish_nibble", norm(x, 0.35))
-    n = int(SR * 0.7)                                             # a bite: a plunge and a bright bell, not to be missed
-    x = tone(150, 60, 0.7, 0.12) * 0.8
-    for k, f0 in enumerate((1046.5, 1568.0)):
-        put(x, (tone(f0, f0, 0.5, 0.16) + tone(f0 * 2.76, f0 * 2.76, 0.5, 0.05) * 0.4) * 0.6, 0.02 + 0.07 * k)
-    write_wav("fish_bite", norm(x, 0.6))
-    n = int(SR * 0.8)                                             # it runs: line torn off the reel
-    x = band(nz(n), 900, 5000) * hump(n, 0.35, 0.3) * 0.4 + saw(np.linspace(520, 880, n), 0.8)[:n] * hump(n, 0.4, 0.28) * 0.18
-    write_wav("fish_run", norm(lp_fast(x, 4200), 0.42))
-    n = int(SR * 0.6)                                             # the line parts
-    x = band(nz(n), 1500, 9000) * env(n, 0.0003, 0.02) + tone(900, 120, 0.6, 0.09) * 0.8 + tone(1800, 2400, 0.6, 0.05) * 0.3
-    write_wav("fish_snap", norm(x, 0.6))
-    n = int(SR * 1.3)                                             # aboard: water, and three warm notes
-    x = band(nz(n), 300, 3000) * env(n, 0.005, 0.1) * 0.6
-    for k, f0 in enumerate((392.0, 523.3, 784.0)):
-        put(x, (tone(f0, f0, 0.8, 0.3, 0.006) + tone(f0 * 2, f0 * 2, 0.8, 0.14, 0.006) * 0.35) * 0.7, 0.12 + 0.1 * k)
-    for k in range(5):
-        put(x, drop(500 + 130 * r.random() * k, 0.09) * 0.3, 0.05 + 0.13 * k)
-    write_wav("fish_land", norm(x, 0.55))
-    n = int(SR * 2.6)                                             # a legend stirs under the shoal
-    x = tone(58, 41, 2.6, 1.1, 0.35) + tone(87, 62, 2.6, 0.9, 0.5) * 0.6 + lp_fast(nz(n), 200) * hump(n, 0.4, 0.3) * 1.2
-    for k in range(4):
-        put(x, tone(330 - 30 * k, 180, 1.1, 0.5, 0.2) * 0.14, 0.4 + 0.35 * k)
-    write_wav("fish_deep", norm(x, 0.7))
-
-
 def kell_sfx():
     """Forgemistress Kell and her foundry (duels/kell.gd, dock_raid.gd): an old
     loading suit, a press hammer, and everything in the room that is hot. Own
@@ -3555,9 +3494,6 @@ if __name__ == "__main__":
     if "--kell" in sys.argv:
         kell_sfx()
         sys.exit()
-    if "--fish" in sys.argv:
-        fish_sfx()
-        raise SystemExit
     if "--holt" in sys.argv:
         holt_sfx()
         raise SystemExit
@@ -3620,7 +3556,6 @@ if __name__ == "__main__":
     boss2_sfx()
     boss3_sfx()
     holt_sfx()
-    fish_sfx()
     kell_sfx()
     giant_sfx()
     hill_sfx()

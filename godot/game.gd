@@ -157,7 +157,7 @@ var damage                  # ship damage model: failures, wear, repair spots (s
 var crew                    # the people who live with you (src/onfoot/crew.gd)
 var companions              # companion bots: follower and turret crew (src/onfoot/companions.gd)
 var decor                   # decor you own and where it is placed (src/stations/decor.gd)
-var fishing                 # space fishing: shoals, the cast, the box (src/careers/fishing.gd)
+var life                    # the wild animals of space, and hunting them (src/flight/space_life.gd)
 var broadside               # the Broadside match you have on, and its tables (src/broadside/table.gd)
 var lightspeed              # v0.68 lightspeed hops inside a planet's space (src/flight/lightspeed.gd)
 var nav                     # semi-automatic course to the tracked mission (src/galaxy/navigator.gd)
@@ -575,8 +575,8 @@ func _ready():
 	stores.register(decor)
 	broadside = CardTable.new(self)
 	stores.register(broadside)
-	fishing = load("res://src/careers/fishing.gd").new(self)
-	stores.register(fishing)
+	life = load("res://src/flight/space_life.gd").new(self)
+	stores.register(life)
 	travel_events = TravelEvents.new(self)
 	stores.register(travel_events)
 	travel_events.connect_bus()
@@ -720,7 +720,6 @@ func _ready():
 	add_child(hull_alarm)
 	add_child(preload("res://src/ui/rock_card.gd").new(self))
 	add_child(preload("res://src/ui/care_card.gd").new(self))
-	add_child(load("res://src/ui/fish_card.gd").new(self))
 	loss_screen = load("res://src/ui/loss_screen.gd").new(self)
 	add_child(loss_screen)
 	choice = load("res://src/ui/story_choice.gd").new(self)
@@ -1582,7 +1581,7 @@ func _process(dt: float):
 	if perf: pt = perf.zone("sim_step", pt)
 	mfx.step(dt)
 	odd.step(dt)
-	update_camera(dt, S.velocity * 0.15 + finale.look() + msiege.look() + wfinale.look() + fishing.look())
+	update_camera(dt, S.velocity * 0.15 + finale.look() + msiege.look() + wfinale.look())
 	ui.tick(dt)
 	if perf: pt = perf.zone("ui.tick", pt)
 	audio.tick(dt)
@@ -1685,16 +1684,14 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 			ship.autopilot = false
 			if waypoint != null and S.player.distance_to(waypoint) - ship.standoff(waypoint) <= 20.0:
 				waypoint = null
-	if fishing.step(dt, input_dir, trigger):      # the ship holds still and the trigger winds the line
-		input_dir = Vector2.ZERO
-		trigger = false
 	var down: bool = combat.flag_down()
 	# a lightspeed hop moves the ship itself (lightspeed.gd)
 	var thrusting: float = 0.0
 	if not lightspeed.step(dt):
 		thrusting = ship.fly(Vector2.ZERO if down else input_dir, dt)
 	# with a hostile in gun range your weapons take over from the mining laser
-	var shooting: bool = ship.fire(dt, trigger and not down and not pilot.engaged(), aim, mouse)
+	var shooting: bool = ship.fire(dt, trigger and not down and not pilot.engaged() and not life.hunting(), aim, mouse)
+	life.step(dt)
 	combat.step_player(wi, dt, trigger)
 	var pulling: bool = ship.tractor(dt)
 	ship.transfer(dt, unload)
