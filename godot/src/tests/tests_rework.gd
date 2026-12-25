@@ -2800,7 +2800,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 99 and keys.has("margrave") and keys.has("turbot") and keys.has("blackcap") and keys.has("merlin") and keys.has("claymore") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "99 hulls including the new ones, the Oruun's and the Thessil's two each, the fighters and the Skiff starter")
+	ok(keys.size() == 103 and keys.has("scythe") and keys.has("sirocco") and keys.has("katar") and keys.has("glaive") and keys.has("margrave") and keys.has("turbot") and keys.has("blackcap") and keys.has("merlin") and keys.has("claymore") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "103 hulls including the new ones, the Oruun's and the Thessil's two each, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)

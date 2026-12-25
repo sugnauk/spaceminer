@@ -1,0 +1,12 @@
+{
+ "name": "vx_wk_glaive_low_l",
+ "voxel": 1.5,
+ "w": 140,
+ "h": 112,
+ "pad": 1,
+ "depth": 18,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.52
+}

@@ -37,7 +37,7 @@ BRAND = {
     "kestrel": "wartech", "hound": "wartech", "halberd": "wartech", "harrow": "wartech",
     "paragon": "wartech", "talon": "wartech", "lancer": "wartech", "gemini": "wartech",
     "tusker": "wartech", "stiletto": "wartech", "partisan": "wartech", "broadsword": "wartech", "cataphract": "wartech",
-    "warhammer": "wartech", "bombard": "wartech", "poleaxe": "wartech", "culverin": "wartech", "buckler": "wartech", "mace": "wartech", "claymore": "wartech",
+    "warhammer": "wartech", "bombard": "wartech", "poleaxe": "wartech", "culverin": "wartech", "buckler": "wartech", "mace": "wartech", "claymore": "wartech", "katar": "wartech", "glaive": "wartech",
     "sparrow": "helix", "seeker": "helix", "nomad": "helix", "lifeline": "helix",
     "eclipse": "helix", "swift": "helix",
     "petrel": "helix", "tern": "helix", "kingfisher": "helix", "heron": "helix", "albatross": "helix", "condor": "helix",

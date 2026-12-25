@@ -13,7 +13,7 @@ extends RefCounted
 const Thrusters := preload("res://src/art/thrusters.gd")
 const VOXEL := 1.5
 const AXES := {"x": Vector3(1, 0, 0), "y": Vector3(0, 1, 0), "z": Vector3(0, 0, 1)}
-const SNAP := {"fire": 9.0, "recoil": 3.5, "charge": 9.0, "steer": 5.0, "mine": 4.0, "missile": 5.0, "launch": 3.0, "heat": 0.7, "thrust": 2.5, "scan": 2.0, "fold": 2.2}   # how fast a drive follows, 1/s
+const SNAP := {"fire": 9.0, "recoil": 3.5, "charge": 9.0, "steer": 5.0, "mine": 4.0, "missile": 5.0, "launch": 3.0, "heat": 0.7, "thrust": 2.5, "scan": 2.0, "fold": 2.2, "fight": 3.0}   # how fast a drive follows, 1/s
 const REEL := 14.0                 # px a fresh missile slides in along its rail
 const LAUNCH_T := 1.1              # seconds a catapult or a drone drum works for one launch
 const LOAD := 1.4                  # rails loaded a second
@@ -324,6 +324,7 @@ func step():
 		me.d.recoil = 1.0
 	w.fire = 0.0
 	w.fold = 1.0 if g.get("base_hull") != null and g.base_hull.landed() > 0.35 else 0.0
+	w.fight = 1.0 if float(w.fold) <= 0.0 and g.dogfight.in_fight() else 0.0      # wings that open for a fight
 	w.charge = g.sguns.charge_frac()
 	for ab in [g.abilities, g.get("ults")]:
 		if ab != null and ab.get("charging") is Dictionary and not ab.charging.is_empty():
@@ -454,6 +455,7 @@ func of_ship(v, hull: String, id: int, yaw: float, at, firing: bool, moving: flo
 	var dt := clampf(now - float(st.t), 0.0, 0.1) if float(st.t) >= 0.0 else 0.0
 	st.t = now
 	st.want.fire = 1.0 if firing else 0.0
+	st.want.fight = 0.0 if at == null else 1.0
 	st.want.thrust = moving
 	st.aim = at
 	st.yaw = yaw
