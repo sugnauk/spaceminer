@@ -2,6 +2,41 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.351.0 (2026-12-25)
+
+- Broadside: a card you click no longer sticks to the mouse or gets left on top of the table. Click a card, then click a ship to play it.
+- Broadside: you can hold up your next card while the other player thinks, and a click beside a ship's page closes it.
+- Broadside, the card game, now gives you two orders a turn: play cards, discard, fire a ship or swap two of your ships, in any mix.
+- Discard any cards you don't want and draw as many. The first discard of a turn is free.
+- You decide when a full ship fires, and which enemy card it shoots off.
+- Pick a ship for any battle you like, and change cards of your first hand before the match begins.
+- The computer players, the lesson and the rule book know the new rules. A match saved under the old rules is paid back.
+- The card table fills the whole screen, with felt, a leather rail and a lamp over it, and every ship shows what it does as a 3D icon. Ships fire missiles at each other.
+- With a card held up, a click on your ship plays it. It used to open the ship's page instead after you had picked your fleet.
+- Station hangars go on past the walkway now, and you can walk all of it. Every kind of station has its own: an arrivals hall round a garden for the Concord, a breakers' yard and forge for the Clans, grown chambers for the Swarm, a bazaar with an auction floor at Free Port, a garage with freight and a canteen in the colonies, and a maze of containers with a back room for the Syndicate.
+- The deck crew wander into these places, and your area map shows them.
+- The other sixteen capitals have streets of their own too, so no two capitals share a plan: a mall in Concordia, a river walk in Bankside, a canal through Ashport, dock basins in Keelyard, a walled old town in Tollmarket and more
+- Each has a busy high street, ordinary streets with real blocks of houses, and quiet back alleys
+- Company facilities have three new maps: a data centre with halls of servers, a factory building loaders on two lines, and a research campus round a garden. The old office floors still turn up now and then.
+- Mining outposts have three new maps: an open pit with benches cut down to the seam, a railhead with an ore train, and a camp strung along a ravine.
+- Easy jobs get a smaller part of these places.
+- Every body is now searched like a crate: finds are covered and turn over one at a time, best last. That goes for people, robots, the animals you skin and the giants.
+- Parts you leave on a giant stay beside it until you go, instead of being lost when you close the window.
+- Ships have new engines. Six kinds cover every hull by who built it, from WarTech's ragged afterburner to Umbra's near silence, and big ships sound lower and answer slower than small ones.
+- Your engine starts up when you launch, bites when you push the throttle, kicks on boost and runs down when you land. Flying fast has its own rush.
+- Ship guns, missiles and hits have new sounds, and capital ships have a deeper cannon of their own.
+- Most guns on foot, their reloads and enemy gunfire are rebuilt from recordings of real guns.
+- You can hear your ship move: landing gear, ramp, folding wings, turrets, docking clamps, steering jets and missiles loading, each in its maker's style.
+- The Full Run: once all three stations of the old freight line are open, bring the whole line home in one convoy. Eight ships, your own haulers among them, and a choice about who the line is for
+- The Works, The Trade House and The Gatehouse: the mission that takes each one back now plays on that station's own deck, dark, with its machines cold
+- The last station of the old freight line can be taken back: The Gatehouse, a harbour with its own lighthouse in the Narrows. Three missions, and a choice at the end
+- When you are losing a fight and nobody else is coming, its boats fly to you wherever you are. The rescue ship closes your hull while it stays beside you
+- Its hospital fills your health shots and gets hurt crew back on their feet, free. Dr. Sloane also hears where rare finds lie, and marks them on your chart one at a time
+- A third lane home: one jump from the Narrows to your base, no fuel, no toll
+- The second station of the old freight line can be taken back: The Trade House, an ore terminal with eight great silos off the Central Free Port. Three missions, and a choice at the end
+- Ore you leave in any station's storage is carried home to your base's cargo bay for free, a boat every two minutes. You still sell it yourself. Ida Penrose keeps the books, and leaves a station's ore alone if you ask
+- A second lane home: one jump from the Central Free Port to your base, no fuel, no toll
+
 ## v0.350.0 (2026-12-25)
 
 - Small animals now warn you in all nine giant boss fights. They feel a blow coming and get out of its way, so watch where they run.
