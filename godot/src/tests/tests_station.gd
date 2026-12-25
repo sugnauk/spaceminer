@@ -24,7 +24,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff]
+	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -708,6 +708,36 @@ func test_hangar_staff():
 	for i in range(900):
 		s.step(0.1)
 	ok(range(from.size()).all(func(i): return (s.rounds[i].p as Vector2) != from[i] and not room.blocked(s.rounds[i].p, 3.0)), "they keep moving")
+	_off()
+
+## The open area past a hangar's walkway (stations/deck_south.gd): each style has
+## its own at every size, all of it can be walked to, and home has none.
+func test_hangar_south():
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	var KIT: Dictionary = preload("res://src/stations/lift_car.gd").KIT
+	for region in ["concord", "clans", "swarm", "free_port", "colony", "syndicate"]:
+		for size in (["S_pad", "M"] if region != "colony" else ["S_pad", "M", "L", "XL"]):
+			ex._swap(ex.HANGAR, {"wi": int(g.S.current), "bay": 0, "label": "TEST", "region": region, "size": size})
+			var room = ex.node
+			var s = room.south
+			var at := "%s, %s" % [region, size]
+			if s == null:
+				ok(false, "%s: something lies south" % at)
+				continue
+			ok(s.style == KIT[region] and s.tiles.size() > 300, "%s: an own area (%d tiles)" % [at, s.tiles.size()])
+			ok(s.tiles.keys().all(func(q): return q.x >= 0 and q.x < room.W), "%s: within the deck" % at)
+			ok(s.shut <= 12, "%s: hardly any of it is cut off (%d tiles)" % [at, s.shut])
+			var gone := {}
+			for q in s.pcs + s.plates:
+				if not room.vox.has_sprite(str(q[0])):
+					gone[q[0]] = true
+			ok(gone.is_empty(), "%s: every piece has its model (%s)" % [at, str(gone.keys())])
+			ok(room.blocked(Vector2(-10, (room.H + 3) * 24.0), 5.0) and room.blocked(Vector2(room.W * 12.0, room.end_y() + 12.0), 5.0), "%s: nobody walks out into space" % at)
+			ok(range(20).all(func(_i): return not room.blocked(room.rand_spot(), 8.0)), "%s: the crew can walk there" % at)
+	ex._swap(ex.HANGAR, {"wi": int(g.S.current), "bay": 0, "label": "TEST", "home": true})
+	ok(ex.node.south == null, "your own hangar ends at its walkway")
 	_off()
 
 ## People stand and talk by twos, threes and fours on every kind of deck.

@@ -771,7 +771,7 @@ func build():
 			continue
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
-	if art() != null:
+	if art() != null and str(mission.type) != "defend":
 		# a small place is still held by a proper crew
 		var posts := side_rooms() + [goal_room]
 		for k in range(CREW_MIN - enemies.size()):
@@ -3917,6 +3917,8 @@ func _dying(p: Vector2) -> bool:
 
 ## [colour, strength, radius in tiles] of lamp i ([] = dark).
 func lamp_light(i: int, p: Vector2) -> Array:
+	if art() != null and theme() != "derelict":
+		return art().lamp_at(p)          # company sites and outposts have their power
 	match theme():
 		"ship":
 			if DeadShip.applies(self):

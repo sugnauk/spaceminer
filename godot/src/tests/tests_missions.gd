@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_local_contracts, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_dead_air, test_job_odds, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_deserted_places, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_local_contracts, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_dead_air, test_job_odds, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_deserted_places, test_work_places, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1829,8 +1829,61 @@ func test_deserted_places():
 				"%s, tier %d: a boss's hall opens on the station once (%s, %d away)" % [n, tier, str(b.cuts[b.goal]), int(b.dist[b.goal])])
 	DP.only = ""
 
-func room_plan(tier: int, rng: RandomNumberGenerator) -> Dictionary:
-	return preload("res://src/stations/site_layout.gd").plan("derelict", tier, rng, Vector2i(22, 14))
+## Every hand-drawn facility and outpost (stations/work_plans.gd), whole and as an
+## easy job gets it: each room can be walked to, the pieces have their models, a
+## facility's last room is behind keycard doors with a terminal you can reach.
+func test_work_places():
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var WP = preload("res://src/stations/work_plans.gd")
+	for th in WP.PLACES:
+		for n in WP.PLACES[th]:
+			WP.only = n
+			for tier in ([1, 4] if n != "pit" else [3]):
+				for ty in (["core", "assassin"] if th == "facility" else ["defend"]):
+					if not g.ground.active().is_empty():
+						g.ground.abandon()
+					var m: Dictionary = g.ground.make_offer(false)
+					m.erase("mtwist")
+					m.merge({"type": ty, "foe": "bandit", "tier": tier, "seed": 4242 + tier, "wi": int(g.S.current)}, true)
+					g.ground.st().active = m
+					g.ground.board()
+					var room = g.scenes.mode_node
+					var at := "%s, tier %d, %s" % [n, tier, ty]
+					if room == null:
+						ok(false, "%s: no room" % at)
+						continue
+					ok(room.art() != null and str(room.plan.place) == n, "%s: drawn by hand" % at)
+					if th == "facility":
+						var sc: Dictionary = room.sec
+						ok(sc.locks.size() == 1 and int(sc.locks[0].room) == room.goal_room, "%s: the last room is locked" % at)
+						ok(sc.terms.any(func(q): return str(q.kind) == "access" and room.path_to(room.exit_p, q.p + Vector2(0, 20)).size() > 1), "%s: its terminal can be reached" % at)
+						ok(sc.terms.size() == 2 and not sc.cams.is_empty() and not sc.panels.is_empty(), "%s: security console, cameras, alarm" % at)
+						room.SiteStealth.quiet(room)
+					var lost := []
+					for i in range(room.rooms.size()):
+						if room.path_to(room.exit_p, room.room_centre(i)).size() < 2 and i != room.start_room or room.blocked(room.room_centre(i), 8.0):
+							lost.append(i)
+					ok(lost.is_empty(), "%s: every room can be walked to (%s)" % [at, str(lost)])
+					var gone := {}
+					for pr in room.props + room.statics:
+						if not room.vox.has_sprite(str(pr[0])):
+							gone[pr[0]] = true
+					ok(gone.is_empty(), "%s: every piece has its model (%s)" % [at, str(gone.keys())])
+					ok(not room.crates.is_empty() and (ty == "defend" or not room.enemies.is_empty()), "%s: loot and guards (%d, %d)" % [at, room.crates.size(), room.enemies.size()])
+					var stuck := 0
+					for en in room.enemies:
+						if room.blocked(en.p, 6.0) and not room.flies(en):
+							stuck += 1
+					ok(stuck == 0, "%s: no guard stands in the furniture (%d)" % [at, stuck])
+					_leave(room)
+				var b: Dictionary = room_plan(tier, RandomNumberGenerator.new(), th)
+				ok((b.rooms[b.goal].r as Rect2i).size == Vector2i(22, 14) and int(b.dist[b.goal]) in range(2, 99) and b.cuts[b.goal].size() in range(1, 8),
+					"%s, tier %d: a boss's hall opens on the place once (%s, %d away)" % [n, tier, str(b.cuts[b.goal]), int(b.dist[b.goal])])
+	WP.only = ""
+
+func room_plan(tier: int, rng: RandomNumberGenerator, theme := "derelict") -> Dictionary:
+	return preload("res://src/stations/site_layout.gd").plan(theme, tier, rng, Vector2i(22, 14))
 
 ## Missions play item 2: a deserted station's power and air
 ## (stations/site_power.gd). Sealed sections until the breaker is thrown,
