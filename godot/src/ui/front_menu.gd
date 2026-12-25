@@ -172,6 +172,7 @@ func _build_title():
 	var tag: Label = ui.lbl("EXPLORE   ·   TRADE   ·   FIGHT   ·   GO ROGUE", 8, ui.C_CYAN)
 	tag.add_theme_font_override("font", ui.ui_caps)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.visible = not small      # wider than a phone's buttons
 	holder.add_child(tag)
 	if not small:
 		holder.add_child(ui.spacer(6))
