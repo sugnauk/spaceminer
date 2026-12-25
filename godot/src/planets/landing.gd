@@ -705,9 +705,7 @@ func _try_resume():
 	if g.smoke:
 		resumed = true
 		return
-	var title: bool = g.ui != null and g.ui.front != null and g.ui.front.title_active()
-	if title or g.get("loading") != null and is_instance_valid(g.loading) and g.loading.is_inside_tree() or g.scenes.busy():
-		_curtain(1.0, true)
+	if _hold_resume():
 		return
 	resumed = true
 	if g.scenes.in_mode():
@@ -717,6 +715,18 @@ func _try_resume():
 	_enter_surface()
 	step_state = "surface_wait"
 	step_t = 0.0
+
+## True while the way back to the ground has to wait: for the player to choose
+## on the title screen, or for a load. The curtain hides space meanwhile, but
+## it lies above the title screen, so it stays open while that is up.
+func _hold_resume() -> bool:
+	if g.title_up():
+		_curtain(0.0, true)
+		return true
+	if g.get("loading") != null and is_instance_valid(g.loading) and g.loading.is_inside_tree() or g.scenes.busy():
+		_curtain(1.0, true)
+		return true
+	return false
 
 # -------------------------------------------------------------------- dev
 

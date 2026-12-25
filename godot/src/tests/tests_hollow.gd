@@ -19,7 +19,7 @@ func _init(tests):
 func suites() -> Array:
 	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
 		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt,
-		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt]
+		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -536,3 +536,24 @@ func test_eel_hunt():
 	ok(g.deep.kind == "ring" and int(g.S.hull_id) == h.loan(o), "in you go, in hers")
 	g.deep._go_out("won")
 	ok(int(h.st().kills.get("ring", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
+
+## The shoal beside each of them is out of the way of what lands.
+func test_shoal():
+	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]]]:
+		for m in x[1]:
+			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane()
+			w.done(0.0)
+			w.start(m, 1.0)
+			var s = g.deep.shoal
+			var c := [0, 0, 0]
+			_run(14.0, func():
+				_safe()
+				if s.here() and w.move == m and w.stage == "fight":
+					c[0] += 1
+					c[1] += 1 if s.risk(s.at) > 1.0 else 0
+					c[2] += 1 if s.risk(w.me()) > 1.0 else 0
+				return w.move != m)
+			ok(c[0] > 30 and s.kind == x[0] and s.fish.size() >= 6, "%s: a shoal swims beside it" % x[0])
+			ok(c[1] * 5 < c[0], "%s, %s: it keeps out of what is coming (in it %d%% of the time, you %d%%)" % [x[0], m, 100 * c[1] / maxi(1, c[0]), 100 * c[2] / maxi(1, c[0])])
+	g.deep._go_out("left")
+	ok(g.deep.shoal == null, "and stays behind when you leave")
