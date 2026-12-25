@@ -27,7 +27,7 @@ const TYPES := {
 	"surface:tail": "Tail the mark", "surface:chase": "Run them down", "surface:witness": "Walk the witness",
 	"surface:rooftop": "Rooftops", "surface:afterhours": "After hours",
 	"surface:settle": "Hold the settlement", "surface:convoy": "Hit the convoy", "surface:ride": "Ride with the convoy",
-	"surface:hunt": "Big hunt", "surface:survey": "Field survey", "foot:beam": "Beam relay",
+	"surface:hunt": "Big hunt", "surface:survey": "Field survey", "surface:dig": "Bone dig", "foot:beam": "Beam relay",
 	"surface:assault": "Break the base", "surface:fallen": "The fallen ship",
 	"merc:escort": "Freighter escort", "merc:bounty": "Outlaw bounty", "merc:runner": "Runner raid", "merc:heist": "Heist",
 	"cargo:plain": "Cargo run", "cargo:rush": "Rush cargo", "cargo:fragile": "Fragile cargo", "cargo:ambush": "Cargo into an ambush",

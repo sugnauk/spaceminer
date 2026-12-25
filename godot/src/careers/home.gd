@@ -1347,7 +1347,7 @@ const DEV_LAYOUT := [["core", 0, 0], ["hangar_l", -4, -2], ["hangar_xl", -2, -2]
 	["corridor", 3, 1]]
 
 const DEV_HUB := ["armoury", "range", "workshop", "paint", "storage", "ore",
-	"quarters", "common", "hydro", "trophy", "hire", "obs"]
+	"quarters", "common", "hydro", "trophy", "hire", "obs", "museum"]
 
 func dev_full():
 	var h := st()

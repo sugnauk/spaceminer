@@ -482,7 +482,7 @@ const FOOT_POOLS := {
 }
 ## Surface jobs (a landing site, m.site_key) pick from these.
 const SURFACE_POOLS := {"clear": ["fast", "unhurt"], "bounty": ["unhurt", "sweep"], "rescue": ["fast", "unhurt"], "salvage": ["fast", "unhurt", "sweep"],
-	"hunt": ["fast", "unhurt"], "survey": ["fast", "unhurt"], "tail": ["fast", "unhurt"], "chase": ["fast"], "witness": ["vip", "unhurt"],
+	"hunt": ["fast", "unhurt"], "survey": ["fast", "unhurt"], "dig": ["fast", "unhurt"], "tail": ["fast", "unhurt"], "chase": ["fast"], "witness": ["vip", "unhurt"],
 	"rooftop": ["fast", "unhurt"], "afterhours": ["fast", "unhurt"],
 	"settle": ["all", "all", "unhurt"], "convoy": ["fast", "unhurt"], "ride": ["all", "unhurt"],
 	"assault": ["fast", "unhurt"], "fallen": ["unhurt"]}

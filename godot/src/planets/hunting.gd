@@ -57,7 +57,7 @@ const NAMES := ["Old Grist", "Split Ear", "The Widow", "Longtooth", "Ash Mother"
 
 const ROAM_ODDS := 0.5           # a wild site has hunters about
 const ALPHA_ODDS := 0.12         # ... and one is an alpha; also a herd's bull
-const JOBS := ["salvage", "rescue", "clear", "bounty", "survey"]      # planet contracts they can turn up on
+const JOBS := ["salvage", "rescue", "clear", "bounty", "survey", "dig"]      # planet contracts they can turn up on
 const JOB_TIER := 2
 const JOB_ODDS := [0.0, 0.0, 0.45, 0.6, 0.65, 0.7]      # by tier
 const FOE_NOTICE := 170.0        # how near they notice the site's own people

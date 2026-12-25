@@ -39,6 +39,7 @@ const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
+const Dig := preload("res://src/planets/dig.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
@@ -259,6 +260,8 @@ func setup(game, o := {}):
 		giant = HuntScenes.get(str(contract.hunt.get("scene", "")), GiantHunt).new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
+	elif contract.has("dig"):
+		survey = Dig.new(self)
 	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
 	duel.setup()
 	if store != null:
@@ -1003,7 +1006,7 @@ func generate():
 		hostile = false             # they come in their own time (field_jobs.gd)
 	if str(contract.get("type", "")) == "hunt":
 		hostile = false             # the animals have the place to themselves (hunting.gd)
-	if str(contract.get("type", "")) == "survey":
+	if str(contract.get("type", "")) in ["survey", "dig"]:
 		hostile = false
 	if contract.has("story_job"):
 		hostile = str(contract.type) in ["clear", "bounty", "rescue", "salvage"] and int(contract.get("beasts", 0)) <= 0 and not contract.get("quiet", false)
@@ -1049,7 +1052,7 @@ func generate():
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
 		"hunt":
 			objective = {"kind": "hunt", "p": map.focus, "done": false, "taken": false}
-		"survey":
+		"survey", "dig":
 			objective = {"kind": "survey", "p": map.focus, "done": false, "taken": false}
 		_:
 			objective = {"kind": "none", "p": map.focus, "done": true, "taken": false}

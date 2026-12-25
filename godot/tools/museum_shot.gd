@@ -1,7 +1,8 @@
 extends SceneTree
-## Dev tool: stills of the museum at your home base (stations/museum.gd).
-##   godot --path godot -s res://tools/museum_shot.gd -- out.png look zoom x y
-## look: day, night or old; x, y: the camera, tiles from the room's corner.
+## Dev tool: stills of the museum at your home base (stations/museum_hall.gd).
+##   godot --path godot -s res://tools/museum_shot.gd -- out.png look zoom x y [share] [panel]
+## look: day, night or old; x, y: the camera, tiles from the room's corner. share: how
+## much of each wing is filled (1); panel: desk:<tab>, or a wing to read about.
 var game
 var node
 var frame := 0
@@ -27,7 +28,17 @@ func _process(_dt: float) -> bool:
 		g.S = g.new_state(true)
 		g.rebuild_all()
 		g.S.credits = 1e6
-		g.home.st()["museum_look"] = a[1]
+		var mu = g.museum
+		mu.st().begun = true
+		mu.set_look(a[1])
+		var part := float(a[5]) if a.size() > 5 else 1.0
+		var day := int(Time.get_unix_time_from_system()) - 86400 * 40
+		for w in mu.WINGS:
+			var ids: Array = mu.ids(w)
+			for i in range(ceili(mu.goal(w) * part)):
+				mu.add(w, ids[i * ids.size() / mu.goal(w)], 1 + i % 5, false)
+				mu.st().got["%s:%s" % [w, ids[i * ids.size() / mu.goal(w)]]].t = day + 86400 * i
+		mu.st().till = mu.till_room() * 0.7
 		g.home.buy("museum")
 		var wi: int = g.base.base_wi()
 		g.travel(wi)
@@ -36,11 +47,13 @@ func _process(_dt: float) -> bool:
 		node = g.exchange.node
 		g.ui.visible = false
 		node.hud.visible = false
-		node.museum.ships = range(0, 90, 3)
-		if a.size() > 5:
-			node.museum.shown = float(a[5])
-			node.museum.bones = [0, 3]
-			node.museum.ships = range(0, 12, 3)
+		if a.size() > 6:
+			if a[6].begins_with("desk"):
+				var d = node.MuseumUI.Desk.new(g, node)
+				d.pick_tab(a[6].get_slice(":", 1))
+				node.open_modal(d)
+			else:
+				node.open_modal(node.MuseumUI.Exhibit.new(g, node, a[6]))
 	if frame == 108:
 		for c in root.find_children("*", "CanvasLayer", true, false):
 			if not c.is_ancestor_of(node):

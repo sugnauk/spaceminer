@@ -42,7 +42,7 @@ const KINDS := {
 const SITES := {
 	"core": ["vx_find_core", THING], "vault": ["vx_rf_vault", THING], "afterhours": ["vx_rf_safe", THING], "salvage": ["vx_dw_recorder", THING],
 	"beam": ["vx_lb_emitter", THING], "raid": ["vx_dw_reactor", THING], "assault": ["vx_fo_guns", THING], "fallen": ["vx_wreck_large", SHIP],
-	"ride": ["vx_cv_corp_haul", SHIP], "survey": ["vx_an_antler", BEAST]}
+	"ride": ["vx_cv_corp_haul", SHIP], "survey": ["vx_an_antler", BEAST], "dig": ["vx_mu_bone_skull", THING]}
 ## Jobs on foot about somebody: their work clothes (folk.gd JOBS).
 const PEOPLE := {"rescue": "pilot", "hostage": "medic", "escort": "engineer", "tail": "coat", "chase": "racer", "witness": "clerk", "assassin": "blazer"}
 const GIANTS := {"worm": "vx_gb_worm_head", "hill": "vx_gb_hill_head", "kraken": "vx_gb_krak_carcass", "ray": "vx_gb_ray_bust"}

@@ -27,10 +27,10 @@ const INK := Color("#7fe6ff")
 ## Used one by one at their own spot, or no furniture of their own.
 const NO_BOX := ["gun_bay", "lift", "board"]
 ## Too many of a kind for a pin each: the thing itself shows what it is.
-const NO_PIN := ["gun_bay", "pod", "trophy", "giant_head", "utility"]
+const NO_PIN := ["gun_bay", "pod", "trophy", "giant_head", "utility", "exhibit"]
 const ICONS := {"ops": "jobs", "planner": "home", "map": "map", "hterm": "ship", "bay": "ship", "board": "ship", "lift": "ship",
 	"cargo": "crate", "storage": "module", "ore": "ore", "armoury": "gun", "suitbench": "armour", "workshop": "ship", "paint": "drop",
-	"craft": "craft", "galley": "food", "hydro": "leaf", "bunk": "medpen", "mirror": "cloth", "hire": "people", "tank": "drop", "cards": "play", "range": "combat"}
+	"craft": "craft", "galley": "food", "hydro": "leaf", "bunk": "medpen", "mirror": "cloth", "hire": "people", "tank": "drop", "cards": "play", "range": "combat", "curator": "people"}
 
 var room
 var goal = null                 # the station you are walking to

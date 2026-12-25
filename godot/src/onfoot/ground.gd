@@ -81,6 +81,8 @@ const SURFACE_TYPES := {
 	# the animals of the place (src/planets/hunting.gd); the terms are in m.hunt
 	# record its plants and animals (src/planets/survey.gd); the terms are in m.survey
 	"survey": {"name": "Field survey", "desc": "Settlers want to know what lives at %s on %s before they send families. Land, record its plants and animals, and try not to scare them off.", "kinds": ["camp", "crash", "ore", "cave"], "pay": 0.85},
+	# bones for your museum (src/planets/dig.gd); only its curator sends you: careers/museum.gd make()
+	"dig": {"name": "Bone dig", "desc": "", "kinds": [], "pay": 0.7},
 	"hunt": {"name": "Hunt", "desc": "", "kinds": ["camp", "crash", "ore", "cave"], "pay": 1.0},
 	# in a capital city's streets, among its crowds (src/planets/street_jobs.gd); street_offer() makes them
 	"tail": {"name": "Tail the mark", "desc": "Somebody in %s is passing secrets to %s. Pick them out of the market crowd, follow them without being seen, and record who they meet.", "kinds": [], "pay": 1.2},
@@ -792,6 +794,8 @@ func complete(loot_note := "") -> float:
 		g.runs.on_ground(m, true, pay)
 	if g.bhunts.hers(m):
 		g.bhunts.over(m, true)
+	if m.has("dig"):
+		g.museum.bring(m)
 	return pay
 
 ## The illegal prize was taken: crimestat in this system.

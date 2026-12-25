@@ -1,4 +1,4 @@
-"""Galaxy at Large: MUSEUM kit (stations/museum.gd), the hall at your home
+"""Galaxy at Large: MUSEUM kit (stations/museum_hall.gd), the hall at your home
 base that shows what you have found.
 
 Run from the repo root:
@@ -13,8 +13,14 @@ a picture lamp), low (south), side; stage (the skeleton's), case (a table
 case), steps_ore and steps_ship (stepped displays against a wall), pillar,
 bench, desk (the curator's), frames (cards on the wall), stand.
 
-vx_mu_bone_<n>   the leviathan's skeleton in SECTIONS parts, west to east, all
-                 with the same middle, so the game puts them at one point
+vx_mu_bone_<part>  the leviathan's skeleton in PARTS, each cut down to what it
+                 fills; "mid" is where its middle is from the whole's, voxels
+                 east and north. vx_mu_bone_rods_w, _e: the brass that holds it up
+vx_mu_fossil_<k> small fossils out of the digs, on blocks
+vx_mu_dug_<part>  the same part (or fossil) lying in the pit it is found in
+vx_mu_pit_<0-3>  a dig on open ground: marked out, then opened layer by layer
+vx_mu_flag_<fac>  a flag from a mothership you helped to bring down
+vx_mu_card_<who> a Broadside rival's card in a brass frame, on the wall
 vx_mu_ore_<n>    a specimen of raw ore n (RES in content.json) on its block
 """
 import json
@@ -306,36 +312,33 @@ def stand(s):
 
 
 def frames(s):
-    """Seven playing cards in a long frame."""
+    """A long picture frame for the rivals' cards (card())."""
     m = finer.Model(60, 5, 22)
     m.soft = False
     m.box(-30, 0, 0, 30, 2, 21, s["rail"] if s["rail"] != "brass" else s["foot"])
     m.box(-29, -0.5, 1, 29, 0, 20, s["edge"])
     m.box(-28.3, -1, 1.7, 28.3, 0, 19.3, 0)
     m.box(-28.3, 0, 1.7, 28.3, 0.5, 19.3, s["bed"])
-    cards = [("red", "gold"), ("corv_navy", "cyan"), ("ivory", "red"), ("teal2", "ivory"), ("gold2", "ivory"), ("umbra_violet", "gold"), ("ivory", "corv_navy")]
-    for i, (a, b) in enumerate(cards):
-        x = -24 + i * 8
-        m.box(x - 3, -0.5, 5, x + 3, 0.5, 15.5, "ivory")
-        m.box(x - 2.5, -0.5, 5.5, x + 2.5, 0, 15, a)
-        m.box(x - 0.5, -0.5, 7, x + 0.5, 0, 14, b)            # a ship, nose up
-        m.box(x - 1.5, -0.5, 7.5, x + 1.5, 0, 9.5, b)
-        m.box(x - 2, -0.5, 13.5, x - 1.5, 0, 14.5, b)
+    for x in range(-24, 25, 8):                          # a hook for each
+        m.box(x - 0.5, -0.5, 16.5, x + 0.5, 0, 17, "brass")
     return m
 
 
 # ------------------------------------------------------------ the leviathan
 
-SECTIONS = 5
+PARTS = ("ribs", "neck", "tail", "near_paddle", "hips", "far_paddle", "jaw", "tail_tip", "skull")
 BONES = ("ivory", "ivory2", "fabric_oat2")
 
 
-def skeleton():
+def skeleton(only=None):
     """An old sea beast swimming west over the sand: a long jaw full of teeth,
     a rib cage you could walk in, four paddles, a tail that sweeps round."""
     m = finer.Model(178, 78, 52)
     m.soft = False
     A, B, C = BONES
+
+    def on_(part):
+        return only is None or only == part
 
     def spine(t):                                        # 0 at the skull, 1 at the tail's tip
         x = -46 + 122 * t
@@ -346,6 +349,8 @@ def skeleton():
     n = 46
     for i in range(n):
         t = i / (n - 1.0)
+        if not on_("neck" if t < 0.12 else "ribs" if t < 0.52 else "hips" if t < 0.63 else "tail" if t < 0.83 else "tail_tip"):
+            continue
         p, q = spine(t), spine(min(1.0, t + 0.004)) - spine(max(0.0, t - 0.004))
         q = q / np.linalg.norm(q)
         lat = np.array((-q[1], q[0], 0.0))
@@ -359,7 +364,7 @@ def skeleton():
             for sgn in (-1, 1):
                 m.bar(p, p + lat * sgn * 4.6 * k, 0.8 * k, B, 0.45)
     # ribs
-    for i in range(13):
+    for i in range(13 if on_("ribs") else 0):
         t = 0.13 + i * 0.030
         p = spine(t)
         big = math.sin((i + 1.6) / 14.6 * math.pi) ** 0.6
@@ -374,6 +379,8 @@ def skeleton():
     for (t, size, back) in ((0.17, 1.0, 9), (0.56, 0.74, 7)):
         p = spine(t)
         for sgn in (-1, 1):
+            if not on_("hips" if t > 0.5 else "near_paddle" if sgn < 0 else "far_paddle"):
+                continue
             sh = p + np.array((0, sgn * 7, -9 * size))
             m.bar(p + np.array((0, sgn * 2, -2)), sh, 2.0 * size, B, 1.6 * size)
             el = sh + np.array((back * 0.6, sgn * 9, -4)) * size
@@ -398,43 +405,156 @@ def skeleton():
     base = s0[2] - 2.6 - 2.6 * u
     y0 = Y - s0[1]
     dome = roof - (np.abs(y0) / np.maximum(half, 0.1)) ** 2.4 * 4.2
-    m.fill(on & (np.abs(y0) < half) & (Z < dome) & (Z > base), A)
-    m.fill(on & (np.abs(y0) < half) & (Z < dome) & (Z > base) & (np.abs(y0) < 0.6) & (u > 0.35), B)
-    for sgn in (-1, 1):                                  # eyes, the openings behind them, nostrils
-        for (uu, yy, r1, r2) in ((0.36, 5.4, 3.5, 2.5), (0.13, 4.3, 3.2, 2.1), (0.78, 2.4, 2.0, 0.9)):
+    if on_("skull"):
+        m.fill(on & (np.abs(y0) < half) & (Z < dome) & (Z > base), A)
+        m.fill(on & (np.abs(y0) < half) & (Z < dome) & (Z > base) & (np.abs(y0) < 0.6) & (u > 0.35), B)
+    for sgn in (-1, 1):
+        for (uu, yy, r1, r2) in ((0.36, 5.4, 3.5, 2.5), (0.13, 4.3, 3.2, 2.1), (0.78, 2.4, 2.0, 0.9)) if on_("skull") else ():
+            # eyes, the openings behind them, nostrils
             hole = ((X - (s0[0] - uu * 38)) / r1) ** 2 + ((y0 - sgn * yy) / r2) ** 2 < 1
             m.fill(hole & (Z > base + 1.4), 0)
             m.fill(hole & (Z > base) & (Z <= base + 1.4), "bark2", only_solid=True)
-        m.bar((s0[0] - 0.52 * 38, s0[1] + sgn * 5.6, s0[2] - 3.4), (s0[0] - 0.04 * 38, s0[1] + sgn * 7.4, s0[2] - 1.4), 1.2, B)   # the cheek bone
+        if on_("skull"):
+            m.bar((s0[0] - 0.52 * 38, s0[1] + sgn * 5.6, s0[2] - 3.4), (s0[0] - 0.04 * 38, s0[1] + sgn * 7.4, s0[2] - 1.4), 1.2, B)   # the cheek bone
         jaw0 = np.array((s0[0] - 1.0, s0[1] + sgn * 7.4, s0[2] - 4.5))
         jaw1 = np.array((s0[0] - 36.0, s0[1] + sgn * 1.8, s0[2] - 17.0))
-        m.bar(jaw0 + np.array((0, 0, 3.5)), jaw0, 1.7, B)
-        m.bar(jaw0, jaw1, 1.9, A, 1.4)
+        if on_("jaw"):
+            m.bar(jaw0 + np.array((0, 0, 3.5)), jaw0, 1.7, B)
+            m.bar(jaw0, jaw1, 1.9, A, 1.4)
         for j in range(15):
             f = 0.2 + j * 0.055
             p = jaw0 + (jaw1 - jaw0) * f
-            m.bar(p + np.array((0, 0, 1)), p + np.array((-0.6, 0, 4.4 - 1.4 * abs(f - 0.6) * 2)), 0.75, "helix_white", 0.3)
+            if on_("jaw"):
+                m.bar(p + np.array((0, 0, 1)), p + np.array((-0.6, 0, 4.4 - 1.4 * abs(f - 0.6) * 2)), 0.75, "helix_white", 0.3)
             uu = 0.40 + j * 0.041
             hw = (8.6 * (1 - (uu - 0.32) / 0.68) ** 0.8 * 0.74 + 2.3) - 0.7
             bz = s0[2] - 2.6 - 2.6 * uu
-            if uu < 0.99:
+            if uu < 0.99 and on_("skull"):
                 m.bar((s0[0] - uu * 38, s0[1] + sgn * hw, bz + 0.6), (s0[0] - uu * 38 - 0.4, s0[1] + sgn * hw, bz - 3.6), 0.8, "helix_white", 0.3)
-    m.bar((s0[0] - 35.5, s0[1] - 1.8, s0[2] - 17), (s0[0] - 35.5, s0[1] + 1.8, s0[2] - 17), 1.5, A)
+    if on_("jaw"):
+        m.bar((s0[0] - 35.5, s0[1] - 1.8, s0[2] - 17), (s0[0] - 35.5, s0[1] + 1.8, s0[2] - 17), 1.5, A)
     # brass rods hold it up
     for t in (0.03, 0.2, 0.36, 0.52, 0.72, 0.9):
+        if not on_("rods_w" if t < 0.5 else "rods_e"):
+            continue
         p = spine(t)
         m.bar((p[0], p[1], 0), (p[0], p[1], p[2] - 1.5), 0.6, "brass", only_empty=True)
     return m
 
 
-_skel = None
+def bone(part):
+    """One part, cut down to the cells it fills."""
+    m = skeleton(part)
+    f = m.g > 0
+    xs, ys = np.nonzero(f.any((1, 2)))[0], np.nonzero(f.any((0, 2)))[0]
+    lo = [max(0, int(q[0]) - 1) for q in (xs, ys)]
+    hi = [int(q[-1]) + 2 for q in (xs, ys)]
+    for i in range(2):                                   # an even number of cells keeps its middle on the grid
+        hi[i] += (hi[i] - lo[i]) % 2
+    out = finer.Model((hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2, m.sz / 2)
+    piece = m.g[lo[0]:hi[0], lo[1]:hi[1]]
+    out.g[:piece.shape[0], :piece.shape[1]] = piece
+    out.soft = False
+    out.extra["mid"] = [(lo[0] + hi[0] - m.sx) / 4.0, (lo[1] + hi[1] - m.sy) / 4.0]
+    return out
 
 
-def bone(i):
-    global _skel
-    if _skel is None:
-        _skel = skeleton()
-    return cut(_skel, i, SECTIONS)
+def low_bone(part):
+    """The same part lying down, for the pit it is found in."""
+    m = bone(part)
+    z0 = int(np.nonzero((m.g > 0).any((0, 1)))[0][0])
+    m.g[:, :, :m.sz - z0] = m.g[:, :, z0:].copy()
+    m.g[:, :, m.sz - z0:] = 0
+    return m
+
+
+def pit(k):
+    """A dig: a string square and flags, then a hole with its spoil round it."""
+    m = finer.Model(60, 46, 9)
+    m.soft = False
+    X, Y = K.xy(m)
+    n = finer.noise3((m.sx, m.sy, 1), 5.0, 31)[:, :, 0]
+    d = np.hypot(X / 25.0, Y / 18.0) + (n - 0.5) * 0.24
+    if k > 0:
+        m.col(d < 0.9, 0, 0.5, "ter_dirt2")
+        if k > 1:
+            m.col(d < 0.72, 0, 0.5, "bark2")
+        if k > 2:
+            m.col(d < 0.6, 0, 0.5, "umbra_black")
+        ring = np.clip(1 - np.abs(d - 1.02) / 0.2, 0, 1)
+        h = ring * (0.8 + 1.1 * k) * (0.6 + 0.8 * n)
+        for z in range(9):
+            m.col((h > z * 0.5) & (d > 0.84), z * 0.5, z * 0.5 + 0.5, "ter_dirt" if z % 2 else "ter_dirt2")
+        rnd = random.Random(8)
+        for _ in range(16):
+            a = rnd.random() * 6.28
+            x, y = math.cos(a) * 26 * rnd.uniform(0.94, 1.1), math.sin(a) * 19 * rnd.uniform(0.94, 1.1)
+            m.dot(x, y, 1.0 + 0.5 * k, "ter_gravel", rnd.uniform(0.7, 1.4))
+    for (x, y) in ((-28, -21), (28, -21), (28, 21), (-28, 21)):
+        m.bar((x, y, 0), (x, y, 7), 0.5, "wood_warm")
+        m.box(x + 0.5, y - 0.3, 5, x + 3.5, y + 0.3, 7, "orange")
+    for (a, b) in (((-28, -21), (28, -21)), ((28, -21), (28, 21)), ((28, 21), (-28, 21)), ((-28, 21), (-28, -21))):
+        m.box(min(a[0], b[0]), min(a[1], b[1]), 3, max(a[0], b[0]) + 0.5, max(a[1], b[1]) + 0.5, 3.5, "ivory2")
+    return m
+
+
+def fossil(k, block=True):
+    """block: on its plinth, as shown; or as it lay in the ground."""
+    m = finer.Model(13, 11, 14)
+    m.soft = False
+    if block:
+        m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
+        m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
+    X, Y, Z = m._grid()
+    if k == "shell":                                     # a coiled shell standing on its edge
+        th = np.arctan2(Z - 7.2, X)
+        r = np.hypot(X, Z - 7.2)
+        turn = np.log(np.maximum(r, 0.4) / 0.5) / 0.30 - th
+        on = (r < 5.2) & (np.abs(Y) < 1.2 + 1.2 * (r / 5.2) * np.abs(np.cos(turn / 2)))
+        m.fill(on, "ochre")
+        m.fill(on & (np.abs(np.sin(turn / 2)) < 0.30), "bark2")
+        m.fill(on & (np.abs(np.sin(turn / 2)) >= 0.30) & (np.sin(th * 22) > 0.55), "ivory2")
+    elif k == "tooth":
+        for i in range(19):
+            f = i / 18.0
+            m.bar((-1.6 + 3.8 * f * f, 0, 3 + 9.6 * f), (-1.6 + 3.8 * f * f, 0, 3.5 + 9.6 * f), 2.3 * (1 - f) ** 0.7 + 0.3, "bark" if f < 0.22 else "ivory" if i % 4 else "ivory2")
+    else:                                                # a slab, split to show the leaf
+        m.box(-5, -1.5, 2, 5, 2, 12, "rock2")
+        m.box(-5, -1.5, 11, -3, 2, 12, 0)
+        m.box(-4.5, -2, 2.5, 4.5, -1.5, 11, "gunmetal2")
+        for i in range(17):
+            z = 3 + i * 0.5
+            m.box(-0.5, -2.5, z, 0.5, -1.5, z + 0.5, "ivory2")
+            if i % 4 == 0:
+                w = 3.6 * math.sin((i + 2) / 19.0 * math.pi)
+                for sgn in (-1, 1):
+                    m.bar((0, -2, z), (sgn * w, -2, z + w * 0.45), 0.4, "ivory2")
+    return m
+
+
+RIVALS = {"pip": ("orange", "ivory"), "oda": ("ochre2", "gold"), "sable": ("red", "umbra_black"), "tamsin": ("teal2", "ivory"), "halloran": ("corv_navy", "cyan"),
+          "scan": ("umbra_violet", "gold"), "mother": ("gold2", "ivory")}
+
+
+def card(who):
+    """A playing card in a frame: a ship, nose up, in its owner's colours."""
+    m = finer.Model(8, 4, 13)
+    m.soft = False
+    a, b = RIVALS[who]
+    i = list(RIVALS).index(who)
+    m.box(-4, 0, 0, 4, 1, 12, "brass")
+    m.box(-3.5, -0.5, 0.5, 3.5, 0, 11.5, "ivory")
+    m.box(-3, -0.5, 1, 3, 0, 11, a)
+    w = (1.0, 0.6, 0.85, 0.7, 1.1, 0.5, 0.8)[i]
+    for k in range(13):                                                          # the hull widens to its engines
+        f = k / 12.0
+        r = 0.5 + w * (2.0 * f ** 1.6 if i % 2 else 1.3 * f + (0.9 if f > 0.55 else 0))
+        m.box(-min(2.5, r), -1, 9 - k * 0.5, min(2.5, r), -0.5, 9.5 - k * 0.5, b)
+    m.box(-0.5, -1, 6, 0.5, -0.5, 7, a)                                          # its canopy
+    m.box(-1, -1, 2, 1, -0.5, 2.5, "lamp_amber")
+    m.box(-2.5, -1, 9.5, -2, -0.5, 10.5, b)                                      # the corner marks
+    m.box(2, -1, 1.5, 2.5, -0.5, 2, b)
+    return m
 
 
 # ---------------------------------------------------------------- specimens
@@ -492,6 +612,43 @@ def ore(i):
     return m
 
 
+FLAGS = {"concord": ("corv_navy", "gold2", "ivory"), "rust": ("ochre2", "bark2", "orange"), "vharr": ("umbra_violet", "red2", "red")}
+
+
+def flag(k):
+    """A war flag on its rod, hung on the wall: torn along the foot, one edge burnt."""
+    m = finer.Model(20, 4, 24)
+    m.soft = False
+    a, b, c = FLAGS[k]
+    X, Y, Z = np.broadcast_arrays(*m._grid())
+    n = finer.noise3((m.sx, 1, m.sz), 5.0, 3 + len(k))[:, :, :]
+    fold = np.sin(X * 1.1 + Z * 0.08) * 0.5
+    foot = 2.5 + np.repeat(n[:, :, :1], m.sz, 2) * 5.0
+    on = (np.abs(X) < 8) & (Z > foot) & (Z < 22) & (np.abs(Y - fold + 0.3) < 0.5)
+    m.fill(on, a)
+    m.fill(on & (np.abs(X) > 7), b)
+    m.fill(on & (Z > 20.5), b)
+    x, z = X, Z - 13.2
+    r = np.hypot(x, z)
+    if k == "concord":                                   # a ring and a star of seven points
+        m.fill(on & (np.abs(r - 5) < 0.55), b)
+        m.fill(on & (r < 2.0 + 1.9 * np.cos(np.arctan2(x, z) * 7) ** 2), c)
+    elif k == "rust":                                    # a cog, split by a cutter's bolt
+        m.fill(on & (r < 5.4 - 0.9 * (np.cos(np.arctan2(x, z) * 8) < 0)) & (r > 2.4), c)
+        m.fill(on & (np.abs(x + z * 0.5) < 0.8) & (np.abs(z) < 6.5), b)
+    else:                                                # an eye with claws
+        m.fill(on & (np.abs(z) < 3.2 * np.cos(np.clip(x / 6.2 * 1.57, -1.57, 1.57))) & (np.abs(x) < 6.2), c)
+        m.fill(on & (np.abs(x) < 0.9 + 0.1 * z) & (np.abs(z) < 2.6), "umbra_black")
+        for s in (-1, 1):
+            m.fill(on & (np.abs(x - s * (2.2 + np.abs(z) * 0.35)) < 0.6) & (np.abs(z) > 3.4) & (np.abs(z) < 6.4), c)
+    m.fill(on & (n > 0.76) & (X > 2), "umbra_black")      # burnt
+    m.fill(on & (n > 0.87) & (X > 2), 0)
+    m.bar((-9, 0, 22), (9, 0, 22), 0.8, "brass")
+    for s in (-9, 9):
+        m.dot(s, 0, 22, "gold", 1.2)
+    return m
+
+
 MODELS = {}
 for _n, _s in STYLES.items():
     _p = "vx_mu_%s_" % _n
@@ -503,8 +660,19 @@ for _n, _s in STYLES.items():
     MODELS.update({_p + "wall": lambda s=_s: wall(s), _p + "wall_pic": lambda s=_s: wall(s, True), _p + "low": lambda s=_s: low(s), _p + "side": lambda s=_s: side(s),
                    _p + "case": lambda s=_s: case(s), _p + "steps": lambda s=_s: steps(s, 96), _p + "bench": lambda s=_s: bench(s), _p + "desk": lambda s=_s: desk(s),
                    _p + "stand": lambda s=_s: stand(s), _p + "pillar": lambda s=_s: pillar(s), _p + "frames": lambda s=_s: frames(s)})
-for _i in range(SECTIONS):
-    MODELS["vx_mu_bone_%d" % _i] = lambda i=_i: bone(i)
+for _k in PARTS + ("rods_w", "rods_e"):
+    MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
+for _k in PARTS:
+    MODELS["vx_mu_dug_" + _k] = lambda k=_k: low_bone(k)
+for _k in range(4):
+    MODELS["vx_mu_pit_%d" % _k] = lambda k=_k: pit(k)
+for _k in ("shell", "tooth", "fern"):
+    MODELS["vx_mu_fossil_" + _k] = lambda k=_k: fossil(k)
+    MODELS["vx_mu_dug_" + _k] = lambda k=_k: fossil(k, False)
+for _k in FLAGS:
+    MODELS["vx_mu_flag_" + _k] = lambda k=_k: flag(k)
+for _k in RIVALS:
+    MODELS["vx_mu_card_" + _k] = lambda k=_k: card(k)
 for _i in range(32):
     MODELS["vx_mu_ore_%d" % _i] = lambda i=_i: ore(i)
 

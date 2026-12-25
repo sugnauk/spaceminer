@@ -42,7 +42,7 @@ const TABLES := {
 		"lab": "vx_hs_lab", "solar": "vx_rf_solar", "geo": "vx_hs_geo", "hab": "vx_dec_hab", "lifesup": "vx_hs_lifesup", "garage": "vx_hs_garage", "turret": "vx_hs_turret", "uplink": "vx_hs_uplink"},
 	# rooms of your base (careers/home.gd)
 	"room": {"": "vx_int_crates", "core": "vx_at_holo_table", "corridor": "vx_int_bulkhead", "hangar": "vx_int_service_bay", "ore": "vx_refinery_drum", "storage": "vx_int_rack", "armoury": "vx_sh_gunrack",
-		"workshop": "vx_at_workbench", "paint": "vx_at_paint_rack", "cargo": "vx_int_loader_bot", "obs": "vx_at_telescope", "trophy": "vx_decor_trophy", "ops": "vx_int_mission_board",
+		"workshop": "vx_at_workbench", "paint": "vx_at_paint_rack", "cargo": "vx_int_loader_bot", "obs": "vx_at_telescope", "trophy": "vx_decor_trophy", "museum": "vx_mu_bone_skull", "ops": "vx_int_mission_board",
 		"range": "vx_int_cover_barricade", "hire": "vx_int_crew_seat", "hydro": "vx_decor_hydro", "quarters": "vx_at_bed", "common": "vx_at_hearth", "reactor": "vx_dw_reactor", "lifesup": "vx_hs_lifesup",
 		"galley": "vx_int_galley", "medbay": "vx_int_med_bed", "lounge": "vx_at_sofa_n", "power": "vx_struct_power"},
 	# organisations, by kind
