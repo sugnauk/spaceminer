@@ -135,7 +135,8 @@ float level_at(vec2 gt, out float surf) {
 	surf = floor(d0.b * 255.0 + 0.5);
 	float ramp = floor(d0.g * 255.0 + 0.5);
 	float lv = floor(d0.r * 255.0 + 0.5);
-	if (yard > 0 && surf > 2.5 && surf < 3.5) surf = 1.0;      // laid stone follows the ground like a path
+	bool laid_steps = yard > 0 && surf > 2.5 && surf < 3.5;     // a paved slope is a flight of steps (kit.gd flight())
+	if (laid_steps) surf = 1.0;      // laid stone follows the ground like a path
 	bool square = (surf > 1.5 && surf < 3.5) || (surf > 7.5 && surf < 9.5);
 	vec2 w = vec2(0.0);
 	if (deck == 0 && !square) {
@@ -157,6 +158,7 @@ float level_at(vec2 gt, out float surf) {
 		vec2 f = (gt - vec2(t0) * tt) / tt;
 		float k = ramp < 1.5 ? 1.0 - f.y : (ramp < 2.5 ? f.x : (ramp < 3.5 ? 1.0 - f.x : f.y));
 		if (deck == 1) return lv + floor(k * 4.0) / 4.0 + 0.125;   // city stairs: four steps a level
+		if (laid_steps) return lv + floor(k * 4.0) / 4.0 + 0.125;
 		return lv + smoothstep(0.05, 0.95, k);
 	}
 	if (surf > 1.5 && surf < 3.5) return lv;          // pads and plazas keep square edges
