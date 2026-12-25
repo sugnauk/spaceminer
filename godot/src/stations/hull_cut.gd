@@ -94,6 +94,8 @@ func _init(live_vox, parent: Node):
 ## time the hull starts to open, so it follows the scene's relights.
 func restyle():
 	layer.material = live.material.duplicate()
+	layer.lots = live.lots
+	parts.lots = live.lots
 	parts.material = live.material.duplicate()
 	layer.material.set_shader_parameter("hole_on", true)
 	layer.material.set_shader_parameter("hole_rect", hole)
@@ -306,4 +308,5 @@ func _draw_layer(v):
 		var clear := Rect2(c - half, deck.position.y, half * 2.0, deck.size.y)
 		Gear.draw(v, model, p, ang, scale, 1.0, 0.0, 0.0, order, Color(tint.r, 0, 0, 1), clear)
 	var body: String = Parts.body_of(v, model) if winged and not shell() else model
-	v.put(skin.call(v, body) if skin != null else body, p, ang, scale, Voxel.cut(tint, minf(slice(), 0.999)), lift, order)
+	body = v.worn(body, tint)
+	v.put(skin.call(v, body) if skin != null else body, p, ang, scale, Voxel.cut(v.bare(tint), minf(slice(), 0.999)), lift, order)

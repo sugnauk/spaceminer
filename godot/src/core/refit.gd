@@ -21,6 +21,9 @@ const Ups := preload("res://src/core/upgrades.gd")
 ##             stations that faction runs (reputation.station_faction).
 ##   "auction" a rare colourway: only won at a ship auction (careers/auctions.gd),
 ##             for the hull it was sold on. rank: 1 rare, 2 epic, 3 legendary.
+##             `model` is a whole ship of its own, one of the six one-offs
+##             (art/voxel/pipeline/lots.py): only on `hull`, and it changes what
+##             the ship can do while it is worn (`mods`: stat -> times).
 ## pattern: a key of PATTERNS; inks: its other colours, in the order the pattern
 ## takes them (shaders/ship_pattern.gdshaderinc).
 ## brand on a basic scheme is the maker whose house colour it is (half price
@@ -75,7 +78,7 @@ const PAINTS := [
 	{"key": "war_rust2", "name": "Marshal's Banner", "col": "#8a1f1a", "col2": "#e0b03a", "brand": "", "kind": "faction", "faction": "rust", "war": 5, "k": 3.0},
 	{"key": "war_vharr2", "name": "Herald Ember", "col": "#16080c", "col2": "#ff3a48", "brand": "", "kind": "faction", "faction": "vharr", "war": 5, "k": 3.0},
 	# rare colourways: only at auction
-	{"key": "rare_halves", "name": "Half and Half", "col": "#33383f", "col2": "#ece4d0", "inks": ["#ece4d0", "#33383f"], "pattern": "halves", "brand": "", "kind": "auction", "rank": 1},
+	{"key": "rare_halves", "name": "Half and Half", "col": "#ece4d0", "col2": "#33383f", "inks": ["#33383f", "#ece4d0"], "pattern": "halves", "brand": "", "kind": "auction", "rank": 1},
 	{"key": "rare_pearl", "name": "Pearl", "col": "#eef0f6", "col2": "#a98be0", "inks": ["#a98be0", "#8a6cc4"], "pattern": "line", "brand": "", "kind": "auction", "rank": 1},
 	{"key": "rare_dune", "name": "Dune", "col": "#8a5a24", "col2": "#33383f", "inks": ["#d8c8a4", "#4a4f2a"], "pattern": "patches", "brand": "", "kind": "auction", "rank": 1},
 	{"key": "rare_afterglow", "name": "Afterglow", "col": "#c8202c", "col2": "#ece4d0", "inks": ["#5a34a0", "#b02c86", "#e8701c", "#f4bc28"], "pattern": "blend", "brand": "", "kind": "auction", "rank": 2},
@@ -89,6 +92,19 @@ const PAINTS := [
 	{"key": "rare_rose", "name": "Rose Gold", "col": "#d98f74", "col2": "#ece4d0", "pattern": "metal", "brand": "", "kind": "auction", "rank": 2},
 	{"key": "rare_seam", "name": "Gold Seam", "col": "#17191f", "col2": "#b58a3a", "inks": ["#e2a932"], "pattern": "seams", "brand": "", "kind": "auction", "rank": 3},
 	{"key": "rare_nebula", "name": "Nebula", "col": "#1c1838", "col2": "#c9b8ff", "inks": ["#40297a", "#8a3f9e", "#e27cb0"], "pattern": "cloud", "brand": "", "kind": "auction", "rank": 3},
+	# one-off ships: only at auction, one of each in the galaxy
+	{"key": "lot_number_one", "name": "Number One", "hull": "kestrel", "model": "vx_ship_lot_number_one", "col": "#9aa3ab", "col2": "#e0631c", "brand": "", "kind": "auction", "rank": 3,
+		"from": "The first Kestrel ever built. It flew every test and was never painted.", "does": "+6% top speed, burns 10% more fuel", "mods": {"speed": 1.06, "burn": 1.1}},
+	{"key": "lot_banner", "name": "Vosk's Duel", "hull": "halberd", "model": "vx_ship_lot_banner", "col": "#7a1418", "col2": "#d6a03a", "brand": "", "kind": "auction", "rank": 3,
+		"from": "It won High Banner Vosk the Clans. One gun was shot off and replaced.", "does": "+8% gun damage, shields recharge 8% slower", "mods": {"guns": 1.08, "regen": 0.92}},
+	{"key": "lot_evening", "name": "Evening Star", "hull": "aurelia", "model": "vx_ship_lot_evening", "col": "#1c2c66", "col2": "#e2a932", "brand": "", "kind": "auction", "rank": 3,
+		"from": "Built for a wedding that never happened. Gilded by hand.", "does": "+8% shields, 5% less agile", "mods": {"shield": 1.08, "turn": 0.95}},
+	{"key": "lot_yards", "name": "Six Yards", "hull": "packhorse", "model": "vx_ship_lot_yards", "col": "#e8b428", "col2": "#1f8f84", "brand": "", "kind": "auction", "rank": 3,
+		"from": "Broken up six times and mended by six makers. Each left its colours.", "does": "+10% cargo space, 4% slower", "mods": {"cargo": 1.1, "speed": 0.96}},
+	{"key": "lot_noname", "name": "No Name", "hull": "ghostrunner", "model": "vx_ship_lot_noname", "col": "#17191f", "col2": "#5a626c", "brand": "", "kind": "auction", "rank": 3,
+		"from": "Seized by customs. Name, number and past painted over.", "does": "+15% more room in a hidden hold, 5% less hull", "mods": {"hidden": 1.15, "hull": 0.95}},
+	{"key": "lot_lamp", "name": "Little Lamp", "hull": "barnacle", "model": "vx_ship_lot_lamp", "col": "#eef0f6", "col2": "#c8202c", "brand": "", "kind": "auction", "rank": 3,
+		"from": "Forty years of rescues with a harbour light on its back.", "does": "Sees 25% further, 5% less cargo space", "mods": {"scan": 1.25, "cargo": 0.95}},
 ]
 ## Paint price by hull class; a brand's own house colour costs half.
 const PAINT_PRICE := {"S": 1500.0, "M": 4000.0, "L": 10000.0, "XL": 25000.0, "X": 50000.0}
@@ -171,6 +187,12 @@ static func swatch(p: Dictionary, sz: Vector2) -> Control:
 static func coat(v, slot: int, p: Dictionary, i: int):
 	v.set_tint(slot, Color(Color(str(p.get("col", "#ffffff"))), float(254 - i) / 255.0), accent_of(p),
 		int(PATTERNS.get(str(p.get("pattern", "")), 0)), p.get("inks", []))
+	if p.has("model"):
+		v.lots[slot] = {"of": "vx_ship_" + str(p.hull), "model": str(p.model)}
+
+## The model a hull of yours is drawn by: its own, or a one-off ship's.
+static func model_of(S: Dictionary, i: int, db) -> String:
+	return str(paint_def(paint_of(S, i)).get("model", "vx_ship_" + str(db.hull(i).key)))
 
 ## Write a hull's paint into a voxel layer's tint slot (main and trim).
 ## Returns false (and writes nothing) for a factory finish.

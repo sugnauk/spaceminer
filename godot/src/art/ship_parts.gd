@@ -174,6 +174,8 @@ static func model_of(p: Dictionary, st: Dictionary) -> String:
 ## A hull and its parts. The numbers are those of voxel.gd put(). A hull that
 ## is drawn as anything but itself (cut open, a hologram, cloaked) stays whole.
 static func put_hull(v, hull: String, pos: Vector2, ang: float, sc := 1.0, tint := Color(0, 0, 0, 1), lift := 0.0, order = null, st = null):
+	hull = v.worn(hull, tint)
+	tint = v.bare(tint)
 	var s = v.sprite(hull)
 	if s == null:
 		return
@@ -202,6 +204,8 @@ static func has_wings(v, hull: String) -> bool:
 
 ## The parts alone. keep_off: a deck laid open, over which nothing hangs.
 static func put_parts(v, hull: String, pos: Vector2, ang: float, sc: float, tint: Color, lift: float, o: float, st: Dictionary, keep_off := Rect2()):
+	hull = v.worn(hull, tint)
+	tint = v.bare(tint)
 	var paint := tint
 	paint.r = float(int(round(tint.r * 255.0)) % 64) / 255.0       # no engines on a part
 	for q in pose(v, hull, st):

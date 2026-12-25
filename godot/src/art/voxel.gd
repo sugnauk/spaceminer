@@ -28,6 +28,7 @@ var up := 0.0              # height of the ground whoever is drawing stands on, 
 var tints_img: Image
 var energies := {"n": 0, "slot": {}, "key": {}}     # energy(): colour key -> slot on row 2 of the tints, and back
 var tints_tex: ImageTexture
+var lots := {}             # tint slot -> {of, model}: a paint that is a one-off ship of its own (refit.gd coat())
 var rise: Callable         # optional: ground height at a point, added to every put() (raised platforms)
 var on_miss: Callable      # set by the loader: told of every sprite loaded mid-frame
 ## v0.170 see-through walls (shaders/voxel.gdshader xray_*): 0 = off, up to 1
@@ -94,6 +95,7 @@ func share_tints(from):
 	tints_img = from.tints_img
 	tints_tex = from.tints_tex
 	energies = from.energies
+	lots = from.lots
 	material.set_shader_parameter("tints", tints_tex)
 
 func _init(game = null):
@@ -135,6 +137,21 @@ func set_tint(i: int, c: Color, trim := Color(0, 0, 0, 0), pattern := 0, inks :=
 	for n in range(mini(inks.size(), INKS)):
 		tints_img.set_pixel(i, 5 + n, Color(str(inks[n])))
 	tints_tex.update(tints_img)
+	lots.erase(i)
+
+## The model a hull is drawn by in this tint: its own, or the one-off ship's
+## whose colours it wears.
+func worn(name: String, tint: Color) -> String:
+	if lots.is_empty() or tint.r8 >= 192:
+		return name
+	var l: Dictionary = lots.get(tint.r8 % 64, {})
+	return name if l.is_empty() or not name.begins_with(l.of) else str(l.model) + name.trim_prefix(l.of)
+
+## That tint for it: a one-off ship brings its own colours.
+func bare(tint: Color) -> Color:
+	if not lots.is_empty() and tint.r8 < 192 and lots.has(tint.r8 % 64):
+		tint.r8 -= tint.r8 % 64
+	return tint
 
 func has_sprite(name: String) -> bool:
 	return sprite(name) != null
@@ -190,6 +207,9 @@ static func dims(s: Dictionary) -> Vector2:
 ## e.g. 0.5 for the guns and suits at twice the body's resolution) is drawn
 ## at that scale on top of the one asked for, so callers needn't know.
 func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0, 0, 0, 1), lift := 0.0, order = null):
+	if not lots.is_empty():
+		name = worn(name, tint)
+		tint = bare(tint)
 	var s = sprite(name)
 	if s == null:
 		return
