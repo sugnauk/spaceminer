@@ -436,6 +436,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - biomes (what grows and lives where)
 - flora (planting, how plants are drawn)
 - wildlife (herds, birds, fish)
+- herd_life → `fauna.life` (what herds do when left alone: feed, drink, guard, hide, come to look; hunters that chase them; birds on the dead)
 - hunting (animals as game: health, hunters that attack, bodies to skin, hunt contracts)
 - beasts → `fauna.hunt.beasts` (the four that hunt their own way)
 - `giants/`: giants (the big hunt's contracts, kills, parts, trophy heads)
