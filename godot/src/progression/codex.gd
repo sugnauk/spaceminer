@@ -74,11 +74,11 @@ func register_controls():
 # ------------------------------------------------------------------ store
 
 func store_default() -> Dictionary:
-	return {"seen": {}, "unread": {}, "kills": 0, "warlords": {}, "primed": false}
+	return {"seen": {}, "unread": {}, "kills": 0, "warlords": {}, "primed": false, "nests": {}}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	var c: Dictionary = s[store_key]
-	for k in ["seen", "unread", "warlords"]:
+	for k in ["seen", "unread", "warlords", "nests"]:
 		if not c.get(k) is Dictionary:
 			c[k] = {}
 	if not s.get("achievements") is Dictionary:
@@ -438,12 +438,27 @@ func _scan_vharr():
 		discover("lore_sixth")
 	if hunted:
 		discover("lore_first_hands")
-	if hunted or bool(_s2(_s("people").get("p", {}), "ilith").get("met", false)):
+		discover("thr_vh_sketh")
+	if is_unlocked("fac_vharr") and is_unlocked("fac_oruun") and is_unlocked("fac_thessil"):
+		discover("lore_taken")
+	var nests := 0
+	for k in st().nests:
+		nests += int(st().nests[k])
+	if nests > 0:
+		discover("lore_scent")
+	if hunted or nests >= 3 or bool(_s2(_s("people").get("p", {}), "ilith").get("met", false)):
 		discover("lore_makers")
 	if st().seen.keys().filter(func(k): return str(k).begins_with("thr_vh_")).size() >= 3:
 		discover("lore_vats")
 	if hunted and is_unlocked("lore_spawnglass"):
 		discover("lore_glass_memory")
+
+## You did what you came for in a Vharr nest: how many times you had done that
+## kind of job before, which picks what you hear there (vharr_nest.gd TOLD).
+func nest_done(job: String) -> int:
+	var n := int(st().nests.get(job, 0))
+	st().nests[job] = n + 1
+	return n
 
 func _scan_guides():
 	var war := _s("warside")

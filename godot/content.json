@@ -11855,6 +11855,13 @@
    "hint": "Kill one on foot."
   },
   {
+   "key": "thr_vh_sketh",
+   "cat": "threats",
+   "title": "Brood-marshal",
+   "text": "Everything else the Swarm makes waits to be told. A marshal was bred to think alone, far from the Hive, so that somebody could command when the Voice was out of reach. It worked. It also gave a weapon time to wonder about things, and the makers are said to regret it.",
+   "hint": "Hear a marshal out, or face one."
+  },
+  {
    "key": "thr_foe_guard",
    "cat": "threats",
    "title": "Corporate security",
@@ -11925,11 +11932,32 @@
    "hint": "Get to know the Vharr from the inside."
   },
   {
+   "key": "lore_scent",
+   "cat": "lore",
+   "title": "Orders by scent",
+   "text": "The Vharr don't shout orders. They smell them. Every creature out of the vats knows its own kind by scent, and officers carry the Voice's, so whatever they want is obeyed at once. That is why they tell you that you smell of outside. It also has a limit: scent stops where the air does. A fleet between the stars has nobody to tell it what to do, or which way is home.",
+   "hint": "Finish a job inside a Vharr nest."
+  },
+  {
    "key": "lore_vats",
    "cat": "lore",
    "title": "What the vats make",
    "text": "Every Vharr creature has a single purpose, no fear and a hunger that never switches off. That is good design, and it is also the trouble: six billion mouths have to be fed. The makers burned out their own star to warm the vats, and now they strip belts for shell and living worlds for flesh. If the Swarm ever stopped, it would starve. The giant beasts of the wild worlds are not theirs. They would love to have one.",
    "hint": "Kill three kinds of Vharr soldier."
+  },
+  {
+   "key": "lore_workers",
+   "cat": "lore",
+   "title": "The ones who don't fight",
+   "text": "Before there were soldiers there were diggers and haulers, and the Swarm still grows both. Workers carry, tenders look after the young, and neither was given anything to bite with. They will run from you. A tender will scream first, and what comes to see why was made for biting.",
+   "hint": "Find Vharr at work on foot."
+  },
+  {
+   "key": "lore_taken",
+   "cat": "lore",
+   "title": "The worlds they took",
+   "text": "The vats need new flesh to work with, and living worlds are full of it. The Oruun had worlds once. So did the Thessil, who had one and called it Home. The Vharr call it Maw, and it is a bare plain now. Nobody has found any sign that the Swarm hated either of them. It was hungry, and they were next.",
+   "hint": "Meet the Vharr, and both of the peoples they drove out."
   },
   {
    "key": "lore_sixth",
@@ -18621,6 +18649,16 @@
      ],
      "done": [
       [
+       "sketh",
+       "Open channel",
+       "You came by the drains, so nobody has told you why. Scent does not cross between the stars. The Voice cannot call us home. There were lights to steer by once. Somebody put them out."
+      ],
+      [
+       "sketh",
+       "Open channel",
+       "Then we found a cold ship, and it sang. You were born, and then you looked for a purpose. I was given the purpose first. I am told yours is the harder way."
+      ],
+      [
        "talbot",
        "Farwatch",
        "Where all roads cross. Oh no. It is going to Crossroads. It wants the other five ships."
@@ -18650,6 +18688,18 @@
          "talbot",
          "Farwatch",
          "I would ask them. I would also keep the recorder in your sleeve."
+        ]
+       ],
+       "done": [
+        [
+         "talbot",
+         "Farwatch",
+         "Where all roads cross. Oh no. It is going to Crossroads. It wants the other five ships."
+        ],
+        [
+         "Ilu",
+         "Crossroads",
+         "The archivist let me hear it. My grandmother changed one note. We have a word for that note. It means: come closer. Or it means: run. I'm sorry. I'm only eleven."
         ]
        ],
        "stops": [
