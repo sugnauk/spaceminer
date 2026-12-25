@@ -369,6 +369,7 @@ func put(k: String, room: int) -> Dictionary:
 	var q := {"k": k, "p": a, "a": a, "b": c, "to": c, "st": "work", "t": rng.randf_range(0.5, 2.5), "face": rng.randf() * TAU, "walk": 0.0, "moving": false,
 		"v": Vector2.ZERO, "load": k == "worker", "room": room, "n": -10 - people.size(), "z": 0.0}
 	people.append(q)
+	s.g.codex.discover("lore_workers")
 	return q
 
 ## 0 at peace, 1 a fight near, 2 frightened by you.
