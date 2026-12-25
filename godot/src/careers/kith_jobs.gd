@@ -59,7 +59,8 @@ func _slow(v: float) -> bool:
 	return (g.S.velocity as Vector2).length() < v and not g.combat.flag_down()
 
 func _done(o: Dictionary):
-	g.kith.did(str(o.kith), str(o.kind))
+	if o.has("kith"):                     # a crew story's belongs to nobody
+		g.kith.did(str(o.kith), str(o.kind))
 	g.economy.complete(o)
 
 func _raider_near(wi: int, p: Vector2) -> bool:

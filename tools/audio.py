@@ -1307,6 +1307,20 @@ def foot_sfx():
     write_wav("bolt", norm(parts(0.26, ((0.0, 0.8, clack(0.05, 1500, 430)), (0.1, 1.2, clack(0.06, 1100, 300, 0.014)))), 0.55))
     write_wav("dry", norm(clack(0.06, 2200, 900, 0.006), 0.35))
 
+    # the dodge roll (onfoot/rolls.gd): a boot shoves off, cloth and straps go
+    # over; then all of you comes down, and the kit on you a beat after
+    n = int(SR * 0.34)
+    x = band(nz(n), 350, 1700) * np.sin(np.linspace(0, np.pi, n)) ** 1.5 * 0.55
+    k = int(SR * 0.09)
+    x[:k] += sine(np.linspace(130, 60, k), 0.09) * env(k, 0.001, 0.03) * 0.9 + lp_fast(nz(k), 1200) * env(k, 0.001, 0.015) * 0.7
+    write_wav("foot_roll", norm(x, 0.5))
+    n = int(SR * 0.4)
+    x = sine(np.linspace(95, 34, n), 0.4) * env(n, 0.001, 0.08) * 1.6 + lp_fast(nz(n), 700) * env(n, 0.001, 0.05)
+    for at, a in ((0.045, 0.35), (0.085, 0.22), (0.14, 0.12)):
+        s0 = int(SR * at); c = clack(0.08, 1300, 340, 0.013)
+        x[s0:s0 + len(c)] += c * a
+    write_wav("foot_land", norm(x, 0.75))
+
 
 def ship_sfx():
     """Space combat overhaul stage 1: ship gun reports and the hit feedback

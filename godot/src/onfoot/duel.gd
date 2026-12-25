@@ -24,7 +24,7 @@ extends RefCounted
 ##   keys     [[s, pose, ease]]: smooth, "in" (a blow) or "out"
 ##   hits     [{at, to, k: arc|disc|ring, r, a: [from, to], d: how far in
 ##            front, dmg, push, safe: this near it goes over you}]: where it lands and when. Rolling through one
-##            is a dodge, and a dodge pays (EDGE_T)
+##            is a dodge, and a close one pays (rolls.gd clean())
 ##   track    s it goes on turning to you; rate: how fast (rad/s)
 ##   go       [from s, to s, how far] a lunge
 ##   do       [[s, name]]: told to the moveset's event()
@@ -54,13 +54,7 @@ const CUTS := [0.66, 0.33]       # share of health where a new phase starts
 const PLATE := 0.12              # of a shot gets through between openings
 const BEHIND := 0.35             # ... from behind, where most of them are softer
 const OPEN_K := 1.5              # a weak spot, showing
-const EDGE_T := 2.0              # s after a dodge that your shots bite harder
-const EDGE_K := 1.35
 const EDGE_PLATE := 0.4
-const SLOW_T := 0.28             # s time holds back after one
-const SLOW_K := 0.35
-const ROLL_CD := 0.45            # derelict.gd ROLL_CD, quicker in here
-const ROLL_KEEP := 0.25          # a roll asked for this much too early still comes
 const TRIES := 3
 const SPOIL_T := 3.2             # s a move that went wrong leaves them open
 const INTRO := 2.6
@@ -104,9 +98,6 @@ var spoil := ""                  # a move that will go wrong for them, and when 
 var spoil_at := 0.0
 var near_t := 0.0                # s left to walk into reach
 var pick := {}                   # the order it has in mind
-var edge := 0.0
-var slow_t := 0.0
-var keep_roll := 0.0
 var glance := false              # the last shot of yours only met plate
 var falls := 0
 var dodges := 0
@@ -217,11 +208,6 @@ func step(dt: float):
 	if b == null or s.dead:
 		return
 	pt += dt
-	edge = maxf(0.0, edge - dt)
-	keep_roll = maxf(0.0, keep_roll - dt)
-	if keep_roll > 0.0 and float(s.player.roll) <= 0.0 and float(s.player.roll_cd) <= 0.0:
-		keep_roll = 0.0
-		s.roll()
 	match ph:
 		"wait":
 			if not cleared:
@@ -255,6 +241,7 @@ func begin(to: String):
 	if to == "intro":
 		s.player.moving = false
 		s.player.roll = 0.0
+		s.player.roll_cd = 0.0
 		stop()
 		b.met(falls == 0)
 		if falls == 0:
@@ -312,6 +299,7 @@ func fall() -> bool:
 	falls += 1
 	s.player.hp = 1.0
 	s.player.roll = 0.0
+	s.player.roll_cd = 0.0
 	s.player.moving = false
 	stop()
 	begin("fell")
@@ -530,22 +518,8 @@ func shove(from: Vector2, push: float):
 	b.pushed = (d.normalized() if d.length() > 1.0 else Vector2.DOWN) * push * 6.0
 
 func dodged():
-	if edge > EDGE_T - 0.3:
-		return
-	dodges += 1
-	edge = EDGE_T
-	slow_t = SLOW_T
-	g.audio.play("foot_whizz", Vector2.ZERO, -2.0)
-	s.acts.glitter(s.player.p, "spark", 6, 12.0)
-
-## derelict.gd _process(): time holds back for a moment after a close dodge.
-func slow(dt: float) -> float:
-	if slow_t <= 0.0:
-		return dt
-	slow_t -= dt
-	if g.smoke or s.bot != null or g.settings.get("motion", false):
-		return dt
-	return dt * SLOW_K
+	if s.rolls.clean():
+		dodges += 1
 
 func open_up(k: String, t := -1.0):
 	var o: Dictionary = b.OPENS[k]
@@ -596,11 +570,11 @@ func hurt(dmg: float, from: Vector2, blast: bool) -> float:
 		return -1.0
 	var k := PLATE
 	if bare(from):
-		k = OPEN_K * (EDGE_K if edge > 0.0 else 1.0)
+		k = OPEN_K * s.rolls.bonus()
 	else:
 		if absf(angle_difference(yaw, (from - at).angle())) > 2.0:
 			k = BEHIND
-		if edge > 0.0:
+		if s.rolls.edge > 0.0:
 			k = maxf(k, EDGE_PLATE)
 		if blast:
 			k = maxf(k, 0.3)

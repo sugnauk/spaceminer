@@ -352,9 +352,10 @@ STORIES = {
 from content_act2 import ACT2  # noqa: E402
 from content_act3 import ACT3, MORE_LINES, WAR_LINES  # noqa: E402
 from content_kin import KIN  # noqa: E402
+from content_old_line import OLD_LINE  # noqa: E402
 from content_side_stories import SIDE_STORIES  # noqa: E402
 
-for more in (ACT2, ACT3, SIDE_STORIES, KIN):
+for more in (ACT2, ACT3, SIDE_STORIES, KIN, OLD_LINE):
     assert not set(more) & set(STORIES)
     STORIES.update(more)
 

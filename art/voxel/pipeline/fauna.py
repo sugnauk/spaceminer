@@ -21,7 +21,7 @@ side, `_d2` on the other, or on its back for the low armoured ones). Flyers and 
 | dog, dog_v2 | thin city strays, sandy and grey |
 | rat | what lives behind the bins |
 | bird, bird_v2, bird_v3 | ground birds: gull, bright jungle bird, city pigeon |
-| fly_bird, _v2, _v3 | the same on the wing |
+| fly_bird, _v2, _v3 | the same on the wing (`_g` gliding) |
 | moth, moth_v2 | butterfly, glowing moth |
 | jelly | a drifting air jelly |
 | fish | a stream fish |
@@ -374,47 +374,180 @@ def rat(pose):
     return m
 
 
-BIRDS = [("white", "steel", "opt_yellow", "white"), ("helix_cyan", "war_red", "corv_gold", "blue"), ("bare_metal", "opt_iron", "fabric_rust", "teal2")]
+# What makes each bird itself. Colours: body, belly, mantle (back and folded
+# wing), bar (the band across the wing), tips, their spots, neck, hood, beak, beak
+# tip, legs, tail, tail band. Shape: fat, neck (how high the head is held), head,
+# beak (length, droop), leg, tail (length, width), span and chord on the wing.
+GULL = dict(body="helix_white", belly="white", mantle="ter_conc2", bar="helix_white2", tips="dark", spots="helix_white", neck="helix_white", hood="helix_white",
+            beak="opt_yellow", tip="war_red", legs="fabric_rust", tail="helix_white", band="helix_white2",
+            fat=1.0, high=11.2, head=1.85, bill=(2.5, 0.9), leg=3.6, tails=(4.0, 1.5), span=20.0, chord=5.0, point=1.0)
+PARROT = dict(body="war_red", belly="war_red2", mantle="war_red", bar="opt_yellow", tips="blue2", spots="blue", neck="war_red", hood="war_red",
+              beak="atlas_cream", tip="dark", legs="deck", tail="war_red2", band="blue",
+              fat=0.9, high=11.8, head=2.15, bill=(2.0, 2.0), leg=2.9, tails=(9.5, 0.9), span=16.5, chord=5.6, point=0.5)
+PIGEON = dict(body="hdeck3", belly="radiator", mantle="radiator", bar="deck2", tips="deck2", spots="deck2", neck="teal2", hood="hdeck",
+              beak="floor3", tip="ter_dust", legs="fabric_rust", tail="hdeck3", band="floor2",
+              fat=1.12, high=10.6, head=1.6, bill=(1.7, 0.3), leg=2.9, tails=(3.8, 1.7), span=15.5, chord=5.6, point=0.6)
+BIRDS = [GULL, PARROT, PIGEON]
+
+
+def bird_head(m, h, b, down=0.0):
+    """A head at h with its beak, eyes and what marks its face; down tips it."""
+    c, s = math.cos(down), math.sin(down)
+
+    def at(x, z, y=0.0):
+        return (h[0] + x * c + z * s, y, h[2] - x * s + z * c)
+    r = b["head"]
+    m.ellipsoid(h, (r * 1.12, r * 0.92, r), b["hood"])
+    n, droop = b["bill"]
+    if b is PARROT:                                   # a bare white face and a hooked beak
+        for sd in (-1, 1):
+            m.dot(*at(r * 0.62, -0.1, sd * r * 0.62), "atlas_cream", 0.95)
+        m.bar(at(r * 0.8, 0.4), at(r + 1.1, 0.1), 1.05, b["beak"], r2=0.9)
+        m.bar(at(r + 1.1, 0.1), at(r + 1.3, -droop), 0.85, b["beak"], r2=0.42)
+        m.bar(at(r * 0.8, -0.9), at(r + 0.4, -1.2), 0.6, b["tip"], r2=0.4)
+    else:
+        a, e = at(r * 0.85, -0.1), at(r + n, -droop * 0.6)
+        m.bar(a, e, 0.62, b["beak"], r2=0.4)
+        if b is GULL:
+            m.dot(*at(r + n - 0.4, -droop), "war_red", 0.5)
+            m.dot(*at(r + n, -droop * 0.75), b["beak"], 0.45)
+        else:
+            m.dot(*at(r + 0.35, 0.4), b["tip"], 0.5)       # the pale lump over a pigeon's beak
+    for sd in (-1, 1):
+        y = sd * r * 0.88
+        m.dot(*at(r * 0.42, r * 0.34, y), "dark", 0.44)
+        if b is PIGEON:
+            m.dot(*at(r * 0.42, r * 0.34, y * 1.02), "orange", 0.3)
 
 
 def bird(pose, v):
-    body, wing, beak, neck = BIRDS[v]
-    m = V.Model(16, 9, 12)
+    """Standing: a keeled chest, folded wings that cross over the tail, thighs,
+    jointed legs and spread toes. Drawn at 0.6, so its blocks match the frog's."""
+    b = BIRDS[v]
+    tl, tw = b["tails"]
+    m = V.Model(max(26, 2 * (tl + 8)), 12, 17)
     ph = stride(pose)
-    s = 0 if ph is None else math.sin(ph)
-    m.ellipsoid((-0.4, 0, 4.8), (3.8, 2.3, 2.2), body)
-    m.bar((-3, 0, 5), (-7.0, 0, 5.4 if v != 1 else 4.0), 1.2, wing, r2=0.7)
+    leg, f = b["leg"], b["fat"]
+    z0 = leg + 2.9 * f
+    lean = 0.9 if pose == "_e" else 0.0               # tips forward to peck
+    rise = 0.0 if ph is None else abs(math.sin(ph)) * 0.5
+    z0 += rise
+    # legs: the shin leans back from the ankle, three toes and a spur
     for sd in (-1, 1):
-        m.ellipsoid((-1.0, sd * 1.9, 5.2), (3.2, 0.9, 1.6), wing)
-        m.bar((0, sd * 1.0, 3), (sd * s * 1.4, sd * 1.0, 0.3), 0.4, beak)
-        m.bar((sd * s * 1.4, sd * 1.0, 0.3), (sd * s * 1.4 + 1.2, sd * 1.0, 0.3), 0.4, beak)
-    nod = 0 if ph is None else math.cos(ph * 2) * 0.7
-    h = (4.6, 0, 1.9) if pose == "_e" else (3.2 + nod, 0, 8.2)
-    m.bar((2.2, 0, 5.4), h, 1.3, neck, r2=1.1)
-    m.ellipsoid(h, (1.7, 1.5, 1.5), body)
-    m.bar((h[0] + 1.2, 0, h[2] - 0.1), (h[0] + 3.2, 0, h[2] - 0.6), 0.55, beak, r2=0.36)
+        go = 0.0 if ph is None else math.sin(ph) * sd * 2.0
+        up = 0.0 if ph is None else max(0.0, math.cos(ph) * sd) * 1.1
+        hip, knee, foot = (0.3, sd * 1.3, z0 - 1.6 * f), (-0.5 + go * 0.4, sd * 1.35, leg * 0.62 + up), (0.3 + go, sd * 1.35, 0.3 + up)
+        m.bar(hip, knee, 1.05, b["belly"], r2=0.5)
+        m.bar(knee, foot, 0.36, b["legs"])
+        for q in (-0.5, 0.0, 0.5):
+            m.bar(foot, (foot[0] + 1.7, foot[1] + q * 1.7, foot[2]), 0.32, b["legs"])
+        m.bar(foot, (foot[0] - 0.9, foot[1], foot[2]), 0.32, b["legs"])
+    # tail: a flat fan under the wing tips
+    X, Y, Z = m._grid()
+    t0 = -4.0
+    fall = 0.16 if b is not PARROT else 0.42
+    t = (t0 - X) / tl
+    on = (t > -0.3) & (t < 1) & (np.abs(Y) < tw * (0.75 + 0.35 * t if b is not PARROT else 1.25 - 0.8 * t)) & (np.abs(Z - (z0 + 0.4 + lean + (X - t0) * fall)) < 0.55)
+    m.fill(on, b["tail"])
+    m.fill(on & (t > (0.72 if b is not PARROT else 0.5)), b["band"])
+    # body: narrow at the vent, deepest at the breast
+    rump, mid, chest = (-4.2, 0, z0 + 0.7 + lean), (-0.4, 0, z0 + lean * 0.3), (2.9, 0, z0 + 0.7 - lean)
+    m.bar(rump, mid, 1.2, b["body"], r2=2.65 * f)
+    m.bar(mid, chest, 2.65 * f, b["body"], r2=2.35 * f)
+    m.fill((m.g > 0) & (np.abs(X) < 6) & (Z < z0 - 1.1 * f) & (Z > leg * 0.8 + rise), b["belly"])
+    # neck and head
+    nod = 0.0 if ph is None else math.cos(ph * 2) * 0.8
+    if pose == "_e":
+        h, down = (7.0, 0, 3.4 + b["head"] * 0.3), 0.85
+    else:
+        h, down = (4.7 + nod, 0, b["high"] + rise), 0.0
+    m.bar(chest, h, 2.05 * f, b["neck"], r2=b["head"] * 0.86)
+    if b is PIGEON:                                   # the shine on its neck: green over violet
+        a = np.asarray(chest), np.asarray(h)
+        d = a[1] - a[0]
+        k = ((X - a[0][0]) * d[0] + (Z - a[0][2]) * d[2]) / float(d @ d)
+        m.fill((m.g == V.M["teal2"]) & (k < 0.38), "umbra_violet")
+    bird_head(m, h, b, down)
+    # folded wings: shoulder, coverts, a bar, long flight feathers crossed over the tail
     for sd in (-1, 1):
-        m.dot(h[0] + 0.7, sd * 1.2, h[2] + 0.5, "dark", 0.42)
+        c = (-0.9, sd * 2.0 * f, z0 + 0.9 + lean * 0.4)
+        q = ((X - c[0]) / 4.9) ** 2 + ((Y - c[1]) / 1.15) ** 2 + ((Z - c[2] - (X - c[0]) * -0.05) / (2.05 * f)) ** 2
+        w = q < 1
+        m.fill(w, b["mantle"])
+        low = Z < c[2] - 0.9 + (X - c[0]) * 0.12
+        m.fill(w & low, b["bar"])
+        if b is PIGEON:                               # two dark bars on a pale wing
+            m.fill(w & low, b["mantle"])
+            m.fill(w & ((np.abs(X + 1.6 - (Z - c[2]) * 0.5) < 0.45) | (np.abs(X + 3.6 - (Z - c[2]) * 0.5) < 0.45)), b["bar"])
+        if b is PARROT:                               # red shoulder, yellow band, blue flight feathers
+            m.fill(w & (X < 0.6 + (Z - c[2]) * 0.5), b["bar"])
+            m.fill(w & (X < -1.2 + (Z - c[2]) * 0.5), b["spots"])
+        end = (-8.6 if b is GULL else -6.9, sd * 0.5, z0 + 1.0 + lean)
+        m.bar((-3.6, sd * 1.7 * f, z0 + 1.0 + lean * 0.8), end, 0.95, b["tips"], r2=0.42)
+        if b is GULL:
+            m.dot(-7.4, sd * 1.15, z0 + 1.2 + lean, b["spots"], 0.42)
+            m.dot(-5.8, sd * 1.6, z0 + 1.25 + lean, b["spots"], 0.42)
+    m.soft = False
     return m
 
 
+# On the wing: how far the arm and the hand are lifted (radians), how much of
+# the span is out, how far the hand sweeps back. _g glides.
+BEATS = {"_w0": (0.62, 0.30, 0.95, 0.10), "_w1": (0.10, -0.12, 1.0, 0.0), "_w2": (-0.42, -0.62, 0.97, 0.06), "_w3": (0.34, -0.55, 0.74, 0.42), "_g": (0.13, -0.05, 1.0, 0.12)}
+
+
 def fly_bird(pose, v):
-    body, wing, beak, neck = BIRDS[v]
-    m = V.Model(15, 26, 13)
+    """In the air: an arm and a hand with a wrist between, slotted flight
+    feathers, a fanned tail, feet tucked under."""
+    b = BIRDS[v]
+    tl, tw = b["tails"]
+    arm, hand, out, sweep = BEATS[pose]
+    span = b["span"]
+    m = V.Model(max(24, 2 * (tl + 7)), 2 * span + 3, 26)
     X, Y, Z = m._grid()
-    up = (5.0, 1.0, -4.0, 0.5)[int(pose[2])]
-    z0 = 6.0
-    m.ellipsoid((0, 0, z0), (4.2, 1.7, 1.6), body)
-    m.bar((2.6, 0, z0 + 0.3), (4.9, 0, z0 + 0.7), 1.2, neck, r2=1.1)
-    m.bar((5.4, 0, z0 + 0.6), (7.0, 0, z0 + 0.3), 0.5, beak, r2=0.36)
-    m.fill((X < -3) & (X > -6.8) & (np.abs(Y) < (-X - 2) * 0.45) & (np.abs(Z - z0) < 0.5), wing)
-    a = np.abs(Y) / 11.8
-    z = z0 + 0.7 + up * a ** 1.4 - np.maximum(0, a - 0.5) * (1.2 if up > 0 else -1.0)
-    lead = 1.9 - 2.2 * np.maximum(0, a - 0.4)
-    on = (a < 1) & (X < lead) & (X > lead - 4.0 * (1 - a * 0.55)) & (np.abs(Z - z) < 0.62)
-    m.fill(on, body)
-    m.fill(on & (X < lead - 1.6), wing)
-    m.fill(on & (a > 0.84), "dark" if v != 1 else "corv_gold")
+    z0, f = 11.0, b["fat"]
+    m.bar((-4.6, 0, z0 + 0.2), (-0.6, 0, z0), 1.0, b["body"], r2=2.1 * f)
+    m.bar((-0.6, 0, z0), (3.0, 0, z0 + 0.2), 2.1 * f, b["body"], r2=1.7 * f)
+    m.fill((m.g > 0) & (Z < z0 - 0.9), b["belly"])
+    h = (5.6, 0, z0 + 0.7)
+    m.bar((2.8, 0, z0 + 0.3), h, 1.6 * f, b["neck"], r2=b["head"] * 0.8)
+    bird_head(m, h, b, 0.12)
+    for sd in (-1, 1):
+        m.bar((-2.4, sd * 0.8, z0 - 1.5), (-4.8, sd * 0.8, z0 - 1.0), 0.36, b["legs"])
+    # tail
+    t = (-4.0 - X) / tl
+    fan = tw * (0.8 + 1.0 * t) if b is not PARROT else tw * (1.4 - 0.95 * t)
+    on = (t > -0.2) & (t < 1.0 - 0.1 * (np.abs(Y) / max(tw, 1)) ** 2) & (np.abs(Y) < fan) & (np.abs(Z - z0 - 0.2) < 0.5)
+    m.fill(on, b["tail"])
+    m.fill(on & (t > (0.74 if b is not PARROT else 0.5)), b["band"])
+    # wings: u runs out along the feathers, 0 at the shoulder to 1 at the tip
+    a = np.abs(Y)
+    wrist = 0.42 * span * out
+    ya = 0.8 + wrist * math.cos(arm)
+    za = z0 + 0.9 + wrist * math.sin(arm)
+    inner = a <= ya
+    lh = 0.58 * span * out * math.cos(hand)
+    u = np.where(inner, 0.42 * (a - 0.8) / max(ya - 0.8, 0.1), 0.42 + 0.58 * (a - ya) / max(lh, 0.1))
+    zz = np.where(inner, z0 + 0.9 + (a - 0.8) * math.tan(arm), za + (a - ya) * math.tan(hand))
+    k = np.clip((u - 0.42) / 0.58, 0, 1)
+    lead = 2.3 + 1.5 * np.clip(u / 0.42, 0, 1) - k ** 1.5 * (4.6 * b["point"] + 1.2) - k * sweep * 9.0
+    chord = b["chord"] * (1.12 - 0.18 * np.clip(u / 0.42, 0, 1) - 0.62 * k ** 1.4)
+    back = lead - X
+    ragged = np.where(k > 0.25, (np.floor(a / 1.5) % 2) * 1.0 * k, 0.0)             # gaps between the fingers
+    thick = 0.42 + 0.35 * np.clip(1 - back / 2.0, 0, 1) * (1 - k) + 0.5 * abs(math.tan(arm if pose != "_w2" else hand)) * 0.6
+    on = (u < 1) & (a > 0.6) & (back > 0) & (back < chord - ragged) & (np.abs(Z - zz) < thick)
+    m.fill(on, b["mantle"])
+    m.fill(on & (back > chord * 0.72) & (k < 0.35), b["bar"] if b is not PARROT else b["spots"])
+    if b is PARROT:
+        m.fill(on & (back > chord * 0.34) & (back <= chord * 0.62), b["bar"])
+        m.fill(on & ((back > chord * 0.62) | (k > 0.3)), b["spots"])
+        m.fill(on & (k > 0.72), b["tips"])
+    elif b is GULL:
+        m.fill(on & (k > 0.62), b["tips"])
+        m.fill(on & (k > 0.84) & (k < 0.93), b["spots"])
+    else:
+        m.fill(on & (back > chord * 0.45) & (back < chord * 0.58) & (k < 0.3), b["bar"])
+        m.fill(on & (k > 0.6), b["tips"])
     m.soft = False
     return m
 
@@ -567,6 +700,7 @@ def lying(m, back=False, left=False):
 
 
 WALK, FLAP = POSES, POSES[2:]
+WING = FLAP + ("_g",)
 ON_BACK = ("crab", "beetle", "snail")
 ALIVE = ("cat", "cat_v2", "dog", "dog_v2", "rat", "bird", "bird_v2", "bird_v3")           # never hunted
 MODELS = {
@@ -582,7 +716,7 @@ MODELS = {
 for _v in range(3):
     _t = "_v%d" % (_v + 1) if _v else ""
     MODELS["bird" + _t] = (lambda p, v=_v: bird(p, v), WALK)
-    MODELS["fly_bird" + _t] = (lambda p, v=_v: fly_bird(p, v), FLAP)
+    MODELS["fly_bird" + _t] = (lambda p, v=_v: fly_bird(p, v), WING)
 
 
 def main():

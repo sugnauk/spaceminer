@@ -129,7 +129,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"gun_coil": [3, 0.08], "gun_duel": [2, 0.1], "gun_verdict": [4, 0.04], "gun_gavel": [2, 0.2], "gun_jar": [4, 0.04], "gun_ice": [2, 0.15],
 	"foe_light": [3, 0.05], "foe_smg": [3, 0.05], "foe_rifle": [3, 0.05], "foe_shotgun": [2, 0.1], "foe_dmr": [2, 0.15],
 	"foot_hit": [2, 0.05], "foot_squelch": [2, 0.05], "foot_kill": [2, 0.08], "foot_ward": [2, 0.06], "foot_hurt": [2, 0.09],
-	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
+	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "foot_roll": [1, 0.1], "foot_land": [1, 0.1], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
 	"sw_laser": [5, 0.06], "sw_laser_heavy": [4, 0.08], "sw_capital": [2, 0.15], "sw_rail_charge": [1, 0.4], "sw_missile": [3, 0.12], "rcs": [2, 0.15], "sw_enemy": [5, 0.05], "hit_shield": [3, 0.06], "hit_hull": [3, 0.05], "hit_take": [2, 0.08],
 	"ship_break": [3, 0.1], "hull_alarm": [1, 2.5], "sw_cannon": [3, 0.08], "sw_scatter": [2, 0.12], "sw_rail": [2, 0.2], "sw_distort": [4, 0.06],
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
@@ -206,7 +206,7 @@ func _ready():
 		"gun_volt", "gun_echo", "gun_frost", "gun_prism", "gun_coil", "gun_duel", "gun_verdict", "gun_gavel", "gun_jar", "gun_ice",
 		# on-foot fights (onfoot/gun_feel.gd)
 		"foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
-		"foot_wall", "foot_ricochet", "foot_whizz", "dry",
+		"foot_wall", "foot_ricochet", "foot_whizz", "foot_roll", "foot_land", "dry",
 		# space combat overhaul: ship guns and hit feedback (dogfight.gd)
 		"hull_alarm",
 		# ship abilities (abilities.gd)
