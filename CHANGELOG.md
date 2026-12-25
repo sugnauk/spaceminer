@@ -2,6 +2,11 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.344.2 (2026-12-25)
+
+- Far fewer adverts: trains and trams wear none any more, and house fronts, walls, roofs and platforms in cities and stations are mostly bare again.
+- Cities: no more cars, trucks or crawlers going back and forth through the streets and squares. They belong to people on foot.
+
 ## v0.344.1 (2026-12-25)
 
 - Vharr nests now tell you something about who made them. Finish a job inside one and you hear from the Voice, from someone you cut free, or from the nest itself. What you hear changes each time.
