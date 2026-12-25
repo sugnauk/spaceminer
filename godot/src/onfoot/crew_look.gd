@@ -52,6 +52,11 @@ static func draw(v, c: Dictionary, p: Vector2, face: float, z: float, order: flo
 	var moving := bool(o.get("moving", false))
 	var walk := float(o.get("walk", 0.0))
 	var sit := bool(o.get("sit", false))
+	if c.has("model"):                 # one of a kind (crew_tales_own.gd PEOPLE)
+		var m := str(c.model)
+		var a: bool = o.get("talk", false) and v.has_sprite(m + "_a") and fmod(float(o.get("t", 0.0)), 5.0) < 2.4
+		v.put(m + ("_a" if a else ""), p, face, 1.0, Color(0, 0, 0, 1), z, order)
+		return
 	if is_bot(c):
 		_bot(v, c, p, face, z, order, moving, walk, bool(o.get("work", false)), float(o.get("t", 0.0)))
 		return

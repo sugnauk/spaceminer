@@ -18,6 +18,8 @@ const FStyle := preload("res://src/factions/faction_style.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
+const CrewOwn := preload("res://src/onfoot/crew_tales_own.gd")
+const CrewLook := preload("res://src/onfoot/crew_look.gd")
 const Hunts := preload("res://src/careers/big_hunts.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const World := preload("res://src/art/voxel_world.gd")
@@ -37,7 +39,7 @@ const KINDS := {
 	"sow": ["vx_th_rock2", THING], "rounds": ["vx_thessil_boat", SHIP], "herd": ["vx_th_wander0", THING], "blight": ["vx_th_blight0", THING],
 	"cradle": ["vx_jt_core", THING], "pitch": ["vx_jt_drone_on", SHIP], "verse": ["vx_or_chorus", THING],
 	"iron": ["vx_jt_tug_cold", SHIP], "feed": ["vx_jt_tug1", SHIP], "proof": ["vx_jt_tug2", SHIP],
-	"attune": ["vx_bot_glimmer", THING], "vigil": ["vx_oruun_skiff", SHIP]}
+	"shadow": ["vx_unit_freighter", SHIP], "attune": ["vx_bot_glimmer", THING], "vigil": ["vx_oruun_skiff", SHIP]}
 ## Work for a festival (festival_jobs.gd): what it is about, on Song Night and in The Bloom.
 const FEST := {"fguests": [["vx_oruun_skiff", SHIP], ["vx_thessil_boat", SHIP]], "ffetch": [["vx_or_bells", THING], ["vx_th_seed", THING]],
 	"flights": [["vx_fest_or_float0", THING], ["vx_fest_th_lamp", THING]], "farrive": [["vx_oruun_skiff", SHIP], ["vx_thessil_boat", SHIP]]}
@@ -93,6 +95,13 @@ static func _space(g, o: Dictionary) -> Dictionary:
 	var kind := str(o.get("kind", ""))
 	var tier := clampi(int(o.get("tier", 0)), 0, 4)
 	var id := int(o.get("id", 0))
+	if kind == "shadow" and o.has("prey"):
+		return _ship(str(o.prey.model)) if str(o.prey.model) != "" else _wing(FStyle.ship("vharr", str(o.prey.cls)), "vharr", 0)
+	if o.has("lone"):
+		return _ship(str(o.lone.model))
+	if kind == "talk" and o.has("npc") and o.has("mate"):
+		var them := CrewOwn.person(str(o.npc))
+		return _figure("tale:" + str(o.npc), func(v): CrewLook.draw(v, them, Vector2.ZERO, 0.0, 0.0, 0.0))
 	match kind:
 		"deliver", "rare", "extract", "prospect":
 			var t := int(o.get("res", -1))

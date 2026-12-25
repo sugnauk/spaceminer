@@ -24,9 +24,16 @@ extends RefCounted
 ## On the person: bond (points), tale {state "" | "ask" | "on" | "end" | "done",
 ## step, seed, at (the place of the mission), job {kind, id}, rest (crew clock
 ## until they bring it up again), told (you have been told they want a word),
-## tried}.
+## tried, pick (how it ended: 0 or 1)}.
+##
+## The hand-made people have a story of their own instead of their trade's, three
+## missions long with a choice at the end (crew_tales_own.gd; what the endings
+## change: crew_deeds.gd). Some of its missions are somebody to talk to on a
+## station (meeting(), stations/crew_meet.gd): a contract of kind "talk".
 
 const Tales := preload("res://src/onfoot/crew_tales.gd")
+const Own := preload("res://src/onfoot/crew_tales_own.gd")
+const Deeds := preload("res://src/onfoot/crew_deeds.gd")
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 
 const NAMES := ["New aboard", "Settled in", "Trusted", "Family"]
@@ -42,9 +49,11 @@ const TOP := 3                   # hardest tier a story asks for (1 to 5)
 const COL := Color("#ffce69")
 
 var g
+var deeds                        # what the endings changed (crew_deeds.gd)
 
 func _init(game):
 	g = game
+	deeds = Deeds.new(game)
 	g.bus.contract.connect(_on_contract)
 
 # ------------------------------------------------------------------ the bar
@@ -83,7 +92,7 @@ func add(c: Dictionary, n: float):
 
 ## crew.gd step(): d seconds aboard with you, under way.
 func flew(c: Dictionary, d: float):
-	add(c, d * PER_MIN / 60.0)
+	add(c, d * PER_MIN / 60.0 * deeds.homely())
 
 func _on_contract(e: Dictionary):
 	if str(e.get("state", "")) == "done":
@@ -100,7 +109,7 @@ func thing(c: Dictionary) -> String:
 
 ## Stars at their job: Family have one more than anybody can be hired with.
 func stars(c: Dictionary) -> int:
-	return int(c.skill) + (1 if level(c) == 3 else 0)
+	return int(c.skill) + (1 if level(c) == 3 else 0) + deeds.star(c)
 
 # ---------------------------------------------------------------- the story
 
@@ -111,7 +120,7 @@ func tale(c: Dictionary) -> Dictionary:
 
 ## Their story, {} for someone who has none (yet).
 func story(c: Dictionary) -> Dictionary:
-	return {} if c.has("special") else Tales.TRADE.get(str(c.job), {})
+	return Own.OWN.get(str(c.special), {}) if c.has("special") else Tales.TRADE.get(str(c.job), {})
 
 func steps(c: Dictionary) -> Array:
 	return story(c).get("steps", [])
@@ -178,6 +187,7 @@ func wants(c: Dictionary) -> bool:
 ## crew.gd step(), now and then: say once that somebody wants a word.
 func step():
 	_sync()
+	deeds.step()
 	var on := current()
 	if not on.is_empty() and str(tale(on).job.get("kind", "")) == "space" and int(tale(on).at.wi) == int(g.S.current) and not tale(on).get("said", false) and not g.scenes.in_mode():
 		tale(on).said = true
@@ -211,9 +221,15 @@ func page(c: Dictionary, said := "") -> Dictionary:
 	match said:
 		"take":
 			return {"title": str(s.name), "lines": [fill(c, str(sd.yes))], "say": [{"text": "See you there", "act": "close"}]}
-		"thanks":
+		"thanks", "pick0", "pick1":
 			var gift := "%s: up a star, to %d%s. %s." % [str(Gen.JOBS[c.job].name), stars(c), ", more than anybody can be hired with" if stars(c) > 3 else "", g.crew.does(str(c.job), stars(c))]
-			return {"title": NAMES[3], "lines": _fill_all(c, [str(s.home[0])]), "gift": gift, "say": [{"text": "Welcome home", "act": "close"}]}
+			if said == "thanks":
+				return {"title": NAMES[3], "lines": _fill_all(c, [str(s.home[0])]), "gift": gift, "say": [{"text": "Welcome home", "act": "close"}]}
+			var e := ending(c)
+			var bye: bool = e.get("leaves", false)
+			return {"title": str(s.name) if bye else NAMES[3], "lines": _fill_all(c, e.after), "gift": "" if bye else gift, "say": [{"text": "Fly safe" if bye else "Welcome home", "act": "close"}]}
+	if str(t.state) == "end" and s.has("choice"):
+		return {"title": str(s.name), "lines": _fill_all(c, s.end), "say": range(2).map(func(i): return {"text": str(s.choice[i].say), "act": "pick%d" % i, "does": deeds.fill(str(s.choice[i].does)), "off": deeds.lock(str(c.special), i)})}
 	if str(t.state) == "end":
 		return {"title": str(s.name), "lines": _fill_all(c, s.end), "say": [{"text": str(s.thanks).replace("{dish}", fill(c, "{dish}")), "act": "thanks"}]}
 	var lines: Array = sd.more if said == "more" else (sd.again if bool(t.tried) else _pick(c, sd.ask, "ask"))
@@ -233,6 +249,15 @@ func answer(c: Dictionary, act: String) -> String:
 		"thanks":
 			finish(c)
 			return "thanks"
+		"pick0", "pick1":
+			var i := int(act.right(1))
+			if str(tale(c).state) != "end" or deeds.lock(str(c.special), i) != "":
+				return ""
+			tale(c).pick = i
+			finish(c)
+			if deeds.pick(c, i):
+				g.crew.dismiss(int(c.id))
+			return act
 		"later":
 			tale(c).rest = float(g.crew.st().clock) + REST
 	return ""
@@ -242,12 +267,29 @@ func lock(c: Dictionary) -> String:
 	var sd := step_def(c)
 	if not current().is_empty():
 		return "You're helping %s first" % str(current().name)
-	if str(sd.at) == "space":
+	if sd.has("sys") and system_of(sd) < 0:
+		return "Nobody will clear you for that system yet"
+	if in_space(sd):
 		if g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 			return "You already have %d space missions" % g.jobs.MAX_ACTIVE
 	elif not g.ground.active().is_empty():
 		return "Finish your on-foot contract first"
 	return ""
+
+## Is this step one of jobs.gd's contracts, rather than ground.gd's?
+func in_space(sd: Dictionary) -> bool:
+	return str(sd.at) in ["space", "meet"]
+
+## The star system a step is tied to, -1 while you can't go there.
+func system_of(sd: Dictionary) -> int:
+	for si in range(g.db.systems.size()):
+		if str(g.db.systems[si].key) == str(sd.sys):
+			return si if not _worlds(si).is_empty() else -1
+	return -1
+
+## How a story with a choice ended.
+func ending(c: Dictionary) -> Dictionary:
+	return story(c).choice[clampi(int(tale(c).get("pick", 0)), 0, 1)] if story(c).has("choice") else {}
 
 func tier(c: Dictionary) -> int:
 	var t := clampi(g.ground.top_tier(), 1, TOP)
@@ -267,7 +309,7 @@ func take(c: Dictionary) -> bool:
 		return false
 	t.state = "on"
 	t.said = false
-	if str(sd.at) == "space":
+	if in_space(sd):
 		var o := make_space(c, sd)
 		t.job = {"kind": "space", "id": int(o.id)}
 		g.S.contracts.active.append(o)
@@ -319,7 +361,14 @@ func _beast(site: Dictionary) -> String:
 func find_place(c: Dictionary, sd: Dictionary) -> Dictionary:
 	var here: int = g.db.system_of(int(g.S.current))
 	var by: Array = []
+	if str(sd.at) == "meet":
+		var wi: int = g.universe.station_planet(system_of(sd))
+		return {"wi": wi, "place": station_name(wi)}
 	for si in range(g.db.systems.size()):
+		if sd.has("sys"):
+			if si == system_of(sd):
+				by = [[1, si]]
+			continue
 		var n := 0 if si == here else int(g.galaxy.route(here, si, false).size()) - 1
 		if n >= 0 and (si == here or n > 0) and n <= REACH:
 			by.append([n, si])
@@ -363,11 +412,11 @@ func make_ground(c: Dictionary, sd: Dictionary) -> Dictionary:
 		if ty == "hunt":
 			m.hunt = {"mode": "alpha", "kind": _beast(s), "name": fill(c, str(sd.alpha))}
 	else:
-		m.reward = g.pay.tidy(minf(gr.MAX_PAY, gr.pay_for(ti) * float(gr.TYPES[ty].pay)))
+		m.reward = g.pay.tidy(minf(gr.MAX_PAY, gr.pay_for(ti) * float((gr.TYPES if gr.TYPES.has(ty) else gr.DEEP_TYPES)[ty].pay)))
 	for f in ["boss", "who"]:
 		if sd.has(f):
 			m[f] = fill(c, str(sd[f]))
-	for f in ["theme", "night", "sv", "wild"]:
+	for f in ["theme", "night", "sv", "wild", "scene", "item", "wake", "clock", "carry"]:
 		if sd.has(f):
 			m[f] = sd[f]
 	gr.extras(m)
@@ -386,17 +435,31 @@ func make_space(c: Dictionary, sd: Dictionary) -> Dictionary:
 	cs.next = int(o.id) + 1
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var reward := {"credits": 0.0, "items": {}, "rep": 0.0}
-	jb.make(o, reward, top)
-	o.merge({"faction": "", "tier": ti, "planet": wi, "site": jb.rim_pos(wi), "foe": g.conflicts.PIRATES, "mate": int(c.id), "mate_step": int(t.step), "who": str(c.name), "brief": fill(c, str(sd.brief)),
+	if kind == "salvage" and sd.get("sweep", false):
+		o.sweep = 0
+	if kind != "talk":
+		jb.make(o, reward, top)
+	o.merge({"faction": "", "tier": ti, "planet": wi, "site": jb.rim_pos(wi) if kind != "talk" else Vector2.ZERO, "foe": g.conflicts.PIRATES, "mate": int(c.id), "mate_step": int(t.step), "who": str(c.name), "brief": fill(c, str(sd.brief)),
 		"cname": _title(c, sd)}, true)
 	reward.items = {}
 	reward.rep = 0.0
 	reward.erase("blueprint")
 	reward.credits = g.pay.tidy(g.pay.job_pay(ti, float(jb.MINUTES[kind]) * jb.travel_mult(wi)))
 	o.reward = reward
-	o.text = fill(c, str(sd.text)) % jb.place_name(wi)
+	o.text = fill(c, str(sd.text)) % (jb.place_name(wi) if kind != "talk" else station_name(wi))
 	if sd.has("thing"):
 		o.thing = str(sd.thing)
+	if sd.has("label"):
+		o.label = str(sd.label)
+	if kind == "talk":
+		o.npc = str(sd.npc)
+		o.npc_name = str(Own.PEOPLE[sd.npc].name)
+		o.page = 0
+	if sd.has("lone"):
+		o.merge({"lone": sd.lone, "n": 1, "need": 1, "cargo": ""}, true)
+		o.erase("bonus")
+	if kind == "shadow":
+		g.mjobs.size(o, sd)
 	if kind == "jumpers":
 		o.cls = str(sd.get("cls", jb.JUMPER_CLASS[ti]))
 		o.escorts = int(sd.get("escorts", jb.JUMPER_ESCORTS[ti]))
@@ -404,9 +467,52 @@ func make_space(c: Dictionary, sd: Dictionary) -> Dictionary:
 		if sd.get("board", false):
 			o.board = true
 			o.erase("bonus")
+		if sd.has("model"):
+			o.model = str(sd.model)
 	elif g.sjobs.mine(o):
 		g.sjobs.size(o)
 	return o
+
+func station_name(wi: int) -> String:
+	return str(g.db.systems[g.db.system_of(wi)].name)
+
+# ------------------------------------------------------ somebody to talk to
+
+## The contract of a meeting at this planet's station, {} for none.
+func meeting(wi: int) -> Dictionary:
+	for o in g.S.contracts.active:
+		if o.has("mate") and str(o.kind) == "talk" and int(o.planet) == wi and not _of(o).is_empty():
+			return o
+	return {}
+
+## What they say, a page at a time, as page() has it.
+func meet_page(o: Dictionary) -> Dictionary:
+	var c := _of(o)
+	var l := _pages(o)
+	if l.is_empty():
+		return {}
+	var p: Dictionary = l[clampi(int(o.get("page", 0)), 0, l.size() - 1)]
+	return {"title": str(o.get("npc_name", "")), "lines": p.lines if c.is_empty() else _fill_all(c, p.lines), "say": (p.say as Array).map(func(x): return {"text": str(x), "act": "on"})}
+
+## You answered. "" when that was the last of it.
+func meet_answer(o: Dictionary, act: String) -> String:
+	if act != "on":
+		return ""
+	o.page = int(o.get("page", 0)) + 1
+	if int(o.page) < _pages(o).size():
+		return "on"
+	if not o.has("pages"):
+		g.economy.complete(o)
+	return ""
+
+## A scene can bring its own pages (stations/supper.gd): then nothing is done here
+## when they are through.
+func _pages(o: Dictionary) -> Array:
+	return o.pages if o.has("pages") else step_def(_of(o)).get("talk", [])
+
+## Are you asked to supper at this base? Then its guns leave you alone.
+func guest(den: String) -> bool:
+	return den == "kitchens" and str(g.ground.active().get("scene", "")) == "supper"
 
 func _of(d: Dictionary) -> Dictionary:
 	var c: Dictionary = g.crew.by_id(int(d.get("mate", -1)))
@@ -483,7 +589,7 @@ func finish(c: Dictionary):
 
 ## What Family say besides their usual lines (crew.gd line()).
 func home_lines(c: Dictionary) -> Array:
-	return _fill_all(c, story(c).get("home", [])) if level(c) == 3 else []
+	return _fill_all(c, ending(c).home if story(c).has("choice") else story(c).get("home", [])) if level(c) == 3 else []
 
 ## Where their own mission stands, for their card ("" with none).
 func now_text(c: Dictionary) -> String:
@@ -492,4 +598,4 @@ func now_text(c: Dictionary) -> String:
 		return ""
 	var sd := step_def(c)
 	var x := fill(c, str(sd.text))
-	return x % g.jobs.place_name(int(t.at.wi)) if str(sd.at) == "space" else x
+	return x % (station_name(int(t.at.wi)) if str(sd.at) == "meet" else str(g.jobs.place_name(int(t.at.wi)))) if in_space(sd) else x

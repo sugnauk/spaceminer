@@ -7,8 +7,8 @@ extends RefCounted
 ##   * port     the spaceport, where you land: a bigger map (PORT_W x PORT_H)
 ##              with a grand terminal hall (departures board, tower desk,
 ##              service counters, lounge and cafe), eight gates to the apron,
-##              12 S/M pads and 2 large pads, taxiways with fuel trucks and
-##              cargo crawlers, ships landing and taking off (surface.gd
+##              12 S/M pads and 2 large pads, taxiways,
+##              ships landing and taking off (surface.gd
 ##              traffic), a cargo yard and the fuel depot;
 ##   * market   the Market Plaza: every kind of shop as an open walk-in unit
 ##              (the stations' shop style) in two rows round a park with a

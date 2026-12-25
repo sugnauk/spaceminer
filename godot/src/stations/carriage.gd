@@ -28,13 +28,6 @@ const KINDS := {
 	"train": {"at": [0.0], "slide": 9.5, "leaf": 4.75, "out": 17.6, "half": 16.6, "len": 64.0, "floor": 8.5, "sill": 19.5, "tall": 46.0,
 		"seats": [[-51, 11], [-29, -11], [-18, 11], [29, 11], [40, -11], [51, 11]]},
 }
-## Where adverts go on a car (ad_picks.gd wrap()): [along it (voxels), room
-## across, room up (world units)]; "in" is the wall you see with the roof off.
-const PANELS := {
-	"tram": {"side": [[0.0, 54.0, 46.0], [-64.0, 32.0, 46.0], [64.0, 32.0, 46.0]], "in": [[-18.0, 34.0, 23.0], [18.0, 34.0, 23.0]]},
-	"train": {"side": [[-41.0, 60.0, 46.0], [41.0, 60.0, 46.0]], "in": [[-30.0, 40.0, 23.0], [30.0, 40.0, 23.0]]},
-	"nose": {"side": [[-18.0, 84.0, 46.0]], "in": []},
-}
 const OPEN_T := 0.45            # the leaves' stroke, as a lift's
 const ROOF_T := 0.4
 const WALK := 92.0
@@ -55,7 +48,6 @@ var stage := ""                 # "", "in", "turn", "shut", "ride", "open", "out
 var hold := 0.0
 var done := Callable()
 var sound := ""
-var ads := {}                   # {side, in}: the adverts it wears, as wrap() made them
 var riders: Array = []          # {who, at, face, sit}
 
 func _init(kd: String, model_: String, leaf_: String, seed_ := 0):
@@ -198,25 +190,11 @@ func draw(v, tint := Color(0, 0, 0, 1)):
 			for e in [-1.0, 1.0]:
 				var q: Vector2 = p + f * (float(x) + e * (float(d.leaf) + (open * float(d.slide) if s == side else 0.0))) * V + n * float(d.out) * V
 				v.put(leaf, q, a, 1.0, Voxel.cut(tint, left) if left < 0.999 else tint, z + float(d.floor) * V, o2)
-	if roof > 0.9:
-		banners(v, ads, d, p, a, z, o + 1.0)
 	if roof < 0.6:
-		for q in ads.get("in", []):
-			var n := Vector2(-f.y, f.x) * (-1.0 if f.x > 0.0 else 1.0)
-			if absf(f.x) > 0.5:
-				v.put(q[0], p + f * float(q[1]) * V + n * (float(d.half) - 1.5) * V, atan(f.y / f.x), 1.0, Color(0, 0, 0, 1), z + float(d.floor) * V + 7.0, o + 0.2)
 		for r in riders:
 			var q: Vector2 = p + f * r.at.x + Vector2(-f.y, f.x) * r.at.y
 			Folk.draw(v, r.who, q, a + float(r.face), z + float(d.floor) * V, o + 0.3 + (q.y - p.y) * 0.002, 0.0, false, "", "sit")
 
-## The adverts along the side of a car that faces you, where it does.
-static func banners(v, worn: Dictionary, dims: Dictionary, at_p: Vector2, ang: float, up: float, order_: float):
-	var f := Vector2.from_angle(ang)
-	if absf(f.x) < 0.5:
-		return
-	var n := Vector2(-f.y, f.x) * signf(f.x)
-	for q in worn.get("side", []):
-		v.put(q[0], at_p + f * float(q[1]) * V + n * (float(dims.half) + 1.0) * V, atan(f.y / f.x), 1.0, Color(0, 0, 0, 1), up + 8.0 * V + (46.0 - float(q[3])) * 0.5, order_)
 
 func light(v, col: Color):
 	var in_ := maxf(k, 1.0 - roof)
