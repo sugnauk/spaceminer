@@ -125,7 +125,11 @@ func hull_lock(i: int) -> String:
 
 ## A hull nobody sells any more (the Skiff, once every pilot's first ship).
 func retired(i: int) -> bool:
-	return i != int(g.db.starter) and float(g.db.hull(i).get("price", 0.0)) <= 0.0
+	return i != int(g.db.starter) and not g.db.hull(i).has("earned") and float(g.db.hull(i).get("price", 0.0)) <= 0.0
+
+## Does a yard or the Wristlink list this hull at all?
+func listed(i: int) -> bool:
+	return not retired(i) or g.S.hull_owned.has(i)
 
 # ------------------------------------------------------------ insurance
 

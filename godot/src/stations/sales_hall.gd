@@ -296,7 +296,7 @@ func desk_groups() -> Array:
 	for zd in ZONES:
 		var l: Array = []
 		for i in range(g.db.data.HULLS.size()):
-			if main_brand(g.db.hull(i)) == str(zd.brand):
+			if main_brand(g.db.hull(i)) == str(zd.brand) and g.purchases.listed(i):
 				l.append(i)
 		out.append({"name": str(zd.brand), "col": Color(str(zd.col)), "hulls": l})
 	return out
@@ -592,7 +592,7 @@ func build_zone(z: int):
 	var partner: Array = []
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
-		if capital(h):
+		if capital(h) or not g.purchases.listed(i):
 			continue
 		if main_brand(h) == str(zd.brand):
 			mine.append(i)

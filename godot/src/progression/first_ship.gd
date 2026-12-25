@@ -89,6 +89,8 @@ func fit_next() -> Array:
 	if p.is_empty():
 		return p
 	set_stage(stage() + 1)
+	if str(p[0]) == "guns":
+		g.pilot.st().missiles = g.pilot.missiles_max()
 	g.S.flag_hp = g.combat.flag_max()
 	if complete():
 		g.progress.show_banner("YOUR CRUISER IS FINISHED", "%s fitted. Ship sales are open to you" % str(p[1]), COL, 4)

@@ -282,6 +282,7 @@ func open_picker() -> bool:
 	if picker != null:
 		return true
 	var room = scene()
+	g.comms.hush()
 	picker = FirstJob.new(g, room)
 	picker.closed.connect(func(): picker = null)
 	if room != null and room.has_method("open_modal"):
@@ -578,6 +579,7 @@ func fit_part():
 		return
 	if g.smoke:
 		return
+	g.comms.hush()
 	fitted = FittedCard.new(g, scene())
 	fitted.closed.connect(func():
 		fitted = null

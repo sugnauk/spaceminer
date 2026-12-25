@@ -409,6 +409,8 @@ func expedite() -> bool:
 # ------------------------------------------------------------- missiles
 
 func missiles_max() -> int:
+	if not g.first_ship.has("guns"):      # the racks come with the guns
+		return 0
 	return 2 + int(hull_mass() / 12.0)
 
 ## A smaller ship's rack holds fewer: a new game showed "Missiles 4/2".
@@ -451,6 +453,8 @@ func locked() -> bool:
 ## Fire a missile at the locked target.
 func fire_missile() -> bool:
 	var s := st()
+	if missiles_max() == 0:
+		return false
 	# a crafted special missile (EMP, cluster) fires instead while selected
 	var kind: int = g.crafting.missile_kind_ready() if g.get("crafting") != null else 0
 	if claim_pending() or (kind == 0 and int(s.missiles) <= 0) or not locked():

@@ -5,6 +5,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 ## `art/voxel/pipeline/`
 
 - `fine_hulls` + `fine_small` + `fine_fighters` + `fine_medium` + `fine_large` + `fine_capital` + `fine_kit` + `fine_wartech` (WarTech's nine extra ships) + `fine_corvane` (Corvane's six) + `fine_optimus` (Optimus's six miners) + `fine_helix` (Helix's six) + `fine_atlas` (Atlas's six) + `fine_tidewright` (Tidewright's six) + `fine_halcyon` (Halcyon's Mistral and Aurelia) + `fine_works` (hulls drawn with parts that move) + `fine_umbra` (the Umbra bombers and spy planes) + `fine_cut` (six ships cut like stones: Merlin, Goshawk, Gyrfalcon, Buckler, Mace, Claymore) + `fine_classics` (the Margrave and the Turbot) + `fine_wings` (Scythe, Sirocco, Katar, Glaive; the last two open their wings in a fight) + `fine_wear` (player ships in the fine style)
+- `fine_cruiser` (the first ship: one hull and its five add-on parts, a model per step)
 - `fine_fleets` + `fine_vharr` + `fine_rust` + `fine_concord` + `fine_war` (faction warships in the same style)
 - `hull_fittings` (turrets, radiators, dishes on hulls)
 - `ship_guns` (fitted ship guns by type and size)
@@ -617,7 +618,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - progress
 - feats
 - codex
-- guided_start → `guided` (the tutorial: base tour, first job, station shops) + first_job (its three easy jobs) + guide_bot → `guided.bot` (Glim, who leads you)
+- guided_start → `guided` (the tutorial: base tour, first job, station shops) + first_job (its five easy jobs, a ship part for each) + guide_bot → `guided.bot` (Glim, who leads you)
+- first_ship (the Cruiser every pilot starts with: her five parts, what each lets you do, no ship sales before she is finished) + fitted_card (the card that shows a new part and how to use it)
+- opening (which Wristlink pages open when, and the one-line lessons: rolling, food, trains, stims...)
 
 ## `ui/` (test groups: ui, rework, marks; also `godot/tools/ui_sweep.gd`)
 

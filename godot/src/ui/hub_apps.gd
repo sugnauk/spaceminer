@@ -576,6 +576,8 @@ func build_ships(body: VBoxContainer):
 	var by := {}
 	var order: Array = []
 	for i in range(g.db.data.HULLS.size()):
+		if not g.purchases.listed(i):
+			continue
 		var h: Dictionary = g.db.hull(i)
 		var br: String = ui.w_ship.main_brand(h)
 		if not by.has(br):

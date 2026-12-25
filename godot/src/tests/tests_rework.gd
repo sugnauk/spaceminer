@@ -4757,7 +4757,7 @@ func test_ship_hall():
 		seen[int(d.hull)] = int(d.area)
 		scale_ok = scale_ok and is_equal_approx(float(d.sc), room.ShipLayout.hull_k(str(g.db.hull(int(d.hull)).cls), str(g.db.hull(int(d.hull)).key)))
 		deck_ok = deck_ok and (d.deck as Rect2).size.x > 0.0
-	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i)).size()
+	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.laurels.earned_only(i) and g.purchases.listed(i)).size()
 	ok(seen.size() == sold and scale_ok and deck_ok, "every ship on sale is there at its real size with a deck (%d of %d)" % [seen.size(), sold])
 	for a in range(room.AREAS.size()):
 		ok(seen.values().has(a), "%s have an area" % room.AREAS[a].name)
@@ -4882,7 +4882,7 @@ func test_sales_hall():
 			full += 1
 			var h: Dictionary = g.db.hull(int(d.hull))
 			true_ok = true_ok and (is_equal_approx(float(d.sc), room.true_scale(int(d.hull))) if str(h.cls) in ["S", "M"] else str(h.cls) == "L" and float(d.sc) < room.true_scale(int(d.hull)) and float(d.len) <= room.MAX_FULL + 0.1)
-	var sold: int = g.db.data.HULLS.filter(func(h2): return not h2.has("earned")).size()
+	var sold: int = range(g.db.data.HULLS.size()).filter(func(i): return not g.db.hull(i).has("earned") and g.purchases.listed(i)).size()
 	ok(seen.size() == sold, "every hull for sale is on show, and no other (%d of %d)" % [seen.size(), sold])
 	ok(full >= 10 and true_ok, "full-size displays are S and M hulls at true scale, or a big one to fit (%d)" % full)
 	ok(room.zone_rect(0).size.x > 60 * room.T and room.ZONES.size() == 8, "eight brand zones")

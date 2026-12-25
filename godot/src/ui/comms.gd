@@ -37,6 +37,12 @@ func clear():
 	said.clear()
 	view.visible = false
 
+## Whoever is talking stops: a window has opened where the words were.
+func hush():
+	queue.clear()
+	cur = {}
+	view.visible = false
+
 ## Say a line. `now` cuts off whoever is talking; `model` is a voxel model
 ## to show as the speaker (Glim, the tutorial's guide).
 func say(who: String, from: String, text: String, col: Color, foe := false, now := false, model := ""):

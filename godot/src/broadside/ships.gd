@@ -46,7 +46,7 @@ const SUITS := ["Hearts", "Diamonds", "Clubs", "Spades"]
 ## [ability, its number, its suit, the ships]
 const CARDS := [
 	["plain", 0, -1, "packhorse halyard concord.cruiser war.cruiser rust.cruiser vharr.cruiser unit.hauler outrider sparrow"],
-	["low", 2, -1, "skiff prospector kestrel concord.fighter war.fighter gaff barnacle unit.shuttle sirocco"],
+	["low", 2, -1, "cruiser skiff prospector kestrel concord.fighter war.fighter gaff barnacle unit.shuttle sirocco"],
 	["low", 3, -1, "rust.fighter vharr.fighter vharr.sliver tern"],
 	["ore", 8, -1, "cutter badger quarryman mattock unit.barge"],
 	["ore", 10, -1, "dreadminer dragline forge derrick"],
@@ -142,7 +142,7 @@ const UNITS := {"shuttle": "S", "barge": "M", "freighter": "L", "crusher": "L", 
 ## or "size:" and what to look for; a ship is in when any fits.
 const DECKS := {
 	"galactic": ["Galactic", "Every ship there is.", ["*"]],
-	"frontier": ["Frontier", "Small ships that make low cards count.", ["brand:Halcyon", "brand:Your company", "id:skiff prospector cutter badger mule drover packhorse pilgrim halyard sparrow petrel barnacle cuttle limpet turbot lodestar samara unit.shuttle unit.barge unit.tanker unit.hauler hound"]],
+	"frontier": ["Frontier", "Small ships that make low cards count.", ["brand:Halcyon", "brand:Your company", "id:cruiser skiff prospector cutter badger mule drover packhorse pilgrim halyard sparrow petrel barnacle cuttle limpet turbot lodestar samara unit.shuttle unit.barge unit.tanker unit.hauler hound"]],
 	"admiralty": ["Admiralty", "Strong ships with strict rules.", ["brand:Aurelian", "brand:WarTech", "brand:Corvane", "brand:System Security", "id:gyrfalcon bastion"]],
 	"outlaw": ["Outlaw", "Ambush, contraband and matching ranks.", ["brand:Umbra", "brand:Pirates", "brand:Unregistered", "id:turbot cuttle hound hunter.headsman scrapjaw rust.fighter rust.gunship rust.corvette eclipse"]],
 	"industrial": ["Industrial", "Fill the hold and waste nothing.", ["brand:Optimus", "brand:Atlas", "brand:Tidewright", "id:unit. rust.hauler concord.hauler vharr.hauler war.repair rust.repair"]],

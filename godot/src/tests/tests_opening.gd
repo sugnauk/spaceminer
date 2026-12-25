@@ -33,6 +33,7 @@ func test_first_ship_parts():
 	fs.begin()
 	ok(not g.ship.can_mine() and g.ship.guns().is_empty() and g.abilities.slots().is_empty(), "handed over, she only flies")
 	ok(Voxel.stands.get("vx_ship_cruiser", "") == "vx_ship_cruiser_0", "and looks it")
+	ok(g.pilot.missiles_max() == 0 and not g.pilot.fire_missile(), "no racks, no missiles")
 	g.explore.ping_cd = 0.0
 	ok(g.explore.ping() == -1, "no scanner, no ping")
 	fs.fit_next()
@@ -41,7 +42,7 @@ func test_first_ship_parts():
 	fs.fit_next()
 	ok(g.ship.can_mine() and g.ship.guns().is_empty(), "then she mines, still without guns")
 	fs.fit_next()
-	ok(g.ship.guns() == ["S", "S"] and g.abilities.slots() == ["swarm_rockets"], "then she has guns and her ability")
+	ok(g.ship.guns() == ["S", "S"] and g.abilities.slots() == ["swarm_rockets"] and int(g.pilot.st().missiles) == g.pilot.missiles_max() and g.pilot.missiles_max() > 0, "then she has guns and her ability")
 	ok(int(g.ship.st.cap) < cap, "a small hold until the holds are on")
 	fs.fit_next()
 	ok(int(g.ship.st.cap) == cap and float(g.ship.st.top) < top, "then she carries all she can")

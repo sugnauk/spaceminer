@@ -46,7 +46,7 @@ func how() -> String:
 		"guns":
 			return "Get close and hold %s: they aim by themselves. %s fires your ship's special ability." % [fire, gs.key("ability_1", "1")]
 		"hold":
-			return "She carries twice as much now. A full hold is worth more than two trips."
+			return "Ore and crates go in by themselves. The CARGO bar says how full she is: fill it before you fly back."
 	return "A higher top speed and a harder push. That was the last part: she's yours, all of her, and every other ship is for sale."
 
 func layout():

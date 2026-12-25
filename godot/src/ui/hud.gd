@@ -617,7 +617,7 @@ func update_tracker():
 	var glines: Array = []
 	if gl != null and gl.has_method("faction_lines") and not tut:
 		glines.append_array(gl.faction_lines())
-	if gl != null and gl.has_method("tracker_lines"):
+	if gl != null and gl.has_method("tracker_lines") and g.opening.page_lock("goals") == "":
 		glines.append_array(gl.tracker_lines())
 	if not glines.is_empty():
 		for e in glines:
@@ -925,20 +925,24 @@ func _weapon_block():
 			guns += ("  ·  " if guns != "" else "") + "RAIL %d%%" % int(sg.charge_frac() * 100.0)
 	var mm: int = pl.missiles_max()
 	var locking: bool = pl.lock_id >= 0
-	tiles.append({"icon": "missile", "col": Style.ACCENT, "name": "LOCKED" if locking and pl.locked() else "MISSILE", "key": key("missile") if keys else "",
-		"count": "%d/%d" % [int(s.missiles), mm], "bar": float(s.missiles) / float(maxi(1, mm)), "warn": int(s.missiles) <= 0 and mm > 0,
-		"hot": locking and pl.locked()})
+	var armed: bool = g.first_ship.has("guns")
+	if armed:
+		tiles.append({"icon": "missile", "col": Style.ACCENT, "name": "LOCKED" if locking and pl.locked() else "MISSILE", "key": key("missile") if keys else "",
+			"count": "%d/%d" % [int(s.missiles), mm], "bar": float(s.missiles) / float(maxi(1, mm)), "warn": int(s.missiles) <= 0 and mm > 0,
+			"hot": locking and pl.locked()})
 	var fm: int = pl.flares_max()
-	tiles.append({"icon": "flare", "col": Style.GOLD, "name": "FLARES", "key": key("flares") if keys else "",
-		"count": "%d/%d" % [int(s.flares), fm], "bar": float(s.flares) / float(maxi(1, fm)), "warn": int(s.flares) <= 0 and fm > 0,
-		"hot": pl.m_tgt.has(-1) and int(s.flares) > 0})
+	if armed:
+		tiles.append({"icon": "flare", "col": Style.GOLD, "name": "FLARES", "key": key("flares") if keys else "",
+			"count": "%d/%d" % [int(s.flares), fm], "bar": float(s.flares) / float(maxi(1, fm)), "warn": int(s.flares) <= 0 and fm > 0,
+			"hot": pl.m_tgt.has(-1) and int(s.flares) > 0})
+	weapon.visible = not g.touch and not tiles.is_empty()      # a first ship starts with nothing to hold a trigger for
 	for i in range(wpn_tiles.size()):
 		var t: Kit.IconTile = wpn_tiles[i]
 		t.visible = i < tiles.size()
 		if t.visible:
 			t.set_state(tiles[i])
 	var aim := "Aim: %s%s" % [pl.aim_name(), (" [%s]" % key("sub_aim")) if key("sub_aim") != "" and not g.touch else ""]
-	_put(wpn_name, mn + ("  ·  " + special if special != "" else "") + "  ·  " + aim)
+	_put(wpn_name, mn if not armed else mn + ("  ·  " + special if special != "" else "") + "  ·  " + aim)
 	var lock := ""
 	if locking:
 		lock = "LOCKED" if pl.locked() else "locking"

@@ -114,7 +114,7 @@ func lesson(id: String) -> String:
 		"tube":
 			return "The trains are free. %s on the platform, pick a stop, and we're there." % c.label("interact")
 		"food":
-			return "Smell that? The food stalls are on this station too. Eat now and then, and carry something in your pouch."
+			return "Smell that? The food stalls are on this station too. The two small bars are hunger and thirst: they run down slowly, so eat and drink now and then."
 		"sell":
 			return "There's ore in your hold. The market here buys it: it's in your Wristlink, under Market."
 		"craft":
