@@ -1148,3 +1148,10 @@ func test_wildlife():
 	var lost: Array = w.beasts.filter(func(a): return a.fly <= 0.0 and Gen.blocked_tile(sc.map, Gen.tile_of(a.p)))
 	ok(lost.is_empty(), "and nobody ends up inside a cliff (%d)" % lost.size())
 	ok(w.beasts.filter(func(a): return a.kind == "bird" and a.fly <= 0.0).size() > 0, "birds come down again")
+	for skin in Wildlife.PLUMAGE:
+		ok(["_w0", "_w1", "_w2", "_w3", "_g"].all(func(q): return ResourceLoader.exists("res://assets/voxel/vx_an_fly_bird%s%s.png" % [skin, q])), "bird%s flaps and glides" % skin)
+	sc.site = g.sites.site("outpost_tradewind")              # drawn by hand: it lists no streams
+	sc.map = Gen.generate(sc.site)
+	w = Wildlife.new(sc)
+	ok(sc.map.get("gullies", []).is_empty() and w.fish.size() > 5 and w.fish.size() <= Wildlife.SHOAL_MOST, "a drawn town's water has a few small fish (%d)" % w.fish.size())
+	ok(w.fish.all(func(f): return f.run.all(func(q): return int(sc.map.nat[q.y * Gen.W + q.x]) == Gen.NAT_GULLY)), "and they stay in it")
