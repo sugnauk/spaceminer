@@ -576,6 +576,7 @@ func gossip(si: int) -> Array:
 			if (str(l[0]) + str(l[1])).contains("{n}") and int(d.n) < 2:
 				continue
 			out.append({"line": fill(str(l[0]), d), "back": fill(str(l[1]), d), "tone": tone, "k": str(d.k), "v": v})
+	out.append_array(g.festivals.gossip(si))
 	out.sort_custom(func(a, b): return float(a.v) > float(b.v))
 	return out
 

@@ -240,6 +240,11 @@ const FOODS := {
 	# the Oruun kitchen (oruun_quarter.gd): long, gentle meals
 	"chime_bowl": {"name": "Chime-fruit bowl", "price": 45, "stam": 60.0, "mins": 25.0, "local": true, "spd": 0.05, "cut": 0.02},
 	"lownote_broth": {"name": "Low-note broth", "price": 55, "stam": 85.0, "mins": 25.0, "local": true, "cut": 0.05},
+	# only off the stalls of a festival (stations/festivals.gd DISHES)
+	"bell_cakes": {"name": "Bell cakes", "price": 60, "stam": 70.0, "mins": 30.0, "local": true, "spd": 0.08, "cut": 0.04},
+	"hush_tea": {"name": "Hush tea", "price": 45, "stam": 40.0, "mins": 30.0, "local": true, "cut": 0.08},
+	"petal_tart": {"name": "Petal tart", "price": 60, "stam": 80.0, "mins": 30.0, "local": true, "heal": 100.0, "cut": 0.04},
+	"nectar_cup": {"name": "Nectar cup", "price": 45, "stam": 45.0, "mins": 30.0, "local": true, "dmg": 0.08},
 	"sunroot_cakes": {"name": "Sunroot cakes", "price": 30, "stam": 50.0, "mins": 20.0, "local": true, "dmg": 0.05},
 	# v0.25: grown in your base's hydroponics garden, never sold
 	"greens": {"name": "Base-grown greens", "price": 0, "stam": 30.0, "mins": 15.0, "local": true},

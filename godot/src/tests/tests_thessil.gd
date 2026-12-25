@@ -155,11 +155,16 @@ func test_herd():
 		var mouth := Vector2.from_angle(float(o.gap))
 		var secs := 0.0
 		var me: Vector2 = c + mouth * 1200.0
+		var sp: Dictionary = {}
 		while _on(o) and secs < 400.0:
 			_clear(o)
-			var sp: Dictionary = {}
+			# one at a time: a pilot who turns for whichever is nearest hangs
+			# between two pods on either side and brings neither home
+			if not sp.is_empty() and str(sp.st) != "wait":
+				sp = {}
+			var pick := sp.is_empty()
 			for x in o.spots:
-				if str(x.st) == "wait" and (sp.is_empty() or (x.p as Vector2).distance_to(c) < (sp.p as Vector2).distance_to(c)):
+				if pick and str(x.st) == "wait" and (sp.is_empty() or (x.p as Vector2).distance_to(c) < (sp.p as Vector2).distance_to(c)):
 					sp = x
 			if not sp.is_empty():
 				var off: Vector2 = (sp.p as Vector2) - c

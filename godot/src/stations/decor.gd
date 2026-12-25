@@ -121,6 +121,7 @@ func _init(game):
 static func _all() -> Dictionary:
 	var out := PIECES.duplicate()
 	out.merge(Keepsakes.rows())
+	out.merge(preload("res://src/stations/festivals.gd").rows())      # from a festival's stalls, and its thanks
 	out.merge(preload("res://src/galaxy/odd_rocks.gd").rows())      # what you broke out of a rock yourself
 	return out
 
@@ -178,13 +179,15 @@ func grant(key: String, n := 1):
 # ---------------------------------------------------------------- buying
 
 func price(key: String) -> float:
-	return float(info(key).get("price", 0))
+	return g.festivals.piece_price(key) if info(key).has("fest") else float(info(key).get("price", 0))
 
 func buy_lock(key: String) -> String:
 	if not CATALOGUE.has(key):
 		return "Unknown item"
 	if str(CATALOGUE[key].cat) == "find":
 		return "Found inside big rocks, never sold"
+	if CATALOGUE[key].has("fest"):
+		return "A gift, never sold" if CATALOGUE[key].get("prize", false) else g.festivals.stall_lock(str(CATALOGUE[key].fest))
 	var sys := str(CATALOGUE[key].get("system", ""))
 	if sys != "" and sys != str(g.db.systems[g.db.system_of(int(g.S.current))].key):
 		return "Sold only at " + sold_at(key)
