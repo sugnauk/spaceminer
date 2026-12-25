@@ -78,7 +78,7 @@ func _out(dt: float):
 		hook.p = q
 		hook.far = float(hook.far) + by
 		for e in s.enemies:
-			if foe(e) and e.p.distance_to(q) < WIDE + float(e.get("r", 10.0)):
+			if foe(e) and e.p.distance_to(q) < WIDE + HitShape.girth(e, q):
 				_catch(e)
 				return
 		if float(hook.far) >= FAR:

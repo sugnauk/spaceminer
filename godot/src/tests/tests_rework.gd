@@ -392,10 +392,10 @@ func test_dogfight():
 		bears_behind = bears_behind or df.in_arc(cr, hp, behind)
 		bears_abeam = bears_abeam or df.in_arc(cr, hp, abeam)
 	ok(bears_abeam and not bears_behind, "a cruiser's turrets cover its beam but not its stern")
-	ok(df.engine_hit(cr, cr.p + Vector2(-25, 0)) and not df.engine_hit(cr, cr.p + Vector2(25, 0)), "hits from astern land on a cruiser's engines")
+	ok(df.engine_hit(cr, cr.p + Vector2(-df.half(cr).x * 0.9, 0)) and not df.engine_hit(cr, cr.p + Vector2(25, 0)), "hits from astern land on a cruiser's engines")
 	cr.sh = 0.0
 	var hp1: float = float(cr.hp)
-	df.player_hit(wi, cr, 50.0, cr.p + Vector2(-25, 0))
+	df.player_hit(wi, cr, 50.0, cr.p + Vector2(-df.half(cr).x * 0.9, 0))
 	var eng_loss: float = hp1 - float(cr.hp)
 	ok(cb.esub(cr, "engines") < 1.0, "an engine hit wears the engines without aiming at them")
 	var hp2: float = float(cr.hp)
@@ -9447,10 +9447,12 @@ func test_collisions_v28():
 	g.S.velocity = Vector2(top * 0.4, 0)
 	var hp0: float = cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r")
 	var fhp0: float = float(foe.hp) + float(foe.sh)
-	g.S.player = g.ship.collide(Vector2(2016, 0), 0.016)
+	foe.a = 0.0
+	var gap: float = g.dogfight.half(foe).x + g.ship.solid_r()
+	g.S.player = g.ship.collide(foe.p - Vector2(gap - 6.0, 0), 0.016)
 	ok(not cb.flag_down() and cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r") < hp0, "collisions: ramming a ship hurts you")
 	ok(float(foe.hp) + float(foe.sh) < fhp0 or not (foe in g.S.worlds[wi].warships), "collisions: ...and the ship you rammed")
-	ok(g.S.player.distance_to(foe.p) >= 25.9 and (g.S.velocity as Vector2).x < 0.0, "collisions: ships push each other apart")
+	ok(g.S.player.distance_to(foe.p) >= gap - 0.1 and (g.S.velocity as Vector2).x < 0.0, "collisions: ships push each other apart")
 	ok(dm.crash_frac(top * 0.4 + 100.0, top) > dm.crash_frac(top * 0.4, top), "collisions: closing speeds add up head-on")
 	g.S.worlds[wi].warships = []
 	# your own fleet and disabled hulks are not solid

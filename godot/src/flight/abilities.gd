@@ -555,7 +555,7 @@ func foes(r: float, p := Vector2.INF) -> Array:
 		p = g.S.player
 	var out: Array = []
 	for s in g.S.worlds[_wi()].get("warships", []):
-		if g.pilot.targetable(s) and s.p.distance_to(p) < r + _r(s):
+		if g.pilot.targetable(s) and g.dogfight.in_reach(s, p, r):
 			out.append(s)
 	return out
 
@@ -732,7 +732,7 @@ func _lance():
 		if not g.pilot.targetable(s):
 			continue
 		var c := Geometry2D.get_closest_point_to_segment(s.p, a, b)
-		if c.distance_to(s.p) < _r(s) + 6.0:
+		if g.dogfight.crosses(s, a, b, 6.0):
 			_sparks(c, col, 12)
 			_shards(c, Color("#9aa6b8"), 6, 220.0)
 			g.fx_explosion(c, _r(s) * 0.8, -1)
@@ -758,7 +758,7 @@ func _siege():
 		if not g.pilot.targetable(s):
 			continue
 		var c := Geometry2D.get_closest_point_to_segment(s.p, a, b)
-		if c.distance_to(s.p) < _r(s) + SIEGE_W:
+		if g.dogfight.crosses(s, a, b, SIEGE_W):
 			var big: float = SIEGE_BIG if g.dogfight.size_of(s) in ["heavy", "capital"] else 1.0
 			_sparks(c, col, 16)
 			_shards(c, Color("#9aa6b8"), 10, 320.0)
@@ -1191,12 +1191,12 @@ func _step_shots(wi: int, dt: float):
 		if kind == "mine":
 			if float(e.age) > MINE_ARM:
 				for s in ws:
-					if g.pilot.targetable(s) and s.p.distance_to(np) < MINE_TRIG + _r(s):
+					if g.pilot.targetable(s) and g.dogfight.in_reach(s, np, MINE_TRIG):
 						hit_s = s
 						break
 		elif kind != "grav" and kind != "wing":
 			for s in ws:
-				if g.pilot.targetable(s) and Geometry2D.get_closest_point_to_segment(s.p, p, np).distance_to(s.p) < _r(s) + (8.0 if kind == "torp" else 4.0):
+				if g.pilot.targetable(s) and g.dogfight.crosses(s, p, np, 8.0 if kind == "torp" else 4.0):
 					hit_s = s
 					break
 		if not hit_s.is_empty():
@@ -1296,7 +1296,7 @@ func _step_attack(wi: int, dt: float):
 			if not g.pilot.targetable(s):
 				continue
 			var c := Geometry2D.get_closest_point_to_segment(s.p, a, b)
-			if c.distance_to(s.p) < _r(s) + 6.0:
+			if g.dogfight.crosses(s, a, b, 6.0):
 				var id := int(s.id)
 				burns[id] = BURN_T
 				therm_acc[id] = float(therm_acc.get(id, 0.0)) + power(s) * THERM_DPS * dt
@@ -1868,7 +1868,7 @@ func _step_rockets(wi: int, dt: float):
 			g.abfx.puff(p, float(rk.h), 0.45, 0.42)
 		var hit := false
 		for s in ws.duplicate():
-			if g.pilot.targetable(s) and Geometry2D.get_closest_point_to_segment(s.p, p, np).distance_to(s.p) < _r(s) + 4.0:
+			if g.pilot.targetable(s) and g.dogfight.crosses(s, p, np, 4.0):
 				hit = true
 				if not g.smoke:
 					g.fx_explosion(np, 12.0, -1)

@@ -40,6 +40,7 @@ extends Node2D
 ## for the bounty. Leaving hands what you took back to boarding.on_leave().
 
 const Cast := preload("res://src/onfoot/cast.gd")
+const HitShape := preload("res://src/core/hit_shape.gd")
 const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -1722,7 +1723,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	for e in enemies:
 		if e.dead:
 			continue
-		var dd: float = e.p.distance_to(p)
+		var dd: float = maxf(0.0, e.p.distance_to(p) - maxf(0.0, HitShape.girth(e, p) - HitShape.BODY))
 		if dd < r and los(p, e.p):
 			e.stagger = STAGGER
 			e.shield_down = SHIELD_DOWN
@@ -1790,7 +1791,7 @@ func melee() -> bool:
 		if e.dead:
 			continue
 		var d: Vector2 = e.p - player.p
-		if d.length() > float(MELEE.r) + 8.0 + float(e.get("r", 10.0)) - 10.0 or absf(angle_difference(aim.angle(), d.angle())) > float(MELEE.arc):
+		if d.length() > float(MELEE.r) + 8.0 + HitShape.girth(e, player.p) - HitShape.BODY or absf(angle_difference(aim.angle(), d.angle())) > float(MELEE.arc):
 			continue
 		hit = true
 		# a takedown: an enemy that hasn't seen you, struck from behind
@@ -2453,7 +2454,7 @@ func step_bullets(dt: float):
 		if b.get("nade", false):
 			var hit_body := false
 			for e in enemies:
-				if not e.dead and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < float(e.get("r", 10.0)):
+				if not e.dead and HitShape.on_line(HitShape.foe(e), b.p, np):
 					hit_body = true
 					break
 			hit_body = hit_body or wild_hit(b.p, np)
@@ -2492,7 +2493,7 @@ func step_bullets(dt: float):
 		if b.player:
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
-				if not e.dead and not (b.get("hits", []) as Array).has(ei) and Geometry2D.get_closest_point_to_segment(e.p, b.p, np).distance_to(e.p) < float(e.get("r", 10.0)):
+				if not e.dead and not (b.get("hits", []) as Array).has(ei) and HitShape.on_line(HitShape.foe(e), b.p, np):
 					hurt_enemy(e, float(b.dmg) * tricks.hit(b, e), b.get("from", player.p), false, not b.has("from"))
 					if not b.has("from"):
 						pair.fed(float(b.dmg))
@@ -2501,8 +2502,9 @@ func step_bullets(dt: float):
 					if float(b.get("knock", 0.0)) > 0.0 and not e.dead and not e.has("duel") and not flies(e):
 						e.p = move(e.p, (b.v as Vector2).normalized() * float(b.knock), 7.0)
 					sparks.append({"p": e.p, "t": 0.12, "col": b.col})
-					if not gfx.hit(str(b.get("gun", "")), e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H):
-						acts.splash(e.p - (b.v as Vector2).normalized() * 6.0, (b.v as Vector2).angle(), GUN_H)
+					var skin: Vector2 = e.p - (b.v as Vector2).normalized() * (HitShape.girth(e, e.p - b.v) - 4.0 if not e.has("r") else 6.0)
+					if not gfx.hit(str(b.get("gun", "")), skin, (b.v as Vector2).angle(), GUN_H):
+						acts.splash(skin, (b.v as Vector2).angle(), GUN_H)
 					if float(b.get("leech", 0.0)) > 0.0:
 						player.hp = minf(g.personal.max_hp(), float(player.hp) + float(b.dmg) * float(b.leech))
 					# a charged Arc-9 slug punches through
@@ -2520,7 +2522,7 @@ func step_bullets(dt: float):
 		else:
 			if b.has("rv"):
 				for e2 in enemies:
-					if not e2.dead and bool(e2.get("rival", false)) != bool(b.rv) and Geometry2D.get_closest_point_to_segment(e2.p, b.p, np).distance_to(e2.p) < 10.0:
+					if not e2.dead and bool(e2.get("rival", false)) != bool(b.rv) and HitShape.on_line(HitShape.foe(e2), b.p, np):
 						hurt_enemy(e2, float(b.dmg), b.from, false, false)
 						b.life = -1.0
 						break
