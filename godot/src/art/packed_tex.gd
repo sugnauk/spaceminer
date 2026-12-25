@@ -14,6 +14,10 @@ const DIR := "res://assets/voxel/"
 const WIDE := 8192               # wider than this goes in two rows
 
 static var on := OS.has_feature("web") or "--pack" in OS.get_cmdline_user_args()
+## Little graphics memory: let go of what isn't on screen (phones; --pack to try).
+static func lean() -> bool:
+	return "--pack" in OS.get_cmdline_user_args() or load("res://src/core/render_scale.gd").phone()
+
 static var _open := {}           # model name -> WeakRef of its texture: every layer shares one
 
 var w := 0                       # the model: data map size and slices

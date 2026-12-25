@@ -631,6 +631,12 @@ class Baked extends Node2D:
 	## Last word on the bake's material (a floor lit by another light map than
 	## the live layer's, e.g. a ship's deck): called with it before each bake.
 	var tune := Callable()
+	## A viewport keeps a depth buffer as big as its picture. With this on, a
+	## phone moves the finished picture into a plain texture and lets both go.
+	## Not for a layer whose vp others draw from.
+	var thin := false
+	var still: Texture2D
+	var turn := 0
 
 	func _init(live_vox: Node2D, r: Rect2, draw: Callable):
 		live = live_vox
@@ -678,11 +684,25 @@ class Baked extends Node2D:
 		vox.view_tan = view_tan
 		vox.queue_redraw()
 		vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+		still = null
+		turn += 1
+		if thin and Packed.lean() and DisplayServer.get_name() != "headless":
+			RenderingServer.frame_post_draw.connect(_thin_down.bind(turn), CONNECT_ONE_SHOT)
+		queue_redraw()
+
+	func _thin_down(mine: int):
+		if mine != turn or not is_inside_tree():
+			return
+		var img := vp.get_texture().get_image()
+		if img == null or img.is_empty():
+			return
+		still = ImageTexture.create_from_image(img)
+		vp.size = Vector2i(2, 2)
 		queue_redraw()
 
 	func _draw():
 		# half a pixel wide of its place, so two pictures side by side leave no gap
-		draw_texture_rect(vp.get_texture(), rect.grow_individual(0.0, 0.0, 0.6 / maxf(baked_scale.x, 0.1), 0.6 / maxf(baked_scale.y, 0.1)), false)
+		draw_texture_rect(still if still != null else vp.get_texture(), rect.grow_individual(0.0, 0.0, 0.6 / maxf(baked_scale.x, 0.1), 0.6 / maxf(baked_scale.y, 0.1)), false)
 
 	static func calm_floor(m: ShaderMaterial):
 		m.set_shader_parameter("flush_edges", true)

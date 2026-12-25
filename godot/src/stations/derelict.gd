@@ -437,7 +437,9 @@ func setup(game, o := {}):
 
 ## The baked picture everything stands on (planets/high_place.gd has its own).
 func make_floor() -> Node2D:
-	return Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
+	var b = Voxel.Baked.new(vox, Rect2(-40, -60, mw * T + 80, mh * T + 100), draw_statics)
+	b.thin = true
+	return b
 
 func stats() -> Dictionary:
 	return g.personal.gun_stats(g.personal.gun())
