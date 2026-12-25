@@ -37,6 +37,7 @@ const CLASS := {
 	"local": {"name": "Local route", "fuel": 0.8, "toll": 0.0},
 	"passage": {"name": "Passage", "fuel": 1.5, "toll": 0.0},
 	"corridor": {"name": "Restricted corridor", "fuel": 1.0, "toll": 0.0},
+	"line": {"name": "Freight line", "fuel": 0.0, "toll": 0.0},      # yours: galaxy/old_line.gd
 }
 ## Known hidden passages are jumpable (task 4.3). Corridors open with 6.1.
 const HIDDEN_JUMPABLE := true
@@ -56,6 +57,7 @@ var _recs: Array = []
 var _by_id := {}
 var _by_pair := {}
 var _adj: Array = []
+var _line := ""                # the lanes of the old line the index was made with
 
 func _init(game):
 	g = game
@@ -63,8 +65,10 @@ func _init(game):
 # ----------------------------------------------------------------- index
 
 func _index():
-	if is_same(_src_routes, g.db.routes) and is_same(_src_lanes, g.db.lanes) and _adj.size() == g.db.systems.size():
+	var line: String = g.line.key() if g.get("line") != null else ""
+	if is_same(_src_routes, g.db.routes) and is_same(_src_lanes, g.db.lanes) and _adj.size() == g.db.systems.size() and line == _line:
 		return
+	_line = line
 	_src_routes = g.db.routes
 	_src_lanes = g.db.lanes
 	_recs = []
@@ -86,6 +90,28 @@ func _index():
 		if a < 0 or b < 0 or a >= _adj.size() or b >= _adj.size():
 			continue
 		_recs.append(r)
+		_by_id[str(r.id)] = r
+		_by_pair[_pair(a, b)] = r
+		_adj[a].append(r)
+		_adj[b].append(r)
+	if line != "":
+		_add_line()
+
+## The freight line's own lanes. Where a route is there already it stays as it
+## is, only free for you. They are not in all(): nobody else flies, taxes, raids
+## or blockades them.
+func _add_line():
+	for l in g.line.lanes():
+		var a := int(l[0])
+		var b := int(l[1])
+		var was: Dictionary = _by_pair.get(_pair(a, b), {})
+		var r := {"id": "line:%d-%d" % [mini(a, b), maxi(a, b)], "ia": a, "ib": b, "cls": "line", "hidden": false, "charted": true}
+		if not was.is_empty() and not bool(was.get("hidden", false)):
+			r = was.duplicate()
+			r.merge({"fuel": 0.0, "toll": 0.0, "line": true}, true)
+		if not was.is_empty():
+			_adj[a].erase(was)
+			_adj[b].erase(was)
 		_by_id[str(r.id)] = r
 		_by_pair[_pair(a, b)] = r
 		_adj[a].append(r)

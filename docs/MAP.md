@@ -82,6 +82,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `atelier` (hub base furniture)
 - `keepsakes` (the one special each station sells, 25 pieces and their moving parts)
 - `workbench` (the crafting bench, its three robot arms frame by frame)
+- `line_stations` (the old freight line's stations from space, shut and open)
 - `harbour` (the ring round your home base: quays, towers, berth arms, the tram; for `stations/harbour_view`)
 - `museum` (the museum at your base: three looks of the hall, the old leviathan's skeleton in parts, ore specimens) + `service_bots` (the robots who staff your base and visit it)
 - `fish_tank` (the base's fish tank: fish, plants, pieces, water)
@@ -254,8 +255,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - devtools (dev only)
 - devmode (F8 cheats, god mode, the test game: a copy of the save in its own file) + dev_jump → `devmode.jump` (its jumps to any boss, beast, mission, story step or place)
 
-## `galaxy/` (test groups: galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow)
+## `galaxy/` (test groups: galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow, line)
 
+- old_line → `g.line` (the old freight line: which stations are open, the fuel-free lanes home, what your haulers earn there, repairs and refits at The Works; test group: line)
 - deep/: deep → `g.deep` (giants fought in your own ship, in a place of their own: tries, blows, light) + hollow (the inside of the moon) + moon_worm (the Moon worm's moves) + moon_body + leviathan (the Nebula leviathan's) + levi_body + sea (its sea of cloud) + gut (inside it) + trail (how a long body follows its head) + deep_hud
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
 - universe

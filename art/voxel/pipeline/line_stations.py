@@ -1,0 +1,393 @@
+"""The eight stations of the old freight line from space, shut and open.
+Built on warbases.py's Mother, but smaller: each has to stay under 40 MB of
+graphics memory (width x height x layers x 4 bytes), for phones.
+    python3 line_stations.py [works_slip works_round works_frame] [--shut | --open]
+
+vx_line_<name>_<shut|open>_0..n   the pieces, harbour mouth at +x
+vx_line_<name>_<shut|open>.json   harbour, solid parts, lights
+"""
+import sys
+
+import numpy as np
+
+import voxlib as V
+from titans import Big, PIECE
+from warbases import Mother, smooth
+
+PLATE = ["ter_conc", "ter_conc2", "white2", "ter_rego2", "steel2"]
+MACHINES = ["steel2", "gunmetal", "opt_iron", "ter_conc2", "blue2"]
+LAMPS = ("window", "window_dim", "lamp_amber", "lamp_white", "lamp_blue", "lamp_green", "neon_cyan", "ember", "furnace", "engine_ring")
+
+
+class Line(Mother):
+    def __init__(self, seed, pieces=4, sy=250, sz=84):
+        Big.__init__(self, PIECE * pieces, sy, sz, seed)
+        self.map = {"lamps": []}
+
+    # ---------------------------------------------------- what they share
+
+    def body(self, m, z, skin="ter_conc", w=24, d=16):
+        """A slab of station: dark keel, plated deck, the company's blue line round it."""
+        self.slab(self.inset(m, 9), 0, 4, "gunmetal2")
+        self.slab(self.inset(m, 4), 3, 8, "gunmetal")
+        self.slab(m, 7, z, skin, rim="steel2")
+        side = m & ~self.inset(m, 1)
+        if z > 14:
+            self.g[side, z - 5:z - 3] = V.M["blue"]
+        self.g[side & (np.mod(self.x + self.y, 14) < 1), 8:z - 5] = V.M["gunmetal"]
+        self.plates(self.inset(m, 2), "ter_conc2", "steel2", w, d)
+        return m
+
+    def stripe(self, m, wide=1.0):
+        """The company's blue line, painted across whatever stands there: white, blue, white."""
+        keep = self.lit_top()
+        self.top(m & ~keep, "white2")
+        self.top(self.inset(m, 1) & ~keep, "blue")
+
+    def shed(self, x0, x1, y0, y1, z0, z1, teeth=0, skin="ter_conc2", stripe=True):
+        """A workshop hall. teeth: a saw-tooth roof with north lights, so many across."""
+        m = self.rect(x0, x1, y0, y1)
+        self.slab(m, z0, z1, skin, rim="steel")
+        if stripe:
+            self.g[m & ~self.inset(m, 1), z1 - 5:z1 - 3] = V.M["blue"]
+        # doors and pilasters on the south face
+        s = m & (self.y < y0 + 1.2)
+        self.g[s & (np.mod(self.x - x0, 13) < 1.6), z0:z1 - 5] = V.M["steel"]
+        self.g[s & (np.mod(self.x - x0, 13) > 4) & (np.mod(self.x - x0, 13) < 11), z0 + 1:z0 + (z1 - z0) * 6 // 10] = V.M["window_dim"]
+        in_ = self.inset(m, 2)
+        if teeth:
+            w = (x1 - x0) / teeth
+            u = np.mod(self.x - x0, w) / w
+            self.raise_to(in_, z1 - 1, z1 + 1 + u * 7, "steel2")
+            self.top(in_ & (np.mod(self.y, 6) < 1), "gunmetal")
+            self.top(in_ & (u > 0.80), "window")
+            self.top(in_ & (u > 0.80) & (np.mod(self.y, 4) < 1), "gunmetal")
+            if stripe:
+                self.stripe(in_ & (np.abs(self.y - y0 - (y1 - y0) * 0.42) < 4.5))
+        else:
+            self.top(in_, "steel2")
+            self.plates(in_, "ter_conc2", "gunmetal", 12, 9)
+            self.greeble(in_, max(4, int((x1 - x0) * (y1 - y0) / 90)), MACHINES, "lamp_amber", size=(2, 6), tall=4)
+        return m
+
+    def tank(self, cx, cy, r, z0, z1, mat="white2", band="blue"):
+        d = np.hypot(self.x - cx, self.y - cy)
+        self.raise_to(d < r, z0, z1 - 3 + 5 * np.sqrt(np.clip(1 - (d / r) ** 2, 0, 1)), mat)
+        self.g[(d < r) & (d > r - 1.2), z1 - 8:z1 - 5] = V.M[band]
+        self.top(d < 1.4, "gunmetal")
+        self.top((d < r) & (np.abs(self.y - cy) < 0.6), "steel")
+
+    def boxes(self, x0, x1, y0, y1, z, share=0.8, high=3):
+        """Freight containers in rows, the line's own among other people's."""
+        r = self.rng
+        for cx in np.arange(x0, x1 - 11, 14):
+            for cy in np.arange(y0, y1 - 5, 7.5):
+                n = int(r.integers(1, high + 1)) if r.random() < share else 0
+                for k in range(n):
+                    m = self.rect(cx, cx + 12.5, cy, cy + 6)
+                    c = ["blue2", "blue", "white2", "ter_conc2", "rusty", "ochre2"][int(r.choice(6, p=[.26, .2, .2, .14, .1, .1]))]
+                    self.slab(m, z + k * 6, z + k * 6 + 6, c, rim="steel2")
+                    self.g[m & (np.mod(self.x - cx, 2) < 1) & ~self.inset(m, 1), z + k * 6 + 1:z + k * 6 + 5] = V.M["gunmetal"]
+                    if c in ("white2", "ter_conc2"):
+                        self.top(m & (np.abs(self.y - cy - 3) < 1.1), "blue")
+
+    def portal(self, cx, y0, y1, z, wide=9, cab=0.0):
+        """A travelling gantry crane astride the slip: legs on rails, a lattice
+        beam, a cab, and a hook on its falls."""
+        for yy in (y0, y1):
+            self.slab(self.rect(cx - wide, cx + wide, yy - 3, yy + 3), 9, 15, "gunmetal", rim="hazard_k")
+            for o in (-1, 1):
+                self.slab(self.rect(cx + o * (wide - 3) - 1.6, cx + o * (wide - 3) + 1.6, yy - 2, yy + 2), 14, z, "ochre", rim="hazard_k")
+        for o in (-1, 1):
+            xx = cx + o * (wide - 3)
+            m = self.rect(xx - 1.7, xx + 1.7, y0 - 8, y1 + 8)
+            self.slab(m, z - 1, z + 4, "ochre")
+            self.g[m & (np.mod(self.y, 8) < 5) & (np.abs(self.x - xx) < 1.0), z:z + 4] = 0
+            self.top(m & (np.mod(self.y, 24) < 2), "lamp_amber")
+        yc = y0 + (y1 - y0) * (0.5 + cab)
+        c = self.rect(cx - wide - 1, cx + wide + 1, yc - 5, yc + 5)
+        self.slab(c, z + 3, z + 7, "steel2", rim="hazard")
+        self.greeble(c, 8, MACHINES, "lamp_amber", size=(2, 4), tall=2)
+        for o in (-3, 3):
+            self.g[self.rect(cx + o - 0.6, cx + o + 0.6, yc - 0.6, yc + 0.6), z - 16:z + 3] = V.M["dark"]
+        self.slab(self.rect(cx - 5, cx + 5, yc - 2, yc + 2), z - 20, z - 16, "hazard", rim="hazard_k")
+
+    def cradle(self, x0, x1, y0, half, z):
+        """Keel blocks and side shores for a hull."""
+        for cx in np.arange(x0, x1, 15):
+            self.slab(self.rect(cx, cx + 4, y0 - 5, y0 + 5), z, z + 3, "wood_warm2", rim="gunmetal")
+            for o in (-1, 1):
+                self.slab(self.rect(cx, cx + 4, *sorted((y0 + o * (half - 10), y0 + o * (half - 4)))), z, z + 7, "steel2", rim="hazard")
+
+    def tower(self, cx, cy, z0, z1, r=11):
+        """Dock control: a shaft, a glazed cab that overhangs it, masts."""
+        def sq(q):
+            return np.maximum(np.abs(self.x - cx), np.abs(self.y - cy)) + 0.4 * np.minimum(np.abs(self.x - cx), np.abs(self.y - cy)) < q
+        self.slab(sq(r + 5), z0, z0 + 8, "ter_conc", rim="steel")
+        self.slab(sq(r - 2), z0 + 8, z1 - 9, "ter_conc2")
+        self.g[sq(r - 2) & ~sq(r - 3.2), z0 + 14:z0 + 17] = V.M["blue"]
+        self.slab(sq(r + 3), z1 - 9, z1 - 7, "steel2")
+        self.slab(sq(r + 2), z1 - 7, z1 - 2, "window")
+        self.g[sq(r + 2) & (np.mod(self.x - cx + 40, 5) < 1) & (np.mod(self.y - cy + 40, 5) < 6), z1 - 7:z1 - 2] = V.M["gunmetal"]
+        self.slab(sq(r + 3.5), z1 - 2, z1, "ter_conc", rim="blue")
+        self.greeble(sq(r), 8, MACHINES, "lamp_amber", size=(2, 5), tall=3)
+        self.slab(self.disc(cx + 4, cy + 3, 0.9), z1, min(z1 + 13, 83), "steel")
+
+    def bells(self, x0, x1, cy, z):
+        """Engine bells stood in a rack, waiting for a ship."""
+        for cx in np.arange(x0, x1, 15):
+            d = np.hypot(self.x - cx, self.y - cy)
+            r = 5.8
+            self.raise_to(d < r, z, z + 3 + d * 1.2, "opt_iron")
+            self.top((d < r) & (d > r - 1.3), "copper")
+            self.g[d < 3.4, z + 4:] = 0
+            self.top(d < 3.4, "dark")
+
+    def radiators(self, x0, x1, y0, y1, z):
+        m = self.rect(x0, x1, y0, y1)
+        self.slab(m, z, z + 2, "gunmetal", rim="steel")
+        self.top(self.inset(m, 1) & (np.mod(self.x - x0, 5) < 3), "radiator")
+        self.top(self.inset(m, 1) & (np.abs(self.y - (y0 + y1) / 2) < 1), "steel2")
+
+    def solar(self, x0, x1, y0, y1, z):
+        m = self.rect(x0, x1, y0, y1)
+        self.slab(m, z, z + 2, "gunmetal2", rim="steel2")
+        q = self.inset(m, 1)
+        self.top(q, "solar")
+        self.top(q & ((np.mod(self.x - x0, 9) < 1) | (np.mod(self.y - y0, 7) < 1)), "solar_line")
+
+    # --------------------------------------------------- thirty years shut
+
+    def shut(self):
+        """The same station after thirty years: dark, dusty, plates gone, only
+        the guard machines' red lamps lit."""
+        r = self.rng
+        lit = np.isin(self.g, [V.M[k] for k in LAMPS])
+        self.g[lit] = V.M["dark"]
+        h = self.h()
+        lut = np.arange(256, dtype=self.g.dtype)
+        for k, q in {"blue": "blue2", "white2": "ter_rego3", "hazard": "ochre2", "ochre": "ochre2", "copper": "rust_streak"}.items():
+            lut[V.M[k]] = V.M[q]
+        self.g[:] = lut[self.g]
+        # panels fallen in, ribs showing
+        n = smooth(r, h.shape, 26, 3)
+        gone = (n > 0.685) & (h > 14)
+        i, j = np.nonzero(gone)
+        z = np.arange(self.g.shape[2])[None, :]
+        cols = self.g[i, j]
+        cols[z >= (h[i, j] - 4)[:, None]] = 0
+        self.g[i, j] = cols
+        self.top(gone, "gunmetal2")
+        self.top(gone & (np.mod(self.x, 7) < 1.3), "opt_iron")
+        self.top(smooth(r, h.shape, 38, 3) > 0.60, "ter_rego2")
+        self.grime("rust_streak", "bare_metal", 1.5)
+        self.grime("grime", "opt_iron", 1.6)
+        # guard lamps
+        for x, y, z in [(p[0], p[1], p[2]) for p in self.peaks(9, 46)]:
+            m = self.disc(x / self.wu, -y / self.wu, 1.6)
+            self.on_top(m, "lamp_red", 2)
+
+    def done(self, name, state, harbour):
+        if state == "shut":
+            self.shut()
+        else:
+            self.grime("grime", "bare_metal", 0.35)
+        self.prune()
+        self.export("vx_line_%s_%s" % (name, state))
+        self.write("vx_line_%s_%s" % (name, state), harbour)
+
+    def write(self, name, harbour):
+        super().write(name, harbour)
+        import json, os
+        p = os.path.join(V.OUT, name + ".json")
+        d = json.load(open(p))
+        d["pieces"] = self.g.shape[0] // PIECE
+        json.dump(d, open(p, "w"), separators=(",", ":"))
+
+
+# ---------------------------------------------------------------- The Works
+
+def works_slip(state):
+    """A long repair slip open to space, workshops along its north side and
+    three travelling gantries over the ship."""
+    b = Line(811)
+    x, y = b.x, b.y
+    dy, half = -46.0, 42
+    m = (b.rect(-222, 214, -8, 96) & (x + y * 0.55 < 236) & (y - x * 0.7 < 236)) | b.rect(-222, -140, -96, 10) | b.rect(-150, 196, -112, -86)
+    b.body(m, 20)
+    b.slipway(-140, 214, dy, half, "ter_conc2", "hdeck2", ["hdeck", "hdeck2", "hdeck3", "steel2"], "steel", "lamp_white", "lamp_blue", 21)
+    b.cradle(-118, 90, dy, half, 9)
+    b.pad(176, dy, 29, 9, "hdeck", "hazard", "lamp_white")
+    b.stripe(m & (y > 80) & (y < 89) & (x > -212))
+    b.stripe(b.rect(-222, -148, -8, 1) | b.rect(146, 214, 1, 10))
+    # the halls: hull shop, engine shop, paint shop
+    b.shed(-128, -20, 18, 66, 20, 42, teeth=6)
+    b.shed(-12, 74, 18, 58, 20, 36, teeth=5)
+    b.shed(82, 142, 16, 52, 20, 33)
+    b.shed(-128, 40, 74, 92, 20, 30)
+    b.bells(58, 140, 70, 20)
+    for k in range(4):
+        b.tank(160 + (k % 2) * 21, 26 + (k // 2) * 22, 9.5, 20, 40 - (k // 2) * 4)
+    b.tower(-160, 34, 20, 72)
+    b.shed(-214, -178, -4, 40, 20, 34)
+    b.boxes(-212, -150, -92, -12, 20)
+    b.boxes(-206, -142, 52, 78, 20, 0.7, 2)
+    b.radiators(-60, 40, -109, -90, 20)
+    b.radiators(50, 150, -109, -90, 20)
+    # a plate store beside the slip, and its rails
+    for k in range(7):
+        q = b.rect(-120 + k * 16, -108 + k * 16, 3, 13)
+        b.slab(q, 20, 23 + (k * 5) % 4, ["steel", "bare_metal", "ter_conc", "blue2"][k % 4], rim="gunmetal")
+    for cx, c in ((-86, -0.1), (12, 0.16), (112, 0.3)):
+        b.portal(cx, dy - half - 3, dy + half + 3, 58, cab=c)
+    b.ports([12, 25, 30, 36, 46, 54], ("ter_conc", "ter_conc2", "steel2"), "window", "window_dim", every=4)
+    b.done("works_slip", state, (214, 176, dy, half, 9))
+
+
+def works_round(state):
+    """A roundhouse: a turntable in the middle swings a ship to any of the
+    workshops that stand round it in a fan."""
+    b = Line(812, sy=270)
+    x, y = b.x, b.y
+    cx, cy = -26.0, 0.0
+    d = np.hypot(x - cx, y - cy)
+    a = np.arctan2(y - cy, x - cx)
+    arm = b.rect(cx, 222, -44, 44)
+    m = (d < 128) | b.rect(cx, 214, -58, 58) | b.rect(-226, -120, -46, 46)
+    b.body(m, 18)
+    # the way in and the turntable
+    b.g[(arm | (d < 66)), 0:] = 0
+    b.slab(arm | (d < 66), 4, 9, "gunmetal", top="hdeck2")
+    b.plates(arm & (d > 68), "hdeck3", "gunmetal2", 17, 13)
+    b.top(arm & (np.abs(y) < 0.8) & (d > 68) & (np.mod(x, 14) < 8), "lamp_white")
+    b.top(arm & (np.abs(np.abs(y) - 40) < 0.9) & (np.mod(x, 10) < 4), "lamp_blue")
+    b.top(arm & (x > 208), "hazard")
+    b.top(arm & (x > 208) & (np.mod(y + 300, 8) < 4), "hazard_k")
+    b.top((d < 66) & (d > 63), "dark")
+    b.slab(d < 63, 8, 11, "hdeck3", rim="hazard")
+    b.plates(d < 60, "hdeck", "gunmetal", 15, 11)
+    b.top((d < 58) & (d > 56.4), "ter_paint")
+    b.top((d < 40) & (d > 38.8) & (np.mod(a * 12 / np.pi, 2) < 1.2), "ter_paint")
+    b.top((np.abs(y) > 11) & (np.abs(y) < 13.5) & (d < 58), "steel")
+    b.cradle(cx - 48, cx + 46, 0, 32, 11)
+    # nine workshops in a fan, a gap where the ships come in
+    n = 11
+    step = np.pi * 2 / n
+    k = np.round(a / step)
+    off = a - k * step
+    v = d * np.sin(off)
+    u = d * np.cos(off)
+    for q in range(-5, 6):
+        if q == 0:
+            continue
+        me = (np.abs(k - q) < 0.1) | ((abs(q) == 5) & (np.abs(np.abs(k) - 5) < 0.1) & (np.sign(k) == np.sign(q)))
+        wide = 15.5 + (u - 72) * 0.24
+        bay = me & (u > 72) & (u < 122) & (np.abs(v) < wide)
+        z = [34, 38, 32, 40, 36][abs(q) - 1]
+        b.slab(bay, 18, z, "ter_conc2", rim="steel")
+        b.g[bay & ~b.inset(bay, 1), z - 5:z - 3] = V.M["blue"]
+        in_ = b.inset(bay, 2)
+        t = np.mod(u - 72, 12.5) / 12.5
+        b.raise_to(in_, z - 1, z + 1 + t * 6, "steel2")
+        b.top(in_ & (t > 0.76), "window")
+        b.top(in_ & (np.mod(v + 60, 5) < 1), "gunmetal")
+        b.stripe(in_ & (np.abs(u - 101) < 4.5))
+        # its door on to the turntable, a rail into it
+        door = me & (u > 71) & (u < 75) & (np.abs(v) < 10)
+        b.g[door, 11:z - 7] = V.M["window_dim"]
+        b.top(me & (u > 66) & (u < 72) & (np.abs(np.abs(v) - 6) < 1), "steel")
+        for o in (-1, 1):
+            b.slab(me & (np.abs(u - 124) < 2.4) & (np.abs(v - o * 12) < 3), 18, z - 6, "gunmetal", rim="hazard")
+    b.top((d < 71) & (d > 66) & (np.mod(a * 24 / np.pi, 2) < 0.4), "lamp_amber")
+    # the slewing crane that serves them all
+    for (px, py, an) in ((cx - 4, 66, -0.95), (cx - 4, -66, 0.75)):
+        b.slab(b.disc(px, py, 6), 12, 60, "ochre2", rim="hazard_k")
+        ex, ey = px + np.cos(an) * 60, py + np.sin(an) * 60
+        b.girder((px - np.cos(an) * 16, py - np.sin(an) * 16), (ex, ey), 4.2, 58, 63, "ochre", "lamp_amber")
+        b.slab(b.disc(px, py, 7), 58, 66, "steel2", rim="hazard")
+        b.g[b.disc(ex, ey, 1), 36:58] = V.M["dark"]
+        b.slab(b.disc(ex, ey, 3.5), 32, 37, "hazard", rim="hazard_k")
+    b.stripe((d < 128) & (d > 123.5) & (np.abs(y) > 58))
+    b.stripe(m & (x > 40) & (np.abs(np.abs(y) - 51) < 4))
+    # tail: stores, tanks, control
+    b.tower(-172, 0, 18, 72)
+    b.boxes(-222, -190, -42, 42, 18)
+    for s in (-1, 1):
+        b.tank(-168, s * 32, 9, 18, 34)
+        b.shed(118, 206, *sorted((s * 47, s * 57)), 18, 24, stripe=False)
+        b.radiators(120, 204, *sorted((s * 60, s * 84)), 12)
+        b.girder((160, s * 56), (160, s * 72), 5, 8, 12, "steel2", "lamp_amber")
+    b.ports([12, 23, 28], ("ter_conc", "ter_conc2", "steel2"), "window", "window_dim", every=4)
+    b.done("works_round", state, (214, cx, 0.0, 40, 11))
+
+
+def works_frame(state):
+    """An open floating dock: a lattice frame round the ship, pressure hulls,
+    solar wings and container racks hung on it. No walls it doesn't need."""
+    b = Line(813, sy=280)
+    x, y = b.x, b.y
+    dy, half = -40.0, 42
+    # keel deck under the ship: a grid you see space through
+    dk = b.rect(-120, 214, dy - half, dy + half)
+    b.slab(dk, 4, 9, "gunmetal", top="hdeck2")
+    hole = dk & (np.mod(x + 120, 28) > 6) & (np.abs(np.abs(y - dy) - 24) < 11) & (x < 150)
+    b.g[hole] = 0
+    b.slab(hole & ((np.mod(x + y, 12) < 1.6) | (np.mod(x - y, 12) < 1.6)), 5, 7, "steel2")
+    b.top(dk & (np.abs(y - dy) < 0.8) & (np.mod(x, 14) < 8), "lamp_white")
+    b.top(dk & (np.abs(np.abs(y - dy) - half + 2) < 1) & (np.mod(x, 10) < 4), "lamp_blue")
+    b.top(dk & (x > 208), "hazard")
+    b.top(dk & (x > 208) & (np.mod(y + 300, 8) < 4), "hazard_k")
+    b.cradle(-104, 120, dy, half, 9)
+    # the spine: a box truss, north of the slip
+    b.girder((-226, 16), (206, 16), 11, 6, 30, "ter_conc2", "lamp_amber")
+    b.slab(b.rect(-226, 206, 14, 18), 28, 32, "blue")
+    b.girder((-130, dy - half - 5), (206, dy - half - 5), 5, 5, 14, "ter_conc2", "lamp_amber")
+    b.slab(b.rect(-138, -118, dy - half - 8, 28), 4, 16, "ter_conc2", rim="steel")
+    # ribs over the ship
+    for cx in (-96, -26, 44, 114):
+        for yy in (dy - half - 4, 16):
+            b.slab(b.rect(cx - 4, cx + 4, yy - 4, yy + 4), 6, 56, "ter_conc", rim="steel")
+            b.g[b.rect(cx - 4, cx + 4, yy - 4, yy + 4) & ~b.rect(cx - 3, cx + 3, yy - 3, yy + 3), 44:47] = V.M["blue"]
+        b.girder((cx, dy - half - 6), (cx, 20), 5, 54, 59, "ter_conc", "lamp_white")
+        b.slab(b.rect(cx - 7, cx + 7, dy - 4 + cx * 0.06, dy + 8 + cx * 0.06), 58, 62, "ochre", rim="hazard_k")
+        b.slab(b.rect(cx - 1, cx + 1, dy + 1 + cx * 0.06, dy + 3 + cx * 0.06), 36, 56, "dark")
+        b.slab(b.rect(cx - 4, cx + 4, dy - 1 + cx * 0.06, dy + 5 + cx * 0.06), 32, 37, "hazard", rim="hazard_k")
+    # pressure hulls lying along the spine
+    for k, (x0, x1, yy, r) in enumerate(((-120, -40, 44, 14), (-30, 34, 44, 14), (44, 100, 42, 12), (-100, 10, 78, 13), (22, 84, 74, 11))):
+        w = np.sqrt(np.clip(1 - ((y - yy) / r) ** 2, 0, 1))
+        e = np.minimum(np.minimum(x - x0, x1 - x) / 7.0, 1)
+        q = (np.abs(y - yy) < r * np.sqrt(np.clip(1 - (1 - e) ** 2, 0, 1))) & (x > x0) & (x < x1)
+        b.raise_to(q, np.maximum(0, 22 - r), 22 + r * w * np.sqrt(np.clip(e, 0.1, 1)), "white2" if k % 2 == 0 else "ter_conc")
+        b.top(q & (np.mod(x - x0, 13) < 1.4), "steel2")
+        b.top(q & (np.abs(y - yy - 3) < 1.6), "blue")
+        b.top(q & (np.abs(y - yy + r * 0.55) < 1.4) & (np.mod(x - x0, 13) > 4) & (np.mod(x - x0, 13) < 10), "window")
+        b.slab(b.rect((x0 + x1) / 2 - 5, (x0 + x1) / 2 + 5, yy - r - 6, yy - r + 4), 14, 28, "steel2", rim="gunmetal")
+    b.slab(b.rect(-60, -52, 54, 70), 14, 28, "steel2")
+    b.slab(b.rect(50, 58, 50, 66), 14, 28, "steel2")
+    # wings on their own booms
+    for x0, x1 in ((-222, -150), (130, 206)):
+        xm = (x0 + x1) / 2
+        b.girder((xm, 16), (xm, 130), 4, 14, 20, "steel2", "lamp_red")
+        for y0 in (38, 86):
+            b.slab(b.rect(x0 + 2, x1 - 2, y0 + 19, y0 + 23), 13, 17, "steel2")
+            b.solar(x0, xm - 5, y0, y0 + 42, 16)
+            b.solar(xm + 5, x1, y0, y0 + 42, 16)
+    b.tower(-156, 6, 20, 74, 9)
+    # container racks at the back, tanks underneath
+    b.slab(b.rect(-226, -142, -88, -8), 4, 12, "gunmetal", top="hdeck2")
+    b.girder((-184, 16), (-184, -10), 7, 5, 14, "steel2", "lamp_amber")
+    b.boxes(-222, -146, -84, -12, 12, 0.85, 3)
+    for k in range(3):
+        b.tank(124 + k * 22, 44, 9, 8, 32)
+    b.ports([12, 24, 40], ("ter_conc", "ter_conc2"), "window", "window_dim", every=4)
+    b.done("works_frame", state, (214, 60, dy, half, 9))
+
+
+ALL = {"works_slip": works_slip, "works_round": works_round, "works_frame": works_frame}
+
+if __name__ == "__main__":
+    names = [a for a in sys.argv[1:] if not a.startswith("--")] or list(ALL)
+    states = [s for s in ("shut", "open") if "--" + s in sys.argv] or ["shut", "open"]
+    for n in names:
+        for s in states:
+            ALL[n](s)
