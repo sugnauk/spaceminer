@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.338.0 (2026-12-25)
+
+- Thirty-two more ships, from the Strix to the Duskwing, have working machinery ahead of the pilot instead of games, shops and living rooms: a crucible in the Cauldron, a missile on its loading arms in the Bombard, the Drover's turning drum. Each has its own main instrument for the job she does.
+- The Turbot's rooms reach her left rim and the points of both front prongs: a cold store with its catch hung up on one side, a garage with a jet bike on the other.
+- Every door inside the Turbot has a lit frame and a mat, so you can see the way through.
+
 ## v0.337.0 (2026-12-25)
 
 - Two new ships. Corvane sells the Margrave, a dreadnought built round one long gun, with four turrets and a drone bay in each flank.
