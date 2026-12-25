@@ -6,6 +6,7 @@ extends SceneTree
 ## the game, 0.3 takes in
 ## most of a station; floor:busy stands you in its thickest crowd,
 ## floor:mixed[:zoom] by humans, Oruun and Thessil who are together,
+## floor:fest[:zoom[:secs[:south]]] at a festival's ground (TOUR_FEST=song or bloom),
 ## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...). Add "bench" to print frame times too.
 
 var game: Node
@@ -26,10 +27,12 @@ func _initialize():
 	for a in args.slice(2):
 		if a == "bench":
 			bench = true
+		elif a.begins_with("--"):
+			continue                # the game's own (--no-loading)
 		else:
 			var q := a.split(":")
 			var z := float(q[3]) if q.size() > 3 else 1.0
-			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), -2.0, 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "mixed" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
+			stops.append([int(q[0]), -1.0, -1.0, 1.0] if q[1] == "busy" else [int(q[0]), -2.0, 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "mixed" else [int(q[0]), -3.0, float(q[4]) if q.size() > 4 else 0.0, float(q[2]) if q.size() > 2 else 1.0] if q[1] == "fest" else [int(q[0]), q[2], 0.0, z] if q[1] == "shop" else [int(q[0]), float(q[1]), float(q[2]), z])
 			stops[-1].append(float(q[4]) if q.size() > 4 else -1.0)
 	root.size = Vector2i(320, 180)      # small until the first stop: docking is slow to draw
 	var main: Node = load("res://main.tscn").instantiate()
@@ -74,6 +77,10 @@ func _process(_dt: float) -> bool:
 			if str(q.kind) == "exchange":
 				g.S.player = q.entry
 				var o := {"wi": wi, "label": g.exchange.label(wi).to_upper(), "region": g.exchange.FStyle.station_key(g, g.galaxy.system_of(wi))}
+				if OS.has_environment("TOUR_FEST"):      # song or bloom, and how far the light turns to it
+					var f := OS.get_environment("TOUR_FEST").split(":")
+					o["festival"] = f[0]
+					o["festival_dim"] = float(f[1]) if f.size() > 1 else 1.0
 				g.exchange._swap(g.exchange.hall_scene(o), o)      # straight in: the hangar is slow to draw
 				break
 	if frame < 40 or g.exchange.busy():
@@ -109,9 +116,18 @@ func _process(_dt: float) -> bool:
 		n[1] = (r.position.x + r.size.x * 0.5) / room.T
 		n[2] = (r.position.y + r.size.y * 0.62) / room.T
 		room.player.p = Vector2(n[1], n[2]) * room.T
+	elif n[1] == -3.0:                  # floor:fest[:zoom[:secs[:how far south]]]: the festival's ground
+		room.player.p = room.fest.c + Vector2(0, 130.0 + n[2])
 	else:
 		room.player.p = room.at(n[0], n[1], n[2]) if n[1] >= 0.0 else busiest(room, n[1] < -1.5)
 	room.cam = room.player.p
+	if OS.has_environment("TOUR_CLEAN"):       # the place alone, no panels over it
+		for q in room.get_children():
+			if q is CanvasItem and q != room.world and q != room.bg and q != room.get("sky") and not q is ColorRect:
+				q.visible = false
+		for q in root.find_children("*", "CanvasLayer", true, false):
+			if not q.is_ancestor_of(room):
+				q.visible = false
 	if zoom0 == 0.0:
 		zoom0 = room.ZOOM
 	room.ZOOM = zoom0 * float(n[3])
