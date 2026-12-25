@@ -465,6 +465,8 @@ func complete(o: Dictionary):
 		g.jjobs.cleanup(o)
 	if g.kjobs.mine(o):
 		g.kjobs.cleanup(o)
+	if g.mjobs.mine(o):
+		g.mjobs.cleanup(o)
 	if g.fjobs.mine(o):
 		g.fjobs.cleanup(o)
 	if g.wjobs.mine(o):

@@ -239,7 +239,7 @@ func on_ping(wi: int, from: Vector2, r: float):
 # ---------------------------------------------------------------- docking
 
 func hostile(id: String) -> bool:
-	return g.orgs.hostile(str(DENS[id].org))
+	return g.orgs.hostile(str(DENS[id].org)) and not g.bonds.guest(id)
 
 func refusal(id: String) -> String:
 	if not DENS.has(id):

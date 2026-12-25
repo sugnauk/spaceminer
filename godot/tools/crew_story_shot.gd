@@ -3,7 +3,8 @@ extends SceneTree
 ##   xvfb-run -a godot --path godot --rendering-driver opengl3 -s res://tools/crew_story_shot.gd -- OUT.png [k=v ...]
 ## k=v: view = word (somebody wants a word), talk, card, list (the Wristlink);
 ## page = ask, more, take, end, thanks (which part of the talk); who = a
-## crew_gen.gd JOBS key; hull = <key>; bond = <points>; zoom=<n>; secs=<n>;
+## crew_gen.gd JOBS key, or a SPECIAL one with a story of their own (then page =
+## end, pick0 or pick1 is their choice and what they say to it); hull = <key>; bond = <points>; zoom=<n>; secs=<n>;
 ## size=1600x900; at=<x,y> your place from theirs; seed=<text> who they are.
 
 const Gen := preload("res://src/onfoot/crew_gen.gd")
@@ -43,10 +44,13 @@ func _process(_dt: float) -> bool:
 		g.ground.st().done = 12
 		var jobs: Array = Gen.JOBS.keys()
 		jobs.erase(o.who)
+		if not Gen.JOBS.has(o.who):
+			jobs.pop_back()
 		jobs.push_front(o.who)
 		for k in jobs.slice(0, 6):
-			var c := Gen.roll(str(o.seed) + str(k))
-			c.job = k
+			var c: Dictionary = Gen.roll(str(o.seed) + str(k)) if Gen.JOBS.has(k) else Gen.special(k)
+			if Gen.JOBS.has(k):
+				c.job = k
 			c = g.crew.hire(c, 0.0)
 			c.bond = float(o.bond) if k == o.who else 80.0
 		g.exchange._swap(g.exchange.HANGAR, {"wi": g.S.current, "aboard": true, "label": "ABOARD", "sub": ""})
@@ -77,9 +81,11 @@ func _process(_dt: float) -> bool:
 		node.player.face = (her.p - node.player.p).angle()
 		her.face = (node.player.p - her.p).angle()
 		var c: Dictionary = her.c
-		if str(o.page) in ["take", "end", "thanks"]:
+		if c.has("special") and str(o.page) in ["end", "pick0", "pick1"]:
+			g.bonds.tale(c).merge({"state": "end", "step": 3}, true)
+		elif str(o.page) in ["take", "end", "thanks"]:
 			g.bonds.take(c)
-		if str(o.page) in ["end", "thanks"]:
+		if str(o.page) in ["end", "thanks"] and not c.has("special"):
 			if g.ground.active().has("mate"):
 				g.ground.complete()
 			else:
@@ -88,8 +94,8 @@ func _process(_dt: float) -> bool:
 		match view:
 			"talk":
 				node.modal = load("res://src/ui/crew_talk.gd").new(g, node, c)
-				if o.page == "thanks":
-					g.bonds.answer(c, "thanks")
+				if str(o.page) in ["thanks", "pick0", "pick1"]:
+					g.bonds.answer(c, str(o.page))
 				node.modal.said = "" if str(o.page) in ["ask", "end"] else str(o.page)
 				node.add_child(node.modal)
 			"card":
