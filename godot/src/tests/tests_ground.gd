@@ -18,7 +18,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_foe_tactics]
+	return [test_weather_cycle, test_storm_sight, test_hand_tools, test_mech_landing, test_mech_walk, test_machine_models, test_foe_looks, test_act_models, test_gun_feel, test_rolls, test_foe_tactics]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -314,6 +314,107 @@ func test_foe_looks():
 	ok(FoeLook.look_of({"role": "", "n": 1}, "bandit") == "b" and FoeLook.look_of({"role": "", "n": 2}, "bandit") == "", "troopers alternate between two looks")
 	ok(FoeLook.look_of({"role": "sniper"}, "husk") == "", "a look the crew lacks falls back to the trooper")
 
+## The dodge roll (onfoot/rolls.gd): safe while you're over, not while you get
+## up; a late one pays; armour says how far, and heavy armour bowls people over.
+func test_rolls():
+	const Rolls := preload("res://src/onfoot/rolls.gd")
+	var gr = g.ground
+	gr.st().active = {}
+	var m: Dictionary = gr.make_offer(false)
+	m.merge({"type": "clear", "foe": "guard", "tier": 2, "seed": 77, "wi": int(g.S.current)}, true)
+	gr.st().active = m
+	ok(gr.board(), "board a site")
+	var room = g.scenes.mode_node
+	var look: Dictionary = g.personal.look()
+	var was: Dictionary = look.duplicate()
+	var wear := func(k: String):
+		for sl in ["helmet", "torso", "legs"]:
+			look[sl] = k
+		look["pack"] = ""
+	for e in room.enemies:
+		e.p = Vector2(-900, -900)
+		e.stagger = 99.0
+	var home: Vector2 = room.player.p
+	var dir := Vector2.RIGHT
+	for d in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:       # the way with room to roll
+		var q: Vector2 = room.move(home, d * 60.0, 7.0)
+		var clear := true
+		for i in range(15):
+			clear = clear and not room.blocked(home + d * 10.0 * i, 7.0)
+		if clear and q != home:
+			dir = d
+	var far := {}
+	var whole := {}
+	for k in [["light", "nightblade"], ["medium", "marine"], ["heavy", "colossus"]]:
+		wear.call(k[1])
+		ok(Rolls.key_for(g.personal.suit_weight()) == k[0], "%s rolls %s" % [k[1], k[0]])
+		room.player.p = home
+		room.player.roll = 0.0
+		room.player.roll_cd = 0.0
+		room.rolls.begin(dir)
+		var p := home
+		var first := 0.0
+		var sec := 0.0
+		while room.rolls.busy() and sec < 2.0:
+			var q := p
+			room.player.roll_cd = maxf(0.0, float(room.player.roll_cd) - 0.02)
+			p = room.rolls.move(p, 0.02)
+			sec += 0.02
+			if first == 0.0:
+				first = p.distance_to(q)
+		far[k[0]] = p.distance_to(home)
+		whole[k[0]] = sec
+		ok(first > far[k[0]] / sec * 0.02 * 1.3, "%s: hardest off the mark" % k[0])
+	ok(far.light > far.medium and far.medium > far.heavy, "light goes furthest (%.0f, %.0f, %.0f)" % [far.light, far.medium, far.heavy])
+	ok(whole.heavy > whole.medium and whole.medium > whole.light, "heavy takes longest (%.2f, %.2f, %.2f s)" % [whole.light, whole.medium, whole.heavy])
+	# a blow
+	wear.call("marine")
+	var r = room.rolls
+	var from: Vector2 = home + Vector2(40, 0)
+	var life := func() -> float: return float(room.player.hp) + float(room.player.shield)
+	room.player.p = home
+	r.begin(dir)
+	room.player.stam = 40.0
+	var hp: float = life.call()
+	room.hurt_player(20.0, from, true)
+	ok(life.call() == hp and r.cleans == 1 and r.bonus() > 1.0 and float(room.player.stam) == 40.0 + r.BACK, "a roll at the last moment pays")
+	room.hurt_player(20.0, from, true)
+	ok(r.cleans == 1, "once")
+	r.edge = 0.0
+	room.player.roll = 0.05
+	room.hurt_player(20.0, from, true)
+	ok(life.call() == hp and r.cleans == 1, "an early one only keeps you safe")
+	room.player.roll = 0.0
+	ok(r.getting_up() and not room.fire() and not room.melee(), "getting up, your hands are busy")
+	room.roll()
+	ok(float(room.player.roll) == 0.0 and r.keep > 0.0, "a roll asked for early waits")
+	room.hurt_player(20.0, from, true)
+	ok(life.call() < hp, "and a blow lands then")
+	room.player.roll_cd = 0.0
+	room.player.stam = 60.0
+	r.step(0.01)
+	ok(r.going(), "then it comes")
+	# in heavy armour
+	var e: Dictionary = room.enemies.filter(func(x): return str(x.role) == "" and not x.boss)[0]
+	for k in ["co", "bot", "wr", "brood"]:      # a plain guard
+		e.erase(k)
+	for k in ["marine", "colossus"]:
+		wear.call(k)
+		e.hp = 500.0
+		e.p = home + dir * 12.0
+		e.stagger = 0.0
+		room.player.p = home
+		r.begin(dir)
+		r.move(home, 0.02)
+		ok((float(e.stagger) >= r.DOWN_T) == (k == "colossus"), "%s: %s" % [k, "bowls them over" if k == "colossus" else "goes past"])
+	room.t += 0.4
+	ok(r.fallen(e) == 1.0, "flat on their back")
+	room.t += 2.0
+	ok(r.fallen(e) == 0.0, "and up again")
+	look.clear()
+	look.merge(was)
+	g.scenes.exit()
+
 ## Recoil, hits, near misses and their sounds (gun_feel.gd): they answer
 ## what happens and never touch the site's dice.
 func test_gun_feel():
@@ -325,7 +426,7 @@ func test_gun_feel():
 	ok(gr.board(), "board a site")
 	var room = g.scenes.mode_node
 	var feel = room.feel
-	for n in ["foe_light", "foe_smg", "foe_rifle", "foe_shotgun", "foe_dmr", "foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt", "foot_wall", "foot_ricochet", "foot_whizz", "mag_out", "mag_in", "bolt", "dry"]:
+	for n in ["foe_light", "foe_smg", "foe_rifle", "foe_shotgun", "foe_dmr", "foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt", "foot_wall", "foot_ricochet", "foot_whizz", "foot_roll", "foot_land", "mag_out", "mag_in", "bolt", "dry"]:
 		ok(g.audio.streams.has(n), "%s has its sound" % n)
 	for n in ["vx_act_pock", "vx_act_plate", "vx_act_ichor"]:
 		ok(ResourceLoader.exists("res://assets/voxel/%s.png" % n), "%s is built" % n)

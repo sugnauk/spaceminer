@@ -132,7 +132,7 @@ const DEFS := [
 	["sprint", "Sprint (hold; spends stamina. Pad: push the stick all the way)", "Combat on foot", "combat", [KEY_SHIFT], [], {"pad": "stick"}],
 	["offer_keep", "Hold: do the job as agreed (when someone makes you an offer)", "Combat on foot", "offer", [KEY_F], [JOY_BUTTON_DPAD_LEFT], {}],
 	["offer_take", "Hold: take the offer", "Combat on foot", "offer", [KEY_T], [JOY_BUTTON_DPAD_RIGHT], {}],
-	["eat", "Eat from your food pouch (refills stamina)", "Combat on foot", "combat", [KEY_H], [], {"pad": "quick"}],
+	["eat", "Eat from your food pouch (whatever you need most)", "Combat on foot", "combat", [KEY_H], [], {"pad": "quick"}],
 	["suit_light", "Suit light on/off (off: harder to spot in the dark)", "Combat on foot", "combat", [KEY_L], [JOY_BUTTON_DPAD_UP], {}],
 	["foot_flare", "Throw a flare (night jobs on planets: lights the ground)", "Combat on foot", "combat", [KEY_G], [JOY_BUTTON_LEFT_STICK], {}],
 	["drop", "Drop the gun in your hands (drop anything from the inventory)", "Combat on foot", "combat", [KEY_B], [], {"pad": "wristlink"}],
@@ -1025,7 +1025,7 @@ func quick_entries() -> Array:
 	# shops stage 3: on foot, eat from your pouch (pads have no button for it)
 	var mn = g.scenes.mode_node if g.scenes != null and g.scenes.in_mode() else null
 	if mn != null and is_instance_valid(mn) and mn.has_method("eat_food"):
-		out.append(["Eat from your food pouch", func(): mn.eat_food(), "eat", "flight", false])
+		out.append(["Eat or drink from your pouch", func(): mn.eat_food(), "eat", "flight", false])
 		var bo = g.boosts
 		if bo.ready_stim() != "":
 			out.append(["Take a stim: " + str(bo.ITEMS[bo.ready_stim()].name), func(): mn.stim(), "stim", "flight", false])

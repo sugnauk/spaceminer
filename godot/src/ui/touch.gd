@@ -343,7 +343,7 @@ class Foot extends Control:
 	const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 	## The buttons' own names for the actions they send.
 	const WORDS := {"interact": "USE", "reload": "RELOAD", "roll": "ROLL", "medpen": "HEAL", "grenade": "GRENADE",
-		"melee": "STRIKE", "gun_next": "SWAP", "ads": "AIM", "stim": "STIM", "shield_cell": "CELL", "offer_keep": "KEEP TO THE JOB", "offer_take": "TAKE IT"}
+		"melee": "STRIKE", "gun_next": "SWAP", "ads": "AIM", "stim": "STIM", "eat": "EAT", "shield_cell": "CELL", "offer_keep": "KEEP TO THE JOB", "offer_take": "TAKE IT"}
 
 	var g
 	var host
@@ -436,6 +436,8 @@ class Foot extends Control:
 			var bo = g.boosts
 			if bo.count("cell") > 0 and float(r.player.get("shield", 0.0)) < g.personal.max_shield():
 				Pad.place(list, {"id": "shield_cell", "label": "CELL", "icon": "shield", "col": Style.CYAN, "count": bo.count("cell")}, size, 6)
+			elif g.needs.strength() < 1.0 and g.gear.count(g.gear.st().pouch) > 0:
+				Pad.place(list, {"id": "eat", "label": "EAT", "icon": "food", "count": g.gear.count(g.gear.st().pouch)}, size, 6)
 			elif bo.ready_stim() != "" and not bo.active():
 				Pad.place(list, {"id": "stim", "label": "STIM", "icon": "canister", "col": Color(str(bo.ITEMS[bo.ready_stim()].col)), "count": bo.stims()}, size, 6)
 			# AIM is held; paired blades and the great suits block with it, and
@@ -616,7 +618,7 @@ class Foot extends Control:
 				g.controls.open_quick()
 			"map":
 				host.open_wristlink("map")
-			"roll", "reload", "medpen", "grenade", "melee", "shield_cell", "stim":
+			"roll", "reload", "medpen", "grenade", "melee", "shield_cell", "stim", "eat":
 				send(id)
 			"gun":
 				send("gun_next")

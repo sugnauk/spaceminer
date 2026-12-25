@@ -528,7 +528,7 @@ func _prize(i: int):
 			_lamp(back("vx_at_bookshelf", i, u, Vector2(49, 12)))
 		scatter("vx_at_ship_case", i, 1, Vector2(40, 18))
 		scatter("vx_at_plant", i, 1, Vector2(18, 14))
-	goals.append({"k": "prize", "name": str(WORDS[sv()][0]), "p": prize_p + Vector2(0, sz.y * 0.5 + 12.0), "t": 0.0, "done": bool(mission.get("took", false))})
+	goals.append({"k": "prize", "name": str(says()[0]), "p": prize_p + Vector2(0, sz.y * 0.5 + 12.0), "t": 0.0, "done": bool(mission.get("took", false))})
 	got = bool(mission.get("took", false))
 	objective = {"kind": "warbase", "p": goals[0].p, "done": got, "taken": got}
 
@@ -655,6 +655,10 @@ func setup(game, o := {}):
 		for k in mission.crew:
 			g.heists.say(mission, str(k))
 
+## What the prize is called and how it is worked; a crew story has its own.
+func says() -> Array:
+	return (mission.get("words", {}) as Dictionary).get("prize", WORDS[sv()])
+
 func _finish(q: Dictionary):
 	q.done = true
 	q.on = false
@@ -667,7 +671,10 @@ func _finish(q: Dictionary):
 	if sv() != "records":
 		g.ground.crime(mission)        # there is nobody left on file to charge
 	var l: Array = LINES[sv()]
-	g.comms.say("Your contact", str(mission.site), str(l[absi(int(mission.seed)) % l.size()]), Color("#ffcf6a"), false)
+	if mission.has("words"):
+		g.comms.say(str(g.crew.by_id(int(mission.mate)).get("name", "")), str(mission.site), str(mission.words.got), Color("#ffcf6a"), false)
+	else:
+		g.comms.say("Your contact", str(mission.site), str(l[absi(int(mission.seed)) % l.size()]), Color("#ffcf6a"), false)
 
 func check_objective():
 	pass
@@ -684,7 +691,7 @@ func exit_prompt() -> String:
 	return "%s %s%s" % [g.controls.prompt("interact"), str(nearest_way().get("go", "Leave")), "" if objective.done else " (without what you came for)"]
 
 func goal_prompt(q: Dictionary) -> String:
-	return "%s  %d%%" % [WORDS[sv()][1], int(100.0 * float(q.t) / work_t())] if working else g.controls.prompt("interact") + " " + str(WORDS[sv()][2])
+	return "%s  %d%%" % [says()[1], int(100.0 * float(q.t) / work_t())] if working else g.controls.prompt("interact") + " " + str(says()[2])
 
 func objective_text() -> String:
 	var where := str(pd.rooms[goal_room][0]).to_lower()
@@ -692,7 +699,7 @@ func objective_text() -> String:
 		if alarm:
 			return "You have it. Get out by %s" % _open_names()
 		return "You have it, and nobody knows. Leave any way you like"
-	var what: String = str(WORDS[sv()][3]) % where
+	var what: String = str(says()[3]) % where
 	return "%s, %d m" % [what, int((goals[0].p as Vector2).distance_to(player.p) / 10.0)]
 
 func _open_names() -> String:

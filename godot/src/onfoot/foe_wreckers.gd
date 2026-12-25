@@ -548,7 +548,7 @@ func step(dt: float):
 			_sound("foot_ricochet", q.p)
 			continue
 		var pp: Vector2 = Geometry2D.get_closest_point_to_segment(s.player.p, was, q.p)
-		if pp.distance_to(s.player.p) < 11.0 and float(s.player.roll) <= 0.0 and not s.dead:
+		if not s.dead and pp.distance_to(s.player.p) < 11.0 and not s.rolls.dodged():
 			q.life = 0.0
 			s.hurt_player(float(q.e.dmg), q.e.p, true)
 			_sound("foot_hit", s.player.p, 0.0)

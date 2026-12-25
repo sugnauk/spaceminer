@@ -1,0 +1,232 @@
+extends RefCounted
+## The shoal that lives beside a giant of the deep (deep.gd `shoal`): it feels
+## what is coming and swims where that won't land, so following it is one way
+## through a move you haven't learned yet. It only reads what the beast has
+## already made up its mind to do: nothing here changes a fight or can be hit,
+## and it has random numbers of its own.
+##
+##   moon    silkfin, round the crystal: off the hole it will come out of, off its line
+##   nebula  bream, over the cloud: off the light that swells, into the gaps
+##   ring    sprats, ahead of you down the lane: through every row, hole and gap
+##
+## A few times a second the shoal looks at places near you (_spots), asks of each
+## how bad it will be there (risk(), 0 is safe) and makes for the best; each
+## fish keeps its own place in the shoal and its own time.
+
+const FishBody := preload("res://src/art/fish_body.gd")
+const KINDS := {
+	"moon": {"nm": "silkfin", "n": 9, "k": 0.8, "wide": 80.0, "speed": 520.0, "col": Color(0.95, 0.6, 1.0),
+		"say": "The silkfin feel it coming: they swim where it won't strike"},
+	"nebula": {"nm": "bream", "n": 8, "k": 0.85, "wide": 94.0, "speed": 540.0, "col": Color(1.0, 0.82, 0.5),
+		"say": "The bream feel it coming: they swim where it won't strike"},
+	"ring": {"nm": "sprat", "n": 9, "k": 1.15, "wide": 72.0, "speed": 620.0, "col": Color(0.7, 0.9, 1.0),
+		"say": "The sprats know the way: follow them through"}}
+const THINK := 0.12
+const ROOM := 90.0                # they want to be this far outside what will be hit
+const KEEP := 90.0                # ... and this far from your ship
+
+var d                             # deep.gd
+var kind := ""
+var info := {}
+var rng := RandomNumberGenerator.new()
+var fish: Array = []              # {p, v, off, ph, beat, face, lag}
+var at := Vector2.ZERO            # the middle of it
+var goal := Vector2.ZERO
+var wait := 0.0
+var fear := 0.0                   # 0 cruising .. 1 fleeing
+var told := false
+
+func _init(deep, what: String):
+	d = deep
+	kind = what
+	info = KINDS.get(kind, {})
+	if info.is_empty():
+		return
+	rng.seed = 5150
+	for i in range(int(info.n)):
+		var u := i * 2.39996
+		var r := float(info.wide) * sqrt((i + 0.6) / float(info.n))
+		fish.append({"p": Vector2.ZERO, "v": Vector2.ZERO, "off": Vector2(cos(u) * r, sin(u) * r * 0.62), "ph": rng.randf() * TAU, "beat": rng.randf() * 9.0,
+			"face": 0.0, "lag": rng.randf_range(2.6, 4.2), "z": rng.randf_range(-6.0, 16.0)})
+
+## Only once the fight is on, and not inside the leviathan.
+func here() -> bool:
+	return not fish.is_empty() and d.w != null and d.w.stage in ["fight", "dying"] and not (kind == "nebula" and d.w.inside)
+
+# ------------------------------------------------------------ what is coming
+
+static func _line(q: Vector2, a: Vector2, b: Vector2, r: float) -> float:
+	return clampf((r + ROOM - Geometry2D.get_closest_point_to_segment(q, a, b).distance_to(q)) / ROOM, 0.0, 3.0)
+
+static func _round(q: Vector2, c: Vector2, r: float) -> float:
+	return clampf((r + ROOM - q.distance_to(c)) / ROOM, 0.0, 3.0)
+
+## How bad it will be at q: 0 is safe, and it adds up.
+func risk(q: Vector2) -> float:
+	var w = d.w
+	var k := 0.0
+	if not w.lane.is_empty():
+		k += _line(q, w.lane[0], w.lane[1], 70.0)
+	for m in w.marks:
+		k += _round(q, m.p, float(m.r))
+	match kind:
+		"moon":
+			k += _moon(w, q)
+		"nebula":
+			k += _nebula(w, q)
+		"ring":
+			k += _ring(w, q)
+	return k
+
+func _body(w, q: Vector2) -> float:
+	var k := 0.0
+	var n: int = w.body.line.size()
+	for i in range(0, n, 3):
+		var x: Vector3 = w.body.line[i]
+		if absf(x.z) < 130.0:
+			k = maxf(k, _round(q, Vector2(x.x, x.y), 74.0))
+	return k
+
+func _moon(w, q: Vector2) -> float:
+	var k := _body(w, q)
+	if w.move in ["lunge", "stuck", "bite", "inhale", "noose"] and int(w.ms) <= 2:
+		k += _round(q, w.mouth(w.a), 230.0)          # it is on its way up there, and nothing shows yet
+	if not w.spokes.is_empty() or not w.rings.is_empty():
+		var gaps: Array = (w.rings[-1].gaps if w.spokes.is_empty() else w.spokes.map(func(s): return s[0]))
+		var off: float = gaps.map(func(a): return absf(wrapf(q.angle() - float(a), -PI, PI))).min()
+		k += clampf((off - 0.18) * 4.0, 0.0, 2.5)
+	if w.move == "noose" and float(w.told.get("ring", 0.0)) > 0.0:
+		k += _round(q, w.aim, 380.0)
+	if w.move == "inhale" and int(w.ms) == 4:
+		k += clampf((700.0 - q.distance_to(w.v2(w.body.tip))) / 350.0, 0.0, 2.0)
+	return k + clampf((w.CORE + 60.0 - q.length()) / 40.0, 0.0, 3.0)
+
+func _nebula(w, q: Vector2) -> float:
+	var k := _body(w, q)
+	if w.move in ["breach", "flop", "rake", "maw"] and int(w.ms) == 1:
+		var c := Vector2(w.glow.x, w.glow.y)
+		k += _round(q, c, 300.0 if w.move == "maw" else 200.0)
+	if w.move == "breach" and int(w.ms) == 0:       # it has sunk, and it will come up under you
+		k += _round(q, w.me(), 170.0)
+	if w.move == "maw" and int(w.ms) == 2:
+		k += _round(q, w.base, 420.0)
+	for x in w.waves:
+		var o := q - (x.o as Vector2)
+		var side := o.dot((x.dir as Vector2).orthogonal())
+		if o.dot(x.dir) > float(x.x) - 30.0:
+			var off: float = x.gaps.map(func(s): return absf(side - float(s))).min()
+			k += clampf((off - 24.0) / 40.0, 0.0, 2.0)
+	for s in w.spokes:
+		var dir := Vector2.from_angle(float(s[0]))
+		k += _line(q, w.base, (w.base as Vector2) + dir * 1250.0, 60.0)
+	return k
+
+## Down the lane it is the row, the hole or the gap ahead that counts.
+func _ring(w, q: Vector2) -> float:
+	var k := 0.0
+	var near := INF
+	var row := {}
+	for x in w.walls:
+		if float(x.x) > q.x - 50.0 and float(x.x) < near:
+			near = float(x.x)
+			row = x
+	if not row.is_empty():
+		k += clampf((absf(q.y - float(row.gap)) - 20.0) / 50.0, 0.0, 3.0)
+	for j in w.jets:
+		var L: Array = w.jet(j)
+		k += _line(q, L[0], L[1], 34.0)
+	if w.beam.size() == 3:
+		k += _line(q, w.beam[0], (w.beam[0] as Vector2) + Vector2.from_angle(float(w.beam[1])) * 2100.0, 44.0)
+	if w.h.in_hill(q.x + 160.0):
+		k += clampf((absf(q.y - w.h.hole(q.x + 60.0)) - 16.0) / 40.0, 0.0, 3.0)
+	elif w.move == "burrow" and w.h.hill < 2600.0:
+		k += clampf((absf(q.y - w.h.hole(w.h.hill + 90.0)) - 16.0) / 60.0, 0.0, 2.0)
+	if w.move == "gap" and w.told.has("y") and int(w.ms) == 0:
+		k += clampf((absf(q.y - float(w.told.y)) - 14.0) / 50.0, 0.0, 3.0)
+	for s in w.h.stones:
+		if (s.p as Vector2).x > q.x - 60.0 and str(s.id) != "wall":
+			k += _line(q, s.p, (s.p as Vector2) - Vector2(620, 0), float(s.r))
+	var o: Vector2 = q - w.q
+	if w.move in ["pull", "burrow"] and o.x < 0.0:  # follow it: its wake is the way
+		k += clampf((absf(q.y - w.been(q.x).y) - 60.0) / 90.0, 0.0, 1.0)
+	elif o.x < 160.0:                               # beside its own body, or in the way of its head
+		k += clampf((150.0 - absf(q.y - w.been(q.x).y)) / 60.0, 0.0, 2.0)
+	if w.move == "slam" and int(w.ms) < 2:          # it is about to come across to there
+		k += clampf(-signf(w.q.y) * q.y / 200.0, 0.0, 1.0)
+	return k
+
+## Somewhere to be, near you: never on top of you, never in the rock.
+func _spots() -> Array:
+	var m: Vector2 = d.w.me()
+	var out: Array = [goal]
+	if kind == "ring":
+		var x := clampf(m.x + 210.0, -560.0, 640.0)
+		for i in range(21):
+			out.append(Vector2(x, -300.0 + 30.0 * i))
+		return out
+	for r in [150.0, 260.0, 380.0]:
+		for i in range(14):
+			out.append(m + Vector2.from_angle(i * TAU / 14.0 + r) * r)
+	return out
+
+func _choose():
+	var best := INF
+	var m: Vector2 = d.w.me()
+	var was := goal
+	var worst := risk(at)
+	for q in _spots():
+		if q != was and float(d.h.rock(q)) > -70.0:
+			continue
+		var far: float = q.distance_to(m)
+		var c := risk(q) * 900.0 + at.distance_to(q) * 0.5 + far * 0.35 + maxf(0.0, far - 460.0) * 3.0 + maxf(0.0, KEEP + 30.0 - far) * 6.0
+		c -= 60.0 if q == was else 0.0               # it doesn't dither
+		if kind == "ring" and q == was:
+			c += absf(q.x - m.x - 210.0) * 0.9
+		if c < best:
+			best = c
+			goal = q
+	fear = 1.0 if worst > 0.25 else fear
+
+# --------------------------------------------------------------- each step
+
+func step(dt: float):
+	if not here():
+		return
+	if at == Vector2.ZERO:                          # in from the side, all together
+		goal = d.w.me() + Vector2(240, 60)
+		at = goal
+		for f in fish:
+			f.p = at + (f.off as Vector2) * 2.0
+	if not told and d.w.stage == "fight" and d.w.move != "arrive" and d.hint_t <= 0.0:
+		told = true
+		d.hint(str(info.say), "shoal")
+	wait -= dt
+	if wait <= 0.0 and d.w.stage == "fight":
+		wait = THINK
+		_choose()
+	fear = maxf(0.0, fear - dt * 1.3)
+	at = at.move_toward(goal, float(info.speed) * (0.55 + 0.45 * fear) * dt)
+	var m: Vector2 = d.w.me()
+	for f in fish:
+		var ph := float(f.ph)
+		var to: Vector2 = at + (f.off as Vector2) * (1.0 + 0.35 * fear) + Vector2(sin(d.clock * 0.9 + ph), cos(d.clock * 0.7 + ph * 2.0)) * 14.0
+		var off: Vector2 = (f.p as Vector2) - m
+		if off.length() < KEEP:                     # out of your ship's way
+			to += off.normalized() * (KEEP - off.length()) * 2.2 if off.length() > 1.0 else Vector2(0, KEEP)
+		var was: Vector2 = f.p
+		f.p = was.lerp(to, 1.0 - exp(-dt * float(f.lag)))
+		var v: Vector2 = ((f.p as Vector2) - was) / maxf(dt, 0.001)
+		f.v = (f.v as Vector2).lerp(v, minf(1.0, dt * 8.0))
+		var pull: Vector2 = (f.v as Vector2) + (Vector2(330, 0) if kind == "ring" else Vector2.from_angle(sin(d.clock * 0.23 + ph * 0.2) * 1.4) * 26.0)
+		f.face = rotate_toward(float(f.face), pull.angle(), dt * 7.0)
+		f.beat = float(f.beat) + dt * (5.0 + (7.0 if kind == "ring" else 0.0) + 8.0 * fear)
+
+func draw(v):
+	if not here():
+		return
+	var tail: Vector2 = d.h.at
+	for f in fish:
+		var q: Vector2 = (f.p as Vector2) + tail
+		FishBody.put(v, str(info.nm), q, float(f.face), {"beat": f.beat, "sway": 1.0 + 0.8 * fear, "scale": info.k, "lift": f.z, "order": q.y})
+	# a little light of their own, or the dark swallows them
+	v.add_light(at + tail, 40.0, 170.0, info.col, 0.55 + 0.35 * fear)

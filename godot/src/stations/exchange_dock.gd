@@ -14,6 +14,7 @@ const HANGAR := "res://src/stations/hangar.tscn"
 const MOTHER := "res://src/stations/mother_deck.tscn"   # aboard a mothership or war base
 const FERMATA := "res://src/stations/home_deck.tscn"   # aboard the Oruun and Thessil home ship (galaxy/home_ship.gd)
 const LAIR := "res://src/stations/lair_deck.tscn"   # aboard a criminal base (galaxy/dens.gd)
+const LINE := "res://src/stations/line_deck.tscn"   # aboard a station of the old freight line (galaxy/line_yards.gd)
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
@@ -116,6 +117,8 @@ func port_label(pt: Dictionary) -> String:
 		return str(g.dens.DENS[pt.lair].name)
 	if str(pt.get("kind", "")) == "fermata":
 		return "the " + str(g.fermata.NAME)
+	if pt.has("line"):
+		return str(g.line.STATIONS[pt.line].name)
 	return label(int(g.S.current))
 
 # ------------------------------------------------------- outlaw port (v0.93)
@@ -390,6 +393,7 @@ func ports(wi: int) -> Array:
 	out.append_array(g.mothers.ports(wi))
 	out.append_array(g.dens.ports(wi))
 	out.append_array(g.fermata.ports(wi))
+	out.append_array(g.yards.ports(wi))
 	if g.get("base") != null and g.base.has_hub(wi) and g.base_hull.on(wi):
 		# your home: the roof door over your ship's own bay, nose to the north as she stands inside
 		var dr: Dictionary = g.base_hull.door()
@@ -533,6 +537,8 @@ func dock(pt := {}) -> bool:
 		opts.merge(g.dens.dock_opts(str(pt.lair)), true)
 	elif str(pt.kind) == "fermata":
 		opts.merge(g.fermata.dock_opts(), true)
+	elif pt.has("line"):
+		opts.merge(g.yards.dock_opts(str(pt.line)), true)
 	else:
 		# task 5.7: the station wears its region's style (faction_style.gd)
 		var rk: String = FStyle.station_key(g, g.galaxy.system_of(wi))
@@ -673,6 +679,8 @@ func step_approach(dt: float):
 func hall_scene(o: Dictionary) -> String:
 	if o.has("fermata"):
 		return FERMATA
+	if o.has("line"):
+		return LINE
 	if bool(o.get("quarter", false)):
 		return QUARTER
 	if str(o.get("style", "")) == "den":
@@ -703,7 +711,7 @@ func to_concourse(opts := {}) -> bool:
 	if str(opts.get("by", "")) == "door":
 		_begin(dest, o, "airlock", "TO THE CONCOURSE")
 	else:
-		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR, FERMATA] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
+		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR, FERMATA, LINE] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
 	return true
 
 ## Back down to your bay from the concourse.
@@ -989,14 +997,24 @@ func body_names(wi: int) -> Array:
 func piece_name(wi: int, piece: String) -> String:
 	return "vx_xs_%s_%s" % [kit(wi), piece.trim_prefix("vx_xs_")]
 
+## The tower of a station from space: its own if one is drawn for it
+## (art/voxel/pipeline/station_towers.py), or its kit's.
+func tower_name(wi: int) -> String:
+	if not _towers.has(wi):
+		var nm := piece_name(wi, "tower")
+		var own := nm + "_" + str(g.db.systems[g.db.system_of(wi)].key).replace("_", "")
+		_towers[wi] = own if ResourceLoader.exists("res://assets/voxel/" + own + ".png") else nm
+	return _towers[wi]
+var _towers := {}
+
 ## Models to have ready before the ship gets near (core/loader.gd).
 func sprite_names(wi: int) -> Array:
-	return [] if spots(wi).is_empty() else PIECES.map(func(p): return piece_name(wi, p)) + body_names(wi)
+	return [] if spots(wi).is_empty() else PIECES.map(func(p): return tower_name(wi) if p == "tower" else piece_name(wi, p)) + body_names(wi)
 
 func draw_voxel(v, wi: int):
 	_draw_den(v, wi)
 	var here := spots(wi)
-	if here.is_empty() or not v.has_sprite(piece_name(wi, "tower")):
+	if here.is_empty() or not v.has_sprite(tower_name(wi)):
 		return
 	v.set_tint(SLOT, livery(wi))
 	var tint := Color(float(SLOT) / 255.0, 0, 0, 1)
@@ -1021,11 +1039,12 @@ func draw_voxel(v, wi: int):
 		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
 		if g.drawer.visible(tw, 520.0):
 			v.put(pre + "halo", tw, g.time * 0.05, CORE_K, tint, TOWER_LIFT, UNDER * 0.4)
-			v.put(pre + "tower", tw, 0.0, CORE_K, tint, TOWER_LIFT)
-			v.shadow(pre + "tower", tw, 0.0, CORE_K, UNDER * 0.42, TOWER_LIFT)
-			for b in v.anchor(pre + "tower", "beacon", tw, 0.0, CORE_K):
+			var tn := tower_name(wi)
+			v.put(tn, tw, 0.0, CORE_K, tint, TOWER_LIFT)
+			v.shadow(tn, tw, 0.0, CORE_K, UNDER * 0.42, TOWER_LIFT)
+			for b in v.anchor(tn, "beacon", tw, 0.0, CORE_K):
 				v.add_light(b, 300.0, 420.0, lamp, 0.6)
-			for l in v.anchor(pre + "tower", "lights", tw, 0.0, CORE_K).slice(0, 6):
+			for l in v.anchor(tn, "lights", tw, 0.0, CORE_K).slice(0, 6):
 				v.add_light(l, 110.0, 190.0, lamp, 0.45)
 		for q in range(sh.weld.size()):
 			# dry docks: a welder's light, on and off
@@ -1135,14 +1154,14 @@ const GATE_HALF := {"vx_xs_hangar_m": 140.0, "vx_xs_hangar_xl": 228.0}
 func _draw_blinks(wi: int):
 	var vw = g.get("vworld")
 	var nm := piece_name(wi, "")
-	if vw == null or not vw.layer.has_sprite(nm + "tower"):
+	if vw == null or not vw.layer.has_sprite(tower_name(wi)):
 		return
 	var sh: Dictionary = Shapes.SHAPES[shape(wi)]
 	var tiles := body_names(wi)
 	for c in spots(wi):
 		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
 		if g.drawer.visible(tw, 520.0):
-			_blink(vw, nm + "tower", tw, 0.0, CORE_K, TOWER_LIFT, 0)
+			_blink(vw, tower_name(wi), tw, 0.0, CORE_K, TOWER_LIFT, 0)
 		for i in range(tiles.size()):
 			var tp: Vector2 = c + Vector2(sh.tiles[i][0], sh.tiles[i][1])
 			if g.drawer.visible(tp, 300.0):
