@@ -89,7 +89,8 @@ func _hunt(a: Dictionary, limit: float, dodge := true) -> Array:
 			go = g.ship.avoid(go)
 		g.input_dir = go
 		f.herds.test.p = a.p
-		g.sim_step(HUNT_DT, true)
+		# a finger that lifts once a second until it has something
+		g.sim_step(HUNT_DT, not f.target.is_empty() or fmod(s, 1.0) > 0.15)
 		s += HUNT_DT
 		var now: float = _left()
 		lost += maxf(0.0, was - now)
@@ -146,6 +147,8 @@ func test_rocks():
 		if not str(h.id).ends_with(":w"):
 			var n: int = g.rocks.query(wi, h.p, 420.0).size()
 			ok(n >= 3, "herd %s lives amongst asteroids (%d round it)" % [h.id, n])
+		if h.calm:
+			ok(not f.stock(h).any(func(k): return f.Data.KINDS[k].temper == "hunter"), "none that hunt pilots by the station")
 	# where they are holds when asked again, and through a save
 	var was: Array = f.about(wi).map(func(h): return h.p)
 	g.S.life = JSON.parse_string(JSON.stringify(g.S.life))
@@ -217,6 +220,11 @@ func test_trigger():
 	g.dogfight.trigger_held = false
 	ok(g.ship.pick_target(false, Vector2.ZERO).get("id", -1) == r.id, "the rock is in reach")
 	ok(not f.aim().is_empty() and f.takes(), "nose on the animal: fire hunts")
+	r.p = (g.S.player as Vector2) + Vector2(90, 0)
+	g.rocks.rebuild(int(g.S.current))
+	ok(f.aim().is_empty(), "an animal behind the rock you point at: fire mines")
+	r.p = (g.S.player as Vector2) + Vector2(0, 90)
+	g.rocks.rebuild(int(g.S.current))
 	g.S.facing = PI * 0.5
 	ok(f.aim().is_empty() and not f.takes(), "nose on the rock: fire mines")
 	g.dogfight.face_at = a.p
@@ -224,6 +232,11 @@ func test_trigger():
 	g.dogfight.face_at = r.p
 	ok(f.aim().is_empty(), "pointer on the rock: fire mines")
 	g.dogfight.face_at = null
+	g.S.facing = 0.0
+	g.dogfight.trigger_held = true
+	f.was_held = true
+	f.hunter = false
+	ok(f.aim().is_empty(), "a trigger held for mining doesn't turn on an animal that swims past")
 	f._anger(f.make("pike", a.p), 5.0)
 	a.mad = 5.0
 	ok(not f.aim().is_empty(), "one that is after you comes first")
@@ -263,8 +276,10 @@ func test_touch():
 	_fresh()
 	var a := _one("bream", 0.0)
 	a.p = (g.S.player as Vector2) + Vector2(120, 130)
-	g.dogfight.trigger_held = true
+	g.dogfight.trigger_held = false
 	g.dogfight.face_at = null
+	f.aim()                       # it is in your sights
+	g.dogfight.trigger_held = true
 	f.aim()
 	var w = g.dogfight.want_face()
 	ok(w != null and absf(angle_difference(float(w), 0.82)) < 0.5, "the nose turns to the animal while you fire")
@@ -395,7 +410,7 @@ func test_bodies():
 	ok(f.stock(h).size() >= 4, "and grows back")
 
 func test_maps():
-	_fresh()
+	_fresh("ice", false)
 	var wi := int(g.S.current)
 	ok(f.marks(wi).is_empty(), "nothing on the map before you look")
 	f.chart(wi, g.S.player, 2500.0)

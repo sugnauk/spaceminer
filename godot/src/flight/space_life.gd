@@ -33,7 +33,7 @@ const HERDS := 4                    # a planet's own, besides the scavengers
 const HERD_R := 210.0
 const ROAM := 110.0                 # how far a herd wanders from its rock
 const GIANT_ROAM := 520.0
-const NEAR_BASE := 2700.0           # two herds live this near the station
+const NEAR_BASE := [2300.0, 3700.0] # two herds live this far from the station, past the first rocks
 const COVER := 24.0                 # a rock this big hides, stops shots and stuns
 const STUN := 2.4                   # s after charging into a rock
 const SEE_R := 1500.0               # animals exist this near you
@@ -60,6 +60,8 @@ var puffs: Array = []               # ink
 var target := {}                    # the animal your guns are on
 var wi_was := -1
 var still := 0.0                    # s you have lain still
+var hunter := true                  # your trigger, while held, looks for animals
+var was_held := false
 var after := 0.0                    # s your trigger stays off the rocks after a kill
 var rng := RandomNumberGenerator.new()
 
@@ -80,6 +82,9 @@ func clear():
 	haz.clear()
 	puffs.clear()
 	target = {}
+	hunter = true
+	was_held = false
+	after = 0.0
 
 # --------------------------------------------------------------- where
 
@@ -128,7 +133,7 @@ func host(wi: int, h: Dictionary) -> Dictionary:
 	if all.is_empty():
 		return {}
 	if h.near:
-		var close: Array = all.filter(func(q): return (q.p as Vector2).length() < NEAR_BASE)
+		var close: Array = all.filter(func(q): return (q.p as Vector2).length() > NEAR_BASE[0] and (q.p as Vector2).length() < NEAR_BASE[1])
 		if not close.is_empty():
 			all = close
 	var others: Array = []
@@ -171,7 +176,7 @@ func about(wi: int) -> Array:
 				continue
 			var t: float = float(g.S.play_time) / (120.0 if h.giant != "" else 60.0) + float(h.phase)
 			p = (r.p as Vector2) + Vector2(cos(t), sin(t * 1.62 + float(h.phase))) * (GIANT_ROAM if h.giant != "" else ROAM)
-		out.append({"id": h.id, "p": p, "water": h.water, "giant": h.giant})
+		out.append({"id": h.id, "p": p, "water": h.water, "giant": h.giant, "calm": h.get("near", false)})
 	return out
 
 ## The ones you know of, for the maps: they move, so only while the trail is warm.
@@ -207,6 +212,8 @@ func stock(h: Dictionary) -> Array:
 	for i in range(4):
 		var u := r.randf()
 		var k: String = ks[0] if i == 0 or u < Data.ODDS[0] else (ks[1] if u < Data.ODDS[0] + Data.ODDS[1] else ks[2])
+		if h.get("calm", false) and str(Data.KINDS[k].temper) == "hunter":
+			k = ks[1]                    # none that hunt pilots by the station
 		for j in range(int(Data.KINDS[k].shoal)):
 			if out.size() < 12:
 				out.append(k)
@@ -645,7 +652,16 @@ func aim() -> Dictionary:
 	var me: Vector2 = g.S.player
 	if not target.is_empty() and float(target.hp) > 0.0 and me.distance_to(target.p) < REACH and g.dogfight.trigger_held:
 		return target
-	if hunted() == false and (g.ship.firing or g.salvage.jet.working):
+	# a held trigger goes on with what it began: miners aren't made hunters by
+	# an animal that swims past
+	if g.ship.firing or g.salvage.jet.working:
+		hunter = false
+	elif not g.dogfight.trigger_held or hunted():
+		hunter = true
+	elif was_held != g.dogfight.trigger_held:
+		hunter = not target.is_empty()
+	was_held = g.dogfight.trigger_held
+	if not hunted() and not hunter:
 		target = {}
 		return target
 	var best := {}
@@ -679,10 +695,14 @@ func _blocked(a: Vector2, b: Vector2) -> bool:
 	return false
 
 ## Would the trigger rather mine? By what your pointer is on, or else by what
-## your nose is on, the nearer of the two when both are.
+## your nose is on. A rock in reach wins when it is close: nobody should shoot
+## an animal that swam past while they were mining.
 func _rock_first(f: Dictionary, me: Vector2, face: float) -> bool:
 	var at = g.dogfight.face_at
 	var r: Dictionary = g.ship.pick_target(at != null, at if at != null else Vector2.ZERO)
+	if r.is_empty() and at == null:
+		# on your way to one
+		r = g.rocks.nearest(int(g.S.current), me, me.distance_to(f.p))
 	if r.is_empty():
 		return false
 	if at != null:
@@ -691,7 +711,7 @@ func _rock_first(f: Dictionary, me: Vector2, face: float) -> bool:
 		return maxf(0.0, absf(angle_difference(face, (p - me).angle())) - atan2(wide, me.distance_to(p)))
 	var a: float = off.call(f.p, half(f).y + 12.0)
 	var b: float = off.call(r.p, float(r.size))
-	return b < a or (b == a and me.distance_to(r.p) - float(r.size) < me.distance_to(f.p))
+	return b < a + 0.12
 
 ## The trigger is for an animal, so the mining laser stays off (game.gd).
 func takes() -> bool:
