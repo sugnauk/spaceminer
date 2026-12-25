@@ -9,13 +9,12 @@ extends RefCounted
 ##   through the rock, joined by winding tunnels of changing width, a few dead
 ##   end pockets, the whole rim roughened. The prison keeps its cell block and
 ##   the rooms beside it as poured concrete boxes with straight tunnels.
-## - derelict: a ring-and-spoke station. A hub in the middle, modules strung
-##   round a ring corridor, spokes out from the hub (some through a small
-##   room on the way), a docking pod with the airlock under the ring. One or
-##   two ring sections are blown out: the corridor stops in torn stubs.
+## - derelict: drawn by hand, not by dice: six deserted stations, each its
+##   own place (dead_plans.gd). The seed picks one.
 ## - facility: a corporate floor round a big atrium. An angled loop corridor
 ##   runs round the atrium, offices of all sizes line the outside of it, the
-##   corner suites open only through their neighbours.
+##   corner suites open only through their neighbours. Three in four are one
+##   of three drawn by hand instead (work_plans.gd).
 ## - bunker: trench lines across the ground, zigzagging with traverses,
 ##   blockhouses on them, dugouts behind them, zigzag communication trenches
 ##   between, the command bunker past the last line. Dug, not built: the
@@ -23,12 +22,16 @@ extends RefCounted
 ##   bank round their floor, the rims are roughened; only the entry and the
 ##   command bunker are clean concrete.
 ## - outpost: open yards with uneven edges and prefab huts standing in and
-##   round them, each with one door onto the yard, a landing pad below.
+##   round them, each with one door onto the yard, a landing pad below. Most
+##   are one of three drawn by hand instead (work_plans.gd).
 ##
 ## Every room still has a rect (r), all of it floor, that the furnishing,
 ## guards and objectives use; the floor round it can be any shape. Rooms join
 ## along links (pairs of rooms), the start is near the bottom and the goal
 ## is the room furthest from it along the links.
+
+const DeadPlans := preload("res://src/stations/dead_plans.gd")
+const WorkPlans := preload("res://src/stations/work_plans.gd")
 
 ## Base site size (tiles) by tier: Easy, Hard, then Veteran and Elite.
 const SIZES := [Vector2i(63, 45), Vector2i(84, 45), Vector2i(84, 60)]
@@ -37,8 +40,7 @@ const SIZES := [Vector2i(63, 45), Vector2i(84, 45), Vector2i(84, 60)]
 ## built-room shapes (cut: chance of a caved-in corner, split: a partition,
 ## cols: thick columns; see _shape).
 const THEMES := {
-	"derelict": {"cut": 0.45, "split": 0.1, "cols": 0.3,
-		"kinds": ["hab", "cargo", "mess", "med", "engine", "cargo", "hab"], "hall": "hub", "start": "airlock"},
+	"derelict": {},            # drawn by hand (dead_plans.gd)
 	"facility": {"cut": 0.0, "split": 0.35, "cols": 0.15,
 		"kinds": ["office", "server", "lab", "security", "office", "server"], "hall": "atrium", "start": "lobby"},
 	"bunker": {"cut": 0.15, "split": 0.1, "cols": 0.2,
@@ -81,10 +83,18 @@ static func size_of(tier: int, rng: RandomNumberGenerator) -> Vector2i:
 
 ## The plan: {w, h, theme, rooms: [{r, kind, big}], tiles: {Vector2i: 1},
 ## doors: [Vector2i], start, goal, dist: [hops from the start], links,
-## breaches: [Vector2] (the torn ends of a derelict's blown-out ring, tile
+## breaches: [Vector2] (where a deserted station is open to space, tile
 ## units)}. arena: the size of the last room, for a boss who needs one.
 static func plan(theme: String, tier: int, rng: RandomNumberGenerator, arena := Vector2i.ZERO) -> Dictionary:
-	var th: Dictionary = THEMES.get(theme, THEMES.derelict)
+	var place := DeadPlans.pick(rng) if theme == "derelict" else WorkPlans.pick(theme, tier, rng)
+	if place != "":
+		# drawn by hand (dead_plans.gd, work_plans.gd)
+		var art := DeadPlans.make(place, tier) if theme == "derelict" else WorkPlans.make(place, theme, tier)
+		if arena != Vector2i.ZERO:
+			_annex(art, arena)
+			art = art.art.annexed(art, Vector2i(0, arena.y + 5))
+		return art
+	var th: Dictionary = THEMES.get(theme, THEMES.outpost)
 	var sz := size_of(tier, rng)
 	var b := {"w": sz.x, "h": sz.y, "theme": theme, "tier": tier, "rooms": [], "tiles": {}, "doors": [],
 		"links": {}, "start": 0, "breaches": [], "calm": {}, "rough": 0.0, "rough_near": [], "pockets": [], "arena": arena}
@@ -95,10 +105,8 @@ static func plan(theme: String, tier: int, rng: RandomNumberGenerator, arena := 
 			_facility(b, rng)
 		"bunker":
 			_bunker(b, rng)
-		"outpost":
-			_outpost(b, rng)
 		_:
-			_ring(b, rng)
+			_outpost(b, rng)
 	if arena != Vector2i.ZERO and theme != "bunker":
 		_annex(b, arena)
 	return _finish(b, th, rng)
@@ -259,135 +267,6 @@ static func _cave(b: Dictionary, rng: RandomNumberGenerator):
 	for k in range(2 + (1 if tier >= 4 else 0)):
 		_pocket(b, ch, tz, rng)
 	b.rough = 0.42
-
-## A ring-and-spoke station: hub, ring of modules, spokes, an airlock pod
-## below, and blown-out ring sections.
-static func _ring(b: Dictionary, rng: RandomNumberGenerator):
-	var w: int = b.w
-	var tier: int = b.tier
-	b.h = int(b.h) + 6
-	var h: int = b.h
-	var c := Vector2(w * 0.5, (h - 6) * 0.5 + 0.5)
-	var rx := w * 0.5 - 8.5
-	var ry := (h - 6) * 0.5 - 6.0
-	var m := 6 if tier <= 2 else (7 if tier == 3 else 8)
-	# the hub
-	var hs := Vector2i(13, 9) if tier <= 2 else Vector2i(15, 11)
-	var hub := Rect2i(Vector2i((c - Vector2(hs) * 0.5).round()), hs)
-	b.rooms.append({"r": hub, "kind": "hub", "big": true})
-	_carve(b.tiles, hub)
-	_chamfer(b.tiles, hub, 3)
-	# modules round the ring, the first straight below the hub
-	var ang: Array = []
-	var mods: Array = []
-	for k in range(m):
-		var a := PI * 0.5 + TAU * k / m + (rng.randf_range(-0.12, 0.12) * TAU / m if k > 0 else 0.0)
-		ang.append(a)
-		var p := c + Vector2(cos(a) * rx, sin(a) * ry)
-		var ms := Vector2i(rng.randi_range(10, 12), rng.randi_range(7, 8))
-		var r := Rect2i(Vector2i((p - Vector2(ms) * 0.5).round()), ms)
-		r = _inside(r, w, h)
-		for o in mods:
-			while r.grow(1).intersects(b.rooms[o].r) and r.size.x > 9:
-				r = Rect2i(r.position + Vector2i(1, 0), r.size - Vector2i(2, 0))
-		mods.append(b.rooms.size())
-		b.rooms.append({"r": r, "kind": "", "big": false})
-	# the airlock pod under the bottom module
-	var m0: Rect2i = b.rooms[mods[0]].r
-	var pod := Rect2i(Vector2i(int(c.x) - 4, h - 8), Vector2i(9, 6))
-	var pi: int = b.rooms.size()
-	b.rooms.append({"r": pod, "kind": "airlock", "big": false})
-	b.start = pi
-	_carve(b.tiles, pod)
-	_chamfer(b.tiles, pod, 2)
-	_doors(b, pi, mods[0], _seg(b.tiles, _c(pod), _c(m0), 3))
-	_link(b, pi, mods[0])
-	# blown-out ring sections (never next to the airlock's module)
-	var nb := 1 if tier <= 2 else 2
-	var broken := {}
-	var tries := 0
-	while broken.size() < nb and tries < 20:
-		tries += 1
-		var k := rng.randi_range(1, m - 2)
-		if not broken.has(k) and not broken.has(k - 1) and not broken.has(k + 1):
-			broken[k] = true
-	# spokes: evenly round, never to the airlock's module
-	var ns := 3 if tier <= 2 else 4
-	var spoked := {}
-	var off := rng.randi_range(0, m - 1)
-	for s in range(ns):
-		var k := (off + int(round(float(s) * m / ns))) % m
-		if k == 0:
-			k = 1 if not spoked.has(1) else m - 1
-		spoked[k] = true
-	# every module touching a breach keeps a spoke, so nothing is cut off
-	for k in broken:
-		spoked[k] = true
-		spoked[(k + 1) % m] = true
-	spoked.erase(0)
-	# ring sections
-	for k in range(m):
-		var a0: float = ang[k]
-		var a1: float = ang[(k + 1) % m] if k + 1 < m else float(ang[0]) + TAU
-		var pts: Array = []
-		var steps := 24
-		for s in range(steps + 1):
-			var a := lerpf(a0, a1, float(s) / steps)
-			pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
-		var ia: int = mods[k]
-		var ib: int = mods[(k + 1) % m]
-		if broken.has(k):
-			# torn stubs from each end, a breach in the middle
-			var cut := rng.randi_range(6, 8)
-			var line: Array = []
-			for s in range(cut):
-				line += _seg(b.tiles, pts[s], pts[s + 1], 3)
-			_doors(b, ia, -1, line)
-			line = []
-			for s in range(steps, steps - cut, -1):
-				line += _seg(b.tiles, pts[s], pts[s - 1], 3)
-			_doors(b, ib, -1, line)
-			for q in [pts[cut], pts[steps - cut]]:
-				b.breaches.append(q)
-				b.rough_near.append(q)
-		else:
-			var line: Array = []
-			for s in range(steps):
-				line += _seg(b.tiles, pts[s], pts[s + 1], 3)
-			_doors(b, ia, ib, line)
-			_link(b, ia, ib)
-	# spokes, some through a small room halfway
-	var mids := 0 if tier <= 2 else (1 if tier == 3 else 2)
-	for k in spoked:
-		var mi: int = mods[k]
-		var mc := _c(b.rooms[mi].r)
-		var hc := _c(hub)
-		var placed := false
-		if mids > 0:
-			var mp := hc.lerp(mc, 0.52)
-			var rr := Rect2i(Vector2i((mp - Vector2(4.5, 3.5)).round()), Vector2i(9, 7))
-			var free := true
-			for o in b.rooms:
-				if rr.grow(1).intersects(o.r):
-					free = false
-					break
-			if free:
-				var ri: int = b.rooms.size()
-				b.rooms.append({"r": rr, "kind": "", "big": false})
-				_carve(b.tiles, rr)
-				_doors(b, 0, ri, _seg(b.tiles, hc, _c(rr), 3))
-				_doors(b, ri, mi, _seg(b.tiles, _c(rr), mc, 3))
-				_link(b, 0, ri)
-				_link(b, ri, mi)
-				mids -= 1
-				placed = true
-		if not placed:
-			_doors(b, 0, mi, _seg(b.tiles, hc, mc, 3))
-			_link(b, 0, mi)
-	for k in mods:
-		_carve(b.tiles, b.rooms[k].r)
-		_chamfer(b.tiles, b.rooms[k].r, 2)
-	b.rough = 0.3
 
 ## A corporate floor: a big atrium, an angled loop corridor round it,
 ## offices of all sizes outside the loop.
@@ -829,8 +708,7 @@ static func _finish(b: Dictionary, th: Dictionary, rng: RandomNumberGenerator) -
 			_shape(tiles, rooms[i], th, rng)
 	# reopen every corridor mouth a shape closed
 	_reopen(b)
-	# ragged edges: rock everywhere in a cave, round the breaches of a
-	# derelict, the yards' rims at an outpost
+	# ragged edges: rock everywhere in a cave, the yards' rims at an outpost
 	if float(b.rough) > 0.0:
 		var before := tiles.duplicate()
 		var keep := {}

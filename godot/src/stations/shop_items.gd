@@ -786,7 +786,7 @@ func info(item: Dictionary) -> Dictionary:
 		"medpen":
 			d.name = "Health shot"
 			d.desc = "Heals %d on foot (Q). You carry %d of %d." % [int(p.medpen_heal()), int(p.st().medpens), p.MEDPEN_MAX]
-			d.price = float(p.MEDPEN_PRICE) * markup("medpen")
+			d.price = p.medpen_price() * markup("medpen")
 			var gr = g.get("gear")
 			if gr != null and int(p.st().medpens) >= p.MEDPEN_MAX:
 				d.desc += " Spares go in your ship's med station (%d of %d)." % [int(gr.st().medcab), int(gr.capacity().meds)]
@@ -1253,7 +1253,7 @@ func _buy_to_ship(item: Dictionary) -> bool:
 			nm = "%s set" % str(Suits.SETS.get(key, {}).get("name", key))
 			where = "armour stand"
 		"medpen":
-			price = float(p.MEDPEN_PRICE)
+			price = p.medpen_price()
 			nm = "Health shot"
 			where = "med station"
 		"food":

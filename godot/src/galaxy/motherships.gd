@@ -243,7 +243,7 @@ func pos(wi: int, kind: String) -> Vector2:
 ## signal), moved off the two berths where a mothership or a war base may
 ## stand. A mothership can come to any station planet outside the home cluster.
 func clear_spot(wi: int, p: Vector2) -> Vector2:
-	return g.fermata.clear_spot(wi, g.dens.clear_spot(wi, _clear(wi, p)))
+	return g.yards.clear_spot(wi, g.fermata.clear_spot(wi, g.dens.clear_spot(wi, _clear(wi, p))))
 
 func _clear(wi: int, p: Vector2) -> Vector2:
 	var si: int = g.db.system_of(wi)
@@ -485,7 +485,7 @@ func _guns(m: Dictionary, dt: float):
 	var b: Vector2 = me + (g.S.velocity as Vector2) * minf(a.distance_to(me) / SHELL_V, 2.0) * 0.75
 	shots.append({"a": a, "b": b, "t": 0.0, "dur": maxf(0.9, a.distance_to(b) / SHELL_V), "fac": str(m.fac)})
 	if not g.smoke:
-		g.audio.play("sw_cannon", a, -3.0)
+		g.audio.play("sw_capital", a, -3.0)
 
 ## Its guns fire at ship `id`, for `hit` of its hull and shields (war_jobs.gd).
 func shell(m: Dictionary, at: Vector2, id: int, hit: float):
@@ -494,7 +494,7 @@ func shell(m: Dictionary, at: Vector2, id: int, hit: float):
 	var a: Vector2 = m.p + Vector2(q[0], q[1])
 	shots.append({"a": a, "b": at, "t": 0.0, "dur": clampf(a.distance_to(at) / (SHELL_V * 2.2), 0.4, 1.6), "fac": str(m.fac), "ship": id, "hit": hit})
 	if not g.smoke:
-		g.audio.play("sw_cannon", a, -6.0)
+		g.audio.play("sw_capital", a, -6.0)
 
 func _step_shots(dt: float):
 	var keep: Array = []

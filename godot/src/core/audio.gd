@@ -12,8 +12,7 @@ extends Node
 ## crossfade in by place (music_place()).
 ##
 ## v0.25 (#103): ambience per place (station concourse, hangar, ship
-## interior, deep space) crossfaded on the Ambience bus, engine timbres by
-## hull maker, a combat music layer over the calm exploration layer, and
+## interior, deep space) crossfaded on the Ambience bus, engines by hull maker, a combat music layer over the calm exploration layer, and
 ## interface keys "purchase", "panel" and "place" for other code to play.
 ## Everything here is safe headless: the dummy audio driver plays nothing,
 ## and the mixing state is plain numbers the tests can read.
@@ -69,23 +68,32 @@ var amb_next := {}             # accent name -> amb_t when it may play next
 var amb_pool: Array = []
 var amb_t := 0.0               # own clock: g.time stands still while docked
 
-# ---- engines by maker (the "brand" of the hull; collaborations use the first)
-## db: level at full thrust; span: dB the idle sits below that; p0/p1: pitch
-## at idle and the climb to full thrust (before the class factor).
-const ENGINES := {
-	"optimus": {"db": -12.0, "span": 14.0, "p0": 0.8, "p1": 0.35},   # deep industrial rumble
-	"wartech": {"db": -13.0, "span": 16.0, "p0": 0.75, "p1": 0.6},   # aggressive turbine whine
-	"helix": {"db": -19.0, "span": 12.0, "p0": 0.9, "p1": 0.3},      # clean high hum
-	"atlas": {"db": -12.0, "span": 12.0, "p0": 0.7, "p1": 0.45},     # lumbering diesel throb
-	"corvane": {"db": -16.0, "span": 13.0, "p0": 0.85, "p1": 0.3},   # smooth layered tone
-	"umbra": {"db": -24.0, "span": 10.0, "p0": 0.9, "p1": 0.3},      # almost silent hiss
-	"tidewright": {"db": -13.0, "span": 12.0, "p0": 0.78, "p1": 0.4, "wav": "atlas"},     # a tug's diesel, a little brighter
-	"halcyon": {"db": -18.0, "span": 12.0, "p0": 0.75, "p1": 0.3, "wav": "corvane"},      # a liner's low purr
+# ---- your ship: engine and moving parts (ship_sound.gd)
+const ShipSound := preload("res://src/core/ship_sound.gd")
+var ship                       # ShipSound
+
+# ---- sounds of the sound revamp (tools/sound_out.py): name -> [its file in
+# assets/sfx/real, how many takes (0: one file, no number), dB on top of what the
+# caller asks]. Takes play in turn, so a burst never stutters on one sample.
+const REAL := {
+	"sw_laser": ["ship_laser", 3, -2.0], "sw_laser_heavy": ["ship_laser_heavy", 3, -2.0], "sw_enemy": ["ship_enemy", 3, 0.0],
+	"sw_cannon": ["ship_cannon", 3, -2.0], "sw_capital": ["ship_cannon_heavy", 2, -7.0], "sw_scatter": ["ship_scatter", 2, -2.0],
+	"sw_rail": ["ship_rail", 2, -2.0], "sw_rail_charge": ["ship_rail_charge", 0, -11.0], "sw_distort": ["ship_distort", 3, -2.0], "sw_missile": ["ship_missile", 0, -8.0],
+	"hit_shield": ["hit_shield", 3, -3.0], "hit_hull": ["hit_hull", 3, -4.0], "hit_take": ["hit_take", 3, -6.0], "ship_break": ["ship_break", 2, -6.0],
+	"gun_light": ["foot_pistol", 3, -1.5], "gun_smg": ["foot_smg", 3, -1.5], "gun_rifle": ["foot_rifle", 3, -1.5], "gun_shotgun": ["foot_shotgun", 2, -1.0],
+	"gun_dmr": ["foot_dmr", 2, -1.0], "gun_lmg": ["foot_lmg", 3, -1.5], "gun_heavy": ["foot_heavy", 2, -1.0], "gun_thump": ["foot_launcher", 2, -1.5],
+	"gun_plasma": ["foot_plasma", 3, -1.5], "gun_rail": ["foot_rail", 2, -1.5], "pump": ["foot_pump", 0, -6.0], "mag_out": ["foot_mag_out", 0, -1.5],
+	"mag_in": ["foot_mag_in", 0, -3.0], "bolt": ["foot_bolt", 0, -5.0],
+	"foe_light": ["foe_light", 2, -2.0], "foe_smg": ["foe_smg", 2, -3.0], "foe_rifle": ["foe_rifle", 2, 0.0], "foe_shotgun": ["foe_shotgun", 2, 2.0], "foe_dmr": ["foe_dmr", 2, 3.0],
+	"part_gear_heavy": ["part_gear_heavy", 0, -9.0], "part_gear_sharp": ["part_gear_sharp", 0, -9.0], "part_gear_soft": ["part_gear_soft", 0, -8.0],
+	"part_ramp_heavy": ["part_ramp_heavy", 0, -9.0], "part_ramp_sharp": ["part_ramp_sharp", 0, -9.0], "part_ramp_soft": ["part_ramp_soft", 0, -8.0],
+	"part_wings_heavy": ["part_wings_heavy", 0, -9.0], "part_wings_sharp": ["part_wings_sharp", 0, -9.0], "part_wings_soft": ["part_wings_soft", 0, -8.0],
+	"part_clamps": ["part_clamps", 0, -9.0], "part_turret": ["part_turret", 0, -15.0], "part_missile": ["part_missile", 0, -14.0], "rcs": ["rcs", 0, -11.0],
 }
-## bigger classes sound lower
-const CLASS_PITCH := {"S": 1.12, "M": 1.0, "L": 0.86, "XL": 0.74, "X": 0.64}
-var engine_streams := {}       # brand -> stream
-var engine_brand := ""         # brand whose loop is on the engine player
+const ENGINE_ONES := ["start", "push", "kick", "stop"] # eng_<drive>_<these>
+var takes := {}                # name -> its takes, when it has more than one
+var turn := {}                 # name -> which take is next
+var trim := {}                 # name -> dB
 
 const Score := preload("res://src/core/score.gd")
 const COMBAT_R := 650.0        # a hostile this close counts as combat
@@ -107,8 +115,8 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"notify": [1, 1.5], "alert": [1, 0.6], "ui_open": [1, 0.08], "ui_close": [1, 0.08], "swoop": [1, 1.0],
 	"purchase": [1, 0.12], "panel": [1, 0.1], "place": [2, 0.08],
 	"hangar_klaxon": [2, 0.5], "hangar_door": [2, 0.5], "hangar_seal": [2, 0.3],
-	"gun_light": [4, 0.03], "gun_smg": [5, 0.03], "gun_rifle": [4, 0.04], "gun_heavy": [2, 0.12], "gun_shotgun": [2, 0.2],
-	"gun_lmg": [5, 0.03], "gun_dmr": [2, 0.2], "gun_thump": [2, 0.2], "gun_plasma": [3, 0.08], "pump": [1, 0.2],
+	"gun_light": [4, 0.03], "gun_smg": [6, 0.03], "gun_rifle": [4, 0.04], "gun_heavy": [2, 0.12], "gun_shotgun": [2, 0.2],
+	"gun_lmg": [6, 0.03], "gun_dmr": [2, 0.2], "gun_thump": [2, 0.2], "gun_plasma": [3, 0.08], "pump": [1, 0.2],
 	# the gun houses' guns (gun_data.gd) and abilities (gun_tricks.gd)
 	"gun_lever": [2, 0.12], "gun_slab": [3, 0.05], "gun_battle": [4, 0.04], "gun_rail": [2, 0.2], "gun_drum": [3, 0.1], "gun_siege": [2, 0.3],
 	"gun_sawn": [2, 0.1], "gun_rivet": [4, 0.04], "gun_flame": [4, 0.09], "gun_saw": [2, 0.1], "gun_spit": [3, 0.06], "gun_needle": [4, 0.04],
@@ -122,8 +130,8 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"foe_light": [3, 0.05], "foe_smg": [3, 0.05], "foe_rifle": [3, 0.05], "foe_shotgun": [2, 0.1], "foe_dmr": [2, 0.15],
 	"foot_hit": [2, 0.05], "foot_squelch": [2, 0.05], "foot_kill": [2, 0.08], "foot_ward": [2, 0.06], "foot_hurt": [2, 0.09],
 	"foot_wall": [2, 0.07], "foot_ricochet": [1, 0.35], "foot_whizz": [2, 0.09], "foot_roll": [1, 0.1], "foot_land": [1, 0.1], "mag_out": [1, 0.1], "mag_in": [1, 0.1], "bolt": [1, 0.1], "dry": [1, 0.05],
-	"sw_laser": [3, 0.06], "sw_enemy": [4, 0.05], "hit_shield": [3, 0.06], "hit_hull": [3, 0.05], "hit_take": [2, 0.08],
-	"ship_break": [3, 0.1], "hull_alarm": [1, 2.5], "sw_cannon": [3, 0.08], "sw_scatter": [2, 0.12], "sw_rail": [2, 0.2], "sw_distort": [3, 0.06],
+	"sw_laser": [5, 0.06], "sw_laser_heavy": [4, 0.08], "sw_capital": [2, 0.15], "sw_rail_charge": [1, 0.4], "sw_missile": [3, 0.12], "rcs": [2, 0.15], "sw_enemy": [5, 0.05], "hit_shield": [3, 0.06], "hit_hull": [3, 0.05], "hit_take": [2, 0.08],
+	"ship_break": [3, 0.1], "hull_alarm": [1, 2.5], "sw_cannon": [3, 0.08], "sw_scatter": [2, 0.12], "sw_rail": [2, 0.2], "sw_distort": [4, 0.06],
 	"ab_charge": [1, 0.2], "ab_lance_charge": [1, 0.5], "ab_arc": [2, 0.2], "ab_emp": [1, 0.3], "ab_rockets": [2, 0.2], "ab_lance": [1, 0.3],
 	"ab_shield": [1, 0.3], "ab_dash": [2, 0.1], "ab_ready": [1, 0.3], "ab_deny": [1, 0.25], "ab_multi": [1, 0.3],
 	"beast_growl": [1, 1.5], "beast_roar": [2, 0.3], "beast_bite": [2, 0.1], "beast_hurt": [2, 0.12], "skin": [1, 0.3],
@@ -168,7 +176,7 @@ const LIMITS := {"collect": [3, 0.05], "break": [4, 0.06], "break_big": [3, 0.1]
 	"ult_charge": [2, 0.5], "ult_lance": [2, 0.3], "ult_ready": [1, 1.0],
 	"radio_crackle": [1, 0.5], "wash_tick": [4, 0.05], "wash_clunk": [2, 0.2], "wash_done": [1, 0.5]}
 const PRIORITY := {"discover_big": 10, "clear": 10, "achievement": 9, "discover": 8, "contract": 7, "research": 7, "upgrade": 6,
-	"overheat": 6, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "rock_creak": 3, "rock_alarm": 6, "rock_clean": 6, "laser_spool": 3, "foot_kill": 4, "foot_hurt": 4, "foe_dmr": 3, "foot_wall": 0, "foot_ricochet": 0, "foot_whizz": 1, "wash_done": 6, "wash_clunk": 4}
+	"overheat": 6, "sw_capital": 5, "sw_missile": 4, "sw_rail": 4, "rcs": 0, "warp": 6, "hull_alarm": 6, "ship_break": 5, "hit_take": 4, "deliver": 5, "break_big": 4, "explode": 4, "break": 3, "launch": 3, "collect": 2, "pulse": 1, "fracture": 5, "rock_creak": 3, "rock_alarm": 6, "rock_clean": 6, "laser_spool": 3, "foot_kill": 4, "foot_hurt": 4, "foe_dmr": 3, "foot_wall": 0, "foot_ricochet": 0, "foot_whizz": 1, "wash_done": 6, "wash_clunk": 4}
 
 func _init(game):
 	g = game
@@ -190,19 +198,17 @@ func _ready():
 		# the Oruun: a hum, a glass bell, one cracking, a chime come true (careers/oruun_jobs.gd)
 		"or_hum", "or_bell", "or_crack", "or_ring",
 		# gun overhaul: a report per kind of gun (personal.gd WEAPONS sfx)
-		"gun_light", "gun_smg", "gun_rifle", "gun_heavy", "gun_shotgun", "gun_lmg", "gun_dmr", "gun_thump", "gun_plasma", "pump",
-		"gun_lever", "gun_slab", "gun_battle", "gun_rail", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",
+		"gun_lever", "gun_slab", "gun_battle", "gun_drum", "gun_siege", "gun_sawn", "gun_rivet", "gun_flame", "gun_saw",
 		"gun_spit", "gun_needle", "gun_bone", "gun_grub", "gun_maw", "gun_royal", "gun_king", "gun_kings", "gun_jade", "gun_odds", "gun_dragon",
 		"gun_hush", "gun_patter", "gun_hex", "gun_bow", "gun_night",
 		"gun_lucky", "gun_catch", "gun_clang", "gun_mark", "gun_nail", "gun_pop", "gun_gulp", "gun_fade", "gun_curse",
 		"gun_knuckle", "gun_warhound", "gun_ironclad", "gun_rockets", "gun_weld", "gun_ram", "gun_wind", "gun_sapper",
 		"gun_volt", "gun_echo", "gun_frost", "gun_prism", "gun_coil", "gun_duel", "gun_verdict", "gun_gavel", "gun_jar", "gun_ice",
 		# on-foot fights (onfoot/gun_feel.gd)
-		"foe_light", "foe_smg", "foe_rifle", "foe_shotgun", "foe_dmr", "foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
-		"foot_wall", "foot_ricochet", "foot_whizz", "foot_roll", "foot_land", "mag_out", "mag_in", "bolt", "dry",
+		"foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
+		"foot_wall", "foot_ricochet", "foot_whizz", "foot_roll", "foot_land", "dry",
 		# space combat overhaul: ship guns and hit feedback (dogfight.gd)
-		"sw_laser", "sw_enemy", "hit_shield", "hit_hull", "hit_take", "ship_break", "hull_alarm",
-		"sw_cannon", "sw_scatter", "sw_rail", "sw_distort",
+		"hull_alarm",
 		# ship abilities (abilities.gd)
 		"ab_charge", "ab_lance_charge", "ab_arc", "ab_emp", "ab_rockets", "ab_lance", "ab_shield", "ab_dash", "ab_ready", "ab_deny", "ab_multi",
 		"ab_torpedo", "ab_torp_hit", "ab_gravity", "ab_implode", "ab_thermal", "ab_ion", "ab_ram", "ab_ram_hit", "ab_drones",
@@ -265,7 +271,7 @@ func _ready():
 		p.finished.connect(_done.bind(p))
 		add_child(p)
 		pool_ui.append(p)
-	for n in ["laser_loop", "engine_loop", "machine_loop", "wash_loop"]:
+	for n in ["laser_loop", "machine_loop", "wash_loop"]:
 		var path = "res://assets/sfx/" + n + ".wav"
 		if ResourceLoader.exists(path):
 			var s: AudioStreamWAV = load(path)
@@ -300,7 +306,8 @@ func _ready():
 			theme_players[k] = p
 	add_child(score)
 	_setup_ambience()
-	_setup_engines()
+	_setup_real()
+	ship = ShipSound.new(self)
 	# menus muffle the soundtrack behind them, like a helmet visor closing
 	var mi := AudioServer.get_bus_index("Music")
 	if mi >= 0 and AudioServer.get_bus_effect_count(mi) == 0:
@@ -315,6 +322,8 @@ func _process(dt: float):
 	if g.S != null and not g.S.is_empty():
 		step_ambience(dt)
 		step_music(dt)
+		if ship != null:
+			ship.step(dt)
 	if muffle == null or g.ui == null:
 		return
 	var menu: bool = g.ui.blocking() or (g.ui.win != null and g.ui.win.visible) or g.paused
@@ -345,14 +354,26 @@ func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
 	var now := Time.get_ticks_msec() / 1000.0      # real time: g.time stands still in held scenes
 	if now - float(last.get(name, -99.0)) < float(lim[1]):
 		return
-	if int(playing.get(name, 0)) >= int(lim[0]):
+	var full: bool = int(playing.get(name, 0)) >= int(lim[0])
+	if full and not trim.has(name):
 		return
 	var spatial := pos != Vector2.ZERO
 	if spatial and g.camera and pos.distance_to(g.camera.position) > 1800.0:
 		return
 	var pool: Array = pool2d if spatial else pool_ui
 	var p = null
+	if full:
+		# these ring on in the room: the next shot takes the place of the oldest
+		for q in pool:
+			if q.playing and str(q.get_meta("name", "")) == name and (p == null or int(q.get_meta("at", 0)) < int(p.get_meta("at", 0))):
+				p = q
+		if p == null:
+			return
+		_done(p)
+		p.stop()
 	for q in pool:
+		if p != null:
+			break
 		if not q.playing:
 			p = q
 			break
@@ -370,12 +391,22 @@ func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
 	last[name] = now
 	playing[name] = int(playing.get(name, 0)) + 1
 	p.set_meta("name", name)
+	p.set_meta("at", Time.get_ticks_msec())
 	p.stream = streams[name]
-	p.volume_db = db
-	p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.94, 1.06)
+	if takes.has(name):
+		turn[name] = (int(turn.get(name, -1)) + 1) % (takes[name] as Array).size()
+		p.stream = takes[name][turn[name]]
+	p.volume_db = db + float(trim.get(name, 0.0))
+	p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.97, 1.03) if trim.has(name) else randf_range(0.94, 1.06)
 	if spatial:
 		p.global_position = pos
 	p.play()
+
+## You are out in space at the stick of your own ship.
+func flying() -> bool:
+	if zone() != "space" or (g.get("scenes") != null and g.scenes.in_mode()) or g.vworld == null or not g.vworld.ship_shown():
+		return false
+	return not (g.ui != null and g.ui.front != null and g.ui.front.title_active())
 
 func tick(dt: float):
 	if g.ship == null:
@@ -394,14 +425,9 @@ func tick(dt: float):
 		var wash: bool = g.salvage.beam_on
 		wp.volume_db = lerpf(wp.volume_db, -19.0 + 7.0 * float(jet.bite) if wash else -80.0, minf(1.0, dt * (12.0 if wash else 7.0)))
 		wp.pitch_scale = lerpf(1.45, 0.95, float(jet.bite)) * (0.7 + 0.3 * float(jet.spool))
-	if loops.has("engine_loop"):
-		var ep: AudioStreamPlayer = loops.engine_loop
-		var prof: Dictionary = engine_profile(g.db.hull(int(g.S.hull_id)))
-		_use_engine(str(prof.brand))
-		var th := float(g.ship.thrust_vis)
-		var lv: Vector2 = engine_level(prof, th)
-		ep.volume_db = lerpf(ep.volume_db, lv.x if th > 0.05 else -80.0, minf(1.0, dt * 6))
-		ep.pitch_scale = lv.y
+	if ship != null and flying():
+		var top := maxf(1.0, float(g.ship.st.get("top", 200.0)))
+		ship.fly(maxf(float(g.ship.throttle), minf(1.0, float(g.ship.thrust_vis))), bool(g.ship.boost) and float(g.ship.throttle) > 0.05, (g.S.velocity as Vector2).length() / (top * 1.6))
 	# industrial ambience: nearby working machinery and capital units
 	if loops.has("machine_loop"):
 		var w: Dictionary = g.world()
@@ -557,14 +583,24 @@ func _accent(nm: String, db: float):
 
 # ------------------------------------------------------------- engines
 
-func _setup_engines():
-	for b in ENGINES:
-		var path := "res://assets/sfx/engine_%s.wav" % str(ENGINES[b].get("wav", b))
-		if ResourceLoader.exists(path):
-			var s: AudioStreamWAV = load(path)
-			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_end = int(s.get_length() * s.mix_rate) if s.mix_rate > 0 else 22050
-			engine_streams[b] = s
+func _setup_real():
+	var all := REAL.duplicate()
+	for d in ShipSound.DRIVES.values():
+		for o in ENGINE_ONES:
+			all["eng_%s_%s" % [d, o]] = ["eng_%s_%s" % [d, o], 0, ShipSound.DB]
+	for n in all:
+		var row: Array = all[n]
+		var got: Array = []
+		for i in range(maxi(1, int(row[1]))):
+			var path := "res://assets/sfx/real/%s%s.ogg" % [row[0], "_%d" % (i + 1) if int(row[1]) > 0 else ""]
+			if ResourceLoader.exists(path):
+				got.append(load(path))
+		if got.is_empty():
+			continue
+		streams[n] = got[0]
+		trim[n] = float(row[2])
+		if got.size() > 1:
+			takes[n] = got
 
 ## The maker whose engine a hull gets: the first maker named in its brand
 ## ("WarTech Arms x Corvane Systems" is WarTech). "" for an unknown maker.
@@ -572,43 +608,12 @@ func engine_brand_of(h: Dictionary) -> String:
 	var b := str(h.get("brand", "")).to_lower()
 	var best := ""
 	var at := 1 << 30
-	for k in ENGINES:
+	for k in ShipSound.DRIVES:
 		var i := b.find(str(k))
 		if i >= 0 and i < at:
 			at = i
 			best = k
 	return best
-
-## Engine sound settings for a hull: its maker's profile, pitched by class.
-func engine_profile(h: Dictionary) -> Dictionary:
-	var br := engine_brand_of(h)
-	var base: Dictionary = ENGINES.get(br, {"db": -10.0, "span": 16.0, "p0": 0.8, "p1": 0.4})
-	var out := base.duplicate()
-	out["brand"] = br
-	out["cls_k"] = float(CLASS_PITCH.get(str(h.get("cls", "M")).to_upper(), 1.0))
-	return out
-
-## Level (dB) and pitch of an engine profile at thrust th (0..1.5 boosting).
-func engine_level(prof: Dictionary, th: float) -> Vector2:
-	var k := clampf(th, 0.0, 1.5)
-	var db := float(prof.db) - float(prof.span) * (1.0 - minf(k, 1.0)) + 2.0 * maxf(0.0, k - 1.0)
-	var pitch := float(prof.cls_k) * (float(prof.p0) + float(prof.p1) * k)
-	return Vector2(db, pitch)
-
-func _use_engine(br: String):
-	if br == engine_brand or not loops.has("engine_loop"):
-		return
-	var s = engine_streams.get(br, null)
-	if s == null:
-		s = streams.get("engine_loop_default", null)
-		if s == null:
-			return
-	var ep: AudioStreamPlayer = loops.engine_loop
-	if not streams.has("engine_loop_default"):
-		streams["engine_loop_default"] = ep.stream
-	engine_brand = br
-	ep.stream = s
-	ep.play()
 
 # --------------------------------------------------------------- music
 
@@ -703,6 +708,6 @@ func step_music(dt: float):
 	bed_on = duck > 0.0
 	# engines and beams fall silent once you step off the ship
 	if zone() != "space":
-		for n in ["engine_loop", "laser_loop", "wash_loop"]:
+		for n in ["laser_loop", "wash_loop"]:
 			if loops.has(n):
 				loops[n].volume_db = lerpf(loops[n].volume_db, -80.0, minf(1.0, dt * 3.0))

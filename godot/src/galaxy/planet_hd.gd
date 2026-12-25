@@ -39,6 +39,8 @@ const GAS := [
 	[["#2f2350", "#5a4486", "#8f74b4", "#c8b0d6", "#f2e6f2"], "#e88f9c"],
 ]
 
+const RenderScale := preload("res://src/core/render_scale.gd")
+
 var material := ShaderMaterial.new()
 static var detail: NoiseTexture2D   # shared tiling bump noise for close-ups
 static var grain: NoiseTexture2D    # shared tiling smooth noise for albedo and cloud detail
@@ -68,6 +70,8 @@ static func bake_shader(layer: int, kind: int) -> Shader:
 func _init(face_px := 0):
 	material.shader = SHADER
 	face = face_px if face_px > 0 else (FACE_WEB if OS.has_feature("web") else FACE)
+	if RenderScale.phone():         # 39 MB of pictures at the web size
+		face = snappedi(roundi(face * 0.73), 16)
 	material.set_shader_parameter("quality", 1 if OS.has_feature("web") else 2)
 	if detail == null:
 		detail = NoiseTexture2D.new()

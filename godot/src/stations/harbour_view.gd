@@ -259,7 +259,7 @@ func _voxels(v, e: Dictionary, now: float, order: float) -> bool:
 		if _loaded_at == Engine.get_process_frames() or not ResourceLoader.exists(DIR + m + ".png"):
 			return false
 		_loaded_at = Engine.get_process_frames()
-		v.adopt(m, load(DIR + m + ".png"))      # not by put(): the loader would learn to fetch it at every start
+		v.adopt(m)      # not by put(): the loader would learn to fetch it at every start
 	var tint := Color(0, 0, 0, 1)
 	var paint := Refit.paint_of(g.S, e.hull)
 	var def := Refit.paint_def(paint)

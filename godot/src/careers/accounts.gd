@@ -19,8 +19,8 @@ var g
 var store_key := "accounts"
 
 const HOLD_MINUTES := 10.0
-const SOURCES := ["tax", "royalty", "trade", "assay"]
-const NAMES := {"tax": "colony taxes", "royalty": "belt royalties", "trade": "trade sales", "assay": "assay fees"}
+const SOURCES := ["tax", "royalty", "trade", "assay", "line"]
+const NAMES := {"tax": "colony taxes", "royalty": "belt royalties", "trade": "trade sales", "assay": "assay fees", "line": "the freight line"}
 
 func _init(game):
 	g = game

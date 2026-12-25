@@ -64,6 +64,10 @@ func glide(dt: float, pace := 13.0):
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if size.x >= W else CanvasItem.TEXTURE_FILTER_LINEAR
 		queue_redraw()
 
+## A card held up can still be clicked where its foot was.
+func _has_point(p: Vector2) -> bool:
+	return Rect2(Vector2.ZERO, size + Vector2(0, 14.0 if picked and not held else 0.0)).has_point(p)
+
 func snap():
 	wait = 0.0
 	position = to

@@ -95,6 +95,8 @@ func settle():
 			return false
 		if room.has_method("on_track") and [-1.5, 0.0, 1.5].any(func(k): return room.on_track(p + Vector2(k * room.T, 0))):
 			return false
+		if "bays" in room and room.bays.any(func(b): return p.distance_to(b.front()) < 60.0):      # a dock's cargo lift
+			return false
 		return not shops.any(func(q): return q.has_point(p)) and not room.blocked(p, r) and not room.lifts.any(func(l): return p.distance_to(l.p) < 90.0) \
 			and not room.displays.any(func(d): return p.distance_to(d.get("ap", d.p)) < 40.0) and not room.spots[0].any(func(q): return p.distance_to(q.p) < 22.0)
 	small = SmallFinds.seat(room.g, key, room.lamps[0], free)

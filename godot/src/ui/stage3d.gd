@@ -42,6 +42,7 @@ extends Control
 ## calm: a stage of still pictures, drawn again only when something moved
 ## (page_stage.gd builds whole pages of cards on one).
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const Voxel := preload("res://src/art/voxel.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const Personal := preload("res://src/onfoot/personal.gd")
@@ -350,6 +351,9 @@ func volume(nm: String) -> Dictionary:
 	var s = vox.sprite(nm)
 	if s == null or not s.get("volume_atlas", false):
 		return {}
+	if "file" in s.tex:              # packed (art/packed_tex.gd): the data map takes four tiles, and it may stand in two rows
+		var n := 4 + int(s.depth)
+		return {"tex": s.tex, "who": null, "size": Vector3i(int(s.w), int(s.h), int(s.depth)), "cols": n if s.tex.get_height() == int(s.h) else (n + 1) / 2, "first": 4, "unit": Voxel.VOXEL * float(s.get("fine", 1.0))}
 	return {"tex": s.tex, "who": null, "size": Vector3i(int(s.w), int(s.h), int(s.depth)), "cols": 1 + int(s.depth), "first": 1, "unit": Voxel.VOXEL * float(s.get("fine", 1.0))}
 
 ## People are many models worn on each other; here they are laid into one, so
@@ -458,7 +462,7 @@ static func _solid(t: Texture2D) -> Image:
 		return _clean[id]
 	if _clean.size() > 60:
 		_clean.clear()
-	var im := t.get_image()
+	var im := Packed.pixels(t)
 	if im == null or im.is_empty():
 		return null
 	if im.is_compressed():

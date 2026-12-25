@@ -236,6 +236,8 @@ var kith                    # the peaceful races: trust, their envoys and gifts 
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
 var dhunts                  # her giants in space, for small ships (src/careers/deep_hunts.gd)
+var line                    # the old freight line you open again: its stations and lanes (src/galaxy/old_line.gd)
+var yards                   # those stations in space, to dock at (src/galaxy/line_yards.gd)
 var harbour                 # your ships moored round your base, and the collection (src/careers/harbour.gd)
 var museum                  # what the museum at your base has a record of (src/careers/museum.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
@@ -649,6 +651,9 @@ func _ready():
 	stores.register(bhunts)
 	harbour = load("res://src/careers/harbour.gd").new(self)
 	stores.register(harbour)
+	line = load("res://src/galaxy/old_line.gd").new(self)
+	stores.register(line)
+	yards = load("res://src/galaxy/line_yards.gd").new(self)
 	museum = load("res://src/careers/museum.gd").new(self)
 	stores.register(museum)
 	museum.connect_bus()
@@ -790,7 +795,7 @@ func _ready():
 			S.erase("plans_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
-	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving():
+	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving() and not (loaded and render_scale.resuming()):
 		zoom = TITLE_ZOOM
 		zoom_target = TITLE_ZOOM
 		ui.front.show_title(func():
@@ -1763,6 +1768,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	runs.step(dt)
 	bhunts.step(dt)
 	harbour.step(dt)
+	line.step(dt)
 	museum.step(dt)
 	dhunts.step(dt)
 	outposts.step(dt)

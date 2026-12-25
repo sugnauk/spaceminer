@@ -10,6 +10,8 @@ const Signs := preload("res://src/stations/shop_signs.gd")
 const LairDeck := preload("res://src/stations/lair_deck.gd")
 const MotherDeck := preload("res://src/stations/mother_deck.gd")
 const FS := preload("res://src/factions/faction_style.gd")
+const Courts := preload("res://src/stations/deck_courts.gd")
+const Festival := preload("res://src/stations/festival_deck.gd")
 const T := 24.0
 const STEP := 6.0
 const SYSTEMS := {"concord_prime": "concord", "clan_hold": "clans", "vharr_hive": "swarm", "free_port": "free_port", "haven": "", "narrows": ""}
@@ -22,7 +24,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff]
+	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -82,22 +84,40 @@ func _near(seen: Dictionary, p: Vector2, r: float) -> bool:
 ## dock where, and facing the way, it does outside.
 func test_plans():
 	var bad: Array = []
+	var own := {}                   # each station's own layout: key -> where its shops are
 	for sh in Shapes.SHAPES:
 		if not Plans.PLANS.has(sh):
 			bad.append(sh)
 			continue
-		var pl: Dictionary = Plans.PLANS[sh]
-		for z in Items.ZONES:
-			if not pl.shops.has(str(z.id)):
-				bad.append("%s: no %s" % [sh, z.id])
-			elif str(pl.shops[str(z.id)][2]) != str(z.row):
-				bad.append("%s: %s opens the wrong way" % [sh, z.id])
-		for i in range(Dock.DOCKS.size()):
-			var d: Array = Shapes.SHAPES[sh].docks[i]
-			var from: Vector2 = Vector2(pl.docks[i][0], pl.docks[i][1]) * Plans.K + Vector2(pl.at[0], pl.at[1])
-			if absf(angle_difference(deg_to_rad(float(pl.docks[i][2])), deg_to_rad(float(d[0])))) > 0.01 or from.distance_to(Vector2(d[1], d[2])) > 60.0:
-				bad.append("%s: dock %d is not where it is outside" % [sh, i])
+		_plan_agrees(sh, sh, Plans.PLANS[sh], bad)
+	for key in Courts.COURTS:
+		var sh: String = Courts.COURTS[key][0]
+		if sh == key:               # the only station in its hull
+			continue
+		var pl: Dictionary = Courts.Layouts.plan(sh, key)
+		if pl == Plans.PLANS[sh] or own.values().has(str(pl.shops)):
+			bad.append("%s: no layout of its own" % key)
+		own[key] = str(pl.shops)
+		_plan_agrees(key, sh, pl, bad)
+		if Festival.pick(Courts.apply(sh, key)) < 0:
+			bad.append("%s: no square for a festival" % key)
+	var alone: Array = own.keys().filter(func(k): return ResourceLoader.exists("res://assets/voxel/vx_sm_core_m_%s.png" % k.replace("_", "")))
+	var seen: Array = alone.filter(func(k): return g.exchange.tower_name(g.universe.station_planet(g.db.system_by_key(k))).ends_with("_" + k.replace("_", "")))
+	ok(alone.size() == own.size() and seen == alone, "a tower of a station's own stands on its deck and over its hull: %s" % str(alone))
+	ok(own.size() == 22, "22 stations that share a hull are laid out each in its own way")
 	ok(Plans.PLANS.size() == Shapes.SHAPES.size() and bad.is_empty(), "all %d station shapes have a deck plan %s" % [Shapes.SHAPES.size(), str(bad)])
+
+func _plan_agrees(what: String, sh: String, pl: Dictionary, bad: Array):
+	for z in Items.ZONES:
+		if not pl.shops.has(str(z.id)):
+			bad.append("%s: no %s" % [what, z.id])
+		elif str(pl.shops[str(z.id)][2]) != str(z.row):
+			bad.append("%s: %s opens the wrong way" % [what, z.id])
+	for i in range(Dock.DOCKS.size()):
+		var d: Array = Shapes.SHAPES[sh].docks[i]
+		var from: Vector2 = Vector2(pl.docks[i][0], pl.docks[i][1]) * Plans.K + Vector2(pl.at[0], pl.at[1])
+		if absf(angle_difference(deg_to_rad(float(pl.docks[i][2])), deg_to_rad(float(d[0])))) > 0.01 or from.distance_to(Vector2(d[1], d[2])) > 60.0:
+			bad.append("%s: dock %d is not where it is outside" % [what, i])
 
 func test_decks():
 	var shapes := {}
@@ -501,10 +521,11 @@ func test_shop_signs():
 	ok(open > 8 and bare.is_empty(), "a sign hangs at each of the %d open shops %s" % [open, str(bare)])
 	var over: Array = room.shop_signs.all.filter(func(s): return s.nm == "vx_sg_gantry")
 	ok(not over.is_empty() and room.shop_signs.hides(over[0].p - Vector2(0, 12), 0.9) and not room.shop_signs.hides(over[0].p + Vector2(0, 30), 0.9), "you show through a sign you stand behind, and only then")
-	room = _enter("ember_verge")          # Medi-Spark backs onto Rustbanner Systems here
-	var med: Rect2 = room.shop_rect(Items.zone_index("pharmacy"))
-	var sys: Array = room.shop_signs.all.filter(func(s): return s.nm == "vx_sg_rustbanner_systems")
-	ok(sys.size() == 1 and room.shop_signs.aside(sys[0], med.get_center()) and not room.shop_signs.aside(sys[0], sys[0].p + Vector2(0, 60)), "a sign steps aside while you are in the shop behind it")
+	var z0: int = Items.zone_index("pharmacy")       # as if another shop backed onto Medi-Spark
+	var med: Rect2 = room.shop_rect(z0)
+	var before := {"p": Vector2(med.get_center().x, med.end.y + 6.0), "z": room.shop_z(z0) + 30.0, "fl": room.zone_floor(z0)}
+	before["covers"] = room.shop_signs._covers(before)
+	ok(room.shop_signs.aside(before, med.get_center()) and not room.shop_signs.aside(before, before.p + Vector2(0, 60)), "a sign steps aside while you are in the shop behind it")
 	_off()
 
 # ----------------------------------------------------------- people's days
@@ -690,6 +711,36 @@ func test_hangar_staff():
 	for i in range(900):
 		s.step(0.1)
 	ok(range(from.size()).all(func(i): return (s.rounds[i].p as Vector2) != from[i] and not room.blocked(s.rounds[i].p, 3.0)), "they keep moving")
+	_off()
+
+## The open area past a hangar's walkway (stations/deck_south.gd): each style has
+## its own at every size, all of it can be walked to, and home has none.
+func test_hangar_south():
+	var ex = g.exchange
+	if ex.node != null:
+		ex._unmount()
+	var KIT: Dictionary = preload("res://src/stations/lift_car.gd").KIT
+	for region in ["concord", "clans", "swarm", "free_port", "colony", "syndicate"]:
+		for size in (["S_pad", "M"] if region != "colony" else ["S_pad", "M", "L", "XL"]):
+			ex._swap(ex.HANGAR, {"wi": int(g.S.current), "bay": 0, "label": "TEST", "region": region, "size": size})
+			var room = ex.node
+			var s = room.south
+			var at := "%s, %s" % [region, size]
+			if s == null:
+				ok(false, "%s: something lies south" % at)
+				continue
+			ok(s.style == KIT[region] and s.tiles.size() > 300, "%s: an own area (%d tiles)" % [at, s.tiles.size()])
+			ok(s.tiles.keys().all(func(q): return q.x >= 0 and q.x < room.W), "%s: within the deck" % at)
+			ok(s.shut <= 12, "%s: hardly any of it is cut off (%d tiles)" % [at, s.shut])
+			var gone := {}
+			for q in s.pcs + s.plates:
+				if not room.vox.has_sprite(str(q[0])):
+					gone[q[0]] = true
+			ok(gone.is_empty(), "%s: every piece has its model (%s)" % [at, str(gone.keys())])
+			ok(room.blocked(Vector2(-10, (room.H + 3) * 24.0), 5.0) and room.blocked(Vector2(room.W * 12.0, room.end_y() + 12.0), 5.0), "%s: nobody walks out into space" % at)
+			ok(range(20).all(func(_i): return not room.blocked(room.rand_spot(), 8.0)), "%s: the crew can walk there" % at)
+	ex._swap(ex.HANGAR, {"wi": int(g.S.current), "bay": 0, "label": "TEST", "home": true})
+	ok(ex.node.south == null, "your own hangar ends at its walkway")
 	_off()
 
 ## People stand and talk by twos, threes and fours on every kind of deck.

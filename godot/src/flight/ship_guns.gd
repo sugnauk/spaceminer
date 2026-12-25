@@ -214,6 +214,8 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 	var fired := false
 	var a := ammo_list() if not hardpoints().is_empty() else [-1]
 	if f.has("rail"):
+		if charge <= 0.0:
+			g.audio.play("sw_rail_charge", Vector2.ZERO, 0.0, 1.0)
 		charge = minf(float(t("rail").charge), charge + dt)
 	var rate: float = g.abilities.fire_rate() if g.get("abilities") != null else 1.0   # Overdrive
 	for i in range(sizes.size()):
@@ -249,7 +251,7 @@ func fire(tgt: Dictionary, dps: float, dt: float) -> bool:
 				df.spawn(tips[p % tips.size()] if not tips.is_empty() else from, pd * spd * df.rng.randf_range(0.92, 1.05) + (g.S.velocity as Vector2), life, per / n, 0, "you", kid)
 		else:
 			df.spawn(from, dir * spd + (g.S.velocity as Vector2), life, per, 0, "you", kid)
-		g.cfx.muzzle(from, dir, 0, d.col, str(d.sfx), 1.8 if k == "rail" else 1.0,
+		g.cfx.muzzle(from, dir, 0, d.col, report(k), 1.8 if k == "rail" else 1.0,
 			g.vworld.fit.gun_lift(i) if not tips.is_empty() else 0.0)
 		shots += 1
 		if not tips.is_empty():
@@ -270,6 +272,11 @@ func idle(dt: float):
 	for i in range(cds.size()):
 		cds[i] = maxf(0.0, float(cds[i]) - dt)
 
+func report(k: String) -> String:
+	var n := str(t(k).sfx)
+	return "sw_laser_heavy" if n == "sw_laser" and str(g.db.hull(int(g.S.hull_id)).get("cls", "M")) in ["L", "XL", "X"] else n
+
+## How far the railgun's charge has come, 0..1.
 func charge_frac() -> float:
 	return charge / float(t("rail").charge) if fit().has("rail") else 0.0
 

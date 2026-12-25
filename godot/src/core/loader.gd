@@ -12,6 +12,8 @@ extends Node
 ##
 ## Visual only: nothing here changes the simulation or saves.
 
+const Packed := preload("res://src/art/packed_tex.gd")
+const RenderScale := preload("res://src/core/render_scale.gd")
 const VX_DIR := "res://assets/voxel/"
 ## Sprite groups by first use, most urgent first. Mode-only art (the exchange
 ## interior, surface) loads when that mode is entered instead.
@@ -40,7 +42,7 @@ var all_sprites: Array = []   # every voxel sprite shipped with the game
 var warm_vp: SubViewport
 var warmed := false
 var yield_frame := false      # a job asked to end this frame's work (one shader compile per frame)
-var stats := {"sprites": 0, "rocks": 0, "shaders": 0, "jobs": 0, "misses": 0}
+var stats := {"sprites": 0, "rocks": 0, "shaders": 0, "jobs": 0, "misses": 0, "dropped": 0}
 ## Sprites that were still loaded mid-frame, by where they were needed
 ## ("planet:3", "mode:interior"). Kept in user://warm_cache.json (not the save),
 ## so the next visit preloads them: the browser build learns what each place
@@ -50,6 +52,12 @@ var learned := {}
 var preloading := false
 var learned_dirty := false
 var learned_t := 0.0
+## In a browser, models nothing has drawn for STALE are let go once those in
+## memory pass KEEP bytes: phones have little of it for graphics.
+const KEEP := 192 << 20
+const KEEP_PHONE := 72 << 20
+const STALE := 20000
+var trim_t := 0.0
 
 func _init(game):
 	g = game
@@ -86,6 +94,18 @@ func _on_miss(name_: String):
 		list.append(name_)
 		learned[ctx] = list
 		learned_dirty = true
+
+func trim():
+	var over := Packed.total() - (KEEP_PHONE if RenderScale.phone() else KEEP)
+	if over <= 0:
+		return
+	for v in get_tree().get_nodes_in_group("voxel_layers"):
+		for n in v.forget(Time.get_ticks_msec() - STALE, over):
+			queued.erase(n)
+			stats.dropped += 1
+		over = Packed.total() - (KEEP_PHONE if RenderScale.phone() else KEEP)
+		if over <= 0:
+			return
 
 func save_learned():
 	if not learned_dirty or g.smoke:
@@ -135,7 +155,7 @@ func want_sprite(name: String):
 	if v == null or queued.has(name) or v.sprites.has(name):
 		return
 	queued[name] = true
-	if threads:
+	if threads and not Packed.on:
 		var path := VX_DIR + name + ".png"
 		if ResourceLoader.exists(path) and ResourceLoader.load_threaded_request(path) == OK:
 			tex_wait[name] = path
@@ -156,7 +176,7 @@ func want_space_art(wi := -1):
 		for n in g.exchange.sprite_names(wi):
 			if n in all_sprites:
 				want_sprite(n)
-	for n in g.mothers.sprite_names(wi) + g.dens.sprite_names(wi) + g.fermata.sprite_names(wi):
+	for n in g.mothers.sprite_names(wi) + g.dens.sprite_names(wi) + g.fermata.sprite_names(wi) + g.yards.sprite_names(wi):
 		want_sprite(n)
 	if threads:
 		for n in names_with(PLAN):
@@ -307,6 +327,10 @@ func _process(dt: float):
 	if learned_t > 30.0:
 		learned_t = 0.0
 		save_learned()
+	trim_t += dt
+	if Packed.on and trim_t > 3.0 and not busy():
+		trim_t = 0.0
+		trim()
 	var t0 := Time.get_ticks_usec()
 	# a loading screen can spend most of the frame (it still animates at
 	# 20+ fps); a sequence keeps its animation smooth; play gets a sliver

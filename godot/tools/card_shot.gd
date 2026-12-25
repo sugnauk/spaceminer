@@ -2,7 +2,8 @@ extends SceneTree
 ## Dev tool: Broadside (src/broadside) in the game.
 ##   xvfb-run -a godot --path godot -s res://tools/card_shot.gd -- out.png [what] [touch]
 ## what: board (a match under way), pick (cards held up), fire (a ship going down),
-## draft and answer (picking the ships), show (the showdown), end, win, setup, fancy (your ships in special editions), ship (one card, large), rules, dump; album,
+## draft and answer (picking the ships), hand (changing the first one), dump, aim
+## and swap (the orders), show (the showdown), end, win, lesson, setup, fancy (your ships in special editions), ship (one card, large), rules; album,
 ## editions (one ship in all ten), pack; station (the table in a great station; station:<system> for another), or
 ## table (the table you buy, standing in the quarters), common (the base's own
 ## game table), hull (the table aboard your ship); touch: the phone layout.
@@ -149,8 +150,8 @@ func _process(_dt: float) -> bool:
 			game.S.credits = 5000.0
 			b.deal("sable", "galactic", 100, 21)
 			b.wait = 0.0
-			var want: int = {"show": 99, "end": 99, "early": 12, "draft": 0, "answer": 0}.get(what, 21)
-			while not b.m.over and (b.m.log.size() < want or b.m.turn != 0 or (what == "answer" and (b.draft.foe() == null))):
+			var want: int = {"show": 99, "end": 99, "early": 12, "draft": 0, "answer": 0, "hand": 8}.get(what, 21)
+			while not b.m.over and (b.m.log.size() < want or b.m.turn != 0 or (what == "answer" and b.draft.foe() == null) or (what == "aim" and not b.m.shots(0).any(func(q): return q.card >= 0))):
 				ai.think(b.m.view(b.m.turn), "veteran")
 				b.go(ai.best)
 			for p in range(2):
@@ -164,7 +165,7 @@ func _process(_dt: float) -> bool:
 		node.player.p = node.court.cards_at + Vector2(6, 26)
 		node.player.face = -PI * 0.5
 		node.cam = node.player.p
-	if frame == 90 and what in ["pick", "ship", "rules", "dump", "end", "win", "answer"]:
+	if frame == 90 and what in ["pick", "ship", "rules", "dump", "end", "win", "answer", "swap", "aim"]:
 		var b = node.modal
 		match what:
 			"pick": b.tap(b.m.plays(0).back().cards[0])
@@ -178,8 +179,14 @@ func _process(_dt: float) -> bool:
 			"ship": b.inspect(b.views[0][1])
 			"rules": b.rules_page()
 			"dump":
-				b.set_mode("dump")
+				b.order("dump")
 				b.tap(b.m.hands[0][0])
+				b.tap(b.m.hands[0][3])
+			"swap":
+				b.m.swaps = [2, 2]
+				b.order("swap")
+				b.tap_ship(b.views[0][b.m.switches(0)[0].ship])
+			"aim": b.shoot(b.m.shots(0).filter(func(q): return q.card >= 0)[0].ship)
 			"win":                       # what the end looks like when you win
 				b.table.prize = [b.table.album.give("ghostrunner", "signed"), b.table.album.give("culverin", "foil")]
 				b.paid = 200

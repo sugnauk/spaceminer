@@ -3,6 +3,7 @@ extends RefCounted
 ## its model, picture and sound, and what each ability does in a fight
 ## (onfoot/gun_tricks.gd). dev: -- --smoke --group=guns
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const GunData := preload("res://src/onfoot/gun_data.gd")
 const GunTricks := preload("res://src/onfoot/gun_tricks.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
@@ -205,21 +206,14 @@ func _shot(e: Dictionary) -> float:
 var _spot := Vector2.ZERO
 var _dir := Vector2.RIGHT
 
-## The longest clear run in the site, to shoot down.
+## How far you can shoot down the open floor.
 func _range():
-	var best := 0.0
-	for ri in range(room.rooms.size()):
-		var c: Vector2 = room.clear_spot(room.room_centre(ri))
-		for i in range(8):
-			var d := Vector2.from_angle(i * TAU / 8.0)
-			var n := 0.0
-			while n < 500.0 and room.los(c, c + d * (n + 10.0)) and room.floor_at(c + d * (n + 10.0)):
-				n += 10.0
-			if n > best:
-				best = n
-				_spot = c
-				_dir = d
-	return best
+	_spot = room.player.p          # t.open_floor() put you there
+	_dir = Vector2.RIGHT
+	var n := 0.0
+	while n < 500.0 and room.los(_spot, _spot + _dir * (n + 10.0)) and room.floor_at(_spot + _dir * (n + 10.0)):
+		n += 10.0
+	return n
 
 func test_abilities():
 	var gr = g.ground
@@ -232,7 +226,7 @@ func test_abilities():
 	gr.st().active = m
 	ok(gr.board(), "board a site")
 	room = g.scenes.mode_node
-	room.covers.clear()
+	t.open_floor(room)
 	room.t = 50.0
 	var len: float = _range()
 	ok(len >= 180.0, "room to shoot (%d)" % int(len))
@@ -538,7 +532,8 @@ func test_mod_models():
 			ok(s != null and s.tex != base.tex, "%s shows what is on it (%s)" % [gd.key, pose])
 			if s == null or s.tex == base.tex:
 				continue
-			ok(s.tex.get_width() == int(s.w) * (1 + int(s.depth)) and s.tex.get_height() == int(s.h), "its sheet has all its slices")
+			var im: Image = Packed.pixels(s.tex)
+			ok(im.get_width() == int(s.w) * (1 + int(s.depth)) and im.get_height() == int(s.h), "its sheet has all its slices")
 			ok((int(s.w) - int(base.w)) % 2 == 0 and (int(s.h) - int(base.h)) % 2 == 0, "and it stays where the gun was")
 			ok(_solid(s) > _solid(base) + 40, "with more to it than the bare gun")
 	ok(v.sprite("vx_gun_spitter+hush").tex == v.sprite("vx_gun_spitter").tex, "a Vharr gun stays as it is")
@@ -546,7 +541,7 @@ func test_mod_models():
 
 ## How many voxels a model has.
 func _solid(s: Dictionary) -> int:
-	var im: Image = s.tex.get_image()
+	var im: Image = Packed.pixels(s.tex)
 	if im.is_compressed():
 		im.decompress()
 	im.clear_mipmaps()
@@ -663,7 +658,7 @@ func test_mod_fight():
 	gr.st().active = m
 	ok(gr.board(), "board a site")
 	room = g.scenes.mode_node
-	room.covers.clear()
+	t.open_floor(room)
 	room.t = 50.0
 	_range()
 	var e: Dictionary = _with("rifle", 100.0)

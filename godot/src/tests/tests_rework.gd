@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -2661,6 +2661,9 @@ func test_site_layouts():
 	# tunnel outside the room rects, a facility's mostly inside its rooms
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 77
+	# (the layouts drawn by dice: the hand-drawn ones have test_work_places)
+	var WP = preload("res://src/stations/work_plans.gd")
+	WP.only = "dice"
 	var share := {}
 	for theme in ["cave", "facility", "derelict", "bunker", "outpost"]:
 		var p: Dictionary = L.plan(theme, 3, rng2)
@@ -2671,6 +2674,7 @@ func test_site_layouts():
 					inside += 1
 					break
 		share[theme] = float(inside) / float(p.tiles.size())
+	WP.only = ""
 	ok(float(share.cave) < 0.5 and float(share.outpost) < 0.5 and float(share.facility) > 0.6, "sites: caves and outposts are open ground round their rooms, facilities are rooms (%s)" % str(share))
 
 func test_ground_tactics():
@@ -6023,24 +6027,30 @@ func shut_pairs(hm) -> Array:
 	return out.values()
 
 ## Every doorway of a hub base can be walked straight through, whatever stands
-## in the rooms either side and in whichever order you bought them.
+## in the rooms either side and in whichever order you bought them, in every
+## shape a base takes (home.gd SHAPES).
 func test_base_doorways():
 	var hm = g.home
 	g.S.hull_id = 0
 	var south := ["hydro", "trophy", "hire", "obs"]
-	for turn in range(4):
-		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn]
+	for turn in range(7):
+		var look: String = ["yard", "yard", "yard", "yard", "ice", "forge", "den"][turn]
+		base_to(look)
+		var museum := turn > 3
+		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn % 4]
 		hm.dev_full()
+		if museum:
+			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0})
 		for k in south:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != k)
 		if turn % 2 == 1:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != "paint")      # the refinery next to the workshop
 		var id := 900
-		for k in south.slice(turn) + south.slice(0, turn) + ["storage", "storage"] + (["paint"] if turn % 2 == 1 else []):
+		for k in south.slice(turn % 4) + south.slice(0, turn % 4) + ["storage", "storage"] + (["paint"] if turn % 2 == 1 else []):
 			hm.lay().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
 			id += 1
 		hm.relayout(hm.lay())
-		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%d) %s" % [turn, str(shut_pairs(hm))])
+		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%s %d) %s" % [look, turn, str(shut_pairs(hm))])
 		var room = enter_home_base()
 		room.player.seated = false
 		var bad := []
@@ -6057,8 +6067,87 @@ func test_base_doorways():
 				free = free or clear
 			if not free:
 				bad.append("%s-%s" % [room.room_by_id[int(l.a)].key, room.room_by_id[int(l.b)].key])
-		ok(bad.is_empty(), "nothing stands in a doorway (%d) %s" % [turn, str(bad)])
+		ok(bad.is_empty(), "nothing stands in a doorway (%s %d) %s" % [look, turn, str(bad)])
 		leave_home_base()
+	base_to("yard")
+
+## Move the home base, free of charge, to the starting location with this look.
+func base_to(look: String):
+	var Look := preload("res://src/stations/base_look.gd")
+	g.base.st().wi = g.universe.station_planet(int(Look.BY_SYSTEM.find_key(look)))
+	g.S.current = g.base.base_wi()
+	ok(str(g.home.st().shape) == look, "a base there takes the %s shape" % look)
+
+## Away from Kepler the rooms stand in another shape: whatever you buy first,
+## each can be walked to from the hub, none stand on each other, and from
+## space the works yard keeps clear of them.
+func test_base_shapes():
+	var hm = g.home
+	var plans := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var start: Array = hm.st().cells.duplicate(true)
+	for look in ["yard", "ice", "forge", "den"]:
+		var lost := 0
+		var piled := 0
+		for turn in range(6):
+			hm.st().cells = start.duplicate(true)
+			base_to(look)
+			var buy: Array = ["range", "paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
+			for i in range(buy.size() - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var k = buy[i]
+				buy[i] = buy[j]
+				buy[j] = k
+			var id := 900
+			for k in [""] + buy:
+				if k != "":
+					hm.st().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
+					id += 1
+				hm.relayout(hm.st())
+				var area := 0
+				for c in hm.cells():
+					area += hm.cell_size(c).x * hm.cell_size(c).y
+				piled += int(area != hm.occupancy().size())
+				var seen := {int(hm.cells_of("core")[0].id): true}
+				var links: Array = hm.links()
+				var more := true
+				while more:
+					more = false
+					for l in links:
+						if seen.has(int(l.a)) != seen.has(int(l.b)):
+							seen[int(l.a)] = true
+							seen[int(l.b)] = true
+							more = true
+				lost += int(seen.size() != hm.cells().size())
+		ok(lost == 0 and piled == 0, "%s: every room can be walked to and none stand on each other (%d, %d)" % [look, lost, piled])
+		var sq := {}
+		for c in hm.cells():
+			if str(c.get("wing", "")) != "north":
+				sq["%s%d,%d" % [c.key, c.x, c.y]] = true
+		ok(not plans.values().has(sq), "%s: a plan of its own" % look)
+		plans[look] = sq
+		# from space
+		var w: Dictionary = g.S.worlds[g.base.base_wi()]
+		var had: Array = w.structures
+		w.structures = []
+		for k in ["power", "factory", "lab", "shipyard", "depot"]:
+			w.structures.append({"key": k, "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+		var pl: Dictionary = g.base_hull.plan()
+		var clear := true
+		for q in pl.sq:
+			var r := Rect2((Vector2(q) - Vector2(0.5, 0.5)) * g.base_hull.CELL, g.base_hull.CELL)
+			for p in pl.plots:
+				clear = clear and not r.grow(20.0).has_point(p)
+			clear = clear and not r.has_point(g.base_hull.crusher())
+		ok(clear, "%s: the works yard and the crusher stand clear of the rooms" % look)
+		w.structures = had
+	# what stands in a room goes with it, and moving back brings the old plan back
+	base_to("ice")
+	ok(str(hm.st().shape) == "ice" and hm.cells_of("quarters")[0].y == 2, "the quarters stand down the tower on the ice")
+	base_to("yard")
+	ok(hm.cells_of("quarters")[0].y == 1 and hm.cells_of("quarters")[0].x == 0, "and beside the common room at Kepler")
+	hm.st().cells = start
 
 ## #94: the mission board from anywhere.
 func test_wristlink():
@@ -6515,28 +6604,38 @@ func test_audio_mix():
 			ex.node.start_launch()
 			ex.launch_done()
 	ok(au.zone() == "space" and not ex.inside(), "back in space after launching")
-	# engines by maker
-	var seen := {}
+	# engines by maker, thruster and size (core/ship_sound.gd)
+	var snd = au.ship
+	var used := {}
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
-		var pr: Dictionary = au.engine_profile(h)
-		var main := str(h.brand).split(" ")[0].to_lower()
-		if au.ENGINES.has(main):
-			ok(str(pr.brand) == main, "%s gets the %s engine" % [str(h.name), main])
-		seen[str(pr.brand)] = true
-	for b in ["optimus", "wartech", "helix", "atlas", "corvane", "umbra"]:
-		ok(seen.has(b) and au.engine_streams.has(b), "the %s engine loop exists and is used" % b)
-	ok(float(au.ENGINES.umbra.db) < float(au.ENGINES.helix.db) and float(au.ENGINES.umbra.db) < float(au.ENGINES.optimus.db), "Umbra engines are the quietest")
-	var small: Dictionary = au.engine_profile({"brand": "Atlas Haulage", "cls": "S"})
-	var big: Dictionary = au.engine_profile({"brand": "Atlas Haulage", "cls": "XL"})
-	ok(au.engine_level(big, 0.5).y < au.engine_level(small, 0.5).y, "bigger classes sound lower")
-	var idle: Vector2 = au.engine_level(small, 0.1)
-	var full: Vector2 = au.engine_level(small, 1.0)
-	ok(full.x > idle.x and full.y > idle.y, "pitch and volume follow thrust")
-	ok(au.engine_profile({"brand": "WarTech Arms x Corvane Systems", "cls": "L"}).brand == "wartech", "a collaboration uses the first maker's engine")
+		used[snd.drive_of(au.engine_brand_of(h))] = true
+		ok(snd.SIZES.has(str(h.get("cls", "M")).to_upper()), "%s has a size to sound like" % h.name)
+	for d in snd.DRIVES.values():
+		ok(used.has(d), "somebody flies the %s drive" % d)
+		for l in ["idle", "thrust", "boost", "start", "kick", "stop"]:
+			ok(ResourceLoader.exists("res://assets/sfx/real/eng_%s_%s.ogg" % [d, l]), "the %s drive has its %s" % [d, l])
+		ok(au.streams.has("eng_%s_start" % d) and (d == "ghost" or au.streams.has("eng_%s_push" % d)), "the %s drive can be started and pushed" % d)
+	ok(au.engine_brand_of({"brand": "WarTech Arms x Corvane Systems"}) == "wartech", "a collaboration uses the first maker's engine")
+	ok(float(snd.SIZES.XL[0]) < float(snd.SIZES.S[0]) and float(snd.SIZES.XL[1]) > float(snd.SIZES.S[1]), "bigger classes sound lower and answer later")
 	g.S.hull_id = 0
-	au.tick(0.1)
-	ok(au.engine_brand == au.engine_profile(g.db.hull(0)).brand or not au.loops.has("engine_loop"), "the engine player carries your hull's maker")
+	snd.stop()
+	for i in range(60):
+		snd.fly(0.1)
+		snd.step(0.05)
+	ok(snd.drive == snd.drive_of(snd.brand()) and snd.lit >= 1.0, "your hull's own drive is running")
+	var idle: Dictionary = snd.mix()
+	for i in range(60):
+		snd.fly(1.0, true, 1.0)
+		snd.step(0.05)
+	var full: Dictionary = snd.mix()
+	ok(float(full.thrust[0]) > float(idle.thrust[0]) and float(full.boost[0]) > 0.9 and float(full.idle[1]) > float(idle.idle[1]), "loudness and pitch follow the throttle")
+	for i in range(60):
+		snd.step(0.05)
+	ok(snd.players.values().all(func(p): return not p.playing), "nobody at the stick: it dies away")
+	for part in ["gear", "ramp", "wings"]:
+		for k in ["heavy", "sharp", "soft"]:
+			ok(au.streams.has("part_%s_%s" % [part, k]), "a %s %s can be heard" % [k, part])
 	# combat music (the rest of it is test_score)
 	var wi := int(g.S.current)
 	var w: Dictionary = g.S.worlds[wi]
@@ -6567,8 +6666,6 @@ func test_audio_mix():
 	var total := 0
 	# (the music moved to the v0.80 score, with its own budget below)
 	var files: Array = ["sfx/purchase.wav", "sfx/panel.wav", "sfx/place.wav"]
-	for b in au.ENGINES:
-		files.append("sfx/engine_%s.wav" % b)
 	for z in au.ZONES:
 		files.append("ambience/%s.ogg" % str(au.ZONES[z].bed))
 		for a in au.ZONES[z].accents:
@@ -6579,6 +6676,11 @@ func test_audio_mix():
 			total += fa.get_length()
 			fa.close()
 	ok(total > 0 and total < 1500000, "the new audio stays under 1.5 MB (%d KB)" % (total / 1024))
+	var real := 0
+	for f in DirAccess.get_files_at("res://assets/sfx/real"):
+		if f.ends_with(".ogg"):
+			real += FileAccess.get_file_as_bytes("res://assets/sfx/real/" + f).size()
+	ok(real > 0 and real < 4500000, "engines, guns and moving parts stay under 4.5 MB (%d KB)" % (real / 1024))
 	# v0.80 score: long composed tracks, themes by place, a web budget
 	var mus := 0
 	var long_ok := true

@@ -851,10 +851,13 @@ func cycle_gun(d: int):
 	if n > 0:
 		st().gun = posmod(int(st().gun) + d, n)
 
+func medpen_price() -> float:
+	return MEDPEN_PRICE * g.bonds.deeds.medpen_k()
+
 func buy_medpen() -> bool:
-	if int(st().medpens) >= MEDPEN_MAX or float(g.S.credits) < MEDPEN_PRICE:
+	if int(st().medpens) >= MEDPEN_MAX or float(g.S.credits) < medpen_price():
 		return false
-	g.S.credits = float(g.S.credits) - MEDPEN_PRICE
+	g.S.credits = float(g.S.credits) - medpen_price()
 	st().medpens = int(st().medpens) + 1
 	return true
 

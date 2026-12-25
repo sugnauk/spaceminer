@@ -28,6 +28,27 @@ func ok(cond: bool, what: String):
 		failures.append(what)
 		printerr("FAIL: " + what)
 
+## For tests of guns, blades and grenades, which are about the weapon and not
+## the place: the site's furniture is cleared away and you stand at the left end
+## of its longest open stretch, two tiles free on either side.
+func open_floor(room):
+	room.solids.clear()
+	room.covers.clear()
+	var best := Vector2i(room.exit_p / room.T)
+	var most := -1
+	for q: Vector2i in room.tiles:
+		var free := 12
+		for y in range(-2, 3):
+			var n := 0
+			while n < free and room.tiles.has(q + Vector2i(n - 2, y)):
+				n += 1
+			free = n
+		if free > most:
+			most = free
+			best = q
+	room.player.p = (Vector2(best) + Vector2(0.5, 0.5)) * room.T
+	room.build_nav()
+
 func fresh():
 	# every suite starts from the same random sequence, so runs are repeatable.
 	# (g.time runs on: modules remember moments by it, so it can't go back)
@@ -122,6 +143,7 @@ const GROUPS := {
 	"giants": "res://src/tests/tests_giants.gd",
 	"museum": "res://src/tests/tests_museum.gd",
 	"harbour": "res://src/tests/tests_harbour.gd",
+	"line": "res://src/tests/tests_line.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
 	"hollow": "res://src/tests/tests_hollow.gd",
 	"relay": "res://src/tests/tests_relay.gd",

@@ -166,9 +166,6 @@ func _table():
 	if cup.cur().is_empty():         # it ended while you looked
 		return
 	var c := felt
-	var ft: Array = Look.felt(b.table.album.chosen("felt"))
-	c.draw_rect(Rect2(Vector2.ZERO, f), Color("#0b0e16"))
-	Look.bed(c, Rect2(3, 3, f.x - 6, f.y - 6), Color(ft[2]), Color(ft[3]), Color(ft[4]), b.glow_tex())
 	var cu: Dictionary = cup.cur()
 	var kind: Dictionary = Cup.KINDS[cu.kind]
 	Look.shout(c, Vector2(18, 33), str(kind.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Look.col("head"), k)

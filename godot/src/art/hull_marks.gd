@@ -30,6 +30,7 @@ const PLATES := [69, 76, 8]      # rust, iron, steel
 const FOAM := 60
 const WELD := 107
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const Refit := preload("res://src/core/refit.gd")
 
 var g
@@ -84,7 +85,7 @@ func ready(body: String) -> bool:
 	var s = JSON.parse_string(f.get_as_text())
 	if not (s is Dictionary) or not s.get("volume_atlas", false):
 		return false
-	var im: Image = (load(DIR + body + ".png") as Texture2D).get_image()
+	var im: Image = Packed.source(DIR + body + ".png")
 	if im == null or im.is_empty():
 		return false
 	if im.is_compressed():
@@ -107,8 +108,8 @@ func _take():
 		var q: Dictionary = src[job.body]
 		var im := Image.create_from_data(int(q.w) * (1 + int(q.d)), int(q.h), false, Image.FORMAT_RGBA8, job.out.px)
 		var m = made.get(job.body)
-		if m == null:
-			made[job.body] = {"sig": job.sig, "tex": ImageTexture.create_from_image(im)}
+		if m == null or Packed.on:
+			made[job.body] = {"sig": job.sig, "tex": Packed.of(im, int(q.w), int(q.h), int(q.d))}
 		else:
 			m.tex.update(im)
 			m.sig = job.sig

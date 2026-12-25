@@ -71,8 +71,9 @@ func ramp_rect() -> Rect2:
 
 ## comers: who is on the way in or out (world points: they open the stern);
 ## people: everybody about, for the inner doors; may: whether the stern may open
-## at all (never in space). at_once: no waiting (tests). play: a sound by name.
-func step(dt: float, comers: Array, people: Array, may := true, at_once := false, play := Callable()):
+## at all (never in space). at_once: no waiting (tests).
+## heard: called when it starts to move, with the seconds until it locks.
+func step(dt: float, comers: Array, people: Array, may := true, at_once := false, heard := Callable()):
 	t += dt
 	var ramp := ramp_rect()
 	var near := false
@@ -86,17 +87,13 @@ func step(dt: float, comers: Array, people: Array, may := true, at_once := false
 	var k0 := k
 	k = hold if hold >= 0.0 else (1.0 if want else 0.0) if at_once else move_toward(k, 1.0 if want else 0.0, dt / float(kit.time))
 	if not at_once:
-		if want != was and play.is_valid():
-			play.call("hangar_seal", -14.0)
+		if want != was and heard.is_valid():
+			heard.call(float(kit.time) * float(kit.get("hit", 0.94)))
 		if want and k0 < 0.02 and k >= 0.02:
 			_gas(0.55)
 		var hit := float(kit.get("hit", 0.94))
 		if want and k0 < hit and k >= hit:
-			if play.is_valid():
-				play.call("clamp", float(kit.get("loud", -10.0)))
 			_gas(0.35, 1.7 * T)
-		if not want and k0 > 0.0 and k <= 0.0 and play.is_valid():
-			play.call("clamp", -12.0)
 	for d in doors:
 		d.want = people.any(func(p): return absf(p.y - d.p.y) < IN_REACH and absf(p.x - d.p.x) < T * 1.3)
 		d.k = (1.0 if d.want else 0.0) if at_once else move_toward(d.k, 1.0 if d.want else 0.0, dt / IN_T)
