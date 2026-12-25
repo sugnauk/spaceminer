@@ -16,8 +16,8 @@
   "glow_r": 110,
   "glow": [
    [
-    227.9,
-    884.4
+    707.4,
+    698.6
    ]
   ]
  },
@@ -27,14 +27,14 @@
    990,
    840
   ],
-  "col": "#5ad7f0",
-  "dark": "#162a3a",
-  "motes": "#a8d4e0",
+  "col": "#c58cff",
+  "dark": "#241a3a",
+  "motes": "#cdb4f0",
   "drift": [
    -26,
    8
   ],
-  "glow_col": "#8ff0ff",
+  "glow_col": "#d9a8ff",
   "glow_r": 90,
   "glow": []
  },
@@ -60,5 +60,39 @@
     466.6
    ]
   ]
+ },
+ "kraken": {
+  "bar": [
+   96,
+   990,
+   840
+  ],
+  "col": "#5fe6c0",
+  "dark": "#16323a",
+  "motes": "#e4f6ff",
+  "drift": [
+   -70,
+   60
+  ],
+  "glow_col": "#8ff0ff",
+  "glow_r": 90,
+  "glow": []
+ },
+ "street": {
+  "bar": [
+   540,
+   990,
+   840
+  ],
+  "col": "#ff5fb4",
+  "dark": "#2c1636",
+  "motes": "#8fdcff",
+  "drift": [
+   -10,
+   150
+  ],
+  "glow_col": "#ff8fd0",
+  "glow_r": 90,
+  "glow": []
  }
 }

@@ -15,5 +15,9 @@ re-rendered whenever ships or planets change.
    also updates the list of screens in `godot/web/shell.html`.
 
 To add a loading screen, add a scene to `brand_scenes.py` and a function to `SCREENS` in `brand.py`.
+`tools/brand_cast.py` stands people in armour, animals, giants, space animals and ships in a scene. A
+giant's pose is kept in `poses/`; a new one is taken from the game by `godot/tools/pose_dump.gd`.
+Keep the title's corner free, and what matters above y 800: a wide phone shows only the top 880 and draws
+the progress bar under that.
 
 Names, factions and ships are our own. Never use other games' names or logos.
