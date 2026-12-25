@@ -21,7 +21,7 @@ SOUTH (-y) faces. Fine voxels (finer.py).
 | vx_ph_screens, _desk, _rack, _mess, _trolley, _laundry, _engine, _tank | furniture |
 | vx_ph_barricade, _drumfire, _sheet | what a riot leaves in the way |
 | vx_ph_hatch | the hole you cut to get in |
-| vx_ph_ship | all of it from space |
+| vx_ph_ship, vx_ph_wheel | all of it from space: the spine, and the wheel |
 """
 import os
 import random
@@ -847,13 +847,82 @@ def ship():
     return coarse(m)
 
 
+@model("wheel")
+def wheel():
+    """The second ship, nose to +x: a ring of cells round an open well, with the
+    watch post in the middle. Two units to a tile of the plan inside it."""
+    m = V.Model(244, 136, 56)
+    X, Y, Z = grid(m)
+    n = V.noise3(m.g.shape, 11, 19)
+    z0 = 26.0
+    cx = 4.0
+
+    def blob(x, y, rx, ry, rz, mat):
+        m.fill(((X - x) / rx) ** 2 + ((Y - y) / ry) ** 2 + ((Z - z0) / rz) ** 2 < 1, mat)
+
+    blob(-93, 0, 23, 24, 18, "opt_iron2")
+    for s in (-1, 1):                                             # fins, swept back
+        f = (Y * s > 12) & (Y * s < 46) & (X > -118 + (Y * s - 12) * 0.1) & (X < -84 - (Y * s - 12) * 0.62) & (np.abs(Z - z0) < 2.6)
+        m.fill(f, "opt_iron")
+        m.fill(f & (X > -88 - (Y * s - 12) * 0.62), "opt_yellow2")
+    m.fill((np.abs(X + 66) < 16) & (np.abs(Y) < 7) & (np.abs(Z - z0) < 9), "opt_iron")
+    d = (X - cx) / 2.0
+    h = 2 * (10 + 12 * np.sqrt(np.clip(1 - (d / 29.0) ** 2, 0, 1)))
+    ring = np.abs(d) < 27
+    lens = (((X - cx) / 72.0) ** 2 + (Y / 49.0) ** 2 < 1) & ~ring
+    # the yard at the bottom of the well, lit from below
+    m.fill(ring & (np.abs(Y) < h - 9) & (Z > 11) & (Z < 14), "dark")
+    m.fill(ring & (np.abs(Y) < h - 9) & (Z >= 13) & (Z < 14) & (np.mod(X, 12) < 2) & (np.mod(Y, 12) < 2), "window")
+    m.fill(lens & (np.abs(Z - z0) < 10), "opt_iron")
+    m.fill(lens & (np.abs(Y) < 16) & (np.abs(Z - z0) < 13) & (np.abs(d) < 33), "gunmetal2")
+    ay = np.abs(Y)
+    m.fill(ring & (ay > h - 11) & (ay < h + 1) & (np.abs(Z - z0) < 9), "opt_iron2")
+    m.fill(ring & (ay >= h) & (ay < h + 7) & (np.abs(Z - z0 - 1) < 12), "gunmetal")
+    m.fill(ring & (ay >= h + 1) & (ay < h + 7.6) & (Z > z0 + 1) & (Z < z0 + 5) & (np.mod(X - cx, 8) < 4) & (np.abs(d) > 2.5), "window")
+    m.fill(ring & (np.abs(ay - h + 5) < 1.2) & (Z > z0 + 8) & (Z < z0 + 10), "opt_yellow2")
+    for x in (-54, -30, 30, 54):                                  # frames over the ring
+        m.fill((np.abs(X - cx - x) < 1.6) & ring & (ay > h - 12) & (ay < h + 8.5) & (Z > z0) & (Z < z0 + 15), "steel2")
+    m.fill((np.abs(X - cx) < 5) & (ay > h - 11) & (ay < h + 8) & (np.abs(Z - z0) < 12) , "gunmetal2")
+    # bridges and catwalks over the well
+    m.fill(ring & (ay < 3.4) & (np.abs(Z - z0) < 3), "steel2")
+    m.fill((np.abs(X - cx) < 3) & (ay < h - 8) & (np.abs(Z - z0) < 3), "steel2")
+    # the watch post and its glass
+    cyl(m, (cx, 0, z0 - 6), 15, 22, "z", "opt_iron")
+    cyl(m, (cx, 0, z0 + 7), 11, 7, "z", "gunmetal2")
+    cyl(m, (cx, 0, z0 + 14), 9, 8, "z", "neon_cyan2")
+    cyl(m, (cx, 0, z0 + 19.5), 10, 3, "z", "gunmetal")
+    # the walks round the gates, outside the hull
+    m.bar((-88, -18, z0), (-62, -40, z0), 3, "pipe")
+    m.bar((-62, -40, z0), (-32, -57, z0), 3, "pipe")
+    m.bar((-32, -57, z0), (2, -57, z0), 3, "pipe")
+    m.bar((62, 26, z0), (76, 30, z0), 3, "pipe")
+    m.bar((76, 30, z0), (92, 16, z0), 3, "pipe")
+    # the bridge
+    m.fill((np.abs(X - 78) < 9) & (np.abs(Y) < 6) & (np.abs(Z - z0) < 7), "gunmetal2")
+    blob(95, 0, 18, 19, 14, "opt_iron")
+    m.fill((((X - 95) / 18.6) ** 2 + (Y / 19.6) ** 2 + ((Z - z0) / 14.6) ** 2 < 1) & (X > 101) & (np.abs(Z - z0 - 4) < 2.4), "window")
+    for y in (-13, 0, 13):                                        # engines, mostly cold
+        cyl(m, (-113, y, z0), 6, 12, "x", "gunmetal")
+        cyl(m, (-118, y, z0), 4.4, 4, "x", "furnace" if y == -13 else "soot")
+    g = m.g
+    m.fill((g == V.M["opt_iron"]) & (n > 0.62), "rusty")
+    m.fill((g == V.M["opt_iron2"]) & (n > 0.66), "rust_streak")
+    m.fill((g == V.M["opt_iron"]) & (n < 0.3), "gunmetal2")
+    m.fill((g == V.M["opt_iron2"]) & (np.mod(X, 17) < 0.8), "dark")
+    for x, y in ((-93, 0), (cx, 0), (cx, 46), (cx, -46), (cx - 58, 26), (cx + 58, -26), (107, 0)):
+        col = m.g[min(int((x + 122) * 2), m.g.shape[0] - 1), int((y + 68) * 2), :]
+        if np.any(col):
+            m.dot(x, y, np.max(np.nonzero(col)[0]) / 2.0 + 1, "lamp_red", 1.5)
+    return coarse(m)
+
+
 def main():
     args = sys.argv[1:]
     fast = "--fast" in args
     want = [a for a in args if not a.startswith("--")]
     for n in MODELS:
         if not want or any(n.startswith("vx_ph_" + w) or n.startswith(w) for w in want):
-            MODELS[n]().export(n, **({} if n.endswith("_ship") else {"blend": False, "preview": not fast}))
+            MODELS[n]().export(n, **({} if n.endswith(("_ship", "_wheel")) else {"blend": False, "preview": not fast}))
             print("built", n)
 
 

@@ -25,7 +25,7 @@ static func hoarfrost_town(m: Dictionary):
 	Bridges.bridge(m, "truss", [32, 63, 42, 64, 54, 65, 66, 67, 78, 69], 3)
 	road(m, [66, 67, 78, 69, 90, 69, 102, 72], 1.7)
 	road(m, [60, 24, 54, 34, 44, 44, 41, 50], 1.4)
-	road(m, [68, 66, 68, 56, 72, 45, 84, 41, 98, 40], 1.4)
+	road(m, [68, 66, 68, 56, 72, 45, 84, 41, 98, 40], 1.4, 3)
 	counters(m, [39, 59, 34, 72, 40, 52])
 	mark(m, "vx_om_gantry", 73, 33, Vector2.ZERO, 2.2)
 	mark(m, "vx_om_icesaw", 73, 33, Vector2.ZERO, 2.2, {"n": 3, "fps": 10.0, "order": 1.0, "light": "#9fd8ff", "r": 190.0, "high": 40.0, "e": 1.0})
@@ -220,7 +220,7 @@ static func coffer_land(m: Dictionary):
 	area(ring.call(1.4), 0.25, lv(m, 1))
 	area(ring.call(0.0), 0.25, wet(m, 0))
 	area(ring.call(-7.0), 0.25, flat(m, 2))
-	area(P([34, 33, 62, 33, 62, 46, 34, 46]), 0.2, flat(m, 3))        # the vault's own step
+	area(P([34, 33, 62, 33, 62, 44, 34, 44]), 0.2, flat(m, 3))        # the vault's own step
 	store(m, "suits", Vector2i(34, 50), 2, 0.4)
 
 static func coffer_town(m: Dictionary):
@@ -228,6 +228,7 @@ static func coffer_town(m: Dictionary):
 	Bridges.bridge(m, "brass", [84, 72, 79, 72, 74, 72, 66, 72], 2)
 	Bridges.bridge(m, "brass", [48, 72, 48, 80, 48, 90], 2)
 	Bridges.bridge(m, "brass", [28, 48, 20, 48, 9, 48], 2)
+	stair(m, 0, 46, 44, 2)
 	road(m, [68, 72, 48, 72, 30, 72, 28, 60, 28, 48, 48, 47.6, 68, 48, 68, 60, 68, 72], 1.6, -1, PLAZA)
 	road(m, [48, 48, 48, 42], 2.2, -1, PLAZA)
 	road(m, [92, 66, 93, 60, 104, 57, 122, 57], 1.8, -1, PLAZA)

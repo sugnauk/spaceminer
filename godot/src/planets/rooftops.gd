@@ -1,11 +1,14 @@
 extends "res://src/planets/high_place.gd"
 ## Rooftops (mission overhaul stage 4, Dec 2026; contract type "rooftop",
 ## scene mode "roofs"). A lift takes you up to the roofs of a capital's housing
-## blocks. A gang holds them. Eleven roofs on three levels, no two the same
-## shape, and two ways over to the last one:
+## blocks. A gang holds them. Two maps (`m.map`), each of eleven roofs, no two
+## the same shape, with two ways over to the last one:
 ##
-##   the quick way   planks, past the water tank, and a cable car with no cover
-##   the quiet way   planks along the low roofs and up the long fire stairs
+##   the terraces    (ROOFS) three rows. Planks, past the water tank, and a cable
+##                   car with no cover; or the low roofs and the long fire stairs
+##   the horseshoe   (HORSE) four levels climbing both sides of a deep court with
+##                   the gasholder and its searchlight in the middle. Up the
+##                   west side by stairs, or up the east side and over by cable car
 ##
 ## The gang doesn't know you're there: they see what is in front of them
 ## (warbase_raid.gd). Lookouts stand on the water towers with a searchlight and
@@ -52,6 +55,21 @@ const ROOFS := [
 const LINKS := [[0, 1, "plank", 0.5], [1, 2, "plank", 0.62], [2, 3, "plank", 0.5], [4, 5, "plank", 0.5], [5, 6, "plank", 0.5], [6, 7, "plank", 0.45], [8, 9, "plank", 0.5],
 	[4, 0, "stair", 0.35], [5, 1, "stair", 0.3], [7, 3, "stair", 0.62], [8, 4, "stair", 0.45], [9, 5, "stair", 0.4], [10, 7, "stair", 0.6]]
 const MASTS := [1, 3, 6, 8]
+const HORSE := [
+	["The lift head", 36, 62, 16, 13, 0, "oct", "tar", "start", 0],
+	["The wash lines", 12, 63, 15, 13, 0, "ell", "pave", "wash", 1],
+	["The west tower", 3, 43, 17, 14, 1, "cut", "tar", "tower", 2],
+	["The long gardens", 9, 23, 23, 13, 2, "notch", "pave", "garden", 2],
+	["The solar rows", 58, 62, 19, 14, 0, "notch", "metal", "solar", 2],
+	["The gasholder", 31, 41, 24, 16, 1, "oval", "metal", "tower", 2],
+	["The plant roof", 67, 43, 16, 14, 1, "ell2", "metal", "plant", 2],
+	["The bird lofts", 61, 23, 18, 13, 2, "oct", "tar", "loft", 1],
+	["The cisterns", 3, 4, 15, 13, 3, "cut", "metal", "tank", 1],
+	["The cable head", 69, 4, 15, 14, 3, "oval", "pave", "cable", 2],
+	["The landing", 24, 2, 26, 17, 3, "big", "tar", "last", 3]]
+const HORSE_LINKS := [[1, 0, "plank", 0.5], [0, 4, "plank", 0.5], [2, 5, "plank", 0.55], [5, 6, "plank", 0.45], [8, 10, "plank", 0.5],
+	[2, 1, "stair", 0.5], [5, 0, "stair", 0.4], [6, 4, "stair", 0.5], [3, 2, "stair", 0.4], [7, 6, "stair", 0.5], [8, 3, "stair", 0.5], [10, 3, "stair", 0.5], [9, 7, "stair", 0.5]]
+const HORSE_MASTS := [1, 4, 7, 8]
 
 var roofs: Array = []            # {name, r: Rect2i, z, shape, floor, kit, n, c}
 var flip := false
@@ -99,14 +117,14 @@ static func inside(shape: String, u: int, v: int, w: int, h: int) -> bool:
 
 func generate():
 	read_city()
-	mw = 86
-	mh = 60
+	mw = 88 if second() else 86
+	mh = 78 if second() else 60
 	flip = int(mission.seed) % 2 == 1
 	bs = {"name": "the lift", "hall": "#5a5160", "theme": "roofs", "posts": []}
 	vox.set_tint(RUST_SLOT, Color(str(bs.hall)))
 	gr = Grid.new(mw, mh)
 	var names: Array = []
-	for d in ROOFS:
+	for d in (HORSE if second() else ROOFS):
 		var r := Rect2i(fx_x(d[1], d[3]), d[2], d[3], d[4])
 		var z := float(d[5]) * LEVEL
 		for v in range(r.size.y):
@@ -116,7 +134,7 @@ func generate():
 		roofs.append({"name": str(d[0]), "r": r, "z": z, "kit": str(d[8]), "n": int(d[9]), "c": (Vector2(r.position) + Vector2(r.size) * 0.5) * T})
 		names.append(str(d[0]))
 		bs.posts.append([str(d[0]), int(d[9])])
-	for l in LINKS:
+	for l in (HORSE_LINKS if second() else LINKS):
 		if str(l[2]) == "plank":
 			_plank(l)
 		else:
@@ -379,8 +397,9 @@ func _landing(i: int):
 func _job():
 	if sv() == "jammers":
 		var cut: Array = mission.get("cut", [])
-		for k in range(MASTS.size()):
-			var i: int = MASTS[k]
+		var masts: Array = HORSE_MASTS if second() else MASTS
+		for k in range(masts.size()):
+			var i: int = masts[k]
 			var p := Vector2.INF
 			for tries in range(200):
 				var r: Rect2i = roofs[i].r

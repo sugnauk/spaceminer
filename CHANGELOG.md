@@ -2,6 +2,31 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.347.1 (2026-12-25)
+
+- The start menu shows again when your last save was made while landed on a planet. It was hidden behind a black screen.
+
+## v0.347.0 (2026-12-25)
+
+- Paths at the older planet outposts now have steps wherever they meet a cliff, so you no longer walk along a road and end up at a drop.
+- The prison ship, the refinery, the Vharr nest and the rooftops each have a second map. Every contract picks one of the two, and all their jobs can turn up on either.
+- Prison ship: four wings in a ring round an open well, with the watch post on an island in the middle.
+- Refinery: three terraces with one river of molten ore falling through them.
+- Vharr nest: tunnels that wind round and round to the heart.
+- Rooftops: two climbing rows of roofs facing each other across a deep court.
+- From space, the second prison ship, refinery and nest have hulls to match.
+- Refinery meltdown and sabotage jobs can always be finished: on some, the last control stood out of reach behind a railing.
+- The 13 places you visit in the stories each have ground of their own, drawn from what happens there: Redcut's benches, the mine head at Cold Shaft, the pirates' shelf between the lava at Jackdaw Landing, Shaw's stolen farms at Quittance and more.
+- Two new wrecks: the hunters' ship on its back at Stormbreak, and the overgrown ship at Choir Fall.
+- Barrow Hill and the Singing Relay stay the way you left them when their stories are over.
+
+## v0.346.0 (2026-12-25)
+
+- The last twenty planet outposts have towns of their own, so no two of the 56 share a plan any more.
+- Working towns on the frontier: a cement works, a bush airfield, peat cutters, growing tunnels, date and wool stations, a stone quarry, steam power, charcoal burners, chain smiths, a freight yard, a relay station, a vineyard, a washing camp, a night market and ice-road hauliers.
+- Vharr towns: dyers, rope makers, resin tappers and mushroom growers.
+- Main roads in these towns climb cliffs on proper staircases.
+
 ## v0.345.0 (2026-12-25)
 
 - Old Marlow, Tock, Sparrow, and Gus and Fern each have a story of their own once they trust you: three missions together, and a choice at the end that changes something for good.
