@@ -33,6 +33,8 @@ func fresh():
 	# (g.time runs on: modules remember moments by it, so it can't go back)
 	if g.scenes.in_mode():        # a site, deck or city a suite left open
 		g.scenes._unmount()
+	for k in g.needs.NEEDS:       # nobody starts a suite hungry
+		g.needs.put(k, 100.0)
 	seed(1234)
 	g.ground.rng.seed = 1234      # on-foot offers (and so derelict layouts) too
 	g.bosses.rng.seed = 4545      # named bosses: their contracts and drops

@@ -311,7 +311,7 @@ class Card extends PanelContainer:
 ## gauges, drawn straight onto any CanvasItem so nothing needs a texture.
 ## Kinds: laser, cannon, scatter, rail, distort, mining, missile, flare,
 ## cargo, fuel, drive; on foot (Suit HUD): health, armour, stamina, medpen,
-## food, grenade, melee, roll, light. Unknown kinds draw a plain diamond.
+## food, water, grenade, melee, roll, light. Unknown kinds draw a plain diamond.
 class Icons:
 	static func draw(ci: CanvasItem, kind: String, r: Rect2, col: Color):
 		var c := r.get_center()
@@ -396,6 +396,9 @@ class Icons:
 				ci.draw_line(c - ax * s * 0.1 - nx * s * 0.26, c - ax * s * 0.1 + nx * s * 0.26, Color(0, 0, 0, 0.5), w)
 				ci.draw_line(c + ax * s * 0.55, c + ax * s * 0.85, col, w * 1.4)
 				ci.draw_line(c + ax * s * 0.88 - nx * s * 0.28, c + ax * s * 0.88 + nx * s * 0.28, col.lightened(0.4), w * 1.4)
+			"water":
+				ci.draw_circle(c + Vector2(0, s * 0.25), s * 0.55, Color(col, 0.85))
+				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 0.9), c + Vector2(s * 0.48, 0), c + Vector2(-s * 0.48, 0)]), Color(col, 0.85))
 			"food":
 				ci.draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.8, 0), c + Vector2(s * 0.8, 0), c + Vector2(s * 0.45, s * 0.65), c + Vector2(-s * 0.45, s * 0.65)]), Color(col, 0.85))
 				ci.draw_line(c + Vector2(-s * 0.9, 0), c + Vector2(s * 0.9, 0), col.lightened(0.4), w * 1.2)

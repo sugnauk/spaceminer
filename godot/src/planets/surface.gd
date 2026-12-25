@@ -2233,6 +2233,7 @@ func use_kiosk(k: Dictionary):
 				return
 			g.S.credits = float(g.S.credits) - 30.0
 			player.hp = minf(g.personal.max_hp(), float(player.hp) + 25.0)
+			g.needs.fill({"food": 60.0, "water": 60.0})
 			g.notify("A hot meal at the galley (30 CR)", Color("#8fe07a"))
 		"sf_fuel":
 			g.S.fuel = g.fuel.cap()

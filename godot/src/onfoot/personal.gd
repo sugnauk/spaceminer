@@ -183,94 +183,91 @@ const RARITY_MULT := [1.0, 1.15, 1.32, 1.55]
 const RARITY_COL := ["#c8c8c8", "#4aa8ff", "#b06aff", "#ffcf4a"]
 ## Food (v0.25): a small fight buff on foot for a while: dmg (+gun
 ## damage), spd (+move speed), cut (less damage taken). Every meal also
-## patches up injuries (heal). Only the last meal counts. Shops stage 3:
-## food is stamina, not health (that's medpens): eating refills stam
-## stamina at once, and while fed your stamina fills higher and faster.
+## patches up injuries (heal). The last meal and the last drink count.
+## food and water: how much of your hunger and thirst it fills (needs.gd).
 const FOODS := {
-	"noodles": {"name": "Belt noodles", "price": 25, "stam": 40.0, "mins": 10.0, "heal": 30.0},
-	"skewers": {"name": "Grav-grill skewers", "price": 40, "stam": 50.0, "mins": 12.0, "dmg": 0.05},
-	"tea": {"name": "Spice tea", "price": 15, "stam": 20.0, "mins": 20.0, "cut": 0.03},
-	"coffee": {"name": "Long-haul coffee", "price": 20, "stam": 20.0, "mins": 15.0, "spd": 0.10},
-	"bun": {"name": "Hab-bakery bun", "price": 18, "stam": 30.0, "mins": 15.0, "heal": 20.0},
-	"hotpot": {"name": "Miner's hotpot", "price": 55, "stam": 90.0, "mins": 18.0, "cut": 0.04},
-	"ribs": {"name": "Smoked belt ribs", "price": 60, "stam": 70.0, "mins": 12.0, "dmg": 0.10},
-	"sour": {"name": "Void sour", "price": 40, "stam": 15.0, "mins": 8.0, "spd": 0.14, "cut": -0.05},
-	"ration": {"name": "Hot ration box", "price": 35, "stam": 75.0, "mins": 15.0, "cut": 0.05},
-	"burger": {"name": "Mass-driver burger", "price": 45, "stam": 60.0, "mins": 12.0, "dmg": 0.08},
-	"brew": {"name": "Slag-pit stout", "price": 30, "stam": 25.0, "mins": 10.0, "dmg": 0.12, "spd": -0.05},
-	"fizz": {"name": "Ion fizz", "price": 18, "stam": 20.0, "mins": 10.0, "spd": 0.08},
+	"noodles": {"name": "Belt noodles", "price": 25, "food": 40.0, "water": 25.0, "mins": 10.0, "heal": 30.0},
+	"skewers": {"name": "Grav-grill skewers", "price": 40, "food": 50.0, "mins": 12.0, "dmg": 0.05},
+	"tea": {"name": "Spice tea", "price": 15, "food": 0.0, "water": 65.0, "mins": 20.0, "cut": 0.03},
+	"coffee": {"name": "Long-haul coffee", "price": 20, "food": 0.0, "water": 65.0, "mins": 15.0, "spd": 0.10},
+	"bun": {"name": "Hab-bakery bun", "price": 18, "food": 30.0, "mins": 15.0, "heal": 20.0},
+	"hotpot": {"name": "Miner's hotpot", "price": 55, "food": 90.0, "water": 30.0, "mins": 18.0, "cut": 0.04},
+	"ribs": {"name": "Smoked belt ribs", "price": 60, "food": 70.0, "mins": 12.0, "dmg": 0.10},
+	"sour": {"name": "Void sour", "price": 40, "food": 0.0, "water": 40.0, "mins": 8.0, "spd": 0.14, "cut": -0.05},
+	"ration": {"name": "Hot ration box", "price": 35, "food": 75.0, "mins": 15.0, "cut": 0.05},
+	"burger": {"name": "Mass-driver burger", "price": 45, "food": 60.0, "mins": 12.0, "dmg": 0.08},
+	"brew": {"name": "Slag-pit stout", "price": 30, "food": 0.0, "water": 40.0, "mins": 10.0, "dmg": 0.12, "spd": -0.05},
+	"fizz": {"name": "Ion fizz", "price": 18, "food": 0.0, "water": 65.0, "mins": 10.0, "spd": 0.08},
 	# the first dish of each region (shop_items.gd REGION_MENU)
-	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "stam": 45.0, "mins": 30.0, "cut": 0.05},
-	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "stam": 75.0, "mins": 8.0, "heal": 100.0},
-	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "stam": 100.0, "mins": 15.0, "spd": 0.06},
-	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "stam": 55.0, "mins": 14.0, "dmg": 0.06},
+	"orbit_tea": {"name": "Concord orbit tea", "price": 60, "food": 25.0, "water": 80.0, "mins": 30.0, "cut": 0.05},
+	"scrap_stew": {"name": "Rustbanner scrap stew", "price": 20, "food": 75.0, "water": 30.0, "mins": 8.0, "heal": 100.0},
+	"hive_jelly": {"name": "Vharr hive jelly", "price": 90, "food": 100.0, "water": 25.0, "mins": 15.0, "spd": 0.06},
+	"port_dumplings": {"name": "Free-port dumplings", "price": 35, "food": 55.0, "water": 10.0, "mins": 14.0, "dmg": 0.06},
 	# sold in one region only (shop_items.gd REGION_MENU, models food_regions.py).
 	# Concord: effects that last
-	"star_cake": {"name": "Glazed star cake", "price": 55, "stam": 35.0, "mins": 26.0, "spd": 0.04},
-	"clear_broth": {"name": "Clear broth", "price": 45, "stam": 40.0, "mins": 28.0, "cut": 0.03},
-	"rice_box": {"name": "Garden rice box", "price": 60, "stam": 70.0, "mins": 24.0, "cut": 0.03},
-	"reef_fish": {"name": "Seared reef fish", "price": 70, "stam": 60.0, "mins": 24.0, "dmg": 0.05},
-	"herb_cutlet": {"name": "Herb cutlet", "price": 75, "stam": 65.0, "mins": 22.0, "dmg": 0.06},
-	"senate_spritz": {"name": "Senate spritz", "price": 45, "stam": 20.0, "mins": 22.0, "spd": 0.06},
-	"white_vermouth": {"name": "White vermouth", "price": 50, "stam": 15.0, "mins": 25.0, "cut": 0.04},
+	"star_cake": {"name": "Glazed star cake", "price": 55, "food": 35.0, "mins": 26.0, "spd": 0.04},
+	"clear_broth": {"name": "Clear broth", "price": 45, "food": 40.0, "water": 55.0, "mins": 28.0, "cut": 0.03},
+	"rice_box": {"name": "Garden rice box", "price": 60, "food": 70.0, "water": 10.0, "mins": 24.0, "cut": 0.03},
+	"reef_fish": {"name": "Seared reef fish", "price": 70, "food": 60.0, "mins": 24.0, "dmg": 0.05},
+	"herb_cutlet": {"name": "Herb cutlet", "price": 75, "food": 65.0, "mins": 22.0, "dmg": 0.06},
+	"senate_spritz": {"name": "Senate spritz", "price": 45, "food": 0.0, "water": 40.0, "mins": 22.0, "spd": 0.06},
+	"white_vermouth": {"name": "White vermouth", "price": 50, "food": 0.0, "water": 40.0, "mins": 25.0, "cut": 0.04},
 	# Rustbanner: cheap, filling, mends injuries
-	"boiler_tea": {"name": "Boiler tea", "price": 10, "stam": 25.0, "mins": 10.0, "heal": 70.0},
-	"slab_bread": {"name": "Slab bread", "price": 12, "stam": 45.0, "mins": 10.0, "heal": 80.0},
-	"bolt_dumplings": {"name": "Bolt dumplings", "price": 20, "stam": 60.0, "mins": 9.0, "heal": 90.0},
-	"furnace_sausage": {"name": "Furnace sausage", "price": 25, "stam": 70.0, "mins": 9.0, "heal": 90.0, "dmg": 0.05},
-	"clan_roast": {"name": "Clan roast", "price": 35, "stam": 85.0, "mins": 10.0, "heal": 100.0, "dmg": 0.06},
-	"coolant_shot": {"name": "Coolant shot", "price": 12, "stam": 15.0, "mins": 8.0, "spd": 0.12, "cut": -0.05},
-	"banner_ale": {"name": "Banner ale", "price": 15, "stam": 30.0, "mins": 9.0, "dmg": 0.08, "spd": -0.04},
-	# Vharr: stamina and speed
-	"resin_nectar": {"name": "Resin nectar", "price": 45, "stam": 60.0, "mins": 14.0, "spd": 0.05},
-	"spore_puffs": {"name": "Spore puffs", "price": 40, "stam": 70.0, "mins": 12.0, "spd": 0.04},
-	"tendril_soup": {"name": "Tendril soup", "price": 65, "stam": 90.0, "mins": 14.0, "spd": 0.04},
-	"charred_carapace": {"name": "Charred carapace", "price": 80, "stam": 95.0, "mins": 13.0, "cut": 0.03},
-	"amber_grubs": {"name": "Amber grubs", "price": 55, "stam": 80.0, "mins": 12.0, "spd": 0.06},
-	"glow_sap": {"name": "Glow sap", "price": 50, "stam": 45.0, "mins": 10.0, "spd": 0.12},
-	"brood_bitters": {"name": "Brood bitters", "price": 50, "stam": 40.0, "mins": 10.0, "spd": 0.08, "dmg": 0.04},
+	"boiler_tea": {"name": "Boiler tea", "price": 10, "food": 0.0, "water": 65.0, "mins": 10.0, "heal": 70.0},
+	"slab_bread": {"name": "Slab bread", "price": 12, "food": 45.0, "mins": 10.0, "heal": 80.0},
+	"bolt_dumplings": {"name": "Bolt dumplings", "price": 20, "food": 60.0, "mins": 9.0, "heal": 90.0},
+	"furnace_sausage": {"name": "Furnace sausage", "price": 25, "food": 70.0, "mins": 9.0, "heal": 90.0, "dmg": 0.05},
+	"clan_roast": {"name": "Clan roast", "price": 35, "food": 85.0, "mins": 10.0, "heal": 100.0, "dmg": 0.06},
+	"coolant_shot": {"name": "Coolant shot", "price": 12, "food": 0.0, "water": 40.0, "mins": 8.0, "spd": 0.12, "cut": -0.05},
+	"banner_ale": {"name": "Banner ale", "price": 15, "food": 0.0, "water": 40.0, "mins": 9.0, "dmg": 0.08, "spd": -0.04},
+	# Vharr: filling, and speed
+	"resin_nectar": {"name": "Resin nectar", "price": 45, "food": 40.0, "water": 80.0, "mins": 14.0, "spd": 0.05},
+	"spore_puffs": {"name": "Spore puffs", "price": 40, "food": 70.0, "mins": 12.0, "spd": 0.04},
+	"tendril_soup": {"name": "Tendril soup", "price": 65, "food": 90.0, "water": 40.0, "mins": 14.0, "spd": 0.04},
+	"charred_carapace": {"name": "Charred carapace", "price": 80, "food": 95.0, "mins": 13.0, "cut": 0.03},
+	"amber_grubs": {"name": "Amber grubs", "price": 55, "food": 80.0, "mins": 12.0, "spd": 0.06},
+	"glow_sap": {"name": "Glow sap", "price": 50, "food": 25.0, "water": 65.0, "mins": 10.0, "spd": 0.12},
+	"brood_bitters": {"name": "Brood bitters", "price": 50, "food": 20.0, "water": 40.0, "mins": 10.0, "spd": 0.08, "dmg": 0.04},
 	# free ports: harder hits
-	"gilded_mocha": {"name": "Gilded mocha", "price": 45, "stam": 25.0, "mins": 15.0, "dmg": 0.05},
-	"honey_twist": {"name": "Honey twist", "price": 35, "stam": 35.0, "mins": 14.0, "dmg": 0.04},
-	"saffron_noodles": {"name": "Saffron noodles", "price": 45, "stam": 60.0, "mins": 13.0, "dmg": 0.07},
-	"lantern_crab": {"name": "Lantern crab", "price": 65, "stam": 70.0, "mins": 12.0, "dmg": 0.1},
-	"spiced_kebab": {"name": "Spiced kebab", "price": 45, "stam": 60.0, "mins": 12.0, "dmg": 0.09},
-	"gamblers_fizz": {"name": "Gambler's fizz", "price": 40, "stam": 15.0, "mins": 8.0, "dmg": 0.12, "cut": -0.05},
-	"gold_rum": {"name": "Gold rum", "price": 50, "stam": 25.0, "mins": 10.0, "dmg": 0.12, "spd": -0.04},
+	"gilded_mocha": {"name": "Gilded mocha", "price": 45, "food": 0.0, "water": 65.0, "mins": 15.0, "dmg": 0.05},
+	"honey_twist": {"name": "Honey twist", "price": 35, "food": 35.0, "mins": 14.0, "dmg": 0.04},
+	"saffron_noodles": {"name": "Saffron noodles", "price": 45, "food": 60.0, "water": 20.0, "mins": 13.0, "dmg": 0.07},
+	"lantern_crab": {"name": "Lantern crab", "price": 65, "food": 70.0, "mins": 12.0, "dmg": 0.1},
+	"spiced_kebab": {"name": "Spiced kebab", "price": 45, "food": 60.0, "mins": 12.0, "dmg": 0.09},
+	"gamblers_fizz": {"name": "Gambler's fizz", "price": 40, "food": 0.0, "water": 40.0, "mins": 8.0, "dmg": 0.12, "cut": -0.05},
+	"gold_rum": {"name": "Gold rum", "price": 50, "food": 0.0, "water": 40.0, "mins": 10.0, "dmg": 0.12, "spd": -0.04},
 	# the Oruun kitchen (oruun_quarter.gd): long, gentle meals
-	"chime_bowl": {"name": "Chime-fruit bowl", "price": 45, "stam": 60.0, "mins": 25.0, "local": true, "spd": 0.05, "cut": 0.02},
-	"lownote_broth": {"name": "Low-note broth", "price": 55, "stam": 85.0, "mins": 25.0, "local": true, "cut": 0.05},
+	"chime_bowl": {"name": "Chime-fruit bowl", "price": 45, "food": 60.0, "water": 30.0, "mins": 25.0, "local": true, "spd": 0.05, "cut": 0.02},
+	"lownote_broth": {"name": "Low-note broth", "price": 55, "food": 85.0, "water": 40.0, "mins": 25.0, "local": true, "cut": 0.05},
 	# only off the stalls of a festival (stations/festivals.gd DISHES)
-	"bell_cakes": {"name": "Bell cakes", "price": 60, "stam": 70.0, "mins": 30.0, "local": true, "spd": 0.08, "cut": 0.04},
-	"hush_tea": {"name": "Hush tea", "price": 45, "stam": 40.0, "mins": 30.0, "local": true, "cut": 0.08},
-	"petal_tart": {"name": "Petal tart", "price": 60, "stam": 80.0, "mins": 30.0, "local": true, "heal": 100.0, "cut": 0.04},
-	"nectar_cup": {"name": "Nectar cup", "price": 45, "stam": 45.0, "mins": 30.0, "local": true, "dmg": 0.08},
-	"sunroot_cakes": {"name": "Sunroot cakes", "price": 30, "stam": 50.0, "mins": 20.0, "local": true, "dmg": 0.05},
+	"bell_cakes": {"name": "Bell cakes", "price": 60, "food": 70.0, "mins": 30.0, "local": true, "spd": 0.08, "cut": 0.04},
+	"hush_tea": {"name": "Hush tea", "price": 45, "food": 20.0, "water": 80.0, "mins": 30.0, "local": true, "cut": 0.08},
+	"petal_tart": {"name": "Petal tart", "price": 60, "food": 80.0, "water": 10.0, "mins": 30.0, "local": true, "heal": 100.0, "cut": 0.04},
+	"nectar_cup": {"name": "Nectar cup", "price": 45, "food": 25.0, "water": 80.0, "mins": 30.0, "local": true, "dmg": 0.08},
+	"sunroot_cakes": {"name": "Sunroot cakes", "price": 30, "food": 50.0, "mins": 20.0, "local": true, "dmg": 0.05},
 	# v0.25: grown in your base's hydroponics garden, never sold
-	"greens": {"name": "Base-grown greens", "price": 0, "stam": 30.0, "mins": 15.0, "local": true},
+	"greens": {"name": "Base-grown greens", "price": 0, "food": 30.0, "water": 15.0, "mins": 15.0, "local": true},
 	# v0.26 galley meals: cooked from food packs (crafting.gd), never sold.
 	# Stronger and longer than anything off a stall, and they mix buffs.
-	"stirfry": {"name": "Garden stir-fry", "price": 0, "stam": 75.0, "mins": 30.0, "local": true, "meal": true, "heal": 50.0, "cut": 0.06},
-	"powerbowl": {"name": "Spacer's power bowl", "price": 0, "stam": 60.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.10, "spd": 0.08},
-	"habstew": {"name": "Hab stew", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "heal": 60.0, "cut": 0.10},
-	"navbreakfast": {"name": "Navigator's breakfast", "price": 0, "stam": 50.0, "mins": 35.0, "local": true, "meal": true, "spd": 0.15},
-	"brawler": {"name": "Brawler's feast", "price": 0, "stam": 100.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.15},
+	"stirfry": {"name": "Garden stir-fry", "price": 0, "food": 75.0, "water": 15.0, "mins": 30.0, "local": true, "meal": true, "heal": 50.0, "cut": 0.06},
+	"powerbowl": {"name": "Spacer's power bowl", "price": 0, "food": 60.0, "water": 20.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.10, "spd": 0.08},
+	"habstew": {"name": "Hab stew", "price": 0, "food": 100.0, "water": 40.0, "mins": 40.0, "local": true, "meal": true, "heal": 60.0, "cut": 0.10},
+	"navbreakfast": {"name": "Navigator's breakfast", "price": 0, "food": 50.0, "water": 40.0, "mins": 35.0, "local": true, "meal": true, "spd": 0.15},
+	"brawler": {"name": "Brawler's feast", "price": 0, "food": 100.0, "mins": 30.0, "local": true, "meal": true, "dmg": 0.15},
 	# ... from game meat (src/planets/hunting.gd)
-	"huntroast": {"name": "Hunter's roast", "price": 0, "stam": 100.0, "mins": 40.0, "local": true, "meal": true, "dmg": 0.12, "heal": 50.0},
-	"gamestew": {"name": "Trapper's stew", "price": 0, "stam": 90.0, "mins": 45.0, "local": true, "meal": true, "cut": 0.08, "spd": 0.06},
+	"huntroast": {"name": "Hunter's roast", "price": 0, "food": 100.0, "mins": 40.0, "local": true, "meal": true, "dmg": 0.12, "heal": 50.0},
+	"gamestew": {"name": "Trapper's stew", "price": 0, "food": 90.0, "water": 35.0, "mins": 45.0, "local": true, "meal": true, "cut": 0.08, "spd": 0.06},
 }
-## Shops stage 3: stamina on foot. Sprinting and dodge rolls spend it and
-## it comes back on its own: to STAMINA_MAX and quickly while you're fed,
-## only to STAMINA_HUNGRY and slowly when you're not. Eat from your pouch
-## on the go (the eat key) to refill it.
+## Stamina on foot is for dodge rolls and sprinting. It comes back on its
+## own, faster on a stim (boosts.gd stam_rate) and slower when you're short
+## of food or water (needs.gd). Eating never refills it.
 const STAMINA_MAX := 100.0
-const STAMINA_HUNGRY := 60.0
-const STAMINA_REGEN := 14.0       # per second, fed
-const STAMINA_REGEN_HUNGRY := 6.0
+const STAMINA_REGEN := 14.0       # per second, fed and watered
 const STAMINA_DELAY := 0.9        # s after spending before it comes back
 const SPRINT_MULT := 1.45
 const SPRINT_DRAIN := 20.0        # per second
 const ROLL_STAMINA := 22.0
+const SERVE_AT := 60.0            # hunger or thirst at which a stall serves you a second helping
 const MEDPEN_PRICE := 120
 const MEDPEN_MAX := 5
 const MEDPEN_HEAL := 60.0
@@ -295,7 +292,7 @@ func store_default() -> Dictionary:
 	return {"look": {"head": "round", "skin": 1, "hair": "crop", "hair_col": 1, "suit_col": 8, "helmet": "classic", "helmet_col": 0, "torso": "", "torso_col": 9,
 			"legs": "", "pack": "", "eyes": "dark", "brow": "heavy", "beard": "", "mark": "", "extra": "", "bare": false},
 		"owned": {"hair": ["", "buzz", "crop"], "helmet": ["", "classic", "dome"], "torso": [""], "legs": [""], "pack": [""]},
-		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "grenades": 2, "fed": 0.0, "fed_key": "", "carry": []}
+		"guns": [{"key": "pistol", "r": 0}], "gun": 0, "stowed": [], "medpens": 2, "grenades": 2, "fed": 0.0, "fed_key": "", "sip": 0.0, "sip_key": "", "hunger": 100.0, "thirst": 100.0, "carry": []}
 
 ## v0.28: older saves get the spacer's helmet, and wear it if they had no
 ## helmet on (the bare head was the default look before).
@@ -446,7 +443,7 @@ func grenade_max() -> int:
 	return GRENADE_MAX + int(perk("nades"))
 
 func medpen_heal() -> float:
-	return MEDPEN_HEAL * (1.0 + perk("heal"))
+	return MEDPEN_HEAL * (1.0 + perk("heal")) * g.needs.strength()
 
 ## A worn or stored piece's class (0 light, 1 medium, 2 heavy). Clothes,
 ## the flight suit and cosmetic helmets count as light.
@@ -685,11 +682,25 @@ func pack_slots() -> int:
 		n += Sprig.SLOTS                 # its basket
 	return n
 
-## The buff your last meal gives while it lasts (dmg, spd or cut), else 0.
+## The buff your last meal and your last drink give while they last (dmg,
+## spd or cut), else 0.
 func food_buff(stat: String) -> float:
-	if float(st().fed) <= 0.0:
-		return 0.0
-	return float(FOODS.get(str(st().get("fed_key", "")), {}).get(stat, 0.0))
+	var n := 0.0
+	for w in ["fed", "sip"]:
+		if float(st().get(w, 0.0)) > 0.0:
+			n += float(FOODS.get(str(st().get(w + "_key", "")), {}).get(stat, 0.0))
+	return n
+
+## A drink fills more thirst than hunger.
+static func is_drink(key: String) -> bool:
+	var f: Dictionary = FOODS.get(key, {})
+	return float(f.get("water", 0.0)) > float(f.get("food", 0.0))
+
+## Whether a stall serves it to you now (else it is packed to take away):
+## its buff isn't running, or you need what it fills.
+func wants(key: String) -> bool:
+	var drink := is_drink(key)
+	return float(st().get("sip" if drink else "fed", 0.0)) <= 0.0 or g.needs.value("thirst" if drink else "hunger") <= SERVE_AT
 
 ## What a running stim adds (boosts.gd), else 0.
 func boost(stat: String) -> float:
@@ -699,36 +710,45 @@ func boost(stat: String) -> float:
 func dmg_mult() -> float:
 	return 1.0 + food_buff("dmg") + boost("dmg")
 
-## A dish's effect as a short line: "+40 stamina, +10% speed".
+## What a dish mends when it doesn't say (heal).
+static func mends(f: Dictionary) -> float:
+	return float(f.get("heal", maxf(float(f.get("food", 0.0)), float(f.get("water", 0.0)) * 0.3)))
+
+## A dish's effect as a short line: "+40 food, +25 water, +10% speed".
 static func food_text(f: Dictionary) -> String:
-	var parts: Array = ["+%d stamina" % int(f.get("stam", 0))]
+	var parts: Array = []
+	for w in ["food", "water"]:
+		if float(f.get(w, 0.0)) > 0.0:
+			parts.append("+%d %s" % [int(f[w]), w])
 	if float(f.get("dmg", 0.0)) != 0.0:
 		parts.append("%+d%% gun damage" % int(round(float(f.dmg) * 100.0)))
 	if float(f.get("spd", 0.0)) != 0.0:
 		parts.append("%+d%% speed" % int(round(float(f.spd) * 100.0)))
 	if float(f.get("cut", 0.0)) != 0.0:
 		parts.append("%d%% %s damage taken" % [absi(int(round(float(f.cut) * 100.0))), "less" if float(f.cut) > 0.0 else "more"])
-	if float(f.get("heal", 0.0)) > float(f.get("stam", 0.0)):
+	if float(f.get("heal", 0.0)) > float(f.get("food", 0.0)):
 		parts.append("mends injuries")
 	return ", ".join(parts)
 
-## Eat a dish now: its buff for its minutes (a scene on foot refills your
-## stamina by its stam); patches injuries.
+## Eat or drink it now: it fills you up, gives its buff for its minutes and
+## patches injuries.
 func apply_food(key: String):
 	var f: Dictionary = FOODS.get(key, {})
-	st().fed = float(f.get("mins", 0.0)) * 60.0
-	st()["fed_key"] = key
+	var w := "sip" if is_drink(key) else "fed"
+	st()[w] = float(f.get("mins", 0.0)) * 60.0
+	st()[w + "_key"] = key
+	g.needs.fill(f)
 	st().erase("fed_hp")
 	var rl = g.get("roles")
 	if rl != null and rl.has_method("injury") and rl.injury() > 0.0:
-		rl.set_injury(rl.injury() - float(f.get("heal", float(f.get("stam", 0.0)))))
+		rl.set_injury(rl.injury() - mends(f))
 
-## Stamina fills to this while fed, less when not.
 func stamina_cap() -> float:
-	return (STAMINA_MAX if float(st().get("fed", 0.0)) > 0.0 else STAMINA_HUNGRY) * (1.0 + perk("stam"))
+	return STAMINA_MAX * (1.0 + perk("stam"))
 
+## Per second. Armour perks and stims raise it, hunger and thirst lower it.
 func stamina_regen() -> float:
-	return (STAMINA_REGEN if float(st().get("fed", 0.0)) > 0.0 else STAMINA_REGEN_HUNGRY) * (1.0 + perk("stam_rate")) * (1.0 + boost("stam_rate"))
+	return STAMINA_REGEN * (1.0 + perk("stam_rate")) * (1.0 + boost("stam_rate")) * g.needs.strength()
 
 func max_shield() -> float:
 	return float(info("helmet", str(look().get("helmet", ""))).get("shield", 0.0)) * (1.0 + perk("shield"))
@@ -860,6 +880,9 @@ func eat(key: String) -> bool:
 func step(dt: float):
 	if float(st().fed) > 0.0:
 		st().fed = maxf(0.0, float(st().fed) - dt)
+	if float(st().get("sip", 0.0)) > 0.0:
+		st()["sip"] = maxf(0.0, float(st().sip) - dt)
+	g.needs.step(dt)
 
 # --------------------------------------------------------------- drawing
 

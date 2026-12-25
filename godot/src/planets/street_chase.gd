@@ -3,8 +3,8 @@ extends RefCounted
 ## of the market canyon and bolts when you come close, zigzagging down its
 ## levels to a ride out of town: a boat at the jetty, a car on the south
 ## street, or a ship on a pad ("ship"). They run a little faster than you
-## walk and slower than you sprint, so your stamina decides it, with food
-## and stims behind it. They pull stalls down behind them; you can jump the
+## walk and slower than you sprint, so your stamina decides it, with
+## stims behind it. They pull stalls down behind them; you can jump the
 ## worst of it (roll), and drop off a terrace where that cuts a corner.
 ## Catch up and tackle them (interact or strike): brought in alive and
 ## unhurt pays more.
