@@ -567,7 +567,7 @@ func test_outposts():
 const Flagship := preload("res://src/planets/flagship.gd")
 
 func test_outpost_map():
-	for key in ["outpost_scoria"] + Towns.TOWNS.keys():
+	for key in ["outpost_tailings"] + Towns.TOWNS.keys():
 		var s: Dictionary = g.sites.site(key)
 		var m: Dictionary = Gen.generate(s)
 		var shops: Array = (m.kiosks as Array).filter(func(k): return str(k.kind) == "sf_shop")
@@ -688,10 +688,10 @@ func test_outpost_shops():
 
 ## The flagship stores of an outpost on foot (flagship.gd).
 func test_outpost_stores():
-	var s: Dictionary = g.sites.site("outpost_scoria")
+	var s: Dictionary = g.sites.site("outpost_tailings")
 	g.S.current = g.sites.planet_of(s)
 	g.S.credits = 5e7
-	g.sites.enter("outpost_scoria")
+	g.sites.enter("outpost_tailings")
 	var sc = g.sites.scene()
 	ok(sc != null and sc.store != null and sc.store.ships.size() == 2 and sc.store.staff.size() == 19 and sc.store.halls.sitters.size() > 12, "two full-size ships in the yard, staff in every store and people at the tables (%d, %d)" % [sc.store.staff.size() if sc != null and sc.store != null else 0, sc.store.halls.sitters.size() if sc != null and sc.store != null else 0])
 	if sc == null or sc.store == null:
@@ -770,7 +770,7 @@ func test_outpost_town():
 					if absf(Gen.elev(m, c) - Gen.elev(m, a)) > 0.4 or [Vector2(9, 0), Vector2(-9, 0), Vector2(0, 5), Vector2(0, -5)].any(func(d): return absf(Gen.elev(m, c + d) - Gen.elev(m, c)) > 0.6):
 						stuck = str(c / Gen.T)
 			ok(stuck == "", "%s: you can walk over its bridge %s" % [key, stuck])
-		if key == "outpost_driftbone" or str(Towns.TOWNS[key].in) in ["works"]:       # roads take steps wherever they meet a cliff
+		if key == "outpost_driftbone" or str(Towns.TOWNS[key].in) in ["works", "makers"]:       # roads take steps wherever they meet a cliff
 			var over := 0
 			for y in range(9, Gen.H - 5):
 				for x in range(5, Gen.W - 5):

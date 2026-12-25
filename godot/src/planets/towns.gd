@@ -100,6 +100,20 @@ const TOWNS := {
 		"about": "A date plantation, every row with its own water, and a packing house in the shade of its arches."},
 	"outpost_tongs": {"in": "works", "size": Vector2i(132, 104), "stores": ["food", "yard"],
 		"about": "A wool station. The woolbacks come in off the badlands to be shorn, and the bales go out on the next ship."},
+	"outpost_scoria": {"in": "makers", "size": Vector2i(130, 106), "stores": ["suits", "yard"],
+		"about": "A quarry town. Half the hill has been cut into blocks and sent away, and the saw starts at six."},
+	"outpost_emberlode": {"in": "makers", "size": Vector2i(130, 106), "stores": ["suits", "food"],
+		"about": "Hot ground, seven deep wells and two turbines. What heat is left over goes to the glasshouses."},
+	"outpost_soot": {"in": "makers", "size": Vector2i(128, 106), "stores": ["suits"],
+		"about": "Charcoal burners. Somebody sits up with the clamps every night, because one that flares is a month's work gone."},
+	"outpost_weld": {"in": "makers", "size": Vector2i(130, 106), "stores": ["arms", "food"],
+		"about": "Chain and anchors for every hull too poor to have better. The hammer can be heard from orbit, they say."},
+	"outpost_hullmark": {"in": "makers", "size": Vector2i(130, 106), "stores": ["suits", "food"],
+		"about": "A freight yard in the snow. The crane never stops, and neither do the arguments at the weighbridge."},
+	"outpost_echo": {"in": "makers", "size": Vector2i(130, 106), "stores": ["suits", "yard"],
+		"about": "Three red and white towers and a hall of humming racks. Every call for three systems goes through here."},
+	"outpost_shard": {"in": "makers", "size": Vector2i(130, 110), "stores": ["arms", "food"],
+		"about": "A vineyard on long shelves that face the light. The press house bell means lunch, and nothing else."},
 }
 ## What roads and yards are laid with (shaders/yard_stone.gdshaderinc): kind (1 raked gravel with
 ## edging stones, 2 cobbles, 3 bricks laid zigzag, 4 boards, 5 basalt columns, 6 hull plates,
@@ -150,6 +164,13 @@ const PAVES := {
 	"null": [13, 117, 118, 119, 135],
 	"payday": [3, 148, 149, 140, 124],
 	"tongs": [1, 152, 69, 153, 125],
+	"scoria": [2, 128, 36, 106, 135],
+	"emberlode": [7, 45, 69, 56, 135],
+	"soot": [10, 141, 153, 142, 95],
+	"weld": [3, 5, 77, 76, 135],
+	"hullmark": [13, 129, 119, 128, 117],
+	"echo": [9, 168, 195, 60, 201],
+	"shard": [2, 148, 149, 60, 127],
 }
 const ALL := ["arms", "yard", "suits", "food"]
 const NAMES := {"arms": "a gun hall", "yard": "a ship yard", "suits": "an armour hall", "food": "a food hall"}

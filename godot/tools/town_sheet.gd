@@ -22,7 +22,7 @@ func _run(g):
 	g.S = g.new_state(true)
 	g.rebuild_all()
 	var cols := {1: Color(0.75, 0.6, 0.35), 2: Color(0.9, 0.8, 0.1), 3: Color(0.6, 0.62, 0.68), 6: Color(0.85, 0.45, 0.15), 8: Color(0.2, 0.2, 0.3), 9: Color(0.5, 0.5, 0.75)}
-	for key in Towns.TOWNS.keys() + (["outpost_scoria"] if a.size() > 1 and "scoria" in a[1] else []):
+	for key in Towns.TOWNS:
 		var nm: String = str(key).trim_prefix("outpost_")
 		if a.size() > 1 and not nm in a[1].split(","):
 			continue
