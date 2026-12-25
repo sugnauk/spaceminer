@@ -511,6 +511,15 @@ func test_pod_rescue():
 	_pod()
 	secs = _drift(60.0)
 	ok(not ep.on() and secs < 33.0, "pod: the beacon calls by itself (%.1f s)" % secs)
+	# a ship already flying here stops for you, and its agent is told where that was
+	_pod()
+	var ag := {"id": 987654, "role": "courier", "model": "vx_ship_sparrow", "sc": 0.7, "leg": {"k": "dock", "wi": int(g.S.current), "t": 0.0, "dur": 1.0}, "plan": []}
+	g.traffic.by_id[987654] = ag
+	ep.pod.call = 0.0
+	ep.pod.ship = ep._hail(ag, "A passing courier", "vx_ship_sparrow", ep.pod.p + Vector2(900, 0), -1)
+	secs = _drift(60.0)
+	ok(not ep.on() and str(g.losses.st().last.how).contains("passing courier") and ag.has("at") and str(ag.leg.k) == "engaged", "pod: a passing ship stops for you")
+	g.traffic.by_id.erase(987654)
 	# close to the station you drift in
 	_pod()
 	ep.pod.p = Vector2(0, 40)

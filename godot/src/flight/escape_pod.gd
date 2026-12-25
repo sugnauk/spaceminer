@@ -222,7 +222,7 @@ func _hail(a: Dictionary, called: String, model: String, p: Vector2, i: int) -> 
 	if not a.is_empty():
 		a.leg = {"k": "engaged", "wi": int(g.S.current), "t": 0.0, "dur": 60.0}
 		a.plan = []
-	return {"kind": "friend", "name": called, "model": model, "p": p, "left": maxf(4.0, p.distance_to(pod.p) / FRIEND_V), "a": p.direction_to(pod.p).angle(), "i": i, "sc": float(a.get("sc", 0.9))}
+	return {"kind": "friend", "name": called, "model": model, "p": p, "left": maxf(4.0, p.distance_to(pod.p) / FRIEND_V), "a": p.direction_to(pod.p).angle(), "i": i, "id": int(a.get("id", -1)), "sc": float(a.get("sc", 0.9))}
 
 func _step_ship(dt: float):
 	var s: Dictionary = pod.ship
@@ -336,6 +336,9 @@ func _end(how: String):
 	var d := pod
 	_let_go()
 	pod = {}
+	var ag: Dictionary = g.traffic.agent(int(d.ship.get("id", -1)))
+	if not ag.is_empty():
+		ag["at"] = d.ship.p          # a captain flies on from here (galaxy/captains.gd)
 	var box: Dictionary = d.box
 	if how == "stripped" and not d.out and not go_back:
 		how = "kept"
