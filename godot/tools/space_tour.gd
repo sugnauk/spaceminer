@@ -2,7 +2,8 @@ extends SceneTree
 ## Dev tool: stations, bases and planets as flown past in space, several
 ## views in one run. Run under xvfb-run.
 ##   godot --path godot -s res://tools/space_tour.gd -- out_dir [names] [hud]
-## names: comma list from SPOTS (default all).
+## names: comma list from SPOTS (default all), or tower:<system key> for any
+## station's tower close by.
 
 ## name -> [system key ("" = home, "#<n>" = system n), anchor ("exchange", "dock<i>", "base", "den", "planet", a mothership's or war base's id), offset, zoom]
 const SPOTS := {
@@ -136,13 +137,16 @@ func place(spot: Array) -> bool:
 					s.p += (s.p - job.site).normalized() * 3000.0
 				wait = 44                      # the tug takes its time
 		p = job.site
-	elif what == "exchange" or what.begins_with("dock"):
+	elif what in ["exchange", "tower"] or what.begins_with("dock"):
 		var sp: Array = g.exchange.spots(wi)
 		if sp.is_empty():
 			print("no exchange at ", spot[0])
 			return false
 		p = sp[0]
-		if what != "exchange":
+		if what == "tower":
+			var t: Array = g.exchange.Shapes.SHAPES[g.exchange.shape(wi)].tower
+			p += Vector2(t[0], t[1])
+		elif what != "exchange":
 			p = g.exchange.dock_port(sp[0], int(what.substr(4))).piece
 	elif not big.is_empty():
 		p = g.mothers.pos(wi, str(big.kind)) + Vector2(0, -60)
@@ -156,6 +160,9 @@ func place(spot: Array) -> bool:
 	g.zoom = float(spot[3])
 	g.zoom_target = g.zoom
 	return true
+
+func spot_of(nm: String) -> Array:
+	return [nm.substr(6), "tower", Vector2(0, -60), 1.5] if nm.begins_with("tower:") else SPOTS.get(nm, [])
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -179,7 +186,7 @@ func _process(_dt: float) -> bool:
 			return true
 		var was := int(g.S.current)
 		wait = 24
-		if not place(SPOTS.get(names[i], [])):
+		if not place(spot_of(names[i])):
 			wait = 0
 			return false
 		if (int(g.S.current) != was or i == 0) and wait <= 45:
@@ -188,7 +195,7 @@ func _process(_dt: float) -> bool:
 		if n.get_script() != null and str(n.get_script().resource_path).ends_with("reward_layer.gd"):
 			n.visible = false
 	g.exchange.zoom_before = 1.0                  # hold our own zoom by a station
-	place(SPOTS.get(names[i], []))
+	place(spot_of(names[i]))
 	g.camera.position = g.S.player
 	if not job.is_empty():
 		g.law_card.clear()                        # the police card would hide it

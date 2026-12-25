@@ -5,7 +5,8 @@ foot and with the same porch, so halls, lifts and paths stay as they are.
     python3 art/voxel/pipeline/station_towers.py [KEY ...] [--fast]
 
 Writes vx_sm_core_l, _m, _r with _<key>: 78x234x176 each (station_deck.gd
-_tower_hall). 16 voxels to a tile, a storey is 20, a person 26.
+_tower_hall), and the same tower from space, vx_xs_<look>_tower_<key>
+(exchange_dock.gd tower_name). 16 voxels to a tile, a storey is 20, a person 26.
 """
 import math
 import os
@@ -19,6 +20,7 @@ import numpy as np  # noqa: E402
 import kit_int as KI  # noqa: E402
 import kit_rough as KR  # noqa: E402
 import kit_station as K  # noqa: E402
+import spacedock as SD  # noqa: E402
 import station_marks as SM  # noqa: E402
 import voxlib as V  # noqa: E402
 from depth import STYLES, name_seed  # noqa: E402
@@ -160,15 +162,10 @@ class Tower:
     def crate(self, x, y, z, mat="ochre2"):
         KI.round_box(self.m, round(x) - 5, round(y) - 4, z, round(x) + 5, round(y) + 4, z + 7, mat)
 
-    def done(self, a=None, b=None):
-        SM.porch(self.m, self.st, self.rnd, a or self.s["trim"], b or self.s["body"])
-        return KR.finish(self.m, seed=name_seed(self.key) % 89, dapple=0.1, light=0.45)
 
-
-def clan_hold():
+def clan_hold(t):
     """The council's keep: square and battlemented, a round bastion at each
     corner, long war banners down the front."""
-    t = Tower("clan", "clan_hold")
     m, s = t.m, t.s
     sq = t.sided(4)
     t.tier(sq, 70, 5, 68, taper=3)
@@ -201,13 +198,11 @@ def clan_hold():
         m.box(u - 1, -13, 169, u + 1, 13, 173, s["trim"])
     m.box(-15, -1, 169, 15, 1, 173, s["trim"])
     t.patch(14, 10, 60)
-    return t.done()
 
 
-def anvil():
+def anvil(t):
     """The great blast furnace: a brick bottle in iron hoops, tapped at the
     foot, a gallery round its waist and a fat gas main down each side."""
-    t = Tower("clan", "anvil")
     m, s = t.m, t.s
     for z in range(5, 160):                          # hearth, belly, throat
         r = float(np.interp(z, [5, 40, 66, 88, 128, 160], [74, 78, 88, 82, 52, 46]))
@@ -258,13 +253,11 @@ def anvil():
         q = k * math.pi / 3 + 0.3
         SM.line3(m, (math.cos(q) * 48, math.sin(q) * 48, 170), (-math.cos(q) * 48, -math.sin(q) * 48, 170), s["dark"], r=2.4)
     KI.disc_slab(m, 0, 0, 8, 168, 174, s["trim"])
-    return t.done()
 
 
-def cinder():
+def cinder(t):
     """A refinery's heart: four fat stacks of different heights round a
     burning core, tied together by galleries."""
-    t = Tower("clan", "cinder")
     m, s = t.m, t.s
     t.tier(t.sided(8, math.pi / 8), 88, 5, 48, taper=4)
     for k in range(8):
@@ -293,13 +286,11 @@ def cinder():
         if math.sin(q) > -0.7:
             m.cylinder((math.cos(q) * 96, math.sin(q) * 96, 3), 3.6, 40, "z", "copper" if k % 2 else "opt_iron")
             SM.line3(m, (math.cos(q) * 96, math.sin(q) * 96, 42), (math.cos(q) * 80, math.sin(q) * 80, 42), "copper" if k % 2 else "opt_iron", r=3.2)
-    return t.done()
 
 
-def ironwake():
+def ironwake(t):
     """A pithead: raking legs over the old shaft, two winding wheels turned to
     the sky, the camp's cabins stacked up between them."""
-    t = Tower("clan", "ironwake")
     m, s = t.m, t.s
     t.tier(t.sided(6), 74, 5, 46, taper=2)
     rnd = t.rnd
@@ -338,13 +329,11 @@ def ironwake():
     for x, y in ((-44, -26), (44, -26), (-44, 26), (44, 26)):
         t.lamp(x, y, 157)
     t.patch(12, 8, 44)
-    return t.done()
 
 
-def foundry():
+def foundry(t):
     """The shipwrights' hall: a warship's bridge set down on the deck, bows
     east and west, decks stepping up to the wheelhouse and its two funnels."""
-    t = Tower("clan", "foundry")
     m, s = t.m, t.s
     for long, r, z0, z1 in ((112, 80, 5, 46), (96, 62, 46, 86), (74, 44, 86, 126)):
         t.tier(t.lens(long), r, z0, z1, step=13, half=4.2, taper=-4 if z0 == 5 else 0)
@@ -376,19 +365,55 @@ def foundry():
         for y in (-1, 1):
             m.ellipsoid((x, y * (w - 9), 90), (9, 4.5, 4.5), "olive" if k % 2 else "ochre2")
     t.patch(16, 8, 84)
-    return t.done()
 
 
-TOWERS = {f.__name__: f for f in (clan_hold, anvil, cinder, ironwake, foundry)}
+# station: its halls' style (depth.py STYLES), its kit from space (spacedock.py LOOKS), the tower
+TOWERS = {f.__name__: ("clan", "clans", f) for f in (clan_hold, anvil, cinder, ironwake, foundry)}
+
+
+def inside(key, fast=False):
+    st, _, draw = TOWERS[key]
+    t = Tower(st, key)
+    draw(t)
+    SM.porch(t.m, st, t.rnd, t.s["trim"], t.s["body"])
+    m = KR.finish(t.m, seed=name_seed(key) % 89, dapple=0.1, light=0.45)
+    m.extra["true_shade"] = True
+    SM.strips(m, "vx_sm_core_" + key.replace("_", ""), "lmr", fast)
+
+
+def outside(key):
+    """The same tower as its station wears it from space: the one drawn for the
+    deck, taken down to the space model's size and stretched to its height."""
+    st, look, draw = TOWERS[key]
+    t = Tower(st, key)
+    draw(t)
+    g = t.m.g
+    p = SD.Piece(look, 112, 112, 122, SD.CORE_K, 41)
+    ix, iz = np.arange(112), np.arange(116)
+    for dx, dy, dz in ((1, 1, 1), (0, 1, 1), (1, 0, 1), (1, 1, 0), (0, 0, 0)):     # thin rails and legs survive
+        i = np.clip((ix + 0.25 + dx * 0.5) * 2.3 - 11.8, 0, 233).astype(int)
+        j = np.clip((ix + 0.25 + dy * 0.5) * 2.3 - 11.8, 0, 233).astype(int)
+        k = np.clip((iz + 0.25 + dz * 0.5) * 1.52, 0, 175).astype(int)
+        cut = g[np.ix_(i, j, k)]
+        room = p.g[:, :, :116]
+        room[room == 0] = cut[room == 0]
+    p.g[p.r > 51] = 0
+    h = p.h()
+    i, j = np.unravel_index(np.argmax(h), h.shape)
+    p.anchor("beacon", p.x[i, j], p.y[i, j])
+    p.anchor("blink", p.x[i, j], p.y[i, j], int(h.max()) - 1)
+    for k in range(6):
+        q = k * math.tau / 6
+        p.anchor("lights", 40 * math.cos(q), 40 * math.sin(q))
+    p.dirt(0.7)
+    p.export("tower_" + key.replace("_", ""))
 
 
 def main():
     args = sys.argv[1:]
-    fast = "--fast" in args
     for key in [a for a in args if not a.startswith("--")] or list(TOWERS):
-        m = TOWERS[key]()
-        m.extra["true_shade"] = True
-        SM.strips(m, "vx_sm_core_" + key.replace("_", ""), "lmr", fast)
+        inside(key, "--fast" in args)
+        outside(key)
 
 
 if __name__ == "__main__":
