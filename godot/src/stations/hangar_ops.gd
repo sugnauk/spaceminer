@@ -6,11 +6,11 @@ extends RefCounted
 ##    bay (vx_int_hangar_terminal). It shows your ship's state and the deck's
 ##    traffic board, and sends the ground crew out: a repair crew fixes the
 ##    whole ship (the station repair price; fixing spots yourself aboard
-##    stays cheaper), a munitions run rearms it, a hand with a hose fills the
+##    stays cheaper), a munitions run rearms it, the fuel cart fills the
 ##    drive tank. The work is paid up front and done when the crew finish;
 ##    launching or leaving first finishes it at once (flush()).
-##  * Ground crew: after you land, a crew hand walks out to your ship
-##    and hoses it down; repair crews weld at your stern (sparks).
+##  * Ground crew: after you land, the fuel cart drives out to your ship with
+##    a crew hand and hoses it down; repair crews weld at your stern (sparks).
 ##  * Traffic pilots: before a parked ship leaves, its pilot walks out from
 ##    the lift and boards; after one lands its pilot walks off to the lift
 ##    and a crew hand looks it over. At your base nobody else comes and goes.
@@ -28,6 +28,7 @@ const Style := preload("res://src/ui/ui_style.gd")
 const T := 24.0
 const CREW_SPEED := 46.0
 const PILOT_SPEED := 52.0
+const CART_SPEED := 40.0
 const REPAIR_T := 9.0
 const REARM_T := 5.0
 const FUEL_T := 6.0
@@ -39,6 +40,7 @@ var g
 var on := false
 var term_p := Vector2.INF       # the terminal (room space), INF when none
 var post := Vector2.ZERO        # where your bay's crew wait on the walkway
+var cart := {}                  # your bay's fuel cart: {p, home, path, face}
 var crew: Array = []            # {p, path, face, walk, job, work, t, done}
 var pilots: Array = []          # {p, path, face, walk, tr, board, t}
 var orders: Array = []          # paid work under way: {kind, left}
@@ -63,6 +65,8 @@ func build():
 	room.solids.append(Rect2(term_p - Vector2(10, 6), Vector2(20, 12)))
 	room.lamps.append(term_p + Vector2(0, 0.6 * T))
 	post = Vector2(c.x + minf(6.0, bw * 0.5 - 0.8) * T, (by + 2.6) * T)
+	var home_p := Vector2((float(b.x0) + bw - 1.1) * T, (by - 1.9) * T)
+	cart = {"p": home_p, "home": home_p, "path": [], "face": 0.0}
 	# a service rack at the walkway end of each bay divider, facing the deck
 	var edges: Array = room.edges()
 	var k := 0
@@ -150,7 +154,7 @@ func order_fuel() -> bool:
 		return false
 	g.S.fuel = g.fuel.cap()
 	orders.append({"kind": "fuel", "left": FUEL_T})
-	send_crew("hose", 1, FUEL_T)
+	send_cart()
 	g.notify("Drive tank filled: -%s CR" % g.fmt(spent), Color("#9fe8ff"))
 	return true
 
@@ -175,10 +179,11 @@ func _done(kind: String, say := true):
 			if say:
 				announce("Bay %02d · drive tank full" % (room.bay + 1))
 
-## After you land: a hand comes out to your ship with the fuel hose.
+## After you land: the fuel cart and a hand come out to your ship.
 func arrived():
 	if not on:
 		return
+	send_cart()
 	send_crew("hose", 1, FUEL_T)
 	announce("%s · welcome aboard. Bay %02d is yours" % [str(room.opts.get("label", "Hangar")).capitalize(), room.bay + 1])
 
@@ -191,6 +196,13 @@ func send_crew(job: String, n: int, work: float):
 		var start := post + Vector2(0.6 * T * i, 0)
 		crew.append({"p": start, "path": [Vector2(to.x, post.y), to, Vector2(to.x, post.y), start], "face": -PI * 0.5,
 			"walk": 0.0, "job": job, "work": work, "t": -0.4 * i})
+
+func send_cart():
+	if cart.is_empty():
+		return
+	var to := service_p(1.0) + Vector2(1.2 * T, -0.6 * T)
+	cart.path = [to]
+	cart.wait = FUEL_T + 1.5
 
 # ------------------------------------------------------------ traffic life
 
@@ -272,6 +284,7 @@ func step(dt: float):
 		if float(o.left) <= 0.0:
 			orders.erase(o)
 			_done(str(o.kind))
+	_step_cart(dt)
 	for c in crew.duplicate():
 		if _walk(c, dt, CREW_SPEED):
 			crew.erase(c)
@@ -321,6 +334,26 @@ func _walk(c: Dictionary, dt: float, speed: float) -> bool:
 func service_face(c: Dictionary) -> float:
 	return -PI * 0.5 if str(c.job) == "check" else (PI if float((c.p as Vector2).x) > room.ramp_low().x else 0.0)
 
+func _step_cart(dt: float):
+	if cart.is_empty():
+		return
+	if float(cart.get("wait", 0.0)) > 0.0 and (cart.path as Array).is_empty():
+		cart.wait = float(cart.wait) - dt
+		if float(cart.wait) <= 0.0:
+			cart.path = [cart.home]
+		return
+	if (cart.path as Array).is_empty():
+		return
+	var to: Vector2 = cart.path[0]
+	var d: Vector2 = to - (cart.p as Vector2)
+	var stp := CART_SPEED * dt
+	if d.length() <= stp:
+		cart.p = to
+		cart.path.pop_front()
+	else:
+		cart.p = (cart.p as Vector2) + d.normalized() * stp
+		cart.face = lerp_angle(float(cart.face), d.angle() if d.x >= 0.0 else d.angle() + PI, minf(1.0, dt * 6.0))
+
 ## Busy: anything out on your bay (tests and the HUD read it).
 func busy() -> bool:
 	return not orders.is_empty()
@@ -330,6 +363,10 @@ func busy() -> bool:
 func draw(v, t: float):
 	if not on:
 		return
+	if not cart.is_empty() and room.visible_at(cart.p, 40.0):
+		v.put("vx_int_fuel_cart", cart.p, float(cart.face), 1.0, room.tint(room.SLOT), room.floor_z(cart.p), (cart.p as Vector2).y)
+		if float(cart.get("wait", 0.0)) > 0.0 and (cart.path as Array).is_empty():
+			v.add_light(cart.p + Vector2(-8, -4), 8.0, 22.0, Color(1.0, 0.75, 0.3), 0.5 + 0.3 * sin(t * 5.0))
 	for c in crew:
 		if float(c.t) < 0.0 or not room.visible_at(c.p, 30.0):
 			continue
@@ -418,7 +455,7 @@ class Terminal extends Char.Base:
 		if ops.busy():
 			box.add_child(Kiosk.caps(g, "GROUND CREW AT WORK", accent().lightened(0.35)))
 			for o in ops.orders:
-				var what: String = {"repair": "Repair crew welding at your stern", "rearm": "Munitions team loading the racks", "fuel": "Ground crew filling the drive tank"}.get(str(o.kind), str(o.kind))
+				var what: String = {"repair": "Repair crew welding at your stern", "rearm": "Munitions team loading the racks", "fuel": "Fuel cart filling the drive tank"}.get(str(o.kind), str(o.kind))
 				box.add_child(para("%s  ·  %ds" % [what, ceili(float(o.left))], g.ui.C_TEXT))
 		# the deck board
 		var board: Array = []

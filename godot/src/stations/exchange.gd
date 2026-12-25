@@ -940,7 +940,7 @@ func dress(f: int, kind: String, cx: float, hw: float, rows: Array):
 		"crates":
 			Clutter.pile(_clut_add, "cargo", at(f, cx - 2.4, mid), 2, Vector2.RIGHT, 22.0)
 			add_prop("vx_int_loader_bot", at(f, cx + 0.4, mid + 0.3), HALL_SLOT, PI, Vector2(20, 16))
-			add_prop("vx_int_clut_barrels", at(f, cx + 2.6, mid), HALL_SLOT, 0.0, Vector2(20, 14))
+			add_prop("vx_int_fuel_cart", at(f, cx + 2.6, mid), HALL_SLOT, 0.0, Vector2(26, 16))
 			add_spot("watch", at(f, cx - 0.8, bot + 0.2), -PI * 0.5, lane_bot)
 
 ## The concourse: the doors to the ship sales hall at the back of the

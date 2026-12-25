@@ -130,7 +130,7 @@ func _process(_dt: float) -> bool:
 				c.visible = false
 	if frame == 41 + settle:
 		if node.get("ops") != null:
-			print("PA ", node.ops.pa, " crew ", node.ops.crew.map(func(c): return [c.p / node.T, c.get("at_work", false)]), " ramp ", node.ramp_low() / node.T, " term ", node.ops.term_p / node.T)
+			print("PA ", node.ops.pa, " crew ", node.ops.crew.map(func(c): return [c.p / node.T, c.get("at_work", false)]), " ramp ", node.ramp_low() / node.T, " term ", node.ops.term_p / node.T, " cart ", node.ops.cart.get("p", Vector2.ZERO) / node.T)
 		root.get_texture().get_image().save_png(out)
 		quit()
 	return false

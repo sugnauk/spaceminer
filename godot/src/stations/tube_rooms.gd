@@ -101,12 +101,12 @@ func _lounge(r: Rect2):
 			room.dress(0, ["seats", "plants", "seats", "dining"][(i + j) % 4], r.position.x + 4.0 + i * 8.0, 3.4, [r.position.y + 0.6 + j * 4.6, r.position.y + 3.6 + j * 4.6])
 	room.lamp(_at(r.get_center().x, r.get_center().y))
 
-## Fuel and repair crews get their gear ready here.
+## Fuel and repair crews get their carts ready here.
 func _service(r: Rect2):
 	_put("vx_ter_tanks", r.position.x + 4.0, r.position.y + 2.4, Vector2(120, 60))
 	_put("vx_ter_tanks", r.position.x + 28.0, r.position.y + 2.4, Vector2(120, 60))
 	for i in range(3):
-		_put("vx_int_clut_barrels", r.position.x + 9.5 + i * 2.4, r.position.y + 2.0, Vector2(20, 14))
+		_put("vx_int_fuel_cart", r.position.x + 9.5 + i * 2.4, r.position.y + 2.0, Vector2(26, 16))
 		_lit("vx_int_hangar_terminal", r.position.x + 17.0 + i * 3.0, r.position.y + 1.4, Vector2(26, 12), ICE, 50.0)
 		_watch(r.position.x + 17.0 + i * 3.0, r.position.y + 2.5)
 	_put("vx_int_craft_bench", r.position.x + 6.0, r.position.y + 6.6, Vector2(40, 18))
