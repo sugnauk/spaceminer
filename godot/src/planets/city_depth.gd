@@ -10,7 +10,7 @@ extends RefCounted
 ##     port's gates, masts and container stacks, the showroom's gantries;
 ##   * one instance per scene (surface.gd `depth`): cast shadows for
 ##     everything that stands or hangs (one mesh per map chunk, built once)
-##     and what moves: air traffic, parcel drones, river barges, holo fish
+##     and what moves (never cars): parcel drones, river barges, holo fish
 ##     round the fountain, fans, the holo globe, steam.
 ##
 ## Models: art/voxel/pipeline/city_depth.py (vx_cd_*).
@@ -417,15 +417,6 @@ const CAST := {
 	"vx_sd_hang_timber": [], "vx_sd_hang_tile": [], "vx_sd_hang_steel": [], "vx_sd_hang_works": [], "vx_sd_hang_stone": [], "vx_sd_hang_office": [], "vx_city_rail": [], "vx_city_rail_y": [], "vx_city_rail_y_side": [],
 	"vx_city_train": [], "vx_city_train_nose": [], "vx_city_railend": [], "vx_int_shopfront_low": [], "vx_cd_drape": [], "vx_cd_drape_v2": [], "vx_cd_drape_v3": []}
 
-const CARS := ["vx_cd_car", "vx_cd_car_v2", "vx_cd_car_v3"]
-## Air traffic lanes: [row (tiles), height over the deck, direction, speed].
-const LANES := {
-	"port": [[27.0, 128.0, 1, 150.0], [44.0, 150.0, -1, 170.0], [94.0, 120.0, 1, 140.0]],
-	"market": [[27.0, 118.0, 1, 130.0], [59.0, 140.0, -1, 150.0], [89.0, 120.0, 1, 125.0]],
-	"show": [[26.0, 130.0, 1, 140.0], [44.0, 150.0, -1, 160.0], [83.0, 120.0, 1, 130.0]],
-	"": [[27.0, 128.0, 1, 150.0], [44.0, 150.0, -1, 170.0], [94.0, 120.0, 1, 140.0], [126.0, 128.0, -1, 155.0]]}     # the whole city
-const LANE_CARS := 2
-const LANE_CARS_CITY := 6
 const DRONES := 3
 const DRONES_CITY := 9
 const BARGE_ROW := 106.5
@@ -441,7 +432,6 @@ var chunks_n := 0
 
 var wear = null                   # the street sweepers (city_wear.gd)
 var whole := false                # all three districts at once (city_form.gd)
-var cars := LANE_CARS
 var drones := DRONES
 var fountain: Vector2             # what the holo fish swim round
 var fishy := false
@@ -456,7 +446,6 @@ func _init(scene):
 	if fishy:
 		fountain = sc.map.fountain
 	if whole:
-		cars = LANE_CARS_CITY
 		drones = DRONES_CITY
 		var ar: Array = sc.map.areas
 		for i in range(3):
@@ -602,12 +591,6 @@ func _cast_walls(by: Dictionary):
 
 # ----------------------------------------------------------------- moving
 
-func _lane_pos(li: int, k: int) -> Array:
-	var ln: Array = LANES[str(sc.map.get("district", ""))][li]
-	var run: float = Gen.W * T + 900.0
-	var u := fposmod(sc.t * float(ln[3]) + (float(k) + 0.37 * li) * run / cars + sin(sc.t * 0.21 + k * 2.0) * 30.0, run) - 450.0
-	return [Vector2(u if int(ln[2]) > 0 else Gen.W * T - u, float(ln[0]) * T), float(ln[1]) + sin(sc.t * 0.9 + k * 1.7 + li) * 3.0, int(ln[2])]
-
 func _drone_pos(i: int) -> Array:
 	var w: float = Gen.W * T
 	var h: float = Gen.H * T
@@ -649,14 +632,6 @@ func _deck_z(row: float) -> float:
 func draw(v):
 	if wear != null:
 		wear.draw(v)
-	for li in range((LANES[str(sc.map.get("district", ""))] as Array).size()):
-		var gz := _deck_z(float(LANES[str(sc.map.get("district", ""))][li][0]))
-		for k in range(cars):
-			var c := _lane_pos(li, k)
-			var z: float = gz + float(c[1])
-			var at: Vector2 = c[0] - Vector2(0, z * v.view_tan)
-			if sc.visible_at(at, 50.0):
-				v.put(CARS[(li + k) % 3], c[0], 0.0 if int(c[2]) > 0 else PI, 1.5, Color(0, 0, 0, 1), z, c[0].y + 160.0)
 	for i in range(drones):
 		var d := _drone_pos(i)
 		var gl: float = _deck_z(0.45 * Gen.H)
@@ -682,9 +657,6 @@ func draw(v):
 func shade(ci: CanvasItem):
 	var vt: float = sc.vox.view_tan
 	var tex: Texture2D = sc.blob()
-	for li in range((LANES[str(sc.map.get("district", ""))] as Array).size()):
-		for k in range(cars):
-			_drop(ci, tex, _lane_pos(li, k)[0] + sun * 70.0, Vector2(38, 20), 0.95)
 	for i in range(drones):
 		_drop(ci, tex, _drone_pos(i)[0] + sun * 50.0, Vector2(20, 14), 0.8)
 	for i in range(chans.size()):

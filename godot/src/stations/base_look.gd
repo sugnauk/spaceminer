@@ -47,52 +47,53 @@ const GLOW := {
 }
 
 ## look -> room -> [model, x, y] in room tiles; a negative x counts from the
-## room's east side. South rooms keep columns 3 to 6 clear, and every room
+## room's east side. Rooms keep their doorways clear (columns 3 to 6,
+## 15 to 18 in the second square, rows 2 to 5 at the sides), and every room
 ## its decor spots (home.gd decor_spots). "beds" are the garden's four beds.
 const ROOMS := {
 	"yard": {
 		"core": [["vx_at_plant", 1.1, 2.3], ["vx_bh_globe", 8.0, 6.8]],
-		"workshop": [["vx_bh_drinks", 2.4, 0.6], ["vx_bh_drone", 2.6, 7.2]],
-		"armoury": [["vx_at_plant", -4.6, 0.7], ["vx_at_tree", 2.6, 7.3]],
+		"workshop": [["vx_bh_drinks", 2.4, 0.6], ["vx_bh_drone", 2.2, 7.2]],
+		"armoury": [["vx_at_plant", -0.45, 0.7], ["vx_at_tree", 2.6, 7.3]],
 		"common": [["vx_at_tree", 1.7, 7.2], ["vx_at_plant", 20.3, 7.2]],
 		"quarters": [["vx_at_plant", 0.6, 7.3]],
 		"beds": ["vx_int_planter_big", "vx_bh_herbs", "vx_bh_trellis", "vx_int_planter_big"],
-		"trophy": [["vx_at_plant", 9.6, 5.9]],
-		"hire": [["vx_at_dining", 8.0, 3.8], ["vx_at_plant", 9.6, 5.9]],
-		"obs": [["vx_at_plant", 1.6, 0.6], ["vx_bh_globe", 3.0, 0.7]],
+		"trophy": [["vx_at_plant", 9.5, 6.6]],
+		"hire": [["vx_at_dining", 8.0, 3.8], ["vx_at_plant", 9.5, 6.6]],
+		"obs": [["vx_at_plant", 1.6, 0.6], ["vx_bh_globe", 2.5, 0.7]],
 	},
 	"ice": {
 		"core": [["vx_bh_pine", 8.9, 2.3], ["vx_bh_heater", 2.0, 6.8]],
-		"workshop": [["vx_bh_drinks", 2.4, 0.6], ["vx_bh_heater", 2.4, 7.2]],
-		"armoury": [["vx_at_plant", -4.6, 0.7], ["vx_bh_pine", 2.6, 7.4]],
+		"workshop": [["vx_bh_drinks", 2.4, 0.6], ["vx_bh_heater", 2.2, 7.2]],
+		"armoury": [["vx_at_plant", -0.45, 0.7], ["vx_bh_pine", 2.6, 7.4]],
 		"common": [["vx_bh_pine", 1.7, 7.2], ["vx_bh_heater", 14.0, 7.2]],
 		"quarters": [["vx_bh_pine", 0.6, 7.3]],
 		"beds": ["vx_bh_trellis", "vx_int_planter_big", "vx_int_planter_big", "vx_bh_herbs"],
-		"trophy": [["vx_bh_pine", 9.6, 5.9]],
-		"hire": [["vx_at_dining", 8.0, 3.8], ["vx_bh_heater", 9.3, 6.0]],
-		"obs": [["vx_bh_pine", 1.6, 0.6], ["vx_bh_heater", 1.0, 6.8]],
+		"trophy": [["vx_bh_pine", 9.5, 6.6]],
+		"hire": [["vx_at_dining", 8.0, 3.8], ["vx_bh_heater", 9.4, 6.5]],
+		"obs": [["vx_bh_pine", 1.6, 0.6], ["vx_bh_heater", 2.5, 0.7]],
 	},
 	"forge": {
 		"core": [["vx_at_plant", 1.1, 2.3], ["vx_bh_heater", 8.0, 6.8]],
-		"workshop": [["vx_bh_gears", 2.4, 0.6], ["vx_bh_crucible", 2.6, 7.2]],
-		"armoury": [["vx_at_ship_case", -4.6, 0.7], ["vx_bh_drone", 2.6, 7.2]],
+		"workshop": [["vx_bh_gears", 2.4, 0.6], ["vx_bh_crucible", 2.2, 7.2]],
+		"armoury": [["vx_at_plant", -0.45, 0.7], ["vx_bh_drone", 2.6, 7.2]],
 		"common": [["vx_at_plant", 1.7, 7.2], ["vx_bh_heater", 14.0, 7.2]],
 		"quarters": [["vx_at_plant", 0.6, 7.3]],
 		"beds": ["vx_int_planter_big", "vx_int_planter_big", "vx_bh_herbs", "vx_bh_trellis"],
-		"trophy": [["vx_at_plant", 9.6, 5.9]],
-		"hire": [["vx_at_dining", 8.0, 3.8], ["vx_bh_heater", 9.3, 6.0]],
+		"trophy": [["vx_at_plant", 9.5, 6.6]],
+		"hire": [["vx_at_dining", 8.0, 3.8], ["vx_bh_heater", 9.4, 6.5]],
 		"obs": [["vx_bh_gears", 2.0, 0.6]],
 	},
 	"den": {
 		"core": [["vx_at_plant", 1.1, 2.3], ["vx_bh_globe", 8.0, 6.8]],
-		"workshop": [["vx_bh_drone", 2.4, 0.8], ["vx_bh_loot", 2.6, 7.1]],
-		"armoury": [["vx_at_plant", -4.6, 0.7], ["vx_bh_sound", 2.8, 7.4]],
+		"workshop": [["vx_bh_drone", 2.4, 0.8], ["vx_bh_loot", 2.2, 7.1]],
+		"armoury": [["vx_at_plant", -0.45, 0.7], ["vx_bh_sound", 2.8, 7.4]],
 		"common": [["vx_at_plant", 1.7, 7.2], ["vx_bh_globe", 20.2, 7.1]],
 		"quarters": [["vx_at_plant", 0.6, 7.3]],
 		"beds": ["vx_bh_herbs", "vx_bh_trellis", "vx_int_planter_big", "vx_int_planter_big"],
-		"trophy": [["vx_at_plant", 9.6, 5.9]],
-		"hire": [["vx_bh_game", 8.0, 3.8], ["vx_at_plant", 9.6, 5.9]],
-		"obs": [["vx_at_plant", 1.6, 0.6], ["vx_bh_sound", 3.2, 0.6]],
+		"trophy": [["vx_at_plant", 9.5, 6.6]],
+		"hire": [["vx_bh_game", 8.0, 3.8], ["vx_at_plant", 9.5, 6.6]],
+		"obs": [["vx_at_plant", 0.5, 0.5], ["vx_bh_sound", 1.9, 0.6]],
 	},
 }
 

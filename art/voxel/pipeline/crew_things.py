@@ -4,7 +4,7 @@ It stands by their bunk.
 
     python3 art/voxel/pipeline/crew_things.py [names...] [--fast]
 
-vx_mate_<key>. Built like keepsakes.py: a tile is 48 cells wide, three cells to
+vx_mate_<key>, and vx_ct_<key> for what you carry in their stories. Built like keepsakes.py: a tile is 48 cells wide, three cells to
 a game voxel, x = east, +y = north, z = up; the camera sees tops and SOUTH faces.
 """
 import math
@@ -247,17 +247,20 @@ def velvet():
     return m.done((0, -9))
 
 
-def gus():
+def gus(chest=True):
     """Fern. She has a scarf."""
     m = Piece()
-    locker(m, "atlas_green", "fabric_oat", "wood_warm2")
+    if chest:
+        locker(m, "atlas_green", "fabric_oat", "wood_warm2")
+    TOP = 17 if chest else 0
     m.disc(0, 0, 7, TOP, TOP + 11, "rust", r2=9)
     m.disc(0, 0, 10, TOP + 9, TOP + 12, "rust", 7.6)
     m.disc(0, 0, 8.4, TOP + 9, TOP + 11, "ter_soil")
     m.disc(0, 0, 9.7, TOP + 4, TOP + 7.4, "war_red", 7.4)                   # the scarf
     m.fill((np.abs(m.Q - 9) < 1.6) & (m.Z >= TOP + 4) & (m.Z < TOP + 7.4) & (np.cos(m.A * 9) > .3), "ivory", only_solid=True)
-    m.box(3, -11, TOP, 6, -8.6, TOP + 5, "war_red")
-    m.box(3, -11, TOP, 6, -8.6, TOP + 1.4, "ivory")
+    if chest:
+        m.box(3, -11, TOP, 6, -8.6, TOP + 5, "war_red")
+        m.box(3, -11, TOP, 6, -8.6, TOP + 1.4, "ivory")
     for k in range(13):                                                     # fronds, curling at the tip
         a = k * TAU / 13 + .2
         far, up = 12 + (k * 5) % 7, 15 + (k * 7) % 9
@@ -271,7 +274,7 @@ def gus():
             w = 4.2 * math.sin(math.pi * min(1, u * .95)) + .6
             for s in (-1, 1):
                 m.bar(p, (p[0] - s * math.sin(a) * w, p[1] + s * math.cos(a) * w, p[2] - 1), .8, "leaf3" if (k + i) % 2 else "leaf1", .5)
-    return m.done((0, -10))
+    return m.done((0, -10 if chest else 0))
 
 
 def nightshift():
@@ -458,16 +461,39 @@ def trader():
     return m.done((-13, -8))
 
 
+def fern():
+    """Fern without her locker: on her own feet, or on your back (vharr_nest.gd)."""
+    return gus(False)
+
+
+def log():
+    """The galley log of the Kettledrum: tied with string, a mug ring on it."""
+    m = Piece()
+    book(m, 0, 0, 0, 8, 10, 6, "wood_warm2", 0)
+    m.box(-8, -10, 5, -5.4, 10, 6, "wood_warm")                            # the spine
+    r = np.hypot(m.X - 2.4, m.Y + 2.6)
+    m.fill((np.abs(r - 3.6) < .7) & (m.Z >= 5) & (m.Z < 6), "ter_soil", only_solid=True)
+    m.box(-8.6, -1, 0, 8.6, 0, 6.8, "fabric_oat")
+    m.box(-1.4, -10.6, 0, -.4, 10.6, 6.8, "fabric_oat")
+    for s in (-1, 1):                                                      # the bow
+        m.path([(-1, -.5, 6.4), (-1 + s * 2.6, 1.6, 8), (-1 + s * 3.4, -.8, 7), (-1, -.5, 6.4)], .6, "fabric_oat")
+    m.box(3, 10, 1.4, 6, 11.4, 3, "ivory")                                 # loose pages
+    return m.done((0, 0))
+
+
 KEYS = ("marlow", "sparrow", "bartholomew", "hexley", "ginger", "solenne", "fennel", "tock", "velvet", "gus", "nightshift",
         "pilot", "gunner", "engineer", "medic", "cook", "navigator", "trader")
+
+
+LOOSE = ("fern", "log")            # what their stories have you carry: vx_ct_<key>
 
 
 def main():
     args = sys.argv[1:]
     fast = "--fast" in args
-    for k in [a for a in args if not a.startswith("--")] or KEYS:
+    for k in [a for a in args if not a.startswith("--")] or KEYS + LOOSE:
         m = globals()[k]()
-        man = m.export("vx_mate_" + k, blend=not fast, preview=not fast)
+        man = m.export(("vx_ct_" if k in LOOSE else "vx_mate_") + k, blend=not fast, preview=not fast)
         print(k, "%dx%dx%d" % (m.sx, m.sy, m.sz), "sheet", man["w"] * (m.sz + 1))
 
 

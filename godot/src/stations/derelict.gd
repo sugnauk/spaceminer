@@ -61,6 +61,7 @@ const SiteBunker := preload("res://src/stations/site_bunker.gd")
 const SiteBreach := preload("res://src/stations/site_breach.gd")
 const DeadShip := preload("res://src/stations/dead_ship.gd")
 const SiteBeam := preload("res://src/stations/site_beam.gd")
+const CrewSite := preload("res://src/stations/crew_site.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const Energy := preload("res://src/art/energy.gd")
 const Boosts := preload("res://src/onfoot/boosts.gd")
@@ -844,6 +845,7 @@ func spawn_allies():
 		else:
 			allies.append(g.bonds.ally(c, at, i))
 		g.bonds.arrived(mission)
+	CrewSite.setup(self)
 
 ## role: "" a plain trooper, "heavy", "sniper", "drone", or "?" to roll
 ## one from ROLE_ODDS for this faction and tier.
@@ -2630,7 +2632,7 @@ func charges_left() -> int:
 
 ## Bunker raid: a charge on a relay core. The first one trips the alarm.
 func plant(c: Dictionary):
-	if c.set:
+	if c.set or CrewSite.wake(self, c):
 		return
 	c.set = true
 	sparks.append({"p": c.p, "t": 0.6, "col": Color(1.0, 0.35, 0.2)})
@@ -2732,7 +2734,7 @@ func spawn_wave():
 		e.state = "fight"
 		e.hunt = true
 	g.audio.play("alert", Vector2.ZERO)
-	g.notify("Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)], Color("#ff8a4a"))
+	g.notify("Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)] if not CrewSite.timed(self) else "More scavengers at the doors", Color("#ff8a4a"))
 
 ## Walk the corridors toward you when you're out of sight.
 func hunt(e: Dictionary, dt: float):
@@ -2779,6 +2781,8 @@ func flare() -> bool:
 
 ## Per-frame work for the v0.47 objectives.
 func step_mission(dt: float):
+	if CrewSite.step(self, dt):
+		return
 	match str(objective.get("kind", "")):
 		"defend":
 			if int(objective.wave) < int(objective.waves) and alive() == 0:
@@ -2837,7 +2841,7 @@ func check_objective():
 			objective.done = crew.following and crew.p.distance_to(exit_p) < 60.0
 		"raid":
 			objective.done = charges_left() == 0
-		"defend":
+		"defend" when not CrewSite.timed(self):
 			objective.done = int(objective.wave) >= int(objective.waves) and alive() == 0
 		"hostage":
 			var all_out := not hostages.is_empty()
@@ -2879,6 +2883,9 @@ func objective_text() -> String:
 		pass
 	elif done:
 		return "Done: return to the airlock (E) to finish the contract"
+	var own := CrewSite.text(self)
+	if own != "":
+		return own
 	match str(objective.kind):
 		"beam":
 			return SiteBeam.objective_text(self)
@@ -2974,13 +2981,13 @@ func update_near():
 	# the job comes before loot: a body lying on the vault used to block it
 	if not objective.taken and str(objective.kind) in ["core", "vault"] and p.distance_to(objective.p) < 34.0:
 		near = {"kind": "objective"}
-		prompt = g.controls.prompt("interact") + (" Take the data core" if objective.kind == "core" else " Crack the vault")
+		prompt = g.controls.prompt("interact") + (CrewSite.prompt(self) if mission.has("item") else " Take the data core" if objective.kind == "core" else " Crack the vault")
 		return
 	if str(objective.kind) == "raid":
 		for c in objective.charges:
 			if not c.set and p.distance_to(c.p) < 34.0:
 				near = {"kind": "charge", "c": c}
-				prompt = g.controls.prompt("interact") + " Plant a charge on the relay core"
+				prompt = g.controls.prompt("interact") + (CrewSite.prompt(self, c) if CrewSite.waking(self) else " Plant a charge on the relay core")
 				return
 	for h in hostages:
 		if not h.following and not h.get("stay", false) and p.distance_to(h.p) < 34.0:
@@ -3796,7 +3803,7 @@ func relight():
 	InteriorLight.mood(vox.material, light_mood())
 	var lm := InteriorLight.Map.new(Rect2(-40, -60, mw * T + 80, mh * T + 100), 10.0)
 	for i in range(lamps.size()):
-		var lc: Array = duel.light(lamp_light(i, lamps[i]), lamps[i])
+		var lc: Array = duel.light(CrewSite.lamp(self, lamp_light(i, lamps[i]), lamps[i]), lamps[i])
 		if not lc.is_empty():
 			lm.pool(lamps[i], T * float(lc[2]), lc[0], float(lc[1]))
 	# rooms the lamps leave dark get a dim pool every few tiles, so no room
@@ -3809,7 +3816,7 @@ func relight():
 			for j in range(ny):
 				var p := (Vector2(rr.position) + Vector2(rr.size) * Vector2((i + 0.5) / nx, (j + 0.5) / ny)) * T
 				if lm.at(p).get_luminance() < 0.25:
-					var lc: Array = duel.light(lamp_light(i + j + ri, p), p)
+					var lc: Array = duel.light(CrewSite.lamp(self, lamp_light(i + j + ri, p), p), p)
 					if not lc.is_empty():
 						lm.pool(p, T * 2.8, lc[0], float(lc[1]) * 0.7)
 	var dirs := [Vector2i(0, -1), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0)]
@@ -3868,6 +3875,8 @@ func air_mood() -> Dictionary:
 	return AIRS.get(light_mood(), {})
 
 func light_mood() -> String:
+	if CrewSite.mood(self) != "":
+		return CrewSite.mood(self)
 	if theme() == "derelict" and powered():
 		return "restored"        # the power's back: lamps lit (site_power.gd)
 	if DeadShip.applies(self):
@@ -4087,7 +4096,8 @@ func draw_room(v):
 				v.add_light(c.p, 20.0 + floor_rise(c.p), 50.0, Color(1.0, 0.8, 0.3) if not c.rare else Color(0.8, 0.4, 1.0), 0.6)
 			else:
 				Rarity.light(v, c.p, deck_z + 16.0, CrateLoot.glow_of(c.get("items", [])), t)
-	if str(objective.kind) == "core" and not objective.taken:
+	var own := CrewSite.draw(self, v)
+	if str(objective.kind) == "core" and not objective.taken and not own:
 		v.put("vx_int_pedestal", objective.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, objective.p.y)
 		if v.has_sprite("vx_holo_range"):
 			v.put("vx_holo_range", objective.p, t * 1.5, 0.8, Color(0, 0, 0, 1), 14.0 + sin(t * 2.0) * 1.5, objective.p.y + 0.2)
@@ -4096,7 +4106,7 @@ func draw_room(v):
 		v.put("vx_int_loot_crate_rare", objective.p, 0.0, 2.0, Color(0, 0, 0, 1), 0.0, objective.p.y)
 		if not objective.taken:
 			v.add_light(objective.p, 24.0, 90.0, Color(0.8, 0.4, 1.0), 1.0)
-	for c in objective.get("charges", []):
+	for c in objective.get("charges", []) if not own else []:
 		if visible_at(c.p, 40.0):
 			v.put("vx_int_pedestal", c.p, 0.0, 1.0, tint(SITE_SLOT), 0.0, c.p.y)
 			var blink := 0.5 + 0.5 * float(int(t * 4.0) % 2)

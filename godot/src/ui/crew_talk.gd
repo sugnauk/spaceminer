@@ -4,6 +4,7 @@ extends Control
 ## on the left, and the thing they brought aboard is beside them.
 ##
 ##   CrewTalk.new(g, room, c)     # a room's modal, as the counters are
+##   CrewTalk.new(g, room, them, o)     # somebody a story sent you to: contract o
 ##   Bond.new(level, part, tint)  # the bar of how at home they are, for any page
 
 const Style := preload("res://src/ui/ui_style.gd")
@@ -27,11 +28,14 @@ var buttons: Array = []
 var body: Control
 var hid := false
 var gone := false
+var job := {}                    # their contract, when they are not one of yours
+var on_done := Callable()        # after the last page, for a scene that goes on
 
-func _init(game, r, who: Dictionary):
+func _init(game, r, who: Dictionary, o := {}):
 	g = game
 	room = r
 	c = who
+	job = o
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = Kiosk.skin(g, Crew.COL)
 	add_to_group("pad_surface")          # a pad drives its buttons (controls.gd)
@@ -57,9 +61,14 @@ func close():
 
 func pick(act: String):
 	g.audio.play("tick", Vector2.ZERO)
-	said = g.bonds.answer(c, act) if act != "close" else ""
+	if not job.is_empty():
+		said = g.bonds.meet_answer(job, act)
+	else:
+		said = g.bonds.answer(c, act) if act != "close" else ""
 	if said == "":
 		close()
+		if on_done.is_valid():
+			on_done.call()
 	else:
 		rebuild()
 
@@ -69,7 +78,10 @@ func _unhandled_input(e: InputEvent):
 	if e.is_action_pressed("ui_cancel") or g.controls.hit(e, "menu"):
 		# the same as the last button: not today, or the only thing to say
 		var last: Dictionary = (now.say as Array).back()
-		pick("later" if str(last.act) == "later" else ("close" if str(last.act) != "thanks" else "thanks"))
+		if str(last.act).begins_with("pick"):
+			close()                      # the choice waits for you
+		else:
+			pick("later" if str(last.act) == "later" else ("close" if str(last.act) != "thanks" else "thanks"))
 		get_viewport().set_input_as_handled()
 	elif e is InputEventKey and e.pressed and not e.echo and (e.keycode == KEY_ENTER or e.keycode == KEY_KP_ENTER):
 		if not buttons.is_empty() and not (buttons[0] as Button).disabled:
@@ -81,7 +93,7 @@ func rebuild():
 		remove_child(body)
 		body.queue_free()
 	buttons = []
-	now = g.bonds.page(c, said)
+	now = g.bonds.page(c, said) if job.is_empty() else g.bonds.meet_page(job)
 	var tint := CrewUI.Card.col(c)
 	var vs := size if size.x > 0.0 else get_viewport_rect().size
 	var sc := clampf(vs.y / 720.0, 0.7, 2.0)
@@ -90,7 +102,8 @@ func rebuild():
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(body)
 	body.size = vs
-	var hgt := TALL * sc
+	var more := 34.0 if (now.say as Array).any(func(x): return x.has("does")) else 0.0     # two lines under an ending
+	var hgt := (TALL + more) * sc
 	var shade := TextureRect.new()
 	var gr := Gradient.new()
 	gr.offsets = [0.0, 0.34, 1.0]
@@ -118,7 +131,7 @@ func rebuild():
 	page.add_child(pic)
 	CrewUI.Card.figure(stage, "who", pic, c, false, {"room": 0.94, "clip": false})
 	var left := 425.0
-	if wide > 980.0:
+	if wide > 980.0 and job.is_empty():
 		var it := Control.new()
 		it.position = Vector2(248 * sc, vs.y - 176 * sc)
 		it.size = Vector2(150, 150) * sc
@@ -129,16 +142,19 @@ func rebuild():
 	stage.finish()
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", int(7 * sc))
-	v.position = Vector2(left * sc, vs.y - 222 * sc)
+	v.position = Vector2(left * sc, vs.y - (222 + more) * sc)
 	body.add_child(v)
-	v.size = Vector2(vs.x - (left + 40.0) * sc, 206 * sc)
+	v.size = Vector2(vs.x - (left + 40.0) * sc, (206 + more) * sc)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", int(14 * sc))
 	h.add_child(_lbl(str(c.name).to_upper(), 21 * sc, tint.lightened(0.35)))
 	var b := VBoxContainer.new()
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	b.add_child(_lbl("%s, %s" % [str(Gen.JOBS[c.job].name), g.bonds.name_of(c).to_lower()], 12 * sc, g.ui.C_DIM))
-	b.add_child(Bond.new(g.bonds.level(c), g.bonds.part(c), tint))
+	if job.is_empty():
+		b.add_child(_lbl("%s, %s" % [str(Gen.JOBS[c.job].name), g.bonds.name_of(c).to_lower()], 12 * sc, g.ui.C_DIM))
+		b.add_child(Bond.new(g.bonds.level(c), g.bonds.part(c), tint))
+	else:
+		b.add_child(_lbl(str(c.title), 12 * sc, g.ui.C_DIM))
 	h.add_child(b)
 	v.add_child(h)
 	var l := _lbl(" ".join(now.lines), 17 * sc, Color.WHITE)
@@ -163,7 +179,18 @@ func rebuild():
 			v.add_child(ol)
 		var a := Kiosk.action_bar(g, str(d.text), func(): pick(str(d.act)), Crew.COL, "", buttons.is_empty(), off != "", off)
 		a.custom_minimum_size.y = maxf(a.custom_minimum_size.y, 40 * sc)
-		acts.add_child(a)
+		if d.has("does"):                # an ending, with what it changes under it
+			var col := VBoxContainer.new()
+			var half := (v.size.x - 24.0 * sc) * 0.5
+			col.custom_minimum_size.x = half
+			col.add_child(a)
+			var dl := _lbl(str(d.does), 12 * sc, Color("#ffce69"))
+			dl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			dl.custom_minimum_size.x = half
+			col.add_child(dl)
+			acts.add_child(col)
+		else:
+			acts.add_child(a)
 		buttons.append(a)
 	v.add_child(acts)
 
