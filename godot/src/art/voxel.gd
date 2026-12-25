@@ -4,6 +4,7 @@ extends Node2D
 ## never changes it. Assets come from the Python/Blender pipeline in
 ## art/voxel (godot/assets/voxel/<name>.png + .json).
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const SHADER := preload("res://shaders/voxel.gdshader")
 const Wardrobe := preload("res://src/art/wardrobe.gd")
 const Cloth := preload("res://src/onfoot/cloth.gd")
@@ -100,6 +101,7 @@ func share_tints(from):
 
 func _init(game = null):
 	g = game
+	add_to_group("voxel_layers")
 	show_behind_parent = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	material = ShaderMaterial.new()
@@ -158,7 +160,10 @@ func has_sprite(name: String) -> bool:
 
 func sprite(name: String):
 	if sprites.has(name):
-		return sprites[name]
+		var old = sprites[name]
+		if Packed.on and old != null:
+			old.used = now
+		return old
 	var s = null
 	if name.contains("+") or name.begins_with("vx_gmod_"):
 		s = GunMods.model(self, name)            # a gun with attachments on it
@@ -168,16 +173,38 @@ func sprite(name: String):
 		var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
 		if f != null:
 			s = JSON.parse_string(f.get_as_text())
-			s.tex = load(DIR + name + ".png")
+			s.tex = Packed.open(name, s)
 			if on_miss.is_valid():
 				on_miss.call(name)
 			if g != null and g.get("perf"):
 				g.perf.note("sprite:" + name)
+	if Packed.on and s != null:
+		s.used = now
 	sprites[name] = s
 	return s
 
+## Let go of models read from files that nothing has asked for since `before`
+## (msec), the longest ago first, until `spare` bytes are free (core/loader.gd
+## trim(), browser only). What was drawn last stays until the next drawing.
+## Gives the names let go.
+func forget(before: int, spare: int) -> Array:
+	var old: Array = []
+	for n in sprites:
+		var s = sprites[n]
+		if s != null and int(s.get("used", before)) < before and s.get("tex") is ImageTexture and "file" in s.tex and s.tex.file != "":
+			old.append([int(s.used), n, s.tex.bytes_used()])
+	old.sort_custom(func(a, b): return a[0] < b[0])
+	var gone: Array = []
+	for o in old:
+		if spare <= 0:
+			break
+		sprites.erase(o[1])
+		spare -= o[2]
+		gone.append(o[1])
+	return gone
+
 ## Register a sprite whose texture was loaded elsewhere (the background loader).
-func adopt(name: String, tex: Texture2D):
+func adopt(name: String, tex: Texture2D = null):
 	if sprites.get(name) != null:
 		return
 	var f := FileAccess.open(DIR + name + ".json", FileAccess.READ)
@@ -185,7 +212,8 @@ func adopt(name: String, tex: Texture2D):
 		return
 	var s = JSON.parse_string(f.get_as_text())
 	if s is Dictionary:
-		s.tex = tex
+		s.tex = tex if tex != null else Packed.open(name, s)
+		s.used = now
 		sprites[name] = s
 
 ## World-space footprint of a sprite.
@@ -351,6 +379,8 @@ func put_ground(t: Texture2D, pos: Vector2, angle: float, tint: Color, zmax: flo
 var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
 var unique := 0             # distinct textures among them
+var showing := {}           # and those, kept as long as the drawing stands
+static var now := 0         # msec, once a drawing (sprite(), forget())
 
 func _flush():
 	queue.sort_custom(func(a, b): return a[0] < b[0])
@@ -384,7 +414,7 @@ func _flush():
 		var zmax: float = minf(q[6], 255.0)
 		var ts := t.get_size()
 		if q[7] > 0.0:
-			ts.x = q[7]
+			ts = Vector2(q[7], Packed.height(t))
 		elif q[7] < -1.0:
 			ts = Vector2(-q[7], -q[7])      # a rock: a second map follows its square one
 		var src := region(ts, zmax * view_tan, q[3])
@@ -415,6 +445,7 @@ func _flush():
 			Color(tint.r, tint.g, zmax / 255.0, a))
 	draw_set_transform(Vector2.ZERO)
 	unique = seen.size()
+	showing = seen
 	queue.clear()
 
 ## A big round effect (json "disc": inner and outer radius in texels): only
@@ -528,6 +559,7 @@ var halos: Array = []
 var halo_node: Halos
 
 func _draw():
+	now = Time.get_ticks_msec()
 	lights.clear()
 	halos.clear()
 	queue.clear()

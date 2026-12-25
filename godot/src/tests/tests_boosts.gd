@@ -54,8 +54,9 @@ func test_no_overlap():
 		ok(items.stock(z).size() >= 3, "%s has a shelf of its own (%d)" % [z, items.stock(z).size()])
 	# both improve your mining laser: they mustn't stand together
 	var near: Array = []
-	for k in Plans.PLANS:
-		var s: Dictionary = Plans.PLANS[k].shops
+	const Courts = preload("res://src/stations/deck_courts.gd")
+	for k in Plans.PLANS.keys() + Courts.COURTS.keys():
+		var s: Dictionary = (Plans.PLANS[k] if Plans.PLANS.has(k) else Courts.Layouts.plan(Courts.COURTS[k][0], k)).shops
 		if Vector2(s.outfit2[0], s.outfit2[1]).distance_to(Vector2(s.gear[0], s.gear[1])) < 14.0:
 			near.append(k)
 	ok(near.is_empty(), "the two mining equipment shops stand apart in every station %s" % str(near))
@@ -259,7 +260,7 @@ func test_in_a_fight():
 	bo.add("shock", 1)
 	bo.add("smoke", 1)
 	ok(bo.nade() == "frag" and room.nade_next() and bo.nade() == "shock", "the key changes grenade")
-	room.player.p = room.room_centre(4)
+	t.open_floor(room)
 	room.aim = Vector2.RIGHT
 	room.player.roll = 0.0
 	ok(room.grenade() and bo.count("shock") == 0 and int(p.st().grenades) == 1 and str(room.nades[0].kind) == "shock", "you throw the one you picked")
@@ -309,7 +310,7 @@ func _site():
 	var room = g.scenes.mode_node
 	for e in room.enemies:
 		e.dead = true
-	room.player.p = room.room_centre(4)
+	t.open_floor(room)
 	room.aim = Vector2.RIGHT
 	return room
 
@@ -482,12 +483,12 @@ func test_station_specials():
 	ok(wrong.is_empty() and names.size() == K.ITEMS.size(), "no other shop has one, and all %d are different" % names.size())
 	var parts: Array = K.ITEMS.keys().filter(func(k): return not ResourceLoader.exists("res://assets/voxel/%s%s.png" % [K.MODEL, k]) or (K.ITEMS[k].has("part") and not ResourceLoader.exists("res://assets/voxel/%s%s_m.png" % [K.MODEL, k])))
 	ok(parts.is_empty(), "every special and its moving part is drawn")
-	# its painted banner hangs in every station, and says which shop
+	# its board hangs in every station, and says which shop
 	var bare: Array = []
 	for si in range(g.db.systems.size()):
 		var key := str(g.db.systems[si].key)
-		if not ResourceLoader.exists("res://assets/posters/%s.webp" % key):
-			bare.append(key + " (not painted)")
+		if not ResourceLoader.exists("res://assets/voxel/vx_as_relief_keep_%s.png" % key):
+			bare.append(key + " (no board)")
 			continue
 		var w: int = g.db.capital_planet(si)
 		g.S.current = w

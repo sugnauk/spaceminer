@@ -12,6 +12,7 @@ extends RefCounted
 ## alpha in the data map says how high those stand (shaders/voxel.gdshader), so
 ## the model's own shading stays as it was.
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const VOXEL := 1.5
 const STAND_IN := 238             # voxel.gdshader: hides what is behind it, throws no shade
 const MOST := 320
@@ -100,7 +101,7 @@ static func _forget(now: int):
 static func _image(model: String, s: Dictionary):
 	if images.has(model):
 		return images[model]
-	var im: Image = s.tex.get_image() if s.tex != null else null
+	var im: Image = Packed.pixels(s.tex)
 	var out = null
 	if im != null and not im.is_empty():
 		if im.is_compressed():
@@ -231,4 +232,4 @@ static func _build(model: String, s: Dictionary, at: Vector3i, under: Array, usi
 		if t > 0:
 			top[i * 4 + 3] = (128 if top[i * 4 + 3] > 127 else 0) + mini(t, 126)
 	im.blit_rect(Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, top), Rect2i(0, 0, w, h), Vector2i.ZERO)
-	return ImageTexture.create_from_image(im)
+	return Packed.of(im, w, h, d)

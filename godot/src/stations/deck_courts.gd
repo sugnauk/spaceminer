@@ -5,12 +5,13 @@ extends RefCounted
 ## Angus, December 2026: "build paths around them as if they were landmarks",
 ## "place them at fundamental locations".
 ##
-## The plans (station_plans.gd) are shared by several stations; apply() cuts a
-## station's own court out of the free ground of its plan: housing in the way is
+## apply() is the plan of a station as it is built: its own layout
+## (station_layouts.gd) with its court cut out of the free ground: housing in the way is
 ## shortened or taken down, shops, landmarks seen from space and trams stay.
 
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Players := preload("res://src/broadside/people.gd")
+const Layouts := preload("res://src/stations/station_layouts.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const SEAT := Vector2(-33, 3)      # from the games table to whoever plays there
 const R := 9.0                  # tiles from the middle to the court's edge
@@ -60,13 +61,14 @@ static func spot(shape: String, key: String) -> Vector2:
 
 ## The station's plan with its court and paths: "court": its middle, "paths":
 ## [[from, to], ...] in tiles. "@" is the raised round the landmark stands on.
-static func apply(pl: Dictionary, shape: String, key: String) -> Dictionary:
-	var c := spot(shape, key)
-	if c == Vector2.INF:
-		return pl
+static func apply(shape: String, key: String) -> Dictionary:
 	var id := shape + ":" + key
 	if _made.has(id):
 		return _made[id]
+	var pl: Dictionary = Layouts.plan(shape, key)
+	var c := spot(shape, key)
+	if c == Vector2.INF:
+		return pl
 	var out: Dictionary = pl.duplicate(true)
 	var rows: Array = out.rows
 	var tower := Vector2(pl.tower[0], pl.tower[1])

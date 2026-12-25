@@ -446,7 +446,7 @@ func room_centre(i: int) -> Vector2:
 	# A hand-drawn deck may have its biggest piece right there.
 	if layout != null and not layout.drawn.is_empty():
 		return layout.clear_near(c)
-	return c
+	return plan.get("spots", {}).get(i, c)
 
 func carve(r: Rect2i):
 	for y in range(r.position.y, r.end.y):
@@ -462,6 +462,12 @@ func corridor(a: Vector2i, b: Vector2i):
 	carve(Rect2i(b.x - 1, y0 - 1, 3, y1 - y0 + 3))
 
 ## The kind of place this job is in (a named boss picks their own).
+const CREW_MIN := 7               # guards at least, in a hand-drawn place
+
+## The hand-drawn place this is (site_art.gd), or null.
+func art():
+	return plan.get("art")
+
 func site_theme() -> String:
 	return str(mission.get("theme", SiteLayout.theme_of(str(mission.type))))
 
@@ -655,7 +661,9 @@ func trim_crew():
 ## Floors, walls, cover, crates, guards and the objective for the rooms.
 func build():
 	# floors (baked) and walls around them
-	if not plan.is_empty():
+	if art() != null:
+		art().floors(self)              # drawn by hand (site_art.gd)
+	elif not plan.is_empty():
 		SiteFurnish.floors(self, str(plan.theme))
 	else:
 		for key in tiles:
@@ -687,8 +695,11 @@ func build():
 	# every room: cover, junk, a lamp and its guards
 	var tier := tier_n()
 	var share := {}
+	if art() != null:
+		art().furnish(self)
 	if not plan.is_empty():
-		SiteFurnish.corridor_lamps(self, rng)
+		if art() == null:
+			SiteFurnish.corridor_lamps(self, rng)
 		# v0.56: the tier's extra guards as one budget (what the old nine-room
 		# sites held), dealt out to rooms by size so the halls hold squads
 		var weights: Array = []
@@ -710,7 +721,10 @@ func build():
 		var c := room_centre(i)
 		if not plan.is_empty():
 			if i != goal_room or Duel.arena(mission) == Vector2i.ZERO:      # duels/ dress their own
-				SiteFurnish.room(self, i, str(plan.theme), rng)
+				if art() != null:
+					SiteFurnish.supply(self, i, rng)
+				else:
+					SiteFurnish.room(self, i, str(plan.theme), rng)
 		else:
 			lamps.append(c)
 		if i == start_room:
@@ -757,6 +771,12 @@ func build():
 			continue
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
+	if art() != null:
+		# a small place is still held by a proper crew
+		var posts := side_rooms() + [goal_room]
+		for k in range(CREW_MIN - enemies.size()):
+			var i: int = posts[k % posts.size()]
+			spawn_enemy(room_centre(i) + Vector2.from_angle(rng.randf() * TAU) * T * 2.0, i)
 	# objective
 	var gp := room_centre(goal_room)
 	match str(mission.type):
@@ -1179,8 +1199,26 @@ func want_sprint(raw: Vector2) -> bool:
 		return true
 	return (g.controls.device == "pad" or g.touch) and raw.length() > 0.97
 
-## Stamina comes back a beat after you stop spending it: quickly and to
-## full while you're fed, slowly and only part way when you're not.
+## Pay for a dodge out of your stamina. False, and you're told, when there
+## isn't enough. Somebody without stamina (no "stam") dodges free.
+func spend_dodge(cost: float) -> bool:
+	if not player.has("stam"):
+		return true
+	if float(player.stam) < cost:
+		if t - float(player.get("stam_warn", -9.0)) > 1.5:
+			player.stam_warn = t
+			g.notify("Too winded to roll: let your stamina come back", Color("#ffb347"))
+		return false
+	player.stam = float(player.stam) - cost
+	player.stam_t = t
+	return true
+
+## Give some of it back.
+func give_dodge(amount: float):
+	if player.has("stam"):
+		player.stam = minf(maxf(float(player.stam), g.personal.stamina_cap()), float(player.stam) + amount)
+
+## Stamina comes back a beat after you stop spending it.
 func step_stamina(dt: float):
 	if not player.has("stam"):
 		return
@@ -1188,8 +1226,8 @@ func step_stamina(dt: float):
 	if t - float(player.get("stam_t", -99.0)) > g.personal.STAMINA_DELAY and float(player.stam) < cap:
 		player.stam = minf(cap, float(player.stam) + g.personal.stamina_regen() * dt)
 
-## Eat from your food pouch on the go (shops stage 3): the dish's stamina
-## at once and its buff. Never from the ship's fridge: that's back home.
+## Eat or drink from your pouch on the go: whatever fills the most of what
+## you're short of. Never from the ship's fridge: that's back home.
 func eat_food() -> bool:
 	var gr = g.get("gear")
 	if gr == null:
@@ -1197,7 +1235,7 @@ func eat_food() -> bool:
 	var pouch: Dictionary = gr.st().pouch
 	var best := ""
 	for k in pouch.keys():
-		if int(pouch[k]) > 0 and (best == "" or float(g.personal.FOODS.get(str(k), {}).get("stam", 0.0)) > float(g.personal.FOODS.get(best, {}).get("stam", 0.0))):
+		if int(pouch[k]) > 0 and (best == "" or g.needs.use_of(g.personal.FOODS.get(str(k), {})) > g.needs.use_of(g.personal.FOODS.get(best, {}))):
 			best = str(k)
 	if best == "":
 		if t - float(player.get("food_warn", -9.0)) > 2.0:
@@ -1206,7 +1244,6 @@ func eat_food() -> bool:
 		return false
 	if not gr.eat(best):
 		return false
-	player.stam = minf(maxf(g.personal.STAMINA_MAX, g.personal.stamina_cap()), float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
 	sparks.append({"p": player.p, "t": 0.5, "col": Color(1.0, 0.75, 0.3)})
 	acts.healed(true)
 	return true
@@ -1344,14 +1381,8 @@ func roll():
 		return
 	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0 or SiteOffer.laden(self):
 		return
-	if player.has("stam"):
-		if float(player.stam) < g.personal.ROLL_STAMINA:
-			if t - float(player.get("stam_warn", -9.0)) > 1.5:
-				player.stam_warn = t
-				g.notify("Too winded to roll: let your stamina come back, or eat", Color("#ffb347"))
-			return
-		player.stam = float(player.stam) - g.personal.ROLL_STAMINA
-		player.stam_t = t
+	if not spend_dodge(g.personal.ROLL_STAMINA):
+		return
 	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
 	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
 	player.roll = ROLL_T
@@ -1853,7 +1884,7 @@ func hear_r() -> float:
 	return HEAR_R * (1.35 if not plan.is_empty() else 1.0)
 
 func see_r() -> float:
-	return SEE_R * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
+	return SEE_R * g.bonds.deeds.unseen() * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
 
 ## Does everyone here take you for somebody who may be here? (after_hours.gd)
 func passes() -> bool:
@@ -2727,14 +2758,18 @@ func spawn_wave():
 	for i in range(rooms.size()):
 		if i != start_room and room_centre(i).distance_to(exit_p) > T * 10.0:
 			far.append(i)
+	var lead := {}
 	for k in range(n):
 		var ri: int = far[k % far.size()]
 		var r: Rect2i = rooms[ri]
 		var e := spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), ri)
 		e.state = "fight"
 		e.hunt = true
+		if lead.is_empty():
+			lead = e
 	g.audio.play("alert", Vector2.ZERO)
-	g.notify("Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)] if not CrewSite.timed(self) else "More scavengers at the doors", Color("#ff8a4a"))
+	var says := CrewSite.wave(self, lead)
+	g.notify(says if says != "" else "Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)], Color("#ff8a4a"))
 
 ## Walk the corridors toward you when you're out of sight.
 func hunt(e: Dictionary, dt: float):
@@ -3904,6 +3939,8 @@ func lamp_light(i: int, p: Vector2) -> Array:
 			# breaching: the ship's crew have hit the alarms
 			return [InteriorLight.RED, 0.8, 3.2] if i % 3 == 2 else [InteriorLight.WARM, 0.7, 3.2]
 		"derelict":
+			if powered() and art() != null:
+				return art().lamp_at(p)      # the place as it was: its own lamps
 			if powered():
 				# the breaker's thrown: cold work light, an emergency red now and then
 				return [InteriorLight.RED, 0.55, 2.8] if i % 5 == 4 else ([InteriorLight.COLD, 0.85, 3.8] if i % 2 == 0 else [InteriorLight.WHITE, 0.7, 3.4])
@@ -4057,9 +4094,9 @@ func draw_room(v):
 		if layout_view == null:
 			layout_view = LayoutView.new(self)
 		layout.draw_live(v, layout_view)
-	for pr in props:
-		if visible_at(pr[1], 60.0):
-			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+	for pr in props:             # a hand-drawn site's pieces carry a scale and a reach too
+		if visible_at(pr[1], 60.0 if pr.size() < 8 else pr[7]):
+			v.put(pr[0], pr[1], pr[2], 1.0 if pr.size() < 8 else pr[6], tint(pr[3]), pr[4], pr[5])
 	if g.get("dropped") != null:
 		g.dropped.draw(v, floor_area(), deck_z, near.get("it") if near is Dictionary else null, visible_at)
 	SiteBeasts.show(self, v)

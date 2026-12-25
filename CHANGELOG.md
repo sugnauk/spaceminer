@@ -2,6 +2,41 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.348.1 (2026-12-25)
+
+- The browser version needs far less graphics memory, so it should start on an iPhone at the first try. The ships, people and buildings look the same.
+- If your phone still takes the graphics away, the game now saves, restarts by itself with lighter graphics and puts you back where you were.
+- Long sessions in the browser no longer keep every model you have ever seen in memory.
+
+## v0.348.0 (2026-12-25)
+
+- Your home base has a shape of its own at each starting location: a tower of living rooms at Glacier Drift, long terraces at Ember Cut, and a hook of rooms round a gap at Gallows Rock. Kepler Yard keeps its block.
+- A base you move to another system takes the shape that suits the place, inside and from space. Your rooms, ships and decor move with it.
+- The garden and the lounge leave the doorways between them clear.
+- The deserted stations are real places now, all six drawn by hand: an orbital farm, a shipyard with a freighter still on the slip, a street of homes torn in two, a tram stop, an observatory and a power plant. They replace the old ring you saw on every such job.
+- Throw the breaker and each station's own lamps come back on. Easy jobs send you to a smaller, broken-off part of the same places.
+- Updates reach the website more reliably: a build that gets stuck now stops by itself.
+- 22 stations that shared a floor plan with others of their faction now each have their own: another tower hall, side streets, markets and housing
+- The station map now sends you along the avenues instead of round or through them
+
+## v0.347.1 (2026-12-25)
+
+- The start menu shows again when your last save was made while landed on a planet. It was hidden behind a black screen.
+
+## v0.347.0 (2026-12-25)
+
+- Paths at the older planet outposts now have steps wherever they meet a cliff, so you no longer walk along a road and end up at a drop.
+- The prison ship, the refinery, the Vharr nest and the rooftops each have a second map. Every contract picks one of the two, and all their jobs can turn up on either.
+- Prison ship: four wings in a ring round an open well, with the watch post on an island in the middle.
+- Refinery: three terraces with one river of molten ore falling through them.
+- Vharr nest: tunnels that wind round and round to the heart.
+- Rooftops: two climbing rows of roofs facing each other across a deep court.
+- From space, the second prison ship, refinery and nest have hulls to match.
+- Refinery meltdown and sabotage jobs can always be finished: on some, the last control stood out of reach behind a railing.
+- The 13 places you visit in the stories each have ground of their own, drawn from what happens there: Redcut's benches, the mine head at Cold Shaft, the pirates' shelf between the lava at Jackdaw Landing, Shaw's stolen farms at Quittance and more.
+- Two new wrecks: the hunters' ship on its back at Stormbreak, and the overgrown ship at Choir Fall.
+- Barrow Hill and the Singing Relay stay the way you left them when their stories are over.
+
 ## v0.346.0 (2026-12-25)
 
 - The last twenty planet outposts have towns of their own, so no two of the 56 share a plan any more.

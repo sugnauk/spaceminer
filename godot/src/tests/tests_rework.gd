@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -2444,20 +2444,31 @@ func test_personal():
 	ok((p.st().guns + g.loadout.stowed() + g.gear.rack()).any(func(gd): return p.gun_name(gd).to_lower().contains("relic")), "loot guns carry a rarity")
 
 ## On-foot contracts: offers, the back room lock, boarding a derelict,
-## Shops stage 3: stamina on foot. Sprint and rolls spend it, it comes back
-## higher and faster when fed, and food from the pouch refills it.
+## Stamina on foot is for rolls and sprinting, and comes back by itself.
+## Hunger and thirst run down as you play and slow that and your healing;
+## food from the pouch fills them, not the stamina.
 func test_stamina(room):
 	var p = g.personal
 	var gr = g.gear
-	var fed0 := float(p.st().fed)
+	var nd = g.needs
+	var was := {}
+	for k in ["fed", "sip", "hunger", "thirst"]:
+		was[k] = p.st().get(k)
 	var pouch0: Dictionary = gr.st().pouch.duplicate()
 	p.st().fed = 0.0
-	ok(p.stamina_cap() == p.STAMINA_HUNGRY and p.stamina_regen() < p.STAMINA_REGEN, "hungry, stamina fills less and slower")
-	room.player.stam = p.STAMINA_HUNGRY
+	p.st().sip = 0.0
+	nd.put("hunger", 100.0)
+	nd.put("thirst", 100.0)
+	var cap: float = p.stamina_cap()
+	var regen: float = p.stamina_regen()
+	var heal: float = p.medpen_heal()
+	room.player.stam = cap
 	room.player.roll_cd = 0.0
 	room.player.roll = 0.0
 	room.roll()
-	ok(absf(float(room.player.stam) - (p.STAMINA_HUNGRY - p.ROLL_STAMINA)) < 0.01, "a dodge roll spends stamina")
+	ok(absf(float(room.player.stam) - (cap - p.ROLL_STAMINA)) < 0.01, "a dodge roll spends stamina")
+	room.give_dodge(500.0)
+	ok(is_equal_approx(float(room.player.stam), cap), "stamina given back stops at the top")
 	room.player.roll = 0.0
 	room.player.roll_cd = 0.0
 	room.player.stam = 5.0
@@ -2465,14 +2476,44 @@ func test_stamina(room):
 	ok(float(room.player.roll) <= 0.0, "too winded to roll")
 	room.player.stam_t = room.t - 5.0
 	room.step_stamina(1.0)
-	ok(absf(float(room.player.stam) - (5.0 + p.STAMINA_REGEN_HUNGRY)) < 0.01, "stamina comes back on its own")
+	ok(absf(float(room.player.stam) - (5.0 + regen)) < 0.01, "stamina comes back on its own")
+	# hunger and thirst
+	nd.put("hunger", nd.EASY)
+	ok(is_equal_approx(p.stamina_regen(), regen) and is_equal_approx(p.medpen_heal(), heal), "half full, you feel nothing")
+	for k in nd.NEEDS:
+		nd.put("hunger", 100.0)
+		nd.put("thirst", 100.0)
+		nd.put(k, 20.0)
+		ok(p.stamina_regen() < regen and p.medpen_heal() < heal and p.stamina_cap() == cap, "%s slows stamina and healing" % k)
+		nd.put(k, 0.0)
+		ok(is_equal_approx(p.stamina_regen(), regen * nd.WORST), "and at worst leaves some of it")
+	nd.put("hunger", 100.0)
+	nd.put("thirst", 100.0)
+	p.step(600.0)
+	ok(nd.value("thirst") < nd.value("hunger") and nd.value("hunger") < 95.0 and nd.value("thirst") > 80.0, "both run down as you play, thirst faster")
+	p.step(1.0e6)
+	ok(nd.value("hunger") == 0.0 and nd.value("thirst") == 0.0 and p.stamina_regen() > 0.0, "an empty bar never kills you")
 	gr.st().pouch = {}
 	ok(not room.eat_food(), "an empty pouch has nothing to eat")
+	room.player.stam = 5.0
+	nd.put("thirst", 100.0)
 	gr.st().pouch = {"tea": 1, "ration": 1}
-	ok(room.eat_food() and int(gr.st().pouch.get("ration", 0)) == 0 and float(room.player.stam) >= 5.0 + float(p.FOODS.ration.stam) and float(p.st().fed) > 0.0, "eating on the go takes the most filling dish and refills stamina")
-	ok(p.stamina_cap() == p.STAMINA_MAX, "fed, stamina fills to the top")
-	ok(p.food_text(p.FOODS.ration).contains("stamina") and not p.food_text(p.FOODS.ration).contains("health"), "food is stamina now, health is medpens")
-	p.st().fed = fed0
+	ok(room.eat_food() and int(gr.st().pouch.get("ration", 0)) == 0 and nd.value("hunger") == float(p.FOODS.ration.food) and float(room.player.stam) == 5.0, "hungry, you eat the most filling dish, and it leaves stamina alone")
+	nd.put("hunger", 100.0)
+	nd.put("thirst", 10.0)
+	gr.st().pouch = {"tea": 1, "ration": 1}
+	ok(room.eat_food() and int(gr.st().pouch.get("tea", 0)) == 0 and nd.value("thirst") > 60.0, "thirsty, you drink")
+	ok(p.food_buff("cut") > float(p.FOODS.ration.cut), "a meal and a drink both count")
+	ok(not p.food_text(p.FOODS.ration).contains("stamina") and p.food_text(p.FOODS.ration).contains("food"), "food says what it fills")
+	ok(p.FOODS.values().all(func(f): return float(f.get("food", 0.0)) + float(f.get("water", 0.0)) > 0.0 and not f.has("stam")), "every dish fills something")
+	for k in ["hunger", "thirst"]:
+		p.st().erase(k)
+	ok(nd.value("hunger") == 100.0 and nd.value("thirst") == 100.0, "an older save starts full")
+	for k in was:
+		if was[k] == null:
+			p.st().erase(k)
+		else:
+			p.st()[k] = was[k]
 	gr.st().pouch = pouch0
 
 ## fighting, loot, finishing; illegal jobs give a crimestat and dying with
@@ -3431,7 +3472,8 @@ func test_inventory():
 	ok(gr.wear_stored("torso", "medium") and str(p.look().torso) == "medium" and gr.stored_armour().is_empty(), "and back on")
 	p.st().fed = 0.0
 	ok(gr.buy_food("noodles") and float(p.st().fed) > 0.0 and gr.count(gr.st().pouch) == 0, "hungry, you eat food at the stall")
-	for i in range(4):
+	p.st().sip = 0.0
+	for i in range(5):               # the first is drunk there
 		gr.buy_food("tea")
 	ok(gr.count(gr.st().pouch) == gr.POUCH_MAX and gr.count(gr.st().fridge) == 1, "fed, food is packed to take away: pouch first, then the fridge")
 	var f0: int = gr.display().food
@@ -4511,6 +4553,7 @@ func test_station_floors():
 	g.roles.set_injury(40.0)
 	ok(g.gear.buy_food("coffee") and p.speed_mult() > sp0 * 1.05 and g.roles.injury() < 40.0, "coffee speeds you up on foot and patches injuries")
 	p.st().fed = 0.0
+	p.st().sip = 0.0
 	var dmg0: float = float(p.gun_stats(p.gun()).dmg)
 	ok(g.gear.buy_food("burger") and float(p.gun_stats(p.gun()).dmg) > dmg0, "a burger adds gun damage")
 	p.st().fed = 0.0
@@ -5980,24 +6023,30 @@ func shut_pairs(hm) -> Array:
 	return out.values()
 
 ## Every doorway of a hub base can be walked straight through, whatever stands
-## in the rooms either side and in whichever order you bought them.
+## in the rooms either side and in whichever order you bought them, in every
+## shape a base takes (home.gd SHAPES).
 func test_base_doorways():
 	var hm = g.home
 	g.S.hull_id = 0
 	var south := ["hydro", "trophy", "hire", "obs"]
-	for turn in range(4):
-		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn]
+	for turn in range(7):
+		var look: String = ["yard", "yard", "yard", "yard", "ice", "forge", "den"][turn]
+		base_to(look)
+		var museum := turn > 3
+		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn % 4]
 		hm.dev_full()
+		if museum:
+			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0})
 		for k in south:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != k)
 		if turn % 2 == 1:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != "paint")      # the refinery next to the workshop
 		var id := 900
-		for k in south.slice(turn) + south.slice(0, turn) + ["storage", "storage"] + (["paint"] if turn % 2 == 1 else []):
+		for k in south.slice(turn % 4) + south.slice(0, turn % 4) + ["storage", "storage"] + (["paint"] if turn % 2 == 1 else []):
 			hm.lay().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
 			id += 1
 		hm.relayout(hm.lay())
-		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%d) %s" % [turn, str(shut_pairs(hm))])
+		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%s %d) %s" % [look, turn, str(shut_pairs(hm))])
 		var room = enter_home_base()
 		room.player.seated = false
 		var bad := []
@@ -6014,8 +6063,87 @@ func test_base_doorways():
 				free = free or clear
 			if not free:
 				bad.append("%s-%s" % [room.room_by_id[int(l.a)].key, room.room_by_id[int(l.b)].key])
-		ok(bad.is_empty(), "nothing stands in a doorway (%d) %s" % [turn, str(bad)])
+		ok(bad.is_empty(), "nothing stands in a doorway (%s %d) %s" % [look, turn, str(bad)])
 		leave_home_base()
+	base_to("yard")
+
+## Move the home base, free of charge, to the starting location with this look.
+func base_to(look: String):
+	var Look := preload("res://src/stations/base_look.gd")
+	g.base.st().wi = g.universe.station_planet(int(Look.BY_SYSTEM.find_key(look)))
+	g.S.current = g.base.base_wi()
+	ok(str(g.home.st().shape) == look, "a base there takes the %s shape" % look)
+
+## Away from Kepler the rooms stand in another shape: whatever you buy first,
+## each can be walked to from the hub, none stand on each other, and from
+## space the works yard keeps clear of them.
+func test_base_shapes():
+	var hm = g.home
+	var plans := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var start: Array = hm.st().cells.duplicate(true)
+	for look in ["yard", "ice", "forge", "den"]:
+		var lost := 0
+		var piled := 0
+		for turn in range(6):
+			hm.st().cells = start.duplicate(true)
+			base_to(look)
+			var buy: Array = ["range", "paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
+			for i in range(buy.size() - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var k = buy[i]
+				buy[i] = buy[j]
+				buy[j] = k
+			var id := 900
+			for k in [""] + buy:
+				if k != "":
+					hm.st().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
+					id += 1
+				hm.relayout(hm.st())
+				var area := 0
+				for c in hm.cells():
+					area += hm.cell_size(c).x * hm.cell_size(c).y
+				piled += int(area != hm.occupancy().size())
+				var seen := {int(hm.cells_of("core")[0].id): true}
+				var links: Array = hm.links()
+				var more := true
+				while more:
+					more = false
+					for l in links:
+						if seen.has(int(l.a)) != seen.has(int(l.b)):
+							seen[int(l.a)] = true
+							seen[int(l.b)] = true
+							more = true
+				lost += int(seen.size() != hm.cells().size())
+		ok(lost == 0 and piled == 0, "%s: every room can be walked to and none stand on each other (%d, %d)" % [look, lost, piled])
+		var sq := {}
+		for c in hm.cells():
+			if str(c.get("wing", "")) != "north":
+				sq["%s%d,%d" % [c.key, c.x, c.y]] = true
+		ok(not plans.values().has(sq), "%s: a plan of its own" % look)
+		plans[look] = sq
+		# from space
+		var w: Dictionary = g.S.worlds[g.base.base_wi()]
+		var had: Array = w.structures
+		w.structures = []
+		for k in ["power", "factory", "lab", "shipyard", "depot"]:
+			w.structures.append({"key": k, "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+		var pl: Dictionary = g.base_hull.plan()
+		var clear := true
+		for q in pl.sq:
+			var r := Rect2((Vector2(q) - Vector2(0.5, 0.5)) * g.base_hull.CELL, g.base_hull.CELL)
+			for p in pl.plots:
+				clear = clear and not r.grow(20.0).has_point(p)
+			clear = clear and not r.has_point(g.base_hull.crusher())
+		ok(clear, "%s: the works yard and the crusher stand clear of the rooms" % look)
+		w.structures = had
+	# what stands in a room goes with it, and moving back brings the old plan back
+	base_to("ice")
+	ok(str(hm.st().shape) == "ice" and hm.cells_of("quarters")[0].y == 2, "the quarters stand down the tower on the ice")
+	base_to("yard")
+	ok(hm.cells_of("quarters")[0].y == 1 and hm.cells_of("quarters")[0].x == 0, "and beside the common room at Kepler")
+	hm.st().cells = start
 
 ## #94: the mission board from anywhere.
 func test_wristlink():
@@ -7745,7 +7873,7 @@ func test_crafting_v26():
 	cr.step(1000.0)
 	ok(int(gs.pouch.get("stirfry", 0)) == 1, "the meal goes in your pouch")
 	var hp0: float = g.personal.max_hp()
-	ok(g.gear.eat("stirfry") and absf(g.personal.food_buff("cut") - 0.06) < 0.0001 and g.personal.max_hp() == hp0 and g.personal.stamina_cap() == g.personal.STAMINA_MAX, "eating it gives its buff and full stamina (health stays with medpens)")
+	ok(g.gear.eat("stirfry") and absf(g.personal.food_buff("cut") - 0.06) < 0.0001 and g.personal.max_hp() == hp0, "eating it gives its buff (health stays with medpens)")
 	var F: Dictionary = g.personal.FOODS
 	var best := {"dmg": 0.0, "spd": 0.0, "cut": 0.0, "mins": 0.0}
 	for fk in F:

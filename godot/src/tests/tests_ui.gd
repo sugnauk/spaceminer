@@ -21,10 +21,13 @@ func test_front_menu():
 	var started := [0]
 	fm.show_title(func(): started[0] += 1)
 	ok(fm.title_active() and ui.blocking(), "Title screen blocks play")
+	g.landing._curtain(1.0, true)
+	ok(g.landing._hold_resume() and not g.landing.curtain.visible, "A save made on the ground doesn't cover the title screen")
 	ui.refresh_hud()
 	ok(not ui.left_col.visible and not g.guided.card.visible, "Title screen hides the HUD and objective card")
 	fm.open_window("settings")
 	ok(ui.win.visible and ui.tab == "settings" and fm.title_active(), "Settings opens over the title screen")
+	ok(g.landing._hold_resume() and not g.landing.curtain.visible, "Nor is Settings opened from it")
 	ui.close()
 	ok(fm.mode == "title" and fm.visible and not ui.win.visible, "Closing settings returns to the title screen")
 	fm._start()

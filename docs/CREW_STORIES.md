@@ -17,9 +17,13 @@ Marlow, Tock, Sparrow and Gus: `crew_tales_own.gd OWN` (words, missions, the cho
 - Tie each to people, places and systems that exist. Stay off outposts, landmarks, the Clan war ending and the Oruun relic ships, and don't repeat the Fermata stories.
 - Show still pictures of any new look before merging it.
 
-## Left
+## Done (part 3)
 
-Part 3: the seven from Bartholomew down (the first four are done, kept here as the pattern). Each has three missions and a choice:
+The other seven, from Bartholomew down. My figures, all a first guess: `LICENCE`, `REPAY`, `FOURTH` and `SALE_K` in `crew_deeds.gd`, the doctor's `OPERATE_T` in `prison_ship.gd`, the Bride's `RING_V` and `GAP` in `mate_song.gd`. All eleven have a story now, and nobody has played these by hand.
+
+## The eleven stories
+
+Each has three missions and a choice:
 
 | Who (`SPECIAL` key) | Story | Missions | Choice |
 |---|---|---|---|
@@ -35,9 +39,8 @@ Part 3: the seven from Bartholomew down (the first four are done, kept here as t
 | velvet, quartermaster | One Careful Owner | Get out of the auction house past the buyers' ships; land on the moon; meet three armed buyers | Pay everybody back, or sell it a fourth time, to Felix Haddon |
 | nightshift, gunner (they) | Day Off | Marr stops you; find the person they let go before the syndicate does; break in for the proof | The evidence goes to Okafor, or stage a death and take a new name |
 
-## How to go on
+## How to add another
 
 - Add the person's key to `OWN` in `crew_tales_own.gd`: three steps and a `choice` of two. Its header lists every field, `PEOPLE` holds whoever they send you to. Give the endings their effects in `crew_deeds.gd pick()` and a query there for whoever needs it.
-- Ready to reuse: somebody to talk to on a station (`at` "meet"), a ship to chase or follow (`shadow`), one named ship to bring home (`lone`), a thing to fetch (`item`), machines to wake in the dark (`wake`), holding out against a clock (`clock`), something to carry out of a nest (`carry`), a scene of its own (`scene`).
-- Still new: following a song, a pit fight as a step, holding a door while somebody operates.
+- Ready to reuse: somebody to talk to on a station (`at` "meet"), a ship to chase, follow or get away from (`shadow`), a win in the pit (`way` "pit"), the Bride's song (`way` "song" and "night"), healer's rounds to any ship (`rounds` with `model`), one named ship to bring home (`lone`), a thing to fetch in a station or on a landing site (`item`), machines to wake in the dark (`wake`), holding out against a clock (`clock`) with people beside you (`with`), waves led by somebody who gives in (`buyers`), holding a door while somebody operates (`hulk` with `sv` "operate"), something to carry out of a nest (`carry`), a scene of its own (`scene`).
 - Still pictures: `crew_tale_shot.gd` for any mission, `crew_story_shot.gd who=<key> page=end` for the choice. The machine draws slowly: two at a time at most (4 GB each), 1280x720, `--no-loading`.

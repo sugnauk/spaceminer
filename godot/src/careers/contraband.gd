@@ -320,14 +320,15 @@ func step_scan(dt: float, docked: bool):
 			dock_scanned = true
 			var csi: int = g.db.system_of(int(g.S.current))
 			var om: float = g.orgs.scan_mult(csi) if g.get("orgs") != null else 1.0
-			if rng.randf() < g.authority.customs(csi) / 100.0 * om:
+			if rng.randf() < g.authority.customs(csi) / 100.0 * om * g.bonds.deeds.scan_k():
 				start_scan(g.S.player, "customs")
 	else:
 		dock_scanned = false
 		var sc := scanner_near()
 		# you are only scanned once per approach
 		if not sc.is_empty() and not g.law.in_prison():
-			start_scan(sc.p, str(sc.by))
+			if rng.randf() < g.bonds.deeds.scan_k():      # else they wave you on
+				start_scan(sc.p, str(sc.by))
 			scan_cool = 60.0
 
 var scan_cool := 0.0
