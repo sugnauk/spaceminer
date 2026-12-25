@@ -1,0 +1,12 @@
+{
+ "name": "vx_sc_atl_wall_v3_m1",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 6,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

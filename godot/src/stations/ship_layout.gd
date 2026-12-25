@@ -49,6 +49,7 @@ const CardTable := preload("res://src/broadside/table.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const Gangway := preload("res://src/art/gangway.gd")
+const Moves := preload("res://src/stations/ship_moves.gd")
 const V := 1.5
 const CRATE_CELLS := {"2x2": Vector2(2, 2), "1x2": Vector2(1, 2), "1x1": Vector2(1, 1)}
 const SLAB := 11                 # rows of a painted deck to a model (ship_decks.py)
@@ -235,6 +236,7 @@ var deck_p := Vector2.ZERO
 ## around it (stations/hull_cut.gd) and its plating walls the deck.
 var hull_walls := true
 var way                          # the stern door, ramp and inner doors, moving (art/gangway.gd)
+var moves                        # cupboards, drawers, fans, machines (ship_moves.gd)
 
 ## The kits of a `brand` ("Optimus Heavy Industries x WarTech Arms"): the
 ## lead's and the partner's (the same one twice for a single maker).
@@ -769,6 +771,9 @@ func build(_room, fill := 0.5):
 		refresh_crates(_room.g.hold)
 	elif k0 >= 0:
 		_fill_boxes(k0, fill)
+	if moves == null:
+		moves = Moves.new(self)
+	moves.lay()
 
 ## The ship's own partitions, fittings and pieces, where its plan puts them.
 func _build_drawn():
@@ -1132,7 +1137,7 @@ func draw_storage(v, room):
 				food -= here
 				if vis:
 					var shelves := int(ceil(float(here) * 4.0 / float(per_fridge())))
-					v.put(str(e.model), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
+					v.put(moves.skin(str(e.model)) if moves != null else str(e.model), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
 					if shelves > 0:
 						v.put("vx_sc_food_%d" % mini(shelves, 4), e.p, 0.0, 1.0, tint, DECK_Z, float(e.order) + 0.05)
 					v.add_light(e.p + Vector2(0, 4), DECK_Z + 20.0, 30.0, Color(0.6, 0.95, 1.0), 0.5)
@@ -1406,7 +1411,7 @@ func draw_live(v, room):
 			continue              # the cut-open hull walls the deck itself (hull_cut.gd)
 		if room.visible_at(pr[1], 80.0, pr[3]):
 			# the ship is parked: its stern engines idle on a pilot light
-			v.put(pr[0], pr[1], pr[2], 1.0, v.engines(Color(56.0 / 255.0, 0, 0, 1), v.ENGINES_IDLE), pr[3], pr[4])
+			v.put(moves.skin(pr[0]) if moves != null else pr[0], pr[1], pr[2], 1.0, v.engines(Color(56.0 / 255.0, 0, 0, 1), v.ENGINES_IDLE), pr[3], pr[4])
 	for cp in crate_props:
 		if room.visible_at(cp[1], 60.0, cp[3]):
 			v.put(cp[0], cp[1], cp[2], 1.0, cp[5], cp[3], cp[4])
@@ -1416,6 +1421,8 @@ func draw_live(v, room):
 	draw_storage(v, room)
 	if way != null:
 		way.draw(v)
+	if moves != null:
+		moves.draw(v, room)
 	# engine glow and the helm screens
 	for ex in engine_cols():
 		v.add_light(tile(ex, deck + 1.6), 12.0, 70.0, Color(1.0, 0.55, 0.25), 0.9)

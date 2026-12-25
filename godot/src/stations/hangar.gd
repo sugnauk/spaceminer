@@ -1181,6 +1181,8 @@ func step_cut(dt: float):
 		if mates != null:
 			people.append_array(mates.folk.map(func(b): return b.p))
 		ship.way.step(dt, comers, people, not aboard, g.smoke, g.audio.ship.ramp.bind(ship.maker))
+		ship.moves.still = bool(g.settings.get("motion", false))
+		ship.moves.step(dt, people, aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy()))
 	cut.step(dt, open)
 
@@ -1277,6 +1279,8 @@ func step_traffic(tr: Dictionary, dt: float):
 			if tr.k >= 1.0:
 				if tr.state == "landing":
 					ops.landed(tr)
+				elif not home and not aboard and g != null and g.get("traffic") != null:
+					g.traffic.departures.gone(tr, ops.ship_name(tr))      # it's out there when you launch
 				tr.state = "parked" if tr.state == "landing" else "empty"
 				tr.wait = rng.randf_range(20.0, 60.0)
 				if door != null:
