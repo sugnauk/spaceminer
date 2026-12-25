@@ -3,7 +3,7 @@ extends SceneTree
 ## Run under xvfb-run:
 ##   godot --fixed-fps 10 --path godot -s res://tools/auction_shot.gd -- out_dir <round|drop> <view> ... [--touch] [--size WxH]
 ## Views: walk, lots, sell, bid (a few bids in), sold (you win), door (its way in
-## from the station), paint (the shop). Saves out_dir/<house>_<view>.png.
+## from the station), a one-off's key (lot_evening: it stands on the stage). Saves out_dir/<house>_<view>.png.
 
 var g
 var out := "/tmp/auction"
@@ -77,6 +77,18 @@ func show(v: String):
 	g.auctions.finish()
 	var U = room.AuctionUI
 	var n: int = room.sale().lots.size() - 1
+	if v.begins_with("lot_"):
+		var p: Dictionary = room.Refit.paint_def(v)
+		var l: Dictionary = room.sale().lots[0]
+		l.hull = g.purchases._hull_id(str(p.hull))
+		l.paint = v
+		l.worth = g.auctions.worth(l.hull, v)
+		room.lot = {}
+		room.show_lot(0)
+		room.lot.t = 2.0
+		room.hold(true, 0.02)
+		room.overlay.visible = false
+		return
 	match v:
 		"walk":
 			room.player.p = room.C + Vector2(-60, 326)
