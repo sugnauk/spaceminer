@@ -35,6 +35,7 @@ const IceLake := preload("res://src/planets/giants/ice_lake.gd")
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const Wild := preload("res://src/planets/giants/wild_giant.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
+const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
 const Hunts := preload("res://src/careers/big_hunts.gd")
 const T := 24.0
 const TRIES := 3
@@ -777,10 +778,19 @@ func use(n: Dictionary):
 	elif n.has("loot"):
 		sc.acts.play("search", n.at)
 		sound("skin", -2.0)
-		sc.acts.then(0.4, func(): sc.open_loot(str(terms.name).to_upper(), "Every piece you broke gave up its own part", beast.loot()))
+		sc.acts.then(0.4, func(): open_parts(n.at))
 	elif work.is_empty():
 		work = {"ref": n.ref, "t": 0.0, "need": float(n.need)}
 		sc.acts.play("search" if signs.has(n.ref) else "plant", n.ref.p)
+
+## Its parts, searched like any body. What you leave, found or not, lies there
+## for as long as you stay.
+func open_parts(at: Vector2):
+	if beast.loot_at().is_empty():
+		return                          # taken already: the key pressed twice
+	var d := {"p": at, "items": CrateLoot.cover(beast.loot()), "kind": "body", "name": str(terms.name), "hint": "Every piece you broke gave up its own part"}
+	sc.drops.append(d)
+	sc.open_drop(d)
 
 func _refill():
 	for k in ["ammo", "nades", "pens"]:

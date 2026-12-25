@@ -23,6 +23,7 @@ extends RefCounted
 const Biomes := preload("res://src/planets/biomes.gd")
 const Beasts := preload("res://src/planets/beasts.gd")
 const HerdLife := preload("res://src/planets/herd_life.gd")
+const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
 const T := 24.0
 
 ## name, health, temper, damage a hit, and the body: [item, least, most, chance]
@@ -422,7 +423,7 @@ func _die(a: Dictionary, from: Vector2):
 ## Its body lies where it fell, to be searched.
 func lay_down(a: Dictionary, hint := ""):
 	var clean := is_clean(a)
-	sc.drops.append({"p": a.p, "items": body(a), "kind": "body", "name": a.name, "hint": hint if hint != "" else ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
+	sc.drops.append({"p": a.p, "items": CrateLoot.cover(body(a)), "kind": "body", "name": a.name, "hint": hint if hint != "" else ("A clean kill: the hide is whole." if clean else "The blast tore the hide up." if a.blast else "Too many holes for a good hide.") if a.kind not in ["frog"] else "Not much of it.",
 		"who": a.name if a.alpha and not str(a.name).begins_with("Alpha") else "the " + str(a.name).to_lower(),
 		"an": {"nm": a.nm + ("_d2" if cos(a.face) < 0.0 and not a.kind in ON_BACK else "_d"), "live": a.nm, "face": a.face, "k": a.k, "t0": sc.t, "alpha": a.alpha}})
 	var spent: Array = sc.drops.filter(func(d): return d.has("an") and (d.items as Array).is_empty())
