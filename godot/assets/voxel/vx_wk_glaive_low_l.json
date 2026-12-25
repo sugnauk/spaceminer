@@ -1,8 +1,8 @@
 {
  "name": "vx_wk_glaive_low_l",
  "voxel": 1.5,
- "w": 134,
- "h": 104,
+ "w": 92,
+ "h": 98,
  "pad": 1,
  "depth": 18,
  "volume_atlas": true,

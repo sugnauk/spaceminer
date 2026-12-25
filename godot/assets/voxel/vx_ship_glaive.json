@@ -193,7 +193,8 @@
     "fight"
    ],
    "sweep": 1.12,
-   "under": true
+   "under": true,
+   "name": "low_l"
   },
   {
    "model": "vx_wk_glaive_low_r",
@@ -208,35 +209,100 @@
     "fight"
    ],
    "sweep": -1.12,
-   "under": true
+   "under": true,
+   "name": "low_r"
+  },
+  {
+   "model": "vx_wk_glaive_low_gun_l",
+   "at": [
+    -37.84,
+    -55.73,
+    13.5
+   ],
+   "move": "turn",
+   "axis": "z",
+   "drive": [
+    "fight"
+   ],
+   "sweep": -1.12,
+   "under": true,
+   "of": "low_l"
+  },
+  {
+   "model": "vx_wk_glaive_low_gun_r",
+   "at": [
+    -37.84,
+    55.73,
+    13.5
+   ],
+   "move": "turn",
+   "axis": "z",
+   "drive": [
+    "fight"
+   ],
+   "sweep": 1.12,
+   "under": true,
+   "of": "low_r"
   },
   {
    "model": "vx_wk_glaive_high_l",
    "at": [
     -7.5,
     -22.5,
-    25.5
+    24.6
    ],
    "move": "turn",
    "axis": "z",
    "drive": [
     "fight"
    ],
-   "sweep": 0.12
+   "sweep": 0.12,
+   "name": "high_l"
   },
   {
    "model": "vx_wk_glaive_high_r",
    "at": [
     -7.5,
     22.5,
-    25.5
+    24.6
    ],
    "move": "turn",
    "axis": "z",
    "drive": [
     "fight"
    ],
-   "sweep": -0.12
+   "sweep": -0.12,
+   "name": "high_r"
+  },
+  {
+   "model": "vx_wk_glaive_high_gun_l",
+   "at": [
+    -37.84,
+    -55.73,
+    24.6
+   ],
+   "move": "turn",
+   "axis": "z",
+   "drive": [
+    "fight"
+   ],
+   "sweep": -0.12,
+   "of": "high_l"
+  },
+  {
+   "model": "vx_wk_glaive_high_gun_r",
+   "at": [
+    -37.84,
+    55.73,
+    24.6
+   ],
+   "move": "turn",
+   "axis": "z",
+   "drive": [
+    "fight"
+   ],
+   "sweep": 0.12,
+   "of": "high_r"
   }
  ],
  "bare": true,

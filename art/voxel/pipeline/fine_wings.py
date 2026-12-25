@@ -261,11 +261,13 @@ def glaive():
     px, py = PIVOT
     r2 = np.hypot(m.x2 - px, m.a2 - py)
 
-    def blade(z0, c):
-        ca, sa = np.cos(SHUT), np.sin(SHUT)
+    ca, sa = np.cos(SHUT), np.sin(SHUT)
 
-        def at(a, b):                      # a out along the blade, b towards its front
-            return px + a * sa + b * ca, py + a * ca - b * sa
+    def at(a, b):                          # a out along the blade, b towards its front
+        return px + a * sa + b * ca, py + a * ca - b * sa
+    tx, ty = at(30, 0)
+
+    def blade(z0, c):
         pts = [at(-2, 8), at(12, 8.4), at(26, 6), at(30, 3), at(30, -3), at(26, -6), at(10, -8.4), at(-2, -7)]
         m.prism(pts, z0, z0 + 6.4, c, bevel=1.6, under=1.4, trim=GREY, tw=.9)
         d = m.dist(pts)
@@ -277,14 +279,21 @@ def glaive():
         m.ink((d > 0) & (d < 1.5) & (b > 2) & (a > 8), RED)
         m.cut((np.abs(a - 9) < .5) & (d > .8), 1, "dark")
         m.g[(r2 < 7.6), int(z0 / m.f):int((z0 + 7.4) / m.f)] = 0        # it turns round the drum
-        tx, ty = at(30, 0)
-        z = z0 + 3.2
+
+    def gun(z):
         m.loft([(tx - 13, 2.2, z - 2.4, z, z + 2.4), (tx - 6, 3.4, z - 3.6, z, z + 3.6), (tx + 6, 3.4, z - 3.6, z, z + 3.6), (tx + 11, 2, z - 2.4, z, z + 2.4)], GUN, yc=ty, top=2.6, bot=2.6)
         m.paint((np.abs(m.X - tx - 7) < 1) & (np.abs(m.AY - ty) < 4) & (np.abs(m.Z - z) < 4.4), RED, only=(GUN,))
         m.barrel(tx + 8, tx + 24, ty, z, 1.7, hot="lamp_amber")
-        return tx, ty
-    m.pair("vx_wk_glaive_low", (px, py, 9), lambda: blade(6, GUN), move="turn", axis="z", drive=["fight"], sweep=OPEN - SHUT, flip=("sweep",), under=True)
-    m.pair("vx_wk_glaive_high", (px, py, 17), lambda: blade(13.4, DARK), move="turn", axis="z", drive=["fight"], sweep=.12, flip=("sweep",))
+
+    def wing(tag, z0, c, sweep, **how):
+        """A blade on the pivot, and the gun on its end, which turns back as far as the blade turns: it always points ahead."""
+        n = len(m.works)
+        m.pair("vx_wk_glaive_" + tag, (px, py, z0 + 3), lambda: blade(z0, c), move="turn", axis="z", drive=["fight"], sweep=sweep, flip=("sweep",), **how)
+        m.pair("vx_wk_glaive_%s_gun" % tag, (tx, ty, z0 + 3), lambda: gun(z0 + 3.2), move="turn", axis="z", drive=["fight"], sweep=-sweep, flip=("sweep",), **how)
+        for k, side in enumerate(("l", "r")):
+            m.works[n + k]["name"] = m.works[n + 2 + k]["of"] = tag + "_" + side
+    wing("low", 6, GUN, OPEN - SHUT, under=True)
+    wing("high", 13.4, DARK, .12)
     # the shoulder: engine trunk and the pivot's drum
     m.prism([(12, 7), (9, 15), (0, 19), (-34, 17), (-38, 13), (-38, 7)], 5, 12.6, DARK, bevel=1.6, under=1.6, trim=GREY, tw=.8)
     r = np.hypot(m.X - px, m.AY - py)
