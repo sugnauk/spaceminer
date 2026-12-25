@@ -54,6 +54,9 @@ const SPOTS := {
 	"liner": ["", "liner", Vector2(0, 0), 0.42],
 	"liner_slip": ["", "liner", Vector2(330, 200), 0.75],
 	"liner_pit": ["", "liner", Vector2(-60, -60), 1.0],
+	"works": ["", "works", Vector2(0, 0), 0.75],               # the old freight line, shut ("+": open again)
+	"works_open": ["", "works+", Vector2(0, 0), 0.75],
+	"works_mouth": ["", "works+", Vector2(760, 126), 0.8],
 	"job_lift": ["", "job:lift", Vector2(96, 70), 1.3],          # Splitrock's jobs (careers/side_jobs.gd)
 	"job_tow": ["", "job:lift+", Vector2(-160, 170), 1.3],
 	"job_prize": ["", "job:prize", Vector2(-60, 260), 0.9],
@@ -99,6 +102,13 @@ func place(spot: Array) -> bool:
 	if g.dens.DENS.has(what):
 		si = g.dens.si_of(what)
 		wi = int(g.universe.station_planet(si))
+	if g.yards.PLACES.has(what.trim_suffix("+")):      # "works" shut, "works+" open again
+		var id := what.trim_suffix("+")
+		g.story.st().flags.erase(g.line.STATIONS[id].flags[0])
+		if what.ends_with("+"):
+			g.story.st().flags[g.line.STATIONS[id].flags[0]] = true
+		si = g.line.si_of(id)
+		wi = g.yards.wi_of(id)
 	if int(g.S.current) != wi:
 		g.explore.chart(si)
 		g.travel(wi)
@@ -146,6 +156,8 @@ func place(spot: Array) -> bool:
 			p = g.exchange.dock_port(sp[0], int(what.substr(4))).piece
 	elif not big.is_empty():
 		p = g.mothers.pos(wi, str(big.kind)) + Vector2(0, -60)
+	elif g.yards.PLACES.has(what.trim_suffix("+")):
+		p = g.yards.pos(what.trim_suffix("+"))
 	elif g.dens.DENS.has(what):
 		p = g.dens.pos(what)
 	elif what == "den":
