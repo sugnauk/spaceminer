@@ -152,8 +152,9 @@ static func split(n: int, walls: int) -> Array:
 	return out
 
 ## Which gun goes where: {"boards": [[index in guns, ...], ...], "walls":
-## [[index, ...], ...]}. The first board is the one in the middle, always
-## there; each one after it takes the place of a wall.
+## [[index, ...], ...]}. The first board is the one in the middle (empty, and
+## not put up, until you have a boss's gun); each one after it takes the
+## place of a wall.
 static func arrange(guns: Array, walls: int) -> Dictionary:
 	var named: Array = []
 	var plain: Array = []
@@ -347,8 +348,6 @@ static func board_pos(p: Vector2, k: int, n: int) -> Vector2:
 static func draw_board(v, p: Vector2, guns: Array, tint: Color, lift: float, order: float, lit := -1):
 	v.put("vx_arm_feature", p, 0.0, 1.0, tint, lift, order)
 	var n := mini(guns.size(), ON_BOARD)
-	if n == 0:
-		v.put("vx_arm_crest", p + Vector2(0, 4), 0.0, 1.0, tint, lift + 8.5 * V, order + 1.0)
 	for k in range(n):
 		var b: Array = BOARD[n][k]
 		var m := "vx_arm_named_" + str(guns[k])
