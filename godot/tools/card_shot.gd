@@ -100,7 +100,7 @@ func _process(_dt: float) -> bool:
 			b.teach()
 			b.wait = 0.0
 			b.place(true)
-		elif what in ["album", "one", "pack", "editions", "looks"]:
+		elif what in ["album", "one", "pack", "editions", "looks", "maker"]:
 			var al = game.broadside.album
 			var st = game.broadside.st()
 			st.luck = 77
@@ -119,6 +119,8 @@ func _process(_dt: float) -> bool:
 				p.got = [al.give("cantor", "legendary"), al.give("dragline", "blueprint"), al.give("rust.gunship", "scarred")]
 			elif what == "looks":
 				p.by = "looks"
+			elif what == "maker":
+				p.by = "maker"
 			elif what == "editions":
 				p.by = "maker"
 			p.build()
