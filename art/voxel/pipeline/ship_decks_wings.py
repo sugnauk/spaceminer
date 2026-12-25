@@ -6,9 +6,11 @@ far as the hull is thick enough to stand up in.
 | Ship | What she is | Her own pieces |
 |---|---|---|
 | sirocco | a picnic, indoors | hamper (on its rug), horn (a gramophone), cooler, cot |
-| scythe | the court that shares out the prize | bench, scales, docks, haul; irons, hooks, press, cots |
+| scythe | the court that shares out the prize | court, scales, dock, haul, hooks, plates, reactor, table, cots |
 | katar | a knife thrower's practice room | wheel, knives, cot |
 | glaive | a barber's | chair, mirror, pole, cot |
+
+Each has a porch too: a lit frame that sets her doors off from the walls.
 """
 import math
 
@@ -468,11 +470,26 @@ def novel(m):
     m.box(-2, -10, 14, 6, -3, 15.6, "ochre")
 
 
+def porch(col, trim, lamp):
+    """A frame round a door, two lit posts and a lit lintel: plain to see from across the room."""
+    m = model(48, 20, 50)
+    for s in (-1, 1):
+        x0, x1 = (9, 18) if s > 0 else (-18, -9)
+        m.box(x0, -7, 0, x1, 8, 42, col)
+        m.box(x0, -8, 0, x1, 9, 5, trim)
+        front(m, x0 + 3, x1 - 3, 8, 36, lamp, proud=1)
+        m.box(x0 + 3, -5, 42, x1 - 3, 6, 43, lamp)
+    m.box(-18, -7, 37, 18, 8, 45, col)
+    m.box(-19, -8, 45, 19, 9, 47, trim)
+    front(m, -13, 13, 40, 43, lamp, proud=1)
+    return m
+
+
 PIECES = {
-    "sirocco": {"hamper": hamper, "horn": horn, "cooler": cooler, "cot": lambda: cot(HAL, "wood_warm2", "ivory", "red2", "brass", novel, 8)},
-    "scythe": {"court": court, "scales": scales, "dock": dock, "haul": haul, "hooks": hooks, "plates": plates, "reactor": reactor, "table": messtable,
+    "sirocco": {"porch": lambda: porch("ivory", "brass", "lamp_amber"), "hamper": hamper, "horn": horn, "cooler": cooler, "cot": lambda: cot(HAL, "wood_warm2", "ivory", "red2", "brass", novel, 8)},
+    "scythe": {"porch": lambda: porch("ivory2", "war_red", "lamp_amber"), "court": court, "scales": scales, "dock": dock, "haul": haul, "hooks": hooks, "plates": plates, "reactor": reactor, "table": messtable,
                "cot_a": lambda: cot(WAR, "bark2", "fabric_oat", "umbra_black", "ivory2", None, 6), "cot_b": lambda: cot(WAR, "rusty", "ivory2", "olive2", "war_red", novel, 9)},
-    "katar": {"wheel": wheel, "knives": knives, "cot": lambda: cot(WAR, "gunmetal", "ivory2", "war_red", "umbra_black", None, 6)},
-    "glaive": {"chair": barberchair, "mirror": mirror, "pole": pole, "cot": lambda: cot(WAR, "gunmetal", "ivory", "umbra_black", "war_red", novel, 8)},
+    "katar": {"porch": lambda: porch("ivory2", "war_red", "aqua"), "wheel": wheel, "knives": knives, "cot": lambda: cot(WAR, "gunmetal", "ivory2", "war_red", "umbra_black", None, 6)},
+    "glaive": {"porch": lambda: porch("ivory", "war_red", "aqua"), "chair": barberchair, "mirror": mirror, "pole": pole, "cot": lambda: cot(WAR, "gunmetal", "ivory", "umbra_black", "war_red", novel, 8)},
 }
 DECKS = {"sirocco": sirocco_deck, "scythe": scythe_deck, "katar": katar_deck, "glaive": glaive_deck}

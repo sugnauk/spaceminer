@@ -18,10 +18,10 @@ const BERTHS := {}
 const PLANS := {
 	# a picnic, indoors, with a cake
 	"sirocco": {
-		"size": [11, 13], "own": true, "bow": true,
+		"size": [11, 13], "own": true, "bow": true, "porch": GOLD,
 		"rooms": [["nose", 2, 4], ["bridge", 3, 3], ["hab", 2, 1], ["hab", 3, 0], ["cargo", 3, 2]],
 		"doors": {5: 5, 10: 5}, "parts": [],
-		"fit": [["stand", 1.6, 5.45], ["med_station", 2.7, 5.4], ["fridge", 9.4, 5.4], ["bunk", 10.42, 8.1, "cot"], ["bench", 3.6, 10.4], ["wall", 7.4, 10.4]],
+		"fit": [["stand", 1.6, 5.45], ["med_station", 2.7, 5.4], ["fridge", 9.4, 5.4], ["bunk", 10.42, 8.1, "cot"], ["bench", 3.6, 10.4], ["wall", 7.4, 10.4], ["tiny_locker", 2.0, 10.4]],
 		"set": [
 			["cooler", 7.4, 5.45, [6.0, 5.05, 8.8, 5.75]],
 			["hamper", 2.5, 8.55, [2.7, 7.7, 3.75, 8.4]],
@@ -34,7 +34,7 @@ const PLANS := {
 	},
 	# the court that shares out the prize. Everyone is innocent until weighed
 	"scythe": {
-		"size": [15, 23], "own": true, "bow": true,
+		"size": [15, 23], "own": true, "bow": true, "porch": GOLD,
 		"rooms": [["nose", 2, 6], ["bridge", 3, 5], ["hab", 2, 5], ["hab", 5, 6], ["crew", 1, 5], ["crew", 1, 4], ["crew", 3, 0], ["workdeck", 3, 0],
 			["cargo", 1, 0], ["cargo", 1, 1], ["cargo", 1, 2]],
 		"doors": {5: 7, 12: 7, 17: 7, 20: 7}, "parts": [],
@@ -64,7 +64,7 @@ const PLANS := {
 	},
 	# a knife thrower. The volunteer has the evening off
 	"katar": {
-		"size": [11, 14], "own": true, "bow": true,
+		"size": [11, 14], "own": true, "bow": true, "porch": ICE,
 		"rooms": [["nose", 2, 4], ["bridge", 3, 4], ["hab", 1, 2], ["hab", 5, 0], ["cargo", 3, 0]],
 		"doors": {5: 5, 11: 5}, "parts": [],
 		"fit": [["tiny_locker", 2.5, 5.4], ["stand", 8.5, 5.45], ["bunk", 0.6, 7.3, "cot"], ["fridge", 1.5, 6.4], ["locker", 9.5, 6.4], ["wall", 1.4, 11.4], ["bench", 9.4, 11.4], ["med_station", 3.6, 11.4]],
@@ -79,12 +79,12 @@ const PLANS := {
 	},
 	# a barber's. He does the close shaves himself
 	"glaive": {
-		"size": [9, 14], "own": true, "bow": true,
+		"size": [9, 14], "own": true, "bow": true, "porch": ICE,
 		"rooms": [["nose", 2, 3], ["bridge", 3, 3], ["hab", 1, 2], ["hab", 1, 1], ["hab", 4, 0], ["cargo", 3, 1]],
 		"doors": {5: 4, 11: 4}, "parts": [],
 		"fit": [["tiny_locker", 2.5, 5.4], ["stand", 6.5, 5.45], ["bunk", 8.42, 9.6, "cot"], ["fridge", 1.5, 6.4], ["locker", 7.5, 6.4], ["bench", 2.0, 11.4], ["wall", 7.0, 11.4]],
 		"set": [
-			["mirror", 1.05, 8.45, [0.0, 8.05, 2.9, 8.8]],
+			["mirror", 1.55, 8.45, [0.1, 8.05, 3.0, 8.8]],
 			["chair", 2.0, 9.7, [1.55, 9.4, 2.45, 10.1]],
 			["pole", 3.4, 5.6, [3.1, 5.3, 3.7, 5.9]],
 			["large_lounge", 6.0, 8.6, [5.12, 8.1, 6.88, 9.1]]],
