@@ -73,7 +73,7 @@ func _init(game, t):
 static func rows() -> Dictionary:
 	var out := {}
 	for k in DECOR:
-		var r: Dictionary = {"price": 0, "cat": "cup", "layer": "main", "size": [1, 1], "sway": false, "glow": Color(1.0, 0.8, 0.45)}
+		var r: Dictionary = {"price": 0, "cat": "cup", "prize": true, "layer": "main", "size": [1, 1], "sway": false, "glow": Color(1.0, 0.8, 0.45)}
 		r.merge(DECOR[k])
 		out[k] = r
 	return out
