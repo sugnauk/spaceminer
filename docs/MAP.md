@@ -505,6 +505,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - dock_lift → `room.bays` (the cargo lift in each dock's loading bay on a station deck, worked by the dock hands; your own dock's post moves your cargo)
 - carriage (trams and mag-trains you walk into like a lift: doors, seats, your steps) + tram_lines (which avenues have a tram)
 - deck_depth (terraces, trenches, trusses, hull and shadows in bases and hangars)
+- deck_south (the open area past a hangar's walkway, one per station style)
 - hangar_ops
 - hangar_staff → `hangar.staff` (bay attendants with wands, cleaners, guards)
 - crew_meet → `exchange.meet` (somebody a crew story sends you to, waiting on a deck) + crew_site (things to fetch, machines to wake, a clock to hold out against) + supper (Mother Slake's table)
