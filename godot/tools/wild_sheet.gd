@@ -26,6 +26,15 @@ func _initialize():
 				continue
 			var site := {"key": "x_" + pl, "kind": kind, "wild": true, "plan": pl, "seed": 50021, "ore": 5, "body": "x", "planet": "x", "ground": "meadow", "ptype": "temperate", "biome": "temperate", "name": pl}
 			_draw(site).save_png("%s/%s.png" % [a[0], pl])
+	for k in Plans.OWN:                         # the hand-placed ones, by name; "own" draws them all
+		if a.size() > 1 and not k in a[1].split(",") and a[1] != "own":
+			continue
+		for q in JSON.parse_string(FileAccess.get_file_as_string("res://content.json")).SITES:
+			if str(q.key) == k:
+				_draw(q).save_png("%s/%s.png" % [a[0], k])
+				for f in Plans.LEFT.get(k, []):
+					q.after = f
+					_draw(q).save_png("%s/%s_%s.png" % [a[0], k, f])
 	_end()
 
 func _sites(g, part: PackedStringArray):

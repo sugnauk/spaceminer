@@ -2,6 +2,7 @@ extends RefCounted
 ## Plans of the wild sites (planets/wilds.gd): camps, crashes, ore fields, caves
 ## and bunkers, each drawn by hand. PLANS lists them per kind.
 ##   wildsites/kit.gd      drawing tools, on top of the outposts' (towns/kit.gd)
+##   wildsites/story.gd    the hand-placed sites, a plan each (OWN)
 ##   wildsites/<kind>.gd   the plans: <name>_land() shapes the ground, <name>_town()
 ##                         puts the place on it
 ## give() deals the plans out, so that no two sites of a kind on the same kind of
@@ -20,6 +21,12 @@ const PLANS := {
 	"cave": ["sink", "slot", "falls", "warren", "tube", "mount", "grotto"],
 	"bunker": ["redoubt", "lines", "depot", "silos", "pass", "battery", "crest"],
 }
+## The sites that were placed by hand have a plan nobody else gets: wildsites/story.gd,
+## functions named after the site.
+const OWN := ["redcut", "hollow_fall", "glassfield", "choir_fall", "jackdaw_landing", "quittance", "cold_shaft", "stormbreak", "high_den", "stillwater",
+	"peg_nine", "barrow_hill", "singing_relay"]
+## What their stories leave behind there: story flags that change the plan (m.after).
+const LEFT := {"barrow_hill": ["hill_walks"], "singing_relay": ["worm_led", "worm_slain"]}
 ## What a fort's yard is laid with (as towns.gd PAVES).
 const PAVES := {
 	"redoubt": [2, 36, 33, 129, 138], "lines": [1, 133, 129, 36, 135], "depot": [3, 140, 140, 60, 124], "silos": [1, 36, 34, 129, 135],
@@ -59,18 +66,33 @@ static func give(all: Array):
 			here[l[0]] = int(here.get(l[0], 0)) + 1
 			used[l[0]] = int(used.get(l[0], 0)) + 1
 
+static func own(site: Dictionary) -> bool:
+	return str(site.get("key", "")) in OWN and PLANS.has(str(site.get("kind", "")))
+
+## The site as its story left it.
+static func as_left(site: Dictionary, story) -> Dictionary:
+	for f in LEFT.get(str(site.get("key", "")), []):
+		if story != null and story.flag(f):
+			var out := site.duplicate()
+			out.after = f
+			return out
+	return site
+
 static func plan_of(site: Dictionary) -> String:
+	if own(site):
+		return str(site.key)
 	if not bool(site.get("wild", false)) or not PLANS.has(str(site.get("kind", ""))):
 		return ""
 	var l: Array = PLANS[str(site.kind)]
 	return str(site.get("plan", l[hash(str(site.key)) % l.size()]))
 
 static func _file(site: Dictionary):
-	return load(DIR + str(FILES[str(site.kind)]) + ".gd")
+	return load(DIR + ("story" if own(site) else str(FILES[str(site.kind)])) + ".gd")
 
 static func begin(m: Dictionary, site: Dictionary):
 	m.place = {"key": str(site.key), "name": plan_of(site), "focus": Vector2.ZERO}
 	m.wild_plan = plan_of(site)
+	m.after = str(site.get("after", ""))
 	m.nat_pre = PackedByteArray()
 	m.nat_pre.resize(int(m.w) * int(m.h))
 	m.bare = []
@@ -83,7 +105,7 @@ static func begin(m: Dictionary, site: Dictionary):
 		m.stone = PAVES[str(m.wild_plan)]
 	var pl = _file(site)
 	pl.seeded(int(site.get("seed", 1)))
-	pl.flip = int(site.get("seed", 1)) / 131 % 2 == 1
+	pl.flip = int(site.get("seed", 1)) / 131 % 2 == 1 and not own(site)
 
 static func land(m: Dictionary, site: Dictionary):
 	var pl = _file(site)

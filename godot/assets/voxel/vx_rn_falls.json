@@ -1,0 +1,11 @@
+{
+ "name": "vx_rn_falls",
+ "voxel": 1.5,
+ "w": 202,
+ "h": 202,
+ "pad": 1,
+ "depth": 80,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}
