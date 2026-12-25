@@ -7,7 +7,6 @@ ahead of the cockpit. See ship_noses.py for how a nose is built.
 | lancer | a racing engine out of its bike, chrome pipes the length of the nose |
 | heron | the map plotter: a pen on a gantry over a coast it is half way round |
 | blackcap | one very large camera: bellows, plate holder, red lamps |
-| duskwing | a canoe on its rack, paddles, lanterns, split logs |
 | ghostrunner | a vault door that isn't quite shut, and what is behind it |
 | eclipse | a black sphere, and the ring of light round it |
 """
@@ -220,52 +219,6 @@ def blackcap():
     return n.m
 
 
-def duskwing():
-    s = S["umb"]
-    n = Nose("duskwing")
-    n.deck(s, ("wood_warm2", "bark2", "bark"))
-    n.planks(("bark", "wood_warm2"), "bark2", 8, False)
-    n.close(s, 30)
-    n.ribs(s, (-4.6, -2.6, -0.7), "lamp_amber", 18)
-    n.step(s)
-    # the canoe, bow up the nose
-    gx, gy, gz = n.m._grid()
-    yy = (n.y(-2.55) - gy) / (3.35 * 32)                       # -1 bow .. 1 stern
-    z = gz - DECK
-    beam = 0.68 * 32 * np.sqrt(np.clip(1 - np.abs(yy) ** 2.6, 0, 1))
-    sheer = 21 + 8 * np.abs(yy) ** 3
-    low = 5 + 5 * np.abs(yy) ** 4
-    t = np.clip((z - low) / np.maximum(sheer - low, 1), 0, 1)
-    skin = beam * np.sqrt(np.clip(t * 1.6, 0, 1))
-    hull = (np.abs(yy) < 1) & (z >= low) & (z < sheer) & (np.abs(gx) < skin)
-    hollow = (np.abs(yy) < 0.97) & (z >= low + 2.5) & (np.abs(gx) < skin - 2)
-    n.m.fill(hull & ~hollow, "rusty")
-    n.m.fill(hull & ~hollow & (z >= sheer - 2), "wood_warm")
-    n.m.fill(hull & hollow & (z < low + 3.5), "wood_warm")
-    n.m.fill(hull & hollow & (np.mod(gy, 9) < 2) & (t < 0.8) & (np.abs(gx) > skin - 3.2), "fabric_oat2")
-    for y in (-4.1, -2.6, -1.1):                               # the thwarts
-        n.box(-0.56, y - 0.09, 0.56, y + 0.09, 18, 20, "fabric_oat")
-    n.box(-0.3, -3.6, 0.3, -3.1, 10, 17, "olive")              # a rolled tent, a pack, rope
-    n.box(-0.32, -3.4, 0.32, -3.34, 10, 18, "ochre")
-    n.axle(-0.4, 0.4, -2.0, 5, 15, "fabric_sage")
-    n.coil(0.05, -1.6, 7, 12, 2, ("fabric_oat", "fabric_oat2"))
-    for x, y in ((-0.45, -4.4), (0.45, -4.4), (-0.6, -0.9), (0.6, -0.9)):
-        n.box(x - 0.08, y - 0.06, x + 0.08, y + 0.06, 0, 9, "bark")
-    # a paddle down each gunwale
-    for sx in (-1, 1):
-        n.pipe([(sx * 0.95, -2.4, 13), (sx * 1.05, 0.0, 13)], 1.5, "wood_warm")
-        n.box(sx * 1.05 - 0.11, 0.0, sx * 1.05 + 0.11, 0.6, 12, 14, "red2" if sx < 0 else "teal2")
-        # lanterns, and split logs nearest the pilot
-        n.drum(sx * 1.35, -0.2, 5, 0, 3, "gunmetal2")
-        n.drum(sx * 1.35, -0.2, 3.4, 3, 11, "window")
-        n.drum(sx * 1.35, -0.2, 4.6, 11, 13, "gunmetal2")
-        for k in range(9):
-            r, c = divmod(k, 4) if k < 8 else (2, 1)
-            n.barrel(sx * 1.36 - 0.24 + c * 0.16 + (r % 2) * 0.06, 0.9, 1.6, 2.7, 3 + r * 5, "rusty")
-            n.barrel(sx * 1.36 - 0.24 + c * 0.16 + (r % 2) * 0.06, 1.58, 1.64, 2.2, 3 + r * 5, "fabric_oat")
-    return n.m
-
-
 def ghostrunner():
     s = S["umb"]
     n = Nose("ghostrunner")
@@ -371,8 +324,7 @@ def eclipse():
     return n.m
 
 
-NOSES = {"halberd": halberd, "lancer": lancer, "heron": heron, "blackcap": blackcap, "duskwing": duskwing,
-         "ghostrunner": ghostrunner, "eclipse": eclipse}
+NOSES = {"halberd": halberd, "lancer": lancer, "heron": heron, "blackcap": blackcap, "ghostrunner": ghostrunner, "eclipse": eclipse}
 
 
 def shelf(back, things, seed, lamp="lamp_amber"):

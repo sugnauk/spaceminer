@@ -7,18 +7,13 @@ how a nose is built.
 | prospector | a mine cart on its last yard of rail |
 | mule | air horns, eleven of them, and the road atlas |
 | cutter | core samples in their trays |
-| sparrow | cups |
 | kestrel | two drums of shells, feeding forward |
 | hound | the tracking scope |
-| talon | every colour of paint there is |
 | swift | the attitude ball in its bank, the air duct that feeds it, rams for the canards |
 | outrider | the beacon |
 | gaff | somebody's brass cannon |
 | partisan | a storm in a bottle |
 | halyard | pneumatic post |
-| tern | three tubs, churning |
-| drover | dough, and what it turns into |
-| limpet | pots drying after the glaze |
 | cuttle | ink in four colours, paper by the roll |
 """
 import math
@@ -137,35 +132,6 @@ def cutter():
     return n.m
 
 
-def sparrow():
-    s = S["hlx"]
-    n = bay("sparrow", "prow", 0.8)
-    n.deck(s, ("umbra_black2", "umbra_black2", "steel2"))
-    n.on(n.room & ((np.floor(n.X * 5) + np.floor(n.Y * 5)) % 2 == 0), "helix_white2")
-    n.glass(s)
-
-    def cup(x, y, z, r, c, hi=16):
-        n.drum(x, y, r * 0.9, z, z + 2, "wood_warm2")
-        n.drum(x, y, r * 0.55, z + 2, z + 3, c)
-        n.drum(x, y, 1.3, z + 3, z + hi * 0.45, c)
-        n.drum(x, y, r * 0.45, z + hi * 0.45, z + hi, c, r)
-        n.drum(x, y, r * 0.75, z + hi - 1, z + hi + 0.5, "dark")
-        for sx in (-1, 1):
-            n.pipe([(x + sx * r / 34, y, z + hi - 1), (x + sx * (r + 4) / 32, y, z + hi - 3), (x + sx * r * 0.6 / 32, y, z + hi * 0.55)], 0.9, c)
-    for k, (w, y0) in enumerate(((1.0, -0.75), (0.68, -0.95), (0.36, -1.12))):
-        n.box(-w, y0 - 0.2, w, 0.55 - k * 0.45, k * 6, k * 6 + 6, "helix_white")
-        n.box(-w, 0.52 - k * 0.45, w, 0.56 - k * 0.45, k * 6 + 3, k * 6 + 5, "helix_cyan")
-    cup(0, -0.75, 18, 9, "gold", 19)
-    cup(-0.5, -0.1, 12, 5.5, "bare_metal", 14)
-    cup(0.5, -0.1, 12, 5.5, "copper", 14)
-    for x, c in ((-0.8, "gold"), (-0.38, "copper"), (0.0, "gold2"), (0.4, "bare_metal"), (0.8, "gold")):
-        cup(x, 0.35, 6, 4, c, 10)
-    for sx, c in ((-1, "red2"), (1, "blue2")):                 # rosettes, a helmet
-        n.drum(sx * 1.15, 0.75, 5, 0, 2, c)
-        n.drum(sx * 1.15, 0.75, 3, 2, 3, "ivory")
-    return n.m
-
-
 def kestrel():
     s = S["war"]
     n = bay("kestrel", "prow", 0.6)
@@ -226,40 +192,6 @@ def hound():
     for sx in (-1, 1):                                         # posters rolled, handcuffs, cold coffee
         n.box(sx * 1.12 - 0.22, 0.85, sx * 1.12 + 0.22, 1.3, 0, 8, "olive2")
         n.drum(sx * 1.12, 1.05, 2.6, 8, 12, "ivory" if sx > 0 else "steel")
-    return n.m
-
-
-def talon():
-    s = S["war"]
-    n = Nose("talon")
-    n.deck(s, ("war_gun2", "hdeck", "war_gun"))
-    n.close(s, 26)
-    n.step(s)
-    rnd = np.random.RandomState(12)
-    cs = ("red2", "rust", "ochre", "opt_yellow", "leaf1", "teal", "blue2", "umbra_violet", "neon_pink2", "ivory")
-    for k in range(60):
-        x, y = rnd.uniform(-2, 2), rnd.uniform(-2, 1.5)
-        n.on(n.spot(x, y, rnd.uniform(0.02, 0.09)) & n.full, cs[k % 10])
-    big = n.full & (np.hypot((n.X + 0.1) * 0.8, n.Y - 0.6) + 0.06 * np.sin(n.X * 9) + 0.05 * np.sin(n.Y * 12) < 0.45)
-    n.on(big, "teal")
-    # tins on steps, the colours in order
-    for row in range(3):
-        y, z = -0.35 - row * 0.42, 5 + row * 7
-        w = min(n.half(y) - 0.42, 1.45)
-        n.box(-w, y - 0.2, w, y + 0.2, 0, z, "wood_warm2")
-        k, x = 0, -w + 0.16
-        while x < w - 0.08:
-            c = cs[(k + row * 3) % 10]
-            n.drum(x, y, 4.2, z, z + 8, "bare_metal")
-            n.drum(x, y, 4.5, z + 2, z + 6, c)
-            n.drum(x, y, 3.4, z + 7, z + 9, c)
-            x += 0.31
-            k += 1
-    n.drum(-0.45, 0.62, 5, 0, 8, "bare_metal")                 # the one that went over
-    n.drum(-0.45, 0.62, 4, 7, 9, "teal")
-    for k, c in enumerate(("red2", "ochre", "ivory")):
-        n.pipe([(0.35 + k * 0.17, 0.3, 1.5), (0.45 + k * 0.17, 0.75, 1.5)], 1, "wood_warm")
-        n.box(0.3 + k * 0.17, 0.12, 0.4 + k * 0.17, 0.32, 0.5, 3, c)
     return n.m
 
 
@@ -464,118 +396,6 @@ def halyard():
     return n.m
 
 
-def tern():
-    s = S["hlx"]
-    n = bay("tern", "box", 0.5)
-    n.deck(s, ("ivory", "neon_pink2", "ivory2"))
-    n.on(n.room & ((np.floor(n.X * 4) + np.floor(n.Y * 4)) % 2 == 0), "teal2")
-    n.glass(s)
-    n.box(-1.15, -1.3, 1.15, 0.45, 0, 12, "helix_white2")
-    n.box(-1.18, -1.33, 1.18, 0.48, 11, 14, "bare_metal")
-    for x, y, r, c1, c2, c3 in ((-0.55, -0.72, 0.42, "neon_pink2", "ivory", "red2"), (0.55, -0.72, 0.42, "teal", "ivory", "leaf1"), (0.0, 0.0, 0.4, "fabric_oat", "bark2", "ivory")):
-        d, a = polar(n, x, y)
-        t = np.mod(a / 360 * 3 + d * 5.5, 1)
-        q = d < r
-        n.m.g[q, DECK + 12:DECK + 14] = 0
-        z = 13 + np.floor((r - d) * 14).astype(int)
-        for lo, hi, c in ((0, 0.55, c1), (0.55, 0.86, c2), (0.86, 1.01, c3)):
-            for i, j in zip(*np.nonzero(q & (t >= lo) & (t < hi))):
-                n.m.g[i, j, DECK + 11:DECK + z[i, j]] = M[c]
-        n.m.g[(d >= r) & (d < r + 0.05), DECK + 13:DECK + 16] = M["bare_metal"]
-        n.pipe([(x, y, 14), (x, y, 26)], 1.3, "steel2")        # the paddle's shaft, up to the beam
-        n.ball(x, y, 26, 3, "red2")
-    n.box(-0.62, -0.77, 0.62, -0.67, 25, 28, "helix_white")
-    n.box(-0.05, -0.77, 0.05, 0.05, 25, 28, "helix_white")
-    for k in range(7):                                         # cones in a stack each side
-        for sx in (-1, 1):
-            n.drum(sx * 1.05, 0.75, 1.5 + k * 0.05, k * 2, k * 2 + 3, "ochre2", 3.4)
-    for k, c in enumerate(("red2", "neon_pink2", "bark2", "opt_yellow", "leaf1")):
-        n.drum(-0.5 + k * 0.25, 0.72, 2.8, 0, 9, c)
-        n.drum(-0.5 + k * 0.25, 0.72, 1.3, 9, 12, "ivory")
-    return n.m
-
-
-def drover():
-    s = S["atl"]
-    n = bay("drover", "box", 0.5)
-    n.deck(s, ("ivory2", "fabric_oat2", "ivory2"))
-    n.on(n.room & ((np.floor(n.X * 3.5) + np.floor(n.Y * 3.5)) % 2 == 0), "rusty")
-    n.glass(s)
-    n.drum(0, -0.65, 9, 0, 5, "atlas_green2")                  # the mixer
-    n.drum(0, -0.65, 13, 5, 19, "bare_metal", 18)
-    n.drum(0, -0.65, 16, 17, 19.5, "dark")
-    n.ball(0, -0.65, 17, (15.5, 15.5, 6), "ivory2")
-    n.ball(-0.12, -0.7, 20, (8, 7, 4), "ivory")
-    n.pipe([(0.05, -0.65, 33), (0.05, -0.62, 25), (0.18, -0.55, 21), (0.02, -0.45, 20)], 1.7, "steel2")
-    n.box(-0.22, -1.42, 0.22, -0.55, 31, 38, "atlas_green")
-    n.box(-0.2, -1.42, 0.2, -1.22, 0, 33, "atlas_green")
-    n.box(-0.23, -0.6, 0.23, -0.54, 32, 34, "atlas_cream")
-    # the board: rounds, a plait, three long ones, flour everywhere
-    n.box(-1.15, 0.2, 1.15, 0.85, 0, 10, "wood_warm2")
-    n.box(-1.18, 0.17, 1.18, 0.88, 10, 12, "wood_warm")
-    r = np.random.RandomState(2).rand(*n.X.shape)
-    n.m.g[(np.abs(n.X) < 1.15) & (n.Y > 0.2) & (n.Y < 0.85) & (r > 0.86), DECK + 11] = M["ivory"]
-    for x in (-0.9, -0.58):
-        n.ball(x, 0.45, 13, (5, 5, 4), "ochre2")
-        n.box(x - 0.09, 0.44, x + 0.09, 0.47, 15.5, 17.4, "ivory2")
-        n.box(x - 0.015, 0.36, x + 0.015, 0.55, 15.5, 17.4, "ivory2")
-    for k in range(6):
-        n.ball(-0.3 + k * 0.1, 0.45 + (0.05 if k % 2 else -0.05), 13.5, (3.2, 3.2, 3), "rusty" if k % 2 else "ochre2")
-    for k in range(3):
-        n.ball(0.72, 0.32 + k * 0.17, 13, (11, 2.4, 2.8), "ochre2")
-        for q in range(4):
-            n.box(0.5 + q * 0.13, 0.29 + k * 0.17, 0.54 + q * 0.13, 0.35 + k * 0.17, 15, 16, "ivory2")
-    for sx in (-1, 1):
-        n.ball(sx * 1.08, -0.75, 7, (6.5, 7, 9), "fabric_oat")
-        n.box(sx * 1.08 - 0.1, -0.55, sx * 1.08 + 0.1, -0.51, 6, 11, "red2")
-        n.ball(sx * 1.08, -0.75, 16, (4, 4, 2), "ivory")
-    return n.m
-
-
-def limpet():
-    s = S["tid"]
-    n = bay("limpet", "bow", 0.8)
-    n.deck(s, ("ter_dirt2", "bark2", "bark"))
-    n.planks(("wood_warm2", "bark"), "bark2", 8)
-    n.glass(s, 18)
-    rnd = random.Random(12)
-    glaze = ("st_teal2", "teal", "blue2", "ivory", "rust", "ochre", "leaf2", "oru_plum2", "st_haze2", "copper", "red2")
-    # three curved steps, and a pot anywhere one fits
-    d = np.hypot(n.X, n.Y - 1.0)
-    for r0, r1, z in ((1.0, 1.4, 5), (1.4, 1.82, 11), (1.82, 2.5, 17)):
-        q = n.room & (d >= r0) & (d < r1) & (n.Y < 0.75)
-        n.m.g[q, DECK:DECK + z] = M["wood_warm2"]
-        n.m.g[q, DECK + z] = M["wood_warm"]
-        n.m.g[q & (d < r0 + 0.04), DECK + z - 2:DECK + z + 1] = M["fabric_oat"]
-        k = 0
-        rm = (r0 + min(r1, 2.24)) / 2
-        t = 0.25
-        while t < math.pi - 0.2:
-            x, y = rm * math.cos(t), 1.0 - rm * math.sin(t)
-            w = rnd.uniform(3.4, 5.6)
-            if abs(x) + w / 32 < n.half(y) - 0.32 and y < 0.7:
-                c, hh, sh = glaze[rnd.randrange(11)], rnd.randint(6, 13), rnd.randrange(3)
-                zz = z + 1
-                if sh == 0:                                    # a jar with shoulders
-                    n.drum(x, y, w * 0.6, zz, zz + hh * 0.6, c, w)
-                    n.drum(x, y, w, zz + hh * 0.6, zz + hh, c, w * 0.45)
-                    n.drum(x, y, w * 0.5, zz + hh, zz + hh + 1, "bark2")
-                elif sh == 1:                                  # a bowl
-                    n.drum(x, y, w * 0.45, zz, zz + 5, c, w)
-                    n.drum(x, y, w * 0.8, zz + 4, zz + 5.4, "ivory2")
-                else:
-                    n.drum(x, y, w * 0.75, zz, zz + hh, c)
-                    n.drum(x, y, w * 0.5, zz + hh - 1, zz + hh + 0.4, "dark")
-                    n.drum(x, y, w * 0.8, zz + 2, zz + 4, "ivory")
-            t += (w * 2 + 1.5) / 32 / rm
-            k += 1
-    n.drum(-0.3, 0.55, 7, 0, 7, "bare_metal", 8)               # slip, sponge, a block of clay
-    n.drum(-0.3, 0.55, 6.5, 6, 7.5, "ter_dirt2")
-    n.box(0.15, 0.4, 0.55, 0.75, 0, 8, "ter_dirt2")
-    n.box(0.12, 0.55, 0.58, 0.57, 0, 8.6, "steel")
-    return n.m
-
-
 def cuttle():
     s = S["tid"]
     n = bay("cuttle", "box", 0.5)
@@ -611,9 +431,8 @@ def cuttle():
     return n.m
 
 
-NOSES = {"prospector": prospector, "mule": mule, "cutter": cutter, "sparrow": sparrow, "kestrel": kestrel, "hound": hound,
-         "talon": talon, "swift": swift, "outrider": outrider, "gaff": gaff, "partisan": partisan, "halyard": halyard, "tern": tern,
-         "drover": drover, "limpet": limpet, "cuttle": cuttle}
+NOSES = {"prospector": prospector, "mule": mule, "cutter": cutter, "kestrel": kestrel, "hound": hound, "swift": swift,
+         "outrider": outrider, "gaff": gaff, "partisan": partisan, "halyard": halyard, "cuttle": cuttle}
 SIDES = {
     "mule": ("atl", 2.3, shelf("wood_warm", ("ivory2", "red2", "atlas_green", "ochre"), 31)),
     "talon": ("war", 2.3, shelf("wood_warm2", ("red2", "teal", "opt_yellow", "blue2", "neon_pink2", "ivory"), 32)),

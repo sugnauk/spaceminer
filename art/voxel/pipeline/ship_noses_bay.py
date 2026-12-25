@@ -6,11 +6,9 @@ how a nose is built.
 |---|---|
 | trawler | the anchor windlass: chain, anchor, bell, lobster pots |
 | castellan | the works of a tower clock, going round flat on the floor |
-| consul | a cellar: racks of bottles, and a trolley with one on ice |
 | kingfisher | an orange dinghy ready to go, rings, flares |
 | floe | the harpoon's winch across the bow, the ice radar in the bank behind it |
 | bullock | a copper still and its barrels |
-| mattock | the band's brass, left out ready |
 | chamberlain | small drones in their cradles, one opened up |
 | lifeline | the oxygen garden: green water, bubbling |
 | quarryman | marble, half cut, and the arch it is for |
@@ -129,54 +127,6 @@ def bottle(n, x, y, z, c, along=True):
     else:
         n.drum(x, y, 2.4, z, z + 7, c)
         n.drum(x, y, 1, z + 7, z + 11, "gold")
-
-
-def consul():
-    s = S["crv"]
-    n = bay("consul", "bow", 1.5)
-    n.deck(s, ("bark2", "bark", "bark"))
-    n.planks(("wood_warm2", "bark"), "bark2", 9, False)
-    n.glass(s, 20)
-    rug = n.spot(0, -0.35, 0.95)
-    n.on(rug, "corv_navy")
-    n.on(rug & ~n.spot(0, -0.35, 0.86), "corv_gold")
-    n.on(n.spot(0, -0.35, 0.5) & ~n.spot(0, -0.35, 0.45), "corv_gold")
-    rnd = random.Random(2)
-    # racks following the glass: lattice, and a neck in most of the holes
-    for x, y, w in ((-1.72, 0.55, 0.36), (1.72, 0.55, 0.36), (-1.5, -0.45, 0.34), (1.5, -0.45, 0.34), (-1.0, -1.25, 0.34), (1.0, -1.25, 0.34), (0.0, -1.55, 0.6)):
-        n.box(x - w, y - 0.2, x + w, y + 0.18, 0, 25, "wood_warm2")
-        n.box(x - w - 0.04, y - 0.24, x + w + 0.04, y + 0.22, 25, 27, "wood_warm")
-        k = x - w + 0.1
-        while k < x + w - 0.05:
-            for r in range(4):
-                n.box(k - 0.06, y + 0.15, k + 0.06, y + 0.19, 2 + r * 6, 7 + r * 6, "dark")
-                if rnd.random() < 0.82:
-                    n.barrel(k, y + 0.15, y + 0.26, 1.4, 4.5 + r * 6, rnd.choice(("st_wine", "leaf2", "gold", "red2", "corv_gold")))
-            k += 0.17
-        for q in range(2):
-            bottle(n, x - w / 2 + q * w, y, 27, ("leaf2", "st_wine", "ochre2")[int(x * 10 + q) % 3], False)
-    # the trolley: a bucket of ice, glasses, a cake stand
-    for z in (4, 15):
-        n.box(-0.5, -0.65, 0.5, -0.1, z, z + 2, "corv_gold")
-        n.box(-0.46, -0.61, 0.46, -0.14, z + 1, z + 2, "ivory")
-    for x in (-0.47, 0.47):
-        for y in (-0.62, -0.13):
-            n.box(x - 0.03, y - 0.03, x + 0.03, y + 0.03, 2, 20, "corv_gold")
-            n.axle(x - 0.03, x + 0.03, y, 2.4, 2, "dark")
-    n.drum(-0.24, -0.38, 4.6, 17, 25, "bare_metal", 5.6)
-    n.drum(-0.24, -0.38, 4.6, 24, 25.5, "ivory")
-    n.pipe([(-0.26, -0.38, 22), (-0.2, -0.3, 32)], 1.9, "leaf2")
-    n.pipe([(-0.21, -0.32, 30), (-0.19, -0.28, 34)], 1.6, "gold")
-    for x, y in ((0.12, -0.48), (0.27, -0.3), (0.38, -0.5), (0.1, -0.24)):
-        n.drum(x, y, 0.6, 17, 21, "ivory")
-        n.drum(x, y, 1.7, 21, 25, "gold2")
-    # crates of straw
-    for sx in (-1, 1):
-        n.box(sx * 1.8 - 0.3, 1.05, sx * 1.8 + 0.3, 1.6, 0, 9, "wood_warm")
-        n.box(sx * 1.8 - 0.25, 1.1, sx * 1.8 + 0.25, 1.55, 8, 10, "ochre2")
-        for q in range(3):
-            n.box(sx * 1.8 - 0.2, 1.14 + q * 0.15, sx * 1.8 + 0.12, 1.21 + q * 0.15, 10, 12, "leaf2" if q % 2 else "st_wine")
-    return n.m
 
 
 def ring_buoy(n, x, y, z, r=10):
@@ -352,63 +302,6 @@ def bullock():
         n.drum(1.52 + (k % 4) * 0.15, 1.13 + (k // 4) * 0.23, 0.8, 12, 15, "fabric_oat")
     n.keg(-1.55, -0.55, 9, 18, "wood_warm")
     n.keg(1.62, -0.45, 8, 16, "wood_warm2")
-    return n.m
-
-
-def mattock():
-    s = S["opt"]
-    n = bay("mattock", "box", 1.3)
-    n.deck(s, ("wood_warm2", "bark2", "bark"))
-    n.planks(("red2", "red_dark"), "bark2", 16)
-    n.on(n.room & ~n.spot(0, -0.3, 1.75), "bark2")
-    n.on(n.room & n.spot(0, -0.3, 1.75) & ~n.spot(0, -0.3, 1.68), "brass")
-    n.glass(s)
-    # the big drum on its stand, facing in
-    n.barrel(0, -1.35, -0.75, 18, 19, "red2")
-    n.barrel(0, -0.78, -0.7, 16.5, 19, "ivory")
-    n.barrel(0, -0.72, -0.69, 8, 19, "opt_yellow")
-    n.barrel(0, -0.71, -0.68, 6, 19, "red2")
-    for y in (-1.35, -0.8):
-        for k in range(12):
-            a = k * math.tau / 12
-            n.ball(math.cos(a) * 0.57, y, 19 + math.sin(a) * 18, 1.6, "brass")
-    for sx in (-1, 1):
-        n.box(sx * 0.42 - 0.05, -1.3, sx * 0.42 + 0.05, -0.75, 0, 6, "gunmetal2")
-        n.drum(sx * 0.68, -1.2, 1, 0, 28, "steel")             # cymbals
-        n.drum(sx * 0.72, -1.2, 10, 28, 29, "gold", 9)
-        n.drum(sx * 0.72, -1.2, 2.4, 29, 31, "brass")
-    # a sousaphone: one great curl and a bell to the ceiling
-    n.coil(-1.45, -0.55, 11, 3, 2, ("gold", "brass"))
-    n.pipe([(-1.15, -0.55, 6), (-1.12, -0.8, 14), (-1.3, -0.75, 20)], 2.6, "gold")
-    n.drum(-1.35, -0.72, 4, 20, 26, "gold", 7)
-    n.drum(-1.35, -0.72, 7, 26, 31, "gold", 14)
-    n.drum(-1.35, -0.72, 11, 30, 31.5, "brass", 12)
-    n.drum(-1.35, -0.72, 6, 30, 32, "bark2")
-    # a trombone on its stand, a tuba lying in its case
-    n.drum(1.05, -0.35, 1.2, 0, 13, "gunmetal")
-    for x in (1.0, 1.12):
-        n.pipe([(x, -0.95, 15), (x, 0.35, 13)], 1.0, "gold")
-    n.pipe([(1.0, 0.35, 13), (1.12, 0.35, 13)], 1.0, "gold")
-    n.barrel(1.28, -0.95, -0.55, 2, 16, "gold", 8)
-    n.box(1.4, 0.05, 2.1, 0.95, 0, 7, "umbra_black2")
-    n.box(1.44, 0.09, 2.06, 0.91, 6, 8, "red2")
-    n.coil(1.68, 0.38, 6, 6, 1, ("brass",))
-    n.pipe([(1.5, 0.4, 9), (1.5, 0.7, 9), (1.75, 0.76, 9)], 2, "gold")
-    n.drum(1.85, 0.7, 5, 7, 10, "gold", 6)
-    # stands with their music, snares, a crate of drinks
-    for x, y in ((-0.55, 0.15), (0.45, 0.2), (-1.65, 0.45)):
-        n.drum(x, y, 1, 0, 17, "gunmetal")
-        n.box(x - 0.2, y - 0.1, x + 0.2, y + 0.04, 16, 18, "gunmetal")
-        n.box(x - 0.17, y - 0.08, x - 0.01, y + 0.04, 18, 19, "ivory")
-        n.box(x + 0.01, y - 0.08, x + 0.17, y + 0.04, 18, 19, "ivory2")
-        for k in range(2):
-            n.box(x - 0.15, y - 0.05 + k * 0.05, x - 0.03, y - 0.03 + k * 0.05, 19, 19.6, "st_slate")
-    for x, y, c in ((-1.85, 1.15, "blue2"), (1.75, 1.3, "teal2")):
-        n.drum(x, y, 9, 4, 13, c)
-        n.drum(x, y, 9.4, 11, 13, "brass")
-        n.drum(x, y, 8, 12, 14, "ivory")
-        n.drum(x, y, 4, 0, 4, "gunmetal")
-    n.pipe([(-1.95, 1.05, 15), (-1.7, 1.3, 15)], 0.8, "wood_warm")
     return n.m
 
 
@@ -682,9 +575,8 @@ def scrapjaw():
     return n.m
 
 
-NOSES = {"trawler": trawler, "castellan": castellan, "consul": consul, "kingfisher": kingfisher, "floe": floe, "bullock": bullock,
-         "mattock": mattock, "chamberlain": chamberlain, "lifeline": lifeline, "quarryman": quarryman, "packhorse": packhorse,
-         "scrapjaw": scrapjaw}
+NOSES = {"trawler": trawler, "castellan": castellan, "kingfisher": kingfisher, "floe": floe, "bullock": bullock,
+         "chamberlain": chamberlain, "lifeline": lifeline, "quarryman": quarryman, "packhorse": packhorse, "scrapjaw": scrapjaw}
 SIDES = {
     "trawler": ("tid", 2.3, shelf("wood_warm", ("red2", "teal2", "ivory2", "brass"), 11)),
     "castellan": ("crv", 2.3, shelf("wood_warm2", ("corv_gold", "ivory", "brass", "steel"), 12)),
