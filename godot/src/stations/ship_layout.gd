@@ -381,7 +381,7 @@ const GLOWS := {
 }
 ## What each fitting stores (gear.gd reads these as the ship's capacity).
 const GUNS_PER_WALL := 4
-const FOOD_PER_FRIDGE := 12
+const FOOD_PER_FRIDGE := {"S": 12, "M": 18, "L": 30, "XL": 48}      # by the ship's class: a fair bit, and lots in a big one
 const MEDS_PER_STATION := 8
 const TINY_LOCKER := {"guns": 1, "food": 2, "meds": 2}
 
@@ -1035,6 +1035,10 @@ func _fit(kind: String, p: Vector2, room: String, own := ""):
 	if not g0.is_empty():
 		glows.append([p + g0[0], g0[1], g0[2], g0[3]])
 
+## Food packs one of its fridges holds.
+func per_fridge() -> int:
+	return int(FOOD_PER_FRIDGE.get(cls, FOOD_PER_FRIDGE.XL))
+
 ## Gear capacity of this fit-out: {guns, food, meds, stands}.
 func capacity() -> Dictionary:
 	var out := {"guns": 0, "food": 0, "meds": 0, "stands": 0, "lockers": 0}
@@ -1043,7 +1047,7 @@ func capacity() -> Dictionary:
 			"wall":
 				out.guns += GUNS_PER_WALL
 			"fridge":
-				out.food += FOOD_PER_FRIDGE
+				out.food += per_fridge()
 			"med_station":
 				out.meds += MEDS_PER_STATION
 			"stand":
@@ -1174,10 +1178,10 @@ func draw_storage(v, room):
 						Armoury.draw_flash(v, e.p, DECK_Z, float(room.pod_flash[1]))
 				si += 1
 			"fridge":
-				var here := mini(food, FOOD_PER_FRIDGE)
+				var here := mini(food, per_fridge())
 				food -= here
 				if vis:
-					var shelves := int(ceil(float(here) * 4.0 / float(FOOD_PER_FRIDGE)))
+					var shelves := int(ceil(float(here) * 4.0 / float(per_fridge())))
 					v.put(moves.skin(str(e.model)) if moves != null else str(e.model), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
 					if shelves > 0:
 						v.put("vx_sc_food_%d" % mini(shelves, 4), e.p, 0.0, 1.0, tint, DECK_Z, float(e.order) + 0.05)

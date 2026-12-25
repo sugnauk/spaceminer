@@ -1200,8 +1200,26 @@ func want_sprint(raw: Vector2) -> bool:
 		return true
 	return (g.controls.device == "pad" or g.touch) and raw.length() > 0.97
 
-## Stamina comes back a beat after you stop spending it: quickly and to
-## full while you're fed, slowly and only part way when you're not.
+## Pay for a dodge out of your stamina. False, and you're told, when there
+## isn't enough. Somebody without stamina (no "stam") dodges free.
+func spend_dodge(cost: float) -> bool:
+	if not player.has("stam"):
+		return true
+	if float(player.stam) < cost:
+		if t - float(player.get("stam_warn", -9.0)) > 1.5:
+			player.stam_warn = t
+			g.notify("Too winded to roll: let your stamina come back", Color("#ffb347"))
+		return false
+	player.stam = float(player.stam) - cost
+	player.stam_t = t
+	return true
+
+## Give some of it back.
+func give_dodge(amount: float):
+	if player.has("stam"):
+		player.stam = minf(maxf(float(player.stam), g.personal.stamina_cap()), float(player.stam) + amount)
+
+## Stamina comes back a beat after you stop spending it.
 func step_stamina(dt: float):
 	if not player.has("stam"):
 		return
@@ -1209,8 +1227,8 @@ func step_stamina(dt: float):
 	if t - float(player.get("stam_t", -99.0)) > g.personal.STAMINA_DELAY and float(player.stam) < cap:
 		player.stam = minf(cap, float(player.stam) + g.personal.stamina_regen() * dt)
 
-## Eat from your food pouch on the go (shops stage 3): the dish's stamina
-## at once and its buff. Never from the ship's fridge: that's back home.
+## Eat or drink from your pouch on the go: whatever fills the most of what
+## you're short of. Never from the ship's fridge: that's back home.
 func eat_food() -> bool:
 	var gr = g.get("gear")
 	if gr == null:
@@ -1218,7 +1236,7 @@ func eat_food() -> bool:
 	var pouch: Dictionary = gr.st().pouch
 	var best := ""
 	for k in pouch.keys():
-		if int(pouch[k]) > 0 and (best == "" or float(g.personal.FOODS.get(str(k), {}).get("stam", 0.0)) > float(g.personal.FOODS.get(best, {}).get("stam", 0.0))):
+		if int(pouch[k]) > 0 and (best == "" or g.needs.use_of(g.personal.FOODS.get(str(k), {})) > g.needs.use_of(g.personal.FOODS.get(best, {}))):
 			best = str(k)
 	if best == "":
 		if t - float(player.get("food_warn", -9.0)) > 2.0:
@@ -1227,7 +1245,6 @@ func eat_food() -> bool:
 		return false
 	if not gr.eat(best):
 		return false
-	player.stam = minf(maxf(g.personal.STAMINA_MAX, g.personal.stamina_cap()), float(player.get("stam", 0.0)) + float(g.personal.FOODS.get(best, {}).get("stam", 0.0)))
 	sparks.append({"p": player.p, "t": 0.5, "col": Color(1.0, 0.75, 0.3)})
 	acts.healed(true)
 	return true
@@ -1365,14 +1382,8 @@ func roll():
 		return
 	if float(player.roll_cd) > 0.0 or float(player.roll) > 0.0 or SiteOffer.laden(self):
 		return
-	if player.has("stam"):
-		if float(player.stam) < g.personal.ROLL_STAMINA:
-			if t - float(player.get("stam_warn", -9.0)) > 1.5:
-				player.stam_warn = t
-				g.notify("Too winded to roll: let your stamina come back, or eat", Color("#ffb347"))
-			return
-		player.stam = float(player.stam) - g.personal.ROLL_STAMINA
-		player.stam_t = t
+	if not spend_dodge(g.personal.ROLL_STAMINA):
+		return
 	var dir: Vector2 = g.controls.move_vector() if bot == null or not quick_rolls() else bot.move_dir
 	player.roll_dir = dir.normalized() if dir.length() > 0.1 else aim
 	player.roll = ROLL_T
@@ -1874,7 +1885,7 @@ func hear_r() -> float:
 	return HEAR_R * (1.35 if not plan.is_empty() else 1.0)
 
 func see_r() -> float:
-	return SEE_R * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
+	return SEE_R * g.bonds.deeds.unseen() * float(dark.get("sight", 1.0))     # your suit light off in the dark (site_dark.gd)
 
 ## Does everyone here take you for somebody who may be here? (after_hours.gd)
 func passes() -> bool:
@@ -2748,14 +2759,18 @@ func spawn_wave():
 	for i in range(rooms.size()):
 		if i != start_room and room_centre(i).distance_to(exit_p) > T * 10.0:
 			far.append(i)
+	var lead := {}
 	for k in range(n):
 		var ri: int = far[k % far.size()]
 		var r: Rect2i = rooms[ri]
 		var e := spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), ri)
 		e.state = "fight"
 		e.hunt = true
+		if lead.is_empty():
+			lead = e
 	g.audio.play("alert", Vector2.ZERO)
-	g.notify("Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)] if not CrewSite.timed(self) else "More scavengers at the doors", Color("#ff8a4a"))
+	var says := CrewSite.wave(self, lead)
+	g.notify(says if says != "" else "Wave %d of %d incoming" % [int(objective.wave), int(objective.waves)], Color("#ff8a4a"))
 
 ## Walk the corridors toward you when you're out of sight.
 func hunt(e: Dictionary, dt: float):

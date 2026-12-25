@@ -41,7 +41,7 @@ var was := 0.0
 ## How well off the street is at a tile of a whole city, 0 to 1.
 static func wealth(m: Dictionary, t: Vector2i) -> float:
 	if m.has("plan"):                    # a city with streets of its own says so itself
-		return clampf(load(str(m.plan)).wealth(m, t) + float(m.get("worth", 0.0)), 0.0, 1.0)
+		return clampf(load("res://src/planets/city_form.gd").kit(str(m.plan)).wealth(m, t) + float(m.get("worth", 0.0)), 0.0, 1.0)
 	var w := 0.12                    # between the districts: alleys, ring roads, the south street
 	if t.y < 17:
 		w = 0.6                      # the boulevard along the train
@@ -264,7 +264,7 @@ static func _corners(m: Dictionary, full: PackedByteArray, street: PackedByteArr
 				if side == 0 or street[i] == 0:
 					continue             # not at the foot of anything
 			var w := wealth(m, Vector2i(x, y))
-			var gap := 7 if w < POOR else (16 if w < RICH else 20)
+			var gap: int = (7 if w < POOR else (16 if w < RICH else 20)) * (2 if m.has("calm") and w > 0.2 else 1)      # not in the back alleys
 			var key := Vector2i(x / gap, y / 4)
 			# and room to walk past it, or two of them would shut an alley
 			var past := Rect2i(x, y, 3, 4) if side == 0 else Rect2i(x if side == 1 else x - 2, y, 5, 2)
@@ -297,7 +297,7 @@ static func _kept(m: Dictionary, full: PackedByteArray, W: int, rng: RandomNumbe
 	var done: Array = []
 	for k in range(4000):
 		var t := Vector2i(rng.randi_range(4, W - 14), rng.randi_range(13, int(m.h) - 8))
-		if full[t.y * W + t.x] != 0 or wealth(m, t) <= RICH or done.any(func(q): return absi(q.x - t.x) < 13 and absi(q.y - t.y) < 8):
+		if full[t.y * W + t.x] != 0 or wealth(m, t) <= RICH or done.any(func(q): return absi(q.x - t.x) < (30 if m.has("calm") else 13) and absi(q.y - t.y) < (14 if m.has("calm") else 8)):
 			continue
 		if not _free(m, full, W, Rect2i(t, Vector2i(6, 3))):
 			continue
@@ -316,6 +316,8 @@ static func _litter(m: Dictionary, full: PackedByteArray, W: int, rng: RandomNum
 			if full[t.y * W + t.x] != 0:
 				continue
 			var w := wealth(m, t)
+			if m.has("calm") and w > 0.2:          # a city with a plan of its own is kept clearer (city_plan.gd)
+				k *= 2.5
 			if k > (0.62 - w * 0.7 if w < POOR else (0.16 if w < RICH else 0.07)) or not _flat(m, W, t):
 				continue
 			var nm: String = "vx_we_lit_rich" + _any(["", "_v2", "_v2"], rng)

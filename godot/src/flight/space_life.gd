@@ -181,7 +181,7 @@ func about(wi: int) -> Array:
 
 ## The ones you know of, for the maps: they move, so only while the trail is warm.
 func marks(wi: int) -> Array:
-	return about(wi).filter(func(h): return float(g.S.play_time) - float(st().seen.get(h.id, -1.0e9)) < RESTOCK).map(func(h):
+	return about(wi).filter(func(h): return h.giant != "" and g.bonds.deeds.charted() or float(g.S.play_time) - float(st().seen.get(h.id, -1.0e9)) < RESTOCK).map(func(h):
 		return {"p": h.p, "name": str(Data.KINDS[h.giant].name) if h.giant != "" else "Herd: " + str(Data.WATERS[h.water].name), "col": Color(Data.RANK_COL[3]) if h.giant != "" else Color(Data.WATERS[h.water].col), "big": h.giant != ""})
 
 ## A scanner ping picks up their trail. Gives [herds, giants] that were new.
@@ -398,7 +398,7 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 		var away: Vector2 = (f.p as Vector2) - from
 		_swim(f, (f.p as Vector2) + (away.normalized() if away.length() > 1.0 else Vector2.RIGHT) * 200.0, 3.0 if tm != "old" else 1.0, dt)
 		return
-	if tm == "hunter" and off < 150.0:
+	if tm == "hunter" and off < 150.0 and not (str(d.water) == "veil" and g.bonds.deeds.sung()):
 		f.near = float(f.near) + dt
 		if float(f.near) > LINGER:
 			f.near = 0.0
@@ -467,7 +467,7 @@ func _hole(f: Dictionary, from: Vector2) -> Vector2:
 # ---------------------------------------------------------------- fights
 
 func _anger(f: Dictionary, secs: float):
-	if not Data.KINDS[f.k].has("how"):
+	if not Data.KINDS[f.k].has("how") or f.k == "bride" and g.bonds.deeds.sung():
 		return
 	if float(f.mad) <= 0.0:
 		f["do"] = "close"

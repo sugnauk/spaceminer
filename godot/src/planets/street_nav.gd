@@ -167,6 +167,27 @@ static func unloop(ids: PackedInt64Array) -> PackedInt64Array:
 func route(a: Vector2, b: Vector2, quiet := false) -> Array:
 	return pull(tiles(a, b, quiet), a, b)
 
+## A second way there that keeps away from the first where it can.
+func other(a: Vector2, b: Vector2, way: Array) -> Array:
+	var was := {}
+	var here := a
+	for p: Vector2 in way:
+		for k in range(ceili(here.distance_to(p) / (4.0 * T)) + 1):
+			var c := here.move_toward(p, k * 4.0 * T)
+			if minf(c.distance_to(a), c.distance_to(b)) < 14.0 * T:
+				continue                 # both ways share their two ends
+			for y in range(-8, 9):
+				for x in range(-8, 9):
+					var i := (floori(c.y / T) + y) * W + floori(c.x / T) + x
+					if not was.has(i) and calm.has_point(i):
+						was[i] = calm.get_point_weight_scale(i)
+						calm.set_point_weight_scale(i, was[i] + 1.5)
+		here = p
+	var out := route(a, b, true)
+	for i in was:
+		calm.set_point_weight_scale(i, was[i])
+	return out
+
 ## A chain of tiles as straight stretches.
 func pull(ids: PackedInt64Array, a: Vector2, b: Vector2) -> Array:
 	var out: Array = []

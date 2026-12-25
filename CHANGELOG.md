@@ -2,6 +2,36 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.349.0 (2026-12-25)
+
+- Adverts are built in the game's own blocks now: neon drawings on dark panels in the capitals, block boards like the shop signs in stations and at outposts.
+- Adverts say less: a few big words, the thing itself, and who sells it.
+- Adverts in the capitals keep to the busy high streets, back alleys are nearly bare, and the neon is dimmer.
+- The giant adverts of the capitals and each station's own special have the new look too.
+- Eight capitals have streets of their own: Meridian, Anvilgate, Hearthmoor, Prism Reach, Port Mercato, Bannerhold, Kethmaw and Last Light no longer share one plan
+- Street jobs in those cities run new routes that follow their terraces and stairs
+- Those cities have a variety of streets now: a busy high street with stalls, lanterns and a crowd, ordinary streets, and quiet back alleys with washing lines and bins
+- Calmer paving and less litter, so the shops and people stand out
+- Lantern strings no longer hang in front of shop names there
+- Bartholomew, Doc Hexley, Ginger, Solenne, Fennel, Velvet and Nightshift each have a story of their own once they trust you: three missions together, and a choice at the end that changes something for good. All eleven hand-made crew have one now.
+- Follow the Bride's song from rock to rock, drive off her hunters, and stay the night to sing with her.
+- Hold a cell door on a prison ship while Doc Hexley operates, and hold Dock Four until the shift bell.
+- Win a pit fight for Ginger's bet, get Velvet away from three angry buyers, and find her deed to a moon on the moon itself.
+- Walk Nightshift's one good deed to the train, and break in for the ledger that proves it.
+- Nobody leaves your crew unless you choose it.
+- Hunger and thirst: two bars that run down slowly as you play. Above half you feel nothing; below it your health shots heal less and your stamina comes back more slowly. They never kill you.
+- Stamina for dodging and sprinting is its own thing now. It always fills to the top, and eating no longer refills it.
+- Sidestep, a new stim sold at every stim shop: your stamina comes back twice as fast for two minutes.
+- Drinks fill thirst, meals fill hunger, and soups do some of both. The bonus from your last meal and the one from your last drink now work together.
+- Ship fridges hold more in bigger ships: 12 packs each in a small ship, 18 in a medium one, 30 in a large one and 48 in a capital ship.
+- An EAT button on touch screens when you are hungry or thirsty.
+
+## v0.348.1 (2026-12-25)
+
+- The browser version needs far less graphics memory, so it should start on an iPhone at the first try. The ships, people and buildings look the same.
+- If your phone still takes the graphics away, the game now saves, restarts by itself with lighter graphics and puts you back where you were.
+- Long sessions in the browser no longer keep every model you have ever seen in memory.
+
 ## v0.348.0 (2026-12-25)
 
 - Your home base has a shape of its own at each starting location: a tower of living rooms at Glacier Drift, long terraces at Ember Cut, and a hook of rooms round a gap at Gallows Rock. Kepler Yard keeps its block.
