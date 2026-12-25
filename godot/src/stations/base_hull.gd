@@ -18,12 +18,12 @@ const DOOR_R := {"hangar_s": 31.0, "hangar_m": 68.0, "hangar_l": 108.0, "hangar_
 const DOOR_L := {"hangar_s": 44.0, "hangar_m": 96.0, "hangar_l": 156.0, "hangar_xl": 236.0}      # half its length; DOOR_R is half its width
 const DOOR_LIFT := {"hangar_s": 20.0, "hangar_m": 30.0, "hangar_l": 40.0, "hangar_xl": 48.0}
 const DIRS := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]   # east, north, west, south: the bits of a mask
-## The works yard: plots of PLOT half squares, west of the armoury and the
-## common room, where no room ever goes (home.gd relayout). The crusher has
-## the corner by the armoury; buildings and parked drones fill the rest. A
-## museum takes that ground: only the crusher stays, and the yard stands further west.
+## The works yard: plots of PLOT half squares, west of every room south of the
+## hangar row. The crusher has the corner by the armoury, where no room ever
+## goes (home.gd SHAPES); buildings and parked drones fill the rest. Rooms
+## west of the armoury (Kepler's museum, the racks at Ember Cut) take that
+## ground: only the crusher stays, and the yard stands further west.
 const YARD_X := -4                   # the half square its east side touches
-const YARD_MUSEUM := -6              # and how much further west with a museum
 const PLOT := 3
 const YARD_COLS := 2
 const BERTHS := 6                    # parked vehicles a plot holds
@@ -82,7 +82,7 @@ func plan() -> Dictionary:
 
 func _signature(h: Dictionary, built: int, sheds: int, world: int) -> int:
 	var hg: Dictionary = h.get("hangar", {})
-	return hash([g.S.hull_owned, hg.get("order"), hg.get("hidden"), h.get("cells", []).size(), h.get("next_id"), built, sheds, world,
+	return hash([h.get("shape"), g.S.hull_owned, hg.get("order"), hg.get("hidden"), h.get("cells", []).size(), h.get("next_id"), built, sheds, world,
 		g.harbour.st().berths, int(g.S.hull_id) if g.harbour.moored(int(g.S.hull_id)) else -1])
 
 func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
@@ -95,13 +95,22 @@ func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 		for x in range(s.x):
 			for y in range(s.y):
 				sq[at + Vector2i(x, y)] = true
-	yard_x = YARD_X + (YARD_MUSEUM if cells.any(func(c): return str(c.key) == "museum") else 0)
+	yard_x = YARD_X
+	for q in sq:
+		if q.y >= 0:
+			yard_x = mini(yard_x, q.x * 2)
 	var yards := gaps(sq)
 	var on_ := {}
 	for q in sq.keys() + yards:
 		for x in range(2):
 			for y in range(2):
 				on_[(q as Vector2i) * 2 + Vector2i(x, y)] = true
+	# plain deck where a room below the crusher would leave a hole
+	var pit := sq.duplicate()
+	pit[Vector2i(YARD_X / 2 - 1, 0)] = true
+	for q in gaps(pit):
+		if q.y > 0:
+			_mark(on_, q * 2, 2)
 	# the works yard
 	var plots: Array = []
 	for i in range(built + sheds):

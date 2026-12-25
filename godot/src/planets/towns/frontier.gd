@@ -25,7 +25,8 @@ static func vulcan_land(m: Dictionary):
 
 static func vulcan_town(m: Dictionary):
 	road(m, [46, 68, 50, 62, 48, 55, 42, 50, 31, 50], 1.8)
-	road(m, [50, 58, 58, 54, 62, 44, 58, 31, 40, 26, 24, 28, 14, 22, 28, 17], 1.5)
+	stair(m, 0, 55, 28, 3)
+	road(m, [50, 58, 58, 54, 62, 44, 58, 32, 57, 27, 50, 25, 40, 26, 24, 28, 14, 22, 28, 17], 1.5)
 	road(m, [54, 57, 66, 54, 76, 51], 1.5)
 	Bridges.bridge(m, "iron", [48, 66, 60, 64, 72, 65, 84, 67, 92, 73], 2)
 	road(m, [92, 73, 98, 78, 101, 84], 1.5)
@@ -56,14 +57,19 @@ static func amethyst_town(m: Dictionary):
 	road(m, [58, 76, 52, 71, 48, 64, 50, 57, 55, 53], 1.6, 1, PLAZA)
 	road(m, [60, 76, 66, 71, 69, 64, 67, 57, 61, 53], 1.6, 1, PLAZA)
 	mark(m, "vx_om_heartstone", 58.5, 62.0, Vector2(104, 66), 1.75, {"light": "#a36bff", "r": 260.0, "high": 46.0, "e": 1.4})
-	road(m, [52, 72, 40, 66, 28, 54, 27, 40, 34, 28, 46, 22, 60, 20, 76, 22, 86, 32, 90, 46, 84, 60, 72, 68, 64, 72], 1.5, -1, PLAZA)
+	for x in [28, 85]:                      # up onto the ring in two flights
+		stair(m, 0, x, 36, 2)
+		stair(m, 0, x, 31, 3)
+	road(m, [52, 72, 40, 66, 28, 54, 27, 42, 30, 36, 30, 30, 35, 26, 46, 22, 60, 20, 76, 22, 84, 26, 87, 30, 87, 36, 90, 46, 84, 60, 72, 68, 64, 72], 1.5, -1, PLAZA)
 	counters(m, [70, 74, 48, 73, 71, 84])
 	smith(m, 82, 80)
 	ore(m, 20, 84)
 	homes(m, [18, 74, 32, 82, 92, 82, 100, 72, 22, 66, 98, 86, 36, 58, 80, 56, 42, 80, 82, 70, 33, 40, 84, 42], ["vx_st_beds", "vx_int_crates", "vx_ter_solar", "vx_st_line", "vx_int_clut_barrels"])
 	for i in range(34):
 		var a := -PI * 1.22 + i * PI * 1.44 / 33.0
-		put(m, ["vx_fl_crystal", "vx_fl_crystal_v2"][i % 2], 58 + cos(a) * 32.5, 47 + sin(a) * 25.0, Vector2(20, 16), 2.0 + 0.9 * absf(sin(i * 2.3)))
+		var q := Vector2(58 + cos(a) * 32.5, 47 + sin(a) * 25.0)
+		if absf(q.y - 33.0) > 7.0 or minf(absf(q.x - 30.0), absf(q.x - 87.0)) > 5.0:      # not on the steps
+			put(m, ["vx_fl_crystal", "vx_fl_crystal_v2"][i % 2], q.x, q.y, Vector2(20, 16), 2.0 + 0.9 * absf(sin(i * 2.3)))
 
 # ------------------------------------------------ Nyx Rest: a yard in a crater
 
@@ -131,7 +137,7 @@ static func helios_town(m: Dictionary):
 static func oblivion_land(m: Dictionary):
 	ground(m, 2)
 	area(P([0, 0, 140, 0, 140, 16, 104, 24, 60, 14, 0, 22]), 3.0, lv(m, 3))
-	area(P([0, 90, 50, 86, 90, 96, 140, 88, 140, 104, 0, 104]), 3.0, lv(m, 1))
+	area(P([0, 90, 50, 86, 90, 97, 122, 98, 140, 93, 140, 104, 0, 104]), 3.0, lv(m, 1))
 	store(m, "food", Vector2i(20, 30), 2)
 	store(m, "arms", Vector2i(90, 36), 2)
 	pad(m, Vector2i(62, 58), 2)

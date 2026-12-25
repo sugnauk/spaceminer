@@ -231,6 +231,7 @@ static func _field(f: Array, more: float, call: Callable):
 
 static func redmarch_town(m: Dictionary):
 	m.land.tree = 0.08
+	stair(m, 0, 70, 43, 2)
 	road(m, [4, 50, 24, 49, 46, 49, 58, 56, 66, 67], 1.7, -1, PLAZA)
 	road(m, [68, 67, 74, 56, 86, 47, 104, 46, 132, 47], 1.7, -1, PLAZA)
 	road(m, [26, 74, 44, 76, 61, 74], 1.8, -1, PLAZA)
@@ -311,7 +312,8 @@ static func coldwake_town(m: Dictionary):
 	road(m, [60, 42, 60, 40], 2.0, -1, PLAZA)
 	road(m, [8, 72, 20, 74, 26, 84, 24, 96], 1.6, -1, PLAZA)
 	road(m, [28, 50, 26, 40, 16, 34, 8, 34], 1.5, -1, PLAZA)
-	road(m, [92, 54, 98, 44, 110, 40, 118, 42], 1.5, -1, PLAZA)
+	stair(m, 1, 92, 48, 1)
+	road(m, [92, 54, 94, 48, 98, 44, 110, 40, 118, 42], 1.5, -1, PLAZA)
 	# the long pier, and planks over the boats the ice caught
 	Bridges.bridge(m, "pier", [62, 44, 61, 54, 58, 64, 58, 71], 1)
 	Bridges.bridge(m, "boats", [24, 66, 36, 70, 48, 71, 58, 73, 72, 74, 86, 76, 99, 78], 1)

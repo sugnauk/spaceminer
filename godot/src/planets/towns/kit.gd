@@ -233,6 +233,121 @@ static func slopes(m: Dictionary):
 			m.ramp[i] = {Vector2i(0, -1): 1, Vector2i(1, 0): 2, Vector2i(-1, 0): 3}.get(f[2], 4)
 			m.surf[i] = PATH
 
+## The roads slopes() left hanging: paving that carries on over a cliff, most often one it meets on
+## the slant, with no way up near by. The cliff is squared off there and gets steps: a staircase
+## (`kind` as in stair()) where it faces south and there is room, a plain slope otherwise.
+static func climbs(m: Dictionary, kind: int):
+	var tried := {}
+	for y in range(10, Gen.H - 6):
+		for x in range(6, Gen.W - 6):
+			for d in [Vector2i(0, 1), Vector2i(1, 0)]:
+				var a := Vector2i(x, y)
+				if tried.has(a) or not _hangs(m, a, a + d):
+					continue
+				var best: Array = _climb(m, a, mini(int(m.lv[Gen.idx(a.x, a.y)]), int(m.lv[Gen.idx(a.x + d.x, a.y + d.y)])))
+				if best.is_empty():
+					tried[a] = true
+					if not _trim(m, a):
+						_trim(m, a + d)
+					continue
+				_lay(m, best[1], best[2], best[3], best[4], kind)
+
+const ROUND := 14                # steps along the ground: further than this is not "near by"
+
+## Paving that only spilled over an edge from the road beside it, and leads nowhere, goes.
+static func _trim(m: Dictionary, a: Vector2i) -> bool:
+	var l := int(m.lv[Gen.idx(a.x, a.y)])
+	var bit: Array = [a]
+	var k := 0
+	while k < bit.size():
+		var t: Vector2i = bit[k]
+		k += 1
+		for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var n: Vector2i = t + d
+			var i := Gen.idx(n.x, n.y)
+			if int(m.surf[i]) in [Gen.SURF_PAD, Gen.SURF_DAIS] or m.ramp[i] != 0 or m.span.has(i):
+				return false
+			if int(m.lv[i]) == l and _paved(m, n) and not bit.has(n):
+				bit.append(n)
+		if bit.size() > 40:
+			return false
+	for t in bit:
+		m.surf[Gen.idx(t.x, t.y)] = G
+	return true
+
+static func _paved(m: Dictionary, t: Vector2i) -> bool:
+	return int(m.surf[Gen.idx(t.x, t.y)]) in [PATH, PLAZA]
+
+static func _hangs(m: Dictionary, a: Vector2i, b: Vector2i, reach := ROUND) -> bool:
+	if not (_paved(m, a) and _paved(m, b)) or m.lv[Gen.idx(a.x, a.y)] == m.lv[Gen.idx(b.x, b.y)] or m.span.has(Gen.idx(a.x, a.y)) or m.span.has(Gen.idx(b.x, b.y)):
+		return false
+	var far := {a: 0}
+	var queue: Array = [a]
+	while not queue.is_empty():
+		var t: Vector2i = queue.pop_front()
+		for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var n: Vector2i = t + d
+			if far.has(n) or n.x < 2 or n.y < 2 or n.x > Gen.W - 3 or n.y > Gen.H - 3 or not Gen._walk_step(m, t, n):
+				continue
+			if n == b:
+				return false
+			far[n] = far[t] + 1
+			if far[n] < reach:
+				queue.append(n)
+	return true
+
+## The best place for steps near tile a, up from level l: [cost, middle, way up, half its width, l].
+static func _climb(m: Dictionary, a: Vector2i, l: int) -> Array:
+	var best: Array = []
+	for d in [Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1)]:
+		var side := Vector2i(absi(d.y), absi(d.x))
+		var far := 6 if d.y < 0 else 4
+		for half in [2, 1]:
+			for y in range(maxi(12, a.y - far), mini(Gen.H - 8, a.y + far + 1)):
+				for x in range(maxi(8, a.x - far), mini(Gen.W - 8, a.x + far + 1)):
+					var c := Vector2i(x, y)
+					var cost: float = Vector2(c - a).length() * 0.5 + (0.0 if d.y < 0 else 7.0) + (0.0 if half == 2 else 5.0)
+					if not best.is_empty() and cost >= best[0]:
+						continue
+					# a road at the top and at the foot, each on its own level
+					var top: Vector2i = c + d * 3
+					var foot: Vector2i = c - d * 3
+					if not (_paved(m, c) and _paved(m, top) and _paved(m, foot)) or int(m.lv[Gen.idx(top.x, top.y)]) != l + 1 or int(m.lv[Gen.idx(foot.x, foot.y)]) != l:
+						continue
+					var free := true
+					var cut := 0             # tiles that would have to rise or sink
+					for k in range(-2, 3):
+						for q in range(-half, half + 1):
+							var t: Vector2i = c + d * k + side * q
+							var i := Gen.idx(t.x, t.y)
+							free = free and m.nat_pre[i] < WET and m.ramp[i] == 0 and not m.span.has(i) and int(m.lv[i]) in [l, l + 1] and int(m.surf[i]) in [G, PATH, PLAZA]
+							cut += int(int(m.lv[i]) != l + int(k > 0))
+							cost += 0.0 if _paved(m, t) else 0.5
+						if not free:
+							break
+					cost += cut * 0.4
+					if not free or (d.y >= 0 and cut > 4 * half + 2) or (not best.is_empty() and cost >= best[0]):
+						continue
+					var room := Rect2(Vector2(c) * T, Vector2(T, T)).grow_individual(T * half * side.x + T * 2 * side.y, T * half * side.y + T * 2 * side.x, T * half * side.x + T * 2 * side.y, T * half * side.y + T * 2 * side.x).grow(-2.0)
+					if (m.solids as Array).any(func(r): return (r as Rect2).intersects(room)) or (m.stores as Array).any(func(st): return Rect2(Vector2(st.o) * T, Vector2(Gen.flagship().size(str(st.kind))) * T).grow(T * 2.0).intersects(room)):
+						continue
+					best = [cost, c, d, half, l]
+	return best
+
+static func _lay(m: Dictionary, c: Vector2i, d: Vector2i, half: int, l: int, kind: int):
+	if d.y < 0 and half == 2:
+		stair(m, kind, c.x - 2, c.y, l)
+		return
+	var side := Vector2i(absi(d.y), absi(d.x))
+	for q in range(-half, half + 1):
+		for k in range(-2, 3):
+			var t: Vector2i = c + d * k + side * q
+			m.nat_pre[Gen.idx(t.x, t.y)] = 0
+			m.lv[Gen.idx(t.x, t.y)] = l + int(k > 0)
+		var i := Gen.idx(c.x + side.x * q, c.y + side.y * q)
+		m.ramp[i] = {Vector2i(0, -1): 1, Vector2i(1, 0): 2, Vector2i(-1, 0): 3}.get(d, 4)
+		m.surf[i] = PATH
+
 ## The edge of a shape round c (tiles) as it looks from its south side: from angle a0 to
 ## a1, out to where inside(i) stops, the tiles smoothed out of it.
 static func outline(c: Vector2, inside: Callable, a0 := -0.25, a1 := PI + 0.25) -> PackedVector2Array:
@@ -380,6 +495,7 @@ static func ore(m: Dictionary, x: float, y: float, r := Vector2(8, 6)):
 static func settle(m: Dictionary, site: Dictionary):
 	apron(m)
 	slopes(m)
+	climbs(m, 2 if str(Gen.towns().of(site).get("in", "")) == "vharr" else 0)
 	if m.place.has("terrace"):
 		terrace.callv([m] + m.place.terrace)
 	for e in m.place.get("edges", []):         # [model, middle, inside(tile), level it stands on, size, step]

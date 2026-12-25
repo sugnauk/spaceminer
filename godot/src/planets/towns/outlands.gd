@@ -156,9 +156,9 @@ static func _along(x: float) -> float:       # where the wall runs
 
 static func severance_land(m: Dictionary):
 	ground(m, 1)
-	area(P([-5, 74, 20, 72, 40, 80, 50, 96, 44, 110, -5, 110]), 2.4, lv(m, 2))
+	area(P([-5, 93, 20, 91, 40, 93, 50, 99, 44, 110, -5, 110]), 2.4, lv(m, 2))
 	area(P([140, 70, 116, 72, 98, 84, 92, 110, 140, 110]), 2.4, lv(m, 2))
-	area(P([-5, 88, 16, 88, 28, 98, 26, 110, -5, 110]), 2.0, lv(m, 3))
+	area(P([-5, 100, 16, 99, 28, 104, 26, 110, -5, 110]), 2.0, lv(m, 3))
 	store(m, "arms", Vector2i(75, 19), 1, 0.45)
 	pad(m, Vector2i(59, 60), 1)
 	ridge(m)
