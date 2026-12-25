@@ -89,6 +89,7 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const SiteFinale := preload("res://src/stations/site_finale.gd")
 const SiteDepth := preload("res://src/stations/site_depth.gd")
 const SiteOffer := preload("res://src/stations/site_offer.gd")
+const SiteRob := preload("res://src/stations/site_rob.gd")
 
 const T := 24.0
 const V := 1.5
@@ -488,7 +489,7 @@ func generate():
 	start_room = int(plan.start)
 	goal_room = int(plan.goal)
 	# the goal room is what the job is about
-	var gk: String = {"vault": "vault", "core": "server", "assassin": "office", "raid": "command", "strike": "command"}.get(str(mission.type), "")
+	var gk: String = {"vault": "vault", "core": "server", "assassin": "office", "raid": "command", "strike": "command", "rob": "server" if site_theme() == "facility" else "store"}.get(str(mission.type), "")
 	if gk != "":
 		plan.rooms[goal_room].kind = gk
 	exit_p = room_centre(start_room) if not plan.has("exit") else plan.exit
@@ -807,6 +808,8 @@ func build():
 			b.dmg = float(foe.dmg) * 1.5
 			b.name = str(mission.get("boss", "The boss"))
 			g.bosses.fit(b, mission)
+		"rob":
+			objective = {"kind": "rob", "p": gp, "done": false, "taken": false}      # site_rob.gd
 		"raid", "strike":
 			# plant a charge on three relay cores: the goal room and two more
 			var spots: Array = [gp]
@@ -1031,6 +1034,7 @@ func _process(dt: float):
 	SiteFinale.step(self, dt)
 	SiteOffer.step(self, dt)
 	SiteRun.step(self, dt)
+	SiteRob.step(self)
 	bump_bodies()
 	for s in sparks:
 		s.t -= dt
@@ -2894,6 +2898,8 @@ func check_objective():
 			objective.done = crew.following and crew.p.distance_to(exit_p) < 60.0
 		"raid":
 			objective.done = charges_left() == 0
+		"rob":
+			objective.done = SiteRob.done(self)
 		"defend" when not CrewSite.timed(self):
 			objective.done = int(objective.wave) >= int(objective.waves) and alive() == 0
 		"hostage":
@@ -2909,7 +2915,7 @@ func check_objective():
 				for e in enemies:
 					if e.get("vip", false) and e.dead and not e.get("escaped", false):
 						objective.done = true
-						g.ground.crime(mission)
+						SiteRob.took(self)
 		"escort":
 			objective.done = not objective.failed and str(objective.stage) == "return" and vip.p.distance_to(exit_p) < 60.0
 	if objective.done:
@@ -2952,6 +2958,8 @@ func objective_text() -> String:
 			return "Find the vault and crack it (E)"
 		"rescue":
 			return "Lead the crew to the airlock" if crew.following else "Find the trapped crew (%s to free them)" % g.controls.prompt("interact")
+		"rob":
+			return SiteRob.text(self)
 		"raid":
 			return "Plant charges on the relay cores: %d of %d left (%s)" % [charges_left(), (objective.charges as Array).size(), g.controls.prompt("interact")]
 		"defend":
@@ -3082,7 +3090,7 @@ func update_near():
 			elif tag_room(cg) <= 0:
 				prompt = "%d %s: no room in your hold" % [int(cg.n), nm]
 			else:
-				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [int(cg.n), nm]
+				prompt = g.controls.prompt("interact") + " Tag %d %s for your loader robots" % [mini(int(cg.n), tag_room(cg)) if cg.has("stash") else int(cg.n), nm]
 			return
 	SiteOffer.last(self)
 
@@ -3108,9 +3116,11 @@ func interact():
 			if objective.kind == "vault":
 				var vi: Array = CrateLoot.cover(vault_loot())
 				drops.append({"p": objective.p + Vector2(0, 22), "items": vi, "kind": "body", "name": "The vault", "hint": "What you left in it.", "ask": "Search the vault"})
-				open_loot("THE VAULT", "Relic gear. Take what fits; the alarm is already ringing.", vi)
-			g.ground.crime(mission)
-			raise_alarm()
+				open_loot("THE VAULT", "Relic gear. Take what fits, and get out before anyone notices.", vi)
+			if bool(mission.get("illegal", false)):
+				SiteRob.took(self)
+			else:
+				raise_alarm()
 		"crew":
 			crew.following = true
 			g.notify("The crew is following you: get them to the airlock", Color("#8fe07a"))
@@ -3118,6 +3128,7 @@ func interact():
 			plant(near.c)
 		"hostage":
 			near.h.following = true
+			SiteRob.took(self)
 			g.notify("%s is free and following you" % str(near.h.name), Color("#8fe07a"))
 		"revive":
 			revive(near.a)
@@ -3523,6 +3534,10 @@ func gen_cargo():
 	if ship_mode:
 		gen_ship_cargo()
 		return
+	_gen_loose()
+	SiteRob.lay(self)
+
+func _gen_loose():
 	if SiteBeam.applies(self):
 		return
 	var cr := RandomNumberGenerator.new()
@@ -3639,11 +3654,15 @@ func tag_room(cg: Dictionary) -> int:
 
 ## You point, they carry: tag a stack and the next free robot fetches it.
 func tag_cargo(cg: Dictionary) -> bool:
+	if not cg.tagged and not cg.gone:
+		SiteRob.split(self, cg)
 	if cg.tagged or cg.gone or tag_room(cg) < int(cg.n):
 		if not cg.tagged and not cg.gone:
 			g.notify("No room in your hold for that", Color("#ff8a4a"))
 		return false
 	cg.tagged = true
+	if cg.has("stash"):
+		SiteRob.took(self)
 	haul_jobs.append(cg)
 	if bots.is_empty():
 		spawn_bots()
@@ -3773,9 +3792,12 @@ func bot_arrived(b: Dictionary):
 	else:
 		var id := str(j.k).substr(6)
 		var put: int = g.hold.load_units(id, int(j.n))
-		if not mission.get("hauled") is Array:
-			mission["hauled"] = []
-		mission.hauled.append(int(j.i))
+		if j.has("stash"):
+			SiteRob.stowed(self, j, put)
+		else:
+			if not mission.get("hauled") is Array:
+				mission["hauled"] = []
+			mission.hauled.append(int(j.i))
 		var nm: String = g.hold.item_info(id).name
 		if put > 0:
 			g.notify("Loader robot stowed %d %s in your hold" % [put, nm], Color("#56d8ff"))
@@ -4139,7 +4161,10 @@ func draw_room(v):
 	for cg in cargo:
 		if not cg.gone and visible_at(cg.p, 30.0):
 			var hl2 := 0.3 if near is Dictionary and near.get("cg") == cg else 0.0
-			v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), deck_z, cg.p.y)
+			if cg.has("stash"):
+				v.put(CargoFx.hold_crate(str(cg.stash), str(cg.size)), cg.p, 0.0, 1.0, CargoFx.tint(str(cg.stash), hl2), deck_z, cg.p.y)
+			else:
+				v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), deck_z, cg.p.y)
 			if cg.tagged:
 				v.put("vx_act_tag", cg.p, t * 1.8, 0.7, Color(0, 0, 0, 1), deck_z + 26.0 + sin(t * 4.0) * 1.5, cg.p.y + 0.3)
 				v.add_light(cg.p, 18.0, 40.0, Color(0.35, 0.9, 1.0), 0.7)

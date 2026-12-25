@@ -136,6 +136,7 @@ func draw_world(node):
 	if g.get("dogfight") != null:
 		g.dogfight.draw(self, wi)
 	g.contraband.draw(self, wi)
+	g.watch.draw(self, wi)
 	g.salvage.draw(self, wi)
 	g.life.draw(self)
 	g.roles.draw(self, wi)

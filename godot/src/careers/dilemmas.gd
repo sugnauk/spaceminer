@@ -17,7 +17,7 @@ extends RefCounted
 ## State, S.dilemmas (store): broken (times you broke your word to a lawful
 ## client), kept (jobs since that count towards mending it), freed (bosses you
 ## let go), truce {system: until}, shut {system: until} (a hub that has less
-## for you), dark (the Back Room is shut to you until), due (a faked death
+## for you), dark (the Black Market is shut to you until), due (a faked death
 ## that will be found out), seen {key: times}.
 
 var g
@@ -62,7 +62,7 @@ const TABLE := {
 	"poison": {"types": ["core"], "surface": [], "not": [],
 		"ask": ["Don't hand that core over. It proves they poisoned our water and kept the tests. Two hundred people are sick. Send it to us.", "You're holding the only proof of what they put in our wells. We can't pay much. Please, send it here."],
 		"keep": {"label": "Hand it over", "terms": [[true, "Full pay"]], "say": "Then I hope they paid you well."},
-		"take": {"label": "Send it to the colony", "mult": 0.4, "sold": true, "terms": [[true, "The settlers will think the world of you"], [false, "40% of the pay"], [false, "The Back Room shuts you out for a while"]],
+		"take": {"label": "Send it to the colony", "mult": 0.4, "sold": true, "terms": [[true, "The settlers will think the world of you"], [false, "40% of the pay"], [false, "The Black Market shuts you out for a while"]],
 			"say": "It's here. All of it. You don't know what you've done for us."}},
 	"split": {"types": ["vault"], "surface": [], "not": [],
 		"ask": ["Easy. We came for the vault too, and there's three of us at the airlock. Half each, and we'll cover your way out.", "Looks like we booked the same evening. We can shoot each other, or go halves and all walk out."],
@@ -71,7 +71,7 @@ const TABLE := {
 	"client": {"types": ["assassin"], "surface": [], "not": [],
 		"ask": ["Do you know who's paying you? He sold the air out from under a whole dock, and I kept the books. That's why I'm on your list.", "Ask your client what happened to the last three who worked for him. I was going to talk. Let me."],
 		"keep": {"label": "Finish it", "terms": [[true, "Full pay"], [false, "They'll run for the pod"], [false, "Murder on your record here"]], "say": "Then you'll have to catch me."},
-		"take": {"label": "Fake the death", "terms": [[true, "Full pay and a lighter record"], [false, "If the client finds out, the Back Room shuts you out and wants money back"]], "say": "I was never here. You were never here."}},
+		"take": {"label": "Fake the death", "terms": [[true, "Full pay and a lighter record"], [false, "If the client finds out, the Black Market shuts you out and wants money back"]], "say": "I was never here. You were never here."}},
 	"prisoners": {"types": ["raid", "strike"], "surface": [], "not": ["machine"],
 		"ask": ["Hey! Hey! There's people locked in down here! Don't you dare blow it!", "Is that a charge? There are prisoners in here! Get us out!"],
 		"keep": {"label": "Blow it on time", "stand": -1.0, "terms": [[true, "Straight out, full pay"], [false, "Standing lost when it comes out"]], "say": "No! No, come back!"},
@@ -354,7 +354,7 @@ func break_word(si: int):
 	s.shut[str(si)] = now() + SHUT_T
 	g.ground.st().made.legal = -99999.0      # the board they had for you goes too
 	if int(s.broken) == BROKEN:
-		g.notify("Word is out: your word is no good. Lawful clients keep their best jobs from you, and the Back Room has better ones", Color("#ff8a4a"))
+		g.notify("Word is out: your word is no good. Lawful clients keep their best jobs from you, and the Black Market has better ones", Color("#ff8a4a"))
 
 ## Is your word no good with lawful clients?
 func cold() -> bool:
@@ -380,7 +380,7 @@ func board(key: String, si: int, out: Array):
 ## Why the Back Room won't deal with you now ("" when it will).
 func dark_text() -> String:
 	var left := float(st().dark) - now()
-	return "The Back Room isn't talking to you: try again in %d min" % ceili(left / 60.0) if left > 0.0 else ""
+	return "The Black Market isn't talking to you: try again in %d min" % ceili(left / 60.0) if left > 0.0 else ""
 
 ## A line for the contracts page about how your word stands ("" when fine).
 func hub_text() -> String:
@@ -424,8 +424,8 @@ func step():
 		g.S.credits = float(g.S.credits) - back
 		g.legacy.deed("choice", g.db.system_of(int(d.wi)), "", "", 1, "client:found|" + str(d.name))
 		_syndicates(d, -40.0, "faked a death")
-		g.comms.say("Your client", "BACK ROOM", "I saw %s this morning, eating breakfast. I've taken back half of what I paid you. Don't call for a while." % str(d.name), Color("#ff8a7a"), true)
-		g.notify("The faked death came out: -%s CR, and the Back Room is shut to you for a while" % g.fmt(back), Color("#ff8a4a"))
+		g.comms.say("Your client", "BLACK MARKET", "I saw %s this morning, eating breakfast. I've taken back half of what I paid you. Don't call for a while." % str(d.name), Color("#ff8a7a"), true)
+		g.notify("The faked death came out: -%s CR, and the Black Market is shut to you for a while" % g.fmt(back), Color("#ff8a4a"))
 
 ## legacy.gd gossip(): lines for a choice, "<offer>:<answer>|<name>".
 func talk(a: String) -> Array:

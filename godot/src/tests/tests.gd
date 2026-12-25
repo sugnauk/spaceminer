@@ -190,6 +190,7 @@ const GROUPS := {
 	"cups": "res://src/tests/tests_cup.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
+	"crime": "res://src/tests/tests_crime.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
 	"festivals": "res://src/tests/tests_festivals.gd",

@@ -21,7 +21,7 @@ const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["news", "News"], ["people", "People"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_mining", "Mining"],
 		["c_cargo", "Cargo"],
-		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
+		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Black Market"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["collection", "Collection"], ["craft", "Blueprints"],
 		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
@@ -113,7 +113,7 @@ const KIOSKS := {
 	# exchange concourse and shops (stations/exchange.gd)
 	"shop": ["Shop counter", "guide"], "wardrobe": ["Wardrobe mirror / fitting room", "career"], "chair": ["Barber's chair", "career"], "rack": ["Clothes rack", "career"], "decor_cat": ["Decor catalogue", "guide"], "catalogue": ["Shop catalogue", "guide"], "paintshop": ["Paint shop", "shipyard"],
 	"lawdesk": ["Security office", "law"], "fabricator": ["Station fabricator", "craft_bench"], "suitshop": ["Suit outfitter", "inventory"], "gunbench": ["Gun shop's attachment bench", "inventory"],
-	"missions": ["Contract Hub / Back Room", "c_onfoot"], "oruun": ["Oruun exhibit or storyteller", "codex"], "kith": ["The Oruun and Thessil envoys", "c_all"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
+	"missions": ["Contract Hub / Black Market", "c_onfoot"], "oruun": ["Oruun exhibit or storyteller", "codex"], "kith": ["The Oruun and Thessil envoys", "c_all"], "lift": ["Lift", "galaxy"], "stage_lift": ["Stage lift (any floor)", "galaxy"],
 	# home base (stations/home_base.gd)
 	"planner": ["Base planner", "base"], "bay": ["Hangar bay console", "shipyard"], "armoury": ["Armoury", "inventory"],
 	"giant_head": ["Giant beast trophy (base armoury)", "achievements"], "gun_bay": ["Gun wall bay (base and ship)", "inventory"], "pod": ["Suit pod (base and ship)", "inventory"], "suitbench": ["Armour bench (base workshop)", "inventory"], "tank": ["Fish tank (base armoury)", "home"],

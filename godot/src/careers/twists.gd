@@ -33,7 +33,7 @@ const SPACE := {
 }
 const FOOT := {
 	"clear": ["reinforce", "rival", "distress"], "rescue": ["reinforce", "rival", "distress"],
-	"bounty": ["flee", "reinforce", "rival"], "core": ["rival", "distress"], "vault": ["rival", "distress"],
+	"bounty": ["flee", "reinforce", "rival"], "core": ["rival", "distress"], "rob": ["rival"], "vault": ["rival", "distress"],
 	"raid": ["reinforce", "rival", "distress"], "strike": ["reinforce", "distress"],
 	"defend": ["rival", "distress"], "hostage": ["reinforce", "rival", "distress"],
 	"escort": ["reinforce", "distress"], "assassin": ["reinforce", "rival"],

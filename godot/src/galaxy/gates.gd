@@ -314,7 +314,7 @@ func note(to_si: int) -> String:
 	if c >= 0.99:
 		bits.append("customs scan every ship")
 	elif c > 0.0:
-		bits.append("customs may scan you")
+		bits.append("a customs cutter patrols it")
 	return ", ".join(bits) + "."
 
 # --------------------------------------------------------------- sequence
@@ -407,7 +407,7 @@ func _held() -> bool:
 	return (g.get("lightspeed") != null and g.lightspeed.busy()) or (g.get("scenes") != null and g.scenes.busy())
 
 func _begin_scan(gt: Dictionary):
-	if rng.randf() < customs_chance(gt):
+	if customs_chance(gt) >= 1.0:      # the rest is up to the cutter outside (flight/watch.gd)
 		# task 6.5: with anything banned aboard, customs hail you first
 		if g.get("smuggling") != null and g.smuggling.open_hail("customs", int(gt.si), "gate"):
 			seq.phase = "hail"
@@ -508,6 +508,7 @@ func _out_of_gate(a: Dictionary):
 	g.S.velocity = -Vector2(gt.dir) * 80.0
 	g.waypoint = null
 	burst = {"id": str(gt.id), "t": BURST_T, "s": g.S}
+	g.watch.arrived(gt)
 	# crossing a border
 	var t_from := territory(int(a.from))
 	var t_to := str(gt.terr)
@@ -520,7 +521,7 @@ func _out_of_gate(a: Dictionary):
 			g.notify(msg, col)
 		if g.bus:
 			g.bus.emit_event("border_crossed", {"from": t_from, "to": t_to, "si": int(gt.si)})
-		if rng.randf() < customs_chance(gt, t_to):
+		if customs_chance(gt, t_to) >= 1.0:
 			g.notify("%s customs scan at the arrival gate" % str(TERR_NAMES[t_to]).capitalize(), col)
 			# task 6.5: carrying banned goods, they hail you first
 			if g.get("contraband") != null and g.contraband.illegal_total(int(gt.si)) > 0 and g.get("smuggling") != null:
