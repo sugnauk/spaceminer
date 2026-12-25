@@ -1,6 +1,7 @@
 extends SceneTree
 ## Dev tool: Broadside against itself, many times, and what came of it.
 ##   godot --headless --path godot -s res://tools/broadside_sim.gd -- [games] [level] [level] [deck] [seed] [out.json]
+## NOPICK=1: ships are dealt, not picked. BLIND=1: the second side picks blindly.
 ## Prints how often the first player wins, how long matches are, what is thrown
 ## away, how every ability does, and with out.json a file of the raw numbers.
 
@@ -24,7 +25,7 @@ func _initialize():
 	var worst := 0
 	for i in range(games):
 		var m = Rules.new()
-		m.start(sd * 100000 + i, deck)
+		m.start(sd * 100000 + i, deck, {"pick": OS.get_environment("NOPICK") == ""})
 		for k in range(2):
 			ai[k].rng.seed = sd * 7919 + i * 2 + k
 		var last := 0
@@ -32,11 +33,13 @@ func _initialize():
 		var combo4 := false
 		while not m.over:
 			var p: int = m.turn
-			if not m.dumped:
+			if not m.dumped and not m.picking():
 				n.asked += 1
 				n.stuck += 1 if m.plays(p).is_empty() else 0
 			var t := Time.get_ticks_usec()
 			ai[p].think(m.view(p), lv[p])
+			if p == 1 and m.picking() and OS.get_environment("BLIND") != "":
+				ai[p].best = m.moves()[ai[p].rng.randi() % m.moves().size()]
 			while not ai[p].step(50000):
 				pass
 			t = Time.get_ticks_usec() - t
