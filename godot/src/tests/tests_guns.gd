@@ -205,21 +205,14 @@ func _shot(e: Dictionary) -> float:
 var _spot := Vector2.ZERO
 var _dir := Vector2.RIGHT
 
-## The longest clear run in the site, to shoot down.
+## How far you can shoot down the open floor.
 func _range():
-	var best := 0.0
-	for ri in range(room.rooms.size()):
-		var c: Vector2 = room.clear_spot(room.room_centre(ri))
-		for i in range(8):
-			var d := Vector2.from_angle(i * TAU / 8.0)
-			var n := 0.0
-			while n < 500.0 and room.los(c, c + d * (n + 10.0)) and room.floor_at(c + d * (n + 10.0)):
-				n += 10.0
-			if n > best:
-				best = n
-				_spot = c
-				_dir = d
-	return best
+	_spot = room.player.p          # t.open_floor() put you there
+	_dir = Vector2.RIGHT
+	var n := 0.0
+	while n < 500.0 and room.los(_spot, _spot + _dir * (n + 10.0)) and room.floor_at(_spot + _dir * (n + 10.0)):
+		n += 10.0
+	return n
 
 func test_abilities():
 	var gr = g.ground
@@ -232,7 +225,7 @@ func test_abilities():
 	gr.st().active = m
 	ok(gr.board(), "board a site")
 	room = g.scenes.mode_node
-	room.covers.clear()
+	t.open_floor(room)
 	room.t = 50.0
 	var len: float = _range()
 	ok(len >= 180.0, "room to shoot (%d)" % int(len))
@@ -663,7 +656,7 @@ func test_mod_fight():
 	gr.st().active = m
 	ok(gr.board(), "board a site")
 	room = g.scenes.mode_node
-	room.covers.clear()
+	t.open_floor(room)
 	room.t = 50.0
 	_range()
 	var e: Dictionary = _with("rifle", 100.0)

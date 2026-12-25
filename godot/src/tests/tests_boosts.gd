@@ -259,7 +259,7 @@ func test_in_a_fight():
 	bo.add("shock", 1)
 	bo.add("smoke", 1)
 	ok(bo.nade() == "frag" and room.nade_next() and bo.nade() == "shock", "the key changes grenade")
-	room.player.p = room.room_centre(4)
+	t.open_floor(room)
 	room.aim = Vector2.RIGHT
 	room.player.roll = 0.0
 	ok(room.grenade() and bo.count("shock") == 0 and int(p.st().grenades) == 1 and str(room.nades[0].kind) == "shock", "you throw the one you picked")
@@ -309,7 +309,7 @@ func _site():
 	var room = g.scenes.mode_node
 	for e in room.enemies:
 		e.dead = true
-	room.player.p = room.room_centre(4)
+	t.open_floor(room)
 	room.aim = Vector2.RIGHT
 	return room
 
