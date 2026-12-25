@@ -560,7 +560,7 @@ func _gap():
 		props.append([mk("side_e", room), tile(x0, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
 		props.append([mk("side", room), tile(x1, r + 0.5), 0.0, 0.0, o.y + (r + 0.5) * T])
 	props.append(["vx_sk_%s_gate" % hull, tile((x0 + x1) * 0.5, n), 0.0, 0.0, o.y + n * T])
-	solids.append(Rect2(tile(x0, 0) - Vector2(4, 4), Vector2((x1 - x0) * T + 8.0, n * T + 8.0)))
+	solids.append(Rect2(tile(x0, 0) - Vector2(0, 4), Vector2((x1 - x0) * T, n * T + 8.0)))      # (no wider: the points are one tile across)
 
 func in_gap(p: Vector2) -> bool:
 	if not drawn.has("gap"):
