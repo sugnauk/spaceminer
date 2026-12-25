@@ -422,6 +422,118 @@ def part_missile(r, i):
     return hull(x, 0.28, 0.8, 2200)
 
 
+# ------------------------------------- three to choose from (Angus, round 3)
+def roar(d, r, power, speed, grains=("m12_a", "mosin_a", "arisaka")):
+    """A rocket motor. What makes one sound like tearing cloth is thousands of
+    small shocks on top of each other, so that is how it is built: hundreds of
+    real blasts a second. `power` and `speed` are curves over 0..1."""
+    x = np.zeros((int(SR * (d + 0.5)), 2))
+    bank = [[unit(cut(play(src(g), q), 0.02, 0.05))[:int(SR * 0.22)] for q in (0.45, 0.6, 0.8, 1.05, 1.4)] for g in grains]
+    t = 0.0
+    while t < d:
+        u = t / d; v = float(speed(u)); a = float(power(u))
+        b = bank[r.integers(len(bank))][int(np.clip(r.normal(2.0 * v + 0.4, 1.0), 0, 4))]
+        q = r.uniform(-0.6, 0.6)
+        add(x, b * np.array([1 - q, 1 + q]) * r.choice((-1, 1)), t, a * r.lognormal(0, 0.75))
+        t += r.exponential(1 / 260)
+    return unit(x)
+
+
+def away(x, start, tau, floor=700):
+    """It leaves: quieter, and the highs are lost first."""
+    t = np.arange(len(x))[:, None] / SR
+    near = np.exp(-np.maximum(t - start, 0) / tau)
+    return (x * near + lowpass(x, floor, 1) * (1 - near)) * np.exp(-np.maximum(t - start, 0) / (tau * 1.9))
+
+
+def burn(d, r, rise, start, tau):
+    x = roar(d, r, lambda u: min(u * d / rise, 1), lambda u: 1.15 - 0.6 * u)
+    x = unit(x) + 0.45 * unit(fit(play(loop(src("rumble"), int(SR * d * 1.2), 1.0, r), 0.9), len(x))) + 0.3 * unit(loop(src("crackle"), len(x), 0.8, r)) * np.minimum(np.arange(len(x))[:, None] / SR / rise, 1)
+    return away(drive(unit(x), 2.4), start, tau)
+
+
+@make(-13, 1, 0.5)
+def ship_missile_a(r, i):
+    """Lights while still on the rail: a bang and a tearing roar straight away."""
+    x = mix(2.9, (shot("arisaka", 0.55, 0.06, 0.1, 2.6, 2), 0, 0.8), (steel("plate_a", 0.75, 0.05, 0.06), 0, 0.3), (thump(95, 38, 0.5, 0.14), 0, 0.6), (burn(2.3, r, 0.03, 0.28, 0.42), 0.012, 0.95))
+    return hull(x, 0.2, 1.0, 2400, 4)
+
+
+@make(-13, 1, 0.5)
+def ship_missile_b(r, i):
+    """Pushed out cold, a held breath, then the motor lights ahead of you."""
+    x = mix(3.2, (steel("breech", 0.6), 0, 0.5), (steel("knock_c", 0.8), 0.02, 0.5), (cut(play(src("hiss"), 0.75), 0.05, 0.06), 0.03, 0.35), (thump(110, 45, 0.3, 0.07), 0.02, 0.4),
+            (shot("arisaka", 0.48, 0.07, 0.12, 2.6, 2), 0.36, 0.85), (thump(90, 36, 0.6, 0.16), 0.36, 0.6), (burn(2.3, r, 0.05, 0.34, 0.5), 0.37, 0.95))
+    return hull(x, 0.22, 1.1, 2200, 4)
+
+
+@make(-13, 1, 0.4)
+def ship_missile_c(r, i):
+    """Small and fast: a crack and a rush past the canopy, gone in a second."""
+    x = mix(1.7, (shot("mosin_a", 0.8, 0.03, 0.05, 2.6), 0, 0.7), (steel("ar_bolt", 0.7), 0, 0.25), (thump(120, 48, 0.3, 0.08), 0, 0.45), (burn(1.2, r, 0.015, 0.14, 0.2), 0.006, 0.9), (away(play(src("fly"), 1.15), 0.2, 0.3), 0.02, 0.5))
+    return hull(x, 0.18, 0.8, 2800, 4)
+
+
+def barrels(r, names, rate, gap, spread=0.7, push=2.4):
+    """Several barrels let go one just after the other, left to right."""
+    x = np.zeros((int(SR * 1.1), 2)); at = 0.0
+    for k in range(6):
+        q = spread * (k / 2.5 - 1)
+        add(x, shot(names[k % len(names)], rate * r.uniform(0.94, 1.06), 0.04, 0.07, push, 1) * np.array([1 - q, 1 + q]), at, r.uniform(0.8, 1.0))
+        at += gap * r.uniform(0.6, 1.4)
+    return drive(unit(x), 1.6)
+
+
+@make(-12.5, 2)
+def ship_scatter_a(r, i):
+    """Six barrels in a ripple: brrap, all inside a twentieth of a second."""
+    x = mix(1.0, (barrels(r, ("daly_a", "nova_b", "m12_a"), 0.8, 0.011), 0, 1), (thump(105, 42, 0.3, 0.08), 0.004, 0.55), (steel("breech", 0.6), 0.27, 0.2), (steel("ak_bolt", 0.55), 0.34, 0.16))
+    return hull(x, 0.28, 0.8, 2400, 6)
+
+
+@make(-12, 2)
+def ship_scatter_b(r, i):
+    """All six in the same instant: one huge flat slam."""
+    x = mix(1.2, (barrels(r, ("daly_a", "arisaka", "nova_b"), 0.58, 0.0015, 0.9, 3), 0, 1), (cut(play(src("flak"), 0.85), 0.1, 0.12), 0, 0.45), (thump(95, 36, 0.4, 0.11), 0, 0.7), (steel("plate_a", 0.6, 0.06, 0.08), 0.01, 0.3),
+            (steel("breech", 0.48), 0.33, 0.24))
+    return hull(x, 0.34, 1.0, 1900, 6)
+
+
+@make(-12.5, 2)
+def ship_scatter_c(r, i):
+    """A tight blast and a spray of shot, then the action cycles like a pump."""
+    x = mix(1.0, (barrels(r, ("nova_b", "ar_a", "daly_a"), 0.95, 0.004, 0.8), 0, 1), (thump(115, 48, 0.24, 0.06), 0, 0.5), (cut(play(src("crackle"), 0.9), 0.03, 0.06), 0.012, 0.25), (play(src("pump_action"), 0.72), 0.16, 0.3))
+    return hull(x, 0.26, 0.7, 2800, 6)
+
+
+@make(-12, 3, 0.35)
+def hit_take_a(r, i):
+    """A hard knock: something solid hits the plating right behind the seat."""
+    p = (1, 1.07, 0.93)[i]
+    x = mix(0.9, (drive(unit(steel(("knock_a", "knock_b", "knock_c")[i], 0.7 * p, 0.05, 0.07)), 2.5), 0, 1), (steel("sheet", 0.62 * p, 0.05, 0.08), 0.002, 0.5), (shot("mosin_a", 0.7 * p, 0.012, 0.02, 2.4), 0, 0.5),
+            (thump(120, 48, 0.2, 0.05), 0, 0.5), (steel("toolbox", 0.9, 0.15, 0.12), 0.07, 0.14))
+    return hull(x, 0.25, 0.6, 2300, 5)
+
+
+@make(-12, 3, 0.4)
+def hit_take_b(r, i):
+    """Felt more than heard: a dull boom through the frame, the cabin shakes,
+    and the structure groans as it settles."""
+    p = (1, 1.07, 0.93)[i]
+    x = mix(1.7, (lowpass(shot("arisaka", 0.36 * p, 0.08, 0.12, 2.6, 3), 1100, 1), 0, 0.9), (steel("big_thump", 0.75 * p, 0.12, 0.15), 0, 0.6), (thump(82, 34, 0.5, 0.14), 0, 0.7), (steel("knock_c", 0.5 * p, 0.08, 0.1), 0.004, 0.35),
+            (steel("rattle", 0.7, 0.3, 0.15), 0.05, 0.16), (cut(play(src("groan"), 0.5 * p), 0.7, 0.2), 0.22, 0.26))
+    return hull(x, 0.4, 1.2, 1300, 4)
+
+
+@make(-12, 3, 0.35)
+def hit_take_c(r, i):
+    """It goes through: a crack, metal tearing, air whistling out, bits landing."""
+    p = (1, 1.07, 0.93)[i]
+    x = mix(1.4, (shot("tikka_a", 0.75 * p, 0.02, 0.035, 3), 0, 0.85), (drive(unit(steel("sheet", 0.5 * p, 0.07, 0.09)), 2), 0.003, 0.65), (steel("knock_a", 0.6 * p), 0, 0.5), (thump(110, 42, 0.26, 0.07), 0, 0.5),
+            (steel("crackle", 0.6 * p, 0.03, 0.05), 0.012, 0.25), (wind(0.9, r, 0.03, 0.22, 0.9), 0.05, 0.17), (steel("debris", 0.9 * p, 0.4, 0.2), 0.13, 0.2))
+    return hull(x, 0.28, 0.8, 2500, 4)
+
+
 if __name__ == "__main__":
     from concurrent.futures import ProcessPoolExecutor
     if len(sys.argv) < 2:
