@@ -117,7 +117,7 @@ static func _links_of(s, i: int) -> Array:
 
 ## Can this scene use the suit light (not the prison: no suit there).
 static func usable(s) -> bool:
-	return s.theme() != "prison"
+	return str(s.mission.get("type", "")) != "prison"
 
 ## Move some of the site's own guards into the side tunnels to wait.
 static func _ambushes(s, r: RandomNumberGenerator):

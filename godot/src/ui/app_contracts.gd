@@ -70,7 +70,7 @@ func entries() -> Array:
 	_cargo(out)
 	_plots(out)
 	_merc(out)
-	for m in ["runs", "bhunts", "dhunts", "outlaws", "story", "war", "finale", "wfinale", "gevents"]:
+	for m in ["records", "runs", "bhunts", "dhunts", "outlaws", "story", "war", "finale", "wfinale", "gevents"]:
 		if g.get(m) != null:
 			out.append_array(g.get(m).entries(self))
 	_rescue(out)
@@ -191,7 +191,7 @@ func _ground(out: Array):
 		return
 	var act: Dictionary = gr.active()
 	if not act.is_empty() and not act.has("story_job"):    # a story's landing is its board job's row
-		var e := _e("ground:" + str(act.id), "backroom" if bool(act.illegal) else "onfoot", str(act.name), g.fmt(float(act.reward)) + " CR", gr.place_name(act), true)
+		var e := _e("ground:" + str(act.id), "backroom" if bool(act.illegal) else "onfoot", str(act.name), "A clean record" if act.has("file") else g.fmt(float(act.reward)) + " CR", gr.place_name(act), true)
 		e.desc = str(act.desc)
 		e.where = gr.where_text(act)
 		e.log = gr.log_key(act)

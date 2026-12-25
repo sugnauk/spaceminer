@@ -430,6 +430,51 @@ static func stillwater_town(m: Dictionary, _site: Dictionary):
 	loot(m, [36, 27.5, 50, 73.5, 98, 44])
 	m.place["focus"] = at(62, 54) * T
 
+# ------------------------------ Outside Gravelock: the prison's yard, and the lake it stands on
+
+const Run := preload("res://src/planets/prison_run.gd")
+
+static func gravelock_ice_land(m: Dictionary):
+	country(m, [9, 13, 18, 100], 6.0)
+	least(m, 2)
+	disc(18, 42, 27, 22, 1.6, flat(m, 1))
+	disc(80, 48, 47, 29, 3.0, flat(m, 1))
+	disc(80, 48, 44, 24.5, 2.6, nat(m, WET))
+	for e in [[54, 40, 7, 3.2], [62, 56, 6.4, 3], [74, 44, 8, 3.4], [68, 66, 6, 2.6], [50, 52, 4, 2]]:
+		disc(e[0], e[1], e[2], e[3], 1.2, nat(m, 0))          # old thick floes
+	disc(104, 42, 12, 10, 1.4, flat(m, 1))
+	var c := at(104, 42)
+	var r := Rect2i(Vector2i(c) - Vector2i(7, 7), Vector2i(Gen.PAD, Gen.PAD))
+	Gen._stamp(m, r, 1, Gen.SURF_GROUND)
+	m.pads.append({"r": r, "c": Vector2(r.get_center()) * T, "size": Gen.PAD, "n": 1, "big": false, "bare": true})
+	m.bare.append(Rect2i(3, 22, 30, 32))
+	ridge(m)
+
+static func gravelock_ice_town(m: Dictionary, _site: Dictionary):
+	m.solids.append(Rect2(Run.BLOCK.position * T, Run.BLOCK.size * T))
+	for p in Run.TOWERS:
+		m.solids.append(Rect2(p * T - Vector2(22, 16), Vector2(44, 32)))
+	set_at(m, "vx_ter_tanks", 13.4, 33.6, Vector2(58, 30))
+	some(m, ["vx_ob_yardlight"], [22, 33.4, 6, 42, 24, 52], Vector2(10, 8))
+	some(m, ["vx_int_crate_2x2", "vx_int_cargo_box", "vx_int_crates"], [18.4, 38.2, 24, 38.4, 21, 43.4, 14.6, 42.6, 27.6, 46, 9, 47, 33.6, 53.4, 22.6, 48.6], Vector2(42, 26))
+	some(m, ["vx_ter_boulder_0_snow", "vx_ter_boulder_1_snow"], [31.6, 42, 32.4, 49.4, 17, 49], Vector2(50, 30), 1.15)
+	for x in range(4, 27):
+		if x % 2 == 0:
+			set_at(m, "vx_ob_fence_%d" % (x / 2 % 2), x + 0.5, 55.6, Vector2(48, 8))
+	# where the ice has pushed up: two ridges, each with one way round
+	for i in range(24):
+		var u := i / 23.0
+		some(m, ["vx_ter_boulder_%d_snow" % (i % 2)], [58.0 + 1.3 * sin(i * 1.7), lerpf(40.0, 74.0, u)], Vector2(36, 26), 1.35 + 0.25 * sin(i * 2.9))
+		some(m, ["vx_ter_boulder_%d_snow" % ((i + 1) % 2)], [80.0 + 1.3 * sin(i * 2.3), lerpf(21.0, 58.0, u)], Vector2(36, 26), 1.35 + 0.25 * sin(i * 1.9))
+	spires(m, [58, 43, 58, 55, 58, 65, 80.4, 30, 80, 45, 80.4, 56, 70, 34, 92, 58, 50.6, 51.6])
+	boulders(m, [66, 57, 71.6, 45, 67, 67, 91, 36, 48, 42], 1.1)
+	some(m, ["vx_wd_ribs"], [58, 31], Vector2(70, 40), 1.0, true)
+	set_at(m, "vx_ter_mast", 113, 36, Vector2(20, 16))
+	lamps(m, [22, 34.4, 6, 43, 24, 53, 17.5, 31.6, 41, 59])
+	m.camp = room(m, 18, 42, 26, 20)
+	people(m, [18, 40], [])
+	m.place["focus"] = at(17.5, 33) * T
+
 # ------------------------------ Peg Nine: no hill, only the bed it lay in and which way it went
 
 static func peg_nine_land(m: Dictionary):

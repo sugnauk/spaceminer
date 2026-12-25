@@ -187,7 +187,7 @@ static func stakes(g) -> Array:
 	if n >= 2:
 		out.append(["combat", "Bounty on you", g.fmt(lw.bounty_on_you()) + " CR", "Hunters: " + party_text(lw), Style.BAD])
 	if n >= lw.PRISON_LEVEL:
-		var full: float = lw.SENTENCE_PER_LEVEL * n
+		var full: float = float(lw.SENTENCE[mini(n, 5)])
 		out.append(["cell", "If you are caught", clock(full), "%s if you turn yourself in" % clock(full * lw.SURRENDER_CUT), Style.BAD])
 	return out
 

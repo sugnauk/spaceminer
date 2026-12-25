@@ -87,6 +87,9 @@ func board():
 	g.audio.play("clamp", Vector2.ZERO)
 	g.notify(g.controls.fill("In the mech: {interact} at ore to drill, at a wreck to pull parts free, anywhere else to climb out"), Color("#7fd3ff"))
 
+func board_text() -> String:
+	return "Climb into the mech"
+
 func climb_out():
 	if not driving:
 		return

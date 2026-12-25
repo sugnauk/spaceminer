@@ -802,10 +802,12 @@ func complete(loot_note := "") -> float:
 	s.active = {}
 	_log(m, "done")
 	g.dilemmas.after(m)
-	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "file": str(m.get("file", "")), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
 	if m.has("story_job"):
 		g.story.on_ground(m, true)        # the story's board job pays
 		return pay
+	if m.has("file"):
+		return pay                        # careers/records_job.gd: nobody pays for this one
 	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
 	if m.has("run"):
 		g.runs.on_ground(m, true, pay)
@@ -827,14 +829,14 @@ func crime(m: Dictionary):
 		g.reputation.on_crime("contraband_heavy" if str(m.type) == "vault" else "trespass", si, "concord", added)
 	g.combat.alert("Facility security logged you: crimestat %d" % lvl, Color("#ff6b4a"))
 
-## You went down on foot. With any crimestat you wake up in prison;
-## otherwise in the med bay. What it costs is what you had on you
+## You went down on foot. Wanted at prison level where there is law, you wake up
+## in prison; otherwise in the med bay. What it costs is what you had on you
 ## (careers/losses.gd), never credits. Returns "prison" or "med".
 func on_death() -> String:
 	var s := st()
 	s.deaths = int(s.deaths) + 1
 	g.S.stats["deaths"] = int(g.S.stats.get("deaths", 0)) + 1
-	if g.get("law") != null and g.law.max_wanted() >= 1:
+	if g.get("law") != null and g.law.max_wanted() >= g.law.PRISON_LEVEL and g.universe.lawful(g.law.here()):
 		g.law.imprison()
 		return "prison"
 	var med := int(g.pilot.st().get("med_wi", 0))

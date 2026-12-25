@@ -1,63 +1,93 @@
 extends SceneTree
-## Dev tool: jails you in Gravelock and saves a screenshot of the on-foot
-## prison (stations/prison.gd). Run under xvfb-run:
-##   godot --path godot -s res://tools/prison_shot.gd -- out.png [cells|vein|commissary|hatch|alarm|map]
-## map: the whole prison zoomed out (layout review).
+## Dev tool: stills of Gravelock (stations/prison.gd, prison_shafts.gd,
+## planets/prison_run.gd). Run under xvfb-run with --fixed-fps 20:
+##   godot --path godot -s res://tools/prison_shot.gd -- out_dir [prison|shafts|ice] spot...
+## A spot is name:x:y[:key=value...], x and y in the scene's own tiles (ORIGIN
+## for the prison). Keys: phase (0-4), zoom (the whole map at this scale),
+## wait (frames), carry, alarm, hud, cut (in the crawler, theirs behind).
 
 var game: Node
 var frame := 0
-var out := "/tmp/prison.png"
-var spot := "cells"
+var a: PackedStringArray
+var at := 0
+var since := 0
+var sc = null
 
 func _initialize():
-	var args := OS.get_cmdline_user_args()
-	if args.size() >= 1:
-		out = args[0]
-	if args.size() >= 2:
-		spot = args[1]
+	a = OS.get_cmdline_user_args()
 	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
 
 func _process(_dt: float) -> bool:
-	frame += 1
 	var g = game
-	if frame == 40:
-		if g.ui.get("front") != null and g.ui.front != null:
-			g.ui.front.visible = false
-		g.ui.menu = false
-		g.S = g.new_state(true)
-		g.rebuild_all()
-		g.travel(0)
-		g.law.set_wanted(0, 3)
-		g.law.imprison()
-	if frame == 60:
-		g.law.enter_cells()
-	if frame == 200:
-		var cell = g.scenes.mode_node
-		if cell == null or not cell.has_method("drill"):
-			print("not in the cells: ", g.scenes.mode)
-			OS.kill(OS.get_process_id())
-			return true
-		match spot:
-			"vein":
-				cell.player.p = cell.veins[0].p + Vector2(0, 24)
-				cell.work = {"ref": cell.veins[0], "acc": 0.0}
-			"commissary":
-				cell.player.p = cell.counter_p + Vector2(0, 30)
-			"hatch", "alarm":
-				cell.player.p = cell.objective.p + Vector2(0, 30)
-				if spot == "alarm":
-					g.law.st().prison.kit = true
-					cell.update_near()
-					cell.interact()
-			"map":
-				cell.overview = 0.32
-		print(preload("res://src/stations/site_layout.gd").ascii(cell.plan))
-	if frame == 290:
-		root.get_texture().get_image().save_png(out)
-		print("saved ", out)
+	if g.loading != null and is_instance_valid(g.loading):
+		return false
+	frame += 1
+	if frame < 10 or g.scenes.busy():
+		return false
+	var want: String = {"prison": "prison", "shafts": "prison_shafts", "ice": "surface"}[a[1]]
+	if sc == null:
+		if g.scenes.mode == want:
+			sc = g.scenes.mode_node
+		elif g.scenes.mode == "prison":
+			g.law.breakout_started()
+			if want == "prison_shafts":
+				g.scenes.switch("prison_shafts", {})
+			else:
+				g.law.run_outside()
+		elif g.scenes.in_mode():
+			g.scenes.exit({})
+		else:
+			g.ui.menu = false
+			if g.ui.get("front") != null:
+				g.ui.front.visible = false
+			g.S = g.new_state(true)
+			g.rebuild_all()
+			g.law.set_wanted(0, 3)
+			g.law.imprison()
+			g.law.enter_cells()
+		return false
+	var s := a[2 + at].split(":")
+	var o := {}
+	for k in range(3, s.size()):
+		o[s[k].get_slice("=", 0)] = s[k].get_slice("=", 1)
+	since += 1
+	if since == 1:
+		if g.get("law_card") != null:
+			g.law_card.clear()
+		sc.hud.visible = o.has("hud")
+		if o.has("phase"):
+			sc.phase = -1
+			sc._new_phase(int(o.phase))
+			sc._shut_cells(int(o.phase) == 4)
+			sc.relight()
+		if o.has("cut"):
+			sc.mech.p = Vector2(float(s[1]), float(s[2])) * 24.0
+			sc.mech.board()
+			sc.mech.speed = 200.0
+			for i in range(sc.street.job.cars.size()):
+				sc.street.job.cars[i].p = sc.mech.p + Vector2(-110.0 - 70.0 * i, 36.0 - 80.0 * i)
+				sc.street.job.cars[i].wait = 0.0
+		if o.has("carry"):
+			sc.carry = o.carry
+		if o.has("alarm"):
+			sc.raise_alarm()
+		if want == "surface":
+			sc.zoom = float(o.get("zoom", sc.zoom))
+		else:
+			sc.overview = float(o.get("zoom", 0.0))
+		var p := Vector2(float(s[1]), float(s[2]))
+		if p != Vector2.ZERO:
+			sc.player.p = sc.spot(p.x, p.y) if want == "prison" else p * 24.0
+		sc.cam = sc.player.p
+	if since < int(o.get("wait", 32)):
+		return false
+	root.get_texture().get_image().save_png("%s/%s.png" % [a[0], s[0]])
+	print("shot ", s[0])
+	at += 1
+	since = 0
+	if at >= a.size() - 2:
 		OS.kill(OS.get_process_id())
-		return true
 	return false

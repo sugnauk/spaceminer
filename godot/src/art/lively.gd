@@ -46,7 +46,8 @@ static func setup():
 ## The shape of model nm that grows or lies at p, on ground of this style.
 static func varied(nm: String, p: Vector2, style := "") -> String:
 	if nm.begins_with("vx_ter_boulder_"):
-		return nm + str(STONE.get(style, ""))
+		var st := str(STONE.get(style, ""))
+		return nm if nm.ends_with(st) else nm + st
 	var n: int = SHAPES.get(nm, 1)
 	if n < 2:
 		return nm

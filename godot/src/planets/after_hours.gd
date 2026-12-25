@@ -9,6 +9,8 @@ extends "res://src/planets/high_place.gd"
 ##           (careers/heists.gd), whose jobs also bring a crew (m.crew): dead
 ##           cameras, a driver who keeps your way out open, fewer guards, or a
 ##           quicker hand on the lock
+##   records  a Concord records office; the terminal your own file is on
+##           (careers/records_job.gd, after breaking out of Gravelock)
 ##
 ## Three ways in, chosen down in the street (street_lift.gd, opts.way):
 ##
@@ -76,10 +78,26 @@ const PLANS := {
 			["The night vault", "oct2", 41, 9, 14, 12, "basalt", "prize", 1]],
 		"ways": [[27, 27, 3, 6], [17, 29, 7, 2], [17, 17, 4, 2], [38, 18, 5, 2], [35, 33, 9, 2], [10, 20, 2, 6], [25, 11, 2, 5], [47, 20, 2, 7]],
 		"open": ["The trading hall", "The private entrance", "The partners' room"],
+		"service": [8, 28]},
+	"records": {
+		"body": [4, 3, 52, 38], "cut": 6,
+		"rooms": [
+			["The stacks", "cut", 20, 13, 20, 15, "basalt", "stacks", 2],
+			["The public counter", "cut", 21, 32, 16, 8, "carpet", "counter", 1],
+			["The sorting room", "cut", 6, 25, 12, 11, "metal", "sorting", 1],
+			["The clerks' floor", "bay", 5, 8, 13, 13, "pave", "clerks", 1],
+			["The evidence store", "cut", 42, 26, 12, 10, "metal", "boxes", 1],
+			["The guard room", "cut", 24, 4, 9, 6, "carpet", "guard", 1],
+			["The registry", "oct2", 42, 8, 13, 13, "metal", "prize", 1]],
+		"ways": [[29, 27, 3, 6], [17, 29, 7, 2], [17, 15, 4, 2], [39, 15, 5, 2], [10, 20, 2, 6], [28, 9, 2, 5], [47, 20, 2, 7], [36, 33, 8, 2]],
+		"open": ["The stacks", "The public counter"],
 		"service": [8, 28]}}
-const WORDS := {"home": ["the safe", "Cracking the safe", "Crack the safe", "Get to the safe in %s"], "works": ["the plans", "Copying the plans", "Copy the plans", "Get to the drawing table in %s"],
+const OFFICE := ["works", "records"]          # plain walls and working light
+const WORDS := {"records": ["your file", "Deleting your file", "Delete your file", "Get to the terminal in %s"],
+	"home": ["the safe", "Cracking the safe", "Crack the safe", "Get to the safe in %s"], "works": ["the plans", "Copying the plans", "Copy the plans", "Get to the drawing table in %s"],
 	"bank": ["the vault", "Working the vault door", "Open the vault", "Get to the vault door in %s"]}
 const LINES := {
+	"records": ["That's it gone, and the copy, and the copy of the copy. Walk out like you never had a name.", "Nothing under your name but a parking fine. I left that in. Now leave."],
 	"home": ["That's the lot. Out you go, whichever way is quiet.", "The owner's collection, and nobody the wiser. Get out of there."],
 	"works": ["Got every sheet. A whole ship nobody's meant to see till spring.", "The plans are copied. Leave the lights as you found them."],
 	"bank": ["That's a good night's work. Shut the door behind you, it's only polite.", "All of it? Oh, very good. Come home."]}
@@ -158,7 +176,7 @@ func generate():
 		for y in range(r.position.y, r.end.y):
 			for x in range(r.position.x, r.end.x):
 				if gr.at(x, y) == Grid.VOID:
-					gr.put(x, y, 0.0, "carpet" if sv() != "works" else "basalt", "")
+					gr.put(x, y, 0.0, "carpet" if not sv() in OFFICE else "basalt", "")
 					halls.append(Vector2i(x, y))
 	_body()
 	settle(names)
@@ -216,7 +234,7 @@ func _ways():
 
 ## Walls: tall where you see their face, cut low where they'd hide a floor.
 func _walls():
-	var kind := "home" if sv() != "works" else "works"
+	var kind := "home" if not sv() in OFFICE else "works"
 	var f := str(FACE_OF.get(look, "a"))
 	for q: Vector2i in mass:
 		var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
@@ -448,6 +466,34 @@ func _furnish(i: int, what: String):
 			scatter("vx_sc_war_locker", i, 2, Vector2(24, 12), true)
 			_chest(i)
 			_chest(i)
+		"stacks":
+			# rows of files with aisles between them, the middle one left open
+			for row in [3.6, 6.6, 11.4]:
+				for k in range(12):
+					if k != 5 and k != 6 or row == 3.6:
+						var q := Vector2(r.position.x + 2.6 + k * 1.35, r.position.y + row) * T
+						put("vx_ch_servers" if k % 4 == 3 else "vx_sc_war_locker", i, q, Vector2(40, 14) if k % 4 == 3 else Vector2(24, 12), true, 2.0)
+				_lamp(Vector2(c.x + (row - 7.0) * 26.0, (r.position.y + row + 1.0) * T))
+			scatter("vx_at_tool_cart", i, 2, Vector2(26, 16))
+		"counter":
+			for s in [-1.0, 1.0]:
+				put("vx_ch_desk", i, c + Vector2(s * 84.0, -30), Vector2(58, 22), false, 4.0)
+				_lamp(c + Vector2(s * 84.0, -30))
+			scatter("vx_ch_bench", i, 2, Vector2(46, 16))
+			scatter("vx_at_plant", i, 1, Vector2(18, 14))
+		"sorting":
+			for u in [0.15, 0.4, 0.8]:
+				back("vx_sc_war_locker", i, u, Vector2(24, 12))
+			_lamp(back("vx_at_workbench", i, 0.6, Vector2(56, 20)))
+			scatter("vx_at_tool_cart", i, 2, Vector2(26, 16))
+			scatter("vx_int_crates", i, 3, Vector2(28, 18), true)
+			_chest(i)
+		"clerks":
+			for v in range(3):
+				for u in range(3):
+					put("vx_ch_desk_low", i, Vector2(r.position.x + 3.6 + u * 3.3, r.position.y + 3.6 + v * 3.1) * T, Vector2(40, 20), false, 6.0)
+			for u in [0.3, 0.7]:
+				_lamp(back("vx_ch_servers", i, u, Vector2(40, 14)))
 		"server":
 			for u in [0.15, 0.5, 0.85]:
 				_lamp(back("vx_ch_servers", i, u, Vector2(40, 14)))
@@ -457,7 +503,7 @@ func _furnish(i: int, what: String):
 	lamps.append(c)
 
 func _prize(i: int):
-	var home := sv() != "works"
+	var home := not sv() in OFFICE
 	var sz := Vector2(68, 34)
 	if home:
 		sz = Vector2(34, 16) if sv() == "home" else Vector2(58, 26)
@@ -468,6 +514,13 @@ func _prize(i: int):
 		scatter("vx_at_console", i, 1, Vector2(44, 18))
 		scatter("vx_at_plant", i, 1, Vector2(18, 14))
 		covers.erase(keep)
+	elif sv() == "records":
+		sz = Vector2(52, 20)
+		prize_p = room_centre(i) + Vector2(0, 4)
+		solids.append(Rect2(prize_p - sz * 0.5, sz))
+		for u in [0.1, 0.35, 0.65, 0.9]:
+			_lamp(back("vx_ch_servers", i, u, Vector2(40, 14)))
+		scatter("vx_sc_war_locker", i, 2, Vector2(24, 12), true)
 	else:
 		prize_p = room_centre(i) + Vector2(0, 10)
 		solids.append(Rect2(prize_p - sz * 0.5, sz))
@@ -611,7 +664,8 @@ func _finish(q: Dictionary):
 	objective.taken = true
 	sparks.append({"p": q.p, "t": 0.6, "col": Color(1.0, 0.85, 0.4)})
 	g.audio.play("discover", Vector2.ZERO, -4.0)
-	g.ground.crime(mission)
+	if sv() != "records":
+		g.ground.crime(mission)        # there is nobody left on file to charge
 	var l: Array = LINES[sv()]
 	g.comms.say("Your contact", str(mission.site), str(l[absi(int(mission.seed)) % l.size()]), Color("#ffcf6a"), false)
 
@@ -669,7 +723,7 @@ func light_mood() -> String:
 func lamp_light(i: int, _p: Vector2) -> Array:
 	if alarm:
 		return [InteriorLight.RED, 0.85, 3.6] if i % 2 == 0 else [InteriorLight.WARM, 0.35, 3.0]
-	if sv() != "works":
+	if not sv() in OFFICE:
 		return [InteriorLight.WARM, 1.0, 3.6] if i % 3 != 2 else [InteriorLight.LANTERN, 0.8, 3.2]
 	return [InteriorLight.SOFT, 0.85, 3.6] if i % 3 != 1 else [InteriorLight.CYAN, 0.7, 3.4]
 
@@ -712,9 +766,11 @@ func draw_room(v):
 		v.put("vx_rf_safe_open" if got else "vx_rf_safe", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 6.0)
 	elif sv() == "bank":
 		v.put("vx_rf_vault_open" if got else "vx_rf_vault", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 10.0)
+	elif sv() == "records":
+		v.put("vx_ph_console", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 8.0)
 	else:
 		v.put("vx_rf_drawing", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 14.0)
-	v.add_light(prize_p + Vector2(0, 12), 26.0, 90.0, Color(0.4, 0.9, 1.0) if sv() == "works" else Color(1.0, 0.8, 0.4), 0.7)
+	v.add_light(prize_p + Vector2(0, 12), 26.0, 90.0, Color(0.4, 0.9, 1.0) if sv() in OFFICE else Color(1.0, 0.8, 0.4), 0.7)
 
 func draw_goal(_v, _q: Dictionary):
 	pass

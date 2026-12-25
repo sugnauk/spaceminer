@@ -464,13 +464,8 @@ func _build_cards():
 	ui.prison_lbl = pc.body
 	var rest_b: Button = pc.add_button("Rest in cell", func(): g.law.set_rest(not bool(g.law.st().prison.get("rest", false))), false,
 		"Sit out your time: the sentence runs %d times faster, but you earn no merits." % int(g.law.REST_SPEED))
-	var kit_b: Button = pc.add_button("Trade %d merits for a charge" % g.law.KIT_MERITS, func(): g.law.trade_kit(), false,
-		"Another inmate sells you a cutting charge. The merits stop counting toward your release.")
-	ui.prison_btn = pc.add_button("Break out", func(): g.law.try_escape(); close_prison(), true,
-		"Blow the yard fence with your cutting charge and fly for the marked exit before the guards stop you. Caught: a longer sentence.")
 	pc.add_button("Close", func(): close_prison(), false, "Fold this card away (the comms key brings it back)")
 	pc.set_meta("rest", rest_b)
-	pc.set_meta("kit", kit_b)
 	_centre(pc, 40.0)
 	ui.root.add_child(pc)
 	pc.hide()
@@ -1050,23 +1045,19 @@ func _fill_prison():
 	var pr: Dictionary = g.law.st().prison
 	var lw = g.law
 	var rest_b: Button = ui.prison_box.get_meta("rest")
-	var kit_b: Button = ui.prison_box.get_meta("kit")
 	var t := ""
 	if lw.breaking():
 		t = "BREAKOUT! Reach the marked exit: %d s left, %d m to go.\nGet shot down or run out of time and the sentence grows by half." % [int(pr.brk.t), int((S.player as Vector2).distance_to(pr.brk.to))]
 	elif pr.get("rest", false):
 		t = "%d:%02d left. Resting in your cell: time runs %d times faster.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.REST_SPEED), int(pr.get("merits", 0))]
 	else:
-		t = "%d:%02d left. You serve on foot in the cell block: drill the tunnels, every ore is a merit (-%ds).\nMerits so far: %d%s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0)), "  ·  you have a cutting charge" if pr.get("kit", false) else ""]
+		t = "%d:%02d left. You serve on foot: mop, wash or carry trays, every merit is %d s off.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0))]
 	_put(ui.prison_lbl, t)
 	ui.prison_lbl.show()
-	ui.prison_btn.visible = pr.get("kit", false) and not lw.breaking()
 	rest_b.visible = not lw.breaking()
 	var rt: String = "Back to the yard work" if pr.get("rest", false) else "Rest in cell"
 	if rest_b.text != rt:
 		rest_b.text = rt
-	kit_b.visible = not lw.breaking() and not pr.get("kit", false)
-	kit_b.disabled = lw.kit_lock() != ""
 
 ## The black market comms panel (in ui.modal, so a pad can drive it and
 ## Esc / B closes it): fence contraband, fit a shielded compartment.
