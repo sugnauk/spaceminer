@@ -277,6 +277,11 @@ func _step_below():
 
 # ------------------------------------------------------------- laying it
 
+## The rooftops, the prison ship, the refinery and the nest have two maps each;
+## the contract says which.
+func second() -> bool:
+	return int(mission.get("map", 0)) == 1
+
 ## Whose city this is, and tonight's weather.
 func read_city():
 	side = "rust"
