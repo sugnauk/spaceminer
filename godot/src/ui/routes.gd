@@ -23,7 +23,7 @@ const APPS := [
 		["c_cargo", "Cargo"],
 		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Back room"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
-	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["craft", "Blueprints"],
+	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["collection", "Collection"], ["craft", "Blueprints"],
 		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
 	["corp", "Corp", "corp", [["industry", "Industry"], ["fleet", "Fleet"],
 		["colonies", "Stations"], ["outposts", "Outposts"], ["base", "Base"], ["crew", "Crew & hire"]]],
@@ -41,7 +41,7 @@ const PAUSE_PAGES := ["settings"]
 const FEATURES := {
 	# Ship
 	"upgrades": "upgrades", "loadout": "upgrades", "equipment": "upgrades",
-	"shipyard": "shipyard", "hangar": "shipyard", "refit": "shipyard", "paint": "shipyard", "mods": "shipyard",
+	"shipyard": "shipyard", "hangar": "shipyard", "refit": "shipyard", "paint": "shipyard", "mods": "shipyard", "collection": "collection", "harbour": "collection",
 	"insurance": "insurance", "insurance_claim": "insurance",
 	# Records
 	"career": "career", "pilot_record": "career", "plots": "career", "salvage_log": "career", "exploration": "career",

@@ -82,7 +82,8 @@ func plan() -> Dictionary:
 
 func _signature(h: Dictionary, built: int, sheds: int, world: int) -> int:
 	var hg: Dictionary = h.get("hangar", {})
-	return hash([g.S.hull_owned, hg.get("order"), hg.get("hidden"), h.get("cells", []).size(), h.get("next_id"), built, sheds, world])
+	return hash([g.S.hull_owned, hg.get("order"), hg.get("hidden"), h.get("cells", []).size(), h.get("next_id"), built, sheds, world,
+		g.harbour.st().berths, int(g.S.hull_id) if g.harbour.moored(int(g.S.hull_id)) else -1])
 
 func _work_out(cells: Array, built: int, sheds: int) -> Dictionary:
 	var rooms: Array = []
@@ -274,6 +275,7 @@ func draw(v, liv: Color):
 ## Aircraft warning lights on the masts.
 func draw_fx(vw):
 	var n := 0
+	g.harbour.view.draw_fx(vw)
 	for r in plan().rooms:
 		n += 3
 		if g.drawer.visible(r.at, 300.0):

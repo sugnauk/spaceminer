@@ -540,6 +540,8 @@ func paint_featured() -> Array:
 		if kind == "faction" and str(p.faction) == sf:
 			if not out.any(func(x): return Refit.paint_kind(str(x)) == "faction"):
 				out.push_front(str(p.key))    # one livery from the station's faction
+		elif kind == "set" and g.purchases.refit.paint_lock(hi, str(p.key)) == "":
+			out.append(str(p.key))
 		elif kind == "maker" and brand.contains(str(p.brand)):
 			if g.purchases.refit.paint_lock(hi, str(p.key)) == "":
 				out.append(str(p.key))
@@ -957,6 +959,8 @@ func info(item: Dictionary) -> Dictionary:
 			match str(pd.get("kind", "basic")):
 				"faction":
 					what = "Livery of the %s (needs Friendly standing, sold at their stations)" % (g.reputation.name_of(str(pd.faction)) if g.get("reputation") != null else str(pd.faction))
+				"set":
+					what = "Yours for owning every ship by %s, on any ship" % str(pd.maker)
 				"maker":
 					what = "%s signature livery, only on their hulls" % str(pd.brand)
 				_:

@@ -20,6 +20,7 @@ const Law := preload("res://src/ui/law_kit.gd")
 var ui
 var g
 var refine_tier := 0
+var book                         # Ship > Collection (fleet_book.gd)
 
 func _init(owner_ui):
 	ui = owner_ui
@@ -35,6 +36,10 @@ func build(page: String, body: VBoxContainer):
 		"landing": preload("res://src/planets/site_map.gd").build(ui, body)
 		"area": preload("res://src/ui/area_map_ui.gd").build(ui, body)
 		"insurance": build_insurance(body)
+		"collection":
+			if book == null:
+				book = preload("res://src/ui/fleet_book.gd").new(ui)
+			book.build(body)
 		"base": build_base(body)
 		"outposts": preload("res://src/ui/outpost_ui.gd").build(ui, body)
 		"crew": build_crew(body)

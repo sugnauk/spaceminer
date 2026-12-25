@@ -9,7 +9,7 @@ extends RefCounted
 const Ware := preload("res://src/ui/ware_model.gd")
 const CharPanels := preload("res://src/stations/char_panels.gd")
 
-const GROUPS := [["auction", "WON AT AUCTION"], ["faction", "FACTION LIVERIES"], ["maker", "MAKER SIGNATURE"], ["two", "TWO-TONE LIVERIES"], ["solid", "SOLID COLOURS"]]
+const GROUPS := [["auction", "WON AT AUCTION"], ["faction", "FACTION LIVERIES"], ["set", "COLLECTED WHOLE"], ["maker", "MAKER SIGNATURE"], ["two", "TWO-TONE LIVERIES"], ["solid", "SOLID COLOURS"]]
 
 ## Which group a scheme is listed under.
 static func group_of(p: Dictionary) -> String:

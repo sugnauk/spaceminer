@@ -24,6 +24,7 @@ const Ups := preload("res://src/core/upgrades.gd")
 ##             `model` is a whole ship of its own, one of the six one-offs
 ##             (art/voxel/pipeline/lots.py): only on `hull`, and it changes what
 ##             the ship can do while it is worn (`mods`: stat -> times).
+##   "set"     free on any hull once you own every ship by `maker`.
 ## pattern: a key of PATTERNS; inks: its other colours, in the order the pattern
 ## takes them (shaders/ship_pattern.gdshaderinc).
 ## brand on a basic scheme is the maker whose house colour it is (half price
@@ -70,6 +71,16 @@ const PAINTS := [
 	{"key": "war_sixth", "name": "Sixth Voice", "col": "#8f6fd0", "col2": "#e8c46a", "brand": "", "kind": "story", "story": "paint_war_sixth", "from": "Given by the Oruun for the sixth ship", "k": 0.0},
 	{"key": "war_light", "name": "Lamplit", "col": "#1c2733", "col2": "#ffcf72", "brand": "", "kind": "story", "story": "paint_war_light", "from": "Yours for the Patient Light", "k": 0.0},
 	{"key": "war_hands", "name": "First Hands", "col": "#7c2a1c", "col2": "#b9a7ef", "brand": "", "kind": "story", "story": "paint_war_hands", "from": "Yours for the ship in Old Thunder's dock", "k": 0.0},
+	# a maker's whole row in your collection (careers/harbour.gd): free, on any ship
+	{"key": "set_optimus", "name": "Foundry Pour", "col": "#2a2624", "col2": "#e2a932", "inks": ["#7a1c0c", "#d8481a", "#f4a428", "#ffe08a"], "pattern": "blend", "brand": "", "kind": "set", "maker": "Optimus Heavy Industries", "k": 0.0},
+	{"key": "set_wartech", "name": "Victory Parade", "col": "#c8202c", "col2": "#e2a932", "inks": ["#e2a932", "#f6f4e4"], "pattern": "line", "brand": "", "kind": "set", "maker": "WarTech Arms", "k": 0.0},
+	{"key": "set_helix", "name": "First Light", "col": "#1c2c66", "col2": "#f6f4e4", "inks": ["#5a4aa8", "#e27cb0", "#f7c890", "#fff4dc"], "pattern": "blend", "brand": "", "kind": "set", "maker": "Helix Dynamics", "k": 0.0},
+	{"key": "set_atlas", "name": "Million Miles", "col": "#1f4a34", "col2": "#ece4d0", "inks": ["#e2a932", "#ece4d0"], "pattern": "rings", "brand": "", "kind": "set", "maker": "Atlas Haulage", "k": 0.0},
+	{"key": "set_corvane", "name": "Board Room", "col": "#101a34", "col2": "#e2a932", "inks": ["#e2a932"], "pattern": "seams", "brand": "", "kind": "set", "maker": "Corvane Systems", "k": 0.0},
+	{"key": "set_umbra", "name": "Event Horizon", "col": "#0b0a12", "col2": "#b18cff", "inks": ["#241248", "#5a2cb0", "#c8a8ff"], "pattern": "cloud", "brand": "", "kind": "set", "maker": "Umbra Works", "k": 0.0},
+	{"key": "set_tidewright", "name": "Phosphor Tide", "col": "#06242c", "col2": "#7dffe0", "inks": ["#0c5a5e", "#1fb8a4", "#a8ffe4", "#e8fff6"], "pattern": "dipped", "brand": "", "kind": "set", "maker": "Tidewright Yards", "k": 0.0},
+	{"key": "set_halcyon", "name": "Opal", "col": "#f2eef4", "col2": "#e0b660", "inks": ["#ffb8c8", "#a8e8e0", "#c8b0ff"], "pattern": "cloud", "brand": "", "kind": "set", "maker": "Halcyon Coachworks", "k": 0.0},
+	{"key": "set_given", "name": "By Invitation", "col": "#cfd6de", "col2": "#33383f", "pattern": "metal", "brand": "", "kind": "set", "maker": "Given, never sold", "k": 0.0},
 	# war colours: `war` is the rank they need in that faction's war fleet (war_ranks.gd)
 	{"key": "war_concord", "name": "Concord Line", "col": "#24406a", "col2": "#e8dcc0", "brand": "", "kind": "faction", "faction": "concord", "war": 2, "k": 2.0},
 	{"key": "war_rust", "name": "Warband Soot", "col": "#2c2a24", "col2": "#c8642a", "brand": "", "kind": "faction", "faction": "rust", "war": 2, "k": 2.0},
@@ -353,6 +364,8 @@ func paint_lock(i: int, key: String) -> String:
 			return "" if key in SHOP else ONLY
 		"story":
 			return "" if g.get("story") != null and g.story.flag(str(p.story)) else str(p["from"])
+		"set":
+			return "" if g.get("harbour") != null and g.harbour.reached(str(p.maker), "paint") else "Own every ship by %s" % str(p.maker)
 		"maker":
 			if not str(g.db.hull(i).get("brand", "")).contains(str(p.brand)):
 				return "Only on %s hulls" % str(p.brand)
@@ -377,7 +390,7 @@ func paint_lock(i: int, key: String) -> String:
 func paints_for(i: int) -> Array:
 	var out: Array = []
 	for p in PAINTS:
-		if str(p.get("kind", "basic")) in ["basic", "maker", "story", "auction"] and paint_lock(i, str(p.key)) != "":
+		if str(p.get("kind", "basic")) in ["basic", "maker", "story", "auction", "set"] and paint_lock(i, str(p.key)) != "":
 			continue
 		out.append(p)
 	return out
