@@ -269,6 +269,7 @@ static func _grand(m: Dictionary, ar: Array, keep: Array):
 		if str(pr[0]) == "vx_city_arcology":
 			var p: Vector2 = pr[1]
 			m.ads.append({"kind": "art", "what": "goods", "p": p + Vector2(0, 46), "z": 34.0, "order": p.y + 47.0, "room": Vector2(168, 230)})
+			m.ads = m.ads.filter(func(q): return q.kind != "board" or q.z != 26.0 or absf((q.p as Vector2).x - p.x) > 200.0)      # not half behind it
 	for a in ar:
 		if str(a.d) != "market":
 			continue
