@@ -1690,7 +1690,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	if not lightspeed.step(dt):
 		thrusting = ship.fly(Vector2.ZERO if down else input_dir, dt)
 	# with a hostile in gun range your weapons take over from the mining laser
-	var shooting: bool = ship.fire(dt, trigger and not down and not pilot.engaged() and not life.hunting(), aim, mouse)
+	var shooting: bool = ship.fire(dt, trigger and not down and not pilot.engaged() and not life.takes(), aim, mouse)
 	life.step(dt)
 	combat.step_player(wi, dt, trigger)
 	var pulling: bool = ship.tractor(dt)

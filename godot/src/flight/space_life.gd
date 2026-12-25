@@ -1,9 +1,12 @@
 extends RefCounted
 ## The wild animals of space (g.life), and hunting them from your ship.
 ##
-## Every planet has a few herds that roam round and about its ring, of the
-## animals of its water (space_life_data.gd), and one of scavengers in its first
-## debris field. About one planet in three also has a giant, one of a kind.
+## They live amongst the asteroids: each herd keeps to one rock of the belt
+## (its host) and the rocks round it, and drifts along with them. They graze on
+## rocks, swim round them and hide behind them. Every belt has a few herds, of
+## the animals of its water (space_life_data.gd), and about one in three a
+## giant, one of a kind, that passes under the rocks. Scavengers live in the
+## planet's first debris field. No belt, no herds.
 ## They go about their own business: schools follow their leader, hunters
 ## lunge at small fry, shots and fast ships scatter them, and a ship that lies
 ## still draws the curious in for a look.
@@ -11,13 +14,15 @@ extends RefCounted
 ## Your guns find an animal when no ship is in reach (combat.step_player asks
 ## aim()); shy ones bolt, stout ones turn on you. An attack always warns first:
 ## the animal stops, faces you and lights up, then goes in a straight line.
+## Rocks are cover from what they throw, and one that charges into a rock is
+## stunned and hurts more. Holding fire mines or hunts by what you point at.
 ## The dead drift; fly over one to haul it in. It gives the same hides, horns
 ## and meat as hunting on foot (loadout.gd LOOT), so the same buyers, crafting
 ## and kitchens want it. A clean kill, in few hits, may give a prime hide; a
 ## giant gives trophies and counts as an alpha.
 ##
-## Animals only exist near you: herds and where they roam are worked out from
-## the planet's number and the time. State: S.life {gone: {herd: [time, dead]},
+## Animals only exist near you: which herds there are is worked out from the
+## planet's number. State: S.life {host: {herd: rock id}, gone: {herd: [time, dead]},
 ## seen: {herd: true}, kills: {kind: n}, giants: {planet: time it died}}.
 ## Models space_fish.py, drawn by art/fish_body.gd.
 
@@ -26,7 +31,11 @@ const FishBody := preload("res://src/art/fish_body.gd")
 
 const HERDS := 4                    # a planet's own, besides the scavengers
 const HERD_R := 210.0
-const ROAM := 700.0                 # how far a herd wanders from home
+const ROAM := 110.0                 # how far a herd wanders from its rock
+const GIANT_ROAM := 520.0
+const NEAR_BASE := 2700.0           # two herds live this near the station
+const COVER := 24.0                 # a rock this big hides, stops shots and stuns
+const STUN := 2.4                   # s after charging into a rock
 const SEE_R := 1500.0               # animals exist this near you
 const NEAR_R := 620.0               # and you count as having met them this near
 const RESTOCK := 1200.0             # s before a hunted herd is whole again
@@ -51,6 +60,7 @@ var puffs: Array = []               # ink
 var target := {}                    # the animal your guns are on
 var wi_was := -1
 var still := 0.0                    # s you have lain still
+var after := 0.0                    # s your trigger stays off the rocks after a kill
 var rng := RandomNumberGenerator.new()
 
 func _init(game):
@@ -59,7 +69,7 @@ func _init(game):
 	g.bus.connect("ship_destroyed", func(i): startle(i.get("p", Vector2.INF), 700.0) if int(i.get("wi", -1)) == int(g.S.current) else null)
 
 func store_default() -> Dictionary:
-	return {"gone": {}, "seen": {}, "kills": {}, "giants": {}}
+	return {"host": {}, "gone": {}, "seen": {}, "kills": {}, "giants": {}}
 
 func st() -> Dictionary:
 	return g.stores.section(self)
@@ -94,21 +104,59 @@ func _homes(wi: int) -> Array:
 		var r := RandomNumberGenerator.new()
 		r.seed = wi * 7877 + 4021
 		var out: Array = []
-		var taken: Array = []
 		var f: Array = g.junk.fields(wi)
-		for q in f:
-			taken.append(q.p)
-		for i in range(HERDS):
-			var p: Vector2 = g.junk._spot(wi, r, taken, i < 2)
-			taken.append(p)
-			out.append({"id": "%d:%d" % [wi, i], "home": p, "water": water_of(wi), "phase": r.randf() * TAU, "giant": ""})
+		var belt: bool = g.rocks.belt(wi) != "none"
+		if belt:
+			for i in range(HERDS):
+				out.append({"id": "%d:%d" % [wi, i], "near": i < 2, "water": water_of(wi), "phase": r.randf() * TAU, "giant": ""})
 		if not f.is_empty():
-			out.append({"id": "%d:w" % wi, "home": f[0].p, "water": "wreck", "phase": 0.0, "giant": "", "stay": true})
-		if r.randf() < GIANT_ODDS:
+			out.append({"id": "%d:w" % wi, "home": f[0].p, "water": "wreck", "phase": 0.0, "giant": ""})
+		if belt and r.randf() < GIANT_ODDS:
 			var w := "wreck" if not f.is_empty() and r.randf() < 0.2 else water_of(wi)
-			out.append({"id": "%d:g" % wi, "home": g.junk._spot(wi, r, taken, false), "water": w, "phase": r.randf() * TAU, "giant": giant_of(w)})
+			out.append({"id": "%d:g" % wi, "near": false, "water": w, "phase": r.randf() * TAU, "giant": giant_of(w)})
 		homes[wi] = out
 	return homes[wi]
+
+## The rock a herd keeps to: one with others loosely round it, away from the
+## other herds. Mined away, they find another. {} where the belt isn't loaded.
+func host(wi: int, h: Dictionary) -> Dictionary:
+	var hosts: Dictionary = st().get_or_add("host", {})
+	var r: Dictionary = g.rocks.by_id(wi, int(hosts.get(h.id, -1)))
+	if not r.is_empty() or wi != int(g.S.current):
+		return r
+	var all: Array = g.S.worlds[wi].rocks
+	if all.is_empty():
+		return {}
+	if h.near:
+		var close: Array = all.filter(func(q): return (q.p as Vector2).length() < NEAR_BASE)
+		if not close.is_empty():
+			all = close
+	var others: Array = []
+	for q in _homes(wi):
+		if q.id != h.id and hosts.has(q.id):
+			var o: Dictionary = g.rocks.by_id(wi, int(hosts[q.id]))
+			if not o.is_empty():
+				others.append(o.p)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = hash(h.id)
+	var most := -INF
+	for i in range(24):
+		var q: Dictionary = all[dice.randi() % all.size()]
+		# some company, but room to swim: not the middle of a heap
+		var room := 0.0
+		var by := 0
+		for o in g.rocks.query(wi, q.p, 300.0):
+			by += 1
+			room += float(o.size) * float(o.size)
+		var score := minf(by, 9.0) - maxf(0.0, room / 90000.0 * 100.0 - 14.0) + minf(float(q.size), 50.0) * 0.06
+		for p in others:
+			if (p as Vector2).distance_to(q.p) < 800.0:
+				score -= 30.0
+		if score > most:
+			most = score
+			r = q
+	hosts[h.id] = int(r.id)
+	return g.rocks.by_id(wi, int(r.id))
 
 ## The herds of a planet and where they are now (a dead giant's is left out).
 func about(wi: int) -> Array:
@@ -116,9 +164,14 @@ func about(wi: int) -> Array:
 	for h in _homes(wi):
 		if h.giant != "" and st().giants.has(str(wi)) and float(g.S.play_time) - float(st().giants[str(wi)]) < GIANT_BACK:
 			continue
-		var t: float = float(g.S.play_time) / 260.0 + float(h.phase)
-		var off := Vector2.ZERO if h.has("stay") else Vector2(cos(t), sin(t * 1.62 + float(h.phase))) * ROAM
-		out.append({"id": h.id, "p": (h.home as Vector2) + off, "water": h.water, "giant": h.giant})
+		var p: Vector2 = h.get("home", Vector2.ZERO)
+		if not h.has("home"):
+			var r := host(wi, h)
+			if r.is_empty():
+				continue
+			var t: float = float(g.S.play_time) / (120.0 if h.giant != "" else 60.0) + float(h.phase)
+			p = (r.p as Vector2) + Vector2(cos(t), sin(t * 1.62 + float(h.phase))) * (GIANT_ROAM if h.giant != "" else ROAM)
+		out.append({"id": h.id, "p": p, "water": h.water, "giant": h.giant})
 	return out
 
 ## The ones you know of, for the maps: they move, so only while the trail is warm.
@@ -181,9 +234,51 @@ func look_scale(f: Dictionary) -> float:
 func half(f: Dictionary) -> Vector2:
 	return FishBody.solid(f.k) * 0.5 * look_scale(f)
 
+## The rocks round an animal, looked up a few times a second.
+func _rocks(f: Dictionary) -> Array:
+	if float(f.get("rt", -1.0)) < float(g.S.play_time):
+		f.rt = float(g.S.play_time) + rng.randf_range(0.25, 0.4)
+		f.rocks = g.rocks.query(int(g.S.current), f.p, 110.0 + half(f).x)
+	return f.get("rocks", [])
+
+## A rock big enough to stop a shot, at p.
+func _rock_in(p: Vector2, r := 0.0, least := COVER) -> Dictionary:
+	for q in g.rocks.query(int(g.S.current), p, r):
+		if float(q.size) >= least:
+			return q
+	return {}
+
 func _swim(f: Dictionary, to: Vector2, pace: float, dt: float):
 	var d: Dictionary = Data.KINDS[f.k]
-	var want: float = (to - (f.p as Vector2)).angle()
+	var giant := int(d.rank) == 3
+	var up := not giant or float(f.z) > -40.0          # deep down a giant goes under them
+	var wide := half(f).y
+	var way: Vector2 = (to - (f.p as Vector2)).normalized()
+	if up:
+		var room := 12.0 if f.has("graze") else 46.0
+		var mid := Vector2.ZERO
+		var deep := 0.0
+		var n := 0
+		for r in _rocks(f):
+			var out: Vector2 = (f.p as Vector2) - (r.p as Vector2)
+			var gap: float = out.length() - float(r.size) - wide
+			if gap < room and out.length() > 0.1:
+				out = out.normalized()
+				# out and round, whichever side is nearer to where it is going
+				var side: Vector2 = out.orthogonal() if out.orthogonal().dot(way) > 0.0 else -out.orthogonal()
+				way += (out * 1.1 + side * 0.9) * clampf(1.0 - gap / room, 0.0, 1.4)
+				if gap < 0.0:
+					if giant and float(r.size) < 60.0:
+						r.drift = -out * 45.0          # shouldered aside
+					else:
+						mid += r.p
+						deep = minf(deep, gap)
+						n += 1
+		if n > 0:
+			# out of the stone, away from the middle of the heap it is caught in
+			var free: Vector2 = (f.p as Vector2) - mid / n
+			f.p = (f.p as Vector2) + (free.normalized() if free.length() > 0.1 else Vector2.RIGHT) * minf(-deep, 160.0 * dt)
+	var want: float = way.angle()
 	var nimble := 1.9 if int(d.rank) < 3 else 1.1
 	var turn := clampf(angle_difference(float(f.a), want) * 2.2, -nimble, nimble) * minf(2.0, maxf(1.0, pace * 0.7))
 	f.a = float(f.a) + turn * dt
@@ -198,6 +293,10 @@ func _fill(h: Dictionary) -> Dictionary:
 	var out := {"p": h.p, "water": h.water, "giant": h.giant, "id": h.id, "list": []}
 	for k in stock(h):
 		var f := make(k, (h.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * HERD_R * sqrt(rng.randf()) * 0.9)
+		if h.giant == "":
+			var r: Dictionary = _rock_in(f.p, half(f).y, 0.0)
+			if not r.is_empty():
+				f.p = (r.p as Vector2) + ((f.p as Vector2) - (r.p as Vector2)).normalized() * (float(r.size) + half(f).y + 6.0)
 		out.list.append(f)
 	return out
 
@@ -228,6 +327,7 @@ func step(dt: float):
 				herds.erase(h.id)
 		elif near < SEE_R:
 			herds[h.id] = _fill(h)
+	after = maxf(0.0, after - dt)
 	still = still + dt if (g.S.velocity as Vector2).length() < 45.0 else 0.0
 	if not herds.is_empty():
 		var fast: bool = (g.S.velocity as Vector2).length() > FAST
@@ -282,7 +382,13 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 		f.scare = rng.randf_range(1.6, 3.0)
 		f.from = me
 	if float(f.scare) > 0.0:
-		var away: Vector2 = (f.p as Vector2) - (f.get("from", me) as Vector2)
+		var from: Vector2 = f.get("from", me)
+		var hole := _hole(f, from)
+		if hole != Vector2.INF:
+			# round the back of a rock, and still until it is quiet
+			_swim(f, hole, 3.0 if (f.p as Vector2).distance_to(hole) > 22.0 else 0.3, dt)
+			return
+		var away: Vector2 = (f.p as Vector2) - from
 		_swim(f, (f.p as Vector2) + (away.normalized() if away.length() > 1.0 else Vector2.RIGHT) * 200.0, 3.0 if tm != "old" else 1.0, dt)
 		return
 	if tm == "hunter" and off < 150.0:
@@ -297,6 +403,7 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 	if float(f.t) <= 0.0:
 		f.t = rng.randf_range(2.0, 6.0)
 		f.erase("prey")
+		f.erase("graze")
 		f.goal = (h.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * HERD_R * sqrt(rng.randf()) * (1.6 if tm == "old" else 1.0)
 		if still > 3.0 and off < 420.0 and tm in ["shy", "stout"] and rng.randf() < 0.45:
 			f.goal = me + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(60.0, 100.0)      # a look at you
@@ -305,6 +412,9 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 			var small: Array = h.list.filter(func(q): return int(Data.KINDS[q.k].rank) == 0)
 			if not small.is_empty():
 				f.prey = small[rng.randi() % small.size()]
+		elif int(d.rank) < 2 and not _rocks(f).is_empty() and rng.randf() < 0.5:
+			f.graze = f.rocks[rng.randi() % f.rocks.size()]
+			f.t = rng.randf_range(4.0, 9.0)
 		elif int(d.shoal) > 1:
 			for q in h.list:            # a school goes where its first one goes
 				if q.k == f.k:
@@ -320,9 +430,32 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 			f.scare = 0.0
 			f.t = 1.5
 			f.goal = (f.p as Vector2) + Vector2.from_angle(f.a) * 200.0
-	if (f.p as Vector2).distance_to(f.goal) < 24.0:
+	if f.has("graze"):
+		var r: Dictionary = f.graze        # nose to the stone, picking at it
+		f.goal = r.p
+		if (f.p as Vector2).distance_to(r.p) < float(r.size) + half(f).x + 10.0:
+			pace = 0.12
+	elif (f.p as Vector2).distance_to(f.goal) < 24.0:
 		pace = 0.45
 	_swim(f, f.goal, pace, dt)
+
+## The far side of the nearest rock worth hiding behind, seen from `from`.
+func _hole(f: Dictionary, from: Vector2) -> Vector2:
+	if int(Data.KINDS[f.k].rank) > 1:
+		return Vector2.INF
+	var r: Dictionary = f.get("cover", {})
+	if r.is_empty() or float(r.hp) <= 0.0 or (r.p as Vector2).distance_to(f.p) > 340.0:
+		r = {}
+		var bd := 300.0
+		for q in g.rocks.query(int(g.S.current), f.p, 260.0):
+			var d: float = (q.p as Vector2).distance_to(f.p)
+			if float(q.size) >= COVER and d < bd and (q.p as Vector2).distance_to(from) > float(q.size) + 40.0:
+				bd = d
+				r = q
+		f.cover = r
+	if r.is_empty():
+		return Vector2.INF
+	return (r.p as Vector2) + ((r.p as Vector2) - from).normalized() * (float(r.size) + half(f).y + 14.0)
 
 # ---------------------------------------------------------------- fights
 
@@ -384,10 +517,25 @@ func _attack(f: Dictionary, me: Vector2, off: float, dt: float):
 				f.v = (f.dir as Vector2) * RUSH * (1.0 if giant else 1.1)
 				f.p = (f.p as Vector2) + f.v * dt
 				f.beat = float(f.beat) + dt * 22.0
+				var r: Dictionary = _rock_in((f.p as Vector2) + (f.dir as Vector2) * h.x * 0.8, 0.0, COVER if not giant else 34.0)
+				if not r.is_empty() and float(f.z) > -30.0:
+					f["do"] = "stun"
+					f.dt = 0.0
+					f.v = Vector2.ZERO
+					g.rocks.damage(int(g.S.current), r, float(r.max) * 0.35, f.p, not g.smoke)
+					g.audio.play("giant_crack", Vector2.ZERO, -4.0)
+					return
 				if not f.bit and _touches(f, me, 13.0):
 					f.bit = true
 					_bite(float(d.bite), f.p)
 			if float(f.dt) > ({"ram": 1.0, "pull": 2.0, "bolts": 1.4, "rings": 1.8}.get(kind, 0.5) as float):
+				f["do"] = "past"
+				f.dt = 0.0
+				f.n = int(f.n) + 1
+		"stun":
+			f.v = Vector2.ZERO
+			f.beat = float(f.beat) + dt * 2.0
+			if float(f.dt) > STUN:
 				f["do"] = "past"
 				f.dt = 0.0
 				f.n = int(f.n) + 1
@@ -480,6 +628,9 @@ func _step_haz(dt: float):
 				if float(z.by.hp) <= 0.0:
 					haz.erase(z)
 					continue
+		if not hit and z.kind in ["shard", "ember"] and float(z.t) > 0.12 and not _rock_in(z.p).is_empty():
+			haz.erase(z)                 # rocks are cover
+			continue
 		if hit and not z.done:
 			z.done = true
 			_bite(float(z.hurt), z.p)
@@ -494,6 +645,9 @@ func aim() -> Dictionary:
 	var me: Vector2 = g.S.player
 	if not target.is_empty() and float(target.hp) > 0.0 and me.distance_to(target.p) < REACH and g.dogfight.trigger_held:
 		return target
+	if hunted() == false and (g.ship.firing or g.salvage.jet.working):
+		target = {}
+		return target
 	var best := {}
 	var bd := INF
 	var at = g.dogfight.face_at
@@ -502,20 +656,51 @@ func aim() -> Dictionary:
 		for f in h.list:
 			var gap: float = me.distance_to(f.p)
 			var mad: bool = float(f.mad) > 0.0
-			if gap - half(f).x > REACH or (not mad and (g.ship.firing or g.salvage.jet.working or float(f.z) < -60.0)):
+			if gap - half(f).x > REACH or (not mad and float(f.z) < -60.0):
 				continue
 			var side := absf(angle_difference(face, ((f.p as Vector2) - me).angle()))
 			if not mad and side > (1.3 if at == null else 0.6):
 				continue
-			var w := gap + 140.0 * side - (400.0 if mad else 0.0)
+			var w := gap + 140.0 * side - (400.0 if mad else 0.0) + (200.0 if _blocked(me, f.p) else 0.0)
 			if w < bd:
 				bd = w
 				best = f
+	if not best.is_empty() and float(best.mad) <= 0.0 and _rock_first(best, me, face):
+		best = {}
 	target = best
 	return best
 
+## A rock on the line from a to b?
+func _blocked(a: Vector2, b: Vector2) -> bool:
+	var n := int(a.distance_to(b) / 40.0)
+	for i in range(1, n):
+		if not _rock_in(a.lerp(b, float(i) / n)).is_empty():
+			return true
+	return false
+
+## Would the trigger rather mine? By what your pointer is on, or else by what
+## your nose is on, the nearer of the two when both are.
+func _rock_first(f: Dictionary, me: Vector2, face: float) -> bool:
+	var at = g.dogfight.face_at
+	var r: Dictionary = g.ship.pick_target(at != null, at if at != null else Vector2.ZERO)
+	if r.is_empty():
+		return false
+	if at != null:
+		return (at as Vector2).distance_to(r.p) - float(r.size) < (at as Vector2).distance_to(f.p) - half(f).x
+	var off := func(p: Vector2, wide: float) -> float:
+		return maxf(0.0, absf(angle_difference(face, (p - me).angle())) - atan2(wide, me.distance_to(p)))
+	var a: float = off.call(f.p, half(f).y + 12.0)
+	var b: float = off.call(r.p, float(r.size))
+	return b < a or (b == a and me.distance_to(r.p) - float(r.size) < me.distance_to(f.p))
+
+## The trigger is for an animal, so the mining laser stays off (game.gd).
+func takes() -> bool:
+	return not herds.is_empty() and (hunted() or not target.is_empty() or (after > 0.0 and g.dogfight.trigger_held))
+
 ## A shot of yours flies from a to b: does it hit an animal? (dogfight.gd)
 func struck(a: Vector2, b: Vector2, dmg: float) -> bool:
+	if herds.is_empty():
+		return false
 	for h in herds.values():
 		for f in h.list:
 			if float(f.z) < -60.0 and float(f.mad) <= 0.0:
@@ -528,11 +713,16 @@ func struck(a: Vector2, b: Vector2, dmg: float) -> bool:
 			if q[0].distance_to(q[1]) < s.y + 5.0:
 				hurt(h, f, dmg, q[0])
 				return true
+	if not target.is_empty():
+		var r := _rock_in(b)          # what they hide behind takes it
+		if not r.is_empty():
+			g.rocks.damage(int(g.S.current), r, dmg * 0.5, a, not g.smoke)
+			return true
 	return false
 
 func hurt(h: Dictionary, f: Dictionary, dmg: float, at: Vector2):
 	var d: Dictionary = Data.KINDS[f.k]
-	f.hp = float(f.hp) - dmg
+	f.hp = float(f.hp) - dmg * (1.6 if str(f["do"]) == "stun" else 1.0)
 	f.hits = int(f.hits) + 1
 	f.hurt = 1.0
 	target = f
@@ -560,6 +750,7 @@ func is_clean(f: Dictionary) -> bool:
 func _die(h: Dictionary, f: Dictionary):
 	var d: Dictionary = Data.KINDS[f.k]
 	var giant := int(d.rank) == 3
+	after = 1.2
 	h.list.erase(f)
 	bodies.append({"k": f.k, "p": f.p, "v": (f.v as Vector2) * 0.25, "a": f.a, "spin": rng.randf_range(-0.25, 0.25), "t": 0.0, "size": f.size, "clean": is_clean(f), "giant": giant, "bend": rng.randf_range(-0.6, 0.6)})
 	var gone: Array = st().gone.get(h.id, [0.0, 0])
@@ -652,6 +843,10 @@ func draw_voxel(v):
 				var deep := clampf((-float(f.z) - 14.0) / 106.0, 0.0, 1.0)
 				o.tint = v.energy(col.darkened(0.45), -0.4 * deep, 0.45 * deep)
 				o.order = -1.0e6
+			elif int(Data.KINDS[f.k].rank) == 3:
+				o.order = float(f.p.y) + 160.0          # up amongst the rocks, over most of them
+			if o.has("tint"):
+				pass
 			elif float(f.hurt) > 0.0:
 				o.tint = v.energy(Color("#ffffff"), 0.0, 0.35 * float(f.hurt))
 			elif str(f["do"]) == "tell":
@@ -681,6 +876,9 @@ func draw(dr):
 				ci.draw_circle(q, (0.9 + 1.4 * fmod(float(i) * 0.29, 1.0)) / sqrt(z), Color(col, 0.08 + 0.26 * (0.5 + 0.5 * sin(now * (0.7 + u) + i))))
 		for f in h.list:
 			var s := half(f)
+			if str(f["do"]) == "stun":
+				for i in range(5):
+					ci.draw_circle((f.p as Vector2) + Vector2.from_angle(f.a) * s.x * 0.7 + Vector2.from_angle(now * 4.0 + i * TAU / 5.0) * Vector2(16.0, 8.0), 2.0, Color("#ffe27a"))
 			if str(f["do"]) == "tell" and how(f) == "ram":
 				# the line it will come down
 				var u := clampf(float(f.dt) / TELL, 0.0, 1.0)

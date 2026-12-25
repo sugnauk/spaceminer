@@ -114,11 +114,14 @@ func _stage(q: Array):
 			break
 	f.wi_was = int(g.S.current)
 	f.homes.clear()
-	var at: Vector2 = f.about(int(g.S.current))[0].p
+	g.rocks.ensure(int(g.S.current))
+	g.rocks.rebuild(int(g.S.current))
+	var at := Vector2.ZERO
 	for h in f.about(int(g.S.current)):
-		if h.water == d.water:
+		if h.water == d.water or at == Vector2.ZERO:
 			at = h.p
-			break
+			if h.water == d.water and not str(h.id).ends_with(":g"):
+				break
 	var giant := int(d.rank) == 3
 	f.homes[int(g.S.current)] = []      # only the ones placed here
 	for i in g.ui.note_items:
@@ -126,6 +129,9 @@ func _stage(q: Array):
 			i[0].queue_free()
 	g.ui.note_items.clear()
 	g.S.player = at + Vector2(-170 if giant else -115, 55)
+	for r in g.rocks.query(int(g.S.current), g.S.player, 60.0):
+		r.p += ((r.p as Vector2) - (g.S.player as Vector2)).normalized() * 90.0
+	g.rocks.rebuild(int(g.S.current))
 	g.S.velocity = Vector2.ZERO
 	g.S.facing = -0.3
 	var h := {"p": at, "water": d.water, "giant": k if giant else "", "id": "shot", "list": [], "met": true}

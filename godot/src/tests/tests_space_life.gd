@@ -19,21 +19,22 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_data, test_herds, test_moods, test_touch, test_hunts_cold, test_hunts_warm, test_hunts_odd, test_giants_a, test_giants_b, test_attacks, test_bodies, test_maps, test_save]
+	return [test_data, test_herds, test_rocks, test_trigger, test_moods, test_touch, test_hunts_cold, test_hunts_warm, test_hunts_odd, test_belt_hunts, test_giants_a, test_giants_b, test_attacks, test_bodies, test_maps, test_save]
 
 func ok(cond: bool, msg: String):
 	t.ok(cond, "space life: " + msg)
 
-## Out in open space with nobody about, by the first herd of this water.
-func _fresh(water := "ice"):
+## By the first herd of this water, nobody about; open: the rocks taken away.
+func _fresh(water := "ice", open := true):
 	t.fresh()
 	f = g.life
 	f.homes.clear()
 	g.pilot.st().calm = 1.0e6
 	for i in range(g.db.planets.size()):
-		if f.water_of(i) == water or (water == "wreck" and f._homes(i).any(func(h): return h.water == "wreck" and h.giant == "")):
+		if (f.water_of(i) == water and g.rocks.belt(i) != "none") or (water == "wreck" and f._homes(i).any(func(h): return h.water == "wreck" and h.giant == "")):
 			g.S.current = i
 			break
+	g.rocks.ensure(int(g.S.current))
 	g.rebuild_all()
 	f.wi_was = int(g.S.current)
 	f.clear()
@@ -42,6 +43,9 @@ func _fresh(water := "ice"):
 		if h.water == water and h.giant == "":
 			g.S.player = h.p + Vector2(-400, 0)
 			break
+	if open:
+		g.S.worlds[int(g.S.current)].rocks.clear()      # the belt comes back with the next fresh()
+		g.rocks.rebuild(int(g.S.current))
 	g.S.velocity = Vector2.ZERO
 
 ## One animal on its own, ahead of the ship.
@@ -79,6 +83,10 @@ func _hunt(a: Dictionary, limit: float, dodge := true) -> Array:
 				go = (me - (z.p as Vector2)).normalized()
 			elif dodge and me.distance_to(z.p) < 80.0 and z.kind != "ring":
 				go = (me - (z.p as Vector2)).normalized() if me.distance_to(z.p) > 1.0 else Vector2.UP
+		if not g.S.worlds[int(g.S.current)].rocks.is_empty():
+			if f._blocked(me, a.p) and to.length() < 330.0:
+				go = way.orthogonal()          # round the rock for a clear shot
+			go = g.ship.avoid(go)
 		g.input_dir = go
 		f.herds.test.p = a.p
 		g.sim_step(HUNT_DT, true)
@@ -110,14 +118,14 @@ func test_data():
 		ok(g.codex.by_key.has("thr_wild_" + f.giant_of(w)) and not Model.of(g, "thr_wild_" + f.giant_of(w)).is_empty(), "codex: the giant of " + w)
 
 func test_herds():
-	_fresh()
+	_fresh("ice", false)
 	var giants := 0
 	for i in range(g.db.planets.size()):
-		var hs: Array = f.about(i)
+		var hs: Array = f._homes(i)
 		giants += hs.filter(func(h): return h.giant != "").size()
-		ok(hs.size() >= 4, "planet %d has its herds" % i)
+		ok(hs.size() >= 4 or g.rocks.belt(i) == "none", "belt %d has its herds" % i)
 	var share: float = float(giants) / g.db.planets.size()
-	ok(share > 0.2 and share < 0.5, "about one planet in three has a giant (%d of %d)" % [giants, g.db.planets.size()])
+	ok(share > 0.15 and share < 0.5, "about one planet in three has a giant (%d of %d)" % [giants, g.db.planets.size()])
 	f.step(DT)
 	ok(not f.herds.is_empty(), "a herd appears as you come near")
 	var h: Dictionary = f.herds.values()[0]
@@ -130,7 +138,95 @@ func test_herds():
 	g.S.player = (g.S.player as Vector2) + Vector2(60000, 0)
 	f.step(DT)
 	ok(f.herds.is_empty(), "they are gone from memory when you are")
-	ok(f.about(0)[0].p == f.about(0)[0].p, "where they are is worked out, not saved")
+
+func test_rocks():
+	_fresh("ice", false)
+	var wi := int(g.S.current)
+	for h in f.about(wi):
+		if not str(h.id).ends_with(":w"):
+			var n: int = g.rocks.query(wi, h.p, 420.0).size()
+			ok(n >= 3, "herd %s lives amongst asteroids (%d round it)" % [h.id, n])
+	# where they are holds when asked again, and through a save
+	var was: Array = f.about(wi).map(func(h): return h.p)
+	g.S.life = JSON.parse_string(JSON.stringify(g.S.life))
+	ok(f.about(wi).map(func(h): return h.p) == was, "a herd keeps to its rock")
+	var id := "%d:0" % wi
+	var old := int(f.st().host[id])
+	g.S.worlds[wi].rocks.erase(g.rocks.by_id(wi, old))
+	g.rocks.rebuild(wi)
+	f.about(wi)
+	ok(int(f.st().host[id]) != old and not g.rocks.by_id(wi, int(f.st().host[id])).is_empty(), "mined away, they find another")
+	# nobody swims through stone for long
+	g.S.player = f.about(wi)[0].p + Vector2(300, 0)
+	f.clear()
+	var inside := 0
+	var who := {}
+	var all := 0
+	for i in range(450):
+		g.S.play_time = float(g.S.play_time) + DT
+		f.step(DT)
+		if i % 15 == 0:
+			for h in f.herds.values():
+				for a in h.list:
+					if float(a.z) < -40.0:
+						continue                 # a giant passing underneath
+					all += 1
+					if not f._rock_in(a.p, -6.0, 0.0).is_empty():
+						inside += 1
+						who[a.k] = int(who.get(a.k, 0)) + 1
+	ok(float(inside) / maxi(1, all) < 0.04, "they swim round rocks (%d of %d looks inside one: %s)" % [inside, all, who])
+	# hiding, cover and a charge into a rock
+	_fresh()
+	var a := _one("char", 150.0)
+	var r: Dictionary = _rock((g.S.player as Vector2) + Vector2(260, 60), 44.0)
+	a.scare = 6.0
+	a.from = g.S.player
+	for i in range(150):
+		f.step(DT)
+	ok(f._blocked(g.S.player, a.p), "a scared animal hides behind a rock")
+	a = _one("pike", 260.0)
+	r.p = (g.S.player as Vector2) + Vector2(110, 0)
+	g.rocks.rebuild(int(g.S.current))
+	f._anger(a, 60.0)
+	a["do"] = "tell"
+	var stunned := false
+	var left := _left()
+	for i in range(90):
+		f.step(DT)
+		stunned = stunned or str(a["do"]) == "stun"
+	ok(stunned and _left() >= left, "a pike that charges into a rock is stunned, and you are not hit")
+	f.herds.clear()
+	f.haz = [{"kind": "shard", "p": (g.S.player as Vector2) + Vector2(230, 0), "v": Vector2(-330, 0), "r": 7.0, "t": 0.0, "life": 1.5, "hurt": 0.1, "col": Color.WHITE, "done": false}]
+	for i in range(45):
+		f.step(DT)
+	ok(_left() >= left, "a rock is cover from what a giant throws")
+
+func _rock(p: Vector2, size: float) -> Dictionary:
+	var wi := int(g.S.current)
+	var dice := RandomNumberGenerator.new()
+	var r: Dictionary = g.rocks.add_rock(g.S.worlds[wi], p, size, 0, -1, 20, wi, dice, false)
+	g.rocks.rebuild(wi)
+	return r
+
+## One button mines and hunts.
+func test_trigger():
+	_fresh()
+	var a := _one("bream", 170.0)
+	var r: Dictionary = _rock((g.S.player as Vector2) + Vector2(0, 90), 30.0)
+	g.dogfight.face_at = null
+	g.dogfight.trigger_held = false
+	ok(g.ship.pick_target(false, Vector2.ZERO).get("id", -1) == r.id, "the rock is in reach")
+	ok(not f.aim().is_empty() and f.takes(), "nose on the animal: fire hunts")
+	g.S.facing = PI * 0.5
+	ok(f.aim().is_empty() and not f.takes(), "nose on the rock: fire mines")
+	g.dogfight.face_at = a.p
+	ok(not f.aim().is_empty(), "pointer on the animal: fire hunts")
+	g.dogfight.face_at = r.p
+	ok(f.aim().is_empty(), "pointer on the rock: fire mines")
+	g.dogfight.face_at = null
+	f._anger(f.make("pike", a.p), 5.0)
+	a.mad = 5.0
+	ok(not f.aim().is_empty(), "one that is after you comes first")
 
 func test_moods():
 	_fresh()
@@ -188,6 +284,18 @@ func test_hunts_warm():
 
 func test_hunts_odd():
 	_hunts(["veil", "wreck"])
+
+## The same between the rocks, on the trigger that also mines.
+func test_belt_hunts():
+	var rows: Array = []
+	for k in ["sprat", "char", "pike", "rime"]:
+		_fresh("ice", false)
+		g.S.player = f.about(int(g.S.current))[0].p
+		var a := _one(k)
+		var r := _hunt(a, 200.0)
+		rows.append("%s %.0fs %d%%" % [k, r[1], roundi(r[2] * 100)])
+		ok(r[0], "%s can be hunted in the belt (%.0f s)" % [k, r[1]])
+	print("hunts, in the belt: ", ", ".join(rows))
 
 func _hunts(waters: Array):
 	var rows: Array = []
