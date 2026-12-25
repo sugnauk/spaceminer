@@ -345,7 +345,7 @@ SHIPS["warhammer"] = {
 }
 SHIPS["bombard"] = {"wheel": [spin([("y", 0, 58, 0, 58, -12, 1.6)], "y", 13, (0, -2, 58), skip=["wood_warm2", "bark"])]}
 SHIPS["poleaxe"] = {"mill": [dict(cut=[("y", 4, 38, 0, 31, -25.5, -18.8)], ink=[(3, -26, 48, 6, -18, 68, "gunmetal")], pv=(4, -22, 38), spin=[0, 0, 420], drive="work", time=1.0)]}
-SHIPS["culverin"] = {"windmill": [spin([("y", 0, 46, 0, 42, -23, -19)], "y", 26, (0, -21, 46))]}
+SHIPS["culverin"] = {"windmill": [spin([("y", 0, 46, 0, 42, -23, -19)], "y", 26, (0, -21, 46), skip=("umbra_black",))]}
 SHIPS["nocturne"] = {"orrery": [dict(make=arm(R, s, c, hoop=c == "ochre"), pos=(R / 2.0, 0, z - 8), pv=(0, 0, z - 8), drive="loop", time=1.0, spin=[0, v, 0], ord=0.1 + z * 0.01,
                                      **({"fill": [(Z, 0, 0, 9.5, 76, 9, 46, "empty")] + [(Z, 0, 0, q[0] - 0.9, q[0] + 0.9, q[1] - 9, q[1] - 8, "brass") for q in PLANETS]} if R == 18 else {})) for R, z, s, c, v in PLANETS]}
 SHIPS["cormorant"] = {"doves": [
