@@ -5,17 +5,19 @@ extends RefCounted
 
 const Rules := preload("res://src/broadside/rules.gd")
 const SET := {"first": 0, "fleets": [["sparrow", "outrider", "packhorse", "unit.hauler"], ["halyard", "concord.cruiser", "rust.cruiser", "vharr.cruiser"]],
-	"pack": [50, 9, 33, 32, 20, 5, 28, 40, 44, 17, 47, 43, 22, 29, 15, 12, 45, 3, 24, 37, 8, 19, 30, 41, 0, 26, 48, 11]}
-## what: the move to make; say: [large, small]; reply: what the other side does.
+	"pack": [50, 9, 33, 32, 20, 5, 28, 40, 44, 17, 47, 43, 22, 29, 12, 15, 45, 3, 24, 37, 8, 19, 30, 41, 0, 26, 48, 11]}
+## what: the order to give; say: [large, small]; reply: what the other side does,
+## an order after another (then its turn ends).
 const STEPS := [
-	{"what": {"k": "play", "cards": [50], "ship": 0}, "say": ["Four battles", "Each ship faces another. Tap the king, then your first ship: it grows by 13."], "reply": {"k": "play", "cards": [9], "ship": 0}},
-	{"what": {"k": "play", "cards": [33, 20], "ship": 0}, "say": ["Two at once", "A ship has a place for each suit. Tap both nines and play them there together."], "reply": {"k": "play", "cards": [32], "ship": 1}},
-	{"what": {"k": "dump", "cards": [28]}, "say": ["One heart short", "You hold no heart. Tap Jettison, then the four, then Throw it: you draw another and still play."], "reply": {}},
-	{"what": {"k": "play", "cards": [12], "ship": 0}, "say": ["Fire!", "An ace of hearts. Play it there: a full ship fires, and sinks what is weaker."], "reply": {}}]
+	{"what": {"k": "play", "cards": [50], "ship": 0}, "say": ["Four battles", "Each ship faces another. Click the king, then your first ship: it grows by 13."], "reply": [{"k": "play", "cards": [9], "ship": 0}]},
+	{"what": {"k": "play", "cards": [33, 20], "ship": 0}, "say": ["Two orders", "From now on you have two orders a turn. A ship has a place for each suit: play both nines on the first ship together."], "reply": []},
+	{"what": {"k": "dump", "cards": [28]}, "say": ["Discard", "One heart short. Click the four, then Discard: you draw another. The first discard of a turn costs no order."], "reply": []},
+	{"what": {"k": "play", "cards": [12], "ship": 0}, "say": ["All four suits", "An ace of hearts! Play it on the first ship. A ship with all four suits can fire."], "reply": [{"k": "play", "cards": [32], "ship": 1}]},
+	{"what": {"k": "fire", "cards": [], "ship": 0, "card": -1}, "say": ["Fire!", "You say when. Yours is stronger, so it sinks theirs: click Fire on the ship."], "reply": []}]
 
 var b                            # board.gd
 var at := 0
-var left := {}                   # what the other side does next
+var left: Array = []             # what the other side does next
 var free := 0                    # your own turns since the steps
 
 func _init(board):
@@ -50,16 +52,16 @@ func shows(k: String) -> bool:
 
 func played(p: int, _mv: Dictionary):
 	if p == 1:
-		left = {}
+		left = left.slice(1)
 		return
 	if step().is_empty():
 		free += 1
 		return
-	left = step().reply
+	left = step().reply + ([{"k": "pass", "cards": []}] if not step().reply.is_empty() else [])
 	at += 1
 
 func reply() -> Dictionary:
-	return left
+	return left[0] if not left.is_empty() else {}
 
 func words() -> Array:
 	if b.m.over or b.show_i >= 0 or b.m.turn == 1 or b.note_t > 0.0:
@@ -69,7 +71,7 @@ func words() -> Array:
 	if b.m.final():
 		return ["Last cards", "The pack is empty. Play out what you hold."]
 	if free < 2:
-		return ["You go again", "Every ship you sink gives you another turn. Sink three to win."]
+		return ["Your orders", "Sinking a ship costs no order. You can also swap two of your ships. Sink three to win."]
 	return []
 
 func finished():
