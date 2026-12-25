@@ -147,7 +147,7 @@ func test_own_marlow():
 	ok(not room.fire(), "neither do you")
 	_run(room, 1.0)
 	var way: Array = room.path_to(room.player.p, room.at_deck(room.TABLE) + Vector2(0, 26))
-	ok(not way.is_empty(), "you can walk to her table")
+	ok(way.size() > 1, "you can walk to her table")
 	room.player.p = room.at_deck(room.TABLE) + Vector2(0, 26)
 	room.update_near()
 	room.interact()
@@ -159,13 +159,13 @@ func test_own_marlow():
 		n += 1
 	ok(room.ph == "out" and room.enemies.size() > 3 and room.watch.is_empty(), "supper is over (%d of them)" % room.enemies.size())
 	ok(not room.objective.done, "and you are not out yet")
-	ok(room.path_to(room.player.p, room.exit_p).is_empty(), "with the ramp shut")
+	ok(room.path_to(room.player.p, room.exit_p).size() < 2, "with the ramp shut")
 	for e in room.enemies:
 		e.dead = true
 	room.squads = 0
 	room.player.p = room.gate_box.get_center() + Vector2(0, -60)
 	_run(room, 2.5)
-	ok(room.gate >= 1.0 and not room.path_to(room.player.p, room.exit_p).is_empty(), "Tansy lifts the shutter, and the way is open")
+	ok(room.gate >= 1.0 and room.path_to(room.player.p, room.exit_p).size() > 1, "Tansy lifts the shutter, and the way is open")
 	room.player.p = room.exit_p
 	_run(room, 0.2)
 	ok(room.objective.done, "back at the ship")
