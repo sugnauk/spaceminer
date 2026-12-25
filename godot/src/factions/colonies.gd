@@ -152,7 +152,7 @@ func found(wi: int, t: String) -> bool:
 	if not g.industry.pay(paid, colony_mats()):
 		return false
 	if g.get("goals") != null:
-		g.goals.on_colony(paid, false)
+		g.goals.on_colony(false)
 	var c := colony(wi)
 	c.stage = 1
 	c.template = t
@@ -188,7 +188,7 @@ func raise_hub(wi: int) -> bool:
 	if not g.industry.pay(paid, hub_mats()):
 		return false
 	if g.get("goals") != null:
-		g.goals.on_colony(paid, true)
+		g.goals.on_colony(true)
 	colony(wi).stage = 2
 	# a hub always has a shipyard
 	if g.combat != null and g.combat.shipyard(wi).is_empty():

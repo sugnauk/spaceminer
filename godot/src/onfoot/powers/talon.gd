@@ -87,7 +87,7 @@ func _fly(by: float):
 			return
 	for i in range(s.enemies.size()):
 		var e: Dictionary = s.enemies[i]
-		if not foe(e) or fly.hits.has(i) or e.p.distance_to(q) > WIDE + float(e.get("r", 10.0)):
+		if not foe(e) or fly.hits.has(i) or e.p.distance_to(q) > WIDE + HitShape.girth(e, q):
 			continue
 		fly.hits.append(i)
 		if on != null:

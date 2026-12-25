@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -392,10 +392,10 @@ func test_dogfight():
 		bears_behind = bears_behind or df.in_arc(cr, hp, behind)
 		bears_abeam = bears_abeam or df.in_arc(cr, hp, abeam)
 	ok(bears_abeam and not bears_behind, "a cruiser's turrets cover its beam but not its stern")
-	ok(df.engine_hit(cr, cr.p + Vector2(-25, 0)) and not df.engine_hit(cr, cr.p + Vector2(25, 0)), "hits from astern land on a cruiser's engines")
+	ok(df.engine_hit(cr, cr.p + Vector2(-df.half(cr).x * 0.9, 0)) and not df.engine_hit(cr, cr.p + Vector2(25, 0)), "hits from astern land on a cruiser's engines")
 	cr.sh = 0.0
 	var hp1: float = float(cr.hp)
-	df.player_hit(wi, cr, 50.0, cr.p + Vector2(-25, 0))
+	df.player_hit(wi, cr, 50.0, cr.p + Vector2(-df.half(cr).x * 0.9, 0))
 	var eng_loss: float = hp1 - float(cr.hp)
 	ok(cb.esub(cr, "engines") < 1.0, "an engine hit wears the engines without aiming at them")
 	var hp2: float = float(cr.hp)
@@ -1519,7 +1519,7 @@ func test_contraband():
 	var cb = g.contraband
 	var u = g.universe
 	ok(cb.add("starsalt", 10) == 10 and cb.count("hold") == 10 and cb.count("hidden") == 0, "goods go in the open hold without a compartment")
-	ok(cb.add("driftmoss", 100) == cb.HOLD - 10, "the smuggler's hold has a limit")
+	ok(cb.add("driftmoss", 900) == maxi(cb.HOLD, int(g.ship.st.cap)) - 10, "the smuggler's hold has a limit")
 	cb.st().hold = {}
 	g.S.credits = 100000.0
 	ok(cb.buy_compartment() and cb.compartment_cap() == 10, "a shielded compartment can be fitted")
@@ -2521,9 +2521,10 @@ func test_stamina(room):
 func test_ground():
 	var gr = g.ground
 	gr.st().done = 0
+	g.S.erase("bmarket")
 	gr.abandon()
 	ok(gr.offers("legal").size() >= 3, "the contract hub has offers")
-	ok(gr.hidden_lock() != "", "the back room wants a known face first")
+	ok(gr.hidden_lock() != "", "the Black Market wants a known face first")
 	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
@@ -2602,7 +2603,9 @@ func test_ground():
 	room.update_near()
 	room.interact()
 	ok(g.scenes.mode == "" and gr.active().is_empty() and float(g.S.credits) > before, "leaving by the airlock pays the contract")
-	ok(gr.hidden_lock() == "", "a finished job opens the back room")
+	ok(g.bmarket.left() == 2, "a finished job is one of the three that open the Black Market")
+	gr.st().done = 3
+	ok(gr.hidden_lock() == "", "three open it")
 	# an illegal job: steal a core, get a crimestat, die, prison
 	var im: Dictionary = t.wreck_job("illegal")
 	im.tier = 1      # Easy: the starter ship can take it
@@ -2610,7 +2613,7 @@ func test_ground():
 	im.tier = 1
 	im.wi = int(g.S.current)
 	im.tier = 1          # v0.60 bands: an outer system posts Standard work and up
-	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the back room offers illegal jobs")
+	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the Black Market offers illegal jobs")
 	ok(gr.board(), "boarding a guarded facility")
 	room = g.scenes.mode_node
 	if room == null:
@@ -5650,7 +5653,7 @@ func test_base_looks():
 		for s in room.stations:
 			ok(range(16).any(func(k): return not room.blocked(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0, 6.0) and room.floor_at(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0)), "you can stand at the %s" % str(s.kind))
 		room.free()
-	ok(seen.size() == g.base.OPTIONS.size(), "every starting location looks different")
+	ok(seen.size() == g.base.OPTIONS.size(), "every base location looks different")
 	for look in Look.ROOMS:
 		for key in Look.ROOMS[look]:
 			for q in Look.ROOMS[look][key]:
@@ -6071,12 +6074,51 @@ func test_base_doorways():
 		leave_home_base()
 	base_to("yard")
 
-## Move the home base, free of charge, to the starting location with this look.
+## Move the home base, free of charge, to the location with this look.
 func base_to(look: String):
 	var Look := preload("res://src/stations/base_look.gd")
 	g.base.st().wi = g.universe.station_planet(int(Look.BY_SYSTEM.find_key(look)))
 	g.S.current = g.base.base_wi()
 	ok(str(g.home.st().shape) == look, "a base there takes the %s shape" % look)
+
+## The looks of the other locations are styles you buy at the planner. One you
+## own is free to go back to, and a bought one moves with the base.
+func test_base_styles():
+	var hm = g.home
+	var room = enter_home_base()
+	ok(room.look == "yard" and str(hm.st().shape) == "yard" and g.base_hull.kit() == "yard", "a new base is in Kepler's style")
+	g.S.credits = 100.0
+	ok(not hm.set_style("ice") and str(hm.st().shape) == "yard" and float(g.S.credits) == 100.0, "a style has to be paid for")
+	g.S.credits = 100000.0
+	var rooms: int = hm.cells().size()
+	for st in room.stations:
+		if str(st.kind) == "planner":
+			room.near = st
+	room.player.seated = false
+	room.interact()
+	var card := func(k: String) -> Button: return room.modal.box.find_children("*", "Button", true, false).filter(func(b): return str(b.get_meta("style", "")) == k)[0]
+	ok(card.call("yard").disabled and not card.call("den").disabled, "the planner sells the styles you don't have")
+	card.call("ice").pressed.emit()
+	ok(str(hm.st().shape) == "ice" and is_equal_approx(float(g.S.credits), 100000.0 - hm.STYLE_PRICE), "buying one puts the base in it")
+	room.modal.close()
+	leave_home_base()
+	room = enter_home_base()
+	ok(room.look == "ice" and g.base_hull.kit() == "frost" and hm.cells().size() == rooms, "inside and from space, with every room you had")
+	leave_home_base()
+	ok(hm.set_style("yard") and hm.set_style("ice") and is_equal_approx(float(g.S.credits), 100000.0 - hm.STYLE_PRICE), "changing between styles you own is free")
+	g.base.st().wi = g.universe.station_planet(1)
+	ok(str(hm.st().shape) == "ice" and hm.owns_style("forge") and not hm.owns_style("den"), "a style you chose moves with the base, and the place's own comes free")
+	ok(hm.set_style("forge"), "the base can go with the place again")
+	g.base.st().wi = g.universe.station_planet(20)
+	ok(str(hm.st().shape) == "den", "and then takes the look of wherever it moves")
+	var old := {"base": {"wi": 0, "home": hm.st().duplicate(true)}}
+	for k in ["style", "styles", "local"]:
+		old.base.home.erase(k)
+	var h: Dictionary = hm.ensure(old.base)
+	ok(str(h.style) == "" and str(h.shape) == "den", "a base from before styles keeps the look it has")
+	g.base.st().wi = 0
+	hm.st()
+	g.travel(0)
 
 ## Away from Kepler the rooms stand in another shape: whatever you buy first,
 ## each can be walked to from the hub, none stand on each other, and from
@@ -6167,9 +6209,9 @@ func test_wristlink():
 	if not offers.is_empty():
 		offers[0].tier = 1      # offers can roll a tier above yours (locked)
 	ok(not offers.is_empty() and g.ground.accept(str(offers[0].id)), "and you can take one from deep space")
-	g.ground.st().done = maxi(1, int(g.ground.st().done))
+	g.ground.st().done = maxi(3, int(g.ground.st().done))
 	wl.open("illegal")
-	ok(g.ui.tab == "c_backroom" and g.ui.body.get_child_count() > 1, "the back room tab")
+	ok(g.ui.tab == "c_backroom" and g.ui.body.get_child_count() > 1, "the Black Market tab")
 	wl.open("inventory")
 	ok(g.ui.tab == "inventory" and g.ui.body.get_child_count() > 0, "the inventory tab")
 	wl.toggle()
@@ -6869,7 +6911,6 @@ func test_economy_v26():
 			wb = i
 	ok(P.cost_mult(wb) > 15.0 and P.cost_mult(0) == 1.0, "costs: repairs and drive fuel scale with the hull (x%.1f for the Worldbreaker)" % P.cost_mult(wb))
 	ok(is_equal_approx(g.purchases.insure_fee(wb), roundf(float(g.db.hull(wb).price) * 0.1 / 10.0) * 10.0), "costs: an insurance claim is a tenth of the price")
-	ok(P.xp_for(8000.0, 2) < P.xp_for(8000.0, 0), "pay: XP per credit falls as pay rises, so levels keep their pace")
 	# career parity: every career within 40% of the rank's rate
 	var probe = preload("res://src/tests/balance_probe.gd").new(g, t)
 	for rank in range(5):
@@ -6922,26 +6963,25 @@ func test_guided_start():
 		var mid := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": pair[0]}}
 		g.stores.migrate(mid, 10)
 		ok(str(mid.guided.step) == pair[1] and mid.guided.has("shops"), "guided: a save stopped at %s carries on at %s (%s)" % [pair[0], pair[1], str(mid.guided.step)])
-	# a new game (Start fresh reloads into one) begins with the base chooser
+	# a new game (Start fresh reloads into one) begins with the home base card,
+	# which has one place to start and no others
 	gs.on_begin(false)
-	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base chooser")
+	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base card")
+	var card_text := "\n".join(g.ui.modal.find_children("*", "Label", true, false).filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return str(l.text)))
+	for i in range(g.base.OPTIONS.size()):
+		ok(card_text.contains(str(g.base.OPTIONS[i].name)) == (i == gs.START_BASE), "guided: the card offers one place to start (%s)" % str(g.base.OPTIONS[i].name))
 	g.ui.modal.hide()
 	gs.skip()
 	ok(not gs.active() and bool(gs.st().skipped), "guided: Skip tutorial ends it")
 	ok(g.travel_events.first_trip(), "guided: and the way to your first job is safe from ambushes")
-	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
-	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
+	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.START_BASE].si)].first)
+	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up your base")
 	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
-	# the whole flow, once from every base, with a different first job
+	# the whole flow, once with each first job
 	var keys: Array = FirstJob.JOBS.map(func(j): return str(j.key))
-	for i in range(g.base.OPTIONS.size()):
-		_guided_run(i, str(keys[i % keys.size()]))
-	# turned off in the chooser, skipped or launched early
-	t.fresh()
-	gs.on_begin(false)
-	g.ui.modal.hide()
-	gs.pick(2, false)
-	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[2].si)), "guided: turning it off in the chooser starts at the base you picked")
+	for k in keys:
+		_guided_run(gs.START_BASE, k)
+	# skipped or launched early
 	t.fresh()
 	gs.on_begin(false)
 	g.ui.modal.hide()
@@ -6963,7 +7003,7 @@ func test_guided_start():
 	gs.check(0.1)
 	ok(gs.step() == "pick", "guided: dropping the job goes back to picking one")
 	gs.skip()
-	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps the base you picked")
+	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps your base")
 	leave_home_base()
 
 ## The holo table and the pilot seat never cut the base tour short.
@@ -9193,14 +9233,12 @@ func test_codex_v27():
 	cx.mark_read("sys_ember")
 	ok(not cx.is_new("sys_ember"), "reading an entry clears its NEW mark")
 	# --- achievements from real career events
-	var xp0 := float(g.goals.state().xp) + float(g.goals.state().level) * 1e6
 	g.ladder.on_complete(g.ladder.make_offer(0))
 	var wo: Dictionary = g.ladder.make_offer(4)
 	g.ladder.on_complete(wo)
 	cx.scan()
 	ok(fe.unlocked("ladder_drone") and fe.unlocked("warlord1"), "combat ladder contracts unlock their rung achievements")
 	ok(cx.is_unlocked("thr_warlord_%d" % g.ladder.WARLORDS.find(str(wo.target))) and cx.st().warlords.size() == 1 and not fe.unlocked("warlord_all"), "the warlord you sank is logged by name")
-	ok(float(g.goals.state().xp) + float(g.goals.state().level) * 1e6 > xp0, "achievements pay XP")
 	for i in range(23):
 		g.bus.emit_event("ship_destroyed", {"who": "rust", "cls": "fighter", "p": Vector2.ZERO, "wi": 0, "by": "you"})
 	cx.scan()
@@ -9507,10 +9545,12 @@ func test_collisions_v28():
 	g.S.velocity = Vector2(top * 0.4, 0)
 	var hp0: float = cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r")
 	var fhp0: float = float(foe.hp) + float(foe.sh)
-	g.S.player = g.ship.collide(Vector2(2016, 0), 0.016)
+	foe.a = 0.0
+	var gap: float = g.dogfight.half(foe).x + g.ship.solid_r()
+	g.S.player = g.ship.collide(foe.p - Vector2(gap - 6.0, 0), 0.016)
 	ok(not cb.flag_down() and cb.flag_hp() + g.pilot.shield("f") + g.pilot.shield("r") < hp0, "collisions: ramming a ship hurts you")
 	ok(float(foe.hp) + float(foe.sh) < fhp0 or not (foe in g.S.worlds[wi].warships), "collisions: ...and the ship you rammed")
-	ok(g.S.player.distance_to(foe.p) >= 25.9 and (g.S.velocity as Vector2).x < 0.0, "collisions: ships push each other apart")
+	ok(g.S.player.distance_to(foe.p) >= gap - 0.1 and (g.S.velocity as Vector2).x < 0.0, "collisions: ships push each other apart")
 	ok(dm.crash_frac(top * 0.4 + 100.0, top) > dm.crash_frac(top * 0.4, top), "collisions: closing speeds add up head-on")
 	g.S.worlds[wi].warships = []
 	# your own fleet and disabled hulks are not solid
@@ -9722,7 +9762,7 @@ func test_hub_reachability():
 		"cargo_insurance", "codex", "achievements", "settings", "controls", "contracts_onfoot", "back_room",
 		"law", "fines", "prison", "contraband", "companions", "crew", "haulers", "rentals", "mining_wing", "wingmen",
 		"dropship_crew", "rescue_calls", "merc_board", "mining_contracts", "crafting", "crafting_grid", "craft_goals", "craft_queue",
-		"nearest_bench", "insurance", "insurance_claim", "notifications", "away_report", "corp_level", "alerts", "base_plan",
+		"nearest_bench", "insurance", "insurance_claim", "notifications", "away_report", "alerts", "base_plan",
 		"hire", "trophies", "ore_line", "ships", "base_storage", "active_contracts", "plots", "logistics_overlay"]
 	var lost: Array = []
 	for f in audit:
@@ -9918,7 +9958,7 @@ func test_hub_apps():
 	for e in ca.entries():
 		cats[e.cat] = true
 	ok(cats.has("onfoot") and cats.has("cargo") and cats.has("combat") and not cats.has("racing"), "the Contracts list mixes space, on-foot, cargo and merc work %s" % str(cats.keys()))
-	ok(not cats.has("backroom") or g.ground.hidden_lock() == "", "Back Room jobs stay hidden until it deals with you")
+	ok(not cats.has("backroom") or g.ground.hidden_lock() == "", "Black Market jobs stay hidden until it deals with you")
 	for o in g.ground.offers("legal"):
 		o.tier = 1      # offers can roll a tier above yours (locked)
 	var onfoot: Array = ca.filtered("c_onfoot")

@@ -10,12 +10,11 @@ extends RefCounted
 ## events (kills, warlords). Nothing here changes another system's state.
 ##
 ## check() runs once a second (codex.gd) and unlocks through
-## progress.unlock_achievement, which gives the toast and the tier's XP.
+## progress.unlock_achievement, which gives the toast.
 ## Older saves keep every achievement they had (same keys in S.achievements);
 ## achievements their counters already earned are granted quietly on the
 ## first check after loading (silent), so nobody gets thirty toasts at once.
 
-const TIER_XP := {"bronze": 60.0, "silver": 150.0, "gold": 400.0}
 const TIER_COL := {"bronze": Color("#d9a58c"), "silver": Color("#c9d6e3"), "gold": Color("#ffcf4a")}
 const TIER_NAMES := {"bronze": "Bronze", "silver": "Silver", "gold": "Gold"}
 ## Fallback category (since v0.79 every achievement names its own).
@@ -41,9 +40,6 @@ static func cat_of(a: Dictionary) -> String:
 
 static func tier_of(a: Dictionary) -> String:
 	return str(a.get("tier", ""))
-
-static func xp_of(a: Dictionary) -> float:
-	return float(TIER_XP.get(tier_of(a), 60.0))
 
 func all() -> Array:
 	return g.db.data.ACHIEVEMENTS
@@ -238,7 +234,7 @@ func met(a: Dictionary) -> bool:
 # ------------------------------------------------------------------ check
 
 ## Unlock every new achievement whose goal is met. silent: mark them without
-## toasts or XP (the first check after loading an older save).
+## toasts (the first check after loading an older save).
 func check(silent := false) -> Array:
 	cache.clear()
 	var got: Array = []

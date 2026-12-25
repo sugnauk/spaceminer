@@ -391,8 +391,7 @@ func _fire(s: Dictionary, k: String, aim: float):
 			_sfx("ab_lance", s.p)
 			if not g.smoke:
 				g.shake(3.0)
-			var c := Geometry2D.get_closest_point_to_segment(me, s.p, b)
-			if c.distance_to(me) < 22.0:
+			if g.dogfight.crosses_me(s.p, b, 9.0):
 				g.combat.hit_player(_dmg(s, 4.0), fac, s.p, 0.5)
 		"broadside":
 			var side := Vector2.from_angle(aim)
@@ -495,7 +494,7 @@ func _step_timers(w: Dictionary, dt: float):
 		e.a = float(e.a) + clampf(wrapf(want - float(e.a), -PI, PI), -0.55 * dt, 0.55 * dt)
 		s.a = float(e.a)
 		var b: Vector2 = s.p + Vector2.from_angle(float(e.a)) * THERM_LEN
-		if Geometry2D.get_closest_point_to_segment(me, s.p, b).distance_to(me) < 20.0:
+		if g.dogfight.crosses_me(s.p, b, 7.0):
 			_hurt(_dmg(s, 1.4) * dt, str(s.fac), s.p)
 	# the ram: it charges straight down its line
 	for id in ram.keys():
@@ -506,7 +505,7 @@ func _step_timers(w: Dictionary, dt: float):
 			ram.erase(id)
 			continue
 		s.p = (s.p as Vector2) + (e.dir as Vector2) * 620.0 * dt
-		if not e.hit and (s.p as Vector2).distance_to(me) < 40.0:
+		if not e.hit and g.dogfight.crosses(s, me, me, 20.0):
 			e.hit = true
 			ab._burst(me, 40.0, 0.3, def("ram").col)
 			_hurt(_dmg(s, 3.0), str(s.fac), s.p)
@@ -562,8 +561,7 @@ func _step_shots(w: Dictionary, dt: float):
 			ab._burst(np, 22.0, 0.25, Color("#ffe08a"))
 			shots.erase(e)
 			continue
-		var reach := 40.0 if str(e.kind) == "mine" else (16.0 if str(e.kind) == "torp" else 12.0)
-		var near := Geometry2D.get_closest_point_to_segment(me, p, np).distance_to(me) < reach
+		var near: bool = g.dogfight.crosses_me(p, np, 27.0 if str(e.kind) == "mine" else (3.0 if str(e.kind) == "torp" else 0.0))
 		if str(e.kind) == "mine" and float(e.age) < 0.8:
 			near = false
 		if near and not g.combat.flag_down():
