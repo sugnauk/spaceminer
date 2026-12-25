@@ -22,6 +22,7 @@ const AlbumPage := preload("res://src/broadside/album_page.gd")
 const Album := preload("res://src/broadside/album.gd")
 const ShipArt := preload("res://src/broadside/ship_art.gd")
 const Lesson := preload("res://src/broadside/lesson.gd")
+const Draft := preload("res://src/broadside/draft.gd")
 const Setup := preload("res://src/broadside/setup.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Look := preload("res://src/broadside/look.gd")
@@ -72,6 +73,8 @@ var fast := 1.0
 var score := [0, 0]
 var ended := false
 var paid := 0
+var draft = null                 # draft.gd while the ships are picked
+var dealt: Array = []            # all ten of them, as they lie
 var lesson = null                # lesson.gd while the tutorial runs
 var labels := {}
 var btns := {}
@@ -156,7 +159,12 @@ func _seat():
 	score = [0, 0]
 	thinking = false
 	bolts = []
-	ShipArt.load_all(g, (m.fleets[0] + m.fleets[1]).map(func(s): return Ships.card(s.id)))
+	dealt = m.table()
+	ShipArt.load_all(g, (dealt if m.picking() else (m.fleets[0] + m.fleets[1]).map(func(s): return s.id)).map(func(id): return Ships.card(id)))
+	if m.picking():
+		draft = Draft.new(self)
+		shown = [[], []]
+		return
 	for i in range(m.fleets[0].size()):
 		_add_ships(i)
 	shown = [m.fleets[0].map(func(s): return float(s.power())), m.fleets[1].map(func(s): return float(s.power()))]
@@ -193,6 +201,10 @@ func _clear_ships():
 		for v in views[p]:
 			v.queue_free()
 	views = [[], []]
+	if draft != null:
+		for v in draft.views:
+			v.queue_free()
+		draft = null
 	ShipArt.clear()                  # the last match's ships leave the memory
 
 func _add_ships(i: int):
@@ -278,18 +290,19 @@ func place(at_once := false):
 			for i in range(n):
 				var v = views[p][i]
 				var x := lane_x(i, n)
-				v.size = Vector2(x.y, sh)
+				v.goal = Vector2(x.y, sh)
 				v.k = k
 				v.to = Vector2(x.x, near_y() if p == 0 else far_y())
 				if at_once:
 					v.position = v.to
+					v.size = v.goal
 				v.queue_redraw()
 				var s: Rules.Ship = m.fleets[p][i]
 				v.dead = s.done < 0 and v.sunk_t < 0.0
 				var nth := [0, 0, 0, 0]
 				for e in s.held:
 					var q: int = e[0] / 13
-					_put(order, e[0], v.to + v.slot(q).position + Vector2(0, -5.0 * nth[q]), Card.TAB, true, false, s.done < 0)
+					_put(order, e[0], v.to + v.slot(q, v.goal).position + Vector2(0, -5.0 * nth[q]), Card.TAB, true, false, s.done < 0)
 					nth[q] += 1
 		for p in [1, 0]:
 			var l := hand_order(p)
@@ -300,7 +313,7 @@ func place(at_once := false):
 				var c: int = l[i]
 				var up: bool = picks.has(c)
 				var y := hand_y() - (13.0 if up else 0.0) if p == 0 else -full.y + 15.0
-				var ok: bool = mine and _useful(c)
+				var ok: bool = mine and _useful(c) or draft != null
 				var from_mid := i - (l.size() - 1) * 0.5
 				var lean := from_mid * (0.018 if p == 0 else -0.03)
 				y += from_mid * from_mid * (0.5 if p == 0 else -0.8)
@@ -314,6 +327,8 @@ func place(at_once := false):
 	if at_once:
 		for c in cards:
 			c.snap()
+	if draft != null:
+		draft.place(at_once)
 	_moods()
 	clash.queue_redraw()
 
@@ -345,7 +360,7 @@ func my_move() -> bool:
 
 ## Nothing fits anywhere: a card has to go.
 func stuck() -> bool:
-	return m != null and not m.over and m.turn == 0 and m.plays(0).is_empty()
+	return m != null and draft == null and not m.over and m.turn == 0 and m.plays(0).is_empty()
 
 func _moods():
 	if m == null:
@@ -360,7 +375,7 @@ func _moods():
 # ------------------------------------------------------------ choosing
 
 func tap(c: int):
-	if not my_move():
+	if not my_move() or draft != null:
 		return
 	note_t = 0.0
 	if lesson != null and not lesson.may(c):
@@ -443,7 +458,7 @@ func _card_input(e: InputEvent, c: int):
 		elif drag.get("on", false):
 			_drop(e.global_position)
 	elif e is InputEventMouseMotion and not drag.is_empty() and drag.card == c:
-		if not drag.on and e.global_position.distance_to(drag.at) > 9.0 and my_move() and mode == "" and lesson == null:
+		if not drag.on and e.global_position.distance_to(drag.at) > 9.0 and my_move() and mode == "" and lesson == null and draft == null:
 			drag.on = true
 			if not picks.has(c):
 				picks = [c]
@@ -494,6 +509,9 @@ func go(mv: Dictionary):
 		tell("Not that yet: " + lesson.step().say[1])
 		return
 	if not m.play(mv):
+		return
+	if str(mv.k) == "pick":
+		_picked(p, str(mv.id))
 		return
 	picks = []
 	mode = ""
@@ -549,6 +567,25 @@ func go(mv: Dictionary):
 		wait = 1.2
 	if lesson != null:
 		lesson.played(p, mv)
+
+## A ship was taken; the last one starts the match.
+func _picked(p: int, id: String):
+	thinking = false
+	wait = 0.45 if m.picking() else 1.1
+	table.st().game = m.save()
+	draft.took(p, id)
+	if not m.picking():
+		var d = draft
+		draft = null
+		views = d.done()
+		shown = [m.fleets[0].map(func(s): return float(s.base)), m.fleets[1].map(func(s): return float(s.base))]
+		for q in range(2):
+			for i in range(m.fleets[q].size()):
+				if m.fleets[q][i].hunt > 0:
+					var x := lane_x(i, Rules.FLEET)
+					pops.append({"p": Vector2(x.x + x.y * 0.5, near_y() + 34.0 if q == 0 else far_y() + sh - 26.0), "text": "Hunts it +%d" % Rules.HUNT, "col": MINE if q == 0 else THEIRS, "t": -0.7})
+	place()
+	_words()
 
 ## A full ship fires at the one opposite: -1 sinks it, a card is shot off.
 func _broadside(p: int, i: int, what: int):
@@ -609,6 +646,9 @@ func _process(dt: float):
 		c.glide(dt)
 	for p in range(2):
 		for v in views[p]:
+			v.glide(dt)
+	if draft != null:
+		for v in draft.views:
 			v.glide(dt)
 	for q in [["say_t", dt], ["note_t", dt]]:
 		if get(q[0]) > 0.0:
@@ -865,7 +905,11 @@ func inspect(v):
 	right.add_child(g.ui.wrap_lbl(str(d.name), 16, Color.WHITE, w))
 	right.add_child(g.ui.wrap_lbl("%s  ·  %s  ·  %s" % [d.brand, Ships.SIZES[d.cls], d.role], 8, ShipView.TINTS[d.cls], w))
 	right.add_child(g.ui.wrap_lbl("%s. %s" % [Ships.ABILITIES[s.ab].short, d.text], 8, Style.GOLD, w))
-	var got := s.power() - s.base
+	if s.cls != "" and s.hunt == 0 and lesson == null:
+		right.add_child(g.ui.wrap_lbl("Hunts %s: %d more when it faces one." % [Draft.PREY[s.cls], Rules.HUNT], 8, g.ui.C_DIM, w))
+	elif s.hunt > 0:
+		right.add_child(g.ui.wrap_lbl("It faces its prey: %d more." % s.hunt, 8, Style.GOLD, w))
+	var got := s.power() - s.base - s.hunt
 	right.add_child(g.ui.wrap_lbl("Power %d: %d of its own%s" % [s.power(), s.base, ", %d from cards and ability" % got if got != 0 else ""], 8, g.ui.C_TEXT, w))
 	if not s.held.is_empty():
 		right.add_child(g.ui.wrap_lbl("Holds %s." % ", ".join(s.held.map(func(e): return Rules.card_name(e[0]))), 8, g.ui.C_TEXT, w))
@@ -879,7 +923,8 @@ func inspect(v):
 	box.add_child(Look.action_bar(g, "Back to the table", done_page, TINT))
 	_page(sh_[0])
 
-const RULES := [["The aim", "Sink three of the four ships facing yours. If nobody does, whoever leads more battles at the end wins, and level on battles, the fleet with more power in all."],
+const RULES := [["Picking ships", "Ten ships lie on the table. One of you puts a ship into a battle and the other answers it, four times over. Every size hunts another and is worth 8 more against it: small hunts capital, capital hunts large, large hunts medium, medium hunts small. You see your hand, so pick ships that suit it."],
+	["The aim", "Sink three of the four ships facing yours. If nobody does, whoever leads more battles at the end wins, and level on battles, the fleet with more power in all."],
 	["Your turn", "Put a card on one of your ships, or several of the same rank together. Its power grows by what they are worth: 2 to 10, jack 11, queen 12, king 13, ace 14. Then you draw back to five."],
 	["One of each suit", "A ship has one place for each suit: hearts, diamonds, clubs and spades."],
 	["Broadside", "The moment a ship has all four it fires at the ship opposite. If yours is stronger, that ship is sunk and you go again. If not, you shoot off their best card there, and its place is free again."],
@@ -923,7 +968,7 @@ func _buttons():
 	var gap := Control.new()
 	labels.gap = gap
 	side.add_child(gap)
-	for q in [["dump", "Jettison", func(): set_mode("dump")], ["cancel", "Cancel", cancel], ["drop", "Throw it away", func(): go({"k": "drop", "cards": picks.duplicate()})], ["skip", "Faster", skip]]:
+	for q in [["take", "Take it", func(): draft.take()], ["dump", "Jettison", func(): set_mode("dump")], ["cancel", "Cancel", cancel], ["drop", "Throw it away", func(): go({"k": "drop", "cards": picks.duplicate()})], ["skip", "Faster", skip]]:
 		var b: Button = Look.action_bar(g, q[1], q[2], TINT, "", q[0] != "cancel")
 		btns[q[0]] = b
 		side.add_child(b)
@@ -1013,7 +1058,8 @@ func _words():
 	var none := mine and stuck()
 	btns.skip.visible = show_i >= 0 and not ended
 	btns.skip.text = "Faster" if fast == 1.0 else "Skip"
-	btns.dump.visible = mine and mode in ["", "dump"] and m.can_dump(0) and (lesson == null or lesson.shows("dump"))
+	btns.take.visible = mine and draft != null and draft.chosen >= 0
+	btns.dump.visible = mine and draft == null and mode in ["", "dump"] and m.can_dump(0) and (lesson == null or lesson.shows("dump"))
 	btns.dump.set_meta("words", "Jettison" if mode == "" else "Throw it")
 	btns.dump.queue_redraw()
 	btns.dump.disabled = mode == "dump" and picks.size() != 1
@@ -1029,6 +1075,8 @@ func words() -> Array:
 		return ["", ""]
 	if lesson != null and lesson.words().size() > 0:
 		return lesson.words()
+	if draft != null and note_t <= 0.0:
+		return draft.words()
 	if show_i >= 0:
 		return ["Showdown", "The battles still open are decided."]
 	if note_t > 0.0:
@@ -1073,7 +1121,9 @@ func _draw_table():
 	if m == null:
 		return
 	var n: int = maxi(views[0].size(), 1)
-	for i in range(n):               # where the ships lie
+	if draft != null:
+		draft.draw(c)
+	for i in range(n if draft == null else 0):               # where the ships lie
 		var x := lane_x(i, n)
 		Look.tray(c, Rect2(x.x - 2, far_y() - 2, x.y + 4, near_y() + sh - far_y() + 6), 13)
 	_draw_name(c, f)
@@ -1253,6 +1303,8 @@ func _unhandled_input(e: InputEvent):
 	elif e is InputEventKey and e.pressed and not e.echo and my_move() and e.keycode >= KEY_1 and e.keycode <= KEY_7:
 		var i: int = e.keycode - KEY_1   # a card, or with cards held up a ship
 		get_viewport().set_input_as_handled()
+		if draft != null:
+			return
 		if picks.is_empty() or mode != "":
 			var l := hand_order(0)
 			if i < l.size():

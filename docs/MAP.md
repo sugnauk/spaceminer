@@ -590,7 +590,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - look (colours, plates, trays, chips and buttons of the table and its pages)
 - table (`g.broadside`: the save, stakes, where tables are)
 - album (`g.broadside.album`: the cards you own, editions, where they come from, backs and tables) + album_page, album_tile (the album on the screen) + edition (how each edition is drawn) + ship_art (the ships' pictures)
-- board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial)
+- draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial)
 - the tables in stations' courts: `stations/deck_courts`; the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
 ## `progression/` (test groups: core, goals, rework)
