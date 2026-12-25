@@ -115,10 +115,10 @@ func _process(dt: float) -> bool:
 	frame += 1
 	if frame == 40:
 		start()
-	if frame < 170:
+	if frame < 170 or room == null and game.scenes.mode_node == null:
 		RenderingServer.render_loop_enabled = false
 		return false
-	if frame == 170:
+	if room == null:
 		room = game.scenes.mode_node
 		room.SitePower.restore(room, true)
 		next()

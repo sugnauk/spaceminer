@@ -612,7 +612,7 @@ func draw(v):
 		var a: Vector3 = x.a
 		v.put_limb(x.m, x.p, Basis(Vector3(0, 0, 1), a.x) * Basis(Vector3(0, 1, 0), a.y), Vector3(0, 0, 1.5), 1.0, 0.0, (x.p as Vector3).y, 0.0)
 	if not o.is_empty() and s.visible_at(d.at, 110.0) and not away():
-		o.merge({"flash": 0.0 if gone >= 0.0 else 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
+		o.merge({"flash": pale if gone >= 0.0 else pale + 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
 			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso(), "head": head()}, true)
 		Body.draw(v, spec, o, parts() + _cloth_parts())
 		v.add_light(d.at + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)      # so dark clothes read in a dark room
@@ -659,6 +659,7 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 		ci.draw_polyline(pts, Color(glow_.lightened(0.5), 0.5 + 0.5 * k), 3.0)
 	draw_marks(ci, tan_v)
 
+var pale := 0.0                  # ... and what no lamp does, out in the night
 var lamp := 0.7                  # light on them, for the ones who dress dark
 var glow_ := Color(1.0, 0.6, 0.25)
 

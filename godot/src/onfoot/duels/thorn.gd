@@ -160,7 +160,8 @@ func _init(duel):
 	gate = "vx_tt_gate"
 	col = Color("#c8f08a")
 	glow_ = Color(0.85, 1.0, 0.55)
-	lamp = 4.0
+	lamp = 2.0
+	pale = 0.13
 	stride = 0.16
 	hop = 6.0
 	for y in [-2.4, 2.4]:
