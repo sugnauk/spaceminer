@@ -17,29 +17,29 @@ const FStyle := preload("res://src/factions/faction_style.gd")
 ## What a ship can do. `text` is on the card: %d is its number, $ its suit.
 ## `short` is its name, `base` {number: base power}.
 const ABILITIES := {
-	"plain": {"short": "Reliable", "text": "No tricks, no limits.", "base": {0: 17}},
-	"low": {"short": "Nimble", "text": "2s to 5s gain +%d each.", "base": {2: 17, 3: 11}},
-	"ore": {"short": "Prospector", "text": "2s, 3s and 4s are worth %d each.", "base": {8: 8, 10: 1}},
-	"suit": {"short": "Specialist", "text": "$ gain +%d each.", "base": {3: 8}},
-	"ignore": {"short": "Evasive", "text": "Once a match, takes a suit it is barred from.", "base": {0: 8}},
-	"pair": {"short": "Twin guns", "text": "A pair played here gains +%d.", "base": {4: 5, 6: 1}},
-	"few": {"short": "Heavy", "text": "Takes only %d plays in a match.", "base": {3: 32, 4: 28}},
-	"single": {"short": "Ponderous", "text": "Takes one card at a time, never a pair or more.", "base": {0: 30}},
-	"carrier": {"short": "Flight deck", "text": "+1 each time you play on another of your ships, up to +%d.", "base": {7: 10, 10: 13}},
-	"raid": {"short": "Boarders", "text": "+2 for a card whose rank lies on the ship opposite, up to +%d.", "base": {4: 14, 6: 13}},
-	"free": {"short": "Surveyor", "text": "$ are never barred here.", "base": {0: 12}},
-	"variety": {"short": "Explorer", "text": "+%d for each different suit it holds.", "base": {2: 8, 3: 6}},
-	"court": {"short": "Command", "text": "Jacks, queens and kings gain +%d each.", "base": {2: 7, 3: 2}},
-	"first": {"short": "Alpha strike", "text": "Its first card gains +%d.", "base": {6: 8, 9: 5}},
-	"cargo": {"short": "Deep hold", "text": "+%d once it holds four cards.", "base": {6: 9, 9: 7}},
-	"proud": {"short": "Proud", "text": "Takes only cards worth %d or more.", "base": {5: 21, 7: 23}},
-	"smuggle": {"short": "Contraband", "text": "+2 for each Jettison you make, up to +%d.", "base": {6: 13, 8: 16}},
-	"salvage": {"short": "Salvager", "text": "+1 for each card anyone throws away, up to +%d.", "base": {6: 11, 9: 10}},
-	"underdog": {"short": "Underdog", "text": "+%d if the ship opposite starts stronger.", "base": {5: 14, 6: 15}},
-	"swarm": {"short": "Swarm", "text": "+1 for each ship in your fleet.", "base": {1: 11}},
-	"grow": {"short": "Resonance", "text": "+%d with every play here, up to +5.", "base": {1: 9}},
-	"ties": {"short": "Hold the line", "text": "Wins a level battle.", "base": {0: 19}},
-	"late": {"short": "Ambush", "text": "Cards played after the pack runs out gain +%d each.", "base": {2: 5, 3: 1}},
+	"plain": {"short": "Reliable", "text": "No tricks, no limits.", "base": {0: 14}},
+	"low": {"short": "Nimble", "text": "2s to 5s gain +%d each.", "base": {2: 16, 3: 15}},
+	"ore": {"short": "Prospector", "text": "2s, 3s and 4s are worth %d each.", "base": {8: 12, 10: 5}},
+	"suit": {"short": "Specialist", "text": "$ gain +%d each.", "base": {3: 11}},
+	"ignore": {"short": "Evasive", "text": "Once a match, takes a card of a suit it has.", "base": {0: 17}},
+	"pair": {"short": "Twin guns", "text": "A pair played here gains +%d.", "base": {4: 6, 6: 1}},
+	"few": {"short": "Heavy", "text": "Takes only %d plays in a match.", "base": {2: 36, 3: 13}},
+	"single": {"short": "Ponderous", "text": "Takes one card at a time, never a pair or more.", "base": {0: 24}},
+	"carrier": {"short": "Flight deck", "text": "+1 each time you play on another of your ships, up to +%d.", "base": {7: 14, 10: 16}},
+	"raid": {"short": "Boarders", "text": "+2 for a card whose rank lies on the ship opposite, up to +%d.", "base": {4: 16, 6: 17}},
+	"free": {"short": "Surveyor", "text": "Takes any number of $.", "base": {0: 17}},
+	"variety": {"short": "Explorer", "text": "+%d for each suit it holds.", "base": {2: 2, 3: 0}},
+	"court": {"short": "Command", "text": "Jacks, queens and kings gain +%d each.", "base": {2: 6, 3: 4}},
+	"first": {"short": "Alpha strike", "text": "Its first card gains +%d.", "base": {6: 5, 9: 2}},
+	"cargo": {"short": "Deep hold", "text": "+%d once it holds four cards.", "base": {6: 8, 9: 7}},
+	"proud": {"short": "Proud", "text": "Takes only cards worth %d or more.", "base": {5: 20, 7: 20}},
+	"smuggle": {"short": "Contraband", "text": "+2 for each Jettison you make, up to +%d.", "base": {6: 12, 8: 11}},
+	"salvage": {"short": "Salvager", "text": "+1 for each card thrown away or shot off, up to +%d.", "base": {6: 11, 9: 15}},
+	"underdog": {"short": "Underdog", "text": "+%d if the ship opposite starts stronger.", "base": {5: 11, 6: 13}},
+	"swarm": {"short": "Swarm", "text": "+%d for each of your ships not sunk.", "base": {2: 7}},
+	"grow": {"short": "Resonance", "text": "+%d with every play here, up to +6.", "base": {2: 6}},
+	"ties": {"short": "Hold the line", "text": "Wins a level battle.", "base": {0: 15}},
+	"late": {"short": "Ambush", "text": "The card that fills it gains +%d.", "base": {5: 8, 8: 8}},
 }
 const SUITS := ["Hearts", "Diamonds", "Clubs", "Spades"]
 
@@ -57,7 +57,7 @@ const CARDS := [
 	["ignore", 0, -1, "halberd concord.frigate war.frigate rust.frigate drover cataphract turbot"],
 	["pair", 4, -1, "concord.destroyer war.destroyer lancer partisan katar"],
 	["pair", 6, -1, "rust.destroyer vharr.destroyer gemini"],
-	["few", 4, -1, "concord.battleship war.battleship palatine"],
+	["few", 2, -1, "concord.battleship war.battleship palatine"],
 	["few", 3, -1, "warhammer bastion rust.battleship"],
 	["single", 0, -1, "concord.dreadnought war.dreadnought margrave claymore titan.concord titan.rust"],
 	["carrier", 10, -1, "concord.carrier war.carrier monarch seneschal rust.carrier mother.concord"],
@@ -84,15 +84,15 @@ const CARDS := [
 	["salvage", 9, -1, "dredger unit.crusher unit.titan"],
 	["underdog", 6, -1, "oruun.skiff lodestar floe"],
 	["underdog", 5, -1, "hound police.bailiff hunter.headsman"],
-	["swarm", 1, -1, "vharr.frigate vharr.carrier mother.vharr harrow"],
-	["grow", 1, -1, "cantor sixth fermata unit.tanker"],
+	["swarm", 2, -1, "vharr.frigate vharr.carrier mother.vharr harrow"],
+	["grow", 2, -1, "cantor sixth fermata unit.tanker"],
 	["ties", 0, -1, "castellan"],
-	["late", 2, -1, "nightjar duskwing strix"],
-	["late", 3, -1, "nocturne cormorant"],
+	["late", 5, -1, "nightjar duskwing strix"],
+	["late", 8, -1, "nocturne cormorant"],
 ]
 ## A hull with no row of its own: the first word its role holds decides.
 const ROLE_AB := [["miner", "ore", 8], ["haul", "cargo", 6], ["freight", "cargo", 6], ["transport", "cargo", 9], ["salvag", "salvage", 6], ["smuggl", "smuggle", 6], ["interceptor", "suit", 3], ["fighter", "low", 2],
-	["bomber", "first", 6], ["gunship", "court", 2], ["carrier", "carrier", 7], ["explor", "variety", 2], ["survey", "free", 0], ["scan", "free", 0], ["battle", "few", 4], ["dreadnought", "single", 0]]
+	["bomber", "first", 6], ["gunship", "court", 2], ["carrier", "carrier", 7], ["explor", "variety", 2], ["survey", "free", 0], ["scan", "free", 0], ["battle", "few", 2], ["dreadnought", "single", 0]]
 
 const FLEETS := {"concord": ["Concord", "Aurelian Concord"], "rust": ["Clan", "Rustbanner Clans"], "vharr": ["Vharr", "Vharr Swarm"], "war": ["Company", "Your company"]}
 const CLS := {"fighter": "S", "interceptor": "S", "gunship": "S", "corvette": "S", "frigate": "M", "destroyer": "M", "repair": "M", "hauler": "M", "cruiser": "L", "battleship": "XL", "carrier": "XL", "dreadnought": "XL"}
@@ -150,7 +150,7 @@ const DECKS := {
 	"legends": ["Legends", "The ones people tell stories about.", ["id:titan. mother. fermata sixth paragon worldbreaker gyrfalcon margrave monarch leviathan bastion claymore derrick clydesdale eclipse skiff police.magistrate pirate.gallowglass vharr.cradle vharr.dreadnought rust.dreadnought concord.dreadnought cantor chorale samara arbour hunter.headsman"]],
 	"concord": ["Concord Navy", "Order, rank and a flight deck.", ["brand:Aurelian", "brand:System Security", "id:paragon palatine"]],
 	"clans": ["Clan Moot", "Raiders, salvage and thick armour.", ["brand:Rustbanner", "id:barnacle scrapjaw limpet dredger capstan trawler mace gaff"]],
-	"swarm": ["Vharr Brood", "Many mouths. Call for more.", ["brand:Vharr", "id:sixth"]],
+	"swarm": ["Vharr Brood", "Many mouths, and one hunger.", ["brand:Vharr", "id:sixth"]],
 }
 
 static var _all := {}            # id -> the card
