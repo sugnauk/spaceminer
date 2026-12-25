@@ -12,6 +12,7 @@ const CharPanels := preload("res://src/stations/char_panels.gd")
 const Refit := preload("res://src/core/refit.gd")
 const Auctions := preload("res://src/careers/auctions.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
+const Wristlink := preload("res://src/onfoot/wristlink.gd")
 
 static func who_name(who: String) -> String:
 	if who == "you":
@@ -108,6 +109,7 @@ class Lots extends CharPanels.Base:
 	func _init(game, r):
 		page = int(r.lot.get("n", 0)) if not r.lot.is_empty() else 0
 		super(game, r)
+		add_to_group(Wristlink.FULL)
 
 	func accent() -> Color:
 		return Auctions.COL
@@ -172,7 +174,7 @@ class Lots extends CharPanels.Base:
 			if who == "you":
 				line = "Yours for %s CR." % g.fmt(float(l.price))
 			elif who != "none" and who != "back":
-				line = "%s has it now, for %s CR. You may meet it out there." % [preload("res://src/ui/auction_ui.gd").who_name(who), g.fmt(float(l.price))]
+				line = "%s has it now, for %s CR. You may see it in a hangar." % [preload("res://src/ui/auction_ui.gd").who_name(who), g.fmt(float(l.price))]
 			box.add_child(plate(accent(), [Kiosk.caps(g, "Sold" if who not in ["none", "back"] else "Not sold", accent()), para(line, UI.C_TEXT)]))
 			return
 		if str(l.seller) != "you":
@@ -244,6 +246,7 @@ class Bidding extends Control:
 	var B := {}                     # buttons by name
 	var seats: Array = []           # per rival: {panel, pic, state, tell}
 	var said := ""                  # how it ended
+	var limit_back: Panel
 
 	func _init(game, r):
 		g = game
@@ -252,6 +255,7 @@ class Bidding extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		theme = Kiosk.skin(g, Auctions.COL)
 		add_to_group("pad_surface")
+		add_to_group(Wristlink.FULL)
 
 	func _ready():
 		room.hold(true)
@@ -277,6 +281,18 @@ class Bidding extends Control:
 		if name != "":
 			L[name] = l
 		return l
+
+	## A line of the lot's card, under the one before it.
+	func line(v: VBoxContainer, name: String, t: String, px: float, c: Color, bold := false):
+		var l := txt(name, t, Rect2(0, 0, 372, 0), px, c, HORIZONTAL_ALIGNMENT_LEFT, bold, true)
+		l.custom_minimum_size.x = 372.0 * k
+		l.reparent(v)
+
+	func gap(v: VBoxContainer):
+		var c := Control.new()
+		c.custom_minimum_size.y = 8.0 * k
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(c)
 
 	func plate(r: Rect2, sb: StyleBox) -> Panel:
 		var p := Panel.new()
@@ -323,21 +339,36 @@ class Bidding extends Control:
 		var l: Dictionary = A.bid.lot
 		var me := preload("res://src/ui/auction_ui.gd")
 		# the lot
-		plate(Rect2(36, 28, 420, 500), Style.panel())
+		var back := plate(Rect2(36, 28, 420, 500), Style.panel())
 		var d := Refit.paint_def(str(l.paint))
-		txt("", "LOT %d OF %d" % [int(A.bid.n) + 1, room.sale().lots.size()], Rect2(60, 44, 372, 28), 22, Style.CYAN)
-		txt("", Auctions.title(l, g.db), Rect2(60, 68, 372, 56), 42, Style.WHITE, HORIZONTAL_ALIGNMENT_LEFT, true)
-		txt("", me.made(g, l), Rect2(60, 122, 372, 32), 23, Style.DIM)
-		txt("", me.story(l), Rect2(60, 158, 372, 110), 23, Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, false, true)
+		var v := VBoxContainer.new()
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_theme_constant_override("separation", roundi(2.0 * k))
+		add_child(v)
+		v.position = Vector2(60, 42) * k
+		v.custom_minimum_size.x = 372.0 * k
+		v.size = Vector2(372.0 * k, 0)
+		v.resized.connect(func(): back.size.y = v.size.y + 32.0 * k)
+		line(v, "", "LOT %d OF %d" % [int(A.bid.n) + 1, room.sale().lots.size()], 22, Style.CYAN)
+		var nm := Auctions.title(l, g.db)
+		var big_px := 42.0
+		while big_px > 26.0 and g.ui.ui_bold.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(big_px * k)).x > 368.0 * k:
+			big_px -= 1.0
+		line(v, "", nm, big_px, Style.WHITE, true)
+		line(v, "", me.made(g, l), 23, Style.DIM)
+		line(v, "", me.story(l), 23, Style.TEXT)
+		gap(v)
 		if d.has("does"):
-			txt("", "ONLY ON THIS ONE", Rect2(60, 274, 372, 26), 20, Style.CYAN)
-			txt("", str(d.does), Rect2(60, 298, 372, 60), 23, Style.GOOD, HORIZONTAL_ALIGNMENT_LEFT, false, true)
+			line(v, "", "ONLY ON THIS ONE", 20, Style.CYAN)
+			line(v, "", str(d.does), 23, Style.GOOD)
 		else:
-			txt("", "COLOURS", Rect2(60, 274, 372, 26), 20, Style.CYAN)
-			txt("", str(["No longer mixed", "Rare", "Epic", "Legendary"][Auctions.rank(l)]), Rect2(60, 298, 372, 36), 26, Color(str(Auctions.RANK_COL[Auctions.rank(l)])), HORIZONTAL_ALIGNMENT_LEFT, true)
-		txt("seen_head", "", Rect2(60, 364, 372, 26), 20, Style.CYAN)
-		txt("seen", "", Rect2(60, 388, 372, 92), 21, Style.TEXT, HORIZONTAL_ALIGNMENT_LEFT, false, true)
-		txt("", "A new %s costs %s CR" % [str(g.db.hull(int(l.hull)).name), g.fmt(float(g.db.hull(int(l.hull)).price))], Rect2(60, 484, 372, 30), 21, Style.DIM)
+			line(v, "", "COLOURS", 20, Style.CYAN)
+			line(v, "", str(["No longer mixed", "Rare", "Epic", "Legendary"][Auctions.rank(l)]), 24, Color(str(Auctions.RANK_COL[Auctions.rank(l)])), true)
+		gap(v)
+		line(v, "seen_head", "", 20, Style.CYAN)
+		line(v, "seen", "", 21, Style.TEXT)
+		gap(v)
+		line(v, "", "A new %s costs %s CR" % [str(g.db.hull(int(l.hull)).name), g.fmt(float(g.db.hull(int(l.hull)).price))], 21, Style.DIM)
 		# the price, between the lot and what you have
 		var x0 := 480.0
 		var x1 := w - 468.0
@@ -366,8 +397,8 @@ class Bidding extends Control:
 			pic.size = face * k
 			var tx := r.position.x + face.x + 28.0
 			var tw := r.end.x - tx - 12.0
-			var nm := txt("", me.who_name(str(s.who)), Rect2(tx, r.position.y + 14, tw, 34), 27 if cw > 330.0 else 24, Style.WHITE, HORIZONTAL_ALIGNMENT_LEFT, true)
-			seats.append({"plate": pl, "pic": pic, "name": nm, "state": txt("", "", Rect2(tx, r.position.y + 46, tw, 30), 23 if cw > 330.0 else 21, Style.TEXT),
+			var called := txt("", me.who_name(str(s.who)), Rect2(tx, r.position.y + 14, tw, 34), 27 if cw > 330.0 else 24, Style.WHITE, HORIZONTAL_ALIGNMENT_LEFT, true)
+			seats.append({"plate": pl, "pic": pic, "name": called, "state": txt("", "", Rect2(tx, r.position.y + 46, tw, 30), 23 if cw > 330.0 else 21, Style.TEXT),
 				"tell": txt("", "", Rect2(tx, r.position.y + 78, tw, 96), 21 if cw > 330.0 else 20, Style.DIM, HORIZONTAL_ALIGNMENT_LEFT, false, true), "lead": false})
 		# what you can do
 		right = w - 444.0
@@ -377,7 +408,7 @@ class Bidding extends Control:
 		var y := hh - 460.0
 		big("bid", Rect2(right, y, 408, 104), _bid, true)
 		big("jump", Rect2(right, y + 118, 408, 104), _jump)
-		plate(Rect2(right, y + 234, 408, 74), Style.panel())
+		limit_back = plate(Rect2(right, y + 234, 408, 74), Style.panel())
 		txt("limit", "", Rect2(right + 74, y + 240, 260, 34), 24, Style.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		txt("limit_sub", "", Rect2(right + 74, y + 270, 260, 28), 19, Style.DIM, HORIZONTAL_ALIGNMENT_CENTER)
 		for q in [["less", "−", 8.0, -1], ["more", "+", 338.0, 1]]:
@@ -439,7 +470,7 @@ class Bidding extends Control:
 			said = "It's yours, and waiting in your hangar." + (" Mending it cost %s CR." % g.fmt(m) if m > 0.0 else " What you found in it was worth %s CR." % g.fmt(-m) if m < 0.0 else "")
 			g.audio.play("achievement", Vector2.ZERO, -4.0)
 		elif what == "sold":
-			said = "%s takes it. You may see it out there." % preload("res://src/ui/auction_ui.gd").who_name(who)
+			said = "%s takes it. You may see it in a hangar." % preload("res://src/ui/auction_ui.gd").who_name(who)
 		else:
 			said = "Nobody wanted it."
 
@@ -508,6 +539,7 @@ class Bidding extends Control:
 			if L.has(q):
 				L[q].visible = not over
 				L[q + "_sub"].visible = not over
+		limit_back.visible = not over
 		var lim := float(l.limit)
 		L.limit.text = "" if over else "Your limit: " + g.fmt(lim) if lim > 0.0 else "No limit set"
 		L.limit_sub.text = "" if over else "You can't bid past it" if lim > 0.0 else "Set one to stay sensible"

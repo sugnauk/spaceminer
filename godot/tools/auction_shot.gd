@@ -61,7 +61,10 @@ func show(v: String):
 	var room = g.exchange.node
 	if v == "door":
 		print("door at ", room.gate_point(), " hall ", room.has_hall())
-		room.player.p = room.gate_point() + Vector2(20, 24)
+		room.player.p = room.gate_point() + Vector2(20, 34)
+		if room.get("zoom_to") != null:
+			room.zoom_to = 1.2
+			room.zoom = 1.2
 		room.cam = room.player.p
 		return
 	if not room.has_method("show_lot"):
@@ -105,6 +108,8 @@ func _process(_dt: float) -> bool:
 	if frame < 9 or g.exchange.busy():
 		return false
 	since += 1
+	if at >= 0 and views[at] == "door":
+		g.exchange.node.player.p = g.exchange.node.gate_point() + Vector2(20, 34)     # not pushed along by the crowd
 	var b: Dictionary = g.auctions.bid
 	if at >= 0 and views[at] == "sold" and not b.is_empty() and not b.over:
 		for s in b.seats:
@@ -114,6 +119,8 @@ func _process(_dt: float) -> bool:
 	if at >= 0 and since < 18:
 		return false
 	if at >= 0:
+		if views[at] == "door":
+			print("door at the end, you at ", g.exchange.node.player.p)
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [out, house, views[at]])
 		print("saved ", views[at])
 	else:

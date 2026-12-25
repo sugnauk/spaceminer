@@ -1217,6 +1217,7 @@ func send_help(o: Dictionary):
 			s.scripted = true
 			s.from = "ally"          # no shipyard replacement (combat.destroy)
 			s.model = HELP_CLS[str(h[0])]
+			g.auctions.wear(s, str(h[0]))
 			k += 1
 		if not g.smoke:
 			g.notify("Ysolde Marr drops in beside you" if str(h[0]) == "marr" else "%s sent %s to fly with you" % [help_name(str(h[0])), "a ship" if int(h[1]) == 1 else "%d ships" % int(h[1])], Color("#8fe07a"))

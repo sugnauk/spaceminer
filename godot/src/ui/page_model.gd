@@ -62,7 +62,7 @@ const TABLES := {
 	# your record, by the system that keeps it (ui_career.gd RECORDS)
 	"record": {"": "vx_find_tags", "base": "vx_base_yard", "home": "vx_at_hearth", "plots": "vx_unit_excavator", "salvage": "vx_ship_limpet", "explore": "vx_junk_sat_probe",
 		"merc": "vx_war_gunship", "outlaws": "vx_pirate_grapnel", "gevents": "vx_war_battleship", "wranks": "vx_find_tags", "finale": "vx_vharr_capital", "roles": "vx_sf_pod_on",
-		"crafting": "vx_at_workbench", "travel_events": "vx_sf_buoy", "flagship": "vx_war_dreadnought"},
+		"crafting": "vx_at_workbench", "travel_events": "vx_sf_buoy", "flagship": "vx_war_dreadnought", "auctions": "vx_au_paddle_hot"},
 	# other cards: hired help, money, storage
 	"misc": {"": "vx_int_crew_seat", "wing": "vx_war_interceptor", "hauler": "vx_unit_hauler", "rental": "vx_ship_tern", "freighter": "vx_unit_freighter", "power": "vx_struct_power", "storage": "vx_int_rack",
 		"coin": "vx_find_cr", "port": "vx_struct_tradeport", "vharr": "vx_vharr_capital", "relic": "vx_sf_relic"},

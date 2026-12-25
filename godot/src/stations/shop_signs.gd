@@ -48,8 +48,8 @@ func build():
 		if room.zone_open(z) and room.zone_floor(z) >= 0:
 			_shop(z)
 	if room.has_hall():
-		var over := 62.0 if room.house() == "" else 50.0
-		add(room.hall_name(), room.gate_point() - Vector2(0, 1.4 * room.T), room.floor_z(room.gate_point()) + over * V, 0)
+		var over := 62.0 if room.house() == "" else 28.0 if room.den else 50.0      # low in the den: its view ends at the wall
+		add(room.hall_name(), room.gate_point() - Vector2(0, (0.75 if room.den and room.house() != "" else 1.4) * room.T), room.floor_z(room.gate_point()) + over * V, 0)
 	if room.quarter != null:
 		for s in room.quarter.signs:
 			add(s[0], s[1], s[2], room.quarter.f)

@@ -250,7 +250,7 @@ func begin(h: String, n: int) -> bool:
 		return false
 	var l: Dictionary = c.lots[n]
 	var brand := str(g.db.hull(int(l.hull)).brand)
-	var three: Array = (HOUSES[h].rivals as Array).filter(func(k): return k != str(l.seller) and (g.people == null or int(g.people.rec(k).get("gen", 0)) == 0) and not (k == "marr" and g.story.flag("marr_dead")))
+	var three: Array = (HOUSES[h].rivals as Array).filter(func(k): return k != str(l.seller) and about(k))
 	var r := RandomNumberGenerator.new()
 	r.seed = hash([int(st().seed), h, int(c.n), n])
 	three.sort_custom(func(a, b): return hash([r.seed, a]) < hash([r.seed, b]))
@@ -478,12 +478,33 @@ func _paid(l: Dictionary):
 func flown_by(who: String) -> Dictionary:
 	return st().flown.get(who, {})
 
-## Its model: a one-off's own, else the hull as built.
-func model_by(who: String) -> String:
+## A rival who may be docked at a station now, in the ship they won:
+## {who, hull, paint, name}, or {}. fits: which hulls the bay takes. Likelier
+## where ships are auctioned.
+func guest(wi: int, fits: Callable) -> Dictionary:
+	if rng.randf() > (0.6 if house_at(g.db.system_of(wi)) != "" else 0.2):
+		return {}
+	var out: Array = []
+	for who in st().flown:
+		var f: Dictionary = st().flown[who]
+		if about(who) and fits.call(int(f.hull)):
+			out.append({"who": who, "hull": int(f.hull), "paint": str(f.paint), "name": "%s's %s" % [str(RIVALS[who].name), title(f, g.db)]})
+	return out[rng.randi() % out.size()] if not out.is_empty() else {}
+
+## Still alive, and nobody has taken their place.
+func about(who: String) -> bool:
+	return RIVALS.has(who) and (g.people == null or int(g.people.rec(who).get("gen", 0)) == 0) and not (who == "marr" and g.story.flag("marr_dead"))
+
+## A rival who flies with you comes in what they won, if it is no freighter.
+func wear(s: Dictionary, who: String):
 	var f := flown_by(who)
-	if f.is_empty():
-		return ""
-	return str(Refit.paint_def(str(f.paint)).get("model", "vx_ship_" + str(g.db.hull(int(f.hull)).key)))
+	if f.is_empty() or not str(g.db.hull(int(f.hull)).cls) in ["S", "M"]:
+		return
+	s.model = "vx_ship_" + str(g.db.hull(int(f.hull)).key)
+	s.sc = g.traffic.scale_of(str(s.model))
+	if str(f.paint) != "":
+		s.coat = str(f.paint)
+		s.coat_hull = int(f.hull)
 
 ## No Name's hidden hold: units, once its code is found.
 func secret_hold() -> int:

@@ -53,7 +53,10 @@ func setup(game, o := {}):
 	STAIRS = []
 	STAGE_LIFTS = []
 	LIFT_P = Vector2(OUT.x / T, OUT.y / T + 1.6)
-	zoom_min = 0.9
+	zoom_min = 0.7
+	if g.touch:
+		zoom = 0.95                  # a small screen steps back, to see the ship
+		zoom_to = zoom
 	g.auctions.finish()              # a sale you left in the middle of is off
 	super(game, o)
 	holo_group.visible = false
@@ -328,7 +331,7 @@ func open_modal(m):
 
 func focus() -> Vector2:
 	if not held:
-		return super()
+		return super().lerp(lot_p(), 0.3)      # the ship stays in sight as you walk
 	var vs := get_viewport_rect().size
 	return lot_p() + Vector2(vs.x * side * 0.5 / zoom, 8.0 if side > 0.0 else 22.0)
 
@@ -336,6 +339,10 @@ func clamp_cam(hw: float, hh: float):
 	if held:
 		return
 	super(hw, hh)
+	# the whole room fits a wide screen; a little more wall, for the board
+	if hw * 2.0 > W * T - 120.0:
+		cam.x = W * T * 0.5
+	cam.y = minf(cam.y, maxf(H * T - hh + (44.0 if g.touch else 14.0), hh - 100.0))
 
 func _process(dt: float):
 	if g == null:
@@ -514,14 +521,14 @@ func draw_fx(ci: CanvasItem):
 	var bw := 204.0
 	var hot := Color("#ff6a48") if rough else Color("#ffd25a")
 	var ink := Color("#dfe8f0")
-	ci.draw_string(font, Vector2(-bw / 2, -hw(76.0)), "LOT %d OF %d" % [int(lot.n) + 1, sl.lots.size()], HORIZONTAL_ALIGNMENT_LEFT, bw, 11, ink)
+	ci.draw_string(font, Vector2(-bw / 2, -hw(72.0)), "LOT %d OF %d" % [int(lot.n) + 1, sl.lots.size()], HORIZONTAL_ALIGNMENT_LEFT, bw, 11, ink)
 	var who := str(bid.lead) if live else str(l.to)
-	ci.draw_string(font, Vector2(-bw / 2, -hw(76.0)), AuctionUI.who_name(who).to_upper() if who != "" else "", HORIZONTAL_ALIGNMENT_RIGHT, bw, 11, Color("#6fe0ff"))
+	ci.draw_string(font, Vector2(-bw / 2, -hw(72.0)), AuctionUI.who_name(who).to_upper() if who != "" else "", HORIZONTAL_ALIGNMENT_RIGHT, bw, 11, Color("#6fe0ff"))
 	var nm: String = g.auctions.title(l, g.db).to_upper()
-	var px := 21
+	var px := 18
 	while px > 11 and font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > bw:
 		px -= 1
-	ci.draw_string(font, Vector2(-bw / 2, -hw(49.0)), nm, HORIZONTAL_ALIGNMENT_CENTER, bw, px, ink)
+	ci.draw_string(font, Vector2(-bw / 2, -hw(45.0)), nm, HORIZONTAL_ALIGNMENT_CENTER, bw, px, ink)
 	var line: String = "SOLD" if str(l.to) not in ["", "none", "back"] else "NOT SOLD" if str(l.to) != "" else g.fmt(float(bid.price) if live else g.auctions.open_price(l)) + " CR"
-	ci.draw_string(font, Vector2(-bw / 2, -hw(15.0)), line, HORIZONTAL_ALIGNMENT_CENTER, bw, 30, Color(hot, 0.7 + 0.3 * absf(sin(t * 6.0))) if live and call_t < 0.5 else hot)
+	ci.draw_string(font, Vector2(-bw / 2, -hw(13.0)), line, HORIZONTAL_ALIGNMENT_CENTER, bw, 28, Color(hot, 0.7 + 0.3 * absf(sin(t * 6.0))) if live and call_t < 0.5 else hot)
 	ci.draw_set_transform(Vector2.ZERO)

@@ -59,7 +59,6 @@ vec3 ship_pattern(int pat, sampler2D inks, int li, vec3 at, vec3 box, bool trim,
 		float n = min(abs(pat_noise(at / 30.0) - 0.5), abs(pat_noise(at / 34.0 + 40.0) - 0.47) * 1.3);
 		return n < 0.022 * max(1.0, wide * 0.7) ? pat_ink(inks, li, 2) : own;
 	}
-
 	if (pat == 9) {                             // a cloud, with stars
 		if (grain > 0.494) return vec3(1.0);
 		float n = pat_noise(at / 30.0) * 0.8 + pat_noise(at / 12.0) * 0.2 + grain * 0.06;
