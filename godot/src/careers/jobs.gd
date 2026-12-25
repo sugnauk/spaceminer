@@ -43,7 +43,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep", "bells", "choir", "hush", "tune", "sow", "rounds", "herd", "blight", "freight", "cradle", "pitch", "verse", "iron", "feed", "proof", "attune", "vigil", "fguests", "ffetch", "flights", "farrive"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep", "bells", "choir", "hush", "tune", "sow", "rounds", "herd", "blight", "freight", "cradle", "pitch", "verse", "iron", "feed", "proof", "attune", "vigil", "shadow", "fguests", "ffetch", "flights", "farrive"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -72,7 +72,7 @@ const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clear
 	"bells": "Glass bells", "choir": "Singing escort", "hush": "A ship gone silent", "tune": "Lane chimes",
 	"sow": "Sowing run", "rounds": "Healer's rounds", "herd": "Runaway seed pods", "blight": "Blight on the garden", "freight": "Freight charter",
 	"cradle": "The heart", "pitch": "The tuning", "verse": "The first song", "iron": "Old iron", "feed": "Feeding it", "proof": "Sea trial",
-	"attune": "Out of tune", "vigil": "The last line",
+	"shadow": "Shadowing", "attune": "Out of tune", "vigil": "The last line",
 	"fguests": "Festival guests", "ffetch": "Festival cargo", "flights": "Festival lights", "farrive": "Festival arrivals"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
@@ -82,7 +82,7 @@ const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.
 	"bells": 4.5, "choir": 6.0, "hush": 6.5, "tune": 6.0,
 	"sow": 4.5, "rounds": 6.0, "herd": 6.0, "blight": 5.0, "freight": 6.0,
 	"cradle": 6.0, "pitch": 6.0, "verse": 6.5, "iron": 6.5, "feed": 6.5, "proof": 6.0,
-	"attune": 5.0, "vigil": 6.0,
+	"attune": 5.0, "vigil": 6.0, "shadow": 5.0,
 	"fguests": 5.0, "ffetch": 5.0, "flights": 4.0, "farrive": 6.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
@@ -91,6 +91,7 @@ const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 
 ## stopped dead whenever you turned to chase a raider, so the convoy moves
 ## at twice the speed under fire, makes way faster when the coast is clear
 ## and keeps going while you fight within 1.4 km.
+const LONE_TOUGH := 2.2        # a ship on its own takes more than one of a string of freighters
 const CONVOY_SPEED := 0.7      # times a frigate's speed (0.35 before v0.86)
 const CONVOY_FAR := 1.6        # v0.68: clear of raiders and far from the site, the convoy makes way (1.0 before v0.86)
 const CONVOY_FAR_D := 2000.0
@@ -558,6 +559,8 @@ func progress_of(o: Dictionary) -> float:
 			return g.jjobs.progress(o)
 		"attune", "vigil":
 			return g.kjobs.progress(o)
+		"shadow":
+			return g.mjobs.progress(o)
 		"fguests", "ffetch", "flights", "farrive":
 			return g.fjobs.progress(o)
 		"supply", "scout", "warbase", "muster":
@@ -706,6 +709,8 @@ func target(o: Dictionary) -> Dictionary:
 			return g.jjobs.target(o)
 		"attune", "vigil":
 			return g.kjobs.target(o)
+		"shadow":
+			return g.mjobs.target(o)
 		"fguests", "ffetch", "flights", "farrive":
 			return g.fjobs.target(o)
 		"supply", "scout", "warbase", "muster":
@@ -747,7 +752,7 @@ func target(o: Dictionary) -> Dictionary:
 			return {"planet": wi, "p": o.site, "label": "PRIZE ROCK: " + nm}
 		"salvage":
 			if o.has("sweep"):
-				return {"planet": wi, "p": g.junk.job_next(o), "label": "DEBRIS: %d LEFT" % g.junk.job_left(o).size()}
+				return {"planet": wi, "p": g.junk.job_next(o), "label": "%s: %d LEFT" % [str(o.get("label", "DEBRIS")), g.junk.job_left(o).size()]}
 			return {"planet": wi, "p": o.site, "label": str(o.get("label", "SALVAGE"))}
 		"prospect":
 			return {"planet": wi, "p": o.site, "label": "PROSPECT"}
@@ -768,7 +773,9 @@ func target(o: Dictionary) -> Dictionary:
 		"convoy":
 			var ships := convoy(o)
 			if ships.is_empty():
-				return {"planet": wi, "p": CONVOY_START, "label": "CONVOY: FORMING UP"}
+				return {"planet": wi, "p": convoy_ends(o)[0], "label": str(o.lone.word) if o.has("lone") else "CONVOY: FORMING UP"}
+			if o.has("lone"):
+				return {"planet": wi, "p": ships[0].p, "label": str(o.lone.word)}
 			return {"planet": wi, "p": convoy_centre(ships), "label": "CONVOY: %d/%d SHIPS" % [ships.size() + int(o.got), int(o.n)]}
 		"blockade":
 			return {"planet": wi, "p": o.site, "label": "BESIEGED OUTPOST"}
@@ -836,6 +843,8 @@ func on_abandon(o: Dictionary):
 		g.jjobs.cleanup(o)
 	if g.kjobs.mine(o):
 		g.kjobs.cleanup(o)
+	if g.mjobs.mine(o):
+		g.mjobs.cleanup(o)
 	if g.fjobs.mine(o):
 		g.fjobs.cleanup(o)
 	if g.wjobs.mine(o):
@@ -914,6 +923,8 @@ func spawn_jumper(o: Dictionary):
 		s.captain = str(o.target)
 		s.goods = {"parts": 6}
 		s.outlaw = true
+	if o.has("model"):               # a ship of a known make (crew_tales_own.gd)
+		s.model = str(o.model)
 	if cj:
 		s.aggro = true
 		s.licensed = true
@@ -1055,6 +1066,8 @@ func step(wi: int, pos: Vector2, dt: float):
 				g.jjobs.step(o, wi, pos, dt)
 			"attune", "vigil":
 				g.kjobs.step(o, wi, pos, dt)
+			"shadow":
+				g.mjobs.step(o, wi, pos, dt)
 			"fguests", "ffetch", "flights", "farrive":
 				g.fjobs.step(o, wi, pos, dt)
 			"supply", "scout", "warbase", "muster":
@@ -1254,6 +1267,11 @@ func convoy(o: Dictionary) -> Array:
 			out.append(x)
 	return out
 
+## Where a convoy sets off and where it is going: out from the station, but a ship
+## somebody is bringing home flies the other way.
+func convoy_ends(o: Dictionary) -> Array:
+	return [o.site, CONVOY_START] if o.has("lone") else [CONVOY_START, o.site]
+
 func convoy_centre(ships: Array) -> Vector2:
 	var c := Vector2.ZERO
 	for x in ships:
@@ -1264,33 +1282,37 @@ func convoy_centre(ships: Array) -> Vector2:
 func convoy_progress(o: Dictionary) -> float:
 	var ships := convoy(o)
 	var total: float = CONVOY_START.distance_to(o.site)
+	var to: Vector2 = convoy_ends(o)[1]
 	var best := 0.0
 	for x in ships:
-		best = maxf(best, 1.0 - x.p.distance_to(o.site) / maxf(1.0, total))
+		best = maxf(best, 1.0 - x.p.distance_to(to) / maxf(1.0, total))
 	return clampf(best, 0.0, 1.0)
 
 func spawn_convoy(o: Dictionary):
 	var wi := int(o.planet)
 	var n := int(o.n)
 	for k in range(n):
-		var x: Dictionary = g.combat.spawn(wi, "concord", "frigate", CONVOY_START + Vector2(k * 50.0 - (n - 1) * 25.0, 20.0 * (k % 2)))
+		var x: Dictionary = g.combat.spawn(wi, "concord", "frigate", (convoy_ends(o)[0] as Vector2) + Vector2(k * 50.0 - (n - 1) * 25.0, 20.0 * (k % 2)))
 		x.scripted = true
 		x.convoy = true
 		x.cjob = int(o.id)
-		x.dest = o.site
-		if str(o.get("faction", "")) == "vharr":
+		x.dest = convoy_ends(o)[1]
+		if o.has("lone"):            # one ship with a name of its own (crew_tales_own.gd)
+			x.merge({"model": str(o.lone.model), "name": str(o.lone.name), "tough": LONE_TOUGH}, true)
+			x.hp = g.combat.hp_cap(x)
+		elif str(o.get("faction", "")) == "vharr":
 			x.model = "vx_vharr_hauler"
 		else:
 			g.casting.dress(x, g.casting.ship("freight", ["M", "L"], [int(o.id), k]))
 	o.spawned = true
 	if wi == int(g.S.current) and not g.smoke:
-		g.notify("Convoy formed up off the station: stay close and it moves", Color("#8fe07a"))
+		g.notify("Convoy formed up off the station: stay close and it moves" if not o.has("lone") else "%s is under way. Stay close and she keeps moving" % str(o.lone.name), Color("#8fe07a"))
 
 func spawn_convoy_wave(o: Dictionary, ships: Array):
 	var wi := int(o.planet)
 	o.wave = int(o.wave) + 1
 	var c := convoy_centre(ships)
-	var ahead: Vector2 = (o.site - c).normalized()
+	var ahead: Vector2 = ((convoy_ends(o)[1] as Vector2) - c).normalized()
 	var tier := int(o.get("tier", 0))
 	# pirates, unless a conflict or story says whose raiders they are
 	var fac := "rust"
@@ -1305,7 +1327,7 @@ func spawn_convoy_wave(o: Dictionary, ships: Array):
 		r.home = p
 		r.prey = int(ships[randi() % ships.size()].id)
 	if wi == int(g.S.current):
-		g.combat.alert("Raiders closing on the convoy (wave %d of %d)" % [int(o.wave), int(o.waves)], Color("#ff6a5a"))
+		g.combat.alert(("Pirates closing on her (wave" if o.has("lone") else "Raiders closing on the convoy (wave") + " %d of %d)" % [int(o.wave), int(o.waves)], Color("#ff6a5a"))
 
 func step_convoy(o: Dictionary, wi: int, dt: float):
 	send_help(o)
@@ -1314,6 +1336,7 @@ func step_convoy(o: Dictionary, wi: int, dt: float):
 		return
 	var w: Dictionary = g.S.worlds[wi]
 	var ships := convoy(o)
+	var to: Vector2 = convoy_ends(o)[1]
 	if not ships.is_empty():
 		var cc := convoy_centre(ships)
 		var with_you: bool = g.S.player.distance_to(cc) < CONVOY_WAIT
@@ -1322,11 +1345,11 @@ func step_convoy(o: Dictionary, wi: int, dt: float):
 			if str(r.get("fac", "")) == "rust" and not r.get("disabled", false) and (r.p as Vector2).distance_to(cc) < 1500.0:
 				calm = false
 				break
-		var sp := CONVOY_FAR if calm and cc.distance_to(o.site) > CONVOY_FAR_D else CONVOY_SPEED
+		var sp := CONVOY_FAR if calm and cc.distance_to(to) > CONVOY_FAR_D else CONVOY_SPEED
 		for x in ships:
 			if with_you and not x.get("disabled", false):
-				g.combat.fly(x, o.site, dt, sp)
-			if x.p.distance_to(o.site) < 60.0:
+				g.combat.fly(x, to, dt, sp)
+			if x.p.distance_to(to) < 60.0:
 				w.warships.erase(x)
 				o.got = int(o.got) + 1
 		ships = convoy(o)
@@ -1336,7 +1359,7 @@ func step_convoy(o: Dictionary, wi: int, dt: float):
 		if int(o.got) >= int(o.need):
 			g.economy.complete(o)
 		else:
-			fail(o, "only %d of %d freighters got through" % [int(o.got), int(o.n)] if int(o.got) > 0 else "the convoy was destroyed")
+			fail(o, "only %d of %d freighters got through" % [int(o.got), int(o.n)] if int(o.got) > 0 else "the convoy was destroyed" if not o.has("lone") else "%s is crippled" % str(o.lone.name))
 
 # ------------------------------------------------------ blockades (v0.47)
 
@@ -1511,6 +1534,9 @@ func draw(d, wi: int):
 		if g.jjobs.mine(o) and o.get("spawned", false):
 			if int(o.planet) == wi:
 				g.jjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
+			continue
+		if g.mjobs.mine(o) and o.get("spawned", false):
+			g.mjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
 			continue
 		if g.kjobs.mine(o) and o.get("spawned", false):
 			if int(o.planet) == wi:

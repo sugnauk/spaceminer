@@ -458,6 +458,7 @@ func _pick_up(c: Dictionary):
 func step(dt: float, docked: bool):
 	if list().is_empty() and (st().met as Dictionary).is_empty():
 		st().clock = float(st().clock) + dt
+		g.bonds.deeds.step()
 		return
 	tick += dt
 	if tick < 0.25:
