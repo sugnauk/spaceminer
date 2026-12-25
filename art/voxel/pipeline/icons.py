@@ -698,14 +698,138 @@ def trophy():
     return [vox("vx_decor_trophy", tint=["gold", "gold2"])]
 
 
+def pick():
+    """A pickaxe: the mining trigger."""
+    b = B()
+    b.bar((-10, 0, -11), (3.4, 0, 2.6), 1.6, "wood_warm").bar((-10.6, 0, -11.6), (-7, 0, -8), 2.1, "gunmetal")
+    r = np.hypot(X + 9, Z + 9)
+    a = np.degrees(np.arctan2(Z + 9, X + 9))
+    b.fill((np.abs(r - 18) < 3.0 * np.clip(1 - np.abs(a - 45) / 50, 0, 1) + 0.3) & (np.abs(Y) < 2.4) & (np.abs(a - 45) < 47), "orange")
+    return b.fill((np.abs(r - 18) < 3.4) & (np.abs(Y) < 3) & (np.abs(a - 45) < 8), "steel2")
+
+
+def missile():
+    b = B()
+    b.cyl((0, 0, -1), 3.4, 15, "z", "white").cyl((0, 0, 9), 3.4, 6, "z", "orange", 0.7).cyl((0, 0, 1.6), 3.7, 1.8, "z", "gunmetal")
+    for a, c in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+        for k in range(12):
+            w = 7.4 - max(0, k - 5) * 0.62
+            b.box(min(a * 3, a * w) - 0.7 * abs(c), max(a * 3, a * w) + 0.7 * abs(c), min(c * 3, c * w) - 0.7 * abs(a), max(c * 3, c * w) + 0.7 * abs(a), -9.5 + k * 0.5, -8.9 + k * 0.5, "orange")
+    b.cyl((0, 0, -9.4), 2.2, 2, "z", "gunmetal").cyl((0, 0, -12), 0.6, 4, "z", "lamp_amber", 2)
+    return b.spin(-38)
+
+
+def flare():
+    """Three decoys burning away on their smoke."""
+    b = B()
+    for a, r in ((-50, 11), (0, 13), (50, 11)):
+        x, z = math.sin(math.radians(a)), math.cos(math.radians(a))
+        b.bar((x * 1.5, 0, z * 1.5 - 7), (x * (r - 2), 0, z * (r - 2) - 5), 0.7, "orange", 1.9)
+        b.ball((x * r, 0, z * r - 5), 3.4, "orange").ball((x * r, -1.4, z * r - 5), 2.7, "white")
+    return b.box(-5, 5, -3.5, 3.5, -12.5, -6.5, "gunmetal", 1).box(-3.4, 3.4, -4, 0, -10.4, -8.6, "steel2")
+
+
+def boost():
+    """An engine bell with its flame."""
+    b = B()
+    f = [(-6, 1), (6, 1), (5.4, -4), (3, -9), (0, -13.5), (-3, -9), (-5.4, -4)]
+    b.face(f, -2.4, 2.4, "engine", 1)
+    b.cyl((0, 0, 9.5), 5.6, 7, "z", "gunmetal2", 3.8).cyl((0, 0, 4), 8, 5, "z", "steel2", 5.6)
+    return b.cyl((0, 0, 7.4), 6.2, 1.8, "z", "orange", 5.8).spin(-38)
+
+
+def roll():
+    """A tumble: an arrow turning round on itself."""
+    b = B().ring((0, 0, 0), 9, 2.2, "y", "orange", (75, 360))
+    b.face([(8.4, 8.5), (0.5, 13.8), (0.5, 3.6)][::-1], -2.6, 2.6, "orange")
+    return b.ball((0, 0, 0), 3.4, "white")
+
+
+def fist():
+    b = B()
+    b.box(-8, 7, -4.5, 5, -5, 6, "gunmetal2", 2)
+    for k in range(4):
+        b.box(-8.4 + k * 3.8, -4.9 + k * 3.8, -6.6, 0, -1.5, 7, "orange", 1.4)
+    b.box(-6, 5, -7.6, -3, -4.6, -1, "steel2", 1.5)
+    return b.box(-5.6, 5, -3.6, 4.2, -12.5, -5.5, "gunmetal").box(-6.4, 5.8, -4.4, 5, -9, -6.6, "orange", 0.6)
+
+
+def hand():
+    """An open glove: use what is in front of you."""
+    b = B()
+    b.box(-6, 6, -2.6, 2.6, -6.5, 3.5, "orange", 2)
+    for k, z in enumerate((9.5, 12.6, 11.6, 8.4)):
+        b.bar((-4.6 + k * 3.05, 0, 1), (-5.2 + k * 3.5, 0, z - 1.3), 1.45, "orange")
+    b.bar((-4.6, 0, -4), (-10.6, 0, 1.6), 1.7, "orange")
+    b.box(-3.6, 3.6, -3.4, 0, -4, 1.2, "white", 1)
+    return b.box(-5.4, 5.4, -3.2, 3.2, -12.5, -6.6, "gunmetal", 0.8).box(-5.8, 5.8, -3.6, 3.6, -8.6, -7.2, "steel2", 0.4)
+
+
+def wrist():
+    """The Wristlink: a screen on a cuff."""
+    b = B()
+    b.box(-5.5, 5.5, -1, 5, -13, 13, "gunmetal", 1.4)
+    for z in (-11, -8.6, 8.6, 11):
+        b.box(-4, 4, -1.8, 0, z - 0.5, z + 0.5, "steel2")
+    b.box(-9.5, 9.5, -3.6, 2.4, -7.5, 7.5, "orange", 1.4).box(-7.6, 7.6, -4.6, 0, -5.6, 5.6, "dark").box(-6, 6, -5.2, -3, -4.2, 4.2, "cyan")
+    return b.box(-4.6, 1, -5.8, -3, 1, 2.4, "white").box(-4.6, 4.4, -5.8, -3, -1.6, -0.2, "white")
+
+
+def bolt():
+    return B().face([(3, 13), (-8, -1.5), (-1.2, -1.5), (-4, -13), (8, 2.8), (1.2, 2.8), (6.6, 13)], -2.8, 2.8, "orange", 2)
+
+
+def burst():
+    """A blast: a hot core throwing out shards."""
+    b = B().face(star(8, 13.5, 6.6), -1.6, 2.4, "orange", 1)
+    return b.face(star(8, 8.4, 4.6, 112.5), -3.4, 0, "white", 1).ball((0, -3.4, 0), 2.4, "lamp_amber")
+
+
+def dash():
+    b = B()
+    for k in range(3):
+        x = -10 + k * 7
+        b.face([(x, 10.5), (x + 4.6, 10.5), (x + 11.6, 0), (x + 4.6, -10.5), (x, -10.5), (x + 6.6, 0)], -2.2, 2.2, "orange" if k else "steel2", 1)
+    return b
+
+
+def mine():
+    """A proximity mine with its horns."""
+    b = B().ball((0, 0, 0), 7.6, "gunmetal2").fill((np.abs(Z) < 1.6) & (X ** 2 + Y ** 2 + Z ** 2 < 66), "orange")
+    for x, y, z in ((0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0.7, 0, 0.7), (-0.7, 0, 0.7), (0.7, 0, -0.7), (-0.7, 0, -0.7)):
+        b.bar((x * 7, y * 7, z * 7), (x * 11, y * 11, z * 11), 1.2, "steel").ball((x * 11.8, y * 11.8, z * 11.8), 1.8, "orange")
+    return b.ball((0, -7, 3.6), 1.9, "red_glow")
+
+
+def drone():
+    b = B().box(-5, 5, -5, 5, -3, 4, "gunmetal2", 2).box(-3, 3, -6, 0, -1.6, 2, "dark", 0.6).ball((0, -5.4, 0.2), 1.6, "cyan")
+    for s in (-1, 1):
+        b.bar((s * 4, 0, 1), (s * 10, 0, 3), 1, "steel").cyl((s * 10, 0, 3.4), 3.6, 5, "z", "orange").cyl((s * 10, 0, 3.4), 2.4, 5.6, "z", "dark")
+        b.cyl((s * 10, 0, -1.4), 0.8, 4.6, "z", "lamp_amber", 2.2)
+    return b.bar((2.6, 0, 3), (4.4, 0, 9.6), 0.5, "steel").ball((4.4, 0, 9.8), 1.1, "orange")
+
+
+def ghost():
+    """Half a ship: the cloak."""
+    g = V.read_vox(os.path.join(V.SOURCE, "vx_ship_sparrow.vox"))
+    x, y, z = np.indices(g.shape)
+    on = g > 0
+    far = y > g.shape[1] * 0.5
+    g[on & far & ((x + y + z) % 3 != 0)] = 0
+    g[(g > 0) & far] = M["orange"]
+    return [dict(g=g, rot=(0, 0, 128))]
+
+
 NAMES = ["ship", "fleet", "industry", "research", "factions", "galaxy", "exchange", "records", "menu", "race", "jobs", "alert",
          "overlay", "home", "map", "inventory", "corp", "craft", "combat", "onfoot", "salvage", "backroom", "rescue", "gun",
          "armour", "helmet", "legs", "backpack", "food", "medpen", "grenade", "mag", "crate", "gem", "ore", "module",
          "coin", "hide", "horn", "meat", "drop", "cloud", "leaf", "canister", "ingot", "gear", "cloth", "chip",
-         "shield", "people", "news", "law", "play", "save", "power", "trophy", "cuffs", "badge", "scan", "cell"]
+         "shield", "people", "news", "law", "play", "save", "power", "trophy", "cuffs", "badge", "scan", "cell",
+         "pick", "missile", "flare", "boost", "roll", "fist", "hand", "wrist", "bolt", "burst", "dash", "mine", "drone", "ghost"]
 VIEW = {"galaxy": (52, -20), "map": (34, -24), "ship": (48, 0), "fleet": (48, 0), "gun": (14, -16), "salvage": (14, -14),
         "onfoot": (14, -20), "armour": (14, -20), "helmet": (14, -28), "people": (12, -22), "combat": (14, -24), "overlay": (14, -24),
-        "ore": (28, -24), "crate": (30, -30), "inventory": (30, -30), "gem": (24, -14)}
+        "ore": (28, -24), "crate": (30, -30), "inventory": (30, -30), "gem": (24, -14),
+        "ghost": (48, 0), "roll": (14, -20), "dash": (14, -20), "bolt": (14, -24), "burst": (14, -20), "hand": (14, -18), "fist": (16, -20)}
 
 
 # ----------------------------------------------------------------- render
@@ -804,7 +928,9 @@ def main():
     im = Image.open(path).convert("RGBA") if os.path.exists(path) and len(want) < len(NAMES) else Image.new("RGBA", size, (0, 0, 0, 0))
     if im.size != size:
         im2 = Image.new("RGBA", size, (0, 0, 0, 0))
-        im2.paste(im, (0, 0))
+        old = im.height // 2                 # new rows: the tint cells move down
+        im2.paste(im.crop((0, 0, im.width, old)), (0, 0))
+        im2.paste(im.crop((0, old, im.width, im.height)), (0, rows * CELL))
         im = im2
     for n in want:
         k = NAMES.index(n)

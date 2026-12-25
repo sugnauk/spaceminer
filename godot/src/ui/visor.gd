@@ -18,6 +18,7 @@ class Gauges extends Control:
 	var v := {"shield": 0.0, "hull": 1.0, "energy": 1.0, "heat": 0.0}
 	var t := {"shield": "", "hull": "", "energy": "", "heat": ""}
 	var warn := {"shield": false, "hull": false, "energy": false, "heat": false}
+	var tiles := true         # off on touch: the abilities are buttons there
 	var abil: Array = []      # abilities.gd hud_slots()
 	var ult := {}             # ultimates.gd hud(): the war charge
 	var combo := {}           # abilities.gd hud_combo(): {n, max, t, pop}
@@ -67,9 +68,11 @@ class Gauges extends Control:
 			draw_string(font, Vector2(-60.0, -r - 16.0), mode, HORIZONTAL_ALIGNMENT_CENTER, 120.0, fsize - 2, Style.DIM)
 		# ship abilities under the ship: a tile per key with a cooldown sweep
 		var bw := 34.0
+		if not tiles:
+			bw = 0.0
 		var gap := 8.0
 		var x0 := -(abil.size() * bw + (abil.size() - 1) * gap) * 0.5
-		for i in range(abil.size()):
+		for i in range(abil.size() if tiles else 0):
 			var a: Dictionary = abil[i]
 			var rc := Rect2(x0 + i * (bw + gap), r + 14.0, bw, bw)
 			var col: Color = a.col

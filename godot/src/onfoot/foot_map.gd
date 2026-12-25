@@ -11,6 +11,7 @@ extends CanvasLayer
 const AreaMap := preload("res://src/ui/area_map_ui.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const SIDE := 190.0
+const TOUCH_K := 0.62           # its size on touch
 const SPAN := 820.0             # world units across the minimap
 
 var g
@@ -64,6 +65,10 @@ func _process(_dt: float):
 	view.size = Vector2(SIDE, SIDE + 58.0)
 	# above the weapon card / Wristlink chip in the bottom-right corner
 	view.position = Vector2(vs.x - (SIDE + 16.0) * s, vs.y - (SIDE + 58.0 + 112.0) * s)
+	if g.touch:       # small, in the top corner, where the radar is in flight
+		view.scale = Vector2.ONE * s * TOUCH_K
+		view.size.y = SIDE + 20.0
+		view.position = Vector2(vs.x - (SIDE * TOUCH_K + 8.0) * s, 4.0 * s)
 	view.follow()
 	view.queue_redraw()
 
@@ -118,7 +123,8 @@ class MiniView extends Control:
 		# header: where you are
 		var title := str(f.name) if (info.floors as Array).size() > 1 else str(info.title)
 		draw_string(font, Vector2(2, 13), title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, SIDE - 4, fsz, Color(0.34, 0.85, 1.0))
-		draw_string(font, Vector2(2, 13), g.controls.prompt("win_map"), HORIZONTAL_ALIGNMENT_RIGHT, SIDE - 4, fsz - 1, Color(0.55, 0.6, 0.66))
+		if not g.touch:
+			draw_string(font, Vector2(2, 13), g.controls.prompt("win_map"), HORIZONTAL_ALIGNMENT_RIGHT, SIDE - 4, fsz - 1, Color(0.55, 0.6, 0.66))
 		var span: float = float(info.get("span", SPAN))
 		var me: Vector2 = info.player
 		var view := Rect2(me - Vector2(span, span) * 0.5, Vector2(span, span))
@@ -145,6 +151,8 @@ class MiniView extends Control:
 			draw_line(corner, corner + Vector2(bl * sx, 0), bc, 2.0)
 			draw_line(corner, corner + Vector2(0, bl * sy), bc, 2.0)
 		# directions: where to, then how
+		if gd.is_empty() and g.touch:
+			return
 		var y := box.end.y + 4.0
 		draw_rect(Rect2(0, y, SIDE, 36), Color(0.02, 0.035, 0.06, 0.8))
 		if gd.is_empty():

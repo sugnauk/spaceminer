@@ -1,42 +1,44 @@
 extends Control
 ## Landscape touch controls. One control tracks every finger itself, because
 ## Godot only turns the first finger into mouse input: you can steer with one
-## thumb while holding MINE or BOOST with the other.
+## thumb while holding FIRE or BOOST with the other.
 ##
 ## Left half:   floating analogue stick (appears where the thumb lands).
-## Right side:  MINE, BOOST, DROP (unload) are held; HOME and the small
-##              buttons under the minimap are tapped. A gold USE button
-##              (v0.58) appears when there is something to dock at, land
-##              on or board: the interact key (src/flight/interact.gd).
+## Right side:  the trigger in the corner with the rest round it, only what you
+##              can use now: a hostile close by (fighting()) brings missiles
+##              and flares out in place of SCAN and UNLOAD. Drag off FIRE to
+##              aim by hand; held still, the guns pick their own target.
+## Gold bar:    the interact key (src/flight/interact.gd), when there is
+##              something to dock at, land on or board.
+## Top right:   pause, Wristlink, pilot console; a tap on the radar is the map.
 ## Free area:   tap to set a waypoint, pinch with two fingers to zoom.
+## touch_pad.gd draws the buttons and knows their places.
 ##
-## v0.28 (#98): on foot (stations, your base, the hangar, the sales hall and
-## derelict combat) a second layout takes over, drawn on its own layer
-## (Foot, below): move stick on the left, a gold USE button that is the E key,
-## and a bottom tab bar that opens the Wristlink. In combat: drag the right
-## half to aim (and fire once the drag passes FIRE_AT), FIRE (aim assist picks
-## the nearest guard you can see), ROLL, RLD, HEAL and GUN. In flight the CMD
-## square became WRIST (the command window is retired in v0.28).
-## On foot a two-finger pinch on open floor zooms the walking camera
-## (src/onfoot/foot_zoom.gd).
+## On foot (#98) a second layout takes over, on its own layer (Foot, below):
+## the same places, with USE in the corner. In a fight FIRE takes the corner
+## and the right half aims (and fires once the drag passes FIRE_AT), as does a
+## drag off FIRE; aim assist picks the nearest guard you can see. AIM is
+## tapped on and off; with paired blades out it is BLOCK, and held. A pinch on open floor zooms the camera.
+## The space HUD's gauges move for all this: hud.gd _touch_gauges(),
+## suit_hud.gd _touch_layout(), foot_map.gd.
 
 var g
 var fingers := {}          # index -> {kind, id, start, pos, t}
 var stick_origin := Vector2.ZERO
 var stick_vec := Vector2.ZERO
 var stick_finger := -1
+var aim_vec := Vector2.ZERO  # how far the trigger thumb is dragged off FIRE
 var pinch_dist := 0.0
 var foot                   # the on-foot layout (Foot), on its own layer
 var foot_layer: CanvasLayer
 
-const STICK_R := 46.0
+const Pad := preload("res://src/ui/touch_pad.gd")
+const Style := preload("res://src/ui/ui_style.gd")
+const STICK_R := 54.0
+const AIM_R := 60.0          # how far a drag off FIRE reaches
+const AIM_AT := 0.3          # and how much of that starts aiming by hand
 const DEAD := 0.14
-# dark glass pads with teal rims; ice white when held (ui_style.gd's look)
-const C_FILL := Color(0.063, 0.161, 0.227, 0.55)
-const C_LINE := Color(0.45, 0.76, 0.83, 0.6)
-const C_ON := Color(0.87, 0.95, 0.98, 0.45)
-const C_HOT := Color(0.92, 0.97, 1.0, 0.95)
-const C_TEXT := Color(0.9, 0.93, 0.96, 0.95)
+const NEAR := 900.0          # a hostile this close brings the weapons out
 
 func _init(game):
 	g = game
@@ -59,45 +61,67 @@ func _ready():
 		else:
 			g.add_child.call_deferred(foot_layer)
 
-## Button layout for the current screen size: [id, label, centre, radius, hold].
+## The buttons for this moment (touch_pad.gd): the trigger in the corner, what
+## goes with it round it, and only what you can use right now.
 func buttons() -> Array:
-	var W := size.x
-	var H := size.y
-	var top: float = g.ui.minimap_bottom() + 8.0
-	var list := [
-		["mine", "MINE" if g.ship.can_mine() else "FIRE", Vector2(W - 62, H - 62), 38.0, true],
-		["boost", "BOOST", Vector2(W - 146, H - 40), 25.0, true],
-		["unload", "DROP", Vector2(W - 140, H - 108), 23.0, true],
-		["home", "HOME", Vector2(W - 60, H - 146), 23.0, false],
-		["missile", "MSL", Vector2(W - 216, H - 40), 20.0, false],
-		["flares", "FLR", Vector2(W - 212, H - 100), 18.0, false],
-		["ping", "SCAN", Vector2(W - 128, H - 172), 18.0, false],
-	]
+	var fight := fighting()
+	var list: Array = []
+	var trig := {"id": "mine", "label": "MINE", "icon": "pick", "hold": true}
 	if not g.life.target.is_empty():
-		list[0][1] = "HUNT"        # an animal in your sights (space_life.gd)
+		trig.label = "HUNT"        # an animal in your sights (space_life.gd)
+		trig.icon = "combat"
+	elif fight or not g.ship.can_mine():
+		trig.label = "FIRE"
+		trig.icon = "combat"
+	Pad.trigger(list, trig, size)
+	Pad.place(list, {"id": "boost", "label": "BOOST", "icon": "boost", "hold": true}, size, 0)
+	var ab: Array = g.abilities.hud_slots() if g.get("abilities") != null else []
+	for i in range(ab.size()):
+		var a: Dictionary = ab[i]
+		if not a.built:
+			continue
+		var k: String = g.abilities.given() if i >= g.abilities.slots().size() else str(g.abilities.slots()[i])
+		var b := {"id": "ability_%d" % (i + 1), "label": str(a.short), "icon": ICONS.get(k, "bolt"), "col": a.col, "cd": a.cd, "secs": a.secs, "dim": a.low}
+		Pad.place(list, b, size, [1, 2, 6, 7][i])
+	if fight:
+		Pad.place(list, {"id": "missile", "label": "MISSILE", "icon": "missile", "count": int(g.pilot.st().missiles), "dim": int(g.pilot.st().missiles) <= 0}, size, 3)
+		Pad.place(list, {"id": "flares", "label": "FLARES", "icon": "flare", "count": int(g.pilot.st().flares), "dim": int(g.pilot.st().flares) <= 0}, size, 4)
+	else:
+		Pad.place(list, {"id": "ping", "label": "SCAN", "icon": "scan"}, size, 3)
+		var load: int = g.total(g.S.cargo)
+		if load > 0:
+			Pad.place(list, {"id": "unload", "label": "UNLOAD", "icon": "crate", "hold": true}, size, 4)
+		if not g.ults.ready() and load >= int(g.ship.st.cap) * 0.9:
+			Pad.place(list, {"id": "home", "label": "HOME", "icon": "home"}, size, 5)
 	if g.get("ults") != null and g.ults.ready():
-		list.append(["ult", "ULT", Vector2(W - 262, H - 84), 24.0, false])
-	# v0.58: the interact key as a gold USE button, only while there is
-	# something to dock, land, board or use (src/flight/interact.gd)
+		Pad.place(list, {"id": "ult", "label": "ULT", "icon": "burst", "col": Style.WARN, "lit": true}, size, 5)
+	# the interact key, only while there is something to dock at, land on or
+	# board (src/flight/interact.gd)
 	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
 	if not it.is_empty():
-		list.append(["use", str(it.get("short", "USE")), Vector2(W - 214, H - 170), 26.0, false])
-	# small square buttons in two columns under the minimap
-	var small := [["cmd", "WRIST"], ["map", "MAP"], ["menu", "MENU"], ["quick", "CMD"], ["zoom_in", "+"], ["zoom_out", "-"]]
-	if OS.has_feature("web") or OS.has_feature("mobile"):
-		small.append(["full", "FULL"])
-	for i in range(small.size()):
-		var col := i % 2
-		var row := i / 2
-		list.append([small[i][0], small[i][1], Vector2(W - 48 + col * 26 - 26, top + 13 + row * 28), 12.0, false])
+		list.append(Pad.use_bar(size, str(it.get("short", "USE"))))
+	list.append_array(Pad.top_row([["menu", "menu"], ["cmd", "wrist"], ["quick", "ship"]], g.ui.minimap_left() - 12.0))
 	return list
 
-func hit(pos: Vector2) -> Array:
-	for b in buttons():
-		var r: float = b[3] + (8.0 if b[3] > 14.0 else 3.0)   # generous finger slop
-		if pos.distance_to(b[2]) <= r:
-			return b
-	return []
+## Voxel icons for the ship abilities (abilities.gd DEFS).
+const ICONS := {"arc_wave": "bolt", "emp_burst": "power", "lance_shot": "overlay", "siege_shot": "burst", "swarm_rockets": "missile",
+	"plasma_torpedo": "missile", "gravity_well": "galaxy", "thermal_lance": "boost", "ion_net": "module", "shield_ram": "shield",
+	"hunter_drones": "drone", "nova_burst": "burst", "broadside": "gun", "overdrive": "mag", "mine_trail": "mine", "seismic_pulse": "ore",
+	"shield_overcharge": "shield", "repair_drones": "craft", "flak_screen": "flare", "vector_dash": "dash", "cloak": "ghost",
+	"decoy_holo": "fleet", "grav_hook": "salvage", "drone_wing": "drone", "target_painter": "combat", "chorus": "shield"}
+
+var fight_t := -9.0
+var fight_was := false
+
+## A hostile ship close by, or your guns on one: the weapons come out.
+func fighting() -> bool:
+	if absf(float(g.time) - fight_t) > 0.25:
+		fight_t = float(g.time)
+		fight_was = int(g.dogfight.target_id) >= 0 or not g.abilities.foes(NEAR).is_empty()
+	return fight_was
+
+func hit(pos: Vector2) -> Dictionary:
+	return Pad.hit(buttons(), pos)
 
 func active() -> bool:
 	return visible and is_visible_in_tree() and not g.ui.win.visible and not g.ui.blocking() and not g.controls.on_foot()
@@ -120,11 +144,11 @@ func _input(e):
 func press(i: int, pos: Vector2):
 	var b := hit(pos)
 	if not b.is_empty():
-		fingers[i] = {"kind": "button", "id": b[0], "start": pos, "pos": pos, "t": g.time}
-		if b[4]:
-			Input.action_press(b[0])
+		fingers[i] = {"kind": "button", "id": b.id, "start": pos, "pos": pos, "t": g.time}
+		if b.get("hold", false):
+			Input.action_press(b.id)
 		else:
-			tap(b[0])
+			tap(b.id)
 		g.audio.play("tick", Vector2.ZERO, -8.0)
 	elif pos.x < size.x * 0.45 and stick_finger < 0 and not on_minimap(pos):
 		fingers[i] = {"kind": "stick", "start": pos, "pos": pos, "t": g.time}
@@ -149,6 +173,10 @@ func drag(i: int, pos: Vector2):
 			d = d.normalized()
 		stick_vec = d
 		apply_stick()
+	elif f.kind == "button" and str(f.id) == "mine":
+		var d: Vector2 = (pos - (f.start as Vector2)) / AIM_R
+		aim_vec = d.limit_length(1.0) if d.length() > AIM_AT or aim_vec != Vector2.ZERO else Vector2.ZERO
+		apply_aim()
 	elif f.kind == "free":
 		var free := free_fingers()
 		if free.size() >= 2:
@@ -167,6 +195,9 @@ func lift(i: int, pos: Vector2):
 		"button":
 			if Input.is_action_pressed(str(f.id)) and InputMap.has_action(str(f.id)):
 				Input.action_release(str(f.id))
+			if str(f.id) == "mine":
+				aim_vec = Vector2.ZERO
+				apply_aim()
 		"stick":
 			stick_finger = -1
 			stick_vec = Vector2.ZERO
@@ -174,7 +205,10 @@ func lift(i: int, pos: Vector2):
 		"free":
 			# a short, still tap in open space sets a waypoint
 			var quick: bool = g.time - float(f.t) < 0.35 and pos.distance_to(f.start) < 14.0
-			if quick and free_fingers().is_empty() and pinch_dist == 0.0 and not on_minimap(pos):
+			if quick and on_minimap(pos):
+				g.ui.toggle("win_map")
+				g.audio.play("tick", Vector2.ZERO, -8.0)
+			elif quick and free_fingers().is_empty() and pinch_dist == 0.0:
 				g.set_waypoint(g.to_local(g.get_canvas_transform().affine_inverse() * pos))
 			if free_fingers().size() < 2:
 				pinch_dist = 0.0
@@ -201,6 +235,13 @@ func apply_stick():
 	set_strength("move_down", maxf(v.y, 0.0))
 	set_strength("move_up", maxf(-v.y, 0.0))
 
+## A drag off FIRE is the aim stick (controls.flight_aim_point()).
+func apply_aim():
+	set_strength("aim_right", maxf(aim_vec.x, 0.0))
+	set_strength("aim_left", maxf(-aim_vec.x, 0.0))
+	set_strength("aim_down", maxf(aim_vec.y, 0.0))
+	set_strength("aim_up", maxf(-aim_vec.y, 0.0))
+
 func set_strength(a: String, s: float):
 	if s > 0.0:
 		Input.action_press(a, s)
@@ -216,6 +257,8 @@ func release_all():
 	stick_finger = -1
 	stick_vec = Vector2.ZERO
 	apply_stick()
+	aim_vec = Vector2.ZERO
+	apply_aim()
 	pinch_dist = 0.0
 	queue_redraw()
 
@@ -229,11 +272,9 @@ func tap(id: String):
 		"cmd": open_wristlink()
 		"map": g.ui.toggle("win_map")
 		"menu": g.ui.escape()
+		"ability_1", "ability_2", "ability_3", "ability_4": g.abilities.use(int(id.get_slice("_", 1)) - 1)
 		"quick": g.controls.open_quick()
 		"use": g.interact.use()
-		"zoom_in": g.zoom_target = clampf(g.zoom_target * 1.25, g.ZOOM_OUT_MAX, 2.4)
-		"zoom_out": g.zoom_target = clampf(g.zoom_target / 1.25, g.ZOOM_OUT_MAX, 2.4)
-		"full": g.toggle_fullscreen()
 
 ## Open the Wristlink, at an app when the hub has one (the v0.28 hub's
 ## open_app), otherwise today's board, map or records.
@@ -276,44 +317,14 @@ func _draw():
 	if not active():
 		return
 	var font: Font = g.ui.ui_bold
-	# stick: ghost where it rests, live where the thumb is
-	var base := stick_origin if stick_finger >= 0 else Vector2(84, size.y - 84)
-	var a := 1.0 if stick_finger >= 0 else 0.55
-	draw_circle(base, STICK_R, Color(C_FILL, C_FILL.a * a))
-	draw_arc(base, STICK_R, 0, TAU, 40, Color(C_LINE, C_LINE.a * a), 2.0)
-	for k in range(4):
-		var dir := Vector2.from_angle(k * PI / 2.0)
-		var tip := base + dir * (STICK_R - 7.0)
-		draw_colored_polygon(PackedVector2Array([tip + dir * 4.0, tip - dir * 2.0 + dir.orthogonal() * 4.0, tip - dir * 2.0 - dir.orthogonal() * 4.0]), Color(C_LINE, 0.5 * a))
-	var knob := base + stick_vec.limit_length(1.0) * STICK_R
-	draw_circle(knob, 18.0, Color(0.95, 0.6, 0.17, 0.3 * a + 0.1))
-	draw_arc(knob, 18.0, 0, TAU, 24, Color(C_HOT, 0.85 * a), 2.0)
+	# stick: a ghost where it rests, live where the thumb is
+	Pad.stick(self, stick_origin if stick_finger >= 0 else Vector2(96, size.y - 92), stick_vec, STICK_R, stick_finger >= 0)
 	for b in buttons():
-		var held: bool = is_held(b[0])
-		var c: Vector2 = b[2]
-		var r: float = b[3]
-		if b[0] == "use":
-			# gold, pulsing: there is something here to use
-			var gold := Color("#f6e3a6")
-			draw_circle(c, r, Color(gold, 0.35 + 0.15 * sin(g.time * 4.0)))
-			draw_arc(c, r, 0, TAU, 40, gold, 2.5)
-		elif r > 14.0:
-			draw_circle(c, r, C_ON if held else C_FILL)
-			draw_arc(c, r, 0, TAU, 40, C_LINE if not held else C_HOT, 2.0)
-			draw_arc(c, r - 4.0, -PI * 0.75, -PI * 0.55, 8, Color(0.95, 0.6, 0.17, 0.8), 2.0)
-		else:
-			var rect := Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
-			draw_rect(rect, Color(0.07, 0.09, 0.12, 0.8) if not held else C_ON)
-			draw_rect(rect, C_LINE if not held else C_HOT, false, 1.0)
-			draw_rect(Rect2(rect.position, Vector2(6, 2)), Color(0.95, 0.6, 0.17, 0.9))
-		var label: String = b[1]
-		var fs: int = 13 if r > 14.0 else 9
-		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, c + Vector2(-w / 2.0, 5.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, C_TEXT)
-	# mining state ring on the MINE button
-	if g.ship.firing:
-		var mb: Array = buttons()[0]
-		draw_arc(mb[2], float(mb[3]) + 4.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(g.ship.fire_time / 0.25, 0.0, 1.0), 32, Color("#f6e3a6"), 2.0)
+		if b.id == "mine":
+			b["ring"] = clampf(g.ship.fire_time / 0.25, 0.0, 1.0) if g.ship.firing else 0.0
+			if aim_vec != Vector2.ZERO:
+				Pad.aim(self, b, aim_vec)
+		Pad.draw(self, font, b, is_held(b.id), float(g.time))
 
 
 # ------------------------------------------------------------- on foot
@@ -321,24 +332,18 @@ func _draw():
 ## The on-foot touch layout (#98 decision 10).
 class Foot extends Control:
 	const Style := preload("res://src/ui/ui_style.gd")
-	const STICK_R := 46.0
+	const STICK_R := 54.0
 	const AIM_R := 44.0
 	const DEAD := 0.14
 	const FIRE_AT := 0.55        # an aim drag this far out also fires
 	const ASSIST_CONE := 0.28    # rad: aim snaps to a guard this close to the drag
 	const ASSIST_PULL := 0.7     # how far the snap turns your aim (0..1)
 	const EMULATED := -1         # InputEvent.DEVICE_ID_EMULATION (touch as mouse)
+	const SiteOffer := preload("res://src/stations/site_offer.gd")
 	const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
-	## Wristlink apps on the bottom bar: [app, label, icon].
-	const APPS := [["home", "HOME", "menu"], ["contracts", "JOBS", "jobs"], ["map", "MAP", "galaxy"],
-		["inventory", "INV", "exchange"], ["ship", "SHIP", "ship"], ["more", "MORE", "overlay"]]
 	## The buttons' own names for the actions they send.
-	const WORDS := {"interact": "USE", "reload": "RLD", "roll": "ROLL", "medpen": "HEAL", "grenade": "NADE", "melee": "HIT", "gun_next": "GUN"}
-	const C_FILL := Color(0.11, 0.14, 0.18, 0.6)
-	const C_LINE := Color(0.62, 0.68, 0.76, 0.65)
-	const C_ON := Color(0.87, 0.95, 0.98, 0.45)
-	const C_HOT := Color(0.92, 0.97, 1.0, 0.95)
-	const C_TEXT := Color(0.9, 0.93, 0.96, 0.95)
+	const WORDS := {"interact": "USE", "reload": "RELOAD", "roll": "ROLL", "medpen": "HEAL", "grenade": "GRENADE",
+		"melee": "STRIKE", "gun_next": "SWAP", "ads": "AIM", "stim": "STIM", "shield_cell": "CELL", "offer_keep": "KEEP TO THE JOB", "offer_take": "TAKE IT"}
 
 	var g
 	var host
@@ -350,6 +355,7 @@ class Foot extends Control:
 	var pinch_d := 0.0           # finger gap of a two-finger pinch on open floor
 	var aim_origin := Vector2.ZERO
 	var aim_vec := Vector2.ZERO
+	var aiming := false         # AIM is switched on
 	var fire_down := false      # read by the scenes through host.fire_held()
 	var target = null           # the guard aim assist is on (dictionary) or null
 	var was_active := false
@@ -408,73 +414,74 @@ class Foot extends Control:
 			return "TURN"
 		return str(WORDS.get(action, ""))
 
-	## Buttons for the current screen: [id, label, centre, radius, hold, colour].
+	## The buttons for this moment, as in flight (touch_pad.gd).
 	func buttons() -> Array:
-		var W := size.x
-		var H := size.y
 		var list: Array = []
 		var r = scene()
+		var near: bool = r != null and r.get("near") != null
+		var shop: bool = r != null and r.has_method("shop_here") and not r.shop_here().is_empty()
+		var shop_b := {"id": "shop", "label": "BASE" if shop and r.has_method("shop_word") else "SHOP", "icon": "home" if shop and r.has_method("shop_word") else "exchange", "col": Style.GOLD}
 		if combat():
-			list.append(["fire", "FIRE", Vector2(W - 62, H - 62), 38.0, true, C_LINE])
-			list.append(["roll", "ROLL", Vector2(W - 146, H - 38), 24.0, false, C_LINE])
-			list.append(["reload", "RLD", Vector2(W - 140, H - 108), 22.0, false, C_LINE])
-			list.append(["medpen", "HEAL", Vector2(W - 64, H - 148), 22.0, false, Style.GOOD])
-			list.append(["grenade", "NADE", Vector2(W - 140, H - 180), 20.0, false, Color("#f6e3a6")])
-			list.append(["melee", "HIT", Vector2(W - 212, H - 158), 20.0, false, C_LINE])
-			list.append(["use", "USE", Vector2(W - 212, H - 92), 22.0, false, Style.GOLD])
-			if g.personal.st().guns.size() > 1:
-				list.append(["gun", "GUN", Vector2(W - 214, H - 36), 18.0, false, C_LINE])
-			list.append(["wrist", "WRIST", Vector2(W - 30, 84), 15.0, false, Style.CYAN])
+			var gd: Dictionary = g.personal.gun()
+			Pad.trigger(list, {"id": "fire", "label": "FIRE", "tex": Style.gun_view(g, gd), "hold": true}, size)
+			Pad.place(list, {"id": "roll", "label": "ROLL", "icon": "roll"}, size, 0)
+			Pad.place(list, {"id": "reload", "label": "RELOAD", "icon": "mag"}, size, 1)
+			Pad.place(list, {"id": "grenade", "label": "GRENADE", "icon": "grenade", "col": Style.GOOD, "count": r.grenades() if r.has_method("grenades") else 0}, size, 2)
+			var pens := int(g.personal.st().medpens)
+			Pad.place(list, {"id": "medpen", "label": "HEAL", "icon": "medpen", "col": Style.GOOD, "count": pens, "dim": pens <= 0}, size, 3)
+			Pad.place(list, {"id": "melee", "label": "STRIKE", "icon": "fist"}, size, 4)
+			var guns: Array = g.personal.st().guns
+			if guns.size() > 1:
+				Pad.place(list, {"id": "gun", "label": "SWAP", "tex": Style.gun_view(g, guns[(int(g.personal.st().gun) + 1) % guns.size()])}, size, 7)
+			var bo = g.boosts
+			if bo.count("cell") > 0 and float(r.player.get("shield", 0.0)) < g.personal.max_shield():
+				Pad.place(list, {"id": "shield_cell", "label": "CELL", "icon": "shield", "col": Style.CYAN, "count": bo.count("cell")}, size, 6)
+			elif bo.ready_stim() != "" and not bo.active():
+				Pad.place(list, {"id": "stim", "label": "STIM", "icon": "canister", "col": Color(str(bo.ITEMS[bo.ready_stim()].col)), "count": bo.stims()}, size, 6)
+			# AIM is held; paired blades and the great suits block with it, and
+			# their special move sits on RELOAD
+			for h in r.hud_hints() if r.has_method("hud_hints") else []:
+				for b in list:
+					if b.id == "reload" and str(h[0]) == g.controls.label("reload"):
+						b.label = str(h[1]).get_slice(" ", 0).to_upper()
+				if str(h[0]) == g.controls.label("ads"):
+					Pad.place(list, {"id": "ads", "label": str(h[1]).get_slice(" ", 0).to_upper(), "icon": "overlay" if str(h[1]) == "Aim" else "shield", "hold": true, "toggle": str(h[1]) == "Aim", "lit": aiming}, size, 5)
+			# someone makes you an offer: hold one of the two answers
+			if "offer" in r and SiteOffer.is_open(r):
+				for k in [["offer_keep", -1.0, Style.ACCENT, "shield"], ["offer_take", 1.0, Style.GOLD, "coin"]]:
+					list.append({"id": k[0], "label": WORDS[k[0]], "icon": k[3], "col": k[2], "lit": true, "hold": true, "r": 21.0, "w": 84.0,
+						"at": Vector2(size.x * 0.42 + 90.0 * float(k[1]), size.y - 162.0)})
+			if near:
+				list.append(Pad.use_bar(size, "USE"))
 		else:
-			list.append(["use", "USE", Vector2(W - 64, H - 64), 34.0, false, Style.GOLD])
+			Pad.trigger(list, {"id": "use", "label": "USE", "icon": "hand", "col": Style.GOLD, "lit": near, "dim": not near}, size)
 			if chamber():
-				list.append(["reload", "TURN", Vector2(W - 150, H - 52), 28.0, false, Style.CYAN])
-				list.append(["wrist", "WRIST", Vector2(W - 30, 84), 15.0, false, Style.CYAN])
+				Pad.place(list, {"id": "reload", "label": "TURN", "icon": "roll", "col": Style.CYAN}, size, 0)
 			if r != null and "player" in r and r.player is Dictionary and bool(r.player.get("seated", false)):
-				list.append(["launch", "LAUNCH", Vector2(W - 150, H - 52), 26.0, false, Style.ACCENT])
-		if r != null and r.has_method("shop_here") and not r.shop_here().is_empty():
-			list.append(["shop", "BASE" if r.has_method("shop_word") else "SHOP", Vector2(W - 284, H - 130) if combat() else Vector2(W - 146, H - 52), 24.0, false, Style.GOLD])
-		list.append(["menu", "MENU", Vector2(W - 30, 46), 15.0, false, C_LINE])
+				Pad.place(list, {"id": "launch", "label": "LAUNCH", "icon": "ship", "lit": true}, size, 0)
+			if shop:
+				Pad.place(list, shop_b, size, 1)
+		list.append_array(Pad.top_row([["menu", "menu"], ["wrist", "wrist"], ["map", "map"], ["quick", "gear"]], size.x - 138.0))
 		return list
 
-	## The Wristlink bar along the bottom (not in a fight): [app, label, icon, rect].
-	func bar() -> Array:
-		if combat() or chamber():
-			return []
-		var bw := 46.0
-		var gap := 4.0
-		var total := APPS.size() * bw + (APPS.size() - 1) * gap
-		var x0 := (size.x - total) * 0.5
-		var y0 := size.y - 44.0
-		var out: Array = []
-		for i in range(APPS.size()):
-			var a: Array = APPS[i]
-			out.append([a[0], a[1], a[2], Rect2(x0 + i * (bw + gap), y0, bw, 40.0)])
-		return out
-
-	func hit(pos: Vector2) -> Array:
-		for b in buttons():
-			var rr: float = b[3] + (8.0 if b[3] > 14.0 else 5.0)   # finger slop
-			if pos.distance_to(b[2]) <= rr:
-				return b
-		return []
-
-	func bar_hit(pos: Vector2) -> Array:
-		for b in bar():
-			if (b[3] as Rect2).grow(2.0).has_point(pos):
-				return b
-		return []
+	func hit(pos: Vector2) -> Dictionary:
+		return Pad.hit(buttons(), pos)
 
 	func in_stick_zone(pos: Vector2) -> bool:
 		return pos.x < size.x * 0.45 and pos.y > size.y * 0.22
 
+	## The small map takes its own taps (foot_map.gd).
+	func on_map(pos: Vector2) -> bool:
+		var m = g.foot_map.view if g.get("foot_map") != null else null
+		return m != null and m.visible and m.get_global_rect().has_point(pos)
+
 	func in_aim_zone(pos: Vector2) -> bool:
-		return combat() and pos.x > size.x * 0.5 and pos.y > size.y * 0.18
+		return combat() and pos.x > size.x * 0.5 and pos.y > size.y * 0.18 and not on_map(pos)
 
 	## Whether a press here belongs to the touch layout (so the copy of it
 	## the engine sends as a mouse click must not reach the scene or GUI).
 	func claims(pos: Vector2) -> bool:
-		return not hit(pos).is_empty() or not bar_hit(pos).is_empty() or in_stick_zone(pos) or in_aim_zone(pos)
+		return not hit(pos).is_empty() or in_stick_zone(pos) or in_aim_zone(pos)
 
 	func _input(e: InputEvent):
 		if not active():
@@ -498,17 +505,17 @@ class Foot extends Control:
 	func press(i: int, pos: Vector2) -> bool:
 		var b := hit(pos)
 		if not b.is_empty():
-			fingers[i] = {"kind": "button", "id": b[0], "start": pos, "pos": pos, "t": g.time}
-			if not b[4]:
-				run(str(b[0]))
-			elif str(b[0]) == "fire":
+			fingers[i] = {"kind": "button", "id": b.id, "start": pos, "pos": pos, "t": g.time}
+			if not b.get("hold", false):
+				run(str(b.id))
+			elif b.id == "fire":
 				step_aim()
+			elif b.get("toggle", false):
+				fingers[i].id = "ads_toggle"      # stays when the thumb lifts
+				aim_down(not aiming)
+			else:
+				Input.action_press(b.id)
 			g.audio.play("tick", Vector2.ZERO, -8.0)
-			queue_redraw()
-			return true
-		var a := bar_hit(pos)
-		if not a.is_empty():
-			fingers[i] = {"kind": "app", "id": a[0], "start": pos, "pos": pos, "t": g.time}
 			queue_redraw()
 			return true
 		if in_stick_zone(pos) and stick_finger < 0:
@@ -565,6 +572,8 @@ class Foot extends Control:
 				d2 = d2.normalized()
 			aim_vec = d2
 			step_aim()
+		elif str(f.get("id", "")) == "fire":
+			step_aim()
 		queue_redraw()
 		return true
 
@@ -586,15 +595,11 @@ class Foot extends Control:
 				aim_finger = -1
 				aim_vec = Vector2.ZERO
 				step_aim()
-			"app":
-				# a tap (not a slide off) opens the app
-				var a := bar_hit(pos)
-				if not a.is_empty() and str(a[0]) == str(f.id):
-					host.open_wristlink(str(f.id))
-					g.audio.play("tick", Vector2.ZERO, -8.0)
 			"button":
 				if str(f.id) == "fire":
 					step_aim()
+				elif InputMap.has_action(str(f.id)):
+					Input.action_release(str(f.id))
 		queue_redraw()
 		return true
 
@@ -607,7 +612,11 @@ class Foot extends Control:
 				send("launch")
 			"shop":
 				send("shop_terminal")
-			"roll", "reload", "medpen", "grenade", "melee":
+			"quick":
+				g.controls.open_quick()
+			"map":
+				host.open_wristlink("map")
+			"roll", "reload", "medpen", "grenade", "melee", "shield_cell", "stim":
 				send(id)
 			"gun":
 				send("gun_next")
@@ -654,13 +663,14 @@ class Foot extends Control:
 		target = null
 		var r = scene()
 		var holding_fire := is_held("fire")
-		if aim_finger >= 0 and aim_vec.length() > 0.2:
-			aimv = aim_vec.normalized()
+		var pull := aim_vec if aim_finger >= 0 else fire_pull()
+		if pull.length() > 0.2:
+			aimv = pull.normalized()
 			var t = assist(r, aimv, ASSIST_CONE)
 			if t != null:
 				target = t
 				aimv = aimv.slerp(((t.p as Vector2) - (r.player.p as Vector2)).normalized(), ASSIST_PULL).normalized()
-			firing = aim_vec.length() >= FIRE_AT or holding_fire
+			firing = pull.length() >= FIRE_AT or holding_fire
 		elif holding_fire:
 			var t2 = assist(r, Vector2.ZERO, PI)
 			if t2 != null:
@@ -700,6 +710,22 @@ class Foot extends Control:
 				best = e
 		return best
 
+	## AIM is tapped on and off, so the thumb is free to fire; a BLOCK is held.
+	func aim_down(on: bool):
+		aiming = on
+		if on:
+			Input.action_press("ads")
+		else:
+			Input.action_release("ads")
+
+	## How far the thumb on FIRE is dragged off it: that aims too.
+	func fire_pull() -> Vector2:
+		for k in fingers:
+			if fingers[k].kind == "button" and str(fingers[k].id) == "fire":
+				var d: Vector2 = (fingers[k].pos - fingers[k].start) / AIM_R
+				return d.limit_length(1.0) if d.length() > 0.3 else Vector2.ZERO
+		return Vector2.ZERO
+
 	func is_held(id: String) -> bool:
 		for k in fingers:
 			if fingers[k].kind == "button" and fingers[k].id == id:
@@ -707,6 +733,11 @@ class Foot extends Control:
 		return false
 
 	func release_all():
+		for k in fingers:
+			if fingers[k].kind == "button" and str(fingers[k].id) != "fire" and InputMap.has_action(str(fingers[k].id)):
+				Input.action_release(str(fingers[k].id))
+		if aiming:
+			aim_down(false)
 		fingers.clear()
 		stick_finger = -1
 		stick_vec = Vector2.ZERO
@@ -729,6 +760,8 @@ class Foot extends Control:
 			# FIRE and the aim drag follow moving guards every frame
 			if aim_finger >= 0 or is_held("fire") or fire_down:
 				step_aim()
+			if aiming and not buttons().any(func(b): return b.get("toggle", false)):
+				aim_down(false)      # blades out, or the fight is over
 			# the Wristlink's on-foot chip sits where USE is: the bar opens it
 			var wl = g.get("wristlink")
 			if wl != null and wl.get("chip") is Control:
@@ -767,69 +800,17 @@ class Foot extends Control:
 		if not active():
 			return
 		var font: Font = g.ui.ui_bold
-		# move stick: ghost where it rests, live under the thumb
-		var base := stick_origin if stick_finger >= 0 else Vector2(84, size.y - 84)
-		var a := 1.0 if stick_finger >= 0 else 0.5
-		draw_circle(base, STICK_R, Color(C_FILL, C_FILL.a * a))
-		draw_arc(base, STICK_R, 0, TAU, 40, Color(C_LINE, C_LINE.a * a), 2.0)
-		var knob := base + stick_vec.limit_length(1.0) * STICK_R
-		draw_circle(knob, 18.0, Color(0.95, 0.6, 0.17, 0.3 * a + 0.1))
-		draw_arc(knob, 18.0, 0, TAU, 24, Color(C_HOT, 0.85 * a), 2.0)
-		label(font, base + Vector2(0, STICK_R + 14.0), "MOVE", 9, Color(C_TEXT, 0.6 * a))
+		Pad.stick(self, stick_origin if stick_finger >= 0 else Vector2(96, size.y - 92), stick_vec, STICK_R, stick_finger >= 0)
 		# aim pad (combat): where the right thumb landed
 		if aim_finger >= 0:
-			draw_arc(aim_origin, AIM_R, 0, TAU, 40, Color(Style.CYAN, 0.7), 2.0)
+			Pad.stick(self, aim_origin, aim_vec, AIM_R, true, Style.CYAN)
 			draw_arc(aim_origin, AIM_R * FIRE_AT, 0, TAU, 32, Color(Style.BAD, 0.35), 1.0)
-			var ak := aim_origin + aim_vec.limit_length(1.0) * AIM_R
-			draw_circle(ak, 14.0, Color(Style.CYAN, 0.3))
-			draw_arc(ak, 14.0, 0, TAU, 20, Color(Style.CYAN, 0.9), 2.0)
-		elif combat():
-			label(font, Vector2(size.x * 0.72, size.y * 0.42), "DRAG TO AIM" + ("  ·  ASSIST" if target == null else "  ·  LOCKED"), 9, Color(C_TEXT, 0.35))
 		var r = scene()
-		var near_on: bool = r != null and r.get("near") != null
 		for b in buttons():
-			var id: String = b[0]
-			var c: Vector2 = b[2]
-			var rad: float = b[3]
-			var col: Color = b[5]
-			var held: bool = is_held(id) or (id == "fire" and fire_down)
-			if rad > 16.0:
-				var fill := C_ON if held else C_FILL
-				if id == "use" and near_on and not held:
-					fill = Color(col.r, col.g, col.b, 0.28 + 0.12 * sin(float(g.time) * 5.0))
-				draw_circle(c, rad, fill)
-				draw_arc(c, rad, 0, TAU, 40, C_HOT if held else col, 2.0)
-				draw_arc(c, rad - 4.0, -PI * 0.75, -PI * 0.55, 8, Color(col, 0.8), 2.0)
-			else:
-				var rect := Rect2(c - Vector2(rad, rad), Vector2(rad, rad) * 2.0)
-				draw_rect(rect, C_ON if held else Color(0.07, 0.09, 0.12, 0.8))
-				draw_rect(rect, C_HOT if held else col, false, 1.0)
-				draw_rect(Rect2(rect.position, Vector2(6, 2)), Color(0.95, 0.6, 0.17, 0.9))
-			label(font, c + Vector2(0, 5.0), str(b[1]), 13 if rad > 30.0 else (10 if rad > 16.0 else 8), C_TEXT)
-		if combat() and r != null and "player" in r:
-			# ammo ring on FIRE: how much of the magazine is left
-			var fb: Array = buttons()[0]
-			var mag := float(r.stats().get("mag", 1)) if r.has_method("stats") else 1.0
-			var ammo := float(r.player.get("ammo", mag))
-			draw_arc(fb[2], float(fb[3]) + 4.0, -PI / 2.0, -PI / 2.0 + TAU * clampf(ammo / maxf(mag, 1.0), 0.0, 1.0), 32, Color("#f6e3a6"), 2.0)
-		# Wristlink bar
-		var bars := bar()
-		if not bars.is_empty():
-			var all := Rect2(bars[0][3].position, Vector2(bars[-1][3].end.x - bars[0][3].position.x, 40)).grow(3.0)
-			draw_rect(all, Color(0.04, 0.06, 0.09, 0.75))
-			draw_rect(all, Color(Style.CYAN, 0.35), false, 1.0)
-			for b in bars:
-				var rr: Rect2 = b[3]
-				var held2 := false
-				for k in fingers:
-					if fingers[k].kind == "app" and fingers[k].id == b[0]:
-						held2 = true
-				if held2:
-					draw_rect(rr, C_ON)
-				var tex: Texture2D = Style.icon(str(b[2]), Style.ACCENT)
-				draw_texture_rect(tex, Rect2(rr.position + Vector2(rr.size.x * 0.5 - 9.0, 4.0), Vector2(18, 18)), false)
-				label(font, rr.position + Vector2(rr.size.x * 0.5, 35.0), str(b[1]), 8, C_TEXT)
-
-	func label(font: Font, at: Vector2, text: String, fs: int, col: Color):
-		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string(font, at - Vector2(w * 0.5, 0.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+			if b.id == "fire" and r != null and "player" in r:
+				var mag := float(r.stats().get("mag", 1)) if r.has_method("stats") else 1.0
+				b["ring"] = clampf(float(r.player.get("ammo", mag)) / maxf(mag, 1.0), 0.0, 1.0)
+				b["label"] = str(int(r.player.get("ammo", mag)))
+				if aim_finger < 0 and fire_pull() != Vector2.ZERO:
+					Pad.aim(self, b, fire_pull())
+			Pad.draw(self, font, b, is_held(b.id) or (b.id == "fire" and fire_down), float(g.time))

@@ -1225,7 +1225,11 @@ func fit_window():
 	var base_h := 360.0 if touch else 540.0
 	var base_w := base_h * 16.0 / 9.0
 	var k := floori(minf(ws.x / base_w, ws.y / base_h))
-	if k >= 1:
+	var f := minf(ws.x / base_w, ws.y / base_h)
+	if touch and f - k > 0.35:
+		# rounding down would leave a phone's buttons a third smaller or worse
+		win.content_scale_size = Vector2i(roundi(ws.x / f), roundi(ws.y / f))
+	elif k >= 1:
 		win.content_scale_size = Vector2i(ws.x / k, ws.y / k)
 	else:
 		# smaller than the base view: shrink to fit rather than crop
