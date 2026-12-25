@@ -2120,6 +2120,8 @@ func test_bay_exit(ex):
 			gp = q
 	if not gp.is_empty():
 		var was: Vector2 = g.S.player
+		for a in g.traffic.agents.filter(func(x): return str(x.role) == "visitor"):
+			g.traffic.remove(a)          # a ship following you out holds the gate open
 		ex.gates.clear()
 		g.S.player = gp.door + gp.dir * ex.LANE * 6.0
 		ok(ex.gate_k(gp) == 0.0, "a dock's blast gate is shut while you are far off")
@@ -2635,6 +2637,20 @@ func test_hangar_ops(hg):
 		for i in range(int(ops.BOARD_MAX * 10.0) + 5):
 			ops.step(0.1)
 		ok(str(tr.state) == "launching", "once aboard, the ship launches")
+		var dep = g.traffic.departures
+		var pt: Dictionary = g.exchange.port_out()
+		if not hg.home and not pt.is_empty():
+			dep.arrive()
+			dep.emerge(hg, pt)
+			var out: Array = g.traffic.agents.filter(func(a): return str(a.role) == "visitor")
+			ok(out.any(func(a): return str(a.model) == str(tr.model)), "launch before it does and it follows you out")
+			for a in out:
+				g.traffic.remove(a)
+			hg.doors[int(tr.bay)].set_open(true)
+			tr.k = 0.999
+			hg.step_traffic(tr, 0.1)
+			ok(str(tr.state) == "empty" and dep.left.size() == 1, "a ship that flies out of its bay is on the list of those outside")
+			dep.arrive()
 	hg.player.p = keep_p
 	hg.player.seated = keep_seat
 
