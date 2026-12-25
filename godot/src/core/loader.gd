@@ -57,7 +57,9 @@ var learned_t := 0.0
 const KEEP := 192 << 20
 const KEEP_PHONE := 72 << 20
 const STALE := 20000
-var trim_t := 0.0
+const LEFT := 3000               # after moving to another place (moved())
+var trim_at := 0                # msec
+var stale := STALE
 
 func _init(game):
 	g = game
@@ -95,17 +97,27 @@ func _on_miss(name_: String):
 		learned[ctx] = list
 		learned_dirty = true
 
-func trim():
-	var over := Packed.total() - (KEEP_PHONE if RenderScale.phone() else KEEP)
-	if over <= 0:
+## You are somewhere else: what the last place showed goes first. Going in, half
+## of it goes at once, as the new place is about to need the room.
+func moved(inside: bool):
+	if not Packed.on:
 		return
+	if inside and Packed.lean():
+		stale = 0
+		trim(KEEP_PHONE / 2)
+	stale = LEFT
+	trim_at = Time.get_ticks_msec() + LEFT + 1000      # once this place has been drawn a while
+
+func trim(keep := 0):
+	if keep == 0:
+		keep = KEEP_PHONE if RenderScale.phone() else KEEP
 	for v in get_tree().get_nodes_in_group("voxel_layers"):
-		for n in v.forget(Time.get_ticks_msec() - STALE, over):
-			queued.erase(n)
-			stats.dropped += 1
-		over = Packed.total() - (KEEP_PHONE if RenderScale.phone() else KEEP)
+		var over := Packed.total() - keep
 		if over <= 0:
 			return
+		for n in v.forget(Time.get_ticks_msec() - stale, over):
+			queued.erase(n)
+			stats.dropped += 1
 
 func save_learned():
 	if not learned_dirty or g.smoke:
@@ -201,7 +213,7 @@ func want_space_art(wi := -1):
 ## Art a mode scene (exchange interior) uses, before it mounts.
 func want_mode_art(mode: String):
 	var names: Array = learned.get("mode:" + mode, []) if not threads else []
-	if names.is_empty():
+	if names.is_empty() and not Packed.on:      # thousands: a browser reads them as they are drawn
 		names = names_with(MODE_ART.get(mode, []))
 	for n in names:
 		if n in all_sprites:
@@ -327,10 +339,10 @@ func _process(dt: float):
 	if learned_t > 30.0:
 		learned_t = 0.0
 		save_learned()
-	trim_t += dt
-	if Packed.on and trim_t > 3.0 and not busy():
-		trim_t = 0.0
+	if Packed.on and Time.get_ticks_msec() > trim_at and not (busy() and covered()):
+		trim_at = Time.get_ticks_msec() + 3000
 		trim()
+		stale = STALE
 	var t0 := Time.get_ticks_usec()
 	# a loading screen can spend most of the frame (it still animates at
 	# 20+ fps); a sequence keeps its animation smooth; play gets a sliver
