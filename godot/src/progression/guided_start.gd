@@ -4,7 +4,7 @@ extends CanvasLayer
 ## you round your base, you pick one of three very easy jobs at the holo
 ## table (first_job.gd), fly it, and spend the pay at the nearest station.
 ##
-##   base      pick a home base (the chooser in win_menus.gd)
+##   base      see where your home base is (choose_base() in win_menus.gd)
 ##   walk      you wake beside your ship in its bay: walk
 ##   tour      follow Glim round the base, a stop per room (TOUR)
 ##   pick      pick a first job at the holo table (or from the card, in space)
@@ -26,7 +26,7 @@ extends CanvasLayer
 ## Losing the free starter costs no wait until it is done (free_ship()).
 ## An objective card shows the step everywhere, with a marker and Glim's trail
 ## on foot and the waypoint in space, and a Skip button. Key names come from the bindings and follow a pad. Skipping leaves
-## you with a base (Kepler Yard when none was picked) and a normal game.
+## you with a base (Kepler Yard, START_BASE) and a normal game.
 ##
 ## State: S.guided (store). The default is "done", so older saves never enter
 ## it; a new game (or Start fresh) calls start_new(). Saves that stopped in
@@ -67,7 +67,7 @@ const TURN_A := PI              # radians turned in flight
 const BOOST_T := 0.8            # seconds of afterburner
 const CRUISE_T := 1.0           # seconds at cruise speed
 const ENGAGE_D := {"drone": 650.0, "mine": 170.0, "repair": 80.0}      # the autopilot hands back the stick this close
-const DEFAULT_BASE := 0         # base.OPTIONS index picked when you skip
+const START_BASE := 0           # base.OPTIONS index where every new game starts
 ## What next, on the last card: [id, name, one line, page to open].
 const CAREERS := [
 	["combat", "Combat", "Hunt pirates for pay, from lone drones to warlords.", "c_combat"],
@@ -190,7 +190,7 @@ func on_begin(loaded: bool):
 	elif loaded:
 		resume()
 
-## A brand new game: the guided start begins with the base chooser.
+## A brand new game: the guided start begins with the home base card.
 func start_new():
 	set_step("base")
 	g.ui.choose_base()
@@ -213,25 +213,21 @@ func resume():
 					set_step(seat_back("board"))
 				g.exchange.enter_base()
 
-## The chooser's answer: set up the base, then either wake in it (guided)
-## or start playing straight away.
-func pick(i: int, guided := true):
+## The home base card's answer: set up the base and wake in it.
+func pick(i: int):
 	if not g.base.choose(i):
-		return
-	if not guided:
-		finish(true)
 		return
 	set_step("walk")
 	g.exchange.enter_base()
 
-## Skip the rest (the chooser's Skip button, the card, or settings).
+## Skip the rest (the home base card's Skip button, the card, or settings).
 func skip():
 	if not active():
 		return
 	if g.ui.modal.visible:
 		g.ui.modal.hide()
 	if not g.base.chosen():
-		g.base.choose(DEFAULT_BASE)
+		g.base.choose(START_BASE)
 	finish(true)
 
 func finish(skipped := false):
@@ -624,7 +620,7 @@ func _process(dt: float):
 		skip_btn.text = "Skip tutorial"
 	check(dt)
 	if step() == "base" and not g.smoke and not g.base.chosen():
-		# the chooser closed without a pick (Esc): bring it back
+		# the home base card closed without an answer (Esc): bring it back
 		var title_up: bool = g.ui.front != null and g.ui.front.title_active()
 		chooser_t = chooser_t + dt if not g.ui.modal.visible and not title_up else 0.0
 		if chooser_t > 0.6:
@@ -642,7 +638,7 @@ func guide(dt: float):
 	else:
 		bot.lead(scene(), mt[0], dt)
 
-## Dev flag --guided <step>: a new game at the default base, jumped to a
+## Dev flag --guided <step>: a new game, jumped to a
 ## step: "tour" and "pick" in your base, "job" in space with a job
 ## (job:repair, job:mine, job:drone), "station" with it done, "deck" and
 ## "shop" inside the station, "careers" at the end.
@@ -650,7 +646,7 @@ func dev_jump(k: String):
 	if g.ui.modal.visible:
 		g.ui.modal.hide()
 	if not g.base.chosen():
-		g.base.choose(DEFAULT_BASE)
+		g.base.choose(START_BASE)
 	var which := k.get_slice(":", 1) if k.contains(":") else "repair"
 	k = k.get_slice(":", 0)
 	match k:

@@ -97,7 +97,7 @@ const ROOMS := {
 	},
 }
 
-## The look of a base on planet wi: the four starting locations each have
+## The look of a base on planet wi: the four named locations each have
 ## their own, anywhere else goes by who and what is there.
 static func key_for(g, wi: int) -> String:
 	if wi < 0 or wi >= g.db.planets.size():

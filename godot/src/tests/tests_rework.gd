@@ -5603,7 +5603,7 @@ func test_base_looks():
 		for s in room.stations:
 			ok(range(16).any(func(k): return not room.blocked(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0, 6.0) and room.floor_at(s.p + Vector2.from_angle(TAU * k / 16.0) * 10.0)), "you can stand at the %s" % str(s.kind))
 		room.free()
-	ok(seen.size() == g.base.OPTIONS.size(), "every starting location looks different")
+	ok(seen.size() == g.base.OPTIONS.size(), "every base location looks different")
 	for look in Look.ROOMS:
 		for key in Look.ROOMS[look]:
 			for q in Look.ROOMS[look][key]:
@@ -6024,7 +6024,7 @@ func test_base_doorways():
 		leave_home_base()
 	base_to("yard")
 
-## Move the home base, free of charge, to the starting location with this look.
+## Move the home base, free of charge, to the location with this look.
 func base_to(look: String):
 	var Look := preload("res://src/stations/base_look.gd")
 	g.base.st().wi = g.universe.station_planet(int(Look.BY_SYSTEM.find_key(look)))
@@ -6862,26 +6862,25 @@ func test_guided_start():
 		var mid := {"credits": 1.0, "worlds": g.S.worlds, "guided": {"step": pair[0]}}
 		g.stores.migrate(mid, 10)
 		ok(str(mid.guided.step) == pair[1] and mid.guided.has("shops"), "guided: a save stopped at %s carries on at %s (%s)" % [pair[0], pair[1], str(mid.guided.step)])
-	# a new game (Start fresh reloads into one) begins with the base chooser
+	# a new game (Start fresh reloads into one) begins with the home base card,
+	# which has one place to start and no others
 	gs.on_begin(false)
-	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base chooser")
+	ok(gs.step() == "base" and g.ui.modal.visible, "guided: a new game opens the home base card")
+	var card_text := "\n".join(g.ui.modal.find_children("*", "Label", true, false).filter(func(l): return not l.is_queued_for_deletion()).map(func(l): return str(l.text)))
+	for i in range(g.base.OPTIONS.size()):
+		ok(card_text.contains(str(g.base.OPTIONS[i].name)) == (i == gs.START_BASE), "guided: the card offers one place to start (%s)" % str(g.base.OPTIONS[i].name))
 	g.ui.modal.hide()
 	gs.skip()
 	ok(not gs.active() and bool(gs.st().skipped), "guided: Skip tutorial ends it")
 	ok(g.travel_events.first_trip(), "guided: and the way to your first job is safe from ambushes")
-	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
-	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
+	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.START_BASE].si)].first)
+	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up your base")
 	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
-	# the whole flow, once from every base, with a different first job
+	# the whole flow, once with each first job
 	var keys: Array = FirstJob.JOBS.map(func(j): return str(j.key))
-	for i in range(g.base.OPTIONS.size()):
-		_guided_run(i, str(keys[i % keys.size()]))
-	# turned off in the chooser, skipped or launched early
-	t.fresh()
-	gs.on_begin(false)
-	g.ui.modal.hide()
-	gs.pick(2, false)
-	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[2].si)), "guided: turning it off in the chooser starts at the base you picked")
+	for k in keys:
+		_guided_run(gs.START_BASE, k)
+	# skipped or launched early
 	t.fresh()
 	gs.on_begin(false)
 	g.ui.modal.hide()
@@ -6903,7 +6902,7 @@ func test_guided_start():
 	gs.check(0.1)
 	ok(gs.step() == "pick", "guided: dropping the job goes back to picking one")
 	gs.skip()
-	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps the base you picked")
+	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps your base")
 	leave_home_base()
 
 ## The holo table and the pilot seat never cut the base tour short.
