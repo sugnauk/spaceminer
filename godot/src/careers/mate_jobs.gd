@@ -9,8 +9,15 @@ extends "res://src/careers/kith_jobs.gd"
 ##   follow  it goes somewhere, and must not notice. Hang back, and slow right
 ##           down when it stops to listen. Too close or too loud and it is gone.
 ##
+##   slip    lie alongside while somebody comes aboard, and get away from the
+##           ships that would rather they stayed: far enough, or all of them down.
+##   pit     win any fight in the pit of the Last Call (careers/pit.gd says when).
+##   song, night   the Bride's: mate_song.gd.
+##
 ## Job fields: way, prey {name, model, cls}, ship (its id), st "wait" | "run",
 ## done (0..1), away (s out of touch), wary (0..1), ran (s since it set off), leg.
+
+const Song := preload("res://src/careers/mate_song.gd")
 
 const KINDS := ["shadow"]
 const START_R := 850.0
@@ -26,6 +33,16 @@ const LISTEN := [13.0, 4.0]           # s between two stops, and how long one is
 const LOUD := 130.0                   # faster than this it hears you when it listens
 const TURN := 1.5                     # rad/s
 const TOUGH := 6.0
+const PICK_R := 170.0                 # slip: this near the barge, and still
+const PICK_T := 5.0
+const CLEAR_R := 2300.0               # from it, and nobody follows any more
+const BUYERS := [3, 3, 4, 4, 5]
+
+var song
+
+func _init(game):
+	super(game)
+	song = Song.new(game)
 
 func mine(o: Dictionary) -> bool:
 	return str(o.get("kind", "")) in KINDS
@@ -41,9 +58,14 @@ func _pace(o: Dictionary) -> float:
 	return clampf(float(g.ship.st.get("top", 400.0)), 180.0, 900.0) * float(PACE[str(o.way)])
 
 func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
-	if int(o.planet) != wi:
+	if int(o.planet) != wi or str(o.way) == "pit":
+		return
+	if song.mine(o):
+		song.step(o, wi, pos, dt)
 		return
 	var s := prey(o)
+	if s.is_empty() and str(o.way) == "slip" and str(o.st) == "run":
+		s = {"p": o.site, "hp": 1.0}      # she is off the barge: it can look after itself
 	if s.is_empty():
 		if o.get("spawned", false):
 			g.jobs.fail(o, "%s is gone" % str(o.prey.name).to_lower())
@@ -56,6 +78,9 @@ func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
 		o.hp = s.hp
 		o.spawned = true
 	var d := pos.distance_to(s.p)
+	if str(o.way) == "slip":
+		_slip(o, s, pos, d, dt)
+		return
 	if s.get("disabled", false) or float(s.hp) < float(o.hp) * 0.97:
 		_gone(o, "you fired on it")
 		return
@@ -104,6 +129,42 @@ func _chase(o: Dictionary, s: Dictionary, pos: Vector2, d: float, dt: float):
 		cleanup(o)
 		g.economy.complete(o)
 
+func _slip(o: Dictionary, s: Dictionary, pos: Vector2, d: float, dt: float):
+	g.jobs.send_help(o)
+	if str(o.st) == "wait":
+		if s.get("disabled", false) or float(s.hp) < float(o.hp) * 0.97:
+			_gone(o, "you fired on the saleroom")
+			return
+		o.reading = d < PICK_R and _slow(SLOW)
+		o.ran = clampf(float(o.ran) + (dt if o.reading else -dt), 0.0, PICK_T)
+		if o.reading:
+			_beam(pos, s.p, GOLD, dt * 0.3)
+		if float(o.ran) >= PICK_T:
+			o.st = "run"
+			o.site = s.p
+			o.barge = int(s.id)
+			_raid(o, s.p, int(BUYERS[clampi(int(o.tier), 0, 4)]), "The buyers have noticed. Get clear of the saleroom")
+			_say("She's aboard, with somebody else's umbrella. Go!", GOLD)
+		return
+	o.done = clampf(d / CLEAR_R, 0.0, 1.0)
+	if float(o.done) >= 1.0 or buyers(o).is_empty():
+		cleanup(o)
+		g.economy.complete(o)
+
+func buyers(o: Dictionary) -> Array:
+	return ships(o).filter(func(x): return int(x.id) != int(o.get("barge", -1)) and not x.get("disabled", false))
+
+## You won in the pit (careers/pit.gd settle()).
+func pit_won():
+	for o in g.S.contracts.active.duplicate():
+		if mine(o) and str(o.way) == "pit":
+			g.economy.complete(o)
+
+func draw_voxel(v, wi: int):
+	for o in g.S.contracts.active:
+		if mine(o) and song.mine(o) and int(o.planet) == wi and o.get("spawned", false):
+			song.draw_voxel(v, o)
+
 func listening(o: Dictionary) -> bool:
 	return str(o.way) == "follow" and fmod(float(o.ran), LISTEN[0] + LISTEN[1]) > LISTEN[0]
 
@@ -136,6 +197,11 @@ func _gone(o: Dictionary, why: String):
 # --------------------------------------------------------- where, what, how
 
 func target(o: Dictionary) -> Dictionary:
+	if song.mine(o):
+		return song.target(o)
+	if str(o.way) == "slip" and str(o.st) == "run":      # out: straight on, away from it
+		var out: Vector2 = (g.S.player as Vector2) - (o.site as Vector2)
+		return {"planet": int(o.planet), "p": g.jobs.near_site(int(o.planet), o.site, out.angle(), CLEAR_R), "label": "GET CLEAR"}
 	var s := prey(o)
 	return {"planet": int(o.planet), "p": o.site if s.is_empty() else s.p, "label": str(o.prey.name).to_upper()}
 
@@ -143,7 +209,13 @@ func progress(o: Dictionary) -> float:
 	return clampf(float(o.get("done", 0.0)), 0.0, 1.0)
 
 func steps(o: Dictionary, here: bool, go: String) -> Array:
+	if song.mine(o):
+		return song.steps(o, here, go)
 	var on: bool = here or str(o.st) == "run"
+	if str(o.way) == "pit":
+		return [[go, on], ["Dock at the Last Call", g.dens.aboard() == "liner"], ["Win any fight in the pit", false]]
+	if str(o.way) == "slip":
+		return [[go, on], ["Hold still beside the saleroom barge", str(o.st) == "run"], ["Get clear of the buyers' ships, or beat them  %d%%" % (roundi(progress(o) * 100.0) if str(o.st) == "run" else 0), false]]
 	if str(o.way) == "chase":
 		return [[go, on], ["Come up behind the %s" % str(o.prey.name), str(o.st) == "run"], ["Stay close while its papers are read  %d%%" % roundi(progress(o) * 100.0), false], ["Don't fire on it", false]]
 	return [[go, on], ["Find the %s" % str(o.prey.name), str(o.st) == "run"], ["Follow it, not too close  %d%%" % roundi(progress(o) * 100.0), false], ["Slow down when it stops to listen", false]]
@@ -151,7 +223,19 @@ func steps(o: Dictionary, here: bool, go: String) -> Array:
 # ------------------------------------------------------------------ drawing
 
 func draw(d, o: Dictionary, _col: Color, k: float):
+	if song.mine(o):
+		song.draw(d, o, _col, k)
+		return
+	if str(o.way) == "pit":
+		return
 	var s := prey(o)
+	if str(o.way) == "slip":
+		if str(o.st) == "wait" and not s.is_empty() and d.visible(s.p, 400.0):
+			var on: bool = o.get("reading", false)
+			d.ci.draw_arc(s.p, PICK_R, 0, TAU, 56, Color(GOLD, 0.45), 1.5 * k)
+			d.ci.draw_arc(s.p, PICK_R - 8.0, -PI / 2, -PI / 2 + TAU * float(o.ran) / PICK_T, 56, GOLD, 4.0 * k)
+			d.label((s.p as Vector2) + Vector2(0, -PICK_R - 10.0 * k), "SHE'S SAYING HER GOODBYES" if on else "HOLD STILL HERE", GOLD, 11)
+		return
 	if s.is_empty() or not d.visible(s.p, 1200.0):
 		return
 	var at: Vector2 = s.p
