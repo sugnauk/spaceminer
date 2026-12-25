@@ -715,7 +715,7 @@ func _rockets():
 	for i in range(ROCKETS):
 		var a := face + lerpf(-0.55, 0.55, float(i) / float(ROCKETS - 1)) + rng.randf_range(-0.05, 0.05)
 		rockets.append({"p": me + Vector2.from_angle(face) * 12.0, "v": Vector2.from_angle(a) * 240.0 + (g.S.velocity as Vector2), "t": 1.8, "wait": i * 0.035, "fired": false, "h": 6.0, "age": 0.0})
-	_sfx("ab_rockets", me, -3.0)
+	_sfx("sw_missile", me, 1.0)
 	g.shake(1.5)
 
 func _lance():
@@ -1128,7 +1128,7 @@ func _step_shots(wi: int, dt: float):
 			if float(e.wait) <= 0.0 and not g.smoke:
 				match str(e.kind):
 					"shell":
-						g.cfx.muzzle(e.p, (e.v as Vector2).normalized(), 0, def("broadside").col, "sw_cannon", 1.6)
+						g.cfx.muzzle(e.p, (e.v as Vector2).normalized(), 0, def("broadside").col, "sw_capital", 1.6)
 					"mine":
 						_sfx("ab_mine", e.p, -12.0)
 			continue

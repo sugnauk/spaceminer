@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_medwall",
+ "voxel": 1.5,
+ "w": 114,
+ "h": 22,
+ "pad": 1,
+ "depth": 64,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

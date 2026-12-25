@@ -1,13 +1,14 @@
 extends RefCounted
 ## The dodge roll as a real tumble: you drop to a knee, go over your shoulder
 ## tucked up in a ball, and come up on a knee again. Looks only: how far and
-## how long you roll is derelict.gd's (ROLL_T, ROLL_SPEED).
+## how long you roll is rolls.gd's.
 ##
 ## Nothing is drawn frame by frame. The whole stack of models that makes a
 ## person (personal.gd draw()) is put as if they were upright, then over()
 ## turns each one about the same point, the way the giants' joints are
 ## (art/limbs.gd), so every suit, pack and helmet tumbles.
 
+const Packed := preload("res://src/art/packed_tex.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const Suits := preload("res://src/onfoot/suits.gd")
 const PX := 0.75                  # a fine voxel in world units
@@ -27,8 +28,11 @@ static func angle(u: float) -> float:
 
 ## The height you stand at, so that what is lowest just touches the floor.
 static func lift(u: float) -> float:
-	var a := angle(u)
-	return (Vector2(LONG * cos(a), DEEP * sin(a)).length() - MID.z) * PX + HOP * sin(PI * u)
+	return rest(angle(u)) + HOP * sin(PI * u)
+
+## The same for somebody a radians over, tumbling or knocked flat.
+static func rest(a: float) -> float:
+	return (Vector2(LONG * cos(a), DEEP * sin(a)).length() - MID.z) * PX
 
 ## The chest with its cape or coat as it was modelled: cloth.gd's own swings
 ## from upright shoulders.
@@ -63,7 +67,7 @@ static func over(v, from: int, guns_at: int, guns_to: int, p: Vector2, face: flo
 		var q: Array = v.queue[i]
 		var u: float = v.VOXEL * float(q[4])
 		var foot := Vector3(q[2].x, q[2].y + float(q[9]) * v.view_tan, q[9])
-		var size := Vector3(q[7], q[1].get_height(), q[6])
+		var size := Vector3(q[7], Packed.height(q[1]), q[6])
 		var row := Limbs.keep(size, way, stood.inverse() * (mid - foot) / u)
 		if row.is_empty():
 			continue

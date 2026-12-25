@@ -9,7 +9,7 @@ extends RefCounted
 ##   * local goods (LOCAL): a stim and a throwable only one region's shops
 ##     sell; throwables.gd owns what those throwables do;
 ##   * shield cells: fill your helmet's shield at once. Health stays with
-##     medpens, stamina with food.
+##     medpens, hunger and thirst with food (needs.gd).
 ##
 ## What you carry is in the personal store: S.personal.boosts {key: n} and
 ## S.personal.nade (one of NADES). A running stim isn't saved:
@@ -20,6 +20,7 @@ const ITEMS := {
 	"redline": {"name": "Redline", "kind": "stim", "price": 260, "secs": 45.0, "dmg": 0.20, "col": "#ff5a4a"},
 	"ironskin": {"name": "Ironskin", "kind": "stim", "price": 260, "secs": 45.0, "cut": 0.25, "col": "#ffcf4a"},
 	"steady": {"name": "Steadyhand", "kind": "stim", "price": 200, "secs": 60.0, "reload": 0.30, "spread": 0.30, "col": "#8fe07a"},
+	"sidestep": {"name": "Sidestep", "kind": "stim", "price": 160, "secs": 120.0, "stam_rate": 1.0, "col": "#c9a6ff"},
 	# cooked at Slake's Kitchens (stations/lair_items.gd) and sold nowhere else:
 	# stronger, and each takes something back. down: how long the crash lasts
 	# and what it does
@@ -45,7 +46,7 @@ const ITEMS := {
 	"bloom": {"name": "Bloom pack", "kind": "gift", "price": 0, "col": "#ff9ac0"},
 	"cell": {"name": "Shield cell", "kind": "cell", "price": 240, "col": "#7ff0ff"},
 }
-const STIMS := ["rush", "redline", "ironskin", "steady"]
+const STIMS := ["rush", "redline", "ironskin", "steady", "sidestep"]
 const COOKED := ["blackout", "hollow", "hookline", "glasseye"]
 const SUPPLIES := ["shock", "smoke", "cell"]
 ## What each region's own shops add to the shelf (shop_items.gd region()).
@@ -129,6 +130,8 @@ static func text(k: String) -> String:
 			return "25% less damage taken for 45 seconds."
 		"steady":
 			return "30% faster reloads and tighter aim for 60 seconds."
+		"sidestep":
+			return "The stamina you dodge with comes back twice as fast for two minutes."
 		"blackout":
 			return "45% more damage for 40 seconds. Then you crash: 20% slower and 15% weaker for 20 seconds."
 		"hollow":
@@ -241,7 +244,7 @@ func step(dt: float):
 		# never the last of it: it leaves you standing
 		room.player.hp = maxf(minf(float(room.player.hp), 1.0), float(room.player.hp) - float(ITEMS[on].drain) * dt)
 	if room != null and ITEMS[on].has("regen") and not room.dead and bool(room.player.get("moving", false)):
-		room.player.hp = maxf(float(room.player.hp), minf(g.personal.max_hp(), float(room.player.hp) + float(ITEMS[on].regen) * dt))
+		room.player.hp = maxf(float(room.player.hp), minf(g.personal.max_hp(), float(room.player.hp) + float(ITEMS[on].regen) * g.needs.strength() * dt))
 	if left <= 0.0 and crash > 0.0 and room != null:
 		g.notify("%s is wearing off, and it wants something back" % str(ITEMS[on].name), Color("#ff8a4a"))
 

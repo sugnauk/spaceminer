@@ -179,7 +179,7 @@ func _crash(b: Dictionary):
 		acts.smoke((b.p as Vector2) + Vector2.from_angle(TAU * i / 8.0) * 36.0, 3.0, 0.8, true)
 	solids.append(b.box)
 	if hit.has_point(player.p):
-		if float(player.roll) <= 0.0:
+		if not rolls.dodged():
 			hurt_player(DROP_DMG, b.p, true)
 		player.p = clear_spot(player.p)
 	for e in enemies:

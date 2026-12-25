@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_board",
+ "voxel": 1.5,
+ "w": 126,
+ "h": 18,
+ "pad": 1,
+ "depth": 64,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

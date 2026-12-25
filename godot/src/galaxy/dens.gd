@@ -472,7 +472,7 @@ func _shell(m: Dictionary, dt: float):
 	var b: Vector2 = me + (g.S.velocity as Vector2) * minf(a.distance_to(me) / g.mothers.SHELL_V, 2.0) * 0.75
 	g.mothers.shots.append({"a": a, "b": b, "t": 0.0, "dur": maxf(0.9, a.distance_to(b) / g.mothers.SHELL_V), "fac": "rust"})
 	if not g.smoke:
-		g.audio.play("sw_cannon", a, -3.0)
+		g.audio.play("sw_capital", a, -3.0)
 
 # ---------------------------------------------------------------- drawing
 

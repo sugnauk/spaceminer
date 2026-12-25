@@ -11,21 +11,30 @@ extends RefCounted
 ##   at "meet"   somebody waits for you on that system's station deck
 ##            (stations/crew_meet.gd). npc: a key of PEOPLE; talk: the pages,
 ##            [{lines, say [your answers, any of them goes on]}]
-##   type "shadow"   a ship to stay with (careers/mate_jobs.gd): `way` "chase" or
-##            "follow", `prey` what it is
+##   type "shadow"   a ship to stay with (careers/mate_jobs.gd): `way` "chase",
+##            "follow", "song", "night", "slip" or "pit", `prey` what it is
 ##   item     what a "core" job takes instead of a data core
 ##   wake     a "raid" job wakes these machines instead of blowing anything up
 ##   clock    a "defend" job runs to a clock, and the lights come on at the end
 ##   lone     a "convoy" is this one ship {name, model, word}
 ##   carry    what a nest's "egg" job carries out instead {name, model}
 ##   scene    a scene of its own (ground.gd ensure_mode())
+##   words    what a site says in place of the usual (stations/crew_site.gd)
+##   with     PEOPLE who stand with you against the clock
+##   buyers   a "defend" wave each: who leads it, and gives in when badly hurt
+##   body     the world or moon to land on, when it has a site that fits
+##   water    space only: a world with these wild animals (space_life_data.gd)
+##   npc2     who waits instead when npc is dead in your story
+## Their words may also hold {npc}: who waits for you in this step.
 
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const Cast := preload("res://src/onfoot/cast.gd")
 
 ## People these stories send you to, made like SPECIAL. title: under the name;
 ## model: they are drawn as this instead (the Vharr); head: one of folk.gd's, for
-## somebody who has a look already (Slake: stations/lair_deck.gd BOSS).
+## somebody who has a look already (Slake: stations/lair_deck.gd BOSS); cast: they
+## are one of cast.gd's.
 const PEOPLE := {
 	"harrow": {"name": "Old Harrow", "title": "Clan cook, Bannerhold", "job": "cook", "out": "chef", "cloth": 11,
 		"lk": {"head": "broad", "hair": "bald", "beard": "full", "brow": "heavy", "detail": "lines", "mouth": "smirk", "skin": 2, "hair_col": 7}},
@@ -33,6 +42,13 @@ const PEOPLE := {
 	"hessil": {"name": "Hessil the Echo", "title": "Keeper of the echo chamber", "job": "navigator", "model": "vx_vh_trader", "cloth": 0},
 	"tansy": {"name": "Tansy Rowe", "title": "Kitchen hand", "job": "engineer", "rank": 1, "traits": ["quick", "brave"], "out": "overalls", "cloth": 7, "set": ["", "scav", "scav"],
 		"lk": {"head": "slim", "hair": "bun", "mark": "freckles", "mouth": "smile", "skin": 7, "hair_col": 6}, "line": "Nineteen, and has kept four vats from exploding since she was fifteen."},
+	"marr": {"name": "Ysolde Marr", "title": "Bounty hunter", "job": "gunner", "cloth": 0, "cast": "marr"},
+	"fallow": {"name": "Ines Fallow", "title": "Took over Ysolde Marr's papers", "job": "gunner", "out": "coat", "cloth": 14,
+		"lk": {"head": "slim", "hair": "slick", "brow": "stern", "detail": "lines", "skin": 4, "hair_col": 5}},
+	"brody": {"name": "Nan Brody", "title": "Shift boss, Keelyard docks", "job": "engineer", "rank": 2, "out": "overalls", "cloth": 6, "set": ["", "scav", "scav"],
+		"lk": {"head": "broad", "hair": "bun", "brow": "heavy", "detail": "lines", "mouth": "smirk", "skin": 5, "hair_col": 7}},
+	"pell": {"name": "Pell Odum", "title": "Crane driver, Keelyard docks", "job": "engineer", "rank": 1, "out": "dockhand", "cloth": 9, "set": ["", "scav", "scav"],
+		"lk": {"head": "slim", "hair": "curls", "beard": "goatee", "mouth": "smile", "skin": 9, "hair_col": 0}},
 }
 
 static func person(key: String) -> Dictionary:
@@ -44,7 +60,7 @@ static func person(key: String) -> Dictionary:
 	if d.has("model"):
 		c.model = str(d.model)
 	else:
-		c.folk = Folk.make(str(d.out), int(d.get("seed", c.seed)), c.cloth)
+		c.folk = Cast.person(str(d.cast)) if d.has("cast") else Folk.make(str(d.out), int(d.get("seed", c.seed)), c.cloth)
 		if d.has("head"):
 			c.folk.head = str(d.head)
 		c.lk = (d.get("lk", {}) as Dictionary).duplicate()
@@ -248,5 +264,344 @@ const OWN := {
 				"home": ["Fern says there's nothing about. Well, she's drooping to port. Same thing.", "I read Hessil the news of an evening. It likes the weather best."]},
 			{"say": "Let her be a fern", "does": "Everybody aboard feels at home twice as fast, for good", "after": ["Right. Down the hatch, girl. There. She's gone quiet. D'you know, I think she looks relieved. I've put her on the table where everyone can see her. It looks like a home, with a plant on the table."],
 				"home": ["She's a fern. Best one I ever met.", "People keep watering her when I'm not looking. She'll drown. It's lovely."]}],
+	},
+	"bartholomew": {
+		"name": "Forty Beds",
+		"names": {},
+		"steps": [{
+			"name": "The ward on Severance",
+			"ask": [["May I trouble you? I have been counting beds. I do it when it is quiet. There are always forty, and I am always walking between them, and then I wake up and there is only your ship.", "You found me in a bunker nobody remembers. I have remembered it. It was a ward. I was not the only machine in it."]],
+			"more": ["The mining company built it for the shafts on Severance, in the Abandoned Works. When the company went under, somebody turned off the heating and locked the door. There were people in the beds.", "Each bed had a tag. If I could read the tags, I would know who they were. I would know if I was any good."],
+			"take": "Let's go and read the tags",
+			"yes": "You are kind. It is {place}, on {world}, in {system}. Please dress warmly. I will bring a blanket, in case.",
+			"again": ["The tags are still down there. I should like to try again, if you are rested. Are you rested?"],
+			"at": ["bunker", "camp", "cave", "ore", "crash"], "type": "salvage", "sys": "abandoned_works", "body": "severance", "foe": "", "item": {"name": "the ward tags", "where": "Find the ward tags of Bartholomew's forty beds", "model": "vx_find_tags"},
+			"text": "{me} once ran a ward of forty beds at {place}, on {world}. Land there together and find the ward tags, so it can learn what became of the people in them.",
+			"brief": "I know this door. It used to stick. I used to apologise to people about it.",
+			"won": "Thirty nine are signed. In my own writing. Discharged, walking. I got them out, captain. I got them all out but one, and that tag is still lit.",
+			"lost": "You are hurt. The tags can wait. Sit down, please. Where does it hurt?",
+		}, {
+			"name": "Ward staff",
+			"ask": [["A tag is lit while its patient is alive. Bed forty went home to Haven, and is alive, and is in trouble. The light is amber. It ought to be green.", "I cannot do it with two hands. There were three more menders on my ward. The company put them in a store when it closed. They have been waiting to be told the shift is over."]],
+			"more": ["Matron, Swab and Lamplight. They did the nights. Swab used to hum.", "The store is dark, and there are broken machines in it that do not know a patient from a crate. We must be quick, and we must be polite."],
+			"take": "Let's wake your night staff",
+			"yes": "Thank you. {place}, off {world}. I shall tell them you are the new registrar. It will save time.",
+			"again": ["Matron, Swab and Lamplight are still in the dark. I do not like to think of it. Shall we go back?"],
+			"at": "orbit", "type": "raid", "sys": "abandoned_works", "foe": "machine", "theme": "facility", "place": ["Company Store Six"], "wake": {"names": ["Matron", "Swab", "Lamplight"], "bots": ["vx_rb_mender", "vx_rb_mender", "vx_rb_mender"]},
+			"text": "Three menders from {me}'s old ward were shut in a dark company store when the Works closed. Go in together, find them and wake them.",
+			"brief": "Softly, please. They were always light sleepers.",
+			"won": "Matron asked who had been doing the nights. I said I had. She said it showed.",
+			"lost": "They are used to waiting. That is not a comfort. I only mention it.",
+		}, {
+			"name": "Bed forty",
+			"ask": [["Bed forty is called Wyn Hollis. I have the tag here. She was nine, and she had a cough, and she wanted to know if I had a name. I did not. She gave me one.", "She works the deep shafts under Shaftside now. There has been a fall, and claim jumpers are sitting on the way out until somebody signs the shaft over. The light has gone red."]],
+			"more": ["I have not been called to a patient in nineteen years. I find that I have already packed.", "Matron and the others will keep a bed warm. You bring her to the airlock. I shall do the rest."],
+			"take": "Then let's bring her up",
+			"yes": "It is {place}, off {world}, in {system}. I shall walk quickly. I am sorry if I walk too quickly.",
+			"again": ["The light is still red. Red is not out. Please, may we go back?"],
+			"at": "orbit", "type": "rescue", "sys": "haven", "foe": "bandit", "theme": "cave", "place": ["Hollis Deep"], "words": {"find": "Find Wyn Hollis in the deep shaft", "back": "Walk Wyn Hollis back to the airlock"},
+			"text": "The last patient of {me}'s ward is trapped down a shaft in {system}, with claim jumpers between her and the way out. Find her and walk her back.",
+			"brief": "Bed forty, this is your nurse. I am on my way. Please do not get up.",
+			"won": "She said, hello, Bartholomew. She said, you've got old. I said I was well maintained. The light is green, captain. They are all green.",
+			"lost": "She is still breathing. I can see the light from here. We will go again when you can stand.",
+		}],
+		"end": ["Forty beds, forty tags, forty green. I have never finished a shift before. I am not sure what one does with one's hands.", "Matron, Swab and Lamplight would like to know where they are wanted. The miners at Shaftside have no doctor at all, and they have offered a room with a window. Or there is your base. It would be a proper sickbay, with proper corners on the sheets. I am content with either. I should like you to choose, so that I do not lie awake."],
+		"choice": [
+			{"say": "Send them to the miners", "does": "Haven's rescue boats fetch your crew's escape pods for nothing", "after": ["They left on the morning freighter. Swab hummed. The miners say that if any of your crew is ever adrift, a boat will go, and nobody will send a bill. One of the pilots is Wyn Hollis."],
+				"home": ["Matron writes that Shaftside has forty beds. I did not ask her to do that.", "I counted beds last night and got as far as six. Then I was asleep."]},
+			{"say": "A sickbay at our base", "does": "Hurt crew are well again as soon as they reach your base", "after": ["I have measured the room. Matron has measured it again. Anybody of yours who comes home hurt will be mended by the time they have found their slippers. That is a clinical estimate."],
+				"home": ["The sickbay is empty. It is the nicest thing about it.", "Matron has asked you to wipe your boots. I would do it, if I were you."]}],
+	},
+	"hexley": {
+		"name": "Second Opinion",
+		"names": {},
+		"steps": [{
+			"name": "House calls",
+			"ask": [["Don't sit down, this isn't a chat. I've had four letters this month from ships in the Aurora Expanse. Same cough, same grey fingers. I've read about it once before. I wrote it.", "Five years ago I ran a clinic out there. I said what was making people ill. The clinic said I was mistaken, and then it said I was dismissed."]],
+			"more": ["The Halcyon Clinic. Very white. Lovely curtains. They sold a tonic for the lights, and it was the tonic that did it.", "I want to see these people myself before I say another word about it. I've been wrong before. Once. It was a Tuesday."],
+			"take": "Pack your bag, doctor",
+			"yes": "It's packed. It's been packed for five years. Off {world}, in {system}. Hold her steady while I work, and don't talk to me.",
+			"again": ["Those people are still coughing. I can hear it from here. Are we going or not?"],
+			"at": "space", "type": "rounds", "sys": "aurora", "model": "vx_unit_freighter",
+			"text": "Freighter crews off %s have an illness that {me} has seen before. Hold beside each ship while the medicine goes over, before its time runs out",
+			"brief": "Worst first. The one who says they're fine is the worst. They always are.",
+			"won": "It's the tonic. Same as before. I was right, and I've never been so cross about it.",
+			"lost": "I've lost patients before. I don't get used to it, and you shouldn't either. We'll go back.",
+		}, {
+			"name": "The sealed file",
+			"ask": [["I kept notes, you know. Every patient, every bottle. The clinic took them off me at the door and put them in a sealed file, and swore to a court there wasn't one.", "It's still there. They never throw anything away. Throwing things away needs a signature."]],
+			"more": ["The records are in a vault the clinic rents, with guards on it. Good ones. They're paid better than the nurses were.", "It isn't stealing. It's my handwriting. Nobody else could read it."],
+			"take": "Let's get your notes back",
+			"yes": "Good. {place}, off {world}. If anybody asks, I'm here about their blood pressure.",
+			"again": ["The file hasn't grown legs. I'd like another go at it, when you've stopped limping."],
+			"at": "orbit", "type": "core", "sys": "aurora", "foe": "guard", "theme": "facility", "place": ["Halcyon Records"], "item": {"name": "the sealed file", "where": "Find the sealed file with Doc Hexley's notes", "model": "vx_act_slate"},
+			"text": "The Halcyon Clinic swore that {me}'s notes don't exist. They are in a guarded records vault off {world}. Go in together and bring the file out.",
+			"brief": "Third shelf, under H. For Hexley, or for Hush It Up. One or the other.",
+			"won": "All of it. Six hundred names. And look here, a letter from the magistrate who believed me. They've put him away for it.",
+			"lost": "They've still got it, then. So has it still got them. I can wait.",
+		}, {
+			"name": "Hold the door",
+			"ask": [["The magistrate's called Elan Corrie. He signed a warrant for the clinic's books, and a week later they found stolen money in his house. He's on a prison ship, and he's drinking the clinic's tonic, because that's who supplies the ship.", "He's got two days. I can't move him till I've operated, and I can't operate anywhere but where he's lying."]],
+			"more": ["So it's his cell. On his bunk. With the guards on the other side of the bars, being paid to let nature take its course.", "It'll take me about a minute and a half. You'll stand in the door. I don't care how you do it. If they get to the door, I have to stop, and I hate stopping."],
+			"take": "I'll hold the door",
+			"yes": "Right. {place}, off {world}. Wash your hands. I mean it.",
+			"again": ["Corrie's still alive. I sent him a very rude note, so he'd hang on to answer it. Again?"],
+			"at": "orbit", "type": "hulk", "sv": "operate", "sys": "aurora", "foe": "guard", "place": ["ISV Forbearance"], "who": "Elan Corrie",
+			"text": "Magistrate Elan Corrie is dying in a cell on {place}, and the guards are paid to let him. Get {me} to his cell, hold the door while the doctor operates, and walk them both out.",
+			"brief": "Find him. Get me to him. Then get out of my light.",
+			"won": "He'll live. He tried to thank me and I told him not to talk with stitches in. Good man. Terrible veins.",
+			"lost": "He's still breathing. I've bought him a week. It was the best I could do through a hatch.",
+		}],
+		"end": ["He's sitting up in my cabin, eating my biscuits. He says they'll give him his bench back. He says if I hand him the file, he'll use it properly. Quietly. Court by court, till there's nothing left of them. And a magistrate who owes you his life is no small thing to have in your pocket.", "Or I print the lot tomorrow. Every ship, every station. The clinic's price on everything it ever sold goes through the floor, and everybody knows why. I've made up my mind twice today. I never ask for a second opinion. I'm asking."],
+		"choice": [
+			{"say": "Print it. All of it", "does": "Health shots cost you half, everywhere, for good", "after": ["It's gone out. Six hundred names, and mine at the bottom. The clinic's shutters are down. Every stall that's got a crate of medpens wants to be seen selling them cheap to you. I've had flowers. What am I supposed to do with flowers?"],
+				"home": ["Somebody stopped me on a dock and shook my hand. I told them to wash it.", "I've put the flowers in the sink. They're thriving. I don't understand it."]},
+			{"say": "Give it to Corrie", "does": "Your fines are halved in every court, for good", "after": ["He read it all night. He's got a list, and a pencil, and that look. He says to tell you no court of his friends will ever take you for the full amount. I said you'd manage to test that."],
+				"home": ["Corrie's shut another one. He sends me the curtains. Every time.", "I had breakfast with somebody today. On purpose. Don't make a thing of it."]}],
+	},
+	"ginger": {
+		"name": "The Bet",
+		"names": {},
+		"steps": [{
+			"name": "Somebody else's money",
+			"ask": [["You've heard I held a dock on my own for an hour. For a bet. Everybody's heard it. I've had it told to me, by people who didn't know it was me, and it's got better. There's a tiger in it now.", "Well, there's a man at the Last Call who lost that bet, and he's been asking questions. He says he'll tell me what he's found, if I bring him somebody who can win in the pit."]],
+			"more": ["I can't do it. I'm the legend. If I lose, that's that. If I win, he says it proves nothing.", "It doesn't matter who you fight. He only wants to be on the winning side for once in his life, poor devil."],
+			"take": "I'll win him his money",
+			"yes": "I'll be at the rail, shouting. It's the Last Call, a dead liner in {system}. Dock, find the pit, and put somebody on the floor.",
+			"again": ["He's still sat there with his little purse. One win in the pit. That's all he wants."],
+			"at": "space", "type": "shadow", "sys": "aurora", "way": "pit", "prey": {"name": "The Last Call", "model": "vx_den_liner", "cls": ""},
+			"text": "The man who lost {me}'s bet will talk if you win him some money. Dock at the Last Call off %s and win any fight in the pit",
+			"brief": "There she is. Don't eat the canapes. They've been there since she sank.",
+			"won": "He counted it twice and he cried a bit. Then he told me. He's found the dockers.",
+			"lost": "Never mind. We'll give him his evening another day.",
+		}, {
+			"name": "The other four",
+			"ask": [["I'd better tell you. I wasn't on my own. There were four dockers with me, off the Keelyard crews. They'd no business being there, they were on strike, and if the yard had found out they'd have been finished. So I said it was just me.", "Then people liked it. And I never said different. Eleven years."]],
+			"more": ["They drink on the station at Foundry when the shift's done. Nan Brody was their boss. She had a crane hook, and a great many opinions.", "I want to say sorry. I've been practising. It keeps coming out as a joke."],
+			"take": "Then go and say it",
+			"yes": "Right. Yes. {place}, by the lift to the hangars. If she hits me, let her.",
+			"again": ["I still haven't said it. I got as far as the airlock. Come with me, will you?"],
+			"at": "meet", "type": "talk", "sys": "foundry", "npc": "brody",
+			"text": "{me} owes an apology to the dockers who really held that dock. Dock at %s and find Nan Brody",
+			"brief": "That's her. Oh, she's seen me. Oh, she's folded her arms.",
+			"talk": [
+				{"lines": ["Well, well. The man who held Dock Four on his own. I tell my granddaughter that one. She likes the tiger."], "say": ["He's got something to say", "There wasn't a tiger?"]},
+				{"lines": ["He's sorry. I can see he's sorry, he's gone the colour of his beard. Sit down, you great lump. You kept four families in work that winter by keeping your mouth shut. Did you think we didn't know?"], "say": ["So you aren't angry?"]},
+				{"lines": ["I'm livid. You never wrote. But I've a bigger worry. The lot who came for that dock are out of prison, and they've heard the story as well. They're coming back tonight, because now it's worth something to beat him.", "There's me and there's Pell. The others are too old. We could do with a legend."], "say": ["You've got one. And me"]}],
+			"won": "She hugged me. I think she's cracked something. Get your guns, captain, we're wanted.",
+			"lost": "Another day. She'll still be cross. She's reliable that way.",
+		}, {
+			"name": "The hour",
+			"ask": [["It's the same dock. Same crew coming for it, eleven years older and no wiser. Nan's got her hook. Pell's got the crane keys and he's not allowed to use them.", "Last time it was till the shift bell. It'll be till the shift bell again. When that goes, the whole yard turns out, and that's four hundred people with spanners."]],
+			"more": ["It said an hour in the story. It was five minutes. It felt like an hour. I want that written down somewhere.", "Stay near the doors, and don't try to be clever. I was clever the first time. That's how I got the scar."],
+			"take": "Till the shift bell, then",
+			"yes": "Dock Four. {place}, off {world}. No bet this time. I'd not take the odds.",
+			"again": ["They're still circling Dock Four. So's Nan. I'd go back before she goes out to meet them."],
+			"at": "orbit", "type": "defend", "sys": "foundry", "foe": "bandit", "theme": "station", "place": ["Dock Four"], "clock": 300.0, "with": ["brody", "pell"],
+			"words": {"hold": "Hold Dock Four. The shift bell in %d:%02d", "tick": "%d minute%s to the shift bell", "strike": "The shift bell. The whole of Keelyard is coming through the doors", "more": "More of them on the dock"},
+			"text": "The crew that {me} once held off is back for Dock Four. Hold it with him and two of the dockers who were really there, until the shift bell.",
+			"brief": "Here we are again, then. Nan, you take the left. Pell, put the crane keys down.",
+			"won": "There's the bell! Five minutes! Did you see her with that hook? That's what happened, captain. That's what really happened.",
+			"lost": "They've not got the dock. Nan's sat on it. We'll go again when I can see straight.",
+		}],
+		"end": ["They bought the drinks. All night. And there was a lad with a recorder, from one of the news desks, wanting the story of the man who held a dock on his own, twice.", "I could tell him the truth. Four dockers and a fool with a beard. Nan says she doesn't care who gets the credit, but Pell went a bit quiet. Or I could tell it the old way, tiger and all. It's a good story. People walk a bit taller after it. What do I say to him?"],
+		"choice": [
+			{"say": "Tell him the truth", "does": "Nan and Pell come and stand with you whenever you defend an outpost on foot", "after": ["I told him all of it. He'd run out of tape by the time Nan had finished correcting me. She says next time you've a door to hold, she and Pell will be there before you've asked. She's bringing the hook."],
+				"home": ["Nobody's bought me a drink since the story came out. Nan has. Nan's bought me four.", "Pell's framed it. It's over the crane."]},
+			{"say": "Keep the legend", "does": "People tell your story in every bar, and a win in the pit pays half as much again", "after": ["Two tigers. I put you in it as well, you came through the skylight. They'll be telling that one from here to the Verge, and the Last Call wants you on the posters. Nan laughed till she had to hold on to the crane."],
+				"home": ["Heard it again today. You had a sword. I didn't like to interrupt.", "I send the lad from the news desk a card every year. He sends me a bill."]}],
+	},
+	"solenne": {
+		"name": "Somebody Singing",
+		"names": {"foe": ["Captain Ruark Sable"]},
+		"steps": [{
+			"name": "From stone to stone",
+			"ask": [["You sleep on the left side. The engine sleeps in B flat. I have learned all the voices on this ship, and there is one more, and it is not on this ship.", "It is a long way out, in the Aurora. It is somebody singing. It is not one of my people. It would like to be answered, I think, and no one has."]],
+			"more": ["You call her the Bride. Your pilots say she is a monster. A monster does not hold a note for nine minutes and then wait politely.", "She sings, and the stones hold it. If you lie quite still beside one, I can hear where she was going. Then we go to the next."],
+			"take": "Let's go and listen",
+			"yes": "Good. Off {world}, in {system}. Turn the music down. Then turn the engines down. Then turn yourself down, a little.",
+			"again": ["She is still singing. She has gone back to the first verse, for us. Shall we?"],
+			"at": "space", "type": "shadow", "way": "song", "sys": "aurora", "water": "veil", "prey": {"name": "The song", "model": "vx_fish_bride_0", "cls": ""},
+			"text": "Solenne hears something singing among the rocks off %s. Lie still beside each stone that holds the song, and follow it to whoever is singing",
+			"brief": "There. Did you feel that? It was in your teeth. That was hello.",
+			"won": "She has stopped. She is looking at us. Say nothing. You are doing very well.",
+			"lost": "We were too loud. It is all right. She has been alone a long time, and will not mind another evening.",
+		}, {
+			"name": "People with hooks",
+			"ask": [["There is a wrong note. It began yesterday. It is a ship, and it plays her own song back to her, badly, so that she will come and see who it is.", "They sell the skin. {foe}, the ship says, when it talks to other ships. It says she is worth more than a frigate."]],
+			"more": ["I do not hate people. I find it very noisy. I am finding it noisy now.", "She will go to them. She has waited so long for someone to answer, she will not notice that they are doing it wrong."],
+			"take": "Then we'll get there first",
+			"yes": "Thank you. Off {world}, in {system}. I will sing to her while you are busy, so that she looks the other way.",
+			"again": ["They are still playing it. They are flat. Please, can we go and stop them?"],
+			"at": "space", "type": "jumpers", "sys": "aurora", "water": "veil", "cls": "frigate", "escorts": 2, "target": "{foe}",
+			"text": "{foe} is hunting the Bride off %s with a recording of her own song. Drive the hunters off before she comes to it",
+			"brief": "They are ahead. I am going to hum. Please do not stop shooting on my account.",
+			"won": "It is quiet. Listen to how quiet that is. She has gone round once, and she has come back.",
+			"lost": "She heard us shouting and went deep. So she is safe tonight. We must go again.",
+		}, {
+			"name": "Stay the night",
+			"ask": [["She has asked us to stay. I am almost sure. It is a song for two, and she has only ever had the one.", "You need not sing. I have heard you sing. You need only keep to the place she leaves for you."]],
+			"more": ["When she sings, it goes out from her like a ring in water, and in every ring there is a gap. That is not a mistake. That is where the other one stands.", "Five verses. If you miss one she will begin it again. She is patient. She will not hurt you."],
+			"take": "We'll stay the night",
+			"yes": "Oh. I had hoped you would. Off {world}, in {system}. Bring something warm to drink. I will not be able to pour it.",
+			"again": ["She has kept the place for us. Shall we go back and finish the song?"],
+			"at": "space", "type": "shadow", "way": "night", "sys": "aurora", "water": "veil", "prey": {"name": "The Bride", "model": "vx_fish_bride_0", "cls": ""},
+			"text": "The Bride is singing off %s, and Solenne wants to stay for all of it. Keep near her, and be in the gap of each ring as it passes. She will not harm you",
+			"brief": "Now. Find the gap, and be in it. That is all music is.",
+			"won": "She sang my name. I had not told her my name. I would like to sit here a little, and then I would like some soup.",
+			"lost": "She will hold the note for us. She is very good at it.",
+		}],
+		"end": ["I can write it down now. All of it, what she says and how you answer. There are two people who ought to have it, and I have only the one copy, because it is a song, and it would not be kind to have it lying about.", "I could give it to you. It would be in the hull, a very little hum, and she would know you anywhere. Everything that swims in the Veil would. Or there is Archivist Talbot at Farwatch, who has listened to the dark for thirty years and never heard anybody. With this, Talbot could hear all the great ones, and tell you where they are. I would like to give it to both. Choose, please."],
+		"choice": [
+			{"say": "Put it in our hull", "does": "The Bride never harms you, and nothing in the Veil turns on you first", "after": ["There. Put your hand on the wall. That is you, that is what you sound like to her. You are in B flat as well. I should have guessed."],
+				"home": ["She was near last night. She said good night to the engine.", "I do not hear anybody singing alone any more. It is so restful."]},
+			{"say": "Give it to Talbot", "does": "The giants of space are always marked on your map", "after": ["Talbot did not say anything for four minutes. Then Talbot said, there are so many of them. The charts will come to you as they are made. I think that somebody at Farwatch is sleeping tonight for the first time."],
+				"home": ["Talbot has named one after me. It is very large. I am told that it is a compliment.", "There are so many voices, now that I know where to listen. You sleep through all of them."]}],
+	},
+	"fennel": {
+		"name": "Grown, Not Made",
+		"names": {},
+		"steps": [{
+			"name": "Window box medicine",
+			"ask": [["No hurry. Finish your drink. I only wanted to show you this one. It has flowered. It took six years, and it did it on a Wednesday, when nobody was looking.", "It is for miners' lung. There are mining crews off Haven who have it badly, and the medicine they are sold costs more than they are paid. This costs a cup of water."]],
+			"more": ["I have made enough for a few ships. I would like to take it round myself. You learn a great deal from how somebody opens a door.", "It does not keep. Few good things do. So there will be a little hurry after all. I am sorry about that."],
+			"take": "Let's take it round",
+			"yes": "How nice. Off {world}, in {system}. Fly gently. It bruises.",
+			"again": ["I have grown some more. It was no trouble. Shall we try those ships again?"],
+			"at": "space", "type": "rounds", "sys": "haven", "model": "vx_ship_mattock",
+			"text": "Mining crews off %s are sick, and {me} has grown something for it. Hold beside each ship while the medicine goes over, before its time runs out",
+			"brief": "Good morning, everybody. No need to get up. I have brought you a plant.",
+			"won": "They asked what it was called. I said it was not called anything yet. One of them said, then call it Thursday. So it is.",
+			"lost": "Some of them had to be taken away. I will grow it faster. I did not know I could, but I will.",
+		}, {
+			"name": "The wild one",
+			"ask": [["Thursday is not very strong. She has lived in a window all her life, and it shows. She needs to meet somebody from outdoors.", "There is a wild one, the same family. It grows wherever nobody has tidied up. I have a drawing of a leaf. It is not a good drawing."]],
+			"more": ["We need only one. You take it with the soil, and you say thank you. The second part is for you, not for the plant.", "There may be people there who do not want us to have it. They will not know why. People are like that about ground."],
+			"take": "Let's go and find it",
+			"yes": "I have a pot ready. It is {place}, on {world}, in {system}. Mind where you put your feet. That is always good advice.",
+			"again": ["It will still be there. That is the great thing about plants. Shall we look again?"],
+			"at": ["camp", "cave", "ore", "crash"], "type": "salvage", "foe": "", "item": {"name": "the wild cutting", "where": "Find the wild plant that Fennel is looking for", "model": "vx_th_graft2", "wild": true},
+			"text": "{me} needs a wild cousin of its medicine plant, and one grows at {place}, on {world}. Land together and bring one back, soil and all.",
+			"brief": "Smell that. Something is growing here that has never been introduced to anybody.",
+			"won": "Hello, you. Look at those roots. You have had to work for every single thing, haven't you? Come and meet Thursday.",
+			"lost": "We trod on a great deal and found nothing. That happens. Next time, slower.",
+		}, {
+			"name": "The empty windowsill",
+			"ask": [["Somebody has been in. It was while we were docked. They took one pot, and they shut the door quietly after them, so I suppose they were well brought up.", "It was Thursday. She had just begun to cross with the wild one. A company man had offered me money for her, and I said that I did not think she was for sale, and he wrote that down."]],
+			"more": ["Meridian Growers. They have a laboratory near here. They will cut her up to see how she works, and then she will not work. It is a common mistake.", "I am a little angry. I do not have much practice. Is this what it is like for you all the time?"],
+			"take": "We're getting Thursday back",
+			"yes": "Yes. I think we are. {place}, off {world}, in {system}. I have brought her saucer.",
+			"again": ["She is still in there, under a lamp, with people talking over her head. I should like to go back, please."],
+			"at": "orbit", "type": "core", "foe": "guard", "theme": "facility", "place": ["Meridian Growers"], "item": {"name": "Thursday", "where": "Find Fennel's stolen pot in the laboratory", "model": "vx_th_pot"},
+			"text": "Meridian Growers stole {me}'s medicine plant, and mean to cut it up. Go into their laboratory together and carry it out.",
+			"brief": "So much light, and not one of them talks to her. Look at the state of these leaves.",
+			"won": "She has lost two leaves and she is furious. That is a very good sign. That is the wild one coming out in her.",
+			"lost": "They have moved her to a different shelf. She will hate that. We will go again.",
+		}],
+		"end": ["She has flowered again. Three this time, and on a Monday. She is strong now. She would grow in a boot.", "So I can take cuttings. One for every station that has a window, and then nobody will need to buy it from anybody. Or there is the man from Meridian, who has been to see me, with his hat in his hands. They will do it honestly this time, he says. They will grow her properly, by the thousand, and pay us for every pot, for good. More people, sooner, and it costs them a little. I have turned it over and over. I think that both are kind. You choose."],
+		"choice": [
+			{"say": "A cutting for every station", "does": "Hurt crew mend twice as fast, for good", "after": ["I have a hundred and twelve little pots, and nobody can get into the mess. They will go out with anybody who has a window. When one of ours is hurt, wherever it is, somebody will have a Thursday."],
+				"home": ["Somebody at Free Port wrote to say that theirs has flowered. They sent a drawing. It is a very good drawing.", "I am never in a hurry, and still it all seems to get done. I wonder who is doing it."]},
+			{"say": "Sign with Meridian", "does": "Meridian pays you {licence} CR after every {every} minutes you play", "after": ["He had brought a pen, but I had grown one. The money is for the ship. I only asked for two things. They must talk to them, and they must call it Thursday."],
+				"home": ["There is a Thursday in every shop now. I bought one, to be polite.", "The Meridian man sends me questions about watering. I think he is becoming fond of them."]}],
+	},
+	"velvet": {
+		"name": "One Careful Owner",
+		"names": {},
+		"steps": [{
+			"name": "Going, going",
+			"ask": [["Darling, sit. You look like somebody who can keep a straight face. You know I once sold a moon. You may also know that I sold it three times. What you don't know is that all three of them have just met, at a dinner.", "It seems they got talking about property."]],
+			"more": ["Selka. Terra's moon, the pretty one. My grandmother won it from the survey office at cards, before there was a soul on it, and she never once told them. The deed's quite real. That's what made it such a good moon.", "They've put it up at the Free Port saleroom, all three together, to see who turns up to bid. It's a trap. I'm afraid I've left my reading glasses in there, and one or two papers."],
+			"take": "I'll fetch you out",
+			"yes": "You're an angel. The sale's aboard a barge off {world}, in {system}. Come alongside, look bored, and when I say go, go very fast.",
+			"again": ["I still need collecting from that saleroom, darling. I do keep going back in. It's the free sherry."],
+			"at": "space", "type": "shadow", "way": "slip", "sys": "free_port", "prey": {"name": "The saleroom barge", "model": "vx_ship_percheron", "cls": "frigate"},
+			"text": "Three people who each bought the same moon are waiting for Velvet at a saleroom barge off %s. Come alongside, pick her up, and get clear of the buyers' ships",
+			"brief": "I'm by the airlock, in the good coat. Just hold her steady while I say my goodbyes.",
+			"won": "Oh, that was fun. Did you see their faces? I sold one of them those engines.",
+			"lost": "They've asked me to stay for coffee. I'll slip out when they've gone. I always do.",
+		}, {
+			"name": "The property in question",
+			"ask": [["Now, the deed. If I've got the paper, I've got a moon, and we can have a conversation. If I haven't, I've got three gentlemen with ships.", "I put it somewhere very safe. I put it on the moon. In fifteen years, not one of them has ever gone to look at it."]],
+			"more": ["It's in a tin, out in the glass where the miners used to dig. I'd have used a bank, but banks ask one's name.", "There are some rough people camped on it, I'm told. Squatters! On my moon. The nerve."],
+			"take": "Let's go and view the property",
+			"yes": "Wear something you don't mind getting dusty. {place}, on {world}. I'll do the talking, if there's any talking.",
+			"again": ["The tin's still up there, darling. So are the squatters. Shall we go and be landlords?"],
+			"at": ["ore", "camp", "crash", "cave"], "type": "salvage", "sys": "kepler", "body": "selka", "foe": "bandit", "item": {"name": "the deed to a moon", "where": "Find Velvet's tin, with the deed to the moon in it", "model": "vx_find_deed"},
+			"text": "{me} hid the deed to a moon on the moon itself, at {place}. Land there together, get past the squatters and find it.",
+			"brief": "Look at it! All mine. Well. Mine and three other people's.",
+			"won": "One moon, one careful owner. Look, there's Grandmother's signature. She pressed so hard, she must have had aces.",
+			"lost": "Mind your lovely face, darling. The moon isn't going anywhere. It's rather known for it.",
+		}, {
+			"name": "Three satisfied customers",
+			"ask": [["I've asked them all to meet me. Don't pull that face. I can't be looking over my shoulder at breakfast, it ruins the eggs.", "I said one buyer, one drink, and the deed on the table. I may have told all three of them that they'd be the one buyer."]],
+			"more": ["Commodore Lask, who cries at auctions. Mr Tibbald Rooke, who doesn't. And Dame Persis Oake, who is the one I'd worry about.", "They'll bring friends, and they'll come one after another, because none of them will want to share the lift. Give each of them a fright, and they'll be charming. I know my customers."],
+			"take": "One at a time, then",
+			"yes": "It's a waystation I've taken for the evening. {place}, off {world}. I've ordered flowers. Try not to hit the flowers.",
+			"again": ["They're all still very keen to see me, darling. I've ordered fresh flowers."],
+			"at": "orbit", "type": "defend", "foe": "bandit", "place": ["The Long View"], "buyers": ["Commodore Lask", "Tibbald Rooke", "Dame Persis Oake"],
+			"text": "Three armed buyers are coming to settle up with {me}, one after another. Hold the room, and make each of them give in.",
+			"brief": "Smile, darling. Here comes the first one. He'll have practised something to say.",
+			"won": "And they've all sat down! Together! Dame Persis is pouring. I do love it when people come round to one another.",
+			"lost": "We'll call that a first viewing. They'll be back. They always come back, it's a lovely moon.",
+		}],
+		"end": ["Well, here's the thing. They like each other now, and they've been terribly decent, and it's left me feeling something. I had it looked at. Apparently it's guilt.", "I could pay them back. All three. It would cost you {repay} CR, darling, because I spent mine. But there isn't a trader anywhere who wouldn't hear that Velvet Pryce gave money back. Or, and hear me out, Felix Haddon rang. He's always wanted a moon. He's never asked a single question about it, and he's got {fourth} CR in his other hand."],
+		"choice": [
+			{"say": "Pay them all back", "does": "Costs you {repay} CR, and everything you sell fetches 4 CR more in every 100, for good", "after": ["I did it. In person. My hand shook. The Commodore cried, of course. Do you know, word had got round before I reached the lift? Somebody called me honest. I've had to sit down. They'll give you a better price now on simply anything."],
+				"home": ["I've put the moon in my will. I haven't said whose name. Let them all be nice to me.", "I told somebody the truth about a crate of lemons today. It went very well. I may do it again."]},
+			{"say": "Sell it to Haddon", "does": "Felix Haddon pays you {fourth} CR for the moon", "after": ["Four times! Oh, he signed so beautifully. He's going to have a sign put up. The other three have gone in together to buy it from him, and I've offered to handle the sale."],
+				"home": ["Felix sent a picture of his moon. He's cropped out the town. I haven't the heart.", "One careful owner, darling. At a time."]}],
+	},
+	"nightshift": {
+		"name": "Day Off",
+		"names": {},
+		"steps": [{
+			"name": "Papers",
+			"ask": [["Door shut? Good. You never asked who I worked for. I noticed that. It's why I'm still here.", "Somebody's asking now. A bounty hunter at Crossroads. {npc}. They've got a paper with my face on it, and they've sent word that they'll talk before they shoot. That's rare. I want to know why."]],
+			"more": ["I did nights for a syndicate. You'd have heard of it. People went away, and I was the one who saw to it that they went.", "Then one night I didn't. That's all. That's the whole story. I just didn't."],
+			"take": "We'll go and hear it",
+			"yes": "I'll be behind you. You won't see me. {place}, by the lift. Keep your hands where people can like them.",
+			"again": ["The hunter's still waiting. So am I. I'm better at it."],
+			"at": "meet", "type": "talk", "sys": "crossroads", "npc": "marr", "npc2": "fallow",
+			"text": "A bounty hunter has a paper out on {me}, and wants to talk first. Dock at %s and hear {npc} out",
+			"brief": "By the lift. Left hand's empty, right hand isn't. Go on. I've got you.",
+			"talk": [
+				{"lines": ["You'll be the captain. And that will be Nightshift, behind the pillar, being furniture. Tell them it's all right. If I wanted the money, I'd have it."], "say": ["Then what do you want?", "Who put the paper out?"]},
+				{"lines": ["The paper says murder. Wren Adeyo, bookkeeper, eight years ago. It pays very well. I don't like a paper that pays too well, so I went to look at the grave. There's nobody in it."], "say": ["Because they let her go"]},
+				{"lines": ["So I thought. And somebody else has worked it out as well, because there's a second paper this week, and it's for her. Your friend let one person go, once. The syndicate would like to put that right.", "I hunt people who've done something. She kept their books. If she gets to a train with what she remembers, I'll tear mine up. Here's the street she lives on."], "say": ["We'll get there first"]}],
+			"won": "She's alive. I used to wonder. I'd do it at about four in the morning, mostly.",
+			"lost": "Too many people about. We'll go back.",
+		}, {
+			"name": "The one who got away",
+			"ask": [["I never knew where she went. I told her not to say. I said, pick somewhere with a lot of people in it, and be boring. She's been boring for eight years. She's good at it.", "They'll have people in the crowd by now. I know how they'll stand. I taught half of them."]],
+			"more": ["She'll see me and she'll think I've come to finish it. So you do the talking. I'll stay where she can see both my hands.", "We walk her to the train. That's all. It's a short walk. They usually are."],
+			"take": "Let's walk her to the train",
+			"yes": "{place}, on {world}. Look for people who aren't shopping.",
+			"again": ["She's gone to ground. She'll come out if it's you. Let's try the walk again."],
+			"at": "city", "type": "witness", "foe": "bandit", "who": "Wren Adeyo",
+			"text": "Wren Adeyo kept the syndicate's books, until {me} let her go. Now they know. Find her in {place} and walk her to the train before they do.",
+			"brief": "The one by the stall hasn't looked at the prices. Nor has his friend. Take it slowly.",
+			"won": "She knew me. She said, you look tired. Eight years, and that's what she said.",
+			"lost": "She got back indoors. She's quick. Good. We'll go again.",
+		}, {
+			"name": "Eight years of books",
+			"ask": [["Wren remembers all of it, but remembering isn't proof. There's a copy. They keep it in an office, up a tower, with nice carpets. I used to stand outside that door.", "I'd like to go in this time."]],
+			"more": ["Every name, every night. Who paid, and what for. Mine's in there as well. I'm not asking you to mind that. I'm telling you it's there.", "I know the cameras. I know the guards' feet. Nobody has to be hurt. I'd like it if nobody was."],
+			"take": "Let's go through that door",
+			"yes": "After dark, then. {place}, on {world}. Wear soft shoes.",
+			"again": ["They've changed the lock. They think that's the bit that matters. Again?"],
+			"at": "city", "type": "afterhours", "sv": "works", "foe": "guard", "item": {"name": "the ledger", "where": "", "model": "vx_act_slate"},
+			"words": {"prize": ["the ledger", "Copying the ledger", "Copy the ledger", "Get to the desk in %s"], "got": "Eight years of nights. That's all of it. Let's go home."},
+			"text": "The syndicate keeps its ledger in a tower office in {place}. Break in with {me} at night, copy it, and get out.",
+			"brief": "Six on, two off. The one at the lift hums. Wait for the humming to stop.",
+			"won": "I found my page. It's shorter than I thought. The last line says, no longer reliable. I'm going to have that framed.",
+			"lost": "We were loud. I'm never loud. I'll be quieter if you will.",
+		}],
+		"end": ["Wren's on her way somewhere sunny. The hunter's torn the paper up. And I've got this book, and I've never in my life had two things I could do on the same day.", "I can take it to Commissioner Okafor. All of it, my page too. It'd break them, and customs would owe us for a long time. Or I can put my jacket on somebody else's wreck and be dead by the morning. New name, new papers. Nobody would be looking for me, and nobody would look very hard at you. I don't mind which. I'd like to stop working nights. You pick, and I'll sleep on it. I might actually sleep."],
+		"choice": [
+			{"say": "Take it to Okafor", "does": "Customs and police scan your ship half as often, for good", "after": ["Okafor read my page first. Then she closed it, and asked if I took sugar. They've picked up forty people. She says any ship I'm on has better things to do than be searched. I said I'd only just got here. She said, exactly."],
+				"home": ["I slept till nine. I didn't know there was a nine.", "I sat with my back to the door today. By accident. I'm fairly sure it was by accident."]},
+			{"say": "Nightshift dies tonight", "does": "Nightshift takes the name Daybreak, and guards on foot see you from a quarter less far", "after": ["It was a nice wreck. I left them my good jacket. So. Hello. The papers say Daybreak. Wren picked it, I think she was laughing at me. I've some things to show you about standing still. Nobody looks twice at a ship with no ghosts on it."],
+				"home": ["Somebody called the old name on the dock today. I didn't turn round. I didn't even want to.", "I went to my own funeral. Four people. One of them brought a cake."]}],
 	},
 }

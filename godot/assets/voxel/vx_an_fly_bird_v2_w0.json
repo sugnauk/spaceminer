@@ -1,10 +1,10 @@
 {
  "name": "vx_an_fly_bird_v2_w0",
  "voxel": 1.5,
- "w": 32,
- "h": 54,
+ "w": 68,
+ "h": 74,
  "pad": 1,
- "depth": 24,
+ "depth": 39,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

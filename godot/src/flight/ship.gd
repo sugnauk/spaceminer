@@ -23,6 +23,7 @@ var fire_time := 0.0             # seconds the trigger has been held (beam charg
 var pulse_cd := 0.0
 var charge_cd := 0.0
 var thrust_vis := 0.0            # 0..1, drives flame length
+var throttle := 0.0              # 0..1, how hard the stick asks for it (the engine's sound, also at top speed)
 var lateral_vis := Vector2.ZERO  # RCS puffs
 var turn_vis := 0.0
 var door := 0.0                  # cargo door opening 0..1
@@ -337,6 +338,7 @@ func fly(dir: Vector2, dt: float):
 		# dropping out of cruise sheds the extra speed fast
 		v = v.limit_length(lerpf(v.length(), top, minf(1.0, dt * 2.5)))
 	var turn_rate: float = float(st.turn) * 1.6 / sqrt(mass_now() / 12.0) * lerpf(1.0, 0.4, cruise_k) * g.freight.helm()
+	throttle = 0.0 if dry else clampf(dir.length(), 0.0, 1.0)
 	var facing := float(S.facing)
 	var want_face := facing
 	if dir.length() > 0.05:
@@ -456,6 +458,7 @@ func bodies(wi: int) -> Array:
 	out.append_array(g.mothers.bodies(wi))
 	out.append_array(g.dens.bodies(wi))
 	out.append_array(g.fermata.bodies(wi))
+	out.append_array(g.yards.bodies(wi))
 	for b in g.S.worlds[wi].structures:
 		out.append([b.p, 30.0 if g.db.struct_by_key.get(b.key, {}).has("field") else 36.0])
 	return out

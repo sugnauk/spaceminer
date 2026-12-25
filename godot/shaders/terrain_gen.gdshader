@@ -450,12 +450,12 @@ void fragment() {
 				mat = h21(bc + 8.0) > 0.5 ? 94 : 95;
 				if (bf.x < 0.06 || bf.y < 0.06) mat = 6;
 				float tr = h21(bc + 11.0);
-				if (tr > 0.72 && abs(bf.y - 0.5) < 0.05) { mat = 97; h += 0.2; }
-				if (tr < 0.12 && abs(bf.x - 0.5) < 0.05) { mat = 53; h += 0.2; }
+				if (tr > 0.95 && abs(bf.y - 0.5) < 0.05) { mat = 97; h += 0.2; }
+				if (tr < 0.02 && abs(bf.x - 0.5) < 0.05) { mat = 53; h += 0.2; }
 				if (tr > 0.95 && length(bf - 0.5) < 0.16) mat = 96;
 				gth = 0.78; pth = 0.88;
 			} else if (tl == 2) {
-				// neon plaza: dark hex-cut pavers with magenta inlay rings
+				// neon plaza: dark hex-cut pavers, nothing drawn on them
 				vec2 q = gt / 6.0;
 				float row = floor(q.y);
 				float col = floor((q.x + mod(row, 2.0) * 0.5) / 2.0);
@@ -463,9 +463,6 @@ void fragment() {
 				float t = h21(vec2(col, row) + 13.0);
 				mat = t > 0.66 ? 116 : (t > 0.33 ? 114 : 90);
 				if (bf.x < 0.06 || bf.y < 0.12) { mat = 9; h -= 0.3; }
-				vec2 rc = fract(gt / 96.0) - 0.5;
-				float rr = length(rc);
-				if (abs(rr - 0.16) < 0.01 && h21(floor(gt / 96.0) + 3.0) > 0.55) { mat = h21(floor(gt / 96.0)) > 0.5 ? 58 : 53; h += 0.2; }
 				gth = 0.8;
 			} else if (tl == 1) {
 				// night market street: soot-black asphalt, worn red lane paint,
@@ -473,14 +470,14 @@ void fragment() {
 				vec2 bc = floor(gt / 40.0);
 				vec2 bf = fract(gt / 40.0);
 				mat = h21(bc + 21.0) > 0.5 ? 115 : 101;
-				if (vnoise(gt * 0.09) > 0.64) mat = 6;
+				if (vnoise(gt * 0.09) > 0.8) mat = 6;
 				if (bf.x < 0.02 || bf.y < 0.02) mat = 9;
 				float cr = abs(vnoise(gt * 0.04 + 3.0) - 0.5);
 				if (cr < 0.012) { mat = 9; h -= 0.4; }
 				if (abs(fract(gt.y / 80.0) - 0.5) < 0.02 && fract(gt.x / 20.0) < 0.6) mat = vnoise(gt * 0.2) > 0.4 ? 55 : 101;
 				float pd = fbm(gt * 0.05 + 91.0);
 				if (pd > 0.7) { mat = LIQ + 9; h -= 0.3; }
-				gth = 0.6; pth = 0.7;
+				gth = 0.7; pth = 0.76;
 			} else {
 				// riverside: wet steel grating, teal light pooling in the puddles
 				vec2 gf = fract(gt / 3.0);
