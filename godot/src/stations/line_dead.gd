@@ -29,6 +29,10 @@ const NAMES := {"loader": "int_loader_bot", "seats": "md_rust_table", "plates_0"
 ## What thirty years left lying about.
 const JUNK := ["int_clut_junk", "int_clut_cables", "int_clut_pipes", "int_clut_barrels"]
 
+## The bulkhead by the airlock, so nobody sees you come in: [x, y0, y1, where
+## its door begins, how wide].
+const BULKHEAD := {"works": [57, 20, 31, 22, 3], "trade": [47, 20, 30, 22, 3], "gate": [44, 14, 24, 19, 3]}
+
 var boxes: Array = []      # [Rect2 in world units, low enough to shoot over]
 
 static func make(id: String, tier: int) -> Dictionary:
@@ -36,17 +40,22 @@ static func make(id: String, tier: int) -> Dictionary:
 	s.draw(id)
 	var b: Dictionary = s.plan("derelict", tier)
 	b.place = id
+	b.calm_r = 16.0           # further than a guard sees
+	b.crew_max = 10 + tier * 2
 	return b
 
 func draw(id: String):
 	var deck: Dictionary = Plans.plan(id)
 	var a = deck.floors[0].grid
+	var wall: Array = BULKHEAD[id]
 	tint = Color("#5a4c44"); lamp = [L.COLD, L.WARM]
 	size = Vector2i(a.w, a.h) + Vector2i(2, 2)
 	for y in range(a.h):
 		for x in range(a.w):
 			var k: int = a.kind[y * a.w + x]
 			if k == a.VOID or (k == a.FLOOR and _under(a, x, y)):
+				continue
+			if x == int(wall[0]) and y >= int(wall[1]) and y < int(wall[2]) and (y < int(wall[3]) or y >= int(wall[3]) + int(wall[4])):
 				continue
 			floor_to(x, y, "vx_int_floor_hazard" if k == a.STAIR else str(a.tile[y * a.w + x]))
 	for r in ROOMS[id]:
@@ -58,6 +67,8 @@ func draw(id: String):
 	start = 0
 	goal = rooms.size() - 1
 	for m in deck.marks:
+		if str(m[0]) == "wagon" and absf(float(m[1]) - float(wall[0])) < 3.0:
+			continue                      # the bulkhead stands there
 		_mark(str(BOARD.get(m[0], m[0])), float(m[1]), float(m[2]))
 	for q in deck.ships:                  # up on the blocks, never finished
 		p(str(q[0]).trim_prefix("vx_"), q[1], q[2], rad_to_deg(float(q[3])), 1.0, float(q[4]), 30.0)

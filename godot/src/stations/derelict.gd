@@ -385,6 +385,10 @@ func setup(game, o := {}):
 	g.casting.hand_kit(mission)
 	acts.preload_models()
 	sdepth = SiteDepth.new(self)
+	if plan.has("calm_r"):             # and nobody inside what was set down after them
+		for e in enemies:
+			if str(e.get("role", "")) != "turret" and blocked(e.p, 8.0):
+				e.p = clear_spot(e.p)
 	relight()
 	floor_layer = make_floor()
 	floor_layer.calm = true
@@ -777,6 +781,11 @@ func build():
 		for k in range(CREW_MIN - enemies.size()):
 			var i: int = posts[k % posts.size()]
 			spawn_enemy(room_centre(i) + Vector2.from_angle(rng.randf() * TAU) * T * 2.0, i)
+		if plan.has("calm_r"):         # an open deck (line_dead.gd): nobody at the door, fewer in all
+			enemies = enemies.filter(func(e): return e.p.distance_to(exit_p) > float(plan.calm_r) * T)
+			while enemies.size() > int(plan.crew_max):
+				var far: Array = enemies.filter(func(e): return int(e.get("room", -1)) != goal_room)
+				enemies.erase(far[rng.randi() % far.size()] if not far.is_empty() else enemies.back())
 	# objective
 	var gp := room_centre(goal_room)
 	match str(mission.type):
