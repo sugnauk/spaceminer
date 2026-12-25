@@ -9560,7 +9560,8 @@ func test_departures():
 	var was := int(g.S.current)
 	g.S.current = wi
 	var pt: Dictionary = g.exchange.dock_for(g.exchange.spots(wi)[0], "S", wi)
-	var fleet: int = tf.agents.size()
+	# (ships an event called up, purpose.gd, come and go on their own)
+	var fleet: Array = tf.agents.filter(func(a): return str(a.role) in tf.ROLES).map(func(a): return int(a.id))
 	var visitors := func(): return tf.agents.filter(func(a): return str(a.role) == "visitor")
 	dep.arrive()
 	for age in [400.0, 20.0, 4.0]:
@@ -9582,7 +9583,7 @@ func test_departures():
 		tf.step(0.2)
 		g.time += 0.2
 	ok(visitors.call().is_empty() and not dep.at_gate(pt), "departures: they all jump out in the end")
-	ok(tf.agents.size() == fleet, "departures: the station's own fleet is untouched")
+	ok(fleet.all(func(id): return not tf.agent(id).is_empty()), "departures: the station's own fleet is untouched")
 	dep.arrive()
 	g.S.current = was
 	tf.build()
