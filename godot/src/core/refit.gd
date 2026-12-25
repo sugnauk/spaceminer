@@ -102,10 +102,14 @@ const PAINTS := [
 	{"key": "lot_yards", "name": "Six Yards", "hull": "packhorse", "model": "vx_ship_lot_yards", "col": "#e8b428", "col2": "#1f8f84", "brand": "", "kind": "auction", "rank": 3,
 		"from": "Broken up six times and mended by six makers. Each left its colours.", "does": "+10% cargo space, 4% slower", "mods": {"cargo": 1.1, "speed": 0.96}},
 	{"key": "lot_noname", "name": "No Name", "hull": "ghostrunner", "model": "vx_ship_lot_noname", "col": "#17191f", "col2": "#5a626c", "brand": "", "kind": "auction", "rank": 3,
-		"from": "Seized by customs. Name, number and past painted over.", "does": "+15% more room in a hidden hold, 5% less hull", "mods": {"hidden": 1.15, "hull": 0.95}},
+		"from": "Seized by customs. Name, number and past painted over.", "does": "A hidden hold for 6 units, still locked when you buy it", "mods": {}, "hold": 6},
 	{"key": "lot_lamp", "name": "Little Lamp", "hull": "barnacle", "model": "vx_ship_lot_lamp", "col": "#eef0f6", "col2": "#c8202c", "brand": "", "kind": "auction", "rank": 3,
 		"from": "Forty years of rescues with a harbour light on its back.", "does": "Sees 25% further, 5% less cargo space", "mods": {"scan": 1.25, "cargo": 0.95}},
 ]
+## The plain colours every paint shop mixes. The other colours without a story or
+## a faction behind them, and the makers' own liveries, come up at the ship
+## auctions; one a ship already wears or owns stays its own.
+const SHOP := ["gunmetal", "arctic", "midnight", "hazard", "warcrimson", "glacier"]
 ## Paint price by hull class; a brand's own house colour costs half.
 const PAINT_PRICE := {"S": 1500.0, "M": 4000.0, "L": 10000.0, "XL": 25000.0, "X": 50000.0}
 ## Standing rank (reputation.gd RANKS) a faction livery needs: Friendly.
@@ -139,6 +143,8 @@ static func mod_def(key: String) -> Dictionary:
 		if m.key == key:
 			return m
 	return {}
+
+const ONLY := "Only won at a ship auction"
 
 ## Paint key on a hull ("" = factory finish).
 static func paint_of(S: Dictionary, i: int) -> String:
@@ -247,7 +253,11 @@ static func mult(S: Dictionary, i: int, stat: String) -> float:
 		var m := mod_def(str(key))
 		if str(m.get("stat", "")) == stat:
 			k += float(m.k)
-	return 1.0 + maxf(k, craft_k(S, i, stat)) + finish_k(S, i, stat)
+	return (1.0 + maxf(k, craft_k(S, i, stat)) + finish_k(S, i, stat)) * lot_k(S, i, stat)
+
+## What a one-off ship does to a stat (1.0 on any other).
+static func lot_k(S: Dictionary, i: int, stat: String) -> float:
+	return float(paint_def(paint_of(S, i)).get("mods", {}).get(stat, 1.0))
 
 func paint_price(i: int, key: String) -> float:
 	var h: Dictionary = g.db.hull(i)
@@ -274,12 +284,15 @@ func paint_lock(i: int, key: String) -> String:
 		return ""
 	match str(p.get("kind", "basic")):
 		"auction":
-			return "Only won at a ship auction"
+			return ONLY
+		"basic":
+			return "" if key in SHOP else ONLY
 		"story":
 			return "" if g.get("story") != null and g.story.flag(str(p.story)) else str(p["from"])
 		"maker":
 			if not str(g.db.hull(i).get("brand", "")).contains(str(p.brand)):
 				return "Only on %s hulls" % str(p.brand)
+			return ONLY
 		"faction":
 			var f := str(p.faction)
 			var rp = g.get("reputation")
@@ -300,7 +313,7 @@ func paint_lock(i: int, key: String) -> String:
 func paints_for(i: int) -> Array:
 	var out: Array = []
 	for p in PAINTS:
-		if str(p.get("kind", "basic")) in ["maker", "story", "auction"] and paint_lock(i, str(p.key)) != "":
+		if str(p.get("kind", "basic")) in ["basic", "maker", "story", "auction"] and paint_lock(i, str(p.key)) != "":
 			continue
 		out.append(p)
 	return out
@@ -341,8 +354,24 @@ func apply_paint(i: int, key: String) -> bool:
 func rented(i: int) -> bool:
 	return g.get("purchases") != null and g.purchases.get("rentals") != null and g.purchases.rentals.is_rented(i)
 
-## A lost hull takes its paint, mods and upgrades with it.
+## A hull comes with a scheme (careers/auctions.gd): it wears it and keeps it.
+func give(i: int, key: String):
+	for k in ["paint", "paints"]:
+		if not g.S.has(k):
+			g.S[k] = {}
+	if not g.S.paints.has(str(i)):
+		g.S.paints[str(i)] = []
+	if key != "" and not g.S.paints[str(i)].has(key):
+		g.S.paints[str(i)].append(key)
+	if key != "":
+		g.S.paint[str(i)] = key
+
+## A lost hull takes its paint, mods and upgrades with it. A one-off ship finds
+## its way back to the auctions.
 func strip(i: int):
+	for k in paints_owned(i):
+		if paint_def(str(k)).has("model") and g.get("auctions") != null:
+			g.auctions.st().one[str(k)] = ""
 	Ups.strip(g.S, i)
 	for k in ["paint", "paints", "mods"]:
 		if g.S.has(k):

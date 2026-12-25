@@ -133,7 +133,7 @@ func hull_mass() -> float:
 ## Each shield face; heavier hulls carry bigger generators.
 func shield_max() -> float:
 	var ab = g.get("abilities")
-	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * sub_factor("shields") * (ab.shield_mult() if ab != null else 1.0)
+	return 60.0 * float(g.db.hull(int(g.S.hull_id)).get("shield", 1.0)) * g.ship.Refit.lot_k(g.S, int(g.S.hull_id), "shield") * sub_factor("shields") * (ab.shield_mult() if ab != null else 1.0)
 
 func shield(face: String) -> float:
 	var v := float(st().get("sh_" + face, -1.0))
