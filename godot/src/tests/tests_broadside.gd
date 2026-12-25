@@ -641,6 +641,8 @@ func test_album_page():
 	for way in AlbumPage.SORTS:
 		p.by = way[0]
 		p.build()
+		var need: Vector2 = p.frame.get_combined_minimum_size()
+		ok(need.x <= minf(p.size.x - 16.0, 1080.0) + 0.5, "sorted by %s, the page fits the screen (%d of %d)" % [str(way[1]).to_lower(), need.x, p.size.x])
 	p.card = "skiff"
 	p.build()
 	var rows: Array = p.frame.find_children("*", "Button", true, false).filter(func(x): return Album.EDITIONS.values().any(func(e): return x.text.begins_with(e[0] + "\n")))

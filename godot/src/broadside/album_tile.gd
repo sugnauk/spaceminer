@@ -62,10 +62,10 @@ func _draw():
 	var art := Rect2(2, HEAD, size.x - 4, size.y - HEAD * 2.0)
 	var rare: Color = RARE[Album.rarity(d)]
 	draw_rect(Rect2(2, 3, size.x, size.y), Color(0, 0, 0, 0.35))
-	draw_rect(r, Color("#1b2430") if ed != "" else Color("#10151d"))
+	draw_rect(r, Color("#1b2430") if ed != "" else Color("#1c2533"))
 	if ed == "":
 		Edition.ship(self, g, art, d, "standard", Color(0.0, 0.0, 0.0, 0.8))
-		draw_rect(r, Color("#2a323e") if not is_hovered() else Color("#5a6778"), false, 1.0)
+		draw_rect(r, Color("#364152") if not is_hovered() else Color("#5a6778"), false, 1.0)
 		Card.ink(self, f, Vector2(4, 10), str(d.name), HORIZONTAL_ALIGNMENT_LEFT, size.x - 8, 8, Color("#6d7885"))
 		Card.ink(self, f, Vector2(4, size.y - 3), Album.RARITY[Album.rarity(d)] if line == "" else line, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8, 8, Color(rare, 0.55))
 		if has_focus():

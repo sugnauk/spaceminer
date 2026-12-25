@@ -134,10 +134,14 @@ func _grid():
 		if q[0] == group:
 			here = q[1]
 		var have: int = album.count(q[1])
-		col.add_child(Kiosk.list_row(g, str(q[0]), _how_many(q), g.ui.C_DIM if have < q[1].size() or have == 0 else Style.GOOD, b.TINT, q[0] == group, func():
+		var x: Button = Kiosk.list_row(g, str(q[0]), _how_many(q), g.ui.C_DIM if have < q[1].size() or have == 0 else Style.GOOD, b.TINT, q[0] == group, func():
 			group = q[0]
 			_tick()
-			build()))
+			build())
+		x.clip_text = true               # makers with long names don't widen the page
+		x.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		x.tooltip_text = str(q[0])
+		col.add_child(x)
 	var room := w - lw - 12.0 - 14.0
 	var many := maxi(2, int((room + 8.0) / (118.0 if g.touch else 138.0)))
 	var tw := floorf((room - (many - 1) * 8.0) / many)
