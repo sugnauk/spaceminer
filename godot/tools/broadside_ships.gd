@@ -1,6 +1,6 @@
 extends SceneTree
 ## Dev tool: draws every ship for its Broadside card (src/broadside/ship_art.gd),
-## a sheet of 24 a run, into assets/ui/broadside/. Pictures, because a match
+## a sheet of 24 a run, into art/broadside/ (then run tools/broadside_pack.py). Pictures, because a match
 ## could otherwise bring fourteen ships' models into a phone's memory, and the
 ## album all of them. Run it for a new ship or one that changed its looks; until
 ## then the ship is drawn live.

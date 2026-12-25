@@ -284,7 +284,8 @@ func test_cards():
 			for i in Ships.deck(d):
 				in_deck[i] = true
 	var names := {}
-	var drawn: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/broadside/ships.json"))
+	var drawn: Dictionary = preload("res://src/broadside/ship_art.gd").index()
+	ok(drawn.size() >= 200 and drawn.has("@0"), "the pictures are packed (%d)" % drawn.size())
 	for i in ids:
 		var c := Ships.card(i)
 		ok(in_deck.has(i) or i == "", "%s is in a themed deck" % i) if not in_deck.has(i) else null

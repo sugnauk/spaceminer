@@ -17,7 +17,7 @@ const MAKERS := {
 	"Your": ["#54300c", "#ffb05a"], "The guild": ["#3a2a12", "#e6b060"],
 }
 
-## Where a maker's ships are seen: pictures on places.png (tools/broadside_places.py),
+## Where a maker's ships are seen: the places in ship_art.gd (tools/broadside_places.py),
 ## by turns, every other time the other way round.
 const PLACES := {
 	"Optimus": [0, 17, 1, 2, 14], "Atlas": [3, 4, 5, 13, 0], "Helix": [6, 7, 8, 2, 4], "Umbra": [9, 10, 11, 19, 4],
@@ -26,9 +26,8 @@ const PLACES := {
 	"Aurelian": [20, 13, 17, 12, 15], "Rustbanner": [21, 16, 0, 3, 1], "Vharr": [22, 1, 10, 15, 9], "Pirates": [16, 21, 1, 10],
 	"Your": [13, 3, 14, 0, 4, 8], "The guild": [0, 21],
 }
-const PLACE_SHEET := "res://assets/ui/broadside/places.png"
 
-static var _places: Texture2D
+static var _places := {}         # number -> Texture2D
 static var _where := {}          # id -> [picture, turned round]
 static var _shine := {}          # "foil", "holo", "legendary" -> a band of light, twice as wide as it is shown
 static var _soft: GradientTexture2D
@@ -87,8 +86,6 @@ static func _glow(ci: CanvasItem, p: Vector2, w: float, col: Color, r: Rect2):
 
 ## The place behind a ship; `light` 1 is its full brightness.
 static func place(ci: CanvasItem, r: Rect2, d: Dictionary, light := 0.74):
-	if _places == null:
-		_places = load(PLACE_SHEET)
 	var id := str(d.id)
 	if not _where.has(id):
 		var n := {}
@@ -103,13 +100,18 @@ static func place(ci: CanvasItem, r: Rect2, d: Dictionary, light := 0.74):
 			n[l] = i + 1
 			_where[str(k)] = [l[i % l.size()], (i / l.size()) % 2 == 1]
 	var at: Array = _where.get(id, [13, false])
+	if not _places.has(at[0]):
+		var im := Art.read("@%d" % at[0])
+		_places[at[0]] = ImageTexture.create_from_image(im) if im != null else null
+	if _places[at[0]] == null:
+		return
 	var all := Vector2(Art.CELL)
 	var s := Vector2(minf(all.x, all.y * r.size.x / r.size.y), minf(all.y, all.x * r.size.y / r.size.x))
-	var o := Vector2(at[0] % Art.COLS, at[0] / Art.COLS) * all + (all - s) * 0.5
-	ci.draw_texture_rect_region(_places, Rect2(r.position, r.size * Vector2(-1.0 if at[1] else 1.0, 1.0)), Rect2(o, s).grow(-0.5), Color(light, light, light))
+	var o := (all - s) * 0.5
+	ci.draw_texture_rect_region(_places[at[0]], Rect2(r.position, r.size * Vector2(-1.0 if at[1] else 1.0, 1.0)), Rect2(o, s).grow(-0.5), Color(light, light, light))
 
 static func clear():
-	_places = null
+	_places.clear()
 
 static func back(ci: CanvasItem, r: Rect2, d: Dictionary, ed: String):
 	var rng := RandomNumberGenerator.new()

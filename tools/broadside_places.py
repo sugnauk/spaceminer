@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The places behind the ships on Broadside's cards (src/broadside/edition.gd):
-24 pictures of space on one sheet, godot/assets/ui/broadside/places.png, in the
+24 pictures of space on one sheet, art/broadside/places.png, in the
 same cells as the ships' own pictures. Planets, nebulas and suns are painted
 here; the rocks, stations and great ships in them are the game's own models,
 photographed onto art/broadside/props.png by godot/tools/broadside_ships.gd
 (sheet "props"). Who flies where: PLACES in edition.gd.
 
-    python3 tools/broadside_places.py
+    python3 tools/broadside_places.py, then tools/broadside_pack.py
 """
 import os
 import numpy as np
@@ -260,7 +260,7 @@ def main():
         sheet[n // COLS * H:(n // COLS + 1) * H, n % COLS * W:(n % COLS + 1) * W] = p.done()
         n += 1
     assert n == 24, n
-    out = os.path.join(ROOT, "godot/assets/ui/broadside/places.png")
+    out = os.path.join(ROOT, "art/broadside/places.png")
     Image.fromarray((sheet * 255).astype(np.uint8)).save(out)
     print("saved", n, "places,", os.path.getsize(out) // 1024, "KB")
 

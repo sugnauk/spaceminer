@@ -1,15 +1,16 @@
 extends RefCounted
-## The ships' pictures on Broadside's cards. They lie on sheets (tools/
-## broadside_ships.gd) that are read when needed: only the pictures asked for
-## stay in memory, and clear() lets those go. A ship with no picture yet is
-## drawn from its model.
+## The ships' pictures on Broadside's cards, and the places behind them. They lie
+## one after the other in one file (tools/broadside_pack.py) and are read one by
+## one: only the pictures asked for are ever in memory, and clear() lets those
+## go. A ship with no picture yet is drawn from its model.
 
-const DIR := "res://assets/ui/broadside/"
+const FILE := "res://assets/ui/broadside/pictures.vol"
 const CELL := Vector2i(240, 144)
-const COLS := 6
+const COLS := 6                  # on the sheets in art/broadside
 const PER := 24                  # a sheet
 
-static var _at := {}             # id -> its number
+static var _at := {}             # id -> [where it begins, how long it is]
+static var _start := 0           # where the pictures begin in the file
 static var _pics := {}           # id -> Texture2D
 static var _lines := {}          # the same as drawings
 static var _big := {}
@@ -21,34 +22,36 @@ static func pic(g, d: Dictionary) -> Texture2D:
 		load_all(g, [d])
 	return _pics.get(id)
 
-## Read several at once, each sheet a single time.
-static func load_all(g, cards: Array):
+## What there is a picture of: ships by id, places as "@" and their number.
+static func index() -> Dictionary:
 	if _at.is_empty():
-		var l = JSON.parse_string(FileAccess.get_file_as_string(DIR + "ships.json"))
-		if l is Array:
-			for i in range(l.size()):
-				_at[str(l[i])] = i
-	var by := {}
+		var f := FileAccess.open(FILE, FileAccess.READ)
+		if f != null:
+			var n := f.get_32()
+			_at = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
+			_start = 4 + n
+	return _at
+
+static func read(key: String) -> Image:
+	var e = index().get(key)
+	if e == null:
+		return null
+	var f := FileAccess.open(FILE, FileAccess.READ)
+	f.seek(_start + int(e[0]))
+	var im := Image.new()
+	return im if im.load_webp_from_buffer(f.get_buffer(int(e[1]))) == OK else null
+
+static func load_all(g, cards: Array):
 	for d in cards:
 		var id := str(d.id)
 		if _pics.has(id):
 			continue
-		if _at.has(id) and ResourceLoader.exists(DIR + "ships_%d.png" % (_at[id] / PER)):
-			by.get_or_add(_at[id] / PER, []).append(id)
-		else:
+		var im := read(id)
+		if im == null:
 			_pics[id] = g.vworld.thumb(str(d.model), Vector2i(150, 90), -0.42, Color(0, 0, 0, 1), 0.5, 0.66) if g.vworld != null else null
-	for sheet in by:
-		var tex: Texture2D = ResourceLoader.load(DIR + "ships_%d.png" % sheet, "", ResourceLoader.CACHE_MODE_IGNORE)
-		var im: Image = tex.get_image() if tex != null else null
-		if im == null or im.is_empty():
-			for id in by[sheet]:
-				_pics[id] = null
 			continue
-		for id in by[sheet]:
-			var i: int = _at[id] % PER
-			var one := im.get_region(Rect2i(Vector2i(i % COLS, i / COLS) * CELL, CELL))
-			_used[id] = Rect2(one.get_used_rect())
-			_pics[id] = ImageTexture.create_from_image(one)
+		_used[id] = Rect2(im.get_used_rect())
+		_pics[id] = ImageTexture.create_from_image(im)
 
 ## A picture for a large card: its pixels stay sharp. Only the last one is kept.
 static func large(g, d: Dictionary) -> Texture2D:
