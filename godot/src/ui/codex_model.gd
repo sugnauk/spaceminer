@@ -34,6 +34,7 @@ const ROWS := {
 	"thr_hunters": ["vx_ship_hound", SHIP], "thr_police": ["vx_police_outrider", SHIP], "thr_vharr_drone": ["vx_vharr_fighter", SHIP], "thr_vharr_heavy": ["vx_vharr_frigate", SHIP],
 	"lore_charter": ["vx_lm_statue", THING], "lore_people": ["vx_bh_globe", THING], "lore_relics": ["vx_sf_relic", THING], "lore_lights": ["vx_lane_spire_concord", THING],
 	"lore_probes": ["vx_junk_sat_probe", THING], "lore_spawnglass": ["vx_sf_case_spawnglass", THING], "lore_makers": ["vx_ship_paragon", SHIP], "lore_vats": ["vx_den_lab", THING],
+	"lore_scent": ["vx_vh_officer", BEAST], "lore_workers": ["vx_vh_worker", BEAST], "lore_taken": ["vx_ship_arbour", SHIP],
 	"lore_sixth": ["vx_sixth_ship", SHIP], "lore_first_hands": ["vx_hands_helm", THING], "lore_glass_memory": ["vx_sf_relic_core", THING],
 	"guide_records": ["vx_fc_terminal", THING], "guide_mining": ["vx_unit_excavator", SHIP], "guide_drive": ["vx_gate_ring", THING], "guide_ladder": ["vx_war_fighter", SHIP],
 	"guide_law": ["vx_police_bailiff", SHIP], "guide_reputation": ["vx_find_tags", THING], "guide_war": ["vx_war_battleship", SHIP], "guide_trade": ["vx_unit_freighter", SHIP],
