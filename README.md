@@ -9,7 +9,7 @@ To check which build you are playing, look at the welcome notice in the bottom-l
 ## Play
 
 - **Browser:** open the link above. Progress saves in the browser.
-- **Windows / Linux:** download the `GalaxyAtLarge-Godot-Windows` or `GalaxyAtLarge-Godot-Linux` artifact from the latest successful **Deploy Godot Web to Pages** run on the repository's Actions tab.
+- **Windows / Linux:** on the repository's Actions tab, open **Build Godot 4.8**, press **Run workflow** on `main`, then download the `GalaxyAtLarge-Godot-Windows` or `GalaxyAtLarge-Godot-Linux` artifact from that run.
 - **From source:** open `godot/project.godot` in Godot 4.8 and run the main scene.
 
 ## Controls
@@ -107,7 +107,7 @@ python3 tools/content.py
 
 ### CI and deployment
 
-On pushes to `main` and on pull requests, **Build Godot 4.8** checks the generated content, compiles every script, runs the test suite and exports Windows, Linux and Web builds. **Deploy Godot Web to Pages** publishes the Web build to GitHub Pages.
+On pull requests, **Build Godot 4.8** checks the generated content, compiles every script, runs the test suite and exports the Web build (run it by hand for Windows and Linux too). Code that has passed is not tested again when it is merged. **Deploy Godot Web to Pages** builds the Web version and publishes it to GitHub Pages.
 
 ## Status
 
