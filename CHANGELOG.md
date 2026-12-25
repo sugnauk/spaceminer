@@ -2,6 +2,12 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.341.1 (2026-12-25)
+
+- The browser version uses about half the graphics memory while it starts on a phone, so the browser should stop closing its graphics.
+- Phones now draw at two pixels per screen point. For the sharpest picture, set Render resolution to Full in Settings.
+- If the graphics are stopped all the same, reloading starts the game at a lower resolution.
+
 ## v0.341.0 (2026-12-25)
 
 - Broadside has a new way to attack. Every ship has one place for each suit; fill all four and it fires. A weaker ship opposite is sunk and you go again, a stronger one loses its best card. Sink three to win.

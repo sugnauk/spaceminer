@@ -1,0 +1,12 @@
+{
+ "name": "vx_wm_crawler_1_p1",
+ "voxel": 1.5,
+ "w": 198,
+ "h": 98,
+ "pad": 1,
+ "depth": 47,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}
