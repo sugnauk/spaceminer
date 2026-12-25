@@ -2620,6 +2620,9 @@ func test_site_layouts():
 	# tunnel outside the room rects, a facility's mostly inside its rooms
 	var rng2 := RandomNumberGenerator.new()
 	rng2.seed = 77
+	# (the layouts drawn by dice: the hand-drawn ones have test_work_places)
+	var WP = preload("res://src/stations/work_plans.gd")
+	WP.only = "dice"
 	var share := {}
 	for theme in ["cave", "facility", "derelict", "bunker", "outpost"]:
 		var p: Dictionary = L.plan(theme, 3, rng2)
@@ -2630,6 +2633,7 @@ func test_site_layouts():
 					inside += 1
 					break
 		share[theme] = float(inside) / float(p.tiles.size())
+	WP.only = ""
 	ok(float(share.cave) < 0.5 and float(share.outpost) < 0.5 and float(share.facility) > 0.6, "sites: caves and outposts are open ground round their rooms, facilities are rooms (%s)" % str(share))
 
 func test_ground_tactics():

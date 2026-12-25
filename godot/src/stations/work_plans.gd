@@ -17,6 +17,8 @@ static var only := ""      # tests and screenshots ask for one place ("dice": no
 ## The place for this job, "" for a plan drawn by dice.
 static func pick(theme: String, tier: int, rng: RandomNumberGenerator) -> String:
 	var l: Array = PLACES.get(theme, []).filter(func(n): return n != "pit" or tier > 2)
+	if l.is_empty():
+		return ""              # no roll: caves, bunkers and the prison stay as they were
 	var k := rng.randi() % (l.size() + 1)
 	if only != "":
 		return only if l.has(only) else ""
