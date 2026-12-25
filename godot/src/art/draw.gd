@@ -812,30 +812,6 @@ func draw_development(w: Dictionary, wi: int):
 				ci.draw_rect(Rect2(p - Vector2(3, 3), Vector2(6, 6)), Color("#5a6a7a"))
 				if fmod(g.time + k * 0.2, 2.0) < 0.2:
 					ci.draw_circle(p, 6.0, Color(1, 0.4, 0.4, 0.6))
-	if c >= 0.75:
-		var hub := dev_hub(wi)
-		if visible(hub, 150):
-			label(hub + Vector2(0, 50), "COMMERCIAL HUB", Color("#ffd08a"))
-
-func dev_hub(wi: int) -> Vector2:
-	var R := float(g.db.planets[wi].radius)
-	if g.base_hull.on(wi):
-		if g.harbour.sections() > 0:       # between the base and its harbour
-			var l: Dictionary = g.harbour.view.layout()
-			return l.c + Vector2.from_angle(-PI / 3.0) * (l.r - 150.0)
-		return Vector2(720, 340)           # clear of your base as it grows
-	return Vector2(R * 0.32, -R * 0.22)
-
-## Voxel pass of the planetary transformation: the commercial hub's trade
-## port. (The decorative shuttles that flew in and out of the world's centre,
-## right through your home base, were removed: real traffic covers this.)
-func draw_development_voxel(v):
-	var wi := int(g.S.current)
-	var c: float = g.rocks.development(wi)
-	if c >= 0.75 and v.has_sprite("vx_struct_tradeport"):
-		var hub := dev_hub(wi)
-		if visible(hub, 150):
-			v.put("vx_struct_tradeport", hub, 0.0, 1.6)
 
 ## Logistics overlay: assignments, routes, structure status and sectors.
 func draw_overlay(w: Dictionary, wi: int):

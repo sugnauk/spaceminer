@@ -214,7 +214,7 @@ func setup(game, o := {}):
 	g.home.use_site(int(o.get("wi", g.base.base_wi())))
 	rng.seed = 9091
 	hub = g.home.is_hub()
-	look = BaseLook.key_for(g, int(o.get("wi", g.base.base_wi())))
+	look = str(g.home.st().shape) if g.home.site < 0 else BaseLook.key_for(g, g.home.site)
 	var th: Dictionary = g.home.theme().duplicate()
 	if hub and str(g.home.lay().theme) == "atelier":
 		th.merge(BaseLook.TONE.get(look, {}), true)
@@ -942,7 +942,7 @@ func build_hub(r: Dictionary, berth: Dictionary):
 	holo_tables.append(c)
 	add_station("ops", c + Vector2(0, 1.9 * T), r, "Holo table: missions (Contracts board)")
 	add_prop("vx_at_console", at(r, 1.9, 0.9), rs, 0.0, Vector2(30, 16))
-	add_station("planner", at(r, 1.9, 1.8), r, "Base planner: expand your wings, theme")
+	add_station("planner", at(r, 1.9, 1.8), r, "Base planner: rooms, style, theme")
 	add_prop("vx_at_console", at(r, 8.1, 0.9), rs, 0.0, Vector2(30, 16))
 	add_station("map", at(r, 8.1, 1.8), r, "Galaxy map")
 	dress(r)
@@ -2152,7 +2152,7 @@ func relayout():
 		var p: Vector2 = player.p
 		host._swap(host.BASE, o)
 		var nn = host.node
-		if nn != null and nn.has_method("room_at") and nn.floor_at(p):
+		if nn != null and nn.has_method("room_at") and nn.floor_at(p) and not nn.blocked(p, 6.0):
 			nn.player.p = p
 			nn.cam = p
 
