@@ -60,6 +60,15 @@ Steps and choices of the main story (The Sixth Ship):
            trust, credits, deeds, flag, as a finale branch, plus help: the
            faction that flies with you on the next space step
 
+The peaceful races' stories (content_kin.py) use all of that, and:
+  kith     opens once you are a Partner of that race (factions/kith.gd)
+  kinds attune, vigil   careers/kin_jobs.gd, round the Fermata; `text` has one %s
+  mother   may be "home:fermata" (galaxy/home_ship.gd)
+  stops[].look ["tend", ""]   something on the deck to stand still beside
+  kind aboard, land   `race`: whose people are held there (`names`)
+  kind land   `quiet`: nobody holds the place; `parts`: what you take there
+           in place of the wreck's own parts
+
 Side stories (content_side_stories.py) use all of that, and:
   side     may be an ORGS key; `need` then counts on that group's own scale
   charted, did   more gates: a system you must have charted, and [[mission
@@ -104,10 +113,10 @@ Names are our own. Never reuse Star Citizen names. Tone: grounded, dry.
 
 LINES = ["hail", "forward", "open", "aboard", "vent", "bridge", "phase2", "phase3", "beaten", "destruct"]
 SIDE_LINES = ["brief", "launch", "aboard", "support", "late", "escape", "clear"]
-KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "warbase", "muster"]
+KINDS = ["jumpers", "convoy", "blockade", "salvage", "land", "talk", "patrol", "plunder", "repair", "satheft", "aboard", "supply", "warbase", "muster", "attune", "vigil"]
 FOES = ["concord", "rust", "vharr", "pirates", "hunter"]
 SIDES = ("concord", "rust", "vharr")
-MOTHERS = tuple("%s:%s" % (a, b) for a in ("ship", "base") for b in SIDES)
+MOTHERS = tuple("%s:%s" % (a, b) for a in ("ship", "base") for b in SIDES) + ("home:fermata",)
 HELPERS = SIDES + ("customs", "lantern", "marr", "oruun")
 
 STORIES = {
@@ -342,9 +351,10 @@ STORIES = {
 
 from content_act2 import ACT2  # noqa: E402
 from content_act3 import ACT3, MORE_LINES, WAR_LINES  # noqa: E402
+from content_kin import KIN  # noqa: E402
 from content_side_stories import SIDE_STORIES  # noqa: E402
 
-for more in (ACT2, ACT3, SIDE_STORIES):
+for more in (ACT2, ACT3, SIDE_STORIES, KIN):
     assert not set(more) & set(STORIES)
     STORIES.update(more)
 
@@ -379,12 +389,13 @@ def validate_stories(people, orgs, contacts, commodities, sites):
         assert s["side"] in SIDES or s["side"] in orgs, k
         assert s.get("org", "") == "" or s["org"] in orgs, k
         assert -100 <= s["need"] <= 100, k
+        assert s.get("kith", "") in ("", "oruun", "thessil"), k
         assert not s.get("charted") or s["charted"] in keys, k
         for a in s.get("after", []):
             assert a in STORIES and a != k, (k, a)
         assert 2 <= len(s["steps"]) <= 6, k
         wars = [b["war"] for b in s["finale"] if "war" in b]
-        assert len(s["finale"]) == (3 if wars else 2) and len(wars) in (0, 3) and set(wars) <= set(SIDES), k
+        assert len(s["finale"]) in ((3,) if wars else (2, 3) if "ending" in s else (2,)) and len(wars) in (0, 3) and set(wars) <= set(SIDES), k
         fs = s.get("flagship")
         if fs:
             assert fs["target"] in people and fs["foe"] in ("concord", "rust") and fs["foe"] != s["side"], k
@@ -413,7 +424,7 @@ def validate_stories(people, orgs, contacts, commodities, sites):
                 steps.append({**st, **other})
         for st in steps + ([] if fs or end or lw else s["finale"]):
             assert st["kind"] in KINDS, (k, st["kind"])
-            peaceful = st["kind"] in ("salvage", "land", "talk", "aboard")
+            peaceful = st["kind"] in ("salvage", "land", "talk", "aboard", "attune")
             assert (st["foe"] == "") if peaceful else st["foe"] in FOES and (st["foe"] != st.get("poster", s["side"]) or st["foe"] == "pirates"), (k, st)
             assert 0 <= st["tier"] <= 4, k
             assert st["name"] and st["text"] and st["brief"], k

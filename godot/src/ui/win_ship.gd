@@ -129,8 +129,8 @@ func hull_stats(i: int) -> Dictionary:
 		"Fuel tank": 60.0 * sqrt(float(h.get("mass", 10)) / 10.0) * float(h.get("fuel", 1.0)), "Drones": float(h.get("drones", 0))}
 
 const BRANDS := ["Optimus Heavy Industries", "WarTech Arms", "Helix Dynamics", "Atlas Haulage", "Corvane Systems", "Umbra Works", "Tidewright Yards", "Halcyon Coachworks"]
-## Whose hulls no yard sells (careers/laurels.gd hands them out).
-const EARNED_BRANDS := ["System Security", "Unregistered"]
+## Makers with no showroom: most of their hulls careers/laurels.gd hands out.
+const EARNED_BRANDS := ["System Security", "Unregistered", "The Thessil", "The Oruun"]
 const CLASSES := ["S", "M", "L", "XL", "X"]
 const CLASS_NAMES := {"S": "SMALL", "M": "MEDIUM", "L": "LARGE", "XL": "EXTRA LARGE", "X": "CAPITAL"}
 var yard_group := "class"      # "class" or "brand"
@@ -353,6 +353,26 @@ func build_refit(box: VBoxContainer, i: int):
 	if not kept.is_empty():
 		box.add_child(ui.lbl("MODS FITTED", 8, ui.C_ACC))
 		box.add_child(ui.wrap_lbl(", ".join(kept), 8, ui.C_GOOD, 420))
+	build_works(box, i)
+
+## What came built into a ship won at auction. More than work at once: pick.
+func build_works(box: VBoxContainer, i: int):
+	var rf = g.purchases.refit
+	var w: Dictionary = rf.works_of(g.S, i)
+	if w.have.is_empty():
+		return
+	box.add_child(ui.lbl("BUILT IN BY AN EARLIER OWNER", 8, ui.C_ACC))
+	if w.have.size() <= rf.WORKS_ON:
+		for k in w.have:
+			box.add_child(ui.lbl(rf.works_line(str(k)), 8, ui.C_GOOD))
+		return
+	box.add_child(ui.lbl("%d of %d work at once" % [w.on.size(), rf.WORKS_ON], 8, ui.C_DIM))
+	for k in w.have:
+		var key := str(k)
+		var on: bool = w.on.has(key)
+		var b: Button = ui.btn(("● " if on else "○ ") + rf.works_line(key), func(): rf.set_works(i, key, not on); ui.refresh(), not on and w.on.size() >= rf.WORKS_ON, "Turn another off first" if not on and w.on.size() >= rf.WORKS_ON else "", 8)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		box.add_child(b)
 
 
 func build_equipment(cols: HBoxContainer, remote: bool):

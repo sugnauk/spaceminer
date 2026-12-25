@@ -1,0 +1,296 @@
+{
+ "name": "vx_ship_lot_lamp",
+ "voxel": 1.5,
+ "w": 196,
+ "h": 136,
+ "pad": 2,
+ "depth": 82,
+ "volume_atlas": true,
+ "anchors": {
+  "engine": [
+   [
+    -63.0,
+    0.0
+   ],
+   [
+    -55.5,
+    -18.75
+   ],
+   [
+    -55.5,
+    18.75
+   ]
+  ],
+  "lights": [
+   [
+    -3.0,
+    -16.5
+   ],
+   [
+    -3.0,
+    16.5
+   ],
+   [
+    -49.5,
+    -0.0
+   ]
+  ],
+  "muzzle": [
+   [
+    69.0,
+    0.0
+   ]
+  ],
+  "door": [
+   [
+    6.0,
+    28.5
+   ]
+  ],
+  "seat": [
+   [
+    28.5,
+    0.0
+   ]
+  ],
+  "tractor": [
+   [
+    54.0,
+    0.0
+   ]
+  ],
+  "cargo": [
+   [
+    -36.0,
+    -19.5
+   ],
+   [
+    -36.0,
+    19.5
+   ],
+   [
+    -19.5,
+    -21.0
+   ],
+   [
+    -19.5,
+    21.0
+   ],
+   [
+    -3.0,
+    -21.0
+   ],
+   [
+    -3.0,
+    21.0
+   ]
+  ],
+  "fit_rad": [
+   [
+    -11.25,
+    17.25,
+    39.0
+   ],
+   [
+    -11.25,
+    -17.25,
+    39.0
+   ]
+  ],
+  "fit_dish": [
+   [
+    -5.25,
+    -0.75,
+    42.0
+   ]
+  ],
+  "rcs": [
+   [
+    22.1,
+    -30.0,
+    18.4,
+    -90
+   ],
+   [
+    22.1,
+    30.0,
+    18.4,
+    90
+   ],
+   [
+    -47.6,
+    -24.0,
+    15.4,
+    -90
+   ],
+   [
+    -47.6,
+    24.0,
+    15.4,
+    90
+   ],
+   [
+    43.5,
+    -6.4,
+    19.1,
+    0
+   ],
+   [
+    43.5,
+    6.4,
+    19.1,
+    0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5,
+ "works": [
+  {
+   "at": [
+    20,
+    26,
+    19
+   ],
+   "move": "turn",
+   "sweep": -0.2,
+   "amp": 0.16,
+   "wave": 1.8,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "arm",
+   "model": "vx_wk_lot_lamp_0",
+   "pivot": [
+    -15.25,
+    -7.75,
+    5.5
+   ]
+  },
+  {
+   "at": [
+    20,
+    -26,
+    19
+   ],
+   "move": "turn",
+   "sweep": -0.2,
+   "amp": 0.16,
+   "wave": 1.8,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "arm-",
+   "s": -1,
+   "model": "vx_wk_lot_lamp_1",
+   "pivot": [
+    -15.25,
+    7.75,
+    5.5
+   ]
+  },
+  {
+   "at": [
+    40,
+    38,
+    18
+   ],
+   "move": "turn",
+   "sweep": 0.3,
+   "amp": 0.22,
+   "wave": 1.8,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "fore",
+   "of": "arm",
+   "model": "vx_wk_lot_lamp_2",
+   "pivot": [
+    -11.0,
+    6.5,
+    4.5
+   ]
+  },
+  {
+   "at": [
+    40,
+    -38,
+    18
+   ],
+   "move": "turn",
+   "sweep": 0.3,
+   "amp": 0.22,
+   "wave": 1.8,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "name": "fore-",
+   "of": "arm-",
+   "s": -1,
+   "model": "vx_wk_lot_lamp_3",
+   "pivot": [
+    -11.0,
+    -7.25,
+    4.5
+   ]
+  },
+  {
+   "at": [
+    55.5,
+    28,
+    16
+   ],
+   "move": "turn",
+   "sweep": 0.2,
+   "amp": 0.45,
+   "wave": 5.4,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "of": "fore",
+   "model": "vx_wk_ship_barnacle_4",
+   "pivot": [
+    -6.75,
+    0.25,
+    2.5
+   ]
+  },
+  {
+   "at": [
+    55.5,
+    -28,
+    16
+   ],
+   "move": "turn",
+   "sweep": 0.2,
+   "amp": 0.45,
+   "wave": 5.4,
+   "drive": [
+    "salvage",
+    "tractor"
+   ],
+   "side": true,
+   "of": "fore-",
+   "s": -1,
+   "model": "vx_wk_ship_barnacle_5",
+   "pivot": [
+    -6.75,
+    -1.0,
+    2.5
+   ]
+  }
+ ],
+ "bare": true,
+ "rcs_k": 0.91,
+ "rcs_low": false
+}

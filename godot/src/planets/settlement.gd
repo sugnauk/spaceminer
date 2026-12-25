@@ -1018,7 +1018,7 @@ func _draw_ship(v, d: Dictionary):
 	var spr = v.sprite(SHIP)
 	var k: float = SHIP_LEN / maxf(1.0, float(v.dims(spr).x) * s.V) if spr != null else 1.0
 	var gl: float = s.ground_lift(c)
-	v.put(SHIP, c, -PI * 0.5, k, Color(0, 0, 0, 1), gl + 3.0 + float(d.z), c.y + SHIP_LEN * 0.45)
+	v.put(SHIP, c, -PI * 0.5, k, v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), gl + 3.0 + float(d.z), c.y + SHIP_LEN * 0.45)
 	Gear.fly_by(v, SHIP, c, -PI * 0.5, k, float(d.z), gl, c.y + SHIP_LEN * 0.45, str(d.st) != "load" and float(d.z) > 0.5, s.t)
 	v.add_light(c + Vector2(0, SHIP_LEN * 0.5), gl + float(d.z) + 16.0, 120.0, Color(0.6, 1.0, 0.85), 0.9)
 

@@ -41,6 +41,9 @@ const CAPITALS := {
 	"monarch": {"places": 6, "m": 1, "cls": "carrier"},
 	"worldbreaker": {"places": 8, "m": 2, "cls": "dreadnought"},
 	"derrick": {"places": 2, "m": 0, "cls": "cruiser"},          # a drill rig: room for a couple of runabouts
+	"gyrfalcon": {"places": 2, "m": 0, "cls": "battleship"},
+	"claymore": {"places": 2, "m": 0, "cls": "battleship"},
+	"margrave": {"places": 3, "m": 0, "cls": "dreadnought"},     # a bay in each flank
 	"clydesdale": {"places": 4, "m": 1, "cls": "carrier"},       # a heavy lifter: one tank bay is a hangar
 }
 const PLACES := {"S": 1, "M": 2}

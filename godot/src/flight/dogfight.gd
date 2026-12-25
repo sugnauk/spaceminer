@@ -96,6 +96,8 @@ func fixed(s: Dictionary) -> bool:
 
 ## Measured velocity of a warship (from how far it moved last frame).
 func vel(s: Dictionary) -> Vector2:
+	if s.has("wild"):
+		return s.v                 # an animal (space_life.gd)
 	var e = seen.get(int(s.id))
 	return e[1] if e != null else Vector2.ZERO
 
@@ -127,7 +129,7 @@ func in_fight() -> bool:
 
 ## Angle the nose should turn to in a fight, or null to fly as normal.
 func want_face():
-	if not in_fight():
+	if not in_fight() and not g.life.hunting():
 		return null
 	if face_at != null:
 		return ((face_at as Vector2) - g.S.player).angle()
@@ -135,6 +137,8 @@ func want_face():
 		var t: Dictionary = g.combat.find(g.S.worlds[int(g.S.current)], target_id)
 		if not t.is_empty():
 			return (pip(t) - g.S.player).angle()
+		if not g.life.target.is_empty():
+			return (pip(g.life.target) - g.S.player).angle()     # hunting
 	return null
 
 ## A tap of the afterburner in a fight: a sideways throw in the steer
@@ -417,6 +421,8 @@ func step_bolts(wi: int, ws: Array, dt: float):
 					hit = true
 					player_hit(wi, s, b_dmg[i], b, KINDS[b_kind[i]])
 					break
+			if not hit and g.life.struck(a, b, b_dmg[i]):
+				hit = true
 		elif not g.combat.flag_down() and not g.pilot.claim_pending():
 			var me: Vector2 = g.S.player
 			if Geometry2D.get_closest_point_to_segment(me, a, b).distance_to(me) < 13.0:

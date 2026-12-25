@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_guided_start, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -1901,12 +1901,22 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 		off = maxf(off, absf(sv.block_pos(h, int(i)).y - hulk.p.y - 10.0))
 	ok(sv.hulk_state(hid).cut.size() >= 3 and off <= J.brush() + 6.0, "pointing washes a path where you sweep (%d patches, %.0f off the line)" % [sv.hulk_state(hid).cut.size(), off])
 	ok(J.left(h) < sv.hull_left(hid) and sv.hulk_tex(h) != null, "half worn patches show and count")
+	# the hit: the metal glows where the beam is and cools behind it, each patch
+	# jolts the hulk, and the cut is drawn at the height the metal has now
+	ok(J.heat.has(hid) and not J.heat[hid].is_empty(), "the metal glows under the beam")
+	ok(J.kick_id == hid and J.shove(hid).length() <= J.JOLT and J.shove("other") == Vector2.ZERO, "a patch going jolts its own hulk")
+	var gone := int(sv.hulk_state(hid).cut[0])
+	var still: int = J.blocks_left(h).filter(func(i): return not J.wear[hid].has(i))[0]
+	ok(sv.height_at(h, sv.block_pos(h, still)) > 0.0 and sv.height_at(h, sv.block_pos(h, gone)) < float(bl.depth) * 1.5, "the metal has a height to hit")
+	ok(sv.height_at(h, h.p + Vector2(2000, 0)) == 0.0, "and none off the hulk")
 	# pointing behind you, the head takes its time
 	var a0: float = J.ang
 	for i in range(30):
 		sv.step(dt, true, false, g.S.player + Vector2(10, 100))
 	ok(absf(wrapf(J.ang - a0, -PI, PI)) < 0.5, "it can't whip round")
-	sv.step(dt, false, false)
+	for i in range(int(J.COOL * 60.0) + 5):
+		sv.step(dt, false, false)
+	ok(J.heat.is_empty() and J.shove(hid) == Vector2.ZERO, "and it all cools and settles once the beam is off")
 	g.S.player = hulk.p + Vector2(float(bl.w) * 0.75 + 60.0, 0)
 	g.S.facing = PI
 
@@ -2790,7 +2800,7 @@ func test_ships_v24():
 			cheapest = minf(cheapest, float(h.price))
 			dearest = maxf(dearest, float(h.price))
 		ok((g.hull_lock(i) == "") != h.has("earned"), "%s is for sale for credits alone, or only earned" % h.name)
-	ok(keys.size() == 87 and keys.has("blackcap") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "87 hulls including the new ones, the fighters and the Skiff starter")
+	ok(keys.size() == 103 and keys.has("scythe") and keys.has("sirocco") and keys.has("katar") and keys.has("glaive") and keys.has("margrave") and keys.has("turbot") and keys.has("blackcap") and keys.has("merlin") and keys.has("claymore") and keys.has("cormorant") and keys.has("skiff") and keys.has("nightjar") and keys.has("halberd") and keys.has("lifeline") and keys.has("ghostrunner"), "103 hulls including the new ones, the Oruun's and the Thessil's two each, the fighters and the Skiff starter")
 	ok(cheapest >= 10000.0 and dearest >= 3000000.0, "ships cost from 10k up to millions")
 	var old_hull := int(g.S.hull_id)
 	var old_cr := float(g.S.credits)
@@ -3230,10 +3240,10 @@ func test_showroom_v24():
 				own_sig = str(pp.key)
 			elif not hb.contains(str(pp.brand)) and other_sig == "":
 				other_sig = str(pp.key)
-	ok(own_sig != "" and rf.paint_lock(hal, own_sig) == "" and rf.paint_lock(hal, other_sig).begins_with("Only on"), "a maker's signature livery fits only that maker's hulls")
+	ok(own_sig != "" and rf.paint_lock(hal, own_sig) == rf.ONLY and rf.paint_lock(hal, other_sig).begins_with("Only on"), "a maker's signature livery fits only that maker's hulls, and only the auctions still have it")
 	ok(not rf.paints_for(hal).any(func(pp): return str(pp.key) == other_sig), "other makers' signatures aren't listed for a hull")
-	cr = float(g.S.credits)
-	ok(rf.apply_paint(hal, own_sig) and is_equal_approx(float(g.S.credits), cr - 6000.0) and rf.paint_accent(g.S, hal) == Color(str(rf.paint_def(own_sig).col2)), "a signature livery costs 1.5x and paints its own trim colour")
+	rf.give(hal, own_sig)
+	ok(rf.paint_accent(g.S, hal) == Color(str(rf.paint_def(own_sig).col2)) and rf.paints_for(hal).any(func(pp): return str(pp.key) == own_sig), "a signature livery you own is listed and paints its own trim colour")
 	ok(not rf.apply_paint(hal, other_sig), "another maker's signature can't be bought")
 	if not g.S.has("standing"):
 		g.S.standing = {}
@@ -3278,7 +3288,7 @@ func test_showroom_v24():
 	var pstock: Array = items.stock("paint")
 	ok(not pstock.is_empty() and str(pstock[0].kind) == "paintshop" and pstock.slice(1).all(func(it): return str(it.kind) == "paint"), "CHROMA WORKS sells paint: its catalogue counter, then featured liveries")
 	ok(pstock.any(func(it): return str(it.key) == own_sig) and items.info({"kind": "paint", "key": own_sig}).lock == "Applied", "the paint shop features your maker's signature and knows it's applied")
-	var pcard: Dictionary = items.info({"kind": "paint", "key": "racer"})
+	var pcard: Dictionary = items.info({"kind": "paint", "key": "arctic"})
 	ok(pcard.has("swatch") and (pcard.swatch as Array).size() == 2 and float(pcard.price) > 0.0 and float(pcard.price) <= 5000.0, "paint cards show main and trim colours and the price for your hull")
 	rf.apply_paint(hal, "glacier")
 	if g.vworld != null:
@@ -3835,7 +3845,7 @@ func test_ship_kits():
 				missing[nm] = key
 		if not _ship_way(lay):
 			shut.append(key)
-	ok(makers.size() == 8, "ship kits: all eight makers have a ship in their own style %s" % str(makers.keys()))
+	ok(makers.size() == SL.LAMPS.size(), "ship kits: every maker has a ship in their own style %s" % str(makers.keys()))
 	ok(missing.is_empty(), "ship kits: every fitting has its model %s" % str(missing))
 	ok(shut.is_empty(), "ship kits: you can walk from the seat to the ramp in every ship %s" % str(shut))
 
@@ -3922,6 +3932,11 @@ func test_ship_decks():
 			if str(r[0]) != "nose" and not rooms.has(str(r[0])):
 				far.append(r[0])
 		ok(far.is_empty(), "%s: you can walk to every room and fitting %s" % [key, far])
+		if lay.drawn.has("gap"):         # rooms in two prongs: right up into the point of each
+			for x in [float(lay.drawn.gap[0]) - 0.5, float(lay.drawn.gap[2]) + 0.5]:
+				var tip: Vector2 = lay.tile(x, 0.8)
+				ok(lay.clear_near(tip).distance_to(tip) < 9.0, "%s: you can walk to the point of the prong at %.1f" % [key, x])
+			ok(not lay.on_deck(lay.tile(lay.cc, 1.0)), "%s: and there is no floor between them" % key)
 		# a full hold: every crate is there to see, and you can still get by
 		var had: Array = g.S.cargo.duplicate()
 		g.S.cargo.fill(0)
@@ -5079,7 +5094,7 @@ func test_base_reach():
 			rows[b.get_meta("service")] = true
 	var want := {}
 	for s in room.stations:
-		if not str(s.kind) in ["gun_bay", "pod", "trophy", "bay", "lift", "board", "utility"]:
+		if not str(s.kind) in ["gun_bay", "pod", "trophy", "exhibit", "bay", "lift", "board", "utility"]:
 			want[str(s.kind)] = true
 	ok(want.keys().all(func(k): return rows.has(k)), "it lists every service the base has %s" % str(want.keys().filter(func(k): return not rows.has(k))))
 	room.modal.use("workshop")
@@ -5789,6 +5804,7 @@ func test_cargo_sales():
 ## The base from space is built from the rooms inside it: same squares, it
 ## grows as you buy, a landing door over your own ship, buildings in the yard.
 func test_base_outside():
+	var bh_vox = load("res://src/art/voxel.gd").new(null)
 	var hm = g.home
 	var bh = g.base_hull
 	g.travel(g.base.base_wi())
@@ -5814,6 +5830,10 @@ func test_base_outside():
 		var r := Rect2((Vector2(int(bay.x), int(bay.y)) - Vector2(0.5, 0.5)) * bh.CELL, Vector2(s) * bh.CELL)
 		ok(str(pt.kind) == "base" and r.has_point(pt.door) and float(pt.r) < r.size.x, "you land through the roof of your own bay (%s)" % str(bay.key))
 		ok((pt.door as Vector2).length() > bh.CORE_R + g.ship.SHIP_R, "...clear of the solid tower")
+		var half: Vector2 = pt.half
+		var leaf: Vector2 = bh_vox.size_of(bh.model("door_%s0" % str(bay.key).trim_prefix("hangar_")))
+		ok(half.y > half.x and Rect2(bh.door().at - half, half * 2.0).intersection(r).size.is_equal_approx(half * 2.0), "...its door is a rectangle inside its roof (%s)" % half)
+		ok((leaf - half * 2.0).abs().x < 8.0 and (leaf - half * 2.0).abs().y < 8.0, "...the size its model is drawn (%s)" % leaf)
 	g.S.hull_id = flown
 	# the works yard: buildings and the crusher join the body, clear of the rooms
 	var had: Array = w.structures
@@ -5842,6 +5862,7 @@ func test_base_outside():
 				seen[c + d] = true
 				todo.append(c + d)
 	ok(seen.size() == pl.on.size(), "one solid body, no loose parts")
+	bh_vox.free()
 	w.structures = had
 	g.S.hull_owned = keep
 	hm.sync_bays()
@@ -5991,7 +6012,7 @@ func test_decor():
 	var lo := 1e9
 	var hi := 0.0
 	for k in d.CATALOGUE:
-		if str(d.CATALOGUE[k].cat) == "find":      # from inside big rocks, never sold
+		if str(d.CATALOGUE[k].cat) == "find" or d.CATALOGUE[k].get("prize", false):      # from inside big rocks, or a festival's thanks: never sold
 			ok(d.buy_lock(k) != "", "%s cannot be bought" % k)
 		else:
 			lo = minf(lo, d.price(k))
@@ -6582,6 +6603,20 @@ func test_combat_ladder():
 	L.ensure_offers()
 	ok(g.S.contracts.offers.size() == n0, "ladder: rungs are not posted twice")
 
+## Mining with the starter: viable, but slower than the combat ladder. Runs
+## before the other suites (FIRST in tests.gd): what they leave in the modules
+## (timers above all) moved the result anywhere from 287 to 546.
+func test_starter_mining():
+	var P = g.pay
+	var probe = preload("res://src/tests/balance_probe.gd").new(g, t)
+	t.fresh()
+	var mine: float = probe.mining_rate(0, 300.0)
+	t.fresh()                   # one run swings from 300 to 700 with the rocks it meets: the mean of two
+	mine = (mine + float(probe.mining_rate(0, 300.0))) * 0.5
+	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
+	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
+	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
+
 ## v0.26 economy: board tiers gate on ships, reward bands, career parity,
 ## costs that follow the hull, and the hours a ladder pilot takes.
 func test_economy_v26():
@@ -6648,14 +6683,7 @@ func test_economy_v26():
 				continue     # the board's Elite tier is mid-game work
 			var f: float = float(rates[k]) / P.rate(rank)
 			ok(f >= 0.6 and f <= 1.4, "parity: %s pays %.2f x the rank-%d rate" % [k, f, rank])
-	# mining with the starter: viable, but slower than the combat ladder
 	t.fresh()
-	var mine: float = probe.mining_rate(0, 300.0)
-	t.fresh()                   # one run swings from 300 to 700 with the rocks it meets: the mean of two
-	mine = (mine + float(probe.mining_rate(0, 300.0))) * 0.5
-	var wing: float = g.ladder.rung_pay(g.ladder.pay_tier(1), float(g.ladder.RUNGS[1].minutes) * 1.35) / (float(g.ladder.RUNGS[1].minutes) * 1.35)
-	ok(mine >= 0.4 * P.rate(0) and mine <= 1.4 * P.rate(0), "parity: starter mining is viable (%d CR/min of ore)" % int(mine))
-	ok(mine < wing, "parity: mining is not the fastest start (%d vs %d CR/min on Wing patrols)" % [int(mine), int(wing)])
 	# pacing targets from #91, for a pilot on paid work 60% of the time
 	var m6: Dictionary = probe.career_path(0.6)
 	print("  economy: ladder path at 60%% paid time %s" % str(m6))
@@ -6704,6 +6732,7 @@ func test_guided_start():
 	g.ui.modal.hide()
 	gs.skip()
 	ok(not gs.active() and bool(gs.st().skipped), "guided: Skip tutorial ends it")
+	ok(g.travel_events.first_trip(), "guided: and the way to your first job is safe from ambushes")
 	var kepler := int(g.db.systems[int(g.base.OPTIONS[gs.DEFAULT_BASE].si)].first)
 	ok(g.base.chosen() and g.base.base_wi() == kepler, "guided: skipping still sets up the default base")
 	ok(gs.card != null and not gs.shown(), "guided: no objective card once it is done")
@@ -6740,6 +6769,146 @@ func test_guided_start():
 	gs.skip()
 	ok(not gs.active() and g.base.base_wi() == g.universe.station_planet(int(g.base.OPTIONS[1].si)), "guided: skipping mid-way keeps the base you picked")
 	leave_home_base()
+
+## The holo table and the pilot seat never cut the base tour short.
+func test_guided_table():
+	var gs = g.guided
+	for early in ["walk", "tour"]:
+		for take in [false, true]:
+			var tag := "guided: the holo table in the %s step, %s: " % [early, "a job taken" if take else "closed again"]
+			t.fresh()
+			gs.on_begin(false)
+			g.ui.modal.hide()
+			gs.pick(1)
+			var room = g.exchange.node
+			if early == "tour":
+				room.player.walk = gs.WALK_D + 1.0
+				gs.check(0.1)
+				gs.st().stop = 2
+			for s in room.stations:
+				if str(s.kind) == "ops":
+					room.near = s
+			room.interact()
+			ok(gs.picker != null and gs.step() == early, tag + "it opens and you stay on the step (%s)" % gs.step())
+			if gs.picker == null:
+				continue
+			if take:
+				gs.picker.choose("repair")
+			else:
+				gs.picker.close()
+			gs.check(0.1)
+			ok(gs.picker == null and gs.step() == early and gs.job().is_empty() != take, tag + "the step carries on (%s)" % gs.step())
+			room.player.walk = gs.WALK_D + 1.0
+			gs.check(0.1)
+			ok(gs.step() == "tour" and int(gs.st().stop) == (2 if early == "tour" else 0), tag + "from the same stop (%d)" % int(gs.st().stop))
+			# the pilot seat and up again, also through a save
+			room.player.seated = true
+			gs.check(0.1)
+			ok(gs.step() == "launch", tag + "the pilot seat offers the launch")
+			room.player.seated = false
+			gs.check(0.1)
+			ok(gs.step() == "tour", tag + "getting up goes back to the tour (%s)" % gs.step())
+			for i in range(12):
+				if gs.step() != "tour":
+					break
+				room.player.p = gs.stop_station().p
+				gs.check(0.1)
+				gs.check(0.1)
+			ok(gs.step() == ("board" if take else "pick"), tag + "after the last stop comes %s (%s)" % ["your ship" if take else "the holo table", gs.step()])
+			room.player.seated = true
+			gs.check(0.1)
+			room.player.seated = false
+			gs.check(0.1)
+			ok(gs.step() == ("board" if take else "pick"), tag + "and the seat no longer leads back to the tour (%s)" % gs.step())
+			leave_home_base()
+
+## Dying in the tutorial: the next ship is there at once, on the same step.
+func test_guided_loss():
+	var gs = g.guided
+	for jk in ["repair", "mine", "drone"]:
+		for at in ["fly", "pick", "job", "station", "careers"]:
+			var tag := "guided loss (%s, %s): " % [jk, at]
+			t.fresh()
+			gs.on_begin(false)
+			g.ui.modal.hide()
+			gs.pick(1)
+			leave_home_base()
+			if at == "job" or at == "fly":
+				gs.take_job(jk)
+			gs.set_step(at)
+			gs.check(1.0)
+			var cr := float(g.S.credits)
+			g.S.player = (g.S.player as Vector2) + Vector2(2000, 0)
+			g.pilot.die("pirates")
+			ok(not g.combat.flag_down() and is_equal_approx(float(g.S.credits), cr), tag + "no wait and no cost")
+			ok(int(g.S.current) == g.base.base_wi() and (g.S.player as Vector2).length() < 100.0 and g.combat.flag_hp() == g.combat.flag_max(), tag + "a whole ship at your base")
+			gs.check(1.0)
+			ok(gs.step() == at, tag + "still on the same step (%s)" % gs.step())
+			if at == "fly":
+				_guided_fly(gs)
+				ok(gs.step() == "job", tag + "the flight lesson can still be finished (%s)" % gs.step())
+				gs.check(1.0)
+			if at in ["fly", "job"]:
+				var o: Dictionary = gs.job()
+				ok(not o.is_empty() and g.ship.autopilot and g.waypoint != null and (g.waypoint as Vector2).distance_to(g.jobs.target(o).p) < 60.0, tag + "the autopilot heads for the job again")
+				_guided_job(gs, o, jk)
+				ok(gs.step() == "station", tag + "the job can still be done (%s)" % gs.step())
+			elif at == "station":
+				ok(g.waypoint != null and (g.waypoint as Vector2).distance_to(gs.station_port().p) < 1.0, tag + "the autopilot heads for the station again")
+	# ore lost on the way to the station: back to the rock for more
+	t.fresh()
+	gs.on_begin(false)
+	g.ui.modal.hide()
+	gs.pick(1)
+	leave_home_base()
+	gs.take_job("mine")
+	gs.set_step("job")
+	g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	var m: Dictionary = gs.job()
+	g.S.cargo[int(m.res)] = int(m.n)
+	gs.check(1.0)
+	ok(gs.hauling(), "guided loss: hauling the ore")
+	g.pilot.die("pirates")
+	gs.check(1.0)
+	g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	ok(gs.step() == "job" and not gs.hauling() and (g.waypoint as Vector2).distance_to(m.site) < 400.0, "guided loss: with the ore gone it takes you back to the rock")
+	_guided_job(gs, m, "mine")
+	ok(gs.step() == "station", "guided loss: and the ore can be brought in after all (%s)" % gs.step())
+	# no way round the wait in the wider game
+	ok(float(g.pilot.st().heat) == 0.0, "guided loss: tutorial losses don't lengthen a later wait")
+	var away := -1
+	for i in range(g.db.planets.size()):
+		if g.db.system_of(i) != g.db.system_of(g.base.base_wi()):
+			away = i
+			break
+	var home := int(g.S.current)
+	g.S.current = away
+	ok(not gs.free_ship(), "guided loss: another system has the normal wait")
+	g.S.current = home
+	gs.skip()
+	ok(not gs.free_ship(), "guided loss: so does a skipped tutorial")
+	g.pilot.die("pirates")
+	ok(g.combat.flag_down() and is_equal_approx(float(g.S.relaunch), g.pilot.CLAIM_TIME + g.pilot.CLAIM_REPEAT), "guided loss: after the tutorial the wait is back, as it was")
+	g.S.relaunch = 0.0
+
+## Finish the first job as the game would.
+func _guided_job(gs, o: Dictionary, jk: String):
+	if jk == "mine":
+		g.jobs.step(int(g.S.current), g.S.player, 0.1)
+		g.S.cargo[int(o.res)] = int(o.n)
+		g.S.player = gs.station_port().p
+	elif jk == "drone":
+		g.jobs.step(int(g.S.current), g.S.player, 0.1)
+		for x in g.jobs.group(o):
+			g.combat.destroy(int(o.planet), x)
+	else:
+		g.S.player = (g.jobs.target(o).p as Vector2) + Vector2(60, 0)
+	g.S.velocity = Vector2.ZERO
+	for i in range(200):
+		if gs.job().is_empty():
+			break
+		g.jobs.step(int(g.S.current), g.S.player, 0.1)
+	gs.check(0.1)
 
 ## Thrust, turn, boost and cruise, as the flight lesson asks.
 func _guided_fly(gs):
@@ -7683,6 +7852,34 @@ func test_travel_events():
 	ok(early == 0, "no events in a new game's first minutes or during the tutorial")
 	g.S.play_time = 5000.0
 	g.guided.st().step = "done"
+	# --- nobody ambushes you on the way to your first job after it
+	g.S[te.store_key] = te.store_default()
+	te.start_safe()
+	var kinds := {}
+	for i in range(400):
+		te.st().safe.until = INF          # the trips below fly past its time limit
+		var k: String = te.roll_trip("outer", "jump")
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	ok(not kinds.has("ambush") and int(kinds.get("distress", 0)) > 0, "after the tutorial trips bring calls but no ambush (%s)" % str(kinds))
+	te.st().clock = 99999.0
+	te.st().last = 0.0
+	te.st().since = te.MIN_TRIPS
+	ok(te.lock() == "" and not te.freight_ambush(), "nor do pirates come for your freight")
+	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "failed"})
+	ok(te.first_trip(), "a failed job doesn't end it")
+	g.bus.emit_event("contract", {"id": "haul:1", "kind": "haul", "state": "done"})
+	ok(not te.first_trip(), "a finished one does")
+	te.start_safe()
+	g.S.contracts.done = int(g.S.contracts.get("done", 0)) + 1
+	ok(not te.first_trip(), "and so does one from the contract board")
+	te.start_safe()
+	te.st().clock = float(te.st().clock) + te.FIRST_SAFE + 1.0
+	ok(not te.first_trip(), "it runs out if you never finish one")
+	kinds = {}
+	for i in range(400):
+		var k: String = te.roll_trip("outer", "jump")
+		kinds[k] = int(kinds.get(k, 0)) + 1
+	ok(int(kinds.get("ambush", 0)) > 0, "and ambushes are back")
 	# --- never while docked
 	g.S[te.store_key] = te.store_default()
 	var wi := int(g.S.current)
@@ -10351,10 +10548,17 @@ func test_landings():
 		ok(sc.pfly == null and L.landed(), "over the pad it sets down and you are at the ramp")
 		sc.start_pad_fly("out")
 		ok(sc.pfly != null and sc.pfly.mode == "out", "lift-off is flown from the same pad")
+		var up_burn := 0.0
+		var off_burn := 0.0
 		for i in range(30 * 8):
 			sc._process(1.0 / 30.0)
+			if sc.pfly != null and sc.pfly.stage == "rise":
+				up_burn = maxf(up_burn, sc.pfly.thrust)
+			elif sc.pfly != null:
+				off_burn = maxf(off_burn, sc.pfly.thrust)
 			if not L.landed():
 				break
+		ok(up_burn <= 0.12 and off_burn > 1.0, "straight up on the jets: the main engines only build up as it flies off (%.2f, %.2f)" % [up_burn, off_burn])
 		ok(not L.landed(), "the flown lift-off hands over to the climb and you are back in space")
 	# --- an old save without the store gets the default
 	var old: Dictionary = g.S.duplicate(true)

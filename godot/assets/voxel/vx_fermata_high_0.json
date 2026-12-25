@@ -1,0 +1,13 @@
+{
+ "name": "vx_fermata_high_0",
+ "voxel": 1.5,
+ "w": 64,
+ "h": 376,
+ "pad": 1,
+ "depth": 200,
+ "volume_atlas": true,
+ "fine": 2.0,
+ "base": 9,
+ "anchors": {},
+ "parts": {}
+}

@@ -31,6 +31,7 @@ import voxlib as V  # noqa: E402
 from atelier import cushion, leaves, model, rr_mask, slab  # noqa: E402
 from props import anchors, block, crate, local, pot, seat_post  # noqa: E402
 from walls import bar, bar_ns, lights, ring, rod, roomy, rows  # noqa: E402
+from cards import top as games_top  # noqa: E402
 
 M = V.M
 line3 = KL.line3
@@ -1208,21 +1209,11 @@ def drone_dock():
 
 
 def game_table():
-    """The den's crew: a holo game half played, three stools round it."""
+    """The den's games table, a match under way, three stools round it."""
     m = model(60, 54, 32)
     disc(m, 0, 0, 10, 0, 2, "gunmetal2")
     disc(m, 0, 0, 4, 2, 14, "gunmetal")
-    disc(m, 0, 0, 18, 14, 18, "umbra_black2")
-    disc(m, 0, 0, 18, 17, 18, "gunmetal", 16)
-    X, Y, Z = m._grid()
-    board = (np.maximum(np.abs(X), np.abs(Y)) < 10.5) & (Z >= 17) & (Z < 18)
-    m.fill(board, "corv_navy2")
-    m.fill(board & ((np.floor((X + 12) / 3.5) + np.floor((Y + 12) / 3.5)) % 2 == 0), "teal_glow_dim")
-    for x, y, h, mat in ((-7, -5, 5, "fire_orange"), (-3.5, 2, 7, "fire_orange"), (1, -6, 4, "fire_orange"),
-                         (6, 5, 6, "ivory"), (3, 7, 4, "ivory"), (7, -2, 7, "ivory"), (-6, 7, 4, "ivory")):
-        rod(m, x, y, 18, 18 + h, 1.3, mat)
-    rod(m, -14, 0, 18, 22, 1.8, "fabric_rust")
-    rod(m, 13, -6, 18, 22, 1.8, "olive")
+    games_top(m, 18, 16, 14)
     for k in range(3):
         a = k * TAU / 3 + 0.52
         x, y = 25 * math.cos(a), 21 * math.sin(a)

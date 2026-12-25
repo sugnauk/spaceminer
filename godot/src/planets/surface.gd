@@ -18,6 +18,7 @@ extends "res://src/stations/derelict.gd"
 ## falls back to the scene exit when there is no landing module.
 
 const Gangway := preload("res://src/art/gangway.gd")
+const KithShips := preload("res://src/factions/kith_ships.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const NightOps := preload("res://src/planets/night_ops.gd")
 const Dropships := preload("res://src/planets/dropships.gd")
@@ -49,7 +50,6 @@ const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const CityCompany := preload("res://src/planets/city_company.gd")
 const Regulars := preload("res://src/stations/regulars.gd")
-const Neighbours := preload("res://src/stations/neighbours.gd")
 const CityAdverts := preload("res://src/planets/city_adverts.gd")
 const ShopSigns := preload("res://src/stations/shop_signs.gd")
 const ShopItems := preload("res://src/stations/shop_items.gd")
@@ -416,7 +416,7 @@ func _traffic_setup():
 	for i in range(g.db.data.HULLS.size()):
 		var h: Dictionary = g.db.hull(i)
 		var cls := str(h.get("cls", "S"))
-		if not vox.has_sprite("vx_ship_" + str(h.key)):
+		if not vox.has_sprite("vx_ship_" + str(h.key)) or not KithShips.calls_at("vx_ship_" + str(h.key), str(g.galaxy.culture_key(g.db.system_of(g.sites.planet_of(site))))):
 			continue
 		if cls in ["S", "M"]:
 			small.append(str(h.key))
@@ -521,7 +521,7 @@ func _traffic_draw(v):
 		if not visible_at(c, float(tr.len) + 40.0) and float(tr.z) < 1.0:
 			continue
 		var gl := ground_lift(c)
-		v.put(str(tr.model), c, -PI * 0.5, float(tr.k), Color(0, 0, 0, 1), gl + 3.0 + float(tr.z), c.y + float(tr.len) * 0.45)
+		v.put(str(tr.model), c, -PI * 0.5, float(tr.k), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), gl + 3.0 + float(tr.z), c.y + float(tr.len) * 0.45)
 		Gear.fly_by(v, str(tr.model), c, -PI * 0.5, float(tr.k), float(tr.z), gl, c.y + float(tr.len) * 0.45, str(tr.state) != "sit", t)
 		if str(tr.state) != "sit":
 			v.add_light(c, gl + float(tr.z), 150.0, Color(0.45, 0.75, 1.0), 1.2)
@@ -1006,7 +1006,7 @@ func generate():
 	if str(contract.get("type", "")) == "survey":
 		hostile = false
 	if contract.has("story_job"):
-		hostile = str(contract.type) in ["clear", "bounty", "rescue", "salvage"] and int(contract.get("beasts", 0)) <= 0
+		hostile = str(contract.type) in ["clear", "bounty", "rescue", "salvage"] and int(contract.get("beasts", 0)) <= 0 and not contract.get("quiet", false)
 		_story_crew()
 	if hostile:
 		for f in map.foes:
@@ -1031,7 +1031,9 @@ func generate():
 			var sp: Vector2 = map.survivors[0] if not (map.survivors as Array).is_empty() else map.boss_p
 			objective = {"kind": "rescue", "p": sp, "done": false, "taken": false}
 			crew = {"p": sp, "following": false, "face": 0.0, "walk": 0.0, "moving": false}
-			if Cast.key_of(str(contract.get("passenger", ""))) != "":
+			if str(contract.get("race", "")) != "":
+				crew.folk = Neighbours.of(str(contract.race), "town", int(contract.seed))
+			elif Cast.key_of(str(contract.get("passenger", ""))) != "":
 				crew.folk = Cast.person(Cast.key_of(str(contract.passenger)))
 		"salvage":
 			objective = {"kind": "salvage", "p": map.wreck.p if map.has("wreck") else map.focus, "done": false, "taken": false}
@@ -1039,6 +1041,10 @@ func generate():
 				s.done = false
 				if str(s.kind) == "box" and str(contract.get("box", "")) != "":
 					s.label = str(contract.box)
+			var names: Array = contract.get("parts", [])      # what a story has you take instead
+			for i in range(mini(names.size(), salvage_pts.size())):
+				if str(salvage_pts[i].kind) == "part":
+					salvage_pts[i].label = str(names[i])
 		"clear":
 			objective = {"kind": "clear", "p": map.focus, "done": false, "taken": false}
 		"hunt":
@@ -1929,6 +1935,12 @@ func cut_time() -> float:
 func finish_cut(s: Dictionary) -> String:
 	s.done = true
 	var got := ""
+	if contract.has("parts"):                    # for the story, not for sale
+		got = str(s.label)
+		loot_log.append(got)
+		g.notify("You have: %s" % got, Color("#8fe07a"))
+		g.audio.play("collect", Vector2.ZERO)
+		return got
 	if str(s.kind) == "box":
 		g.salvage.st().boxes = int(g.salvage.st().boxes) + 1
 		got = "Black box"
@@ -2026,6 +2038,8 @@ func objective_text() -> String:
 			return "Walk the survivors back to your ship" if crew.following else "Find the survivors (%s to help them up)" % g.controls.prompt("interact")
 		"salvage":
 			if str(contract.get("box", "")) != "":
+				if contract.has("parts"):
+					return "Fill your pockets: three of the trays, and %s (%s)" % [str(contract.box).to_lower(), g.controls.prompt("interact")]
 				return "Cut %s and spare parts out of the wreck (%s)" % [str(contract.box), g.controls.prompt("interact")]
 			return "Recover the black box and cut parts free (%s at the wreck)" % g.controls.prompt("interact")
 	return ""
@@ -2118,7 +2132,7 @@ func update_near():
 	for s in salvage_pts:
 		if not s.done and p.distance_to(s.p) < 34.0:
 			near = {"kind": "sf_salvage", "ref": s, "at": s.p}
-			prompt = g.controls.prompt("interact") + " Cut free: %s" % str(s.label)
+			prompt = g.controls.prompt("interact") + " %s: %s" % ["Take" if contract.has("parts") else "Cut free", str(s.label)]
 			return
 	var mk: Dictionary = survey.in_reach() if survey != null else {}
 	if not mk.is_empty():
@@ -2731,7 +2745,7 @@ func feed_suit():
 		if not s.done:
 			left += 1
 	if not salvage_pts.is_empty():
-		lines.append(["Salvage: %d to cut" % left if left > 0 else "Wreck stripped", Color("#8fe07a")])
+		lines.append([("%d places to dig" if contract.has("parts") else "Salvage: %d to cut") % left if left > 0 else "Wreck stripped", Color("#8fe07a")])
 	lines.append(["%s: pad %d" % ["Shuttle" if by_shuttle() else "Your ship", int(ship_pad.n)] if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
 	if mech != null:
 		lines.append(mech.hud_line())

@@ -2,7 +2,7 @@ extends "res://src/stations/sales_hall.gd"
 ## The grand ship hall: every ship the makers sell, at its real size and open
 ## to walk into, on the floor of three big trading stations (sales_hall.gd
 ## GRAND_AT). The ships stand in six areas by what they are for (AREAS), each
-## on its maker's floor with its ramp to the south; the four capital ships are
+## on its maker's floor with its ramp to the south; the capital ships are
 ## too big for any roof, so they are docked outside the north windows, each at
 ## the end of its own gangway.
 ##
@@ -27,15 +27,15 @@ const AREAS := [
 	{"name": "Mining ships", "sign": "mining_ships", "sub": "Dig, scoop and refine", "col": "#f2c230", "floor": "works", "band": 0, "show": "optimus", "big": ["vx_gh_drill", "vx_gh_ore", "vx_fs_engine"],
 		"rows": [["dreadminer", "forge"], ["dragline", "cauldron"], ["lodestar", "quarryman", "mattock", "wraith"], ["prospector", "cutter", "badger"]], "kit": ["vx_int_clut_crates", "vx_int_clut_barrels", "vx_int_crates"]},
 	{"name": "Warships", "sign": "war_ships", "sub": "Guns first", "col": "#e0404a", "floor": "ops", "band": 0, "show": "wartech", "big": ["vx_gh_cannon", "vx_gh_wing", "vx_sh_missiles"],
-		"rows": [["tender", "paragon", "harrow", "seneschal", "palatine"], ["warhammer", "culverin", "bombard", "poleaxe"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "broadsword", "cataphract", "consul", "castellan"], ["percheron", "nightjar", "hawkmoth", "strix", "floe"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
+		"rows": [["tender", "paragon", "harrow", "seneschal", "palatine"], ["warhammer", "culverin", "bombard", "poleaxe"], ["cormorant", "nocturne", "duskwing"], ["pilgrim", "halberd", "broadsword", "cataphract", "consul", "castellan"], ["percheron", "nightjar", "hawkmoth", "strix", "floe"], ["goshawk", "mace"]], "kit": ["vx_int_cover_cases", "vx_int_clut_canisters", "vx_int_crates"]},
 	{"name": "Cargo ships", "sign": "cargo_ships", "sub": "Big holds", "col": "#7fc268", "floor": "steel", "band": 0, "show": "atlas", "big": ["vx_gh_net", "vx_gh_lift", "vx_gh_net"],
 		"rows": [["stevedore", "dray"], ["teamster", "capstan"], ["packhorse", "bullock", "mule", "drover"]], "kit": ["vx_int_crates", "vx_int_clut_crates", "vx_int_cargo_box"]},
 	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_gh_probe", "vx_fs_engine", "vx_gh_swatch"],
 		"rows": [["sojourn", "albatross", "condor"], ["nomad", "eclipse", "seeker", "blackcap"], ["heron", "petrel", "aurelia"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
 	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_gh_pod", "vx_fs_welder", "vx_gh_swatch"],
-		"rows": [["dredger", "trawler"], ["scrapjaw", "ghostrunner"], ["lifeline", "kingfisher", "chamberlain"], ["barnacle", "limpet", "cuttle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
+		"rows": [["dredger", "trawler"], ["scrapjaw", "ghostrunner", "turbot", "scythe"], ["lifeline", "kingfisher", "chamberlain"], ["barnacle", "limpet", "cuttle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
 	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_gh_wing", "vx_gh_cannon", "vx_gh_swatch"],
-		"rows": [["lancer", "gemini", "flint", "tusker"], ["kestrel", "talon", "hound", "partisan", "tern"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard", "mistral"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
+		"rows": [["lancer", "gemini", "flint", "tusker", "merlin", "buckler", "katar", "glaive"], ["kestrel", "talon", "hound", "partisan", "tern"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard", "mistral", "sirocco"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
 ]
 const WIDE := 196               # tiles, or more if the ships need it
 const EDGE := 9.0               # tiles between the north wall and the first ships
@@ -223,8 +223,10 @@ func place():
 	var span := 0.0
 	for d in outside:
 		span += float(d.beam)
-	var ogap := clampf((W * T * 1.12 - span) / maxf(1.0, outside.size() - 1.0), 2.0 * T, 14.0 * T)
-	var ox := W * T * 0.5 - (span + ogap * (outside.size() - 1)) * 0.5
+	# (their gangways reach the hall, 6 tiles in from its ends at most; the ships at the ends may stand out past it)
+	var over: float = (float(outside[0].beam) + float(outside[-1].beam)) * 0.5 if not outside.is_empty() else 0.0
+	var ogap := clampf((minf(W * T * 1.12, (W - 12.0) * T + over) - span) / maxf(1.0, outside.size() - 1.0), 2.0 * T, 14.0 * T)
+	var ox := (W * T - span - ogap * (outside.size() - 1) + (float(outside[-1].beam) - float(outside[0].beam)) * 0.5) * 0.5 if not outside.is_empty() else 0.0
 	for d in outside:
 		var c := Vector2(clampf(ox + float(d.beam) * 0.5, 6.0 * T, (W - 6.0) * T), -QUAY * T)
 		c.x = (floorf(c.x / T) + 0.5) * T

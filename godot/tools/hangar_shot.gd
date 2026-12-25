@@ -15,6 +15,7 @@ extends SceneTree
 ## "near" at the foot of it (the hull cut open to its deck, hull_cut.gd).
 ## "--region clans" (any faction_style.gd STATIONS key) shows that station style.
 ## "--nohud" hides the screen furniture.
+## "--guest marr,nomad,rare_radar" parks an auction rival on a bay in what they won.
 ## Run under xvfb-run for a real renderer.
 
 var game: Node
@@ -71,6 +72,20 @@ func _process(_dt: float) -> bool:
 		node = g.exchange.node
 		if zoom > 0.0:
 			node.zoom = zoom
+		var gi := args.find("--guest")
+		if gi >= 0:
+			var w: PackedStringArray = args[gi + 1].split(",")
+			g.auctions.st().flown = {w[0]: {"hull": g.purchases._hull_id(w[1]), "paint": w[2]}}
+			for i in range(200):
+				if not node.traffic.any(func(tr): return tr.has("guest")):
+					node.call_in(node.traffic[i % node.traffic.size()])
+			for tr in node.traffic:
+				if tr.has("guest"):
+					tr.state = "parked"
+					tr.wait = 999.0
+					print("guest in bay ", tr.bay, " ", tr.guest)
+					node.player.p = node.bay_centre(int(tr.bay)) + Vector2(0, 7.0 * node.T)
+					node.player.seated = false
 		if where == "ship" and node.ship != null:
 			var at: Vector2 = node.ship.seat_p
 			for e in node.ship.storage:

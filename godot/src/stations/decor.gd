@@ -79,6 +79,10 @@ const PIECES := {
 		"desc": "Cream with teal and yellow cushions."},
 	"bed": {"name": "Double bed", "model": "vx_decor_bed", "price": 4500, "cat": "furniture", "layer": "main", "size": [1, 2], "sway": false,
 		"desc": "A timber bed with crisp sheets and a navy blanket."},
+	"cards": {"name": "Games table", "model": "vx_decor_cards", "price": 2600, "cat": "furniture", "layer": "main", "size": [2, 1], "sway": false,
+		"glow": Color(0.45, 0.95, 0.9), "desc": "Two seats and a match laid out between them. Walk up to it and play Broadside, two fleets and one pack of cards, against anybody who will sit down."},
+	"cards_s": {"name": "Small games table", "model": "vx_decor_cards_s", "price": 1400, "cat": "furniture", "layer": "main", "size": [1, 1], "sway": false,
+		"glow": Color(0.45, 0.95, 0.9), "desc": "The same table without the seats. It fits the smallest ship, and plays the same game."},
 	"shelf": {"name": "Bookshelf", "model": "vx_decor_shelf", "price": 1400, "cat": "furniture", "layer": "main", "size": [1, 1], "sway": false,
 		"desc": "Books, a globe and a little plant."},
 	"rug": {"name": "Woven rug", "model": "vx_decor_rug", "price": 1100, "cat": "furniture", "layer": "floor", "size": [2, 2], "sway": false,
@@ -117,6 +121,7 @@ func _init(game):
 static func _all() -> Dictionary:
 	var out := PIECES.duplicate()
 	out.merge(Keepsakes.rows())
+	out.merge(preload("res://src/stations/festivals.gd").rows())      # from a festival's stalls, and its thanks
 	out.merge(preload("res://src/galaxy/odd_rocks.gd").rows())      # what you broke out of a rock yourself
 	return out
 
@@ -174,13 +179,15 @@ func grant(key: String, n := 1):
 # ---------------------------------------------------------------- buying
 
 func price(key: String) -> float:
-	return float(info(key).get("price", 0))
+	return g.festivals.piece_price(key) if info(key).has("fest") else float(info(key).get("price", 0))
 
 func buy_lock(key: String) -> String:
 	if not CATALOGUE.has(key):
 		return "Unknown item"
 	if str(CATALOGUE[key].cat) == "find":
 		return "Found inside big rocks, never sold"
+	if CATALOGUE[key].has("fest"):
+		return "A gift, never sold" if CATALOGUE[key].get("prize", false) else g.festivals.stall_lock(str(CATALOGUE[key].fest))
 	var sys := str(CATALOGUE[key].get("system", ""))
 	if sys != "" and sys != str(g.db.systems[g.db.system_of(int(g.S.current))].key):
 		return "Sold only at " + sold_at(key)

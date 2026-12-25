@@ -306,6 +306,10 @@ func setup(game, o := {}):
 	if i2 >= 0 and i2 + 1 < args.size() and int(args[i2 + 1]) < displays.size():
 		player.p = displays[int(args[i2 + 1])].p + Vector2(0, 18)
 		player.face = -PI * 0.5
+	if den and o.get("from_auction", false):
+		player.p = gate_point() + Vector2(0, 0.8 * T)
+		player.face = PI * 0.5
+		o.erase("from_auction")
 	if g.get("companions") != null:
 		buddy = Follow.new(g, self)
 		add_child(buddy)
@@ -345,6 +349,9 @@ func make_crowd(seed_: int):
 		day.people(c)
 		return c
 	return Crowd.new(self, seed_)
+
+func make_quarter(f: int):
+	return OruunQuarter.new(self, f)
 
 func make_depth():
 	return HallDepth.new(self)
@@ -590,7 +597,7 @@ func aisles(f: int) -> Array:
 func build():
 	var qf := floor_index(OruunQuarter.ID)
 	if str(FLOORS[qf].id) == OruunQuarter.ID:
-		quarter = OruunQuarter.new(self, qf)
+		quarter = make_quarter(qf)
 	depth = make_depth()
 	for f in range(FLOORS.size()):
 		props.append([])
@@ -949,9 +956,31 @@ func build_lobby(f: int):
 ## longer open onto the Sales Hall, which you walk into from a capital
 ## city's showroom (v0.77).
 func has_hall() -> bool:
-	return false
+	return house() != ""
+
+## The ship auction held here (careers/auctions.gd HOUSES), "" for none: The
+## Drop off Gallows Rock's lobby, The Round on the Central Free Port's deck.
+func house() -> String:
+	if g.get("auctions") == null or bool(opts.get("home", false)):
+		return ""
+	var h: String = g.auctions.house_at(g.db.system_of(int(opts.get("wi", g.S.current))))
+	return h if den == (h == "drop") else ""
+
+func hall_name() -> String:
+	return str(g.auctions.HOUSES[house()].name).to_upper() if house() != "" else "SHIP SALES HALL"
+
+## The doors of an auction house at p, for whoever builds them.
+func add_house_door(f: int, p: Vector2, z: float):
+	var rough := house() == "drop"
+	add_prop("vx_au_door" + ("_b" if rough else ""), p, HALL_SLOT, 0.0, Vector2(92, 18), z)
+	glow(p + Vector2(0, 1.4 * T), 110.0, Color(1.0, 0.35, 0.25, 0.26) if rough else Color(1.0, 0.76, 0.4, 0.3))
+	lamp(p + Vector2(0, 1.4 * T))
+	add_spot("watch", p + Vector2(2.6 * T, 1.8 * T), PI * 0.75, 0)
 
 func build_hall_gate(f: int):
+	if house() != "":
+		add_house_door(f, at(f, 38.5, 1.0), DECK_Z)
+		return
 	var gp := at(f, 38.5, 0.9)
 	add_prop("vx_int_showroom_gate", gp, ZONE_SLOT + 4, 0.0, Vector2(168, 20), DECK_Z)
 	add_prop("vx_int_banner", at(f, 34.4, 0.6), ZONE_SLOT + 4, 0.0, Vector2.ZERO, DECK_Z)
@@ -1112,7 +1141,7 @@ func build_shop(z: int):
 		fname = Showroom.front_model(str(zd.id), north)
 	add_prop(fname, front, slot, 0.0 if north else PI, Vector2.ZERO, fz, front.y + (0.5 if north else -0.5))
 	for sgn in [-1.0, 1.0]:
-		solids.append(Rect2(front + Vector2(sgn * 3.6 * T - 5.0, -5.0), Vector2(10, 10)))
+		solids.append(Rect2(front + Vector2(sgn * 3.35 * T - 5.0, -5.0), Vector2(10, 10)))
 	# shops stage 1: the gun and armour shops are laid out as showrooms
 	if Showroom.handles(str(zd.id), north):
 		Showroom.build(self, z, items.stock(str(zd.id)))
@@ -1296,6 +1325,8 @@ func _step_out(to: int):
 
 ## Into the ship sales hall (another scene); a note until it opens.
 func showroom() -> bool:
+	if house() != "":
+		return g.auction_enter(house())
 	if g.has_method("sales_hall_enter"):
 		g.call("sales_hall_enter")
 		return true
@@ -1320,7 +1351,7 @@ func light_floor(f: int):
 	if quarter == null:
 		return
 	var q := is_quarter(f)
-	var lk: Dictionary = OruunQuarter.LOOK if q else rs
+	var lk: Dictionary = quarter.look if q else rs
 	lamp_col = Color(str(lk.lamp)) if q or not den else DEN_LAMP
 	lamp_k = float(lk.lamp_k)
 	pool_col = Color(str(lk.pool))
@@ -1464,7 +1495,10 @@ func update_near():
 		if player.p.distance_to(q) < 26.0 and absf(floor_z(q) - pz) < STEP:
 			near = {"kind": "lift", "p": l.p, "to": LIFT_ANY, "label": l.label}
 	if fl == 0 and player.p.distance_to(gate_point()) < 34.0 and has_hall():
-		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": "SHIP SALES HALL"}
+		near = {"kind": "lift", "p": gate_point() - Vector2(0, 0.9 * T), "to": -2, "label": hall_name()}
+		if house() != "":
+			near["title"] = hall_name()
+			near["what"] = "Ship auctions: %s" % str(g.auctions.HOUSES[house()].motto).to_lower()
 
 ## With nothing else in reach: the rescue desk, or whoever you stand beside
 ## (onfoot/crew.gd). Inside a shop the use key is its terminal, so there only
@@ -1481,7 +1515,8 @@ func rescue_desk():
 	var l: Dictionary = hangar_lift()
 	var at0: Vector2 = lift_front(l)
 	desk_fl = floor_of(at0)
-	for i in range(120):                  # round and out from it, never right in front
+	desk_p = desk_place()
+	for i in range(120 if desk_p == Vector2.INF else 0):      # round and out from it, never right in front
 		var p: Vector2 = at0 + Vector2.from_angle(i * 2.4) * Vector2(1.2, 0.8) * (2.6 + 0.07 * i) * T
 		if absf(floor_z(p) - floor_z(at0)) < 1.0 and absf(floor_z(p + Vector2(0, 14)) - floor_z(at0)) < 1.0 and not blocked(p, 26.0) and not blocked(p + Vector2(0, 20), 10.0) and bank.cars.all(func(c): return absf(c.front().x - p.x) > 46.0 or absf(c.front().y + 10.0 - p.y) > 46.0):
 			desk_p = p
@@ -1490,6 +1525,10 @@ func rescue_desk():
 		return
 	desk_who = Folk.make("medic", int(opts.get("wi", 0)) * 31 + 7)
 	solids.append(Rect2(desk_p - Vector2(24, 16), Vector2(48, 24)))
+
+## A place kept for it, or INF: wherever there is room by the lift.
+func desk_place() -> Vector2:
+	return Vector2.INF
 
 ## The rescue desk with somebody behind it.
 func draw_desk(v):

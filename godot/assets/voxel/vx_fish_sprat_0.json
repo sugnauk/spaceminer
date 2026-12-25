@@ -1,0 +1,20 @@
+{
+ "name": "vx_fish_sprat_0",
+ "voxel": 1.5,
+ "w": 26,
+ "h": 21,
+ "pad": 1,
+ "depth": 11,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.4,
+ "true_shade": true,
+ "base": -4,
+ "at": [
+  10.0,
+  -0.0
+ ],
+ "hinge": 0.0,
+ "long": 44
+}

@@ -97,6 +97,8 @@ func list(cat: String) -> Array:
 			out.append(["gallows", "Criminal base: Gallows Rock"])
 			for m in g.mothers.all():
 				out.append(["mother:" + str(m.id), "%s: %s" % ["Mothership" if str(m.kind) == "ship" else "War base", str(m.name)]])
+			if g.fermata.wi() >= 0:
+				out.append(["fermata", "Home ship: the Fermata"])
 			for id in g.dens.DENS:
 				if g.dens.si_of(id) >= 0:
 					out.append(["den:" + id, "Criminal base: %s" % str(g.dens.DENS[id].name)])
@@ -417,6 +419,9 @@ func _place(key: String) -> bool:
 			_travel(wi)
 			var o := {"wi": wi, "label": ex.label(wi).to_upper(), "region": ex.FStyle.station_key(g, int(id))}
 			return _inside(ex.hall_scene(o), o, "exchange")
+		"fermata":
+			_travel(g.fermata.wi())
+			return _inside(ex.FERMATA, (g.fermata.dock_opts() as Dictionary).merged({"wi": g.fermata.wi()}), "fermata")
 		"mother", "den":
 			var den := kind == "den"
 			var m: Dictionary = g.dens.one(id) if den else g.mothers.by_id(id)

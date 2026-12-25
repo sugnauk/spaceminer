@@ -1,0 +1,20 @@
+{
+ "name": "vx_fish_char_1",
+ "voxel": 1.5,
+ "w": 39,
+ "h": 35,
+ "pad": 1,
+ "depth": 23,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.4,
+ "true_shade": true,
+ "base": -7,
+ "at": [
+  -3.5,
+  -0.0
+ ],
+ "hinge": 6.1,
+ "long": 76
+}

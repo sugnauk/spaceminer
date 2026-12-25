@@ -297,6 +297,7 @@ func set_prompt(text: String, at = null):
 ## guns and tiles (Kit.IconTile states), squad, squad_col}. {} hides it (out of combat the vitals read your suit).
 func set_combat(d: Dictionary):
 	combat = d
+	vitals.visible = not bool(d.get("quiet", false))       # a safe site on a phone needs the room more
 	weapon.visible = not d.is_empty() and not g.touch     # touch: the combat buttons sit there
 
 func set_nav(on: bool):

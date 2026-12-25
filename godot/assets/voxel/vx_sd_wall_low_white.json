@@ -2,7 +2,7 @@
  "name": "vx_sd_wall_low_white",
  "voxel": 1.5,
  "w": 7,
- "h": 80,
+ "h": 36,
  "pad": 1,
  "depth": 10,
  "volume_atlas": true,

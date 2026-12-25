@@ -98,12 +98,19 @@ func build():
 		s["n"] = [CRATES, 0]
 		s["from"] = 0
 		sites.append(s)
-		for p in [s.a, s.b]:
+		for p in [s.b] if s.has("lift") else [s.a, s.b]:
 			room.add_prop("vx_ds_pallet", p, room.HALL_SLOT, 0.0, Vector2(36, 26))
 		room.lamp(((s.a as Vector2) + s.b) * 0.5 + Vector2(0, 20))
 
 ## Room for two pallets and the way between them, as near c as there is.
+## At a dock with a cargo lift (dock_lift.gd) that is one of the two.
 func _site(c: Vector2) -> Dictionary:
+	var bay = room.bay_near(c) if room.has_method("bay_near") else null
+	if bay != null:
+		var s := _by_lift(bay)
+		if not s.is_empty():
+			bay.site = s
+			return s
 	var best := {}
 	var bd := INF
 	for y in range(-11, 12):
@@ -116,6 +123,23 @@ func _site(c: Vector2) -> Dictionary:
 					bd = far
 					best = {"a": a, "b": b}
 	return best
+
+func _by_lift(bay) -> Dictionary:
+	var a: Vector2 = bay.front()
+	var best := {}
+	var bd := 420.0
+	for y in range(-14, 15):
+		for x in range(-14, 15):
+			var b := a + Vector2(x, y) * 24.0
+			var d := b.distance_to(a)
+			if d > 92.0 and d < bd and _roomy(b):
+				bd = d
+				best = {"a": a, "b": b, "lift": bay, "n": [CRATES, 0], "from": 0}
+	return best
+
+## Where hand nr stands at pallet side (0 a, 1 b).
+func _stand(s: Dictionary, side: int, nr: int) -> Vector2:
+	return s.a + s.lift.STAND[nr] if side == 0 and s.has("lift") else s["a" if side == 0 else "b"] + STAND[nr]
 
 func _roomy(p: Vector2) -> bool:
 	for o in [Vector2.ZERO, Vector2(-26, 0), Vector2(26, 0), Vector2(0, 22), Vector2(0, -18)]:
@@ -145,6 +169,8 @@ func people(c):
 	_beds()
 	var by := {}
 	for k in room.keepers:
+		if int(k.zone) < 0:          # nobody's shop: a card player (deck_courts.gd)
+			continue
 		by.get_or_add(int(k.zone), []).append(k)
 	for z in by:
 		var id := str(Items.ZONES[z].id)
@@ -184,6 +210,8 @@ func settle():
 	for s in sites:
 		s.n = [CRATES, 0]
 		s.from = 0
+		if s.has("lift"):
+			s.lift.reset()
 	for s in shops:
 		var d := Routines.duty(str(s.id), h)
 		for i in range(s.staff.size()):
@@ -527,7 +555,7 @@ func _put(n: Dictionary, w: String):
 				_moved(n)
 				return
 			var s: Dictionary = sites[int(rt.site)]
-			n.p = s["a" if int(s.from) == 0 else "b"] + STAND[int(rt.nr)]
+			n.p = _stand(s, int(s.from), int(rt.nr))
 			n.state = "idle"
 			n.t = 0.2 + float(rt.nr) * 1.3
 			n.home = n.p
@@ -622,7 +650,7 @@ func _leg(n: Dictionary):
 			to = s.p
 	elif str(rt.want) == "work" and str(rt.kind) == "dock":
 		var st: Dictionary = sites[int(rt.site)]
-		to = st["a" if int(st.from) == 0 else "b"] + STAND[int(rt.nr)]
+		to = _stand(st, int(st.from), int(rt.nr))
 	if _area(n.p) != _area(to) and _hub(n.p) != Vector2.INF and _hub(to) != Vector2.INF:
 		if (n.p as Vector2).distance_to(_hub(n.p)) < 90.0:
 			_ride(n)
@@ -721,13 +749,28 @@ func _shift(n: Dictionary):
 	var s: Dictionary = sites[int(rt.site)]
 	n.erase("legs")
 	var side := 0 if (n.p as Vector2).distance_to(s.a) < (n.p as Vector2).distance_to(s.b) else 1
+	var bay = s.lift if side == 0 and s.has("lift") else null
+	if bay != null and not (bay.can_put() if bool(rt.load) else int(s.from) != 0 or bay.can_take()):
+		n.t = 0.6                   # the lift is away, or full
+		n.gaze = 0.0
+		return
 	if bool(rt.load):
 		rt.load = false
-		s.n[side] += 1
-		if s.n[side] >= CRATES:
-			s.from = side
+		if bool(rt.get("yours", false)):
+			rt.yours = false        # one of your crates: into the station's store
+		else:
+			s.n[side] += 1
+			if s.n[side] >= CRATES:
+				s.from = side
+			if bay != null:
+				bay.put()
 	elif side == int(s.from) and s.n[side] > 0:
-		s.n[side] -= 1
+		if bay != null:
+			rt["yours"] = not bay.goods.is_empty()
+			s.n[side] -= 0 if bool(rt.yours) else 1
+			bay.take()
+		else:
+			s.n[side] -= 1
 		rt.load = true
 	elif side == int(s.from):
 		n.t = 1.0                   # none left: wait for the last to land
@@ -738,7 +781,7 @@ func _shift(n: Dictionary):
 		n.t = 0.6
 		return
 	rt.leg = "haul" if bool(rt.load) else "fetch"
-	var p: Vector2 = s["a" if to == 0 else "b"] + STAND[int(rt.nr)]
+	var p := _stand(s, to, int(rt.nr))
 	if not crowd._go(n, p, [p]):
 		n.path = [p]
 		n.state = "walk"
@@ -801,6 +844,8 @@ func draw(v):
 	for s in sites:
 		for i in range(2):
 			var p: Vector2 = s.a if i == 0 else s.b
+			if i == 0 and s.has("lift"):
+				continue                # on the lift, or down in the hangar
 			if not room.visible_at(p, 60.0):
 				continue
 			var z: float = room.floor_z(p) + 3.75

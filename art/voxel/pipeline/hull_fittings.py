@@ -311,6 +311,18 @@ def find_mounts(man, hmap, need):
 OWN_RING = ("castellan", "palatine")
 REACH = {"nocturne": 0.5, "duskwing": 0.4, "strix": 0.6, "flint": 0.45}
 
+# hulls with their guns lying on the faces: the guns you fit lie there too,
+# this far (px) behind the mouths drawn on the hull
+LAID = {"merlin": 9, "goshawk": 12, "gyrfalcon": 17, "buckler": 9, "mace": 13, "claymore": 24}
+# (and nothing breaks their outline: their heat goes out under the plates, and
+# what they carry stays inside: no pods)
+# pads drawn for the turrets of a hull without moving parts (px; the others
+# have theirs in ship_parts.PADS)
+PADS = {"goshawk": [(-18, 0)], "claymore": [(-16.4, 24.6), (-16.4, -24.6), (-63.2, 24.6), (-63.2, -24.6)],
+        "margrave": [(12, 24), (12, -24), (-21.9, 33), (-21.9, -33)], "turbot": [(-6, 0)]}
+# a hull drawn round its one gun: nothing more is bolted on for it
+DRAWN = ("margrave",)
+
 
 def hull_needs():
     """Combat guns (mining mounts left out) and turrets per hull key, from content.json."""
@@ -321,6 +333,12 @@ def hull_needs():
                           "turrets": [] if hl["key"] in OWN_RING else list(hl.get("turrets", [])),
                           "reach": REACH.get(hl["key"], 0.95)}
     return out
+
+
+def on_top(hmap, x, y):
+    """A mount at a place in game px, at the hull's height there."""
+    h, w = hmap.shape
+    return [round(x, 2), round(y, 2), round(float(hmap[int(y / V.VOXEL + h / 2), int(x / V.VOXEL + w / 2)]) * V.VOXEL, 2)]
 
 
 def write_mounts(only=()):
@@ -339,12 +357,21 @@ def write_mounts(only=()):
         for k in list(man["anchors"]):
             if k.startswith("fit_"):
                 del man["anchors"][k]
-        need = needs.get(name[len("vx_ship_"):], {"guns": [], "turrets": []})
+        key = name[len("vx_ship_"):]
+        need = needs.get(key, {"guns": [], "turrets": []})
         found = find_mounts(man, hmap, need)
+        if key in LAID:
+            found["fit_gun"] = [on_top(hmap, x - LAID[key], y) for x, y, *_ in man["anchors"]["muzzle"][:len(need["guns"])]]
+            found.pop("fit_rad", None)
+            man["anchors"].pop("cargo", None)
+        if key in DRAWN:
+            found.pop("fit_gun", None)
+        if key in PADS:
+            found["fit_turret"] = [on_top(hmap, x, y) for x, y in PADS[key]]
         man["anchors"].update(found)
         with open(path, "w") as f:
             json.dump(man, f, indent=1)
-        short = len(found.get("fit_gun", [])) < len(need["guns"]) or len(found.get("fit_turret", [])) < len(need["turrets"])
+        short = key not in DRAWN and len(found.get("fit_gun", [])) < len(need["guns"]) or len(found.get("fit_turret", [])) < len(need["turrets"])
         print("%-24s %s%s" % (name, {k: len(a) for k, a in found.items()}, "  SHORT" if short else ""))
     import rcs                   # and the steering jets on the same hulls
     names = [n for n in rcs.ships() if n.startswith("vx_ship_") and (not only or n in only)]

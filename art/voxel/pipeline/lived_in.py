@@ -37,7 +37,7 @@ BRAND = {
     "kestrel": "wartech", "hound": "wartech", "halberd": "wartech", "harrow": "wartech",
     "paragon": "wartech", "talon": "wartech", "lancer": "wartech", "gemini": "wartech",
     "tusker": "wartech", "stiletto": "wartech", "partisan": "wartech", "broadsword": "wartech", "cataphract": "wartech",
-    "warhammer": "wartech", "bombard": "wartech", "poleaxe": "wartech", "culverin": "wartech",
+    "warhammer": "wartech", "bombard": "wartech", "poleaxe": "wartech", "culverin": "wartech", "buckler": "wartech", "mace": "wartech", "claymore": "wartech", "katar": "wartech", "glaive": "wartech",
     "sparrow": "helix", "seeker": "helix", "nomad": "helix", "lifeline": "helix",
     "eclipse": "helix", "swift": "helix",
     "petrel": "helix", "tern": "helix", "kingfisher": "helix", "heron": "helix", "albatross": "helix", "condor": "helix",
@@ -45,8 +45,9 @@ BRAND = {
     "drover": "atlas", "bullock": "atlas", "percheron": "atlas", "dray": "atlas", "teamster": "atlas", "clydesdale": "atlas",
     "pilgrim": "corvane", "tender": "corvane", "monarch": "corvane",
     "badger": "optimus", "quarryman": "optimus", "mattock": "optimus", "dragline": "optimus", "cauldron": "optimus", "derrick": "optimus",
-    "halyard": "corvane", "castellan": "corvane", "consul": "corvane", "chamberlain": "corvane", "seneschal": "corvane", "palatine": "corvane",
+    "halyard": "corvane", "castellan": "corvane", "consul": "corvane", "chamberlain": "corvane", "seneschal": "corvane", "palatine": "corvane", "margrave": "corvane",
     "wraith": "umbra", "ghostrunner": "umbra", "nightjar": "umbra", "vesper": "umbra",
+    "merlin": "umbra", "goshawk": "umbra", "gyrfalcon": "umbra",
 }
 
 # the older fleets (v0.28 scope): faction warships and the player's fleet

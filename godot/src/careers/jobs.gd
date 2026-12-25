@@ -27,6 +27,8 @@ extends RefCounted
 ##   bells, choir, hush, tune           oruun_jobs.gd (g.ojobs), the Oruun's own work
 ##   sow, rounds, herd, blight          thessil_jobs.gd (g.tjobs), the Thessil's own work
 ##   cradle, pitch, verse, iron, feed, proof   joint_jobs.gd (g.jjobs), the two joint projects
+##   fguests, ffetch, flights, farrive   festival_jobs.gd (g.fjobs), work for a station's festival
+##   attune, vigil   kin_jobs.gd (g.kjobs), story missions round the Fermata
 ##   supply, scout, warbase             war_jobs.gd (g.wjobs) runs these
 ##   land, talk, aboard   steps on foot of a story chain (story.gd)
 ## Mining under fire (v0.47): once you're past the starter ship (or on a
@@ -41,7 +43,7 @@ extends RefCounted
 
 var g
 
-const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep", "bells", "choir", "hush", "tune", "sow", "rounds", "herd", "blight", "freight", "cradle", "pitch", "verse", "iron", "feed", "proof"]
+const FIELD_KINDS := ["extract", "jumpers", "salvage", "prospect", "haul", "bounty", "combat", "convoy", "blockade", "land", "talk", "patrol", "plunder", "repair", "satheft", "rivallab", "prize", "lift", "aboard", "supply", "scout", "warbase", "muster", "deep", "bells", "choir", "hush", "tune", "sow", "rounds", "herd", "blight", "freight", "cradle", "pitch", "verse", "iron", "feed", "proof", "attune", "vigil", "fguests", "ffetch", "flights", "farrive"]
 const MAX_ACTIVE := 5
 const SALVAGE_R := 95.0        # hold within this range to strip a wreck
 const Tiers := preload("res://src/careers/tiers.gd")
@@ -69,7 +71,9 @@ const KIND_NAMES := {"deliver": "Ore order", "rare": "Rare ore", "clear": "Clear
 	"deep": "Giant hunt, small ships",
 	"bells": "Glass bells", "choir": "Singing escort", "hush": "A ship gone silent", "tune": "Lane chimes",
 	"sow": "Sowing run", "rounds": "Healer's rounds", "herd": "Runaway seed pods", "blight": "Blight on the garden", "freight": "Freight charter",
-	"cradle": "The heart", "pitch": "The tuning", "verse": "The first song", "iron": "Old iron", "feed": "Feeding it", "proof": "Sea trial"}
+	"cradle": "The heart", "pitch": "The tuning", "verse": "The first song", "iron": "Old iron", "feed": "Feeding it", "proof": "Sea trial",
+	"attune": "Out of tune", "vigil": "The last line",
+	"fguests": "Festival guests", "ffetch": "Festival cargo", "flights": "Festival lights", "farrive": "Festival arrivals"}
 const FILTERS := [["all", "All"], ["combat", "Combat ladder"], ["escort", "Convoys & blockades"], ["ore", "Ore orders"], ["extract", "Extraction"], ["jumpers", "Bounties"], ["field", "Salvage & prospecting"]]
 ## Minutes a player spends on each field mission before travel (payscale.gd
 ## turns tier x minutes into pay; travel_mult adds the trip).
@@ -77,7 +81,9 @@ const MINUTES := {"extract": 7.0, "jumpers": 5.0, "salvage": 4.0, "prospect": 4.
 	"patrol": 6.0, "plunder": 6.5, "repair": 5.5, "satheft": 6.0, "rivallab": 6.5, "prize": 7.0, "lift": 7.0, "aboard": 8.0, "supply": 6.0, "scout": 9.0, "warbase": 11.0, "muster": 12.0, "deep": 14.0,
 	"bells": 4.5, "choir": 6.0, "hush": 6.5, "tune": 6.0,
 	"sow": 4.5, "rounds": 6.0, "herd": 6.0, "blight": 5.0, "freight": 6.0,
-	"cradle": 6.0, "pitch": 6.0, "verse": 6.5, "iron": 6.5, "feed": 6.5, "proof": 6.0}   # convoy 7 before v0.86 (faster convoys)
+	"cradle": 6.0, "pitch": 6.0, "verse": 6.5, "iron": 6.5, "feed": 6.5, "proof": 6.0,
+	"attune": 5.0, "vigil": 6.0,
+	"fguests": 5.0, "ffetch": 5.0, "flights": 4.0, "farrive": 6.0}   # convoy 7 before v0.86 (faster convoys)
 ## v0.47 convoys and blockades
 const CONVOY_START := Vector2(0, 220)   # the freighters form up off the station
 const CONVOY_WAIT := 1400.0    # the convoy only moves with you this close (800 before v0.86)
@@ -196,7 +202,7 @@ func category(o: Dictionary) -> String:
 			return "jumpers"
 		"combat":
 			return "combat"
-		"convoy", "blockade", "choir", "verse":
+		"convoy", "blockade", "choir", "verse", "farrive":
 			return "escort"
 		"patrol", "plunder", "rivallab", "prize", "lift", "supply", "scout", "warbase", "muster", "deep":
 			return "combat"
@@ -403,6 +409,8 @@ func prize_ore(wi: int, tier: int) -> int:
 func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 	if g.freight.mine(o):
 		return g.freight.make(o, reward)
+	if g.fjobs.mine(o):
+		return g.fjobs.make(o, reward)
 	var tier := clampi(int(o.tier), 0, TOP)
 	var far := str(o.kind) == "jumpers" or tier >= 3
 	# v0.60: the mission goes where its difficulty lives (universe.mission_band)
@@ -428,6 +436,8 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 			g.tjobs.make(o, reward)
 		"cradle", "pitch", "verse", "iron", "feed", "proof":
 			g.jjobs.make(o, reward)
+		"attune", "vigil":
+			g.kjobs.make(o, reward)
 		"extract":
 			var t := prize_ore(wi, tier)
 			o.res = t
@@ -546,6 +556,10 @@ func progress_of(o: Dictionary) -> float:
 			return g.tjobs.progress(o)
 		"cradle", "pitch", "verse", "iron", "feed", "proof":
 			return g.jjobs.progress(o)
+		"attune", "vigil":
+			return g.kjobs.progress(o)
+		"fguests", "ffetch", "flights", "farrive":
+			return g.fjobs.progress(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.progress(o)
 		"extract":
@@ -690,6 +704,10 @@ func target(o: Dictionary) -> Dictionary:
 			return g.tjobs.target(o)
 		"cradle", "pitch", "verse", "iron", "feed", "proof":
 			return g.jjobs.target(o)
+		"attune", "vigil":
+			return g.kjobs.target(o)
+		"fguests", "ffetch", "flights", "farrive":
+			return g.fjobs.target(o)
 		"supply", "scout", "warbase", "muster":
 			return g.wjobs.target(o)
 		"deep":
@@ -816,6 +834,10 @@ func on_abandon(o: Dictionary):
 		g.tjobs.cleanup(o)
 	if g.jjobs.mine(o):
 		g.jjobs.cleanup(o)
+	if g.kjobs.mine(o):
+		g.kjobs.cleanup(o)
+	if g.fjobs.mine(o):
+		g.fjobs.cleanup(o)
 	if g.wjobs.mine(o):
 		g.wjobs.cleanup(o)
 	if g.dhunts.mine(o):
@@ -1029,6 +1051,10 @@ func step(wi: int, pos: Vector2, dt: float):
 				g.tjobs.step(o, wi, pos, dt)
 			"cradle", "pitch", "verse", "iron", "feed", "proof":
 				g.jjobs.step(o, wi, pos, dt)
+			"attune", "vigil":
+				g.kjobs.step(o, wi, pos, dt)
+			"fguests", "ffetch", "flights", "farrive":
+				g.fjobs.step(o, wi, pos, dt)
 			"supply", "scout", "warbase", "muster":
 				g.wjobs.step(o, wi, pos, dt)
 			"haul":
@@ -1180,7 +1206,7 @@ func odds_text(o: Dictionary) -> String:
 	for h in helpers(o):
 		var n := int(h[1])
 		bits.append("Ysolde Marr flies with you" if str(h[0]) == "marr" else "%s send%s %d ship%s with you" % [help_name(str(h[0])), "" if HELP_NAMES.has(str(h[0])) else "s", n, "" if n == 1 else "s"])
-	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "prize", "lift", "supply", "scout", "muster", "choir", "hush", "tune", "sow", "rounds", "herd", "blight", "cradle", "pitch", "verse", "iron", "feed", "proof"] and grudge(o) > 0:
+	if str(o.get("kind", "")) in ["jumpers", "convoy", "patrol", "plunder", "repair", "satheft", "prize", "lift", "supply", "scout", "muster", "choir", "hush", "tune", "sow", "rounds", "herd", "blight", "cradle", "pitch", "verse", "iron", "feed", "proof", "vigil", "farrive"] and grudge(o) > 0:
 		var who := grudge_org(str(o.foe))
 		bits.append("%s hold%s a grudge: expect more ships" % [help_name(who if who != "" else str(o.foe)), "" if who != "" else "s"])
 	return " · ".join(bits)
@@ -1204,6 +1230,7 @@ func send_help(o: Dictionary):
 			s.scripted = true
 			s.from = "ally"          # no shipyard replacement (combat.destroy)
 			s.model = HELP_CLS[str(h[0])]
+			g.auctions.wear(s, str(h[0]))
 			k += 1
 		if not g.smoke:
 			g.notify("Ysolde Marr drops in beside you" if str(h[0]) == "marr" else "%s sent %s to fly with you" % [help_name(str(h[0])), "a ship" if int(h[1]) == 1 else "%d ships" % int(h[1])], Color("#8fe07a"))
@@ -1482,6 +1509,14 @@ func draw(d, wi: int):
 		if g.jjobs.mine(o) and o.get("spawned", false):
 			if int(o.planet) == wi:
 				g.jjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
+			continue
+		if g.kjobs.mine(o) and o.get("spawned", false):
+			if int(o.planet) == wi:
+				g.kjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
+			continue
+		if g.fjobs.mine(o) and o.get("spawned", false):
+			if int(o.planet) == wi:
+				g.fjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)
 			continue
 		if g.wjobs.mine(o) and int(o.planet) == wi:
 			g.wjobs.draw(d, o, Color(TIER_COL[int(o.get("tier", 0))]), k)

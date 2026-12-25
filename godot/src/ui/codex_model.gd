@@ -24,6 +24,7 @@ const ROWS := {
 	"maker_optimus": ["vx_ship_worldbreaker", SHIP], "maker_wartech": ["vx_ship_culverin", SHIP], "maker_helix": ["vx_ship_albatross", SHIP], "maker_atlas": ["vx_ship_leviathan", SHIP],
 	"maker_corvane": ["vx_ship_palatine", SHIP], "maker_umbra": ["vx_ship_nocturne", SHIP], "maker_tidewright": ["vx_ship_capstan", SHIP], "maker_halcyon": ["vx_ship_aurelia", SHIP],
 	"sys_deep": ["vx_gate_ring", THING],
+	"site_fermata": ["vx_fm_lamp_on", THING],
 	"site_relay": ["vx_struct_beacon", THING], "site_survey": ["vx_junk_sat_eye", THING], "site_depot": ["vx_struct_depot", THING], "site_derelict": ["vx_wreck_large", SHIP],
 	"site_hideout": ["vx_sf_hideout", THING], "site_research": ["vx_struct_lab", THING], "site_fuel": ["vx_dec_tanks", THING], "site_nest": ["vx_vharr_outpost", THING],
 	"site_checkpoint": ["vx_sf_buoy", THING],
@@ -55,6 +56,21 @@ static func pieces(name: String) -> Dictionary:
 			d.spec.extra.append({"model": nm, "p": Vector3((k - mid) * float(m.piece), 0.0, (float(_about(nm).get("depth", high)) - high) * 0.5 * Voxel.VOXEL * float(m.fine))})
 	return d
 
+## An animal of space, or the one that stands for its herd: three lengths
+## (art/fish_body.gd) laid nose to tail, or one whole.
+static func wild(who: String) -> Dictionary:
+	var k: String = {"ice": "pike", "gas": "marlin", "hot": "gurnard", "veil": "jelly", "wreck": "lamper"}.get(who, who)
+	var name := "vx_fish_" + k
+	if k == "jelly":
+		return {"model": name + "_0", "spec": BEAST.duplicate(), "extra": []}
+	var d := Job._ship(name + "_1")
+	var m := _about(name + "_1")
+	d.spec.extra = []
+	for i in [0, 2]:
+		var o := _about("%s_%d" % [name, i])
+		d.spec.extra.append({"model": "%s_%d" % [name, i], "p": Vector3((float(o.at[0]) - float(m.at[0])) * Voxel.VOXEL * float(m.fine), 0.0, (float(o.depth) - float(m.depth)) * 0.5 * Voxel.VOXEL * float(m.fine))})
+	return d
+
 static func _about(name: String) -> Dictionary:
 	var j = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voxel/" + name + ".json"))
 	return j if j is Dictionary else {}
@@ -79,6 +95,8 @@ static func of(g, key: String) -> Dictionary:
 		return Job._figure("codex:thessil", func(v): Oruun.put(v, kin, "idle", Vector2.ZERO, 0.0, 0.0, 0.0))
 	if key.begins_with("thr_vh_"):
 		return {"model": "vx_vh_" + tail.trim_prefix("vh_"), "spec": BEAST.duplicate(), "extra": []}
+	if key.begins_with("thr_wild_"):
+		return wild(tail.trim_prefix("wild_"))
 	if key.begins_with("thr_foe_"):
 		return Job._foe(tail.trim_prefix("foe_"))
 	if key.begins_with("thr_rust_"):

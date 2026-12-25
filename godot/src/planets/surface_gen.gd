@@ -487,8 +487,9 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 			site_depth().claim(m, site, CLAIM_MODELS)
 			site_depth().claim_edge(m, rng)
 		"camp":
-			_camp(m, rng)
+			_camp(m, rng, str(site.get("house", "vx_rust_outpost")))
 			wild_depth().camp(m, rng)
+			_story_props(m, site, Vector2((m.camp as Rect2i).get_center()) * T)
 		"den":
 			pass
 		"settlement", "gorge", "fortress", "fallen":
@@ -504,6 +505,7 @@ static func _content(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator
 		"crash":
 			_crash(m, rng)
 			wild_depth().crash(m, rng)
+			_story_props(m, site, Vector2((m.crash as Rect2i).get_center()) * T)
 		_:
 			_orefield(m, site, rng)
 			wild_depth().ore(m, rng)
@@ -792,10 +794,16 @@ static func _claim(m: Dictionary, site: Dictionary, rng: RandomNumberGenerator):
 		m.foes.append({"p": Vector2((float(plot.position.x) + rng.randf_range(2.0, float(plot.size.x) - 2.0)) * T, (float(plot.position.y) + rng.randf_range(1.0, float(plot.size.y) * 0.6)) * T), "room": 0})
 	m.boss_p = Vector2(plot.get_center()) * T
 
-static func _camp(m: Dictionary, rng: RandomNumberGenerator):
+## What a story's own site has besides (`props` in SITES): [model, tiles from
+## the middle, scale, half its solid size].
+static func _story_props(m: Dictionary, site: Dictionary, c: Vector2):
+	for q in site.get("props", []):
+		_prop(m, str(q[0]), c + Vector2(q[1], q[2]) * T, 0.0, float(q[3]), Vector2(q[4], q[5]))
+
+static func _camp(m: Dictionary, rng: RandomNumberGenerator, house := "vx_rust_outpost"):
 	var r: Rect2i = m.camp
 	var c := Vector2(r.get_center()) * T
-	_prop(m, "vx_rust_outpost", c + Vector2(0, -2.0 * T), 0.0, 1.0, Vector2(100, 70))
+	_prop(m, house, c + Vector2(0, -2.0 * T), 0.0, 1.0, Vector2(100, 70))
 	m.rooms.append(r)
 	# barricades and crates as cover in a loose ring
 	for i in range(10):

@@ -237,6 +237,12 @@ const STORY_TALK := {
 	"slag_sold": [["Somebody had proof about the slag dumping. Then they didn't.", "Funny. The guild looks relieved."]],
 	"network_up": [["The old relay network's back up!", "I talked to my sister. First time in a year."]],
 	"network_stripped": [["They stripped the relays out for parts.", "So that's why it's so quiet."]],
+	# the Kin stories (tools/content_kin.py)
+	"song_welcome": [["Been past the Fermata lately? She hums you a welcome.", "A pilot wrote that bit, you know."]],
+	"song_remember": [["The Fermata sings for the ones who didn't make it.", "I dim my lights when I go by. Everyone does."]],
+	"song_joke": [["Big alien ship, lovely voice, and she told me to mind the kitchen door.", "Did you?", "I did not."]],
+	"bloom_gold": [["The Thessil have gold flowers on the Fermata. From home.", "One shoot, that was. One pilot carried it."]],
+	"bloom_pink": [["The Thessil are asking for old maps of their world.", "I thought it was dead?", "So did they."]],
 }
 
 var hot: Dictionary = {}        # the fight going on: {wi, p, n, fac, t}
@@ -570,6 +576,7 @@ func gossip(si: int) -> Array:
 			if (str(l[0]) + str(l[1])).contains("{n}") and int(d.n) < 2:
 				continue
 			out.append({"line": fill(str(l[0]), d), "back": fill(str(l[1]), d), "tone": tone, "k": str(d.k), "v": v})
+	out.append_array(g.festivals.gossip(si))
 	out.sort_custom(func(a, b): return float(a.v) > float(b.v))
 	return out
 

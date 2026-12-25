@@ -42,7 +42,7 @@ const TABLES := {
 		"lab": "vx_hs_lab", "solar": "vx_rf_solar", "geo": "vx_hs_geo", "hab": "vx_dec_hab", "lifesup": "vx_hs_lifesup", "garage": "vx_hs_garage", "turret": "vx_hs_turret", "uplink": "vx_hs_uplink"},
 	# rooms of your base (careers/home.gd)
 	"room": {"": "vx_int_crates", "core": "vx_at_holo_table", "corridor": "vx_int_bulkhead", "hangar": "vx_int_service_bay", "ore": "vx_refinery_drum", "storage": "vx_int_rack", "armoury": "vx_sh_gunrack",
-		"workshop": "vx_at_workbench", "paint": "vx_at_paint_rack", "cargo": "vx_int_loader_bot", "obs": "vx_at_telescope", "trophy": "vx_decor_trophy", "ops": "vx_int_mission_board",
+		"workshop": "vx_at_workbench", "paint": "vx_at_paint_rack", "cargo": "vx_int_loader_bot", "obs": "vx_at_telescope", "trophy": "vx_decor_trophy", "museum": "vx_mu_bone_skull", "ops": "vx_int_mission_board",
 		"range": "vx_int_cover_barricade", "hire": "vx_int_crew_seat", "hydro": "vx_decor_hydro", "quarters": "vx_at_bed", "common": "vx_at_hearth", "reactor": "vx_dw_reactor", "lifesup": "vx_hs_lifesup",
 		"galley": "vx_int_galley", "medbay": "vx_int_med_bed", "lounge": "vx_at_sofa_n", "power": "vx_struct_power"},
 	# organisations, by kind
@@ -62,7 +62,7 @@ const TABLES := {
 	# your record, by the system that keeps it (ui_career.gd RECORDS)
 	"record": {"": "vx_find_tags", "base": "vx_base_yard", "home": "vx_at_hearth", "plots": "vx_unit_excavator", "salvage": "vx_ship_limpet", "explore": "vx_junk_sat_probe",
 		"merc": "vx_war_gunship", "outlaws": "vx_pirate_grapnel", "gevents": "vx_war_battleship", "wranks": "vx_find_tags", "finale": "vx_vharr_capital", "roles": "vx_sf_pod_on",
-		"crafting": "vx_at_workbench", "travel_events": "vx_sf_buoy", "flagship": "vx_war_dreadnought"},
+		"crafting": "vx_at_workbench", "travel_events": "vx_sf_buoy", "flagship": "vx_war_dreadnought", "auctions": "vx_au_paddle_hot"},
 	# other cards: hired help, money, storage
 	"misc": {"": "vx_int_crew_seat", "wing": "vx_war_interceptor", "hauler": "vx_unit_hauler", "rental": "vx_ship_tern", "freighter": "vx_unit_freighter", "power": "vx_struct_power", "storage": "vx_int_rack",
 		"coin": "vx_find_cr", "port": "vx_struct_tradeport", "vharr": "vx_vharr_capital", "relic": "vx_sf_relic"},

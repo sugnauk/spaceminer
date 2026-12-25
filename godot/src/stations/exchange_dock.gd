@@ -12,6 +12,7 @@ const QUARTER := "res://src/stations/oruun_deck.tscn"   # the Oruun homes up its
 const DEN := "res://src/stations/interior.tscn"   # Gallows Rock's stacked halls (exchange.gd)
 const HANGAR := "res://src/stations/hangar.tscn"
 const MOTHER := "res://src/stations/mother_deck.tscn"   # aboard a mothership or war base
+const FERMATA := "res://src/stations/home_deck.tscn"   # aboard the Oruun and Thessil home ship (galaxy/home_ship.gd)
 const LAIR := "res://src/stations/lair_deck.tscn"   # aboard a criminal base (galaxy/dens.gd)
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
@@ -113,6 +114,8 @@ func port_label(pt: Dictionary) -> String:
 		return g.mothers.name_of(str(pt.mother))
 	if pt.has("lair"):
 		return str(g.dens.DENS[pt.lair].name)
+	if str(pt.get("kind", "")) == "fermata":
+		return "the " + str(g.fermata.NAME)
 	return label(int(g.S.current))
 
 # ------------------------------------------------------- outlaw port (v0.93)
@@ -386,10 +389,11 @@ func ports(wi: int) -> Array:
 		out.append(dp)
 	out.append_array(g.mothers.ports(wi))
 	out.append_array(g.dens.ports(wi))
+	out.append_array(g.fermata.ports(wi))
 	if g.get("base") != null and g.base.has_hub(wi) and g.base_hull.on(wi):
 		# your home: the roof door over your ship's own bay, nose to the north as she stands inside
 		var dr: Dictionary = g.base_hull.door()
-		out.append({"kind": "base", "c": Vector2.ZERO, "door": dr.p, "entry": dr.p, "face": -PI * 0.5, "r": maxf(PAD_R, float(dr.r))})
+		out.append({"kind": "base", "c": Vector2.ZERO, "door": dr.p, "entry": dr.p, "face": -PI * 0.5, "r": maxf(PAD_R, float(dr.r)), "half": dr.half})
 	elif g.get("base") != null and g.base.has_hub(wi):
 		var K: float = g.industry.HUB_SCALE
 		var pads: Array = [Vector2(24.9, -24.9) * 1.5 * K, Vector2(-24.9, 24.9) * 1.5 * K]
@@ -454,7 +458,7 @@ func _process(dt: float):
 		if d > REARM_R + LANE:
 			continue
 		near_any = true
-		if auto and armed and _ready_to_dock(pt) and not g.smoke and not pt.has("mother") and not pt.has("lair"):
+		if auto and armed and _ready_to_dock(pt) and not g.smoke and not pt.has("mother") and not pt.has("lair") and str(pt.kind) != "fermata":
 			dock(pt)
 			return
 	if not near_any:
@@ -527,6 +531,8 @@ func dock(pt := {}) -> bool:
 		opts.merge(g.mothers.dock_opts(str(pt.mother)), true)
 	elif pt.has("lair"):
 		opts.merge(g.dens.dock_opts(str(pt.lair)), true)
+	elif str(pt.kind) == "fermata":
+		opts.merge(g.fermata.dock_opts(), true)
 	else:
 		# task 5.7: the station wears its region's style (faction_style.gd)
 		var rk: String = FStyle.station_key(g, g.galaxy.system_of(wi))
@@ -665,6 +671,8 @@ func step_approach(dt: float):
 
 ## The walkable scene of the station you are docked at.
 func hall_scene(o: Dictionary) -> String:
+	if o.has("fermata"):
+		return FERMATA
 	if bool(o.get("quarter", false)):
 		return QUARTER
 	if str(o.get("style", "")) == "den":
@@ -695,7 +703,7 @@ func to_concourse(opts := {}) -> bool:
 	if str(opts.get("by", "")) == "door":
 		_begin(dest, o, "airlock", "TO THE CONCOURSE")
 	else:
-		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
+		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR, FERMATA] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
 	return true
 
 ## Back down to your bay from the concourse.
@@ -704,6 +712,7 @@ func to_hangar() -> bool:
 		return false
 	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
 	o["arrive"] = false
+	o.erase("flown")              # these opts are the docking's: she has landed already
 	o["from_lift"] = true
 	o["zone"] = ""
 	o["quarter"] = false
@@ -722,6 +731,7 @@ func board_home(launch := false) -> bool:
 	var o: Dictionary = node.opts.duplicate() if "opts" in node else {}
 	o["home"] = true
 	o["arrive"] = false
+	o.erase("flown")
 	o["from_lift"] = not launch
 	o["at_bay"] = true
 	o["at_ramp"] = false
@@ -828,8 +838,8 @@ func _park():
 			g.S.facing = -PI * 0.5
 		if g.get("camera") != null:
 			g.camera.position = g.S.player
-	elif not sp.is_empty() or str(last_port.get("kind", "")) in ["den", "mother", "lair"]:
-		var pt: Dictionary = last_port if str(last_port.get("kind", "")) in ["den", "mother", "lair"] else dock_for(sp[0], my_class())
+	elif not sp.is_empty() or str(last_port.get("kind", "")) in ["den", "mother", "lair", "fermata"]:
+		var pt: Dictionary = last_port if str(last_port.get("kind", "")) in ["den", "mother", "lair", "fermata"] else dock_for(sp[0], my_class())
 		g.S.player = (pt.door as Vector2) + (pt.dir as Vector2) * 60.0
 		g.S.velocity = (pt.dir as Vector2) * 120.0
 		g.S.facing = float(pt.a)
@@ -870,6 +880,8 @@ func _swap(path: String, opts: Dictionary):
 	var ps: PackedScene = ResourceLoader.load_threaded_get(path) if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_LOADED else load(path)
 	node = ps.instantiate()
 	stage.add_child(node)
+	if path == SCENE and not opts.has("festival_dim"):
+		g.festivals.dock(opts)
 	node.setup(g, opts)
 	Air.mount(g, node)
 	if opts.has("mother"):
@@ -1211,6 +1223,15 @@ func livery(wi: int) -> Color:
 
 ## Other ships using the exchange are NPC traffic (src/flight/traffic.gd).
 
+## A point k (0..1) of the way round a box of half size hs.
+static func _round_box(hs: Vector2, k: float) -> Vector2:
+	var d := k * 4.0 * (hs.x + hs.y)
+	for c: Array in [[Vector2(-hs.x, -hs.y), Vector2.RIGHT, hs.x], [Vector2(hs.x, -hs.y), Vector2.DOWN, hs.y], [hs, Vector2.LEFT, hs.x], [Vector2(-hs.x, hs.y), Vector2.UP, hs.y]]:
+		if d <= float(c[2]) * 2.0:
+			return c[0] + (c[1] as Vector2) * d
+		d -= float(c[2]) * 2.0
+	return -hs
+
 func draw_fx(fx: Node2D):
 	var font := ThemeDB.fallback_font
 	if inside():
@@ -1229,11 +1250,19 @@ func draw_fx(fx: Node2D):
 		var home := str(pt.kind) == "base"
 		var col := Color(0.55, 1.0, 0.6) if home else Color(1.0, 0.8, 0.4)
 		if home:
-			# landing pad: a ring with a chasing light
+			# landing pad: a ring with a chasing light, or your bay's own door outlined
 			var pr := pad_r(pt)
-			fx.draw_arc(door, pr, 0.0, TAU, 40, Color(col, 0.3 * a + 0.25 * pulse * a), 2.0)
 			var ang: float = g.time * 2.0
-			fx.draw_circle(door + Vector2.from_angle(ang) * pr, 3.0, Color(col, a))
+			var spot := door + Vector2.from_angle(ang) * pr
+			var ring := Color(col, 0.3 * a + 0.25 * pulse * a)
+			if pt.has("half"):
+				var hs: Vector2 = pt.half
+				fx.draw_rect(Rect2(door - hs, hs * 2.0), ring, false, 2.0)
+				spot = door + _round_box(hs, fposmod(ang / TAU, 1.0))
+				pr = hs.y - 32.0                 # the sign hangs inside the frame
+			else:
+				fx.draw_arc(door, pr, 0.0, TAU, 40, ring, 2.0)
+			fx.draw_circle(spot, 3.0, Color(col, a))
 			fx.draw_string(font, door + Vector2(-60, -pr - 10), "YOUR BAY" if pt.has("r") else "LANDING PAD", HORIZONTAL_ALIGNMENT_CENTER, 120, 8, Color(col, a))
 			continue
 		# approach lane: entry beacon ring, edge lights and chevrons running in

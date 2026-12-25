@@ -2,7 +2,7 @@
  "name": "vx_roof_frost_door_m0",
  "voxel": 1.5,
  "w": 72,
- "h": 72,
+ "h": 100,
  "pad": 1,
  "depth": 3,
  "volume_atlas": true,

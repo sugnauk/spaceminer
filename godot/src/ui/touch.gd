@@ -73,6 +73,8 @@ func buttons() -> Array:
 		["flares", "FLR", Vector2(W - 212, H - 100), 18.0, false],
 		["ping", "SCAN", Vector2(W - 128, H - 172), 18.0, false],
 	]
+	if not g.life.target.is_empty():
+		list[0][1] = "HUNT"        # an animal in your sights (space_life.gd)
 	if g.get("ults") != null and g.ults.ready():
 		list.append(["ult", "ULT", Vector2(W - 262, H - 84), 24.0, false])
 	# v0.58: the interact key as a gold USE button, only while there is
@@ -330,6 +332,8 @@ class Foot extends Control:
 	## Wristlink apps on the bottom bar: [app, label, icon].
 	const APPS := [["home", "HOME", "menu"], ["contracts", "JOBS", "jobs"], ["map", "MAP", "galaxy"],
 		["inventory", "INV", "exchange"], ["ship", "SHIP", "ship"], ["more", "MORE", "overlay"]]
+	## The buttons' own names for the actions they send.
+	const WORDS := {"interact": "USE", "reload": "RLD", "roll": "ROLL", "medpen": "HEAL", "grenade": "NADE", "melee": "HIT", "gun_next": "GUN"}
 	const C_FILL := Color(0.11, 0.14, 0.18, 0.6)
 	const C_LINE := Color(0.62, 0.68, 0.76, 0.65)
 	const C_ON := Color(0.87, 0.95, 0.98, 0.45)
@@ -373,7 +377,7 @@ class Foot extends Control:
 		if r == null:
 			return false
 		if "enemies" in r and "player" in r and r.has_method("shoot_at"):
-			return r.get("dead") != true and r.get("leaving") != true
+			return r.get("dead") != true and r.get("leaving") != true and not chamber()
 		return r.has_method("in_range") and r.in_range()
 
 	func active() -> bool:
@@ -392,6 +396,17 @@ class Foot extends Control:
 		if wl != null and wl.is_open():
 			return false
 		return true
+
+	## A Beam Relay chamber (stations/site_beam.gd): no fight, cubes to turn.
+	func chamber() -> bool:
+		var r = scene()
+		return r != null and r.get("beam_st") is Dictionary and not r.beam_st.is_empty()
+
+	## What the button for an action says, for prompts.
+	func word(action: String) -> String:
+		if action == "reload" and chamber():
+			return "TURN"
+		return str(WORDS.get(action, ""))
 
 	## Buttons for the current screen: [id, label, centre, radius, hold, colour].
 	func buttons() -> Array:
@@ -412,6 +427,9 @@ class Foot extends Control:
 			list.append(["wrist", "WRIST", Vector2(W - 30, 84), 15.0, false, Style.CYAN])
 		else:
 			list.append(["use", "USE", Vector2(W - 64, H - 64), 34.0, false, Style.GOLD])
+			if chamber():
+				list.append(["reload", "TURN", Vector2(W - 150, H - 52), 28.0, false, Style.CYAN])
+				list.append(["wrist", "WRIST", Vector2(W - 30, 84), 15.0, false, Style.CYAN])
 			if r != null and "player" in r and r.player is Dictionary and bool(r.player.get("seated", false)):
 				list.append(["launch", "LAUNCH", Vector2(W - 150, H - 52), 26.0, false, Style.ACCENT])
 		if r != null and r.has_method("shop_here") and not r.shop_here().is_empty():
@@ -421,7 +439,7 @@ class Foot extends Control:
 
 	## The Wristlink bar along the bottom (not in a fight): [app, label, icon, rect].
 	func bar() -> Array:
-		if combat():
+		if combat() or chamber():
 			return []
 		var bw := 46.0
 		var gap := 4.0

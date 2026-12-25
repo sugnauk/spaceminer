@@ -117,17 +117,17 @@ const CREWS := {
 const MAKERS := {"concord": ["Corvane", "Umbra", "Halcyon"], "rust": ["Optimus", "Atlas", "Tidewright"], "you": ["WarTech", "Helix"]}
 const BOUGHT := {
 	"concord": {
-		"fighter": ["", "halyard", "mistral", "vesper"], "interceptor": ["", "starling", "halyard"],
-		"gunship": ["", "flint", "consul"], "corvette": ["", "consul", "strix", "aurelia"],
-		"frigate": ["", "castellan", "duskwing"], "destroyer": ["", "seneschal", "", "nocturne"], "cruiser": ["", "palatine", "cormorant"]},
+		"fighter": ["", "halyard", "mistral", "vesper", "merlin", "sirocco"], "interceptor": ["", "starling", "halyard"],
+		"gunship": ["", "flint", "consul"], "corvette": ["", "consul", "strix", "aurelia", "goshawk"],
+		"frigate": ["", "castellan", "duskwing"], "destroyer": ["", "seneschal", "", "nocturne"], "cruiser": ["", "palatine", "cormorant", "gyrfalcon", "margrave"]},
 	"rust": {
 		"fighter": ["", "limpet", "barnacle"], "interceptor": ["", "cuttle", "badger"], "gunship": ["", "scrapjaw", "drover"],
-		"corvette": ["", "mattock", "bullock"], "frigate": ["", "percheron", "floe"],
+		"corvette": ["", "mattock", "bullock", "turbot"], "frigate": ["", "percheron", "floe"],
 		"destroyer": ["", "stevedore", "teamster", "dredger"], "cruiser": ["", "dragline", "clydesdale"]},
 	"you": {
-		"fighter": ["", "kestrel", "partisan", "sparrow"], "interceptor": ["", "talon", "swift", "stiletto"],
-		"gunship": ["", "tusker", "tern"], "corvette": ["", "broadsword", "halberd"],
-		"frigate": ["", "cataphract"], "destroyer": ["", "warhammer", "bombard"], "cruiser": ["", "culverin", "poleaxe"]},
+		"fighter": ["", "kestrel", "partisan", "sparrow", "buckler", "katar", "glaive"], "interceptor": ["", "talon", "swift", "stiletto"],
+		"gunship": ["", "tusker", "tern"], "corvette": ["", "broadsword", "halberd", "mace"],
+		"frigate": ["", "cataphract"], "destroyer": ["", "warhammer", "bombard"], "cruiser": ["", "culverin", "poleaxe", "claymore"]},
 }
 ## How long a bought ship is drawn, by the class it serves as (world units
 ## before the model's own voxel size, like the fleets' ships).

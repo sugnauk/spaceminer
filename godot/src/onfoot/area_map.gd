@@ -70,7 +70,7 @@ const KIOSK_ICON := {"tower": "records", "contract": "jobs", "mission": "jobs", 
 const DARK := Color("#050b12")        # rooms you haven't seen yet
 const DISTRICT_COL := {"port": Color("#e1cf82"), "market": Color("#ff7ab8"), "show": Color("#56d8ff")}
 const SHIP_ROOM := {"nose": "Cockpit", "bridge": "Bridge", "hab": "Quarters", "cargo": "Cargo bay", "hall": "Cabin", "cell": "Cells",
-	"crew": "Crew bay", "med": "Med bay", "bay": "Shuttle bay", "engine": "Engine room"}
+	"crew": "Crew bay", "med": "Med bay", "bay": "Shuttle bay", "engine": "Engine room", "magazine": "Magazine"}
 
 var g
 var dest := {}                  # {venue, floor, p, name}
@@ -218,11 +218,16 @@ func _station(n: Node, k: String) -> Dictionary:
 		v.title = str(g.db.hull(int(g.S.hull_id)).name).to_upper()
 		v.sub = "Your ship"
 		return v
-	if n.get("opts") is Dictionary and (n.opts.has("mother") or n.opts.has("lair")):
+	if n.get("opts") is Dictionary and (n.opts.has("mother") or n.opts.has("lair") or (n.opts.has("fermata") and k == "hangar")):
 		var m := _one(n, "berth", func(): return _hangar(n, false))
 		m.title = str(n.opts.get("label", "")).to_upper()
 		m.sub = "Your berth: the lift goes up to her decks"
 		return m
+	if n.get("opts") is Dictionary and n.opts.has("fermata"):
+		var v := _one(n, "fermata", func(): return _exchange_floors(n, int(n.opts.wi), n.FLOORS)[0])
+		v.title = str(n.opts.label)
+		v.sub = str(n.opts.sub)
+		return v
 	var o: Dictionary = n.get("opts") if n.get("opts") is Dictionary else {}
 	var wi := int(o.get("wi", g.S.current))
 	var venue := "station:%d" % wi
@@ -312,6 +317,11 @@ func _station_deck(d: Dictionary, n) -> Dictionary:
 	for poi in d.pois:
 		var q: Dictionary = poi.duplicate()
 		q.p = (poi.p as Vector2) * T
+		if n != null and str(q.get("to", "")) == "hangar":      # the way to your ship ends at its lift, not in the cargo bay beside it
+			var fronts: Array = n.lifts.filter(func(l): return int(l.to) == -1).map(func(l): return n.lift_front(l))
+			fronts.sort_custom(func(u, v): return (u as Vector2).distance_to(q.p) < (v as Vector2).distance_to(q.p))
+			if not fronts.is_empty():
+				q.p = fronts[0]
 		pois.append(q)
 	if n != null and not d.has("line"):
 		for st in n.stops:
@@ -378,8 +388,9 @@ func _exchange_floors(n, wi: int, only := []) -> Array:
 			rooms.append(_shop_room(zd, sr))
 		if str(fd.id) == "quarter":
 			var Q = load("res://src/stations/oruun_quarter.gd")
-			for k in Q.PLACES:
-				var pl: Dictionary = Q.PLACES[k]
+			var here: Dictionary = Q.PLACES if n == null or n.get("quarter") == null else n.quarter.places
+			for k in here:
+				var pl: Dictionary = here[k]
 				rooms.append({"r": Rect2(float(pl.r[0]) * T, o + float(pl.r[1]) * T, float(pl.r[2]) * T, float(pl.r[3]) * T), "name": str(pl.name), "sub": str(pl.sub), "col": Q.LILAC, "id": k,
 					"entry": Vector2(float(pl.entry[0]) * T, o + float(pl.entry[1]) * T)})
 		var pois: Array = []
@@ -488,6 +499,8 @@ func _hangar(n: Node, ship_only: bool) -> Dictionary:
 			pois.append({"p": ship.ramp_foot(), "kind": "exit", "name": "Ramp"})
 		for s in ship.solids:
 			r.fill(s, 3)
+		if ship.drawn.has("gap"):    # (open space between her prongs)
+			r.fill(Rect2(ship.tile(ship.drawn.gap[0], 0.0), Vector2(float(ship.drawn.gap[2]) - float(ship.drawn.gap[0]), ship.drawn.gap[1]) * T).grow(-4.0), 0)
 		pois.append({"p": ship.seat_p, "kind": "seat", "name": "Pilot seat"})
 		if ship.has_bench:
 			pois.append({"p": ship.bench_p, "kind": "bench", "name": "Crafting bench"})

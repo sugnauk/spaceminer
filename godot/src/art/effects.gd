@@ -64,9 +64,10 @@ func fx_spark(p: Vector2, col: Color, power: float):
 ## them, so the 2D chips, smoke and rings stay light and don't hide the view.
 
 
-func fx_explosion(p: Vector2, size: float, t: int, rock := false):
+## seated: it goes off against something (blasts.gd add()), z up its side.
+func fx_explosion(p: Vector2, size: float, t: int, rock := false, seated := false, z := 0.0):
 	# a ship or a warhead: a 3D fireball (blasts.gd), sparks and scraps
-	if not rock and size >= 8.0 and g.blasts.add(p, size * 0.95):
+	if not rock and size >= 8.0 and g.blasts.add(p, size * 0.95, 0.0, z, "ball", Vector2.ZERO, seated):
 		if size >= 34.0:
 			g.blasts.shock(p, size * 3.2)
 		g.blasts.scraps(p, size, clampi(int(size * 0.25), 2, 12))
@@ -110,6 +111,7 @@ func float_text(p: Vector2, text: String, col: Color):
 func on_collect(t: int, n: int, pos: Vector2):
 	g.S.stats.mined = int(g.S.stats.get("mined", 0)) + n
 	g.progress.collected(t, n, pos)
+	g.museum.mined(t)
 	var r: int = g.db.rarity(t)
 	if g.db.is_money(t):
 		# money ores read gold (they sell at a station); crafting ores keep their material colour
@@ -136,7 +138,7 @@ func step_effects(dt: float):
 					var f := 1.0 - minf(1.0, s.p.distance_to(r.p) / (95.0 + float(r.size)))
 					g.rocks.damage(wi, r, float(s.dmg) * (0.4 + f), s.p, true, int(s.flags), true)
 					n += 1
-				g.fx_explosion(s.p, 40.0, -1)
+				g.fx_explosion(s.p, 40.0, -1, false, not t.is_empty(), 12.0)
 				g.shake(3.0)
 				g.audio.play("explode", s.p)
 			continue

@@ -34,9 +34,10 @@ render_mode unshaded;
 // On a limb it is see-through light with scan lines (onfoot/arc_pairs.gd).
 
 #include "res://shaders/liquid.gdshaderinc"
+#include "res://shaders/ship_pattern.gdshaderinc"
 
 uniform sampler2D palette : filter_nearest;     // 256 wide: colour; (emit/4, metal); then the same two rows for each book (book_row)
-uniform sampler2D tints : filter_nearest;       // 64 x 5: mineral colours; livery trim; energy colours; wardrobe (2 rows)
+uniform sampler2D tints : filter_nearest;       // 64 x 9: mineral colours; livery trim; energy colours; wardrobe (2 rows); a patterned paint's other colours (4 rows)
 uniform sampler2D coats : filter_nearest;       // ship paint: what a coat covers on each hull, a row a hull (art/voxel/pipeline/coats.py)
 uniform sampler2D cloths : filter_nearest;      // capes and coat tails, a row each (onfoot/cloth.gd)
 uniform sampler2D skins : filter_nearest;       // how the bent ones among them hang (art/bent.gd)
@@ -304,11 +305,17 @@ bool in_nose(ivec2 c) {
 	return float(c.y) >= nose_rect.y + in_by && float(c.y) < nose_rect.w - in_by;
 }
 
+bool in_holes(ivec2 c) {
+	for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i])) return true;
+	return false;
+}
+
 bool in_hole(ivec2 c) {
 	if (hole_on && in_nose(c)) return true;
 	if (hole_on && holes_n > 0) {
-		for (int i = 0; i < holes_n; i++) if (in_rect(c, holes[i])) return true;
-		return in_rect(c, door_rect);
+		// (between its rooms the hull stands as high as the wall and no higher:
+		// left whole there, it would lean over the floor of the room behind)
+		return in_rect(c, hole_rect) || in_rect(c, door_rect) || in_holes(c);
 	}
 	return hole_on && (in_rect(c, hole_rect) || in_rect(c, hole_rect2) || in_rect(c, door_rect));
 }
@@ -340,18 +347,12 @@ int wall(sampler2D tex, ivec2 c, ivec2 size) {
 	return 2;
 }
 
-// Hull between the rooms of a deck in the hull's own shape: cut down to the
-// wall's height, or whatever stands south of a room leans over its floor.
-bool beside(ivec2 c) {
-	return holes_n > 0 && in_rect(c, hole_rect);
-}
-
 // a column's top under the cut: in the hole its wall or what the slice
 // leaves; outside it whole on the cut-hull layer
 float hgt_cut(sampler2D tex, ivec2 c, ivec2 size, float cutz) {
 	float h = hgt(tex, c, size);
 	if (!hole_on) return min(h, cutz);
-	if (!in_hole(c)) return beside(c) ? min(h, wall_z) : h;
+	if (!in_hole(c)) return h;
 	int w = wall(tex, c, size);
 	return w == 1 ? max(wall_z, h) : (w == 2 ? max(wall_z, min(h, cutz)) : min(h, cutz));
 }
@@ -507,6 +508,7 @@ void fragment() {
 	ivec2 tsize = textureSize(TEXTURE, 0);
 	float flash = (1.0 - vcol.a) * 2.0;
 	float zmax = max(vcol.b * 255.0, 1.0);
+	float zmax_row = zmax;                      // limb: its row in the table, before zmax becomes its height
 	bool casting = vcol.g > 0.994 && vcol.g < 0.998;
 	bool atlas = vcol.g > 0.8;
 	bool limb = atlas && vcol.g < 0.816;
@@ -663,7 +665,6 @@ void fragment() {
 						int w = ih ? wall(TEXTURE, c, size) : 0;
 						if (w > 0 && float(z) < wall_z) m = m > 0 ? m : int(cell(TEXTURE, c, size).g * 255.0 + 0.5);
 						else if (w != 1 && float(z) >= cutz && (ih || !hole_on)) m = 0;
-						else if (hole_on && !ih && float(z) >= wall_z && beside(c)) m = 0;
 					}
 					if (m > 0) {
 						hit = true;
@@ -876,10 +877,26 @@ void fragment() {
 			if (paint.a < 0.998) {
 				vec4 coat = texelFetch(coats, ivec2(mat, 254 - int(paint.a * 255.0 + 0.5)), 0);
 				if (coat.r > 0.1) {
-					if (coat.r > 0.6) paint = texelFetch(tints, ivec2(li, 1), 0);
+					vec4 second = texelFetch(tints, ivec2(li, 1), 0);
+					int pat = 255 - int(second.a * 255.0 + 0.5);
+					if (coat.r > 0.6) paint = second;
+					if (pat > 0) {                  // a rare colourway
+						vec3 at = vec3(vec2(c) + 0.5, max(hz - 0.01, 0.0));
+						vec3 box = vec3(vec2(size), float(depth));
+						if (limb) {                 // a wing: where it sits on its hull
+							at = turn * (vec3(hp, hz) - vec3(sn, 0.0) * 0.5 - vec3(0.0, 0.0, side ? 0.0 : 0.5)) + shift;
+							vec4 l4 = texelFetch(limbs, ivec2(4, int(zmax_row + 0.5) - 1), 0);
+							vec4 l5 = texelFetch(limbs, ivec2(5, int(zmax_row + 0.5) - 1), 0);
+							if (l4.w > 0.0) { at = at * l4.w + l4.xyz; box = l5.xyz; }
+						}
+						bool rim = side && !limb && d.r * 255.0 - hz < 1.0 && (pat == 4 || pat == 5) && d.r * 255.0 - hgt(TEXTURE, c + ivec2(sn), size) >= 4.0;
+						if (!side && !limb && (pat == 4 || pat == 5))
+							rim = h - min(min(hgt(TEXTURE, c + ivec2(-1, 0), size), hgt(TEXTURE, c + ivec2(1, 0), size)), min(hgt(TEXTURE, c + ivec2(0, -1), size), hgt(TEXTURE, c + ivec2(0, 1), size))) >= 4.0;
+						paint.rgb = ship_pattern(pat, tints, li, at, box, coat.r > 0.6, rim, px, paint.rgb);
+					}
 					float s = coat.g * 255.0 / 128.0;
 					albedo = mix(texelFetch(palette, ivec2(mat, book), 0).rgb, mix(paint.rgb * min(s, 1.0), vec3(1.0), max(s - 1.0, 0.0) * 0.5), coat.b);
-					metal = mix(metal, 0.15, coat.b);
+					metal = mix(metal, pat == 8 ? 0.75 : 0.15, coat.b);
 				}
 			}
 		}

@@ -229,7 +229,7 @@ func _walls():
 		if room.tiles.has(q + Vector2i(0, -1)) or room.tiles.has(q + Vector2i(0, -2)):
 			continue
 		var r: Dictionary = room.room_by_id[int(room.tiles[q])]
-		if not (r.rect as Rect2i).has_point(q):
+		if not (r.rect as Rect2i).has_point(q) or str(r.key) == "museum":      # its walls are full
 			continue
 		var p := Vector2(q.x + 0.5, q.y) * T
 		var lx: int = q.x - r.rect.position.x
@@ -263,7 +263,7 @@ func _arches():
 		p *= T
 		room.add_prop("vx_bd_arch", p, 0, PI * 0.5 if ew else 0.0, Vector2.ZERO, 0.0, p.y + (52.0 if ew else 0.0))
 	for r in room.rooms:
-		if room.wood_room(r) and not str(r.key) in ["quarters", "common"]:
+		if room.wood_room(r) and not str(r.key) in ["quarters", "common", "museum"]:
 			var c: Vector2 = room.at(r, 5.0, 0.9)
 			room.add_prop("vx_bd_beam", c, 0)
 			for s in [-114.0, 114.0]:
