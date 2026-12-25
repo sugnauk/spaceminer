@@ -26,7 +26,6 @@ Short cuts used by `tools/sound_real.py` and `tools/sound_special.py`. All of th
 | blade_wobble | LAV/bb - Japanese Pull Saw (Oct 2021)/Wobble 02.wav | 0 |
 | blk_a | FFSL/Prepared SFX/Savage 10 .300 Blackout/T_27P.wav | 0.95 |
 | blk_b | FFSL/Prepared SFX/Savage 10 .300 Blackout/T_27P.wav | 4.96 |
-| boil | LAV/30-cc0-sfx-loops/water_boiling.ogg | 0 |
 | bone_a | LAV/75-cc0-breaking-falling-hit-sfx/bfh1_wood_breaking_03.ogg | 0 |
 | bone_b | LAV/75-cc0-breaking-falling-hit-sfx/bfh1_breaking_03.ogg | 0 |
 | bone_c | LAV/100-CC0-wood-metal-SFX/wood_cracking_04.ogg | 0 |
@@ -36,7 +35,6 @@ Short cuts used by `tools/sound_real.py` and `tools/sound_special.py`. All of th
 | button | LAV/metal_interactions/metal_button_press2.wav | 0 |
 | cannon_1 | LAV/25-CC0-bang-sfx/cannon_01.ogg | 0.08 |
 | cannon_2 | LAV/25-CC0-bang-sfx/cannon_02.ogg | 0 |
-| cock | FFSL/Master Tracks/Marlin 336/I_7.wav | 0 |
 | crackle | LAV/25-CC0-bang-sfx/fw_02.ogg | 0 |
 | cylinder | FFSL/Master Tracks/Smith & Wesson 642/V_10.wav | 1.4 |
 | daly_a | FFSL/Prepared SFX/CD/H_21P.wav | 0.47 |
