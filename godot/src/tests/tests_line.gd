@@ -15,7 +15,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_line_story, test_line_lane, test_line_pay, test_line_works]
+	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_yard]
 
 func _setup(flag := ""):
 	t.fresh()
@@ -113,4 +113,31 @@ func test_line_works():
 	g.story.st().flags.erase("works_public")
 	g.story.st().flags["works_private"] = true
 	ok(g.line.fit_cost(i) < full * 0.6, "a yard to yourself does it for half")
+	t.fresh()
+
+## The Works in space: a dark hulk, then a dock like a station's.
+func test_line_yard():
+	for id in g.yards.PLACES:
+		_setup()
+		var wi: int = g.yards.wi_of(id)
+		var p: Vector2 = g.yards.pos(id)
+		var rg: Dictionary = g.rocks.ring(wi)
+		ok(p.distance_to(rg.c) > float(rg.out) + g.yards.HALF.y, "%s hangs clear of the belt" % id)
+		var near: Array = g.universe.sites(wi).map(func(s): return s.p) + g.dens.here(wi).map(func(m): return m.p) + [g.mothers.pos(wi, "ship"), g.mothers.pos(wi, "base")]
+		ok(near.all(func(q): return absf(q.x - p.x) > 1500.0 or absf(q.y - p.y) > 900.0), "and of everything else there")
+		ok(g.yards.ports(wi).is_empty() and g.yards.sprite_names(wi).all(func(n): return "_shut_" in n), "shut, it has no dock and only its dark model")
+		ok(g.ship.bodies(wi).size() >= g.yards.bodies(wi).size() and not g.yards.bodies(wi).is_empty(), "but it is solid")
+		g.story.st().flags[str(g.line.STATIONS[id].flags[1])] = true
+		var pts: Array = g.exchange.ports(wi).filter(func(q): return q.has("line"))
+		ok(pts.size() == 1 and g.exchange.port_label(pts[0]) == str(g.line.STATIONS[id].name), "open, you can dock there")
+		ok(g.yards.sprite_names(wi).all(func(n): return "_open_" in n), "and it is lit")
+		for k in range(12):
+			var q: Vector2 = pts[0].door + Vector2(k * 45.0, 0.0)
+			ok(g.yards.bodies(wi).all(func(b): return q.distance_to(b[0]) > float(b[1]) + 30.0), "nothing stands in the lane, %d in" % k)
+		g.S.current = wi
+		g.S.player = p + Vector2(200, 1500)
+		g.lightspeed.targets()
+		ok(g.lightspeed.targets().any(func(q): return str(q.key) == "line:" + id), "you can hop to it")
+		var moved: Vector2 = g.mothers.clear_spot(wi, p + Vector2(40, 40))
+		ok(moved.distance_to(p) > 500.0, "jobs keep off it")
 	t.fresh()

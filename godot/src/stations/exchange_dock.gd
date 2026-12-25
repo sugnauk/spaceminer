@@ -116,6 +116,8 @@ func port_label(pt: Dictionary) -> String:
 		return str(g.dens.DENS[pt.lair].name)
 	if str(pt.get("kind", "")) == "fermata":
 		return "the " + str(g.fermata.NAME)
+	if pt.has("line"):
+		return str(g.line.STATIONS[pt.line].name)
 	return label(int(g.S.current))
 
 # ------------------------------------------------------- outlaw port (v0.93)
@@ -390,6 +392,7 @@ func ports(wi: int) -> Array:
 	out.append_array(g.mothers.ports(wi))
 	out.append_array(g.dens.ports(wi))
 	out.append_array(g.fermata.ports(wi))
+	out.append_array(g.yards.ports(wi))
 	if g.get("base") != null and g.base.has_hub(wi) and g.base_hull.on(wi):
 		# your home: the roof door over your ship's own bay, nose to the north as she stands inside
 		var dr: Dictionary = g.base_hull.door()
@@ -533,6 +536,8 @@ func dock(pt := {}) -> bool:
 		opts.merge(g.dens.dock_opts(str(pt.lair)), true)
 	elif str(pt.kind) == "fermata":
 		opts.merge(g.fermata.dock_opts(), true)
+	elif pt.has("line"):
+		opts.merge(g.yards.dock_opts(str(pt.line)), true)
 	else:
 		# task 5.7: the station wears its region's style (faction_style.gd)
 		var rk: String = FStyle.station_key(g, g.galaxy.system_of(wi))

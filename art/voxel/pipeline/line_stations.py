@@ -387,7 +387,7 @@ def works(state):
     """The one that was built: the long slip hung in an open frame. Arched
     ribs stand over the ship like a whale's, workshops ride the spine, a plate
     forge burns at the head and two long arms hold the way in."""
-    b = Line(814, pieces=5, sy=284, sz=82)
+    b = Line(814, pieces=5, sy=276, sz=78)
     x, y = b.x, b.y
     dy, half = -42.0, 43
     x0, x1 = -168, 214                      # the slip; the arms reach on to 292
@@ -424,7 +424,7 @@ def works(state):
     ya, yb = dy - half - 7, 13.0
     ym, r = (ya + yb) / 2, (yb - ya) / 2
     for k, cx in enumerate((-146, -78, -10, 58, 126)):
-        top = 74 - k * 4
+        top = 67 - k * 3
         t = np.clip((y - ym) / r, -1, 1)
         zc = 14 + (top - 14) * np.sqrt(np.clip(1 - np.abs(t) ** 2.4, 0, 1))
         rib = (np.abs(x - cx) < 5) & (np.abs(y - ym) < r + 3)
@@ -483,7 +483,7 @@ def works(state):
     b.slab(b.rect(-182, -164, -52, -32), 5, 20, "opt_iron", rim="hazard")       # plates roll out into the slip
     b.top(b.rect(-180, -166, -46, -38), "ember")
     b.slab(b.rect(fx - 9, fx + 9, 6, 16), 6, 26, "ter_conc2", rim="steel")
-    b.tower(-206, 40, 24, 74, 10)
+    b.tower(-206, 40, 24, 65, 10)
     b.slab(b.rect(-224, -186, 20, 60), 6, 24, "ter_conc", rim="blue")
     # freight racks under the head
     b.slab(b.rect(-280, -182, -128, -88), 4, 11, "gunmetal", top="hdeck2")
@@ -492,7 +492,7 @@ def works(state):
     b.boxes(-277, -184, -126, -90, 11, 0.85, 3)
     # wings: long solar blades on two booms, radiators hung under the rail
     for xm, w, n in ((-250, 38, 3), (246, 40, 3)):
-        b.girder((xm, 13), (xm, 136), 4, 14, 20, "steel2", "lamp_red")
+        b.girder((xm, 13), (xm, 134), 4, 14, 20, "steel2", "lamp_red")
         for k in range(n):
             y0 = 50 + k * 29
             s = w - k * 6                         # blades taper outwards
