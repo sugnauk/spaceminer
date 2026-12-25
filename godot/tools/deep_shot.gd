@@ -60,7 +60,10 @@ func _process(_dt: float) -> bool:
 			_enter()
 		return false
 	sc.hud.visible = not clean
-	game.ui.offset.x = 9000.0 if clean else 0.0
+	if clean:
+		for l in root.find_children("*", "CanvasLayer", true, false):
+			if l.get_script() != null and str(l.get_script().resource_path).begins_with("res://src/ui/"):
+				l.offset.x = 9000.0
 	RenderingServer.viewport_set_active(root.get_viewport_rid(), since >= HOLD - 4)
 	since += 1
 	if since == 1:
@@ -133,7 +136,7 @@ func _set_up(spot: String):
 		return
 	match spot:
 		"all":
-			sc.overview = 0.17 if a[1] == "refinery" and not sc.second() else (0.115 if a[1] == "refinery" else 0.13)
+			sc.overview = 0.15 if a[1] == "refinery" and not sc.second() else (0.115 if a[1] == "refinery" else 0.125)
 			sc.cam = Vector2(sc.mw, sc.mh) * sc.T * 0.5
 		"alarm":
 			_go(sc.gates[1].r.get_center() - Vector2(60, 0), sc.gates[1].r.get_center())

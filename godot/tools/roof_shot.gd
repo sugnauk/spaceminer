@@ -58,7 +58,10 @@ func _process(_dt: float) -> bool:
 			_enter()
 		return false
 	sc.hud.visible = not clean
-	game.ui.offset.x = 9000.0 if clean else 0.0
+	if clean:
+		for l in root.find_children("*", "CanvasLayer", true, false):
+			if l.get_script() != null and str(l.get_script().resource_path).begins_with("res://src/ui/"):
+				l.offset.x = 9000.0
 	RenderingServer.viewport_set_active(root.get_viewport_rid(), since >= HOLD - 4)
 	since += 1
 	if since == 1:
