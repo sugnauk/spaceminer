@@ -139,6 +139,8 @@ var bays: Array = []            # {room, hull, p, scale, slot}
 var trophy_spots: Array = []    # {room, p, i}
 var arm_walls: Array = []       # gun walls: [pos, order, [index in the base's guns]] (armoury_wall.gd)
 var stand_spots: Array = []     # suit pods: [pos, order]
+var arm_keep := Rect2()          # the gun board's stretch of wall: no rib or planter stands there, board up or not
+var arm_art = null              # where a painting hangs while there's no gun board
 var holo_plinths: Array = []    # the armoury's holo plinth: your drawn gun turns over it
 var pod_flash = null            # [pod index, 0..1]: the suit-up flash
 var arm_boards: Array = []      # the bosses' guns: [pos, order, [index in the base's guns]]
@@ -527,12 +529,16 @@ func carve(r: Rect2i, id: int):
 ## v0.175 a hub base is one open space (Angus: "mostly connected"): rooms
 ## in a wing open into each other along the whole shared wall, and the hub
 ## opens into each wing through a wide arch reaching into its round floor.
+## Rooms of different wings, and rooms side by side in the south wing, meet at
+## an arch too, so their walls keep their furniture.
 func open_arch(q: Vector2i, d: Vector2i, ra: Dictionary, rb: Dictionary):
 	var a_core := str(ra.key) == "core"
 	var b_core := str(rb.key) == "core"
 	var core := a_core or b_core
 	if not core and str(ra.key) in ["common", "quarters", "workshop"] and str(rb.key) in ["common", "quarters", "range", "storage"]:
 		core = str(rb.key) != "storage" or d.y == 1      # an arch, so both rooms keep their walls
+	if Home.one_door(ra.c, rb.c, d) or (d.x == 1 and str(ra.c.get("wing", "")) == "south" and str(ra.key) != "museum"):
+		core = true
 	if d.x == 1:
 		var ex := (q.x + 1) * CW
 		var y0 := q.y * CH + (CH / 2 - 2 if core else 1)
@@ -967,10 +973,10 @@ func build_hub(r: Dictionary, berth: Dictionary):
 ## shows, and it closes up round what is there (lay_armoury), so the hall is
 ## never half empty. More walls and pods are fitted at the console or from
 ## the planner.
-const ARM_WALL_X := [8.5, 13.5, 2.5, 20.1]
-const ARM_BOARD_X := [11.0, 13.9, 8.1, 20.1]     # each board after the first takes a wall's place
+const ARM_WALL_X := [8.0, 13.3, 2.1, 20.1]       # columns 15 to 18 are the cargo bay's doorway
+const ARM_BOARD_X := [10.55, 13.5, 7.6, 20.1]     # each board after the first takes a wall's place
 const ARM_MID := 11.0
-const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.6, 7.0), Vector2(14.6, 7.0)]
+const HEAD_AT := [Vector2(4.7, 5.0), Vector2(17.4, 5.3), Vector2(1.8, 3.9), Vector2(20.3, 5.3), Vector2(6.0, 7.0), Vector2(13.6, 7.0)]
 var head_spots: Array = []      # [pos, order, giants.gd head]
 func build_hall(r: Dictionary):
 	arm_room = r
@@ -991,6 +997,7 @@ func lay_armoury():
 	stations = stations.filter(func(s): return not (int(s.room) == int(r.id) and str(s.kind) in ["gun_bay", "pod", "giant_head"]))
 	arm_walls = []
 	arm_boards = []
+	arm_art = null
 	stand_spots = []
 	var walls: int = g.home.arm_count("wall")
 	var pods: int = g.home.arm_count("pod")
@@ -1002,7 +1009,12 @@ func lay_armoury():
 	for k in range(got.boards.size()):
 		var bp := at(r, ARM_BOARD_X[k], 0.6)
 		if k > 0:
-			free.erase([13.5, 8.5, 20.1][k - 1])
+			free.erase([13.3, 8.0, 20.1][k - 1])
+		if k == 0:
+			arm_keep = Rect2(bp - Vector2(35, 14), Vector2(70, 30))
+		if got.boards[k].is_empty():
+			arm_art = Vector2(bp.x, at(r, 0.0, 0.05).y)      # no boss's gun yet: a painting hangs there
+			continue
 		arm_boards.append([bp, bp.y, got.boards[k]])
 		arm_solids.append(Rect2(bp - Vector2(35, 6), Vector2(70, 12)))
 		# left to right along the board; the two on top answer from its ends
@@ -1064,15 +1076,14 @@ func step_armoury():
 func build_armoury(r: Dictionary):
 	var rs := int(r.slot)
 	build_hall(r)
-	var w := float((r.rect as Rect2i).size.x)
-	# v0.184 a fish tank between the west gun walls, a painting and a
-	# plant between the east ones, an olive tree in the far corner
-	add_tank(at(r, 5.2, 0.55), r)
-	add_prop("vx_at_art", at(r, w - 5.6, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
+	# a fish tank between the west gun walls, an olive tree in the far
+	# corner; columns 15 to 18 stay clear for the ways to the cargo bay
+	# (north) and the common room (south)
+	add_tank(at(r, 4.65, 0.55), r)
 	dress(r)
-	# a sofa against the south wall by the way in: sit and look over the hall
-	add_prop("vx_at_sofa_n", at(r, 17.0, 7.2), rs, 0.0, Vector2(70, 24))
-	add_piece("vx_at_side", at(r, 18.9, 7.3), rs)
+	# a sofa against the south wall: sit and look over the hall
+	add_prop("vx_at_sofa_n", at(r, 9.25, 7.2), rs, 0.0, Vector2(70, 24))
+	add_piece("vx_at_side", at(r, 7.45, 7.3), rs)
 	cosy.append([at(r, 11.0, 1.2), T * 3.0, Color(1.0, 0.42, 0.38), 0.45])
 
 ## The fish tank (fish_tank.gd), its back to a north wall: one to a base.
@@ -1098,14 +1109,14 @@ func build_workshop(r: Dictionary):
 	var pc := at(r, 8.0, 3.8)
 	service_bay(pc, rs)
 	add_station("workshop", at(r, 8.0, 6.3), r, "Ship editor: parts, guns, mods, repairs")
-	craft_bench(at(r, 16.4, 1.1), r)
+	craft_bench(at(r, 12.4, 1.1), r)           # clear of the bays' doorways, columns 3 to 6 and 15 to 18
 	add_prop("vx_at_tool_cart", at(r, 19.9, 2.4), rs, 0.0, Vector2(28, 16))
 	suit_bench(at(r, 18.4, 4.3), r)
 	dress(r)
-	add_prop("vx_int_rack", at(r, 12.5, 0.6), rs, 0.0, Vector2(26, 12))
+	add_prop("vx_int_rack", at(r, 20.0, 0.6), rs, 0.0, Vector2(26, 12))
 	seat_pair(r, 13.4, 7.2, true)      # a break from the bench, out of the way
 	npcs.append({"p": at(r, 13.0, 3.6), "bot": "smith", "busy": true, "face": PI, "t": 1.5})
-	cosy.append([at(r, 16.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
+	cosy.append([at(r, 12.5, 1.4), T * 2.6, InteriorLight.WARM, 0.9])
 
 ## The crafting bench: two robot arms build what you queue (craft_bench.gd).
 func craft_bench(p: Vector2, r: Dictionary):
@@ -1145,11 +1156,11 @@ func build_paint(r: Dictionary):
 	add_prop("vx_at_paint_arm_w", ae, rs, 0.0, Vector2(24, 20))
 	paint_spot.append([c, aw + Vector2(18, -10), ae + Vector2(-18, -10)])
 	coat(PAINT_SLOT, int(g.S.hull_id))
-	add_prop("vx_at_paint_rack", at(r, 6.2, 0.55), rs, 0.0, Vector2(60, 14))
+	add_prop("vx_at_paint_rack", at(r, 8.3, 0.55), rs, 0.0, Vector2(60, 14))
 	add_prop("vx_at_console", at(r, 2.2, 0.9), rs, 0.0, Vector2(30, 16))
 	add_station("paint", at(r, 2.2, 1.8), r, "Paint bay: repaint your ship")
-	add_prop("vx_at_tool_cart", at(r, 5.0, 6.7), rs, 0.0, Vector2(28, 16))
-	add_prop("vx_at_ship_case", at(r, 8.8, 0.9), rs, 0.0, Vector2(22, 14))      # v0.184
+	add_prop("vx_at_tool_cart", at(r, 8.2, 6.8), rs, 0.0, Vector2(28, 16))
+	add_prop("vx_at_ship_case", at(r, 0.6, 0.4), rs, 0.0, Vector2(22, 14))      # v0.184
 	cosy.append([c, T * 2.4, Color(1.0, 0.6, 0.75), 0.5])
 
 ## v0.182 base revamp stage 6: the quarters' expansions in a hub base.
@@ -1189,7 +1200,7 @@ func build_lounge(r: Dictionary):
 	add_prop("vx_at_rug", at(r, 7.9, 3.4), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 7.9, 3.4).y)
 	add_prop("vx_at_coffee", at(r, 7.7, 3.2), rs, 0.0, Vector2(32, 18))
 	add_prop("vx_at_chair_w", at(r, 9.4, 3.1), rs, 0.0, Vector2(24, 22))
-	add_piece("vx_at_side", at(r, 9.6, 4.2), rs)
+	add_piece("vx_at_side", at(r, 9.5, 2.1), rs)
 	add_prop("vx_at_sofa_n", at(r, 7.7, 4.8), rs, 0.0, Vector2(70, 24))
 	add_prop("vx_at_music", at(r, 7.7, 5.7), rs, 0.0, Vector2(50, 10))
 	dress(r)
@@ -1217,7 +1228,7 @@ func build_cargo(r: Dictionary):
 	var ct: Vector2 = CargoScene.console_tile()
 	add_prop("vx_cb_console", at(r, ct.x, ct.y), 0, 0.0, Vector2(18, 10))
 	add_station("cargo", at(r, ct.x, ct.y + 1.0), r, "Cargo control: move cargo between your ship, this bay and your station storage")
-	add_prop("vx_int_rack", at(r, 18.8, 16.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
+	add_prop("vx_int_rack", at(r, 20.8, 16.6), FLOOR_SLOT, 0.0, Vector2(26, 12))
 	add_prop("vx_int_fuel_cart", at(r, 2.2, 16.0), FLOOR_SLOT, 0.0, Vector2(26, 16))
 	cosy.append([at(r, ct.x, ct.y), T * 3.0, InteriorLight.CYAN, 0.45])
 	cargo = CargoScene.new(self, r)
@@ -1229,12 +1240,12 @@ func build_obs(r: Dictionary):
 	var rr: Rect2i = r.rect
 	obs_views.append(Rect2(Vector2(rr.position + OBS_GLASS.position) * T, Vector2(OBS_GLASS.size) * T))
 	dress(r)
-	add_prop("vx_at_sofa_w", at(r, 9.3, 4.0), rs, 0.0, Vector2(24, 70))
-	add_piece("vx_at_side", at(r, 9.5, 5.8), rs)
-	# across the glass, two chairs share a table
-	for yy in [3.0, 5.0]:
-		add_piece("vx_at_chair_e", at(r, 0.7, yy), rs)
-	add_piece("vx_at_side", at(r, 0.6, 4.0), rs)
+	# the seats look north over the glass from the south corners, so the ways
+	# through on all four sides stay clear
+	add_prop("vx_at_sofa_n", at(r, 8.45, 6.45), rs, 0.0, Vector2(70, 24))
+	for xx in [0.5, 2.4]:
+		add_piece("vx_at_chair_n", at(r, xx, 6.45), rs)
+	add_piece("vx_at_side", at(r, 1.45, 6.5), rs)
 	add_prop("vx_at_telescope", at(r, 7.8, 1.0), rs, 0.0, Vector2(14, 12))      # v0.184
 	cosy.append([at(r, 5.0, 4.0), T * 3.0, Color(0.5, 0.7, 1.0), 0.4])
 
@@ -1304,13 +1315,12 @@ func build_quarters(r: Dictionary):
 	add_prop("vx_at_bed", bp, rs, 0.0, Vector2(70, 64))
 	add_station("bunk", at(r, 18.6, 1.7), r, "Bed: sleep (heal up, wake here)")
 	cosy.append([bp + Vector2(0, -12), T * 2.4, InteriorLight.WARM, 0.8])
-	add_prop("vx_at_wardrobe", at(r, 16.9, 0.35), rs, 0.0, Vector2(34, 14))
-	add_station("mirror", at(r, 16.9, 1.3), r, "Wardrobe mirror")
-	add_prop("vx_at_ship_case", at(r, 21.3, 5.9), rs, 0.0, Vector2(22, 14))
+	add_prop("vx_at_wardrobe", at(r, 11.9, 0.35), rs, 0.0, Vector2(34, 14))      # columns 15 to 18: the way to the workshop
+	add_station("mirror", at(r, 11.9, 1.3), r, "Wardrobe mirror")
+	add_prop("vx_at_ship_case", at(r, 21.4, 6.4), rs, 0.0, Vector2(22, 14))
 	add_prop("vx_at_tree", at(r, 19.9, 7.2), rs, 0.0, Vector2(20, 14))
 	# between them a corner to read in, by the shelves
-	add_prop("vx_at_bookshelf", at(r, 14.3, 0.4), rs, 0.0, Vector2(48, 12))
-	add_prop("vx_at_planter", at(r, 12.2, 0.4), rs, 0.0, Vector2(48, 12))
+	add_prop("vx_at_bookshelf", at(r, 13.9, 0.4), rs, 0.0, Vector2(48, 12))
 	add_prop("vx_at_rug", at(r, 13.3, 2.7), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 13.3, 2.7).y)
 	seat_pair(r, 13.3, 2.6)
 	dress(r)
@@ -1337,8 +1347,8 @@ func build_common(r: Dictionary):
 	add_piece("vx_at_side", at(r, 12.4, 4.7), rs)
 	cosy.append([at(r, 10.5, 4.0), T * 2.8, InteriorLight.WARM, 0.9])
 	# a game and a drink
-	add_piece("vx_bh_drinks", at(r, 16.0, 0.6), rs)
-	add_prop("vx_at_art", at(r, 18.0, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
+	add_piece("vx_bh_drinks", at(r, 13.4, 0.6), rs)
+	add_prop("vx_at_art", at(r, 20.4, 0.05), rs, 0.0, Vector2.ZERO, 16.0)
 	add_prop("vx_at_rug", at(r, 17.4, 6.1), FLOOR_SLOT, 0.0, Vector2.ZERO, 0.0, -9000.0 + at(r, 17.4, 6.1).y)
 	add_piece(CardTable.TABLE, at(r, 17.4, 6.0), rs)
 	add_station(CardTable.KEY, at(r, 17.4, 7.1), r, CardTable.PROMPT)
@@ -1523,7 +1533,7 @@ func build_room(r: Dictionary, berth: Dictionary):
 			add_station("ore", at(r, 9.5, 1.8), r, "Ore line: stock and refining")
 			add_prop("vx_int_crates", at(r, 20.0, 6.2), FLOOR_SLOT, 0.0, Vector2(22, 18))
 			add_prop("vx_int_cargo_box", at(r, 20.0, 1.4), FLOOR_SLOT, 0.0, Vector2(22, 22))
-			_clut(r, "cargo", 17.5, 6.6, 2)
+			_clut(r, "cargo", 11.6, 6.9, 2)
 		"armoury":
 			build_hall(r)
 		"workshop":
@@ -2367,6 +2377,8 @@ func draw_room(v):
 func draw_armoury(v):
 	if arm_walls.is_empty() and stand_spots.is_empty() and head_spots.is_empty():
 		return
+	if arm_art != null and visible_at(arm_art, 60.0, 30.0):
+		v.put("vx_at_art", arm_art, 0.0, 1.0, tint(slot_of("armoury")), 16.0, arm_art.y)
 	var show: Dictionary = g.home.armoury_display()
 	var tn := tint(slot_of("armoury"))
 	var lit_kind := str(near.kind) if near != null else ""
