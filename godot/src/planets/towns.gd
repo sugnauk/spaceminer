@@ -114,6 +114,18 @@ const TOWNS := {
 		"about": "Three red and white towers and a hall of humming racks. Every call for three systems goes through here."},
 	"outpost_shard": {"in": "makers", "size": Vector2i(130, 110), "stores": ["arms", "food"],
 		"about": "A vineyard on long shelves that face the light. The press house bell means lunch, and nothing else."},
+	"outpost_tailings": {"in": "lasts", "size": Vector2i(130, 106), "stores": ["arms", "suits"],
+		"about": "A washing camp that lives off what the old mine threw away. The waste goes over the riffles again, and pays better than the first time."},
+	"outpost_cutpurse": {"in": "lasts", "size": Vector2i(130, 110), "stores": ["arms", "yard"],
+		"about": "A night market with a town round it. The hall never shuts, and nobody asks where the stock came from."},
+	"outpost_whitewake": {"in": "lasts", "size": Vector2i(130, 108), "stores": ["suits", "yard"],
+		"about": "Hauliers who run tracked trains over the ice. The bays are heated, because a cold engine stays where it is."},
+	"outpost_mandible": {"in": "lasts", "size": Vector2i(130, 112), "stores": ["suits", "yard"],
+		"about": "Vharr rope makers. The walk is as long as the longest rope they sell, and ships ask for longer ones every year."},
+	"outpost_shardveil": {"in": "lasts", "size": Vector2i(130, 108), "stores": ["suits", "food"],
+		"about": "Vharr tappers in a wood they planted themselves. The resin seals hulls, and everybody here smells of it."},
+	"outpost_tidecaul": {"in": "lasts", "size": Vector2i(128, 106), "stores": ["suits"],
+		"about": "Vharr mushroom growers. Three kinds, on logs under dark cloth, picked before breakfast."},
 }
 ## What roads and yards are laid with (shaders/yard_stone.gdshaderinc): kind (1 raked gravel with
 ## edging stones, 2 cobbles, 3 bricks laid zigzag, 4 boards, 5 basalt columns, 6 hull plates,
@@ -171,6 +183,12 @@ const PAVES := {
 	"hullmark": [13, 129, 119, 128, 117],
 	"echo": [9, 168, 195, 60, 201],
 	"shard": [2, 148, 149, 60, 127],
+	"tailings": [4, 149, 148, 152, 141],
+	"cutpurse": [2, 119, 118, 76, 9],
+	"whitewake": [1, 119, 129, 117, 135],
+	"mandible": [9, 60, 149, 210, 125],
+	"shardveil": [10, 141, 153, 211, 142],
+	"tidecaul": [8, 210, 149, 60, 211],
 }
 const ALL := ["arms", "yard", "suits", "food"]
 const NAMES := {"arms": "a gun hall", "yard": "a ship yard", "suits": "an armour hall", "food": "a food hall"}
