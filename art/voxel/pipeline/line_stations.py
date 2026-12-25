@@ -383,7 +383,7 @@ def works_frame(state):
     b.done("works_frame", state, (214, 60, dy, half, 9))
 
 
-def works(state):
+def works(state, cut=False):
     """The one that was built: the long slip hung in an open frame. Arched
     ribs stand over the ship like a whale's, workshops ride the spine, a plate
     forge burns at the head and two long arms hold the way in."""
@@ -423,7 +423,7 @@ def works(state):
     # ribs: lattice arches from rail to spine, highest over the head of the slip
     ya, yb = dy - half - 7, 13.0
     ym, r = (ya + yb) / 2, (yb - ya) / 2
-    for k, cx in enumerate((-146, -78, -10, 58, 126)):
+    for k, cx in enumerate(() if cut else (-146, -78, -10, 58, 126)):      # from inside they are models of their own
         top = 67 - k * 3
         t = np.clip((y - ym) / r, -1, 1)
         zc = 14 + (top - 14) * np.sqrt(np.clip(1 - np.abs(t) ** 2.4, 0, 1))
@@ -440,7 +440,7 @@ def works(state):
         b.top(rib & edge & (np.abs(y - ym) < 1.5), "lamp_white")
         for yy in (ya, yb):
             b.slab(b.rect(cx - 8, cx + 8, yy - 6, yy + 6), 4, 24 if yy > 0 else 18, "ter_conc2", rim="hazard")
-    for cx, c in ((-112, -0.12), (24, 0.15)):
+    for cx, c in () if cut else ((-112, -0.12), (24, 0.15)):
         b.portal(cx, dy - half + 2, dy + half - 2, 46, wide=8, cab=c)
     # workshops riding the spine, each on its own feet, truss between them
     for a0, a1, y1, z, teeth in ((-164, -66, 76, 44, 7), (-54, 24, 66, 38, 5)):
@@ -506,6 +506,7 @@ def works(state):
     b.bells(-40, 20, 76, 20)
     b.ports([12, 17, 25, 30, 36, 46, 54, 62], ("ter_conc", "ter_conc2", "steel2"), "window", "window_dim", every=4)
     b.done("works", state, (x1, 182, dy, half, 9))
+    return b
 
 
 ALL = {"works": works, "works_slip": works_slip, "works_round": works_round, "works_frame": works_frame}

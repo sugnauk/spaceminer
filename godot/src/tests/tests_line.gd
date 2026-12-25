@@ -15,7 +15,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_yard]
+	return [test_line_story, test_line_lane, test_line_pay, test_line_works, test_line_yard, test_line_deck]
 
 func _setup(flag := ""):
 	t.fresh()
@@ -140,4 +140,52 @@ func test_line_yard():
 		ok(g.lightspeed.targets().any(func(q): return str(q.key) == "line:" + id), "you can hop to it")
 		var moved: Vector2 = g.mothers.clear_spot(wi, p + Vector2(40, 40))
 		ok(moved.distance_to(p) > 500.0, "jobs keep off it")
+	t.fresh()
+
+## Aboard: everything can be walked to, robots included, and the desk works.
+func test_line_deck():
+	for id in g.yards.PLACES:
+		_setup(str(g.line.STATIONS[id].flags[0]))
+		var wi: int = g.yards.wi_of(id)
+		g.S.current = wi
+		var room = load(g.exchange.LINE).instantiate()
+		g.add_child(room)
+		room.setup(g, (g.yards.dock_opts(id) as Dictionary).merged({"wi": wi}))
+		var gr = room.FLOORS[0].grid
+		var lift: Dictionary = room.deck.lifts[0]
+		var free := {}
+		var todo: Array = [Vector2i(int(float(lift.x) * 2.0), int(float(lift.y) * 2.0) + 3)]
+		while not todo.is_empty():            # half a tile at a time, past what stands there
+			var c: Vector2i = todo.pop_back()
+			if free.has(c):
+				continue
+			var q := Vector2(c) * 0.5 + Vector2(0.25, 0.25)
+			if gr.at(int(q.x), int(q.y)) == 0 or room.blocked(room.at(0, q.x, q.y), 6.0):
+				continue
+			free[c] = true
+			for d in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				todo.append(c + d)
+		var got := func(x: float, y: float) -> bool: return free.has(Vector2i(int(x * 2.0), int(y * 2.0)))
+		var names := {}
+		for c in free:
+			names[gr.place(c.x / 2, c.y / 2)] = true
+		for pl in ["The Slip", "The Forge", "The Gallery", "The Plate Shop", "The Engine Shop", "The Mess", "The Yard Office"]:
+			ok(names.has(pl), "you can walk to %s" % pl)
+		for m in room.deck.marks:
+			if m[0] == "desk":
+				ok(got.call(m[1], float(m[2]) + 1.6), "and stand at the desk")
+		for q in room.deck.robots:
+			if q.size() == 5:
+				var clear := true
+				for k in range(41):
+					clear = clear and not room.blocked(room.at(0, lerpf(q[1], q[3], k / 40.0), q[4]), 5.0)
+				ok(clear, "the %s keeps clear of everything on its round" % q[0])
+		var desk = room.Desk.new(g, room)
+		desk.rebuild()
+		var most := int(g.S.hull_id)
+		ok(desk.ship == most and desk.part != "", "the desk opens on the ship you fly")
+		desk.tab = "line"
+		desk.rebuild()
+		desk.free()
+		room.free()
 	t.fresh()

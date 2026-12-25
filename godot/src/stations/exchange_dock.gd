@@ -14,6 +14,7 @@ const HANGAR := "res://src/stations/hangar.tscn"
 const MOTHER := "res://src/stations/mother_deck.tscn"   # aboard a mothership or war base
 const FERMATA := "res://src/stations/home_deck.tscn"   # aboard the Oruun and Thessil home ship (galaxy/home_ship.gd)
 const LAIR := "res://src/stations/lair_deck.tscn"   # aboard a criminal base (galaxy/dens.gd)
+const LINE := "res://src/stations/line_deck.tscn"   # aboard a station of the old freight line (galaxy/line_yards.gd)
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
@@ -678,6 +679,8 @@ func step_approach(dt: float):
 func hall_scene(o: Dictionary) -> String:
 	if o.has("fermata"):
 		return FERMATA
+	if o.has("line"):
+		return LINE
 	if bool(o.get("quarter", false)):
 		return QUARTER
 	if str(o.get("style", "")) == "den":
@@ -708,7 +711,7 @@ func to_concourse(opts := {}) -> bool:
 	if str(opts.get("by", "")) == "door":
 		_begin(dest, o, "airlock", "TO THE CONCOURSE")
 	else:
-		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR, FERMATA] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
+		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR, FERMATA, LINE] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
 	return true
 
 ## Back down to your bay from the concourse.
