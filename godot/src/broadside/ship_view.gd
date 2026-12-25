@@ -23,8 +23,9 @@ var hot := false                 # the pointer is over it, with cards
 var to := Vector2.ZERO
 var hit := 0.0                   # shaken by fire, 1 to 0
 var flash := 0.0
-var dead := false
+var dead := false                # sunk
 var glow := 0.0
+var sunk_t := -1.0               # s since it was sunk: it goes dark a little later
 var k := 1.0                     # how much larger the table is drawn (board.gd)
 var at_ := Vector2.ZERO
 
@@ -51,6 +52,12 @@ func glide(dt: float):
 		t += dt
 		if int(t * 20.0) != was:
 			queue_redraw()
+	if sunk_t >= 0.0:
+		sunk_t += dt
+		if sunk_t > 0.75:
+			sunk_t = -1.0
+			dead = true
+			flash = 1.0
 	if hit > 0.0 or flash > 0.0:
 		hit = maxf(0.0, hit - dt * 2.2)
 		flash = maxf(0.0, flash - dt * 3.5)
@@ -61,11 +68,12 @@ func set_mood(m: String):
 		mood = m
 		queue_redraw()
 
-## Where the cards on it lie, from its own corner: the first, and the step.
-func row(n: int) -> Array:
-	var w := Card.W * 0.5
-	var room := size.x - 14.0 - w
-	return [Vector2(7.0, size.y - (Card.H + Card.SIDE) * 0.5 - 5.0), minf(17.0, room / maxf(n - 1, 1))]
+## Its four places, a suit each: where a card of suit q lies, from its corner.
+const SMALL := 0.48
+func slot(q: int) -> Rect2:
+	var z := Vector2(Card.W, Card.H + Card.SIDE) * SMALL
+	var step := minf(z.x + 1.6, (size.x - 5.0 - z.x) / 3.0)
+	return Rect2(Vector2((size.x - step * 3.0 - z.x) * 0.5 + step * q, size.y - z.y - 4.0), z)
 
 static func _short(f: Font, t: String, w: float, px: float) -> String:
 	w *= 40.0 / px
@@ -83,7 +91,8 @@ func _draw():
 	var tint: Color = Look.CLASS.get(d.cls, Look.CLASS.M)
 	var body: Color = Look.col("card").lerp(tint, 0.16)
 	var edge := Edition.edge(ed, d, tint.lerp(body, 0.45))
-	Look.plate(self, Rect2(1, 4, size.x, size.y), Color(0, 0, 0, 0.3), Color(0, 0, 0, 0), 0, 11)
+	Look.plate(self, Rect2(1, 6, size.x, size.y), Color(0, 0, 0, 0.32), Color(0, 0, 0, 0), 0, 11)
+	Look.plate(self, Rect2(0, 3, size.x, size.y), body.darkened(0.5), Color(0, 0, 0, 0), 0, 10)
 	if mood == "can":
 		edge = Look.col("go").lightened(0.2) if hot else Look.col("mine")
 		Look.plate(self, r.grow(3), Color(edge, 0.28), Color(0, 0, 0, 0), 0, 13)
@@ -96,33 +105,23 @@ func _draw():
 		Edition.back(self, art, d, ed)
 	if glow > 0.0:
 		draw_rect(art, Color(tint, 0.3 * glow))
-	var wide := size.x > 126.0           # room for the ship beside its cards
-	var pw := minf(size.x * (0.86 if wide else 1.0), (size.y - HEAD) * 1.5)
-	var ph := pw * 0.6
-	Edition.ship(self, g, Rect2(Vector2(size.x - pw - 3 if wide else (size.x - pw) * 0.5, HEAD + (maxf(0.0, size.y - HEAD - ph) * 0.3 if wide else 0.0)), Vector2(pw, ph)), d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
+	var top := slot(0).position.y
+	var pw := minf(size.x * 0.96, (top - HEAD + 16.0) * 1.72)
+	Edition.ship(self, g, Rect2(size.x - pw - 1.0, HEAD - 4.0, pw, pw * 0.6), d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
 	if not dead:
 		Edition.over(self, g, art, d, ed, t)
-	var top := size.y - (Card.H + Card.SIDE) * 0.5 - 5.0
-	if s.count == 0:
-		_ability(top - 3.0, art)
+	draw_rect(Rect2(art.position.x, top - 3.0, art.size.x, art.end.y - top + 3.0), Color(0.05, 0.065, 0.11, 0.8))
+	if s.held.is_empty() and mood != "can":
+		_ability(top - 3.0)
+	else:
+		_slots()
+		Look.shout(self, Vector2(8, top - 5.5), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 8.5, Look.col("head"), k, at_)
 	Look.corners(self, art, body, 7.0)
-	if s.count > 0:
-		Look.shout(self, Vector2(8, top - 4), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 8.5, Look.col("head"), k, at_)
 	var px := Look.fit(Look.FACE, str(d.name), size.x - 38.0, 9.5)
 	Card.ink(self, Look.FACE, Vector2(8, 8.5 + px * 0.33), _short(Look.FACE, str(d.name), size.x - 36.0, px), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.col("ink"), k, at_)
 	var badge := Rect2(size.x - 23.0, 2.5, 19.0, 12.0)      # what it is worth by itself
 	Look.plate(self, badge, Color(tint, 0.28), Color(0, 0, 0, 0), 0, 6)
 	Card.ink(self, Look.FACE, badge.position + Vector2(0, 9.2), str(s.base), HORIZONTAL_ALIGNMENT_CENTER, badge.size.x, 9, tint.lightened(0.45), k, at_)
-	# the suits it can't take now
-	var x := size.x - 14.0
-	for q in range(3, -1, -1):
-		if s.lock >> q & 1 and not (s.ab == "free" and s.suit == q):
-			var p := Vector2(x, HEAD + 11.0)
-			draw_circle(p, 8.5, Color(0.07, 0.08, 0.13, 0.88))
-			Card.sign_(self, q, p, 9)
-			draw_line(p + Vector2(-5, 5), p + Vector2(5, -5), Color("#f0787c"), 1.6, true)
-			draw_arc(p, 8.0, 0, TAU, 24, Color("#f0787c"), 1.2, true)
-			x -= 18.5
 	if mood == "no" or dead:
 		Look.plate(self, r, Color(Look.col("line"), 0.5), Color(0, 0, 0, 0), 0, 10)
 	if flash > 0.0:
@@ -131,7 +130,15 @@ func _draw():
 		Look.plate(self, r.grow(2), Color(0, 0, 0, 0), Color.WHITE, 1, 12)
 	draw_set_transform(Vector2.ZERO)
 
-func _ability(y: float, art: Rect2):
-	draw_rect(Rect2(art.position.x, y, art.size.x, art.end.y - y), Color(0.06, 0.075, 0.12, 0.8))
-	Card.ink(self, Look.FACE, Vector2(9, y + 11.5), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 9, Look.col("head"), k, at_)
-	Card.ink(self, Look.FACE, Vector2(9, y + 21), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 17.0, 8, Color("#cdd3df"), k, at_)
+## The places still free; the last one glows, for it fires the guns.
+func _slots():
+	var one := s.suits() == 3 and s.open()
+	for q in range(4):
+		var r := slot(q).grow(-0.8)
+		var here := one and not (s.seen >> q & 1)
+		Look.plate(self, r, Color(Look.col("go"), 0.2) if here else Color(1, 1, 1, 0.045), Color(Look.col("go"), 0.95) if here else Color(1, 1, 1, 0.16), 1, 3)
+		Card.sign_(self, q, r.get_center(), 13, 1.0, Color(1, 1, 1, 0.95 if here else 0.42))
+
+func _ability(y: float):
+	Card.ink(self, Look.FACE, Vector2(9, y + 11.0), str(Ships.ABILITIES[s.ab].short), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14, 9, Look.col("head"), k, at_)
+	Card.ink(self, Look.FACE, Vector2(9, y + 20.5), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 17.0, 8, Color("#cdd3df"), k, at_)

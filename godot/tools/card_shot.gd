@@ -1,8 +1,8 @@
 extends SceneTree
 ## Dev tool: Broadside (src/broadside) in the game.
 ##   xvfb-run -a godot --path godot -s res://tools/card_shot.gd -- out.png [what] [touch]
-## what: board (a match under way), pick (cards held up), seven (seven battles),
-## show (the showdown), end, win, setup, fancy (your ships in special editions), ship (one card, large), rules, call; album,
+## what: board (a match under way), pick (cards held up), fire (a ship going down),
+## show (the showdown), end, win, setup, fancy (your ships in special editions), ship (one card, large), rules, dump; album,
 ## editions (one ship in all ten), pack; station (the table in a great station; station:<system> for another), or
 ## table (the table you buy, standing in the quarters), common (the base's own
 ## game table), hull (the table aboard your ship); touch: the phone layout.
@@ -146,17 +146,17 @@ func _process(_dt: float) -> bool:
 				for x in load("res://src/broadside/ships.gd").ids():
 					game.broadside.album.give(x, game.broadside.album.EDITIONS.keys()[1 + hash(x) % 9])
 			b.dress()
-			b.deal("sable", "galactic", 100, 21 if what != "seven" else 4)
+			game.S.credits = 5000.0
+			b.deal("sable", "galactic", 100, 21)
 			b.wait = 0.0
-			var want: int = {"show": 99, "end": 99, "seven": 60}.get(what, 24)
+			var want: int = {"show": 99, "end": 99, "early": 4}.get(what, 13)
 			while not b.m.over and (b.m.log.size() < want or b.m.turn != 0):
-				if what == "seven" and b.m.can_call(b.m.turn):
-					b.go({"k": "call", "cards": b.m.hands[b.m.turn].slice(0, 2)})
-				else:
-					ai.think(b.m.view(b.m.turn), "veteran")
-					b.go(ai.best)
-				if what == "seven" and b.m.log.size() > 26 and b.m.turn == 0:
-					break
+				ai.think(b.m.view(b.m.turn), "veteran")
+				b.go(ai.best)
+			for p in range(2):
+				for v in b.views[p]:
+					v.sunk_t = -1.0
+			b.bolts = []
 			b.pops = []
 			b.wait = 0.0
 			b.place(true)
@@ -164,14 +164,14 @@ func _process(_dt: float) -> bool:
 		node.player.p = node.court.cards_at + Vector2(6, 26)
 		node.player.face = -PI * 0.5
 		node.cam = node.player.p
-	if frame == 90 and what in ["pick", "ship", "rules", "call", "end", "win"]:
+	if frame == 90 and what in ["pick", "ship", "rules", "dump", "end", "win"]:
 		var b = node.modal
 		match what:
 			"pick": b.tap(b.m.plays(0).back().cards[0])
 			"ship": b.inspect(b.views[0][1])
 			"rules": b.rules_page()
-			"call":
-				b.set_mode("call")
+			"dump":
+				b.set_mode("dump")
 				b.tap(b.m.hands[0][0])
 			"win":                       # what the end looks like when you win
 				b.table.prize = [b.table.album.give("ghostrunner", "signed"), b.table.album.give("culverin", "foil")]
@@ -181,13 +181,34 @@ func _process(_dt: float) -> bool:
 				b._start_show()
 				b.fast = 2.5
 				b.skip()
+	if frame == 100 and what == "fire":     # play on to a broadside, and stop in it
+		var b = node.modal
+		var AI = load("res://src/broadside/ai.gd")
+		var ai = AI.new()
+		ai.rng.seed = 5
+		while not b.m.over:
+			ai.think(b.m.view(b.m.turn), "veteran")
+			b.wait = 0.0
+			for i in range(60):
+				b._process(0.03)
+				b.thinking = true
+				b.wait = 0.0
+			b.bolts = []
+			b.pops = []
+			var p: int = b.m.turn
+			b.go(ai.best)
+			if p == 0 and b.m.told.any(func(e): return e[0] == "fire" and e[3] == -1):
+				break
+		for i in range(17):
+			b._process(0.03)
+		b.set_process(false)
 	if frame == 100 and what == "show":
 		var b = node.modal
 		b._start_show()
 		b.set_process(false)
 		for i in range(400):
 			b._process(0.03)
-			if b.show_i == 1 and b.show_t > 0.72:
+			if b.show_i >= 0 and b.show_t > 0.72:
 				break
 	if frame < 135:
 		return false

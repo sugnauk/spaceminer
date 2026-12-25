@@ -152,6 +152,28 @@ static func bed(ci: CanvasItem, r: Rect2, fill: Color, line: Color, lamp: Color,
 	ci.draw_style_box(box(Color(0, 0, 0, 0), Color("#4b5468"), 2, 18), r)
 	ci.draw_style_box(box(Color(0, 0, 0, 0), Color(line, 0.6), 1, 13), r.grow(-6))
 
+## A thing that lies on the table: its shadow, its edge, its top. `up` is how
+## thick it is.
+static func slab(ci: CanvasItem, r: Rect2, top: Color, up := 3.0, round_ := 9, line := Color(0, 0, 0, 0)):
+	plate(ci, Rect2(r.position + Vector2(1, up + 2.0), r.size), Color(0, 0, 0, 0.32), Color(0, 0, 0, 0), 0, round_ + 1)
+	plate(ci, Rect2(r.position + Vector2(0, up), r.size), top.darkened(0.45), Color(0, 0, 0, 0), 0, round_)
+	plate(ci, r, top, line if line.a > 0.0 else top.lightened(0.16), 1, round_)
+
+## A tray let into the table.
+static func tray(ci: CanvasItem, r: Rect2, round_ := 9):
+	plate(ci, Rect2(r.position, r.size + Vector2(0, 1.2)), Color(1, 1, 1, 0.10), Color(0, 0, 0, 0), 0, round_)
+	plate(ci, r, Color(0.02, 0.025, 0.045, 0.62), Color(0, 0, 0, 0.35), 1, round_)
+
+## A round counter seen a little from the front.
+static func chip(ci: CanvasItem, p: Vector2, tint: Color, n := 11.0):
+	for q in [[Vector2(0.5, 3.6), Color(0, 0, 0, 0.35)], [Vector2(0, 2.4), tint.darkened(0.5)], [Vector2.ZERO, tint]]:
+		ci.draw_set_transform(p + q[0], 0.0, Vector2(1.0, 0.62))
+		ci.draw_circle(Vector2.ZERO, n, q[1], true, -1.0, true)
+	for i in range(8):
+		ci.draw_arc(Vector2.ZERO, n - 1.4, i * TAU / 8.0, i * TAU / 8.0 + 0.34, 5, tint.lightened(0.55), 2.2, true)
+	ci.draw_arc(Vector2.ZERO, n * 0.58, 0, TAU, 28, tint.darkened(0.25), 1.0, true)
+	ci.draw_set_transform(Vector2.ZERO)
+
 ## The size, at most px, at which words fit in w.
 static func fit(f: Font, text: String, w: float, px: float, least := 7.0) -> float:
 	return clampf(40.0 * w / maxf(1.0, f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x), least, px)
