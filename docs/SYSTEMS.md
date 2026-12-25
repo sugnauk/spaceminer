@@ -664,6 +664,17 @@ Every contract is at most `galaxy.LOCAL` (2) jumps from the board that posts it:
 - `stations/crew_life.gd` (`room.mates` of `hangar.gd` and `home_base.gd`): places come from `ship_layout.spots()` where a ship has them, else from the furniture; a ship with no mess gets a table of its maker's kit (`_set_table()`). `trouble()` sends everyone to their `POST` in armour.
 - Screens: `ui/crew_ui.gd`.
 
+### Stories of your crew
+
+`onfoot/crew_bonds.gd` (`g.bonds`; no store, it keeps `bond` and `tale` on the person in `S.crew`; tests `mates`, pictures `godot/tools/crew_story_shot.gd`, `crew_site_shot.gd`, `crew_things_sheet.gd`):
+
+- The bar: `level(c)` 0..3 (`NAMES`: New aboard, Settled in, Trusted, Family). `add()` fills it: time under way together (`flew()` from `crew.step()`), jobs finished with them aboard (`job_done()`: the bus event `contract`, and `economy.complete()` for the board's jobs), coming back for a pod. It stops at Trusted; only their story makes them Family. `stars(c)` is their skill plus one as Family: use it, not `c.skill`, for anything they do.
+- A story (`crew_tales.gd TRADE`, by job): the header there lists every field. Names and wording come from the person's own seed; `fill()` puts them in. Hand-made people (`crew_gen.gd SPECIAL`) have no story yet: `story()` returns {}.
+- Asking: `wanting()` is the one person who wants a word (an ending first). In `crew_life.gd` they stand by the galley or a bunk under a `Sign`, never at the table. `crew_ui.gd talk()` opens `ui/crew_talk.gd` for them, else their card; `page()` and `answer()` are the talk. "Not today" waits `REST`, and their card can bring it up again (`recall()`).
+- The mission: `take()` makes an ordinary contract with `mate` (their id) and `mate_step`, as linked runs do with `run`. `ground.gd`, `economy.gd` and `jobs.gd` call `on_ground()`, `on_space()` and `put_back()`; `_sync()` catches one that vanished. Failing or calling off loses nothing, and nobody ever leaves by themselves.
+- Beside you: `derelict.gd spawn_allies()` adds `along(mission)` as an ally with `mate` (`acts.gd mate()` draws them in their armour, `crew_look.gd _armed()`), or makes them the one you escort when the step has `works`. A ship you board for them carries `mate` through `boarding.gd`.
+- Lockers: `crew_life.gd _set_lockers()` finds a spot by the bunks that people can still walk round. Models `art/voxel/pipeline/crew_things.py`.
+
 ### The grand ship hall (`stations/ship_hall.gd`)
 
 - `SalesHall.enter` opens it in place of the small hall at the stations in `sales_hall.gd` `GRAND_AT` (Concord Prime, Central Free Port, Clan Hold). It extends `sales_hall.gd` and is still the "sales_hall" mode, so shops, map, music and rentals treat both alike. A city's showroom keeps the small hall.

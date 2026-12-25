@@ -1,0 +1,19 @@
+{
+ "name": "vx_mate_solenne",
+ "voxel": 1.5,
+ "w": 52,
+ "h": 52,
+ "pad": 1,
+ "depth": 55,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    4.0,
+    4.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.3333
+}

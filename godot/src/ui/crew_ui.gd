@@ -16,6 +16,7 @@ const Look := preload("res://src/onfoot/crew_look.gd")
 const Gen := preload("res://src/onfoot/crew_gen.gd")
 const Crew := preload("res://src/onfoot/crew.gd")
 const Stage3D := preload("res://src/ui/stage3d.gd")
+const Bond := preload("res://src/ui/crew_bond.gd")
 
 const BODY := {"lie": "up", "yaw": 0.4, "pitch": 0.16, "room": 0.92, "fit": true, "stand": true, "you": true}
 
@@ -27,12 +28,16 @@ static func talk_to(g, room, d: Dictionary):
 		return
 	room.open_modal(Haggle.new(g, room, d.c, g.crew.key_of(room, d.n), d.n))
 
+## You walked up to one of yours: what they want to tell you, or their card.
+static func talk(g, room, c: Dictionary):
+	return load("res://src/ui/crew_talk.gd").new(g, room, c) if g.bonds.wants(c) else Mate.new(g, room, c)
+
 class Card extends Panels.Base:
 	var c := {}
 	var gear := false
 
 	static func stars(n: int) -> String:
-		return "★".repeat(n) + "☆".repeat(3 - n)
+		return "★".repeat(n) + "☆".repeat(maxi(0, 3 - n))
 
 	static func col(c: Dictionary) -> Color:
 		return Rarity.col(clampi(int(c.rank), 0, 3))
@@ -73,8 +78,11 @@ class Card extends Panels.Base:
 		h.add_child(v)
 		var j: Dictionary = Gen.JOBS[c.job]
 		v.add_child(g.ui.lbl(rank_name(c), 8, col(c)))
-		v.add_child(g.ui.lbl("%s  %s" % [str(j.name), stars(int(c.skill))], 12, Color.WHITE))
-		v.add_child(para(g.crew.does(str(c.job), int(c.skill)), g.ui.C_TEXT))
+		v.add_child(g.ui.lbl("%s  %s" % [str(j.name), stars(g.bonds.stars(c))], 12, Color.WHITE))
+		v.add_child(para(g.crew.does(str(c.job), g.bonds.stars(c)), g.ui.C_TEXT))
+		if g.crew.list().any(func(x): return is_same(x, c)):
+			v.add_child(g.ui.lbl(g.bonds.name_of(c), 8, col(c).lightened(0.3)))
+			v.add_child(Bond.new(g.bonds.level(c), g.bonds.part(c), col(c)))
 		for k in c.traits:
 			var tr: Dictionary = Gen.TRAITS[k]
 			v.add_child(para("%s: %s" % [str(tr.name), str(tr.text)], g.ui.C_DIM))
@@ -180,6 +188,22 @@ class Mate extends Card:
 		quote(said)
 		if int(c.skill) < 3:
 			box.add_child(para("Next star: %d%% of the way" % int(100.0 * float(c.xp) / (Crew.LEARN * int(c.skill))), g.ui.C_DIM))
+		var job: String = g.bonds.now_text(c)
+		if job != "":
+			box.add_child(para(job, g.bonds.COL))
+			action("Call it off for now", func():
+				g.bonds.drop(c)
+				rebuild(), false, "", false)
+		elif g.bonds.has_more(c) and g.bonds.able(c) and g.bonds.current().is_empty():
+			action("About what you told me" if str(g.bonds.tale(c).state) == "ask" or float(g.bonds.tale(c).rest) > 0.0 else "Something on your mind?", func():
+				if g.bonds.recall(c):
+					close()
+					var r = room
+					var who: Dictionary = c
+					(func():
+						if is_instance_valid(r) and r.modal == null:
+							r.near = {"kind": "mate", "c": who, "p": r.player.p}
+							r.interact()).call_deferred())
 		action("Talk some more", func():
 			said = g.crew.line(c)
 			rebuild())
@@ -306,6 +330,6 @@ static func section(ui, body: VBoxContainer):
 		var pic := Control.new()
 		pic.custom_minimum_size = Vector2(66, 88)
 		Card.figure(stage, "m%d" % int(c.id), pic, c)
-		gr.add_child(Page.card(ui, cw, {"pic": pic, "px": Vector2(70, 92), "col": Card.col(c), "title": str(c.name), "tag": Card.stars(int(c.skill)), "sub": "%s. %s." % [str(Gen.JOBS[c.job].name), g.crew.does(str(c.job), int(c.skill))],
-			"lines": [[g.crew.where(c), Crew.BAD if not (c.pod as Dictionary).is_empty() or float(c.hurt) > 0.0 else Style.DIM]], "acts": acts}))
+		gr.add_child(Page.card(ui, cw, {"pic": pic, "px": Vector2(70, 92), "col": Card.col(c), "title": str(c.name), "tag": Card.stars(g.bonds.stars(c)), "sub": "%s. %s." % [str(Gen.JOBS[c.job].name), g.crew.does(str(c.job), g.bonds.stars(c))],
+			"lines": [[g.bonds.name_of(c), Card.col(c).lightened(0.3)], [g.crew.where(c), Crew.BAD if not (c.pod as Dictionary).is_empty() or float(c.hurt) > 0.0 else Style.DIM]], "acts": acts}))
 	stage.finish()

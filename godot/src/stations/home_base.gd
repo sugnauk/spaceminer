@@ -1907,7 +1907,7 @@ func interact():
 		g.dropped.take(s.it)
 		return
 	if str(s.kind) == "mate":
-		open_modal(CrewUI.Mate.new(g, self, s.c))
+		open_modal(CrewUI.talk(g, self, s.c))
 		return
 	if bool(s.get("aboard", false)):
 		interact_ship(s)

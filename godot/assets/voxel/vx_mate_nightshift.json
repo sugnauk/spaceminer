@@ -1,0 +1,19 @@
+{
+ "name": "vx_mate_nightshift",
+ "voxel": 1.5,
+ "w": 52,
+ "h": 52,
+ "pad": 1,
+ "depth": 36,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    -1.0,
+    4.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.3333
+}

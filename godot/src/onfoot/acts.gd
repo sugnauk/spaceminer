@@ -22,6 +22,7 @@ const Cast := preload("res://src/onfoot/cast.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const FoeLook := preload("res://src/onfoot/foe_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const CrewLook := preload("res://src/onfoot/crew_look.gd")
 const Blasts := preload("res://src/art/blasts.gd")
 const GunFx := preload("res://src/onfoot/gun_fx.gd")
 const Tumble := preload("res://src/onfoot/tumble.gd")
@@ -613,9 +614,33 @@ static func cut_point(u: float, half: float) -> Vector2:
 
 # ------------------------------------------------------------------- draw
 
+## Somebody of your own crew (crew_bonds.gd ally()), in the armour they own, gun
+## in hand: down when they are hurt, and at work when they have work to do.
+func mate(v, b: Dictionary, lift: float, order: float):
+	var c: Dictionary = b.mate
+	var p: Vector2 = b.p
+	if b.get("down", false) or b.get("dead", false):
+		var n := "vx_folk_dockhand_down"
+		if CrewLook.is_bot(c) or CrewLook.shell(c):
+			CrewLook.draw(v, c, p, float(b.face), lift, order, {"gear": true, "helmet": true})
+		else:
+			var who: Dictionary = c.folk
+			if Folk.FALLERS.has(who.get("job", "")):
+				n = "vx_folk_%s_down" % who.job
+			lying(v, n, p, float(b.face), 1.0, lift, order - 4.0, Folk.Wardrobe.cloth(int(c.cloth)))
+		v.put("vx_act_cross", p, t() * 1.6, 0.8 + 0.1 * sin(t() * 6.0), Color(0, 0, 0, 1), lift + 22.0 + sin(t() * 3.0) * 2.0, order + 0.1)
+		v.add_light(p, lift + 20.0, 46.0, Color(1.0, 0.25, 0.25), 0.6 + 0.3 * sin(t() * 6.0))
+		return
+	var act := str(b.get("act", ""))
+	CrewLook.draw(v, c, p, float(b.face), lift, order, {"walk": float(b.get("walk", 0.0)), "moving": bool(b.get("moving", false)), "gear": true, "helmet": true, "act": act, "work": act != "", "t": t(),
+		"gun": str(b.get("gun", "")) if act == "" else "", "aim": t() - float(b.get("aim_t", -9.0)) < 1.6})
+
 ## A crew member, hostage or engineer b in whatever state they are in.
 ## tied: they are held here on their knees. hurt: on their knees, waiting.
 func person(v, b: Dictionary, lift: float, order: float, tied := false, tint := Color(0, 0, 0, 1), hurt := false):
+	if b.has("mate"):
+		mate(v, b, lift, order)
+		return
 	var p: Vector2 = b.p
 	var fc := float(b.face)
 	var up := float(b.get("up_t", -9.0))

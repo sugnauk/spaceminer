@@ -411,6 +411,8 @@ func abandon(id: int):
 			g.S.contracts.active.erase(o)
 			if o.has("run"):
 				g.runs.put_back(o)
+			if o.has("mate"):
+				g.bonds.put_back(o)
 			return
 
 func progress_of(o: Dictionary) -> float:
@@ -497,3 +499,6 @@ func complete(o: Dictionary):
 		g.progress.unlock_achievement("contracts10")
 	if o.has("run"):
 		g.runs.on_space(o, true, float(r.credits) + extra)
+	g.bonds.job_done()
+	if o.has("mate"):
+		g.bonds.on_space(o, true)
