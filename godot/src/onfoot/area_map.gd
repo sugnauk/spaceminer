@@ -499,6 +499,8 @@ func _hangar(n: Node, ship_only: bool) -> Dictionary:
 			pois.append({"p": ship.ramp_foot(), "kind": "exit", "name": "Ramp"})
 		for s in ship.solids:
 			r.fill(s, 3)
+		if ship.drawn.has("gap"):    # (open space between her prongs)
+			r.fill(Rect2(ship.tile(ship.drawn.gap[0], 0.0), Vector2(float(ship.drawn.gap[2]) - float(ship.drawn.gap[0]), ship.drawn.gap[1]) * T).grow(-4.0), 0)
 		pois.append({"p": ship.seat_p, "kind": "seat", "name": "Pilot seat"})
 		if ship.has_bench:
 			pois.append({"p": ship.bench_p, "kind": "bench", "name": "Crafting bench"})
