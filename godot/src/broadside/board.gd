@@ -313,6 +313,7 @@ func place(at_once := false):
 			var step := minf(full.x + 5.0, 340.0 / maxf(l.size(), 1)) if p == 0 else 40.0
 			var x0 := (board_w() - step * (l.size() - 1) - full.x) * 0.5
 			var mine: bool = my_move() and p == 0
+			var can: bool = can_hold() and p == 0
 			for i in range(l.size()):
 				var c: int = l[i]
 				var up: bool = picks.has(c)
@@ -322,7 +323,7 @@ func place(at_once := false):
 				var lean := from_mid * (0.018 if p == 0 else -0.03)
 				y += from_mid * from_mid * (0.5 if p == 0 else -0.8)
 				y -= 1.0 if p == 0 else 0.0
-				_put(order, c, Vector2(x0 + step * i, y), full, p == 0, mine, p == 0 and not ok, up)
+				_put(order, c, Vector2(x0 + step * i, y), full, p == 0, can, p == 0 and not ok and not up, up)
 				cards[c].lean = 0.0 if up else lean
 	for c in range(52):              # the lesson leaves some out
 		cards[c].visible = order.has(c)
@@ -362,6 +363,10 @@ func _useful(c: int) -> bool:
 func my_move() -> bool:
 	return m != null and not m.over and m.turn == 0 and wait <= 0.0 and show_i < 0 and over_ == null
 
+## May you hold up a card? Also while the other player thinks: it is ready then.
+func can_hold() -> bool:
+	return m != null and not m.over and draft == null and show_i < 0 and over_ == null and (m.turn == 0 or lesson == null)
+
 ## Nothing fits anywhere: a card has to go.
 func stuck() -> bool:
 	return m != null and draft == null and not m.over and m.turn == 0 and m.plays(0).is_empty()
@@ -379,7 +384,7 @@ func _moods():
 # ------------------------------------------------------------ choosing
 
 func tap(c: int):
-	if not my_move() or draft != null:
+	if not can_hold():
 		return
 	note_t = 0.0
 	if lesson != null and not lesson.may(c):
@@ -399,8 +404,12 @@ func tap(c: int):
 func tap_ship(v):
 	if m == null or show_i >= 0:
 		return
-	if v.foe or picks.is_empty() or mode != "" or not my_move():
+	if v.foe or picks.is_empty() or mode != "":
 		inspect(v)
+		return
+	if not my_move():
+		if m.turn == 1:
+			tell("%s is still playing." % who_name())
 		return
 	play_on(v.lane)
 
@@ -419,6 +428,9 @@ func why_not(i: int) -> String:
 		return "%s is sunk." % _nm(s) if s.done < 0 else "%s has won its battle." % _nm(s)
 	var l: Array = picks.filter(func(c): return s.bars(c / 13)).map(func(c): return Rules.SUITS[c / 13])
 	return "%s has its %s already." % [_nm(s), " and ".join(l).to_lower()]
+
+func who_name() -> String:
+	return str(People.who(who).name).get_slice(" ", 0 if who != "halloran" else 1)
 
 static func _nm(s) -> String:
 	return str(Ships.card(s.id).name)
@@ -450,6 +462,7 @@ func set_mode(md: String):
 	_words()
 
 func cancel():
+	_let_go()
 	mode = ""
 	picks = []
 	place()
@@ -458,14 +471,23 @@ func cancel():
 func _card_input(e: InputEvent, c: int):
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
 		if e.pressed:
-			drag = {"card": c, "at": e.global_position, "on": false}
+			drag = {"card": c, "at": e.global_position, "on": false, "had": picks.has(c)}
 		elif drag.get("on", false):
 			_drop(e.global_position)
+		else:
+			drag = {}                # a click: moving on must not take the card along
 	elif e is InputEventMouseMotion and not drag.is_empty() and drag.card == c:
-		if not drag.on and e.global_position.distance_to(drag.at) > 9.0 and my_move() and mode == "" and lesson == null and draft == null:
+		if not e.button_mask & MOUSE_BUTTON_MASK_LEFT:       # let go where we could not see it
+			_let_go()
+			place()
+			return
+		if not drag.on and e.global_position.distance_to(drag.at) > 9.0 * k and my_move() and mode == "" and lesson == null and draft == null:
 			drag.on = true
 			if not picks.has(c):
-				picks = [c]
+				if not picks.is_empty() and picks[0] % 13 == c % 13:
+					picks.append(c)
+				else:
+					picks = [c]
 			place()
 			_words()
 		if drag.on:
@@ -482,9 +504,15 @@ func _card_input(e: InputEvent, c: int):
 					v.queue_redraw()
 			clash.queue_redraw()
 
+## No card is on the pointer any more.
+func _let_go():
+	for c in cards:
+		c.held = false
+	drag = {}
+
 func _drop(at: Vector2):
-	for q in picks:
-		cards[q].held = false
+	for c in cards:
+		c.held = false
 	var i := -1
 	for v in views[0]:
 		if v.get_global_rect().has_point(at):
@@ -493,8 +521,11 @@ func _drop(at: Vector2):
 		v.queue_redraw()
 	if i >= 0:
 		play_on(i)
-	else:
+	elif bool(drag.had) and at.distance_to(drag.at) < 30.0 * k:      # an unsteady click: it goes down again
+		picks.erase(drag.card)
+	if i < 0 or not picks.is_empty():      # back to the hand, also from a ship that won't have it
 		place()
+		_words()
 	(func(): drag = {}).call_deferred()
 
 # ------------------------------------------------------------ playing
@@ -517,7 +548,8 @@ func go(mv: Dictionary):
 	if str(mv.k) == "pick":
 		_picked(p, str(mv.id))
 		return
-	picks = []
+	if p == 0:                       # what you hold up while they play stays up
+		picks = []
 	mode = ""
 	note_t = 0.0
 	thinking = false
@@ -836,6 +868,9 @@ func sheet(w: float, h: float, veil := 0.62) -> Array:
 	var p := Control.new()
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.draw.connect(func(): p.draw_rect(Rect2(Vector2.ZERO, p.size), Color(0.01, 0.015, 0.03, veil)))
+	p.gui_input.connect(func(e: InputEvent):       # a click beside the page puts it away
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and over_ == p and m != null and not m.over and not ended:
+			done_page())
 	var f := PanelContainer.new()
 	f.add_theme_stylebox_override("panel", Look.frame(TINT))
 	p.add_child(f)
@@ -1089,7 +1124,7 @@ func words() -> Array:
 	if note_t > 0.0:
 		return ["", note]
 	if m.turn == 1 and not m.over:
-		return ["%s's turn" % str(People.who(who).name).get_slice(" ", 0 if who != "halloran" else 1), "%d cards in hand" % m.hands[1].size()]
+		return ["%s's turn" % who_name(), "%d cards in hand" % m.hands[1].size()]
 	if m.over:
 		return ["Showdown", ""]
 	if mode == "dump":

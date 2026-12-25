@@ -25,7 +25,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_deal, test_pick, test_ships_take, test_fire, test_jettison, test_endgame, test_winner, test_abilities, test_cards, test_opponents, test_matches, test_tables, test_station, test_screen, test_lesson, test_album, test_finds, test_album_page]
+	return [test_deal, test_pick, test_ships_take, test_fire, test_jettison, test_endgame, test_winner, test_abilities, test_cards, test_opponents, test_matches, test_tables, test_station, test_screen, test_mouse, test_lesson, test_album, test_finds, test_album_page]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -569,6 +569,87 @@ func test_screen():
 	g.add_child(b)
 	ok(b.m == null and int(g.S.credits) == 50, "a match under the old rules is off, and your money back")
 	b.close()
+	g.S.broadside = g.broadside.store_default()
+
+func _mouse(b, at: Vector2, down = null, held := false):
+	var e: InputEventMouse
+	if down == null:
+		e = InputEventMouseMotion.new()
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT if held else 0
+	else:
+		e = InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	e.position = at
+	e.global_position = at
+	b.get_viewport().push_input(e, true)
+
+func _click(b, at: Vector2):
+	_mouse(b, at)
+	_mouse(b, at, true)
+	_mouse(b, at, false)
+
+## From one place to another, as a hand does it: in small steps.
+func _move(b, from: Vector2, to: Vector2, held := false):
+	for i in range(1, 41):
+		_mouse(b, from.lerp(to, i / 40.0), null, held)
+
+func test_mouse():
+	g.S.broadside = g.broadside.store_default()
+	var over := CanvasLayer.new()
+	over.layer = 120
+	g.add_child(over)
+	var b = CardTable.Board.new(g, null)
+	over.add_child(b)
+	b.over_.hide()                   # it is gone a frame later only
+	b._close_page()
+	b.m = match_([H + 5, C + 5, D + 9, S + 3, H + 1], [H + 8, C + 8, D + 8, S + 8, H + 2], [S, S + 1, S + 2, S + 4, C + 1, C + 2, C + 3])
+	b._seat()
+	b.layout()
+	b.wait = 0.0
+	b.place(true)
+	b._words()
+	var mid := func(c: Control) -> Vector2: return c.get_global_transform() * (c.size * 0.5)
+	var seven: Vector2 = mid.call(b.cards[H + 5])
+	var ship: Vector2 = mid.call(b.views[0][0])
+	_click(b, seven)
+	ok(b.picks == [H + 5], "a click holds a card up")
+	_move(b, seven, ship)
+	ok(b.cards.all(func(c): return not c.held) and b.picks == [H + 5], "it stays in your hand when the mouse moves on")
+	_click(b, mid.call(b.cards[C + 5]))
+	ok(b.picks == [H + 5, C + 5], "another of its rank goes with it")
+	_click(b, ship)
+	ok(b.m.log.size() == 1 and b.m.fleets[0][0].held.size() == 2, "a click on a ship plays them")
+	b.wait = 0.0
+	b.place(true)
+	ok(b.m.turn == 1, "their turn")
+	var nine: Vector2 = mid.call(b.cards[D + 9])
+	_click(b, nine)
+	ok(b.picks == [D + 9], "a card can be held up while they think")
+	_click(b, mid.call(b.views[0][1]))
+	ok(b.m.log.size() == 1 and b.over_ == null and b.note_t > 0.0, "but not played, and it says why")
+	b.go(b.m.plays(1)[0])
+	ok(b.picks == [D + 9], "it stays up when they have played")
+	b.wait = 0.0
+	b.place(true)
+	_mouse(b, nine, true)
+	_move(b, nine, nine + Vector2(0, -14.0 * b.k), true)
+	_mouse(b, nine + Vector2(0, -14.0 * b.k), false)
+	ok(b.picks.is_empty() and not b.cards[D + 9].held, "an unsteady click on it puts it down")
+	b.drag = {}
+	b.place(true)
+	var to: Vector2 = mid.call(b.views[0][1])
+	_mouse(b, nine, true)
+	_move(b, nine, to, true)
+	ok(b.cards[D + 9].held, "a card can be dragged")
+	_mouse(b, to, false)
+	ok(b.m.fleets[0][1].held.size() == 1 and b.cards.all(func(c): return not c.held), "onto a ship")
+	b.inspect(b.views[0][0])
+	_click(b, Vector2(6, 6))
+	ok(b.over_ == null, "a click beside a page puts it away")
+	b.close()
+	over.queue_free()
 	g.S.broadside = g.broadside.store_default()
 
 func test_lesson():
