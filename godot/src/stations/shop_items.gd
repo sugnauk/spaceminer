@@ -857,8 +857,8 @@ func info(item: Dictionary) -> Dictionary:
 			d.model = ""
 		"missions":
 			var illegal := str(item.key) == "illegal"
-			d.name = "Hidden sources" if illegal else "Contract board"
-			d.desc = "Illegal jobs: big pay, a crime stat if you're seen." if illegal else "Clear bandits, recover cargo, rescue crew, bounties."
+			d.name = "Black Market Contracts" if illegal else "Contract board"
+			d.desc = "Illegal jobs: big pay, a crimestat if you're seen." if illegal else "Clear bandits, recover cargo, rescue crew, bounties."
 			d.verb = "Browse"
 			d.model = "vx_sh_stash_table" if illegal else "vx_ch_table"
 			d.scale = -12.0

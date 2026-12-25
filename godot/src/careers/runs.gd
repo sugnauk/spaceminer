@@ -126,7 +126,7 @@ const RUNS := {
 		"call": "You don't know me. I listen. There's a voice in the Maelstrom that dead crews are answering, and it calls itself a king. I'd like it to stop. You'd be paid, of course.",
 		"take": "First, find where it comes from. Bring me a recording.",
 		"last": "I know that voice now. It was a man, once, before he climbed into a Vharr vat. Play him his own recording and see who still kneels.",
-		"end": "Silence. You've no idea how lovely that is. Come to the Back Room. I'll see they pay you properly.",
+		"end": "Silence. You've no idea how lovely that is. Look at the Black Market jobs. I'll see they pay you properly.",
 		"voice": {"quiet": "I was listening for you, and I heard nothing. That's praise.", "loud": "Oh, I heard that. So did he.", "alive": "A living voice out of that place. Rare. Useful.",
 			"letgo": "Interesting. I wonder who they'll call first.", "failed": "Static, then. We'll do without."},
 		"steps": [
@@ -272,7 +272,7 @@ const PERKS := {
 	"dax": "Dunne's gates are open to you: no gate tolls",
 	"tinman": "Kell's word: 8% off at stations the Clans run",
 	"vesna": "A Gulf Pact ship flies with you on bounties and convoys",
-	"king": "The Listener speaks for you: Back Room work pays 15% more",
+	"king": "The Listener speaks for you: Black Market work pays 15% more",
 	"keeper": "Guild rules: salvage contracts in space pay 15% more",
 	"malo": "Faulk's thumb on the scale: Clan stations pay 5% more for trade goods",
 	"vale": "A rounding error: 8% off at the free ports",

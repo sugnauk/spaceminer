@@ -278,6 +278,16 @@ func _leave(room):
 ## the picket first). Returns the derelict scene, or null.
 ## powered: throw a deserted station's breaker at once (site_power.gd), so
 ## suites about other things walk straight to the goal.
+## A guard still standing sees you at it (site_rob.gd).
+func _seen(room):
+	var e: Dictionary = room.enemies.filter(func(x): return not x.boss)[0]
+	var was := [e.dead, e.state]
+	e.dead = false
+	e.state = "fight"
+	room.SiteRob.step(room)
+	e.dead = was[0]
+	e.state = was[1]
+
 func _board(ty: String, seed_v := 4242, patch := {}, powered := true) -> Variant:
 	var gr = g.ground
 	if not gr.active().is_empty():
@@ -368,7 +378,8 @@ func test_foot_types():
 				room.near = {"kind": "objective"}
 				room.interact()
 				room.close_loot()
-				ok(room.alarm, "%s: taking the prize trips the alarm" % ty)
+				_seen(room)
+				ok(room.alarm, "%s: being seen with the prize trips the alarm" % ty)
 			"raid", "strike":
 				ok((room.objective.charges as Array).size() == 3, "%s: three relay cores to charge" % ty)
 				for c in room.objective.charges:
@@ -421,7 +432,8 @@ func test_foot_types():
 					if e.get("vip", false):
 						room.hurt_enemy(e, 99999.0, e.p)
 				room.check_objective()
-				ok(g.law.wanted(g.db.system_of(int(g.S.current))) > w0, "assassin: the kill puts a crimestat on you")
+				_seen(room)
+				ok(g.law.wanted(g.db.system_of(int(g.S.current))) > w0, "assassin: a kill somebody saw puts a crimestat on you")
 		_finish(room, "%s (layout %d)" % [ty, int(run[1])], "foot:" + ty)
 	if g.get("law") != null:
 		for si in range(g.db.systems.size()):
@@ -1247,7 +1259,7 @@ func test_contract_board():
 	b.free()
 	var br = CB.Board.new(g, null, "illegal")
 	g.add_child(br)
-	ok(br.head_title.text == "BACK ROOM" and br.jobs().all(func(e): return str(e.cat) == "backroom"), "the Back Room board shows only illegal work")
+	ok(br.head_title.text == "BLACK MARKET CONTRACTS" and br.jobs().all(func(e): return str(e.cat) == "backroom"), "the Back Room board shows only illegal work")
 	br.free()
 	g.set_touch(true)
 	var bt = CB.Board.new(g, null, "legal")
@@ -1259,8 +1271,8 @@ func test_contract_board():
 	g.set_touch(was_touch)
 
 ## v0.93 Gallows Rock: the outlaw port in Ember Verge (until the galaxy remap
-## tags a system with outlaw_port). Back Room work is posted only there; the
-## lawful stations lose their Back Room.
+## tags a system with outlaw_port). Black Market Contracts are posted
+## everywhere, its prizes only there; lawful stations have no Back Room.
 func test_outlaw_port():
 	var u = g.universe
 	var ex = g.exchange
@@ -1273,7 +1285,7 @@ func test_outlaw_port():
 	ok(ex.den_port(0).is_empty() and not ex.ports(0).any(func(p): return str(p.kind) == "den"), "no outlaw port at Kepler Reach")
 	g.ground.st().done = 5      # the fixer deals with you
 	var ca = g.contracts_app
-	ok(not ca.entries().any(func(e): return str(e.cat) == "backroom" and not e.active), "no Back Room offers away from Gallows Rock")
+	ok(ca.entries().any(func(e): return str(e.cat) == "backroom" and not e.active), "Black Market Contracts are posted everywhere")
 	g.S.current = wi
 	var dp: Dictionary = ex.den_port(wi)
 	ok(not dp.is_empty() and ex.ports(wi).any(func(p): return str(p.kind) == "den"), "Gallows Rock is a port in Ember Verge's space")

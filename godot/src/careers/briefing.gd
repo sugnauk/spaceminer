@@ -511,7 +511,7 @@ func on_fail(o: Dictionary, why: String):
 ## m.vip_min (the engineer's), m.left (hostiles still standing).
 const FOOT_POOLS := {
 	"clear": ["fast", "unhurt"], "rescue": ["fast", "unhurt", "sweep"], "bounty": ["unhurt", "sweep", "fast"],
-	"core": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
+	"core": ["fast", "unhurt"], "rob": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
 	"strike": ["fast", "unhurt"], "defend": ["unhurt"], "hostage": ["fast", "unhurt", "sweep"],
 	"escort": ["vip", "unhurt"], "assassin": ["fast", "unhurt"],
 	"hulk": ["fast", "unhurt"], "refinery": ["fast", "unhurt"], "nest": ["fast", "unhurt"],
@@ -605,7 +605,7 @@ func foot_complete(m: Dictionary) -> float:
 	elif st == "missed":
 		lines.append("✗ Bonus missed: " + bt)
 	if g.get("goals") != null and not bool(m.get("tutorial", false)):
-		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": "Back Room" if bool(m.get("illegal", false)) else "Contract Hub",
+		g.goals.push_card({"kind": "debrief", "title": str(m.get("name", "Contract")), "from": "Black Market" if bool(m.get("illegal", false)) else "Contract Hub",
 			"credits": g.dilemmas.pay(m), "bonus": extra, "lines": lines,
 			"thanks": THANKS[absi(str(m.get("id", "")).hash()) % THANKS.size()]})
 	return extra
@@ -615,4 +615,4 @@ func foot_fail(m: Dictionary, why: String):
 	if g.get("goals") == null:
 		return
 	g.goals.push_card({"kind": "failed", "title": str(m.get("name", "Contract")),
-		"from": "Back Room" if bool(m.get("illegal", false)) else "Contract Hub", "why": why})
+		"from": "Black Market" if bool(m.get("illegal", false)) else "Contract Hub", "why": why})

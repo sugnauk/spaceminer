@@ -123,6 +123,8 @@ var contraband
 var merchant
 var plots
 var salvage
+var bmarket                 # Black Market Contracts and what there is to steal (src/careers/blackmarket.gd)
+var watch                   # the satellite ring and customs cutters (src/flight/watch.gd)
 var junk                    # satellites and orbital debris to salvage (src/careers/orbit_junk.gd)
 var explore
 var merc
@@ -472,6 +474,10 @@ func _ready():
 	contraband = Contraband.new(self)
 	stores.register(contraband)
 	contraband.connect_bus()
+	bmarket = load("res://src/careers/blackmarket.gd").new(self)
+	stores.register(bmarket)
+	bmarket.connect_bus()
+	watch = load("res://src/flight/watch.gd").new(self)
 	special = load("res://src/careers/special_cargo.gd").new(self)
 	refinery = load("res://src/careers/refinery.gd").new(self)
 	stores.register(refinery)
@@ -1731,6 +1737,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	law.step(dt, fuel.at_station())
 	contraband.step(dt, fuel.at_station())
 	smuggling.step(dt)
+	watch.step(dt)
 	merchant.step(dt)
 	special.step(dt)
 	refinery.step(dt)

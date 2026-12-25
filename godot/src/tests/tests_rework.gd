@@ -1519,7 +1519,7 @@ func test_contraband():
 	var cb = g.contraband
 	var u = g.universe
 	ok(cb.add("starsalt", 10) == 10 and cb.count("hold") == 10 and cb.count("hidden") == 0, "goods go in the open hold without a compartment")
-	ok(cb.add("driftmoss", 100) == cb.HOLD - 10, "the smuggler's hold has a limit")
+	ok(cb.add("driftmoss", 900) == maxi(cb.HOLD, int(g.ship.st.cap)) - 10, "the smuggler's hold has a limit")
 	cb.st().hold = {}
 	g.S.credits = 100000.0
 	ok(cb.buy_compartment() and cb.compartment_cap() == 10, "a shielded compartment can be fitted")
@@ -2480,9 +2480,10 @@ func test_stamina(room):
 func test_ground():
 	var gr = g.ground
 	gr.st().done = 0
+	g.S.erase("bmarket")
 	gr.abandon()
 	ok(gr.offers("legal").size() >= 3, "the contract hub has offers")
-	ok(gr.hidden_lock() != "", "the back room wants a known face first")
+	ok(gr.hidden_lock() != "", "the Black Market wants a known face first")
 	var m: Dictionary = t.wreck_job()
 	m.tier = 1      # Easy: the starter ship can take it
 	m.type = "clear"
@@ -2561,7 +2562,9 @@ func test_ground():
 	room.update_near()
 	room.interact()
 	ok(g.scenes.mode == "" and gr.active().is_empty() and float(g.S.credits) > before, "leaving by the airlock pays the contract")
-	ok(gr.hidden_lock() == "", "a finished job opens the back room")
+	ok(g.bmarket.left() == 2, "a finished job is one of the three that open the Black Market")
+	gr.st().done = 3
+	ok(gr.hidden_lock() == "", "three open it")
 	# an illegal job: steal a core, get a crimestat, die, prison
 	var im: Dictionary = t.wreck_job("illegal")
 	im.tier = 1      # Easy: the starter ship can take it
@@ -2569,7 +2572,7 @@ func test_ground():
 	im.tier = 1
 	im.wi = int(g.S.current)
 	im.tier = 1          # v0.60 bands: an outer system posts Standard work and up
-	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the back room offers illegal jobs")
+	ok(bool(im.illegal) and float(im.reward) > 0.0 and gr.accept(str(im.id)), "the Black Market offers illegal jobs")
 	ok(gr.board(), "boarding a guarded facility")
 	room = g.scenes.mode_node
 	if room == null:
@@ -6120,9 +6123,9 @@ func test_wristlink():
 	if not offers.is_empty():
 		offers[0].tier = 1      # offers can roll a tier above yours (locked)
 	ok(not offers.is_empty() and g.ground.accept(str(offers[0].id)), "and you can take one from deep space")
-	g.ground.st().done = maxi(1, int(g.ground.st().done))
+	g.ground.st().done = maxi(3, int(g.ground.st().done))
 	wl.open("illegal")
-	ok(g.ui.tab == "c_backroom" and g.ui.body.get_child_count() > 1, "the back room tab")
+	ok(g.ui.tab == "c_backroom" and g.ui.body.get_child_count() > 1, "the Black Market tab")
 	wl.open("inventory")
 	ok(g.ui.tab == "inventory" and g.ui.body.get_child_count() > 0, "the inventory tab")
 	wl.toggle()
@@ -9858,7 +9861,7 @@ func test_hub_apps():
 	for e in ca.entries():
 		cats[e.cat] = true
 	ok(cats.has("onfoot") and cats.has("cargo") and cats.has("combat") and not cats.has("racing"), "the Contracts list mixes space, on-foot, cargo and merc work %s" % str(cats.keys()))
-	ok(not cats.has("backroom") or g.ground.hidden_lock() == "", "Back Room jobs stay hidden until it deals with you")
+	ok(not cats.has("backroom") or g.ground.hidden_lock() == "", "Black Market jobs stay hidden until it deals with you")
 	for o in g.ground.offers("legal"):
 		o.tier = 1      # offers can roll a tier above yours (locked)
 	var onfoot: Array = ca.filtered("c_onfoot")
