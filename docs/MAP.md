@@ -215,6 +215,14 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `tools/content_kin.py` (the two stories that make you Kin), missions `careers/kin_jobs.gd`
 - `godot/tools/fermata_shot.gd` (stills in the game), `home_ship_sheet.gd` (the model alone, without an import)
 
+## Festivals (test group: festivals)
+
+- `godot/src/stations/festivals.gd` → `festivals` (Song Night and The Bloom: the calendar, how big one grows, thanks, calls, what the station says)
+- `stations/festival_deck.gd` (what goes up on the deck and its light), `festival_play.gd` (the choir's song on the steps, the pollen, the lanterns, the host), `festival_panel.gd` (the host's and the stalls' pages)
+- `careers/festival_jobs.gd` → `fjobs` (guests, things adrift, lights on the lane, guarding arrivals, and the lit dock lane in space)
+- `art/voxel/pipeline/festivals.py` (stage, tree, flower, stalls, lanterns, souvenirs); the dishes are in `food_regions.py`
+- `godot/tools/fest_shot.gd` (stills in the game)
+
 ## `core/` (test groups: core, rework)
 
 - bus
