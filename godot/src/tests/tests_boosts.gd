@@ -482,12 +482,12 @@ func test_station_specials():
 	ok(wrong.is_empty() and names.size() == K.ITEMS.size(), "no other shop has one, and all %d are different" % names.size())
 	var parts: Array = K.ITEMS.keys().filter(func(k): return not ResourceLoader.exists("res://assets/voxel/%s%s.png" % [K.MODEL, k]) or (K.ITEMS[k].has("part") and not ResourceLoader.exists("res://assets/voxel/%s%s_m.png" % [K.MODEL, k])))
 	ok(parts.is_empty(), "every special and its moving part is drawn")
-	# its painted banner hangs in every station, and says which shop
+	# its board hangs in every station, and says which shop
 	var bare: Array = []
 	for si in range(g.db.systems.size()):
 		var key := str(g.db.systems[si].key)
-		if not ResourceLoader.exists("res://assets/posters/%s.webp" % key):
-			bare.append(key + " (not painted)")
+		if not ResourceLoader.exists("res://assets/voxel/vx_as_relief_keep_%s.png" % key):
+			bare.append(key + " (no board)")
 			continue
 		var w: int = g.db.capital_planet(si)
 		g.S.current = w

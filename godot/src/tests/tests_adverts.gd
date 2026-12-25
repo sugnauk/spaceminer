@@ -31,7 +31,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_advert_pictures, test_advert_frames, test_advert_news, test_advert_city, test_advert_giants, test_advert_station, test_aftermath]
+	return [test_advert_pictures, test_advert_boards, test_advert_frames, test_advert_news, test_advert_city, test_advert_giants, test_advert_station, test_aftermath]
 
 ## Everything on sale has a picture, everyone who campaigns a face or a crest.
 func test_advert_pictures():
@@ -69,6 +69,25 @@ func test_advert_pictures():
 			if Adverts.lines_of(n[0], Adverts.CAPS[-1], Adverts.size_of("poster").x - 6).is_empty():
 				long.append(n[0])
 	ok(long.is_empty(), "every notice fits its smallest sheet %s" % str(long))
+
+## Whatever hangs has its board, in neon for the cities and in blocks for
+## everywhere else, and none is shown smaller than the game's own blocks allow.
+func test_advert_boards():
+	var bad: Array = []
+	for look in [{"city": true}, {"city": true, "outpost": true}, {}]:
+		var p = Picks.new(g, 5, look.merged({"shops": [{"zone": "cafe", "name": "LONG HAUL ROASTERS", "p": Vector2(900, 0)}]}))
+		var sort: String = "tube_" if look.get("city", false) and not look.get("outpost", false) else "relief_"
+		for n in p.arts + p.vote_arts + ["shop_cafe"]:
+			var b: String = p.look(n)
+			if not b.begins_with(sort) or not ResourceLoader.exists("res://assets/voxel/vx_as_%s.png" % b):
+				if not (str(n).begins_with("after_") or str(n).begins_with("spoiled_")):
+					bad.append(b if b != "" else n)
+		var a: Dictionary = p.art(Vector2.ZERO, "shop", Vector2(122, 170))
+		if a.is_empty() or not a.board or float(a.wide) < Banners.natural(p.look(a.n)) * Picks.LEAST:
+			bad.append(a)
+		if p.art(Vector2.ZERO, "goods", Vector2(60, 33)).get("board", false):
+			bad.append("too small a wall")
+	ok(bad.is_empty(), "every advert has its board for a city and for elsewhere %s" % str(bad))
 
 ## Each frame takes each kind of sheet, and the picture lands on it.
 func test_advert_frames():
@@ -152,7 +171,7 @@ func test_advert_giants():
 				bad.append([s.name, o])
 		else:
 			for n in o.pics:
-				if Banners.picture(n) == null or Banners.height(n, o.wide) > how.room.y + 0.5 or o.wide > how.room.x + 0.5:
+				if not Banners.board(n) or Banners.height(n, o.wide) > how.room.y + 0.5 or o.wide > how.room.x + 0.5:
 					bad.append([s.name, n])
 		if not seen.has(fk):
 			seen[fk] = s
