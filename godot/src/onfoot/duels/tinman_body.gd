@@ -159,12 +159,13 @@ static func draw(v, o: Dictionary):
 	if not lost.has("gun"):
 		put.call("gun", o.ha_l, Limbs.aim(o.gd), Vector3(-0.2, 0, 2.6), (o.ha_l as Vector3) + (o.gd as Vector3) * 5.0 * VOX)
 	for x in o.get("more", []):
-		all.append([v.near(x[5]), x[0], x[1], x[2], x[3], x[4]])
+		all.append([v.near(x[5]), x[0], x[1], x[2], x[3], x[4], x[6] if x.size() > 6 else x[0]])
 	all.sort_custom(func(a, b): return a[0] < b[0])
 	var low: float = o.get("ground", -INF)
+	var gold: Dictionary = o.get("gold", {})      # duel.gd glows()
 	for i in range(all.size()):
 		var a: Array = all[i]
-		v.put_limb(N + a[1], a[2], a[3], a[4], a[5] if a.size() > 5 else 1.0, fl, float(o.order) + i * 0.02, low)
+		v.put_limb(N + a[1], a[2], a[3], a[4], a[5] if a.size() > 5 else 1.0, fl, float(o.order) + i * 0.02, low, INF, 0.0, [], [], Limbs.gold_of(gold, a[6] if a.size() > 6 else a[1]))
 	# what burns in him
 	var f := fire(o)
 	var on: float = o.get("glow", 0.5)

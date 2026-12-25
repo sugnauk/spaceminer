@@ -642,6 +642,36 @@ func shown(a: Dictionary) -> bool:
 func showing() -> Array:
 	return aims.filter(func(a): return shown(a) and not a.x.get("lure", false))
 
+## How strongly the target k glows, 0..1: a pulse that quickens as it wears
+## down, and white for a moment when a shot of yours meets it.
+func glow(k: String) -> float:
+	for a in showing():
+		if str(a.k) == k:
+			var worn := 1.0 - float(a.left) / float(a.hp)
+			return maxf(0.62 + 0.14 * sin(float(s.t) * lerpf(6.0, 17.0, worn)), 1.0 - float(a.lit) / 0.12)
+	return 0.0
+
+## What of theirs glows just now: {the start of a part's name: how strongly}.
+## Their script says which parts a target is (GLOWS); a row "stagger" is where
+## to put the damage while they are down.
+func glows() -> Dictionary:
+	var out := {}
+	if not learn or ph != "fight":
+		return out
+	for a in showing():
+		for n in b.GLOWS.get(str(a.k), []):
+			out[n] = glow(str(a.k))
+	var also := "stagger" if str(opened.get("k", "")) == "stagger" else str(b.showing())
+	for n in b.GLOWS.get(also, []) if also != "" else []:
+		out[n] = 0.42 + 0.12 * sin(float(s.t) * 9.0)
+	return out
+
+## The light that comes off them, so the floor and their own body show it too.
+func shine(v):
+	for a in showing():
+		var w: Vector3 = b.spot_of(str(a.k))
+		v.add_light(Vector2(w.x, w.y + 6.0), w.z, 46.0, GOLD, 0.6 * glow(str(a.k)))
+
 ## Places on the floor to help a thumb aim at (ui/touch.gd).
 func lures() -> Array:
 	var out: Array = []
@@ -985,6 +1015,7 @@ func draw(v):
 		s.SiteRun.draw_asleep(s, v, e, 0.0, Color(0, 0, 0, 1))
 	else:
 		b.draw(v)
+	shine(v)
 	var k := shut()
 	if k > 0.0:
 		for q in gates:
@@ -1013,15 +1044,13 @@ func _fx(ci: CanvasItem, tan_v: float):
 			var c := ahead() + Vector2.from_angle(yaw) * float(h.get("d", 0.0))
 			fan(ci, c, float(h.r), yaw + float(h.a[0]) if h.has("a") else 0.0, yaw + float(h.a[1]) if h.has("a") else TAU, u)
 	b.draw_fx(ci, tan_v)
-	if ph == "fight":
+	if ph == "fight" and not learn:           # the redone ones glow instead: glows()
 		var spot := str(opened.get("spot", "")) if not opened.is_empty() else str(b.showing())
 		if spot != "":
 			for w: Vector3 in b.spots():
 				var q := Vector2(w.x, w.y - w.z * tan_v)
 				var r := 11.0 + 1.6 * sin(float(s.t) * 9.0)
 				var sq := 1.0 / maxf(0.2, cos(atan(tan_v)))
-				if learn and not opened.is_empty() and str(opened.k) != "stagger":
-					continue
 				for i in range(4):
 					var a := PI * 0.25 + PI * 0.5 * i + float(s.t) * 0.8
 					var pts := PackedVector2Array()
@@ -1030,25 +1059,6 @@ func _fx(ci: CanvasItem, tan_v: float):
 						pts.append(q + Vector2(o.x, o.y * sq))
 					ci.draw_polyline(pts, Color(0.1, 0.05, 0.0, 0.7), 3.0)
 					ci.draw_polyline(pts, Color(GOLD, 1.0), 1.8)
-
-	if ph == "fight":
-		_draw_aims(ci, tan_v)
-
-## A gold ring round each target you can shoot, that empties as it gives.
-func _draw_aims(ci: CanvasItem, tan_v: float):
-	for a in showing():
-		var w: Vector3 = b.spot_of(str(a.k))
-		var q := Vector2(w.x, w.y - w.z * tan_v)
-		var hit := clampf(1.0 - float(a.lit) / 0.15, 0.0, 1.0)
-		var r := float(a.x.get("size", 13.0)) + 1.2 * sin(float(s.t) * 8.0) + 3.0 * hit
-		var sq := 1.0 / maxf(0.2, cos(atan(tan_v)))
-		var whole := PackedVector2Array()
-		for i in range(33):
-			var o := Vector2.from_angle(-PI * 0.5 + TAU * i / 32.0) * r
-			whole.append(q + Vector2(o.x, o.y * sq))
-		var n := clampi(int(ceil(32.0 * float(a.left) / float(a.hp))), 2, 32)
-		ci.draw_polyline(whole, Color(0.08, 0.04, 0.0, 0.75), 5.0)
-		ci.draw_polyline(whole.slice(0, n + 1), GOLD.lerp(Color.WHITE, hit), 2.8)
 
 ## A faint patch that fills as the blow comes.
 static func fan(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, u: float):

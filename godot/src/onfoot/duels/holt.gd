@@ -125,6 +125,7 @@ const OPENS := {
 	"dazzled": {"t": 3.5, "spot": "any", "pose": "stun"},       # shot with her hands on the dial
 	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const GLOWS := {"arm": ["fore_r", "fist_r", "cutlass"], "stagger": ["torso"]}      # which of its parts each target is (duel.gd glows())
 const TARGETS := [
 	[{"k": "arm", "hp": 0.09, "in": BLADE_IN, "open": ["reload", "stuck", "dazzled"]}],
 	[{"k": "gun_a", "hp": 0.05, "own": true, "world": true, "r": 18.0}, {"k": "gun_b", "hp": 0.05, "own": true, "world": true, "r": 18.0}],
@@ -274,9 +275,12 @@ func aim_set(n: int) -> Array:
 			return TARGETS[0]
 	return TARGETS[n]
 
+func dial_at() -> Vector2:
+	return centre + Vector2(18.0, 26.0)
+
 func spot_of(k: String) -> Vector3:
 	if k == "dial":
-		return Vector3(centre.x + 12.0, centre.y + 12.0, 26.0)
+		return Vector3(dial_at().x, dial_at().y, 18.0)
 	if k.begins_with("gun"):
 		var u: Dictionary = guns[pair[int(k == "gun_b")]]
 		var p: Vector2 = (u.p as Vector2) + (Vector2(0, 14) if int(pair[int(k == "gun_b")]) < 3 else Vector2(12, 0))
@@ -519,9 +523,12 @@ func draw_more(v):
 				s.acts.smoke((u.p as Vector2) + Vector2(0, 6), 16.0, 0.9)
 			continue
 		var hot: bool = float(u.hot) > 0.0
-		v.put("vx_holt_turret_1" if hot else "vx_holt_turret_0", u.p, float(u.a), 1.0, none, 6.0, (u.p as Vector2).y + 4.0)
+		var kg := 0.0 if not pair.has(i) or d.phase != 1 else float(d.glow("gun_a" if pair[0] == i else "gun_b"))
+		v.put("vx_holt_turret_1" if hot else "vx_holt_turret_0", u.p, float(u.a), 1.0, v.gold(kg), 6.0, (u.p as Vector2).y + 4.0)
 		if hot:
 			v.add_light((u.p as Vector2) + Vector2.from_angle(float(u.a)) * 24.0, 24.0, 70.0, Color(1.0, 0.4, 0.25), 1.6)
+	if d.ph != "wait":                       # the dial that turns the Light, on its stand by the case
+		v.put("vx_holt_dial", dial_at(), PI * 0.40, 1.0, v.gold(d.glow("dial")), 0.0, dial_at().y + 4.0)
 	for bl in blocks:
 		if bl.up and float(bl.t) < 0.2:
 			var up := clampf(float(bl.t) / 0.2, 0.0, 1.0)

@@ -458,6 +458,15 @@ def chute(broken=False):
     return worn(m, 58)
 
 
+def core():
+    """The fire in his chest, a bank of coals in the open door. Pivot: its foot."""
+    m = Model(12, 13, 15)
+    m.ellipsoid((0, 0, 5.4), (2.8, 3.9, 4.8), "furnace")
+    m.ellipsoid((1.6, 1.2, 7.0), (1.8, 1.8, 2.4), "tn_edge")
+    m.ellipsoid((1.8, -1.6, 4.0), (1.6, 1.6, 2.0), "tn_edge")
+    return m
+
+
 def bellow():
     """One lung: ribbed hide between two boards. Pivot: the middle of its foot."""
     m = Model(14, 12, 18)
@@ -543,7 +552,7 @@ def scrap(k):
     return worn(m, 80 + k)
 
 
-PARTS = {"door": door, "leaf": leaf, "chute": chute, "chute_x": lambda: chute(True), "bellow": bellow, "hips": hips, "head": head, "pad": pad, "pad_x": lambda: pad(True), "arm": arm, "fore": fore, "fist": fist,
+PARTS = {"core": core, "door": door, "leaf": leaf, "chute": chute, "chute_x": lambda: chute(True), "bellow": bellow, "hips": hips, "head": head, "pad": pad, "pad_x": lambda: pad(True), "arm": arm, "fore": fore, "fist": fist,
          "thigh": thigh, "shin": shin, "foot": foot, "gun": gun, "pillar": pillar, "pillar_x": lambda: pillar(True),
          "channel": channel, "channel_end": lambda: channel(True), "mouth": mouth, "shutter": shutter, "ladle": ladle, "anvil": anvil, "glob": glob}
 for _k in range(3):

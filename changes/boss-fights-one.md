@@ -1,7 +1,7 @@
 bump: minor
 - Six boss fights are rebuilt: Ivy Sorrow, the Tinman, Admiral Holt, Forgemistress Kell, Thornmother and the Crownless King.
 - Their attacks are no longer drawn on the floor beforehand. Watch how they wind up; dust and cracks then show exactly how far the blow reached.
-- Gold rings mark what to shoot on them during their attacks. Break them all and the boss staggers and takes far more damage.
+- During their attacks the part to shoot glows gold: an arm, a weapon, a tank, a furnace door. Break every one and the boss staggers and takes far more damage.
 - Ivy comes up out of the open grave nearest you. Stand at a grave to fill it in; leave her only one and she has to climb out.
 - The Tinman runs on fire: get his hammer to smash his coal chutes, burst his bellows, then shut the furnace doors on him.
 - Holt's wall guns can be shot to pieces and stay that way, Kell has vents on her back, and rolling under Thornmother's leap brings her down.

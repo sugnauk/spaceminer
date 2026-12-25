@@ -132,6 +132,7 @@ const OPENS := {
 	"melt": {"t": 3.5, "spot": "any", "pose": "melt"},        # white hot and on one knee
 	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const GLOWS := {"bellow_l": ["bellow_l"], "bellow_r": ["bellow_r"], "fire": ["core"], "stagger": ["core"]}      # which of its parts each target is (duel.gd glows())
 const TARGETS := [
 	[{"k": "chute_l", "hp": 0.06, "own": true, "world": true, "lure": true}, {"k": "chute_r", "hp": 0.06, "own": true, "world": true, "lure": true}],
 	[{"k": "bellow_l", "hp": 0.07, "in": BELLOWS_IN, "open": OPEN_ALL}, {"k": "bellow_r", "hp": 0.07, "in": BELLOWS_IN, "open": OPEN_ALL}],
@@ -911,13 +912,14 @@ func draw(v):
 		v.add_light(stand[0][1] + Vector2(0, 30), 26.0, 190.0, HOT, (1.5 + 0.2 * sin(tt * 7.0)) * wide)
 		for i in range(2):
 			var sd := -1.0 if i == 0 else 1.0
-			var a: float = lerpf(1.95, 0.0, float(shut[i])) * sd
+			var a: float = lerpf(2.45, 0.0, float(shut[i])) * sd
 			var hinge := Vector3(furnace.x + sd * 21.0, furnace.y - 2.0, 4.5)
 			if not feed.is_empty() and feed.k == "stoke" and feed.got and not barred[i]:
 				a += 0.06 * sin(tt * 31.0 + i) * sd
 			# closed, a leaf runs from its hinge to the middle, its face to the room
 			var bx := Vector3(-sd * cos(a), sin(absf(a)), 0.0)
-			v.put_limb("vx_tin_leaf", hinge, Basis(bx, Vector3(0, 0, 1).cross(bx), Vector3(0, 0, 1)), Vector3.ZERO, 1.0, 0.0, furnace.y + 1.0 + 12.0 * sin(absf(a)), 0.0)
+			var lit: float = d.glow("door_l" if i == 0 else "door_r")      # he holds them open from behind: in front of him
+			v.put_limb("vx_tin_leaf", hinge, Basis(bx, Vector3(0, 0, 1).cross(bx), Vector3(0, 0, 1)), Vector3.ZERO, 1.0, 0.0, (d.at.y + 3.0) if lit > 0.0 else furnace.y + 1.0 + 12.0 * sin(absf(a)), 0.0, INF, 0.0, [], [], lit)
 		if not feed.is_empty() and feed.got and feed.k == "stoke":
 			var u := clampf((float(feed.t) - FEED_T + FEED_OUT) / FEED_OUT, 0.0, 1.0)
 			v.add_light(furnace + Vector2(0, 24), 30.0, 160.0 + 140.0 * u, HOT.lerp(WHITE, u), 1.5 + 2.5 * u)
@@ -977,8 +979,13 @@ func draw(v):
 		if d.phase == 0 or not x.is_empty() and float(x.left) > 0.0 or d.phase == 1 and x.is_empty():
 			var w := _bellow(i)
 			var tilt := (o.chest as Basis) * Basis(Vector3(1, 0, 0), 0.22 if i == 0 else -0.22)
-			more.append(["bellow", w, tilt, Vector3.ZERO, 0.82 + 0.42 * float(puff[i]), w + tilt.z * 8.0])
-	o.merge({"more": more, "heat": 0 if cold else d.phase, "lost": lost, "flash": 0.0 if gone >= 0.0 else 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
+			more.append(["bellow", w, tilt, Vector3.ZERO, 0.82 + 0.42 * float(puff[i]), w + tilt.z * 8.0, "bellow_l" if i == 0 else "bellow_r"])
+	var gold: Dictionary = d.glows()
+	if gold.has("core"):             # the fire itself, in the open door
+		var ch: Basis = o.chest
+		var f := (o.waist as Vector3) + ch * Vector3(6.4, 0, 4.0) * VOX
+		more.append(["core", f, ch, Vector3.ZERO, 1.0, f + ch.x * 9.0])
+	o.merge({"more": more, "gold": gold, "heat": 0 if cold else d.phase, "lost": lost, "flash": 0.0 if gone >= 0.0 else 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
 		"toes": [y0 - 0.2, y0 + 0.2], "glow": glow}, true)
 	Body.draw(v, o)
 	_hot_air(v, tt)

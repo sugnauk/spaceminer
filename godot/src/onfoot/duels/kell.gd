@@ -125,6 +125,7 @@ const OPENS := {
 	"skid": {"t": 3.5, "spot": "back", "pose": "skid"},         # past you, her back to you, and she has to turn it all round
 	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const GLOWS := {"claw": ["claw"], "yoke": ["hammer"], "vent_l": ["vent_l"], "vent_r": ["vent_r"], "stagger": ["torso"]}      # which of its parts each target is (duel.gd glows())
 const TARGETS := [
 	[{"k": "claw", "hp": 0.05, "in": CLAW_IN, "open": OPEN_ALL}, {"k": "yoke", "hp": 0.05, "in": YOKE_IN, "open": OPEN_ALL}],
 	[{"k": "vent_l", "size": 10.0, "hp": 0.05, "in": BACK_IN, "open": OPEN_ALL}, {"k": "vent_r", "size": 10.0, "hp": 0.05, "in": BACK_IN, "open": OPEN_ALL}],
@@ -540,6 +541,12 @@ func parts() -> Array:
 	var hot := 1 if d.phase >= 1 and after == "" else 0
 	var out: Array = [["vx_kell_hammer_%d" % hot, o.ha_r, Limbs.aim(hd, up), Vector3(0, 0, 10.0), 0.5, (o.ha_r as Vector3) + hd * 14.0 * VOX],
 		["vx_kell_claw_%d" % int(float(o.q.open) > 0.4), o.ha_l, Limbs.aim(gd_, up2), Vector3(-2.0, 0, 13.0), 0.5, (o.ha_l as Vector3) + gd_ * 8.0 * VOX]]
+	for sd in [-1.0, 1.0]:                     # the steam vents on her back, till they burst
+		var k := "vent_r" if sd > 0.0 else "vent_l"
+		var a: Dictionary = d.aim_of(k)
+		if a.is_empty() or float(a.left) > 0.0:
+			var at_ := Body.on_chest(o, Vector3(-11.0, 10.0 * sd, 14.0))
+			out.append(["vx_kell_" + k, at_, o.chest, Vector3.ZERO, 0.8, Body.on_chest(o, Vector3(-11.0, 10.0 * sd, 20.0))])
 	if d.mv == "toss" and float(o.q.open) < 0.4:
 		out.append(["vx_kell_ingot", (o.ha_l as Vector3) + gd_ * 15.0 * VOX, Limbs.aim(gd_, up2), Vector3(0, 0, 3.0), 0.4, (o.ha_l as Vector3) + gd_ * 15.0 * VOX])
 	return out

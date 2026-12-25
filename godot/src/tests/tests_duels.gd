@@ -385,6 +385,10 @@ func test_duel_rules():
 				bad.append("%s is short" % k)
 		if float(bo.OPENS.stagger.t) < 5.0 or bo.AGAIN.size() < 2:
 			bad.append("stagger or lines")
+		for list in bo.TARGETS:                # the part itself glows: every target on them has one
+			for x in list:
+				if not x.get("world", false) and (bo.GLOWS.get(x.k, []) as Array).is_empty():
+					bad.append("nothing glows for %s" % x.k)
 		for ph in range(3):
 			if not bo.SEQS[ph].any(func(q): return q.get("reach", false)):
 				bad.append("nothing reaches in %d" % ph)

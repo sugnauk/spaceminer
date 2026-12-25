@@ -123,6 +123,7 @@ const OPENS := {
 	"burst": {"t": 3.5, "spot": "any", "pose": "burst"},      # shot in the maw: it went off in his arm
 	"stagger": {"t": 5.0, "spot": "any", "pose": "burst"},
 }
+const GLOWS := {"blade": ["sword"], "maw": ["maw", "fore_l", "fist_l"], "crown": ["head"], "front": ["maw", "fore_l", "fist_l"], "stagger": ["torso"]}      # which of its parts each target is (duel.gd glows())
 const TARGETS := [
 	[{"k": "blade", "hp": 0.09, "in": BLADE_IN, "open": OPEN_ALL}],
 	[{"k": "maw", "hp": 0.045, "in": {"pull": [0.42, 1.78]}, "open": OPEN_ALL}, {"k": "crown", "hp": 0.045, "in": CROWN_IN, "open": OPEN_ALL}],

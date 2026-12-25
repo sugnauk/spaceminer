@@ -512,6 +512,7 @@ void fragment() {
 	bool casting = vcol.g > 0.994 && vcol.g < 0.998;
 	bool atlas = vcol.g > 0.8;
 	bool limb = atlas && vcol.g < 0.816;
+	bool gold = limb ? vcol.g < 0.807 : (vcol.g > 0.983 && vcol.g < 0.989);      // voxel.gd GOLD_LIMB, GOLD_PUT
 	bool cloth = atlas && !limb && vcol.g < 0.88;
 	bool person = atlas && !limb && (cloth ? vcol.g > 0.84 : vcol.g < 0.98);
 	int crow = 0;                               // cloth: its row in the table
@@ -558,6 +559,11 @@ void fragment() {
 	float melt = 0.0;
 	if (energy >= 0) {
 		melt = flash;
+		flash = 0.0;
+	}
+	float lit_gold = 0.0;                       // a part to shoot at: it glows, and goes white as it is hit
+	if (gold) {
+		lit_gold = flash;
 		flash = 0.0;
 	}
 	int depth = limb ? ldepth : int(zmax + 0.5);
@@ -1094,6 +1100,11 @@ void fragment() {
 		}
 	}
 	col = mix(col, vec3(1.0, 0.75, 0.45), liquid_bake == 1 && alpha < 0.999 ? 0.0 : flash * 0.6);
+	if (lit_gold > 0.0) {
+		float form = clamp(dot(col, vec3(0.35, 0.5, 0.15)) * 1.6, 0.0, 1.0);          // its own light and dark still show its shape
+		col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
+		col = mix(col, vec3(1.0), smoothstep(0.8, 1.0, lit_gold) * 0.8);
+	}
 	if (xray_k > 0.0) {
 		vec2 rpx = room_lights ? rp : room_pos + mat2(dFdx(room_pos), dFdy(room_pos)) * (Ji * (hp - p0));
 		// on screen: this pixel against the player's middle, squashed like the view

@@ -125,6 +125,7 @@ const OPENS := {
 	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 	"spill": {"t": 3.5, "spot": "any", "pose": "stun"},         # shot while she drank: it all comes out
 }
+const GLOWS := {"drum": ["tank", "gun"], "mask": ["head"], "stagger": ["torso"]}      # which of its parts each target is (duel.gd glows())
 const TARGETS := [
 	[{"k": "drum", "hp": 0.10, "in": {"dig": [0.25, 9.0], "stab": [0.5, 9.0], "leech": [0.4, 9.0]}, "open": ["stuck", "winded", "gorged", "climb"]}],
 	[{"k": "drum", "hp": 0.12, "own": true, "size": 15.0}],

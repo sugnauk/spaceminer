@@ -111,6 +111,7 @@ const OPENS := {
 	"yelp": {"t": 3.5, "spot": "any", "pose": "yelp"},           # she leapt, and you went under her
 	"stagger": {"t": 5.0, "spot": "any", "pose": "yelp"},
 }
+const GLOWS := {"gun": ["gun"], "hand": ["claws", "fist_l"], "back": ["tank"], "stagger": ["torso"]}      # which of its parts each target is (duel.gd glows())
 const TARGETS := [
 	[{"k": "gun", "hp": 0.09, "in": GUN_IN, "open": OPEN_ALL}],
 	[{"k": "gun", "hp": 0.05, "in": GUN_IN, "open": OPEN_ALL}, {"k": "hand", "hp": 0.05, "in": HAND_IN, "open": OPEN_ALL}],
@@ -252,7 +253,7 @@ func spot_of(k: String) -> Vector3:
 			return (o.ha_r as Vector3) + (o.hd as Vector3) * 5.0 * VOX
 		"hand":
 			return o.ha_l
-	return Body.on_chest(o, Vector3(-4.0, 0.0, 9.0))
+	return Body.on_chest(o, Vector3(-6.0, 0.0, 8.0))
 
 func broke(k: String):
 	super(k)
@@ -457,8 +458,12 @@ func parts() -> Array:
 	var gd_: Vector3 = o.gd
 	var front: Vector3 = (o.way as Basis).x
 	var up := Vector3(0, 0, 1)
-	return [["vx_tt_gun", o.ha_r, Limbs.aim(hd, front if absf(hd.z) > 0.8 else up), Vector3(0, 0, 3.4), 0.6, (o.ha_r as Vector3) + hd * 5.0 * VOX],
+	var out: Array = [["vx_tt_gun", o.ha_r, Limbs.aim(hd, front if absf(hd.z) > 0.8 else up), Vector3(0, 0, 3.4), 0.6, (o.ha_r as Vector3) + hd * 5.0 * VOX],
 		["vx_tt_claws", o.ha_l, Limbs.aim(gd_, front if absf(gd_.z) > 0.8 else up), Vector3(0, 0, 3.4), 0.7, (o.ha_l as Vector3) + gd_ * 7.0 * VOX]]
+	var a: Dictionary = d.aim_of("back")
+	if a.is_empty() or float(a.left) > 0.0:    # what her gun drinks from
+		out.append(["vx_tt_tank", Body.on_chest(o, Vector3(-6.0, 0.0, 2.0)), o.chest, Vector3.ZERO, 0.0, Body.on_chest(o, Vector3(-6.0, 0.0, 8.0))])
+	return out
 
 func draw_more(v):
 	var tt := float(s.t)
