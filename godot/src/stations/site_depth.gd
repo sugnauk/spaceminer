@@ -90,10 +90,11 @@ func _init(site):
 			_casts()
 			return              # a war base brings its own decks and columns (warbase_raid.gd)
 		if look != "lb":
-			if not prison:
+			if not prison and s.art() == null:
 				_isles()
 				_stands()
-			_channels()
+			if s.art() == null:         # drawn by hand: it has its own levels and pieces
+				_channels()
 		_pillars()
 	_casts()
 
@@ -126,6 +127,8 @@ func _mass():
 		var d: int = away[q]
 		if d == 0:
 			continue
+		if s.art() != null and s.art().is_open(Vector2(q) + Vector2(0.5, 0.5)):
+			continue            # torn open to space
 		var k := Vary.cell_hash(q.x, q.y, 5)
 		if look in SPACE and d == steps.size() and k % 100 < 25:
 			continue            # the hull's ragged outer edge
@@ -390,7 +393,7 @@ func _pillars():
 			continue
 		var sp = s.vox.sprite(str(pr[0]))
 		if sp != null:
-			var sz := Vector2(float(sp.w), float(sp.h)) * V * float(sp.get("fine", 1.0))
+			var sz := Vector2(float(sp.w), float(sp.h)) * V * float(sp.get("fine", 1.0)) * (1.0 if pr.size() < 8 else float(pr[6]))
 			things.append([Rect2(pr[1] - sz * 0.5, sz), float(sp.depth) * float(sp.get("fine", 1.0))])
 	for c in s.crates:
 		things.append([Rect2(c.p - Vector2(12, 9), Vector2(24, 18)), 12.0])
@@ -530,7 +533,8 @@ func _casts():
 		var nm := str(pr[0])
 		if _is_wall(nm) and not nm.ends_with("_pil") and not "_stand" in nm:
 			continue
-		_cast(nm, pr[1])
+		if pr.size() < 8 or float(pr[4]) <= 1.0:        # not what hangs or drifts
+			_cast(nm, pr[1])
 	if s.ship_mode and s.layout != null:
 		for pr in s.layout.props:
 			if not _is_wall(str(pr[0])) and s.layout.on_deck(pr[1]):

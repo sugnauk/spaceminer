@@ -997,14 +997,24 @@ func body_names(wi: int) -> Array:
 func piece_name(wi: int, piece: String) -> String:
 	return "vx_xs_%s_%s" % [kit(wi), piece.trim_prefix("vx_xs_")]
 
+## The tower of a station from space: its own if one is drawn for it
+## (art/voxel/pipeline/station_towers.py), or its kit's.
+func tower_name(wi: int) -> String:
+	if not _towers.has(wi):
+		var nm := piece_name(wi, "tower")
+		var own := nm + "_" + str(g.db.systems[g.db.system_of(wi)].key).replace("_", "")
+		_towers[wi] = own if ResourceLoader.exists("res://assets/voxel/" + own + ".png") else nm
+	return _towers[wi]
+var _towers := {}
+
 ## Models to have ready before the ship gets near (core/loader.gd).
 func sprite_names(wi: int) -> Array:
-	return [] if spots(wi).is_empty() else PIECES.map(func(p): return piece_name(wi, p)) + body_names(wi)
+	return [] if spots(wi).is_empty() else PIECES.map(func(p): return tower_name(wi) if p == "tower" else piece_name(wi, p)) + body_names(wi)
 
 func draw_voxel(v, wi: int):
 	_draw_den(v, wi)
 	var here := spots(wi)
-	if here.is_empty() or not v.has_sprite(piece_name(wi, "tower")):
+	if here.is_empty() or not v.has_sprite(tower_name(wi)):
 		return
 	v.set_tint(SLOT, livery(wi))
 	var tint := Color(float(SLOT) / 255.0, 0, 0, 1)
@@ -1029,11 +1039,12 @@ func draw_voxel(v, wi: int):
 		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
 		if g.drawer.visible(tw, 520.0):
 			v.put(pre + "halo", tw, g.time * 0.05, CORE_K, tint, TOWER_LIFT, UNDER * 0.4)
-			v.put(pre + "tower", tw, 0.0, CORE_K, tint, TOWER_LIFT)
-			v.shadow(pre + "tower", tw, 0.0, CORE_K, UNDER * 0.42, TOWER_LIFT)
-			for b in v.anchor(pre + "tower", "beacon", tw, 0.0, CORE_K):
+			var tn := tower_name(wi)
+			v.put(tn, tw, 0.0, CORE_K, tint, TOWER_LIFT)
+			v.shadow(tn, tw, 0.0, CORE_K, UNDER * 0.42, TOWER_LIFT)
+			for b in v.anchor(tn, "beacon", tw, 0.0, CORE_K):
 				v.add_light(b, 300.0, 420.0, lamp, 0.6)
-			for l in v.anchor(pre + "tower", "lights", tw, 0.0, CORE_K).slice(0, 6):
+			for l in v.anchor(tn, "lights", tw, 0.0, CORE_K).slice(0, 6):
 				v.add_light(l, 110.0, 190.0, lamp, 0.45)
 		for q in range(sh.weld.size()):
 			# dry docks: a welder's light, on and off
@@ -1143,14 +1154,14 @@ const GATE_HALF := {"vx_xs_hangar_m": 140.0, "vx_xs_hangar_xl": 228.0}
 func _draw_blinks(wi: int):
 	var vw = g.get("vworld")
 	var nm := piece_name(wi, "")
-	if vw == null or not vw.layer.has_sprite(nm + "tower"):
+	if vw == null or not vw.layer.has_sprite(tower_name(wi)):
 		return
 	var sh: Dictionary = Shapes.SHAPES[shape(wi)]
 	var tiles := body_names(wi)
 	for c in spots(wi):
 		var tw: Vector2 = c + Vector2(sh.tower[0], sh.tower[1])
 		if g.drawer.visible(tw, 520.0):
-			_blink(vw, nm + "tower", tw, 0.0, CORE_K, TOWER_LIFT, 0)
+			_blink(vw, tower_name(wi), tw, 0.0, CORE_K, TOWER_LIFT, 0)
 		for i in range(tiles.size()):
 			var tp: Vector2 = c + Vector2(sh.tiles[i][0], sh.tiles[i][1])
 			if g.drawer.visible(tp, 300.0):
