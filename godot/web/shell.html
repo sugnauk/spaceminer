@@ -241,23 +241,37 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 		|| Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
 	const native = () => (desc && desc.get ? desc.get.call(window) : 1) || 1;
 	let cap = Infinity;
-	try { if (localStorage.getItem('bb_render') === 'fast') cap = 1; } catch (e) { /* storage blocked */ }
+	let full = false;
+	try {
+		if (localStorage.getItem('bb_render') === 'fast') cap = 1;
+		full = localStorage.getItem('bb_render') === 'full';
+	} catch (e) { /* storage blocked */ }
+	// A phone's screen has three pixels per page pixel, and each full-size
+	// picture the graphics keep then takes 15 MB, some seven of them. Two per
+	// page pixel is less than half of that. After the graphics were lost, this
+	// tab starts lower still. Only the setting Full goes past it.
+	let losses = 0;
+	try { losses = +sessionStorage.getItem('bb_lost') || 0; } catch (e) { /* storage blocked */ }
+	const phone = window.matchMedia('(pointer: coarse)').matches;
+	const limit = losses > 1 ? 1 : (losses === 1 ? 1.5 : (phone ? 2 : Infinity));
+	const ratio = () => Math.min(native(), cap, full ? Infinity : limit);
 	const apply = () => {
-		const r = native() / Math.min(native(), cap);
+		const r = native() / ratio();
 		// a whole-number upscale stays crisp; anything else is smoothed
 		document.getElementById('canvas').style.imageRendering = r > 1 && Math.abs(r - Math.round(r)) < 0.01 ? 'pixelated' : 'auto';
 	};
 	try {
-		Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.min(native(), cap) });
+		Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: ratio });
 	} catch (e) { /* read-only in this browser: full resolution */ }
 	window.bbRender = {
 		native: native,
-		ratio: () => Math.min(native(), cap),
+		ratio: ratio,
 		cap: (c, mode) => {
 			cap = c > 0 ? c : Infinity;
+			if (mode) full = mode === 'full';
 			try { if (mode) localStorage.setItem('bb_render', mode); } catch (e) { /* storage blocked */ }
 			apply();
-			return Math.min(native(), cap);
+			return ratio();
 		},
 	};
 	apply();
@@ -290,6 +304,7 @@ const engine = new Engine(Object.assign({}, GODOT_CONFIG, {
 	function showGraphicsLost() {
 		if (lost) return;      // the engine's error and the event both lead here
 		lost = true;
+		try { sessionStorage.setItem('bb_lost', (+sessionStorage.getItem('bb_lost') || 0) + 1); } catch (e) { /* storage blocked */ }
 		const early = initializing;
 		setStatusNotice(early
 			? 'Your device ran out of graphics memory while the game was starting.\nClosing other tabs and apps helps.'

@@ -8,6 +8,8 @@ extends Node
 ##   auto  - starts at native and steps down (1.5x, then 1x) while frames
 ##           run long in play, so slow machines settle near 60fps by
 ##           themselves; it never steps back up during a session
+## On a phone the shell itself stops at 2 pixels per page pixel (1.5, then 1,
+## after the browser took the graphics away), unless the setting is full.
 ## Desktop builds ignore all of this.
 
 const SLOW_MS := 19.0        # average frame above this (about 52fps) is slow
