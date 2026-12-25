@@ -2,16 +2,12 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bh5o275f2wftv"
-path="res://.godot/imported/vx_om_driftskull.png-bc9396050d051c15de5e8907e1e84eb7.ctex"
-metadata={
-"vram_texture": false
-}
+uid="uid://hq6ffqvibc4x"
+valid=false
 
 [deps]
 
 source_file="res://assets/voxel/vx_om_driftskull.png"
-dest_files=["res://.godot/imported/vx_om_driftskull.png-bc9396050d051c15de5e8907e1e84eb7.ctex"]
 
 [params]
 

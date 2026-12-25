@@ -2,16 +2,12 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsxr4hxab5nwe"
-path="res://.godot/imported/vx_om_boneorgan_top.png-8017661e4a7a715fa041e6d424c60362.ctex"
-metadata={
-"vram_texture": false
-}
+uid="uid://c72jnfew6a8es"
+valid=false
 
 [deps]
 
 source_file="res://assets/voxel/vx_om_boneorgan_top.png"
-dest_files=["res://.godot/imported/vx_om_boneorgan_top.png-8017661e4a7a715fa041e6d424c60362.ctex"]
 
 [params]
 

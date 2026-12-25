@@ -210,51 +210,47 @@ static func severance_town(m: Dictionary):
 		n += 1
 	homes(m, [40, 72, 90, 70, 28, 72, 104, 72, 60, 92, 76, 92, 16, 62, 116, 62, 46, 86], ["vx_st_line", "vx_int_clut_barrels", "vx_cd_stall", "vx_int_clut_junk", "vx_st_beds"], 0)
 
-# ----------------------------------------- Fort Driftbone: down the inside of a giant
+# ----------------------------------------- Fort Driftbone: a pottery town
 
-const _SPINE := [60, 30, 61, 40, 55, 52, 51, 64, 55, 77, 66, 88, 82, 94, 100, 95, 116, 90]
+const _KILNS := [[51.2, 29.4, 1], [69, 27.6, 0], [74.4, 31.6, 0], [43.6, 32, 2], [90, 26, 1], [32, 25, 0], [28, 41, 2], [108, 37, 2], [44, 86, 2], [84, 98, 2]]
+const _PITS := [[110, 91, 17, 11, 11, 6.5], [20, 95, 13, 8.5, 7.5, 4.5]]
 
 static func driftbone_land(m: Dictionary):
+	m.land.bed = [153, 152, 141, 0.1]        # wet red clay
 	ground(m, 2)
-	area(P([-5, -5, 140, -5, 140, 13, 100, 16, 40, 13, -5, 16]), 2.4, lv(m, 3))
-	line(P(_SPINE), 8.5, lv(m, 1), 1.5)
-	oval(Vector2(60, 26), Vector2(18, 9), 1.0, lv(m, 1))
-	for c in [[20, 30, 9, 6], [104, 28, 11, 7], [116, 104, 9, 5], [24, 96, 11, 7]]:      # old craters
-		oval(Vector2(c[0], c[1]), Vector2(c[2], c[3]), 0.8, lv(m, 1))
-	store(m, "arms", Vector2i(14, 48), 2, 0.45)
+	area(P([-5, -5, 140, -5, 140, 17, 108, 20, 100, 33, 82, 39, 60, 41, 38, 39, 22, 34, 14, 20, -5, 17]), 1.8, lv(m, 3))
+	for c in _PITS:                          # dug in two steps, wet at the bottom
+		oval(Vector2(c[0], c[1]), Vector2(c[2], c[3]), 1.2, lv(m, 1))
+		oval(Vector2(c[0], c[1] + 0.8), Vector2(c[4], c[5]), 1.0, wet(m, 0))
+	store(m, "arms", Vector2i(12, 48), 2, 0.45)
 	store(m, "food", Vector2i(91, 46), 2, 0.45)
-	pad(m, Vector2i(68, 56), 2)
+	pad(m, Vector2i(62, 57), 2)
 	ridge(m)
 
 static func driftbone_town(m: Dictionary):
-	road(m, _SPINE, 2.0, -1, PLAZA)
-	road(m, [70, 64, 62, 62, 52, 62], 1.7, -1, PLAZA)
-	road(m, [51, 64, 42, 67, 24, 68, 8, 68], 1.7, -1, PLAZA)
-	road(m, [84, 62, 90, 67, 108, 67, 126, 67], 1.7, -1, PLAZA)
-	road(m, [75, 57, 76, 48, 84, 40, 98, 38, 122, 40], 1.5, -1, PLAZA)
-	road(m, [75, 70, 79, 80, 82, 93], 1.6, -1, PLAZA)
-	road(m, [55, 77, 44, 82, 34, 84, 10, 84], 1.5, -1, PLAZA)
-	road(m, [59, 40, 46, 38, 34, 38, 8, 40], 1.5, -1, PLAZA)
-	counters(m, [65.4, 60, 71, 53, 81.6, 53.4])
-	mark(m, "vx_om_driftskull", 60, 24.5, Vector2(118, 58), 3.1, {"top": 30, "light": "#ffc27a", "r": 330.0, "high": 40.0, "e": 1.5})
-	# the ribs, as wide as it was round
-	var c := curve(P(_SPINE))
-	var want := [[37.0, 2], [43.0, 1], [49.5, 0], [56.0, 0], [62.5, 0], [69.0, 1], [75.5, 2], [82.0, 3]]
-	for w in want:
-		var q := Vector2.ZERO
-		for e in c:
-			if e.y >= w[0]:
-				q = e
-				break
-		var k: int = w[1]
-		mark(m, "vx_ob_ribarch_%d" % k, q.x, q.y, Vector2.ZERO, 2.0, {"top": 36, "light": "#ffc27a", "r": 170.0, "high": 40.0, "e": 0.9} if k < 2 else {"light": "#ffc27a", "r": 150.0, "high": 30.0, "e": 0.9})
-		for s in [-1.0, 1.0]:
-			m.solids.append(Rect2(q * T + Vector2(s * [36.0, 31.5, 26.0, 20.0][k] * 1.5 * 2.0, 0), Vector2.ZERO).grow_individual(15, 10, 15, 10))
-		m.bare.append(Rect2i(Vector2i(q) - Vector2i(6, 2), Vector2i(13, 5)))
-	for i in range(8):                       # and the tail, bone by bone, beside the road
-		var j := mini(c.size() - 2, int(c.size() * (0.66 + i * 0.045)))
-		var q := c[j] + (c[j + 1] - c[j]).orthogonal().normalized() * -4.4
-		if fits(m, q * T, Vector2(20, 14)):
-			put(m, "vx_ob_tailbone_%d" % mini(2, i / 3), q.x, q.y, Vector2(20, 12), 2.4 - i * 0.12)
-	ore(m, 116, 103, Vector2(6, 3.5))
-	homes(m, [38, 22, 26, 22, 10, 24, 84, 22, 98, 20, 116, 24, 34, 34, 44, 32, 18, 42, 76, 40, 88, 34, 112, 36, 124, 44, 44, 72, 32, 74, 18, 74, 8, 78, 42, 88, 30, 90, 14, 90, 66, 76, 90, 74, 102, 74, 118, 74, 94, 84, 110, 82, 124, 84, 44, 100, 60, 100, 78, 104, 96, 104, 36, 102, 10, 104], ["vx_int_clut_barrels", "vx_wd_ribs", "vx_int_crates", "vx_ter_solar", "vx_dw_rib"], 1)
+	oval(Vector2(60, 30.5), Vector2(18, 4.6), 1.2, func(i): if m.lv[i] == 3: surf(m, PLAZA).call(i))          # the works' yard
+	road(m, [66, 58, 63, 50, 55, 44, 54, 34], 2.0, -1, PLAZA)
+	road(m, [63, 65, 54, 64, 46, 67, 26, 68, 6, 67], 1.8, -1, PLAZA)
+	road(m, [76, 64, 84, 65, 92, 67, 108, 67, 128, 65], 1.8, -1, PLAZA)
+	road(m, [73, 58, 80, 50, 86, 41, 104, 40, 128, 42], 1.5, -1, PLAZA)
+	road(m, [55, 45, 44, 44, 30, 45, 8, 42], 1.5, -1, PLAZA)
+	road(m, [68, 71, 67, 80, 60, 88, 46, 92, 34, 92], 1.6, -1, PLAZA)
+	road(m, [74, 71, 80, 80, 92, 84, 101, 87], 1.6, -1, PLAZA)
+	road(m, [62, 87, 72, 96, 90, 103, 108, 106], 1.5, -1, PLAZA)
+	counters(m, [59, 61.6, 80, 60.6, 80, 69])
+	mark(m, "vx_om_potbank", 60, 24, Vector2(172, 40), 1.7, {"top": 28, "light": "#ffc27a", "r": 330.0, "high": 30.0, "e": 1.4})
+	for k in _KILNS:
+		var n: int = k[2]
+		var sc: float = [1.7, 1.7, 1.5][n]
+		var wide: float = [48.0, 57.0, 38.0][n]
+		mark(m, "vx_ob_kiln_%d" % n, k[0], k[1], Vector2(wide, wide * 0.86), sc, {"light": "#ff8a3c", "r": 170.0, "high": 14.0, "e": 1.2}.merged({"top": [32, 26][n]} if n < 2 else {}))
+		m["steam"] = m.get("steam", []) + [[Vector2(k[0], k[1]) * T, [62.0, 50.0, 40.0][n] * Gen.VOX * sc, 1.8]]
+	for q in [[64.6, 32, 0], [50.4, 34.4, 0], [67.6, 34.4, 1], [90, 31.4, 1], [35, 31, 0]]:
+		if fits(m, Vector2(q[0], q[1]) * T, Vector2(62, 20), m.surf[Gen.idx(int(q[0]), int(q[1]))]):
+			put(m, "vx_ob_potrack_%d" % q[2], q[0], q[1], Vector2(60, 18))
+	for q in [[96, 81.4], [90, 80.6], [30, 88.6]]:
+		if fits(m, Vector2(q[0], q[1]) * T, Vector2(40, 20)):
+			put(m, "vx_ob_claycart", q[0], q[1], Vector2(38, 20), 1.1)
+	ore(m, 122, 76, Vector2(5, 3.5))
+	homes(m, [12, 26, 22, 28, 102, 24, 114, 26, 124, 30, 96, 32, 40, 48, 48, 52, 14, 38, 38, 38, 116, 38, 98, 36, 86, 54, 48, 60, 46, 73, 34, 74, 20, 74, 8, 74, 56, 74, 38, 82, 26, 82, 10, 82, 54, 82, 88, 74, 102, 74, 84, 90, 74, 88, 56, 97, 44, 100, 68, 104, 122, 104, 34, 104, 98, 107],
+		["vx_ob_potrack_1", "vx_st_line", "vx_ob_potrack_0", "vx_int_crates", "vx_ob_claycart", "vx_int_clut_barrels"], 2)

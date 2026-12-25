@@ -270,7 +270,7 @@ static func apron(m: Dictionary):
 static func put(m: Dictionary, model: String, x: float, y: float, solid := Vector2.ZERO, sc := 1.0):
 	Gen._prop(m, model, Vector2(x, y) * T, 0.0, sc, solid * sc)
 
-## The landmark. `more` as towns.gd draw() reads it: n frames at fps, light, r, high, sweep.
+## The landmark. `more` as towns.gd draw() reads it: n frames at fps (`ph` frames ahead), light, r, high, sweep.
 ## top: a big one is drawn in two parts, cut this many voxels up (outpost_third.py CUT).
 static func mark(m: Dictionary, model: String, x: float, y: float, solid: Vector2, sc := 1.0, more := {}):
 	var k := {"model": model, "p": Vector2(x, y) * T, "sc": sc}
@@ -290,7 +290,7 @@ static func glow(m: Dictionary, x: float, y: float, col: String, r := 150.0, hig
 
 ## How much ground a model covers.
 static func size_of(md: String) -> Vector2:
-	return {"vx_oh_": Vector2(116, 54), "vx_ter": Vector2(84, 34), "vx_cd_": Vector2(64, 40), "vx_wd_": Vector2(62, 40), "vx_hs_": Vector2(70, 46)}.get(md.left(6), Vector2(44, 24))
+	return {"vx_oh_": Vector2(116, 54), "vx_ter": Vector2(84, 34), "vx_cd_": Vector2(64, 40), "vx_wd_": Vector2(62, 40), "vx_hs_": Vector2(70, 46), "vx_ob_": Vector2(62, 24)}.get(md.left(6), Vector2(44, 24))
 
 static func fits(m: Dictionary, p: Vector2, sz: Vector2, on := G) -> bool:
 	var box := Rect2(p - sz * 0.5, sz).grow(9.0)

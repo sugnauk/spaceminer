@@ -2,16 +2,12 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ngt1jmwa276r"
-path="res://.godot/imported/vx_ob_ribarch_1_top.png-b8bed71686aa408dc86d9d9bab269120.ctex"
-metadata={
-"vram_texture": false
-}
+uid="uid://cymugrmpqgaqm"
+valid=false
 
 [deps]
 
 source_file="res://assets/voxel/vx_ob_ribarch_1_top.png"
-dest_files=["res://.godot/imported/vx_ob_ribarch_1_top.png-b8bed71686aa408dc86d9d9bab269120.ctex"]
 
 [params]
 

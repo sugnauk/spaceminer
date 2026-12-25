@@ -113,52 +113,59 @@ static func carapace_town(m: Dictionary):
 			if q.y < Gen.H - 6 and m.nat_pre[Gen.idx(t.x, t.y)] == ROCK:
 				put(m, ["vx_vn_spine", "vx_vn_spine_v2", "vx_vn_spine_v3"][i % 3], q.x, q.y, Vector2.ZERO, 1.4)
 
-# ------------------------------------------- Camp Chorus: a hand laid in the mire
+# ------------------------------------------- Camp Chorus: a fishing camp on a black lagoon
 
-## The way along each finger, how wide it is, and the size of its tip.
-const _FINGERS := [[[58, 76, 44, 72, 32, 64, 22, 55], 6.0, 19, 12.5], [[58, 72, 48, 58, 38, 42, 30, 26], 4.2, 12, 8], [[62, 72, 62, 56, 62, 38, 62, 20], 4.2, 13, 7], [[66, 72, 76, 58, 86, 42, 94, 26], 4.2, 12, 8], [[66, 76, 80, 73, 94, 67, 104, 56], 6.0, 21, 13.5]]
+const _LAGOON := [43, 45, 50, 38, 58, 39.5, 68, 38.5, 77, 39, 83, 46, 81, 55, 74, 62, 66, 60, 57, 62, 48, 60, 42, 54]
+## Reed ponds with paths on the banks between them: middle and half size.
+const _PONDS := [[22, 80, 11, 4.4], [41, 79, 4.6, 3.6], [12, 100, 7, 4.4], [31, 101, 9, 4], [49, 97, 5, 4],
+	[97, 82, 15, 5.4], [78, 103, 7, 2.8], [100, 104, 8, 2.6], [12, 20, 6, 3.6], [15, 34, 9, 4.6], [31, 22, 6.5, 4.6], [112, 37, 6, 3.4]]
 
 static func chorus_land(m: Dictionary):
 	m.land.bed = [66, 87, 127, 0.12]                                      # black mire, not the bright acid of the wilds
 	ground(m, 1)
 	area(P([-5, -5, 132, -5, 132, 11, 90, 13, 40, 11, -5, 13]), 2.0, lv(m, 2))
-	area(P([-5, 14, 30, 13, 64, 11, 100, 13, 132, 15, 132, 78, 104, 82, 84, 92, 62, 94, 42, 92, 22, 82, -5, 80]), 1.8, wet(m, 0))
-	oval(Vector2(62, 78), Vector2(24, 14), 1.4, flat(m, 1))            # the palm
-	area(P([50, 86, 74, 86, 84, 110, 40, 110]), 1.6, flat(m, 1))
-	for f in _FINGERS:
-		var p := P(f[0])
-		line(p, f[1], flat(m, 1), 1.6)
-		oval(p[-1], Vector2(f[2], f[3]), 1.4, flat(m, 1))
-	oval(Vector2(62, 46), Vector2(18, 11), 1.2, flat(m, 1))
+	area(P(_LAGOON), 1.6, wet(m, 0))
+	line(P([80, 45, 85, 34, 96, 26, 110, 25, 132, 19]), 3.0, wet(m, 0), 1.6)          # the creek the boats come in by
+	for p in _PONDS:
+		oval(Vector2(p[0], p[1]), Vector2(p[2], p[3]), 1.0, wet(m, 0))
 	store(m, "arms", Vector2i(8, 45), 1, 0.5)
 	store(m, "suits", Vector2i(88, 45), 1, 0.5)
 	pad(m, Vector2i(54, 69), 1)
 
 static func chorus_town(m: Dictionary):
-	road(m, [54, 74, 44, 71, 33, 67, 22, 63.6, 10, 64], 1.7, -1, PLAZA)
-	road(m, [69, 74, 80, 72, 92, 68, 104, 66, 118, 66], 1.7, -1, PLAZA)
-	road(m, [57, 70, 49, 59, 39, 42, 31, 28], 1.5, -1, PLAZA)
-	road(m, [66, 70, 75, 59, 85, 42, 93, 28], 1.5, -1, PLAZA)
-	road(m, [61.5, 70, 61.5, 62, 61.5, 54], 2.0, -1, PLAZA)
-	road(m, [61.5, 55, 50, 52, 47, 45, 52, 38, 61, 34, 62, 22], 1.4, -1, PLAZA)
-	road(m, [61.5, 84, 62, 92, 62, 104], 1.8, -1, PLAZA)
-	road(m, [8, 92, 26, 92, 44, 97, 62, 98, 82, 97, 100, 92, 118, 92], 1.6, -1, PLAZA)
-	# from fingertip to fingertip
-	Bridges.bridge(m, "rope", [32, 25, 40, 20, 50, 18, 60, 20], 1)
-	Bridges.bridge(m, "rope", [64, 20, 74, 18, 84, 20, 92, 25], 1)
-	Bridges.bridge(m, "rope", [28, 30, 20, 34, 18, 40, 20, 44.4], 1)
-	Bridges.bridge(m, "rope", [96, 30, 103, 34, 106, 40, 105, 44.4], 1)
-	counters(m, [57, 66.4, 66.6, 66.4, 72, 79])
-	mark(m, "vx_om_boneorgan", 62, 45.5, Vector2(140, 50), 3.2, {"top": 37, "light": "#ff4a3a", "r": 340.0, "high": 50.0, "e": 1.6})
-	ore(m, 106, 98, Vector2(7, 4))
-	homes(m, [26, 24, 36, 28, 24, 30, 56, 17, 68, 17, 56, 26, 68, 26, 88, 24, 98, 24, 100, 30, 42, 78, 80, 80, 46, 86, 78, 86, 10, 86, 22, 88, 34, 92, 48, 100, 76, 100, 90, 98, 28, 99, 14, 98, 104, 87, 116, 86, 118, 98, 36, 54, 88, 54, 42, 48, 82, 48], ["vx_vn_clutch", "vx_vn_bones", "vx_vn_husk", "vx_vn_polyp", "vx_vn_heap"], 1)
-	for f in _FINGERS:                      # little pipes along the water, all leaning with the wind
-		var c := curve(P(f[0]))
-		for i in range(12, c.size() - 14, 9):
-			var side := (c[i + 1] - c[i - 1]).orthogonal().normalized() * (float(f[1]) - 0.6) * (1.0 if i % 2 else -1.0)
-			var q := c[i] + side
-			if fits(m, q * T, Vector2(10, 10)):
-				put(m, ["vx_vn_spine", "vx_vn_spine_v2", "vx_vn_spine_v3"][i % 3], q.x, q.y, Vector2(8, 8), 1.4)
+	road(m, [55, 74, 46, 69, 36, 66, 22, 63.6, 8, 64], 1.7, -1, PLAZA)
+	road(m, [69, 74, 80, 70, 92, 67, 104, 66, 120, 66], 1.7, -1, PLAZA)
+	road(m, [40, 67, 38.6, 56, 39, 44, 47, 36.6, 62, 35.6, 74, 35], 1.5, -1, PLAZA, false)
+	m.place["lamps"] = m.place.get("lamps", []) + [Vector2(54, 33.4), Vector2(69.4, 33), Vector2(41.4, 43)]
+	Bridges.bridge(m, "timber", [73, 35, 80, 33, 88, 36, 94, 39.4], 1)
+	road(m, [93, 39, 87, 44, 86, 56, 84, 68], 1.5, -1, PLAZA)
+	Bridges.bridge(m, "pier", [61.5, 68, 61, 60, 63, 49, 61.5, 40, 61.5, 36], 1)
+	road(m, [61.5, 84, 62, 92, 63, 104], 1.8, -1, PLAZA)
+	road(m, [60, 90, 48, 86, 36, 91, 22, 90, 6, 94], 1.4, -1, PLAZA)
+	road(m, [64, 94, 78, 96, 94, 93, 108, 96, 122, 94], 1.4, -1, PLAZA)
+	road(m, [44, 37, 40, 30, 28, 30, 18, 27, 6, 28], 1.4, -1, PLAZA)
+	road(m, [94, 39, 102, 33, 110, 31.6, 122, 32], 1.4, -1, PLAZA)
+	counters(m, [56, 66, 67.4, 66, 72, 79])
+	mark(m, "vx_om_smokehouse", 61.5, 29.5, Vector2(156, 68), 1.7, {"top": 30, "light": "#ff8a3c", "r": 300.0, "high": 26.0, "e": 1.4})
+	for x in [-26, 0, 26]:
+		m["steam"] = m.get("steam", []) + [[Vector2(61.5, 29.2) * T + Vector2(x * 2.5, 0), 52.0 * Gen.VOX * 1.7, 1.6]]
+	# lift nets, each on a beat of its own
+	for q in [[49, 45.5, 0], [48.4, 54.8, 5], [72, 44.5, 8], [73, 54.6, 3]]:
+		mark(m, "vx_ob_liftnet", q[0], q[1], Vector2.ZERO, 1.3, {"n": 12, "fps": 1.4, "ph": q[2], "light": "#ffc27a", "r": 110.0, "high": 30.0, "e": 0.8})
+	for q in [[56.6, 58.4, -0.5], [67, 57.6, 0.4], [66.6, 42.6, 0.15], [56.4, 42.4, -0.2], [79.4, 49.6, 1.2], [92, 28.4, -0.6], [104, 24.6, 0.1]]:
+		mark(m, "vx_ob_punt", q[0], q[1], Vector2.ZERO, 1.1, {"a": q[2]})
+	ore(m, 117, 74, Vector2(5, 3.4))
+	# reed in rows, some of it cut
+	for p in _PONDS:
+		for r in range(-3, 4):
+			for k in range(-7, 8):
+				var q := Vector2(p[0] + k * 1.9 + 0.5 * (r % 2), p[1] + r * 1.5)
+				var t := Vector2i(q)
+				if (absf(k * 1.9) / p[2]) ** 2 + (absf(r * 1.5) / p[3]) ** 2 > 0.7 or m.nat_pre[Gen.idx(t.x, t.y)] != WET or (k > 1 and int(p[0]) % 2 == 0):
+					continue
+				m.marks.append({"model": "vx_ob_reedbed_%d" % posmod(r + k * 2, 3), "p": q * T, "sc": 0.95})
+	homes(m, [22, 30, 34, 26, 40, 30, 48, 26, 74, 22, 82, 22, 92, 18, 104, 17, 44, 32, 100, 38, 28, 38, 34, 42, 118, 28, 36, 74, 46, 76, 22, 74, 10, 74, 76, 76, 88, 72, 100, 72, 108, 72, 50, 90, 74, 88, 14, 88, 24, 94, 40, 95, 56, 100, 84, 90, 100, 90, 118, 90, 20, 104, 90, 100, 110, 100, 116, 84, 68, 100, 50, 18, 74, 18, 38, 18, 86, 18],
+		["vx_ob_fishrack_0", "vx_int_clut_barrels", "vx_ob_fishrack_1", "vx_int_clut_sacks", "vx_int_crates"], 2)
 
 # ----------------------------------------------- Lattice Waypoint: streets of comb
 
