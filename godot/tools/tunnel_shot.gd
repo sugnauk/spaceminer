@@ -4,7 +4,10 @@ extends SceneTree
 ## kind: jump (lightspeed between systems), gate (a gate jump, Vharr red),
 ## or trip (a long flown trip to another planet in the system).
 ## t: seconds into the tunnel (a jump lasts 2.4 s, a trip 20 s here); several,
-## comma separated, go to out_0.png, out_1.png ... in one run.
+## comma separated, go to out_0.png, out_1.png ... in one run. Each waits GAP
+## frames, so the planets passed have time to bake and fade in.
+
+const GAP := 90
 
 var game: Node
 var frame := 0
@@ -50,7 +53,7 @@ func _process(_dt: float) -> bool:
 		tr.done = at >= float(tr.dur) * 0.5
 		tr.steer = steer
 		tr.steer_v = steer * 0.5
-	if frame >= 80 and (frame - 80) % 6 == 0:
+	if frame >= 60 + GAP and (frame - 60) % GAP == 0:
 		root.get_texture().get_image().save_png(out if ats.size() < 2 else "%s_%d.png" % [out.get_basename(), shot])
 		shot += 1
 		if shot >= ats.size():

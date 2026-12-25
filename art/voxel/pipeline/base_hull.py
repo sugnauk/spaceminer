@@ -8,7 +8,7 @@ Run from the repo root:
 Every home has its own set (vx_roof_<home>_<piece>):
     <room key>   its roof, from the deck up. A room square is CW x CH voxels
     hangar_<n>   a hangar bay's roof with an open well under its landing door
-    door_<n><f>  that door, f 0 (shut) to 3 (nearly open)
+    door_<n><f>  that door's two leaves, f 0 (shut) to 3 (nearly open)
     yard<n>      an open square between the bays; lot<n>: a corner of the works yard
     deck<mask>   half a square of the body, by the sides that join on (base_hull.gd DIRS); 15a, b, c: open deck
 All models are 2 world units a voxel.
@@ -22,6 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np  # noqa: E402
 
 import spacedock  # noqa: E402
+from roof_doors import leaves  # noqa: E402
 import voxlib as V  # noqa: E402
 from spacedock import Piece  # noqa: E402
 
@@ -29,8 +30,8 @@ TAU = math.tau
 CW, CH = 46, 38      # voxels a room square, 2 world units each (base_hull.gd CELL)
 SZ, D = 78, 13       # layers worked in; the body is D of them thick, its top level with the flight plane
 CUT = 5              # corners taken off every room
-# door radius by bay class, in voxels (base_hull.gd DOOR_R is twice this)
-DOOR = {"s": 15.5, "m": 34, "l": 54, "xl": 84}
+# a landing door's half width and half length by bay class, in voxels (base_hull.gd DOOR_R is twice the width)
+DOOR = {"s": (15.5, 22), "m": (34, 48), "l": (54, 78), "xl": (84, 118)}
 
 LOOKS = spacedock.LOOKS
 LOOKS["yard"] = LOOKS["colony"]
@@ -56,48 +57,38 @@ def hall(p, z, mat="hull", rim="trim", ins=1, box=None, lo=D, plates=True):
     return m
 
 
-def well(p, cx, cy, R, z):
+def well(p, cx, cy, hw, hh, z):
     """The shaft under a landing door: a lit pad at the bottom, a marked rim."""
-    d = np.hypot(p.x - cx, p.y - cy)
-    a = np.arctan2(p.y - cy, p.x - cx)
-    out = d < R + 6
+    def box(n):
+        return p.rect(cx - hw - n, cx + hw + n, cy - hh - n, cy + hh + n)
+    x, y = p.x - cx, p.y - cy
+    out = box(6)
     p.pit(out, z)
     p.slab(out, z - 2, z + 1, "hull", top="deck2")
-    n = int(R * 1.1)
-    k = np.floor(a / TAU * n * 2 + n * 2)
-    ring = out & (d > R + 1.5) & (d < R + 5)
+    ring = box(5) & ~box(1.5)
+    k = np.floor((x + y + 600) / 3)
     p.top(ring & (np.mod(k, 2) == 0), "hazard")
     p.top(ring & (np.mod(k, 2) == 1), "hazard_k")
-    q = d < R
+    q = box(0)
     p.pit(q, D + 2, "deck2")
-    p.top(q & (np.abs(d - R * 0.62) < 1.2), "glow2")
-    p.top(q & (np.abs(d - R * 0.9) < 0.8), "lit")
-    p.top(q & (np.abs(p.x - cx) < R * 0.09) & (d < R * 0.45), "hazard")
-    p.top(q & (np.abs(p.y - cy) < R * 0.09) & (d < R * 0.45), "hazard")
-    p.top((d < R + 1.5) & (d > R - 0.3), "glow2")
-    p.lamps([(cx + math.cos(t) * (R + 3.2), cy + math.sin(t) * (R + 3.2)) for t in np.arange(12) * TAU / 12], "lamp_green")
+    p.top(box(-hw * 0.1) & ~box(-hw * 0.1 - 1.5), "lit")
+    p.top(box(-hw * 0.38) & ~box(-hw * 0.38 - 2), "glow2")
+    p.top(q & (np.abs(x) < hw * 0.09) & (np.abs(y) < hw * 0.45), "hazard")
+    p.top(q & (np.abs(y) < hw * 0.09) & (np.abs(x) < hw * 0.45), "hazard")
+    p.top(box(1.5) & ~box(-0.3), "glow2")
+    p.lamps([(cx + sx * (hw + 3.2), cy + t * (hh + 3.2)) for sx in (-1, 1) for t in (-1, -0.5, 0, 0.5, 1)]
+            + [(cx, cy + s * (hh + 3.2)) for s in (-1, 1)], "lamp_green")
 
 
 def door(style, cls, f):
-    """The iris leaves of a landing door, drawn back by f thirds."""
-    R = DOOR[cls]
-    p = Piece(style, int(R * 2) + 2, int(R * 2) + 2, 5, 1.0, 3, 2.0)
-    d, a = p.r, p.a
-    u = (a + d / R + f * 0.35) / TAU * 10 + 20
-    ap = R * (0.0, 0.34, 0.64, 0.88)[f] * (1 + 0.1 * np.mod(u, 1))
-    q = (d < R) & (d >= ap)
+    """The two leaves of a landing door, drawn back by f."""
+    hw, hh = DOOR[cls]
+    p = Piece(style, int(hw * 2) + 2, int(hh * 2) + 2, 5, 1.0, 3, 2.0)
+    q, paint = leaves(p.x, p.y, hw, hh, (0.0, 0.34, 0.64, 0.88)[f])
     p.slab(q, 0, 2, "metal2")
-    p.top(q & (np.mod(np.floor(u), 2) == 0), "metal")
-    p.top(q & (np.mod(u, 1) * d < 1.1), "dark")
-    if R > 20:                                                        # plate joints and bolts on the big ones
-        for k in range(1, int(R / 14) + 1):
-            p.top(q & (np.abs(d - k * 14) < 0.6), "dark")
-            p.top(q & (np.abs(d - k * 14 + 3) < 0.7) & (np.mod(np.floor(a * k * 14 / 5 + 400), 2) == 0) & (np.mod(u, 1) * d > 2), "metal2" if k % 2 else "seam")
-        p.top(q & (np.abs(d - R + 5) < 1.6) & (np.mod(u, 1) > 0.35) & (np.mod(u, 1) < 0.75), "trim")
-    if f:
-        p.top(q & (d < ap + 1.2), "hazard")
-    else:
-        p.top(d < R * 0.1, "dark2")
+    role = {"alt": "metal", "seam": "dark"}
+    for m, r in paint:
+        p.top(m, role.get(r, r))
     p.export("vx_roof_%s_door_%s%d" % (style, cls, f), 1)
 
 
@@ -105,16 +96,16 @@ BAY_Z = {"s": 24, "m": 29, "l": 34, "xl": 38}
 
 
 def r_bay(p, cls):
-    R, z = DOOR[cls], BAY_Z[cls]
+    (R, L), z = DOOR[cls], BAY_Z[cls]
     hall(p, z, "hull", "trim")
-    off = -p.H + R + 9 if cls == "s" else 0
+    off = -p.H + L + 6.5 if cls == "s" else 0
     # rails down both sides, machinery in the corners, then the door
     for s in (-1, 1):
         p.slab(p.rect(min(s * (p.W - 6), s * (p.W - 2)), max(s * (p.W - 6), s * (p.W - 2)), -p.H + 3, p.H - 3), z, z + 4, "dark", top="trim2")
     if cls != "s":
         W, H = p.W, p.H
         for s in (-1, 1):                                 # stepped end blocks: machinery one end, power the other
-            y0, y1 = sorted((s * (R + 10), s * (H - 3)))
+            y0, y1 = sorted((s * (L + 10), s * (H - 3)))
             q = p.rect(-W + 8, W - 8, y0, y1); p.slab(q, z, z + 8, "alt", rim="trim", bevel=True)
             n = int(2 * W / 26)
             for k in range(n):
@@ -124,20 +115,20 @@ def r_bay(p, cls):
                 elif k % 3 == 1: p.slab(q, z + 8, z + 14, "hull", rim="trim2", bevel=True); p.top(p.inset(q, 3) & (np.mod(np.floor(p.x), 4) < 2), "dim")
                 else: p.slab(q, z + 8, z + 11, "dark", rim="metal"); p.greeble(p.inset(q, 2), 10, size=(3, 7), tall=5)
         for k in range(-6, 7):                            # roof beams that run up to the door
-            q = p.rect(-W + 8, W - 8, k * 15 - 1.6, k * 15 + 1.6) & ~p.disc(0, 0, R + 8) & (np.abs(p.y) < R + 9)
+            q = p.rect(-W + 8, W - 8, k * 15 - 1.6, k * 15 + 1.6) & ~p.rect(-R - 7, R + 7, -L - 7, L + 7) & (np.abs(p.y) < L + 7)
             p.slab(q, z, z + 5, "trim" if k % 2 else "metal", top="trim2" if k % 2 else "metal2")
         for sx in (-1, 1):                                # tanks, and a control tower on one corner
             for sy in (-1, 1):
-                cx, cy = sx * (W - 15), sy * (R + 0)
+                cx, cy = sx * (W - 15), sy * (L - 14 if W - 15 > R + 13 else (L + H + 7) / 2)   # by the door if there is room, or on the end blocks
                 if sx > 0 and sy < 0:
                     p.slab(p.ngon(cx, cy, 8, 8, .39), z, z + 18, "hull", rim="trim", bevel=True); p.slab(p.ngon(cx, cy, 10, 8, .39), z + 18, z + 23, "dark", top="hull", rim="trim"); p.g[p.rim(p.ngon(cx, cy, 10, 8, .39)), z + 19:z + 22] = p.c("lit"); p.mast(cx, cy, 10)
                 else:
                     p.slab(p.disc(cx, cy, 7), z, z + 9, "alt", rim="trim2"); p.dome(cx, cy, 6, z + 9, 4, "hull", 6, "metal2")
     else:
-        q = p.rect(-p.W + 8, p.W - 8, p.H - 22, p.H - 4)
+        q = p.rect(-p.W + 8, p.W - 8, p.H - 13, p.H - 4)
         p.slab(q, z, z + 8, "alt", rim="trim", bevel=True); p.greeble(p.inset(q, 2), 8, size=(2, 6), tall=5)
         p.mast(p.W - 12, p.H - 8, 12)
-    well(p, 0, off, R, z + 1)
+    well(p, 0, off, R, L, z + 1)
     p.windows(16, z - 2, 4, share=0.6)
 
 

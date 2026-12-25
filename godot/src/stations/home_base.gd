@@ -2240,7 +2240,7 @@ func draw_room(v):
 					up += gu
 					sc *= 1.0 + gu / 400.0
 			var ord := float(bp.y) + up
-			if lk > 0.0 and int(b.hull) == int(g.S.hull_id) and up > IRIS_Z:
+			if lk > 0.0 and int(b.hull) == int(g.S.hull_id) and up > ROOF_Z:
 				ord = 1.0e6 + 1.0        # out through the roof
 			var wings := 1.0 - smoothstep(0.02, 0.3, lk) if int(b.hull) == int(g.S.hull_id) else 1.0      # folded in the bay, out as it lifts
 			var mine: bool = int(b.hull) == int(g.S.hull_id) and g.get("vworld") != null
@@ -2258,7 +2258,7 @@ func draw_room(v):
 			else:
 				v.add_light(b.p + Vector2(0, 30), 60.0, 220.0, lc, 0.6)
 	if ship != null and (launch >= 0.0 or arrive >= 0.0):
-		draw_iris(v)
+		draw_roof(v)
 	port.draw(v)
 	# the paint bay: your ship turning slowly in the booth, in its paint
 	for ps in paint_spot:
@@ -2494,12 +2494,12 @@ func draw_spray(ps: Array, vt: float):
 			var sp := Vector2(sin(float(k) * 12.9898) * 8.0, cos(float(k) * 78.233) * 6.0) * u
 			fx.draw_circle(a.lerp(c, u * 0.8) + sp, 1.0 + u * 2.2, Color(col, 0.45 * (1.0 - u)))
 
-## v0.179 the roof over your ship's bay irises open for a launch or a
-## landing: ten blades swing back into their rim (vx_bd_iris_*, a voxel
+## v0.179 the roof over your ship's bay opens for a launch or a landing:
+## two leaves slide back into a rectangular frame (vx_bd_roof_*, a voxel
 ## model) high over the bay, and the hull goes up or comes down through it.
-const IRIS_Z := 96.0
-const IRIS_R := 99.0            # world radius of the model at scale 1
-func draw_iris(v):
+const ROOF_Z := 96.0
+const ROOF_OPEN := Vector2(81.0, 108.0)   # half its opening at scale 1, world units (docking.py ROOF)
+func draw_roof(v):
 	var b = flown_bay()
 	if b == null:
 		return
@@ -2508,10 +2508,10 @@ func draw_iris(v):
 	# and out of it again once you are down
 	var away := 1.0 - smoothstep(0.0, 0.07, launch) if launch >= 0.0 else smoothstep(0.88, 1.0, arrive)
 	var sz: Vector2 = v.size_of(str(b.model)) * float(b.scale)
-	var sc := maxf(sz.x, sz.y) * 0.72 / IRIS_R
-	v.put("vx_bd_iris_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), IRIS_Z + 700.0 * away, 1.0e6)
+	var sc := maxf(sz.x / ROOF_OPEN.y, sz.y / ROOF_OPEN.x) * 0.5 * 1.12      # she stands nose north, with room to spare
+	v.put("vx_bd_roof_%d" % clampi(int(round(open * 9.0)), 0, 9), b.p, 0.0, sc, tint(TRIM_SLOT), ROOF_Z + 700.0 * away, 1.0e6)
 	for i in range(2):
-		v.add_light((b.p as Vector2) + Vector2.from_angle(t * 3.0 + i * PI) * IRIS_R * sc * 0.8, 50.0, 130.0, Color(1.0, 0.7, 0.25), 1.1)
+		v.add_light((b.p as Vector2) + Vector2.from_angle(t * 3.0 + i * PI) * ROOF_OPEN * sc, 50.0, 130.0, Color(1.0, 0.7, 0.25), 1.1)
 
 ## Landing gear, thrusters and vapour as the hull you fly lifts out of its
 ## bay or sets down in it. up: its height over where it parks.

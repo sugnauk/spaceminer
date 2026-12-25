@@ -15,6 +15,7 @@ const ROOFS := ORDER + 5.0e5
 const SHIP_SHADE := ORDER + 8.0e5
 const CORE_R := 50.0                 # the hub's tower is solid; you fly over the rest
 const DOOR_R := {"hangar_s": 31.0, "hangar_m": 68.0, "hangar_l": 108.0, "hangar_xl": 168.0}
+const DOOR_L := {"hangar_s": 44.0, "hangar_m": 96.0, "hangar_l": 156.0, "hangar_xl": 236.0}      # half its length; DOOR_R is half its width
 const DOOR_LIFT := {"hangar_s": 20.0, "hangar_m": 30.0, "hangar_l": 40.0, "hangar_xl": 48.0}
 const DIRS := [Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 0), Vector2i(0, 1)]   # east, north, west, south: the bits of a mask
 ## The works yard: plots of PLOT half squares, west of the armoury and the
@@ -149,7 +150,7 @@ static func gaps(sq: Dictionary) -> Array:
 
 ## The landing door you use: the one over the ship you fly, or the first bay's
 ## when that ship has no bay of its own. {p: where to fly to,
-## at: its place on the plan, r: radius}
+## at: its place on the plan, r: half its width, half: half its size}
 func door() -> Dictionary:
 	var pl := plan()
 	var id: int = g.home.bay_of(int(g.S.hull_id)) if g.home.site < 0 else -1
@@ -158,14 +159,14 @@ func door() -> Dictionary:
 		if DOOR_R.has(r.key) and (best.is_empty() or int(r.id) == id):
 			best = r
 	if best.is_empty():
-		return {"p": Vector2(0, -CELL.y), "at": Vector2.ZERO, "r": 46.0}
+		return {"p": Vector2(0, -CELL.y), "at": Vector2.ZERO, "r": 46.0, "half": Vector2(46, 46)}
 	# you line up with it as you see it, up on its roof
 	var at := door_at(best)
-	return {"p": at - Vector2(0, float(DOOR_LIFT[best.key]) * tan(deg_to_rad(g.play_angle()))), "at": at, "r": float(DOOR_R[best.key])}
+	return {"p": at - Vector2(0, float(DOOR_LIFT[best.key]) * tan(deg_to_rad(g.play_angle()))), "at": at, "r": float(DOOR_R[best.key]), "half": Vector2(DOOR_R[best.key], DOOR_L[best.key])}
 
 func door_at(r: Dictionary) -> Vector2:
 	# a small bay's door is at its south end, as base_hull.py r_bay has it
-	return r.at + Vector2(0, 24.0 if str(r.key) == "hangar_s" else 0.0)
+	return r.at + Vector2(0, 16.0 if str(r.key) == "hangar_s" else 0.0)
 
 ## The ore crusher's place in the yard.
 func crusher() -> Vector2:

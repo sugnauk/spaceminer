@@ -16,7 +16,7 @@ extends SceneTree
 ## sleep (asleep in your bed), outside (a few strides off the ship you fly:
 ## its whole hull, hull_cut.gd), deck (aboard
 ## the ship you fly in its gallery bay), seat (at its helm), launch (lifting
-## out through the roof iris), cargo (the cargo bay with crates stored),
+## out through the roof door), cargo (the cargo bay with crates stored),
 ## cargo_move (drones carrying crates in from your ship), cargo_panel (the
 ## cargo control console open), decor / decor_on (station specials standing in
 ## the quarters; _on with the Decorate mode open), reach (north of the drafting table, with its

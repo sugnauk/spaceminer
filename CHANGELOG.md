@@ -2,6 +2,43 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.337.0 (2026-12-25)
+
+- Two new ships. Corvane sells the Margrave, a dreadnought built round one long gun, with four turrets and a drone bay in each flank.
+- Tidewright sells the Turbot, a fast, flat, round smuggler with a hidden hold, a turret on its back and its cockpit out on the side.
+- Both can be walked, and their rooms fill the hull with the bridge where you see the cockpit. The long gun runs the length of the Margrave, past the drone bays to a ballroom. The Turbot is a fish and chip shop, if anyone asks.
+
+## v0.336.0 (2026-12-24)
+
+- Nobody ambushes you between the tutorial and the end of your first job.
+- Attacked while walking around your ship: an alarm goes off before they are in range, and the hull holds for 25 seconds so you can get back to the pilot seat. The autopilot keeps its distance instead of flying into them.
+- Your home base's hangar doors are now rectangular, from space and over your ship inside, and your bay's landing marker matches.
+- Lightspeed is calm: no more flashes, lightning, pulsing light or shaking on the way between planets, through gates or on short hops. Ribbons of soft light and long star streaks stream past instead.
+- The planets you pass on the way are the real ones, looking just as they do when you arrive.
+- Every station dock now ends in a loading bay with a working cargo lift. Dock hands load and unload it, and it goes down to the hangar and back.
+- At your own dock, use the post beside the cargo lift to move cargo between your ship and the station. What you move rides on the lift.
+- The big "Your ship" gate next to the lifts is gone. The lifts take you to your ship.
+- The rescue desk has a stand of its own beside the lifts.
+- Dodging on foot is a real roll now: you drop to a knee, tumble over tucked up with whatever armour, cape and pack you wear, and come up on your feet. Distance, timing and stamina are the same.
+- With an energy blade and shield out, the shield charge is a run and the lunge a long stride, with dust behind you, instead of gliding along standing still.
+- The Fermata has come to rest at Crossroads: a home ship the Oruun and the Thessil built together, out past the rocks. Anybody may dock and walk her garden deck.
+- Two new stories for Partners, four missions each: The Open Song with the Oruun and First Bloom with the Thessil. What you choose at the end changes the Fermata for good.
+- A fourth level of trust: Kin. Finish a race's story and it gives you its two ships, the Cantor and Chorale or the Samara and Arbour.
+- Your home base has space behind it again: the nebula, stars and sun of the system it floats in, also on phones and with Atmosphere turned down.
+- Ships now lift off and land on the thrusters under the hull. The main engines stay at a low flame and only build up once the ship flies forward.
+- Twenty more ships have working machinery ahead of the pilot instead of gardens, ponds and snow: the Pilgrim, Petrel, Badger, Barnacle, Vesper, Hawkmoth, Wraith, Lodestar, Nomad, Harrow, Dray, Capstan, Dragline, Albatross, Poleaxe, Culverin, Leviathan, Bastion, Derrick and Clydesdale
+- Each ship's machine fits its job, with its own main instrument, such as a bombsight, a crane level or a container plan
+- The Swift, Floe, Dreadminer and Monarch have working machinery and instruments in front of the pilot instead of scenery: an attitude ball, an ice radar behind the harpoon winch, a rock scanner between the drill drives, and a plot of the ten drones behind their launch tubes.
+- Realign the relay: the contract now says which door is locked and what opens it, a ring marks the crystal to light, and shut doors glow red.
+- Realign the relay: the camera stands further back, so you see the beams and both halves of the room.
+- Realign the relay: a door closing behind you no longer holds you fast, and a cube beside the airlock or the reset lever can be picked up.
+- On a phone, relay rooms have a USE and a TURN button in place of the weapons, and prompts on foot name the button on the screen instead of a key.
+- The salvage laser now bites: the cut burns in the metal at its real height, the hull glows and cools where the beam has been, and pieces tear off with a jolt and a crunch.
+- Missiles and mining charges go off against the side of what they hit, not on top of it.
+- Shops on a station now open into each other: the walls between them stand only beside the counters, so you can walk along a whole row without going back out to the street.
+- You can slip out between two shop entrances, where something invisible used to stop you.
+- You can no longer walk through the front or back of a station's trams.
+
 ## v0.335.0 (2026-12-24)
 
 - Six new ships with hulls cut like stones. Umbra sells the Merlin (small duellist), the Goshawk (medium gunship with a turret that folds away) and the Gyrfalcon (stealth battleship).
