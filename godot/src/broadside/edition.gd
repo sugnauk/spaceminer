@@ -46,7 +46,7 @@ static func edge(ed: String, d: Dictionary, plain: Color) -> Color:
 		"full": return Color("#b9a8f0")
 		"maker": return maker(str(d.brand))[1]
 		"scarred": return Color("#6d5a4c")
-		"signed", "legendary", "first": return GOLD
+		"signed", "legendary", "first", "cup": return GOLD
 	return plain
 
 static func _sheen(kind: String) -> ImageTexture:
@@ -153,6 +153,8 @@ static func back(ci: CanvasItem, r: Rect2, d: Dictionary, ed: String):
 		"first":
 			ci.draw_rect(r, Color("#54482f"))
 			_glow(ci, r.get_center(), r.size.x * 0.65, Color(1.0, 0.93, 0.74, 0.55), r)
+		"cup":
+			_champion(ci, r)
 		"legendary":
 			ci.draw_rect(r, Color("#38250a"))
 			var c := r.get_center()
@@ -162,6 +164,21 @@ static func back(ci: CanvasItem, r: Rect2, d: Dictionary, ed: String):
 				for q in Geometry2D.intersect_polygons(PackedVector2Array([c, c + Vector2.from_angle(a) * r.size.x, c + Vector2.from_angle(a + 0.2) * r.size.x]), box):
 					ci.draw_colored_polygon(q, Color(1.0, 0.8, 0.35, 0.2))
 			_glow(ci, c, r.size.x * 0.5, Color(1.0, 0.8, 0.4, 0.6), r)
+
+## The Champion's ground: deep blue enamel, orbits let in in gold.
+static func _champion(ci: CanvasItem, r: Rect2):
+	var c := r.get_center()
+	var box := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	var k := r.size.x / 140.0
+	ci.draw_rect(r, Color("#101c46"))
+	_glow(ci, c, r.size.x * 0.55, Color(0.35, 0.5, 1.0, 0.5), r)
+	for i in range(4):
+		var pts := PackedVector2Array()
+		for j in range(65):
+			pts.append(c + (Vector2.from_angle(TAU * j / 64.0) * Vector2(r.size.x * (0.2 + i * 0.13), r.size.y * (0.16 + i * 0.12))).rotated(-0.32))
+		for q in Geometry2D.intersect_polyline_with_polygon(pts, box):
+			ci.draw_polyline(q, Color(GOLD, 0.85 - i * 0.12), (1.5 if i == 2 else 0.9) * k, true)
+		ci.draw_circle(pts[(9 + i * 23) % 64].clamp(r.position + Vector2(4, 4) * k, r.end - Vector2(4, 4) * k), (2.6 if i == 2 else 1.8) * k, GOLD, true, -1.0, true)
 
 ## The ship's picture in the place `at`; mirrored for the other side.
 static func ship(ci: CanvasItem, g, at: Rect2, d: Dictionary, ed: String, tint := Color.WHITE, flip := false):
@@ -224,7 +241,19 @@ static func over(ci: CanvasItem, g, r: Rect2, d: Dictionary, ed: String, t: floa
 			ci.draw_arc(c, w * 0.72, 0, TAU, 24, GOLD, 1.0)
 			var f: Font = g.ui.ui_bold
 			ci.draw_string(f, c + Vector2(-w, w * 0.32), "1st", HORIZONTAL_ALIGNMENT_CENTER, w * 2.0, maxi(5, int(w * 0.85)), Color("#ffe9b8"))
-	if ed in ["legendary", "signed", "first"]:
+	if ed == "cup":                  # the cup's own seal
+		var w := r.size.x * 0.07
+		var c := r.end - Vector2(w, w) * 1.35
+		ci.draw_circle(c + Vector2(0, w * 0.14), w, Color(0, 0, 0, 0.5), true, -1.0, true)
+		ci.draw_circle(c, w, GOLD, true, -1.0, true)
+		ci.draw_circle(c, w * 0.84, Color("#14204a"), true, -1.0, true)
+		var pts := PackedVector2Array()
+		for q in [[-0.44, -0.46], [0.44, -0.46], [0.36, 0.0], [0.12, 0.24], [0.1, 0.4], [0.32, 0.54], [-0.32, 0.54], [-0.1, 0.4], [-0.12, 0.24], [-0.36, 0.0]]:
+			pts.append(c + Vector2(q[0], q[1]) * w)
+		ci.draw_colored_polygon(pts, GOLD)
+		for s in [-1.0, 1.0]:
+			ci.draw_arc(c + Vector2(s * 0.44, -0.24) * w, w * 0.2, 0, TAU, 12, GOLD, w * 0.1, true)
+	if ed in ["legendary", "signed", "first", "cup"]:
 		var l := r.size.x * (0.14 if ed == "legendary" else 0.07)
 		var th := 2.0 if ed == "legendary" else 1.0
 		for c in [[r.position, 1, 1], [Vector2(r.end.x, r.position.y), -1, 1], [r.end, -1, -1], [Vector2(r.position.x, r.end.y), 1, -1]]:

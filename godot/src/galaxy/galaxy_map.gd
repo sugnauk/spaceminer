@@ -1115,6 +1115,8 @@ func draw_star(si: int, a: float, ov: String, here: int, t: float):
 		name_col = Color(0.75, 0.8, 0.9, 0.75 * a)
 	if g.festivals.text(si) != "":
 		draw_festival(p + Vector2(17, 9), a, t)
+	if g.broadside.cup.text(si) != "":
+		draw_cup(p + Vector2(17, 9), a, t)
 	if labels.has(si):
 		txt(labels[si], str(sy.name), name_col, 8, HORIZONTAL_ALIGNMENT_CENTER, 220)
 
@@ -1135,6 +1137,20 @@ func draw_festival(p: Vector2, a: float, t: float):
 			draw_circle(p + Vector2.from_angle(i * TAU / 6.0 + 0.3) * 3.4, 2.0, Color(c, a))
 		draw_circle(p, 1.7, Color(1.0, 0.86, 0.4, a))
 	draw_arc(p, 7.0, 0.0, TAU, 28, Color(c, 0.7 * a), 1.0, true)
+
+## A Broadside cup (broadside/cup.gd).
+func draw_cup(p: Vector2, a: float, t: float):
+	var c: Color = g.broadside.cup.COL
+	if g.broadside.cup.phase() == "on":
+		glow(p, 17.0 + 3.0 * sin(t * 2.2), Color(c, 0.6 * a))
+	draw_circle(p, 7.5, Color(0.03, 0.05, 0.14, 0.9 * a))
+	var pts := PackedVector2Array()
+	for q in [[-3.0, -3.8], [3.0, -3.8], [2.4, -0.6], [0.8, 1.0], [0.8, 2.4], [2.4, 3.8], [-2.4, 3.8], [-0.8, 2.4], [-0.8, 1.0], [-2.4, -0.6]]:
+		pts.append(p + Vector2(q[0], q[1]))
+	draw_colored_polygon(pts, Color(C_GOLD, a))
+	for s in [-1.0, 1.0]:
+		draw_arc(p + Vector2(s * 3.0, -2.2), 1.5, 0.0, TAU, 10, Color(C_GOLD, a), 0.9, true)
+	draw_arc(p, 7.0, 0.0, TAU, 28, Color(c, 0.8 * a), 1.0, true)
 
 ## The Fermata (home_ship.gd): a crescent in its ring.
 func draw_home_ship(p: Vector2, a: float):

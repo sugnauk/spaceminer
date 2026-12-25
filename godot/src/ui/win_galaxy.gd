@@ -288,6 +288,8 @@ func system_facts(si: int) -> Array:
 	var fest: String = g.festivals.text(si)
 	if fest != "":
 		out.append(["Festival", fest])
+	if g.broadside.cup.text(si) != "":
+		out.append(["Broadside", g.broadside.cup.text(si)])
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null and kn >= 1 else 0
 	out.append(["Contracts", ("%d open" % jobs if jobs > 0 else "None posted") if kn >= 1 else UNKNOWN])
 	out.append(["Jumps", jumps_text(si, here)])
@@ -401,6 +403,8 @@ func _side_header(side: VBoxContainer, si: int, here: int, kn: int):
 	var fest: String = g.festivals.text(si)
 	if fest != "":
 		v.add_child(ui.wrap_lbl(fest, 8, g.festivals.COL[g.festivals.cur().kind], 260))
+	if g.broadside.cup.text(si) != "":
+		v.add_child(ui.wrap_lbl(g.broadside.cup.text(si), 8, g.broadside.cup.COL, 260))
 	var path: Array = g.galaxy.route(here, si, false)
 	grid.add_child(_tile("JUMPS", "HERE" if si == here else (str(path.size() - 1) if path.size() >= 2 else "?"), -1.0, Style.GOOD if si == here else Style.TEXT))
 	var jobs: int = g.marks.in_system(si).size() if g.get("marks") != null else 0

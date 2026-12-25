@@ -24,6 +24,7 @@ const ShipArt := preload("res://src/broadside/ship_art.gd")
 const Lesson := preload("res://src/broadside/lesson.gd")
 const Draft := preload("res://src/broadside/draft.gd")
 const Setup := preload("res://src/broadside/setup.gd")
+const CupPage := preload("res://src/broadside/cup_page.gd")
 const Style := preload("res://src/ui/ui_style.gd")
 const Look := preload("res://src/broadside/look.gd")
 
@@ -42,6 +43,8 @@ var m: Rules                     # the match, or null before one
 var ai := AI.new()
 var who := "pip"
 var host := ""                   # who sits here; nobody: you ask anyone to your own table
+var at_cup := false              # this is the table a cup is played at
+var cup_match := false           # the match under way is one of the cup (cup.gd)
 var felt: Control
 var ships: Control
 var clash: Control
@@ -144,7 +147,7 @@ func setup():
 	lesson = null
 	_clear_ships()
 	picks = []
-	_page(Setup.new(self))
+	_page(CupPage.new(self) if at_cup and table.cup.phase() != "" else Setup.new(self))
 	place(true)
 	_words()
 
@@ -159,6 +162,7 @@ func _seat():
 	score = [0, 0]
 	thinking = false
 	bolts = []
+	cup_match = lesson == null and table.in_cup()
 	dealt = m.table()
 	ShipArt.load_all(g, (dealt if m.picking() else (m.fleets[0] + m.fleets[1]).map(func(s): return s.id)).map(func(id): return Ships.card(id)))
 	if m.picking():
@@ -169,9 +173,9 @@ func _seat():
 		_add_ships(i)
 	shown = [m.fleets[0].map(func(s): return float(s.power())), m.fleets[1].map(func(s): return float(s.power()))]
 
-func deal(who_: String, deck: String, stake: int, seed_ := -1):
+func deal(who_: String, deck: String, stake: int, seed_ := -1, for_cup := 0):
 	who = who_
-	m = table.open(who, deck, stake, seed_ if seed_ >= 0 else randi() & 0x7fffffff)
+	m = table.open(who, deck, stake, seed_ if seed_ >= 0 else randi() & 0x7fffffff, for_cup)
 	_close_page()
 	_seat()
 	layout()
@@ -851,7 +855,7 @@ func end_page(winner: int, gave_up := false):
 	var o: Dictionary = People.who(who)
 	v.add_child(Look.caps(g, ["VICTORY", "DEFEAT", "A DRAW"][winner], [MINE, THEIRS, TINT][winner], 16))
 	if gave_up:
-		v.add_child(g.ui.wrap_lbl("You resigned.", 8, g.ui.C_TEXT, s[2]))
+		v.add_child(g.ui.wrap_lbl("You resigned." + (" You are out of the cup." if cup_match else ""), 8, g.ui.C_TEXT, s[2]))
 	else:
 		v.add_child(g.ui.wrap_lbl("Battles %d to %d, fleet power %d to %d.%s" % [r.score[0], r.score[1], r.power[0], r.power[1], " Level on battles, so fleet power decided it." if r.tie and winner >= 0 else ""], 8, g.ui.C_TEXT, s[2]))
 		v.add_child(g.ui.wrap_lbl("%s: \"%s\"" % [o.name, o[["lost", "won", "even"][winner]]], 8, g.ui.C_DIM, s[2]))
@@ -865,16 +869,19 @@ func end_page(winner: int, gave_up := false):
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(gap)
-	if lesson == null:
+	if cup_match:
+		v.add_child(Look.action_bar(g, "Play it again" if winner < 0 else "See the board", func(): _page(CupPage.new(self)), TINT))
+	elif lesson == null:
 		v.add_child(Look.action_bar(g, "Rematch", func():
 			var stake := int(over_.get_meta("stake", 0))
 			deal(who, m.deck, stake), TINT))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 7)
 	v.add_child(row)
-	row.add_child(Look.action_bar(g, "Another opponent" if lesson == null else "Choose an opponent", func():
-		lesson = null
-		setup(), TINT, "", lesson != null))
+	if not cup_match:
+		row.add_child(Look.action_bar(g, "Another opponent" if lesson == null else "Choose an opponent", func():
+			lesson = null
+			setup(), TINT, "", lesson != null))
 	row.add_child(Look.action_bar(g, "Leave the table", close, TINT, "", false))
 	for q in row.get_children():
 		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -958,7 +965,7 @@ func leave_page():
 	s[1].add_child(gap)
 	s[1].add_child(Look.action_bar(g, "Get up, keep the match" if lesson == null else "Get up", close, TINT))
 	if lesson == null:
-		s[1].add_child(Look.action_bar(g, "Resign", resign, TINT, "", false))
+		s[1].add_child(Look.action_bar(g, "Resign" if not cup_match else "Resign, and be out of the cup", resign, TINT, "", false))
 	s[1].add_child(Look.action_bar(g, "Play on", done_page, TINT, "", false))
 	_page(s[0])
 
@@ -1148,6 +1155,12 @@ func _draw_table():
 		for q in [[-1.0, score[0], MINE, "You"], [1.0, score[1], THEIRS, str(People.who(who).name)]]:
 			Look.shout(c, Vector2(w * 0.5 - 80.0 + q[0] * 70.0, y + 34.0), str(q[1]), HORIZONTAL_ALIGNMENT_CENTER, 160, 48, q[2], k, Vector2.ZERO, 8)
 			Card.ink(c, f, Vector2(w * 0.5 - 80.0 + q[0] * 70.0, y + 52.0), q[3], HORIZONTAL_ALIGNMENT_CENTER, 160, 8, Color(1, 1, 1, 0.85), k)
+	if cup_match and not ended and not table.cup.cur().is_empty():      # a brass plate in the table's edge
+		var kind: Dictionary = table.cup.kind()
+		var q := Rect2(w - 126.0, hand_y() + 40.0, 116.0, 34.0)
+		Look.slab(c, q, Color("#8a6430"), 1.5, 7, Color("#d9ac5c"))
+		Card.ink(c, f, q.position + Vector2(0, 14), str(kind.name), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, Look.fit(f, str(kind.name), q.size.x - 12.0, 11.0), Color("#fff0cf"), k)
+		Card.ink(c, f, q.position + Vector2(0, 27), table.cup.round_name(table.cup.round_now()), HORIZONTAL_ALIGNMENT_CENTER, q.size.x, 9, Color("#f2d9a4"), k)
 	var stake := int(table.st().stake)
 	if stake > 0 and lesson == null:  # what is played for, in the middle of the table's edge
 		var p := Vector2(w - 34.0, hand_y() + 48.0)
