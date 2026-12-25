@@ -142,7 +142,7 @@ func draw_voxel(v, wi: int):
 			var hitf := clampf(float(s.get("hit_t", 0.0)), 0.0, 1.0)
 			g.vworld.draw_ship(v, fac, "turret" if str(s.cls) == "pdturret" else str(s.cls), s.p, sa, hitf, up, war_parts(v, s, nm, sa))
 			if str(s.cls) != "pdturret" and (str(s.state) != "idle" or fac != "you"):
-				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8)
+				g.vworld.ship_plumes(fac, nm, s.p, sa, 0.8, g.vworld.fit.parts.foes.get(int(s.id)))
 		else:
 			var m := model(s)
 			if not v.has_sprite(str(m[0])):

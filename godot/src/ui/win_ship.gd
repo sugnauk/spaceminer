@@ -129,7 +129,7 @@ func hull_stats(i: int) -> Dictionary:
 		"Fuel tank": 60.0 * sqrt(float(h.get("mass", 10)) / 10.0) * float(h.get("fuel", 1.0)), "Drones": float(h.get("drones", 0))}
 
 const BRANDS := ["Optimus Heavy Industries", "WarTech Arms", "Helix Dynamics", "Atlas Haulage", "Corvane Systems", "Umbra Works", "Tidewright Yards", "Halcyon Coachworks"]
-## Whose hulls no yard sells (careers/laurels.gd hands them out).
+## Makers with no showroom: most of their hulls careers/laurels.gd hands out.
 const EARNED_BRANDS := ["System Security", "Unregistered", "The Thessil", "The Oruun"]
 const CLASSES := ["S", "M", "L", "XL", "X"]
 const CLASS_NAMES := {"S": "SMALL", "M": "MEDIUM", "L": "LARGE", "XL": "EXTRA LARGE", "X": "CAPITAL"}

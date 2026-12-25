@@ -717,7 +717,7 @@ SIDES = {"seeker": ("hlx", 2.3, seeker_side), "broadsword": ("war", 2.3, broadsw
 
 
 MORE = ("ship_noses_hull", "ship_noses_bay", "ship_noses_small", "ship_noses_large", "ship_noses_thessil", "ship_noses_cut", "ship_noses_works", "ship_noses_classics",
-        "ship_noses_gear", "ship_noses_gear2")
+        "ship_noses_gear", "ship_noses_gear2", "ship_noses_wings")
 
 
 def models(want=()):

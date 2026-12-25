@@ -149,6 +149,10 @@ const GROWN := {
 	"claymore": {"aft": 5.0},
 	"margrave": {"k": 0.75, "aft": 10.5, "wide": 9.0},
 	"turbot": {"k": 1.4, "aft": 5.1, "wide": 3.0},
+	"scythe": {"k": 1.1, "aft": 5.35},
+	"sirocco": {"k": 1.47, "aft": 3.0},
+	"katar": {"k": 1.5, "aft": 2.05},
+	"glaive": {"k": 1.47, "aft": 2.45},
 }
 ## Interior grid clamps: wide enough for a 3-room beam, long enough that a
 ## capital deck is a real walk without becoming a slog.

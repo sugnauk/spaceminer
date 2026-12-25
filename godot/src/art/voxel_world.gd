@@ -286,7 +286,7 @@ func draw_me(v):
 		v.add_light(b[1], 10.0, 70.0 + float(b[3]) * 10.0, b[2], 1.4)
 	if ship_shown():
 		var lit: float = 0.35 + 0.65 * g.strikes.burning()
-		for p in v.anchor(hull_name(), "engine", g.S.player, float(g.S.facing), hull_scale()):
+		for p in fit.parts.spots(v, hull_name(), "engine", fit.parts.me, g.S.player, float(g.S.facing), hull_scale()):
 			v.add_light(p - Vector2.from_angle(float(g.S.facing)) * 8.0, 6.0, 45.0, Color(0.35, 0.65, 1.0), lit)
 
 func rock_tone(tone: String) -> Color:
@@ -1601,7 +1601,7 @@ func _my_plumes():
 		return
 	var ang := float(g.S.facing)
 	var hsc := clampf(layer.size_of(hull_name()).x * hull_scale() / 78.0, 0.8, 2.4)
-	for p in layer.anchor(hull_name(), "engine", g.S.player, ang, hull_scale()):
+	for p in fit.parts.spots(layer, hull_name(), "engine", fit.parts.me, g.S.player, ang, hull_scale()):
 		plume(p, Vector2.from_angle(ang + PI), g.strikes.burning(), Color(0.3, 0.6, 1.0), hsc)
 
 func draw_over():
@@ -1943,20 +1943,21 @@ func draw_ship(v, fac: String, cls: String, pos: Vector2, ang: float, flash := 0
 	return name
 
 ## Engine plumes for a faction ship (fx layer).
-func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float):
-	crew_plumes(FStyle.fx(fac).plume, name, pos, ang, th)
+func ship_plumes(fac: String, name: String, pos: Vector2, ang: float, th: float, parts = null):
+	crew_plumes(FStyle.fx(fac).plume, name, pos, ang, th, 1.0, parts)
 
-## The same in any plume style (faction_style.gd CREWS), for a model drawn at k.
-func crew_plumes(st: Dictionary, name: String, pos: Vector2, ang: float, th: float, k := 1.0):
+## The same in any plume style (faction_style.gd CREWS), for a model drawn at k,
+## its moving parts as in `parts` (ship_parts.gd state).
+func crew_plumes(st: Dictionary, name: String, pos: Vector2, ang: float, th: float, k := 1.0, parts = null):
 	if not fx_drawing and g.strikes.on():
 		var fk := clampf(layer.size_of(name).x * k / 70.0, 0.45, 2.0) * float(st.len) * 0.8
-		for p in layer.anchor(name, "engine", pos, ang, k):
+		for p in fit.parts.spots(layer, name, "engine", parts, pos, ang, k):
 			g.strikes.plume(layer, p, Vector2.from_angle(ang + PI), th, st.col, fk)
-	if _defer_fx("crew_plumes", [st, name, pos, ang, th, k]):
+	if _defer_fx("crew_plumes", [st, name, pos, ang, th, k, parts]):
 		return
 	var sc := clampf(layer.size_of(name).x * k / 70.0, 0.45, 2.0) * float(st.len)
 	var back := Vector2.from_angle(ang + PI)
-	for p in layer.anchor(name, "engine", pos, ang, k):
+	for p in fit.parts.spots(layer, name, "engine", parts, pos, ang, k):
 		faction_plume(p, back, th, st, sc)
 
 func faction_plume(p: Vector2, back: Vector2, th: float, st: Dictionary, sc: float):

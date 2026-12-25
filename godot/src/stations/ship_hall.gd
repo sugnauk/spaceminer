@@ -33,9 +33,9 @@ const AREAS := [
 	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_gh_probe", "vx_fs_engine", "vx_gh_swatch"],
 		"rows": [["sojourn", "albatross", "condor"], ["nomad", "eclipse", "seeker", "blackcap"], ["heron", "petrel", "aurelia"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
 	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_gh_pod", "vx_fs_welder", "vx_gh_swatch"],
-		"rows": [["dredger", "trawler"], ["scrapjaw", "ghostrunner", "turbot"], ["lifeline", "kingfisher", "chamberlain"], ["barnacle", "limpet", "cuttle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
+		"rows": [["dredger", "trawler"], ["scrapjaw", "ghostrunner", "turbot", "scythe"], ["lifeline", "kingfisher", "chamberlain"], ["barnacle", "limpet", "cuttle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
 	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_gh_wing", "vx_gh_cannon", "vx_gh_swatch"],
-		"rows": [["lancer", "gemini", "flint", "tusker", "merlin", "buckler"], ["kestrel", "talon", "hound", "partisan", "tern"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard", "mistral"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
+		"rows": [["lancer", "gemini", "flint", "tusker", "merlin", "buckler", "katar", "glaive"], ["kestrel", "talon", "hound", "partisan", "tern"], ["vesper", "swift", "sparrow", "starling", "stiletto", "halyard", "mistral", "sirocco"]], "kit": ["vx_int_clut_canisters", "vx_int_planter_big", "vx_decor_palm"]},
 ]
 const WIDE := 196               # tiles, or more if the ships need it
 const EDGE := 9.0               # tiles between the north wall and the first ships
