@@ -177,7 +177,7 @@ func test_advert_giants():
 				if not Banners.board(n) or Banners.height(n, o.wide) > how.room.y + 0.5 or o.wide > how.room.x + 0.5:
 					bad.append([s.name, n])
 		if CityForm.of(s).has("own"):
-			planned[fk] = s
+			planned[s.key] = s
 		elif not seen.has(fk):
 			seen[fk] = s
 	g.S.current = was
@@ -185,7 +185,7 @@ func test_advert_giants():
 	ok(left.is_empty(), "every capital has giant adverts %s" % str(left))
 	ok(bad.is_empty(), "with a picture that fits them %s" % str(bad))
 	var wrong: Array = []
-	for fk in ["crater", "dome", "island"]:
+	for fk in ["crater", "dome", "island"].filter(func(k): return seen.has(k)):      # the shared forms, where a capital still uses one
 		var m: Dictionary = CityForm.generate(seen[fk])
 		var wet := 0
 		for a in m.giants:

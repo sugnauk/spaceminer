@@ -126,7 +126,8 @@ func _ways():
 				stops.append(h.nav.at(i))
 		_add_way(stops)
 	if s.map.has("run_spots") and ways.all(func(w): return w.ledges.is_empty()):
-		for q: Vector2 in s.map.run_spots[0] + s.map.run_spots[1]:      # by way of any one spot, so long as there is a corner to cut
+		var over: Array = s.map.stairs.filter(func(r): return mk.has_point(Vector2(r.get_center()) * T)).map(func(r): return (Vector2(r.get_center()) - Vector2(0, 3)) * T)
+		for q: Vector2 in s.map.run_spots[0] + s.map.run_spots[1] + over:      # by way of any one spot or flight, so long as there is a corner to cut
 			_add_way([h.nav.at(h.nav.near(q, 8))])
 			if not ways[-1].ledges.is_empty():
 				break
