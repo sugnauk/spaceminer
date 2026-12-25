@@ -2,6 +2,17 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.348.0 (2026-12-25)
+
+- Your home base has a shape of its own at each starting location: a tower of living rooms at Glacier Drift, long terraces at Ember Cut, and a hook of rooms round a gap at Gallows Rock. Kepler Yard keeps its block.
+- A base you move to another system takes the shape that suits the place, inside and from space. Your rooms, ships and decor move with it.
+- The garden and the lounge leave the doorways between them clear.
+- The deserted stations are real places now, all six drawn by hand: an orbital farm, a shipyard with a freighter still on the slip, a street of homes torn in two, a tram stop, an observatory and a power plant. They replace the old ring you saw on every such job.
+- Throw the breaker and each station's own lamps come back on. Easy jobs send you to a smaller, broken-off part of the same places.
+- Updates reach the website more reliably: a build that gets stuck now stops by itself.
+- 22 stations that shared a floor plan with others of their faction now each have their own: another tower hall, side streets, markets and housing
+- The station map now sends you along the avenues instead of round or through them
+
 ## v0.347.1 (2026-12-25)
 
 - The start menu shows again when your last save was made while landed on a planet. It was hidden behind a black screen.
