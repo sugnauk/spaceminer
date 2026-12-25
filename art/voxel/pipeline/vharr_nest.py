@@ -32,7 +32,7 @@ turned to face it, so a wall piece's own front is -y.
 | vx_vn_sensor, _on | the surveyor's sensor |
 | vx_vn_rib, vx_vn_plate, _v2, vx_vn_crate | the old wreck it grew over |
 | vx_vn_cut | the hole you came in by |
-| vx_vn_nest | all of it from space |
+| vx_vn_nest, vx_vn_shell | all of it from space: the long nest, and the one wound round its heart |
 """
 import os
 import random
@@ -1082,6 +1082,62 @@ def nest():
     return coarse(squeeze(m, 0.86))
 
 
+@model("shell")
+def shell():
+    """The second nest: one long swelling wound twice round its heart, highest
+    in the middle, with a freighter's bow caught in the outermost turn."""
+    m = new(200, 168, 92)
+    X, Y, Z = grid(m)
+    n = noise(m, 22, 420)
+    f = noise(m, 9, 421)
+    # the turns of it: angle, how far out, how thick
+    best = ((X / 30) ** 2 + (Y / 26) ** 2 + ((Z - 46) / 34) ** 2)
+    rnd = random.Random(427)
+    for i in range(62):
+        q = -0.55 - i * 0.2
+        u = i / 61.0
+        r = 78 - 46 * u
+        w = 15.0 + 3.0 * np.sin(i * 1.7) - 2.0 * u
+        c = (r * np.cos(q), r * 0.84 * np.sin(q), 33 + 15 * u)
+        best = np.minimum(best, ((X - c[0]) / w) ** 2 + ((Y - c[1]) / w) ** 2 + ((Z - c[2]) / (w * 1.05)) ** 2)
+    d = best + (n - 0.5) * 0.5 + (f - 0.5) * 0.16
+    on = d < 1
+    a = np.arctan2(Y, X)
+    scales(m, on, a * 62, np.hypot(X, Y) * 0.9 + Z * 0.6, 9.0, 422)
+    m.fill(on & (n < 0.40), "vn_flesh2")
+    m.fill(on & (n < 0.36), "vn_flesh")
+    m.fill(on & (n < 0.32) & (f > 0.5), "vn_flesh3")
+    m.fill(on & (np.abs(noise(m, 16, 424) - 0.5) < 0.018) & (n < 0.52), "vn_vein")
+    top = m.heights() * 0.5
+    for x, y, r, c in ((-56, -32, 6, "vn_yolk"), (-40, 6, 6, "vn_yolk"), (-48, 46, 8, "vn_acid"), (2, 46, 7, "vn_vat2"), (0, 4, 12, "vn_vein"), (37, -31, 6, "vn_yolk")):
+        z = top[int((x + 100) * 2), int((y + 84) * 2)]
+        blob(m, (x, y, z), (r * 1.6, r * 1.5, 4), "vn_shell2", 0.4, 425)
+        blob(m, (x, y, z + 2), (r, r * 0.9, 4), "vn_deep")
+        blob(m, (x, y, z + 2), (r * 0.8, r * 0.7, 6), c, 0.5, 426)
+    for i in range(19):                                          # spines, all leaning the way it winds
+        q = i * 0.33 + rnd.uniform(-0.1, 0.1)
+        r = 96.0
+        while r > 40 and d[int(np.clip((r * np.cos(q) + 100) * 2, 0, 399)), int(np.clip((r * 0.84 * np.sin(q) + 84) * 2, 0, 335)), 68] > 1.0:
+            r -= 2
+        l = rnd.uniform(12, 22)
+        p0 = ((r - 6) * np.cos(q), (r - 6) * 0.84 * np.sin(q), 34)
+        p1 = (min(97, r + l * 0.6) * np.cos(q - 0.06), min(97, r + l * 0.6) * 0.84 * np.sin(q - 0.06), 32)
+        p2 = (min(97, r + l) * np.cos(q - 0.24), min(97, r + l) * 0.83 * np.sin(q - 0.24), rnd.uniform(42, 68))
+        tube(m, curve(p0, p1, p2, 10), 3.6, "vn_shell2", 0.9)
+        tube(m, curve(p0, p1, p2, 10)[5:], 2.3, "vn_bone", 0.9)
+    # the freighter: bow in the outer turn, stern in the open
+    m.bar((52, 42, 36), (86, 66, 30), 9.0, "gunmetal")
+    m.bar((54, 44, 42), (84, 65, 36), 5.6, "gunmetal2")
+    for t in np.linspace(0.1, 0.9, 5):
+        x, y = 52 + 34 * t, 42 + 24 * t
+        m.bar((x - 5, y + 6, 36 - 6 * t), (x + 5, y - 6, 36 - 6 * t), 9.4, "rusty" if int(t * 10) % 3 == 0 else "gunmetal2")
+    for s in (-1, 1):
+        cyl(m, (85 + 3 * s, 65 + 4 * s, 30), 4.5, 9, "x", "opt_iron")
+    tube(m, curve((48, 34, 46), (68, 46, 54), (76, 62, 36)), 3.0, "vn_flesh3", 1.6)
+    tube(m, curve((42, 44, 42), (60, 62, 48), (74, 64, 32)), 3.0, "vn_flesh", 1.6)
+    return coarse(squeeze(m, 0.86))
+
+
 def main():
     args = sys.argv[1:]
     fast = "--fast" in args
@@ -1090,7 +1146,7 @@ def main():
         if not want or any(n.startswith("vx_vn_" + w) or n.startswith(w) for w in want):
             m = MODELS[n]()
             m.book = "nest"
-            m.export(n, **({} if n.endswith("_nest") else {"blend": False, "preview": not fast}))
+            m.export(n, **({} if n.endswith(("_nest", "_shell")) else {"blend": False, "preview": not fast}))
             print("built", n)
 
 

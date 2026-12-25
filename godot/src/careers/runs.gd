@@ -546,6 +546,8 @@ func make_ground(key: String, i: int) -> Dictionary:
 	for f in ["theme", "night", "boss", "sv", "who"]:
 		if sd.has(f):
 			m[f] = sd[f]
+	if gr.DEEP_TYPES.has(ty) or ty == "rooftop":
+		m.map = gr.which_map(m)
 	gr.extras(m)
 	if sd.has("dil"):
 		m.erase("dil")

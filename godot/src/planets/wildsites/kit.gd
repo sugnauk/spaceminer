@@ -161,6 +161,7 @@ const STOREYS := {
 	"vx_wm_dish": [2, 42.0], "vx_wm_wheel": [5, 18.0], "vx_wm_battery": [2, 20.0], "vx_wm_headframe": [3, 33.0],
 	"vx_ww_fast_tail": [2, 20.0], "vx_ww_war_mid": [2, 24.0], "vx_ww_war_stern": [2, 24.0], "vx_ww_haul_bow": [2, 19.0],
 	"vx_ww_haul_stern": [2, 19.0], "vx_ww_post": [2, 48.0], "vx_ww_old": [4, 14.0],
+	"vx_wy_hunter": [2, 19.0], "vx_wy_choir_0": [2, 21.0], "vx_wy_choir_1": [2, 24.0],
 }
 ## Where you can't walk: boxes x, y, wide, deep round the middle (world units, unturned).
 const BODY := {
@@ -170,6 +171,7 @@ const BODY := {
 	"vx_ww_barge_head": [[-20, 0, 90, 44], [38, 0, 40, 100]], "vx_ww_barge_rack": [[0, 0, 126, 96]], "vx_ww_barge_tug": [[-20, 0, 70, 96], [34, 0, 54, 78]],
 	"vx_ww_post": [[-8, 0, 62, 54]], "vx_ww_box_0": [[0, 0, 52, 28]], "vx_ww_box_1": [[0, 0, 52, 28]], "vx_ww_box_2": [[0, 0, 52, 28]],
 	"vx_ww_pod": [[-14, 0, 44, 30]], "vx_ww_bell": [[0, 0, 80, 42]],
+	"vx_wy_hunter": [[4, 0, 176, 84]], "vx_wy_choir_0": [[-50, 0, 60, 40], [4, 0, 60, 74], [52, 0, 50, 100]], "vx_wy_choir_1": [[0, 0, 170, 112]],
 	"vx_wm_crawler_0": [[0, 0, 126, 60]], "vx_wm_crawler_1": [[0, 0, 126, 60]], "vx_wm_stilt_0": [[0, 0, 84, 50]], "vx_wm_stilt_1": [[0, 0, 84, 50]],
 	"vx_wm_wheel": [[44, 0, 116, 72], [-110, 0, 64, 20]], "vx_wm_headframe": [[-5, 0, 60, 52], [52, 0, 32, 42], [-48, 0, 26, 30]],
 	"vx_wm_stack_0": [[0, 0, 74, 54]], "vx_wm_stack_1": [[0, 0, 100, 52]], "vx_wm_stack_2": [[0, 0, 58, 48]],
@@ -206,7 +208,7 @@ static func bigs(m: Dictionary, models: Array, a: Array, sc := 1.0):
 
 ## Rock in this land's own kind: "arch" (walk under it) or "spire".
 static func stone(m: Dictionary, what: String) -> String:
-	var st := str(m.get("style", "stone"))
+	var st := str(m.get("style", "stone")).replace("regolith", "moon")
 	return "vx_wd_%s_%s" % [what, st if st in ["ash", "glass", "moon", "sand", "snow"] else "stone"]
 
 static func arches(m: Dictionary, a: Array, sc := 1.3):

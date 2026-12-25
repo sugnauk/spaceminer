@@ -27,7 +27,13 @@ extends "res://src/stations/deep_site.gd"
 ## north pipe, down the east stairs, and back over the catwalk. The valves
 ## make short cuts, and open the far end of each island.
 ##
-## The plan is what you see from space (vx_rn_works), mirrored for half of the
+## Two maps (`m.map`): the islands (ISLES), and the falls (FALLS): three
+## terraces, one river of melt that runs down through all of them, and the
+## control room beside its source at the top. There the catwalks at the foot of
+## each terrace are the way round, and the valve house and the control room lie
+## behind channels.
+##
+## The plan is what you see from space (vx_rn_works, vx_rn_falls), mirrored for half of the
 ## seeds; outlines, furniture, tanks and people change. Models:
 ## art/voxel/pipeline/refinery_site.py (vx_rn_*).
 
@@ -58,15 +64,32 @@ const ISLES := [
 	{"c": Vector2(22, 18), "r": Vector2(16, 11), "z": HI, "ch": 14, "near": "The ore stage", "far": "The valve house"},
 	{"c": Vector2(70, 17), "r": Vector2(16, 11), "z": HI, "ch": 69, "near": "The tank deck", "far": "The far tanks"},
 	{"c": Vector2(70, 47), "r": Vector2(20, 14), "z": 0.0, "ch": 80, "near": "The pouring floor", "far": "The control room"}]
+## The terraces: the column each channel starts in, and the places from left to
+## right between them. `far` is what a channel's valve opens the way to.
+const FALLS := [
+	{"c": Vector2(42, 80), "r": Vector2(30, 12), "z": 0.0, "cuts": [41], "parts": ["The landing stage", "The fuel yard"], "far": ["The fuel yard"], "near": "The landing stage"},
+	{"c": Vector2(42, 48), "r": Vector2(32, 12), "z": HI, "cuts": [36], "parts": ["The ore stage", "The pouring floor"], "far": ["The pouring floor"], "near": "The ore stage"},
+	{"c": Vector2(42, 19), "r": Vector2(34, 12), "z": HI * 2.0, "cuts": [31, 58], "parts": ["The valve house", "The tank deck", "The control room"], "far": ["The valve house", "The control room"], "near": "The tank deck"},
+	{"c": Vector2(86, 50), "r": Vector2(9, 9), "z": HI, "cuts": [], "parts": ["The far tanks"], "far": [], "near": "The far tanks"}]
+## where things stand on each map: wheels and their vents, the crucible, the
+## control desk, pumps, fuel, silos, how far down each channel its valves are
+const SPOTS := [
+	{"wheels": [Vector2(33.5, 17.2), Vector2(35.2, 50.6)], "vents": [[Vector2(57.5, 14), Vector2(60.5, 11), Vector2(61.5, 17), Vector2(65, 14), Vector2(64.5, 20)], [Vector2(52.5, 47.5), Vector2(54.5, 42.5), Vector2(55, 52.5), Vector2(58, 39), Vector2(59.5, 56)]], "vent_z": [HI, 0.0],
+		"pot": Vector2(64.5, 47.0), "desk": Vector2(86.9, 45.6), "pumps": [Vector2(30.5, 22.0), Vector2(78.0, 13.0), Vector2(34.0, 44.2)], "from": Vector2(27.5, 14.0), "hatch": 48, "valves": [0.68, 0.3, 0.3, 0.26],
+		"fuel": [Vector2(12.5, 41.0), Vector2(17.0, 55.0), Vector2(12.0, 54.0), Vector2(20.0, 41.5)],
+		"silos": [[2, Vector2(27, 10.5)], [2, Vector2(20.5, 11.5)], [3, Vector2(10, 14)], [4, Vector2(62.5, 23)], [6, Vector2(74.5, 38.5)], [6, Vector2(75, 56)], [5, Vector2(77, 21.5)]]},
+	{"wheels": [Vector2(23.0, 51.0), Vector2(26.0, 76.5)], "vents": [[Vector2(43, 40), Vector2(44, 46), Vector2(43.5, 52), Vector2(48, 43), Vector2(47, 55.5)], [Vector2(49, 72), Vector2(49.5, 77.5), Vector2(48.5, 83), Vector2(53, 75), Vector2(53, 81)]], "vent_z": [HI, 0.0],
+		"pot": Vector2(56.5, 48.0), "desk": Vector2(68.6, 18.0), "pumps": [Vector2(20.0, 43.5), Vector2(47.0, 12.5), Vector2(60.0, 82.0)], "from": Vector2(27.0, 45.0), "hatch": 80, "valves": [0.5, 0.42, 0.62, 0.6],
+		"fuel": [Vector2(20.0, 74.0), Vector2(21.0, 86.0), Vector2(28.0, 88.0), Vector2(33.0, 73.0)],
+		"silos": [[2, Vector2(15.5, 47.0)], [2, Vector2(28.0, 55.0)], [3, Vector2(15.5, 15.5)], [3, Vector2(20.0, 25.0)], [4, Vector2(41.0, 24.5)], [6, Vector2(68.5, 43.5)], [1, Vector2(54.0, 87.0)]]}]
 const PLACES := ["The landing stage", "The fuel yard", "The ore stage", "The valve house", "The tank deck", "The far tanks", "The pouring floor", "The control room", "The north pipe", "The south pipe", "The catwalk"]
 ## how many hold each place, in that order
 const ROUNDS := [0, 1, 2, 1, 2, 1, 3, 2, 0, 0, 1]
 const NIGHT_SHIFT := [0, 0, 2, 0, 1, 1, 2, 2, 0, 0, 1]     # company guards, who aren't expecting anybody
 const PACKS := [0, 1, 1, 1, 1, 1, 2, 1, 0, 0, 0]           # machines, which come in packs
-const POT := Vector2(64.5, 47.0)
 const LEADERS := ["Kessa Rourke", "Black Ansel", "The Smelter", "Dag Ferrow", "Mother Clinker", "Harl Tenbrook"]
 
-var chans: Array = []            # {tiles, z, cool, r, name, done, set}
+var chans: Array = []            # {tiles, z, y (its island's middle), cool, r, name, done, set}
 var steams: Array = []           # {vents, t, cd, z}
 var tanks: Array = []            # {p, r, fuse, gone}
 var pumps: Array = []            # {p, fuse, gone}
@@ -75,6 +98,7 @@ var clock := -1.0
 var crew0 := 0                   # how many held it when you came
 var stage_p := Vector2.ZERO      # for stills
 var stair_x := []
+var trough := {}                 # tiles of the troughs between the terraces
 
 func theme_name() -> String:
 	return "refinery"
@@ -82,8 +106,14 @@ func theme_name() -> String:
 func site_theme() -> String:
 	return "refinery"
 
-func isle(i: int) -> float:
-	return float(ISLES[i].z)
+func isles() -> Array:
+	return FALLS if second() else ISLES
+
+func spots() -> Dictionary:
+	return SPOTS[1 if second() else 0]
+
+func sp(k: String) -> Vector2:
+	return at(spots()[k].x, spots()[k].y)
 
 # -------------------------------------------------------------------- build
 
@@ -91,28 +121,32 @@ func generate():
 	read_city()
 	air = Color(0.62, 0.2, 0.06)
 	side = "rust"
-	mw = 96
-	mh = 68
+	mw = 98 if second() else 96
+	mh = 98 if second() else 68
 	flip = int(mission.seed) % 2 == 1
 	bs = {"name": "the landing arm", "hall": "#5b5350", "theme": "refinery", "posts": []}
 	vox.set_tint(RUST_SLOT, Color(str(bs.hall)))
 	gr = Grid.new(mw, mh)
 	names = PLACES.duplicate()
-	for i in range(ISLES.size()):
+	for i in range(isles().size()):
 		_isle(i)
-	_links()
+	if second():
+		_fall_links()
+	else:
+		_links()
 	settle(names)
 	for i in range(names.size()):
 		bs.posts.append([names[i], ROUNDS[i]])
 	start_room = 0
 	goal_room = 7
-	hatch = _west_end(48)
+	hatch = _west_end(spots().hatch)
 	way_out = [{"k": "hatch", "p": hatch, "name": "the landing arm", "go": "Leave"}]
 	exit_p = hatch
 	from_room = 2
-	from = at(27.5, 14.0)
+	from = sp("from")
 	player.p = hatch + Vector2(-34 if flip else 34, 4)
 	_floor()
+	_launders()
 	_rails()
 	_sea()
 	_wheels()
@@ -125,41 +159,52 @@ func generate():
 	_job()
 	_people()
 
-## An island with a ragged round edge, and the channel through it.
+## An island with a ragged round edge, and the channels through it.
 func _isle(i: int):
-	var d: Dictionary = ISLES[i]
+	var d: Dictionary = isles()[i]
 	var c: Vector2 = d.c
 	var r: Vector2 = d.r
 	var dc := dice("isle%d" % i)
 	var p1 := dc.randf() * TAU
 	var p2 := dc.randf() * TAU
-	var ch := {"tiles": [], "z": float(d.z), "cool": 0.0, "name": str(d.far), "done": false, "set": false}
-	var x0: int = d.ch
+	var cuts: Array = d.get("cuts", [d.get("ch", 0)])
+	var parts: Array = d.get("parts", [d.near, d.far] if i != 1 else [d.far, d.near])
 	var bend := dc.randi() % 2 * 2 - 1
+	var desk := Rect2(spots().desk - Vector2(3.0, 1.0), Vector2(6.0, 4.0))      # the ragged edge never bites into where you work the controls
+	var mine: Array = []
+	for k in range(cuts.size()):
+		mine.append({"tiles": [], "z": float(d.z), "y": c.y, "cool": 0.0, "name": str(d.far[k] if d.far is Array else d.far), "done": false, "set": false})
 	for y in range(floori(c.y - r.y) - 2, ceili(c.y + r.y) + 3):
 		for x in range(floori(c.x - r.x) - 2, ceili(c.x + r.x) + 3):
 			var q := Vector2((x + 0.5 - c.x) / r.x, (y + 0.5 - c.y) / r.y)
 			var a := q.angle()
-			if q.length() > 1.0 + 0.055 * sin(a * 3.0 + p1) + 0.04 * sin(a * 5.0 + p2) or x < 1 or x >= mw - 1:
+			if q.length() > 1.0 + 0.055 * sin(a * 3.0 + p1) + 0.04 * sin(a * 5.0 + p2) and not desk.has_point(Vector2(x, y) + Vector2(0.5, 0.5)) or x < 1 or x >= mw - 1:
 				continue
 			var shift := roundi(1.2 * sin((y - c.y) / r.y * 2.6) * bend)
-			var w := x - x0 - shift
-			if w >= 0 and w < 3:
-				ch.tiles.append(Vector2i(fx(x), y))
-				continue
-			var beyond := w >= 3 if i != 1 else w < 0
-			var nm: String = d.far if beyond else d.near
+			var part := 0
 			var kind := "floor"
-			if w == -1 or w == 3:
-				kind = "grate"
-			elif nm == "The control room":
+			var melt := false
+			for k in range(cuts.size()):
+				var w: int = x - int(cuts[k]) - shift
+				if w >= 0 and w < 3:
+					mine[k].tiles.append(Vector2i(fx(x), y))
+					melt = true
+				elif w >= 3:
+					part = k + 1
+				if w == -1 or w == 3:
+					kind = "grate"
+			if melt:
+				continue
+			var nm: String = parts[part]
+			if kind == "floor" and nm == "The control room":
 				kind = "ctrl"
 			gr.put(fx(x), y, float(d.z), kind, nm)
-	var box := Rect2(Vector2(ch.tiles[0]) * T, Vector2(T, T))
-	for q: Vector2i in ch.tiles:
-		box = box.merge(Rect2(Vector2(q) * T, Vector2(T, T)))
-	ch.r = box
-	chans.append(ch)
+	for ch in mine:
+		var box := Rect2(Vector2(ch.tiles[0]) * T, Vector2(T, T))
+		for q: Vector2i in ch.tiles:
+			box = box.merge(Rect2(Vector2(q) * T, Vector2(T, T)))
+		ch.r = box
+		chans.append(ch)
 
 ## Two rows from one island to the next.
 func _bridge(y: int, wide: int, x0: int, x1: int, z: float, kind: String, nm: String):
@@ -179,28 +224,53 @@ func _links():
 	_bridge(55, 2, 33, 60, 0.0, "pipe", PLACES[9])
 	_bridge(46, 3, 34, 55, 0.0, "walk", PLACES[10])
 	for l in [[20, 1, 0], [59, 2, 3]]:
-		var x: int = fx(l[0], 2)
-		var y0 := int(ISLES[l[1]].c.y)
-		while gr.at(x, y0) != Grid.VOID or gr.at(x + 1, y0) != Grid.VOID:
-			y0 += 1
-		var y1 := int(ISLES[l[2]].c.y)
-		while gr.at(x, y1 - 1) != Grid.VOID or gr.at(x + 1, y1 - 1) != Grid.VOID:
-			y1 -= 1
-		for c in range(2):
-			var y := y0 - 1
-			while gr.at(x + c, y) == Grid.VOID:
-				gr.put(x + c, y, HI, "floor", str(ISLES[l[1]].near))
-				y -= 1
-			y = y1
-			while gr.at(x + c, y) == Grid.VOID:
-				gr.put(x + c, y, 0.0, "floor", str(ISLES[l[2]].near))
-				y += 1
-		stair_run(x, y0, y1, HI, 0.0)
-		for k in range(y0, y1):
-			gr.room[k * mw + x] = str(ISLES[l[2]].near)
-			gr.room[k * mw + x + 1] = str(ISLES[l[2]].near)
-		stair_x.append([x, y0, y1])
-		lanes.append([Vector2(x + 1, y0 - 3) * T, Vector2(x + 1, y1 + 3) * T])
+		_stair(l[0], l[1], l[2])
+
+## From terrace to terrace, and the catwalks at the foot of each: they start on
+## a tongue of floor on either side of the melt, and pass over it.
+func _fall_links():
+	for l in [[24, 1, 0], [58, 1, 0], [50, 2, 1]]:
+		_stair(l[0], l[1], l[2])
+	for l in [[0, 63, 3, 29, 52, "walk", 10], [1, 33, 2, 28, 42, "pipe", 8]]:
+		var d: Dictionary = FALLS[l[0]]
+		for e in range(2):
+			for c in range(3):
+				var y: int = l[1]
+				while gr.at(fx(l[3 + e] + c), y) == Grid.VOID:
+					gr.put(fx(l[3 + e] + c), y, float(d.z), "floor", str(d.parts[e]))
+					y += 1
+		_bridge(l[1], l[2], l[3] + 3, l[4] - 1, float(d.z), l[5], PLACES[l[6]])
+	_bridge(49, 2, 70, 82, HI, "pipe", PLACES[9])
+
+## Two tiles wide, from island a down to island b.
+func _stair(x_: int, a: int, b: int):
+	var all := isles()
+	var z0: float = all[a].z
+	var z1: float = all[b].z
+	var x: int = fx(x_, 2)
+	var y0 := int(all[a].c.y)
+	while gr.at(x, y0) != Grid.VOID or gr.at(x + 1, y0) != Grid.VOID:
+		y0 += 1
+	var y1 := int(all[b].c.y)
+	while gr.at(x, y1 - 1) != Grid.VOID or gr.at(x + 1, y1 - 1) != Grid.VOID:
+		y1 -= 1
+	var up: String = gr.place(x, y0 - 1) + ("" if gr.at(x, y0 - 1) != Grid.VOID else gr.place(x + 1, y0 - 1))
+	var dn: String = gr.place(x, y1) + ("" if gr.at(x, y1) != Grid.VOID else gr.place(x + 1, y1))
+	for c in range(2):
+		var y := y0 - 1
+		while gr.at(x + c, y) == Grid.VOID:
+			gr.put(x + c, y, z0, "floor", up)
+			y -= 1
+		y = y1
+		while gr.at(x + c, y) == Grid.VOID:
+			gr.put(x + c, y, z1, "floor", dn)
+			y += 1
+	stair_run(x, y0, y1, z0, z1)
+	for k in range(y0, y1):
+		gr.room[k * mw + x] = dn
+		gr.room[k * mw + x + 1] = dn
+	stair_x.append([x, y0, y1])
+	lanes.append([Vector2(x + 1, y0 - 3) * T, Vector2(x + 1, y1 + 3) * T])
 
 ## The outermost floor on this row.
 func _west_end(y: int) -> Vector2:
@@ -220,6 +290,26 @@ func _floor():
 	for ch in chans:
 		for q in ch.tiles:
 			statics.append([pick("vx_rn_chan", 3, q.x, q.y, 60), (Vector2(q) + Vector2(0.5, 0.5)) * T, 0.0, RUST_SLOT, float(ch.z) - 4.0, -10000.0 + float(ch.z) * 10.0 + q.y * T])
+
+## Troughs that carry the melt from the lip of one terrace to the next one down.
+func _launders():
+	if not second():
+		return
+	for l in [[2, 1], [1, 0]]:
+		var a: Dictionary = chans[l[0]]
+		var b: Dictionary = chans[l[1]]
+		var y0: int = a.tiles.map(func(q): return q.y).max() + 1
+		var y1: int = b.tiles.map(func(q): return q.y).min()
+		var xa: int = a.tiles.filter(func(q): return q.y == y0 - 1).map(func(q): return q.x).min()
+		var xb: int = b.tiles.filter(func(q): return q.y == y1).map(func(q): return q.x).min()
+		for y in range(y0, y1):
+			var x := roundi(lerpf(xa, xb, (y - y0 + 1.0) / (y1 - y0 + 1.0)))
+			for k in range(3):
+				if gr.at(x + k, y) == Grid.VOID:
+					trough[Vector2i(x + k, y)] = true
+				statics.append([pick("vx_rn_chan", 3, x + k, y, 60), (Vector2(x + k, y) + Vector2(0.5, 0.5)) * T, 0.0, RUST_SLOT, float(b.z) - 4.0, -14000.0 + y * T])
+			for s in [0, 3]:
+				statics.append(["vx_rn_rail_w", Vector2(x + s, y + 0.5) * T, 0.0, RUST_SLOT, float(b.z) - 14.0, -13000.0 + y])
 
 func _in_channel(q: Vector2i) -> bool:
 	return chans.any(func(ch): return ch.tiles.has(q))
@@ -243,6 +333,8 @@ func _rails():
 					statics.append(["vx_rn_pylon", c + Vector2(0, -T * 0.5), 0.0, RUST_SLOT, z - 24.0 - 117.0, -22000.0 + c.y])
 			else:
 				statics.append([pick("vx_rn_face_hi" if z > 1.0 else "vx_rn_face", 3, q.x, q.y, 40), c + Vector2(0, T * 0.5 - 3.0), 0.0, RUST_SLOT, z - (123.0 if z > 1.0 else 87.0), -20000.0 + z * 10.0 + c.y])
+				if z > HI:
+					statics.append([pick("vx_rn_face", 3, q.x, q.y, 40), c + Vector2(0, T * 0.5 - 3.0), 0.0, RUST_SLOT, SEA, -20100.0 + z * 10.0 + c.y])
 		if bare:
 			continue
 		match d:
@@ -277,19 +369,20 @@ func sea_material() -> ShaderMaterial:
 ## The bowl: melt as far as its lip, and stars past that.
 func _sea():
 	var mid := Vector2(mw, mh) * 0.5
-	var out := func(q: Vector2) -> float: return ((q - mid) / Vector2(57.0, 43.0)).length()
-	for y in range(-3, 21):
-		for x in range(-4, 28):
+	var bowl := Vector2(57.0, 43.0) if not second() else Vector2(59.0, 59.0)
+	var out := func(q: Vector2) -> float: return ((q - mid) / bowl).length()
+	for y in range(-3, 21 if not second() else 29):
+		for x in range(-4, 28 if not second() else 29):
 			var q := Vector2(x + 0.5, y + 0.5) * 4.0
-			if out.call(q) < 1.08:
+			if out.call(q) < (1.01 if second() else 1.08):
 				statics.append([pick("vx_rn_melt", 3, x + 9, y + 9, 66), q * T, 0.0, RUST_SLOT, SEA, -30000.0 + q.y])
 	# its lip, in smaller pieces, each turned the way the bowl goes round
 	for ring in range(2):
-		var n := 150 + ring * 8
+		var n := (150 if not second() else 178) + ring * 8
 		for k in range(n):
 			var a := k * TAU / n
-			var q := mid + Vector2(cos(a) * (57.5 + 1.9 * ring), sin(a) * (43.5 + 1.9 * ring))
-			statics.append([pick("vx_rn_rim", 2, k, ring, 24), q * T, atan2(cos(a) * 43.5, -sin(a) * 57.5), RUST_SLOT, SEA - 4.0 + 9.0 * ring, -29000.0 + q.y * 4.0 + ring])
+			var q := mid + Vector2(cos(a) * (bowl.x + 0.5 + 1.9 * ring), sin(a) * (bowl.y + 0.5 + 1.9 * ring))
+			statics.append([pick("vx_rn_rim", 2, k, ring, 24), q * T, atan2(cos(a) * bowl.y, -sin(a) * bowl.x), RUST_SLOT, SEA - 4.0 + 9.0 * ring, -29000.0 + q.y * 4.0 + ring])
 
 ## The sides of the islands glow at the foot; no haze hides the melt.
 func _haze_mesh() -> Array:
@@ -307,26 +400,26 @@ func _wheels():
 	for i in range(chans.size()):
 		var ch: Dictionary = chans[i]
 		var ys: Array = ch.tiles.map(func(q): return q.y)
-		var y := roundi(lerpf(ys.min(), ys.max(), [0.68, 0.3, 0.3, 0.26][i]))
+		var y := roundi(lerpf(ys.min(), ys.max(), float(spots().valves[i])))
 		for dir in [-1, 1]:
 			var p := _beside(ch, y, dir)
 			covers.append(Rect2(p - Vector2(18, 6), Vector2(36, 14)))
 			use("valve", p + Vector2(0, 20), 1.8, "Cool the channel", "Turning the valve", {"i": i, "at": p})
 			lanes.append([p + Vector2(0, 24), p + Vector2(dir * T * 4.5, 24)])
-			lanes.append([p + Vector2(dir * T * 1.5, 24), p + Vector2(dir * T * 1.5, 24 + T * 3.0 * (1.0 if y < ISLES[i].c.y else -1.0))])
+			lanes.append([p + Vector2(dir * T * 1.5, 24), p + Vector2(dir * T * 1.5, 24 + T * 3.0 * (1.0 if y < ch.y else -1.0))])
 	for k in range(2):
-		var p: Vector2 = [at(33.5, 17.2), at(35.2, 50.6)][k]
-		steams.append({"p": p, "vents": [], "t": 0.0, "cd": 0.0, "tick": 0.0, "z": HI if k == 0 else 0.0})
+		var p: Vector2 = at(spots().wheels[k].x, spots().wheels[k].y)
+		steams.append({"p": p, "vents": [], "t": 0.0, "cd": 0.0, "tick": 0.0, "z": spots().vent_z[k]})
 		covers.append(Rect2(p - Vector2(16, 6), Vector2(32, 14)))
 		props.append(["vx_rn_steam", p, 0.0, RUST_SLOT, 0.0, p.y])
 		use("steam", p + Vector2(0, 20), 1.4, "Send the steam over", "Turning the wheel", {"i": k})
-		for v in [[Vector2(57.5, 14), Vector2(60.5, 11), Vector2(61.5, 17), Vector2(65, 14), Vector2(64.5, 20)], [Vector2(52.5, 47.5), Vector2(54.5, 42.5), Vector2(55, 52.5), Vector2(58, 39), Vector2(59.5, 56)]][k]:
+		for v in spots().vents[k]:
 			var q := at(v.x, v.y)
 			steams[k].vents.append(q)
 			statics.append(["vx_rn_vent", q, 0.0, RUST_SLOT, float(steams[k].z) + 0.4, -8000.0])
 
 func _pot_stand():
-	pot.p = at(POT.x, POT.y)
+	pot.p = sp("pot")
 	pot.t = 7.0 + absi(int(mission.seed)) % 6
 	statics.append(["vx_rn_dais", pot.p, 0.0, RUST_SLOT, 0.0, -7500.0])
 	for r in [Rect2(-92, -36, 184, 72), Rect2(-70, -66, 140, 132), Rect2(-38, -86, 76, 172)]:
@@ -336,7 +429,7 @@ func _pot_stand():
 	solids.append(Rect2(pot.p - Vector2(38, 34), Vector2(76, 62)))
 
 func _control():
-	var c := at(86.9, 45.6)
+	var c := sp("desk")
 	props.append(["vx_rn_wall", c + Vector2(0, -26), 0.0, RUST_SLOT, 0.0, c.y - 26.0])
 	solids.append(Rect2(c + Vector2(-46, -32), Vector2(92, 12)))
 	props.append(["vx_rn_console", c, 0.0, RUST_SLOT, 0.0, c.y + 2.0])
@@ -347,7 +440,8 @@ func _control():
 		use("lever", c + Vector2((k - 1) * 21.0, 22), 1.2, l[k][1], l[k][2], {"what": l[k][0]})
 
 func _machines():
-	for v in [at(30.5, 22.0), at(78.0, 13.0), at(34.0, 44.2)]:
+	for o in spots().pumps:
+		var v := at(o.x, o.y)
 		pumps.append({"p": v, "gone": false, "fuse": -1.0})
 		solids.append(Rect2(v - Vector2(44, 16), Vector2(88, 32)))
 		lanes.append([v + Vector2(-20, 34), v + Vector2(20, 34)])
@@ -373,9 +467,9 @@ func free_at(p: Vector2, sz: Vector2, place: String, gap := 15.0) -> bool:
 func _dress():
 	var arm := hatch + Vector2(44 if flip else -44, 10)
 	props.append(["vx_rn_arm", arm, PI if flip else 0.0, RUST_SLOT, 0.0, arm.y - 30.0])
-	for v in [Vector2(12.5, 41.0), Vector2(17.0, 55.0), Vector2(12.0, 54.0), Vector2(20.0, 41.5)]:
+	for v in spots().fuel:
 		put("vx_rn_fuel", 0, at(v.x, v.y), Vector2(70, 52), true, 5.0)
-	for v in [[2, Vector2(27, 10.5)], [2, Vector2(20.5, 11.5)], [3, Vector2(10, 14)], [4, Vector2(62.5, 23)], [6, Vector2(74.5, 38.5)], [6, Vector2(75, 56)], [5, Vector2(77, 21.5)]]:
+	for v in spots().silos:
 		put("vx_rn_silo", v[0], at(v[1].x, v[1].y), Vector2(60, 46), true, 5.0)
 	for l in [[1, "rack", 1], [2, "rack", 2], [4, "rack", 1], [6, "rack", 3], [5, "rack", 1]]:
 		scatter("vx_rn_" + str(l[1]), l[0], l[2], Vector2(100, 14), true)
@@ -386,8 +480,8 @@ func _dress():
 	for l in [[0, 3], [1, 2], [2, 3], [3, 2], [4, 3], [5, 2], [6, 5], [7, 2]]:
 		for p in scatter("vx_rn_lamp", l[0], l[1], Vector2(9, 8)):
 			lamps.append(p + Vector2(0, 6))
-	for x in range(40, 54, 6):
-		lamps.append(at(x, 47.5))
+	for x in (range(34, 52, 6) if second() else range(40, 54, 6)):
+		lamps.append(at(x, 64.5 if second() else 47.5))
 
 # ------------------------------------------------------------ people and jobs
 
@@ -860,7 +954,7 @@ func stage(what: String):
 			stage_p = (chans[3].r as Rect2).get_center() + Vector2(30, 20)
 		"steam":
 			blow(1, 60.0)
-			stage_p = at(50.0, 47.5)
+			stage_p = at(46.0, 78.0) if second() else at(50.0, 47.5)
 		"tank":
 			stage_p = tanks[0].p + Vector2(30, 150)
 			light_tank(tanks[0], 0.35)
@@ -887,7 +981,7 @@ func paint_light(lm):
 		for i in range(0, ch.tiles.size(), 5):
 			lm.pool((Vector2(ch.tiles[i]) + Vector2(0.5, 0.5)) * T, T * 3.6, Color(1.0, 0.42, 0.12), k * 0.6)
 	lm.pool(pot.p, T * 9.0, Color(1.0, 0.5, 0.16), 1.0)
-	lm.pool(at(86.4, 46.4), T * 4.6, Color(0.45, 0.85, 1.0), 0.8)
+	lm.pool(sp("desk") + Vector2(0, 20), T * 4.6, Color(0.45, 0.85, 1.0), 0.8)
 	lm.pool(hatch, T * 3.6, Color(0.5, 0.95, 1.0), 0.8)
 
 # ------------------------------------------------------------------- draw

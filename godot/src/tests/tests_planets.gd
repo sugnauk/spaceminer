@@ -5,6 +5,7 @@ extends RefCounted
 const Liquid := preload("res://src/art/liquid.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Towns := preload("res://src/planets/towns.gd")
+const Kit := preload("res://src/planets/towns/kit.gd")
 const CityForm := preload("res://src/planets/city_form.gd")
 const CityAir := preload("res://src/planets/city_air.gd")
 const CityShop := preload("res://src/planets/city_shop.gd")
@@ -786,6 +787,14 @@ func test_outpost_town():
 						if int(m.surf[Gen.idx(x, y)]) == Gen.SURF_PLAZA and int(m.surf[Gen.idx(x + d.x, y + d.y)]) == Gen.SURF_PLAZA and m.lv[Gen.idx(x, y)] != m.lv[Gen.idx(x + d.x, y + d.y)] and not Gen._walk_step(m, t, t + d):
 							over += 1
 			ok(over == 0, "%s: no road runs over a cliff (%d tiles do)" % [key, over])
+		var hung := ""                   # and in none does a whole road stop at a cliff with no way up near by
+		for y in range(12, Gen.H - 6):
+			for x in range(6, Gen.W - 6):
+				for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+					var t := Vector2i(x, y)
+					if [-1, 0, 1].all(func(k): return Kit._hangs(m, t + Vector2i(d.y, d.x) * k, t + Vector2i(d.y, d.x) * k + d, 20)):
+						hung = str(t)
+		ok(hung == "", "%s: its roads have steps up every cliff %s" % [key, hung])
 		for i in m.span:
 			if far[i] == INF:
 				ok(false, "%s: you can stand on every part of its bridges" % key)
@@ -932,7 +941,13 @@ func test_wild_plans():
 		if not first.has(pl):
 			first[pl] = s
 	ok(twice.is_empty(), "no layout twice on the same kind of land %s" % str(twice))
-	ok(first.size() == 35, "every layout is used somewhere (%d)" % first.size())
+	ok(first.size() == 35 + Plans.OWN.size(), "every layout is used somewhere (%d)" % first.size())
+	ok(Plans.OWN.all(func(k): return by_land.keys().filter(func(q): return str(q).begins_with(k + " on ")).size() == 1), "each hand-placed site has a plan of its own")
+	for k in Plans.LEFT:                      # what a story leaves there
+		for f in Plans.LEFT[k]:
+			var s: Dictionary = g.sites.site(k).duplicate()
+			s.after = f
+			first["%s after %s" % [k, f]] = s
 	var gone := {}
 	for pl in first:
 		var m: Dictionary = Gen.generate(first[pl])
