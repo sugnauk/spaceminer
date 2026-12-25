@@ -101,7 +101,7 @@ static func round_(r: Rect2, n: float) -> PackedVector2Array:
 func _draw():
 	var r := Rect2(Vector2.ZERO, size)
 	var k := size.x / W
-	var n := 4.0 * k
+	var n := 2.0 * k
 	draw_colored_polygon(round_(Rect2(Vector2(2, 3 + (4 if picked or held else 0)) * k, size - Vector2(1, 0)), n), Color(0, 0, 0, 0.32))
 	var src := Rect2((c % 13) * W, (c / 13) * (H + SIDE), W, H + SIDE) if up else back_rect(back)
 	var pts := round_(r, n)

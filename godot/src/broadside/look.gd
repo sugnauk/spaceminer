@@ -1,6 +1,6 @@
 extends RefCounted
 ## How Broadside looks: the game's own dark glass and lettering, made cosier. Warm
-## lamp light, round corners, soft edges. The same calls as the kiosks'
+## lamp light, slightly round corners. The same calls as the kiosks'
 ## (ui/kiosk.gd), so its pages read alike.
 
 const Kiosk := preload("res://src/ui/kiosk.gd")
@@ -13,6 +13,7 @@ const COLS := {"page": Color("#1a2133"), "edge": Color("#8f6c46"), "go": Color("
 	"mine": Color("#86dcae"), "theirs": Color("#f49a78")}
 ## The classes' colours, on cards: soft ones.
 const CLASS := {"S": Color("#7cc7dc"), "M": Color("#86cfa6"), "L": Color("#e6b878"), "XL": Color("#e68f78"), "X": Color("#bfa0ea")}
+const ROUND := 0.4                # how round corners are, of the sizes asked for
 static var _boxes := {}
 
 static func col(k: String) -> Color:
@@ -26,7 +27,7 @@ static func box(fill: Color, line: Color, w := 1, r := 9) -> StyleBoxFlat:
 		s.bg_color = fill
 		s.border_color = line
 		s.set_border_width_all(w)
-		s.set_corner_radius_all(r)
+		s.set_corner_radius_all(maxi(2, roundi(r * ROUND)) if r > 0 else 0)
 		s.corner_detail = 6
 		_boxes[key] = s
 	return _boxes[key]
@@ -36,6 +37,7 @@ static func plate(ci: CanvasItem, r: Rect2, fill: Color, line: Color, w := 1, ro
 
 ## A picture's corners rounded off, by painting over them in what lies behind.
 static func corners(ci: CanvasItem, r: Rect2, tint: Color, n := 6.0):
+	n = maxf(2.0, n * ROUND)
 	for c in [[r.position, 0.0], [Vector2(r.end.x, r.position.y), 1.0], [r.end, 2.0], [Vector2(r.position.x, r.end.y), 3.0]]:
 		var turn: float = c[1] * PI * 0.5
 		var pts := PackedVector2Array([c[0]])
@@ -49,7 +51,7 @@ static func frame(_tint: Color, _margin := 12.0) -> StyleBox:
 	s.bg_color = Color(col("page"), 0.98)
 	s.border_color = col("edge")
 	s.set_border_width_all(1)
-	s.set_corner_radius_all(18)
+	s.set_corner_radius_all(roundi(18 * ROUND))
 	s.corner_detail = 8
 	s.set_content_margin_all(14.0)
 	s.shadow_color = Color(1.0, 0.68, 0.35, 0.10)
