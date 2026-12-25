@@ -1,0 +1,20 @@
+{
+ "name": "vx_fish_pike_1",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 21,
+ "pad": 1,
+ "depth": 22,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.4,
+ "true_shade": true,
+ "base": -7,
+ "at": [
+  -8.0,
+  -0.0
+ ],
+ "hinge": 10.6,
+ "long": 132
+}

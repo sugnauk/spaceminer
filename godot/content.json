@@ -11694,6 +11694,76 @@
    "hint": "Ride out a meteor storm."
   },
   {
+   "key": "thr_wild_ice",
+   "cat": "threats",
+   "title": "Animals of the Ringwater",
+   "text": "Frost sprats swim in schools and glass char in pairs, clear enough to read a dial through. The sleet pike hunts them both, and any small ship that sits too close for too long. Pike hide makes good armour.",
+   "hint": "Meet a herd near a frozen or temperate world."
+  },
+  {
+   "key": "thr_wild_gas",
+   "cat": "threats",
+   "title": "Animals of the Cloudtops",
+   "text": "Cloud bream graze where a giant's weather leaks into space. Lantern squid leave a cloud of ink and are gone. Shoot a jet marlin and it will turn round and put its bill through your hull.",
+   "hint": "Meet a herd near a gas giant or a toxic world."
+  },
+  {
+   "key": "thr_wild_hot",
+   "cat": "threats",
+   "title": "Animals of the Emberwater",
+   "text": "Cinder carp and slag crabs live off warm dust and wear it as a shell. A kiln gurnard stokes itself when it is hurt and spits what it has.",
+   "hint": "Meet a herd near a volcanic, desert or metal world."
+  },
+  {
+   "key": "thr_wild_veil",
+   "cat": "threats",
+   "title": "Animals of the Veil",
+   "text": "Silkfins and bell drifters live where space itself is a little wrong. Drifters sting everything round them when touched. Choir eels do the same without being touched.",
+   "hint": "Meet a herd near a crystal, magnetic or anomalous world."
+  },
+  {
+   "key": "thr_wild_wreck",
+   "cat": "threats",
+   "title": "Animals of the dead ships",
+   "text": "Rivet biters eat hull plate, cable gar sleep in the ducts, and the lamplighter hangs a light in the dark for whoever comes to see. Look in debris fields.",
+   "hint": "Meet the herd that lives in a debris field."
+  },
+  {
+   "key": "thr_wild_rime",
+   "cat": "threats",
+   "title": "Old Rime",
+   "text": "A pike that never stopped growing, older than the first station, with ice on its back you could land on. It throws the ice. A giant leaves you be until you shoot it.",
+   "hint": "Find the giant of a cold world."
+  },
+  {
+   "key": "thr_wild_cock",
+   "cat": "threats",
+   "title": "The Weathercock",
+   "text": "Pilots over gas giants steer by it: where it points, the storm goes. When it is angry the lightning comes to where you are, so do not be there.",
+   "hint": "Find the giant of a cloudy world."
+  },
+  {
+   "key": "thr_wild_furnace",
+   "cat": "threats",
+   "title": "Old Furnace",
+   "text": "It swallowed a smelter once, they say, and has kept it lit. It leaves burning coals behind it and does not hurry.",
+   "hint": "Find the giant of a hot world."
+  },
+  {
+   "key": "thr_wild_bride",
+   "cat": "threats",
+   "title": "The Bride",
+   "text": "A long white veil, seen at the edge of crystal worlds. Her rings of light each have one gap. Fly through it.",
+   "hint": "Find the giant of a strange world."
+  },
+  {
+   "key": "thr_wild_master",
+   "cat": "threats",
+   "title": "The Harbourmaster",
+   "text": "It wears what is left of the ships that came to look at its lamp. When its mouth opens, everything goes in. Turn away from it and burn.",
+   "hint": "Find the giant that lives among wrecks."
+  },
+  {
    "key": "thr_reactor",
    "cat": "threats",
    "title": "Reactor breaches",

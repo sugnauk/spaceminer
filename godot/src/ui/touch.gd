@@ -73,6 +73,8 @@ func buttons() -> Array:
 		["flares", "FLR", Vector2(W - 212, H - 100), 18.0, false],
 		["ping", "SCAN", Vector2(W - 128, H - 172), 18.0, false],
 	]
+	if not g.life.target.is_empty():
+		list[0][1] = "HUNT"        # an animal in your sights (space_life.gd)
 	if g.get("ults") != null and g.ults.ready():
 		list.append(["ult", "ULT", Vector2(W - 262, H - 84), 24.0, false])
 	# v0.58: the interact key as a gold USE button, only while there is
