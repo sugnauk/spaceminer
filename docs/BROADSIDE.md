@@ -4,15 +4,18 @@ Angus's own space card game (brief of 25 December 2026). Code: `godot/src/broads
 
 ## Rules
 
-- Two fleets, ship against ship. Each side starts with 3 ships and may have up to 7; the fleets are always equal.
-- One pack of 52, shared and never shuffled again. 2 to 10, jack 11, queen 12, king 13, ace 14: 416 in all. Five cards in hand.
-- A turn: play a card, or several of one rank, on one of your own ships, then draw back to five. A ship can't take any suit of its last play. All four suits at once lock it for good (the table asks twice).
-- Reinforce: two cards face down instead of a play; both sides get a new ship in a new battle and one more Jettison.
-- Jettison: once a turn, one card face down, draw one, then play. Three at the start. Not in the same turn as Reinforce.
-- When the last card is drawn: Final Hand. No more Jettisons or reinforcements; both hands are played out. A card is thrown away for nothing only when nothing fits.
-- Showdown from left to right. More battles won wins; level on battles, fleet power; level on both, a draw. Face-down cards are never shown.
+Version 2 (25 December 2026). Angus asked for one card of each suit per ship, four ships at the start, a fair start for whoever goes second, and "satisfying, quick simple, but addictive in the way you attack". Firing is our answer to the last; the brief's Reinforce (calling new ships) went with it.
 
-Our reading where the brief left room: the ability "treat a card as another suit" became "one suit is never barred here" (Surveyor), which says the same to a player in fewer words.
+- Two fleets of four, ship against ship.
+- One pack of 52, shared and never shuffled again. 2 to 10, jack 11, queen 12, king 13, ace 14. Five cards in hand.
+- A turn: put a card, or several of one rank, on one of your ships, then draw back to five. A ship has one place for each suit.
+- Broadside: the moment a ship has all four suits it fires at the ship opposite. If it is stronger, that ship is sunk, the battle is won and you go again. If not, it shoots off their best card there and that place is free again.
+- Three ships sunk wins at once.
+- Jettison: once a turn, one card face down, draw one, then play. Whoever starts has three, the other player five.
+- Nothing fits: throw one card away, and that is your turn.
+- A side that can add no more waits while the other plays on. When neither can, open battles go to the ship with more power; more battles win; level on battles, the power of the whole fleet; level on both, a draw.
+
+Our reading where the brief left room: the ability "treat a card as another suit" became "takes any number of one suit" (Surveyor).
 
 ## Ships
 
@@ -43,23 +46,31 @@ These numbers are first guesses. Nobody has collected with them yet.
 
 ## Measured (computer against computer, not people; December 2026)
 
-About 13,000 matches went into setting the base powers. Then, with those powers:
+Before choosing, about 200 to 600 matches a rule, Veteran against Veteran:
+
+| Rule | Turns | First player wins | Cards thrown away |
+|---|---|---|---|
+| Version 1 (any number of cards, three ships, Reinforce) | 35 | 54% | 10 |
+| One of each suit, three ships, Reinforce | 34 | 57% | 17 |
+| One of each suit, four ships, Reinforce | 34 | 50% | 15 |
+| Four ships, a full ship fires | 24 | 53% | 8 |
+| The same, and go again after sinking | 24 | 58% | 8 |
+
+Then Jettisons were set so that going second is fair (2 and 3: 53% for the first player; 2 and 4: 47%; 3 and 5: 50%), and the base powers in five rounds. With the numbers in the game, 3,900 matches, Galactic deck:
+
+- The first player wins 50.1%.
+- 22.5 turns a match, both sides together. 4.1 broadsides, 3.6 ships sunk. Half the matches end with a third ship sunk.
+- 41% end level on battles and go to fleet power. That is more than we would like.
+- 8.7 cards thrown away (aim 8 to 12), 7.3 Jettisons, 3.6 plays of several cards. Nothing fits in 6% of turns.
+- Each ability wins 45 to 59% of its battles (last 1,500 matches, 60 to 700 battles each, so a few per cent of that is chance).
+- A decision takes about 2.5 ms (Veteran) and 125 ms (Master, spread over frames) on the build machine. Not measured on a phone.
 
 | Matches | Result |
 |---|---|
-| Regular against Casual, 400 | 310 : 89 (78%) |
-| Veteran against Casual, 400 | 353 : 46 (88%) |
-| Veteran against Regular, 400 | 237 : 162 (59%) |
-| Master against Veteran, 180 | 127 : 53 (71%) |
-
-Veteran against Veteran, 1,500 matches, Galactic deck:
-
-- The first player wins 53.8% (the aim was about 50%). Giving the second player a fourth Jettison made it 48.3% in 1,350 matches; it is not in the game, because the design says three each.
-- Whoever plays last wins 58%.
-- 35 turns a match, both sides together. 9.9 cards thrown away (aim 8 to 12), 7.5 Jettisons, 1.2 reinforcements, 8 plays of several cards, 0.08 forced discards, 21% decided on fleet power, 5 draws in 1,500.
-- Two thirds end within one battle.
-- Each ability wins 43 to 57% of its battles in the last calibration round (1,500 matches; about 200 to 700 battles each, so a few per cent of that is chance).
-- A decision takes about 1.5 ms (Veteran) and 70 ms (Master, spread over frames) on the build machine. Not measured on a phone.
+| Regular against Casual, 400 | 255 : 143 (64%) |
+| Veteran against Casual, 400 | 322 : 77 (81%) |
+| Veteran against Regular, 400 | 257 : 136 (65%) |
+| Master against Veteran, 140 | 101 : 39 (72%) |
 
 Run `tools/broadside_sim.gd` for the same report.
 

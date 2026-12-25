@@ -828,10 +828,15 @@ func end_page(winner: int, gave_up := false):
 		v.add_child(Look.action_bar(g, "Rematch", func():
 			var stake := int(over_.get_meta("stake", 0))
 			deal(who, m.deck, stake), TINT))
-	v.add_child(Look.action_bar(g, "Another opponent" if lesson == null else "Choose an opponent", func():
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 7)
+	v.add_child(row)
+	row.add_child(Look.action_bar(g, "Another opponent" if lesson == null else "Choose an opponent", func():
 		lesson = null
 		setup(), TINT, "", lesson != null))
-	v.add_child(Look.action_bar(g, "Leave the table", close, TINT, "", false))
+	row.add_child(Look.action_bar(g, "Leave the table", close, TINT, "", false))
+	for q in row.get_children():
+		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page(s[0])
 	_words()
 
