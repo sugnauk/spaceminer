@@ -139,6 +139,8 @@ static func setup(s):
 			p = pw.breaker + Vector2(r.randf_range(-2.5, 2.5) * T, T * 3.0)
 			if not s.in_room(p, ri):
 				p = s.room_centre(ri)
+		if s.art() != null:
+			p = _outlook(s, ri, p, r)
 		_turret(s, s.clear_spot(p), ri)
 	if pw.on:
 		pw.open = true
@@ -148,6 +150,8 @@ static func setup(s):
 ## corridors are three tiles wide, a ring arc can be four).
 static func _seal_tiles(s, ri: int) -> Array:
 	var rect: Rect2i = s.rooms[ri]
+	if s.plan.has("cuts"):
+		return s.plan.cuts[ri]      # drawn by hand: every opening is known (site_art.gd)
 	var out: Array = []
 	for dc in s.plan.doors:
 		var d: Vector2i = dc
@@ -196,6 +200,8 @@ static func _c(r: Rect2i) -> Vector2:
 static func _wall_spot(s, ri: int, r: RandomNumberGenerator) -> Vector2:
 	var rect: Rect2i = s.rooms[ri]
 	var best := Vector2(_c(rect).x, rect.position.y + 0.55) * T
+	if s.art() != null:
+		return _free_wall(s, ri, r, best)
 	for k in range(12):
 		var x := r.randi_range(rect.position.x + 2, rect.end.x - 3)
 		var ok: bool = s.tiles.has(Vector2i(x, rect.position.y)) and not s.tiles.has(Vector2i(x, rect.position.y - 1))
@@ -206,6 +212,40 @@ static func _wall_spot(s, ri: int, r: RandomNumberGenerator) -> Vector2:
 		if ok and s.path_to(s.exit_p, sp + Vector2(0, T * 0.6)).size() > 1:
 			return sp
 	return best
+
+## A turret's place in a hand-drawn room: near p with open floor in front of
+## it, and off the one spot the room keeps clear.
+static func _outlook(s, ri: int, p: Vector2, r: RandomNumberGenerator) -> Vector2:
+	var c: Vector2 = s.room_centre(ri)
+	for k in range(60):
+		var q := p + Vector2.from_angle(r.randf() * TAU) * float(k) * 3.0
+		var foot := q + Vector2(0, T * 2.0)
+		if s.in_room(q, ri) and q.distance_to(c) > T * 2.0 and not s.blocked(q, 12.0) and not s.blocked(foot, 9.0) and s.los(q, foot):
+			return q
+	return c + Vector2.from_angle(r.randf() * TAU) * T * 2.4
+
+## A breaker's place in a hand-drawn room, whose wall may be round and is lined with
+## furniture: any clear stretch of its north wall, else beside its middle.
+static func _free_wall(s, ri: int, r: RandomNumberGenerator, best: Vector2) -> Vector2:
+	var rect: Rect2i = s.rooms[ri]
+	var body: Dictionary = s.art().body
+	var spots: Array = []
+	for x in range(rect.position.x, rect.end.x):
+		var y := rect.position.y + rect.size.y / 2
+		while int(body.get(Vector2i(x, y - 1), -1)) == ri:
+			y -= 1
+		var sp := Vector2(x + 0.5, y + 0.55) * T
+		var box := Rect2(sp - Vector2(16, 8), Vector2(32, 16))
+		if s.tiles.has(Vector2i(x, y - 1)) or (s.solids + s.covers).any(func(q): return (q as Rect2).intersects(box)):
+			continue
+		if s.plan.doors.any(func(q): return Vector2(q).distance_to(Vector2(x, y)) < 2.5) or s.blocked(sp + Vector2(0, T * 0.8), 7.0):
+			continue
+		spots.append(sp)
+	while not spots.is_empty():
+		var sp: Vector2 = spots.pop_at(r.randi() % spots.size())
+		if s.path_to(s.exit_p, sp + Vector2(0, T * 0.8)).size() > 1:
+			return sp
+	return s.clear_spot(s.room_centre(ri) + Vector2(T * 1.5, -T)) if s.path_to(s.exit_p, best).size() <= 1 or s.blocked(best, 7.0) else best
 
 static func _turret(s, p: Vector2, ri: int):
 	var td: Dictionary = s.td()

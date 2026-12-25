@@ -446,7 +446,7 @@ func room_centre(i: int) -> Vector2:
 	# A hand-drawn deck may have its biggest piece right there.
 	if layout != null and not layout.drawn.is_empty():
 		return layout.clear_near(c)
-	return c
+	return plan.get("spots", {}).get(i, c)
 
 func carve(r: Rect2i):
 	for y in range(r.position.y, r.end.y):
@@ -462,6 +462,10 @@ func corridor(a: Vector2i, b: Vector2i):
 	carve(Rect2i(b.x - 1, y0 - 1, 3, y1 - y0 + 3))
 
 ## The kind of place this job is in (a named boss picks their own).
+## The hand-drawn place this is (site_art.gd), or null.
+func art():
+	return plan.get("art")
+
 func site_theme() -> String:
 	return str(mission.get("theme", SiteLayout.theme_of(str(mission.type))))
 
@@ -655,7 +659,9 @@ func trim_crew():
 ## Floors, walls, cover, crates, guards and the objective for the rooms.
 func build():
 	# floors (baked) and walls around them
-	if not plan.is_empty():
+	if art() != null:
+		art().floors(self)              # drawn by hand (site_art.gd)
+	elif not plan.is_empty():
 		SiteFurnish.floors(self, str(plan.theme))
 	else:
 		for key in tiles:
@@ -687,8 +693,11 @@ func build():
 	# every room: cover, junk, a lamp and its guards
 	var tier := tier_n()
 	var share := {}
+	if art() != null:
+		art().furnish(self)
 	if not plan.is_empty():
-		SiteFurnish.corridor_lamps(self, rng)
+		if art() == null:
+			SiteFurnish.corridor_lamps(self, rng)
 		# v0.56: the tier's extra guards as one budget (what the old nine-room
 		# sites held), dealt out to rooms by size so the halls hold squads
 		var weights: Array = []
@@ -710,7 +719,10 @@ func build():
 		var c := room_centre(i)
 		if not plan.is_empty():
 			if i != goal_room or Duel.arena(mission) == Vector2i.ZERO:      # duels/ dress their own
-				SiteFurnish.room(self, i, str(plan.theme), rng)
+				if art() != null:
+					SiteFurnish.supply(self, i, rng)
+				else:
+					SiteFurnish.room(self, i, str(plan.theme), rng)
 		else:
 			lamps.append(c)
 		if i == start_room:
@@ -3904,6 +3916,8 @@ func lamp_light(i: int, p: Vector2) -> Array:
 			# breaching: the ship's crew have hit the alarms
 			return [InteriorLight.RED, 0.8, 3.2] if i % 3 == 2 else [InteriorLight.WARM, 0.7, 3.2]
 		"derelict":
+			if powered() and art() != null:
+				return art().lamp_at(p)      # the place as it was: its own lamps
 			if powered():
 				# the breaker's thrown: cold work light, an emergency red now and then
 				return [InteriorLight.RED, 0.55, 2.8] if i % 5 == 4 else ([InteriorLight.COLD, 0.85, 3.8] if i % 2 == 0 else [InteriorLight.WHITE, 0.7, 3.4])
@@ -4057,9 +4071,9 @@ func draw_room(v):
 		if layout_view == null:
 			layout_view = LayoutView.new(self)
 		layout.draw_live(v, layout_view)
-	for pr in props:
-		if visible_at(pr[1], 60.0):
-			v.put(pr[0], pr[1], pr[2], 1.0, tint(pr[3]), pr[4], pr[5])
+	for pr in props:             # a hand-drawn site's pieces carry a scale and a reach too
+		if visible_at(pr[1], 60.0 if pr.size() < 8 else pr[7]):
+			v.put(pr[0], pr[1], pr[2], 1.0 if pr.size() < 8 else pr[6], tint(pr[3]), pr[4], pr[5])
 	if g.get("dropped") != null:
 		g.dropped.draw(v, floor_area(), deck_z, near.get("it") if near is Dictionary else null, visible_at)
 	SiteBeasts.show(self, v)

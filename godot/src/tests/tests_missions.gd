@@ -15,7 +15,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_board_posts, test_space_classic, test_convoy, test_blockade, test_mining_under_fire,
-		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_local_contracts, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_dead_air, test_job_odds, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
+		test_foot_types, test_foot_failures, test_merc, test_cargo, test_risk_trade, test_record, test_tiers, test_tiers_more, test_tier_places, test_local_contracts, test_playtest_fixes, test_contract_tabs, test_audit_board, test_contract_board, test_outlaw_port, test_story, test_story_dead_air, test_job_odds, test_story_forges, test_briefings, test_twists, test_foot_twists, test_deserted_power, test_deserted_places, test_dark_caves, test_facility_stealth, test_bunker_assault, test_site_depth, test_planet_jobs, test_hunting]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -1778,6 +1778,50 @@ func test_foot_twists():
 	ok(g.brief.foot_state(mm) == "missed", "too long on site misses the speed bonus")
 	mm = {"bonus": "sweep", "left": 0, "reward": 1000.0}
 	ok(g.brief.foot_state(mm, true) == "met", "leaving no hostile standing meets the sweep bonus")
+
+## Every hand-drawn deserted station (stations/dead_plans.gd), whole and cut down for
+## an easy job: each room can be walked to once the power is on, the job's room
+## and a breaker are where they should be, and nobody stands inside furniture.
+func test_deserted_places():
+	g.S.current = 0
+	g.S.worlds[0].warships = []
+	var DP = preload("res://src/stations/dead_plans.gd")
+	for n in DP.PLACES:
+		DP.only = n
+		for tier in [1, 4]:
+			for lit in [false, true]:
+				if not g.ground.active().is_empty():
+					g.ground.abandon()
+				var m: Dictionary = g.ground.make_offer(false)
+				m.erase("mtwist")
+				m.merge({"type": "clear", "foe": "bandit", "tier": tier, "seed": 4242 + tier, "powered": lit, "wi": int(g.S.current)}, true)
+				g.ground.st().active = m
+				g.ground.board()
+				var room = g.scenes.mode_node
+				if room == null:
+					ok(false, "%s: no room" % n)
+					continue
+				var at := "%s, tier %d" % [n, tier]
+				ok(room.art() != null and str(room.plan.place) == n, "%s: drawn by hand" % at)
+				if lit:
+					var lost := []
+					for i in range(room.rooms.size()):
+						if room.path_to(room.exit_p, room.room_centre(i)).size() < 2 and i != room.start_room or room.blocked(room.room_centre(i), 8.0):
+							lost.append(i)
+					ok(lost.is_empty(), "%s: every room can be walked to (%s)" % [at, str(lost)])
+					var gone := []
+					for pr in room.props:
+						if not room.vox.has_sprite(str(pr[0])):
+							gone.append(pr[0])
+					ok(gone.is_empty(), "%s: every piece has its model (%s)" % [at, str(gone)])
+				else:
+					var pw: Dictionary = room.power
+					ok(pw.seals.any(func(q): return int(q.room) == room.goal_room), "%s: the job's room is sealed" % at)
+					ok(pw.breaker != Vector2.INF and room.path_to(room.exit_p, pw.breaker + Vector2(0, 15)).size() > 1, "%s: the breaker can be reached in the dark" % at)
+					ok(not (pw.vac as Dictionary).is_empty() or not (pw.vent as Dictionary).is_empty(), "%s: part of it has no air" % at)
+					ok(not room.crates.is_empty() and not room.enemies.is_empty(), "%s: loot and guards (%d, %d)" % [at, room.crates.size(), room.enemies.size()])
+				_leave(room)
+	DP.only = ""
 
 ## Missions play item 2: a deserted station's power and air
 ## (stations/site_power.gd). Sealed sections until the breaker is thrown,
