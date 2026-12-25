@@ -172,9 +172,13 @@ func set_hull(m: String, at: Vector2, a: float, sc: float, z: float, col: Color,
 				var c0 := int(ship.rows[r1][0])
 				holes.append(texels(Rect2(ship.tile(c0, r1), Vector2(int(ship.rows[r1][1]) + 1 - c0, r - r1) * ship.T).grow(u * float(wall_w)), s, u))
 				r1 = r
+		var aft: float = holes[-1].x
+		if ship.drawn.has("helm") and not ship.nose_in():      # a cockpit beside the rooms ahead of it
+			var hs: Array = ship.bridge_span()
+			holes.append(texels(Rect2(ship.tile(hs[0], ship.hb - 2), Vector2(int(hs[1]) + 1 - int(hs[0]), 2) * ship.T).grow(u * float(wall_w)), s, u))
 		# what is left of the tail is cut down to the wall's height, but for
 		# engines further out than any room: they stand over nothing
-		stern_x = holes[-1].x + float(wall_w)
+		stern_x = aft + float(wall_w)
 		# (`tail` for one with fins there: they go, not down to stumps)
 		var tail := float(ShipLayout.GROWN.get(ship.hull, {}).get("tail", 99.0)) * ShipLayout.T / u
 		holes.append(Vector4(0.0, maxf(hole.y, roundf(float(s.h) * 0.5 - tail)), stern_x, minf(hole.w, roundf(float(s.h) * 0.5 + tail))))
