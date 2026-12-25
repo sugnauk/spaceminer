@@ -462,6 +462,8 @@ func corridor(a: Vector2i, b: Vector2i):
 	carve(Rect2i(b.x - 1, y0 - 1, 3, y1 - y0 + 3))
 
 ## The kind of place this job is in (a named boss picks their own).
+const CREW_MIN := 7               # guards at least, in a hand-drawn place
+
 ## The hand-drawn place this is (site_art.gd), or null.
 func art():
 	return plan.get("art")
@@ -769,6 +771,12 @@ func build():
 			continue
 		for k in range(n):
 			spawn_enemy(Vector2((r.position.x + rng.randf_range(1.0, r.size.x - 1.0)) * T, (r.position.y + rng.randf_range(1.0, r.size.y - 1.0)) * T), i)
+	if art() != null:
+		# a small place is still held by a proper crew
+		var posts := side_rooms() + [goal_room]
+		for k in range(CREW_MIN - enemies.size()):
+			var i: int = posts[k % posts.size()]
+			spawn_enemy(room_centre(i) + Vector2.from_angle(rng.randf() * TAU) * T * 2.0, i)
 	# objective
 	var gp := room_centre(goal_room)
 	match str(mission.type):

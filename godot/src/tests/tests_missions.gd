@@ -1821,7 +1821,16 @@ func test_deserted_places():
 					ok(not (pw.vac as Dictionary).is_empty() or not (pw.vent as Dictionary).is_empty(), "%s: part of it has no air" % at)
 					ok(not room.crates.is_empty() and not room.enemies.is_empty(), "%s: loot and guards (%d, %d)" % [at, room.crates.size(), room.enemies.size()])
 				_leave(room)
+			# a boss's hall on top: one way in, and no way round it
+			var rng := RandomNumberGenerator.new()
+			var b: Dictionary = room_plan(tier, rng)
+			var hall: Rect2i = b.rooms[b.goal].r
+			ok(hall.size == Vector2i(22, 14) and int(b.dist[b.goal]) >= 2 and int(b.dist[b.goal]) < 99 and b.cuts[b.goal].size() in range(1, 8),
+				"%s, tier %d: a boss's hall opens on the station once (%s, %d away)" % [n, tier, str(b.cuts[b.goal]), int(b.dist[b.goal])])
 	DP.only = ""
+
+func room_plan(tier: int, rng: RandomNumberGenerator) -> Dictionary:
+	return preload("res://src/stations/site_layout.gd").plan("derelict", tier, rng, Vector2i(22, 14))
 
 ## Missions play item 2: a deserted station's power and air
 ## (stations/site_power.gd). Sealed sections until the breaker is thrown,

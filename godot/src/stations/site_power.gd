@@ -142,6 +142,10 @@ static func setup(s):
 		if s.art() != null:
 			p = _outlook(s, ri, p, r)
 		_turret(s, s.clear_spot(p), ri)
+	# nobody was standing where the breaker or a turret went
+	for e in s.enemies:
+		if str(e.role) != "turret":
+			e.p = s.clear_spot(e.p)
 	if pw.on:
 		pw.open = true
 		pw.woke = true
