@@ -61,6 +61,8 @@ WANT = {
     "colony": dict(hub=1, food=4, gear=2, ship=0, yard="d"),
     "colony_b": dict(hub=0, food=3, gear=2, ship=1, yard="d"),
 }
+# room kept beside a cramped dock for the lifts to the ships at it: x, y, width, depth
+LIFTS = {"swarm": [(79, 81, 7, 9)]}
 # station_bodies.py stamps that read as a landmark from space
 MARKS = {"t": "garden", "d": "drydock", "e": "dish", "f": "court", "g": "breakers", "h": "hatchery", "i": "vats", "j": "cradle"}
 SKIP = {("clans", "d", 0), ("colony", "t", 0)}      # no room for it among the shops
@@ -71,13 +73,14 @@ SQUARES = [(12, 8, 0), (9, 7, 0), (12, 8, 0), (9, 7, 0), (9, 6, 0), (8, 6, 0)]
 BLOCKS = [(18, 7, 5), (13, 8, 4), (11, 6, 5), (14, 6, 3), (9, 6, 4), (8, 5, 3), (6, 5, 4), (7, 4, 2), (5, 4, 3), (4, 3, 2), (4, 3, 1), (3, 3, 1)]
 
 
-# what a station's own layout may build with instead ("houses")
+# what a station's own layout may build with instead ("houses"); a
+# fourth number is how many of them there are: the ones that stand where they are seen, with room for a banner on them
 HOUSES = {
     "": BLOCKS,
-    "rows": [(26, 5, 2), (18, 5, 2), (18, 5, 1), (12, 5, 2), (8, 4, 2), (6, 4, 2), (5, 4, 1), (4, 3, 1), (3, 3, 1)],                       # long low terraces
-    "towers": [(7, 7, 5), (6, 6, 5), (7, 6, 4), (6, 5, 4), (5, 5, 5), (5, 4, 4), (5, 4, 3), (4, 3, 2), (4, 3, 1), (3, 3, 1)],         # tall, apart
-    "sheds": [(16, 11, 1), (12, 9, 1), (18, 8, 2), (10, 7, 1), (8, 6, 2), (6, 5, 1), (4, 4, 1), (4, 3, 1), (3, 3, 1)],               # big flat works
-    "heap": [(6, 5, 3), (5, 4, 1), (7, 4, 4), (4, 4, 2), (5, 3, 5), (4, 3, 3), (3, 3, 2), (3, 3, 1)],                              # small ones, any height
+    "rows": [(12, 7, 3, 3), (9, 6, 4, 2), (26, 5, 2), (18, 5, 2), (18, 5, 1), (12, 5, 2), (8, 4, 2), (6, 4, 2), (5, 4, 1), (4, 3, 1), (3, 3, 1)],                       # long low terraces
+    "towers": [(9, 6, 5, 3), (7, 7, 5), (6, 6, 5), (7, 6, 4), (6, 5, 4), (5, 5, 5), (5, 4, 4), (5, 4, 3), (4, 3, 2), (4, 3, 1), (3, 3, 1)],         # tall, apart
+    "sheds": [(8, 7, 4, 3), (10, 6, 3, 3), (16, 11, 1), (12, 9, 1), (18, 8, 2), (10, 7, 1), (8, 6, 2), (6, 5, 1), (4, 4, 1), (4, 3, 1), (3, 3, 1)],               # big flat works
+    "heap": [(7, 5, 5, 3), (6, 5, 3), (5, 4, 1), (7, 4, 4), (4, 4, 2), (5, 3, 5), (4, 3, 3), (3, 3, 2), (3, 3, 1)],                              # small ones, any height
 }
 
 
@@ -252,6 +255,10 @@ def plan(shape, key=""):
     if key:
         cx, cy = court_of(key)
         hard |= np.hypot((X - x0) / K - cx, (Y - y0) / K - cy) < COURT + 1.0      # the landmark's court stays as it is
+    keep = np.zeros_like(deck)
+    for x, y, w, h in LIFTS.get(shape, []) if key else []:
+        keep[y:y + h, x:x + w] = True
+    hard |= keep
     for name, at_, near_ in own_.get("groups", []):
         q = settle(hard, walk, at_, near_)
         if q is None:
@@ -319,7 +326,7 @@ def plan(shape, key=""):
     yard = np.zeros_like(deck)
     for q in parts:
         yard[q[1]:q[1] + q[4], q[2]:q[2] + q[3]] = True
-    open_ = inner & ~walk & ~grow(unit | mark | walk, 2) & ~yard
+    open_ = inner & ~walk & ~grow(unit | mark | walk, 2) & ~yard & ~keep
     built = np.zeros_like(deck)
     rng = np.random.default_rng(d["seed"] * 101)
     # squares by the streets and the shops, a few houses among them, and on all
@@ -342,16 +349,22 @@ def plan(shape, key=""):
             r, c = (int(v) for v in ok[int(np.argmin([rng.random() * 0.2 - near[r:r + h, c:c + w].mean() for r, c in ok]))])
             built[r:r + h, c:c + w] = True
             squares.append([c, r, w, h, int(own[r + h // 2, c + w // 2])])
-    need = grow(walk, 4) | grow(unit, 4) | grow(mark, 3) | grow(built, 2) | yard
+    need = grow(walk, 4) | grow(unit, 4) | grow(mark, 3) | grow(built, 2) | yard | keep
     rim = grow(~inner, 9)
     mass = np.zeros_like(deck)
-    for w, h, n in HOUSES[own_.get("houses", "")]:
+    seen_from = need & ~yard & inner
+    for w, h, n, *most in HOUSES[own_.get("houses", "")]:
         hh = h + hidden(n)
-        while True:
+        while not most or most[0] > 0:
             ok = np.argwhere(fits(~inner | need | mass, w, hh))
             if not len(ok):
                 break
-            sc = [-rim[r:r + hh, c:c + w].mean() - 0.004 * r + rng.random() * 0.1 for r, c in ok]
+            if most:
+                most[0] -= 1
+                near_ = [min(math.hypot(r + hh - b[1] - b[3], c + w / 2 - b[0] - b[2] / 2) for b in blocks) if blocks else 60 for r, c in ok]
+                sc = [-4 * seen_from[r + hh:r + hh + 3, c:c + w].mean() - min(d, 40) / 40 + rng.random() * 0.1 for (r, c), d in zip(ok, near_)]
+            else:
+                sc = [-rim[r:r + hh, c:c + w].mean() - 0.004 * r + rng.random() * 0.1 for r, c in ok]
             r, c = (int(v) for v in ok[int(np.argmin(sc))])
             mass[r:r + hh, c:c + w] = True
             blocks.append([c, r, w, hh, n])

@@ -98,7 +98,7 @@ static func dock_of(cls: String) -> int:
 static func chart(shape_: String, dock: int, closed: Array, kit_ := "", homes_ := false, key := "") -> Dictionary:
 	var pl: Dictionary = Courts.apply(shape_, key)
 	var gr := Grid.new(int(pl.size[0]), int(pl.size[1]))
-	var legend := {"O": {"place": "Tower hall"}, "=": {}, "-": {}, "+": {}, "B": {"z": WALK_Z}, "M": {"z": WALK_Z}}
+	var legend := {"O": {"place": "Tower hall"}, "=": {"z": 0.0}, "-": {"z": 0.0}, "+": {"z": 0.0}, "B": {"z": WALK_Z}, "M": {"z": WALK_Z}}
 	for k in DISTRICTS:
 		legend[k] = {"z": WALK_Z, "place": NAMES.get(kit_, {}).get(k, DISTRICTS[k].name)}
 	gr.from_mask(pl.rows, legend)

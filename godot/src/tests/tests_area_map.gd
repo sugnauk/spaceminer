@@ -106,6 +106,7 @@ func _walk_ok(am, info: Dictionary, room):
 	var f: Dictionary = info.floors[fi]
 	var blind: Array = []
 	var through := 0
+	var where := {}
 	var n := 0
 	for p in am.places(info, fi):
 		if not (load("res://src/ui/ui_style.gd").icon(str(p.icon), p.col, 2) is Texture2D):
@@ -119,8 +120,9 @@ func _walk_ok(am, info: Dictionary, room):
 				var q := pts[i].lerp(pts[i + 1], k / 12.0)
 				if q.distance_to(p.p) > 96.0 and q.distance_to(info.player) > 48.0 and room.solids.any(func(s): return minf(s.size.x, s.size.y) > 30.0 and (s as Rect2).grow(-14.0).has_point(q)):
 					through += 1
+					where[str(p.id)] = q
 	ok(blind.is_empty(), "every place has an icon %s" % [blind])
-	ok(n > 10 and through == 0, "the walk to each of %d shops goes round walls (%d points inside one)" % [n, through])
+	ok(n > 10 and through == 0, "the walk to each of %d shops goes round walls (%d points inside one) %s" % [n, through, str(where) if through > 0 else ""])
 
 ## Concord Prime: a route to another area rides the tube, then walks on.
 func test_tube_route():
