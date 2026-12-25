@@ -80,7 +80,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `atelier` (hub base furniture)
 - `keepsakes` (the one special each station sells, 25 pieces and their moving parts)
 - `workbench` (the crafting bench, its three robot arms frame by frame)
-- `museum` (the museum at your base: three looks of the hall, the leviathan in parts, dig pits, ore specimens) + `service_bots` (the robots who staff your base and visit it)
+- `museum` (the museum at your base: three looks of the hall, the old leviathan's skeleton in parts, ore specimens) + `service_bots` (the robots who staff your base and visit it)
 - `fish_tank` (the base's fish tank: fish, plants, pieces, water)
 - `lab` (field engineering puzzles)
 - `site_depth` (mission sites and puzzle chambers)
@@ -163,7 +163,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_giants.gd` draws the titans, motherships and the Fermata for their cards
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
-- `museum_shot.gd` for the museum at your base (look, how full, a panel open), `museum_dig_shot.gd` for a bone dig, `base_space_shot.gd` for your base from space
+- `museum_shot.gd` for the museum at your base (look, how full, a panel open), `base_space_shot.gd` for your base from space
 - `sky_shot.gd` for the sky of any system, its eclipses, flares and auroras
 - `freight_shot.gd` for a train of containers, `cargo_shot.gd` for the market's deals, the refinery and special cargo
 - usage in `docs/SYSTEMS.md`
@@ -340,7 +340,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - jobs
 - mission_log → `mlog`
 - chop (the Shears' tug: hand over a crippled ship whole, what Splitrock pays)
-- museum → `g.museum` (what the museum at your base has a record of, its bone digs, what visitors pay)
+- museum → `g.museum` (what the museum at your base has a record of, the leviathan's bones and the hunts that bring them, what visitors pay)
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)
 - special_cargo → `special` (unstable ore, live animals, reactor cores: `KINDS`, cargo contract twists that ask for careful flying)
@@ -457,7 +457,6 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
 - city_company → `scene.mingle` (people who stop to talk in the streets)
-- dig (a bone dig: three echoes in the ground, one bone; the museum's job)
 - lair_gen (the walled ground of the three bosses fought on planets)
 - night_ops
 - dropships

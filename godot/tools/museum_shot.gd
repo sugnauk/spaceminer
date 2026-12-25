@@ -31,6 +31,9 @@ func _process(_dt: float) -> bool:
 		var mu = g.museum
 		mu.st().begun = true
 		mu.set_look(a[1])
+		g.bhunts.st().met = true
+		g.giants.st().heads.append({"kind": "worm", "name": "Old Tremor", "t": 1700000000, "tier": 3, "wi": 2})
+		g.giants.st().kills["worm"] = 1
 		var part := float(a[5]) if a.size() > 5 else 1.0
 		var day := int(Time.get_unix_time_from_system()) - 86400 * 40
 		for w in mu.WINGS:

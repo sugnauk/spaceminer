@@ -229,7 +229,7 @@ var kith                    # the peaceful races: trust, their envoys and gifts 
 var wjobs                   # mothership supply, finding theirs, war base sabotage (src/careers/war_jobs.gd)
 var war                     # who you went to war with, and who stands with you (src/careers/war_side.gd)
 var dhunts                  # her giants in space, for small ships (src/careers/deep_hunts.gd)
-var museum                  # what the museum at your base has a record of, and its bone digs (src/careers/museum.gd)
+var museum                  # what the museum at your base has a record of (src/careers/museum.gd)
 var bhunts                  # the big hunt: who brings it, its bait, giants met in the wild (src/careers/big_hunts.gd)
 var deep: RefCounted          # giants fought in your ship, inside places of their own (galaxy/deep/)
 var runs                    # three linked jobs and then a named boss (src/careers/runs.gd)

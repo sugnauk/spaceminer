@@ -16,9 +16,7 @@ bench, desk (the curator's), frames (cards on the wall), stand.
 vx_mu_bone_<part>  the leviathan's skeleton in PARTS, each cut down to what it
                  fills; "mid" is where its middle is from the whole's, voxels
                  east and north. vx_mu_bone_rods_w, _e: the brass that holds it up
-vx_mu_fossil_<k> small fossils out of the digs, on blocks
-vx_mu_dug_<part>  the same part (or fossil) lying in the pit it is found in
-vx_mu_pit_<0-3>  a dig on open ground: marked out, then opened layer by layer
+vx_mu_deep_<k>   what each giant of space left you, on blocks
 vx_mu_flag_<fac>  a flag from a mothership you helped to bring down
 vx_mu_card_<who> a Broadside rival's card in a brass frame, on the wall
 vx_mu_ore_<n>    a specimen of raw ore n (RES in content.json) on its block
@@ -326,119 +324,168 @@ def frames(s):
 
 # ------------------------------------------------------------ the leviathan
 
-PARTS = ("ribs", "neck", "tail", "near_paddle", "hips", "far_paddle", "jaw", "tail_tip", "skull")
-BONES = ("ivory", "ivory2", "fabric_oat2")
+PARTS = ("ribs", "neck", "near_fin", "far_fin", "back", "tail", "fluke", "jaw", "skull", "antlers")
+BONES = ("ivory2", "fabric_oat2", "ter_path")
+SPINE = ((-52, -5, 32), (-42, 1, 35), (-28, 8, 39), (-10, 10, 40), (10, 5, 36), (28, -2, 31), (45, -5, 25), (57, -1, 19), (67, 5, 15), (74, 11, 14))
+AT = {"neck": 0.20, "ribs": 0.47, "back": 0.70, "tail": 0.9}       # where along it each length ends
+
+
+def curve(pts, n):
+    """n points evenly along a smooth line through pts."""
+    p = np.asarray(pts, float)
+    p = np.vstack([2 * p[0] - p[1], p, 2 * p[-1] - p[-2]])
+    out = []
+    for i in range(1, len(p) - 2):
+        for u in np.linspace(0, 1, 40, endpoint=False):
+            a, b, c, d = p[i - 1:i + 3]
+            out.append(0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3))
+    out = np.array(out + [p[-2]])
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(out, axis=0), axis=1))]
+    k = np.linspace(0, s[-1], n)
+    return np.stack([np.interp(k, s, out[:, i]) for i in range(3)], 1)
+
+
+def taper(m, pts, r0, r1, mats, n=26, belly=0.0):
+    """A bone through pts, r0 thick to r1; mats run from its foot to its tip."""
+    q = curve(pts, n)
+    for i in range(n - 1):
+        u, w = i / (n - 1.0), (i + 1) / (n - 1.0)
+        r = [r0 + (r1 - r0) * k + belly * math.sin(math.pi * k) for k in (u, w)]
+        m.bar(q[i], q[i + 1], r[0], mats[min(len(mats) - 1, int(u * len(mats)))], r[1])
+    return q
 
 
 def skeleton(only=None):
-    """An old sea beast swimming west over the sand: a long jaw full of teeth,
-    a rib cage you could walk in, four paddles, a tail that sweeps round."""
-    m = finer.Model(178, 78, 52)
+    """An old Nebula leviathan (galaxy/deep/leviathan.gd) swimming west over
+    the sand: the horned mask of a skull, ribs down two thirds of a long body,
+    the fingers of the two great fins, a forked fluke. The same animal as the
+    bones you fly in through (nebula_places.py reef)."""
+    m = finer.Model(186, 92, 72)
     m.soft = False
     A, B, C = BONES
+    on_ = lambda part: only is None or only == part  # noqa: E731
+    n = 48
+    S = curve(SPINE, n)
 
-    def on_(part):
-        return only is None or only == part
+    def frame(i):
+        d = S[min(i + 1, n - 1)] - S[max(i - 1, 0)]
+        d = d / np.linalg.norm(d)
+        side = np.array((-d[1], d[0], 0.0))
+        side = side / np.linalg.norm(side)
+        return S[i], d, side, np.cross(d, side)
 
-    def spine(t):                                        # 0 at the skull, 1 at the tail's tip
-        x = -46 + 122 * t
-        y = 5.0 * math.sin(t * 5.0) + (0 if t < 0.6 else -34 * (t - 0.6) ** 1.7)
-        z = 31 + 8.5 * math.sin(min(t, 0.62) / 0.62 * math.pi) - 24 * max(0.0, t - 0.52) ** 1.15
-        return np.array((x, y, z))
+    def part_at(t):
+        return next((k for k, e in AT.items() if t < e), "fluke")
 
-    n = 46
-    for i in range(n):
+    size = lambda t: float(np.interp(t, (0, 0.12, 0.3, 0.6, 1), (0.74, 0.92, 1.0, 0.74, 0.26)))  # noqa: E731
+    for i in range(n):                                   # the backbone, with the fins of bone its sail stood on
         t = i / (n - 1.0)
-        if not on_("neck" if t < 0.12 else "ribs" if t < 0.52 else "hips" if t < 0.63 else "tail" if t < 0.83 else "tail_tip"):
+        if not on_(part_at(t)):
             continue
-        p, q = spine(t), spine(min(1.0, t + 0.004)) - spine(max(0.0, t - 0.004))
-        q = q / np.linalg.norm(q)
-        lat = np.array((-q[1], q[0], 0.0))
-        k = (1.0 if t < 0.55 else 1.0 - (t - 0.55) * 1.75) * (0.72 + 0.28 * min(1, t * 6))
-        k = max(k, 0.24)
-        m.bar(p - q * 1.0, p + q * 1.0, 2.2 * k + 0.25, A)                      # the vertebra
-        m.bar(p - q * 0.2, p + q * 0.2, 2.6 * k + 0.25, B)
-        if i % 1 == 0 and t < 0.95:
-            h = (7.0 if 0.08 < t < 0.5 else 4.2) * k
-            m.bar(p, p + np.array((1.3 * k, 0, h + 1.5 * k)), 0.95 * k, A, 0.5)   # its spine
-            for sgn in (-1, 1):
-                m.bar(p, p + lat * sgn * 4.6 * k, 0.8 * k, B, 0.45)
-    # ribs
-    for i in range(13 if on_("ribs") else 0):
-        t = 0.13 + i * 0.030
-        p = spine(t)
-        big = math.sin((i + 1.6) / 14.6 * math.pi) ** 0.6
-        for sgn in (-1, 1):
-            pts = []
-            for a in np.linspace(0, 1, 12):
-                th = a * 2.55
-                pts.append(p + np.array((3.5 * a + 0.5, sgn * 14.5 * big * math.sin(th), -13.0 * big * (1 - math.cos(th)))))
-            for j, (a, b) in enumerate(zip(pts, pts[1:])):
-                m.bar(a, b, 1.25 - j * 0.055, A if j % 5 else B, 1.2 - j * 0.055)
-    # paddles
-    for (t, size, back) in ((0.17, 1.0, 9), (0.56, 0.74, 7)):
-        p = spine(t)
-        for sgn in (-1, 1):
-            if not on_("hips" if t > 0.5 else "near_paddle" if sgn < 0 else "far_paddle"):
-                continue
-            sh = p + np.array((0, sgn * 7, -9 * size))
-            m.bar(p + np.array((0, sgn * 2, -2)), sh, 2.0 * size, B, 1.6 * size)
-            el = sh + np.array((back * 0.6, sgn * 9, -4)) * size
-            m.bar(sh, el, 2.2 * size, A, 1.8 * size)
-            for f in range(5):
-                d = np.array((0.50 + f * 0.17, sgn * (1.0 - f * 0.13), -0.27))
-                d = d / np.linalg.norm(d)
-                c = el + np.array((f * 1.1 - 2, 0, 0)) * size
-                L = [15, 18, 17, 14, 10][f] * size
-                at_ = 0.0
-                while at_ < L:
-                    seg = (4.2 - at_ * 0.08) * size
-                    m.bar(c + d * at_, c + d * (at_ + seg - 1.2 * size), (1.15 - at_ * 0.03) * size, A if int(at_) % 2 else B)
-                    at_ += seg
-    # skull: a long wedge, hollow eyes, the jaw hanging open
-    s0 = spine(0) + np.array((-1, 0, 0))
-    X, Y, Z = m._grid()
-    u = (s0[0] - X) / 38.0                               # 0 at the back, 1 at the snout
-    on = (u >= 0) & (u <= 1)
-    half = np.where(u < 0.32, 8.6 * np.sqrt(np.clip(u / 0.32 * 0.75 + 0.25, 0, 1)), 8.6 * (1 - np.clip((u - 0.32) / 0.68, 0, 1)) ** 0.8 * 0.74 + 2.3)
-    roof = s0[2] + 5.0 - 7.5 * np.clip(u, 0, 1) ** 1.3 + 1.6 * np.exp(-((u - 0.3) / 0.12) ** 2)
-    base = s0[2] - 2.6 - 2.6 * u
-    y0 = Y - s0[1]
-    dome = roof - (np.abs(y0) / np.maximum(half, 0.1)) ** 2.4 * 4.2
+        p, d, side, up = frame(i)
+        k = size(t)
+        m.bar(p - d * 1.0, p + d * 1.0, 2.5 * k + 0.2, A)
+        m.bar(p - d * 0.2, p + d * 0.2, 3.0 * k + 0.2, C)
+        h = 9.5 * k * (0.65 + 0.35 * math.sin(min(1, t * 1.5) * math.pi))
+        m.bar(p, p + up * h + d * h * 0.45, 1.05 * k, A, 0.5)
+        for sg in (-1, 1):
+            m.bar(p, p + side * sg * 5.2 * k + d * 1.2, 0.95 * k, B, 0.5)
+    for i in range(4, 35, 2):                            # ribs: long hooks, open below
+        t = i / (n - 1.0)
+        if not on_(part_at(t)):
+            continue
+        p, d, side, up = frame(i)
+        z = 0.62 + 0.42 * math.sin(min(1.0, (t - 0.02) / 0.62) * math.pi) ** 0.8
+        z *= 1.0 if t < 0.55 else 1.0 - (t - 0.55) * 1.9
+        for sg in (-1, 1):
+            v = lambda y, u, x: p + side * sg * y * z + up * u * z + d * x * z  # noqa: E731
+            taper(m, [v(1, 0, 0), v(11, 1.5, 0.6), v(18, -6, 2.0), v(19, -16, 4.2), v(13.5, -25, 7)], 1.75 * z, 0.45, (C, B, A, A, A, B) if sg < 0 else (C, C, B, C, C, C), 26, 0.3)
+    p, d, side, up = frame(7)                            # the fins: an arm, a wrist, five long fingers
+    for sg in (-1, 1):
+        if not on_("near_fin" if sg < 0 else "far_fin"):
+            continue
+        a = p + side * sg * 9 - up * 7
+        w = a + np.array((5, sg * 11, -4.0))
+        m.bar(p + side * sg * 4 - up * 1, a, 2.2, B, 1.9)
+        m.bar(a, w, 2.3, A, 1.8)
+        m.dot(w[0], w[1], w[2], B, 2.6)
+        for f in range(5):
+            g = math.radians(-6 + 17 * f)
+            L = (30, 36, 34, 27, 19)[f] * (1.0 if sg < 0 else 0.9)
+            u = np.array((math.sin(g + 0.45), sg * math.cos(g + 0.45), 0.0))
+            tip = w + u * L + np.array((L * 0.22, 0, -7.0))
+            q = taper(m, [w, w + u * L * 0.5 + np.array((0, 0, 1.5)), tip], 1.25, 0.4, (A,), 24)
+            for j in (7, 14):
+                m.dot(q[j][0], q[j][1], q[j][2], B, 1.55 - j * 0.04)
+    if on_("fluke"):
+        p, d, side, up = frame(n - 1)
+        for sg in (-1, 1):
+            for f, L in enumerate((15, 12, 8)):
+                u = d * (0.45 + 0.3 * f) + side * sg * (1.0 - 0.28 * f) + up * 0.1
+                taper(m, [p, p + u * L * 0.6, p + u * L + d * 4], 1.1, 0.4, (A, A, B), 18)
+    # its head: the mask of the living one with the hide gone
+    H = S[0] + np.array((3.0, 0, 0.5))
+    s = 14.5
+    yaw = math.radians(9)
+    nose = 0.10                                          # how far it looks down
+
+    def g(x, y, z):
+        x, z = x * math.cos(nose) + z * math.sin(nose), z * math.cos(nose) - x * math.sin(nose)
+        return H + s * np.array((-x * math.cos(yaw) - y * math.sin(yaw), -x * math.sin(yaw) + y * math.cos(yaw), z))
+
     if on_("skull"):
-        m.fill(on & (np.abs(y0) < half) & (Z < dome) & (Z > base), A)
-        m.fill(on & (np.abs(y0) < half) & (Z < dome) & (Z > base) & (np.abs(y0) < 0.6) & (u > 0.35), B)
-    for sgn in (-1, 1):
-        for (uu, yy, r1, r2) in ((0.36, 5.4, 3.5, 2.5), (0.13, 4.3, 3.2, 2.1), (0.78, 2.4, 2.0, 0.9)) if on_("skull") else ():
-            # eyes, the openings behind them, nostrils
-            hole = ((X - (s0[0] - uu * 38)) / r1) ** 2 + ((y0 - sgn * yy) / r2) ** 2 < 1
-            m.fill(hole & (Z > base + 1.4), 0)
-            m.fill(hole & (Z > base) & (Z <= base + 1.4), "bark2", only_solid=True)
-        if on_("skull"):
-            m.bar((s0[0] - 0.52 * 38, s0[1] + sgn * 5.6, s0[2] - 3.4), (s0[0] - 0.04 * 38, s0[1] + sgn * 7.4, s0[2] - 1.4), 1.2, B)   # the cheek bone
-        jaw0 = np.array((s0[0] - 1.0, s0[1] + sgn * 7.4, s0[2] - 4.5))
-        jaw1 = np.array((s0[0] - 36.0, s0[1] + sgn * 1.8, s0[2] - 17.0))
-        if on_("jaw"):
-            m.bar(jaw0 + np.array((0, 0, 3.5)), jaw0, 1.7, B)
-            m.bar(jaw0, jaw1, 1.9, A, 1.4)
-        for j in range(15):
-            f = 0.2 + j * 0.055
-            p = jaw0 + (jaw1 - jaw0) * f
-            if on_("jaw"):
-                m.bar(p + np.array((0, 0, 1)), p + np.array((-0.6, 0, 4.4 - 1.4 * abs(f - 0.6) * 2)), 0.75, "helix_white", 0.3)
-            uu = 0.40 + j * 0.041
-            hw = (8.6 * (1 - (uu - 0.32) / 0.68) ** 0.8 * 0.74 + 2.3) - 0.7
-            bz = s0[2] - 2.6 - 2.6 * uu
-            if uu < 0.99 and on_("skull"):
-                m.bar((s0[0] - uu * 38, s0[1] + sgn * hw, bz + 0.6), (s0[0] - uu * 38 - 0.4, s0[1] + sgn * hw, bz - 3.6), 0.8, "helix_white", 0.3)
+        X, Y, Z = m._grid()
+        q = np.stack(np.broadcast_arrays(X - H[0], Y - H[1], Z - H[2]), -1) / s
+        x1 = -q[..., 0] * math.cos(yaw) - q[..., 1] * math.sin(yaw)
+        y1 = -q[..., 0] * math.sin(yaw) + q[..., 1] * math.cos(yaw)
+        z1 = q[..., 2]
+        x2, z2 = x1 * math.cos(nose) - z1 * math.sin(nose), z1 * math.cos(nose) + x1 * math.sin(nose)
+        on = (x2 > -0.12) & (x2 < 2.3)
+        half = np.interp(x2, (-0.12, 0.2, 0.6, 1.0, 1.4, 1.8, 2.3), (0.50, 0.70, 0.72, 0.54, 0.42, 0.33, 0.16))
+        top = np.interp(x2, (-0.12, 0.3, 0.8, 1.4, 2.3), (0.70, 0.86, 0.76, 0.56, 0.30))
+        ay = np.abs(y1) / half
+        solid = on & (ay < 1) & (z2 < top * (1 - 0.42 * ay ** 2.6)) & (z2 > 0.02)
+        m.fill(solid, A)
+        m.fill(solid & (np.abs(np.abs(y1) - half * 0.55) < 0.045) & (x2 > 0.9) & (x2 < 1.95), C)      # grooves down the snout
+        for (u, y, a, b, deep) in ((0.10, 0.36, 0.13, 0.13, 0.35), (1.98, 0.14, 0.13, 0.055, 0.2)):
+            hole = ((x2 - u) / a) ** 2 + ((np.abs(y1) - y) / b) ** 2 < 1
+            m.fill(hole & (z2 > deep + 0.1), 0)
+            m.fill(hole & solid & (z2 <= deep + 0.1), "umbra_black", only_solid=True)
+        for (u, y, z, a, b, c) in ((0.60, 0.66, 0.36, 0.27, 0.26, 0.19), (1.32, 0.42, 0.30, 0.24, 0.10, 0.07)):       # the eye, and the hollow before it
+            d2 = ((x2 - u) / a) ** 2 + ((np.abs(y1) - y) / b) ** 2 + ((z2 - z) / c) ** 2
+            m.fill((d2 < 1.35) & solid, "bark2", only_solid=True)
+            m.fill((d2 < 1.0) & solid, "umbra_black", only_solid=True)
+        taper(m, [g(-0.15, 0, 0.72), g(0.6, 0, 0.88), g(1.4, 0, 0.64), g(2.2, 0, 0.40)], 1.5, 0.9, (B,), 30)          # the ridge
+        taper(m, [g(2.1, 0, 0.22), g(2.42, 0, 0.12), g(2.52, 0, -0.10), g(2.48, 0, -0.34)], 2.6, 0.5, (B, A, A), 16)   # the hook of its beak
+        for sg in (-1, 1):
+            taper(m, [g(-0.1, sg * 0.56, 0.54), g(0.4, sg * 0.74, 0.70), g(1.05, sg * 0.55, 0.52)], 1.6, 0.8, (B, B, A), 20)   # brow
+            taper(m, [g(0.0, sg * 0.66, 0.12), g(0.6, sg * 0.80, 0.02), g(1.2, sg * 0.52, 0.04)], 1.0, 0.7, (C,), 20)          # cheek
+            taper(m, [g(0.0, sg * 0.58, 0.55), g(-0.2, sg * 0.86, 0.74), g(-0.62, sg * 1.02, 0.86)], 1.9, 0.45, (B, A, A), 18)  # brow horn
+            for j in range(8):
+                f = j / 7.0
+                y = 0.60 - 0.40 * f
+                L = (0.50 - 0.18 * f) * (0.86 if j % 2 else 1.0)
+                m.bar(g(0.72 + 1.45 * f, sg * y, 0.06), g(0.70 + 1.45 * f, sg * y * 0.96, -L), 1.0 - 0.25 * f, "helix_white", 0.3)
+    if on_("antlers"):                                   # swept back over its neck
+        for sg in (-1, 1):
+            q = taper(m, [g(-0.02, sg * 0.36, 0.70), g(-0.18, sg * 0.50, 1.40), g(-0.62, sg * 0.60, 1.95), g(-1.25, sg * 0.62, 2.25), g(-2.0, sg * 0.45, 2.46)], 2.0, 0.45, (B, B, A, A, A), 50)
+            for j, L in ((12, 9), (22, 12), (32, 10), (41, 6)):
+                v = np.array((-0.45, sg * 0.35 + 0.35, 0.6))
+                taper(m, [q[j], q[j] + v * L * 0.55, q[j] + v * L + np.array((0.12 * L, 0, 0.35 * L))], 1.15, 0.4, (A,), 14)
     if on_("jaw"):
-        m.bar((s0[0] - 35.5, s0[1] - 1.8, s0[2] - 17), (s0[0] - 35.5, s0[1] + 1.8, s0[2] - 17), 1.5, A)
-    # brass rods hold it up
-    for t in (0.03, 0.2, 0.36, 0.52, 0.72, 0.9):
-        if not on_("rods_w" if t < 0.5 else "rods_e"):
-            continue
-        p = spine(t)
-        m.bar((p[0], p[1], 0), (p[0], p[1], p[2] - 1.5), 0.6, "brass", only_empty=True)
+        gape = 0.42
+        j_ = lambda x, y, z=0.0: g(x, y, -0.10 - gape * x * 0.55 + z)  # noqa: E731
+        for sg in (-1, 1):
+            m.bar(g(0.0, sg * 0.62, 0.22), j_(0.0, sg * 0.64), 1.5, B)
+            taper(m, [j_(-0.06, sg * 0.64), j_(0.7, sg * 0.60, -0.03), j_(1.5, sg * 0.34, -0.02), j_(2.12, sg * 0.05, 0.05)], 1.9, 1.3, (B, A, A, A, A), 30)
+            for j in range(7):
+                f = j / 6.0
+                y = 0.58 - 0.38 * f
+                m.bar(j_(0.68 + 1.3 * f, sg * y, 0.05), j_(0.64 + 1.3 * f, sg * y, 0.42 - 0.1 * f - 0.06 * (j % 2)), 0.9 - 0.2 * f, "helix_white", 0.3)
+    for i in (1, 11, 19, 27, 36, 44):                    # brass rods hold it up
+        if on_("rods_w" if i < 20 else "rods_e"):
+            p = S[i]
+            m.bar((p[0], p[1], 0), (p[0], p[1], p[2] - 1.5), 0.6, "brass", only_empty=True)
     return m
 
 
@@ -459,76 +506,36 @@ def bone(part):
     return out
 
 
-def low_bone(part):
-    """The same part lying down, for the pit it is found in."""
-    m = bone(part)
-    z0 = int(np.nonzero((m.g > 0).any((0, 1)))[0][0])
-    m.g[:, :, :m.sz - z0] = m.g[:, :, z0:].copy()
-    m.g[:, :, m.sz - z0:] = 0
-    return m
-
-
-def pit(k):
-    """A dig: a string square and flags, then a hole with its spoil round it."""
-    m = finer.Model(60, 46, 9)
-    m.soft = False
-    X, Y = K.xy(m)
-    n = finer.noise3((m.sx, m.sy, 1), 5.0, 31)[:, :, 0]
-    d = np.hypot(X / 25.0, Y / 18.0) + (n - 0.5) * 0.24
-    if k > 0:
-        m.col(d < 0.9, 0, 0.5, "ter_dirt2")
-        if k > 1:
-            m.col(d < 0.72, 0, 0.5, "bark2")
-        if k > 2:
-            m.col(d < 0.6, 0, 0.5, "umbra_black")
-        ring = np.clip(1 - np.abs(d - 1.02) / 0.2, 0, 1)
-        h = ring * (0.8 + 1.1 * k) * (0.6 + 0.8 * n)
-        for z in range(9):
-            m.col((h > z * 0.5) & (d > 0.84), z * 0.5, z * 0.5 + 0.5, "ter_dirt" if z % 2 else "ter_dirt2")
-        rnd = random.Random(8)
-        for _ in range(16):
-            a = rnd.random() * 6.28
-            x, y = math.cos(a) * 26 * rnd.uniform(0.94, 1.1), math.sin(a) * 19 * rnd.uniform(0.94, 1.1)
-            m.dot(x, y, 1.0 + 0.5 * k, "ter_gravel", rnd.uniform(0.7, 1.4))
-    for (x, y) in ((-28, -21), (28, -21), (28, 21), (-28, 21)):
-        m.bar((x, y, 0), (x, y, 7), 0.5, "wood_warm")
-        m.box(x + 0.5, y - 0.3, 5, x + 3.5, y + 0.3, 7, "orange")
-    for (a, b) in (((-28, -21), (28, -21)), ((28, -21), (28, 21)), ((28, 21), (-28, 21)), ((-28, 21), (-28, -21))):
-        m.box(min(a[0], b[0]), min(a[1], b[1]), 3, max(a[0], b[0]) + 0.5, max(a[1], b[1]) + 0.5, 3.5, "ivory2")
-    return m
-
-
-def fossil(k, block=True):
-    """block: on its plinth, as shown; or as it lay in the ground."""
+def deep(k):
+    """What each giant of space left you (careers/deep_hunts.gd), on its plinth:
+    a crystal of the Moon worm's, a lamp of the leviathan's, a tooth of the Ring
+    eel's in the ice it swam in. Each in its beast's own colours."""
     m = finer.Model(13, 11, 14)
     m.soft = False
-    if block:
-        m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
-        m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
+    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel"}[k]
+    m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
+    m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
     X, Y, Z = m._grid()
-    if k == "shell":                                     # a coiled shell standing on its edge
-        th = np.arctan2(Z - 7.2, X)
-        r = np.hypot(X, Z - 7.2)
-        turn = np.log(np.maximum(r, 0.4) / 0.5) / 0.30 - th
-        on = (r < 5.2) & (np.abs(Y) < 1.2 + 1.2 * (r / 5.2) * np.abs(np.cos(turn / 2)))
-        m.fill(on, "ochre")
-        m.fill(on & (np.abs(np.sin(turn / 2)) < 0.30), "bark2")
-        m.fill(on & (np.abs(np.sin(turn / 2)) >= 0.30) & (np.sin(th * 22) > 0.55), "ivory2")
-    elif k == "tooth":
-        for i in range(19):
-            f = i / 18.0
-            m.bar((-1.6 + 3.8 * f * f, 0, 3 + 9.6 * f), (-1.6 + 3.8 * f * f, 0, 3.5 + 9.6 * f), 2.3 * (1 - f) ** 0.7 + 0.3, "bark" if f < 0.22 else "ivory" if i % 4 else "ivory2")
-    else:                                                # a slab, split to show the leaf
-        m.box(-5, -1.5, 2, 5, 2, 12, "rock2")
-        m.box(-5, -1.5, 11, -3, 2, 12, 0)
-        m.box(-4.5, -2, 2.5, 4.5, -1.5, 11, "gunmetal2")
-        for i in range(17):
-            z = 3 + i * 0.5
-            m.box(-0.5, -2.5, z, 0.5, -1.5, z + 0.5, "ivory2")
-            if i % 4 == 0:
-                w = 3.6 * math.sin((i + 2) / 19.0 * math.pi)
-                for sgn in (-1, 1):
-                    m.bar((0, -2, z), (sgn * w, -2, z + w * 0.45), 0.4, "ivory2")
+    if k == "moon":
+        for (x, y, dx, dy, h, r) in ((0, 0.5, 0.4, 0.2, 11, 1.9), (-2.4, 0, -1.8, -0.3, 7.5, 1.4), (2.4, -0.3, 2.0, -0.4, 6.5, 1.3), (0.6, -1.4, 0.4, -1.0, 4.5, 1.0)):
+            m.bar((x, y, 2), (x + dx * 0.7, y + dy * 0.7, 2 + h * 0.7), r, "cx_b", r)
+            m.bar((x + dx * 0.7, y + dy * 0.7, 2 + h * 0.7), (x + dx, y + dy, 2 + h), r, "cx_c", 0.3)
+            m.bar((x - r * 0.4, y - r * 0.8, 3), (x + dx * 0.7 - r * 0.4, y + dy * 0.7 - r * 0.8, 2 + h * 0.7), 0.5, "cx_d")
+        m.fill((np.hypot(X / 5.0, Y / 3.2) < 1) & (Z > 2) & (Z < 3.2), "mr_c", only_empty=True)
+    elif k == "nebula":
+        r = np.sqrt((X / 4.6) ** 2 + (Y / 3.2) ** 2 + ((Z - 7.4) / 5.0) ** 2)
+        m.fill(r < 1, "le_hide")
+        m.fill((r < 1) & (np.sin(Z * 2.2 + np.abs(X) * 0.8) > 0.75), "le_edge")
+        q = np.hypot(X / 3.2, (Z - 7.6) / 3.6)
+        m.fill((r < 1.0) & (Y < 0) & (q < 1), "le_gold")
+        m.fill((r < 1.0) & (Y < 0) & (q < 0.55), "le_hot")
+    else:
+        n = finer.noise3(m.g.shape, 5, 12)
+        on = (np.hypot(X / 5.2, Y / 3.4) < 1.0 - 0.08 * (Z - 2)) & (Z > 2) & (Z < 5.2 + 3.0 * (n - 0.5))
+        m.fill(on, "re_ice")
+        m.fill(on & (n > 0.56), "re_ice3")
+        m.fill(on & (n < 0.42), "re_ice2")
+        taper(m, [(-0.8, 0, 3.5), (0.2, 0, 7), (0.6, 0, 10), (-0.6, 0, 13.4)], 2.0, 0.35, ("re_bone2", "re_bone", "re_bone", "re_bone"), 22)
     return m
 
 
@@ -662,13 +669,8 @@ for _n, _s in STYLES.items():
                    _p + "stand": lambda s=_s: stand(s), _p + "pillar": lambda s=_s: pillar(s), _p + "frames": lambda s=_s: frames(s)})
 for _k in PARTS + ("rods_w", "rods_e"):
     MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
-for _k in PARTS:
-    MODELS["vx_mu_dug_" + _k] = lambda k=_k: low_bone(k)
-for _k in range(4):
-    MODELS["vx_mu_pit_%d" % _k] = lambda k=_k: pit(k)
-for _k in ("shell", "tooth", "fern"):
-    MODELS["vx_mu_fossil_" + _k] = lambda k=_k: fossil(k)
-    MODELS["vx_mu_dug_" + _k] = lambda k=_k: fossil(k, False)
+for _k in ("moon", "nebula", "ring"):
+    MODELS["vx_mu_deep_" + _k] = lambda k=_k: deep(k)
 for _k in FLAGS:
     MODELS["vx_mu_flag_" + _k] = lambda k=_k: flag(k)
 for _k in RIVALS:

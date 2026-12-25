@@ -9,7 +9,7 @@ extends RefCounted
 ##   north wall    the ships you have flown, as models on steps; Broadside cards;
 ##                 flags of the war behind the curator's desk
 ##   west side     the giant beasts (giants.gd's toy figures)
-##   south side    raw ore on steps, cases with fossils, relics and gifts
+##   south side    raw ore on steps, cases with what the giants of space left, relics and gifts
 ##   stands        what great stations sell and nobody else
 ##
 ## Its visitors are robots (service_bots.gd). They keep to the walk round the
@@ -32,12 +32,12 @@ const SHIPS_X := [6.0, 12.4]
 const ORE_X := 9.6
 const FRAMES_AT := [Vector2(21.5, 0.15)]
 ## The bones, far side first, and how much nearer than the stage each counts.
-const BONES := ["rods_w", "rods_e", "far_paddle", "tail", "tail_tip", "hips", "neck", "ribs", "jaw", "skull", "near_paddle"]
+const BONES := ["rods_w", "rods_e", "far_fin", "fluke", "tail", "back", "ribs", "neck", "jaw", "skull", "antlers", "near_fin"]
 const GHOST := Color(0.35, 0.85, 1.0)
 ## Station treasures, each on a stand (Data.SPECIALS, in order).
 const STANDS := [Vector2(31.7, 7.2), Vector2(31.7, 9.4), Vector2(31.7, 11.6), Vector2(31.7, 13.8), Vector2(5.4, 4.7), Vector2(5.4, 6.9), Vector2(5.4, 9.1), Vector2(5.4, 11.3)]
 const GIANTS_AT := [Vector2(1.9, 3.4), Vector2(1.9, 5.9), Vector2(1.9, 8.4), Vector2(1.9, 10.9), Vector2(1.9, 13.4), Vector2(1.9, 15.9)]
-const CASES := [[Vector2(16.4, 15.0), "fossils"], [Vector2(20.4, 15.0), "relics"], [Vector2(24.4, 15.0), "oruun"], [Vector2(28.4, 15.0), "thessil"]]
+const CASES := [[Vector2(16.4, 15.0), "deep"], [Vector2(20.4, 15.0), "relics"], [Vector2(24.4, 15.0), "oruun"], [Vector2(28.4, 15.0), "thessil"]]
 const FLAGS_AT := [Vector2(28.7, 0.2), Vector2(30.4, 0.2), Vector2(32.1, 0.2)]
 const DESK := Vector2(30.2, 2.6)
 ## The walk: once round the stage.

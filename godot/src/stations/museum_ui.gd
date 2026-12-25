@@ -1,18 +1,18 @@
 extends RefCounted
 ## Reading in your museum (careers/museum.gd): Exhibit, what a display holds
 ## and where each thing came from, with what is still missing and how to get
-## it; Desk, the curator: how full the hall is, the next bone to dig for, the
-## hall's looks, the guest book and what the visitors paid.
+## it; Desk, the curator: how full the hall is, the hunt that brings the
+## next bones and the name of the beast, the hall's looks, the guest book and what the visitors paid.
 
 const CharPanels := preload("res://src/stations/char_panels.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Stage3D := preload("res://src/ui/stage3d.gd")
 const Data := preload("res://src/careers/museum.gd")
 const THING := {"lie": "up", "yaw": 0.6, "pitch": 0.38, "room": 0.9, "fit": true, "clip": true}
-const LINES := {"bones": "It swam in seas that dried up before anybody was there to name them. Parts drawn in light are still in the ground.",
+const LINES := {"bones": "An old Nebula leviathan. It died in its cloud, of old age. Parts drawn in light are still out there.",
 	"ships": "One model for every hull you have owned.", "ores": "A specimen of everything that comes out of rock.",
 	"giants": "The last of each kind you beat, as a figure.", "cards": "You keep the card of everyone you beat at Broadside.",
-	"specials": "Each is sold at one great station and nowhere else.", "fossils": "Small finds from the digs.", "relics": "Things nobody has fully explained.",
+	"specials": "Each is sold at one great station and nowhere else.", "deep": "One thing from each giant you killed in space.", "relics": "Things nobody has fully explained.",
 	"oruun": "Given, not bought.", "thessil": "Given, not bought. Some of it is alive.", "flags": "From motherships you helped to bring down."}
 
 class Exhibit extends CharPanels.Base:
@@ -26,7 +26,7 @@ class Exhibit extends CharPanels.Base:
 		return Data.COL
 
 	func icon_name() -> String:
-		return str({"thessil": "leaf", "oruun": "leaf", "ores": "ore", "fossils": "ore", "ships": "ship", "cards": "play", "flags": "factions", "relics": "gem", "specials": "gem"}.get(wing, "trophy"))
+		return str({"thessil": "leaf", "oruun": "leaf", "ores": "ore", "deep": "gem", "ships": "ship", "cards": "play", "flags": "factions", "relics": "gem", "specials": "gem"}.get(wing, "trophy"))
 
 	func leave_text() -> String:
 		return "Back to the hall"
@@ -36,7 +36,7 @@ class Exhibit extends CharPanels.Base:
 		clear()
 		var got: Array = mu.mine(wing)
 		var all: Array = mu.ids(wing)
-		heading(str(Data.WINGS[wing]).to_upper(), "%d of %d" % [got.size(), all.size()])
+		heading((mu.beast_name() if wing == "bones" else str(Data.WINGS[wing])).to_upper(), "%d of %d" % [got.size(), all.size()])
 		box.add_child(para(str(LINES.get(wing, "")), g.ui.C_DIM))
 		var st = list_stage()
 		st.begin()
@@ -73,7 +73,7 @@ class Exhibit extends CharPanels.Base:
 		box.add_child(_words([g.ui.lbl(str(a.name), 8, g.ui.C_DIM), para(str(a.how), Color(g.ui.C_DIM, 0.75))]))
 
 class Desk extends CharPanels.Base:
-	var tab := "dig"
+	var tab := "beast"
 
 	func accent() -> Color:
 		return Data.COL
@@ -85,7 +85,7 @@ class Desk extends CharPanels.Base:
 		return "Back to the hall"
 
 	func kiosk_tabs() -> Array:
-		return [["dig", "The leviathan"], ["hall", "Collection"], ["looks", "The hall"], ["book", "Guest book"]]
+		return [["beast", "The leviathan"], ["hall", "Collection"], ["looks", "The hall"], ["book", "Guest book"]]
 
 	func kiosk_tab() -> String:
 		return tab
@@ -101,8 +101,8 @@ class Desk extends CharPanels.Base:
 		if row_stage != null:
 			row_stage.begin()
 		match tab:
-			"dig":
-				_dig(mu)
+			"beast":
+				_beast(mu)
 			"hall":
 				_wings(mu)
 			"looks":
@@ -115,37 +115,42 @@ class Desk extends CharPanels.Base:
 	func say(text: String):
 		box.add_child(para("\"%s\"" % text, g.ui.C_TEXT))
 
-	func _dig(mu):
-		var got: int = mu.mine("bones").size()
-		var k: String = mu.next_bone()
-		if k == "":
-			say("Nine parts, and not one missing. I have worked here a long time for a robot, and I still come in early to look at it.")
+	func _beast(mu):
+		var i: int = mu.next_haul()
+		if i < 0:
+			_name(mu)
 			return
-		var m: Dictionary = mu.digging()
 		var pic := Control.new()
 		pic.custom_minimum_size = Vector2(0, 150)
 		pic.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var st = list_stage()
 		box.add_child(pic)
-		st.show_item("bone", pic, "vx_mu_bone_" + k, THING.merged({"base": true, "spin": 0.25}, true))
-		box.add_child(Kiosk.caps(g, "Next: %s" % str(Data.BONES[k].name), accent().lightened(0.35)))
-		if not m.is_empty():
-			say("The radar will show three echoes in the ground. One is ours. Dig at each until you find it, and mind the animals.")
-			box.add_child(para("Land at %s on %s" % [str(m.site), g.sites.body_name(g.sites.site(str(m.site_key)))], accent().lightened(0.2)))
-		else:
-			say(str(Data.BONES[k].lead))
-			var s: Dictionary = mu.place(k)
-			if not s.is_empty():
-				box.add_child(para("%s, %s" % [str(s.name), g.sites.body_name(s)], accent().lightened(0.2)))
-		box.add_child(para("%d of %d parts are on the stage" % [got, Data.BONES.size()], g.ui.C_DIM))
-		var why: String = mu.dig_lock()
-		action("Take the job" if why == "" else why, func():
-			if mu.start_dig():
+		st.show_item("bone", pic, "vx_mu_bone_" + str(Data.HAULS[i][-1]), THING.merged({"base": true, "spin": 0.25}, true))
+		var names: Array = Data.HAULS[i].map(func(k): return str(Data.BONES[k].name))
+		box.add_child(Kiosk.caps(g, "Next: %s" % ", ".join(names).to_lower(), accent().lightened(0.35)))
+		var why: String = mu.hunt_lock()
+		say(str(Data.LEADS[i]) if g.dhunts.unlocked() else "I bought these ribs from a salvage yard, and I do not know what they are from. Somebody who hunts giants would know.")
+		box.add_child(para("%d of %d parts are on the stage" % [mu.mine("bones").size(), Data.BONES.size()], g.ui.C_DIM))
+		action("Ask Hedda for the hunt" if why == "" else why, func():
+			if mu.ask_hedda():
 				g.audio.play("contract", Vector2.ZERO)
-				g.notify("New job: dig for the %s" % str(Data.BONES[k].name).to_lower(), accent())
-			else:
-				g.notify("There is nowhere to land for that yet", g.ui.C_DIM)
+				g.notify("Hedda has the Nebula leviathan for you. See Contracts", accent())
 			rebuild(), why != "")
+
+	func _name(mu):
+		if str(mu.st().name) != "":
+			say("%s. It is on the plate now. I still come in early to look at it." % mu.beast_name())
+		else:
+			say("It is whole. I counted the rings in its teeth: six hundred years, give or take ten, and nothing ever killed it. It went home and went to sleep. It should have a name. Will you choose?")
+		for n in Data.NAMES:
+			var on: bool = str(mu.st().name) == n
+			var b: Button = Kiosk.list_row(g, n, "On the plate" if on else "", g.ui.C_DIM, accent(), on, func():
+				if mu.christen(n):
+					g.audio.play("tick", Vector2.ZERO)
+				rebuild())
+			if g.touch:
+				b.custom_minimum_size.y = 48
+			box.add_child(b)
 
 	func _wings(mu):
 		for w in Data.WINGS:

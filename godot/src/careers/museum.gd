@@ -5,13 +5,18 @@ extends RefCounted
 ## is stations/museum_hall.gd, its panels stations/museum_ui.gd.
 ##
 ##   st().got    {"<wing>:<id>": {t: unix time (0: before records were kept), wi}}
-##   st().dig    the bone the curator last sent you for (contract type "dig",
-##               planets/dig.gd); bring() puts it on the stage
+##   st().told   Hedda has rung about the ribs
+##   st().name   what you called the leviathan, once it was whole
 ##   st().till   what visitors have paid and you have not collected
 ##   st().look   which of LOOKS the hall wears
 ##
 ## A new exhibit: a row in its wing's table, a way to tell you have it in
 ## _sweep() (or a call to add()), and a place for it in museum_hall.gd.
+##
+## The skeleton is the old one whose bones lead in to the Nebula leviathan
+## (galaxy/deep/): the ribs come with the hall, and each living one you kill
+## (careers/deep_hunts.gd) makes its cloud safe to bring a HAUL out of. Hunts
+## from before you owned the hall count.
 
 const Giants := preload("res://src/planets/giants/giants.gd")
 const Keepsakes := preload("res://src/stations/keepsakes.gd")
@@ -28,37 +33,37 @@ const TILL_HOURS := 2.0            # and how long the till fills for
 const VISITORS := [2, 11]          # with next to nothing on show, and with everything
 const LOOKS := {"day": "Pale stone", "night": "Black stone and brass", "old": "Parquet and green"}
 
-const WINGS := {"bones": "The leviathan", "fossils": "Small fossils", "ships": "Ships you have flown", "ores": "Raw ores", "giants": "Giant beasts",
+const WINGS := {"bones": "The leviathan", "deep": "From the giants of space", "ships": "Ships you have flown", "ores": "Raw ores", "giants": "Giant beasts",
 	"relics": "Relics", "oruun": "Gifts of the Oruun", "thessil": "Gifts of the Thessil", "flags": "Flags of the war", "specials": "Station treasures", "cards": "Broadside rivals"}
 
-## The skeleton's parts, in the order you can be sent for them. The ribs came
-## with the hall. land: the country it lies in (planets/biomes.gd), lead: what
-## the curator tells you.
+## The skeleton's parts, in the order they come home.
 const BONES := {
-	"ribs": {"name": "Rib cage", "text": "Thirteen pairs, the longest taller than a loader robot. They were in a crate in the hall when you bought it, with no label. Everything else on this stage was found because of them."},
-	"neck": {"name": "Neck", "land": ["badlands", "savanna", "meadow"], "lead": "A road crew cut through a hill and found a row of round stones as wide as wheels. I think they are not stones.",
-		"text": "Nine neck bones that lock together. It could not turn its head far, so it turned all of itself."},
-	"tail": {"name": "Tail", "land": ["beach", "marsh", "mire", "oasis"], "lead": "When the water is low, something like a fence shows in the mud. Nobody there remembers building a fence.",
-		"text": "Its engine. One sweep would push it further than a small ship is long."},
-	"near_paddle": {"name": "Left front paddle", "land": ["desert", "badlands"], "lead": "A survey drone photographed a hand in the sand. The hand is four metres long.",
-		"text": "There are five fingers inside it, like yours. Long ago its family walked on land, and then went back."},
-	"hips": {"name": "Hips and hind paddles", "land": ["jungle", "woodland", "fungal"], "lead": "The trees grow in a ring in one spot, and the roots will not go into the middle. Bone does that.",
-		"text": "It steered with these. One is thicker than the other: a break that healed, so it lived for years afterwards."},
-	"far_paddle": {"name": "Right front paddle", "land": ["snowfield", "taiga", "tundra"], "lead": "The ice moved last winter and left something dark near the surface. It has the shape of the paddle we have, turned round.",
-		"text": "Found frozen. There were scratches on the last finger from the teeth of something smaller that came later."},
-	"jaw": {"name": "Jaw", "land": ["barrens", "hollows", "crystal"], "lead": "Pilots use a white arch on bare rock as a landmark. I asked for a close picture. The arch has teeth.",
-		"text": "It opens wide enough to take a shuttle. The teeth at the front are worn flat, so it was old."},
-	"tail_tip": {"name": "Tip of the tail", "land": ["ashland", "emberwood", "ironwood"], "lead": "A thin line of small bones, going into cooled lava. This is the part collectors usually miss.",
-		"text": "Forty bones, the last no bigger than your thumb. The curator counted them twice."},
-	"skull": {"name": "Skull", "land": ["glowwild", "crystal", "desert", "badlands"], "lead": "I kept this one back until I was sure. I know where the head is, and animals sleep on top of it.",
-		"text": "Twelve tonnes. The holes behind the eyes held the muscles that closed the jaw. People stop talking when they stand in front of it."},
+	"ribs": {"name": "Front ribs", "text": "A hauler wedged itself in a skeleton inside a cloud, and its crew cut their way out with these. A salvage yard sold them to the museum as scrap."},
+	"back": {"name": "Rear ribs", "text": "Each pair is a little shorter than the last. A crew of four could sleep under the first."},
+	"tail": {"name": "Tail", "text": "Its engine. One sweep moved it further than a small ship is long."},
+	"fluke": {"name": "Fluke", "text": "Six thin bones that held a sail of skin. It steered with this, and it was gentle: none of them has ever been broken."},
+	"neck": {"name": "Neck and shoulders", "text": "One rib here broke and healed. It lived for a long time afterwards."},
+	"near_fin": {"name": "Left fin", "text": "There are five fingers inside it, like yours. A veil hung between them, and the cloud carried it."},
+	"far_fin": {"name": "Right fin", "text": "Shorter than the left. It swam in slow circles all its life, always the same way round."},
+	"jaw": {"name": "Jaw", "text": "The front teeth are worn flat. That takes a few hundred years."},
+	"skull": {"name": "Skull", "text": "A mask of bone over nothing. People stop talking when they stand in front of it."},
+	"antlers": {"name": "Antlers", "text": "Its lightning jumped from these. They still raise the hair on your arm, if you have hair."},
 }
 const GIVEN := "ribs"
-## What the other pits of a dig may hold.
-const FOSSILS := {
-	"shell": {"name": "Coiled shell", "model": "vx_mu_fossil_shell", "text": "It lived in the last room of the spiral and built a bigger one each year."},
-	"tooth": {"name": "Hunter's tooth", "model": "vx_mu_fossil_tooth", "text": "Longer than a hand, with an edge like a saw. Whatever lost it grew another."},
-	"fern": {"name": "Fern in stone", "model": "vx_mu_fossil_fern", "text": "One leaf that fell in quiet mud. You can still count the veins."},
+const BEAST := "nebula"            # deep_hunts.gd BEASTS
+const HAULS := [["back", "tail", "fluke"], ["neck", "near_fin", "far_fin"], ["jaw", "antlers", "skull"]]
+## What the curator says before each.
+const LEADS := ["The ribs belong to something as long as a station, and the rest of it is still in its cloud. A young one guards it. Kill that, and I can send a crane in for the tail end.",
+	"The crane crew got out with everything behind the ribs. Then the lights came back under the cloud. One more like that and we have the fins.",
+	"Only the head is left. It lies deepest, right where the living one sleeps. I have kept the front of the stage clear."]
+const NAMES := ["Old Lantern", "Grandmother Cloud", "Slowtide", "The Long Swimmer", "Marrow"]
+const CALLS := ["Hedda. I saw a picture of those ribs in your hall, pilot. That's no whale. It's a Nebula leviathan, an old one. They go home to one cloud to die, and the young ones move in. Talk to your curator: I can find you the rest.",
+	"Hedda. Those ribs in your hall, pilot. You've flown past the rest of it. That's the old one from the cloud. Talk to your curator: we can fetch it home."]
+## One thing kept from each of Hedda's giants in space (deep_hunts.gd BEASTS).
+const DEEP := {
+	"moon": {"name": "Moon worm crystal", "model": "vx_mu_deep_moon", "text": "It grew on the walls of the moon the worm had hollowed out. It still glows when the room is dark.", "how": "Kill the Moon worm for Hedda"},
+	"nebula": {"name": "Leviathan's lamp", "model": "vx_mu_deep_nebula", "text": "One of the lights along its side. The others went out one after another. This one did not.", "how": "Kill the Nebula leviathan for Hedda"},
+	"ring": {"name": "Ring eel's tooth", "model": "vx_mu_deep_ring", "text": "Set in a piece of the ring it swam in. The ice has not melted yet, and nobody can say why.", "how": "Kill the Ring eel for Hedda"},
 }
 const RELICS := {
 	"first": {"name": "Living core", "model": "vx_sf_relic_core", "text": "From the first relic you recovered. It is warm, and gets warmer when somebody stands close.", "how": "Recover a relic"},
@@ -84,7 +89,7 @@ const BOOK := {
 	"flags": ["That is a real war flag. There is a burn along one side."],
 	"specials": ["I have been to that station. The model has fewer adverts."],
 	"cards": ["Seven players, seven cards. I play too. I lose politely."],
-	"fossils": ["The fern is my favourite. It did nothing, and it lasted."],
+	"deep": ["The lamp is still lit. I asked it to blink and it did not."],
 }
 const GUESTS := ["Porter 12, Ring Docks", "A lift operator, Aurora", "Unit 7, retired tug", "Window cleaner, Spires", "Two sorting robots, sharing a pen", "A tram, by radio",
 	"Baker's assistant, Haven", "Dock crane 4, Ember", "A very old vending machine", "School group, 9 units"]
@@ -97,7 +102,7 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"got": {}, "dig": "", "till": 0.0, "look": "day", "begun": false}
+	return {"got": {}, "till": 0.0, "look": "day", "begun": false, "told": false, "name": ""}
 
 func store_migrate(s: Dictionary, _from_version: int):
 	# the first look at the hall kept its colours with the base
@@ -122,12 +127,12 @@ func has(wing: String, id) -> bool:
 
 ## A first. Returns false when it was there already. quiet: it was yours
 ## before records were kept, so it has no day.
-func add(wing: String, id, wi := -1, quiet := false) -> bool:
+func add(wing: String, id, wi := -1, quiet := false, say := true) -> bool:
 	var key := "%s:%s" % [wing, id]
 	if st().got.has(key):
 		return false
 	st().got[key] = {"t": 0 if quiet else int(Time.get_unix_time_from_system()), "wi": wi if wi >= 0 or quiet else int(g.S.current)}
-	if not quiet and open():
+	if say and not quiet and open():
 		g.notify("New in your museum: %s" % name_of(wing, str(id)), COL)
 	return true
 
@@ -143,6 +148,7 @@ func step(dt: float):
 	_t = SWEEP
 	look_round()
 	if open():
+		_call()
 		st().till = minf(till_room(), float(st().till) + rate() * SWEEP / 3600.0)
 
 ## Bring the record up to date.
@@ -153,6 +159,12 @@ func look_round():
 ## Everything you can be seen to have. The first time, it has no dates.
 func _sweep(quiet: bool):
 	add("bones", GIVEN, -1, true)
+	var hunts: Dictionary = g.dhunts.st().kills
+	for k in DEEP:
+		if int(hunts.get(k, 0)) > 0:
+			add("deep", k, -1, quiet)
+	for i in range(mini(int(hunts.get(BEAST, 0)), HAULS.size())):
+		_haul(i, quiet)
 	for i in g.S.hull_owned:
 		if not g.purchases.rentals.is_rented(int(i)):
 			add("ships", str(g.db.hull(int(i)).key), -1, quiet)
@@ -189,7 +201,7 @@ func _sweep(quiet: bool):
 func ids(wing: String) -> Array:
 	match wing:
 		"bones": return BONES.keys()
-		"fossils": return FOSSILS.keys()
+		"deep": return DEEP.keys()
 		"ships": return g.db.data.HULLS.map(func(h): return str(h.key))
 		"ores": return range(RAW).map(func(i): return str(i))
 		"giants": return Giants.KINDS.keys()
@@ -213,9 +225,9 @@ func hull_of(key: String) -> int:
 func about(wing: String, id: String) -> Dictionary:
 	match wing:
 		"bones":
-			return {"name": BONES[id].name, "text": BONES[id].text, "model": "vx_mu_bone_" + id, "how": "Ask %s at the desk where to dig" % CURATOR}
-		"fossils":
-			return FOSSILS[id].merged({"how": "Dig in the other pits when you look for a bone"})
+			return {"name": BONES[id].name, "text": BONES[id].text, "model": "vx_mu_bone_" + id, "how": "Kill the Nebula leviathan for Hedda, and its cloud is safe to bring bones out of"}
+		"deep":
+			return DEEP[id]
 		"ships":
 			var h: Dictionary = g.db.hull(hull_of(id))
 			return {"name": str(h.name), "text": "%s. %s" % [str(h.brand), str(h.desc)], "model": "vx_ship_" + id, "how": "Own one"}
@@ -255,7 +267,7 @@ func when(wing: String, id: String) -> String:
 	if e.is_empty():
 		return ""
 	if int(e.t) <= 0:
-		return "Came with the hall" if wing == "bones" else "From before the museum kept records"
+		return "Came with the hall" if wing == "bones" and id == GIVEN else "From before the museum kept records"
 	var wi := int(e.get("wi", -1))
 	return Giants.date(float(e.t)) + (", %s" % str(g.db.planets[wi].name) if wi >= 0 and wi < g.db.planets.size() else "")
 
@@ -312,74 +324,55 @@ func guest_book(n := 4) -> Array:
 		out.append([lines.pop_at(r.randi() % lines.size()), GUESTS[r.randi() % GUESTS.size()]])
 	return out
 
-# ------------------------------------------------------------------ the digs
+# ------------------------------------------------------------- the leviathan
 
-## The next bone to look for: the skull comes last.
-func next_bone() -> String:
-	for k in BONES:
-		if k != GIVEN and not has("bones", k):
-			return k
-	return ""
+## Haul i comes home, all of it at once.
+func _haul(i: int, quiet: bool):
+	var fresh := false
+	for k in HAULS[i]:
+		fresh = add("bones", k, -1, quiet, false) or fresh
+	if fresh and not quiet and open():
+		g.notify("The leviathan is whole. %s has something to ask you" % CURATOR if whole() else "New in your museum: %d of the leviathan's bones" % HAULS[i].size(), COL)
 
-## The dig you are on, or {}.
-func digging() -> Dictionary:
-	var m: Dictionary = g.ground.active()
-	return m if m.has("dig") else {}
+## The haul still to come, or -1.
+func next_haul() -> int:
+	for i in range(HAULS.size()):
+		if not has("bones", HAULS[i][0]):
+			return i
+	return -1
 
-## Wild ground of the right country, as near to your base as there is.
-func place(k: String) -> Dictionary:
-	var best := {}
-	var bd := INF
-	var si: int = g.home.base_si()
-	for x in range(g.db.systems.size()):
-		if x != si and g.galaxy.jump_lock(x) != "":
-			continue
-		for s in g.sites.sites_in_system(x):
-			if not bool(s.get("wild", false)) or s.get("story", false) or not g.progress.planet_open(g.sites.planet_of(s)):
-				continue
-			var d: float = g.legacy.jumps_to(si, x) + 0.01 * (hash([k, str(s.key)]) % 50)
-			if not Giants.Biomes.key_of(s) in BONES[k].land:
-				d += 100.0
-			if d < bd:
-				bd = d
-				best = s
-	return best
+func whole() -> bool:
+	return next_haul() < 0
 
-## The contract for bone k: {} when there is nowhere to dig.
-func make(k: String) -> Dictionary:
-	var s := place(k)
-	if s.is_empty():
-		return {}
-	var gr = g.ground
-	var tier := mini(gr.top_tier(), 1 + mine("bones").size() / 3)
-	gr.st().seq = int(gr.st().seq) + 1
-	return {"id": "g%d" % int(gr.st().seq), "type": "dig", "from": "museum", "illegal": false, "foe": str(s.get("foe", "")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier,
-		"seed": hash([k, str(s.key)]) & 0x7fffffff, "wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "reward": gr.surface_pay(tier, 0.7), "quiet": true,
-		"name": "Dig: %s" % str(BONES[k].name).to_lower(), "desc": "%s Land at %s on %s, find it and dig it out." % [str(BONES[k].lead), str(s.name), g.sites.body_name(s)],
-		"dig": {"bone": k}}
+## What the hall calls it.
+func beast_name() -> String:
+	return str(st().name) if str(st().name) != "" else "The leviathan"
 
-## Why the curator can't send you now, or "".
-func dig_lock() -> String:
-	if next_bone() == "":
-		return "The skeleton is complete"
-	if not digging().is_empty():
-		return "You are on this dig already"
-	if not g.ground.active().is_empty():
-		return "Finish your other job on foot first"
-	return ""
-
-func start_dig() -> bool:
-	if dig_lock() != "":
+func christen(name: String) -> bool:
+	if not whole() or not NAMES.has(name):
 		return false
-	var m := make(next_bone())
-	if m.is_empty() or not g.ground.give(m):
-		return false
-	st().dig = str(m.dig.bone)
+	st().name = name
 	return true
 
-## Back in orbit with it (onfoot/ground.gd complete()).
-func bring(m: Dictionary):
-	st().dig = ""
-	add("bones", str(m.dig.bone), int(m.wi))
-	if next_bone() == "":
-		g.notify("The leviathan is whole. Go and see it.", COL)
+## Hedda knows whose ribs those are: she rings once, when you hunt for her in space.
+func _call():
+	if bool(st().told) or whole() or not g.dhunts.auto or not g.dhunts.unlocked() or not g.dhunts.can_ring():
+		return
+	st().told = true
+	g.bhunts.say(CALLS[1 if int(g.dhunts.st().kills.get(BEAST, 0)) > 0 else 0])
+
+## Why the curator can't send you after it now, or "".
+func hunt_lock() -> String:
+	if whole():
+		return "The skeleton is complete"
+	if not g.dhunts.unlocked():
+		return "First kill a giant beast on a planet"
+	var o: Dictionary = g.dhunts.active()
+	if not o.is_empty():
+		return "You are on this hunt already" if str(o.beast) == BEAST else "Finish your other hunt in space first"
+	if str(g.dhunts.st().open.get("beast", "")) == BEAST:
+		return "The hunt is in your Contracts"
+	return ""
+
+func ask_hedda() -> bool:
+	return hunt_lock() == "" and g.dhunts.call_for(BEAST)

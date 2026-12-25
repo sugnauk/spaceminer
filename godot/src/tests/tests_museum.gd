@@ -1,6 +1,5 @@
 extends RefCounted
-## The museum at your home base (careers/museum.gd, stations/museum_hall.gd,
-## planets/dig.gd) and the robots who staff the base (stations/service_bots.gd).
+## The museum at your home base (careers/museum.gd, stations/museum_hall.gd) and the robots who staff the base (stations/service_bots.gd).
 
 const Data := preload("res://src/careers/museum.gd")
 const Hall := preload("res://src/stations/museum_hall.gd")
@@ -19,7 +18,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_museum_record, test_museum_pay, test_museum_digs, test_museum_hall, test_museum_visitors, test_museum_outside, test_base_robots]
+	return [test_museum_record, test_museum_pay, test_museum_leviathan, test_museum_hall, test_museum_visitors, test_museum_outside, test_base_robots]
 
 func _setup():
 	g.S = g.new_state(true)
@@ -93,53 +92,43 @@ func test_museum_pay():
 	ok(mu.guest_book().size() == 4, "the guest book has lines in it")
 	t.fresh()
 
-func test_museum_digs():
+## The bones come out of the leviathan hunts Hedda already has (careers/deep_hunts.gd).
+func test_museum_leviathan():
 	_setup()
 	var mu = g.museum
 	g.home.buy("museum")
-	mu._sweep(true)
-	var k: String = mu.next_bone()
-	ok(k == "neck" and mu.dig_lock() == "", "the curator has a lead")
-	ok(mu.start_dig(), "you take the job")
-	var m: Dictionary = g.ground.active()
-	ok(str(m.type) == "dig" and str(m.dig.bone) == k and str(m.desc) != "" and float(m.reward) > 0.0, "it is a contract like any other: %s" % str(m.desc))
-	ok(g.sites.site(str(m.site_key)).get("wild", false), "on wild ground")
-	ok(not mu.start_dig() and mu.dig_lock() != "", "one dig at a time")
-	if not g.sites.enter(str(m.site_key), 0, {}):
-		ok(false, "landed")
-		return
-	var sc = g.sites.scene()
-	var d = sc.survey
-	ok(sc.enemies.is_empty() and d.marks.size() == 3 and not sc.objective.done, "three echoes, nobody shooting")
-	ok(d.marks.filter(func(p): return p.bone).size() == 1, "one of them is the bone")
-	var near := INF
-	for a in d.marks:
-		for b in d.marks:
-			if not is_same(a, b):
-				near = minf(near, (a.p as Vector2).distance_to(b.p))
-	ok(near > 120.0, "they lie apart (%d)" % int(near))
-	var wrong: Dictionary = d.marks.filter(func(p): return not p.bone)[0]
-	sc.player.p = wrong.p
-	sc.player.moving = false
-	sc.update_near()
-	ok(sc.near is Dictionary and str(sc.near.kind) == "sf_scan" and "Dig" in sc.prompt, "you can dig there (%s)" % sc.prompt)
-	d.work(wrong, 2.0)
-	ok(d.layer(wrong) == 1 and not wrong.done, "layer by layer, and it stays dug")
-	d.work(wrong, 9.0)
-	sc.check_objective()
-	ok(wrong.done and mu.mine("fossils").size() == 1 and not sc.objective.done, "the wrong pit held a fossil")
-	d.work(d.pit(), 9.0)
-	sc.check_objective()
-	ok(sc.objective.done and not mu.has("bones", k), "the right one ends the dig, but the bone is not home yet")
-	g.scenes.exit({})
-	g.ground.complete()
-	ok(mu.has("bones", k) and mu.next_bone() == "tail", "it goes on the stage when the job is done")
-	# every bone has somewhere to lie
-	var none: Array = []
-	for b in Data.BONES:
-		if b != Data.GIVEN and (mu.place(b).is_empty() or mu.make(b).is_empty()):
-			none.append(b)
-	ok(none.is_empty(), "and every other bone lies somewhere %s" % str(none))
+	mu.look_round()
+	ok(mu.next_haul() == 0 and mu.hunt_lock() != "" and not mu.ask_hedda(), "nobody knows whose ribs they are: %s" % mu.hunt_lock())
+	g.bhunts.st().met = true
+	g.giants.st().kills["worm"] = 1
+	g.dhunts.auto = true
+	mu.step(Data.SWEEP + 0.01)
+	ok(bool(mu.st().told), "once you hunt giants for her, Hedda rings about them")
+	g.dhunts.auto = false
+	g.dhunts.st().open = g.dhunts.make(-1, "moon")
+	ok(mu.ask_hedda() and str(g.dhunts.st().open.beast) == Data.BEAST, "ask, and the leviathan is the hunt she has")
+	ok(not mu.ask_hedda() and mu.hunt_lock() != "", "once is enough: %s" % mu.hunt_lock())
+	ok(not mu.christen(Data.NAMES[0]), "no name before it is whole")
+	for i in range(Data.HAULS.size()):
+		if i > 0:
+			ok(mu.ask_hedda(), "she finds another cloud")
+		ok(g.dhunts.take(), "you take it")
+		ok("already" in mu.hunt_lock(), "one hunt at a time")
+		g.dhunts.came_out("lost")
+		mu._sweep(false)
+		ok(mu.next_haul() == i, "thrown out, you bring nothing home")
+		g.dhunts.came_out("won")
+		mu._sweep(false)
+		ok(Data.HAULS[i].all(func(k): return mu.has("bones", k)) and mu.when("bones", Data.HAULS[i][0]) != "Came with the hall", "haul %d is on the stage" % (i + 1))
+	ok(mu.whole() and mu.mine("bones").size() == Data.BONES.size(), "three hunts, and it is whole")
+	ok(mu.has("deep", "nebula") and not mu.has("deep", "ring"), "with a lamp of the living one in the case")
+	ok(mu.christen(Data.NAMES[1]) and mu.beast_name() == Data.NAMES[1], "you name it")
+	# somebody who hunted before they had a hall
+	_setup()
+	g.dhunts.st().kills = {"nebula": 2, "moon": 1}
+	g.home.buy("museum")
+	mu.look_round()
+	ok(mu.next_haul() == 2 and mu.has("deep", "moon"), "hunts from before the hall count")
 	t.fresh()
 
 func test_museum_hall():
@@ -161,7 +150,7 @@ func test_museum_hall():
 			ok(false, "%s has something to say" % w)
 		room.modal.close()
 	room.open_modal(UI.Desk.new(g, room))
-	for tab in ["hall", "looks", "book", "dig"]:
+	for tab in ["hall", "looks", "book", "beast"]:
 		room.modal.pick_tab(tab)
 		ok(room.modal.box.get_child_count() >= 2, "the curator's page: %s" % tab)
 	room.modal.close()
