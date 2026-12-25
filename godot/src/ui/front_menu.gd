@@ -194,11 +194,15 @@ func _build_title():
 	if not small:
 		holder.add_child(ui.spacer(12))
 	var hint: Label = ui.lbl(("A to continue  •  Start for settings" if g.controls.shown_device() == "pad" else "Enter to continue  •  Esc for settings") if not g.touch else "Tap a button to begin", 8, ui.C_DIM)
+	hint.visible = not small     # no height left for it with a save's four buttons
 	holder.add_child(hint)
-	# version, bottom-left
+	# version, bottom-left; bottom-right on a phone, clear of the buttons
 	var ver: Label = ui.lbl(g.version_label(), 8, Color(ui.C_DIM, 0.8))
 	ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	ver.position = Vector2(64, -28)
+	if small:
+		ver.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+		ver.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	ver.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(ver)
 
