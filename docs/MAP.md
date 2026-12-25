@@ -75,6 +75,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `wear` (litter, bags, skips, split pipes, washing, food stalls, tubs and sweepers of the city streets)
 - `memorials` (the shrine for the dead)
 - `adverts` (empty frames of hoardings, bills, news walls and televisions, and the sheet of pictures and letters they are filled from)
+- `ad_signs` (every advert as a board in blocks or in neon, like the shop signs)
 - `ad_giants` (the giant adverts of the capitals, a design per shape of city)
 - `base_hull` (your home base from space: a roof per room, landing doors, body)
 - `roof_doors` (the rectangular doors over the home base's bays, for `base_hull` and `docking`)
@@ -168,6 +169,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `auction_shot.gd` (the ship auctions in the running game: both rooms, the catalogue, selling, bidding, their doors)
 - `bay_shot.gd` for a dock's loading bay: its cargo lift up, sinking, down, with your cargo, and the rescue desk
 - `town_sheet.gd` for the outposts' plans as flat maps
+- `plan_shot.gd` for the capitals' street plans from the air, headless, and what doesn't fit in them
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
@@ -183,7 +185,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `audio.py`
 - `score.py` + `score_epic.py` + `score_places.py` (music)
 - `brand*.py` (icon, loading screens, logo)
-- `posters.py` + `posters_ads.py` (painted advert banners, in the same style: the station specials; ships, guns, food, shops and campaigns in neon frames)
+- `posters.py` + `posters_ads.py` (painted posters in the same style, no longer hung as adverts; `posters_ads.py` has the words of `ad_signs`)
 - `graffiti.py` (sprayed walls)
 - `murals.py` + `mural_scenes.py` (murals, posters and memorials that go up after your deeds)
 - `graffiti.py` + `spray.py` + `letters.py` (sprayed walls: designs, wall and cans, writing) + `blocks.py` (turns them into blocks: `assets/graffiti.json`)
@@ -371,7 +373,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - oruun_jobs → `ojobs` (the Oruun's bells, choir, silent ship and lane chimes) + thessil_jobs → `tjobs` (the Thessil's sowing run, rounds, seed pods and blight), both on kith_jobs
 - joint_jobs → `jjobs` (the six missions of the two joint projects that make you a Partner)
 - kin_jobs → `kjobs` (two missions flown round the Fermata: her hull out of tune, the choir's last line)
-- mate_jobs → `mjobs` (a ship to chase or follow, for the big crew stories: kind `shadow`)
+- mate_jobs → `mjobs` (a ship to chase, follow or get away from, for the big crew stories: kind `shadow`) + mate_song (the Bride's song: listening from rock to rock, and the night of rings with a gap)
 - conflict_jobs → `cjobs`
 - war_jobs → `wjobs` (the war room: mothership supply, scouting, war base sabotage)
 - war_side → `war` (who you went to war with)
@@ -426,6 +428,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - loadout
 - floor_items → `dropped`
 - suits (armour `SETS`, browsed by category `CATS`, a perk per set, upgrades to Mk III)
+- needs (hunger and thirst: how fast they run down, what they weaken)
 - boosts (stims, grenade kinds, shield cells: what the consumables shops sell; `LOCAL`: the stim and throwable only one region sells)
 - throwables → `scene.thrown` (what those throwables do: flash, foam wall, nail bomb, resin, decoy)
 - companions
@@ -464,7 +467,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - volcano_crab + crab_body + lava_lake (the Volcano crab and the lava it lives in)
 - learned (attack orders, dodges and openings for giants, as in the boss fights)
 - survey (field surveys: record plants, animals, clues)
-- capitals + city_gen (the three districts) + city_form (one city per planet in a shape that fits it: outline, streets, housing) + city_lowtown (Lowtown's own streets, a file a city, named in `city_form.OWN`) + city_air (that shape from the air) + city_depth (walls, light strings, cast shadows, air traffic)
+- capitals + city_gen (the three districts) + city_form (one city per planet in a shape that fits it: outline, streets, housing) + city_lowtown (Lowtown's own streets, a file a city, named in `city_form.OWN`) + city_plans (street plans of other capitals as data, a row a city) + city_plan (builds a city from its row) + city_air (that shape from the air) + city_depth (walls, light strings, cast shadows, air traffic)
 - city_wonders (where a city's great piece and small finds stand)
 - city_paving (what each capital's ground is paved with; patterns in `shaders/paving.gdshaderinc`)
 - city_shop
@@ -509,7 +512,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deck_depth (terraces, trenches, trusses, hull and shadows in bases and hangars)
 - hangar_ops
 - hangar_staff → `hangar.staff` (bay attendants with wands, cleaners, guards)
-- crew_meet → `exchange.meet` (somebody a crew story sends you to, waiting on a deck) + crew_site (things to fetch, machines to wake, a clock to hold out against) + supper (Mother Slake's table)
+- crew_meet → `exchange.meet` (somebody a crew story sends you to, waiting on a deck) + crew_site (things to fetch, machines to wake, a clock to hold out against, people who stand with you, buyers who give in) + supper (Mother Slake's table)
 - crew_life → `room.mates` (your crew aboard and at home: the table with drinks, their stations in an alarm, finding a way round furniture)
 - home_base (hub base) + base_reach → `room.reach` (using its things from any side, clicking them, walking there) + base_menu (every service on T) + armour_bench (its upgrade screen)
 - ship_decks + ship_decks_small + ship_decks_dash + ship_decks_slim + ship_decks_medium + ship_decks_quiet + ship_decks_work + ship_decks_long + ship_decks_guard + ship_decks_night + ship_decks_large + ship_decks_bombers + ship_decks_liners + ship_decks_heavy + ship_decks_capital + ship_decks_cut + ship_decks_classics + ship_decks_wings (hand-drawn decks: `PLANS`, a row per ship with its rooms, doors, pieces, lamps and crew spots; `ship_layout` reads it)
@@ -682,7 +685,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - houses (the capitals' houses: ordinary ones and rare feature buildings per look, dealt out so none stands beside its like, paint)
 - wonders (the great pieces of every place, `KINDS`) + wonders_stations + wonders_decks (how the stations' and the bases' ones move)
 - small_finds (little scenes that have moved on a step each time you come back: which place has which, their quiet corners; models `small_finds.py`, all of them `godot/tools/finds_sheet.gd`)
-- banners (hangs painted posters on walls: `hang()`)
+- banners (hangs advert boards and painted posters on walls: `hang()`, `look()`)
 - wall_paint (graffiti in the walls' own blocks)
 - adverts (every advert, bill, graffiti and news screen as a model name `vx_ad#...`) + ad_picks (what a place advertises: real goods, shops, rulers, outlaws) + ad_copy (the words) + ad_holo (live holograms of ships and dishes) + ad_giants (the giant ones in the capitals: furnace, crystals, ice, beacons, crane, screen, globe, mast)
 - aftermath (what walls show after your deeds: murals of you, bosses and giants, new and sprayed posters, shrines)

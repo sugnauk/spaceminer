@@ -5,7 +5,7 @@ Run from the repo root:
     python3 art/voxel/pipeline/boosts.py [names...] [--fast]
 
   vx_boost_<key>       the item on its shop stand, its card and your belt:
-                       stims rush, redline, ironskin, steady; frag, shock,
+                       stims rush, redline, ironskin, steady, sidestep; frag, shock,
                        smoke; cell. Fine voxels, the same grid as food.py.
   vx_foot_nade_shock   the shock and smoke grenades in flight, to the grain
   vx_foot_nade_smoke   of vx_foot_grenade (foot_combat.py).
@@ -66,6 +66,10 @@ def b_ironskin():
 
 def b_steady():
     return stim("leaf3", "atlas_cream", "leaf3", ("..#..", "..#..", "##.##", "..#..", "..#.."))
+
+
+def b_sidestep():
+    return stim("umbra_violet", "ad_lilac", "neon_violet", ("..#..", ".##..", "#####", ".##..", "..#.."))
 
 
 def lever(m, z, mat="steel"):

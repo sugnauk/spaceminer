@@ -8,7 +8,9 @@ extends "res://src/careers/kith_jobs.gd"
 ##          The first one makes you a Guest.
 ##   rounds a healer's rounds: ships with sick aboard, each with its own clock.
 ##          Hold beside one while the medicine goes over, and choose the order.
-##          One you are too late for is taken off by the hospital tug.
+##          One you are too late for is taken off by the hospital tug. Crew
+##          stories send you on these as well (crew_tales_own.gd), to other
+##          ships (o.model).
 ##   herd   seed pods have wandered out of their nursery. They shy from your ship,
 ##          so get behind them and drive them in through the gap in the ring.
 ##   blight clots of blight drift in on a garden. Shoot them, or burn them off in
@@ -128,7 +130,7 @@ func setup(o: Dictionary):
 			for i in range(int(o.n)):
 				var p: Vector2 = g.jobs.near_site(wi, site, a + TAU * i / float(o.n) + r.randf_range(-0.3, 0.3), r.randf_range(550.0, 1250.0))
 				var s := _ship(o, "concord", "frigate", p.round(), "")
-				s.model = BOAT
+				s.model = str(o.get("model", BOAT))
 				s.scripted = true
 				s.a = r.randf() * TAU
 				o.spots.append({"p": p.round(), "t": 0.0, "st": "wait", "ship": int(s.id), "a": float(s.a), "left": 0.0})
@@ -294,7 +296,7 @@ func _rounds(o: Dictionary, wi: int, pos: Vector2, dt: float):
 func _leave(wi: int, w: Dictionary, s: Dictionary):
 	w.warships.erase(s)
 	if not g.smoke:
-		gone.append({"wi": wi, "p": s.p, "a": float(s.a), "t": float(g.time)})
+		gone.append({"wi": wi, "p": s.p, "a": float(s.a), "t": float(g.time), "model": str(s.model)})
 
 func _herd(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	var c: Vector2 = o.site
@@ -468,7 +470,7 @@ func draw_voxel(v, wi: int):
 			continue
 		var p: Vector2 = (x.p as Vector2) + Vector2.from_angle(float(x.a)) * 1800.0 * u * u
 		if d.visible(p, 120.0):
-			v.put(BOAT, p, float(x.a), 1.0, Color(0, 0, 0, 1), 0.0, p.y)
+			v.put(str(x.get("model", BOAT)), p, float(x.a), 1.0, Color(0, 0, 0, 1), 0.0, p.y)
 			v.add_light(p, 20.0, 120.0, LEAF, 0.8)
 	for x in burst.duplicate():
 		var u := (float(g.time) - float(x.t)) / 0.5

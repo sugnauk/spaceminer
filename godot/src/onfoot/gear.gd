@@ -7,7 +7,7 @@ extends RefCounted
 ## Ship storage, sized by the hull's role-fitted interior (ship_layout.gd):
 ##   * weapon wall: one gun per slot (GUNS_PER_WALL a wall; a fighter's tiny
 ##     locker takes one);
-##   * fridge: food packs (FOOD_PER_FRIDGE each), drawn on its shelves;
+##   * fridge: food packs (ship_layout.gd per_fridge() each, more in a bigger ship), drawn on its shelves;
 ##   * med station: spare medpens;
 ##   * armour stands and lockers: armour, clothes and helmets you own but
 ##     aren't wearing (personal.gd's owned lists, so nothing is copied).
@@ -209,13 +209,13 @@ func eat(k: String) -> bool:
 	g.notify("%s: %s on foot for %d minutes" % [str(f.name), p().food_text(f), int(f.mins)], Color("#8fe07a"))
 	return true
 
-## A food stall: eat now, or (already fed) pack it to take away into the
+## A food stall: eat now, or (not hungry) pack it to take away into the
 ## pouch, then the fridge.
 func buy_food(k: String) -> bool:
 	var f: Dictionary = p().FOODS.get(k, {})
 	if f.is_empty():
 		return false
-	if float(p().st().fed) <= 0.0:
+	if p().wants(k):
 		return p().eat(k)
 	var where := ""
 	if count(st().pouch) < POUCH_MAX:
@@ -258,9 +258,9 @@ func medpen_room() -> bool:
 func buy_medpen() -> bool:
 	if int(p().st().medpens) < int(p().MEDPEN_MAX):
 		return p().buy_medpen()
-	if int(st().medcab) >= int(capacity().meds) or float(g.S.credits) < float(p().MEDPEN_PRICE):
+	if int(st().medcab) >= int(capacity().meds) or float(g.S.credits) < p().medpen_price():
 		return false
-	g.S.credits = float(g.S.credits) - float(p().MEDPEN_PRICE)
+	g.S.credits = float(g.S.credits) - p().medpen_price()
 	st().medcab = int(st().medcab) + 1
 	g.notify("Belt full: the medpen goes in the ship's med station", Color("#8fe07a"))
 	return true
