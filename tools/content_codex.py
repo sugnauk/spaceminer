@@ -474,6 +474,12 @@ CODEX = [
  _c("ship_claymore", "ships", "WarTech Claymore",
     "Two hands to swing, the yard says, meaning two crews. The command deck sits where the grip would be, and looks down the whole length of the blade.",
     "Own or inspect the Claymore."),
+ _c("ship_margrave", "ships", "Corvane Margrave",
+    "The gun came first. Corvane then asked how much ship it would take to point it, and the answer had a chapel, a ballroom and four turrets.",
+    "Own or inspect the Margrave."),
+ _c("ship_turbot", "ships", "Tidewright Turbot",
+    "Flat, round and hard to pick up, like the fish. Every Turbot has made some famous run in record time, and no two pilots agree which.",
+    "Own or inspect the Turbot."),
  # ---------------------------------------------------------------- places
  _c("sys_kepler", "places", "Kepler Reach",
     "Where most careers start. The Kepler Ring Docks have signed on new pilots since the first colony ships, the lanes are friendly and the belts are gentle. Terra's ring is where a thousand careers began with a borrowed tug.",
