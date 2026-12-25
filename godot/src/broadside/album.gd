@@ -28,6 +28,7 @@ const EDITIONS := {
 	"scarred": ["Battle-scarred", "It was in the wreck. It shows.", "Ships you destroy, wrecks you strip"],
 	"signed": ["Captain's Signature", "Signed by somebody who lost it to you.", "The first win against each opponent"],
 	"first": ["First Edition", "From the first print run, with its stamp.", "Rare, mostly from masters"],
+	"cup": ["Champion", "Made for the winner of a cup. There is one for each.", "Winning a cup"],
 	"legendary": ["Legendary", "Gold, all the way round.", "The rarest of all"],
 }
 

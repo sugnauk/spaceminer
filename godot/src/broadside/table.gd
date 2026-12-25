@@ -17,6 +17,7 @@ const People := preload("res://src/broadside/people.gd")
 const Decor := preload("res://src/stations/decor.gd")
 const Board := preload("res://src/broadside/board.gd")
 const Album := preload("res://src/broadside/album.gd")
+const Cup := preload("res://src/broadside/cup.gd")
 
 const KEY := "cards"             # the kind of thing to use a table is
 const PIECES := ["cards", "cards_s"]     # decor.gd: with its seats, and small
@@ -29,12 +30,14 @@ const STAKES := [0, 50, 100, 250, 500, 1000, 2500]
 var g
 var store_key := "broadside"
 var album                        # album.gd: the cards you own
+var cup                          # cup.gd: the tournament that goes round the stations
 var prize: Array = []            # what the last match won you, for the end page
 
 func _init(game):
 	g = game
 	Ships.load_data(g.db.data)
 	album = Album.new(g, self)
+	cup = Cup.new(g, self)
 	if g.get("bus") != null:
 		album.listen()
 

@@ -22,6 +22,7 @@ const TramLines := preload("res://src/stations/tram_lines.gd")
 const CardTable := preload("res://src/broadside/table.gd")
 const DockLift := preload("res://src/stations/dock_lift.gd")
 const Festival := preload("res://src/stations/festival_deck.gd")
+const CupDeck := preload("res://src/broadside/cup_deck.gd")
 
 const WALK_Z := 6.0             # the districts stand this far over the streets
 const ROOF := 45.0              # height of a storey of housing (vx_sm_house)
@@ -77,6 +78,7 @@ var house_at := Vector2.INF      # the doors of the auction house, where there i
 var homes := false              # there is an Oruun quarter up the tower
 var place := ""                 # the district you are in
 var row_of: PackedStringArray = []
+var cup                         # the Broadside cup played here (broadside/cup_deck.gd), or null
 var fest                        # the festival being held here (festival_deck.gd), or null
 
 ## The plan of the station in this style at planet wi.
@@ -352,6 +354,9 @@ func pick_region(o: Dictionary, args: Array):
 	super(o, args)
 	if str(o.get("festival", "")) != "":
 		rs = Festival.light(rs, str(o.festival), float(o.get("festival_dim", 1.0)))
+	elif str(o.get("cup", "")) != "":
+		rs = CupDeck.light(rs, str(o.cup))
+	if str(o.get("festival", "")) != "" or str(o.get("cup", "")) != "":
 		lamp_col = Color(str(rs.lamp))
 		lamp_k = float(rs.lamp_k)
 		pool_col = Color(str(rs.pool))
@@ -362,6 +367,10 @@ func furnish(f: int):
 	if str(opts.get("festival", "")) != "":
 		fest = Festival.new(self, str(opts.festival))
 		fest.claim(Festival.pick(plan))
+	elif str(opts.get("cup", "")) != "":
+		cup = CupDeck.new(self, str(opts.cup))
+		cup.trophy = str(opts.get("cup_trophy", cup.trophy))
+		cup.claim(Festival.pick(plan))
 	var n := 0
 	for m in plan.marks:
 		n += 1
@@ -371,7 +380,7 @@ func furnish(f: int):
 	n = 0
 	for s in plan.squares:
 		n += 1
-		if fest != null and n - 1 == fest.square:
+		if (fest != null and n - 1 == fest.square) or (cup != null and n - 1 == cup.square):
 			continue
 		var k: String = Plans.DISTRICTS_KEYS[int(s[4])] if int(s[4]) < 5 else "q"
 		var set_: Array = DISTRICTS[k].dress[n % 2]
@@ -392,6 +401,8 @@ func furnish(f: int):
 	_fill()
 	if fest != null:
 		fest.build()
+	if cup != null:
+		cup.build()
 	start_day()
 	court.sit()
 	doorways.clear()
@@ -409,6 +420,8 @@ func make_crowd(seed_: int):
 func with_day(c):
 	if fest != null:
 		fest.gather(c)
+	if cup != null:
+		cup.gather(c)
 	if day != null:
 		day.people(c)
 	return c
@@ -1288,6 +1301,8 @@ func draw_more(v):
 		wonders.draw(v)
 	if fest != null:
 		fest.draw(v)
+	if cup != null:
+		cup.draw(v)
 	for b in bigs:
 		var q: Vector2 = b[1]
 		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):

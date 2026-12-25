@@ -13,6 +13,7 @@ static var _at := {}             # id -> [where it begins, how long it is]
 static var _start := 0           # where the pictures begin in the file
 static var _pics := {}           # id -> Texture2D
 static var _lines := {}          # the same as drawings
+static var _gold := {}           # cast in gold
 static var _big := {}
 static var _used := {}           # id -> the part of the picture with the ship on it
 
@@ -100,7 +101,27 @@ static func drawn(g, d: Dictionary) -> Texture2D:
 		_lines[id] = ImageTexture.create_from_image(out)
 	return _lines[id]
 
+## The ship as if cast in gold (the Champion edition).
+static func cast(g, d: Dictionary) -> Texture2D:
+	var id := str(d.id)
+	if not _gold.has(id):
+		var tex := pic(g, d)
+		var im: Image = tex.get_image() if tex != null else null
+		if im == null or im.is_empty():
+			return tex
+		im.convert(Image.FORMAT_RGBA8)
+		var ramp := [Color("#1c0f04"), Color("#6b3f0e"), Color("#b57a1f"), Color("#f0bb4a"), Color("#fff3c8")]
+		for y in range(im.get_height()):
+			for x in range(im.get_width()):
+				var q := im.get_pixel(x, y)
+				if q.a > 0.02:
+					var l := pow(clampf(q.get_luminance() * 0.55 + maxf(q.r, maxf(q.g, q.b)) * 0.45, 0.0, 1.0), 0.8) * 3.999
+					im.set_pixel(x, y, Color(ramp[int(l)].lerp(ramp[int(l) + 1], fposmod(l, 1.0)), q.a))
+		_gold[id] = ImageTexture.create_from_image(im)
+	return _gold[id]
+
 static func clear():
+	_gold.clear()
 	_pics.clear()
 	_lines.clear()
 	_big.clear()
