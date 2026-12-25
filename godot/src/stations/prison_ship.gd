@@ -27,13 +27,19 @@ extends "res://src/stations/deep_site.gd"
 ##                wings, until the post's power is cut
 ##   the bridge   three levers, once each: locks, lights, air
 ##
-## The plan is the hull you see from space (vx_ph_ship), mirrored for half of
+## Two maps (`m.map`): the spine with its six wings, and the wheel. In the wheel
+## the cells stand in a ring round an open well, four wings of six, with the
+## watch post on an island in the middle of it. Two bridges lead over the well
+## from the halls fore and aft, two catwalks from the landings between the wings.
+## The gates are on the bridges and before the warden's; every wing has a
+## shutter at both ends. Nothing hides you from the watch post there.
+##
+## The plan is the hull you see from space (vx_ph_ship, vx_ph_wheel), mirrored for half of
 ## the seeds; who is in which cell, the furniture and the rounds change.
 ## Models: art/voxel/pipeline/prison_ship.py (vx_ph_*).
 
 const CrewLook := preload("res://src/onfoot/crew_look.gd")
 
-const MID := 28                  # the tile row down the middle of the spine
 const WING_X := [32, 49, 66]     # where each pair of wings leaves it
 const STEPS := [19, 15, 12, 10]  # how a wing curves away: the top row of each step
 const GATE_X := [29, 46, 63]
@@ -54,10 +60,18 @@ const LEADERS := ["Red Maro", "The Deacon", "Long Hanna", "Cutter Bly"]
 const WARDENS := ["Warden Strake", "Warden Coyle", "Warden Amsel"]
 ## guards at each place: engine, spine x3, wings A to C north then south, post, bridge
 const ROUNDS := {"guard": [1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 2, 1], "riot": [0, 1, 1, 2, 2, 1, 1, 2, 2, 1, 2, 2]}
+## the wheel: engine, the halls aft and fore, wings A to D, post, bridge, the two landings
+const RING_ROUNDS := {"guard": [1, 1, 1, 1, 2, 1, 1, 2, 1, 0, 1], "riot": [0, 2, 2, 2, 2, 2, 2, 2, 2, 1, 1]}
+const CX := 62                   # the middle column of the wheel
+const WELL := -84.0              # the floor of the yard under it
 
+var mid := 28                    # the tile row down the middle of the ship
+var ex := 15.0                   # the middle of the engine room, and of the bridge
+var bx := 114.5
+var well := {}                   # tiles that look down into the yard
 var cells: Array = []            # {p, r (its box), front (bars), n (wing), north, open, who}
-var gates: Array = []            # {r, down, up_for_good, x, k}
-var wings: Array = []            # {i (room), mouth, shut, path, name, locked}
+var gates: Array = []            # {x, y (first row), n (rows), r, down, stuck}
+var wings: Array = []            # {i (room), mouths: [{r, out}], shut, path, name}
 var eyes: Array = []             # the watch post's two lights
 var watch_on := true
 var lights := true
@@ -115,44 +129,40 @@ func generate():
 	side = "concord"
 	mw = 128
 	mh = 57
+	if second():
+		mw = 120
+		mh = 67
+		mid = 33
+		ex = 14.0
+		bx = 107.5
 	flip = int(mission.seed) % 2 == 1
 	bs = {"name": "the hole you cut", "hall": "#4c5157", "theme": "hulk", "posts": []}
 	vox.set_tint(RUST_SLOT, Color(str(bs.hall)))
 	gr = Grid.new(mw, mh)
-	_box(22, MID - 3, 66, 7, "deck")
-	for x in range(22, 88):
-		for y in range(MID - 3, MID + 4):
-			gr.room[y * mw + fx(x)] = ["The spine, aft", "The spine, amidships", "The spine, forward"][0 if x < 46 else (1 if x < 63 else 2)]
-	_round(15.0, MID + 0.5, 11.0, 11.0, "plate", "The engine room")
-	_round(95.0, MID + 0.5, 11.0, 11.0, "post", "The watch post")
-	_box(105, MID - 1, 4, 3, "post", "The watch post")
-	_round(114.5, MID + 0.5, 8.0, 9.0, "bridge", "The bridge")
-	names = ["The engine room", "The spine, aft", "The spine, amidships", "The spine, forward"]
-	for north in [true, false]:
-		for w in range(3):
-			_wing(w, north)
-	names.append_array(["The watch post", "The bridge", "The pipe run", "The guard walk"])
-	_walk([Vector2(17, 38), Vector2(29, 50), Vector2(63, 51), Vector2(66, 47), Vector2(64, 44)], "The pipe run")
-	_walk([Vector2(64, 12), Vector2(68, 5), Vector2(84, 5), Vector2(91, 11), Vector2(92, 18)], "The guard walk")
+	if second():
+		_wheel()
+	else:
+		_spine()
 	_hull()
 	settle(names)
 	for i in range(names.size()):
 		bs.posts.append([names[i], 0])
 	start_room = 0
-	goal_room = 11
-	hatch = at(8.5, MID + 0.5)
+	goal_room = names.find("The bridge")
+	hatch = at(ex - 6.5, mid + 0.5)
 	way_out = [{"k": "hatch", "p": hatch, "name": "the hole you cut", "go": "Leave"}]
 	exit_p = hatch
-	from = at(118.0, MID + 0.5)
-	from_room = 11
+	from = at(bx + 3.5, mid + 0.5)
+	from_room = goal_room
 	player.p = hatch + Vector2(-26 if flip else 26, 8)
 	for w in wings:
 		for k in range((w.path as Array).size() - 1):
 			lanes.append([w.path[k], w.path[k + 1]])
-	for x in GATE_X:
-		lanes.append([at(x - 1.2, MID + 0.5), at(x + 2.2, MID + 0.5)])
+	for l in _gate_spots():
+		lanes.append([at(l[0] - 1.2, mid + 0.5), at(l[0] + 2.2, mid + 0.5)])
 	_floor()
 	_shell()
+	_yard()
 	_gates()
 	_cells()
 	_post_room()
@@ -164,6 +174,101 @@ func generate():
 		for q in gates:
 			_drop(q)
 
+## [column, first row, rows] of every gate.
+func _gate_spots() -> Array:
+	if second():
+		return [[37, mid - 1, 3], [86, mid - 1, 3], [97, mid - 1, 3]]
+	return GATE_X.map(func(x): return [x, mid - 3, 7])
+
+func _spine():
+	_box(22, mid - 3, 66, 7, "deck")
+	for x in range(22, 88):
+		for y in range(mid - 3, mid + 4):
+			gr.room[y * mw + fx(x)] = ["The spine, aft", "The spine, amidships", "The spine, forward"][0 if x < 46 else (1 if x < 63 else 2)]
+	_round(15.0, mid + 0.5, 11.0, 11.0, "plate", "The engine room")
+	_round(95.0, mid + 0.5, 11.0, 11.0, "post", "The watch post")
+	_box(105, mid - 1, 4, 3, "post", "The watch post")
+	_round(114.5, mid + 0.5, 8.0, 9.0, "bridge", "The bridge")
+	names = ["The engine room", "The spine, aft", "The spine, amidships", "The spine, forward"]
+	for north in [true, false]:
+		for w in range(3):
+			_wing(w, north)
+	names.append_array(["The watch post", "The bridge", "The pipe run", "The guard walk"])
+	_walk([Vector2(17, 38), Vector2(29, 50), Vector2(63, 51), Vector2(66, 47), Vector2(64, 44)], "The pipe run")
+	_walk([Vector2(64, 12), Vector2(68, 5), Vector2(84, 5), Vector2(91, 11), Vector2(92, 18)], "The guard walk")
+
+## How far the ring's walkway stands off the middle row, this far along it.
+func _ring_h(d: float) -> int:
+	return roundi(10.0 + 12.0 * sqrt(1.0 - pow(d / 29.0, 2.0)))
+
+func _wheel():
+	names = ["The engine room", "The aft hall", "The forward hall"]
+	_round(ex, mid + 0.5, 10.0, 10.5, "plate", "The engine room")
+	_box(23, mid - 1, 6, 3, "deck", "The aft hall")
+	_round(CX, mid + 0.5, 8.0, 7.6, "post", "The watch post")
+	for dir in [-1, 1]:                          # a crescent at either end of the wheel
+		for x in range(27, 36):
+			for y in range(mid - 16, mid + 17):
+				if Vector2(x / 35.5, (y - mid) / 24.0).length() <= 1.0:
+					_tile(CX + dir * x, y, "deck", "The aft hall" if dir < 0 else "The forward hall")
+	for north in [true, false]:
+		for w in range(2):
+			_arc(w, north)
+	names.append_array(["The watch post", "The bridge", "The north landing", "The south landing", "The walkways", "The pipe run", "The guard walk"])
+	var h := _ring_h(0.0)
+	_box(CX - 2, mid - h, 5, 5, "deck", "The north landing")
+	_box(CX - 2, mid + h - 4, 5, 5, "deck", "The south landing")
+	for x in range(CX - 27, CX + 28):
+		for y in range(mid - 1, mid + 2):
+			if gr.at(fx(x), y) == Grid.VOID:
+				_tile(x, y, "duct", "The walkways")
+	for x in range(CX - 1, CX + 2):
+		for y in range(mid - h, mid + h):
+			if gr.at(fx(x), y) == Grid.VOID:
+				_tile(x, y, "duct", "The walkways")
+	_box(96, mid - 1, 5, 3, "post", "The forward hall")
+	_round(bx, mid + 0.5, 8.0, 9.0, "bridge", "The bridge")
+	_walk([Vector2(16, mid + 9), Vector2(29, mid + 20), Vector2(45, mid + 28), Vector2(60, mid + 28), Vector2(61, mid + h)], "The pipe run")
+	_walk([Vector2(91, mid - 12), Vector2(97, mid - 14), Vector2(105, mid - 13), Vector2(106, mid - 8)], "The guard walk")
+	for x in range(CX - 34, CX + 35):            # what is left open inside the ring
+		var hit := -1
+		for y in range(mid - h, mid + h + 1):
+			if gr.at(fx(x), y) != Grid.VOID:
+				if hit >= 0:
+					for k in range(hit + 1, y):
+						well[Vector2i(fx(x), k)] = true
+				hit = y
+
+## A quarter of the wheel: six steps of walkway, a cell on the outside of each,
+## and a shutter at either end.
+func _arc(w: int, north: bool):
+	var nm := "Wing %s" % ["A", "B", "C", "D"][w + (0 if north else 2)]
+	names.append(nm)
+	var x0 := CX - 26 if w == 0 else CX + 3
+	var tops: Array = []
+	var path: Array = []
+	for k in range(6):
+		var h := _ring_h(absf(x0 + k * 4 + 2.0 - CX))
+		var top := mid - h if north else mid + h - 4
+		tops.append(top)
+		_box(x0 + k * 4, top, 4, 5, "block", nm)
+		path.append(at(x0 + k * 4 + 2.0, top + 2.5))
+		_cell(x0 + k * 4, top - 3 if north else top + 5, north)
+	path.push_front(path[0])
+	var mouths: Array = []
+	for e in [0, 1]:
+		var x := x0 if e == 0 else x0 + 24
+		var top: int = tops[0 if e == 0 else 5]
+		var p := at(x, top)
+		mouths.append({"r": Rect2(p.x - 3.0, p.y, 6.0, 5 * T), "out": Vector2((-1.0 if e == 0 else 1.0) * (-1.0 if flip else 1.0), 0)})
+		lanes.append([at(x - 1.6, top + 2.5), at(x + 1.6, top + 2.5)])
+	wings.append({"i": names.size() - 1, "name": nm, "shut": false, "path": path, "north": north, "mouths": mouths})
+
+func _cell(x: int, cy: int, north: bool):
+	_box(x, cy, 3, 3, "cell")
+	cells.append({"r": Rect2(Vector2(fx(x, 3), cy) * T, Vector2(3, 3) * T), "p": at(x + 1.5, cy + (1.7 if north else 1.5)), "n": wings.size(), "north": north, "open": false,
+		"y": (cy + 3 if north else cy) * T, "x": at(x + 1.5, 0).x, "checked": false})
+
 ## One wing: four steps of walkway with a cell on the outside of each.
 func _wing(w: int, north: bool):
 	var x0: int = WING_X[w]
@@ -172,17 +277,15 @@ func _wing(w: int, north: bool):
 	var path: Array = []
 	for k in range(4):
 		var top: int = STEPS[k]
-		var y := top if north else 2 * MID - top - 4
+		var y := top if north else 2 * mid - top - 4
 		_box(x0 + k * 4, y, 4, 5, "block", nm)
 		path.append(at(x0 + k * 4 + 2.0, y + 2.5))
-		var cy := top - 3 if north else 2 * MID - top + 1
-		_box(x0 + k * 4, cy, 3, 3, "cell")
-		cells.append({"r": Rect2(Vector2(fx(x0 + k * 4, 3), cy) * T, Vector2(3, 3) * T), "p": at(x0 + k * 4 + 1.5, cy + (1.7 if north else 1.5)), "n": wings.size(), "north": north, "open": false,
-			"y": (cy + 3 if north else cy) * T, "x": at(x0 + k * 4 + 1.5, 0).x, "checked": false})
-	var my := MID - 4 if north else MID + 4
+		_cell(x0 + k * 4, top - 3 if north else 2 * mid - top + 1, north)
+	var my := mid - 4 if north else mid + 4
 	_box(x0, my, 3, 1, "slot", nm)
-	path.push_front(at(x0 + 1.5, MID + (-2.0 if north else 3.0)))
-	wings.append({"i": names.size() - 1, "name": nm, "shut": false, "locked": false, "path": path, "north": north, "mouth": Rect2(Vector2(fx(x0, 3), my) * T + Vector2(0, 9), Vector2(3 * T, 6))})
+	path.push_front(at(x0 + 1.5, mid + (-2.0 if north else 3.0)))
+	wings.append({"i": names.size() - 1, "name": nm, "shut": false, "path": path, "north": north,
+		"mouths": [{"r": Rect2(Vector2(fx(x0, 3), my) * T + Vector2(0, 9), Vector2(3 * T, 6)), "out": Vector2(0, 1.0 if north else -1.0)}]})
 
 ## Two tiles of hull round every floor, and all that lies between the wings
 ## and the spine: the outline you see from space, with its fins.
@@ -202,12 +305,17 @@ func _hull():
 						far[Vector2i(x + u, y + v)] = true
 		for y in range(lo, hi + 1):
 			far[Vector2i(x, y)] = true
+	if second():                                 # the hull carries on past the landings
+		for x in range(CX - 3, CX + 4):
+			for y in range(_ring_h(0.0) + 1, _ring_h(0.0) + 6):
+				far[Vector2i(fx(x), mid - y)] = true
+				far[Vector2i(fx(x), mid + y)] = true
 	for x in range(2, 15):                       # two fins, swept back
 		for k in range(2 + int((15 - x) * 0.75) - maxi(0, 5 - x) * 2):
-			far[Vector2i(fx(x), MID - 11 - k)] = true
-			far[Vector2i(fx(x), MID + 11 + k)] = true
+			far[Vector2i(fx(x), mid - 11 - k)] = true
+			far[Vector2i(fx(x), mid + 11 + k)] = true
 	for q: Vector2i in far:
-		if q.x >= 0 and q.y >= 0 and q.x < mw and q.y < mh and gr.at(q.x, q.y) == Grid.VOID:
+		if q.x >= 0 and q.y >= 0 and q.x < mw and q.y < mh and gr.at(q.x, q.y) == Grid.VOID and not well.has(q):
 			mass[q] = true
 
 func _floor():
@@ -229,13 +337,56 @@ func _shell():
 		var z := WALL_LO if hides else WALL_HI
 		if by:
 			var x0 := fx(q.x)
-			var kind := "steel" if x0 < 28 else ("post" if x0 > 83 else "block")
+			var kind := "steel" if x0 < aft_x() else ("post" if x0 > fore_x() else "block")
 			props.append([pick("vx_ph_wall_" + kind + "_low", 3, q.x, q.y, 34) if hides else pick("vx_ph_wall_" + kind, 5, q.x, q.y, 40), c, 0.0, RUST_SLOT, 0.0, c.y + T * 0.4])
 		else:
 			# nobody stands behind it, so it can be part of the picture; the ledge in front of a floor can't hide anyone either
 			statics.append([pick("vx_ph_hull", 5, q.x, q.y, 34), c, 0.0, RUST_SLOT, z, -5000.0 + c.y + (400.0 if not hides else 0.0)])
 		if not full(q.x, q.y + 1):
 			hang(q, z, "")
+
+## Where the engine end and the officers' end of the ship begin.
+func aft_x() -> int:
+	return 24 if second() else 28
+
+func fore_x() -> int:
+	return 96 if second() else 83
+
+## The well: railings round it, the walls under them, and the yard at the bottom.
+func _yard():
+	if well.is_empty():
+		return
+	var h := _ring_h(0.0) - 5
+	for x in range(CX - 28, CX + 29):            # under the bridges too
+		for y in range(mid - h, mid + h + 1):
+			var q := Vector2i(fx(x), y)
+			if well.has(q) or gr.model(q.x, q.y) in ["duct", "post"]:
+				statics.append([pick("vx_ph_plate", 3, q.x, q.y, 20), (Vector2(q) + Vector2(0.5, 0.5)) * T, 0.0, RUST_SLOT, WELL, -30000.0 + q.y])
+	# where they are let out for an hour a day, two decks down
+	for l in [["vx_ph_mess", 45, 21], ["vx_ph_mess", 50, 21], ["vx_ph_mess", 74, 21], ["vx_ph_laundry", 79, 20], ["vx_ph_trolley", 55, 20], ["vx_ph_laundry", 40, 38], ["vx_ph_mess", 46, 39], ["vx_ph_mess", 78, 39], ["vx_ph_mess", 73, 39], ["vx_ph_trolley", 83, 38]]:
+		var c := at(l[1] + 0.5, l[2] + 0.5)
+		statics.append([l[0], c, 0.0, RUST_SLOT, WELL, -29000.0 + c.y])
+	for e in gr.edges():
+		var q := Vector2i(e[0], e[1])
+		var d: int = e[2]
+		if not well.has(q + Grid.DIRS[d]):
+			continue
+		var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
+		match d:
+			Grid.N:
+				stand("vx_rn_rail_n", c + Vector2(0, -T * 0.5 + 1.0), 0.0, c.y - T * 0.5 - 2.0)
+				covers.append(Rect2(q.x * T, q.y * T - 3.0, T, 5.0))
+			Grid.S:
+				stand("vx_rn_rail_s", c + Vector2(0, T * 0.5 - 1.0), 0.0, c.y + T * 0.5 + 1.0)
+				covers.append(Rect2(q.x * T, (q.y + 1) * T - 2.0, T, 5.0))
+				if gr.model(q.x, q.y) == "duct":
+					statics.append(["vx_rn_side_walk", c + Vector2(0, T * 0.5 - 2.0), 0.0, RUST_SLOT, -21.0, -15000.0 + c.y])
+				else:
+					statics.append([pick("vx_ph_side", 3, q.x, q.y, 30), c + Vector2(0, T * 0.5 - 3.0), 0.0, RUST_SLOT, -FACE_H, -20000.0 + c.y])
+			_:
+				var s := 1.0 if d == Grid.E else -1.0
+				stand("vx_rn_rail_w", c + Vector2(s * (T * 0.5 - 1.0), 0), 0.0, c.y)
+				covers.append(Rect2((q.x + (1 if s > 0 else 0)) * T - 2.5, q.y * T, 5.0, T))
 
 func hang(q: Vector2i, z: float, _f: String):
 	var c := (Vector2(q) + Vector2(0.5, 0.5)) * T
@@ -245,23 +396,35 @@ func hang(q: Vector2i, z: float, _f: String):
 # ------------------------------------------------------- gates and cells
 
 func _gates():
-	for k in range(GATE_X.size()):
-		var x := (at(GATE_X[k] + 0.5, 0) as Vector2).x
-		gates.append({"x": x, "r": Rect2(x - 4.0, (MID - 3) * T, 8.0, 7 * T), "down": false, "stuck": false})
+	for l in _gate_spots():
+		var x := (at(l[0] + 0.5, 0) as Vector2).x
+		var y0: int = l[1]
+		var k := gates.size()
+		gates.append({"x": x, "y": y0, "n": l[2], "r": Rect2(x - 4.0, y0 * T, 8.0, l[2] * T), "down": false, "stuck": false})
 		gate_k.append(0.0)
-		for y in range(MID - 3, MID + 4):
-			statics.append(["vx_ph_slot", Vector2(x, (y + 0.5) * T), 0.0, RUST_SLOT, -0.6, -9000.0 + y])
+		_slots(x, y0, l[2])
 		for dir in [-1.0, 1.0]:                  # a crank either side: nobody is ever shut in
-			var p := Vector2(x + 18.0 * dir, (MID - 3) * T + 6.0)
+			var p := Vector2(x + 18.0 * dir, y0 * T + 6.0)
 			props.append(["vx_ph_crank", p, 0.0, RUST_SLOT, 0.0, p.y])
 			use("crank", p + Vector2(0, 14), 3.6, "Wind the gate up", "Winding the gate up", {"i": k})
 	for k in range(wings.size()):
 		var w: Dictionary = wings[k]
-		var m: Rect2 = w.mouth
-		var y := (MID - 3) * T + 6.0 if w.north else (MID + 4) * T - 3.0
-		var p := Vector2(m.get_center().x + (T * 2.3 if not flip else -T * 2.3), y)
-		props.append(["vx_ph_crank", p, 0.0, RUST_SLOT, 0.0, p.y])
-		use("mouth", p + Vector2(0, 14 if w.north else -12), 2.2, "Shut " + str(w.name).replace("Wing", "wing"), "Shutting it", {"i": k, "mark": sv() == "riot"})
+		for m in w.mouths:
+			var r: Rect2 = m.r
+			var p := Vector2(r.get_center().x + (T * 2.3 if not flip else -T * 2.3), (mid - 3) * T + 6.0 if w.north else (mid + 4) * T - 3.0)
+			var to := Vector2(0, 14 if w.north else -12)
+			if m.out.x != 0.0:
+				_slots(r.get_center().x, roundi(r.position.y / T), 5)
+				p = Vector2(r.get_center().x + 24.0 * m.out.x, r.position.y + 6.0)
+				to = Vector2(0, 14)
+				while [Vector2(-9, -12), Vector2(9, -12), Vector2(-9, 9), Vector2(9, 9)].any(func(q): return gr.at(floori((p + to + q).x / T), floori((p + to + q).y / T)) == Grid.VOID):
+					p.y += T                     # the hall curves in here
+			props.append(["vx_ph_crank", p, 0.0, RUST_SLOT, 0.0, p.y])
+			use("mouth", p + to, 2.2, "Shut " + str(w.name).replace("Wing", "wing"), "Shutting it", {"i": k, "mark": sv() == "riot"})
+
+func _slots(x: float, y0: int, n: int):
+	for y in range(y0, y0 + n):
+		statics.append(["vx_ph_slot", Vector2(x, (y + 0.5) * T), 0.0, RUST_SLOT, -0.6, -9000.0 + y])
 
 func _drop(q: Dictionary):
 	if q.down or q.stuck:
@@ -280,17 +443,18 @@ func _cells():
 		order[j] = h
 	match sv():
 		"breakout", "bounty", "operate":
-			# never in the first pair of wings
+			# never in the wings nearest your way in
 			for i in order:
-				if int(cells[i].n) % 3 != 0:
+				if int(cells[i].n) % (2 if second() else 3) != 0:
 					want[i] = "target"
 					break
 		"trapped":
 			var used_w := []
 			for i in order:
-				if want.size() < 3 and not used_w.has(int(cells[i].n) % 3):
+				var far: int = int(cells[i].n) % (4 if second() else 3)
+				if want.size() < 3 and not used_w.has(far):
 					want[i] = "crew"
-					used_w.append(int(cells[i].n) % 3)
+					used_w.append(far)
 	for i in range(cells.size()):
 		var c: Dictionary = cells[i]
 		c.front = Rect2((c.r as Rect2).position.x, float(c.y) - 3.0, 3 * T, 6.0)
@@ -321,7 +485,7 @@ func _cells():
 
 func _post_room():
 	var i: int = names.find("The watch post")
-	tower_p = at(95.0, MID + 0.5)
+	tower_p = at(float(CX) if second() else 95.0, mid + 0.5)
 	solids.append(Rect2(tower_p - Vector2(30, 24), Vector2(60, 46)))
 	var b := back("vx_ph_breaker", i, 0.24, Vector2(44, 14))
 	props.pop_back()                             # drawn by hand: it has two states
@@ -332,12 +496,15 @@ func _post_room():
 	else:
 		use("key", d + Vector2(0, 26), 0.8, "Take the cell key", "Taking the key", {"mark": sv() != "riot", "shut": sv() == "riot"})
 	back("vx_ph_rack", i, 0.5, Vector2(58, 14))
-	eyes = [{"path": [at(83.0, MID + 0.5), at(27.0, MID + 0.5)], "u": 0.0, "d": 1.0, "seen": 0.0, "p": at(83.0, MID + 0.5)}, {"path": [], "wing": -1, "u": 0.0, "d": 1.0, "seen": 0.0, "p": tower_p}]
+	var beat: Array = [at(83.0, mid + 0.5), at(27.0, mid + 0.5)]
+	if second():                                 # from hall to hall, over both bridges and round the post
+		beat = [at(93.0, mid + 0.5), at(70.0, mid + 0.5), at(66.0, mid + 5.0), at(58.0, mid + 5.0), at(54.0, mid + 0.5), at(31.0, mid + 0.5)]
+	eyes = [{"path": beat, "u": 0.0, "d": 1.0, "seen": 0.0, "p": beat[0]}, {"path": [], "wing": -1, "u": 0.0, "d": 1.0, "seen": 0.0, "p": tower_p}]
 	_next_wing(eyes[1])
 
 func _bridge():
 	var i: int = names.find("The bridge")
-	var c := at(115.0, MID + 1.2)
+	var c := at(bx + 0.5, mid + 1.2)
 	props.append(["vx_ph_console", c, 0.0, RUST_SLOT, 0.0, c.y + 2.0])
 	covers.append(Rect2(c + Vector2(-50, -22), Vector2(100, 18)))
 	for s in [-1.0, 1.0]:
@@ -350,20 +517,21 @@ func _bridge():
 
 func _dress():
 	var r := dice("dress")
-	var e := at(15.0, MID - 5.6)
+	var e := at(ex, mid - 5.6)
 	props.append(["vx_ph_engine", e, 0.0, RUST_SLOT, 0.0, e.y + 20.0])
 	solids.append(Rect2(e - Vector2(56, 24), Vector2(112, 46)))
 	statics.append(["vx_ph_hatch", hatch, 0.0, RUST_SLOT, 0.4, -8200.0])
 	scatter("vx_ph_tank", 0, 2, Vector2(34, 28), true)
 	scatter("vx_int_crates", 0, 2, Vector2(28, 18), true)
 	chest(0)
-	for i in range(1, 4):
+	var wing0: int = wings[0].i
+	for i in ([1, 2, 1] if second() else [1, 2, 3]):
 		for nm in (["vx_ph_trolley", "vx_ph_laundry", "vx_int_cover_cases"] if not riot() else ["vx_ph_barricade", "vx_ph_drumfire", "vx_ph_laundry"]):
 			var sz: Vector2 = {"vx_ph_trolley": Vector2(30, 16), "vx_ph_laundry": Vector2(30, 20), "vx_ph_barricade": Vector2(78, 24), "vx_ph_drumfire": Vector2(16, 14)}.get(nm, Vector2(26, 20))
 			for p in scatter(nm, i, 1, sz):
 				if nm == "vx_ph_drumfire":
 					fires.append(p)
-	for i in range(4, 10):
+	for i in range(wing0, wing0 + wings.size()):
 		if r.randf() < 0.6:
 			for p in scatter("vx_ph_drumfire" if riot() else "vx_ph_trolley", i, 1, Vector2(16, 14) if riot() else Vector2(30, 16)):
 				if riot():
@@ -374,21 +542,24 @@ func _dress():
 		for i in range(1, 3):
 			back("vx_ph_sheet", i, r.randf(), Vector2(64, 5), false)
 	else:
-		scatter("vx_ph_mess", 3, 1, Vector2(76, 40))
+		scatter("vx_ph_mess", 2 if second() else 3, 1, Vector2(76, 40))
 	var po: int = names.find("The watch post")
 	scatter("vx_int_cover_cases", po, 2, Vector2(26, 20))
 	scatter("vx_ph_desk", po, 1, Vector2(60, 22))
 	var br: int = names.find("The bridge")
 	scatter("vx_int_cover_cases", br, 1, Vector2(26, 20))
 	chest(br)
-	for x in range(26, 88, 6):
-		lamps.append(at(x, MID - 2.0 if (x / 6) % 2 == 0 else MID + 3.0))
+	for x in (range(26, 100, 8) if second() else range(26, 88, 6)):
+		lamps.append(at(x, mid - 2.0 if (x / 6) % 2 == 0 else mid + 3.0) if not second() else at(x, mid + 0.5))
 	for w in wings:
 		for k in range(1, 5):
 			lamps.append(w.path[k])
 	for a in range(6):
 		lamps.append(tower_p + Vector2.from_angle(a * TAU / 6.0 + 0.3) * T * 7.6)
-	for p in [Vector2(12, 22), Vector2(20, 32), Vector2(9, 33), Vector2(24, 48), Vector2(40, 52), Vector2(56, 52), Vector2(74, 6), Vector2(88, 9)]:
+	var more := [Vector2(12, 22), Vector2(20, 32), Vector2(9, 33), Vector2(24, 48), Vector2(40, 52), Vector2(56, 52), Vector2(74, 6), Vector2(88, 9)]
+	if second():
+		more = [Vector2(11, 27), Vector2(19, 37), Vector2(8, 38), Vector2(23, 49), Vector2(38, 59), Vector2(54, 62), Vector2(62, 13), Vector2(62, 53), Vector2(31, 24), Vector2(31, 43), Vector2(93, 24), Vector2(93, 43), Vector2(98, 20), Vector2(62, 21), Vector2(62, 45)]
+	for p in more:
 		lamps.append(at(p.x, p.y))
 
 var fires: Array = []
@@ -396,13 +567,13 @@ var fires: Array = []
 # ------------------------------------------------------------------ people
 
 func _people():
-	var counts: Array = ROUNDS["riot" if riot() else "guard"]
+	var counts: Array = (RING_ROUNDS if second() else ROUNDS)["riot" if riot() else "guard"]
 	for i in range(counts.size()):
-		var n := int(counts[i]) + (int(td().extra) if i % 4 == 2 or i == 10 else 0)
+		var n := int(counts[i]) + (int(td().extra) if i in ([2, 4, 7] if second() else [2, 6, 10]) else 0)
 		for e in post(n, i, "mix"):
 			if riot():
 				_rioter(e)
-	var l := post(1, 11)
+	var l := post(1, goal_room)
 	if not l.is_empty():
 		var pool: Array = LEADERS if riot() else WARDENS
 		if riot():
@@ -509,11 +680,13 @@ func shut_wing(k: int) -> bool:
 	if w.shut or gr.place(floori(player.p.x / T), floori(player.p.y / T)) == str(w.name):
 		return false
 	w.shut = true
-	var m: Rect2 = w.mouth
-	for b in [player] + hostages:                # whoever stands in the way ends up on the spine
-		if m.grow(12.0).has_point(b.p):
-			b.p = Vector2(b.p.x, m.end.y + 16.0 if w.north else m.position.y - 16.0)
-	block(w.mouth)
+	for m in w.mouths:
+		var r: Rect2 = m.r
+		for b in [player] + hostages:            # whoever stands in the way ends up outside
+			if r.grow(12.0).has_point(b.p):
+				var o: Vector2 = m.out
+				b.p = Vector2(b.p.x if o.x == 0.0 else (r.end.x + 16.0 if o.x > 0.0 else r.position.x - 16.0), b.p.y if o.y == 0.0 else (r.end.y + 16.0 if o.y > 0.0 else r.position.y - 16.0))
+		block(r)
 	for u in uses:
 		if str(u.k) == "mouth" and int(u.i) == k:
 			u.shut = true
@@ -880,20 +1053,20 @@ func lamp_light(i: int, p: Vector2) -> Array:
 		return [InteriorLight.RED, 0.3, 2.6] if i % 3 == 0 else []
 	if alarm and i % 2 == 0:
 		return [InteriorLight.RED, 0.85, 3.6]
-	if x < 28:
+	if x < aft_x():
 		return [Color(1.0, 0.62, 0.3), 0.85, 3.6]
-	if x > 83:
+	if x > fore_x():
 		return [Color(0.62, 0.86, 1.0), 0.8, 3.8]
-	if absf(p.y / T - MID) < 5.0:
+	if absf(p.y / T - mid) < 5.0:
 		return [Color(0.86, 0.95, 0.82), 0.8, 3.8] if i % 5 != 3 else [Color(0.86, 0.95, 0.82), 0.25, 2.6]
 	return [Color(0.98, 0.86, 0.56), 0.72, 3.4] if i % 4 != 1 else [Color(0.66, 0.9, 0.72), 0.5, 3.0]
 
 func paint_light(lm):
 	lm.pool(hatch, T * 3.4, Color(1.0, 0.55, 0.25), 0.9)
-	lm.pool(at(17.5, MID - 3.2), T * 4.0, Color(1.0, 0.55, 0.2), 0.8)
+	lm.pool(at(ex + 2.5, mid - 3.2), T * 4.0, Color(1.0, 0.55, 0.2), 0.8)
 	lm.pool(tower_p, T * 5.0, Color(0.4, 0.8, 1.0), 0.7 if watch_on else 0.1)
 	if lights:
-		lm.pool(at(115.0, MID + 1.6), T * 4.4, Color(0.45, 0.85, 1.0), 0.8)
+		lm.pool(at(bx + 0.5, mid + 1.6), T * 4.4, Color(0.45, 0.85, 1.0), 0.8)
 	for p in fires:
 		lm.pool(p, T * 3.4, Color(1.0, 0.55, 0.2), 0.9)
 
@@ -919,16 +1092,24 @@ func draw_room(v):
 		CrewLook.draw(v, doc.mate, doc.p, float(doc.face), 0.0, float(doc.p.y) + 0.2, {"arms": Folk3.doing(CrewLook.who(doc.mate), "work", t), "sit": true, "t": t})
 		v.add_light(doc.p + Vector2(0, 10), 44.0, 120.0, Color(1.0, 0.95, 0.82), 1.3)
 	for w in wings:
-		if w.shut and visible_at((w.mouth as Rect2).get_center(), 80.0):
-			var p: Vector2 = (w.mouth as Rect2).get_center()
-			v.put("vx_ph_bars", p, 0.0, 1.0, z0, 0.0, p.y)
+		if not w.shut:
+			continue
+		for m in w.mouths:
+			var p: Vector2 = (m.r as Rect2).get_center()
+			if not visible_at(p, 80.0):
+				continue
+			if m.out.x == 0.0:
+				v.put("vx_ph_bars", p, 0.0, 1.0, z0, 0.0, p.y)
+				continue
+			for k in range(-2, 3):
+				v.put("vx_ph_gate", p + Vector2(0, k * T), 0.0, 1.0, z0, 0.0, p.y + k * T + 8.0)
 	for k in range(gates.size()):
 		var q: Dictionary = gates[k]
-		var gp := Vector2(float(q.x), (MID + 0.5) * T)
+		var gp: Vector2 = (q.r as Rect2).get_center()
 		if not visible_at(gp, 130.0):
 			continue
 		var f := float(gate_k[k])
-		for y in range(MID - 3, MID + 4):
+		for y in range(int(q.y), int(q.y) + int(q.n)):
 			var p := Vector2(float(q.x), (y + 0.5) * T)
 			if f > 0.02:
 				v.put("vx_ph_gate", p, 0.0, 1.0, z0, lerpf(44.0, 0.0, f * f), p.y + 8.0)

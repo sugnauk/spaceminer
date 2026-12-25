@@ -391,7 +391,17 @@ func test_own_hexley():
 	_core(c, "sealed file")
 	_moved(c, 2, "six hundred names")
 	var m := _take(c)
-	var room = _board("the prison ship")
+	for plan in 2:                       # the prison ship is one of two
+		m.map = plan
+		_operation(plan)
+	m.erase("map")
+	g.ground.st().active = m
+	g.ground.complete()
+	_moved(c, 3, "he will live")
+
+func _operation(plan: int):
+	var room = _board("prison ship %d" % (plan + 1))
+	ok(room.second() == (plan == 1), "on plan %d" % (plan + 1))
 	ok("Corrie" in room.objective_text(), room.objective_text())
 	var at: int = range(room.cells.size()).filter(func(i): return str(room.cells[i].kind) == "target")[0]
 	var bed: Dictionary = room.cells[at]
@@ -424,9 +434,6 @@ func test_own_hexley():
 	room._step_job(0.05)
 	ok(room.objective.done, "out")
 	g.scenes.exit()
-	g.ground.st().active = m
-	g.ground.complete()
-	_moved(c, 3, "he will live")
 
 func test_own_ginger():
 	_open_all()

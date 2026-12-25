@@ -24,7 +24,7 @@ itself (godot/src/art/liquid.gd).
 | vx_rn_stream, _spill, _v2.. | what comes out of it |
 | vx_rn_puff, _v2, _v3 | steam |
 | vx_rn_arm | the landing arm |
-| vx_rn_works | all of it from space |
+| vx_rn_works, vx_rn_falls | all of it from space: the islands, and the terraces |
 """
 import os
 import random
@@ -745,13 +745,80 @@ def works():
     return coarse(m)
 
 
+@model("falls")
+def falls():
+    """Three terraces over a round bowl, and one river of melt down through all
+    of them, as the second plan inside has them."""
+    m = V.Model(200, 200, 80)
+    X, Y, Z = grid(m)
+    n = V.noise3(m.g.shape, 11, 5)
+    K = 1.62                                                      # units to a tile
+
+    def px(x):
+        return (x - 49) * K
+
+    def py(y):
+        return (49 - y) * K
+
+    e = (X / 98) ** 2 + (Y / 98) ** 2
+    bowl = 24 - 24 * np.clip(e, 0, 1.2)
+    m.fill((e < 1) & (Z < 26) & (Z > 24 - bowl) & (Z > 26 * e ** 2 - 2), "opt_iron2")
+    m.fill((e < 0.9) & (Z >= 22) & (Z < 26), "liq_lava")
+    m.fill((e < 0.9) & (Z >= 22) & (Z < 26.6) & (n > 0.7), "ter_basalt")
+    m.fill((e < 1.0) & (e > 0.9) & (Z >= 22) & (Z < 32), "gunmetal")
+    a = np.arctan2(Y, X)
+    m.fill((e < 1.0) & (e > 0.9) & (Z >= 30) & (Z < 33) & (np.mod(a * 16 / np.pi, 1) < 0.3), "opt_yellow2")
+    tops = ((42, 80, 30, 12, 35, (42.5,)), (42, 48, 32, 12, 45, (37.5,)), (42, 19, 34, 12, 56, (32.5, 59.5)), (86, 50, 9, 9, 45, ()))
+    for cx, cy, rx, ry, z, cuts in tops:
+        q = ((X - px(cx)) / (rx * K)) ** 2 + ((Y - py(cy)) / (ry * K)) ** 2
+        m.fill((q < 0.75) & (Z > 24) & (Z < z), "gunmetal2")
+        m.fill((q < 0.86) & (Z > 24) & (Z < z) & (np.mod(X, 13) < 2.4), "steel2")
+        m.fill((q < 1) & (Z >= z - 5) & (Z < z), "opt_iron")
+        m.fill((q < 1.04) & (q > 0.9) & (Z >= z - 1) & (Z < z + 2), "steel2")
+        for c in cuts:
+            m.fill((q < 1.06) & (np.abs(X - px(c)) < 2.8) & (Z >= z - 1) & (Z < z + 2.4), "liq_lava")
+            m.fill((q > 0.98) & (q < 1.1) & (Y < py(cy)) & (np.abs(X - px(c)) < 2.8) & (Z > 24) & (Z < z), "liq_lava")
+    # the troughs between them, and the catwalks beside those
+    for x0, y0, z0, x1, y1, z1 in ((32.5, 31, 52, 37.5, 37, 45), (37.5, 60, 41, 42.5, 69, 35)):
+        m.bar((px(x0), py(y0), z0), (px(x1), py(y1), z1), 4.4, "gunmetal")
+        m.bar((px(x0), py(y0), z0 + 2.4), (px(x1), py(y1), z1 + 2.4), 2.8, "liq_lava")
+    for x0, x1, y, z in ((29, 54, 64.5, 35), (28, 44, 34, 45), (72, 80, 50, 44)):
+        m.bar((px(x0), py(y), z), (px(x1), py(y), z), 2.4, "ochre2")
+    for x, y0, y1, z0, z1 in ((25, 57, 71, 44, 35), (59, 57, 71, 44, 35), (51, 30, 37, 55, 45)):
+        m.bar((px(x), py(y0), z0), (px(x), py(y1), z1), 2.6, "steel2")
+    # what stands on them
+    for x, y in ((20, 74), (21, 86), (28, 88), (33, 73)):
+        cyl(m, (px(x), py(y), 42), 4.6, 14, "z", "steel2")
+    for x, y in ((82, 46), (90, 47), (84, 54), (91, 54)):
+        cyl(m, (px(x), py(y), 51), 3.2, 12, "z", "war_red")
+    for x, y, z, h in ((15.5, 47, 45, 22), (28, 55, 45, 17), (68.5, 43.5, 45, 20), (15.5, 15.5, 56, 16), (20, 25, 56, 12), (41, 24.5, 56, 15), (54, 87, 35, 18)):
+        cyl(m, (px(x), py(y), z + h / 2), 4.4, h, "z", "ochre2")
+        cyl(m, (px(x), py(y), z + h), 3, 3, "z", "gunmetal2")
+    x, y = px(68.6), py(17)
+    m.block(x - 9, y - 8, 55, x + 6, y + 8, 68, "war_gun2", 2)
+    m.box(x - 7, y - 8.6, 61, x + 4, y - 7.6, 66, "lamp_amber")
+    x, y = px(56.5), py(48)
+    cyl(m, (x, y, 47), 12, 4, "z", "gunmetal")
+    cyl(m, (x, y, 56), 8, 16, "z", "opt_iron")
+    cyl(m, (x, y, 65), 6.4, 3, "z", "liq_lava")
+    for s in (-11, 11):
+        m.box(x - 2, y + s - 1.5, 45, x + 2, y + s + 1.5, 62, "steel2")
+    m.bar((px(14), py(80), 37), (-97, py(80), 37), 4.6, "opt_iron")
+    cyl(m, (-92, py(80), 37), 6, 5, "x", "opt_yellow2")
+    for k in range(20):
+        q = k * np.pi / 10
+        m.dot(95 * np.cos(q), 95 * np.sin(q), 34, "lamp_amber" if k % 3 else "lamp_red", 1.4)
+    m.fill((m.g == V.M["opt_iron2"]) & (n > 0.62), "rusty")
+    return coarse(m)
+
+
 def main():
     args = sys.argv[1:]
     fast = "--fast" in args
     want = [a for a in args if not a.startswith("--")]
     for n in MODELS:
         if not want or any(n.startswith("vx_rn_" + w) or n.startswith(w) for w in want):
-            MODELS[n]().export(n, **({} if n.endswith("_works") else {"blend": False, "preview": not fast}))
+            MODELS[n]().export(n, **({} if n.endswith(("_works", "_falls")) else {"blend": False, "preview": not fast}))
             print("built", n)
 
 

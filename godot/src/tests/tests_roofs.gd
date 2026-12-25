@@ -9,6 +9,7 @@ const PLANK_WAIT := 3.0
 var t
 var g
 var h
+var map := 0                     # which of the two maps of the rooftops _offer() asks for
 
 func _init(tests):
 	t = tests
@@ -16,7 +17,7 @@ func _init(tests):
 	h = preload("res://src/tests/tests_missions.gd").new(tests)
 
 func suites() -> Array:
-	return [test_high_board, test_way_up, test_roof_ways, test_roof_planks, test_roof_leader, test_roof_masts, test_floor_ways, test_quiet_job, test_pass, test_alarm, test_high_music]
+	return [test_high_board, test_way_up, test_roof_ways, test_roof_planks, test_roof_leader, test_roof_masts, test_horseshoe, test_floor_ways, test_quiet_job, test_pass, test_alarm, test_high_music]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -25,7 +26,7 @@ func _offer(ty: String, patch := {}) -> Dictionary:
 	g.S.current = 0
 	g.S.worlds[0].warships = []
 	var o: Dictionary = g.ground.street_offer(0, 1, ty)
-	var p := {"dil": null, "bonus": null, "tier": 1, "seed": 4242, "reward": 1000.0, "weather": "clear"}
+	var p := {"dil": null, "bonus": null, "tier": 1, "seed": 4242, "reward": 1000.0, "weather": "clear", "map": map}
 	p.merge(patch, true)
 	o.merge(p, true)
 	for k in p:
@@ -141,7 +142,7 @@ func test_roof_leader():
 	var room = _up("rooftop", "bounty")
 	room.player.hp = 99999.0
 	room.leader.state = "fight"
-	room.hurt_enemy(room.leader, float(room.leader.hp) * 0.8, room.player.p)
+	room.hurt_enemy(room.leader, float(room.leader.hp) * 0.8, room.player.p, true)
 	_run(room, 1.0)
 	ok(bool(room.leader.get("runs", false)) or room.leader.dead, "hurt, they run for the ship")
 	_run(room, 60.0, func(): return room.gone)
@@ -174,6 +175,17 @@ func test_roof_masts():
 			var o: Dictionary = g.ground.active()
 			ok((o.get("cut", []) as Array).size() == 2, "the contract remembers which are down")
 	ok(room.objective.done, "all four, in any order")
+
+## All of that again on the second map.
+func test_horseshoe():
+	map = 1
+	for f in [test_roof_ways, test_roof_planks, test_roof_leader, test_roof_masts]:
+		f.call()
+	map = 0
+	var seen := {}
+	for k in range(40):
+		seen[int(g.ground.street_offer(0, k, "rooftop").map)] = true
+	ok(seen.size() == 2, "rooftop contracts share out both maps")
 
 func test_floor_ways():
 	for sv in ["home", "works"]:
