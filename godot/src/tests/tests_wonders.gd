@@ -63,9 +63,9 @@ func test_wonder_stations():
 	var bad: Array = []
 	for key in Courts.COURTS:
 		var row: Array = Courts.COURTS[key]
-		var pl: Dictionary = Courts.apply(StationDeck.Plans.PLANS[row[0]], row[0], key)
+		var pl: Dictionary = Courts.apply(row[0], key)
 		var lost := _cut_off(pl)
-		var by_street := range(48).any(func(k): return _at(StationDeck.Plans.PLANS[row[0]], row[1] + Vector2.from_angle(k * TAU / 48.0) * (Courts.R - 0.6)) in ["=", "-", "O"])
+		var by_street := range(48).any(func(k): return _at(Courts.Layouts.plan(row[0], key), row[1] + Vector2.from_angle(k * TAU / 48.0) * (Courts.R - 0.6)) in ["=", "-", "O"])
 		if not lost.is_empty() or pl.paths.is_empty() and not by_street:
 			bad.append([key, lost])
 		if plans.values().any(func(q): return q[0] == row[0] and q[1].distance_to(row[1]) < 6.0):
@@ -82,6 +82,7 @@ func test_wonder_stations():
 		for z in range(Items.ZONES.size()):
 			if room.zone_open(z) and not walk._near(seen, room.shop_entry(z), 16.0):
 				shut.append(Items.ZONES[z].id)
+		shut.append_array(range(3).filter(func(i): return room.lift_spots(i, room.FLOORS[0].grid).is_empty()).map(func(i): return "lifts at dock %d" % i))
 		var kind: String = DeckWonders.OF_STATION[key][0][0]
 		ok(room.wonders.list.size() == 1 and shut.is_empty(), "%s: its %s stands there and you still get everywhere %s" % [key, kind, str(shut)])
 		var a: Dictionary = room.wonders.list[0]
