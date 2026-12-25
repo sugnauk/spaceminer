@@ -276,7 +276,8 @@ func _swim(f: Dictionary, dt: float):
 		if q != f and near < 8.0 and way != "crawl" and q.k != "crab":
 			f.p += (gap / near if near > 0.1 else Vector3(0, 0, 1)) * (8.0 - near) * 1.6 * dt
 	var lo := BED + 1.0 if way == "crawl" else BED + 4.0
-	f.p = Vector3(clampf(f.p.x, -HALF.x, HALF.x), clampf(f.p.y, -HALF.y, HALF.y), lo if way == "crawl" else clampf(f.p.z, lo, TOP - 2.0))
+	var side := 24.0 if sp.has("wild") else HALF.x      # longer than the shop's: nose and tail stay behind the glass
+	f.p = Vector3(clampf(f.p.x, -side, side), clampf(f.p.y, -HALF.y, HALF.y), lo if way == "crawl" else clampf(f.p.z, lo, TOP - 2.0))
 
 static func _turn(a: float, b: float, most: float) -> float:
 	return a + clampf(angle_difference(a, b), -most, most)
