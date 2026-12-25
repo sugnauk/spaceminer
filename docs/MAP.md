@@ -426,7 +426,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - glimmer → `scene.glimmer` (the Oruun's light on missions)
 - sprig → `scene.sprig` (the Thessil's seedling: carries, forages)
 - crew → `g.crew` (the people who live with you: who, berths, haggling, jobs, pods, paid rescues; `BERTHS`, `PRICE`, `RESCUE`) + crew_gen (who they are: random people, `SPECIAL` hand-made ones, and anyone in a crowd) + crew_look (drawing them)
-- crew_bonds → `g.bonds` (how at home your crew are, and the story each tells you once they trust you: who wants a word, their mission, who comes along on it) + crew_tales (the stories themselves: `TRADE`, one for each job)
+- crew_bonds (what is left to build: `docs/CREW_STORIES.md`) → `g.bonds` (how at home your crew are, and the story each tells you once they trust you: who wants a word, their mission, who comes along on it) + crew_tales (the stories themselves: `TRADE`, one for each job)
 - foot_bot
 - foot_zoom
 - area_map + area_path (the walk round walls)
