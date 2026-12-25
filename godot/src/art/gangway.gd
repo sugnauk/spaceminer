@@ -82,7 +82,8 @@ func ramp_rect() -> Rect2:
 ## people: everybody about, for the inner doors; may: whether the stern may open
 ## at all (never in space). at_once: no waiting (tests).
 ## heard: called when it starts to move, with the seconds until it locks.
-func step(dt: float, comers: Array, people: Array, may := true, at_once := false, heard := Callable()):
+## play: a sound by name and loudness, for the doors inside.
+func step(dt: float, comers: Array, people: Array, may := true, at_once := false, heard := Callable(), play := Callable()):
 	t += dt
 	var ramp := ramp_rect()
 	var near := false
