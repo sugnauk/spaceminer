@@ -7,7 +7,8 @@ extends SceneTree
 ## most of a station; floor:busy stands you in its thickest crowd,
 ## floor:mixed[:zoom] by humans, Oruun and Thessil who are together,
 ## floor:fest[:zoom[:secs[:south]]] at a festival's ground (TOUR_FEST=song or bloom),
-## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...). Add "bench" to print frame times too.
+## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...). Add "bench" to print frame times too. NOHUD=1 hides the
+## screen furniture.
 
 var game: Node
 var frame := 0
@@ -103,6 +104,10 @@ func _process(_dt: float) -> bool:
 		root.get_texture().get_image().save_png("%s/%s_%d_%d_%d.png" % [out, sys_key, s[0], int(s[1]), int(s[2])])
 	if at < 0:
 		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(960, 540)
+	if OS.has_environment("NOHUD"):
+		room.panel.visible = false
+		g.ui.visible = false
+		g.foot_map.visible = false
 	at += 1
 	since = 0
 	if at >= stops.size():

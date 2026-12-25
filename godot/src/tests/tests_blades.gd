@@ -39,7 +39,7 @@ func _open(k: String):
 	g.personal.st().gun = 0
 	room.swapped()
 	room.enemies.clear()
-	room.covers.clear()
+	t.open_floor(room)
 	spot = room.player.p
 	# the longest clear line from the door
 	var best := 0.0

@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -6023,24 +6023,30 @@ func shut_pairs(hm) -> Array:
 	return out.values()
 
 ## Every doorway of a hub base can be walked straight through, whatever stands
-## in the rooms either side and in whichever order you bought them.
+## in the rooms either side and in whichever order you bought them, in every
+## shape a base takes (home.gd SHAPES).
 func test_base_doorways():
 	var hm = g.home
 	g.S.hull_id = 0
 	var south := ["hydro", "trophy", "hire", "obs"]
-	for turn in range(4):
-		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn]
+	for turn in range(7):
+		var look: String = ["yard", "yard", "yard", "yard", "ice", "forge", "den"][turn]
+		base_to(look)
+		var museum := turn > 3
+		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn % 4]
 		hm.dev_full()
+		if museum:
+			hm.lay().cells.append({"id": 800, "key": "museum", "wing": "south", "x": 0, "y": 0})
 		for k in south:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != k)
 		if turn % 2 == 1:
 			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != "paint")      # the refinery next to the workshop
 		var id := 900
-		for k in south.slice(turn) + south.slice(0, turn) + ["storage", "storage"] + (["paint"] if turn % 2 == 1 else []):
+		for k in south.slice(turn % 4) + south.slice(0, turn % 4) + ["storage", "storage"] + (["paint"] if turn % 2 == 1 else []):
 			hm.lay().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
 			id += 1
 		hm.relayout(hm.lay())
-		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%d) %s" % [turn, str(shut_pairs(hm))])
+		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%s %d) %s" % [look, turn, str(shut_pairs(hm))])
 		var room = enter_home_base()
 		room.player.seated = false
 		var bad := []
@@ -6057,8 +6063,87 @@ func test_base_doorways():
 				free = free or clear
 			if not free:
 				bad.append("%s-%s" % [room.room_by_id[int(l.a)].key, room.room_by_id[int(l.b)].key])
-		ok(bad.is_empty(), "nothing stands in a doorway (%d) %s" % [turn, str(bad)])
+		ok(bad.is_empty(), "nothing stands in a doorway (%s %d) %s" % [look, turn, str(bad)])
 		leave_home_base()
+	base_to("yard")
+
+## Move the home base, free of charge, to the starting location with this look.
+func base_to(look: String):
+	var Look := preload("res://src/stations/base_look.gd")
+	g.base.st().wi = g.universe.station_planet(int(Look.BY_SYSTEM.find_key(look)))
+	g.S.current = g.base.base_wi()
+	ok(str(g.home.st().shape) == look, "a base there takes the %s shape" % look)
+
+## Away from Kepler the rooms stand in another shape: whatever you buy first,
+## each can be walked to from the hub, none stand on each other, and from
+## space the works yard keeps clear of them.
+func test_base_shapes():
+	var hm = g.home
+	var plans := {}
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var start: Array = hm.st().cells.duplicate(true)
+	for look in ["yard", "ice", "forge", "den"]:
+		var lost := 0
+		var piled := 0
+		for turn in range(6):
+			hm.st().cells = start.duplicate(true)
+			base_to(look)
+			var buy: Array = ["range", "paint", "storage", "storage", "storage", "ore", "hydro", "trophy", "hire", "obs", "museum"]
+			for i in range(buy.size() - 1, 0, -1):
+				var j := rng.randi_range(0, i)
+				var k = buy[i]
+				buy[i] = buy[j]
+				buy[j] = k
+			var id := 900
+			for k in [""] + buy:
+				if k != "":
+					hm.st().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
+					id += 1
+				hm.relayout(hm.st())
+				var area := 0
+				for c in hm.cells():
+					area += hm.cell_size(c).x * hm.cell_size(c).y
+				piled += int(area != hm.occupancy().size())
+				var seen := {int(hm.cells_of("core")[0].id): true}
+				var links: Array = hm.links()
+				var more := true
+				while more:
+					more = false
+					for l in links:
+						if seen.has(int(l.a)) != seen.has(int(l.b)):
+							seen[int(l.a)] = true
+							seen[int(l.b)] = true
+							more = true
+				lost += int(seen.size() != hm.cells().size())
+		ok(lost == 0 and piled == 0, "%s: every room can be walked to and none stand on each other (%d, %d)" % [look, lost, piled])
+		var sq := {}
+		for c in hm.cells():
+			if str(c.get("wing", "")) != "north":
+				sq["%s%d,%d" % [c.key, c.x, c.y]] = true
+		ok(not plans.values().has(sq), "%s: a plan of its own" % look)
+		plans[look] = sq
+		# from space
+		var w: Dictionary = g.S.worlds[g.base.base_wi()]
+		var had: Array = w.structures
+		w.structures = []
+		for k in ["power", "factory", "lab", "shipyard", "depot"]:
+			w.structures.append({"key": k, "p": Vector2.ZERO, "recipe": "auto", "prog": 0.0, "busy": "", "status": "idle", "built": 0.0})
+		var pl: Dictionary = g.base_hull.plan()
+		var clear := true
+		for q in pl.sq:
+			var r := Rect2((Vector2(q) - Vector2(0.5, 0.5)) * g.base_hull.CELL, g.base_hull.CELL)
+			for p in pl.plots:
+				clear = clear and not r.grow(20.0).has_point(p)
+			clear = clear and not r.has_point(g.base_hull.crusher())
+		ok(clear, "%s: the works yard and the crusher stand clear of the rooms" % look)
+		w.structures = had
+	# what stands in a room goes with it, and moving back brings the old plan back
+	base_to("ice")
+	ok(str(hm.st().shape) == "ice" and hm.cells_of("quarters")[0].y == 2, "the quarters stand down the tower on the ice")
+	base_to("yard")
+	ok(hm.cells_of("quarters")[0].y == 1 and hm.cells_of("quarters")[0].x == 0, "and beside the common room at Kepler")
+	hm.st().cells = start
 
 ## #94: the mission board from anywhere.
 func test_wristlink():
