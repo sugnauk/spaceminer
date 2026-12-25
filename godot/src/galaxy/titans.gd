@@ -285,7 +285,7 @@ func _salvos(e: Dictionary, dt: float):
 			var b: Vector2 = g.msiege.place(e, foe) + q * 2.0 if great else on(e, foe, q)
 			var a := _muzzle(s) + Vector2.from_angle(float(s.a) + PI * 0.5) * (k * 20.0 - 10.0)
 			shots.append({"a": a, "b": b, "t": -0.12 * k, "dur": a.distance_to(b) / 620.0, "side": side, "at_you": false})
-		g.audio.play("sw_cannon", s.p, -10.0)
+		g.audio.play("sw_capital", s.p, -10.0)
 
 ## One battery at a time, one round every SHELL_GAP: slow enough to fly out of.
 func _shell(e: Dictionary, dt: float):
@@ -307,7 +307,7 @@ func _shell(e: Dictionary, dt: float):
 		var a := _muzzle(s)
 		shots.append({"a": a, "b": b, "t": 0.0, "dur": maxf(0.7, a.distance_to(b) / SHELL_V), "side": str(e.foe), "at_you": true})
 		if not g.smoke:
-			g.audio.play("sw_cannon", s.p, -3.0)
+			g.audio.play("sw_capital", s.p, -3.0)
 		return
 
 func _step_shots(e: Dictionary, dt: float):

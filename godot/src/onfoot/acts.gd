@@ -116,7 +116,7 @@ func at() -> Vector2:
 
 ## Which way you face while you do it.
 func face(was: float) -> float:
-	if float(s.player.roll) > 0.0:
+	if s.rolls.busy():
 		return (s.player.get("roll_dir", Vector2.RIGHT) as Vector2).angle()
 	var k := doing()
 	if k == "" or k in ["heal", "eat"]:
@@ -126,11 +126,11 @@ func face(was: float) -> float:
 
 ## How far through a dodge roll you are, 0..1.
 func rolled() -> float:
-	return clampf(1.0 - float(s.player.roll) / float(s.ROLL_T), 0.0, 1.0)
+	return s.rolls.through()
 
 ## How far you have gone over in one, radians: personal.gd draw() turns you.
 func spin() -> float:
-	return Tumble.angle(rolled()) if float(s.player.roll) > 0.0 else 0.0
+	return Tumble.angle(rolled()) if s.rolls.busy() else 0.0
 
 ## Your pose, or "" to leave it to the walk and the aim.
 func pose() -> String:
@@ -138,7 +138,7 @@ func pose() -> String:
 	var legs := "idle"
 	if pl.moving:
 		legs = Gait.pose(float(pl.walk), true)
-	if float(pl.roll) > 0.0:
+	if s.rolls.busy():
 		return Tumble.pose(rolled())
 	var hand := int(t() * 6.0) % 2
 	if not held.is_empty():

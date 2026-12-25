@@ -223,6 +223,8 @@ static func dev_kit(g, kit: String):
 	# a player heads out fed with a meal or two to go (shops stage 3)
 	if kit != "starter" and g.get("gear") != null:
 		g.personal.apply_food("ration")
+		g.needs.put("hunger", 100.0)
+		g.needs.put("thirst", 100.0)
 		g.gear.st().pouch = {"ration": 1, "coffee": 1}
 
 func _process(dt: float):
@@ -592,6 +594,8 @@ func _goal() -> Vector2:
 			return ob.p
 		"rescue":
 			return room.exit_p if room.crew.following else room.crew.p
+		"rob":
+			return room.SiteRob.bot(room, p)
 		"raid":
 			# v0.56: the nearest charge still to plant, kept until it's set
 			# (two at the same distance would have it turning back and forth)
@@ -748,9 +752,9 @@ func _think(dt: float):
 		_heed_heart()
 		return
 	# nobody in sight: top up the magazine and get on with the job; sprint
-	# while there's stamina to spare, eat when it's low
+	# while there's stamina to spare, eat when hungry or thirsty
 	sprint = float(pl.get("stam", 0.0)) > 50.0
-	if float(pl.get("stam", 100.0)) < 25.0 and room.has_method("eat_food") and g.get("gear") != null and g.gear.count(g.gear.st().pouch) > 0:
+	if g.needs.strength() < 0.8 and room.has_method("eat_food") and g.get("gear") != null and g.gear.count(g.gear.st().pouch) > 0:
 		room.eat_food()
 	if int(pl.ammo) < int(gs.mag) * 0.5 and float(pl.reload) <= 0.0:
 		room.reload()
@@ -780,6 +784,8 @@ func _think(dt: float):
 				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
 			"read":
 				want = true
+			"cargo":
+				want = str(ob.kind) == "rob" and room.near.cg.has("stash") and not room.near.cg.tagged and not bool(ob.done) and room.tag_room(room.near.cg) > 0
 			"use":
 				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":
@@ -824,6 +830,12 @@ func _duel(dt: float):
 		t0 = t
 	stats.duel_s = snappedf(t - t0, 0.1)
 	var open: bool = d.bare(p)
+	# a target of theirs that shows is as good as an opening
+	var see: Array = d.lures().filter(func(x): return room.los(p, x.p)) if d.learn and str(d.opened.get("k", "")) != "stagger" else []
+	if not see.is_empty():
+		see.sort_custom(func(a, b): return (a.p as Vector2).distance_to(p) < (b.p as Vector2).distance_to(p))
+		aim_dir = (see[0].p as Vector2) - p
+		open = true
 	strafe_t -= dt
 	if strafe_t <= 0.0:
 		strafe_t = rng.randf_range(0.9, 2.2)
@@ -837,13 +849,16 @@ func _duel(dt: float):
 		strafe = -strafe
 		move_dir = (d.box.get_center() - p).normalized()
 	# shoot: all of it into an opening, a little at the plate otherwise
-	if int(pl.ammo) > 0 and float(pl.reload) <= 0.0 and float(pl.cool) <= 0.0 and room.los(p, d.at) and (open or int(pl.ammo) > int(room.stats().mag) * 0.6):
+	if int(pl.ammo) > 0 and float(pl.reload) <= 0.0 and float(pl.cool) <= 0.0 and (not see.is_empty() or room.los(p, d.at)) and (open or int(pl.ammo) > int(room.stats().mag) * 0.6):
 		room.fire()
 	elif int(pl.ammo) < int(room.stats().mag) * 0.6 and float(pl.reload) <= 0.0 and not open:
 		room.reload()
 	var hide := _shelter(d, p)
 	if hide != Vector2.INF:
 		move_dir = _go(hide, dt) if p.distance_to(hide) > 7.0 else Vector2.ZERO
+	elif d.post() != Vector2.INF:          # work to do that no gun does
+		var go: Vector2 = d.post()
+		move_dir = _go(go, dt) if p.distance_to(go) > 12.0 else Vector2.ZERO
 	var due: float = d.due(p)
 	var k := "%s%d%d" % [d.mv, d.si, int(d.falls)]
 	if due < 9.0 and str(read.get("k", "")) != k:

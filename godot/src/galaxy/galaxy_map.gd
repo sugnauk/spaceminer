@@ -148,6 +148,7 @@ const C_HIGHWAY := Color("#3fe3ff")
 const C_LANE := Color(0.86, 0.9, 1.0)
 const C_PASSAGE := Color("#ffe14d")
 const C_CORRIDOR := Color("#ff5a4a")
+const C_LINE := Color("#5aa8ff")       # your own freight line
 const C_BLOCKED := Color("#ff4a6a")    # blockaded or closed route (routes.gd status)
 const C_GATE := Color("#f6e3a6")
 const C_GOLD := Color("#f6e3a6")
@@ -1021,6 +1022,12 @@ func draw_lanes(a: float, ov: String):
 			draw_line(p1, p2, Color(C_HIGHWAY.lerp(Color.WHITE, 0.3), 0.95 * a), 2.0, true)
 		else:
 			draw_line(p1, p2, Color(C_LANE, 0.42 * a), 1.0, true)
+	# your freight line (old_line.gd), over whatever else joins the two
+	for l in g.line.lanes():
+		var q1 := sys_screen(int(l[0]))
+		var q2 := sys_screen(int(l[1]))
+		draw_line(q1, q2, Color(C_LINE, 0.16 * glow * a), 7.0, true)
+		draw_line(q1, q2, Color(C_LINE, 0.9 * a), 2.0, true)
 
 ## A known hidden passage: a dashed curve bowed off the straight line, with
 ## an arrowhead at its far end.

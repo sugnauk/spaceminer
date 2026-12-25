@@ -463,9 +463,15 @@ func _hangar(n: Node, ship_only: bool) -> Dictionary:
 		srect = Rect2(ship.o, Vector2(float(ship.cols) * T, float(deck + 2) * T))
 	if ship_only and srect.size != Vector2.ZERO:
 		rect = srect.grow(2.0 * T)
-	r = Raster.new(rect)
+	var south = n.south if not ship_only else null      # past the walkway (deck_south.gd)
+	r = Raster.new(rect if south == null else Rect2(0, 0, rect.size.x, n.end_y()))
 	if not ship_only:
 		r.fill(rect, 1)
+		if south != null:
+			for q in south.tiles:
+				r.fill(Rect2(Vector2(q.x, n.H + q.y) * T, Vector2(T, T)), 1)
+			rect = Rect2(0, 0, rect.size.x, n.end_y())
+			rooms.append({"r": Rect2(0, n.H * T, rect.size.x, south.deep * T), "name": south.NAMES[south.style], "sub": "", "col": Color("#e1cf82"), "minor": true})
 		for b in n.get("bays"):
 			var br := Rect2(float(b.x0) * T, 0, float(b.w) * T, float(n.BAY_D) * T)
 			r.fill(br.grow(-T), 5)
@@ -473,7 +479,8 @@ func _hangar(n: Node, ship_only: bool) -> Dictionary:
 			rooms.append({"r": br, "name": ("Your bay" if bi == int(n.bay) else "Bay %d" % (bi + 1)), "sub": str(b.get("cls", "")) + " pad",
 				"col": Color("#8fe07a") if bi == int(n.bay) else Color("#e1cf82"), "minor": bi != int(n.bay)})
 		for s in n.solids:
-			r.fill(s, 3)
+			if south == null or not south.outer.has(s):
+				r.fill(s, 3)
 		for l in n.lifts:
 			pois.append({"p": l.front(), "kind": "lift", "to": "lobby", "name": "Lift to the concourse", "tag": "L1"})
 	if ship != null:

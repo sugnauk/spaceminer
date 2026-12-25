@@ -5,10 +5,12 @@ extends "res://src/onfoot/duels/fighter.gd"
 ## in; then the blast doors: they come up out of the deck, they stop a broadside,
 ## and a broadside brings them down. Last, the Light itself: she turns the dial,
 ## and two beams go round like a lighthouse's. Only a door will stop one.
+## What to shoot: her sword arm; then her wall guns, two at a time, and what is
+## broken stays quiet; then the dial.
 ## She does not die of it: beaten, she kneels.
 ## Models: art/voxel/pipeline/boss_holt.py.
 
-const HP := 5000.0
+const HP := 9000.0
 const HARD := 1.5
 const WIDE := 12.0
 const BODY := 9.0
@@ -53,20 +55,20 @@ const POSES := {
 
 const MOVES := {
 	# quick, by the book: out, and back
-	"cut": {"t": 1.05, "link": 0.70, "cue": "holt_draw", "track": 0.36, "rate": 5.5, "go": [0.30, 0.52, 74.0],
-		"keys": [[0.28, "cut_back", "out"], [0.42, "cut_back", ""], [0.52, "cut_hit", "in"], [0.62, "cut_thru", "out"], [0.78, "cut_thru", ""], [1.05, "stalk", ""]],
-		"hits": [{"at": 0.46, "to": 0.57, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 36.0, "push": 60.0}], "do": [[0.43, "whoosh"]]},
-	"back": {"t": 1.05, "link": 0.70, "cue": "holt_draw", "track": 0.34, "rate": 5.5, "go": [0.28, 0.50, 74.0],
-		"keys": [[0.26, "rip_back", "out"], [0.40, "rip_back", ""], [0.50, "rip_hit", "in"], [0.60, "rip_thru", "out"], [0.74, "rip_thru", ""], [1.05, "stalk", ""]],
-		"hits": [{"at": 0.44, "to": 0.55, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 36.0, "push": 60.0}], "do": [[0.41, "whoosh"]]},
+	"cut": {"t": 1.43, "link": 1.08, "cue": "holt_draw", "track": 0.57, "rate": 5.5, "go": [0.64, 0.86, 74.0],
+		"keys": [[0.59, "cut_back", "out"], [0.80, "cut_back", ""], [0.90, "cut_hit", "in"], [1.00, "cut_thru", "out"], [1.16, "cut_thru", ""], [1.43, "stalk", ""]],
+		"hits": [{"at": 0.84, "to": 0.95, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 36.0, "push": 60.0}], "do": [[0.81, "whoosh"]]},
+	"back": {"t": 1.41, "link": 1.06, "cue": "holt_draw", "track": 0.53, "rate": 5.5, "go": [0.60, 0.82, 74.0],
+		"keys": [[0.55, "rip_back", "out"], [0.76, "rip_back", ""], [0.86, "rip_hit", "in"], [0.96, "rip_thru", "out"], [1.10, "rip_thru", ""], [1.41, "stalk", ""]],
+		"hits": [{"at": 0.80, "to": 0.91, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 36.0, "push": 60.0}], "do": [[0.77, "whoosh"]]},
 	# steady: the point, and all of her behind it
-	"point": {"t": 1.45, "link": 1.15, "cue": "holt_step", "track": 0.66, "rate": 4.6, "go": [0.74, 0.92, 165.0],
-		"keys": [[0.38, "point_back", "out"], [0.76, "point_back", ""], [0.88, "point_hit", "in"], [1.14, "point_hit", ""], [1.45, "stalk", ""]],
-		"hits": [{"at": 0.80, "to": 0.96, "k": "arc", "r": 80.0, "a": [-0.3, 0.3], "dmg": 46.0, "push": 100.0}], "do": [[0.74, "whoosh"]]},
+	"point": {"t": 1.70, "link": 1.40, "cue": "holt_step", "track": 0.78, "rate": 4.6, "go": [0.87, 1.07, 165.0],
+		"keys": [[0.52, "point_back", "out"], [1.01, "point_back", ""], [1.13, "point_hit", "in"], [1.39, "point_hit", ""], [1.70, "stalk", ""]],
+		"hits": [{"at": 1.05, "to": 1.21, "k": "arc", "r": 80.0, "a": [-0.3, 0.3], "dmg": 46.0, "push": 100.0}], "do": [[0.99, "whoosh"]]},
 	# held far too long, then all the way round
-	"about": {"t": 1.95, "cue": "holt_order", "track": 1.20, "rate": 3.0, "go": [1.22, 1.42, 80.0],
-		"keys": [[0.34, "heave", "out"], [1.22, "heave", ""], [1.42, "spin", "in"], [1.62, "spin", ""], [1.95, "stuck", ""]],
-		"hits": [{"at": 1.36, "to": 1.50, "k": "disc", "r": 86.0, "dmg": 54.0, "push": 130.0}], "do": [[1.28, "whoosh"], [1.40, "ring"]]},
+	"about": {"held": 1, "t": 2.11, "cue": "holt_order", "track": 1.25, "rate": 3.0, "go": [1.34, 1.54, 80.0],
+		"keys": [[0.38, "heave", "out"], [1.38, "heave", ""], [1.58, "spin", "in"], [1.78, "spin", ""], [2.11, "stuck", ""]],
+		"hits": [{"at": 1.52, "to": 1.66, "k": "disc", "r": 86.0, "dmg": 54.0, "push": 130.0}], "do": [[1.44, "whoosh"], [1.56, "ring"]]},
 	# the wall guns: one after another, each along its line
 	"guns": {"t": 2.35, "link": 2.05, "cue": "holt_order", "track": 0.40, "rate": 4.0,
 		"keys": [[0.30, "order", "out"], [0.56, "order", ""], [0.68, "mark", "out"], [1.60, "mark", ""], [2.35, "stalk", ""]],
@@ -95,7 +97,7 @@ const MOVES := {
 const SEQS := [
 	[
 		{"k": "drill", "moves": ["cut", "back"], "end": "reload", "far": 135.0},
-		{"k": "point", "moves": ["point"], "end": "stuck", "near": 55.0, "far": 250.0},
+		{"k": "point", "moves": ["point"], "end": "stuck", "near": 55.0, "reach": true},
 		{"k": "guns", "moves": ["guns"], "end": "reload", "near": 70.0},
 		{"k": "shells", "moves": ["shells", "point"], "end": "stuck", "near": 60.0},
 		{"k": "feint", "moves": ["cut", "about"], "end": "stuck", "far": 135.0},
@@ -105,10 +107,12 @@ const SEQS := [
 		{"k": "drill", "moves": ["cut", "back", "point"], "end": "stuck", "far": 140.0},
 		{"k": "guns", "moves": ["guns", "point"], "end": "stuck", "near": 60.0},
 		{"k": "shut", "moves": ["doors", "shells", "about"], "end": "stuck"},
+		{"k": "cross", "moves": ["point", "back"], "end": "stuck", "near": 60.0, "reach": true},
 	],
 	[
 		{"k": "light", "moves": ["doors", "beam"], "end": "stuck"},
 		{"k": "flare", "moves": ["flare", "point"], "end": "stuck", "near": 50.0},
+		{"k": "cross", "moves": ["point", "about"], "end": "stuck", "near": 60.0, "reach": true},
 		{"k": "side", "moves": ["doors", "broadside"], "end": "reload"},
 		{"k": "drill", "moves": ["cut", "back", "about"], "end": "stuck", "far": 140.0},
 		{"k": "guns", "moves": ["guns", "flare"], "end": "reload", "near": 60.0},
@@ -116,10 +120,20 @@ const SEQS := [
 ]
 
 const OPENS := {
-	"reload": {"t": 1.9, "spot": "front", "pose": "reload"},    # reading the slate while the guns load
-	"stuck": {"t": 2.0, "spot": "any", "pose": "stuck"},        # the point is in the deck, and she is sixty
-	"dazzled": {"t": 3.0, "spot": "any", "pose": "stun"},       # shot with her hands on the dial
+	"reload": {"t": 3.5, "spot": "front", "pose": "reload"},    # reading the slate while the guns load
+	"stuck": {"t": 3.5, "spot": "any", "pose": "stuck"},        # the point is in the deck, and she is sixty
+	"dazzled": {"t": 3.5, "spot": "any", "pose": "stun"},       # shot with her hands on the dial
+	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const GLOWS := {"arm": ["fore_r", "fist_r", "cutlass"], "stagger": ["torso"]}      # which of its parts each target is (duel.gd glows())
+const TARGETS := [
+	[{"k": "arm", "hp": 0.09, "in": BLADE_IN, "open": ["reload", "stuck", "dazzled"]}],
+	[{"k": "gun_a", "hp": 0.05, "own": true, "world": true, "r": 18.0}, {"k": "gun_b", "hp": 0.05, "own": true, "world": true, "r": 18.0}],
+	[{"k": "dial", "hp": 0.07, "own": true, "world": true, "r": 26.0, "size": 16.0}],
+]
+const BLADE_IN := {"cut": [0.3, 9.0], "back": [0.3, 9.0], "point": [0.3, 9.0], "about": [0.35, 9.0]}
+const FALLS := ["shell"]
+const AGAIN := ["On your feet. We'll take it from the first command.", "Again, then. The ship has all day."]
 const SAY := ["", ""]             # the chapter's own lines (turned())
 const AMBER := Color(1.0, 0.80, 0.42)
 const BLUE := Color(0.44, 0.82, 1.0)
@@ -134,12 +148,12 @@ const LANES := 8                 # a broadside comes down in this many, one afte
 const LANE_T := 0.95
 const LANE_GAP := 0.20
 const LANE_DMG := 44.0
+const SIDE_OF := [2, 4, 6, 0, 7]  # the lane each wall gun covers in a broadside
 const DOORS := 4                 # up at once, at most
 const RISE := 0.65
 const BEAMS := 2
 const BEAM_W := 0.66             # rad/s
 const BEAM_DMG := 38.0
-const DAZZLE := 0.05             # of her health, while she holds the dial
 const FLARE_V := 250.0
 
 var centre := Vector2.ZERO       # where the case stands
@@ -148,6 +162,8 @@ var shots: Array = []            # {a, b, t}
 var bangs: Array = []            # {p, t}
 var lamp_ := {}                  # the Light, turning: {t, a, s, took, cd}
 var next := 0
+var dead: Array = []             # which of the wall guns you have shot to pieces
+var pair: Array = []             # the two to go for just now
 var after := ""                  # what she is doing once it is over: kneel, read, stand
 
 func _init(duel):
@@ -208,6 +224,7 @@ func reset():
 	shots = []
 	bangs = []
 	after = ""
+	dead = []
 	_doors_down()
 	s.relight()
 
@@ -248,19 +265,55 @@ func closed(k: String):
 		sound("holt_ring", -5.0)
 		kick({"lean": -1.2, "z": 16.0})
 
-func showing() -> String:
-	return "any" if float(lamp_.get("t", -1.0)) >= 0.0 else ""
-
 func spots() -> Array:
 	return [] if o.is_empty() else [Body.on_chest(o, Vector3(3.4, 0.0, 8.4))]
 
-func took(dmg: float):
-	if lamp_.is_empty():
-		return
-	lamp_.took = float(lamp_.took) + dmg
-	if float(lamp_.took) > float(d.e.max_hp) * DAZZLE:
+func aim_set(n: int) -> Array:
+	if n == 1:
+		pair = range(guns.size()).filter(func(i): return not dead.has(i)).slice(0, 2)
+		if pair.size() < 2:                       # she has hardly a gun left to call: back to her arm
+			return TARGETS[0]
+	return TARGETS[n]
+
+func dial_at() -> Vector2:
+	return centre + Vector2(18.0, 26.0)
+
+func spot_of(k: String) -> Vector3:
+	if k == "dial":
+		return Vector3(dial_at().x, dial_at().y, 18.0)
+	if k.begins_with("gun"):
+		var u: Dictionary = guns[pair[int(k == "gun_b")]]
+		var p: Vector2 = (u.p as Vector2) + (Vector2(0, 14) if int(pair[int(k == "gun_b")]) < 3 else Vector2(12, 0))
+		return Vector3(p.x, p.y, 18.0)
+	return Vector3(d.at.x, d.at.y, 30.0) if o.is_empty() else (o.el_r as Vector3).lerp(o.ha_r, 0.6)
+
+func bared(k: String) -> bool:
+	if k == "dial":
+		return not lamp_.is_empty() or d.mv == "flare"
+	return d.mv in ["guns", "shells", "doors", "broadside"] or not d.opened.is_empty()
+
+func broke(k: String):
+	super(k)
+	if k == "dial":
 		lamp_ = {}
-		d.open_up("dazzled")
+		sound("light_on", 0.0, 1.3)
+	elif k.begins_with("gun"):
+		var i: int = pair[int(k == "gun_b")]
+		dead.append(i)
+		bangs.append({"p": (guns[i].p as Vector2) + Vector2(0, 8), "t": 0.0})
+		sound("holt_gun", 0.0, 0.7)
+		bars = bars.filter(func(x): return int(x.get("gun", -1)) != i)
+	else:
+		sound("holt_ring", 0.0, 0.8)
+
+func may(x: Dictionary) -> bool:
+	return dead.size() < guns.size() or not (x.moves as Array).has("guns")
+
+func dust_col() -> Color:
+	return Color(0.82, 0.86, 0.92)
+
+func edge_at() -> Vector3:
+	return (o.ha_r as Vector3) + (o.hd as Vector3) * 17.0 * VOX
 
 # ------------------------------------------------------------------ her blows
 
@@ -285,7 +338,7 @@ func event(n: String):
 			_broadside()
 		"open":
 			sound("light_on", 0.0)
-			lamp_ = {"t": 0.0, "a": (s.player.p - centre).angle() + PI * 0.5, "s": 1.0 if rnd(0, 1) < 0.5 else -1.0, "took": 0.0, "cd": 0.0}
+			lamp_ = {"t": 0.0, "a": (s.player.p - centre).angle() + PI * 0.5, "s": 1.0 if rnd(0, 1) < 0.5 else -1.0, "cd": 0.0}
 		"shut":
 			lamp_ = {}
 		"burst":
@@ -293,19 +346,20 @@ func event(n: String):
 			s.shake = maxf(s.shake, 0.3)
 			ring(centre, FLARE_V, 640.0, 34.0)
 
-## One wall gun, a different one every time, along the line to where you'll be.
+## One wall gun, always in the same order round the room, along the line to where you'll be.
 func _line():
-	var far: Array = guns.duplicate()
-	far.sort_custom(func(a, b): return float(a.hot) < float(b.hot))
-	var u: Dictionary = far[0]
-	for x in far.slice(1, 3):
-		if float(x.hot) <= 0.0 and rnd(0, 1) < 0.5:
-			u = x
+	var able: Array = range(guns.size()).filter(func(i): return not dead.has(i))
+	if able.is_empty():
+		return
+	var n: int = able[next % able.size()]
+	next += 1
+	var u: Dictionary = guns[n]
 	var to := lead(0.30)
 	u.a = (to - (u.p as Vector2)).angle()
 	u.hot = LINE_T + 0.3
 	sound("holt_lock", -6.0)
 	bar(u.p, u.a, reach_of(u.p, u.a, FAR), LINE_W, LINE_T, LINE_DMG, "gun", 80.0)
+	bars[-1].gun = n
 
 func _raise():
 	var all: Array = blocks.filter(func(bl): return not bl.up)
@@ -326,6 +380,8 @@ func _broadside():
 	var flip := rnd(0, 1) < 0.5
 	for i in range(LANES):
 		var k: int = LANES - 1 - i if flip else i
+		if dead.any(func(x): return int(SIDE_OF[x]) == k):      # nothing left there to fire
+			continue
 		var p := Vector2(r.position.x + w * (k + 0.5), r.position.y + 6.0)
 		bar(p, PI * 0.5, reach_of(p, PI * 0.5, FAR), w * 0.5 - 5.0, LANE_T + LANE_GAP * i, LANE_DMG, "side", 60.0)
 
@@ -454,11 +510,25 @@ func parts() -> Array:
 func draw_more(v):
 	var tt := float(s.t)
 	var none := Color(0, 0, 0, 1)
-	for u in guns:
+	for x in bars:                             # the port a broadside is about to come out of glows
+		if str(x.k) == "side":
+			var u := clampf(1.0 - (float(x.T) - float(x.t)) / 0.8, 0.0, 1.0)
+			v.put("vx_holt_turret_1" if u > 0.0 else "vx_holt_turret_0", x.p, float(x.a), 1.1, none, 6.0, (x.p as Vector2).y + 5.0)
+			v.add_light((x.p as Vector2) + Vector2(0, 18), 24.0, 50.0 + 50.0 * u, Color(1.0, 0.4, 0.25), 2.4 * u)
+	for i in range(guns.size()):
+		var u: Dictionary = guns[i]
+		if dead.has(i):                          # a stump, and its smoke
+			v.put("vx_holt_turret_0", u.p, float(u.a) + 0.7, 0.8, none, 0.0, (u.p as Vector2).y + 4.0)
+			if fmod(tt + i * 0.13, 0.5) < dt_:
+				s.acts.smoke((u.p as Vector2) + Vector2(0, 6), 16.0, 0.9)
+			continue
 		var hot: bool = float(u.hot) > 0.0
-		v.put("vx_holt_turret_1" if hot else "vx_holt_turret_0", u.p, float(u.a), 1.0, none, 6.0, (u.p as Vector2).y + 4.0)
+		var kg := 0.0 if not pair.has(i) or d.phase != 1 else float(d.glow("gun_a" if pair[0] == i else "gun_b"))
+		v.put("vx_holt_turret_1" if hot else "vx_holt_turret_0", u.p, float(u.a), 1.0, v.gold(kg), 6.0, (u.p as Vector2).y + 4.0)
 		if hot:
 			v.add_light((u.p as Vector2) + Vector2.from_angle(float(u.a)) * 24.0, 24.0, 70.0, Color(1.0, 0.4, 0.25), 1.6)
+	if d.ph != "wait":                       # the dial that turns the Light, on its stand by the case
+		v.put("vx_holt_dial", dial_at(), PI * 0.40, 1.0, v.gold(d.glow("dial")), 0.0, dial_at().y + 4.0)
 	for bl in blocks:
 		if bl.up and float(bl.t) < 0.2:
 			var up := clampf(float(bl.t) / 0.2, 0.0, 1.0)
@@ -493,10 +563,3 @@ func draw_more(v):
 				v.add_light(centre.lerp(e_, (j + 0.6) / 5.2), 24.0, 110.0, AMBER, 2.0 * w)
 	if not o.is_empty() and after == "":
 		v.add_light(d.at + Vector2(20, 30), 60.0, 110.0, Color(1.0, 0.95, 0.88), 0.35)
-
-func draw_marks(ci: CanvasItem, _tan_v: float):
-	if d.mv == "beam" and lamp_.is_empty() and d.mt < 1.1 or not lamp_.is_empty() and float(lamp_.t) < 0.55:
-		var a0: float = float(lamp_.a) if not lamp_.is_empty() else (s.player.p - centre).angle() + PI * 0.5
-		for i in range(BEAMS):
-			var a := a0 + TAU * i / BEAMS
-			lane(ci, centre, a, reach_of(centre, a, FAR), 9.0, clampf(d.mt / 1.6, 0.0, 1.0))

@@ -37,12 +37,16 @@ func _process(_dt: float) -> bool:
 		var den := id.begins_with("den:")
 		if den:
 			g.dens.find(id.substr(4))
-		var m: Dictionary = g.dens.one(id.substr(4)) if den else g.mothers.by_id(id)
+		var yard := id.begins_with("line:")          # a station of the old freight line
+		var m: Dictionary = g.dens.one(id.substr(4)) if den else (g.yards.one(id.substr(5)) if yard else g.mothers.by_id(id))
+		if yard:
+			g.S.credits = 2.0e6
+			g.story.st().flags[g.line.STATIONS[id.substr(5)].flags[0]] = true
 		var wi := int(m.wi)
 		g.S.current = wi
-		var o: Dictionary = (g.dens if den else g.mothers).dock_opts(id.substr(4) if den else id)      # straight aboard: the hangar is slow to draw
+		var o: Dictionary = (g.dens if den else g.mothers).dock_opts(id.substr(4) if den else id) if not yard else g.yards.dock_opts(id.substr(5))      # straight aboard: the hangar is slow to draw
 		o["wi"] = wi
-		g.exchange._swap(g.exchange.LAIR if den else g.exchange.MOTHER, o)
+		g.exchange._swap(g.exchange.LAIR if den else (g.exchange.LINE if yard else g.exchange.MOTHER), o)
 	if frame < 40 or g.exchange.busy():
 		return false
 	var room = g.exchange.node
@@ -69,6 +73,12 @@ func _process(_dt: float) -> bool:
 			tb.tab = s[1]
 		room.open_modal(tb)
 		tb.rebuild()
+		return false
+	if s[0] == "panel" and id.begins_with("line:"):
+		var dk = room.Desk.new(game, room)
+		dk.tab = s[1]
+		room.open_modal(dk)
+		dk.rebuild()
 		return false
 	if s[0] == "panel":
 		room.near = {"item": {"kind": s[1], "key": ""}, "info": {}, "p": room.player.p, "zone": 0}

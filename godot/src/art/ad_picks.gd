@@ -33,12 +33,13 @@ var votes: Array = []
 var notices: Array = []
 var bills: Array = []            # wanted
 var shops: Array = []            # {zone, name, p}
-var arts: Array = []             # painted banners of what is sold (tools/posters_ads.py)
+var arts: Array = []             # boards of what is sold (art/voxel/pipeline/ad_signs.py)
 var vote_arts: Array = []        # and of who wants your vote
 var after := {"murals": [], "posters": [], "spoiled": {}, "dead": []}      # what your deeds put up here (aftermath.gd)
 var _turn := {}
 var sprayed := {}                # how often each piece of graffiti hangs here; the floors of a hall share it
 var spare := ""                 # a piece the last house had no room for
+var _shown := {}                # how often each hangs here
 var _near: Array = []            # banners handed out: [name, where]
 const LIGHTS := [Color("#3ddcff"), Color("#ff4fc4"), Color("#8f7bff"), Color("#3dffb8")]      # what holograms are made of
 const Giants := preload("res://src/art/ad_giants.gd")
@@ -100,6 +101,11 @@ func _goods():
 
 	_painted()
 
+## The way an advert looks here: in neon in a city, in blocks anywhere else
+## (banners.gd), or a painting for what your deeds put up.
+func look(n: String) -> String:
+	return Banners.look(n, items.city and not items.outpost)
+
 ## The banners for a place: its own makers' ships twice as often as the rest,
 ## the gun shop's house, and dishes that are on the menu here.
 func _painted():
@@ -115,12 +121,12 @@ func _painted():
 			if DISHES.has(k):
 				eat.append("food_" + str(k))
 	own.append("gun_" + str(HOUSE_GUN.get(items.house(), "revolver")))
-	arts = _some((own + after.posters + eat + _some(rest, 6)).filter(func(n): return Banners.picture(n) != null), 99)
+	arts = _some((own + after.posters + eat + _some(rest, 6)).filter(func(n): return look(n) != ""), 99)
 
 func _politics():
 	for n in VOTE_LIKE.get(rule, range((Copy.CAMPAIGNS[rule] as Array).size()).map(func(i): return "%s_%d" % [rule, i])):
 		var c: Dictionary = Copy.CAMPAIGNS[str(n).rsplit("_", true, 1)[0]][int(str(n).rsplit("_", true, 1)[1])]
-		if str(g.people.rec(c.who).get("status", "active")) == "active" and Banners.picture("vote_" + str(n)) != null:
+		if str(g.people.rec(c.who).get("status", "active")) == "active" and look("vote_" + str(n)) != "":
 			vote_arts.append("vote_" + str(n))
 	vote_arts = vote_arts.map(func(n): return after.spoiled.get(n, n))
 	for c in Copy.CAMPAIGNS[rule]:
@@ -198,53 +204,57 @@ func frame(kind: String, p: Vector2, what := "any") -> String:
 		l = _next("notice", notices, 1)
 	return Adverts.slot(kind, l, float(rng.randi() % 5) * 2.0)
 
-## A painted banner for a stretch of wall `room` wide and high, as [the model
-## name, its height] or []. Of the next few in turn it takes the one whose
-## shape fills the wall best. what: as frame(). plate: a shop's banner gets the
-## plate that points the way hung under it, as [name, wide].
-func art(p: Vector2, what: String, room: Vector2) -> Dictionary:
+## An advert for a stretch of wall `room` wide and high: {name (a model name),
+## n (what it is), wide, tall, tone (its light), board (or a painting)}, or {}
+## if none fits. Of the next few in turn it takes the one that fills the wall
+## best. what: as frame(). stand: on its own legs, not on a wall.
+func art(p: Vector2, what: String, room: Vector2, stand := false) -> Dictionary:
 	var pool: Array = vote_arts if what == "vote" or arts.is_empty() else arts
-	var l := _apart(_next("art " + ("vote" if pool == vote_arts else ""), pool, pool.size()), p)
-	if room.x > room.y * 1.3:             # a wide wall takes a wide one, if there is any left
-		var wide := l.filter(func(n): return Banners.height(n, 1.0) < 1.0)
-		l = wide if not wide.is_empty() else l
-	l = l.slice(0, 4)
-	if l.is_empty():
-		return {}
-	if not what in ["vote", "goods"] and rng.randf() < (0.9 if what == "shop" else 0.3) and room.y > 50.0:
-		var near: Array = shops.filter(func(s): return Banners.picture("shop_" + str(s.zone)) != null and (s.p as Vector2).distance_to(p) > CLOSE and (s.p as Vector2).distance_to(p) < 2600.0)
+	var l: Array = _apart(_next("art " + ("vote" if pool == vote_arts else ""), pool, pool.size()), p).filter(func(n): return _wide(look(n), room) > 0.0)
+	if not what in ["vote", "goods"] and rng.randf() < (0.9 if what == "shop" else 0.3):
+		var near: Array = shops.filter(func(s): return _wide(look("shop_" + str(s.zone)), room) > 0.0 and (s.p as Vector2).distance_to(p) > CLOSE and (s.p as Vector2).distance_to(p) < 2600.0)
 		near = near.filter(func(s): return not _is_near("shop_" + str(s.zone), p))
 		if not near.is_empty():
 			near.sort_custom(func(a, b): return (a.p as Vector2).distance_squared_to(p) < (b.p as Vector2).distance_squared_to(p))
-			var s: Dictionary = _next("shop art", near.slice(0, 6), 1)[0]
-			var nm := "shop_" + str(s.zone)
-			_near.append([nm, p])
-			var w := minf(room.x, (room.y - 12.0) / (Banners.height(nm, 1.0) + 0.2))
-			var way := posmod(roundi(((s.p as Vector2) - p).angle() / (PI / 4.0)), 8)
-			var low := Banners.height("way_%d" % way, w * 0.8) + 1.5
-			return {"name": Adverts.art(nm, w), "wide": w, "tall": Banners.height(nm, w) + low, "low": low, "plate": Adverts.art("way_%d" % way, w * 0.8)}
-	var best := {}
-	for n in l:
-		var one := Banners.height(n, 1.0)
-		var w := minf(room.x, room.y / one)
-		if best.is_empty() or w * w * one > float(best.wide) * float(best.tall) * 1.25:
-			best = {"name": Adverts.art(n, w), "wide": w, "tall": w * one, "low": 0.0, "n": n}
-	_near.append([best.n, p])
-	best["tone"] = Banners.tube(best.n)
-	return best
+			l = ["shop_" + str(_next("shop art", near.slice(0, 6), 1)[0].zone)]
+	var few: int = l.map(func(n): return int(_shown.get(n, 0))).min() if not l.is_empty() else 0
+	l = l.filter(func(n): return int(_shown.get(n, 0)) == few)      # every one once before any twice
+	var best := ""
+	var most := 0.0
+	for n in l.slice(0, 4):
+		var w := _wide(look(n), room)
+		var size := w * Banners.height(look(n), w)
+		if size > most * 1.25:
+			best = n
+			most = size
+	return fit(best, p, room, stand) if best != "" else {}
+
+const LEAST := 0.78              # a board is never shown smaller than this: its blocks are the game's
+
+## How wide this hangs in the room, 0 if it doesn't fit.
+func _wide(n: String, room: Vector2) -> float:
+	var one := Banners.height(n, 1.0)
+	if one <= 0.0:
+		return 0.0
+	var w := minf(room.x, room.y / one)
+	if not Banners.board(n):
+		return w
+	var full := Banners.natural(n)
+	return minf(w, full) if w >= full * LEAST else 0.0
 
 ## The memorial of somebody who died (aftermath.gd), as a model name.
 func shrine(who: String) -> String:
 	return g.aftermath.shrine(who)
 
-## One banner as big as the room allows, as art() gives it.
-func fit(n: String, p: Vector2, room: Vector2) -> Dictionary:
-	var one := Banners.height(n, 1.0)
-	if one <= 0.0:
+## This one as big as the room allows, as art() gives it.
+func fit(n: String, p: Vector2, room: Vector2, stand := false) -> Dictionary:
+	var how := look(n)
+	var w := _wide(how, room)
+	if w <= 0.0:
 		return {}
-	var w := minf(room.x, room.y / one)
 	_near.append([n, p])
-	return {"name": Adverts.art(n, w), "wide": w, "tall": w * one, "low": 0.0, "n": n, "tone": Banners.tube(n)}
+	_shown[n] = int(_shown.get(n, 0)) + 1
+	return {"name": Adverts.art(how, w, stand), "wide": w, "tall": Banners.height(how, w), "n": n, "tone": Banners.tube(how), "board": Banners.board(how)}
 
 func _is_near(n: String, p: Vector2) -> bool:
 	return _near.any(func(q): return q[0] == n and (q[1] as Vector2).distance_to(p) < SAME)
@@ -286,7 +296,7 @@ func giant(o: Dictionary) -> Dictionary:
 			l = how.else
 		var n: String = _next("giant", l, 1)[0]
 		_near.append([n, o.p])
-		out.pics.append(n)
+		out.pics.append(look(n))
 	out.merge({"pic": out.pics[0], "wide": minf(room.x, room.y / Banners.height(out.pics[0], 1.0))})
 	return out
 
@@ -296,9 +306,9 @@ func _home() -> String:
 func _suits(n: String, how: Dictionary) -> bool:
 	if how.has("only"):
 		return how.only.has(n)
-	if n.begins_with(how.get("not", "-")) or (Banners.height(n, 1.0) > 1.3) != (how.room.y > how.room.x):
+	if n.begins_with(how.get("not", "-")) or (Banners.height(look(n), 1.0) > 1.3) != (how.room.y > how.room.x):
 		return false
-	var h := Banners.tube(n).h
+	var h := Banners.tube(look(n)).h
 	var hue: Array = how.get("hue", [0.0, 1.0])
 	return (h >= hue[0] and h <= hue[1]) or h - 1.0 >= hue[0]
 

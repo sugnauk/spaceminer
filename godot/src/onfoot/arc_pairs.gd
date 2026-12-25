@@ -33,6 +33,7 @@ extends RefCounted
 ## pose() for how you stand, pace(), held() (is the aim button ours?).
 
 const Limbs := preload("res://src/art/limbs.gd")
+const HitShape := preload("res://src/core/hit_shape.gd")
 const Body := preload("res://src/onfoot/duels/body.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const Arts := preload("res://src/onfoot/giant_arts.gd")
@@ -535,7 +536,7 @@ func _strike(dmg: float, reach: float, arc: float, push: float, breaks: bool, no
 		if e.dead or e.get("surrendered", false) or not_.has(i):
 			continue
 		var d: Vector2 = e.p - s.player.p
-		if d.length() > reach + maxf(0.0, float(e.get("r", 10.0)) - 2.0) or (d.length() > 12.0 and absf(angle_difference(s.aim.angle(), d.angle())) > arc) or not s.los(s.player.p, e.p):
+		if d.length() > reach + maxf(0.0, HitShape.girth(e, s.player.p) - 2.0) or (d.length() > 12.0 and absf(angle_difference(s.aim.angle(), d.angle())) > arc) or not s.los(s.player.p, e.p):
 			continue
 		n += 1
 		not_.append(i)
@@ -631,7 +632,7 @@ func _step_darts(dt: float):
 			d.t = 99.0
 			continue
 		for e in s.enemies:
-			if not e.dead and not e.get("surrendered", false) and Geometry2D.get_closest_point_to_segment(e.p, d.p, np).distance_to(e.p) < float(e.get("r", 10.0)) + 2.0:
+			if not e.dead and not e.get("surrendered", false) and HitShape.on_line(HitShape.foe(e), d.p, np, 2.0):
 				s.hurt_enemy(e, float(DART.dmg) * g.personal.dmg_mult(), d.p - v.normalized() * 20.0)
 				s.sparks.append({"p": e.p, "t": 0.2, "col": col()})
 				d.t = 99.0

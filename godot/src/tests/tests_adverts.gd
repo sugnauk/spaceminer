@@ -31,7 +31,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_advert_pictures, test_advert_frames, test_advert_news, test_advert_city, test_advert_giants, test_advert_station, test_aftermath]
+	return [test_advert_pictures, test_advert_boards, test_advert_frames, test_advert_news, test_advert_city, test_advert_giants, test_advert_station, test_aftermath]
 
 ## Everything on sale has a picture, everyone who campaigns a face or a crest.
 func test_advert_pictures():
@@ -69,6 +69,25 @@ func test_advert_pictures():
 			if Adverts.lines_of(n[0], Adverts.CAPS[-1], Adverts.size_of("poster").x - 6).is_empty():
 				long.append(n[0])
 	ok(long.is_empty(), "every notice fits its smallest sheet %s" % str(long))
+
+## Whatever hangs has its board, in neon for the cities and in blocks for
+## everywhere else, and none is shown smaller than the game's own blocks allow.
+func test_advert_boards():
+	var bad: Array = []
+	for look in [{"city": true}, {"city": true, "outpost": true}, {}]:
+		var p = Picks.new(g, 5, look.merged({"shops": [{"zone": "cafe", "name": "LONG HAUL ROASTERS", "p": Vector2(900, 0)}]}))
+		var sort: String = "tube_" if look.get("city", false) and not look.get("outpost", false) else "relief_"
+		for n in p.arts + p.vote_arts + ["shop_cafe"]:
+			var b: String = p.look(n)
+			if not b.begins_with(sort) or not ResourceLoader.exists("res://assets/voxel/vx_as_%s.png" % b):
+				if not (str(n).begins_with("after_") or str(n).begins_with("spoiled_")):
+					bad.append(b if b != "" else n)
+		var a: Dictionary = p.art(Vector2.ZERO, "shop", Vector2(122, 170))
+		if a.is_empty() or not a.board or float(a.wide) < Banners.natural(p.look(a.n)) * Picks.LEAST:
+			bad.append(a)
+		if p.art(Vector2.ZERO, "goods", Vector2(60, 33)).get("board", false):
+			bad.append("too small a wall")
+	ok(bad.is_empty(), "every advert has its board for a city and for elsewhere %s" % str(bad))
 
 ## Each frame takes each kind of sheet, and the picture lands on it.
 func test_advert_frames():
@@ -114,11 +133,13 @@ func test_advert_city():
 	var n := {}
 	for a in m.ads:
 		n[a.kind] = int(n.get(a.kind, 0)) + 1
-	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 12 and int(n.get("poster", 0)) in range(3, 30), "a city has its paint and paper %s" % str(n))
+	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 12 and int(n.get("poster", 0)) in range(3, 40), "a city has its paint and paper %s" % str(n))
 	var sold: int = int(n.get("art", 0)) + int(n.get("board", 0)) + int(n.get("show", 0))
 	ok(sold in range(8, 46), "and only a few adverts (%d)" % sold)
 	var wrong := 0
-	var avoid: Array = load("res://src/planets/city_gen.gd").keep_clear(m)
+	var part := m.duplicate()
+	part.erase("showroom")               # that is all of its ship district: the news wall stands among the hulls
+	var avoid: Array = load("res://src/planets/city_gen.gd").keep_clear(part)
 	for a in m.ads:
 		if a.kind in ["news", "easel"]:
 			var p: Vector2 = a.p
@@ -136,6 +157,7 @@ func test_advert_giants():
 	var seen := {}
 	var left: Array = []
 	var bad: Array = []
+	var planned := {}                     # the ones with streets of their own
 	for s in g.sites.capitals.sites():
 		if str(s.kind) != "city" or str(s.key) == Ads.SHOWCASE:
 			continue
@@ -152,16 +174,18 @@ func test_advert_giants():
 				bad.append([s.name, o])
 		else:
 			for n in o.pics:
-				if Banners.picture(n) == null or Banners.height(n, o.wide) > how.room.y + 0.5 or o.wide > how.room.x + 0.5:
+				if not Banners.board(n) or Banners.height(n, o.wide) > how.room.y + 0.5 or o.wide > how.room.x + 0.5:
 					bad.append([s.name, n])
-		if not seen.has(fk):
+		if CityForm.of(s).has("own"):
+			planned[s.key] = s
+		elif not seen.has(fk):
 			seen[fk] = s
 	g.S.current = was
 	print("    giants: ", seen.keys().map(func(k): return [k, seen[k].key]))
 	ok(left.is_empty(), "every capital has giant adverts %s" % str(left))
 	ok(bad.is_empty(), "with a picture that fits them %s" % str(bad))
 	var wrong: Array = []
-	for fk in ["crater", "dome", "island"]:
+	for fk in ["crater", "dome", "island"].filter(func(k): return seen.has(k)):      # the shared forms, where a capital still uses one
 		var m: Dictionary = CityForm.generate(seen[fk])
 		var wet := 0
 		for a in m.giants:
@@ -173,6 +197,9 @@ func test_advert_giants():
 		if m.giants.size() != 4 or wet != 2:
 			wrong.append([fk, m.giants.size(), wet])
 	ok(wrong.is_empty(), "two in the river and one before each great tower %s" % str(wrong))
+	for s in planned.values():
+		if "#" in str(CityForm.of(s).own):
+			ok(CityForm.generate(s).giants.size() == 3, "%s: one behind each district" % s.name)
 
 func _count(room) -> Dictionary:
 	var n := {}

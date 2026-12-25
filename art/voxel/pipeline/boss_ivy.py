@@ -283,6 +283,24 @@ def pit():
     return m
 
 
+def shut():
+    """The same grave filled in: a long heap, two boards across it."""
+    m = Model(24, 38, 9)
+    X, Y, Z = m._grid()
+    n = noise3(m.g.shape, 3, 50)
+    q = rr((X, Y), (6.4, 13.0), 1.0)
+    h = 5.0 - np.clip(q + 5.0, 0, 9) * 0.55 + (n - 0.5) * 2.2
+    m.fill((q < 4.6) & (Z < h), "gv_earth")
+    m.fill((m.g > 0) & (n > 0.56), "gv_earth2")
+    for y, a in ((-6.0, 0.18), (5.0, -0.22)):
+        on = (np.abs(Y - y - X * a) < 1.7) & (np.abs(X) < 9.0) & (np.abs(Z - 5.6) < 0.7)
+        m.fill(on, "gk_wood")
+        m.fill(on & (np.floor(X * 0.7 + Y) % 4 == 0), "gk_wood2")
+        for x in (-7.2, 7.2):
+            m.dot(x, y + x * a, 6.4, "iv_steel", 0.9)
+    return m
+
+
 def mound():
     """The ground lifting over her as she comes."""
     m = Model(26, 22, 8)
@@ -352,7 +370,7 @@ def box():
 
 PARTS = {"torso": torso, "hips": hips, "head": head, "hair": hair, "hair_end": lambda: hair(True), "pad": pad, "arm": arm, "fore": fore, "fist": fist,
          "thigh": thigh, "shin": shin, "foot": foot, "tail": tail, "tail_end": lambda: tail(True), "spade": spade, "gun": gun, "stone_x": stone_x,
-         "pit": pit, "mound": mound, "clod": clod, "lantern": lantern, "lantern_x": lambda: lantern(False), "gate": gate, "box": box}
+         "pit": pit, "shut": shut, "mound": mound, "clod": clod, "lantern": lantern, "lantern_x": lambda: lantern(False), "gate": gate, "box": box}
 for _k in range(3):
     PARTS["tank_%d" % _k] = lambda k=_k: tank(k)
     PARTS["stone_%d" % _k] = lambda k=_k: stone(k)

@@ -76,6 +76,7 @@ class Quilt extends Node2D:
 			for st in list:
 				v.put(st[0], st[1], st[2], 1.0, s.tint(st[3]), st[4], st[5]))
 		b.calm = true
+		b.thin = true
 		b.material = s.sea_material()
 		b.show_behind_parent = true
 		parts[c] = b
@@ -230,6 +231,7 @@ func _below():
 	var b = Voxel.Baked.new(vox, area, paint)
 	b.show_behind_parent = false
 	b.tune = _far_light
+	b.thin = true
 	b.modulate = Color(0.42, 0.46, 0.68)
 	below.add_child(b)
 	below.set_meta("bake", b)

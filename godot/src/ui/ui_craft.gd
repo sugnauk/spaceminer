@@ -19,18 +19,6 @@ func _init(game):
 func build(body: VBoxContainer):
 	var ui = g.ui
 	var goals = g.goals
-	var cl: Dictionary = goals.corp_level()
-	var lv: Control = ui.bar(220, 8, ui.C_CYAN)
-	lv.value = float(cl.frac)
-	ui.add_live(lv, func(): return float(goals.corp_level().frac))
-	lv.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var lvt: Label = ui.lbl("", 8, ui.C_TEXT)
-	ui.add_live(lvt, func():
-		var c: Dictionary = goals.corp_level()
-		return "%s / %s XP   next: %s" % [g.fmt(c.xp), g.fmt(c.next), goals.reward_text(goals.level_reward(int(c.level)))])
-	var lvl: Label = ui.lbl("CORP LV %d" % int(cl.level), 16, ui.C_CYAN)
-	ui.add_live(lvl, func(): return "CORP LV %d" % int(goals.corp_level().level))
-	body.add_child(ui.hbox([lvl, lv, lvt]))
 	body.add_child(ui.header("Goals"))
 	var keys: Array = goals.candidates()
 	var cur: String = goals.current_key()
@@ -52,7 +40,7 @@ func build(body: VBoxContainer):
 		var ready: bool = p.get("ready", false)
 		var card := Page.card(ui, 290.0, {"px": Vector2(70, 62), "col": ui.C_GOOD if ready else ui.C_CYAN, "title": str(d.title),
 			"tag": "READY" if ready else "%d%%" % int(float(p.get("frac", 0.0)) * 100.0), "sub": str(d.sub), "bar": float(p.get("frac", 0.0)),
-			"chips": [["+%s XP" % g.fmt(float(d.xp)), ui.C_GOLD]] + ([["Tracked", Style.ACCENT]] if k == cur else []), "tip": "Show this goal's recipe tree"}.merged(Models.goal(g, k)))
+			"chips": [["Tracked", Style.ACCENT]] if k == cur else [], "tip": "Show this goal's recipe tree"}.merged(Models.goal(g, k)))
 		if k == pick:
 			var on: StyleBoxFlat = Page.box(ui.C_CYAN)
 			on.bg_color = Color(0.12, 0.28, 0.37, 0.8)

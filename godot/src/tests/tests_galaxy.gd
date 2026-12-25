@@ -913,7 +913,7 @@ func test_smuggling():
 	# route risk: customs checks where the load is banned, on the quiet route
 	ok(sm.exposure(ch, k.call("anvil"), "starsalt") == 0.0, "Starsalt from Clan Hold to Anvil is legal all the way: no risk")
 	var rp: float = sm.exposure(fp, prime, "starsalt")
-	ok(rp > 0.3, "Starsalt into Concord Prime crosses customs (%d%% chance of a scan)" % roundi(rp * 100.0))
+	ok(rp > 0.3, "Starsalt into Concord Prime passes customs patrols (risk %d%%)" % roundi(rp * 100.0))
 	ok(sm.exposure(fp, prime, "burnrush") >= rp, "Burnrush, banned at the free port too, is at least as exposed")
 	# pay reflects risk, route and trust
 	ok(sm.run_pay(2, "starsalt", 10, 0.6) > sm.run_pay(2, "starsalt", 10, 0.1), "a riskier run pays more")
@@ -1014,13 +1014,14 @@ func test_smuggling():
 	ok(sm.hailing() and not sm.prompt().has("alt"), "Swarm wardens take no bribes")
 	# the hail at a gate: declare, then the gate spools
 	clear.call()
-	g.S.current = g.db.capital_planet(fp)
+	var vgate: int = k.call("vharr_gate")
+	g.S.current = g.db.capital_planet(vgate)
 	uv.st().drive = uv.DRIVE_TANK
-	var gt: Dictionary = G.toward(fp, ch)
+	var gt: Dictionary = G.toward(vgate, k.call("narrows"))
 	g.S.player = Vector2(gt.p)
-	cb.st().hold = {"burnrush": 3}
+	cb.st().hold = {"spawnglass": 3}
 	G.seq = {}
-	ok(G.start(gt), "into the Free Port's Clan Hold gate with Burnrush aboard")
+	ok(G.start(gt), "into the Vharr Gate with glass aboard")
 	for i in range(30):
 		if G.phase() == "hail":
 			break
@@ -1028,9 +1029,9 @@ func test_smuggling():
 		G.seq.ahead = 0
 		G.seq.t = 0.0
 		G.step(0.01)
-	ok(G.phase() == "hail" and sm.hailing("gate") and G.hud_text() == "CUSTOMS HAIL", "free-port customs hail you at the gate")
+	ok(G.phase() == "hail" and sm.hailing("gate") and G.hud_text() == "CUSTOMS HAIL", "Vharr customs hail you at the gate")
 	sm.choose("declare")
-	ok(G.phase() == "spool" and cb.count("hold") == 0, "declared: the Burnrush is seized and the gate spools")
+	ok(G.phase() == "spool" and cb.count("hold") == 0, "declared: the glass is seized and the gate spools")
 	G.seq = {}
 	# paperwork: a Clan clerk loses the report before your warrant spreads
 	clear.call()

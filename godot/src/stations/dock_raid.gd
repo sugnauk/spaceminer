@@ -179,7 +179,7 @@ func _crash(b: Dictionary):
 		acts.smoke((b.p as Vector2) + Vector2.from_angle(TAU * i / 8.0) * 36.0, 3.0, 0.8, true)
 	solids.append(b.box)
 	if hit.has_point(player.p):
-		if float(player.roll) <= 0.0:
+		if not rolls.dodged():
 			hurt_player(DROP_DMG, b.p, true)
 		player.p = clear_spot(player.p)
 	for e in enemies:
@@ -268,7 +268,7 @@ func objective_text() -> String:
 				return "Work the crane beside the old ship, and clear the foundry's door: %d m" % far.call(goals[1])
 			return "The foundry is open, at the far end of Scrap Row"
 		"boss":
-			return "Beat %s. %s" % [str(sketh.name), ["Shoot when she stops to let off steam", "Stay out of the poured metal, and off the plates", "Get her to charge into a water tower"][duel.phase]]
+			return "Beat %s. %s" % [str(sketh.name), ["Shoot her claw and hammer while they glow", "Shoot the steam vents on her back, and keep off the plates", "Get her to charge into a water tower"][duel.phase]]
 		"kneel":
 			return "Cut the last chain, at the winch"
 		"helm":

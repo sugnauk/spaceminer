@@ -16,6 +16,7 @@ extends RefCounted
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Biomes := preload("res://src/planets/biomes.gd")
 const Lively := preload("res://src/art/lively.gd")
+const Packed := preload("res://src/art/packed_tex.gd")
 const T := 24.0
 const CHUNK := 16
 ## Undergrowth low enough to bake into the ground with the cover.
@@ -303,6 +304,8 @@ const SHEET := 4096              # WebGL 2 guarantees this much
 const PAD := 2.0
 
 var sheet: SubViewport
+var still: Texture2D             # a phone keeps just the finished sheet (Voxel.Baked.thin)
+var turn := 0
 var painter                      # the Voxel that fills the sheet
 var cells := {}                  # model -> [[place in the sheet (px), offset, size (wu)] a cut]
 var drawn_at := Vector2.ZERO     # world.scale the sheet was drawn at
@@ -384,6 +387,18 @@ func _paint(scale: Vector2, vt: float):
 	sheet.size = Vector2i(SHEET, maxi(8, ceili(high)))
 	painter.queue_redraw()
 	sheet.render_target_update_mode = SubViewport.UPDATE_ONCE
+	still = null
+	turn += 1
+	if Packed.lean() and DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(_thin_down.bind(turn), CONNECT_ONE_SHOT)
+
+func _thin_down(mine: int):
+	if mine != turn or not is_instance_valid(sheet):
+		return
+	var img := sheet.get_texture().get_image()
+	if img != null and not img.is_empty():
+		still = ImageTexture.create_from_image(img)
+		sheet.size = Vector2i(2, 2)
 
 func draw(v):
 	if by.is_empty():
@@ -394,7 +409,7 @@ func draw(v):
 	want = scale
 	if cells.is_empty() or (drawn_at != scale and tried > 3):
 		_paint(scale, v.view_tan)
-	var tex: Texture2D = sheet.get_texture()
+	var tex: Texture2D = still if still != null else sheet.get_texture()
 	var vr: Rect2 = sc.view_rect.grow(70.0)
 	vr.size.y += 130.0
 	var s := CHUNK * T

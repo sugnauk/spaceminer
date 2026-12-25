@@ -300,7 +300,7 @@ func open_room(id: String) -> int:
 		"goods":
 			return g.merchant.room() if g.get("merchant") != null else 0
 		"illicit":
-			return maxi(0, int(g.contraband.HOLD) - int(g.contraband.count("hold"))) if g.get("contraband") != null else 0
+			return g.contraband.open_room() if g.get("contraband") != null else 0
 	return 0
 
 func _add_open(id: String, n: int):
