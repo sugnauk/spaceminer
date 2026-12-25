@@ -25,9 +25,26 @@ extends "res://src/stations/deep_site.gd"
 ## The shape is a field (f()): so many tiles inside the wall, less than nothing
 ## outside it. Feet, eyes and walls all ask it, so nothing here follows the
 ## tiles. Rooms and tunnels are the same every time, mirrored for half of the
-## seeds; outlines, eggs, sleepers and what lies about change. Nobody here says
-## whose nest it is or who made them. Models: art/voxel/pipeline/vharr_nest.py
+## seeds; outlines, eggs, sleepers and what lies about change. What the
+## nest gives away about its makers is in TOLD, a line a job. Models: art/voxel/pipeline/vharr_nest.py
 ## (vx_vn_*).
+
+## What you hear once the job is done, the next line each time you do that kind:
+## the Voice, someone you cut free, or the nest itself on your sensors. Only
+## what the Codex says too (lore_makers, lore_scent, lore_vats).
+const TOLD := {
+	"heart": ["We made that heart. We remember it. We remember every one we ever made. Do you remember yours?",
+		"We had hands once. Small ones, and soft. We gave them up so that we could go on making. You will not stop that with a knife.",
+		"You stop one mouth and there are six billion. They were hungry before you came. They are hungry now."],
+	"crew": ["It never tried to eat us. It took a little blood, and the vat beside me started growing something new. I didn't like its hands.",
+		"They don't talk in there. The big one opens its wings, there's a smell like hot copper, and every one of them turns round at once.",
+		"I watched one hatch. It looked about, walked to a door and stood guard. Nobody showed it how. It already knew."],
+	"map": ["...grow the digger. Grow the hauler. Something is coming to eat us. Grow something worse...",
+		"...the star is cold. Feed the vats. The star is cold. Feed the vats...",
+		"...no scent from home. No lights to steer by. Stay close to the heart. Stay close..."],
+	"egg": ["You have taken a thing we designed, and you do not know what it is for. We do.",
+		"That one was to carry our own scent, and be obeyed. Where you are taking it, nobody will obey it. It will still be hungry.",
+		"Your buyer wants it for a shelf. We gave it one purpose, trader. It was not a shelf."]}
 
 ## name, middle and half size (tiles)
 const ROOMS := [
@@ -1048,6 +1065,25 @@ func used(u: Dictionary):
 					w.mark = false
 			g.audio.play("contract", Vector2.ZERO, -4.0)
 			g.notify("You have it. No running, and no noise: it can hear", Color("#8fe07a"))
+
+func win(line: String):
+	var was: bool = objective.done
+	super(line)
+	if objective.done and not was:
+		_tell()
+
+func _tell():
+	var l: Array = TOLD.get(sv(), [])
+	if l.is_empty():
+		return
+	var text := str(l[g.codex.nest_done(sv()) % l.size()])
+	match sv():
+		"crew":
+			g.comms.say(str(hostages[0].name), "BESIDE YOU", text, Color("#8fe07a"))
+		"map":
+			g.comms.say(str(mission.get("site", "The nest")), "YOUR SENSORS", text, Color("#ff8a7a"), true)
+		_:
+			g.comms.say(g.people.name_of("voice"), "OPEN CHANNEL", text, Color("#ff6b5a"), true)
 
 func _step_job(dt: float):
 	for u in uses:
