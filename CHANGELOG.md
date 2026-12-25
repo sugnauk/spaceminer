@@ -2,6 +2,46 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.341.0 (2026-12-25)
+
+- Broadside has a new way to attack. Every ship has one place for each suit; fill all four and it fires. A weaker ship opposite is sunk and you go again, a stronger one loses its best card. Sink three to win.
+- Matches start with four ships a side and are about a third shorter. Whoever goes second gets more Jettisons, so both have an even chance. The abilities of the ships are balanced again and there is a new lesson.
+- Broadside looks like a table you sit at: the pack, the chips, the lamps for ships sunk, the rule book and the other player's name card all lie on it. Warmer light everywhere.
+- Every ship on its card is photographed in 3D from an angle of its own: from the bow, over the engines, banking or diving, with a place in space behind it to suit its maker: belts, ringed worlds, nebulas, stations and battles.
+- Card tables are now games tables, with a match laid out on them. The Flint has one too.
+- New: collect Broadside cards. Every ship has a card to find, in up to ten editions, from Foil and Blueprint to Battle-scarred and Legendary. They change how your ships look on the table and never make you stronger.
+- Cards come from matches you win, packs for credits at any games table, pirates and warships you destroy, wrecks you strip, contracts, landmarks and criminal bases. Everyone you beat for the first time signs one for you.
+- An album at every games table: sort it by maker, class, deck or rarity, and choose which edition each of your ships plays with.
+- A growing collection opens new card backs and tables.
+- The Sirocco, Scythe, Katar and Glaive have Broadside cards of their own.
+- Broadside uses less memory on phones.
+- A Broadside match you left at the table under the old rules is called off, and your stake comes back.
+- Festivals: the Oruun hold Song Night and the Thessil hold The Bloom on the great stations, by turns. Each lasts about two station days, and the news and the galaxy map tell you where the next one is.
+- The station dresses up for it: a tree of glass bells and a singing choir, or a giant flower that opens, with stalls, guests and warmer light.
+- Sing the choir's song back on the lit floor steps, bring pollen to the flower, or let a lantern go. The more you help, the bigger the festival grows.
+- Festival work from its host: fetch guests, catch bells and seeds adrift, light the lane to the dock, and guard the ships coming in.
+- Festival dishes, six souvenirs for your ship and base that are only sold there, and two that are only given as thanks.
+- What you chose in The Open Song and First Bloom changes the festivals and what people there say.
+- New room for your home base: a museum. It fills by itself with models of the ships you have flown, the ores you have mined, giant beasts, relics, alien gifts, war flags, station treasures and the cards of Broadside rivals you beat.
+- In the middle stands the skeleton of an old Nebula leviathan. Kill the living one that guards its cloud and you bring some of the bones home. Three hunts make it whole, and then you name it.
+- Walk up to any display to read what each thing is, and when and where you got it.
+- The curator can redo the hall in three looks: pale stone, black stone and brass, or parquet and green.
+- Robots come to visit and pay at the door, more of them as the hall fills.
+- The people working in your base are now robots, in the ship workshop too. Crew you hired stay as they are.
+- Ship auctions: bid against named rivals at The Round (Central Free Port) and The Drop (Gallows Rock). Random ships come up in every sale.
+- Look the ships over for faults first, set yourself a limit, then bid one step at a time or jump ahead. Watch the rivals: their faces give them away.
+- Twelve rare colourways for any ship, only won at auction: Half and Half, Pearl, Blueprint, Solid Gold, Deep Water, Dipped, Snowfield, Afterglow, Dune, Gold Seam, Nebula and Radar.
+- Six one-off ships, each with its own look and something only it does.
+- Every auction ship has modifications built in by an earlier owner, such as faster engines, a second skin or a bigger hold. Rarer ships have more, up to three. They stay with the ship whatever you paint it.
+- Sell a ship you no longer need under the hammer.
+- A rival who beats you flies the ship they won: you may find it docked in a hangar.
+- CHROMA WORKS now mixes six plain colours. The others turn up at the auctions, and every colour you own stays yours.
+- Space is alive: twenty kinds of wild animals live amongst the asteroids, a different set for each kind of planet. Schools scatter from fast ships and gunfire, hunters lunge at small fry, and if you lie still some come to look at you
+- Hunt them from your ship. Hold fire and your guns find the animal ahead; small ones bolt, big ones warn you and then charge, so slip aside, or let it charge into a rock and stun itself. Rocks are cover for you and for them
+- Five giants, one of a kind, each with its own attacks. They leave you be until you shoot
+- Fly over a body to haul in its hide, horn, chitin and meat: the same goods as hunting on foot, for buyers, crafting and your kitchen
+- A scanner ping puts herds on your maps, and the codex has ten new entries
+
 ## v0.340.0 (2026-12-25)
 
 - New: Broadside, a card game of our own. Two fleets face each other ship by ship, and every card you play adds its power to one of your ships. Win more of the battles than the other player.
