@@ -18,15 +18,20 @@ from sound_real import *
 OUT = {}
 
 
-def make(db, takes=1, win=0.25):
-    """sound_real.make, into this file's own list."""
-    def wrap(fn):
-        before = set(sound_real.OUT)
-        sound_real.make(db, takes, win)(fn)
-        for n in [n for n in sound_real.OUT if n not in before]:
-            OUT[n] = sound_real.OUT.pop(n)
-        return fn
-    return wrap
+def collect(out):
+    """sound_real.make, but into a list of sounds of another file."""
+    def make(db, takes=1, win=0.25):
+        def wrap(fn):
+            before = set(sound_real.OUT)
+            sound_real.make(db, takes, win)(fn)
+            for n in [n for n in sound_real.OUT if n not in before]:
+                out[n] = sound_real.OUT.pop(n)
+            return fn
+        return wrap
+    return make
+
+
+make = collect(OUT)
 
 
 def wet(name, rate=1.0, low=0.0, high=-3.0, hold=0.2, tau=0.1):
