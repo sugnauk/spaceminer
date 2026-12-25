@@ -1,7 +1,7 @@
 """The eight stations of the old freight line from space, shut and open.
 Built on warbases.py's Mother, but smaller: each has to stay under 40 MB of
 graphics memory (width x height x layers x 4 bytes), for phones.
-    python3 line_stations.py [works_slip works_round works_frame] [--shut | --open]
+    python3 line_stations.py [works works_slip works_round works_frame] [--shut | --open]
 
 vx_line_<name>_<shut|open>_0..n   the pieces, harbour mouth at +x
 vx_line_<name>_<shut|open>.json   harbour, solid parts, lights
@@ -383,7 +383,132 @@ def works_frame(state):
     b.done("works_frame", state, (214, 60, dy, half, 9))
 
 
-ALL = {"works_slip": works_slip, "works_round": works_round, "works_frame": works_frame}
+def works(state):
+    """The one that was built: the long slip hung in an open frame. Arched
+    ribs stand over the ship like a whale's, workshops ride the spine, a plate
+    forge burns at the head and two long arms hold the way in."""
+    b = Line(814, pieces=5, sy=284, sz=82)
+    x, y = b.x, b.y
+    dy, half = -42.0, 43
+    x0, x1 = -168, 214                      # the slip; the arms reach on to 292
+    # the floor: a keel road and two side roads, and space between them
+    dk = b.rect(x0, x1, dy - half, dy + half)
+    b.slab(dk, 4, 9, "gunmetal", top="hdeck2")
+    b.plates(dk, "hdeck3", "gunmetal2", 17, 13)
+    v = np.abs(y - dy)
+    bay = np.mod(x - x0, 34)
+    hole = dk & (bay > 7) & (v > 11) & (v < 34) & (x < 150)
+    b.g[hole] = 0
+    b.slab(hole & (np.abs(np.abs(bay - 20.5) - (v - 11) * 0.56) < 1.5), 5, 8, "steel2")
+    b.top(dk & (v < 0.8) & (np.mod(x, 14) < 8), "lamp_white")
+    b.top(dk & (np.abs(v - half + 2) < 1) & (np.mod(x, 10) < 4), "lamp_blue")
+    b.cradle(x0 + 16, 120, dy, half, 9)
+    b.pad(182, dy, 27, 9, "hdeck", "hazard", "lamp_white")
+    b.top(dk & (x > x1 - 6), "hazard")
+    b.top(dk & (x > x1 - 6) & (np.mod(y + 300, 8) < 4), "hazard_k")
+    # the frame: a deep spine north of the ship, a lighter rail south of it
+    b.girder((-286, 13), (292, 13), 10, 5, 26, "ter_conc2", "lamp_amber")
+    b.slab(b.rect(-280, 286, 10.5, 15.5), 24, 28, "white2")
+    b.slab(b.rect(-280, 286, 11.5, 14.5), 24, 29, "blue")
+    b.girder((-176, dy - half - 7), (292, dy - half - 7), 6, 5, 15, "ter_conc2", "lamp_amber")
+    b.top(b.rect(-176, 290, dy - half - 8.2, dy - half - 5.8), "blue")
+    # two arms past the mouth, lamps running in along them
+    for yy, z in ((13, 26), (dy - half - 7, 15)):
+        b.slab(b.rect(276, 296, yy - 9, yy + 9), 4, z + 6, "ter_conc", rim="blue")
+        b.greeble(b.rect(277, 295, yy - 8, yy + 8), 10, MACHINES, "lamp_amber", size=(2, 5), tall=4)
+        for k in range(5):
+            q = b.disc(222 + k * 12, yy, 2.2)
+            b.slab(q, z, z + 3, "gunmetal")
+            b.top(q, "lamp_blue")
+    # ribs: lattice arches from rail to spine, highest over the head of the slip
+    ya, yb = dy - half - 7, 13.0
+    ym, r = (ya + yb) / 2, (yb - ya) / 2
+    for k, cx in enumerate((-146, -78, -10, 58, 126)):
+        top = 74 - k * 4
+        t = np.clip((y - ym) / r, -1, 1)
+        zc = 14 + (top - 14) * np.sqrt(np.clip(1 - np.abs(t) ** 2.4, 0, 1))
+        rib = (np.abs(x - cx) < 5) & (np.abs(y - ym) < r + 3)
+        edge = np.abs(np.abs(x - cx) - 3.6) < 1.5
+        web = np.abs(np.mod(y - x * 1.4 + cx * 1.4, 12) - 6) < 1.5
+        zz = np.arange(b.g.shape[2])[None, :]
+        for m, mat, lo, hi in ((rib & edge, "ter_conc", -5, 1), (rib & web & ~edge, "steel2", -4, -1)):
+            i, j = np.nonzero(m)
+            c = b.g[i, j]
+            c[(zz >= (zc[i, j] + lo)[:, None]) & (zz < (zc[i, j] + hi)[:, None])] = V.M[mat]
+            b.g[i, j] = c
+        b.top(rib & edge & (np.mod(y - ya, 17) < 6), "blue")
+        b.top(rib & edge & (np.abs(y - ym) < 1.5), "lamp_white")
+        for yy in (ya, yb):
+            b.slab(b.rect(cx - 8, cx + 8, yy - 6, yy + 6), 4, 24 if yy > 0 else 18, "ter_conc2", rim="hazard")
+    for cx, c in ((-112, -0.12), (24, 0.15)):
+        b.portal(cx, dy - half + 2, dy + half - 2, 46, wide=8, cab=c)
+    # workshops riding the spine, each on its own feet, truss between them
+    for a0, a1, y1, z, teeth in ((-164, -66, 76, 44, 7), (-54, 24, 66, 38, 5)):
+        b.slab(b.rect(a0 - 4, a1 + 4, 20, y1 + 5), 8, 20, "ter_conc", rim="steel2")
+        b.shed(a0, a1, 25, y1, 20, z, teeth=teeth)
+        b.greeble(b.rect(a0 - 3, a1 + 3, 20, 25), 12, MACHINES, "lamp_amber", size=(2, 5), tall=4)
+    # and pressure hulls, where people live
+    for k, (a0, a1, yy, q) in enumerate(((38, 122, 38, 13), (134, 204, 37, 12), (60, 150, 68, 12), (-140, -40, 96, 12))):
+        w = np.sqrt(np.clip(1 - ((y - yy) / q) ** 2, 0, 1))
+        e = np.clip(np.minimum(x - a0, a1 - x) / 7.0, 0, 1)
+        m = (np.abs(y - yy) < q * np.sqrt(np.clip(1 - (1 - e) ** 2, 0, 1))) & (x > a0) & (x < a1)
+        b.raise_to(m, 21 - q, 21 + q * w * np.sqrt(np.clip(e, 0.1, 1)), "white2" if k % 2 == 0 else "ter_conc")
+        b.top(m & (np.mod(x - a0, 13) < 1.4), "steel2")
+        b.top(m & (np.abs(y - yy - 3) < 1.6), "blue")
+        b.top(m & (np.abs(y - yy + q * 0.55) < 1.4) & (np.mod(x - a0, 13) > 4) & (np.mod(x - a0, 13) < 10), "window")
+    for a0, a1, y0, y1 in ((76, 84, 48, 60), (104, 112, 48, 60), (-108, -100, 78, 88), (-70, -62, 78, 88), (160, 168, 20, 28), (90, 98, 20, 28)):
+        b.slab(b.rect(a0, a1, y0, y1), 12, 27, "steel2", rim="blue")
+    for k in range(3):
+        b.tank(222 + k * 21, 36, 9, 8, 34)
+    b.slab(b.rect(210, 276, 20, 29), 6, 14, "gunmetal", rim="steel2")
+    # the head: the plate forge, open to space, its slag glowing
+    fx, fy = -226.0, -34.0
+    d = np.hypot(x - fx, y - fy)
+    a = np.arctan2(y - fy, x - fx)
+    b.slab(d < 50, 4, 14, "gunmetal", rim="steel2")
+    b.slab(d < 45, 12, 28, "ter_conc2", rim="steel")
+    b.g[(d < 45) & (d > 43.6), 20:23] = V.M["blue"]
+    b.top((d < 43) & (np.mod(a * 12 / np.pi, 2) < 0.25), "gunmetal")
+    b.slab((d < 34) & (d > 24), 26, 44, "opt_iron", rim="hazard")
+    b.g[d < 24, 18:] = 0
+    b.top(d < 24, "furnace")
+    b.top((d < 24) & (smooth(b.rng, x.shape, 9, 2) > 0.52), "ember")
+    b.top((d < 24) & (d > 21), "ember")
+    for k in range(6):
+        an = k * np.pi / 3 + 0.3
+        q = b.disc(fx + np.cos(an) * 38, fy + np.sin(an) * 38, 4.5)
+        b.slab(q, 26, 50, "steel2", rim="copper")
+    b.girder((fx, fy - 40), (fx, fy + 40), 4, 52, 57, "ochre", "lamp_amber")
+    b.slab(b.rect(fx - 6, fx + 6, fy - 2, fy + 10), 56, 61, "steel2", rim="hazard")
+    b.slab(b.rect(-182, -164, -52, -32), 5, 20, "opt_iron", rim="hazard")       # plates roll out into the slip
+    b.top(b.rect(-180, -166, -46, -38), "ember")
+    b.slab(b.rect(fx - 9, fx + 9, 6, 16), 6, 26, "ter_conc2", rim="steel")
+    b.tower(-206, 40, 24, 74, 10)
+    b.slab(b.rect(-224, -186, 20, 60), 6, 24, "ter_conc", rim="blue")
+    # freight racks under the head
+    b.slab(b.rect(-280, -182, -128, -88), 4, 11, "gunmetal", top="hdeck2")
+    b.girder((-226, -92), (-226, -76), 8, 5, 12, "steel2", "lamp_amber")
+    b.girder((-190, -100), (-164, -92), 5, 5, 12, "steel2", "lamp_amber")
+    b.boxes(-277, -184, -126, -90, 11, 0.85, 3)
+    # wings: long solar blades on two booms, radiators hung under the rail
+    for xm, w, n in ((-250, 38, 3), (246, 40, 3)):
+        b.girder((xm, 13), (xm, 136), 4, 14, 20, "steel2", "lamp_red")
+        for k in range(n):
+            y0 = 50 + k * 29
+            s = w - k * 6                         # blades taper outwards
+            b.slab(b.rect(xm - s + 1, xm + s - 1, y0 + 10, y0 + 14), 13, 17, "steel2")
+            b.solar(xm - s, xm - 5, y0, y0 + 25, 16)
+            b.solar(xm + 5, xm + s, y0, y0 + 25, 16)
+    for k in range(5):
+        a0 = -140 + k * 66
+        b.radiators(a0, a0 + 50, -128 + abs(k - 2) * 5, -100, 7)
+        b.slab(b.rect(a0 + 21, a0 + 29, -104, -96), 5, 11, "steel2")
+    b.bells(-40, 20, 76, 20)
+    b.ports([12, 17, 25, 30, 36, 46, 54, 62], ("ter_conc", "ter_conc2", "steel2"), "window", "window_dim", every=4)
+    b.done("works", state, (x1, 182, dy, half, 9))
+
+
+ALL = {"works": works, "works_slip": works_slip, "works_round": works_round, "works_frame": works_frame}
 
 if __name__ == "__main__":
     names = [a for a in sys.argv[1:] if not a.startswith("--")] or list(ALL)
