@@ -804,6 +804,7 @@ func ai_ship(wi: int, w: Dictionary, s: Dictionary, dt: float):
 	var sight := 750.0 if s.get("aggro", false) else 500.0
 	if g.get("pilot") != null:
 		sight *= g.pilot.signature()   # low-signature hulls are seen later
+		sight *= g.bonds.deeds.sight_k(str(s.fac))      # and somebody among them may be on your side
 	if g.get("rfx") != null:
 		sight *= g.rfx.detect_mult()   # sensor fog hides you, chokepoints expose you
 	# stage 3 (tactics.gd): a ship that gave up runs and spools a jump

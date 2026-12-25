@@ -205,6 +205,7 @@ func ensure_mode():
 		sc.register_mode("pit", {"scene": "res://src/stations/pit_fight.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
 		sc.register_mode("heart", {"scene": "res://src/stations/heart_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("vault", {"scene": "res://src/stations/vault_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("supper", {"scene": "res://src/stations/supper.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("dock", {"scene": "res://src/stations/dock_raid.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("roofs", {"scene": "res://src/planets/rooftops.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("hulk", {"scene": "res://src/stations/prison_ship.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
@@ -632,6 +633,8 @@ func surface_pay(tier: int, mult := 1.0) -> float:
 func site_pos(m: Dictionary) -> Vector2:
 	if m.has("warbase"):
 		return g.wjobs.hatch(int(m.wi))
+	if str(m.get("scene", "")) == "supper":      # off the harbour mouth of the base itself
+		return g.dens.port(g.dens.one("kitchens").merged({"p": g.dens.pos("kitchens")})).door
 	var rg: Dictionary = g.rocks.ring(int(m.wi))
 	var a: float = g.rocks.base_angle() + PI + (float(int(m.seed) % 1000) / 1000.0 - 0.5) * 1.6
 	return (rg.c + Vector2.from_angle(a) * (float(rg.out) + 1400.0)).round()
@@ -853,7 +856,7 @@ func board() -> bool:
 	if m.is_empty() or m.has("site_key") or board_lock(m) != "":
 		return false
 	ensure_mode()
-	return g.scenes.enter("warbase" if m.has("warbase") else str(DEEP_TYPES.get(str(m.type), {}).get("scene", "derelict")), {"label": "BOARDING", "sub": str(m.site), "mission": m})
+	return g.scenes.enter("warbase" if m.has("warbase") else str(m.scene) if m.has("scene") else str(DEEP_TYPES.get(str(m.type), {}).get("scene", "derelict")), {"label": "BOARDING", "sub": str(m.site), "mission": m})
 
 func hud_text() -> String:
 	var m := active()
@@ -884,6 +887,8 @@ func draw_voxel(v, wi: int):
 		v.put(str(td.model), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))
 		v.add_light(p + Vector2(0, 40), 120.0, 340.0, Color(1.0, 0.55, 0.25) if str(m.type) != "nest" else Color(1.0, 0.3, 0.22), 0.9)
 		return
+	if m.has("scene"):
+		return                   # the place is there already
 	if v.has_sprite(WRECK_MODEL):
 		v.put(WRECK_MODEL, p + Vector2(60, 30), 0.7, 2.2, Color(0, 0, 0, 1))
 	if v.has_sprite(SITE_MODEL):

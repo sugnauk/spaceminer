@@ -254,18 +254,6 @@ func _apart(l: Array, p: Vector2) -> Array:
 	var far := l.filter(func(n): return not _is_near(n, p))
 	return far if not far.is_empty() else l
 
-## What a carriage of one kind (carriage.gd PANELS) wears on its side: a banner
-## for each panel, [name, along the car, wide], and its strips inside.
-func wrap(kind: String, p: Vector2) -> Dictionary:
-	var Carriage = load("res://src/stations/carriage.gd")
-	var out := {"side": [], "in": []}
-	for k in ["side", "in"]:
-		for q in Carriage.PANELS[kind][k]:
-			var b := art(p, "vote" if vote_arts.size() > 1 and k == "in" and out["in"].size() == 1 else "goods", Vector2(q[1], q[2]))
-			if not b.is_empty():
-				out[k].append([str(b.name), float(q[0]), float(b.wide), float(b.tall)])
-	return out
-
 ## A live hologram of something sold here (adverts.gd show()), "" if nothing.
 func hologram(size: float, up: float, ship := false) -> String:
 	var l: Array = arts.filter(func(n): return Adverts.model_of(n) != "" and (not ship or str(n).begins_with("ship_")))
