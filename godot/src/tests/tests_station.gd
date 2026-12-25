@@ -103,7 +103,7 @@ func test_plans():
 			bad.append("%s: no square for a festival" % key)
 	var alone: Array = own.keys().filter(func(k): return ResourceLoader.exists("res://assets/voxel/vx_sm_core_m_%s.png" % k.replace("_", "")))
 	var seen: Array = alone.filter(func(k): return g.exchange.tower_name(g.universe.station_planet(g.db.system_by_key(k))).ends_with("_" + k.replace("_", "")))
-	ok(alone.size() >= 5 and seen == alone, "a tower of a station's own stands on its deck and over its hull: %s" % str(alone))
+	ok(alone.size() == own.size() and seen == alone, "a tower of a station's own stands on its deck and over its hull: %s" % str(alone))
 	ok(own.size() == 22, "22 stations that share a hull are laid out each in its own way")
 	ok(Plans.PLANS.size() == Shapes.SHAPES.size() and bad.is_empty(), "all %d station shapes have a deck plan %s" % [Shapes.SHAPES.size(), str(bad)])
 
