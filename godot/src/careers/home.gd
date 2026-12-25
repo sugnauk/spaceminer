@@ -848,11 +848,13 @@ func remove(id: int) -> bool:
 	return true
 
 ## Doors between modules that share an edge: [{a, b, q (grid square of a),
-## d (direction from a to b)}], one per neighbouring pair.
+## d (direction from a to b)}], one per neighbouring pair. In a hub base two
+## rooms of different wings share one doorway however long their wall is.
 func links() -> Array:
 	var out: Array = []
 	var occ := occupancy()
 	var done := {}
+	var single := {}                   # pair -> its one doorway
 	var by_id := {}
 	if is_hub():
 		for c in cells():
@@ -864,6 +866,14 @@ func links() -> Array:
 				if not by_id.is_empty() and not hub_door(by_id[int(occ[q])], by_id[int(occ[n])], q, d):
 					continue
 				var pair := "%d-%d" % [mini(occ[q], occ[n]), maxi(occ[q], occ[n])]
+				if not by_id.is_empty() and one_door(by_id[int(occ[q])], by_id[int(occ[n])], d):
+					var l := {"a": int(occ[q]), "b": int(occ[n]), "q": q, "d": d}
+					if not single.has(pair):
+						single[pair] = l
+						out.append(l)
+					elif door_first(by_id[l.a], by_id[l.b], q, single[pair].q):
+						single[pair].q = q
+					continue
 				if done.has(pair + str(q)):
 					continue
 				done[pair + str(q)] = true
@@ -871,23 +881,29 @@ func links() -> Array:
 	return out
 
 ## Is there a way through between two neighbouring rooms of a hub base, at
-## grid square q of room a in direction d? Into the hub, along a wing's own
-## row and down the south stacks; and from the common room to the range.
+## grid square q of room a in direction d? Always, but for the firing range:
+## you come in behind the firing line, never through the wall the targets
+## stand against.
 static func hub_door(a: Dictionary, b: Dictionary, q: Vector2i, d: Vector2i) -> bool:
 	var ka := str(a.key)
 	var kb := str(b.key)
-	if ka == "core" or kb == "core":
-		return true
-	if ka == "common" and kb == "range":
-		return q.x == int(b.x)               # behind the firing line
-	if str(a.get("wing", "")) != str(b.get("wing", "")):
-		return false
-	match str(a.get("wing", "")):
-		"south":
-			return d.y == 1 or ka in ["common", "quarters", "museum"] and kb in ["common", "quarters", "museum"]
-		"east":
-			return d.x == 1 or ka == "workshop"   # one way down to the racks
+	if ka == "range":
+		return false                         # its far wall, behind the targets
+	if kb == "range":
+		return d.x == 1 or q.x == int(b.x)   # behind the firing line
 	return true
+
+## Rooms that meet at a doorway, not along the whole wall: those of two wings,
+## and the workshops over the racks.
+static func one_door(a: Dictionary, b: Dictionary, d: Vector2i) -> bool:
+	if str(a.key) == "core" or str(b.key) == "core":
+		return false
+	return str(a.get("wing", "")) != str(b.get("wing", "")) or (str(a.get("wing", "")) == "east" and d.y == 1)
+
+## Is grid square q a better place for the doorway than `was`? The armoury's
+## doors are at its east end, by the hub; anywhere else the first square does.
+static func door_first(a: Dictionary, b: Dictionary, q: Vector2i, was: Vector2i) -> bool:
+	return (str(a.key) == "armoury" or str(b.key) == "armoury") and q.x > was.x
 
 # ----------------------------------------------------------------- themes
 
@@ -1313,7 +1329,7 @@ func decor_spots(id: int) -> Array:
 	return out
 
 const HUB_DECOR := [Vector2i(1, 3), Vector2i(8, 3), Vector2i(1, 5), Vector2i(8, 5)]
-const HUB_QUARTERS_DECOR := [Vector2i(10, 1), Vector2i(7, 3), Vector2i(12, 7), Vector2i(9, 7), Vector2i(21, 7), Vector2i(21, 4)]
+const HUB_QUARTERS_DECOR := [Vector2i(10, 1), Vector2i(7, 3), Vector2i(12, 7), Vector2i(9, 7), Vector2i(21, 7), Vector2i(16, 7)]
 const QUARTERS_MOVED := {Vector2i(0, 4): Vector2i(10, 1), Vector2i(0, 7): Vector2i(12, 7)}   # before v0.278
 
 ## A module's walkable floor in base tiles (inside its cells, 1-tile walls).

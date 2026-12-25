@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -5352,10 +5352,10 @@ func test_base_armoury():
 	hm.buy_fit("wall")
 	hm.buy_fit("wall")
 	ok(hm.arm_count("wall") == 4 and hm.fit_lock("wall").contains("4") and not hm.buy_fit("wall"), "up to four walls")
-	# in the room: only what you own, the board in the middle whatever you have
+	# in the room: only what you own; the board waits for a boss's gun, a painting hangs in its place
 	hm.guns().clear()
 	var room = enter_home_base()
-	ok(room != null and room.hub and room.arm_walls.size() == 4 and room.arm_boards.size() == 1, "the armoury shows four walls and the board between them")
+	ok(room != null and room.hub and room.arm_walls.size() == 4 and room.arm_boards.is_empty() and room.arm_art != null, "the armoury shows four walls, and no empty board between them")
 	ok(not room.stations.any(func(s): return str(s.kind) == "fit"), "and nothing marks a place where something is missing")
 	var desk = load("res://src/stations/base_panels.gd").Armoury.new(g, room)
 	room.add_child(desk)
@@ -5918,11 +5918,9 @@ func test_base_custom():
 	ok(hm.take_new().has(forge) and hm.take_new().is_empty(), "new ships queue their bay's build once")
 	ok(hm.bay_fee(nomad) == 0.0 and hm.bay_fee(keys.find("dreadminer")) == hm.BAY_FEE.L, "you pay for a bay only when you buy a ship")
 	g.S.hull_owned = was_owned
-	# no doors between wings: only along a wing, into the hub and out to the range
-	var wing := {}
-	for cc in hm.cells():
-		wing[int(cc.id)] = str(cc.get("wing", "hub"))
-	ok(hm.links().all(func(l): return wing[int(l.a)] == wing[int(l.b)] or wing[int(l.a)] == "hub" or wing[int(l.b)] == "hub" or int(l.b) == rg), "wings meet only at the hub")
+	# every two rooms that touch have a way through; the range only from behind its firing line
+	ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other %s" % str(shut_pairs(hm)))
+	ok(hm.links().any(func(l): return str(hm.cell(int(l.a)).key) == "cargo" and int(l.b) == int(arm.id)) and hm.links().any(func(l): return int(l.a) == int(arm.id) and int(l.b) == int(com.id)), "the armoury opens onto the cargo bay and the common room")
 	ok(hm.remove_lock(int(com.id)) != "", "the common room stays")
 	# one solid block: every room touches the rest, none stand on each other
 	var occ: Dictionary = hm.occupancy()
@@ -5965,6 +5963,59 @@ func test_base_custom():
 	var nr = g.exchange.node
 	ok(nr != null and nr.has_method("room_at") and nr.rooms.size() == before + 1, "the base rebuilds round the new module")
 	leave_home_base()
+
+## Pairs of touching rooms with no way through, by their keys.
+func shut_pairs(hm) -> Array:
+	var open := {}
+	for l in hm.links():
+		open[Vector2i(mini(l.a, l.b), maxi(l.a, l.b))] = true
+	var occ: Dictionary = hm.occupancy()
+	var out := {}
+	for q in occ:
+		for d in [Vector2i(1, 0), Vector2i(0, 1)]:
+			if occ.has(q + d) and int(occ[q + d]) != int(occ[q]):
+				var pr := Vector2i(mini(occ[q], occ[q + d]), maxi(occ[q], occ[q + d]))
+				if not open.has(pr):
+					out[pr] = [str(hm.cell(pr.x).key), str(hm.cell(pr.y).key)]
+	return out.values()
+
+## Every doorway of a hub base can be walked straight through, whatever stands
+## in the rooms either side and in whichever order you bought them.
+func test_base_doorways():
+	var hm = g.home
+	g.S.hull_id = 0
+	var south := ["hydro", "trophy", "hire", "obs"]
+	for turn in range(4):
+		g.S.hull_owned = [[0], [0, 3, 4], [3, 0, 14], [0, 1, 2, 3]][turn]
+		hm.dev_full()
+		for k in south:
+			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != k)
+		if turn % 2 == 1:
+			hm.lay().cells = hm.cells().filter(func(c): return str(c.key) != "paint")      # the refinery next to the workshop
+		var id := 900
+		for k in south.slice(turn) + south.slice(0, turn) + ["storage", "storage"] + (["paint"] if turn % 2 == 1 else []):
+			hm.lay().cells.append({"id": id, "key": k, "wing": str(hm.WING_OF[k]), "x": 0, "y": 0})
+			id += 1
+		hm.relayout(hm.lay())
+		ok(shut_pairs(hm).all(func(p): return "range" in p), "rooms that touch open into each other (%d) %s" % [turn, str(shut_pairs(hm))])
+		var room = enter_home_base()
+		room.player.seated = false
+		var bad := []
+		for l in hm.links():
+			var q: Vector2i = l.q
+			var ew := (l.d as Vector2i).x == 1
+			var c := Vector2((q.x + 1) * room.CW, q.y * room.CH + room.CH / 2) if ew else Vector2(q.x * room.CW + room.CW / 2, (q.y + 1) * room.CH)
+			var side := Vector2(0, 1) if ew else Vector2(1, 0)
+			var free := false
+			for o in range(-6, 7):
+				var clear := true
+				for k in range(-10, 11):
+					clear = clear and not room.blocked((c + side * o * 0.25 + Vector2(l.d) * k * 0.25) * room.T, 7.0)
+				free = free or clear
+			if not free:
+				bad.append("%s-%s" % [room.room_by_id[int(l.a)].key, room.room_by_id[int(l.b)].key])
+		ok(bad.is_empty(), "nothing stands in a doorway (%d) %s" % [turn, str(bad)])
+		leave_home_base()
 
 ## #94: the mission board from anywhere.
 func test_wristlink():
