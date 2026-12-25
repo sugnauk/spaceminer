@@ -317,6 +317,8 @@ func setup(game, o := {}):
 		buddy = Follow.new(g, self)
 		add_child(buddy)
 	enter_floor(floor_of(player.p))
+	if g.get("captains") != null:
+		(func(): load("res://src/ui/captain_ui.gd").offer(g, self)).call_deferred()
 	cam = player.p
 	_process(0.0)
 
@@ -330,19 +332,30 @@ func _regulars():
 	if str(crowd.guard_model) == str(crowd.VHARR):
 		return
 	regulars = Regulars.new(g, g.crew._place(self), talk, func(n): return int(n.fl) == fl and n.vis)
-	regulars.seat(crowd.mix, crowd.npcs.filter(func(n): return str(n.style) == "human" and not n.has("rt") and not n.has("duty") and not n.has("face_id") and not n.has("owl")))
+	var free: Array = crowd.npcs.filter(func(n): return str(n.style) == "human" and not n.has("rt") and not n.has("duty") and not n.has("face_id") and not n.has("owl"))
 	var food: Array = []
 	for id in ["bar", "noodles", "cafe", "grill", "food2"]:
 		var z := Items.zone_index(id)
 		if z >= 0 and zone_open(z):
 			food.append(shop_entry(z))
-	for n in regulars.all:
+	regulars.seat(crowd.mix, free)
+	if g.get("captains") != null:
+		regulars.room = self
+		for k in ["cup", "fest"]:
+			if get(k) != null and get(k).c != Vector2.INF:
+				regulars.show = get(k)
+				regulars.showing = "cup" if k == "cup" else str(get(k).kind)
+		regulars.seat_captains(free, food)
+	for n in regulars.all + regulars.captains:
 		n.look.helmet = ""
 		n.bot = ""
 		n.erase("local")
 		if str(n.state) == "gone":
 			n.t = 0.1
 		var by: Array = food.filter(func(p): return floor_of(p) == int(n.fl) and (not has_method("area_of") or call("area_of", p / T) == call("area_of", n.p / T)))
+		if n.regular.has("captain") and regulars.suits(n, str(n.errand)):
+			regulars.haunt(n)
+			continue
 		crowd.settle_in(n, by[int(n.regular.nr) % by.size()] if not by.is_empty() else n.p)
 
 func make_crowd(seed_: int):

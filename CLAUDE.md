@@ -28,7 +28,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | Folder | What is in it | Test groups |
 |---|---|---|
 | `core/` | saving, loading, scenes, purchases, ship upgrades, controls, sound and music, performance, developer mode (F8) | core, rework |
-| `galaxy/` | the galaxy and its simulation, news, routes and gates, navigation, fleet battles, motherships, criminal bases, planets from space | galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow |
+| `galaxy/` | the galaxy and its simulation, news, routes and gates, navigation, fleet battles, motherships, criminal bases, planets from space, the captains you get to know | galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow, captains |
 | `flight/` | your ship, dogfights, damage and fires, guns, abilities, fuel, cargo hold, lightspeed, traffic, travel events, the wild animals of space | core, rework, raids, mining, wildlife |
 | `careers/` | jobs of every kind, story, economy and trade, ship auctions, mining and salvage, law and crime, crafting, home base, what dying costs | casting, core, rework, missions, offers, runs, side, war, raids, hunts, flagship, goals, freight, cargo, auctions, crime |
 | `onfoot/` | walking and fighting: guns, armour sets and their powers, enemies, bosses, loot, people's looks | rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates, tales |
