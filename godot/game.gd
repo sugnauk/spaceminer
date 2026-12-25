@@ -790,7 +790,7 @@ func _ready():
 			S.erase("plans_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()
-	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving():
+	if not smoke and (uargs.is_empty() or "--title" in uargs) and not devmode.arriving() and not (loaded and render_scale.resuming()):
 		zoom = TITLE_ZOOM
 		zoom_target = TITLE_ZOOM
 		ui.front.show_title(func():

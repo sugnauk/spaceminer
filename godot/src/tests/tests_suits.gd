@@ -123,7 +123,7 @@ func test_layers():
 		vx.free()
 		return ok(true, "no pictures to read here")
 	var tex = Layers._build(hat, vx.sprite(hat), Vector3i.ZERO, [[arms, vx.sprite(arms), Vector3i.ZERO]], 1)
-	var im: Image = tex.get_image()
+	var im: Image = preload("res://src/art/packed_tex.gd").pixels(tex)
 	var wrong := 0
 	var held := 0
 	for y in range(a.h):
