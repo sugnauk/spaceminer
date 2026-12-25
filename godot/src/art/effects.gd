@@ -111,6 +111,7 @@ func float_text(p: Vector2, text: String, col: Color):
 func on_collect(t: int, n: int, pos: Vector2):
 	g.S.stats.mined = int(g.S.stats.get("mined", 0)) + n
 	g.progress.collected(t, n, pos)
+	g.museum.mined(t)
 	var r: int = g.db.rarity(t)
 	if g.db.is_money(t):
 		# money ores read gold (they sell at a station); crafting ores keep their material colour

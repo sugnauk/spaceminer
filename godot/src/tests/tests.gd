@@ -114,6 +114,7 @@ const GROUPS := {
 	"wreckers": "res://src/tests/tests_wreckers.gd",
 	"company": "res://src/tests/tests_company.gd",
 	"giants": "res://src/tests/tests_giants.gd",
+	"museum": "res://src/tests/tests_museum.gd",
 	"bighunt": "res://src/tests/tests_bighunt.gd",
 	"hollow": "res://src/tests/tests_hollow.gd",
 	"relay": "res://src/tests/tests_relay.gd",
