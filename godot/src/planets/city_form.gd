@@ -251,6 +251,7 @@ static func generate(site: Dictionary) -> Dictionary:
 	m.whole = true
 	m.district = ""
 	m.areas = ar
+	m.calm = true                    # kept clearer (city_wear.gd)
 	m.stops = {}
 	m.liquid = int(form.liquid)
 	if form.has("style"):
@@ -716,7 +717,7 @@ static func _quarters(m: Dictionary, deal, look: String, plots: Array, areas: Ar
 		var best: Array = []
 		for s in spots:
 			var far: float = (s[0] as Vector2).distance_to((s[0] as Vector2).clamp(r.position, r.end))
-			var v: float = float(s[1]) * 6.0 - far - (150.0 if s[1] < 4.0 else 0.0)      # too few houses for a high street
+			var v: float = float(s[1]) * 6.0 - far - 40.0 * maxf(0.0, 6.0 - s[1])      # too few houses for a high street
 			if (best.is_empty() or v > best[0]) and not deal.parts.any(func(o): return (o[0] as Vector2).distance_to(s[0]) < Houses.WIDE.x * 3.5):
 				best = [v, s[0]]
 		if best.is_empty():

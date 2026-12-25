@@ -125,6 +125,11 @@ func _ways():
 			if i >= 0:
 				stops.append(h.nav.at(i))
 		_add_way(stops)
+	if s.map.has("run_spots") and ways.all(func(w): return w.ledges.is_empty()):
+		for q: Vector2 in s.map.run_spots[0] + s.map.run_spots[1]:      # by way of any one spot, so long as there is a corner to cut
+			_add_way([h.nav.at(h.nav.near(q, 8))])
+			if not ways[-1].ledges.is_empty():
+				break
 
 func _add_way(stops: Array):
 	var tiles := PackedInt64Array()

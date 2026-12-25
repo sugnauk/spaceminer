@@ -66,6 +66,18 @@ func _to(room, p: Vector2):
 	room.bot.path = []
 	room.bot.goal = Vector2.INF
 
+## Eleven metres from the courier, on a side with nothing in between.
+func _beside(room):
+	var nav = room.street.nav
+	var p: Vector2 = room.street.job.run.p
+	for d in [Vector2(-130, 0), Vector2(130, 0), Vector2(0, 90), Vector2(0, -90)]:
+		var i: int = nav.near(p + d, 8)
+		if i < 0 or nav.length(nav.at(i), p) == INF:
+			continue
+		_to(room, nav.at(i))
+		if room.street.seen(p):
+			return
+
 func _run(room, secs: float, each: Callable) -> float:
 	var i := 0
 	while i * 0.05 < secs and not room.street.over:
@@ -132,10 +144,7 @@ func test_street_forms():
 		var job = room.street.job
 		var nav = room.street.nav
 		if ty == "chase":
-			for d in [Vector2(-130, 0), Vector2(130, 0), Vector2(0, 90), Vector2(0, -90)]:      # from a side with nothing in between
-				_to(room, nav.at(nav.near(job.run.p + d, 8)))
-				if room.street.seen(job.run.p):
-					break
+			_beside(room)
 			room._process(0.05)
 			ok(job.stage == "run" and job.total > 3500.0 and not job.ledges.is_empty(), "%s: a run of %d m to %s, %d drops" % [form, int(job.total / 12.0), str(job.RIDES[job.end_kind]), job.ledges.size()])
 		else:
@@ -208,7 +217,7 @@ func test_street_lowtown():
 		var room2 = _start("chase", "", at)
 		var job = room2.street.job
 		ok(room2.street.nav.length(job.run.p, job.end_p) < INF, "Lowtown: a runner has somewhere to go")
-		_to(room2, room2.street.nav.at(room2.street.nav.near(job.run.p + Vector2(-130, 0), 8)))
+		_beside(room2)
 		room2._process(0.05)
 		ok(job.stage == "run" and job.total > 3500.0, "Lowtown: and it is a proper run (%d m to %s)" % [int(job.total / 12.0), str(job.RIDES[job.end_kind])])
 
@@ -292,7 +301,7 @@ func test_chase():
 		var job = room.street.job
 		var cr := _paid()
 		ok(job.stage == "wait" and job.end_p != Vector2.ZERO, "the courier has a way out: %s" % job.end_kind)
-		_to(room, room.street.nav.at(room.street.nav.near(job.run.p + Vector2(-130, 0), 8)))
+		_beside(room)
 		var gap := [0.0, 9999.0]
 		var secs := _run(room, 200.0, func():
 			h._top_up(room)
@@ -312,7 +321,7 @@ func test_chase():
 	# a drop off a terrace lands you where it says
 	var room2 = _start("chase")
 	if room2 != null:
-		_to(room2, room2.street.nav.at(room2.street.nav.near(room2.street.job.run.p + Vector2(-130, 0), 8)))
+		_beside(room2)
 		room2._process(0.05)
 	if room2 != null and not room2.street.job.ledges.is_empty():
 		var l: Dictionary = room2.street.job.ledges[0]
@@ -431,7 +440,7 @@ func test_street_music():
 				room.interact()
 				job.wary = 0.8
 			"chase":
-				_to(room, room.street.nav.at(room.street.nav.near(job.run.p + Vector2(-130, 0), 8)))
+				_beside(room)
 			"witness":
 				_to(room, job.vip.p + Vector2(0, 12))
 				room._process(0.05)

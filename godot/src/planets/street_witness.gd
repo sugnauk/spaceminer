@@ -60,6 +60,11 @@ func start():
 			continue
 		# two ways that really differ, about as long as each other
 		var apart := _apart(a, b)
+		if apart < 220.0 and s.map.has("run_spots"):      # a city whose crowds don't lie across the way
+			b = h.nav.other(p, stop, a)
+			if b.is_empty() or h.Nav.measure(b, p) > h.Nav.measure(a, p) * 1.35:
+				continue
+			apart = _apart(a, b)
 		var v: float = h.Nav.measure(b, p) - 2.0 * apart
 		if h.Nav.measure(a, p) < 2600.0 or apart < 220.0:       # too short a walk for a job, or no choice in it
 			v += 1.0e5

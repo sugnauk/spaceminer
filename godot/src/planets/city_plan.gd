@@ -21,6 +21,10 @@ const WILD := 10
 const DOCKS := Vector2.ZERO          # PADS are measured from here
 const COUNTERS := Low.COUNTERS
 
+const HIGH_DEEP := 15                # rows a terrace needs for a high street
+const HIGH := [["vx_cd_stall", Vector2(66, 26)], ["vx_cd_stall_v2", Vector2(66, 26)], ["vx_cd_stall", Vector2(66, 26)], ["vx_city_foodcart", Vector2(44, 22)], ["vx_cd_steamer", Vector2(38, 26)], ["vx_city_stall", Vector2(40, 22)], ["vx_int_vending", Vector2(20, 12)]]      # what stands along one
+const GROUPS := {"market": 11, "port": 6, "show": 5}      # groups of street furniture out on the paving
+const GROUP := Vector2i(5, 3)                               # half of one, in tiles
 var W := Low.W
 var key: String
 var row: Dictionary
@@ -246,7 +250,7 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 		push_error("%s: %s" % [key, p])
 	var m := {"w": W, "h": H, "district": "", "joined": true, "whole": true, "biome": Gen.biome_of(site), "style": str(form.get("style", Gen.style_of(site))), "shops": bool(site.get("shops", false)),
 		"kind": "city", "beast": "", "form": fk, "own": int(site.get("seed", 1)), "liquid": int(form.liquid), "survivors": [], "boss_p": Vector2.ZERO,
-		"areas": [], "stops": {}, "roads": [], "lanes": [], "walls": [], "train_y": LINE * T, "focus_city": true, "plan": str(form.own), "food_gap": 34.0}
+		"areas": [], "stops": {}, "lanes": [], "walls": [], "train_y": LINE * T, "focus_city": true, "calm": true, "plan": str(form.own), "food_gap": 34.0}
 	for k in ["pads", "npc_zones", "props", "solids", "covers", "kiosks", "ore", "salvage", "lamps", "rooms", "foes", "crates", "npcs", "stamps", "shop_lamps", "shop_stands", "keepers", "displays", "daises", "globes", "fans", "beds", "keep", "streets", "giant_spots"]:
 		m[k] = []
 	m.land = Gen.biomes().of(site)
@@ -282,16 +286,18 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	_market(m, at, rng)
 	# street furniture, thick in the market, working gear on the apron
 	_yard(m, open)
+	_high_streets(m, at, open, rng)
 	m.ads = []
 	var hall: Rect2 = m.kiosks.filter(func(k): return k.kind == "sf_showroom")[0].room
 	load("res://src/planets/city_adverts.gd")._news(m, AREAS, _city().keep_clear(m))
 	var avoid: Array = _city().keep_clear(m) + [Rect2(Vector2(m.cargo.position) * T, Vector2(m.cargo.size) * T)]
+	var where := _gathered(m, open, avoid, rng)
 	for a in AREAS:
 		m.district = "" if a.d == "show" else str(a.d)
 		var r := Rect2(a.r)
 		for i in range({"market": 1500, "port": 900, "show": 600}[a.d]):
 			var p := r.position + Vector2(rng.randf(), rng.randf()) * r.size
-			if open[int(p.y) * W + int(p.x)] == 1:
+			if where[int(p.y) * W + int(p.x)] == 1:
 				_city()._fill_one(m, rng, avoid, p * T)
 	m.district = ""
 	m.showroom = Rect2i(hall.position / T, hall.size / T)
@@ -312,6 +318,109 @@ func generate(site: Dictionary, form: Dictionary, fk: String) -> Dictionary:
 	m.paving = load("res://src/planets/city_paving.gd").of(site)
 	load("res://src/planets/city_wear.gd").city(m, form, open, W, site)
 	return m
+
+## The market's lively streets. Angus: "Need a variety of areas. Busy high
+## streets with back alleys." So a city has one busy high street and a shorter
+## one on another level, where the most shops stand; the rest is ordinary
+## streets, and it is quiet behind the houses.
+func _high_streets(m: Dictionary, at: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
+	m.high = []                       # where they are (Rect2, world units), for the adverts
+	var used: Array = []
+	var r: Rect2i = AREAS.filter(func(a): return a.d == "market")[0].r
+	var feet: Array = []              # level -> column -> the first row of that terrace, -1 if it is too shallow for a street
+	for l in range(6):
+		var row_of := PackedInt32Array()
+		row_of.resize(W)
+		row_of.fill(-1)
+		for x in range(r.position.x + 3, r.end.x - 3):
+			var run := 0                  # rows of it so far
+			for y in range(13, H - 5):
+				var i := y * W + x
+				run = run + 1 if open[i] == 1 and int(m.lv[i]) == l and m.ramp[i] == 0 and absf(y - LINE) > 5.0 else 0
+				if run == HIGH_DEEP:
+					row_of[x] = y - HIGH_DEEP + 1
+					break
+		feet.append(row_of)
+	for n: int in [80, 44]:
+		var best: Array = []
+		for l in range(6):
+			if l in used:
+				continue
+			for x0 in range(r.position.x + 3, r.end.x - n - 3, 4):
+				var v := 0.0
+				for x in range(x0, x0 + n):
+					v += 1.0 if feet[l][x] >= 0 else 0.0
+				for s in at.shops:
+					var q: Vector2i = s[1]
+					if q.x >= x0 and q.x + 8 <= x0 + n and int(m.lv[(q.y + 7) * W + q.x + 4]) == l and feet[l][q.x + 4] >= 0 and absi(q.y - feet[l][q.x + 4]) < 6:
+						v += 14.0
+				if best.is_empty() or v > best[0]:
+					best = [v, l, x0]
+		if not best.is_empty() and best[0] > n * 0.4:
+			_high_street(m, feet[best[1]], best[2], n, at.shops.map(func(s): return s[1]), rng)
+			used.append(best[1])
+			var rows: Array = Array(feet[best[1]].slice(best[2], best[2] + n)).filter(func(y): return y >= 0)
+			m.high.append(Rect2(best[2] * T, rows.min() * T, n * T, (rows.max() - rows.min() + HIGH_DEEP) * T))
+
+## One of them: stalls down both sides, lanterns over them, and a walk between
+## that nothing stands in.
+func _high_street(m: Dictionary, foot: PackedInt32Array, x0: int, n: int, shops: Array, rng: RandomNumberGenerator):
+	for x in range(x0, x0 + n, 2):
+		if foot[x] >= 0:
+			m.keep.append(Rect2(x * T, (foot[x] + 6.0) * T, 2.0 * T, 4.5 * T))
+	var even := func(a: int, b: int) -> bool:       # one stretch of street, not two with water or a stair between
+		return range(a, b).all(func(x): return foot[x] >= 0 and absi(foot[x] - foot[a]) < 5)
+	var span := int(Depth.SPAN)
+	for x in range(x0, x0 + n - span, span + 2):      # string by string, so that they climb with the street
+		for y in [5.4, 11.2]:
+			if shops.any(func(q): return q.x < x + span + 2 and q.x + 9 > x and foot[x] + y > q.y - 1 and foot[x] + y < q.y + 9.5):
+				continue                 # never before a shop front
+			if even.call(x, x + span + 1):
+				Depth.lights(m, x, x + span + 0.2, foot[x] + y, x / (span + 2))
+	for side in 2:
+		var k := 0
+		var x := float(x0) + 1.0 + side
+		while x < x0 + n - 1:
+			var f: int = foot[int(x)]
+			k += 1
+			if f >= 0 and k % 5 != 0:        # a gap to walk through after every fourth
+				var p := Vector2(x, f + (3.4 if side == 0 else 13.0))
+				var e: Array = HIGH[rng.randi() % HIGH.size()]
+				if _clear(m, p, e[1]):
+					_prop(m, e[0], p, e[1])
+					m.lamps.append((p + Vector2(0, 1)) * T)
+			x += 3.5
+	for x in range(x0 + 1, x0 + n - 5, 5):
+		if even.call(x, x + 5):
+			_city()._crowd(m, Rect2(x * T, (foot[x + 2] + 6.6) * T, 4.5 * T, 3.2 * T), 5, rng)
+
+## Where street furniture may stand (1), so there is always a clear way through
+## and squares stay open. Angus: "Some of the cities feel too crowded". It
+## gathers at the foot of some stretches of wall and house, and in a few
+## small groups out on the paving.
+func _gathered(m: Dictionary, open: PackedByteArray, avoid: Array, rng: RandomNumberGenerator) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(W * H)
+	for y in range(13, H - 5):
+		for x in range(3, W - 3):
+			var i := y * W + x
+			if open[i] == 1 and (m.block[i - W] == 1 or m.block[i - 2 * W] == 1 or m.block[i - 3 * W] == 1) and hash(Vector2i(x / 16, y / 12)) % 5 < 2:
+				out[i] = 1
+	for a in AREAS:
+		var r: Rect2i = a.r
+		var spots: Array = []
+		for k in range(600):
+			if spots.size() == GROUPS[a.d]:
+				break
+			var c := Vector2i(r.position.x + 8 + rng.randi() % (r.size.x - 16), 20 + rng.randi() % (H - 34))
+			var box := Rect2(Vector2(c - GROUP) * T, Vector2(GROUP * 2) * T)
+			if spots.any(func(q): return (Vector2(q - c) * Vector2(1.0, 1.4)).length() < 38.0) or avoid.any(func(q): return (q as Rect2).intersects(box)) or not _level_ground(m, open, Rect2i(c - GROUP, GROUP * 2)):
+				continue
+			spots.append(c)
+			for y in range(c.y - GROUP.y, c.y + GROUP.y):
+				for x in range(c.x - GROUP.x, c.x + GROUP.x):
+					out[y * W + x] = 1
+	return out
 
 ## Where freight is loaded (city_day.gd): level, empty ground as near your ship as there is.
 func _yard(m: Dictionary, open: PackedByteArray):
@@ -356,7 +465,7 @@ func wealth(m: Dictionary, t: Vector2i) -> float:
 			return 0.6 if m.kiosks.any(func(k): return (k.p / T).distance_to(Vector2(t)) < 12.0) else 0.25
 		"show":
 			return 0.92 if l >= int(row.lvl) else 0.6
-	if m.surf[i] == Gen.SURF_PATH:
+	if m.surf[i] == Gen.SURF_PATH or row.get("alleys", []).any(func(r): return Rect2i(r[0], r[1], r[2], r[3]).has_point(t)):
 		return 0.16
 	return [0.22, 0.34, 0.46, 0.55, 0.62, 0.74][clampi(l, 0, 5)]
 
@@ -444,8 +553,6 @@ func _line(m: Dictionary):
 			if row.stops.all(func(s): return absf(s - x) > 18.0) and m.block[int(r) * W + int(x)] == 0:
 				_city()._post(m, Vector2(x, r) * T)
 		x += 9.0
-	for i in range(2):                       # freight along it, between the stops
-		m.roads.append({"y": (low_row - 1.4) * T, "x0": (float(row.stops[i]) + 22.0) * T, "x1": (float(row.stops[i + 1]) - 22.0) * T, "trucks": true})
 
 # --------------------------------------------------------------- by district
 
@@ -538,7 +645,7 @@ func _market(m: Dictionary, at: Dictionary, rng: RandomNumberGenerator):
 	for y in range(13, H - 6):                # a lit post along every brink and bank
 		for x in range(r.position.x, r.end.x):
 			var i := y * W + x
-			if (x * 7 + y * 3) % 9 != 0 or m.block[i] != 0 or m.ramp[i] != 0 or absf(y - LINE) < 8.0:
+			if (x * 7 + y * 3) % 17 != 0 or m.block[i] != 0 or m.ramp[i] != 0 or absf(y - LINE) < 8.0:
 				continue
 			var below := i + W
 			if (int(m.lv[below]) < int(m.lv[i]) or int(m.surf[below]) == RIVER) and m.ramp[below] == 0 and not Depth.near_stair(m, x, y, 1):
@@ -547,13 +654,13 @@ func _market(m: Dictionary, at: Dictionary, rng: RandomNumberGenerator):
 	var stalls: Array = []
 	for i in range(at.shops.size()):          # strings of lights over the walk before every other shop
 		var q: Vector2i = at.shops[i][1]
-		if i % 2 == 0 and _clear(m, Vector2(q) + Vector2(4.0, 7.6), Vector2(20, 14)) and m.block[(q.y + 7) * W + q.x - 5] == 0 and m.block[(q.y + 7) * W + q.x + 13] == 0:
-			Depth.lights(m, q.x - 5.5, q.x + 13.5, q.y + 7.7, i)
+		if i % 2 == 0 and _clear(m, Vector2(q) + Vector2(4.0, 9.0), Vector2(20, 14)) and m.block[(q.y + 9) * W + q.x - 5] == 0 and m.block[(q.y + 9) * W + q.x + 13] == 0:
+			Depth.lights(m, q.x - 5.5, q.x + 13.5, q.y + 9.3, i)     # low enough to leave the shop's name in view
 	for s in at.shops:
 		for dx in [-3.5, 11.5]:
 			stalls.append([s[1].x + dx, s[1].y + 6.5])
 	for s in stalls.filter(func(q): return _clear(m, Vector2(q[0], q[1]), Vector2(66, 26))):
-		if rng.randf() < 0.7:
+		if rng.randf() < 0.4:
 			Depth.stalls(m, rng, [s])
 
 ## The city's landmark, where its row says; housing keeps clear of it.
@@ -623,7 +730,7 @@ func _people(m: Dictionary, open: PackedByteArray, rng: RandomNumberGenerator):
 			if m.block[(low_row - 3) * W + clampi(int(x), 0, W - 1)] == 0 and m.block[(low_row - 3) * W + clampi(int(x) + 24, 0, W - 1)] == 0:
 				_city()._crowd(m, Rect2(x * T, (low_row - 5) * T, 24.0 * T, 4.0 * T), 5, rng)
 	for a in AREAS:
-		var left: int = {"market": 34, "port": 22, "show": 22}[a.d]
+		var left: int = {"market": 18, "port": 16, "show": 13}[a.d]
 		var r: Rect2i = a.r
 		for k in range(5000):
 			if left == 0:

@@ -114,7 +114,7 @@ func test_advert_city():
 	var n := {}
 	for a in m.ads:
 		n[a.kind] = int(n.get(a.kind, 0)) + 1
-	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 12 and int(n.get("poster", 0)) in range(3, 30), "a city has its paint and paper %s" % str(n))
+	ok(int(n.get("news", 0)) == 2 and int(n.get("tag", 0)) > 12 and int(n.get("poster", 0)) in range(3, 40), "a city has its paint and paper %s" % str(n))
 	var sold: int = int(n.get("art", 0)) + int(n.get("board", 0)) + int(n.get("show", 0))
 	ok(sold in range(8, 46), "and only a few adverts (%d)" % sold)
 	var wrong := 0
