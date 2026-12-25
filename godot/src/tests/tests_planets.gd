@@ -321,6 +321,7 @@ func test_city_hall():
 	for si in range(3):
 		g.progress.open_system(si)
 	g.S.unlocked = maxi(int(g.S.unlocked), fh + 1)
+	g.S.credits = 5000.0     # the landing fee
 	g.travel(fh)
 	g.landing.choose("city_forgeheart")
 	var sc = g.sites.scene()
