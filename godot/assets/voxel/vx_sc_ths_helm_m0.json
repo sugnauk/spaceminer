@@ -1,0 +1,12 @@
+{
+ "name": "vx_sc_ths_helm_m0",
+ "voxel": 1.5,
+ "w": 28,
+ "h": 10,
+ "pad": 1,
+ "depth": 14,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

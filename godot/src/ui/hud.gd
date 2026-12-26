@@ -59,6 +59,8 @@ var gauge_icons := {}             # v0.202: cargo / fuel / drive icons on the st
 var prison_seen := false        # the prison card opened itself once this stay
 var comms_open := ""            # "fence" while the black market panel is up
 var style_now := ""
+var pod_box
+var pod_call: Button
 var drive_box                   # Kit.Card: out of drive fuel with no way to buy it (fuel.gd 4.5)
 var drive_burn: Button
 var drive_call: Button
@@ -291,12 +293,6 @@ func _build_right():
 	ui.hud_sub = ui.lbl("", 8, ui.C_DIM)
 	ui.hud_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	gv.add_child(ui.hud_sub)
-	# corporation level now lives in the Wristlink's Home; kept hidden for callers
-	ui.corp_lbl = ui.lbl("", 8, Color("#8fd8ff"))
-	ui.corp_bar = ui.bar(90, 6, ui.C_CYAN)
-	ui.corp_row = ui.hbox([ui.corp_lbl, ui.corp_bar])
-	ui.corp_row.hide()
-	gv.add_child(ui.corp_row)
 	ui.minimap = ui.Minimap.new(g)
 	right.add_child(ui.minimap)
 	radar_lbl = Kit.PromptItem.new(ui, "M", "LOCAL", func(): ui.toggle("win_map"))
@@ -447,6 +443,16 @@ func _build_cards():
 	dc.position.y += 90.0
 	ui.root.add_child(dc)
 	dc.hide()
+	# in an escape pod (escape_pod.gd): over the pod, clear of it
+	var ec := Kit.Card.new(ui, "danger", 420.0)
+	pod_box = ec
+	ec.set_text("SHIP LOST", "ESCAPE POD", "")
+	pod_call = ec.add_button("Call for rescue", func(): g.epod.call_rescue(), true)
+	ec.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	ec.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	ec.position.y += 90.0
+	ui.root.add_child(ec)
+	ec.hide()
 	var cl := Kit.Card.new(ui, "danger", 460.0)
 	ui.claim_box = cl
 	cl.set_text("INSURANCE CLAIM", "SHIP DESTROYED", "")
@@ -464,13 +470,8 @@ func _build_cards():
 	ui.prison_lbl = pc.body
 	var rest_b: Button = pc.add_button("Rest in cell", func(): g.law.set_rest(not bool(g.law.st().prison.get("rest", false))), false,
 		"Sit out your time: the sentence runs %d times faster, but you earn no merits." % int(g.law.REST_SPEED))
-	var kit_b: Button = pc.add_button("Trade %d merits for a charge" % g.law.KIT_MERITS, func(): g.law.trade_kit(), false,
-		"Another inmate sells you a cutting charge. The merits stop counting toward your release.")
-	ui.prison_btn = pc.add_button("Break out", func(): g.law.try_escape(); close_prison(), true,
-		"Blow the yard fence with your cutting charge and fly for the marked exit before the guards stop you. Caught: a longer sentence.")
 	pc.add_button("Close", func(): close_prison(), false, "Fold this card away (the comms key brings it back)")
 	pc.set_meta("rest", rest_b)
-	pc.set_meta("kit", kit_b)
 	_centre(pc, 40.0)
 	ui.root.add_child(pc)
 	pc.hide()
@@ -617,7 +618,7 @@ func update_tracker():
 	var glines: Array = []
 	if gl != null and gl.has_method("faction_lines") and not tut:
 		glines.append_array(gl.faction_lines())
-	if gl != null and gl.has_method("tracker_lines"):
+	if gl != null and gl.has_method("tracker_lines") and g.opening.page_lock("goals") == "":
 		glines.append_array(gl.tracker_lines())
 	if not glines.is_empty():
 		for e in glines:
@@ -627,10 +628,6 @@ func update_tracker():
 			if v == "" and e.has("progress"):
 				v = "%d%%" % int(float(e.progress) * 100.0)
 			rows.append([e.get("color", ui.C_CYAN), str(e.get("text", "")), v, "", float(e.get("progress", -1.0))])
-	if gl != null and gl.has_method("corp_level"):
-		var cl: Dictionary = gl.corp_level()
-		ui.corp_lbl.text = "CORP LV %d" % int(cl.get("level", 1))
-		ui.corp_bar.value = float(cl.get("frac", 0.0))
 	for o in jobs.slice(1):
 		if rows.size() >= 2:
 			break
@@ -800,9 +797,17 @@ func refresh_hud():
 			ui.modal.hide()
 		if not ui.modal.visible:
 			comms_open = ""
-	ui.claim_box.visible = claim and not title_up and not g.battle.pod_on()     # the pod has its own label
+	ui.claim_box.visible = claim and not title_up and not g.battle.pod_on() and not g.epod.on()     # a pod has its own label
+	pod_box.visible = g.epod.on() and not title_up and not g.epod.pod.held
+	weapon.visible = not g.touch and not g.epod.on()
+	if g.epod.on():
+		var pod_t: Array = g.epod.card()
+		_put(pod_box.body, str(pod_t[1]))
+		pod_box.body.show()
+		pod_call.visible = str(pod_t[2]) != ""
+		pod_call.text = str(pod_t[2])
 	if claim:
-		_put(ui.claim_lbl, "Your cargo is lost. You woke in the med bay at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
+		_put(ui.claim_lbl, "Your cargo is lost. You are at %s.\nYour next ship is prepped in %d s." % [str(g.db.planets[int(S.current)].name), int(float(S.get("relaunch", 0.0)))])
 		ui.claim_lbl.show()
 		ui.claim_btn.text = "Expedite claim: %s CR" % g.fmt(pl.expedite_fee())
 	var fu: float = g.fuel.frac()
@@ -925,20 +930,24 @@ func _weapon_block():
 			guns += ("  ·  " if guns != "" else "") + "RAIL %d%%" % int(sg.charge_frac() * 100.0)
 	var mm: int = pl.missiles_max()
 	var locking: bool = pl.lock_id >= 0
-	tiles.append({"icon": "missile", "col": Style.ACCENT, "name": "LOCKED" if locking and pl.locked() else "MISSILE", "key": key("missile") if keys else "",
-		"count": "%d/%d" % [int(s.missiles), mm], "bar": float(s.missiles) / float(maxi(1, mm)), "warn": int(s.missiles) <= 0 and mm > 0,
-		"hot": locking and pl.locked()})
+	var armed: bool = g.first_ship.has("guns")
+	if armed:
+		tiles.append({"icon": "missile", "col": Style.ACCENT, "name": "LOCKED" if locking and pl.locked() else "MISSILE", "key": key("missile") if keys else "",
+			"count": "%d/%d" % [int(s.missiles), mm], "bar": float(s.missiles) / float(maxi(1, mm)), "warn": int(s.missiles) <= 0 and mm > 0,
+			"hot": locking and pl.locked()})
 	var fm: int = pl.flares_max()
-	tiles.append({"icon": "flare", "col": Style.GOLD, "name": "FLARES", "key": key("flares") if keys else "",
-		"count": "%d/%d" % [int(s.flares), fm], "bar": float(s.flares) / float(maxi(1, fm)), "warn": int(s.flares) <= 0 and fm > 0,
-		"hot": pl.m_tgt.has(-1) and int(s.flares) > 0})
+	if armed:
+		tiles.append({"icon": "flare", "col": Style.GOLD, "name": "FLARES", "key": key("flares") if keys else "",
+			"count": "%d/%d" % [int(s.flares), fm], "bar": float(s.flares) / float(maxi(1, fm)), "warn": int(s.flares) <= 0 and fm > 0,
+			"hot": pl.m_tgt.has(-1) and int(s.flares) > 0})
+	weapon.visible = not g.touch and not tiles.is_empty()      # a first ship starts with nothing to hold a trigger for
 	for i in range(wpn_tiles.size()):
 		var t: Kit.IconTile = wpn_tiles[i]
 		t.visible = i < tiles.size()
 		if t.visible:
 			t.set_state(tiles[i])
 	var aim := "Aim: %s%s" % [pl.aim_name(), (" [%s]" % key("sub_aim")) if key("sub_aim") != "" and not g.touch else ""]
-	_put(wpn_name, mn + ("  ·  " + special if special != "" else "") + "  ·  " + aim)
+	_put(wpn_name, mn if not armed else mn + ("  ·  " + special if special != "" else "") + "  ·  " + aim)
 	var lock := ""
 	if locking:
 		lock = "LOCKED" if pl.locked() else "locking"
@@ -984,6 +993,8 @@ func _prompt_line():
 ## trigger, unload and return. Keys with no binding drop out.
 func context_prompts() -> Array:
 	var out: Array = []
+	if g.epod.on():
+		return out           # nothing aboard a pod but its beacon (interact.gd)
 	var pl = g.get("pilot")
 	var fight: bool = pl != null and pl.engaged()
 	if fight:
@@ -1050,23 +1061,19 @@ func _fill_prison():
 	var pr: Dictionary = g.law.st().prison
 	var lw = g.law
 	var rest_b: Button = ui.prison_box.get_meta("rest")
-	var kit_b: Button = ui.prison_box.get_meta("kit")
 	var t := ""
 	if lw.breaking():
 		t = "BREAKOUT! Reach the marked exit: %d s left, %d m to go.\nGet shot down or run out of time and the sentence grows by half." % [int(pr.brk.t), int((S.player as Vector2).distance_to(pr.brk.to))]
 	elif pr.get("rest", false):
 		t = "%d:%02d left. Resting in your cell: time runs %d times faster.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.REST_SPEED), int(pr.get("merits", 0))]
 	else:
-		t = "%d:%02d left. You serve on foot in the cell block: drill the tunnels, every ore is a merit (-%ds).\nMerits so far: %d%s" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0)), "  ·  you have a cutting charge" if pr.get("kit", false) else ""]
+		t = "%d:%02d left. You serve on foot: mop, wash or carry trays, every merit is %d s off.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0))]
 	_put(ui.prison_lbl, t)
 	ui.prison_lbl.show()
-	ui.prison_btn.visible = pr.get("kit", false) and not lw.breaking()
 	rest_b.visible = not lw.breaking()
 	var rt: String = "Back to the yard work" if pr.get("rest", false) else "Rest in cell"
 	if rest_b.text != rt:
 		rest_b.text = rt
-	kit_b.visible = not lw.breaking() and not pr.get("kit", false)
-	kit_b.disabled = lw.kit_lock() != ""
 
 ## The black market comms panel (in ui.modal, so a pad can drive it and
 ## Esc / B closes it): fence contraband, fit a shielded compartment.

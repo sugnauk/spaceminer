@@ -17,6 +17,7 @@ extends Node
 
 const BAKE_INC := "res://shaders/planet_hd_bake.gdshaderinc"
 const SHADER := preload("res://shaders/planet_hd.gdshader")
+const Packed := preload("res://src/art/packed_tex.gd")
 const P = preload("res://src/galaxy/planet_palettes.gd")
 
 ## Atlas texels per cube face edge (the atlas is 3F x 2F per layer).
@@ -197,8 +198,32 @@ static func pose_for(seed_v: int) -> Basis:
 	var turned := Basis(x, z.cross(x), z).transposed()
 	return Basis(Vector3(0, 0, 1), float(seed_v % 89) / 89.0 * TAU) * turned
 
+var last := {}              # what it shows, for after a rest
+var resting := false
+
+## A phone on foot: let the pictures go, and bake them again on the way back.
+func rest(on: bool):
+	if on == resting or (on and not Packed.lean()):
+		return
+	resting = on
+	if not on:
+		if not last.is_empty():
+			show_planet(last)
+		return
+	key = ""
+	gen += 1
+	textures = []
+	material.set_shader_parameter("ready", 0.0)
+	for k in ["surf", "nrm", "misc", "hmax"]:
+		material.set_shader_parameter(k, null)
+	if bake_vp != null:
+		bake_vp.size = Vector2i(2, 2)
+
 ## Point the material at this planet and bake its atlases if they changed.
 func show_planet(d: Dictionary):
+	last = d
+	if resting:
+		return
 	var m := material
 	for k in ["kind", "hi", "cloud", "rim", "cloud_amt", "spin", "atmo", "base_lights", "pose", "turning"]:
 		m.set_shader_parameter(k, d[k])

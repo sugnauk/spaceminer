@@ -594,6 +594,8 @@ func _goal() -> Vector2:
 			return ob.p
 		"rescue":
 			return room.exit_p if room.crew.following else room.crew.p
+		"rob":
+			return room.SiteRob.bot(room, p)
 		"raid":
 			# v0.56: the nearest charge still to plant, kept until it's set
 			# (two at the same distance would have it turning back and forth)
@@ -782,6 +784,8 @@ func _think(dt: float):
 				want = (room.mission.has("last") or "way_out" in room) and not bool(room.near.q.get("on", false))
 			"read":
 				want = true
+			"cargo":
+				want = str(ob.kind) == "rob" and room.near.cg.has("stash") and not room.near.cg.tagged and not bool(ob.done) and room.tag_room(room.near.cg) > 0
 			"use":
 				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":

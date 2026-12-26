@@ -132,7 +132,7 @@ jobs:
         name: ${{ fromJSON(inputs.exports) }}
     env:
       PRESET: ${{ matrix.name == 'Windows' && 'Windows Desktop' || matrix.name }}
-      FILE: ${{ matrix.name == 'Web' && 'web/index.html' || matrix.name == 'Linux' && 'linux/GalaxyAtLarge.x86_64' || 'windows/GalaxyAtLarge.exe' }}
+      FILE: ${{ matrix.name == 'Web' && 'web/index.html' || matrix.name == 'Linux' && 'linux/InterstellarContractor.x86_64' || 'windows/InterstellarContractor.exe' }}
     steps:
       - uses: actions/checkout@v4
         with: *sparse
@@ -158,7 +158,7 @@ jobs:
           touch godot/build/web/.nojekyll
       - uses: actions/upload-artifact@v4
         with:
-          name: GalaxyAtLarge-Godot-${{ matrix.name }}
+          name: InterstellarContractor-Godot-${{ matrix.name }}
           path: godot/build/${{ matrix.name == 'Web' && 'web' || matrix.name == 'Linux' && 'linux' || 'windows' }}/
           if-no-files-found: error
 

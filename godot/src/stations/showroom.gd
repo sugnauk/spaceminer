@@ -68,7 +68,10 @@ const V := 1.5
 const BAYS := [-10.5, 0.0, 10.5]
 const RACK_LIFT := 3.0
 const CASE_BED := 8.0
-const COUNTER_BED := 6.0
+const COUNTER_BED := 9.0
+## Centre of each barrier beside a counter, out from its middle (shop_depth.py
+## build_bar, 45 voxels long: from the counter's end to the shop's wall).
+const BAR_X := 59.25
 const MANNEQUIN_LIFT := 3.0
 ## Shops laid out here, and the bases this file draws.
 const SHOPS := ["guns", "armour"]
@@ -83,7 +86,7 @@ const FOOD_BED := 8.0
 const FITTED := ["contracts", "barber", "threads", "cafe", "noodles", "grill", "bar"]
 const KITCHENS := {"noodles": "noodles", "grill": "grill", "cafe": "cafe", "bar": "bar"}
 ## Kept in step with shops.py: where dishes lie on the food counter.
-const DELI_BED := 7.0
+const DELI_BED := 10.0
 const DELI_BAYS := [-26.0, -11.0, 4.0, 19.0]
 const DELI_TILL := 33.0
 ## Stage 4c fittings: base -> [model under the item, its bed (voxels up),
@@ -145,6 +148,10 @@ static func _counter(room, z: int, model: String, ly: float) -> Vector2:
 	# close the gaps beside the counter so nobody walks round behind it
 	room.solids.append(Rect2(r.position.x, till.y - 9.0, till.x - 26.0 - r.position.x, 18.0))
 	room.solids.append(Rect2(till.x + 26.0, till.y - 9.0, r.end.x - till.x - 26.0, 18.0))
+	# and it shows: a barrier as high as the counter across each gap
+	for k in [-1.0, 1.0]:
+		var bp := till + Vector2(k * BAR_X, 0)
+		room.add_prop("vx_sd_bar", bp, room.HALL_SLOT, 0.0, Vector2.ZERO, room.shop_z(z), bp.y)
 	var q := {"slots": [], "occ": [], "face": -PI * 0.5, "lane": 0, "zone": z}
 	for k in range(3):
 		q.slots.append(till + Vector2(0.8 * room.T, 17.0 + 13.0 * k))

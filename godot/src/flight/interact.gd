@@ -61,7 +61,10 @@ func current() -> Dictionary:
 func _find() -> Dictionary:
 	if _blocked():
 		return {}
-	var o: Dictionary = g.finale.prompt() if g.get("finale") != null else {}
+	var o: Dictionary = g.epod.prompt()
+	if g.epod.on():
+		return o
+	o = g.finale.prompt() if g.get("finale") != null else {}
 	if o.is_empty():
 		o = g.wfinale.prompt()
 	if o.is_empty():

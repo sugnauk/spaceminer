@@ -128,6 +128,8 @@ const NOSES := {
 		"lights": [[0.0, -0.5, 2.2, SKY, 1.1], [0.0, -1.3, 1.6, WARM, 0.6], [0.0, 0.7, 1.9, SKY, 0.8]]},
 	"halyard": {"front": -2.0, "w": [2.0, 2.0], "glass": true, "sides": false,
 		"lights": [[0.0, -0.5, 2.2, WARM, 1.1], [0.0, -1.3, 1.6, LAMP, 0.6], [0.0, 0.7, 1.9, WARM, 0.8]]},
+	"cruiser": {"front": -2.0, "w": [2.0, 2.0], "glass": true, "sides": false,
+		"lights": [[0.0, -0.5, 2.2, SKY, 1.1], [0.0, -1.3, 1.6, LAMP, 0.6], [0.0, 0.7, 1.9, LAMP, 0.8]]},
 	"petrel": {"front": -2.0, "w": [2.0, 2.0], "glass": true, "sides": false,
 		"lights": [[0.0, -0.5, 2.2, LAMP, 1.1], [0.0, -1.3, 1.6, WARM, 0.6], [0.0, 0.7, 1.9, LAMP, 0.8]]},
 	"tern": {"front": -2.0, "w": [2.0, 2.0], "glass": true, "sides": false,

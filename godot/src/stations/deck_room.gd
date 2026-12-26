@@ -435,6 +435,7 @@ func _bake_piece(k: Vector2i, r: Rect2):
 	var f := fl
 	var b = Voxel.Baked.new(vox, r, func(v): draw_statics_chunk(v, f, r))
 	b.calm = true
+	b.thin = true
 	var sd := Node2D.new()
 	sd.draw.connect(func(): depth.draw_fixed(sd, f, r))
 	b.holder.add_child(sd)

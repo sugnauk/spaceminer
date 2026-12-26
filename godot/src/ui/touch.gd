@@ -73,7 +73,8 @@ func buttons() -> Array:
 	elif fight or not g.ship.can_mine():
 		trig.label = "FIRE"
 		trig.icon = "combat"
-	Pad.trigger(list, trig, size)
+	if g.ship.can_mine() or g.first_ship.has("guns"):
+		Pad.trigger(list, trig, size)
 	Pad.place(list, {"id": "boost", "label": "BOOST", "icon": "boost", "hold": true}, size, 0)
 	var ab: Array = g.abilities.hud_slots() if g.get("abilities") != null else []
 	for i in range(ab.size()):
@@ -87,7 +88,8 @@ func buttons() -> Array:
 		Pad.place(list, {"id": "missile", "label": "MISSILE", "icon": "missile", "count": int(g.pilot.st().missiles), "dim": int(g.pilot.st().missiles) <= 0}, size, 3)
 		Pad.place(list, {"id": "flares", "label": "FLARES", "icon": "flare", "count": int(g.pilot.st().flares), "dim": int(g.pilot.st().flares) <= 0}, size, 4)
 	else:
-		Pad.place(list, {"id": "ping", "label": "SCAN", "icon": "scan"}, size, 3)
+		if g.first_ship.has("scan"):
+			Pad.place(list, {"id": "ping", "label": "SCAN", "icon": "scan"}, size, 3)
 		var load: int = g.total(g.S.cargo)
 		if load > 0:
 			Pad.place(list, {"id": "unload", "label": "UNLOAD", "icon": "crate", "hold": true}, size, 4)

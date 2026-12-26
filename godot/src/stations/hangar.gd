@@ -229,6 +229,7 @@ func setup(game, o := {}):
 	relight()
 	floor_layer = Voxel.Baked.new(vox, Rect2(-40, -90, W * T + 80, H * T + 130), draw_statics)
 	floor_layer.calm = true
+	floor_layer.thin = true
 	floor_layer.tune = func(m): cabin.apply(m, float(vox.material.get_meta("interior_k", 1.0)))
 	world.add_child(floor_layer)
 	if depth != null:
@@ -238,6 +239,7 @@ func setup(game, o := {}):
 				south.draw_floor(v))
 		hull_layer.tune = floor_layer.tune
 		hull_layer.calm = true
+		hull_layer.thin = true
 		world.add_child(hull_layer)
 		depth.add_layers(world)
 	world.add_child(vox)
@@ -798,6 +800,9 @@ func call_in(tr: Dictionary):
 	var b := int(tr.bay)
 	tr.model = traffic_model(b)
 	tr.erase("guest")
+	tr.erase("captain")
+	if not home and not aboard and _captain_in(tr):
+		return
 	if home or g == null or g.get("auctions") == null or g.S.is_empty() or traffic.any(func(o): return o.has("guest")):
 		return
 	var want := str(bays[b].cls)
@@ -812,6 +817,22 @@ func call_in(tr: Dictionary):
 	vox.lots.erase(GUEST_SLOT)
 	if str(who.paint) != "":
 		Refit.coat(vox, GUEST_SLOT, Refit.paint_def(str(who.paint)), int(who.hull))
+
+## A captain docked here (galaxy/captains.gd) whose ship fits the bay: theirs
+## is the ship you see, about every other time.
+func _captain_in(tr: Dictionary) -> bool:
+	if g == null or g.get("captains") == null or g.S.is_empty() or vox == null or rng.randf() < 0.45:
+		return false
+	var b := int(tr.bay)
+	var want := str(bays[b].cls)
+	for i in g.captains.docked_at(int(g.S.current)):
+		var m: String = g.captains.model(i)
+		if traffic.any(func(o): return int(o.get("captain", -1)) == i) or key_cls(m.trim_prefix("vx_ship_")) != want or not vox.has_sprite(m) or not Sizes.fits(bays[b], BAY_D, hull_dims(m), want):
+			continue
+		tr["captain"] = i
+		tr.model = m
+		return true
+	return false
 
 func coat_of(tr: Dictionary) -> Color:
 	return tint(GUEST_SLOT) if tr.has("guest") and str(tr.guest.paint) != "" else Color(0, 0, 0, 1)
@@ -1178,7 +1199,9 @@ func step_cut(dt: float):
 		var people: Array = [player.p] + comers
 		if mates != null:
 			people.append_array(mates.folk.map(func(b): return b.p))
-		ship.way.step(dt, comers, people, not aboard, g.smoke, g.audio.ship.ramp.bind(ship.maker))
+		ship.way.step(dt, comers, people, not aboard, g.smoke, g.audio.ship.ramp.bind(ship.maker), func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.moves.still = bool(g.settings.get("motion", false))
+		ship.moves.step(dt, people, aboard, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var open: bool = arrive < 0.0 and launch < 0.0 and (aboard or in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy()))
 	cut.step(dt, open)
 
@@ -1205,6 +1228,8 @@ func walk(dt: float):
 	var p: Vector2 = player.p
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = dir * SPEED * float(spec.pace) * dt * (repair.pace() if repair != null else 1.0)
+	if ship != null and ship.way != null:
+		step = ship.way.lead(p, step, 6.0)
 	if not stopped(p + Vector2(step.x, 0), 6.0):
 		p.x += step.x
 	if not stopped(p + Vector2(0, step.y), 6.0):
@@ -1275,6 +1300,8 @@ func step_traffic(tr: Dictionary, dt: float):
 			if tr.k >= 1.0:
 				if tr.state == "landing":
 					ops.landed(tr)
+				elif not home and not aboard and g != null and g.get("traffic") != null:
+					g.traffic.departures.gone(tr, ops.ship_name(tr))      # it's out there when you launch
 				tr.state = "parked" if tr.state == "landing" else "empty"
 				tr.wait = rng.randf_range(20.0, 60.0)
 				if door != null:
@@ -1420,6 +1447,15 @@ func floor_area() -> String:
 	if ship != null and (aboard or home or ship.on_deck(player.p)):
 		return "ship:%d" % int(g.S.hull_id)
 	return "bay" if not aboard and not home else ""
+
+## Put a panel up (the tutorial's cards: guided_start.gd).
+func open_modal(m):
+	if modal != null:
+		modal.queue_free()
+	modal = m
+	add_child(m)
+	g.audio.play("panel", Vector2.ZERO, -4.0)
+	m.closed.connect(func(): modal = null)
 
 ## v0.158 the bay services terminal (hangar_ops.gd): your ship's state, the
 ## deck board, and the ground crew sent out to repair, rearm and refuel.
@@ -2205,6 +2241,8 @@ class Hud extends Control:
 			for tr in room.traffic:
 				if int(tr.bay) == b and tr.has("guest") and str(tr.state) in ["parked", "boarding"]:
 					draw_string(font, sp + Vector2(-30, 18), str(tr.guest.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffd36a"))
+				elif int(tr.bay) == b and tr.has("captain") and str(tr.state) in ["parked", "boarding"]:
+					draw_string(font, sp + Vector2(-30, 18), str(room.g.captains.who(int(tr.captain)).ship), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#8fd8ff"))
 		if room.external:
 			var ap: Vector2 = room.to_screen(Vector2(room.W * 0.5 * room.T, (room.lobby_y + 0.4) * room.T), 30.0)
 			draw_string(font, ap + Vector2(-60, -10), "DOCKING ARM A", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#ffb347"))

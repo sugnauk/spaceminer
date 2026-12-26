@@ -222,7 +222,7 @@ func test_page_stage():
 		var two: Array = g.ui.get_meta("page_stages")
 		ok(two[0].items.size() + two[1].items.size() > 0, "%s shows models" % p)
 		if p == "ships":
-			ok(two[0].items.size() == g.db.data.HULLS.size(), "every ship on the market has its model")
+			ok(two[0].items.size() == range(g.db.data.HULLS.size()).filter(func(i): return g.purchases.listed(i)).size(), "every ship on the market has its model")
 	# ships in different paint keep their own colours side by side
 	g.S.hull_owned = [0, 1]
 	g.S.paint = {"0": "warcrimson", "1": "glacier"}

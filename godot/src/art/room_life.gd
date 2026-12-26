@@ -233,7 +233,7 @@ static var _tail: RegEx
 ## does what the plain model does.
 static func find(name: String) -> Array:
 	if _tail == null:
-		_tail = RegEx.create_from_string("(_v[0-9]+|_w[0-9]|_[0-9]|_white|_gilt|_dark|_hive|_clan|_den)+$")
+		_tail = RegEx.create_from_string("(_v[0-9]+|_w[0-9]|_[0-9]|_bare|_white|_gilt|_dark|_hive|_clan|_den)+$")
 	var r = table().get(name)
 	if r == null:
 		r = table().get(_tail.sub(name, ""))

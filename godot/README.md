@@ -1,4 +1,4 @@
-# Galaxy at Large (Godot 4.8)
+# Interstellar Contractor (Godot 4.8)
 
 Open `project.godot` in Godot 4.8 and run the main scene. GitHub Actions compiles every script, runs the test suite and exports Windows, Linux and Web builds; the Web build deploys to GitHub Pages.
 

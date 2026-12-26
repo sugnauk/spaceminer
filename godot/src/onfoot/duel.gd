@@ -43,7 +43,9 @@ extends RefCounted
 ## lure: no shot breaks it}. The moveset's spot_of(k) says where it is, shown(k)
 ## has the last word on when, broke(k) what happens. Break the whole list and
 ## they stagger: STAG_T s in which every shot does its worst. Then the list is
-## new (aim_set()).
+## new (aim_set()). touched() and blown() tell it of a shot or a blast of yours
+## at anything else it put in the room (doubles, mirrors, eggs, lamps), and
+## decoys() is what a thumb's aim must not tell apart from the boss.
 ##
 ## A moveset has: HP, HARD, POSES, MOVES, SEQS, OPENS, SAY, setup(), reset(), event(),
 ## tick() (true: it runs this move itself), pose(), step(), draw(), draw_fx(),
@@ -674,7 +676,7 @@ func shine(v):
 
 ## Places on the floor to help a thumb aim at (ui/touch.gd).
 func lures() -> Array:
-	var out: Array = []
+	var out: Array = b.decoys() if learn and ph == "fight" and b.has_method("decoys") else []
 	for a in showing():
 		var w: Vector3 = b.spot_of(str(a.k))
 		var p := Vector2(w.x, w.y)
@@ -742,7 +744,7 @@ func shot(q: Dictionary, np: Vector2) -> bool:
 			chip(a, float(q.dmg))
 			s.sparks.append({"p": p, "t": 0.15, "col": GOLD})
 			return true
-	return false
+	return b.has_method("touched") and b.touched(q, np)
 
 func burst(p: Vector2, r: float, dmg: float):
 	if not learn or ph != "fight":
@@ -751,6 +753,8 @@ func burst(p: Vector2, r: float, dmg: float):
 		var w: Vector3 = b.spot_of(str(a.k))
 		if a.x.get("world", false) and Vector2(w.x, w.y).distance_to(p) < r + float(a.x.r):
 			chip(a, dmg * 0.7)
+	if b.has_method("blown"):
+		b.blown(p, r, dmg)
 
 ## It costs them as if it had been part of them.
 func chip(a: Dictionary, dmg: float):

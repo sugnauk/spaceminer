@@ -61,6 +61,8 @@ const DIG_FACE := 0.9            # radians off the bow it still bites
 
 func compute():
 	var S: Dictionary = g.S
+	if g.get("first_ship") != null:
+		g.first_ship.apply()
 	var h: Dictionary = g.db.hull(int(S.hull_id))
 	var pi := int(S.current)
 	var envd: Dictionary = g.db.planets[pi].env
@@ -292,7 +294,7 @@ func field_avoid(p: Vector2, v: Vector2, dt: float) -> Vector2:
 		if along <= 0.0 or along > ahead:
 			continue
 		var side := rel - fwd * along
-		var clear := float(r.size) * ROCK_SOLID + SHIP_R + 24.0
+		var clear := float(r.size) * ROCK_SOLID + solid_r() + 24.0
 		var off := side.length()
 		if off >= clear:
 			continue
@@ -435,9 +437,14 @@ func fly(dir: Vector2, dt: float):
 const SHIP_R := 13.0
 const ROCK_SOLID := 0.8        # share of a rock's radius that is solid
 const BOUNCE := 0.25
-## Collision radius of other ships by size (combat.SIZE), and the step in
-## damage per size apart: a fighter ramming a capital ship comes off worse.
-const SHIP_SIZE_R := {"small": 9.0, "light": 13.0, "medium": 18.0, "heavy": 26.0, "capital": 38.0}
+## Hulls against each other and rocks: this share of the half beam is solid.
+## Yours counts less, and stays within these limits (stations keep SHIP_R, so
+## every hull can still dock).
+const BEAM_K := 0.8
+const OWN_BEAM_K := 0.6
+const SOLID_MAX := 24.0
+## The step in damage per size apart (combat.SIZE): a fighter ramming a
+## capital ship comes off worse.
 const SHIP_SIZE_RANK := {"small": 0, "light": 1, "medium": 2, "heavy": 3, "capital": 4}
 const SIZE_STEP := 1.6
 var bump_t := 0.0
@@ -463,6 +470,11 @@ func docking() -> bool:
 	var ex = g.get("exchange")
 	return ex != null and "appr" in ex and not (ex.appr as Dictionary).is_empty()
 
+## How far your hull keeps rocks and other ships from its middle.
+func solid_r() -> float:
+	var df = g.get("dogfight")
+	return clampf(df.my_half().y / df.OWN_K * OWN_BEAM_K, SHIP_R, SOLID_MAX) if df != null else SHIP_R
+
 ## Small rocks hurt less than big ones.
 static func rock_k(size: float) -> float:
 	return clampf(size / 30.0, 0.4, 1.0)
@@ -486,8 +498,9 @@ func collide(p: Vector2, dt := 0.016) -> Vector2:
 	var hit_k := 1.0
 	var hit_at := p
 	var rammed: Dictionary = {}
-	for r in g.rocks.query(wi, p, SHIP_R + 4.0):
-		var rr := float(r.size) * ROCK_SOLID + SHIP_R
+	var own := solid_r()
+	for r in g.rocks.query(wi, p, own + 4.0):
+		var rr := float(r.size) * ROCK_SOLID + own
 		var d: Vector2 = p - r.p
 		var dl := d.length()
 		if dl < rr:
@@ -534,19 +547,24 @@ func collide(p: Vector2, dt := 0.016) -> Vector2:
 		if not solid_ship(s):
 			continue
 		var theirs: String = g.combat.SIZE.get(str(s.cls), "light")
-		var rr3: float = float(SHIP_SIZE_R.get(theirs, 13.0)) + SHIP_R
-		var d3: Vector2 = p - sp
+		# a hull is a long body: the nearest point of its spine, then its beam
+		var hs: Vector2 = g.dogfight.half(s)
+		var beam := minf(hs.x, hs.y) * BEAM_K
+		var spine := (Vector2(hs.x - beam, 0.0) if hs.x >= hs.y else Vector2(0.0, hs.y - beam)).rotated(float(s.get("a", 0.0)))
+		var mid := Geometry2D.get_closest_point_to_segment(p, sp - spine, sp + spine)
+		var rr3: float = beam + own
+		var d3: Vector2 = p - mid
 		var dl3 := d3.length()
 		if dl3 < rr3:
 			var n3 := d3 / dl3 if dl3 > 0.01 else Vector2.DOWN
-			p = sp + n3 * rr3
+			p = mid + n3 * rr3
 			var into3 := -(v - sv).dot(n3)
 			if into3 > 0.0:
 				v += n3 * into3 * (1.0 + BOUNCE)
 				if into3 > hit:
 					hit = into3
 					hit_k = size_k(mine, theirs)
-					hit_at = sp
+					hit_at = mid
 					rammed = s
 	ship_seen = seen
 	S.velocity = v
@@ -609,13 +627,13 @@ func avoid(dir: Vector2, dest := Vector2.INF) -> Vector2:
 			# steer harder the closer the edge gets
 			var near_k := clampf(1.0 - (to_c.length() - xr) / 1500.0, 0.15, 1.0)
 			push += away_c * (1.0 - side_c.length() / clear_c + 0.35) * near_k * 3.0
-	for r in g.rocks.query(int(S.current), p + fwd * look * 0.5, look * 0.5 + SHIP_R):
+	for r in g.rocks.query(int(S.current), p + fwd * look * 0.5, look * 0.5 + solid_r()):
 		var to: Vector2 = r.p - p
 		var ahead := to.dot(fwd)
 		if ahead <= 0.0 or ahead > look:
 			continue
 		var side := to - fwd * ahead
-		var clear := float(r.size) * ROCK_SOLID + SHIP_R + 14.0
+		var clear := float(r.size) * ROCK_SOLID + solid_r() + 14.0
 		if side.length() >= clear:
 			continue
 		var away := -side.normalized() if side.length() > 0.5 else fwd.orthogonal()

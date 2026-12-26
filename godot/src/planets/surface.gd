@@ -139,6 +139,8 @@ func setup(game, o := {}):
 	g = game
 	opts = o
 	site = g.sites.site(str(o.get("site_key", "greenfall")))
+	if o.has("site"):
+		site = o.site             # ground no map shows: the ice round Gravelock (prison_run.gd)
 	if site.is_empty():
 		site = g.sites.all()[0]
 	var gsite := site
@@ -149,7 +151,10 @@ func setup(game, o := {}):
 			gsite.district = district_for(o)
 	# a ground contract for this site, or the site's own trouble
 	var act: Dictionary = g.ground.active() if g.get("ground") != null else {}
-	if str(act.get("site_key", "")) == str(site.key):
+	if o.has("run"):
+		contract = o.run
+		mission = contract
+	elif str(act.get("site_key", "")) == str(site.key):
 		contract = act
 		mission = act
 	else:
@@ -179,7 +184,7 @@ func setup(game, o := {}):
 	foe = g.ground.FOES.get(str(mission.foe), g.ground.FOES.bandit)
 	rng.seed = int(site.seed) ^ int(mission.get("seed", 0))
 	look = site_look()
-	if not contract.is_empty():
+	if not contract.is_empty() and not o.has("run"):
 		mission_look(look)
 		if NightOps.is_night(self):
 			NightOps.look(self, look)       # a night job: moonlight (missions play item 7)
@@ -860,7 +865,9 @@ func see_mult() -> float:
 
 ## the mech rides down in your ship's bay (ground_kit.gd).
 func _spawn_mech():
-	mech = null
+	mech = street.vehicle() if street != null else null
+	if mech != null:
+		return
 	if "--surface-mech" in OS.get_cmdline_user_args():
 		# dev: a mech on the ground whatever you fly, for review shots
 		g.sites.kit.rv().owned = true
@@ -1824,6 +1831,16 @@ func sos_spot(r: RandomNumberGenerator) -> Vector2:
 		break
 	return best if best != Vector2.INF else clear_spot(map.focus + Vector2(400.0, 0.0))
 
+## A job can dress you: an inmate's jumpsuit (prison_run.gd).
+func player_look() -> Dictionary:
+	return street.look() if street != null else {}
+
+func in_stance() -> bool:
+	return player_look().is_empty() and super()
+
+func gun_out() -> bool:
+	return player_look().is_empty() and super()
+
 func roll():
 	if driving():
 		return
@@ -2059,7 +2076,7 @@ func update_near():
 		return
 	if mech != null and not mech.wrecked and not SiteOffer.laden(self) and p.distance_to(mech.p) < Mech.BOARD_R:
 		near = {"kind": "sf_mech", "at": mech.p}
-		prompt = g.controls.prompt("interact") + " Climb into the mech" + ("  ·  ore bin %s" % g.sites.kit.hopper_text() if g.sites.kit.hopper_units() > 0 else "")
+		prompt = g.controls.prompt("interact") + " " + mech.board_text() + ("  ·  ore bin %s" % g.sites.kit.hopper_text() if g.sites.kit.hopper_units() > 0 else "")
 		return
 	if str(objective.get("kind", "")) == "fetch" and not objective.taken and p.distance_to(objective.p) < 34.0:
 		near = {"kind": "sf_fetch", "at": objective.p}
@@ -2339,7 +2356,7 @@ func _replace_ship():
 	exit_p = ramp_p
 
 func leave():
-	if leaving:
+	if leaving or street != null and street.leaves():
 		return
 	var note := ""
 	SiteOffer.leaving(self)
@@ -2522,7 +2539,7 @@ func draw_room(v):
 			lift += car.lift(player.p) - car.z
 			ord = car.your_order(player.p)
 		rolls.draw(v)
-		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, {}, feel.your_kick(), acts.spin())
+		g.personal.draw(v, player.p, acts.face(float(player.face)), lift, ord, pose, player_look(), feel.your_kick(), acts.spin())
 	if not driving() and pfly == null:
 		pair.draw(v)
 		might.draw(v)
@@ -2703,7 +2720,12 @@ func hud_tiles() -> Array:
 	if NightOps.on(self):
 		var n: int = NightOps.flares(self)
 		out.append({"icon": "flare", "name": "Flare", "col": Color("#ff7a4a"), "key": g.controls.label("foot_flare"), "count": str(n), "dim": n <= 0})
+	if not player_look().is_empty():        # an inmate has what a body can do, no more
+		out = out.filter(func(d): return not str(d.icon) in ["grenade", "light", "melee"] and not d.has("boost"))
 	return out
+
+func hud_guns() -> Array:
+	return [] if not player_look().is_empty() else super()
 
 func feed_suit():
 	if suit == null:
@@ -2731,12 +2753,12 @@ func feed_suit():
 			left += 1
 	if not salvage_pts.is_empty():
 		lines.append([("%d places to dig" if contract.has("parts") else "Salvage: %d to cut") % left if left > 0 else "Wreck stripped", Color("#8fe07a")])
-	lines.append(["%s: pad %d" % ["Shuttle" if by_shuttle() else "Your ship", int(ship_pad.n)] if not ship_pad.get("bare", false) else "Your ship is on the flats", Color("#7fd3ff")])
+	lines.append(["%s: pad %d" % ["Shuttle" if by_shuttle() else "Your ship", int(ship_pad.n)] if not ship_pad.get("bare", false) else "Your ship is across the ice" if opts.has("run") else "Your ship is on the flats", Color("#7fd3ff")])
 	if mech != null:
 		lines.append(mech.hud_line())
 	if str(wx.kind) != "":
 		lines.append([Weather.forecast(site, float(g.S.get("play_time", 0.0))) if _dev_storm < 0.0 else "%s (held)" % str(Weather.info(str(wx.kind)).name), Color("#ffb347") if float(wx.strength) > 0.0 else Color("#a7e2d6")])
-	suit.set_objective("CONTRACT" if not contract.is_empty() and not GiantHunt.wild(contract) else "SITE", lines)
+	suit.set_objective("BREAKOUT" if opts.has("run") else "CONTRACT" if not contract.is_empty() and not GiantHunt.wild(contract) else "SITE", lines)
 	var gd: Dictionary = g.personal.gun()
 	var ammo := "DRIVING" if driving() else "LOCKED" if nofire else ("RELOADING" if float(player.reload) > 0.0 else ammo_text())
 	var squad := ""
@@ -2744,7 +2766,7 @@ func feed_suit():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
 		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
-		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
+		"gun": g.personal.gun_name(gd) if player_look().is_empty() else "Impounded", "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
 		"load": -1.0 if driving() or nofire else ammo_load(), "hints": [] if driving() or nofire else hud_hints(), "guns": hud_guns(), "tiles": hud_tiles(),
 		"squad": squad, "squad_col": Style.CYAN if downed() == 0 else Color("#ffb347")})
 	var at = null
@@ -2760,6 +2782,8 @@ func feed_suit():
 
 func die():
 	if dead or might.fall():
+		return
+	if street != null and street.falls():
 		return
 	if giant != null:
 		if giant.fall():

@@ -8,6 +8,7 @@ extends RefCounted
 ## Models: vx_pw_<set>_* from art/voxel/pipeline/set_powers.py.
 
 const Limbs := preload("res://src/art/limbs.gd")
+const HitShape := preload("res://src/core/hit_shape.gd")
 const Body := preload("res://src/onfoot/duels/body.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const Blasts := preload("res://src/art/blasts.gd")

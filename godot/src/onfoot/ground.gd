@@ -19,7 +19,6 @@ const WRECK_MODEL := "vx_wreck_large"
 const BOARD_R := 150.0           # fly this close to board
 const REARM_R := 420.0           # leave this far before you board again
 const OFFER_LIFE := 900.0        # offers refresh this often (s)
-const HIDDEN_NEED := 1           # finished contracts before the back room deals with you
 
 ## Who holds each kind of site: name, enemy model set and how they fight.
 const FOES := {
@@ -36,6 +35,7 @@ const TYPES := {
 	"rescue": {"name": "Rescue the crew", "desc": "A crew is trapped in a derelict held by %s. Reach them and get out.", "legal": true, "foes": ["bandit", "rust", "husk", "machine"], "pay": 1.15},
 	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding in an asteroid cave hideout with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
+	"rob": {"name": "Rob the store", "desc": "%s keep their goods here. Have your loader robots carry them out.", "legal": false, "foes": ["guard"], "pay": 0.9},      # blackmarket.gd
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
 	# v0.47 mission types
 	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit", "machine"], "pay": 1.35},
@@ -228,11 +228,10 @@ func st() -> Dictionary:
 func active() -> Dictionary:
 	return st().active
 
-## Why the back room won't deal with you yet ("" when it will).
+## Why there are no Black Market Contracts for you yet ("" when there are).
 func hidden_lock() -> String:
-	if int(st().done) < HIDDEN_NEED:
-		return "Known faces only: finish a Contract Hub job first"
-	return g.dilemmas.dark_text()
+	var why: String = g.bmarket.why()
+	return why if why != "" else g.dilemmas.dark_text()
 
 func system_here() -> int:
 	return g.db.system_of(int(g.S.current))
@@ -286,6 +285,7 @@ func offers(key: String) -> Array:
 			var dp := deep_offer(si, int(st().seq), "", true)
 			if not dp.is_empty() and out.size() > 1:
 				out[1] = dp
+			out.append_array(g.bmarket.board(int(st().seq)))
 		g.dilemmas.board(key, si, out)
 		s.offers[key] = out
 	return s.offers[key]
@@ -294,7 +294,7 @@ func make_offer(illegal: bool, force := "") -> Dictionary:
 	var cu: Dictionary = g.galaxy.culture(system_here()) if g.get("galaxy") != null else {}
 	var keys: Array = []
 	for k in TYPES:
-		if bool(TYPES[k].legal) != illegal:
+		if bool(TYPES[k].legal) != illegal and k != "rob":
 			keys.append(k)
 	var ty: String = keys[rng.randi() % keys.size()]
 	if force != "":
@@ -750,7 +750,7 @@ func clear_picket(m: Dictionary):
 func board_lock(m: Dictionary) -> String:
 	if str(m.get("type", "")) == "strike" and not m.get("picket_done", false):
 		return "Break the picket first"
-	return ""
+	return g.bmarket.board_lock(m)
 
 func spawn_picket(m: Dictionary):
 	var wi := int(m.wi)
@@ -802,10 +802,12 @@ func complete(loot_note := "") -> float:
 	s.active = {}
 	_log(m, "done")
 	g.dilemmas.after(m)
-	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
+	g.bus.emit_event("contract", {"id": "ground:%s" % str(m.get("id", "")), "kind": "ground", "state": "done", "wi": int(m.wi), "file": str(m.get("file", "")), "illegal": bool(m.illegal), "type": str(m.get("type", "")), "foe": str(m.get("foe", "")), "grade": int(m.get("tier", 1)) - 1})
 	if m.has("story_job"):
 		g.story.on_ground(m, true)        # the story's board job pays
 		return pay
+	if m.has("file"):
+		return pay                        # careers/records_job.gd: nobody pays for this one
 	g.notify("Contract complete: +%s CR%s%s" % [g.fmt(pay), " (bonus +%s)" % g.fmt(extra) if extra > 0.0 else "", loot_note], Color("#8fe07a"))
 	if m.has("run"):
 		g.runs.on_ground(m, true, pay)
@@ -815,9 +817,10 @@ func complete(loot_note := "") -> float:
 		g.bhunts.over(m, true)
 	return pay
 
-## The illegal prize was taken: crimestat in this system.
+## You were seen at it (stations/site_rob.gd says when): crimestat in this
+## system. Nobody reports what was taken from outlaws.
 func crime(m: Dictionary):
-	if not bool(m.get("illegal", false)) or g.get("law") == null:
+	if not bool(m.get("illegal", false)) or bool(m.get("outlaws", false)) or g.get("law") == null:
 		return
 	var si: int = g.db.system_of(int(m.wi))
 	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) in ["vault", "assassin"] and str(m.get("dil_end", "")) != "take" else 1))
@@ -827,14 +830,14 @@ func crime(m: Dictionary):
 		g.reputation.on_crime("contraband_heavy" if str(m.type) == "vault" else "trespass", si, "concord", added)
 	g.combat.alert("Facility security logged you: crimestat %d" % lvl, Color("#ff6b4a"))
 
-## You went down on foot. With any crimestat you wake up in prison;
-## otherwise in the med bay. What it costs is what you had on you
+## You went down on foot. Wanted at prison level where there is law, you wake up
+## in prison; otherwise in the med bay. What it costs is what you had on you
 ## (careers/losses.gd), never credits. Returns "prison" or "med".
 func on_death() -> String:
 	var s := st()
 	s.deaths = int(s.deaths) + 1
 	g.S.stats["deaths"] = int(g.S.stats.get("deaths", 0)) + 1
-	if g.get("law") != null and g.law.max_wanted() >= 1:
+	if g.get("law") != null and g.law.max_wanted() >= g.law.PRISON_LEVEL and g.universe.lawful(g.law.here()):
 		g.law.imprison()
 		return "prison"
 	var med := int(g.pilot.st().get("med_wi", 0))
@@ -878,6 +881,8 @@ func hud_text() -> String:
 		return "Contract: %s · land at %s" % [str(m.name), place_name(m)]
 	if int(g.S.current) != int(m.wi):
 		return "Contract: %s · travel to %s" % [str(m.name), place_name(m)]
+	if board_lock(m) != "" and str(m.type) != "strike":
+		return "Contract: %s · %s" % [str(m.name), board_lock(m)]
 	if board_lock(m) != "":
 		var left := picket(m).size()
 		return "Contract: %s · %s" % [str(m.name), ("picket: %d ships left" % left) if m.get("picket_up", false) else "a picket guards the bunker"]
