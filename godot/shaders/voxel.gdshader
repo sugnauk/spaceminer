@@ -525,6 +525,7 @@ void fragment() {
 	bool atlas = vcol.g > 0.8;
 	bool limb = atlas && vcol.g < 0.816;
 	bool gold = limb ? vcol.g < 0.807 : (vcol.g > 0.983 && vcol.g < 0.989);      // voxel.gd GOLD_LIMB, GOLD_PUT
+	bool gold_big = limb && vcol.g < 0.803;       // GOLD_BIG
 	bool cloth = atlas && !limb && vcol.g < 0.88;
 	bool person = atlas && !limb && (cloth ? vcol.g > 0.84 : vcol.g < 0.98);
 	int crow = 0;                               // cloth: its row in the table
@@ -1127,7 +1128,11 @@ void fragment() {
 	col = mix(col, vec3(1.0, 0.75, 0.45), liquid_bake == 1 && alpha < 0.999 ? 0.0 : flash * 0.6);
 	if (lit_gold > 0.0) {
 		float form = clamp(dot(col, vec3(0.35, 0.5, 0.15)) * 1.6, 0.0, 1.0);          // its own light and dark still show its shape
-		col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
+		if (gold_big) {      // so much of it: the light sits on its ridges, and the hollows stay dark
+			float lum = dot(col, vec3(0.35, 0.5, 0.15));
+			col = mix(col, vec3(0.42, 0.17, 0.01) + mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.80, 0.34), form) * pow(lum * 1.6, 1.1) * 1.3, min(1.0, lit_gold * 1.3));
+		} else
+			col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
 		col = mix(col, vec3(1.0), smoothstep(0.8, 1.0, lit_gold) * 0.8);
 	}
 	if (xray_k > 0.0) {

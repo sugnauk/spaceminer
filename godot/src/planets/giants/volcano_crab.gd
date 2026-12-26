@@ -284,7 +284,7 @@ func text() -> String:
 		"spent":
 			return "It's getting its breath back. Shoot!"
 		"smash", "hammer":
-			return "Watch the claw, and get off the mark as it falls"
+			return "Watch the claw, and roll away as it falls"
 		"late":
 			return "It's holding that claw up. Wait for it"
 		"snip":
@@ -306,7 +306,7 @@ func text() -> String:
 		"rings":
 			return "Stand on the dark ground, then on the ground that has burst"
 		"grab":
-			return "It's reaching for you. Get off the mark"
+			return "It's reaching for you. Get out of its reach"
 		"leap":
 			return "Get out from under it, and roll through the wave"
 		"spin":
