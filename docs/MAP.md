@@ -418,6 +418,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)
 - casino_heist (`g.bigjob`: the heist on the Perihelion, planned at the Last Call; its money, stages, stills `godot/tools/heist_shot.gd`); below: `stations/casino_vault`, up in the hall: `stations/casino_watch`; models `art/voxel/pipeline/casino_vault.py` (vx_cav_*)
+- crew_work (`g.crewwork`: four jobs for each crew, the last a big one; Lantern hunting you; stills `godot/tools/ladder_shot.gd`); its two big places on foot: `stations/drug_vault`, `stations/burn_room`, over `stations/pallet_job` (goods on pallets, robots, the dock) and `stations/inside_job` (staff, passes; the casino's too); models `art/voxel/pipeline/heist_rooms.py` (vx_hr_*)
 - records_job → `records` (after a prison break: the job that deletes your Concord file or burns your page in the Clans' debt book, or smashes the glass that keeps your scent)
 - special_cargo → `special` (unstable ore, live animals, reactor cores: `KINDS`, cargo contract twists that ask for careful flying)
 - refinery (refining ore at a station: `WAYS`, batches)

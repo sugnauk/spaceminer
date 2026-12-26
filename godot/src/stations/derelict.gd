@@ -3562,6 +3562,10 @@ func board_demo():
 			step_bots(1.0 / 30.0)
 	cam = player.p
 
+## What a stack to be stolen looks like.
+func stack_model(cg: Dictionary) -> String:
+	return CargoFx.hold_crate(str(cg.stash), str(cg.size))
+
 ## Bulk cargo on this site, from its own random stream so the rest of the
 ## layout doesn't change: salvage everywhere, contraband in bandit holds,
 ## crated corporate goods in guarded facilities.
@@ -4206,7 +4210,7 @@ func draw_room(v):
 		if not cg.gone and visible_at(cg.p, 30.0):
 			var hl2 := 0.3 if near is Dictionary and near.get("cg") == cg else 0.0
 			if cg.has("stash"):
-				v.put(CargoFx.hold_crate(str(cg.stash), str(cg.size)), cg.p, 0.0, 1.0, CargoFx.tint(str(cg.stash), hl2), deck_z, cg.p.y)
+				v.put(stack_model(cg), cg.p, 0.0, 1.0, CargoFx.tint(str(cg.stash), hl2), deck_z, cg.p.y)
 			else:
 				v.put("vx_int_crate_" + str(cg.size), cg.p, 0.0, 1.0, Color(float(RUST_SLOT) / 255.0, 0, hl2, 1), deck_z, cg.p.y)
 			if cg.tagged:

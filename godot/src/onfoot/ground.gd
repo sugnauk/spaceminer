@@ -217,6 +217,8 @@ func ensure_mode():
 		sc.register_mode("nest", {"scene": "res://src/stations/vharr_nest.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("store", {"scene": "res://src/stations/store_deck.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("afterhours", {"scene": "res://src/planets/after_hours.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
+		for k in ["drugvault", "burnroom"]:
+			sc.register_mode(k, {"scene": "res://src/stations/%s.gd" % {"drugvault": "drug_vault", "burnroom": "burn_room"}[k], "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("casinovault", {"scene": "res://src/stations/casino_vault.gd", "sequence": "fade", "exit_sequence": "fade", "keep_sim": true})
 
 func store_default() -> Dictionary:
@@ -930,7 +932,7 @@ func draw_voxel(v, wi: int):
 		v.put(deep_model(m), p, 0.25 if str(m.type) == "hulk" else 0.0, float(td.scale), Color(0, 0, 0, 1))
 		v.add_light(p + Vector2(0, 40), 120.0, 340.0, Color(1.0, 0.55, 0.25) if str(m.type) != "nest" else Color(1.0, 0.3, 0.22), 0.9)
 		return
-	if m.has("scene"):
+	if str(m.get("scene", "")) == "supper":
 		return                   # the place is there already
 	if v.has_sprite(WRECK_MODEL):
 		v.put(WRECK_MODEL, p + Vector2(60, 30), 0.7, 2.2, Color(0, 0, 0, 1))
