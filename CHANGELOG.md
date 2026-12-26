@@ -2,6 +2,24 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.358.0 (2026-12-26)
+
+- Four more boss fights are rebuilt: Orrin Vale, the Glass Marshal, Greenwing and the Brood Warden. Nothing is drawn on the floor before a blow, and the part to shoot glows gold.
+- Find the real Vale: at first only he has a shadow, then only his coins explode, then only he bows before he strikes. Shoot a double and it throws you a coin.
+- Break the Marshal's mirrors, or keep some: the caged ones break only in her own shot, and at the end a mirror shelters you from the great lens while you crack it.
+- Greenwing can't leave a light alone: shoot a lamp to light it, and she dives at it and sticks. Later she smashes them, and in the dark she lands where your own suit light points.
+- Let the Brood Warden's eggs sleep: any egg that gets hit hatches, by its arm or your gun. Shoot down its throat to stop the song that wakes them. It won't swing near an egg that still sleeps.
+- The Tinman, Ivy Sorrow, Fleet Admiral Holt, Forgemistress Kell, Thornmother and the Crownless King have new sounds made from real recordings: throats, steam, steel, stone and fire. Every attack's warning has a sound of its own.
+- Gravelock prison is rebuilt: a two-storey cell block, a yard under a watchtower, mess hall, laundry, workshop and infirmary, with other inmates and guards who keep to a daily routine of roll call, work, meals, yard time and lights out.
+- Mop floors, wash laundry or serve meals to take time off your sentence. Sentences for small crimes are short, so working is the quick way out.
+- There is one way to break out: find a guard's code, get through the staff door, smash a vent, time your rolls over the fans in the air shafts, run from cover to cover under the towers, take a crawler across the ice with the guards chasing, and fly.
+- Sentenced to more than ten minutes? A mission comes up inside: an inmate wants a word, then markers take you through the way out step by step. Other inmates drop hints too.
+- Get caught where you shouldn't be and you go back to your cell with a minute added.
+- After a breakout the whole Concord wants you and paying won't change it. A new job under Contracts does: break into a Concord records office at night and delete your file.
+- Dying only lands you in prison if you're wanted at level 3 or higher, and never in lawless space.
+- Boulders on some snow, sand and ash sites were invisible but still in the way. You can see them now.
+- Gun and armour shops have a counter-height barrier either side of the counter, so the shopkeeper's area looks closed off.
+
 ## v0.357.0 (2026-12-26)
 
 - All 40 special guns have new sounds made from real recordings: levers, bolts, steel, burning fuel, real silenced guns, and living Vharr guns.
