@@ -8,7 +8,8 @@ extends RefCounted
 ##     Spawnglass shows people through walls (draw()) while the Vharr in it tell
 ##     on you; Cindrite is packed in the gun (arm(), fired()): burning shots, and
 ##     a gun that cooks off if you never let it rest;
-##   * the look: one screen shader for all of them, and for the crash;
+##   * the look: one screen shader for all of them. It lands as a hit (HIT),
+##     then comes in waves (WAVE), and the crash sees double with heavy eyes;
 ##   * habit: a dose soon after others bites less and crashes longer. EASE
 ##     seconds of play take one off;
 ##   * who notices: a guard who watches you for SEEN seconds where it is banned
@@ -33,6 +34,9 @@ const SENSE_R := 340.0
 const LOOK_R := 150.0           # how far a guard can tell
 const CONE := 0.8
 const SEEN := 1.6
+const HIT := 2.2                # s the first rush takes to settle
+const WAVE := 6.5               # s from one swell of it to the next
+const LIDS := 3.6               # s between your eyes falling shut, coming down
 const LET_GO := 180.0           # s before anyone looks at you again
 const LOOK := {"starsalt": 0, "driftmoss": 1, "burnrush": 2, "spawnglass": 3}
 const SAY := {
@@ -62,6 +66,8 @@ var told := false               # the crash has been told
 var bite_now := 1.0
 var view: ColorRect = null
 var depth := 0.0                # how far in the look is, 0 to 1
+var hit := 0.0                  # the rush as it takes, 1 to 0 in HIT s
+var ride := 0.0                 # s since the last dose took: it comes in waves
 
 func _init(game):
 	g = game
@@ -110,6 +116,8 @@ func dose(k: String, crash: float) -> float:
 	bite_now = maxf(0.4, 1.0 - BITE * had)
 	st().habit[k] = [had + 1.0, now()]
 	st().at = now()
+	hit = 1.0
+	ride = 0.0
 	return crash * (1.0 + WORSE * had)
 
 ## What you feel as it takes.
@@ -117,6 +125,11 @@ func felt(node):
 	var k: String = g.boosts.on
 	g.notify("%s. %s" % [str(g.boosts.ITEMS[k].name), SAY[k] if bite_now > 0.6 or not LOOK.has(k) else "You hardly feel it. You need a few clean hours"], Color(str(g.boosts.ITEMS[k].col)))
 	g.audio.play("overheat" if k == "cindrite" else "gun_gulp", Vector2.ZERO, -8.0 if k == "cindrite" else 0.0)
+	if LOOK.has(k):
+		pulse = 1.0
+		g.audio.play("nest_beat", Vector2.ZERO, 2.0)
+		if "shake" in node:
+			node.shake = maxf(node.shake, 0.7 * bite_now)
 	if node.get("acts") != null:
 		node.acts.healed()
 
@@ -220,11 +233,16 @@ func tick(dt: float, node):
 	var b = g.boosts
 	heat = maxf(0.0, heat - COOL * dt)
 	pulse = maxf(0.0, pulse - dt * 3.0)
+	hit = maxf(0.0, hit - dt / HIT)
+	ride += dt
 	calm_t = maxf(0.0, calm_t - dt)
 	if high():
 		var k: String = b.on
 		if b.crashing() and not told:
 			told = true
+			ride = 0.0
+			pulse = 1.0
+			g.audio.play("nest_beat", Vector2.ZERO, 0.0)
 			g.notify(AFTER[k], Color("#ff8a4a"))
 		if k == "burnrush":
 			beat_t -= dt
@@ -242,7 +260,7 @@ func tick(dt: float, node):
 					node.alert_near(node.player.p, SENSE_R)
 		if calm_t <= 0.0:
 			_noticed(dt, node)
-	depth = move_toward(depth, 1.0 if high() else 0.0, dt * 1.6)
+	depth = move_toward(depth, 1.0 if high() else 0.0, dt * 2.6)
 	_look(node)
 
 # ------------------------------------------------------------- who can tell
@@ -291,64 +309,138 @@ uniform float down = 0.0;   // coming off it
 uniform float beat = 0.0;
 uniform float time = 0.0;
 uniform float still = 0.0;  // reduced motion
+uniform float hit = 0.0;    // the moment it takes, 1 to 0
+uniform float wave = 0.0;   // it comes and goes
+uniform float lids = 0.0;   // your eyes falling shut
 float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 vec3 hue(vec3 c, float a) {
 	vec3 ax = vec3(0.57735);
 	return c * cos(a) + cross(ax, c) * sin(a) + ax * dot(ax, c) * (1.0 - cos(a));
 }
+vec2 h2(vec2 f) { return fract(sin(vec2(dot(f, vec2(127.1, 311.7)), dot(f, vec2(269.5, 183.3)))) * 43758.5); }
+float noise(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(h2(i).x, h2(i + vec2(1, 0)).x, f.x), mix(h2(i + vec2(0, 1)).x, h2(i + vec2(1, 1)).x, f.x), f.y);
+}
+// thin branching lines, for what grows and what bulges
+float veins(vec2 q) {
+	q += 1.1 * vec2(noise(q * 1.3), noise(q * 1.3 + 9.0));
+	float a = 1.0 - abs(noise(q * 2.0) - 0.5) * 2.0;
+	float b = 1.0 - abs(noise(q * 4.6 + 4.0) - 0.5) * 2.0;
+	return smoothstep(0.90, 1.0, a) + 0.55 * smoothstep(0.92, 1.0, b);
+}
 void fragment() {
 	vec2 uv = SCREEN_UV;
 	vec2 c = uv - 0.5;
 	float r = length(c * vec2(1.0, 0.85));
-	float edge = smoothstep(0.2, 0.62, r) * k;
 	float up = 1.0 - down;
 	float mv = 1.0 - still;
-	vec3 col;
-	if (mode == 1) uv += k * up * mv * 0.006 * vec2(sin(uv.y * 9.0 + time * 0.9), cos(uv.x * 8.0 + time * 0.7)) * (0.4 + 2.0 * edge);
-	if (mode == 2) uv -= c * 0.035 * beat * k * mv * (0.3 + r);
+	float w = 0.62 + 0.38 * wave;
+	float edge = smoothstep(0.13, 0.56, r) * k;
+	vec2 wide = c * vec2(1.7, 1.0);
+	uv -= c * mv * (0.20 * hit * hit + 0.05 * k * wave * up);
+	if (mode == 1) uv += k * up * mv * w * 0.017 * vec2(sin(uv.y * 8.0 + time * 1.1), cos(uv.x * 7.0 + time * 0.8)) * (0.35 + 1.5 * edge);
+	if (mode == 2) uv -= c * 0.11 * beat * k * mv * (0.35 + r);
+	float eye = 0.0;
+	float seam = 0.0;
+	float face = 0.0;
 	if (mode == 3) {
-		// facets round the rim, as if looking out through the glass
-		vec2 q = vec2(atan(c.y, c.x) * 3.5, r * 9.0 - time * 0.15 * mv);
-		vec2 f = floor(q);
-		vec2 h = fract(sin(vec2(dot(f, vec2(127.1, 311.7)), dot(f, vec2(269.5, 183.3)))) * 43758.5) - 0.5;
-		uv += h * 0.05 * edge * up;
-	}
-	float split = (mode == 0 ? 0.011 : mode == 2 ? 0.004 : 0.007) * edge + down * k * 0.004;
-	vec2 d = c * split * 2.0;
-	col = vec3(texture(screen_tex, uv + d).r, texture(screen_tex, uv).g, texture(screen_tex, uv - d).b);
-	if (mode <= 1 || down > 0.5) {
-		// streaks out from the middle (Starsalt), soft rims (Driftmoss, any crash)
-		vec3 s = col;
-		for (int i = 1; i < 6; i++) {
-			float f = float(i) / 5.0;
-			s += texture(screen_tex, uv - c * f * (mode == 0 && up > 0.5 ? 0.16 : 0.05) * edge).rgb;
+		// facets, as if looking out through the glass, and some look back
+		vec2 q = wide * 5.2 + vec2(0.0, time * 0.05 * mv);
+		vec2 g0 = floor(q);
+		float d1 = 9.0;
+		float d2 = 9.0;
+		vec2 near = vec2(0.0);
+		vec2 h = vec2(0.0);
+		for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) {
+			vec2 cell = g0 + vec2(float(x), float(y));
+			vec2 hh = h2(cell);
+			vec2 to = q - cell - 0.15 - 0.7 * hh;
+			float dd = length(to);
+			if (dd < d1) { d2 = d1; d1 = dd; near = to; h = hh; } else if (dd < d2) { d2 = dd; }
 		}
-		col = mix(col, s / 6.0, edge);
+		uv += (h - 0.5) * 0.11 * edge * up * w;
+		seam = smoothstep(0.07, 0.0, d2 - d1) * edge * up;
+		face = (h.y - 0.5) * edge * up;
+		vec2 e = mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94)) * near;
+		float open = step(0.66, h.x) * smoothstep(0.0, 0.9, sin(time * 0.8 + h.y * 20.0) + 0.5) * smoothstep(0.32, 0.44, r) * k * up;
+		float rim = abs(e.y) / max(0.001, 0.11 * open * (1.0 - 14.0 * e.x * e.x));
+		eye = open * smoothstep(1.0, 0.45, rim) * step(abs(e.x), 0.26) * smoothstep(0.012, 0.045, abs(e.x)) * smoothstep(0.24, 0.04, abs(e.x));
 	}
-	vec3 o = col;
+	float split = (mode == 0 ? 0.030 : mode == 2 ? 0.012 : 0.018) * edge * w + 0.05 * hit * r + down * k * 0.009;
+	vec2 d = c * split * 2.0;
+	vec3 col = vec3(texture(screen_tex, uv + d).r, texture(screen_tex, uv).g, texture(screen_tex, uv - d).b);
+	// two of everything, drifting apart and together
+	float twin = k * (mode == 2 ? 0.25 * up : mode == 3 ? 0.45 * up : 0.8 * up) * (0.25 + 0.75 * wave) + k * down * 0.9;
+	vec2 off = vec2(cos(time * 0.7 * mv), 0.6 * sin(time * 0.5 * mv)) * (0.020 * up + 0.028 * down);
+	vec3 a2 = texture(screen_tex, uv + off).rgb;
+	vec3 b2 = texture(screen_tex, uv - off).rgb;
+	if (mode == 1) { a2 = hue(a2, 1.4); b2 = hue(b2, -1.4); }
+	col = mix(col, (a2 + b2) * 0.5, 0.62 * twin);
+	// streaks out from the middle
+	float run = (mode == 0 ? 0.30 : mode == 1 ? 0.10 : 0.07) * up + 0.08 * down + 0.35 * hit;
+	vec3 s = col;
+	for (int i = 1; i < 8; i++) s += texture(screen_tex, uv - c * float(i) / 7.0 * run * max(edge, hit * smoothstep(0.0, 0.3, r))).rgb;
+	col = mix(col, s / 8.0, max(edge, hit));
+	vec3 o = texture(screen_tex, SCREEN_UV).rgb;
+	vec3 flash;
 	if (mode == 0) {
-		col = mix(col, vec3(lum(col)) * vec3(0.86, 1.0, 1.16), 0.72);
-		col = clamp((col - 0.5) * 1.22 + 0.55, 0.0, 1.0) + vec3(0.55, 0.72, 0.85) * edge * 0.30;
+		// everything bleached and hard, and spokes of light standing still
+		float ray = noise(vec2(atan(c.y, c.x) * 14.0, time * 0.25 * mv)) * noise(vec2(atan(c.y, c.x) * 37.0, 3.0));
+		col = mix(col, vec3(lum(col)) * vec3(0.80, 1.0, 1.22), 0.86);
+		col = clamp((col - 0.42) * 1.6 + 0.50, 0.0, 1.0);
+		col += vec3(0.62, 0.84, 1.0) * edge * (0.30 + 1.1 * ray) * w;
+		flash = vec3(0.92, 0.98, 1.0);
 	} else if (mode == 1) {
-		col = hue(col, 0.45 * sin(time * 0.35) + 0.75 * sin(r * 5.0 - time * 0.5));
-		col = mix(vec3(lum(col)), col, 1.35) * 1.06 + vec3(0.08, 0.20, 0.07) * edge;
+		col = hue(col, w * (0.9 * sin(time * 0.45) + 1.5 * sin(r * 7.0 - time * 0.9)));
+		col = mix(vec3(lum(col)), col, 1.9) * 1.10;
+		float v = veins(wide * 2.6 + vec2(0.0, time * 0.03 * mv)) * smoothstep(0.30 - 0.12 * wave, 0.62, r) * k;
+		col *= 1.0 - 0.45 * edge;
+		col += (vec3(0.25, 1.0, 0.35) * (0.6 + 0.4 * sin(time * 1.3 + r * 14.0)) + vec3(0.35, 0.0, 0.6) * (1.0 - wave)) * v;
+		flash = vec3(0.45, 1.0, 0.40);
 	} else if (mode == 2) {
-		col = mix(vec3(lum(col)), col, 1.45);
-		col = clamp((col - 0.45) * 1.25 + 0.47, 0.0, 1.0) * vec3(1.14, 0.95, 0.86);
-		col = mix(col, vec3(0.62, 0.03, 0.01), edge * (0.42 + 0.4 * beat));
+		col = mix(vec3(lum(col)), col, 1.7);
+		col = clamp((col - 0.42) * 1.55 + 0.46, 0.0, 1.0) * vec3(1.25, 0.88, 0.74);
+		float v = veins(wide * 3.0) * smoothstep(0.26 - 0.08 * beat, 0.60, r) * k;
+		col = mix(col, vec3(0.60, 0.02, 0.0), edge * edge * (0.50 + 0.45 * beat));
+		col = mix(col, vec3(0.13, 0.0, 0.01), clamp(v * 1.5, 0.0, 0.95));
+		col += vec3(0.75, 0.10, 0.02) * v * v * beat * 0.6;
+		col += vec3(0.30, 0.05, 0.0) * beat * k;
+		flash = vec3(1.0, 0.25, 0.05);
 	} else {
-		col = mix(col, vec3(lum(col)) * vec3(0.80, 0.55, 1.25), 0.78) * 0.72;
+		col = mix(col, vec3(lum(col)) * vec3(0.78, 0.42, 1.35), 0.88) * 0.74;
 		// whoever the glass shows you burns through it
 		col += vec3(0.85, 0.5, 1.0) * smoothstep(0.12, 0.45, o.b - o.g) * 0.9;
-		col += vec3(0.42, 0.16, 0.75) * edge * (0.22 + 0.3 * beat);
+		col += vec3(0.42, 0.10, 0.80) * edge * (0.28 + 0.5 * beat) * w;
+		col *= 1.0 + 0.9 * face;
+		col += vec3(0.62, 0.34, 1.0) * seam * (0.30 + 0.5 * beat);
+		col += vec3(1.0, 0.16, 0.26) * eye * (0.75 + 0.8 * beat);
+		flash = vec3(0.70, 0.30, 1.0);
 	}
 	// what it takes back: the colour, and the rim of what you see
-	vec3 grey = vec3(lum(o)) * vec3(0.94, 0.95, 1.0);
-	grey = mix(o, grey, 0.75) * (1.0 - 0.72 * smoothstep(0.22, 0.66, r));
-	COLOR = vec4(mix(o, mix(col, grey, down), k), 1.0);
+	vec3 grey = mix(col, vec3(lum(col)) * vec3(0.92, 0.96, 1.0), 1.0);
+	if (down > 0.5) grey = vec3(lum((a2 + b2) * 0.5)) * vec3(0.92, 0.96, 1.0);
+	grey *= (0.92 - 0.90 * smoothstep(0.16, 0.56, r)) * (1.0 + 0.10 * wave);
+	col = mix(o, mix(col, grey, down), max(k, hit));
+	col = mix(col, flash, clamp(hit * hit * (0.35 + 1.0 * r) , 0.0, 0.92) * up * (1.0 - 0.6 * still));
+	float shut = 0.62 - 0.62 * lids + 0.10 * (1.0 - 4.0 * c.x * c.x);
+	col *= 1.0 - down * lids * smoothstep(shut - 0.12, shut + 0.02, abs(c.y) + 0.001);
+	COLOR = vec4(col, 1.0);
 }
 """
 static var shader: Shader = null
+
+## How far up a wave you are, 0 to 1. It starts at the top.
+func swell() -> float:
+	return 0.5 + 0.5 * cos(TAU * ride / WAVE)
+
+## Coming down your eyes keep falling shut, never long enough to lose a fight.
+func lids() -> float:
+	if not told:
+		return 0.0
+	return pow(maxf(0.0, sin(PI * fposmod(ride, LIDS) / LIDS)), 10.0) * (0.45 if g.settings.get("motion", false) else 0.9)
 
 func _look(node):
 	if view != null and not is_instance_valid(view):
@@ -379,6 +471,9 @@ func _look(node):
 	m2.set_shader_parameter("down", 1.0 if told and g.boosts.crashing() else 0.0)
 	m2.set_shader_parameter("beat", pulse)
 	m2.set_shader_parameter("time", Time.get_ticks_msec() / 1000.0)
+	m2.set_shader_parameter("hit", hit * bite_now)
+	m2.set_shader_parameter("wave", swell())
+	m2.set_shader_parameter("lids", lids())
 	m2.set_shader_parameter("still", 1.0 if g.settings.get("motion", false) else 0.0)
 
 ## Spawnglass: everyone you couldn't see, in its own light, over the walls.

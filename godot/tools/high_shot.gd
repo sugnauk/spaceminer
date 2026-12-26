@@ -2,7 +2,7 @@ extends SceneTree
 ## Dev tool: stills of what each drug does to you on foot (onfoot/highs.gd).
 ##   xvfb-run -a godot --path godot --fixed-fps 60 -s res://tools/high_shot.gd -- out_dir what [what ...]
 ## what: sober, starsalt, driftmoss, burnrush, spawnglass, cindrite, or one of
-## them with :down for the crash (burnrush:down).
+## them with :down for the crash (burnrush:down) or :hit for the rush as it lands.
 const HOLD := 70
 var game: Node
 var frame := 0
@@ -85,7 +85,8 @@ func _process(_dt: float) -> bool:
 	if at < 0:
 		return _next()
 	since += 1
-	RenderingServer.render_loop_enabled = since < 3 or since >= HOLD - 5
+	var hold := 24 if str(what[at]).ends_with(":hit") else HOLD
+	RenderingServer.render_loop_enabled = since < 3 or since >= hold - 5
 	var down := str(what[at]).ends_with(":down")
 	if down and since == 5:
 		g.boosts.left = 0.01
@@ -102,7 +103,7 @@ func _process(_dt: float) -> bool:
 	if since > 20 and since % 9 == 0 and not foes.is_empty():
 		s.player.ammo = 20
 		s.shoot_at(foes[(since / 9) % 2].p)
-	if since < HOLD:
+	if since < hold:
 		return false
 	root.get_texture().get_image().save_png("%s/high_%s.png" % [out, str(what[at]).replace(":", "_")])
 	return _next()

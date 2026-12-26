@@ -11,7 +11,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_pocket, test_rush_and_crash, test_starsalt_slows, test_driftmoss_numbs, test_cindrite_gun, test_habit, test_guards]
+	return [test_pocket, test_rush_and_crash, test_starsalt_slows, test_driftmoss_numbs, test_cindrite_gun, test_habit, test_guards, test_back_rooms]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -147,4 +147,42 @@ func test_guards():
 	g.law.st().record.clear()
 	g.law.set_wanted(here, 0)
 	g.S.current = was
+	_clean()
+
+## The back rooms: one to a base, somebody in each wants one, the house sells.
+func test_back_rooms():
+	_clean()
+	var dens = preload("res://src/tests/tests_dens.gd").new(t)
+	for id in g.dens.DENS:
+		var room = dens._aboard(id)
+		var b = room.back
+		room.player.p = room.at(0, room.deck.back.at[0], room.deck.back.at[1])
+		ok(b.inside() and b.users.list.size() >= 7 and not b.stacks.is_empty(), "%s has its back room, with people in it" % id)
+		for u in b.users.list:
+			var q: Vector2 = u.p
+			ok(room.FLOORS[0].grid.at(int(q.x / room.T), int((q.y - room.oy(0)) / room.T)) != 0, "%s stands on the floor" % str(u.key))
+		var want: Array = b.users.wanting()
+		ok(not want.is_empty() and want.size() < b.users.list.size(), "some want one, some have had theirs")
+		var u: Dictionary = want[0]
+		g.contraband.st().hold = {}
+		ok(not b.users.sell(u) and not b.users.is_high(u), "you can't sell what you haven't got")
+		g.contraband.st().hold = {str(u.k): 2}
+		var cr: float = g.S.credits
+		ok(b.users.sell(u) and g.btrade.spare(str(u.k)) == 1 and is_equal_approx(float(g.S.credits), cr + g.btrade.user_price(str(u.k))), "one dose out of the hold, paid for")
+		ok(b.users.is_high(u) and g.btrade.feed(str(u.key), str(u.k)) == 0.0, "it takes, and they don't want another yet")
+		g.S.play_time = float(g.S.play_time) + g.btrade.FED + 1.0
+		ok(not b.users.is_high(u), "later they do")
+		b.step(0.1)
+		dens._off()
+	g.contraband.st().hold = {}
+	g.boosts.clear()
+	g.S.credits = 0.0
+	ok(not g.btrade.house_buy("starsalt"), "the house gives nothing away")
+	g.S.credits = 1.0e6
+	ok(g.btrade.house_buy("starsalt") and g.boosts.count("starsalt") == 1 and g.S.credits < 1.0e6, "it sells you one")
+	for i in range(5):
+		g.btrade.house_buy("starsalt")
+	ok(g.boosts.doses() == g.boosts.DOSE_MAX, "until your pocket is full")
+	for k in g.boosts.DRUGS:
+		ok(g.btrade.house_price(k) > g.btrade.user_price(k), "nobody lives off carrying %s across the room" % k)
 	_clean()

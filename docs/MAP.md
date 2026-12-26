@@ -60,7 +60,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `war_raid` (nerve knots, the hatch into a war base)
 - `sixth_ship` (Act 3: the Oruun ship in the Broodcrown, its roots, lane spires)
 - `line_stations` (the old freight line's stations from space, shut and open) + `line_decks` (aboard them: forge, cranes, presses, the line's board, `vx_lw_*`)
-- `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault)
+- `dens` (the criminal bases from space) + `lair_decks` (aboard them: vats, stills, drying racks, the boss's table; the hall kit in rust and soot, `_den`) + `lair_yard` (Splitrock: half-cut ships, parts, paint bays, the mooring a job steals from) + `lair_club` (the Last Call: pool, chandelier, piano, the pit's gate, seats and blocks, the bank vault) + `back_room` (couch, speakers, mattress, burning drum)
 - `mother_decks` + `mother_cuts` (aboard them: furniture per fleet; the hull round the decks)
 - `gates`
 - `shield_pylon`
@@ -468,6 +468,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - floor_items → `dropped`
 - suits (armour `SETS`, browsed by category `CATS`, a perk per set, upgrades to Mk III)
 - needs (hunger and thirst: how fast they run down, what they weaken)
+- users (people on what you sell, in back rooms and dealers' lanes: `users.near()`, `sell()`, `draw()`)
 - highs → `highs` (taking what you smuggle: the rush, the screen look, the crash, habit, guards and scans noticing; stills `tools/high_shot.gd`, test group `highs`)
 - boosts (stims, grenade kinds, shield cells: what the consumables shops sell; `LOCAL`: the stim and throwable only one region sells)
 - throwables → `scene.thrown` (what those throwables do: flash, foam wall, nail bomb, resin, decoy)
@@ -524,7 +525,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - surface + surface_gen + terrain
 - city_adverts (adverts, news and graffiti in cities and outposts; `_grand`: Meridian's giant pieces, `_giants`: the other capitals')
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)
-- street_dealer → `scene.dealer` (a city's drug dealer, their coat, and the guards who watch the corner)
+- street_dealer → `scene.dealer` (a city's drug dealer, their coat, their customers, the lookout, and the guards who watch the corner)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
 - town_day → `scene.day` at an outpost (what people do there by the hour, its dusk and night)
 - town_pets → `scene.pets` in cities and at outposts (dogs with owners, cats, pack oxen, hens)
@@ -585,6 +586,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - mother_deck + mother_plans + mother_desk + mother_items (aboard the motherships and war bases: harbour, street, war room, bridge)
 - line_deck + line_plans + line_items + line_desk (aboard the old freight line's stations, and the yard office) + line_dead (the same decks shut and dark, for their first missions)
 - fence_desk (a black market's counter: sell, buy, the lot, elsewhere)
+- back_room → `deck.back` (the back room of each criminal base: speakers, people using, crew, the house dealer)
 - lair_deck + lair_plans + lair_items + lair_desk (aboard the criminal bases, and the boss's table)
 - sales_hall + sales_ui + sales_depth (its makers' floors and walls, ship stands, columns, shadows)
 - ship_hall + hall_dress (the grand hall of three big stations, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)
