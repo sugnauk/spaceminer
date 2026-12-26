@@ -4,10 +4,10 @@ each, so you know a load from across a room.
 
     python3 art/voxel/pipeline/drug_packs.py [starsalt blackout ...]
 
-  vx_boost_starsalt     a holdall of black bricks and cash, a knife in one
-  vx_boost_driftmoss    a gutted canister it grows in, bags of it and a scale
+  vx_boost_starsalt     white bricks in film, stamped, one of them cut open
+  vx_boost_driftmoss    a cut of old hull plate it still grows on, under a lamp, bags of it cut
   vx_boost_burnrush     an army ammunition tin of injectors, a belt of them out
-  vx_boost_spawnglass   a stolen transplant box, the glass alive in the ice
+  vx_boost_spawnglass   a cold tank chained shut, the glass alive in it
   vx_boost_cindrite     a lead cask, a lump of it clamped in the open port
   vx_coat_open_0 .. 2   a dealer's coat held open, the lining hung with doses
                         (street_dealer.gd): stands on the person, facing +x
@@ -37,24 +37,9 @@ def grid(sx, sy, sz):
 
 # ------------------------------------------------------------------ the goods
 
-def brick(m, p, c, h, seed, yaw=0.0, cut=False):
-    """A block wound in black tape, a crew's mark sprayed on it."""
+def turned(p, c, yaw):
     q = p - np.array(c)
-    x = q[..., 0] * math.cos(yaw) + q[..., 1] * math.sin(yaw)
-    y = -q[..., 0] * math.sin(yaw) + q[..., 1] * math.cos(yaw)
-    q = np.stack([x, y, q[..., 2]], -1)
-    s = rbox(q, (0, 0, 0), h, 1.2)
-    m.fill(s, "umbra_black2")
-    wind = np.floor((x * 0.9 + y * 0.35 + 60) / 2.6) % 3
-    m.fill(s & (wind == 0), "gunmetal2")
-    top = s & (q[..., 2] > h[2] - 1.2)
-    d = np.hypot(x, y)
-    m.fill(top & (np.abs(d - 2.9) < 0.6), "war_red")
-    m.fill(top & (d < 4.2) & (np.abs(x - y) < 0.7), "war_red")
-    if cut:                                  # slit open to try it
-        gash = (np.abs(y + 0.25 * x) < 2.1 - 0.22 * np.abs(x)) & (np.abs(x) < 6)
-        m.carve(s & gash & (q[..., 2] > 0.6))
-        m.fill(s & gash & (q[..., 2] <= 0.6), "helix_white")
+    return q[..., 0] * math.cos(yaw) + q[..., 1] * math.sin(yaw), -q[..., 0] * math.sin(yaw) + q[..., 1] * math.cos(yaw), q[..., 2]
 
 
 def cash(m, p, c, yaw=0.0):
@@ -67,94 +52,110 @@ def cash(m, p, c, yaw=0.0):
     m.fill(s & (np.abs(x) < 1.0), "atlas_cream")
 
 
+def baggie(m, p, c, yaw, fill, speck):
+    """A clear bag of it, weighed and heat-sealed at one end."""
+    a, b, z = turned(p, c, yaw)
+    s = (np.abs(a / 5.4) ** 2.6 + np.abs(b / 3.8) ** 2.6 + np.abs(z / 2.8) ** 2.2) < 1
+    f = fbm(p / 1.5 + 20, 8, 1)
+    m.fill(s, fill)
+    m.fill(s & (f > 0.55), speck)
+    m.fill(s & (np.abs(a + b * 0.4) < 0.6), "helix_white2")
+    m.fill((np.abs(a - 6.0) < 1.3) & (np.abs(b) < 3.4) & (np.abs(z) < 0.6), "helix_white2")
+
+
+def brick(m, p, c, h, tape, seed):
+    """A pressed block in cloudy film: creased, taped both ways, stamped."""
+    q = p - np.array(c)
+    s = rbox(p, c, h, 1.2)
+    n = fbm(p / 2.4 + 30, seed, 2)
+    m.fill(s, "helix_white2")
+    m.fill(s & (n > 0.62), "white")
+    m.fill(s & (n < 0.36), "steel")
+    m.fill(s & (np.abs(q[..., 0]) < 1.5), tape)
+    m.fill(s & (np.abs(q[..., 1]) < 1.0), tape)
+    # the crew's mark on the end you see: small, always the same corner
+    e = s & (q[..., 1] < -h[1] + 1.1)
+    d = np.abs(q[..., 0] + 4.0) + np.abs(q[..., 2])
+    m.fill(e & (d < 2.6), "war_red")
+    m.fill(e & (d < 1.0), "dark")
+
+
 def starsalt():
-    """A holdall ripped open on black bricks and the money for the last lot, a
-    knife left standing in the one they tried."""
-    m, p, x, y, z = grid(58, 44, 36)
-    n = fbm(p / 4 + 20, 5, 2)
-    r = np.abs(x / 25.0) ** 3.2 + np.abs((y - 1) / 14.5) ** 2.6
-    rim = 13.5 + 2.4 * np.sin(x / 5.0) + 2.0 * n
-    bag = (r < 1.0) & (z < rim) & ~((r < 0.76) & (z > 3))
-    m.fill(bag, "corv_navy")
-    m.fill(bag & (n > 0.6), "umbra_black2")
-    m.fill(bag & (np.abs(np.abs(x) - 12) < 1.6), "opt_iron")                 # straps
-    m.fill(bag & (z > rim - 1.2) & (np.floor((x + 60) / 1.5) % 2 == 0), "steel")  # the zip
-    for s in (-1, 1):                                                            # handles fallen over the sides
-        for k in range(9):
-            t0, t1 = k / 9 * math.pi, (k + 1) / 9 * math.pi
-            a = (12 * math.cos(t0), s * (14 + 5 * math.sin(t0)), 12 - 8 * math.sin(t0))
-            b = (12 * math.cos(t1), s * (14 + 5 * math.sin(t1)), 12 - 8 * math.sin(t1))
-            m.fill(rod(p, a, b, 1.1), "opt_iron")
-    at = [(-14, 5, 7, .1), (0, 6, 7, -.05), (14, 5, 7, .08), (-14, -5, 7, -.1), (0, -5, 7, .06), (14, -5, 7, -.1), (-12, 3, 13.4, .3), (3, 4, 13.4, -.2)]
-    for i, (bx, by, bz, w) in enumerate(at):
-        brick(m, p, (bx, by, bz), (6.8, 5.0, 3.2), 11 + i, w)
-    brick(m, p, (2, -4.5, 14.2), (6.8, 5.0, 3.2), 40, 0.15, cut=True)
-    m.fill(rod(p, (5, -4, 14), (6.6, -4.6, 23), 0.9), "steel")                  # the knife
-    m.fill(rod(p, (6.6, -4.6, 23), (7.6, -5.0, 29.5), 1.5), "dark")
-    m.fill(rod(p, (5.0, -4.0, 23), (8.2, -5.2, 23), 0.9), "gunmetal")
-    for c, w in (((14, -4, 12.4), .5), ((16, 1.5, 12.4), -.3), ((14.5, -1.5, 15.2), .2)):
-        cash(m, p, c, w)
+    m, p, x, y, z = grid(56, 50, 38)
+    m.fill(rbox(p, (0, 0, 1.5), (23, 15, 1.5), 0.6) & ((np.abs(np.abs(y) - 11) < 3) | (np.abs(y) < 2.5) | (z > 2)), "wood_warm2")
+    m.fill((np.abs(x) < 23) & (np.abs(y) < 15) & (z > 2) & (z < 3) & (np.floor((x + 40) / 5.8) % 2 == 0), "wood_warm")
+    i = 0
+    for k, row in enumerate([[(-14.5, 0), (0, 0), (14.5, 0)], [(-14.5, 0), (0.5, 0)], [(-10, 1)]]):
+        for bx, by in row:
+            for sy in (-1, 1):
+                if k == 2 and sy < 0:
+                    continue
+                brick(m, p, (bx + (0.6 if sy > 0 else -0.4), by + sy * 7.0, 6.6 + k * 7.2), (6.8, 6.5, 3.2), "blue2", 11 + i)
+                i += 1
+    # the split one, front right, and what came out of it
     rng = np.random.default_rng(5)
-    for _ in range(26):                                                          # what ran out of it
-        a, b = rng.uniform(-8, 12), rng.uniform(-20, -16)
-        crystal(m, p, (a, b, 0.5), (rng.normal(), rng.normal(), 1.0), 1.1, rng.uniform(2.5, 5.0), "helix_white", "lamp_white")
-    for _ in range(10):
-        crystal(m, p, (rng.uniform(-2, 6), rng.uniform(-7, -3), 15), (rng.normal() * .5, rng.normal() * .5, 1.0), 1.1, rng.uniform(3, 5.5), "helix_white", "lamp_white")
+    for _ in range(34):
+        a, r = rng.uniform(0, TAU), rng.uniform(0, 1) ** 0.6
+        b = (14 + math.cos(a) * r * 6.5, -6 + math.sin(a) * r * 5.5, 10.5)
+        crystal(m, p, b, (math.cos(a) * r * .8, math.sin(a) * r * .8, 1), rng.uniform(1.2, 2.2), rng.uniform(5, 12) * (1.2 - 0.6 * r), "helix_white", "lamp_white")
+    for _ in range(14):
+        crystal(m, p, (rng.uniform(8, 21), rng.uniform(-18, -14.5), 0.5), (rng.normal(), rng.normal(), .7), 1.1, rng.uniform(2.5, 4.5), "helix_white", "lamp_white")
+    # the blade that opened it, and the money for the last lot
+    m.fill(rod(p, (-6, 3.5, 23), (-4.4, 1.5, 28.5), 1.0), "steel")
+    m.fill(rod(p, (-7.6, 0.6, 28.4), (-1.2, 1.8, 28.8), 0.9), "gunmetal")
+    m.fill(rod(p, (-4.4, 1.5, 29), (-2.8, -0.5, 34), 1.5), "red_dark")
+    for c, w in (((-15, -19.5, 1.6), .25), ((-6, -20.5, 1.6), -.2), ((-11, -19.8, 4.6), .5)):
+        cash(m, p, c, w)
     return m
 
 
 def driftmoss():
-    """A gutted hull canister with the moss alive in it under a violet tube, a
-    scale, and bags weighed off it."""
-    m, p, x, y, z = grid(58, 46, 40)
-    n = fbm(p / 3.6 + 20, 9, 3)
-    q = np.hypot(y - 6, z - 12)
-    can = (np.abs(x + 3) < 23) & (q < 11.5) & (z < 14 + 1.4 * n)
-    m.fill(can, "steel2")
-    m.fill(can & (n > 0.5), "rust")
-    m.fill(can & (n > 0.62), "rusty")
-    for bx in (-22, 0, 16):
-        m.fill((np.abs(x - bx) < 1.4) & (q < 12.6) & (z < 14.5), "opt_iron")
-    m.fill(can & (np.abs(x + 11) < 5) & (y < 0), "hazard")
-    m.fill(can & (np.abs(x + 11) < 5) & (y < 0) & (np.floor((x + z + 60) / 2.6) % 2 == 0), "hazard_k")
-    m.carve((np.abs(x + 3) < 21.2) & (q < 9.6) & (z > 6))
-    m.fill((np.abs(x + 3) < 21.2) & (q < 9.6) & (z > 5) & (z < 9), "dark")
+    m, p, x, y, z = grid(54, 56, 38)
+    # the plate, bent and torn at its edges, rivets along the seam
+    tear = 1.6 * fbm(np.stack([x / 3, y / 3, 0 * z], -1) + 20, 3, 2)
+    base = 3.5 + 0.012 * x ** 2
+    plate = (np.abs(x) < 22.5 - tear) & (np.abs(y) < 15.5 - tear) & (z > base - 1.2) & (z < base + 1.2)
+    m.fill((np.abs(np.abs(x) - 13) < 1.5) & (np.abs(y) < 13) & (z < base), "opt_iron")
+    m.fill(plate, "steel2")
+    n = fbm(p / 4 + 20, 9, 3)
+    m.fill(plate & (n > 0.5), "rust")
+    m.fill(plate & (n > 0.62), "rusty")
+    m.fill(plate & (np.abs(x + 15) < 1.0), "hazard")
+    # humps of moss with lit tips and stalks
     hump = np.zeros_like(x)
     rng = np.random.default_rng(3)
-    for cx, cy, r, h in [(-17, 6, 8, 12), (-7, 8, 9, 10), (4, 5, 9, 14), (13, 7, 7, 9), (-2, 3, 6, 8)]:
-        hump = np.maximum(hump, h * np.sqrt(np.clip(1 - (np.hypot(x - cx, y - cy) / r) ** 2, 0, 1)))
+    for cx, cy, r, h in [(-8, 1, 10, 12), (5, -2, 11, 9), (13, 6, 7, 11), (-1, 9, 9, 13), (-15, -7, 6, 6), (14, -8, 6, 5)]:
+        d = np.hypot(x - cx, y - cy) / r
+        hump = np.maximum(hump, h * np.sqrt(np.clip(1 - d * d, 0, 1)))
     f = fbm(p / 1.5 + 20, 8, 1)
-    moss = (z > 7) & (z < 8 + hump - 2.5 * (f < 0.45)) & (hump > 0.6)
+    moss = (z > base) & (z < base + hump - 2.5 * (f < 0.45)) & (hump > 0.6)
     m.fill(moss, "pine1")
-    m.fill(moss & (f > 0.48), "leaf2")
-    m.fill(moss & (f > 0.66), "leaf3")
-    for _ in range(30):                                                          # the caps they pick
-        a, b = rng.uniform(-22, 17), rng.uniform(-1, 13)
+    m.fill(moss & (f > 0.45), "leaf2")
+    m.fill(moss & (f > 0.58), "leaf1")
+    m.fill(moss & (f > 0.70), "leaf3")
+    for _ in range(26):
+        a, b = rng.uniform(-17, 17), rng.uniform(-11, 11)
         i, j = int(np.argmin(np.abs(x[:, 0, 0] - a))), int(np.argmin(np.abs(y[0, :, 0] - b)))
-        if hump[i, j, 0] < 4:
+        if hump[i, j, 0] < 3:
             continue
-        top = 8 + hump[i, j, 0]
-        m.fill(rod(p, (a, b, top - 2), (a, b, top + 3), 0.55), "atlas_cream")
-        m.fill((np.linalg.norm((p - np.array([a, b, top + 3.4])) * np.array([1, 1, 1.5]), axis=-1) < 1.7), "lamp_green_dim")
-    for s in (-24, 18):
-        m.fill(rod(p, (s, 14, 6), (s, 14, 34), 0.9), "bare_metal")
-        m.fill(rod(p, (s, 14, 34), (s * 0.9 - 0.3, 9, 36), 0.9), "bare_metal")
-    m.fill(rod(p, (-23, 9, 36), (17, 9, 36), 1.6), "neon_violet")
-    # bags of it, heat-sealed, and the scale
-    for bx, by, w in ((-19, -14, .2), (-8, -15.5, -.3), (-13, -13, .9)):
-        c = np.array((bx, by, 3.0 if w < .5 else 7.6))
-        u = p - c
-        a, b = u[..., 0] * math.cos(w) + u[..., 1] * math.sin(w), -u[..., 0] * math.sin(w) + u[..., 1] * math.cos(w)
-        sack = (np.abs(a / 5.6) ** 2.6 + np.abs(b / 4.0) ** 2.6 + np.abs(u[..., 2] / 2.9) ** 2.2) < 1
-        m.fill(sack, "leaf2")
-        m.fill(sack & (f > 0.52), "pine1")
-        m.fill(sack & (np.abs(a + b * 0.4) < 0.6), "helix_white2")
-        m.fill((np.abs(a - 6.2) < 1.2) & (np.abs(b) < 3.6) & (np.abs(u[..., 2]) < 0.6), "helix_white2")
-    m.fill(rbox(p, (14, -14, 2.2), (8.5, 6.2, 2.2), 0.8), "umbra_black2")
-    m.fill((np.hypot(x - 14, y + 13) < 5.0) & (np.abs(z - 5.2) < 0.7), "bare_metal")
-    m.fill((np.abs(x - 14) < 4) & (y < -19.6) & (np.abs(z - 2.4) < 1.0), "neon_red")
-    m.fill((np.hypot(x - 14, y + 13) < 3.4) & (z > 5) & (z < 8.5 + 1.5 * f), "leaf2")
-    m.fill((np.hypot(x - 14.5, y + 12.5) < 1.2) & (z > 8) & (z < 10.5), "lamp_green_dim")
+        top = 3.5 + 0.012 * a * a + hump[i, j, 0]
+        m.fill(rod(p, (a, b, top - 2), (a, b, top + 2.5), 0.55), "leaf3")
+        m.fill(np.linalg.norm(p - np.array([a, b, top + 3]), axis=-1) < 1.25, "green_glow")
+    # the lamp over it on two bent rods
+    for s in (-1, 1):
+        m.fill(rod(p, (s * 21, 9, 5), (s * 21, 9, 27), 0.9), "bare_metal")
+        m.fill(rod(p, (s * 21, 9, 27), (s * 17, 5, 31), 0.9), "bare_metal")
+    m.fill(rbox(p, (0, 5, 32), (18.5, 2.6, 1.8), 0.8), "gunmetal")
+    m.fill((np.abs(x) < 16.5) & (np.abs(y - 3.4) < 1.6) & (np.abs(z - 31) < 1.0), "neon_violet")
+    # its cable, stolen off something, and what has been cut and weighed
+    m.fill(rod(p, (21, 9, 24), (24, 2, 1), 0.7), "dark")
+    m.fill(rod(p, (24, 2, 1), (22, -15, 1), 0.7), "dark")
+    for c, w in (((-18, -21, 2.8), .2), ((-7, -22, 2.8), -.25), ((-13, -20.5, 7.4), .8)):
+        baggie(m, p, c, w, "leaf2", "leaf3")
+    m.fill(rbox(p, (13, -20, 2.2), (8.0, 5.6, 2.2), 0.8), "umbra_black2")
+    m.fill((np.hypot(x - 13, y + 19) < 4.8) & (np.abs(z - 5.2) < 0.7), "bare_metal")
+    m.fill((np.hypot(x - 13, y + 19) < 3.4) & (z > 5) & (z < 8.5 + 1.5 * f), "leaf2")
+    m.fill((np.abs(x - 13) < 3.6) & (y < -25) & (np.abs(z - 2.4) < 1.0), "neon_red")
     return m
 
 
@@ -206,40 +207,52 @@ def burnrush():
 
 
 def spawnglass():
-    """A stolen transplant box with the lid off its chain, and what grows in the
-    ice looking back at you."""
-    m, p, x, y, z = grid(54, 46, 46)
-    n = fbm(p / 3.2 + 20, 6, 2)
-    box = rbox(p, (0, 2, 9.5), (22, 13, 9.5), 2.0)
-    m.fill(box, "atlas_cream")
-    m.fill(box & (n > 0.66), "rust_streak")
-    m.fill(box & (np.abs(z - 4) < 1.2), "war_red")
-    front = box & (y < -9.6)
-    m.fill(front & (np.abs(x + 11) < 1.3) & (np.abs(z - 11) < 4.2), "war_red")
-    m.fill(front & (np.abs(x + 11) < 4.2) & (np.abs(z - 11) < 1.3), "war_red")
-    m.fill(front & (np.abs((x + 11) - (z - 11)) < 1.0) & (np.hypot(x + 11, z - 11) < 6.5), "dark")      # struck through
-    m.carve(rbox(p, (0, 2, 17), (19, 10, 10), 1.0))
-    m.fill((np.abs(x) < 19) & (np.abs(y - 2) < 10) & (z > 6) & (z < 11.0 + 3.0 * n), "ice_white")
+    m, p, x, y, z = grid(40, 40, 50)
+    r = np.hypot(x, y)
+    a = np.arctan2(y, x)
+    m.fill((r < 16) & (z < 6), "gunmetal")
+    m.fill((r < 16.6) & (z > 1) & (z < 2.5), "hazard_k")
+    m.fill((r < 14.5) & (z > 6) & (z < 8.5), "bare_metal")
+    # the back half of the glass, lit; the front is open to see in
+    m.fill((r < 13) & (r > 11.4) & (z > 8) & (z < 36) & (y > 1), "corv_navy")
+    m.fill((r < 13) & (r > 11.4) & (z > 8) & (z < 36) & (y > 1) & (np.abs(np.sin(a * 5)) > 0.93), "tractor_dim")
+    for k in range(6):
+        t = TAU * k / 6
+        c = (13.4 * math.cos(t), 13.4 * math.sin(t))
+        m.fill((np.hypot(x - c[0], y - c[1]) < 1.2) & (z > 6) & (z < 38), "bare_metal")
     rng = np.random.default_rng(12)
-    for i in range(24):
+    m.fill((r < 11.5) & (z > 8) & (z < 10.5 + 2.2 * fbm(p / 3 + 20, 6, 2)), "umbra_black2")
+    for i in range(19):
         t = rng.uniform(0, TAU)
-        k = rng.uniform(0, 1)
-        crystal(m, p, (math.cos(t) * k * 13, 2 + math.sin(t) * k * 6, 9), (math.cos(t) * .35 * k, math.sin(t) * .3 * k, 1), rng.uniform(1.8, 3.4), rng.uniform(12, 30) * (1.15 - 0.6 * k), "umbra_violet", "neon_violet")
-    # one lump of it is not glass
-    c = np.array((1.0, -3.6, 18.5))
-    d = np.linalg.norm((p - c) * np.array([1, 1, 1.15]), axis=-1)
-    m.fill(d < 5.4, "umbra_black2")
-    m.fill((d < 5.7) & (y < -6.6) & (np.abs(z - 18.5) < 2.6 * np.sqrt(np.clip(1 - ((x - 1) / 4.6) ** 2, 0, 1))), "neon_red")
-    m.fill((d < 6.1) & (y < -7.6) & (np.abs(x - 1) < 0.75) & (np.abs(z - 18.5) < 2.6), "dark")
-    # the lid behind it, and a chain cut through
-    m.fill(rbox(np.stack([x, y - 17 - (z - 14) * 0.18, z], -1), (0, 0, 17), (22, 1.8, 13), 1.4), "atlas_cream2")
-    m.fill(rbox(np.stack([x, y - 15.4 - (z - 14) * 0.18, z], -1), (0, 0, 17), (18, 0.9, 10), 0.6), "steel2")
-    for a, b in (((-22, -12, 9), (-8, -13.5, 6)), ((22, -12, 9), (10, -15, 1)), ((10, -15, 1), (3, -19, 1))):
-        for k in range(7):
-            e = np.array(a) + (np.array(b) - np.array(a)) * k / 6
-            m.fill(np.linalg.norm(p - e, axis=-1) < 1.3, "bare_metal" if k % 2 else "opt_iron")
-    m.fill(rbox(p, (-6, -15.5, 4), (3, 1.6, 2.8), 0.6), "hazard")
-    m.fill(rod(p, (-7.6, -15.5, 6), (-7.6, -15.5, 10), 0.8), "bare_metal")
+        s = rng.uniform(0, 6)
+        L = rng.uniform(9, 23) * (1.15 - s / 12)
+        crystal(m, p, (math.cos(t) * s, math.sin(t) * s, 10), (math.cos(t) * .28, math.sin(t) * .28, 1), rng.uniform(1.8, 3.2), L, "umbra_violet", "umbra_seam")
+    solid = (m.g != 0) & (r < 10.8) & (z > 11)
+    m.fill(solid & (np.abs(fbm(p / 3.2 + 20, 15, 2) - 0.5) < 0.035), "umbra_seam")
+    # cap, valve, gauge and the cold running off it
+    m.fill((r < 14.5) & (z > 36) & (z < 38.5), "bare_metal")
+    m.fill((r < 15.5) & (z > 38.5) & (z < 41.5), "gunmetal2")
+    m.fill((r < 12.5) & (r > 11) & (z > 40.8) & (z < 41.5), "umbra_seam")
+    m.fill((r < 6) & (z > 41) & (z < 45.5), "gunmetal")
+    m.fill((np.hypot(np.hypot(x, y) - 4.5, z - 47) < 0.9), "war_red")
+    m.fill(rod(p, (0, 0, 45), (0, 0, 48), 1.1), "bare_metal")
+    for s in (-1, 1):
+        m.fill(rod(p, (s * 15, 3, 41), (s * 17.6, 3, 37), 1.3), "opt_iron")
+        m.fill(rod(p, (s * 17.6, 3, 37), (s * 17.6, 3, 8), 1.3), "opt_iron")
+        m.fill(rod(p, (s * 17.6, 3, 8), (s * 14, 3, 4), 1.3), "opt_iron")
+    m.fill(rbox(p, (0, -15.5, 4), (5, 1.2, 2.2), 0.5), "dark")
+    m.fill((np.abs(x) < 3.8) & (y < -16) & (np.abs(z - 4) < 1.2) & (x < 1.5), "cyan")
+    frost = fbm(p / 2.0 + 30, 21, 2)
+    m.fill((m.g != 0) & (r > 12.6) & (frost > 0.66) & ((z < 11) | (z > 34)), "ice_white")
+    # chained shut, and the lab's seal torn across
+    for k in range(26):
+        t = math.pi * (1.02 + 0.96 * k / 25)
+        m.fill(np.linalg.norm(p - np.array([15.2 * math.cos(t), 15.2 * math.sin(t), 13.5 + 1.6 * abs(math.cos(t)) * 2]), axis=-1) < 1.3, "bare_metal" if k % 2 else "opt_iron")
+    m.fill(rbox(p, (0, -17.2, 10.6), (3.2, 1.7, 2.6), 0.7), "brass")
+    m.fill((np.abs(x) < 0.7) & (y < -18.2) & (np.abs(z - 10.4) < 1.2), "dark")
+    seal = (r < 16.3) & (r > 14.5) & (y < 0) & (np.abs(z - 39.8 - x * 0.12) < 1.7)
+    m.fill(seal & (np.abs(x - 2) > 1.6), "opt_yellow")
+    m.fill(seal & (np.abs(x - 2) > 1.6) & (np.floor((x + z + 60) / 2.4) % 3 == 0), "dark")
     return m
 
 

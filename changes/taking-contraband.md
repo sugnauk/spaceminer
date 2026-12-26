@@ -5,7 +5,7 @@ bump: minor
 - Cindrite goes in your gun instead: burning shots, but fire too long and it cooks off in your hands.
 - Take a lot and each dose does less and the crash lasts longer, until you stay off it for a while.
 - Guards who get a good look at you while you're high will search you, and a police scan can tell too.
-- Every illegal good, and each of Slake's stims, has its own container, from a holdall of black bricks and cash to a stolen transplant box with something alive in the ice. City dealers open their coat to show what they have, and shut it when a guard looks.
+- Every illegal good, and each of Slake's stims, has its own container, from stamped white bricks with the last buyer's cash beside them to a cold tank chained shut. City dealers open their coat to show what they have, and shut it when a guard looks.
 - Each criminal base has a back room: the Tasting Room at Slake's Kitchens, the Dead Shift at Splitrock and the Powder Room aboard The Last Call. Follow the bass.
 - People in there, and in the city dealers' lanes, will pay the best price of all for a single dose. The house dealer sells you one to pocket or take on the spot.
 - Dealers in the cities have a lookout who whistles when a guard comes near.
