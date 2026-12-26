@@ -39,6 +39,7 @@ const GAME := {
 	"beetle": ["Ironback beetle", 60.0, "stout", 9.0, [["chitin", 1, 2, 1.0], ["gland", 1, 1, 0.35]]],
 	"snail": ["Shellback snail", 40.0, "shy", 0.0, [["chitin", 1, 1, 0.8], ["gland", 1, 1, 0.5], ["lumen", 1, 1, 0.12]]],
 	"frog": ["Bog frog", 14.0, "shy", 0.0, [["gland", 1, 1, 0.55]]],
+	"fox": ["Dusk fox", 22.0, "shy", 0.0, [["pelt", 1, 1, 0.85]]],
 	"waddler": ["Waddler", 20.0, "shy", 0.0, [["pelt", 1, 1, 0.7], ["meat", 1, 1, 0.5]]],
 	"stalker": ["Stalker", 80.0, "hunter", 15.0, [["pelt", 1, 2, 1.0], ["horn", 1, 2, 0.7], ["gland", 1, 1, 0.3]]],
 	"ravager": ["Ravager", 260.0, "hunter", 24.0, [["chitin", 2, 3, 1.0], ["horn", 2, 3, 1.0], ["gland", 1, 2, 0.8], ["lumen", 1, 1, 0.15]]],

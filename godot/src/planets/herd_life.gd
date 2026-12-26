@@ -4,6 +4,7 @@ extends RefCounted
 ## country only. A herd does things together:
 ##   feeds at a plant, drinks at a stream, and one of it stands guard, which
 ##   sees you sooner than the rest and sends all of them running;
+##   lies down at noon and at night (rest);
 ##   runs for cover, out of your sight behind rocks, trees and ledges, and
 ##   stays there until it is quiet;
 ##   comes for a look at you when you stand still for a while.
@@ -12,7 +13,7 @@ extends RefCounted
 ## so they show you where. A herd you hunted is smaller for RESTOCK seconds
 ## (sites store "hunted": {site: {kind: [play time, how many]}}).
 ##
-## On the animal: act (what it is doing: feed, drink, look, cover, chase, eat,
+## On the animal: act (what it is doing: feed, drink, rest, look, cover, chase, eat,
 ## or "" for wildlife.gd's own wandering), at (where), at_t (s left), den (the
 ## herd it was put down with).
 
@@ -36,6 +37,7 @@ const BLIND := 0.55              # how much of its notice a feeding hunter has
 const PREY_HP := 130.0
 const SMELL := 620.0             # birds find a body this far off
 const RESTOCK := 1200.0
+const LIERS := ["antler", "loper", "woolback", "tapir"]      # they lie down to rest (_r)
 
 var w                            # wildlife.gd
 var sc
@@ -119,6 +121,9 @@ func step(a: Dictionary, dt: float) -> bool:
 			a.head = not on_guard(a)
 			if a.has("face_at") and a.head:
 				a.face = rotate_toward(a.face, ((a.face_at as Vector2) - a.p).angle(), dt * 4.0)
+		"rest":
+			a.head = false
+			a["lies"] = a.kind in LIERS and not on_guard(a)
 		"look", "cover":
 			a.head = false
 			a.face = rotate_toward(a.face, ((sc.player.p as Vector2) - a.p).angle(), dt * 4.0)
@@ -191,10 +196,15 @@ func _choose(a: Dictionary):
 	var at := Vector2.ZERO
 	var by := Vector2.ZERO
 	var far: float = a.p.distance_to(me)
+	var h_now: float = w.homes.at_h if w.homes != null else 10.0
+	var low: float = w.homes.low if w.homes != null else 0.0       # they go down to drink when the sun is low
 	if still > STILL and not sc.dead and far < LOOK_R and rng.randf() < 0.55:
 		what = "look"
 		at = me
-	elif rng.randf() < 0.35 and not banks.is_empty():
+	elif a.kind in LIERS and rng.randf() < _rests(h_now):
+		what = "rest"
+		at = a.den if a.p.distance_to(a.den) < 320.0 else a.p
+	elif rng.randf() < 0.35 + 0.35 * low and not banks.is_empty():
 		var b := _closest(a.p, banks.map(func(q): return q[0]), WATER_R)
 		if b >= 0:
 			what = "drink"
@@ -206,7 +216,7 @@ func _choose(a: Dictionary):
 			what = "feed"
 			by = c[rng.randi() % c.size()]
 			at = by
-	var secs := rng.randf_range(7.0, 14.0)
+	var secs := rng.randf_range(7.0, 14.0) * (3.0 if what == "rest" else 1.0)
 	for b in h:
 		if b.st != "calm" or str(b.get("act", "")) == "cover":
 			continue
@@ -219,9 +229,15 @@ func _choose(a: Dictionary):
 			b.at = _beside(me + (b.p - me).normalized().rotated(rng.randf_range(-0.6, 0.6)) * float(w.SPEC[b.kind][2]) * 0.72, b, 14.0)
 		else:
 			b.at = _beside(at, b, 34.0 if h.size() > 2 else 16.0)
-			b.face_at = by
+			if what != "rest":
+				b.face_at = by
+			b["lies"] = false
 		b.at_t = secs + b.p.distance_to(b.at) / float(w.SPEC[b.kind][0])
 		b.home = b.at
+
+## How likely they are to lie down at this hour: most of the night, and some at noon.
+static func _rests(h: float) -> float:
+	return 0.85 if h > 22.0 or h < 4.5 else 0.4 if h > 11.5 and h < 14.5 else 0.0
 
 func _closest(p: Vector2, all: Array, r: float) -> int:
 	var out := -1
@@ -260,7 +276,7 @@ func _prowl(a: Dictionary, dt: float) -> bool:
 		return false
 	var best := INF
 	for b in w.beasts:
-		if b.has("hp") and b.temper != "hunter" and not b.alpha and float(b.max) < PREY_HP * (1.0 + 0.22 * float(sc.tier_n() - 1)) and a.p.distance_to(b.p) < minf(best, CHASE_R):
+		if b.has("hp") and b.temper != "hunter" and not b.get("hid", false) and not b.alpha and float(b.max) < PREY_HP * (1.0 + 0.22 * float(sc.tier_n() - 1)) and a.p.distance_to(b.p) < minf(best, CHASE_R):
 			best = a.p.distance_to(b.p)
 			a.prey = b
 	if best == INF:
