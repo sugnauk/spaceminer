@@ -367,7 +367,6 @@ func fly(dir: Vector2, dt: float):
 			v += df.try_dash(dir, top)
 	if not autopilot and not dry:
 		g.sroll.listen()
-	v += g.sroll.kick()
 	var diff := wrapf(want_face - facing, -PI, PI)
 	var step := clampf(diff, -turn_rate * dt, turn_rate * dt)
 	facing += step
@@ -411,7 +410,7 @@ func fly(dir: Vector2, dt: float):
 		S.fuel = maxf(0.0, float(S.fuel) - float(st.burn) * used * (3.0 * MANOEUVRE_BURN if boost else lerpf(MANOEUVRE_BURN, 1.5, cruise_k)) * (rfx.fuel_mult() if rfx != null else 1.0) * dt)
 	# flight-control border: an invisible limit around the station that the
 	# player ship cannot cross (vehicles can); it pushes back softly
-	var p: Vector2 = S.player + v * dt
+	var p: Vector2 = S.player + v * dt + g.sroll.slide()
 	var lim := border()
 	var bc := border_centre()
 	if p.distance_to(bc) > lim:

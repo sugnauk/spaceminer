@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_shape, test_ship_hits, test_own_hull, test_roll, test_hull_contact, test_foot_hits]
+	return [test_shape, test_ship_hits, test_own_hull, test_roll, test_roll_slide, test_hull_contact, test_foot_hits]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -56,6 +56,40 @@ func test_own_hull():
 	_own_hull()
 	_models(false)
 
+## Every class slides to the side it rolls to, flown by ship.fly() with nobody
+## steering, and lets you go again after.
+func test_roll_slide():
+	var r = g.sroll
+	var was = g.S.hull_id
+	var done := {}
+	for i in range(g.db.data.HULLS.size()):
+		var c := str(g.db.hull(i).get("cls", "S"))
+		if done.has(c):
+			continue
+		done[c] = true
+		g.S.hull_id = i
+		g.rebuild_all()
+		for to in [-1.0, 1.0]:
+			for face in [0.0, -PI * 0.5]:
+				g.S.player = AT
+				g.S.velocity = Vector2.ZERO
+				g.S.facing = face
+				g.S.fuel = 1e6
+				g.S.worlds[int(g.S.current)]["warships"] = []
+				g.S.worlds[int(g.S.current)].rocks.clear()
+				g.rocks.rebuild(int(g.S.current))
+				r.t0 = -99.0
+				r.roll(to)
+				var right := Vector2.from_angle(face + PI * 0.5)
+				for k in range(int(r.kind.secs * 60.0) + 4):
+					g.time += 1.0 / 60.0
+					g.ship.fly(Vector2.ZERO, 1.0 / 60.0)
+				var d: Vector2 = g.S.player - AT
+				ok(absf(d.dot(right) * to - r.reach()) < 4.0 and absf(d.dot(right.orthogonal())) < 4.0, "%s rolls %s and slides %.0f that way (moved %s)" % [c, "right" if to > 0.0 else "left", d.dot(right) * to, d])
+	g.S.hull_id = was
+	g.rebuild_all()
+	r.t0 = -99.0
+
 ## The ship's roll (flight/ship_roll.gd): shots go by a small one, a big one
 ## takes less, and it costs energy only in a fight.
 func test_roll():
@@ -78,7 +112,7 @@ func test_roll():
 	var full: float = g.ship.st.capacitor
 	g.S.energy = full
 	g.input_dir = Vector2.DOWN
-	ok(r.press() and r.side == 1.0 and r.kick().y > 0.0 and r.kick() == Vector2.ZERO, "steering down with the nose to the right rolls to starboard, one push")
+	ok(r.press() and r.side == 1.0 and r.way.y > 0.0, "steering down with the nose to the right rolls to starboard")
 	ok(is_equal_approx(float(g.S.energy), full), "out of a fight it is free")
 	ok(not r.press(), "and not again straight away")
 	var df = g.dogfight
@@ -111,7 +145,7 @@ func test_roll():
 	g.S.hull_id = was
 	g.rebuild_all()
 	r.t0 = -99.0
-	r.kick()
+	r.gone = 1.0
 	g.input_dir = Vector2.ZERO
 	df.now.clear()
 

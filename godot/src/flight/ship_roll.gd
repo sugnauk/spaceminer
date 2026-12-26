@@ -13,15 +13,16 @@ extends RefCounted
 ## about one line: voxel.gd `spun`. Runs on the game clock, so it needs no step.
 
 ## secs: how long; safe: how much of that counts, in the middle; hurt: the
-## share of a hit you still take then; kick: sideways, of top speed; cost:
-## energy; wait: seconds from one roll to the next.
+## share of a hit you still take then; slide: how far it carries you to
+## that side, at least (BEAMS); cost: energy; wait: seconds from one roll to the next.
 const KINDS := {
-	"S": {"secs": 0.6, "safe": 0.38, "hurt": 0.0, "kick": 0.8, "cost": 18.0, "wait": 1.5},
-	"M": {"secs": 0.85, "safe": 0.42, "hurt": 0.0, "kick": 0.6, "cost": 22.0, "wait": 2.2},
-	"L": {"secs": 1.3, "safe": 0.7, "hurt": 0.4, "kick": 0.4, "cost": 26.0, "wait": 3.5},
-	"XL": {"secs": 2.0, "safe": 1.1, "hurt": 0.5, "kick": 0.25, "cost": 30.0, "wait": 5.5},
-	"X": {"secs": 2.8, "safe": 1.6, "hurt": 0.6, "kick": 0.15, "cost": 34.0, "wait": 8.0},
+	"S": {"secs": 0.6, "safe": 0.38, "hurt": 0.0, "slide": 150.0, "cost": 18.0, "wait": 1.5},
+	"M": {"secs": 0.85, "safe": 0.42, "hurt": 0.0, "slide": 165.0, "cost": 22.0, "wait": 2.2},
+	"L": {"secs": 1.3, "safe": 0.7, "hurt": 0.4, "slide": 190.0, "cost": 26.0, "wait": 3.5},
+	"XL": {"secs": 2.0, "safe": 1.1, "hurt": 0.5, "slide": 230.0, "cost": 30.0, "wait": 5.5},
+	"X": {"secs": 2.8, "safe": 1.6, "hurt": 0.6, "slide": 280.0, "cost": 34.0, "wait": 8.0},
 }
+const BEAMS := 1.5               # a roll carries you this many times your own width, or more
 const TAP := 0.28                 # seconds between two taps that make a roll
 const SHAKE_OFF := 150.0          # a missile this close loses you
 const TAPS := {"move_left": Vector2.LEFT, "move_right": Vector2.RIGHT, "move_up": Vector2.UP, "move_down": Vector2.DOWN}
@@ -32,7 +33,8 @@ var side := 1.0                   # 1 to starboard, -1 to port
 var kind: Dictionary = KINDS.S
 var paid := 0.0                   # energy this roll cost
 var clean := false                # something has gone by in this one
-var push := Vector2.ZERO          # waiting for ship.fly() to take it
+var way := Vector2.ZERO           # where this roll carries you, all of it
+var gone := 1.0                   # and how much of that you have come
 var tapped := {}                  # move action -> when it was last tapped
 
 func _init(game):
@@ -91,17 +93,29 @@ func roll(to: float) -> bool:
 	clean = false
 	paid = float(k.cost) if fight else 0.0
 	g.S.energy = float(g.S.energy) - paid
-	push = starboard() * side * float(g.ship.st.top) * float(k.kick) * (1.0 - float(g.ship.cruise_k))
+	way = starboard() * side * reach() * (1.0 - float(g.ship.cruise_k))
+	gone = 0.0
 	if float(k.hurt) <= 0.0:
 		g.pilot.shake_off(SHAKE_OFF)
 	g.audio.play("ab_dash", g.S.player, -6.0, 0.0)
 	return true
 
-## What ship.fly() adds to your speed, once a roll.
-func kick() -> Vector2:
-	var out := push
-	push = Vector2.ZERO
-	return out
+func reach() -> float:
+	return maxf(float(row().slide), g.dogfight.my_half().y / g.dogfight.OWN_K * 2.0 * BEAMS)
+
+## How far through the roll you are, 0 to 1: it eases in and out, and is
+## quickest upside down. The turn and the slide go by it together.
+func through() -> float:
+	var u := clampf(since() / float(kind.secs), 0.0, 1.0)
+	return lerpf(u, smoothstep(0.0, 1.0, u), 0.75)
+
+## How far to the side ship.fly() carries you this frame, whatever you steer.
+func slide() -> Vector2:
+	if gone >= 1.0:
+		return Vector2.ZERO
+	var was := gone
+	gone = maxf(gone, through())
+	return way * (gone - was)
 
 ## Two taps on a direction. Called by ship.fly() each frame you fly by hand.
 func listen():
@@ -131,12 +145,11 @@ func missed():
 
 # ------------------------------------------------------------------ looks
 
-## How far over the ship is: it eases in and out, and is quickest upside down.
+## How far over the ship is.
 func angle() -> float:
 	if not on():
 		return 0.0
-	var u := since() / float(kind.secs)
-	return -side * TAU * lerpf(u, smoothstep(0.0, 1.0, u), 0.75)
+	return -side * TAU * through()
 
 ## For voxel.gd `spun`: the line the ship turns about and how far. [] when level.
 func spin(v) -> Array:
