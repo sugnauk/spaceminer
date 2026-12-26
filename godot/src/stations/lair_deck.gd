@@ -10,7 +10,10 @@ const Desk := preload("res://src/stations/lair_desk.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const LairItems := preload("res://src/stations/lair_items.gd")
+const CargoFx := preload("res://src/art/cargo_fx.gd")
+const CargoPanel := preload("res://src/stations/cargo_panel.gd")
 const PARK := 150.0
+const PILE := 40                # units in one of the crates that stand for your store
 const WATCH_R := 230.0          # a guard follows you with their eyes from here
 const HUSH_R := 74.0            # talk stops this close to you
 const TABLE_R := 210.0          # the boss speaks when you come this near
@@ -36,6 +39,7 @@ const BOSS := {"slake": {"chair": "chair", "table": "table", "job": "chef", "see
 
 var lair := "kitchens"
 var pads: Array = []
+var store := Vector2.INF        # what the crew keeps for you, on pallets by your berth
 var posts: Array = []           # {p, z, face, home, model}
 var boss := Vector2.INF
 var who: Dictionary = {}        # the boss, as a person (folk.gd)
@@ -141,6 +145,11 @@ func _place(kind: String, p: Vector2, k):
 			add_static(ld("pad"), p, HALL_SLOT, 0.0, 0.5, -8000.0)
 			pads.append({"p": p, "i": int(k)})
 			solids.append(Rect2(p - Vector2(66, 34), Vector2(132, 68)))
+		"store":
+			store = p
+			add_static("vx_ds_pallet", p, HALL_SLOT, 0.0, 0.5, -7000.0)
+			solids.append(Rect2(p - Vector2(38, 28), Vector2(76, 56)))
+			add_display(p + Vector2(0, 32), {"kind": "store", "key": ""}, 0, "none", 0.0, 0.0, false, Vector2.ZERO)
 		"vat":
 			# sunk in the deck, over the tiles and under the gantry that crosses it
 			big.append([ld("vat"), p, -8400.0])
@@ -262,6 +271,8 @@ func map_pois(f: int) -> Array:
 	for m in deck.marks:
 		if BOSS.has(m[0]):
 			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 1.5 * T), "kind": "desk", "name": BOSS[m[0]].name, "minor": false})
+		elif m[0] == "store":
+			out.append({"p": at(f, m[1], m[2]) + Vector2(0, 40), "kind": "service", "name": "Your store", "minor": false})
 		elif m[0] == "vat":
 			out.append({"p": at(f, m[1], m[2]), "kind": "service", "name": "The big vat", "minor": true})
 		elif m[0] == "bay" and int(m[3]) == 1:
@@ -322,6 +333,8 @@ func draw_more(v):
 		var s = v.sprite(m)
 		if s != null:
 			v.put(m, pd.p, 0.0, minf(1.0, PARK / (Voxel.dims(s).x * V)), v.engines(Color(0, 0, 0, 1), v.ENGINES_IDLE), 10.0, (pd.p as Vector2).y + 30.0)
+	if store != Vector2.INF and visible_at(store, 120.0):
+		_draw_store(v)
 	for i in range(deck.sparks.size()):
 		var q: Array = deck.sparks[i]
 		var p := at(0, q[0], q[1])
@@ -333,6 +346,18 @@ func draw_more(v):
 		var d: Vector2 = player.p - boss
 		var close := d.length() < TABLE_R
 		Folk.draw(v, who, boss, PI * 0.5, base_z(boss) + float(BOSS[g.dens.DENS[lair].boss].up), boss.y + 0.2, 0.0, false, Folk.doing(who, "talk" if close and d.length() < 90.0 else "idle", t), "", clampf(angle_difference(PI * 0.5, d.angle()), -0.9, 0.9) if close else 0.0)
+
+## Your crates on their pallets, two deep and three high at the most: one for
+## every PILE units, so a huge stash is a wall of them.
+func _draw_store(v):
+	var i := 0
+	for l in g.cbay.lots("den:" + lair):
+		for k in range(ceili(float(l.units) / PILE)):
+			if i >= 18:
+				return
+			var q := store + Vector2(((i % 6) % 3 - 1) * 25.0, ((i % 6) / 3) * 26.0 - 13.0)
+			v.put(CargoFx.hold_crate(str(l.id), "2x2"), q, 0.0, 0.66, CargoFx.tint(str(l.id)), base_z(q) + 5.0 + (i / 6) * 15.0, q.y + 0.1 * (i / 6))
+			i += 1
 
 ## Two of the regulars warming up. They stop when somebody steps on the sand.
 func _draw_bout(v):
@@ -390,6 +415,9 @@ func _draw_steam():
 func interact():
 	if near is Dictionary and near.has("item") and str(near.item.kind) == "boss":
 		open_modal(Desk.Table.new(g, self))
+		return
+	if near is Dictionary and near.has("item") and str(near.item.kind) == "store":
+		open_modal(CargoPanel.new(g, self, "den:" + lair))
 		return
 	if near is Dictionary and near.has("item") and str(near.item.kind) == "pit":
 		open_modal(Desk.Pit.new(g, self))

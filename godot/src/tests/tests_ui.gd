@@ -212,6 +212,7 @@ func _gather():
 ## The card pages: their pictures are 3D slots on two stages, only what is in
 ## sight is read, and a page nobody touches is not drawn again and again.
 func test_page_stage():
+	g.S.bmarket = {"done": 3, "open": true}      # Street prices is shut until then
 	g.S.discovered["1"] = true          # an ore for the price cards
 	g.codex.discover("fac_concord", true)
 	g.codex.ui_cat = "factions"

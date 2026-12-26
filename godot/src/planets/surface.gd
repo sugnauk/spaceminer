@@ -49,6 +49,7 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const StreetDealer := preload("res://src/planets/street_dealer.gd")
 const CityCompany := preload("res://src/planets/city_company.gd")
 const Regulars := preload("res://src/stations/regulars.gd")
 const CityAdverts := preload("res://src/planets/city_adverts.gd")
@@ -133,6 +134,7 @@ var street = null                 # a job in a city's streets: tail, chase, witn
 var mingle = null                 # who stops to talk (city_company.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
+var dealer = null                 # who buys drugs in a back street (street_dealer.gd)
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -316,6 +318,8 @@ func setup(game, o := {}):
 		if day != null:
 			_regulars()
 		mingle = CityCompany.new(self)
+	if StreetDealer.here(self):
+		dealer = StreetDealer.new(self)
 	add_child(hud)
 	suit = SuitHud.new(g)
 	hud.add_child(suit)
@@ -1541,6 +1545,8 @@ func _process(dt: float):
 	moves.step_all(dt, player.p, npcs.filter(func(n): return not bool(n.get("moving", false)) and visible_at(n.p, 60.0)).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if day != null and not calm:
 		day.step(dt)
+	if dealer != null and pfly == null:
+		dealer.step(dt)
 	if street != null and pfly == null:
 		street.step(dt)
 	if talk != null:
@@ -2077,6 +2083,8 @@ func update_near():
 		return
 	if street != null and street.near():
 		return
+	if dealer != null and dealer.near():
+		return
 	if SiteTwist.near(self):
 		return            # a downed pilot (the distress twist)
 	if p.distance_to(ramp_p) < SHIP_R:
@@ -2176,6 +2184,8 @@ func interact():
 			giant.use(near)
 		"street":
 			street.use(near)
+		"dealer":
+			dealer.use()
 		"sf_mech":
 			mech.board()
 		"sf_revive":
@@ -2500,6 +2510,8 @@ func draw_room(v):
 		Gen.towns().draw(self, v)
 	if day != null:
 		day.draw(v)
+	if dealer != null:
+		dealer.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
 	if giant != null:
@@ -2663,6 +2675,8 @@ func draw_shade():
 		Gen.towns().shade(self, shade)
 	if day != null:
 		day.shade(shade)
+	if dealer != null:
+		dealer.shade()
 	fauna.shade()
 	if giant != null:
 		giant.shade()
@@ -2718,6 +2732,8 @@ func draw_fx():
 		fauna.hunt.bars(fx_node, vt)
 	if street != null:
 		street.fx()
+	if dealer != null:
+		dealer.fx()
 	if survey != null:
 		survey.draw_fx(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home

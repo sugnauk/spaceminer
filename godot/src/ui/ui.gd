@@ -764,7 +764,7 @@ func build_page(t: String):
 ## Pages made of cards with 3D pictures (page_stage.gd). Home, the hangar, the
 ## ship market and the Codex put themselves on one.
 const STAGED := ["upgrades", "fleet", "industry", "market", "factions", "colonies", "goals", "guide", "trade", "career", "achievements",
-	"craft", "insurance", "base", "crew", "people", "outposts"]
+	"craft", "insurance", "base", "crew", "people", "outposts", "c_trade"]
 
 func _build_page(t: String):
 	match t:
@@ -786,6 +786,7 @@ func _build_page(t: String):
 		"trade": g.career_ui.build_trade(body)
 		"career": g.career_ui.build_career(body)
 		"inventory": w_inventory.build(body)
+		"c_trade": preload("res://src/ui/trade_board.gd").build(g, body)
 		_:
 			if t.begins_with("c_"):
 				g.contracts_app.build(body, t)

@@ -380,6 +380,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - ship_loads (what ships carry for whoever robs them, by hull size and owner)
 - blackmarket → `bmarket` (Black Market Contracts: when they open, robberies and other crimes, how big a stash is)
 - contraband
+- black_trade → `btrade` (the drug trade: market prices, contacts who sell, crew bosses, city dealers)
 - smuggling
 - intel
 - piracy
@@ -511,6 +512,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - surface + surface_gen + terrain
 - city_adverts (adverts, news and graffiti in cities and outposts; `_grand`: Meridian's giant pieces, `_giants`: the other capitals')
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)
+- street_dealer → `scene.dealer` (a city's drug dealer and the guards who watch the corner)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
 - city_company → `scene.mingle` (people who stop to talk in the streets)
 - lair_gen (the walled ground of the three bosses fought on planets)
@@ -567,6 +569,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deck_room + deck_grid + deck_crowd + deck_shade (a walkable deck of any shape cut to its outside model)
 - mother_deck + mother_plans + mother_desk + mother_items (aboard the motherships and war bases: harbour, street, war room, bridge)
 - line_deck + line_plans + line_items + line_desk (aboard the old freight line's stations, and the yard office) + line_dead (the same decks shut and dark, for their first missions)
+- fence_desk (a black market's counter: sell, buy, the lot, elsewhere)
 - lair_deck + lair_plans + lair_items + lair_desk (aboard the criminal bases, and the boss's table)
 - sales_hall + sales_ui + sales_depth (its makers' floors and walls, ship stands, columns, shadows)
 - ship_hall + hall_dress (the grand hall of three big stations, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)
@@ -693,6 +696,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hull_alarm (damage control card)
 - rock_card (the scan and charge bar of a big rock)
 - loss_screen (a lost ship: what went wrong, what is gone)
+- trade_board (Wristlink page `c_trade`, Street prices)
 - law_kit (record sheet, wanted badges, case cards, local law) + law_card → `law_card` (pop-up cards for fines, warrants, scans, arrest)
 - map_board (the sheet every close-up map lies on) + map_photo (picture of the real place from above)
 - area_map_ui (Map > Area)
