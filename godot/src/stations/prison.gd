@@ -997,10 +997,16 @@ func draw_hud():
 ## An arrow at the edge while the next step on the way out is off the screen.
 func _draw_way():
 	var next := step_text()
-	if next.is_empty() or alarm or dead:
-		return
-	var vs := get_viewport_rect().size
-	var at: Vector2 = world.position + (next[1] as Vector2) * world.scale
+	if not next.is_empty() and not alarm and not dead:
+		way_arrow(self, next[1])
+
+## The same for any on-foot scene `s` (larder_site.gd).
+static func way_arrow(s, to: Vector2):
+	var world: Node2D = s.world
+	var player: Dictionary = s.player
+	var hud: Control = s.hud
+	var vs: Vector2 = s.get_viewport_rect().size
+	var at: Vector2 = world.position + to * world.scale
 	if Rect2(Vector2.ZERO, vs).grow(-30.0).has_point(at):
 		return
 	var from: Vector2 = world.position + (player.p as Vector2) * world.scale

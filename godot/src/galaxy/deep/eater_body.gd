@@ -25,9 +25,11 @@ const THINS := 6
 const ROOTS := [2.35, 0.79, 2.85, 0.29, 3.75, -0.61]
 const KNOT := 14                  # where on an arm's line its light is
 const HAIRS := 18
-const TILT := 0.7813              # how much height shifts a thing up the picture (deep.gd TILT)
 const SLACK := 330.0               # as long as a long arm likes to be, in voxels of it
 const INSIDE := "vx_ship_halberd"
+
+## How much height shifts a thing up the picture: as the camera last drew it (core/cameras.gd DEEP).
+static var tilt := 0.7813
 
 ## Its axis for a lean to the right and a nod (over 0: its mouth comes round to you), in radians.
 static func axis(lean: float, nod: float) -> Vector3:
@@ -64,7 +66,7 @@ static func mouth(o: Dictionary) -> Vector3:
 	return spot(o, -34.0, 0.0, 0.0)
 
 static func flat(p: Vector3) -> Vector2:
-	return Vector2(p.x, p.y - p.z * TILT)
+	return Vector2(p.x, p.y - p.z * tilt)
 
 static func bow(a: Vector3, b: Vector3, c: Vector3, d: Vector3, f: float) -> Vector3:
 	var e := 1.0 - f
@@ -76,6 +78,7 @@ static func _arm(v, what: String, kind: String, line: Array, thick: float, zc: f
 
 ## The same for any model of KNOTS points (drinker_body.gd too); long: its length in voxels.
 static func bent(v, what: String, long: float, line: Array, thick: float, zc: float, order: float, flash := 0.0):
+	tilt = v.view_tan
 	var m = v.sprite(what)
 	if m == null:
 		return

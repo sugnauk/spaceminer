@@ -7,6 +7,8 @@ extends "res://src/stations/deep_site.gd"
 ##   crew    three people in resin, cut free and walked back
 ##   map     sensors in five chambers; pays less if you wake the place
 ##   egg     (illegal) carry a royal egg out before noise hatches it
+##   scent   smash the glass that remembers yours (careers/records_job.gd,
+##           after a way out of the Larder: larder.gd). They all hear it go
 ##
 ## What is only here:
 ##
@@ -1002,6 +1004,10 @@ func _job():
 			var p := in_room_at(5, 0.0, -1.4)
 			covers.append(Rect2(p - Vector2(16, 10), Vector2(32, 20)))
 			use("royal", p + Vector2(0, 28), 2.2, "Lift %s out" % str(mission.carry.name), "Loosening the roots", {"at": p, "mark": true, "gone": false})
+		"scent":
+			var p := in_room_at(5, 0.0, -1.4)
+			covers.append(Rect2(p - Vector2(22, 14), Vector2(44, 28)))
+			use("glass", p + Vector2(0, 30), 1.6, "Smash the glass", "Smashing it", {"at": p, "mark": true})
 		"egg":
 			for q in [[5, Vector2(0, -1.4)], [9, Vector2(3.4, -2.2)], [11, Vector2(-4.6, 4.6)]]:
 				var p := in_room_at(q[0], q[1].x, q[1].y)
@@ -1097,6 +1103,13 @@ func used(u: Dictionary):
 				g.notify("Artery %d of 3. Its plates open wider" % cuts, Color("#8fe07a"))
 		"finish":
 			kill_heart()
+		"glass":
+			u.shut = true
+			u.mark = false
+			g.audio.play("break_big", Vector2.ZERO)
+			shake = maxf(shake, 0.5)
+			raise_alarm()
+			win("They have forgotten you. Get back to the hole you cut")
 		"free":
 			u.shut = true
 			hostages.append({"p": u.p, "following": true, "face": PI * 0.5, "walk": 0.0, "v": Vector2.ZERO, "moving": false, "name": str(u.name), "folk": u.who})
@@ -1170,6 +1183,8 @@ func objective_text() -> String:
 			return "Get out: %d m to the hole you cut%s" % [metres(hatch), ", %d s before the acid" % int(DYE_T - dying) if dying < DYE_T else ". The acid is up"]
 		return "Done: leave through the hole you cut"
 	match sv():
+		"scent":
+			return "Smash the glass in the royal chamber, %d m" % metres(nearest("glass").p)
 		"heart":
 			if cuts >= 3:
 				return "Its plates are open. Cut the heart out, %d m" % metres(heart_p)
@@ -1206,6 +1221,8 @@ func bot_wants() -> Array:
 		"map":
 			var l := _todo(["sensor"])
 			return l if not l.is_empty() else [[player.p, {}]]
+		"scent":
+			return _todo(["glass"])
 		"egg":
 			return _todo(["royal"]) if carry.is_empty() else [[hatch, {}]]
 	return []
@@ -1463,6 +1480,10 @@ func draw_room(v):
 				v.put("vx_vn_artery_cut" if u.shut else "vx_vn_artery", p, 0.0, 1.0 + 0.05 * k, NONE, 0.0, p.y + 6.0)
 				if not u.shut:
 					v.add_light(p + Vector2(0, 12), 34.0, 100.0, BLOOD, 0.5 + 1.0 * k)
+			"glass":
+				v.put("vx_vl_glass_broken" if u.shut else "vx_vl_glass", p, 0.0, 1.0, NONE, 0.0, p.y + 4.0)
+				if not u.shut:
+					v.add_light(p + Vector2(0, 16), 36.0, 130.0, VIOLET, 1.0 + 0.2 * sin(t * 2.0))
 			"free":
 				v.put("vx_vn_cocoon_open" if u.shut else ("vx_vn_cocoon" if int(u.k2) % 2 == 0 else "vx_vn_cocoon_b"), p, 0.0, 1.0, NONE, 0.0, p.y)
 				if not u.shut:
