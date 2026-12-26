@@ -5,8 +5,10 @@ extends SceneTree
 ## counter at Slake's Kitchens), store_kitchens, store_split, store_liner (your
 ## pallets there), corner (a city dealer), talk (their panel), deal (a guard
 ## coming round during a hand-over). A capital's system number after a colon
-## picks the city: corner:4. room_kitchens, room_split, room_liner: the back rooms.
-## ladder_kitchens, ladder_split, ladder_liner: a boss's table, their big job next
+## picks the city: corner:4. runs: the cargo screen at your base with a crew to
+## carry contraband, out: with one on its way. room_kitchens, room_split,
+## room_liner: the back rooms. ladder_kitchens, ladder_split, ladder_liner: a
+## boss's table, their big job next
 const HOLD := 50
 var game: Node
 var frame := 0
@@ -47,6 +49,18 @@ func _setup(k: String, n: int):
 	if k == "prices":
 		g.cbay.items("den:kitchens")["illicit:starsalt"] = 340
 		g.ui.open("c_trade")
+	elif k in ["runs", "out"]:
+		g.cbay.items("base")["illicit:starsalt"] = 84
+		g.cbay.items("base")["illicit:driftmoss"] = 300
+		g.cbay.items("base")["ore:3"] = 60
+		if k == "out":
+			g.cbay.send("base", "den:kitchens", "illicit:driftmoss", 300)
+		g.exchange._swap(g.exchange.BASE, {"wi": g.base.base_wi(), "home": true, "label": "HOME BASE", "sub": ""})
+		sc = g.exchange.node
+		var p = load("res://src/stations/cargo_panel.gd").new(g, sc, "base", "away")
+		p.dest = "den:kitchens"
+		sc.open_modal(p)
+		p.rebuild()
 	elif k in ["corner", "talk", "deal"]:
 		var si: int = n if n >= 0 else int(g.btrade.cities()[0])
 		var site: Dictionary = g.sites.capitals.city_site(si)
