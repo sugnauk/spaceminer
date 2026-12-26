@@ -41,7 +41,7 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"met": {}, "at": {}}
+	return {"met": {}, "at": {}, "last": {}}
 
 func _me() -> Dictionary:
 	return g.stores.section(self)
@@ -102,6 +102,17 @@ func meet(id: String) -> int:
 	while m.size() > MOST:
 		m.erase(m.keys()[0])
 	return n
+
+## What you did last with a shopkeeper (roster.gd), by their post.
+func last() -> Dictionary:
+	return _me().get_or_add("last", {})
+
+func remember(id: String, what: int):
+	var m := last()
+	m.erase(id)
+	m[id] = what
+	while m.size() > MOST:
+		m.erase(m.keys()[0])
 
 ## The travellers at world wi now: those you know first, then whoever the dice
 ## bring, never one who was seen elsewhere this while.

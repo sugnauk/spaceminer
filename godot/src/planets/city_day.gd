@@ -21,6 +21,7 @@ extends RefCounted
 const Routines := preload("res://src/stations/routines.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
+const Roster := preload("res://src/stations/roster.gd")
 const Neighbours := preload("res://src/stations/neighbours.gd")
 const Circle := preload("res://src/stations/circle.gd")
 const T := 24.0
@@ -124,8 +125,9 @@ func _shop(k: Dictionary):
 	var x := {"id": id, "k": k, "r": r, "door": door, "street": _street(door), "staff": [], "on": -1, "shut": true, "way": _way(k.p, r)}
 	shops.append(x)
 	k["away"] = true
+	var more := shops.filter(func(q): return str(q.id) == id).size() - 1       # a second shop of the kind has people of its own
 	for i in range(2 if Routines.RELIEF.has(id) else 1):
-		var n := _person("k%s:%d" % [id, i], "keeper", Neighbours.make(mix, Folk.keeper_job(id), int(k.p.x + k.p.y) + i * 501))
+		var n := _person("k%s:%d" % [id + ("" if more == 0 else "#%d" % more), i], "keeper", Neighbours.make(mix, Folk.keeper_job(id), int(k.p.x + k.p.y) + i * 501))
 		n.rt.merge({"shop": x, "nr": i})
 		x.staff.append(n)
 
@@ -220,6 +222,10 @@ func _staff():
 func _worker(kind: String, i: int, z: Rect2) -> Dictionary:
 	var n := _person("w%d" % i, kind, Folk.make("cleaner" if kind == "clean" else "officer", _wi() * 91 + i * 37))
 	n.rt["zone"] = z
+	if kind == "clean":                 # the same one every visit, by day and by night
+		n["stretch"] = str(n.rt.id)
+		n["turn"] = Roster.shift(hour())
+		n.folk = Roster.cleaner(str(n.stretch), int(n.turn))
 	n.rt.at = "beat"
 	n.rt.t = rng.randf() * 3.0
 	n.p = z.get_center()
@@ -245,6 +251,7 @@ func _straight(a: Vector2, b: Vector2) -> bool:
 
 ## Everyone where the hour has them, at once.
 func settle():
+	_brooms(true)
 	for q in places:
 		q.taken = null
 	for x in sites:
@@ -278,7 +285,7 @@ func _want(n: Dictionary) -> String:
 	return "bar" if Routines.within(hour(), n.rt.from, n.rt.to) else "home"
 
 func step(dt: float):
-	for n in faces + s.npcs.filter(func(q): return q.has("rt")):
+	for n in faces + s.npcs.filter(func(q): return q.has("rt") and not q.has("post")):      # those with a post: roster.gd
 		_greet(n, dt)
 	for n in faces:
 		if str(n.bot) != "":
@@ -288,6 +295,7 @@ func step(dt: float):
 		return
 	tick = 0.25
 	_daylight()
+	_brooms(false)
 	for x in shops:
 		_shop_step(x)
 	for n in hands + guests:
@@ -382,6 +390,7 @@ func _serve(n: Dictionary):
 	n.rt.path = []
 	x.on = int(n.rt.nr)
 	x.k["folk"] = n.folk
+	x.k["post_id"] = n.rt.id
 	x.k.erase("away")
 	_shut(x, false)
 
@@ -642,6 +651,19 @@ func _shift(n: Dictionary):
 	rt.path = [Vector2((n.p as Vector2).x + signf(end.x - (n.p as Vector2).x) * 8.0, lane), Vector2(end.x - signf(end.x - (n.p as Vector2).x) * 8.0, lane), end]
 
 # ------------------------------------------------------------------- greeting
+
+## The day's cleaners and the night's change over where you don't see it.
+func _brooms(now: bool):
+	var nr := Roster.shift(hour())
+	for n in staff:
+		if n.has("stretch") and int(n.turn) != nr and s.get("roster") != null and (now or _unseen(n.p)):
+			s.roster.hand_over(n, nr)
+
+## Stops sweeping to say hello.
+func pause(n: Dictionary, you: Vector2):
+	n.rt.t = 3.2
+	n.to = n.p
+	n.face = (you - (n.p as Vector2)).angle()
 
 func _met(id: String) -> bool:
 	seen[id] = true
