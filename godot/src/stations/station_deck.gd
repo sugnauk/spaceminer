@@ -1272,7 +1272,7 @@ func update_near():
 		near = corners.near(player.p)
 	if near == null and games != null and not games.near(player.p).is_empty():
 		var m: Dictionary = games.near(player.p)
-		near = {"kind": "tram", "p": m.p, "machine": m, "title": str(g.arcade.GAMES[m.kind].name).to_upper(), "what": "Have a go"}
+		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
 	if near == null and fest != null:
 		near = fest.play.near(player.p)
 	if near == null and cup != null:

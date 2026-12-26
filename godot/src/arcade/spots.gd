@@ -13,8 +13,8 @@ const AT := {
 	"concord_prime": ["swarm", "pool"], "kepler": ["swarm"], "crossroads": [["swarm", Vector2(8.5, 5.5)], "pool"], "free_port": ["pool"], "anvil": ["swarm"],
 	"city_gibbet": ["swarm", "pool"], "city_terra": ["swarm"], "city_mercato": ["pool"], "city_keelhaven": ["swarm"], "city_waymark": ["pool"]}
 const APART := 14.0              # tiles from one to the next, at least
-const SOLID := {"pool": Vector2(56, 30), "": Vector2(17, 14)}
-const GLOW := {"swarm": Color(0.62, 0.45, 1.0)}
+const SOLID := {"pool": Vector2(56, 30), "haul": Vector2(26, 34), "": Vector2(17, 14)}
+const GLOW := {"swarm": Color(0.62, 0.45, 1.0), "rock": Color(0.5, 0.68, 1.0), "hull": Color(1.0, 0.45, 0.36), "haul": Color(0.4, 0.95, 0.88)}
 
 var g
 var place := ""
@@ -101,12 +101,12 @@ func draw(v, view: Rect2, lift: Callable, t: float):
 			var o: Dictionary = a.folk[i]
 			Folk.draw(v, o.who, o.p, o.face, z, o.p.y, 0.0, false, Folk.doing(o.who, "watch" if Folk.dice(o.who, int(t / 9.0)) < 0.6 else "talk", t), "", Folk.toward(o.p, o.face, a.p if int(t / 6.0 + i) % 2 == 0 else a.folk[1 - i].p))
 
-## The machine you stand before, or {}.
+## The machine or table you stand before, or {}.
 func near(p: Vector2) -> Dictionary:
 	for a in list:
-		if g.arcade.GAMES.has(a.kind) and p.distance_to(a.p + Vector2(0, 18)) < 24.0:
+		if p.distance_to(a.p + Vector2(0, 26 if a.kind == "pool" else 18)) < (34.0 if a.kind == "pool" else 24.0):
 			return a
 	return {}
 
 func open(room, a: Dictionary):
-	room.open_modal(g.arcade.Machine.new(g, a.kind, place))
+	room.open_modal(g.arcade.screen(a.kind, place))

@@ -38,7 +38,7 @@ var inset := Vector3.ZERO
 var field := Rect2()             # the glass
 var u := 3.0                     # a block of the game, in the screen's units
 var thumbs := {}                 # finger -> [side, where it went down, where it is]
-var ax := 0.0
+var stick := Vector2.ZERO
 var fire := false
 var t := 0.0
 
@@ -103,18 +103,18 @@ func _process(dt: float):
 		_place()
 	dt = minf(dt, 0.05)
 	t += dt
-	var a: float = Input.get_axis("move_left", "move_right")
+	var a: Vector2 = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var f: bool = Input.is_key_pressed(KEY_SPACE) or Input.is_action_pressed("interact")
 	for k in thumbs:
 		var q: Array = thumbs[k]
 		if q[0] == 0:
-			a = clampf((q[2].x - q[1].x) / THROW, -1.0, 1.0)
+			a = ((q[2] - q[1]) / THROW).limit_length(1.0)
 		else:
 			f = true
-	ax = clampf(a, -1.0, 1.0)
+	stick = a
 	fire = f
 	if live:
-		game.step(dt, ax, fire)
+		game.step(dt, stick, fire)
 		if game.over:
 			if ended == 0.0:
 				rank = arcade.played(id, place, game.score)
@@ -157,7 +157,7 @@ func _input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 		var q: Array = thumbs[e.index]
 		q[2] = e.position
-		q[1].x = clampf(q[1].x, e.position.x - THROW, e.position.x + THROW)      # so turning back answers at once
+		q[1] = q[2] + (q[1] - q[2]).limit_length(THROW)      # so turning back answers at once
 
 func _gui_input(e: InputEvent):
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT and e.device != InputEvent.DEVICE_ID_EMULATION:
@@ -234,7 +234,7 @@ func _draw_top():
 	var list: Array = arcade.board(id, place)
 	Blocks.text(top, "SCORE", Vector2(l, 66), 2.4, Color("#9fb0cc"))
 	Blocks.text(top, str(game.score if live else 0), Vector2(l, 84), 4.4, Color("#ffffff"))
-	Blocks.text(top, "WAVE %d" % game.wave, Vector2(l, 118), 2.4, Color("#9fb0cc"))
+	Blocks.text(top, "%s %d" % [game.LAP, game.wave], Vector2(l, 118), 2.4, Color("#9fb0cc"))
 	for i in range(maxi(0, game.lives)):
 		Blocks.put(top, game.GUN, Vector2(l + 13.0 + i * 32.0, 146), 2.4)
 	Blocks.text(top, "BEST HERE", Vector2(r, 66), 2.4, Color("#9fb0cc"))
@@ -246,11 +246,11 @@ func _draw_top():
 	# the stick leans, the button goes in
 	var a := Vector2(inset.x + (field.position.x - EDGE - inset.x) * 0.5, seen.y - inset.z - 92.0)
 	var b := Vector2((field.end.x + EDGE + seen.x - inset.y) * 0.5, a.y)
-	var lean: float = ax if live else 0.0
+	var lean: Vector2 = stick if live else Vector2.ZERO
 	Blocks.put(top, BALL, a + Vector2(0, 6), 13.0, Color("#0d0f18"))
 	Blocks.put(top, BALL, a, 12.0, Color("#3a4058"))
-	top.draw_line(a, a + Vector2(lean * 26.0, -10.0), Color("#c9d2e4"), 11.0)
-	Blocks.put(top, BALL, a + Vector2(lean * 30.0, -14.0), 7.0, row.trim)
+	top.draw_line(a, a + lean * Vector2(26, 18) + Vector2(0, -10), Color("#c9d2e4"), 11.0)
+	Blocks.put(top, BALL, a + lean * Vector2(30, 20) + Vector2(0, -14), 7.0, row.trim)
 	Blocks.put(top, BALL, b + Vector2(0, 6), 13.0, Color("#0d0f18"))
 	Blocks.put(top, BALL, b, 12.0, Color("#3a4058"))
 	Blocks.put(top, BALL, b + Vector2(0, 0.0 if live and fire else -7.0), 9.0, Color("#f2604f"))

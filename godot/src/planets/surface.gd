@@ -2131,7 +2131,7 @@ func update_near():
 	if games != null and not games.near(p).is_empty():
 		var m: Dictionary = games.near(p)
 		near = {"kind": "machine", "m": m, "at": m.p}
-		prompt = g.controls.prompt("interact") + " Play %s" % str(g.arcade.GAMES[m.kind].name)
+		prompt = g.controls.prompt("interact") + " Play %s" % g.arcade.title(m.kind)
 		return
 	for st in stands:
 		if p.distance_to(st.p + Vector2(0, 10)) < STAND_R:

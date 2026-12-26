@@ -71,21 +71,48 @@ SOUNDS = {
     "step3": lambda: tone(73, 69, 0.11, 0.045),
     "wave": lambda: notes([72, 76, 79, 84], 0.08, 0.2, 0.08),
     "over": lambda: notes([67, 64, 60, 55], 0.17, 0.4, 0.15),
+    "crack": lambda: seq((0, hiss(0.34, 0.09, 20), 0.8), (0, tone(300, 60, 0.3, 0.1), 0.5)),
+    "pick": lambda: seq((0, tone(660, 660, 0.06, 0.05), 0.5), (0.055, tone(990, 990, 0.16, 0.07), 0.6)),
+    "unload": lambda: notes([67, 71, 74, 79, 83], 0.055, 0.18, 0.07),
+    "bat": lambda: tone(330, 330, 0.07, 0.035),
+    "plate": lambda: seq((0, tone(740, 700, 0.1, 0.04), 0.6), (0, hiss(0.06, 0.015, 4), 0.4)),
+    "clank": lambda: tone(1180, 1160, 0.12, 0.05, 0.2),
     "best": lambda: notes([72, 76, 79, 84, 79, 84, 88], 0.1, 0.32, 0.12),
+}
+
+
+def knock(fs, d, tau, hard):
+    """Two hard things meeting: a click and what rings on after it."""
+    n = int(SR * d)
+    t = np.arange(n) / SR
+    x = sum(k * np.sin(2 * np.pi * f * t + i) * np.exp(-t / (tau * m)) for i, (f, k, m) in enumerate(fs))
+    x[:int(SR * 0.004)] += hard * rng.uniform(-1, 1, int(SR * 0.004)) * np.linspace(1, 0, int(SR * 0.004))
+    return x / np.max(np.abs(x))
+
+
+# the pool table is no machine: these go out as they are
+PLAIN = {
+    "pl_cue": lambda: knock([(620, 1, 1), (1480, 0.6, 0.6), (240, 0.8, 1.5)], 0.14, 0.014, 0.5),
+    "pl_ball": lambda: knock([(2350, 1, 1), (3900, 0.6, 0.7), (1250, 0.35, 1.2)], 0.1, 0.009, 0.6),
+    "pl_rail": lambda: knock([(150, 1, 1.4), (330, 0.5, 1), (90, 0.7, 1.6)], 0.2, 0.026, 0.15),
+    "pl_pot": lambda: seq((0, knock([(190, 1, 1), (420, 0.5, 0.7)], 0.2, 0.03, 0.4), 0.8), (0.12, knock([(900, 0.7, 1), (260, 1, 1.3)], 0.16, 0.015, 0.4), 0.5),
+                          (0.21, knock([(820, 0.7, 1), (230, 1, 1.3)], 0.16, 0.015, 0.3), 0.3)),
 }
 
 
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else OUT
-    for n, make in SOUNDS.items():
-        x = (box(make()) * 0.5 * 32767).astype("<i2")
+    todo = {"ar_" + n: box(make()) for n, make in SOUNDS.items()}
+    todo.update({n: make() / 1.05 for n, make in PLAIN.items()})
+    for n, x in todo.items():
+        x = (x * 0.5 * 32767).astype("<i2")
         with tempfile.NamedTemporaryFile(suffix=".wav") as f:
             with wave.open(f.name, "wb") as w:
                 w.setnchannels(1)
                 w.setsampwidth(2)
                 w.setframerate(SR)
                 w.writeframes(x.tobytes())
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f.name, "-c:a", "libvorbis", "-q:a", "2", os.path.join(out, "ar_%s.ogg" % n)], check=True)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", f.name, "-c:a", "libvorbis", "-q:a", "2", os.path.join(out, n + ".ogg")], check=True)
 
 
 if __name__ == "__main__":

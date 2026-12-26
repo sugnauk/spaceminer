@@ -6,7 +6,7 @@ extends RefCounted
 
 const PX := 6                    # texture pixels a block
 const COLS := {"g": Color("#5fe08a"), "G": Color("#2f9a5a"), "p": Color("#ff6fb5"), "P": Color("#a83a78"), "v": Color("#a07cff"), "V": Color("#5b3fb0"),
-	"c": Color("#6fe3f2"), "C": Color("#2f8fa8"), "w": Color("#f4f1e6"), "W": Color("#a9b2c2"), "r": Color("#f2604f"), "R": Color("#9c2f2c"),
+	"c": Color("#6fe3f2"), "C": Color("#2f8fa8"), "w": Color("#f4f1e6"), "W": Color("#a9b2c2"), "d": Color("#7b859b"), "D": Color("#565f75"), "r": Color("#f2604f"), "R": Color("#9c2f2c"),
 	"y": Color("#ffce5c"), "Y": Color("#b98226"), "k": Color("#1c2030"), "b": Color("#4c7cf0"), "B": Color("#27418f")}
 const FONT := {
 	"A": ".x.x.xxxxx.xx.x", "B": "xx.x.xxx.x.xxx.", "C": ".xxx..x..x...xx", "D": "xx.x.xx.xx.xxx.", "E": "xxxx..xx.x..xxx", "F": "xxxx..xx.x..x..", "G": ".xxx..x.xx.x.xx",

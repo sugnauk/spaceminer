@@ -12,6 +12,7 @@ extends RefCounted
 const Blocks := preload("res://src/arcade/blocks.gd")
 const NAME := "SWARM WATCH"
 const HOW := "Slide along the airlock and shoot down the swarm before it lands"
+const LAP := "WAVE"
 const SIZE := Vector2(180, 132)  # the screen, in blocks
 const COLS := 8
 const STEP := Vector2(15, 11)    # from one to the next in the rows
@@ -90,7 +91,7 @@ func next_wave():
 	next_dive = 5.0
 	clear = 1.4
 
-func step(dt: float, ax: float, fire: bool):
+func step(dt: float, stick: Vector2, fire: bool):
 	t += dt
 	for e in bursts:
 		e.t += dt
@@ -115,7 +116,7 @@ func step(dt: float, ax: float, fire: bool):
 					b.dive = -1.0
 		return
 	safe = maxf(0.0, safe - dt)
-	gun = clampf(gun + ax * GUN_V * dt, 7.0, SIZE.x - 7.0)
+	gun = clampf(gun + stick.x * GUN_V * dt, 7.0, SIZE.x - 7.0)
 	cool -= dt
 	if fire and cool <= 0.0 and shots.size() < 3:
 		cool = 0.26
@@ -282,7 +283,7 @@ func demo() -> Array:
 	for s in theirs:
 		if absf(s.p.x - gun) < 9.0 and s.p.y > 78.0:
 			to = gun + (20.0 if gun < s.p.x and gun < SIZE.x - 20.0 or gun < 20.0 else -20.0) * (-1.0 if gun < s.p.x and gun > 20.0 else 1.0)
-	return [clampf((to - gun) / 4.0, -1.0, 1.0), true]
+	return [Vector2(clampf((to - gun) / 4.0, -1.0, 1.0), 0), true]
 
 ## On a CanvasItem whose units are blocks.
 func draw(ci: CanvasItem):
