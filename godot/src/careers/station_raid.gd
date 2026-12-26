@@ -282,7 +282,7 @@ func left(sc):
 ## Text for a dock that won't have you ("" when it will).
 func refusal(si: int) -> String:
 	var t := _left("shut", si)
-	return "" if t <= 0.0 else "Docking refused: you robbed their store. %s to go, or pay %s cr damages" % [_mins(t), _money(damages(si))]
+	return "" if t <= 0.0 else "Docking refused: you robbed their store. %s to go, or pay ₢%s damages" % [_mins(t), _money(damages(si))]
 
 func damages(si: int) -> float:
 	return DAMAGES * float(maxi(1, int(st().times.get(str(si), 1)))) * (1.0 + 0.5 * float(g.ground.top_tier() - 1))
@@ -297,7 +297,7 @@ func settle(si: int) -> bool:
 	g.S.credits = float(g.S.credits) - c
 	st().shut.erase(str(si))
 	g.audio.play("contract", Vector2.ZERO)
-	g.notify("Damages paid: %s cr. You may dock again" % _money(c), Color("#8fe07a"))
+	g.notify("Damages paid: ₢%s. You may dock again" % _money(c), Color("#8fe07a"))
 	return true
 
 static func _mins(s: float) -> String:

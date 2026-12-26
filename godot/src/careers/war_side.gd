@@ -108,7 +108,7 @@ func terms(f: String, shift := {}) -> Array:
 # -------------------------------------------------------------- calling it off
 
 func truce_lock() -> String:
-	return "Needs %s CR" % g.fmt(TRUCE_CR) if float(g.S.credits) < TRUCE_CR else ""
+	return "Needs ₢%s" % g.fmt(TRUCE_CR) if float(g.S.credits) < TRUCE_CR else ""
 
 func truce() -> bool:
 	var f := foe()
@@ -123,7 +123,7 @@ func truce() -> bool:
 		if g.factions.is_ai(k):
 			g.reputation.change(k, -TRUCE_COST, "you called off the war")
 	g.story.reopen(CHAIN, "war_" + f)
-	g.news.report("you", "The war is off. A freelancer pays the %s %s CR and walks away from it" % [short(f), g.fmt(TRUCE_CR)], [g.db.system_of(int(g.S.current))], {"mine": true})
+	g.news.report("you", "The war is off. A freelancer pays the %s ₢%s and walks away from it" % [short(f), g.fmt(TRUCE_CR)], [g.db.system_of(int(g.S.current))], {"mine": true})
 	return true
 
 ## Over for good, with nothing to pay: how some final chapters end (an option
@@ -144,7 +144,7 @@ func entries(app) -> Array:
 	if f == "":
 		return []
 	var with := friends(f).filter(func(a): return bool(a[1])).map(func(a): return short(a[0]))
-	var e: Dictionary = app._e("war:" + f, "combat", "You are at war with the %s" % short(f), "-%s CR" % g.fmt(TRUCE_CR), "Call it off", false)
+	var e: Dictionary = app._e("war:" + f, "combat", "You are at war with the %s" % short(f), "-₢%s" % g.fmt(TRUCE_CR), "Call it off", false)
 	e.desc = "%s. Jobs against them pay %d%% more. Taking this pays for a truce: they go back to Unfriendly, your friends think less of you, and you can choose again." % [
 		"%s stand%s with you" % [" and ".join(with), "s" if with.size() == 1 else ""] if not with.is_empty() else "Nobody stands with you yet", int(WAR_PAY * 100.0)]
 	e.lock = truce_lock()

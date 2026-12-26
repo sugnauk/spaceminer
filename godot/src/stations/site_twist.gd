@@ -227,7 +227,7 @@ static func near(s) -> bool:
 	if sos.is_empty() or s.player.p.distance_to(sos.p) >= SOS_R:
 		return false
 	s.near = {"kind": "sos"}
-	s.prompt = s.g.controls.prompt("interact") + " Patch up %s (+%s CR)" % [str(sos.name), s.g.fmt(pay(s))]
+	s.prompt = s.g.controls.prompt("interact") + " Patch up %s (+₢%s)" % [str(sos.name), s.g.fmt(pay(s))]
 	return true
 
 static func use(s):
@@ -241,7 +241,7 @@ static func use(s):
 	s.g.earn(p)
 	s.sparks.append({"p": sos.p, "t": 0.6, "col": Color(0.5, 1.0, 0.6)})
 	s.g.audio.play("contract", Vector2.ZERO, -6.0)
-	s.g.notify("%s is patched up and heading for your ship: +%s CR" % [str(sos.name), s.g.fmt(p)], Color("#8fe07a"))
+	s.g.notify("%s is patched up and heading for your ship: +₢%s" % [str(sos.name), s.g.fmt(p)], Color("#8fe07a"))
 
 static func pay(s) -> float:
 	var c := float(s.mission.get("reward", 0.0)) * SOS_PAY
@@ -279,7 +279,7 @@ static func hud(s) -> Array:
 					out.append(["Rival crew aboard: %d left" % n, Color("#ff8a4a")])
 			"distress":
 				if not _sos(s).is_empty():
-					out.append(["Optional: find and patch up %s  +%s CR" % [str(tw.sos.name), s.g.fmt(pay(s))], Color("#ffd27a")])
+					out.append(["Optional: find and patch up %s  +₢%s" % [str(tw.sos.name), s.g.fmt(pay(s))], Color("#ffd27a")])
 			"flee":
 				if s.pod_p != Vector2.INF and not s.SiteOffer.beaten(s) and not s.objective.get("done", false) and not s.objective.get("failed", false):
 					out.append(["Stop them before they reach the %s" % ("pickup dropship" if surface(s) else "back exit" if s.theme() == "cave" else "escape shuttle"), Color("#ff8a4a")])

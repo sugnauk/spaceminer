@@ -241,7 +241,7 @@ func state_of(o: Dictionary) -> Array:
 	if worn(o):
 		return ["On", Style.GOOD]
 	if not bool(o.owned):
-		return ["%s CR" % g.fmt(float(shop().info(o.item).price)), Style.GOLD]
+		return ["₢%s" % g.fmt(float(shop().info(o.item).price)), Style.GOLD]
 	return ["Yours" if not (o.item as Dictionary).is_empty() and str(o.key) != "" else "", g.ui.C_DIM]
 
 func picked(o: Dictionary) -> bool:
@@ -443,8 +443,8 @@ func _buy_bar():
 	var price := float(inf.price)
 	var lock := str(inf.lock)
 	if lock == "" and float(g.S.credits) < price:
-		lock = "You have %s CR" % g.fmt(float(g.S.credits))
-	action("Buy and wear: %s CR" % g.fmt(price), buy, lock != "", lock)
+		lock = "You have ₢%s" % g.fmt(float(g.S.credits))
+	action("Buy and wear: ₢%s" % g.fmt(price), buy, lock != "", lock)
 
 ## What your core's perk does, and where armour can be raised a Mk, a button
 ## for each piece you wear that can go higher.
@@ -466,8 +466,8 @@ func _upgrade_bar():
 			continue
 		var to: Dictionary = Suits.piece(sl, key, p.mk_of(sl, key) + 1)
 		var short := float(g.S.credits) < price
-		var b: Button = g.ui.btn("%s: %s CR" % [str(to.name), g.fmt(price)], func(): upgrade(sl), short,
-			"You have %s CR" % g.fmt(float(g.S.credits)) if short else "It becomes: %s" % Suits.piece_text(sl, key, int(to.tier)), 8)
+		var b: Button = g.ui.btn("%s: ₢%s" % [str(to.name), g.fmt(price)], func(): upgrade(sl), short,
+			"You have ₢%s" % g.fmt(float(g.S.credits)) if short else "It becomes: %s" % Suits.piece_text(sl, key, int(to.tier)), 8)
 		b.set_meta("upgrade", sl)
 		kids.append(b)
 	if not kids.is_empty():

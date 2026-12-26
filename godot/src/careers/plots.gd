@@ -235,7 +235,7 @@ func buy_licence(wi: int, k: int) -> bool:
 	var own: String = g.claims.owner(wi, k)
 	g.factions.change(own, 1.0, "mining licence")
 	g.bus.emit_event("licence", {"wi": wi, "k": k, "fac": own, "fee": fee})
-	g.notify("%s licence: plot %d for %d h (-%s CR)" % [str(g.factions.def(own).short), k + 1, int(LIC_TIME / 3600.0), g.fmt(fee)], Color("#8fe07a"))
+	g.notify("%s licence: plot %d for %d h (-₢%s)" % [str(g.factions.def(own).short), k + 1, int(LIC_TIME / 3600.0), g.fmt(fee)], Color("#8fe07a"))
 	return true
 
 ## Mining here breaks the law: a plot another faction holds, without rights.
@@ -350,7 +350,7 @@ func _mined(wi: int, k: int, n: int):
 			g.earn(float(j.pay))
 			s.jobs.erase(j)
 			g.bus.emit_event("contract", {"id": "plot:%d" % int(j.id), "kind": "plot", "state": "done", "wi": wi, "grade": tier_of(j)})
-			g.notify("Mining contract complete: +%s CR" % g.fmt(float(j.pay)), Color("#8fe07a"))
+			g.notify("Mining contract complete: +₢%s" % g.fmt(float(j.pay)), Color("#8fe07a"))
 	# cindrite veins
 	if cindrite(wi, k):
 		cind_acc += n * CINDRITE_SHARE
@@ -417,5 +417,5 @@ func career_lines() -> Array:
 		if left > 0.0:
 			out.append("Licence: %s plot %d  %d min left" % [g.db.planets[int(p[0])].name, int(p[1]) + 1, int(left / 60.0)])
 	for j in s.jobs:
-		out.append("Contract: %s plot %d  %d/%d  (%s CR)" % [g.db.planets[int(j.wi)].name, int(j.k) + 1, int(j.got), int(j.n), g.fmt(float(j.pay))])
+		out.append("Contract: %s plot %d  %d/%d  (₢%s)" % [g.db.planets[int(j.wi)].name, int(j.k) + 1, int(j.got), int(j.n), g.fmt(float(j.pay))])
 	return out

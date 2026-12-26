@@ -460,7 +460,7 @@ func entries(app) -> Array:
 			continue
 		var s: Dictionary = g.story.def(k)
 		var en: Dictionary = app._e("finale:" + k, "combat", "%s finale: board the %s" % [str(s.name), str(d.ship)],
-			"%s CR + the target's own gun, livery and a title" % g.fmt(g.pay.job_pay(TIER, float(PAY[0]))), "Story finale · fleet battle and boarding", false)
+			"₢%s + the target's own gun, livery and a title" % g.fmt(g.pay.job_pay(TIER, float(PAY[0]))), "Story finale · fleet battle and boarding", false)
 		en.tier = TIER
 		en.foot = true
 		g.gevents._battle_entry(en, wi, side(k), str(d.foe))

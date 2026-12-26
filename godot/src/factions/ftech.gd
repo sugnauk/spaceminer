@@ -224,7 +224,7 @@ func reverse_lock(key: String) -> String:
 	if goods_of(d.fac) < int(d.goods):
 		return "Needs %d %s (have %d)" % [int(d.goods), GOODS[d.fac].name, goods_of(d.fac)]
 	if float(g.S.credits) + 0.01 < float(d.re):
-		return "Needs %s CR" % g.fmt(float(d.re))
+		return "Needs ₢%s" % g.fmt(float(d.re))
 	return ""
 
 ## Reverse-engineer it from that faction's goods: your engineers' time is

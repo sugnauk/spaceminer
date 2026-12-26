@@ -427,7 +427,7 @@ func _component_loose(h: Dictionary):
 		s.rare = int(s.rare) + 1
 		g.earn(750.0)
 		grant_bp()
-		msg += ". Rare tech inside! +750 CR"
+		msg += ". Rare tech inside! +₢750"
 	g.notify(msg, Color("#ffd27a"))
 	var cr = g.get("crafting")
 	if cr != null:
@@ -716,7 +716,7 @@ func sell_rack() -> float:
 	s.boxes = 0
 	g.earn(v)
 	s.earned = float(s.earned) + v
-	g.notify("Salvage sold: +%s CR" % g.fmt(v), Color("#ffd27a"))
+	g.notify("Salvage sold: +₢%s" % g.fmt(v), Color("#ffd27a"))
 	return v
 
 ## at: where you point the beam (mouse, aim stick), or null.
@@ -796,4 +796,4 @@ func career_lines() -> Array:
 	return ["Salvage", "Salvage rating of this ship: %s" % ("none" if not can_salvage() else "x%.1f" % rating()), "Hull blocks scraped %d  //  material reclaimed %d" % [int(s.get("blocks", 0)), int(s.get("reclaimed", 0))],
 		"Components stripped %d  //  rare tech %d  //  blueprints %d of %d" % [int(s.stripped), int(s.rare), s.bps.size(), gear_recipes().size()],
 		"Satellites cut up %d  //  pieces of debris %d" % [int(g.junk.st().sats), int(g.junk.st().bits) - int(g.junk.st().sats)],
-		"In the rack: %s CR of parts and %d black boxes (sold when you dock)" % [g.fmt(rack_value() - BLACK_BOX_VALUE * int(s.boxes)), int(s.boxes)]]
+		"In the rack: ₢%s of parts and %d black boxes (sold when you dock)" % [g.fmt(rack_value() - BLACK_BOX_VALUE * int(s.boxes)), int(s.boxes)]]

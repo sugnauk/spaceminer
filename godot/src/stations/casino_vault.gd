@@ -354,7 +354,7 @@ func _finish(q: Dictionary):
 	q.prop[0] = "vx_cav_table"
 	g.audio.play("collect", Vector2.ZERO)
 	var w: Array = g.bigjob.worth(bags)
-	g.notify("Bag %d of %d: %s CR so far%s" % [bags, g.bigjob.BAGS, g.fmt(float(w[0]) + float(w[1])), "" if float(w[1]) <= 0.0 else ", %s of it your own" % g.fmt(w[1])], Color("#8fe07a"))
+	g.notify("Bag %d of %d: ₢%s so far%s" % [bags, g.bigjob.BAGS, g.fmt(float(w[0]) + float(w[1])), "" if float(w[1]) <= 0.0 else ", %s of it your own" % g.fmt(w[1])], Color("#8fe07a"))
 	if bags == g.bigjob.BAGS:
 		g.heists.say(mission, "box", "That's the room. I've never seen one empty before. Let's go.")
 

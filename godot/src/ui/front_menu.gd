@@ -313,7 +313,7 @@ func _menu_btn(text: String, icon: String, sub: String, cb: Callable, first := f
 func _save_summary() -> String:
 	var hull: Dictionary = g.db.data.HULLS[int(g.S.hull_id)] if int(g.S.hull_id) < g.db.data.HULLS.size() else {}
 	var t := int(g.S.play_time)
-	return "%s  •  %s CR  •  %dh %02dm" % [str(hull.get("name", "Prospector")), g.fmt(float(g.S.credits)), t / 3600, t / 60 % 60]
+	return "%s  •  ₢%s  •  %dh %02dm" % [str(hull.get("name", "Prospector")), g.fmt(float(g.S.credits)), t / 3600, t / 60 % 60]
 
 ## Horizontal fade from near-black on the left to clear on the right.
 func _side_gradient() -> Texture2D:

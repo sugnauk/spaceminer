@@ -647,12 +647,12 @@ func pack_block(v: VBoxContainer, w: float):
 		if not loot.is_empty():
 			acts2.append(["Put in the container", func(): lo.drop_into(loot.items, k, n), false])
 		var sz: int = lo.slots_for(k, n)
-		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth %s CR each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""], "acts": acts2}, after, w)
+		return {"sub": "%d slot%s%s" % [sz, "" if sz == 1 else "s", ("  ·  worth ₢%s each" % g.fmt(lo.value_of(k))) if lo.value_of(k) > 0.0 else ""], "acts": acts2}, after, w)
 	var row: Array = []
 	if at_ship and not lo.pack().is_empty():
 		row.append(_btn("Everything into storage", func(): lo.unload_all()))
 	if market and lo.sell_value() > 0.0:
-		row.append(_btn("Sell all valuables (%s CR)" % g.fmt(lo.sell_value()), func(): lo.sell_all()))
+		row.append(_btn("Sell all valuables (₢%s)" % g.fmt(lo.sell_value()), func(): lo.sell_all()))
 	if not row.is_empty():
 		v.add_child(ui.hbox(row))
 	elif lo.pack().is_empty() and lo.stowed().is_empty():

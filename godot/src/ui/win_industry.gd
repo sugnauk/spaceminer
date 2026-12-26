@@ -37,7 +37,7 @@ func build_industry():
 	top.add_child(Page.card(ui, cw, {"title": "Storage", "tag": "%d%%" % int(100.0 * held / maxf(1.0, cap)), "sub": "%s of %s units" % [g.fmt(held), g.fmt(cap)], "bar": held / maxf(1.0, cap)}.merged(Models.of("misc", "storage"))))
 	top.add_child(Page.card(ui, cw, {"col": ui.C_GOLD, "title": "Ore in reach", "tag": "%d%%" % int(share * 100.0), "bar": share,
 		"sub": "%s of %s left on the ring, which turns past the station in about %d min" % [g.fmt(float(local)), g.fmt(float(total)), int(g.ring_turn_minutes(wi))],
-		"acts": [ui.btn("Relocate station  " + g.fmt(rc) + " CR", func(): g.relocate_station(), float(g.S.credits) < rc or total <= 0,
+		"acts": [ui.btn("Relocate station  ₢" + g.fmt(rc), func(): g.relocate_station(), float(g.S.credits) < rc or total <= 0,
 			"Moves the station along the ring so the densest untouched arc flows in next. Vehicles and structures move with it. Worth it when the nearby belt is stripped (%d%% of the ring's ore is in reach)." % int(share * 100.0), 8)]}.merged(Models.res(g, int(g.db.planets[wi].resources[0])))))
 	ui.body.add_child(ui.header("Construct at " + g.db.planets[wi].name))
 	if ui.remote_shop():
@@ -47,7 +47,7 @@ func build_industry():
 		for b in g.db.data.STRUCTURES:
 			var ok: bool = g.industry.can_build(b.key)
 			var buy := ui.shop_gate(ui.btn("Build", func(): g.industry.build(b.key, wi), not ok or float(g.S.credits) < float(b.cost), b.desc, 8), "modules", ok, "Build")
-			grid.add_child(Page.tile(ui, Page.cell_w(grid), 120.0, {"title": b.name, "tag": g.fmt(float(b.cost)) + " CR", "tag_col": ui.C_GOLD, "sub": b.desc, "acts": [buy], "dim": not ok}.merged(Models.struct(str(b.key)))))
+			grid.add_child(Page.tile(ui, Page.cell_w(grid), 120.0, {"title": b.name, "tag": "₢" + g.fmt(float(b.cost)), "tag_col": ui.C_GOLD, "sub": b.desc, "acts": [buy], "dim": not ok}.merged(Models.struct(str(b.key)))))
 		ui.body.add_child(grid)
 	ui.body.add_child(ui.header("Installations here"))
 	if w.structures.is_empty():
@@ -95,8 +95,8 @@ func build_industry():
 		var sl: String = g.industry.sell_lock(i, 10)
 		var gk: String = g.industry.material_good(i)
 		var as_good := ("  (trades as %s)" % g.merchant.goods_name(gk)) if gk != "" else ""
-		var buy := ui.shop_gate(ui.btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0 or bl != "", (bl if bl != "" else "10 for " + g.fmt(bp * 10.0) + " CR") + as_good, 8), "gear", true, "Buy")
-		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0 or sl != "", (sl if sl != "" else "About " + g.fmt(g.industry.material_sell_price(i, clampi(have, 1, 10))) + " CR each") + as_good, 8), "gear", true, "Sell")
+		var buy := ui.shop_gate(ui.btn("Buy 10", func(): g.industry.buy_material(i, 10), float(g.S.credits) < bp * 10.0 or bl != "", (bl if bl != "" else "10 for ₢" + g.fmt(bp * 10.0)) + as_good, 8), "gear", true, "Buy")
+		var sell := ui.shop_gate(ui.btn("Sell 10", func(): g.industry.sell_stock(i, 10), have <= 0 or sl != "", (sl if sl != "" else "About ₢" + g.fmt(g.industry.material_sell_price(i, clampi(have, 1, 10))) + " each") + as_good, 8), "gear", true, "Sell")
 		var card := Page.card(ui, Page.cell_w(sg), {"col": g.db.rarity_color(g.db.rarity(i)), "title": r.name, "dim": have <= 0,
 			"tag": "%d" % have, "tag_col": Color.WHITE, "sub": "Tier %d" % g.db.tier(i), "acts": [buy, sell]}.merged(Models.res(g, i)))
 		sg.add_child(card)
@@ -174,7 +174,7 @@ func build_plans():
 			var key := str(p.key)
 			var owned: bool = pl.has(key)
 			var d := {"title": str(p.name), "sub": str(p.desc),
-				"col": ui.C_GOOD if owned else ui.C_CYAN, "tag": "OWNED" if owned else ("" if p.has("unique") else g.fmt(pl.price(key)) + " CR"), "tag_col": ui.C_GOOD if owned else ui.C_GOLD, "dim": not owned}.merged(Models.of("plan", key))
+				"col": ui.C_GOOD if owned else ui.C_CYAN, "tag": "OWNED" if owned else ("" if p.has("unique") else "₢" + g.fmt(pl.price(key))), "tag_col": ui.C_GOOD if owned else ui.C_GOLD, "dim": not owned}.merged(Models.of("plan", key))
 			if p.has("unique"):
 				d.chips = [] if owned else [["Found in rare cores", ui.C_GOLD]]
 			elif not owned:
@@ -246,7 +246,7 @@ func build_market():
 			var pf := func():
 				var m: float = g.economy.mult(i)
 				var arrow := "▲" if m > 1.03 else ("▼" if m < 0.97 else "•")
-				return "%d CR  %s %d%%" % [int(g.economy.price(i, wi)), arrow, int(m * 100)]
+				return "₢%d  %s %d%%" % [int(g.economy.price(i, wi)), arrow, int(m * 100)]
 			ui.add_live(pr, pf)
 			pr.text = pf.call()
 			v.add_child(pr)
@@ -271,7 +271,7 @@ func build_market():
 
 func job_reward_text(o: Dictionary, rep := false) -> String:
 	var r: Dictionary = o.reward
-	var parts: Array = [g.fmt(float(r.credits)) + " CR"]
+	var parts: Array = ["₢" + g.fmt(float(r.credits))]
 	if not r.items.is_empty():
 		parts.append(g.db.mats_text(r.items))
 	if r.has("blueprint"):

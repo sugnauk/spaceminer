@@ -855,7 +855,7 @@ func raise_alarm():
 		if not mission.get("nest_woke", false):
 			mission.nest_woke = true
 			mission.reward = g.pay.tidy(float(mission.reward) * MAP_CUT)
-		g.notify("They wanted it mapped asleep. This pays %s CR now" % g.fmt(mission.reward), Color("#ffb347"))
+		g.notify("They wanted it mapped asleep. This pays ₢%s now" % g.fmt(mission.reward), Color("#ffb347"))
 	relight()
 
 ## Each of a squad comes out of a vat that is still alive; two empty it.

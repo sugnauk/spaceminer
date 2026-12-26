@@ -88,10 +88,10 @@ func _sell():
 		var n: int = have[k]
 		var btns: Array = []
 		for q in [10, 50].filter(func(x): return x < n) + [n]:
-			btns.append(g.ui.btn("%s: %s CR" % ["All %d" % n if q == n else "Sell %d" % q, g.fmt(bt.quote(k, q))], _sold.bind(k, q), false, "", 8))
-		ware(self, stage, k, ["%d aboard. %s CR for the first, %s CR for the last." % [n, g.fmt(g.contraband.price(k)), g.fmt(g.contraband.price(k, n - 1))]], btns)
+			btns.append(g.ui.btn("%s: ₢%s" % ["All %d" % n if q == n else "Sell %d" % q, g.fmt(bt.quote(k, q))], _sold.bind(k, q), false, "", 8))
+		ware(self, stage, k, ["%d aboard. ₢%s for the first, ₢%s for the last." % [n, g.fmt(g.contraband.price(k)), g.fmt(g.contraband.price(k, n - 1))]], btns)
 	stage.finish()
-	action("Sell everything: %s CR" % g.fmt(g.contraband.sale_value()), func():
+	action("Sell everything: ₢%s" % g.fmt(g.contraband.sale_value()), func():
 		if g.contraband.sell_all() > 0.0:
 			g.audio.play("purchase", Vector2.ZERO, -4.0)
 		rebuild())
@@ -100,7 +100,7 @@ func _sold(k: String, n: int):
 	var got: float = g.btrade.sell(k, n)
 	if got > 0.0:
 		g.audio.play("purchase", Vector2.ZERO, -4.0)
-		g.notify("Sold %d %s: +%s CR" % [n, str(g.btrade.goods()[k].name), g.fmt(got)], Color("#ffd27a"))
+		g.notify("Sold %d %s: +₢%s" % [n, str(g.btrade.goods()[k].name), g.fmt(got)], Color("#ffd27a"))
 	rebuild()
 
 func _buy():
@@ -110,7 +110,7 @@ func _buy():
 	var stage = list_stage()
 	stage.begin()
 	for k in bt.made_in(bt.here()):
-		ware(self, stage, k, ["%d left, %s CR each. More as they trust you." % [bt.stock(bt.here(), k), g.fmt(bt.buy_price(bt.here(), k))]], [Board.buy_button(g, k, rebuild)])
+		ware(self, stage, k, ["%d left, ₢%s each. More as they trust you." % [bt.stock(bt.here(), k), g.fmt(bt.buy_price(bt.here(), k))]], [Board.buy_button(g, k, rebuild)])
 	stage.finish()
 
 ## The crew's boss takes everything at once: also a tab of the boss's own table
@@ -124,7 +124,7 @@ static func lot(p):
 	var stage = p.list_stage()
 	stage.begin()
 	for k in all:
-		ware(p, stage, k, ["%d units at %s CR: %s CR" % [int(all[k]), gm.fmt(bt.bulk_price(at, k)), gm.fmt(bt.bulk_price(at, k) * int(all[k]))]], [])
+		ware(p, stage, k, ["%d units at ₢%s: ₢%s" % [int(all[k]), gm.fmt(bt.bulk_price(at, k)), gm.fmt(bt.bulk_price(at, k) * int(all[k]))]], [])
 	stage.finish()
 	var why: String = bt.bulk_lock(at)
 	if all.is_empty():
@@ -133,9 +133,9 @@ static func lot(p):
 		p.box.add_child(p.para("That is what you carry and what you keep in your store here.", Style.DIM))
 	p.box.add_child(Kiosk.caps(gm, "OR BIT BY BIT", p.accent().lightened(0.35)))
 	p.box.add_child(p.para("A black market pays more for the first units, and city dealers the most for a few. Street prices in your Wristlink has them all.", Style.DIM))
-	p.action("Hand over all %d units: %s CR" % [bt.units(all), gm.fmt(bt.bulk_value(at))], func():
+	p.action("Hand over all %d units: ₢%s" % [bt.units(all), gm.fmt(bt.bulk_value(at))], func():
 		var got: float = bt.bulk(at)
 		if got > 0.0:
 			gm.audio.play("purchase", Vector2.ZERO, -4.0)
-			gm.notify("%s takes the lot: +%s CR" % [bt.boss_name(at), gm.fmt(got)], Color("#ffd27a"))
+			gm.notify("%s takes the lot: +₢%s" % [bt.boss_name(at), gm.fmt(got)], Color("#ffd27a"))
 		p.rebuild(), why != "", why)

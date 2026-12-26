@@ -325,12 +325,12 @@ func wake(who: String, lost: String, by_pod := ""):
 		g.combat.alert("Ship destroyed by %s. Your %s is in an insurance claim (%s); you wake in the med bay with your %s" % [who, lost, claim_line(), g.db.hull(int(g.S.hull_id)).name], Color("#ff6b4a"), false)
 		return
 	if by_pod != "" and float(g.S.relaunch) > 0.0:
-		g.combat.alert("%s Your next ship is prepped in %ds (or expedite for %s CR)" % [by_pod, ceili(float(g.S.relaunch)), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
+		g.combat.alert("%s Your next ship is prepped in %ds (or expedite for ₢%s)" % [by_pod, ceili(float(g.S.relaunch)), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
 		return
 	if float(g.S.relaunch) <= 0.0:
 		g.combat.alert("Ship destroyed by %s. No harm done: a new one is ready for you, free of charge" % who, Color("#ff6b4a"), false)
 		return
-	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for %s CR)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
+	g.combat.alert("Ship destroyed by %s. You wake in the med bay; your next ship is prepped in %ds (or expedite for ₢%s)" % [who, int(claim_time()), g.fmt(expedite_fee())], Color("#ff6b4a"), false)
 
 ## The newest insurance claim, for the loss alert ("back in 5:00" / "unpaid").
 func claim_line() -> String:
@@ -338,7 +338,7 @@ func claim_line() -> String:
 	if cl.is_empty():
 		return "filed"
 	var c: Dictionary = cl[cl.size() - 1]
-	return ("%s CR paid, back in %s" % [g.fmt(float(c.fee)), g.ownership.clock(float(c.left))]) if bool(c.paid) else ("pay %s CR to start it" % g.fmt(float(c.fee)))
+	return ("₢%s paid, back in %s" % [g.fmt(float(c.fee)), g.ownership.clock(float(c.left))]) if bool(c.paid) else ("pay ₢%s to start it" % g.fmt(float(c.fee)))
 
 # ------------------------------------------------------- turret crew
 
@@ -396,7 +396,7 @@ func rent_crew() -> bool:
 		return false
 	g.S.credits = float(g.S.credits) - fee
 	st().crew = true
-	g.notify("Robot pilots are manning %d turret%s until you dock (%s CR)" % [n, "" if n == 1 else "s", g.fmt(fee)], Color("#8fd8ff"))
+	g.notify("Robot pilots are manning %d turret%s until you dock (₢%s)" % [n, "" if n == 1 else "s", g.fmt(fee)], Color("#8fd8ff"))
 	return true
 
 func claim_pending() -> bool:
@@ -756,7 +756,7 @@ func step_sites(wi: int):
 				var pay: float = site_bounty(_sec(wi))
 				g.earn(pay)
 				st().sites_cleared = int(st().get("sites_cleared", 0)) + 1
-				g.notify("%s cleared: +%s CR bounty" % [str(site.name), g.fmt(pay)], Color("#8fe07a"))
+				g.notify("%s cleared: +₢%s bounty" % [str(site.name), g.fmt(pay)], Color("#8fe07a"))
 				g.bus.emit_event("contract", {"id": id, "kind": "site", "state": "done", "wi": wi, "pay": pay})
 			elif (g.S.player as Vector2).distance_to(site.p) > SITE_TRIGGER * 2.5:
 				# you left: the defenders go back inside and wait
@@ -802,7 +802,7 @@ func loot(wi: int, o: Dictionary):
 	var c: Dictionary = g.combat.cls(str(o.cls))
 	var pay := roundf(float(c.cost) * rng.randf_range(0.08, 0.16) * g.pay.found_mult())
 	g.earn(pay)
-	g.notify("Stripped the disabled %s: +%s CR in components" % [str(c.name).to_lower(), g.fmt(pay)], Color("#ffd27a"))
+	g.notify("Stripped the disabled %s: +₢%s in components" % [str(c.name).to_lower(), g.fmt(pay)], Color("#ffd27a"))
 	g.bus.emit_event("ship_destroyed", {"who": str(o.fac), "crew": str(o.get("crew", "")), "cls": str(o.cls), "p": o.p, "wi": wi, "by": "you", "looted": true})
 	o.looted = true
 	g.combat.destroy(wi, o)
@@ -830,9 +830,9 @@ func step(dt: float, docked: bool):
 				repair_now()
 				g.notify("The families of Lights-On have mended your ship. They won't hear of money", Color("#8fe07a"))
 			elif repair_cost() > 0.0:
-				g.notify("Ship damaged: fix it aboard in the hangar, or pay the station repair (%s CR)" % g.fmt(repair_cost()), Color("#ffb347"))
+				g.notify("Ship damaged: fix it aboard in the hangar, or pay the station repair (₢%s)" % g.fmt(repair_cost()), Color("#ffb347"))
 			if spent > 0.0:
-				g.notify("Rearmed: -%s CR" % g.fmt(spent), Color("#ffd27a"))
+				g.notify("Rearmed: -₢%s" % g.fmt(spent), Color("#ffd27a"))
 	else:
 		docked_rearm = false
 	if claim_pending():

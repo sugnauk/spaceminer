@@ -31,7 +31,7 @@ class Counter extends CharPanels.Base:
 		return Color("#e0631c")
 
 	func standing() -> String:
-		return "Credits: %s CR" % g.fmt(float(g.S.credits))
+		return "Credits: ₢%s" % g.fmt(float(g.S.credits))
 
 	func rebuild():
 		clear()
