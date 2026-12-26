@@ -123,6 +123,7 @@ var contraband
 var merchant
 var plots
 var salvage
+var sraid                   # robbing the storage deck of a lawful station (src/careers/station_raid.gd)
 var bmarket                 # Black Market Contracts and what there is to steal (src/careers/blackmarket.gd)
 var watch                   # the satellite ring and customs cutters (src/flight/watch.gd)
 var junk                    # satellites and orbital debris to salvage (src/careers/orbit_junk.gd)
@@ -485,6 +486,8 @@ func _ready():
 	bmarket = load("res://src/careers/blackmarket.gd").new(self)
 	stores.register(bmarket)
 	bmarket.connect_bus()
+	sraid = load("res://src/careers/station_raid.gd").new(self)
+	stores.register(sraid)
 	watch = load("res://src/flight/watch.gd").new(self)
 	special = load("res://src/careers/special_cargo.gd").new(self)
 	refinery = load("res://src/careers/refinery.gd").new(self)

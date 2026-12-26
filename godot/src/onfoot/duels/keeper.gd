@@ -2,11 +2,13 @@ extends "res://src/onfoot/duels/fighter.gd"
 ## The Gravekeeper (onfoot/duel.gd): slow, very tall, and never out of reach.
 ## In one hand a chain with an iron-bound coffin on the end, in the other Last
 ## Rites, a lever rifle. The coffin goes round, over and along the floor; near
-## him you are inside its circle, and then he uses the stock. What he keeps in
-## his ribs shows when he has to get his breath. His bell does the counting.
+## him you are inside its circle, and then he uses the stock. Steal his bell:
+## pull its rope between his swings and his own ghosts turn on him; then he
+## guards it, and you lead him off before you ring it; at the end he tears it
+## down and swings that instead, and it can be cracked.
 ## Models: art/voxel/pipeline/boss_keeper.py.
 
-const HP := 5000.0
+const HP := 9000.0
 const HARD := 1.3
 const WIDE := 13.0
 const BODY := 9.0
@@ -50,80 +52,108 @@ const POSES := {
 
 const MOVES := {
 	# the coffin comes round behind him, out wide. Roll through it, or be near him
-	"swing": {"t": 1.55, "link": 1.20, "cue": "keep_chain", "track": 0.52, "rate": 4.0,
-		"keys": [[0.34, "sw_back", "out"], [0.60, "sw_back", ""], [0.80, "sw_mid", "in"], [1.04, "sw_end", "out"], [1.55, "stalk", ""]],
-		"hits": [], "do": [[0.60, "whoosh"]]},
+	"swing": {"t": 1.95, "link": 1.58, "cue": "keep_chain", "track": 0.74, "rate": 4.0,
+		"keys": [[0.48, "sw_back", "out"], [1.00, "sw_back", ""], [1.20, "sw_mid", "in"], [1.44, "sw_end", "out"], [1.95, "stalk", ""]],
+		"hits": [], "do": [[0.98, "whoosh"]]},
 	# and back again, quicker
-	"haul": {"t": 1.40, "link": 1.05, "cue": "keep_creak", "track": 0.40, "rate": 4.0,
-		"keys": [[0.24, "sw_back", "out"], [0.46, "sw_back", ""], [0.64, "sw_mid", "in"], [0.88, "sw_end", "out"], [1.40, "stalk", ""]],
-		"hits": [], "do": [[0.46, "whoosh"]]},
+	"back": {"t": 1.80, "link": 1.45, "cue": "keep_creak", "track": 0.60, "rate": 4.0,
+		"keys": [[0.40, "sw_back", "out"], [0.86, "sw_back", ""], [1.04, "sw_mid", "in"], [1.28, "sw_end", "out"], [1.80, "stalk", ""]],
+		"hits": [], "do": [[0.84, "whoosh"]]},
+	# he throws it past you, it bites into the floor, and he comes in along the chain
+	"haul": {"t": 2.70, "link": 2.40, "cue": "keep_chain", "track": 0.64, "rate": 4.0,
+		"keys": [[0.40, "bowl_back", "out"], [0.88, "bowl_back", ""], [0.98, "bowl_cast", "in"], [1.45, "bowl_cast", ""], [1.62, "strain", "out"], [2.20, "strain", ""], [2.70, "stalk", ""]],
+		"hits": [], "do": [[0.92, "hook"], [1.66, "reel"]]},
 	# last phase: twice round, and further out each time
-	"whirl": {"t": 3.0, "link": 2.75, "cue": "keep_groan", "track": 0.60, "rate": 3.0,
-		"keys": [[0.40, "sw_back", "out"], [0.76, "sw_back", ""], [1.0, "sw_mid", ""], [2.40, "sw_mid", ""], [2.62, "sw_end", "out"], [3.0, "stalk", ""]],
-		"hits": [], "do": [[0.76, "whoosh"], [1.54, "whoosh"]]},
+	"whirl": {"t": 3.35, "link": 3.10, "cue": "keep_groan", "track": 0.85, "rate": 3.0,
+		"keys": [[0.50, "sw_back", "out"], [1.10, "sw_back", ""], [1.34, "sw_mid", ""], [2.74, "sw_mid", ""], [2.96, "sw_end", "out"], [3.35, "stalk", ""]],
+		"hits": [], "do": [[1.08, "whoosh"], [1.88, "whoosh"]]},
 	# held: over his head, and he keeps it there
-	"drop": {"t": 1.85, "cue": "keep_groan", "track": 1.05, "rate": 3.4,
-		"keys": [[0.42, "heave", "out"], [1.12, "heave_top", ""], [1.32, "cast", "in"], [1.56, "cast", ""], [1.85, "strain", ""]],
+	"drop": {"held": 1.36, "t": 1.95, "cue": "keep_groan", "track": 1.05, "rate": 3.4,
+		"keys": [[0.42, "heave", "out"], [1.12, "heave_top", ""], [1.32, "cast", "in"], [1.56, "cast", ""], [1.95, "strain", ""]],
 		"hits": [], "do": [[0.16, "lift"], [0.96, "fall"]]},
 	# quick: the stock, for anyone who thinks it is safe up close
-	"butt": {"t": 0.90, "link": 0.62, "cue": "keep_grunt", "track": 0.30, "rate": 6.0,
-		"keys": [[0.22, "butt_back", "out"], [0.36, "butt_back", ""], [0.45, "butt_hit", "in"], [0.62, "butt_hit", ""], [0.90, "stalk", ""]],
-		"hits": [{"at": 0.42, "to": 0.52, "k": "arc", "r": 50.0, "a": [-1.2, 1.2], "dmg": 34.0, "push": 150.0}], "do": [[0.40, "whiff"]]},
+	"butt": {"t": 1.36, "link": 1.05, "cue": "keep_grunt", "track": 0.57, "rate": 6.0,
+		"keys": [[0.46, "butt_back", "out"], [0.78, "butt_back", ""], [0.87, "butt_hit", "in"], [1.06, "butt_hit", ""], [1.36, "stalk", ""]],
+		"hits": [{"at": 0.84, "to": 0.94, "k": "arc", "r": 50.0, "a": [-1.2, 1.2], "dmg": 34.0, "push": 150.0}], "do": [[0.80, "whiff"]]},
 	# three rounds, and the last one he makes you wait for
-	"rites": {"t": 2.45, "link": 2.20, "cue": "keep_lever", "track": 0.0, "rate": 4.5,
-		"keys": [[0.30, "aim", "out"], [0.62, "aim", ""], [0.68, "kick", "out"], [0.86, "lever", ""], [0.98, "aim", ""], [1.12, "aim", ""], [1.18, "kick", "out"], [1.40, "lever", ""], [1.64, "aim", ""], [1.95, "aim", ""],
-			[2.01, "kick", "out"], [2.45, "stalk", ""]],
-		"hits": [], "do": [[0.62, "shot"], [0.88, "rack"], [1.12, "shot"], [1.42, "rack"], [1.95, "last"]]},
+	"rites": {"t": 3.20, "link": 2.95, "cue": "keep_lever", "track": 0.0, "rate": 4.5,
+		"keys": [[0.38, "aim", "out"], [0.90, "aim", ""], [0.96, "kick", "out"], [1.16, "lever", ""], [1.34, "aim", ""], [1.70, "aim", ""], [1.76, "kick", "out"], [1.98, "lever", ""], [2.26, "aim", ""], [2.70, "aim", ""],
+			[2.76, "kick", "out"], [3.20, "stalk", ""]],
+		"hits": [], "do": [[0.90, "shot"], [1.18, "rack"], [1.70, "shot"], [2.00, "rack"], [2.70, "last"]]},
 	# along the floor to the end of its chain, and home again
-	"bowl": {"t": 2.15, "link": 1.95, "cue": "keep_rumble", "track": 0.56, "rate": 4.0,
-		"keys": [[0.34, "bowl_back", "out"], [0.66, "bowl_back", ""], [0.76, "bowl_cast", "in"], [1.24, "bowl_cast", ""], [1.44, "bowl_pull", "out"], [1.90, "bowl_pull", ""], [2.15, "stalk", ""]],
-		"hits": [], "do": [[0.72, "bowled"], [1.32, "yank"]]},
+	"bowl": {"t": 2.45, "link": 2.25, "cue": "keep_rumble", "track": 0.70, "rate": 4.0,
+		"keys": [[0.44, "bowl_back", "out"], [0.93, "bowl_back", ""], [1.03, "bowl_cast", "in"], [1.52, "bowl_cast", ""], [1.72, "bowl_pull", "out"], [2.18, "bowl_pull", ""], [2.45, "stalk", ""]],
+		"hits": [], "do": [[BOWLED, "bowled"], [YANKED, "yank"]]},
 	# the bell: three rings of it, not evenly
-	"toll": {"t": 3.1, "link": 2.70, "cue": "keep_sigh", "track": 0.5, "rate": 2.0,
-		"keys": [[0.36, "toll_up", "out"], [0.70, "toll_up", ""], [0.80, "toll_down", "in"], [1.10, "toll_up", ""], [1.27, "toll_up", ""], [1.37, "toll_down", "in"], [1.70, "toll_up", ""], [2.14, "toll_up", ""], [2.24, "toll_down", "in"], [3.1, "stalk", ""]],
-		"hits": [], "do": [[0.78, "toll"], [1.35, "toll"], [2.22, "toll"]]},
+	"toll": {"t": 3.4, "link": 3.00, "cue": "keep_sigh", "track": 0.5, "rate": 2.0,
+		"keys": [[0.42, "toll_up", "out"], [0.80, "toll_up", ""], [0.90, "toll_down", "in"], [1.22, "toll_up", ""], [1.56, "toll_up", ""], [1.66, "toll_down", "in"], [2.00, "toll_up", ""], [2.50, "toll_up", ""], [2.60, "toll_down", "in"], [3.4, "stalk", ""]],
+		"hits": [], "do": [[0.88, "toll"], [1.64, "toll"], [2.58, "toll"]]},
 	# he takes the lid off. They come looking for you; they can be shot
 	"souls": {"t": 1.8, "link": 1.5, "cue": "keep_sigh", "track": 1.2, "rate": 2.0,
 		"keys": [[0.40, "call", "out"], [1.30, "call", ""], [1.8, "stalk", ""]],
 		"hits": [], "do": [[0.50, "loose"], [0.72, "loose"], [0.94, "loose"], [1.16, "loose"]]},
 	# last phase: three rows of them, out of the dark overhead. Stand in a gap
-	"burial": {"t": 3.3, "link": 3.0, "cue": "keep_bell", "track": 0.4, "rate": 2.0,
-		"keys": [[0.40, "call", "out"], [0.66, "call", ""], [0.80, "toll_down", "in"], [2.6, "call", ""], [3.3, "stalk", ""]],
-		"hits": [], "do": [[0.55, "row"], [1.25, "row"], [1.95, "row"]]},
+	"burial": {"t": 3.7, "link": 3.4, "cue": "keep_bell", "track": 0.4, "rate": 2.0,
+		"keys": [[0.40, "call", "out"], [0.66, "call", ""], [0.80, "toll_down", "in"], [3.0, "call", ""], [3.7, "stalk", ""]],
+		"hits": [], "do": [[0.55, "row"], [1.35, "row"], [2.15, "row"]]},
 }
 
 const SEQS := [
 	[
-		{"k": "round", "moves": ["swing", "haul"], "end": "cough", "far": 150.0},
+		{"k": "round", "moves": ["swing", "back"], "end": "cough", "far": 150.0},
+		{"k": "haul", "moves": ["haul"], "end": "lid", "near": 110.0, "reach": true},
 		{"k": "over", "moves": ["swing", "drop"], "end": "lid", "far": 150.0},
 		{"k": "near", "moves": ["butt", "swing"], "end": "cough", "far": 62.0},
 		{"k": "stock", "moves": ["butt", "drop"], "end": "lid", "far": 62.0},
 		{"k": "rites", "moves": ["rites"], "end": "cough", "near": 90.0},
-		{"k": "bowl", "moves": ["bowl", "haul"], "end": "cough", "near": 80.0},
+		{"k": "bowl", "moves": ["bowl", "back"], "end": "cough", "near": 80.0},
 	],
 	[
 		{"k": "toll", "moves": ["toll"], "end": "cough"},
 		{"k": "knell", "moves": ["toll", "bowl"], "end": "lid", "near": 80.0},
-		{"k": "souls", "moves": ["souls", "swing", "haul"], "end": "cough"},
-		{"k": "near", "moves": ["butt", "haul", "drop"], "end": "lid", "far": 62.0},
-		{"k": "round", "moves": ["swing", "haul", "drop"], "end": "lid", "far": 150.0},
+		{"k": "souls", "moves": ["souls", "swing", "back"], "end": "cough"},
+		{"k": "haul", "moves": ["haul", "butt"], "end": "cough", "near": 110.0, "reach": true},
+		{"k": "near", "moves": ["butt", "back", "drop"], "end": "lid", "far": 62.0},
+		{"k": "round", "moves": ["swing", "back", "drop"], "end": "lid", "far": 150.0},
 		{"k": "rites", "moves": ["rites", "bowl"], "end": "cough", "near": 90.0},
 	],
 	[
 		{"k": "whirl", "moves": ["whirl", "drop"], "end": "lid", "far": 160.0},
 		{"k": "burial", "moves": ["burial"], "end": "cough"},
 		{"k": "service", "moves": ["souls", "rites"], "end": "cough", "near": 80.0},
-		{"k": "knell", "moves": ["toll", "whirl"], "end": "lid"},
+		{"k": "haul", "moves": ["haul", "drop"], "end": "lid", "near": 110.0, "reach": true},
 		{"k": "near", "moves": ["butt", "whirl"], "end": "cough", "far": 62.0},
-		{"k": "bowl", "moves": ["bowl", "swing", "haul", "drop"], "end": "lid", "near": 80.0},
+		{"k": "bowl", "moves": ["bowl", "swing", "back", "drop"], "end": "lid", "near": 80.0},
 	],
 ]
 
 const OPENS := {
-	"lid": {"t": 2.2, "spot": "any", "pose": "strain"},        # it won't come up out of the deck
-	"cough": {"t": 1.7, "spot": "front", "pose": "cough"},     # his ribs stand open while he gets his breath
-	"kneel": {"t": 2.6, "spot": "any", "pose": "kneel"},
+	"lid": {"t": 3.6, "spot": "any", "pose": "strain"},        # it won't come up out of the deck
+	"cough": {"t": 3.5, "spot": "front", "pose": "cough"},     # his ribs stand open while he gets his breath
+	"kneel": {"t": 4.0, "spot": "any", "pose": "kneel"},      # his own ghosts are in him
+	"stagger": {"t": 5.0, "spot": "any", "pose": "kneel"},
 }
+const GLOWS := {"stagger": ["torso"]}        # what else glows isn't on him: his chain, his rope, his bell
+const TARGETS := [
+	[{"k": "chain", "hp": 0.07, "own": true, "world": true, "r": 17.0, "size": 17.0}],
+	[{"k": "rope", "hp": 0.05, "own": true, "world": true, "lure": true, "r": 10.0}],
+	[{"k": "bell", "hp": 0.09, "own": true, "world": true, "r": 26.0, "size": 22.0}],
+]
+const FALLS := ["coffin", "row"]
+const AGAIN := ["I hadn't filled it in yet.", "Lie down this time. Lie down."]
+const HINTS := ["Pull the rope of his bell. The ghosts he keeps will turn on him", "He won't let you at the rope now. Lead him well away from it, then ring it", "He swings the bell itself. Shoot it where it glows"]
+const BOWLED := 0.99
+const YANKED := 1.60
+const SHOTS := [0.90, 1.70, 2.70]
+const HOOK_R := 32.0
+const HOOK_T := 0.42
+const HOOK_DMG := 38.0
+const REEL_V := 560.0
+const REEL_DMG := 44.0
+const PULL_R := 26.0             # stand this near the rope
+const PULL_T := 1.0              # ... for so long, and it rings
+const KEEP := 185.0              # he won't leave it alone nearer than this
+const REST_T := 13.0             # s before it can be rung again
 const SAY := ["Hear that? It rings for you.", "I dug them all with my own hands. Come and see."]
 const SOUL := Color(0.52, 1.0, 0.62)
 const GLOOM := [Vector2(-0.32, -0.16), Vector2(0.0, -0.10), Vector2(0.32, -0.16), Vector2(-0.30, 0.32), Vector2(0.0, 0.34), Vector2(0.30, 0.32)]
@@ -131,7 +161,7 @@ const LONG := 20.0               # half the coffin
 const SLACK := 34.0              # chain he lets out when he walks
 const NEAR_R := 48.0             # inside this it goes over your head
 const FAR_R := 122.0
-const ROUND := {"swing": [0.60, 0.98, -2.5, 1.8, 48.0], "haul": [0.46, 0.80, 2.3, -2.0, 44.0], "whirl": [0.76, 2.36, -2.6, 10.6, 44.0]}      # from s, to s, from rad, to rad, dmg
+const ROUND := {"swing": [1.00, 1.38, -2.5, 1.8, 48.0], "back": [0.86, 1.20, 2.3, -2.0, 44.0], "whirl": [1.10, 2.70, -2.6, 10.6, 44.0]}      # from s, to s, from rad, to rad, dmg
 const DROP_R := 42.0
 const DROP_DMG := 62.0
 const SHOT_DMG := 36.0
@@ -142,7 +172,7 @@ const RING_V := 235.0
 const RING_DMG := 34.0
 const WISP_V := 84.0
 const WISP_DMG := 20.0
-const ROW_T := 0.85
+const ROW_T := 1.0
 const ROW_R := 25.0
 const ROW_GAP := 74.0
 const ROW_DMG := 42.0
@@ -158,6 +188,11 @@ var bell := Vector2.ZERO
 var rung := 9.0
 var candles: Array = []
 var hum := 0.0
+var pull := 0.0                  # 0..1: you have hold of the rope
+var pull_cd := 0.0
+var rope_up := 0.0               # 0 down, 1 drawn up out of reach
+var cracked := false
+var hinted := -1
 
 func _init(duel):
 	super(duel)
@@ -221,6 +256,10 @@ func reset():
 	cof.p = Vector3.ZERO
 	wisps = []
 	shots = []
+	pull = 0.0
+	pull_cd = 0.0
+	cracked = false
+	_hung(true)
 	s.relight()
 
 func turned(n: int):
@@ -228,6 +267,85 @@ func turned(n: int):
 	_ring_bell(2.0)
 	s.relight()
 	wisps = []
+	pull = 0.0
+	pull_cd = 2.0
+	if n == 2:                        # down it comes, and the coffin stays where it lies
+		_hung(false)
+		cof.p = Vector3(bell.x, bell.y + 26.0, 30.0)
+		sound("break_big", 0.0)
+		dust(bell + Vector2(0, 12), 30.0, 12)
+
+func _hung(on: bool):
+	for x in stand:
+		if str(x[0]) in ["vx_keep_bell", "vx_keep_frame"]:
+			x[0] = "vx_keep_bell" if on else "vx_keep_frame"
+
+# ---------------------------------------------------------- the bell, and you
+
+func rope_at() -> Vector2:
+	return bell + Vector2(52, 14)
+
+func bared(k: String) -> bool:
+	match k:
+		"chain":                      # while it has all his weight on it
+			return ROUND.has(d.mv) and d.mt > 0.30 and circling or d.mv == "drop" and d.mt > 0.3 and d.mt < 1.3 or str(d.opened.get("k", "")) == "lid"
+		"rope":
+			return pull_cd <= 0.0 and rope_up < 0.2
+		"bell":
+			return str(cof.st) in ["up", "stuck"] or circling and d.mt < float(ROUND[d.mv][0])
+	return false
+
+func spot_of(k: String) -> Vector3:
+	match k:
+		"rope":
+			return Vector3(rope_at().x, rope_at().y, 22.0)
+		"bell":
+			return (cof.p as Vector3) + Vector3(0, 0, 14.0)
+	return super(k) if o.is_empty() else ((o.ha_r as Vector3) + ring_end()) * 0.5
+
+func broke(k: String):
+	super(k)
+	if k == "chain":
+		sound("keep_chain", 2.0, 0.7)
+		for i in range(5):
+			bit("vx_keep_link", spot_of(k), rnd(60, 130))
+	elif k == "bell":
+		cracked = true
+		_ring_bell(2.0)
+		sound("break_big", 0.0, 0.8)
+
+func post() -> Vector2:
+	return rope_at() + Vector2(0, 8) if d.phase < 2 and pull_cd <= 0.0 and rope_up < 0.2 and d.at.distance_to(rope_at()) > 120.0 else Vector2.INF
+
+## You have the rope. It takes a moment to get that much iron moving.
+func _pull(dt: float):
+	pull_cd = maxf(0.0, pull_cd - dt)
+	rope_up = move_toward(rope_up, 1.0 if d.phase == 1 and d.at.distance_to(bell) < KEEP or pull_cd > 0.0 else 0.0, dt * 1.6)
+	if d.ph != "fight" or d.phase > 1 or pull_cd > 0.0 or rope_up > 0.2 or s.player.p.distance_to(rope_at()) > PULL_R or str(d.opened.get("k", "")) == "stagger":
+		pull = maxf(0.0, pull - dt * 1.5)
+		return
+	var was := pull
+	pull += dt / PULL_T
+	if int(was * 3.0) != int(pull * 3.0):
+		sound("keep_creak", -5.0, 1.2)
+	if pull >= 1.0:
+		_rung()
+
+func _rung():
+	pull = 0.0
+	pull_cd = REST_T
+	_ring_bell(3.0)
+	s.shake = maxf(s.shake, 0.5)
+	sound("keep_soul", 0.0)
+	for i in range(5):
+		wisps.append({"p": Vector2(cof.p.x, cof.p.y), "v": Vector2.from_angle(TAU * i / 5.0) * 150.0, "t": 0.0})
+	for w in wisps:
+		w.his = true
+	if d.phase == 1:
+		d.snap(d.aim_of("rope"))
+
+func dust_col() -> Color:
+	return Color(0.66, 0.68, 0.60)
 
 func over():
 	super()
@@ -266,7 +384,7 @@ func begin(n: String):
 		cof.st = "drag"
 
 func torso() -> String:
-	return "torso_1" if str(d.opened.get("k", "")) in ["cough", "kneel"] or gone >= 0.0 else "torso_0"
+	return "torso_1" if str(d.opened.get("k", "")) in ["cough", "kneel", "stagger"] or gone >= 0.0 else "torso_0"
 
 func spots() -> Array:
 	return [] if o.is_empty() else [Body.on_chest(o, Vector3(3, 0, 7.6))]
@@ -302,6 +420,25 @@ func event(n: String):
 			sound("keep_rumble", -2.0)
 			cof.st = "fly"
 			run = {"a": d.yaw, "x": 24.0, "back": false, "hit": false, "far": BOWL_FAR}
+		"hook":
+			sound("keep_swing", 0.0, 0.85)
+			var y: Vector2 = lead(0.3) - d.at
+			var to: Vector2 = clear(d.at + y.normalized() * clampf(y.length() + 10.0, 60.0, 460.0))
+			mark(to, HOOK_R, HOOK_T, HOOK_DMG, "coffin", 90.0)
+			cof.st = "drop"
+			cof.t = 0.0
+			cof.from = cof.p
+			cof.to = to
+		"reel":
+			sound("keep_chain", 2.0)
+			sound("keep_groan", -2.0, 1.2)
+			var c := Vector2(cof.p.x, cof.p.y)
+			var y: Vector2 = c - d.at
+			var to: Vector2 = clear(c - y.normalized() * minf(36.0, y.length()))
+			var T := clampf(d.at.distance_to(to) / REEL_V, 0.25, 0.75)
+			leap(to, T, 4.0)
+			mark(to, 46.0, T, REEL_DMG, "reel", 130.0)
+			d.mt = minf(d.mt, 2.45 - T)
 		"yank":
 			sound("keep_chain", 0.0)
 			if run.has("x"):
@@ -350,6 +487,15 @@ func landed_on(m: Dictionary):
 			dust(m.p, 40.0, 10, false)
 			smash_near(m.p, 26.0)
 			cof.st = "stuck"
+			if d.phase == 2:                   # it is still a bell
+				_ring_bell(0.0)
+				if not cracked:
+					ring(m.p, RING_V, 230.0, RING_DMG * 0.75)
+		"reel":
+			sound("keep_slam", -4.0, 1.2)
+			s.shake = maxf(s.shake, 0.5)
+			dust(m.p, 30.0, 12)
+			kick({"z": -24.0})
 		"row":
 			sound("keep_slam", -8.0, 1.25)
 			s.shake = maxf(s.shake, 0.4)
@@ -363,7 +509,7 @@ func tick(n: String, mt: float, dt: float) -> bool:
 	if ROUND.has(n):
 		_circle(n, mt, dt)
 	elif n == "rites":
-		var hold_: bool = (mt > 0.46 and mt < 0.70) or (mt > 0.98 and mt < 1.20) or (mt > 1.80)
+		var hold_: bool = mt > float(SHOTS[2]) - 0.25 or SHOTS.any(func(k): return mt > float(k) - 0.25 and mt < float(k) + 0.08)
 		if not hold_:
 			d.turn_to(d.to_you().angle(), 4.5, dt)
 	elif n == "bowl" and run.has("x"):
@@ -476,19 +622,19 @@ func due(p: Vector2) -> float:
 			if d.mt + at < float(R[1]):
 				t = minf(t, at)
 	elif d.mv == "rites":
-		for k in [0.62, 1.12, 1.95]:
+		for k in SHOTS:
 			if d.mt < k and k - d.mt < 0.5 and in_line(p, d.at, d.yaw, reach_of(d.at, d.yaw, 640.0), 10.0):
 				t = minf(t, k - d.mt)
-	elif d.mv == "bowl" and d.mt < 1.9:
+	elif d.mv == "bowl" and d.mt < 2.16:
 		var a: float = float(run.get("a", d.yaw))
 		if in_line(p, d.at, a, BOWL_FAR + LONG, 15.0):
-			if d.mt < 0.72:
-				t = minf(t, 0.72 - d.mt + maxf(0.0, y.length() - 48.0) / BOWL_V)
+			if d.mt < BOWLED:
+				t = minf(t, BOWLED - d.mt + maxf(0.0, y.length() - 48.0) / BOWL_V)
 			elif run.has("x") and not run.hit:
 				var gap := maxf(0.0, absf(y.length() - float(run.x)) - LONG)
-				t = minf(t, gap / BOWL_V + (0.0 if run.back or y.length() > float(run.x) else maxf(0.0, 1.32 - d.mt)))
+				t = minf(t, gap / BOWL_V + (0.0 if run.back or y.length() > float(run.x) else maxf(0.0, YANKED - d.mt)))
 	for w in wisps:
-		if not w.has("free") and p.distance_to(w.p) < 60.0:
+		if not w.has("free") and not w.has("his") and p.distance_to(w.p) < 60.0:
 			t = minf(t, maxf(0.0, p.distance_to(w.p) - 12.0) / WISP_V)
 	return t
 
@@ -497,6 +643,10 @@ func due(p: Vector2) -> float:
 func step(dt: float):
 	super(dt)
 	rung += dt
+	_pull(dt)
+	if d.ph == "fight" and hinted < d.phase and d.pt > 1.0:
+		hinted = d.phase
+		d.g.notify(HINTS[d.phase], Color("#8fe07a"))
 	for x in shots:
 		x.t = float(x.t) + dt
 	shots = shots.filter(func(x): return float(x.t) < 0.3)
@@ -504,6 +654,17 @@ func step(dt: float):
 		w.t = float(w.t) + dt
 		if w.has("free"):
 			w.p = (w.p as Vector2) + (w.v as Vector2) * maxf(0.0, dt)
+			continue
+		if w.has("his"):                 # home, and not gently
+			var h: Vector2 = d.at - (w.p as Vector2)
+			w.v = (w.v as Vector2).lerp(h.normalized() * 260.0, minf(1.0, dt * (1.5 + 3.0 * float(w.t))))
+			w.p = (w.p as Vector2) + (w.v as Vector2) * dt
+			if h.length() < 16.0 and float(w.t) > 0.2 or float(w.t) > 3.0:
+				w.t = 99.0
+				s.acts.glitter(w.p, "spark", 7, 24.0)
+				sound("keep_soul", -4.0, 0.8)
+				if d.ph == "fight" and not str(d.opened.get("k", "")) in ["kneel", "stagger"]:
+					d.open_up("kneel")
 			continue
 		var y: Vector2 = s.player.p - (w.p as Vector2)
 		var k := clampf(float(w.t) / 0.7, 0.0, 1.0)
@@ -550,7 +711,7 @@ func shape(qq: Dictionary):
 	qq.side = float(qq.side) + 0.12 * sin(a)
 
 func ring_end() -> Vector3:
-	return (cof.p as Vector3) - (cof.x as Vector3) * LONG + Vector3(0, 0, 7.0)
+	return (cof.p as Vector3) - (cof.x as Vector3) * (LONG if d.phase < 2 else 20.0) + Vector3(0, 0, 7.0 if d.phase < 2 else 14.0)
 
 func posed(dt: float):
 	var hand: Vector3 = o.ha_r
@@ -573,7 +734,7 @@ func posed(dt: float):
 			cof.p = (cof.from as Vector3).lerp(to, k)
 			cof.x = ((cof.x as Vector3).lerp(Vector3(-fwd().x, -fwd().y, 0.25), k)).normalized()
 		"drop":
-			var k := clampf(float(cof.t) / 0.40, 0.0, 1.0)
+			var k := clampf(float(cof.t) / (0.40 if d.mv != "haul" else HOOK_T), 0.0, 1.0)
 			var to := Vector3(cof.to.x, cof.to.y, 0)
 			cof.p = (cof.from as Vector3).lerp(to, k) + Vector3(0, 0, sin(k * PI) * 26.0)
 			cof.x = ((cof.x as Vector3).lerp(Vector3(fwd().x, fwd().y, -0.5), k)).normalized()
@@ -610,6 +771,12 @@ func draw_more(v):
 		v.add_light(p, 24.0, 120.0, SOUL if d.phase > 0 and gone < 0.0 else Color(1.0, 0.78, 0.5), (1.25 if d.phase < 2 else 0.9) + 0.12 * sin(tt * 8.0 + i * 1.9))
 	for f in GLOOM:                              # a little light from high up, so the floor reads
 		v.add_light((d.box as Rect2).get_center() + (d.box as Rect2).size * f, 90.0, 230.0, Color(1.0, 0.86, 0.66) if d.phase == 0 or gone >= 0.0 else Color(0.56, 0.95, 0.68), 0.85 if d.phase < 2 else 0.6)
+	if d.phase < 2:                              # the rope, and whether you can have it
+		var rp := rope_at()
+		var k: float = d.glow("rope") if d.phase == 1 else (0.0 if pull_cd > 0.0 or d.ph != "fight" else 0.30 + 0.10 * sin(tt * 4.0))
+		v.put_limb("vx_keep_rope", Vector3(rp.x, rp.y, 52.0 * rope_up - 10.0 * pull), Basis(Vector3(0, 0, 1), 0.0), Vector3.ZERO, 1.0, 0.0, rp.y + 1.0, -INF, INF, 0.0, [], [], k)
+		if k > 0.0:
+			v.add_light(rp, 24.0, 60.0, d.GOLD, 0.9 * k)
 	if rung < 1.6:
 		v.add_light(bell + Vector2(0, 14), 40.0, 210.0, SOUL, 2.6 * (1.0 - rung / 1.6))
 	for m in marks:
@@ -633,6 +800,12 @@ func draw_more(v):
 		v.add_light(w.p, up, 56.0, SOUL, 1.4)
 	if o.is_empty():
 		return
+	if d.mv == "rites":                          # the round in the chamber, just before it goes
+		for k in SHOTS:
+			if d.mt < float(k) and float(k) - d.mt < 0.24:
+				var m: Vector3 = (o.ha_l as Vector3) + (o.gd as Vector3) * 24.0 * VOX
+				Energy.orb(v, Vector2(m.x, m.y), 1.5 + 11.0 * (0.24 - (float(k) - d.mt)), c, tt, m.z + 4.0, d.at.y + 8.0)
+				v.add_light(Vector2(m.x, m.y), m.z, 100.0, SOUL, 2.6)
 	# the coffin, and the chain to it
 	var cp: Vector3 = cof.p
 	var open_: bool = str(d.opened.get("k", "")) == "lid" or d.mv == "souls" and d.mt > 0.4
@@ -640,7 +813,11 @@ func draw_more(v):
 	if str(cof.st) == "swing":
 		way = way * Basis(Vector3(1, 0, 0), 0.35 * sin(tt * 6.0))
 	var near := cp.y + (3.0 if cp.y > d.at.y else -3.0)
-	v.put_limb("vx_keep_coffin_open" if open_ else "vx_keep_coffin", cp, way, Vector3(0, 0, 0), 1.0, 0.0, near, 0.0)
+	if d.phase == 2:                             # ... or the bell, its crown to his hand
+		open_ = false
+		v.put_limb("vx_keep_bob_%d" % int(cracked), cp + Vector3(0, 0, 14.0), way * Basis(Vector3(0, 1, 0), -PI * 0.5), Vector3(0, 0, 13.0), 1.0, 0.0, near, 0.0, INF, 0.0, [], [], d.glow("bell"))
+	else:
+		v.put_limb("vx_keep_coffin_open" if open_ else "vx_keep_coffin", cp, way, Vector3(0, 0, 0), 1.0, 0.0, near, 0.0)
 	if open_:
 		var sd := Vector3(-(cof.x as Vector3).y, (cof.x as Vector3).x, 0)
 		var lp := Vector3(cp.x, cp.y, 0) + sd * 17.0
@@ -651,46 +828,27 @@ func draw_more(v):
 	var a: Vector3 = o.ha_r
 	var b := ring_end()
 	var n := clampi(int(a.distance_to(b) / 8.0), 3, 16)
-	var sag := 0.0 if str(cof.st) in ["swing", "fly", "drop"] or str(d.opened.get("k", "")) == "lid" else clampf((SLACK + 26.0 - a.distance_to(b)) * 0.4, 2.0, 16.0)
+	var sag := 0.0 if str(cof.st) in ["swing", "fly", "drop"] or str(d.opened.get("k", "")) == "lid" or d.mv == "haul" else clampf((SLACK + 26.0 - a.distance_to(b)) * 0.4, 2.0, 16.0)
 	var was := a
+	var lit: float = d.glow("chain")
+	if d.phase == 0 and str(d.opened.get("k", "")) == "stagger":      # it lies in pieces
+		n = 0
 	for i in range(1, n + 1):
 		var u := float(i) / n
 		var p := a.lerp(b, u) - Vector3(0, 0, sag * sin(u * PI))
 		p.z = maxf(p.z, 1.5)
 		if p.distance_to(was) > 0.5:
-			v.put_limb("vx_keep_link", (p + was) * 0.5, Limbs.aim((p - was).normalized()) * Basis(Vector3(1, 0, 0), PI * 0.5 * (i % 2)), Vector3(0, 0, 2.0), 1.0, 0.0, lerpf(d.at.y + 1.0, near, u), 0.0)
+			v.put_limb("vx_keep_link", (p + was) * 0.5, Limbs.aim((p - was).normalized()) * Basis(Vector3(1, 0, 0), PI * 0.5 * (i % 2)), Vector3(0, 0, 2.0), 1.35, 0.0, lerpf(d.at.y + 1.0, near, u), 0.0, INF, 0.0, [], [], lit)
 		was = p
 	var ribs := Body.on_chest(o, Vector3(2, 0, 7.4))
 	var bare_: bool = torso() == "torso_1"
 	if gone < 2.0:
 		v.add_light(Vector2(ribs.x, ribs.y), ribs.z, 70.0 if bare_ else 36.0, SOUL, 2.0 if bare_ else 0.7)
 
+## How far the rope has come.
 func draw_marks(ci: CanvasItem, _tan_v: float):
-	var red := Color(1.0, 0.45, 0.2)
-	if ROUND.has(d.mv) and d.mt < float(ROUND[d.mv][1]):
-		var R: Array = ROUND[d.mv]
-		var u := clampf(d.mt / float(R[0]), 0.0, 1.0)
-		var y: float = float(run.get("a", d.yaw))
-		var a0 := y + minf(float(R[2]), float(R[3]))
-		var a1 := y + maxf(float(R[2]), float(R[3]))
-		if d.mv == "whirl":
-			a0 = 0.0
-			a1 = TAU
+	if pull > 0.02:
 		var pts := PackedVector2Array()
-		for i in range(33):
-			pts.append(d.at + Vector2.from_angle(lerpf(a0, a1, i / 32.0)) * 120.0)
-		var inner := PackedVector2Array()
-		for i in range(33):
-			inner.append(d.at + Vector2.from_angle(lerpf(a1, a0, i / 32.0)) * NEAR_R)
-		for i in range(32):                        # a band: nothing lands inside it
-			ci.draw_colored_polygon(PackedVector2Array([pts[i], pts[i + 1], inner[31 - i], inner[32 - i]]), Color(1.0, 0.35, 0.15, 0.05 + 0.13 * u * u))
-		ci.draw_polyline(pts, Color(red, 0.12 + 0.35 * u * u), 0.8)
-		ci.draw_polyline(inner, Color(red, 0.12 + 0.35 * u * u), 0.8)
-	elif d.mv == "rites":
-		for k in [0.62, 1.12, 1.95]:
-			if d.mt < k:
-				if k - d.mt < 0.42:
-					lane(ci, d.at, d.yaw, reach_of(d.at, d.yaw, 640.0), 7.0, 1.0 - (k - d.mt) / 0.42)
-				break
-	elif d.mv == "bowl" and d.mt < 1.32:
-		lane(ci, d.at, float(run.get("a", d.yaw)), BOWL_FAR + LONG, 15.0, clampf(d.mt / 0.72, 0.0, 1.0))
+		for i in range(int(32.0 * pull) + 2):
+			pts.append(rope_at() + Vector2.from_angle(-PI * 0.5 + TAU * i / 32.0) * 22.0)
+		ci.draw_polyline(pts, Color(0.86, 0.95, 1.0, 0.8), 2.4)

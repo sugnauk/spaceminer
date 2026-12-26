@@ -2,6 +2,22 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.359.0 (2026-12-26)
+
+- Four more boss fights are rebuilt: Dax Hollow, Sanna "Vesna" Kroll, the Gravekeeper and Rask "Two-Coat" Malo. Nothing is drawn on the floor before a blow, and the part to shoot glows gold.
+- Make Dax overload: every rail shot that misses you heats his pack until its coils come out. Later, get him to dash through his own shock traps, then shoot the open pack before it cools.
+- Clip Vesna's wings: shoot one as she climbs, and stand by a block so her dive tears off the other. After that she fights on foot, and faster.
+- Steal the Gravekeeper's bell: pull its rope and his own ghosts turn on him. Then he guards it, and at the end he tears it down and swings it at you.
+- Malo's coat tells you how he fights: in red he charges, so lead him into the scrap; in blue he keeps away and throws saws. At the end he keeps changing, and between coats he has no cover.
+- Rob a station's storage deck: slip in by the maintenance hatch and open the loading lock from the dock office, or blow the freight lock and be quick
+- Guards see what is in front of them, dock hands run for the alarm, and your loader robots carry out what you point at; a crane can load whole containers
+- Nobody saw you? Then nobody is after you. If the alarm goes up, patrols come down in the goods lift and the station shuts you out for a while, or until you pay the damages
+- Storage raids also come as Black Market Contracts, or go in on your own and keep the lot
+- Police-guarded convoys now leave lawful stations: break the guards and take what you can
+- Ships carry better, more varied loads: bigger ships carry more, drug runners carry real amounts, and now and then one is packed
+- The Stiltwalker wakes with far more menace: the tree shudders and wrings round until eyes open in the bark, its front legs tear out one by one and stab into the ground, then it hauls itself over, rises and shakes off its leaves
+- In the middle of a fight its legs now leave and join the trunk one after another
+
 ## v0.358.0 (2026-12-26)
 
 - Four more boss fights are rebuilt: Orrin Vale, the Glass Marshal, Greenwing and the Brood Warden. Nothing is drawn on the floor before a blow, and the part to shoot glows gold.

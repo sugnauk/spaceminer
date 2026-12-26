@@ -42,6 +42,8 @@ const CRIMES := {
 		"desc": "%s are cooking at %s and selling on somebody else's streets. Plant three charges. What's already cooked is yours."},
 	"hold_lab": {"type": "defend", "name": "Hold the lab", "foes": ["guard"], "pay": 1.7,
 		"desc": "The cooks at %2$s need one more hour. %1$s have the address and are on their way. Keep them out until the batch is done."},
+	"deck": {"type": "store", "name": "Rob the storage deck", "foes": ["guard"], "pay": 0.8, "tier": 2,
+		"desc": "%s watch the storage deck under %s. Slip in by the maintenance hatch, or blow the freight lock and be quick. Open the loading lock and send out what the buyer wants. Anything more is yours."},
 	"spring": {"type": "hostage", "name": "Get our people out", "foes": ["guard"], "pay": 1.9,
 		"desc": "%s are holding some of the crew in an old mine at %s until the police come. Cut them loose and walk them out first."},
 }
@@ -112,15 +114,21 @@ func offer(r: RandomNumberGenerator, force := "", yours := false) -> Dictionary:
 	var tier: int = clampi(g.dilemmas.tier_for(true, gr.fit_tier(gr.roll_tier())), 1, gr.MAX_TIER)
 	if yours:
 		tier = mini(tier, gr.top_tier())
-	var keys: Array = CRIMES.keys().filter(func(k): return int(CRIMES[k].get("tier", 1)) <= tier)
+	var ws: Array = gr.worlds_here()
+	var decks: Array = ws.filter(func(w): return g.sraid.here(int(w)))
+	if decks.is_empty() and force == "deck":
+		force = ""
+	var keys: Array = CRIMES.keys().filter(func(k): return int(CRIMES[k].get("tier", 1)) <= tier and (str(k) != "deck" or not decks.is_empty()))
 	var k: String = force if force != "" else str(keys[r.randi() % keys.size()])
 	var c: Dictionary = CRIMES[k]
 	var foe: String = c.foes[r.randi() % (c.foes as Array).size()]
-	var ws: Array = gr.worlds_here()
-	var site: String = gr.SITE_NAMES[r.randi() % gr.SITE_NAMES.size()]
+	if str(c.type) == "store":
+		ws = decks
+	var wi := int(ws[r.randi() % ws.size()])
+	var site: String = gr.SITE_NAMES[r.randi() % gr.SITE_NAMES.size()] if str(c.type) != "store" else g.sraid.site(wi)
 	var s: Dictionary = gr.st()
 	s.seq = int(s.seq) + 1
-	var m := {"id": "g%d" % int(s.seq), "type": str(c.type), "crime": k, "illegal": true, "foe": foe, "tier": tier, "wi": int(ws[r.randi() % ws.size()]),
+	var m := {"id": "g%d" % int(s.seq), "type": str(c.type), "crime": k, "illegal": true, "foe": foe, "tier": tier, "wi": wi,
 		"reward": g.pay.tidy(minf(gr.MAX_PAY, gr.pay_for(tier) * float(c.pay) * g.dilemmas.pay_mult(true))), "seed": r.randi(), "site": site,
 		"name": "%s: %s" % [str(c.name), site], "desc": _text(str(c.desc), str(gr.FOES[foe].name), site)}
 	if c.has("theme"):
@@ -132,6 +140,8 @@ func offer(r: RandomNumberGenerator, force := "", yours := false) -> Dictionary:
 		m.desc += " There should be %s there." % SIZE_TEXT[str(m.haul)]
 	if str(c.type) == "defend":
 		m.took = true          # you are shooting at company security in the open
+	if str(c.type) == "store":
+		g.sraid.fit(m)
 	gr.extras(m)
 	return m
 
@@ -170,7 +180,7 @@ static func units(m: Dictionary) -> int:
 
 ## A stash wants room in your hold before you go in.
 func board_lock(m: Dictionary) -> String:
-	if str(m.get("type", "")) != "rob" or units(m) <= 0:
+	if not str(m.get("type", "")) in ["rob", "store"] or units(m) <= 0:
 		return ""
 	for k in m.stash:
 		if g.hold.open_room(str(k)) >= 3:

@@ -519,7 +519,7 @@ func on_fail(o: Dictionary, why: String):
 ## m.vip_min (the engineer's), m.left (hostiles still standing).
 const FOOT_POOLS := {
 	"clear": ["fast", "unhurt"], "rescue": ["fast", "unhurt", "sweep"], "bounty": ["unhurt", "sweep", "fast"],
-	"core": ["fast", "unhurt"], "rob": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
+	"core": ["fast", "unhurt"], "rob": ["fast", "unhurt"], "store": ["fast", "unhurt"], "vault": ["fast", "unhurt"], "raid": ["fast", "unhurt", "sweep"],
 	"strike": ["fast", "unhurt"], "defend": ["unhurt"], "hostage": ["fast", "unhurt", "sweep"],
 	"escort": ["vip", "unhurt"], "assassin": ["fast", "unhurt"],
 	"hulk": ["fast", "unhurt"], "refinery": ["fast", "unhurt"], "nest": ["fast", "unhurt"],
