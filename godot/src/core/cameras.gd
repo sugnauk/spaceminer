@@ -10,12 +10,12 @@ extends RefCounted
 ## beast (GIANT, or `cam` in giants.gd KINDS), a kind of mission with a view of its own (JOBS, or `cam` on
 ## the mission itself), the look over a capital.
 ##
-## Setting space_cam: "moves", "low" (flying is always low) or "still" (never
-## moves, the DEFAULT for now). Reduced motion keeps it still as well.
+## Setting space_cam: "moves" (the DEFAULT), "low" (flying is always low) or
+## "still" (never moves). Reduced motion keeps it still as well.
 
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const MODES := ["moves", "low", "still"]
-const DEFAULT := "still"          # until Angus has picked how low it goes: then "moves"
+const DEFAULT := "moves"
 const NAMES := ["Moves", "Always low", "Never moves"]
 
 # flying
@@ -28,7 +28,7 @@ const WON_T := 2.6              # s it stays down after the last of them
 const DOCK_FAR := 950.0         # from a station's edge: where it starts, and where it is down
 const DOCK_NEAR := 320.0
 const DEEP_STILL := 38.0        # a space boss before the camera moved
-const DEEP := {"moon": 47.0, "nebula": 50.0, "ring": 50.0}
+const DEEP := {"moon": 47.0, "nebula": 50.0, "ring": 50.0, "storm": 48.0, "hole": 48.0}
 const FALL := 0.9               # how fast it comes down (a second's share) ...
 const RISE := 2.4               # ... and gets out of the way of a fight
 const BANK := 0.38              # rad a ship leans into a turn with the camera down

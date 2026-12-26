@@ -355,16 +355,16 @@ def hill(pose):
 
 
 def ray(pose):
-    """Over the tops: crags that stand out of a sea of cloud, storm glass where
-    the lightning struck, and a hunter's copper rod."""
+    """The stone stingray with its barb up, over the ash: crags that stand out of
+    lying smoke, storm glass where the lightning struck, and a hunter's copper rod."""
     f = Figure(0.168, (90, 84, 72), (0, 0), 11.0)
     f.pose(pose)
     X, Y, Z = f.grid()
 
     def crags(x, y, n, q):
         return 4.6 + bump(x, y, (-1, 1), 8.0, 5.5) * (0.75 + 0.5 * n) + bump(x, y, (-19, -12), 6, 6) + bump(x, y, (19, 11), 4.5, 6) + bump(x, y, (-19, 12), 3, 5) + 1.6 * n + 0.6 * (q > 0.6)
-    f.land(crags, ("ry_rock", "ry_rock2", "ry_rock4"), ((2.0, "ry_rock", "ry_rock4"), (3.6, "ry_rock2", "ry_rock"), (99, "ry_rock3", "ry_rock")), 41)
-    rock = ("ry_rock", "ry_rock4", "ry_rock2")
+    f.land(crags, ("ter_basalt", "ter_scorch", "rs_hide"), ((2.0, "ter_basalt", "rs_hide"), (3.6, "ter_scorch", "ter_basalt"), (99, "rs_dark", "ter_basalt")), 41)
+    rock = ("ter_basalt", "rs_hide", "ter_scorch")
     for i, (x, y, h, r, l) in enumerate(((-19.5, -12.0, 23, 4.6, 0.05), (-14.0, -13.6, 15, 3.4, 0.10), (-21.4, -5.5, 11, 2.8, 0.1), (19.8, -12.6, 13, 4.0, -0.08), (14.6, -14.4, 8.5, 2.8, 0), (20.4, 11.0, 9.5, 3.4, -0.06), (15.6, 14.0, 5, 2.4, 0.1), (-20.2, 12.4, 7.5, 3.0, 0.08), (-3.5, 13.6, 4.5, 2.4, 0.0))):
         f.spike(x, y, h, r, rock, 130 + i, (l, 0.0), 3.5, 1.9)
     puff = f.flat_noise(5.5, 45) * 0.65 + f.flat_noise(2.4, 46) * 0.35                    # cloud, lying in every hollow
@@ -372,13 +372,13 @@ def ray(pose):
     in_it = (f.edge < 0) & (Z < cloud - 1.2 * np.clip(1 + f.edge / 1.2, 0, 1)) & (Z > 3.6) & (f.g == 0) & (puff > 0.36)
     f.g[in_it] = V.M["vapour2"]
     f.g[in_it & (Z > cloud - 0.9)] = V.M["vapour"]
-    f.g[in_it & (puff < 0.44)] = V.M["ry_edge"]
+    f.g[in_it & (puff < 0.44)] = V.M["vapour2"]
     for i, (x, y, h, r, l) in enumerate(((8.6, 9.5, 5.5, 1.1, 0.25), (10.6, 10.6, 3.8, 0.9, 0.5), (7.0, 11.0, 3.4, 0.9, -0.4), (-9.4, 8.0, 4.0, 0.9, -0.3), (-8.0, 9.4, 3.0, 0.8, 0.3))):
-        f.spike(x, y, h, r, ("ry_glass", "ry_glow2", "ry_glass2"), 150 + i, (l, 0.1), 4.6, 1.2)
-    f.g[(np.hypot(X - 19.8, Y - 11.0) < 0.38) & (Z < 20.5) & (Z > 10) & (f.g == 0)] = V.M["ry_copper"]
+        f.spike(x, y, h, r, ("rs_eye2", "rs_halo1", "rs_hide2"), 150 + i, (l, 0.1), 4.6, 1.2)
+    f.g[(np.hypot(X - 19.8, Y - 11.0) < 0.38) & (Z < 20.5) & (Z > 10) & (f.g == 0)] = V.M["copper"]
     for z in (15.0, 17.2, 19.4):
-        f.g[(np.hypot(X - 19.8, Y - 11.0) < 1.0) & (np.abs(Z - z) < 0.3) & (f.g == 0)] = V.M["ry_copper2"]
-    f.fill((np.hypot(X, Y) < 0.75) & (Z < 27), "ry_glass")                                # the rod it flies on
+        f.g[(np.hypot(X - 19.8, Y - 11.0) < 1.0) & (np.abs(Z - z) < 0.3) & (f.g == 0)] = V.M["copper"]
+    f.fill((np.hypot(X, Y) < 0.75) & (Z < 27), "rs_dark")                                # the rod it flies on
     return f.done()
 
 

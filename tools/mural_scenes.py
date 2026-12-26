@@ -513,7 +513,7 @@ def s_ray():
     open_scene((0.10, 0.09, 0.18), (0, -58, 14), (0, 0, 10), 42)
     at = S.ground(["ter_scorch", "ter_basalt", "ter_scorch"], "ter_scorch", 6, 40, flat=9)
     rng = np.random.default_rng(6)
-    body("ray", "up", (-3, 12, 10), 30, 12.5, 0, 26)
+    body("ray", "stone-up", (-3, 12, 10), 30, 12.5, 0, 26)
     for x, y, h in ((-19, 18, 25), (20, 20, 27), (-32, 40, 30), (33, 44, 32), (-13, 62, 26), (16, 70, 30)):
         A.stand("gb_ray_spire_%d_ch" % rng.integers(2), (x, y, at(x, y) - 1), rng.uniform(0, 360), h)
         S.B.light_point((x, y - 5, h * 0.8), 14000, (0.5, 0.55, 1), 1)
