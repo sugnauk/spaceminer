@@ -1240,6 +1240,7 @@ BOOKS = {
         ("rc_heart", "#1c1a2a", 0, 0),
         ("rc_eye", "#e8fbff", 1.2, 0),
         ("rc_eye2", "#49b8e6", 0.7, 0),
+        ("rc_black", "#030306", 0, 0),
     ],
     # the Black hole nautilus
     "nautilus": [
