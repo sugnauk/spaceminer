@@ -2,6 +2,14 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.372.0 (2026-12-26)
+
+- Cave hideouts and bunkers: the crew inside now have a life. Walk in at supper, over cards, or with half of them asleep, and nobody stands guard right behind the airlock any more
+- Hideouts have a siren that wakes everyone. Stop whoever runs for it, or cut its wire first
+- Pull the breaker and the whole place goes dark, until one of them comes to see about it
+- People are made to work in there. Speak to them and they cut the alarm, put the lights out and show you where the ambushes wait
+- Guard dogs in hideouts and bunkers, and hostages who call out when you come near
+
 ## v0.371.0 (2026-12-26)
 
 - The heist on the Perihelion: after a few break-ins at the Last Call, Lucan Fairweather has a plan for the only casino in the galaxy.
