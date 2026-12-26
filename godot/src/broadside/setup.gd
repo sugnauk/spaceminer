@@ -1,9 +1,10 @@
 extends Control
-## Before a match of Broadside: who you play, with which ships, for how much.
+## Before a match of Broadside: who you play, for how much, and the ships.
 
 const People := preload("res://src/broadside/people.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const AI := preload("res://src/broadside/ai.gd")
+const Tile := preload("res://src/broadside/album_tile.gd")
 const Card := preload("res://src/broadside/card.gd")
 const Look := preload("res://src/broadside/look.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -11,7 +12,6 @@ const Style := preload("res://src/ui/ui_style.gd")
 var b                            # board.gd
 var g
 var who := "pip"
-var deck := "galactic"
 var stake := 0
 var frame: PanelContainer
 
@@ -19,10 +19,8 @@ func _init(board):
 	b = board
 	g = b.g
 	who = str(b.table.st().who)
-	deck = str(b.table.st().deck)
 	if b.host != "" and who != b.host:
 		who = b.host
-		deck = str(People.who(who).decks[0])
 	if not People.LIST.has(who):     # last played at a cup
 		who = "pip"
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -36,8 +34,6 @@ func layout():
 func pick(w: String):
 	who = w
 	stake = 0
-	if not People.who(w).decks.has(deck) and deck != "galactic":
-		deck = str(People.who(w).decks[0])
 	g.audio.play("tick", Vector2.ZERO)
 	build()
 
@@ -75,25 +71,33 @@ func build():
 	var one := VBoxContainer.new()
 	cols.add_child(one)
 	one.add_child(Look.caps(g, "WHO TO PLAY" if b.host == "" else "AT THIS TABLE", b.TINT))
-	var l1 := _list(one, w * 0.29)
+	var l1 := _list(one, w * 0.25)
 	for k in (People.LIST.keys() if b.host == "" else [b.host]):
 		var o: Dictionary = People.LIST[k]
 		l1.add_child(Look.list_row(g, str(o.name), "%s  ·  %s" % [AI.LEVELS[o.level].name, o.job], g.ui.C_DIM, b.TINT, k == who, func(): pick(k)))
 	var two := VBoxContainer.new()
 	cols.add_child(two)
-	two.add_child(Look.caps(g, "SHIP DECK, FOR BOTH OF YOU", b.TINT))
-	var l2 := _list(two, w * 0.31)
-	for k in Ships.DECKS:
-		var likes: bool = People.who(who).decks.has(k)
-		l2.add_child(Look.list_row(g, str(Ships.DECKS[k][0]), "%d ships%s" % [Ships.deck(k).size(), "  ·  likes this one" if likes else ""], g.ui.C_DIM, b.TINT, k == deck, func():
-			deck = k
-			g.audio.play("tick", Vector2.ZERO)
-			build()))
+	two.add_child(Look.caps(g, "THE SHIPS: YOU EACH TAKE ONE OF EVERY SIZE", b.TINT))
+	var sw := w * 0.38
+	var l2 := _list(two, sw)
+	var tile := floorf((sw - 22.0) / 3.0)
+	for cls in Ships.ORDER:
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 5)
+		l2.add_child(line)
+		for id in Ships.of(cls):
+			var x := Tile.new(g, Ships.card(id), b.table.album.look(id), tile, str(Ships.SIZES[cls]), true)
+			x.mouse_filter = Control.MOUSE_FILTER_PASS       # so the list scrolls under a thumb
+			x.pressed.connect(func():
+				b.album_page()
+				b.over_.card = id
+				b.over_.build())
+			line.add_child(x)
 	var three := VBoxContainer.new()
 	three.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	three.add_theme_constant_override("separation", 6)
 	cols.add_child(three)
-	var tw := w * 0.40 - 28.0
+	var tw := w * 0.37 - 28.0
 	var o: Dictionary = People.who(who)
 	three.add_child(Look.caps(g, "BROADSIDE", b.TINT, 16))
 	var row := HBoxContainer.new()
@@ -112,7 +116,6 @@ func build():
 	ab.add_child(g.ui.wrap_lbl(str(o.about), 8, g.ui.C_TEXT, tw - 60.0))
 	var ta: Array = b.table.tally(who)
 	ab.add_child(g.ui.wrap_lbl("Won %d, lost %d, drawn %d" % ta if ta != [0, 0, 0] else "You haven't played yet", 8, g.ui.C_DIM, tw - 60.0))
-	three.add_child(g.ui.wrap_lbl("%s deck. %s" % [Ships.DECKS[deck][0], Ships.DECKS[deck][1]], 8, g.ui.C_DIM, tw))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	three.add_child(gap)
@@ -128,7 +131,7 @@ func build():
 		stake = can[(can.find(stake) + 1) % can.size()]
 		g.audio.play("tick", Vector2.ZERO)
 		build(), b.TINT, "", false, can.size() < 2, "Tap to change what you both put in"))
-	three.add_child(Look.action_bar(g, "Deal", func(): b.deal(who, deck, stake), b.TINT))
+	three.add_child(Look.action_bar(g, "Deal", func(): b.deal(who, stake), b.TINT))
 	var last := HBoxContainer.new()
 	last.add_child(Look.action_bar(g, "Rules", b.rules_page, b.TINT, "", false))
 	last.add_child(Look.action_bar(g, "Leave", b.close, b.TINT, "", false))
