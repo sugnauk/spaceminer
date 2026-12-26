@@ -193,7 +193,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `content.py` (data; stories in `content_story.py` + `content_side_stories.py` + `content_act2.py` + `content_act3.py` + `content_first_hands.py`)
 - `release.py` (CI release)
 - `audio.py`
-- `sound_out.py` (engines, ship and foot guns, hits, moving parts from recordings: `sound_real.py`, `sound_ships.py`, `sound_guns.py`, `sound_special.py` (the gun houses' guns), `sound_abilities.py` (ship abilities), `sound_bosses.py` (bosses on foot), `sound_kit.py`; cuts and credits in `sound_src/`)
+- `sound_out.py` (engines, ship and foot guns, hits, moving parts from recordings: `sound_real.py`, `sound_ships.py`, `sound_guns.py`, `sound_special.py` (the gun houses' guns), `sound_abilities.py` (ship abilities), `sound_bosses.py` (bosses on foot), `sound_giants.py` (giant beasts), `sound_rest.py` (menus, loot, doors, mining, footwork, creatures), `sound_kit.py`; cuts and credits in `sound_src/`)
 - `score.py` + `score_epic.py` + `score_places.py` (music)
 - `brand*.py` (icon, loading screens, logo)
 - `posters.py` + `posters_ads.py` (painted posters in the same style, no longer hung as adverts; `posters_ads.py` has the words of `ad_signs`)
@@ -666,7 +666,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - page_kit (picture cards, stat tiles and portraits for Wristlink pages)
 - ui_style (the ice glass look, icons, gun pictures; no orange)
 - slot_grid
-- loot_reveal (a crate or body searched one find at a time: covers, timing, 3D cards)
+- loot_reveal (a crate or body searched one find at a time: covers, timing, 3D cards; crates play `case_*`, bodies `loot_*`)
 - crate_grid (cargo crates)
 - stage3d (one live 3D scene behind any page: models turned any way, in perspective, in the rectangle of any control, with a glow; shader `voxel_free.gdshader`; use it for 3D in menus)
 - inv_screen (inventory and loot screen, on stage3d)

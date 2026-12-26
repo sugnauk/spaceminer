@@ -117,7 +117,7 @@ func test_giant_table():
 		if not _model("vx_gb_hill_" + m):
 			bad.append(m)
 	for n in ["horn", "call", "roar", "snort", "step", "rise", "crash", "hurt", "groan", "death", "tree"]:
-		if not ResourceLoader.exists("res://assets/sfx/hill_%s.wav" % n):
+		if not g.audio.streams.has("hill_" + n):
 			bad.append("hill_" + n)
 	for m in ["arm_a", "arm_b", "arm_c", "arm_tip", "arm_x", "skull", "eye", "eye_x", "lid", "brow", "beak_u", "beak_l", "mantle_0", "mantle_3", "mantle_0_x", "fin", "fin_x", "floe_0", "floe_0_c", "floe_1_r", "lip", "chunk", "blot",
 			"rig", "carcass", "dome", "winch", "winch_x", "hook", "raft_2", "shard_3", "spray_4", "jet_0", "jet_5", "drop_1", "wade_2", "cloud_4"]:
@@ -128,25 +128,25 @@ func test_giant_table():
 		if not _model("vx_gb_crab_" + m):
 			bad.append("crab_" + m)
 	for n in ["burn", "groan", "step", "raise", "tell", "smash", "sweep", "snip", "scuttle", "rumble", "boom", "bomb", "splash", "dive", "wake", "surge", "spray", "grab", "click", "crash", "hurt", "tired", "crack", "roar"]:
-		if not ResourceLoader.exists("res://assets/sfx/vc_%s.wav" % n):
+		if not g.audio.streams.has("vc_" + n):
 			bad.append("vc_" + n)
 	for m in ["thigh_0", "thigh_2", "cap_1", "shank_0", "shank_2", "knot", "knot_x", "foot_1", "spear_0", "toes", "toes_f", "stump", "waist", "seg_0", "seg_2", "head", "head_x", "head_s", "head_xs",
 			"bough_0", "bough_2", "leaf_0", "leaf_3", "vine_1", "tree_0", "tree_1_c", "tree_1_r", "log", "knock", "knock_x", "hole", "wreck", "rub", "chip_3", "fly_2", "point"]:
 		if not _model("vx_gb_stilt_" + m):
 			bad.append("stilt_" + m)
 	for n in ["creak", "step", "raise", "tell", "spear", "sweep", "drop", "click", "grab", "roar", "wake", "hurt", "tired", "crack", "fell", "roots", "snap", "crash"]:
-		if not ResourceLoader.exists("res://assets/sfx/sw_%s.wav" % n):
+		if not g.audio.streams.has("sw_" + n):
 			bad.append("sw_" + n)
 	for m in ["skin", "horn", "horn_x", "jaw", "eye", "eye_x", "blade", "bust", "rod", "rod_x", "scar", "roost", "wreck", "tail_a", "tail_b", "tail_x", "spire_1", "spire_0", "spire_0_c", "spire_0_ch", "scorch_0", "scorch_2", "shard_0", "shard_3"]:
 		if not _model("vx_gb_ray_" + m):
 			bad.append(m)
 	for n in RAY_SOUNDS:
-		if not ResourceLoader.exists("res://assets/sfx/ray_%s.wav" % n):
+		if not g.audio.streams.has("ray_" + n):
 			bad.append("ray_" + n)
 	if preload("res://assets/voxel/palette.png").get_height() < 4:
 		bad.append("palette books")
 	for n in ["far", "roar", "growl", "hurt", "death", "rumble", "burst", "sand", "bite", "spit", "stone", "inhale", "gulp", "slam", "crack", "tell", "tired", "lash", "wave"]:
-		if not ResourceLoader.exists("res://assets/sfx/giant_%s.wav" % n):
+		if not g.audio.streams.has("giant_" + n):
 			bad.append("giant_" + n)
 	ok(bad.is_empty(), "every giant has its signs, baits, names, parts, models and sounds %s" % str(bad))
 

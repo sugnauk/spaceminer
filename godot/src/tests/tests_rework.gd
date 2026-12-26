@@ -1776,8 +1776,9 @@ func _wash(sv, h: Dictionary, hulk: Dictionary):
 	var hid := str(h.id)
 	var bl: Dictionary = sv.blocks(str(h.model))
 	var dt := 1.0 / 60.0
-	for k in ["wash_loop", "wash_tick", "wash_clunk", "wash_done"]:
-		ok(ResourceLoader.exists("res://assets/sfx/%s.wav" % k), "%s is there" % k)
+	ok(g.audio.loops.has("wash_loop"), "wash_loop is there")
+	for k in ["wash_tick", "wash_clunk", "wash_done"]:
+		ok(g.audio.streams.has(k), "%s is there" % k)
 	g.S.cargo.fill(0)
 	sv.strip_reset(hid)
 	g.S.player = hulk.p + Vector2(0, float(bl.h) * 0.75 + 80.0)
@@ -6806,7 +6807,7 @@ func test_audio_mix():
 	for f in DirAccess.get_files_at("res://assets/sfx/real"):
 		if f.ends_with(".ogg"):
 			real += FileAccess.get_file_as_bytes("res://assets/sfx/real/" + f).size()
-	ok(real > 0 and real < 13000000, "engines, guns, abilities, bosses and moving parts stay under 13 MB (%d KB)" % (real / 1024))
+	ok(real > 0 and real < 19000000, "the recorded sounds stay under 19 MB (%d KB)" % (real / 1024))
 	# v0.80 score: long composed tracks, themes by place, a web budget
 	var mus := 0
 	var long_ok := true
