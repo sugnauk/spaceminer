@@ -4,6 +4,7 @@ extends Button
 
 const Album := preload("res://src/broadside/album.gd")
 const Look := preload("res://src/broadside/look.gd")
+const Stock := preload("res://src/broadside/stock.gd")
 const Edition := preload("res://src/broadside/edition.gd")
 const Card := preload("res://src/broadside/card.gd")
 const Ships := preload("res://src/broadside/ships.gd")
@@ -60,28 +61,24 @@ func _process(dt: float):
 
 func _draw():
 	var r := Rect2(Vector2.ZERO, size)
-	var art := Rect2(4, HEAD, size.x - 8, size.y - HEAD * 2.0)
 	var level := Album.rarity(d)
-	var tint: Color = Look.CLASS.get(d.cls, Look.CLASS.M)
 	var foot := str(Album.RARITY[level]) if line_ == "" else line_
 	var have := ed != ""
-	var body: Color = Look.col("card").lerp(tint, 0.16) if have else Look.col("page").lightened(0.03)
-	Look.plate(self, Rect2(1, 3, size.x, size.y), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0), 0, 11)
+	var st := Stock.lying(d.cls, size, HEAD, HEAD, Vector2(0.5, 0.5), Edition.edge(ed, d, Stock.GOLD) if have else Stock.DIM, not have)
+	var art: Rect2 = st.panel
+	Look.plate(self, Rect2(1, 5, size.x, size.y), Color(0, 0, 0, 0.25), Color(0, 0, 0, 0), 0, 11)
 	if is_hovered() or has_focus():
 		Look.plate(self, r.grow(3), Color(Look.col("go"), 0.3), Color(0, 0, 0, 0), 0, 13)
-	Look.plate(self, r, body, Edition.edge(ed, d, tint.lerp(body, 0.45)) if have else Color(Look.col("calm_edge"), 0.6), 1, 10)
+	draw_texture_rect(st.tex, Rect2(Vector2.ZERO, st.size), false)
 	if not have:
 		Edition.ship(self, g, art, d, "standard", Color(0.0, 0.0, 0.0, 0.5))
 	else:
-		if ed == "standard":
-			Edition.place(self, art, d)
-		else:
+		if ed != "standard":
 			Edition.back(self, art, d, ed)
 		Edition.ship(self, g, art, d, ed)
 		Edition.over(self, g, art, d, ed, t)
-		Look.corners(self, art, body, 7.0)
 	var k := 2.0
-	Card.ink(self, Look.FACE, Vector2(8, 11.5), str(d.name), HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 9.5, Look.col("ink") if have else Look.col("dim"), k)
+	Card.ink(self, Look.FACE, Vector2(st.name, 11.5), str(d.name), HORIZONTAL_ALIGNMENT_LEFT, size.x - st.name - 4.0, 9.5, Look.col("ink") if have else Look.col("dim"), k)
 	Card.ink(self, Look.FACE, Vector2(8, size.y - 5.0), foot, HORIZONTAL_ALIGNMENT_LEFT, size.x - 12, 8.5, RARE[level] if have else Color(RARE[level], 0.6), k)
 	if pips and have and line_ == "":
 		var n: int = g.broadside.album.owned(str(d.id)).size()

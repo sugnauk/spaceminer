@@ -1,10 +1,10 @@
 extends SceneTree
 ## Dev tool: Broadside (src/broadside) in the game.
 ##   xvfb-run -a godot --path godot -s res://tools/card_shot.gd -- out.png [what] [touch]
-## what: board (a match under way), pick (cards held up), fire (a ship going down),
-## draft and answer (picking the ships), hand (changing the first one), dump, aim
-## and swap (the orders), show (the showdown), end, win, lesson, setup, fancy (your ships in special editions), ship (one card, large), rules; album,
-## editions (one ship in all ten), pack; station (the table in a great station; station:<system> for another), or
+## what: board (turn two, your first cards laid), draft (picking the ships), change
+## (discarding), raise, aim (a special move that wants a target), show (the cards turn
+## over), end, win, lesson, setup, fancy (your ships in special editions), ship (one
+## card, large), rules; album, editions (one ship in all ten), pack; station (the table in a great station; station:<system> for another), or
 ## table (the table you buy, standing in the quarters), common (the base's own
 ## game table), hull (the table aboard your ship); touch: the phone layout.
 
@@ -108,16 +108,16 @@ func _process(_dt: float) -> bool:
 			for i in range(60):
 				al.draw(["win", "pack", "job", "wreck", "place"][i % 5], [], 2.0)
 			for e in al.EDITIONS:
-				al.give("ghostrunner", e)
+				al.give("mistral", e)
 			st.fresh = st.fresh.slice(-6)
 			game.S.credits = 5000.0
 			b.dress()
 			b.album_page()
 			var p = b.over_
 			if what == "one":
-				p.card = "ghostrunner"
+				p.card = "mistral"
 			elif what == "pack":
-				p.got = [al.give("cantor", "legendary"), al.give("dragline", "blueprint"), al.give("rust.gunship", "scarred")]
+				p.got = [al.give("aurelia", "legendary"), al.give("culverin", "blueprint"), al.give("pirate.grapnel", "scarred")]
 			elif what == "looks":
 				p.by = "looks"
 			elif what == "maker":
@@ -135,94 +135,77 @@ func _process(_dt: float) -> bool:
 				gr.add_theme_constant_override("v_separation", 14)
 				p.frame.add_child(gr)
 				var w: float = (p.frame.size.x - 80.0) / 5.0
-				var ids := ["ghostrunner", "vharr.cruiser", "rust.frigate", "cantor", "talon", "concord.fighter", "dragline", "seeker", "samara", "titan.vharr"]
+				var ids: Array = load("res://src/broadside/ships.gd").ids()
 				var i := 0
 				for e in al.EDITIONS:
 					gr.add_child(T.new(game, load("res://src/broadside/ships.gd").card(ids[i]), e, w, str(al.EDITIONS[e][0])))
 					i += 1
 		elif what != "setup":
-			if what == "fancy":
-				game.broadside.st().merge({"felt": 1, "back": 5}, true)
 			if what == "fancy":              # your ships in special editions
+				game.broadside.st().merge({"felt": 1, "back": 5}, true)
 				for x in load("res://src/broadside/ships.gd").ids():
 					game.broadside.album.give(x, game.broadside.album.EDITIONS.keys()[1 + hash(x) % 9])
 			b.dress()
 			game.S.credits = 5000.0
-			b.deal("sable", "galactic", 100, 21)
-			b.wait = 0.0
-			var want: int = {"show": 99, "end": 99, "early": 12, "draft": 0, "answer": 0, "hand": 8}.get(what, 21)
-			while not b.m.over and (b.m.log.size() < want or b.m.turn != 0 or (what == "answer" and b.draft.foe() == null) or (what == "aim" and not b.m.shots(0).any(func(q): return q.card >= 0))):
+			b.deal("sable", 100, 21)
+			var stop := func() -> bool:      # play on to the moment asked for
+				match what:
+					"draft": return true
+					"change": return b.m.phase == "first" and b.m.turn == 0
+					"raise", "show", "aim", "ship": return b.m.round_ == 2 and b.m.phase == "raise" and b.m.turn == 0
+					"end", "win": return b.m.over
+				return b.m.round_ == 2 and b.m.phase == "second" and b.m.turn == 0 and b.m.changed
+			while not stop.call():
 				ai.think(b.m.view(b.m.turn), "veteran")
+				ai.step(10000000)
 				b.go(ai.best)
-			for p in range(2):
-				for v in b.views[p]:
-					v.sunk_t = -1.0
+				b.shows = []
+				if b.m.over:
+					break
 			b.bolts = []
 			b.pops = []
 			b.wait = 0.0
 			b.place(true)
+			b._words()
 	if frame >= 90 and what.begins_with("station"):      # the lift walks you out meanwhile
 		node.player.p = node.court.cards_at + Vector2(6, 26)
 		node.player.face = -PI * 0.5
 		node.cam = node.player.p
-	if frame == 90 and what in ["pick", "ship", "rules", "dump", "end", "win", "answer", "swap", "aim"]:
+	if frame == 90:
 		var b = node.modal
 		match what:
-			"pick": b.tap(b.m.plays(0).back().cards[0])
-			"answer":                    # a ship held up against theirs
-				for i in range(b.m.pool.size()):
-					if b.m.pool[i] != "" and b.Rules.hunts(b.draft.views[i].s, b.draft.foe()):
-						b.draft.tap(i)
+			"change":
+				for i in [0, 2, 3]:
+					b.tap(b.hand_order(0)[i])
+			"board", "fancy":
+				b.put(b.m.live()[0], b.hand_order(0)[2])
+				b.tap(b.hand_order(0)[1])
+			"aim":
+				for i in b.m.live():
+					if b.m.can_move(0, i) and b.m.aims(0, i).size() > 0:
+						b.special(i)
 						break
-				if b.draft.chosen < 0:
-					b.draft.tap(4)
-			"ship": b.inspect(b.views[0][1])
+			"ship": b.tap_ship(b.views[0][b.m.live()[0]])
 			"rules": b.rules_page()
-			"dump":
-				b.order("dump")
-				b.tap(b.m.hands[0][0])
-				b.tap(b.m.hands[0][3])
-			"swap":
-				b.m.swaps = [2, 2]
-				b.order("swap")
-				b.tap_ship(b.views[0][b.m.switches(0)[0].ship])
-			"aim": b.shoot(b.m.shots(0).filter(func(q): return q.card >= 0)[0].ship)
 			"win":                       # what the end looks like when you win
-				b.table.prize = [b.table.album.give("ghostrunner", "signed"), b.table.album.give("culverin", "foil")]
+				b.ended = true
+				b.table.prize = [b.table.album.give("mistral", "signed"), b.table.album.give("culverin", "foil")]
 				b.paid = 200
 				b.end_page(0)
-			"end":
-				b._start_show()
-				b.fast = 2.5
-				b.skip()
-	if frame == 100 and what == "fire":     # play on to a broadside, and stop in it
-		var b = node.modal
-		var AI = load("res://src/broadside/ai.gd")
-		var ai = AI.new()
-		ai.rng.seed = 5
-		while not b.m.over:
-			ai.think(b.m.view(b.m.turn), "veteran")
-			b.wait = 0.0
-			for i in range(60):
-				b._process(0.03)
-				b.thinking = true
-				b.wait = 0.0
-			b.bolts = []
-			b.pops = []
-			var p: int = b.m.turn
-			b.go(ai.best)
-			if p == 0 and b.m.told.any(func(e): return e[0] == "fire" and e[3] == -1):
-				break
-		for i in range(17):
-			b._process(0.03)
-		b.set_process(false)
 	if frame == 100 and what == "show":
 		var b = node.modal
-		b._start_show()
+		b.go({"k": "raise", "ship": b.m.live()[1]})
 		b.set_process(false)
+		var AI = load("res://src/broadside/ai.gd")
+		var ai = AI.new()
+		while b.m.phase != "done":
+			ai.think(b.m.view(b.m.turn))
+			b.go(ai.best)
+		b.pops = []
+		b.wait = 0.0
 		for i in range(400):
 			b._process(0.03)
-			if b.show_i >= 0 and b.show_t > 0.72:
+			if b.shows.size() < 4 and b.show_t > 1.05:
 				break
 	if frame < 135:
 		return false
