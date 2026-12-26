@@ -3,8 +3,8 @@ extends RefCounted
 ## only a small hull gets into. Reached as g.deep. You are still flying: the
 ## same guns, missiles, abilities and shields, but the place is far off the
 ## chart (AT) and nothing else runs while you are in it (game.gd sim_step
-## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd, corona.gd, graves.gd, wound.gd),
-## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd, nautilus.gd, sun_moth.gd, ship_eater.gd, moon_drinker.gd) with step(), shot(), draw(),
+## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd, corona.gd, graves.gd, wound.gd, haze.gd),
+## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd, nautilus.gd, sun_moth.gd, ship_eater.gd, moon_drinker.gd, chain.gd) with step(), shot(), draw(),
 ## bot() and the rest that moon_worm.gd lists.
 ##
 ## Nothing here costs you your ship: you get TRIES, the beast keeps its wounds
@@ -20,6 +20,7 @@ const Verge := preload("res://src/galaxy/deep/verge.gd")
 const Corona := preload("res://src/galaxy/deep/corona.gd")
 const Graves := preload("res://src/galaxy/deep/graves.gd")
 const Wound := preload("res://src/galaxy/deep/wound.gd")
+const Haze := preload("res://src/galaxy/deep/haze.gd")
 const Shoal := preload("res://src/galaxy/deep/shoal.gd")
 const Scorch := preload("res://src/art/scorch.gd")
 const PLACES := {
@@ -31,6 +32,7 @@ const PLACES := {
 	"sun": {"name": "Sunwing", "rock": "sun", "place": Corona, "beast": preload("res://src/galaxy/deep/sun_moth.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 	"grave": {"name": "Ship eater", "rock": "grave", "place": Graves, "beast": preload("res://src/galaxy/deep/ship_eater.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 	"wound": {"name": "Moon drinker", "rock": "wound", "place": Wound, "beast": preload("res://src/galaxy/deep/moon_drinker.gd"), "start": Vector2(0, 430), "face": -PI / 2},
+	"chain": {"name": "The Chain", "rock": "chain", "place": Haze, "beast": preload("res://src/galaxy/deep/chain.gd"), "start": Vector2(0, 160), "face": -PI / 2},
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3
@@ -61,7 +63,7 @@ var fade := 0.0
 var then := Callable()            # once it is dark
 var clock := 0.0
 var door := Vector2.ZERO          # where you were outside
-var on_end := Callable()          # on_end.call("won" / "beaten" / "left")
+var on_end := Callable()          # on_end.call("won" / "beaten" / "left", or "calm": the Chain let you go)
 var over := ""
 var over_t := 0.0
 var scrape_t := 0.0
@@ -142,7 +144,7 @@ func _go_in(what: String, o: Dictionary):
 	_heal()
 	w = pl.beast.new(self)
 	shoal = Shoal.new(self, what)
-	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4"), "storm": Color("#a8c4d4"), "hole": Color("#d8b48c"), "sun": Color("#e0a070"), "grave": Color("#8fa4c4"), "wound": Color("#a59a94")}.get(what, Color("#b0b0c0")))
+	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4"), "storm": Color("#a8c4d4"), "hole": Color("#d8b48c"), "sun": Color("#e0a070"), "grave": Color("#8fa4c4"), "wound": Color("#a59a94"), "chain": Color("#b8a0e0")}.get(what, Color("#b0b0c0")))
 	after.thin = true
 	_arm()
 	if g.vworld != null and not g.smoke:

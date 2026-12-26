@@ -61,6 +61,7 @@ const FIXERS := ["Anselm Drury", "Celia Marsh-Ko", "Dorian Pike", "Halvard Crane
 const Tiers := preload("res://src/careers/tiers.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
+const Weather := preload("res://src/planets/weather.gd")
 const PAY_TIER := [0, 0, 1, 2, 3, 4]
 const MINUTES := [0.0, 6.0, 8.0, 10.0, 13.0, 18.0]
 const MAX_PAY := 400000.0       # top of the late-game band (issue #91)
@@ -108,6 +109,8 @@ const FIELD_FOES := {"settle": ["husk", "bandit", "husk", "rust", "wrecker"], "c
 const FIELD_WHO := {"wrecker": "the Wreckers", "husk": "Vharr", "bandit": "pirates", "rust": "Clan outcasts", "guard": "a company"}
 const EVAC_ODDS := 0.3
 const BASE_NIGHT := 0.6          # share of base assaults that go in after dark
+const BASE_DAWN := 0.5           # ... of the others, at first light
+const BASE_STORM := 0.25         # ... of all of them, in a storm where the world has any
 const VILLAGES := ["Larkwell", "Tilly's Rest", "Fennel Cross", "Three Kettles", "Candlemere", "Low Harbour", "Osk's Landing", "Second Orchard"]
 const GORGES := ["Rattle Cut", "Saddler's Gorge", "The Narrow Mile", "Fiddler's Pass", "Copperback Cut", "Whistling Gap"]
 const BASES := ["Fort Harrow", "Bastion Nine", "Blackgate", "The Anvil", "Coldiron Keep", "Fort Sallow", "Highwatch", "Redoubt Sixteen"]
@@ -549,13 +552,28 @@ func field_offer(si: int, salt: int, force := "", illegal := false) -> Dictionar
 		m.sv = str(kinds.keys()[r.randi() % kinds.size()])
 		var who := str(FIELD_WHO[foe])
 		m.desc = str(kinds[m.sv]) % [place, g.sites.body_name(site), who if ty == "assault" else who.left(1).to_upper() + who.substr(1)]
-		if ty == "assault" and r.randf() < BASE_NIGHT:
-			m.night = true
+		if ty == "assault":
+			if r.randf() < BASE_NIGHT:
+				m.night = true
+			_base_hour(m)
 	else:
 		m.desc = str(FIELD_DESC[card]) % [place, g.sites.body_name(site), "The company" if illegal else str(FIELD_WHO[foe])]
 	rng = was
 	extras(m)
 	return m
+
+## When you come down on a base: by night, at first light or in the evening
+## (planets/base_life.gd: what they are all doing then), some of it in a storm.
+## Its own dice, so the board rolls as it did.
+func _base_hour(m: Dictionary):
+	var r := RandomNumberGenerator.new()
+	r.seed = int(m.seed) ^ 0xda77
+	if not m.get("night", false) and r.randf() < BASE_DAWN:
+		m.dawn = true
+	if r.randf() < BASE_STORM and Weather.kind_of(g.sites.site(str(m.site_key))) != "":
+		m.storm = true
+	var when := "You land after dark, with half of them asleep." if m.get("night", false) else "You land at first light, as the watch changes." if m.has("dawn") else "You land in the evening, with most of them off duty."
+	m.desc = str(m.desc) + " " + when + (" There's a storm over it: they'll see little, and so will you." if m.has("storm") else "")
 
 ## The rooftops and the big places in space have two maps each: which one this
 ## contract gets (not off the last bit of its seed, which mirrors the map).

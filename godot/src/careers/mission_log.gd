@@ -31,7 +31,7 @@ const TYPES := {
 	"surface:assault": "Break the base", "surface:icebreak": "Prison breakout", "surface:fallen": "The fallen ship",
 	"merc:escort": "Freighter escort", "merc:bounty": "Outlaw bounty", "merc:runner": "Runner raid", "merc:heist": "Heist",
 	"cargo:plain": "Cargo run", "cargo:rush": "Rush cargo", "cargo:fragile": "Fragile cargo", "cargo:ambush": "Cargo into an ambush",
-	"cargo:hidden": "Hidden contraband", "cargo:blockade": "Blockade cargo", "cargo:smuggle": "Smuggling run",
+	"cargo:hidden": "Hidden contraband", "cargo:blockade": "Blockade cargo", "cargo:smuggle": "Smuggling run", "cargo:drop": "Mid-space drop-off",
 	"cargo:hot": "Unstable ore", "cargo:live": "Live animals", "cargo:core": "Reactor cores",
 }
 
