@@ -12,6 +12,7 @@ seat                            bone fingers over a bed: where they take your bl
 musk, musk_dry                  a scent gland, full and wrung out
 skin(_v2)                       a shed Vharr skin, standing empty
 vat                             a growth vat with somebody your shape in it
+double, _w0.._w3, _s0, _s1, _p0, _p1      what they grew from your blood: standing, running, its claw back and across, beating on a door
 strand(_v2), strand_end         a tendon that holds a ship down, and one burnt through
 """
 import random
@@ -336,12 +337,106 @@ also("strand", strand, 2)
 MODELS["vx_vl_strand_end"] = lambda: strand(2)
 
 
+def double(pose):
+    """You, as far as they got: a person's height, stance and stride in Vharr
+    shell. Its left side is finished, helmet and all; the right is still wet
+    and ends in a claw. Faces +x."""
+    from vharr_foot import BONE, EDGE, FLESH, SHELL, TIP, groom, model, plate, ring, rings, stride
+    m = model(54, 40, 40)
+    X, Y, Z = m._grid()
+    run = pose[:2] == "_w"
+    lx = {"": 1.0, "_s0": 0.4, "_s1": 4.6, "_p0": 2.4, "_p1": 4.4}.get(pose, 4.0)      # how far it leans in
+    for sd in (-1, 1):                                           # a person's legs, knees forward
+        dx, up = stride(pose, 0.0 if sd > 0 else 0.5)
+        if not run:
+            dx = 0.75 * sd if pose else 0.25 * sd
+        hip, foot = (0.0, sd * 2.5, 14.6), (dx * 6.4, sd * 2.9, 1.0 + up * 4.4)
+        knee = ((hip[0] + foot[0]) / 2 + 1.5 + up * 2.8, sd * 3.0, 7.9 + up * 2.2)
+        wet = sd < 0
+        m.bar(hip, knee, 2.3, FLESH, r2=1.8)
+        m.bar(knee, foot, 1.6, FLESH if wet else SHELL, r2=1.25)
+        plate(m, ((hip[0] + knee[0]) / 2 + 0.3, sd * 3.0, (hip[2] + knee[2]) / 2), (2.7, 2.5, 4.0), (0.8, sd * 0.6, 0.1), 0.0 if not wet else 0.3)
+        m.dot(knee[0] + 0.8, knee[1], knee[2], BONE if wet else EDGE, 1.35)
+        m.bar((foot[0] - 1.3, foot[1], foot[2]), (foot[0] + 2.7, foot[1], foot[2] - 0.2), 1.35, SHELL, r2=1.05)
+        if wet:
+            for k in (-1, 0, 1):
+                m.bar((foot[0] + 2.4, foot[1] + k, foot[2] - 0.2), (foot[0] + 4.4, foot[1] + k * 1.6, max(0.5, foot[2] - 0.5)), 0.55, BONE, r2=0.3)
+    c = (lx * 0.55, 0, 21.6)                                     # chest
+    rings(m, (lx * 0.2, 0, 16.6), (2.9, 3.5, 3.6), 0, 1.5)
+    m.ellipsoid(c, (3.7, 5.0, 4.6), FLESH)
+    plate(m, (c[0] + 0.2, 0, c[2]), (4.3, 5.5, 4.8), (1, 0.45, 0.1), 0.12)
+    plate(m, (c[0] - 0.3, 0, c[2] + 0.3), (4.5, 5.6, 5.0), (-1, 0.4, 0.3), 0.1)
+    raw = (Y < -0.6) & (m.g == M[FLESH]) & (X > c[0]) & (Z > 17.6) & (Z < 25)
+    m.fill(raw & (np.mod(Z - np.abs(Y) * 0.4, 1.9) < 0.7), BONE)                                 # ribs, the right side
+    m.fill((np.abs(Y - 0.6 * np.sin(Z * 0.7)) < 0.45) & (m.g > 0) & (X > c[0] + 2) & (Z > 16) & (Z < 25), "neon_red")
+    for k in range(4):                                           # the cord it hung from, torn off, down its back
+        z = 24.4 - k * 2.3
+        m.bar((c[0] - 3.6, -0.8, z), (c[0] - 6.0 + k * 0.4, -1.4, z + 1.7), 0.8, BONE, r2=0.35)
+    m.bar((c[0] - 3.0, 1.2, 25.0), (c[0] - 7.0, 2.2, 19.0), 0.9, FLESH, r2=0.7)
+    m.bar((c[0] - 7.0, 2.2, 19.0), (c[0] - 8.6, 2.0, 13.4), 0.7, EDGE, r2=0.3)
+    # the left arm is yours, down to the glove
+    s = (c[0], 5.6, 24.4)
+    a = stride(pose, 0.5)[0] if run else 0.0
+    e, h = {"_s0": ((3.4, 8.0, 21.0), (8.0, 6.4, 22.4)), "_s1": ((1.0, 8.4, 20.0), (-1.6, 9.0, 15.4)),
+            "_p0": ((4.4, 7.4, 26.0), (7.4, 5.4, 31.6)), "_p1": ((8.6, 6.8, 24.6), (13.6, 4.6, 25.4))}.get(pose, ((c[0] + a * 3.4 - 0.5, 7.6, 19.4), (c[0] + a * 6.8 + 1.6, 7.0, 15.2 + abs(a) * 2.4)))
+    m.bar(s, e, 1.7, FLESH, r2=1.4)
+    m.bar(e, h, 1.55, SHELL, r2=1.3)
+    plate(m, (s[0], s[1] + 0.3, s[2] + 0.3), (2.8, 2.6, 2.6), (0, 0.6, 0.8), -0.1)
+    m.dot(*h, SHELL, 1.7)
+    m.dot(h[0] + 0.7, h[1], h[2] - 0.4, EDGE, 1.2)
+    # the right one isn't: bare red to the elbow, then too long, and all blade
+    s = (c[0], -5.4, 24.2)
+    a = -a
+    e, w, t = {"_s0": ((-3.0, -9.4, 27.0), (-1.0, -12.4, 33.4), (8.4, -14.4, 36.4)), "_s1": ((6.4, -8.4, 23.4), (13.6, -5.0, 20.6), (22.6, 3.4, 16.4)),
+               "_p0": ((3.4, -8.2, 27.4), (6.0, -7.0, 34.0), (13.6, -4.4, 37.0)), "_p1": ((8.4, -7.6, 25.6), (14.8, -5.0, 27.0), (22.4, -2.4, 23.0))}.get(pose,
+               ((c[0] - 1.6 + a * 3.0, -8.2, 19.0), (c[0] + 1.6 + a * 5.6, -9.4, 12.6 + abs(a) * 2.0), (c[0] + 9.6 + a * 5.0, -8.6, 6.4 + abs(a) * 3.0)))
+    m.bar(s, e, 1.9, FLESH, r2=1.5)
+    m.bar(e, w, 1.7, FLESH, r2=1.9)
+    m.bar([p * 0.7 + q * 0.3 for p, q in zip(e, w)], w, 1.8, SHELL, r2=2.0)
+    m.dot(*s, EDGE, 2.1)
+    m.bar(e, (e[0] - 2.6, e[1] - 0.8, e[2] + 0.8), 0.8, BONE, r2=0.3)
+    mid = [(p + q) / 2 for p, q in zip(w, t)]
+    for k, off in ((0, (0, 0, 0)), (1, (-2.2, 2.2, 0.6)), (2, (-2.6, -2.2, 0.4))):
+        q1, q2 = [mid[i] + off[i] * 0.8 for i in range(3)], [t[i] + off[i] for i in range(3)]
+        m.bar(w, (q1[0], q1[1], q1[2] + 1.6), 1.15 - 0.2 * bool(k), BONE, r2=0.95 - 0.2 * bool(k))
+        m.bar((q1[0], q1[1], q1[2] + 1.6), q2, 0.9 - 0.15 * bool(k), TIP, r2=0.3)
+    # the head: a helmet, copied by something that had only seen it from outside
+    hx, hz = c[0] + 0.6 + lx * 0.3, 30.4
+    m.bar((c[0], 0, 25.6), (hx, 0, hz - 2.6), 1.9, FLESH)
+    m.ellipsoid((hx, 0, hz), (3.8, 3.5, 3.9), SHELL)
+    m.fill(((X - hx) / 3.9) ** 2 + (Y / 3.6) ** 2 + ((Z - hz) / 4.0) ** 2 < 1, SHELL)
+    hd = (((X - hx) / 4.1) ** 2 + (Y / 3.7) ** 2 + ((Z - hz) / 4.2) ** 2 < 1)
+    crack = Y < -0.7 + 0.8 * np.sin(Z * 1.4)
+    vis = hd & (X > hx + 1.2) & (np.abs(Z - hz - 0.2) < 1.5)
+    m.fill(vis, "umbra_black")
+    m.fill(hd & (X > hx + 0.8) & (np.abs(np.abs(Z - hz - 0.2) - 1.75) < 0.3) & ~crack, EDGE)
+    m.fill(hd & crack & (X > hx - 1.0) & ~vis, FLESH)            # the shell never closed on this side
+    m.fill(hd & (np.abs(Y + 0.7 - 0.8 * np.sin(Z * 1.4)) < 0.35) & (X > hx - 2), BONE)
+    for y, z, r in ((1.5, 0.3, 0.75), (-1.5, 0.3, 0.75), (-2.5, 1.3, 0.45), (-2.4, -0.8, 0.45)):
+        m.dot(hx + 3.35 - 0.25 * abs(y), y, hz + z, "neon_red", r)
+    for sd in (-1, 1):                                           # and the jaw under it is their own
+        o = 1.4 if pose in ("_s1", "_p1") else 0.3
+        m.bar((hx + 1.8, sd * 1.6, hz - 2.8), (hx + 4.0, sd * (1.5 + o), hz - 4.2), 0.7, BONE, r2=0.5)
+        m.bar((hx + 4.0, sd * (1.5 + o), hz - 4.2), (hx + 5.2, sd * 0.5, hz - 5.6), 0.5, TIP, r2=0.3)
+    ring(m, (hx, 0, hz - 3.4), 2.7, "z", 0.8, EDGE)
+    m = groom(m, 23)
+    m.book = None
+    m.soft = False
+    m.extra["true_shade"] = True
+    return m
+
+
+for _p in ("", "_w0", "_w1", "_w2", "_w3", "_s0", "_s1", "_p0", "_p1"):
+    MODELS["vx_vl_double" + _p] = lambda p=_p: double(p)
+
+
 def main():
     want = [a for a in sys.argv[1:] if not a.startswith("--")]
     for n, fn in MODELS.items():
         if not want or any(n.startswith("vx_vl_" + w) for w in want):
             m = fn()
-            m.book = "nest"
+            if not n.startswith("vx_vl_double"):
+                m.book = "nest"
             m.export(n, blend=False, preview="--fast" not in sys.argv)
             print("built", n)
 
