@@ -110,6 +110,8 @@ func _room(f: int, p: Vector2, size: Vector2) -> bool:
 ## On a deck with trams: off the rails and platforms, and out from under the
 ## landmarks (a dish reaches far over the floor you can walk on).
 func _clear_deck(p: Vector2, size: Vector2) -> bool:
+	if not s.plan.has("marks"):      # the tube: no room for it there
+		return false
 	for tr in s.trams:
 		for k in range(tr.pts.size() - 1):
 			if Geometry2D.get_closest_point_to_segment(p, tr.pts[k], tr.pts[k + 1]).distance_to(p) < size.length() * 0.5 + 100.0:

@@ -2,6 +2,13 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.365.0 (2026-12-26)
+
+- Old arcade machines stand in a few stations and cities. Walk up and play, for free: Swarm Watch, Loose Rock, Bulkhead and Long Haul
+- Each machine keeps its own list of best scores. Beat the locals to top it
+- A few places have a pool table: eight-ball against whoever is standing there, with touch, mouse or keys
+- Fixed a hidden error each time you went down to the tube
+
 ## v0.364.0 (2026-12-26)
 
 - People do more with their time. In cities and on stations somebody plays a lute to a small crowd that claps along, friends play cards or take each other's picture, painters work at an easel, others do slow exercises in the morning, and repair crews have the floor open. Outposts have music in the day and evening, cards and repairs.

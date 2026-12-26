@@ -34,6 +34,7 @@ const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
 const SmallFinds := preload("res://src/art/small_finds.gd")
+const Spots := preload("res://src/arcade/spots.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
@@ -382,6 +383,14 @@ func _small_finds():
 	small = SmallFinds.seat(g, str(site.get("key", "")), map.lamps, free, str(site.get("faction", "")) == "vharr")
 	for a in small:
 		solids.append(SmallFinds.solid(a))
+	if Spots.AT.has(str(site.get("key", ""))):
+		games = Spots.new(g, str(site.key))
+		var by: Array = map.lamps.duplicate()
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(games.place)
+		var c: Vector2 = by[r.randi() % by.size()]
+		by.sort_custom(func(a, b): return a.distance_squared_to(c) < b.distance_squared_to(c))
+		solids.append_array(games.seat(by, free))
 
 ## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
 ## near, away as you walk off, and up before she lifts.
@@ -1430,6 +1439,7 @@ func site_lift(p: Vector2) -> float:
 ## A boss's ground gets darker as they do away with the light.
 var dusk_k := 1.0
 var small: Array = []            # small finds (art/small_finds.gd)
+var games: Spots                 # old machines and pool tables (arcade/spots.gd), or null
 func _dusk(dt: float):
 	var k: float = duel.b.dusk() if duel.b != null and (duel.box as Rect2).grow(T * 4.0).has_point(player.p) else 1.0
 	if absf(k - dusk_k) < 0.002:
@@ -2134,6 +2144,11 @@ func update_near():
 		near = {"kind": "sf_fetch", "at": objective.p}
 		prompt = g.controls.prompt("interact") + " Take %s" % str(contract.item.name)
 		return
+	if games != null and not games.near(p).is_empty():
+		var m: Dictionary = games.near(p)
+		near = {"kind": "machine", "m": m, "at": m.p}
+		prompt = g.controls.prompt("interact") + " Play %s" % g.arcade.title(m.kind)
+		return
 	for st in stands:
 		if p.distance_to(st.p + Vector2(0, 10)) < STAND_R:
 			var si := stand_info(st)
@@ -2219,6 +2234,8 @@ func interact():
 	match str(near.kind):
 		"giant":
 			giant.use(near)
+		"machine":
+			games.open(self, near.m)
 		"street":
 			street.use(near)
 		"dealer":
@@ -2481,6 +2498,8 @@ func draw_room(v):
 		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
 			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
 	SmallFinds.draw(v, small, view_rect, ground_lift)
+	if games != null:
+		games.draw(v, view_rect, ground_lift, 0.0 if still else t)
 	for a in map.get("wonders", []):
 		if Wonders.seen(a, view_rect):
 			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)

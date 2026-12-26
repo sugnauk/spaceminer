@@ -10,7 +10,7 @@ extends SceneTree
 ## model or banner is called that (is_mural_ivy, is_shrine), wo_KIND a wonder
 ## (wo_orrery: art/wonders.gd; wo_ its first; PLACE,PLACE goes through several), sf_KIND a small find (art/small_finds.gd; BACK=5 in
 ## the environment is your fifth visit), ad0 or ad1 for a hung keepsake banner, or
-## x:y in tiles; add @0.5 to look from
+## ar_KIND an old machine or pool table (ar_swarm, ar_pool: arcade/spots.gd), x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
 ## At an outpost do_ACT_N is the Nth of those busy with that (dig, hammer, tend, reach, type,
 ## goods, drop, rest, door, guard: planets/town_day.gd), and #20 at the very end of a stop sets the clock to 20:00.
@@ -215,6 +215,11 @@ func _process(_dt: float) -> bool:
 
 ## [floor, the shop's floor] for a stop, or [] if there is none here.
 func spot(room, s: String) -> Array:
+	if s.begins_with("ar_"):          # an old machine or a pool table (arcade/spots.gd)
+		for a in room.games.list if room.games != null else []:
+			if a.kind == s.trim_prefix("ar_"):
+				return [0, Rect2(a.p + (Vector2(-18, 34) if a.kind == "pool" else Vector2(34, 0) if a.kind == "haul" else Vector2(26, 14)), Vector2.ZERO)]
+		return []
 	if s.begins_with("do_"):
 		var l: Array = room.npcs.filter(func(n): return n.has("rt") and str(n.rt.act) == s.get_slice("_", 1) and str(n.rt.at) != "home")
 		print("%s: %d people, %s" % [s, l.size(), room.npcs.filter(func(n): return n.has("rt")).map(func(n): return n.rt.act)])

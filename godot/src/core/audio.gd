@@ -77,6 +77,9 @@ var ship                       # ShipSound
 # assets/sfx/real, how many takes (0: one file, no number), dB on top of what the
 # caller asks]. Takes play in turn, so a burst never stutters on one sample.
 const REAL := {
+	# the old machines (tools/sound_arcade.py)
+	"ar_coin": ["ar_coin", 0, -9.0], "ar_shot": ["ar_shot", 0, -15.0], "ar_pop": ["ar_pop", 0, -12.0], "ar_big": ["ar_big", 0, -9.0], "ar_chip": ["ar_chip", 0, -20.0], "ar_hit": ["ar_hit", 0, -8.0], "ar_dive": ["ar_dive", 0, -17.0], "ar_mother": ["ar_mother", 0, -16.0], "ar_step0": ["ar_step0", 0, -11.0], "ar_step1": ["ar_step1", 0, -11.0], "ar_step2": ["ar_step2", 0, -11.0], "ar_step3": ["ar_step3", 0, -11.0], "ar_wave": ["ar_wave", 0, -11.0], "ar_over": ["ar_over", 0, -9.0], "ar_crack": ["ar_crack", 0, -10.0], "ar_pick": ["ar_pick", 0, -12.0], "ar_unload": ["ar_unload", 0, -10.0], "ar_bat": ["ar_bat", 0, -13.0], "ar_plate": ["ar_plate", 0, -13.0], "ar_clank": ["ar_clank", 0, -15.0], "pl_cue": ["pl_cue", 0, -8.0], "pl_ball": ["pl_ball", 0, -7.0], "pl_rail": ["pl_rail", 0, -8.0], "pl_pot": ["pl_pot", 0, -6.0],
+	"ar_best": ["ar_best", 0, -8.0],
 	"sw_laser": ["ship_laser", 3, -2.0], "sw_laser_heavy": ["ship_laser_heavy", 3, -2.0], "sw_enemy": ["ship_enemy", 3, 0.0],
 	"sw_cannon": ["ship_cannon", 3, -2.0], "sw_capital": ["ship_cannon_heavy", 2, -7.0], "sw_scatter": ["ship_scatter", 2, -2.0],
 	"sw_rail": ["ship_rail", 2, -2.0], "sw_rail_charge": ["ship_rail_charge", 0, -11.0], "sw_distort": ["ship_distort", 3, -2.0], "sw_missile": ["ship_missile", 0, -8.0],
