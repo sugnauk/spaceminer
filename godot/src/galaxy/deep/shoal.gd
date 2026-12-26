@@ -91,7 +91,7 @@ func risk(q: Vector2) -> float:
 func _sun(w, q: Vector2) -> float:
 	var k: float = (1.0 - w.h.shade_at(q)) * (2.0 if w.move == "flare" else 0.5)
 	k += clampf((q.y - 560.0) / 60.0, 0.0, 2.0) + clampf((absf(q.x) - 860.0) / 60.0, 0.0, 2.0) + clampf((-130.0 - q.y) / 60.0, 0.0, 2.0)
-	if not w.hid and w.move != "flare":
+	if w.move != "flare":
 		k += _round(q, w.q, 130.0)
 	for c in w.clouds:
 		k += _round(q, c.at, float(c.r))
@@ -100,7 +100,7 @@ func _sun(w, q: Vector2) -> float:
 		k += _line(q, from, from + (b.dir as Vector2) * 1400.0, 40.0)
 	for s in w.scales:
 		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.6, 20.0)
-	if w.move == "dive" and int(w.ms) == 0 or w.move == "dark" and int(w.ms) == 1:      # it will fall at you
+	if w.move == "dive" and int(w.ms) == 0 or w.move == "glare" and int(w.ms) == 2:      # it will fall at you
 		k += _line(q, w.q, w.me() + (w.me() - w.q), 80.0)
 	return k
 

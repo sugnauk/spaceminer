@@ -45,8 +45,8 @@ const SCALE_V := 400.0
 const PHASE_WARN := 0.10
 const SEQS := [
 	[["stare", "gust", "flare"], ["dive", "dust", "flare"], ["gust", "clap", "flare"], ["dust", "stare", "flare"]],
-	[["dark", "stare", "flare"], ["dive", "gust", "flare"], ["dust", "clap", "dive", "flare"], ["stare", "dark", "flare"]],
-	[["dark", "clap", "flare"], ["dive", "stare", "flare"], ["gust", "dust", "dive", "flare"], ["clap", "dark", "flare"]],
+	[["glare", "stare", "flare"], ["dive", "gust", "flare"], ["dust", "clap", "dive", "flare"], ["stare", "glare", "flare"]],
+	[["glare", "clap", "flare"], ["dive", "stare", "flare"], ["gust", "dust", "dive", "flare"], ["clap", "glare", "flare"]],
 ]
 const HINTS := {
 	"stare": "Every eye it opens burns a line. Keep moving, or dash across",
@@ -55,7 +55,7 @@ const HINTS := {
 	"dust": "The dust it sheds takes fire. Don't stay in it",
 	"clap": "Its wings go up: get away before they come down",
 	"flare": "The star is about to flare. Get behind something",
-	"dark": "It has put itself before the star. Watch for its eyes",
+	"glare": "It has gone up before the star. Watch where its shadow falls: it comes down there",
 	"bask": "It turns its wings to the light: shoot the eyes",
 }
 ## Said as you go in again.
@@ -123,7 +123,8 @@ var recoil := Vector2.ZERO        # a blow shows in where it is drawn, not in wh
 var recoil_v := Vector2.ZERO
 var bend := Vector2.ZERO
 var size := BIG
-var hid := false                  # it is dark: only its eyes show
+var glare := 0.0                  # the star behind it so bright that it is only a shape
+var glare_to := 0.0
 var close := 0.0                  # the way in, 0..1
 var lane: Array = []              # a strip about to be hit: [from, to, 0..1]
 var marks: Array = []             # {p, r, t, of}: a round about to be hit
@@ -314,6 +315,9 @@ func _drift(dt: float):
 	amp = lerpf(amp, amp_to, minf(1.0, dt * 5.0))
 	tilt = lerpf(tilt, tilt_to, minf(1.0, dt * 3.0))
 	wide = lerpf(wide, 1.0 if open_t > 0.0 else wide_to, minf(1.0, dt * 7.0))
+	glare = move_toward(glare, glare_to, dt * 1.6)
+	var bright_ := 0.4 * p + 0.8 * glare if stage in ["fight", "dying"] else 0.0
+	h.glow = move_toward(h.glow, bright_, dt * 0.9)                 # each stage lost, the star burns brighter
 	alert = lerpf(alert, 1.0 if move != "" and ms == 0 else 0.0, minf(1.0, dt * 4.0))
 	var lag := (qv / 500.0).rotated(-a)
 	bend = bend.lerp(Vector2(clampf(lag.y + angle_difference(was, a) / maxf(dt, 0.001) * 0.25, -1, 1), clampf(-lag.x * 0.4, -1, 1)), minf(1.0, dt * 3.0))
@@ -327,7 +331,7 @@ func _shade(_dt: float):
 		h.shades(s.p, float(s.r) * 0.95)
 	for s in shreds:
 		h.shades(s.p, float(s.r))
-	if hid or stage == "tunnel" or stage == "dead":
+	if stage == "tunnel" or stage == "dead":
 		return
 	var side := Vector2.from_angle(a).orthogonal()
 	var k := size * Body.VOX * cos(clampf(lift, -1.2, 1.4)) * (1.0 - 0.30 * clampf(-fan, 0.0, 1.0))
@@ -335,13 +339,16 @@ func _shade(_dt: float):
 	for s in [-1, 1]:
 		var fore := alive(0 if s < 0 else 1)
 		var hind := alive(2 if s < 0 else 3)
-		# a wing's shade, and once its eye is out, the light that comes through
+		# a wing's shade, and once its eye is out, the light that comes through the hole
+		var from := q + recoil
 		if fore and hind:
-			h.shades(q + side * s * 96.0 * k, 102.0 * k, 1000.0)
+			h.shades(from + side * s * 96.0 * k, 102.0 * k, 1000.0)
 		elif fore or hind:
-			h.shades(q + side * s * 62.0 * k, 52.0 * k, 700.0)
+			h.shades(from + side * s * 48.0 * k, 44.0 * k, 850.0)
+			h.shades(from + side * s * 162.0 * k, 36.0 * k, 700.0)
 		else:
-			h.shades(q + side * s * 40.0 * k, 26.0 * k, 420.0)
+			h.shades(from + side * s * 40.0 * k, 30.0 * k, 600.0)
+			h.shades(from + side * s * 168.0 * k, 24.0 * k, 420.0)
 
 func in_shade() -> float:
 	return h.shade_at(me())
@@ -350,7 +357,7 @@ func _heat(dt: float):
 	var m := me()
 	var s := in_shade()
 	var near: float = 1.0 + 1.6 * clampf((m.y - h.TOP - 170.0) / -170.0, 0.0, 1.0) if stage != "tunnel" else 1.35
-	var up: float = BURN[p] * near * (1.0 + 1.2 * clampf(h.flare, 0.0, 1.0)) * (1.0 - s)
+	var up: float = BURN[p] * near * (1.0 + 1.2 * clampf(h.flare, 0.0, 1.0) + 0.5 * glare) * (1.0 - s)
 	if stage == "dying" or d.over != "" or d.safe_t > 2.0:
 		up = 0.0
 	heat = clampf(heat + (up - COOL * s) * dt, 0.0, 1.0)
@@ -480,7 +487,6 @@ func _chase(dt: float):
 	close = minf(1.0, close + dt / 21.0)
 	h.place(close)
 	h.flare = 0.25 + 0.25 * sin(t * 1.3)
-	h.dusk = 0.0
 	spawn -= dt
 	if spawn <= 0.0 and close < 0.86:
 		spawn = 1.45
@@ -488,9 +494,7 @@ func _chase(dt: float):
 		told["n"] = int(told.get("n", 0)) + 1
 		stone(Vector2(x, -780.0), Vector2(rng.randf_range(-22.0, 22.0), rng.randf_range(225.0, 270.0)), rng.randf_range(58.0, 88.0))
 	h.stones = h.stones.filter(func(s): return (s.p as Vector2).y < 1250.0)
-	# something goes across the star: once small, once not
-	for x in [[0.46, 0.035], [0.72, 0.055]]:
-		h.dusk = maxf(h.dusk, 1.0 - smoothstep(0.0, 1.0, absf(close - float(x[0])) / float(x[1])))
+	# something goes across the star (_pass): once small, once not
 	if close > 0.46 and once("see"):
 		d.growl()
 		d.hint("Something went across the star")
@@ -501,7 +505,7 @@ func _chase(dt: float):
 		size_up(d.tier)
 		begin()
 
-## It has seen you: the light goes out, and its eyes open.
+## You are there, and what you took for a spot on the star opens its eyes.
 func begin():
 	stage = "fight"
 	close = 1.0
@@ -513,7 +517,7 @@ func begin():
 		s.v = Vector2.ZERO
 	h.flare = 0.0
 	size = BIG
-	q = Vector2(clampf(me().x, -300, 300), -150)
+	q = Vector2(clampf(me().x * 0.5, -200, 200), -350)
 	to = q
 	qv = Vector2.ZERO
 	a = PI / 2
@@ -522,10 +526,14 @@ func begin():
 	ms = 0
 	mt = 0.0
 	told = {}
-	hid = true
 	wide = 0.0
 	wide_to = 0.0
-	h.dusk = 1.0
+	lift = 0.5
+	lift_to = 0.5
+	fan = -1.05
+	fan_to = -1.05
+	glare = 1.0
+	glare_to = 1.0
 	heat = minf(heat, 0.3)
 	d.drag = Vector2.ZERO
 	if not g.smoke:
@@ -600,7 +608,7 @@ func done(rest := 0.45):
 	tilt_to = 0.35
 	wide_to = 0.6
 	h.flare = minf(h.flare, 0.6)
-	hid = false
+	glare_to = 0.0
 	d.landed = {}
 
 ## Back to the beginning of an order: you were put down.
@@ -614,7 +622,6 @@ func again():
 	beams = []
 	heat = 0.0
 	h.flare = 0.0
-	h.dusk = 0.0
 	q = Vector2(clampf(q.x, -400, 400), clampf(q.y, -160, 0))
 	done(2.0)
 	qv = Vector2.ZERO
@@ -623,30 +630,32 @@ func again():
 func _float():
 	var m := me()
 	to = Vector2(clampf(m.x * 0.8 + 150.0 * sin(t * 0.45), -560.0, 560.0), clampf(m.y - 450.0, -170.0, 60.0) + 24.0 * sin(t * 0.8))
-	h.dusk = move_toward(h.dusk, 0.0, 0.03)
 	if h.flare > 0.0:
 		h.flare = maxf(0.0, h.flare - 0.012)
 
-## The dark, six eyes, its name; then the light round the edge of it.
-func _m_arrive(dt: float):
-	to = Vector2(clampf(me().x * 0.5, -300, 300), -130)
-	lift_to = 0.25
-	fan_to = 0.12
+## A black shape shut up in its own wings, high before the star; six eyes; then it opens, and comes down.
+func _m_arrive(_dt: float):
 	if ms == 0:
-		h.dusk = 1.0
-		if mt > 0.9:
+		to = q
+		amp_to = 0.0
+		if mt > 0.7:
 			wide_to = 1.0
 			if once("open"):
 				d.roar(0.8)
-		if mt > 1.9:
-			hid = false
+		if mt > 1.7:
 			d.title(NAME)
 			d.roar(1.3)
 			d.quake(8.0)
+			quick = 6.0
+			lift_to = 0.20
+			fan_to = 0.24
+			tilt_to = 0.6
 			to_ms(1)
 	else:
-		h.dusk = move_toward(h.dusk, 0.0, dt / 1.1)
-		if mt > 1.8:
+		if mt > 0.9:
+			to = Vector2(clampf(me().x * 0.5, -300, 300), -130)
+			glare_to = 0.0
+		if mt > 2.3:
 			d.hint("Its eyes are all it has. Its shade is all you have", "eyes")
 			done(0.3)
 
@@ -929,68 +938,59 @@ func _m_flare(dt: float):
 				d.hint(HINTS.bask)
 			to_ms(0)
 
-## It goes up before the star, and there is nothing but its eyes: here, there, and then coming.
-func _m_dark(dt: float):
+## It goes up before the star, which burns the brighter, and is only a shape there: it glides from side to
+## side of you, its long shade under it, then shuts its wings and drops out of the light.
+func _m_glare(_dt: float):
 	var m := me()
+	glare_to = 1.0
+	wide_to = 1.0
+	turn = 3.0
 	if ms == 0:
-		to = Vector2(0, -330)
-		pace = 420.0
-		fan_to = 0.35
-		h.dusk = clampf((mt - 0.3) / 0.8, 0.0, 1.0)
-		wide_to = 0.0
+		pace = 520.0
+		to = Vector2(clampf(m.x, -500, 500), -340)
+		fan_to = 0.26
+		tilt_to = 0.55
 		if once("say"):
 			d.roar(0.6)
-		if mt > 1.3:
-			hid = true
 			told["n"] = 0
-			told["a0"] = rng.randf() * TAU
+			told["s"] = 1.0 if m.x < q.x else -1.0
+		if mt > tell and q.distance_to(to) < 130.0 or mt > 1.8:
 			to_ms(1)
-	elif ms == 1:                                    # eyes that open, look at you, and shut
-		h.dusk = 1.0
-		var n := 1 + p
+	elif ms == 1:
+		pace = 900.0
+		lift_to = 0.10
+		fan_to = 0.30
+		amp_to = 0.03                                    # it doesn't beat: it slides
 		var k := int(told.n)
-		var warn := 0.95 if k < n else 1.0 * tell + 0.25
 		if once("at%d" % k):
-			q = m + Vector2.from_angle(float(told.a0) + k * 2.2) * 400.0
-			q = q.clamp(Vector2(-840, -230), Vector2(840, 600))
-			if q.distance_to(m) < 300.0:
-				q = m + (m * -1.0).normalized() * 380.0
-			to = q
-			qv = Vector2.ZERO
-			a = (m - q).angle()
-			look = a
-			wide = 0.0
-			lift = 0.1
-			fan = 0.2
-			lift_v = 0.0
-			fan_v = 0.0
-			g.audio.play("tick", h.at + q, 2.0, 0.5)
-		turn = 5.0
-		wide_to = 1.0 if mt < warn - 0.22 or k >= n else 0.0
-		fan_to = 0.25 if k < n else -0.9
-		if k >= n:
-			d.rumble(0.8 * mt / warn)
-		if mt > warn:
-			if k < n:
-				told["n"] = k + 1
-				to_ms(1)
-			else:
-				told["n"] = 0
-				_fall_on(m + (g.S.velocity as Vector2) * 0.18)
-				hid = false
-				move = "dive"
-				told["last"] = true
-				told["n"] = 2
-	h.dusk = clampf(h.dusk, 0.0, 1.0)
+			told["to"] = Vector2(clampf(m.x + float(told.s) * (330.0 if k % 2 == 0 else -330.0), -760, 760), -345.0 + 25.0 * (k % 2))
+			g.audio.play("warp", h.at + q, -5.0, 0.7)
+		to = told.to
+		if mt > 0.85:
+			told["n"] = k + 1
+			to_ms(1 if k < p else 2)
+	else:
+		pace = 330.0
+		to = Vector2(clampf(m.x, -760, 760), -330)
+		quick = 5.0
+		fan_to = -1.05
+		lift_to = 0.35
+		amp_to = 0.05
+		turn = 4.0
+		d.rumble(0.8 * mt / tell)
+		if mt > tell:
+			glare_to = 0.0
+			_fall_on(m + (g.S.velocity as Vector2) * 0.20)
+			move = "dive"
+			told["n"] = 2
 
 # ------------------------------------------------------- it against you, you against it
 
 ## Only its body is in your way: you can fly under its wings.
 func _touch():
-	if hid or d.gone() or move == "dive" and ms == 1:
+	if d.gone() or move == "dive" and ms == 1:
 		return
 	var m := me()
-	h.dusk = move_toward(h.dusk, 0.0, 0.02) if not move in ["dark", "arrive"] else h.dusk
 	var f := Vector2.from_angle(a)
 	var c := Geometry2D.get_closest_point_to_segment(m, q - f * 130.0 * size, q + f * 80.0 * size)
 	var k := m.distance_to(c)
@@ -1103,7 +1103,7 @@ func _targets():
 	var o := _pose()
 	for c in range(targets.size()):
 		var s: Dictionary = targets[c]
-		var ok: bool = stage == "fight" and alive(c) and (now.has(c) or goals.down) and (not hid or wide > 0.5)
+		var ok: bool = stage == "fight" and alive(c) and (now.has(c) or goals.down)
 		s.disabled = not ok
 		s.p = v2(Body.eye(o, c)[0]) + h.at if ok else off
 		s.hp = maxf(1.0, float(pools[c]) if ok else 1.0)
@@ -1122,37 +1122,37 @@ func _die():
 	beams = []
 	marks = []
 	lane = []
-	hid = false
-	h.dusk = 0.0
+	glare_to = 0.8
 	open_t = 0.0
 	goals.up()
 	d.drag = Vector2.ZERO
 	d.roar(1.6)
 	d.quake(14.0)
 
-## Blind, it beats about; then it feels the light, turns, and flies into it.
+## Blind, it beats about; then it feels the light, turns, and goes to it with its wings wide.
 func _dying(dt: float):
 	d.safe_t = maxf(d.safe_t, 0.5)
 	heat = maxf(0.0, heat - dt)
 	pace = 0.0
 	if ms == 0:
-		amp_to = 0.55
-		lift_to = 0.3
-		fan_to = 0.1
+		amp_to = 0.42 if mt < 1.5 else 0.26
+		lift_to = 0.16
+		fan_to = 0.24
+		tilt_to = 0.75
 		quick = 5.0
 		var u := clampf((mt - 1.5) / (FALL - 1.5), 0.0, 1.0)
-		var goal := Vector2(told.from.x * 0.4, -560.0)
+		var goal := Vector2(told.from.x * 0.4, -430.0)
 		to = (told.from as Vector2).lerp(goal, u * u) + Vector2(sin(t * 2.6) * 90.0, cos(t * 3.4) * 30.0) * (1.0 - u)
 		pace = 640.0
 		for i in range(2):
-			droop_v[i] = float(droop_v[i]) + sin(t * (9.0 + 2.3 * i) + i) * 26.0 * dt * (1.0 - u)
+			droop_v[i] = float(droop_v[i]) + sin(t * (9.0 + 2.3 * i) + i) * 12.0 * dt * (1.0 - u)
 		a = rotate_toward(a, -PI / 2 + 0.35 * sin(t * 3.0) * (1.0 - u), dt * (1.2 if mt > 1.0 else 0.2))
-		size = BIG * (1.0 - 0.62 * smoothstep(0.35, 1.0, u))
+		size = BIG * (1.0 - 0.16 * u)                     # all of it, wings wide, to the end
 		h.flare = 0.9 * u
 		if rng.randf() < 0.25 + 0.6 * u:                # its wings have caught
 			chip(v3(q + Vector2(rng.randf_range(-230, 230), rng.randf_range(-90, 90)) * size, 30), Vector3(rng.randf_range(-50, 50), rng.randf_range(20, 160), 50), 1.1)
 		if fposmod(t, 0.22) < dt and u > 0.35:
-			g.blasts.add(h.at + q + Vector2(rng.randf_range(-190, 190), rng.randf_range(-70, 70)) * size, 34.0 * size)
+			g.blasts.add(h.at + q + Vector2(rng.randf_range(-190, 190), rng.randf_range(-70, 70)) * size, 26.0 * size)
 			d.rumble(1.0)
 		if u >= 1.0:
 			g.flash(Color(1.0, 0.86, 0.6), 0.8)
@@ -1173,13 +1173,13 @@ func gone() -> bool:
 	return stage in ["dead", "tunnel"] or stage == "dying" and ms > 0
 
 func draw(v, under: bool):
-	# its own dark: what stands before the star takes the light off everything
+	# the brighter the star behind them, the darker what you see of things
 	for x in [g.vworld.layer if g.vworld != null else null, d.under]:
 		if x != null:
-			var k: float = 1.0 - 0.93 * h.dusk
+			var k: float = 1.0 - 0.62 * glare
 			x.material.set_shader_parameter("sun_power", float(h.shine.sun_power) * k * (1.0 + 0.35 * minf(h.flare, 1.6)))
-			x.material.set_shader_parameter("amb_col", (h.shine.amb_col as Color).darkened(0.85 * h.dusk))
-			x.material.set_shader_parameter("fill_col", (h.shine.fill_col as Color).darkened(0.92 * h.dusk))
+			x.material.set_shader_parameter("amb_col", (h.shine.amb_col as Color).darkened(0.55 * glare))
+			x.material.set_shader_parameter("fill_col", (h.shine.fill_col as Color).darkened(0.68 * glare))
 	if under:
 		h.draw_motes(v)
 		return
@@ -1189,7 +1189,7 @@ func draw(v, under: bool):
 	for s in shreds:
 		var n := Vector3(0.28 * sin(t * 0.5 + float(s.r)), 0.35 + 0.2 * sin(t * 0.37 + float(s.a)), 1.0).normalized()
 		v.put_limb(Body.N + "shred_%d" % int(s.k), v3(s.p, 6.0) + c, Limbs.aim(Vector3(cos(float(s.a)), sin(float(s.a)), 0), n), Vector3(0, 0, 5), 1.25, 0.0, (s.p as Vector2).y + h.at.y - 30.0)
-	if stage == "tunnel" and h.dusk > 0.02 and h.dusk < 0.98:
+	if stage == "tunnel" and (absf(close - 0.46) < 0.045 or absf(close - 0.72) < 0.07):
 		_pass(v, c)
 	if gone():
 		return
@@ -1205,10 +1205,8 @@ func draw(v, under: bool):
 				k = 1.15
 				hot[i] = maxf(float(hot.get(i, 0.0)), 0.55 * clampf(float(b.t) / (AIM + HOLD), 0.0, 1.0))
 		eyes.append(k * float(lids[i]) if alive(i) else -1.0)
-		gild[i] = float(gold.get(int(CLUSTERS[i]), 0.0)) * (1.0 if not hid else 0.0)
-	o.merge({"eyes": eyes, "see": v3(me() + h.at, 0.0), "gild": gild, "flash": flash * 0.45, "hot": hot, "dark": hid})
-	if hid and wide < 0.12:
-		return
+		gild[i] = float(gold.get(int(CLUSTERS[i]), 0.0))
+	o.merge({"eyes": eyes, "see": v3(me() + h.at, 0.0), "gild": gild, "flash": flash * 0.45, "hot": hot})
 	Body.draw(v, o)
 
 ## What you see of it on the way in: its shape, going by before the star.
@@ -1332,7 +1330,7 @@ func bot() -> Array:
 				var side := dir.orthogonal()
 				want = m + side * signf(off.dot(side) + 0.01) * 220.0
 				dash = ms == 1 and off.dot(dir) > 0.0 and off.length() < 330.0 and absf(off.dot(side)) < REACH + 60.0
-			"dark":
+			"glare":
 				want = m + off.orthogonal().normalized() * 140.0 if ms == 1 else want
 			"stare":
 				want = q + off.normalized().rotated(0.45 if fposmod(t, 9.0) < 4.5 else -0.45) * 380.0

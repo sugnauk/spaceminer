@@ -144,7 +144,7 @@ static func _leg(v, o: Dictionary, i: int, s: float, order: float):
 ## Draws it. o: p, way (its axes), look (its head's), scale, wings {fore: [left,
 ## right], hind: ...}, eyes (six: under 0 torn out, 0 narrowed .. 1 wide open),
 ## see (a place in the world its eyes follow), gild {eye: 0..1}, hot {eye: 0..1},
-## bend (how its belly trails), alert, grab, flash, t, dark (only its eyes show).
+## bend (how its belly trails), alert, grab, flash, t.
 static func draw(v, o: Dictionary):
 	var b: Basis = o.way
 	var p: Vector3 = o.p
@@ -152,26 +152,22 @@ static func draw(v, o: Dictionary):
 	var fl: float = o.get("flash", 0.0)
 	var eyes: Array = o.eyes
 	var base := p.y + p.z / maxf(v.view_tan, 0.05) - 40.0
-	var dark: bool = o.get("dark", false)
 	var up: bool = float(o.wings.fore[0].lift) > 0.75
-	if not dark:
-		for i in range(3):
-			for s in [-1.0, 1.0]:
-				_leg(v, o, i, s, base - 8.0 + i * 0.1)
-		_belly(v, o, base + (0.0 if b.x.y > 0.0 else 3.0), fl)
+	for i in range(3):
+		for s in [-1.0, 1.0]:
+			_leg(v, o, i, s, base - 8.0 + i * 0.1)
+	_belly(v, o, base + (0.0 if b.x.y > 0.0 else 3.0), fl)
 	for kind in ["hind", "fore"]:
 		for s in [-1, 1]:
 			var i := (0 if kind == "fore" else 2) + (0 if s < 0 else 1)
 			var at := base + (2.0 if kind == "hind" else 4.0) + (6.0 if up else 0.0) + (0.4 if s > 0 else 0.0)
-			if not dark:
-				_wing(v, o, kind, s, float(eyes[i]) < 0.0, at, fl)
+			_wing(v, o, kind, s, float(eyes[i]) < 0.0, at, fl)
 			if float(eyes[i]) >= 0.0:
 				_eye(v, o, i, at + 0.2)
-	if not dark:
-		v.put_limb(N + "chest", spot(o, Vector3(2, 0, 2)), b, Vector3(0, 0, 34), k, fl, base + 6.0)
-		for s in [-1.0, 1.0]:
-			_horn(v, o, s, base + 6.4)
-		v.put_limb(N + "head", spot(o, HEAD), o.look, Vector3(0, 0, 38), k, fl, base + 7.0)
+	v.put_limb(N + "chest", spot(o, Vector3(2, 0, 2)), b, Vector3(0, 0, 34), k, fl, base + 6.0)
+	for s in [-1.0, 1.0]:
+		_horn(v, o, s, base + 6.4)
+	v.put_limb(N + "head", spot(o, HEAD), o.look, Vector3(0, 0, 38), k, fl, base + 7.0)
 	for i in [4, 5]:
 		if float(eyes[i]) >= 0.0:
 			_eye(v, o, i, base + 7.4)

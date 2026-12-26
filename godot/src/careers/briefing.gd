@@ -172,7 +172,7 @@ const LINES := {
 	],
 	"deep_sun": [
 		"There's a lost star off {place}, no bigger than a moon, and something with four wings sitting in its light. The light will cook you, so fly in its shadow. That puts you right in front of its eyes, so shoot them out. Each one you put out tears a wing.",
-		"Off {place}: a small star that keeps going dark. When it shuts its wings, the star is about to flare: get behind it. When it opens them again it's basking, and that's your moment. If everything goes black, look for the eyes.",
+		"Off {place}: a small star with something living in front of it. When it shuts its wings, the star is about to flare: get behind it. When it opens them again it's basking, and that's your moment. When it goes up before the star, watch its shadow: that's where it lands.",
 	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",

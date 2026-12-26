@@ -71,12 +71,12 @@ const BEASTS := {
 	"sun": {"loan": "tern", "look": "sun", "model": "vx_dp_moth_head",
 		"job": "Kill the Sun moth at the lost star off %s. Small ships only", "into": "the light", "enter": "Fly into the light", "label": "THE LOST STAR",
 		"steps": ["Fly into the star's light, from shadow to shadow", "Kill the Sun moth"],
-		"hello": ["Hedda. There's a little star drifting loose, and every few hours it goes out. For a minute. Stars don't do that, pilot. I had a crew look closer, and they say something was sitting in front of it, and it had eyes."],
-		"found": ["Another small star, and it's blinking. You and I both know what that is. Bring something small.",
+		"hello": ["Hedda. There's a little star drifting loose, and it has a black spot that moves about. Star spots don't do that, pilot. I had a crew look closer, and they say it opened its wings, and it had eyes."],
+		"found": ["Another small star with a spot that flies. You and I both know what that is. Bring something small.",
 			"I've a pilot here who won't switch his lamps on any more. He says it came to the light. I'd like you to go and see it."],
 		"take": "That close to a star you'll cook, so stay in the shade. If yours is too big I'll have a %s waiting. The only shade out there is behind the moth. I'm sorry. I did look for another way.",
 		"back": "Singed, but you're out. It will have grown its eyes back by the time you return. Moths don't leave a light.",
-		"done": "It flew into it? Straight in? Well. That's what they do, in the end. The star's stopped blinking, and there are blue ones round it now. They're harmless. Let them be."},
+		"done": "It flew into it? Straight in? Well. That's what they do, in the end. The star's as bright as I've ever seen it, and there are blue ones round it now. They're harmless. Let them be."},
 }
 
 var g

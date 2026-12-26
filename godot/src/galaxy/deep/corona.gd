@@ -14,7 +14,7 @@ var far := 1.0
 var sun := Vector2(0, -1850)
 var sun_r := 1400.0
 var flare := 0.0                  # 0..1 it gathers, over 1 it bursts
-var dusk := 0.0                   # 1: something has put itself before the star
+var glow := 0.0                   # how much brighter it burns than at first
 var stones: Array = []            # {p, v, r, k, turn, spin}
 var casters: Array = []           # [place, half its width, how far its shade reaches], new each step
 var motes: Array = []             # hot dust going by: {p, v, k, a}
@@ -79,7 +79,7 @@ func shades(p: Vector2, wide: float, reach_ := 0.0):
 
 ## How dark it is at p, 0..1 (sun_corona.gdshader shade() is the same).
 func shade_at(p: Vector2) -> float:
-	var k := dusk
+	var k := 0.0
 	var o := p - sun
 	var r := o.length()
 	for q in casters:
@@ -139,7 +139,7 @@ func light():
 	m.set_shader_parameter("sun", sun)
 	m.set_shader_parameter("sun_r", sun_r)
 	m.set_shader_parameter("flare", flare)
-	m.set_shader_parameter("dusk", dusk)
+	m.set_shader_parameter("glow_up", glow)
 	var w := PackedVector4Array()
 	for q in casters.slice(0, 16):
 		w.append(Vector4(q[0].x, q[0].y, float(q[1]), float(q[2])))

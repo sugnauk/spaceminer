@@ -131,13 +131,20 @@ def wing(kind, torn=False):
     tone[fur] = M["sm_c"]
     tone[fur & (n2 > .60)] = M["sm_band"]
     if torn:
-        g = e + .9 * (n1 - .5) + .35 * (n2 - .5)
-        rip = (np.abs(k - EYE[kind][0] - .10 * np.sin(q * 9)) < (.12 if kind == "fore" else .11) * np.clip((q - .50) / .4, 0, 1.3) * (.7 + .8 * n1))
-        gone = (g < 1.55) | (rip & (q > .5))
-        for nt, dp, wd in (((.75, .42, .05), (.18, .22, .03)) if kind == "fore" else ((.72, .5, .06), (.90, .3, .05))):
+        # the eye burnt out, a crack from there to the rim, holes round it: as broad as ever, and worse to look at
+        g = e + .55 * (n1 - .5) + .30 * (n2 - .5)
+        rip = (np.abs(k - EYE[kind][0] - .10 * np.sin(q * 9)) < (.036 if kind == "fore" else .034) * np.clip((q - .50) / .25, 0, 1) * (.5 + 1.1 * n2))
+        gone = (g < 1.16) | (rip & (q > .5))
+        for i in range(9):
+            hk, hq, hr = (.13 + .618 * i) % .86 + .07, .40 + .5 * ((.37 * i) % 1), 2.6 + 4.6 * ((.71 * i) % 1)
+            spot = np.hypot(k - hk, 0)                                       # (round holes, wherever the wing lies there)
+            near_ = np.argmin(np.where(on, spot * 3 + np.abs(q - hq), 9.0))
+            cx, cy = X.ravel()[near_], Y.ravel()[near_]
+            gone |= np.hypot(X - cx, Y - cy) < hr * (.6 + .9 * n2)
+        for nt, dp, wd in (((.75, .16, .022), (.18, .12, .018)) if kind == "fore" else ((.72, .18, .024), (.90, .12, .02))):
             gone |= (np.abs(k - nt + .03 * (n2 - .5)) < wd * np.clip((q - (1 - dp)) / dp, 0, 1)) & (q > 1 - dp)
         near = distance_transform_edt(~gone) * CELL
-        char = (near < 8 + 7 * (n2 - .5)) & on
+        char = (near < 6 + 6 * (n2 - .5)) & on
         tone[char] = M["sm_vein"]
         tone[(near < 2.4) & on] = M["sm_dim"]
         tone[(near < 1.2) & on & (n2 > .5)] = M["sm_glow"]

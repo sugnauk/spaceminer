@@ -737,7 +737,7 @@ func test_moth_moves():
 				seen.append("%s/%d" % [k, p])
 				w.start(k, 1.0)
 				var s := _run(30.0, func(): _safe(); return w.move == "")
-				if s >= 29.9 or s < 0.7 or w.stage != "fight" or w.q.length() > 1500.0 or w.hid:
+				if s >= 29.9 or s < 0.7 or w.stage != "fight" or w.q.length() > 1500.0:
 					stuck.append("%s/%d %.1f s, ms %d" % [k, p, s, w.ms])
 				w.done(0.0)
 		g.deep._go_out("left")

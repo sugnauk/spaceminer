@@ -167,7 +167,9 @@ func _begin(q: String):
 		w.stage = "fight"
 		if beast == "sun":
 			w.begin()
-			w.hid = false
+			w.glare = 0.0
+			w.fan = 0.1
+			w.q = Vector2(0, -130)
 			w.pools = w.pools.map(func(_k): return 0.0)
 		w._die()
 		g.deep.auto = true
@@ -214,7 +216,7 @@ func _begin(q: String):
 			w.a = (w.me() - w.q).angle()
 		elif beast == "sun":
 			w.q = Vector2(0, -130)
-			w.h.dusk = 0.0
+			w.glare = 0.0
 			g.S.player = g.deep.AT + Vector2(60, 300)
 		else:
 			w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
