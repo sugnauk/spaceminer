@@ -59,6 +59,8 @@ func _dock_in(h: float):
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	# draw only the last frames before a picture: slow without a graphics card (run with --fixed-fps 60)
+	RenderingServer.render_loop_enabled = at >= 0 and since >= 7
 	var g = game
 	if frame == 3:
 		g.visible = false
@@ -144,6 +146,9 @@ func _go(s: Array):
 	d.seen.clear()
 	if room.regulars != null:
 		room.regulars.greeted.clear()
+	room.talk._end()
+	if room.roster != null:
+		room.roster.greeted.clear()
 	room.player.p = p
 	if room.floor_of(p) != room.fl:
 		room.enter_floor(room.floor_of(p))

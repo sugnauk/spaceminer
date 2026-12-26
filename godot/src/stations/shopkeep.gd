@@ -163,6 +163,8 @@ func _deal(keepers: Array, credits: float):
 			first = k
 	if first == null:
 		return
+	if s.get("roster") != null:
+		s.roster.bought(first, credits)
 	for k in keepers:
 		if not k.get("inside", false) or k.has("away"):
 			continue
@@ -212,6 +214,8 @@ func _one(k: Dictionary, dt: float):
 			play(k, ["wave"])
 		elif float(k.get("since", 0.0)) > LONG_LOOK:
 			play(k, ["sigh"])
+			if s.get("roster") != null and not k.has("away"):
+				s.roster.looked(k)
 	if inside:
 		k.since = float(k.get("since", 0.0)) + dt
 	# a gun: everything else waits

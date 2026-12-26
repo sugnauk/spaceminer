@@ -25,6 +25,9 @@ static func talk_to(g, room, d: Dictionary):
 	if d.has("captain"):
 		room.open_modal(load("res://src/ui/captain_ui.gd").Talk.new(g, room, int(d.captain)))
 		return
+	if d.n.has("post") and room.get("roster") != null:
+		room.roster.chat(d.n)
+		return
 	var lock: String = g.crew.hire_lock(g.crew.key_of(room, d.n))
 	if lock != "":
 		g.notify("%s: %s" % [str(d.c.name), lock], Crew.BAD)

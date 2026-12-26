@@ -246,7 +246,7 @@ func settle(room, crowd):
 			f.erase(n)
 	var place := _place(room)
 	var day := int(float(st().clock) / DAY)
-	var hands: Array = crowd.npcs.filter(func(n): return str(n.style) == "human" and str(n.look.helmet) == "" and str(n.bot) == "" and not n.has("regular"))
+	var hands: Array = crowd.npcs.filter(func(n): return str(n.style) == "human" and str(n.look.helmet) == "" and str(n.bot) == "" and not n.has("regular") and not n.has("post"))
 	var r := Gen.rng_of("day:%s:%d" % [place, day])
 	var new: Array = []
 	for i in range(2 + r.randi() % 2):
@@ -291,6 +291,8 @@ func beside(room, people: Array, looking := false):
 		var i := int(best.regular.captain)
 		return {"kind": "person", "n": best, "captain": i, "p": best.p, "at": best.p, "title": str(best.regular.name).to_upper(), "what": g.captains.title(i)}
 	var c := person(room, best)
+	if best.has("post"):             # they work here (stations/roster.gd)
+		return {"kind": "person", "n": best, "c": c, "p": best.p, "at": best.p, "title": str(c.name).to_upper(), "what": str(best.post)}
 	return {"kind": "person", "n": best, "c": c, "p": best.p, "at": best.p, "title": str(c.name).to_upper(), "what": pitch(c, best.has("mate"))}
 
 func pitch(c: Dictionary, looking: bool) -> String:
