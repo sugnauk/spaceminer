@@ -546,11 +546,10 @@ def crucible():
     for q in (42, 104):
         k.cyl(x, y, 98, q, q + 7, "hazard", 91)
     k.cyl(x, y, 87, 96, 113, "empty")
-    k.cyl(x, y, 87, 94, 98, "pow3")
+    k.cyl(x, y, 87, 94, 98, "fire_yellow")
     d = np.hypot(k.X - x, k.Y - y) < 86
-    w = np.sin(k.X / 8 + np.sin(k.Y / 9) * 2) + np.sin(k.Y / 6 + k.X / 17)
-    k.g[d & (w > 0.9), 97] = S.M["fire_yellow"]
-    k.g[d & (w < -1.1), 97] = S.M["pow2"]
+    w = np.sin(k.X / 11 + np.sin(k.Y / 13) * 2) + np.sin(k.Y / 9 + k.X / 23)
+    k.g[d & (np.abs(w) < 0.07), 97] = S.M["pow3"]
     for a in np.arange(0, 6.28, 0.392):
         u, v = x + math.cos(a) * 98, y + math.sin(a) * 98
         k.box(u - 5, v - 5, 0, u + 6, v + 6, 112, "gunmetal2")
