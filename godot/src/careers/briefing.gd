@@ -200,6 +200,14 @@ const SIGN := ["Dispatch", "Contracts desk", "Operations", "Field office"]
 func _init(game):
 	g = game
 
+## A new pilot's first jobs (progression/first_job.gd): nobody to fight, and
+## what the ship has to have by then.
+const STARTER := {
+	"repair": "One of our satellites went quiet off {place}. Fly out, park beside it and your repair drone does the rest. Nobody else is out there.",
+	"find": "We've lost a satellite off {place}, and I do mean lost. Your scanner will hear it before you see it. Then park beside it and let the drone work.",
+	"haul": "A container came loose off {place}. It's drifting, nobody wants it but us, and your hold is just the right size now.",
+}
+
 # ------------------------------------------------------------- briefing
 
 ## The contractor's paragraph: {from, text, sign}.
@@ -216,7 +224,7 @@ func briefing(o: Dictionary) -> Dictionary:
 	if opts.is_empty():
 		return {"from": from, "text": "", "sign": ""}
 	var id := int(o.get("id", 0))
-	var text := str(opts[absi(id) % opts.size()]).format(_fields(o))
+	var text := str(STARTER.get(str(o.get("starter", "")), opts[absi(id) % opts.size()])).format(_fields(o))
 	# conflict work: say what it's for
 	if str(o.get("why", "")) != "":
 		text += " " + _sentence(str(o.why))

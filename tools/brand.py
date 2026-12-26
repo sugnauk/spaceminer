@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the game's brand art: logo, loading screens, boot picture and icons.
 
-1. `python3 tools/brand_render.py` (icon) and `python3 tools/brand_scenes.py`
-   (loading screens and title) render HD voxel scenes from the game's own
+1. `python3 tools/brand_logo.py` (logo and icon) and `python3 tools/brand_scenes.py`
+   (loading screens and their title) render HD voxel scenes from the game's own
    models with Blender (art/brand/renders/*.png). Need `pip install bpy scipy`.
 2. `python3 tools/brand.py` (Pillow + numpy) composites those renders with sky,
    planets, bloom and the title into godot/assets/brand/:
@@ -10,6 +10,8 @@
    bar, colours and glowing spots of each loading screen), icon.png, icon.ico,
    and web/ (splash-*.jpg, which the game and the web page both show, and the
    web icons). It also writes the screens into godot/web/shell.html.
+   `brand.py logo` does only the logo, boot picture and icons, `brand.py
+   screens` only the loading screens.
 
 A loading screen is a function in SCREENS that returns the picture and what
 the game draws over it: the bar (x, y, width) and its lit and unlit colours,
@@ -22,6 +24,8 @@ The game shows one at random.
 import json
 import os
 import re
+import sys
+
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
@@ -249,12 +253,44 @@ def maw():
 SCREENS = {"camp": camp, "belt": belt, "maw": maw}
 
 
+def fit(img, w):
+    return img.resize((w, int(img.height * w / img.width)), Image.LANCZOS)
+
+
+def cut_out(name):
+    """A render cropped to what is in it, its faintest haze dropped."""
+    t = render(name)
+    t.putalpha(t.getchannel("A").point(lambda v: 0 if v < 8 else v))
+    return t.crop(t.getbbox())
+
+
+def logo():
+    """The Cruiser over the name, her lower wing tucked behind the words,
+    which get a navy outline so they read on top of her white hull."""
+    img = Image.new("RGBA", (1920, 1080))
+    s = fit(cut_out("logo_ship"), 1600)
+    img.alpha_composite(s, (960 - s.width // 2, max(0, 440 - s.height // 2)))
+    img.paste((0, 0, 0, 0), (0, 745, 1920, 1080))       # nothing of her shows between the two lines
+    t = fit(cut_out("logo_words"), 1500)
+    w = Image.new("RGBA", (t.width + 160, t.height + 160))
+    w.paste(t, (80, 80))
+    line = w.getchannel("A").point(lambda v: 255 if v > 120 else 0).filter(ImageFilter.MaxFilter(19))
+    soft = line.filter(ImageFilter.GaussianBlur(26)).point(lambda v: int(v * 0.8))
+    back = Image.new("RGBA", w.size, (3, 7, 20, 255))
+    back.putalpha(Image.fromarray(np.maximum(np.asarray(line), np.asarray(soft))))
+    back.alpha_composite(w)
+    img.alpha_composite(back, (960 - w.width // 2, 800 - w.height // 2))
+    img = bloom(img, 0.9, (4, 15), 0.35)
+    return img.crop(img.getchannel("A").point(lambda v: 255 if v > 10 else 0).getbbox())
+
+
 def boot():
-    """What the engine shows before the game can run: the title on empty
+    """What the engine shows before the game can run: the logo on empty
     space, so any of the loading screens can fade in over it."""
     img = sky(SPACE)
     stars(img, 3300, 500, 5)
-    title(img, "ice", 960, 330, 900, (2, 4, 10), (190, 225, 240), True, 0.75)
+    lg = fit(logo(), 1000)
+    img.alpha_composite(lg, (960 - lg.width // 2, 500 - lg.height // 2))
     return img
 
 
@@ -265,7 +301,7 @@ def round_mask(S, r=0.22):
 
 
 def icon_art(S=1024, zoom=1.0, stars=True):
-    """App icon: the voxel Kestrel from above on deep blue. No frame. zoom
+    """App icon: the Cruiser from above on deep blue. No frame. zoom
     brings the ship closer for the small sizes."""
     bg = vgrad(S, S, [(0, (8, 14, 40)), (1, (34, 60, 140))]).convert("RGBA")
     if stars:
@@ -320,12 +356,7 @@ def patch_shell(meta):
     open(p, "w").write(s)
 
 
-def main():
-    os.makedirs(WEB, exist_ok=True)
-    lg = render("title_ice")
-    lg = lg.crop(lg.getbbox())
-    lg.resize((1200, int(lg.height * 1200 / lg.width)), Image.LANCZOS).save(os.path.join(OUT, "logo.png"))
-    boot().convert("RGB").save(os.path.join(OUT, "boot.png"))
+def screens():
     meta = {}
     for name, fn in SCREENS.items():
         img, m = fn()
@@ -335,6 +366,12 @@ def main():
     with open(os.path.join(OUT, "splash.json"), "w") as f:
         json.dump(meta, f, indent=1)
     patch_shell(meta)
+
+
+def logos():
+    """The logo, the engine's first picture and every icon."""
+    fit(logo(), 1200).save(os.path.join(OUT, "logo.png"))
+    boot().convert("RGB").save(os.path.join(OUT, "boot.png"))
     art = icon_art(1024)
     mark = icon_mark(256)
     big = art.resize((256, 256), Image.LANCZOS)
@@ -348,6 +385,15 @@ def main():
         mark.resize((s, s), Image.LANCZOS).save(os.path.join(WEB, "favicon-%d.png" % s))
     for s in (144, 180, 192, 512):
         art.resize((s, s), Image.LANCZOS).save(os.path.join(WEB, "icon-%d.png" % s))
+
+
+def main():
+    os.makedirs(WEB, exist_ok=True)
+    parts = sys.argv[1:] or ["logo", "screens"]
+    if "logo" in parts:
+        logos()
+    if "screens" in parts:
+        screens()
     print("brand art written to", OUT)
 
 

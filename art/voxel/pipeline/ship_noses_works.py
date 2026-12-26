@@ -25,6 +25,7 @@ bow_works.py and nose_kit.py; see ship_noses.py for how a nose is built.
 | bastion | the rings two of her turrets turn on, a hoist between; the ground each one covers |
 | derrick | rods in their racks, the turntable that drives them; the asteroid cut through |
 | clydesdale | eight mains off one pump; a sight glass for each tank |
+| cruiser | the scanner's drum and a rack with a slot for each part she is given; a turning compass |
 """
 import math
 import random
@@ -1106,6 +1107,38 @@ def clydesdale():
     return finish(n, s, 26)
 
 
+def cruiser():
+    s, pal, n = begin("cruiser", "hlx", "bow", 0.8, floor=("gunmetal", "gunmetal2", "steel2"), grate=[(-1.2, -1.6, 1.2, -0.4)])
+    P.frame(n, pal, -1.6, 4, 12, 0.1)
+    # the scanner's drum at the tip, in its yoke
+    n.barrel(0, -1.85, -1.25, 9, 13, "helix_white2")
+    n.barrel(0, -1.62, -1.5, 10.4, 13, "helix_cyan")
+    n.box(-0.36, -1.25, 0.36, -1.12, 0, 15, "gunmetal2")
+    n.pipe([(0, -1.12, 12), (0, -0.7, 9), (0, -0.4, 8)], 2.2, "copper")
+    # the rack: a drawer for each part, its handle and its light
+    for k, x in enumerate((-0.9, -0.3, 0.3, 0.9)):
+        n.box(x - 0.24, -0.92, x + 0.24, -0.42, 0, 12, "helix_white2" if k % 2 else "ivory2")
+        n.box(x - 0.2, -0.88, x + 0.2, -0.62, 11, 13, "gunmetal2")
+        n.box(x - 0.12, -0.54, x + 0.12, -0.49, 12, 14, "steel")
+        n.box(x - 0.15, -0.8, x + 0.15, -0.72, 13, 14, "helix_glow")
+    P.bank(n, pal, -0.32, 1.62, 9)
+    # the compass: a turning card under glass, north in red
+    x, y = 0.0, 0.55
+    d, a, g = sight(n, pal, x, y, 0.72, 11, (), "corv_navy")
+    ink(n, g, 10, "corv_navy")
+    deg = np.degrees(a) % 360
+    ink(n, g & (d > 0.48) & (np.mod(deg + 2, 30) < 4), 10, "ivory")
+    ink(n, g & (np.abs(d - 0.4) < 0.018), 10, "helix_cyan")
+    needle(n, x, y, 0.42, math.radians(-68), 12, "red2", "steel")
+    needle(n, x, y, 0.3, math.radians(112), 12, "ivory", "steel")
+    for sx, f in ((-1, 0.85), (1, 0.6)):                         # fuel, and what is in the hold
+        a0, a1 = sorted((sx * 0.98, sx * 1.34))
+        ladder(n, pal, a0, 0.0, a1, 0.95, f, "helix_glow" if sx < 0 else "opt_yellow")
+        P.gauge(n, pal, sx * 1.2, 1.25, 0.17, 10, 3 + sx)
+    lamps(n, -0.27, 1.4, ("lamp_green", "lamp_green", "lamp_amber", "gunmetal"))
+    return finish(n, s, 18)
+
+
 NOSES = {f.__name__: f for f in (pilgrim, vesper, barnacle, petrel, badger, nomad, wraith, lodestar, hawkmoth, harrow, dray, capstan,
-                                 dragline, albatross, poleaxe, culverin, leviathan, bastion, derrick, clydesdale)}
+                                 dragline, albatross, poleaxe, culverin, leviathan, bastion, derrick, clydesdale, cruiser)}
 SIDES = {}

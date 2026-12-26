@@ -198,3 +198,6 @@ func draw_fx():
 		for k in range(18):
 			var life := fposmod(u * 2.2 + k / 18.0, 1.0)
 			fx_node.draw_circle(up_at((j.p as Vector2) + Vector2(sin(k * 2.3 + u * 6.0) * (3.0 + 10.0 * life), -16.0 + 44.0 * life), 14.0), 3.0 + 9.0 * life, Color(0.85, 0.93, 1.0, 0.2 * (1.0 - life) * minf(1.0, u * 6.0)))
+
+func step_text() -> Array:
+	return []                         # the signs in here do it

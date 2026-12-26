@@ -812,7 +812,9 @@ func step_cut(dt: float):
 		var people: Array = [player.p]
 		if mates != null:
 			people.append_array(mates.folk.map(func(m): return m.p))
-		ship.way.step(dt, [] if bool(player.seated) else [player.p], people, true, g.smoke, g.audio.ship.ramp.bind(ship.maker))
+		ship.way.step(dt, [] if bool(player.seated) else [player.p], people, true, g.smoke, g.audio.ship.ramp.bind(ship.maker), func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.moves.still = bool(g.settings.get("motion", false))
+		ship.moves.step(dt, people, false, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	cut.step(dt, arrive < 0.0 and launch < 0.0 and lift_k() <= 0.0 and (in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy())))
 
 ## The gallery bay that holds your walkable deck.
@@ -1756,6 +1758,8 @@ func walk(dt: float):
 	if not in_range():
 		player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = mv * SPEED * g.personal.speed_mult() * dt
+	if ship != null and ship.way != null:
+		step = ship.way.lead(p, step, 7.0)
 	if not stopped(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
 	if not stopped(p + Vector2(0, step.y), 7.0):

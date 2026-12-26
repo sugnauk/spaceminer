@@ -2,6 +2,70 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.357.0 (2026-12-26)
+
+- All 40 special guns have new sounds made from real recordings: levers, bolts, steel, burning fuel, real silenced guns, and living Vharr guns.
+- Every ship ability and the ultimates have new sounds, and the charge now peaks exactly as the shot goes off.
+
+## v0.356.0 (2026-12-26)
+
+- Other ships notice you now: they steer round you and each other, and blink their lights as they pass.
+- Shooting nearby sends traders and miners running, and they jump out of the system.
+- With pirates or Vharr on you, a patrol close by comes to help, unless you are wanted. So does any captain who is your friend.
+- Friends sometimes fly beside you for a while. Captains you wronged keep well away, and so does everyone honest while you are wanted.
+- Bandits go after traders. Fly over and drive them off, and the trader pays you.
+- Patrols chase smugglers they come across.
+
+## v0.355.0 (2026-12-26)
+
+- Two hundred captains now live in the galaxy. Each has a name, a face, a ship, a home station and a timetable, and you can run into the same one again anywhere on their route.
+- Meet them on the stations, where they queue for food, sit down to eat, go round the shops and stop to look on. Song Night, The Bloom and the Broadside cups bring captains in from other systems.
+- Ask any captain to join your crew. Friends ask for less. Anyone who hates you says no, and tells you why.
+- See their ships in the hangars, and pass them in space, where the ones who know you call you up.
+- They remember what you did: rescued, saved, robbed, shot down, left drifting or sold.
+- A captain who loses a ship gets out in an escape pod. Pick them up and set them down at any station, leave them, or sell them at Gallows Rock. They come back later in another ship.
+- Calls for help now come from captains you can meet again.
+- Friends offer you better paid work. The captains you know are on the People page of your Wristlink.
+- Losing your ship no longer kills you: you are thrown clear in an escape pod you can steer, and call for a rescue. A passing ship may stop for you first.
+- The pod only fits you in a thin emergency suit, so your armour, guns and pack go up with the ship. Eject before the reactor blows and you take them with you: the countdown now says so.
+- Pirates may reach your pod first: steer away, pay a ransom, or refuse and lose the gear you saved, or some time if you have none.
+- You only die in space if the pod itself is shot apart.
+- Your first ship is new: the Helix Cruiser. She starts as a bare hull that only flies, and you finish her yourself.
+- Five short jobs fit her five parts, one at a time: a scanner, a mining laser, guns, cargo holds and the main engine. Each part is amber on her white hull, and a card shows where it went and which button works it.
+- Ship sales stay closed until she is finished. After that every other ship on sale is bought with credits.
+- The game opens a step at a time. The Wristlink starts with contracts and the map, and new pages arrive when you have a use for them.
+- Stamina, rolling, food, trains, stims and armour powers are each explained once, in one line, the first time they matter.
+- Nobody attacks you before your ship has guns.
+- She has a cabin of her own: moving day, with a bed, some boxes and a garden chair.
+- Existing saves keep every ship and every page. The old Skiff is no longer built, but yours stays yours.
+- The game has a new name: Interstellar Contractor. Your saves carry on as before.
+- A new logo on the title screen, sitting right above the menu, and a new app icon.
+- New walls and doors between the rooms of every ship. Each of the ten makers has its own, with one way of opening on small ships and a grander one on big ships: cogs and racks, folding lift gates, slats that wind up on drums, a row of pipes that sinks in a wave, and more.
+- The ways through are two to three times as wide, open as you walk up to them, and guide your steps so you no longer catch on the frame.
+- Swing doors open away from you, and the lamps on a frame brighten while its door moves.
+- In an air leak, a bulkhead door you shut now closes with its own leaves, under a red lamp.
+
+## v0.354.0 (2026-12-25)
+
+- Ships you watch leave the hangar are now outside when you launch: near the dock, waiting for clearance, then off to another station.
+- A ship that was about to go when you left follows you out of the same dock.
+- The insides of the ships move. Cupboards, lockers, drawers and fridges open as you walk up to them and shut behind you, with things on the shelves.
+- The helm's screens rise out of the desk, the throttle moves and the pilot's seat turns to meet you. Engine fans and the vents in the walls spin slowly in port and fast in flight.
+- Kettles rattle, medical scanners sweep, jump seats fold, lamps and plants sway, and workshop drills, lathes, saws and grinders run while you stand at them.
+- Nearly every ship has moving pieces of her own: the Halberd's shell carousel, the Castellan's clockwork, the Scrapjaw's claw, the Trawler's winch, the Bullock's cable reel, the Seneschal's merry-go-round, the Ghostrunner's smuggling hatch and many more.
+- With reduced motion on, only what you walk up to moves.
+
+## v0.353.0 (2026-12-25)
+
+- Six boss fights are rebuilt: Ivy Sorrow, the Tinman, Admiral Holt, Forgemistress Kell, Thornmother and the Crownless King.
+- Their attacks are no longer drawn on the floor beforehand. Watch how they wind up; dust and cracks then show exactly how far the blow reached.
+- During their attacks the part to shoot glows gold: an arm, a weapon, a tank, a furnace door. Break every one and the boss staggers and takes far more damage.
+- Ivy comes up out of the open grave nearest you. Stand at a grave to fill it in; leave her only one and she has to climb out.
+- The Tinman runs on fire: get his hammer to smash his coal chutes, burst his bellows, then shut the furnace doors on him.
+- Holt's wall guns can be shot to pieces and stay that way, Kell has vents on her back, and rolling under Thornmother's leap brings her down.
+- Staying far away no longer works: they come to you. Bosses also have something new to say when you try again.
+- Boss music builds from stage to stage instead of starting at full volume.
+
 ## v0.352.1 (2026-12-25)
 
 - Stations, hangars and your home base need far less graphics memory in the browser version, about half as much at the worst moment, so a phone is much less likely to stop the game inside.

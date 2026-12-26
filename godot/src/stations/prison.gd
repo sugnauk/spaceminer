@@ -101,6 +101,15 @@ const SAY := ["Short stretch? Then work it off. Nobody ever ran and came out ahe
 	"Stand on your mark at roll call. They count it for you.", "Wash a load, fold a load. Day goes quicker.", "Sleep if you like. Work's faster.", "He sells soft soles at that counter. Guards never ask why.",
 	"Hit a guard and the whole place comes down on you.", "Lights out means in your cell. They do look.", "I've got nine years. What have you got?", "The watch tower can't see into the laundry."]
 
+## On a long stretch somebody lets you in on the way out: a mission of its own
+## (jail().plan: 1 they want a word, 2 you are on it). See the job by job
+## text in step_text(); it is as open to a short stretch, only unannounced.
+const FIXER := 6                   # Old Fenn
+const WAY_COL := Color("#7fd3ff")   # the job markers are yellow
+const TIP_T := 14.0                # s in the block before the word reaches you
+const PLAN_SAY := "%d minutes? No. Listen. There's a vent in the air plant, rusted through, and it goes all the way up to the ice. You need the door code first. Tell nobody."
+
+var tip_t := 0.0
 var upper: Array = []              # the upper floor, taken off while you stand in the cells
 var cells: Array = []              # {x, p, front, shut}
 var inmates: Array = []            # {who, name, say, p, face, walk, moving, k, path, at, wants, fed}
@@ -454,6 +463,46 @@ func _spill(p: Vector2, station := false):
 
 # ------------------------------------------------------------------- the uses
 
+# ------------------------------------------------------------- the way out
+
+func way_n() -> int:
+	return int(jail().get("plan", 0))
+
+func fixer() -> Dictionary:
+	return inmates[FIXER]
+
+func _step_plan(dt: float):
+	if way_n() != 0 or not law().long_stretch() or alarm or phase == NIGHT or not fading.is_empty() or resting():
+		return
+	tip_t += dt
+	if tip_t < TIP_T:
+		return
+	jail().plan = 1
+	law().tell({"id": "tipoff", "icon": "cell", "col": Color("#ffd27a"), "cap": "Gravelock prison  ·  mission", "title": "A way out", "secs": 11.0,
+		"body": "%d minutes is a long time in here. %s wants a word with you, away from the guards." % [ceili(law().sentence() / 60.0), str(fixer().name)],
+		"facts": [["cell", "Follow the marker to %s and talk" % str(fixer().name)], ["badge", "Or work your sentence off. That stays open"]]})
+
+func _start_plan():
+	jail().plan = 2
+	g.audio.play("discover", Vector2.ZERO, -4.0)
+	law().tell({"id": "tipoff", "icon": "cell", "col": Color("#ffd27a"), "cap": "%s  ·  mission started" % str(fixer().name), "title": "Break out of Gravelock", "secs": 14.0,
+		"body": PLAN_SAY % ceili(law().sentence() / 60.0),
+		"facts": [["scan", "Read the door code off the console in the guard station. The guard there walks over to intake now and then"], ["cell", "Take the staff door behind the laundry and smash the vent in the air plant"],
+			["badge", "Seen where you shouldn't be, you get one warning. After that it is your cell and a minute more"]]})
+
+## What to do next on the way out, and where ([] when you are on no such thing).
+func step_text() -> Array:
+	if way_n() == 1:
+		return ["Talk to %s" % str(fixer().name) if phase != NIGHT else "Talk to %s in the morning" % str(fixer().name), fixer().p]
+	if way_n() != 2:
+		return []
+	for u in uses:
+		if str(u.k) == "code" and str(jail().get("code", "")) == "":
+			return ["Read the door code in the guard station while its guard is away", u.p]
+	if player.p.x < door.p.x and where() != "Air plant":
+		return ["Staff door behind the laundry: code %s" % str(jail().get("code", "")), door.p]
+	return ["Smash the vent in the air plant", vent_p]
+
 func _uses():
 	use("bunk", bunk_p + Vector2(16, 6), 0.1, "Sleep in your bunk (time runs %d times faster)" % int(law().REST_SPEED), "Lying down")
 	use("dirty", spot(61, 22.5), 0.8, "Take a load of laundry", "Taking a load", {"mark": true})
@@ -768,6 +817,7 @@ func step_site(dt: float):
 	_step_fade(dt)
 	_step_day(dt)
 	_step_inmates(dt)
+	_step_plan(dt)
 	if door_t > 0.0:
 		door_t -= dt
 		if door_t <= 0.0:
@@ -803,6 +853,10 @@ func update_near():
 		if m.has("use"):
 			m.use.p = m.p
 			m.use.shut = not m.wants
+	if way_n() == 1 and not alarm and (player.p as Vector2).distance_to(fixer().p) < 38.0:
+		near = {"kind": "inmate", "m": fixer()}
+		prompt = g.controls.prompt("interact") + " Talk to %s" % str(fixer().name)
+		return
 	var best := {}
 	for u in uses:
 		var d: float = (player.p as Vector2).distance_to(u.p)
@@ -830,6 +884,9 @@ func update_near():
 
 func interact():
 	if near is Dictionary and str(near.kind) == "inmate":
+		if way_n() == 1 and near.m == fixer():
+			_start_plan()
+			return
 		g.notify("%s: \"%s\"" % [str(near.m.name), str(near.m.say)], Color("#c8d4e0"))
 		return
 	if near is Dictionary and str(near.kind) == "use":
@@ -862,7 +919,7 @@ func hint() -> String:
 			return "Take the tray to somebody at the tables"
 	if where() == "Laundry" and washers.any(func(w): return float(w.t) > 0.0):
 		return "The machine needs a moment"
-	if str(jail().get("code", "")) != "":
+	if str(jail().get("code", "")) != "" and way_n() != 2:
 		return "Door code %s: the locked door behind the laundry" % str(jail().code)
 	match phase:
 		ROLL:
@@ -871,6 +928,8 @@ func hint() -> String:
 			return "Carry trays from the counter in the mess hall"
 		NIGHT:
 			return "Stay in your cell, or sleep"
+	if way_n() == 0 and fmod(t, 24.0) > 14.0:
+		return "Talk to the others: some of them know this place well"
 	return "Mop the spills or wash a load: work cuts your sentence"
 
 func mood_line() -> String:
@@ -884,6 +943,9 @@ func feed_suit():
 	var lines: Array = [[objective_text(), Color("#ff8a4a") if alarm else Color("#a7e2d6")]]
 	if not alarm and hint() != "":
 		lines.append([hint(), Color("#8a96a6")])
+	var next := step_text()
+	if not alarm and not next.is_empty():
+		lines.append(["A way out: " + str(next[0]), WAY_COL])
 	suit.set_objective("CUSTODY", lines)
 	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
 		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
@@ -900,18 +962,48 @@ func shows_sight() -> bool:
 	return offence() != "" or where() in OFF or (phase == NIGHT and not in_cell())
 
 func draw_fx():
+	_draw_fx()
+	var next := step_text()
+	if not next.is_empty() and not alarm and visible_at(next[1], 60.0):
+		var m := up_at((next[1] as Vector2) + Vector2(0, -14), 58.0 + 2.0 * sin(t * 3.0))
+		fx_node.draw_colored_polygon(PackedVector2Array([m + Vector2(-5, -7), m + Vector2(5, -7), m]), WAY_COL)
+
+func _draw_fx():
 	if shows_sight():
-		super()
+		super.draw_fx()
 		return
 	var l := enemies
 	enemies = []
-	super()
+	super.draw_fx()
 	enemies = l
 
 func draw_hud():
 	super()
+	_draw_way()
 	if fade > 0.0:
 		hud.draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(0, 0, 0, fade))
+
+## An arrow at the edge while the next step on the way out is off the screen.
+func _draw_way():
+	var next := step_text()
+	if next.is_empty() or alarm or dead:
+		return
+	var vs := get_viewport_rect().size
+	var at: Vector2 = world.position + (next[1] as Vector2) * world.scale
+	if Rect2(Vector2.ZERO, vs).grow(-30.0).has_point(at):
+		return
+	var from: Vector2 = world.position + (player.p as Vector2) * world.scale
+	var d := (at - from).normalized()
+	var box := Rect2(Vector2.ZERO, vs).grow_individual(-44.0, -150.0, -44.0, -130.0)
+	from = from.clamp(box.position, box.end)
+	var far := INF
+	if absf(d.x) > 0.001:
+		far = minf(far, ((box.end.x if d.x > 0.0 else box.position.x) - from.x) / d.x)
+	if absf(d.y) > 0.001:
+		far = minf(far, ((box.end.y if d.y > 0.0 else box.position.y) - from.y) / d.y)
+	var p := from + d * maxf(0.0, far)
+	var side := d.orthogonal()
+	hud.draw_colored_polygon(PackedVector2Array([p + d * 13.0, p - d * 8.0 + side * 9.0, p - d * 3.0, p - d * 8.0 - side * 9.0]), WAY_COL)
 
 # --------------------------------------------------------- light and drawing
 

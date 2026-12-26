@@ -316,7 +316,8 @@ func on_foot(room) -> Dictionary:
 			h = 1.0
 		out.heat = maxf(float(out.heat), h)
 	if not boss.is_empty():
-		return {"heat": 3.0 if float(boss.hp) < float(boss.max_hp) * LAST_LEGS else 2.0, "foe": "named_" + str(boss.named)}
+		var h: float = room.duel.heat() if boss.has("duel") and "duel" in room else (3.0 if float(boss.hp) < float(boss.max_hp) * LAST_LEGS else 2.0)
+		return {"heat": h, "foe": "named_" + str(boss.named)}
 	if "fin" in room and not (room.fin as Dictionary).is_empty():
 		out.heat = 3.0
 	var fight := float(out.heat) >= 2.0

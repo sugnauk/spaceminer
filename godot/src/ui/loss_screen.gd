@@ -51,7 +51,7 @@ func open(d: Dictionary):
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	ui.modal.add_child(v)
-	v.add_child(ui.lbl("%s  ·  %s" % ["MED BAY" if not d.get("out", false) else "ESCAPE POD", str(d.ship).to_upper()], 9, ui.C_DIM))
+	v.add_child(ui.lbl("%s  ·  %s" % ["ESCAPE POD" if d.get("out", false) or str(d.get("pod", "killed")) != "killed" else "MED BAY", str(d.ship).to_upper()], 9, ui.C_DIM))
 	v.add_child(ui.title_lbl(str(d.title).to_upper(), 26, red))
 	v.add_child(ui.wrap_lbl(str(d.how), 10, Style.TEXT, LEFT_W + RIGHT_W))
 	var row := HBoxContainer.new()
@@ -82,7 +82,7 @@ func open(d: Dictionary):
 		for i in range(slips.size()):
 			right.add_child(_slip(i, slips[i]))
 	right.add_child(_tip(str(d.get("tip", ""))))
-	for e in [["armour", "LOST WITH YOU", str(d.get("you", ""))], ["crate", "LOST ABOARD", str(d.get("aboard", ""))]]:
+	for e in [["armour", "LEFT IN THE WRECK, %d MINUTES TO GO BACK FOR IT" % int(g.losses.BOX_TIME / 60.0) if d.get("wreck", false) else "LOST WITH YOU", str(d.get("you", ""))], ["crate", "LOST ABOARD", str(d.get("aboard", ""))]]:
 		if str(e[2]) != "":
 			right.add_child(ui.lbl(str(e[1]), 8, ui.C_DIM))
 			right.add_child(Law.fact(ui, str(e[0]), str(e[2]), red, RIGHT_W))

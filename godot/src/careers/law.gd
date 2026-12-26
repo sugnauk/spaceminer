@@ -85,6 +85,7 @@ const FINE_GRACE := 1800.0         # unpaid fines become wanted 1 after this
 const DECAY_1 := 900.0             # wanted 1 clears after this long clean
 const HACK_TIME := 20.0
 const SENTENCE := [0.0, 240.0, 360.0, 480.0, 840.0, 1320.0]   # seconds of prison by wanted level
+const LONG_STRETCH := 600.0         # over this, somebody inside offers you the way out (prison.gd)
 const MERIT_SECONDS := 3.0         # sentence cut by a merit earned at work in prison
 const CAUGHT_TIME := 60.0          # added when a guard takes you back to your cell
 const YARD_RADIUS := 650.0
@@ -539,6 +540,10 @@ func yard() -> Vector2:
 	var rg: Dictionary = g.rocks.ring(prison_wi())
 	return rg.c + Vector2(0, float(rg.r))
 
+## A sentence of more than ten minutes, as it was at its longest.
+func long_stretch() -> bool:
+	return maxf(float(st().prison.get("full", 0.0)), sentence()) > LONG_STRETCH
+
 func sentence() -> float:
 	return float(st().prison.get("left", 0.0))
 
@@ -589,6 +594,7 @@ func imprison(mult := 1.0, how := "", by := "concord"):
 	if how == "":
 		how = "You turned yourself in: a quarter off the sentence." if mult < 1.0 else "You were caught."
 	var facts: Array = [["cell", "Mopping, laundry and serving meals cut your sentence. Sleep and time runs %d times faster" % int(REST_SPEED)]]
+	facts.append(["badge", "Somebody in there may know another way out" if long_stretch() else "Talk to the other inmates. They know the place"])
 	if ore > 0:
 		facts.push_front(["crate", "%d ore impounded" % ore])
 	tell({"id": "booked", "icon": "cuffs", "photo": true, "plate": "GR %04d" % (1000 + rng_plate()), "col": Color("#ff5468"), "cap": "Gravelock prison  ·  booked", "title": "%d minutes" % int(ceil(sentence() / 60.0)),
@@ -971,7 +977,7 @@ func step_response(dt1: float, wi: int, si: int, w: Dictionary):
 		if lvl < 2:
 			# stand down: police leave once you are no longer worth chasing
 			for o in w.get("warships", []).duplicate():
-				if o.get("police", false) and not o.get("prison_guard", false):
+				if o.get("police", false) and not o.get("prison_guard", false) and not o.has("react"):      # (react: helping you, flight/reactions.gd)
 					w.warships.erase(o)
 		return
 	if g.pilot.claim_pending():
@@ -994,7 +1000,7 @@ func step_response(dt1: float, wi: int, si: int, w: Dictionary):
 func police_here(w: Dictionary) -> int:
 	var n := 0
 	for o in w.get("warships", []):
-		if o.get("police", false):
+		if o.get("police", false) and not o.has("react"):
 			n += 1
 	return n
 

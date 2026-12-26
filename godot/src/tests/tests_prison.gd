@@ -17,7 +17,7 @@ func _init(tests):
 	law = g.law
 
 func suites() -> Array:
-	return [test_intake, test_jobs, test_guards, test_way_out, test_shafts, test_ice, test_ice_bot, test_on_the_run, test_records]
+	return [test_intake, test_jobs, test_guards, test_way_out, test_plan, test_shafts, test_ice, test_ice_bot, test_on_the_run, test_records]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -156,6 +156,32 @@ func test_way_out():
 	ok(_do(cell, "vent") and law.loose() and g.scenes.mode == law.SHAFT_MODE, "smash it and you are in the shafts")
 	law.recapture("test")
 	ok(not law.loose() and str(law.st().prison.get("code", "")) == "", "caught: they change the code")
+	law.release(false)
+
+func test_plan():
+	var cell = _cell()
+	for i in range(8):
+		cell._step_plan(3.0)
+	ok(cell.way_n() == 0 and cell.step_text().is_empty(), "a short stretch: nobody offers")
+	law.st().prison.full = law.LONG_STRETCH + 1.0
+	cell._new_phase(cell.WORK)
+	for i in range(8):
+		cell._step_plan(3.0)
+	ok(cell.way_n() == 1 and cell.step_text()[1] == cell.fixer().p, "over ten minutes somebody wants a word, and you are shown to them")
+	cell.player.p = cell.fixer().p
+	cell.update_near()
+	cell.interact()
+	ok(cell.way_n() == 2 and "guard station" in cell.step_text()[0], "talk to them and you are on it: the code first")
+	_do(cell, "code")
+	ok(cell.step_text()[1] == cell.door.p and str(law.st().prison.code) in cell.step_text()[0], "then the staff door")
+	cell.player.p = cell.door.p + Vector2(40, 0)
+	ok(cell.step_text()[1] == cell.vent_p, "then the vent")
+	law.recapture("test")
+	ok(law.st().prison.plan == 2 and "code" in cell.step_text()[0], "caught, you are still on it, with a new code to find")
+	law.release(false)
+	law.set_wanted(0, 4)
+	law.imprison()
+	ok(law.long_stretch(), "wanted level 4 is a long stretch")
 	law.release(false)
 
 func test_shafts():

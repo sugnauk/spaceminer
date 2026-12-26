@@ -1,5 +1,5 @@
 extends Node2D
-## Galaxy at Large main node: owns the save state (S), runs the simulation loop and
+## Interstellar Contractor main node: owns the save state (S), runs the simulation loop and
 ## exposes helpers and player commands to the modules in res://src.
 
 const DB = preload("res://src/core/db.gd")
@@ -135,6 +135,7 @@ var base_hull               # your base from space, built from its rooms (src/st
 var home                    # walkable home base: modules, deliveries, armoury (src/careers/home.gd)
 var flagship                # capital ships as mobile bases: hangars, parked capitals (src/careers/flagship.gd)
 var losses                  # what dying costs, and what is safe (src/careers/losses.gd)
+var epod                    # the escape pod out of a lost ship, and your wreck (src/flight/escape_pod.gd)
 var ownership               # ship copies and insurance claims (src/careers/ownership.gd)
 var aboard                  # walk your ship in space (src/flight/aboard.gd)
 var interact                # v0.58 the one interact key in flight (src/flight/interact.gd)
@@ -168,6 +169,8 @@ var nav                     # semi-automatic course to the tracked mission (src/
 var giants                  # the giant beasts: contracts, what you have killed (src/planets/giants/giants.gd)
 var bosses                  # named outlaws who carry the rare gear (src/onfoot/bosses.gd)
 var auctions                # ship auctions: rare colourways and one-off ships (src/careers/auctions.gd)
+var first_ship              # your first ship, built up a part at a time (src/progression/first_ship.gd)
+var opening                 # the game opens a step at a time (src/progression/opening.gd)
 var laurels                 # ships you earn, not buy (src/careers/laurels.gd)
 var outlaws                 # named outlaws: the persistent wanted list (src/careers/outlaws.gd)
 var battle                  # fleet battles: a siege fought out where you are (src/galaxy/fleet_battle.gd)
@@ -190,6 +193,7 @@ var conflicts               # 9.4 conflict events: blockades, raids, sieges, lib
 var news                    # 10.1-10.2 galaxy news feed and history log (src/galaxy/news.gd)
 var aftermath               # what the walls say about you: murals, changed posters, memorials (src/art/aftermath.gd)
 var adverts                 # adverts, posters, graffiti and news screens, painted as shown (src/art/adverts.gd)
+var captains                # two hundred captains with ships, homes and memories (src/galaxy/captains.gd)
 var people                  # 10.3 named characters: leaders, admirals, fixers, brokers, rivals (src/galaxy/people.gd)
 var travel_events           # travel event director: distress calls, ambushes, derelicts, storms (src/flight/travel_events.gd)
 var codex                   # v0.27 codex and expanded achievements (src/progression/codex.gd, feats.gd)
@@ -509,6 +513,11 @@ func _ready():
 	laurels = load("res://src/careers/laurels.gd").new(self)
 	stores.register(outlaws)
 	stores.register(laurels)
+	first_ship = load("res://src/progression/first_ship.gd").new(self)
+	stores.register(first_ship)
+	opening = load("res://src/progression/opening.gd").new(self)
+	stores.register(opening)
+	opening.connect_bus()
 	auctions = load("res://src/careers/auctions.gd").new(self)
 	stores.register(auctions)
 	outlaws.connect_bus()
@@ -540,6 +549,8 @@ func _ready():
 	aftermath = load("res://src/art/aftermath.gd").new(self)
 	people = load("res://src/galaxy/people.gd").new(self)
 	stores.register(people)
+	captains = load("res://src/galaxy/captains.gd").new(self)
+	stores.register(captains)
 	haul = Haul.new(self)
 	stores.register(haul)
 	boarding = Boarding.new(self)
@@ -579,6 +590,7 @@ func _ready():
 	dropped = load("res://src/onfoot/floor_items.gd").new(self)
 	stores.register(dropped)
 	losses = load("res://src/careers/losses.gd").new(self)
+	epod = load("res://src/flight/escape_pod.gd").new(self)
 	stores.register(losses)
 	gmods = load("res://src/onfoot/gun_mods.gd").new(self)
 	stores.register(gmods)
@@ -796,7 +808,7 @@ func _ready():
 		if not smoke and not dev_flags:
 			guided.on_begin(loaded)
 		if not smoke:
-			ui.notify(("Welcome back to Galaxy at Large " if loaded else "Welcome to Galaxy at Large ") + version_label(), UI.C_ACC, 15.0)
+			ui.notify(("Welcome back to Interstellar Contractor " if loaded else "Welcome to Interstellar Contractor ") + version_label(), UI.C_ACC, 15.0)
 			ups.tell_refund()
 		if float(S.get("plans_refund", 0.0)) > 0.0:
 			# v0.66: a save from before research was removed
@@ -1301,6 +1313,7 @@ func toggle_fullscreen():
 
 func rebuild_all():
 	battle.pod = {}
+	epod.reset()
 	battle.prep = 0.0
 	galaxy.state()
 	for wi in range(S.worlds.size()):
@@ -1768,6 +1781,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	flagship.step(dt, unload)
 	ownership.step(dt)
 	losses.step(dt)
+	epod.step_wrecks()
 	aboard.step(dt)
 	personal.step(dt)
 	crafting.step(dt)
@@ -1782,6 +1796,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	outposts.step(dt)
 	roles.step(dt, fuel.at_station())
 	crew.step(dt, fuel.at_station())
+	captains.step(dt, fuel.at_station())
 	travel_events.step(dt)
 	jobs.step(wi, S.player, dt)
 	industry.step_dropoff(wi, home)   # stores materials; ore sells only at a station

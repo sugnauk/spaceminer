@@ -159,6 +159,8 @@ func has_sprite(name: String) -> bool:
 	return sprite(name) != null
 
 func sprite(name: String):
+	if stands.has(name):
+		name = stands[name]
 	if sprites.has(name):
 		var old = sprites[name]
 		if Packed.on and old != null:
@@ -274,7 +276,7 @@ func put(name: String, pos: Vector2, angle: float, scale := 1.0, tint := Color(0
 	if atlas:
 		# tells the shader the texture is a volume atlas (and whether r is a
 		# wardrobe column)
-		if absf(tint.g - Wardrobe.WORN) > 0.01:
+		if absf(tint.g - Wardrobe.WORN) > 0.01 and absf(tint.g - GOLD_PUT) > 0.002:
 			tint.g = 1.0
 	put_tex(s.tex, pos, angle, scale, tint, float(s.get("depth", 32)), lift, order, float(s.w) if atlas else -1.0, s.get("disc"))
 	if s.has("ticker"):
@@ -317,7 +319,9 @@ func put_cloth(name: String, pos: Vector2, angle: float, scale: float, tint: Col
 ## livery: the tint column of its painted parts, as put()'s tint.r.
 ## bent: from Bent.bend(), for a model that bends as a whole (art/bent.gd).
 const LIMB_G := 0.81
-func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := [], on := []):
+const GOLD_LIMB := 205.0 / 255.0     # green of a limb that glows gold (flash is how strongly: over 0.8 it goes white)
+const GOLD_PUT := 251.0 / 255.0      # the same in put()'s tint: gold() below
+func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scale := 1.0, flash := 0.0, order = null, ground := -INF, upto := INF, livery := 0.0, bent := [], on := [], gold := 0.0):
 	var s = sprite(name)
 	if s == null:
 		return
@@ -329,7 +333,11 @@ func put_limb(name: String, at: Vector3, way: Basis, pivot := Vector3.ZERO, scal
 	var ts := Vector2(float(s.w), float(s.h))
 	var box: Rect2 = row[1]
 	box.position += ts * 0.5
-	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+	queue.append([float(order) if order != null else near(at), s.tex, Vector2(at.x, at.y - (at.z + up - row[2] * u) * view_tan), 0.0, scale * f, Color(livery, GOLD_LIMB, gold, 1) if gold > 0.0 else Color(livery, LIMB_G, flash, 1), float(row[3]), float(s.w), null, row[0], box])
+
+## put()'s tint for a model that glows gold, k 0..1: something to shoot at.
+static func gold(k: float) -> Color:
+	return Color(0, GOLD_PUT, k, 1) if k > 0.0 else Color(0, 0, 0, 1)
 
 ## Sort key for something off the ground: how near the camera it is.
 func near(at: Vector3) -> float:
@@ -380,6 +388,7 @@ var drawn := 0              # voxel quads drawn last frame (dev stats)
 var switches := 0           # texture changes between them (each one is a new draw call)
 var unique := 0             # distinct textures among them
 var showing := {}           # and those, kept as long as the drawing stands
+static var stands := {}      # model -> the one drawn in its place (first_ship.gd: a ship still being built)
 static var now := 0         # msec, once a drawing (sprite(), forget())
 
 func _flush():

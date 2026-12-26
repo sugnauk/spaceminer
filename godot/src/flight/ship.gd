@@ -61,6 +61,8 @@ const DIG_FACE := 0.9            # radians off the bow it still bites
 
 func compute():
 	var S: Dictionary = g.S
+	if g.get("first_ship") != null:
+		g.first_ship.apply()
 	var h: Dictionary = g.db.hull(int(S.hull_id))
 	var pi := int(S.current)
 	var envd: Dictionary = g.db.planets[pi].env

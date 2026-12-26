@@ -619,7 +619,8 @@ def fit(hull, parts):
         full.man["anchors"]["muzzle"][i][0] = x
     old = glob.glob(os.path.join(V.OUT, "vx_wk_%s_[0-9]*.*" % hull[3:]))
     for f in old:
-        if f.endswith((".png", ".json")):
+        n = os.path.basename(f).rsplit(".", 1)
+        if n[-1] in ("png", "json") and n[0][len("vx_wk_%s_" % hull[3:]):].isdigit():      # (not those of vx_ship_cruiser_2)
             os.remove(f)
     lifted = {}
     whole, dropped = None, np.zeros(g.shape, bool)

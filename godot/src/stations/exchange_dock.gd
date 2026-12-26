@@ -323,6 +323,8 @@ func gate_k(pt: Dictionary) -> float:
 func gate_wanted(pt: Dictionary) -> bool:
 	if not appr.is_empty() and appr.get("gate") == [pt.c, pt.i]:
 		return true
+	if g.traffic.departures.at_gate(pt):
+		return true
 	var lp := lane_pos(pt, g.S.player)
 	return lp.y < float(pt.hw) * 1.2 and lp.x < LANE * 0.95 and lp.x > -float(pt.get("len", 700.0))
 
@@ -520,6 +522,7 @@ func dock(pt := {}) -> bool:
 	if pt.has("lair") and g.dens.refusal(str(pt.lair)) != "":
 		return false
 	last_port = pt
+	g.traffic.departures.arrive()
 	var home: bool = str(pt.get("kind", "exchange")) == "base"
 	var opts := {"wi": wi, "label": label(wi).to_upper(), "sub": "Neutral trade concourse · all vendors", "zone": want_zone}
 	want_zone = ""
@@ -834,8 +837,15 @@ func lift_floor() -> String:
 func covered() -> bool:
 	return not tr.is_empty() and float(tr.k) < (0.93 if str(tr.kind) == "lift" else 0.7)
 
-func _park():
+## The dock you come out of ({} = none): the port you went into, or the
+## exchange's dock for the ship you fly now.
+func port_out() -> Dictionary:
+	if str(last_port.get("kind", "")) in ["den", "mother", "lair", "fermata"]:
+		return last_port
 	var sp: Array = spots(int(g.S.current))
+	return dock_for(sp[0], my_class(), int(g.S.current)) if not sp.is_empty() else {}
+
+func _park():
 	if last_home and g.base.has_hub(int(g.S.current)):
 		var pd: Vector2 = ports(int(g.S.current)).back().entry
 		g.S.player = pd + pd.normalized() * 40.0
@@ -846,8 +856,8 @@ func _park():
 			g.S.facing = -PI * 0.5
 		if g.get("camera") != null:
 			g.camera.position = g.S.player
-	elif not sp.is_empty() or str(last_port.get("kind", "")) in ["den", "mother", "lair", "fermata"]:
-		var pt: Dictionary = last_port if str(last_port.get("kind", "")) in ["den", "mother", "lair", "fermata"] else dock_for(sp[0], my_class())
+	elif not port_out().is_empty():
+		var pt := port_out()
 		g.S.player = (pt.door as Vector2) + (pt.dir as Vector2) * 60.0
 		g.S.velocity = (pt.dir as Vector2) * 120.0
 		g.S.facing = float(pt.a)
@@ -909,6 +919,8 @@ func _unmount():
 	if node != null:
 		if node.get("aboard") != true:
 			g.damage.spread.undocked()
+			if not last_home:
+				g.traffic.departures.emerge(node if in_hangar() else null, port_out())
 		node.queue_free()
 		node = null
 	g.paused = paused_before
@@ -1221,7 +1233,7 @@ func _draw_parked(v, wi: int, pt: Dictionary):
 	var pool: Array = pk[0]
 	for j in range(spots_l.size()):
 		var sp: Vector2 = spots_l[j]
-		if sp.distance_to(into) < 90.0:
+		if sp.distance_to(into) < 90.0 or g.traffic.departures.took(pt, sp):
 			continue
 		var h := posmod(wi * 31 + int(pt.i) * 7 + j * 13, 97)
 		if h % 5 == 0:

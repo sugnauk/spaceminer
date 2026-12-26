@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --path godot -s res://tools/prison_shot.gd -- out_dir [prison|shafts|ice] spot...
 ## A spot is name:x:y[:key=value...], x and y in the scene's own tiles (ORIGIN
 ## for the prison). Keys: phase (0-4), zoom (the whole map at this scale),
-## wait (frames), carry, alarm, hud, cut (in the crawler, theirs behind).
+## wait (frames), carry, alarm, hud, plan (0-3), cut (in the crawler, theirs behind).
 
 var game: Node
 var frame := 0
@@ -72,6 +72,17 @@ func _process(_dt: float) -> bool:
 				sc.street.job.cars[i].wait = 0.0
 		if o.has("carry"):
 			sc.carry = o.carry
+		if o.has("plan"):               # the way out: 1 somebody wants a word, 2 on it, 3 with the code
+			var pr: Dictionary = g.law.st().prison
+			pr.full = 840.0
+			pr.left = 830.0
+			pr.plan = mini(2, int(o.plan)) if o.plan != "0" else 0
+			if o.plan == "3":
+				pr.code = "4417"
+			if o.plan == "0":
+				sc.tip_t = 999.0
+			elif o.plan == "2":
+				sc._start_plan()
 		if o.has("alarm"):
 			sc.raise_alarm()
 		if want == "surface":

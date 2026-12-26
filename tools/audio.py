@@ -76,10 +76,17 @@ def norm(x, peak=0.85):
 
 # Made from real recordings since the sound revamp (tools/sound_out.py): the
 # versions in here are no longer written.
-REPLACED = set("""bolt engine_loop engine_atlas engine_corvane engine_helix engine_optimus engine_umbra engine_wartech
-foe_dmr foe_light foe_rifle foe_shotgun foe_smg gun_dmr gun_heavy gun_light gun_lmg gun_plasma gun_rail gun_rifle
-gun_shotgun gun_smg gun_thump hit_hull hit_shield hit_take mag_in mag_out pump ship_break sw_cannon sw_distort
-sw_enemy sw_laser sw_rail sw_scatter""".split())
+REPLACED = set("""ab_arc ab_broadside ab_charge ab_cloak ab_combo ab_dash ab_decoy ab_deny ab_drones ab_emp ab_flak ab_flak_pop
+ab_gravity ab_hook ab_implode ab_ion ab_lance ab_lance_charge ab_mine ab_mine_blast ab_multi ab_nova ab_overdrive
+ab_paint ab_ram ab_ram_hit ab_ready ab_repair ab_rockets ab_seismic ab_shield ab_thermal ab_torp_hit ab_torpedo
+ab_wing bolt engine_atlas engine_corvane engine_helix engine_loop engine_optimus engine_umbra engine_wartech foe_dmr
+foe_light foe_rifle foe_shotgun foe_smg gun_battle gun_bone gun_bow gun_catch gun_clang gun_coil gun_curse gun_dmr
+gun_dragon gun_drum gun_duel gun_echo gun_fade gun_flame gun_frost gun_gavel gun_grub gun_gulp gun_heavy gun_hex
+gun_hush gun_ice gun_ironclad gun_jade gun_jar gun_king gun_kings gun_knuckle gun_lever gun_light gun_lmg gun_lucky
+gun_mark gun_maw gun_nail gun_needle gun_night gun_odds gun_patter gun_plasma gun_pop gun_prism gun_rail gun_ram
+gun_rifle gun_rivet gun_rockets gun_royal gun_sapper gun_saw gun_sawn gun_shotgun gun_siege gun_slab gun_smg
+gun_spit gun_thump gun_verdict gun_volt gun_warhound gun_weld gun_wind hit_hull hit_shield hit_take mag_in mag_out
+pump ship_break sw_cannon sw_distort sw_enemy sw_laser sw_rail sw_scatter ult_charge ult_lance ult_ready""".split())
 
 
 def write_wav(name, x):

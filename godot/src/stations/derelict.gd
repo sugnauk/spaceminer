@@ -555,6 +555,7 @@ func generate_ship():
 	var sz := ShipPlan.size_for(dims, str(hd.get("cls", "M")), hd)
 	var centre := Vector2((pad + sz.x * 0.5) * T, (pad + (sz.y + 2) * 0.5) * T)
 	layout = ShipPlan.new(str(hd.get("key", "")), centre, dims, hd)
+	layout.wide = false
 	layout.build(null, 0.0)
 	layout.crate_props.clear()
 	SiteBreach.shape(self)          # the deck follows the hull's own outline
@@ -1759,6 +1760,7 @@ func explode(p: Vector2, by_player: bool, r: float = NADE.r, dmg: float = NADE.d
 	wild_blast(p, r, dmg)
 	if by_player:
 		SiteRun.blast(self, p, r)
+		duel.burst(p, r, dmg)
 	var pd: float = player.p.distance_to(p)
 	if pd < r and los(p, player.p):
 		hurt_player(dmg * (1.0 - 0.6 * pd / r) * (NADE_SELF if by_player else 0.6) * (1.0 - g.personal.perk("blast")), p, true)
@@ -2483,6 +2485,9 @@ func step_bullets(dt: float):
 			tricks.steer(b, dt)
 		var np: Vector2 = b.p + b.v * dt
 		b.life = float(b.life) - dt
+		if b.player and duel.learn and duel.shot(b, np):
+			b.life = -1.0
+			continue
 		# launcher rounds: burst where they land, on a wall or on a body
 		if b.get("nade", false):
 			var hit_body := false
