@@ -34,7 +34,7 @@ const OF_STATION := {
 	"pale_reach": [["relic"]],
 	"farwatch": [["scope"]],
 	"den": [["lamptree", Vector2(27, 16.2)]],
-	"lair:kitchens": [["still", Vector2(28.4, 19.6)]],
+	"lair:kitchens": [["still", Vector2(32.6, 19.8)]],
 	"lair:split": [["dragon", Vector2(47.6, 21.6)]],
 	"lair:liner": [["ride", Vector2(61.6, 37.8)]],
 	"ship:concord": [["flame", Vector2(63, 18)]],

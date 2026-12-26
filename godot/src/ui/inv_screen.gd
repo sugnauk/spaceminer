@@ -531,10 +531,11 @@ func belt_grid(v: VBoxContainer, w: float):
 	var bo = g.boosts
 	var bx := n
 	var gear: Array = bo.SUPPLIES + bo.local_nades()
-	n += int(bo.STIM_MAX) + int(bo.EACH_MAX) * gear.size()
+	var small: int = int(bo.STIM_MAX) + (int(bo.DOSE_MAX) if bo.doses() > 0 else 0)
+	n += small + int(bo.EACH_MAX) * gear.size()
 	for i in range(n - bx):
-		ghosts.append("medpen" if i < int(bo.STIM_MAX) else "grenade")
-	for k in bo.STIMS + bo.LOCAL_STIMS + bo.COOKED + gear:
+		ghosts.append("medpen" if i < small else "grenade")
+	for k in bo.STIMS + bo.LOCAL_STIMS + bo.COOKED + bo.DRUGS + gear:
 		if k == bo.SUPPLIES[0]:
 			bx = n - int(bo.EACH_MAX) * gear.size()
 		for j in range(bo.count(k)):
@@ -563,6 +564,9 @@ func belt_grid(v: VBoxContainer, w: float):
 				var bk: String = t.boost
 				if g.boosts.is_stim(bk):
 					var set_it: bool = g.boosts.ready_stim() == bk
+					if bk in bo.DRUGS:
+						acts.append(["Load it now" if bk == "cindrite" else "Take it now", func(): g.highs.take_now(bk), g.highs.lock(bk) != "", g.highs.lock(bk)])
+						acts.append(["Back in the hold", func(): g.highs.put_back(bk), not at_ship])
 					acts.append(["Ready for " + g.controls.label("stim"), func(): p.st()["stim"] = bk, set_it])
 				elif bk != "cell":
 					acts.append(["Ready to throw", func(): p.st()["nade"] = bk, g.boosts.nade() == bk])

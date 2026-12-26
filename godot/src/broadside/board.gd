@@ -4,7 +4,8 @@ extends Control
 ## pair facing each other is one battle; a ship's own two cards lie on it, and
 ## between the rows lie the three open cards all ships share. To the right the
 ## other player's name card, the pack, the lamps of the ships sunk and the rule
-## book; beside your hand what you can do now. Tap a card, then a ship; or drag
+## book; beside your hand what you can do now, and under each ship of yours its
+## bet while there is raising. Tap a card, then a ship; or drag
 ## it there. A ship tapped by itself shows its special move. See table.gd for the
 ## save, rules.gd for the rules. Everything shown comes from the match; the only
 ## thing kept back is what a player may not see.
@@ -36,9 +37,10 @@ const SIDE_W := 132.0
 const FLY := 0.26                # s a missile takes to cross
 const AWAY := 0.92               # the size of the far side's ships, for yours
 const STRIP := 74.0              # between the two rows
+const BET := 24.0                # under your ships: raise, stay or fold
 const OPEN := Vector2(44, 65)    # an open card there
 const PAUSE := 0.7               # s the other player takes at least
-const BATTLE := 2.1              # s a battle takes when the cards turn over
+const BATTLE := 1.45             # s a battle takes when the cards turn over, and more for each hit
 const FX := {"gun": "Big gun", "devour": "Devour", "wide": "Broadside"}
 
 var g
@@ -62,6 +64,7 @@ var cards: Array = []            # a Card a card
 var views: Array = [[], []]      # ShipView by player and lane
 var picks: Array = []            # the cards you hold up: to discard, or the one to lay
 var pend: Array = []             # by lane: the card you have put there this turn, or -1
+var bets: Array = []             # the lanes you raise, or of those they raised the ones you fold
 var aiming := -1                 # the ship of yours whose move wants a target
 var orders: Control              # the tiles beside the hand
 var stage: Control               # the table, drawn k times as large as its own measures
@@ -196,7 +199,7 @@ func _seat():
 			views[p].append(v)
 			v.position = Vector2(fits.x, 60.0 if p == 1 else size.y * 0.5)
 	if m.phase == "done":            # you got up while the cards lay open
-		open_ = m.live()
+		open_ = m.on()
 
 func deal(who_: String, stake: int, seed_ := -1, for_cup := 0):
 	who = who_
@@ -273,7 +276,7 @@ func layout():
 	fits = free / k
 	_lay_cloth()
 	stage.size = fits
-	sh = clampf(floorf((hand_y() - 10.0 - STRIP - 4.0 - far_y()) * 0.5), 90.0, 150.0)
+	sh = clampf(floorf((hand_y() - 10.0 - BET - STRIP - 4.0 - far_y()) * 0.5), 88.0, 150.0)
 	labels.gap.custom_minimum_size.y = 219.0 * k
 	_side_size()
 	_lay_orders()
@@ -309,6 +312,10 @@ func _lay_orders():
 	btns.go.size = Vector2(q.size.x, 47.0) * k
 	btns.alt.position = (q.position + Vector2(0, 50.0)) * k
 	btns.alt.size = Vector2(q.size.x, 38.0) * k
+	for i in range(Rules.FLEET):
+		var x := lane_x(i, Rules.FLEET)
+		btns["bet%d" % i].position = Vector2(x.x + 2.0, near_y() + sh + 5.0) * k
+		btns["bet%d" % i].size = Vector2(x.y - 4.0, BET + 1.0) * k
 
 func pack_at() -> Vector2:
 	return Vector2(fits.x - SIDE_W + 9.0, 62.0)
@@ -419,14 +426,14 @@ func my_move() -> bool:
 func doing() -> String:
 	if m == null or not m.phase in ["first", "second"] or m.turn != 0:
 		return ""
-	return "lay" if m.changed else "change"
+	return "lay" if m.changed or m.late else "change"
 
 func can_hold() -> bool:
 	return my_move() and doing() != ""
 
 ## Has every ship of yours its card for this turn?
 func full() -> bool:
-	return m.live().all(func(i): return pend[i] >= 0)
+	return m.on().all(func(i): return pend[i] >= 0)
 
 ## The kind of target the move that is being aimed wants.
 func aim_at() -> String:
@@ -434,6 +441,7 @@ func aim_at() -> String:
 
 func _calm():
 	picks = []
+	bets = []
 	aiming = -1
 
 ## What each ship card says and how it is lit.
@@ -441,6 +449,7 @@ func _moods():
 	if m == null or m.picking() or views[0].is_empty():
 		return
 	var live: Array = m.live()
+	var on_: Array = m.on()
 	for p in range(2):
 		for i in range(Rules.FLEET):
 			var v = views[p][i]
@@ -448,7 +457,7 @@ func _moods():
 			var l := behind(p, i)
 			var known: bool = l.size() >= 2 and (p == 0 or (sees(i, 0) and sees(i, 1)))
 			v.kind = Rules.KINDS[Rules.kind_of(m.score_of(p, i, l.slice(0, 2)))] if known and (live.has(i) or m.phase == "done") else ""
-			v.tag = "Folded" if m.folds.get(i, -1) == p else ("Raised" if m.raises.has(i) and p == m.raises[i] else str(FX.get(s.fx, "")))
+			v.tag = "Folded" if m.folds.get(i, -1) == p else ("%d hits" % m.stake(i) if m.stake(i) > 1 and FX.get(s.fx, "") == "" and on_.has(i) else str(FX.get(s.fx, "")))
 			v.ready_ = p == 0 and my_move() and m.can_move(0, i)
 			if shows.is_empty():
 				v.hull = s.hull
@@ -459,9 +468,9 @@ func _moods():
 					var on: bool = aim_at() == ("mine" if p == 0 else "foe") and m.aims(0, aiming).has(i)
 					mood = "can" if on or (p == 0 and i == aiming) else "no"
 				elif p == 0 and doing() == "lay" and picks.size() == 1:
-					mood = "can" if live.has(i) and pend[i] < 0 else "no"
-				elif p == 0 and m.phase == "raise":
-					mood = "can" if m.legal({"k": "raise", "ship": i}) else ""
+					mood = "can" if on_.has(i) and pend[i] < 0 else "no"
+				elif p == 0 and bets.has(i):
+					mood = "can" if m.phase == "raise" else "no"
 			v.set_mood(mood)
 			v.queue_redraw()
 
@@ -511,10 +520,23 @@ func tap_ship(v):
 		return
 	inspect(v)
 
+## Can you bet on this battle now: raise it, or stay or fold?
+func can_bet(i: int) -> bool:
+	return my_move() and aiming < 0 and (m.can_raise(i) or m.asked.has(i))
+
+func bet(i: int):
+	if not can_bet(i):
+		return
+	if bets.has(i): bets.erase(i)
+	else: bets.append(i)
+	g.audio.play("tick", Vector2.ZERO)
+	place()
+	_words()
+
 ## A card of yours goes behind a ship.
 func put(i: int, c: int):
-	if not m.live().has(i):
-		tell("%s has nobody to fight." % _nm(i))
+	if not m.on().has(i):
+		tell(("%s's battle is folded." if m.folds.has(i) else "%s has nobody to fight.") % _nm(i))
 		g.audio.play("dry", Vector2.ZERO)
 		return
 	var from := pend.find(c)
@@ -548,23 +570,32 @@ func acts() -> Array:
 	if aiming >= 0:
 		return [[], ["Never mind", "", cancel]]
 	if m.picking():
-		return [["Deal", "with these four", draft.take], []]
+		return [draft.act(), []]
 	match doing():
 		"change":
 			return [["Keep them all", "", _change] if picks.is_empty() else ["Discard %d" % picks.size(), "and draw new ones", _change], []]
 		"lay":
-			return [["Done", "show them your cards" if m.phase == "first" else "and see who raises", _lay] if full() else [], ["Fill for me", "", fill]]
+			return [["Done", "show them your cards" if m.phase == "first" else "face down", _lay] if full() else [], ["Fill for me", "", fill]]
 	match m.phase:
-		"raise": return [["Don't raise", "or tap a ship", func(): go({"k": "raise", "ship": -1})], []]
-		"answer": return [["Stay in", "the loser takes two hits", func(): go({"k": "answer", "stay": 1})], ["Fold", "nobody is hit", func(): go({"k": "answer", "stay": 0})]]
+		"raise":
+			if bets.is_empty():
+				return [["Don't raise", "or tap the ones you like", _bet], []]
+			return [["Raise %d battle%s" % [bets.size(), "s" if bets.size() > 1 else ""], "one more hit for the loser", _bet], []]
+		"answer":
+			if bets.is_empty():
+				return [["Stay in", "or tap one to fold it", _bet], []]
+			return [["Fold %d" % bets.size(), ("one hit" if bets.size() == 1 else "one hit each") if bets.size() == m.asked.size() else "and stay in the rest", _bet], []]
 		"done": return [["Next round", "", func(): go({"k": "deal"})], []]
 	return [[], []]
 
 func _change():
 	go({"k": "change", "cards": picks.duplicate()})
 
+func _bet():
+	go({"k": "raise", "ships": bets.duplicate()} if m.phase == "raise" else {"k": "answer", "fold": bets.duplicate()})
+
 func _lay():
-	var l: Array = m.live().map(func(i): return pend[i])
+	var l: Array = m.on().map(func(i): return pend[i])
 	pend = [-1, -1, -1, -1]
 	go({"k": "lay", "cards": l})
 
@@ -574,7 +605,7 @@ func fill():
 	x.rng.randomize()
 	x.think(m.view(0), "veteran")
 	x.step(10000000)
-	var l: Array = m.live()
+	var l: Array = m.on()
 	pend = [-1, -1, -1, -1]
 	for n in range(l.size()):
 		pend[l[n]] = x.best.cards[n]
@@ -593,10 +624,6 @@ func special(i: int, at := -1):
 		place()
 		_words()
 		return
-	if m.fleets[0][i].id == "mistral":     # the cards of this turn go along
-		var x = pend[i]
-		pend[i] = pend[at]
-		pend[at] = x
 	aiming = -1
 	go({"k": "move", "ship": i, "at": at})
 
@@ -665,7 +692,7 @@ func _drop(at: Vector2):
 func go(mv: Dictionary):
 	if m == null or not m.play(mv):
 		return
-	var p: int = m.log.size()        # who it was: see told
+	var p := 0
 	_calm()
 	note_t = 0.0
 	thinking = false
@@ -679,8 +706,12 @@ func go(mv: Dictionary):
 			"pick":
 				wait = 0.5
 				if p == 0:
-					table.st().fleet = m.fleets[0].map(func(s): return s.id)
 					g.audio.play("slam", Vector2.ZERO, -7.0)
+					if e[2] != "":
+						draft.got()
+						wait = 1.6
+				elif e[2] != "":
+					_heard("Throws one back")
 			"round":
 				if draft != null:
 					draft.done()
@@ -759,7 +790,7 @@ func _moved(p: int, lane: int, at: int, id: String, was: int):
 		var to := _nm(at, 0 if d.aim == "foe" else 1) if d.aim in ["foe", "mine"] else ""
 		news = "Their %s %s." % [d.name, {"mistral": "slips away and trades places with %s" % to, "flint": "blows up your open card", "pirate.flenser": "steals your open card for its own",
 			"pirate.grapnel": "drags your %s in front of it" % to, "hunter.headsman": "sees all your face-down cards", "aurelia": "trades its open card for the %s on the table" % card,
-			"culverin": "loads the big gun. You can't fold against it", "pirate.gallowglass": "smuggles in two extra cards", "vharr.cradle": "hatches two more cards",
+			"culverin": "loads the big gun. You can't fold against it", "pirate.gallowglass": "smuggles in another face-down card", "vharr.cradle": "hatches two more cards",
 			"worldbreaker": "smashes the %s on the table" % card, "titan.vharr": "devours. Its hand counts one kind better", "claymore": "readies a broadside"}[id]]
 
 ## What the other player did that does not show by itself.
@@ -855,9 +886,7 @@ func _show(dt: float):
 			v.glow = 1.0
 		place()
 		_words()
-	if r.folded >= 0 and show_t > 0.5:
-		show_t = BATTLE
-	if r.who < 0 and at.call(0.8):
+	if r.folded < 0 and r.who < 0 and at.call(0.8):
 		pops.append({"p": Vector2(two[0].to.x + two[0].goal.x * 0.5, strip_y() + STRIP * 0.5), "text": "Level", "col": Style.DIM, "t": 0.0})
 	for w in range(2):
 		if r.hits[1 - w] == 0:
@@ -875,7 +904,7 @@ func _show(dt: float):
 			for i in r.beside:
 				bolts.append({"a": a.to + a.goal * 0.45, "b": views[1 - w][i].to + views[1 - w][i].goal * 0.45, "t": 0.0, "col": MINE if w == 0 else THEIRS})
 				_struck(1 - w, i, 1)
-	if show_t >= BATTLE:
+	if show_t >= BATTLE + 0.45 * maxi(r.hits[0], r.hits[1]):
 		for v in two:
 			v.glow = 0.0
 		shows.pop_front()
@@ -1052,14 +1081,15 @@ func inspect(v):
 	right.add_child(pic)
 	right.add_child(g.ui.wrap_lbl("%s. %s" % [d.short, d.text], 8, Style.GOLD, w))
 	var can: bool = mine and my_move() and m.can_move(0, v.lane)
-	var raise: bool = mine and my_move() and m.legal({"k": "raise", "ship": v.lane})
+	var raise: bool = mine and my_move() and can_bet(v.lane)
+	var raise_: bool = raise and m.phase == "raise"
 	if not v.bare:
 		var why: String = m.why_not(0, v.lane) if mine else ("They have used it." if s.spent else ("It is sunk." if s.hull <= 0 else "They can still use it."))
 		right.add_child(g.ui.wrap_lbl("You can use it now, once a match." if can else ("Not now." if why == "" else why), 8, g.ui.C_DIM, w))
 		if s.hull > 0:
 			right.add_child(g.ui.wrap_lbl("%d hit%s sink it." % [s.hull, "s" if s.hull > 1 else " would"] if s.hull > 1 else "One more hit sinks it.", 8, g.ui.C_DIM, w))
 	if raise:
-		right.add_child(g.ui.wrap_lbl("Raise: the loser of this battle takes two hits. They can fold first, and then nobody is hit.", 8, g.ui.C_TEXT, w))
+		right.add_child(g.ui.wrap_lbl("Raise: the loser of this battle takes %d hits. They can fold, and take one." % (m.stake(v.lane) + 1) if m.phase == "raise" else "They raised: the loser takes %d hits. Fold, and you take one." % m.stake(v.lane), 8, g.ui.C_TEXT, w))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(gap)
@@ -1067,9 +1097,10 @@ func inspect(v):
 	acts_.add_theme_constant_override("separation", 7)
 	box.add_child(acts_)
 	if raise:
-		acts_.add_child(Look.action_bar(g, "Raise here", func():
+		acts_.add_child(Look.action_bar(g, "Raise here" if raise_ and not bets.has(v.lane) else ("Don't raise" if raise_ else ("Fold here" if not bets.has(v.lane) else "Stay in")), func():
 			done_page()
-			go({"k": "raise", "ship": v.lane}), TINT))
+			bet(v.lane), TINT))
+
 	if can:
 		acts_.add_child(Look.action_bar(g, str(d.short), func():
 			done_page()
@@ -1079,14 +1110,14 @@ func inspect(v):
 		q.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page(sh_[0])
 
-const RULES := [["The aim", "Sink three of the four ships facing yours. Two hits sink a ship."],
-	["Your fleet", "Four ships: one small, one medium, one large and one capital ship, each picked from three."],
-	["A round", "Three cards lie open for everybody, and you hold eight. A round has two turns, and in each you may first discard up to three cards for new ones."],
-	["Turn one", "Put a card behind each of your ships, face up. Then you see theirs."],
-	["Turn two", "Put a second card behind each, face down. With the three open cards, those two make the ship's hand of poker."],
-	["Raise", "Each side may raise one battle. The loser there takes two hits instead of one. The other side can fold first, and then nobody is hit. So raise a good hand, or a bad one to scare them off."],
+const RULES := [["The aim", "Sink three of the four ships facing yours. Three hits sink a ship."],
+	["Your ships", "You are dealt four of the twelve: a small, a medium, a large and a capital ship. You may throw one back for another of its size, unseen."],
+	["A round", "Three cards lie open for everybody, and you hold eight. Once a round you may discard up to three for new ones."],
+	["Turn one", "Put a card behind each of your ships, face up. Then you see theirs, and there is raising."],
+	["Turn two", "Put a second card behind each, face down, and there is raising again. With the three open cards, those two make the ship's hand of poker."],
+	["Raise", "Raise as many battles as you like. A battle is worth one hit, two when it was raised, three when it was raised in both turns. When they raise, stay in, or fold: a fold costs one hit, and the ship is out of that round. So raise a good hand, or a bad one to scare them off."],
 	["Fire", "All cards turn over. The better hand hits the ship opposite. Level hands both miss. Then the ships that are left close ranks, and a new round is dealt from a full pack."],
-	["Special moves", "Every ship has one, once a match, and you may make one of them a round. Tap a ship to see it. Its picture lights up when it is ready."],
+	["Special moves", "Every ship has one, once a match, for when all cards are down. You may make one of them a round. Tap a ship to see it. Its picture lights up when it is ready."],
 	["Hands, best first", "Straight flush, four of a kind, full house, flush, straight, three of a kind, two pairs, a pair, high card. The same kind goes to the higher cards."]]
 
 func rules_page():
@@ -1137,6 +1168,13 @@ func _buttons():
 		orders.add_child(b)
 		btns[q] = b
 		_thing(b, _draw_tile.bind(q))
+	for i in range(Rules.FLEET):
+		var b := Button.new()
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.pressed.connect(func(): bet(i))
+		orders.add_child(b)
+		btns["bet%d" % i] = b
+		_thing(b, _draw_bet.bind(i))
 	var fill_ := Control.new()
 	fill_.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	side.add_child(fill_)
@@ -1185,6 +1223,18 @@ func _draw_tile(b: Control, z: Vector2, hot: bool, low: float, what: String):
 	_tag(b, a[0], Vector2(4.0, y), z.x - 8.0, Look.fit(Look.FACE, a[0], z.x - 12.0, 14.0), ink)
 	_tag(b, a[1], Vector2(4.0, y + 11.0), z.x - 8.0, Look.fit(Look.FACE, a[1], z.x - 12.0, 8.5, 6.0), Color(ink, 0.85))
 
+## Under a ship of yours: what its battle is worth if you raise, stay or fold.
+func _draw_bet(b: Control, z: Vector2, hot: bool, low: float, i: int):
+	if not can_bet(i):
+		return
+	var up: bool = bets.has(i)
+	var raise: bool = m.phase == "raise"
+	var lit := up == raise           # raised, or staying in
+	_on(b, Vector2(0, low))
+	Look.slab(b, Rect2(0, 0, z.x, z.y - 4.0), Look.col("go").lightened(0.15 if hot else 0.0) if lit else (Color("#3b3240") if not hot else Color("#4c3f4c")), 2.5 - low, 9, Color(0, 0, 0, 0) if lit else Look.col("go"))
+	var words_ := ("Raised to %d" if up else "Raise to %d") % (m.stake(i) + 1) if raise else ("Fold, one hit" if up else "Stay for %d" % m.stake(i))
+	_tag(b, words_, Vector2(4.0, z.y * 0.5 + 1.8 + low), z.x - 8.0, Look.fit(Look.FACE, words_, z.x - 12.0, 11.0), Look.col("go_ink") if lit else Look.col("ink"))
+
 ## The rule book.
 func _draw_book(b: Control, z: Vector2, hot: bool, low: float):
 	_on(b, Vector2(0, low), -0.03)
@@ -1213,6 +1263,8 @@ func _words():
 	var a := acts()
 	btns.go.visible = not a[0].is_empty()
 	btns.alt.visible = not a[1].is_empty()
+	for i in range(Rules.FLEET):
+		btns["bet%d" % i].visible = can_bet(i)
 	for q in orders.get_children():
 		q.queue_redraw()
 	_side_size()
@@ -1226,8 +1278,8 @@ func words() -> Array:
 	if draft != null:
 		return draft.words()
 	var head := "Round %d" % m.round_
-	if m.phase in ["first", "second"]:
-		head += ", turn %s" % ("one" if m.phase == "first" else "two")
+	if m.phase in ["first", "second", "raise", "answer"]:
+		head += ", turn %s" % ("two" if m.late else "one")
 	if note_t > 0.0:
 		return [head, note]
 	if not shows.is_empty():
@@ -1244,10 +1296,9 @@ func words() -> Array:
 			if full(): return [head, "Tap a card to take it back, or you're done."]
 			return [head, "Put a card behind each ship, face up. They will see it." if m.phase == "first" else "Put a second card behind each ship, face down."]
 	match m.phase:
-		"raise": return [head, "Raise a battle? Tap your ship there."]
+		"raise": return [head, "Raise again, or tap a ship that glows for its move." if m.late else "Their first cards are out. Raise any battle you like."]
 		"answer":
-			var lane: int = m.raises.keys().filter(func(q): return m.raises[q] == 1)[0]
-			return [head, "Their %s raises on your %s." % [_nm(lane, 1), _nm(lane)]]
+			return [head, "They raise on %s. Stay in, or fold for one hit." % " and ".join(m.asked.map(func(i): return _nm(i)))]
 		"done": return [head, "The ships that are left close ranks."]
 	return [head, ""]
 
@@ -1434,6 +1485,8 @@ func _unhandled_input(e: InputEvent):
 			var l := hand_order(0)
 			if i < l.size():
 				tap(l[i])
+		elif i < Rules.FLEET and can_bet(i):
+			bet(i)
 		elif i < Rules.FLEET:
 			tap_ship(views[1 if aim_at() == "foe" else 0][i])
 

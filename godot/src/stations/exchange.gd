@@ -1396,6 +1396,7 @@ func _process(dt: float):
 		return
 	t += dt
 	flash = maxf(0.0, flash - dt * 2.5)
+	g.boosts.step(dt, self)
 	fade = maxf(0.0, fade - dt * 2.2)
 	bank.step(dt, player, crowd.floors[fl].map(func(n): return n.p))
 	if not leaving and modal == null and not bank.busy() and not (g.get("scenes") != null and g.scenes.busy()):
@@ -1457,7 +1458,7 @@ func walk(dt: float):
 	if on_stairs(p):
 		dir.x *= 0.3
 	player.face = lerp_angle(float(player.face), dir.angle(), minf(1.0, dt * 14.0))
-	var sp := SPEED * stair_slow(p)
+	var sp: float = SPEED * stair_slow(p) * (1.0 + g.highs.pace())
 	var step: Vector2 = dir * sp * dt
 	if not blocked(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x

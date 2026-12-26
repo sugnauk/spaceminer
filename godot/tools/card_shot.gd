@@ -1,8 +1,8 @@
 extends SceneTree
 ## Dev tool: Broadside (src/broadside) in the game.
 ##   xvfb-run -a godot --path godot -s res://tools/card_shot.gd -- out.png [what] [touch]
-## what: board (turn two, your first cards laid), draft (picking the ships), change
-## (discarding), raise, aim (a special move that wants a target), show (the cards turn
+## what: board (turn two, your first cards laid), draft (the ships you are dealt), change
+## (discarding), first (raising after turn one), raise, answer, aim (a special move that wants a target), show (the cards turn
 ## over), end, win, lesson, setup, fancy (your ships in special editions), ship (one
 ## card, large), rules; album, editions (one ship in all ten), pack; station (the table in a great station; station:<system> for another), or
 ## table (the table you buy, standing in the quarters), common (the base's own
@@ -152,9 +152,11 @@ func _process(_dt: float) -> bool:
 				match what:
 					"draft": return true
 					"change": return b.m.phase == "first" and b.m.turn == 0
-					"raise", "show", "aim", "ship": return b.m.round_ == 2 and b.m.phase == "raise" and b.m.turn == 0
+					"first": return b.m.phase == "raise" and b.m.turn == 0
+					"answer": return b.m.phase == "answer" and b.m.turn == 0
+					"raise", "show", "aim", "ship": return b.m.round_ == 2 and b.m.phase == "raise" and b.m.late and b.m.turn == 0
 					"end", "win": return b.m.over
-				return b.m.round_ == 2 and b.m.phase == "second" and b.m.turn == 0 and b.m.changed
+				return b.m.round_ == 2 and b.m.phase == "second" and b.m.turn == 0
 			while not stop.call():
 				ai.think(b.m.view(b.m.turn), "veteran")
 				ai.step(10000000)
@@ -177,8 +179,11 @@ func _process(_dt: float) -> bool:
 			"change":
 				for i in [0, 2, 3]:
 					b.tap(b.hand_order(0)[i])
+			"draft": b.draft.tap(2)
+			"first", "raise": b.bet(b.m.on()[1])
+			"answer": b.bet(b.m.asked[0])
 			"board", "fancy":
-				b.put(b.m.live()[0], b.hand_order(0)[2])
+				b.put(b.m.on()[0], b.hand_order(0)[2])
 				b.tap(b.hand_order(0)[1])
 			"aim":
 				for i in b.m.live():
@@ -194,7 +199,7 @@ func _process(_dt: float) -> bool:
 				b.end_page(0)
 	if frame == 100 and what == "show":
 		var b = node.modal
-		b.go({"k": "raise", "ship": b.m.live()[1]})
+		b.go({"k": "raise", "ships": b.m.on().filter(b.m.can_raise).slice(0, 2)})
 		b.set_process(false)
 		var AI = load("res://src/broadside/ai.gd")
 		var ai = AI.new()

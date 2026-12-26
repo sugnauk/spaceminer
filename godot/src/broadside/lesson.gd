@@ -11,15 +11,15 @@ const S := 39                    # spades
 const SET := {"fleets": [["flint", "hunter.headsman", "culverin", "titan.vharr"], ["mistral", "pirate.grapnel", "pirate.gallowglass", "claymore"]],
 	"pack": [11, 13 + 7, C + 6, 7, S + 7, S + 11, C + 9, 13 + 8, 0, C + 1, S + 3, 13 + 6, C + 12, 4, S + 2, 13 + 2, C + 3, S + 10, 1, S + 12, C + 10, 13 + 5, S + 8]}
 const SAY := {
-	"1change": "The three open cards count for every ship. Tap your 2, 3 and 5, then Discard.",
+	"change": "The three open cards count for every ship. Tap your 2, 3 and 5, then Discard.",
 	"1lay": "Tap a card, then a ship. Kings and nines pair up with the middle already.",
 	"1full": "They will see these four. Happy? Then tap Done.",
-	"2change": "Now you see one card of each of theirs. Discard again if you like.",
+	"1raise": "Like a battle? Raise it: the loser takes two hits. A raise can also be a bluff.",
+	"answer": "They raised. Stay in if the hand can be good. A fold costs one hit, and you are out of that battle.",
 	"2lay": "A second card behind each ship, face down. The ship shows what hand it makes.",
 	"2full": "Only you know these. Tap Done.",
-	"raise": "Sure of a battle? Tap that ship and raise: the loser takes two hits. Pictures that glow are special moves.",
-	"answer": "They raised. Stay if your hand is good. If not, fold, and nobody is hit.",
-	"done": "Two hits sink a ship, three ships sunk win. The rest is yours to find out."}
+	"2raise": "Raise once more, up to three hits. Pictures that glow are special moves: tap that ship.",
+	"done": "Three hits sink a ship, three ships sunk win. The rest is yours to find out."}
 
 var b                            # board.gd
 
@@ -40,8 +40,12 @@ func words() -> String:
 	if b.m.round_ > 1:
 		return ""
 	var k: String = b.m.phase
-	if b.doing() != "":
-		k = ("1" if k == "first" else "2") + ("full" if b.doing() == "lay" and b.full() else b.doing())
+	if b.doing() == "change":
+		k = "change"
+	elif b.doing() == "lay":
+		k = ("2" if b.m.late else "1") + ("full" if b.full() else "lay")
+	elif k == "raise":
+		k = ("2" if b.m.late else "1") + k
 	return SAY.get(k, "")
 
 func finished():

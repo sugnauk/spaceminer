@@ -57,7 +57,7 @@ const DECOR := {
 	"cup_captains": {"name": "Captains' trophy", "model": "vx_cup_prow", "desc": "The Prow. Four wins in a row, the last against the champion. She points at the door."},
 }
 ## How well they play, as odds (docs/BROADSIDE.md: measured match by match).
-const SKILL := {"casual": 0.0, "regular": 0.92, "veteran": 1.45, "master": 1.85}
+const SKILL := {"casual": 0.0, "regular": 0.62, "veteran": 1.09, "master": 1.42}
 const SAY := {
 	"soon": "Tables are going up at {place}. {cup}, {wins} wins in a row takes it, and there's a {ship} on the winner's card. I've kept a seat empty, captain.",
 	"open": "Cards are out at {place}. {cup} has begun. Your seat is the empty one. They keep looking at it.",

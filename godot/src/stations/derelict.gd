@@ -992,7 +992,7 @@ func move(p: Vector2, step: Vector2, r: float) -> Vector2:
 func _process(dt: float):
 	if g == null:
 		return
-	dt = rolls.slow(feel.slow(dt))
+	dt = g.highs.slow(rolls.slow(feel.slow(dt)), self)
 	t += dt
 	hurt_flash = maxf(0.0, hurt_flash - dt * 3.0)
 	var busy: bool = g.get("scenes") != null and g.scenes.busy()
@@ -1135,6 +1135,7 @@ func mouse_room() -> Vector2:
 	return q + Vector2(0, GUN_H * vox.view_tan)
 
 func step_player(dt: float):
+	dt = g.highs.own(dt)              # Starsalt slows everything but you
 	var p: Vector2 = player.p
 	player.since_hit = float(player.since_hit) + dt
 	if float(player.since_hit) > SHIELD_DELAY - g.personal.perk("shield_wait"):
@@ -1157,6 +1158,7 @@ func step_player(dt: float):
 		var ma := mouse_room() - p
 		if ma.length() > 4.0:
 			aim = ma.normalized()
+	aim = g.highs.sway(aim, t)
 	var aimed: bool = player.get("aim", false)
 	player.aim = bot.ads if bot != null else Input.is_action_pressed("ads") and not g.controls.ui_captures_any()
 	player.aim = might.held(pair.held(player.aim))
@@ -1199,7 +1201,7 @@ func step_player(dt: float):
 			fire()
 	player.p = p
 	step_stamina(dt)
-	g.boosts.step(dt)
+	g.boosts.step(dt, self)
 
 ## What the job does to your pace: someone on your shoulders.
 func pace_mult() -> float:
@@ -1565,6 +1567,7 @@ func shoot(gs: Dictionary):
 		var life := float(gs.range) / sp * (rng.randf_range(0.7, 1.0) if shot == "pellet" else 1.0)
 		var b := {"p": muzzle, "o": muzzle, "v": Vector2.from_angle(a) * sp, "dmg": dmg, "player": true,
 			"life": life, "life0": life, "col": col, "shot": shot, "gun": gk}
+		g.highs.arm(b)
 		if shot == "grenade" or gs.get("nade", false):
 			# lobbed: it lands at the cursor (or its range) and bursts there
 			var to: Vector2 = mouse_room() if bot == null and not g.smoke and g.controls.device != "pad" and not g.touch else player.p + aim * float(gs.range)
@@ -1582,6 +1585,7 @@ func shoot(gs: Dictionary):
 		tricks.arm(b, gs)
 		bullets.append(b)
 	tricks.after(gs)
+	g.highs.fired(self)
 	var big := 0.8 + charged * 0.4 if gs.has("charge") else 1.0
 	flashes.append({"far": GunMods.reach(g.personal.gun()), "p": muzzle, "a": aim.angle(), "t": GunFx.blast_time(gk), "t0": GunFx.blast_time(gk), "size": float(gs.get("flash", 6.0)) * big, "col": col, "shot": shot, "gun": gk, "k": big, "who": player.p})
 	gfx.fired(gk, big)
@@ -1639,8 +1643,11 @@ func stim() -> bool:
 	if not g.boosts.use_stim(self):
 		if t - float(player.get("stim_warn", -9.0)) > 2.0:
 			player.stim_warn = t
-			g.notify("%s is still working" % str(g.boosts.ITEMS[g.boosts.on].name) if g.boosts.active() else "You're still coming down: nothing else will take" if g.boosts.crashing() else "No stims: buy them at a stim shop", Color("#ffb347"))
+			g.notify("%s is still working" % str(g.boosts.ITEMS[g.boosts.on].name) if g.boosts.active() else "You're still coming down: nothing else will take" if g.boosts.crashing() else "No stims: buy them at a stim shop, or pocket a dose of what you smuggle", Color("#ffb347"))
 		return false
+	if g.boosts.on in g.boosts.DRUGS:
+		g.highs.felt(self)
+		return true
 	var it: Dictionary = g.boosts.ITEMS[g.boosts.on]
 	g.notify("%s: %s" % [str(it.name), g.boosts.text(g.boosts.on)], Color(str(it.col)))
 	acts.healed()
@@ -1875,8 +1882,9 @@ func hurt_player(dmg: float, from: Vector2, air := false):
 		acts.ward(player.p, (from - player.p).angle())
 	player.shield = float(player.shield) - sh
 	player.hp = float(player.hp) - (dmg - sh)
-	hurt_flash = 1.0 if sh < dmg else maxf(hurt_flash, 0.25)
-	feel.hurt(from, dmg, sh >= dmg)
+	if not g.highs.numb():
+		hurt_flash = 1.0 if sh < dmg else maxf(hurt_flash, 0.25)
+		feel.hurt(from, dmg, sh >= dmg)
 	if float(player.hp) <= 0.0:
 		die()
 
@@ -2536,6 +2544,8 @@ func step_bullets(dt: float):
 			for ei in range(enemies.size()):
 				var e: Dictionary = enemies[ei]
 				if not e.dead and not (b.get("hits", []) as Array).has(ei) and HitShape.on_line(HitShape.foe(e), b.p, np):
+					if b.get("cinder", false):
+						tricks.light(e, float(b.dmg) * g.highs.CINDER_K)
 					hurt_enemy(e, float(b.dmg) * tricks.hit(b, e), b.get("from", player.p), false, not b.has("from"))
 					if not b.has("from"):
 						pair.fed(float(b.dmg))
@@ -4363,6 +4373,7 @@ func draw_booms(v):
 	wreckers.draw_bits(v)
 	company.draw_bits(v)
 	draw_boosts(v)
+	g.highs.draw(self, v)
 	for s in sparks:
 		if visible_at(s.p, 20.0):
 			acts.spark(v, s)
@@ -4545,10 +4556,12 @@ func hud_tiles() -> Array:
 		out.append({"icon": "stamina", "name": "Sprint", "col": Color("#ffb347"), "key": c.label("sprint"), "hot": bool(player.get("sprint", false)), "dim": stam < 1.0})
 	var bo = g.boosts
 	if bo.active():
-		out.append({"icon": "stim", "name": str(bo.ITEMS[bo.on].name), "col": Color(str(bo.ITEMS[bo.on].col)), "key": "", "count": "%ds" % int(ceilf(bo.left)), "hot": true, "boost": true})
-	elif bo.stims() > 0:
+		out.append({"icon": "stim", "name": str(bo.ITEMS[bo.on].name), "col": Color(str(bo.ITEMS[bo.on].col)), "key": "", "count": "%d%%" % int(g.highs.heat * 100.0) if bo.on == "cindrite" else "%ds" % int(ceilf(bo.left)), "hot": true, "boost": true})
+	elif bo.crashing():
+		out.append({"icon": "stim", "name": "Crash", "col": Color("#8a93a0"), "key": "", "count": "%ds" % int(ceilf(bo.crash)), "dim": true, "boost": true})
+	elif bo.ready_stim() != "":
 		var rk: String = bo.ready_stim()
-		out.append({"icon": "stim", "name": str(bo.ITEMS[rk].name), "col": Color(str(bo.ITEMS[rk].col)), "key": c.label("stim"), "count": str(bo.stims()), "boost": true})
+		out.append({"icon": "stim", "name": str(bo.ITEMS[rk].name), "col": Color(str(bo.ITEMS[rk].col)), "key": c.label("stim"), "count": str(bo.doses() if rk in bo.DRUGS else bo.stims()), "boost": true})
 	if bo.count("cell") > 0:
 		out.append({"icon": "armour", "name": "Cell", "col": Style.CYAN, "key": c.label("shield_cell"), "count": str(bo.count("cell")), "dim": float(player.shield) >= g.personal.max_shield(), "boost": true})
 	if SiteDark.usable(self) and not dark.is_empty():
@@ -4588,7 +4601,7 @@ func feed_suit():
 	var squad := ""
 	if not allies.is_empty():
 		squad = "SQUAD  %d/%d STANDING" % [allies.size() - downed(), allies.size()]
-	suit.set_combat({"hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
+	suit.set_combat({"numb": g.highs.numb(), "hp": player.hp, "max_hp": g.personal.max_hp(), "shield": player.shield, "max_shield": g.personal.max_shield(),
 		"stam": float(player.get("stam", -1.0)), "stam_cap": g.personal.stamina_cap(), "sprint": bool(player.get("sprint", false)),
 		"gun": g.personal.gun_name(gd), "gun_col": Color(g.personal.RARITY_COL[int(gd.get("r", 0))]), "ammo": ammo,
 		"load": ammo_load(), "hints": hud_hints(), "guns": hud_guns(), "tiles": hud_tiles(),

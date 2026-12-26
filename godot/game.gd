@@ -129,6 +129,7 @@ var plots
 var salvage
 var sraid                   # robbing the storage deck of a lawful station (src/careers/station_raid.gd)
 var bmarket                 # Black Market Contracts and what there is to steal (src/careers/blackmarket.gd)
+var highs                   # taking what you smuggle: the rush, the look, the crash, who notices (src/onfoot/highs.gd)
 var btrade                  # selling drugs: market prices, crew bosses, city dealers (src/careers/black_trade.gd)
 var watch                   # the satellite ring and customs cutters (src/flight/watch.gd)
 var junk                    # satellites and orbital debris to salvage (src/careers/orbit_junk.gd)
@@ -514,6 +515,8 @@ func _ready():
 	merchant.connect_bus()
 	btrade = load("res://src/careers/black_trade.gd").new(self)
 	stores.register(btrade)
+	highs = load("res://src/onfoot/highs.gd").new(self)
+	stores.register(highs)
 	smuggling = load("res://src/careers/smuggling.gd").new(self)
 	stores.register(smuggling)
 	smuggling.connect_bus()

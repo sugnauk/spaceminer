@@ -5,7 +5,7 @@ extends SceneTree
 ## counter at Slake's Kitchens), store_kitchens, store_split, store_liner (your
 ## pallets there), corner (a city dealer), talk (their panel), deal (a guard
 ## coming round during a hand-over). A capital's system number after a colon
-## picks the city: corner:4
+## picks the city: corner:4. room_kitchens, room_split, room_liner: the back rooms
 const HOLD := 50
 var game: Node
 var frame := 0
@@ -53,7 +53,7 @@ func _setup(k: String, n: int):
 		g.stores.section(g.entrances).seen[str(site.key)] = 1
 		g.sites.enter(str(site.key), 0, {})
 	else:
-		var id := k.trim_prefix("store_") if k.begins_with("store_") else "kitchens"
+		var id := k.trim_prefix("store_") if k.begins_with("store_") and k != "store_room" else k.trim_prefix("room_") if k.begins_with("room_") else "kitchens"
 		var m: Dictionary = g.dens.one(id)
 		g.S.current = int(m.wi)
 		var o: Dictionary = g.dens.dock_opts(id)
@@ -62,7 +62,10 @@ func _setup(k: String, n: int):
 		sc = g.exchange.node
 		g.cbay.items("den:" + id)["illicit:starsalt"] = 340
 		g.cbay.items("den:" + id)["illicit:burnrush"] = 160
-		if k.begins_with("store_"):
+		if k == "store_room" or k.begins_with("room_"):
+			var q: Array = sc.deck.back.at
+			sc.set_meta("at", sc.at(0, q[0], q[1] + 1.3))
+		elif k.begins_with("store_"):
 			sc.set_meta("at", sc.store + Vector2(56, 52))
 		else:
 			var f = load("res://src/stations/fence_desk.gd").new(g, sc)
@@ -106,10 +109,13 @@ func _process(_dt: float) -> bool:
 			d.start(str(g.btrade.wants(d.si)[0]), 6)
 	since += 1
 	# only the last frames are drawn (needs --fixed-fps): software drawing is slow
-	RenderingServer.render_loop_enabled = since < 3 or since >= HOLD - 6
-	if k.begins_with("store_") and since < HOLD - 4:
+	RenderingServer.render_loop_enabled = since < 3 or since >= HOLD - 4
+	if (k.begins_with("store_") or k.begins_with("room_")) and since < HOLD - 4:
 		sc.player.p = sc.get_meta("at")
-		sc.cam = sc.player.p
+		sc.cam = sc.player.p - Vector2(0, 62 if k == "store_room" or k.begins_with("room_") else 0)
+	if (k == "store_room" or k.begins_with("room_")) and since == HOLD - 4:      # the room, not what it has to tell you
+		for q in root.find_children("*", "CanvasLayer", true, false):
+			q.visible = q.is_ancestor_of(sc)
 	if since < HOLD:
 		return false
 	root.get_texture().get_image().save_png("%s/%s.png" % [out, str(what[at]).replace(":", "_")])
