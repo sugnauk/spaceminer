@@ -31,7 +31,7 @@ func suites() -> Array:
 		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
-		test_stone_ray, test_stone_dodges, test_stone_sting, test_stone_end,
+		test_stone_ray, test_stone_dodges, test_stone_sting, test_stone_end, test_spotted_ray, test_spotted_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
 		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour, test_scorch, test_giant_stagger]
 
@@ -1893,6 +1893,74 @@ func test_stone_end():
 	var loot: Array = h.beast.loot()
 	ok(loot.size() >= 3 and str(loot[0].k) == "sr_spark", "parts for what you broke (%s: %d)" % [str(broken), loot.size()])
 	ok(g.giants.about(g.giants.heads()[0]).begins_with("Stone stingray") and str(g.home.trophies()[0].model) == "vx_gb_ray_st_blade", "its barb is yours: " + g.giants.about(g.giants.heads()[0]))
+	_leave()
+
+# ------------------------------------------------------ the Spotted eagle ray
+
+func test_spotted_ray():
+	var q := _ray("", 4, "spotted")
+	var w = q[2]
+	ok(str(q[3].hunt.form) == "spotted" and str(q[1].info.name) == "Spotted eagle ray", "in a crystal garden a Storm ray is a Spotted eagle ray")
+	ok(["skin", "eye", "eye_x", "tail_a", "tail_x", "blade", "bust", "star"].all(func(m): return _model("vx_gb_ray_sp_" + m)), "it has a body of its own")
+	for list in w.orders:
+		for x in list:
+			ok(x.end in Ray.OPENS and (x.moves as Array).size() >= 2, "%s: more than one attack, then an opening" % x.k)
+	# stars: one from every spot that is lit, and none from a wing that is out
+	q = _ray("stars", 4, "spotted")
+	w = q[2]
+	_run(q, 6.0, func(): return not w.stars.is_empty())
+	var both: int = w.stars.size()
+	var under: bool = w.stars.all(func(x): return x.a.z - q[1].ground(x.b) > 150.0)
+	ok(both >= 12 and under, "stars: they fall from its wings (%d of them)" % both)
+	for v in range(3):
+		w.veins[0][v] = 0.0
+	w.brain.paid = [0]                                   # it has gone down for that already
+	w.stars = []
+	_order(w, ["stars"])
+	_run(q, 6.0, func(): return not w.stars.is_empty())
+	ok(not w.stars.is_empty() and w.stars.all(func(x): return (Vector2(x.a.x, x.a.y) - w.p).dot(w.fwd().orthogonal()) < 0.0), "stars: a wing that is out drops none")
+	for m in ["stars", "dark"]:
+		q = _ray(m, 4, "spotted")
+		w = q[2]
+		var life := _life()
+		var saw := [-1.0, -1.0]
+		var time := [0.0]
+		_run(q, 12.0, func():
+			time[0] += STEP
+			if saw[0] < 0.0 and (not w.stars.is_empty() or w.st == "skim"):
+				saw[0] = time[0]
+			if saw[1] < 0.0 and _life() < life:
+				saw[1] = time[0]
+			return saw[1] >= 0.0 or w.st in w.OPENS)
+		ok(saw[1] < 0.0 and m == "stars" or saw[1] - saw[0] > 0.6, "%s: you see it coming %.1f s before it hurts" % [m, saw[1] - saw[0]])
+		ok(not q[0].dead and life - _life() < life * 0.75, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+		q = _ray(m, 4, "spotted")
+		w = q[2]
+		life = _life()
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st in w.OPENS)
+		ok(_life() == life, "%s: a roll goes through it" % m)
+	# the dark: nothing to shoot at, and then it comes back
+	q = _ray("dark", 4, "spotted")
+	w = q[2]
+	_run(q, 3.0, func(): return not w.shown)
+	_run(q, 0.3)
+	ok(not w.shown and w.spots.is_empty() and w.light < 0.1, "dark: its light is out and it is out of sight")
+	_run(q, 5.0, func(): return w.st == "skim" and w.mt > 0.12)
+	ok(w.shown and w.light > 0.3, "dark: it blinks before it comes")
+	_run(q, 9.0, func(): return w.st in w.OPENS)
+	_run(q, 0.4)
+	ok(w.shown and w.light > 0.9 and not w.dim, "and it is lit again after it")
+	_leave()
+
+func test_spotted_end():
+	bot.kind = "ray"
+	bot.form = "spotted"
+	var say: String = bot.one(3, "mid", 11)
+	bot.form = ""
+	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
+	ok(g.giants.about(g.giants.heads()[0]).begins_with("Spotted eagle ray"), "and it is on your wall")
 	_leave()
 
 # ------------------------------------------------------------ the Volcano crab

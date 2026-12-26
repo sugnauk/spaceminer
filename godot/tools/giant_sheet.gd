@@ -322,7 +322,7 @@ func _ray(v, o: Vector2, pose: String, yaw: float):
 		var i := 0
 		var names := ["jaw", "eye", "eye_x", "horn", "horn_x", "tail_a", "tail_b", "tail_x", "blade", "bust", "rod"]
 		if pose == "props":
-			names = ["st_plate_0", "st_plate_1", "st_plate_2", "st_plate_3", "st_eye", "st_eye_x", "st_blade", "st_tail_a", "st_tail_b", "st_tail_x", "st_bust"] if form == "stone" else ["spire_0", "spire_1", "spire_0_h", "spire_1_h", "spire_0_c", "spire_1_c", "spire_0_r", "spire_1_r", "rod", "rod_x", "wreck", "roost", "scar", "scorch_0", "scorch_1", "scorch_2", "shard_0", "shard_1", "shard_2", "shard_3"]
+			names = ["st_plate_0", "st_plate_1", "st_plate_2", "st_plate_3", "st_eye", "st_eye_x", "st_blade", "st_tail_a", "st_tail_b", "st_tail_x", "st_bust"] if form == "stone" else ["sp_eye", "sp_eye_x", "sp_blade", "sp_tail_a", "sp_tail_x", "sp_bust", "sp_star"] if form == "spotted" else ["spire_0", "spire_1", "spire_0_h", "spire_1_h", "spire_0_c", "spire_1_c", "spire_0_r", "spire_1_r", "rod", "rod_x", "wreck", "roost", "scar", "scorch_0", "scorch_1", "scorch_2", "shard_0", "shard_1", "shard_2", "shard_3"]
 		for n in names:
 			var p := o + Vector2(-440 + (i % 5) * 220, -390 + (i / 5) * 230)
 			if pose == "props":

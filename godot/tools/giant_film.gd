@@ -17,7 +17,8 @@ extends SceneTree
 ## front: ray:signs, sign1, sign2, bait, camp, map, lurk, wake, pass, clap,
 ## clap_late, lash, bolts, skim, wall (into a spire), feed, overload, spent,
 ## orbs, cage, cross, break, run, spin, nova, cut, death, dead; with stone- in front of
-## those the Stone stingray: also sting, drop, hail (drop, once it is hurt), stuck.
+## those the Stone stingray: also sting, drop, hail (drop, once it is hurt), stuck; with spotted- the
+## Spotted eagle ray: also stars, dark.
 ## For the Stiltwalker put
 ## stilt: in front: stilt:signs, sign1, sign2, bait, camp, map, sleep, wake,
 ## spear, late, pin, flurry, march, sweep, scythe, drop, grab, held, caught,
@@ -363,6 +364,11 @@ func _setup_ray(h):
 			w._open_up("spent")
 		"cut":
 			w._to("bolts")
+		"dark":
+			w._to("dark")
+		"stars":
+			w.p = spot + Vector2(-40, -80)
+			w._to("stars")
 		"hail":
 			w.changed = true
 			w._to("drop")

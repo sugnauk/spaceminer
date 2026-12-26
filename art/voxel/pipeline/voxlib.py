@@ -1201,6 +1201,28 @@ BOOKS = {
         ("rs_bone", "#e6dcc4", 0.03, 0),
         ("rs_bone2", "#a99f8a", 0, 0),
     ],
+    # the spotted eagle ray (giant_ray_spotted.py): the first six are its spots and the twelfth
+    # the rings round those on its back, as in "ray"
+    "rayspotted": [
+        ("rp_spot1", "#d6f6ff", 1.0, 0),
+        ("rp_halo1", "#3fa8dc", 0.6, 0),
+        ("rp_spot2", "#d6f6ff", 1.0, 0),
+        ("rp_halo2", "#3fa8dc", 0.6, 0),
+        ("rp_spot3", "#d6f6ff", 1.0, 0),
+        ("rp_halo3", "#3fa8dc", 0.6, 0),
+        ("rp_hide", "#223447", 0, 0.1),
+        ("rp_hide2", "#192737", 0, 0.1),
+        ("rp_dark", "#101a27", 0, 0.1),
+        ("rp_snout", "#35506a", 0, 0.1),
+        ("rp_pale2", "#a9bcc6", 0.03, 0),
+        ("rp_ring", "#1d2d3f", 0, 0.1),
+        ("rp_pale", "#e6ecec", 0.05, 0),
+        ("rp_black", "#07090d", 0, 0.3),
+        ("rp_eye", "#49b8e6", 0.7, 0),
+        ("rp_raw", "#6a4a5a", 0, 0),
+        ("rp_star", "#e8fbff", 1.2, 0),
+        ("rp_star2", "#5cc8f0", 0.8, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

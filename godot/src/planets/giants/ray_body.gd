@@ -20,6 +20,7 @@ const CELL := 0.62                # the skin's own voxels (its "fine")
 ## body's. lead, trail: its front and back edge, eighths of the way out (its
 ## pipeline script has the same). veins: where each starts and ends, front to back,
 ## and how far out. tail_at, tail (steps), gap, thick (root, tip, curve): its tail.
+## thorns: some of its lengths have one. bare: it has a skin with nothing on its back.
 ## blade: its pivot and size. eye: where, which way is up, size, pivot.
 const FORMS := {
 	"storm": {"models": "vx_gb_ray_", "span": 160.0, "mid": 12.5, "fore": -6.0,
@@ -29,7 +30,11 @@ const FORMS := {
 	"stone": {"models": "vx_gb_ray_st_", "span": 143.0, "mid": 11.0, "fore": 0.0,
 		"lead": [81.0, 72.0, 63.0, 53.0, 42.0, 30.0, 18.0, 2.5, -16.0], "trail": [-80.0, -73.0, -61.0, -48.0, -42.0, -42.0, -39.0, -32.0, -19.0],
 		"veins": [[0.37, 0.35, 0.50], [0.55, 0.52, 0.57], [0.72, 0.72, 0.37]], "tail_at": Vector3(-74, 0, 3), "tail": 40, "gap": 8.6, "thick": [1.05, 0.44, 0.7],
-		"blade": [Vector3(-40, 0, 12), 0.66], "eye": [Vector3(41, 22.5, 17.5), Vector3(0.10, 0.42, 0.9), 1.0, Vector3(0, 0, 3)], "nose": 80.0, "horn": false, "jaw": false}}
+		"blade": [Vector3(-40, 0, 12), 0.66], "eye": [Vector3(41, 22.5, 17.5), Vector3(0.10, 0.42, 0.9), 1.0, Vector3(0, 0, 3)], "nose": 80.0, "horn": false, "jaw": false, "thorns": true, "bare": true},
+	"spotted": {"models": "vx_gb_ray_sp_", "span": 160.0, "mid": 11.0, "fore": 4.0,
+		"lead": [44.0, 42.0, 35.0, 25.0, 13.0, 0.0, -14.0, -29.0, -47.0], "trail": [-72.0, -65.0, -55.0, -47.0, -43.0, -42.0, -44.0, -47.0, -52.0],
+		"veins": [[0.22, 0.30, 0.55], [0.46, 0.58, 0.85], [0.70, 0.74, 0.60]], "tail_at": Vector3(-68, 0, 2), "tail": 40, "gap": 9.0, "thick": [0.66, 0.24, 0.7],
+		"blade": [Vector3(-40, 0, 12), 0.32], "eye": [Vector3(45, 24.0, 5.5), Vector3(0.20, 0.80, 0.56), 0.9, Vector3(0, 0, 2)], "nose": 76.0, "horn": false, "jaw": false}}
 const OUT := 24                   # steps from its middle to a wing tip
 const SCOOP := 16                 # steps along a scoop
 const SCOOP_L := 44.0             # and how long it is
@@ -252,15 +257,15 @@ static func draw(v, o: Dictionary):
 			elif cut and j == l.size() - 1:
 				put.call("tail_x", q[0], b, Vector3(0, 0, 14), q[3])
 			else:
-				put.call("tail_b" if not bool(form_.jaw) and j % 3 == 1 and j < steps * 0.7 else "tail_a", q[0], b, Vector3(0, 0, 14), q[3])
+				put.call("tail_b" if form_.has("thorns") and j % 3 == 1 and j < steps * 0.7 else "tail_a", q[0], b, Vector3(0, 0, 14), q[3])
 	var skin := func():
 		var f := 1.0 / CELL
 		var sides: Array = (o.sides as Array).map(func(l): return l.map(func(q): return [q[0] * f, q[1] * f, q[2] * f, q[3], q[4] * f]))
-		var what := "skin_x" if gone.has("back") and not bool(form_.jaw) else "skin"
+		var what := "skin_x" if gone.has("back") and form_.has("bare") else "skin"
 		var m = v.sprite(models + what)
 		if m == null:
 			return
-		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), float(form_.mid) * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "gold": minf(1.0, 1.3 * maxf(float(gild.get("left", 0.0)), float(gild.get("right", 0.0)))), "mark": float(gild.get("back", 0.0))})
+		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), float(form_.mid) * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "gold": ["left", "right"].map(func(k): return minf(1.0, 1.3 * float(gild.get(k, 0.0)))), "mark": float(gild.get("back", 0.0))})
 		put.call(what, o.p, w, Vector3(-float(form_.fore), 0, form_.mid), 1.0, bent)
 	if facing:
 		tail_.call()

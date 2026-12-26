@@ -37,7 +37,7 @@ const Lookouts := preload("res://src/planets/giants/lookouts.gd")
 const Scorch := preload("res://src/art/scorch.gd")
 ## The colour of the dust each throws up, and what the hunters at the camp
 ## call after you as you go in again: something it does that you can use.
-const COUSINS := {"stone": preload("res://src/planets/giants/stone_ray.gd")}      # giants.gd FORMS
+const COUSINS := {"stone": preload("res://src/planets/giants/stone_ray.gd"), "spotted": preload("res://src/planets/giants/spotted_ray.gd")}      # giants.gd FORMS
 const DUST := {"worm": Color("#dcb88a"), "hill": Color("#a08a60"), "kraken": Color("#dcecf4"), "ray": Color("#9a94ac"), "crab": Color("#a88a78"), "stilt": Color("#a08c68")}
 const AGAIN := {
 	"worm": ["Rock holds. It can't come up through it", "Its body draws back before it falls. Go sideways, not back", "Collar and belly first. Then it has nothing to spit with"],
