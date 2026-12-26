@@ -105,6 +105,8 @@ func list(cat: String) -> Array:
 			if g.fermata.wi() >= 0:
 				out.append(["fermata", "Home ship: the Fermata"])
 			out.append(["casino", "Casino: the Perihelion"])
+			for w in g.bigjob.WAYS:
+				out.append(["bigjob:" + w, "The heist on the casino: %s" % str(g.bigjob.WAYS[w].name).to_lower()])
 			for id in g.yards.PLACES:
 				out.append(["line:" + id, "Old freight line: %s" % str(g.line.STATIONS[id].name)])
 			for id in g.dens.DENS:
@@ -437,6 +439,9 @@ func _place(key: String) -> bool:
 		"casino":
 			_travel(g.casino.space.wi())
 			return _inside(ex.CASINO, (g.casino.space.dock_opts() as Dictionary).merged({"wi": g.casino.space.wi()}), "casino")
+		"bigjob":                                # at the door downstairs, the job settled
+			g.bigjob.st().merge({"stage": "go", "found": g.bigjob.WAYS.keys(), "way": id, "crew": [], "tier": g.bigjob.tier()}, true)
+			return _place("casino")
 		"line":                                  # opens it, if it was still shut
 			if not g.line.open(id):
 				g.story.st().flags[g.line.STATIONS[id].flags[0]] = true

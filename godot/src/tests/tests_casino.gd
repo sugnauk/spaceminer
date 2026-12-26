@@ -16,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_orbit, test_redline, test_meteors, test_reels, test_money, test_tables, test_high, test_place, test_hall]
+	return [test_orbit, test_redline, test_meteors, test_reels, test_money, test_tables, test_high, test_place, test_hall, test_heist_plan, test_heist_below, test_heist_out]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -286,4 +286,141 @@ func test_hall():
 		room.modal = null
 		ok(not room.seated and room.gaze == null, "%s: and you get up again" % id)
 	ex._unmount()
+	g.S.current = 0
+
+# ---------------------------------------------------- the heist (careers/casino_heist.gd)
+
+func _hall(opts := {}):
+	var ex = g.exchange
+	if g.scenes.in_mode():
+		g.scenes._unmount()
+	if ex.node != null:
+		ex._unmount()
+	var o: Dictionary = g.casino.space.dock_opts()
+	o.wi = g.casino.space.wi()
+	o.merge(opts, true)
+	g.S.current = o.wi
+	ex._swap(ex.CASINO, o)
+	return ex.node
+
+func _below(way: String, crew := []):
+	rich()
+	g.S.current = g.casino.space.wi()
+	var b = g.bigjob
+	b.st().merge({"stage": "go", "found": b.WAYS.keys(), "way": way, "crew": crew, "tier": 1}, true)
+	if g.scenes.in_mode():
+		g.scenes._unmount()
+	g.ground.ensure_mode()
+	ResourceLoader.load_threaded_request(str(g.scenes.modes.casinovault.scene))
+	g.scenes._mount("casinovault", {"mission": b.contract(), "way": way, "back": {}})
+	return g.scenes.mode_node
+
+func test_heist_plan():
+	rich()
+	var b = g.bigjob
+	ok(not b.open() and not b.take(), "he says nothing about it to a stranger")
+	g.heists.st().done = b.FIRST
+	ok(b.open() and b.owed() == 0.0, "after a few break-ins he does, and nothing of yours is in the vault")
+	g.casino._row("orbit")[0] = 9000.0
+	g.casino._row("orbit")[1] = 2500.0
+	g.casino._row("redline")[1] = 1000.0
+	ok(b.owed() == 5500.0, "what you have lost there, less what you have won, is")
+	g.casino._row("redline")[1] = 9000.0
+	ok(b.owed() == 0.0, "ahead of the house, none of it is yours")
+	g.casino._row("redline")[1] = 0.0
+	ok(b.take() and b.stage() == "case" and not b.plan("dock", []), "first you go and look")
+	var room = _hall()
+	for k in room.watch.SPOTS:
+		var p: Vector2 = room.watch._at(room.watch.SPOTS[k]) + Vector2(0, 24)
+		ok(not room.blocked(p, 6.0) and absf(room.floor_z(p) - room.floor_z(room.player.p)) < 1.0, "%s: you can stand there" % k)
+	room.player.p = room.watch.boss.p + Vector2(0, 20)
+	room.watch.boss.face = PI * 0.5
+	ok(str(room.watch.near().job) == "wait", "no pass while they look at you")
+	room.watch.boss.face = -PI * 0.5
+	room.near = room.watch.near()
+	room.interact()
+	ok(b.found("front") and b.stage() == "plan", "from behind it is yours")
+	ok(b.lock("dock", []) != "" and b.lock("front", ["wire", "box"]) != "" and b.plan("front", ["wire"]), "planned with what you found and whom he lends you")
+	ok(b.entries(_App.new()).size() == 1, "it is on the contracts page")
+	var w: Array = b.worth(b.BAGS)
+	ok(float(w[0]) < b.house(1) and float(w[1]) == 6500.0, "the crew are paid by the house, never out of your own money")
+
+class _App:
+	func _e(key, cat, title, reward, sub, active) -> Dictionary:
+		return {"key": key, "cat": cat, "title": title, "reward": reward, "sub": sub, "active": active}
+
+func test_heist_below():
+	for way in ["front", "service", "dock"]:
+		var room = _below(way)
+		ok(room.passes() == (way != "dock"), "%s: %s" % [way, "nobody minds you at first" if way != "dock" else "out of a crate you are nobody's guest"])
+		for i in range(room.rooms.size()):
+			var to: bool = room.path_to(room.player.p, room.clear_spot(room.room_centre(i))).size() > 1 or room.in_room(room.player.p, i)
+			ok(to == (i != room.goal_room), "%s: %s %s" % [way, room.pd.rooms[i][0], "can be walked to" if i != room.goal_room else "is behind the door"])
+		for q in room.goals:
+			ok(not room.blocked(q.p, 7.0), "%s: you can stand at %s" % [way, q.name])
+		for w in room.way_out:
+			ok(room.path_to(room.player.p, w.p).size() > 1 or room.player.p.distance_to(w.p) < 60.0, "%s: you can get out by %s" % [way, w.name])
+		room._finish(room.goals[0])
+		ok(room.path_to(room.player.p, room.goals[4].p).size() > 1, "%s: the door open, you can go in" % way)
+	# the staff
+	var r = _below("dock")
+	var c: Dictionary = r.staff[0]
+	r.t = 10.0
+	r.enemies.clear()
+	r.player.p = r.clear_spot(c.p + Vector2(0, 70))
+	for i in range(60):
+		r._step_staff(c, DT)
+	ok(str(c.st) == "run" and r.sec.panels.size() > 0, "a clerk who sees you runs for the alarm")
+	r.player.aim = true
+	r.aim = ((c.p as Vector2) - (r.player.p as Vector2)).normalized()
+	r._step_staff(c, DT)
+	ok(str(c.st) == "held", "a gun stops them")
+	r.player.aim = false
+	r.player.p = Vector2(-999, -999)
+	c.st = "run"
+	for i in range(1200):
+		if not r.alarm:
+			r._step_staff(c, DT)
+	ok(r.alarm and r.way_out[0].shut and r.way_out[1].shut and not r.way_out[2].get("shut", false), "at the panel it rings: only the docks stay open")
+	r = _below("service", ["driver", "box", "wire"])
+	ok(bool(r.sec.looped) and r.work_t() == r.DOOR_T * 0.5, "the wire and the box man do their part")
+	r.raise_alarm()
+	ok(not r.shut_way.get("shut", false) and r.way_out[0].shut, "the driver holds the way you came by")
+	for q in r.goals:
+		r._finish(q)
+	ok(r.bags == g.bigjob.BAGS and not r.want_sprint(Vector2.RIGHT) and r.pace_mult() < 0.7, "six bags, and you walk like it")
+
+func test_heist_out():
+	var b = g.bigjob
+	var r = _below("dock")
+	g.casino._row("orbit")[0] = 6000.0
+	var cr: float = g.S.credits
+	var want: Array = b.worth(3)
+	ok(want[1] == 3000.0, "half the bags, half of your own money")
+	g.exchange.last_home = false
+	b.leave("dock", 3, false, {})
+	ok(g.S.credits == cr + float(want[0]) + 3000.0 and b.owed() == 3000.0 and b.stage() == "" and b.wait() > 0.0 and not b.take(), "out by the docks: paid, and the vault needs time to fill")
+	g.S.play_time = float(g.S.get("play_time", 0.0)) + b.AGAIN + 1.0
+	ok(b.take(), "then it can be done again")
+	# up through the hall
+	b.st().merge({"stage": "hall", "way": "front", "bags": 6}, true)
+	var room = _hall({"from_job": "front"})
+	ok(room.watch.guards.size() == 4 and room.player.p.distance_to(room.watch._at(room.watch.SPOTS.front)) < 40.0, "up in the hall with the bags, and the guards on their rounds")
+	for e in room.watch.guards:
+		for q in e.way:
+			ok(not room.blocked(q, 4.0), "a guard's round is clear")
+	cr = g.S.credits
+	room.watch.leaving()
+	ok(g.S.credits > cr and b.stage() == "" and b.owed() == 0.0, "past them to your berth: paid in full")
+	b.st().merge({"stage": "hall", "way": "front", "bags": 6}, true)
+	room = _hall({"from_job": "front"})
+	var e: Dictionary = room.watch.guards[0]
+	room.player.p = e.p + Vector2(0, 40)
+	e.face = PI * 0.5
+	cr = g.S.credits
+	for i in range(40):
+		room.watch.step(DT)
+	ok(b.stage() == "" and bool(b.st().known) and g.S.credits == cr, "seen: they take the bags back, and they know you")
+	r = _hall()
+	g.exchange._unmount()
 	g.S.current = 0

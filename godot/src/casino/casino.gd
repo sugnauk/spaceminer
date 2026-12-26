@@ -74,6 +74,13 @@ func _row(id: String) -> Array:
 		t[id] = [0.0, 0.0, 0.0]
 	return t[id]
 
+## All you have lost here, less all you have won: what the heist can win back (careers/casino_heist.gd).
+func lost() -> float:
+	var n := 0.0
+	for k in st().tally:
+		n += float(st().tally[k][0]) - float(st().tally[k][1])
+	return maxf(0.0, n)
+
 ## One spin of the reels: takes the bet, feeds the pot, pays. {} if you can't.
 func spin(bet: float, stops: Array) -> Dictionary:
 	if not take("reels", bet):

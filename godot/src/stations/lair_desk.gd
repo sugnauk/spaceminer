@@ -159,6 +159,8 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 	## Which one, how you go in, who comes along; what is left for you.
 	func _heists():
 		var h = g.heists
+		if _big():
+			return
 		var list: Array = h.offers()
 		box.add_child(para("He turns the model on the table until your side is the way in.", Style.TEXT))
 		if list.is_empty():
@@ -174,16 +176,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 		_caps("YOUR WAY IN")
 		for k in h.WAYS:
 			_row(str(h.WAYS[k].name) + (" · %d%%" % roundi(h.PASS_CUT * 100.0) if k == "front" else ""), str(h.WAYS[k].text), way == k, func(): way = k)
-		_caps("WHO COMES ALONG (%d OF %d)" % [crew.size(), h.hands()])
-		for k in h.CREW:
-			var c: Dictionary = h.CREW[k]
-			_row("%s, %s · %d%%" % [c.name, str(c.job).to_lower(), roundi(float(c.cut) * 100.0)], str(c.text), crew.has(k), func():
-				if crew.has(k):
-					crew.erase(k)
-				else:
-					crew.append(k)
-					if crew.size() > h.hands():
-						crew.pop_front())
+		_crew_rows({})
 		var why: String = h.lock(m, crew)
 		action("Take it: %s CR for you, %d%%" % [g.fmt(h.pay(m, way, crew)), roundi(h.share(way, crew) * 100.0)], func():
 			if h.take(m, way, crew):
@@ -191,6 +184,61 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 				g.notify("%s. The way is on your map" % str(m.name), Color("#e07aa8"))
 				crew = []
 			rebuild(), why != "", why)
+
+	func _crew_rows(says: Dictionary):
+		var h = g.heists
+		_caps("WHO COMES ALONG (%d OF %d)" % [crew.size(), h.hands()])
+		for k in h.CREW:
+			var c: Dictionary = h.CREW[k]
+			_row("%s, %s · %d%%" % [c.name, str(c.job).to_lower(), roundi(float(c.cut) * 100.0)], str(says.get(k, c.text)), crew.has(k), func():
+				if crew.has(k):
+					crew.erase(k)
+				else:
+					crew.append(k)
+					if crew.size() > h.hands():
+						crew.pop_front())
+
+	## The casino (careers/casino_heist.gd). True while its plan has the table to itself.
+	func _big() -> bool:
+		var b = g.bigjob
+		if not b.open():
+			return false
+		_caps("THE BIG ONE")
+		match b.stage():
+			"":
+				var left: float = b.wait()
+				box.add_child(para(b.TEXT if left <= 0.0 else "They're counting what's left and changing every lock. Give it %d minutes." % ceili(left / 60.0), Style.TEXT if left <= 0.0 else Style.DIM))
+				if left <= 0.0:
+					box.add_child(para("The house's money: %s CR, less your crew's shares.%s" % [g.fmt(b.house()), " And %s CR you've lost at its tables, all yours again." % g.fmt(b.owed()) if b.owed() > 0.0 else " Whatever you lose at its tables goes in there too, and comes back with you."], Style.WHITE))
+					action("The Perihelion: go and look round", func():
+						if b.take():
+							g.audio.play("collect", Vector2.ZERO)
+							g.notify("%s: %s" % [b.NAME, b.objective()], b.COL)
+						rebuild())
+				return false
+			"case":
+				box.add_child(para("\"You've not been yet. Go in as a guest, and find me one way downstairs. Three, if you want to choose.\"", Style.TEXT))
+				return false
+		box.add_child(para("He has built the whole casino out of cards and sugar.", Style.TEXT))
+		if not b.found(way):
+			way = str(b.st().found[0])
+		_caps("YOUR WAY IN")
+		for k in b.WAYS:
+			if b.found(k):
+				_row(str(b.WAYS[k].name), str(b.WAYS[k].text), way == k, func(): way = k)
+			else:
+				box.add_child(para("%s: you haven't found this one." % str(b.WAYS[k].name), Style.DIM))
+		_crew_rows(b.CREW_TEXT)
+		var why: String = b.lock(way, crew)
+		var mine: float = b.house(int(b.st().tier)) * b.share(crew)
+		action("Settle it: up to %s CR%s" % [g.fmt(mine), " and your own %s back" % g.fmt(b.owed()) if b.owed() > 0.0 else ""], func():
+			if b.plan(way, crew):
+				g.audio.play("collect", Vector2.ZERO)
+				g.notify("%s: %s" % [b.NAME, b.objective()], b.COL)
+			rebuild(), why != "", why)
+		if b.stage() == "go":
+			box.add_child(para("It's settled. You can still change your mind here.", Style.DIM))
+		return true
 
 	func _row(title: String, sub: String, on: bool, cb: Callable):
 		box.add_child(Kiosk.list_row(g, title, sub, Style.DIM, accent(), on, func():
