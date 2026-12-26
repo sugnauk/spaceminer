@@ -73,6 +73,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 		var w: Basis = spots[i][1]
 		var s := SIZE * girth(i)
 		var fl := maxf(flash, float(hot.get(i, 0.0)))
+		v.gild = float((o.get("gild", {}) as Dictionary).get(i, 0.0))      # {length: how strongly it glows gold}
 		var k: String = skin[i] if i < skin.size() else "p"
 		var warm := "c" if k == "c" else "h"
 		if i == LONG - 1:
@@ -98,6 +99,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 				b = Basis(b.z, -lerpf(0.42, -0.05, float(o.get("flare", 0.0))) * sd) * b
 				var at := p + w.y * sd * 28.0 * VOX * s - w.z * 12.0 * VOX * s
 				v.put_limb(N + "vane_%s_%s" % ["r" if sd > 0.0 else "l", warm], at, b, Vector3(44, -34.0 * sd, 7), s * 1.5, fl, _order(v, at + b.y * sd * 50.0))
+	v.gild = 0.0
 	if bool(o.get("head", true)):
 		_head(v, line[0], head_way(o.get("look", (line[0] - line[mini(2, line.size() - 1)]).normalized()), up), o, flash)
 

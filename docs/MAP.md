@@ -273,7 +273,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 - old_line → `g.line` (the old freight line: which stations are open, the fuel-free lanes home, what your haulers earn there, repairs and upgrades at The Works, ore hauled home by The Trade House, help in fights, healing and tips from The Gatehouse; test group: line)
 - line_yards → `g.yards` (those stations in space: dark or lit model, where they hang, their docks, haulers on the lane; pictures: `space_tour.gd` works, works_open; test group: line)
-- deep/: deep → `g.deep` (giants fought in your own ship, in a place of their own: tries, blows, light) + hollow (the inside of the moon) + moon_worm (the Moon worm's moves) + moon_body + leviathan (the Nebula leviathan's) + levi_body + sea (its sea of cloud) + gut (inside it) + trail (how a long body follows its head) + deep_hud
+- deep/: deep → `g.deep` (giants fought in your own ship, in a place of their own: tries, blows, light) + hollow (the inside of the moon) + moon_worm (the Moon worm's moves) + moon_body + leviathan (the Nebula leviathan's) + levi_body + sea (its sea of cloud) + gut (inside it) + trail (how a long body follows its head) + goals (what glows in each stage, and the stagger) + deep_hud
 - deep/shoal → `g.deep.shoal` (the fish beside each giant in space, which swim where it won't strike)
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
 - universe
@@ -707,6 +707,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - layers (a person's layers settled so nothing shows through)
 - limbs (a model turned any way in 3D, for bodies posed live)
 - bent (a model bent over a surface, for wings and skin)
+- scorch (dust and cracks over just what a giant's blow hurt, after it: no marks before)
 - fish_body (draws an animal of space, bending as it swims)
 - cargo_fx (crates, loader robots, set-down dust)
 - wardrobe (cloth and skin colours of people)

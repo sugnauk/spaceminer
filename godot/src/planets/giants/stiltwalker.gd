@@ -37,7 +37,7 @@ const Body := preload("res://src/planets/giants/stilt_body.gd")
 const Learned := preload("res://src/planets/giants/learned.gd")
 const N := "vx_gb_stilt_"
 const V := Body.VOX
-const HP := [5400.0, 8000.0, 8800.0]
+const HP := [5900.0, 8800.0, 9800.0]
 const WARN := [1.12, 0.97, 0.84]
 const OPEN := [1.0, 0.9, 0.80]
 const BITE := [84.0, 148.0, 196.0]                   # its biggest blow, before armour (storm_ray.gd)
@@ -46,6 +46,8 @@ const PART := {"face": 0.10}
 const HALF := 0.6                                    # it pulls the wood down
 const FLEE := 0.25
 const PARTS := [["legs", "Legs"], ["points", "Points"], ["face", "Face"]]
+const TARGETS := [["legs"], ["face"], ["back"]]      # what glows in each stage (learned.gd): its joints one at a time, the leg that is about to strike
+const HEART := 0.07                                  # of its health, in the wood of its back once its leaves are off
 const SPEAR_R := 40.0
 const FOOT_R := 34.0
 const REACH := 262.0                                 # how far from under it a leg can sweep
@@ -203,8 +205,10 @@ func _init(hunt):
 	sc = h.sc
 	rng = h.rng
 	brain = Learned.new(h)
+	brain.aims = TARGETS
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))
 	hp = top
+	brain.own = {"back": top * HEART}
 	for i in range(Body.LEGS):
 		legs.append(top * JOINT)
 	for k in PART:
@@ -270,7 +274,7 @@ func pieces() -> Array:
 			k = clampf(float(legs.slice(0, Body.STRIKE).min()) / (top * JOINT), 0.0, 1.0)
 		else:
 			k = maxf(0.0, float(part[x[0]])) / (top * float(PART[x[0]]))
-		return {"name": x[1], "k": k, "gone": broken(x[0])})
+		return {"key": x[0], "name": x[1], "k": k, "gone": broken(x[0])})
 
 func warn() -> float:
 	return h.by_tier(WARN) + (0.22 if h.read("holes") else 0.0)
@@ -1668,6 +1672,8 @@ func _roots_step(dt: float):
 	for r in roots:
 		var was := float(r.t)
 		r.t = was + dt
+		if was < 0.0 and was > -float(r.w) and rng.randf() < dt * 26.0 * (1.2 + was / float(r.w)):      # the turf stirs over it
+			h.burst_turf(root_at + Vector2.from_angle(float(r.a)) * rng.randf_range(80.0, ROOT_L), 1, 0.45)
 		if was < 0.0 and float(r.t) >= 0.0:
 			var d := Vector2.from_angle(float(r.a))
 			var a: Vector2 = root_at + d * 70.0
@@ -1701,8 +1707,15 @@ func _mags():
 	sc.g.loadout.restock(false)
 	sc.g.notify("Your ship dropped you full magazines", Color("#8fe07a"))
 
+## All that glowed is broken: down it goes, wherever it is.
+func topple():
+	if st in OPENS:
+		wane = brain.long(wane)
+	elif held.is_empty() and form < 0.3 and not st in ["wake", "sleep", "break", "run", "bay", "rise", "dying", "dead"]:
+		_crash("It can't see where it steps. It's coming down!" if h.phase != "last" else "Its back is broken. It's coming down!")
+
 func _long(k: String) -> float:
-	return float(OPENS[k]) * h.by_tier(OPEN) * (1.25 if k == "caught" and h.read("rub") else 1.0)
+	return brain.long(float(OPENS[k]) * h.by_tier(OPEN) * (1.25 if k == "caught" and h.read("rub") else 1.0))
 
 ## Up to the joint in the ground: it hauls, and hauls, and then it's out.
 func _op_stuck(dt: float):
@@ -1998,8 +2011,7 @@ func again():
 		hp = maxf(hp, top * (HALF if changed else 1.0))
 		if not changed:
 			hp = minf(hp, top * maxf(HALF + 0.05, 1.0 - JOINT * gone_legs()))
-	brain.stop()
-	brain.recent = []
+	brain.again()
 	sc.rolls.edge = 0.0
 	under_t = 0.0
 	p = h.lair if h.phase == "last" else h.inside(h.camp + Vector2(0, -560.0), 110.0)
@@ -2133,7 +2145,8 @@ func on_line(a: Vector2, b: Vector2) -> bool:
 
 func _strike(x: Array, dmg: float) -> float:
 	var key: String = x[1]
-	var k := soft(key)
+	var limb := key.length() == 2
+	var k: float = brain.worth(("legs" if float(lit[int(key[1])]) > 0.5 else "") if limb else key, soft(key))
 	if k > 0.4:
 		sc.feel.mark("hit")
 	if key.length() == 2:
@@ -2147,6 +2160,8 @@ func _strike(x: Array, dmg: float) -> float:
 				_snap_leg(i)
 	else:
 		flash = maxf(flash, 0.32 if k > 0.6 else 0.14)
+		if brain.hurt_own(key, dmg * k):
+			_break(key)
 		if part.has(key) and not broken(key) and st != "dying":
 			part[key] = float(part[key]) - dmg * k
 			if broken(key):
@@ -2212,8 +2227,9 @@ func _break(key: String):
 			var at: Vector3 = x[2]
 			for i in range(Body.LEGS):
 				sc.acts.bit("", Vector2(at.x, at.y), at.z, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0), rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.9, 1.7), N + "chip_%d" % (3 if i % 2 else 0))
-	sc.g.notify(str({"face": "Its face is split: its head is soft now"}[key]), Color("#ffcf4a"))
-	sc.g.giants.on_break(h.terms, key)
+	sc.g.notify(str({"face": "Its face is split: its head is soft now", "back": "The wood of its back is split"}[key]), Color("#ffcf4a"))
+	if part.has(key):
+		sc.g.giants.on_break(h.terms, key)
 
 func swing(r: float, arc_: float, dmg: float) -> bool:
 	if not held.is_empty():
@@ -2409,6 +2425,7 @@ func draw(v):
 					v.put_limb(N + "spear_%d" % (i % 2), Vector3(c.x, c.y, z - 78.0 * (1.0 - up)), Body.Limbs.aim(tilt), Vector3(-30, 0, 13), k, 0.0, c.y, z)
 	if h.phase == "gone" or o.is_empty() or not sc.visible_at(p - Vector2(0, high() * 0.5), 480.0):
 		return
+	o.gild = brain.glows(["legs", "face", "back"])
 	Body.draw(v, o)
 
 ## A leg it has lost: it topples like the tree it looks like.
@@ -2483,8 +2500,7 @@ func fx(ci: CanvasItem, vt: float):
 		var l: float = 60.0 + RING_V * float(r.t)
 		var c: Vector2 = r.p - Vector2(0, h.ground(r.p) * vt)
 		var a := 0.55 * (1.0 - l / RING_R) + 0.15
-		ci.draw_arc(c, l, 0.0, TAU, 80, Color(1.0, 0.55, 0.22, a), 3.0)
-		ci.draw_arc(c, maxf(4.0, l - 9.0), 0.0, TAU, 80, Color(0.95, 0.85, 0.65, a * 0.35), 9.0)
+		h.after.wave(ci, c, l, a)
 
 ## Between its legs: how nearly you are out of them, and how long you have.
 func hud(ci: Control, caps: Font):

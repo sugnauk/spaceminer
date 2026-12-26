@@ -18,6 +18,7 @@ const Trail := preload("res://src/galaxy/deep/trail.gd")
 const Energy := preload("res://src/art/energy.gd")
 const Sea := preload("res://src/galaxy/deep/sea.gd")
 const Gut := preload("res://src/galaxy/deep/gut.gd")
+const Goals := preload("res://src/galaxy/deep/goals.gd")
 
 const NAME := "THE NEBULA LEVIATHAN"
 const GOLD := Color(1.0, 0.68, 0.22)
@@ -57,24 +58,30 @@ const SEQS := [
 const HINTS := {
 	"breach": "Light swelling under the cloud: it comes up there. Be somewhere else",
 	"flop": "It throws itself across the sea: get out from under, then shoot its lamps",
-	"rake": "Its glow runs along the line it will take: get off it",
+	"rake": "Its light runs ahead of it under the cloud: don't be in the way",
 	"snap": "It draws back before it strikes: dash as it comes",
-	"storm": "The lightning falls on the marks. Shoot an antler off and half of it stops",
+	"storm": "The cloud sparks where the lightning will strike. Shoot an antler off and half of it stops",
 	"sweep": "Lightning is coming round like a hand on a clock: dash through it",
 	"gale": "Its fins throw up a wall of cloud: fly through the gaps",
 	"slap": "That is its tail, over you: get off the line",
 	"maw": "Boost away from its mouth, or shoot down its throat until it chokes",
 	"beat": "Every beat throws a ring: go through the gap",
-	"cords": "The lines warn before they burn, and then they turn: dash through",
-	"spurt": "Watch the marks, and what it spits",
+	"cords": "The cords twitch and spit before they burn, and then they turn: dash through",
+	"spurt": "Keep moving, and slip between what it spits",
 	"brood": "Eels: shoot them, or outfly them",
 }
+
+## Which of its CLUSTERS glow in each stage (goals.gd).
+const SETS := [[0, 1, 2, 3], [4, 5, 6, 7, 8]]
+## Said as you go in again.
+const AGAIN := ["The cloud swells and glows where it comes up. Leave that place", "Take its antlers off, and half the lightning stops", "Once it has thrown itself across the sea it lies still. Save your missiles for that"]
 
 var d                             # deep.gd
 var g
 var h                             # the place it is in: sea.gd, then gut.gd
 var body: Trail
 var rng := RandomNumberGenerator.new()
+var goals: Goals
 var t := 0.0
 var stage := "tunnel"             # tunnel, fight, gullet, dying, dead
 var inside := false
@@ -154,8 +161,9 @@ func _init(deep):
 func size_up(tier: int):
 	var dps: float = maxf(20.0, g.ship.gun_dps(g.ship.guns(), "frigate"))
 	var normal: float = [70.0, 110.0, 160.0, 210.0, 260.0][clampi(tier - 1, 0, 4)]
-	top = 44.0 * sqrt(dps * normal)
+	top = 50.0 * sqrt(dps * normal)
 	hp = top
+	goals = Goals.new(self, SETS, "flop")
 	pools = []
 	for i in range(CLUSTERS.size()):
 		pools.append(top * BAND)
@@ -387,6 +395,9 @@ func _fight(dt: float):
 	call("_m_" + move, dt)
 
 func _next():
+	if goals.owed and not inside:
+		start(goals.fall, 0.9)
+		return
 	if not inside and phase() == 2:
 		p = 2
 		seq = []
@@ -432,6 +443,7 @@ func done(rest := 0.3):
 	spokes = []
 	breathe = rest
 	open_t = 0.0
+	goals.up()
 	gape_to = 0.0
 	d.drag = Vector2.ZERO
 	d.landed = {}
@@ -669,7 +681,7 @@ func _settle(dt: float):
 	body.head.z = lerpf(body.head.z, 0.0 + 6.0 * sin(t * 2.2), k)
 
 func _lie_open(sec: float, why: String):
-	open_t = sec
+	open_t = goals.open(sec)
 	d.hint(why, "open")
 
 # ------------------------------------------------------- along the face of it
@@ -893,6 +905,12 @@ func _marks(dt: float):
 	while i >= 0 and i < marks.size():
 		var m: Dictionary = marks[i]
 		m.t = float(m.t) - dt
+		if rng.randf() < dt * (4.0 + 22.0 * mark_k(m)):      # it spits up there before it strikes
+			var o := v3((m.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, float(m.r) * 0.8), SEA + 6.0)
+			if str(m.k) == "bolt":
+				bolt(o, o + Vector3(rng.randf_range(-14, 14), 0, rng.randf_range(24, 60)), 0.09, 0.4)
+			else:
+				g.fx_spark(v2(o) + h.at, GOLD, 2.0)
 		if float(m.t) <= 0.0:
 			marks.remove_at(i)
 			var q: Vector2 = m.p
@@ -925,6 +943,7 @@ func _m_sweep(dt: float):
 			if once("a%d" % n):
 				told["a"] = (me() - base).angle()
 			spokes = [[float(told.a) - side * 1.05, u, false]]
+			_twitch(base, dt, u)
 			if mt >= tell:
 				ms = 3
 				mt = 0.0
@@ -1292,6 +1311,14 @@ func _rings(dt: float):
 			rings.remove_at(i)
 		i -= 1
 
+## Lightning that is about to run out along a spoke jumps a little way first.
+func _twitch(o: Vector2, dt: float, u: float):
+	for s in spokes:
+		if not s[2] and rng.randf() < dt * (3.0 + 15.0 * u):
+			var dir := Vector2.from_angle(float(s[0]))
+			var q := o + dir * rng.randf_range(90.0, 180.0 + 260.0 * u)
+			bolt(v3(q, 4), v3(q + dir.rotated(rng.randf_range(-0.3, 0.3)) * rng.randf_range(40.0, 90.0), 4), 0.10, 0.5)
+
 ## Fire along the cords it hangs by: they warn, burn, and come round.
 func _m_cords(dt: float):
 	_close(dt, 1.0)
@@ -1305,6 +1332,7 @@ func _m_cords(dt: float):
 	var on := mt >= warn
 	var turn := 0.0 if not on else float(told.way) * 0.52 * (mt - warn)
 	spokes = range(k).map(func(i): return [float(told.a) + TAU * i / k + turn, u, on])
+	_twitch(Vector2.ZERO, dt, u)
 	if on:
 		if once("fire"):
 			_pulse(4.0)
@@ -1516,7 +1544,7 @@ func shot(i: int, amt: float):
 		return
 	var c := cluster(i)
 	if c < 0:
-		_lose(amt * HIDE)
+		_lose(amt * (HIDE if not goals.down else Goals.STAG_K))
 		return
 	wound(c, amt)
 
@@ -1538,7 +1566,7 @@ func _hit_eel(i: int, amt: float):
 func wound(c: int, amt: float):
 	if stage != "fight" or inside or c >= pools.size() or float(pools[c]) <= 0.0:
 		return
-	amt *= OPEN if open_t > 0.0 else CLENCH
+	amt *= goals.worth(c, OPEN if open_t > 0.0 else CLENCH)
 	amt = minf(amt, float(pools[c]))
 	hot[int(CLUSTERS[c])] = 1.0
 	hot[int(CLUSTERS[c]) + 1] = 1.0
@@ -1549,6 +1577,7 @@ func wound(c: int, amt: float):
 		_lose(top * BURST)
 		flash = 1.0
 		_burst_at(seen(body.place(Body.along(int(CLUSTERS[c])))), "LAMPS OUT  %d left" % left())
+		goals.broke(c)
 
 func snap_horn(i: int, amt: float):
 	if stage != "fight" or inside or float(horns[i]) <= 0.0:
@@ -1705,7 +1734,7 @@ func _drift(dt: float):
 # --------------------------------------------------------------------- drawing
 
 func looks() -> Dictionary:
-	var o := {"t": t, "open": gape, "sore": sore() if stage != "dead" else {}, "broken": broken(), "antlers": [float(horns[0]) > 0.0, float(horns[1]) > 0.0], "lit": lit, "flash": flash * 0.6, "hot": hot,
+	var o := {"t": t, "open": gape, "sore": sore() if stage != "dead" else {}, "broken": broken(), "antlers": [float(horns[0]) > 0.0, float(horns[1]) > 0.0], "lit": lit, "flash": flash * 0.6, "hot": hot, "gild": goals.gild() if goals != null else {},
 		"spread": spread, "flap": flap, "charge": 0.45 * float(told.get("charge", 0.0)) * (0.6 + 0.4 * sin(t * 40.0)), "sea": SEA}
 	if stage == "tunnel":
 		o.sore = {}
@@ -1883,9 +1912,6 @@ func lamps(v):
 	if gape > 0.3 and not L.is_empty() and L[0].z > SEA - 180.0:
 		var look := body.look if body.neck else (L[0] - L[2]).normalized()
 		h.lamp(L[0] + look * 120.0, 330.0, Color(1.0, 0.60, 0.25), 0.9 * gape)
-	if not lane.is_empty():
-		for i in range(4):
-			h.lamp(v3((lane[0] as Vector2).lerp(lane[1], (i + 0.7) / 4.4), SEA - 50.0), 210.0, GOLD, 0.8 * float(lane[2]))
 	if not tail_.is_empty() and float(tail_.out) > 0.05:
 		h.foam(tail_.q, 150.0, float(tail_.out))
 		if float(tail_.u) >= 1.0:
@@ -1936,35 +1962,11 @@ func _lamps_in(v):
 		for i in range(2):
 			h.lamp(v3(Vector2.from_angle(float(s[0])) * (190.0 + 170.0 * i), -20), 190.0, Color(1.0, 0.5, 0.18), 0.9 if s[2] else 0.5 * float(s[1]))
 
-func draw_flat(ci: CanvasItem):
-	var at: Vector2 = h.at
-	if not lane.is_empty() and (lane[0] as Vector2).distance_to(lane[1]) > 1.0:
-		var f: Vector2 = (lane[0] as Vector2) + at
-		var e: Vector2 = (lane[1] as Vector2) + at
-		var u := float(lane[2])
-		var n := (e - f).normalized().orthogonal()
-		var w := R * (0.35 + 0.65 * u)
-		ci.draw_colored_polygon(PackedVector2Array([f - n * w, f + n * w, e + n * w, e - n * w]), Color(GOLD, 0.04 + 0.08 * u))
-		for s in [-1.0, 1.0]:
-			ci.draw_dashed_line(f + n * w * s, e + n * w * s, Color(GOLD, 0.35 + 0.4 * u), 2.4, 16.0)
-	if glow.z > 0.02 and move in ["breach", "flop", "swallow"]:
-		ci.draw_arc(Vector2(glow.x, glow.y) + at, 128.0, 0, TAU, 48, Color(GOLD, 0.25 + 0.55 * glow.z), 2.4)
-	for m in marks:
-		var u := 1.0 - float(m.t) / float(m.of)
-		var q: Vector2 = (m.p as Vector2) + at
-		var col := WIRE if str(m.k) == "bolt" else Color(1.0, 0.62, 0.35)
-		ci.draw_circle(q, float(m.r) * u, Color(col, 0.10 + 0.10 * u))
-		ci.draw_arc(q, float(m.r), 0, TAU, 40, Color(col, 0.35 + 0.5 * u), 2.4)
-	for s in spokes:
-		if not s[2]:
-			var dir := Vector2.from_angle(float(s[0]))
-			var o := at if inside else base + at
-			var far: float = h.reach(dir * 150.0, dir, 700.0) + 150.0 if inside else 1250.0
-			ci.draw_line(o + dir * 90.0, o + dir * far, Color(GOLD if inside else WIRE, 0.15 + 0.55 * float(s[1])), 2.0 + 3.0 * float(s[1]))
-	if inside and move == "beat" and told.has("gaps"):
-		var u := fmod(mt, 1.5)
-		for q in told.gaps:
-			ci.draw_arc(at, 150.0, float(q) - GAP_W, float(q) + GAP_W, 20, Color(0.75, 0.95, 1.0, 0.7 * smoothstep(0.0, 0.6, u)), 4.0)
+func draw_flat(_ci: CanvasItem):
+	pass
+
+func mark_k(m: Dictionary) -> float:
+	return 1.0 - float(m.t) / float(m.of)
 
 # ---------------------------------------------------------- the test player
 

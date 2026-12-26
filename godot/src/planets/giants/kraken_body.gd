@@ -148,7 +148,8 @@ static func head_at(o: Dictionary, q: Vector3) -> Vector3:
 ## roll, open (beak 0..1), shut (lids 0..1), aim (Vector3: what the eyes look
 ## at), lost {"crown", "fins", "eye"}, body [Vector3]: its curve from the skull
 ## back, or left out; flap (radians), arms [list from arm()] round the beak,
-## glow, flash, ground (Callable), order.
+## glow, flash, ground (Callable), order; gild {"crown", "fins", "eye": how
+## strongly it glows gold}.
 static func draw(v, o: Dictionary):
 	var eye := Vector3(0, v.view_tan, 1).normalized()
 	var look: Vector3 = (o.look as Vector3).normalized()
@@ -156,8 +157,10 @@ static func draw(v, o: Dictionary):
 	var low: Callable = o.ground
 	var fl: float = o.get("flash", 0.0)
 	var n := [0]
+	var gild: Dictionary = o.get("gild", {})
 	var put := func(what: String, p: Vector3, b: Basis, pivot: Vector3, s := 1.0):
 		n[0] += 1
+		v.gild = float(gild.get("eye" if what in ["eye", "lid", "brow"] else "fins" if what.begins_with("fin") else "crown" if what.begins_with("mantle") else "", 0.0))
 		v.put_limb(N + what, p, b, pivot, s, fl, float(o.order) + n[0] * 0.02, low.call(Vector2(p.x, p.y)))
 	var toward := look.dot(eye) > -0.05
 	var arms := func(side: float):
@@ -182,6 +185,7 @@ static func draw(v, o: Dictionary):
 		arms.call(1.0)
 		skull(put, o.head, skull_way(look, float(o.get("roll", 0.0))), o, eye, k)
 		_mantle(put, o, k, false, eye)
+	v.gild = 0.0
 	var hot: float = o.get("glow", 0.5)
 	if hot > 0.02:
 		for s in [-1.0, 1.0]:

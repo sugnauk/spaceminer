@@ -16,6 +16,7 @@ const Hollow := preload("res://src/galaxy/deep/hollow.gd")
 const Sea := preload("res://src/galaxy/deep/sea.gd")
 const Ring := preload("res://src/galaxy/deep/ring.gd")
 const Shoal := preload("res://src/galaxy/deep/shoal.gd")
+const Scorch := preload("res://src/art/scorch.gd")
 const PLACES := {
 	"moon": {"name": "Moon worm", "rock": "hollow", "place": Hollow, "beast": preload("res://src/galaxy/deep/moon_worm.gd"), "start": Vector2(-2150, 1000), "face": -1.1},
 	"nebula": {"name": "Nebula leviathan", "rock": "reef", "place": Sea, "beast": preload("res://src/galaxy/deep/leviathan.gd"), "start": Vector2(-3440, 715), "face": -0.5},
@@ -35,6 +36,7 @@ var g
 var kind := ""                    # which of PLACES you are in
 var h                             # where you are, or null
 var w                             # what lives there
+var after                         # the dust where its blows went (art/scorch.gd)
 var shoal                         # ... and what swims beside it (shoal.gd)
 var under: Node2D                 # voxels down its holes, or under its cloud
 var drawn: Array = []             # every node put up for it
@@ -131,6 +133,8 @@ func _go_in(what: String, o: Dictionary):
 	_heal()
 	w = pl.beast.new(self)
 	shoal = Shoal.new(self, what)
+	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4")}.get(what, Color("#b0b0c0")))
+	after.thin = true
 	_arm()
 	if g.vworld != null and not g.smoke:
 		_dress(str(pl.rock))
@@ -280,6 +284,8 @@ func step(dt: float, trigger: bool):
 	if h == null:
 		return                     # out already (tests have no dark)
 	shoal.step(dt)
+	after.drift = Vector2(-float(h.get("pace")), 0.0) if h.get("pace") != null else Vector2.ZERO      # the ice goes by
+	after.step(_prints(), dt)
 	g.step_effects(dt)
 	var m: Vector2 = w.me()
 	if clock > 3.0 and w.gone_out(m):
@@ -374,6 +380,7 @@ func blow(share: float, from: Vector2, id: String, push: Vector2, line := "") ->
 			_clean()
 		return false
 	landed[id] = true
+	g.abilities._hitstop(0.08 if share >= 0.2 else 0.05)
 	hurts.append([id, w.move, snappedf(w.t, 0.1)])
 	g.S.velocity = (g.S.velocity as Vector2) * 0.3 + push
 	hurt(share * TOUGH[tier - 1], from + AT)
@@ -435,7 +442,7 @@ func _up_again():
 		g.S.player = AT + w.back_at()
 		w.again()
 	name_s = "%d %s LEFT" % [tries, "TRY" if tries == 1 else "TRIES"]
-	sub_s = "It keeps every wound you gave it"
+	sub_s = str(w.AGAIN[(falls - 1) % w.AGAIN.size()])
 	name_t = 2.6
 
 func _heal():
@@ -461,6 +468,18 @@ func _clean():
 	g.audio.play("tick", g.S.player, 0.0, 1.5)
 
 ## A move is over: if it never met you, your guns bite harder for a while.
+## Where its blows are on their way to, for the dust that shows it afterwards
+## (art/scorch.gd).
+func _prints() -> Array:
+	var out: Array = []
+	if w.stage != "fight":
+		return out
+	if not w.lane.is_empty() and (w.lane[0] as Vector2).distance_to(w.lane[1]) > 1.0:
+		out.append({"p": w.lane[0], "to": w.lane[1], "r": w.REACH, "k": w.lane[2]})
+	for m in w.marks:
+		out.append({"p": m.p, "r": m.r, "k": w.mark_k(m)})
+	return out
+
 func passed(id: String):
 	if w == null:
 		return                     # (that was your last try, a moment ago)
@@ -593,6 +612,9 @@ func draw_layer(vw, v):
 
 func draw_world(dr):
 	w.draw_flat(dr.ci)
+	dr.ci.draw_set_transform(h.at)
+	after.draw(dr.ci)
+	dr.ci.draw_set_transform(Vector2.ZERO)
 	dr.draw_beams()
 	dr.draw_shots()
 	dr.draw_player()

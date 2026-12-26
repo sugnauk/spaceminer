@@ -83,6 +83,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 		var w: Basis = spots[j][1]
 		var g := -INF if under else sea
 		var fl := maxf(flash, float(hot.get(i, 0.0)))
+		v.gild = float((o.get("gild", {}) as Dictionary).get(i, 0.0))      # {length: how strongly it glows gold}
 		var end: bool = last and i == LONG - 1
 		if end:
 			_part(v, "tail", p, w, Vector3(34, 0, 36), s * 1.24, fl, g)
@@ -97,6 +98,7 @@ static func draw(v, line: PackedVector3Array, o: Dictionary):
 			_stand(v, "sail_t" if dead else "sail_%d" % ((i * 2 + i / 5) % 3), p + b.z * 33.0 * VOX * s, b, Vector3(0, 0, 3), Vector3(s, s, high), fl, 16.0, g)
 		if i == FIN and not dead:
 			_fins(v, p, w, s, o, fl, g)
+	v.gild = 0.0
 	if bool(o.get("head", true)):
 		_head(v, line[0], head_way(o.get("look", (line[0] - line[mini(2, line.size() - 1)]).normalized()), spots[0][1].z), o, flash, t)
 
