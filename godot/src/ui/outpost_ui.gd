@@ -24,12 +24,12 @@ static func build(ui, body: VBoxContainer):
 	if not op.has_claim(here):
 		var lock: String = op.claim_lock(here)
 		body.add_child(ui.header("Land claim on %s" % str(g.db.planets[here].name)))
-		var cb: Button = ui.btn("Buy a land claim: %s CR" % g.fmt(op.claim_cost(here)) if lock == "" or lock.begins_with("Needs") else lock, func():
+		var cb: Button = ui.btn("Buy a land claim: ₢%s" % g.fmt(op.claim_cost(here)) if lock == "" or lock.begins_with("Needs") else lock, func():
 			if op.claim(here):
 				view = here
 				pick = ""
 				sel = -1, lock != "", "A flat plot with ore seams, and a new landing site on this planet", 8)
-		body.add_child(Page.card(ui, minf(w, 520.0), {"px": Vector2(150, 104), "title": "Land claim", "tag": g.fmt(op.claim_cost(here)) + " CR", "tag_col": Style.GOLD,
+		body.add_child(Page.card(ui, minf(w, 520.0), {"px": Vector2(150, 104), "title": "Land claim", "tag": "₢" + g.fmt(op.claim_cost(here)), "tag_col": Style.GOLD,
 			"sub": "A flat plot with ore seams, and a new landing site on this planet", "acts": [cb]}.merged(Models.pic("vx_struct_outpost"))))
 	if op.claims().is_empty():
 		body.add_child(ui.lbl("No outposts yet.", 8, Style.DIM))
@@ -79,7 +79,7 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 			var sm: Dictionary = op.seam_at(wi, int(d.x), int(d.y))
 			if not sm.is_empty() and bool(d.get("on", true)):
 				per_min += op.drill_rate(wi, int(sm.res)) * 60.0 * float(g.db.res(int(sm.res)).value)
-		body.add_child(ui.lbl("Drills: about %s CR of ore a minute" % g.fmt(per_min), 8, Style.CYAN))
+		body.add_child(ui.lbl("Drills: about ₢%s of ore a minute" % g.fmt(per_min), 8, Style.CYAN))
 	if op.has_station(wi):
 		body.add_child(ui.lbl("Your station above lifts the silo to your stock and cargo bay (contraband stays down).", 8, Style.GOOD))
 	elif op.working(wi, "uplink") > 0:
@@ -109,7 +109,7 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 	body.add_child(leg)
 	if pick != "":
 		var m: Dictionary = Outposts.MODULES[pick]
-		body.add_child(ui.lbl("Placing %s (%s CR): click a green square." % [str(m.name), g.fmt(float(m.cost))], 8, Style.GOOD))
+		body.add_child(ui.lbl("Placing %s (₢%s): click a green square." % [str(m.name), g.fmt(float(m.cost))], 8, Style.GOOD))
 		if op.free_spots(wi, pick).is_empty():
 			body.add_child(ui.lbl(op.place_lock(wi, pick, 0, 0) if pick != "drill" else "No free seam, or not enough power", 8, Style.BAD))
 		var cb: Button = ui.btn("Cancel", func(): pick = "", false, "", 8)
@@ -124,9 +124,9 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 			var r := HBoxContainer.new()
 			if not bool(c.get("on", true)):
 				var rc: float = op.repair_cost(wi, sel)
-				r.add_child(ui.btn("Repair: %s CR" % g.fmt(rc), func(): op.repair(wi, sel), float(g.S.credits) < rc, "", 8))
+				r.add_child(ui.btn("Repair: ₢%s" % g.fmt(rc), func(): op.repair(wi, sel), float(g.S.credits) < rc, "", 8))
 			var lock: String = op.remove_lock(wi, sel)
-			r.add_child(ui.btn("Sell for %s CR" % g.fmt(float(m2.cost) * Outposts.SELL_BACK) if lock == "" else lock, func():
+			r.add_child(ui.btn("Sell for ₢%s" % g.fmt(float(m2.cost) * Outposts.SELL_BACK) if lock == "" else lock, func():
 				op.remove(wi, sel)
 				sel = -1, lock != "", "", 8))
 			body.add_child(r)
@@ -156,7 +156,7 @@ static func _claim(ui, body: VBoxContainer, wi: int, w: float):
 		var b: Button = ui.btn("Place", func():
 			pick = key
 			sel = -1, why != "", why, 8)
-		grid.add_child(Page.card(ui, Page.cell_w(grid), {"px": Vector2(104, 84), "title": str(m3.name), "tag": g.fmt(float(m3.cost)) + " CR", "tag_col": Style.GOLD, "sub": str(m3.desc), "dim": why != "",
+		grid.add_child(Page.card(ui, Page.cell_w(grid), {"px": Vector2(104, 84), "title": str(m3.name), "tag": "₢" + g.fmt(float(m3.cost)), "tag_col": Style.GOLD, "sub": str(m3.desc), "dim": why != "",
 			"chips": chips, "lines": [[why, Style.BAD]] if why != "" else [], "acts": [b]}.merged(Models.of("outpost", key))))
 	var rs: Array = op.recipes_here(wi)
 	if not rs.is_empty():

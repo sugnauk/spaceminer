@@ -9917,7 +9917,7 @@
   {
    "key": "profit100k",
    "name": "In the black",
-   "desc": "Make 100,000 CR of trading profit.",
+   "desc": "Make \u20a2100,000 of trading profit.",
    "cat": "Trade & hauling",
    "tier": "silver",
    "metric": "profit",
@@ -9926,7 +9926,7 @@
   {
    "key": "profit1m",
    "name": "Market maker",
-   "desc": "Make 1,000,000 CR of trading profit.",
+   "desc": "Make \u20a21,000,000 of trading profit.",
    "cat": "Trade & hauling",
    "tier": "gold",
    "metric": "profit",
@@ -10016,7 +10016,7 @@
   {
    "key": "data50k",
    "name": "Data broker",
-   "desc": "Sell 50,000 CR of exploration data.",
+   "desc": "Sell \u20a250,000 of exploration data.",
    "cat": "Salvage & exploration",
    "tier": "silver",
    "metric": "data_sold",
@@ -10061,7 +10061,7 @@
   {
    "key": "smuggle100k",
    "name": "Kingpin",
-   "desc": "Earn 100,000 CR from contraband.",
+   "desc": "Earn \u20a2100,000 from contraband.",
    "cat": "Underworld",
    "tier": "gold",
    "metric": "smuggled",
@@ -12191,7 +12191,7 @@
    "key": "guide_war",
    "cat": "guide",
    "title": "Going to war, and calling it off",
-   "text": "Once you declare war on a side it stays Hostile, whatever favours you do it. The way out is a truce: 25,000 CR, paid from the Contracts app. They go back to Unfriendly, the friends who stood with you think less of you, and you can choose an enemy again. Everyone in the cluster has a price for peace. The Clans at least print theirs.",
+   "text": "Once you declare war on a side it stays Hostile, whatever favours you do it. The way out is a truce: \u20a225,000, paid from the Contracts app. They go back to Unfriendly, the friends who stood with you think less of you, and you can choose an enemy again. Everyone in the cluster has a price for peace. The Clans at least print theirs.",
    "hint": "Declare war on somebody."
   },
   {

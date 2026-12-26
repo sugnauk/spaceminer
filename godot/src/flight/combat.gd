@@ -1020,7 +1020,7 @@ func step_wrecks(wi: int, dt: float):
 				g.earn(back)
 				wrecks.erase(x)
 				if wi == int(g.S.current):
-					g.notify("Recovered %s CR from a lost %s" % [g.fmt(back), cls(str(x.cls)).name], Color("#8fe07a"))
+					g.notify("Recovered ₢%s from a lost %s" % [g.fmt(back), cls(str(x.cls)).name], Color("#8fe07a"))
 		elif wi == int(g.S.current) and g.S.player.distance_to(x.p) < 70.0:
 			if g.get("salvage") == null or g.salvage.can_salvage():
 				salvage(wi, x)
@@ -1151,7 +1151,7 @@ func hit_player(amt: float, from: String, at := Vector2.INF, pierce := 0.0):
 	g.S.relaunch = RELAUNCH
 	g.S.flag_hp = flag_max()
 	g.S.stats["drones_lost"] = int(g.S.stats.get("drones_lost", 0)) + 1
-	alert("Drone link lost to the %s: relaunching a replacement (%s CR)" % [g.factions.def(from).short, g.fmt(fee)], Color("#ff6b4a"))
+	alert("Drone link lost to the %s: relaunching a replacement (₢%s)" % [g.factions.def(from).short, g.fmt(fee)], Color("#ff6b4a"))
 
 ## Damage per second of your crewed turrets against a class: each turret's
 ## gun times its crew's aim (idle turrets add nothing).

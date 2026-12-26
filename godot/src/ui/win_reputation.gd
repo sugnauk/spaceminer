@@ -171,7 +171,7 @@ func build_record(body: VBoxContainer):
 	var acts := HBoxContainer.new()
 	var docked: bool = rp.docked()
 	var lk: String = lw.pay_lock() if docked else "Dock at a lawful station (or visit its Security office) to pay"
-	acts.add_child(ui.btn("Pay fines and settle  %s CR" % g.fmt(lw.record_total()), func(): lw.pay_record(), lk != "", lk if lk != "" else "Clears every fine and every warrant below prison level.", 8))
+	acts.add_child(ui.btn("Pay fines and settle  ₢%s" % g.fmt(lw.record_total()), func(): lw.pay_record(), lk != "", lk if lk != "" else "Clears every fine and every warrant below prison level.", 8))
 	var sl: String = lw.surrender_lock()
 	acts.add_child(ui.btn("Surrender", func(): lw.surrender(), sl != "", sl if sl != "" else "Give yourself up: prison, with a quarter off the sentence.", 8))
 	body.add_child(acts)

@@ -182,7 +182,7 @@ func truce_ore() -> Dictionary:
 
 func truce_lock() -> String:
 	if truce_ore().is_empty():
-		return "Not enough raw ore in stock (%s CR worth)" % g.fmt(truce_value())
+		return "Not enough raw ore in stock (₢%s worth)" % g.fmt(truce_value())
 	return ""
 
 func pay_truce() -> bool:

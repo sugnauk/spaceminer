@@ -652,13 +652,13 @@ func info(item: Dictionary) -> Dictionary:
 			var i := int(item.key)
 			var h: Dictionary = g.db.hull(i)
 			d.name = str(h.name)
-			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insured: claim %s CR if lost." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
+			d.desc = "%s · Class %s · %s. %s. Hull %d, shield %d, %d cargo cells, speed %d.%s Insured: claim ₢%s if lost." % [h.get("brand", ""), h.get("cls", "S"), h.get("role", "Hull"),
 				Refit.loadout_text(h), int(240.0 * float(h.get("hp", 1.0))), int(60.0 * float(h.get("shield", 1.0))), int(h.get("cargo", 10)), int(200.0 * float(h.get("spd", 1.0))),
 				(" " + str(h.gear) + "." if str(h.get("gear", "")) != "" else ""), g.fmt(g.purchases.insure_fee(i))]
 			# v0.177 the price includes its bay in your base's hangar
 			var bay: float = g.purchases.bay_fee(i)
 			if bay > 0.0:
-				d.desc += " Includes a %s CR bay in your base's hangar." % g.fmt(bay)
+				d.desc += " Includes a ₢%s bay in your base's hangar." % g.fmt(bay)
 			d.price = float(g.purchases.buy_cost(i))
 			d.lock = g.hull_lock(i)
 			d.model = "vx_ship_" + str(h.key)
@@ -868,7 +868,7 @@ func info(item: Dictionary) -> Dictionary:
 			var cb = g.get("contraband")
 			var v: float = cb.sale_value() if cb != null else 0.0
 			d.name = "Black market fence"
-			d.desc = ("Sell your contraband here, no questions asked: %s CR for what you carry." % g.fmt(v)) if v > 0.0 else "Buys contraband, no questions asked, and knows what it fetches elsewhere."
+			d.desc = ("Sell your contraband here, no questions asked: ₢%s for what you carry." % g.fmt(v)) if v > 0.0 else "Buys contraband, no questions asked, and knows what it fetches elsewhere."
 			d.verb = "Deal"
 			d.model = "vx_sh_stash_table"
 			d.scale = -12.0
@@ -883,7 +883,7 @@ func info(item: Dictionary) -> Dictionary:
 			if lw != null and not lw.desk_here():
 				d.desc = "An empty desk: lawless ports keep no records. Fines can only be paid in lawful space."
 			elif lw != null and lw.record_total() > 0.0:
-				d.desc = "Pay %s CR to clear your fines and warrants. Also: your faction standing." % g.fmt(lw.record_total())
+				d.desc = "Pay ₢%s to clear your fines and warrants. Also: your faction standing." % g.fmt(lw.record_total())
 			else:
 				d.desc = "Your record is clean. Check your faction standing, or turn yourself in."
 		"hauler":
@@ -1022,7 +1022,7 @@ func info(item: Dictionary) -> Dictionary:
 			d.scale = -16.0
 		"decor_cat":
 			d.name = "Full catalogue"
-			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to 15,000 CR)."
+			d.desc = "Every plant, piece of furniture, display and wall piece GREEN THUMB sells (200 to ₢15,000)."
 			d.verb = "Browse"
 			d.model = "vx_decor_bonsai"
 			d.scale = -15.0

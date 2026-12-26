@@ -354,7 +354,7 @@ func setup(game, o := {}):
 	var refund := float(g.home.st().get("refund", 0.0))
 	if g.home.site < 0 and refund > 0.0:
 		g.home.st().refund = 0.0
-		g.notify("Your base now grows round its new hub. %s CR refunded for rooms it no longer needs." % g.fmt(refund), Color("#7fe6ff"))
+		g.notify("Your base now grows round its new hub. ₢%s refunded for rooms it no longer needs." % g.fmt(refund), Color("#7fe6ff"))
 	_process(0.0)
 
 ## Shader look shared by the three voxel layers; k mixes a colour into the

@@ -121,7 +121,7 @@ static func build(g, box: VBoxContainer, item: Dictionary, inf: Dictionary, zone
 	if bool(inf.get("owned", false)) and float(inf.price) <= 0.0:
 		box.add_child(bar.call(str(inf.verb), col))
 		return
-	var price: String = "Free" if float(inf.price) <= 0.0 else g.fmt(float(inf.price) * (1.0 - float(opts.get("discount", 0.0)))) + " CR"
+	var price: String = "Free" if float(inf.price) <= 0.0 else "₢" + g.fmt(float(inf.price) * (1.0 - float(opts.get("discount", 0.0))))
 	box.add_child(bar.call("%s  ·  %s" % [str(inf.verb), price], col))
 
 ## UI overhaul stage 3: where what you buy goes, two choices side by side
@@ -372,16 +372,16 @@ static func price_strip(g, inf: Dictionary, discount := 0.0) -> HBoxContainer:
 	var ncol: Color = UI.C_DIM
 	if price > 0.0:
 		if have + 0.01 >= price:
-			note = "%s CR left after" % g.fmt(have - price)
+			note = "₢%s left after" % g.fmt(have - price)
 		else:
-			note = "need %s CR more" % g.fmt(price - have)
+			note = "need ₢%s more" % g.fmt(price - have)
 			ncol = Style.BAD
 	var nl: Label = UI.lbl(note, 8, ncol)
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(nl)
 	if discount > 0.0 and price > 0.0:
 		h.add_child(UI.lbl("was " + g.fmt(float(inf.price)), 8, UI.C_DIM))
-	h.add_child(UI.title_lbl("Free" if price <= 0.0 else g.fmt(price) + " CR", 16, Style.GOLD))
+	h.add_child(UI.title_lbl("Free" if price <= 0.0 else "₢" + g.fmt(price), 16, Style.GOLD))
 	return h
 
 ## The voxel model in a framed picture, or null when there's nothing to
@@ -577,4 +577,4 @@ static func tag_text(g, inf: Dictionary) -> Array:
 		return [lock, Style.GOOD if mine(inf) else Style.BAD]
 	if float(inf.price) <= 0.0:
 		return [str(inf.verb), Style.CYAN]
-	return [g.fmt(float(inf.price)) + " CR", Style.BAD.lerp(Style.GOLD, 0.35) if inf.get("short", false) else Style.GOLD]
+	return ["₢" + g.fmt(float(inf.price)), Style.BAD.lerp(Style.GOLD, 0.35) if inf.get("short", false) else Style.GOLD]

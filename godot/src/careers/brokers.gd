@@ -218,7 +218,7 @@ func sell(r: Dictionary, b: String) -> float:
 	if g.get("people") != null:
 		g.people.on_sale(b)
 	if not g.smoke:
-		g.notify("%s sold to %s: +%s CR" % [label(r), name_of(b), g.fmt(v)], Color("#ffd27a"))
+		g.notify("%s sold to %s: +₢%s" % [label(r), name_of(b), g.fmt(v)], Color("#ffd27a"))
 	return v
 
 func sell_all(b: String) -> float:
@@ -311,4 +311,4 @@ func career_line() -> String:
 	var s := st()
 	if float(s.get("earned", 0.0)) <= 0.0 and float(s.get("spent", 0.0)) <= 0.0:
 		return ""
-	return "Intel sold to brokers %s CR  //  bought %s CR" % [g.fmt(float(s.earned)), g.fmt(float(s.spent))]
+	return "Intel sold to brokers ₢%s  //  bought ₢%s" % [g.fmt(float(s.earned)), g.fmt(float(s.spent))]

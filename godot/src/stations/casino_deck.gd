@@ -6,6 +6,7 @@ extends "res://src/stations/deck_room.gd"
 
 const Plans := preload("res://src/stations/casino_plans.gd")
 const CardTable := preload("res://src/broadside/table.gd")
+const Watch := preload("res://src/stations/casino_watch.gd")
 const People := preload("res://src/broadside/people.gd")
 const SUN := preload("res://shaders/sun.gdshader")
 const STAR := Vector2(60, -6.4)           # where the star stands, tiles, and how wide
@@ -30,6 +31,7 @@ const SIGNS := {"bar": ["THE AFTERGLOW", "Bar · something cold beside a star"]}
 var tables: Array = []          # {id, p, r: where it can be played from}
 var folk: Array = []            # dealers and players: {p, who, face, sit, what}
 var at_table = null             # the game you sit at (casino/table.gd)
+var watch                       # the heist, up here (casino_watch.gd)
 var star: ColorRect
 var under: Node2D               # dark behind the floor, or the star shines through its joints
 
@@ -62,6 +64,7 @@ func setup(game, o := {}):
 	world.move_child(under, 0)
 	add_child(star)
 	move_child(star, sky.get_index() + 1)
+	watch = Watch.new(self)
 
 func floor_name(f: int) -> String:
 	return str(FLOORS[f].name)
@@ -95,6 +98,9 @@ func map_pois(f: int) -> Array:
 			if q[0] == m[0]:
 				out.append({"p": at(f, q[1], q[2]) + Vector2(0, 2.0 * T), "kind": "service", "name": m[1], "minor": m[0] != "orbit"})
 				break
+	if g.bigjob.stage() == "go":
+		var k := str(g.bigjob.st().way)
+		out.append({"p": watch._at(Watch.SPOTS[k]) + Vector2(0, T), "kind": "service", "name": str(g.bigjob.WAYS[k].name), "minor": false})
 	return out
 
 func _place(kind: String, p: Vector2, k: int):
@@ -173,6 +179,9 @@ func update_near():
 	super()
 	if near != null:
 		return
+	near = watch.near() if watch != null else null
+	if near != null:
+		return
 	var best := INF
 	for q in tables:
 		var d := (player.p as Vector2).distance_to(q.p)
@@ -181,7 +190,14 @@ func update_near():
 			near = {"kind": "tram", "p": q.p, "at": q, "play": q.id, "title": "BROADSIDE" if q.id == "broadside" else str(g.casino.GAMES[q.id].name).to_upper(),
 				"what": "Play %s for the house's money" % People.short(g.casino.HOST) if q.id == "broadside" else str(g.casino.GAMES[q.id].what)}
 
+func leave():
+	watch.leaving()
+	super()
+
 func interact():
+	if near is Dictionary and near.has("job"):
+		watch.use(near)
+		return
 	if near is Dictionary and near.has("play"):
 		if near.play == "broadside":
 			open_modal(CardTable.Board.new(g, self, g.casino.HOST))
@@ -228,6 +244,7 @@ func _process(dt: float):
 	super(dt)
 	if star == null:
 		return
+	watch.step(dt)
 	star.size = get_viewport_rect().size
 	var m: ShaderMaterial = star.material
 	var k: float = world.scale.x
@@ -243,6 +260,8 @@ func _draw_under():
 				under.draw_rect(Rect2(Vector2(x, y) * T - Vector2(0, gr.za[y * gr.w + x] * vox.view_tan), Vector2(T, T)), Color("#1b2038") if str(gr.model(x, y)) == Plans.MARBLE else Color("#430f16"))
 
 func draw_more(v):
+	if watch != null:
+		watch.draw(v)
 	if at_table != null:
 		at_table.draw_things(v)
 	for l in deck.lights:

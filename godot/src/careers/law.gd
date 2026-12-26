@@ -297,10 +297,10 @@ func level_facts(n: int, si: int) -> Array:
 	var who := responder_name(si)
 	if n >= PRISON_LEVEL:
 		return [["badge", "%s attack on sight%s" % [who, ". Docking here means arrest" if jailer(si) != "" else ""]], ["cell", "Caught: about %d minutes in %s" % [int(round(float(SENTENCE[mini(n, 5)]) / 60.0)), str(house(keeper(si)).name)] if not house(keeper(si)).has("held") else "Caught: they keep you in the Larder, and nobody serves time there"],
-			["combat", "Hunters want the %s CR on your head" % g.fmt(bounty_on_you())]]
+			["combat", "Hunters want the ₢%s on your head" % g.fmt(bounty_on_you())]]
 	if n == 2:
-		return [["badge", "%s attack on sight in this system" % who], ["coin", "Pay %s CR at a Security office to clear it" % g.fmt(record_cost(si))]]
-	return [["scan", "%s will scan you when they can" % who], ["coin", "Pay %s CR at a Security office, or stay clean for %d minutes" % [g.fmt(record_cost(si)), int(DECAY_1 / 60.0)]]]
+		return [["badge", "%s attack on sight in this system" % who], ["coin", "Pay ₢%s at a Security office to clear it" % g.fmt(record_cost(si))]]
+	return [["scan", "%s will scan you when they can" % who], ["coin", "Pay ₢%s at a Security office, or stay clean for %d minutes" % [g.fmt(record_cost(si)), int(DECAY_1 / 60.0)]]]
 
 ## A new wanted level: the badges light up from the old one.
 func tell_wanted(si: int, before: int, icon: String, body: String):
@@ -393,8 +393,8 @@ func on_crime(info: Dictionary):
 		var f: Dictionary = st().fines.get(str(si), {"amount": 0.0, "since": float(g.S.play_time)})
 		f.amount = float(f.amount) + amt
 		st().fines[str(si)] = f
-		tell({"id": "fine", "icon": LawKit.crime_icon(kind), "col": Color("#f6e3a6"), "cap": sys_name(si), "title": "Fined %s CR" % g.fmt(amt),
-			"body": "%s, reported by %s." % [CRIME_NAMES[kind], by], "facts": [["coin", "You owe %s CR here. Pay at a station's Security office" % g.fmt(float(f.amount))],
+		tell({"id": "fine", "icon": LawKit.crime_icon(kind), "col": Color("#f6e3a6"), "cap": sys_name(si), "title": "Fined ₢%s" % g.fmt(amt),
+			"body": "%s, reported by %s." % [CRIME_NAMES[kind], by], "facts": [["coin", "You owe ₢%s here. Pay at a station's Security office" % g.fmt(float(f.amount))],
 			["alert", "Unpaid, it becomes a warrant in %d minutes" % maxi(1, int(ceil((float(f.since) + FINE_GRACE - float(g.S.play_time)) / 60.0)))]]})
 
 ## [wanted, fine] for an act in system si under its authority; [] if legal.
@@ -425,7 +425,7 @@ func on_dock():
 		return
 	if not dock_noted and record_total() > 0.0:
 		dock_noted = true
-		tell({"id": "owe", "icon": "coin", "col": Color("#f6e3a6"), "cap": "Security office", "title": "You owe %s CR" % g.fmt(record_total()),
+		tell({"id": "owe", "icon": "coin", "col": Color("#f6e3a6"), "cap": "Security office", "title": "You owe ₢%s" % g.fmt(record_total()),
 			"body": "Pay at the Security office on the concourse." if desk_here() else "Pay at any lawful station's Security office."})
 
 ## Settling a wanted level at a security desk, per level (wanted 1-2).
@@ -497,7 +497,7 @@ func pay_lock(si := -1) -> String:
 	if c <= 0.0:
 		return "Nothing to pay"
 	if float(g.S.credits) < c:
-		return "Need %s CR" % g.fmt(c)
+		return "Need ₢%s" % g.fmt(c)
 	return ""
 
 ## Pay fines and settle warrants below prison level: one system, or every
@@ -532,7 +532,7 @@ func pay_record(si := -1) -> bool:
 	if g.get("orgs") != null and total > 0.0:
 		g.orgs.on_fines(list)
 	tell({"id": "clear", "icon": "law", "col": Color("#7fe3b4"), "cap": "Security office", "title": "Record cleared" if record_total() <= 0.0 and max_wanted() == 0 else "Case closed",
-		"body": "Paid %s CR in fines and settlements." % g.fmt(total), "secs": 4.0})
+		"body": "Paid ₢%s in fines and settlements." % g.fmt(total), "secs": 4.0})
 	return true
 
 ## Station security takes you in (wanted 3+ docking in their jurisdiction).
@@ -875,7 +875,7 @@ func caught_again():
 	pr.erase("torn")
 	if int(pr.tries) == RANSOM_AFTER:
 		tell({"id": "ransom", "icon": "coin", "col": Color("#f6e3a6"), "cap": "Vharr Gate", "title": "Somebody will buy you out", "secs": 12.0,
-			"body": "A trader at Vharr Gate has asked the Swarm what you would cost.", "facts": [["coin", "%s CR, and they let you go with a clean record" % g.fmt(ransom())], ["cell", "Say yes at the feeder in the comb, or keep trying"]]})
+			"body": "A trader at Vharr Gate has asked the Swarm what you would cost.", "facts": [["coin", "₢%s, and they let you go with a clean record" % g.fmt(ransom())], ["cell", "Say yes at the feeder in the comb, or keep trying"]]})
 
 func ransom_open() -> bool:
 	return held() and not breaking() and int(st().prison.get("tries", 0)) >= RANSOM_AFTER
@@ -1185,7 +1185,7 @@ func spawn_hunters(wi: int, party: Array = [], hops := 0) -> Array:
 	var facts: Array = [["ship", LawKit.party_text(self, party)]]
 	if licensed and g.universe.lawful(g.db.system_of(wi)):
 		facts.append(["law", "Licensed: killing them here is a crime"])
-	tell({"id": "hunters", "icon": "combat", "col": Color("#ff5468"), "cap": "%s CR on your head" % g.fmt(bounty_on_you()), "title": "A bounty hunter" if party.size() == 1 else "Bounty hunters",
+	tell({"id": "hunters", "icon": "combat", "col": Color("#ff5468"), "cap": "₢%s on your head" % g.fmt(bounty_on_you()), "title": "A bounty hunter" if party.size() == 1 else "Bounty hunters",
 		"body": "They followed your jump." if hops > 0 else "They have found you.", "facts": facts, "alarm": true, "secs": 5.0})
 	return out
 
@@ -1222,7 +1222,7 @@ func _on_enter(info: Dictionary):
 		g.notify("The bounty hunters lost your trail", Color("#8fe07a"))
 		return
 	st().pursuit = {"party": party, "at": float(g.S.play_time) + PURSUIT_DELAY, "hops": hops + 1}
-	tell({"id": "hunters", "icon": "combat", "col": Color("#ffe14d"), "cap": "%s CR on your head" % g.fmt(bounty_on_you()), "title": "They tracked your jump",
+	tell({"id": "hunters", "icon": "combat", "col": Color("#ffe14d"), "cap": "₢%s on your head" % g.fmt(bounty_on_you()), "title": "They tracked your jump",
 		"body": "%d bounty hunter%s will be here in about %d seconds." % [party.size(), "" if party.size() == 1 else "s", int(PURSUIT_DELAY)], "secs": 5.0})
 
 func pursuit_pending() -> bool:

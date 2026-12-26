@@ -236,6 +236,7 @@ var jobs                    # job board: hauling, bounty and salvage jobs
 var brief                   # missions pass 1: briefings, objectives, bonus objectives, debriefs (src/careers/briefing.gd)
 var records                 # the job that deletes your file after a prison break (src/careers/records_job.gd)
 var heists                  # break-ins planned at the Last Call: the way in, the crew (src/careers/heists.gd)
+var bigjob                  # the heist on the casino, planned at the Last Call (src/careers/casino_heist.gd)
 var pit                     # fights at the Last Call: who, what they pay, how you stand (src/careers/pit.gd)
 var chop                    # the Shears' tug and what they pay for a whole ship (src/careers/chop.gd)
 var casting                 # who and what turns up in a job, so everything in the game does (src/careers/casting.gd)
@@ -689,6 +690,8 @@ func _ready():
 	heists = load("res://src/careers/heists.gd").new(self)
 	stores.register(heists)
 	heists.connect_bus()
+	bigjob = load("res://src/careers/casino_heist.gd").new(self)
+	stores.register(bigjob)
 	records = load("res://src/careers/records_job.gd").new(self)
 	records.connect_bus()
 	wjobs = load("res://src/careers/war_jobs.gd").new(self)
@@ -846,7 +849,7 @@ func _ready():
 			ups.tell_refund()
 		if float(S.get("plans_refund", 0.0)) > 0.0:
 			# v0.66: a save from before research was removed
-			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +%s CR" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
+			ui.notify("Research is gone: gear and plans are now sold in shops. Your research and blueprint points were refunded: +₢%s" % fmt(float(S.plans_refund)), UI.C_GOLD, 20.0)
 			S.erase("plans_refund")
 	# title screen at launch (dev flags skip it unless --title is given)
 	var uargs := OS.get_cmdline_user_args()

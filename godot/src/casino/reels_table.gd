@@ -141,7 +141,7 @@ func draw_hud(ci: Control):
 		write(ci, p + Vector2(42.0 * k, h * 0.5 - 7.0 * k), list[i][1], 15, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
 		write(ci, p + Vector2(42.0 * k, h * 0.5 + 8.0 * k), list[i][2], 11, PALE, HORIZONTAL_ALIGNMENT_LEFT, w * 0.5 - 46.0 * k)
 	var bet := _bet()
-	write(ci, Vector2(r.get_center().x, r.end.y - 14.0 * k), "Your bet: %s cr on five lines" % House.full(bet) if bet > 0.0 else "Tap the reels to put a chip in", 13, PALE)
+	write(ci, Vector2(r.get_center().x, r.end.y - 14.0 * k), "Your bet: ₢%s on five lines" % House.full(bet) if bet > 0.0 else "Tap the reels to put a chip in", 13, PALE)
 
 func symbol(ci: CanvasItem, s: int, p: Vector2, n: float):
 	if s < 6:

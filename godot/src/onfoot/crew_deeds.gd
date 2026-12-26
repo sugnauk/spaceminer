@@ -72,7 +72,7 @@ func lock(key: String, i: int) -> String:
 	if key == "marlow" and i == 1 and g.crew.list().size() >= g.crew.MOST:
 		return "You have %d crew, and Tansy needs a place" % g.crew.MOST
 	if key == "velvet" and i == 0 and float(g.S.credits) < _pay(REPAY):
-		return "You don't have %s CR" % g.fmt(_pay(REPAY))
+		return "You don't have ₢%s" % g.fmt(_pay(REPAY))
 	return ""
 
 ## You picked. c is whose story it was; true if they are leaving.
@@ -103,7 +103,7 @@ func pick(c: Dictionary, i: int) -> bool:
 
 func _paid(n: float):
 	g.S.credits = float(g.S.credits) + n
-	g.notify("+%s CR" % g.fmt(n), g.crew.GOOD)
+	g.notify("+₢%s" % g.fmt(n), g.crew.GOOD)
 
 ## crew.gd step(): what comes in now and then, for good.
 func step():

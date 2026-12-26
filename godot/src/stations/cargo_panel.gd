@@ -103,7 +103,7 @@ func _here():
 	for s in cb.inbound(place):
 		for k in s.items:
 			box.add_child(para("On its way here: %d %s from %s, %s" % [int(s.items[k]), cb.item_name(str(k)), cb.place_name(str(s.from)), _eta(float(s.eta))], g.ui.C_DIM))
-	box.add_child(para("Click a crate to pick its lot, or drag it from one side to the other. %s" % ("Your base's loader robots work for free." if place == "base" else "The deck crew charge %s CR a unit to unload (at least %s CR); loading is free, and free at your base." % [str(int(cb.UNLOAD_UNIT)), g.fmt(cb.UNLOAD_MIN)]), g.ui.C_DIM))
+	box.add_child(para("Click a crate to pick its lot, or drag it from one side to the other. %s" % ("Your base's loader robots work for free." if place == "base" else "The deck crew charge ₢%s a unit to unload (at least ₢%s); loading is free, and free at your base." % [str(int(cb.UNLOAD_UNIT)), g.fmt(cb.UNLOAD_MIN)]), g.ui.C_DIM))
 	if place == "base":
 		box.add_child(para("Your base has no market: sell at a station's bay services terminal, or send crates there from Elsewhere.", g.ui.C_DIM))
 
@@ -166,7 +166,7 @@ func _moves() -> VBoxContainer:
 	var sid := sel_id if sel_side == "here" else ""
 	var u_lock := "Pick a crate in your hold" if hid == "" else _store_lock(hid)
 	var u_fee: float = cb.unload_fee(place, cb.can_store(place, hid, _units("hold", hid))) if hid != "" else 0.0
-	v.add_child(g.ui.btn("Unload  ▶" + (("  %s CR" % g.fmt(u_fee)) if u_fee > 0.0 else ""), func(): _do(_move("hold", hid)), u_lock != "", u_lock if u_lock != "" else "The whole lot", 9))
+	v.add_child(g.ui.btn("Unload  ▶" + (("  ₢%s" % g.fmt(u_fee)) if u_fee > 0.0 else ""), func(): _do(_move("hold", hid)), u_lock != "", u_lock if u_lock != "" else "The whole lot", 9))
 	var l_lock := "Pick a crate in storage" if sid == "" else ("Your hold is full" if g.hold.open_room(sid) <= 0 else "")
 	v.add_child(g.ui.btn("◀  Load", func(): _do(_move("here", sid)), l_lock != "", l_lock if l_lock != "" else "As much as the hold takes", 9))
 	v.add_child(HSeparator.new())
@@ -180,7 +180,7 @@ func _moves() -> VBoxContainer:
 		for l in cb.lots(place):
 			m += cb.take(place, str(l.id), int(l.units))
 		_do(m), lots.is_empty(), "", 9))
-	var fee_l: Label = g.ui.lbl("Free at your base" if place == "base" else ("Deck crew  %s CR" % g.fmt(all_fee) if all_n > 0 else "Deck crew  1 CR a unit"), 8, g.ui.C_DIM)
+	var fee_l: Label = g.ui.lbl("Free at your base" if place == "base" else ("Deck crew  ₢%s" % g.fmt(all_fee) if all_n > 0 else "Deck crew  ₢1 a unit"), 8, g.ui.C_DIM)
 	fee_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(fee_l)
 	return v
@@ -198,7 +198,7 @@ func _detail() -> Control:
 	if place != "base" and not sel_id.begins_with("job:"):
 		var lk: String = cb.sell_lock(sel_id, n)
 		if lk == "":
-			line += "  ·  sells here for %s CR a unit (%s CR)" % [g.fmt(cb.sell_price(sel_id, n)), g.fmt(roundf(cb.sell_price(sel_id, n) * n))]
+			line += "  ·  sells here for ₢%s a unit (₢%s)" % [g.fmt(cb.sell_price(sel_id, n)), g.fmt(roundf(cb.sell_price(sel_id, n) * n))]
 			col = g.ui.C_GOLD
 		else:
 			line += "  ·  " + lk
@@ -238,7 +238,7 @@ func _sell():
 	if illicit and not cb.fence_here():
 		var f: Dictionary = cb.nearest_fence()
 		box.add_child(para(("Nearest fence: %s, %d jump%s away." % [str(f.name), int(f.jumps), "" if int(f.jumps) == 1 else "s"]) if not f.is_empty() else "You haven't charted a fence yet: Outer Rim freeports and Gallows Rock buy contraband.", g.ui.C_BAD))
-	action("Sell everything this market takes  ·  %s CR" % g.fmt(total), func():
+	action("Sell everything this market takes  ·  ₢%s" % g.fmt(total), func():
 		var got := 0.0
 		for r in rows:
 			got += cb.sell(str(r[0]), str(r[1]))
@@ -265,13 +265,13 @@ func _sell_row(where: String, id: String, n: int, lk: String, offer: float) -> C
 	h.add_child(wh)
 	var pr: Label
 	if lk == "":
-		pr = g.ui.lbl("%s CR each" % g.fmt(cb.sell_price(id, n)), 8, g.ui.C_GOLD)
+		pr = g.ui.lbl("₢%s each" % g.fmt(cb.sell_price(id, n)), 8, g.ui.C_GOLD)
 	else:
 		pr = g.ui.lbl(lk, 8, g.ui.C_BAD if id.begins_with("illicit:") else g.ui.C_DIM)
 		pr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pr.custom_minimum_size.x = 230
 	h.add_child(pr)
-	var b: Button = g.ui.btn("Sell  %s CR" % g.fmt(offer) if lk == "" else "Can't sell", func(): _sold(cb.sell(where, id)), lk != "", lk if lk != "" else ("After the deck crew's %s CR" % g.fmt(cb.unload_fee("x", n)) if where == "hold" else "The whole lot"), 8)
+	var b: Button = g.ui.btn("Sell  ₢%s" % g.fmt(offer) if lk == "" else "Can't sell", func(): _sold(cb.sell(where, id)), lk != "", lk if lk != "" else ("After the deck crew's ₢%s" % g.fmt(cb.unload_fee("x", n)) if where == "hold" else "The whole lot"), 8)
 	b.custom_minimum_size.x = 120
 	h.add_child(b)
 	return plate(info.col, [h])
@@ -312,7 +312,7 @@ func _dests() -> Array:
 func _away():
 	var cb = g.cbay
 	var acc := accent().lightened(0.35)
-	box.add_child(para("Freight crews carry stored crates between your base and station storage: %s CR a unit a jump (at least %s CR), arriving after a while." % [str(cb.FEE_UNIT), g.fmt(cb.FEE_MIN)], g.ui.C_DIM))
+	box.add_child(para("Freight crews carry stored crates between your base and station storage: ₢%s a unit a jump (at least ₢%s), arriving after a while." % [str(cb.FEE_UNIT), g.fmt(cb.FEE_MIN)], g.ui.C_DIM))
 	# your other storage: bring it here
 	var any := false
 	for p in cb.places():
@@ -332,7 +332,7 @@ func _away():
 			var from := str(p)
 			var info: Dictionary = g.hold.item_info(id)
 			_lot_row(str(info.name), "%d units%s" % [n, ("  ·  " + lock) if lock != "" else ""],
-				[g.ui.btn("Bring here  ·  %s CR" % g.fmt(fee), func(): _do(int(cb.send(from, place, id, n))), lock != "", lock, 8)], info.col)
+				[g.ui.btn("Bring here  ·  ₢%s" % g.fmt(fee), func(): _do(int(cb.send(from, place, id, n))), lock != "", lock, 8)], info.col)
 	if not any:
 		box.add_child(para("Nothing stored anywhere else.", g.ui.C_DIM))
 	# this place's lots: send them away
@@ -362,7 +362,7 @@ func _away():
 				var fee2: float = cb.fee(place, to, n2)
 				var info2: Dictionary = g.hold.item_info(id2)
 				_lot_row(str(info2.name), "%d units  ·  %s%s" % [n2, _eta_text(place, to), ("  ·  " + lock2) if lock2 != "" else ""],
-					[g.ui.btn("Send  ·  %s CR" % g.fmt(fee2), func(): _do(int(cb.send(place, to, id2, n2))), lock2 != "", lock2, 8)], info2.col)
+					[g.ui.btn("Send  ·  ₢%s" % g.fmt(fee2), func(): _do(int(cb.send(place, to, id2, n2))), lock2 != "", lock2, 8)], info2.col)
 	# on the way
 	var sh: Array = cb.st().ship
 	if not sh.is_empty():
@@ -395,7 +395,7 @@ func _rules():
 	box.add_child(Kiosk.caps(g, "THE BAY'S FLOOR  ·  %d ROWS OF %d CELLS" % [cb.rows(), cb.BAY_W], accent().lightened(0.35)))
 	var lock: String = cb.row_lock()
 	if int(cb.st().rows) < cb.ROW_PRICE.size():
-		action("Extend the floor: %d more rows  ·  %s CR" % [cb.ROW_STEP, g.fmt(cb.row_price())], func():
+		action("Extend the floor: %d more rows  ·  ₢%s" % [cb.ROW_STEP, g.fmt(cb.row_price())], func():
 			if cb.buy_rows():
 				dirty = true
 				g.audio.play("upgrade", Vector2.ZERO)

@@ -19,7 +19,7 @@ func bad(what: String):
 	print("  ISSUE: " + what)
 
 func text_ok(s: String) -> bool:
-	return not (s.contains("%") or s.contains("<null>") or s.contains("nan") or s.contains("inf CR") or s.contains("Nil") or s.contains("{") or s.contains("-1 "))
+	return not (s.contains("%") or s.contains("<null>") or s.contains("nan") or s.contains("₢inf") or s.contains("Nil") or s.contains("{") or s.contains("-1 "))
 
 func run():
 	if "--audit-galaxy" in OS.get_cmdline_user_args():

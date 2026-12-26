@@ -83,10 +83,10 @@ func build():
 	Look.dress(self)
 
 func _pack_button() -> Button:
-	return Look.action_bar(g, "Buy a pack: %d cr" % Album.PACK, func():
+	return Look.action_bar(g, "Buy a pack: ₢%d" % Album.PACK, func():
 		got = album.buy()
 		g.audio.play("achievement" if got.any(func(c): return c.ed != "standard") else "place", Vector2.ZERO)
-		build(), b.TINT, "", false, not album.can_buy(), "Three cards. You have %d cr." % int(g.S.credits))
+		build(), b.TINT, "", false, not album.can_buy(), "Three cards. You have ₢%d." % int(g.S.credits))
 
 func _grid():
 	var v := _new_frame()

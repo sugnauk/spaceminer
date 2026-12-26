@@ -169,7 +169,7 @@ func rebuild():
 			rebuild(), false, "", false)
 	var rc: float = g.home.repair_cost()
 	if rc > 0.0:
-		action("Repair the %s: %s CR" % [str(g.db.hull(int(g.S.hull_id)).name), g.fmt(rc)], func():
+		action("Repair the %s: ₢%s" % [str(g.db.hull(int(g.S.hull_id)).name), g.fmt(rc)], func():
 			if g.home.repair():
 				g.notify("Repaired in your own workshop", Color("#8fe07a"))
 			rebuild(), float(g.S.credits) < rc)

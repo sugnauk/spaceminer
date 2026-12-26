@@ -1102,8 +1102,8 @@ func test_playtest_fixes():
 	var pz: int = J.prize_ore(int(g.S.current), 0)
 	ok(g.db.rarity(pz) >= 1, "a prize rock is never plain stone or iron (%s)" % g.db.res(pz).name)
 	# board titles: first letter up, pay not repeated, "T8" kept whole
-	ok(g.contracts_app.title_case("escort a freighter to Fuel Stop T8 (7800 CR)") == "Escort a freighter to Fuel Stop T8", "board titles keep their words and drop the repeated pay")
-	ok(g.contracts_app.title_case("escape pod with 1 aboard off Null (3650 CR, 5475 with a med bay)") == "Escape pod with 1 aboard off Null", "rescue titles read as sentences")
+	ok(g.contracts_app.title_case("escort a freighter to Fuel Stop T8 (₢7800)") == "Escort a freighter to Fuel Stop T8", "board titles keep their words and drop the repeated pay")
+	ok(g.contracts_app.title_case("escape pod with 1 aboard off Null (₢3650, 5475 with a med bay)") == "Escape pod with 1 aboard off Null", "rescue titles read as sentences")
 	# the autopilot flies round the exchange instead of wedging in its docks
 	var spots: Array = g.exchange.spots(0)
 	if not spots.is_empty():

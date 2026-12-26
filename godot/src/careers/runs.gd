@@ -707,7 +707,7 @@ func _finish(key: String):
 	say(key, str(RUNS[key].end))
 	g.goals.push_card({"kind": "debrief", "title": str(RUNS[key].name), "from": who(key), "credits": b, "bonus": 0.0,
 		"lines": ["✓ %s is finished" % str(boss(key).name), "★ " + str(PERKS[key])], "thanks": str(RUNS[key].end)})
-	g.notify("Run finished: +%s CR. %s" % [g.fmt(b), str(PERKS[key])], COL)
+	g.notify("Run finished: +₢%s. %s" % [g.fmt(b), str(PERKS[key])], COL)
 
 ## A job that went some other way (an old save, a cleared slot) goes back on
 ## the card.
@@ -850,7 +850,7 @@ func entries(app) -> Array:
 		var i := int(r.step)
 		var on := s == "on"
 		var e: Dictionary = app._e("run:" + key, "onfoot", "%s: %s" % [str(RUNS[key].name), str(boss(key).name)],
-			"%s CR  •  a favour" % g.fmt(bonus(key)) if on else "3 jobs and a boss", ("Job %d of 4" % (i + 1)) if on else "A run for " + who(key), on)
+			"₢%s  •  a favour" % g.fmt(bonus(key)) if on else "3 jobs and a boss", ("Job %d of 4" % (i + 1)) if on else "A run for " + who(key), on)
 		e.run = key
 		e.gm = {"named": key}
 		e.sig = true

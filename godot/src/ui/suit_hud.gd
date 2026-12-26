@@ -370,7 +370,7 @@ func _put(l: Label, s: String):
 func refresh():
 	var ui = g.ui
 	var cr := float(g.S.credits)
-	_put(credits, ("DEBT " + g.fmt(-cr) if cr < 0.0 else g.fmt(cr)) + " CR")
+	_put(credits, "DEBT ₢" + g.fmt(-cr) if cr < 0.0 else "₢" + g.fmt(cr))
 	ui.font_col(credits, Style.BAD if cr < 0.0 else Style.GOLD)
 	var lw = g.get("law")
 	if lw != null:
