@@ -11,7 +11,8 @@ extends SceneTree
 ## broken, parts, crystal, moon
 ## eel poses (the Ring eel): cold, hot, bend, jaws, parts
 ## moth poses (the Sun moth): wide, guard, dart, high, torn, blind, parts (a butterfly)
-## eater poses (the Ship eater): hang, lean, beat, full, broken, parts
+## eater poses (the Ship eater): hang, lean, beat, full, broken, parts;
+## field and wrecks are what art/voxel/pipeline/grave_outside.py makes its pictures of
 ## levi poses (the Nebula leviathan): swim, roar, breach, broken, turn, parts, heart
 ## stilt poses: stand, walk, spear, stuck, sleep, grab, held, crawl, crash, broken,
 ## parts, props
@@ -167,6 +168,16 @@ func _eel(v, o: Vector2, pose: String, face: float):
 	Eel.draw(v, Worm.even(Worm.curve(pts, 12), 20.0, 2900.0), opt)
 
 func _eater(v, o: Vector2, pose: String):
+	var field := pose == "field"
+	if pose in ["field", "wrecks"]:
+		var i := 0
+		for w in [["war_stern_p0", -760, 420, 1.9], ["haul_mid", -330, 660, 1.7], ["war_bow", 330, 640, 2.1], ["war_mid_p1", 800, 380, 1.8], ["haul_stern_p0", 800, -330, 1.4], ["haul_bow_p0", -830, -260, 1.5], ["war_bow", -420, -640, 1.4], ["fast_tail_p0", 400, -680, 1.4]]:
+			i += 1
+			Eater.hulk(v, {"m": "vx_ww_" + str(w[0]), "s": w[3], "turn": i * 2.1, "roll": i * 1.7}, Vector3(o.x + float(w[1]), o.y - 130 + float(w[2]), 0 if int(w[2]) > 0 else -120))
+		if pose == "wrecks":
+			return
+		v.add_light(o + Vector2(0, -60), 160.0, 900.0, Color(1.0, 0.24, 0.14), 1.0)
+		pose = "hang"
 	if pose == "parts":
 		var list := ["bell_b", "bell_f", "lobe_0", "lobe_x", "hub", "long_a", "long_b", "mouth_0", "mouth_1", "thin", "hair_0", "knot", "knot_x", "grip", "glob", "rag_0"]
 		for i in range(list.size()):
@@ -186,7 +197,7 @@ func _eater(v, o: Vector2, pose: String):
 	var tips := [Vector3(-470, 270, 10), Vector3(470, 270, 10), Vector3(-720, 20, 0), Vector3(720, 20, 0), Vector3(-560, -230, -50), Vector3(560, -230, -50)]
 	for i in range(6):
 		var w := {"m": ["vx_ww_war_bow", "vx_ww_haul_mid", "vx_ww_war_stern_p0", "vx_ww_war_mid_p0"][i % 4], "s": 0.95, "r": 74.0, "turn": i * 1.3, "roll": i * 2.0}
-		q.arms.append({"line": Eater.arm(q, i, Vector3(o.x, o.y - 60, 0) + tips[i]), "dead": pose == "broken" and i % 2 == 0, "hulk": w if i < 4 else {}, "gild": 0.6 if i < 2 and not full else 0.0})
+		q.arms.append({"line": Eater.arm(q, i, Vector3(o.x, o.y - 60, 0) + tips[i]), "dead": pose == "broken" and i % 2 == 0, "hulk": w if i < 4 else {}, "gild": 0.6 if i < 2 and not full and not field else 0.0})
 	Eater.draw(v, q)
 
 func _moth(v, o: Vector2, pose: String, face: float):
@@ -471,6 +482,8 @@ func _sheet(v):
 			_parts(v, o)
 		else:
 			_worm(v, o, poses[i])
+		if poses[i] in ["field", "wrecks"]:
+			continue
 		_you(v, o + (Vector2(190, 210) if kind != "worm" else Vector2(190, 215)), -2.0)
 
 func _crab(v, o: Vector2, pose: String, yaw: float):
