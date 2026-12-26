@@ -23,22 +23,24 @@ uniform int swells = 0;
 uniform vec4 whirl = vec4(0.0);             // x, y, radius, 0..1
 uniform vec4 foam[56];                      // x, y, radius, 0..1
 uniform int foams = 0;
+uniform float turned = 0.0;                 // how far round all of it has gone (galaxy/deep/eye.gd)
 varying vec2 at;
 
-const vec3 DEEP = vec3(0.030, 0.045, 0.125);
-const vec3 LOW = vec3(0.040, 0.052, 0.145);
-const vec3 MID = vec3(0.112, 0.112, 0.275);
-const vec3 TOP = vec3(0.395, 0.330, 0.560);
+uniform vec3 deep = vec3(0.030, 0.045, 0.125);
+uniform vec3 low = vec3(0.040, 0.052, 0.145);
+uniform vec3 mid = vec3(0.112, 0.112, 0.275);
+uniform vec3 crown = vec3(0.395, 0.330, 0.560);
+uniform vec3 moon = vec3(0.42, 0.36, 0.55);
 
 void vertex() { at = VERTEX; }
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 
 vec2 turn(vec2 p) {
-	if (whirl.w <= 0.0) return p;
+	if (whirl.w <= 0.0 && turned == 0.0) return p;
 	vec2 d = p - whirl.xy;
-	float r = length(d) / whirl.z;
-	float a = whirl.w * 3.2 * exp(-r * r * 1.6) + whirl.w * t * 0.0;
+	float r = length(d) / max(whirl.z, 1.0);
+	float a = whirl.w * 3.2 * exp(-r * r * 1.6) + turned;
 	float c = cos(a), s = sin(a);
 	return whirl.xy + vec2(d.x * c - d.y * s, d.x * s + d.y * c);
 }
@@ -95,14 +97,14 @@ vec3 lights(vec3 w, vec3 n, float up, float thick, out float glow) {
 
 vec3 paint(vec2 p, float h, float n, float b, vec3 nrm, float thick, vec3 base_low) {
 	float up = clamp((h - sea) / 90.0 * 0.5 + 0.5, 0.0, 1.0);
-	vec3 moon = normalize(vec3(-0.55, -0.62, 0.56));
-	float l = dot(nrm, moon);
+	vec3 from = normalize(vec3(-0.55, -0.62, 0.56));
+	float l = dot(nrm, from);
 	float lit = clamp(l * 0.62 + 0.40, 0.0, 1.0);
 	float heap = smoothstep(0.18, 0.86, n) * 0.72 + clamp(b / 260.0, 0.0, 1.0) * 0.30;
-	vec3 col = mix(base_low, MID, smoothstep(0.05, 0.55, heap));
-	col = mix(col, TOP, smoothstep(0.42, 1.05, heap) * lit);
+	vec3 col = mix(base_low, mid, smoothstep(0.05, 0.55, heap));
+	col = mix(col, crown, smoothstep(0.42, 1.05, heap) * lit);
 	col *= 0.42 + 0.78 * lit;
-	col += vec3(0.42, 0.36, 0.55) * pow(max(l, 0.0), 5.0) * smoothstep(0.35, 0.8, n) * 0.34;    // moonlight on the crowns
+	col += moon * pow(max(l, 0.0), 5.0) * smoothstep(0.35, 0.8, n) * 0.34;    // moonlight on the crowns
 	float glow;
 	vec3 add = lights(vec3(p, h), nrm, up, thick, glow);
 	col = col * dim * (1.0 - 0.6 * min(glow * 1.4, 1.0)) + (0.24 + 0.45 * col + 0.30 * heap * (0.35 + 0.65 * lit)) * add * 1.75;
@@ -121,7 +123,7 @@ void fragment() {
 		float nx = heaps((p + vec2(eps, 0.0)) * 0.8 + vec2(900.0, -400.0)) - n;
 		float ny = heaps((p + vec2(0.0, eps)) * 0.8 + vec2(900.0, -400.0)) - n;
 		vec3 nrm = normalize(vec3(-nx * 9.0, -ny * 9.0, 1.0));
-		vec3 col = mix(DEEP, vec3(0.085, 0.085, 0.23), smoothstep(0.25, 0.85, n) * (0.6 + 0.4 * dot(nrm, vec3(-0.5, -0.6, 0.6))));
+		vec3 col = mix(deep, vec3(0.085, 0.085, 0.23), smoothstep(0.25, 0.85, n) * (0.6 + 0.4 * dot(nrm, vec3(-0.5, -0.6, 0.6))));
 		float glow;
 		col = col * dim + lights(vec3(p, -260.0), nrm, 0.0, 0.2, glow) * vec3(0.24, 0.24, 0.30);
 		sum = vec4(col, 1.0);
@@ -160,7 +162,7 @@ void fragment() {
 		vec3 nrm = normalize(vec3((h0 - hx) * 1.5, (h0 - hy) * 1.5, eps));
 		float push = pushed(p);
 		float thick = smoothstep(0.20, 0.52, n + b * 0.01 + push * 0.004);
-		vec3 col = paint(p, h0, n, b, nrm, thick, LOW);
+		vec3 col = paint(p, h0, n, b, nrm, thick, low);
 		sum = vec4(col, max(thick * 0.96, smoothstep(6.0, 40.0, b)));
 	} else {
 		// spray: heaps of it round whatever stands in the cloud
@@ -181,7 +183,7 @@ void fragment() {
 		float qx = textureLod(puff, (p + vec2(eps, 0.0)) / 520.0 + vec2(t * 0.013, -t * 0.02), 0.0).r * 0.55 + textureLod(puff, (p.yx + vec2(0.0, eps)) / 230.0 - vec2(t * 0.03, t * 0.017), 0.0).r * 0.45;
 		float qy = textureLod(puff, (p + vec2(0.0, eps)) / 520.0 + vec2(t * 0.013, -t * 0.02), 0.0).r * 0.55 + textureLod(puff, (p.yx + vec2(eps, 0.0)) / 230.0 - vec2(t * 0.03, t * 0.017), 0.0).r * 0.45;
 		vec3 nrm = normalize(vec3((q - qx) * 90.0, (q - qy) * 90.0, eps));
-		vec3 col = paint(p, sea + 24.0, 0.30 + q * 0.62, 0.0, nrm, 0.6, LOW);
+		vec3 col = paint(p, sea + 24.0, 0.30 + q * 0.62, 0.0, nrm, 0.6, low);
 		col += max(wall, 0.0) * vec3(0.30, 0.36, 0.58) * (0.25 + 1.1 * smoothstep(0.35, 0.85, q)) * (0.6 + 0.6 * nrm.z);
 		sum = vec4(col, a * 0.92);
 	}

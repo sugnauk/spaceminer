@@ -37,6 +37,9 @@ func nodes(name: String) -> Dictionary:
 		n.material.set_shader_parameter("mode", k)
 		cloud.append(n)
 	var o := {"sea": SEA}
+	if not ResourceLoader.exists(DIR + name + "_lit.webp"):      # cloud and nothing in it (eye.gd)
+		made = cloud
+		return {"low": [cloud[0]], "mid": [cloud[1]], "top": [cloud[2]]}
 	var bones := [_picture(name, false, o), _picture(name, true, o)]
 	made = cloud + bones
 	return {"low": [cloud[0]], "mid": [cloud[1], bones[0]], "top": [cloud[2], bones[1]]}
