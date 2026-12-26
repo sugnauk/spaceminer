@@ -28,7 +28,7 @@ const BIG := 2
 ## {me} their name, {pal} the first name of whoever has the other shift, {day}
 ## the time of day. A line with {pal} is left out where there is nobody.
 const SAY := {
-	"new": ["{day}. I'm {me}. I'm the one you'll find behind this counter.", "New here? {me}. Take your time, have a look round.",
+	"new": ["{day}. I'm {me}. I'm the one you'll find behind this counter.", "New here? I'm {me}. Take your time, have a look round.",
 		"{me}, pleased to meet you. {pal} has the other shift.", "Don't think we've met. I'm {me}."],
 	"again": ["{day}. Back already?", "Oh, hello again.", "{day}. You met {pal} yet? We split the day."],
 	"friend": ["{day}! I was hoping it'd be you.", "There you are. Quiet without you.", "{day}, you. The usual look round?", "{pal} says hello, by the way."],
