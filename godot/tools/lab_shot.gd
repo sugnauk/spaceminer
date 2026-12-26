@@ -29,3 +29,5 @@ func stage(s: PackedStringArray):
 		for q in n.goals:
 			if str(q.k) == "burn" and not q.done:
 				n._finish(q)
+		for f in n.fires:                        # half a minute on: they are all at full height
+			f.t0 -= 30.0

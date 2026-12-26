@@ -38,6 +38,7 @@ packed as heist_rooms.py has them. A name with (n) is cut in n strips,
 | vx_lab_wall_rock0..2, _hull, _clean, _works (_low) | walls |
 | vx_lab_floor_hull, _clean, _works, _white (_0, _1), vx_lab_boards | floors |
 | vx_lab_door, vx_lab_door_side | the bosses' own door |
+| vx_lab_cage_back, vx_lab_cage, vx_lab_cage_open | a prisoner's cage: what is behind them, and in front shut or open |
 """
 import math
 import os
@@ -845,6 +846,41 @@ def door():
     return k
 
 
+def cage(part):
+    """A prisoner's cage in two halves, so that they stand between them:
+    back (floor, bedroll, bars behind) and front (bars, roof frame, lock)."""
+    k = Kit(88, 60, 66, 23)
+    y = 53 if part == "back" else 3
+    if part == "back":
+        k.box(1, 1, 0, 87, 59, 3, "gunmetal2")
+        k.box(4, 4, 2, 84, 56, 4, "steel2")
+        for x in range(12, 84, 12):
+            k.box(x, 4, 3, x + 1, 56, 4, "gunmetal")
+        k.box(8, 32, 4, 34, 50, 8, "olive2")
+        k.box(8, 32, 8, 15, 50, 10, "ivory2")
+        k.cyl(72, 44, 5, 4, 13, "rust")
+        k.cyl(72, 44, 3.6, 12, 13, "umbra_black2")
+    else:
+        for q in (3, 53):                             # the frame overhead
+            k.box(1, q, 60, 87, q + 4, 64, "rust")
+        for q in (1, 42, 83):
+            k.box(q, 3, 60, q + 4, 57, 64, "rust")
+    for x in (1, 83):
+        k.box(x, y, 0, x + 4, y + 4, 60, "gunmetal2")
+    for x in ([11, 20, 68, 77] if part == "open" else range(11, 80, 9)):
+        k.bar((x, y + 2, 3), (x, y + 2, 60), 1.0, "rust")
+    if part == "open":                                # the gate, swung out flat against the bars
+        for x in (27, 60):
+            k.box(x, y, 3, x + 3, y + 4, 60, "steel2")
+    elif part == "front":
+        for x in (27, 60):
+            k.box(x, y, 3, x + 3, y + 4, 60, "steel2")
+        k.box(27, y, 26, 63, y + 3, 29, "steel2")
+        k.box(53, y - 3, 21, 61, y, 31, "brass")
+        k.box(56, y - 4, 24, 58, y - 2, 28, "umbra_black2")
+    return k
+
+
 def turned(k):
     """The same, seen from its side."""
     o = Kit(k.d, k.w, k.h)
@@ -866,6 +902,7 @@ MODELS = {
     "spread_moss": (lambda: spread("moss"), 0), "spread_salt": (lambda: spread("salt", "ivory"), 0), "spread_tins": (lambda: spread("tins"), 0),
     "guns": (guns, 0), "skull_pink": (lambda: skull("n_pink"), 0), "skull_red": (lambda: skull("n_red"), 0), "leaf": (leaf, 0),
     "window": (window, 4), "door": (door, 0), "door_side": (lambda: turned(door()), 0), "boards": (boards, 0),
+    "cage_back": (lambda: cage("back"), 0), "cage": (lambda: cage("front"), 0), "cage_open": (lambda: cage("open"), 0),
 }
 for _k in ("rock0", "rock1", "rock2", "hull", "clean", "works"):
     MODELS["wall_" + _k] = (lambda k=_k: wall(k, 46), 0)

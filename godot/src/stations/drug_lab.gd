@@ -738,20 +738,21 @@ func draw_prize(v):
 	for c in cages:
 		var p: Vector2 = c.p
 		if visible_at(p, 90.0):
-			v.put("vx_dw_cage", p, 0.0, 1.0, z0, 0.0, p.y + 22.0)
+			v.put("vx_lab_cage_back", p, 0.0, 1.0, z0, 0.0, p.y - 20.0)
+			v.put("vx_lab_cage_open" if c.open else "vx_lab_cage", p, 0.0, 1.0, z0, 0.0, p.y + 20.0)
 			if not c.open:
-				Folk.draw(v, c.who, p + Vector2(0, -2), PI * 0.5, 3.0, p.y + 21.0, 0.0, false, "idle")
+				Folk.draw(v, c.who, p + Vector2(0, 5), PI * 0.5, 3.0, p.y + 6.0, 0.0, false, "idle")
 		var w: Dictionary = c.walker
 		if not w.is_empty() and visible_at(w.p, 60.0):
 			Folk.draw(v, c.who, w.p, float(w.face), 0.0, (w.p as Vector2).y + 0.1, float(w.walk), bool(w.moving))
 	for f in fires:
 		if t < float(f.t0) or not visible_at(f.p, 160.0):
 			continue
-		var u: float = clampf((t - float(f.t0)) / 6.0, 0.15, 1.0) * (0.55 if gone.has(f.room) else 1.0)
+		var u: float = clampf((t - float(f.t0)) / 9.0, 0.1, 1.0) * (0.45 if gone.has(f.room) else 1.0)
 		var o: float = (f.p as Vector2).y + 26.0
-		v.put("vx_hr_burnt_%d" % (int(f.room) % 3), f.p, 0.0, u, z0, 0.6, -8000.0)
-		for k in range(2):
-			v.put("vx_hr_fire_%d" % (int(t * 7.0 + k * 1.7 + float(f.p.x)) % 3), (f.p as Vector2) + Vector2((k - 0.5) * 34.0 * u, k * 9.0), 0.0, u * (1.0 - 0.2 * k), z0, 3.0 + 14.0 * (1 - k), o + k)
+		v.put("vx_hr_burnt_%d" % (int(f.room) % 3), f.p, 0.0, u * 1.1, z0, 0.6, -8000.0)
+		for k in range(4):                         # a tall one behind, lower ones round it
+			v.put("vx_hr_fire_%d" % (int(t * 7.0 + k * 1.7 + float(f.p.x)) % 3), (f.p as Vector2) + Vector2([0.0, -17.0, 16.0, -3.0][k], [-4.0, 0.0, 2.0, 6.0][k]) * u, 0.0, u * [1.15, 0.7, 0.8, 0.55][k], z0, 2.0, o + k)
 		v.add_light(f.p, 40.0, 190.0 * u, Color(1.0, 0.5, 0.16), (1.3 + 0.3 * sin(t * 11.0 + float(f.p.x))) * u)
 	# there is room for a dozen lights: the nearest few of what glows
 	var by: Array = tubes.filter(func(q): return visible_at(q[0], 120.0) and not lit.has(_room_at(q[0])))
