@@ -168,6 +168,7 @@ var talk                        # what they say about you (crowd_talk.gd)
 var regulars = null             # those who are always here and know you (regulars.gd)
 var moves := RoomMoves.new()    # machines and furniture that move
 var pets = null                 # its cats and dogs (station_pets.gd)
+var fun = null                  # music, cards, repairs on the deck (station_pastimes.gd)
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
 var desk_fl := 0
@@ -279,6 +280,7 @@ func setup(game, o := {}):
 	_regulars()
 	g.crew.settle(self, crowd)
 	if str(crowd.guard_model) != str(crowd.VHARR):
+		fun = load("res://src/stations/station_pastimes.gd").new(self, 777 + int(o.get("wi", 0)))
 		pets = load("res://src/stations/station_pets.gd").new(self, 777 + int(o.get("wi", 0)))
 	rescue_desk()
 	meet = CrewMeet.new(self)
@@ -1402,6 +1404,8 @@ func _process(dt: float):
 	crowd.step(dt, fl)
 	if pets != null:
 		pets.step(dt)
+	if fun != null:
+		fun.step(dt)
 	moves.step_all(dt, player.p, crowd.floors[fl].filter(func(n): return not bool(n.get("moving", false))).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var quiet: bool = leaving or modal != null or near is Dictionary or get("hush") == true
 	talk.step(dt, player.p, crowd.floors[fl], quiet)
@@ -1929,6 +1933,8 @@ func draw_room(v):
 	crowd.draw(v, fl)
 	if pets != null:
 		pets.draw(v)
+	if fun != null:
+		fun.draw(v)
 	if den:
 		if wonders != null and fl == 0:
 			wonders.draw(v)

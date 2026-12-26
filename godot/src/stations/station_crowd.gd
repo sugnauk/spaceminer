@@ -25,6 +25,7 @@ const SHARE_TABLE := 0.6        # how often someone picks a seat across from com
 const GLIMMER := "vx_or_glimmer"   # an Oruun's companion floats beside them
 const CrewLook := preload("res://src/onfoot/crew_look.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
+const Routines := preload("res://src/stations/routines.gd")
 const BOTS := ["vx_bot_glim", "vx_bot_tink", "vx_bot_rollo"]
 const TORSOS := ["", "", "jacket", "coat", "hoodie", "light", "jacket", "medium"]
 const HAIRS := ["buzz", "crop", "mohawk", "long", "bun", "braids", ""]
@@ -1005,7 +1006,7 @@ func draw(v, f: int):
 			"human" when str(n.look.helmet) != "":
 				Folk.armoured(v, _plate(n, SEALED[int(n.id) % SEALED.size()]), p, face, "sit" if sit else (Gait.pose(walk, true) if mv else "idle"), bz, order)
 			_:
-				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, walk, mv, _hands(n, mv), "sit" if sit else str(n.get("legs", "")), _gaze(n, mv))
+				Folk.draw(v, n.folk, p, face, z if mv else z + nod(n), order, walk, mv, _hands(n, mv), "sit" if sit else str(n.get("legs", "")), _gaze(n, mv) if not dozes(n) else 0.25, 0.0, 2.4 + 0.3 * sin(room.t * 1.3) if dozes(n) else 0.0)
 		if str(n.bot) != "":
 			var bp: Vector2 = n.bot_p
 			if str(n.bot) == GLIMMER:
@@ -1036,6 +1037,11 @@ func _plate(n: Dictionary, key: String) -> Dictionary:
 		n["plate"] = {"set": key, "cloth": Folk.near(Color(hall)) if str(n.style) == "guard" and hall != "" else int(n.folk.cloth)}
 	return n.plate
 
+## Asleep in their seat, late at night (one in three of those who sit about).
+func dozes(n: Dictionary) -> bool:
+	return room.day != null and str(n.state) == "act" and not n.spot.is_empty() and str(n.spot.kind) == "sit" and not n.spot.has("food") and not n.has("regular") and not n.has("rt") and not n.has("hail") \
+		and int(n.id) % 3 == 0 and Routines.night(room.day.hour()) > 0.6
+
 ## What someone's hands are doing: their spot or queue, who they are talking
 ## to (n.talk), or what they carry about.
 func _hands(n: Dictionary, mv: bool) -> String:
@@ -1047,6 +1053,8 @@ func _hands(n: Dictionary, mv: bool) -> String:
 		var a: String = room.day.arms(n, mv)
 		if a != "-":
 			return a
+	if dozes(n):
+		return "fold"
 	if n.has("bag") and n.q.is_empty() and n.get("ring") == null and not _sitting(n):
 		return "bag"
 	if n.get("ring") != null and str(n.state) == "talk":

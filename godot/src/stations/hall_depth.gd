@@ -207,6 +207,8 @@ func draw_live(ci: CanvasItem):
 			_blob(ci, n.p, 12.0, 0.5)
 	if room.pets != null:
 		room.pets.shade(func(p, r): _blob(ci, p, r, 0.5))
+	if room.fun != null:
+		room.fun.shade(func(p, r): _blob(ci, p, r, 0.5))
 	if room.day != null:
 		room.day.draw_dark(ci)
 	for k in room.keepers:
