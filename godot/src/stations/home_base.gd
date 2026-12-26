@@ -1860,7 +1860,7 @@ func update_near():
 		near = g.broadside.near(decor_ui, player.p)
 	if mates != null and not bool(player.get("moving", false)):      # somebody closer than the thing beside them
 		var m = mates.near(player.p)
-		if m != null and (near == null or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
+		if m != null and (near == null or m.has("who") and str(near.kind) == "cards" or (m.p as Vector2).distance_to(player.p) < (near.p as Vector2).distance_to(player.p)):
 			near = m
 
 func _unhandled_input(e: InputEvent):
@@ -1928,6 +1928,9 @@ func interact():
 		return
 	if str(s.kind) == "mate":
 		open_modal(CrewUI.talk(g, self, s.c))
+		return
+	if s.has("who"):                 # two of your crew at cards
+		open_modal(CardTable.Board.new(g, self, s.who[0], s.who))
 		return
 	if bool(s.get("aboard", false)):
 		interact_ship(s)

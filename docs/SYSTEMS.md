@@ -719,6 +719,9 @@ Every contract is at most `galaxy.LOCAL` (2) jumps from the board that posts it:
 - Work: `as_bot(job)` stands in for a companion bot in `companions.on_job()`, `gunners()` take idle turrets in `pilot.turret_crew()`, `perk()` feeds `personal.perk()`, `fuel_k()` the jump drive, `sale()` the economy, and a medic aboard heals you (`roles.step`). `LEARN` seconds aboard a star.
 - Losing a ship: `wrecked(p)` from `pilot.die()` puts everyone aboard in a pod near the wreck. It waits with no limit. Pods use the shape of `roles.rescues()` and are drawn with them (`finds_fx`); fly up slowly to pick one up. `book(id)` is the paid rescue at the desk in every station (`exchange.gd rescue_desk()`). They come back hurt (`HURT`). Only somebody who was still hurt when the ship went (`fly_hurt`) has a pod with a limit (`HURT_AIR`) and can die; never with the trait `lucky`.
 - `stations/crew_life.gd` (`room.mates` of `hangar.gd` and `home_base.gd`): places come from `ship_layout.spots()` where a ship has them, else from the furniture; a ship with no mess gets a table of its maker's kit (`_set_table()`). `trouble()` sends everyone to their `POST` in armour.
+  - Chores (`crew_chores.gd`): `KINDS`, who likes which (`LIKES` by job, `FOR` by trait), `stops()` the places one goes to, `pose()` the arms. The poses are `CHORES` in `art/voxel/pipeline/folk.py`, made for every garment in its `CREW`: a new outfit for crew goes in there too. Oruun and Thessil hands: `oruun_people.py`, `thessil_people.py`.
+  - Cards (`crew_game.gd`): `start()` picks two seats across a table (a games table first, `BOARDS`) and who takes them; once both sit, a `watch.gd` match runs. They are `"mate:<id>"` in `broadside/people.gd`, with a level by skill, and can be played at any table where `room.mates` is.
+  - A seat inside one big piece of a hand-drawn deck needs a fifth number in `spots`: the row it is drawn at.
 - Screens: `ui/crew_ui.gd`.
 
 ### Stories of your crew

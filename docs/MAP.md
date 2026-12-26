@@ -553,7 +553,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hangar_ops
 - hangar_staff → `hangar.staff` (bay attendants with wands, cleaners, guards)
 - crew_meet → `exchange.meet` (somebody a crew story sends you to, waiting on a deck) + crew_site (things to fetch, machines to wake, a clock to hold out against, people who stand with you, buyers who give in) + supper (Mother Slake's table)
-- crew_life → `room.mates` (your crew aboard and at home: the table with drinks, their stations in an alarm, finding a way round furniture)
+- crew_life → `room.mates` (your crew aboard and at home: the table with drinks, their stations in an alarm, finding a way round furniture) + crew_chores → `mates.chores` (sweeping, wiping, watering, mending, stocking the galley) + crew_game → `mates.game` (two of them at Broadside; sit in for either)
 - home_base (hub base) + base_reach → `room.reach` (using its things from any side, clicking them, walking there) + base_menu (every service on T) + armour_bench (its upgrade screen)
 - ship_decks + ship_decks_small + ship_decks_dash + ship_decks_slim + ship_decks_medium + ship_decks_quiet + ship_decks_work + ship_decks_long + ship_decks_guard + ship_decks_night + ship_decks_large + ship_decks_bombers + ship_decks_liners + ship_decks_heavy + ship_decks_capital + ship_decks_cut + ship_decks_classics + ship_decks_wings (hand-drawn decks: `PLANS`, a row per ship with its rooms, doors, pieces, lamps and crew spots; `ship_layout` reads it)
 - ship_noses (where each ship's nose opens, its lamps; `ship_layout` and `hull_cut` read it)
