@@ -17,6 +17,7 @@ extends Node
 ## Everything here is safe headless: the dummy audio driver plays nothing,
 ## and the mixing state is plain numbers the tests can read.
 
+var dice := RandomNumberGenerator.new()      # its own: which sounds play hangs on the real clock, and that mustn't move the game's dice
 var g
 var streams := {}
 var pool2d: Array = []
@@ -421,7 +422,7 @@ func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):
 		turn[name] = (int(turn.get(name, -1)) + 1) % (takes[name] as Array).size()
 		p.stream = takes[name][turn[name]]
 	p.volume_db = db + float(trim.get(name, 0.0))
-	p.pitch_scale = pitch if pitch > 0.0 else randf_range(0.97, 1.03) if trim.has(name) else randf_range(0.94, 1.06)
+	p.pitch_scale = pitch if pitch > 0.0 else dice.randf_range(0.97, 1.03) if trim.has(name) else dice.randf_range(0.94, 1.06)
 	if spatial:
 		p.global_position = pos
 	p.play()
@@ -534,7 +535,7 @@ func step_ambience(dt: float):
 		# accents wait a little after you arrive, then come at random
 		if ZONES.has(z):
 			for a in ZONES[z].accents:
-				amb_next[str(a[0])] = amb_t + randf_range(float(a[1]) * 0.3, float(a[1]))
+				amb_next[str(a[0])] = amb_t + dice.randf_range(float(a[1]) * 0.3, float(a[1]))
 	for k in amb_mix:
 		amb_mix[k] = move_toward(float(amb_mix[k]), 1.0 if k == z else 0.0, dt / AMB_FADE)
 		if amb_beds.has(k):
@@ -543,7 +544,7 @@ func step_ambience(dt: float):
 			# equal-power crossfade, each bed at its own low level
 			p.volume_db = float(ZONES[k].db) + lin(sin(m * PI * 0.5))
 			if m > 0.0 and not p.playing:
-				p.play(randf() * p.stream.get_length())
+				p.play(dice.randf() * p.stream.get_length())
 			elif m <= 0.0 and p.playing:
 				p.stop()
 	step_sys_bed(dt, z)
@@ -553,7 +554,7 @@ func step_ambience(dt: float):
 		var nm := str(a[0])
 		if amb_t < float(amb_next.get(nm, 0.0)):
 			continue
-		var gap := randf_range(float(a[1]), float(a[2]))
+		var gap := dice.randf_range(float(a[1]), float(a[2]))
 		if nm == "amb_whir":
 			# the loader robots whir more while they're busy with crates
 			gap *= 0.5 if _bots_busy() else 1.6
@@ -578,7 +579,7 @@ func step_sys_bed(dt: float, z: String):
 			var m := float(sys_mix[k])
 			p.volume_db = float(SYS_BEDS[k][1]) + lin(sin(m * PI * 0.5))
 			if m > 0.0 and not p.playing:
-				p.play(randf() * p.stream.get_length())
+				p.play(dice.randf() * p.stream.get_length())
 			elif m <= 0.0 and p.playing:
 				p.stop()
 
@@ -600,8 +601,8 @@ func _accent(nm: String, db: float):
 	for q in amb_pool:
 		if not q.playing:
 			q.stream = amb_streams[nm]
-			q.volume_db = db + randf_range(-3.0, 0.0)
-			q.pitch_scale = randf_range(0.95, 1.04)
+			q.volume_db = db + dice.randf_range(-3.0, 0.0)
+			q.pitch_scale = dice.randf_range(0.95, 1.04)
 			q.play()
 			return
 
