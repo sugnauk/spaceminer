@@ -97,7 +97,8 @@ static func rig(sp: Dictionary, at: Vector3, yaw: float, q: Dictionary, feet: Ar
 static func on_chest(o: Dictionary, p: Vector3) -> Vector3:
 	return (o.waist as Vector3) + (o.chest as Basis) * p * VOX
 
-## Draws a rig. more: what else they carry, [model, at, way, pivot, bias].
+## Draws a rig. more: what else they carry, [model, at, way, pivot, bias] and
+## maybe its middle and "_l" or "_r", for one of a pair.
 ## o besides: order, flash, ground, toes, torso and head (their models' names), pads.
 static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 	var n: String = sp.n
@@ -135,6 +136,8 @@ static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 			x.append("_" + k)
 	for x in more:
 		put.call(x[0], x[1], x[2], x[3], x[5] if x.size() > 5 else x[1], x[4])
+		if x.size() > 6:              # which of a pair it is: "_l" or "_r"
+			all[-1].append(x[6])
 	all.sort_custom(func(a, b): return a[0] < b[0])
 	var low: float = o.get("ground", -INF)
 	var gold: Dictionary = o.get("gold", {})      # duel.gd glows()

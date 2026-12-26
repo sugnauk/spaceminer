@@ -191,7 +191,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `content.py` (data; stories in `content_story.py` + `content_side_stories.py` + `content_act2.py` + `content_act3.py` + `content_first_hands.py`)
 - `release.py` (CI release)
 - `audio.py`
-- `sound_out.py` (engines, ship and foot guns, hits, moving parts from recordings: `sound_real.py`, `sound_ships.py`, `sound_guns.py`, `sound_special.py` (the gun houses' guns), `sound_abilities.py` (ship abilities), `sound_kit.py`; cuts and credits in `sound_src/`)
+- `sound_out.py` (engines, ship and foot guns, hits, moving parts from recordings: `sound_real.py`, `sound_ships.py`, `sound_guns.py`, `sound_special.py` (the gun houses' guns), `sound_abilities.py` (ship abilities), `sound_bosses.py` (bosses on foot), `sound_kit.py`; cuts and credits in `sound_src/`)
 - `score.py` + `score_epic.py` + `score_places.py` (music)
 - `brand*.py` (icon, loading screens, logo)
 - `posters.py` + `posters_ads.py` (painted posters in the same style, no longer hung as adverts; `posters_ads.py` has the words of `ad_signs`)
@@ -383,6 +383,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - museum → `g.museum` (what the museum at your base has a record of, the leviathan's bones and the hunts that bring them, what visitors pay)
 - pit (fights at the Last Call: the ladder, purses, stakes; the fight is `stations/pit_fight`)
 - heists (break-ins planned there: way in, crew, the bank)
+- records_job → `records` (after a prison break: the job that deletes your file)
 - special_cargo → `special` (unstable ore, live animals, reactor cores: `KINDS`, cargo contract twists that ask for careful flying)
 - refinery (refining ore at a station: `WAYS`, batches)
 - deals (timed deals within two jumps, from the market's own events)
@@ -520,6 +521,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - street_jobs → `scene.street` (contracts in a city's streets: crowds, when guns unlock, bystanders) + street_tail + street_chase + street_witness (the three jobs) + street_nav (finding a way through a city) + street_lift (the ways up to the next two)
 - high_place (shared: the city below, weather, heights) + rooftops (gang, bounty, jammers) + after_hours (the break-in)
 - field_jobs → `scene.street` (fights over a place on open ground: things enemies go for, marchers, work you hold) + settlement (the walled village) + convoy (hit it or ride with it) + base_assault (break a walled base) + crashed_ship (two crews over a wreck) + field_gen (settlement and gorge maps) + big_gen (the other two)
+- prison_run (the last of the way out of Gravelock, job `icebreak` of that hub: towers, crawlers, your ship) + crawler (an ice crawler you drive, on `mech`)
 
 ## `stations/` (test groups: rework, core, area, flagship, aboard, station, deep, mend, museum, harbour)
 
@@ -595,7 +597,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - dock_raid (the Clan war's: Old Thunder's dry dock, falling containers, Forgemistress Kell, the scene at the wheel, on `vault_raid`)
 - story_stops (people a story sends you to aboard a mothership)
 - site_depth (what sites are cut into, platforms, channels, pillars, shadows; kit `site_depth.py`)
-- prison
+- prison (Gravelock from the inside: the day, jobs, guards, code, door, vent) + prison_shafts (the maze of air shafts). Outside it: `planets/prison_run`; stills `prison_shot.gd`
 - station_crowd
 - deck_wonders (the great piece and small finds of a station, criminal base, mothership or war base)
 - deck_courts (the round court each station's landmark stands in, the walk round it and the paths to it)

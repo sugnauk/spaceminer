@@ -35,6 +35,8 @@ const STORM_MAX := 0.55
 
 ## The storm this site can get ("" when it never has weather).
 static func kind_of(site: Dictionary) -> String:
+	if bool(site.get("apart", false)):
+		return ""                 # the run over the ice is hard enough (prison_run.gd)
 	if str(site.get("biome", "")) == "lunar":
 		return ""
 	return str(BY_TYPE.get(str(site.get("ptype", "")), ""))
