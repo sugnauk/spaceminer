@@ -627,8 +627,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 ## `broadside/` (test group: broadside)
 
-- rules (the card game's rules, a match as a seed and a list of moves, what an opponent may know)
-- ships (a card for every ship: abilities, base power, the ship decks)
+- rules (poker between two fleets: hands, rounds, raising, special moves; a match as a seed and a list of moves, what an opponent may know)
+- ships (the twelve ships and the special move of each) + ship_view (a ship card on the table) + draft (picking your four) + lesson
 - ai (the four levels and how each person plays)
 - people (the opponents, what they say, which station each sits in)
 - look (colours, plates, trays, chips and buttons of the table and its pages)

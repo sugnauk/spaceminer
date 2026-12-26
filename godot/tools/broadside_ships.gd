@@ -1,5 +1,5 @@
 extends SceneTree
-## Dev tool: draws every ship for its Broadside card (src/broadside/ship_art.gd),
+## Dev tool: draws every ship for the Broadside cards and the fleet book (src/broadside/ship_art.gd),
 ## a sheet of 24 a run, into art/broadside/ (then run tools/broadside_pack.py). Pictures, because a match
 ## could otherwise bring fourteen ships' models into a phone's memory, and the
 ## album all of them. Run it for a new ship or one that changed its looks; until
@@ -39,6 +39,7 @@ var cube
 var out := ""
 var sheet := 0
 var ids: Array = []
+var hulls := {}                  # those you can buy -> their maker
 var im: Image
 var i := -1
 var wait := 0
@@ -46,12 +47,13 @@ var wait := 0
 func _initialize():
 	var args := OS.get_cmdline_user_args()
 	out = args[0]
-	Ships.load_data(JSON.parse_string(FileAccess.get_file_as_string("res://content.json")))
+	for h in JSON.parse_string(FileAccess.get_file_as_string("res://content.json")).HULLS:
+		hulls[str(h.key)] = str(h.brand)
 	if args[1] == "list":
 		ids = []                     # who is drawn keeps their place, new ones follow
 		if FileAccess.file_exists(out + "/ships.json"):
 			ids = JSON.parse_string(FileAccess.get_file_as_string(out + "/ships.json"))
-		for id in Ships.ids():
+		for id in hulls.keys() + Ships.ids():
 			if not ids.has(id):
 				ids.append(id)
 				print("new: ", id, ", sheet ", (ids.size() - 1) / Art.PER)
@@ -90,21 +92,25 @@ func _set_up():
 	vp.add_child(cube)
 	im = Image.create(Art.CELL.x * Art.COLS, Art.CELL.y * Art.PER / Art.COLS, false, Image.FORMAT_RGBA8)
 
+func _brand(id: String) -> String:
+	return hulls.get(id, Ships.card(id).brand if Ships.has(id) else id.get_slice(".", 0))
+
 ## The ship's own angle.
 func _pose(id: String) -> Array:
 	if PROPS.has(id):
 		return PROPS[id]
 	if OWN.has(id):
 		return OWN[id]
-	var brand: String = Ships.card(id).brand
+	var brand := _brand(id)
 	var n := 0                       # which of its maker's ships it is
-	for k in Ships.ids():
+	var all: Array = hulls.keys()
+	for k in all:
 		if k == id:
 			break
-		if Ships.card(k).brand == brand:
+		if _brand(k) == brand:
 			n += 1
 	var p: Array = POSES[(n + absi(brand.hash()) % POSES.size()) % POSES.size()].duplicate()
-	var own := fposmod(float(Ships.ids().find(id)) * 0.618, 1.0) * 2.0 - 1.0
+	var own := fposmod(float(all.find(id)) * 0.618, 1.0) * 2.0 - 1.0
 	return [p[0] + own * 13.0, p[1] + own * 5.0, p[2] - own * 4.0, p[3]]
 
 ## The ship as one volume: {tex, size, cols, first}. The largest are built in
@@ -154,7 +160,7 @@ func _volume(nm: String) -> Dictionary:
 	return {"tex": ImageTexture.create_from_image(all), "size": Vector3i(sz.x, sz.y, deep), "cols": cols, "first": 0}
 
 func _show(id: String) -> bool:
-	var v := _volume(id if PROPS.has(id) else str(Ships.card(id).model))
+	var v := _volume(id if PROPS.has(id) else str(Ships.card(id).model) if Ships.has(id) else "vx_ship_" + id)
 	if v.is_empty():
 		print("NO MODEL ", id)
 		return false
