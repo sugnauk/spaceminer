@@ -21,8 +21,9 @@ const HALF := Vector2(1300.0, 800.0)     # room it keeps to itself
 const HAIL_R := 2300.0
 const ORDER := -1.2e6            # under every ship, over the stations' floors
 ## [x, y, height, reach, colour, strength], from its middle.
-const LIGHTS := [[0, -60, 330, 420, "#ffd08a", 1.5], [0, 250, 260, 420, "#ffc070", 1.1], [-420, -60, 260, 380, "#ffb870", 0.7], [420, -60, 260, 380, "#ffb870", 0.7],
-	[-560, 540, 260, 330, "#ffd9a0", 0.9], [-140, 540, 260, 330, "#ffd9a0", 0.9], [280, 540, 260, 330, "#ffd9a0", 0.9], [640, 540, 260, 260, "#ffd9a0", 0.7]]
+const LIGHTS := [[0, -60, 330, 420, "#ffd08a", 1.5], [0, 190, 240, 330, "#ffc070", 0.9], [0, -420, 300, 460, "#ffc88a", 0.8], [-620, -330, 280, 380, "#ffb870", 0.7], [620, -330, 280, 380, "#ffb870", 0.7],
+	[-800, -60, 260, 360, "#ffb870", 0.7], [800, -60, 260, 360, "#ffb870", 0.7], [-500, 300, 260, 330, "#ffc88a", 0.7], [500, 300, 260, 330, "#ffc88a", 0.7],
+	[-420, 540, 260, 380, "#ffd9a0", 0.8], [420, 540, 260, 380, "#ffd9a0", 0.8]]
 ## Guests' ships on the quay: [model, x], and those that come and go.
 const GUESTS := [["vx_ship_aurelia", -570.0], ["vx_ship_kestrel", -285.0], ["vx_ship_nomad", 0.0]]
 const YACHTS := ["vx_ship_aurelia", "vx_ship_swift", "vx_ship_nomad", "vx_ship_cruiser"]
@@ -179,4 +180,4 @@ func draw(dr, w: int):
 		return
 	if g.zoom < 0.55 or (g.S.player as Vector2).distance_to(pos()) < 2100.0:
 		var px := 11 if g.zoom >= 0.55 else int(clampf(10.0 / g.zoom, 10, 64))
-		dr.label(pos() + Vector2(0, -640), NAME.to_upper(), COL, px)
+		dr.label(pos() + Vector2(0, -900), NAME.to_upper(), COL, px)

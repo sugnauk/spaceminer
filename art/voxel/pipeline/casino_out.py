@@ -1,6 +1,7 @@
-"""The Perihelion from space (the only casino): a stepped hotel curved round a
-court with the domed hall in it, on trusses over a great round shield that keeps
-the star off it, and a quay for the guests to the south.
+"""The Perihelion from space (the only casino): a great ring with a street of
+gardens on it, a hotel that climbs in terraces along its northern side, two wings
+and pavilions, the domed hall in its court in the middle, and a quay for the
+guests to the south.
 Eight pieces and a json like a mothership's (warbases.py). No higher than 134
 layers: a piece's sheet is 122 pixels wide a layer, and 16384 is the most.
 
@@ -14,7 +15,7 @@ import voxlib as V
 from warbases import Mother, smooth
 
 M = V.M
-CY = 20.0                      # the middle of the shield
+CY, K = 24.0, 0.60             # the middle of the ring, and how flat it lies
 FONT = {"H": "101,101,111,101,101", "E": "111,100,110,100,111", "P": "111,101,111,100,100", "R": "111,101,110,101,101", "I": "1,1,1,1,1",
         "L": "100,100,100,100,111", "O": "111,101,101,101,111", "N": "1001,1101,1011,1001,1001"}
 PADS = (-190, -95, 0, 95, 190)
@@ -63,63 +64,110 @@ def sign(b, y, z, s=4):
         pen += (len(rows[0]) + 1) * s
 
 
-def shield(b):
-    """A shallow dish of dark plates, its northern edge glowing where the star strikes it."""
-    x, y = b.x, b.y
-    k, r = 0.60, 330.0
-    d, an = np.hypot(x, (y - CY) / k) / r, np.arctan2((y - CY) / k, x)
-    gap = np.abs(np.mod(an * 24 / math.tau + .5, 1) - .5) * d * r * math.tau / 24
-    m = (d < 1) & (d > .2)
-    b.raise_to(m, 0, 6 + 34 * d ** 2, "umbra_black")
-    b.top(m & (gap > 2.2) & (np.mod(d * 27, 1) < .12), "opt_iron2")
-    b.top(m & (np.mod(d * 9, 1) < .05), "gunmetal2")
-    b.top(m & (gap < 2.2), "gunmetal")
-    b.top(m & (gap < .7), "gold2")
-    rim = (d < 1) & (d > .972)
-    b.raise_to(rim, 20, 11 + 34 * d ** 2, "gold2")
-    b.top(rim & (np.mod(an * 72 / math.tau, 1) < .16), "lamp_amber")
-    b.raise_to((d < 1 + .013 * np.sqrt(np.clip(np.sin(an), 0, 1))) & (d >= .998) & (y > CY), 24, 9 + 34 * d ** 2, "ember")
-    # radiators under the dish's lip, and the trusses that hold the house over it
-    for i in range(24):
-        a = (i + .5) * math.tau / 24
-        u = x * math.cos(a) + (y - CY) / k * math.sin(a)
-        v = -x * math.sin(a) + (y - CY) / k * math.cos(a)
-        fin = (u > 262) & (u < 306) & (np.abs(v) < 17)
-        if i % 3 != 1:
-            b.raise_to(fin, 20, 10 + 34 * d ** 2, "gunmetal2")
-            b.top(fin & (np.mod(v, 5) < 1.2), "steel2")
-    for a in (.25, .75, 1.25, 1.75):
-        a *= math.pi
-        b.girder((60 * math.cos(a), CY + 44 * math.sin(a)), (255 * math.cos(a), CY + 255 * k * math.sin(a)), 7, 34, 44, "steel2", "lamp_amber")
+def polar(b, r=1.0):
+    return np.hypot(b.x, (b.y - CY) / K) / r, np.arctan2((b.y - CY) / K, b.x)
 
 
-def hotel(b):
-    x, y = b.x, b.y
-    d, a = np.hypot(x, (y - CY) / .72), np.arctan2((y - CY) / .72, x)
-    b.slab(d < 176, 30, 40, "gunmetal2", rim="gold2", top="hdeck2")
-    b.g[(d < 176) & (d > 174) & (np.mod(a * 176 + 900, 6) < 3.8), 33:37] = M["window"]
-    court = (d < 108) & (np.abs(d - 98) < 4)
-    b.top(court, "fabric_oat2")                      # the walk round the court, and its lamps
-    b.top(court & (np.abs(d - 98) < 1) & (np.mod(a * 98 + 900, 12) < 4), "lamp_amber")
-    north = np.abs(np.angle(np.exp(1j * (a - math.pi / 2))))
-    for i, (r0, r1, wide, z) in enumerate(((112, 166, 2.05, 60), (118, 160, 1.72, 77), (124, 154, 1.36, 94), (128, 150, .98, 111), (131, 147, .58, 126))):
-        c = (d > r0) & (d < r1) & (north < wide)
-        b.slab(c, 38, z, "corv_navy2" if i % 2 else "umbra_black", rim="gold2", top="corv_navy")
-        facade(b, c, max(38, z - 20), z, a * r0 + 900, "gunmetal", .55)
-        # its roofs: gardens at both ends, plant and skylights between
-        roof = b.inset(c, 3) & (b.h() == z)
-        b.top(roof & (north < wide - .28) & (np.abs(d - (r0 + r1) / 2) < 2.2) & (np.mod(a * r0 + 900, 16) < 9), "window_dim")
-        if i < 4:
-            trees(b, b.inset(c, 2) & (north > wide - .24), 20, z)
-    b.slab(b.disc(0, CY + 100, 1.4), 124, 130, "steel2")
-    b.slab(b.disc(0, CY + 100, 2.2), 129, 132, "lamp_red")
-    trees(b, (d < 92) & (d > 80) & (y < CY + 20), 60, 40)
+def spread(a, mid):
+    """How far round the ring from the bearing mid."""
+    return np.abs(np.angle(np.exp(1j * (a - mid))))
+
+
+def pool(b, cx, cy, rx, ry, z):
+    b.slab(oval(b, cx, cy, rx + 2, ry + 2), z - 2, z + 2, "ivory", rim="ivory")
+    q = oval(b, cx, cy, rx, ry)
+    b.g[q, z - 1:] = 0
+    b.top(q, "liq_lit")
+    b.top(q & (smooth(b.rng, q.shape, 6, 2) > .62), "neon_cyan2")
+
+
+def spokes(b):
+    x, y = b.x, (b.y - CY) / K
+    for i in range(6):
+        a = i * math.tau / 6 + math.pi / 6
+        u, v = x * math.cos(a) + y * math.sin(a), -x * math.sin(a) + y * math.cos(a)
+        m = (u > 100) & (u < 262) & (np.abs(v) < 10)
+        b.slab(m, 24, 40, "corv_navy2", rim="gold2", top="corv_navy")
+        b.top(m & (np.abs(v) < 1.2) & (np.mod(u, 12) < 7), "lamp_amber")
+        b.g[m & (np.abs(v) > 8.4) & (np.mod(u, 6) < 3.6), 30:34] = M["window"]
+
+
+def ring(b):
+    """The ring: a street of gardens under brass ribs, three decks of windows below it."""
+    d, a = polar(b)
+    run = a * 300 + 2000
+    b.slab((d < 306) & (d > 246), 2, 14, "gunmetal", rim="steel2")
+    hull = (d < 314) & (d > 238)
+    b.slab(hull, 12, 48, "corv_navy2", rim="gold2", top="ivory2")
+    facade(b, hull, 13, 46, run, "gunmetal", .5, 8, 6)
+    park = (d < 304) & (d > 248)
+    b.g[park, 42:] = 0
+    b.top(park, "leaf1")
+    b.top(park & (smooth(b.rng, d.shape, 20, 2) > .62), "leaf2")
+    b.top(park & (np.abs(d - 276) < 4.5), "fabric_oat")
+    b.top(park & (np.abs(d - 276) < .8) & (np.mod(run, 12) < 5), "lamp_amber")
+    return park
+
+
+def terraces(b, mid, steps, seed):
+    """A hotel that bends with the ring and steps back as it climbs, gardens on every step."""
+    d, a = polar(b)
+    off = spread(a, mid)
+    z0 = 40
+    for i, (r0, r1, wide, z) in enumerate(steps):
+        c = (d > r0) & (d < r1) & (off < wide)
+        b.slab(c, z0 - 2, z, ("umbra_black", "corv_navy2", "corv_navy2")[(i + seed) % 3], rim="gold2", top="corv_navy")
+        facade(b, c, z0, z, a * r0 + 900, "gunmetal", .58)
+        if i + 1 < len(steps):
+            p, q = steps[i + 1][0], steps[i + 1][2]
+            walk = b.inset(c, 2) & ((d < p - 1) | (off > q + .02))
+            b.top(walk, "fabric_oat2")
+            trees(b, walk, int(walk.sum() / 75), z)
+        else:
+            roof = b.inset(c, 3)
+            b.top(roof & (np.mod(a * r0 + 900, 16) < 9) & (np.abs(d - (r0 + r1) / 2) < 3), "window_dim")
+        z0 = z
+
+
+def houses(b, park):
+    """What stands on the ring: the great hotel to the north, two wings, pavilions and pools to the south."""
+    N, E, W = math.pi / 2, 0.0, math.pi
+    terraces(b, N, ((244, 308, 1.02, 60), (247, 306, .84, 78), (250, 304, .65, 96), (253, 302, .45, 112), (256, 300, .23, 125)), 0)
+    terraces(b, E - .10, ((252, 306, .34, 58), (261, 303, .24, 72), (269, 300, .13, 84)), 1)
+    terraces(b, W + .10, ((252, 306, .34, 58), (261, 303, .24, 72), (269, 300, .13, 84)), 1)
+    d, a = polar(b)
+    south = park & (b.h() < 46) & (a < 0)
     for s in (-1, 1):
-        b.slab(oval(b, s * 84, CY - 30, 24, 12), 39, 43, "ivory", rim="ivory")
-        q = oval(b, s * 84, CY - 30, 22, 10)
-        b.g[q, 40:] = 0
-        b.top(q, "liq_lit")
-        b.top(q & (smooth(b.rng, q.shape, 6, 2) > .62), "neon_cyan2")
+        terraces(b, -N + s * .62, ((254, 302, .15, 56), (264, 298, .09, 68)), 2)
+        for q in (.36, .90):
+            pool(b, 276 * math.cos(-N + s * q), CY + 276 * K * math.sin(-N + s * q), 17, 9, 43)
+    south &= b.h() < 43
+    trees(b, south & (np.abs(d - 276) > 7), 210, 42)
+    # brass ribs over the gardens, where no house stands
+    rib = (d < 310) & (d > 242) & (np.mod(a * 60 / math.tau, 1) < .05) & (spread(a, -N) > .24)
+    arch = 48 + 18 * np.sqrt(np.clip(1 - ((d - 276) / 35) ** 2, 0, 1))
+    i, j = np.nonzero(rib & (b.h() < 56))
+    c, t, zz = b.g[i, j], arch[i, j][:, None], np.arange(b.g.shape[2])[None, :]
+    c[(zz < t) & (zz > t - 3)] = M["gold2"]
+    b.g[i, j] = c
+    b.slab(b.disc(0, CY + 290 * K, 1.4), 122, 129, "steel2")                 # a mast on the highest roof
+    b.slab(b.disc(0, CY + 290 * K, 2.2), 128, 131, "lamp_red")
+
+
+def court(b):
+    """The hub: the domed hall in a garden, on a drum of rooms."""
+    d, a = polar(b)
+    b.slab(d < 96, 4, 20, "gunmetal", rim="steel2")
+    b.slab(d < 128, 16, 40, "corv_navy2", rim="gold2", top="hdeck2")
+    facade(b, d < 128, 17, 39, a * 128 + 900, "gunmetal", .6, 7)
+    walk = np.abs(d - 100) < 4
+    b.top(walk, "fabric_oat2")
+    b.top(walk & (np.abs(d - 100) < 1) & (np.mod(a * 98 + 900, 12) < 4), "lamp_amber")
+    beds = (np.abs(d - 114) < 7) & (np.mod(a * 6 / math.tau, 1) > .1) & (np.mod(a * 6 / math.tau, 1) < .9) & (spread(a, -math.pi / 2) > .75)
+    b.top(beds, "leaf1")
+    trees(b, beds, 90, 40)
+    for s in (-1, 1):
+        pool(b, s * 82, CY - 32, 15, 8, 41)
 
 
 def hall(b):
@@ -137,7 +185,7 @@ def hall(b):
 
 def quay(b):
     y0, z = QUAY
-    b.slab((np.abs(b.x) < 12) & (b.y < -96) & (b.y > y0 + 4), 34, 44, "gunmetal2", rim="gold2", top="red_dark")
+    b.slab((np.abs(b.x) < 14) & (b.y < CY - 236 * K) & (b.y > y0 + 4), 34, 47, "gunmetal2", rim="gold2", top="red_dark")
     m = np.hypot(np.maximum(np.abs(b.x) - 222, 0), b.y - y0) < 28
     b.slab(m, z - 10, z, "gunmetal2", rim="steel2", top="hdeck2")
     b.g[m & ~b.inset(m, 1) & (np.mod(b.x, 7) < 4), z - 7:z - 4] = M["window"]
@@ -150,10 +198,11 @@ def quay(b):
 
 def main():
     b = Mother(813, 134)
-    shield(b)
-    hotel(b)
+    spokes(b)
+    houses(b, ring(b))
+    court(b)
     hall(b)
-    sign(b, CY - 104, 44)
+    sign(b, CY - 80, 42)
     quay(b)
     b.grime("gunmetal2", "bare_metal", 0.2)
     b.prune()
