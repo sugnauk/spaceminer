@@ -6,7 +6,8 @@ puts them together): a coiled shell lying flat, so its rooms look up at you.
     heart            the light in all the older rooms
     head             its hood, eye and beak, looking along +x out of the shell
     arm_0..2         an arm, lying along y; the game bends it (art/bent.gd)
-    long             one of the two long ones, with a club at its end
+    long_a, _b       one of the two long ones, its root and its club
+    world_0..2       pieces of a broken world, falling in (deep/verge.gd)
     chip_0..2        bits of shell that break off
 
 Old bone and rust, dark flesh, one cold
@@ -154,7 +155,7 @@ def pane(k, dim):
 AT = {}
 
 
-def head():
+def head(shut=False):
     """From the mouth's own middle: x out of the shell, -y towards the coil, z up;
     the middle plane at z = 54, x = 0 at -30."""
     m = Fine(100, 116, 112, 0.84)
@@ -189,7 +190,12 @@ def head():
         c = np.array((19.0, 24.0, 27.0 * s))
         for d, rad, mat in ((0.0, (15.5, 15.5, 11), "nt_flesh2"), (4.0, (13, 13, 9), "nt_tip"), (6.5, (10.8, 10.8, 8), "nt_glow"), (9.0, (7.4, 7.4, 6.6), "nt_hot")):
             egg(m, P(c[0] + 0.3 * d, c[1] + 0.25 * d, c[2] + s * d), rad, mat)
-        egg(m, P(c[0] + 3.2, c[1] + 2.4, c[2] + s * 13.2), (8.6, 2.0, 4.0), "nt_eye")
+        if shut:                                                             # a wrinkled lid over it
+            lid = egg(m, P(c[0] + 1.5, c[1] + 1.2, c[2] + s * 5), (16.5, 16.5, 13), "nt_flesh")
+            skin(lid, FL)
+            m.fill(lid & (np.abs(Y - c[1] - 1.5 + 0.10 * (X + 30 - 30 - c[0])) < 1.1), "nt_seam")
+        else:
+            egg(m, P(c[0] + 3.2, c[1] + 2.4, c[2] + s * 13.2), (8.6, 2.0, 4.0), "nt_eye")
         tube(m, [P(4, 34, s * 32), P(9, 20, s * 42), P(22, 12, s * 43), P(33, 17, s * 37)], [2.5, 5.0, 5.2, 2.4], ["nt_hood2", "nt_hood", "nt_hood"], 30)
     # the beak in the middle of its arms
     tube(m, [P(26, 4, 8), P(40, 4, 7), P(47, 4, -3)], [10, 7, 1.2], "nt_beak", 20)
@@ -200,13 +206,15 @@ def head():
 LONG = {"arm": 116.0, "long": 176.0}
 
 
-def arm(kind, no=0):
+def arm(kind, no=0, half=None):
     """Straight, from its root at -y to its tip; ridged, paler underneath."""
     long = kind == "long"
     L = LONG[kind]
     c = 0.62
-    m = Fine(26 if long else 15, L + 6, 24 if long else 14, c)
+    m = Fine(26 if long else 15, L + 6 if half is None else L / 2 + 3, 24 if long else 14, c)
     X, Y, Z = m._grid()
+    if half is not None:                                                     # a long one comes in two, so that it can double back
+        Y = Y + (half - 0.5) * L / 2
     zc = 12.0 if long else 7.0
     t = np.clip((Y + L / 2) / L, 0, 1)
     r = np.interp(t, (0, 0.2, 0.75, 0.97, 1), (4.3, 4.0, 2.9, 2.5, 0.8) if long else (5.4, 4.5, 2.6, 1.1, 0.5))
@@ -246,11 +254,46 @@ def chip(no):
     return m
 
 
-PARTS = {"head": head, "heart": lambda: pane(LIT, False), "long": lambda: arm("long")}
+def world(no):
+    """A piece of a world the hole has pulled apart: its crust on the +x side,
+    layers and what is still molten on the broken one."""
+    SX, SY, SZ = ((150, 170, 96), (118, 104, 84), (96, 128, 70))[no]
+    m = Fine(SX, SY, SZ, 1.15)
+    X, Y, Z = m._grid()
+    n, q, f = noise3(m.g.shape, 34, 200 + no), noise3(m.g.shape, 11, 210 + no), noise3(m.g.shape, 4, 220 + no)
+    R = SX * 0.93
+    d = R - np.sqrt((X + SX * 0.46) ** 2 + Y ** 2 + (Z - SZ * 0.42) ** 2) + 5 * (q - 0.5)            # how deep under its ground
+    side = np.maximum.reduce([np.abs(Y + 0.12 * X) - SY * (0.44 - 0.16 * (n - 0.5)), np.abs(Z - SZ / 2) - SZ * (0.46 - 0.30 * (n - 0.5)),
+                              -(X + SX * 0.30) + 46 * (n - 0.5) + 0.22 * np.abs(Y)]) + 13 * (q - 0.5) + 3 * (f - 0.5)
+    on = (d > 0) & (side < 0)
+    pit = np.zeros(on.shape, bool)
+    rng = np.random.default_rng(230 + no)
+    for _ in range(9):                                                      # old craters
+        a, b, r = rng.uniform(-0.9, 0.9), rng.uniform(-0.5, 0.7), rng.uniform(7, 17)
+        c = (R * math.cos(a) * math.cos(b) - SX * 0.46, R * math.sin(a) * math.cos(b), R * math.sin(b) + SZ * 0.42)
+        pit |= (X - c[0]) ** 2 + (Y - c[1]) ** 2 + (Z - c[2]) ** 2 < r * r
+    on &= ~(pit & (d < 5))
+    w = d + 5 * (q - 0.5)
+    m.fill(on, "nt_deep")
+    for lo, hi, c in ((-9, 5, "nt_crust"), (5, 11, "nt_crust2"), (11, 16, "nt_band"), (16, 26, "nt_rock"), (26, 31, "nt_band"), (31, 44, "nt_rock2")):
+        m.fill(on & (w >= lo) & (w < hi), c)
+    m.fill(on & (w < 5) & (f > 0.62), "nt_crust2")
+    m.fill(on & (w < 5) & (q > 0.66), "nt_band")
+    vein = np.abs(q - 0.5 + 0.35 * (f - 0.5)) < 0.028 + 0.0012 * np.clip(w, 0, 60)
+    m.fill(on & (w > 22) & vein, "nt_lava")
+    m.fill(on & (w > 58 + 14 * (n - 0.5)), "nt_lava")
+    m.fill(on & (w > 58) & (f + 0.5 * q > 0.92), "nt_lava2")
+    m.fill(on & (w > 58) & (q < 0.40), "nt_deep")
+    m.fill(on & (w < 9) & (np.abs(n - 0.52) < 0.010) & (q > 0.42), "nt_lava")    # cracks right through its ground
+    return m
+
+
+PARTS = {"head": head, "heart": lambda: pane(LIT, False), "head_shut": lambda: head(True), "long_a": lambda: arm("long", 0, 0), "long_b": lambda: arm("long", 0, 1)}
 PARTS.update({"shell_%d" % i: (lambda i=i: block(i)) for i in range(8)})
 PARTS.update({"room_%d" % i: (lambda i=i: pane(i, False)) for i in range(LIT)})
 PARTS.update({"dim_%d" % i: (lambda i=i: pane(i, True)) for i in range(LIT)})
 PARTS.update({"arm_%d" % i: (lambda i=i: arm("arm", i)) for i in range(3)})
+PARTS.update({"world_%d" % i: (lambda i=i: world(i)) for i in range(3)})
 PARTS.update({"chip_%d" % i: (lambda i=i: chip(i)) for i in range(3)})
 
 
@@ -262,9 +305,9 @@ def main():
             continue
         m = make()
         m.book = "nautilus"
-        if n.split("_")[0] in ("shell", "head", "chip"):
+        if n.split("_")[0] in ("shell", "head", "chip", "world"):
             m.extra["true_shade"] = True
-        if n == "head":
+        if n.startswith("head"):
             one_piece(m.g)
         m.export("vx_dp_naut_" + n, blend=slow, preview=slow)
         print(n, m.g.shape, "sheet", (m.sx + 2) * (m.sz + 1), flush=True)
