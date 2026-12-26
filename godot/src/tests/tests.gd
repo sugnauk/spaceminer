@@ -178,6 +178,7 @@ const GROUPS := {
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
 	"prison": "res://src/tests/tests_prison.gd",
+	"deadweight": "res://src/tests/tests_deadweight.gd",
 	"fields": "res://src/tests/tests_fields.gd",
 	"big": "res://src/tests/tests_big.gd",
 	"side": "res://src/tests/tests_side.gd",
@@ -194,6 +195,7 @@ const GROUPS := {
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"crime": "res://src/tests/tests_crime.gd",
+	"trade": "res://src/tests/tests_trade.gd",
 	"sraid": "res://src/tests/tests_raid_deck.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
@@ -209,6 +211,7 @@ const GROUPS := {
 	"mates": "res://src/tests/tests_mates.gd",
 	"captains": "res://src/tests/tests_captains.gd",
 	"reactions": "res://src/tests/tests_reactions.gd",
+	"dockside": "res://src/tests/tests_dockside.gd",
 	"tales": "res://src/tests/tests_tales.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"auctions": "res://src/tests/tests_auctions.gd",
@@ -2132,7 +2135,7 @@ func test_bay_exit(ex):
 			gp = q
 	if not gp.is_empty():
 		var was: Vector2 = g.S.player
-		for a in g.traffic.agents.filter(func(x): return str(x.role) == "visitor"):
+		for a in g.traffic.agents.filter(func(x): return str(x.role) == "visitor" and not x.has("berth")):
 			g.traffic.remove(a)          # a ship following you out holds the gate open
 		ex.gates.clear()
 		g.S.player = gp.door + gp.dir * ex.LANE * 6.0
@@ -2654,7 +2657,7 @@ func test_hangar_ops(hg):
 		if not hg.home and not pt.is_empty():
 			dep.arrive()
 			dep.emerge(hg, pt)
-			var out: Array = g.traffic.agents.filter(func(a): return str(a.role) == "visitor")
+			var out: Array = g.traffic.agents.filter(func(a): return str(a.role) == "visitor" and not a.has("berth"))
 			ok(out.any(func(a): return str(a.model) == str(tr.model)), "launch before it does and it follows you out")
 			for a in out:
 				g.traffic.remove(a)

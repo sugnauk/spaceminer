@@ -5,7 +5,7 @@ extends RefCounted
 ## the robots.
 ##
 ##   Look.draw(v, c, p, face, z, order, o)
-## o: walk (distance gone), moving, sit, arms (a folk.gd arm pose), turn (the
+## o: walk (distance gone), moving, sit, kneel, arms (a folk.gd arm pose), turn (the
 ## head's own angle), gear (armour on), helmet (and closed), t (seconds), gun (in
 ## their hands: a gun_data.gd key), aim (at somebody).
 
@@ -68,7 +68,7 @@ static func draw(v, c: Dictionary, p: Vector2, face: float, z: float, order: flo
 	if shell(c) or (bool(o.get("gear", false)) and not (c.set as Dictionary).is_empty()):
 		_armour(v, c, p, face, ps, z + (Gait.bounce(walk, true) if moving else 0.0), order, bool(o.get("helmet", true)) or shell(c), float(o.get("turn", 0.0)))
 		return
-	Folk.draw(v, who(c), p, face, z, order, walk, moving, str(o.get("arms", "")), "sit" if sit else "", float(o.get("turn", 0.0)))
+	Folk.draw(v, who(c), p, face, z, order, walk, moving, str(o.get("arms", "")), "sit" if sit else ("kneel" if bool(o.get("kneel", false)) else ""), float(o.get("turn", 0.0)))
 
 static func _armour(v, c: Dictionary, p: Vector2, face: float, ps: String, z: float, order: float, closed: bool, turn: float, hold := "", plate := {}):
 	var w := who(c)

@@ -12,6 +12,9 @@ extends SceneTree
 ## the environment is your fifth visit), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
+## At an outpost do_ACT_N is the Nth of those busy with that (dig, hammer, tend, reach, type,
+## goods, drop, rest, door, guard: planets/town_day.gd), and #20 at the very end of a stop sets the clock to 20:00.
+## pt_KIND_N is the Nth cat, dog, terrier, ox or hen there (onfoot/pets.gd), PET=1 with your hand on it.
 ## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
 ## bosses and giants, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
 ## the armour you wear.
@@ -121,7 +124,7 @@ func _process(_dt: float) -> bool:
 	if g.entrances.on():
 		g.entrances.stop()             # a city's first sight would hold the camera
 	if at < 0:
-		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(800, 520)
+		root.size = Vector2i(1600, 900) if OS.get_environment("TOUR_SMALL") in ["", "0"] else Vector2i(800, 520)
 		zoom0 = float(room.zoom if surface() else room.ZOOM)
 		if stops.has("all"):
 			stops = []
@@ -154,6 +157,12 @@ func _process(_dt: float) -> bool:
 		OS.kill(OS.get_process_id())
 		return true
 	var s := str(stops[at])
+	if "#" in s and room.get("day") != null:
+		game.S.play_time = fposmod(float(s.get_slice("#", 1)) - game.routines.FIRST, 24.0) * game.routines.HOUR
+		room.day.settle()
+		if room.get("pets") != null:
+			room.pets.step(0.05)           # with their owners, wherever those are now
+	s = s.get_slice("#", 0)
 	var k := float(s.get_slice("@", 1)) if "@" in s else 1.0
 	s = s.get_slice("@", 0)
 	var side := s.left(1) if s.left(1) in ["^", "v"] else ""
@@ -169,6 +178,13 @@ func _process(_dt: float) -> bool:
 	if not surface() and int(q[0]) != room.fl:
 		room.enter_floor(int(q[0]))
 	room.player.p = room._free_spot(p) if surface() else p
+	if s.begins_with("pt_") and OS.has_environment("PET"):
+		var a: Dictionary = room.pets.list.filter(func(q): return q.kind == s.get_slice("_", 1))[int(s.get_slice("_", 2))]
+		room.player.p = a.p + Vector2(17, 5)
+		room.player.moving = false
+		room.pets.pet(a)
+		room.pets.hand.t = 99.0
+		a.petted = 99.0
 	room.cam = room.player.p
 	if surface():
 		room.zoom = zoom0 * k
@@ -188,6 +204,17 @@ func _process(_dt: float) -> bool:
 
 ## [floor, the shop's floor] for a stop, or [] if there is none here.
 func spot(room, s: String) -> Array:
+	if s.begins_with("do_"):
+		var l: Array = room.npcs.filter(func(n): return n.has("rt") and str(n.rt.act) == s.get_slice("_", 1) and str(n.rt.at) != "home")
+		print("%s: %d people, %s" % [s, l.size(), room.npcs.filter(func(n): return n.has("rt")).map(func(n): return n.rt.act)])
+		return [0, Rect2(l[int(s.get_slice("_", 2)) % l.size()].p + Vector2(20, 30), Vector2.ZERO)] if not l.is_empty() else []
+	if s.begins_with("pt_"):
+		var l: Array = room.pets.list.filter(func(a): return a.kind == s.get_slice("_", 1) or a.kind + "@" + a.pose == s.get_slice("_", 1)) if room.pets != null else []
+		print("%s: %s" % [s, l.map(func(a): return [a.nm, a.pose, a.get("fl", 0), (a.p / room.T).round()])])
+		if l.is_empty():
+			return []
+		var a: Dictionary = l[int(s.get_slice("_", 2)) % l.size()]
+		return [int(a.get("fl", 0)), Rect2(a.p + Vector2(34, 22), Vector2.ZERO)]
 	if s.begins_with("wo_"):
 		for a in room.map.get("wonders", []) if surface() else room.wonders.list:
 			if str(a.kind) == s.trim_prefix("wo_") or s == "wo_":

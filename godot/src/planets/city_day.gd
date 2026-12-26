@@ -280,15 +280,6 @@ func _want(n: Dictionary) -> String:
 func step(dt: float):
 	for n in faces + s.npcs.filter(func(q): return q.has("rt")):
 		_greet(n, dt)
-	for x in shops:
-		if x.k.has("wave_t"):
-			x.k.wave_t = float(x.k.wave_t) - dt
-			x.k["st"] = x.k.wave_t
-			if float(x.k.wave_t) <= 0.0:
-				for q in ["wave_t", "state", "st"]:
-					x.k.erase(q)
-		elif int(x.on) >= 0:
-			_greet_keeper(x)
 	for n in faces:
 		if str(n.bot) != "":
 			n.bot_p = (n.bot_p as Vector2).lerp(n.p - Vector2.from_angle(float(n.face)) * 13.0 + Vector2(0, 5), minf(1.0, dt * 3.0))
@@ -664,12 +655,6 @@ func _greet(n: Dictionary, dt: float):
 	var id := str(n.rt.id) if n.has("rt") else str(n.face_id)
 	if not seen.has(id) and (n.p as Vector2).distance_to(s.player.p) < GREET and _met(id):
 		n["hail"] = 2.0
-
-func _greet_keeper(x: Dictionary):
-	var id := str(x.staff[int(x.on)].rt.id)
-	if not seen.has(id) and (x.r as Rect2).has_point(s.player.p) and _met(id):
-		x.k["state"] = "wave"
-		x.k["wave_t"] = 2.0
 
 ## The arms of somebody of ours, or "-" for whatever the crowd would do.
 func arms(n: Dictionary) -> String:

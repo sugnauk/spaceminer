@@ -96,6 +96,8 @@ static func draw(v, key: String, p: Vector2, face: float, z: float, order: float
 		return
 	v.begin_group()                  # what they carry on their back is taller than they are
 	if w.has("oruun"):
+		if Folk.STAND_IN.has(arms):
+			arms = Folk.STAND_IN[arms]
 		var robe := "vx_chr_oruun_%s_%s" % [key, arms if arms != "" else "idle"]
 		v.put(robe if v.has_sprite(robe) else "vx_chr_oruun_%s_idle" % key, p, face, k, Color(0, 0, 0, 1), z, order)
 		v.put("vx_chr_oruun_head_" + key, p, face + turn, k, Color(0, 0, 0, 1), z, order + 0.002)

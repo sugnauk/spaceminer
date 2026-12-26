@@ -476,8 +476,10 @@ func _engines(v, _t: float):
 		var th: float = burning() + float(g.dogfight.dash_vis) * 0.9
 		var back := Vector2.from_angle(float(g.S.facing) + PI)
 		var k: float = clampf(L.size_of(vw.hull_name()).x * vw.hull_scale() / 78.0, 0.8, 2.4)
+		v.spun = g.sroll.spin(L)
 		for p in vw.fit.parts.spots(L, vw.hull_name(), "engine", vw.fit.parts.me, g.S.player, float(g.S.facing), vw.hull_scale()):
 			plume(v, p, back, th, KithShips.flame(vw.hull_name(), ENGINE), k)
+		v.spun = []
 	for u in g.world().units:
 		if flames < MAX_FLAMES and float(u.get("transit", 0.0)) <= 0.0 and g.drawer.visible(u.p, 140) and vw.has_unit(u):
 			var nm: String = vw.unit_name(str(g.db.unit(int(u.kind)).key))

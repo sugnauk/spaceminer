@@ -144,7 +144,11 @@ func crosses(s: Dictionary, a: Vector2, b: Vector2, grow := 0.0) -> bool:
 	return HitShape.crossed(s.p, float(s.get("a", 0.0)), half(s), a, b, grow)
 
 func crosses_me(a: Vector2, b: Vector2, grow := 0.0) -> bool:
-	return HitShape.crossed(g.S.player, float(g.S.facing), my_half(), a, b, grow)
+	var struck: bool = HitShape.crossed(g.S.player, float(g.S.facing), my_half(), a, b, grow)
+	if struck and g.sroll.safe():
+		g.sroll.missed()
+		return false               # rolling: it goes by (ship_roll.gd)
+	return struck
 
 ## Is any of ship s within r of p?
 func in_reach(s: Dictionary, p: Vector2, r: float) -> bool:

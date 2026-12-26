@@ -1386,7 +1386,7 @@ func trophies() -> Array:
 			out.append({"name": str(a.name), "desc": str(a.get("desc", "")), "tier": 0, "kind": "achievement"})
 	if g.get("giants") != null:
 		for h in g.giants.heads():
-			out.push_front({"name": str(h.name), "desc": g.giants.about(h), "tier": 3, "kind": "giant", "model": str(g.giants.KINDS[str(h.kind)].get("trophy", "vx_gb_worm_jaw"))})
+			out.push_front({"name": str(h.name), "desc": g.giants.about(h), "tier": 3, "kind": "giant", "model": str(g.giants.row(h).get("trophy", "vx_gb_worm_jaw"))})
 	var kills := int(g.pilot.st().get("kills", 0))
 	for m in [[10, 1], [50, 2], [200, 3]]:
 		if kills >= int(m[0]):

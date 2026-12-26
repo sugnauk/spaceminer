@@ -24,7 +24,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_hangar_staff, test_hangar_south]
+	return [test_plans, test_decks, test_trams, test_tram_solid, test_docks, test_cargo_lift, test_map, test_shop_signs, test_tube, test_tube_rides, test_tube_map, test_big_stores, test_hours, test_day, test_day_tube, test_day_den, test_circles, test_regulars, test_shopkeep, test_hangar_staff, test_hangar_south]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -591,6 +591,87 @@ func test_hours():
 		r.meet("x%d" % i)
 	ok(g.S.routines.met.size() == Routines.MOST and r.met("x5") == 0 and r.meet("x100") == 2, "who you met is remembered, the oldest forgotten")
 	g.S.routines = r.store_default()
+
+## Shopkeepers notice you: a greeting, a sale by its size, goods you look at,
+## no sale, regulars, the wanted (stations/shopkeep.gd).
+func test_shopkeep():
+	_at_hour(12.0)
+	var room = _enter("free_port")
+	var sk = room.shopkeep
+	var k: Dictionary = _shop_of(room, "guns").k
+	var run := func(sec: float) -> Array:
+		var l: Array = []
+		for i in range(int(sec * 20.0)):
+			sk.step(0.05, [k])
+			if l.is_empty() or l[-1] != k.state:
+				l.append(k.state)
+		return l
+	var away: Vector2 = k.p + Vector2(900, 0)
+	var at: Vector2 = (k.room as Rect2).get_center()
+	var was_wanted = g.S.law.wanted.duplicate()
+	g.S.law.wanted.clear()
+	room.near = null
+	room.player.p = away
+	run.call(3.0)
+	room.player.p = at
+	ok(run.call(3.0) == ["wave", "idle"], "a keeper waves when you come in")
+	sk.manner = "salute"
+	ok(sk.hello(k) == ["salute", "wave"], "with a salute in the Concord")
+	sk.manner = ""
+	for q in [[50.0, "nod"], [900.0, "clap"], [9000.0, "pump"], [90000.0, "cheer"]]:
+		sk.sold(k.zone, q[0], [k])
+		ok(k.state == q[1], "a sale of %d: %s" % [int(q[0]), k.state])
+	ok(run.call(9.0)[-1] == "idle", "and calms down")
+	sk.refused(k.zone, [k])
+	ok(k.state == "shrug", "a shrug when you can't pay")
+	run.call(3.0)
+	var goods: Array = room.displays.filter(func(d): return d.zone == k.zone)
+	room.near = goods[0]
+	ok(run.call(5.0) == ["point", "lean"], "points at what you look at, then leans and watches")
+	room.near = null
+	room.player.p = away
+	ok(run.call(2.0)[0] == "wave", "waves a customer off")
+	room.player.p = at
+	run.call(9.0)
+	room.player.p = away
+	ok(run.call(0.5) == ["sigh"], "sighs when you leave with nothing")
+	run.call(3.0)
+	# a menu: seen by the credits
+	room.player.p = at
+	run.call(3.0)
+	var had := float(g.S.credits)
+	g.S.credits = 50000.0
+	var menu := Control.new()
+	room.modal = menu
+	run.call(0.1)
+	g.S.credits = 41000.0
+	ok(run.call(0.2) == ["pump"], "sees what you buy in a menu")
+	run.call(9.0)
+	room.modal = null
+	menu.free()
+	ok(run.call(0.2) == ["pump"], "and shows it again as the menu closes")
+	g.S.credits = had
+	# regulars, and the wanted
+	run.call(9.0)
+	for i in range(sk.REGULAR):
+		g.routines.meet(sk._id(k))
+	ok(sk.hello(k) == ["open", "wave"], "a regular gets open arms")
+	room.player.p = away
+	run.call(3.0)
+	g.S.law.wanted[str(g.law.here())] = 3
+	room.player.p = at
+	ok(run.call(1.0) == ["idle"] and k.scared, "no wave for the wanted")
+	g.S.law.wanted = was_wanted
+	# every pose has its model
+	var Folk := preload("res://src/onfoot/folk.gd")
+	var none: Array = []
+	for job in Folk.KEEPERS.values() + ["vendor"]:
+		for a in Folk.STAND_IN.keys():
+			var own: bool = not a.left(-1) in Folk.WORKED
+			if own or a.left(-1) == str(Folk.CRAFTS.get(job, "")) or job == "armourer" and a.left(-1) == "polish":
+				if not FileAccess.file_exists("res://assets/voxel/vx_folk_%s_a_%s.json" % [job, a]):
+					none.append(job + " " + a)
+	ok(none.is_empty(), "every keeper has every pose, missing %s" % str(none.slice(0, 6)))
 
 ## A shop shuts and opens, two keepers change over, dock hands go for a drink:
 ## all of it on foot while you watch.

@@ -349,7 +349,10 @@ func _scan_world():
 	if g.get("fuel") != null and g.fuel.at_station():
 		discover("place_exchange")
 	var law := _s("law")
-	if (g.get("law") != null and g.law.in_prison()) or _n(law, "served") > 0 or _n(law, "escapes") > 0:
+	var been: Dictionary = law.get("been", {})
+	if been.has("clans"):
+		discover("place_deadweight")
+	if been.has("concord") or been.is_empty() and (_n(law, "served") > 0 or _n(law, "escapes") > 0):      # an old save only knew the one
 		discover("place_gravelock")
 
 func _scan_people():

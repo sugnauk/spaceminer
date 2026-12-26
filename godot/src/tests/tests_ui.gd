@@ -135,7 +135,7 @@ func test_dev_jumps():
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	for c in dm.Jump.CATS:
 		ok(dm.jump.list(str(c[0])).size() >= 3, "dev jumps: %s has a list" % c[1])
-	var trips := [["boss", "ivy", "derelict"], ["boss", "vesna", "surface"], ["boss", "warden", "warbase"], ["giant", "worm", "surface"], ["giant", "hill", "surface"],
+	var trips := [["boss", "ivy", "derelict"], ["boss", "vesna", "surface"], ["boss", "warden", "warbase"], ["giant", "worm", "surface"], ["giant", "hill", "surface"], ["giant", "ray:stone", "surface"], ["giant", "ray:spotted", "surface"],
 		["foot", "site:vault", "derelict"], ["foot", "land:hunt", "surface"], ["foot", "land:chase", "surface"], ["foot", "land:rooftop", "roofs"], ["foot", "land:settle", "surface"],
 		["run", "ivy:1", "derelict"], ["run", "dax:0", ""], ["run", "ivy:3", "derelict"], ["story", "dead_air:0", ""], ["story", "the_hunt:3", "surface"], ["story", "sixth_ship:%d" % g.story.steps("sixth_ship").size(), ""], ["story", "patient_light:%d" % g.story.steps("patient_light").size(), ""], ["story", "first_hands:%d" % g.story.steps("first_hands").size(), ""], ["event", "storm", ""]]
 	for x in trips:
@@ -212,6 +212,7 @@ func _gather():
 ## The card pages: their pictures are 3D slots on two stages, only what is in
 ## sight is read, and a page nobody touches is not drawn again and again.
 func test_page_stage():
+	g.S.bmarket = {"done": 3, "open": true}      # Street prices is shut until then
 	g.S.discovered["1"] = true          # an ore for the price cards
 	g.codex.discover("fac_concord", true)
 	g.codex.ui_cat = "factions"

@@ -229,5 +229,6 @@
    "sweep": 0.18
   }
  ],
- "bare": true
+ "bare": true,
+ "belly": true
 }

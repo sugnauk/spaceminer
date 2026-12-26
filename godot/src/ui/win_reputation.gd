@@ -160,7 +160,7 @@ func build_record(body: VBoxContainer):
 	var rp = g.reputation
 	body.add_child(ui.header("CRIMINAL RECORD"))
 	if lw.in_prison():
-		body.add_child(ui.lbl("Serving time in Gravelock: %d:%02d left." % [int(lw.sentence()) / 60, int(lw.sentence()) % 60], 8, ui.C_BAD))
+		body.add_child(ui.lbl("Serving time in %s: %d:%02d left." % [str(lw.house().name), int(lw.sentence()) / 60, int(lw.sentence()) % 60], 8, ui.C_BAD))
 		return
 	body.add_child(Law.sheet(g, maxf(360.0, ui.content_size().x - 26.0)))
 	if not Law.cases(g, body):
@@ -170,7 +170,7 @@ func build_record(body: VBoxContainer):
 	var lk: String = lw.pay_lock() if docked else "Dock at a lawful station (or visit its Security office) to pay"
 	acts.add_child(ui.btn("Pay fines and settle  %s CR" % g.fmt(lw.record_total()), func(): lw.pay_record(), lk != "", lk if lk != "" else "Clears every fine and every warrant below prison level.", 8))
 	var sl: String = lw.surrender_lock()
-	acts.add_child(ui.btn("Surrender", func(): lw.surrender(), sl != "", sl if sl != "" else "Give yourself up: Gravelock, with a quarter off the sentence.", 8))
+	acts.add_child(ui.btn("Surrender", func(): lw.surrender(), sl != "", sl if sl != "" else "Give yourself up: prison, with a quarter off the sentence.", 8))
 	body.add_child(acts)
 
 func build_log(body: VBoxContainer):

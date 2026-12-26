@@ -1,0 +1,20 @@
+{
+ "name": "vx_city_foodcart_bare",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 38,
+ "pad": 1,
+ "depth": 50,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.0,
+    10.5
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5,
+ "true_shade": true
+}

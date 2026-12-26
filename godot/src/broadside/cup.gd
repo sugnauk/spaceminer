@@ -7,13 +7,15 @@ extends RefCounted
 ## Told NOTICE ahead by the news, a call and the galaxy map, then LAST long. Once
 ## you have paid your way in it waits for you, however long you take.
 ##
-## The other matches of a round are decided when you have played yours, by how
+## The other matches of a round are decided when you have played yours: the one
+## you watched to the end (cup_deck.gd) went as you saw it, the rest go by how
 ## well the two play (chance()), from a number kept in the save. Everybody you
 ## beat lets you take one of three of their cards.
 ##
-## State: S.broadside.cup = {n, cur: {n, si, kind, deck, t0, t1, told, field:
+## State: S.broadside.cup = {n, cur: {n, si, kind, t0, t1, told, field:
 ## [ids, "you" one of them], rounds: [[who came through]...], champ, prize: a
-## ship id, seed, in: you paid, spoils: [{id, ed}] to choose from, from: whose},
+## ship id, seed, in: you paid, spoils: [{id, ed}] to choose from, from: whose,
+## seen: {round:player -> who won the match you watched}},
 ## won: {kind: times}, past: [systems], next: s of play time}.
 ## S.broadside.for_cup: the match under way is one of cup n (0: it isn't).
 
@@ -55,7 +57,7 @@ const DECOR := {
 	"cup_captains": {"name": "Captains' trophy", "model": "vx_cup_prow", "desc": "The Prow. Four wins in a row, the last against the champion. She points at the door."},
 }
 ## How well they play, as odds (docs/BROADSIDE.md: measured match by match).
-const SKILL := {"casual": 0.0, "regular": 0.94, "veteran": 1.65, "master": 2.4}
+const SKILL := {"casual": 0.0, "regular": 0.92, "veteran": 1.45, "master": 1.85}
 const SAY := {
 	"soon": "Tables are going up at {place}. {cup}, {wins} wins in a row takes it, and there's a {ship} on the winner's card. I've kept a seat empty, captain.",
 	"open": "Cards are out at {place}. {cup} has begun. Your seat is the empty one. They keep looking at it.",
@@ -183,10 +185,8 @@ func plan(k := "", si := -1, wait := NOTICE, seed_ := -1) -> bool:
 	r.seed = seed_ if seed_ >= 0 else hash([int(s.n), si, floori(now())])
 	var who := _mix((KINDS[k].who as Array).duplicate(), r).slice(0, int(KINDS[k].seats) - 1)
 	who.append(YOU)
-	var here := People.host(str(g.db.systems[si].key))
-	var deck := str(People.who(here).decks[r.randi() % 2]) if here != "" else "galactic"
-	s.cur = {"n": int(s.n), "si": si, "kind": k, "deck": deck, "t0": now() + wait, "t1": now() + wait + LAST, "told": 0, "field": _mix(who, r), "rounds": [],
-		"champ": CHAMPS[int(s.won.get(k, 0)) % CHAMPS.size()] if int(KINDS[k].wins) > _rounds(int(KINDS[k].seats)) else "", "prize": _prize(k, deck, r), "seed": r.randi() & 0x7ffffff, "in": false, "spoils": [], "from": ""}
+	s.cur = {"n": int(s.n), "si": si, "kind": k, "t0": now() + wait, "t1": now() + wait + LAST, "told": 0, "field": _mix(who, r), "rounds": [],
+		"champ": CHAMPS[int(s.won.get(k, 0)) % CHAMPS.size()] if int(KINDS[k].wins) > _rounds(int(KINDS[k].seats)) else "", "prize": _prize(k, r), "seed": r.randi() & 0x7ffffff, "in": false, "spoils": [], "from": ""}
 	s.past.append(si)
 	s.past = s.past.slice(maxi(0, s.past.size() - TURNS * 2))
 	return true
@@ -202,15 +202,13 @@ static func _mix(l: Array, r: RandomNumberGenerator) -> Array:
 static func _rounds(seats: int) -> int:
 	return roundi(log(seats) / log(2.0))
 
-## The ship on the winner's card: one you have no Champion of, from the cup's
-## deck when it can be.
-func _prize(k: String, deck: String, r: RandomNumberGenerator) -> String:
+## The ship on the winner's card: one you have no Champion of, if there is.
+func _prize(k: String, r: RandomNumberGenerator) -> String:
 	var rare := func(id): return KINDS[k].rare.has(table.album.rarity(Ships.card(id)))
-	for l in [Ships.deck(deck).filter(func(id): return rare.call(id) and not table.album.has(id, "cup")),
-			Ships.ids().filter(func(id): return rare.call(id) and not table.album.has(id, "cup")), Ships.ids().filter(rare)]:
+	for l in [Ships.ids().filter(func(id): return rare.call(id) and not table.album.has(id, "cup")), Ships.ids().filter(rare)]:
 		if not l.is_empty():
 			return str(l[r.randi() % l.size()])
-	return "skiff"
+	return "claymore"
 
 func step(dt: float):
 	tick -= dt
@@ -344,9 +342,24 @@ func played(w: int) -> int:
 		if last:
 			g.S.credits = float(g.S.credits) + int(kind().second)
 		return int(kind().second) if last else 0
-	c.spoils = table.album.spoils(who, float(kind().luck))
+	c.spoils = table.album.spoils(float(kind().luck))
 	c.from = who
 	return _won() if last else 0
+
+## A match of this round was played out before your eyes.
+func watched(a: String, b: String, won: String):
+	var l := round_(round_now())
+	var i := l.find(a)
+	if winner() == "" and i >= 0 and l.size() > 1 and l[i ^ 1] == b and seen(a) == "" and won in [a, b]:
+		if not cur().has("seen"):
+			cur().seen = {}
+		cur().seen["%d:%s" % [round_now(), l[i - i % 2]]] = won
+
+## Who came out of a's match this round, if it has been seen.
+func seen(a: String) -> String:
+	var l := round_(round_now())
+	var i := l.find(a)
+	return str(cur().get("seen", {}).get("%d:%s" % [round_now(), l[i - i % 2]], "")) if i >= 0 else ""
 
 func _round(you_won: bool):
 	var c := cur()
@@ -361,7 +374,7 @@ func _round(you_won: bool):
 		if a == YOU or b == YOU:
 			on.append(YOU if you_won else (b if a == YOU else a))
 		else:
-			on.append(a if u < chance(a, b) else b)
+			on.append(seen(a) if seen(a) != "" else (a if u < chance(a, b) else b))
 	c.rounds.append(on)
 
 ## The rest of it, once you are out.

@@ -8,5 +8,6 @@
  "name": "vx_wk_stiletto_fold_r",
  "w": 74,
  "h": 30,
- "depth": 9
+ "depth": 9,
+ "belly": true
 }
