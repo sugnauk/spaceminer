@@ -279,7 +279,7 @@ func swarm(v):
 			continue
 		var nm := "vx_an_bat_w%d" % (int(sc.t * 13.0 + float(b[0]) * 3.0) % 4)
 		if Lively.ready_now(v, nm):
-			v.put(nm, at, (_bat(b, sc.t + 0.1) - at).angle(), 0.8, Color(0, 0, 0, 1), sc.ground_lift(roost) + float(b[2]) + sin(sc.t * 2.1 + float(b[0]) * 5.0) * 9.0, at.y + float(b[2]) + 60.0)
+			v.put(nm, at, (_bat(b, sc.t + 0.1) - at).angle(), 0.62, Color(0, 0, 0, 1), sc.ground_lift(roost) + float(b[2]) + sin(sc.t * 2.1 + float(b[0]) * 5.0) * 9.0, at.y + float(b[2]) + 60.0)
 
 func _bat(b: Array, t: float) -> Vector2:
 	var u: float = t * float(b[3]) + float(b[0])
