@@ -64,6 +64,44 @@ static func _cutler(g) -> String:
 		return "%d ships blown to scrap, I hear. Do you know what that costs me? Next time, leave me something to cut." % int(g.S.stats.ships_destroyed)
 	return "That's a nice hull you came in on. Relax. I only take the ones people leave lying about."
 
+## A crew's ladder on its boss's page (careers/crew_work.gd): how far you are, the
+## job it is now and, for a big one, the way in. Vesna Crowe's page
+## (fence_desk.gd) shows it too, so it is given the panel.
+static func ladder(p):
+	var g = p.g
+	var cw = g.crewwork
+	var c: String = p.crew_key()
+	p.box.add_child(Kiosk.caps(g, "WORKING YOUR WAY UP", p.accent().lightened(0.35)))
+	var n := 0
+	for r in cw.rows(c):
+		n += 1
+		p.box.add_child(p.para("%d. %s%s" % [n, r[0], {"done": "  ·  done", "now": "", "later": ""}[r[1]]], {"done": Color("#8fe07a"), "now": Style.WHITE, "later": Style.DIM}[r[1]]))
+	if c == "evening_set":
+		return
+	var job: Dictionary = cw.job(c)
+	p.box.add_child(p.para(str(job.text), Style.TEXT))
+	var k := str(job.k)
+	if cw.BIG.has(k):
+		p.box.add_child(p.para(str(cw.BIG[k].desc), Style.WHITE))
+		if not cw.way.has(k):
+			cw.way[k] = str(cw.WAYS[k].keys()[0])
+		p.box.add_child(Kiosk.caps(g, "YOUR WAY IN", p.accent().lightened(0.35)))
+		for w in cw.WAYS[k]:
+			p.box.add_child(Kiosk.list_row(g, str(cw.WAYS[k][w].name), "", Style.DIM, p.accent(), cw.way[k] == w, func():
+				cw.way[k] = w
+				g.audio.play("tick", Vector2.ZERO)
+				p.rebuild()))
+		p.box.add_child(p.para(str(cw.WAYS[k][cw.way[k]].text), Style.TEXT))
+	var why: String = cw.lock(c)
+	p.action("Take it: %s" % str(job.name), func():
+		var no: String = cw.take(c, str(cw.way.get(k, "")))
+		if no != "":
+			g.notify(no, Style.BAD)
+			return
+		g.audio.play("collect", Vector2.ZERO)
+		g.notify("%s. The way is on your map" % str(job.name), cw.COL)
+		p.rebuild(), why != "", why)
+
 class Table extends "res://src/stations/char_panels.gd".Base:
 	const Desk := preload("res://src/stations/lair_desk.gd")
 	const Fence := preload("res://src/stations/fence_desk.gd")
@@ -88,6 +126,9 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 
 	func org() -> String:
 		return str(g.dens.DENS[id].org)
+
+	func crew_key() -> String:
+		return org()
 
 	func boss() -> String:
 		return str(g.dens.DENS[id].boss)
@@ -129,7 +170,8 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 
 	func _work():
 		box.add_child(para("She pushes a slip across the table. No names on it.", Style.TEXT))
-		_caps("WORK")
+		Desk.ladder(self)
+		_caps("OTHER WORK")
 		for o in g.dens.offers(id):
 			var lock: String = g.jobs.lock_text(o)
 			box.add_child(para("%s: %s." % [str(g.jobs.KIND_NAMES[o.kind]), str(o.text)], Style.WHITE))
@@ -161,6 +203,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 		var h = g.heists
 		if _big():
 			return
+		Desk.ladder(self)
 		var list: Array = h.offers()
 		box.add_child(para("He turns the model on the table until your side is the way in.", Style.TEXT))
 		if list.is_empty():

@@ -1,4 +1,4 @@
-extends "res://src/planets/after_hours.gd"
+extends "res://src/stations/inside_job.gd"
 ## Under the Perihelion: the staff floor, for the heist on the casino
 ## (careers/casino_heist.gd, scene mode "casinovault"). Everything the tables
 ## upstairs take comes down the chutes to the counting floor, and from there
@@ -8,9 +8,8 @@ extends "res://src/planets/after_hours.gd"
 ##                 hall, and the loading dock, in a crate. The first two come
 ##                 with the right to be in some rooms (WAYS), gun away, until
 ##                 you touch the vault
-##   the staff     clerks and cooks (Staff below): they run for an alarm panel
-##                 when they see somebody who shouldn't be there. Point a gun at
-##                 one and they put their hands up. Nobody can hurt them
+##   the staff     clerks and cooks (STAFF, inside_job.gd): they run for an alarm
+##                 panel, or put their hands up for a gun
 ##   the door      DOOR_T seconds at the wheel, half that with the box man
 ##   the bags      six tables, a bag off each; every bag slows you by HEAVY,
 ##                 and with LADEN or more you can't run
@@ -25,8 +24,6 @@ const BAG_T := 2.6
 const HEAVY := 0.07
 const LADEN := 3
 const SECURITY_T := 25.0         # s from the alarm to the first of them
-const HELD := 30.0               # s someone keeps their hands up after the gun is gone
-const STAFF_R := 170.0           # how far the staff see
 const DOOR_X := 29.0             # the middle of the round door, tiles
 const TABLES := [[-6.4, 2.9, "cash"], [-2.2, 2.9, "gold"], [2.2, 2.9, "gold"], [6.4, 2.9, "cash"], [-6.4, 6.3, "chips"], [6.4, 6.3, "chips"]]
 
@@ -49,50 +46,29 @@ const PASSES := {"front": ["The cashier's office", "The counting floor"], "servi
 const STAFF := [[0, 21.4, 20.2, "clerk", PI * 0.5, true], [0, 26.4, 20.2, "clerk", PI * 0.5, true], [0, 21.4, 24.0, "clerk", PI * 0.5, true], [0, 26.4, 24.0, "clerk", PI * 0.5, true], [0, 36.4, 19.0, "clerk", -PI * 0.5, false],
 	[3, 6.4, 18.0, "chef", -PI * 0.5, false], [3, 10.6, 22.4, "chef", PI * 0.5, false], [6, 50.6, 27.0, "clerk", PI * 0.5, true]]
 
-var staff: Array = []            # {p, face, who, sit, room, st: "work", "held" or "run", see, till, home}
 var bags := 0
 var opened := false              # the round door
-var touched := false             # you have been at it: no pass is good now
 var door_p := Vector2.ZERO
 var door_box := Rect2()
-var hand: Dictionary = {}        # the goal you are working on
 
 # -------------------------------------------------------------------- build
 
 func plan_of() -> Dictionary:
 	return PLAN
 
-func read_city():
-	super()
-	weather = "clear"
-
 func generate():
 	super()
-	public.clear()
-	for n in PASSES.get(way, []):
-		public[n] = true
 	pass_ok = way != "dock"
 	start_room = {"front": 6, "service": 3, "dock": 1}[way]
-	_staff()
+
+func passes_of() -> Dictionary:
+	return PASSES
+
+func staff_of() -> Array:
+	return STAFF
 
 func wall_kit() -> Array:
 	return ["vx_cav_wall", "vx_cav_wall_low", "vx_cav_top", 1]
-
-## No city, no roof and no street under it: this is inside a hull.
-func _below():
-	pass
-
-func _haze_mesh() -> Array:
-	return [PackedVector2Array(), PackedColorArray(), PackedInt32Array()]
-
-func hang(_q: Vector2i, _z: float, _f: String):
-	pass
-
-func _roof_gear():
-	pass
-
-func lay_edges(_neon_of: Callable):
-	pass
 
 func lay_floors(_kinds: Dictionary):
 	for q: Vector2i in tiles:
@@ -112,14 +88,6 @@ func _ways():
 	exit_p = shut_way.p
 	player.p = exit_p + Vector2(0, 26) if way != "dock" else Vector2(18.6, 38.4) * T
 	player.face = PI * 0.5
-
-## Where it stands is drawn, not dealt out: a piece with its middle at a tile.
-func fix(nm: String, x: float, y: float, sz := Vector2.ZERO, tall := true) -> Vector2:
-	var p := Vector2(x, y) * T
-	props.append([nm, p, 0.0, RUST_SLOT, 0.0, p.y + sz.y * 0.5 - 3.0])
-	if sz != Vector2.ZERO:
-		(solids if tall else covers).append(Rect2(p - sz * 0.5, sz))
-	return p
 
 func _furnish(i: int, what: String):
 	var r: Rect2i = rooms[i]
@@ -199,89 +167,20 @@ func _furnish(i: int, what: String):
 			lamps.append(Vector2(52.6, 26.0) * T)
 	lamps.append(room_centre(i))
 
-func _staff():
-	for s in STAFF:
-		var p := Vector2(s[1], s[2]) * T
-		staff.append({"p": p, "home": p, "face": float(s[4]), "base": float(s[4]), "who": Folk.make(str(s[3]), 60 + staff.size() * 7, 9 if s[3] == "clerk" else -1), "sit": bool(s[5]),
-			"room": int(s[0]), "st": "work", "see": 0.0, "till": 0.0, "walk": 0.0, "moving": false})
-
 # -------------------------------------------------------------- being there
 
 func passes() -> bool:
-	return not touched and bags == 0 and super()
+	return bags == 0 and super()
 
-## A corridor is open when both its ends are.
-func _by_public() -> bool:
-	var q := Vector2i(floori(player.p.x / T), floori(player.p.y / T))
-	for w in PLAN.ways:
-		if Rect2i(w[0], w[1], w[2], w[3]).has_point(q) and not (w[4] as Array).is_empty():
-			return (w[4] as Array).all(func(i): return public.has(str(PLAN.rooms[i][0])))
-	return false
+## The strongroom's own panel is no good to them while its door is shut.
+func shut_off(room: int) -> bool:
+	return room == goal_room and not opened
 
 func pace_mult() -> float:
 	return super() * (1.0 - HEAVY * bags)
 
 func want_sprint(raw: Vector2) -> bool:
 	return bags < LADEN and super(raw)
-
-func step_mission(dt: float):
-	super(dt)
-	if not dead and not leaving:
-		for s in staff:
-			_step_staff(s, dt)
-
-## They work, until they see someone who shouldn't be there.
-func _step_staff(s: Dictionary, dt: float):
-	s.moving = false
-	var d: Vector2 = player.p - (s.p as Vector2)
-	var l := d.length()
-	var here: bool = l < STAFF_R * 1.2 and los(s.p, player.p)
-	if here and bool(player.aim) and absf(angle_difference(aim.angle(), (-d).angle())) < 0.35 and str(s.st) != "held":
-		s.st = "held"
-		s.sit = false
-		g.audio.play("tick", Vector2.ZERO, -4.0)
-	match str(s.st):
-		"held":
-			if here and bool(player.aim):
-				s.till = t + HELD
-			s.face = turn(float(s.face), d.angle(), dt, 6.0)
-			if t > float(s.till):
-				s.st = "run"
-		"run":
-			_run_for_it(s, dt)
-		"work":
-			if alarm:
-				if l < STAFF_R:
-					s.st = "held"          # they keep out of a gunfight
-					s.sit = false
-					s.till = INF
-				return
-			var seen: bool = here and t > GRACE and not passes() and not Heists.has(mission, "inside") and l < STAFF_R and (l < 50.0 or absf(angle_difference(float(s.face), d.angle())) < 1.2)
-			s.see = clampf(float(s.see) + (dt / 1.3 if seen else -dt * 0.4), 0.0, 1.0)
-			if float(s.see) >= 1.0:
-				s.st = "run"
-				s.sit = false
-				g.audio.play("alert", Vector2.ZERO, -6.0)
-				g.notify("The %s has seen you and is running for the alarm. Point a gun at them and they'll stop" % ("cook" if str(s.who.job) == "chef" else "clerk"), Color("#ff6b4a"))
-
-func _run_for_it(s: Dictionary, dt: float):
-	if alarm:
-		s.st = "held"
-		s.till = INF
-		return
-	var best := Vector2.INF
-	if not sec.is_empty() and not bool(sec.looped):
-		for pn in sec.panels:
-			var to: Vector2 = SiteStealth._front(pn.p)
-			if (int(pn.room) != goal_room or opened) and to.distance_to(s.p) < best.distance_to(s.p):
-				best = to
-	if best == Vector2.INF:
-		s.st = "held"                      # no panel answers: they give up
-		s.till = INF
-		return
-	walk_path(s, best, 88.0, dt)
-	if (s.p as Vector2).distance_to(best) < 24.0:
-		SiteStealth.alarm(self, "clerk")
 
 func raise_alarm():
 	if alarm:
@@ -318,16 +217,6 @@ func _police():
 
 func work_t() -> float:
 	return BAG_T if str(hand.get("k", "")) == "bag" else DOOR_T * (0.5 if Heists.has(mission, "box") else 1.0)
-
-func work_on(dt: float):
-	for q in goals:
-		if q.get("on", false):
-			hand = q
-			touched = true
-	super(dt)
-	for q in goals:
-		if not q.get("on", false) and not q.done:
-			q.t = 0.0
 
 func _finish(q: Dictionary):
 	q.done = true
@@ -443,9 +332,7 @@ func draw_prize(v):
 		for i in range(2):
 			v.put("vx_cav_door_%s%d" % ["open_" if opened else "", i], door_p + Vector2((i - 0.5) * 60.0, 0), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, door_p.y - (12.0 if opened else 0.0))
 		v.add_light(door_p + Vector2(0, 20), 40.0, 150.0, Color(1.0, 0.8, 0.45), 0.9)
-	for s in staff:
-		if visible_at(s.p, 60.0):
-			_draw_staff(v, s)
+	draw_staff(v)
 	if bags > 0 and not dead:
 		carried(v, player, bags, 0.0)
 
@@ -454,16 +341,3 @@ static func carried(v, who: Dictionary, n: int, z: float):
 	for s in ([1.0, -1.0] if n > 1 else [1.0]):
 		var p: Vector2 = who.p + Vector2.from_angle(float(who.face) + 1.9 * s) * 10.0
 		v.put("vx_cav_bag", p, float(who.face), 0.75, Color(0, 0, 0, 1), z + 3.0, p.y)
-
-func _draw_staff(v, s: Dictionary):
-	var o: float = (s.p as Vector2).y + 0.1
-	match str(s.st):
-		"work":
-			if s.sit:
-				Folk.draw(v, s.who, s.p, float(s.face), 5.0, o, 0.0, false, "type%d" % (int(t * 3.0 + float(s.p.x)) % 2), "sit")
-			else:
-				Folk.draw(v, s.who, s.p, float(s.face), 0.0, o, 0.0, false, "work%d" % (int(t * 2.0 + float(s.p.x)) % 2))
-		"run":
-			Folk.draw(v, s.who, s.p, float(s.face), 0.0, o, float(s.walk), bool(s.moving))
-		_:
-			Folk.draw(v, s.who, s.p, float(s.face), 0.0, o, 0.0, false, "hup")

@@ -5,7 +5,8 @@ extends SceneTree
 ## counter at Slake's Kitchens), store_kitchens, store_split, store_liner (your
 ## pallets there), corner (a city dealer), talk (their panel), deal (a guard
 ## coming round during a hand-over). A capital's system number after a colon
-## picks the city: corner:4. room_kitchens, room_split, room_liner: the back rooms
+## picks the city: corner:4. room_kitchens, room_split, room_liner: the back rooms.
+## ladder_kitchens, ladder_split, ladder_liner: a boss's table, their big job next
 const HOLD := 50
 var game: Node
 var frame := 0
@@ -53,7 +54,7 @@ func _setup(k: String, n: int):
 		g.stores.section(g.entrances).seen[str(site.key)] = 1
 		g.sites.enter(str(site.key), 0, {})
 	else:
-		var id := k.trim_prefix("store_") if k.begins_with("store_") and k != "store_room" else k.trim_prefix("room_") if k.begins_with("room_") else "kitchens"
+		var id := k.trim_prefix("store_") if k.begins_with("store_") and k != "store_room" else k.trim_prefix("room_") if k.begins_with("room_") else k.trim_prefix("ladder_") if k.begins_with("ladder_") else "kitchens"
 		var m: Dictionary = g.dens.one(id)
 		g.S.current = int(m.wi)
 		var o: Dictionary = g.dens.dock_opts(id)
@@ -67,6 +68,9 @@ func _setup(k: String, n: int):
 			sc.set_meta("at", sc.at(0, q[0], q[1] + 1.3))
 		elif k.begins_with("store_"):
 			sc.set_meta("at", sc.store + Vector2(56, 52))
+		elif k.begins_with("ladder_"):
+			g.crewwork.st().step[g.crewwork.crew_of(id)] = 3
+			sc.open_modal(load("res://src/stations/lair_desk.gd").Table.new(g, sc))
 		else:
 			var f = load("res://src/stations/fence_desk.gd").new(g, sc)
 			sc.open_modal(f)

@@ -29,6 +29,7 @@ const FIRST := 3                 # break-ins brought home before he brings it up
 const AGAIN := 3600.0            # s of play before the vault is full again
 const RETRY := 900.0             # after one that went wrong
 const BAN := 2400.0              # s of play you are shut out, once they know you
+const ANOTHER := "The casino will pay for another as long as you're banned"
 const HEAD := 420.0              # s off the time a hunter needs to find you (ambush.gd HUNT_WAIT): they pay well
 const PRICE := 8.0               # what buys a hunter off, in minutes of flying pay
 const BAGS := 6

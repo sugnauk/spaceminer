@@ -107,6 +107,10 @@ func list(cat: String) -> Array:
 			out.append(["casino", "Casino: the Perihelion"])
 			for w in g.bigjob.WAYS:
 				out.append(["bigjob:" + w, "The heist on the casino: %s" % str(g.bigjob.WAYS[w].name).to_lower()])
+			for c in ["cinder_hand", "lantern"]:
+				var job: Dictionary = g.crewwork.LADDER[c].jobs[3]
+				for w in g.crewwork.WAYS[job.k]:
+					out.append(["%s:%s" % [job.k, w], "%s: %s" % [job.name, str(g.crewwork.WAYS[job.k][w].name).to_lower()]])
 			for id in g.yards.PLACES:
 				out.append(["line:" + id, "Old freight line: %s" % str(g.line.STATIONS[id].name)])
 			for id in g.dens.DENS:
@@ -442,6 +446,14 @@ func _place(key: String) -> bool:
 		"bigjob":                                # at the door downstairs, the job settled
 			g.bigjob.st().merge({"stage": "go", "found": g.bigjob.WAYS.keys(), "way": id, "crew": [], "tier": g.bigjob.tier()}, true)
 			return _place("casino")
+		"drug_vault", "burn_room":
+			g.ground.st().active = {}
+			var c := "cinder_hand" if kind == "drug_vault" else "lantern"
+			g.crewwork.st().step[c] = maxi(3, g.crewwork.step(c))
+			var m: Dictionary = g.crewwork.make(c, id)
+			g.ground.st().active = m
+			_travel(int(m.wi))
+			return g.ground.board()
 		"line":                                  # opens it, if it was still shut
 			if not g.line.open(id):
 				g.story.st().flags[g.line.STATIONS[id].flags[0]] = true

@@ -125,6 +125,8 @@ func log_key(o: Dictionary) -> String:
 func record(o: Dictionary, what: String):
 	if g.get("mlog") != null:
 		g.mlog.note(log_key(o), what)
+	if o.has("cw"):
+		g.crewwork.on_job(o, what)
 
 # ---------------------------------------------------------------- tiers
 
@@ -423,7 +425,7 @@ func make(o: Dictionary, reward: Dictionary, top: int) -> bool:
 		if fit.is_empty() and not o.has("step_of"):
 			return false
 		wi = int(fit[randi() % fit.size()]) if not fit.is_empty() else wi
-	tier = fit_tier(tier, wi)
+	tier = fit_tier(tier, wi) if not o.has("cw") else tier     # a crew's ladder sets its own
 	o.tier = tier
 	var tm: float = TIER_MULT[tier]
 	var cur := int(g.S.current)

@@ -21,12 +21,17 @@ func standing() -> String:
 	var at: String = g.btrade.boss_at()
 	return "" if at == "" else "%s: %s" % [g.orgs.name_of(g.btrade.boss_org(at)), g.orgs.rank_name(g.btrade.boss_org(at))]
 
+func crew_key() -> String:
+	return "lantern"
+
 func kiosk_tabs() -> Array:
 	var out := [["sell", "Sell"]]
 	if g.btrade.seller() != "":
 		out.append(["buy", "Buy"])
 	if g.btrade.boss_at() != "":
 		out.append(["lot", "The lot"])
+	if g.btrade.boss_at() == "rock":
+		out.append(["work", "Work"])
 	return out + [["prices", "Elsewhere"]]
 
 func kiosk_tab() -> String:
@@ -47,6 +52,9 @@ func rebuild():
 			_buy()
 		"lot":
 			lot(self)
+		"work":
+			box.add_child(para("Vesna Crowe doesn't look up from the ledger. The Lantern Syndicate has work for people who can keep quiet.", Style.TEXT))
+			load("res://src/stations/lair_desk.gd").ladder(self)
 		"prices":
 			box.add_child(para("Credits for the first unit. City dealers pay more for a few: Street prices in your Wristlink has them all.", Style.TEXT))
 			Board.markets(g, box, 380)

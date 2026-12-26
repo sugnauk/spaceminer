@@ -202,6 +202,7 @@ const GROUPS := {
 	"highs": "res://src/tests/tests_highs.gd",
 	"sraid": "res://src/tests/tests_raid_deck.gd",
 	"dens": "res://src/tests/tests_dens.gd",
+	"ladders": "res://src/tests/tests_ladders.gd",
 	"kith": "res://src/tests/tests_kith.gd",
 	"festivals": "res://src/tests/tests_festivals.gd",
 	"joint": "res://src/tests/tests_joint.gd",

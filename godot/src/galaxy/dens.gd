@@ -300,11 +300,12 @@ func offers(id: String) -> Array:
 		slips[id] = s
 	return s.list
 
-func job(id: String, kind: String) -> Dictionary:
+func job(id: String, kind: String, more := {}) -> Dictionary:
 	var c: Dictionary = g.S.contracts
 	var top := mini(int(g.S.unlocked), g.db.planets.size()) - 1
 	var tier := int(g.jobs.roll_tier())
 	var o := {"id": int(c.get("next", 1)), "faction": str(DENS[id].org), "kind": kind, "res": -1, "n": 0, "planet": -1, "sector": -1, "key": "", "tier": tier, "den": id}
+	o.merge(more, true)
 	c.next = int(o.id) + 1
 	var reward := {"credits": 0.0, "items": {}, "rep": (10.0 + top * 2.0) * (1.0 + 0.5 * tier)}
 	if not g.jobs.make(o, reward, top):
@@ -315,6 +316,13 @@ func job(id: String, kind: String) -> Dictionary:
 
 ## "" or why not.
 func take(id: String, o: Dictionary) -> String:
+	var why := sign_on(o)
+	if why == "":
+		(slips[id].list as Array).erase(o)
+	return why
+
+## A job of theirs onto your list, from the table or not. "" or why not.
+func sign_on(o: Dictionary) -> String:
 	if g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 		return "You already have %d space missions" % g.jobs.MAX_ACTIVE
 	var lock: String = g.jobs.lock_text(o)
@@ -324,7 +332,6 @@ func take(id: String, o: Dictionary) -> String:
 	if not g.economy.accept(int(o.id)):
 		g.S.contracts.offers.erase(o)
 		return "Not now"
-	(slips[id].list as Array).erase(o)
 	return ""
 
 ## The crew's fixer packs these at the same table (careers/smuggling.gd).
