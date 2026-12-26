@@ -304,7 +304,7 @@ bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
 int book_row(float corner, int m, bool atlas) {
 	if (!atlas || m < 192 || m >= LIQ0) return 0;
 	float a = corner * 255.0;
-	return a < 32.0 ? int(a + 0.5) * 2 : 0;
+	return a < 100.0 ? int(a + 0.5) * 2 : 0;
 }
 
 bool in_rect(ivec2 c, vec4 r) {
