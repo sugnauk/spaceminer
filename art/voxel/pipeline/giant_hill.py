@@ -14,6 +14,7 @@ angry. Coordinates are the body's own, in world voxels: +x its front, z up.
     neck, tail, tuft           lengths of neck and tail, and the tail's end
     head[_s], mask[_x], horn[_x], jaw    _s: eyes shut
     fin_0..1         the bone blades along the spine
+    plate[_x]        the great scutes on the spine, to be broken from up there
     boulder_0..1     stones grown into its back; it throws them
     crag_0..1[_c|_r] standing rocks out on the plain (_c cracked, _r rubble)
     turf_0..3, chip_0..2   what comes off it
@@ -676,6 +677,46 @@ def fin(k):
     return m
 
 
+def plate(torn):
+    """A great scute on the spine, bedded in the turf: a keel down its middle
+    that ends in a point behind, a ring a year, worn pale at the edge. Broken,
+    only its rim is left, round a hollow with sap in it. Turf line at z = 6."""
+    m = V.Model(56, 48, 26)
+    X, Y, Z = m._grid()
+    n = noise3(m.g.shape, 9, 151)
+    u = np.clip((X + 23) / 44.0, 0, 1)                                   # 0 at the point behind, 1 at its front edge
+    wide = 16.5 * np.minimum(1.0, 1.55 * u ** 0.85) * np.sqrt(np.clip(1 - np.clip((u - 0.80) / 0.20, 0, 1) ** 3 * 0.55, 0, 1)) + 0.9 * np.sin(X * 0.9)
+    d = np.maximum(np.abs(Y) / np.maximum(wide, 0.01), 0)                 # 0 on the keel, 1 at the edge
+    keel = np.exp(-(Y / (2.6 + 0.05 * np.abs(X))) ** 2)
+    fall = np.clip((19 - X) / 38.0, 0, 1)                                # it climbs towards its point
+    top = 7.0 + 5.5 * np.sqrt(np.clip(1 - d ** 2.4, 0, 1)) + (2.0 + 5.0 * fall) * keel + 0.8 * (n - 0.5)
+    on = np.broadcast_to((d < 1) & (X > -23) & (X < 21), m.g.shape) & (Z < top) & (Z >= 0)
+    r = np.sqrt(((X + 8) / 32.0) ** 2 + (Y / 18.5) ** 2) + 0.05 * (n - 0.5)     # rings from the point
+    skin_ = on & (Z > top - 2.2)
+    m.fill(on, HIDE)
+    m.fill(skin_, PLATE)
+    m.fill(skin_ & (np.sin(r * 30) > 0.5), HIDE2)
+    m.fill(skin_ & np.broadcast_to((d > 0.86) & (n > 0.34), on.shape), BONE)
+    m.fill(skin_ & np.broadcast_to(keel > 0.72, on.shape), BONE)
+    m.fill(skin_ & np.broadcast_to((keel > 0.45) & (keel < 0.62), on.shape), RIM)
+    if torn:
+        jag = np.sqrt((X / 17.0) ** 2 + (Y / 13.0) ** 2) + (noise3(m.g.shape, 6, 153)[:, :, :1] - 0.5) * 0.55
+        hole = np.broadcast_to(jag < 0.92, on.shape)
+        bowl = 3.0 + 4.0 * np.clip(jag, 0, 1) ** 2
+        m.fill(on & hole & (Z > bowl), 0)
+        raw = on & hole & (Z > bowl - 2.4) & (Z <= bowl)
+        m.fill(raw, SKIN)
+        m.fill(raw & (noise3(m.g.shape, 5, 154) > 0.6), GUM)
+        veins(m, raw, 155, 2.6, 9)
+        m.fill(on & np.broadcast_to((jag >= 0.92) & (jag < 1.02), on.shape) & (m.g > 0), BONE)
+    rg = np.random.default_rng(156)
+    for _ in range(64):                                                  # grass up against it
+        a = rg.uniform(0, 2 * math.pi)
+        x, y = 1 + 21.5 * math.cos(a), 16.5 * math.sin(a) * (0.75 + 0.25 * math.cos(a))
+        m.bar((x, y, 2), (x + rg.uniform(-2, 2), y + rg.uniform(-1, 1), rg.uniform(7, 11)), 1.0, (G1, G2, G3, TIP)[rg.integers(4)], r2=0.4)
+    return m
+
+
 # --------------------------------------------------------------------- stones
 
 
@@ -991,6 +1032,7 @@ def green(m):
     return m
 
 
+PARTS.update({"plate": lambda: plate(False), "plate_x": lambda: plate(True)})
 PARTS.update({"tree": lambda: green(flora.acacia()), "bush": lambda: green(nature.bush(0)), "bush_v2": lambda: green(nature.bush(1))})
 PARTS.update({"knoll_%d" % k: (lambda k=k: bank(k, False)) for k in range(3)})
 PARTS.update({"chip_%d" % k: (lambda k=k: chip(k)) for k in range(3)})

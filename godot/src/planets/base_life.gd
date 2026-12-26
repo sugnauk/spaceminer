@@ -23,18 +23,11 @@ const Blasts := preload("res://src/art/blasts.gd")
 const Big := preload("res://src/planets/big_gen.gd")
 const Daylight := preload("res://src/planets/daylight.gd")
 const POOLS := {"night": 4.0, "dawn": 0.7, "dusk": 0.6}      # how much the lamps show on the ground
-const WAIL := 32.0
-const RUN_R := 620.0             # they run for the siren from this far
-const CRANK := 1.2
 const CUT_T := 2.4
-const FIX_T := 3.0
-const SCARE := 340.0             # a fight this near is a worker's business
 const EXTRA := 3                 # off duty, over and above the garrison
 const HERD := 6
 const LOOK_T := 5.0
 const RED := Color(1.0, 0.18, 0.12)
-const PLEAS := ["Don't shoot! I only dig!", "Please, I'm not one of them!", "They make us work here!"]
-const TEMPER := ["run", "hide", "beg", "hide", "run"]
 
 var j                            # base_assault.gd
 var h                            # the hub (field_jobs.gd)
@@ -42,18 +35,12 @@ var f: Dictionary
 var hour := "dusk"
 var things: Array = []           # standing about: [model, p, face, scale, lift, order]
 var fire := Vector2.INF
-var siren := {}                  # {p, cut, wail, runner, crank}
-var breaker := {}                # {p, off, fixer, fix}
-var workers: Array = []
-var asked := 0
-var lost := 0                    # got out
 var indoors := 0                 # sitting out a storm
 var doused: Array = []
 var look_p := Vector2.INF
 var look_t := 0.0
 var herd: Array = []
 var was_war := false
-var beep := 0.0
 
 func _init(job, seed_: int):
 	super(job.s, seed_)
@@ -249,17 +236,8 @@ func step(dt: float):
 	for a in workers:
 		_worker(a, war, dt)
 
-func first(e: Dictionary, dt: float) -> bool:
-	if super(e, dt):
-		return true
-	if not siren.is_empty() and siren.runner != null and is_same(e, siren.runner) and str(e.state) == "fight" and float(e.get("stagger", 0.0)) <= 0.0:
-		return _run_for_it(e, dt)
-	return false
-
 func idle(e: Dictionary, sp: float, dt: float) -> bool:
-	if not breaker.is_empty() and breaker.fixer != null and is_same(e, breaker.fixer):
-		return _see_about_it(e, sp, dt)
-	if look_t > 0.0 and not e.has("life") and e.p.distance_to(look_p) < 420.0:
+	if look_t > 0.0 and not e.has("life") and not is_same(e, breaker.get("fixer")) and e.p.distance_to(look_p) < 420.0:
 		e.moving = false             # what frightened them?
 		e.face = s.turn(float(e.face), (look_p - e.p).angle(), dt, 5.0)
 		return true
@@ -275,53 +253,6 @@ func _startled(dt: float):
 			return
 
 # ------------------------------------------------------------------- siren
-
-func wailing() -> bool:
-	return not siren.is_empty() and float(siren.wail) > 0.0
-
-func _siren(war: bool, dt: float):
-	if siren.is_empty() or bool(siren.cut):
-		return
-	if wailing():
-		siren.wail = float(siren.wail) - dt
-		beep -= dt
-		if beep <= 0.0:
-			beep = 2.4
-			s.feel.sound("hangar_klaxon", s.feel.far_db(siren.p, -7.0))
-		if float(siren.wail) <= 0.0:
-			g.notify("The siren runs down. The posts are open again", Color("#a7e2d6"))
-		return
-	var r = siren.runner
-	if r != null and (bool(r.dead) or str(r.state) != "fight"):
-		siren.runner = null
-		siren.crank = 0.0
-	if siren.runner == null and war and not siren.has("done") and str(j.stage) == "in":
-		var best := RUN_R
-		for e in s.enemies:
-			if not e.dead and str(e.state) == "fight" and str(e.role) == "" and not e.has("dog") and not e.has("life") and not e.boss and e.p.distance_to(siren.p) < best:
-				best = e.p.distance_to(siren.p)
-				siren.runner = e
-		if siren.runner != null and not siren.has("told"):
-			siren.told = true
-			say(siren.runner, "The siren! I'll get it!")
-			g.notify("One of them is running for the siren: stop them", Color("#ff8a4a"))
-
-func _run_for_it(e: Dictionary, dt: float) -> bool:
-	e.moving = false
-	if e.p.distance_to(siren.p) > 25.0:
-		s.walk_path(e, siren.p + Vector2(0, 14), float(e.speed) * 1.15, dt)
-		siren.stuck = float(siren.get("stuck", 0.0)) + (0.0 if e.moving else dt)
-		if float(siren.stuck) > 3.0:
-			siren.done = true
-			siren.runner = null
-		return true
-	e.face = s.turn(float(e.face), (siren.p - e.p).angle(), dt)
-	siren.crank = float(siren.crank) + dt
-	if float(siren.crank) >= CRANK:
-		siren.runner = null
-		siren.done = true
-		wail()
-	return true
 
 func wail():
 	siren.wail = WAIL
@@ -341,14 +272,6 @@ func wail():
 	for i in range(indoors):
 		h.attacker(f.c + Vector2(-206 + 34 * i, -92), s.player.p, "")
 	indoors = 0
-
-func _cut():
-	siren.cut = true
-	siren.wail = 0.0
-	siren.runner = null
-	s.sparks.append({"p": siren.p, "t": 0.5, "col": Color(1.0, 0.85, 0.5)})
-	g.audio.play("break", Vector2.ZERO, -6.0)
-	g.notify("The siren is cut", h.GOOD)
 
 func locked() -> bool:
 	return wailing()
@@ -390,93 +313,20 @@ func _pools():
 		s.vox.material.set_shader_parameter("amb_col", (s.look.amb_col as Color) * 1.9)
 		s.vox.material.set_shader_parameter("fill_col", (s.look.fill_col as Color) * 1.5)
 
-func _breaker(dt: float):
-	if breaker.is_empty() or not bool(breaker.off):
-		return
-	var x = breaker.fixer
-	if x != null and (bool(x.dead) or str(x.state) != "patrol"):
-		breaker.fixer = null
-		breaker.wait = 14.0
-	breaker.wait = float(breaker.get("wait", 5.0)) - dt
-	if breaker.fixer == null and float(breaker.wait) <= 0.0:
-		breaker.wait = 6.0
-		var best := INF
-		for e in s.enemies:
-			if not e.dead and str(e.state) == "patrol" and str(e.role) == "" and not e.has("dog") and doing(e) != "sleep" and j.inside(e.p) and e.p.distance_to(breaker.p) < best:
-				best = e.p.distance_to(breaker.p)
-				breaker.fixer = e
-		if breaker.fixer != null:
-			leave(breaker.fixer)
-			say(breaker.fixer, "The lights again? I'll go.")
-
-func _see_about_it(e: Dictionary, sp: float, dt: float) -> bool:
-	e.moving = false
-	if e.p.distance_to(breaker.p) > 24.0:
-		s.walk_path(e, breaker.p + Vector2(16, 0), sp * 0.6, dt)
-		return true
-	e.face = s.turn(float(e.face), (breaker.p - e.p).angle(), dt)
-	breaker.fix = float(breaker.fix) + dt
-	if float(breaker.fix) >= FIX_T:
-		breaker.fixer = null
-		breaker.wait = 5.0
-		douse(false)
-	return true
-
 # ------------------------------------------------------------------ workers
 
-func _worker(a: Dictionary, war: bool, dt: float):
-	if a.has("gone"):
-		return
-	a.moving = false
-	match str(a.mood):
-		"":
-			if war and (a.p as Vector2).distance_to(s.player.p) < SCARE:
-				_panic(a)
-			else:
-				_toil(a, dt)
-		"run":
-			_flee(a, dt)
-		"hide":
-			if not h.walk(a, a.hole, 96.0, dt):
-				return
-			a.kneel = true
-			a.moving = false
-			h.face_to(a, s.player.p, dt)
-			_calm(a, war, dt)
-		"beg":
-			a.kneel = true
-			h.face_to(a, s.player.p, dt)
-			_calm(a, war, dt)
-		"siren", "lights", "gun":
-			_help(a, dt)
+func within(p: Vector2) -> bool:
+	return j.inside(p)
 
-func _panic(a: Dictionary):
-	a.arms = ""
-	a.case = false
-	a.mood = a.temper
-	a.quiet = 0.0
-	if str(a.mood) == "hide":
-		a.hole = _behind(a.p)
-	h.g.notify("One of the workers: \"%s\"" % PLEAS[workers.find(a) % PLEAS.size()], h.TEAL)
+func can_run() -> bool:
+	return str(j.stage) == "in"
 
-## The far side of something solid from you.
-func _behind(p: Vector2) -> Vector2:
-	var best := p
-	var bd := 260.0
-	for r: Rect2 in s.covers:
-		var mid := r.get_center()
-		if mid.distance_to(p) < bd and mid.distance_to(s.player.p) > 90.0:
-			var q: Vector2 = mid + (mid - s.player.p).normalized() * (r.size.length() * 0.5 + 11.0)
-			if s.floor_at(q) and not s.blocked(q, 7.0):
-				bd = mid.distance_to(p)
-				best = q
-	return best
+func go(a: Dictionary, to: Vector2, sp: float, dt: float) -> bool:
+	return h.walk(a, to, sp, dt)
 
-func _calm(a: Dictionary, war: bool, dt: float):
-	a.quiet = 0.0 if war else float(a.get("quiet", 0.0)) + dt
-	if float(a.quiet) > 9.0:
-		a.kneel = false
-		a.mood = ""
+func face_to(a: Dictionary, p: Vector2, dt: float):
+	h.face_to(a, p, dt)
+
 
 ## Out by the hole in the wall, and away down the cliff.
 func _flee(a: Dictionary, dt: float):

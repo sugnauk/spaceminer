@@ -28,7 +28,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_orders, test_worm_dodges, test_worm_openings, test_worm_tail, test_worm_again, test_worm_swallow, test_giant_tries, test_giant_end,
-		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_end,
+		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_climb, test_hill_thrown, test_hill_split, test_hill_over, test_hill_end,
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
 		test_stone_ray, test_stone_dodges, test_stone_sting, test_stone_end, test_spotted_ray, test_spotted_end,
@@ -1173,6 +1173,7 @@ func test_hill_soft():
 	ok(w.broken("horns") and w.pieces().filter(func(x): return x.gone).size() == 2, "horns break off too")
 	# hurt enough it splits
 	w._to("prowl")
+	w.told["knelt"] = true                             # you have had your chance to climb (test_hill_split)
 	w.hp = w.top * (w.TURN - 0.02)
 	_run(q, 0.1)
 	ok(w.changed and w.st == "burst", "hurt, its shell splits")
@@ -1206,6 +1207,140 @@ func test_hill_soft():
 	w.gulp = 0.01
 	_run(q, 0.1)
 	ok(hp0 - w.hp >= w.top * 0.05 - 1.0 and w.reel > 0.0, "a grenade in its mouth: the best thing you can do")
+	_leave()
+
+## Down on its knees, and you up on its back.
+func _hill_up(changed := false) -> Array:
+	var q := _hill(Vector2(0, 150))
+	var w = q[2]
+	if changed:
+		w.split_open()
+	w._open("kneel")
+	_run(q, 1.2)
+	q[0].player.p = w.ride.leg_near(q[0].player.p)
+	q[1].near()
+	q[1].use(q[0].near)
+	_run(q, 3.0, func(): return w.ride.on() and w.ride.act_ == "calm")
+	return q
+
+func test_hill_climb():
+	var q := _hill(Vector2(0, 150))
+	var w = q[2]
+	q[0].player.p = w.ride.leg_near(q[0].player.p)
+	ok(not w.ride.can() and not q[1].near(), "you can't climb it while it stands")
+	for k in ["wind", "kneel"]:
+		w._open(k)
+		_run(q, 1.2)
+		ok(w.ride.can(), "%s: it is low enough to climb" % k)
+	w._crash(w.p, 1.0, 0.0)
+	_run(q, 0.6)
+	ok(w.ride.can(), "and so when it has run into rock")
+	q = _hill_up()
+	w = q[2]
+	var sc = q[0]
+	ok(w.ride.on() and w.lift > 35.0 and sc.ground_lift(sc.player.p) > 130.0, "it gets up with you on its back (%d up)" % int(sc.ground_lift(sc.player.p)))
+	ok(not w.trees.has(true), "and its trees go")
+	var at: Vector2 = w.ride.seat
+	var was: Vector2 = w.p
+	var yaw: float = w.yaw
+	_run(q, 1.2, func(): return w.ride.act_ != "calm")
+	ok((w.p.distance_to(was) > 8.0 or absf(w.yaw - yaw) > 0.05) and w.ride.seat.distance_to(at) < 3.0, "where it goes, you go")
+	sc.player.p += Vector2(400, 0).rotated(w.yaw)
+	_run(q, STEP)
+	ok(w.ride.on() and w.ride.edge() <= 1.01, "you don't walk off its edge by accident")
+	ok(w.spots.size() == 3 and w.ride.glow(0) > 0.3 and w.brain.glow("brow") > 0.3, "what can be broken up there glows")
+	var life := _life()
+	w.brain.land("x", func(_x): return true, 100.0, w.p)
+	ok(_life() == life, "nothing down there reaches you")
+	q[1].use({"beast": "leap"})
+	_run(q, 1.0)
+	ok(not w.ride.going() and sc.ground_lift(sc.player.p) - q[1].ground(sc.player.p) < 25.0 and not sc.blocked(sc.player.p, 5.0) and _life() == life, "you can jump off, and it costs nothing")
+	ok(w.st in ["prowl", "close"], "and the fight goes on (%s)" % w.st)
+	_leave()
+
+func test_hill_thrown():
+	# a shake: rolled through, taken by the spine, taken by the edge
+	for x in [["roll", 40.0, true], ["spine", 3.0, true], ["edge", 60.0, false]]:
+		var q := _hill_up()
+		var w = q[2]
+		w.ride.seat = Vector2(0, x[1])
+		q[0].player.p = Vector2(w.ride.spot(w.ride.seat).x, w.ride.spot(w.ride.seat).y)
+		w.ride.glue = q[0].player.p
+		w.ride.do("shake")
+		var life := _life()
+		var hurt := [-1.0]
+		_run(q, 2.6, func():
+			if x[0] == "roll":
+				q[0].player.roll = 0.2
+			if hurt[0] < 0.0 and _life() < life:
+				hurt[0] = w.ride.at
+			return false)
+		ok(w.ride.on() == x[2], "shake, %s: %s" % [x[0], "you stay on" if x[2] else "you are thrown off"])
+		ok((_life() == life) == (x[0] == "roll") and (hurt[0] < 0.0 or hurt[0] >= w.ride.FLAT_T - 0.05), "and it hurts only who didn't roll, after its warning")
+	# hanging over: you slide, or walk uphill
+	var q := _hill_up()
+	var w = q[2]
+	w.ride.do("lean")
+	_run(q, w.ride.DIP_T - 0.1)
+	var y: float = w.ride.seat.y
+	ok(signf(w.roll) == -w.ride.side, "it dips the other way first")
+	_run(q, 0.8)
+	ok((w.ride.seat.y - y) * w.ride.side > 15.0 or not w.ride.on(), "then you slide towards its low side")
+	_leave()
+
+func test_hill_split():
+	var q := _hill_up()
+	var w = q[2]
+	for i in range(3):
+		ok(w.ride.whole() == 3 - i and not w.changed, "scute %d still holds" % i)
+		w._strike("plate%d" % i, w.top)
+		w.hp = w.top * 0.9
+	ok(w.changed and w.ride.act_ == "crack" and w.broken("shell") and w.ride.on(), "break all three and the shell splits, with you still up there")
+	_run(q, 2.0)
+	ok(w.spots.all(func(x): return x[1] == "spine") and w.brain.glow("spine") > 0.3, "and what is under it glows")
+	w.ride.do("spit")
+	_run(q, 2.0, func(): return not w.ride.blobs.is_empty())
+	var life := _life()
+	_run(q, 1.3, func(): return not w.ride.pools.is_empty())
+	ok(not w.ride.pools.is_empty() and _life() < life, "it spits sap, and that comes down on you if you stand still")
+	# hurt enough without a climb, it goes to its knees first, then splits by itself
+	q = _hill()
+	w = q[2]
+	w.hp = w.top * (w.TURN - 0.02)
+	_run(q, 0.1)
+	ok(w.st == "kneel" and not w.changed, "hurt, it goes down and gives you a chance to climb")
+	_run(q, 9.0, func(): return w.changed)
+	ok(w.changed and w.ride.whole() == 0 and not w.broken("shell"), "leave it, and it splits all the same")
+	_leave()
+
+func test_hill_over():
+	for stay in [false, true]:
+		var q := _hill_up(true)
+		var w = q[2]
+		w._strike("spine", w.top)
+		w.hp = w.top * 0.9
+		ok(w.brain.gone("spine") and w.brain.due(), "what is under the shell can be broken")
+		_run(q, 4.0, func(): return w.ride.act_ == "tip" and w.ride.at > 0.8)
+		var life := _life()
+		if not stay:
+			ok(q[1].near() and str(q[0].near.get("beast", "")) == "leap", "it rears, and you can jump")
+			q[1].use(q[0].near)
+		_run(q, 5.0, func(): return w.lies)
+		_run(q, 0.3)
+		ok(w.lies and w.tumble == 1.0 and not w.ride.going(), "it lies on its back")
+		ok((_life() < life) == stay and not q[0].dead, "which hurts if you stayed" if stay else "and you are clear of it")
+		ok(w.brain.down and w.wane > 4.0 and w.soft("belly") >= w.brain.STAG_K and w.soft("horns") >= w.brain.STAG_K, "every shot counts for the most now")
+		_run(q, 9.0, func(): return w.st == "prowl")
+		ok(w.st == "prowl" and w.tumble == 0.0 and w.lift > 20.0, "then it gets up again")
+	# at its wall there is no climbing it, and its throat glows
+	var q := _hill_order(["roar"])
+	var w = q[2]
+	_run(q, 0.1)
+	ok(w.brain.left() == ["throat"] and not w.ride.can(), "by its wall its throat is what to shoot")
+	w._strike("throat", w.top * 0.07)
+	w._to("last")
+	_run(q, 0.2)
+	ok(w.st == "kneel" and w.brain.down, "and that brings it down once more")
 	_leave()
 
 func test_hill_end():

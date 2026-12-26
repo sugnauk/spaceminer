@@ -7,8 +7,8 @@ extends SceneTree
 ## swallow, death, dead, snaps, breach_late, arch, plough, slam, slam_late,
 ## sweep, sweep_back, strike_late, tail_late, gasp, roar. For the Hillback put hill: in front: hill:signs, bait,
 ## crag, camp, map, sleep, wake, walk, charge, charge_late, crash, wall, stamp,
-## stamp_late, tread, hook, hook_back, whip, rake, shake, drop, sap, burst, wind,
-## stuck, pant, run, last, roar, gulp, death, dead. For the Ice kraken
+## stamp_late, tread, hook, hook_back, whip, rake, stones, drop, sap, burst, wind,
+## stuck, pant, kneel, ride, shake, lean, split, spit, tip, over, run, last, roar, gulp, death, dead. For the Ice kraken
 ## put kraken: in front: kraken:signs, sign1, sign2, bait, camp, map, lurk, wake,
 ## slam, floe, burst, slam_late, cross, sweep, sweep_back, throw, pound, spent,
 ## cut, surface, ram, ram_late, crash, leap, cage, spit, frost, snap, snap_late,
@@ -34,6 +34,7 @@ extends SceneTree
 
 const G := preload("res://src/planets/giants/giants.gd")
 const Limbs := preload("res://src/art/limbs.gd")
+const RIDES := ["ride", "shake", "lean", "split", "spit", "tip", "over"]
 var game: Node
 var frame := 0
 var out := "/tmp/giant.png"
@@ -270,16 +271,44 @@ func _setup_hill(h):
 			w.yaw = -1.35
 			w._plant()
 			w._paw(spot)
-		"stamp", "stamp_late", "tread", "hook", "hook_back", "whip", "rake", "shake", "drop", "sap", "charge_late":
+		"stamp", "stamp_late", "tread", "hook", "hook_back", "whip", "rake", "stones", "drop", "sap", "charge_late":
 			w.changed = what in ["drop", "sap", "charge_late"]
 			spot = w.p + (Vector2(330, 150) if what in ["rake", "drop", "sap", "charge_late"] else Vector2(240, 120))
 			room.player.p = spot
-			w.brain.seq = ["hook", "hook_back"] if what == "hook_back" else [what]
+			w.brain.seq = ["hook", "hook_back"] if what == "hook_back" else ["shake"] if what == "stones" else [what]
 			w.brain.ending = "stuck" if what == "rake" else "pant" if w.changed else "wind"
 			w._next()
 		"burst":
 			w._burst()
-		"pant", "wind", "stuck":
+		"ride", "shake", "lean", "split", "spit", "tip", "over":      # up on its back (hill_ride.gd)
+			w.yaw = 0.5
+			w._plant()
+			if what in ["spit", "tip", "over"]:
+				w.split_open()
+			w._open("kneel")
+			w.lift = 8.0
+			w.t = 0.5
+			room.player.p = w.ride.legs()[0]
+			w._pose()
+			w.use("climb")
+			if what == "ride":
+				return
+			w.ride.lose_trees()
+			w.ride.mode = "on"
+			w.lift = w.Body.STAND
+			w._pose()
+			w.ride.seat = Vector2(-18, 24)
+			var a: Vector3 = w.ride.spot(w.ride.seat)
+			room.player.p = Vector2(a.x, a.y)
+			w.ride.glue = room.player.p
+			w.ride.way = w.yaw
+			if what == "split":
+				for i in range(3):
+					w.ride.hurt(i, w.top)
+			else:
+				w.ride.do("tip" if what == "over" else what)
+			return
+		"pant", "wind", "stuck", "kneel":
 			w.changed = what == "pant"
 			w._open(what)
 		"run":
@@ -707,11 +736,15 @@ func _process(dt: float) -> bool:
 		OS.kill(OS.get_process_id())       # it never got going: see the log
 		return true
 	game.controls.device = "pad"
-	if not (kind == "worm" and not w.swallow.is_empty() or kind in ["stilt", "crab"] and w.holds()):
+	if not (kind == "worm" and not w.swallow.is_empty() or kind in ["stilt", "crab"] and w.holds() or kind == "hill" and what in RIDES):
 		room.player.p = spot
 	if kind == "stilt" and what == "leg" and f == 40:
 		w._snap_leg(0)
 	room.aim = (w.look_at() - spot).normalized() if w.look_at() != spot else Vector2.UP
+	if kind == "hill" and what in RIDES:                   # you turn to what glows
+		room.aim = Vector2.from_angle(w.yaw - (2.2 if w.ride.seat.y > 0.0 else -2.2)) if w.ride.going() else (w.p - room.player.p).normalized()
+		if what == "over" and w.ride.on() and w.ride.at > 1.1:
+			w.use("leap")
 	room.player.face = room.aim.angle()
 	if kind == "hill" and what == "gulp" and f == 160:
 		room.throw_nade(spot, w._mouth_p(), true)

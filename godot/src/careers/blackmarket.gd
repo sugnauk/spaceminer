@@ -109,18 +109,20 @@ func is_ours(kind: String) -> bool:
 	return kind in SPACE
 
 ## A crime for the board. force: a CRIMES key; yours: one you can take now.
-func offer(r: RandomNumberGenerator, force := "", yours := false) -> Dictionary:
+## opts: a crew's own job (crew_work.gd) brings its row, worlds (ws) and tier.
+func offer(r: RandomNumberGenerator, force := "", yours := false, opts := {}) -> Dictionary:
 	var gr = g.ground
 	var tier: int = clampi(g.dilemmas.tier_for(true, gr.fit_tier(gr.roll_tier())), 1, gr.MAX_TIER)
 	if yours:
 		tier = mini(tier, gr.top_tier())
-	var ws: Array = gr.worlds_here()
+	tier = int(opts.get("tier", tier))
+	var ws: Array = opts.get("ws", gr.worlds_here())
 	var decks: Array = ws.filter(func(w): return g.sraid.here(int(w)))
 	if decks.is_empty() and force == "deck":
 		force = ""
 	var keys: Array = CRIMES.keys().filter(func(k): return int(CRIMES[k].get("tier", 1)) <= tier and (str(k) != "deck" or not decks.is_empty()))
 	var k: String = force if force != "" else str(keys[r.randi() % keys.size()])
-	var c: Dictionary = CRIMES[k]
+	var c: Dictionary = CRIMES.get(k, {}) if (opts.get("row", {}) as Dictionary).is_empty() else opts.row
 	var foe: String = c.foes[r.randi() % (c.foes as Array).size()]
 	if str(c.type) == "store":
 		ws = decks
@@ -131,6 +133,9 @@ func offer(r: RandomNumberGenerator, force := "", yours := false) -> Dictionary:
 	var m := {"id": "g%d" % int(s.seq), "type": str(c.type), "crime": k, "illegal": true, "foe": foe, "tier": tier, "wi": wi,
 		"reward": g.pay.tidy(minf(gr.MAX_PAY, gr.pay_for(tier) * float(c.pay) * g.dilemmas.pay_mult(true))), "seed": r.randi(), "site": site,
 		"name": "%s: %s" % [str(c.name), site], "desc": _text(str(c.desc), str(gr.FOES[foe].name), site)}
+	for f in ["scene", "site"]:
+		if c.has(f):
+			m[f] = str(c[f])
 	if c.has("theme"):
 		m.theme = str(c.theme)
 	if bool(c.get("outlaws", false)):

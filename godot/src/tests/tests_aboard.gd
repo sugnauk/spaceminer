@@ -16,7 +16,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_grid, test_decks, test_way_in, test_shops, test_desks, test_map]
+	return [test_grid, test_decks, test_way_in, test_shops, test_traders, test_desks, test_map]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -153,6 +153,27 @@ func test_shops():
 		for z in room.deck.shops:
 			for i in room.items.stock(z):
 				ok(str(room.items.info(i).name) != "", "%s: a name for %s %s" % [id, i.kind, i.key])
+	_off()
+
+## Every move of a shopkeeper has a frame for the Vharr's traders; the Clans' are people with names.
+func test_traders():
+	var room = _aboard("ship:vharr")
+	var k: Dictionary = room.keepers[0]
+	var bad: Array = []
+	for st in room.Shopkeep.LAST.keys() + ["point", "lean", "idle", "hup"]:
+		k["state"] = st
+		for i in range(20):
+			k["st"] = i * 0.1
+			room.t = i * 0.7
+			if not FileAccess.file_exists("res://assets/voxel/vx_vh_trader%s.json" % room.trader_pose(k)):
+				bad.append([st, room.trader_pose(k)])
+	ok(bad.is_empty(), "a Vharr trader has a frame for everything it does %s" % [bad])
+	ok(room.roster == null, "and doesn't give a name")
+	var looks: Array = []
+	for visit in range(2):
+		room = _aboard("ship:rust")
+		looks.append(room.keepers.map(func(q): return [room.roster.called(q), room.keeper_who(q).head]))
+	ok(looks[0] == looks[1] and looks[0].size() >= 4, "the Clans' shopkeepers are the same people every visit")
 	_off()
 
 func test_desks():
