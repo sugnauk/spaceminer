@@ -21,7 +21,7 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const Gait := preload("res://src/onfoot/gait.gd")
 const Neighbours := preload("res://src/stations/neighbours.gd")
 const Gen := preload("res://src/planets/surface_gen.gd")
-const NightOps := preload("res://src/planets/night_ops.gd")
+const Daylight := preload("res://src/planets/daylight.gd")
 const T := 24.0
 
 ## What is done at a thing, by how its model's name starts. `goods` is picked
@@ -42,9 +42,6 @@ const LOOSE := 4                  # people left to stroll and stop to talk (city
 const PATCH := 420.0              # how far from their first job of the day they take the next
 const SPEED := 34.0
 const LADEN := 25.0
-const DARK := Color(0.33, 0.39, 0.6)         # the ground at night
-const DUSK := Color(1.1, 0.86, 0.7)          # ... and with the sun low
-const GLOW := 1.5
 
 var s                             # the scene
 var g
@@ -78,7 +75,7 @@ func _init(scene):
 		if drops.size() > 3 and spots.size() + goods.size() > 7:
 			break
 	_people()
-	_pools()
+	Daylight.pools(s)
 	settle()
 
 func hour() -> float:
@@ -471,65 +468,19 @@ func arms(n: Dictionary) -> String:
 
 # ------------------------------------------------------------------ the light
 
-## Up at six, down at eight in the evening, warm for an hour or so on either side.
+## Up at six, down at eight in the evening (daylight.gd).
 func _light():
 	var h := hour()
-	var k := smoothstep(5.0, 7.5, h) * (1.0 - smoothstep(18.5, 21.0, h))
-	if k == sun or (absf(k - sun) < 0.008 and k > 0.0 and k < 1.0):
+	var k := Daylight.sun_at(h)
+	if not Daylight.moved(sun, k):
 		return
 	sun = k
-	low = 1.0 - absf(k * 2.0 - 1.0)
-	var lk: Dictionary = s.look
-	var airless := int(s.map.biome) == 1
-	var night: Dictionary = NightOps.NIGHT
-	var m: ShaderMaterial = s.vox.material
-	m.set_shader_parameter("sun_power", lerpf(minf(0.36, float(lk.sun_power)), float(lk.sun_power), k))
-	m.set_shader_parameter("sun_col", (night.sun_col as Color).lerp(lk.sun_col, k).lerp(Color(1.0, 0.62, 0.36), low * 0.6))
-	m.set_shader_parameter("amb_col", _dim((night.amb_col as Color) * 1.9, lk.amb_col).lerp(lk.amb_col, k))
-	m.set_shader_parameter("fill_col", _dim(night.fill_col, lk.fill_col).lerp(lk.fill_col, k))
-	var c := DARK.lerp(Color.WHITE, k) * Color.WHITE.lerp(DUSK, low * 0.9)
-	var ground: ShaderMaterial = s.terrain.liquid
-	ground.set_shader_parameter("tone", Vector3(c.r, c.g, c.b) if k < 1.0 else Vector3.ONE)
-	ground.set_shader_parameter("pools_k", (1.0 - k) * GLOW)
-	var kd: Dictionary = s.Weather.info(str(s.wx.kind))
-	if not kd.is_empty() and s.veil != null:      # a storm is as dark as the hour
-		s.veil.material.set_shader_parameter("col", (kd.col as Color) * Color.WHITE.lerp(Color(0.24, 0.28, 0.42), 1.0 - k))
-	if not airless:
-		var sky: ShaderMaterial = s.sky.material
-		sky.set_shader_parameter("zenith", _dim(night.zenith, lk.zenith).lerp(lk.zenith, k))
-		sky.set_shader_parameter("haze", _dim(night.haze, lk.haze).lerp(lk.haze, k).lerp(Color(0.95, 0.5, 0.3), low * 0.45))
-		sky.set_shader_parameter("range_col", _dim(night.ranges, lk.ranges).lerp(lk.ranges, k))
-
-## Night is never lighter than the place's own day.
-static func _dim(a: Color, b: Color) -> Color:
-	return Color(minf(a.r, b.r), minf(a.g, b.g), minf(a.b, b.b), b.a)
+	low = Daylight.low_at(h)
+	Daylight.apply(s, sun, low)
 
 ## How strong the lamps shine on people and houses.
 func lamp_k() -> float:
 	return lerpf(1.5, 1.0, sun)
-
-## The pools of light on the ground, a texel a tile: made once, and the ground's
-## shader (shaders/liquid.gdshader) turns them up as it gets dark.
-func _pools():
-	var img := Image.create(Gen.W, Gen.H, false, Image.FORMAT_RGB8)
-	for l in s.map.lamps:
-		_pour(img, l, 125.0, s.look.lamp)
-	for q in s.map.get("marks", []):
-		if q.has("light") and not q.has("sweep"):
-			_pour(img, q.p, float(q.get("r", 160.0)), Color(str(q.light)))
-	s.terrain.liquid.set_shader_parameter("pools", ImageTexture.create_from_image(img))
-	s.terrain.liquid.set_shader_parameter("pools_size", Vector2(Gen.W, Gen.H) * T)
-
-func _pour(img: Image, p: Vector2, r: float, c: Color):
-	p.y -= s.ground_lift(p) * s.vox.view_tan        # where the ground is drawn
-	var a := Gen.tile_of(p - Vector2(r, r)).clamp(Vector2i.ZERO, Vector2i(Gen.W - 1, Gen.H - 1))
-	var b := Gen.tile_of(p + Vector2(r, r)).clamp(Vector2i.ZERO, Vector2i(Gen.W - 1, Gen.H - 1))
-	for y in range(a.y, b.y + 1):
-		for x in range(a.x, b.x + 1):
-			var k := 1.0 - Vector2((x + 0.5) * T, (y + 0.5) * T).distance_to(p) / r
-			if k > 0.0:
-				var o := img.get_pixel(x, y)
-				img.set_pixel(x, y, Color(maxf(o.r, c.r * k * k), maxf(o.g, c.g * k * k), maxf(o.b, c.b * k * k)))
 
 func draw(v):
 	if sun > 0.5:

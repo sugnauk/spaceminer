@@ -19,6 +19,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `nature` (trees, bushes, boulders, ore)
 - `flora` (plants of every biome, city planting)
 - `fauna` (animals)
+- `burrows` (`vx_bu_*`: where the wild animals live: burrows, clay mounds, nests, lairs of rock)
 - `terrain` (landing-zone buildings)
 - `city_depth` (street depth)
 - `city_blocks` (housing, city walls and landmarks of a whole capital)
@@ -157,6 +158,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `hill_village` (Higher Ground: herding horns, stock fence, rope ladder)
 - `giant_moonworm` (the Moon worm in parts, its crystal) + `moon_hollow` (the inside of its moon as one lit picture) + `moon_outside` (the moon from space) + `giant_leviathan` (the Nebula leviathan in parts) + `nebula_places` (the bones, cloud tile and throat of its fight, and its cloud from space) + `space_giants` (designs of both giants in space, drawn as scenes)
 - `giant_nautilus` (the Black hole nautilus in parts, its rooms lit and dim, and pieces of a broken world) + `verge_outside` (its hole from space)
+- `giant_moth` (the Sunwing in parts, its torn wings; the giant butterfly) + `corona_outside` (its star from space)
+- `giant_moondrinker` (the Moon drinker in parts: clear dome, melt, black crown, arms, fountains) + `wound_moon` (its cracked moon as one lit picture) + `wound_outside` (that moon from space)
+- `giant_shipeater` (the Ship eater in parts: clear bell, stomach, arms) + `grave_outside` (its wrecks from space)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
 - `giant_ray_cloud` (the Storm cloud ray in parts) + `storm_eye` (the maps of its storm) + `storm_outside` (the storm from space)
 - `giants` + `scene3d` (designs for the other giant beasts, not in the game yet, drawn as whole scenes with no Godot)
@@ -182,6 +186,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
   - `moves_shot.gd` for what moves inside a ship, stopped shut, half open or open
   - `parts_sheet.gd` for ships' moving parts at rest and at work, `gear_sheet.gd` for ships on their landing legs, `room_moves_sheet.gd` for what moves in rooms, `paint_sheet.gd` for ships in the paint shop's schemes, `wound_shot.gd` for holes and patches in a hull, `repair_shot.gd` for mending them aboard, `spread_shot.gd` for fires, the reactor alarm and the loss screen, `siege_shot.gd` for a mothership siege, `fight_film.gd` for frames of an on-foot gunfight, `air_shot.gd` for many places in one run with the atmosphere off and on, `keep_sheet.gd` for the station specials, `foe_film.gd` for a Vharr soldier, security robot or hunting animal in a real site, `beast_sheet.gd` for their models, `giant_film.gd` for a giant beast's moves in its real den, `trophy_pose.gd` to pose one for its trophy figure, `giant_sheet.gd` for its parts, `relay_shot.gd` for the worm's story scene, `lake_shot.gd` for the kraken's, `moon_shot.gd` for the Moon worm, the Nebula leviathan and the Ring eel, `hunt_shot.gd` for the big hunt's camp, card and giants met in the wild, `walk_shot.gd` for the Hillback's, `ambush_shot.gd` for a pirate ambush, `call_shot.gd` for distress calls, dead ships and storms, `crack_shot.gd` for breaking a big rock, `blade_sheet.gd` + `blade_shot.gd` for the energy blades and shields (every pose
   - in a real site), `power_sheet.gd` + `power_shot.gd` for the other sets' powers, `gunmod_shot.gd` for gun attachments in every screen, `gunmod_sheet.gd` for them on every gun side by side, `fish_shot.gd` for the wild animals of space, `tank_shot.gd` for the fish tank (stills and film), `cast_sheet.gd` + `cast_portraits.gd` + `cast_shot.gd` for the story characters (models, their pictures, in the game), `offer_shot.gd` for choices during a job, `street_shot.gd` for the city street jobs, `tutorial_film.gd` to play the tutorial through by itself, `field_shot.gd` for the settlement and convoy jobs, `big_shot.gd` for the base assault and the fallen ship, `day_shot.gd` for a station at any hour, `store_shot.gd` for a storage deck being robbed, `deep_shot.gd` for the prison ship, refinery and Vharr nest, `roof_shot.gd` for the rooftops and the after-hours floor, `boss_shot.gd` for the named bosses, `duel_shot.gd` for a boss fight's moves in the real fight and `duel_sheet.gd` for its poses from every side, `sign_shot.gd` for shop signs in any place, and with `DEEDS=` what your deeds put on its walls, `mural_shot.gd` for the murals of you, `pose_dump.gd` for a boss's pose as data, `run_shot.gd` for linked runs, `pit_shot.gd` for pit fights and the bank break-in, `captain_shot.gd` for the captains, `crew_shot.gd` + `crew_sheet.gd` for your crew (in the game; the people side by side), `crew_story_shot.gd` + `crew_site_shot.gd` + `crew_things_sheet.gd` for their stories (somebody who wants a word, the talk, their card; beside you on their mission; their lockers side by side), `crew_tale_shot.gd` for any mission of the big crew stories, `dev_jump_probe.gd` to try every F8 jump, `lag_probe.gd` + `lag_top.py` for the time a frame takes at any of those places, `*_sheet.gd`, `ui_sweep.gd`, `plan_sheet.gd`)
+- `alive_shot.gd` for tracks, parted grass, dens and the animals out at any hour
 - `dead_shot.gd` for the hand-drawn deserted stations, whole or close, dark or lit
 - `way_sheet.gd` for every maker's ramp and inner doors from shut to open, `way_shot.gd` for them in a hangar, at home, on the next stand or on a landing pad
 - `inner_shot.gd` (a door between rooms in the running game, shut, moving and open; `way_sheet.gd ... ways` has them all on a plain floor)
@@ -289,6 +294,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deep/shoal → `g.deep.shoal` (the fish beside each giant in space, which swim where it won't strike)
 - deep/cloud_ray (the Storm cloud ray's moves, its body is planets/giants/ray_body form "cloud") + eye (the eye of its storm, a sea.gd)
 - deep/nautilus (the Black hole nautilus's moves) + naut_body + verge (its black hole, live: `shaders/black_hole.gdshader`) + naut_heart (the end of the fight, inside its shell) + whorl (that place, live: `shaders/shell_inside.gdshader`)
+- deep/sun_moth (the Sunwing's moves) + moth_body + corona (its star, light and shade, live: `shaders/sun_corona.gdshader`)
+- deep/ship_eater (the Ship eater's moves, a giant jellyfish) + eater_body + graves (its wreck field, live: `shaders/graves.gdshader`)
+- deep/moon_drinker (the Moon drinker's moves, a jellyfish on a cracked moon) + drinker_body + wound (its moon: cracks, melt, sky, live: `shaders/cracked_moon.gdshader`, `shaders/rift.gdshader`)
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
 - universe
 - galaxy (fog, jumps, ownership, `identity()`, `showcase()`)
@@ -335,6 +343,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - watch (satellite ring round safe stations, customs cutters at the gates, scan ranges on screen)
 - ship
 - space_life → `life` (the wild animals of space: herds, giants, hunting them from your ship), with space_life_data (waters, animals, what a body gives)
+- flutter → `g.flutter` (the giant blue butterflies: harmless, at a dead Sunwing's star and some hot planets)
 - fracture → `crack` (breaking a big rock by hand: the charge, green band, tempers, blowouts)
 - pilot
 - ship_roll (`g.sroll`: rolling your ship over, a dodge in a fight; pictures: `godot/tools/roll_shot.gd`)
@@ -488,6 +497,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - biomes (what grows and lives where)
 - flora (planting, how plants are drawn)
 - wildlife (herds, birds, fish)
+- homes → `fauna.homes` (the wild animals' dens and the hours they keep; foxes, bats)
+- tracks → `scene.tracks` (footprints of everybody, the animals' worn paths)
+- daylight → `scene.hours` in wild country (morning, evening and night light; outposts use it too)
 - herd_life → `fauna.life` (what herds do when left alone: feed, drink, guard, hide, come to look; hunters that chase them; birds on the dead)
 - hunting (animals as game: health, hunters that attack, bodies to skin, hunt contracts)
 - beasts → `fauna.hunt.beasts` (the four that hunt their own way)

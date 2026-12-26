@@ -205,6 +205,7 @@ func draw_layer(v):
 	g.drops.draw_voxel(v, wi)
 	g.sraid.draw_voxel(v, wi)
 	g.life.draw_voxel(v)
+	g.flutter.draw_voxel(v)
 	g.factions.draw_voxel(v, wi)
 	g.combat_view.draw_voxel(v, wi)
 	g.trade.draw_voxel(v, wi)
