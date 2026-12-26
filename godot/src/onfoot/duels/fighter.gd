@@ -47,6 +47,8 @@ var shown := "rest"
 var o := {}
 var gone := -1.0                 # s since they fell
 var dt_ := 0.0
+var glint := 0.0
+var cued := -1                   # the last stage whose HOW you were told
 
 func _init(duel):
 	d = duel
@@ -123,6 +125,80 @@ func showing() -> String:
 
 func took(_dmg: float):
 	pass
+
+# what duel.gd asks of the ones with TARGETS
+
+func aim_set(n: int) -> Array:
+	return book.TARGETS[n]
+
+func spot_of(_k: String) -> Vector3:
+	return Vector3(d.at.x, d.at.y, 30.0)
+
+func bared(_k: String) -> bool:
+	return false
+
+func broke(_k: String):
+	kick({"lean": -1.6, "side": 1.2})
+
+## Can they play this order (SEQS) just now?
+func may(_q: Dictionary) -> bool:
+	return true
+
+## You rolled through one at the last moment.
+func slipped():
+	pass
+
+## A shot of yours, on its way to np. True: something of theirs in the room
+## stopped it.
+func touched(_q: Dictionary, _np: Vector2) -> bool:
+	return false
+
+## ... and a blast.
+func blown(_p: Vector2, _r: float, _dmg: float):
+	pass
+
+## Everything that could be them, for a thumb's aim: [{p}].
+func decoys() -> Array:
+	return []
+
+## The first standing thing a shot from a to b runs into, or nothing.
+func cover_on(a: Vector2, b: Vector2, wide := 2.0) -> Dictionary:
+	var n := maxi(1, int(a.distance_to(b) / 4.0))
+	for i in range(n + 1):
+		for bl in blocks:
+			if bl.up and Rect2(bl.r).grow(wide).has_point(a.lerp(b, float(i) / n)):
+				return bl
+	return {}
+
+## How strongly one of the blocks glows gold.
+func block_gold(_bl: Dictionary) -> float:
+	return 0.0
+
+## What a stage is about, told once (HOW).
+func _how():
+	var all: Array = book.get("HOW", [])
+	if d.ph == "fight" and cued < d.phase and d.pt > 1.0 and d.phase < all.size():
+		cued = d.phase
+		d.g.notify(str(all[d.phase]), Color("#8fe07a"))
+
+func post() -> Vector2:
+	return Vector2.INF
+
+func dust_col() -> Color:
+	return Color(0.80, 0.74, 0.66)
+
+## The last sign before a held blow: a glint, a dip, a sound. Always these.
+func sign_():
+	glint = duel_tell()
+	kick({"z": -22.0, "lean": 0.8})
+	sound("foot_whizz", 2.0, 0.6)
+
+func duel_tell() -> float:
+	return float(d.TELL)
+
+## The end of what they hold, where a glint shows.
+func edge_at() -> Vector3:
+	return (o.ha_r as Vector3) + (o.hd as Vector3) * float(book.get("TIP", 15.0)) * VOX
 
 func start_at() -> Vector2:
 	return (d.box as Rect2).get_center() + Vector2(0, -s.T * 2.2)
@@ -321,10 +397,14 @@ func dust(c: Vector2, r: float, n := 10, stones := true):
 
 func step(dt: float):
 	dt_ = dt
+	glint = maxf(0.0, glint - dt)
+	_how()
 	for m in marks.duplicate():
 		m.t = float(m.t) + dt
 		if float(m.t) >= float(m.T):
 			marks.erase(m)
+			if float(m.dmg) > 0.0:
+				d.scar_disc(m.p, float(m.r))
 			landed_on(m)
 			if d.ph == "fight" and float(m.dmg) > 0.0:
 				if s.player.p.distance_to(m.p) < float(m.r) + 5.0:
@@ -336,10 +416,16 @@ func step(dt: float):
 		x.t = float(x.t) + dt
 		if float(x.t) >= float(x.T):
 			bars.erase(x)
+			d.scar_line(x.p, float(x.a), float(x.far), float(x.w))
 			barred(x)
 			line_hit(x.p, float(x.a), float(x.far), float(x.w), float(x.dmg), float(x.push))
 	for w in rings:
 		w.r = float(w.r) + float(w.v) * dt
+		if d.learn and fmod(float(w.r), 26.0) < float(w.v) * dt:      # the front of it is dust, thrown along
+			for i in range(9):
+				var p: Vector2 = (w.p as Vector2) + Vector2.from_angle(TAU * i / 9.0 + float(w.r)) * float(w.r)
+				if (d.box as Rect2).has_point(p):
+					s.acts.smoke(p, 3.0, 0.7, true)
 		if d.ph == "fight" and not w.hit and absf(s.player.p.distance_to(w.p) - float(w.r)) < float(w.w):
 			w.hit = true
 			d.strike(float(w.dmg), 40.0, w.p)
@@ -556,18 +642,30 @@ func draw(v):
 			v.put(x[0], x[1], x[2], 1.0, Color(0, 0, 0, 1), 0.0, (x[1] as Vector2).y)
 	for bl in blocks:
 		if s.visible_at(bl.p, 80.0):
-			v.put(bl.m if bl.up else bl.mx, bl.p, bl.a, 1.0, Color(0, 0, 0, 1), 0.0, (bl.p as Vector2).y - (0.0 if bl.up else 6.0))
+			v.put(bl.m if bl.up else bl.mx, bl.p, bl.a, 1.0, v.gold(block_gold(bl) if bl.up else 0.0), 0.0, (bl.p as Vector2).y - (0.0 if bl.up else 6.0))
 	for x in bits:
 		var a: Vector3 = x.a
 		v.put_limb(x.m, x.p, Basis(Vector3(0, 0, 1), a.x) * Basis(Vector3(0, 1, 0), a.y), Vector3(0, 0, 1.5), 1.0, 0.0, (x.p as Vector3).y, 0.0)
 	if not o.is_empty() and s.visible_at(d.at, 110.0) and not away():
-		o.merge({"flash": 0.0 if gone >= 0.0 else 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
-			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso(), "head": head()}, true)
+		o.merge({"flash": pale if gone >= 0.0 else pale + 0.35 * float(d.e.get("hit", 0.0)) * (0.3 if d.glance else 1.0), "order": d.at.y + 2.0, "ground": 0.0,
+			"toes": [d.yaw - 0.18, d.yaw + 0.18], "torso": torso(), "head": head(), "gold": d.glows()}, true)
 		Body.draw(v, spec, o, parts() + _cloth_parts())
 		v.add_light(d.at + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)      # so dark clothes read in a dark room
 	if d.ph in ["intro", "fight", "turn"]:
 		v.add_light(s.player.p, 44.0, 130.0, Color(0.85, 0.92, 1.0), 0.7)      # ... and so do you
+	if glint > 0.0 and not o.is_empty() and not away():
+		var u := 1.0 - glint / duel_tell()
+		var w := edge_at()
+		Energy.orb(v, Vector2(w.x, w.y), 7.0 * sin(u * PI) + 1.0, v.energy(Color(1.0, 0.98, 0.9), 0.2), float(s.t), w.z, d.at.y + 60.0)
+		v.add_light(Vector2(w.x, w.y), w.z, 130.0, Color(1.0, 0.97, 0.88), 3.0 * sin(u * PI))
 	draw_more(v)
+
+## The shadow under something on its way down: it grows as it comes.
+static func shade(ci: CanvasItem, p: Vector2, r: float, u: float):
+	var pts := PackedVector2Array()
+	for i in range(20):
+		pts.append(p + Vector2.from_angle(TAU * i / 20.0) * r * (0.25 + 0.5 * u))
+	ci.draw_colored_polygon(pts, Color(0.0, 0.0, 0.0, 0.18 + 0.36 * u))
 
 func draw_more(_v):
 	pass
@@ -576,19 +674,27 @@ func draw_fx(ci: CanvasItem, tan_v: float):
 	draw_trail(ci, tan_v)
 	if d.ph != "fight":
 		return
-	for m in marks:
+	for m in marks if d.learn else []:
+		if (book.get("FALLS", []) as Array).has(str(m.k)):
+			shade(ci, m.p, float(m.r), clampf(float(m.t) / float(m.T), 0.0, 1.0))
+	for m in marks if not d.learn else []:
 		d.fan(ci, m.p, float(m.r), 0.0, TAU, clampf(float(m.t) / float(m.T), 0.0, 1.0))
-	for x in bars:
+	for x in bars if not d.learn else []:
 		lane(ci, x.p, float(x.a), float(x.far), float(x.w), clampf(float(x.t) / float(x.T), 0.0, 1.0))
 	for w in rings:
 		var pts := PackedVector2Array()
 		for i in range(49):
 			pts.append((w.p as Vector2) + Vector2.from_angle(TAU * i / 48.0) * float(w.r))
 		var k := 1.0 - float(w.r) / float(w.R)
+		if d.learn:                          # a wall of dust, as wide as what it does
+			ci.draw_polyline(pts, Color(dust_col(), 0.10 + 0.22 * k), 2.0 * float(w.w))
+			ci.draw_polyline(pts, Color(dust_col().lightened(0.3), 0.25 + 0.4 * k), 3.0)
+			continue
 		ci.draw_polyline(pts, Color(glow_, 0.18 + 0.3 * k), 13.0)
 		ci.draw_polyline(pts, Color(glow_.lightened(0.5), 0.5 + 0.5 * k), 3.0)
 	draw_marks(ci, tan_v)
 
+var pale := 0.0                  # ... and what no lamp does, out in the night
 var lamp := 0.7                  # light on them, for the ones who dress dark
 var glow_ := Color(1.0, 0.6, 0.25)
 

@@ -1,0 +1,12 @@
+{
+ "name": "vx_gw_atl_s_wheel",
+ "voxel": 1.5,
+ "w": 11,
+ "h": 6,
+ "pad": 1,
+ "depth": 9,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5
+}

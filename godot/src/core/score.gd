@@ -74,7 +74,7 @@ const LANDS := {
 	"fire": ["ashland", "emberwood", "fungal", "mire"], "ice": ["snowfield", "taiga", "tundra"], "glass": ["crystal", "glowwild"], "airless": ["barrens", "hollows"]}
 ## Whose job plays what: by contract type first, then by the kind of place
 ## (site_layout.gd themes, wilds.gd kinds). A safe chamber has no music.
-const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "afterhours": "rooflines", "defend": "line", "raid_defend": "line", "settle": "line", "convoy": "line", "ride": "line", "assault": "line", "fallen": "line", "hunt": "game", "beam": ""}
+const JOB_MUSIC := {"tail": "followed", "witness": "followed", "chase": "runner", "rooftop": "rooflines", "afterhours": "rooflines", "defend": "line", "raid_defend": "line", "settle": "line", "convoy": "line", "ride": "line", "assault": "line", "fallen": "line", "icebreak": "line", "hunt": "game", "beam": ""}
 const SITE_MUSIC := {"derelict": "cold", "cave": "cold", "prison": "cold", "hulk": "cold", "refinery": "pressure", "nest": "cold", "facility": "pressure", "bunker": "pressure", "outpost": "line"}
 const OVER := ["you", "escape", "hunters", "runner", "line", "game"]     # these take over a fight that is already playing
 const LAST_LEGS := 0.35        # a boss's health when their music goes to full force
@@ -316,7 +316,8 @@ func on_foot(room) -> Dictionary:
 			h = 1.0
 		out.heat = maxf(float(out.heat), h)
 	if not boss.is_empty():
-		return {"heat": 3.0 if float(boss.hp) < float(boss.max_hp) * LAST_LEGS else 2.0, "foe": "named_" + str(boss.named)}
+		var h: float = room.duel.heat() if boss.has("duel") and "duel" in room else (3.0 if float(boss.hp) < float(boss.max_hp) * LAST_LEGS else 2.0)
+		return {"heat": h, "foe": "named_" + str(boss.named)}
 	if "fin" in room and not (room.fin as Dictionary).is_empty():
 		out.heat = 3.0
 	var fight := float(out.heat) >= 2.0

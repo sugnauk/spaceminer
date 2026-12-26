@@ -876,10 +876,8 @@ func front() -> Dictionary:
 
 ## Voxel pass: the rest of the war, far out beyond both flanks. Only drawn.
 func draw_voxel(v):
-	if pod_on() and v.has_sprite("vx_cargo_pod"):
-		var tail: Vector2 = g.S.player - Vector2.from_angle(float(pod.a)) * 12.0
-		v.put("vx_cargo_pod", g.S.player, float(pod.a), 1.6, Color(0, 0, 0, 1), 0.0, g.S.player.y + 5000.0)     # over every ship
-		v.add_light(tail, 8.0, 70.0, Color("#ffb35a"), 1.6)
+	if pod_on():
+		g.epod.draw_pod(v, g.S.player, float(pod.a), fmod(float(g.time), 0.9) < 0.18, 1.0, float(g.time), 5000.0)     # over every ship
 	g.titans.draw_voxel(v)
 	g.bgoals.draw_voxel(v)
 	g.finale.draw_voxel(v)

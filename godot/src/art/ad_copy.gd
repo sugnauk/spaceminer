@@ -19,7 +19,7 @@ const MAKER_LINES := {
 	"Tidewright": ["ONE CREW'S WRECK...", "WE TOW ANYTHING", "HAUL IT HOME", "TIDE'S IN"],
 	"Halcyon": ["TRAVEL WELL", "THE LONG WAY ROUND", "DRESS FOR DINNER", "NEVER HURRY"]}
 const SHIPS := {
-	"skiff": "EVERYONE STARTS HERE", "prospector": "YOUR FIRST FORTUNE", "mule": "STUBBORN. RELIABLE.", "sparrow": "SMALL SHIP, BIG SKY", "kestrel": "STRIKE FROM THE SUN",
+	"cruiser": "EVERYONE STARTS HERE", "skiff": "THE FIRST OF THE FIRST", "prospector": "YOUR FIRST FORTUNE", "mule": "STUBBORN. RELIABLE.", "sparrow": "SMALL SHIP, BIG SKY", "kestrel": "STRIKE FROM THE SUN",
 	"hound": "IT NEVER LOSES A SCENT", "nomad": "HOME IS WHERE YOU PARK", "packhorse": "MORE HOLD PER CREDIT", "dreadminer": "BREAKFAST: ONE ASTEROID", "worldbreaker": "IT IS IN THE NAME",
 	"lifeline": "WE COME WHEN YOU CALL", "wraith": "MINE IT. VANISH.", "ghostrunner": "NOTHING TO DECLARE", "culverin": "A GUN WITH A SHIP ON IT", "monarch": "LONG MAY IT REIGN",
 	"leviathan": "BRING THE WAREHOUSE", "teamster": "TWO WAGONS. NO WAITING.", "albatross": "A TOWN THAT FLIES", "mistral": "OPEN THE FANS", "aurelia": "DRIFT IN GLASS",

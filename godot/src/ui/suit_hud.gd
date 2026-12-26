@@ -438,7 +438,7 @@ func refresh():
 	var field: bool = not combat.is_empty() and not g.touch
 	med_tile.set_state({"icon": "medpen", "col": Color("#ff7a6a"), "name": "Heal", "key": g.controls.label("medpen") if field else "",
 		"count": str(shots), "dim": shots <= 0, "hot": field and shots > 0 and hp < mh * 0.4})
-	food_tile.visible = g.get("gear") != null
+	food_tile.visible = g.get("gear") != null and g.opening.taught("food")
 	if food_tile.visible:
 		var meals: int = g.gear.count(g.gear.st().pouch)
 		food_tile.set_state({"icon": "food", "col": Color("#f6e3a6"), "name": "Eat", "key": g.controls.label("eat") if field and stam >= 0.0 else "",

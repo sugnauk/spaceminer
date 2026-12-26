@@ -18,7 +18,7 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_duel_tables, test_duel_arena, test_duel_start, test_duel_plate, test_duel_dodge, test_duel_moves, test_duel_phases, test_duel_tries, test_duel_win,
-		test_duel_ivy, test_duel_dax, test_duel_keeper,
+		test_duel_rules, test_duel_scars, test_duel_furnace, test_duel_ivy, test_duel_dax, test_duel_keeper,
 		test_duel_vale, test_duel_greenwing, test_duel_marshal, test_duel_king,
 		test_duel_malo, test_duel_vesna, test_duel_thorn, test_duel_warden]
 
@@ -193,7 +193,7 @@ func test_duel_dodge():
 	room.player.p = d.at + Vector2(0, 50)
 	d.yaw = PI * 0.5
 	d.seq = ["swing"]
-	run(2.0, func(): return d.mt > 0.42)
+	run(2.0, func(): return d.mt > 0.86)
 	var hp := float(room.player.hp)
 	room.player.roll_cd = 0.0
 	room.player.stam = 60.0
@@ -216,6 +216,8 @@ func test_duel_moves():
 	for mv in d.b.MOVES:
 		god.call()
 		var was: float = float(room.player.hp) + float(room.player.shield)
+		if mv in ["stoke", "drink"]:           # test_duel_furnace
+			continue
 		play(mv, 70.0 if mv != "charge" else 120.0, 6.0)
 		ok(d.mv == "", "%s ends" % mv)
 		if mv != "slag":
@@ -234,17 +236,6 @@ func test_duel_moves():
 	d.seq = ["charge"]
 	run(4.0, func(): return not d.opened.is_empty())
 	ok(not pl.up and str(d.opened.get("k", "")) == "stun" and not room.solids.has(pl.r), "he runs into a pillar: it falls, he reels")
-	# the roar cut short
-	d.b.reset()
-	d.stop()
-	d.rest = 99.0
-	room.player.p = d.at + Vector2(0, 90)
-	d.seq = ["roar"]
-	run(3.0, func(): return d.mt > 1.0)
-	d.yaw = PI * 0.5
-	for i in range(6):
-		room.hurt_enemy(d.e, 60.0, room.player.p, false)
-	ok(str(d.opened.get("k", "")) == "down", "enough into the open door ends the roar")
 	leave()
 
 func test_duel_phases():
@@ -324,6 +315,8 @@ func _all_moves(key: String, far: Dictionary, near := 70.0):
 		d.ending = ""
 		run(8.0, func(): return d.mv == "" and d.seq.is_empty())
 		ok(d.mv == "", "%s: %s ends" % [key, mv])
+		if mv == "under":                       # she comes up at a grave, not at you
+			continue
 		run(2.5, func(): return float(room.player.hp) + float(room.player.shield) < was - 8.0)
 		ok(float(room.player.hp) + float(room.player.shield) < was - 8.0, "%s: %s hurts whoever stands there" % [key, mv])
 	d.b.reset()
@@ -372,6 +365,163 @@ func _win(key: String):
 	ok(d.e.dead and d.ph == "won" and bool(room.objective.done) and not room.solids.has(d.gates[0].r), "%s falls, the doors open, the contract is done" % key)
 	leave()
 
+## Stage n, from its start, with nothing going on.
+func _stage(n: int):
+	d.stop()
+	d.phase = n
+	d.b.reset()
+	d.e.hp = float(d.e.max_hp) * (1.0 - n * 0.34)
+	d.rest = 99.0
+	d.new_aims()
+	room.player.hp = 9999.0
+
+## Every target of this stage, broken.
+func _snap_all():
+	for a in d.aims:
+		if float(a.left) > 0.0:
+			d.snap(a)
+
+## One round of yours, from p.
+func _round_at(p: Vector2, v: Vector2, dmg := 10.0):
+	room.bullets.append({"p": p, "v": v, "dmg": dmg, "player": true, "life": 1.0, "col": Color.WHITE})
+	run(0.12)
+
+## What the redone ones keep to: wind-ups you have time to read, one held blow
+## that always gives itself away, openings long enough for a gun.
+func test_duel_rules():
+	var redone := 0
+	for key in Duel.MOVESETS:
+		var bo: Dictionary = (load(Duel.MOVESETS[key]) as Script).get_script_constant_map()
+		if not bo.has("TARGETS"):
+			continue
+		redone += 1
+		var bad: Array = []
+		for n in bo.MOVES:
+			var m: Dictionary = bo.MOVES[n]
+			var one: float = Duel.first(m)
+			if one < 0.8 or m.has("held") and one > 1.61:
+				bad.append("%s falls at %.2f" % [n, one])
+		for k in bo.OPENS:
+			if float(bo.OPENS[k].t) < 3.5:
+				bad.append("%s is short" % k)
+		if float(bo.OPENS.stagger.t) < 5.0 or bo.AGAIN.size() < 2:
+			bad.append("stagger or lines")
+		for list in bo.TARGETS:                # the part itself glows: every target on them has one
+			for x in list:
+				if not x.get("world", false) and (bo.GLOWS.get(x.k, []) as Array).is_empty():
+					bad.append("nothing glows for %s" % x.k)
+		for ph in range(3):
+			if not bo.SEQS[ph].any(func(q): return q.get("reach", false)):
+				bad.append("nothing reaches in %d" % ph)
+			var on := {}
+			for q in bo.SEQS[ph]:
+				on[q.end] = true
+				for i in range(q.moves.size()):
+					on[q.moves[i]] = true
+					if i == 0:
+						continue
+					var a: Dictionary = bo.MOVES[q.moves[i - 1]]
+					var z: float = Duel.first(bo.MOVES[q.moves[i]])
+					if not (a.hits as Array).is_empty() and z != INF and float(a.get("link", a.t)) - float(a.hits[-1].at) + z < 0.75:
+						bad.append("%s after %s" % [q.moves[i], q.moves[i - 1]])
+				if q.moves.size() > 3 + int(ph == 2):
+					bad.append("%s is long" % q.k)
+			for x in bo.TARGETS[ph]:
+				var inn: Array = (x.get("in", {}) as Dictionary).keys()
+				if not x.has("own") and not inn.any(func(n): return on.has(n)):
+					bad.append("%s never shows in %d" % [x.k, ph])
+				for n in inn + (x.get("open", []) as Array):
+					if not bo.MOVES.has(n) and not bo.OPENS.has(n):
+						bad.append("%s in no %s" % [x.k, n])
+		ok(bad.is_empty(), "%s: keeps to the rules %s" % [key, str(bad)])
+	ok(redone >= 10, "%d bosses are redone" % redone)
+
+## Dust falls on just the ground that hurt; a stagger; you can't stay away.
+func test_duel_scars():
+	enter("tinman")
+	begin()
+	room.player.hp = 9999.0
+	for mv in ["swing", "slam"]:
+		play(mv, 60.0, 0.1)
+		d.scars = []
+		var h: Dictionary = d.b.MOVES[mv].hits[0]
+		run(3.0, func(): return not d.scars.is_empty())
+		var bad := 0
+		var c: Vector2 = d.at + Vector2.from_angle(d.yaw) * float(h.get("d", 0.0))
+		for i in range(200):
+			var p: Vector2 = c + Vector2.from_angle(i * 2.4) * (float(h.r) + 14.0) * sqrt(i / 200.0)
+			if Geometry2D.is_point_in_polygon(p, d.scars[0].pts) and not d.inside(h, p):
+				bad += 1
+		ok(bad == 0 and d.scars[0].bits.size() > 60, "%s: dust only where it hurt (%d wrong)" % [mv, bad])
+	d.stop()
+	d.b.reset()
+	d.phase = 1
+	d.new_aims()
+	d.e.hp = float(d.e.max_hp) * 0.6
+	d.open_up("stuck")
+	ok(d.showing().size() == 2 and d.lures().size() == 2, "both bellows show, and a thumb is helped to them")
+	d.snap(d.aim_of("bellow_l"))
+	ok(d.left() == 1 and str(d.opened.k) == "stuck", "one gone, one to go")
+	d.snap(d.aim_of("bellow_r"))
+	ok(str(d.opened.k) == "stagger", "both gone: he staggers")
+	var hp := float(d.e.hp)
+	room.hurt_enemy(d.e, 50.0, room.player.p, false)
+	ok(hp - float(d.e.hp) > 100.0, "and takes high damage (%.0f of 50)" % (hp - float(d.e.hp)))
+	run(6.0, func(): return d.opened.is_empty())
+	ok(d.left() == 2, "then he has them again")
+	# keep well away and he comes to you
+	d.stop()
+	d.rest = 0.1
+	d.far_t = 3.0
+	d.at = d.box.position + Vector2(60, 200)
+	room.player.p = Vector2(d.box.end.x - 60, d.box.position.y + 200)
+	run(6.0, func(): return not d.seq.is_empty())
+	ok(d.b.SEQS[1].any(func(q): return q.k == d.last_seq and q.get("reach", false)), "stay away and he comes to you (%s)" % d.last_seq)
+	leave()
+
+## The Tinman's job, stage by stage: chutes, then the furnace doors, then his own fire.
+func test_duel_furnace():
+	enter("tinman")
+	begin()
+	room.player.hp = 9999.0
+	for i in range(2):
+		var c: Vector2 = d.b.chutes[i].p
+		d.stop()
+		d.rest = 99.0
+		d.at = c + Vector2(0, 74)
+		room.player.p = c + Vector2(0, 28)
+		d.yaw = -PI * 0.5
+		d.seq = ["slam"]
+		run(3.0, func(): return not d.b.chutes[i].up)
+		ok(not d.b.chutes[i].up, "his own hammer breaks chute %d" % i)
+	ok(str(d.opened.get("k", "")) == "stagger", "both down and he staggers")
+	d.phase = 2
+	d.stop()
+	d.new_aims()
+	d.rest = 99.0
+	d.e.hp = float(d.e.max_hp) * 0.3
+	room.player.p = d.b.furnace + Vector2(150, 110)
+	d.seq = ["stoke"]
+	run(6.0, func(): return not d.showing().is_empty())
+	ok(d.showing().size() == 2, "he goes back to the furnace and holds its doors")
+	for k in ["door_l", "door_r"]:
+		var w: Vector3 = d.b.spot_of(k)
+		for i in range(40):
+			if float(d.aim_of(k).left) > 0.0:
+				d.shot({"p": Vector2(w.x + 20, w.y + 60), "dmg": 40.0}, Vector2(w.x, w.y))
+	ok(d.b.cold and str(d.opened.get("k", "")) == "stagger", "shot shut, both of them, he goes cold")
+	run(7.0, func(): return d.opened.is_empty())
+	ok(d.b.lanes.is_empty() or str(d.aims[0].k) == "fire", "then it is the fire in his chest")
+	if not d.b.lanes.is_empty():
+		d.stop()
+		d.rest = 99.0
+		d.seq = ["drink"]
+		run(6.0, func(): return not d.showing().is_empty())
+		ok(d.showing().size() == 1, "which he opens up to drink from the slag")
+		run(6.0, func(): return d.mv == "")
+		ok(not d.b.cold and d.left() == 2, "let him, and he is hot again")
+	leave()
+
 func test_duel_ivy():
 	_ground("ivy")
 	begin()
@@ -403,9 +553,36 @@ func test_duel_ivy():
 	hp = float(d.e.hp)
 	run(3.0, func(): return float(d.b.drain.get("t", 0.0)) > 0.8)
 	ok(not d.b.drain.is_empty() and float(d.e.hp) > hp, "ivy: what it takes from you she keeps")
-	for i in range(3):
-		room.hurt_enemy(d.e, 60.0, room.player.p, false)
-	ok(str(d.opened.get("k", "")) == "spill" and d.b.drain.is_empty(), "ivy: shot while she drinks, it all comes out")
+	hp = float(d.aim_of("drum").left)
+	room.hurt_enemy(d.e, 60.0, room.player.p, false)
+	ok(float(d.aim_of("drum").left) <= hp - 60.0, "ivy: the drum she drinks into can be shot")
+	for i in range(20):
+		if d.left() > 0:
+			room.hurt_enemy(d.e, 60.0, room.player.p, false)
+	ok(str(d.opened.get("k", "")) == "stagger" and d.b.drain.is_empty(), "ivy: enough into it and she is off her feet")
+	# the graves: stand at one and it closes, but never the last
+	d.b.reset()
+	d.stop()
+	d.rest = 99.0
+	d.new_aims()
+	d.at = d.box.get_center()
+	ok(d.b.open_holes().size() == 5, "ivy: five graves stand open (%d)" % d.b.open_holes().size())
+	for x in d.b.holes:
+		if not x.shut:
+			room.player.p = x.p
+			run(1.6)
+	ok(d.b.open_holes().size() == 1, "ivy: stand at one and it is filled in, but not the last (%d open)" % d.b.open_holes().size())
+	var last: Vector2 = d.b.open_holes()[0].p
+	room.player.hp = 9999.0
+	room.player.p = last + Vector2(0, 90)
+	d.seq = ["under"]
+	run(6.0, func(): return not d.opened.is_empty())
+	ok(str(d.opened.get("k", "")) == "climb" and d.at.distance_to(last) < 12.0, "ivy: with one left she comes up there, and has to climb")
+	d.b.turned(1)
+	ok(d.b.open_holes().size() == 3, "ivy: a new stage opens three again")
+	d.b.halt()
+	d.stop()
+	d.begin("fight")
 	room.player.p = d.box.get_center() + Vector2(0, 90)
 	_win("ivy")
 
@@ -508,6 +685,22 @@ func test_duel_vale():
 	ok(d.b.twins.any(func(x): return x.real and (x.p as Vector2).distance_to(d.at) < 1.0), "vale: and that is where he is")
 	_shoot(12)
 	ok(str(d.opened.get("k", "")) == "caught" and d.b.twins.is_empty(), "vale: shoot the right one and the others go out")
+	# shoot a double and it goes up in smoke, and throws you a coin
+	_one("split", 60.0, func(): return not d.b.twins.is_empty())
+	var fake: Dictionary = d.b.twins.filter(func(x): return not x.real)[0]
+	ok(d.lures().size() >= 3, "vale: a thumb's aim can't tell them apart")
+	_round_at((fake.p as Vector2) + Vector2(0, 20), Vector2(0, -300))
+	ok(d.b.twins.size() == 2 and d.b.marks.any(func(m): return str(m.k) == "coin"), "vale: shoot a double and a coin comes out of the smoke")
+	# only his coins are worth anything
+	_stage(1)
+	_one("split", 60.0, func(): return not d.b.marks.is_empty(), 1)
+	ok(d.b.marks.size() == 3 and d.b.marks.filter(func(m): return float(m.dmg) > 0.0).size() == 1 and d.showing().size() == 1, "vale: three coins in the air, and one is meant")
+	_stage(2)
+	_one("split", 60.0, func(): return d.b._bowed() > 0.6, 2)
+	ok(d.showing().size() == 1, "vale: he bows, and the cane shows")
+	_snap_all()
+	ok(str(d.opened.get("k", "")) == "stagger" and d.b.twins.is_empty(), "vale: break it and he staggers")
+	_stage(0)
 	# a safe stops his shot
 	d.b.reset()
 	var bl: Dictionary = d.b.blocks[0]
@@ -517,7 +710,11 @@ func test_duel_vale():
 func test_duel_greenwing():
 	_ground("greenwing")
 	begin()
+	room.aim = Vector2.ZERO
+	var lamps: Array = d.b.lures              # with none standing it is all aimed at you
+	d.b.lures = []
 	_all_moves("greenwing", {"snip": 60.0, "snap": 60.0, "pray": 60.0, "needles": 120.0, "hover": 110.0, "passes": 110.0, "sow": 110.0}, 90.0)
+	d.b.lures = lamps
 	# over you on her wings: enough of it and she comes down
 	_one("hover", 110.0, func(): return not d.b.hang_.is_empty())
 	run(0.3)
@@ -528,6 +725,31 @@ func test_duel_greenwing():
 	ok(d.b.away(), "greenwing: up in the dark nothing finds her")
 	run(8.0, func(): return d.mv == "")
 	ok(not d.b.away() and d.box.has_point(d.at), "greenwing: and down she comes, inside the room")
+	# a lamp you light is where she goes, and sticks
+	_stage(0)
+	var lamp: Dictionary = d.b.lures[0]
+	for i in range(3):
+		_round_at((lamp.p as Vector2) + Vector2(0, 20), Vector2(0, -300), 30.0)
+	ok(float(lamp.on) > 0.0 and d._orders().all(func(q): return q.moves == ["lamp"]), "greenwing: light a lamp and she thinks of nothing else")
+	room.player.p = d.box.get_center() + Vector2(0, 60)
+	d.rest = 0.0
+	run(8.0, func(): return not d.opened.is_empty())
+	ok(str(d.opened.get("k", "")) == "tangled" and d.at.distance_to(lamp.p) < 50.0 and d.showing().size() == 2, "greenwing: she dives at it, sticks, and both wings show")
+	_snap_all()
+	ok(str(d.opened.get("k", "")) == "stagger", "greenwing: break them and she staggers")
+	_stage(1)
+	_one("cull", 110.0, func(): return d.b.lures.any(func(x): return not x.up), 1)
+	ok(d.b.lures.any(func(x): return not x.up), "greenwing: later she smashes them")
+	_stage(2)
+	d.b.turned(2)
+	ok(not d.b.lures.any(func(x): return x.up), "greenwing: and at the end there are none")
+	d.at = room.player.p + Vector2(120, 0)
+	room.aim = Vector2.RIGHT
+	d.b.stare = 1.0
+	ok(d.b.shone() and d.showing().size() == 1, "greenwing: your own light finds her eyes")
+	room.aim = Vector2.LEFT
+	ok(not d.b.shone(), "greenwing: when it is on her")
+	_stage(0)
 	d.open_up("wings")
 	d.yaw = PI * 0.5
 	ok(not d.bare(d.at + Vector2(0, 80)) and d.bare(d.at - Vector2(0, 60)), "greenwing: with her wings out it is her back you want")
@@ -552,6 +774,36 @@ func test_duel_marshal():
 	for i in range(d.b.PANE_HITS):
 		d.b.barred({"p": from, "a": a, "far": 60.0, "w": 6.0, "k": "snap", "n": 0, "pane": bl})
 	ok(not bl.up and not room.solids.has(bl.r), "marshal: and a few shots later the mirror goes")
+	# yours can break a plain one, never a caged one: that takes hers
+	_stage(0)
+	bl = d.b.blocks[1]
+	for i in range(14):
+		if bl.up:
+			_round_at((bl.p as Vector2) + Vector2(12, 12), Vector2(-300, -300), 25.0)
+	ok(not bl.up, "marshal: your bullets break a mirror")
+	_stage(1)
+	d.b.turned(1)
+	d.new_aims()
+	ok(d.b.cages.all(func(x): return not x.is_empty() and x.up) and d.left() == 2, "marshal: two caged mirrors come up")
+	for i in range(2):
+		bl = d.b.cages[i]
+		d.b._chip(bl, 5000.0)
+		ok(bl.up, "marshal: bullets don't break a caged one")
+		d.b.barred({"p": from, "a": a, "far": 60.0, "w": 8.0, "k": "rail", "n": 0, "pane": bl})
+		ok(not bl.up and d.left() == 1 - i, "marshal: her own shot does")
+	ok(str(d.opened.get("k", "")) == "stagger", "marshal: both gone, she staggers")
+	run(6.0, func(): return d.opened.is_empty())
+	ok(d.left() == 2 and d.b.cages.all(func(x): return x.up), "marshal: then there are two more")
+	# at the end a mirror is shelter from the lens, for a while
+	_stage(2)
+	bl = d.b.blocks[0]
+	var ray: float = ((bl.p as Vector2) - d.b.centre).angle()
+	ok(d.b._beam(ray) < (bl.p as Vector2).distance_to(d.b.centre) + 8.0, "marshal: a mirror stops the light")
+	_one("prism", 110.0, func(): return float(d.b.prism.get("t", 0.0)) > 0.7, 2)
+	ok(d.showing().size() == 1 and str(d.showing()[0].k) == "lens", "marshal: and the lens can be shot")
+	_snap_all()
+	ok(str(d.opened.get("k", "")) == "stagger" and d.b.prism.is_empty(), "marshal: crack it and it goes dark")
+	_stage(0)
 	# the lens, shut in her face
 	_one("prism", 110.0, func(): return not d.b.prism.is_empty())
 	ok(d.at.distance_to(d.b.centre) < 10.0, "marshal: she goes to the lens")
@@ -693,8 +945,33 @@ func test_duel_warden():
 		if d.opened.is_empty():
 			room.hurt_enemy(d.e, 60.0, room.player.p, false)
 	ok(str(d.opened.get("k", "")) == "reel" and d.b.rings.is_empty(), "warden: and it chokes on it")
-	d.stop()
-	d.b.reset()
-	d.e.hp = d.e.max_hp
+	# what hits an egg lets it out
+	_stage(0)
+	d.b.young = []
+	var egg: Dictionary = d.b.blocks[0]
+	for i in range(4):
+		if egg.up:
+			_round_at((egg.p as Vector2) + Vector2(0, 24), Vector2(0, -300), 25.0)
+	ok(not egg.up and d.b.hatched == 1 and d.b.young.size() == 3, "warden: shoot an egg and it hatches")
+	# the other song, and how to stop it
+	_stage(1)
+	d.at = d.box.get_center() - Vector2(0, 50)
+	room.player.p = d.at + Vector2(0, 100)
+	d.yaw = PI * 0.5
+	d.seq = ["wake"]
+	run(3.0, func(): return not d.b.stir.is_empty())
+	ok(d.b.stir.up and d.showing().size() == 1, "warden: it sings one egg awake at a time, with its throat open")
+	_snap_all()
+	run(3.0)
+	ok(str(d.opened.get("k", "")) == "stagger" and d.b.hatched == 0 and d.b.stir.is_empty(), "warden: shoot its throat and they sleep on")
+	# at the end it won't swing near one
+	_stage(2)
+	room.player.p = (d.b.blocks[0].p as Vector2) + Vector2(0, 50)
+	var calm: Array = d._orders()
+	room.player.p = d.at + Vector2(0, 60)
+	for x in d.b.blocks:
+		d.b.smash(x)
+	ok(calm.size() >= 2 and calm.size() < d._orders().size(), "warden: by a sleeping egg it leaves %d of its orders" % calm.size())
+	_stage(0)
 	d.rest = 99.0
 	_win("warden")

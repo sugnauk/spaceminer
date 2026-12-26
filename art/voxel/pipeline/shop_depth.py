@@ -389,6 +389,26 @@ def build_wall_low(st):
     return KR.finish(m, seed=4, dapple=0.1, light=0.3)
 
 
+def build_bar(st):
+    """Across the gap between a counter and the shop's side wall: a solid
+    barrier as high as the counter (11 voxels), so what you can't walk into
+    looks it. 45 long (showroom.gd _counter), a post at each end."""
+    s = D.STYLES[st]
+    m = V.Model(45, 6, 13)
+    m.box(-22.5, -2, 0, 22.5, 2, 10, s["body"])
+    m.box(-22.5, -3, 0, 22.5, 3, 2, s["dark"])                       # kick plate
+    for k in range(4):                                               # sunk panels, a lit line in each
+        x = -20.5 + k * 10.5
+        m.box(x, -2, 3, x + 9, -1, 8, 0)
+        KI.face_cells(m, x + 1, x + 7, 5, 6, s["glow"], j=2)
+    m.box(-22.5, -3, 9, 22.5, 3, 11, s["trim"])                      # the cap you lean on
+    m.paint_top(K.rect_mask(m, -21, -2, 21, 2), s["dark"])
+    for x0 in (-22.5, 19.5):
+        m.box(x0, -3, 0, x0 + 3, 3, 12, s["body"])
+        m.box(x0, -3, 12, x0 + 3, 3, 13, s["trim"])
+    return KR.finish(m, seed=4, dapple=0.1, light=0.3)
+
+
 def build_ledge(st):
     s = D.STYLES[st]
     m = V.Model(16, 4, 8)
@@ -447,7 +467,7 @@ for _t in TRADES:
     MODELS["vx_sd_room_%s" % _t] = lambda t=_t: build_room(t)
     MODELS["vx_sd_hang_%s" % _t] = lambda t=_t: build_hang(t)
 for _s in D.STYLES:
-    for _n, _b in (("wall", build_wall), ("wall_low", build_wall_low), ("ledge", build_ledge)):
+    for _n, _b in (("wall", build_wall), ("wall_low", build_wall_low), ("ledge", build_ledge), ("bar", build_bar)):
         MODELS["vx_sd_%s%s" % (_n, "_" + _s if _s else "")] = lambda s=_s, b=_b: b(s)
 
 

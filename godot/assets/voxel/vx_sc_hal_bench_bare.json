@@ -1,0 +1,19 @@
+{
+ "name": "vx_sc_hal_bench_bare",
+ "voxel": 1.5,
+ "w": 66,
+ "h": 34,
+ "pad": 1,
+ "depth": 44,
+ "volume_atlas": true,
+ "anchors": {
+  "use": [
+   [
+    0.0,
+    30.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

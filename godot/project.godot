@@ -1,11 +1,11 @@
 config_version=5
 [application]
-config/name="Galaxy at Large"
+config/name="Interstellar Contractor"
 ; saves stay where Beltbreaker kept them (Godot/app_userdata/Beltbreaker)
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/Beltbreaker"
 run/main_scene="res://main.tscn"
-config/version="0.351.0"
+config/version="0.358.0"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/icon="res://icon.png"
 config/windows_native_icon="res://assets/brand/icon.ico"

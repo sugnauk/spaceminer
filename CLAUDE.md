@@ -1,6 +1,6 @@
 # CLAUDE.md: codebase map
 
-Galaxy at Large (repo `spaceminer`, old name Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Every session loads this file, so keep it under 8 KB. Look things up, don't read the docs whole:
+Interstellar Contractor (repo `spaceminer`, old names Galaxy at Large and Beltbreaker): a top-down voxel space career game in **Godot 4.8** (GDScript). Every session loads this file, so keep it under 8 KB. Look things up, don't read the docs whole:
 
 - `grep -i <word> docs/MAP.md`: which file, art kit or screenshot script does it. One line each.
 - `grep -i <word> docs/SYSTEMS.md`: how a system works (save keys, hooks, traps, how to add one).
@@ -28,8 +28,8 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | Folder | What is in it | Test groups |
 |---|---|---|
 | `core/` | saving, loading, scenes, purchases, ship upgrades, controls, sound and music, performance, developer mode (F8) | core, rework |
-| `galaxy/` | the galaxy and its simulation, news, routes and gates, navigation, fleet battles, motherships, criminal bases, planets from space | galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow |
-| `flight/` | your ship, dogfights, damage and fires, guns, abilities, fuel, cargo hold, lightspeed, traffic, travel events, the wild animals of space | core, rework, raids, mining, wildlife |
+| `galaxy/` | the galaxy and its simulation, news, routes and gates, navigation, fleet battles, motherships, criminal bases, planets from space, the captains you get to know | galaxy, core, hunts, nav, scenarios, finale, msiege, legacy, act3, light, hands, dens, hollow, captains |
+| `flight/` | your ship, dogfights, damage and fires, guns, abilities, fuel, cargo hold, lightspeed, traffic and how it reacts to you, travel events, the wild animals of space | core, rework, raids, mining, wildlife, reactions |
 | `careers/` | jobs of every kind, story, economy and trade, ship auctions, mining and salvage, law and crime, crafting, home base, what dying costs | casting, core, rework, missions, offers, runs, side, war, raids, hunts, flagship, goals, freight, cargo, auctions, crime, sraid |
 | `onfoot/` | walking and fighting: guns, armour sets and their powers, enemies, bosses, loot, people's looks | rework, suits, area, ground, boosts, bosses, duels, guns, blades, powers, beasts, robots, wreckers, company, crew, mates, tales |
 | `planets/` | biomes, wildlife, giant beasts, cities, outposts, landing, ground missions, weather, adverts | planets, outposts, beasts, streets, roofs, giants, relay, lake, walk, bighunt, fields, big, wear, wonders |
@@ -37,7 +37,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `factions/` | factions, reputation, war ranks, diplomacy, colonies, faction looks, trust with the peaceful aliens (Oruun, Thessil) | core, diplomacy, kith, thessil, joint, fermata |
 | `puzzles/` | Beam Relay rules and chambers | puzzles |
 | `broadside/` | the card game: rules, a card for every ship, its opponents, the cups that go from station to station, the table on the screen | broadside, cups |
-| `progression/` | plans, goals, codex, the tutorial | core, goals, rework |
+| `progression/` | plans, goals, codex, the tutorial, your first ship, what opens when | core, goals, rework, opening |
 | `ui/` | HUD, windows (`win_*`), menus, maps, cards. `stage3d` draws live 3D in any menu; a new kind of job needs a row in `job_model`, goods go through `ware_model`, Wristlink pages through `page_stage` ("3D in menus" in `docs/SYSTEMS.md`) | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
 | `art/` | voxel drawing, liquids, explosions, energy, adverts, ship parts and effects | core, air |
 

@@ -553,6 +553,8 @@ func board(o: Dictionary) -> bool:
 	o.erase("goods")
 	o.erase("drugs")
 	o.spilled = true
+	if o.has("captain"):
+		g.captains.robbed(int(o.captain))
 	var kind := "raids" if str(o.fac) == "rust" else "boarded"
 	st()[kind] = int(st()[kind]) + 1
 	# boarding it first already logged the piracy (boarding.gd)

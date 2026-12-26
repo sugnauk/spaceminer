@@ -47,7 +47,6 @@ var pilot_lbl: Label
 var law_lbl: Label
 var prison_box: Control
 var prison_lbl: Label
-var prison_btn: Button
 var fence_box: Control
 var fence_btn: Button
 var comp_btn: Button
@@ -159,7 +158,7 @@ func _ready():
 	portrait.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var pc := CenterContainer.new()
 	portrait.add_child(pc)
-	var pl := lbl("ROTATE YOUR DEVICE\n\nGalaxy at Large is played in landscape.", 16, C_ACC)
+	var pl := lbl("ROTATE YOUR DEVICE\n\nInterstellar Contractor is played in landscape.", 16, C_ACC)
 	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var plogo := logo_rect(260)
 	plogo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -434,7 +433,7 @@ func title_lbl(text: String, size := 32, col := Color.WHITE) -> Label:
 	l.add_theme_constant_override("shadow_outline_size", 7)
 	return l
 
-## The GALAXY AT LARGE wordmark (assets/brand/logo.png, built by tools/brand.py).
+## The INTERSTELLAR CONTRACTOR wordmark (assets/brand/logo.png, built by tools/brand.py).
 func logo_rect(w := 320.0) -> TextureRect:
 	var t: Texture2D = load("res://assets/brand/logo.png")
 	var r := TextureRect.new()
@@ -685,6 +684,9 @@ func open(t: String):
 	if dest == "":
 		push_warning("ui.open: no route for '%s'" % t)
 		dest = "home"
+	if not g.S.is_empty() and g.opening.page_lock(dest) != "":      # a new pilot's Wristlink opens a step at a time
+		g.notify("%s: %s" % [Routes.page_label(dest), g.opening.page_lock(dest).to_lower()], C_GOLD)
+		return
 	if (dest == "system" or (dest == "galaxy" and tab == "system")) and not g.S.is_empty():
 		# the System tab is the galaxy map zoomed into the system you're in
 		if gmap.is_empty():

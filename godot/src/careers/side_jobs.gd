@@ -272,7 +272,7 @@ func setup(o: Dictionary):
 	if not g.smoke:
 		g.notify({"patrol": "The patrol is with you. Pull up beside each marked ship and let the scanner work",
 			"plunder": "There's the convoy. Your crew moves when you do",
-			"repair": "Dead %s ahead. Stop beside it and your repair drone gets to work" % thing(o),
+			"repair": "Dead %s ahead. Stop beside it and your repair drone gets to work" % thing(o) if str(o.get("starter", "")) != "haul" else "There's the container. Stop beside it and your winch pulls it in",
 			"satheft": "Working satellites ahead, and a patrol. Wait for it to pass, then stop beside one",
 			"rivallab": "There it is. Burn every rig. The hired guns haven't seen you yet",
 			"prize": "That's the one. Cripple it: the Shears want it whole",
@@ -311,6 +311,8 @@ func cleanup(o: Dictionary):
 
 func step(o: Dictionary, wi: int, pos: Vector2, dt: float):
 	if int(o.planet) != wi:
+		return
+	if o.has("lost"):              # nobody knows where it is until you ping (guided_start.gd on_ping())
 		return
 	g.jobs.send_help(o)
 	if not o.get("spawned", false):
@@ -473,10 +475,11 @@ func _repair(o: Dictionary, wi: int, pos: Vector2, dt: float):
 		if float(sp.t) >= FIX_T:
 			sp.st = "done"
 			o.got = int(o.got) + 1
-			_keep(wi, sp)
+			if str(o.get("starter", "")) != "haul":
+				_keep(wi, sp)
 			if not g.smoke:
 				g.audio.play("contract", Vector2.ZERO)
-			_say("It's transmitting again: %d of %d" % [int(o.got), int(o.need)], GOOD)
+			_say("It's transmitting again: %d of %d" % [int(o.got), int(o.need)] if str(o.get("starter", "")) != "haul" else "The container is aboard", GOOD)
 	if int(o.got) >= int(o.need):
 		g.economy.complete(o)
 
@@ -695,7 +698,7 @@ func target(o: Dictionary) -> Dictionary:
 		"plunder":
 			lb = "CONVOY: %d OF %d STOPPED" % [int(o.got), int(o.need)]
 		"repair":
-			lb = "DEAD " + thing(o).to_upper()
+			lb = "LAST SEEN HERE: PING YOUR SCANNER" if o.has("lost") else ("DEAD " + thing(o).to_upper() if str(o.get("starter", "")) != "haul" else "LOST CONTAINER")
 		"satheft":
 			lb = "WORKING SATELLITE"
 		"rivallab":
@@ -732,6 +735,10 @@ func steps(o: Dictionary, here: bool, go: String) -> Array:
 		"plunder":
 			return [[go, on], ["Cripple %d freighters  %d/%d" % [int(o.need), got, int(o.need)], got >= int(o.need)]]
 		"repair":
+			if str(o.get("starter", "")) == "haul":
+				return [[go, on], ["Stop beside the container and winch it aboard", got > 0]]
+			if str(o.get("starter", "")) == "find":
+				return [[go, on], ["Ping your scanner to find it", not o.has("lost")], ["Stop beside it and wait", got > 0]]
 			return [[go, on], ["Stop beside each dead %s  %d/%d" % [thing(o), got, int(o.need)], got >= int(o.need)]]
 		"prize", "lift":
 			var sps: Array = o.get("spots", [])
@@ -770,6 +777,10 @@ func draw_voxel(v, wi: int):
 		for sp in o.get("spots", []):
 			if (str(o.kind) == "repair" and str(sp.st) == "done") or not d.visible(sp.p, 90.0) or d.behind(sp.p):
 				continue
+			if str(o.get("starter", "")) == "haul":
+				v.put("vx_int_crate_2x2", sp.p, g.time * 0.1, 2.0)
+				v.add_light(sp.p, 30.0, 90.0, Color("#ffd98a"), 0.9)
+				continue
 			_put_sat(v, sp.p, str(sp.k), str(o.kind) == "satheft" and str(sp.st) != "done", (sp.p as Vector2).x * 0.01)
 
 ## The ring you work inside and how far along you are.
@@ -803,7 +814,7 @@ func draw(d, o: Dictionary, col: Color, k: float):
 				else:
 					tx = str(o.ship).to_upper() if str(o.kind) == "prize" else ("CUTTING  %d%%" % int(100.0 * float(sp.t) / CLAMP_T) if float(sp.t) > 0.0 else "CLAMP")
 			"repair":
-				tx = "RAIDERS TOO CLOSE" if o.get("jam", false) and (g.S.player as Vector2).distance_to(sp.p) < WORK_R else "REPAIRING  %d%%" % int(100.0 * float(sp.t) / FIX_T)
+				tx = "RAIDERS TOO CLOSE" if o.get("jam", false) and (g.S.player as Vector2).distance_to(sp.p) < WORK_R else ("LOADING" if str(o.get("starter", "")) == "haul" else "REPAIRING") + "  %d%%" % int(100.0 * float(sp.t) / FIX_T)
 			"satheft":
 				tx = "STRIPPING  %d%%" % int(100.0 * float(sp.t) / STRIP_T) if float(sp.t) > 0.0 else "IN SERVICE"
 		d.label(sp.p + Vector2(0, -r - 10.0 * k), tx, c, 11)

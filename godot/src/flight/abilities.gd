@@ -196,6 +196,7 @@ const HULL := {
 	"cauldron": ["thermal_lance", "nova_burst", "overdrive"],
 	"derrick": ["gravity_well", "seismic_pulse", "shield_overcharge"],
 	"petrel": ["vector_dash", "decoy_holo"],
+	"cruiser": ["swarm_rockets"],
 	"tern": ["lance_shot", "overdrive"],
 	"heron": ["target_painter", "emp_burst"],
 	"albatross": ["repair_drones", "shield_overcharge", "decoy_holo"],
@@ -314,7 +315,7 @@ const STUN_K := {"small": 1.0, "light": 0.9, "medium": 0.7, "heavy": 0.5, "capit
 
 var cds := {}               # ability -> seconds left
 var ready_pulse := {}       # ability -> 1..0 HUD pulse after it came ready
-var charging := {}          # {k, t, max} while one winds up
+var charging := {}          # {k, t, max, heard} while one winds up
 var overcharge_t := 0.0
 var chorus_t := 0.0             # s the Chorus projector still sings
 var sung := {}                  # ship id: damage the song still takes for it
@@ -404,6 +405,8 @@ func def(k: String) -> Dictionary:
 func slots(hull_id := -1) -> Array:
 	var h: Dictionary = g.db.hull(int(g.S.hull_id) if hull_id < 0 else hull_id)
 	var out: Array = []
+	if h.has("stages") and not g.first_ship.has("guns"):      # a first ship still without her guns
+		return out
 	for k in HULL.get(str(h.get("key", "")), []):
 		out.append(k if bool(def(k).get("built", false)) else "")
 	return out
@@ -479,7 +482,7 @@ func use(slot: int) -> bool:
 	var wind := float(def(k).get("wind", 0.0))
 	if wind > 0.0:
 		charging = {"k": k, "t": wind, "max": wind}
-		_sfx("ab_lance_charge" if k in ["lance_shot", "nova_burst", "siege_shot"] else "ab_charge", g.S.player, -6.0)
+		_swell()
 	else:
 		fire(k)
 	return true
@@ -1634,6 +1637,17 @@ func _sparks(p: Vector2, col: Color, n: int):
 	for i in range(n):
 		g.abfx.spark(p, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50, 200), rng.randf_range(0.15, 0.4), col)
 
+## The sound of the charge. It swells for SWELL seconds, so a longer wind-up
+## starts it late and it always peaks as the shot goes off.
+const SWELL := {"ab_charge": 0.35, "ab_lance_charge": 1.1}
+
+func _swell():
+	var n := "ab_lance_charge" if str(charging.k) in ["lance_shot", "nova_burst", "siege_shot"] else "ab_charge"
+	if charging.has("heard") or float(charging.t) > float(SWELL[n]):
+		return
+	charging.heard = true
+	_sfx(n, g.S.player, -6.0)
+
 ## The release: a flash, a shake and the sound.
 func _boom(sfx: String, flash: float, col: Color, shake: float):
 	_sfx(sfx, g.S.player, -2.0)
@@ -1767,6 +1781,7 @@ func step(wi: int, dt: float):
 	jam_t = maxf(0.0, jam_t - dt)
 	if not charging.is_empty():
 		charging.t = float(charging.t) - dt
+		_swell()
 		_charge_fx(dt)
 		if float(charging.t) <= 0.0:
 			var k: String = charging.k

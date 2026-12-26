@@ -6,7 +6,7 @@ extends "res://src/onfoot/duels/fighter.gd"
 ## hedge comes further in.
 ## Fought in the open. Models: art/voxel/pipeline/boss_thorn.py.
 
-const HP := 5600.0
+const HP := 9500.0
 const HARD := 1.4
 const WIDE := 14.0
 const BODY := 8.0
@@ -50,15 +50,15 @@ const POSES := {
 
 const MOVES := {
 	# quick, up from under
-	"rake": {"t": 0.98, "link": 0.66, "cue": "thorn_growl", "db": -5.0, "track": 0.33, "rate": 6.0, "go": [0.26, 0.45, 84.0],
-		"keys": [[0.22, "rake_back", "out"], [0.36, "rake_back", ""], [0.45, "rake_hit", "in"], [0.56, "rake_thru", "out"], [0.72, "rake_thru", ""], [0.98, "stalk", ""]],
-		"hits": [{"at": 0.41, "to": 0.52, "k": "arc", "r": 56.0, "a": [-1.25, 1.25], "dmg": 34.0, "push": 60.0}], "do": [[0.37, "swipe"]]},
+	"rake": {"t": 1.39, "link": 1.07, "cue": "thorn_growl", "db": -5.0, "track": 0.55, "rate": 6.0, "go": [0.63, 0.84, 84.0],
+		"keys": [[0.53, "rake_back", "out"], [0.77, "rake_back", ""], [0.86, "rake_hit", "in"], [0.97, "rake_thru", "out"], [1.13, "rake_thru", ""], [1.39, "stalk", ""]],
+		"hits": [{"at": 0.82, "to": 0.93, "k": "arc", "r": 56.0, "a": [-1.25, 1.25], "dmg": 34.0, "push": 60.0}], "do": [[0.78, "swipe"]]},
 	# steady, down across you
-	"rend": {"t": 1.25, "link": 0.98, "cue": "thorn_hiss", "track": 0.52, "rate": 4.6, "go": [0.50, 0.68, 80.0],
-		"keys": [[0.30, "rend_back", "out"], [0.58, "rend_back", ""], [0.68, "rend_hit", "in"], [0.80, "rend_thru", "out"], [0.98, "rend_thru", ""], [1.25, "stalk", ""]],
-		"hits": [{"at": 0.63, "to": 0.75, "k": "arc", "r": 60.0, "a": [-1.35, 1.35], "dmg": 40.0, "push": 90.0}], "do": [[0.58, "swipe"]]},
+	"rend": {"t": 1.62, "link": 1.35, "cue": "thorn_hiss", "track": 0.73, "rate": 4.6, "go": [0.82, 1.02, 80.0],
+		"keys": [[0.52, "rend_back", "out"], [0.95, "rend_back", ""], [1.05, "rend_hit", "in"], [1.17, "rend_thru", "out"], [1.35, "rend_thru", ""], [1.62, "stalk", ""]],
+		"hits": [{"at": 1.00, "to": 1.12, "k": "arc", "r": 60.0, "a": [-1.35, 1.35], "dmg": 40.0, "push": 90.0}], "do": [[0.95, "swipe"]]},
 	# held: she winds up like a spring, and waits, and then she's on you
-	"pounce": {"t": 2.10, "link": 1.80, "cue": "thorn_crouch", "track": 1.10, "rate": 4.0,
+	"pounce": {"held": 1.16, "t": 2.10, "link": 1.80, "cue": "thorn_crouch", "track": 1.10, "rate": 4.0,
 		"keys": [[0.34, "coil", "out"], [1.16, "coil", ""], [1.26, "pounce", "out"], [1.52, "pounce", ""], [1.60, "land", "in"], [1.80, "land", ""], [2.10, "stalk", ""]],
 		"hits": [], "do": [[1.16, "spring"]]},
 	# Bitterroot: three, one after another, where you are and where you'll be
@@ -84,7 +84,7 @@ const SEQS := [
 		{"k": "rake", "moves": ["rake", "rend"], "end": "panting", "far": 130.0},
 		{"k": "late", "moves": ["rake", "pounce"], "end": "snagged", "far": 130.0},
 		{"k": "spit", "moves": ["spit"], "end": "retch", "near": 60.0},
-		{"k": "pounce", "moves": ["pounce", "rake"], "end": "panting", "near": 60.0},
+		{"k": "pounce", "moves": ["pounce", "rake"], "end": "panting", "near": 60.0, "reach": true},
 		{"k": "snare", "moves": ["snare"], "end": "snagged"},
 	],
 	[
@@ -93,22 +93,36 @@ const SEQS := [
 		{"k": "rake", "moves": ["rake", "rend", "rake"], "end": "panting", "far": 130.0},
 		{"k": "spit", "moves": ["spit", "pounce"], "end": "snagged", "near": 50.0},
 		{"k": "snare", "moves": ["snare", "spit"], "end": "retch"},
+		{"k": "pounce", "moves": ["pounce", "rend"], "end": "panting", "near": 60.0, "reach": true},
 	],
 	[
 		{"k": "pack", "moves": ["whistle", "lurk"], "end": "snagged"},
 		{"k": "rake", "moves": ["rake", "rend", "rake", "pounce"], "end": "snagged", "far": 130.0},
 		{"k": "snare", "moves": ["snare", "whistle"], "end": "panting"},
-		{"k": "spit", "moves": ["pounce", "spit"], "end": "retch"},
+		{"k": "spit", "moves": ["pounce", "spit"], "end": "retch", "reach": true},
 		{"k": "lurk", "moves": ["lurk", "rend"], "end": "panting"},
 	],
 ]
 
 const OPENS := {
-	"panting": {"t": 1.6, "spot": "front", "pose": "panting"},
-	"snagged": {"t": 2.0, "spot": "any", "pose": "snagged"},  # her own thorns have her by the arm
-	"retch": {"t": 1.9, "spot": "any", "pose": "retch"},      # Bitterroot wants feeding
-	"yelp": {"t": 2.6, "spot": "any", "pose": "yelp"},
+	"panting": {"t": 3.5, "spot": "front", "pose": "panting"},
+	"snagged": {"t": 3.5, "spot": "any", "pose": "snagged"},  # her own thorns have her by the arm
+	"retch": {"t": 3.5, "spot": "any", "pose": "retch"},      # Bitterroot wants feeding
+	"yelp": {"t": 3.5, "spot": "any", "pose": "yelp"},           # she leapt, and you went under her
+	"stagger": {"t": 5.0, "spot": "any", "pose": "yelp"},
 }
+const GLOWS := {"gun": ["gun"], "hand": ["claws", "fist_l"], "back": ["tank"], "stagger": ["torso"]}      # which of its parts each target is (duel.gd glows())
+const TARGETS := [
+	[{"k": "gun", "hp": 0.09, "in": GUN_IN, "open": OPEN_ALL}],
+	[{"k": "gun", "hp": 0.05, "in": GUN_IN, "open": OPEN_ALL}, {"k": "hand", "hp": 0.05, "in": HAND_IN, "open": OPEN_ALL}],
+	[{"k": "back", "hp": 0.09, "in": BACK_IN, "open": OPEN_ALL, "size": 15.0}],
+]
+const OPEN_ALL := ["panting", "snagged", "retch", "yelp"]
+const GUN_IN := {"spit": [0.2, 9.0], "rake": [0.3, 9.0], "pounce": [0.3, 1.2]}
+const HAND_IN := {"whistle": [0.2, 9.0], "snare": [0.3, 9.0], "rend": [0.3, 9.0]}
+const BACK_IN := {"pounce": [1.5, 9.0], "lurk": [2.9, 9.0], "snare": [0.5, 9.0], "rend": [1.0, 9.0], "rake": [0.8, 9.0]}
+const FALLS := ["glob", "pounce"]
+const AGAIN := ["You got up! Oh, they'll be pleased.", "Still warm. Still walking. Come here."]
 const SAY := ["Good! You bleed me and you stay. They'll like you.", "Come in close, all of you. Supper."]
 const ACID := Color(0.55, 1.0, 0.25)
 const EYES := Color(1.0, 0.62, 0.16)
@@ -147,7 +161,8 @@ func _init(duel):
 	gate = "vx_tt_gate"
 	col = Color("#c8f08a")
 	glow_ = Color(0.85, 1.0, 0.55)
-	lamp = 0.8
+	lamp = 2.0
+	pale = 0.13
 	stride = 0.16
 	hop = 6.0
 	for y in [-2.4, 2.4]:
@@ -229,6 +244,33 @@ func away() -> bool:
 
 func spots() -> Array:
 	return [] if o.is_empty() else [Body.on_chest(o, Vector3(3.6, 0, 7.6))]
+
+func spot_of(k: String) -> Vector3:
+	if o.is_empty():
+		return Vector3(d.at.x, d.at.y, 24.0)
+	match k:
+		"gun":
+			return (o.ha_r as Vector3) + (o.hd as Vector3) * 5.0 * VOX
+		"hand":
+			return o.ha_l
+	return Body.on_chest(o, Vector3(-6.0, 0.0, 8.0))
+
+func broke(k: String):
+	super(k)
+	sound("thorn_hurt", 0.0)
+	if k == "gun":
+		sound("thorn_burst", 0.0, 1.2)
+
+## Under her as she comes down: she lands on nothing, and badly.
+func slipped():
+	if d.mv == "pounce":
+		d.open_up("yelp")
+
+func dust_col() -> Color:
+	return Color(0.72, 0.70, 0.50)
+
+func edge_at() -> Vector3:
+	return (o.neck as Vector3) + (o.hdway as Basis) * Vector3(8, 0, 5) * VOX
 
 # ------------------------------------------------------------------ her blows
 
@@ -416,8 +458,12 @@ func parts() -> Array:
 	var gd_: Vector3 = o.gd
 	var front: Vector3 = (o.way as Basis).x
 	var up := Vector3(0, 0, 1)
-	return [["vx_tt_gun", o.ha_r, Limbs.aim(hd, front if absf(hd.z) > 0.8 else up), Vector3(0, 0, 3.4), 0.6, (o.ha_r as Vector3) + hd * 5.0 * VOX],
+	var out: Array = [["vx_tt_gun", o.ha_r, Limbs.aim(hd, front if absf(hd.z) > 0.8 else up), Vector3(0, 0, 3.4), 0.6, (o.ha_r as Vector3) + hd * 5.0 * VOX],
 		["vx_tt_claws", o.ha_l, Limbs.aim(gd_, front if absf(gd_.z) > 0.8 else up), Vector3(0, 0, 3.4), 0.7, (o.ha_l as Vector3) + gd_ * 7.0 * VOX]]
+	var a: Dictionary = d.aim_of("back")
+	if a.is_empty() or float(a.left) > 0.0:    # what her gun drinks from
+		out.append(["vx_tt_tank", Body.on_chest(o, Vector3(-6.0, 0.0, 2.0)), o.chest, Vector3.ZERO, 0.0, Body.on_chest(o, Vector3(-6.0, 0.0, 8.0))])
+	return out
 
 func draw_more(v):
 	var tt := float(s.t)

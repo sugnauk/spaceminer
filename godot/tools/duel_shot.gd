@@ -1,9 +1,10 @@
 extends SceneTree
 ## Dev tool: a duel boss (src/onfoot/duel.gd) in the real fight, one still a
 ## moment asked for. Run under xvfb-run:
-##   godot --path godot -s res://tools/duel_shot.gd -- out_dir boss [phase:move@seconds[@distance],...]
+##   godot --path godot -s res://tools/duel_shot.gd -- out_dir boss "phase:move@seconds[@distance], ..." [WxH]
 ## A move can also be an opening (phase:open.stuck@0.5), "wait", "intro",
-## "turn" or "won". You stand still and can't die, `distance` in front of them.
+## "turn" or "won". A fourth part sets their own variables first, with ";"
+## between: 0:open.vent@1@90@hot=2;warm=9 (you=Vector2(0,90): where you are). You stand still and can't die, `distance` in front of them.
 var game: Node
 var out := "/tmp"
 var key := "tinman"
@@ -19,8 +20,9 @@ func _initialize():
 	var a := OS.get_cmdline_user_args()
 	out = a[0] if a.size() > 0 else out
 	key = a[1] if a.size() > 1 else key
-	want = Array(a[2].split(",")) if a.size() > 2 else want
-	root.size = Vector2i(1280, 800)
+	want = Array(a[2].split(", " if a[2].contains(", ") else ",")) if a.size() > 2 else want
+	var wide: PackedStringArray = (a[3] if a.size() > 3 else "1280x800").split("x")
+	root.size = Vector2i(int(wide[0]), int(wide[1]))
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
@@ -60,7 +62,7 @@ func next():
 		return
 	var p: PackedStringArray = str(want[i]).split("@")
 	var q: PackedStringArray = p[0].split(":")
-	spec = {"phase": int(q[0]) if q.size() > 1 else 0, "mv": q[-1], "t": float(p[1]) if p.size() > 1 else 0.0, "d": float(p[2]) if p.size() > 2 else 70.0, "name": str(want[i]).replace(":", "_").replace("@", "_")}
+	spec = {"phase": int(q[0]) if q.size() > 1 else 0, "mv": q[-1], "t": float(p[1]) if p.size() > 1 else 0.0, "d": float(p[2]) if p.size() > 2 else 70.0, "name": str(want[i]).replace(":", "_").replace("@", "_").get_slice(";", 0).replace("=", "_")}
 	var d = room.duel
 	for e in room.enemies:
 		if not d.owns(e):
@@ -78,6 +80,16 @@ func next():
 	d.ph = "fight"
 	d.pt = 5.0
 	d.rest = 99.0
+	if d.learn:
+		if spec.phase > 0:                 # what the turn does to them and the room
+			d.b.turned(spec.phase)
+		for x in (p[3].split(";") if p.size() > 3 else PackedStringArray()):
+			if x.begins_with("you="):          # where you stand, from where they were found
+				room.player.p = home + (str_to_var(x.get_slice("=", 1)) as Vector2)
+				continue
+			d.b.set(x.get_slice("=", 0), str_to_var(x.get_slice("=", 1)))
+		d.scars = []
+		d.new_aims()
 	match str(spec.mv):
 		"wait":
 			d.at = home
@@ -111,10 +123,10 @@ func _process(dt: float) -> bool:
 	frame += 1
 	if frame == 40:
 		start()
-	if frame < 170:
+	if frame < 170 or room == null and game.scenes.mode_node == null:
 		RenderingServer.render_loop_enabled = false
 		return false
-	if frame == 170:
+	if room == null:
 		room = game.scenes.mode_node
 		room.SitePower.restore(room, true)
 		next()
@@ -132,6 +144,8 @@ func _process(dt: float) -> bool:
 	var d = room.duel
 	room.player.hp = game.personal.max_hp()      # nothing kills you, and nothing is saved in the settings
 	room.hurt_flash = 0.0
+	if game.ui.get("toasts") is Array:
+		game.ui.toasts.clear()
 	if str(spec.mv) == "wait":
 		d.ph = "wait"
 		d.provoked = 0

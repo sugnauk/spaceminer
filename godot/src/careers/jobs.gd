@@ -171,6 +171,8 @@ func tier_open(fac: String) -> int:
 
 ## Why an offer is shut ("" when you can take it).
 func lock_text(o: Dictionary) -> String:
+	if g.first_ship.job_lock(o) != "":
+		return g.first_ship.job_lock(o)
 	if str(o.get("kind", "")) == "combat":
 		return g.ladder.lock_text(int(o.get("rung", 0)))
 	if o.has("story"):

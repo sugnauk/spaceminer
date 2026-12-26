@@ -261,6 +261,7 @@ func setup(game, o := {}):
 		var hole := int(r.id)
 		var lo = Voxel.Baked.new(nfvox, Rect2(Vector2(r.rect.position) * T, Vector2(r.rect.size) * T).grow(T), func(v): depth.draw_under(v, hole, -1))
 		lo.calm = true
+		lo.roam = true
 		layers.append(lo)
 		world.add_child(lo)
 	for r in rooms:
@@ -268,6 +269,7 @@ func setup(game, o := {}):
 		var rect := Rect2(Vector2(rr.rect.position) * T - Vector2(3.0 * T, 3.0 * T), Vector2(rr.rect.size) * T + Vector2(6.0 * T, 6.5 * T))
 		var lay = Voxel.Baked.new(nfvox if wood_room(rr) else fvox, rect, func(v): draw_statics(v, rr))
 		lay.calm = true
+		lay.roam = true
 		layers.append(lay)
 		world.add_child(lay)
 	for r in rooms:                  # over every room's plain floor
@@ -275,6 +277,7 @@ func setup(game, o := {}):
 		var own := int(r.id)
 		var up = Voxel.Baked.new(nfvox, rc.grow_side(SIDE_BOTTOM, 2.0 * T), func(v): depth.draw_under(v, own, 1))
 		up.calm = true
+		up.roam = true
 		layers.append(up)
 		world.add_child(up)
 	depth.add_layers(world)
@@ -809,7 +812,9 @@ func step_cut(dt: float):
 		var people: Array = [player.p]
 		if mates != null:
 			people.append_array(mates.folk.map(func(m): return m.p))
-		ship.way.step(dt, [] if bool(player.seated) else [player.p], people, true, g.smoke, g.audio.ship.ramp.bind(ship.maker))
+		ship.way.step(dt, [] if bool(player.seated) else [player.p], people, true, g.smoke, g.audio.ship.ramp.bind(ship.maker), func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		ship.moves.still = bool(g.settings.get("motion", false))
+		ship.moves.step(dt, people, false, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	cut.step(dt, arrive < 0.0 and launch < 0.0 and lift_k() <= 0.0 and (in_ship() or cut.near(player.p) or (ship.way != null and ship.way.busy())))
 
 ## The gallery bay that holds your walkable deck.
@@ -1753,6 +1758,8 @@ func walk(dt: float):
 	if not in_range():
 		player.face = lerp_angle(float(player.face), mv.angle(), minf(1.0, dt * 14.0))
 	var step: Vector2 = mv * SPEED * g.personal.speed_mult() * dt
+	if ship != null and ship.way != null:
+		step = ship.way.lead(p, step, 7.0)
 	if not stopped(p + Vector2(step.x, 0), 7.0):
 		p.x += step.x
 	if not stopped(p + Vector2(0, step.y), 7.0):

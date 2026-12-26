@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: GalaxyAtLarge-Godot-Web
+          name: InterstellarContractor-Godot-Web
           path: web
       - uses: actions/upload-pages-artifact@v3
         with:

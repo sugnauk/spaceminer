@@ -1,4 +1,4 @@
-"""Galaxy at Large: the hand-drawn decks of the last thirteen small ships
+"""Galaxy at Large: the hand-drawn decks of the last fourteen small ships
 (vx_sk_<ship>_*). Same rules as ship_decks.py, which builds them; plans in
 godot/src/stations/ship_decks_slim.gd.
 
@@ -17,6 +17,7 @@ godot/src/stations/ship_decks_slim.gd.
 | limpet | a potter's studio | wheel, kiln, pots, cot |
 | cuttle | a printing shop | press, prints (drying), cot |
 | mistral | a card room | table, bar, cot |
+| cruiser | a first home, on moving day | bed, boxes, crate, garden chair |
 """
 
 from ship_decks import K, M, S, cushion, front, line3, model, np, rod, rr_mask
@@ -1021,7 +1022,108 @@ def m_cot():
     return cot(S["war"], "gold2", "ivory", "atlas_green2", "gold")
 
 
+# ================================================================ the Cruiser
+
+
+def cruiser_deck():
+    """A first home on moving day: clean pale plates, a bright rug, tape marks
+    for the furniture that hasn't come yet and somebody's shoe prints."""
+    d = small(3, 14, "helix_white2")
+    al = d.area(0, 0, 3, 14)
+    d.plates(al, (1.5,), (3.0, 5.0, 10.0, 12.0), "st_haze", "helix_white2")
+    ho = d.area(0.06, 5.06, 2.94, 9.94)
+    d.planks(ho, ("st_haze2", "helix_white2", "ivory2"), "st_haze", 9, "y", 5)
+    rug = d.area(1.02, 5.4, 2.05, 7.6, 0.1)
+    d.put(rug, "teal2", 1)
+    d.put(rug & (d.v % 20 < 4), "ivory2")
+    d.put(rug & (d.v % 20 > 13) & (d.v % 20 < 16), "ochre")
+    for x0, y0, x1, y1 in ((0.12, 9.1, 0.9, 9.8),):                        # where the table will go
+        q = d.area(x0, y0, x1, y1) & ~d.area(x0 + 0.05, y0 + 0.05, x1 - 0.05, y1 - 0.05)
+        d.put(q & ((d.u + d.v) % 9 < 6), "corv_navy")
+    for i in range(5):                                                         # in from the ramp, and one step back for the kettle
+        d.put(blob(d, 1.42 + 0.16 * (i % 2), 12.6 - i * 0.62, 0.05, 0.1, 0.1), "st_haze")
+    hazard(d, d.area(0.05, 13.72, 2.95, 13.96), "helix_cyan", "corv_navy")
+    return d
+
+
+def bed():
+    """A mattress on two pallets, made with great care, under a string of lights."""
+    m = model(34, 82, 46)
+    for y in (-37, -20, -3, 14, 31):
+        m.box(-14, y, 0, 14, y + 6, 4, "wood_warm2")
+    for x in (-14, -5, 4):
+        m.box(x, -38, 4, x + 9, 38, 7, "wood_warm")
+    m.box(-13, -36, 7, 13, 36, 14, "ivory2")
+    m.box(-14, -37, 11, 14, 14, 16, "teal")
+    for y in (-28, -14, 0):
+        m.box(-14, y, 16, 14, y + 4, 17, "ivory")
+    m.box(-14, 9, 16, 14, 14, 17, "ochre")
+    m.ellipsoid((0, 25, 16), (10, 7, 4), "ivory")
+    for y in (-38, 36):
+        m.box(-16, y, 0, -14, y + 2, 41, "helix_white")
+    line3(m, (-15, -37, 40), (-15, 0, 35), "dark", r=0.5)
+    line3(m, (-15, 0, 35), (-15, 37, 40), "dark", r=0.5)
+    for i in range(9):
+        y = -32 + i * 8
+        z = int(35 + 5 * (y / 36.0) ** 2)
+        m.box(-16, y, z - 3, -13, y + 2, z, "lamp_amber" if i % 2 else "lamp_white")
+    return m
+
+
+def boxes():
+    """Everything you own: three boxes, a plant that rode up front, a guitar."""
+    m = model(30, 46, 52)
+    for x0, y0, z0, x1, y1, z1, c in ((-10, -4, 0, 10, 18, 16, "bark2"), (-8, -20, 0, 9, -6, 12, "wood_warm2"), (-7, 0, 16, 8, 15, 28, "bark2")):
+        m.box(x0, y0, z0, x1, y1, z1, c)
+        m.box(x0, (y0 + y1) // 2 - 1, z1, x1, (y0 + y1) // 2 + 2, z1 + 0.6, "ivory2")
+        m.box((x0 + x1) // 2 - 3, y0 - 0.6, z0 + 5, (x0 + x1) // 2 + 4, y0, z0 + 9, "ivory")
+    rod(m, 0, 7, 4, 28, 34, "helix_white")
+    for a in range(7):
+        t = a * TAU / 7
+        line3(m, (0, 7, 34), (6 * np.cos(t), 7 + 5 * np.sin(t), 42 + a % 3 * 2), "atlas_green" if a % 2 else "atlas_green2", r=1.3)
+    m.ellipsoid((1, -13, 14), (6, 5, 2.4), "ochre")                             # the guitar, on its back
+    m.box(-13, -14, 13, -4, -12, 15, "bark2")
+    rod(m, 1, -13, 1.6, 15.6, 16.6, "dark")
+    return m
+
+
+def chair():
+    """A folding garden chair and a radio on the floor: the living room, so far."""
+    m = model(30, 34, 34)
+    for sx in (-10, 9):
+        line3(m, (sx, -9, 1), (sx, 9, 15), "steel", r=0.9)
+        line3(m, (sx, 9, 1), (sx, -9, 15), "steel", r=0.9)
+        line3(m, (sx, -10, 14), (sx, -13, 30), "steel", r=0.9)
+    for k in range(6):
+        m.box(-9, -9 + k * 3, 14, 9, -7 + k * 3, 15, "teal" if k % 2 else "ivory2")
+    for k in range(5):
+        m.box(-9, -13, 17 + k * 3, 9, -12, 19 + k * 3, "teal" if k % 2 else "ivory2")
+    m.box(-6, 12, 0, 6, 16, 9, "red2")
+    front(m, -5, -1, 2, 7, "dark")
+    front(m, 1, 5, 4, 7, "lamp_amber")
+    line3(m, (5, 14, 9), (9, 14, 20), "steel", r=0.5)
+    return m
+
+
+def crate():
+    """An upturned crate for a table: a kettle, one mug, the ship's handbook."""
+    m = model(30, 30, 34)
+    m.box(-11, -9, 0, 11, 10, 14, "wood_warm2")
+    for z in (2, 8):
+        front(m, -11, 11, z, z + 4, "wood_warm")
+    m.box(-12, -10, 14, 12, 11, 16, "wood_warm")
+    rod(m, -5, 3, 4.6, 16, 23, "steel")
+    rod(m, -5, 3, 2, 23, 25, "red2")
+    line3(m, (-1, 3, 19), (3, 3, 23), "steel", r=0.9)
+    rod(m, 6, 5, 2.4, 16, 21, "helix_cyan")
+    rod(m, 6, 5, 1.5, 20, 21, "bark2")
+    m.box(-6, -8, 16, 5, -2, 18, "ivory")
+    m.box(-6, -8, 18, 0, -2, 18.6, "helix_cyan")
+    return m
+
+
 PIECES = {
+    "cruiser": {"bed": bed, "boxes": boxes, "crate": crate, "chair": chair},
     "tusker": {"bag": bag, "bell": bell, "irons": irons},
     "stiletto": {"board": board, "rail": rail},
     "partisan": {"kites": kites, "coil": coil},
@@ -1036,6 +1138,6 @@ PIECES = {
     "cuttle": {"press": press, "prints": prints, "cot": c_cot},
     "mistral": {"table": table, "bar": bar, "cot": m_cot},
 }
-DECKS = {"tusker": tusker_deck, "stiletto": stiletto_deck, "partisan": partisan_deck, "halyard": halyard_deck, "petrel": petrel_deck,
+DECKS = {"cruiser": cruiser_deck, "tusker": tusker_deck, "stiletto": stiletto_deck, "partisan": partisan_deck, "halyard": halyard_deck, "petrel": petrel_deck,
          "tern": tern_deck, "starling": starling_deck, "flint": flint_deck, "badger": badger_deck, "drover": drover_deck,
          "limpet": limpet_deck, "cuttle": cuttle_deck, "mistral": mistral_deck}

@@ -4358,7 +4358,7 @@
    "cool": 1.0,
    "energy": 1.0,
    "color": "#f2c230",
-   "desc": "Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first upgrade from the Skiff.",
+   "desc": "Optimus ore ferry: a bubble cab, a laser, a gun and an open ore skip. The usual first ship to buy after the Cruiser.",
    "value": 10000,
    "hours": 1.0
   },
@@ -5478,10 +5478,9 @@
    "brand": "Optimus Heavy Industries",
    "cls": "S",
    "tier": 1,
-   "role": "Starter runabout",
+   "role": "Ore runabout",
    "price": 0,
    "rebuy": 5000,
-   "starter": true,
    "hp": 0.85,
    "shield": 0.85,
    "regen": 1.0,
@@ -5504,7 +5503,7 @@
    "cool": 1.0,
    "energy": 0.9,
    "color": "#f2c230",
-   "desc": "Little Optimus ore runabout every new freelancer is handed: a laser, a gun and a pocket-sized skip."
+   "desc": "Little Optimus ore runabout: a laser, a gun and a pocket-sized skip. Long ago every new freelancer was handed one."
   },
   {
    "key": "barnacle",
@@ -8116,6 +8115,81 @@
    "desc": "WarTech dogfighter with two blades a side stacked on one great pivot. In a fight they scissor apart, a gun on the end of each.",
    "value": 52000,
    "hours": 1.9
+  },
+  {
+   "key": "cruiser",
+   "name": "Cruiser",
+   "brand": "Helix Dynamics",
+   "cls": "S",
+   "tier": 1,
+   "role": "Your first ship",
+   "price": 0,
+   "rebuy": 5000,
+   "starter": true,
+   "hp": 0.9,
+   "shield": 0.9,
+   "regen": 1.0,
+   "cargo": 12,
+   "spd": 1.08,
+   "mass": 9,
+   "thrust": 1.1,
+   "turn": 4.6,
+   "mining": 1.0,
+   "tractor": 1.0,
+   "scan": 1.0,
+   "fuel": 1.0,
+   "guns": [
+    "S",
+    "S",
+    "Sm"
+   ],
+   "turrets": [],
+   "mounts": 3,
+   "drones": 0,
+   "cool": 1.0,
+   "energy": 0.95,
+   "deck_w": 0.5,
+   "color": "#7fe6ff",
+   "desc": "The Helix every pilot starts in, one part at a time: scanner, mining laser, guns, cargo holds, main engine. It does a little of everything.",
+   "stages": [
+    {
+     "role": "First ship: she just flies",
+     "cargo": 6,
+     "spd": 0.95,
+     "thrust": 0.9,
+     "guns": [],
+     "mounts": 1
+    },
+    {
+     "role": "First ship, with a scanner",
+     "cargo": 6,
+     "spd": 0.95,
+     "thrust": 0.9,
+     "guns": [],
+     "mounts": 1
+    },
+    {
+     "role": "First ship, with a scanner and a mining laser",
+     "cargo": 6,
+     "spd": 0.95,
+     "thrust": 0.9,
+     "guns": [
+      "Sm"
+     ],
+     "mounts": 1
+    },
+    {
+     "role": "First ship, with everything but holds and main engine",
+     "cargo": 6,
+     "spd": 0.95,
+     "thrust": 0.9
+    },
+    {
+     "role": "First ship, with only the main engine to come",
+     "spd": 0.95,
+     "thrust": 0.9
+    }
+   ]
   }
  ],
  "UNITS": [
@@ -10469,10 +10543,17 @@
    "hint": "Own or inspect the Prospector."
   },
   {
+   "key": "ship_cruiser",
+   "cat": "ships",
+   "title": "Helix Cruiser",
+   "text": "Helix gives every new pilot the same ship, unfinished. The scanner, the mining laser, the guns, the holds and the main engine arrive one at a time, each earned with a day's honest work. Helix says it teaches patience. Pilots say it means nobody ever forgets their first ship.",
+   "hint": "Own or inspect the Cruiser."
+  },
+  {
    "key": "ship_skiff",
    "cat": "ships",
    "title": "Optimus Skiff",
-   "text": "The runabout every new freelancer is handed on day one: a mining laser, a gun and an ore skip the size of a closet. It does everything badly and nothing fatally, which is exactly what a beginner needs.",
+   "text": "The runabout freelancers were handed on day one, until Helix offered something better: a mining laser, a gun and an ore skip the size of a closet. It does everything badly and nothing fatally.",
    "hint": "Own or inspect the Skiff."
   },
   {
@@ -11571,7 +11652,7 @@
    "key": "place_gravelock",
    "cat": "places",
    "title": "Gravelock",
-   "text": "The Concord's prison rock off Glacier Drift. Inmates drill the ore tunnels for merits off their sentences, the commissary sells anything for merits, and the old workings behind the shaft hatch go further than the warden admits.",
+   "text": "The Concord's prison under the ice of Hoarfrost. Inmates mop, wash and serve meals for time off their sentences. Now and then somebody gets out through the air shafts and over the lake, and then the Concord keeps a file on them until somebody deletes it.",
    "hint": "End up in Gravelock."
   },
   {

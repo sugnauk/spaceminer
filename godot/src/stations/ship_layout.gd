@@ -49,6 +49,7 @@ const CardTable := preload("res://src/broadside/table.gd")
 const T := 24.0
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const Gangway := preload("res://src/art/gangway.gd")
+const Moves := preload("res://src/stations/ship_moves.gd")
 const V := 1.5
 const CRATE_CELLS := {"2x2": Vector2(2, 2), "1x2": Vector2(1, 2), "1x1": Vector2(1, 1)}
 const SLAB := 11                 # rows of a painted deck to a model (ship_decks.py)
@@ -180,6 +181,7 @@ const LAMPS := {
 }
 
 var drawn := {}                  # the ship's own plan, drawn by hand (ship_decks.gd)
+var wide := true                 # false aboard a ship you board: pressure doors stand in narrow hatches there (site_breach.gd)
 var own_nose := true             # false on a flagship whose bridge is a stage for the finale
 var bay: Array = []              # a nose of glass ahead of the hull (ship_noses.gd)
 var shaped := false              # its rooms are as wide as the hull is there
@@ -235,6 +237,7 @@ var deck_p := Vector2.ZERO
 ## around it (stations/hull_cut.gd) and its plating walls the deck.
 var hull_walls := true
 var way                          # the stern door, ramp and inner doors, moving (art/gangway.gd)
+var moves                        # cupboards, drawers, fans, machines (ship_moves.gd)
 
 ## The kits of a `brand` ("Optimus Heavy Industries x WarTech Arms"): the
 ## lead's and the partner's (the same one twice for a single maker).
@@ -260,6 +263,13 @@ static func is_piece(nm: String, piece: String) -> bool:
 func wall_at(c: int, r: int, room := "") -> String:
 	var h := Vary.cell_hash(c, r, 28) % 100
 	return mk("wall" if h < 45 else ("wall_v2" if h < 65 else "wall_v3"), room)
+
+## A length of bulkhead, in the manner of the door in it.
+func bulk_at(c: int, r: int, prev: String, room: String) -> String:
+	var by := mk("x", prev).get_slice("_", 2)
+	if wide and Gangway.Parts.WAYS.has(by + "_s"):
+		return "vx_gw_%s_wall_%d" % [by, posmod(c + r, 2)]
+	return wall_at(c, r, room)
 
 ## Every hull has an interior now (it used to be the bigger ones only).
 static func has_interior(key: String) -> bool:
@@ -524,6 +534,41 @@ func bulkheads() -> Array:
 func door_x(r: int) -> float:
 	return float(drawn.doors[r]) + 0.5 if not drawn.is_empty() and drawn.doors.has(r) else cc
 
+## Every way through the bulkhead at this row, by column.
+func door_cols(r: int) -> Array:
+	return [floori(door_x(r))] + drawn.get("ways", {}).get(r, [])
+
+## The wide door that stands at column c of the bulkhead at row r: its maker
+## and size (gangway_kits.gd WAYS), or "" where only the old narrow hatch fits.
+func way_kind(r: int, c: int) -> String:
+	if not wide:
+		return ""
+	var room := str(rows[r - 1][2])
+	var by: String = mk("x", room).get_slice("_", 2)
+	var span := bulk_span(r)
+	for size in ["b", "s"] if cls in ["L", "XL", "X"] else ["s"]:
+		var kind := "%s_%s" % [by, size]
+		if not Gangway.Parts.WAYS.has(kind):
+			continue
+		var n: int = Gangway.SIDE[size]
+		var fits := c - n >= int(span[0]) and c + n <= int(span[1])
+		for i in range(c - n, c + n + 1):
+			fits = fits and not nose_at(i, r)
+		for o in door_cols(r):
+			fits = fits and (o == c or absi(o - c) > n * 2)
+		if fits:
+			return kind
+	return ""
+
+## The columns a bulkhead reaches across: the wider of the two rooms.
+func bulk_span(r: int) -> Array:
+	var c0: int = maxi(int(rows[r - 1][0]), 0)
+	var c1: int = mini(int(rows[r - 1][1]), cols - 1)
+	if shaped and str(rows[r - 1][2]) != "bridge":
+		c0 = mini(c0, int(rows[r][0]))
+		c1 = maxi(c1, int(rows[r][1]))
+	return [c0, c1]
+
 ## The first and last column of the bridge.
 func bridge_span() -> Array:
 	return drawn.helm.slice(2) if drawn.has("helm") else rows[hb].slice(0, 2)
@@ -671,32 +716,34 @@ func build(_room, fill := 0.5):
 	way.lay()
 	if drawn.has("porch"):           # a bright frame round every door, and its light on the floor
 		for d in way.doors:
-			props.append(["vx_sk_%s_porch" % hull, d.p, 0.0, 0.0, d.p.y + 1.0])
+			if d.kind == "":
+				props.append(["vx_sk_%s_porch" % hull, d.p, 0.0, 0.0, d.p.y + 1.0])
 			glows.append([d.p + Vector2(0, 14), T * 1.5, drawn.porch, 1.1])
 			glows.append([d.p - Vector2(0, 16), T * 1.3, drawn.porch, 0.8])
 	for r in hatches:
 		var kind: String = rows[r][2]
 		var prev: String = rows[r - 1][2]
-		var sp3: Array = rows[r - 1]
-		var c0: int = maxi(int(sp3[0]), 0)
-		var c1: int = mini(int(sp3[1]), cols - 1)
-		if shaped and prev != "bridge":        # across the wider of the two rooms
-			c0 = mini(c0, int(rows[r][0]))
-			c1 = maxi(c1, int(rows[r][1]))
-		for c in range(c0, c1 + 1):
-			if nose_at(c, r):
-				continue             # the cockpit's own front stands there
-			if c in drawn.get("ways", {}).get(r, []):
-				props.append([mk("hatch", prev), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
-				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
-				solids.append(Rect2(tile(c + 1, r) - Vector2(4, 3), Vector2(4, 6)))
+		var span := bulk_span(r)
+		var taken := {}                       # columns a wide frame stands in
+		for d in way.doors:
+			if int(d.r) != r or d.kind == "":
 				continue
-			if absf(c + 0.5 - door_x(r)) < 0.6:
+			var side: int = Gangway.SIDE[str(d.kind).get_slice("_", 1)]
+			for c in range(int(d.c) - side, int(d.c) + side + 1):
+				taken[c] = true
+			props.append(["vx_gw_%s_frame" % d.kind, d.p, 0.0, 0.0, o.y + r * T])
+			var w := (side + 0.5) * T - float(d.half)
+			solids.append(Rect2(d.p + Vector2(-float(d.half) - w, -4), Vector2(w, 8)))
+			solids.append(Rect2(d.p + Vector2(float(d.half), -4), Vector2(w, 8)))
+		for c in range(int(span[0]), int(span[1]) + 1):
+			if nose_at(c, r) or taken.has(c):
+				continue             # (the cockpit's own front stands there)
+			if c in door_cols(r):
 				props.append([mk("hatch", prev), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 3), Vector2(4, 6)))
 				solids.append(Rect2(tile(c + 1, r) - Vector2(4, 3), Vector2(4, 6)))
 			else:
-				props.append([wall_at(c, r, kind), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
+				props.append([bulk_at(c, r, prev, kind), tile(c + 0.5, r), 0.0, 0.0, o.y + r * T])
 				solids.append(Rect2(tile(c, r) - Vector2(0, 4), Vector2(T, 8)))
 	# ramp rails
 	solids.append(Rect2(tile(ramp_c0, deck) - Vector2(6, 0), Vector2(6, 2.0 * T)))
@@ -769,6 +816,9 @@ func build(_room, fill := 0.5):
 		refresh_crates(_room.g.hold)
 	elif k0 >= 0:
 		_fill_boxes(k0, fill)
+	if moves == null:
+		moves = Moves.new(self)
+	moves.lay()
 
 ## The ship's own partitions, fittings and pieces, where its plan puts them.
 func _build_drawn():
@@ -1132,7 +1182,7 @@ func draw_storage(v, room):
 				food -= here
 				if vis:
 					var shelves := int(ceil(float(here) * 4.0 / float(per_fridge())))
-					v.put(str(e.model), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
+					v.put(moves.skin(str(e.model)) if moves != null else str(e.model), e.p, 0.0, 1.0, tint, DECK_Z, e.order)
 					if shelves > 0:
 						v.put("vx_sc_food_%d" % mini(shelves, 4), e.p, 0.0, 1.0, tint, DECK_Z, float(e.order) + 0.05)
 					v.add_light(e.p + Vector2(0, 4), DECK_Z + 20.0, 30.0, Color(0.6, 0.95, 1.0), 0.5)
@@ -1406,7 +1456,7 @@ func draw_live(v, room):
 			continue              # the cut-open hull walls the deck itself (hull_cut.gd)
 		if room.visible_at(pr[1], 80.0, pr[3]):
 			# the ship is parked: its stern engines idle on a pilot light
-			v.put(pr[0], pr[1], pr[2], 1.0, v.engines(Color(56.0 / 255.0, 0, 0, 1), v.ENGINES_IDLE), pr[3], pr[4])
+			v.put(moves.skin(pr[0]) if moves != null else pr[0], pr[1], pr[2], 1.0, v.engines(Color(56.0 / 255.0, 0, 0, 1), v.ENGINES_IDLE), pr[3], pr[4])
 	for cp in crate_props:
 		if room.visible_at(cp[1], 60.0, cp[3]):
 			v.put(cp[0], cp[1], cp[2], 1.0, cp[5], cp[3], cp[4])
@@ -1416,6 +1466,8 @@ func draw_live(v, room):
 	draw_storage(v, room)
 	if way != null:
 		way.draw(v)
+	if moves != null:
+		moves.draw(v, room)
 	# engine glow and the helm screens
 	for ex in engine_cols():
 		v.add_light(tile(ex, deck + 1.6), 12.0, 70.0, Color(1.0, 0.55, 0.25), 0.9)

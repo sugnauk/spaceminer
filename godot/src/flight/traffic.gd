@@ -39,6 +39,8 @@ var guests := RandomNumberGenerator.new()   # which ships are the peaceful alien
 var next_id := 1
 var _building := false          # spawning a fleet: claim no freight
 var purpose                     # task 10.4: ships the sim's events call up (flight/purpose.gd)
+var departures                  # ships that left the hangar you were in (flight/departures.gd)
+var reactions                   # what they do about you and each other (flight/reactions.gd)
 
 const Loads := preload("res://src/careers/ship_loads.gd")
 const Energy = preload("res://src/art/energy.gd")
@@ -94,6 +96,8 @@ const MAKERS := ["ATL", "OHI", "HLX", "CRV", "WTA", "UMB", "FRP", "KSA"]
 func _init(game):
 	g = game
 	purpose = preload("res://src/flight/purpose.gd").new(game, self)
+	departures = preload("res://src/flight/departures.gd").new(game, self)
+	reactions = preload("res://src/flight/reactions.gd").new(game, self)
 
 # ------------------------------------------------------------------ API
 
@@ -111,6 +115,13 @@ func agent(id: int) -> Dictionary:
 
 ## Where an NPC ship is now: [pos, heading] (pos is null while docked or in quantum).
 func where(a: Dictionary) -> Array:
+	var w := line(a)
+	if a.has("dodge") and w[0] != null:
+		return [w[0] + a.dodge, float(w[1]) + float(a.get("lean", 0.0))]      # making way (reactions.gd)
+	return w
+
+## Where its plan has it, before it makes way for anybody.
+func line(a: Dictionary) -> Array:
 	if a.has("lead"):
 		var l: Dictionary = by_id.get(int(a.lead), {})
 		if l.is_empty():
@@ -124,13 +135,20 @@ func where(a: Dictionary) -> Array:
 	match str(lg.k):
 		"fly":
 			return sample(lg, float(lg.t))
+		"free":
+			return [lg.p, lg.a]
 		"hold":
 			var ph := float(lg.t) * 0.35 + float(lg.get("ph0", 0.0))
 			var p: Vector2 = lg.c + Vector2.from_angle(ph) * HOLD_R
 			return [p, ph + PI * 0.5]
 		"work":
 			var drift := Vector2(sin(float(lg.t) * 0.3 + a.id) - sin(float(a.id)), cos(float(lg.t) * 0.23 + a.id) - cos(float(a.id))) * 10.0
-			return [lg.c + drift, float(lg.face)]
+			if lg.has("still"):
+				drift = Vector2.ZERO
+			var face := float(lg.face)
+			if lg.has("from"):
+				face = lerp_angle(float(lg.from), face, smoothstep(0.0, departures.TURN_T, float(lg.t)))
+			return [lg.c + drift, face]
 	return [null, 0.0]
 
 func count_in(wi: int) -> int:
@@ -141,7 +159,7 @@ func police_near(p: Vector2, r: float) -> Dictionary:
 	var best := {}
 	var bd := r
 	for a in agents_in(int(g.S.current)):
-		if str(a.role) != "police":
+		if str(a.role) != "police" or str(a.leg.get("mode", "")) in ["come", "chase"]:      # (busy: reactions.gd)
 			continue
 		var w := where(a)
 		if w[0] == null:
@@ -216,6 +234,7 @@ func build():
 	flashes.clear()
 	next_id = 1
 	purpose.reset()
+	reactions.clear()
 	built_for = g.S
 	built_wi = int(g.S.current)
 	rng.seed = 7741 + int(g.db.systems.size()) * 131
@@ -357,7 +376,7 @@ func make(role: String, st: Dictionary, own := "") -> Dictionary:
 		var guest := own if own != "" else KithShips.guest(role, str(st.cul), system_key(int(st.si)), guests)
 		if guest != "":
 			model = guest
-			code = str(KithShips.SHIPS[guest].code)
+			code = str(KithShips.SHIPS.get(guest, {"code": code}).code)
 	var a := {"id": next_id, "role": role, "home": int(st.wi), "model": model, "sc": scale_of(model),
 		"fac": faction_for(role, str(st.cul)), "call": "%s-%03d" % [code, 100 + (next_id * 37) % 900],
 		"cargo": {}, "value": 0, "task": "", "dest": -1, "plan": [], "leg": {"k": "dock", "wi": int(st.wi), "t": 0.0, "dur": 60.0},
@@ -904,6 +923,7 @@ func next_leg(a: Dictionary):
 			if prev != null:
 				lg["ph0"] = ((prev as Vector2) - lg.c).angle()
 	if str(lg.k) == "fly":
+		reactions._drop_dodge(a)      # the new leg starts from where it is
 		if prev != null:
 			lg.pts = lg.pts.duplicate()
 			lg.pts[0] = prev
@@ -946,8 +966,10 @@ func step(dt: float):
 			tick(a, dt, cur)
 		elif slow:
 			tick(a, slow_t, cur)
+	reactions.step(dt, cur)
 	if slow:
 		purpose.step(slow_t)
+		departures.sweep()
 		slow_t = 0.0
 		step_police(cur)
 	var now: float = g.time
@@ -1001,6 +1023,8 @@ func tick(a: Dictionary, dt: float, cur: int):
 					a.value = 0
 					a.task = "Heading home to " + station_label(int(a.home))
 				next_leg(a)
+		"free":
+			reactions.fly(a, dt)
 		"engaged":
 			lg.t = float(lg.t) + dt
 			if float(lg.t) >= float(lg.dur):
@@ -1040,7 +1064,7 @@ func raidable(a: Dictionary) -> bool:
 		return false
 	if (a.get("items", {}) as Dictionary).is_empty():
 		return false
-	return str(a.leg.get("k", "")) in ["fly", "hold", "work"]
+	return str(a.leg.get("k", "")) in ["fly", "hold", "work", "free"]
 
 ## Raidable ships in a system within r of p, nearest first.
 func raid_targets(wi: int, p: Vector2, r: float) -> Array:
@@ -1109,6 +1133,8 @@ func ambush(a: Dictionary, wi: int, job := -1) -> Dictionary:
 			e.outlaw = true
 			e.aggro = true
 	remove(a)
+	if a.has("captain"):
+		g.captains.attacked(int(a.captain), o)
 	return o
 
 func _raided(wi: int, bandit: bool, k: String, p: Vector2) -> Dictionary:
@@ -1151,12 +1177,13 @@ func draw_voxel(v, wi: int):
 		var m := str(a.model)
 		if not v.has_sprite(m):
 			continue
-		var ang: float = w[1]
+		var ang: float = float(w[1]) + reactions.rock(a)
 		# inside the door the hull slips behind the station's face
 		var inside := absf(p.x - dc.x) < 60.0 and p.y < dc.y + 30.0 and p.y > dc.y - 80.0
 		var order := (dc.y - 30.0) if inside else p.y + 40.0
-		v.put(m, p, ang, float(a.sc), Color(0, 0, 0, 1), 0.0, order)
+		v.put(m, p, ang, float(a.sc), g.combat_view.coat_of(v, a), 0.0, order)
 		Thrusters.other(v, "t%d" % int(a.id), m, p, ang, float(a.sc), 0.0, order, float(g.time), float(g.zoom))
+		reactions.draw(v, a, p, ang, order)
 		var fire := KithShips.flame(m, g.strikes.ENGINE)
 		var col := fire
 		if str(a.role) == "police":
@@ -1171,7 +1198,7 @@ func draw_voxel(v, wi: int):
 ## The beams local ships are using: [from, to, width, colour, kind]. A patrol
 ## scanning you, salvage crews' torches and mining teams' cutters.
 func beams_now(now: float) -> Array:
-	var out: Array = []
+	var out: Array = reactions.beams(now)
 	var wi := int(g.S.current)
 	var cb = g.get("contraband")
 	if cb != null and float(cb.scan_t) >= 0.0 and str(cb.scan_by) == "police":
@@ -1236,7 +1263,7 @@ func draw_fx(fx: Node2D):
 				"patrol": col = Color(1.0, 0.85, 0.45)
 				"refugee": col = Color(0.75, 1.0, 0.8)
 				"salvager": col = Color(0.65, 0.85, 1.0)
-			fx.draw_string(font, p + Vector2(-90, -36), "%s  ·  %s" % [str(a.call), TAGS.get(str(a.role), "")], HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(col, al))
+			fx.draw_string(font, p + Vector2(-90, -36), "%s  ·  %s" % [str(a.call), a.get("tag", TAGS.get(str(a.role), ""))], HORIZONTAL_ALIGNMENT_CENTER, 180, 11, Color(col, al))
 			fx.draw_string(font, p + Vector2(-130, -22), str(a.task), HORIZONTAL_ALIGNMENT_CENTER, 260, 9, Color(0.8, 0.85, 0.9, al * 0.8))
 
 ## Where ships enter and leave the system: a clap of plasma, and the comet of

@@ -21,6 +21,7 @@ extends RefCounted
 
 const Folk := preload("res://src/onfoot/folk.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
+const CrewLook := preload("res://src/onfoot/crew_look.gd")
 const Char := preload("res://src/stations/char_panels.gd")
 const Kiosk := preload("res://src/ui/kiosk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
@@ -217,7 +218,7 @@ func board(tr: Dictionary):
 	var lp: Vector2 = room.lift_near(c).front()
 	tr.state = "boarding"
 	pilots.append({"p": lp, "path": [Vector2(lp.x, (room.BAY_D + 1.6) * T), Vector2(foot.x, (room.BAY_D + 1.6) * T), foot],
-		"face": -PI * 0.5, "walk": 0.0, "tr": tr, "board": true, "t": 0.0, "who": str(tr.get("guest", {}).get("who", ""))})
+		"face": -PI * 0.5, "walk": 0.0, "tr": tr, "board": true, "t": 0.0, "who": str(tr.get("guest", {}).get("who", "")), "captain": int(tr.get("captain", -1))})
 
 ## A traffic ship just landed: its pilot heads for the lift, a hand checks it.
 func landed(tr: Dictionary):
@@ -227,7 +228,7 @@ func landed(tr: Dictionary):
 	var foot := Vector2(c.x - 0.6 * T, (room.BAY_D - 3.2) * T)
 	var lp: Vector2 = room.lift_near(c).front()
 	pilots.append({"p": foot, "path": [Vector2(foot.x, (room.BAY_D + 1.6) * T), Vector2(lp.x, (room.BAY_D + 1.6) * T), lp],
-		"face": PI * 0.5, "walk": 0.0, "tr": null, "board": false, "t": 0.0, "who": str(tr.get("guest", {}).get("who", ""))})
+		"face": PI * 0.5, "walk": 0.0, "tr": null, "board": false, "t": 0.0, "who": str(tr.get("guest", {}).get("who", "")), "captain": int(tr.get("captain", -1))})
 	var spot := Vector2(c.x + 1.4 * T, (room.BAY_D - 3.0) * T)
 	var start := Vector2(c.x + 3.0 * T, (room.BAY_D + 2.4) * T)
 	crew.append({"p": start, "path": [Vector2(spot.x, start.y), spot, Vector2(spot.x, start.y), start], "face": -PI * 0.5,
@@ -246,6 +247,8 @@ func pad_word(b: int) -> String:
 	return "Pad" if str(room.bays[b].cls) == "S" and room.size == "S_pad" else "Bay"
 
 func ship_name(tr: Dictionary) -> String:
+	if tr.has("captain"):
+		return "the " + str(g.captains.who(int(tr.captain)).ship)
 	return str(tr.guest.name) if tr.has("guest") else hull_name(str(tr.model))
 
 func hull_name(m: String) -> String:
@@ -394,6 +397,9 @@ func draw(v, t: float):
 			continue
 		if str(p.who) != "":
 			Cast.draw(v, str(p.who), p.p, float(p.face), room.floor_z(p.p), (p.p as Vector2).y + 0.1)
+			continue
+		if int(p.captain) >= 0:
+			CrewLook.draw(v, g.captains.who(int(p.captain)).who, p.p, float(p.face), room.floor_z(p.p), (p.p as Vector2).y + 0.1, {"walk": float(p.walk), "moving": true})
 			continue
 		Folk.draw(v, Folk.of(p, "pilot", int(p.p.x) + int(p.board)), p.p, float(p.face), room.floor_z(p.p), (p.p as Vector2).y + 0.1, float(p.walk), true)
 	if term_p != Vector2.INF and room.visible_at(term_p, 60.0):

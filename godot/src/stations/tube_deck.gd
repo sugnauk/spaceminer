@@ -24,6 +24,7 @@ const AREAS := [
 	{"name": "Shops", "long": "Shopping arcade", "sub": "Clothes · armour · guns · supplies", "col": "#ff8fc0", "floor": "vx_int_dp_isle", "lane": "vx_sd_floor_timber"},
 	{"name": "Food", "long": "Night market", "sub": "Food and drink", "col": "#ffc48a", "floor": "vx_sd_floor_timber", "lane": "vx_sd_floor_tile"},
 	{"name": "Ship sales", "long": "Shipyard floor", "sub": "Ships · fitters · paint", "col": "#6fe0c4", "floor": "vx_sd_floor_steel", "lane": "vx_sd_floor_works"}]
+const SALES := 4                # the ship sales stop: shut until your first ship is finished (first_ship.gd)
 ## A block of neon beside the line, by the kind in the plan: models, how deep
 ## its foot is (tiles), half its width and its height (world units).
 const TOWERS := {
@@ -480,9 +481,11 @@ func _pace(from: int, to: int) -> float:
 
 ## The stops you can pick, for the map on the platform (tube_map.gd).
 func tube_dests() -> Array:
-	return range(AREAS.size()).map(func(i): return {"to": i, "name": str(AREAS[i].name), "sub": str(AREAS[i].sub), "col": Color(str(AREAS[i].col)), "here": i == here, "time": ride_time(here, i) if i != here else 0.0})
+	return range(AREAS.size()).map(func(i): return {"to": i, "name": str(AREAS[i].name), "sub": str(AREAS[i].sub), "col": Color(str(AREAS[i].col)), "here": i == here, "time": ride_time(here, i) if i != here else 0.0, "shut": i == SALES and not g.first_ship.complete()})
 
 func ride_tube(to: int) -> bool:
+	if to == SALES and g.first_ship.shut():
+		return false
 	if riding >= 0 or to < 0 or to >= AREAS.size() or area_here() < 0:
 		return false
 	var tr: Dictionary = trams[0]

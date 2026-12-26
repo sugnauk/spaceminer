@@ -353,7 +353,7 @@ func test_respawn_and_loss():
 
 func test_prices():
 	var sk := _hull("skiff")
-	ok(float(g.db.hull(sk).price) == 0.0, "the starter Skiff stays free")
+	ok(float(g.db.hull(sk).price) == 0.0, "the old starter, the Skiff, stays free")
 	var per_h := {"S": 800.0, "M": 1800.0, "L": 3500.0, "XL": 5500.0, "X": 8000.0}
 	var span := {"S": [1.0, 2.0], "M": [3.0, 5.0], "L": [8.0, 12.0], "XL": [20.0, 30.0], "X": [40.0, 40.0]}
 	var bad: Array = []
@@ -413,7 +413,7 @@ func test_copies_and_claims():
 	ow.step(1800.0)
 	ok(ow.ready_copies(dm) == 1 and ow.st().claims.is_empty(), "then it counts down and the ship is back")
 	ok(is_equal_approx(ow.wait_of(_hull("monarch")), 3600.0) and is_equal_approx(ow.wait_of(_hull("nomad")), 900.0), "medium 15 min, capital 60 min")
-	ok(ow.fee(_hull("skiff")) == 0.0 and ow.file(_hull("skiff")).is_empty(), "the starter has no claim")
+	ok(ow.fee(_hull("cruiser")) == 0.0 and ow.file(_hull("cruiser")).is_empty(), "the starter has no claim")
 	# save keeps copies and claims
 	ow.file(sp)
 	var path := "user://test_fleet_own.save"
