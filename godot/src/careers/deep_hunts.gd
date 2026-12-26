@@ -333,5 +333,4 @@ func look():
 	moon.position = o.site if alive else husk.p
 	moon.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 	moon.get_child(1).visible = alive
-	moon.get_child(1).modulate.a = 1.0 if what == "sun" else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
 	moon.get_child(1).modulate.a = 1.0 if what in ["sun", "grave", "wound"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
