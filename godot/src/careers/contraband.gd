@@ -22,7 +22,8 @@ extends RefCounted
 ##    Task 6.5: with anything banned aboard, the scan opens with a hail
 ##    (smuggling.gd): declare, bribe or stay quiet.
 ##  * Black markets: stations in the Outer Rim buy everything. Prices drop as
-##    you sell into one market and recover over time.
+##    you sell into one market and recover over time. Each pays its own
+##    price; crew bosses, city dealers and buying: black_trade.gd.
 ##
 ## State: S.contraband (store). Crates and stashes in space are runtime.
 ## S.contraband.ghost holds the goods in the hidden hold, {goods key: units}.
@@ -56,7 +57,8 @@ const EVADE_RANGE := 750.0
 const DEEP_SCAN := 0.15           # chance a core-space scan finds the compartment
 const HEAVY := 20                 # units found that count as trafficking
 const PICKUP := 60.0
-const PRICE_FLOOR := 0.12        # what a flooded market still pays: a huge stash in one place is about 40 min of work
+const PRICE_FLOOR := 0.05        # what a flooded market still pays: past that, a crew's boss pays more (black_trade.gd)
+const FULL := 60.0              # units of a good that flood a market
 
 var rng := RandomNumberGenerator.new()
 var crates: Array = []            # [{wi, p, goods {k: n}}]
@@ -359,17 +361,25 @@ func black_market() -> bool:
 func _free_port(wi: int) -> bool:
 	return g.get("colonies") != null and g.colonies.lawless(wi)
 
-func price(k: String) -> float:
-	var si := str(g.db.system_of(int(g.S.current)))
-	var sold := float(st().sold.get(si, {}).get(k, 0.0))
-	var om: float = g.orgs.sell_mult(int(si), "fence") if g.get("orgs") != null else 1.0
-	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / 120.0, PRICE_FLOOR, 1.0) * g.pay.found_mult() * om * g.dens.price_k(k))
+## What a unit fetches at the market you are at, after `more` others.
+func price(k: String, more := 0) -> float:
+	return price_in(int(g.db.system_of(int(g.S.current))), k, more, g.dens.price_k(k))
+
+## The same at the market of system si.
+func price_in(si: int, k: String, more := 0, den_k := 1.0) -> float:
+	var sold := float(st().sold.get(str(si), {}).get(k, 0.0)) + more
+	var om: float = g.orgs.sell_mult(si, "fence") if g.get("orgs") != null else 1.0
+	return roundf(float(GOODS[k].price) * clampf(1.0 - sold / FULL, PRICE_FLOOR, 1.0) * g.pay.found_mult() * om * g.btrade.place_k(si, k) * den_k)
+
+## n units went into the market you are at.
+func flood(k: String, n: int):
+	var m: Dictionary = st().sold.get_or_add(str(g.db.system_of(int(g.S.current))), {})
+	m[k] = float(m.get(k, 0.0)) + n
 
 func sale_value() -> float:
 	var v := 0.0
-	for where in ["hold", "hidden", "ghost"]:
-		for k in st()[where]:
-			v += price(k) * int(st()[where][k])
+	for k in GOODS:
+		v += g.btrade.quote(k, g.btrade.spare(k))
 	return v
 
 ## Sell one kind of contraband from the open hold at a fence (the cargo
@@ -396,27 +406,12 @@ func sell_key(k: String) -> float:
 		g.notify("Fenced %d %s: +%s CR" % [n, str(GOODS[k].name), g.fmt(got)], Color("#ffd27a"))
 	return got
 
-## Sell everything at an Outer Rim black market.
+## Sell everything of yours at a black market (never a run's load).
 func sell_all() -> float:
-	if not black_market():
-		return 0.0
-	var s := st()
-	var si := str(g.db.system_of(int(g.S.current)))
-	if not s.sold.has(si):
-		s.sold[si] = {}
 	var got := 0.0
-	for where in ["hold", "hidden", "ghost"]:
-		for k in s[where]:
-			var n := int(s[where][k])
-			for i in range(n):
-				var p := price(k)
-				got += p
-				s.sold[si][k] = float(s.sold[si].get(k, 0.0)) + 1.0
-			g.bus.emit_event("cargo_sold", {"wi": int(g.S.current), "station": si, "res": k, "amount": n, "credits": got, "illegal": true})
-		s[where] = {}
+	for k in GOODS:
+		got += g.btrade.sell(k, g.btrade.spare(k))
 	if got > 0.0:
-		g.earn(got)
-		s.earned = float(s.earned) + got
 		g.notify("Fenced the goods: +%s CR" % g.fmt(got), Color("#ffd27a"))
 	return got
 

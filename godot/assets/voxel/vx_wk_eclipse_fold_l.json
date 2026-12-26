@@ -8,5 +8,6 @@
  "name": "vx_wk_eclipse_fold_l",
  "w": 118,
  "h": 38,
- "depth": 13
+ "depth": 13,
+ "belly": true
 }

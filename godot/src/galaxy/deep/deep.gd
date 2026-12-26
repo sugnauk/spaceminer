@@ -24,7 +24,6 @@ const PLACES := {
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3
-const TILT := 38.0
 const CLS := "S"                  # the only hulls that fit
 const DASH_SAFE := 0.36           # seconds of a dash nothing touches you
 const BACK := 20.0                 # energy a clean dash gives back

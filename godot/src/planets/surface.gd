@@ -49,6 +49,7 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const StreetDealer := preload("res://src/planets/street_dealer.gd")
 const CityCompany := preload("res://src/planets/city_company.gd")
 const Regulars := preload("res://src/stations/regulars.gd")
 const CityAdverts := preload("res://src/planets/city_adverts.gd")
@@ -135,6 +136,7 @@ var fun = null                    # music, cards, painters and a city's children
 var mingle = null                 # who stops to talk (city_company.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
+var dealer = null                 # who buys drugs in a back street (street_dealer.gd)
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
 var outpost_day := false          # ... an outpost's (town_day.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
@@ -269,7 +271,7 @@ func setup(game, o := {}):
 		giant = HuntScenes.get(str(contract.hunt.get("scene", "")), GiantHunt).new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
-	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
+	vox.view_tan = tan(deg_to_rad(view_deg))
 	duel.setup()
 	if store != null:
 		store.setup()
@@ -326,6 +328,8 @@ func setup(game, o := {}):
 		if contract.is_empty() and giant == null and (outpost_day or str(map.kind) == "city"):
 			pets = load("res://src/planets/town_pets.gd").new(self)
 			fun = load("res://src/planets/street_play.gd").new(self)
+	if StreetDealer.here(self):
+		dealer = StreetDealer.new(self)
 	add_child(hud)
 	suit = SuitHud.new(g)
 	hud.add_child(suit)
@@ -1551,6 +1555,8 @@ func _process(dt: float):
 	moves.step_all(dt, player.p, npcs.filter(func(n): return not bool(n.get("moving", false)) and visible_at(n.p, 60.0)).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if day != null and not calm:
 		day.step(dt)
+	if dealer != null and pfly == null:
+		dealer.step(dt)
 	if street != null and pfly == null:
 		street.step(dt)
 	if talk != null:
@@ -1602,8 +1608,9 @@ func _process(dt: float):
 	# camera: low and fixed like the stations, clamped to the site; at the
 	# back the sky shows over the ridge
 	var vs := get_viewport_rect().size
-	var sy := cos(deg_to_rad(VIEW_DEG))
-	var vt := tan(deg_to_rad(VIEW_DEG))
+	view_deg = g.cams.foot(self, view_deg, dt)
+	var sy := cos(deg_to_rad(view_deg))
+	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	if pfly != null:
 		focus = pfly.focus()
@@ -2090,6 +2097,8 @@ func update_near():
 		return
 	if street != null and street.near():
 		return
+	if dealer != null and dealer.near():
+		return
 	if SiteTwist.near(self):
 		return            # a downed pilot (the distress twist)
 	if p.distance_to(ramp_p) < SHIP_R:
@@ -2196,6 +2205,8 @@ func interact():
 			giant.use(near)
 		"street":
 			street.use(near)
+		"dealer":
+			dealer.use()
 		"sf_mech":
 			mech.board()
 		"sf_revive":
@@ -2520,6 +2531,8 @@ func draw_room(v):
 		Gen.towns().draw(self, v)
 	if day != null:
 		day.draw(v)
+	if dealer != null:
+		dealer.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
 	if pets != null:
@@ -2687,6 +2700,8 @@ func draw_shade():
 		Gen.towns().shade(self, shade)
 	if day != null:
 		day.shade(shade)
+	if dealer != null:
+		dealer.shade()
 	fauna.shade()
 	if pets != null:
 		pets.shade(func(p, r): _shadow(p, r))
@@ -2746,6 +2761,8 @@ func draw_fx():
 		fauna.hunt.bars(fx_node, vt)
 	if street != null:
 		street.fx()
+	if dealer != null:
+		dealer.fx()
 	if survey != null:
 		survey.draw_fx(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home

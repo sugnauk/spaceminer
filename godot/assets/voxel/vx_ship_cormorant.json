@@ -266,5 +266,6 @@
    "droop": 0.95
   }
  ],
- "bare": true
+ "bare": true,
+ "belly": true
 }

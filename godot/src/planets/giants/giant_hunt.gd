@@ -37,6 +37,7 @@ const Lookouts := preload("res://src/planets/giants/lookouts.gd")
 const Scorch := preload("res://src/art/scorch.gd")
 ## The colour of the dust each throws up, and what the hunters at the camp
 ## call after you as you go in again: something it does that you can use.
+const COUSINS := {"stone": preload("res://src/planets/giants/stone_ray.gd"), "spotted": preload("res://src/planets/giants/spotted_ray.gd")}      # giants.gd FORMS
 const DUST := {"worm": Color("#dcb88a"), "hill": Color("#a08a60"), "kraken": Color("#dcecf4"), "ray": Color("#9a94ac"), "crab": Color("#a88a78"), "stilt": Color("#a08c68")}
 const AGAIN := {
 	"worm": ["Rock holds. It can't come up through it", "Its body draws back before it falls. Go sideways, not back", "Collar and belly first. Then it has nothing to spit with"],
@@ -113,7 +114,7 @@ func _init(scene, at: Node):
 	sc = scene
 	g = sc.g
 	terms = sc.contract.hunt
-	info = g.giants.KINDS[str(terms.kind)]
+	info = g.giants.row(terms)
 	rng.seed = int(sc.contract.get("seed", 1)) ^ 0x91a7
 	field = Rect2(Vector2(sc.map.field.position) * T, Vector2(sc.map.field.size) * T)
 	plain = str(info.get("den", "")) == "plain"
@@ -155,7 +156,7 @@ static func wild(m: Dictionary) -> bool:
 	return Hunts.stray(m)
 
 func _make_beast():
-	return BEASTS[str(terms.kind)].new(self)
+	return COUSINS.get(str(terms.get("form", "")), BEASTS[str(terms.kind)]).new(self)
 
 func _at(x: float, y: float, off := 0.0) -> Vector2:
 	return field.position + field.size * Vector2(x, y) + Vector2(rng.randf_range(-off, off), rng.randf_range(-off, off) * 0.5)
@@ -633,7 +634,7 @@ func _lying(dt: float):
 		_refill()
 		after.drop()
 		beast.again()
-		var say: Array = AGAIN.get(str(terms.kind), [])
+		var say: Array = info.get("hints", AGAIN.get(str(terms.kind), []))
 		if not say.is_empty():
 			g.notify(str(say[(int(terms.tries) - 1) % say.size()]), Color("#c9d6df"))
 	if down <= 0.0:

@@ -29,8 +29,12 @@ func info(item: Dictionary) -> Dictionary:
 	if str(item.kind) == "boss":
 		var b := str(g.dens.DENS[lair].boss)
 		var d := {"name": g.people.name_of(b), "desc": "", "price": 0.0, "lock": "", "owned": false, "model": "", "scale": 1.0, "verb": "Sit down", "info_only": true, "no_brand": true}
-		d.desc = "%s. %s, and where you stand with the %s." % [g.people.title_of(b), {"kitchens": "Work, the vats", "split": "Work, the ships you bring", "liner": "Break-ins, the crew to do them with"}[lair], g.orgs.name_of(str(g.dens.DENS[lair].org))]
+		d.desc = "%s. %s, and where you stand with the %s." % [g.people.title_of(b), {"kitchens": "Work, the vats, a buyer for a whole load", "split": "Work, the ships you bring, a buyer for a whole load", "liner": "Break-ins, the crew to do them with, a buyer for a whole load"}[lair], g.orgs.name_of(str(g.dens.DENS[lair].org))]
 		return d
+	if str(item.kind) == "store":
+		var place := "den:" + lair
+		return {"name": "Your store", "desc": "The %s keep it for you, and nobody asks what it is. %d units in it, room for %d. Bigger as they come to rate you." % [g.orgs.name_of(str(g.dens.DENS[lair].org)), g.cbay.units_at(place), g.cbay.cells(place) * g.cbay.unit()],
+			"price": 0.0, "lock": "", "owned": false, "model": "", "scale": 1.0, "verb": "Open", "info_only": true, "no_brand": true}
 	if str(item.kind) == "pit":
 		return {"name": "The pit", "desc": "One of theirs against you, for money, until somebody can't stand up.", "price": 0.0, "lock": "", "owned": false, "model": "", "scale": 1.0, "verb": "Talk to the doorman", "info_only": true, "no_brand": true}
 	var out: Dictionary = super(item)

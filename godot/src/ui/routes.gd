@@ -21,7 +21,7 @@ const APPS := [
 	["home", "Home", "home", [["home", "Overview"], ["news", "News"], ["people", "People"], ["goals", "Goals"], ["log", "Log"]]],
 	["contracts", "Contracts", "jobs", [["c_all", "All"], ["c_active", "Active"], ["c_combat", "Combat"], ["c_mining", "Mining"],
 		["c_cargo", "Cargo"],
-		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Black Market"]]],
+		["c_onfoot", "On foot"], ["c_salvage", "Salvage"], ["c_backroom", "Black Market"], ["c_trade", "Street prices"]]],
 	["map", "Map", "map", [["galaxy", "Galaxy"], ["system", "System"], ["local", "Local"], ["area", "Area"], ["landing", "Landing"]]],
 	["ship", "Ship", "ship", [["upgrades", "Loadout"], ["inventory", "Inventory"], ["shipyard", "Hangar"], ["collection", "Collection"], ["craft", "Blueprints"],
 		["craft_bench", "Bench"], ["insurance", "Insurance"]]],
@@ -60,7 +60,7 @@ const FEATURES := {
 	"contracts": "c_all", "missions": "c_all", "jobs": "c_combat", "combat_ladder": "c_combat", "mission_board": "c_all",
 	"active_contracts": "c_active", "merc_board": "c_combat", "bounties": "c_combat",
 	"cargo_contracts": "c_cargo", "mining_contracts": "c_mining", "rescue_calls": "c_salvage", "salvage_jobs": "c_salvage",
-	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom",
+	"contracts_onfoot": "c_onfoot", "contract_hub": "c_onfoot", "back_room": "c_backroom", "street_prices": "c_trade", "dealers": "c_trade",
 	# Standing
 	"factions": "factions", "reputation": "factions", "diplomacy": "factions",
 	"trade_routes": "factions", "foreign_tech": "factions",
@@ -134,7 +134,7 @@ const KIOSKS := {
 	# your crew (onfoot/crew.gd): someone to hire or the rescue desk, and one of yours
 	"person": ["Someone in a crowd / rescue desk", "crew"], "mate": ["One of your crew", "crew"],
 	# space
-	"fence": ["Black-market fence", "law"],
+	"fence": ["Black-market fence", "c_trade"], "dealer": ["City dealer (a back street of a capital)", "c_trade"], "store": ["Your store at a criminal base", "inventory"],
 	# v0.29 planet surfaces (planets/surface.gd): what you can use on foot
 	"sf_ship": ["Your landed ship (stow ore, take off)", "inventory"], "sf_kiosk": ["Landing-zone counter", "c_onfoot"],
 	"sf_ore": ["Ore node (hand drill)", "inventory"], "sf_salvage": ["Wreck salvage point", "c_salvage"], "sf_scan": ["Field survey mark", "c_onfoot"],
