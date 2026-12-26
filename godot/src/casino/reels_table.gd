@@ -1,6 +1,7 @@
 extends "res://src/casino/table.gd"
-## Ore Reels up close: three reels of real ore behind glass, the pot in lights
-## above them and what pays beside them. The rules are reels.gd.
+## Ore Reels from its stool: three reels of real ore behind glass, what pays at
+## both sides of them, the pot in lights above, a desk with your chips on it and
+## a lever to pull. The rules are reels.gd.
 
 const Reels := preload("res://src/casino/reels.gd")
 const STOP := [0.95, 1.45, 2.1]          # s until each reel stands
@@ -16,6 +17,44 @@ var out_ := {}
 var put := 0.0
 var pot := 0.0                   # as the lights show it
 var pics := {}
+const GLASS := Rect2(-23, 34.6, 46, 25.6)        # x and z of the window
+const DEPTH := -11.4                              # and how far away it is
+const HUB := Vector3(31.5, -8, 33)               # the lever's foot
+
+func picture() -> Vector2:
+	return Vector2(1104, 614)
+
+func room():
+	far.eye = Vector3(0, 31, 50)
+	far.pitch = 0.17
+	far.wide = 0.80
+	hand = Vector3(15, 5, 27)
+	hall()
+	for i in range(-1, 2):
+		var x := i * 68.0
+		var a := {"air": Vector3.ONE * (1.0 if i == 0 else 0.8)}
+		far.put("lo%d" % i, "vx_seat_reel_lo", Vector3(x, -14, 0), a)
+		far.put("hi%d" % i, "vx_seat_reel_hi", Vector3(x, -14, 33.5), a)
+		if i != 0:
+			far.put("lever%d" % i, "vx_seat_lever", Vector3(x, 0, 0) + HUB, a)
+			far.plane("glass%d" % i, null, Vector3(x + GLASS.position.x, DEPTH - 0.4, GLASS.end.y), Vector3(GLASS.size.x, 0, 0), Vector3(0, 0, -GLASS.size.y), {"kind": 2, "order": 8.0})
+	near.plane("cloth", pane.get_texture(), Vector3(GLASS.position.x, DEPTH, GLASS.end.y), Vector3(GLASS.size.x, 0, 0), Vector3(0, 0, -GLASS.size.y))
+
+func named() -> bool:
+	return false
+
+func in_room(p: Vector2, z := 0.0) -> Vector3:
+	return Vector3(GLASS.position.x + p.x / seen.x * GLASS.size.x, DEPTH + z, GLASS.end.y - p.y / seen.y * GLASS.size.y)
+
+func chip_spot(i: int) -> Vector3:
+	return Vector3(-22.0 + i * 5.0, -2.5, 28.6)
+
+func reach_for(_key: String) -> Vector3:
+	return Vector3(12, 2, 27)
+
+func move_room(_dt: float):
+	var a := 1.15 * sin(clampf(spun / 0.55, 0.0, 1.0) * PI)       # it comes towards you
+	near.put("lever", "vx_seat_lever", HUB, {"way": Basis(Vector3(1, 0, 0), -a)})
 
 func felt() -> Color:
 	return Color("#3a1230")
@@ -23,7 +62,7 @@ func felt() -> Color:
 func begin():
 	glass = _layer(_draw_glass)
 	glass.clip_contents = true
-	move_child(glass, live.get_index())
+	desk.move_child(glass, live.get_index())
 	lay()
 	pot = float(house.st().pot)
 	stops = [randi() % 23, randi() % 23, randi() % 23]
@@ -41,11 +80,10 @@ func _res(i: int) -> int:
 	return i
 
 func lay():
-	var h := area.size.y - 88.0 * k
-	cell = Vector2(minf(h / 3.0 * 1.32, area.size.x * 0.17), h / 3.0)
-	case_ = Rect2(area.position.x + 20.0 * k, area.position.y + 48.0 * k, cell.x * 3.0, h)
+	case_ = Rect2(seen.x * 0.17, 0.0, seen.x * 0.66, seen.y)
+	cell = case_.size / 3.0
 	spots.clear()
-	spots["bet"] = Rect2(case_.position.x, case_.position.y, case_.size.x, case_.size.y)
+	spots["bet"] = Rect2(Vector2.ZERO, seen)
 	if glass != null:
 		glass.position = case_.position
 		glass.size = case_.size
@@ -77,13 +115,24 @@ func pull(where := []):
 	before = bets
 	bets = {}
 	spun = 0.0
+	touch(HUB + Vector3(-1, 3, 14))
 	say("")
 	g.audio.play("ar_coin", Vector2.ZERO)
 	refresh()
 
-func tapped(_p: Vector2):
-	if busy() and spun > 0.3:
-		spun = maxf(spun, STOP[2] - 0.05)
+## The red button on the desk and the lever do what the lit button does.
+func at_button(p: Vector2) -> bool:
+	return Rect2(near.at(Vector3(8, -9, 29)), Vector2.ZERO).expand(near.at(Vector3(23, -4, 27))).grow(8.0 * sk).has_point(p)
+
+func at_lever(p: Vector2) -> bool:
+	return p.distance_to(near.at(HUB + Vector3(0, 0, 22))) < 6.0 * near.scale_at(HUB)
+
+func tapped(p: Vector2):
+	if busy():
+		if spun > 0.3:
+			spun = maxf(spun, STOP[2] - 0.05)
+	elif main.is_valid() and (at_button(p) or at_lever(p)):
+		main.call()
 
 func play(dt: float):
 	pot = move_toward(pot, float(house.st().pot), dt * maxf(20.0, absf(pot - float(house.st().pot)) * 3.0))
@@ -97,29 +146,24 @@ func play(dt: float):
 				result(what, put, out_.won, case_.get_center())
 				refresh()
 
+## What pays, on lit glass at both sides of the reels.
 func draw_back(ci: Control):
-	# the cabinet
-	var f := case_.grow(12.0 * k)
-	Look.slab(ci, Rect2(f.position - Vector2(6, 38) * k, f.size + Vector2(12, 44) * k), Color("#5b2413"), 6.0, 26)
-	ci.draw_style_box(Look.box(Color("#1a0c12"), GOLD, 2, 20), f)
-	ci.draw_style_box(Look.box(Color("#0b0810"), Color(GOLD, 0.6), 1, 10), Rect2(case_.position - Vector2(0, 44.0 * k), Vector2(case_.size.x, 28.0 * k)))
-	# what pays
-	var x := case_.end.x + 58.0 * k
-	var w := area.end.x - x
-	var y := area.position.y + 4.0
-	box(ci, Rect2(x - 10.0, y, w + 10.0, area.size.y - 32.0 * k), "", 14, Color(0, 0, 0, 0.30))
-	write(ci, Vector2(x + 4.0, y + 15.0 * k), "Three on a line pay, times a fifth of your bet", 13, DIM, HORIZONTAL_ALIGNMENT_LEFT, w - 14.0)
-	var rows := 5
-	var h := (area.size.y - 32.0 * k - 34.0 * k) / rows
-	var list := [[Reels.HOLE, "THE POT", "on the middle line"], [Reels.STAR, "x%d" % Reels.PAY[6], "stands for any ore"]]
-	for i in range(5, -1, -1):
-		list.append([i, "x%d" % Reels.PAY[i], Reels.ORES[i]])
-	list.append([Reels.HOLE, "x%d" % Reels.PAIR, "two of them"])
-	for i in range(list.size()):
-		var p := Vector2(x + (i % 2) * w * 0.5, y + 28.0 * k + (i / 2) * h)
-		symbol(ci, list[i][0], p + Vector2(24.0 * k, h * 0.5), minf(h, 50.0 * k))
-		write(ci, p + Vector2(54.0 * k, h * 0.5 - 9.0 * k), list[i][1], 19, GOLD, HORIZONTAL_ALIGNMENT_LEFT)
-		write(ci, p + Vector2(54.0 * k, h * 0.5 + 9.0 * k), list[i][2], 13, DIM, HORIZONTAL_ALIGNMENT_LEFT, w * 0.5 - 56.0 * k)
+	ci.draw_rect(Rect2(Vector2.ZERO, seen), Color("#1c0812"))
+	var w := case_.position.x
+	var list := [[Reels.HOLE, "POT"], [Reels.STAR, "x%d" % Reels.PAY[6]], [5, "x%d" % Reels.PAY[5]], [4, "x%d" % Reels.PAY[4]], [Reels.HOLE, "x%d" % Reels.PAIR], [3, "x%d" % Reels.PAY[3]], [2, "x%d" % Reels.PAY[2]], [1, "x%d" % Reels.PAY[1]], [0, "x%d" % Reels.PAY[0]]]
+	for side in range(2):
+		var x := 0.0 if side == 0 else case_.end.x
+		for i in range(8):               # the lamp behind it
+			ci.draw_rect(Rect2(x + 6.0 + i * 3.0, 6.0 + i * 3.0, w - 12.0 - i * 6.0, seen.y - 12.0 - i * 6.0), Color(1.0, 0.42, 0.22, 0.05))
+		var some: Array = list.slice(0, 4) if side == 0 else list.slice(4)
+		var h := (seen.y - 12.0) / some.size()
+		for i in range(some.size()):
+			var y := 6.0 + (i + 0.5) * h
+			var n := minf(h * 0.8, 84.0)
+			symbol(ci, some[i][0], Vector2(x + w * 0.30, y), n)
+			if side == 1 and i == 0:
+				symbol(ci, some[i][0], Vector2(x + w * 0.30, y) + Vector2(16, 8), n * 0.8)
+			write(ci, Vector2(x + w * 0.55, y), some[i][1], 28, Color("#ffd98a"), HORIZONTAL_ALIGNMENT_LEFT, 0.0, 4)
 
 func symbol(ci: CanvasItem, s: int, p: Vector2, n: float):
 	if s < 6:
@@ -159,42 +203,39 @@ func _draw_glass():
 				continue
 			var p := Vector2(r.get_center().x, y)
 			if fast:                     # too fast to read
-				symbol(ci, s, p - Vector2(0, cell.y * 0.16), cell.y * 0.7)
-				symbol(ci, s, p + Vector2(0, cell.y * 0.16), cell.y * 0.7)
+				symbol(ci, s, p - Vector2(0, cell.y * 0.16), minf(cell.x, cell.y) * 0.74)
+				symbol(ci, s, p + Vector2(0, cell.y * 0.16), minf(cell.x, cell.y) * 0.74)
 			else:
-				symbol(ci, s, p, cell.y * 0.78)
-		for n in range(14):              # the reel is round: dark at the top and the foot
-			var f := 1.0 - n / 14.0
-			for y in [r.position.y + n * 4.0, r.end.y - (n + 1) * 4.0]:
-				ci.draw_rect(Rect2(r.position.x, y, r.size.x, 4.0), Color(0.10, 0.03, 0.05, 0.75 * f * f))
+				symbol(ci, s, p, minf(cell.x, cell.y) * 0.80)
+		for n in range(26):              # the reel is round: dark at the top and the foot
+			var f := 1.0 - n / 26.0
+			for y in [r.position.y + n * 5.0, r.end.y - (n + 1) * 5.0]:
+				ci.draw_rect(Rect2(r.position.x, y, r.size.x, 5.0), Color(0.10, 0.03, 0.05, 0.75 * f * f))
 
 func draw_live(ci: Control):
 	glass.queue_redraw()
-	var f := case_.grow(12.0 * k)
-	write(ci, case_.position + Vector2(10.0 * k, -30.0 * k), "THE POT", 15, Color("#ff7a5a"), HORIZONTAL_ALIGNMENT_LEFT)
-	write(ci, Vector2(case_.end.x - 10.0 * k, case_.position.y - 30.0 * k), House.full(pot), 22, Color("#ffd27a"), HORIZONTAL_ALIGNMENT_RIGHT)
 	if not busy() and not out_.is_empty():
 		for i in range(out_.lines.size()):
 			var l: Array = Reels.LINES[out_.lines[i][0]]
-			var pts := PackedVector2Array([Vector2(case_.position.x - 10.0, case_.position.y + (l[0] + 0.5) * cell.y)])
+			var pts := PackedVector2Array([Vector2(case_.position.x - 4.0, case_.position.y + (l[0] + 0.5) * cell.y)])
 			for n in range(3):
 				pts.append(case_.position + Vector2((n + 0.5) * cell.x, (l[n] + 0.5) * cell.y))
-			pts.append(Vector2(case_.end.x + 10.0, case_.position.y + (l[2] + 0.5) * cell.y))
+			pts.append(Vector2(case_.end.x + 4.0, case_.position.y + (l[2] + 0.5) * cell.y))
 			var on := 0.55 + 0.45 * sin(words_t * 7.0 - i * 1.3)
-			ci.draw_polyline(pts, Color(0.1, 0.02, 0.05, 0.7 * on), 8.0, true)
-			ci.draw_polyline(pts, Color(Color(LINE_COLS[out_.lines[i][0]]), on), 4.0, true)
-	# the lever
-	var a := 0.9 * sin(clampf(spun / 0.5, 0.0, 1.0) * PI)
-	var hub := Vector2(f.end.x + 10.0 * k, case_.get_center().y + 20.0 * k)
-	var knob := hub + Vector2(12.0 + 8.0 * a, -92.0 + 130.0 * a) * k
-	ci.draw_line(hub, knob, Color("#2a1a16"), 9.0 * k, true)
-	ci.draw_line(hub, knob, Color("#c9ced8"), 5.0 * k, true)
-	ci.draw_circle(hub, 11.0 * k, Color("#8a5a2a"), true, -1.0, true)
-	ci.draw_circle(knob, 12.0 * k, Color("#b8302a"), true, -1.0, true)
-	ci.draw_circle(knob - Vector2(3, 4) * k, 4.0 * k, Color("#ff9a8a"), true, -1.0, true)
+			ci.draw_polyline(pts, Color(0.1, 0.02, 0.05, 0.7 * on), 14.0, true)
+			ci.draw_polyline(pts, Color(Color(LINE_COLS[out_.lines[i][0]]), on), 7.0, true)
+
+func draw_hud(ci: Control):
+	var p := near.at(Vector3(0, -11.2, 65.2))
+	var u := near.scale_at(Vector3(0, -11.2, 65.2))
+	write(ci, p - Vector2(17.0 * u, 0), "THE POT", 2.0 * u / sk, Color("#ff7a5a"), HORIZONTAL_ALIGNMENT_LEFT)
+	write(ci, p + Vector2(18.0 * u, 0), House.full(pot), 3.2 * u / sk, Color("#ffd27a"), HORIZONTAL_ALIGNMENT_RIGHT)
 	var bet: float = put_down() if not bets.is_empty() else (0.0 if before.is_empty() else _sum(before))
-	draw_words(ci, Vector2((case_.end.x + 58.0 * k + area.end.x) * 0.5, area.end.y - 12.0 * k))
-	write(ci, Vector2(case_.get_center().x, area.end.y - 9.0 * k), "Your bet: %s cr, on all five lines" % House.full(bet) if bet > 0.0 else "Tap the reels to put a chip in", 14, PALE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 4)
+	p = near.at(Vector3(0, -11.2, 32.4))
+	if words != "":
+		draw_words(ci, p, 17)
+	else:
+		write(ci, p, "Your bet: %s cr, on all five lines" % House.full(bet) if bet > 0.0 else "Tap the reels to put a chip in", 15, PALE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 4)
 
 static func _sum(d: Dictionary) -> float:
 	var n := 0.0

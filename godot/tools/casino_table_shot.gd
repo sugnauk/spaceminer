@@ -47,6 +47,7 @@ func _open(what: String):
 
 func _process(_dt: float) -> bool:
 	frame += 1
+	RenderingServer.render_loop_enabled = frame < 3 or frame > 59 and wait < 5       # drawn only for the pictures
 	if frame == 40:
 		game.ui.front.visible = false
 		game.ui.menu = false
@@ -66,6 +67,6 @@ func _process(_dt: float) -> bool:
 			quit()
 			return true
 		_open(str(list[i]))
-		wait = 8
+		wait = 5
 	wait -= 1
 	return false

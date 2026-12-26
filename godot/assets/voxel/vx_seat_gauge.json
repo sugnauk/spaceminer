@@ -1,0 +1,12 @@
+{
+ "name": "vx_seat_gauge",
+ "voxel": 1.5,
+ "w": 34,
+ "h": 34,
+ "pad": 1,
+ "depth": 92,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.25
+}
