@@ -63,7 +63,7 @@ var called := {}
 
 static func make(s):
 	var m: Dictionary = s.mission
-	if s.ship_mode or s.plan.is_empty() or s.art() != null or m.has("deck") or m.has("warbase") or m.has("tutorial") or m.has("item"):
+	if str(s.get_script().resource_path) != "res://src/stations/derelict.gd" or s.enemies.is_empty() or s.ship_mode or s.plan.is_empty() or s.art() != null or m.has("deck") or m.has("warbase") or m.has("tutorial") or m.has("item"):
 		return null
 	if not s.site_theme() in THEMES or not str(m.get("type", "")) in ["bounty", "hostage", "raid", "strike"] or not str(m.foe) in CREWS:
 		return null
@@ -79,6 +79,10 @@ func _init(scene, seed_: int):
 	for k in first_ + PLACES[theme].keys().filter(func(q): return not q in first_):
 		_place(k, PLACES[theme][k])
 	s.build_nav()
+	if s.fauna != null and s.fauna.get("beasts") is Array:
+		for b in s.fauna.beasts:         # nor is one shut in behind a table
+			if s.blocked(b.p, 6.0):
+				b.p = s.clear_spot(b.p)
 	_people()
 
 # ------------------------------------------------------------------- places
@@ -86,7 +90,11 @@ func _init(scene, seed_: int):
 func open_room(i: int) -> bool:
 	if i == s.start_room or i == s.goal_room and (Duel.arena(s.mission) != Vector2i.ZERO or theme == "bunker"):
 		return false
-	return true
+	return not lair(i)
+
+## Animals have moved in there (site_beasts.gd), and nobody else would.
+func lair(i: int) -> bool:
+	return s.fauna != null and s.fauna.get("den") is Dictionary and int(s.fauna.den.get("room", -1)) == i
 
 ## The rooms, best first: of a wanted kind, then those with least in them.
 func _rooms_for(kinds: Array) -> Array:
