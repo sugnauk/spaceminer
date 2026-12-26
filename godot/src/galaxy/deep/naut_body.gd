@@ -110,7 +110,7 @@ static func long_line(o: Dictionary, s: float, t: float, to = null, k := 0.0, ba
 			var e := smoothstep(0.0, 1.0, clampf(k * 1.75 - 0.75 * f, 0.0, 1.0))
 			var there := a + d * f + side * (bow * sin(f * PI) + 16.0 * (1.0 - k) * sin(f * 9.0 - k * 8.0)) + Vector3(0, 0, 18.0 * sin(f * PI))
 			p = p.lerp(there, e)
-			p.z += 130.0 * sin(e * PI) * f                    # its club comes over the top
+			p.z += 104.0 * float(o.get("scale", 1.0)) * sin(e * PI) * f                    # its club comes over the top
 		out.append(p)
 	return out
 

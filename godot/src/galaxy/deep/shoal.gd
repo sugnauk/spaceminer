@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ##   moon    silkfin, round the crystal: off the hole it will come out of, off its line
 ##   nebula  bream, over the cloud: off the light that swells, into the gaps
-##   hole    silkfin, well out from the hole: off the line of its arms and its shell, out of its rocks' way
+##   hole    silkfin, well out from the hole: off the line of its arms, out of its rocks' and its fire's way, not over it when it comes up
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
@@ -54,7 +54,7 @@ func _init(deep, what: String):
 
 ## Only once the fight is on, and not inside the leviathan.
 func here() -> bool:
-	return not fish.is_empty() and d.w != null and d.w.stage in ["fight", "dying"] and not (kind == "nebula" and d.w.inside)
+	return not fish.is_empty() and d.w != null and d.w.stage in ["fight", "dying"] and not (kind == "nebula" and d.w.inside) and not (kind == "hole" and d.w.inner != null)
 
 # ------------------------------------------------------------ what is coming
 
@@ -84,14 +84,21 @@ func risk(q: Vector2) -> float:
 	return k
 
 func _hole(w, q: Vector2) -> float:
-	var k := clampf((520.0 - q.length()) / 160.0, 0.0, 3.0) + clampf((q.length() - 1040.0) / 60.0, 0.0, 2.0) + clampf((110.0 - w.outside(q)) / 70.0, 0.0, 2.0)
+	var k := clampf((900.0 - q.length()) / 220.0, 0.0, 3.0) + clampf((q.length() - 1880.0) / 60.0, 0.0, 2.0)
 	for s in w.h.stones:
 		if str(s.id) != "food":
 			k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.9, float(s.r))
+	for x in w.h.hands:
+		var off := angle_difference(w.h.hand_at(x, q.length()), q.angle()) * float(x.dir) * q.length()
+		k += clampf((420.0 - absf(off)) / 120.0, 0.0, 2.0)
 	if w.move == "grab" and int(w.ms) == 0:         # it will strike at you: not along that line
-		k += _line(q, w.mouth(), w.me(), 40.0)
-	if w.move == "saw" and int(w.ms) == 0:
-		k += _line(q, w.q, w.me(), 190.0)
+		k += _line(q, w.mouth(), w.me(), 70.0)
+	if w.move == "rise" and int(w.ms) < 4:          # it is under there, and on its way up
+		k += clampf((160.0 - w.outside(q)) / 90.0, 0.0, 3.0)
+	if w.move == "sweep" and int(w.ms) < 2:         # as far as its arms come, but not over its shell
+		k += clampf((w.outside(q) - 40.0) / 80.0, 0.0, 2.0) * clampf((1650.0 - q.distance_to(w.q)) / 200.0, 0.0, 1.0)
+	if w.move == "world" and int(w.ms) == 1:
+		k += _round(q, w.held_at(), 420.0)
 	return k
 
 func _body(w, q: Vector2) -> float:

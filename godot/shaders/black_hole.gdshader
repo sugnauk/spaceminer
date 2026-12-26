@@ -17,11 +17,13 @@ uniform float far = 1.0;                    // ... and how big: under 1 on the w
 uniform float flare = 0.0;                  // it has just swallowed something
 uniform float surge = 0.0;                  // it pulls harder
 uniform float sy = 0.788;                   // how much the camera squashes the ground
+uniform vec2 sky = vec2(0.0);               // how far the clouds behind it have moved
+uniform vec4 hand[2];                       // hands of fire dragged round it: angle, half its width, strength, which way
 uniform vec4 wave[4];                       // radius, how wide, strength: fire going out from it
 uniform vec4 lamp[24];
 uniform vec4 lamp_col[24];
 uniform int lamps = 0;
-uniform vec4 star = vec4(1330.0, -930.0, 330.0, 1.0);   // the star it eats: x, y, radius, how much is left
+uniform vec4 star = vec4(1060.0, -690.0, 262.0, 1.0);   // the star it eats: x, y, radius, how much is left
 varying vec2 at;
 
 const float RH = 150.0;
@@ -58,7 +60,7 @@ void fragment() {
 	float a = atan(w.y, w.x);
 	float l = log(max(r, 40.0));
 	// the sky, pushed aside by it
-	vec2 u = s * (1.0 - RH * RH * 1.5 / (q * q + 9000.0)) * far + mid * 0.35;
+	vec2 u = s * (1.0 - RH * RH * 1.5 / (q * q + 9000.0)) * far + sky;
 	float n1 = puffs(u / 2600.0 + 0.13), n2 = puffs(u.yx / 1150.0 + n1 * 0.16);
 	float cloud = smoothstep(0.30, 0.95, n1 * 0.6 + n2 * 0.5);
 	vec3 col = mix(vec3(0.010, 0.009, 0.026), mix(vec3(0.085, 0.045, 0.190), vec3(0.230, 0.055, 0.130), smoothstep(0.25, 0.8, puffs(u / 3900.0 + 0.6))), cloud);
@@ -125,6 +127,27 @@ void fragment() {
 	float cover = in_ * smoothstep(0.02, 0.34, hot + 0.35 * (fire - 0.5) * smoothstep(0.0, 0.2, hot));
 	col = mix(col, heat(k), cover);
 	full = mix(full, 1.0, cover);
+	// fire on its way over the ground: rings going out, and hands going round
+	float blaze = 0.0, blazes = 0.0;
+	for (int i = 0; i < 4; i++) {
+		if (wave[i].z <= 0.0) continue;
+		float d = (r - wave[i].x + 34.0 * (small.x - 0.5) + 22.0 * (f2.x - 0.5)) / wave[i].y;
+		float front = exp(-d * d * 2.2);
+		float trail = d < 0.0 ? exp(d * 0.42) * (0.15 + 1.1 * f2.x) : 0.0;
+		blaze = max(blaze, front * 1.1 + trail * 0.62);
+		blazes = max(blazes, max(front, trail * 0.85) * wave[i].z);
+	}
+	for (int i = 0; i < 2; i++) {
+		if (hand[i].z <= 0.0) continue;
+		float at_ = hand[i].x - hand[i].w * 0.42 * r / 900.0;
+		float d = (mod(a - at_ + PI, TAU_) - PI) * r * hand[i].w / hand[i].y + 0.9 * (small.x - 0.5) + 0.5 * (f2.x - 0.5);
+		float front = exp(-d * d * (d > 0.0 ? 3.4 : 1.6));
+		float trail = d < 0.0 ? exp(d * 0.36) * (0.10 + 1.15 * f2.x) : 0.0;
+		float reach_ = smoothstep(210.0, 260.0, r) * smoothstep(960.0 * hand[i].z + 60.0, 700.0 * hand[i].z, r);
+		blaze = max(blaze, (front * 1.12 + trail * 0.60) * reach_);
+		blazes = max(blazes, max(front, trail * 0.8) * reach_ * min(1.0, hand[i].z * 2.0));
+	}
+	blazes = clamp(blazes, 0.0, 1.0);
 	if (mode == 1) {
 		float open_ = 0.0, rim = 0.0;
 		for (int i = 0; i < parts; i++) {
@@ -138,8 +161,10 @@ void fragment() {
 			lit += lamp_col[i].rgb * lamp_col[i].a * z * z;
 		}
 		float veil = clamp(full * (0.35 + 1.05 * rise), 0.0, 0.97) * (1.0 - open_);
+		if (parts > 0) veil *= smoothstep(1240.0, 900.0, length(p - part[0].xy));      // (only round it, and no edge)
 		col = col / max(full, 0.05) + rim * vec3(0.75, 0.34, 0.16) * (0.3 + rise) + lit * (0.10 + 0.35 * rise);
-		COLOR = vec4(col * dim, veil);
+		col = mix(col, heat(clamp(blaze, 0.0, 1.1)), blazes);
+		COLOR = vec4(col * dim, max(veil, blazes));
 	} else {
 	col += vec3(0.42, 0.13, 0.05) * exp(-max(r - 230.0, 0.0) / 260.0) * (0.22 + 0.5 * flare) * in_ * (1.0 - cover);
 
@@ -151,14 +176,7 @@ void fragment() {
 	col *= 1.0 - dark;
 	col += heat(clamp(bow * (0.62 + 0.75 * f2.x) + flare * bow, 0.0, 1.1)) * bow + vec3(1.0, 0.86, 0.66) * thin * (0.75 + flare);
 	if (q < RH - 1.0) col = vec3(0.0);
-	// fire going out over the ground
-	for (int i = 0; i < 4; i++) {
-		if (wave[i].z <= 0.0) continue;
-		float d = (r - wave[i].x + 34.0 * (small.x - 0.5) + 22.0 * (f2.x - 0.5)) / wave[i].y;
-		float front = exp(-d * d * 2.2);
-		float trail = d < 0.0 ? exp(d * 0.42) * (0.15 + 1.1 * f2.x) : 0.0;
-		col = mix(col, heat(clamp(front * 1.1 + trail * 0.62, 0.0, 1.1)), clamp(max(front, trail * 0.85) * wave[i].z, 0.0, 1.0));
-	}
+	col = mix(col, heat(clamp(blaze, 0.0, 1.1)), blazes);
 	vec3 add = vec3(0.0);
 	for (int i = 0; i < 24; i++) {
 		if (i >= lamps) break;
