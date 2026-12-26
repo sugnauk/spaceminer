@@ -2,6 +2,18 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.368.0 (2026-12-26)
+
+- The Perihelion, the only casino in the galaxy, has opened in Ember Verge: a great ring with a terraced hotel, gardens and a domed hall in the middle. Dock at its quay and walk into the hall.
+- Orbit: roulette round a small star, with a black hole among its pockets.
+- Redline: blackjack, with a reactor that melts down over 21.
+- Meteors: throw two rocks and bet on whether the ship lands.
+- Ore Reels: slot machines with real ore, and a pot that grows with every spin.
+- You sit down and play right at the table or machine, with the hall and its guests around you. At Ore Reels you pull the lever yourself.
+- The house's own player takes you on at Broadside for any stake you can cover.
+- There is no bet limit, and the house always keeps a little. Your credits are your own business.
+- Leaving a station of the old freight line now puts you back in its own lane, not at the system's main station.
+
 ## v0.367.0 (2026-12-26)
 
 - The ground remembers who walked on it. You, other people, animals and your mech leave tracks: long-lasting in sand and snow, brief in grass, filled in by storms. Follow an animal's worn path to find where it lives.
