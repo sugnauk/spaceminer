@@ -2,6 +2,22 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.373.0 (2026-12-26)
+
+- Climb the Hillback: when it is down, run up one of its legs and fight on its back. Keep your footing while it shakes and leans, and break the shell along its spine.
+- Once its shell splits it spits hot sap at you, then throws itself on its back. Jump clear, and it lies there open to every shot.
+- The Hillback's brow, spine and throat now glow when they can be broken, and breaking them brings it down.
+- Shopkeepers in stations, cities and motherships are now the same people every time you visit. They tell you their name, know who has the other shift and remember whether you bought something last time.
+- Cleaners have their own stretch of floor, one by day and another by night, and stop to say hello.
+- Meet a shopkeeper after work and they'll say hello there too.
+- Traders on Vharr and Clan motherships now greet you, point at what you look at and react to a sale.
+- Every criminal crew now has four jobs for you, each harder than the last, and the fourth is a big one. Ask at the boss's table, or Vesna Crowe at Gallows Rock.
+- Mother Slake's last: the Lantern Syndicate's drug vault. A packing floor in front, a cold vault behind it, and your loader robots to carry it out.
+- Vesna Crowe's last: the customs burn room, where a belt feeds seized drugs into a furnace while you're in there. Stop the belt, or be quick.
+- Greta Cutler's last: a ship stolen back out of the customs pound. Lucan Fairweather's is the casino.
+- Go in with the shift and nobody minds you until you touch something, or find a rougher way in.
+- If the Lantern Syndicate recognises you, there are no police, but they pay hunters to find you for 40 minutes of play.
+
 ## v0.372.0 (2026-12-26)
 
 - Cave hideouts and bunkers: the crew inside now have a life. Walk in at supper, over cards, or with half of them asleep, and nobody stands guard right behind the airlock any more
