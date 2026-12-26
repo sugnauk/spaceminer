@@ -103,15 +103,6 @@ def prop(name, at, yaw=0, high=None, scale=1.0, sink=0.0):
 SEATED = 3.0                     # folk.gd DROP in cells: sitting, all but the legs and arms are this much lower
 
 
-def strips(name, n, at, k):
-    """A great thing the game keeps in n strips side by side (festival_deck.gd), k of the scene's units to a cell."""
-    f = B.fine("vx_%s_0" % name)
-    for i in range(n):
-        ob = model("%s_%d" % (name, i))
-        w = _mesh["%s_%d" % (name, i)][1][0]
-        ob.matrix_world = Matrix.Translation(at) @ Matrix.Scale(k * f, 4) @ Matrix.Translation(((i - (n - 1) / 2) * w, 0, 0))
-
-
 def layers(names, at, yaw, k, lean=0.0, low=()):
     base = Matrix.Translation(at) @ turn(yaw) @ Matrix.Rotation(math.radians(lean), 4, "Y") @ Matrix.Scale(k, 4)
     for name in names:

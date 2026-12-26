@@ -362,16 +362,20 @@ def leviathan():
     return img, {"bar": [96, 990, 840], "col": "#ffb45a", "dark": "#38204a", "motes": "#ffc8dc", "drift": [-50, -10], "glow_col": "#ffd08a", "glow_r": 90}
 
 
-def festival():
-    """A festival with the Oruun and Thessil."""
-    img = sky([(0, (14, 8, 40)), (0.4, (52, 26, 92)), (0.62, (150, 74, 130)), (1, (110, 50, 110))])
-    stars(img, 900, 800, 8)
-    img.alpha_composite(nebula(W, H, 6))
-    r = layer("festival")
-    img.alpha_composite(bloom(haze(r, "festival_d", (60, 32, 104), (120, 60, 130), 0.55, 1.4), 0.72, (6, 21, 60), 0.8))
-    img = vignette(img, 0.40)
-    title(img, "warm", 84, 48, 700, (18, 8, 36), (255, 236, 214), False, 0.75)
-    return img, {"bar": [96, 990, 840], "col": "#ffc46a", "dark": "#3a2450", "motes": "#ffb0d4", "drift": [-22, 34], "glow_col": "#ffd08a", "glow_r": 90}
+def battle():
+    """The Concord's line against the Vharr's."""
+    img = sky([(0, (8, 14, 34)), (0.5, (30, 40, 66)), (1, (60, 34, 44))])
+    stars(img, 3300, 700, 13)
+    img.alpha_composite(nebula(W, H, 14))
+    glow(img, 1500, 520, 900, 420, (200, 70, 40), 0.36)
+    glow(img, 300, 700, 800, 380, (40, 110, 160), 0.34)
+    sun(img, 1060, 330, 34, (255, 190, 130))
+    r = layer("battle")
+    img.alpha_composite(bloom(haze(r, "battle_d", (56, 48, 84), (84, 44, 60), 0.34, 1.4), 0.76, (6, 21, 60), 0.8))
+    img = shafts(img, r, 1060, 330, (255, 170, 110), 0.42, wide=1000)
+    img = vignette(img, 0.45)
+    title(img, "ice", 84, 48, 720, (6, 10, 22), (216, 230, 245), False, 0.8)
+    return img, {"bar": [96, 990, 840], "col": "#5fd8ff", "dark": "#1e2c3c", "motes": "#ffb080", "drift": [-40, 10], "glow_col": "#ffb060", "glow_r": 90}
 
 
 def hangar():
@@ -402,7 +406,7 @@ def table():
 
 
 SCREENS = {"camp": camp, "belt": belt, "maw": maw, "kraken": kraken, "street": street,
-           "worm": worm, "leviathan": leviathan, "festival": festival, "hangar": hangar, "table": table}
+           "worm": worm, "leviathan": leviathan, "battle": battle, "hangar": hangar, "table": table}
 
 
 def fit(img, w):

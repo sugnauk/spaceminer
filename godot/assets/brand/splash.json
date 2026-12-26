@@ -129,20 +129,20 @@
   "glow_r": 90,
   "glow": []
  },
- "festival": {
+ "battle": {
   "bar": [
    96,
    990,
    840
   ],
-  "col": "#ffc46a",
-  "dark": "#3a2450",
-  "motes": "#ffb0d4",
+  "col": "#5fd8ff",
+  "dark": "#1e2c3c",
+  "motes": "#ffb080",
   "drift": [
-   -22,
-   34
+   -40,
+   10
   ],
-  "glow_col": "#ffd08a",
+  "glow_col": "#ffb060",
   "glow_r": 90,
   "glow": []
  },

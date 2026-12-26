@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ccvagomo3ut17"
-path="res://.godot/imported/splash-festival.jpg-17a89704d03d8a3b726eeaa13cfe6d07.ctex"
+uid="uid://ea7tcugpmk78"
+path="res://.godot/imported/splash-battle.jpg-86464baf674db5ddfbc10ea98acc53eb.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/brand/web/splash-festival.jpg"
-dest_files=["res://.godot/imported/splash-festival.jpg-17a89704d03d8a3b726eeaa13cfe6d07.ctex"]
+source_file="res://assets/brand/web/splash-battle.jpg"
+dest_files=["res://.godot/imported/splash-battle.jpg-86464baf674db5ddfbc10ea98acc53eb.ctex"]
 
 [params]
 
