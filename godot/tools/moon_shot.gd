@@ -10,8 +10,9 @@ extends SceneTree
 ## "gullet@x" stands x units down its throat, "inside:move@s" is a move of its
 ## heart and "dying@s" its end. ring: the Ring eel; there "chase@0.6" is you in
 ## its wake, so far (0..1) on the way to catching it. hole: the Black hole
-## nautilus; there "fall@0.6" is you so far (0..1) on the way in. sun: the
-## Sun moth, "fall" as for the nautilus. grave: the Ship eater, the same. Run under xvfb-run.
+## nautilus; there "fall@0.6" is you so far (0..1) on the way in, "inside:0.45:0.5@1" in
+## its shell (turns in, how far across), "inside:heart@4" before its heart. sun: the Sun moth,
+## "fall" as for the nautilus. grave: the Ship eater, the same. Run under xvfb-run.
 
 var g
 var frame := 0
@@ -133,6 +134,17 @@ func _begin(q: String):
 		var i := clampi(int(sec / g.deep.h.WAY), 0, g.deep.h.way.size() - 1)
 		cur = ["way", 1.55, g.deep.h.way[i] + g.deep.AT]
 		return
+	if beast == "hole" and what.begins_with("inside"):
+		# inside:turn:across@s in its shell's hall, inside:heart@s in the room of its heart
+		if w.inner == null:
+			w.stage = "fight"
+			w.pools = w.pools.map(func(_k): return 0.0)
+			w._go_inside()
+		g.S.velocity = Vector2.ZERO
+		g.deep.auto = what.ends_with("heart")
+		g.S.player = g.deep.AT + (Vector2(420, 190) if what.ends_with("heart") else g.deep.h.at_turn(float(what.get_slice(":", 1)), float(what.get_slice(":", 2))))
+		cur = [what, sec]
+		return
 	if what == "gullet" or what.begins_with("inside"):
 		if not w.inside:
 			w.hp = w.top * 0.34
@@ -189,7 +201,7 @@ func _begin(q: String):
 		cur = [what, sec]
 		return
 	if w.stage == "tunnel":
-		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(0, 640) if beast == "hole" else Vector2(60, 300) if beast in ["sun", "grave"] else Vector2(-380, 200))
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(0, 520) if beast == "hole" else Vector2(60, 300) if beast in ["sun", "grave"] else Vector2(-380, 200))
 		w.size_up(2)
 		w.begin()
 		g.zoom_target = 0.8
@@ -199,7 +211,7 @@ func _begin(q: String):
 		w.hp = w.top * [1.0, 0.6, 0.3][w.p]
 		if beast == "hole":
 			for c in range(9):
-				w.pools[c] = 0.0 if c < w.p * 3 else w.top / 9.0
+				w.pools[c] = 0.0 if c < w.p * 3 else w.room_full()
 		elif beast == "sun":
 			for c in range(6):
 				if c < w.p * 2:
@@ -224,7 +236,7 @@ func _begin(q: String):
 		elif beast == "hole":
 			w.orbit = -0.9 if w.p % 2 == 0 else 2.4
 			w.q = Vector2.from_angle(w.orbit) * w.float_r()
-			g.S.player = g.deep.AT + Vector2.from_angle(w.orbit + 0.75) * 720.0
+			g.S.player = g.deep.AT + Vector2.from_angle(w.orbit + 0.42) * 1500.0
 			w.a = (w.me() - w.q).angle()
 		elif beast == "sun":
 			w.q = Vector2(0, -130)

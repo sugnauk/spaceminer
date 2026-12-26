@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ##   moon    silkfin, round the crystal: off the hole it will come out of, off its line
 ##   nebula  bream, over the cloud: off the light that swells, into the gaps
-##   hole    silkfin, well out from the hole: off the line of its arms and its shell, out of its rocks' way
+##   hole    silkfin, well out from the hole: off the line of its arms, out of its rocks' and its fire's way, not over it when it comes up
 ##   sun     cinder carp, in the shade: off its line, out of its dust and its eyes' light
 ##   grave   rivet biters, among the wrecks: off what it swings, out from under it, away from its mouth
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
@@ -26,7 +26,7 @@ const KINDS := {
 		"say": "The sprats know the way: follow them through"},
 	"hole": {"nm": "silkfin", "n": 8, "k": 0.8, "wide": 80.0, "speed": 560.0, "col": Color(0.6, 0.9, 1.0),
 		"say": "The silkfin feel it coming: they swim where it won't strike"},
-	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 540.0, "col": Color(1.0, 0.66, 0.4),
+	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 620.0, "col": Color(1.0, 0.66, 0.4),
 		"say": "The cinder carp know the shade: they swim where it won't strike"},
 	"grave": {"nm": "biter", "n": 8, "k": 0.9, "wide": 80.0, "speed": 560.0, "col": Color(0.7, 0.85, 1.0),
 		"say": "The rivet biters live off its leavings: they know where it won't strike"}}
@@ -60,7 +60,7 @@ func _init(deep, what: String):
 
 ## Only once the fight is on, and not inside the leviathan.
 func here() -> bool:
-	return not fish.is_empty() and d.w != null and d.w.stage in ["fight", "dying"] and not (kind == "nebula" and d.w.inside)
+	return not fish.is_empty() and d.w != null and d.w.stage in ["fight", "dying"] and not (kind == "nebula" and d.w.inside) and not (kind == "hole" and d.w.inner != null)
 
 # ------------------------------------------------------------ what is coming
 
@@ -127,19 +127,28 @@ func _sun(w, q: Vector2) -> float:
 		k += _line(q, from, from + (b.dir as Vector2) * 1400.0, 40.0)
 	for s in w.scales:
 		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.6, 20.0)
+	if w.move == "clap" and int(w.ms) == 0:         # it is on its way: start leaving where it will stop
+		k += 0.15 * _round(q, w.to, w.CLAP_R)
 	if w.move == "dive" and int(w.ms) == 0 or w.move == "glare" and int(w.ms) == 2:      # it will fall at you
 		k += _line(q, w.q, w.me() + (w.me() - w.q), 80.0)
 	return k
 
 func _hole(w, q: Vector2) -> float:
-	var k := clampf((520.0 - q.length()) / 160.0, 0.0, 3.0) + clampf((q.length() - 1040.0) / 60.0, 0.0, 2.0) + clampf((110.0 - w.outside(q)) / 70.0, 0.0, 2.0)
+	var k := clampf((900.0 - q.length()) / 220.0, 0.0, 3.0) + clampf((q.length() - 1880.0) / 60.0, 0.0, 2.0)
 	for s in w.h.stones:
 		if str(s.id) != "food":
 			k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.9, float(s.r))
+	for x in w.h.hands:
+		var off := angle_difference(w.h.hand_at(x, q.length()), q.angle()) * float(x.dir) * q.length()
+		k += clampf((420.0 - absf(off)) / 120.0, 0.0, 2.0)
 	if w.move == "grab" and int(w.ms) == 0:         # it will strike at you: not along that line
-		k += _line(q, w.mouth(), w.me(), 40.0)
-	if w.move == "saw" and int(w.ms) == 0:
-		k += _line(q, w.q, w.me(), 190.0)
+		k += _line(q, w.mouth(), w.me(), 70.0)
+	if w.move == "rise" and int(w.ms) < 4:          # it is under there, and on its way up
+		k += clampf((160.0 - w.outside(q)) / 90.0, 0.0, 3.0)
+	if w.move == "sweep" and int(w.ms) < 2:         # as far as its arms come, but not over its shell
+		k += clampf((w.outside(q) - 40.0) / 80.0, 0.0, 2.0) * clampf((1650.0 - q.distance_to(w.q)) / 200.0, 0.0, 1.0)
+	if w.move == "world" and int(w.ms) == 1:
+		k += _round(q, w.held_at(), 420.0)
 	return k
 
 func _body(w, q: Vector2) -> float:
@@ -228,7 +237,7 @@ func _spots() -> Array:
 		for i in range(21):
 			out.append(Vector2(x, -300.0 + 30.0 * i))
 		return out
-	for r in [150.0, 260.0, 380.0]:
+	for r in [150.0, 260.0, 380.0, 540.0] if kind == "sun" else [150.0, 260.0, 380.0]:      # (the moth's wings come down on a lot of room)
 		for i in range(14):
 			out.append(m + Vector2.from_angle(i * TAU / 14.0 + r) * r)
 	return out
@@ -243,6 +252,8 @@ func _choose():
 			continue
 		var far: float = q.distance_to(m)
 		var c := risk(q) * 900.0 + at.distance_to(q) * 0.5 + far * 0.35 + maxf(0.0, far - 460.0) * 3.0 + maxf(0.0, KEEP + 30.0 - far) * 6.0
+		if kind == "sun":                            # not straight through what is coming, to be safe behind it
+			c += (risk(at.lerp(q, 0.35)) + risk(at.lerp(q, 0.7))) * 350.0
 		c -= 60.0 if q == was else 0.0               # it doesn't dither
 		if kind == "ring" and q == was:
 			c += absf(q.x - m.x - 210.0) * 0.9

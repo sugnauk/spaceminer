@@ -23,7 +23,7 @@ func suites() -> Array:
 	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
 		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt,
 		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals,
-		test_naut_way_in, test_naut_moves, test_naut_wounds, test_naut_hunt,
+		test_naut_way_in, test_naut_moves, test_naut_wounds, test_naut_heart, test_naut_hunt,
 		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter,
 		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt]
 
@@ -597,15 +597,15 @@ func test_naut_way_in():
 	g.input_dir = Vector2.ZERO
 	w.breathe = 1.0e6
 	w.move = ""
-	g.S.player = g.deep.h.at + Vector2(0, 700)
+	g.S.player = g.deep.h.at + Vector2(0, 1400)
 	g.S.velocity = Vector2.ZERO
 	_run(1.5, func(): _safe(); return false)
-	ok(w.me().length() < 690.0, "the hole pulls you in, engines off (%.0f)" % w.me().length())
+	ok(w.me().length() < 1385.0, "the hole pulls you in, engines off (%.0f)" % w.me().length())
 	var hurts: int = g.deep.tries
-	g.S.player = g.deep.h.at + Vector2(0, 200)
+	g.S.player = g.deep.h.at + Vector2(0, 460)
 	g.S.velocity = Vector2.ZERO
 	_run(0.6)
-	ok(w.me().length() > 240.0 and g.deep.tries == hurts, "and throws you out again if you touch it (%.0f)" % w.me().length())
+	ok(w.me().length() > 520.0 and g.deep.tries == hurts, "and throws you out again if you touch it (%.0f)" % w.me().length())
 
 func test_naut_moves():
 	var stuck: Array = []
@@ -620,7 +620,7 @@ func test_naut_moves():
 				seen.append("%s/%d" % [k, p])
 				w.start(k, 1.0)
 				var s := _run(30.0, func(): _safe(); return w.move != k)
-				if s >= 29.9 or s < 0.7 or w.stage != "fight" or w.q.length() > 1500.0:
+				if s >= 29.9 or s < 0.7 or w.stage != "fight" or w.q.length() > 2100.0 or w.q.length() < 600.0:
 					stuck.append("%s/%d %.1f s, ms %d" % [k, p, s, w.ms])
 				w.done(0.0)
 		g.deep._go_out("left")
@@ -637,7 +637,7 @@ func test_naut_wounds():
 	hp = w.hp
 	w.shot(1, 20.0)
 	ok(little < 3.0 and hp - w.hp > 15.0, "a gold room takes a shot in full, another shrugs (%.1f, %.1f)" % [hp - w.hp, little])
-	ok(w.struck(w.room_at(1)) == 1 and w.struck(w.q + Vector2(900, 0)) == -2, "a round finds the room it hits")
+	ok(w.struck(w.room_at(1)) == 1 and w.struck(w.q + Vector2(1900, 0)) == -2, "a round finds the room it hits")
 	for c in range(3):
 		w.wound(c, 1.0e6)
 	ok(w.left() == 6 and w.goals.owed, "with the third gone it is owed a fall")
@@ -649,7 +649,13 @@ func test_naut_wounds():
 	ok(w.left() == 5, "where any shot counts, one room ahead at most (%d left)" % w.left())
 	var far := w.float_r()
 	_run(20.0, func(): _safe(); return w.p == 1 and w.move == "")
-	ok(w.p == 1 and far < Naut.HIGH - 100.0, "and it floats lower")
+	ok(w.p == 1 and far < Naut.HIGH - 60.0, "and it floats lower")
+	w.sunk = 1.0
+	ok(w.struck(w.room_at(4)) == -2, "down in the gas nothing reaches it")
+
+## Its last room dark, you fly in, and its heart is the end of it.
+func test_naut_heart():
+	var w := _verge()
 	for c in range(9):
 		w.pools[c] = 0.0 if c < 8 else 1.0
 	w.p = 2
@@ -657,9 +663,34 @@ func test_naut_wounds():
 	var end := {"how": ""}
 	g.deep.on_end = func(how): end.how = how
 	w.wound(8, 1.0e6)
-	ok(w.stage == "dying", "its last light goes out")
+	ok(w.stage == "fight" and w.move == "broken" and w.hp > 0.0, "its last room goes dark, and its heart holds it up")
+	g.S.player = g.deep.h.at + w.way_in() + Vector2(260, 0)
+	var s := _run(12.0, func(): _safe(); return w.inner != null)
+	ok(w.inner != null, "close by, it draws you in (%.1f s)" % s)
+	var h = g.deep.h
+	var shut := 0
+	for i in range(1, h.way.size()):
+		shut += 1 if h.rock(h.way[i]) > -Naut.Heart.Whorl.EDGE else 0
+	ok(shut == 0 and h.rock(Vector2(2100, 40)) > 0.0 and h.rock(h.at_turn(0.531, 0.8)) > 0.0, "a hall with a way through every wall in it")
+	_run(0.1, func(): _safe(); return false)
+	ok(w.targets[9].disabled == false and w.targets.filter(func(x): return not x.disabled).size() == 1, "and only its heart to shoot at")
+	g.deep.auto = true
+	s = _run(60.0, func(): _safe(); return w.inner == null or w.inner.room)
+	ok(w.inner != null and w.inner.room and s < 45.0, "you find the heart in %.0f s" % s)
+	g.deep.auto = false
+	g.input_dir = Vector2.ZERO
+	g.deep.safe_t = 0.0
+	g.S.player = h.at + Vector2(330, 0)
+	w.inner._beat()
+	_run(3.0, func(): return g.deep.landed.keys().any(func(k): return str(k).begins_with("beat")))
+	ok(g.deep.hurts.any(func(x): return str(x[0]).begins_with("beat")), "its beat burns whoever doesn't dash")
+	g.deep.tries = 2
+	g.deep._up_again()
+	ok(w.me().length() < 900.0 and h.rock(w.me()) < 0.0, "put down in there you start again in there")
+	w.shot(9, 1.0e6)
+	ok(w.inner == null and w.stage == "dying" and g.deep.h != h, "its heart stops, and you are out again")
 	_run(25.0)
-	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "the hole takes it, and you are out")
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "the hole takes it")
 
 func test_naut_hunt():
 	_fresh("sparrow")
@@ -951,7 +982,7 @@ func test_flutter():
 
 ## The shoal beside each of them is out of the way of what lands.
 func test_shoal():
-	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["hole", ["hurl", "grab", "saw"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]]]:
+	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["hole", ["rise", "grab", "sweep", "world"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]]]:
 		for m in x[1]:
 			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _graves() if x[0] == "grave" else _light()
 			w.done(0.0)
