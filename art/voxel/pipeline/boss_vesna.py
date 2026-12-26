@@ -156,9 +156,26 @@ def wing(outer):
         l = (8.6 + 2.0 * u) if not outer else (11.4 - 1.0 * i * 0.4)
         a = -1.45 + (0.18 if not outer else 0.16) * i                                  # they fan towards the tip
         tip = (x0 + l * np.cos(a), l * np.sin(a), 1.6)
-        m.bar((x0, -0.4, 1.8), tip, 0.95, WI if i % 2 else GO, 0.35)
+        m.bar((x0, -0.4, 1.8), tip, 0.95, ST, 0.35)
         m.dot(tip[0], tip[1], tip[2], HT, 0.45)
     m.dot(-(11.0 if not outer else 15.0), 0, 2, ST, 1.4)
+    m.soft = False
+    return m
+
+
+def jets():
+    """The pack that lifts her, between her wings: two burners and a tank."""
+    m = Model(10, 14, 15)
+    X, Y, Z = m._grid()
+    m.fill(rr((X, Y, Z - 8.0), (2.0, 2.0, 4.4), 1.2) < 0, NA2)
+    m.fill((rr((X, Y, Z - 8.0), (2.3, 2.3, 4.4), 1.2) < 0) & (np.abs(Z - 9.6) < 0.5), ST)
+    for s in (-1, 1):
+        r = np.hypot(X + 0.4, Y - 3.6 * s)
+        m.fill((r < 2.2) & (Z > 4.0) & (Z < 12.0), ST)
+        m.fill((r < 2.5) & (np.abs(Z - 10.6) < 0.5), NA)
+        m.fill((r < 1.4 + (4.6 - Z) * 0.35) & (Z > 1.4) & (Z < 4.6), NA2)
+        m.fill((r < 1.2) & (Z > 1.2) & (Z < 2.4), HT)
+        m.bar((0, 1.4 * s, 11.4), (-0.4, 3.6 * s, 12.4), 0.6, NA)
     m.soft = False
     return m
 
@@ -340,7 +357,7 @@ def gate():
 
 
 PARTS = {"torso": torso, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
-         "wing_a": lambda: wing(False), "wing_b": lambda: wing(True), "sash": sash, "sash_end": lambda: sash(True), "gun": gun, "talon": talon, "round": round_, "mine": mine,
+         "wing_a": lambda: wing(False), "wing_b": lambda: wing(True), "jets": jets, "sash": sash, "sash_end": lambda: sash(True), "gun": gun, "talon": talon, "round": round_, "mine": mine,
          "slab_x": slab_x, "post": post, "gate": gate, "mast_x": lambda: mast(2)}
 for _k in range(2):
     PARTS["slab_%d" % _k] = lambda k=_k: slab(k)

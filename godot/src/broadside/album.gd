@@ -1,7 +1,7 @@
 extends RefCounted
-## The Broadside cards you own (`g.broadside.album`): one for every ship, each in
-## up to ten editions. They change how your ships look on the table and nothing
-## else: every deck can be played without owning a card.
+## The Broadside cards you own (`g.broadside.album`): the twelve ships, each in up
+## to eleven editions. They change how your ships look on the table and nothing
+## else: every ship can be played without owning its card.
 ##
 ## Where cards come from (FROM): a match you win, packs bought at a table for
 ## game money, pirates and warships you destroy, wrecks you strip bare,
@@ -35,12 +35,12 @@ const EDITIONS := {
 const RARITY := ["Common", "Uncommon", "Rare", "Epic", "Legendary"]
 const WEIGHT := [50.0, 28.0, 15.0, 5.5, 1.5]     # how often a card of each turns up
 
-## What a collection opens up: [name, how many ships it takes]; -1 is all of
-## them. Card backs (tools/broadside_cards.py draws them in this order), and
-## tables: [name, ships, the bed, its line, the lamp].
-const BACKS := [["House back", 0], ["Prospector", 10], ["Raider", 25], ["Admiral", 50], ["Brood", 80], ["Nebula", 120], ["Gold", -1]]
-const FELTS := [["Blue felt", 0, "#1c4253", "#c89a54", "#ffc27a"], ["Green felt", 15, "#1a5038", "#c8a050", "#ffd890"], ["Walnut", 35, "#5a331d", "#c08a48", "#ffb060"],
-	["Velvet", 65, "#6a1a2c", "#d0a050", "#ffa070"], ["Star chart", 100, "#15306c", "#6fa8e8", "#7fb0ff"], ["White marble", 150, "#8a909a", "#e6c878", "#fff0d0"]]
+## What a collection opens up: [name, how many cards it takes].
+## Card backs (tools/broadside_cards.py draws them in this order), and
+## tables: [name, cards, the bed, its line, the lamp].
+const BACKS := [["House back", 0], ["Prospector", 5], ["Raider", 10], ["Admiral", 17], ["Brood", 26], ["Nebula", 37], ["Gold", 50]]
+const FELTS := [["Blue felt", 0, "#1c4253", "#c89a54", "#ffc27a"], ["Green felt", 7, "#1a5038", "#c8a050", "#ffd890"], ["Walnut", 13, "#5a331d", "#c08a48", "#ffb060"],
+	["Velvet", 21, "#6a1a2c", "#d0a050", "#ffa070"], ["Star chart", 31, "#15306c", "#6fa8e8", "#7fb0ff"], ["White marble", 43, "#8a909a", "#e6c878", "#fff0d0"]]
 
 ## Editions in a hundred cards, by where they come from; the rest are Standard.
 ## A win's are multiplied by LUCK.
@@ -61,7 +61,8 @@ const KILL := 0.05               # chance of a card, from
 const JOB := 0.25
 const WRECK := 0.2
 const REST := 240.0              # seconds of play between two cards found in space
-const SIGNED := {"pip": "packhorse", "oda": "dragline", "sable": "ghostrunner", "tamsin": "monarch", "halloran": "concord.dreadnought", "scan": "seeker", "mother": "fermata"}
+const SIGNED := {"pip": "mistral", "oda": "worldbreaker", "sable": "pirate.gallowglass", "tamsin": "claymore", "halloran": "culverin", "scan": "aurelia", "mother": "titan.vharr"}
+const WARSHIPS := ["fighter", "interceptor", "gunship", "corvette", "frigate", "destroyer", "cruiser", "battleship", "carrier", "dreadnought"]
 const GOLD := Color("#f6d27a")
 
 var g
@@ -75,11 +76,13 @@ func _init(game, t):
 func listen():
 	g.bus.ship_destroyed.connect(_on_destroyed)
 	g.bus.contract.connect(func(i): if str(i.get("state", "")) == "done": _maybe(JOB, "job", []))
-	g.bus.landmark_seen.connect(func(_i): _maybe(0.5, "place", Ships.deck("explorer")))
-	g.bus.den_found.connect(func(_i): _maybe(0.5, "place", Ships.deck("outlaw")))
+	g.bus.landmark_seen.connect(func(_i): _maybe(0.5, "place", []))
+	g.bus.den_found.connect(func(_i): _maybe(0.5, "place", []))
 	g.bus.mothership_lost.connect(func(i):
-		if bool(i.get("you", false)) and Ships.has("mother." + str(i.get("fac", ""))):
-			_tell(give("mother." + str(i.fac), "scarred")))
+		if bool(i.get("you", false)):    # one of the giants, as you left her
+			var l := Ships.of("XL")
+			var miss := l.filter(func(x): return not has(x, "scarred"))
+			_tell(give(miss[0] if not miss.is_empty() else l[0], "scarred")))
 
 func st() -> Dictionary:
 	return table.st()
@@ -108,21 +111,16 @@ func set_look(id: String, ed: String):
 func count(ids: Array) -> int:
 	return ids.filter(func(id): return has(id)).size()
 
+## All the cards you have, every edition counted.
+func total() -> int:
+	return Ships.ids().reduce(func(n, id): return n + owned(id).size(), 0)
+
 static func rarity(d: Dictionary) -> int:
-	var id := str(d.id)
-	if id.begins_with("titan.") or id.begins_with("mother.") or id in ["fermata", "sixth"]:
-		return 4
-	var known: bool = Ships.deck("legends").has(id)
-	if d.cls in ["XL", "X"]:
-		return 3 if known else 2
-	return 2 if known else (1 if d.cls == "L" else 0)
+	return 4 if d.role == "Titan" else Ships.ORDER.find(d.cls)
 
 ## Is a back or a table yours to use? `l` is BACKS or FELTS.
 func open(l: Array, i: int) -> bool:
-	return count(Ships.ids()) >= needs(l, i)
-
-static func needs(l: Array, i: int) -> int:
-	return int(l[i][1]) if int(l[i][1]) >= 0 else Ships.ids().size()
+	return total() >= int(l[i][1])
 
 ## Which back ("back") or table ("felt") you play with.
 func chosen(what: String) -> int:
@@ -152,8 +150,8 @@ func draw(from: String, ids: Array = [], luck := 1.0) -> Dictionary:
 	return give(c[0], c[1])
 
 ## Three different ones somebody you beat at a cup lets you choose from (cup.gd).
-func spoils(who: String, luck: float) -> Array:
-	var ids: Array = Ships.deck(str(People.who(who).decks[0])).duplicate()
+func spoils(luck: float) -> Array:
+	var ids: Array = Ships.ids()
 	var l: Array = []
 	for i in range(3):
 		var c := _roll("cup", ids, luck)
@@ -210,7 +208,7 @@ func won(who: String, cup := false) -> Array:
 		st().beaten.append(who)
 		l.append(give(SIGNED[who], "signed"))
 	if not cup:                      # there you take one of theirs (spoils())
-		l.append(draw("win", Ships.deck(str(st().deck)), LUCK[o.level]))
+		l.append(draw("win", [], LUCK[o.level]))
 	return l
 
 func can_buy() -> bool:
@@ -252,10 +250,9 @@ static func of_ship(i: Dictionary) -> Array:
 		return ["hunter.headsman"]
 	if str(i.get("crew", "")) == "pirate":
 		return Ships.ids().filter(func(x): return str(x).begins_with("pirate."))
-	if who == "police":
-		return Ships.ids().filter(func(x): return str(x).begins_with("police."))
-	var id := who + "." + str(i.get("cls", ""))
-	return [id] if Ships.has(id) else []
+	if not who in ["concord", "rust", "vharr"] or not str(i.get("cls", "")) in WARSHIPS:
+		return []
+	return Ships.ids().filter(func(x): return Ships.card(x).brand == "Vharr Swarm") if who == "vharr" else Ships.ids()
 
 func _on_destroyed(i: Dictionary):
 	if str(i.get("by", "")) != "you":
@@ -267,4 +264,4 @@ func _on_destroyed(i: Dictionary):
 ## A derelict was stripped bare (salvage.gd).
 func wreck(model: String):
 	var l: Array = Ships.ids().filter(func(x): return str(Ships.card(x).model) == model)
-	_maybe(WRECK, "wreck", l if not l.is_empty() else Ships.deck("industrial"))
+	_maybe(WRECK, "wreck", l)

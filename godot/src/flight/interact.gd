@@ -72,6 +72,8 @@ func _find() -> Dictionary:
 	if o.is_empty():
 		o = _dock()
 	if o.is_empty():
+		o = g.sraid.prompt()
+	if o.is_empty():
 		o = _recover()
 	if o.is_empty():
 		o = _board()
@@ -132,6 +134,13 @@ func _dock() -> Dictionary:
 		held = g.mothers.refusal(g.mothers.by_id(str(pt.mother)))
 	elif pt.has("lair"):
 		held = g.dens.refusal(str(pt.lair))
+	elif held == "" and str(pt.kind) == "exchange":
+		# you robbed their store: shut out for a while, or pay for it (careers/station_raid.gd)
+		var si: int = g.db.system_of(int(g.S.current))
+		held = g.sraid.refusal(si)
+		if held != "" and g.sraid.can_pay(si):
+			return {"kind": "dock", "text": "Pay %s cr damages, or stay shut out for %s" % [g.sraid._money(g.sraid.damages(si)), g.sraid._mins(g.sraid._left("shut", si))], "short": "PAY", "pos": pt.entry, "held": "",
+				"run": func(): return g.sraid.settle(si)}
 	return {"kind": "dock", "text": ("Land at " if home else "Dock at ") + nm, "short": "LAND" if home else "DOCK",
 		"pos": pt.door if home else pt.entry, "held": held, "run": func(): return g.exchange.dock(pt)}
 

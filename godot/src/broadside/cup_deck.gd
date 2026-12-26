@@ -2,7 +2,7 @@ extends RefCounted
 ## A Broadside cup on a station's deck: the round it is played on, its tables,
 ## the board with the faces of those still in it, the trophy, the players and
 ## those who look on, and over the middle table its two fleets in light: the
-## match you got up from, or one of the cup's deck. It stands on the deck's
+## match you got up from, or some others. It stands on the deck's
 ## roomiest square, where a festival would (never both).
 ## Models: art/voxel/pipeline/cup.py. What is played: cup.gd.
 
@@ -20,6 +20,8 @@ const SIDES := [Color(0.35, 0.95, 1.0), Color(1.0, 0.62, 0.3)]
 const LONG := 38.0               # a ship of light
 const ROUND := 44.0              # s in which every one of them is lost once
 const HEAVY := 4.0               # MB: no larger models for ships that are only there to look at
+const STAND_INS := ["vx_ship_ghostrunner", "vx_ship_sparrow", "vx_ship_prospector", "vx_ship_skiff", "vx_concord_frigate", "vx_concord_destroyer", "vx_rust_frigate", "vx_rust_destroyer",
+	"vx_vharr_frigate", "vx_vharr_destroyer", "vx_war_destroyer"]      # those
 const FACE_H := 8.0              # a face on the board, in its cells
 
 var room
@@ -188,31 +190,26 @@ func _ships():
 		if m.load_(room.g.broadside.st().game):
 			for p in range(2):
 				flip = cup.round_(cup.round_now()).find("you") % 2 == 1
-				ids[p] = m.fleets[p].map(func(s): return "" if s == null or int(s.done) < 0 else str(s.id))
+				ids[p] = m.fleets[p].map(func(s): return "" if s.hull <= 0 else _model(s.id))
 	if ids[0].is_empty() and ids[1].is_empty():
 		real = false
 	var most := HEAVY if room.g.touch else 99.0
-	if not real or (ids[0] + ids[1]).any(func(id): return id != "" and _weight(_model(id)) > most):      # light ones in place of what is too much for a phone, or comes in pieces
+	if not real or (ids[0] + ids[1]).any(func(m): return m != "" and _weight(m) > most):      # light ones in place of what is too much for a phone, or comes in pieces
 		var r := RandomNumberGenerator.new()
 		r.seed = hash([int(cup.cur().seed), cup.round_now()])
-		var l: Array = Ships.deck(str(cup.cur().deck)).duplicate()
+		var l: Array = STAND_INS.duplicate()
 		for i in range(8):
-			var id := ""
-			for tries in range(12):
-				id = l.pop_at(r.randi() % l.size()) if not l.is_empty() else "skiff"
-				if _weight(_model(id)) <= HEAVY:
-					break
-				id = "skiff"
+			var id: String = l.pop_at(r.randi() % l.size())
 			if not real:
 				ids[i % 2].append(id)
-			elif i / 2 < ids[i % 2].size() and ids[i % 2][i / 2] != "" and _weight(_model(ids[i % 2][i / 2])) > most:
+			elif i / 2 < ids[i % 2].size() and ids[i % 2][i / 2] != "" and _weight(ids[i % 2][i / 2]) > most:
 				ids[i % 2][i / 2] = id
 	for p in range(2):
 		for id in ids[p]:
 			if str(id) == "":
 				fleets[p].append({})
 				continue
-			var m := _model(str(id))
+			var m := str(id)
 			var size: Vector2 = room.vox.size_of(m)
 			fleets[p].append({"m": m, "k": LONG / maxf(1.0, maxf(size.x, size.y))})
 

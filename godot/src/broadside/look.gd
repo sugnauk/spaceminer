@@ -12,7 +12,7 @@ const COLS := {"page": Color("#1a2133"), "edge": Color("#8f6c46"), "go": Color("
 	"ink": Color("#f3eee4"), "dim": Color("#a2a9ba"), "head": Color("#f2c78a"), "card": Color("#212a3e"), "line": Color("#0e121d"), "side": Color("#171d2d"),
 	"mine": Color("#86dcae"), "theirs": Color("#f49a78")}
 ## The classes' colours, on cards: soft ones.
-const CLASS := {"S": Color("#7cc7dc"), "M": Color("#86cfa6"), "L": Color("#e6b878"), "XL": Color("#e68f78"), "X": Color("#bfa0ea")}
+const CLASS := {"S": Color("#7cc7dc"), "M": Color("#86cfa6"), "L": Color("#e6b878"), "XL": Color("#e68f78")}
 const ROUND := 0.4                # how round corners are, of the sizes asked for
 static var _boxes := {}
 

@@ -3,6 +3,7 @@ extends RefCounted
 ## Each check exercises real game systems on a fresh in-memory state. The
 ## process exits with code 0 when every check passes and 1 otherwise.
 
+const Odd := preload("res://src/galaxy/odd_rocks.gd")
 var g
 var failures: Array = []
 var passed := 0
@@ -192,6 +193,7 @@ const GROUPS := {
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"crime": "res://src/tests/tests_crime.gd",
+	"sraid": "res://src/tests/tests_raid_deck.gd",
 	"dens": "res://src/tests/tests_dens.gd",
 	"kith": "res://src/tests/tests_kith.gd",
 	"festivals": "res://src/tests/tests_festivals.gd",
@@ -206,6 +208,7 @@ const GROUPS := {
 	"mates": "res://src/tests/tests_mates.gd",
 	"captains": "res://src/tests/tests_captains.gd",
 	"reactions": "res://src/tests/tests_reactions.gd",
+	"dockside": "res://src/tests/tests_dockside.gd",
 	"tales": "res://src/tests/tests_tales.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"auctions": "res://src/tests/tests_auctions.gd",
@@ -2129,7 +2132,7 @@ func test_bay_exit(ex):
 			gp = q
 	if not gp.is_empty():
 		var was: Vector2 = g.S.player
-		for a in g.traffic.agents.filter(func(x): return str(x.role) == "visitor"):
+		for a in g.traffic.agents.filter(func(x): return str(x.role) == "visitor" and not x.has("berth")):
 			g.traffic.remove(a)          # a ship following you out holds the gate open
 		ex.gates.clear()
 		g.S.player = gp.door + gp.dir * ex.LANE * 6.0
@@ -2651,7 +2654,7 @@ func test_hangar_ops(hg):
 		if not hg.home and not pt.is_empty():
 			dep.arrive()
 			dep.emerge(hg, pt)
-			var out: Array = g.traffic.agents.filter(func(a): return str(a.role) == "visitor")
+			var out: Array = g.traffic.agents.filter(func(a): return str(a.role) == "visitor" and not a.has("berth"))
 			ok(out.any(func(a): return str(a.model) == str(tr.model)), "launch before it does and it follows you out")
 			for a in out:
 				g.traffic.remove(a)
@@ -3216,7 +3219,11 @@ func test_autoplay():
 		elif not loose.is_empty():
 			target = loose.p
 		else:
-			var r: Dictionary = g.rocks.nearest(0, g.S.player, 4000.0)
+			# with the guns held for the wing check it would trail the nearest
+			# rock for ever, even one the wing may not cut (odd, or in a
+			# sector somebody holds): fly to one that is work for the wing
+			var work := func(x): return g.claims.can_mine(0, x.p) and Odd.kind(x) == "" and g.rocks.query(0, x.p, 420.0).size() >= 3
+			var r: Dictionary = g.rocks.nearest(0, g.S.player, 4000.0, work if auto_check >= 0.0 else Callable())
 			target = r.p if not r.is_empty() else Vector2.ZERO
 		var to: Vector2 = target - g.S.player
 		var dir := to.normalized() if to.length() > (40.0 if full or not loose.is_empty() else 70.0) else Vector2.ZERO

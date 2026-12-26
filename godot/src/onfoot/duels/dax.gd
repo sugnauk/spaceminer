@@ -1,11 +1,13 @@
 extends "res://src/onfoot/duels/fighter.gd"
 ## Dax Hollow (onfoot/duel.gd): fast, exact and never still. The Arc-9 is a
 ## rail gun with a blade under it, and he is good at both ends of it. He fights
-## in a hold full of freight: it stops his rail, once. When he has spent the
-## capacitor on his back it has to open and breathe, and that is when to shoot.
+## in a hold full of freight: it stops his rail, once. Make him overload: every
+## shot he misses heats the pack on his back until its coils come up; then he
+## strews shock traps, and will dash through his own if you are behind one; at
+## the end he opens the pack himself, and you shoot it before it cools.
 ## Models: art/voxel/pipeline/boss_dax.py.
 
-const HP := 5000.0
+const HP := 8500.0
 const HARD := 1.25
 const WIDE := 12.0
 const BODY := 9.0
@@ -55,36 +57,36 @@ const POSES := {
 
 const MOVES := {
 	# quick: the blade lights up as it goes back
-	"cut": {"t": 0.95, "link": 0.64, "cue": "dax_edge", "track": 0.32, "rate": 6.5, "go": [0.26, 0.50, 80.0],
-		"keys": [[0.24, "cut_back", "out"], [0.38, "cut_back", ""], [0.48, "cut_hit", "in"], [0.58, "cut_thru", "out"], [0.72, "cut_thru", ""], [0.95, "stalk", ""]],
-		"hits": [{"at": 0.42, "to": 0.54, "k": "arc", "r": 62.0, "a": [-1.25, 1.2], "dmg": 40.0, "push": 60.0}], "do": [[0.40, "whoosh"]]},
-	"cross": {"t": 0.95, "link": 0.64, "cue": "dax_edge", "track": 0.30, "rate": 6.5, "go": [0.24, 0.48, 80.0],
-		"keys": [[0.22, "cross_wind", "out"], [0.36, "cross_wind", ""], [0.46, "cross_hit", "in"], [0.56, "cross_thru", "out"], [0.70, "cross_thru", ""], [0.95, "stalk", ""]],
-		"hits": [{"at": 0.41, "to": 0.52, "k": "arc", "r": 62.0, "a": [-1.2, 1.25], "dmg": 40.0, "push": 60.0}], "do": [[0.38, "whoosh"]]},
-	# steady: a line on the floor, a note that climbs, and then it is through you
-	"rail": {"t": 1.25, "link": 1.05, "cue": "dax_charge", "track": 0.62, "rate": 5.0,
-		"keys": [[0.24, "aim", "out"], [0.74, "aim", ""], [0.80, "fired", "out"], [1.0, "fired", ""], [1.25, "stalk", ""]],
-		"hits": [], "do": [[0.74, "rail"]]},
+	"cut": {"t": 1.36, "link": 1.02, "cue": "dax_edge", "track": 0.55, "rate": 6.5, "go": [0.64, 0.88, 80.0],
+		"keys": [[0.46, "cut_back", "out"], [0.76, "cut_back", ""], [0.86, "cut_hit", "in"], [0.96, "cut_thru", "out"], [1.10, "cut_thru", ""], [1.36, "stalk", ""]],
+		"hits": [{"at": 0.80, "to": 0.92, "k": "arc", "r": 62.0, "a": [-1.25, 1.2], "dmg": 40.0, "push": 60.0}], "do": [[0.78, "whoosh"]]},
+	"cross": {"t": 1.36, "link": 1.02, "cue": "dax_edge", "track": 0.55, "rate": 6.5, "go": [0.64, 0.88, 80.0],
+		"keys": [[0.44, "cross_wind", "out"], [0.76, "cross_wind", ""], [0.86, "cross_hit", "in"], [0.96, "cross_thru", "out"], [1.10, "cross_thru", ""], [1.36, "stalk", ""]],
+		"hits": [{"at": 0.81, "to": 0.92, "k": "arc", "r": 62.0, "a": [-1.2, 1.25], "dmg": 40.0, "push": 60.0}], "do": [[0.78, "whoosh"]]},
+	# steady: a note that climbs, the rails brighten, and then it is through you
+	"rail": {"t": 1.60, "link": 1.35, "cue": "dax_charge", "track": 0.80, "rate": 5.0,
+		"keys": [[0.34, "aim", "out"], [1.05, "aim", ""], [1.11, "fired", "out"], [1.32, "fired", ""], [1.60, "stalk", ""]],
+		"hits": [], "do": [[0.81, "whine"], [RAIL_AT, "rail"]]},
 	# three pips and a shot from the hip
-	"snap": {"t": 0.85, "link": 0.62, "cue": "dax_snap", "track": 0.36, "rate": 7.0,
-		"keys": [[0.18, "hip", "out"], [0.46, "hip", ""], [0.51, "hip_kick", "out"], [0.85, "stalk", ""]],
-		"hits": [], "do": [[0.46, "snap"]]},
+	"snap": {"t": 1.20, "link": 0.95, "cue": "dax_snap", "track": 0.55, "rate": 7.0,
+		"keys": [[0.30, "hip", "out"], [0.80, "hip", ""], [0.85, "hip_kick", "out"], [1.20, "stalk", ""]],
+		"hits": [], "do": [[SNAP_AT, "snap"]]},
 	# held: everything he has, behind his head, and he lets you wait for it
-	"held": {"t": 1.75, "link": 1.55, "cue": "dax_hold", "track": 1.18, "rate": 3.4, "go": [1.18, 1.38, 120.0],
+	"held": {"held": 1, "t": 1.75, "link": 1.55, "cue": "dax_hold", "track": 1.08, "rate": 3.4, "go": [1.18, 1.38, 120.0],
 		"keys": [[0.34, "held_up", "out"], [1.27, "held_top", ""], [1.37, "held_hit", "in"], [1.48, "held_thru", "out"], [1.75, "held_thru", ""]],
 		"hits": [{"at": 1.33, "to": 1.46, "k": "arc", "r": 84.0, "a": [-1.45, 1.45], "dmg": 60.0, "push": 130.0}], "do": [[1.28, "whoosh"], [1.38, "cleave"]]},
 	# his feet light, and he is behind you
-	"dash": {"t": 1.35, "link": 1.0, "cue": "dax_jet", "track": 0.46, "rate": 7.0,
-		"keys": [[0.24, "crouch", "out"], [0.56, "crouch", ""], [0.62, "dash", "in"], [0.80, "dash", ""], [0.92, "skid", "out"], [1.08, "skid", ""], [1.35, "stalk", ""]],
-		"hits": [], "do": [[0.58, "dash"]]},
-	# he hops back and leaves you something to stand in
+	"dash": {"t": 1.70, "link": 1.36, "cue": "dax_jet", "track": 0.62, "rate": 7.0,
+		"keys": [[0.38, "crouch", "out"], [0.85, "crouch", ""], [0.91, "dash", "in"], [1.09, "dash", ""], [1.21, "skid", "out"], [1.40, "skid", ""], [1.70, "stalk", ""]],
+		"hits": [], "do": [[DASH_AT, "dash"]]},
+	# he hops back and leaves a fence of them where you were. It stays, and it bites him too
 	"toll": {"t": 1.35, "link": 1.05, "cue": "dax_beep", "track": 0.9, "rate": 3.0,
 		"keys": [[0.18, "crouch", ""], [0.34, "hop", "out"], [0.52, "strew", "in"], [0.80, "strew", ""], [1.35, "stalk", ""]],
 		"hits": [], "do": [[0.20, "hop"], [0.40, "strew"]]},
 	# last phase: he opens the capacitor and leans on the trigger
-	"arc": {"t": 3.35, "cue": "dax_charge", "track": 0.40, "rate": 5.0,
-		"keys": [[0.30, "aim", "out"], [0.70, "brace", ""], [2.95, "brace", ""], [3.35, "hot", ""]],
-		"hits": [], "do": [[0.76, "arc"], [2.95, "spent"]]},
+	"arc": {"t": 3.60, "cue": "dax_charge", "track": 0.60, "rate": 5.0,
+		"keys": [[0.36, "aim", "out"], [0.90, "brace", ""], [3.20, "brace", ""], [3.60, "hot", ""]],
+		"hits": [], "do": [[0.76, "whine"], [1.00, "arc"], [3.20, "spent"]]},
 }
 
 const SEQS := [
@@ -92,30 +94,37 @@ const SEQS := [
 		{"k": "blade", "moves": ["cut", "cross"], "end": "hot", "far": 135.0},
 		{"k": "feint", "moves": ["cut", "held"], "end": "vent", "far": 135.0},
 		{"k": "shot", "moves": ["rail"], "end": "hot", "near": 90.0},
-		{"k": "close", "moves": ["dash", "cross"], "end": "vent", "near": 70.0},
+		{"k": "close", "moves": ["dash", "cross"], "end": "vent", "near": 70.0, "reach": true},
 		{"k": "pips", "moves": ["snap", "rail"], "end": "vent", "near": 60.0},
 	],
 	[
 		{"k": "dark", "moves": ["dash", "cut", "held"], "end": "vent", "near": 60.0},
-		{"k": "again", "moves": ["dash", "dash", "cross"], "end": "hot", "near": 60.0},
-		{"k": "toll", "moves": ["toll", "rail"], "end": "vent"},
+		{"k": "again", "moves": ["dash", "dash", "cross"], "end": "hot", "near": 60.0, "reach": true},
+		{"k": "toll", "moves": ["toll", "dash"], "end": "vent"},
+		{"k": "fence", "moves": ["toll", "dash", "cut"], "end": "hot"},
 		{"k": "blade", "moves": ["cut", "cross", "rail"], "end": "hot", "far": 135.0},
 		{"k": "pips", "moves": ["snap", "snap", "held"], "end": "vent"},
 	],
 	[
 		{"k": "arc", "moves": ["arc"], "end": "vent", "near": 60.0},
 		{"k": "trap", "moves": ["toll", "dash", "cut"], "end": "vent"},
-		{"k": "round", "moves": ["dash", "dash", "dash"], "end": "vent", "near": 60.0},
+		{"k": "round", "moves": ["dash", "dash", "dash"], "end": "vent", "near": 60.0, "reach": true},
 		{"k": "blade", "moves": ["cut", "cross", "cut", "rail"], "end": "hot", "far": 135.0},
 		{"k": "last", "moves": ["snap", "snap", "arc"], "end": "vent", "near": 60.0},
 	],
 ]
 
 const OPENS := {
-	"hot": {"t": 1.5, "spot": "front", "pose": "hot"},        # the rails glow and he can't hold them
-	"vent": {"t": 2.0, "spot": "any", "pose": "vent"},        # the capacitor stands open
-	"fuse": {"t": 2.7, "spot": "any", "pose": "stun"},        # shot while it stood open: it goes
+	"hot": {"t": 3.5, "spot": "front", "pose": "hot"},        # the rails glow and he can't hold them
+	"vent": {"t": 3.5, "spot": "any", "pose": "vent"},        # the capacitor stands open
+	"fuse": {"t": 3.8, "spot": "any", "pose": "stun"},        # through his own fence: everything he wears shorts
+	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const GLOWS := {"coil_l": ["coil_l"], "coil_r": ["coil_r"], "pack": ["pack"], "stagger": ["pack", "torso"]}      # which of his parts each target is (duel.gd glows())
+const COILS := [{"k": "coil_l", "hp": 0.05, "own": true, "size": 15.0}, {"k": "coil_r", "hp": 0.05, "own": true, "size": 15.0}]
+const TARGETS := [COILS, COILS, [{"k": "pack", "hp": 0.09, "own": true, "size": 15.0}]]
+const AGAIN := ["Again? You're costing me power.", "Same lights. Same ending."]
+const HINTS := ["Every shot he misses heats the pack on his back. Two of them, and both its coils are out", "His traps bite him too. Get one between you and his dash", "The pack is open while he burns, and until it cools. Shoot it"]
 const SAY := ["Lights cost extra.", "Fine. Take all of it."]
 const CYAN := Color(0.31, 0.90, 1.0)
 const FLOODS := [Vector2(-0.32, -0.20), Vector2(0.0, -0.24), Vector2(0.32, -0.20), Vector2(-0.32, 0.30), Vector2(0.0, 0.26), Vector2(0.32, 0.30)]
@@ -124,19 +133,27 @@ const RAIL_DMG := 52.0
 const SNAP_DMG := 28.0
 const DASH := 900.0
 const DASH_DMG := 42.0
-const TOLL_T := 1.35
-const TOLL_R := 34.0
-const TOLL_DMG := 40.0
-const LINK_DMG := 26.0
-const ARC_T := [0.76, 2.95]
+const RAIL_AT := 1.05
+const SNAP_AT := 0.80
+const DASH_AT := 0.86
+const TRAP_IN := 0.95            # s before a fence bites
+const TRAP_T := 8.0              # ... and it is flat
+const LINK_DMG := 30.0
+const WARM := 7.0                # s the pack stays hot
+const ARC_T := [1.00, 3.20]
 const ARC_W := 1.15              # rad either side of where you stood
 const ARC_DMG := 36.0
 const BURN := 0.55               # s of it a crate stands
-const FUSE := 0.045              # of his health, into the open pack
 
 var shots: Array = []            # {a, b, t, w}: light still in the air
-var links: Array = []            # {a, b, t, T}: from one mine to the next
-var arc := {}                    # {a0, s, t, took, cd}
+var traps: Array = []            # {p, from, t}
+var links: Array = []            # {a, b, t}: from one trap to the next
+var link_cd := 0.0
+var arc := {}                    # {a0, s, t, cd}
+var hot := 0.0                   # how far the pack has been driven: 1 a coil, 2 both
+var warm := 0.0                  # s until it has cooled again
+var rise := [0.0, 0.0]           # how far each coil stands out
+var hinted := -1
 var heat := 0.0
 var breakers: Array = []
 var burnt := {}
@@ -178,7 +195,6 @@ func met(first: bool):
 
 func halt():
 	super()
-	links = []
 	arc = {}
 
 func reset():
@@ -187,10 +203,18 @@ func reset():
 	shots = []
 	burnt = {}
 	heat = 0.0
+	_cold()
 	s.relight()
+
+func _cold():
+	hot = 0.0
+	warm = 0.0
+	traps = []
+	links = []
 
 func turned(n: int):
 	super(n)
+	_cold()
 	sound("dax_down" if n == 1 else "dax_fuse", 0.0)
 	s.relight()                   # one: the lights go. Two: the red ones come on
 	for p in breakers:
@@ -220,11 +244,62 @@ func closed(k: String):
 	super(k)
 	heat = 0.2
 
-func showing() -> String:
-	return "any" if not arc.is_empty() else ""
+func bared(k: String) -> bool:
+	if k == "pack":
+		return not arc.is_empty() or warm > 0.0
+	return warm > 0.0 and (hot >= 2.0 or hot >= 1.0 and (k == "coil_l" or float(d.aim_of("coil_l").left) <= 0.0))
+
+func spot_of(k: String) -> Vector3:
+	if o.is_empty():
+		return super(k)
+	return Body.on_chest(o, PACK + Vector3(-1, 0, 6) if k == "pack" else _coil(int(k == "coil_r"), 9.0))
+
+func _coil(i: int, z: float) -> Vector3:
+	return PACK + Vector3(-1.6, -4.2 if i == 0 else 4.2, z + 5.0 * float(rise[i]))
+
+func broke(k: String):
+	super(k)
+	sound("dax_fuse", -2.0, 1.2 if k != "pack" else 0.9)
+	if k == "pack":
+		arc = {}
+	if d.left() == 0:
+		hot = 0.0
+		warm = 0.0
+
+func dust_col() -> Color:
+	return Color(0.72, 0.78, 0.84)
+
+## Another one into the bulkhead: it has to go somewhere.
+func _hotter(k: float):
+	if d.phase != 0 or d.ph != "fight":
+		return
+	hot = minf(2.0, hot + k)
+	warm = WARM
+	if hot >= 1.0:
+		sound("dax_vent", -4.0, 0.9 + 0.2 * hot)
+
+## Through his own fence: all of it goes up his back.
+func _short():
+	traps = []
+	links = []
+	run = {}
+	hot = 2.0
+	warm = WARM
+	sound("dax_arc", 0.0, 1.3)
+	for i in range(10):
+		s.acts.chips(d.at, Vector2.from_angle(TAU * i / 10.0), 2, 24.0, "vx_act_spark", 1.4)
+	d.open_up("fuse")
+
+## Behind his fence, as he sees it.
+func post() -> Vector2:
+	if links.is_empty():
+		return Vector2.INF
+	var x: Dictionary = links[links.size() / 2]
+	var c: Vector2 = ((x.a as Vector2) + x.b) * 0.5
+	return clear(c + (c - d.at).normalized() * 42.0)
 
 func torso() -> String:
-	return "torso_1" if str(d.opened.get("k", "")) == "fuse" or gone >= 0.0 else "torso_0"
+	return "torso_1" if str(d.opened.get("k", "")) in ["fuse", "stagger"] or gone >= 0.0 else "torso_0"
 
 func spots() -> Array:
 	if o.is_empty():
@@ -234,17 +309,9 @@ func spots() -> Array:
 	match str(d.opened.get("k", "")):
 		"hot":
 			return [core]
-		"fuse":
+		"fuse", "stagger":
 			return [core, pack]
 	return [pack]
-
-func took(dmg: float):
-	if arc.is_empty():
-		return
-	arc.took = float(arc.took) + dmg
-	if float(arc.took) > float(d.e.max_hp) * FUSE:
-		arc = {}
-		d.open_up("fuse")
 
 func muzzle() -> Vector3:
 	return (o.ha_r as Vector3) + (o.hd as Vector3) * MUZZLE * VOX + Vector3(0, 0, 4.0)
@@ -254,7 +321,10 @@ func _shoot(far: float, w: float, dmg: float, breaks: bool):
 	var l := reach_of(d.at, a, far)
 	var bl := struck(d.at, a, far)
 	shots.append({"a": d.at + fwd() * 34.0, "b": d.at + fwd() * maxf(40.0, l), "t": 0.0, "w": w})
+	var met_: bool = float(s.player.roll) <= 0.0 and in_line(s.player.p, d.at, a, l, w)
 	line_hit(d.at, a, l, w, dmg, 80.0)
+	if not met_:
+		_hotter(1.0 if breaks else 0.5)
 	var end: Vector2 = d.at + fwd() * l
 	s.acts.chips(end, -fwd(), 5, 18.0, "vx_act_spark", 1.3)
 	s.acts.smoke(end, 18.0, 1.0)
@@ -269,6 +339,8 @@ func event(n: String):
 			s.shake = maxf(s.shake, 0.4)
 			smash_near(d.at + fwd() * 44.0, 26.0)
 			dust(d.at + fwd() * 40.0, 24.0, 8, false)
+		"whine":
+			sound("dax_charge", -1.0, 1.7)
 		"rail":
 			sound("dax_rail", 0.0)
 			heat = 1.0
@@ -283,7 +355,7 @@ func event(n: String):
 			_shoot(FAR, 6.0, SNAP_DMG, false)
 		"dash":
 			sound("dax_dash", 0.0)
-			run = {"a": d.yaw, "left": clampf(d.to_you().length() + 74.0, 150.0, 300.0), "hit": false}
+			run = {"a": d.yaw, "left": clampf(d.to_you().length() + 34.0, 130.0, 420.0), "hit": false}
 			dust(d.at, 14.0, 8, false)
 		"hop":
 			sound("dax_dash", -8.0, 1.3)
@@ -292,43 +364,38 @@ func event(n: String):
 		"arc":
 			sound("dax_arc", 0.0)
 			var sd := 1.0 if rnd(0, 1) < 0.5 else -1.0
-			arc = {"a0": d.yaw, "s": sd, "t": 0.0, "took": 0.0, "cd": 0.0}
+			arc = {"a0": d.yaw, "s": sd, "t": 0.0, "cd": 0.0}
 		"spent":
 			arc = {}
+			warm = WARM
 
-## A line of them, the middle one under you.
+## A fence of them, the middle one under you.
 func _strew():
 	sound("dax_beep", 0.0)
 	var n: int = 3 + d.phase
 	var mid: Vector2 = lead(0.35)
-	var a: float = d.yaw + PI * 0.5 + rnd(-0.5, 0.5)
+	var a: float = d.yaw + PI * 0.5 + rnd(-0.7, 0.7)
+	traps = []
+	links = []
 	var last := Vector2.INF
 	for i in range(n):
 		var p := mid + Vector2.from_angle(a) * (i - (n - 1) * 0.5) * 66.0 + Vector2.from_angle(d.yaw) * rnd(-22, 22)
 		p = p.clamp(d.box.position + Vector2(20, 24), d.box.end - Vector2(20, 16))
 		if last != Vector2.INF and last.distance_to(p) < 40.0:
 			continue
-		mark(p, TOLL_R, TOLL_T, TOLL_DMG, "toll", 90.0)
-		marks[-1].from = d.at + fwd() * 14.0
+		traps.append({"p": p, "from": d.at + fwd() * 14.0, "t": 0.0})
 		if last != Vector2.INF:
-			links.append({"a": last, "b": p, "t": 0.0, "T": TOLL_T})
+			links.append({"a": last, "b": p, "t": 0.0})
 		last = p
-
-func landed_on(m: Dictionary):
-	sound("dax_blow", -3.0)
-	s.shake = maxf(s.shake, 0.5)
-	dust(m.p, 18.0, 8)
-	shots.append({"a": m.p, "b": m.p, "t": 0.0, "w": 0.0})
-	smash_near(m.p, 12.0)
 
 func tick(n: String, mt: float, dt: float) -> bool:
 	if n == "toll" and mt > 0.20 and mt < 0.50:
 		d.walk(-fwd() * 330.0 * dt)
 	elif n == "dash" and not run.is_empty():
 		_rush(dt)
-		d.mt = minf(d.mt, 0.72)
-		if run.is_empty():
-			d.mt = 0.80
+		d.mt = minf(d.mt, 1.02)
+		if run.is_empty() and d.mv == "dash":
+			d.mt = 1.09
 		return true
 	elif n == "arc" and not arc.is_empty():
 		_sweep(dt)
@@ -343,6 +410,9 @@ func _rush(dt: float):
 		run.left = float(run.left) - st
 		var was: Vector2 = d.at
 		d.walk(f * st)
+		if links.any(func(x): return float(x.t) > TRAP_IN and Geometry2D.get_closest_point_to_segment(d.at, x.a, x.b).distance_to(d.at) < 7.0):
+			_short()
+			return
 		if d.at.distance_to(was) < st * 0.4:
 			var bl := struck(was, float(run.a), 30.0)
 			if bl.is_empty():
@@ -390,42 +460,55 @@ func step(dt: float):
 	for x in shots:
 		x.t = float(x.t) + dt
 	shots = shots.filter(func(x): return float(x.t) < 0.42)
+	if warm > 0.0:
+		warm -= dt
+		if warm <= 0.0:
+			hot = 0.0
+	for i in range(2):
+		var k := "coil_%s" % ["l", "r"][i]
+		var out_: bool = d.phase < 2 and not d.aim_of(k).is_empty() and (float(d.aim_of(k).left) <= 0.0 or bared(k))
+		rise[i] = move_toward(float(rise[i]), 1.0 if out_ else 0.0, dt * 4.0)
+	if d.ph == "fight" and hinted < d.phase and d.pt > 1.0:
+		hinted = d.phase
+		d.g.notify(HINTS[d.phase], Color("#8fe07a"))
 	beep -= dt
-	if not links.is_empty() or not marks.is_empty():
-		if beep <= 0.0:
-			var left := 9.0
-			for m in marks:
-				left = minf(left, float(m.T) - float(m.t))
-			beep = 0.06 + 0.16 * left
-			sound("dax_beep", -9.0)
-	for x in links.duplicate():
+	link_cd = maxf(0.0, link_cd - dt)
+	if not links.is_empty() and beep <= 0.0:
+		beep = 0.13 if float(links[0].t) < TRAP_IN else 0.9
+		sound("dax_beep", -9.0)
+	for x in traps + links:
 		x.t = float(x.t) + dt
-		if float(x.t) >= float(x.T):
-			links.erase(x)
-			var y: Vector2 = x.b - x.a
-			line_hit(x.a, y.angle(), y.length(), 7.0, LINK_DMG, 40.0)
+	if not traps.is_empty() and float(traps[0].t) > TRAP_T:
+		traps = []
+		links = []
+	for x in links:
+		if link_cd > 0.0 or float(x.t) < TRAP_IN:
+			continue
+		var y: Vector2 = x.b - x.a
+		if in_line(s.player.p, x.a, y.angle(), y.length(), 7.0) and line_hit(x.a, y.angle(), y.length(), 7.0, LINK_DMG, 60.0):
+			link_cd = 0.9
 
 func due(p: Vector2) -> float:
 	var t := super(p)
 	var y: Vector2 = p - d.at
 	match d.mv:
 		"rail", "snap":
-			var at := 0.74 if d.mv == "rail" else 0.46
+			var at := RAIL_AT if d.mv == "rail" else SNAP_AT
 			if d.mt < at and in_line(p, d.at, d.yaw, reach_of(d.at, d.yaw, FAR), 11.0):
 				t = minf(t, at - d.mt)
 		"dash":
-			if d.mt < 0.58 or not run.is_empty():
-				if in_line(p, d.at, d.yaw, 300.0, 22.0):
-					t = minf(t, maxf(0.0, 0.58 - d.mt) + maxf(0.0, y.length() - 20.0) / DASH)
+			if d.mt < DASH_AT or not run.is_empty():
+				if in_line(p, d.at, d.yaw, 420.0, 22.0):
+					t = minf(t, maxf(0.0, DASH_AT - d.mt) + maxf(0.0, y.length() - 20.0) / DASH)
 		"arc":
 			if not arc.is_empty():
 				var g := angle_difference(d.yaw, y.angle()) * float(arc.s)
 				if g > -0.05 and p.distance_to(d.at) < reach_of(d.at, y.angle(), FAR) + 12.0:
-					t = minf(t, maxf(0.0, g - 0.08) / (2.0 * ARC_W / 2.19))
+					t = minf(t, maxf(0.0, g - 0.08) / (2.0 * ARC_W / (float(ARC_T[1]) - float(ARC_T[0]))))
 	for x in links:
 		var z: Vector2 = x.b - x.a
 		if in_line(p, x.a, z.angle(), z.length(), 9.0):
-			t = minf(t, float(x.T) - float(x.t))
+			t = minf(t, maxf(0.0, TRAP_IN - float(x.t)))
 	return t
 
 func work(dt: float):
@@ -451,7 +534,13 @@ func parts() -> Array:
 	var hr: Vector3 = o.ha_r
 	out.append(["vx_dax_gun_1" if heat > 0.45 else "vx_dax_gun_0", hr, Limbs.aim(hd, (o.way as Basis).x if absf(hd.z) > 0.8 else Vector3(0, 0, 1)), GRIP, 0.4, hr + hd * 7.0 * VOX])
 	var ch: Basis = o.chest
-	var open_ := clampf(float(o.q.open), 0.0, 1.0)
+	var open_ := maxf(clampf(float(o.q.open), 0.0, 1.0), 0.35 * minf(hot, 2.0) if warm > 0.0 else 0.0)
+	for i in range(2 if d.phase < 2 else 0):
+		var a: Dictionary = d.aim_of("coil_%s" % ["l", "r"][i])
+		var bust: bool = not a.is_empty() and float(a.left) <= 0.0
+		var side := "_l" if i == 0 else "_r"
+		if float(rise[i]) > 0.02:
+			out.append(["vx_dax_coil_x" if bust else "vx_dax_coil", Body.on_chest(o, _coil(i, 0.0)), ch, Vector3.ZERO, 0.8, Body.on_chest(o, _coil(i, 6.0)), side])
 	out.append(["vx_dax_pack", Body.on_chest(o, PACK), ch, Vector3.ZERO, 0.0, Body.on_chest(o, PACK + Vector3(0, 0, 6))])
 	for sd in [-1.0, 1.0]:
 		var w := ch * Basis(Vector3(0, 0, 1), -sd * (0.1 + 2.0 * open_)) * Basis(Vector3(1, 0, 0), -sd * 0.25 * open_)
@@ -473,16 +562,18 @@ func draw_more(v):
 			v.add_light(p, 90.0, 230.0, Color(0.86, 0.93, 1.0), 0.95)
 		elif d.phase == 2:
 			v.add_light(p, 90.0, 220.0, Color(1.0, 0.22, 0.16), 1.0 + 0.35 * sin(tt * 3.4 + (f as Vector2).x * 9.0))
-	for m in marks:
+	for m in traps:
 		var u := clampf(float(m.t) / 0.34, 0.0, 1.0)
 		var p: Vector2 = (m.get("from", m.p) as Vector2).lerp(m.p, u)
 		v.put("vx_dax_toll", p, tt * 4.0 * (1.0 - u), 1.0, Color(0, 0, 0, 1), 46.0 * sin(u * PI), p.y)
-		if u >= 1.0 and fmod(float(m.t) * (3.0 + 9.0 * float(m.t) / float(m.T)), 1.0) < 0.5:
+		if u >= 1.0 and (float(m.t) > TRAP_IN or fmod(float(m.t) * 7.0, 1.0) < 0.5):
 			v.add_light(p, 12.0, 60.0, CYAN, 1.8)
 	var c: Color = v.energy(CYAN, -0.1)
 	for x in links:
-		if float(x.t) > 0.40:
-			Energy.bolt(v, x.a, x.b, c, int(tt * 14.0) + int((x.a as Vector2).x), 0.35 + 0.5 * float(x.t) / float(x.T), 7.0)
+		if float(x.t) > 0.40:                    # feeling for each other, then shut
+			Energy.bolt(v, x.a, x.b, c, int(tt * 14.0) + int((x.a as Vector2).x), 0.9 if float(x.t) > TRAP_IN else 0.3, 7.0)
+			if float(x.t) > TRAP_IN:
+				v.add_light(((x.a as Vector2) + x.b) * 0.5, 12.0, 80.0, CYAN, 1.3)
 	for x in shots:
 		var u: float = float(x.t) / 0.42
 		if float(x.w) <= 0.0:
@@ -502,16 +593,18 @@ func draw_more(v):
 	var pk := Body.on_chest(o, PACK + Vector3(-3, 0, 6))
 	if gone < 1.8:
 		v.add_light(Vector2(pk.x, pk.y), pk.z, 24.0 + 36.0 * op, CYAN, 0.3 + 0.7 * op)
-	if str(d.opened.get("k", "")) in ["vent", "hot", "fuse"]:
+	if str(d.opened.get("k", "")) in ["vent", "hot", "fuse", "stagger"] or warm > 0.0:
 		for i in range(3):                           # what it breathes out
 			var u := fmod(tt * 1.3 + i * 0.33, 1.0)
 			Energy.puff(v, Vector2(pk.x, pk.y) - fwd() * 14.0 * u, u, 0.6, v.energy(Color(0.7, 0.9, 1.0), -0.3), pk.z + 16.0 * u, d.at.y - 1.0)
-	if d.mv in ["rail", "arc"] and d.mt < 0.76:
+	var go_: float = {"rail": RAIL_AT, "arc": float(ARC_T[0])}.get(d.mv, 0.0)
+	if d.mt < go_:
 		var m := muzzle()
-		var k: float = d.mt / 0.76
-		v.add_light(Vector2(m.x, m.y), m.z, 20.0 + 60.0 * k, CYAN, 2.0 * k)
-		Energy.orb(v, Vector2(m.x, m.y), 1.0 + 4.0 * k * k, c, tt, m.z, d.at.y + 6.0)
-	if d.mv == "dash" and (d.mt < 0.56 or not run.is_empty()):
+		var k: float = d.mt / go_
+		var near_: bool = go_ - d.mt < 0.24            # its last sign
+		v.add_light(Vector2(m.x, m.y), m.z, 20.0 + 60.0 * k + 70.0 * float(near_), CYAN, 1.4 * k + 2.6 * float(near_))
+		Energy.orb(v, Vector2(m.x, m.y), 1.0 + 2.0 * k * k + 2.2 * float(near_), c, tt, m.z, d.at.y + 6.0)
+	if d.mv == "dash" and (d.mt < DASH_AT or not run.is_empty()):
 		for k in ["l", "r"]:
 			var kn: Vector3 = o["an_" + k]
 			Energy.exhaust(v, Vector2(kn.x, kn.y) - fwd() * 6.0, d.yaw + PI, 0.35 if run.is_empty() else 0.8, tt, c, kn.z + 6.0, d.at.y - 2.0)
@@ -524,12 +617,3 @@ func draw_more(v):
 		Energy.impact(v, b, 18.0, 0.0, fmod(tt * 5.0, 1.0), c, 22.0)
 		for i in range(6):
 			v.add_light(Vector2(m.x, m.y).lerp(b, i / 5.0), 26.0, 84.0, CYAN, 1.8)
-
-func draw_marks(ci: CanvasItem, _tan_v: float):
-	if d.mv == "rail" and d.mt < 0.74 or d.mv == "snap" and d.mt < 0.46:
-		lane(ci, d.at, d.yaw, reach_of(d.at, d.yaw, FAR), 9.0 if d.mv == "rail" else 5.0, d.mt / (0.74 if d.mv == "rail" else 0.46))
-	elif d.mv == "dash" and d.mt < 0.58:
-		lane(ci, d.at, d.yaw, minf(reach_of(d.at, d.yaw, 300.0, true), clampf(d.to_you().length() + 74.0, 150.0, 300.0)), 16.0, d.mt / 0.58)
-	elif d.mv == "arc":
-		if arc.is_empty() and d.mt < float(ARC_T[0]):
-			d.fan(ci, d.at, 210.0, d.yaw - ARC_W, d.yaw + ARC_W, d.mt / float(ARC_T[0]))

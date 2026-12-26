@@ -2061,6 +2061,32 @@ func test_stilt_wakes():
 	_run(q, 14.5, func(): return h.phase == "fight")
 	ok(h.phase == "fight" and w.crown == 0.0 and w.form == 0.0 and w.ate(), "the bait brings it out of its leaves, and it spears it")
 	q = _site(4, "stilt")
+	h = q[1]
+	w = q[2]
+	h.phase = "bait"
+	q[0].player.p = h.baits[0].p + Vector2(0, 90)
+	h._baited(h.baits[0])
+	var eyes := false                                     # seen while it is still a tree
+	var out := 0                                         # legs in the ground before the trunk goes over
+	var was: Array = []
+	var jump := 0.0
+	var where := ""
+	while w.t < w.OFF + 0.6:
+		_run(q, STEP)
+		eyes = eyes or w.form == 1.0 and not w.o.shut
+		if w.form == 1.0:
+			out = range(8).filter(func(i): return w.brain.told.has("dug%d" % i)).size()
+		var now: Array = [w.o.at, w.o.head]
+		for k in range(8):
+			now.append(w.Body.bones(w.o, k)[1])
+		for k in range(was.size()):
+			if (now[k] as Vector3).distance_to(was[k]) > jump:
+				jump = (now[k] as Vector3).distance_to(was[k])
+				where = "part %d at %.2f s" % [k, w.t]
+		was = now
+	ok(eyes and out == 4, "eyes open in the bark, and four legs stab down while it is still a tree: %d" % out)
+	ok(jump < 30.0 * STEP * 60.0, "nothing on it jumps as it wakes: %.1f, %s" % [jump, where])
+	q = _site(4, "stilt")
 	w = q[2]
 	q[0].player.p = w.p + Vector2(0, 200)
 	w.poke({"p": w.p + Vector2(0, 160), "life": 1.0}, w.p)

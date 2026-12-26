@@ -323,6 +323,63 @@ def bell():
     return m
 
 
+def frame():
+    """What the bell hung in, once he has torn it out."""
+    m = Model(54, 18, 46)
+    X, Y, Z = m._grid()
+    for s in (-1, 1):
+        m.bar((23 * s, 0, 0), (19 * s, 0, 42 if s < 0 else 31), 2.2, WD2)
+        m.fill((np.abs(X - 22.4 * s) < 3.6) & (np.abs(Y) < 5) & (Z < 2.4), I2)
+        for z in (10, 26):
+            m.fill((np.abs(X - (23 - z * 0.095) * s) < 2.7) & (np.abs(Y) < 2.8) & (np.abs(Z - z) < 0.9), I)
+    m.bar((-21, 0, 22), (-13, 0, 40), 1.2, WD)
+    m.bar((-22, 0, 41), (-2, 0, 40), 2.2, WD2)                                    # the beam, snapped, its end on the floor
+    m.bar((-2, 0, 40), (1.6, 0, 37.4), 1.3, WD)
+    m.bar((3, 1, 3), (20, -1, 27), 2.0, WD2)
+    m.bar((1, 1.2, 1.6), (3, 1, 3.4), 1.0, WD)
+    return m
+
+
+def bob(crack=0):
+    """The bell itself, on the end of his chain: its top at the top."""
+    m = Model(30, 30, 30)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y)
+    out = np.interp(Z, (0, 1.6, 6, 16, 23, 26), (13.0, 12.2, 9.4, 7.8, 6.4, 3.0))
+    shell = (Z < 26) & (r < out) & (r > out - 2.2 - (Z > 24) * 4)
+    n = noise3(m.g.shape, 6, 21)
+    m.fill(shell, WD)
+    m.fill(shell & (n > 0.42), I)
+    m.fill(shell & (n > 0.66), I2)
+    for z in (3.0, 18.0, 21.0):
+        m.fill((r < out + 0.6) & (r > out - 1.0) & (np.abs(Z - z) < 0.6), I)
+    m.bar((0, 0, 20), (0, 0, 2), 0.9, I2)
+    m.ellipsoid((0, 0, 1.6), (2.6, 2.6, 2.4), I)
+    m.fill((np.hypot(X, Z - 27.4) < 2.4) & (np.hypot(X, Z - 27.4) > 1.0) & (np.abs(Y) < 0.9), I2)
+    a = np.arctan2(Y, X)
+    for k in range(3 * crack):                                                   # light through the cracks
+        at = 0.5 + k * 2.09
+        line = np.abs(np.angle(np.exp(1j * (a - at - 0.22 * np.sin(Z * 0.8 + k))))) < 0.11
+        m.fill(shell & line & (Z < (24, 15, 19)[k % 3]), S)
+    if crack:
+        m.fill(shell & (np.abs(np.angle(np.exp(1j * (a - 0.5)))) < 0.42) & (Z < 7 + 3 * n), 0)
+    return m
+
+
+def rope():
+    """What rings it: a rope to the floor with a grip woven round its end."""
+    m = Model(9, 9, 46)
+    X, Y, Z = m._grid()
+    r = np.hypot(X - 0.5 * np.sin(Z * 0.35), Y)
+    m.fill((r < 0.9) & (Z > 4), B2)
+    m.fill((r < 0.9) & (Z > 4) & (np.floor(Z * 0.8) % 2 == 0), WD)
+    m.fill((r < 1.9) & (Z > 11) & (Z < 20), CL2)
+    m.fill((r < 2.1) & (Z > 11) & (Z < 20) & (np.floor(Z * 0.7) % 3 == 0), B2)
+    m.fill((r < 1.8 + (6 - Z) * 0.12) & (Z > 2.0) & (Z < 7.5), B2)
+    m.soft = False
+    return m
+
+
 def candles(lit):
     m = Model(14, 11, 14)
     r = np.random.default_rng(9)
@@ -381,6 +438,7 @@ def gate():
 
 PARTS = {"hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot, "gun": gun,
          "tail": tail, "tail_end": lambda: tail(True), "coffin": coffin, "coffin_open": lambda: coffin(True), "lid": lid, "link": link, "rack": rack, "rack_x": rack_x,
+         "frame": frame, "bob_0": lambda: bob(0), "bob_1": lambda: bob(1), "rope": rope,
          "bell": bell, "candles_0": lambda: candles(False), "candles_1": lambda: candles(True), "soul": soul, "slab": slab, "gate": gate,
          "torso_0": lambda: torso(0), "torso_1": lambda: torso(1)}
 

@@ -920,6 +920,7 @@ func _unmount():
 		if node.get("aboard") != true:
 			g.damage.spread.undocked()
 			if not last_home:
+				g.traffic.dockside.settle(int(port_out().get("i", -1)))
 				g.traffic.departures.emerge(node if in_hangar() else null, port_out())
 		node.queue_free()
 		node = null
@@ -971,11 +972,6 @@ static func dock_steps(b: int) -> Array:
 		["Through the atmosphere field", 0.4], ["Landing gear down, clamps locked", 0.85], ["Power down", 0.97]]
 
 # ------------------------------------------------------------- drawing
-
-## Parked ships in the docks (a fixed set per station, by bay size).
-const PARKED := {"vx_xs_hangar_xl": [["vx_ship_monarch", "vx_ship_leviathan", "vx_ship_bastion"], 1.5],
-	"vx_xs_hangar_m": [["vx_ship_lodestar", "vx_ship_packhorse", "vx_ship_nomad", "vx_ship_forge", "vx_ship_seeker"], 0.9],
-	"vx_xs_pads": [["vx_ship_sparrow", "vx_ship_pilgrim", "vx_ship_cutter", "vx_ship_swift", "vx_ship_prospector"], 0.7]}
 
 ## The outside of a station matches its halls (faction_style.gd STATIONS):
 ## one kit of pieces per style, vx_xs_<style>_<piece>, built by
@@ -1221,32 +1217,17 @@ func _draw_den(v, wi: int):
 	v.add_light(c + dir * (DEN_R * 0.55), 60.0, 200.0, Color(1.0, 0.6, 0.25), 0.7)
 	v.add_light(c - dir * 60.0 + side * 40.0, 50.0, 160.0, Color(1.0, 0.45, 0.2), 0.6)
 
-## Ships berthed in a dock: every bay and pad but the one you are flying into.
+## Ships berthed in a dock (flight/dockside.gd says which), but for the bay
+## you are flying into.
 func _draw_parked(v, wi: int, pt: Dictionary):
-	var pk = PARKED.get(str(pt.model))
-	if pk == null:
-		return
-	var nm := piece_name(wi, str(pt.model))
-	var spots_l: Array = v.anchor(nm, "bays", pt.piece, float(pt.a), float(pt.k))
-	spots_l.append_array(v.anchor(nm, "pads", pt.piece, float(pt.a), float(pt.k)))
 	var into: Vector2 = appr.path.back() if not appr.is_empty() and not (appr.path as Array).is_empty() else Vector2.INF
-	var pool: Array = pk[0]
-	for j in range(spots_l.size()):
-		var sp: Vector2 = spots_l[j]
-		if sp.distance_to(into) < 90.0 or g.traffic.departures.took(pt, sp):
+	for b in g.traffic.dockside.docked(wi, int(pt.i)):
+		var sp: Vector2 = b.p
+		if sp.distance_to(into) < 90.0 or g.traffic.departures.took(pt, sp) or not v.has_sprite(str(b.model)):
 			continue
-		var h := posmod(wi * 31 + int(pt.i) * 7 + j * 13, 97)
-		if h % 5 == 0:
-			continue                  # an empty berth now and then
-		var model: String = pool[h % pool.size()]
-		var sc := float(pk[1])
-		if str(pt.model) == "vx_xs_hangar_xl" and j > 0:
-			model = PARKED.vx_xs_pads[0][h % 5]
-			sc = 0.7
-		if v.has_sprite(model):
-			var a := float(pt.a) + (PI if h % 2 == 0 else 0.0)
-			v.put(model, sp, a, sc, Color(0, 0, 0, 1), BAY_LIFT)
-			v.shadow(model, sp, a, sc, UNDER * 0.25 + int(pt.i) + 0.6, BAY_LIFT, 6.0)
+		var sc: float = g.traffic.dockside.SIZE[b.cls]
+		v.put(str(b.model), sp, float(b.face), sc, Color(0, 0, 0, 1), BAY_LIFT)
+		v.shadow(str(b.model), sp, float(b.face), sc, UNDER * 0.25 + int(pt.i) + 0.6, BAY_LIFT, 6.0)
 
 ## The exchange's colours follow the system's culture (v0.23).
 func livery(wi: int) -> Color:

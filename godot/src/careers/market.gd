@@ -226,6 +226,12 @@ func take(si: int, k: String, n: int) -> int:
 	d[k] = float(d[k]) - t
 	return t
 
+## Goods carried off from the station's store, whether it sells them or buys them.
+func rob(si: int, k: String, n: int):
+	if role(si, k) != "":
+		var d := inv(si)
+		d[k] = maxf(0.0, float(d.get(k, 0.0)) - n)
+
 ## Put up to n units into the station (you sell). Returns units accepted.
 func put(si: int, k: String, n: int) -> int:
 	if role(si, k) != "buy" or n <= 0:
