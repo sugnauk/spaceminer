@@ -8,9 +8,7 @@ extends RefCounted
 ## What is put on it is paid when the match starts, so leaving never wins it back.
 ##
 ## State: S.broadside (store): {game: rules.gd save(), on: a match is under way,
-## who: people.gd, stake, tally: {who: [won, lost, drawn]}, taught, fleet: the four
-## you took last}; the cards
-## you own are album.gd's part of it.
+## who: people.gd, stake, tally: {who: [won, lost, drawn]}, taught}; the cards you own are album.gd's part of it.
 
 const Rules := preload("res://src/broadside/rules.gd")
 const Ships := preload("res://src/broadside/ships.gd")
@@ -44,7 +42,7 @@ func _init(game):
 
 func store_default() -> Dictionary:
 	return {"game": {}, "on": false, "who": "pip", "stake": 0, "tally": {}, "taught": false,
-		"cards": {}, "look": {}, "fresh": [], "luck": 0, "packs": 0, "beaten": [], "next": 0.0, "back": 0, "felt": 0, "fleet": []}
+		"cards": {}, "look": {}, "fresh": [], "luck": 0, "packs": 0, "beaten": [], "next": 0.0, "back": 0, "felt": 0}
 
 func st() -> Dictionary:
 	var s: Dictionary = g.stores.section(self)
