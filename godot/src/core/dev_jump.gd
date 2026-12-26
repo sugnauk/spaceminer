@@ -57,9 +57,12 @@ func list(cat: String) -> Array:
 				out.append([k, str(g.bosses.TABLE[k].name)])
 		"giant", "wild":
 			for k in g.giants.KINDS:
-				out.append([k, str(g.giants.KINDS[k].name)])
-				for f in (g.giants.KINDS[k].get("forms", {}) as Dictionary).values():
-					out.append([k + ":" + str(f), str(g.giants.FORMS[f].name)])
+				var forms: Dictionary = g.giants.KINDS[k].get("forms", {})
+				if forms.size() < (g.giants.KINDS[k].biomes as Array).size():
+					out.append([k, str(g.giants.KINDS[k].name)])
+				for f in g.giants.FORMS:
+					if f in forms.values():
+						out.append([k + ":" + str(f), str(g.giants.FORMS[f].name)])
 		"foot":
 			for k in g.ground.TYPES:
 				out.append(["site:" + k, "%s  (in space)" % str(g.ground.TYPES[k].name)])

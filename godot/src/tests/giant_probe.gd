@@ -50,13 +50,16 @@ func run():
 		print(one(tier, kit, 11 + i * 37 + int(arg("--gb-seed", "0"))))
 
 func board(tier: int, seed_v: int):
-	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS[kind].biomes \
-		and str(G.KINDS[kind].get("forms", {}).get(G.Biomes.key_of(q), "")) == form)[0]
+	var lands: Array = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS[kind].biomes)
+	var homes := lands.filter(func(q): return str(G.KINDS[kind].get("forms", {}).get(G.Biomes.key_of(q), "")) == form)
+	var st: Dictionary = lands[0] if homes.is_empty() else homes[0]
 	if not g.ground.active().is_empty():
 		g.ground.abandon()
 	if g.scenes.in_mode():
 		g.scenes.exit({})
 	var m: Dictionary = g.giants.make(kind, g.db.system_of(g.sites.planet_of(st)), st)
+	if homes.is_empty():                             # the Storm ray its cousins are built on lives nowhere any more
+		m.hunt.erase("form")
 	m.tier = tier
 	m.seed = seed_v
 	g.ground.st().active = m

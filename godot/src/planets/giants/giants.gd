@@ -81,7 +81,7 @@ const KINDS := {
 			{"key": "open", "label": "Out on the open rock: room to run", "at": [0.31, 0.42], "say": ""},
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.47, 0.80], "say": ""}],
 		"bait": "vx_gb_ray_rod", "bait_say": "The rod is calling the lightning down. Get clear of it",
-		"parts": {"left": "sr_vein", "right": "sr_vein", "tail": "sr_sting", "horns": "sr_scoop"}, "always": "sr_spark", "forms": {"ironwood": "stone", "crystal": "spotted"}, "trophy": "vx_gb_ray_blade"},
+		"parts": {"left": "sr_vein", "right": "sr_vein", "tail": "sr_sting", "horns": "sr_scoop"}, "always": "sr_spark", "forms": {"ashland": "stone", "ironwood": "stone", "crystal": "spotted"}, "trophy": "vx_gb_ray_blade"},
 	"crab": {"name": "Volcano crab", "biomes": ["emberwood", "ashland"], "tier": 4, "cuts": [0.6, 0.25], "den": "lava", "zoom": 0.45, "pan": 400.0, "lair": [0.5, 0.27],
 		"names": ["Old Cinder", "The Sunday Mountain", "Mother Slag", "Grandfather Kiln", "The Hill That Left", "Two-Hand Tully", "The Slow Eruption"],
 		"desc": "%s, a Volcano crab, sleeps in the lava at %s on %s. All you see of it is a small volcano, which isn't on last year's map. Track it, wake it and kill it",
@@ -121,7 +121,7 @@ const FORMS := {
 	"stone": {"name": "Stone stingray",
 		"names": ["Old Millstone", "The Paving Ghost", "Mother Gravel", "Slate Annie", "The Doorstep", "Long Barb", "The Quarry King"],
 		"desc": "%s, a Stone stingray, has flattened every rig put up at %s on %s. It is a Storm ray with rock grown over it: too heavy to stay up for long, and it doesn't need to. Track it, call a storm down and kill it",
-		"rumour": "Three rigs at %s on %s were pressed flat into the ground, and each had one clean hole through the middle. The crew call it %s and say it falls out of the sky. It's iron scrub country, under a storm that never moves",
+		"rumour": "Three rigs at %s on %s were pressed flat into the ground, and each had one clean hole through the middle. The crew call it %s and say it falls out of the sky. It's hard country, all rock, under a storm that never moves",
 		"tip": "When its barb goes into the ground it can't pull it out again at once",
 		"parts": {"left": "sr_vein", "right": "sr_vein", "tail": "sr_sting", "back": "sr_scoop"}, "trophy": "vx_gb_ray_st_blade", "hints": [
 			"Its shadow gets darker before it drops. Get out from under it", "Its tail hangs over you, then comes straight down. Keep moving sideways", "The barb sticks in the ground after the last stab. That's when to break it"]},
