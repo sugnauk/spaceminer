@@ -192,6 +192,8 @@ func update(view: Rect2, world_scale: Vector2, vt: float):
 	want.sort_custom(func(a, b): return core_rect(a).get_center().distance_to(mid) < core_rect(b).get_center().distance_to(mid))
 	var gens := 0
 	var bakes := 0
+	var worst := 0.0
+	var stale := {}
 	for c in want:
 		var ch: Dictionary = chunks.get(c, {})
 		if ch.is_empty():
@@ -207,9 +209,14 @@ func update(view: Rect2, world_scale: Vector2, vt: float):
 					_bake(ch, world_scale, vt)
 					bakes += 1
 			1:
-				if ch.baked.baked_scale != world_scale and bakes < 1:
-					_bake(ch, world_scale, vt)
-					bakes += 1
+				# while the camera is on the move they take turns: the one
+				# furthest from what it should be first
+				var off: float = (ch.baked.baked_scale as Vector2).distance_squared_to(world_scale)
+				if off > worst:
+					worst = off
+					stale = ch
+	if bakes < 1 and not stale.is_empty():
+		_bake(stale, world_scale, vt)
 	_evict()
 
 ## Is every chunk the view needs baked (the scene waits behind the veil)?

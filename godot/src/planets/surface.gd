@@ -266,7 +266,7 @@ func setup(game, o := {}):
 		giant = HuntScenes.get(str(contract.hunt.get("scene", "")), GiantHunt).new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
-	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
+	vox.view_tan = tan(deg_to_rad(view_deg))
 	duel.setup()
 	if store != null:
 		store.setup()
@@ -1588,8 +1588,9 @@ func _process(dt: float):
 	# camera: low and fixed like the stations, clamped to the site; at the
 	# back the sky shows over the ridge
 	var vs := get_viewport_rect().size
-	var sy := cos(deg_to_rad(VIEW_DEG))
-	var vt := tan(deg_to_rad(VIEW_DEG))
+	view_deg = g.cams.foot(self, view_deg, dt)
+	var sy := cos(deg_to_rad(view_deg))
+	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	if pfly != null:
 		focus = pfly.focus()

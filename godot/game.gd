@@ -88,6 +88,7 @@ var stores                  # the rework's save sections (src/core/stores.gd)
 var universe                # security, orbital sites, stations, drive (src/galaxy/universe.gd)
 var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
+var cams                     # how low the camera stands, in space and on foot (src/core/cameras.gd)
 var sroll                    # rolling your ship over, a dodge in a fight (src/flight/ship_roll.gd)
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var blasts               # Blasts: 3D explosions and broken ships (src/art/blasts.gd)
@@ -347,8 +348,9 @@ func play_angle() -> float:
 		return 0.0
 	if dev_angle > 0.0:
 		return dev_angle
-	if deep != null and deep.inside():
-		return deep.TILT
+	return maxf(usual_angle(), cams.deg if cams != null else 0.0)
+
+func usual_angle() -> float:
 	var lz := log(maxf(zoom, 0.01))
 	# zooming out holds 28 rather than flattening toward top-down: the
 	# orbital tilt then steepens it, and a flatten-then-steepen swing read as
@@ -541,6 +543,7 @@ func _ready():
 	comms = load("res://src/ui/comms.gd").new(self)
 	add_child(comms)
 	entrances = load("res://src/galaxy/entrances.gd").new(self)
+	cams = load("res://src/core/cameras.gd").new(self)
 	stores.register(entrances)
 	add_child(entrances)
 	gevents = load("res://src/galaxy/galaxy_events.gd").new(self)
@@ -1671,6 +1674,7 @@ func update_camera(dt: float, lead: Vector2):
 	# ellipse); play itself always happens top-down
 	var tt := clampf((TILT_FROM - zoom) / (TILT_FROM - TILT_FULL), 0.0, 1.0)
 	tilt = lerpf(tilt, tt * tt * (3.0 - 2.0 * tt), minf(1.0, dt * 5))
+	cams.step(dt, usual_angle())
 	scale = Vector2(1.0, tilt_sy())
 	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, planet_pull())
 	if dev_grinder > 0.0:

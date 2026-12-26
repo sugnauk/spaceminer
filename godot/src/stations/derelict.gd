@@ -1047,6 +1047,7 @@ func _process(dt: float):
 	update_near()
 	# camera
 	var vs := get_viewport_rect().size
+	view_deg = g.cams.foot(self, view_deg, dt)
 	var sy := cos(deg_to_rad(view_deg))
 	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + floor_rise(player.p)) * vt) + (aim * 70.0 * float(stats().get("look", 1.0)) if player.aim else aim * 24.0)
@@ -1066,7 +1067,7 @@ func _process(dt: float):
 		# v0.170: a boarded ship's walls fade where they would hide you
 		vox.xray_k = FootZoom.xray(vox.xray_k, true, dt)
 		vox.xray_p = player.p
-	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled()):
+	if FootZoom.needs_bake(baked_scale, world.scale, FootZoom.settled() and view_deg == g.cams.foot_want(self)):
 		baked_scale = world.scale
 		floor_layer.bake(world.scale, vt)
 	vox.queue_redraw()

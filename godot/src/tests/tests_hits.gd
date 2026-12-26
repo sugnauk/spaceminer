@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_shape, test_ship_hits, test_own_hull, test_roll, test_roll_slide, test_hull_contact, test_foot_hits]
+	return [test_shape, test_ship_hits, test_own_hull, test_roll, test_roll_slide, test_cameras, test_hull_contact, test_foot_hits]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -148,6 +148,48 @@ func test_roll():
 	r.gone = 1.0
 	g.input_dir = Vector2.ZERO
 	df.now.clear()
+
+## The camera comes down for its moments and stays out of ordinary fights.
+func test_cameras():
+	var c = g.cams
+	var vx: bool = g.voxel
+	g.voxel = true
+	var was: Dictionary = g.settings.duplicate()
+	g.settings.erase("motion")
+	g.settings.space_cam = "moves"
+	g.S.worlds[int(g.S.current)]["warships"] = []
+	g.S.player = AT
+	g.ship.cruise_k = 0.0
+	c.won = 0.0
+	c.fought = false
+	ok(c.want(false) == 0.0, "the camera stands where it always did in open space")
+	g.ship.cruise_k = 1.0
+	ok(c.want(false) == c.CRUISE, "cruising brings it down")
+	ok(c.want(true) == 0.0, "not in a fight")
+	g.ship.cruise_k = 0.0
+	c.fought = true
+	c.downed = g.time
+	c.step(1.0 / 60.0, 28.0)
+	ok(c.won > 0.0 and c.want(false) == c.WON, "a won fight brings it down for a moment")
+	c.won = 0.0
+	g.S.player = (g.exchange.spots(int(g.S.current))[0] as Vector2) + Vector2(0, 500)
+	ok(c.want(false) > c.CRUISE - 5.0, "so does coming up to a station")
+	c.deg = 28.0
+	for i in range(600):
+		c.step(1.0 / 60.0, 28.0)
+	ok(absf(c.deg - c.want(false)) < 0.5 and g.play_angle() >= c.deg, "and it gets there")
+	g.settings.space_cam = "still"
+	ok(c.want(false) == 0.0 and c.bank() == 0.0, "never when you ask it not to")
+	g.settings.space_cam = "low"
+	g.S.player = AT
+	ok(c.want(true) == c.LOW, "or always, fights too")
+	g.settings.space_cam = "moves"
+	g.settings["motion"] = true
+	ok(c.want(true) == 0.0 and c.mode() == "still", "reduced motion keeps it still")
+	g.settings.clear()
+	g.settings.merge(was)
+	c.deg = 0.0
+	g.voxel = vx
 
 func test_hull_contact():
 	_models(true)

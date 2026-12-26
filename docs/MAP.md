@@ -261,6 +261,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - upgrades → `ups` (upgrade marks per ship, prices, who fits them)
 - refit
 - rentals
+- cameras → `g.cams` (how low the camera stands: stations, cruise, arrivals, bosses, missions; the Camera height setting; pictures: `godot/tools/cam_shot.gd`)
 - controls
 - audio + score (the clans' music: themes that swell with the action, short calls; music of missions, planets, cities and bosses) + music_files (the web build fetches its music as you play) + ship_sound (your engine and your ship's moving parts)
 - perf

@@ -153,8 +153,8 @@ func angle() -> float:
 
 ## For voxel.gd `spun`: the line the ship turns about and how far. [] when level.
 func spin(v) -> Array:
-	var a := angle()
-	if a == 0.0:
+	var a := angle() - float(g.cams.bank())        # rolling, or leaning into a turn
+	if absf(a) < 0.015:
 		return []
 	var s = v.sprite(g.vworld.hull_name())
 	if s == null:
