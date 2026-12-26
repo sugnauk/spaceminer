@@ -15,16 +15,22 @@ extends RefCounted
 ## shares of the house's money only; what was yours is yours again. It comes out
 ## in BAGS bags, and you go with as many as you filled.
 ##
-## They know you if the alarm goes, or you are stopped in the hall: st().known.
+## They know you if the alarm goes, or you are stopped in the hall: recognised().
+## Then the casino keeps you out for BAN, and pays bounty hunters to find you
+## (flight/ambush.gd "debt"): beat one and it hires another until the ban is
+## over; pay one off and the hunt ends, but not the ban.
 ##
 ## Save (stores "casino_heist"): {stage, found, way, crew, tier, next (play
-## time), done, back (losses had back), bags, known}.
+## time), done, back (losses had back), bags, ban (play time it ends)}.
 
 const Heists := preload("res://src/careers/heists.gd")
 const DEN := "liner"
 const FIRST := 3                 # break-ins brought home before he brings it up
 const AGAIN := 3600.0            # s of play before the vault is full again
 const RETRY := 900.0             # after one that went wrong
+const BAN := 2400.0              # s of play you are shut out, once they know you
+const HEAD := 420.0              # s off the time a hunter needs to find you (ambush.gd HUNT_WAIT): they pay well
+const PRICE := 8.0               # what buys a hunter off, in minutes of flying pay
 const BAGS := 6
 const HOUSE_K := 5.0             # the house's money, in on-foot jobs of your tier
 const GAIN := 20.0
@@ -50,7 +56,7 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"stage": "", "found": [], "way": "", "crew": [], "tier": 1, "next": 0.0, "done": 0, "back": 0.0, "bags": 0, "known": false}
+	return {"stage": "", "found": [], "way": "", "crew": [], "tier": 1, "next": 0.0, "done": 0, "back": 0.0, "bags": 0, "ban": 0.0}
 
 func store_migrate(_s: Dictionary, _from: int):
 	pass
@@ -68,7 +74,28 @@ func open() -> bool:
 	return int(g.heists.st().done) >= FIRST or int(st().done) > 0 or stage() != ""
 
 func wait() -> float:
-	return maxf(0.0, float(st().next) - now())
+	return maxf(0.0, maxf(float(st().next), float(st().ban)) - now())
+
+# ------------------------------------------------------------- when they know you
+
+func banned() -> bool:
+	return float(st().ban) > now()
+
+## Why you may not dock there, "" if you may. With their money in your hands you are still inside.
+func refusal() -> String:
+	if not banned() or stage() == "hall":
+		return ""
+	return "The Perihelion has your face on the door: banned for %d min" % ceili((float(st().ban) - now()) / 60.0)
+
+func recognised():
+	st().ban = now() + BAN
+	hunt()
+	g.notify("The casino knows your face. You're banned for %d minutes, and they're paying for you to be found" % int(BAN / 60.0), Color("#ff6b4a"))
+
+## Somebody takes the casino's money to come after you.
+func hunt():
+	var te: Dictionary = g.travel_events.st()
+	te.debt = {"why": "the vault of the Perihelion", "sum": maxf(float((te.get("debt", {}) as Dictionary).get("sum", 0.0)), g.pay.job_pay(g.pay.flying_rank(), PRICE)), "at": float(te.clock) - HEAD, "casino": true}
 
 # ------------------------------------------------------------------ the money
 
@@ -157,7 +184,7 @@ func leave(how: String, n: int, alarm: bool, back: Dictionary) -> bool:
 	return g.scenes.transition("fade", "THE HALL" if how != "dock" else "THE DOCKS", func():
 		g.scenes._unmount()
 		if alarm:
-			st().known = true
+			recognised()
 		if how == "dock":
 			g.exchange._park()
 			if n > 0:
@@ -203,7 +230,7 @@ func fail():
 
 ## Stopped in the hall.
 func caught():
-	st().known = true
+	recognised()
 	fail()
 
 # ------------------------------------------------------------------ on the page

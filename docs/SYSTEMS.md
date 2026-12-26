@@ -678,7 +678,7 @@ The second peaceful people: broad, green, leaves for hair (stage 2 of 4: people,
 - **The heist** (`careers/casino_heist.gd`, `g.bigjob`, save `S.casino_heist`): stages `""`, `case` (find ways in as a guest), `plan`, `go`, `hall`. Offered at Lucan's table (`lair_desk.gd _big()`) after `FIRST` break-ins, again `AGAIN` s of play later. `house()` is the house's money, by tier; `owed()` is what you lost there (`casino.lost()`: the tally of all games, the house's Broadside too) less what you had `back`. `worth(n)` is what n bags bring: the crew's shares come off the house's part only.
   - Below: `stations/casino_vault.gd` over `after_hours.gd`, with one hand-drawn `PLAN` (a corridor's fifth entry is the rooms it joins, for the pass), `STAFF` who run for a panel or put their hands up, the door and six bags as `goals`. It mounts from the hall and goes back to it as the pit does, so there is no `ground.active()` contract.
   - Up in the hall: `stations/casino_watch.gd` (`watch` of the deck): `SPOTS` the ways down, the floor manager's pass, and in stage `hall` the guards on `ROUNDS`. Walking out to your berth settles it.
-  - The alarm, or being stopped, sets `st().known`.
+  - The alarm, or being stopped in the hall, is `recognised()`: `refusal()` shuts the dock for `BAN` s of play and `hunt()` hires a bounty hunter (the `debt` of `flight/ambush.gd`, with `casino`); one beaten is replaced until the ban ends, one paid off ends the hunt.
 
 ### Broadside cups
 

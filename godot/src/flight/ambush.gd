@@ -149,6 +149,9 @@ func owe(info: Dictionary):
 ## (law.gd) come first when you are badly wanted.
 func hunted() -> bool:
 	var d: Dictionary = te.st().get("debt", {})
+	if d.get("casino", false) and not g.bigjob.banned():
+		te.st().debt = {}        # the casino has stopped paying (careers/casino_heist.gd)
+		return false
 	return not d.is_empty() and float(te.st().clock) - float(d.at) >= HUNT_WAIT and g.law.max_wanted() < 2
 
 ## The named boss who might lead a crew in system si, or "".
@@ -444,8 +447,11 @@ func routed():
 func _beaten():
 	te.ev.cap_out = "beaten"
 	if hunting():
+		var casino: bool = te.st().debt.get("casino", false) and g.bigjob.banned()
 		te.st().debt = {}
-		g.notify("The hunter is beaten: nobody else will take that contract", Color("#8fe07a"))
+		if casino:
+			g.bigjob.hunt()
+		g.notify("The hunter is beaten. The casino will pay for another as long as you're banned" if casino else "The hunter is beaten: nobody else will take that contract", Color("#8fe07a"))
 	if str(te.st().get("grudge", {}).get("who", "")) == str(te.ev.who):
 		te.st().grudge = {}
 

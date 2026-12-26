@@ -134,6 +134,8 @@ func _dock() -> Dictionary:
 		held = g.mothers.refusal(g.mothers.by_id(str(pt.mother)))
 	elif pt.has("lair"):
 		held = g.dens.refusal(str(pt.lair))
+	elif pt.has("casino"):
+		held = g.bigjob.refusal()
 	elif held == "" and str(pt.kind) == "exchange":
 		# you robbed their store: shut out for a while, or pay for it (careers/station_raid.gd)
 		var si: int = g.db.system_of(int(g.S.current))

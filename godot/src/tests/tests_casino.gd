@@ -420,7 +420,21 @@ func test_heist_out():
 	cr = g.S.credits
 	for i in range(40):
 		room.watch.step(DT)
-	ok(b.stage() == "" and bool(b.st().known) and g.S.credits == cr, "seen: they take the bags back, and they know you")
+	ok(b.stage() == "" and b.banned() and g.S.credits == cr, "seen: they take the bags back, and they know you")
+	ok(b.refusal() != "" and b.wait() > b.RETRY and not b.take(), "banned: no docking, and no second try until it is over")
+	g.exchange._unmount()
+	ok(not g.exchange.dock(g.casino.space.ports(g.casino.space.wi())[0]), "the lane is shut to you")
+	var te = g.travel_events
+	ok(te.st().debt.get("casino", false) and not te.amb.hunted(), "a hunter is hired, and needs time to find you")
+	te.st().clock = float(te.st().clock) + te.amb.HUNT_WAIT + 1.0
+	ok(te.amb.hunted(), "then they do")
+	te.ev = {"crew": "hunter", "who": "Nobody", "ships": []}
+	te.amb._beaten()
+	ok(te.st().debt.get("casino", false) and not te.amb.hunted(), "beaten, the casino hires another")
+	te.ev = {}
+	g.S.play_time = float(g.S.play_time) + b.BAN + 1.0
+	te.st().clock = float(te.st().clock) + te.amb.HUNT_WAIT + 1.0
+	ok(not b.banned() and b.refusal() == "" and not te.amb.hunted() and te.st().debt.is_empty(), "when the ban is over nobody is looking for you")
 	r = _hall()
 	g.exchange._unmount()
 	g.S.current = 0

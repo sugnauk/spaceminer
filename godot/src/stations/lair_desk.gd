@@ -207,7 +207,7 @@ class Table extends "res://src/stations/char_panels.gd".Base:
 		match b.stage():
 			"":
 				var left: float = b.wait()
-				box.add_child(para(b.TEXT if left <= 0.0 else "They're counting what's left and changing every lock. Give it %d minutes." % ceili(left / 60.0), Style.TEXT if left <= 0.0 else Style.DIM))
+				box.add_child(para(b.TEXT if left <= 0.0 else ("They have your face on every door up there. Stay away for %d minutes, and watch who follows you." if b.banned() else "They're counting what's left and changing every lock. Give it %d minutes.") % ceili(left / 60.0), Style.TEXT if left <= 0.0 else Style.DIM))
 				if left <= 0.0:
 					box.add_child(para("The house's money: %s CR, less your crew's shares.%s" % [g.fmt(b.house()), " And %s CR you've lost at its tables, all yours again." % g.fmt(b.owed()) if b.owed() > 0.0 else " Whatever you lose at its tables goes in there too, and comes back with you."], Style.WHITE))
 					action("The Perihelion: go and look round", func():

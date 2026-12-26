@@ -525,6 +525,8 @@ func dock(pt := {}) -> bool:
 		return false
 	if pt.has("lair") and g.dens.refusal(str(pt.lair)) != "":
 		return false
+	if pt.has("casino") and g.bigjob.refusal() != "":
+		return false
 	last_port = pt
 	g.traffic.departures.arrive()
 	var home: bool = str(pt.get("kind", "exchange")) == "base"

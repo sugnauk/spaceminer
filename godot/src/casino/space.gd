@@ -13,6 +13,7 @@ const SYSTEM := "ember"
 const MODEL := "vx_casino"
 const AT := -PI * 0.5
 const HAIL := "Perihelion to visiting captain. The tables are open, the drinks are cold, and nobody will ask where the money comes from. Come in along the lane."
+const SHUT := "Perihelion to the ship on our lane. We know that ship, and we know who flies it. Turn round. Somebody is already on their way to talk to you."
 const COL := Color("#ffc46a")    # on the maps too
 const RED := Color(1.0, 0.1, 0.12)
 const OFF := 1150.0              # its middle, past the belt's outer edge
@@ -126,7 +127,7 @@ func step(_dt: float):
 		hailed = false
 	elif d < HAIL_R and not hailed:
 		hailed = true
-		g.comms.say("Front desk", NAME.to_upper(), HAIL, COL)
+		g.comms.say("Front desk", NAME.to_upper(), HAIL if g.bigjob.refusal() == "" else SHUT, COL)
 
 # ---------------------------------------------------------------- drawing
 
