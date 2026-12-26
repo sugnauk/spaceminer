@@ -56,6 +56,8 @@ func _initialize():
 	bg.size = Vector2(vp.size)
 	vp.add_child(bg)
 	var l = Voxel.new(null)
+	for tx in ["palette", "coats"]:      # from the files too
+		l.material.set_shader_parameter(tx, ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path("res://assets/voxel/%s.png" % tx))))
 	l.view_tan = tan(deg_to_rad(42.0))
 	l.draw_fn = _sheet
 	l.show_behind_parent = false

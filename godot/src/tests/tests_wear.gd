@@ -35,6 +35,15 @@ func test_city_day():
 	ok(about.call("clean").size() == d.CLEANERS and about.call("guard").size() == d.PAIRS * 2, "cleaners and pairs of guards are out")
 	ok(about.call("guest").any(func(n): return not bool(n.rt.bar)), "people look round the shops")
 	var town: int = sc.npcs.filter(func(n): return not n.has("rt")).size()
+	# a keeper greets you, and puts their hands up when you raise a gun
+	var kp: Dictionary = d.shops.filter(func(x): return int(x.on) >= 0 and x.k.has("room"))[0].k
+	sc.player.p = (kp.room as Rect2).get_center()
+	sc.shopkeep.step(0.05, sc.keepers)
+	ok(kp.inside and kp.state != "idle", "a shopkeeper greets you (%s)" % kp.state)
+	sc.player.aim = true
+	sc.shopkeep.step(0.05, sc.keepers)
+	ok(sc.in_stance() and kp.state == "hup", "hands up at the sight of a gun")
+	sc.player.aim = false
 	# on the job
 	var w: Dictionary = d.staff.filter(func(n): return str(n.rt.kind) == "clean")[0]
 	sc.player.p = w.p + Vector2(40, 0)

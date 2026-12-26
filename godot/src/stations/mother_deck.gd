@@ -83,7 +83,7 @@ func draw_keeper(v, k: Dictionary):
 	if KEEPERS[fac] == "":
 		super(v, k)
 	else:
-		var out: bool = fac == "vharr" and str(k.state) in ["wave", "point"]        # a trader holds something out to you
+		var out: bool = fac == "vharr" and str(k.state) in ["wave", "point", "open", "clap", "pump", "cheer"]        # a trader holds something out to you
 		v.put(KEEPERS[fac] + ("_a" if out else ""), k.p, float(k.face), 1.0, tint(HALL_SLOT), float(k.z), k.p.y + 0.1)
 
 func flyway(f: int) -> Vector2:
