@@ -4,7 +4,7 @@ lightning in it, whose hind edge is a torn veil. The veil moves in the shader
 posed by the same code as its cousins (giant_ray.py, giants/ray_body.gd FORMS).
 
     skin             wings and body
-    eye, eye_x       one of its six narrow eyes, and that one shut (_r: for its other side)
+    eye, eye_x       a round black eye, and the same one shut
     tail_a, tail_x   lengths of the three ribbons it trails, whole and cut through
     blade            the point of a ribbon
     bust             all of it, small, for the job cards
@@ -173,23 +173,22 @@ def skin(cell=CELL):
     return m
 
 
-def eye(shut=False, right=False):
-    """One of its six: an almond of light sunk in a dark socket under a heavy
-    lid. Runs along its own x (its nose end is +x), looks out along its +z."""
-    fat = .8
-    m = V.Model(44, 30, 10)
+def eye(shut=False):
+    """A round black ball in a low swelling of hide, with one glint on it.
+    Looks out along its +z, the glint high on it, to the back."""
+    rim = 3.0
+    m = V.Model(30, 30, 14)
     X, Y, Z = m._grid()
-    Y = Y if right else -Y                             # the lid is on its hind side
-    f = np.clip((X + 17) / 34, 0, 1)
-    half = 6.2 * fat * np.where(f < .62, np.sin(np.pi / 2 * np.minimum(f / .62, 1)) ** .9, np.clip(np.cos(np.pi / 2 * (f - .62) / .38), 0, 1) ** .8)   # widest near its nose end
-    on = np.abs(X) < 17
-    lid = 1.5 * fat                                    # how far the lid hangs over it, on its upper side
-    m.fill(on & (np.abs(Y) < half + 2.6) & (Z < 4.0), "rc_heart")
-    m.fill((np.abs(X + 1) < 17) & (Y > half - lid) & (Y < half + 2.4) & (Z < 6.4), "rc_dark")
-    if not shut:
-        m.fill(on & (np.abs(Y) < half) & (Y < half - lid) & (Z < 5.0), "rc_eye2")
-        m.fill(on & (np.abs(Y + .8 * fat) < half * .62) & (Y < half - lid) & (Z < 5.0), "rc_eye")
-        m.fill((((X - 4) / 1.5) ** 2 + ((Y + .6 * fat) / (4.6 * fat)) ** 2 < 1) & (Z < 5.0), "rc_heart")
+    R = 9.0
+    q = np.hypot(X, Y)
+    m.fill((q < R + rim) & (Z < 5.6 - 1.1 * np.clip(q - R - rim * .4, 0, 9)), "rc_cloud")
+    ball = (q / R) ** 2 + ((Z - 3) / 6.4) ** 2 < 1
+    if shut:
+        m.fill(ball, "rc_cloud")
+        m.fill(ball & (np.abs(X + 1 - .02 * Y * Y) < .9) & (Z > 4), "rc_black")
+    else:
+        m.fill(ball, "rc_black")
+        m.fill(ball & (((X + 5.2) / 1.0) ** 2 + (Y / 2.2) ** 2 < 1) & (Z > 5), "rc_hem")
     return m
 
 
@@ -214,7 +213,7 @@ def blade():
     return m
 
 
-PARTS = {"skin": skin, "bust": lambda: skin(1.5), "eye": eye, "eye_x": lambda: eye(True), "eye_r": lambda: eye(False, True), "eye_x_r": lambda: eye(True, True), "tail_a": tail, "tail_x": lambda: tail(True), "blade": blade}
+PARTS = {"skin": skin, "bust": lambda: skin(1.5), "eye": eye, "eye_x": lambda: eye(True), "tail_a": tail, "tail_x": lambda: tail(True), "blade": blade}
 
 
 def main():

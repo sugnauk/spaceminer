@@ -13,6 +13,7 @@ const Bent := preload("res://src/art/bent.gd")
 ## Stands in for the voxel layer and only takes notes.
 class Notes:
 	var rows: Array = []
+	var gild := 0.0
 	var view_tan := 1.43
 	var real = load("res://src/art/voxel.gd").new(null)
 	func sprite(m: String):
