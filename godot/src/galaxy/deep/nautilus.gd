@@ -102,8 +102,21 @@ var flare_to := 0.0
 var tip := 0.0                    # how far it tips its shell over towards you
 var tip_to := 0.0
 var glow := 0.35                  # its rooms: 0 shut .. 1 open
-var drag := Vector2.ZERO
-var arms: Array = []              # {t, of, out, hold, tip, at, id}: the two long ones; t < 0: at rest
+var arms: Array = []              # {t, out, hold, at, bow, back, id, met, load}: the two long ones; t < 0: at rest
+var limp: Array = []              # its other arms as they are: {p, v}, a point a knot
+var claw := 0.0                   # their points hooked in
+var claw_to := 0.0
+var gather := 0.0                 # all drawn together ahead of it
+var gather_to := 0.0
+var jet := 0.0                    # s until it next draws breath and jets
+var stroke := -1.0                # s into a stroke, under 0: gliding
+var rock_ := Vector2.ZERO         # its shell rocks: how far it is tipped (x, y) ...
+var rock_v := Vector2.ZERO        # ... and how fast
+var wind := 0.0                   # how far its body is wound up, away from you
+var wind_to := 0.0
+var shake := 0.0
+var wince := 0.0                  # s its eye stays shut
+var blink := 3.0
 var size := BIG
 var stretch := 1.0                # the hole draws it out
 var close := 0.0                  # the way in, 0..1
@@ -121,15 +134,18 @@ func _init(deep):
 	g = d.g
 	h = d.h
 	rng.seed = 90210
-	arms = [{"t": -1.0, "tip": Vector2.ZERO, "bow": 0.0, "back": 0.0}, {"t": -1.0, "tip": Vector2.ZERO, "bow": 0.0, "back": 0.0}]
+	arms = _rest()
 	size_up(d.tier)
 	h.far = 0.2
 	_fall_in(0.0)
 
+func _rest() -> Array:
+	return [0, 1].map(func(_i): return {"t": -1.0, "at": Vector2.ZERO, "bow": 0.0, "back": 0.0, "load": 0.0})
+
 func size_up(tier: int):
 	var dps: float = maxf(20.0, g.ship.gun_dps(g.ship.guns(), "frigate"))
 	var normal: float = [70.0, 110.0, 160.0, 210.0, 260.0][clampi(tier - 1, 0, 4)]
-	top = 38.0 * sqrt(dps * normal)
+	top = 90.0 * sqrt(dps * normal)
 	hp = top
 	goals = Goals.new(self, SETS, "fill")
 	pools = []
@@ -207,8 +223,11 @@ func once(k: String) -> bool:
 
 ## Its axes: it looks along `a`, its shell tipped over towards you by `tip`.
 func way() -> Basis:
-	var up := Vector3(0.10 * sin(t * 0.7) - 0.10 * drag.y * sin(a), 0.10 + 0.50 * tip + 0.05 * sin(t * 0.9 + 1.0), 1.0).normalized()
-	var f := Vector3(cos(a), sin(a), 0.0)
+	# a top that is set spinning leans, and its lean goes round
+	var lean := minf(1.0, absf(spin) / 17.0) * 0.20
+	var up := Vector3(0.05 * sin(t * 0.7) + rock_.x + lean * cos(t * 9.0), 0.10 + 0.55 * tip + 0.04 * sin(t * 0.9 + 1.0) + rock_.y + lean * sin(t * 9.0), 1.0).normalized()
+	var look := a + wind
+	var f := Vector3(cos(look), sin(look), 0.0)
 	f = (f - up * up.dot(f)).normalized()
 	var b := Limbs.aim(f, up)
 	if stretch > 1.0:                                 # drawn out towards the hole
@@ -247,6 +266,11 @@ func step(dt: float):
 		hot[k] = float(hot[k]) - dt * 6.0
 		if float(hot[k]) <= 0.0:
 			hot.erase(k)
+	shake = maxf(0.0, shake - dt * 1.6)
+	wince = maxf(0.0, wince - dt)
+	blink -= dt
+	if blink < -0.13:
+		blink = rng.randf_range(1.8, 5.5)
 	tension = move_toward(tension, 1.0 if stage == "fight" else 0.45, dt * 0.6)
 	pull = 0.0
 	match stage:
@@ -259,6 +283,7 @@ func step(dt: float):
 	if d.h != h or d.w != self:
 		return                      # (out already: tests have no dark)
 	_drift(dt)
+	_trail(dt)
 	_arms(dt)
 	_stones(dt)
 	_waves(dt)
@@ -271,25 +296,95 @@ func step(dt: float):
 		_touch()
 	_targets()
 
-## Its shell on its way to `to`; its head, arms and light on theirs.
+## It swims as such animals do: it draws breath, its head goes in and its arms
+## open; then it jets, all of them snap together, and it glides, shell rocking.
 func _drift(dt: float):
+	var was_v := qv
 	if stage in ["fight", "dying"]:
-		var want := ((to - q) * 2.4).limit_length(pace)
-		if move != "saw" or ms != 1:
-			qv = qv.lerp(want, minf(1.0, dt * 2.6))
+		if stage == "fight" and not (move == "saw" and ms == 1):
+			_swim(dt)
 		q += qv * dt
-	z = 10.0 * sin(t * 0.8)
-	var was := a
+	z = 14.0 * sin(t * 0.8) + (9.0 * shake * sin(t * 61.0))
 	if absf(spin) > 0.01:
 		a = wrapf(a + spin * dt, -PI, PI)
 	elif stage == "fight":
 		a = rotate_toward(a, (me() - q).angle(), turn * dt * clampf(absf(angle_difference(a, (me() - q).angle())) * 2.0, 0.1, 1.0))
-	tuck = lerpf(tuck, tuck_to, minf(1.0, dt * 5.0))
+	tuck = lerpf(tuck, maxf(tuck_to, maxf(_breath() * 0.24, 0.45 if wince > 0.16 else 0.0)), minf(1.0, dt * (5.0 if wince <= 0.0 else 16.0)))
 	flare = lerpf(flare, flare_to, minf(1.0, dt * 6.0))
+	claw = lerpf(claw, claw_to, minf(1.0, dt * 7.0))
+	gather = lerpf(gather, gather_to, minf(1.0, dt * 8.0))
 	tip = lerpf(tip, tip_to, minf(1.0, dt * 3.5))
+	wind = lerpf(wind, wind_to, minf(1.0, dt * (4.0 if absf(wind_to) > absf(wind) else 15.0)))
 	glow = lerpf(glow, 1.0 if open_t > 0.0 else 0.2, minf(1.0, dt * 6.0))
-	var lag := (qv / 420.0).rotated(-a) + Vector2(0, angle_difference(was, a) / maxf(dt, 0.001) * 0.35)
-	drag = drag.lerp(lag.limit_length(1.3), minf(1.0, dt * 4.0))
+	# its shell hangs from its light like a bell: every push sets it rocking
+	var push := (qv - was_v) / 420.0
+	rock_v += (-push.limit_length(0.5) * 1.5) - (rock_ * 21.0 + rock_v * 2.1) * dt
+	rock_ = (rock_ + rock_v * dt).limit_length(0.62)
+
+## 0 .. 1: how full of breath it is.
+func _breath() -> float:
+	return 0.0 if stroke < 0.0 else smoothstep(0.0, 0.42, stroke) * (1.0 - smoothstep(0.46, 0.56, stroke))
+
+func _swim(dt: float):
+	qv *= exp(-1.05 * dt)
+	var far := to - q
+	if stroke < 0.0:
+		jet -= dt * (0.5 + clampf(far.length() / 160.0, 0.0, 1.8))
+		if jet <= 0.0:
+			stroke = 0.0
+		return
+	var was := stroke
+	stroke += dt
+	if was < 0.46 and stroke >= 0.46:                 # out it goes
+		qv += far.limit_length(270.0) * clampf(pace / 250.0, 0.3, 1.5)
+		for i in range(3):
+			g.strikes.dust(h.at + mouth() - far.normalized() * (18.0 + 26.0 * i), 30.0 - 7.0 * i)
+	if stroke > 0.95:
+		stroke = -1.0
+		jet = 1.25
+
+## A blow to its shell at a place: it rocks away from there, and shuts its eye.
+func jolt(at: Vector2, k: float):
+	rock_v += (q - at).normalized() * 3.4 * k
+	shake = maxf(shake, 0.6 * k)
+	wince = maxf(wince, 0.5 * k)
+
+## Its arms follow where they want to be the way rope does: the root at once, the
+## point last, too far, and back again. The hole draws at them as well.
+func _trail(dt: float):
+	var o := _pose()
+	# what it is doing with its breath goes on top of what the move asks
+	var b := _breath()
+	var out := smoothstep(0.46, 0.54, stroke) * (1.0 - smoothstep(0.72, 0.95, stroke)) if stroke >= 0.0 else 0.0
+	o.flare = maxf(flare, 0.55 * b)
+	o.gather = maxf(gather, out)
+	var fresh := limp.size() != Body.ARMS
+	if fresh:
+		limp = range(Body.ARMS).map(func(_i): return {"p": [], "v": []})
+	var ease_ := absf(spin) * 0.012
+	for i in range(Body.ARMS):
+		var want: Array = Body.arm_line(o, i, t)
+		var L: Dictionary = limp[i]
+		var P: Array = L.p
+		var V: Array = L.v
+		if P.size() != want.size() or (P[0] as Vector3).distance_to(want[0]) > 160.0:
+			L.p = want
+			L.v = want.map(func(_k): return Vector3.ZERO)
+			continue
+		P[0] = want[0]
+		var seg := (want[1] as Vector3).distance_to(want[0])
+		for k in range(1, P.size()):
+			var f := float(k) / (P.size() - 1)
+			var stiff := lerpf(330.0, 46.0, sqrt(f)) * (1.0 + ease_ * 6.0)
+			var x: Vector3 = P[k]
+			var v: Vector3 = V[k]
+			var in_ := Vector3(-x.x, -x.y, 0.0).normalized()
+			v += (((want[k] as Vector3) - x) * stiff - v * 0.95 * sqrt(stiff) + in_ * (90.0 + 700.0 * h.surge) * f) * dt
+			var y := x + v * dt
+			var d := y - (P[k - 1] as Vector3)
+			y = (P[k - 1] as Vector3) + (d.normalized() if d.length() > 0.01 else Vector3(1, 0, 0)) * seg
+			V[k] = ((y - x) / maxf(dt, 0.001)).limit_length(2600.0)
+			P[k] = y
 
 ## Where it floats with nothing on its mind: round the hole, lower the fewer
 ## rooms it has left, on your side of it.
@@ -527,8 +622,13 @@ func done(rest := 0.45):
 	tuck_to = 0.0
 	flare_to = 0.0
 	tip_to = 0.0
+	claw_to = 0.0
+	gather_to = 0.0
+	wind_to = 0.0
 	for x in arms:
-		x.back = 0.0
+		x.load = 0.0
+		if float(x.t) < 0.0:
+			x.back = 0.0
 	orbit = q.angle()
 	d.landed = {}
 
@@ -541,13 +641,16 @@ func again():
 	h.stones = []
 	h.waves = []
 	held = 0.0
-	arms = [{"t": -1.0, "tip": Vector2.ZERO, "bow": 0.0, "back": 0.0}, {"t": -1.0, "tip": Vector2.ZERO, "bow": 0.0, "back": 0.0}]
+	arms = _rest()
 	done(2.0)
 	qv = Vector2.ZERO
 
 func _m_arrive(_dt: float):
 	_float()
 	flare_to = 0.9 if mt > 0.6 and mt < 2.0 else 0.0
+	claw_to = 0.7 if mt > 1.0 and mt < 2.0 else 0.0
+	for x in arms:
+		x.back = smoothstep(0.4, 1.1, mt) * (1.0 - smoothstep(1.7, 2.3, mt))
 	if mt > 2.6:
 		done(0.3)
 
@@ -576,6 +679,8 @@ func _m_fill(_dt: float):
 		if goals.down:                              # nothing holds it up
 			qv += Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 14.0
 			flare_to = 0.5
+			tip_to = 1.0 + 0.35 * sin(mt * 2.1)          # it rolls, and can't right itself
+			wince = 0.1
 		if open_t <= 0.0:
 			tip_to = 0.0
 			tuck_to = 0.0
@@ -598,7 +703,10 @@ func _m_hurl(_dt: float):
 		var x: Dictionary = arms[k % 2]
 		if k < n:
 			x.back = smoothstep(0.0, beat * 0.7, mt)
+			x.load = (44.0 if k % 2 == 0 else 58.0) * smoothstep(0.0, 0.2, mt)       # (the rock it has hold of)
+			wind_to = (0.34 if k % 2 == 0 else -0.34) * float(x.back)
 			if mt > beat:
+				wind_to = -0.22 * signf(wind_to)
 				# the other way round the hole now and then: it bends to you all the same
 				var from: Vector2 = v2(_long(k % 2)[-1])
 				var m := me()
@@ -607,22 +715,36 @@ func _m_hurl(_dt: float):
 				var at := (aim - from).normalized()
 				at = (at + from.normalized() * 0.10).normalized()        # (it knows how the hole pulls)
 				stone(from, at * v, 44.0 if k % 2 == 0 else 58.0, 0.17, "rock%d" % k)
-				_lash(k % 2, from + at * 230.0, 0.12, 0.10, "")
+				_lash(k % 2, from + at * 260.0, 0.16, 0.08, "")
+				rock_v -= at * 1.7
 				g.audio.play("warp", h.at + from, -8.0, 0.8)
 				told["n"] = k + 1
 				to_ms(1)
 		elif mt > 1.5:
 			done(0.3)
+		else:
+			wind_to = 0.0
 
 ## One of its long ones goes out to a place, and back. id "": it doesn't hurt.
 func _lash(i: int, at: Vector2, out: float, hold: float, id: String):
 	var x: Dictionary = arms[i]
-	x.merge({"t": 0.0, "out": out, "hold": hold, "at": at, "id": id, "met": false, "bow": rng.randf_range(-40.0, 40.0)}, true)
+	x.merge({"t": 0.0, "out": out, "hold": hold, "at": at, "id": id, "met": false, "bow": rng.randf_range(-46.0, 46.0), "load": 0.0}, true)
+
+## How far out it is on its way there, 0..1.
+func _reached(x: Dictionary) -> float:
+	var s := float(x.t)
+	if s < 0.0:
+		return 0.0
+	if s <= float(x.out):
+		return s / float(x.out)
+	return 1.0 - smoothstep(0.0, HOME, s - float(x.out) - float(x.hold))
+
+const HOME := 0.62                # s an arm takes to come back
 
 ## The line of one of them now, in the fight's own units.
 func _long(i: int) -> Array:
 	var x: Dictionary = arms[i]
-	return Body.long_line(_pose(), 1.0 if i == 0 else -1.0, t, v3(x.tip, z) if float(x.t) >= 0.0 else null, float(x.bow), float(x.back))
+	return Body.long_line(_pose(), 1.0 if i == 0 else -1.0, t, v3(x.at, 0.0) if float(x.t) >= 0.0 else null, _reached(x), float(x.back), float(x.bow))
 
 func _arms(dt: float):
 	var m := me()
@@ -630,27 +752,20 @@ func _arms(dt: float):
 		var x: Dictionary = arms[i]
 		if float(x.t) < 0.0:
 			continue
-		if float(x.t) == 0.0:
-			x["from"] = v2(Body.long_line(_pose(), 1.0 if i == 0 else -1.0, t, null, 0.0, float(x.back))[-1])
 		x.t = float(x.t) + dt
+		if float(x.t) > float(x.out):
+			x.back = move_toward(float(x.back), 0.0, dt * 4.0)
+		if float(x.t) >= float(x.out) + float(x.hold) + HOME:
+			x.t = -1.0
+			if str(x.id) != "":
+				d.passed(str(x.id))
+			continue
 		var u := float(x.t) / float(x.out)
-		x.back = maxf(0.0, float(x.back) - dt / float(x.out))
-		var home := v2(Body.long_line(_pose(), 1.0 if i == 0 else -1.0, t)[-1])
-		if u <= 1.0:
-			x.tip = (x.from as Vector2).lerp(x.at, 1.0 - pow(1.0 - u, 2.4))
-		elif float(x.t) < float(x.out) + float(x.hold):
-			x.tip = x.at
-		else:
-			var k := (float(x.t) - float(x.out) - float(x.hold)) / 0.55
-			x.tip = (x.at as Vector2).lerp(home, smoothstep(0.0, 1.0, k))
-			if k >= 1.0:
-				x.t = -1.0
-				if str(x.id) != "":
-					d.passed(str(x.id))
-				continue
-		if str(x.id) != "" and not bool(x.met) and float(x.t) < float(x.out) + 0.18 and stage == "fight":
+		if str(x.id) != "" and not bool(x.met) and u > 0.45 and float(x.t) < float(x.out) + 0.18 and stage == "fight":
 			var L := _long(i)
 			for k in range(1, L.size()):
+				if (L[k] as Vector3).z > 95.0:
+					continue                                  # still over your head
 				if Geometry2D.get_closest_point_to_segment(m, v2(L[k - 1]), v2(L[k])).distance_to(m) < 30.0:
 					var toward := (mouth() - m).normalized()
 					if d.blow(0.20, v2(L[k - 1]), str(x.id), toward * 320.0):
@@ -671,6 +786,10 @@ func _m_grab(_dt: float):
 		var warn := tell * (0.95 if int(told.n) == 0 else 0.72)
 		x.back = smoothstep(0.0, warn * 0.8, mt)
 		flare_to = 0.35
+		claw_to = 0.55
+		wind_to = (0.38 if int(told.n) % 2 == 0 else -0.38) * float(x.back)
+		if mt > warn - 0.16:                         # a last jerk back
+			wind_to *= 1.5
 		if once("growl%d" % int(told.n)):
 			d.growl()
 		if mt > warn:
@@ -678,9 +797,15 @@ func _m_grab(_dt: float):
 			var o := m + (g.S.velocity as Vector2) * 0.15 - mouth()
 			var far := clampf(o.length() + 130.0, 260.0, 860.0)
 			_lash(int(told.n) % 2, mouth() + o.normalized() * far, 0.20, 0.34, "arm%d" % int(told.n))
+			wind_to = -0.20 * signf(wind_to)
+			gather_to = 0.7
+			qv += o.normalized() * 95.0
 			g.audio.play("warp", h.at + mouth(), 0.0, 0.9)
 			to_ms(1)
 	elif ms == 1:
+		if mt > 0.3:
+			gather_to = 0.0
+			wind_to = 0.0
 		if mt > 0.5:
 			told["n"] = int(told.n) + 1
 			to_ms(0 if int(told.n) < 2 + p else 2)
@@ -695,7 +820,9 @@ func _m_whip(_dt: float):
 		if to.length() < 400.0:
 			to = to.normalized() * 400.0
 		flare_to = 1.0
-		spin = -0.9 * smoothstep(0.0, tell, mt)
+		claw_to = 0.75 * smoothstep(0.2, tell, mt)
+		tuck_to = 0.22 * smoothstep(0.3, tell, mt)
+		spin = -1.5 * smoothstep(0.0, tell, mt)
 		if once("mark"):
 			marks.append({"p": q, "r": WHIP_R, "t": 0.0, "of": tell * 1.15 + 0.36})
 			d.growl()
@@ -706,6 +833,8 @@ func _m_whip(_dt: float):
 			g.audio.play("warp", h.at + q, 2.0, 0.6)
 	elif ms == 1:
 		to = q
+		claw_to = 0.0
+		tuck_to = 0.0
 		spin = 13.5
 		if mt > 0.08 and mt < 0.42 and me().distance_to(q) < WHIP_R:
 			var o := (me() - q).normalized()
@@ -760,6 +889,7 @@ func _m_saw(dt: float):
 				return                  # that put you down
 		if fposmod(t, 0.09) < dt:
 			g.strikes.dust(h.at + q - qv.normalized() * 130.0, 52.0)
+			rock_v += Vector2(rng.randf_range(-0.6, 0.6), rng.randf_range(-0.6, 0.6))
 		if mt > 0.45 and (q.length() > 900.0 and qv.dot(q) > 0.0) or mt > 1.35:
 			d.passed("saw%d" % int(told.n))
 			lane = []
@@ -774,6 +904,9 @@ func _m_saw(dt: float):
 		if mt > 1.3:
 			done(0.2)
 
+func from_hole() -> Vector2:
+	return q.normalized()
+
 ## It feeds the hole a rock, and the hole spits.
 func _m_belch(_dt: float):
 	_float()
@@ -783,7 +916,12 @@ func _m_belch(_dt: float):
 		var x: Dictionary = arms[k % 2]
 		var warn := tell * (1.0 if k == 0 else 0.7)
 		x.back = smoothstep(0.0, warn * 0.8, mt)
+		x.load = 50.0 * smoothstep(0.0, 0.2, mt)
+		flare_to = 0.6
+		wind_to = 0.4 * float(x.back) * (1.0 if k % 2 == 0 else -1.0)
 		if mt > warn:
+			wind_to = 0.0
+			rock_v += from_hole() * 1.6
 			var from: Vector2 = v2(_long(k % 2)[-1])
 			stone(from, -from.normalized() * 760.0, 50.0, 0.0, "food")
 			_lash(k % 2, from.lerp(Vector2.ZERO, 0.45), 0.14, 0.12, "")
@@ -797,6 +935,7 @@ func _m_belch(_dt: float):
 func _m_tide(dt: float):
 	to = q
 	pace = 60.0
+	shake = maxf(shake, 0.5 * pull)
 	if ms == 0:
 		flare_to = 1.0
 		pull = 0.35 * smoothstep(0.0, tell, mt)
@@ -806,6 +945,8 @@ func _m_tide(dt: float):
 			to_ms(1)
 	elif ms == 1:
 		pull = 1.0
+		flare_to = 0.8
+		claw_to = 0.6                                # holding on
 		d.rumble(0.8)
 		spawn -= dt
 		if spawn <= 0.0 and mt < 4.2:
@@ -841,23 +982,22 @@ func _touch():
 		d.hurt(0.02, q + h.at)
 	d.shove(n * minf(REACH - k, 26.0), n)
 
-## Which part of it a round at `at` meets: -2 none, a room's number, or ROOMS for bare shell.
+## Which part of it a round at `at` meets: -2 none, a room's number, or ROOMS for
+## bare shell. Its shell lies flat under your guns, so a round skims over it to
+## the gold room you aim at, also one on the far side. When it is down, all of it
+## is there to be hit.
 func struck(at: Vector2) -> int:
-	if stage in ["tunnel", "dead"]:
+	if stage in ["tunnel", "dead"] or outside(at) > 0.0:
 		return -2
-	if outside(at) > 0.0 and at.distance_to(mouth()) > 52.0 * (1.0 - tuck):
-		return -2
-	var best := INF
-	var on := ROOMS
-	var gold: Array = goals.now()
+	var best := 72.0
+	var on := -2
 	for c in range(ROOMS):
-		if float(pools[c]) <= 0.0:
-			continue
-		var x := room_at(c).distance_to(at) - (45.0 if gold.has(c) else 0.0)
-		if x < best:
-			best = x
-			on = c
-	return on if best < 118.0 else ROOMS
+		if float(pools[c]) > 0.0 and (goals.down or goals.now().has(c)):
+			var x := room_at(c).distance_to(at)
+			if x < best:
+				best = x
+				on = c
+	return ROOMS if on < 0 and goals.down else on
 
 func shot(i: int, amt: float):
 	if stage != "fight":
@@ -883,6 +1023,8 @@ func wound(c: int, amt: float):
 		return                                       # one ahead is as much as it gives you
 	amt = minf(amt, float(pools[c]))
 	hot[c] = 0.6
+	if wince <= 0.0 and rng.randf() < 0.12:
+		jolt(room_at(c), 0.35)
 	pools[c] = float(pools[c]) - amt
 	if float(pools[c]) <= 0.5:
 		pools[c] = 0.0
@@ -904,6 +1046,7 @@ func _burst(c: int):
 	motes.append({"c": c, "t": 2.4})
 	for i in range(6):
 		chip(v3(at, 40), Vector3(rng.randf_range(-260, 260), rng.randf_range(-260, 260), rng.randf_range(60, 240)), rng.randf_range(0.7, 1.5))
+	jolt(at, 1.0)
 	if move != "saw":
 		qv += (q - at).normalized() * 120.0 - q.normalized() * 150.0
 	d.quake(7.0)
@@ -960,6 +1103,8 @@ func _dying(dt: float):
 		to = q
 		tuck_to = 0.0
 		flare_to = 0.8 if mt < 3.0 else 0.0
+		claw_to = 0.5 + 0.5 * sin(mt * 5.0) if mt < 3.4 else 0.0          # clutching at nothing
+		rock_v += Vector2(rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 5.0 * dt * (1.0 - u)
 		a = rotate_toward(a, (-q).angle() + PI, dt * (1.0 + 2.0 * u))       # its arms trail away from the hole
 		stretch = 1.0 + 1.5 * smoothstep(0.55, 1.0, u)
 		size = BIG * (1.0 - 0.80 * smoothstep(0.62, 1.0, u))
@@ -985,7 +1130,7 @@ func _dying(dt: float):
 # --------------------------------------------------------------------- drawing
 
 func _pose() -> Dictionary:
-	return {"p": v3(q, z), "way": way(), "scale": size, "tuck": tuck, "flare": flare, "drag": drag, "live": 1.0 if tuck < 0.5 else 0.3}
+	return {"p": v3(q, z), "way": way(), "scale": size, "tuck": tuck, "flare": flare, "claw": claw, "gather": gather, "live": 0.35 if goals.down or tuck > 0.5 else 1.0}
 
 func gone() -> bool:
 	return stage == "dead" or stage == "dying" and ms > 0
@@ -1001,22 +1146,33 @@ func draw(v, under: bool):
 	o.p = (o.p as Vector3) + c
 	var lines: Array = []
 	for i in range(Body.ARMS):
-		lines.append(Body.arm_line(o, i, t))
+		lines.append((limp[i].p as Array).map(func(b): return (b as Vector3) + c) if limp.size() == Body.ARMS and not (limp[i].p as Array).is_empty() else Body.arm_line(o, i, t))
 	o.arms = lines
 	o.longs = [0, 1].map(func(i): return _long(i).map(func(b): return (b as Vector3) + c))
 	var lit: Array = []
 	var gild := {}
 	var gold: Dictionary = goals.gild()
 	for i in range(ROOMS):
+		# light runs out through its rooms from the middle, and dies the same way
+		if stage == "dying" and mt < 0.10 * i + 0.25:
+			lit.append(1.0 if sin(mt * 45.0 + i) > -0.2 else 0.0)
+			continue
+		if stage == "fight" and move == "fill" and ms == 1 and open_t > 0.0 and mt < 0.07 * (ROOMS - i):
+			lit.append(0.2 if float(pools[i]) > 0.0 else -1.0)
+			continue
 		lit.append(-1.0 if float(pools[i]) <= 0.0 or stage == "dying" else (0.2 if goals.now().has(i) and open_t <= 0.0 else glow) if stage == "fight" else 1.0)
 		gild[i] = float(gold.get(int(CLUSTERS[i]), 0.0))
-	o.merge({"lit": lit, "gild": gild, "heart": 1.0 if stage != "dying" else 1.0 - mt if sin(mt * 40.0) > 0.0 else 0.0, "flash": flash * 0.5, "hot": hot})
+	o.merge({"lit": lit, "gild": gild, "heart": 1.0 if stage != "dying" else 1.0 - mt if sin(mt * 40.0) > 0.0 else 0.0, "flash": flash * 0.5, "hot": hot, "cocked": arms.map(func(x): return float(x.back) > 0.25), "shut": wince > 0.0 or blink < 0.0 or tuck > 0.6})
 	Body.draw(v, o)
 
 func draw_rest(v):
 	var c := v3(h.at)
 	for s in h.stones:
 		h.lump(v, int(s.k), v3(s.p, 0.0) + c, float(s.r), float(s.turn))
+	for i in range(2):                                   # what it is about to throw
+		if float(arms[i].load) > 1.0 and not gone():
+			var e: Vector3 = _long(i)[-1]
+			h.lump(v, 0 if float(arms[i].load) > 52.0 else 1, e + c + Vector3(0, 0, 14), float(arms[i].load), t * 0.7)
 	for k in chips:
 		var b := Limbs.aim(Vector3(cos(float(k.a) + float(k.t) * 3.0), sin(float(k.a) + float(k.t) * 3.0), sin(float(k.t) * 4.0)))
 		v.put_limb(Body.N + "chip_%d" % int(k.k), (k.p as Vector3) + c, b, Vector3(0, 0, 6), 1.3 * float(k.s) * minf(1.0, (3.2 - float(k.t)) * 2.0))

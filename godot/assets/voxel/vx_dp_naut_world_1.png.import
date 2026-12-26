@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bo75x1v14f6ob"
-path="res://.godot/imported/vx_dp_naut_long.png-76e1e2d12f6f874d64f6c6023da59fe6.ctex"
+uid="uid://bpk3kon736t3s"
+path="res://.godot/imported/vx_dp_naut_world_1.png-a9f01db80e47382c0e4c2ee956f044f3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/voxel/vx_dp_naut_long.png"
-dest_files=["res://.godot/imported/vx_dp_naut_long.png-76e1e2d12f6f874d64f6c6023da59fe6.ctex"]
+source_file="res://assets/voxel/vx_dp_naut_world_1.png"
+dest_files=["res://.godot/imported/vx_dp_naut_world_1.png-a9f01db80e47382c0e4c2ee956f044f3.ctex"]
 
 [params]
 

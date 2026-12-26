@@ -147,7 +147,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `lake_blast` (The White Ravager: the blasting charges and firing clock on the kraken's lake, the ravager's old den)
 - `hill_village` (Higher Ground: herding horns, stock fence, rope ladder)
 - `giant_moonworm` (the Moon worm in parts, its crystal) + `moon_hollow` (the inside of its moon as one lit picture) + `moon_outside` (the moon from space) + `giant_leviathan` (the Nebula leviathan in parts) + `nebula_places` (the bones, cloud tile and throat of its fight, and its cloud from space) + `space_giants` (designs of both giants in space, drawn as scenes)
-- `giant_nautilus` (the Black hole nautilus in parts, its rooms lit and dim) + `verge_outside` (its hole from space)
+- `giant_nautilus` (the Black hole nautilus in parts, its rooms lit and dim, and pieces of a broken world) + `verge_outside` (its hole from space)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
 - `giants` + `scene3d` (designs for the other giant beasts, not in the game yet, drawn as whole scenes with no Godot)
 - `robots` (your fleet's drones, haulers and mining machines)

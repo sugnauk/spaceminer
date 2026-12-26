@@ -1,10 +1,10 @@
 {
- "name": "vx_dp_naut_long",
+ "name": "vx_dp_naut_long_a",
  "voxel": 1.5,
  "w": 44,
- "h": 296,
+ "h": 149,
  "pad": 1,
- "depth": 35,
+ "depth": 28,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

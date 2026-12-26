@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_naut_head_shut",
+ "voxel": 1.5,
+ "w": 121,
+ "h": 140,
+ "pad": 1,
+ "depth": 128,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.84,
+ "true_shade": true
+}
