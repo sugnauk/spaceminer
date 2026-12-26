@@ -21,6 +21,7 @@ class Notes:
 	const VOXEL := 1.5
 	var view_tan := tan(deg_to_rad(42.0))
 	var parts: Array = []
+	var gild := 0.0
 	func near(p: Vector3) -> float:
 		return p.y + p.z
 	func sprite(_n: String):
@@ -88,34 +89,23 @@ func kraken(v):
 		Kraken.draw_arm(v, Kraken.arm(Vector3(hd.x, hd.y, 62) + way * 26.0, {"bear": atan2(way.y, way.x), "pitch": [34.0, 40.0, 78.0, 96.0, 60.0, -40.0] if up else [-20.0, -34.0, -4.0, 2.0, 22.0, 80.0],
 			"turn": [0.0, 0.1, 0.35 * signf(i - 3.5), 0.9 * signf(i - 3.5), 1.7 * signf(i - 3.5)], "wave": 0.5, "t": i * 1.3, "big": big, "links": 13, "ground": flat, "rest": 0.0}), {"ground": flat})
 
-## Banking over its rocks. Its skin and scoops bend, so they go down in slices.
+## Banking over its rocks, the stone one with its armed tail up. Its skin bends, so it goes down in slices.
 func ray(v):
-	var o := {"yaw": deg_to_rad(52.0), "pitch": -0.10, "roll": -0.24, "ground": func(_p): return DOWN, "order": 0.0, "t": 1.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.42, "open": 0.12,
-		"wings": [Ray.wing({"lift": 0.20, "curl": 0.62, "sweep": -14}), Ray.wing({"lift": 0.10, "curl": 0.50, "sweep": -14})], "tail": {"turn": 0.95, "late": 0.4, "lift": 0.55, "t": 1.0, "wave": 0.35}, "p": Vector3(0, 0, 150)}
+	var form: Dictionary = Ray.FORMS.stone
+	var o := {"form": "stone", "yaw": deg_to_rad(52.0), "pitch": -0.10, "roll": -0.24, "ground": func(_p): return DOWN, "order": 0.0, "t": 1.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.42, "open": 0.12,
+		"wings": [Ray.wing({"lift": 0.20, "curl": 0.62, "sweep": -14}), Ray.wing({"lift": 0.10, "curl": 0.50, "sweep": -14})], "tail": {"turn": 0.3, "lift": 0.8, "t": 1.0, "wave": 0.2, "aimed": 1.0, "aim": Vector3(-20, -30, 236)}, "p": Vector3(0, 0, 150)}
 	Ray.settle(o)
 	Ray.draw(v, o)
-	v.parts = v.parts.filter(func(p): return not str(p[0]).ends_with("_skin") and not str(p[0]).ends_with("_horn"))
+	v.parts = v.parts.filter(func(p): return not str(p[0]).ends_with("_skin"))
 	var w := 2.0
-	var y := -164.0
-	while y < 164.0:
+	var y := -148.0
+	while y < 148.0:
 		var m := y + w * 0.5
 		var at: Vector3 = Ray.at(o, Vector3(0, m, 0))
 		var x := (Ray.at(o, Vector3(20, m, 0)) - Ray.at(o, Vector3(-20, m, 0))) / 40.0
-		var d := (Ray.at(o, Vector3(0, minf(m + 1.0, 164.0), 0)) - Ray.at(o, Vector3(0, m - 1.0, 0))) / 2.0
-		v.note("vx_gb_ray_skin", at, Basis(x, d, x.cross(d).normalized() * Ray.VOX), Vector3(-Ray.FORMS.storm.fore, m, Ray.FORMS.storm.mid), [m - w * 0.7, m + w * 0.7])
+		var d := (Ray.at(o, Vector3(0, minf(m + 1.0, 148.0), 0)) - Ray.at(o, Vector3(0, m - 1.0, 0))) / 2.0
+		v.note(str(form.models) + "skin", at, Basis(x, d, x.cross(d).normalized() * Ray.VOX), Vector3(-float(form.fore), m, float(form.mid)), [m - w * 0.7, m + w * 0.7])
 		y += w
-	for s in [-1.0, 1.0]:
-		var l: Array = Ray.scoop(o.grip, s)[0]
-		for i in range(Ray.SCOOP):
-			for h in range(2):
-				var u := (i + 0.25 + 0.5 * h) / Ray.SCOOP
-				var p: Vector3 = (l[i] as Vector3).lerp(l[i + 1], 0.25 + 0.5 * h)
-				var ahead := ((l[mini(i + 1 + h, Ray.SCOOP)] as Vector3) - (l[maxi(i - 1 + h, 0)] as Vector3)).normalized()
-				var up := ahead.cross(Vector3(0, 0, 1).cross(ahead)).normalized()
-				var b: Basis = (o.w as Basis) * Basis(ahead.cross(up), ahead, up)
-				var c: Vector3 = Ray.at(o, Ray.HORN * Vector3(1, s, 1)) + (o.w as Basis) * p * Ray.VOX
-				var my := -32.0 + 64.0 * u
-				v.note("vx_gb_ray_horn", c, Basis(b.x * Ray.VOX, b.y * Ray.VOX, b.z * Ray.VOX), Vector3(0, my, Ray.SCOOP_MID), [my - 1.8, my + 1.8])
 
 ## Its back open and burning, legs planted wide, the crusher raised, the cutter low in front.
 func crab(v):
