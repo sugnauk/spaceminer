@@ -1,10 +1,10 @@
 {
  "name": "vx_gb_ray_cl_eye_x",
  "voxel": 1.5,
- "w": 82,
- "h": 46,
+ "w": 90,
+ "h": 62,
  "pad": 1,
- "depth": 15,
+ "depth": 14,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},

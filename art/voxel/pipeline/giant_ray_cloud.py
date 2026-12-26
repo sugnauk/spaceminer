@@ -173,34 +173,23 @@ def skin(cell=CELL):
     return m
 
 
-def eye(shut=False):
-    """Runs along its own x (its front end is +x), looking out along its +z."""
-    import os
-    k = os.environ.get("EYE", "A")
-    m = V.Model(40, 22, 8)
+def eye(shut=False, right=False):
+    """One of its six: an almond of light sunk in a dark socket under a heavy
+    lid. Runs along its own x (its nose end is +x), looks out along its +z."""
+    fat = .8
+    m = V.Model(44, 30, 10)
     X, Y, Z = m._grid()
-    if k == "A":                                       # a hard slit, sharp at both ends, under a heavy brow
-        for i in range(56):
-            f = i / 55.
-            w = min(f / .7, (1 - f) / .3)
-            p = (-15 + 30 * f, -1.2 * w, 3.0)
-            m.bar(p, (p[0] + .6, p[1], p[2]), 3.4 * w + .8, "rc_heart")
-            if not shut:
-                m.bar((p[0], p[1] - .4, 5.2), (p[0] + .6, p[1] - .4, 5.0), 2.6 * w + .3, "rc_eye2")
-                m.bar((p[0], p[1] - .4, 6.0), (p[0] + .6, p[1] - .4, 6.4), 1.7 * w + .2, "rc_eye")
-    elif k == "B":                                     # a black hollow with one small cold light far inside
-        c = ((X - 2) / 1.5) ** 2 + Y ** 2
-        m.fill((c < 40) & (Z < 5), "rc_heart")
-        if not shut:
-            m.fill((c < 9) & (Z < 6), "rc_eye2")
-            m.fill((c < 4) & (Z < 7), "rc_eye")
-    elif k == "D":                                     # three small ones in a row, the front one biggest
-        for x, r in ((11, 3.6), (0.5, 2.8), (-8.5, 2.1)):
-            c = (X - x) ** 2 + Y ** 2
-            m.fill((c < (r + 1.5) ** 2) & (Z < 5), "rc_heart")
-            if not shut:
-                m.fill((c < r * r) & (Z < 6), "rc_eye2")
-                m.fill((c < (r * .62) ** 2) & (Z < 7), "rc_eye")
+    Y = Y if right else -Y                             # the lid is on its hind side
+    f = np.clip((X + 17) / 34, 0, 1)
+    half = 6.2 * fat * np.where(f < .62, np.sin(np.pi / 2 * np.minimum(f / .62, 1)) ** .9, np.clip(np.cos(np.pi / 2 * (f - .62) / .38), 0, 1) ** .8)   # widest near its nose end
+    on = np.abs(X) < 17
+    lid = 1.5 * fat                                    # how far the lid hangs over it, on its upper side
+    m.fill(on & (np.abs(Y) < half + 2.6) & (Z < 4.0), "rc_heart")
+    m.fill((np.abs(X + 1) < 17) & (Y > half - lid) & (Y < half + 2.4) & (Z < 6.4), "rc_dark")
+    if not shut:
+        m.fill(on & (np.abs(Y) < half) & (Y < half - lid) & (Z < 5.0), "rc_eye2")
+        m.fill(on & (np.abs(Y + .8 * fat) < half * .62) & (Y < half - lid) & (Z < 5.0), "rc_eye")
+        m.fill((((X - 4) / 1.5) ** 2 + ((Y + .6 * fat) / (4.6 * fat)) ** 2 < 1) & (Z < 5.0), "rc_heart")
     return m
 
 
@@ -225,7 +214,7 @@ def blade():
     return m
 
 
-PARTS = {"skin": skin, "bust": lambda: skin(1.5), "eye": eye, "eye_x": lambda: eye(True), "tail_a": tail, "tail_x": lambda: tail(True), "blade": blade}
+PARTS = {"skin": skin, "bust": lambda: skin(1.5), "eye": eye, "eye_x": lambda: eye(True), "eye_r": lambda: eye(False, True), "eye_x_r": lambda: eye(True, True), "tail_a": tail, "tail_x": lambda: tail(True), "blade": blade}
 
 
 def main():
