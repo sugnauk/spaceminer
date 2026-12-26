@@ -1673,7 +1673,7 @@ func _mags():
 	sc.g.notify("Your ship dropped you full magazines", Color("#8fe07a"))
 
 ## All that glowed is broken: down it goes, wherever it is.
-func reel():
+func topple():
 	if st in OPENS:
 		wane = brain.long(wane)
 	elif held.is_empty() and not under and up < 20.0 and not st in ["wake", "sleep", "break", "run", "bay", "rise", "dying", "dead"]:

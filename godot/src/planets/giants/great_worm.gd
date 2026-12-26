@@ -1452,7 +1452,7 @@ func _gasp(secs := 0.0):
 	wane = maxf(wane, secs * h.by_tier(OPEN))
 
 ## All that glowed is broken: down it goes, wherever it is.
-func reel():
+func topple():
 	if st == "stun":
 		t = minf(t, -brain.long(0.0))
 	elif st in OPENS:

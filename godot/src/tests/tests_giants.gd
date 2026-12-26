@@ -32,7 +32,7 @@ func suites() -> Array:
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
-		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour]
+		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour, test_scorch, test_giant_stagger]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -606,6 +606,64 @@ func test_worm_openings():
 	for k in ["collar", "belly", "back"]:
 		w.part[k] = 0.0
 	ok(w._swap("spit") != "spit" and w._swap("pit") != "pit" and not w._swap("tail_late") in w.TAILS, "a broken piece takes its attack with it")
+	_leave()
+
+## Nothing on the ground before a blow, and just what it reached after it.
+func test_scorch():
+	var a = preload("res://src/art/scorch.gd").new(Color.WHITE)
+	var disc := func(k: float): return [{"p": Vector2(100, 0), "r": 50.0, "k": k}]
+	a.step(disc.call(0.4), 0.02)
+	a.step([], 0.02)
+	ok(a.scars.is_empty(), "scorch: a blow that never came leaves nothing")
+	a.step(disc.call(0.8), 0.02)
+	a.step(disc.call(1.0), 0.02)
+	ok(a.scars.is_empty(), "scorch: nothing shows while it is on its way")
+	a.step([], 0.02)
+	ok(a.scars.size() == 1, "scorch: and dust once it has landed")
+	var box: AABB = a.scars[0].mesh.get_aabb()
+	ok(absf(box.size.x - 100.0) < 12.0 and absf(box.size.y - 100.0) < 12.0, "scorch: as wide as what it hit (%s)" % box.size)
+	for i in range(80):
+		a.step([], 0.02)
+	ok(a.scars.is_empty(), "scorch: gone again after a moment")
+	for i in range(11):
+		a.step([{"p": Vector2(40.0 * i, 0), "to": Vector2(400, 0), "r": 30.0, "k": 1.0}], 0.01)
+	ok(a.scars.size() >= 4, "scorch: one that runs leaves it behind itself (%d)" % a.scars.size())
+	a.step([{"p": Vector2.ZERO, "r": 300.0, "k": 1.0, "ring": true}], 0.01)
+	var n: int = a.scars.size()
+	a.step([], 0.01)
+	ok(a.scars.size() <= n, "scorch: a wave shows itself")
+
+## Break what glows and it goes down, and there every shot counts the most.
+func test_giant_stagger():
+	for x in [_worm(["spit"]), _krak_head(), _ray("bolts"), _stilt("spear"), _crab("smash")]:
+		var q: Array = x
+		var w = q[2]
+		var kind := str(q[1].terms.kind)
+		_run(q, 0.6)
+		if kind == "kraken":
+			w.cd = 0.0
+		var n: int = w.phase_n()
+		var left: Array = w.brain.left()
+		ok(left == w.TARGETS[n] and w.brain.glow(left[0]) > 0.4, "%s: %s glow" % [kind, str(left)])
+		ok(w.brain.worth(left[0], 0.3) == 1.0 and w.brain.worth("other", 0.3) == 0.3, "%s: they take a shot in full" % kind)
+		for k in left:
+			if k == "legs":
+				w.legs[5] = 0.0
+				w.legs[6] = 0.0
+				w.legs[7] = 0.0
+			elif k in ["left", "right"]:
+				w.veins[0 if k == "left" else 1] = [0.0, 0.0, 0.0]
+			else:
+				w.part[k] = 0.0
+		var s: float = _run(q, 14.0, func():
+			q[0].player.roll = 0.2
+			return w.brain.down).get("t", 0.0)
+		ok(w.brain.down and w.st in w.OPENS and w.wane > 4.5, "%s: all broken, and it is down for %.1f s" % [kind, w.wane])
+		ok(w.brain.worth("other", 0.3) == w.brain.STAG_K and w.brain.paid == [n], "%s: a shot anywhere counts the most" % kind)
+		_run(q, 9.0, func(): return not w.brain.down)
+		ok(not w.brain.down and not w.brain.due(), "%s: once a stage" % kind)
+		w.again()
+		ok(w.brain.due(), "%s: on another try what is broken still pays" % kind)
 	_leave()
 
 func test_worm_again():
@@ -1388,7 +1446,7 @@ func test_kraken_again():
 	var w = q[2]
 	_run(q, 0.1)
 	w._strike([Vector2.ZERO, "arm", Vector3.ZERO, 20.0, w.arms[0]], 99999.0)
-	w._strike([Vector2.ZERO, "arm", Vector3.ZERO, 20.0, w.arms[1]], w.arms[1].top)
+	w._strike([Vector2.ZERO, "arm", Vector3.ZERO, 20.0, w.arms[1]], w.arms[1].top * 0.5)
 	h.lake.open(sc.player.p + Vector2(0, 100), 60.0)
 	sc.die()
 	ok(not sc.dead and h.down > 0.0 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")

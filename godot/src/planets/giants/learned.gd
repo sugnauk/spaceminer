@@ -14,7 +14,7 @@ extends RefCounted
 ## it. They glow (gild()) and take a shot in full whatever it is doing
 ## (worth()). With the last of them gone it staggers: for STAG_T every shot
 ## counts for the most, wherever it goes in. For that the beast has broken(),
-## phase_n(), OPENS and reel(), which knocks it down where it is, and passes
+## phase_n(), OPENS and topple(), which knocks it down where it is, and passes
 ## how long each opening lasts through long().
 
 const STAG_T := 5.0
@@ -155,7 +155,7 @@ func tick():
 		said = true
 		sc.g.notify("What glows on it can be broken. Break it all and it goes down", GOLD)
 	if had and not down and due():
-		h.beast.reel()
+		h.beast.topple()
 
 ## Nothing left to break here, and it hasn't gone down for it yet.
 func due() -> bool:

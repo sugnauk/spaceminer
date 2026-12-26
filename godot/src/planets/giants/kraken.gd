@@ -2438,7 +2438,7 @@ func _break(key: String):
 		_reels(2.6 * h.by_tier(OPEN))
 
 ## All that glowed is broken: down it goes, if it is up here.
-func reel():
+func topple():
 	if st in OPENS:
 		wane = brain.long(wane)
 	elif changed and (h.phase == "last" and st != "haul" or shown and st in ["spit", "frost", "snap"]):

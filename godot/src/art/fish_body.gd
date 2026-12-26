@@ -9,6 +9,7 @@ extends RefCounted
 ## at is its middle in world units, angle the way it points. More of opts:
 ##   sway   how hard it swims (1 is cruising, 2 fleeing)
 ##   scale, tint, lift, order   as in voxel.gd put()
+##   gild   {length (0 its head .. 2 its tail): how strongly it glows gold}
 
 const PRE := "vx_fish_"
 const VOXEL := 1.5
@@ -27,6 +28,7 @@ static func put(v, key: String, at: Vector2, angle: float, opts := {}):
 		v.put(PRE + "%s_%d" % [key, POSES[posmod(int(beat * 0.7), 4)]], at, angle, sc, tint, lift, order)
 		return
 	var sway := float(opts.get("sway", 1.0))
+	var gild: Dictionary = opts.get("gild", {})
 	var bend := float(opts.get("bend", 0.0))
 	var turn := angle - bend * 0.45
 	var hinge := Vector2.ZERO
@@ -46,7 +48,7 @@ static func put(v, key: String, at: Vector2, angle: float, opts := {}):
 			hinge += Vector2(h - was, 0.0).rotated(turn if k == 1 else last_a)
 			was = h
 		last_a = a
-		v.put(PRE + "%s_%d" % [key, k], hinge + (mid - Vector2(h, 0.0)).rotated(a), a, sc, tint, lift, order - 0.02 * k)
+		v.put(PRE + "%s_%d" % [key, k], hinge + (mid - Vector2(h, 0.0)).rotated(a), a, sc, v.gold(float(gild[k])) if gild.has(k) else tint, lift, order - 0.02 * k)
 
 static var last_a := 0.0
 

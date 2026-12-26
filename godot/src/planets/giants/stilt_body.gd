@@ -188,6 +188,7 @@ static func head_at(o: Dictionary, q: Vector3) -> Vector3:
 ##   bare     0..1 of its leaves gone; swing: how its boughs lag, dip: up or down
 ##   hang     [Vector2]: how what hangs off its legs swings
 ##   lost     {"l0".."l7", "face": true}
+##   gild     {"legs", "face", "back": how strongly it glows gold}
 ##   flash, heat {"l0": 0..1}: joints that flash alone; ground (Callable)
 ##   order    where the body sorts among what stands on the ground
 static func draw(v, o: Dictionary):
@@ -197,8 +198,11 @@ static func draw(v, o: Dictionary):
 	var fl: float = o.get("flash", 0.0)
 	var low: Callable = o.ground
 	var mid := float(o.order)
+	var gild: Dictionary = o.get("gild", {})
 	var put := func(what: String, p: Vector3, b: Basis, pivot: Vector3, ord: float, s := 1.0, hot := 0.0, deep := 0.0, upto := INF):
+		v.gild = float(gild.get("back" if what.begins_with("seg") else "face" if what.begins_with("head") else "legs" if what == "knot" else "", 0.0))
 		v.put_limb(N + what, p, b, pivot, s * BIG, maxf(fl, hot), ord, low.call(Vector2(p.x, p.y)) - deep, upto)
+		v.gild = 0.0
 	var bk := back(o)
 	for k in range(SEGS):                                  # what is higher or nearer lies over the rest
 		var p: Vector3 = bk[k][0]

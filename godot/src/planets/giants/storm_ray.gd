@@ -1112,7 +1112,7 @@ func _op_drained(dt: float):
 		_then()
 
 ## All that glowed is broken: down it goes, wherever it is.
-func reel():
+func topple():
 	if st in OPENS:
 		wane = brain.long(wane)
 	elif shown and not st in ["break", "run", "bay", "rise", "dying", "dead"]:

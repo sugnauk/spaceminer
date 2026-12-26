@@ -14,6 +14,8 @@ const SPREAD := 0.13              # s it takes to be thrown out as far as it goe
 const DARK := Color(0.03, 0.02, 0.02)
 
 var tone := Color(0.80, 0.70, 0.54)
+var thin := false                 # out in space: dust, and no ground to crack
+var drift := Vector2.ZERO         # what carries it off, units a second
 var scars: Array = []             # {mesh, c, t}
 var near := Callable()            # is this place on the screen, give or take this much
 var lift := Callable()            # how far up the screen the ground is drawn there
@@ -32,6 +34,7 @@ func drop():
 func step(marks: Array, dt: float):
 	for x in scars:
 		x.t = float(x.t) + dt
+		x.c = (x.c as Vector2) + drift * dt
 	scars = scars.filter(func(x): return float(x.t) < LIFE)
 	var now: Array = []
 	for m in marks:
@@ -181,9 +184,9 @@ func _lay(rails: Array, c: Vector2, cracks: Array, inner: bool, ends: bool):
 	for r in rails:
 		lo.append(at.call(r[0]))
 		hi.append(at.call(r[1]))
-	for i in range(rails.size() - 1):
+	for i in range(0 if thin else rails.size() - 1):
 		quad.call(lo[i], hi[i], hi[i + 1], lo[i + 1], in_ if not inner else out_, out_)
-	for l in cracks:
+	for l in cracks if not thin else []:
 		for i in range(l.size() - 1):
 			var a: Vector2 = at.call(l[i])
 			var b: Vector2 = at.call(l[i + 1])
