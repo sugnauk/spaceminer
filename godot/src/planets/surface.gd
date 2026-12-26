@@ -126,6 +126,7 @@ var survey = null                 # a field survey's marks (survey.gd)
 var water = null                  # rivers, streams and puddles: what they mirror, who wades in them (art/liquid.gd)
 const Flagship := preload("res://src/planets/flagship.gd")
 var store = null                  # the walk-in flagship stores of an outpost (flagship.gd)
+var shopkeep                      # what the shopkeepers do (stations/shopkeep.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
 var mingle = null                 # who stops to talk (city_company.gd)
@@ -412,6 +413,8 @@ const TRAFFIC_Z := 560.0          # height a ship comes down from (wu)
 func _traffic_setup():
 	traffic = []
 	keepers = (map.get("keepers", []) as Array).duplicate()
+	if not keepers.is_empty() or store != null:
+		shopkeep = preload("res://src/stations/shopkeep.gd").new(self, preload("res://src/factions/faction_style.gd").station_key(g, int(g.db.system_of(int(g.S.current)))))
 	if str(map.get("kind", "")) != "city" or (map.pads as Array).is_empty():
 		return
 	var small: Array = []
@@ -1172,13 +1175,18 @@ func use_stand(st: Dictionary):
 	if str(inf.lock) != "" or inf.get("short", false):
 		g.notify(str(inf.lock) if str(inf.lock) != "" else "Not enough credits", Color("#ff8a4a"))
 		g.audio.play("tick", Vector2.ZERO)
+		if shopkeep != null:
+			shopkeep.refused(st.zone, keepers + (store.staff if store != null else []))
 		return
+	var before := float(g.S.credits)
 	if g.sites.capitals.makes.buy(st.item) if CityShop.local(st.item) else stand_items.buy(st.item):
 		if str(st.item.kind) == "hull":
 			_replace_ship()
 		st.t = t
 		g.audio.play("purchase", Vector2.ZERO, -4.0)
 		g.notify("Bought: %s" % str(inf.name), Color("#8fe07a"))
+		if shopkeep != null:
+			shopkeep.sold(st.zone, before - float(g.S.credits), keepers + (store.staff if store != null else []))
 		g.personal.apply_tints(vox)
 		var was: Dictionary = st
 		_stands()
@@ -1526,6 +1534,8 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	if shopkeep != null and pfly == null:
+		shopkeep.step(dt, keepers + (store.staff if store != null else []))
 	if day != null and not calm:
 		day.step(dt)
 	if street != null and pfly == null:
