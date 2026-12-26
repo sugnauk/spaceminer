@@ -85,8 +85,17 @@ gun_dragon gun_drum gun_duel gun_echo gun_fade gun_flame gun_frost gun_gavel gun
 gun_hush gun_ice gun_ironclad gun_jade gun_jar gun_king gun_kings gun_knuckle gun_lever gun_light gun_lmg gun_lucky
 gun_mark gun_maw gun_nail gun_needle gun_night gun_odds gun_patter gun_plasma gun_pop gun_prism gun_rail gun_ram
 gun_rifle gun_rivet gun_rockets gun_royal gun_sapper gun_saw gun_sawn gun_shotgun gun_siege gun_slab gun_smg
-gun_spit gun_thump gun_verdict gun_volt gun_warhound gun_weld gun_wind hit_hull hit_shield hit_take mag_in mag_out
-pump ship_break sw_cannon sw_distort sw_enemy sw_laser sw_rail sw_scatter ult_charge ult_lance ult_ready""".split())
+gun_spit gun_thump gun_verdict gun_volt gun_warhound gun_weld gun_wind hit_hull hit_shield hit_take holt_door
+holt_draw holt_gun holt_klaxon holt_light holt_lock holt_order holt_ring holt_slam holt_step holt_swish holt_whistle
+ivy_breath ivy_dig ivy_hum ivy_knock ivy_latch ivy_laugh ivy_rasp ivy_scream ivy_shovel ivy_snap ivy_spill ivy_swish
+kell_burst kell_chain kell_claw kell_door kell_down kell_hammer kell_horn kell_ingot kell_jet kell_ladle kell_pour
+kell_servo kell_stamp kell_steam kell_step kell_swing king_burst king_crouch king_eclipse king_grunt king_heave
+king_horn king_horns king_pull king_roar king_slam king_step king_swing king_vent king_void mag_in mag_out pump
+ship_break sw_cannon sw_distort sw_enemy sw_laser sw_rail sw_scatter thorn_burst thorn_creak thorn_crouch
+thorn_growl thorn_gulp thorn_hiss thorn_hound thorn_howl thorn_hurt thorn_land thorn_leap thorn_pant thorn_rake
+thorn_rustle thorn_spit thorn_splash thorn_step thorn_whistle tin_boom tin_clang tin_cock tin_creak tin_drag
+tin_fall tin_flame tin_heave tin_roar tin_scrape tin_slam tin_steam tin_step tin_swing tin_vent tin_whistle
+ult_charge ult_lance ult_ready""".split())
 
 
 def write_wav(name, x):

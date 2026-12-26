@@ -1,12 +1,13 @@
 extends "res://src/onfoot/duels/fighter.gd"
 ## The Glass Marshal (onfoot/duel.gd): patient, exact, and she saw you an hour
 ## ago. Clear Day shoots in straight lines, but her house is full of mirrors and
-## a line turns on every one of them, so watch the floor and not her. A glass
-## sabre for close work, shards that go out and come home, and in the floor the
-## great lens, which she opens last.
+## a line turns on every one of them. Break every mirror: the plain ones with
+## your own gun, or keep them; the caged ones only her own light can break, so
+## stand behind one while she aims. At the end she opens the great lens in the
+## floor, and the mirrors you kept are what you shelter behind to crack it.
 ## Models: art/voxel/pipeline/boss_marshal.py.
 
-const HP := 6300.0
+const HP := 10500.0
 const HARD := 1.8
 const WIDE := 12.0
 const BODY := 9.0
@@ -54,54 +55,54 @@ const POSES := {
 
 const MOVES := {
 	# quick: the sabre, out and back
-	"cut": {"t": 0.95, "link": 0.62, "cue": "marsh_ring", "track": 0.32, "rate": 6.5, "go": [0.26, 0.48, 78.0],
-		"keys": [[0.24, "cut_back", "out"], [0.38, "cut_back", ""], [0.48, "cut_hit", "in"], [0.57, "cut_thru", "out"], [0.70, "cut_thru", ""], [0.95, "stalk", ""]],
-		"hits": [{"at": 0.42, "to": 0.53, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 38.0, "push": 60.0}], "do": [[0.39, "whoosh"]]},
-	"riposte": {"t": 0.95, "link": 0.62, "cue": "marsh_ring", "track": 0.30, "rate": 6.5, "go": [0.24, 0.46, 78.0],
-		"keys": [[0.22, "rip_back", "out"], [0.36, "rip_back", ""], [0.46, "rip_hit", "in"], [0.55, "rip_thru", "out"], [0.68, "rip_thru", ""], [0.95, "stalk", ""]],
-		"hits": [{"at": 0.40, "to": 0.51, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 38.0, "push": 60.0}], "do": [[0.37, "whoosh"]]},
+	"cut": {"t": 1.30, "link": 0.95, "cue": "marsh_ring", "track": 0.54, "rate": 6.0, "go": [0.62, 0.86, 78.0],
+		"keys": [[0.34, "cut_back", "out"], [0.76, "cut_back", ""], [0.86, "cut_hit", "in"], [0.95, "cut_thru", "out"], [1.08, "cut_thru", ""], [1.30, "stalk", ""]],
+		"hits": [{"at": 0.80, "to": 0.91, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 38.0, "push": 60.0}], "do": [[0.77, "whoosh"]]},
+	"riposte": {"t": 1.30, "link": 0.95, "cue": "marsh_ring", "track": 0.54, "rate": 6.0, "go": [0.62, 0.86, 78.0],
+		"keys": [[0.34, "rip_back", "out"], [0.76, "rip_back", ""], [0.86, "rip_hit", "in"], [0.95, "rip_thru", "out"], [1.08, "rip_thru", ""], [1.30, "stalk", ""]],
+		"hits": [{"at": 0.80, "to": 0.91, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 38.0, "push": 60.0}], "do": [[0.77, "whoosh"]]},
 	# steady: the bayonet, with all of her behind it
-	"lance": {"t": 1.35, "link": 1.05, "cue": "marsh_step", "track": 0.60, "rate": 5.0, "go": [0.66, 0.82, 150.0],
-		"keys": [[0.34, "lance_back", "out"], [0.68, "lance_back", ""], [0.78, "lance_hit", "in"], [1.04, "lance_hit", ""], [1.35, "stalk", ""]],
-		"hits": [{"at": 0.72, "to": 0.86, "k": "arc", "r": 80.0, "a": [-0.28, 0.28], "dmg": 48.0, "push": 100.0}], "do": [[0.66, "whoosh"]]},
-	# one shot, and it turns on every mirror it meets
-	"bank": {"t": 1.70, "link": 1.45, "cue": "marsh_charge", "track": 0.30, "rate": 5.0,
-		"keys": [[0.28, "aim", "out"], [1.12, "aim", ""], [1.18, "fired", "out"], [1.40, "fired", ""], [1.70, "stalk", ""]],
+	"lance": {"t": 1.55, "link": 1.20, "cue": "marsh_step", "track": 0.66, "rate": 5.0, "go": [0.90, 1.06, 170.0],
+		"keys": [[0.36, "lance_back", "out"], [0.90, "lance_back", ""], [1.00, "lance_hit", "in"], [1.26, "lance_hit", ""], [1.55, "stalk", ""]],
+		"hits": [{"at": 0.94, "to": 1.08, "k": "arc", "r": 80.0, "a": [-0.28, 0.28], "dmg": 48.0, "push": 100.0}], "do": [[0.88, "whoosh"]]},
+	# one shot, and it turns on every mirror it meets. She looks at each of them first
+	"bank": {"t": 2.10, "link": 1.85, "cue": "marsh_charge", "track": 0.30, "rate": 5.0,
+		"keys": [[0.28, "aim", "out"], [1.50, "aim", ""], [1.56, "fired", "out"], [1.80, "fired", ""], [2.10, "stalk", ""]],
 		"hits": [], "do": [[0.32, "sight"]]},
 	# three quick ones, unevenly
 	"volley": {"t": 2.45, "link": 2.15, "cue": "marsh_charge", "track": 0.24, "rate": 6.0,
 		"keys": [[0.24, "low", "out"], [0.78, "low", ""], [0.83, "low_kick", "out"], [1.02, "low", ""], [1.18, "low", ""], [1.23, "low_kick", "out"], [1.44, "low", ""], [1.92, "low", ""], [1.97, "low_kick", "out"], [2.45, "stalk", ""]],
 		"hits": [], "do": [[0.24, "quick"], [0.64, "quick"], [1.38, "quick"]]},
 	# a fan of glass, and it all comes home again
-	"shards": {"t": 2.15, "link": 1.85, "cue": "marsh_chime", "track": 0.46, "rate": 5.0,
-		"keys": [[0.30, "fan_back", "out"], [0.48, "fan_back", ""], [0.58, "fan_out", "in"], [0.90, "fan_out", ""], [1.16, "fan_call", "out"], [1.80, "fan_call", ""], [2.15, "stalk", ""]],
-		"hits": [], "do": [[0.52, "throw"], [1.16, "call"]]},
+	"shards": {"t": 2.60, "link": 2.30, "cue": "marsh_chime", "track": 0.60, "rate": 5.0,
+		"keys": [[0.36, "fan_back", "out"], [0.80, "fan_back", ""], [0.90, "fan_out", "in"], [1.24, "fan_out", ""], [1.56, "fan_call", "out"], [2.24, "fan_call", ""], [2.60, "stalk", ""]],
+		"hits": [], "do": [[0.84, "throw"], [1.56, "call"]]},
 	# the butt of the rifle on the floor, and it comes up out of it, row by row
 	"rise": {"t": 2.10, "link": 1.90, "cue": "marsh_salute", "track": 0.60, "rate": 4.0,
 		"keys": [[0.34, "stamp_up", "out"], [0.62, "stamp_up", ""], [0.72, "stamp", "in"], [1.60, "stamp", ""], [2.10, "stalk", ""]],
 		"hits": [], "do": [[0.70, "row"]]},
 	# held: a salute, all of it, by the book. Then all the way round
-	"salute": {"t": 1.85, "cue": "marsh_salute", "track": 1.10, "rate": 3.0, "go": [1.16, 1.36, 90.0],
-		"keys": [[0.30, "salute", "out"], [0.76, "salute", ""], [1.04, "salute_top", ""], [1.26, "salute_top", ""], [1.38, "spin", "in"], [1.56, "spin", ""], [1.85, "stuck", ""]],
-		"hits": [{"at": 1.32, "to": 1.46, "k": "disc", "r": 86.0, "dmg": 58.0, "push": 130.0}], "do": [[1.24, "whoosh"], [1.36, "ring"]]},
+	"salute": {"t": 2.10, "held": 1.48, "cue": "marsh_salute", "track": 1.20, "rate": 3.0, "go": [1.32, 1.52, 90.0],
+		"keys": [[0.34, "salute", "out"], [0.86, "salute", ""], [1.18, "salute_top", ""], [1.42, "salute_top", ""], [1.54, "spin", "in"], [1.74, "spin", ""], [2.10, "stuck", ""]],
+		"hits": [{"at": 1.48, "to": 1.62, "k": "disc", "r": 86.0, "dmg": 58.0, "push": 130.0}], "do": [[1.40, "whoosh"], [1.52, "ring"]]},
 	# last phase: she goes to the lens and puts the light into it
-	"prism": {"t": 5.05, "cue": "marsh_charge", "track": 0.0,
-		"keys": [[0.40, "stamp_up", "out"], [0.70, "kindle", "in"], [4.60, "kindle", ""], [5.05, "stuck", ""]],
-		"hits": [], "do": [[0.02, "walk"], [0.94, "open"], [4.55, "shut"]]},
+	"prism": {"t": 6.40, "cue": "marsh_charge", "track": 0.0,
+		"keys": [[0.40, "stamp_up", "out"], [0.70, "kindle", "in"], [5.95, "kindle", ""], [6.40, "stuck", ""]],
+		"hits": [], "do": [[0.02, "walk"], [0.94, "open"], [5.90, "shut"]]},
 }
 
 const SEQS := [
 	[
 		{"k": "sabre", "moves": ["cut", "riposte"], "end": "rack", "far": 135.0},
 		{"k": "feint", "moves": ["cut", "salute"], "end": "stuck", "far": 135.0},
-		{"k": "lance", "moves": ["lance"], "end": "rack", "near": 55.0, "far": 240.0},
+		{"k": "lance", "moves": ["lance"], "end": "rack", "near": 55.0, "far": 240.0, "reach": true},
 		{"k": "bank", "moves": ["bank"], "end": "rack", "near": 80.0},
 		{"k": "shards", "moves": ["shards", "lance"], "end": "stuck", "near": 60.0},
 	],
 	[
 		{"k": "volley", "moves": ["volley"], "end": "rack", "near": 70.0},
 		{"k": "glass", "moves": ["rise", "bank"], "end": "rack"},
-		{"k": "crop", "moves": ["rise", "lance", "riposte"], "end": "stuck", "near": 50.0},
+		{"k": "crop", "moves": ["rise", "lance", "riposte"], "end": "stuck", "near": 50.0, "reach": true},
 		{"k": "sabre", "moves": ["cut", "riposte", "salute"], "end": "stuck", "far": 135.0},
 		{"k": "shards", "moves": ["shards", "bank"], "end": "rack", "near": 60.0},
 	],
@@ -110,26 +111,40 @@ const SEQS := [
 		{"k": "volley", "moves": ["shards", "volley"], "end": "rack", "near": 60.0},
 		{"k": "glass", "moves": ["rise", "rise", "bank"], "end": "rack"},
 		{"k": "sabre", "moves": ["cut", "riposte", "lance", "salute"], "end": "stuck", "far": 135.0},
-		{"k": "light", "moves": ["lance", "prism"], "end": "stuck", "near": 50.0},
+		{"k": "light", "moves": ["lance", "prism"], "end": "stuck", "near": 50.0, "reach": true},
 	],
 ]
 
 const OPENS := {
-	"rack": {"t": 1.7, "spot": "front", "pose": "rack"},      # a new cell for Clear Day: the star is uncovered
-	"stuck": {"t": 2.0, "spot": "any", "pose": "stuck"},      # the bayonet is in the floor
-	"shatter": {"t": 2.8, "spot": "any", "pose": "stun"},     # shot while she fed the lens
+	"rack": {"t": 3.5, "spot": "front", "pose": "rack"},      # a new cell for Clear Day: the star is uncovered
+	"stuck": {"t": 4.0, "spot": "any", "pose": "stuck"},      # the bayonet is in the floor
+	"shatter": {"t": 4.6, "spot": "any", "pose": "stun"},     # shot while she fed the lens
+	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const GLOWS := {"pad_l": ["pad_l"], "pad_r": ["pad_r"], "stagger": ["torso"]}      # which of her parts each target is (duel.gd glows()); the mirrors and the lens glow by themselves
+const PADS := {"bank": [0.30, 9.0], "lance": [0.30, 9.0], "rise": [0.30, 9.0], "shards": [0.30, 9.0]}
+const TARGETS := [
+	[{"k": "pad_l", "hp": 0.05, "in": PADS, "open": ["rack", "stuck", "shatter"]}, {"k": "pad_r", "hp": 0.05, "in": PADS, "open": ["rack", "stuck", "shatter"]}],
+	[{"k": "pane_a", "hp": 0.05, "own": true, "world": true, "lure": true, "r": 24.0}, {"k": "pane_b", "hp": 0.05, "own": true, "world": true, "lure": true, "r": 24.0}],
+	[{"k": "lens", "hp": 0.09, "own": true, "world": true, "r": 34.0}],
+]
+const HOW := ["Her shots turn on the mirrors. Yours can break them, or keep a few for later", "Bullets won't break the two gold mirrors. Hers will: stand behind one while she aims", "Hide behind a mirror from the light in the floor, and shoot the lens"]
+const AGAIN := ["Back in line. From the beginning.", "You flinched. I saw it from here."]
 const SAY := ["Good. Stand in the light, please.", "I kept the badge. I kept everything."]
 const GLASS := Color(0.48, 0.86, 1.0)
 const WHITE := Color(0.86, 0.98, 1.0)
 const FAR := 720.0
 const RAIL_W := 8.0
-const RAIL_T := 0.82             # s the line lies there first
+const RAIL_T := 1.20             # s she aims, once she has picked her line
 const RAIL_DMG := 50.0
 const QUICK_T := 0.56
 const QUICK_DMG := 32.0
 const TURNS := [2, 1]            # mirrors a careful shot and a quick one take
 const PANE_HITS := 3             # shots a mirror turns before it goes
+const CAGE_HITS := 2             # ... a caged one. Her careful shot counts for two
+const PANE_HP := 260.0           # what it takes of yours
+const PANE_BURN := 2.6           # s of the lens's light a mirror stands
+const LENS_T := 6.0              # s the lens stays hot once it shuts
 const FAN := 7
 const SHARD_V := 430.0
 const SHARD_FAR := 210.0
@@ -148,6 +163,9 @@ var glass: Array = []            # shards: {p, a, x, far, st: out|stood|home, t,
 var prism := {}                  # {t, a, s, took, cd}
 var spikes: Array = []           # {p, t, a}
 var worn := {}                   # shots each mirror has turned
+var cages: Array = [{}, {}]      # the two only she can break (blocks)
+var hot := 0.0                   # s the lens still glows
+var tick_ := 0.0
 var heat := 0.0
 var centre := Vector2.ZERO
 
@@ -194,6 +212,11 @@ func halt():
 func reset():
 	super()
 	halt()
+	hot = 0.0
+	_uncage()
+	for bl in blocks:
+		bl.hp = PANE_HP
+		bl.burn = 0.0
 	shots = []
 	glass = []
 	spikes = []
@@ -204,7 +227,12 @@ func reset():
 func turned(n: int):
 	super(n)
 	glass = []
+	hot = 0.0
 	sound("marsh_break", 0.0)
+	_uncage()
+	_raise(4 if n == 1 else 2)
+	if n == 1:
+		_cage()
 	s.relight()
 
 func over():
@@ -232,6 +260,10 @@ func opening(k: String):
 func closed(k: String):
 	super(k)
 	heat = 0.0
+	if k == "stagger" and d.phase == 1:      # two more of them, out of the floor
+		_uncage()
+		_raise(4)
+		_cage()
 	if k == "stuck":
 		sound("marsh_ring", -4.0)
 		kick({"lean": -1.4, "z": 20.0})
@@ -242,12 +274,136 @@ func showing() -> String:
 func spots() -> Array:
 	return [] if o.is_empty() else [Body.on_chest(o, Vector3(3.4, 2.4, 9.0))]
 
+# the mirrors
+
+## At least n of them standing: the broken ones come up again, new.
+func _raise(n: int):
+	var up_ := blocks.filter(func(bl): return bl.up).size()
+	for bl in blocks:
+		if up_ >= n:
+			break
+		if bl.up or Rect2(bl.r).grow(12.0).has_point(s.player.p) or Rect2(bl.r).grow(14.0).has_point(d.at):
+			continue
+		bl.up = true
+		bl.t = 0.0
+		bl.hp = PANE_HP
+		bl.burn = 0.0
+		worn.erase(blocks.find(bl))
+		s.solids.append(bl.r)
+		dust(bl.p, 16.0, 8)
+		up_ += 1
+	sound("marsh_rise", -2.0)
+	d._ways()
+
+## Two of them get bars: near the lens, and turned so you can see the glass.
+func _cage():
+	var up_: Array = blocks.filter(func(bl): return bl.up)
+	up_.sort_custom(func(a, b): return (a.p as Vector2).distance_to(centre) < (b.p as Vector2).distance_to(centre))
+	var wide: Array = up_.filter(func(bl): return Rect2(bl.r).size.x > Rect2(bl.r).size.y)
+	up_ = wide + up_.filter(func(bl): return Rect2(bl.r).size.x < Rect2(bl.r).size.y)
+	cages = [up_[0] if up_.size() > 0 else {}, up_[1] if up_.size() > 1 else {}]
+	for bl in cages:
+		if not bl.is_empty():
+			bl.was = bl.get("was", bl.m)
+			bl.m = "vx_marsh_pane_2"
+			worn.erase(blocks.find(bl))
+
+func _uncage():
+	for bl in blocks:
+		bl.m = bl.get("was", bl.m)
+	cages = [{}, {}]
+
+func _caged(bl: Dictionary) -> int:
+	for i in range(2):
+		if not cages[i].is_empty() and is_same(cages[i], bl):
+			return i
+	return -1
+
+func bared(k: String) -> bool:
+	if k == "lens":
+		return float(prism.get("t", -1.0)) >= 0.0 or hot > 0.0
+	var bl: Dictionary = cages[int(k == "pane_b")]
+	return not bl.is_empty() and bl.up
+
+func spot_of(k: String) -> Vector3:
+	if k == "lens":
+		return Vector3(centre.x, centre.y, 4.0)
+	if k.begins_with("pane"):
+		var bl: Dictionary = cages[int(k == "pane_b")]
+		return Vector3(bl.p.x, bl.p.y, 24.0) if not bl.is_empty() else Vector3(centre.x, centre.y, 24.0)
+	if o.is_empty():
+		return super(k)
+	return o["sh_" + k.right(1)]
+
+func broke(k: String):
+	super(k)
+	sound("marsh_break", 0.0, 1.1)
+	if k.begins_with("pad"):
+		var w := spot_of(k)
+		for i in range(8):
+			bit("vx_marsh_shard", w, rnd(40.0, 110.0))
+	elif k == "lens":
+		prism = {}
+		hot = 0.0
+		for i in range(16):
+			bit("vx_marsh_shard", Vector3(centre.x, centre.y, 6.0), rnd(50.0, 140.0))
+
+func block_gold(bl: Dictionary) -> float:
+	return 0.48 + 0.12 * sin(float(s.t) * 6.0) if d.ph == "fight" and _caged(bl) >= 0 else 0.0
+
+## Your own gun on a mirror. The caged ones don't notice.
+func touched(b: Dictionary, np: Vector2) -> bool:
+	if b.get("nade", false):
+		return false
+	var bl := cover_on(b.p, np)
+	if bl.is_empty():
+		return false
+	s.sparks.append({"p": b.p, "t": 0.15, "col": WHITE})
+	_chip(bl, float(b.dmg))
+	return true
+
+func blown(p: Vector2, r: float, dmg: float):
+	for bl in blocks:
+		if bl.up and Rect2(bl.r).grow(r).has_point(p):
+			_chip(bl, dmg)
+
+func _chip(bl: Dictionary, dmg: float):
+	if _caged(bl) >= 0:
+		sound("foot_ricochet", -4.0)
+		return
+	bl.hp = float(bl.get("hp", PANE_HP)) - dmg
+	sound("marsh_chime", -9.0, 1.6)
+	if float(bl.hp) <= 0.0:
+		smash(bl, -2.0)
+
+## For the test player: behind a gold mirror while she takes aim, and behind
+## any of them while the lens is open.
+func post() -> Vector2:
+	var from_ := Vector2.INF
+	var of: Array = []
+	if float(prism.get("t", -1.0)) >= 0.0:
+		from_ = centre
+		of = blocks.filter(func(bl): return bl.up)
+	elif d.phase == 1 and d.mv in ["", "bank", "volley"]:
+		from_ = d.at
+		of = cages.filter(func(bl): return not bl.is_empty() and bl.up)
+	var best := Vector2.INF
+	for bl in of:
+		var p: Vector2 = (bl.p as Vector2) + ((bl.p as Vector2) - from_).normalized() * 34.0
+		if s.floor_at(p) and p.distance_to(s.player.p) < best.distance_to(s.player.p):
+			best = p
+	return best
+
+func dust_col() -> Color:
+	return Color(0.76, 0.86, 0.92)
+
 func took(dmg: float):
 	if prism.is_empty():
 		return
 	prism.took = float(prism.took) + dmg
 	if float(prism.took) > float(d.e.max_hp) * SHATTER:
 		prism = {}
+		hot = LENS_T
 		d.open_up("shatter")
 
 # ------------------------------------------------------------------ her blows
@@ -283,6 +439,7 @@ func event(n: String):
 			prism = {"t": 0.0, "a": d.to_you().angle() + PI / BEAMS, "s": 1.0 if rnd(0, 1) < 0.5 else -1.0, "took": 0.0, "cd": 0.0}
 		"shut":
 			prism = {}
+			hot = LENS_T
 
 ## The line a shot takes to `to` and on: [[from, angle, how far]]. It turns on a
 ## mirror; a wall ends it.
@@ -311,6 +468,10 @@ func path(p: Vector2, a: float, turns: int) -> Array:
 		a = Vector2(f.x, -f.y).angle() if Rect2(got.r).size.x > Rect2(got.r).size.y else Vector2(-f.x, f.y).angle()
 	return out
 
+## How far the light of the lens gets along a: a mirror stops it.
+func _beam(a: float) -> float:
+	return reach_of(centre, a, FAR)
+
 func _sight(to: Vector2, turns: int, w: float, T: float, dmg: float, k: String):
 	sound("marsh_sight", -4.0)
 	d.yaw = (to - d.at).angle()
@@ -333,9 +494,14 @@ func barred(x: Dictionary):
 	var pn: Dictionary = x.pane
 	if not pn.is_empty() and pn.up:
 		var k := blocks.find(pn)
-		worn[k] = int(worn.get(k, 0)) + 1
+		var cage := _caged(pn)
+		worn[k] = int(worn.get(k, 0)) + (2 if cage >= 0 and str(x.k) == "rail" else 1)
 		sound("marsh_chime", -5.0, 1.4)
-		if int(worn[k]) >= PANE_HITS:
+		if int(worn[k]) >= (CAGE_HITS if cage >= 0 else PANE_HITS):
+			if cage >= 0:
+				var a: Dictionary = d.aim_of(["pane_a", "pane_b"][cage])
+				if not a.is_empty():
+					d.snap(a)
 			worn.erase(k)
 			smash(pn, -2.0)
 
@@ -382,22 +548,43 @@ func tick(n: String, mt: float, dt: float) -> bool:
 func _turn(dt: float):
 	prism.t = float(prism.t) + dt
 	prism.cd = maxf(0.0, float(prism.cd) - dt)
-	var u := clampf(float(prism.t) / 3.6, 0.0, 1.0)
+	var u := clampf(float(prism.t) / 5.0, 0.0, 1.0)
 	prism.a = float(prism.a) + float(prism.s) * BEAM_W * (1.0 + 0.9 * u) * clampf(float(prism.t) / 0.5, 0.0, 1.0) * dt
-	if float(prism.t) < 0.45 or float(prism.cd) > 0.0:
+	if float(prism.t) < 0.6:
+		return
+	_scorch(dt)
+	if float(prism.cd) > 0.0:
 		return
 	for i in range(BEAMS):
 		var a: float = float(prism.a) + TAU * i / BEAMS
-		if line_hit(centre, a, reach_of(centre, a, FAR, true), 7.0, BEAM_DMG, 50.0):
+		if line_hit(centre, a, _beam(a), 7.0, BEAM_DMG, 50.0):
 			prism.cd = 0.55
 			return
+
+## What the beams do to the mirrors that stop them.
+func _scorch(dt: float):
+	tick_ -= dt
+	for i in range(BEAMS):
+		var bl := struck(centre, float(prism.a) + TAU * i / BEAMS, FAR)
+		if bl.is_empty():
+			continue
+		bl.burn = float(bl.get("burn", 0.0)) + dt
+		if tick_ <= 0.0:
+			sound("marsh_chime", -8.0, 1.8)
+			s.acts.chips(bl.p, ((bl.p as Vector2) - centre).normalized(), 2, 22.0, "vx_act_spark", 1.0)
+		if float(bl.burn) > PANE_BURN:
+			smash(bl, -2.0)
+	if tick_ <= 0.0:
+		tick_ = 0.16
 
 func due(p: Vector2) -> float:
 	var t := super(p)
 	if float(prism.get("t", 0.0)) > 0.3:
 		var y := p - centre
-		var w: float = BEAM_W * (1.0 + 0.9 * clampf(float(prism.t) / 3.6, 0.0, 1.0))
+		var w: float = BEAM_W * (1.0 + 0.9 * clampf(float(prism.t) / 5.0, 0.0, 1.0))
 		for i in range(BEAMS):
+			if _beam(y.angle()) < y.length() - 8.0:      # there is a mirror in between
+				break
 			var g := fposmod((y.angle() - float(prism.a) - TAU * i / BEAMS) * float(prism.s) + 0.06, TAU)
 			t = minf(t, maxf(0.0, g - 0.06 - 14.0 / maxf(20.0, y.length())) / w)
 	for x in glass:
@@ -412,6 +599,7 @@ func due(p: Vector2) -> float:
 func step(dt: float):
 	super(dt)
 	heat = maxf(0.0, heat - dt * 0.8)
+	hot = maxf(0.0, hot - dt)
 	for x in shots:
 		x.t = float(x.t) + dt
 	shots = shots.filter(func(x): return float(x.t) < 0.42)
@@ -461,6 +649,20 @@ func posed(dt: float):
 	elif d.mv == "lance":
 		trail.append([(o.ha_r as Vector3) + (o.hd as Vector3) * 26.0 * VOX, 0.16])
 
+## Which mirror she is looking at: along her line, one after the other.
+func _at_pane() -> Dictionary:
+	if not d.mv in ["bank", "volley"] or bars.is_empty():
+		return {}
+	var on: Array = bars.filter(func(x): return not (x.get("pane", {}) as Dictionary).is_empty())
+	if on.is_empty():
+		return {}
+	return on[mini(on.size() - 1, int(float(bars[0].t) / float(bars[0].T) * 1.25 * on.size()))]
+
+func shape(qq: Dictionary):
+	var x := _at_pane()
+	if d.mv == "bank" and not x.is_empty():
+		qq.look = clampf(angle_difference(d.yaw, ((x.pane.p as Vector2) - d.at).angle()), -1.2, 1.2)
+
 func parts() -> Array:
 	var hd: Vector3 = o.hd
 	var hr: Vector3 = o.ha_r
@@ -478,13 +680,24 @@ func draw_more(v):
 	var c: Color = v.energy(GLASS, -0.1)
 	var on: bool = not prism.is_empty()
 	if on or d.phase >= 2 and gone < 0.0:
-		v.put("vx_marsh_lens_1", centre, 0.0, 1.0, Color(0, 0, 0, 1), 0.2, -8999.0 + centre.y)
+		v.put("vx_marsh_lens_1", centre, 0.0, 1.0, v.gold(d.glow("lens") * 0.75), 0.2, -8999.0 + centre.y)
 		v.add_light(centre, 26.0, 190.0 if on else 120.0, GLASS, 2.2 if on else 0.9)
 	for f in [Vector2(-0.32, -0.18), Vector2(0.0, -0.22), Vector2(0.32, -0.18), Vector2(-0.32, 0.30), Vector2(0.0, 0.26), Vector2(0.32, 0.30)]:
 		v.add_light((d.box as Rect2).get_center() + (d.box as Rect2).size * (f as Vector2), 90.0, 240.0, Color(0.92, 0.96, 1.0) if d.phase == 0 or gone >= 0.0 else Color(0.56, 0.80, 1.0), [0.8, 0.6, 0.45][d.phase])
 	for bl in blocks:
 		if bl.up:
-			v.add_light((bl.p as Vector2) + Vector2(0, 14), 30.0, 60.0, GLASS, 0.6)
+			var cage: float = block_gold(bl)
+			v.add_light((bl.p as Vector2) + Vector2(0, 14), 30.0, 60.0, d.GOLD if cage > 0.0 else GLASS, 0.6 + cage)
+	var at_ := _at_pane()                   # a glint, where her line will turn
+	if not at_.is_empty():
+		var w: Vector2 = at_.pane.p
+		var u := fposmod(float(bars[0].t) / float(bars[0].T) * 1.25 * bars.size(), 1.0)
+		Energy.orb(v, w, 1.0 + 3.0 * sin(u * PI), v.energy(WHITE, 0.2), tt, 32.0, w.y + 20.0)
+		v.add_light(w, 32.0, 90.0, WHITE, 2.6 * sin(u * PI))
+	for m in marks:                         # the tips of it, on their way up
+		var u := float(m.t) / float(m.T)
+		if u > 0.35:
+			v.put_limb("vx_marsh_spike", Vector3(m.p.x, m.p.y, -38.0 + 8.0 * u), Basis(Vector3(0, 0, 1), float((m.p as Vector2).x)), Vector3.ZERO, 1.0, 0.0, (m.p as Vector2).y, 0.0)
 	for x in spikes:
 		var u: float = x.t
 		var up := (clampf(u / 0.08, 0.0, 1.0) if u < 0.8 else 1.0 - (u - 0.8) / 0.5)
@@ -503,11 +716,11 @@ func draw_more(v):
 		for i in range(4):
 			v.add_light((x.a as Vector2).lerp(x.b, (i + 0.5) / 4.0), 26.0, 90.0, WHITE, 2.4 * (1.0 - u))
 	if on:
-		var w := clampf(float(prism.t) / 0.45, 0.0, 1.0)
+		var w := clampf((float(prism.t) - 0.35) / 0.3, 0.0, 1.0)      # a thread of light first
 		for i in range(BEAMS):
 			var a: float = float(prism.a) + TAU * i / BEAMS
-			var e_ := centre + Vector2.from_angle(a) * reach_of(centre, a, FAR, true)
-			Energy.beam(v, centre + Vector2.from_angle(a) * 20.0, e_, c, tt + i, (1.5 + 5.0 * w) + sin(tt * 40.0) * 0.6, 14.0, "beam", maxf(centre.y, e_.y) + 2.0)
+			var e_ := centre + Vector2.from_angle(a) * _beam(a)
+			Energy.beam(v, centre + Vector2.from_angle(a) * 20.0, e_, c, tt + i, (0.7 + 5.8 * w) + sin(tt * 40.0) * 0.6 * w, 14.0, "beam", maxf(centre.y, e_.y) + 2.0)
 			for j in range(3):
 				v.add_light(centre.lerp(e_, (j + 0.6) / 3.2), 20.0, 80.0, GLASS, 1.6 * w)
 	if o.is_empty():
@@ -520,10 +733,3 @@ func draw_more(v):
 		var k := clampf(float(bars[0].t) / float(bars[0].T), 0.0, 1.0)
 		Energy.orb(v, Vector2(m.x, m.y), 1.0 + 4.0 * k * k, c, tt, m.z, d.at.y + 6.0)
 		v.add_light(Vector2(m.x, m.y), m.z, 20.0 + 50.0 * k, GLASS, 2.0 * k)
-
-func draw_marks(ci: CanvasItem, _tan_v: float):
-	if d.mv == "prism" and prism.is_empty() and d.mt < 0.94 or not prism.is_empty() and float(prism.t) < 0.45:
-		var a0: float = float(prism.a) if not prism.is_empty() else (s.player.p - centre).angle() + PI / BEAMS
-		for i in range(BEAMS):
-			var a := a0 + TAU * i / BEAMS
-			lane(ci, centre, a, reach_of(centre, a, FAR, true), 8.0, clampf(d.mt / 1.3, 0.0, 1.0))

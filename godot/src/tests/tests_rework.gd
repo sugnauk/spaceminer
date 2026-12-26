@@ -6764,7 +6764,7 @@ func test_audio_mix():
 	for f in DirAccess.get_files_at("res://assets/sfx/real"):
 		if f.ends_with(".ogg"):
 			real += FileAccess.get_file_as_bytes("res://assets/sfx/real/" + f).size()
-	ok(real > 0 and real < 7500000, "engines, guns, abilities and moving parts stay under 7.5 MB (%d KB)" % (real / 1024))
+	ok(real > 0 and real < 9500000, "engines, guns, abilities, bosses and moving parts stay under 9.5 MB (%d KB)" % (real / 1024))
 	# v0.80 score: long composed tracks, themes by place, a web budget
 	var mus := 0
 	var long_ok := true

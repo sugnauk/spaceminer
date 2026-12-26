@@ -1,12 +1,13 @@
 extends "res://src/onfoot/duels/fighter.gd"
 ## Orrin Vale (onfoot/duel.gd): polite, quick, and seldom where you are looking.
 ## A cane with a blade in it, a pistol that makes no sound, coins that count
-## down, and doubles of himself. A double has no weight: it flickers, and only
-## the real one stands in gold light. In the end he calls in favours: other
-## people's guns, through the walls.
+## down, and doubles of himself. Find the real one: at first only he has a
+## shadow, then only his coins explode, then only he bows before he strikes.
+## Shoot a double and it goes up in smoke and throws you a coin. In the end he
+## calls in favours: other people's guns, through the walls.
 ## Models: art/voxel/pipeline/boss_vale.py.
 
-const HP := 4800.0
+const HP := 8200.0
 const HARD := 1.25
 const WIDE := 12.0
 const BODY := 9.0
@@ -52,61 +53,62 @@ const POSES := {
 }
 
 const MOVES := {
-	# quick: the cane leaves the floor, and it was never a cane
-	"fold": {"t": 0.95, "link": 0.62, "cue": "vale_draw", "track": 0.32, "rate": 6.5, "go": [0.26, 0.48, 78.0],
-		"keys": [[0.24, "fold_back", "out"], [0.38, "fold_back", ""], [0.48, "fold_hit", "in"], [0.57, "fold_thru", "out"], [0.70, "fold_thru", ""], [0.95, "stalk", ""]],
-		"hits": [{"at": 0.42, "to": 0.53, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 38.0, "push": 60.0}], "do": [[0.39, "whoosh"]]},
-	"tip": {"t": 0.95, "link": 0.62, "cue": "vale_draw", "track": 0.30, "rate": 6.5, "go": [0.24, 0.46, 78.0],
-		"keys": [[0.22, "tip_back", "out"], [0.36, "tip_back", ""], [0.46, "tip_hit", "in"], [0.55, "tip_thru", "out"], [0.68, "tip_thru", ""], [0.95, "stalk", ""]],
-		"hits": [{"at": 0.40, "to": 0.51, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 38.0, "push": 60.0}], "do": [[0.37, "whoosh"]]},
+	# quick: the cane goes back behind his shoulder, and it was never a cane
+	"fold": {"t": 1.30, "link": 0.95, "cue": "vale_draw", "track": 0.54, "rate": 6.0, "go": [0.62, 0.86, 78.0],
+		"keys": [[0.34, "fold_back", "out"], [0.76, "fold_back", ""], [0.86, "fold_hit", "in"], [0.95, "fold_thru", "out"], [1.08, "fold_thru", ""], [1.30, "stalk", ""]],
+		"hits": [{"at": 0.80, "to": 0.91, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 38.0, "push": 60.0}], "do": [[0.77, "whoosh"]]},
+	"tip": {"t": 1.30, "link": 0.95, "cue": "vale_draw", "track": 0.54, "rate": 6.0, "go": [0.62, 0.86, 78.0],
+		"keys": [[0.34, "tip_back", "out"], [0.76, "tip_back", ""], [0.86, "tip_hit", "in"], [0.95, "tip_thru", "out"], [1.08, "tip_thru", ""], [1.30, "stalk", ""]],
+		"hits": [{"at": 0.80, "to": 0.91, "k": "arc", "r": 62.0, "a": [-1.2, 1.2], "dmg": 38.0, "push": 60.0}], "do": [[0.77, "whoosh"]]},
 	# steady: one foot back, the point on you, and he is across the room
-	"point": {"t": 1.25, "link": 0.98, "cue": "vale_heel", "track": 0.56, "rate": 5.5, "go": [0.62, 0.76, 150.0],
-		"keys": [[0.30, "point_back", "out"], [0.63, "point_back", ""], [0.72, "point_hit", "in"], [0.96, "point_hit", ""], [1.25, "stalk", ""]],
-		"hits": [{"at": 0.66, "to": 0.80, "k": "arc", "r": 70.0, "a": [-0.32, 0.32], "dmg": 46.0, "push": 90.0}], "do": [[0.62, "whoosh"]]},
+	"point": {"t": 1.45, "link": 1.15, "cue": "vale_heel", "track": 0.64, "rate": 5.0, "go": [0.88, 1.02, 150.0],
+		"keys": [[0.34, "point_back", "out"], [0.88, "point_back", ""], [0.98, "point_hit", "in"], [1.20, "point_hit", ""], [1.45, "stalk", ""]],
+		"hits": [{"at": 0.92, "to": 1.06, "k": "arc", "r": 70.0, "a": [-0.32, 0.32], "dmg": 46.0, "push": 90.0}], "do": [[0.88, "whoosh"]]},
 	# held: up it goes, and he lets you think about it
-	"close": {"t": 1.55, "cue": "vale_tut", "track": 1.06, "rate": 3.4, "go": [1.02, 1.22, 100.0],
-		"keys": [[0.32, "close_up", "out"], [1.12, "close_top", ""], [1.22, "close_hit", "in"], [1.55, "stuck", ""]],
-		"hits": [{"at": 1.18, "to": 1.28, "k": "disc", "d": 46.0, "r": 34.0, "dmg": 60.0, "push": 100.0}], "do": [[1.10, "whoosh"], [1.21, "struck"]]},
-	# three shots you never hear. The third waits for you
-	"hush": {"t": 1.95, "link": 1.70, "cue": "vale_cock", "track": 0.0,
-		"keys": [[0.26, "hush", "out"], [0.56, "hush", ""], [0.61, "hush_kick", "out"], [0.74, "hush", ""], [0.90, "hush", ""], [0.95, "hush_kick", "out"], [1.12, "hush", ""], [1.52, "hush", ""], [1.57, "hush_kick", "out"], [1.95, "stalk", ""]],
-		"hits": [], "do": [[0.14, "aim"], [0.48, "aim"], [1.08, "aim"]]},
+	"close": {"t": 1.90, "held": 1.48, "cue": "vale_tut", "track": 1.20, "rate": 3.4, "go": [1.32, 1.52, 100.0],
+		"keys": [[0.36, "close_up", "out"], [1.42, "close_top", ""], [1.52, "close_hit", "in"], [1.90, "stuck", ""]],
+		"hits": [{"at": 1.48, "to": 1.58, "k": "disc", "d": 46.0, "r": 34.0, "dmg": 60.0, "push": 100.0}], "do": [[1.40, "whoosh"], [1.51, "struck"]]},
+	# three shots you never hear. The muzzle fills with light, and then he stops
+	# following you. The third waits
+	"hush": {"t": 2.55, "link": 2.35, "cue": "vale_cock", "track": 0.0,
+		"keys": [[0.30, "hush", "out"], [0.84, "hush", ""], [0.89, "hush_kick", "out"], [1.04, "hush", ""], [1.44, "hush", ""], [1.49, "hush_kick", "out"], [1.66, "hush", ""], [2.16, "hush", ""], [2.21, "hush_kick", "out"], [2.55, "stalk", ""]],
+		"hits": [], "do": [[0.42, "aim"], [1.02, "aim"], [1.74, "aim"]]},
 	# a ring of coins round you, called in one at a time, and the last one where you stood
 	"tender": {"t": 1.30, "link": 1.0, "cue": "vale_coin", "track": 0.40, "rate": 4.0,
 		"keys": [[0.24, "toss_low", ""], [0.42, "toss_up", "out"], [0.80, "toss_up", ""], [1.30, "stalk", ""]],
 		"hits": [], "do": [[0.34, "coins"]]},
-	# a bow, some smoke, and a voice behind you
-	"gone": {"t": 1.90, "link": 1.62, "cue": "vale_smoke", "track": 1.20, "rate": 9.0,
-		"keys": [[0.26, "bow", ""], [0.78, "bow", ""], [0.92, "point_back", "out"], [1.30, "point_back", ""], [1.39, "point_hit", "in"], [1.60, "point_hit", ""], [1.90, "stalk", ""]],
-		"hits": [{"at": 1.33, "to": 1.46, "k": "arc", "r": 74.0, "a": [-0.75, 0.75], "dmg": 48.0, "push": 90.0, "hide": true}], "do": [[0.28, "gone"], [0.80, "here"], [1.31, "whoosh"]]},
-	# three of him round you, each with the pistol up. Two aren't there
-	"split": {"t": 4.10, "cue": "vale_laugh", "track": 0.2, "rate": 3.0,
-		"keys": [[0.26, "show", "out"], [0.70, "hush", ""], [3.70, "hush", ""], [4.10, "winded", ""]],
-		"hits": [], "do": [[0.44, "split"], [3.62, "whole"]]},
-	# last phase: he snaps his fingers, and somebody outside owes him
-	"favours": {"t": 3.50, "link": 3.20, "cue": "vale_snap", "track": 0.4, "rate": 3.0,
-		"keys": [[0.24, "snap", "out"], [0.70, "snap", ""], [0.95, "rest", ""], [1.10, "snap", "out"], [1.60, "rest", ""], [1.95, "snap", "out"], [3.0, "rest", ""], [3.50, "stalk", ""]],
-		"hits": [], "do": [[0.30, "guns"], [1.15, "guns"], [2.00, "guns"]]},
+	# a bow, some smoke, his shadow on the floor where he is going, and he is in it
+	"gone": {"t": 2.20, "link": 1.80, "cue": "vale_smoke", "track": 1.36, "rate": 8.0,
+		"keys": [[0.26, "bow", ""], [1.08, "bow", ""], [1.20, "point_back", "out"], [1.56, "point_back", ""], [1.66, "point_hit", "in"], [1.88, "point_hit", ""], [2.20, "stalk", ""]],
+		"hits": [{"at": 1.61, "to": 1.74, "k": "arc", "r": 74.0, "a": [-0.75, 0.75], "dmg": 48.0, "push": 90.0}], "do": [[0.28, "gone"], [0.46, "where"], [1.08, "here"], [1.57, "whoosh"]]},
+	# three of him round you, and two aren't there
+	"split": {"t": 6.80, "cue": "vale_laugh", "track": 0.2, "rate": 3.0,
+		"keys": [[0.26, "show", "out"], [0.80, "rest", ""], [6.40, "rest", ""], [6.80, "winded", ""]],
+		"hits": [], "do": [[0.44, "split"], [6.40, "whole"]]},
+	# last stage: he snaps his fingers, and somebody outside owes him
+	"favours": {"t": 4.10, "link": 3.80, "cue": "vale_snap", "track": 0.4, "rate": 3.0,
+		"keys": [[0.24, "snap", "out"], [0.70, "snap", ""], [0.95, "rest", ""], [1.40, "snap", "out"], [1.90, "rest", ""], [2.55, "snap", "out"], [3.4, "rest", ""], [4.10, "stalk", ""]],
+		"hits": [], "do": [[0.30, "guns"], [1.45, "guns"], [2.60, "guns"]]},
 }
 
 const SEQS := [
 	[
 		{"k": "cane", "moves": ["fold", "tip"], "end": "winded", "far": 135.0},
 		{"k": "feint", "moves": ["fold", "close"], "end": "stuck", "far": 135.0},
-		{"k": "point", "moves": ["point"], "end": "winded", "near": 55.0, "far": 230.0},
-		{"k": "hush", "moves": ["hush"], "end": "winded", "near": 90.0},
+		{"k": "hush", "moves": ["hush", "point"], "end": "winded", "near": 70.0, "reach": true},
 		{"k": "tender", "moves": ["tender", "point"], "end": "stuck", "near": 60.0},
+		{"k": "split", "moves": ["split"], "end": "winded"},
 	],
 	[
 		{"k": "gone", "moves": ["gone", "tip"], "end": "winded"},
-		{"k": "back", "moves": ["gone", "gone", "close"], "end": "stuck"},
+		{"k": "back", "moves": ["gone", "gone", "close"], "end": "stuck", "reach": true},
 		{"k": "split", "moves": ["split"], "end": "winded"},
 		{"k": "cane", "moves": ["fold", "tip", "point"], "end": "winded", "far": 135.0},
 		{"k": "tender", "moves": ["tender", "hush"], "end": "stuck", "near": 60.0},
 	],
 	[
 		{"k": "favours", "moves": ["favours"], "end": "winded"},
-		{"k": "owed", "moves": ["favours", "gone"], "end": "stuck"},
+		{"k": "owed", "moves": ["favours", "gone"], "end": "stuck", "reach": true},
 		{"k": "split", "moves": ["tender", "split"], "end": "winded"},
 		{"k": "back", "moves": ["gone", "fold", "tip", "close"], "end": "stuck"},
 		{"k": "cane", "moves": ["fold", "tip", "gone", "close"], "end": "stuck", "far": 135.0},
@@ -114,16 +116,25 @@ const SEQS := [
 ]
 
 const OPENS := {
-	"winded": {"t": 1.6, "spot": "front", "pose": "winded"},   # both hands on the cane, his waistcoat undone
-	"stuck": {"t": 2.1, "spot": "any", "pose": "stuck"},       # the blade is in the floorboards
-	"caught": {"t": 2.7, "spot": "any", "pose": "stun"},       # you picked the right one
+	"winded": {"t": 3.5, "spot": "front", "pose": "winded"},   # both hands on the cane, his waistcoat undone
+	"stuck": {"t": 4.0, "spot": "any", "pose": "stuck"},       # the blade is in the floorboards
+	"caught": {"t": 4.4, "spot": "any", "pose": "stun"},       # you picked the right one
+	"stagger": {"t": 5.0, "spot": "any", "pose": "stun"},
 }
+const GLOWS := {"hand": ["gun", "fore_l", "fist_l"], "cane": ["cane", "fist_r"], "coin": ["dropped"], "stagger": ["torso"]}      # which of his parts each target is (duel.gd glows())
+const TARGETS := [
+	[{"k": "hand", "hp": 0.09, "in": {"hush": [0.30, 9.0], "tender": [0.24, 9.0]}, "open": ["winded", "stuck", "caught"]}],
+	[{"k": "coin", "hp": 0.08, "own": true, "world": true, "r": 20.0}],
+	[{"k": "cane", "hp": 0.09, "own": true}],
+]
+const HOW := ["Three of him, but only one shadow. Shoot the one that casts it", "All three throw coins. Only the real one's explode", "Only the real one bows before he strikes"]
+const AGAIN := ["Oh, you came back. I do like a regular.", "Shall we say the usual? You lose, I pour."]
 const SAY := ["Let me introduce my associates.", "I didn't want to call this in."]
 const VIOLET := Color(0.70, 0.45, 1.0)
 const GOLD := Color(1.0, 0.76, 0.32)
 const FAR := 620.0
 const SHOT_W := 6.0
-const SHOT_T := 0.42             # s from the line on the floor to the shot
+const SHOT_T := 0.44             # s the light grows in the muzzle before the shot
 const SHOT_DMG := 30.0
 const COIN_R := 29.0
 const COIN_DMG := 34.0
@@ -131,16 +142,21 @@ const COIN_RING := 60.0          # how far round you they fall: the middle is sa
 const RING_N := 6
 const GUN_W := 11.0
 const GUN_GAP := 74.0
-const GUN_T := 0.95
+const GUN_T := 1.10
 const GUN_DMG := 36.0
 const ROUND_R := 124.0           # how far off his doubles stand
-const CAUGHT := 0.035            # of his health, into the real one
+const CAUGHT := 0.03             # of his health, into the real one
+const ROUND := [1.75, 1.75, 1.85]      # s from one thing the three of them do to the next, a stage
+const SHADE := Vector2(0.80, 0.60)     # which way the lamps throw his shadow
 
 var shots: Array = []            # {a, b, t, w}
-var twins: Array = []            # {p, yaw, real}: him three times; `real` is him
+var twins: Array = []            # {p, yaw, real, a, b}: him three times; `real` is him; a, b: a lunge
+var where := Vector2.INF         # where he is about to step out of his smoke
+var dropped := Vector2.INF       # a coin of his on the floor, while he has his breath back
 var took_ := 0.0
 var split_t := 0.0
-var turn_ := 0                   # whose shot it is
+var turn_ := 0                   # how often he has snapped his fingers
+var round_ := -1                 # which of their rounds the three are in
 var hid := false
 var lamps: Array = []
 var desk := Vector2.ZERO
@@ -193,6 +209,8 @@ func halt():
 	super()
 	twins = []
 	hid = false
+	where = Vector2.INF
+	dropped = Vector2.INF
 
 func reset():
 	super()
@@ -225,6 +243,9 @@ func _note(c: Vector2):
 
 func opening(k: String):
 	super(k)
+	if d.phase == 1 and k != "stagger":
+		dropped = clear(d.at + fwd() * 22.0 + fwd().orthogonal() * 26.0)
+		sound("vale_coin", -4.0)
 	if k == "caught":
 		sound("vale_hurt", 0.0, 1.15)
 		kick({"lean": -2.2, "side": 1.6, "z": 16.0})
@@ -235,6 +256,7 @@ func opening(k: String):
 
 func closed(k: String):
 	super(k)
+	dropped = Vector2.INF
 	if k == "stuck":
 		sound("vale_draw", -4.0)
 		kick({"lean": -1.4, "z": 20.0})
@@ -257,12 +279,86 @@ func took(dmg: float):
 		return
 	took_ += dmg
 	if took_ > float(d.e.max_hp) * CAUGHT:
-		for x in twins:
-			if not x.real:
-				_wisp(x.p)
-		twins = []
+		_whole()
+		marks = []
 		bars = []
 		d.open_up("caught")
+
+# targets: his pistol hand, the coin that is his, the cane
+
+func aim_coin() -> Dictionary:
+	var best := {}
+	for m in marks:
+		if str(m.k) == "coin" and (best.is_empty() or float(m.T) - float(m.t) > float(best.T) - float(best.t)):
+			best = m                       # the one that goes last
+	return best
+
+func bared(k: String) -> bool:
+	if hid:
+		return false
+	if k == "coin":
+		return dropped != Vector2.INF or not aim_coin().is_empty()
+	return d.mv == "split" and _bowed() > 0.4 or str(d.opened.get("k", "")) in ["winded", "stuck", "caught"] or d.mv == "close"
+
+func spot_of(k: String) -> Vector3:
+	if k == "coin":
+		var m := aim_coin()
+		if dropped != Vector2.INF or m.is_empty():
+			return Vector3(dropped.x, dropped.y, 6.0) if dropped != Vector2.INF else Vector3(d.at.x, d.at.y, 20.0)
+		return _coin_at(m)
+	if o.is_empty():
+		return super(k)
+	return o.ha_l if k == "hand" else o.ha_r
+
+func broke(k: String):
+	super(k)
+	if k == "hand":
+		sound("vale_hurt", -2.0, 1.1)
+	elif k == "coin":
+		marks = marks.filter(func(m): return str(m.k) != "coin")
+		dropped = Vector2.INF
+	else:
+		sound("vale_hurt", -2.0, 0.9)
+	_whole()
+
+## The doubles are gone and there is one of him.
+func _whole():
+	for x in twins:
+		if not x.real:
+			_wisp(x.p)
+	twins = []
+
+func decoys() -> Array:
+	return twins.map(func(x): return {"p": x.p}) if not hid else []
+
+## You shot a double: smoke, and the coin it was holding.
+func touched(b: Dictionary, np: Vector2) -> bool:
+	for x in twins:
+		if x.real or (Geometry2D.get_closest_point_to_segment(x.p, b.p, np) as Vector2).distance_to(x.p) > WIDE:
+			continue
+		_pop(x)
+		return true
+	return false
+
+func blown(p: Vector2, r: float, _dmg: float):
+	for x in twins.duplicate():
+		if not x.real and (x.p as Vector2).distance_to(p) < r + WIDE:
+			_pop(x)
+
+func _pop(x: Dictionary):
+	twins.erase(x)
+	_puff(x.p)
+	sound("vale_laugh", -6.0, 1.25)
+	_coin(x.p, lead(0.35), 1.10)
+
+func _coin(from_: Vector2, to: Vector2, T: float, real := true):
+	mark(to, COIN_R, T, COIN_DMG if real else 0.0, "coin" if real else "smoke", 60.0)
+	marks[-1].from = from_
+
+func _coin_at(m: Dictionary) -> Vector3:
+	var u := clampf(float(m.t) / 0.7, 0.0, 1.0)
+	var p: Vector2 = (m.get("from", m.p) as Vector2).lerp(m.p, u)
+	return Vector3(p.x, p.y, 2.0 + 50.0 * sin(u * PI))
 
 func event(n: String):
 	match n:
@@ -280,11 +376,15 @@ func event(n: String):
 		"gone":
 			hid = true
 			_puff(d.at)
+		"where":
+			var a: float = d.to_you().angle() + rnd(-0.6, 0.6)
+			var at: Vector2 = lead(0.25) + Vector2.from_angle(a) * 74.0
+			where = s.clear_spot(at.clamp(d.box.position + Vector2(20, 26), d.box.end - Vector2(20, 16)))
+			sound("vale_tut", -7.0, 1.0)
 		"here":
-			var y: Vector2 = d.to_you()
-			var a := y.angle() + rnd(-0.6, 0.6)
-			var at: Vector2 = lead(0.15) + Vector2.from_angle(a) * 74.0
-			d.at = s.clear_spot(at.clamp(d.box.position + Vector2(20, 26), d.box.end - Vector2(20, 16)))
+			if where != Vector2.INF:
+				d.at = where
+			where = Vector2.INF
 			d.yaw = d.to_you().angle()
 			hid = false
 			feet = []
@@ -293,10 +393,7 @@ func event(n: String):
 		"split":
 			_split()
 		"whole":
-			for x in twins:
-				if not x.real:
-					_wisp(x.p)
-			twins = []
+			_whole()
 			sound("vale_smoke", -5.0, 1.3)
 		"guns":
 			_guns()
@@ -330,10 +427,13 @@ func _coins():
 	for i in range(RING_N + 1):
 		var p := c + (Vector2.from_angle(a0 + sd * TAU * i / RING_N) * COIN_RING if i < RING_N else Vector2.ZERO)
 		if (d.box as Rect2).grow(-8.0).has_point(p):
-			mark(p, COIN_R, 0.95 + 0.13 * i + (0.16 if i == RING_N else 0.0), COIN_DMG, "coin", 60.0)
-			marks[-1].from = d.at + fwd() * 14.0
+			_coin(d.at + fwd() * 14.0, p, 0.95 + 0.13 * i + (0.16 if i == RING_N else 0.0))
 
 func landed_on(m: Dictionary):
+	if str(m.k) == "smoke":          # a double's: nothing in it
+		_wisp(m.p)
+		sound("vale_smoke", -9.0, 1.5)
+		return
 	sound("vale_burst", -5.0)
 	s.shake = maxf(s.shake, 0.3)
 	dust(m.p, 12.0, 6, false)
@@ -344,28 +444,115 @@ func landed_on(m: Dictionary):
 ## Three of him, round you, and which one is him is luck.
 func _split():
 	_puff(d.at)
-	var c: Vector2 = s.player.p
-	var a0: float = rnd(0.0, TAU)
-	var who: int = d.rng.randi() % 3
-	twins = []
 	took_ = 0.0
 	split_t = 0.0
-	turn_ = 0
-	for i in range(3):
+	round_ = -1
+	_deal(3)
+
+func _deal(n: int):
+	var c: Vector2 = s.player.p
+	var a0: float = rnd(0.0, TAU)
+	var who: int = d.rng.randi() % n
+	twins = []
+	for i in range(n):
 		var p := c
 		for off_ in [0.0, 0.5, -0.5, 1.0, -1.0]:        # wherever there is floor to stand on
-			p = c + Vector2.from_angle(a0 + TAU * i / 3.0 + off_) * ROUND_R
+			p = c + Vector2.from_angle(a0 + TAU * i / n + off_) * ROUND_R
 			if (d.box as Rect2).grow(-20.0).has_point(p) and not s.blocked(p, 10.0):
 				break
 		p = s.clear_spot(p.clamp(d.box.position + Vector2(20, 26), d.box.end - Vector2(20, 16)))
-		twins.append({"p": p, "yaw": (c - p).angle(), "real": i == who})
+		twins.append({"p": p, "yaw": (c - p).angle(), "real": i == who, "a": p, "b": p})
 		if i == who:
 			d.at = p
 			d.yaw = twins[-1].yaw
 			feet = []
-		_wisp(p)
+		for k in range(3):                 # a breath of it: you have to see what they do
+			s.acts.smoke(p + Vector2.from_angle(TAU * k / 3.0) * 12.0, 3.0, 0.7, true)
 
-const VOLLEY := [0.30, 0.86, 1.30, 2.14]      # when the lines come: one, one, one, and all of them
+## s into the round the three of them are in.
+func _in_round() -> float:
+	return split_t - 0.45 - float(ROUND[d.phase]) * maxi(0, round_)
+
+## How far down he is, 0..1: only ever him.
+func _bowed() -> float:
+	if d.mv != "split" or d.phase != 2 or twins.is_empty() or round_ < 0:
+		return 0.0
+	var t := _in_round()
+	return clampf(t / 0.25, 0.0, 1.0) * clampf((0.86 - t) / 0.14, 0.0, 1.0)
+
+## Each round they all do the same thing, and only his is meant.
+func _round(dt: float):
+	var was := _in_round()
+	split_t += dt
+	var gap: float = ROUND[d.phase]
+	var n := int(floor((split_t - 0.45) / gap)) if split_t >= 0.45 else -1
+	if n != round_ and split_t < 5.6:
+		round_ = n
+		was = -1.0
+		if d.phase == 2 and n > 0:         # new places, or you'd only have to look once
+			_deal(twins.size())
+	var t := _in_round()
+	if round_ < 0:
+		return
+	match int(d.phase):
+		0:                                 # the pistols: one, another, and then all of them
+			var i := 0
+			for x in twins:
+				var at := 0.35 + (0.32 * i if round_ < 2 else 0.0)
+				if was < at and t >= at:
+					_aim(x.p, (s.player.p - (x.p as Vector2)).angle(), 0.80)
+				i += 1
+		1:                                 # a coin each
+			if was < 0.40 and t >= 0.40:
+				sound("vale_coin", -1.0)
+				var i := 0
+				for x in twins:
+					_coin(x.p, lead(0.3) + Vector2.from_angle(float(x.yaw) + PI) * 16.0 * minf(1.0, i), 1.15, x.real)
+					i += 1
+		2:                                 # the blade
+			for x in twins:
+				if was < 0.78 and t >= 0.78:
+					x.a = x.p
+					var to: Vector2 = s.player.p - (x.p as Vector2)
+					x.yaw = to.angle()
+					x.b = clear((x.p as Vector2) + to.normalized() * maxf(0.0, to.length() - NEAR_))
+					if x.real:
+						sound("vale_swish", 0.0)
+						bar(x.p, float(x.yaw), to.length() + 14.0, 15.0, 0.20, 46.0, "lunge", 90.0)
+				if t >= 0.86 and t < 1.12:
+					x.p = (x.a as Vector2).lerp(x.b, clampf((t - 0.86) / 0.22, 0.0, 1.0))
+				if x.real:
+					d.at = x.p
+				elif was < 1.10 and t >= 1.10:
+					_wisp(x.p)
+	for x in twins:
+		var still: bool = bars.any(func(b): return (b.p as Vector2) == (x.p as Vector2)) or d.phase == 2 and t >= 0.70
+		if not still:
+			x.yaw = rotate_toward(float(x.yaw), (s.player.p - (x.p as Vector2)).angle(), 5.0 * dt)
+		if x.real:
+			d.yaw = x.yaw
+
+const NEAR_ := 30.0
+
+## The pose the three share, and what only he does over it.
+func shape(qq: Dictionary):
+	if d.mv == "split" and not twins.is_empty():
+		_act_out(qq, true)
+
+func _act_out(qq: Dictionary, real: bool):
+	var t := _in_round() if round_ >= 0 else 0.0
+	var to := qq
+	match int(d.phase):
+		0:
+			to = _named("hush")
+		1:
+			to = Body.mix(_named("toss_low"), _named("toss_up"), clampf((t - 0.30) / 0.14, 0.0, 1.0))
+		2:
+			if t < 0.80:
+				to = Body.mix(_named("point_back"), _named("bow"), _bowed() if real else 0.0)
+			else:
+				to = Body.mix(_named("point_back"), _named("point_hit"), clampf((t - 0.80) / 0.10, 0.0, 1.0))
+	qq.merge(Body.mix(qq, to, clampf(split_t / 0.3, 0.0, 1.0)), true)
 
 func _guns():
 	sound("vale_guns", -10.0, 1.5)
@@ -393,18 +580,7 @@ func tick(n: String, mt: float, dt: float) -> bool:
 		if not hold_:
 			d.turn_to(d.to_you().angle(), 6.0, dt)
 	elif n == "split" and not twins.is_empty():
-		var was := split_t
-		split_t += dt
-		for i in range(VOLLEY.size()):
-			if was < float(VOLLEY[i]) and split_t >= float(VOLLEY[i]):
-				for k in range(3):
-					if i == k or i == 3:
-						_aim(twins[k].p, (s.player.p - (twins[k].p as Vector2)).angle(), 0.55 if i < 3 else 0.75)
-		for x in twins:
-			if not bars.any(func(b): return (b.p as Vector2) == (x.p as Vector2)):
-				x.yaw = rotate_toward(float(x.yaw), (s.player.p - (x.p as Vector2)).angle(), 5.0 * dt)
-			if x.real:
-				d.yaw = x.yaw
+		_round(dt)
 	return false
 
 func work(dt: float):
@@ -431,6 +607,8 @@ func step(dt: float):
 		bits = bits.slice(-50)
 
 func posed(dt: float):
+	if where != Vector2.INF and fmod(float(s.t), 0.12) < dt:
+		s.acts.smoke(where + Vector2.from_angle(rnd(0.0, TAU)) * 10.0, 3.0, 0.7, true)
 	if d.mv in ["fold", "tip", "point", "close", "gone"] and dt > 0.0 and not hid and d.mt > 0.3:
 		trail.append([(o.ha_r as Vector3) + (o.hd as Vector3) * TIP * VOX, 0.16])
 
@@ -452,11 +630,27 @@ func draw_more(v):
 		v.add_light((d.box as Rect2).get_center() + (d.box as Rect2).size * (f as Vector2), 90.0, 230.0, Color(1.0, 0.88, 0.74) if d.phase == 0 or gone >= 0.0 else Color(0.80, 0.70, 1.0), [0.85, 0.65, 0.55][d.phase])
 	var c: Color = v.energy(VIOLET, -0.1)
 	for m in marks:
-		var u := clampf(float(m.t) / 0.45, 0.0, 1.0)
-		var p: Vector2 = (m.get("from", m.p) as Vector2).lerp(m.p, u)
-		v.put_limb("vx_vale_coin", Vector3(p.x, p.y, 2.0 + 50.0 * sin(u * PI)), Basis(Vector3(0, 1, 0), (1.0 - u) * 9.0), Vector3(0, 0, 1), 1.0, 0.0, p.y, 0.0)
+		var u := clampf(float(m.t) / 0.7, 0.0, 1.0)
+		var w := _coin_at(m)
+		var p := Vector2(w.x, w.y)
+		var mine_: bool = is_same(m, aim_coin()) and dropped == Vector2.INF
+		v.put_limb("vx_vale_coin", w, Basis(Vector3(0, 1, 0), (1.0 - u) * 9.0), Vector3(0, 0, 1), 1.7, 0.0, p.y, 0.0, INF, 0.0, [], [], d.glow("coin") if mine_ else 0.0)
 		if u >= 1.0:
-			v.add_light(p, 10.0, 46.0, GOLD, 0.8 + 1.4 * float(m.t) / float(m.T))
+			v.add_light(p, 10.0, 46.0, GOLD if str(m.k) == "coin" else VIOLET, 0.8 + 1.4 * float(m.t) / float(m.T))
+	if dropped != Vector2.INF:             # it spins on its edge where he let it fall
+		v.put_limb("vx_vale_coin", Vector3(dropped.x, dropped.y, 5.0), Basis(Vector3(0, 0, 1), tt * 7.0) * Basis(Vector3(0, 1, 0), PI * 0.5), Vector3(0, 0, 1), 2.0, 0.0, dropped.y, 0.0, INF, 0.0, [], [], d.glow("coin"))
+	for x in bars:                         # what is about to be fired shows at the muzzle, nowhere else
+		var u := clampf(float(x.t) / float(x.T), 0.0, 1.0)
+		if str(x.k) == "favour":
+			var f := Vector2.from_angle(float(x.a))
+			var w: Vector2 = (x.p as Vector2) + f * lerpf(-14.0, 6.0, minf(1.0, u * 4.0))
+			v.put_limb("vx_vale_gun", Vector3(w.x, w.y, 24.0), Basis(Vector3(0, 0, 1), float(x.a)), Vector3(0, 0, 3.0), 2.0, 0.0, w.y + 30.0, 0.0)
+			Energy.orb(v, w + f * 22.0, 1.5 + 4.0 * u * u, v.energy(GOLD, 0.1), tt, 24.0, w.y + 40.0)
+			v.add_light(w + f * 22.0, 24.0, 60.0, GOLD, 0.4 + 2.0 * u * u)
+		elif str(x.k) == "hush":
+			var w := Vector3((x.p as Vector2).x, (x.p as Vector2).y, 34.0) + Vector3(cos(float(x.a)), sin(float(x.a)), 0.0) * 34.0
+			Energy.orb(v, Vector2(w.x, w.y), 1.5 + 3.5 * u, v.energy(VIOLET, 0.2), tt, w.z, w.y + 40.0)
+			v.add_light(Vector2(w.x, w.y), w.z, 70.0, VIOLET, 0.6 + 2.4 * u)
 	for x in shots:
 		var u: float = float(x.t) / 0.34
 		if float(x.w) <= 0.0:
@@ -470,26 +664,40 @@ func draw_more(v):
 	if o.is_empty() or hid:
 		return
 	if not twins.is_empty():
-		v.add_light(d.at + Vector2(0, 10), 14.0, 70.0, GOLD, 1.7)
 		_doubles(v)
 	var face: Vector3 = (o.neck as Vector3) + (o.hdway as Basis) * Vector3(7, 0, 5) * VOX
 	if gone < 1.8:
 		v.add_light(Vector2(face.x, face.y), face.z, 24.0, VIOLET, 0.7)
 
-## The other two, in his pose. A flicker, and nothing of the room on them.
+## The other two, lit just as he is: what gives him away is what he does.
 func _doubles(v):
 	var mine := o
-	for i in range(3):
-		var x: Dictionary = twins[i]
-		if x.real or fmod(float(s.t) * 7.3 + i * 0.37, 1.0) < 0.16 or not s.visible_at(x.p, 80.0):
+	var fake := q.duplicate()
+	_act_out(fake, false)
+	for x in twins:
+		if x.real or not s.visible_at(x.p, 80.0):
 			continue
 		var p: Vector2 = x.p
-		o = Body.rig(spec, Vector3(p.x, p.y, 0), float(x.yaw), q, Body.home(p, float(x.yaw), q))
-		o.merge({"flash": 0.10, "order": p.y + 2.0, "ground": 0.0, "toes": [float(x.yaw) - 0.18, float(x.yaw) + 0.18], "torso": torso()}, true)
+		o = Body.rig(spec, Vector3(p.x, p.y, 0), float(x.yaw), fake, Body.home(p, float(x.yaw), fake))
+		o.merge({"flash": pale, "order": p.y + 2.0, "ground": 0.0, "toes": [float(x.yaw) - 0.18, float(x.yaw) + 0.18], "torso": torso()}, true)
 		Body.draw(v, spec, o, parts())
-		v.add_light(p + Vector2(0, 14), 20.0, 60.0, VIOLET, 1.5)
+		v.add_light(p + Vector2(0, 26), 40.0, 90.0, Color(1.0, 0.95, 0.88), lamp)
+		var face: Vector3 = (o.neck as Vector3) + (o.hdway as Basis) * Vector3(7, 0, 5) * VOX
+		v.add_light(Vector2(face.x, face.y), face.z, 24.0, VIOLET, 0.7)
 	o = mine
 
 func draw_marks(ci: CanvasItem, _tan_v: float):
-	if d.mv == "gone" and not hid and d.mt > 0.8 and d.mt < 1.46:
-		d.fan(ci, d.ahead(), 74.0, d.yaw - 0.75, d.yaw + 0.75, (d.mt - 0.8) / 0.53)
+	if where != Vector2.INF:                 # his shadow gets there before he does
+		shade(ci, where, 20.0, clampf((d.mt - 0.46) / 0.55, 0.0, 1.0))
+	if d.phase == 0 and not twins.is_empty() and not o.is_empty():
+		_man(ci, d.at)
+
+## The shadow of a man in a hat, thrown long across the boards.
+func _man(ci: CanvasItem, p: Vector2):
+	var n := SHADE.orthogonal()
+	var dark := Color(0.02, 0.0, 0.05, 0.62)
+	var at := func(far: float, side: float) -> Vector2: return p + SHADE * far + n * side
+	for sd in [-1.0, 1.0]:                   # two legs, a coat, a head and a brim
+		ci.draw_colored_polygon(PackedVector2Array([at.call(3.0, sd * 2.0), at.call(3.0, sd * 6.0), at.call(30.0, sd * 7.0), at.call(30.0, 0.0)]), dark)
+	ci.draw_colored_polygon(PackedVector2Array([at.call(30.0, -8.0), at.call(56.0, -11.0), at.call(62.0, -7.0), at.call(62.0, 7.0), at.call(56.0, 11.0), at.call(30.0, 8.0)]), dark)
+	ci.draw_colored_polygon(PackedVector2Array([at.call(62.0, -4.0), at.call(77.0, -5.0), at.call(77.0, 5.0), at.call(62.0, 4.0)]), dark)
