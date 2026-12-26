@@ -18,5 +18,6 @@ Small animals near each boss react before it strikes, so watching them helps you
 | Black hole nautilus | silkfin | swim off the line of its arms, out of the way of rocks and fire, and away from where it comes up |
 | Sun moth | cinder carp | keep to the shade, off its line, out of its dust and its eyes' light |
 | Ship eater | rivet biters | swim off what it swings, out from under it, and away from its mouth |
+| Moon drinker | kiln gurnards | swim off its cracks and from under what falls, and in under its dome when it is full |
 
 On foot: `planets/giants/lookouts.gd`. In space: `galaxy/deep/shoal.gd`. How to add one: `docs/SYSTEMS.md`.

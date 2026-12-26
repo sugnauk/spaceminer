@@ -7,8 +7,8 @@ extends RefCounted
 ##
 ## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
 ## glowing split in it stands off its planet, or a bank of cloud with old bones
-## in it, a black gap in ice rings, a black hole, a small lost star, or a field of wrecks (BEASTS: the Moon worm first, then the
-## Nebula leviathan, the Ring eel, the Black hole nautilus, the Sun moth and the Ship eater, then whichever you have killed least). [Use] over it takes you in
+## in it, a black gap in ice rings, a black hole, a small lost star, a field of wrecks, or a cracked moon that glows (BEASTS: the Moon worm first, then the
+## Nebula leviathan, the Ring eel, the Black hole nautilus, the Sun moth, the Ship eater and the Moon drinker, then whichever you have killed least). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
 ## at the mouth.
@@ -86,6 +86,15 @@ const BEASTS := {
 		"take": "Anything big gets picked up, so go small. If yours won't do I'll have a %s waiting. It holds on to what it kills. Put out the lights on its arms and it has to let go.",
 		"back": "You're the first ship I've crossed back on to this list. It'll have grown its arms again by the time you return.",
 		"done": "She came out of it? With her lights on? I have her name here. I've had it here for eleven days. Thank you, pilot."},
+	"wound": {"loan": "tern", "look": "wound", "model": "vx_dp_drinker_plate_0",
+		"job": "Kill the Moon drinker off %s. Small ships only", "into": "the cracked moon", "enter": "Fly down to the cracked moon", "label": "THE DYING MOON",
+		"steps": ["Fly down to the cracked moon", "Kill the Moon drinker"],
+		"hello": ["Hedda. A moon has gone soft, pilot. Miners felt it shake for a week and then the ground opened. Something has sat down on it. It has a dome like a lamp, and the lamp gets brighter as the moon gets colder."],
+		"found": ["It has finished one moon and moved on to the next. The old one rings like a bell when you land on it. Nothing left inside.",
+			"Another small moon is cracking, and there's a light on top of it. Bring something small, the rock it throws off is thick."],
+		"take": "Cut its arms before its dome fills, that's all I can tell you. If yours is too big I'll have a %s waiting. If it does fill, the last crew said go under it. They were very sure about that.",
+		"back": "You got off it, good. It will have healed its arms by the time you go back, and there's less moon to stand on.",
+		"done": "It all ran back in? The miners say the shaking has stopped. One of them asked me who to thank. I said somebody with a small ship and no sense."},
 }
 
 var g
@@ -314,4 +323,4 @@ func look():
 	moon.position = o.site if alive else husk.p
 	moon.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 	moon.get_child(1).visible = alive
-	moon.get_child(1).modulate.a = 1.0 if what in ["sun", "grave"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)
+	moon.get_child(1).modulate.a = 1.0 if what in ["sun", "grave", "wound"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)

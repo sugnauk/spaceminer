@@ -178,6 +178,10 @@ const LINES := {
 		"There's a fog bank off {place} full of dead ships, and the thing that killed them is still in it. It's a jellyfish, a very big one, and it fights with the wrecks it holds. Shoot the gold lights on its arms and it drops them. Then use them: a dead ship stops a thrown one.",
 		"Off {place}: wrecks, fog, and red lights that aren't a ship's. Every so often it opens its mouth and swallows all it can reach. Fly away from it as hard as you can. After that it's too full to move, and that's your moment.",
 	],
+	"deep_wound": [
+		"There's a small moon off {place} with its crust split open, and a jellyfish sitting in the hole, drinking what's inside. Cut its glowing arms before its dome is full. If it does fill up, it runs over, and then the only safe place is right in under it.",
+		"Off {place}: a moon that's coming apart. The thing on top of it does all its fighting with the ground, so when a crack runs at you, get off the line before it blows. When it settles down to drink it can't do much else, and that's when you cut.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",

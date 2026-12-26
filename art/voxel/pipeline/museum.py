@@ -512,7 +512,7 @@ def deep(k):
     eel's in the ice it swam in. Each in its beast's own colours."""
     m = finer.Model(13, 11, 14)
     m.soft = False
-    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "hole": "nautilus", "sun": "sunmoth", "grave": "shipeater"}[k]
+    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "hole": "nautilus", "sun": "sunmoth", "grave": "shipeater", "wound": "moondrinker"}[k]
     m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
     m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
     X, Y, Z = m._grid()
@@ -566,6 +566,23 @@ def deep(k):
             q = lambda v: (4.4 * math.cos(1.2 + v * 11), 3.0 * math.sin(1.2 + v * 11), 2.6 + 3.2 * v)  # noqa: E731
             m.bar(q(u), q(min(u + 0.04, 1.0)), 0.9 - 0.35 * u, "je_arm3" if i % 5 else "je_bead", 0.9 - 0.35 * u)
         m.bar((0.4, 0, 12.0), (1.4, 0, 13.4), 1.1, "je_arm3", 0.5)
+    elif k == "wound":                                                          # a plate of its crown, stuck in a lump of the moon
+        n = finer.noise3(m.g.shape, 4, 14)
+        q = finer.noise3(m.g.shape, 2, 15)
+        on = (np.hypot(X / 5.2, Y / 3.5) < 1.05 - 0.10 * (Z - 2) + 0.3 * (n - 0.5)) & (Z > 2) & (Z < 5.4 + 2.0 * (n - 0.5))
+        m.fill(on, "mg_b")
+        m.fill(on & (n > 0.55), "mg_a")
+        m.fill(on & (n < 0.38), "mg_d")
+        m.fill(on & (np.abs(X - 1.5 * np.sin(Z * 1.3)) < 0.5) & (Y < 0), "md_glow")
+        x, z = X + 0.10 * (Z - 8), Z - 8.6
+        d = (np.abs(x / 3.5) ** 2.6 + np.abs(z / 5.2) ** 2.6) ** (1 / 2.6)
+        p = (d < 1) & (np.abs(Y + 0.12 * z) < 1.5 - 0.7 * d)
+        m.fill(p, "md_blk")
+        m.fill(p & (n > 0.56), "md_blk3")
+        m.fill(p & (d > 0.86), "md_edge2")
+        m.fill(p & (np.abs(x) < 0.35), "md_edge")
+        for g in (-1, 1):
+            m.fill(p & (np.abs(x - g * (1.6 + 0.3 * np.sin(z * 1.2 + g))) < 0.34) & (np.abs(z) < 3.9), "md_lamp")
     else:
         n = finer.noise3(m.g.shape, 5, 12)
         on = (np.hypot(X / 5.2, Y / 3.4) < 1.0 - 0.08 * (Z - 2)) & (Z > 2) & (Z < 5.2 + 3.0 * (n - 0.5))
@@ -706,7 +723,7 @@ for _n, _s in STYLES.items():
                    _p + "stand": lambda s=_s: stand(s), _p + "pillar": lambda s=_s: pillar(s), _p + "frames": lambda s=_s: frames(s)})
 for _k in PARTS + ("rods_w", "rods_e"):
     MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
-for _k in ("moon", "nebula", "ring", "hole", "sun", "grave"):
+for _k in ("moon", "nebula", "ring", "hole", "sun", "grave", "wound"):
     MODELS["vx_mu_deep_" + _k] = lambda k=_k: deep(k)
 for _k in FLAGS:
     MODELS["vx_mu_flag_" + _k] = lambda k=_k: flag(k)

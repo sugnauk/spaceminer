@@ -72,7 +72,11 @@ static func bow(a: Vector3, b: Vector3, c: Vector3, d: Vector3, f: float) -> Vec
 
 ## A line of points drawn as one bent model.
 static func _arm(v, what: String, kind: String, line: Array, thick: float, zc: float, order: float, flash := 0.0):
-	var m = v.sprite(N + what)
+	bent(v, N + what, float(LONG[kind]), line, thick, zc, order, flash)
+
+## The same for any model of KNOTS points (drinker_body.gd too); long: its length in voxels.
+static func bent(v, what: String, long: float, line: Array, thick: float, zc: float, order: float, flash := 0.0):
+	var m = v.sprite(what)
 	if m == null:
 		return
 	var a: Vector3 = line[0]
@@ -88,7 +92,7 @@ static func _arm(v, what: String, kind: String, line: Array, thick: float, zc: f
 	var mid: Vector3 = line[half]
 	var f := 1.0 / float(m.get("fine", 1.0))
 	var k_ := f / (VOX * thick)
-	var along: float = LONG[kind] / (KNOTS - 1) * f
+	var along: float = long / (KNOTS - 1) * f
 	var sides: Array = [[], []]
 	for k in range(2):
 		var was := -0.3
@@ -97,7 +101,7 @@ static func _arm(v, what: String, kind: String, line: Array, thick: float, zc: f
 			was = maxf(was + 0.3, q.dot(way.y) * k_ * (1.0 if k == 1 else -1.0))
 			sides[k].append([i * along, was, q.dot(way.z) * k_, 0.0, q.dot(way.x) * k_])
 	var none := [0.0, 0.0, 0.0]
-	v.put_limb(N + what, mid, way, Vector3(0, 0, zc), thick, flash, order, -INF, INF, 0.0, Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), zc * f, sides, {"veins": [none, none]}))
+	v.put_limb(what, mid, way, Vector3(0, 0, zc), thick, flash, order, -INF, INF, 0.0, Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), zc * f, sides, {"veins": [none, none]}))
 
 ## A wreck: a model, its middle, size, how it has turned; k: how strongly it is lit up as it is hit.
 static func hulk(v, w: Dictionary, p: Vector3, flash := 0.0, order = null):

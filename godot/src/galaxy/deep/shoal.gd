@@ -10,6 +10,7 @@ extends RefCounted
 ##   hole    silkfin, well out from the hole: off the line of its arms, out of its rocks' and its fire's way, not over it when it comes up
 ##   sun     cinder carp, in the shade: off its line, out of its dust and its eyes' light
 ##   grave   rivet biters, among the wrecks: off what it swings, out from under it, away from its mouth
+##   wound   kiln gurnards, over the cracked moon: off its cracks and what falls, in under its dome when it runs over
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
@@ -29,7 +30,9 @@ const KINDS := {
 	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 620.0, "col": Color(1.0, 0.66, 0.4),
 		"say": "The cinder carp know the shade: they swim where it won't strike"},
 	"grave": {"nm": "biter", "n": 8, "k": 0.9, "wide": 80.0, "speed": 560.0, "col": Color(0.7, 0.85, 1.0),
-		"say": "The rivet biters live off its leavings: they know where it won't strike"}}
+		"say": "The rivet biters live off its leavings: they know where it won't strike"},
+	"wound": {"nm": "gurnard", "n": 7, "k": 0.6, "wide": 84.0, "speed": 580.0, "col": Color(1.0, 0.72, 0.42),
+		"say": "The kiln gurnards came for the warmth: they feel the ground before it blows"}}
 const THINK := 0.12
 const ROOM := 90.0                # they want to be this far outside what will be hit
 const KEEP := 90.0                # ... and this far from your ship
@@ -91,6 +94,33 @@ func risk(q: Vector2) -> float:
 			k += _sun(w, q)
 		"grave":
 			k += _grave(w, q)
+		"wound":
+			k += _wound(w, q)
+	return k
+
+func _wound(w, q: Vector2) -> float:
+	var hub: Vector2 = w.hub()
+	var far := q.distance_to(hub)
+	var k := clampf((q.y - 610.0) / 40.0, 0.0, 2.0) + clampf((absf(q.x) - 880.0) / 50.0, 0.0, 2.0) + _round(q, hub, 110.0) + clampf((-20.0 - q.y) / 60.0, 0.0, 1.0)
+	for s in w.splits:
+		k += _line(q, s.q.pts[0], s.q.pts[-1], 44.0)
+	for s in w.vents:
+		k += _round(q, s.p, 60.0)
+	for s in w.globs:
+		k += _round(q, s.b, 50.0)
+	for s in w.rings:
+		if not bool(s.wet) and far > float(s.r) - 40.0 and not w._gap(s, (q - hub).angle()):
+			k += 1.2
+	match w.move:
+		"whirl":
+			if int(w.ms) < 2:
+				k += clampf((700.0 - far) / 70.0, 0.0, 2.0)
+		"hose":
+			if w.told.has("jet"):
+				k += _line(q, w.told.jet[0], w.told.jet[1], 60.0)
+		"flood":
+			if int(w.ms) < 2:
+				k += clampf((far - 240.0) / 40.0, 0.0, 3.0)
 	return k
 
 func _grave(w, q: Vector2) -> float:
