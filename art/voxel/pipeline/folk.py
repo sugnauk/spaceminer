@@ -56,6 +56,7 @@ CRAFT = {"armourer": ("clean0", "clean1", "polish0", "polish1"), "chef": ("stir0
          "engineer": ("tinker0", "tinker1"), "medic": ("mix0", "mix1")}
 KEEPERS = ("chef", "barkeep", "vendor", "armourer", "clerk", "medic", "officer", "engineer", "coat")
 WORK = ("work0", "work1", "type0", "type1", "carry", "bound")
+LABOUR = ("dig0", "dig1", "hammer0", "hammer1", "reach0", "reach1")      # an outpost's trades (planets/town_day.gd)
 TOWN = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan")
 
 # ----------------------------------------------------------------- the jobs
@@ -113,10 +114,10 @@ FALLERS = ("dockhand", "engineer", "medic", "officer", "pilot", "jacket", "hoodi
 ARMED = ("officer", "pilot", "dockhand", "jacket", "hoodie", "coat", "bomber", "racer", "inmate")
 # which arm poses each job is made in, on top of BASE and CHAT
 GROUPS = {
-    "dockhand": WORK, "engineer": WORK + SERVE, "medic": WORK + SERVE, "officer": WORK + SERVE, "pilot": WORK, "inmate": WORK,
+    "dockhand": WORK + LABOUR, "engineer": WORK + SERVE + LABOUR, "medic": WORK + SERVE, "officer": WORK + SERVE, "pilot": WORK, "inmate": WORK,
     "chef": SERVE + ("work0", "work1", "type0", "type1"), "barkeep": SERVE + ("type0", "type1"), "vendor": SERVE + ("type0", "type1", "carry"),
     "armourer": SERVE + ("type0", "type1"), "clerk": SERVE + ("type0", "type1"),
-    "jacket": ("bound", "work1"), "hoodie": ("bound", "work1"), "flannel": ("bound", "work1"),
+    "jacket": ("bound", "work1"), "hoodie": ("bound", "work1"), "flannel": WORK + LABOUR, "overalls": WORK + LABOUR,
     "cleaner": ("sweep0", "sweep1", "wave0", "wave1", "carry"), "attendant": SERVE + ("sign0", "sign1", "type0", "type1", "carry"),
     "coat": SERVE + ("type0", "type1"),             # keeps the shop nobody mentions
 }
@@ -510,6 +511,26 @@ def _held(m, pose):
         S.seg(m, (x0 - (fx - x0) * 0.25, y0 - (fy - y0) * 0.25, z0 + 5), (fx, fy, 3), 0.8, "steel2")
         m.box(int(fx) - 1, int(fy) - 6, 2, int(fx) + 2, int(fy) + 6, 4, "opt_yellow")
         m.box(int(fx) - 1, int(fy) - 6, 0, int(fx) + 2, int(fy) + 6, 2, "teal")
+    elif pose.startswith("dig"):                                    # through both hands to the blade
+        a, b = np.array(hand(1), float), np.array(hand(-1), float)
+        u = (b - a) / np.linalg.norm(b - a)
+        end = b + u * (9 if pose == "dig0" else b[2] / -u[2] - 5)
+        S.seg(m, a - u * 2, end, 0.8, "wood_warm")
+        x, y, z = (int(round(c)) for c in end)
+        if pose == "dig0":
+            m.box(x - 1, y - 3, z - 2, x + 6, y + 3, z, "steel2")
+            m.box(x, y - 2, z, x + 5, y + 2, z + 2, "wood_warm2")
+        else:
+            m.box(x - 1, y - 3, 0, x + 1, y + 3, z + 1, "steel2")
+    elif pose.startswith("hammer"):
+        x, y, z = hand(-1)
+        end = (x + 1, y, z + 9) if pose == "hammer0" else (x + 8, y, z + 1)
+        S.seg(m, (x, y, z), end, 0.7, "wood_warm")
+        ex, ey, ez = (int(round(c)) for c in end)
+        if pose == "hammer0":
+            m.box(ex - 3, ey - 2, ez - 1, ex + 4, ey + 2, ez + 3, "gunmetal2")
+        else:
+            m.box(ex - 1, ey - 2, ez - 3, ex + 3, ey + 2, ez + 4, "gunmetal2")
     elif pose == "torch":
         x, y, z = hand(-1)
         m.box(int(x) - 1, int(y) - 1, int(z) - 1, int(x) + 5, int(y) + 1, int(z) + 1, "gunmetal2")

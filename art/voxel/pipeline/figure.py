@@ -66,12 +66,14 @@ ACT_ARMS = LOW_ARMS + ("type0", "type1", "swing0", "swing1", "heal", "load", "lo
 # hips, a mug in the right hand, a slate in the left, a wave, showing you
 # something, a box in both arms, hands clasped, elbows on a rail, food from a
 # box, a bag in one hand; a broom pushed left and right, a torch held out, and
-# the two wands that bring a ship in (up, and in towards you).
+# the two wands that bring a ship in (up, and in towards you); a spade lifted
+# and driven in, a hammer up and down, hands at something overhead.
 FOLK_ARMS = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "wave0", "wave1", "point", "carry", "clasp", "lean",
              "eat0", "eat1", "bag", "sweep0", "sweep1", "torch", "sign0", "sign1",
              # a shopkeeper's moods (folk.py MOOD) and what they do at the counter (CRAFT)
              "cheer", "hup", "clap0", "clap1", "pump0", "pump1", "thump", "shrug", "salute",
-             "clean0", "clean1", "polish0", "polish1", "stir0", "stir1", "wipe0", "wipe1", "tinker0", "tinker1", "mix0", "mix1")
+             "clean0", "clean1", "polish0", "polish1", "stir0", "stir1", "wipe0", "wipe1", "tinker0", "tinker1", "mix0", "mix1",
+             "dig0", "dig1", "hammer0", "hammer1", "reach0", "reach1")
 CRAFT_ARMS = ("clean", "polish", "stir", "wipe", "tinker", "mix")
 CRAFT_UP = 3                     # how much higher than drawn below (folk.py _held too)
 LOW = ("sit",) + ACT_LEGS + LOW_ARMS             # everything above the hips is lower
@@ -274,6 +276,16 @@ class Figure:
         if pose in ("sweep0", "sweep1"):
             s = 1.5 if pose == "sweep0" else -1.5                  # the lower hand follows the broom across
             return arm((1, 9, 20), (6, 2, 22)) if side > 0 else arm((3, 8, 17.5), (10, 1.5 - s, 14))
+        if pose == "dig0":                                         # the spade comes up with its load
+            return arm((1, 8.5, 19), (4, 2.5, 22)) if side > 0 else arm((3, 8, 18), (11, 1, 17))
+        if pose == "dig1":
+            return arm((2, 8.5, 19), (8, 2, 20)) if side > 0 else arm((4, 7.5, 17), (10, 0.5, 12.5))
+        if pose == "hammer0":
+            return arm((2, 8, 17), (9, 4, 14)) if side > 0 else arm((0, 11, 27), (0, 8, 35.5))
+        if pose == "hammer1":
+            return arm((2, 8, 17), (9, 4, 14)) if side > 0 else arm((5, 8, 21), (12, 3.5, 18))
+        if pose in ("reach0", "reach1"):
+            return arm((4, 9, 26), (8, 5, 34) if beat else (10, 6.5, 30))
         if pose == "torch":
             return rest if side > 0 else arm((1, 9, 19), (9, 7, 19))
         if pose == "sign0":

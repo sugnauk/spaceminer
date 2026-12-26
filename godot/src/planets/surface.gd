@@ -134,6 +134,7 @@ var mingle = null                 # who stops to talk (city_company.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
+var outpost_day := false          # ... an outpost's (town_day.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
@@ -292,6 +293,8 @@ func setup(game, o := {}):
 			terrain.lamps.append([l, 30.0, float(look.get("lamp_r", 110.0)), look.lamp, float(look.lamp_k)])
 		for l in look.get("fires", []):
 			terrain.lamps.append([l, 20.0, 230.0, Color(1.0, 0.42, 0.12), 1.8])
+		if str(map.kind) == "outpost" and contract.is_empty() and giant == null and street == null and bool(site.get("shops", false)) and g.get("routines") != null:
+			outpost_day = true
 	if contract.is_empty() and giant == null and street == null:
 		_small_finds()
 	floor_layer = terrain           # the parent's bake hook is ours now
@@ -304,6 +307,8 @@ func setup(game, o := {}):
 	shock_node.draw.connect(draw_shocks)
 	world.add_child(shock_node)
 	_weather_setup()
+	if outpost_day:
+		day = load("res://src/planets/town_day.gd").new(self)
 	_spawn_mech()
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -313,7 +318,7 @@ func setup(game, o := {}):
 		talk = CrowdTalk.new(g, g.db.system_of(int(g.S.current)), func(p): return world.position + (p - Vector2(0, (ground_lift(p) + 34.0) * vox.view_tan)) * world.scale)
 		add_child(talk)
 	if street == null and contract.is_empty() and not npcs.is_empty() and str(site.get("faction", "")) != "vharr":
-		if day != null:
+		if day != null and not outpost_day:
 			_regulars()
 		mingle = CityCompany.new(self)
 	add_child(hud)
@@ -2570,7 +2575,7 @@ func draw_room(v):
 	var ls: Array = (map.lamps as Array).duplicate() if lmap == null else []
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(4, ls.size())):
-		v.add_light(ls[i], 30.0 + ground_lift(ls[i]), 110.0, look.lamp, float(look.lamp_k))
+		v.add_light(ls[i], 30.0 + ground_lift(ls[i]), 110.0, look.lamp, float(look.lamp_k) if not outpost_day else maxf(float(look.lamp_k), day.lamp_k() * (1.0 - day.sun)))
 	v.add_light(player.p, 30.0 + ground_lift(player.p), 100.0, Color(0.7, 0.85, 1.0), 0.3)
 	var nb := 0
 	for b in bullets:
