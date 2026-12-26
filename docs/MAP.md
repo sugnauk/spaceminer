@@ -681,7 +681,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 
 - casino (`g.casino`: the games there are, bets and payments, the pot, chips, high stakes at Broadside, `--casino`)
 - orbit (roulette), redline (blackjack), meteors (craps), reels (slots): the rules alone, no scene
-- table (what every table has on the screen: chips, credits, buttons, touch) + orbit_table, redline_table, meteors_table, reels_table
+- table (what every game has: the room, the cloth, dealer, your hand, chips, credits, buttons, touch) + orbit_table, redline_table, meteors_table, reels_table
+- seat (the view from your seat: models, people and flat pictures in perspective before one eye; `shaders/seat_plane.gdshader`); models `art/voxel/pipeline/casino_seat.py`
 - space (`g.casino.space`: where the Perihelion hangs in Ember Verge, its dock, lights and guests)
 - aboard: `stations/casino_deck` + `casino_plans`; models `art/voxel/pipeline/casino.py` (hall), `casino_out.py` (from space); stills `godot/tools/casino_table_shot.gd` (tables), `casino_shot.gd` (hall), `space_tour.gd` stops `casino`, `casino_quay`
 

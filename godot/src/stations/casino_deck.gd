@@ -172,7 +172,12 @@ func update_near():
 
 func interact():
 	if near is Dictionary and near.has("play"):
-		open_modal(CardTable.Board.new(g, self, g.casino.HOST) if near.play == "broadside" else g.casino.screen(near.play))
+		if near.play == "broadside":
+			open_modal(CardTable.Board.new(g, self, g.casino.HOST))
+		else:                            # the table draws a hall of its own: this one rests meanwhile
+			open_modal(g.casino.screen(near.play))
+			world.visible = false
+			modal.closed.connect(func(): world.visible = true)
 		return
 	super()
 

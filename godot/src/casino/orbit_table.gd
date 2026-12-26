@@ -18,23 +18,58 @@ var put := 0.0
 var past: Array = []             # the last ones, newest first
 var ticks := 0
 
+func room():
+	table_room([["coat", 31, Vector3(-60, -36, 11), 0.35], ["racer", 52, Vector3(61, -36, 11), PI - 0.35]])
+	dealer = Folk.make("blazer", 34, 9)
+	dealer_at = Vector3(15, -65, 5)
+
+## What stands on the wheel: its rim and the star, which stay, and the ball.
+func set_wheel():
+	var mid := in_room(c)
+	var o := {"k": r * CLOTH.size.x / seen.x / 29.0}
+	fore.put("bowl", "vx_seat_bowl", mid, o)
+	fore.put("star", "vx_seat_star", mid, {"k": o.k, "order": 60.0})
+	fore.drop("glass")
+	redo(fore)
+
+func move_room(_dt: float):
+	if put > 0.0:
+		var m := moon()
+		var hop := absf(sin(clampf((u - 0.72) / 0.28, 0.0, 1.0) * PI * 3.0)) * (1.0 - u) * 14.0
+		near.put("moon", "vx_seat_moon", in_room(m, 0.6 * smoothstep(0.93, 0.55, u) + hop), {"order": 86.0 + (6.0 if m.y > c.y else -2.0), "yaw": t * 5.0})
+
+func draw_hud(ci: Control):
+	var p := near.at(in_room(c, 8.6))
+	var s := near.scale_at(in_room(c)) * r / 290.0
+	for i in range(8):
+		ci.draw_circle(p, s * (20.0 + 0.6 * sin(t * 1.9) - i * 2.1), Color(1.0, 0.55 + i * 0.04, 0.2 + i * 0.05, 0.035), true, -1.0, true)
+	for i in range(past.size()):         # the last ones, up beside the way out
+		p = Vector2(inset.x + out.position.x + out.size.x + (20.0 + i * 26.0) * k, 25.0 * k)
+		if p.x > scr.x * 0.5 - 60.0 * k:
+			break
+		ci.draw_circle(p, 11.0 * k, NIGHT if past[i] == 0 else (EMBER if Orbit.ember(past[i]) else ICE), true, -1.0, true)
+		if past[i] == 0:
+			_hole(ci, p, 9.0 * k)
+		else:
+			write(ci, p, str(past[i]), 13)
+
 func begin():
 	wheel = _layer(_draw_wheel)
-	move_child(wheel, live.get_index())
+	desk.move_child(wheel, live.get_index())
 	_seat_wheel()
 	pocket = Orbit.RING[randi() % Orbit.POCKETS]
 	say("Put your chips down")
 	refresh()
 
 func lay():
-	r = minf(area.size.y * 0.5 - 4.0, area.size.x * 0.23)
+	r = minf(area.size.y * 0.5 - 4.0, area.size.x * 0.215)
 	c = Vector2(area.position.x + r + 4.0, area.get_center().y)
 	var x0 := c.x + r + 22.0
 	var w := area.end.x - x0
-	var y0 := area.position.y + 32.0 * k
-	var h := (area.size.y - 36.0 * k) / 4.0
+	var y0 := area.position.y
+	var h := area.size.y / 3.78       # the rows further off are deeper, to look as deep
 	var hole := 46.0 * k
-	var third := 56.0 * k
+	var third := 66.0 * k
 	var cw := (w - hole - third - 4.0) / 8.0
 	spots.clear()
 	spots["n0"] = Rect2(x0, y0, hole - 4.0, h * 3.0 - 4.0)
@@ -43,11 +78,12 @@ func lay():
 	for i in range(3):
 		spots["t%d" % i] = Rect2(x0 + hole + 8.0 * cw + 4.0, y0 + i * h, third - 4.0, h - 4.0)
 	for i in range(6):
-		var hw := (w - hole - 4.0) / 6.0
-		spots[Orbit.HALVES[i]] = Rect2(x0 + hole + i * hw, y0 + 4.0 + 3.0 * h, hw - 4.0, h - 4.0)
+		var hw := (w - hole - 58.0) / 6.0     # near you less of the cloth is in sight
+		spots[Orbit.HALVES[i]] = Rect2(x0 + hole + i * hw, y0 + 4.0 + 3.0 * h, hw - 4.0, h * 0.78 - 4.0)
 	_seat_wheel()
 
 func _seat_wheel():
+	set_wheel()
 	if wheel != null:
 		wheel.position = c
 		wheel.queue_redraw()
@@ -76,6 +112,7 @@ func spin(where := -1):
 	from = randf() * TAU
 	ticks = 0
 	say("The moon is away")
+	dealer_does = "type"
 	g.audio.play("pl_cue", Vector2.ZERO)
 	refresh()
 
@@ -149,8 +186,8 @@ func draw_back(ci: Control):
 		elif s.begins_with("t"):
 			var i := int(s.substr(1))
 			box(ci, q, "", 14)
-			write(ci, q.get_center() - Vector2(0, 9.0 * k), "%d-%d" % [i * 8 + 1, i * 8 + 8], 16)
-			write(ci, q.get_center() + Vector2(0, 10.0 * k), "x3", 13, DIM)
+			write(ci, q.get_center() - Vector2(0, 11.0 * k), "%d-%d" % [i * 8 + 1, i * 8 + 8], 20)
+			write(ci, q.get_center() + Vector2(0, 13.0 * k), "x3", 18, DIM)
 		else:
 			var fill: Color = {"ember": EMBER.darkened(0.12), "ice": ICE.darkened(0.12)}.get(s, Color(0, 0, 0, 0.16))
 			ci.draw_style_box(Look.box(fill, Color(GOLD, 0.55), 1, 9), q)
@@ -197,9 +234,6 @@ func draw_live(ci: Control):
 	# the star, and two planets that go round it whatever the wheel does
 	for i in range(7):
 		ci.draw_circle(c, r * (0.40 - i * 0.035), Color(1.0, 0.55 + i * 0.05, 0.2 + i * 0.07, 0.07), true, -1.0, true)
-	ci.draw_circle(c, r * (0.165 + 0.004 * sin(t * 2.2)), Color("#ffb347"), true, -1.0, true)
-	ci.draw_circle(c, r * 0.14, Color("#ffd98a"), true, -1.0, true)
-	ci.draw_circle(c, r * 0.095, Color("#fff4d6"), true, -1.0, true)
 	for q in [[0.27, 0.9, 0.022, Color("#5fbfae")], [0.40, -0.52, 0.034, Color("#d08a4e")]]:
 		ci.draw_arc(c, r * q[0], 0, TAU, 60, Color(GOLD, 0.35), 1.0, true)
 		var p: Vector2 = c + Vector2.from_angle(t * q[1]) * r * q[0]
@@ -212,10 +246,6 @@ func draw_live(ci: Control):
 				var a := (m - c).angle() - i * 0.045 * (1.0 - u)
 				ci.draw_circle(c + Vector2.from_angle(a) * (m - c).length(), r * 0.03 * (1.0 - i / 15.0), Color(0.8, 0.9, 1.0, 0.16), true, -1.0, true)
 		ci.draw_circle(m + Vector2(1.5, 3), r * 0.036, Color(0, 0, 0, 0.45), true, -1.0, true)
-		ci.draw_circle(m, r * 0.036, Color("#dfe3ea"), true, -1.0, true)
-		ci.draw_circle(m - Vector2(1, 1.4), r * 0.024, Color.WHITE, true, -1.0, true)
-	var x0: float = spots.n0.position.x
-	draw_words(ci, Vector2((x0 + area.end.x) * 0.5, area.position.y + 14.0 * k))
 	if u >= 1.0 and not past.is_empty() and words_t < 3.0 and spots.has("n%d" % past[0]):
 		var q: Rect2 = spots["n%d" % past[0]]
 		ci.draw_rect(q.grow(1.0), Color(1.0, 0.9, 0.6, 0.55 + 0.45 * sin(words_t * 9.0)), false, 3.0)
@@ -223,12 +253,3 @@ func draw_live(ci: Control):
 		for b in d:
 			var q: Rect2 = spots[b]
 			stack(ci, Vector2(q.get_center().x, q.end.y - 15.0 * k), d[b])
-	for i in range(past.size()):         # the last ones, up in the bar beside the name
-		var p := Vector2(inset.x + out.size.x + 30.0 + i * 27.0 * k, top * 0.5)
-		if p.x > seen.x * 0.5 - 70.0 * k:
-			break
-		ci.draw_circle(p, 11.0 * k, NIGHT if past[i] == 0 else (EMBER if Orbit.ember(past[i]) else ICE), true, -1.0, true)
-		if past[i] == 0:
-			_hole(ci, p, 9.0 * k)
-		else:
-			write(ci, p, str(past[i]), 13)

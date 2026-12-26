@@ -222,7 +222,7 @@ func _seat():
 # ------------------------------------------------------------------ drawing
 
 func draw_back(ci: Control):
-	write(ci, Vector2(seen.x * 0.5, area.get_center().y - 14.0 * k), "The house draws to 16 and stands on 17. A perfect burn pays 3 for 2.", 14, Color(GOLD, 0.75))
+	write(ci, Vector2(seen.x * 0.5, area.get_center().y - 14.0 * k), "The house draws to 16 and stands on 17. A perfect burn pays 3 for 2.", 18, Color(GOLD, 0.75))
 	ci.draw_arc(Vector2(seen.x * 0.5, area.get_center().y - 700.0 * k), 666.0 * k, PI * 0.5 - 0.36, PI * 0.5 + 0.36, 60, Color(GOLD, 0.4), 1.5, true)
 
 func draw_live(ci: Control):
@@ -248,14 +248,14 @@ func draw_live(ci: Control):
 				stack(ci, Vector2(x + (210.0 * k if m.hands.size() == 1 else 0.0), area.end.y - (60.0 if m.hands.size() == 1 else 8.0) * k), h.bet, 17.0)
 	for b in bets:
 		stack(ci, Vector2(mid + (210.0 * k if m != null else 0.0), area.end.y - 60.0 * k), bets[b], 18.0)
-	draw_words(ci, Vector2(mid, area.get_center().y + 18.0 * k), 19)
 
 func _count_mark(ci: CanvasItem, p: Vector2, n: int, who: String, on: bool):
 	var col := HOT if n > Redline.TOP else (GOLD if n == Redline.TOP else PALE)
-	ci.draw_circle(p, 25.0 * k, Color(0.03, 0.05, 0.06, 0.85), true, -1.0, true)
-	ci.draw_arc(p, 25.0 * k, 0, TAU, 40, GOLD if on else Color(GOLD, 0.35), 2.0, true)
-	write(ci, p, str(n), 25, col)
-	write(ci, p + Vector2(0, 36.0 * k), who, 13, DIM)
+	var f := 1.3 if who == "House" else 1.0      # it lies further off
+	ci.draw_circle(p, 25.0 * f * k, Color(0.03, 0.05, 0.06, 0.85), true, -1.0, true)
+	ci.draw_arc(p, 25.0 * f * k, 0, TAU, 40, GOLD if on else Color(GOLD, 0.35), 2.0, true)
+	write(ci, p, str(n), 25.0 * f, col)
+	write(ci, p + Vector2(0, 38.0 * f * k), who, 14.0 * f, PALE)
 
 ## The reactor's light, in its frame on the table: it climbs to the red line at 21.
 func _draw_gauge(ci: CanvasItem):

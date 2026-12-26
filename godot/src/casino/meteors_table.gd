@@ -16,7 +16,7 @@ var out_ := {}                   # what the throw brought, told when it lands
 var put := 0.0
 var pit := Rect2()               # where the rocks fly
 var spin_ := [0.0, 0.0]
-var rest := [Vector2(0.34, 0.60), Vector2(0.66, 0.52)]
+var rest := [Vector2(0.27, 0.55), Vector2(0.74, 0.42)]
 
 func felt() -> Color:
 	return Color("#1a2450")
@@ -30,14 +30,14 @@ func lay():
 	pit = Rect2(area.position, Vector2(area.size.x * 0.32, area.size.y))
 	var x := pit.end.x + 14.0
 	var w := area.end.x - x
-	var y := area.position.y + 32.0 * k
-	var h := (area.size.y - 32.0 * k) / 4.0
+	var y := area.position.y
+	var h := area.size.y / 4.0
 	spots.clear()
 	for i in range(6):
-		spots[str(Meteors.NUMBERS[i])] = Rect2(x + i * w / 6.0, y, w / 6.0 - 5.0, h * 1.12 - 5.0)
-	spots["safe"] = Rect2(x, y + h * 1.12, w - 5.0, h * 0.96 - 5.0)
-	spots["hit"] = Rect2(x, y + h * 2.08, w - 5.0, h * 0.96 - 5.0)
-	spots["dust"] = Rect2(x, y + h * 3.04, w - 5.0, h * 0.96 - 5.0)
+		spots[str(Meteors.NUMBERS[i])] = Rect2(x + i * w / 6.0, y, w / 6.0 - 5.0, h * 1.44 - 5.0)
+	spots["safe"] = Rect2(x, y + h * 1.44, w - 5.0, h * 0.94 - 5.0)
+	spots["hit"] = Rect2(x, y + h * 2.38, w - 5.0, h * 0.86 - 5.0)
+	spots["dust"] = Rect2(x, y + h * 3.24, w - 5.0, h * 0.76 - 5.0)
 
 func takes(s: String) -> bool:
 	if u >= 1.0 and not m.open(s):
@@ -85,8 +85,10 @@ func throw_(a := 0, b := 0):
 	house.st().rocks = m.save()
 	u = 0.0
 	spin_ = [randf_range(9.0, 15.0), -randf_range(9.0, 15.0)]
-	rest = [Vector2(randf_range(0.26, 0.38), randf_range(0.5, 0.74)), Vector2(randf_range(0.62, 0.74), randf_range(0.42, 0.66))]
+	rest = [Vector2(randf_range(0.20, 0.30), randf_range(0.42, 0.62)), Vector2(randf_range(0.70, 0.80), randf_range(0.30, 0.50))]
 	say("")
+	touch(in_room(pit.get_center()) + Vector3(0, 6, 6))
+	dealer_does = "talk"
 	g.audio.play("sw_missile", Vector2.ZERO, -8.0)
 	refresh()
 
@@ -140,20 +142,19 @@ func draw_back(ci: Control):
 		if WORDS.has(s):
 			box(ci, q, "", 14, {"safe": Color("#1f5a48", 0.75), "hit": Color("#6a2026", 0.75), "dust": Color("#3a2f66", 0.75)}[s])
 			write(ci, q.position + Vector2(16, q.size.y * 0.36), WORDS[s][0], 21, PALE, HORIZONTAL_ALIGNMENT_LEFT)
-			write(ci, q.position + Vector2(16, q.size.y * 0.72), WORDS[s][1], 13, DIM, HORIZONTAL_ALIGNMENT_LEFT, q.size.x - 84.0 * k)
+			write(ci, q.position + Vector2(16, q.size.y * 0.72), WORDS[s][1], 16, Color(PALE, 0.75), HORIZONTAL_ALIGNMENT_LEFT, q.size.x - 84.0 * k)
 		else:
 			box(ci, q, "", 14, Color("#2a1c14", 0.7))
-			write(ci, q.position + Vector2(q.size.x * 0.5, q.size.y * 0.24), s, 28, GOLD)
+			write(ci, q.position + Vector2(q.size.x * 0.5, q.size.y * 0.24), s, 36, GOLD)
 			var o: Array = Meteors.ODDS[int(s)]
-			write(ci, q.position + Vector2(q.size.x * 0.5, q.end.y - q.position.y - 11.0 * k), "%d for %d" % o, 13, DIM)
+			write(ci, q.position + Vector2(q.size.x * 0.5, q.end.y - q.position.y - 16.0 * k), "%d for %d" % o, 19, DIM)
 
 func draw_live(ci: Control):
 	var course := m.course if u >= 1.0 else was
 	if course > 0:                      # the number to make is lit
 		var q: Rect2 = spots[str(course)]
 		ci.draw_rect(q.grow(1.5), Color(1.0, 0.82, 0.45, 0.7 + 0.3 * sin(t * 4.0)), false, 3.0)
-	write(ci, pit.position + Vector2(pit.size.x * 0.5, 18.0 * k), "COURSE %d" % course if course > 0 else "THE LAUNCH", 17, GOLD if course > 0 else DIM)
-	draw_words(ci, Vector2((pit.end.x + 14.0 + area.end.x) * 0.5, area.position.y + 14.0 * k))
+	write(ci, Vector2(pit.get_center().x, pit.end.y - 30.0 * k), "COURSE %d" % course if course > 0 else "THE LAUNCH", 27, GOLD if course > 0 else DIM)
 	for d in [shown if u < 1.0 else m.bets, bets]:
 		for s in d:
 			var q: Rect2 = spots[s]
@@ -161,46 +162,46 @@ func draw_live(ci: Control):
 			stack(ci, p + (Vector2(-30.0 * k, 0) if is_same(d, bets) and m.bets.has(s) else Vector2.ZERO), d[s], 15.0)
 	for i in range(2):
 		_rock(ci, i)
-	if u >= 1.0 and not out_.is_empty():
-		write(ci, Vector2(pit.get_center().x, pit.end.y - 28.0 * k), str(dice[0] + dice[1]), 38, PALE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 6)
 
-## One of them: comes in from the top in long bounces, glowing, and turns up its number.
-func _rock(ci: CanvasItem, i: int):
+## One of them: comes in over the far edge in long bounces, trailing fire, and
+## comes to rest with its number up. Its shadow and its fire are drawn on the cloth.
+func _way(i: int) -> Array:
 	var e := 1.0 - pow(1.0 - u, 2.4)
 	var goal: Vector2 = pit.position + rest[i] * pit.size
-	var from := pit.position + Vector2(pit.size.x * (0.1 if i == 0 else 0.9), 14.0)
-	var hop := absf(sin(u * PI * 3.0)) * pow(1.0 - u, 1.4) * 90.0 * k
-	var p := from.lerp(goal, e)
-	var a: float = spin_[i] * (1.0 - e) + (0.16 if i == 0 else -0.12)
-	var s := minf(36.0 * k, pit.size.x * 0.13)
-	ci.draw_circle(p + Vector2(4, 8 + hop * 0.6), s * 1.1, Color(0, 0, 0, 0.35), true, -1.0, true)
-	p.y -= hop
-	if u < 0.85:                        # fire behind it
-		var back_ := (from - goal).normalized()
-		for n in range(9):
-			ci.draw_circle(p + back_ * n * 11.0 * k * (1.0 - u), s * (1.1 - n * 0.1), Color(1.0, 0.75 - n * 0.07, 0.3, 0.20 * (1.0 - u)), true, -1.0, true)
-	var face: int = dice[i] if u > 0.86 or u >= 1.0 else 1 + int(u * 17.0 + i * 2) % 6
-	ci.draw_set_transform(p, a)
-	var pts := PackedVector2Array()
-	for n in range(20):                 # square enough to read, rough enough for a rock
-		var w := n * TAU / 20.0
-		var d := s / pow(pow(absf(cos(w)), 5.0) + pow(absf(sin(w)), 5.0), 0.2)
-		pts.append(Vector2.from_angle(w) * d * (0.97 + 0.06 * sin(n * 5.1 + i * 2.0)))
-	var tint := Color("#8f7f74") if i == 0 else Color("#7c8494")
-	var low := PackedVector2Array()
-	for q in pts:
-		low.append(q + Vector2(0, 5).rotated(-a))
-	ci.draw_colored_polygon(low, tint.darkened(0.55))
-	ci.draw_colored_polygon(pts, tint)
-	var top_ := PackedVector2Array()
-	for q in pts:
-		top_.append(q * 0.86 + Vector2(-2, -2).rotated(-a))
-	ci.draw_colored_polygon(top_, tint.lightened(0.14))
-	for q in [[-0.62, 0.1, 0.13], [0.55, -0.62, 0.10], [0.1, 0.7, 0.15], [0.68, 0.45, 0.08], [-0.2, -0.7, 0.09]]:
-		ci.draw_circle(Vector2(q[0], q[1]) * s, q[2] * s, tint.darkened(0.12), true, -1.0, true)
-	for q in PIPS[face]:
-		var at := Vector2(q[0], q[1]) * s * 0.48
-		ci.draw_circle(at, s * 0.16, Color("#2a1208"), true, -1.0, true)
-		ci.draw_circle(at, s * 0.125, Color("#ffb64a"), true, -1.0, true)
-		ci.draw_circle(at, s * 0.06, Color("#fff0c4"), true, -1.0, true)
-	ci.draw_set_transform(Vector2.ZERO)
+	var from := Vector2(pit.position.x + pit.size.x * (0.1 if i == 0 else 0.9), -40.0)
+	return [from.lerp(goal, e), absf(sin(u * PI * 3.0)) * pow(1.0 - u, 1.4) * 17.0, e, (from - goal).normalized()]
+
+func _rock(ci: CanvasItem, i: int):
+	var w := _way(i)
+	var s := minf(40.0 * k, pit.size.x * 0.13)
+	for n in range(4):
+		ci.draw_circle(w[0] + Vector2(3.0 + w[1], 4.0), s * (1.35 - n * 0.1) * (1.0 - w[1] * 0.02), Color(0, 0, 0, 0.16), true, -1.0, true)
+	if u < 0.85:
+		for n in range(12):
+			ci.draw_circle(w[0] + w[3] * n * 15.0 * (1.0 - u), s * (1.3 - n * 0.09), Color(1.0, 0.7 - n * 0.05, 0.25, 0.22 * (1.0 - u)), true, -1.0, true)
+
+## The six sides of a rock's model (casino_seat.py rock): which way each looks.
+const SIDES := {6: Vector3(0, 0, 1), 1: Vector3(0, 0, -1), 4: Vector3(0, -1, 0), 3: Vector3(0, 1, 0), 5: Vector3(1, 0, 0), 2: Vector3(-1, 0, 0)}
+
+func move_room(_dt: float):
+	for i in range(2):
+		var w := _way(i)
+		var side: Vector3 = SIDES[dice[i]]
+		var still := Basis(Vector3(0, 0, 1), 0.32 if i == 0 else -0.24) * _upright(side)
+		var roll := Basis(Vector3(1, 0.35 * (1 if i == 0 else -1), 0).normalized(), -absf(spin_[i]) * (1.0 - w[2]))
+		var way: Basis = roll * still
+		# the model turns about its foot: put that where its middle stays over the spot
+		var mid := in_room(w[0], 4.6 + w[1])
+		near.put("rock%d" % i, "vx_seat_rock_%d" % i, mid - way * Vector3(0, 0, 4.875), {"way": way, "order": 88.0})
+
+static func _upright(side: Vector3) -> Basis:
+	if side.z > 0.5:
+		return Basis.IDENTITY
+	if side.z < -0.5:
+		return Basis(Vector3(1, 0, 0), PI)
+	return Basis(side.cross(Vector3(0, 0, 1)).normalized(), PI * 0.5)
+
+func room():
+	table_room([["bomber", 38, Vector3(-60, -36, 11), 0.35], ["coat", 63, Vector3(61, -36, 11), PI - 0.35]])
+	dealer = Folk.make("blazer", 47, 9)
+	dealer_at = Vector3(10, -65, 5)

@@ -19,6 +19,9 @@ since all of it is close to your eyes. Sizes below are in world units; south
 | vx_seat_hand | your right hand on the rail (the left is it turned over) |
 | vx_seat_reel_lo, vx_seat_reel_hi | an Ore Reels machine, desk and head |
 | vx_seat_lever | its lever |
+| vx_seat_bowl | the rim of the Orbit wheel, 59 across; the wheel itself is drawn in the game |
+| vx_seat_star, vx_seat_moon | the star in its middle, and the ball |
+| vx_seat_rock_0, _1 | the Meteors dice: 6 up, 1 down, 4 away from you, 3 towards you, 5 right, 2 left |
 """
 import math
 import os
@@ -211,7 +214,73 @@ def lever():
     return m
 
 
-MODELS = {"vx_seat_rail": rail, "vx_seat_shoe": shoe, "vx_seat_gauge": gauge, "vx_seat_glass": glass, "vx_seat_hand": hand,
+def bowl():
+    m = Fine(60, 60, 4.2)
+    x, y, z = m.xyz()
+    d, a = np.hypot(x, y), np.arctan2(y, x)
+    h = 1.2 + 2.6 * np.clip((d - 27) / 1.6, 0, 1) - 1.4 * np.clip((d - 28.4) / 1.2, 0, 1) ** 2
+    m.fill((d > 27) & (d < 29.6) & (z < h), "bark2")
+    m.fill((d > 27) & (d < 29.6) & (z < h) & (z > h - 0.8) & (np.mod(a * 48 / math.tau, 1) < 0.5), "bark")
+    m.fill((np.abs(d - 27.1) < 0.45) & (z < 1.9), "gold")
+    m.fill((np.abs(d - 29.5) < 0.3) & (z < 1.2), "gold2")
+    for i in range(12):                                   # lamps let into the wood
+        q = (i + 0.5) * math.tau / 12
+        m.fill((np.hypot(x - 28.4 * math.cos(q), y - 28.4 * math.sin(q)) < 0.75) & (z > 2) & (z < 4.1), "lamp_amber")
+    return m
+
+
+def star():
+    """On a brass spindle, in two rings."""
+    m = Fine(20, 20, 17)
+    x, y, z = m.xyz()
+    d = np.hypot(x, y)
+    m.fill(d < 5.5 - z * 1.7, "gold2")
+    m.fill((d < 0.9) & (z < 8), "gold")
+    r = np.sqrt(d ** 2 + (z - 8.6) ** 2)
+    n = np.sin(x * 1.9 + 3 * np.sin(z * 0.9)) * np.sin(y * 1.7 + 2 * np.sin(x)) * np.sin(z * 2.1)
+    m.fill(r < 4.6, "lamp_amber")
+    m.fill((r < 4.6) & (n > 0.18), "ember")
+    m.fill((r < 4.6) & (n < -0.2), "lamp_white")
+    for t, c in ((0.42, "gold"), (-0.7, "gold2")):
+        m.fill((np.abs(r - 8.0) < 0.34) & (np.abs(y * math.sin(t) + (z - 8.6) * math.cos(t)) < 0.34), c)
+    return m
+
+
+def moon():
+    m = Fine(4, 4, 4)
+    x, y, z = m.xyz()
+    r = np.sqrt(x ** 2 + y ** 2 + (z - 1.6) ** 2)
+    m.fill(r < 1.6, "white")
+    m.fill((r < 1.6) & (np.sin(x * 3 + 1) * np.sin(y * 4) > 0.5), "ivory2")
+    return m
+
+
+PIPS = {1: ((0, 0),), 2: ((-1, -1), (1, 1)), 3: ((-1, -1), (0, 0), (1, 1)), 4: ((-1, -1), (1, -1), (-1, 1), (1, 1)),
+        5: ((-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)), 6: ((-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1))}
+
+
+def rock(k):
+    """A lump of a meteor worn nearly square, embers for its pips."""
+    a, b, c = (("rock2", "rock1", "rock3"), ("ore_grey", "steel2", "gunmetal2"))[k]
+    m = Fine(9.75, 9.75, 9.75)
+    x, y, z = m.xyz()
+    z = z - 4.875
+    rnd = np.random.default_rng(5 + k)
+    r = (np.abs(x) ** 5 + np.abs(y) ** 5 + np.abs(z) ** 5) ** 0.2
+    m.fill(r < 4.4 + 0.12 * np.sin(x * 2.1 + k) * np.sin(y * 2.7) * np.sin(z * 2.3 + 1), a)
+    spot = rnd.random(m.g.shape)
+    m.fill((m.g > 0) & (spot > 0.82), b)
+    m.fill((m.g > 0) & (spot < 0.14), c)
+    for face, (u, v, w) in {6: (x, y, z), 1: (x, y, -z), 4: (x, z, y), 3: (x, z, -y), 5: (y, z, x), 2: (y, z, -x)}.items():
+        for p, q in PIPS[face]:
+            d = np.hypot(u - p * 2.1, v - q * 2.1)
+            m.fill((m.g > 0) & (d < 1.12) & (w > 3.2), "umbra_black")
+            m.fill((m.g > 0) & (d < 0.85) & (w > 3.2), "lamp_amber")
+    return m
+
+
+MODELS = {"vx_seat_bowl": bowl, "vx_seat_star": star, "vx_seat_moon": moon, "vx_seat_rock_0": lambda: rock(0), "vx_seat_rock_1": lambda: rock(1),
+          "vx_seat_rail": rail, "vx_seat_shoe": shoe, "vx_seat_gauge": gauge, "vx_seat_glass": glass, "vx_seat_hand": hand,
           "vx_seat_reel_lo": reel_lo, "vx_seat_reel_hi": reel_hi, "vx_seat_lever": lever}
 MODELS.update({"vx_seat_chip_%d" % k: (lambda k=k: chip(k)) for k in range(6)})
 

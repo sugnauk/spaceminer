@@ -71,6 +71,7 @@ var owed := 0.0                  # won already, but the wheel still turns
 var words := ""
 var words_col := PALE
 var words_t := 0.0
+var piles: Array = []            # chips that lie on the cloth now: [where in the picture, credits]
 var pops: Array = []             # {p, text, col, t}
 var main := Callable()           # the lit button
 var t := 0.0
@@ -141,7 +142,7 @@ func picture() -> Vector2:
 
 ## One of the views of the room. kept: it is a picture, drawn when asked (redo).
 func _view(kept: bool) -> Seat:
-	var s := Seat.new(g)
+	var s := Seat.new(g, null if far == null else far.lib)
 	if not kept:
 		add_child(s)
 		return s
@@ -177,12 +178,17 @@ func _ready():
 func _exit_tree():
 	Notch.ask(false)
 
+## The part of the picture a game may use: near you the cloth is wider than what
+## you see of it, and its far corners are round.
+func margin() -> Rect2:
+	return Rect2(92, 20, seen.x - 184.0, seen.y - 66.0)
+
 func _place():
 	scr = get_viewport_rect().size
 	inset = Notch.inset(scr)
 	sk = clampf(minf(scr.y / LOW, scr.x / 900.0), 0.8, 2.0)
 	k = minf(seen.y / 480.0, seen.x / 900.0)
-	area = Rect2(Vector2(26, 16), seen - Vector2(52, 62))
+	area = margin()
 	cloth.size = seen
 	cloth.material.set_shader_parameter("px", seen * 2.0)
 	for c in [back, live]:
@@ -231,6 +237,7 @@ func _process(dt: float):
 	play(dt)
 	_people()
 	_hand()
+	_piles()
 	move_room(dt)
 	for s in views:
 		var v: Array = views[s]
@@ -245,7 +252,7 @@ func _process(dt: float):
 ## Set up the room for this screen. The usual one: a table with a dealer, others
 ## playing at both ends, the hall behind.
 func room():
-	table_room([["coat", 31, Vector3(-59, -40, 7), 0.30], ["racer", 52, Vector3(60, -38, 7), PI - 0.30]])
+	table_room([["coat", 31, Vector3(-59, -40, 11), 0.30], ["racer", 52, Vector3(60, -38, 11), PI - 0.30]])
 
 func table_room(others: Array):
 	far.eye = Vector3(0, 27, 53)
@@ -281,6 +288,23 @@ func _people():
 	if dealer.is_empty():
 		return
 	near.person("dealer", dealer, dealer_at + Vector3(0, 0, 0.25 * sin(t * 1.7)), PI * 0.5 + 0.10 * sin(t * 0.5), Folk.doing(dealer, dealer_does, t) if dealer_does != "" else "", "", {"k": 1.2})
+
+func _piles():
+	for i in range(maxi(piles.size(), _piled)):
+		var q: Array = piles[i] if i < piles.size() else [Vector2.ZERO, 0.0]
+		var e := _worth(q[1])
+		var high := 0 if q[1] <= 0.0 else clampi(1 + int(q[1] / pow(10.0, e)) / 2, 1, 5)
+		for j in range(5):
+			if j < high:
+				near.put("pile%d_%d" % [i, j], "vx_seat_chip_%d" % (e % 5), in_room(q[0]) + Vector3(0.15 * sin(j * 2.3 + i), 0.15 * cos(j * 3.1), j * 0.96), {"order": 90.0 + j * 0.4, "yaw": j * 0.7 + i, "k": 0.86})
+			else:
+				near.drop("pile%d_%d" % [i, j])
+	_piled = piles.size()
+
+var _piled := 0
+
+static func _worth(n: float) -> int:
+	return clampi(int(log(maxf(n, 1.0)) / log(10.0) + 0.001) - 1, 0, 9)
 
 ## Your hand goes to p and comes back.
 func touch(p: Vector3):
@@ -528,22 +552,23 @@ func draw_chip(ci: CanvasItem, p: Vector2, i: int, text: String, r := 21.0):
 	Look.chip(ci, p, Color("#17141f") if i == 5 else Color(CHIP_COLS[i % 5]), r * k)
 	write(ci, p, text, int(r * (0.62 if text.length() < 4 else 0.52)), GOLD if i == 5 else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 3)
 
-## Chips for n credits, a little pile with the sum beside it.
-func stack(ci: CanvasItem, p: Vector2, n: float, r := 12.0):
-	var e := clampi(int(log(maxf(n, 1.0)) / log(10.0) + 0.001), 0, 9)
-	var high := clampi(1 + int(n / pow(10.0, e)) / 3, 1, 4)
-	for i in range(high):
-		Look.chip(ci, p - Vector2(0, i * 3.0 * k), Color(CHIP_COLS[e % 5]), r * k)
-	write(ci, p - Vector2(0, (high - 1) * 3.0 * k), House.short(n), int(r * 0.95), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 4)
+## Chips for n credits lie at p of the picture: real ones, with the sum over them.
+func stack(_ci: CanvasItem, p: Vector2, n: float, _r := 12.0):
+	if n > 0.0:
+		piles.append([p, n])
 
 func _draw_back():
 	draw_back(back)
 
 func _draw_live():
+	piles.clear()
 	draw_live(live)
 
 ## Does its name stand at the top?
 func named() -> bool:
+	return true
+
+func says() -> bool:
 	return true
 
 ## On the screen itself.
@@ -558,6 +583,14 @@ func _draw_hud():
 			hud.draw_rect(Rect2(0, 0, scr.x, (50.0 - i * 14.0) * sk), Color(0.03, 0.01, 0.02, 0.24))
 		write(hud, Vector2(scr.x * 0.5, 24.0 * sk), str(house.GAMES[id].name).to_upper(), 22, GOLD, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 5)
 	draw_hud(hud)
+	for q in piles:
+		write(hud, near.at(in_room(q[0], 1.0 + 0.96 * clampi(1 + int(q[1] / pow(10.0, _worth(q[1]))) / 2, 1, 5))), House.short(q[1]), 14, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 0.0, 5)
+	if says() and words != "":       # the dealer says it
+		var at_ := near.at(dealer_at + Vector3(0, 0, 17.0))
+		var wide_ := FACE.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18.0 * k)).x + 34.0 * k
+		at_.x = clampf(at_.x, wide_ * 0.5 + 10.0, scr.x - wide_ * 0.5 - 10.0)
+		hud.draw_style_box(Look.box(Color(0.05, 0.025, 0.04, 0.86), Color(GOLD, 0.55), 1, int(9.0 * k)), Rect2(at_ - Vector2(wide_ * 0.5, 16.0 * k), Vector2(wide_, 32.0 * k)))
+		draw_words(hud, at_, 17)
 	var r := scr.x - inset.y - 16.0
 	write(hud, Vector2(r, 16.0 * sk), House.full(house.purse() - owed - put_down()) + " CR", 19, PALE, HORIZONTAL_ALIGNMENT_RIGHT, 0.0, 4)
 	var down := put_down()

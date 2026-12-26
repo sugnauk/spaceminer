@@ -161,6 +161,12 @@ func test_tables():
 		var l: Array = g.casino.st().tally.get(id, [0.0, 0.0, 0.0])
 		ok(rounds > 5 and absf(float(g.S.credits) - (100000.0 - l[0] + l[1])) < 0.5, "%s: %d buttons pressed, the books are right" % [id, rounds])
 		ok(fits, "%s: every spot is on the screen" % id)
+		var seen_ := true                # from your seat every spot can be seen, and a tap there finds it
+		for s in m.spots:
+			var c: Vector2 = (m.spots[s] as Rect2).get_center()
+			var p: Vector2 = m.near.at(m.in_room(c))
+			seen_ = seen_ and Rect2(Vector2.ZERO, m.scr).has_point(p) and (m.near.on_plane("cloth", p) * m.seen).distance_to(c) < 1.0
+		ok(seen_, "%s: a tap on the screen finds its spot on the table" % id)
 		m.close()
 		over.queue_free()
 	# a hand you got up from waits for you

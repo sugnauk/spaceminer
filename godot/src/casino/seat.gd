@@ -27,10 +27,13 @@ class Bit extends Node2D:
 		if r.has_area():
 			draw_rect(r, Color.WHITE)
 
-func _init(game):
+func _init(game, lib_ = null):
 	g = game
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clip_contents = true
+	lib = lib_
+	if lib != null:
+		return
 	lib = Stage3D.new(g)
 	lib.visible = false
 	add_child(lib)
@@ -66,7 +69,7 @@ func _draw():
 		box.call(-264.0, z, 264.0, z + 3.0, Color("#a87638"))
 
 func focal() -> float:
-	return size.y * wide
+	return minf(size.y, size.x * 0.5625) * wide
 
 ## From world to the eye: right, up, towards you.
 func way() -> Basis:

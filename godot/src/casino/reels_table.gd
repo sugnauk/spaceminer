@@ -40,6 +40,12 @@ func room():
 			far.plane("glass%d" % i, null, Vector3(x + GLASS.position.x, DEPTH - 0.4, GLASS.end.y), Vector3(GLASS.size.x, 0, 0), Vector3(0, 0, -GLASS.size.y), {"kind": 2, "order": 8.0})
 	near.plane("cloth", pane.get_texture(), Vector3(GLASS.position.x, DEPTH, GLASS.end.y), Vector3(GLASS.size.x, 0, 0), Vector3(0, 0, -GLASS.size.y))
 
+func margin() -> Rect2:
+	return Rect2(Vector2.ZERO, seen)
+
+func says() -> bool:
+	return false
+
 func named() -> bool:
 	return false
 

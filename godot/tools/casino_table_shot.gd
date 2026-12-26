@@ -69,4 +69,5 @@ func _process(_dt: float) -> bool:
 		_open(str(list[i]))
 		wait = 5
 	wait -= 1
+	m._process(DT)
 	return false
