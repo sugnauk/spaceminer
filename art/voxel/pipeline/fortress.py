@@ -298,22 +298,22 @@ def stores():
 
 
 def cells(open_=False):
-    m = V.Model(64, 38, 26)
-    slab(m, -29, -10, 29, 16, 20, 81, 0.02, 3)
-    m.block(-30, -13, 19, 30, 17, 22, "steel2", 2, top="gunmetal")
+    m = V.Model(64, 38, 38)                                         # tall enough to stand in: people do
+    slab(m, -29, -10, 29, 16, 32, 81, 0.02, 3)
+    m.block(-30, -13, 31, 30, 17, 34, "steel2", 2, top="gunmetal")
     for c in (-19, 0, 19):
-        m.box(c - 7.5, -13, 1, c + 7.5, 6, 17, 0)
-        m.box(c - 7.5, 5.4, 1, c + 7.5, 6.4, 17, "ter_conc2")
+        m.box(c - 7.5, -13, 1, c + 7.5, 6, 29, 0)
+        m.box(c - 7.5, 5.4, 1, c + 7.5, 6.4, 29, "ter_conc2")
         m.block(c - 6, 0, 1, c + 5, 5, 4, "bark", 0.6, top="fabric_oat2")
         swung = open_
-        for i in range(8):
-            x = c - 7 + i * 2.0
-            if swung and 2 <= i <= 6:
-                y = -11 - (i - 2) * 2.0 * 0.5
-                m.bar((c - 3, -10 - (i - 2) * 1.3, 1), (c - 3, -10 - (i - 2) * 1.3, 16.5), 0.55, "steel2")
+        for i in range(5):
+            x = c - 7 + i * 3.5
+            if swung and 1 <= i <= 3:
+                m.bar((c - 3, -10 - i * 2.4, 1), (c - 3, -10 - i * 2.4, 28.5), 0.55, "steel2")
             else:
-                m.bar((x, -10, 1), (x, -10, 17), 0.55, "steel2")
-        m.box(c - 7.5, -10.4, 9, c - (3 if swung else -7.5), -9.6, 9.8, "gunmetal")
+                m.bar((x, -10, 1), (x, -10, 29), 0.55, "steel2")
+        for z in (4, 24):
+            m.box(c - 7.5, -10.4, z, c - (3 if swung else -7.5), -9.6, z + 0.8, "gunmetal")
         m.dot(c + 8.8, -11, 12, "lamp_green" if open_ else "lamp_red", 1.0)
     rust(m, np.ones(m.g.shape, bool), 83, 0.76)
     return m

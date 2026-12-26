@@ -237,6 +237,7 @@ var haul_jobs: Array = []       # tagged cargo waiting for a robot
 var astar: AStarGrid2D
 var walk_astar: AStarGrid2D     # v0.47 for people on foot: props and cover count as walls
 var loot_ui = null              # the open loot panel
+var life = null                 # what they do until they notice you (onfoot/foe_life.gd)
 var bullets: Array = []         # {p, v, dmg, from_player, life}
 var sparks: Array = []          # {p, t, col}
 var objective := {}             # {kind, p, done, taken}
@@ -1827,7 +1828,7 @@ func melee() -> bool:
 			continue
 		hit = true
 		# a takedown: an enemy that hasn't seen you, struck from behind
-		var unaware: bool = e.state == "patrol" and absf(angle_difference(float(e.face), d.angle())) < PI * 0.5
+		var unaware: bool = e.state == "patrol" and absf(angle_difference(float(e.face), d.angle())) < PI * 0.5 or life != null and life.helpless(e)
 		var dmg: float = float(MELEE.dmg) * g.personal.dmg_mult()
 		if unaware and not e.boss:
 			dmg = float(e.hp) + 1.0
@@ -1916,7 +1917,7 @@ func passes() -> bool:
 	return false
 
 func sees(e: Dictionary) -> bool:
-	return not tricks.hidden() and not might.under() and e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p)
+	return not tricks.hidden() and not might.under() and e.p.distance_to(player.p) < see_r() and los(e.p, player.p) and not smoked(e.p, player.p) and (life == null or life.looks(e, player.p))
 
 ## Who a guard goes for: the closest of you and your standing crew that it
 ## can see ({} = nobody in sight). {"p", "ally" (the crew dict, or null)}.
@@ -1979,6 +1980,8 @@ func step_enemy(e: Dictionary, dt: float):
 	if duel.owns(e):
 		duel.act(dt)
 		return
+	if life != null and life.first(e, dt):
+		return
 	brood.kind(e)                              # settles which husks are soldiers
 	robots.kind(e)
 	wreckers.kind(e)
@@ -2036,6 +2039,8 @@ func step_enemy(e: Dictionary, dt: float):
 			e.cool = maxf(float(e.cool), rng.randf_range(float(td().react[0]), float(td().react[1])))
 			g.audio.play("alert", Vector2.ZERO, -8.0)
 			alert_near(e.p, 220.0, int(e.room))     # v0.56: the whole room wakes with them
+		elif life != null and life.idle(e, sp, dt):
+			return
 		else:
 			e.wait = float(e.wait) - dt
 			if float(e.wait) <= 0.0:
@@ -2405,6 +2410,8 @@ func hurt_enemy(e: Dictionary, dmg: float, from: Vector2, blast := false, mine :
 		dmg *= SiteBunker.FRONT_PASS      # a gun nest's shield
 		sparks.append({"p": e.p + (from - e.p).normalized() * 12.0, "t": 0.15, "col": Color(1.0, 0.85, 0.5)})
 	var taken := dmg * (1.0 if blast or flies(e) else cover_mult(e.p, from))
+	if life != null and life.hurt(e, taken):
+		return
 	taken = SiteFinale.hurt(self, e, taken, from, blast)
 	if taken < 0.0:
 		return
@@ -4337,6 +4344,8 @@ func draw_up(v, e: Dictionary):
 	if might.drawn_down(v, e, tn, z):
 		return
 	if brood.draw(v, e, z, tn) or robots.draw(v, e, z, tn) or wreckers.draw(v, e, z, tn) or company.draw(v, e, z, tn):
+		return
+	if life != null and life.draw(v, e, tn, z):
 		return
 	z += brood.rise_z(e)
 	if e.get("asleep", false):

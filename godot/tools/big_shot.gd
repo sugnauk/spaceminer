@@ -9,6 +9,13 @@ extends "res://tools/field_shot.gd"
 ##   breach    the hole in the wall        mine      the Burro at the rubble
 ##   yard      inside, the shield up       boss      the commander, shielded
 ##   cells     prisoners at your side      blow      the charges
+## Their day (planets/base_life.gd; dawn_ and storm_ in front of a name too):
+##   fire      supper at the fire          cards     a hand of cards
+##   cots      asleep behind a windbreak   talk      the quarrel by the gate
+##   digging   the workers                 dog       a guard dog, and its walk
+##   siren     the runner gets there       lights    the breaker pulled
+##   beg       a worker, caught in it      held      the prisoners behind bars
+##   herd      grazing by the road
 ## Crashed ship:
 ##   scar      along the furrow            deck      the two crews at it
 ##   camp      the pirates' camp           clan      the salvagers' camp
@@ -16,8 +23,8 @@ extends "res://tools/field_shot.gd"
 ##   dark      inside the back half        leak      the reactor
 ##   cabin     the survivors               stern     the back half from outside
 
-const BASE := ["road", "gate", "shove", "cliff", "breach", "mine", "yard", "boss", "cells", "blow"]
-const WANT := {"blow": "charges", "cells": "prisoners", "leak": "reactor", "cabin": "survivors"}
+const BASE := ["road", "gate", "shove", "cliff", "breach", "mine", "yard", "boss", "cells", "blow", "fire", "cards", "cots", "talk", "digging", "dog", "siren", "lights", "beg", "held", "herd"]
+const WANT := {"blow": "charges", "cells": "prisoners", "held": "prisoners", "leak": "reactor", "cabin": "survivors"}
 
 func _enter():
 	var g = game
@@ -26,7 +33,7 @@ func _enter():
 		g.ui.front.visible = false
 	g.S = g.new_state(true)
 	g.rebuild_all()
-	var spot := str(spots[at]).trim_prefix("night_")
+	var spot := _bare(str(spots[at]))
 	var ty := "assault" if spot in BASE else "fallen"
 	var m: Dictionary = {}
 	for si in range(g.db.systems.size()):
@@ -34,13 +41,25 @@ func _enter():
 		if not m.is_empty():
 			break
 	m.merge({"tier": 2, "foe": "bandit", "seed": sd, "sv": WANT.get(spot, "plans" if ty == "assault" else "recorder")}, true)
-	for k in ["dil", "mtwist", "night"]:
+	for k in ["dil", "mtwist", "night", "dawn", "storm"]:
 		m.erase(k)
-	if str(spots[at]).begins_with("night_"):
-		m.night = true
+	for k in ["night", "dawn", "storm"]:
+		if str(spots[at]).contains(k + "_"):
+			m[k] = true
 	g.S.current = int(m.wi)
 	g.ground.st().active = m
 	g.sites.enter(str(m.site_key), 0, {})
+
+func _bare(spot: String) -> String:
+	return spot.trim_prefix("night_").trim_prefix("dawn_").trim_prefix("storm_")
+
+## By one of base_life.gd's places, a little south of it, out of their sight.
+func _by(j, k: String, off := Vector2(20, 74)):
+	var n: Array = j.s.life.nooks.filter(func(o): return str(o.k) == k)
+	if n.is_empty():
+		print("no %s here" % k)
+		return
+	_go(n[0].p + off, n[0].p)
 
 func _drive(j, id: String, off: Vector2):
 	var w: Dictionary = j.works.filter(func(x): return str(x.id) == id)[0]
@@ -58,7 +77,7 @@ func _awake(p: Vector2, r: float):
 			e.state = "fight"
 
 func _set_up(spot: String, j):
-	spot = spot.trim_prefix("night_")
+	spot = _bare(spot)
 	var f: Dictionary = j.f
 	match spot:
 		"road":
@@ -89,6 +108,32 @@ func _set_up(spot: String, j):
 		"cells":
 			_go(f.work.cells + Vector2(20, 50), f.work.cells + Vector2(300, 60))
 			j._free()
+		"fire", "cards", "cots", "talk":
+			sc.life.blind = true
+			_by(j, spot)
+		"digging":
+			_go(f.mine[-1] + Vector2(-20, 70), f.mine[-1])
+		"dog":
+			for e in sc.enemies:
+				if e.has("dog"):
+					_go(e.p + Vector2(20, 100), e.p)
+					break
+		"siren":
+			_by(j, "siren")
+			j.s.life.wail()
+		"lights":
+			_by(j, "breaker")
+			j.s.life.douse(true)
+		"beg":
+			_go(f.mine[-1] + Vector2(-20, 70), f.mine[-1])
+			for a in j.s.life.workers:
+				a.temper = "beg"
+				j.s.life._panic(a)
+			_awake(f.mine[-1], 500.0)
+		"held":
+			_go(f.work.cells + Vector2(10, 60), f.work.cells)
+		"herd":
+			_go(j.s.life.herd[0].p + Vector2(215, 30), j.s.life.herd[0].p)
 		"blow":
 			_go(f.gate + Vector2(20, 60), f.door)
 			for e in sc.enemies:
@@ -122,7 +167,12 @@ func _set_up(spot: String, j):
 			j._free()
 
 func _hold(spot: String, j):
-	spot = spot.trim_prefix("night_")
+	spot = _bare(spot)
+	if j.get("f") != null and spot in ["fire", "cards", "cots", "talk", "digging", "held", "herd", "lights"]:
+		sc.life.blind = true                 # they don't mind you
+		for e in sc.enemies:
+			if e.has("dog"):
+				e.dog.nose = 0.0
 	if spot in ["shove", "mine", "hatch"]:
 		sc.mech.hp = 420.0
 	if spot in ["scar", "camp", "clan", "deck", "brk"]:

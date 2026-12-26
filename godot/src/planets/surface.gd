@@ -726,6 +726,9 @@ func _city_look() -> Dictionary:
 ## a bunker raid at night under cold floodlights, a cave in grey overcast
 ## gloom with lanterns at the mouth, a crash under a smoky red sky with the
 ## wreck still burning. Airless worlds keep their black sky.
+## First light, over whatever a mission's place looks like (contract key `dawn`).
+const DAWN := {"sun_dir": Vector3(0.82, 0.24, 0.5), "sun_col": Color(1.0, 0.78, 0.66), "sun_power": 0.56, "amb_col": Color(0.15, 0.18, 0.27), "fill_col": Color(0.28, 0.32, 0.43),
+	"rim_col": Color(1.0, 0.74, 0.6), "zenith": Color(0.24, 0.32, 0.52), "haze": Color(0.95, 0.72, 0.62), "ranges": Color(0.34, 0.35, 0.47), "fog": Color(0.72, 0.68, 0.72, 0.6)}
 const MISSION_LOOKS := {
 	# a base on a plateau at dusk: the sun behind the cliff, their lamps already lit
 	"fortress": {"sun_dir": Vector3(-0.78, 0.3, 0.55), "sun_col": Color(1.0, 0.66, 0.44), "sun_power": 0.72, "amb_col": Color(0.17, 0.17, 0.25),
@@ -833,6 +836,10 @@ func mission_look(lk: Dictionary):
 	elif kind == "camp" and map.has("camp"):
 		fires.append(Vector2(map.camp.get_center()) * T)
 	lk.fires = fires
+	if bool(contract.get("dawn", false)):
+		for k in DAWN:
+			if not (airless and k in ["zenith", "haze", "ranges", "fog"]):
+				lk[k] = DAWN[k]
 
 func _base_look() -> Dictionary:
 	if int(map.biome) == 1:
@@ -873,12 +880,16 @@ func _weather_setup():
 var _dev_storm := -1.0            # dev: --surface-storm 0..1 holds the storm at that strength
 
 const CITY_STORM := 0.15
+const STORM_JOB := 0.8
 
 func _weather_step():
 	wx = Weather.state(site, float(g.S.get("play_time", 0.0)))
 	if _dev_storm >= 0.0 and str(wx.kind) != "":
 		wx.strength = _dev_storm
 		wx.phase = "storm" if _dev_storm > 0.0 else "calm"
+	elif str(wx.kind) != "" and bool(contract.get("storm", false)):
+		wx.strength = maxf(float(wx.strength), STORM_JOB)      # this one was always going to be wet
+		wx.phase = "storm"
 	if giant != null and giant.rain() >= 0.0:
 		wx = {"kind": "thunder", "phase": "storm", "strength": giant.rain(), "left": 0.0}
 	if map.has("areas"):
