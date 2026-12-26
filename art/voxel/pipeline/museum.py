@@ -512,7 +512,7 @@ def deep(k):
     eel's in the ice it swam in. Each in its beast's own colours."""
     m = finer.Model(13, 11, 14)
     m.soft = False
-    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "hole": "nautilus"}[k]
+    m.book = {"moon": "moonworm", "nebula": "leviathan", "ring": "ringeel", "hole": "nautilus", "sun": "sunmoth"}[k]
     m.block(-6, -4, 0, 6, 4, 2, "umbra_black", 0.5)
     m.box(-2.5, -4.5, 0.5, 2.5, -4, 1.5, "brass")
     X, Y, Z = m._grid()
@@ -541,6 +541,18 @@ def deep(k):
         m.fill(lit, "nt_glow")
         m.fill(lit & (np.abs(phi - 1.9) < 0.28), "nt_hot")
         m.fill((np.hypot(X / 4.2, Y / 3.0) < 1) & (Z > 2) & (Z < 3.2), "nt_rock", only_empty=True)
+    elif k == "sun":                                                            # a torn scrap of its wing, the eye in it
+        x, z = X, Z - 7.8
+        n = finer.noise3(m.g.shape, 4, 9)
+        r = np.hypot(x / 5.6, z / 5.6)
+        on = (r < 0.92 + 0.35 * (n - 0.5)) & (np.abs(Y - 0.10 * x * np.sign(x) * 0.3) < 0.7)
+        m.fill(on, "sm_a")
+        m.fill(on & (r > 0.80 + 0.35 * (n - 0.5)), "sm_band")
+        q = np.hypot(x / 4.0, z / 3.0)
+        for lim, mat in ((1.0, "sm_eye"), (0.86, "sm_glow"), (0.60, "sm_hot")):
+            m.fill(on & (Y < 0.2) & (q < lim), mat)
+        m.fill(on & (Y < 0.2) & (np.abs(x) < 0.75 * np.clip(1 - np.abs(z) / 2.7, 0, 1) + 0.12) & (np.abs(z) < 2.6), "sm_eye")
+        m.fill((np.hypot(X / 2.4, Y / 2.0) < 1) & (Z > 2) & (Z < 3.4), "sm_c", only_empty=True)
     else:
         n = finer.noise3(m.g.shape, 5, 12)
         on = (np.hypot(X / 5.2, Y / 3.4) < 1.0 - 0.08 * (Z - 2)) & (Z > 2) & (Z < 5.2 + 3.0 * (n - 0.5))
@@ -657,7 +669,7 @@ def flag(k):
         m.fill(on & (np.abs(x + z * 0.5) < 0.8) & (np.abs(z) < 6.5), b)
     else:                                                # an eye with claws
         m.fill(on & (np.abs(z) < 3.2 * np.cos(np.clip(x / 6.2 * 1.57, -1.57, 1.57))) & (np.abs(x) < 6.2), c)
-        m.fill(on & (np.abs(x) < 0.9 + 0.1 * z) & (np.abs(z) < 2.6), "umbra_black")
+        m.fill(on & (np.abs(x) < 0.9 + 0.1 * z) & (np.abs(z) < 2.6), "sm_eye")
         for s in (-1, 1):
             m.fill(on & (np.abs(x - s * (2.2 + np.abs(z) * 0.35)) < 0.6) & (np.abs(z) > 3.4) & (np.abs(z) < 6.4), c)
     m.fill(on & (n > 0.76) & (X > 2), "umbra_black")      # burnt
@@ -681,7 +693,7 @@ for _n, _s in STYLES.items():
                    _p + "stand": lambda s=_s: stand(s), _p + "pillar": lambda s=_s: pillar(s), _p + "frames": lambda s=_s: frames(s)})
 for _k in PARTS + ("rods_w", "rods_e"):
     MODELS["vx_mu_bone_" + _k] = lambda k=_k: bone(k)
-for _k in ("moon", "nebula", "ring", "hole"):
+for _k in ("moon", "nebula", "ring", "hole", "sun"):
     MODELS["vx_mu_deep_" + _k] = lambda k=_k: deep(k)
 for _k in FLAGS:
     MODELS["vx_mu_flag_" + _k] = lambda k=_k: flag(k)

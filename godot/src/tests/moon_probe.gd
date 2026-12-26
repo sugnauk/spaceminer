@@ -1,7 +1,7 @@
 extends RefCounted
 ## Flies a giant's whole job by itself (the Moon worm, or --mb-kind), over and over, and says how it
 ## went (galaxy/deep/):
-##   godot --headless --path godot -- --smoke --moon-bot [--mb-kind moon|nebula|ring|hole] [--mb-tier 1-5] [--mb-hull sparrow] [--mb-reps 3] [--mb-most 600] [--mb-care 0..1] [--mb-guns 1.0] [--mb-trace]
+##   godot --headless --path godot -- --smoke --moon-bot [--mb-kind moon|nebula|ring|hole|sun] [--mb-tier 1-5] [--mb-hull sparrow] [--mb-reps 3] [--mb-most 600] [--mb-care 0..1] [--mb-guns 1.0] [--mb-trace]
 
 const DT := 1.0 / 60.0
 var g

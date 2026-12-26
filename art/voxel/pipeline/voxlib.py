@@ -1206,6 +1206,37 @@ BOOKS = {
         ("nt_rock", "#4a4148", 0, 0),
         ("nt_rock2", "#332c33", 0, 0),
     ],
+    # the Sun moth, and the butterflies that look for the same light
+    "sunmoth": [
+        # (the shader takes a bent model's first six for the Storm ray's veins: none of these is on a wing)
+        ("sm_fur3", "#e4d7c3", 0.02, 0),
+        ("sm_hot", "#ffc27a", 1.6, 0),
+        ("sm_eye", "#070405", 0, 0.2),
+        ("sb_fur", "#5a5068", 0, 0),
+        ("sm_spare", "#000000", 0, 0),
+        ("sm_spare2", "#000000", 0, 0),
+        ("sm_a", "#2b2129", 0, 0),
+        ("sm_b", "#1f171e", 0, 0),
+        ("sm_c", "#3d2e38", 0, 0),
+        ("sm_vein", "#0f0a10", 0, 0),
+        ("sm_band", "#6b4540", 0, 0),
+        ("sm_band2", "#96705a", 0, 0),
+        ("sm_bone", "#dccbb0", 0, 0),
+        ("sm_bone2", "#b39c80", 0, 0),
+        ("sm_fur", "#c4b09a", 0, 0),
+        ("sm_fur2", "#927d6e", 0, 0),
+        ("sm_dim", "#a5301a", 0.6, 0),
+        ("sm_glow", "#ff5a1e", 1.1, 0),
+        ("sm_dead", "#171013", 0, 0.25),
+        ("sb_dark", "#17121f", 0, 0),
+        ("sb_dark2", "#2a2434", 0, 0),
+        ("sb_vein", "#0c0912", 0, 0),
+        ("sb_deep", "#0d4f8c", 0.35, 0),
+        ("sb_blue", "#1488cc", 0.55, 0),
+        ("sb_sky", "#3cc0ee", 0.8, 0),
+        ("sb_pale", "#a4efff", 1.05, 0),
+        ("sb_amber", "#e8742c", 0.5, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

@@ -7,8 +7,8 @@ extends RefCounted
 ##
 ## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
 ## glowing split in it stands off its planet, or a bank of cloud with old bones
-## in it, a black gap in ice rings, or a black hole (BEASTS: the Moon worm first, then the
-## Nebula leviathan, the Ring eel and the Black hole nautilus, then whichever you have killed least). [Use] over it takes you in
+## in it, a black gap in ice rings, a black hole, or a small lost star (BEASTS: the Moon worm first, then the
+## Nebula leviathan, the Ring eel, the Black hole nautilus and the Sun moth, then whichever you have killed least). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
 ## at the mouth.
@@ -68,6 +68,15 @@ const BEASTS := {
 		"take": "The pull takes big ships apart, so go small. If yours won't do I'll have a %s waiting. It's the light in its shell that keeps it up. Think about that.",
 		"back": "You got out. Most things don't. It'll have lit its lamps again by the time you're back, and the hole will still be hungry.",
 		"done": "Gone, shell and all? Then there's nothing to show for it but your word, pilot, and I'll take that."},
+	"sun": {"loan": "tern", "look": "sun", "model": "vx_dp_moth_head",
+		"job": "Kill the Sun moth at the lost star off %s. Small ships only", "into": "the light", "enter": "Fly into the light", "label": "THE LOST STAR",
+		"steps": ["Fly into the star's light, from shadow to shadow", "Kill the Sun moth"],
+		"hello": ["Hedda. There's a little star drifting loose, and every few hours it goes out. For a minute. Stars don't do that, pilot. I had a crew look closer, and they say something was sitting in front of it, and it had eyes."],
+		"found": ["Another small star, and it's blinking. You and I both know what that is. Bring something small.",
+			"I've a pilot here who won't switch his lamps on any more. He says it came to the light. I'd like you to go and see it."],
+		"take": "That close to a star you'll cook, so stay in the shade. If yours is too big I'll have a %s waiting. The only shade out there is behind the moth. I'm sorry. I did look for another way.",
+		"back": "Singed, but you're out. It will have grown its eyes back by the time you return. Moths don't leave a light.",
+		"done": "It flew into it? Straight in? Well. That's what they do, in the end. The star's stopped blinking, and there are blue ones round it now. They're harmless. Let them be."},
 }
 
 var g
@@ -296,4 +305,4 @@ func look():
 	moon.position = o.site if alive else husk.p
 	moon.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 	moon.get_child(1).visible = alive
-	moon.get_child(1).modulate.a = 0.62 + 0.38 * sin(g.time * 1.1)
+	moon.get_child(1).modulate.a = 1.0 if what == "sun" else 0.62 + 0.38 * sin(g.time * 1.1)     # (the moth itself is in its picture)

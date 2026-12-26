@@ -8,6 +8,7 @@ extends RefCounted
 ##   moon    silkfin, round the crystal: off the hole it will come out of, off its line
 ##   nebula  bream, over the cloud: off the light that swells, into the gaps
 ##   hole    silkfin, well out from the hole: off the line of its arms and its shell, out of its rocks' way
+##   sun     cinder carp, in the shade: off its line, out of its dust and its eyes' light
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
@@ -23,7 +24,9 @@ const KINDS := {
 	"ring": {"nm": "sprat", "n": 9, "k": 1.15, "wide": 72.0, "speed": 620.0, "col": Color(0.7, 0.9, 1.0),
 		"say": "The sprats know the way: follow them through"},
 	"hole": {"nm": "silkfin", "n": 8, "k": 0.8, "wide": 80.0, "speed": 560.0, "col": Color(0.6, 0.9, 1.0),
-		"say": "The silkfin feel it coming: they swim where it won't strike"}}
+		"say": "The silkfin feel it coming: they swim where it won't strike"},
+	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 540.0, "col": Color(1.0, 0.66, 0.4),
+		"say": "The cinder carp know the shade: they swim where it won't strike"}}
 const THINK := 0.12
 const ROOM := 90.0                # they want to be this far outside what will be hit
 const KEEP := 90.0                # ... and this far from your ship
@@ -81,6 +84,24 @@ func risk(q: Vector2) -> float:
 			k += _ring(w, q)
 		"hole":
 			k += _hole(w, q)
+		"sun":
+			k += _sun(w, q)
+	return k
+
+func _sun(w, q: Vector2) -> float:
+	var k: float = (1.0 - w.h.shade_at(q)) * (2.0 if w.move == "flare" else 0.5)
+	k += clampf((q.y - 560.0) / 60.0, 0.0, 2.0) + clampf((absf(q.x) - 860.0) / 60.0, 0.0, 2.0) + clampf((-130.0 - q.y) / 60.0, 0.0, 2.0)
+	if not w.hid and w.move != "flare":
+		k += _round(q, w.q, 130.0)
+	for c in w.clouds:
+		k += _round(q, c.at, float(c.r))
+	for b in w.beams:
+		var from: Vector2 = w.eye_at(int(b.e))
+		k += _line(q, from, from + (b.dir as Vector2) * 1400.0, 40.0)
+	for s in w.scales:
+		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.6, 20.0)
+	if w.move == "dive" and int(w.ms) == 0 or w.move == "dark" and int(w.ms) == 1:      # it will fall at you
+		k += _line(q, w.q, w.me() + (w.me() - w.q), 80.0)
 	return k
 
 func _hole(w, q: Vector2) -> float:

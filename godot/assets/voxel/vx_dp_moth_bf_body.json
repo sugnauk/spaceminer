@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_moth_bf_body",
+ "voxel": 1.5,
+ "w": 225,
+ "h": 143,
+ "pad": 1,
+ "depth": 52,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.62
+}

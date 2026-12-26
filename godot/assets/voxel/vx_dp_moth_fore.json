@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_moth_fore",
+ "voxel": 1.5,
+ "w": 330,
+ "h": 295,
+ "pad": 1,
+ "depth": 16,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.75
+}

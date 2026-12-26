@@ -170,6 +170,10 @@ const LINES := {
 		"There's a black hole off {place}, a small one, and something with a shell floating at the edge of it. The lights in that shell hold it up. Shoot the gold rooms until they go dark, and the hole does the rest. Stay out of the bright part yourself.",
 		"Off {place}: a black hole, and blue lights next to it. When it pulls its head in, get out of its way. When the hole spits fire, dash through it. It lies over to fill its lamps, and that's your moment.",
 	],
+	"deep_sun": [
+		"There's a lost star off {place}, no bigger than a moon, and something with four wings sitting in its light. The light will cook you, so fly in its shadow. That puts you right in front of its eyes, so shoot them out. Each one you put out tears a wing.",
+		"Off {place}: a small star that keeps going dark. When it shuts its wings, the star is about to flare: get behind it. When it opens them again it's basking, and that's your moment. If everything goes black, look for the eyes.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",

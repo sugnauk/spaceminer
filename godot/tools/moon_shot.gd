@@ -5,11 +5,13 @@ extends SceneTree
 ## move@seconds for a move of the fight: lunge@1.2, coil@6; stage number after
 ## a slash: bite/1@3.0. "way@x" stands x units down the way in and lets the worm
 ## cross. outside: the moon from space, its hunt taken (alone in the list).
-## clean: no HUD. nebula: the Nebula leviathan and its sea instead; there
+## after: the same with the beast
+## dead (the Sun moth's has the butterflies of flight/flutter.gd). clean: no HUD. nebula: the Nebula leviathan and its sea instead; there
 ## "gullet@x" stands x units down its throat, "inside:move@s" is a move of its
 ## heart and "dying@s" its end. ring: the Ring eel; there "chase@0.6" is you in
 ## its wake, so far (0..1) on the way to catching it. hole: the Black hole
-## nautilus; there "fall@0.6" is you so far (0..1) on the way in. Run under xvfb-run.
+## nautilus; there "fall@0.6" is you so far (0..1) on the way in. sun: the
+## Sun moth, "fall" as for the nautilus. Run under xvfb-run.
 
 var g
 var frame := 0
@@ -31,7 +33,7 @@ func _initialize():
 	for q in a[1].split(","):
 		if q == "clean":
 			clean = true
-		elif q in ["nebula", "moon", "ring", "hole"]:
+		elif q in ["nebula", "moon", "ring", "hole", "sun"]:
 			beast = q
 		else:
 			jobs.append(q)
@@ -54,6 +56,10 @@ func _process(_dt: float) -> bool:
 				g.S.hull_id = i
 		g.rebuild_all()
 		g.ship.compute()
+		if jobs[0].begins_with("after"):
+			g.dhunts.st().husk = {"wi": int(g.S.current), "p": Vector2(-2600, 2200), "beast": beast}
+			g.S.player = Vector2(-2380, 2340)
+			return false
 		if "outside" in jobs:
 			g.dhunts.st().open = g.dhunts.make(1, beast)
 			g.dhunts.st().open.planet = int(g.S.current)
@@ -87,7 +93,7 @@ func _process(_dt: float) -> bool:
 	if zoom > 0.0:
 		g.zoom = zoom
 		g.zoom_target = zoom
-	if str(cur[0]) == "outside":
+	if str(cur[0]) in ["outside", "after"]:
 		g.S.velocity = Vector2.ZERO
 	var w = g.deep.w
 	if w == null:
@@ -116,8 +122,8 @@ func _begin(q: String):
 	var what := q.get_slice("@", 0)
 	t0 = g.time
 	snap = 12
-	if what == "outside":
-		cur = ["outside", 2.0]
+	if what in ["outside", "after"]:
+		cur = [what, 2.0 if what == "outside" else sec]
 		return
 	if what.begins_with("place"):
 		var at := Vector2(float(q.get_slice(":", 1).get_slice("x", 0)), float(q.get_slice(":", 1).get_slice("x", 1)))
@@ -157,7 +163,7 @@ func _begin(q: String):
 		g.deep.auto = true
 		cur = [what, 1.6]
 		return
-	if beast in ["ring", "hole"] and what == "dying":
+	if beast in ["ring", "hole", "sun"] and what == "dying":
 		w.stage = "fight"
 		w._die()
 		g.deep.auto = true
@@ -171,7 +177,7 @@ func _begin(q: String):
 		cur = [what, sec]
 		return
 	if w.stage == "tunnel":
-		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(0, 640) if beast == "hole" else Vector2(-380, 200))
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(0, 640) if beast == "hole" else Vector2(60, 300) if beast == "sun" else Vector2(-380, 200))
 		w.size_up(2)
 		w.begin()
 		g.zoom_target = 0.8
@@ -182,6 +188,11 @@ func _begin(q: String):
 		if beast == "hole":
 			for c in range(9):
 				w.pools[c] = 0.0 if c < w.p * 3 else w.top / 9.0
+		elif beast == "sun":
+			for c in range(6):
+				if c < w.p * 2:
+					w.wound(c, 1.0e6)
+			w.goals.owed = false
 		what = what.get_slice("/", 0)
 	if what != "arrive":
 		w.again()
@@ -197,9 +208,13 @@ func _begin(q: String):
 			w.q = Vector2.from_angle(w.orbit) * w.float_r()
 			g.S.player = g.deep.AT + Vector2.from_angle(w.orbit + 0.75) * 720.0
 			w.a = (w.me() - w.q).angle()
+		elif beast == "sun":
+			w.q = Vector2(0, -130)
+			w.h.dusk = 0.0
+			g.S.player = g.deep.AT + Vector2(60, 300)
 		else:
 			w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
 		w.start(what, 1.0)
-		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["fill"] if beast == "hole" else ["flop"]
+		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["fill"] if beast == "hole" else ["bask"] if beast == "sun" else ["flop"]
 		w.si = 0
 	cur = [what, sec]
