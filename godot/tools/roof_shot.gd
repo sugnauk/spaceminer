@@ -3,7 +3,7 @@ extends SceneTree
 ## after_hours.gd), staged and saved as screenshots. Run under xvfb-run:
 ##   godot --path godot --fixed-fps 20 -s res://tools/roof_shot.gd -- out_dir CITY sv weather seed[:map] spot [spot ...] [bench]
 ## CITY is a capital's shape (city_form.gd); sv a variation (gang, bounty,
-## jammers, home, works, records); weather clear, rain or fog. Spots:
+## jammers, home, works, records, tally); weather clear, rain or fog. Spots:
 ##   all       the whole map, small
 ##   0 .. 10   on that roof (or in that room)
 ##   plank     by a plank, one foe on it        kick     as it falls
@@ -97,7 +97,7 @@ func _enter():
 		if str(x.kind) == "city" and FORM.form_of(x) == a[1]:
 			si = x
 			break
-	var ty := "afterhours" if a[2] in ["home", "works", "records"] else "rooftop"
+	var ty := "afterhours" if a[2] in ["home", "works", "records", "tally"] else "rooftop"
 	var m: Dictionary = g.ground.street_offer(0, 1, ty)
 	m.merge({"site_key": si.key, "site": si.name, "wi": g.sites.planet_of(si), "tier": 2, "seed": int(a[4].get_slice(":", 0)), "map": int(a[4].get_slice(":", 1)) if ":" in a[4] else 0, "sv": a[2], "weather": a[3]}, true)
 	m.erase("dil")

@@ -322,6 +322,7 @@ var ship_mode := false            # v0.48 boarding a disabled ship
 var hold_rooms: Array = []        # ship mode: the cargo hold compartments
 var captain := {}                 # ship mode: the captain (an enemy dict)
 var overview := 0.0               # dev: --foot-overview zoom for layout review shots
+var overview_at := Vector2.INF     # dev: what such a shot is centred on (INF: the middle of the map)
 var music_heat := 0.0             # how tense the job is, 0..3, beyond what the enemies show (core/score.gd)
 var plan := {}                    # v0.56 the site plan (site_layout.gd), {} in ship mode
 var took := {}                    # ship mode: units your robots stowed {item id: n}
@@ -1055,7 +1056,7 @@ func _process(dt: float):
 	if overview > 0.0:
 		# dev (--foot-overview 0.3): the whole map in view, for layout review
 		z = ZOOM * overview
-		cam = Vector2(mw, mh) * T * 0.5
+		cam = Vector2(mw, mh) * T * 0.5 if overview_at == Vector2.INF else overview_at
 	world.scale = Vector2(z, z * sy)
 	world.position = (vs * 0.5 - cam * world.scale + shake_offset()).round()
 	view_rect = Rect2(-world.position / world.scale, vs / world.scale)
@@ -1894,7 +1895,7 @@ func die():
 	g.losses.tell("You died", "At %s." % at if at != "" else "", lost, [], [], bx if body_key() != "" else {})
 	g.audio.play("explode", Vector2.ZERO)
 	if g.get("scenes") != null:
-		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": "Gravelock" if where == "prison" else "You died"})
+		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": str(g.law.house().name) if where == "prison" else "You died"})
 
 # ------------------------------------------------------------- enemies
 
@@ -3123,7 +3124,7 @@ func interact():
 			if objective.kind == "vault":
 				var vi: Array = CrateLoot.cover(vault_loot())
 				drops.append({"p": objective.p + Vector2(0, 22), "items": vi, "kind": "body", "name": "The vault", "hint": "What you left in it.", "ask": "Search the vault"})
-				open_loot("THE VAULT", "Relic gear. Take what fits, and get out before anyone notices.", vi)
+				open_loot("THE VAULT", "Relic gear. Take what fits, and get out before anyone notices.", vi, Callable(), {"sealed": true})
 			if bool(mission.get("illegal", false)):
 				SiteRob.took(self)
 			else:
@@ -3212,7 +3213,7 @@ func open_crate(c: Dictionary):
 		c.items = CrateLoot.cover(crate_loot(c))        # the search uncovers them (ui/loot_reveal.gd)
 		save_crate(c)
 		Air.pulse(self, c.p, Color(1.0, 0.78, 0.4), 130.0 if c.rare else 60.0, 1.4 if c.rare else 0.8)
-	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
+	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c), {"sealed": true}))
 
 ## Credits you turn up, with your armour's perk.
 func found_cr(n: int) -> int:

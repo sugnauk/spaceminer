@@ -32,14 +32,16 @@ const Body := preload("res://src/planets/giants/ray_body.gd")
 const Learned := preload("res://src/planets/giants/learned.gd")
 const Energy := preload("res://src/art/energy.gd")
 const V := 1.5
-const HP := [4500.0, 7400.0, 9000.0]
+const HP := [5200.0, 8500.0, 10300.0]
 const WARN := [1.10, 0.92, 0.78]
 const OPEN := [1.0, 0.9, 0.78]
 const BITE := [84.0, 172.0, 220.0]                   # its biggest blow, before armour: at the top it goes through a full shield
 const VEIN := 0.07                                   # of its health, in each vein
 const HALF := 0.6                                    # the storm breaks
 const FLEE := 0.25
-const PARTS := [["left", "Left wing"], ["right", "Right wing"], ["tail", "Sting"], ["horns", "Scoops"]]
+const PARTS := [["left", "Left wing"], ["right", "Right wing"], ["back", "Shoulders"], ["tail", "Sting"], ["horns", "Scoops"]]
+const TARGETS := [["back"], ["left", "right"], ["horns"]]      # what glows in each stage (learned.gd): the pale patches on its shoulders, the veins, the fins at its mouth
+const HEART := 0.07                                  # of its health, in its shoulders
 const LANES := [205.0, 140.0, 75.0]                  # how far out under it each vein's line hangs
 const LANE_R := 17.0
 const HIGH := 275.0                                 # it is a flyer: its shadow lies well clear of it
@@ -159,7 +161,9 @@ func _init(hunt):
 	sc = h.sc
 	rng = h.rng
 	brain = Learned.new(h)
+	brain.aims = TARGETS
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))
+	brain.own = {"back": top * HEART}
 	hp = top
 	for k in REST:
 		q[k] = [REST[k], 0.0]
@@ -192,7 +196,7 @@ func _dead(s: int) -> bool:
 	return veins[s].all(func(x): return float(x) <= 0.0)
 
 func broken(k: String) -> bool:
-	return _dead(0) if k == "left" else _dead(1) if k == "right" else float(part.get(k, 1.0)) <= 0.0
+	return _dead(0) if k == "left" else _dead(1) if k == "right" else brain.gone(k) if brain.own.has(k) else float(part.get(k, 1.0)) <= 0.0
 
 func broken_parts() -> Array:
 	var out: Array = PARTS.map(func(x): return x[0]).filter(func(k): return broken(k))
@@ -208,9 +212,11 @@ func pieces() -> Array:
 		match str(x[0]):
 			"left", "right":
 				k = (veins[0 if x[0] == "left" else 1] as Array).reduce(func(s, y): return s + maxf(0.0, float(y)), 0.0) / (3.0 * top * VEIN)
+			"back":
+				k = maxf(0.0, float(brain.own.back)) / (top * HEART)
 			_:
 				k = maxf(0.0, float(part[x[0]])) / (top * (0.07 if x[0] == "tail" else 0.06))
-		return {"name": x[1], "k": k, "gone": broken(x[0])})
+		return {"key": x[0], "name": x[1], "k": k, "gone": broken(x[0])})
 
 func warn() -> float:
 	return h.by_tier(WARN) + (0.22 if h.read("scar") else 0.0)
@@ -1029,7 +1035,7 @@ func _open_up(k: String):
 	_to("tofeed")
 
 func _long(k: String) -> float:
-	return float(OPENS[k]) * h.by_tier(OPEN) * (1.35 if k == "feed" and h.read("roost") else 1.0) + (0.9 if k == "feed" and broken("horns") else 0.0)
+	return brain.long(float(OPENS[k]) * h.by_tier(OPEN) * (1.35 if k == "feed" and h.read("roost") else 1.0) + (0.9 if k == "feed" and broken("horns") else 0.0))
 
 func _nearest_spire() -> Dictionary:
 	var best := INF
@@ -1108,6 +1114,14 @@ func _op_drained(dt: float):
 	_sag(dt)
 	if wane <= 0.0:
 		_then()
+
+## All that glowed is broken: down it goes, wherever it is.
+func topple():
+	if st in OPENS:
+		wane = brain.long(wane)
+	elif shown and not st in ["break", "run", "bay", "rise", "dying", "dead"]:
+		brain.stop()
+		_crash("It can't hold itself up, and it's falling!")
 
 func _crash(say: String):
 	_to("crash")
@@ -1325,8 +1339,7 @@ func again():
 				gone += 1 if float(veins[s][v]) <= 0.0 else 0
 		if not changed:
 			hp = minf(hp, top * maxf(HALF + 0.05, 1.0 - VEIN * gone))
-	brain.stop()
-	brain.recent = []
+	brain.again()
 	sc.rolls.edge = 0.0
 	p = h.lair if h.phase == "last" else h.inside(h.camp + Vector2(0, -620.0), 100.0)
 	vel = Vector2.ZERO
@@ -1387,6 +1400,10 @@ func _effects(dt: float):
 	rings = rings.filter(func(r): return 30.0 + RING_V * float(r.t) < RING_R)
 	for b in hits:
 		b.t = float(b.t) + dt
+		if rng.randf() < dt * lerpf(24.0, 6.0, clampf(-float(b.t) / float(b.w), 0.0, 1.0)):      # the ground spits before it is struck
+			var a := (b.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, float(b.r) * 0.8)
+			var z: float = h.ground(a)
+			_zap(Vector3(a.x, a.y, z), Vector3(a.x + rng.randf_range(-12, 12), a.y, z + rng.randf_range(16, 46)), 0.10, 0.35)
 		if float(b.t) >= 0.0 and not b.has("done"):
 			b.done = true
 			var c: Vector2 = b.p
@@ -1442,7 +1459,9 @@ func _aim_points():
 				for k in [0.18, 0.38, 0.58, 0.78, 0.95]:
 					_spot(Body.vein(o, s, v, k), ("l%d" if s == 0 else "r%d") % v, 23.0)
 	_spot(Body.at(o, Vector3(54, 0, 6)), "head", 40.0)
-	_spot(Body.at(o, Vector3(10, 0, 6)), "body", 36.0)
+	for s in [-1.0, 1.0]:
+		_spot(Body.at(o, Vector3(18, 21.0 * s, 9)), "back", 34.0)
+	_spot(Body.at(o, Vector3(-4, 0, 6)), "body", 34.0)
 	_spot(Body.at(o, Vector3(-40, 0, 4)), "body", 30.0)
 	for s in [-1.0, 1.0]:
 		var l := Body.horn_line(o, s)
@@ -1463,7 +1482,7 @@ func soft(key: String) -> float:
 	match key:
 		"head":
 			return 1.20 if on else 0.32
-		"body":
+		"body", "back":
 			return 0.95 if on else 0.20
 		"horns", "tail":
 			return (0.6 if broken(key) else 0.8) if on else 0.38
@@ -1477,7 +1496,7 @@ func _hit(a: Vector2, b: Vector2, from: Vector2, skip := []) -> Array:
 			continue
 		var c := Geometry2D.get_closest_point_to_segment(x[0], a, b)
 		if c.distance_to(x[0]) < float(x[3]):
-			var d: float = (x[0] as Vector2).distance_to(from) - (46.0 if str(x[1]).length() == 2 else 0.0)
+			var d: float = (x[0] as Vector2).distance_to(from) - (46.0 if str(x[1]).length() == 2 else 50.0 if str(x[1]) == "back" and brain.left().has("back") else 0.0)
 			if d < best:
 				best = d
 				at = x
@@ -1528,7 +1547,7 @@ func on_line(a: Vector2, b: Vector2) -> bool:
 
 func _strike(x: Array, dmg: float) -> float:
 	var key: String = x[1]
-	var k := soft(key)
+	var k: float = brain.worth({"l": "left", "r": "right"}[key[0]] if key.length() == 2 else key, soft(key))
 	if k > 0.4:
 		sc.feel.mark("hit")
 	flash = maxf(flash, 0.32 if k > 0.6 else 0.14)
@@ -1540,6 +1559,8 @@ func _strike(x: Array, dmg: float) -> float:
 			veins[s][v] = was - dmg * k
 			if float(veins[s][v]) <= 0.0:
 				_cut(s, v)
+	elif brain.hurt_own(key, dmg * k):
+		_break(key)
 	elif part.has(key) and not broken(key) and st != "dying":
 		part[key] = float(part[key]) - dmg * k
 		if broken(key):
@@ -1599,7 +1620,7 @@ func _break(key: String):
 			var at: Vector3 = x[2]
 			for i in range(5):
 				sc.acts.bit("", Vector2(at.x, at.y), at.z, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0), rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.6, 1.2), "vx_gb_ray_shard_%d" % (i % 4))
-	sc.g.notify(str({"tail": "Its sting is off: its tail is short and slow now", "horns": "Its scoops are broken: it takes longer over every meal"}[key]), Color("#ffcf4a"))
+	sc.g.notify(str({"tail": "Its sting is off: its tail is short and slow now", "horns": "Its scoops are broken: it takes longer over every meal", "back": "The lights on its shoulders are out"}[key]), Color("#ffcf4a"))
 	sc.g.giants.on_break(h.terms, key)
 
 func swing(r: float, arc: float, dmg: float) -> bool:
@@ -1751,6 +1772,7 @@ func draw(v):
 	_draw_cage(v, sd)
 	if not shown or o.is_empty() or not sc.visible_at(p - Vector2(0, alt()), 460.0):
 		return
+	o.gild = brain.glows(["left", "right", "back", "horns"])
 	Body.draw(v, o)
 	if line.has("lanes") and float(line.v) > 0.0:
 		var d: Vector2 = line.d

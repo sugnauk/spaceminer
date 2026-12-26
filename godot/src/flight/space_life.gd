@@ -14,6 +14,9 @@ extends RefCounted
 ## Your guns find an animal when no ship is in reach (combat.step_player asks
 ## aim()); shy ones bolt, stout ones turn on you. An attack always warns first:
 ## the animal stops, faces you and lights up, then goes in a straight line.
+## A giant has two stages. In each a third of its body glows (its tail first,
+## then its head): shoot that out and it lies stunned for DOWN s. Nothing shows
+## where it is about to strike; dust shows where it did (art/scorch.gd).
 ## Rocks are cover from what they throw, and one that charges into a rock is
 ## stunned and hurts more. Holding fire mines or hunts by what you point at.
 ## The dead drift; fly over one to haul it in. It gives the same hides, horns
@@ -28,6 +31,7 @@ extends RefCounted
 
 const Data := preload("res://src/flight/space_life_data.gd")
 const FishBody := preload("res://src/art/fish_body.gd")
+const Scorch := preload("res://src/art/scorch.gd")
 
 const HERDS := 4                    # a planet's own, besides the scavengers
 const HERD_R := 210.0
@@ -44,6 +48,13 @@ const GIANT_BACK := 7200.0          # s until another giant grows into a dead on
 const REACH := 350.0                # your guns
 const FAST := 230.0                 # a ship this fast scares a herd
 const TELL := 0.75                  # the warning before an attack
+const TELL_BIG := 1.0               # ... a giant's
+const LATE := 0.6                   # ... and how much longer it holds one back
+const WINDED := 3.5                 # s a giant lies there after charging into a rock
+const DOWN := 5.0                   # ... or with its glowing part shot out
+const DOWN_K := 2.2                 # what a shot is worth then
+const SOFT := 0.15                  # of its health, in a part that glows
+const HALF := 0.5                   # of its health, when its second stage begins
 const RUSH := 430.0                 # speed of a charge
 const LINGER := 4.0                 # s near a hunter before it comes for you
 const HAUL := 80.0                  # fly this near a body to take it in
@@ -57,6 +68,7 @@ var herds := {}                     # id -> {p, water, list, giant, uneasy}
 var bodies: Array = []              # {k, p, v, a, spin, t, size, clean, giant}
 var haz: Array = []                 # attacks under way: {kind, p, v, r, t, life, hurt, col, by, done}
 var puffs: Array = []               # ink
+var dust                            # the dust where a giant struck
 var target := {}                    # the animal your guns are on
 var wi_was := -1
 var still := 0.0                    # s you have lain still
@@ -68,6 +80,8 @@ var rng := RandomNumberGenerator.new()
 func _init(game):
 	g = game
 	rng.seed = 90210
+	dust = Scorch.new(Color("#c4ccd8"))
+	dust.thin = true
 	g.bus.connect("ship_destroyed", func(i): startle(i.get("p", Vector2.INF), 700.0) if int(i.get("wi", -1)) == int(g.S.current) else null)
 
 func store_default() -> Dictionary:
@@ -232,7 +246,7 @@ func make(k: String, p: Vector2) -> Dictionary:
 	var hp := float(d.hp) * lerpf(0.8, 1.25, size) * toughness()
 	return {"k": k, "wild": true, "id": -1, "cls": "fighter" if int(d.rank) < 3 else "destroyer", "p": p, "v": Vector2.ZERO, "a": rng.randf() * TAU, "goal": p, "t": 0.0,
 		"beat": rng.randf() * TAU, "bend": 0.0, "z": rng.randf_range(-26.0, -4.0) if int(d.rank) < 3 else -120.0, "size": size, "hp": hp, "max": hp, "hits": 0,
-		"do": "", "dt": 0.0, "mad": 0.0, "scare": 0.0, "near": 0.0, "n": 0, "rest": 0.0, "hurt": 0.0, "dir": Vector2.RIGHT, "bit": false}
+		"do": "", "dt": 0.0, "mad": 0.0, "scare": 0.0, "near": 0.0, "n": 0, "rest": 0.0, "hurt": 0.0, "dir": Vector2.RIGHT, "bit": false, "stage": 0, "goal_hp": hp * SOFT, "down": false, "lit": 0.0}
 
 func look_scale(f: Dictionary) -> float:
 	return lerpf(0.85, 1.15, float(f.size)) * (1.35 if int(Data.KINDS[f.k].rank) == 3 else 1.0)
@@ -373,6 +387,7 @@ func _live(h: Dictionary, f: Dictionary, me: Vector2, fast: bool, dt: float):
 	var off: float = me.distance_to(f.p)
 	f.t = float(f.t) - dt
 	f.hurt = maxf(0.0, float(f.hurt) - dt * 3.0)
+	f.lit = maxf(0.0, float(f.lit) - dt * 8.0)
 	f.mad = maxf(0.0, float(f.mad) - dt)
 	f.scare = maxf(0.0, float(f.scare) - dt)
 	if g.combat.flag_down():
@@ -486,8 +501,27 @@ func hunting() -> bool:
 
 ## The attack it is about to make, or is making.
 func how(f: Dictionary) -> String:
-	var l: Array = Data.KINDS[f.k].how
+	return str(_move(f)).trim_suffix("_late")
+
+func _move(f: Dictionary) -> String:
+	var d: Dictionary = Data.KINDS[f.k]
+	var l: Array = d.how2 if int(f.stage) > 0 else d.how
 	return l[int(f.n) % l.size()]
+
+## How long it warns before what it does next.
+func tell(f: Dictionary) -> float:
+	return (TELL_BIG if int(Data.KINDS[f.k].rank) == 3 else TELL) + (LATE if _move(f).ends_with("_late") else 0.0)
+
+## Which third of a giant glows now (0 head, 1 middle, 2 tail), or -1.
+func soft(f: Dictionary) -> int:
+	if int(Data.KINDS[f.k].rank) < 3 or float(f.mad) <= 0.0 or float(f.goal_hp) <= 0.0:
+		return -1
+	return 2 if int(f.stage) == 0 else 0
+
+## Which third of it is at p.
+func third(f: Dictionary, p: Vector2) -> int:
+	var u := (p - (f.p as Vector2)).dot(Vector2.from_angle(f.a)) / maxf(1.0, half(f).x)
+	return 0 if u > 0.25 else 2 if u < -0.25 else 1
 
 func _attack(f: Dictionary, me: Vector2, off: float, dt: float):
 	var d: Dictionary = Data.KINDS[f.k]
@@ -501,7 +535,7 @@ func _attack(f: Dictionary, me: Vector2, off: float, dt: float):
 	match str(f["do"]):
 		"close":
 			f.rest = float(f.rest) - dt
-			var near: float = {"ram": 210.0, "shock": 95.0, "fan": 260.0, "bolts": 340.0, "embers": 200.0, "rings": 260.0, "pull": 260.0}[kind] + h.x
+			var near: float = {"ram": 210.0, "shock": 95.0, "fan": 260.0, "bolts": 340.0, "embers": 200.0, "rings": 260.0, "burst": 220.0, "pull": 260.0}[kind] + h.x
 			_swim(f, me, clampf(190.0 / float(d.speed), 1.2, 9.0) if off > near else 0.5, dt)
 			if off < near * 1.1 and float(f.rest) <= 0.0 and (kind != "ram" or absf(angle_difference(float(f.a), (me - (f.p as Vector2)).angle())) < 0.6):
 				f["do"] = "tell"
@@ -509,15 +543,21 @@ func _attack(f: Dictionary, me: Vector2, off: float, dt: float):
 				g.audio.play("giant_tell" if giant else "beast_growl", Vector2.ZERO, 0.0, rng.randf_range(-0.1, 0.1))
 		"tell":
 			var aim: float = (me - (f.p as Vector2)).angle()
-			if float(f.dt) < TELL * 0.75:      # the last moment it no longer follows you: slip aside
+			if float(f.dt) < tell(f) - 0.2:    # the last moment it no longer follows you: slip aside
 				f.a = lerp_angle(float(f.a), aim, minf(1.0, dt * 6.0))
 				f.dir = Vector2.from_angle(f.a)
 			f.v = Vector2.ZERO
+			if giant:                          # it draws back and coils up, slower and slower
+				var u := float(f.dt) / tell(f)
+				f.v = Vector2.from_angle(f.a) * -70.0 * (1.0 - u)
+				f.p = (f.p as Vector2) + f.v * dt
+				f.bend = lerpf(float(f.bend), 0.65 * sin(u * 9.0) * (1.0 - u * 0.4), minf(1.0, dt * 8.0))
 			f.beat = float(f.beat) + dt * 16.0
-			if float(f.dt) > TELL * (1.35 if giant else 1.0):
+			if float(f.dt) > tell(f):
 				f["do"] = "go"
 				f.dt = 0.0
 				f.bit = false
+				f.from_p = f.p
 				_strike(f, kind, me)
 		"go":
 			if kind == "ram":
@@ -526,6 +566,8 @@ func _attack(f: Dictionary, me: Vector2, off: float, dt: float):
 				f.beat = float(f.beat) + dt * 22.0
 				var r: Dictionary = _rock_in((f.p as Vector2) + (f.dir as Vector2) * h.x * 0.8, 0.0, COVER if not giant else 34.0)
 				if not r.is_empty() and float(f.z) > -30.0:
+					if giant:
+						_dust(f)
 					f["do"] = "stun"
 					f.dt = 0.0
 					f.v = Vector2.ZERO
@@ -535,6 +577,8 @@ func _attack(f: Dictionary, me: Vector2, off: float, dt: float):
 				if not f.bit and _touches(f, me, 13.0):
 					f.bit = true
 					_bite(float(d.bite), f.p)
+			if kind == "ram" and giant and float(f.dt) > 1.0:
+				_dust(f)
 			if float(f.dt) > ({"ram": 1.0, "pull": 2.0, "bolts": 1.4, "rings": 1.8}.get(kind, 0.5) as float):
 				f["do"] = "past"
 				f.dt = 0.0
@@ -542,7 +586,8 @@ func _attack(f: Dictionary, me: Vector2, off: float, dt: float):
 		"stun":
 			f.v = Vector2.ZERO
 			f.beat = float(f.beat) + dt * 2.0
-			if float(f.dt) > STUN:
+			if float(f.dt) > (DOWN if bool(f.down) else WINDED if giant else STUN):
+				f.down = false
 				f["do"] = "past"
 				f.dt = 0.0
 				f.n = int(f.n) + 1
@@ -575,6 +620,11 @@ func _strike(f: Dictionary, kind: String, me: Vector2):
 				var a: float = (me - mouth).angle() + (i - (n - 1) * 0.5) * 0.19
 				haz.append({"kind": "shard", "p": mouth, "v": Vector2.from_angle(a) * 330.0, "r": 7.0, "t": 0.0, "life": 1.5, "hurt": bite * 0.55, "col": col, "done": false})
 			g.audio.play("giant_spit", Vector2.ZERO)
+		"burst":                                   # all round it, with room to slip through
+			var a0 := rng.randf() * TAU
+			for i in range(8):
+				haz.append({"kind": "shard", "p": f.p, "v": Vector2.from_angle(a0 + TAU * i / 8.0) * 250.0, "r": 7.0, "t": 0.0, "life": 1.9, "hurt": bite * 0.55, "col": col, "done": false})
+			g.audio.play("giant_burst", Vector2.ZERO)
 		"embers":
 			for i in range(9):
 				haz.append({"kind": "ember", "p": f.p, "v": Vector2.from_angle(TAU * i / 9.0 + rng.randf() * 0.4) * rng.randf_range(90.0, 210.0), "r": 15.0, "t": 0.0, "life": 5.5, "hurt": bite * 0.5, "col": col, "done": false})
@@ -600,9 +650,17 @@ func _bite(share: float, from: Vector2):
 	g.audio.play("beast_bite", Vector2.ZERO)
 	if not g.smoke:
 		g.shake(3.0 + 40.0 * share)
+		g.abilities._hitstop(0.08 if share >= 0.12 else 0.05 if share >= 0.05 else 0.0)
+
+## Where it came through.
+func _dust(f: Dictionary):
+	var a: Vector2 = f.get("from_p", f.p)
+	dust.tone = Color(Data.WATERS[Data.KINDS[f.k].water].col).lerp(Color("#d8d8d8"), 0.5)
+	dust.line(a, (f.p as Vector2) + (f.dir as Vector2) * half(f).x, half(f).y)
 
 func _step_haz(dt: float):
 	var me: Vector2 = g.S.player
+	dust.step([], dt)
 	for z in haz.duplicate():
 		z.t = float(z.t) + dt
 		if z.t < 0.0:
@@ -628,6 +686,8 @@ func _step_haz(dt: float):
 					z.lit = true
 					g.audio.play("giant_crack", Vector2.ZERO, -6.0)
 					hit = off < float(z.r)
+					dust.tone = Color("#d8d4c0")
+					dust.disc(z.p, float(z.r))
 			"pull":
 				if off < 420.0 and off > 1.0:
 					g.S.velocity = (g.S.velocity as Vector2) + ((z.p as Vector2) - me).normalized() * 760.0 * (1.0 - off / 560.0) * dt
@@ -742,7 +802,14 @@ func struck(a: Vector2, b: Vector2, dmg: float) -> bool:
 
 func hurt(h: Dictionary, f: Dictionary, dmg: float, at: Vector2):
 	var d: Dictionary = Data.KINDS[f.k]
-	f.hp = float(f.hp) - dmg * (1.6 if str(f["do"]) == "stun" else 1.0)
+	if soft(f) >= 0 and third(f, at) == soft(f):
+		f.lit = 1.0
+		f.goal_hp = float(f.goal_hp) - dmg
+		if float(f.goal_hp) <= 0.0:
+			_topple(f)
+	f.hp = float(f.hp) - dmg * (DOWN_K if bool(f.down) else 1.6 if str(f["do"]) == "stun" else 1.0)
+	if int(d.rank) == 3 and int(f.stage) == 0 and float(f.hp) < float(f.max) * HALF and float(f.hp) > 0.0:
+		_second(f)
 	f.hits = int(f.hits) + 1
 	f.hurt = 1.0
 	target = f
@@ -762,6 +829,25 @@ func hurt(h: Dictionary, f: Dictionary, dmg: float, at: Vector2):
 		f.scare = 5.0
 		f.from = g.S.player
 	startle(at, 260.0)
+
+## Its glowing part is shot out: it lies there, open.
+func _topple(f: Dictionary):
+	f["do"] = "stun"
+	f.dt = 0.0
+	f.down = true
+	g.audio.play("giant_crack", Vector2.ZERO, 0.0)
+	g.notify("%s is stunned. Shoot it anywhere" % str(Data.KINDS[f.k].name), Color("#ffd27a"))
+	if not g.smoke:
+		g.shake(8.0)
+		g.abilities._hitstop(0.12)
+
+## Half dead, it fights another way, and another part of it glows.
+func _second(f: Dictionary):
+	f.stage = 1
+	f.n = 0
+	f.goal_hp = float(f.max) * SOFT
+	g.audio.play("giant_roar", Vector2.ZERO)
+	g.notify("%s is hurt, and it knows it. Its head glows now" % str(Data.KINDS[f.k].name), Color("#ffd27a"))
 
 ## Few enough holes for a whole hide?
 func is_clean(f: Dictionary) -> bool:
@@ -869,8 +955,13 @@ func draw_voxel(v):
 				pass
 			elif float(f.hurt) > 0.0:
 				o.tint = v.energy(Color("#ffffff"), 0.0, 0.35 * float(f.hurt))
-			elif str(f["do"]) == "tell":
+			elif str(f["do"]) == "tell" and int(Data.KINDS[f.k].rank) < 3:
 				o.tint = v.energy(Color("#ffb060"), 0.15, 0.30 * (0.5 + 0.5 * sin(float(f.dt) * 26.0)))
+			if soft(f) >= 0 or bool(f.down):
+				var glow := 0.36 + 0.08 * sin(float(g.time) * 9.0) if bool(f.down) else maxf(0.58 + 0.14 * sin(float(g.time) * 6.0), float(f.lit))
+				o.gild = {0: glow, 1: glow, 2: glow} if bool(f.down) else {soft(f): glow}
+				if not bool(f.down):
+					v.add_light((f.p as Vector2) + Vector2.from_angle(f.a) * s.x * (0.6 if soft(f) == 0 else -0.6), 20.0, 90.0, Color("#ffd27a"), 0.7 * glow)
 			FishBody.put(v, f.k, f.p, f.a, o)
 	for b in bodies:
 		var s2 := FishBody.solid(b.k).x
@@ -885,6 +976,7 @@ func draw(dr):
 	var ci = dr.ci
 	var z := maxf(0.2, float(g.zoom))
 	var now := float(g.time)
+	dust.draw(ci)
 	for h in herds.values():
 		var col := Color(Data.WATERS[h.water].col)
 		# the motes they feed on
@@ -899,14 +991,6 @@ func draw(dr):
 			if str(f["do"]) == "stun":
 				for i in range(5):
 					ci.draw_circle((f.p as Vector2) + Vector2.from_angle(f.a) * s.x * 0.7 + Vector2.from_angle(now * 4.0 + i * TAU / 5.0) * Vector2(16.0, 8.0), 2.0, Color("#ffe27a"))
-			if str(f["do"]) == "tell" and how(f) == "ram":
-				# the line it will come down
-				var u := clampf(float(f.dt) / TELL, 0.0, 1.0)
-				var a0: Vector2 = (f.p as Vector2) + (f.dir as Vector2) * s.x
-				ci.draw_line(a0, a0 + (f.dir as Vector2) * RUSH, Color("#ff9a5c", 0.10 + 0.14 * u), s.y * 2.0)
-				ci.draw_line(a0, a0 + (f.dir as Vector2) * RUSH * u, Color("#ffd27a", 0.7), 1.6 / z, true)
-			elif str(f["do"]) == "tell" and how(f) in ["shock", "rings"]:
-				ci.draw_arc(f.p, 156.0 if how(f) == "shock" else 200.0, 0, TAU, 64, Color(col, 0.55 * clampf(float(f.dt) / TELL, 0.0, 1.0)), 1.6 / z, true)
 			if float(f.hp) < float(f.max) or is_same(f, target):
 				_bar(ci, f, s, z)
 	for q in puffs:
@@ -944,8 +1028,11 @@ func draw(dr):
 					ci.draw_polyline(pts, Color.WHITE, 2.4, true)
 					ci.draw_circle(x.p, x.r, Color(c, 0.35))
 				else:
-					ci.draw_circle(x.p, float(x.r) * clampf(float(x.t) / 0.8, 0.0, 1.0), Color(c, 0.16))
-					ci.draw_arc(x.p, x.r, 0, TAU, 40, Color(c, 0.8), 1.8 / z, true)
+					# it only crackles there, more and more
+					for i in range(1 + int(float(x.t) / 0.8 * 3.0)):
+						var q0: Vector2 = (x.p as Vector2) + Vector2.from_angle(randf() * TAU) * randf() * float(x.r) * 0.7
+						var q1 := q0 + Vector2(randf_range(-9, 9), randf_range(-9, 9))
+						ci.draw_polyline(PackedVector2Array([q0, q1, q1 + Vector2(randf_range(-10, 10), randf_range(-10, 10))]), Color(c.lightened(0.4), 0.8), 1.6 / z, true)
 			"pull":
 				for i in range(16):
 					var w := fmod(now * 0.9 + i * 0.137, 1.0)

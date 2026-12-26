@@ -420,22 +420,16 @@ func draw_item(v, d: Dictionary, inf: Dictionary, dz: float, hl: bool):
 ## An Oruun behind a counter, here or in a human shop.
 static func draw_keeper(r, v, k: Dictionary):
 	var pose := "sit" if k.get("sit", false) else "idle"
-	var bob := 0.0
 	var who: Dictionary = k.oruun
-	var near: bool = (r.player.p as Vector2).distance_to(k.p) < 70.0
-	var arms := Folk.doing(who, "sit" if pose == "sit" else ("talk" if near else "serve"), r.t)
-	match str(k.state):
-		"wave":
-			arms = "wave%d" % (int(float(k.st) * 5.0) % 2)
-		"bow":
-			arms = "clasp"
-			bob = -absf(sin(float(k.st) * 3.5)) * 1.5        # a nod
+	var c := Folk.carriage(k, who.folk if who.has("folk") else who, r.t, r.player.p, pose == "sit")
+	var arms := str(c.arms)
+	if pose == "sit" and str(k.state) == "idle":
+		arms = Folk.doing(who, "sit", r.t)
+	var up := float(c.hop) - (float(c.dip) * 0.6 if pose == "idle" else 0.0)
 	if str(k.get("cast", "")) != "":
-		Cast.draw(v, str(k.cast), k.p, k.face, float(k.z) + bob - (r.Crowd.SIT_DROP if pose == "sit" else 0.0), k.p.y + 0.1, "sit" if pose == "sit" else arms,
-			Folk.toward(k.p, float(k.face), r.player.p) if near else Folk.glance(who, r.t))
+		Cast.draw(v, str(k.cast), k.p, k.face, float(k.z) + up - (r.Crowd.SIT_DROP if pose == "sit" else 0.0), k.p.y + 0.1, "sit" if pose == "sit" else arms, float(c.turn))
 		return
-	Oruun.put(v, who, pose, k.p, k.face, float(k.z) + (bob if pose == "idle" else 0.0), k.p.y + 0.1, r.Crowd.SIT_DROP, arms,
-		Folk.toward(k.p, float(k.face), r.player.p) if near else Folk.glance(who, r.t))
+	Oruun.put(v, who, pose, k.p, k.face, float(k.z) + up, k.p.y + 0.1, r.Crowd.SIT_DROP, arms, float(c.turn))
 
 ## Light drifting down the stream, and rings on the pool: a slow one always,
 ## bright ones after the Chime is rung.

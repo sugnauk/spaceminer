@@ -15,6 +15,7 @@ const Body := preload("res://src/galaxy/deep/moon_body.gd")
 const Trail := preload("res://src/galaxy/deep/trail.gd")
 const Worm := preload("res://src/planets/giants/worm_body.gd")
 const Energy := preload("res://src/art/energy.gd")
+const Goals := preload("res://src/galaxy/deep/goals.gd")
 
 const NAME := "THE MOON WORM"
 const PINK := Color(1.0, 0.30, 0.55)
@@ -53,21 +54,27 @@ const SEQS := [
 ]
 ## What to learn, once each, while it is happening.
 const HINTS := {
-	"lunge": "Its glow shows which hole, and the light on the floor which way: get off the line",
+	"lunge": "Its glow shows which hole, and it comes straight at you: move once it does",
 	"spit": "Fly through the gaps between the rocks",
 	"bite": "It draws back before it strikes: dash as it comes",
 	"inhale": "Boost away from its mouth, or put shots down its throat until it chokes",
 	"noose": "It is closing a ring round you: get out through the gap behind its tail",
 	"scream": "The crystal shows where the ring will be broken: be there",
-	"fall": "Watch the marks: that is where the rock comes down",
+	"fall": "Watch for the shadows: that is where the rock comes down",
 	"coil": "It is eating the crystal to heal: shoot its bands until it lets go",
 }
+
+## Which of its CLUSTERS glow in each stage (goals.gd).
+const SETS := [[0, 1, 2], [3, 4, 5], [6, 7, 8]]
+## Said as you go in again.
+const AGAIN := ["The hole lights up before it comes. Look for the glow, not for the worm", "After it runs into a wall it can't move. Wait for that", "The bands that burn gold count in full, even as it goes by"]
 
 var d                             # deep.gd
 var g
 var h                             # hollow.gd
 var body: Trail
 var rng := RandomNumberGenerator.new()
+var goals: Goals
 var t := 0.0
 var stage := "tunnel"             # tunnel, fight, dying, dead
 var hp := 1.0
@@ -132,8 +139,9 @@ func _init(deep):
 func size_up(tier: int):
 	var dps: float = maxf(20.0, g.ship.gun_dps(g.ship.guns(), "frigate"))
 	var normal: float = [70.0, 110.0, 160.0, 210.0, 260.0][clampi(tier - 1, 0, 4)]
-	top = 44.0 * sqrt(dps * normal)
+	top = 50.0 * sqrt(dps * normal)
 	hp = top
+	goals = Goals.new(self, SETS, "stuck")
 	pools = []
 	for i in range(CLUSTERS.size()):
 		pools.append(top * BAND)
@@ -379,6 +387,9 @@ func _fight(dt: float):
 	call("_m_" + move, dt)
 
 func _next():
+	if goals.owed:
+		start(goals.fall, 0.9)
+		return
 	if si >= seq.size():
 		var was := p
 		p = maxi(p, phase())
@@ -415,6 +426,7 @@ func done(rest := 0.35):
 	spokes = []
 	breathe = rest
 	open_t = 0.0
+	goals.up()
 	gape_to = 0.0
 	crown_to = 0.05
 	d.landed = {}
@@ -599,7 +611,7 @@ func _m_stuck(dt: float):
 				d.passed("lunge")
 				ms = 4
 				mt = 0.0
-				open_t = 4.4
+				open_t = goals.open(4.4)
 				d.slam(v2(body.head))
 				d.hint("It has run itself into the wall: shoot the swollen bands", "open")
 				for i in range(4):
@@ -692,7 +704,7 @@ func _sink(dt: float) -> bool:
 	return mt > 0.45
 
 func _lie_open(sec: float, why: String):
-	open_t = sec
+	open_t = goals.open(sec)
 	d.hint(why, "open")
 
 func _m_bite(dt: float):
@@ -1180,14 +1192,14 @@ func shot(i: int, amt: float):
 		return
 	var c := cluster(i)
 	if c < 0:
-		_lose(amt * HIDE)
+		_lose(amt * (HIDE if not goals.down else Goals.STAG_K))
 		return
 	wound(c, amt)
 
 func wound(c: int, amt: float):
 	if stage != "fight" or c >= pools.size() or float(pools[c]) <= 0.0:
 		return
-	amt *= OPEN if open_t > 0.0 else CLENCH
+	amt *= goals.worth(c, OPEN if open_t > 0.0 else CLENCH)
 	amt = minf(amt, float(pools[c]))
 	hot[int(CLUSTERS[c])] = 1.0
 	hot[int(CLUSTERS[c]) + 1] = 1.0
@@ -1198,6 +1210,7 @@ func wound(c: int, amt: float):
 	if float(pools[c]) <= 0.5:
 		pools[c] = 0.0
 		_burst(c)
+		goals.broke(c)
 
 func _burst(c: int):
 	_lose(top * BURST)
@@ -1305,7 +1318,7 @@ func _dying(dt: float):
 # --------------------------------------------------------------------- drawing
 
 func looks() -> Dictionary:
-	var o := {"open": gape, "crown": crown, "sore": sore() if stage != "dead" else {}, "broken": broken(), "lit": lit, "flash": flash * 0.6, "hot": hot,
+	var o := {"open": gape, "crown": crown, "sore": sore() if stage != "dead" else {}, "broken": broken(), "lit": lit, "flash": flash * 0.6, "hot": hot, "gild": goals.gild() if goals != null else {},
 		"sway": func(i): return 0.05 * sin(t * 2.6 + i * 1.7) * (1.0 + 2.0 * gape), "jaw": func(i): return 0.06 * sin(t * 3.4 + i * 2.1) * gape}
 	if body.neck:
 		o.look = body.look
@@ -1420,9 +1433,6 @@ func lamps(v):
 	if stage == "fight" and ms == 2 and move in ["lunge", "stuck", "bite", "spit", "inhale", "noose", "scream", "coil"] or ms == 1 and move == "coil":
 		var u := clampf(mt / maxf(tell, 0.1), 0.0, 1.0)
 		h.lamp(v3(mouth(a) + way_in(a) * 40.0, 10), 260.0 + 170.0 * u, PINK, (0.7 + 1.5 * u) * (0.85 + 0.15 * sin(t * 30.0)))
-	if not lane.is_empty() and (lane[0] as Vector2).distance_to(lane[1]) > 1.0:
-		for i in range(4):
-			h.lamp(v3((lane[0] as Vector2).lerp(lane[1], (i + 0.7) / 4.4), -70), 190.0, PINK, 0.55 * float(lane[2]))
 	for q in spokes:
 		for i in range(2):
 			h.lamp(v3(Vector2.from_angle(float(q[0])) * (260.0 + 240.0 * i), -50), 230.0, BLUE, 1.0 * float(q[1]))
@@ -1433,31 +1443,15 @@ func lamps(v):
 	if v != null:
 		v.add_light(h.at + Vector2(0, 70), 10.0, 420.0, BLUE, 0.4 * glow)
 
-## Flat marks under and over it all.
+## Under it all. Nothing shows where it is about to strike: the hole it comes
+## out of glows, and the dust afterwards shows how much it took (deep.gd after).
 func draw_flat(ci: CanvasItem):
-	var at: Vector2 = h.at
-	if not lane.is_empty() and (lane[0] as Vector2).distance_to(lane[1]) > 1.0:
-		var f: Vector2 = (lane[0] as Vector2) + at
-		var e: Vector2 = (lane[1] as Vector2) + at
-		var u := float(lane[2])
-		var n := (e - f).normalized().orthogonal()
-		var w := R * (0.35 + 0.65 * u)
-		ci.draw_colored_polygon(PackedVector2Array([f - n * w, f + n * w, e + n * w, e - n * w]), Color(PINK, 0.05 + 0.09 * u))
-		for s in [-1.0, 1.0]:
-			ci.draw_dashed_line(f + n * w * s, e + n * w * s, Color(PINK, 0.35 + 0.4 * u), 2.4, 16.0)
-	for m in marks:
+	for m in marks:                                      # the shadow of a rock as it falls
 		var u := 1.0 - float(m.t) / float(m.of)
-		var q: Vector2 = (m.p as Vector2) + at
-		ci.draw_circle(q, float(m.r) * (0.35 + 0.65 * u), Color(0.02, 0.02, 0.06, 0.45))
-		ci.draw_arc(q, float(m.r), 0, TAU, 40, Color(1.0, 0.62, 0.45, 0.35 + 0.5 * u), 2.4)
-	if move == "noose" and float(told.get("ring", 0.0)) > 0.0:
-		var k := float(told.ring)
-		ci.draw_set_transform(aim + at, 0.0, Vector2(1.06, 0.94))
-		# drawn the way round it will close: the end of it is the way out
-		var a0 := float(told.a0)
-		ci.draw_arc(Vector2.ZERO, 372.0, a0, a0 + int(told.way) * TAU * 0.86 * k, 64, Color(PINK, 0.75), 3.0)
-		ci.draw_arc(Vector2.ZERO, 372.0, 0, TAU, 64, Color(PINK, 0.05 * k), R * 1.6)
-		ci.draw_set_transform(Vector2.ZERO)
+		ci.draw_circle((m.p as Vector2) + (h.at as Vector2), float(m.r) * (0.35 + 0.65 * u), Color(0.02, 0.02, 0.06, 0.25 + 0.4 * u))
+
+func mark_k(m: Dictionary) -> float:
+	return 1.0 - float(m.t) / float(m.of)
 
 # ---------------------------------------------------------- the test player
 

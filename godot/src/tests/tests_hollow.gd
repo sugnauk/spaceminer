@@ -19,7 +19,7 @@ func _init(tests):
 func suites() -> Array:
 	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
 		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt,
-		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal]
+		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -205,7 +205,7 @@ func test_worm_wounds():
 	ok(w.hp <= b + 0.01, "no more health than its bands still hold")
 	var before: float = w.hp
 	w.edge = 0.0
-	w.shot(5, 10.0)
+	w.shot(int(Worm.CLUSTERS[8]), 10.0)
 	ok(before - w.hp < 10.0, "its plates turn most of a shot")
 	for i in range(1, n):
 		w.wound(i, 1.0e6)
@@ -214,6 +214,26 @@ func test_worm_wounds():
 	g.deep.on_end = func(how): end.how = how
 	_run(20.0)
 	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "and you are out again")
+
+## Shoot out what glows in a stage and it goes down.
+func test_goals():
+	for put in [_fight, _sea, _lane]:
+		var w = put.call()
+		_safe()
+		_run(2.0, func(): _safe(); return false)
+		w.open_t = 0.0
+		if w.get("heat") != null:
+			w.heat = 1.0
+		var set_: Array = w.goals.now()
+		ok(set_ == w.SETS[0] and w.goals.gild().size() == set_.size() * 2, "%s: what glows first %s" % [w.NAME, str(set_)])
+		ok(w.goals.worth(set_[0], 0.7) == 1.0 and w.goals.worth(w.CLUSTERS.size() - 1, 0.7) == 0.7, "they take a shot in full, the rest don't")
+		for c in set_:
+			w.wound(c, 1.0e6)
+		ok(w.goals.owed and w.goals.now().is_empty(), "all of them out: it is about to go down")
+		var s := _run(20.0, func(): _safe(); return w.goals.down)
+		ok(w.goals.down and w.open_t > 4.5 and w.goals.worth(0, 0.05) == w.Goals.STAG_K, "down after %.1f s, for %.1f, and open all over" % [s, w.open_t])
+		_run(9.0, func(): _safe(); return not w.goals.down)
+		ok(not w.goals.down, "and up again")
 
 func test_deep_tries():
 	var w := _fight()

@@ -167,6 +167,7 @@ static func crater(o: Dictionary) -> Vector3:
 ##   mouth    0..1: its mouth plates apart; eyes: [Vector2 x 2] yaw and pitch of each; shut
 ##   lost     {"c0": claw cracked, "p0".."p4": slab gone}
 ##   tuck     it lies in the lava: no legs, no claws
+##   gild     {"c0", "c1", "back", "eyes": how strongly it glows gold}
 ##   flash, heat {"c0": 0..1}; ground (Callable); order
 static func draw(v, o: Dictionary):
 	var eye := Vector3(0, v.view_tan, 1).normalized()
@@ -176,7 +177,9 @@ static func draw(v, o: Dictionary):
 	var fl: float = o.get("flash", 0.0)
 	var low: Callable = o.ground
 	var mid := float(o.order)
+	var gild: Dictionary = o.get("gild", {})
 	var put := func(what: String, p: Vector3, b: Basis, pivot: Vector3, ord: float, s := 1.0, hot := 0.0, upto := INF):
+		v.gild = float(gild.get("eyes" if what.begins_with("stalk") else "back" if what.begins_with("cone") else "c" + what[-1 if not what.ends_with("_x") else -3] if what.begins_with("hand") or what.begins_with("finger") else "", 0.0))
 		v.put_limb(N + what, p, b, pivot, s * BIG, maxf(fl, hot), ord, low.call(Vector2(p.x, p.y)), upto)
 	if not o.get("tuck", false):                           # all of that is under the lava
 		put.call("belly", point(o, Vector3(-2, 0, -12)), way, Vector3(0, 0, 22), mid - 0.6)
@@ -188,6 +191,7 @@ static func draw(v, o: Dictionary):
 		_face(put, o, eye, mid)
 	put.call("shell", point(o, Vector3.ZERO), way, Vector3(0, 0, 24), mid)
 	_volcano(put, v, o, lost, heat, mid)
+	v.gild = 0.0
 
 static func _leg(put: Callable, v, o: Dictionary, i: int, mid: float):
 	var q := bones(o, i)

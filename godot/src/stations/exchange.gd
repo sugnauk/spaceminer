@@ -35,6 +35,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Lively := preload("res://src/art/lively.gd")
+const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const LiftPanel := preload("res://src/stations/lift_panel.gd")
@@ -55,6 +56,7 @@ const CrewMeet := preload("res://src/stations/crew_meet.gd")
 const DecorShop := preload("res://src/stations/decor_shop.gd")
 const PaintShop := preload("res://src/stations/paint_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
+const Shopkeep := preload("res://src/stations/shopkeep.gd")
 const FStyle := preload("res://src/factions/faction_style.gd")
 const Creator := preload("res://src/stations/creator.gd")
 const Showroom := preload("res://src/stations/showroom.gd")
@@ -147,6 +149,7 @@ var props: Array = []           # per floor: [model, pos, angle, tint slot, lift
 var statics: Array = []         # per floor (baked): [model, pos, angle, tint slot, lift, order]
 var lamps: Array = []           # per floor: light positions (ground)
 var glows: Array = []           # per floor: coloured floor glows [pos, radius, colour]
+var shopkeep                    # what the shopkeepers do (shopkeep.gd)
 var keepers: Array = []         # {p, zone, fl, room: Rect2, face, state, st, inside, z}
 var bank                        # LiftBank: the lifts' doors and rides (lift_bank.gd)
 var lifts: Array = []           # one per floor: {p, fl, to = LIFT_ANY, dests (floors, -1 hangar), label}
@@ -163,6 +166,7 @@ var wonders = null              # what there is to find here (deck_wonders.gd)
 var day = null                  # its hours and shifts (day_shift.gd, den_day.gd), where it has them
 var talk                        # what they say about you (crowd_talk.gd)
 var regulars = null             # those who are always here and know you (regulars.gd)
+var moves := RoomMoves.new()    # machines and furniture that move
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
 var desk_fl := 0
@@ -206,6 +210,7 @@ func setup(game, o := {}):
 	white = str(o.get("style", "")) == "white" or args.has("--ex-white")
 	den = str(o.get("style", "")) == "den" or args.has("--ex-den")
 	pick_region(o, args)
+	shopkeep = Shopkeep.new(self, str(get("fac")) if get("fac") != null else region, den or fence)
 	var va := args.find("--ex-view")
 	if va >= 0 and va + 2 < args.size():
 		VIEW_DEG = float(args[va + 1])
@@ -1392,6 +1397,7 @@ func _process(dt: float):
 	if pf != fl:
 		enter_floor(pf)
 	crowd.step(dt, fl)
+	moves.step_all(dt, player.p, crowd.floors[fl].filter(func(n): return not bool(n.get("moving", false))).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var quiet: bool = leaving or modal != null or near is Dictionary or get("hush") == true
 	talk.step(dt, player.p, crowd.floors[fl], quiet)
 	if regulars != null:
@@ -1399,9 +1405,7 @@ func _process(dt: float):
 	update_near()
 	if near == null and not leaving and modal == null:
 		near = meet_near()
-	for k in keepers:
-		if int(k.fl) == fl and not k.has("away"):
-			step_keeper(k, dt)
+	shopkeep.step(dt, keepers.filter(func(k): return int(k.fl) == fl))
 	if day != null:
 		day.step(dt)
 	var vs := get_viewport_rect().size
@@ -1450,33 +1454,6 @@ func walk(dt: float):
 		p.y += step.y
 	player.p = p
 	player.walk = float(player.walk) + step.length()
-
-## Shopkeepers: breathe while idle, wave when you walk in, turn to follow
-## you, point at the display you're looking at, bow when you buy.
-func step_keeper(k: Dictionary, dt: float):
-	k.st += dt
-	var inside: bool = k.room.has_point(player.p) and absf(floor_z(player.p) - float(k.z)) < STEP
-	if inside and not k.inside and k.state != "bow":
-		k.state = "wave"
-		k.st = 0.0
-	k.inside = inside
-	var want: float = float(k.get("rest", k.face))
-	if not k.has("rest"):
-		k["rest"] = k.face
-	if inside:
-		want = (player.p - k.p).angle()
-	k.face = lerp_angle(float(k.face), want, minf(1.0, dt * 6.0))
-	match str(k.state):
-		"wave":
-			if k.st > 1.6:
-				k.state = "idle"
-				k.st = 0.0
-		"bow":
-			if k.st > 0.9:
-				k.state = "idle"
-				k.st = 0.0
-		_:
-			k.state = "point" if inside and near is Dictionary and near.has("zone") and near.zone == k.zone else "idle"
 
 ## Who keeps this shop (folk.gd), dressed for the job in the sector's colour.
 func keeper_who(k: Dictionary) -> Dictionary:
@@ -1673,6 +1650,7 @@ func interact():
 	if kind == "fence":
 		# task 5.7: the black market room fences everything you carry
 		var inf1: Dictionary = items.info(d.item)
+		var had := float(g.S.credits)
 		if str(inf1.lock) != "" or g.contraband.sell_all() <= 0.0:
 			if str(inf1.lock) != "":
 				g.notify(str(inf1.lock), Color("#ff8a4a"))
@@ -1681,6 +1659,7 @@ func interact():
 		d.t = t
 		flash = 1.0
 		g.audio.play("purchase", Vector2.ZERO, -4.0)
+		shopkeep.sold(d.zone, float(g.S.credits) - had, keepers)
 		return
 	if kind == "missions":
 		var inf0: Dictionary = items.info(d.item)
@@ -1708,15 +1687,14 @@ func interact():
 		if str(inf.lock) != "" or inf.get("short", false):
 			g.audio.play("tick", Vector2.ZERO)
 			panel.nope(d)
+			shopkeep.refused(d.zone, keepers)
 			return
+	var before := float(g.S.credits)
 	if items.buy(d.item):
 		d.t = t
 		flash = 1.0
 		g.audio.play("purchase", Vector2.ZERO, -4.0)
-		for k in keepers:
-			if k.zone == d.zone:
-				k.state = "bow"
-				k.st = 0.0
+		shopkeep.sold(d.zone, before - float(g.S.credits), keepers)
 		g.notify(str(inf.name) + (" fitted" if inf.verb == "Fit" else (" equipped" if inf.verb in ["Wear", "Equip"] else (" enjoyed" if inf.verb == "Eat" else " purchased"))), Color("#8fe07a"))
 		if g.get("personal") != null:
 			g.personal.apply_tints(vox)
@@ -1725,6 +1703,7 @@ func interact():
 			restock(d.zone)
 	else:
 		panel.nope(d)
+		shopkeep.refused(d.zone, keepers)
 
 ## The barber's chair: you sit down facing the room and the character
 ## screen opens on hair; closing it stands you back up beside the chair.
@@ -1872,7 +1851,10 @@ func draw_room(v):
 	var still: bool = g != null and g.settings.get("motion", false)      # reduced motion
 	for pr in near_props():
 		if visible_at(pr[1], 140.0, pr[4]):
-			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, tint(pr[3]), pr[4], pr[5])
+			var sc := float(pr[6]) if pr.size() > 6 else 1.0
+			var nm := moves.skin_at(pr[0], pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
+			v.put(nm if still else Lively.pose(v, nm, pr[1], t), pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
+	moves.draw_seen(v)
 	shop_signs.draw(v, t0, still)
 	if ads != null:
 		ads.draw(v)

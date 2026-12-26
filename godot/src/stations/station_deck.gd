@@ -14,6 +14,7 @@ extends "res://src/stations/deck_room.gd"
 
 const Plans := preload("res://src/stations/station_plans.gd")
 const Courts := preload("res://src/stations/deck_courts.gd")
+const Corners := preload("res://src/stations/card_corners.gd")
 const Marks := preload("res://src/stations/station_marks.gd")
 const Wonders := preload("res://src/stations/deck_wonders.gd")
 const Carriage := preload("res://src/stations/carriage.gd")
@@ -71,6 +72,7 @@ var tower := Vector2.ZERO
 var bays: Array = []            # the docks' cargo lifts (dock_lift.gd)
 var shaft                       # what of them is under the floor
 var desk_at := Vector2.INF      # the rescue desk's own place
+var corners                     # the games tables and their people (card_corners.gd)
 var court                       # round the station's landmark (deck_courts.gd)
 var doorways: Array = []        # kept clear while the deck is dressed: before each lift
 var house_at := Vector2.INF      # the doors of the auction house, where there is one
@@ -402,13 +404,13 @@ func furnish(f: int):
 	wonders = Wonders.new(self)
 	wonders.build()
 	court.furnish()
+	corners = Corners.new(self, court)
 	_fill()
 	if fest != null:
 		fest.build()
 	if cup != null:
 		cup.build()
 	start_day()
-	court.sit()
 	doorways.clear()
 
 ## The station's hours (day_shift.gd). The Swarm keeps none.
@@ -1244,8 +1246,8 @@ func update_near():
 		near = {"kind": "tram", "p": mine.post(), "cargo": true, "title": "CARGO LIFT", "what": "Move cargo between your ship and the station"}
 	if near == null and homes and (player.p as Vector2).distance_to(tower_door()) < 44.0:
 		near = {"kind": "tram", "p": tower_door(), "up": true, "title": "TOWER LIFT", "what": "Up to the Oruun Quarter"}
-	if near == null and court != null:
-		near = court.table_near(player.p)
+	if near == null and corners != null:
+		near = corners.near(player.p)
 	if near == null and fest != null:
 		near = fest.play.near(player.p)
 	if near == null and cup != null:
@@ -1270,7 +1272,7 @@ func interact():
 		my_bay().open(g)
 		return
 	if near is Dictionary and near.get("cards", false):
-		open_modal(CardTable.Board.new(g, self, court.host))
+		open_modal(CardTable.Board.new(g, self, near.who[0], near.who))
 		return
 	if near is Dictionary and near.get("cup", false):
 		var b = CardTable.Board.new(g, self, "")
@@ -1318,6 +1320,8 @@ func draw_more(v):
 		fest.draw(v)
 	if cup != null:
 		cup.draw(v)
+	if corners != null:
+		corners.draw(v)
 	for b in bigs:
 		var q: Vector2 = b[1]
 		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):

@@ -62,5 +62,10 @@ static func host(key: String) -> String:
 		return AT[key]
 	return ["oda", "sable", "tamsin", "scan", "pip"][absi(hash(key)) % 5]
 
+## What the others call them.
+static func short(id: String) -> String:
+	var l: PackedStringArray = str(who(id).name).split(" ")
+	return l[1] if l[0] in ["Old", "Commander"] else l[0]
+
 static func who(id: String) -> Dictionary:
 	return LIST.get(id, CUP.get(id, LIST.pip))

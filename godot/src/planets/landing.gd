@@ -331,7 +331,7 @@ func lock(key: String) -> String:
 	if wi != int(g.S.current):
 		return "Fly to %s first" % (str(g.db.planets[wi].name) if wi >= 0 else "that planet")
 	if g.get("law") != null and g.law.in_prison():
-		return "You are serving time in Gravelock"
+		return "You are serving time in %s" % str(g.law.house().name)
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
 	if g.fuel.stranded():

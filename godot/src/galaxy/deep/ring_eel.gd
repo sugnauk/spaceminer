@@ -14,6 +14,7 @@ extends RefCounted
 
 const Body := preload("res://src/galaxy/deep/eel_body.gd")
 const Energy := preload("res://src/art/energy.gd")
+const Goals := preload("res://src/galaxy/deep/goals.gd")
 
 const NAME := "THE RING EEL"
 const RED := Color(1.0, 0.34, 0.16)
@@ -53,20 +54,26 @@ const SEQS := [
 const HINTS := {
 	"slam": "It swings right across the lane: dash through it as it comes",
 	"shed": "It shakes its ice off: find the gap in each row",
-	"jets": "Its vents fire where the lines are: stay between them",
+	"jets": "Its vents spit before they fire: stay between them",
 	"flat": "Flat out it has to open its vents: draw level and shoot them",
 	"pull": "It is getting away: tuck in behind its tail",
-	"ram": "It breaks the ice ahead of it: keep off the marks",
+	"ram": "It breaks the ice ahead of it: keep out of the shadows",
 	"burrow": "Follow it down the hole before the walls close behind you",
 	"bite": "It bites down the line: get off it, or dash as it comes",
 	"breath": "Its fire swings across: dash through it",
 	"gap": "You fit through that gap. It doesn't",
 }
 
+## Which of its CLUSTERS glow in each stage (goals.gd).
+const SETS := [[0, 1, 2, 3], [4, 5, 6, 7]]
+## Said as you go in again.
+const AGAIN := ["It can only be hurt when it burns. Stay level with it then", "Its vents glow before they fire. Fly between them", "Late on, lead it into the gap: you fit, it doesn't"]
+
 var d                             # deep.gd
 var g
 var h                             # ring.gd
 var rng := RandomNumberGenerator.new()
+var goals: Goals
 var t := 0.0
 var stage := "tunnel"             # tunnel (catching it), fight, dying, dead
 var hp := 1.0
@@ -133,8 +140,9 @@ func _init(deep):
 func size_up(tier: int):
 	var dps: float = maxf(20.0, g.ship.gun_dps(g.ship.guns(), "frigate"))
 	var normal: float = [70.0, 110.0, 160.0, 210.0, 260.0][clampi(tier - 1, 0, 4)]
-	top = 44.0 * sqrt(dps * normal)
+	top = 50.0 * sqrt(dps * normal)
 	hp = top
+	goals = Goals.new(self, SETS, "flat")
 	pools = []
 	for i in range(CLUSTERS.size()):
 		pools.append(top * BAND)
@@ -465,6 +473,9 @@ func _fight(dt: float):
 	call("_m_" + move, dt)
 
 func _next():
+	if goals.owed and p < 2:
+		start(goals.fall)
+		return
 	if si >= seq.size() or p < 2 and phase() == 2:
 		var was := p
 		p = maxi(p, phase())
@@ -509,6 +520,7 @@ func done(rest := 0.45):
 	beam = []
 	breathe = rest
 	open_t = 0.0
+	goals.up()
 	gape_to = 0.0
 	swim = 1.0
 	h.want = FAST
@@ -563,12 +575,12 @@ func _m_flat(_dt: float):
 	if ms == 0:
 		gape_to = 0.35
 		if mt > 0.9:
-			open_t = 4.6 if p == 0 else 4.0
+			open_t = goals.open(4.6 if p == 0 else 4.0)
 			d.roar(0.8)
 			to_ms(1)
 	elif ms == 1:
 		gape_to = 0.5
-		if mt > (4.6 if p == 0 else 4.0):
+		if open_t <= 0.0:
 			to_ms(2)
 	elif mt > 0.35:
 		heat_to = 0.12 if p == 0 else 0.3          # and it freezes over again
@@ -684,6 +696,8 @@ func _jets(dt: float):
 		var was := float(j.t)
 		j.t = was + dt
 		var u := float(j.t) - float(j.warn)
+		if u < 0.0 and rng.randf() < dt * (6.0 + 30.0 * float(j.t) / float(j.warn)):      # it spits before it fires
+			g.fx_spark((jet(j)[0] as Vector2) + h.at + Vector2(rng.randf_range(-16, 16), float(j.sd) * rng.randf_range(0.0, 22.0)), RED, 3.0)
 		if u >= 0.0 and was < float(j.warn) and int(j.c) < 2 and float(j.sd) > 0.0:
 			g.audio.play("ray_strike", h.at + m, -5.0, 0.6)
 			d.quake(3.0)
@@ -1066,6 +1080,9 @@ func shot(i: int, amt: float):
 		_lose(amt * THROAT * (OPEN if open_t > 0.0 else 0.6))
 		return
 	var c := cluster(i)
+	if c < 0 and goals.down:
+		_lose(amt * Goals.STAG_K)
+		return
 	if c < 0:
 		# (it has nothing left but its throat, once it is hunting you)
 		_lose(amt * (HIDE if p < 2 or open_t <= 0.0 else 0.35))
@@ -1075,7 +1092,7 @@ func shot(i: int, amt: float):
 func wound(c: int, amt: float):
 	if stage != "fight" or c >= pools.size() or float(pools[c]) <= 0.0:
 		return
-	amt *= OPEN if open_t > 0.0 else CLENCH if heat > 0.5 else HIDE
+	amt *= goals.worth(c, OPEN if open_t > 0.0 else CLENCH) if heat > 0.5 or goals.down else HIDE
 	amt = minf(amt, float(pools[c]))
 	hot[int(CLUSTERS[c])] = 1.0
 	hot[int(CLUSTERS[c]) + 1] = 1.0
@@ -1093,6 +1110,7 @@ func wound(c: int, amt: float):
 		d.quake(7.0)
 		d.roar(0.6)
 		d.say("VENTS BURNT OUT  %d left" % left(), v2(at))
+		goals.broke(c)
 
 func _lose(amt: float):
 	if stage != "fight":
@@ -1192,7 +1210,7 @@ func draw(v, under: bool):
 	if under:
 		return
 	var c := v3(h.at)
-	Body.draw(v, PackedVector3Array(Array(line).map(func(a): return a + c)), {"t": t, "open": gape, "flare": flare, "skin": skins(), "flash": flash * 0.5, "hot": hot, "look": look})
+	Body.draw(v, PackedVector3Array(Array(line).map(func(a): return a + c)), {"t": t, "open": gape, "flare": flare, "skin": skins(), "flash": flash * 0.5, "hot": hot, "gild": goals.gild() if goals != null and heat > 0.4 else {}, "look": look})
 
 static func _lump(v, k: int, at: Vector3, r: float, turn: float, small := false):
 	var b := Body.Limbs.aim(Vector3(cos(turn), sin(turn), 0.0))
@@ -1287,27 +1305,10 @@ func lamps(v):
 
 func draw_flat(ci: CanvasItem):
 	var at: Vector2 = h.at
-	if not lane.is_empty():
-		var f: Vector2 = (lane[0] as Vector2) + at
-		var e: Vector2 = (lane[1] as Vector2) + at
-		var u := float(lane[2])
-		var n := Vector2(0, 1)
-		var w := 66.0 * (0.4 + 0.6 * u)
-		ci.draw_colored_polygon(PackedVector2Array([f - n * w, f + n * w, e + n * w, e - n * w]), Color(RED, 0.05 + 0.09 * u))
-		for s in [-1.0, 1.0]:
-			ci.draw_dashed_line(f + n * w * s, e + n * w * s, Color(RED, 0.35 + 0.5 * u), 2.4, 16.0)
-	for j in jets:
-		var u := float(j.t) / float(j.warn)
-		if u < 1.0:
-			var L := jet(j)
-			ci.draw_line((L[0] as Vector2) + at, (L[1] as Vector2) + at, Color(RED, 0.12 + 0.6 * u * u), 2.0 + 4.0 * u)
-	for k in marks:
-		var u := float(k.t) / float(k.of)
-		ci.draw_circle((k.p as Vector2) + at, float(k.r) * u, Color(COLD, 0.08 + 0.12 * u))
-		ci.draw_arc((k.p as Vector2) + at, float(k.r), 0, TAU, 40, Color(COLD, 0.35 + 0.5 * u), 2.4)
-	if beam.size() == 3 and float(beam[2]) < 1.0:
-		var o: Vector2 = (beam[0] as Vector2) + at
-		ci.draw_line(o, o + Vector2.from_angle(float(beam[1])) * 2100.0, Color(RED, 0.15 + 0.55 * float(beam[2])), 2.0 + 3.0 * float(beam[2]))
+	for k in marks:                                      # the shadow of a lump of ice as it falls
+		var u := mark_k(k)
+		ci.draw_circle((k.p as Vector2) + at, float(k.r) * (0.35 + 0.65 * u), Color(0.02, 0.03, 0.08, 0.2 + 0.4 * u))
+	# the ways through: not what hits you, but where you fit
 	if move == "gap" and ms == 0 and told.has("y"):
 		var x := _wall_x()
 		if x < 1500.0:
@@ -1319,6 +1320,9 @@ func draw_flat(ci: CanvasItem):
 		var o := Vector2(h.hill + 40.0, h.hole(h.hill + 90.0)) + at
 		for s in [-1.0, 1.0]:
 			ci.draw_line(o + Vector2(-60, s * h.HOLE), o + Vector2(60, s * h.HOLE), Color(0.66, 0.94, 1.0, 0.7), 3.0)
+
+func mark_k(m: Dictionary) -> float:
+	return clampf(float(m.t) / float(m.of), 0.0, 1.0)
 
 # ---------------------------------------------------------- the test player
 

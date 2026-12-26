@@ -19,7 +19,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_data, test_herds, test_rocks, test_trigger, test_moods, test_touch, test_hunts_cold, test_hunts_warm, test_hunts_odd, test_belt_hunts, test_giants_a, test_giants_b, test_attacks, test_bodies, test_maps, test_save]
+	return [test_data, test_herds, test_rocks, test_trigger, test_moods, test_touch, test_hunts_cold, test_hunts_warm, test_hunts_odd, test_belt_hunts, test_giants_a, test_giants_b, test_attacks, test_stages, test_bodies, test_maps, test_save]
 
 func ok(cond: bool, msg: String):
 	t.ok(cond, "space life: " + msg)
@@ -350,6 +350,31 @@ func _giants(who: Array):
 		rows.append("standing in its way %d%% in 45 s" % roundi(r[2] * 100))
 		ok(r[2] > 0.3, "%s hurts a pilot who doesn't step aside (%d%%)" % [k, roundi(r[2] * 100)])
 	print("giants, new ship: ", ", ".join(rows))
+
+## A giant's two stages: something to shoot out in each, and new moves.
+func test_stages():
+	for k in Data.KINDS:
+		var d: Dictionary = Data.KINDS[k]
+		if int(d.rank) < 3:
+			continue
+		ok(d.how2.size() == 3 and not str(d.how2[0]) in d.how and str(d.how2[1]) == "ram_late", "%s: one new attack late on, and one held back" % k)
+		_fresh(d.water)
+		var a := _one(k, 260.0)
+		var h: Dictionary = f.herds.test
+		a.a = 0.0
+		f._anger(a, 40.0)
+		ok(f.soft(a) == 2 and is_equal_approx(f.tell(a), f.TELL_BIG), "%s: its tail glows" % k)
+		var tail: Vector2 = (a.p as Vector2) - Vector2(f.half(a).x * 0.8, 0)
+		var hp: float = a.hp
+		f.hurt(h, a, float(a.goal_hp) + 1.0, tail)
+		ok(bool(a.down) and str(a["do"]) == "stun" and f.soft(a) < 0, "%s: shot out, it is stunned" % k)
+		hp = a.hp
+		f.hurt(h, a, 10.0, a.p)
+		ok(absf(hp - float(a.hp) - 10.0 * f.DOWN_K) < 0.01, "%s: and every shot counts the most" % k)
+		f.hurt(h, a, (float(a.hp) - float(a.max) * 0.45) / f.DOWN_K, a.p)
+		ok(int(a.stage) == 1 and f.soft(a) == 0 and f._move(a) == d.how2[0], "%s: half dead, its head glows and it fights another way" % k)
+		a.n = 1
+		ok(f.how(a) == "ram" and f.tell(a) > f.TELL_BIG + 0.5, "%s: it holds a charge back" % k)
 
 func test_attacks():
 	for k in Data.KINDS:
