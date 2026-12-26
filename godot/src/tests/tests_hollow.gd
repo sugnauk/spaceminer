@@ -7,6 +7,7 @@ extends RefCounted
 const Worm := preload("res://src/galaxy/deep/moon_worm.gd")
 const Levi := preload("res://src/galaxy/deep/leviathan.gd")
 const Eel := preload("res://src/galaxy/deep/ring_eel.gd")
+const Naut := preload("res://src/galaxy/deep/nautilus.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -19,7 +20,8 @@ func _init(tests):
 func suites() -> Array:
 	return [test_deep_contract, test_deep_loan, test_deep_way_in, test_worm_moves, test_worm_body_flow, test_worm_wounds, test_deep_tries, test_deep_leave,
 		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt,
-		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals]
+		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals,
+		test_naut_way_in, test_naut_moves, test_naut_wounds, test_naut_hunt]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -106,6 +108,8 @@ func test_deep_contract():
 	h.st().kills["nebula"] = 1
 	ok(str(h.make().beast) == "ring", "then the Ring eel")
 	h.st().kills["ring"] = 1
+	ok(str(h.make().beast) == "hole", "then the Black hole nautilus")
+	h.st().kills["hole"] = 1
 	ok(str(h.make().beast) == "moon", "then turn about")
 
 func test_deep_loan():
@@ -557,11 +561,121 @@ func test_eel_hunt():
 	g.deep._go_out("won")
 	ok(int(h.st().kills.get("ring", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
 
+# ------------------------------------------------- the Black hole nautilus
+
+## At the hole with it awake, so many of its rooms broken.
+func _verge(tier := 2, broken := 0) -> Naut:
+	_fresh("sparrow")
+	g.deep.enter("hole", {"tier": tier})
+	var w: Naut = g.deep.w
+	w.rng.seed = 7
+	w.size_up(tier)
+	w.begin()
+	for c in range(broken):
+		w.pools[c] = 0.0
+	w.p = w.phase()
+	_run(12.0, func(): _safe(); return w.move != "arrive")
+	return w
+
+func test_naut_way_in():
+	_fresh("sparrow")
+	g.deep.enter("hole", {"tier": 1})
+	var w: Naut = g.deep.w
+	ok(w.stage == "tunnel" and g.deep.h.far < 0.4, "the hole is far off")
+	g.deep.auto = true
+	var s := _run(60.0, func(): return w.stage == "fight")
+	ok(g.deep.inside() and w.stage == "fight" and s > 12.0 and g.deep.h.far == 1.0, "you fall to it in %.0f s" % s)
+	g.deep.auto = false
+	g.input_dir = Vector2.ZERO
+	w.breathe = 1.0e6
+	w.move = ""
+	g.S.player = g.deep.h.at + Vector2(0, 700)
+	g.S.velocity = Vector2.ZERO
+	_run(1.5, func(): _safe(); return false)
+	ok(w.me().length() < 690.0, "the hole pulls you in, engines off (%.0f)" % w.me().length())
+	var hurts: int = g.deep.tries
+	g.S.player = g.deep.h.at + Vector2(0, 200)
+	g.S.velocity = Vector2.ZERO
+	_run(0.6)
+	ok(w.me().length() > 240.0 and g.deep.tries == hurts, "and throws you out again if you touch it (%.0f)" % w.me().length())
+
+func test_naut_moves():
+	var stuck: Array = []
+	var seen: Array = []
+	for p in range(3):
+		var w := _verge(2, p * 3)
+		for q in Naut.SEQS[p]:
+			for m in q:
+				var k: String = m if m is String else m[0]
+				if "%s/%d" % [k, p] in seen:
+					continue
+				seen.append("%s/%d" % [k, p])
+				w.start(k, 1.0)
+				var s := _run(30.0, func(): _safe(); return w.move != k)
+				if s >= 29.9 or s < 0.7 or w.stage != "fight" or w.q.length() > 1500.0:
+					stuck.append("%s/%d %.1f s, ms %d" % [k, p, s, w.ms])
+				w.done(0.0)
+		g.deep._go_out("left")
+	ok(stuck.is_empty(), "%d moves begin and end in all three phases %s" % [seen.size(), stuck])
+
+func test_naut_wounds():
+	var w := _verge()
+	ok(w.left() == 9 and w.targets.filter(func(s): return not s.disabled).size() == 3, "nine lit rooms, three of them gold")
+	w.move = ""
+	w.breathe = 1.0e6
+	var hp: float = w.hp
+	w.shot(5, 20.0)
+	var little := hp - w.hp
+	hp = w.hp
+	w.shot(1, 20.0)
+	ok(little < 3.0 and hp - w.hp > 15.0, "a gold room takes a shot in full, another shrugs (%.1f, %.1f)" % [hp - w.hp, little])
+	ok(w.struck(w.room_at(1)) == 1 and w.struck(w.q + Vector2(900, 0)) == -2, "a round finds the room it hits")
+	for c in range(3):
+		w.wound(c, 1.0e6)
+	ok(w.left() == 6 and w.goals.owed, "with the third gone it is owed a fall")
+	w.breathe = 0.0
+	var s := _run(8.0, func(): _safe(); return w.goals.down)
+	ok(w.goals.down and w.move == "fill", "it lies over after %.1f s" % s)
+	for i in range(40):
+		w.shot(Naut.ROOMS, 1.0e6)
+	ok(w.left() == 5, "where any shot counts, one room ahead at most (%d left)" % w.left())
+	var far := w.float_r()
+	_run(20.0, func(): _safe(); return w.p == 1 and w.move == "")
+	ok(w.p == 1 and far < Naut.HIGH - 100.0, "and it floats lower")
+	for c in range(9):
+		w.pools[c] = 0.0 if c < 8 else 1.0
+	w.p = 2
+	w.goals.up()
+	var end := {"how": ""}
+	g.deep.on_end = func(how): end.how = how
+	w.wound(8, 1.0e6)
+	ok(w.stage == "dying", "its last light goes out")
+	_run(25.0)
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "the hole takes it, and you are out")
+
+func test_naut_hunt():
+	_fresh("sparrow")
+	var h = g.dhunts
+	for k in ["moon", "nebula", "ring"]:
+		h.st().kills[k] = 1
+	h.st().done = 3
+	h.st().open = h.make()
+	h.take()
+	var o: Dictionary = h.active()
+	ok(str(o.beast) == "hole" and o.reward.has("blueprint"), "a pilot who has killed the other three is sent after it")
+	ok(str(g.brief.briefing(o).text).contains("black hole"), "a briefing of its own")
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	h.go_in()
+	ok(g.deep.kind == "hole", "in you go")
+	g.deep._go_out("won")
+	ok(int(h.st().kills.get("hole", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
+
 ## The shoal beside each of them is out of the way of what lands.
 func test_shoal():
-	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]]]:
+	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["hole", ["hurl", "grab", "saw"]]]:
 		for m in x[1]:
-			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane()
+			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge()
 			w.done(0.0)
 			w.start(m, 1.0)
 			var s = g.deep.shoal

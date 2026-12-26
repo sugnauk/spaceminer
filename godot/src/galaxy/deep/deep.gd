@@ -3,8 +3,8 @@ extends RefCounted
 ## only a small hull gets into. Reached as g.deep. You are still flying: the
 ## same guns, missiles, abilities and shields, but the place is far off the
 ## chart (AT) and nothing else runs while you are in it (game.gd sim_step
-## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd),
-## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd) with step(), shot(), draw(),
+## hands each step over here). The place is hollow.gd or a script on it (sea.gd, ring.gd, verge.gd),
+## the beast one file (moon_worm.gd, leviathan.gd, ring_eel.gd, nautilus.gd) with step(), shot(), draw(),
 ## bot() and the rest that moon_worm.gd lists.
 ##
 ## Nothing here costs you your ship: you get TRIES, the beast keeps its wounds
@@ -15,12 +15,14 @@ const Voxel := preload("res://src/art/voxel.gd")
 const Hollow := preload("res://src/galaxy/deep/hollow.gd")
 const Sea := preload("res://src/galaxy/deep/sea.gd")
 const Ring := preload("res://src/galaxy/deep/ring.gd")
+const Verge := preload("res://src/galaxy/deep/verge.gd")
 const Shoal := preload("res://src/galaxy/deep/shoal.gd")
 const Scorch := preload("res://src/art/scorch.gd")
 const PLACES := {
 	"moon": {"name": "Moon worm", "rock": "hollow", "place": Hollow, "beast": preload("res://src/galaxy/deep/moon_worm.gd"), "start": Vector2(-2150, 1000), "face": -1.1},
 	"nebula": {"name": "Nebula leviathan", "rock": "reef", "place": Sea, "beast": preload("res://src/galaxy/deep/leviathan.gd"), "start": Vector2(-3440, 715), "face": -0.5},
 	"ring": {"name": "Ring eel", "rock": "ring", "place": Ring, "beast": preload("res://src/galaxy/deep/ring_eel.gd"), "start": Vector2(-300, 60), "face": 0.0},
+	"hole": {"name": "Black hole nautilus", "rock": "hole", "place": Verge, "beast": preload("res://src/galaxy/deep/nautilus.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3
@@ -133,7 +135,7 @@ func _go_in(what: String, o: Dictionary):
 	_heal()
 	w = pl.beast.new(self)
 	shoal = Shoal.new(self, what)
-	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4")}.get(what, Color("#b0b0c0")))
+	after = Scorch.new({"moon": Color("#8a90b0"), "nebula": Color("#e8c890"), "ring": Color("#cfe6f4"), "hole": Color("#d8b48c")}.get(what, Color("#b0b0c0")))
 	after.thin = true
 	_arm()
 	if g.vworld != null and not g.smoke:

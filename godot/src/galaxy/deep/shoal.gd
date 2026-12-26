@@ -7,6 +7,7 @@ extends RefCounted
 ##
 ##   moon    silkfin, round the crystal: off the hole it will come out of, off its line
 ##   nebula  bream, over the cloud: off the light that swells, into the gaps
+##   hole    silkfin, well out from the hole: off the line of its arms and its shell, out of its rocks' way
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
@@ -20,7 +21,9 @@ const KINDS := {
 	"nebula": {"nm": "bream", "n": 8, "k": 0.85, "wide": 94.0, "speed": 540.0, "col": Color(1.0, 0.82, 0.5),
 		"say": "The bream feel it coming: they swim where it won't strike"},
 	"ring": {"nm": "sprat", "n": 9, "k": 1.15, "wide": 72.0, "speed": 620.0, "col": Color(0.7, 0.9, 1.0),
-		"say": "The sprats know the way: follow them through"}}
+		"say": "The sprats know the way: follow them through"},
+	"hole": {"nm": "silkfin", "n": 8, "k": 0.8, "wide": 80.0, "speed": 560.0, "col": Color(0.6, 0.9, 1.0),
+		"say": "The silkfin feel it coming: they swim where it won't strike"}}
 const THINK := 0.12
 const ROOM := 90.0                # they want to be this far outside what will be hit
 const KEEP := 90.0                # ... and this far from your ship
@@ -76,6 +79,19 @@ func risk(q: Vector2) -> float:
 			k += _nebula(w, q)
 		"ring":
 			k += _ring(w, q)
+		"hole":
+			k += _hole(w, q)
+	return k
+
+func _hole(w, q: Vector2) -> float:
+	var k := clampf((520.0 - q.length()) / 160.0, 0.0, 3.0) + clampf((q.length() - 1040.0) / 60.0, 0.0, 2.0) + clampf((110.0 - w.outside(q)) / 70.0, 0.0, 2.0)
+	for s in w.h.stones:
+		if str(s.id) != "food":
+			k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.9, float(s.r))
+	if w.move == "grab" and int(w.ms) == 0:         # it will strike at you: not along that line
+		k += _line(q, w.mouth(), w.me(), 40.0)
+	if w.move == "saw" and int(w.ms) == 0:
+		k += _line(q, w.q, w.me(), 190.0)
 	return k
 
 func _body(w, q: Vector2) -> float:

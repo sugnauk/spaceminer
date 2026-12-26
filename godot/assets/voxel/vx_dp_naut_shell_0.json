@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_naut_shell_0",
+ "voxel": 1.5,
+ "w": 178,
+ "h": 211,
+ "pad": 1,
+ "depth": 68,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.55,
+ "true_shade": true
+}

@@ -7,8 +7,8 @@ extends RefCounted
 ##
 ## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
 ## glowing split in it stands off its planet, or a bank of cloud with old bones
-## in it, or a black gap in ice rings (BEASTS: the Moon worm first, then the
-## Nebula leviathan, then the Ring eel, then whichever you have killed least). [Use] over it takes you in
+## in it, a black gap in ice rings, or a black hole (BEASTS: the Moon worm first, then the
+## Nebula leviathan, the Ring eel and the Black hole nautilus, then whichever you have killed least). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
 ## at the mouth.
@@ -59,6 +59,15 @@ const BEASTS := {
 		"take": "It won't wait for you, so go fast. If yours is too big I'll have a %s fuelled at the edge. Get in behind it: the wake will carry you.",
 		"back": "Threw you off, did it? The cold will have closed it up again by the time you're back. You know where it turns now.",
 		"done": "The red light's gone out, and there's ice drifting back into that gap already. In a year nobody will know there was a road there."},
+	"hole": {"loan": "tern", "look": "hole", "model": "vx_dp_naut_head",
+		"job": "Kill the nautilus at the black hole off %s. Small ships only", "into": "the pull", "enter": "Fall towards the hole", "label": "THE LIT SHELL",
+		"steps": ["Fall in towards the black hole", "Kill the Black hole nautilus"],
+		"hello": ["Hedda. There's a small black hole wandering past one of our planets, and something lives beside it. It has lamps in its shell, pilot. Nothing should be able to float that close. It does."],
+		"found": ["Another dark spot with a blue light next to it. They must ride along with these things. Bring something small.",
+			"A tug lost its tow to a hole last week. The crew say an arm took it. I've stopped being surprised."],
+		"take": "The pull takes big ships apart, so go small. If yours won't do I'll have a %s waiting. It's the light in its shell that keeps it up. Think about that.",
+		"back": "You got out. Most things don't. It'll have lit its lamps again by the time you're back, and the hole will still be hungry.",
+		"done": "Gone, shell and all? Then there's nothing to show for it but your word, pilot, and I'll take that."},
 }
 
 var g

@@ -8,7 +8,8 @@ extends SceneTree
 ## clean: no HUD. nebula: the Nebula leviathan and its sea instead; there
 ## "gullet@x" stands x units down its throat, "inside:move@s" is a move of its
 ## heart and "dying@s" its end. ring: the Ring eel; there "chase@0.6" is you in
-## its wake, so far (0..1) on the way to catching it. Run under xvfb-run.
+## its wake, so far (0..1) on the way to catching it. hole: the Black hole
+## nautilus; there "fall@0.6" is you so far (0..1) on the way in. Run under xvfb-run.
 
 var g
 var frame := 0
@@ -30,7 +31,7 @@ func _initialize():
 	for q in a[1].split(","):
 		if q == "clean":
 			clean = true
-		elif q in ["nebula", "moon", "ring"]:
+		elif q in ["nebula", "moon", "ring", "hole"]:
 			beast = q
 		else:
 			jobs.append(q)
@@ -103,6 +104,8 @@ func _process(_dt: float) -> bool:
 			n += 1
 			cur = []
 		return false
+	# nothing is drawn while it only waits (needs --fixed-fps 60; no particles on the graphics card here)
+	RenderingServer.render_loop_enabled = snap > 0 or g.time - t0 >= float(cur[1]) - 0.1
 	if g.time - t0 >= float(cur[1]):
 		wait = 1
 	return false
@@ -149,7 +152,12 @@ func _begin(q: String):
 		g.deep.auto = true
 		cur = [what, 2.6]
 		return
-	if beast == "ring" and what == "dying":
+	if what == "fall":
+		w.close = sec
+		g.deep.auto = true
+		cur = [what, 1.6]
+		return
+	if beast in ["ring", "hole"] and what == "dying":
 		w.stage = "fight"
 		w._die()
 		g.deep.auto = true
@@ -163,7 +171,7 @@ func _begin(q: String):
 		cur = [what, sec]
 		return
 	if w.stage == "tunnel":
-		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(-380, 200))
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(0, 640) if beast == "hole" else Vector2(-380, 200))
 		w.size_up(2)
 		w.begin()
 		g.zoom_target = 0.8
@@ -171,6 +179,9 @@ func _begin(q: String):
 	if what.contains("/"):
 		w.p = int(what.get_slice("/", 1))
 		w.hp = w.top * [1.0, 0.6, 0.3][w.p]
+		if beast == "hole":
+			for c in range(9):
+				w.pools[c] = 0.0 if c < w.p * 3 else w.top / 9.0
 		what = what.get_slice("/", 0)
 	if what != "arrive":
 		w.again()
@@ -181,9 +192,14 @@ func _begin(q: String):
 			if w.p < 2:
 				for i in range(w.trail.size()):
 					w.trail[i].y = -185.0
+		elif beast == "hole":
+			w.orbit = -0.9 if w.p % 2 == 0 else 2.4
+			w.q = Vector2.from_angle(w.orbit) * w.float_r()
+			g.S.player = g.deep.AT + Vector2.from_angle(w.orbit + 0.75) * 720.0
+			w.a = (w.me() - w.q).angle()
 		else:
 			w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
 		w.start(what, 1.0)
-		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["flop"]
+		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["fill"] if beast == "hole" else ["flop"]
 		w.si = 0
 	cur = [what, sec]

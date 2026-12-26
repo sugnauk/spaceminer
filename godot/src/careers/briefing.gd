@@ -166,6 +166,10 @@ const LINES := {
 		"There's a black gap in the ice rings off {place}, and the thing that wore it clear is still going round. It never stops, so you fight it at full speed. Get into its wake, wait until it runs hot, and shoot the red vents while they're open.",
 		"Off {place}: rings, ice, and something the length of a station doing laps. When it dives into a mountain, follow it down the hole before the hole freezes. When it turns round, find a gap you fit through and it doesn't.",
 	],
+	"deep_hole": [
+		"There's a black hole off {place}, a small one, and something with a shell floating at the edge of it. The lights in that shell hold it up. Shoot the gold rooms until they go dark, and the hole does the rest. Stay out of the bright part yourself.",
+		"Off {place}: a black hole, and blue lights next to it. When it pulls its head in, get out of its way. When the hole spits fire, dash through it. It lies over to fill its lamps, and that's your moment.",
+	],
 	"rivallab": [
 		"Somebody is cooking our recipes off {place}, badly, and calling it ours. {n} labs, a few hired guns. Burn all of it.",
 		"There's a kitchen off {place} that isn't mine. {n} rigs tied to a tank. I would like it to stop existing.",
