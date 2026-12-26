@@ -352,6 +352,8 @@ func _scan_world():
 	var been: Dictionary = law.get("been", {})
 	if been.has("clans"):
 		discover("place_deadweight")
+	if been.has("swarm"):
+		discover("place_larder")
 	if been.has("concord") or been.is_empty() and (_n(law, "served") > 0 or _n(law, "escapes") > 0):      # an old save only knew the one
 		discover("place_gravelock")
 

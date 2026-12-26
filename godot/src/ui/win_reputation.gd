@@ -160,6 +160,9 @@ func build_record(body: VBoxContainer):
 	var rp = g.reputation
 	body.add_child(ui.header("CRIMINAL RECORD"))
 	if lw.in_prison():
+		if lw.held():
+			body.add_child(ui.lbl("%s. %s." % [str(lw.house().title), str(lw.house().work)], 8, ui.C_BAD))
+			return
 		body.add_child(ui.lbl("Serving time in %s: %d:%02d left." % [str(lw.house().name), int(lw.sentence()) / 60, int(lw.sentence()) % 60], 8, ui.C_BAD))
 		return
 	body.add_child(Law.sheet(g, maxf(360.0, ui.content_size().x - 26.0)))

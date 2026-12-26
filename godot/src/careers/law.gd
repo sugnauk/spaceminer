@@ -49,10 +49,12 @@ extends RefCounted
 ##    and wanted() reads PRISON_LEVEL in all its space. No fee or relay hack
 ##    touches that; serving a sentence does, and so does deleting the file
 ##    (careers/records_job.gd, wipe_file()).
-##  * Two laws have a prison (HOUSES): the Concord's holds everybody but the
-##    Clans' own prisoners, who go to Deadweight (stations/mine_prison.gd). Each
+##  * Three laws have a prison (HOUSES): the Concord's holds everybody but the
+##    Clans' own prisoners, who go to Deadweight (stations/mine_prison.gd), and the Swarm's. Each
 ##    takes you in for its own warrants only (wanted_by()) and wipes only those.
 ##    Deadweight's way out is mine_drift.gd, mine_ride.gd, foot_escape().
+##  * The Swarm keeps its own too (stations/larder.gd): no sentence (`held`),
+##    only a way out, and after RANSOM_AFTER tries a buyer.
 ##  * Every crime the law sees costs reputation (reputation.gd).
 ##
 ## Galaxy 6.1: what is a crime, and what it costs, depends on who rules the
@@ -122,15 +124,23 @@ const SHAFT_SCENE := "res://src/stations/prison_shafts.gd"
 const MINE_MODE := "mine_prison"
 const DRIFT_MODE := "mine_drift"
 const RIDE_MODE := "mine_ride"
+const LARDER_MODE := "larder"
+const GULLET_MODE := "larder_gullet"
+const SPLIT_MODE := "larder_split"
+const RANSOM_AFTER := 3            # times caught in the Larder before somebody will buy you out
+const RANSOM := 8000.0             # what it costs, or whatever you have if that is less
 ## The prisons, by the law that runs them (authority.gd keys): where it is, who
-## guards it, and the words that differ.
+## guards it, and the words that differ. `held`: no sentence there, only a way out.
 const HOUSES := {
 	"concord": {"name": "Gravelock", "title": "Gravelock prison", "custody": "Concord custody", "si": PRISON_SYSTEM, "fac": "concord", "mode": PRISON_MODE, "plate": "GR",
 		"takes": "Station security arrested you on the pad.", "work": "Mopping, laundry and serving meals cut your sentence",
 		"free": "You are wanted in all Concord space until your file is gone. A way in to the records office is under Contracts on your Wristlink."},
 	"clans": {"name": "Deadweight", "title": "Deadweight mine", "custody": "Clan custody", "si": 11, "fac": "rust", "mode": MINE_MODE, "plate": "DW",
 		"takes": "Clan enforcers took you off the pad.", "work": "You owe the Clans ore. Mine it, cart it and weigh it, and every load cuts your sentence",
-		"free": "You are wanted in all Clan space until your page is gone from the debt book. A way in to the counting house is under Contracts on your Wristlink."}}
+		"free": "You are wanted in all Clan space until your page is gone from the debt book. A way in to the counting house is under Contracts on your Wristlink."},
+	"swarm": {"name": "the Larder", "title": "The Larder", "custody": "Taken by the Swarm", "si": 17, "fac": "vharr", "mode": LARDER_MODE, "plate": "VH", "held": true,
+		"takes": "The Swarm took you off the pad.", "work": "Nobody serves time here. They keep you until they need you",
+		"free": "The Swarm knows your scent, and every nest will hunt you until it is gone. The nest that keeps it is under Contracts on your Wristlink."}}
 
 ## Galaxy 6.4: who sees a crime (witness()).
 const POLICE_EYE := 1400.0         # a police ship this close always reports
@@ -237,7 +247,8 @@ func wipe_file(k := "concord"):
 	s.wiped = int(s.get("wiped", 0)) + 1
 	clear_hunters()
 	g.authority.refresh()
-	tell({"id": "clear", "icon": "chip", "col": Color("#7fe3b4"), "cap": "%s records" % law_title(k), "title": "File deleted" if k == "concord" else "Page burned", "body": "As far as the %s, you were never in %s." % ["Concord knows" if k == "concord" else "Clans know", str(house(k).name)]})
+	tell({"id": "clear", "icon": "chip", "col": Color("#7fe3b4"), "cap": "%s records" % law_title(k), "title": {"clans": "Page burned", "swarm": "Scent forgotten"}.get(k, "File deleted"),
+		"body": "As far as the %s, you were never in %s." % [{"clans": "Clans know", "swarm": "Swarm knows"}.get(k, "Concord knows"), str(house(k).name)]})
 
 ## The record kept in system si itself.
 func local_wanted(si: int) -> int:
@@ -285,7 +296,7 @@ func sys_name(si: int) -> String:
 func level_facts(n: int, si: int) -> Array:
 	var who := responder_name(si)
 	if n >= PRISON_LEVEL:
-		return [["badge", "%s attack on sight%s" % [who, ". Docking here means arrest" if jailer(si) != "" else ""]], ["cell", "Caught: about %d minutes in %s" % [int(round(float(SENTENCE[mini(n, 5)]) / 60.0)), str(house("clans" if keeper(si) == "clans" else "concord").name)]],
+		return [["badge", "%s attack on sight%s" % [who, ". Docking here means arrest" if jailer(si) != "" else ""]], ["cell", "Caught: about %d minutes in %s" % [int(round(float(SENTENCE[mini(n, 5)]) / 60.0)), str(house(keeper(si)).name)] if not house(keeper(si)).has("held") else "Caught: they keep you in the Larder, and nobody serves time there"],
 			["combat", "Hunters want the %s CR on your head" % g.fmt(bounty_on_you())]]
 	if n == 2:
 		return [["badge", "%s attack on sight in this system" % who], ["coin", "Pay %s CR at a Security office to clear it" % g.fmt(record_cost(si))]]
@@ -554,15 +565,19 @@ func in_prison() -> bool:
 func house(k := "") -> Dictionary:
 	return HOUSES.get(k if k != "" else str(st().prison.get("by", "concord")), HOUSES.concord)
 
-## Whose warrant one from system si is: the Clans', or the Concord's, who hold
-## everybody else's prisoners for them.
+## Whose warrant one from system si is: the Clans', the Swarm's, or the
+## Concord's, who hold everybody else's prisoners for them.
 func keeper(si: int) -> String:
-	return "clans" if g.get("authority") != null and g.authority.key_of(si) == "clans" else "concord"
+	return keeper_of(g.authority.key_of(si)) if g.get("authority") != null else "concord"
+
+## The same for a law's key (authority.gd).
+static func keeper_of(k: String) -> String:
+	return k if HOUSES.has(k) else "concord"
 
 ## Who would arrest you in system si ("" where nobody does).
 func jailer(si: int) -> String:
-	if keeper(si) == "clans":
-		return "clans" if g.authority.coverage(si) > 0.0 else ""
+	if keeper(si) != "concord":
+		return keeper(si) if g.authority.coverage(si) > 0.0 else ""
 	return "concord" if g.universe.lawful(si) else ""
 
 ## The highest warrant that law `k` holds you for.
@@ -572,10 +587,10 @@ func wanted_by(k: String) -> int:
 		if keeper(int(si)) == k:
 			m = maxi(m, int(st().wanted[si]))
 	for w in st().get("wide", {}):
-		if (str(w) == "clans") == (k == "clans"):
+		if keeper_of(str(w)) == k:
 			m = maxi(m, int(st().wide[w].lvl))
 	for w in st().get("escaped", {}):
-		if (str(w) == "clans") == (k == "clans"):
+		if keeper_of(str(w)) == k:
 			m = maxi(m, PRISON_LEVEL)
 	return m
 
@@ -594,6 +609,10 @@ func yard() -> Vector2:
 ## A sentence of more than ten minutes, as it was at its longest.
 func long_stretch() -> bool:
 	return maxf(float(st().prison.get("full", 0.0)), sentence()) > LONG_STRETCH
+
+## In a prison with no sentence to serve: you are there until you get out.
+func held() -> bool:
+	return in_prison() and house().has("held")
 
 func sentence() -> float:
 	return float(st().prison.get("left", 0.0))
@@ -620,7 +639,10 @@ func imprison(mult := 1.0, how := "", by := ""):
 	if by == "":
 		by = arrests_here()
 	if by == "":
-		by = "clans" if wanted_by("clans") > wanted_by("concord") else "concord"
+		by = "concord"
+		for k in HOUSES:
+			if wanted_by(k) > wanted_by(by):
+				by = k
 	if g.get("law_card") != null:
 		g.law_card.clear()      # what they were chasing you for is settled now
 	if g.get("records") != null:
@@ -628,7 +650,7 @@ func imprison(mult := 1.0, how := "", by := ""):
 	var lvl := maxi(1, wanted_by(by))
 	var s := st()
 	var crimes: Array = LawKit.charges(g, -1, 6)
-	var secs := float(SENTENCE[mini(lvl, SENTENCE.size() - 1)]) * mult
+	var secs := float(SENTENCE[mini(lvl, SENTENCE.size() - 1)]) * mult if not house(by).has("held") else 0.0
 	s.prison = {"on": true, "left": secs, "full": secs, "merits": 0, "rest": false, "by": by}
 	for d in [s.wanted, s.fines]:           # settled: what this law had on you, not the other's
 		for si in d.keys():
@@ -636,7 +658,7 @@ func imprison(mult := 1.0, how := "", by := ""):
 				d.erase(si)
 	for d in [s.wide, s.spread]:
 		for k in d.keys():
-			if (str(k) == "clans") == (by == "clans"):
+			if keeper_of(str(k)) == by:
 				d.erase(k)
 	s.pursuit = {}
 	s.been[by] = true
@@ -653,12 +675,15 @@ func imprison(mult := 1.0, how := "", by := ""):
 	g.S.player = yard()
 	g.S.velocity = Vector2.ZERO
 	if how == "":
-		how = "You turned yourself in: a quarter off the sentence." if mult < 1.0 else "You were caught."
+		how = ("You turned yourself in: a quarter off the sentence." if not held() else "You turned yourself in.") if mult < 1.0 else "You were caught."
 	var facts: Array = [["cell", "%s. Sleep and time runs %d times faster" % [str(house().work), int(REST_SPEED)]]]
-	facts.append(["badge", "Somebody in there may know another way out" if long_stretch() else "Talk to the other inmates. They know the place"])
+	if held():
+		facts = [["cell", str(house().work)], ["badge", "The others in the comb know the place. Talk to them"]]
+	else:
+		facts.append(["badge", "Somebody in there may know another way out" if long_stretch() else "Talk to the other inmates. They know the place"])
 	if ore > 0:
 		facts.push_front(["crate", "%d ore impounded" % ore])
-	tell({"id": "booked", "icon": "cuffs", "photo": true, "plate": "%s %04d" % [str(house().plate), 1000 + rng_plate()], "col": Color("#ff5468"), "cap": "%s  ·  booked" % str(house().title), "title": "%d minutes" % int(ceil(sentence() / 60.0)),
+	tell({"id": "booked", "icon": "cuffs", "photo": true, "plate": "%s %04d" % [str(house().plate), 1000 + rng_plate()], "col": Color("#ff5468"), "cap": "%s  ·  booked" % str(house().title), "title": "%d minutes" % int(ceil(sentence() / 60.0)) if not held() else "No sentence",
 		"body": how, "crimes": crimes, "goods": taken, "goods_cap": "Seized", "facts": facts, "from": lvl, "to": lvl, "secs": 12.0, "hold": true, "alarm": true})
 
 ## The inmate number on the booking photo: the same for the same record.
@@ -707,8 +732,11 @@ func release(escaped: bool):
 		s.served = int(s.served) + 1
 		s.escaped.erase(by)
 		g.S.player = Vector2(0, 60)
-		tell({"id": "clear", "icon": "cell", "col": Color("#7fe3b4"), "cap": str(house(by).title), "title": "Sentence served", "body": "Your ship is out of the impound and your record is clean."})
-		if g.get("reputation") != null:
+		if house(by).has("held"):
+			tell({"id": "clear", "icon": "cell", "col": Color("#7fe3b4"), "cap": str(house(by).title), "title": "Bought out", "body": "They have been paid, so they have forgotten you. Your ship is on the pad."})
+		else:
+			tell({"id": "clear", "icon": "cell", "col": Color("#7fe3b4"), "cap": str(house(by).title), "title": "Sentence served", "body": "Your ship is out of the impound and your record is clean."})
+		if g.get("reputation") != null and not house(by).has("held"):
 			g.reputation.change(g.reputation.law_faction(int(house(by).si)), 2.0, "served your sentence")
 	g.S.velocity = Vector2.ZERO
 	g.waypoint = null
@@ -744,6 +772,10 @@ func buy_soles() -> bool:
 ## A guard walked you back to your cell.
 func caught_out():
 	var pr: Dictionary = st().prison
+	if held():
+		caught_again()
+		g.notify("They put you back in your cell", Color("#ff6b4a"))
+		return
 	pr.left = float(pr.left) + CAUGHT_TIME
 	pr.full = maxf(float(pr.get("full", 0.0)), float(pr.left))
 	g.notify("Back in your cell, with %d s added" % int(CAUGHT_TIME), Color("#ff6b4a"))
@@ -829,7 +861,34 @@ func recapture(why := ""):
 	g.S.player = yard()
 	g.S.velocity = Vector2.ZERO
 	g.waypoint = null
-	tell({"id": "caught", "icon": "cuffs", "col": Color("#ff5468"), "cap": str(house().title), "title": "Recaptured", "body": "%sYour sentence is now %d minutes." % [(why.left(1).to_upper() + why.substr(1) + ". ") if why != "" else "", int(ceil(sentence() / 60.0))], "alarm": true})
+	var line := (why.left(1).to_upper() + why.substr(1) + ". ") if why != "" else ""
+	if held():
+		tell({"id": "caught", "icon": "cuffs", "col": Color("#ff5468"), "cap": str(house().title), "title": "Back in the comb", "body": line + "They want you alive, and your wall has grown shut again.", "alarm": true})
+		caught_again()
+		return
+	tell({"id": "caught", "icon": "cuffs", "col": Color("#ff5468"), "cap": str(house().title), "title": "Recaptured", "body": "%sYour sentence is now %d minutes." % [line, int(ceil(sentence() / 60.0))], "alarm": true})
+
+## The Larder: after RANSOM_AFTER times somebody makes them an offer for you.
+func caught_again():
+	var pr: Dictionary = st().prison
+	pr.tries = int(pr.get("tries", 0)) + 1
+	pr.erase("torn")
+	if int(pr.tries) == RANSOM_AFTER:
+		tell({"id": "ransom", "icon": "coin", "col": Color("#f6e3a6"), "cap": "Vharr Gate", "title": "Somebody will buy you out", "secs": 12.0,
+			"body": "A trader at Vharr Gate has asked the Swarm what you would cost.", "facts": [["coin", "%s CR, and they let you go with a clean record" % g.fmt(ransom())], ["cell", "Say yes at the feeder in the comb, or keep trying"]]})
+
+func ransom_open() -> bool:
+	return held() and not breaking() and int(st().prison.get("tries", 0)) >= RANSOM_AFTER
+
+func ransom() -> float:
+	return minf(RANSOM, maxf(0.0, floorf(float(g.S.credits))))
+
+func pay_ransom() -> bool:
+	if not ransom_open():
+		return false
+	g.S.credits = float(g.S.credits) - ransom()
+	release(false)
+	return true
 
 func set_rest(on: bool):
 	if not in_prison() or breaking():
@@ -855,9 +914,10 @@ func step_prison(dt: float):
 			pr.erase("loose")
 		return
 	var resting: bool = pr.get("rest", false)
-	pr.left = float(pr.left) - dt * (REST_SPEED if resting else 1.0)
+	if not held():
+		pr.left = float(pr.left) - dt * (REST_SPEED if resting else 1.0)
 	g.S.velocity = Vector2.ZERO
-	if float(pr.left) <= 0.0:
+	if float(pr.left) <= 0.0 and not held():
 		release(false)
 		return
 	# you serve on foot: back into the cells whenever nothing else is on screen
@@ -869,7 +929,8 @@ func ensure_mode():
 	var sc = g.get("scenes")
 	if sc != null and not sc.modes.has(PRISON_MODE):
 		sc.register_mode(PRISON_MODE, {"scene": PRISON_SCENE, "sequence": "fade", "exit_sequence": "fade", "keep_sim": true, "far": true})
-		for m in [[SHAFT_MODE, SHAFT_SCENE], [MINE_MODE, "res://src/stations/mine_prison.gd"], [DRIFT_MODE, "res://src/stations/mine_drift.gd"], [RIDE_MODE, "res://src/stations/mine_ride.gd"]]:
+		for m in [[SHAFT_MODE, SHAFT_SCENE], [MINE_MODE, "res://src/stations/mine_prison.gd"], [DRIFT_MODE, "res://src/stations/mine_drift.gd"], [RIDE_MODE, "res://src/stations/mine_ride.gd"],
+				[LARDER_MODE, "res://src/stations/larder.gd"], [GULLET_MODE, "res://src/stations/larder_gullet.gd"], [SPLIT_MODE, "res://src/stations/larder_split.gd"]]:
 			sc.register_mode(m[0], {"scene": m[1], "sequence": "fade", "exit_sequence": "fade", "keep_sim": true, "far": true})
 
 func enter_cells() -> bool:
@@ -879,7 +940,7 @@ func enter_cells() -> bool:
 	return g.scenes.enter(str(house().mode), {"label": str(house().name).to_upper(), "sub": str(house().custody)})
 
 func in_cells() -> bool:
-	return g.get("scenes") != null and g.scenes.mode in [PRISON_MODE, MINE_MODE]
+	return g.get("scenes") != null and g.scenes.mode in [PRISON_MODE, MINE_MODE, LARDER_MODE]
 
 ## Work done in prison (prison.gd): merits off the sentence.
 func add_merits(n: int):

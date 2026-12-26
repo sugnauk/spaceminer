@@ -1,0 +1,14 @@
+{
+ "name": "vx_vl_double",
+ "voxel": 1.5,
+ "w": 110,
+ "h": 82,
+ "pad": 1,
+ "depth": 70,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.5,
+ "facing": "+x",
+ "true_shade": true
+}

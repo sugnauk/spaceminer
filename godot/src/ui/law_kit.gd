@@ -51,7 +51,7 @@ static func status(g) -> Dictionary:
 	if lw.in_prison():
 		d.title = "In custody"
 		d.col = Style.BAD
-		d.line = "%s, %s left to serve." % [str(lw.house().title), clock(lw.sentence())]
+		d.line = "%s, %s left to serve." % [str(lw.house().title), clock(lw.sentence())] if not lw.held() else "%s. %s." % [str(lw.house().title), str(lw.house().work)]
 	elif n >= lw.PRISON_LEVEL:
 		d.line = "Too serious to pay off. Turn yourself in for a shorter sentence, or keep running."
 	elif n >= 2:
@@ -448,7 +448,7 @@ static func feed_chip(g, chip, prison_hint := ""):
 	var live: Array = []
 	if lw.in_prison():
 		n = maxi(n, lw.PRISON_LEVEL)
-		extra = str(lw.house().name).to_upper() + " " + clock(lw.sentence())
+		extra = str(lw.house().name).to_upper() + (" " + clock(lw.sentence()) if not lw.held() else "")
 		if lw.breaking():
 			var b: Dictionary = lw.st().prison.brk
 			live.append(["cell", "Breakout: %d s, exit %d m" % [int(b.t), int((g.S.player as Vector2).distance_to(b.to))], Style.WARN])

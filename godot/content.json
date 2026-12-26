@@ -11663,6 +11663,13 @@
    "hint": "End up in Deadweight."
   },
   {
+   "key": "place_larder",
+   "cat": "places",
+   "title": "The Larder",
+   "text": "What the Swarm catches it keeps, alive, in cells of wax under Vharr Gate. Nobody is sentenced to anything. A little blood goes to the vats, and what grows there knows your walk. A few have torn their way out on the heartbeat, smelling like one of them.",
+   "hint": "End up in the Larder."
+  },
+  {
    "key": "place_home",
    "cat": "places",
    "title": "Your home base",
