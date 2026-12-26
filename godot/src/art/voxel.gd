@@ -489,7 +489,7 @@ func _flush():
 		if q.size() > 10:
 			# cloth: its row in the table stands where the depth bound goes
 			var bx: Rect2 = q[10]
-			src = region(bx.size, zmax * view_tan, q[3])
+			src = region(bx.size, float(q[6]) * view_tan, q[3])          # (its height is in the table too: it may be over 255)
 			src.position += bx.position
 			draw_texture_rect_region(t, Rect2((src.position - ts / 2.0) * u, src.size * u), src,
 				Color(tint.r, tint.g, (int(q[9]) + 1) / 255.0, 1.0 - clampf(tint.b, 0.0, 1.0) * 0.5))
