@@ -2,6 +2,23 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.369.0 (2026-12-26)
+
+- Broadside is simpler: ships are dealt like cards, and you may throw one back for another of its size.
+- More raising: after each of the two turns you can raise as many battles as you like, up to three hits each. A fold costs one hit.
+- You discard once a round, ships take three hits, and special moves all wait until every card is down.
+- A match you had open under the old rules is called off, and your stake is paid back.
+- You can take what you smuggle. Pocket up to three doses from your hold on the Street prices page and use them on foot with the stim key or from your inventory. Each is a big rush that costs you afterwards.
+- Starsalt slows everything but you, then your hands shake. Driftmoss kills the pain and hides how hurt you are. Burnrush hits hard and never tires, then you can hardly walk. Spawnglass shows people through walls, and they sense you too.
+- They hit hard: a rush as it lands, then waves of it, double vision and bent light, and a crash that keeps closing your eyes.
+- Cindrite goes in your gun instead: burning shots, but fire too long and it cooks off in your hands.
+- Take a lot and each dose does less and the crash lasts longer, until you stay off it for a while.
+- Guards who get a good look at you while you're high will search you, and a police scan can tell too.
+- Every illegal good, and each of Slake's stims, has its own container. City dealers open their coat to show what they have, and shut it when a guard looks.
+- Each criminal base has a back room: the Tasting Room at Slake's Kitchens, the Dead Shift at Splitrock and the Powder Room aboard The Last Call. Follow the bass.
+- People in there, and in the city dealers' lanes, will pay the best price of all for a single dose. The house dealer sells you one to pocket or take on the spot.
+- Dealers in the cities have a lookout who whistles when a guard comes near.
+
 ## v0.368.0 (2026-12-26)
 
 - The Perihelion, the only casino in the galaxy, has opened in Ember Verge: a great ring with a terraced hotel, gardens and a domed hall in the middle. Dock at its quay and walk into the hall.
