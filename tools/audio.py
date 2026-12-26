@@ -79,23 +79,34 @@ def norm(x, peak=0.85):
 REPLACED = set("""ab_arc ab_broadside ab_charge ab_cloak ab_combo ab_dash ab_decoy ab_deny ab_drones ab_emp ab_flak ab_flak_pop
 ab_gravity ab_hook ab_implode ab_ion ab_lance ab_lance_charge ab_mine ab_mine_blast ab_multi ab_nova ab_overdrive
 ab_paint ab_ram ab_ram_hit ab_ready ab_repair ab_rockets ab_seismic ab_shield ab_thermal ab_torp_hit ab_torpedo
-ab_wing bolt engine_atlas engine_corvane engine_helix engine_loop engine_optimus engine_umbra engine_wartech foe_dmr
-foe_light foe_rifle foe_shotgun foe_smg gun_battle gun_bone gun_bow gun_catch gun_clang gun_coil gun_curse gun_dmr
-gun_dragon gun_drum gun_duel gun_echo gun_fade gun_flame gun_frost gun_gavel gun_grub gun_gulp gun_heavy gun_hex
-gun_hush gun_ice gun_ironclad gun_jade gun_jar gun_king gun_kings gun_knuckle gun_lever gun_light gun_lmg gun_lucky
-gun_mark gun_maw gun_nail gun_needle gun_night gun_odds gun_patter gun_plasma gun_pop gun_prism gun_rail gun_ram
-gun_rifle gun_rivet gun_rockets gun_royal gun_sapper gun_saw gun_sawn gun_shotgun gun_siege gun_slab gun_smg
-gun_spit gun_thump gun_verdict gun_volt gun_warhound gun_weld gun_wind hit_hull hit_shield hit_take holt_door
-holt_draw holt_gun holt_klaxon holt_light holt_lock holt_order holt_ring holt_slam holt_step holt_swish holt_whistle
+ab_wing bolt dax_arc dax_beep dax_blow dax_charge dax_dash dax_down dax_edge dax_fuse dax_hold dax_jet dax_rail
+dax_snap dax_step dax_swish dax_vent engine_atlas engine_corvane engine_helix engine_loop engine_optimus
+engine_umbra engine_wartech foe_dmr foe_light foe_rifle foe_shotgun foe_smg green_buzz green_click green_crouch
+green_gun green_hiss green_hook green_land green_leap green_lure green_pass green_pop green_rattle green_scream
+green_swish green_wings gun_battle gun_bone gun_bow gun_catch gun_clang gun_coil gun_curse gun_dmr gun_dragon
+gun_drum gun_duel gun_echo gun_fade gun_flame gun_frost gun_gavel gun_grub gun_gulp gun_heavy gun_hex gun_hush
+gun_ice gun_ironclad gun_jade gun_jar gun_king gun_kings gun_knuckle gun_lever gun_light gun_lmg gun_lucky gun_mark
+gun_maw gun_nail gun_needle gun_night gun_odds gun_patter gun_plasma gun_pop gun_prism gun_rail gun_ram gun_rifle
+gun_rivet gun_rockets gun_royal gun_sapper gun_saw gun_sawn gun_shotgun gun_siege gun_slab gun_smg gun_spit
+gun_thump gun_verdict gun_volt gun_warhound gun_weld gun_wind hit_hull hit_shield hit_take holt_door holt_draw
+holt_gun holt_klaxon holt_light holt_lock holt_order holt_ring holt_slam holt_step holt_swish holt_whistle
 ivy_breath ivy_dig ivy_hum ivy_knock ivy_latch ivy_laugh ivy_rasp ivy_scream ivy_shovel ivy_snap ivy_spill ivy_swish
-kell_burst kell_chain kell_claw kell_door kell_down kell_hammer kell_horn kell_ingot kell_jet kell_ladle kell_pour
-kell_servo kell_stamp kell_steam kell_step kell_swing king_burst king_crouch king_eclipse king_grunt king_heave
-king_horn king_horns king_pull king_roar king_slam king_step king_swing king_vent king_void mag_in mag_out pump
-ship_break sw_cannon sw_distort sw_enemy sw_laser sw_rail sw_scatter thorn_burst thorn_creak thorn_crouch
-thorn_growl thorn_gulp thorn_hiss thorn_hound thorn_howl thorn_hurt thorn_land thorn_leap thorn_pant thorn_rake
-thorn_rustle thorn_spit thorn_splash thorn_step thorn_whistle tin_boom tin_clang tin_cock tin_creak tin_drag
-tin_fall tin_flame tin_heave tin_roar tin_scrape tin_slam tin_steam tin_step tin_swing tin_vent tin_whistle
-ult_charge ult_lance ult_ready""".split())
+keep_bell keep_chain keep_cough keep_creak keep_fall keep_groan keep_grunt keep_lever keep_rumble keep_shot
+keep_sigh keep_slam keep_soul keep_swing kell_burst kell_chain kell_claw kell_door kell_down kell_hammer kell_horn
+kell_ingot kell_jet kell_ladle kell_pour kell_servo kell_stamp kell_steam kell_step kell_swing king_burst
+king_crouch king_eclipse king_grunt king_heave king_horn king_horns king_pull king_roar king_slam king_step
+king_swing king_vent king_void mag_in mag_out malo_catch malo_charge malo_crash malo_grunt malo_hoof malo_hurt
+malo_load malo_pant malo_rev malo_rip malo_roar malo_slam malo_snort malo_step malo_tear malo_throw marsh_break
+marsh_charge marsh_chime marsh_prism marsh_rack marsh_rail marsh_ring marsh_rise marsh_salute marsh_sight marsh_step
+marsh_swish pump ship_break sw_cannon sw_distort sw_enemy sw_laser sw_rail sw_scatter thorn_burst thorn_creak
+thorn_crouch thorn_growl thorn_gulp thorn_hiss thorn_hound thorn_howl thorn_hurt thorn_land thorn_leap thorn_pant
+thorn_rake thorn_rustle thorn_spit thorn_splash thorn_step thorn_whistle tin_boom tin_clang tin_cock tin_creak
+tin_drag tin_fall tin_flame tin_heave tin_roar tin_scrape tin_slam tin_steam tin_step tin_swing tin_vent tin_whistle
+ult_charge ult_lance ult_ready vale_breath vale_burst vale_cock vale_coin vale_count vale_draw vale_guns vale_heel
+vale_hurt vale_hush vale_laugh vale_smoke vale_snap vale_stick vale_swish vale_tut ves_beat ves_boom ves_bounce
+ves_breath ves_crouch ves_cry ves_dash ves_hurt ves_lamp ves_land ves_line ves_pack ves_pass ves_shot ves_sight
+ves_step ves_stick ves_swish ves_whistle ward_beat ward_bite ward_breath ward_click ward_fill ward_gag ward_grunt
+ward_hatch ward_heave ward_hum ward_rattle ward_scream ward_slam ward_spit ward_splat ward_step ward_swing""".split())
 
 
 def write_wav(name, x):
