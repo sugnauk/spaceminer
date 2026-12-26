@@ -125,6 +125,7 @@ var plots
 var salvage
 var sraid                   # robbing the storage deck of a lawful station (src/careers/station_raid.gd)
 var bmarket                 # Black Market Contracts and what there is to steal (src/careers/blackmarket.gd)
+var btrade                  # selling drugs: market prices, crew bosses, city dealers (src/careers/black_trade.gd)
 var watch                   # the satellite ring and customs cutters (src/flight/watch.gd)
 var junk                    # satellites and orbital debris to salvage (src/careers/orbit_junk.gd)
 var explore
@@ -498,6 +499,8 @@ func _ready():
 	market = load("res://src/careers/market.gd").new(self)
 	stores.register(market)
 	merchant.connect_bus()
+	btrade = load("res://src/careers/black_trade.gd").new(self)
+	stores.register(btrade)
 	smuggling = load("res://src/careers/smuggling.gd").new(self)
 	stores.register(smuggling)
 	smuggling.connect_bus()
@@ -1761,6 +1764,7 @@ func sim_step(dt: float, trigger := false, aim := false, mouse := Vector2.ZERO, 
 	law.step(dt, fuel.at_station())
 	contraband.step(dt, fuel.at_station())
 	smuggling.step(dt)
+	btrade.step(dt)
 	watch.step(dt)
 	merchant.step(dt)
 	special.step(dt)

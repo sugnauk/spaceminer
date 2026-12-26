@@ -76,7 +76,7 @@ static func _kitchens(a, p: Dictionary):
 	p.crowd = 24
 	p.shops = {"hidden": [0, 49, 5], "guns": [0, 57, 5], "bar": [0, 65, 5], "noodles": [0, 73, 5], "food2": [0, 28, 31], "rations": [0, 36, 31], "pharmacy": [0, 44, 31]}
 	p.lifts = [{"id": "berth", "fl": 0, "x": 68.5, "y": 36.8, "to": -1, "label": "YOUR BERTH", "sign": "▼ YOUR BERTH"}]
-	p.marks = [["pad", 64.6, 41.4, 0], ["pad", 74.6, 41.4, 1], ["pad", 84.0, 41.4, 2],
+	p.marks = [["pad", 64.6, 41.4, 0], ["pad", 74.6, 41.4, 1], ["pad", 84.0, 41.4, 2], ["store", 69.6, 41.6],
 		["vat", 54, 18.4], ["hung", 79.6, 19.4], ["hung", 27.4, 16.2],
 		["pot", 33.4, 16.6, 0], ["pot", 37.2, 19.6, 1], ["pot", 41.4, 16.4, 0], ["pot", 65.6, 18.6, 1], ["pot", 69.6, 21.6, 0], ["pot", 59.0, 31.0, 0], ["pot", 70.6, 31.2, 1], ["pot", 77.6, 31.0, 0],
 		["still", 33.6, 21.8], ["still", 43.0, 21.6], ["still", 65.8, 22.2], ["still", 74.0, 31.0], ["still", 25.8, 28.4],
@@ -126,7 +126,7 @@ static func _split(a, p: Dictionary):
 	p.shops = {"hidden": [0, 40, 9], "systems": [0, 48, 9], "ordnance": [0, 56, 9], "bar": [0, 64, 9], "gear": [0, 72, 9], "paint": [0, 80, 9],
 		"rations": [0, 46, 39], "fleet": [0, 54, 39], "pharmacy": [0, 62, 39], "bots": [0, 70, 39]}
 	p.lifts = [{"id": "berth", "fl": 0, "x": 82.0, "y": 28.4, "to": -1, "label": "YOUR BERTH", "sign": "▼ YOUR BERTH"}]
-	p.marks = [["pad", 85.6, 32.8, 0], ["pad", 76.4, 32.8, 1],
+	p.marks = [["pad", 85.6, 32.8, 0], ["pad", 76.4, 32.8, 1], ["store", 81.0, 33.6],
 		["wreck", 64.4, 32.4, 0], ["wreck", 51.6, 32.4, 1], ["wreck", 39.4, 32.4, 2],
 		["torch", 71.4, 30.0], ["torch", 57.6, 35.0], ["torch", 46.0, 29.4],
 		["bells", 34.6, 21.2], ["bells", 41.0, 21.2], ["plates", 54.6, 21.2, 0], ["plates", 61.0, 21.2, 1], ["plates", 33.6, 25.2, 1],
@@ -175,7 +175,7 @@ static func _liner(a, p: Dictionary):
 	p.crowd = 34
 	p.shops = {"bar": [0, 16, 20], "hidden": [0, 31, 18], "armour": [0, 39, 18], "guns": [0, 47, 18], "decor": [0, 30, 29], "rations": [0, 38, 29], "pharmacy": [0, 46, 29]}
 	p.lifts = [{"id": "berth", "fl": 0, "x": 67.6, "y": 36.8, "to": -1, "label": "YOUR BERTH", "sign": "▼ YOUR BERTH"}]
-	p.marks = [["pad", 64.4, 41.5, 0], ["pad", 74.2, 41.5, 1], ["pad", 84.0, 41.5, 2],
+	p.marks = [["pad", 64.4, 41.5, 0], ["pad", 74.2, 41.5, 1], ["pad", 84.0, 41.5, 2], ["store", 69.3, 41.6],
 		["pool", 21.4, 29.4], ["lounger", 15.6, 27.0, 0], ["lounger", 15.4, 30.4, 1], ["lounger", 27.4, 31.4, 0], ["lounger", 24.0, 33.2, 1], ["lounger", 19.0, 33.4, 0],
 		["pillar", 28.6, 29.6], ["pillar", 57.4, 28.6], ["pillar", 31.0, 25.4], ["pillar", 39.4, 25.6], ["pillar", 47.4, 25.6], ["pillar", 72.6, 17.4], ["pillar", 72.6, 26.4],
 		["mast", 56.4, 16.9], ["mast", 69.6, 17.0], ["mast", 56.4, 27.9], ["mast", 69.6, 27.8],
