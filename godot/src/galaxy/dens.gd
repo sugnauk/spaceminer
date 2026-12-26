@@ -429,7 +429,7 @@ func gloom() -> float:
 	var k := 0.0
 	for m in here(int(g.S.current)):
 		k = maxf(k, 1.0 - smoothstep(REACH * 0.7, DARK_R, (g.S.player as Vector2).distance_to(m.p)))
-	return k
+	return maxf(k, g.drops.shade)      # (or your lights are off at a drop-off: careers/dead_drop.gd)
 
 func step(dt: float):
 	g.chop.step(dt)
@@ -494,7 +494,8 @@ func _set_light(v):
 	var amb: Color = sa.shade if sa != null else Color("#1a2a4d")
 	for m in here(int(g.S.current)):
 		amb = amb.lerp(DENS[m.id].amb, k)
-	v.material.set_shader_parameter("sun_power", lerpf(sa.power if sa != null else 1.35, 1.5, k))
+	amb = amb.lerp(Color("#0c1226"), g.drops.shade)
+	v.material.set_shader_parameter("sun_power", lerpf(sa.power if sa != null else 1.35, 1.5 if g.drops.shade <= 0.0 else 0.4, k))
 	v.material.set_shader_parameter("sun_col", (sa.sun if sa != null else Color("#fff1d6")).lerp(Color("#b9c4d8"), k))
 	v.material.set_shader_parameter("rim_col", Color("#ff7a33").lerp(Color("#c23a34"), k))
 	v.material.set_shader_parameter("amb_col", amb)
@@ -502,6 +503,7 @@ func _set_light(v):
 
 ## Behind everything (voxel_world.gd): the sky blacked out and its dirty haze.
 func draw_haze(ci: Node2D):
+	g.drops.draw_dark(ci)
 	var k := gloom()
 	if k <= 0.0:
 		return

@@ -391,6 +391,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - blackmarket → `bmarket` (Black Market Contracts: when they open, robberies and other crimes, how big a stash is)
 - contraband
 - black_trade → `btrade` (the drug trade: market prices, contacts who sell, crew bosses, city dealers)
+- dead_drop → `drops` (mid-space drop-offs: smuggling runs handed over at a mark in empty space, lights off; the patrol and the crews who turn up instead)
 - smuggling
 - intel
 - piracy
