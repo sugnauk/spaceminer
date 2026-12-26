@@ -10,8 +10,8 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const T := 24.0
 ## [kind, where]: just there, in tiles from the corner of the station's bar.
 const AT := {
-	"concord_prime": ["swarm", "pool"], "kepler": ["swarm"], "crossroads": [["swarm", Vector2(8.5, 5.5)], "pool"], "free_port": ["pool"], "anvil": ["swarm"],
-	"city_gibbet": ["swarm", "pool"], "city_terra": ["swarm"], "city_mercato": ["pool"], "city_keelhaven": ["swarm"], "city_waymark": ["pool"]}
+	"concord_prime": ["pool"], "kepler": [["rock", Vector2(8.5, 5.5)]], "crossroads": [["swarm", Vector2(8.5, 5.5)], "pool"], "free_port": ["pool", "haul"], "anvil": [["hull", Vector2(8.7, 3.4)]],
+	"city_gibbet": ["swarm", "pool"], "city_terra": ["rock"], "city_mercato": ["haul"], "city_keelhaven": ["hull"], "city_waymark": ["pool"]}
 const APART := 14.0              # tiles from one to the next, at least
 const SOLID := {"pool": Vector2(56, 30), "haul": Vector2(26, 34), "": Vector2(17, 14)}
 const GLOW := {"swarm": Color(0.62, 0.45, 1.0), "rock": Color(0.5, 0.68, 1.0), "hull": Color(1.0, 0.45, 0.36), "haul": Color(0.4, 0.95, 0.88)}
@@ -41,8 +41,8 @@ func seat(near: Array, free: Callable, bar := Vector2.ZERO) -> Array:
 			var p: Vector2 = near[r.randi() % clampi(reach, 1, near.size())] + Vector2(r.randi_range(-8, 8), r.randi_range(-8, 8)) * T
 			if e is Array:
 				p = bar + e[1] * T
-			elif k == "pool":                # the nearest room for it to where people sit
-				p = _nearest(near[0], free)
+			elif k in ["pool", "haul"]:      # the nearest room for it to where people sit
+				p = _nearest(k, near[0], free)
 				if p == Vector2.INF:
 					break
 			if not e is Array:
@@ -63,12 +63,12 @@ func seat(near: Array, free: Callable, bar := Vector2.ZERO) -> Array:
 			break
 	return solids
 
-func _nearest(c: Vector2, free: Callable) -> Vector2:
+func _nearest(k: String, c: Vector2, free: Callable) -> Vector2:
 	var best := Vector2.INF
 	for y in range(-30, 31):
 		for x in range(-30, 31):
 			var p := ((c / T).floor() + Vector2(x + 0.5, y + 0.5)) * T
-			if p.distance_to(c) < best.distance_to(c) and _fits("pool", p, free, 0) and not list.any(func(q): return p.distance_to(q.p) < APART * T):
+			if p.distance_to(c) < best.distance_to(c) and _fits(k, p, free, 0) and not list.any(func(q): return p.distance_to(q.p) < APART * T):
 				best = p
 	return best
 
@@ -79,6 +79,8 @@ func _fits(k: String, p: Vector2, free: Callable, i: int) -> bool:
 				if not free.call(p + Vector2(x * 22.0, y * 20.0), 11.0):
 					return false
 		return true
+	if k == "haul":
+		return range(-2, 3).all(func(y): return [-20.0, 0.0, 20.0].all(func(x): return free.call(p + Vector2(x, y * 20.0), 10.0)))
 	if not (free.call(p, 11.0) and free.call(p + Vector2(-16, 0), 6.0) and free.call(p + Vector2(16, 0), 6.0)):
 		return false
 	if i < 3400 and [Vector2(-10, -28), Vector2(10, -28), Vector2(-6, -46), Vector2(6, -46)].any(func(o): return free.call(p + o, 5.0)):

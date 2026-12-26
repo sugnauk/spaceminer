@@ -218,7 +218,7 @@ func spot(room, s: String) -> Array:
 	if s.begins_with("ar_"):          # an old machine or a pool table (arcade/spots.gd)
 		for a in room.games.list if room.games != null else []:
 			if a.kind == s.trim_prefix("ar_"):
-				return [0, Rect2(a.p + (Vector2(-18, 34) if a.kind == "pool" else Vector2(26, 14)), Vector2.ZERO)]
+				return [0, Rect2(a.p + (Vector2(-18, 34) if a.kind == "pool" else Vector2(34, 0) if a.kind == "haul" else Vector2(26, 14)), Vector2.ZERO)]
 		return []
 	if s.begins_with("do_"):
 		var l: Array = room.npcs.filter(func(n): return n.has("rt") and str(n.rt.act) == s.get_slice("_", 1) and str(n.rt.at) != "home")
