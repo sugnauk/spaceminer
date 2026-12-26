@@ -25,8 +25,12 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 import voxlib as V  # noqa: E402
+import belly_plan  # noqa: E402
 from belly_kit import REACH, Belly  # noqa: E402
+from belly_ships import SHIPS  # noqa: E402
+from lots import LOTS  # noqa: E402
 
+GEAR = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "belly_gear.json")))
 KEPT = os.path.join(V.SOURCE, "bellies")
 
 
@@ -261,7 +265,21 @@ def monarch(b):
     b.age(10, 0.5, 0.35, 0.2, 9.0)
 
 
-BELLIES = {k: v for k, v in globals().items() if k in ("kestrel", "nomad", "dreadminer", "monarch")}
+BELLIES = {"kestrel": kestrel, "nomad": nomad, "dreadminer": dreadminer, "monarch": monarch}
+
+
+EVERY = list(BELLIES) + list(SHIPS) + ["cruiser_%d" % i for i in range(5)] + ["lot_" + k for k in LOTS]
+
+
+def draw(b, key):
+    """The design of a hull: its own function above, or its row in belly_ships.py."""
+    own = LOTS[key[4:]][0] if key.startswith("lot_") else key.split("_")[0]     # an auction ship, or a step of the first ship
+    if own in BELLIES:
+        BELLIES[own](b)
+        return
+    missed = belly_plan.lay(b, SHIPS[own], GEAR[own], sum(map(ord, own)))
+    if missed:
+        print("   %s: no room for %s" % (key, ", ".join("%s at %g, %g" % m for m in missed)))
 
 
 # --------------------------------------------------------------- files
@@ -357,7 +375,7 @@ def paint(key):
     f = float(full.man.get("fine", 1.0))
     plain = full.g.copy()
     b = Belly(plain, f)
-    BELLIES[key](b)
+    draw(b, key)
     new = b.back()
     # only what shows from below, and never through to the deck
     k = np.arange(plain.shape[2])[None, None, :]
@@ -389,7 +407,7 @@ def paint(key):
 
 
 def main(args):
-    names = [a for a in args if not a.startswith("--")] or list(BELLIES)
+    names = [a for a in args if not a.startswith("--")] or EVERY
     for n in names:
         undo(n) if "--undo" in args else paint(n)
 
