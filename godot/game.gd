@@ -71,6 +71,7 @@ const Companions = preload("res://src/onfoot/companions.gd")
 const Decor = preload("res://src/stations/decor.gd")
 const CardTable = preload("res://src/broadside/table.gd")
 const Arcade = preload("res://src/arcade/arcade.gd")
+const Casino = preload("res://src/casino/casino.gd")
 const TravelEvents = preload("res://src/flight/travel_events.gd")
 const Lightspeed = preload("res://src/flight/lightspeed.gd")
 const Codex = preload("res://src/progression/codex.gd")
@@ -171,6 +172,7 @@ var life                    # the wild animals of space, and hunting them (src/f
 var flutter                 # the giant butterflies round lost stars and hot planets (src/flight/flutter.gd)
 var broadside               # the Broadside match you have on, and its tables (src/broadside/table.gd)
 var arcade                  # the old machines in stations and cities, and your best scores (src/arcade/arcade.gd)
+var casino                  # the only casino: its games and what lies on its tables (src/casino/casino.gd)
 var lightspeed              # v0.68 lightspeed hops inside a planet's space (src/flight/lightspeed.gd)
 var nav                     # semi-automatic course to the tracked mission (src/galaxy/navigator.gd)
 var giants                  # the giant beasts: contracts, what you have killed (src/planets/giants/giants.gd)
@@ -628,6 +630,8 @@ func _ready():
 	stores.register(broadside)
 	arcade = Arcade.new(self)
 	stores.register(arcade)
+	casino = Casino.new(self)
+	stores.register(casino)
 	life = load("res://src/flight/space_life.gd").new(self)
 	stores.register(life)
 	flutter = load("res://src/flight/flutter.gd").new(self)
@@ -871,6 +875,8 @@ func _ready():
 			broadside.dev_open(args.slice(i + 1))
 		if args[i] == "--arcade":
 			arcade.dev_open(args.slice(i + 1))
+		if args[i] == "--casino":
+			casino.dev_open(args.slice(i + 1))
 		if args[i] == "--no-cards":
 			goals.cards.clear()
 			goals.toasts.clear()

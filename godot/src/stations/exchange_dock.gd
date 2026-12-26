@@ -15,6 +15,7 @@ const MOTHER := "res://src/stations/mother_deck.tscn"   # aboard a mothership or
 const FERMATA := "res://src/stations/home_deck.tscn"   # aboard the Oruun and Thessil home ship (galaxy/home_ship.gd)
 const LAIR := "res://src/stations/lair_deck.tscn"   # aboard a criminal base (galaxy/dens.gd)
 const LINE := "res://src/stations/line_deck.tscn"   # aboard a station of the old freight line (galaxy/line_yards.gd)
+const CASINO := "res://src/stations/casino_deck.tscn"   # aboard the Perihelion (casino/space.gd)
 const BASE := "res://src/stations/home_base.tscn"   # your walkable home base (v0.25)
 const APPROACH_T := 2.6       # seconds the autopilot takes to bring you in
 const AirlockSeq := preload("res://src/stations/airlock_seq.gd")
@@ -117,6 +118,8 @@ func port_label(pt: Dictionary) -> String:
 		return str(g.dens.DENS[pt.lair].name)
 	if str(pt.get("kind", "")) == "fermata":
 		return "the " + str(g.fermata.NAME)
+	if pt.has("casino"):
+		return g.casino.space.NAME
 	if pt.has("line"):
 		return str(g.line.STATIONS[pt.line].name)
 	return label(int(g.S.current))
@@ -396,6 +399,7 @@ func ports(wi: int) -> Array:
 	out.append_array(g.dens.ports(wi))
 	out.append_array(g.fermata.ports(wi))
 	out.append_array(g.yards.ports(wi))
+	out.append_array(g.casino.space.ports(wi))
 	if g.get("base") != null and g.base.has_hub(wi) and g.base_hull.on(wi):
 		# your home: the roof door over your ship's own bay, nose to the north as she stands inside
 		var dr: Dictionary = g.base_hull.door()
@@ -540,6 +544,8 @@ func dock(pt := {}) -> bool:
 		opts.merge(g.dens.dock_opts(str(pt.lair)), true)
 	elif str(pt.kind) == "fermata":
 		opts.merge(g.fermata.dock_opts(), true)
+	elif pt.has("casino"):
+		opts.merge(g.casino.space.dock_opts(), true)
 	elif pt.has("line"):
 		opts.merge(g.yards.dock_opts(str(pt.line)), true)
 	else:
@@ -682,6 +688,8 @@ func step_approach(dt: float):
 func hall_scene(o: Dictionary) -> String:
 	if o.has("fermata"):
 		return FERMATA
+	if o.has("casino"):
+		return CASINO
 	if o.has("line"):
 		return LINE
 	if bool(o.get("quarter", false)):
@@ -714,7 +722,7 @@ func to_concourse(opts := {}) -> bool:
 	if str(opts.get("by", "")) == "door":
 		_begin(dest, o, "airlock", "TO THE CONCOURSE")
 	else:
-		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR, FERMATA, LINE] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
+		_ride(dest, o, "YOUR BASE" if dest == BASE else ("ABOARD " + str(o.get("label", "")) if dest in [MOTHER, LAIR, FERMATA, LINE, CASINO] else ("ORUUN QUARTER" if dest == QUARTER else "MAIN DECK" if dest == SCENE else "ARRIVALS HALL" if dest == TUBE else "CONCOURSE")), not bool(o.get("from_quarter", false)))
 	return true
 
 ## Back down to your bay from the concourse.
@@ -840,7 +848,7 @@ func covered() -> bool:
 ## The dock you come out of ({} = none): the port you went into, or the
 ## exchange's dock for the ship you fly now.
 func port_out() -> Dictionary:
-	if str(last_port.get("kind", "")) in ["den", "mother", "lair", "fermata"]:
+	if str(last_port.get("kind", "")) in ["den", "mother", "lair", "fermata", "line", "casino"]:
 		return last_port
 	var sp: Array = spots(int(g.S.current))
 	return dock_for(sp[0], my_class(), int(g.S.current)) if not sp.is_empty() else {}
@@ -1310,4 +1318,5 @@ static func dock_name(pt: Dictionary) -> String:
 		"den": return "Scrap pads"
 		"mother": return "War harbour"
 		"lair": return "The slip"
+		"casino": return "The quay"
 	return "Hangar hall"

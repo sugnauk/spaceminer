@@ -38,6 +38,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 | `puzzles/` | Beam Relay rules and chambers | puzzles |
 | `broadside/` | the card game: rules, a card for every ship, its opponents, the cups that go from station to station, the table on the screen | broadside, cups |
 | `arcade/` | old arcade machines and pool tables in a few stations and cities, for fun only | arcade |
+| `casino/` | the Perihelion, the only casino: its games, tables and place in space | casino |
 | `progression/` | plans, goals, codex, the tutorial, your first ship, what opens when | core, goals, rework, opening |
 | `ui/` | HUD, windows (`win_*`), menus, maps, cards. `stage3d` draws live 3D in any menu; a new kind of job needs a row in `job_model`, goods go through `ware_model`, Wristlink pages through `page_stage` ("3D in menus" in `docs/SYSTEMS.md`) | ui, rework, marks; also `godot/tools/ui_sweep.gd` |
 | `art/` | voxel drawing, liquids, explosions, energy, adverts, ship parts and effects | core, air |

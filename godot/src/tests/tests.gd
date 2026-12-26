@@ -194,6 +194,7 @@ const GROUPS := {
 	"broadside": "res://src/tests/tests_broadside.gd",
 	"cups": "res://src/tests/tests_cup.gd",
 	"arcade": "res://src/tests/tests_arcade.gd",
+	"casino": "res://src/tests/tests_casino.gd",
 	"finale": "res://src/tests/tests_finale.gd",
 	"aboard": "res://src/tests/tests_aboard.gd",
 	"crime": "res://src/tests/tests_crime.gd",
