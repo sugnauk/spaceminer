@@ -1,0 +1,14 @@
+{
+ "name": "vx_folk_kiddung_hop",
+ "voxel": 1.5,
+ "w": 14,
+ "h": 14,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "facing": "+x",
+ "fine": 0.5,
+ "base": 0
+}

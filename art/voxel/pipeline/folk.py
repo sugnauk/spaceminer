@@ -61,6 +61,10 @@ LABOUR = ("dig0", "dig1", "hammer0", "hammer1", "reach0", "reach1")      # an ou
 # they wear (crew_gen.gd JOBS and SPECIAL)
 CHORES = ("sweep0", "sweep1", "rub0", "rub1", "water", "carry", "cards0", "cards1")
 CREW = ("pilot", "bomber", "racer", "jacket", "dockhand", "engineer", "overalls", "medic", "coat", "chef", "flannel", "barkeep", "hoodie", "vendor", "blazer", "clerk", "poncho")
+# what people do for pleasure (godot/src/onfoot/pastimes.gd CAST), by who does it
+_CLAP = ("clap0", "clap1", "cheer", "hup")
+PASTIMES = {"hoodie": ("strum0", "strum1") + _CLAP, "poncho": ("strum0", "strum1", "brush0", "brush1"), "racer": ("ease0", "ease1", "ease2") + _CLAP,
+            "bomber": ("ease0", "ease1", "ease2", "photo"), "flannel": _CLAP, "jacket": ("photo", "wave0", "wave1") + _CLAP, "coat": ("brush0", "brush1")}
 TOWN = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan")
 
 # ----------------------------------------------------------------- the jobs
@@ -130,7 +134,7 @@ GROUPS = {
 def poses(job):
     return BASE + CHAT + GROUPS.get(job, ()) + (("rifle",) if job in ARMED else ()) \
         + (MOOD + CRAFT.get(job, ()) if job in KEEPERS else ()) + (CHORES if job in CREW else ()) \
-        + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
+        + PASTIMES.get(job, ()) + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
 
 
 # ----------------------------------------------------------------- garments
@@ -563,6 +567,28 @@ def _held(m, pose):
             x, y, z = hand(-1)
             m.box(int(x), int(y) - 2, int(z) - 2, int(x) + 6, int(y) + 2, int(z) - 1, "ivory")
             m.box(int(x) + 3, int(y) - 1, int(z) - 1, int(x) + 5, int(y) + 1, int(z), "war_red")
+    elif pose.startswith("strum"):                                  # a round-backed lute, its strings lit
+        r = np.hypot(Y + 3.5, (Z - 17.5) * 1.1)
+        put(m, (r < 5.6) & (X > 5) & (X < 8), "wood_warm")
+        put(m, (r < 5.6) & (r > 4.4) & (X > 7) & (X < 8), "bark2")
+        put(m, (r < 1.7) & (X > 7) & (X < 8), "umbra_black")
+        S.seg(m, (7, 1, 19), (7, 14, 25), 1.1, "bark2")
+        S.seg(m, (8.4, -6, 16.5), (8.4, 13, 24.6), 0.5, "engine_dim")
+        m.box(6, 13, 24, 9, 16, 27, "wood_warm")
+        m.box(6, 13, 27, 7, 14, 28, "brass")
+        m.box(6, 15, 27, 7, 16, 28, "brass")
+    elif pose == "photo":                                           # the slate, its eye towards what they look at
+        m.box(11, -5, 27, 12, 5, 33, "gunmetal2")
+        m.box(10, -4, 28, 11, 4, 32, "engine_dim")
+        m.box(12, 2, 30, 13, 4, 32, "cyan_dim")
+    elif pose.startswith("brush"):
+        x, y, z = hand(-1)
+        S.seg(m, (x, y, z - 1), (x + 5, y, z + 2), 0.6, "wood_warm")
+        m.box(int(x) + 5, int(y) - 1, int(z) + 1, int(x) + 7, int(y) + 1, int(z) + 3, "teal")
+        x, y, z = hand(1)
+        m.box(int(x) - 1, int(y) - 5, int(z) + 1, int(x) + 6, int(y) + 3, int(z) + 2, "wood_warm2")
+        for dx, dy, c in ((0, -4, "war_red"), (3, -4, "ochre2"), (4, -1, "teal"), (3, 1, "corv_navy"), (0, 1, "ivory")):
+            m.box(int(x) + dx, int(y) + dy, int(z) + 2, int(x) + dx + 1, int(y) + dy + 1, int(z) + 3, c)
     elif pose == "torch":
         x, y, z = hand(-1)
         m.box(int(x) - 1, int(y) - 1, int(z) - 1, int(x) + 5, int(y) + 1, int(z) + 1, "gunmetal2")

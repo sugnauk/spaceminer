@@ -70,7 +70,7 @@ func _find() -> Vector2:
 				while room < 8 and m.block[i + room * w] == 0:
 					room += 1
 				var mark := room * 40.0 - absf(x - r.get_center().x) * 3.0 + float(absi(hash([si, x, y])) % 30)
-				if mark <= top or room < 3 or s.blocked(q, 9.0) or s.blocked(q + Vector2(0, 26), 9.0) or s._behind(q):
+				if mark <= top or room < 3 or s.blocked(q, 9.0) or s.blocked(q + Vector2(0, 26), 9.0) or s._behind(q) or (s.fun != null and s.fun.taken(q)):
 					continue
 				if s.kiosks.any(func(k): return (k.p as Vector2).distance_to(q) < 90.0):
 					continue

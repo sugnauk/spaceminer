@@ -2,7 +2,7 @@ extends SceneTree
 ## Review sheet for the people of onfoot/folk.gd, read straight from the model
 ## files (no import needed). Run under xvfb-run.
 ##   godot --path godot -s res://tools/folk_sheet.gd -- out.png WHAT [zoom] [face degrees]
-## WHAT: jobs (each standing, working and walking), heads, or a job name (every
+## WHAT: jobs (each standing, working and walking), heads, kids, pastimes, or a job name (every
 ## arm pose it has).
 
 const Voxel = preload("res://src/art/voxel.gd")
@@ -37,6 +37,24 @@ func _initialize():
 				names.append(h + str(i))
 		for i in range(names.size()):
 			cells.append([{"job": "", "cloth": 0, "skin": i * 7 % 11, "head": names[i], "seed": 0}, "", "", 0.0, false])
+	elif what == "kids":            # beside a grown-up, then every arm pose and way to stand, front and back
+		cols = 9
+		for k in range(Folk.KIDS.size()):
+			cells.append([Folk.make("hoodie", 3 + k), "", "", 0.0, false])
+			for q in [["", ""], ["", "sit"], ["", "hop"], ["", "kick"], ["cheer", ""], ["hup", ""], ["wave0", ""], ["clap0", ""],
+					["", "walk0"], ["", "walk1h"], ["", "walk1"], ["hold0", ""], ["hold1", ""], ["point", ""], ["clap1", "sit"], ["wave1", "hop"], ["", ""]]:
+				var w := Folk.child(cells.size())
+				w.job = Folk.KIDS[k]
+				w.head = "kid%d" % (cells.size() % Folk.KID_HEADS)
+				cells.append([w, q[0], q[1], 0.0, false])
+	elif what == "pastimes":        # what they do in their free time, and the things for it (vx_pt_*)
+		cols = 8
+		cw = 40.0
+		for q in [["hoodie", "strum0"], ["poncho", "strum1"], ["racer", "ease0"], ["bomber", "ease1"], ["racer", "ease2"], ["jacket", "photo"], ["poncho", "brush0"], ["coat", "brush1"],
+				["flannel", "clap0"], ["jacket", "cheer"], ["hoodie", "hup"]]:
+			cells.append([Folk.make(q[0], cells.size() + 3), q[1], "", 0.0, false])
+		for n in ["case", "table", "stool", "hatch", "tools", "ball_0", "ball_1", "easel_0", "easel_1", "easel_2", "easel_3", "hop"]:
+			cells.append([{"job": "", "thing": "vx_pt_" + n}, "", "", 0.0, false])
 	else:
 		cols = 9
 		for f in Array(DirAccess.get_files_at("res://assets/voxel")):
@@ -65,12 +83,12 @@ func _initialize():
 	vp.add_child(l)
 	l.on_miss = Callable()
 	for f in Array(DirAccess.get_files_at("res://assets/voxel")):
-		if f.begins_with("vx_folk_") and f.ends_with(".png") and _wanted(f.trim_suffix(".png")):
+		if (f.begins_with("vx_folk_") or f.begins_with("vx_pt_")) and f.ends_with(".png") and _wanted(f.trim_suffix(".png")):
 			l.adopt(f.trim_suffix(".png"), ImageTexture.create_from_image(Image.load_from_file(ProjectSettings.globalize_path("res://assets/voxel/" + f))))
 	_run.call_deferred(vp, a[0])
 
 func _wanted(n: String) -> bool:
-	if n.begins_with("vx_folk_head_"):
+	if n.begins_with("vx_folk_head_") or n.begins_with("vx_pt_"):
 		return true
 	for c in cells:
 		if n.begins_with("vx_folk_%s_" % c[0].job):
@@ -87,7 +105,10 @@ func _sheet(v):
 		else:
 			if i % 4 == 0:
 				v.add_light(p + Vector2(10, 40), 40.0, 90.0, Color(1.0, 0.95, 0.88), 0.7)
-			Folk.draw(v, c[0], p, face, 0.0, float(i), float(c[3]), c[4], c[1], c[2])
+			if c[0].has("thing"):
+				v.put(c[0].thing, p, face if c[0].thing != "vx_pt_hop" else 0.0, 1.0, Color(0, 0, 0, 1), 0.0, float(i))
+			else:
+				Folk.draw(v, c[0], p, face, 0.0, float(i), float(c[3]), c[4], c[1], c[2])
 
 func _run(vp, out: String):
 	for i in range(3):
