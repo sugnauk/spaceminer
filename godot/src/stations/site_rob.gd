@@ -81,6 +81,8 @@ static func _spots(s) -> Array:
 # ------------------------------------------------------------- being seen
 
 static func seen(s) -> bool:
+	if s.has_method("caught"):       # store_deck.gd: only the alarm tells on you
+		return s.caught()
 	return s.alarm or s.enemies.any(func(e): return not e.dead and str(e.state) == "fight" and not e.get("surrendered", false))
 
 static func took(s):
