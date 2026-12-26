@@ -634,7 +634,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - table (`g.broadside`: the save, stakes, where tables are)
 - cup (`g.broadside.cup`: the three cups, their calendar, rounds, prizes; test group: cups) + cup_page (the names board, the choice of three cards) + cup_deck (what goes up on a station's deck); models `art/voxel/pipeline/cup.py`, stills `godot/tools/cup_shot.gd`
 - album (`g.broadside.album`: the cards you own, editions, where they come from, backs and tables) + album_page, album_tile (the album on the screen) + edition (how each edition is drawn) + ship_art (the ships' pictures)
-- draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card), setup (before a match), lesson (the tutorial), notch (the whole screen on a phone)
+- draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card) + stock (the card it is printed on, drawn pixel by pixel), setup (before a match), lesson (the tutorial), notch (the whole screen on a phone)
 - the tables in stations' courts: `stations/deck_courts`; the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
 ## `progression/` (test groups: core, goals, rework)

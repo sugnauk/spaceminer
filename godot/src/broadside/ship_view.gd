@@ -1,16 +1,20 @@
 extends Button
-## One ship card on the table (board.gd): its picture, its special move, its hull,
-## and to the right the place for its cards, with the name of the hand they make.
+## One ship card on the table (board.gd), printed like the playing cards (stock.gd):
+## its picture, its special move, its hull, and to the right the place for its
+## cards, with the name of the hand they make. Upright while you pick (draft.gd).
 ## Yours look the way you chose in the album (edition.gd).
 
 const Rules := preload("res://src/broadside/rules.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const Card := preload("res://src/broadside/card.gd")
 const Look := preload("res://src/broadside/look.gd")
+const Stock := preload("res://src/broadside/stock.gd")
 const Edition := preload("res://src/broadside/edition.gd")
 
 const TINTS := {"S": Color("#7fd9e6"), "M": Color("#7fe3b4"), "L": Color("#e8b25a"), "XL": Color("#ee7654")}
 const HEAD := 17.0
+const TEXT := 8.5
+const SLIM := 125.0              # a narrower one has its words right across
 var g
 var s: Rules.Ship
 var d := {}                      # its card (ships.gd)
@@ -100,42 +104,53 @@ func _draw():
 	draw_set_transform(off)
 	var r := Rect2(Vector2.ZERO, size)
 	var tint: Color = Look.CLASS.get(d.cls, Look.CLASS.M)
-	var body: Color = Look.col("card").lerp(tint, 0.16)
-	var edge := Edition.edge(ed, d, tint.lerp(body, 0.45))
-	Look.shade(self, r, 6.0 if not dead else 2.0)
-	Look.plate(self, Rect2(0, 3, size.x, size.y), body.darkened(0.5), Color(0, 0, 0, 0), 0, 10)
-	if mood == "can":
-		edge = Look.col("go").lightened(0.2) if hot or is_hovered() else Look.col("mine")
-		Look.plate(self, r.grow(3), Color(edge, 0.28), Color(0, 0, 0, 0), 0, 13)
-	Look.plate(self, r, body, edge, 1 if not (bare and mood == "can") else 2, 10)
-	var art := Rect2(4, HEAD, size.x - 8, size.y - HEAD - 4)
-	var foot := 17.0                 # the line along its foot
+	var big_ := goal if goal != Vector2.ZERO else size       # drawn for the size it is on its way to
+	var line := Edition.edge(ed, d, Stock.GOLD)
+	var slim := bare and big_.x < SLIM
+	var wide := big_.x * (0.9 if slim else 0.65) - 7.0
+	var tx := TEXT if not slim else 7.5
+	var foot := 17.0                 # the line along its foot, or what its move does
 	if bare:
-		foot = Look.FACE.get_multiline_string_size(str(d.text), HORIZONTAL_ALIGNMENT_LEFT, (size.x - 14.0) * k, roundi(8.5 * k)).y / k + 5.0
-	if ed == "standard":
-		Edition.place(self, Rect2(art.position, art.size - Vector2(0, foot)), d)
-	else:
+		foot = Look.FACE.get_multiline_string_size(str(d.text), HORIZONTAL_ALIGNMENT_LEFT, wide * k, roundi(tx * k)).y / k + 18.0
+	var st: Dictionary = Stock.upright(d.cls, big_, line, foot + 2.0 if slim else 0.0) if bare else Stock.lying(d.cls, big_, HEAD, 4.0, Vector2(0.21, 0.44), line)
+	Look.shade(self, r, 6.0 if not dead else 2.0)
+	if mood == "can":
+		var edge: Color = Look.col("go").lightened(0.2) if hot or is_hovered() else Look.col("mine")
+		Look.plate(self, r.grow(5), Color(edge, 0.28), Color(0, 0, 0, 0), 0, 13)
+		Look.plate(self, r.grow(2.5), edge, Color(0, 0, 0, 0), 0, 11)
+	var kk := size / big_
+	draw_texture_rect(st.tex, Rect2(Vector2.ZERO, st.size * kk), false)
+	var art := Rect2(st.panel.position * kk, st.panel.size * kk)
+	if ed != "standard":
 		Edition.back(self, art, d, ed)
 	if glow > 0.0:
 		draw_rect(art, Color(tint, 0.3 * glow))
 	var free := art.size.x if bare else slot(0).position.x - 6.0       # its picture, beside the cards
-	var tall := art.size.y - foot
-	var pw := minf(free + (8.0 if not bare else 0.0), tall / 0.6)
-	var own_ := Rect2(art.position + Vector2((free - pw) * 0.5, (tall - pw * 0.6) * (0.5 if not bare else 0.3)), Vector2(pw, pw * 0.6))
+	var words_: Rect2 = st.box if slim else Rect2(art.position.x, art.end.y - foot, art.size.x, foot)
+	var tall := art.size.y - (foot if not slim else 0.0)
+	var pw := minf(free + (8.0 if not bare else 5.0), tall / 0.6)
+	var own_ := Rect2(art.position + Vector2((free - pw) * 0.5, (tall - pw * 0.6) * (0.5 if not bare else (0.56 if not slim else 0.75))), Vector2(pw, pw * 0.6))
 	if ed != "blueprint":            # it stands off its card
 		Edition.ship(self, g, Rect2(own_.position + Vector2(3.0, 6.0), own_.size), d, "standard", Color(0, 0, 0, 0.42), foe)
 	Edition.ship(self, g, own_, d, ed, Color(0.5, 0.36, 0.34) if dead else Color.WHITE, foe)
 	if not dead:
 		Edition.over(self, g, art, d, ed, t)
-	draw_rect(Rect2(art.position.x, art.end.y - foot, art.size.x, foot), Color(0.05, 0.065, 0.11, 0.8))
+	if bare and not slim:
+		draw_rect(Rect2(art.position.x, art.end.y - foot - st.p, art.size.x, st.p), line)
+	if not slim:
+		draw_rect(words_, Color(Stock.WORDS, 1.0 if bare else 0.86))
 	var big := clampf(tall * 0.36, 17.0, 30.0)      # its move, as a thing
 	var at := Rect2(5, art.end.y - foot - big - 1.0, big, big)
+	if bare:                         # where a playing card has its suit
+		big = 13.0 * st.p
+		at = Rect2(st.icon - Vector2(big, big) * 0.5, Vector2(big, big))
 	if ready_:
 		draw_circle(at.get_center(), big * (0.62 + 0.05 * sin(beat * 5.0)), Color(Look.col("go"), 0.42), true, -1.0, true)
-	Look.icon(self, str(d.icon), at, tint if not s.spent else Color("#7c8290"), 0.4 if dead or s.spent else 1.0)
+	Look.icon(self, str(d.icon), at, Stock.INK if not s.spent else Color("#7c8290"), 0.4 if dead or s.spent else 1.0)
 	if bare:
-		Look.shout(self, Vector2(9.0 + big, art.end.y - foot - 5.0), str(d.short), HORIZONTAL_ALIGNMENT_LEFT, -1, Look.fit(Look.FACE, str(d.short), size.x - 14.0 - big, 11.0), Look.col("head"), k, at_)
-		Card.ink(self, Look.FACE, Vector2(8, art.end.y - foot + 10.0), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, size.x - 14.0, 8.5, Color("#dde2ec"), k, at_)
+		var x := words_.position.x + 4.0
+		Card.ink(self, Look.FACE, Vector2(x, words_.position.y + 12.0), str(d.short), HORIZONTAL_ALIGNMENT_LEFT, -1, Look.fit(Look.FACE, str(d.short), wide, 12.0), Stock.INK, k, at_)
+		Card.ink(self, Look.FACE, Vector2(x, words_.position.y + 22.5), str(d.text), HORIZONTAL_ALIGNMENT_LEFT, wide, tx, Color("#e2e8f4"), k, at_)
 	elif not dead:
 		for i in range(2):
 			Look.plate(self, slot(i), Color(1, 1, 1, 0.05), Color(1, 1, 1, 0.2), 1, 5)
@@ -149,9 +164,10 @@ func _draw():
 			var w := minf(size.x * 0.4, Look.FACE.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x + 10.0)
 			Look.plate(self, Rect2(5, low - 9.5, w, 12.5), Look.col("go") if tag != "Folded" else Look.col("dim"), Color(0, 0, 0, 0), 0, 6)
 			Card.ink(self, Look.FACE, Vector2(5, low), tag, HORIZONTAL_ALIGNMENT_CENTER, w, Look.fit(Look.FACE, tag, w - 5.0, 9.0, 6.0), Look.col("go_ink"), k, at_)
-	Look.corners(self, art, body, 7.0)
-	var px := Look.fit(Look.FACE, str(d.name), size.x - (14.0 if bare else 40.0), 9.5)
-	Card.ink(self, Look.FACE, Vector2(8, 8.5 + px * 0.33), _short(Look.FACE, str(d.name), size.x - (11.0 if bare else 36.0), px), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.col("ink"), k, at_)
+	var nx: float = art.position.x + 4.0 if bare else st.name * kk.x
+	var nw: float = art.size.x - 6.0 if bare else size.x - nx - 32.0
+	var px := Look.fit(Look.FACE, str(d.name), nw, 9.5, 6.0)
+	Look.shout(self, Vector2(nx, art.position.y + 10.0 if bare else 8.5 + px * 0.33), _short(Look.FACE, str(d.name), nw, px), HORIZONTAL_ALIGNMENT_LEFT, -1, px, Look.col("ink"), k, at_, 3 if bare else 0)
 	for i in range(Rules.HULL if not bare else 0):      # what it can still take
 		var on := i < hull
 		Look.plate(self, Rect2(size.x - 18.0 - i * 13.0, 5.0, 11.0, 7.0), (Look.col("mine") if hull > 1 else Look.col("theirs")) if on else Color(0, 0, 0, 0.45), Color(0, 0, 0, 0.5), 1, 4)
