@@ -36,11 +36,11 @@ func _process(_dt: float) -> bool:
 		g.rebuild_all()
 		g.S.credits = 250000.0
 		g.exchange._swap(DECK, {"wi": int(g.S.current)})
-	if frame < 40 or g.exchange.busy() or g.exchange.node == null:
+	if frame < 140 or g.exchange.busy() or g.exchange.node == null:
 		return false
 	var room = g.exchange.node
 	since += 1
-	if at >= 0 and since < 14:
+	if at >= 0 and since < (70 if str(stops[at]).begins_with("out") else 14):
 		return false
 	if at >= 0:
 		root.get_texture().get_image().save_png("%s/casino_%s.png" % [out, str(stops[at]).replace(":", "_")])
@@ -54,8 +54,8 @@ func _process(_dt: float) -> bool:
 	if show != null:
 		show.queue_free()
 		show = null
-	if str(stops[at]) == "out":
-		_outside()
+	if str(stops[at]).begins_with("out"):
+		_outside(str(stops[at]).substr(4))
 		return false
 	var s := str(stops[at]).split(":")
 	room.panel.visible = false
@@ -68,7 +68,8 @@ func _process(_dt: float) -> bool:
 	return false
 
 ## Only the model, on a sky of its own: where it hangs is the game's business.
-func _outside():
+func _outside(model := ""):
+	model = "casino" if model == "" else model
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	root.add_child(layer)
@@ -90,8 +91,8 @@ func _outside():
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/sun.gdshader")
 	m.set_shader_parameter("tint", Color(1.0, 0.66, 0.3))
-	m.set_shader_parameter("centre", Vector2(vs.x * 0.5, vs.y * 0.27))
-	m.set_shader_parameter("radius", 235.0)
+	m.set_shader_parameter("centre", Vector2(vs.x * 0.7, vs.y * 0.2))
+	m.set_shader_parameter("radius", 150.0)
 	m.set_shader_parameter("power", 0.55)
 	star.material = m
 	layer.add_child(star)
@@ -107,10 +108,7 @@ func _outside():
 	v.view_tan = tan(deg_to_rad(33.0))
 	v.draw_fn = func(q):
 		for k in range(8):
-			q.put("vx_casino_%d" % k, Vector2((k - 3.5) * 360.0, 0), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, -1000.0 + k)
-		for l in [[0, 60, 300, 700, "#ffb850", 1.4], [-708, 210, 240, 330, "#ff4a4a", 1.0], [708, 210, 240, 330, "#40e0ff", 0.9], [0, 520, 120, 500, "#ffb850", 0.9]]:
+			q.put("vx_%s_%d" % [model, k], Vector2((k - 3.5) * 360.0, 0), 0.0, 1.0, Color(0, 0, 0, 1), 0.0, -1000.0 + k)
+		for l in [[0, 60, 420, 900, "#ffc070", 0.7], [0, 480, 160, 700, "#ffc070", 0.6]]:
 			q.add_light(Vector2(l[0], l[1]), l[2], l[3], Color(l[4]), l[5])
-		var ships := ["vx_ship_kestrel", "vx_ship_cruiser", "vx_ship_nomad", "vx_ship_aurelia", "vx_ship_lancer"]
-		for i in range(5):
-			q.put(ships[i], Vector2((i - 2) * 279.0, 552.0), -PI * 0.5, 0.6, Color(0, 0, 0, 1), 40.0, 600.0 + i)
 	hub.add_child(v)
