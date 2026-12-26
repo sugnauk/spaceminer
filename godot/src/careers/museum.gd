@@ -64,6 +64,8 @@ const DEEP := {
 	"moon": {"name": "Moon worm crystal", "model": "vx_mu_deep_moon", "text": "It grew on the walls of the moon the worm had hollowed out. It still glows when the room is dark.", "how": "Kill the Moon worm for Hedda"},
 	"nebula": {"name": "Leviathan's lamp", "model": "vx_mu_deep_nebula", "text": "One of the lights along its side. The others went out one after another. This one did not.", "how": "Kill the Nebula leviathan for Hedda"},
 	"ring": {"name": "Ring eel's tooth", "model": "vx_mu_deep_ring", "text": "Set in a piece of the ring it swam in. The ice has not melted yet, and nobody can say why.", "how": "Kill the Ring eel for Hedda"},
+	"storm": {"name": "Ribbon of the storm", "model": "vx_mu_deep_storm", "text": "The end of one of its three tails. It still lights up when the weather is about to change.", "how": "Kill the Storm cloud ray for Hedda"},
+	"hole": {"name": "Nautilus shell", "model": "vx_mu_deep_hole", "text": "A bit of its shell that fell the right way. One small room is still lit.", "how": "Kill the Black hole nautilus for Hedda"},
 }
 const RELICS := {
 	"first": {"name": "Living core", "model": "vx_sf_relic_core", "text": "From the first relic you recovered. It is warm, and gets warmer when somebody stands close.", "how": "Recover a relic"},

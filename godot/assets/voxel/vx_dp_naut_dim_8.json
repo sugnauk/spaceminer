@@ -1,0 +1,12 @@
+{
+ "name": "vx_dp_naut_dim_8",
+ "voxel": 1.5,
+ "w": 47,
+ "h": 58,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.55
+}
