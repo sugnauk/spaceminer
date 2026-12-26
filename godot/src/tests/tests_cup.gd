@@ -358,7 +358,7 @@ func test_watch():
 		w.step(0.1)
 		if was and not w.beat.is_empty():
 			fired += 1
-			ok(w.beat.board.size() == 3 and w.beat.cards[0].size() == 2, "a battle is shown with its five cards")
+			ok(w.beat.board.size() == 3 and (w.beat.cards[0].size() == 2 or w.beat.folded >= 0), "a battle is shown with its five cards")
 			if w.beat.who >= 0:
 				names[w.Rules.KINDS[w.Rules.kind_of(w.beat.sc[w.beat.who])]] = true
 	ok(w.over != -2 and w.m.over and fired >= 4 and not names.is_empty(), "it is played to its end (%d battles, %.0f s)" % [fired, w.clock])

@@ -8,7 +8,8 @@ extends RefCounted
 ##     wherever there is room, whatever the city's layout. Both have their own
 ##     random numbers, so sites keep their layout, foes and loot;
 ##   * one instance per scene (surface.gd `flora`): draws what stands, bucketed
-##     by map chunk, and nudges people round the trunks.
+##     by map chunk, nudges people round the trunks, and parts the grass (SOFT)
+##     round whoever walks through it, you, people and animals.
 ##
 ## What is lower than your knees costs nothing per frame: it is baked into the
 ## ground with its shade (terrain.gd `cover`).
@@ -32,6 +33,12 @@ const TREES := {
 	"vx_fl_crystal": [9.0, 0.0, 0.0, 38.0], "vx_fl_crystal_v2": [8.0, 0.0, 0.0, 20.0], "vx_fl_lumen": [5.0, 15.0, 36.0, 10.0]}
 const HARD := {"log": 9.0, "vx_ter_bush": 4.0}      # undergrowth you walk round
 const TUB_Z := 10.5
+## Soft enough to part round whoever walks through it: how far it gives.
+const SOFT := {"vx_fl_tallgrass": 1.0, "vx_fl_reeds": 0.85, "vx_fl_bloom": 0.8, "vx_fl_fern": 0.8, "vx_fl_broad": 0.6, "vx_ter_grass": 0.9, "vx_ter_bush": 0.3, "vx_fl_tubes": 0.35, "vx_fl_heath": 0.4}
+const REACH := 21.0              # how near a walker's feet push it over
+const BEND := 0.95               # how far its top goes over for its height
+const PRESS := 0.42              # how much of its height goes, right under a foot
+const RISE := 1.5                # how fast it stands up again (most of it in a second and a half)
 
 # =================================================================== the map
 
@@ -252,6 +259,8 @@ var by := {}                     # chunk -> [[model, p, cut, scale, lift]]
 var trunks := {}                 # tile -> [[p, radius]]
 var kinds := {}                  # the models among them
 var trees := {}                  # ... that are trees
+var feet := {}                   # tile -> [[p, how wide]] of who is walking about this frame
+var was_t := 0.0
 var hiding := false              # one stands between the camera and the player
 
 func _init(scene):
@@ -263,9 +272,10 @@ func build():
 	for e in sc.map.get("flora", []):
 		var p: Vector2 = e[1]
 		var c := Vector2i(floori(p.x / (CHUNK * T)), floori(p.y / (CHUNK * T)))
+		var soft: Variant = kind_of(SOFT, e[0])
 		if not by.has(c):
 			by[c] = []
-		by[c].append([e[0], p, e[3], e[2], sc.ground_lift(p)])
+		by[c].append([e[0], p, e[3], e[2], sc.ground_lift(p), float(soft) if soft != null else 0.0, 0.0, 0.0])
 		kinds[e[0]] = true
 		var t: Variant = kind_of(TREES, e[0])
 		if t != null:
@@ -378,6 +388,8 @@ func _paint(scale: Vector2, vt: float):
 		sheet.add_child(painter)
 	painter.material = sc.vox.material.duplicate()
 	painter.material.set_shader_parameter("room_lights", false)
+	load("res://src/planets/daylight.gd").full(painter.material, sc.look)       # lit for the day: the hour goes over it
+	painter.material.set_shader_parameter("picture_tone", Vector3.ONE)
 	painter.view_tan = vt
 	painter.scale = px
 	painter.draw_fn = func(v):
@@ -417,6 +429,9 @@ func draw(v):
 	var feet: float = sc.player.p.y + 4.0
 	var body: Vector2 = sc.player.p - Vector2(0, (sc.ground_lift(sc.player.p) + 16.0) * v.view_tan)
 	hiding = false
+	_feet()
+	var dt := clampf(float(sc.t) - was_t, 0.0, 0.1)
+	was_t = sc.t
 	for cy in range(floori(vr.position.y / s), floori(vr.end.y / s) + 1):
 		for cx in range(floori(vr.position.x / s), floori(vr.end.x / s) + 1):
 			for e in by.get(Vector2i(cx, cy), []):
@@ -428,9 +443,55 @@ func draw(v):
 				var cell: Array = cells[nm][e[2]]
 				var at := Rect2(e[1] + cell[1] - Vector2(0, e[4] * v.view_tan), cell[2])
 				var front: bool = e[1].y > feet
-				v.put_picture(tex, at, cell[0], e[1].y, front)
+				if e[5] > 0.0 and _parts(e, dt):
+					v.put_picture(tex, at, cell[0], e[1].y, front, 0.0, Vector3(e[6], 1.0 - PRESS * e[7], -cell[1].y))
+				else:
+					v.put_picture(tex, at, cell[0], e[1].y, front)
 				if front and not hiding and at.grow(-6.0).has_point(body) and trees.has(e[0]):
 					hiding = true
+
+## Who is on their feet near the view, filed by tile.
+func _feet():
+	feet.clear()
+	var near := func(p: Vector2, r: float):
+		var q := Gen.tile_of(p)
+		for y in range(q.y - 1, q.y + 2):
+			for x in range(q.x - 1, q.x + 2):
+				feet.get_or_add(Vector2i(x, y), []).append([p, r])
+	if sc.driving():
+		near.call(sc.mech.p, 1.6)
+	elif not sc.dead and sc.pfly == null:
+		near.call(sc.player.p, 1.0)
+	for l in [sc.npcs, sc.enemies, sc.allies]:
+		for n in l:
+			if not n.get("dead", false) and sc.visible_at(n.p, 30.0):
+				near.call(n.p, 1.0)
+	if sc.fauna != null:
+		for a in sc.fauna.beasts:
+			if a.kind != "bird" and not a.get("deep", false) and float(a.z) < 6.0 and sc.visible_at(a.p, 30.0):
+				near.call(a.p, clampf(float(sc.fauna.SPEC[a.kind][6]) / 8.0, 0.5, 1.4))
+	if sc.pets != null:
+		for a in sc.pets.list:
+			if sc.visible_at(a.p, 20.0):
+				near.call(a.p, 1.2 if a.kind == "ox" else 0.6)
+
+## Push one plant over, or let it up again. False: it stands as it grew.
+func _parts(e: Array, dt: float) -> bool:
+	var lean := 0.0
+	var down := 0.0
+	for f in feet.get(Gen.tile_of(e[1]), []):
+		var d: Vector2 = e[1] - f[0]
+		var k: float = 1.0 - d.length() / (REACH * f[1])
+		if k > 0.0:
+			k = minf(1.0, k * 1.5) * e[5]
+			if k > absf(lean):
+				lean = k * (d.x / maxf(d.length(), 1.0) if absf(d.x) > 2.0 else (0.3 if int(e[1].x) % 2 else -0.3))
+			down = maxf(down, k)
+	var fast: bool = down > float(e[7])
+	var u := 1.0 - exp(-dt * (14.0 if fast else RISE))
+	e[6] = lerpf(e[6], lean * BEND, u if down > 0.0 or fast else 1.0 - exp(-dt * RISE))
+	e[7] = lerpf(e[7], down, u)
+	return e[7] > 0.02 or absf(e[6]) > 0.02
 
 ## Grass and scrub trodden flat, for as long as you stay.
 func flatten(p: Vector2, r: float):

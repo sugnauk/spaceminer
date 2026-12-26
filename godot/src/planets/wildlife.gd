@@ -11,13 +11,16 @@ extends RefCounted
 ## Own random numbers. Only what is near the view moves, and reduced motion
 ## leaves out what flies and drifts.
 ##
-## Models: art/voxel/pipeline/fauna.py: vx_an_<name> standing, _e head down,
+## Where they live and the hours they keep: homes.gd.
+##
+## Models: art/voxel/pipeline/fauna.py: vx_an_<name> standing, _e head down, _r lying,
 ## _w0.._w3 walking or flapping, _g gliding, _d dead.
 
 const Gen := preload("res://src/planets/surface_gen.gd")
 const Lively := preload("res://src/art/lively.gd")
 const Hunting := preload("res://src/planets/hunting.gd")
 const HerdLife := preload("res://src/planets/herd_life.gd")
+const Homes := preload("res://src/planets/homes.gd")
 const T := 24.0
 ## walk and run speed (world units a second), how close you get before it
 ## bolts, world units a walk frame, shadow radius, hop height, body radius
@@ -26,7 +29,7 @@ const SPEC := {
 	"tapir": [15.0, 95.0, 95.0, 5.0, 14.0, 0.0, 9.0], "hopper": [26.0, 125.0, 95.0, 5.0, 6.0, 6.0, 4.0], "lizard": [22.0, 115.0, 75.0, 3.5, 6.0, 0.0, 4.0],
 	"crab": [16.0, 80.0, 70.0, 3.0, 6.0, 0.0, 4.0], "beetle": [12.0, 55.0, 55.0, 3.0, 8.0, 0.0, 5.0], "snail": [4.0, 6.0, 20.0, 2.0, 7.0, 0.0, 4.0],
 	"frog": [20.0, 95.0, 65.0, 5.0, 5.0, 9.0, 3.0], "waddler": [11.0, 34.0, 50.0, 3.0, 7.0, 0.0, 4.0], "cat": [22.0, 110.0, 24.0, 4.0, 6.0, 0.0, 4.0],
-	"dog": [27.0, 125.0, 30.0, 5.0, 8.0, 0.0, 5.0], "rat": [30.0, 140.0, 62.0, 2.5, 4.0, 0.0, 3.0],
+	"fox": [26.0, 148.0, 125.0, 4.4, 9.0, 0.0, 5.0], "dog": [27.0, 125.0, 30.0, 5.0, 8.0, 0.0, 5.0], "rat": [30.0, 140.0, 62.0, 2.5, 4.0, 0.0, 3.0],
 	"stalker": [26.0, 142.0, 0.0, 7.0, 13.0, 0.0, 8.0], "ravager": [18.0, 116.0, 0.0, 7.0, 20.0, 0.0, 13.0],
 	"burrower": [16.0, 118.0, 0.0, 6.0, 17.0, 0.0, 12.0], "rimeclaw": [20.0, 120.0, 0.0, 8.0, 19.0, 0.0, 13.0], "mirejaw": [14.0, 106.0, 0.0, 7.0, 18.0, 0.0, 12.0],
 	"razorwing": [60.0, 160.0, 0.0, 9.0, 24.0, 0.0, 12.0],
@@ -52,6 +55,7 @@ var threats: Array = []          # this frame: [point, reach]
 var shots := 0
 var hunt = null                  # hunting.gd, null where weapons are locked
 var life = null                  # herd_life.gd, with it
+var homes = null                 # homes.gd, wherever there is open country
 
 ## stocked = false: a den aboard a station brings its own (stations/site_beasts.gd).
 func _init(scene, stocked := true):
@@ -67,6 +71,8 @@ func _init(scene, stocked := true):
 		if not sc.nofire:
 			hunt = Hunting.new(self)
 			life = HerdLife.new(self)
+		if sc.get("solids") != null:
+			homes = Homes.new(self)
 
 func _country():
 	for h in land.herds:
@@ -206,8 +212,10 @@ func step(dt: float):
 		threats.append([big.beast.p, 640.0])
 	if life != null:
 		life.tick(dt)
+	if homes != null:
+		homes.tick_on(dt)
 	for a in beasts:
-		if sc.visible_at(a.p, KEEP) and (hunt == null or not hunt.step(a, minf(dt, 0.1))) and (life == null or not life.step(a, minf(dt, 0.1))):
+		if sc.visible_at(a.p, KEEP) and (hunt == null or not hunt.step(a, minf(dt, 0.1))) and (homes == null or not homes.step(a, minf(dt, 0.1))) and (life == null or not life.step(a, minf(dt, 0.1))):
 			_step(a, minf(dt, 0.1))
 
 func _scare(a: Dictionary, reach: float) -> Vector2:
@@ -316,6 +324,8 @@ func frame(a: Dictionary) -> String:
 		return "vx_an_fly_" + str(a.nm).trim_prefix("vx_an_") + _beat(a.wing, a.fly > 1.0 if lands else a.z > CEILING * 0.75 and fposmod(a.wing, 28.0) > 14.0)
 	if a.going:
 		return a.nm + "_w%d" % (int(a.walk) % 4)
+	if a.get("lies", false) and str(a.get("act", "")) == "rest":
+		return a.nm + "_r"
 	return a.nm + "_e" if a.head else a.nm
 
 func _beat(wing: float, glides: bool) -> String:
@@ -338,8 +348,10 @@ func _swim(f: Dictionary) -> Array:
 	return [p, (b - a).angle() + (PI if back else 0.0) + sin(sc.t * 3.0 + f.ph) * 0.12]
 
 func draw(v):
+	if homes != null:
+		homes.draw(v)
 	for a in beasts:
-		if sc.visible_at(a.p, 40.0 + a.z):
+		if not a.get("hid", false) and sc.visible_at(a.p, 40.0 + a.z):
 			var hop: float = absf(sin(a.walk * PI * 0.5)) * SPEC[a.kind][5] if a.going else 0.0
 			var gz: float = sc.ground_lift(a.p)
 			v.put(_ready(v, frame(a), a), a.p, a.face, a.k, Color(0, 0, 0.45 * a.get("flash", 0.0), 1), gz + hop + a.z, a.p.y + 0.05 + a.z)
@@ -351,12 +363,15 @@ func draw(v):
 			sc.water.sink("vx_an_fish_w%d" % (int(sc.t * 6.0 + f.ph) % 4), at[0], at[1], f.get("k", SIZE.fish), sc.ground_lift(at[0]) + 1.0)
 	if _still():
 		return
+	if homes != null:
+		homes.swarm(v)
+	var dark: bool = homes != null and homes.sun < 0.35
 	var lit := 0
 	for d in drift:
 		if sc.visible_at(d.p, 90.0):
 			var at := _at(d)
 			var gz: float = sc.ground_lift(at[0]) + at[1]
-			v.put(d.nm + "_w%d" % (int(sc.t * (3.0 if d.big else 12.0) + d.ph) % 4), at[0], at[2], SIZE[d.kind], Color(0, 0, 0, 1), gz, at[0].y + at[1])
+			v.put((d.nm if not dark or d.kind != "moth" else "vx_an_moth_v2") + "_w%d" % (int(sc.t * (3.0 if d.big else 12.0) + d.ph) % 4), at[0], at[2], SIZE[d.kind], Color(0, 0, 0, 1), gz, at[0].y + at[1])
 			if d.big and lit < 2:
 				lit += 1
 				v.add_light(at[0], gz, 70.0, Color(0.6, 0.6, 1.0), 0.5)
@@ -377,8 +392,10 @@ func _ready(v, nm: String, a: Dictionary) -> String:
 	return a.get("last", a.nm)
 
 func shade():
+	if homes != null:
+		homes.shade()
 	for a in beasts:
-		if sc.visible_at(a.p, 20.0):
+		if not a.get("hid", false) and sc.visible_at(a.p, 20.0):
 			sc._shadow(a.p, SPEC[a.kind][4] * a.k, 0.75 - 0.5 * minf(1.0, a.z / CEILING))
 	if not _still():
 		for d in drift:

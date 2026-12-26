@@ -7,7 +7,8 @@ extends RefCounted
 ## winning there, against what people usually put down in the first turn, and
 ## against the open card opposite in the second. So it lets a battle go when the
 ## cards do more elsewhere. It raises what is good, bluffs now and then, and
-## remembers that a raise of yours may be a bluff too. A special move is made when
+## remembers that a raise of yours may be a bluff too. After turn one it judges a
+## ship by the second card it means to put there. A special move is made when
 ## it changes the odds enough.
 ##
 ## A level is how many discards it thinks through (`tries`), how loosely it lays
@@ -19,9 +20,9 @@ extends RefCounted
 const Rules := preload("res://src/broadside/rules.gd")
 const Ships := preload("res://src/broadside/ships.gd")
 const LEVELS := {
-	"casual": {"name": "Casual", "tries": 3, "noise": 1.0, "slip": 0.24, "dear": 2.2},
-	"regular": {"name": "Regular", "tries": 12, "noise": 0.5, "slip": 0.12, "dear": 1.4},
-	"veteran": {"name": "Veteran", "tries": 32, "noise": 0.2, "slip": 0.05, "dear": 1.0},
+	"casual": {"name": "Casual", "tries": 3, "noise": 1.0, "slip": 0.34, "dear": 2.2},
+	"regular": {"name": "Regular", "tries": 9, "noise": 0.6, "slip": 0.22, "dear": 1.5},
+	"veteran": {"name": "Veteran", "tries": 20, "noise": 0.3, "slip": 0.12, "dear": 1.2},
 	"master": {"name": "Master", "tries": 70, "noise": 0.08, "slip": 0.0, "dear": 1.0}}
 ## How a person plays: `bluff`: how often a bad hand is raised; `nerve`: how much
 ## later (or sooner) than the odds say they fold.
@@ -32,6 +33,7 @@ const WAYS := {
 	"merchant": {"bluff": 0.15, "nerve": -0.05},
 	"officer": {"bluff": 0.12, "nerve": 0.03},
 	"legend": {"bluff": 0.22, "nerve": 0.0}}
+const GOOD := 0.58               # odds that are worth a raise, most of the time
 const DEALS := 6                 # hands it imagines after a discard
 const WORTH := [0.38, 0.28, 0.2]     # what a special move must bring, by round
 
@@ -74,15 +76,18 @@ func think(view: Rules, level := "regular", way := "even"):
 			known += s.more
 	_left = range(52).filter(func(c): return not known.has(c))
 	match m.phase:
-		"pick": best = {"k": "pick", "ids": _pick()}
+		"pick": best = {"k": "pick", "ship": rng.randi() % Rules.FLEET if rng.randf() < 0.4 else -1}
 		"first", "second": _cards()
 		"ready": _special()
 		"raise":
-			var l := {"k": "raise", "ship": _raise()}
-			if p == 0:               # the side with no "ready" of its own (only a computer's in the sim)
+			_mean()
+			var l := {"k": "raise", "ships": _raise()}
+			if p == 0 and m.late:    # the side with no "ready" of its own (only a computer's in the sim)
 				_special()
 			best = l
-		"answer": best = {"k": "answer", "stay": 0 if _folds() else 1}
+		"answer":
+			_mean()
+			best = {"k": "answer", "fold": m.asked.filter(_folds)}
 		_: best = {"k": "deal"}
 
 ## Think for some microseconds; true once `best` is there.
@@ -104,13 +109,6 @@ func _some(l: Array, n: int) -> Array:
 		q[j] = x
 	return q.slice(0, n)
 
-func _pick() -> Array:
-	var l: Array = []
-	for i in range(Rules.FLEET):
-		var q: Array = Ships.of(Ships.ORDER[i]).filter(func(id): return not m.fleets[1 - p].any(func(s): return s.id == id))
-		l.append(q[rng.randi() % q.size()])
-	return l
-
 # ------------------------------------------------------------ the cards
 
 ## What two cards are worth behind a ship, 0 to 1, among all that others may have.
@@ -128,9 +126,9 @@ func _pair(a: int, b: int) -> float:
 ## What a card is worth as the second one behind the ship in live lane n.
 func _second(n: int, c: int) -> float:
 	if _seconds.is_empty():
-		_seconds = m.live().map(func(_l): return {})
+		_seconds = m.on().map(func(_l): return {})
 	if not _seconds[n].has(c):
-		var lane: int = m.live()[n]
+		var lane: int = m.on()[n]
 		var x := m.score_of(p, lane, [m.laid[p][lane][0], c])
 		var l := _foe(lane)
 		_seconds[n][c] = pow(float(l.bsearch(x)) / l.size(), 1.6)
@@ -144,11 +142,9 @@ func _foe(lane: int) -> Array:
 		_foes[lane] = l
 	return _foes[lane]
 
-## What a hand is about worth in this turn.
+## What a hand is about worth.
 func _hand(h: Array) -> float:
 	var lanes: Array = m.live()
-	if m.phase == "second":
-		return _give(h, 0.0)[0]
 	var l: Array = []                # its best pairs, one after the other
 	for i in range(h.size()):
 		for j in range(i + 1, h.size()):
@@ -172,7 +168,7 @@ func _give(h: Array, noise: float) -> Array:
 	return _give_on(h, noise, 0, 0.0, [])
 
 func _give_on(h: Array, noise: float, n: int, sum: float, l: Array) -> Array:
-	if n == m.live().size():
+	if n == m.on().size():
 		return [sum + noise * rng.randf(), l]
 	var top := [-1.0, []]
 	for c in h:
@@ -214,9 +210,7 @@ func _plan_on(v: Array, from: int, used: int, n: int, noise: float) -> Array:
 	return top
 
 func _cards():
-	if not m.changed:
-		if m.phase == "first" and _smuggles():
-			return
+	if m.phase == "first" and not m.changed:
 		best = {"k": "change", "cards": []}
 		_top = -1.0
 		for i in range(int(_lv.tries)):
@@ -242,21 +236,22 @@ func _try():
 		_top = sum / DEALS
 		best = {"k": "change", "cards": out}
 
-## The Gallowglass moves before anything else in a round.
-func _smuggles() -> bool:
-	for i in m.live():
-		if m.fleets[p][i].id == "pirate.gallowglass" and m.can_move(p, i) and rng.randf() < (0.9 if m.fleets[p][i].hull == 1 or m.live().size() < Rules.FLEET else 0.4):
-			best = {"k": "move", "ship": i, "at": -1}
-			return true
-	return false
-
 # ------------------------------------------------------------ raising
 
-## The odds that p wins a lane, by what it sees. `raised`: they raised it.
-func _chance(lane: int, raised := false) -> float:
+## After turn one: lay down, in its own copy, the second cards it has in mind.
+func _mean():
+	if not m.late:
+		var l: Array = _give(m.hands[p], 0.0)[1]
+		for n in range(l.size()):
+			m.laid[p][m.on()[n]].append(l[n])
+
+## The odds that p wins a lane, by what it sees. The more it was raised, the
+## better the cards they must have.
+func _chance(lane: int) -> float:
+	var raised := m.pushed(lane)
 	var mine := m.score_of(p, lane)
 	var l: Array = m.laid[1 - p][lane]
-	if l[1] >= 0:
+	if l.size() > 1 and l[1] >= 0:
 		return signf(mine - m.score_of(1 - p, lane)) * 0.5 + 0.5
 	var w := 0.0
 	var n := 0.0
@@ -264,8 +259,8 @@ func _chance(lane: int, raised := false) -> float:
 		var x := m.score_of(1 - p, lane, [l[0], c])
 		# they put down what makes something, and raise what is good, or a bluff
 		var often := 1.0 + 1.6 * Rules.kind_of(x)
-		if raised:
-			often *= 0.15 + _pair(l[0], c)
+		if raised > 0:
+			often *= pow(0.15 + _pair(l[0], c), raised)
 		w += often * (signf(mine - x) * 0.5 + 0.5)
 		n += often
 	return w / n
@@ -273,41 +268,34 @@ func _chance(lane: int, raised := false) -> float:
 func _slip() -> float:
 	return rng.randf_range(-1.0, 1.0) * float(_lv.slip)
 
-## Which battle to raise, or -1.
-func _raise() -> int:
-	var to := -1
-	var top := 0.0
-	for i in m.live():
-		if m.raises.has(i):
-			continue
+## Which battles to raise.
+func _raise() -> Array:
+	return m.on().filter(func(i):
+		if not m.can_raise(i):
+			return false
 		var c := _chance(i) + _slip()
-		var x := c if c > 0.68 else 0.0
-		if c < 0.42 and rng.randf() < _way.bluff and m.can_fold(1 - p, i):
-			x = 1.0
-		if x > top:
-			top = x
-			to = i
-	return to
+		return rng.randf() < (0.85 if c > GOOD else (_way.bluff if c < 0.42 and m.can_fold(1 - p, i) else 0.0)))
 
-func _folds() -> bool:
-	var lane: int = m.raises.keys().filter(func(q): return m.raises[q] == 1 - p)[0]
-	return _chance(lane, true) + _slip() < 0.44 + rng.randf() * 0.08 - _way.nerve
+## Leave a battle they raised? A fold costs one hit, a lost battle its stake.
+func _folds(lane: int) -> bool:
+	return _chance(lane) + _slip() < (1.0 - 1.0 / m.stake(lane)) * 0.5 - 0.05 + rng.randf() * 0.08 - _way.nerve
 
 # ------------------------------------------------------------ special moves
 
 ## How it stands: a battle counts for more when a ship in it is about to sink.
 func _stand() -> float:
 	var sum := 0.0
-	for i in m.live():
+	for i in m.on():
 		var c := _chance(i)
-		sum += c * (1.1 if m.fleets[1 - p][i].hull == 1 else 0.6) - (1.0 - c) * (1.1 if m.fleets[p][i].hull == 1 else 0.6)
+		var n := m.stake(i)
+		sum += c * (1.1 if m.fleets[1 - p][i].hull <= n else 0.6) - (1.0 - c) * (1.1 if m.fleets[p][i].hull <= n else 0.6)
 	return sum
 
 func _special():
 	best = {"k": "ready"}
 	_top = WORTH[mini(2, m.round_ - 1)] * float(_lv.dear)
 	var now := _stand()
-	for i in m.live():
+	for i in m.on():
 		if m.can_move(p, i):
 			for at in (m.aims(p, i) if Ships.CARDS[m.fleets[p][i].id].aim != "" else [-1]):
 				_jobs.append(_weigh.bind(i, at, now))
@@ -343,6 +331,17 @@ func _weigh(i: int, at: int, now: float):
 		"vharr.cradle":
 			x = _drawn(func(c, d): s.more = [c, d]) - now
 			s.more = []
+		"pirate.gallowglass":
+			var was: int = a[1]
+			for n in range(6):
+				var top := -1
+				for c in _some(_left, 3):
+					if m.score_of(p, i, [a[0], c]) > top:
+						top = m.score_of(p, i, [a[0], c])
+						a[1] = c
+				x += _stand() / 6.0
+			x -= now
+			a[1] = was
 		"pirate.flenser":
 			var was: int = a[0]
 			a[0] = b[0]
@@ -353,7 +352,7 @@ func _weigh(i: int, at: int, now: float):
 		"hunter.headsman": x = 0.31
 		"culverin":
 			var c := _chance(i)
-			x = 0.6 * c if c > 0.6 and foe.hull == 2 else 0.0
+			x = 0.6 * c if c > 0.6 and foe.hull > m.stake(i) else 0.0
 		"titan.vharr":
 			var c := _chance(i)
 			s.fx = "devour"

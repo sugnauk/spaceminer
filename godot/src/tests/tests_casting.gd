@@ -93,6 +93,8 @@ func test_animals():
 					wild[hu[0]] = true
 				for e in Biomes.of(s).herds:
 					wild[str(e[0]).trim_suffix("_v2")] = true
+				if load("res://src/planets/homes.gd").FOXES.has(Biomes.key_of(s)):
+					wild["fox"] = true
 	all_in(Hunting.GAME.keys(), wild, "every animal")
 	all_in(Biomes.LANDS.keys(), lands, "every kind of country")
 	var big := {}
