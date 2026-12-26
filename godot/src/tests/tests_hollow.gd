@@ -116,7 +116,7 @@ func test_deep_contract():
 	h.st().kills["storm"] = 1
 	ok(str(h.make().beast) == "hole", "then the Black hole nautilus")
 	h.st().kills["hole"] = 1
-	ok(str(h.make().beast) == "sun", "then the Sun moth")
+	ok(str(h.make().beast) == "sun", "then the Sunwing")
 	h.st().kills["sun"] = 1
 	ok(str(h.make().beast) == "moon", "then turn about")
 
@@ -815,7 +815,7 @@ func test_naut_hunt():
 	g.deep._go_out("won")
 	ok(int(h.st().kills.get("hole", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
 
-# -------------------------------------------------------- the Sun moth
+# -------------------------------------------------------- the Sunwing
 
 ## At the star with it awake, so many of its eyes out.
 func _light(tier := 2, broken := 0) -> Moth:

@@ -1,5 +1,5 @@
 extends RefCounted
-## The Sun moth. It lives in the light of a star, and that light burns you:
+## The Sunwing (the "Sun moth" while it was drawn, and still in the code). It lives in the light of a star, and that light burns you:
 ## the only shade is behind the moth itself, in front of its eyes. deep/deep.gd
 ## has the ship and your tries; corona.gd the star, its light and every shade in
 ## it; moth_body.gd draws it. Positions count from the middle of the place, y
@@ -17,7 +17,7 @@ const Goals := preload("res://src/galaxy/deep/goals.gd")
 const Limbs := preload("res://src/art/limbs.gd")
 const Energy := preload("res://src/art/energy.gd")
 
-const NAME := "THE SUN MOTH"
+const NAME := "THE SUNWING"
 const FIRE := Color(1.0, 0.50, 0.18)
 const COL := FIRE
 const DEATH := ["INTO THE LIGHT", "Blind, it goes to the one thing it can still feel"]

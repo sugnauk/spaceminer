@@ -26,7 +26,7 @@ const PLACES := {
 	"ring": {"name": "Ring eel", "rock": "ring", "place": Ring, "beast": preload("res://src/galaxy/deep/ring_eel.gd"), "start": Vector2(-300, 60), "face": 0.0},
 	"storm": {"name": "Storm cloud ray", "rock": "eye", "place": Eye, "beast": preload("res://src/galaxy/deep/cloud_ray.gd"), "start": Vector2(-3480, 520), "face": 0.0},
 	"hole": {"name": "Black hole nautilus", "rock": "hole", "place": Verge, "beast": preload("res://src/galaxy/deep/nautilus.gd"), "start": Vector2(0, 430), "face": -PI / 2},
-	"sun": {"name": "Sun moth", "rock": "sun", "place": Corona, "beast": preload("res://src/galaxy/deep/sun_moth.gd"), "start": Vector2(0, 430), "face": -PI / 2},
+	"sun": {"name": "Sunwing", "rock": "sun", "place": Corona, "beast": preload("res://src/galaxy/deep/sun_moth.gd"), "start": Vector2(0, 430), "face": -PI / 2},
 }
 const AT := Vector2(90000, -90000)
 const TRIES := 3
