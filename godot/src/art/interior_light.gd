@@ -98,6 +98,11 @@ const MOODS := {
 	# a refinery: the melt lights everything from below (stations/refinery.gd)
 	"melt": {"sun_col": Color(0.86, 0.86, 0.94), "sun_power": 0.3, "amb": Color(0.085, 0.07, 0.075),
 		"fill": Color(0.36, 0.17, 0.1), "rim": Color(1.0, 0.5, 0.16), "k": 1.35},
+	# a station's storage deck: warm strip lights over painted concrete, and with the breaker pulled (stations/store_deck.gd)
+	"store": {"sun_col": Color(1.0, 0.92, 0.8), "sun_power": 0.44, "amb": Color(0.115, 0.1, 0.09),
+		"fill": Color(0.3, 0.26, 0.22), "rim": Color(1.0, 0.72, 0.42), "k": 1.3},
+	"store_dark": {"sun_col": Color(0.55, 0.68, 1.0), "sun_power": 0.12, "amb": Color(0.032, 0.036, 0.055),
+		"fill": Color(0.09, 0.11, 0.17), "rim": Color(1.0, 0.42, 0.25), "k": 1.6},
 	# a Vharr nest: next to no light but what grows there; awake, and with its heart gone (stations/vharr_nest.gd)
 	"nest": {"sun_col": Color(0.95, 0.72, 0.8), "sun_power": 0.17, "amb": Color(0.062, 0.036, 0.055),
 		"fill": Color(0.24, 0.12, 0.17), "rim": Color(1.0, 0.36, 0.3), "k": 1.55},

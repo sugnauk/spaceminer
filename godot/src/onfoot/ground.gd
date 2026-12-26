@@ -36,6 +36,7 @@ const TYPES := {
 	"bounty": {"name": "Bounty", "desc": "A wanted leader is hiding in an asteroid cave hideout with %s. Take them down.", "legal": true, "foes": ["bandit", "rust"], "pay": 1.3},
 	"core": {"name": "Steal a data core", "desc": "Hidden sources want a data core from a facility guarded by %s. Grab it and get out.", "legal": false, "foes": ["guard"], "pay": 2.1},
 	"rob": {"name": "Rob the store", "desc": "%s keep their goods here. Have your loader robots carry them out.", "legal": false, "foes": ["guard"], "pay": 0.9},      # blackmarket.gd
+	"store": {"name": "Rob the station", "desc": "%s watch the storage deck. Get in, open the loading lock, and be gone before the patrols.", "legal": false, "foes": ["guard"], "pay": 1.0},      # station_raid.gd
 	"vault": {"name": "Crack the vault", "desc": "A guarded facility's vault holds relic gear. %s stand in the way. Rare loot, big crimestat.", "legal": false, "foes": ["guard"], "pay": 2.4},
 	# v0.47 mission types
 	"raid": {"name": "Bunker raid", "desc": "%s run a fortified bunker. Plant charges on its three relay cores and get out.", "legal": true, "foes": ["rust", "bandit", "machine"], "pay": 1.35},
@@ -211,6 +212,7 @@ func ensure_mode():
 		sc.register_mode("hulk", {"scene": "res://src/stations/prison_ship.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("refinery", {"scene": "res://src/stations/refinery.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("nest", {"scene": "res://src/stations/vharr_nest.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
+		sc.register_mode("store", {"scene": "res://src/stations/store_deck.gd", "sequence": seq, "exit_sequence": seq, "keep_sim": true})
 		sc.register_mode("afterhours", {"scene": "res://src/planets/after_hours.gd", "sequence": "fade", "exit_sequence": seq, "keep_sim": true})
 
 func store_default() -> Dictionary:
@@ -294,7 +296,7 @@ func make_offer(illegal: bool, force := "") -> Dictionary:
 	var cu: Dictionary = g.galaxy.culture(system_here()) if g.get("galaxy") != null else {}
 	var keys: Array = []
 	for k in TYPES:
-		if bool(TYPES[k].legal) != illegal and k != "rob":
+		if bool(TYPES[k].legal) != illegal and not k in ["rob", "store"]:
 			keys.append(k)
 	var ty: String = keys[rng.randi() % keys.size()]
 	if force != "":
@@ -645,6 +647,8 @@ func surface_pay(tier: int, mult := 1.0) -> float:
 func site_pos(m: Dictionary) -> Vector2:
 	if m.has("warbase"):
 		return g.wjobs.hatch(int(m.wi))
+	if str(m.get("type", "")) == "store":
+		return g.sraid.port(int(m.wi), "hatch").p
 	if str(m.get("scene", "")) == "supper":      # off the harbour mouth of the base itself
 		return g.dens.port(g.dens.one("kitchens").merged({"p": g.dens.pos("kitchens")})).door
 	var rg: Dictionary = g.rocks.ring(int(m.wi))
@@ -822,6 +826,9 @@ func complete(loot_note := "") -> float:
 func crime(m: Dictionary):
 	if not bool(m.get("illegal", false)) or bool(m.get("outlaws", false)) or g.get("law") == null:
 		return
+	if str(m.type) == "store":
+		g.sraid.crime(m)
+		return
 	var si: int = g.db.system_of(int(m.wi))
 	var lvl: int = mini(g.law.MAX_WANTED, g.law.wanted(si) + (2 if str(m.type) in ["vault", "assassin"] and str(m.get("dil_end", "")) != "take" else 1))
 	var added: int = lvl - g.law.wanted(si)
@@ -856,7 +863,7 @@ func step(_dt: float):
 	if g.get("law") != null and g.law.in_prison():
 		return
 	step_picket(m)
-	if board_lock(m) != "":
+	if board_lock(m) != "" or str(m.type) == "store":      # two ways into a store: you pick (station_raid.gd)
 		return
 	var d: float = g.S.player.distance_to(site_pos(m))
 	if not armed:
