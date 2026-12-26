@@ -144,6 +144,10 @@ func prop(x: float, y: float):
 	rise("vx_dw_prop", at_tile(x, y), 2.0)
 	pools.append([at_tile(x, y + 0.6), 3.4, OIL, 1.05])
 
+## Nobody has cargo lying about down here.
+func gen_cargo():
+	pass
+
 func thing(nm: String, x: float, y: float, dy := 8.0, slot := RUST_SLOT):
 	rise(nm, at_tile(x, y), dy, slot)
 	if BULK.has(nm):

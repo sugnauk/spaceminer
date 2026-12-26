@@ -9827,7 +9827,7 @@
   {
    "key": "prison_serve",
    "name": "Time served",
-   "desc": "Serve a sentence in Gravelock.",
+   "desc": "Serve a prison sentence to the end.",
    "cat": "Bounties & law",
    "tier": "bronze",
    "metric": "served",
@@ -9836,7 +9836,7 @@
   {
    "key": "prison_escape",
    "name": "Over the wall",
-   "desc": "Break out of Gravelock.",
+   "desc": "Break out of a prison.",
    "cat": "Bounties & law",
    "tier": "silver",
    "metric": "escapes",
@@ -11654,6 +11654,13 @@
    "title": "Gravelock",
    "text": "The Concord's prison under the ice of Hoarfrost. Inmates mop, wash and serve meals for time off their sentences. Now and then somebody gets out through the air shafts and over the lake, and then the Concord keeps a file on them until somebody deletes it.",
    "hint": "End up in Gravelock."
+  },
+  {
+   "key": "place_deadweight",
+   "cat": "places",
+   "title": "Deadweight",
+   "text": "The Clans don't lock you up, they weigh you. In a mine under Ironwake you owe a weight of ore, and every cart on the scale brings you closer to the door. The old hands say the closed drift still goes all the way through.",
+   "hint": "End up in Deadweight."
   },
   {
    "key": "place_home",

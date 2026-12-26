@@ -819,6 +819,7 @@ func recapture(why := ""):
 	pr.erase("loose")
 	pr.erase("code")               # they change it
 	pr.erase("charge")
+	pr.erase("set")
 	pr.erase("blown")
 	pr.rest = false
 	pr.left = float(pr.left) * RECAPTURE_MULT

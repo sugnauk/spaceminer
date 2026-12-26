@@ -292,8 +292,10 @@ int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, ve
 	return vox(tex, q.xy, q.z, size);
 }
 
-// is column c liquid at height z?
+// is column c liquid at height z? Past the model's own edge it goes on: a tile
+// of water laid beside another has no bank between them
 bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
+	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y) return true;
 	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
 	return m >= LIQ0 && m < LIQ0 + LIQ_N;
 }

@@ -1,8 +1,8 @@
 extends SceneTree
 ## Dev tool: stills of Deadweight (stations/mine_prison.gd, mine_drift.gd,
 ## mine_ride.gd). Run under xvfb-run with --fixed-fps 20:
-##   godot --path godot -s res://tools/mine_shot.gd -- out_dir prison|drift|ride name:x:y[:zoom=0.5:wait=32:stay=1] ...
-## x and y are the scene's tiles; zoom shows the map at that scale.
+##   godot --path godot -s res://tools/mine_shot.gd -- out_dir prison|drift|ride name:x:y[:zoom=0.5:wait=32:stay=1:water=900] ...
+## x and y are the scene's tiles; zoom shows the map at that scale; any number the scene keeps can be set.
 
 const SCENES := {"prison": "mine_prison", "drift": "mine_drift", "ride": "mine_ride"}
 var game: Node
@@ -14,7 +14,7 @@ var since := 0
 
 func _initialize():
 	a = OS.get_cmdline_user_args()
-	root.size = Vector2i(2400, 1350) if OS.has_environment("BIG") else Vector2i(1600, 900)
+	root.size = Vector2i(1600, 900)
 	var main: Node = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	game = main if main.get("S") != null else main.get_child(0)
@@ -29,8 +29,11 @@ func _process(_dt: float) -> bool:
 	if frame < 10 or g.scenes.busy():
 		return false
 	if sc == null:
-		if g.scenes.mode == "prison":
+		if g.scenes.mode == SCENES[a[1]]:
 			sc = g.scenes.mode_node
+		elif g.scenes.mode == "mine_prison":
+			g.law.st().prison.loose = true
+			g.scenes.switch(SCENES[a[1]], {})
 		elif g.scenes.in_mode():
 			g.scenes.exit({})
 		else:
@@ -39,10 +42,8 @@ func _process(_dt: float) -> bool:
 				g.ui.front.visible = false
 			g.S = g.new_state(true)
 			g.rebuild_all()
-			g.law.set_wanted(0, 3)
-			g.law.imprison()
+			g.law.imprison(1.0, "", "clans")
 			g.law.ensure_mode()
-			g.scenes.modes["prison"].scene = "res://src/stations/%s.gd" % SCENES[a[1]]
 			g.law.enter_cells()
 		return false
 	var s := a[2 + at].split(":")
@@ -59,6 +60,9 @@ func _process(_dt: float) -> bool:
 		sc.overview_at = Vector2(float(s[1]), float(s[2])) * 24.0
 		if not o.has("stay") and not o.has("zoom"):
 			sc.player.p = Vector2(float(s[1]), float(s[2])) * 24.0
+		for k in o:
+			if k in sc and sc.get(k) is float:
+				sc.set(k, float(o[k]))
 		sc.cam = Vector2(float(s[1]), float(s[2])) * 24.0
 	if since < int(o.get("wait", 32)):
 		return false

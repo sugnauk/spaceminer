@@ -446,7 +446,7 @@ def _cart(ride=False, full=False):
         m.bar((-11, 0, 8), (-14, 0, 17), 0.7, "opt_iron")           # the brake
         m.dot(-14, 0, 17.4, "red2", 1.1)
         m.box(11.5, -2, 9, 13.5, 2, 13, "opt_iron2")
-        m.fill((np.hypot(Y, Z - 11) < 1.6) & (X > 13) & (X < 14.2), "lamp_white")
+        m.fill((np.hypot(Y, Z - 11) < 1.6) & (X > 13) & (X < 14.2), "lamp_amber")
     n = noise3(m.g.shape, 2.4, 8)
     m.g[(m.g == V.M["rusty"]) & (n > 0.66)] = V.M["rust_streak"]
     m.g[(m.g == V.M["rusty"]) & (n < 0.24)] = V.M["opt_iron"]
@@ -666,7 +666,10 @@ def book(burned=False):
     m.cylinder((20, 0, 0), 4.6, 1.2, "z", "opt_iron2")
     m.cylinder((20, 0, 1), 1.0, 10.0, "z", "opt_iron")
     m.cylinder((20, 0, 11), 5.4, 3.6, "z", "opt_iron")
-    m.cylinder((20, 0, 13), 4.4, 1.8, "z", "furnace")
+    m.cylinder((20, 0, 13), 4.4, 1.4, "z", "ter_scorch")
+    rnd = random.Random(12)
+    for _ in range(9):                                              # coals
+        m.ellipsoid((20 + rnd.uniform(-3, 3), rnd.uniform(-3, 3), 14.4), (1.1, 1.1, 0.9), rnd.choice(["furnace", "ter_scorch", "rust_streak"]))
     grain(m, 37)
     return m
 

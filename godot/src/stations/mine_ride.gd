@@ -15,6 +15,9 @@ extends "res://src/stations/mine_site.gd"
 ##  * At the dock you run for the ship with two guards shooting.
 ## Scene mode "mine_ride".
 
+const Parts := preload("res://src/art/ship_parts.gd")
+const Gear := preload("res://src/art/landing_gear.gd")
+const Refit := preload("res://src/core/refit.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
 const LINES := [6, 10, 14]          # rows of the three tracks
 const SET := 18
@@ -146,6 +149,10 @@ func _place_ship():
 	var half := Vector2(float(ship[2]) * 0.34, minf(34.0, Voxel.dims(s).y * V * k * 0.22))
 	covers.append(Rect2(c - half, half * 2.0))
 	use("board", Vector2(maxf(at_tile(DOCK + 9.0, 0).x, c.x - float(ship[2]) * 0.34 - 14.0), c.y + 6.0), 0.9, "Get aboard your ship", "Climbing in", {"mark": true})
+
+## The alarm's red stays inside: here it is their lamps and yours.
+func light_mood() -> String:
+	return "mine"
 
 func ship_p() -> Vector2:
 	return at_tile(DOCK + 12.0, 10.6) + Vector2(maxf(0.0, float(ship[2]) * 0.5 - 60.0), 0)
@@ -429,4 +436,7 @@ func draw_site(v):
 				v.put("vx_dw_fall", p, 0.0, 1.0, wall, 0.0, p.y + 8.0)
 	var sp := ship_p()
 	if visible_at(sp, 260.0):
-		v.put(ship[0], sp, PI, float(ship[1]), z0, 4.0, sp.y + 20.0)
+		var own: bool = str(ship[0]).begins_with("vx_ship_")
+		var paint := Color(float(Refit.PAINT_SLOT) / 255.0, 0, 0, 1) if own and Refit.paint_color(g.S, int(g.S.hull_id)).a > 0.0 else z0
+		Parts.put_hull(v, ship[0], sp, PI, float(ship[1]), paint, 4.0, sp.y + 20.0, g.vworld.fit.parts.parked() if g.get("vworld") != null else null)
+		Gear.draw(v, ship[0], sp, PI, float(ship[1]), 1.0, 0.0, 1.0, sp.y + 20.0, paint)

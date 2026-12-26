@@ -204,8 +204,8 @@ func draw_site(v):
 			if not far_in.has(q) or float(far_in[q]) > water:
 				continue
 			var p := at_tile(x + 0.5, y + 0.5)
-			var h := minf(9.0, (water - float(far_in[q])) * 0.05) + 0.7 * sin(t * 2.4 + x * 0.9 + y * 0.6)
-			v.put("vx_dw_water", p, 0.0, 1.0, wall, h - 1.0, -7000.0 + p.y)
+			var h := minf(9.0, (water - float(far_in[q])) * 0.05) + 0.6 * sin(t * 2.4 + x * 0.4)
+			v.put("vx_dw_water", p, PI * 0.5 * (posmod(x * 7 + y * 3 + x * y, 4)), 1.0, wall, h - 1.0, -7000.0 + p.y)
 	for d in doors:
 		if visible_at(d.p, 100.0):
 			v.put("vx_dw_sluice_shut" if float(d.shut) >= 0.0 else "vx_dw_sluice", d.p, 0.0, 1.0, wall, 0.0, (d.p as Vector2).y + 1.0)
