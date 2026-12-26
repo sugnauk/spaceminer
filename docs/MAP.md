@@ -570,6 +570,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - foe_life (`onfoot/foe_life.gd`) → `scene.life` (what enemies do until they notice you, guard dogs) + base_life (`planets/base_life.gd`: a day at the walled base, workers, siren, lights, prisoners); models `camp_life.py`, stills `big_shot.gd`
 - site_life (`stations/site_life.gd`) → the same in cave hideouts and bunkers (bounty, hostage, raid, strike): supper, cards, beds, workers, siren, breaker; stills `life_shot.gd`, test group `hideout`
 - site_shift (`stations/site_shift.gd`) → the same in deserted stations (clear, rescue, escort) and company facilities (core, vault, assassin, rob): beds, tables and desks in use, staff who put their hands up, squatters, lights out; stills `life_shot.gd`, test group `shift`
+- field_life (`planets/field_life.gd`) → the same on open ground: camps, bunkers, caves, ore fields and crash sites on planets (clear, bounty, rescue, salvage), looters at the wreck, workers at the ore; stills `life_shot.gd` (`planet:<kind>:<job>`), test group `camps`
 - prison_run (the last of the way out of Gravelock, job `icebreak` of that hub: towers, crawlers, your ship) + crawler (an ice crawler you drive, on `mech`)
 
 ## `stations/` (test groups: rework, core, area, flagship, aboard, station, deep, mend, museum, harbour)

@@ -26,7 +26,6 @@ const POOLS := {"night": 4.0, "dawn": 0.7, "dusk": 0.6}      # how much the lamp
 const CUT_T := 2.4
 const EXTRA := 3                 # off duty, over and above the garrison
 const HERD := 6
-const LOOK_T := 5.0
 const RED := Color(1.0, 0.18, 0.12)
 
 var j                            # base_assault.gd
@@ -37,8 +36,6 @@ var things: Array = []           # standing about: [model, p, face, scale, lift,
 var fire := Vector2.INF
 var indoors := 0                 # sitting out a storm
 var doused: Array = []
-var look_p := Vector2.INF
-var look_t := 0.0
 var herd: Array = []
 var was_war := false
 
@@ -232,25 +229,9 @@ func step(dt: float):
 	was_war = war
 	_siren(war, dt)
 	_breaker(dt)
-	_startled(dt)
+	startled(herd, dt)
 	for a in workers:
 		_worker(a, war, dt)
-
-func idle(e: Dictionary, sp: float, dt: float) -> bool:
-	if look_t > 0.0 and not e.has("life") and not is_same(e, breaker.get("fixer")) and e.p.distance_to(look_p) < 420.0:
-		e.moving = false             # what frightened them?
-		e.face = s.turn(float(e.face), (look_p - e.p).angle(), dt, 5.0)
-		return true
-	return super(e, sp, dt)
-
-## Something bolting past makes them look that way.
-func _startled(dt: float):
-	look_t = maxf(0.0, look_t - dt)
-	for a in herd:
-		if float(a.run) > 0.0 and look_t <= 0.0 and s.enemies.any(func(e): return not e.dead and str(e.state) == "patrol" and e.p.distance_to(a.p) < 330.0):
-			look_p = a.p
-			look_t = LOOK_T
-			return
 
 # ------------------------------------------------------------------- siren
 
