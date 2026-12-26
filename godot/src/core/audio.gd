@@ -149,7 +149,7 @@ const REAL := {
 	"clear": ["clear", 0, -1.5], "achievement": ["achievement", 0, -2.5], "skin": ["skin", 0, -4.0], "clamp": ["clamp", 2, -5.5], "launch": ["launch", 0, 0.0], "hangar_door": ["hangar_door", 0, -5.0],
 	"hangar_seal": ["hangar_seal", 0, -4.5], "hangar_klaxon": ["hangar_klaxon", 0, -1.0], "hull_alarm": ["hull_alarm", 0, -1.5], "rock_alarm": ["rock_alarm", 0, -2.0], "overheat": ["overheat", 0, -1.0], "radio_crackle": ["radio_crackle", 0, 0.5],
 	"light_on": ["light_on", 0, -0.5], "warp": ["warp", 0, -1.5], "pulse": ["pulse", 3, -0.5], "explode": ["explode", 2, -3.0], "break": ["break", 3, -3.5], "break_big": ["break_big", 2, -1.5],
-	"fracture": ["fracture", 0, 0.5], "rock_creak": ["rock_creak", 2, -1.0], "rock_clean": ["rock_clean", 0, -0.5], "crunch": ["crunch", 3, -3.5], "wash_tick": ["wash_tick", 3, -2.0], "wash_clunk": ["wash_clunk", 2, -3.5],
+	"laser_spool": ["laser_spool", 0, -1.0], "fracture": ["fracture", 0, 0.5], "rock_creak": ["rock_creak", 2, -1.0], "rock_clean": ["rock_clean", 0, -0.5], "crunch": ["crunch", 3, -3.5], "wash_tick": ["wash_tick", 3, -2.0], "wash_clunk": ["wash_clunk", 2, -3.5],
 	"wash_done": ["wash_done", 0, -1.0], "foot_hit": ["foot_hit", 3, -4.5], "foot_squelch": ["foot_squelch", 3, -5.0], "foot_kill": ["foot_kill", 3, -4.5], "foot_ward": ["foot_ward", 3, -5.0], "foot_hurt": ["foot_hurt", 3, -2.5],
 	"foot_wall": ["foot_wall", 3, -6.5], "foot_ricochet": ["foot_ricochet", 3, -4.0], "foot_whizz": ["foot_whizz", 3, -4.5], "foot_roll": ["foot_roll", 2, -5.5], "foot_land": ["foot_land", 2, -2.0], "dry": ["dry", 2, -6.0],
 	"slam": ["slam", 2, -2.5], "claw_swipe": ["claw_swipe", 3, -3.5], "or_hum": ["or_hum", 0, 2.0], "or_bell": ["or_bell", 0, 0.0], "or_crack": ["or_crack", 0, -3.0], "or_ring": ["or_ring", 0, -0.5],
@@ -158,6 +158,25 @@ const REAL := {
 	"burrow": ["burrow", 0, -3.0], "wing": ["wing", 2, -4.0],
 	"case_search": ["case_search", 3, -3.0], "case_0": ["case_0", 0, -2.5], "case_1": ["case_1", 0, -1.5], "case_2": ["case_2", 0, -0.5], "case_3": ["case_3", 0, 0.0], "loot_search": ["loot_search", 3, -2.5],
 	"loot_0": ["loot_0", 0, -2.5], "loot_1": ["loot_1", 0, -1.5], "loot_2": ["loot_2", 0, 0.0], "loot_3": ["loot_3", 0, -1.0],
+	# the giant beasts (tools/sound_giants.py)
+	"giant_far": ["giant_far", 0, -3.5], "giant_roar": ["giant_roar", 0, -3.0], "giant_growl": ["giant_growl", 2, -3.0], "giant_hurt": ["giant_hurt", 2, -1.5], "giant_death": ["giant_death", 0, -3.0], "giant_rumble": ["giant_rumble", 0, -3.5],
+	"giant_burst": ["giant_burst", 2, -1.5], "giant_sand": ["giant_sand", 0, -0.5], "giant_bite": ["giant_bite", 2, -3.5], "giant_spit": ["giant_spit", 2, -3.5], "giant_stone": ["giant_stone", 3, -2.5], "giant_inhale": ["giant_inhale", 0, -2.5],
+	"giant_gulp": ["giant_gulp", 0, -2.0], "giant_slam": ["giant_slam", 2, -2.0], "giant_crack": ["giant_crack", 2, -4.0], "giant_tell": ["giant_tell", 0, -1.5], "giant_tired": ["giant_tired", 0, -3.0], "giant_lash": ["giant_lash", 2, -3.0],
+	"giant_wave": ["giant_wave", 0, -1.5], "hill_horn": ["hill_horn", 0, 0.0], "hill_call": ["hill_call", 0, -0.5], "hill_roar": ["hill_roar", 0, 0.0], "hill_snort": ["hill_snort", 2, -2.5], "hill_step": ["hill_step", 3, -2.0],
+	"hill_rise": ["hill_rise", 0, -4.5], "hill_crash": ["hill_crash", 0, -3.0], "hill_hurt": ["hill_hurt", 2, 0.0], "hill_groan": ["hill_groan", 0, -0.5], "hill_death": ["hill_death", 0, -0.5], "hill_tree": ["hill_tree", 2, -1.5],
+	"krak_crack": ["krak_crack", 2, 0.5], "krak_groan": ["krak_groan", 0, 1.5], "krak_burst": ["krak_burst", 0, -2.5], "krak_slam": ["krak_slam", 2, -2.0], "krak_splash": ["krak_splash", 2, -3.0], "krak_drip": ["krak_drip", 2, -1.0],
+	"krak_rise": ["krak_rise", 0, -1.0], "krak_whoosh": ["krak_whoosh", 2, -3.0], "krak_sing": ["krak_sing", 0, 1.5], "krak_roar": ["krak_roar", 0, 0.5], "krak_hurt": ["krak_hurt", 2, 0.0], "krak_cut": ["krak_cut", 0, -4.5],
+	"krak_spit": ["krak_spit", 2, -3.0], "krak_death": ["krak_death", 0, -2.0], "ray_call": ["ray_call", 0, 1.5], "ray_wing": ["ray_wing", 2, -2.5], "ray_charge": ["ray_charge", 0, 1.0], "ray_strike": ["ray_strike", 2, -3.0],
+	"ray_breath": ["ray_breath", 0, -0.5], "ray_tell": ["ray_tell", 0, 0.0], "ray_clap": ["ray_clap", 0, -0.5], "ray_lash": ["ray_lash", 2, -3.0], "ray_pass": ["ray_pass", 0, -1.0], "ray_scream": ["ray_scream", 0, -0.5],
+	"ray_orb": ["ray_orb", 2, -2.0], "ray_nova": ["ray_nova", 0, -1.0], "ray_tired": ["ray_tired", 0, 0.5], "ray_feed": ["ray_feed", 0, -1.0], "ray_hurt": ["ray_hurt", 2, 3.0], "ray_cut": ["ray_cut", 0, -3.0],
+	"ray_crash": ["ray_crash", 0, -0.5], "sw_creak": ["sw_creak", 2, -4.0], "sw_step": ["sw_step", 3, -4.0], "sw_raise": ["sw_raise", 0, -1.5], "sw_tell": ["sw_tell", 0, -2.5], "sw_spear": ["sw_spear", 2, -0.5],
+	"sw_sweep": ["sw_sweep", 2, -1.0], "sw_drop": ["sw_drop", 0, -0.5], "sw_click": ["sw_click", 2, -1.5], "sw_grab": ["sw_grab", 2, 0.0], "sw_roar": ["sw_roar", 0, -1.0], "sw_wake": ["sw_wake", 0, -5.0],
+	"sw_hurt": ["sw_hurt", 2, 3.0], "sw_tired": ["sw_tired", 0, -0.5], "sw_crack": ["sw_crack", 2, -1.0], "sw_fell": ["sw_fell", 0, -2.5], "sw_roots": ["sw_roots", 0, -3.0], "sw_snap": ["sw_snap", 0, 0.0],
+	"sw_crash": ["sw_crash", 0, -1.0], "vc_burn": ["vc_burn", 2, 1.5], "vc_groan": ["vc_groan", 0, -2.5], "vc_step": ["vc_step", 3, -2.5], "vc_raise": ["vc_raise", 0, -1.5], "vc_tell": ["vc_tell", 0, -2.5],
+	"vc_smash": ["vc_smash", 2, 0.5], "vc_sweep": ["vc_sweep", 2, -0.5], "vc_snip": ["vc_snip", 2, -1.5], "vc_scuttle": ["vc_scuttle", 2, -1.0], "vc_rumble": ["vc_rumble", 0, -3.0], "vc_boom": ["vc_boom", 0, -1.0],
+	"vc_bomb": ["vc_bomb", 3, -3.0], "vc_splash": ["vc_splash", 2, -2.5], "vc_dive": ["vc_dive", 0, -1.0], "vc_wake": ["vc_wake", 0, 2.0], "vc_surge": ["vc_surge", 0, -2.5], "vc_spray": ["vc_spray", 0, -1.5],
+	"vc_grab": ["vc_grab", 2, 0.0], "vc_click": ["vc_click", 2, -3.0], "vc_crash": ["vc_crash", 0, -0.5], "vc_hurt": ["vc_hurt", 2, 3.0], "vc_tired": ["vc_tired", 0, -1.0], "vc_crack": ["vc_crack", 2, -1.0],
+	"vc_roar": ["vc_roar", 0, -1.5],
 	"foe_light": ["foe_light", 2, -2.0], "foe_smg": ["foe_smg", 2, -3.0], "foe_rifle": ["foe_rifle", 2, 0.0], "foe_shotgun": ["foe_shotgun", 2, 2.0], "foe_dmr": ["foe_dmr", 2, 3.0],
 	"part_gear_heavy": ["part_gear_heavy", 0, -9.0], "part_gear_sharp": ["part_gear_sharp", 0, -9.0], "part_gear_soft": ["part_gear_soft", 0, -8.0],
 	"part_ramp_heavy": ["part_ramp_heavy", 0, -9.0], "part_ramp_sharp": ["part_ramp_sharp", 0, -9.0], "part_ramp_soft": ["part_ramp_soft", 0, -8.0],
@@ -263,20 +282,6 @@ func _ready():
 			var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, bus)
 			AudioServer.set_bus_send(i, "Master")
-	var names := [
-		"laser_spool",
-		# the giant beasts (planets/giants/)
-		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
-		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack", "giant_tell", "giant_tired", "giant_lash", "giant_wave",
-		"hill_horn", "hill_call", "hill_roar", "hill_snort", "hill_step", "hill_rise", "hill_crash", "hill_hurt", "hill_groan", "hill_death", "hill_tree",
-		"krak_crack", "krak_groan", "krak_burst", "krak_slam", "krak_splash", "krak_drip", "krak_rise", "krak_whoosh", "krak_sing", "krak_roar", "krak_hurt", "krak_cut", "krak_spit", "krak_death",
-		"ray_call", "ray_wing", "ray_charge", "ray_strike", "ray_breath", "ray_tell", "ray_clap", "ray_lash", "ray_pass", "ray_scream", "ray_orb", "ray_nova", "ray_tired", "ray_feed", "ray_hurt", "ray_cut", "ray_crash",
-		"sw_creak", "sw_step", "sw_raise", "sw_tell", "sw_spear", "sw_sweep", "sw_drop", "sw_click", "sw_grab", "sw_roar", "sw_wake", "sw_hurt", "sw_tired", "sw_crack", "sw_fell", "sw_roots", "sw_snap", "sw_crash",
-		"vc_burn", "vc_groan", "vc_step", "vc_raise", "vc_tell", "vc_smash", "vc_sweep", "vc_snip", "vc_scuttle", "vc_rumble", "vc_boom", "vc_bomb", "vc_splash", "vc_dive", "vc_wake", "vc_surge", "vc_spray", "vc_grab", "vc_click", "vc_crash", "vc_hurt", "vc_tired", "vc_crack", "vc_roar"]
-	for n in names:
-		var path = "res://assets/sfx/" + n + ".wav"
-		if ResourceLoader.exists(path):
-			streams[n] = load(path)
 	for i in range(20):
 		var p := AudioStreamPlayer2D.new()
 		p.bus = "SFX"

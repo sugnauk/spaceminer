@@ -85,35 +85,44 @@ clear collect contract crunch dax_arc dax_beep dax_blow dax_charge dax_dash dax_
 dax_jet dax_rail dax_snap dax_step dax_swish dax_vent deliver discover discover_big dry engine_atlas engine_corvane
 engine_helix engine_loop engine_optimus engine_umbra engine_wartech equip explode foe_dmr foe_light foe_rifle
 foe_shotgun foe_smg foot_hit foot_hurt foot_kill foot_land foot_ricochet foot_roll foot_squelch foot_wall foot_ward
-foot_whizz fracture green_buzz green_click green_crouch green_gun green_hiss green_hook green_land green_leap
-green_lure green_pass green_pop green_rattle green_scream green_swish green_wings gun_battle gun_bone gun_bow
-gun_catch gun_clang gun_coil gun_curse gun_dmr gun_dragon gun_drum gun_duel gun_echo gun_fade gun_flame gun_frost
-gun_gavel gun_grub gun_gulp gun_heavy gun_hex gun_hush gun_ice gun_ironclad gun_jade gun_jar gun_king gun_kings
-gun_knuckle gun_lever gun_light gun_lmg gun_lucky gun_mark gun_maw gun_nail gun_needle gun_night gun_odds gun_patter
-gun_plasma gun_pop gun_prism gun_rail gun_ram gun_rifle gun_rivet gun_rockets gun_royal gun_sapper gun_saw gun_sawn
-gun_shotgun gun_siege gun_slab gun_smg gun_spit gun_thump gun_verdict gun_volt gun_warhound gun_weld gun_wind
-hangar_door hangar_klaxon hangar_seal hit_hull hit_shield hit_take holt_door holt_draw holt_gun holt_klaxon
-holt_light holt_lock holt_order holt_ring holt_slam holt_step holt_swish holt_whistle hull_alarm ivy_breath ivy_dig
-ivy_hum ivy_knock ivy_latch ivy_laugh ivy_rasp ivy_scream ivy_shovel ivy_snap ivy_spill ivy_swish keep_bell
-keep_chain keep_cough keep_creak keep_fall keep_groan keep_grunt keep_lever keep_rumble keep_shot keep_sigh
-keep_slam keep_soul keep_swing kell_burst kell_chain kell_claw kell_door kell_down kell_hammer kell_horn kell_ingot
-kell_jet kell_ladle kell_pour kell_servo kell_stamp kell_steam kell_step kell_swing king_burst king_crouch
-king_eclipse king_grunt king_heave king_horn king_horns king_pull king_roar king_slam king_step king_swing king_vent
-king_void laser_loop launch light_on loot_0 loot_1 loot_2 loot_3 loot_search machine_loop mag_in mag_out malo_catch
-malo_charge malo_crash malo_grunt malo_hoof malo_hurt malo_load malo_pant malo_rev malo_rip malo_roar malo_slam
-malo_snort malo_step malo_tear malo_throw marsh_break marsh_charge marsh_chime marsh_prism marsh_rack marsh_rail
-marsh_ring marsh_rise marsh_salute marsh_sight marsh_step marsh_swish nest_beat nest_door notify or_bell or_crack
-or_hum or_ring overheat panel place pulse pump purchase radio_crackle research rock_alarm rock_clean rock_creak
-ship_break skin slam sw_cannon sw_distort sw_enemy sw_laser sw_rail sw_scatter swoop thorn_burst thorn_creak
+foot_whizz fracture giant_bite giant_burst giant_crack giant_death giant_far giant_growl giant_gulp giant_hurt
+giant_inhale giant_lash giant_roar giant_rumble giant_sand giant_slam giant_spit giant_stone giant_tell giant_tired
+giant_wave green_buzz green_click green_crouch green_gun green_hiss green_hook green_land green_leap green_lure
+green_pass green_pop green_rattle green_scream green_swish green_wings gun_battle gun_bone gun_bow gun_catch
+gun_clang gun_coil gun_curse gun_dmr gun_dragon gun_drum gun_duel gun_echo gun_fade gun_flame gun_frost gun_gavel
+gun_grub gun_gulp gun_heavy gun_hex gun_hush gun_ice gun_ironclad gun_jade gun_jar gun_king gun_kings gun_knuckle
+gun_lever gun_light gun_lmg gun_lucky gun_mark gun_maw gun_nail gun_needle gun_night gun_odds gun_patter gun_plasma
+gun_pop gun_prism gun_rail gun_ram gun_rifle gun_rivet gun_rockets gun_royal gun_sapper gun_saw gun_sawn gun_shotgun
+gun_siege gun_slab gun_smg gun_spit gun_thump gun_verdict gun_volt gun_warhound gun_weld gun_wind hangar_door
+hangar_klaxon hangar_seal hill_call hill_crash hill_death hill_groan hill_horn hill_hurt hill_rise hill_roar
+hill_snort hill_step hill_tree hit_hull hit_shield hit_take holt_door holt_draw holt_gun holt_klaxon holt_light
+holt_lock holt_order holt_ring holt_slam holt_step holt_swish holt_whistle hull_alarm ivy_breath ivy_dig ivy_hum
+ivy_knock ivy_latch ivy_laugh ivy_rasp ivy_scream ivy_shovel ivy_snap ivy_spill ivy_swish keep_bell keep_chain
+keep_cough keep_creak keep_fall keep_groan keep_grunt keep_lever keep_rumble keep_shot keep_sigh keep_slam keep_soul
+keep_swing kell_burst kell_chain kell_claw kell_door kell_down kell_hammer kell_horn kell_ingot kell_jet kell_ladle
+kell_pour kell_servo kell_stamp kell_steam kell_step kell_swing king_burst king_crouch king_eclipse king_grunt
+king_heave king_horn king_horns king_pull king_roar king_slam king_step king_swing king_vent king_void krak_burst
+krak_crack krak_cut krak_death krak_drip krak_groan krak_hurt krak_rise krak_roar krak_sing krak_slam krak_spit
+krak_splash krak_whoosh laser_loop laser_spool launch light_on loot_0 loot_1 loot_2 loot_3 loot_search machine_loop
+mag_in mag_out malo_catch malo_charge malo_crash malo_grunt malo_hoof malo_hurt malo_load malo_pant malo_rev
+malo_rip malo_roar malo_slam malo_snort malo_step malo_tear malo_throw marsh_break marsh_charge marsh_chime
+marsh_prism marsh_rack marsh_rail marsh_ring marsh_rise marsh_salute marsh_sight marsh_step marsh_swish nest_beat
+nest_door notify or_bell or_crack or_hum or_ring overheat panel place pulse pump purchase radio_crackle ray_breath
+ray_call ray_charge ray_clap ray_crash ray_cut ray_feed ray_hurt ray_lash ray_nova ray_orb ray_pass ray_scream
+ray_strike ray_tell ray_tired ray_wing research rock_alarm rock_clean rock_creak ship_break skin slam sw_cannon
+sw_click sw_crack sw_crash sw_creak sw_distort sw_drop sw_enemy sw_fell sw_grab sw_hurt sw_laser sw_rail sw_raise
+sw_roar sw_roots sw_scatter sw_snap sw_spear sw_step sw_sweep sw_tell sw_tired sw_wake swoop thorn_burst thorn_creak
 thorn_crouch thorn_growl thorn_gulp thorn_hiss thorn_hound thorn_howl thorn_hurt thorn_land thorn_leap thorn_pant
 thorn_rake thorn_rustle thorn_spit thorn_splash thorn_step thorn_whistle tick tin_boom tin_clang tin_cock tin_creak
 tin_drag tin_fall tin_flame tin_heave tin_roar tin_scrape tin_slam tin_steam tin_step tin_swing tin_vent tin_whistle
 ui_close ui_open ult_charge ult_lance ult_ready upgrade vale_breath vale_burst vale_cock vale_coin vale_count
 vale_draw vale_guns vale_heel vale_hurt vale_hush vale_laugh vale_smoke vale_snap vale_stick vale_swish vale_tut
-ves_beat ves_boom ves_bounce ves_breath ves_crouch ves_cry ves_dash ves_hurt ves_lamp ves_land ves_line ves_pack
-ves_pass ves_shot ves_sight ves_step ves_stick ves_swish ves_whistle ward_beat ward_bite ward_breath ward_click
-ward_fill ward_gag ward_grunt ward_hatch ward_heave ward_hum ward_rattle ward_scream ward_slam ward_spit ward_splat
-ward_step ward_swing warp wash_clunk wash_done wash_loop wash_tick wing""".split())
+vc_bomb vc_boom vc_burn vc_click vc_crack vc_crash vc_dive vc_grab vc_groan vc_hurt vc_raise vc_roar vc_rumble
+vc_scuttle vc_smash vc_snip vc_splash vc_spray vc_step vc_surge vc_sweep vc_tell vc_tired vc_wake ves_beat ves_boom
+ves_bounce ves_breath ves_crouch ves_cry ves_dash ves_hurt ves_lamp ves_land ves_line ves_pack ves_pass ves_shot
+ves_sight ves_step ves_stick ves_swish ves_whistle ward_beat ward_bite ward_breath ward_click ward_fill ward_gag
+ward_grunt ward_hatch ward_heave ward_hum ward_rattle ward_scream ward_slam ward_spit ward_splat ward_step
+ward_swing warp wash_clunk wash_done wash_loop wash_tick wing""".split())
 
 
 def write_wav(name, x):

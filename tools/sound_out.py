@@ -7,19 +7,19 @@
 Writes godot/assets/sfx/real/*.ogg from sound_real.py (recordings),
 sound_guns.py (energy guns), sound_ships.py (engines), sound_special.py (special
 guns on foot), sound_abilities.py (ship abilities), sound_bosses.py (bosses on
-foot) and sound_rest.py (everything else). audio.gd says which
+foot), sound_giants.py (giant beasts) and sound_rest.py (everything else). audio.gd says which
 sound of the game plays which file, in how many takes, and how loud (REAL).
 Needs numpy, scipy and ffmpeg.
 """
 import os, subprocess, sys, tempfile
 from concurrent.futures import ProcessPoolExecutor
-import sound_abilities, sound_bosses, sound_guns, sound_real, sound_rest, sound_ships, sound_special
+import sound_abilities, sound_bosses, sound_giants, sound_guns, sound_real, sound_rest, sound_ships, sound_special
 from sound_kit import SR, fades, np, save
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "godot", "assets", "sfx", "real")
 LOOPS = ("_idle", "_thrust", "_boost", "eng_mass", "eng_rush", "_loop")
-ALL = {**sound_guns.OUT, **sound_ships.OUT, **sound_real.OUT, **sound_special.OUT, **sound_abilities.OUT, **sound_bosses.OUT, **sound_rest.OUT}
-LIGHT = {**sound_bosses.OUT, **sound_rest.OUT}   # smaller files: there are many of these
+ALL = {**sound_guns.OUT, **sound_ships.OUT, **sound_real.OUT, **sound_special.OUT, **sound_abilities.OUT, **sound_bosses.OUT, **sound_rest.OUT, **sound_giants.OUT}
+LIGHT = {**sound_bosses.OUT, **sound_rest.OUT, **sound_giants.OUT}   # smaller files: there are many of these
 
 
 def one(name):
