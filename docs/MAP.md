@@ -667,6 +667,16 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - draft (picking ships from ten at the start of a match), board (the screen), card (a command card), ship_view (a ship card) + stock (the card it is printed on, drawn pixel by pixel), setup (before a match), lesson (the tutorial), notch (the whole screen on a phone)
 - group (the people round a station's games table, and your free seat); where those tables are: `stations/deck_courts` (the court), `stations/card_corners` (two more); the cards' art: `tools/broadside_cards.py`; design and balance: `docs/BROADSIDE.md`
 
+## `arcade/` (test group: arcade)
+
+- arcade (`g.arcade`: the games, best scores on each machine, who plays pool where, `--arcade`)
+- spots (where machines and pool tables stand in stations and cities, `AT`)
+- machine (a machine up close: cabinet, stick and button, keys and touch)
+- swarm (Swarm Watch, shoot the bugs), rock (Loose Rock, split the asteroids), hull (Bulkhead, bat and wall), haul (Long Haul, the growing convoy)
+- pool (eight-ball: balls, rules, the opponent's shots) + pool_table (the table on the screen, pull back to shoot)
+- blocks (block sprites and lettering for the games)
+- models `art/voxel/pipeline/arcade.py`, sounds `tools/sound_arcade.py`, stills `godot/tools/arcade_shot.gd` (a game or the pool table), `arcade_sheet.gd` (models), `sign_shot.gd PLACE ar_KIND` (where one stands)
+
 ## `progression/` (test groups: core, goals, rework)
 
 - plans

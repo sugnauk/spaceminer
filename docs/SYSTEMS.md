@@ -646,6 +646,16 @@ The second peaceful people: broad, green, leaves for hair (stage 2 of 4: people,
 - Tests: group `thessil`. Stills: `kith_shot.gd -- out_dir sow rounds herd blight glasshouse glasshouse:gifts sprig bloom`, the last four one per run.
 - Quarter test: `tools/test.sh rework.test_oruun_quarter`. Shots of every kind of dress with `looks_sheet.gd -- out.png oruun`.
 
+### Arcade machines and pool tables
+
+`godot/src/arcade/`, `g.arcade`, save `S.arcade {best, tried, pool: [won, lost]}`. For fun: free, and they pay nothing.
+
+- **A new game**: one file like `swarm.gd` (`NAME, HOW, LAP, SIZE, GUN`, `score, wave, lives, over, heard`, `start(seed)`, `step(dt, stick, fire)`, `demo()` that plays it, `draw(ci)`) and a row in `arcade.gd` `GAMES`; its model in `art/voxel/pipeline/arcade.py`, its lamp colour in `spots.gd` `GLOW`. `heard` names play as `ar_<name>` (`tools/sound_arcade.py`, `audio.gd` `REAL`). Our own names and creatures only, never those of a real game.
+- **A new place**: a row in `spots.gd` `AT`, few and far between. It finds its own spot by the bar or the lamps; give tiles from the bar's corner if that looks wrong, and look at it with `sign_shot.gd`.
+- `start()` counts the wave up, so make a new instance for each game. Lamp colours on the models are dim on purpose: bright ones wash out to white.
+- Touch goes through `_input` with real finger numbers; both screens are in the group `pad_surface`, which keeps the walking pad off them.
+- Suites can't `await`: the runner doesn't wait for them.
+
 ### Broadside cups
 
 - `broadside/cup.gd` (`g.broadside.cup`, saved in `S.broadside.cup`): one cup at a time, `KINDS` dock, lanes, captains (2, 3, 4 wins in a row; winning one opens the next). The calendar works like the festivals' (`NOTICE`, `LAST`, `GAP`, `place()`, `fits()`), and a cup and a festival never share a deck. Once you have paid (`cur().in`) it stays until you are out or have taken your last card; nothing is cleared away while you stand on the deck (`here()`).
