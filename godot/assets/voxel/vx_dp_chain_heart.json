@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_chain_heart",
+ "voxel": 1.5,
+ "w": 106,
+ "h": 98,
+ "pad": 1,
+ "depth": 87,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 1.0,
+ "true_shade": true
+}

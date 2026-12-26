@@ -11,12 +11,14 @@ extends RefCounted
 ##   sun     cinder carp, in the shade: off its line, out of its dust and its eyes' light
 ##   grave   rivet biters, among the wrecks: off what it swings, out from under it, away from its mouth
 ##   wound   kiln gurnards, over the cracked moon: off its cracks and what falls, in under its dome when it runs over
+##   chain   silkfin, inside its ring: out of its threads and what it spits, off its great bell's line
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
 ## how bad it will be there (risk(), 0 is safe) and makes for the best; each
 ## fish keeps its own place in the shoal and its own time.
 
+const Body := preload("res://src/galaxy/deep/chain_body.gd")
 const FishBody := preload("res://src/art/fish_body.gd")
 const KINDS := {
 	"moon": {"nm": "silkfin", "n": 9, "k": 0.8, "wide": 80.0, "speed": 520.0, "col": Color(0.95, 0.6, 1.0),
@@ -33,6 +35,8 @@ const KINDS := {
 		"say": "The cinder carp know the shade: they swim where it won't strike"},
 	"grave": {"nm": "biter", "n": 8, "k": 0.9, "wide": 80.0, "speed": 560.0, "col": Color(0.7, 0.85, 1.0),
 		"say": "The rivet biters live off its leavings: they know where it won't strike"},
+	"chain": {"nm": "silkfin", "n": 9, "k": 0.7, "wide": 78.0, "speed": 560.0, "col": Color(0.85, 0.65, 1.0),
+		"say": "The silkfin live among its threads: they know where it won't sting"},
 	"wound": {"nm": "gurnard", "n": 7, "k": 0.6, "wide": 84.0, "speed": 580.0, "col": Color(1.0, 0.72, 0.42),
 		"say": "The kiln gurnards came for the warmth: they feel the ground before it blows"}}
 const THINK := 0.12
@@ -100,7 +104,28 @@ func risk(q: Vector2) -> float:
 			k += _grave(w, q)
 		"wound":
 			k += _wound(w, q)
+		"chain":
+			k += _chain(w, q)
 	return k
+
+func _chain(w, q: Vector2) -> float:
+	var k := 0.0
+	if w.move == "clap":                            # on the line between its two ends
+		k += clampf((absf((q - (w.o.c as Vector2)).dot(Vector2.from_angle(float(w.o.fold_a)).orthogonal())) - 50.0) / 90.0, 0.0, 2.0)
+	if w.move == "squeeze" and w.told.has("c"):
+		k += clampf((q.distance_to(w.told.c) - 110.0) / 120.0, 0.0, 2.0)
+	for b in w.far:
+		if w.lash_near(int(b), q) < 90.0:
+			k += 1.0
+	for s in w.drops:
+		if float(s.t) > -0.3:
+			k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.8, 24.0) * 0.6
+	for s in w.mines:
+		k += _round(q, s.p, 90.0)
+	if w.move == "draw":
+		k += _round(q, Vector2(w.hq.x, w.hq.y), 220.0)
+	k += clampf((Body.sting(8, 1.0, 1.1) + 40.0 - float(w.near(q)[2])) / 90.0, 0.0, 1.0)
+	return k if w.inside_ring(q) else k + 3.0
 
 func _wound(w, q: Vector2) -> float:
 	var hub: Vector2 = w.hub()

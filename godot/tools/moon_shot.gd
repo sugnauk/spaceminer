@@ -13,7 +13,8 @@ extends SceneTree
 ## nautilus; there "fall@0.6" is you so far (0..1) on the way in, "inside:0.45:0.5@1" in
 ## its shell (turns in, how far across), "inside:heart@4" before its heart. sun: the Sun moth,
 ## "fall" as for the nautilus. grave: the Ship eater, wound: the Moon drinker
-## (flood@s: its dome runs over), the same. Run under xvfb-run.
+## (flood@s: its dome runs over), the same. chain: the Chain ("calm@s" as it lets
+## you go), and with outside it as you meet it in open space, "outside@s". Run under xvfb-run.
 
 var g
 var frame := 0
@@ -42,7 +43,7 @@ func _initialize():
 			plain = true
 		elif q == "follow":
 			follow = true
-		elif q in ["nebula", "moon", "ring", "storm", "hole", "sun", "grave", "wound"]:
+		elif q in ["nebula", "moon", "ring", "storm", "hole", "sun", "grave", "wound", "chain"]:
 			beast = q
 		else:
 			jobs.append(q)
@@ -69,6 +70,12 @@ func _process(_dt: float) -> bool:
 		if jobs[0].begins_with("after"):
 			g.dhunts.st().husk = {"wi": int(g.S.current), "p": Vector2(-2600, 2200), "beast": beast}
 			g.S.player = Vector2(-2380, 2340)
+			return false
+		if beast == "chain" and jobs[0].begins_with("outside"):
+			g.drifter.st().met = true
+			g.drifter.come("%d:shot" % int(g.S.current), Vector2(-2600, 2200))
+			g.drifter.run = 0.2
+			g.S.player = Vector2(-2500, 2330)
 			return false
 		if "outside" in jobs:
 			g.dhunts.st().open = g.dhunts.make(1, beast)
@@ -147,7 +154,7 @@ func _begin(q: String):
 	snap = 12
 	more = Array(q.get_slice("@", 1).split("+")).map(func(x): return float(x)).slice(1) if q.contains("@") else []
 	if what in ["outside", "after"]:
-		cur = [what, 2.0 if what == "outside" else sec]
+		cur = [what, 2.0 if what == "outside" and beast != "chain" else sec]
 		return
 	if what.begins_with("place"):
 		var at := Vector2(float(q.get_slice(":", 1).get_slice("x", 0)), float(q.get_slice(":", 1).get_slice("x", 1)))
@@ -200,8 +207,16 @@ func _begin(q: String):
 		g.deep.auto = true
 		cur = [what, 1.6]
 		return
-	if beast in ["ring", "hole", "sun", "grave", "wound"] and what == "dying":
+	if beast in ["ring", "hole", "sun", "grave", "wound", "chain"] and what in ["dying", "calm"]:
 		w.stage = "fight"
+		if beast == "chain":
+			w.begin()
+			g.S.player = g.deep.AT + Vector2(60, 160)
+			if what == "calm":
+				w._soothe()
+				cur = [what, sec]
+				return
+			w.pools = w.pools.map(func(_k): return 0.0)
 		if beast == "sun":
 			w.begin()
 			w.glare = 0.0
@@ -230,7 +245,7 @@ func _begin(q: String):
 		cur = [what, sec]
 		return
 	if w.stage == "tunnel":
-		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(-160, 190) if beast == "storm" else Vector2(0, 520) if beast == "hole" else Vector2(60, 300) if beast in ["sun", "grave", "wound"] else Vector2(-380, 200))
+		g.S.player = g.deep.AT + (Vector2(-330, 250) if beast == "moon" else Vector2(60, 120) if beast == "ring" else Vector2(-160, 190) if beast == "storm" else Vector2(0, 520) if beast == "hole" else Vector2(60, 300) if beast in ["sun", "grave", "wound"] else Vector2(120, 90) if beast == "chain" else Vector2(-380, 200))
 		w.size_up(2)
 		w.begin()
 		g.zoom_target = 0.8
@@ -252,6 +267,9 @@ func _begin(q: String):
 			for c in range(w.p * 2):
 				w.wound(c, 1.0e6)
 			w.goals.owed = false
+		elif beast == "chain":
+			for c in range(w.p * 2):
+				w.pools[c] = 0.0
 		elif beast == "wound":
 			for c in range(w.p * 2):
 				w.pools[c] = 0.0
@@ -283,6 +301,15 @@ func _begin(q: String):
 			for i in range(w.arms.size()):
 				w.arms[i].tip = w.q + w.REST[i]
 			g.S.player = g.deep.AT + Vector2(60, 330)
+		elif beast == "chain":
+			w.turn = 0.0
+			w.o.a0 = 2.35
+			for k in w.to:
+				w.o[k] = w.to[k]
+			w._rest()
+			w.hq = w.h_to
+			w._lay(1.0)
+			g.S.player = g.deep.AT + Vector2(120, 90)
 		elif beast == "wound":
 			w.fill = 1.0 if what == "flood" else [0.45, 0.6, 0.7][w.p]
 			g.S.player = g.deep.AT + Vector2(120, 360)
@@ -293,6 +320,6 @@ func _begin(q: String):
 			else:
 				w.body.lay(range(30).map(func(i): return Vector3(1500.0 + i * 90.0, 900.0, -100)))
 		w.start(what, 1.0)
-		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["rest"] if beast == "storm" else ["fill"] if beast == "hole" else ["bask"] if beast == "sun" else ["gulp"] if beast == "grave" else ["drink"] if beast == "wound" else ["flop"]
+		w.seq = ["bite"] if beast == "moon" else ["flat"] if beast == "ring" else ["rest"] if beast == "storm" else ["fill"] if beast == "hole" else ["bask"] if beast == "sun" else ["gulp"] if beast == "grave" else ["drink"] if beast == "wound" else ["draw"] if beast == "chain" else ["flop"]
 		w.si = 0
 	cur = [what, sec]

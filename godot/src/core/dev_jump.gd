@@ -241,6 +241,11 @@ func _wild(kind: String, tier: int, kit: String) -> bool:
 
 ## Beside the way in to where it lives.
 func _deep(key: String, tier: int) -> bool:
+	if key == "chain":                 # no hunt: it is met in open space
+		_stand(Vector2(2600, 300))
+		g.drifter.st().gone = ""
+		g.drifter.come("%d:dev" % int(g.S.current), Vector2(2600, -300))
+		return true
 	for o in g.S.contracts.active.duplicate():
 		if g.dhunts.mine(o) or g.S.contracts.active.size() >= g.jobs.MAX_ACTIVE:
 			g.economy.abandon(int(o.id))

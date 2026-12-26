@@ -14,6 +14,7 @@ extends SceneTree
 ## eater poses (the Ship eater): hang, lean, beat, full, broken, parts;
 ## field and wrecks are what art/voxel/pipeline/grave_outside.py makes its pictures of
 ## drinker poses (the Moon drinker): sit, full, low, shut, whirl, broken, empty, parts
+## chain poses (the Chain): ring, lit, broken, parts
 ## levi poses (the Nebula leviathan): swim, roar, breach, broken, turn, parts, heart
 ## stilt poses: stand, walk, spear, stuck, sleep, grab, held, crawl, crash, broken,
 ## parts, props
@@ -30,6 +31,7 @@ const Moon = preload("res://src/galaxy/deep/moon_body.gd")
 const Moth = preload("res://src/galaxy/deep/moth_body.gd")
 const Eater = preload("res://src/galaxy/deep/eater_body.gd")
 const Drinker = preload("res://src/galaxy/deep/drinker_body.gd")
+const Chain = preload("res://src/galaxy/deep/chain_body.gd")
 const Levi = preload("res://src/galaxy/deep/levi_body.gd")
 const Eel = preload("res://src/galaxy/deep/eel_body.gd")
 const Crab = preload("res://src/planets/giants/crab_body.gd")
@@ -64,7 +66,7 @@ func _initialize():
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.add_child(vp)
 	var bg := ColorRect.new()
-	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#2a2748") if kind == "levi" else Color("#5a2415") if kind == "moth" else Color("#101c2e") if kind == "eater" else Color("#3a3d48") if kind == "drinker" else Color("#22385a") if kind == "eel" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
+	bg.color = Color("#b79b69") if kind == "worm" else Color("#9fb8ca") if kind == "krak" else Color("#10162a") if kind == "moon" else Color("#2a2748") if kind == "levi" else Color("#5a2415") if kind == "moth" else Color("#101c2e") if kind == "eater" else Color("#3a3d48") if kind == "drinker" else Color("#120c26") if kind == "chain" else Color("#22385a") if kind == "eel" else Color("#6d6862") if kind == "ray" else Color("#4b7038") if kind == "stilt" else Color("#6b6360") if kind == "crab" else Color("#8f8040")
 	bg.size = Vector2(20000, 20000)
 	bg.position = Vector2(-10000, -10000)
 	var w := Node2D.new()
@@ -78,7 +80,7 @@ func _initialize():
 	w.add_child(layer)
 	var dir := ProjectSettings.globalize_path("res://assets/voxel/")
 	for f in DirAccess.get_files_at(dir):
-		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_dp_levi_" if kind == "levi" else "vx_dp_eel_" if kind == "eel" else "vx_dp_moth_" if kind == "moth" else "vx_dp_eater_" if kind == "eater" else "vx_dp_drinker_" if kind == "drinker" else "vx_gb_" + kind) or kind == "eater" and (f.begins_with("vx_ww_") or f == "vx_ship_halberd.png") or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
+		if f.ends_with(".png") and (f.begins_with("vx_dp_worm_" if kind == "moon" else "vx_dp_levi_" if kind == "levi" else "vx_dp_eel_" if kind == "eel" else "vx_dp_moth_" if kind == "moth" else "vx_dp_eater_" if kind == "eater" else "vx_dp_drinker_" if kind == "drinker" else "vx_dp_chain_" if kind == "chain" else "vx_gb_" + kind) or kind == "eater" and (f.begins_with("vx_ww_") or f == "vx_ship_halberd.png") or f.begins_with("vx_fx_bolt_") or f in ["vx_fl_acacia.png", "vx_ter_tree_0.png", "vx_chr_legs_marine_idle.png", "vx_chr_torso_marine.png", "vx_chr_helmet_marine.png"]):
 			layer.adopt(f.get_basename(), ImageTexture.create_from_image(Image.load_from_file(dir + f)))
 	layer.material.set_shader_parameter("palette", ImageTexture.create_from_image(Image.load_from_file(dir + "palette.png")))
 	layer.set_tint(57, Color("#3b4049"))
@@ -201,6 +203,30 @@ func _eater(v, o: Vector2, pose: String):
 		var w := {"m": ["vx_ww_war_bow", "vx_ww_haul_mid", "vx_ww_war_stern_p0", "vx_ww_war_mid_p0"][i % 4], "s": 0.95, "r": 74.0, "turn": i * 1.3, "roll": i * 2.0}
 		q.arms.append({"line": Eater.arm(q, i, Vector3(o.x, o.y - 60, 0) + tips[i]), "dead": pose == "broken" and i % 2 == 0, "hulk": w if i < 4 else {}, "gild": 0.6 if i < 2 and not full and not field else 0.0})
 	Eater.draw(v, q)
+
+func _chain(v, o: Vector2, pose: String):
+	if pose == "parts":
+		var list := ["bell", "gut", "gut_hot", "gut_x", "sting_0", "sting_1", "sting_x", "tuft_0", "tuft_1", "pearl", "head_f", "head_b", "heart", "heart_x", "collar", "rag_0"]
+		for i in range(list.size()):
+			v.glass = list[i] in ["bell", "head_f", "head_b"]
+			v.put_limb("vx_dp_chain_" + list[i], Vector3(o.x - cell.x * 0.42 + (i % 4 + 0.5) * cell.x * 0.21, o.y - cell.y * 0.4 + (i / 4) * cell.y * 0.27, 0), Basis(), Vector3.ZERO, 0.6)
+			v.glass = false
+		return
+	var line := Chain.lie({"c": o + Vector2(20, -20), "rx": 860.0, "ry": 900.0, "a0": 2.05, "way": -1.0, "gap": 0.95, "curl": 1500.0, "t": 1.0})
+	var h := {"p": Vector3(o.x - 300, o.y + 560, 60), "face": Vector3(0.80, -0.50, 0.25).normalized(), "open": 0.6}
+	Chain.lead(line, h.p, h.face, 1.0)
+	var q := {"line": line, "way": -1.0, "t": 1.0, "reach": 1.25, "head": h, "bright": {}, "glow": {}}
+	for i in range(0, Chain.BELLS, 4):
+		q.bright[i] = true
+	if pose == "lit":
+		q.gild = {8: 0.6, 24: 0.6}
+	if pose == "broken":
+		q.dead = {7: true, 8: true, 9: true}
+	v.add_light(Vector2(h.p.x, h.p.y) + Vector2(120, -90), 90.0, 420.0, Chain.PINK, 1.0)
+	for i in range(3, 40, 4):
+		var b := Chain.bell(line, i, -1.0, 1.0)
+		v.add_light(Vector2(b.x, b.y), 60.0, 330.0, Chain.VIOLET, 0.7)
+	Chain.draw(v, q)
 
 func _drinker(v, o: Vector2, pose: String):
 	if pose == "parts":
@@ -490,6 +516,8 @@ func _sheet(v):
 			_eater(v, o, poses[i])
 		elif kind == "drinker":
 			_drinker(v, o, poses[i])
+		elif kind == "chain":
+			_chain(v, o, poses[i])
 		elif kind == "moth":
 			_moth(v, o, poses[i].get_slice(":", 0), float(poses[i].get_slice(":", 1)) if poses[i].contains(":") else 90.0)
 		elif kind == "levi":

@@ -191,6 +191,11 @@ func _draw_inner():
 			var fk := 1.7 if f.big else 1.0
 			ci.draw_circle(fq, 1.8 * fk, f.col, true, -1.0, true)
 			ci.draw_colored_polygon(PackedVector2Array([fq + Vector2(-1.2, 0) * fk, fq + Vector2(-4.2, -2.2) * fk, fq + Vector2(-4.2, 2.2) * fk]), f.col)
+	# the Chain, once you have met it (flight/drifter.gd): a ring
+	for p in g.drifter.marks(wi):
+		var dq := to_map(p)
+		if inside(dq):
+			ci.draw_arc(dq, 3.2, 0.6, TAU, 14, g.drifter.COL, 1.4, true)
 	# active jobs (every board): diamonds, edge pips when off the map; the
 	# tracked one is bigger, pulses and has a line from you (mission_marks.gd)
 	var MM = preload("res://src/ui/mission_marks.gd")

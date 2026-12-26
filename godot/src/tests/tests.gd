@@ -69,6 +69,7 @@ func fresh():
 	g.life.rng.seed = 90210       # the animals of space: who goes where, what a body gives
 	g.life.clear()
 	g.flutter.clear()
+	g.drifter.clear()
 	g.bhunts.rng.seed = 2929      # the big hunt: who turns up in the wild, what Hedda says
 	g.runs.rng.seed = 7273        # linked runs: their contacts, places and guards
 	g.smuggling.rng.seed = 6565   # bribes and contact runs
