@@ -65,6 +65,35 @@ def pack():
     return m
 
 
+def coil():
+    """One of the two coils that take the heat out of his pack: they stand up out of it."""
+    m = Model(9, 9, 17)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y)
+    m.fill((r < 1.5) & (Z < 13.4), K)
+    for z in (1.6, 4.0, 6.4, 8.8, 11.2):                                         # windings, with air between
+        m.fill((r < 3.0) & (np.abs(Z - z) < 0.8), G)
+        m.fill((r < 3.0) & (r > 2.0) & (np.abs(Z - z) < 0.35), D)
+    m.fill((r < 2.4) & (Z > 12.6) & (Z < 14.6), W)
+    m.fill((r < 1.2) & (Z > 14.2) & (Z < 15.6), D)
+    m.soft = False
+    return m
+
+
+def coil_x():
+    """... and what is left of one."""
+    m = Model(9, 9, 10)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Y)
+    m.fill((r < 1.5) & (Z < 4.6 + 0.8 * X), K)
+    m.fill((r < 3.0) & (np.abs(Z - 1.6) < 0.8), "soot")
+    m.fill((r < 3.0) & (np.abs(Z - 4.0) < 0.8) & (X > -0.6), "soot")
+    m.bar((0, 0, 3), (2.4, 1.0, 7.6), 0.6, G)
+    m.dot(2.4, 1.0, 7.8, C, 0.6)
+    m.soft = False
+    return m
+
+
 def fin():
     """The left cover, hinged at y = 4: shut it lies over y 0..4 of the cells."""
     m = Model(8, 7, 19)
@@ -310,7 +339,7 @@ def gate():
     return m
 
 
-PARTS = {"pack": pack, "fin": fin, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin,
+PARTS = {"pack": pack, "coil": coil, "coil_x": coil_x, "fin": fin, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin,
          "foot": foot, "crate_x": crate_x, "toll": toll, "gate": gate}
 for _k in range(2):
     PARTS["torso_%d" % _k] = lambda k=_k: torso(k)

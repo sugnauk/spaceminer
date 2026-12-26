@@ -43,6 +43,7 @@ var departures                  # ships that left the hangar you were in (flight
 var reactions                   # what they do about you and each other (flight/reactions.gd)
 var dockside                    # ships that come and go at a station's docks, tugs, fuel boats (flight/dockside.gd)
 
+const Loads := preload("res://src/careers/ship_loads.gd")
 const Energy = preload("res://src/art/energy.gd")
 const Blasts = preload("res://src/art/blasts.gd")
 const Thrusters := preload("res://src/art/thrusters.gd")
@@ -390,14 +391,7 @@ func make(role: String, st: Dictionary, own := "") -> Dictionary:
 	# mining teams, police patrols and bandit runs fly in pairs
 	var wing_pool: String = {"miner": "miner_wing", "police": "police", "bandit": "bandit_wing", "patrol": "patrol", "salvager": "salvager_wing"}.get(role, "")
 	if wing_pool != "":
-		var wm := pick_model(wing_pool, str(st.cul), false)
-		var w := {"id": next_id, "role": role, "home": int(st.wi), "model": wm, "sc": scale_of(wm), "fac": a.fac,
-			"call": "%s-%03d" % [MAKERS[next_id % MAKERS.size()], 100 + (next_id * 37) % 900], "cargo": {}, "value": 0,
-			"lead": int(a.id), "off": Vector2(-46.0, 30.0), "leg": {"k": "dock", "wi": int(st.wi)}, "task": "Wingman"}
-		next_id += 1
-		agents.append(w)
-		by_id[int(w.id)] = w
-		a.wings.append(int(w.id))
+		_wingman(a, role, pick_model(wing_pool, str(st.cul), false), Vector2(-46.0, 30.0))
 	return a
 
 func faction_for(role: String, cul: String) -> String:
@@ -477,12 +471,71 @@ func plan(a: Dictionary):
 			else:
 				legs = trip(a, home, pick_dest(a, home, true), "contraband")
 		_:
+			var convoy := _wants_convoy(a)
 			var fr := claim_freight(a, home)
 			if not fr.is_empty():
 				legs = trip(a, home, int(fr.wi), "freight", fr.lot)
 			else:
 				legs = trip(a, home, pick_dest(a, home, false), "passengers" if str(a.role) == "courier" else "goods")
+			if convoy and int(a.dest) >= 0 and not (a.items as Dictionary).is_empty():
+				form_convoy(a)
 	a.plan = legs
+
+## Convoys you come across: now and then a hauler from a lawful main station
+## leaves with a second hauler and a police escort, more often where you are.
+## They fly as its wingmen, each hauler with its own load, and go home with it.
+## merc.raid() turns the lot into combat ships: beat the guards, take what you
+## can. One at a time in a system.
+const CONVOY_ODDS := 0.08
+const CONVOY_ODDS_HERE := 0.3
+const CONVOY_OFF := [Vector2(-105, 0), Vector2(-20, 62), Vector2(-80, -62)]
+
+func _wants_convoy(a: Dictionary) -> bool:
+	disband(a)
+	if _building or str(a.role) != "hauler" or a.has("ev"):
+		return false
+	var st: Dictionary = st_by_wi.get(int(a.home), {})
+	if st.is_empty() or not bool(st.main) or not g.universe.lawful(int(st.si)):
+		return false
+	for x in agents:
+		if x.get("convoy", false) and int(x.home) == int(a.home):
+			return false
+	return rng.randf() < (CONVOY_ODDS_HERE if int(a.home) == int(g.S.current) else CONVOY_ODDS)
+
+func form_convoy(a: Dictionary):
+	var st: Dictionary = st_by_wi[int(a.home)]
+	a.convoy = true
+	a.task = "Convoy: " + str(a.task).to_lower().left(1) + str(a.task).substr(1)
+	for i in range(CONVOY_OFF.size()):
+		var role := "hauler" if i == 0 else "police"
+		var wm := pick_model(role, str(st.cul), false)
+		var off: Vector2 = CONVOY_OFF[i]
+		if float(a.sc) > 1.0:
+			off *= 1.6
+		var w := _wingman(a, role, wm, off)
+		w.fac = faction_for(role, str(st.cul))
+		if i == 0:
+			w.items = Loads.roll(rng, "M", ["trade", "yard", "mine"][rng.randi() % 3])
+
+## The escort goes its own way once the hauler is home.
+func disband(a: Dictionary):
+	if not a.get("convoy", false):
+		return
+	for wid in a.wings:
+		agents.erase(by_id.get(int(wid), {}))
+		by_id.erase(int(wid))
+	a.wings = []
+	a.erase("convoy")
+
+func _wingman(a: Dictionary, role: String, model: String, off: Vector2) -> Dictionary:
+	var w := {"id": next_id, "role": role, "home": int(a.home), "model": model, "sc": scale_of(model), "fac": a.fac,
+		"call": "%s-%03d" % [MAKERS[next_id % MAKERS.size()], 100 + (next_id * 37) % 900], "cargo": {}, "value": 0,
+		"lead": int(a.id), "off": off, "leg": {"k": "dock", "wi": int(a.home)}, "task": "Wingman"}
+	next_id += 1
+	agents.append(w)
+	by_id[int(w.id)] = w
+	a.wings.append(int(w.id))
+	return w
 
 ## Task 8.3: a lot in transit out of a hauler's system (to system `to` when
 ## given), with the station it goes to: {lot, wi}, or {} when none.
@@ -663,15 +716,13 @@ func load_cargo(a: Dictionary, what: String, from_wi := -1, lot := {}):
 		a.value = int(a.cargo.Passengers) * 220
 		return
 	if what == "contraband":
-		var ck: Array = ["starsalt", "driftmoss", "burnrush", "cindrite"]
-		var k: String = ck[rng.randi() % ck.size()]
-		var n := rng.randi_range(4, 20)
-		var nm := k.capitalize()
-		if g.get("contraband") != null:
-			nm = str(g.contraband.GOODS.get(k, {}).get("name", nm))
-		a.cargo[nm] = n
-		a.items["illicit:" + k] = n
-		a.value = rng.randi_range(6000, 24000)
+		var run: Dictionary = Loads.drugs(rng)
+		a.value = 0
+		for k in run:
+			var info: Dictionary = g.contraband.GOODS[k]
+			a.cargo[str(info.name)] = int(run[k])
+			a.items["illicit:" + str(k)] = int(run[k])
+			a.value += int(int(run[k]) * float(info.price))
 		return
 	# task 8.3: market goods move only as real lots (above); a hauler with
 	# no lot, like a mining team, carries ore, which is not a commodity
@@ -1064,13 +1115,25 @@ func ambush(a: Dictionary, wi: int, job := -1) -> Dictionary:
 		var ww := where(wa) if not wa.is_empty() else [null, 0.0]
 		if ww[0] == null:
 			continue
-		var e: Dictionary = _raided(wi, bandit, "fighter", ww[0])
+		var hauls: bool = not (wa.get("items", {}) as Dictionary).is_empty()
+		var guard: bool = a.get("convoy", false) and not hauls
+		var e: Dictionary = _raided(wi, bandit, "corvette" if hauls else ("gunship" if guard else "fighter"), ww[0])
 		e.a = float(ww[1])
 		e.model = str(wa.model)
 		e.sc = float(wa.sc)
-		e.escort_of = int(o.id)
 		e.home = ww[0]
 		e.call = str(wa.call)
+		if hauls:                  # a second prize: crack it like the first
+			e.items = (wa.items as Dictionary).duplicate()
+			e.trader = true
+			e.interdicted = true
+			e.pirated = true
+			e.tid = -1
+			continue
+		e.escort_of = int(o.id)
+		if guard:
+			e.police = true
+			e.aggro = true
 		if bandit:
 			e.outlaw = true
 			e.aggro = true

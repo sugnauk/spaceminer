@@ -5,7 +5,9 @@ the back: the clans' rust on his right, the Concord's white on his left. He
 turns whichever side suits. Turncoat is a saw gun as long as his arm, with the
 blade still in it.
 
-    torso_0..2    both coats, the white one torn off, neither
+    torso_0..3    both coats (how you find him), the red one, neither, the blue one
+    arm_red, arm_blue, pad_red, pad_blue   the sleeves and shoulders of each
+    motor, plates what drives Turncoat's blade, and what a coat covers
     hips, head, pad_r, pad_l, pad, arm, fore, fist, thigh, shin, foot
     tail_r, tail_l, tail_r_end, tail_l_end   the skirts of the two coats
     gun_0..1      Turncoat, blade in and blade gone
@@ -19,6 +21,7 @@ from boss_kit import Model, V, arc, cloth, limb, main, noise3, np, rr, rub, spec
 
 RU, RU2, WH, BL, PL, PL2, HO, EY, SA = "rm_rust", "rm_rust2", "rm_white", "rm_blue", "rm_plate", "rm_plate2", "rm_horn", "rm_eye", "rm_saw"
 DK = "gunmetal2"
+CR, CR2 = "war_red", "war_red2"                                                    # the coat he charges in
 
 
 def torso(k):
@@ -41,20 +44,20 @@ def torso(k):
     m.ellipsoid((5.4, 0, 9.2), (1.2, 2.2, 2.2), PL2)                                   # a ring through the plate, as a bull has
     r = np.hypot(Y, Z - 7.6)
     m.fill((np.abs(r - 1.7) < 0.45) & (np.abs(X - 6.6) < 0.6), SA)
-    sides = ((1, RU, RU2),) if k == 1 else (((1, RU, RU2), (-1, WH, BL)) if k == 0 else ())
+    sides = (((1, CR, CR2), (-1, BL, "vk_navy")), ((1, CR, CR2), (-1, CR, CR2)), (), ((1, BL, "vk_navy"), (-1, BL, "vk_navy")))[k]       # both, red, none, blue
     for s, c, c2 in sides:                                                          # half a coat each, open down the front
-        on = (Y * s > 0) & (q > 1.15) & (q < 1.75) & (Z < 15) & ((X < 1.6) | (a > 3.2 + 0.18 * (14 - Z) * 0))
+        on = (Y * s > 0) & (q > 1.15) & (q < 1.75) & (Z < 15) & ((X < 1.6) | (a > (0.5 if k == 1 else 3.2)))              # the red one is buttoned
         m.fill(on, c)
         m.fill(on & (X > 0) & (a < 4.2), c2)
         m.fill(on & (Z < 0.9), c2)
         m.fill((Y * s > 1.4) & (q < 2.0) & (np.abs(Z - 14.0) < 1.3) & (X < 3.4), c2)          # a collar turned up
-        if s > 0:
-            speck(m, RU, RU2, 5, 0.62, 4)
+        if c == CR:
+            speck(m, CR, CR2, 5, 0.70, 4)
             for z in (3.4, 7.4, 11.4):
-                m.fill(on & (np.abs(Z - z) < 0.35) & (X < 0), RU2)
+                m.fill(on & (np.abs(Z - z) < 0.35) & (X < 0), CR2)
         else:
-            m.fill(on & (np.abs(Z - 6.4) < 0.7), BL)
-            m.fill(on & (np.abs(Z - 4.8) < 0.3), BL)
+            m.fill(on & (np.abs(Z - 6.4) < 0.7), WH)
+            m.fill(on & (np.abs(Z - 4.8) < 0.3), WH)
     if k == 0:
         m.fill((a < 0.5) & (X < -3) & (q > 1.1) & (q < 1.95) & (np.floor(Z * 0.9) % 2 == 0), SA)    # stitched up the back
     if k == 2:
@@ -121,6 +124,27 @@ def arm():
     return m
 
 
+def sleeve(c, c2):
+    """His arm in the coat he has on, with its cuff."""
+    m, x, Y, z, q = limb(7.8, 10, [(0, 3.2, 3.2), (0.5, 3.4, 3.4), (1, 3.1, 3.1)], c, c)
+    m.fill((q < 1.2) & (x > 7.0), c2)
+    return speck(m, CR, CR2, 7, 0.70, 4) if c == CR else m
+
+
+def cape(c, c2):
+    """... and the shoulder of it, over the plate."""
+    m = Model(16, 14, 13)
+    X, Y, Z = m._grid()
+    q = (X / 5.8) ** 2 + ((Y - 0.9) / 5.0) ** 2
+    top = 9.4 - 0.13 * (Y + 1) ** 2 - 0.05 * X ** 2
+    on = (q < 1) & (Z < top) & (Z > top - 2.0)
+    m.fill(on, c)
+    m.fill(on & (q > 0.90), c2)
+    for x in (-2.4, 0.2, 2.8):
+        m.bar((x, 1.2, 8.0), (x, 2.2, 11.8), 1.0, HO, 0.2)
+    return speck(m, CR, CR2, 8, 0.70, 4) if c == CR else m
+
+
 def fore():
     m, x, Y, z, q = limb(8.6, 10, [(0, 2.4, 2.4), (0.45, 3.2, 3.2), (1, 2.4, 2.4)], PL, PL2)
     for a in (1.2, 4.2, 7.4):
@@ -166,12 +190,43 @@ def foot():
 
 
 def tail(c, c2, end=False):
-    m = cloth(7.4, 7.0 if not end else 7.8, 7.8 if not end else 7.0, c, c2, None if c == RU else BL, 0.0 if not end else (4.4 if c == RU else 1.4), 8, 1.5)
-    if c == RU:
-        speck(m, RU, RU2, 9, 0.60, 4)
+    m = cloth(7.4, 7.0 if not end else 7.8, 7.8 if not end else 7.0, c, c2, None if c == CR else WH, 0.0 if not end else (4.4 if c == CR else 1.4), 8, 1.5)
+    if c == CR:
+        speck(m, CR, CR2, 9, 0.70, 4)
     elif end:
         X, Y, Z = m._grid()
-        m.fill((m.g > 0) & (np.abs(X - 0.4) < 0.7), BL)
+        m.fill((m.g > 0) & (np.abs(X - 0.4) < 0.7), WH)
+    return m
+
+
+def motor():
+    """What turns Turncoat's blade: a drum with fins, over the grip."""
+    m = Model(15, 13, 12)
+    X, Y, Z = m._grid()
+    r = np.hypot(X, Z - 5.4)
+    m.fill((r < 4.0) & (np.abs(Y) < 4.4), PL2)
+    m.fill((r < 5.0) & (np.abs(Y) < 4.0) & (np.floor((Y + 9) / 1.0) % 2 == 0), SA)      # cooling fins
+    m.fill((r < 2.2) & (np.abs(Y) < 5.0), DK)
+    m.bar((-3.4, 0, 8.4), (-6.0, 0, 10.6), 0.9, DK)
+    m.soft = False
+    return m
+
+
+def plates():
+    """The two plates over his chest, that a coat hides."""
+    m = Model(20, 20, 16)
+    X, Y, Z = m._grid()
+    a = np.abs(Y)
+    wide = np.interp(Z, (0, 3, 8, 12, 15), (5.2, 5.0, 6.8, 7.8, 4.4))
+    deep = np.interp(Z, (0, 3, 8, 12, 15), (4.2, 4.2, 5.2, 5.2, 3.2))
+    q = (a / wide) ** 2.5 + (np.abs(X) / deep) ** 2.5
+    on = (q > 1.2) & (q < 2.0) & (X > 0.8) & (Z > 4.2 + a * 0.35) & (Z < 14.4 - a * 0.10) & (a > 0.5) & (a < 4.8)
+    m.fill(on, SA)
+    m.fill(on & (q < 1.4), PL2)
+    m.fill(on & (np.abs(Z - 9.6 - a * 0.15) < 0.35), DK)
+    for s in (-1, 1):
+        for y, z in ((1.6, 12.6), (5.0, 12.4), (2.0, 6.4), (5.2, 7.6)):
+            m.fill(on & (np.hypot(Y - y * s, Z - z) < 0.7), HO)
     return m
 
 
@@ -357,9 +412,10 @@ def gate():
 
 
 PARTS = {"hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
-         "tail_r": lambda: tail(RU, RU2), "tail_l": lambda: tail(WH, BL), "tail_r_end": lambda: tail(RU, RU2, True), "tail_l_end": lambda: tail(WH, BL, True),
-         "saw": saw, "heap": heap, "heap_x": heap_x, "pole_r": lambda: pole(RU, RU2), "pole_l": lambda: pole(WH, BL), "seat": seat, "gate": gate}
-for _k in range(3):
+         "tail_r": lambda: tail(CR, CR2), "tail_l": lambda: tail(WH, BL), "tail_r_end": lambda: tail(CR, CR2, True), "tail_l_end": lambda: tail(WH, BL, True),
+         "arm_red": lambda: sleeve(CR, CR2), "arm_blue": lambda: sleeve(BL, "vk_navy"), "pad_red": lambda: cape(CR, CR2), "pad_blue": lambda: cape(BL, "vk_navy"),
+         "motor": motor, "plates": plates, "saw": saw, "heap": heap, "heap_x": heap_x, "pole_r": lambda: pole(RU, RU2), "pole_l": lambda: pole(WH, BL), "seat": seat, "gate": gate}
+for _k in range(4):
     PARTS["torso_%d" % _k] = lambda k=_k: torso(k)
 for _k in range(2):
     PARTS["gun_%d" % _k] = lambda k=_k: gun(not k)

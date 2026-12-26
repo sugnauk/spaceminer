@@ -785,7 +785,7 @@ func _think(dt: float):
 			"read":
 				want = true
 			"cargo":
-				want = str(ob.kind) == "rob" and room.near.cg.has("stash") and not room.near.cg.tagged and not bool(ob.done) and room.tag_room(room.near.cg) > 0
+				want = str(ob.kind) in ["rob", "store"] and room.near.cg.has("stash") and not room.near.cg.tagged and not bool(ob.done) and room.tag_room(room.near.cg) > 0
 			"use":
 				want = is_same(room.near.u, room.bot_use) and not bool(room.near.u.on)
 			"street":
@@ -803,7 +803,7 @@ func _think(dt: float):
 ## Moves that come down a line: out of it sideways.
 const STRAIGHT := ["charge", "blast", "roar", "stab", "leech", "rail", "snap", "dash", "rites", "bowl",
 	"point", "hush", "favours", "tip", "needles", "passes", "lance", "bank", "volley", "shards", "rise", "skewer", "horns", "fall",
-	"gore", "saw", "fan", "carom", "spray", "strafe", "whistle", "snare", "lurk", "bite", "guns", "broadside", "beam"]
+	"gore", "saw", "fan", "carom", "spray", "haul", "whistle", "snare", "lurk", "bite", "guns", "broadside", "beam"]
 
 ## A boss to learn (duel.gd): keep off a way, shoot when something shows, and
 ## roll through what is about to land. `sharp` is how often it reads a blow
