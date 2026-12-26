@@ -3994,6 +3994,8 @@ func air_mood() -> Dictionary:
 func light_mood() -> String:
 	if CrewSite.mood(self) != "":
 		return CrewSite.mood(self)
+	if theme() == "facility" and life is SiteLife and life.out():
+		return "deserted"        # somebody pulled the company's breaker (site_shift.gd)
 	if theme() == "derelict" and powered():
 		return "restored"        # the power's back: lamps lit (site_power.gd)
 	if DeadShip.applies(self):

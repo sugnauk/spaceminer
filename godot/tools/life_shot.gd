@@ -1,8 +1,10 @@
 extends SceneTree
-## Dev tool: what the crew of a cave hideout or a bunker are at
-## (src/stations/site_life.gd), several stills in one run. Run under xvfb-run:
+## Dev tool: what the crew of a cave hideout, a bunker, a deserted station or a
+## company's floors are at (src/stations/site_life.gd, site_shift.gd), several stills in one run. Run under xvfb-run:
 ##   godot --path godot --fixed-fps 60 -s res://tools/life_shot.gd -- out_dir <type> <seed> <late|supper|idle> <tier> spot [spot ...]
-## type: bounty, hostage (caves), raid (bunker). Spots: map, fire, cards, cots,
+## type: bounty, hostage (caves), raid (bunker), clear, rescue, escort (deserted
+## stations), core, vault, assassin, rob (companies). Spots: map, table, bed, sofa,
+## staff, hands (one of them with their hands up), fire, cards, cots,
 ## talk, mend, kennel, digging, dog, held, siren, lights (the breaker pulled, at
 ## the fire), beg. The panels are hidden (hud to keep them).
 var game: Node
@@ -37,6 +39,8 @@ func _process(_dt: float) -> bool:
 		g.settings[g.devmode.GOD] = true
 		var m: Dictionary = g.ground.make_offer(false)
 		m.merge({"type": a[1], "foe": g.ground.TYPES[a[1]].foes[0] if a[1] != "hostage" else "rust", "tier": int(a[4]), "seed": int(a[2]), "watch": a[3], "wi": int(g.S.current), "wild": -1}, true)
+		if a[1] == "rob":
+			m.theme = "facility"
 		for k in ["mtwist", "run", "named", "dil"]:
 			m.erase(k)
 		g.ground.st().active = m
@@ -93,6 +97,13 @@ func _stage(s, k: String):
 			_by(s, w.p, Vector2(30, 60))
 			w.mood = "beg"
 			l.on = true
+		"staff", "staff2", "staff3":
+			_by(s, l.workers[(int(k.right(1)) - 1 if k != "staff" else 0) % l.workers.size()].p)
+		"hands":
+			var w: Dictionary = l.workers[0]
+			_by(s, w.p, Vector2(30, 60))
+			w.mood = "beg"
+			w.kneel = true
 		"held":
 			_by(s, s.hostages[0].p)
 		"dog":
@@ -107,7 +118,7 @@ func _stage(s, k: String):
 		"lights":
 			l.douse(true)
 			l.breaker.wait = 60.0
-			_by(s, l.fire)
+			_by(s, l.fire if l.fire != Vector2.INF else l.breaker.p)
 		_:
 			var n: Array = l.nooks.filter(func(o): return str(o.k) == k)
 			if n.is_empty():

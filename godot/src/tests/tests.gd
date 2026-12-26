@@ -185,6 +185,7 @@ const GROUPS := {
 	"fields": "res://src/tests/tests_fields.gd",
 	"big": "res://src/tests/tests_big.gd",
 	"hideout": "res://src/tests/tests_hideout.gd",
+	"shift": "res://src/tests/tests_shift.gd",
 	"side": "res://src/tests/tests_side.gd",
 	"marks": "res://src/tests/tests_marks.gd",
 	"flagship": "res://src/tests/tests_flagship.gd",
