@@ -1895,7 +1895,7 @@ func die():
 	g.losses.tell("You died", "At %s." % at if at != "" else "", lost, [], [], bx if body_key() != "" else {})
 	g.audio.play("explode", Vector2.ZERO)
 	if g.get("scenes") != null:
-		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": "Gravelock" if where == "prison" else "You died"})
+		g.scenes.exit({"exit_label": "PRISON" if where == "prison" else "MED BAY", "exit_sub": str(g.law.house().name) if where == "prison" else "You died"})
 
 # ------------------------------------------------------------- enemies
 

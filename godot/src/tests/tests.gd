@@ -176,6 +176,7 @@ const GROUPS := {
 	"roofs": "res://src/tests/tests_roofs.gd",
 	"deep": "res://src/tests/tests_deep.gd",
 	"prison": "res://src/tests/tests_prison.gd",
+	"deadweight": "res://src/tests/tests_deadweight.gd",
 	"fields": "res://src/tests/tests_fields.gd",
 	"big": "res://src/tests/tests_big.gd",
 	"side": "res://src/tests/tests_side.gd",

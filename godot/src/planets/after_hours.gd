@@ -11,6 +11,8 @@ extends "res://src/planets/high_place.gd"
 ##           quicker hand on the lock
 ##   records  a Concord records office; the terminal your own file is on
 ##           (careers/records_job.gd, after breaking out of Gravelock)
+##   tally    a Clan counting house; the page of the debt book you are on
+##           (the same job, after breaking out of Deadweight)
 ##
 ## Three ways in, chosen down in the street (street_lift.gd, opts.way):
 ##
@@ -91,12 +93,28 @@ const PLANS := {
 			["The registry", "oct2", 42, 8, 13, 13, "metal", "prize", 1]],
 		"ways": [[29, 27, 3, 6], [17, 29, 7, 2], [17, 15, 4, 2], [39, 15, 5, 2], [10, 20, 2, 6], [28, 9, 2, 5], [47, 20, 2, 7], [36, 33, 8, 2]],
 		"open": ["The stacks", "The public counter"],
-		"service": [8, 28]}}
+		"service": [8, 28]},
+	"tally": {
+		"body": [3, 3, 53, 38], "cut": 7,
+		"rooms": [
+			["The weigh hall", "oct", 18, 13, 20, 15, "metal", "weighhall", 2],
+			["The tellers' counter", "cut", 21, 32, 16, 8, "parquet", "counter", 1],
+			["The ore store", "cut", 5, 25, 13, 12, "metal", "orestore", 1],
+			["The tally room", "bay", 5, 7, 12, 14, "parquet", "tallies", 1],
+			["The strongroom", "cut", 42, 27, 12, 10, "metal", "boxes", 1],
+			["The guard room", "cut", 23, 4, 10, 6, "carpet", "guard", 1],
+			["The book room", "oct2", 42, 8, 12, 14, "parquet", "prize", 1]],
+		"ways": [[27, 27, 3, 6], [17, 30, 6, 2], [16, 16, 4, 2], [37, 16, 6, 2], [10, 20, 2, 6], [27, 9, 2, 5], [47, 21, 2, 7], [36, 33, 8, 2]],
+		"open": ["The weigh hall", "The tellers' counter"],
+		"service": [7, 28]}}
 const OFFICE := ["works", "records"]          # plain walls and working light
-const WORDS := {"records": ["your file", "Deleting your file", "Delete your file", "Get to the terminal in %s"],
+const PAPERS := ["records", "tally"]          # what a law has on you: no new crime to be charged with
+const WORDS := {"tally": ["your page", "Burning your page", "Burn your page", "Get to the debt book in %s"],
+	"records": ["your file", "Deleting your file", "Delete your file", "Get to the terminal in %s"],
 	"home": ["the safe", "Cracking the safe", "Crack the safe", "Get to the safe in %s"], "works": ["the plans", "Copying the plans", "Copy the plans", "Get to the drawing table in %s"],
 	"bank": ["the vault", "Working the vault door", "Open the vault", "Get to the vault door in %s"]}
 const LINES := {
+	"tally": ["Up it goes. Nobody remembers a debt that isn't written down. Get out.", "One page less, and they'll blame the damp. Leave the chain on. Go."],
 	"records": ["That's it gone, and the copy, and the copy of the copy. Walk out like you never had a name.", "Nothing under your name but a parking fine. I left that in. Now leave."],
 	"home": ["That's the lot. Out you go, whichever way is quiet.", "The owner's collection, and nobody the wiser. Get out of there."],
 	"works": ["Got every sheet. A whole ship nobody's meant to see till spring.", "The plans are copied. Leave the lights as you found them."],
@@ -475,6 +493,24 @@ func _furnish(i: int, what: String):
 						put("vx_ch_servers" if k % 4 == 3 else "vx_sc_war_locker", i, q, Vector2(40, 14) if k % 4 == 3 else Vector2(24, 12), true, 2.0)
 				_lamp(Vector2(c.x + (row - 7.0) * 26.0, (r.position.y + row + 1.0) * T))
 			scatter("vx_at_tool_cart", i, 2, Vector2(26, 16))
+		"weighhall":
+			for s in [-1.0, 1.0]:
+				put("vx_dw_scale", i, c + Vector2(s * 104.0, -10), Vector2(84, 34), false, 4.0)
+				_lamp(back("vx_dw_tally", i, 0.5 + s * 0.2, Vector2(80, 10)))
+			scatter("vx_dw_cart_full", i, 2, Vector2(34, 22))
+			scatter("vx_int_bench", i, 2, Vector2(46, 16))
+		"orestore":
+			for u in [0.2, 0.6]:
+				_lamp(back("vx_int_crates", i, u, Vector2(28, 18)))
+			scatter("vx_dw_cart_full", i, 3, Vector2(34, 22))
+			scatter("vx_dw_cart", i, 1, Vector2(34, 22))
+			_chest(i)
+		"tallies":
+			for u in [0.3, 0.75]:
+				_lamp(back("vx_dw_tally", i, u, Vector2(80, 10)))
+			scatter("vx_dw_table", i, 2, Vector2(64, 36))
+			scatter("vx_dw_stove", i, 1, Vector2(26, 22), true)
+			_chest(i)
 		"counter":
 			for s in [-1.0, 1.0]:
 				put("vx_ch_desk", i, c + Vector2(s * 84.0, -30), Vector2(58, 22), false, 4.0)
@@ -503,7 +539,7 @@ func _furnish(i: int, what: String):
 	lamps.append(c)
 
 func _prize(i: int):
-	var home := not sv() in OFFICE
+	var home := not sv() in OFFICE and sv() != "tally"
 	var sz := Vector2(68, 34)
 	if home:
 		sz = Vector2(34, 16) if sv() == "home" else Vector2(58, 26)
@@ -514,6 +550,13 @@ func _prize(i: int):
 		scatter("vx_at_console", i, 1, Vector2(44, 18))
 		scatter("vx_at_plant", i, 1, Vector2(18, 14))
 		covers.erase(keep)
+	elif sv() == "tally":
+		sz = Vector2(62, 20)
+		prize_p = room_centre(i) + Vector2(0, 4)
+		solids.append(Rect2(prize_p - sz * 0.5, sz))
+		for u in [0.2, 0.7]:
+			_lamp(back("vx_at_bookshelf", i, u, Vector2(49, 12)))
+		scatter("vx_sc_war_locker", i, 1, Vector2(24, 12), true)
 	elif sv() == "records":
 		sz = Vector2(52, 20)
 		prize_p = room_centre(i) + Vector2(0, 4)
@@ -668,7 +711,7 @@ func _finish(q: Dictionary):
 	objective.taken = true
 	sparks.append({"p": q.p, "t": 0.6, "col": Color(1.0, 0.85, 0.4)})
 	g.audio.play("discover", Vector2.ZERO, -4.0)
-	if sv() != "records":
+	if not sv() in PAPERS:
 		g.ground.crime(mission)        # there is nobody left on file to charge
 	var l: Array = LINES[sv()]
 	if mission.has("words"):
@@ -773,6 +816,9 @@ func draw_room(v):
 		v.put("vx_rf_safe_open" if got else "vx_rf_safe", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 6.0)
 	elif sv() == "bank":
 		v.put("vx_rf_vault_open" if got else "vx_rf_vault", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 10.0)
+	elif sv() == "tally":
+		v.put("vx_dw_book_burned" if got else "vx_dw_book", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 8.0)
+		v.add_light(prize_p + Vector2(28 if not got else -6, 4), 26.0, 80.0, Color(1.0, 0.55, 0.2), 1.0 + 0.2 * sin(t * 11.0))
 	elif sv() == "records":
 		v.put("vx_ph_console", prize_p, 0.0, 1.0, z0, 0.0, prize_p.y + 8.0)
 	else:

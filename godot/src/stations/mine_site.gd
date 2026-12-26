@@ -10,12 +10,21 @@ const HI := 34.5
 const CANVAS := "#a08a62"           # the prisoners' overalls
 const RAILS := {"ew": "vx_dw_rail_ew", "ns": "vx_dw_rail_ns"}
 const OIL := Color(1.0, 0.66, 0.3)
+## Furniture you walk round, and how much of its picture stands on the floor.
+const BULK := {"vx_dw_bunk": 0.6, "vx_dw_table": 0.6, "vx_dw_stove": 0.6, "vx_dw_scale": 0.55, "vx_dw_powder": 0.5, "vx_dw_cart": 0.6, "vx_dw_cart_full": 0.6, "vx_dw_keg": 0.6, "vx_dw_fall": 0.6, "vx_dw_boards": 0.4,
+	"vx_ph_desk": 0.6, "vx_rn_pump": 0.6, "vx_rn_hopper": 0.6, "vx_int_crates": 0.6, "vx_int_clut_barrels": 0.6, "vx_int_bench": 0.5}
 
 var hole := {}                      # tiles of the open shaft
 var wet := {}                       # tiles under water
 var track := {}                     # tile -> its rail model
 var crowd: Array = []               # people drawn where they stand: [who, p, face, does, legs]
+var roof: Array = []                # stones on their way down: {p, t, hit}
+var roof_t := 4.0
 var glow: Array = []                # hot spots that light what is near: [p, height, r, colour, k]
+
+const ROOF_GAP := Vector2(5.0, 8.5)      # s between falls under a bad roof
+const ROOF_T := 1.5                      # s it trickles before it comes down
+const ROOF_HURT := 20.0
 
 func own_mission() -> Dictionary:
 	return {"type": "prison", "foe": "rust", "tier": 1, "seed": 7702, "illegal": false, "name": "Deadweight", "site": "Deadweight", "wi": -1, "reward": 0}
@@ -81,7 +90,7 @@ func rails(pts: Array):
 		var q: Vector2i = list[i]
 		for k in range(9):                    # room either side of it
 			var n := q + Vector2i(k % 3 - 1, k / 3 - 1)
-			if gr.at(n.x, n.y) == Grid.VOID and gr.at(q.x, q.y) != Grid.VOID:
+			if gr.at(n.x, n.y) == Grid.VOID and not hole.has(n) and gr.at(q.x, q.y) != Grid.VOID:
 				gr.put(n.x, n.y, 0.0, gr.model(q.x, q.y), gr.place(q.x, q.y))
 		var back: Vector2i = list[i - 1] - q if i > 0 else q - list[i + 1]
 		var on: Vector2i = list[i + 1] - q if i < list.size() - 1 else -back
@@ -137,6 +146,9 @@ func prop(x: float, y: float):
 
 func thing(nm: String, x: float, y: float, dy := 8.0, slot := RUST_SLOT):
 	rise(nm, at_tile(x, y), dy, slot)
+	if BULK.has(nm):
+		var sz := _size(nm) * Vector2(0.86, float(BULK[nm]))
+		covers.append(Rect2(at_tile(x, y) - sz * 0.5, sz))
 
 func ore(x: float, y: float, res: int, big := true):
 	rise("vx_ter_ore_%d" % (1 if big else 0), at_tile(x, y), 6.0, res)
@@ -158,7 +170,72 @@ func finish(place: Array, out: Vector2):
 		vox.set_tint(r, Color(g.db.res(r).color))
 
 func light_mood() -> String:
-	return "mine"
+	return "lockdown" if alarm else "mine"
+
+## Which way the points of a line run, `s` along it: [place, direction].
+static func along(pts: PackedVector2Array, s: float) -> Array:
+	for i in range(pts.size() - 1):
+		var l := pts[i].distance_to(pts[i + 1])
+		var d := (pts[i + 1] - pts[i]) / maxf(l, 0.001)
+		if s <= l or i == pts.size() - 2:
+			return [pts[i] + d * s, d]
+		s -= l
+	return [pts[0], Vector2.RIGHT]
+
+static func length_of(pts: PackedVector2Array) -> float:
+	var l := 0.0
+	for i in range(pts.size() - 1):
+		l += pts[i].distance_to(pts[i + 1])
+	return l
+
+func line_of(l: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for q in l:
+		out.append(at_tile(q[0] + 0.5, q[1] + 0.5))
+	return out
+
+## Stones and dust coming off the roof onto a spot; k 0..1 as they fall.
+func draw_drop(p: Vector2, k: float):
+	for i in range(14):
+		var u := fposmod(i * 0.37 + k * (1.6 + 0.1 * i), 1.0)
+		var q := p + Vector2(sin(i * 2.4) * 24.0, cos(i * 3.1) * 14.0)
+		fx_node.draw_circle(up_at(q, 90.0 * (1.0 - u)), 1.0 + 1.2 * k, Color(0.62, 0.52, 0.42, 0.35 + 0.4 * k))
+	for i in range(5):
+		fx_node.draw_circle(up_at(p + Vector2(sin(i * 1.9 + k) * 20.0, cos(i * 2.7) * 10.0), 4.0 + 6.0 * i), 7.0 + 9.0 * k, Color(0.55, 0.47, 0.38, 0.09 + 0.1 * k))
+
+## A bad roof: it trickles where you stand, then comes down there.
+func step_roof(dt: float, bad: bool):
+	for r in roof:
+		r.t = float(r.t) + dt
+		if float(r.t) >= ROOF_T and not r.hit:
+			r.hit = true
+			g.audio.play("keep_fall", Vector2.ZERO, -4.0)
+			shake = maxf(shake, 0.4)
+			if (player.p as Vector2).distance_to(r.p) < 30.0:
+				hurt_player(ROOF_HURT, r.p, true)
+	roof = roof.filter(func(r): return float(r.t) < ROOF_T + 4.0)
+	if not bad:
+		return
+	roof_t -= dt
+	if roof_t <= 0.0:
+		roof_t = rng.randf_range(ROOF_GAP.x, ROOF_GAP.y)
+		roof.append({"p": roof_spot(), "t": 0.0, "hit": false})
+		g.audio.play("rock_creak", Vector2.ZERO, -2.0)
+
+func roof_spot() -> Vector2:
+	return (player.p as Vector2) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 24.0)
+
+func draw_roof(v):
+	for r in roof:
+		if float(r.t) >= ROOF_T and visible_at(r.p, 60.0):
+			for k in range(3):
+				v.put("vx_ter_ore_0", (r.p as Vector2) + Vector2.from_angle(k * 2.1 + r.p.x) * 13.0, float(k) * 1.7, 0.7, tint(RUST_SLOT), maxf(0.0, 60.0 - (float(r.t) - ROOF_T) * 700.0), r.p.y + k)
+
+func draw_fx():
+	super()
+	for r in roof:
+		if float(r.t) < ROOF_T + 0.4 and visible_at(r.p, 60.0):
+			draw_drop(r.p, minf(1.0, float(r.t) / ROOF_T))
 
 func draw_people(v):
 	for f in crowd:

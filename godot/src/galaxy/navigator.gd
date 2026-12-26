@@ -58,7 +58,7 @@ func start(k := "") -> String:
 	if t.is_empty():
 		return "no tracked mission"
 	if g.get("law") != null and g.law.in_prison():
-		return "not from Gravelock"
+		return "not from prison"
 	if int(t.si) != _here_si() and not g.galaxy.reachable(int(t.si)):
 		return "no known route to %s" % str(g.db.systems[int(t.si)].name)
 	g.marks.track(k)

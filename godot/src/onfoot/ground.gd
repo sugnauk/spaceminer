@@ -837,7 +837,7 @@ func on_death() -> String:
 	var s := st()
 	s.deaths = int(s.deaths) + 1
 	g.S.stats["deaths"] = int(g.S.stats.get("deaths", 0)) + 1
-	if g.get("law") != null and g.law.max_wanted() >= g.law.PRISON_LEVEL and g.universe.lawful(g.law.here()):
+	if g.get("law") != null and g.law.arrests_here() != "":
 		g.law.imprison()
 		return "prison"
 	var med := int(g.pilot.st().get("med_wi", 0))

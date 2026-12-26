@@ -18,6 +18,7 @@ sluice, sluice_shut            a flood door across a gallery, up and down
 scale, tally                   the weighbridge, the wall where debts are chalked up
 keg, powder                    a blasting charge, the powder store
 bunk, table, stove             where they sleep, eat and get warm
+book, book_burned              the debt book on its stand, and what you leave of it
 low, trestle, leg, lantern     a beam at head height, the bridge outside, a hung lamp
 """
 import math
@@ -640,6 +641,36 @@ def leg():
     return m
 
 
+def book(burned=False):
+    """The Clans' debt book, chained to its stand, an iron brazier beside it."""
+    m = Model(56, 24, 34)
+    m.box(-20, -7, 0, 12, 7, 2, "wood_warm2")
+    for x in (-15, 7):
+        m.box(x - 1.6, -4, 2, x + 1.6, 4, 15, "wood_warm2")
+    X, Y, Z = m._grid()
+    lie = 15 + (Y + 8) * 0.35                                       # the desk tilts to whoever reads
+    m.fill((np.abs(X + 4) < 17) & (np.abs(Y) < 8) & (Z >= lie) & (Z < lie + 1.6), "wood_warm")
+    m.fill((np.abs(X + 4) < 17) & (Y < -6.6) & (Y > -8) & (Z >= lie) & (Z < lie + 3.4), "opt_iron")
+    half = np.abs(X + 4)
+    fat = 3.4 - 0.10 * np.abs(half - 7)
+    if burned:
+        fat = fat * 0.55
+    m.fill((half < 14) & (np.abs(Y - 0.4) < 6.2) & (Z >= lie + 1.6) & (Z < lie + 2.4), "rust2")
+    m.fill((half < 13) & (half > 0.5) & (np.abs(Y - 0.4) < 5.4) & (Z >= lie + 2.2) & (Z < lie + 1.8 + fat), "ter_scorch" if burned else "ivory")
+    if not burned:
+        for r in np.arange(-3.6, 5, 1.6):                           # rows of names and what they owe
+            m.fill((half > 2) & (half < 11.4) & (np.abs(Y - r) < 0.35) & (Z >= lie + 1.3 + fat) & (Z < lie + 1.8 + fat) & (np.floor(X * 0.7 + r) % 4 != 0), "ter_scorch")
+        m.fill((np.abs(X + 1.4) < 0.7) & (Y < 2) & (Y > -8) & (Z >= lie + 1.8 + fat) & (Z < lie + 2.6 + fat), "rust2")
+    for k in range(7):                                              # its chain
+        m.ellipsoid((-21 + 0.5 * k, 2, 17 - 2.3 * k), (0.9, 0.6, 1.3), "opt_iron")
+    m.cylinder((20, 0, 0), 4.6, 1.2, "z", "opt_iron2")
+    m.cylinder((20, 0, 1), 1.0, 10.0, "z", "opt_iron")
+    m.cylinder((20, 0, 11), 5.4, 3.6, "z", "opt_iron")
+    m.cylinder((20, 0, 13), 4.4, 1.8, "z", "furnace")
+    grain(m, 37)
+    return m
+
+
 def lantern():
     m = Model(6, 6, 10)
     m.box(-2, -2, 0, 2, 2, 1, "opt_iron2")
@@ -653,7 +684,7 @@ MODELS = {"head": head, "head_up": lambda: head(True), "wheel": lambda: _wheel(0
           "rail_ew": rail_ew, "rail_ns": rail_ns, "rail_ne": lambda: rail_c(1, 1), "rail_nw": lambda: rail_c(-1, 1), "rail_se": lambda: rail_c(1, -1), "rail_sw": lambda: rail_c(-1, -1),
           "set3": lambda: frame(3), "set4": lambda: frame(4), "prop": prop, "low": low, "boards": boards, "fall": fall, "gate": gate, "sluice": lambda: sluice(False), "sluice_shut": lambda: sluice(True),
           "cart": _cart, "cart_full": lambda: _cart(full=True), "tub": tub, "tub_front": lambda: tub(True), "leg": leg, "switch_dn": lambda: switch(True), "switch_up": lambda: switch(False), "scale": scale, "tally": tally, "keg": keg, "powder": powder,
-          "bunk": bunk, "table": table, "stove": stove, "trestle": trestle, "lantern": lantern, "water": water}
+          "bunk": bunk, "table": table, "stove": stove, "trestle": trestle, "lantern": lantern, "book": book, "book_burned": lambda: book(True), "water": water}
 for i in range(4):
     MODELS["plank" + ("_v%d" % (i + 1) if i else "")] = lambda i=i: plank(i)
 for i in range(4):

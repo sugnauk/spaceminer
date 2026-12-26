@@ -240,7 +240,7 @@ func lock(gt: Dictionary) -> String:
 	if gt.is_empty():
 		return "No gate"
 	if g.get("law") != null and g.law.in_prison():
-		return "You are serving time in Gravelock"
+		return "You are serving time in %s" % str(g.law.house().name)
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
 	var r := route_of(gt)

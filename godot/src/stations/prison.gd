@@ -19,7 +19,7 @@ extends "res://src/stations/deep_site.gd"
 ##    outside planets/prison_run.gd.
 ##  * Knocked out: law.recapture().
 ##
-## Scene mode "prison" (law.ensure_mode()). prison_shafts.gd builds on this.
+## Scene mode "prison" (law.ensure_mode()). prison_shafts.gd builds on this, and so does the Clans' (mine_site.gd).
 ## Coordinates in the tables are tiles from ORIGIN.
 
 const ORIGIN := Vector2(22, 4)
@@ -109,6 +109,7 @@ const WAY_COL := Color("#7fd3ff")   # the job markers are yellow
 const TIP_T := 14.0                # s in the block before the word reaches you
 const PLAN_SAY := "%d minutes? No. Listen. There's a vent in the air plant, rusted through, and it goes all the way up to the ice. You need the door code first. Tell nobody."
 
+var sly: Array = ["code", "door", "vent"]       # the uses no guard forgives
 var tip_t := 0.0
 var upper: Array = []              # the upper floor, taken off while you stand in the cells
 var cells: Array = []              # {x, p, front, shut}
@@ -213,7 +214,7 @@ func generate():
 	_fill()
 	_uses()
 	_people()
-	player.p = spot(9.5 + YOURS * 4 + 0.6, 14.2)
+	player.p = home_p()
 	phase = -1
 	_new_phase(int(jail().get("phase", WORK)))
 
@@ -431,6 +432,10 @@ func _shut_cells(on: bool):
 		else:
 			unblock(c.front)
 
+## Where you wake up, and where they take you back to.
+func home_p() -> Vector2:
+	return spot(9.5 + YOURS * 4 + 0.6, 14.2)
+
 func mark_p() -> Vector2:
 	return spot(9.5 + YOURS * 4, 16.4)
 
@@ -482,7 +487,7 @@ func _step_plan(dt: float):
 	if tip_t < TIP_T:
 		return
 	jail().plan = 1
-	law().tell({"id": "tipoff", "icon": "cell", "col": Color("#ffd27a"), "cap": "Gravelock prison  ·  mission", "title": "A way out", "secs": 11.0,
+	law().tell({"id": "tipoff", "icon": "cell", "col": Color("#ffd27a"), "cap": "%s  ·  mission" % str(law().house().title), "title": "A way out", "secs": 11.0,
 		"body": "%d minutes is a long time in here. %s wants a word with you, away from the guards." % [ceili(law().sentence() / 60.0), str(fixer().name)],
 		"facts": [["cell", "Follow the marker to %s and talk" % str(fixer().name)], ["badge", "Or work your sentence off. That stays open"]]})
 
@@ -628,8 +633,7 @@ func offence() -> String:
 		return "alarm"
 	if resting() or not fading.is_empty():
 		return ""
-	var u := using()
-	if not u.is_empty() and str(u.k) in ["code", "door", "vent"]:
+	if hot():
 		return "What do you think you're doing?"
 	var at_: String = where()
 	if at_ == "Guard station" and phase != NIGHT and spills.any(func(s): return s.has("station")):
@@ -642,7 +646,7 @@ func offence() -> String:
 
 func hot() -> bool:
 	var u := using()
-	return not u.is_empty() and str(u.k) in ["code", "door", "vent"]
+	return not u.is_empty() and str(u.k) in sly
 
 func step_enemy(e: Dictionary, dt: float):
 	if alarm or str(e.state) != "patrol" or float(e.get("stagger", 0.0)) > 0.0 or dead:
@@ -712,7 +716,7 @@ func _step_fade(dt: float):
 	if float(fading.t) > 0.7 and not fading.sent:
 		fading.sent = true
 		law().caught_out()
-		player.p = clear_spot(spot(9.5 + YOURS * 4 + 0.6, 14.2))
+		player.p = clear_spot(home_p())
 		cam = player.p
 		warned = -99.0
 		for e in enemies:
@@ -780,16 +784,19 @@ func in_stance() -> bool:
 func gun_out() -> bool:
 	return false
 
+func how_down() -> String:
+	return "knocked out"
+
 ## Knocked out: back to the cells with a longer sentence.
 func die():
 	if dead:
 		return
 	dead = true
 	player.hp = 0.0
-	law().recapture("knocked out")
+	law().recapture(how_down())
 	g.audio.play("explode", Vector2.ZERO)
 	if g.get("scenes") != null:
-		g.scenes.exit({"exit_label": "RECAPTURED", "exit_sub": "Gravelock"})
+		g.scenes.exit({"exit_label": "RECAPTURED", "exit_sub": str(law().house().name)})
 
 func leave():
 	pass                            # the gate opens when the time is served
@@ -857,7 +864,7 @@ func update_near():
 		if m.has("use"):
 			m.use.p = m.p
 			m.use.shut = not m.wants
-	if way_n() == 1 and not alarm and (player.p as Vector2).distance_to(fixer().p) < 38.0:
+	if way_n() == 1 and not alarm and not inmates.is_empty() and (player.p as Vector2).distance_to(fixer().p) < 38.0:
 		near = {"kind": "inmate", "m": fixer()}
 		prompt = g.controls.prompt("interact") + " Talk to %s" % str(fixer().name)
 		return
@@ -943,7 +950,7 @@ func feed_suit():
 	if suit == null:
 		return
 	var pl := where()
-	suit.set_place("Gravelock prison", "%s  ·  %s" % [pl if pl != "" else "Concord custody", mood_line()])
+	suit.set_place(str(law().house().title), "%s  ·  %s" % [pl if pl != "" else str(law().house().custody), mood_line()])
 	var lines: Array = [[objective_text(), Color("#ff8a4a") if alarm else Color("#a7e2d6")]]
 	if not alarm and hint() != "":
 		lines.append([hint(), Color("#8a96a6")])
