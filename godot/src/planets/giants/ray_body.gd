@@ -23,6 +23,7 @@ const CELL := 0.62                # the skin's own voxels (its "fine")
 ## thorns: some of its lengths have one. bare: it has a skin with nothing on its back.
 ## strands: more tails beside it: how far out each starts, how much more it turns, how
 ## far it is behind in its wave, how long. o.veil: bent.gd bend(), in voxels.
+## o.live: how restless its lightning is, 0..1 (it stutters and runs out along each branch).
 ## blade: its pivot and size. eye: where, which way is up, size, pivot.
 const FORMS := {
 	"storm": {"models": "vx_gb_ray_", "span": 160.0, "mid": 12.5, "fore": -6.0,
@@ -277,7 +278,7 @@ static func draw(v, o: Dictionary):
 		if m == null:
 			return
 		var veil: Array = o.get("veil", [0.0, 0.0, 0.0, 0.0])
-		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), float(form_.mid) * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "veil": [veil[0] * f, veil[1], veil[2] * f, veil[3] * f], "gold": ["left", "right"].map(func(k): return minf(1.0, 1.3 * float(gild.get(k, 0.0)))), "mark": float(gild.get("back", 0.0))})
+		var bent := Bent.bend(Vector3(float(m.w), float(m.h), float(m.depth)), float(form_.mid) * f, sides, {"veins": o.veins, "beat": o.get("beat", 0.0), "charge": o.get("charge", 0.0), "live": o.get("live", 0.0), "veil": [veil[0] * f, veil[1], veil[2] * f, veil[3] * f], "gold": ["left", "right"].map(func(k): return minf(1.0, 1.3 * float(gild.get(k, 0.0)))), "mark": float(gild.get("back", 0.0))})
 		put.call(what, o.p, w, Vector3(-float(form_.fore), 0, form_.mid), 1.0, bent)
 	if facing:
 		tail_.call()

@@ -92,7 +92,7 @@ static func bend(size: Vector3, mid: float, sides: Array, lit: Dictionary) -> Ar
 	put.call(0, [a + size.y * 0.5, 1.0 / step, float(KNOTS), size.x * 0.5])
 	for s in range(2):
 		put.call(1 + s, [ve[s][0], ve[s][1], ve[s][2], fposmod(float(lit.get("beat", 0.0)), TAU)])
-	put.call(3, [float(lit.get("charge", 0.0)), mid, 0.0, float(lit.get("mark", 0.0))])
+	put.call(3, [float(lit.get("charge", 0.0)), mid, float(lit.get("live", 0.0)), float(lit.get("mark", 0.0))])
 	put.call(4, [lo.x + size.x * 0.5, a + size.y * 0.5, lo.z, float((lit.get("gold", [0.0, 0.0]) as Array)[0])])
 	put.call(5, [hi.x + size.x * 0.5, b + size.y * 0.5, hi.z, float((lit.get("gold", [0.0, 0.0]) as Array)[1])])
 	put.call(6, veil)

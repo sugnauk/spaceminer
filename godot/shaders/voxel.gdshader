@@ -989,9 +989,25 @@ void fragment() {
 		float lv = vein == 0 ? own.x : vein == 1 ? own.y : own.z;
 		float beat = pow(0.5 + 0.5 * sin(abs(off) * 0.045 - own.w - float(vein) * 0.9), 5.0);
 		float k2 = lv * (0.62 + 0.75 * beat) * (1.0 + charge);
+		if (of_it.z > 0.0) {
+			// lightning that never holds still: each stretch of a branch stutters by itself,
+			// and strokes run out along it from the heart, a glow dying behind each
+			float far = abs(off);
+			float branch = float(vein) + (off < 0.0 ? 0.0 : 3.0);
+			float tick = floor(TIME * 15.0 + branch * 0.37);
+			float jump = hash(vec2(branch * 7.0 + floor(far / 38.0 + at.x / 70.0), tick));
+			float run = 0.0;
+			for (int i = 0; i < 2; i++) {
+				float go = TIME * (1.25 + 0.21 * branch) + float(i) * 0.5 + branch * 0.31;
+				float head = (fract(go) * 1.5 - 0.1) * 250.0 * (0.8 + 0.4 * hash(vec2(branch, floor(go))));
+				run += far > head ? smoothstep(16.0, 0.0, far - head) : exp((far - head) / 48.0);
+			}
+			k2 *= mix(1.0, 0.16 + 0.80 * jump * jump * jump + 1.9 * run, of_it.z);
+		}
 		vec3 cold = mat % 2 == 0 ? vec3(0.10, 0.09, 0.20) : vec3(0.07, 0.10, 0.22);       // gone out: a dark scar
 		albedo = mix(cold, mix(albedo, vec3(1.0), clamp(charge * 0.45, 0.0, 0.7)), clamp(lv * 1.6, 0.0, 1.0));
 		albedo = mix(albedo, vec3(1.0, 0.66, 0.12), texelFetch(skins, ivec2(off < 0.0 ? 4 : 5, skin), 0).w * step(0.02, lv));       // to shoot at: it burns gold
+		if (of_it.z > 0.0) albedo *= mix(1.0, clamp(0.20 + 0.85 * k2, 0.0, 1.0), of_it.z * step(0.02, lv));
 		emit *= k2;
 	}
 	if (energy >= 0) {

@@ -146,6 +146,12 @@ var rings: Array = []             # {o, r, id}
 var spokes: Array = []            # [angle, 0..1, burning]
 var bolts: Array = []             # {a, b, t, of, w}
 var flares: Array = []            # {p, r, c, k, t, of}
+var sparks: Array = []            # its lightning for show, which hurts nobody: {a, b, t, w}, places on it in arcs {a: [side, vein, how far], b}
+var sheet: Array = []             # the cloud lit up from inside: {p, r, k, t, of}
+var next_spark := 0.0
+var next_fork := 0.8
+var next_sheet := 0.3
+var show_rng := RandomNumberGenerator.new()    # (its own, so what is only for show never changes the fight)
 var puffs: Array = []             # {p, v, r, t}
 var gates: Array = []
 var glow := Vector3.ZERO          # the light that swells before it comes up
@@ -274,6 +280,7 @@ func step(dt: float):
 	_rings(dt)
 	_drift(dt)
 	_settle()
+	_crackle(dt)
 	_targets()
 
 func pose(n: String, over := {}):
@@ -1110,6 +1117,66 @@ func _drift(dt: float):
 		if (x.p as Vector3).z < LOW - 50.0 or float(x.t) > (0.9 if x.has("wind") else 4.0):
 			puffs.remove_at(i)
 
+## With "Flashing effects" off it glows and hardly blinks.
+func _calm() -> bool:
+	return not bool(g.settings.get("flash", true))
+
+## Its lightning never rests: arcs creep over its back from vein to vein and
+## down its ribbons, forks fall from it into the cloud, and the cloud all about
+## answers. None of it hurts: what does comes up to your height.
+func _crackle(dt: float):
+	for L in [sparks, sheet]:
+		for i in range(L.size() - 1, -1, -1):
+			L[i].t = float(L[i].t) - dt
+			if float(L[i].t) <= 0.0:
+				L.remove_at(i)
+	if g.smoke or _calm():
+		return
+	next_sheet -= dt
+	if next_sheet <= 0.0:
+		next_sheet = show_rng.randf_range(0.25, 1.1) - 0.12 * p
+		var x := me() + Vector2.from_angle(show_rng.randf() * TAU) * show_rng.randf_range(260.0, 760.0)
+		sheet.append({"p": v3(x, LOW - show_rng.randf_range(10.0, 90.0)), "r": show_rng.randf_range(320.0, 620.0), "k": show_rng.randf_range(2.2, 4.2), "t": 0.42, "of": 0.42})
+	if o.is_empty() or not stage in ["fight", "dying"] or lit < 0.15 or height() < LOW - 40.0:
+		return
+	next_spark -= dt
+	if next_spark <= 0.0 and sparks.size() < 12:
+		next_spark = show_rng.randf_range(0.02, 0.09) / (1.0 + 0.8 * float(q.charge[0]) + 0.25 * p)
+		var s := show_rng.randi() % 2
+		if dead_wing(-1.0 if s == 0 else 1.0):
+			s = 1 - s
+		var secs := show_rng.randf_range(0.07, 0.17)
+		if o.has("line") and float(pools[TAIL]) > 0.0 and show_rng.randf() < 0.28:       # down a ribbon
+			var n: int = o.line.size()
+			var i := show_rng.randi_range(2, maxi(3, n - 9))
+			sparks.append({"line": [i, mini(n - 1, i + show_rng.randi_range(4, 8))], "t": secs, "w": 0.6})
+		elif not dead_wing(-1.0 if s == 0 else 1.0):
+			var k := show_rng.randf_range(0.15, 0.85)
+			var v := show_rng.randi() % 3
+			if show_rng.randf() < 0.22 and _lit().size() == 2:                         # right over its back, from one wing to the other
+				sparks.append({"a": [0, v, k], "b": [1, v, k], "t": 0.16, "w": 0.95, "arch": 46.0})
+				return
+			sparks.append({"a": [s, v, k], "b": [s, (v + 1 + show_rng.randi() % 2) % 3, clampf(k + show_rng.randf_range(-0.4, 0.4), 0.05, 1.0)], "t": secs, "w": show_rng.randf_range(0.5, 0.85)})
+	next_fork -= dt
+	if next_fork <= 0.0:                                 # from a wing down into the cloud
+		next_fork = show_rng.randf_range(0.5, 1.5) - 0.15 * p
+		var s := show_rng.randi() % 2
+		if not dead_wing(-1.0 if s == 0 else 1.0):
+			var a := [s, show_rng.randi() % 3, show_rng.randf_range(0.7, 1.0)]
+			var x := _arc_at(a)
+			var to := v3(v2(x) + Vector2.from_angle(show_rng.randf() * TAU) * show_rng.randf_range(20.0, 130.0), LOW - 10.0)
+			sparks.append({"a": a, "to": to, "t": 0.22, "w": 0.8})
+			sheet.append({"p": to, "r": 330.0, "k": 2.4, "t": 0.34, "of": 0.34})
+			g.audio.play("ray_strike", v2(to) + h.at, -17.0, 0.5 + show_rng.randf() * 0.3)
+
+## A place on one of its veins, as it is this moment.
+func _arc_at(x: Array) -> Vector3:
+	return Ray.vein(o, x[0], x[1], x[2]) - v3(h.at) + Vector3(0, 0, 7)
+
+## Lightning blinks: up, nearly out, and up again.
+static func blink(u: float) -> float:
+	return u * (0.35 + 0.65 * absf(cos(u * 13.0)))
+
 # --------------------------------------------------------------------- drawing
 
 func _shake(a: float) -> float:
@@ -1121,7 +1188,7 @@ func _settle():
 	for k in q:
 		x[k] = float(q[k][0])
 	var show := lit * (0.94 + 0.06 * sin(t * 14.0) if open_t > 0.0 else 1.0)
-	o = {"form": "cloud", "scale": BIG, "p": v3(at + h.at, float(x.alt)), "yaw": yaw, "pitch": x.pitch, "roll": x.roll, "t": t, "beat": t * 3.1, "charge": x.charge,
+	o = {"form": "cloud", "scale": BIG, "p": v3(at + h.at, float(x.alt)), "yaw": yaw, "pitch": x.pitch, "roll": x.roll, "t": t, "beat": t * 3.1, "charge": x.charge, "live": 0.0 if _calm() else lit,
 		"shut": 1.0 if stage == "dead" or stage == "dying" and lit < 0.1 else 0.0, "glow": show, "flash": flash * 0.5, "order": at.y + h.at.y + float(x.alt) / 0.78 - 60.0, "veil": veil,
 		"lost": {}, "tail": {"turn": x.tturn, "late": x.tlate, "lift": x.tlift, "wave": x.twave, "t": t, "to": 0.45 if float(pools[TAIL]) <= 0.0 else 1.0},
 		"veins": range(2).map(func(s): return range(3).map(func(v): return show if spot_left(s) > float(v) / 3.0 else 0.0)),
@@ -1155,6 +1222,20 @@ func draw(v, under: bool):
 
 func draw_rest(v):
 	var tint: Color = v.energy(WIRE)
+	if not o.is_empty():
+		var near: float = at.y + h.at.y + 260.0                # over its back, whichever way it is turned
+		for x in sparks:
+			var a: Vector3
+			var b: Vector3
+			if x.has("line"):
+				if int(x.line[1]) >= o.line.size():
+					continue
+				a = o.line[x.line[0]][0] - v3(h.at) + Vector3(0, 0, 9)
+				b = o.line[x.line[1]][0] - v3(h.at) + Vector3(0, 0, 9)
+			else:
+				a = _arc_at(x.a)
+				b = x.to if x.has("to") else _arc_at(x.b)
+			Energy.bolt(v, v2(a) + h.at, v2(b) + h.at, tint, int(t * 24.0) * 5 + hash(x.w) % 97, float(x.w), a.z, 0.0 if x.has("to") else float(x.get("arch", 14.0)), null if x.has("to") else near, b.z)
 	for x in bolts:
 		Energy.bolt(v, v2(x.a) + h.at, v2(x.b) + h.at, tint, int(t * 22.0) * 7 + int(x.a.x), float(x.w), x.a.z, 0.0, null, x.b.z)
 	for x in gates:
@@ -1207,7 +1288,7 @@ func lamps(v):
 		for s in range(2):
 			if spot_left(s) > 0.0:
 				var x: Vector3 = Ray.vein(o, s, 1, 0.55) - v3(h.at)
-				h.lamp(Vector3(x.x, x.y, minf(z - 40.0, x.z)), 430.0, WIRE, k * (0.75 + 0.25 * sin(t * 11.0 + s)))
+				h.lamp(Vector3(x.x, x.y, minf(z - 40.0, x.z)), 430.0, WIRE, k * (0.75 + 0.25 * sin(t * 11.0 + s) if _calm() else 0.45 + 0.95 * absf(sin(t * 17.0 + s * 2.0) * sin(t * 6.3 + s))))
 		# it presses the cloud down under it, and tears it where it goes in
 		h.swell(at, 300.0, -46.0 * clampf(1.0 - (z - LOW) / 220.0, 0.0, 1.0) if z > LOW else 60.0 * clampf(1.0 - (LOW - z) / 260.0, 0.0, 1.0))
 		var near := clampf(1.0 - absf(z - LOW) / 90.0, 0.0, 1.0)
@@ -1223,6 +1304,8 @@ func lamps(v):
 		if s[2]:
 			for i in range(3):
 				h.lamp(v3(base + Vector2.from_angle(float(s[0])) * (240.0 + 300.0 * i), 0), 260.0, WIRE, 0.9)
+	for x in sheet:                                      # (last but for the gates: the first to go if there are too many lamps)
+		h.lamp(x.p, float(x.r), WIRE, float(x.k) * blink(float(x.t) / float(x.of)))
 	for x in gates:
 		var u := float(x.get("u", 0.0))
 		if u > 1.0 and u <= 2.1:
