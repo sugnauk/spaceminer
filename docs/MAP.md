@@ -518,6 +518,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)
 - street_dealer → `scene.dealer` (a city's drug dealer and the guards who watch the corner)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
+- town_day → `scene.day` at an outpost (what people do there by the hour, its dusk and night)
 - city_company → `scene.mingle` (people who stop to talk in the streets)
 - lair_gen (the walled ground of the three bosses fought on planets)
 - night_ops
