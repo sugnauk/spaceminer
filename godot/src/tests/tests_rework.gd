@@ -9749,7 +9749,7 @@ func test_departures():
 	var pt: Dictionary = g.exchange.dock_for(g.exchange.spots(wi)[0], "S", wi)
 	# (ships an event called up, purpose.gd, come and go on their own)
 	var fleet: Array = tf.agents.filter(func(a): return str(a.role) in tf.ROLES).map(func(a): return int(a.id))
-	var visitors := func(): return tf.agents.filter(func(a): return str(a.role) == "visitor")
+	var visitors := func(): return tf.agents.filter(func(a): return str(a.role) == "visitor" and not a.has("berth"))
 	dep.arrive()
 	for age in [400.0, 20.0, 4.0]:
 		dep.gone({"model": "vx_ship_mule"}, "Mule")
