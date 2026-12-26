@@ -41,6 +41,7 @@ var _building := false          # spawning a fleet: claim no freight
 var purpose                     # task 10.4: ships the sim's events call up (flight/purpose.gd)
 var departures                  # ships that left the hangar you were in (flight/departures.gd)
 var reactions                   # what they do about you and each other (flight/reactions.gd)
+var dockside                    # ships that come and go at a station's docks, tugs, fuel boats (flight/dockside.gd)
 
 const Energy = preload("res://src/art/energy.gd")
 const Blasts = preload("res://src/art/blasts.gd")
@@ -97,6 +98,7 @@ func _init(game):
 	purpose = preload("res://src/flight/purpose.gd").new(game, self)
 	departures = preload("res://src/flight/departures.gd").new(game, self)
 	reactions = preload("res://src/flight/reactions.gd").new(game, self)
+	dockside = preload("res://src/flight/dockside.gd").new(game, self)
 
 # ------------------------------------------------------------------ API
 
@@ -133,7 +135,8 @@ func line(a: Dictionary) -> Array:
 	var lg: Dictionary = a.leg
 	match str(lg.k):
 		"fly":
-			return sample(lg, float(lg.t))
+			var at := sample(lg, float(lg.t))
+			return [at[0], float(at[1]) + PI] if lg.has("astern") else at
 		"free":
 			return [lg.p, lg.a]
 		"hold":
@@ -234,6 +237,7 @@ func build():
 	next_id = 1
 	purpose.reset()
 	reactions.clear()
+	dockside.clear()
 	built_for = g.S
 	built_wi = int(g.S.current)
 	rng.seed = 7741 + int(g.db.systems.size()) * 131
@@ -915,6 +919,7 @@ func step(dt: float):
 			tick(a, dt, cur)
 		elif slow:
 			tick(a, slow_t, cur)
+	dockside.step(dt, cur)
 	reactions.step(dt, cur)
 	if slow:
 		purpose.step(slow_t)
@@ -1099,6 +1104,7 @@ func remove(a: Dictionary):
 
 func draw_voxel(v, wi: int):
 	_draw_flashes(v)
+	dockside.draw_voxel(v, wi)
 	var d = g.drawer
 	var dc := door(wi) if st_by_wi.has(wi) else Vector2(0, -1e9)
 	for a in agents:
@@ -1118,8 +1124,9 @@ func draw_voxel(v, wi: int):
 		# inside the door the hull slips behind the station's face
 		var inside := absf(p.x - dc.x) < 60.0 and p.y < dc.y + 30.0 and p.y > dc.y - 80.0
 		var order := (dc.y - 30.0) if inside else p.y + 40.0
-		v.put(m, p, ang, float(a.sc), g.combat_view.coat_of(v, a), 0.0, order)
-		Thrusters.other(v, "t%d" % int(a.id), m, p, ang, float(a.sc), 0.0, order, float(g.time), float(g.zoom))
+		var up: float = dockside.lift(a, p)
+		v.put(m, p, ang, float(a.sc), g.combat_view.coat_of(v, a), up, order)
+		Thrusters.other(v, "t%d" % int(a.id), m, p, ang, float(a.sc), up, order, float(g.time), float(g.zoom))
 		reactions.draw(v, a, p, ang, order)
 		var fire := KithShips.flame(m, g.strikes.ENGINE)
 		var col := fire
@@ -1129,6 +1136,8 @@ func draw_voxel(v, wi: int):
 			col = Color(1.0, 0.85, 0.4)
 		v.add_light(p - Vector2.from_angle(ang) * 22.0 * float(a.sc), 10.0, 60.0, col, 0.7)
 		var burn := 0.12 if str(lg.k) == "work" else 0.6
+		if dockside.towed(a):
+			continue                      # the tugs do the work
 		for e in v.anchor(m, "engine", p, ang, float(a.sc)):
 			g.strikes.plume(v, e, Vector2.from_angle(ang + PI), burn, fire, clampf(v.size_of(m).x * float(a.sc) / 70.0, 0.5, 2.0))
 

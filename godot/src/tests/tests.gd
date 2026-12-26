@@ -205,6 +205,7 @@ const GROUPS := {
 	"mates": "res://src/tests/tests_mates.gd",
 	"captains": "res://src/tests/tests_captains.gd",
 	"reactions": "res://src/tests/tests_reactions.gd",
+	"dockside": "res://src/tests/tests_dockside.gd",
 	"tales": "res://src/tests/tests_tales.gd",
 	"war": "res://src/tests/tests_war.gd",
 	"auctions": "res://src/tests/tests_auctions.gd",
