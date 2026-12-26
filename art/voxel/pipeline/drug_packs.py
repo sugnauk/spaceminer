@@ -4,10 +4,10 @@ each, so you know a load from across a room.
 
     python3 art/voxel/pipeline/drug_packs.py [starsalt blackout ...]
 
-  vx_boost_starsalt     white bricks in film, stamped, one of them cut open
-  vx_boost_driftmoss    a cut of old hull plate it still grows on, under a lamp, bags of it cut
+  vx_boost_starsalt     pressed bricks taped up in film, one of them split
+  vx_boost_driftmoss    a cut of old hull plate it still grows on, under a lamp
   vx_boost_burnrush     an army ammunition tin of injectors, a belt of them out
-  vx_boost_spawnglass   a cold tank chained shut, the glass alive in it
+  vx_boost_spawnglass   a cold tank with the glass alive in it
   vx_boost_cindrite     a lead cask, a lump of it clamped in the open port
   vx_coat_open_0 .. 2   a dealer's coat held open, the lining hung with doses
                         (street_dealer.gd): stands on the person, facing +x
@@ -37,32 +37,6 @@ def grid(sx, sy, sz):
 
 # ------------------------------------------------------------------ the goods
 
-def turned(p, c, yaw):
-    q = p - np.array(c)
-    return q[..., 0] * math.cos(yaw) + q[..., 1] * math.sin(yaw), -q[..., 0] * math.sin(yaw) + q[..., 1] * math.cos(yaw), q[..., 2]
-
-
-def cash(m, p, c, yaw=0.0):
-    q = p - np.array(c)
-    x = q[..., 0] * math.cos(yaw) + q[..., 1] * math.sin(yaw)
-    y = -q[..., 0] * math.sin(yaw) + q[..., 1] * math.cos(yaw)
-    s = (np.abs(x) < 4.4) & (np.abs(y) < 2.3) & (np.abs(q[..., 2]) < 1.5)
-    m.fill(s, "pine1")
-    m.fill(s & (q[..., 2] > 0.7) & (np.abs(x) < 3.6) & (np.abs(y) < 1.6), "leaf2")
-    m.fill(s & (np.abs(x) < 1.0), "atlas_cream")
-
-
-def baggie(m, p, c, yaw, fill, speck):
-    """A clear bag of it, weighed and heat-sealed at one end."""
-    a, b, z = turned(p, c, yaw)
-    s = (np.abs(a / 5.4) ** 2.6 + np.abs(b / 3.8) ** 2.6 + np.abs(z / 2.8) ** 2.2) < 1
-    f = fbm(p / 1.5 + 20, 8, 1)
-    m.fill(s, fill)
-    m.fill(s & (f > 0.55), speck)
-    m.fill(s & (np.abs(a + b * 0.4) < 0.6), "helix_white2")
-    m.fill((np.abs(a - 6.0) < 1.3) & (np.abs(b) < 3.4) & (np.abs(z) < 0.6), "helix_white2")
-
-
 def brick(m, p, c, h, tape, seed):
     """A pressed block in cloudy film: creased, taped both ways, stamped."""
     q = p - np.array(c)
@@ -73,15 +47,10 @@ def brick(m, p, c, h, tape, seed):
     m.fill(s & (n < 0.36), "steel")
     m.fill(s & (np.abs(q[..., 0]) < 1.5), tape)
     m.fill(s & (np.abs(q[..., 1]) < 1.0), tape)
-    # the crew's mark on the end you see: small, always the same corner
-    e = s & (q[..., 1] < -h[1] + 1.1)
-    d = np.abs(q[..., 0] + 4.0) + np.abs(q[..., 2])
-    m.fill(e & (d < 2.6), "war_red")
-    m.fill(e & (d < 1.0), "dark")
 
 
 def starsalt():
-    m, p, x, y, z = grid(56, 50, 38)
+    m, p, x, y, z = grid(52, 40, 34)
     m.fill(rbox(p, (0, 0, 1.5), (23, 15, 1.5), 0.6) & ((np.abs(np.abs(y) - 11) < 3) | (np.abs(y) < 2.5) | (z > 2)), "wood_warm2")
     m.fill((np.abs(x) < 23) & (np.abs(y) < 15) & (z > 2) & (z < 3) & (np.floor((x + 40) / 5.8) % 2 == 0), "wood_warm")
     i = 0
@@ -100,17 +69,11 @@ def starsalt():
         crystal(m, p, b, (math.cos(a) * r * .8, math.sin(a) * r * .8, 1), rng.uniform(1.2, 2.2), rng.uniform(5, 12) * (1.2 - 0.6 * r), "helix_white", "lamp_white")
     for _ in range(14):
         crystal(m, p, (rng.uniform(8, 21), rng.uniform(-18, -14.5), 0.5), (rng.normal(), rng.normal(), .7), 1.1, rng.uniform(2.5, 4.5), "helix_white", "lamp_white")
-    # the blade that opened it, and the money for the last lot
-    m.fill(rod(p, (-6, 3.5, 23), (-4.4, 1.5, 28.5), 1.0), "steel")
-    m.fill(rod(p, (-7.6, 0.6, 28.4), (-1.2, 1.8, 28.8), 0.9), "gunmetal")
-    m.fill(rod(p, (-4.4, 1.5, 29), (-2.8, -0.5, 34), 1.5), "red_dark")
-    for c, w in (((-15, -19.5, 1.6), .25), ((-6, -20.5, 1.6), -.2), ((-11, -19.8, 4.6), .5)):
-        cash(m, p, c, w)
     return m
 
 
 def driftmoss():
-    m, p, x, y, z = grid(54, 56, 38)
+    m, p, x, y, z = grid(50, 40, 38)
     # the plate, bent and torn at its edges, rivets along the seam
     tear = 1.6 * fbm(np.stack([x / 3, y / 3, 0 * z], -1) + 20, 3, 2)
     base = 3.5 + 0.012 * x ** 2
@@ -147,15 +110,6 @@ def driftmoss():
         m.fill(rod(p, (s * 21, 9, 27), (s * 17, 5, 31), 0.9), "bare_metal")
     m.fill(rbox(p, (0, 5, 32), (18.5, 2.6, 1.8), 0.8), "gunmetal")
     m.fill((np.abs(x) < 16.5) & (np.abs(y - 3.4) < 1.6) & (np.abs(z - 31) < 1.0), "neon_violet")
-    # its cable, stolen off something, and what has been cut and weighed
-    m.fill(rod(p, (21, 9, 24), (24, 2, 1), 0.7), "dark")
-    m.fill(rod(p, (24, 2, 1), (22, -15, 1), 0.7), "dark")
-    for c, w in (((-18, -21, 2.8), .2), ((-7, -22, 2.8), -.25), ((-13, -20.5, 7.4), .8)):
-        baggie(m, p, c, w, "leaf2", "leaf3")
-    m.fill(rbox(p, (13, -20, 2.2), (8.0, 5.6, 2.2), 0.8), "umbra_black2")
-    m.fill((np.hypot(x - 13, y + 19) < 4.8) & (np.abs(z - 5.2) < 0.7), "bare_metal")
-    m.fill((np.hypot(x - 13, y + 19) < 3.4) & (z > 5) & (z < 8.5 + 1.5 * f), "leaf2")
-    m.fill((np.abs(x - 13) < 3.6) & (y < -25) & (np.abs(z - 2.4) < 1.0), "neon_red")
     return m
 
 
@@ -196,13 +150,6 @@ def burnrush():
         m.fill(rod(p, a, b, 1.4), "umbra_black2")
     for w in way:
         _shot(m, p, (w[0], w[1] + 3.8, w[2]), (0, -1, 0.0), 0.85)
-    # the issue number ground off, and a strap for the arm thrown over it
-    m.carve(tin & (y0 < -9.6) & (np.abs(x - 13.5) < 4) & (np.abs(z - 12) < 2.2) & (n > 0.42))
-    m.fill(tin & (y0 < -8.4) & (np.abs(x - 13.5) < 4.4) & (np.abs(z - 12) < 2.6), "bare_metal")
-    pts = [(-21, -9, 1), (-20.5, -7, 9), (-19.5, -5, 19.6), (-13, -3.6, 20.4), (-9, -8, 19.6), (-8.4, -10, 12), (-9.4, -10.6, 7)]
-    for a, b in zip(pts, pts[1:]):
-        m.fill(rod(p, a, b, 1.3), "war_red")
-    m.fill((np.hypot(x + 14, (y + 19) * 1.5) + 2 * n < 5.0) & (z < 1.0), "red_dark")
     return m
 
 
@@ -244,15 +191,6 @@ def spawnglass():
     m.fill((np.abs(x) < 3.8) & (y < -16) & (np.abs(z - 4) < 1.2) & (x < 1.5), "cyan")
     frost = fbm(p / 2.0 + 30, 21, 2)
     m.fill((m.g != 0) & (r > 12.6) & (frost > 0.66) & ((z < 11) | (z > 34)), "ice_white")
-    # chained shut, and the lab's seal torn across
-    for k in range(26):
-        t = math.pi * (1.02 + 0.96 * k / 25)
-        m.fill(np.linalg.norm(p - np.array([15.2 * math.cos(t), 15.2 * math.sin(t), 13.5 + 1.6 * abs(math.cos(t)) * 2]), axis=-1) < 1.3, "bare_metal" if k % 2 else "opt_iron")
-    m.fill(rbox(p, (0, -17.2, 10.6), (3.2, 1.7, 2.6), 0.7), "brass")
-    m.fill((np.abs(x) < 0.7) & (y < -18.2) & (np.abs(z - 10.4) < 1.2), "dark")
-    seal = (r < 16.3) & (r > 14.5) & (y < 0) & (np.abs(z - 39.8 - x * 0.12) < 1.7)
-    m.fill(seal & (np.abs(x - 2) > 1.6), "opt_yellow")
-    m.fill(seal & (np.abs(x - 2) > 1.6) & (np.floor((x + z + 60) / 2.4) % 3 == 0), "dark")
     return m
 
 
@@ -297,12 +235,6 @@ def cindrite():
     for t in (0.5, 0.5 + TAU / 3, 0.5 + 2 * TAU / 3):
         u = np.array([math.cos(t), math.sin(t) * 0.70, math.sin(t) * 0.72])
         m.fill(rod(p, c + u * 8.8, c + u * 5.0 + d * 2.2, 1.1), "bare_metal")
-    # a chain round it, and the mine's number scratched away
-    for k in range(30):
-        t = TAU * k / 30
-        m.fill(np.linalg.norm(p - np.array([4.5 + 1.2 * math.sin(3 * t), 15.6 * math.cos(t), zc + 15.6 * math.sin(t)]), axis=-1) < 1.35, "bare_metal" if k % 2 else "opt_iron")
-    m.fill((r < 14.9) & (np.abs(x + 7) < 4.5) & (y < -4) & (np.abs(z - 11) < 3.5), "hazard")
-    m.fill((r < 15.2) & (np.abs(x + 7) < 4.5) & (y < -4) & (np.abs(z - 11) < 3.5) & (n + 0.1 * np.sin(x * 3 + z * 5) > 0.5), "opt_iron")
     # the plug it was shut with hangs off its chain
     m.fill(rod(p, (18.5, -12, 0.5), (18.5, -12, 3.2), 5.2) & (z < 4), "gunmetal2")
     m.fill(rod(p, (18.5, -12, 3.4), (18.5, -12, 4.2), 3.0) & (z < 5), "hazard")

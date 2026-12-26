@@ -1,10 +1,10 @@
 {
  "name": "vx_boost_starsalt",
  "voxel": 1.5,
- "w": 58,
- "h": 52,
+ "w": 54,
+ "h": 42,
  "pad": 1,
- "depth": 38,
+ "depth": 34,
  "volume_atlas": true,
  "anchors": {},
  "parts": {},
