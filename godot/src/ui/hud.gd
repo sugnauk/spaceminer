@@ -1008,6 +1008,7 @@ func context_prompts() -> Array:
 			out.append([key("missile"), "Missile" + ("" if pl.locked() else " (locking)"), func(): g.do_action("missile")])
 		if int(s.flares) > 0 and pl.m_tgt.has(-1):
 			out.append([key("flares"), "Flares: missile inbound", func(): g.do_action("flares")])
+		out.append([key("ship_roll"), "Roll: shots miss you" if float(g.sroll.row().hurt) <= 0.0 else "Roll: take less damage", func(): g.do_action("ship_roll")])
 		if float(g.ship.st.get("boost", 1.0)) > 1.0:
 			out.append([key("boost"), "Boost (hold)", null])
 	else:

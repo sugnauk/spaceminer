@@ -11,6 +11,8 @@ extends RefCounted
 ##              More floor: buy_rows().
 ##   "<si>"     a storage lot by the landing bays of the station in system si
 ##              (free, STATION_CELLS cells; its crates pile by your pad).
+##   "den:<id>" what a crime crew keeps for you at its base (galaxy/dens.gd);
+##              DEN_CELLS by your standing, and so at Gallows Rock.
 ##
 ## While your ship is parked (your base's gallery bay, a station hangar),
 ## loader robots carry the crates: the cargo control panel
@@ -31,8 +33,8 @@ extends RefCounted
 ## freeport, Gallows Rock or a lawless port of yours; nearest_fence()).
 ##
 ## Items use the hold's ids: "ore:<res>", "goods:<key>", "illicit:<key>".
-## Contract loads stay aboard. Illicit goods only store at your base and at
-## Gallows Rock. One cell holds hold.cell_units() units, as in the hold.
+## Contract loads stay aboard. Illicit goods only store at your base, a
+## criminal base and Gallows Rock, and no freight crew will carry them. One cell holds hold.cell_units() units, as in the hold.
 ##
 ## State: S.cbay (store): {"base": {id: units}, "sta": {"<si>": {id: units}},
 ## "ship": [{from, to, items: {id: units}, eta}], "auto": {ore, goods},
@@ -49,6 +51,9 @@ const ROW_STEP := 2
 const ROW_PRICE := [6000, 10000, 15000, 22000]
 ## A station's storage lot.
 const STATION_CELLS := 24
+## What a crime crew keeps for you, by standing (Hostile .. Honoured): from
+## Neutral on a good stash, for a friend the biggest there is.
+const DEN_CELLS := [0, 60, 120, 200, 280, 340]
 ## Freight crews between your places: a fee per unit per jump (and a floor),
 ## a base time and a time per jump (galaxy seconds).
 const FEE_UNIT := 2.0
@@ -87,15 +92,24 @@ static func sta(si: int) -> String:
 
 ## The system a place is in.
 func si_of(place: String) -> int:
+	if is_den(place):
+		return g.dens.si_of(place.substr(4))
 	return g.home.base_si() if place == "base" else int(place)
+
+static func is_den(place: String) -> bool:
+	return place.begins_with("den:")
 
 func place_name(place: String) -> String:
 	if place == "base":
 		return "Your base's cargo bay"
+	if is_den(place):
+		return "Your store at %s" % str(g.dens.DENS[place.substr(4)].name)
 	return "%s storage" % g.universe.station_name(int(place))
 
 ## The station place where you are now (the system's station).
 func here_station() -> String:
+	if g.dens.aboard() != "":
+		return "den:" + g.dens.aboard()
 	return sta(g.industry.exchange_si())
 
 ## What is stored at a place: {id: units} (the live dictionary).
@@ -113,7 +127,7 @@ func places() -> Array:
 	settle()
 	var out: Array = ["base"]
 	var ks: Array = st().sta.keys()
-	ks.sort_custom(func(a, b): return int(a) < int(b))
+	ks.sort_custom(func(a, b): return si_of(str(a)) < si_of(str(b)))
 	for k in ks:
 		if not (st().sta[k] as Dictionary).is_empty() or not inbound(str(k)).is_empty():
 			out.append(str(k))
@@ -142,7 +156,13 @@ func rows() -> int:
 
 ## Cells a place holds.
 func cells(place: String) -> int:
-	return BAY_W * rows() if place == "base" else STATION_CELLS
+	if place == "base":
+		return BAY_W * rows()
+	if is_den(place):
+		return DEN_CELLS[g.dens.rank(place.substr(4))]
+	if int(place) == g.universe.outlaw_si():
+		return maxi(STATION_CELLS, DEN_CELLS[g.orgs.rank(g.btrade.ROCK_ORG)])
+	return STATION_CELLS
 
 ## Cells a load of units takes (every lot rounds up to whole cells).
 func cells_for(units: int) -> int:
@@ -168,7 +188,7 @@ func room(place: String, id: String) -> int:
 
 ## The crate layout at a place (hold.gd pack() on the place's grid).
 func layout(place: String) -> Dictionary:
-	var w := BAY_W if place == "base" else 6
+	var w := BAY_W if cells(place) > 40 else 6
 	return g.hold.pack(lots(place), cells(place), w)
 
 ## Floor extensions for the base bay.
@@ -198,8 +218,8 @@ func store_lock(place: String, id: String) -> String:
 	var kind := id.split(":")[0]
 	if not kind in ["ore", "goods", "illicit"]:
 		return "Contract loads stay aboard"
-	if kind == "illicit" and place != "base" and int(place) != g.universe.outlaw_si():
-		return "Contraband only stores at your base or Gallows Rock"
+	if kind == "illicit" and place != "base" and not is_den(place) and int(place) != g.universe.outlaw_si():
+		return "Contraband only stores at your base or with a crime crew"
 	return ""
 
 ## What the deck crew charge to unload units at a place (0 at your base).
@@ -322,6 +342,8 @@ func send_lock(a: String, b: String, id: String, n: int) -> String:
 		return "Already there"
 	if n <= 0 or int(items(a).get(id, 0)) < n:
 		return "Nothing to send"
+	if id.begins_with("illicit:"):
+		return "No freight crew will touch this: fly it yourself"
 	var lk := store_lock(b, id)
 	if lk != "":
 		return lk
@@ -525,6 +547,8 @@ func sell_offer(where: String, id: String) -> float:
 	if sell_lock(id, n) != "":
 		return 0.0
 	var cr := roundf(sell_price(id, n) * n)
+	if id.begins_with("illicit:"):
+		cr = g.btrade.quote(id.substr(8), n)       # the price falls as you sell
 	return cr - (unload_fee("x", n) if where == "hold" else 0.0)
 
 # ------------------------------------------------------------------- names

@@ -1669,6 +1669,8 @@ func shield_mult() -> float:
 	return 2.0 if overcharge_t > 0.0 else CHORUS_K if chorus_t > 0.0 else 1.0
 
 func phased() -> bool:
+	if g.sroll.safe():
+		return true                # mid-roll (ship_roll.gd)
 	return phase_t > 0.0
 
 func guns_jammed() -> bool:

@@ -12,6 +12,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `rcs` (steering jets: models, and `--mounts` finds their places on every hull; run after rebuilding one)
 - `ship_parts` (moving parts of ships: mining heads, missiles, the big pieces such as the digging wheel, drone launcher and crane, and the drills, claws, dishes and turrets cut out of finished hulls; run after rebuilding a hull)
 - `wings` (folding wings, cut off finished hulls at a hinge; run after `ship_parts` and `hull_fittings`, before `rcs`)
+- `undersides` + `belly_ships` (a row per ship: what is under it) + `belly_plan` (lays the row out) + `belly_kit` (doors, vents, lenses, pipes) (the bellies of all ships; run last)
 - `coats` (what ship paint covers on each hull, by maker: writes `coats.png`; run after adding a hull).
 - Voxel kits by place (new ones build on `finer`, the fine-voxel Model and helpers): `city` (big buildings)
 - `street` (city street props)
@@ -142,6 +143,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `patient_light` (the Concord war ending: the Light, its case, the vault's locks and doors, the gun tower in a lane)
 - `first_hands` (the Clan war ending: welded hulks for the lanes, chains, winch, crane lever and containers of the dry dock, the old ship's wheel)
 - `giant_ray` (the Storm ray: its bending body and wings, tail, scoops, storm spires, lightning rod)
+- `giant_ray_stone` (the Stone stingray: its body with and without its crust, barbed tail, plates)
+- `giant_ray_spotted` (the Spotted eagle ray: its body, whip tail, falling star)
 - `giant_stilt` (the Stiltwalker: a spider of wound roots in loose parts, the boughs and leaves of its crown, the great trees of its wood)
 - `giant_crab` (the Volcano crab: shell, slabs of its volcano, legs, two claws, basalt columns, lava bombs)
 - `voxlib` `BOOKS` (32 own colours per giant beast, and for the nest and the bosses)
@@ -182,6 +185,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `plan_shot.gd` for the capitals' street plans from the air, headless, and what doesn't fit in them
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
+- `belly_sheet.gd` for the undersides of ships at any roll, `belly_gear.gd` to note where their landing legs come out
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
 - `harbour_shot.gd` for the ring of moored ships and the collection page, `museum_shot.gd` for the museum at your base (look, how full, a panel open), `base_space_shot.gd` for your base from space
 - `sky_shot.gd` for the sky of any system, its eclipses, flares and auroras
@@ -261,6 +265,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - upgrades → `ups` (upgrade marks per ship, prices, who fits them)
 - refit
 - rentals
+- cameras → `g.cams` (how low the camera stands: stations, cruise, arrivals, bosses, missions; the Camera height setting; pictures: `godot/tools/cam_shot.gd`)
 - controls
 - audio + score (the clans' music: themes that swell with the action, short calls; music of missions, planets, cities and bosses) + music_files (the web build fetches its music as you play) + ship_sound (your engine and your ship's moving parts)
 - perf
@@ -324,6 +329,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - space_life → `life` (the wild animals of space: herds, giants, hunting them from your ship), with space_life_data (waters, animals, what a body gives)
 - fracture → `crack` (breaking a big rock by hand: the charge, green band, tempers, blowouts)
 - pilot
+- ship_roll (`g.sroll`: rolling your ship over, a dodge in a fight; pictures: `godot/tools/roll_shot.gd`)
 - dogfight (also what a shot at a ship can hit: `half()`, `crosses()`)
 - combat + combat_view + damage (your hull's holes and fires: where, how bad, plated over, kept per ship; what there is to mend and its price) + spread → `damage.spread` (air, fires that spread room to room, the reactor's countdown, venting, shutting down, ejecting) + slips → `damage.spread.slips` (your mistakes, for the loss screen)
 - escape_pod → `g.epod` (the pod you leave a lost ship in: steering, rescue, friendly ships, pirates and ransom, your wreck)
@@ -376,6 +382,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - ship_loads (what ships carry for whoever robs them, by hull size and owner)
 - blackmarket → `bmarket` (Black Market Contracts: when they open, robberies and other crimes, how big a stash is)
 - contraband
+- black_trade → `btrade` (the drug trade: market prices, contacts who sell, crew bosses, city dealers)
 - smuggling
 - intel
 - piracy
@@ -489,6 +496,8 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hillback + hill_body (the Hillback, on open plains)
 - kraken + kraken_body + ice_lake (the Ice kraken and the lake it breaks up)
 - storm_ray + ray_body (the Storm ray, on high rock)
+- stone_ray (the Stone stingray, the Storm ray of the iron scrub: its stabbing tail and its drop)
+- spotted_ray (the Spotted eagle ray, the Storm ray of the crystal gardens: falling stars, and going dark)
 - stiltwalker + stilt_body (the Stiltwalker, in the woods: asleep it is a tree)
 - volcano_crab + crab_body + lava_lake (the Volcano crab and the lava it lives in)
 - learned (attack orders, dodges and openings for giants, as in the boss fights)
@@ -507,7 +516,9 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - surface + surface_gen + terrain
 - city_adverts (adverts, news and graffiti in cities and outposts; `_grand`: Meridian's giant pieces, `_giants`: the other capitals')
 - city_wear (wear and mess by how rich or poor a street is: `wealth()`)
+- street_dealer → `scene.dealer` (a city's drug dealer and the guards who watch the corner)
 - city_day → `scene.day` (a city's hours: keepers, dock hands, full bars, shoppers, cleaners, guards)
+- town_day → `scene.day` at an outpost (what people do there by the hour, its dusk and night)
 - city_company → `scene.mingle` (people who stop to talk in the streets)
 - lair_gen (the walled ground of the three bosses fought on planets)
 - night_ops
@@ -542,7 +553,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hangar_ops
 - hangar_staff → `hangar.staff` (bay attendants with wands, cleaners, guards)
 - crew_meet → `exchange.meet` (somebody a crew story sends you to, waiting on a deck) + crew_site (things to fetch, machines to wake, a clock to hold out against, people who stand with you, buyers who give in) + supper (Mother Slake's table)
-- crew_life → `room.mates` (your crew aboard and at home: the table with drinks, their stations in an alarm, finding a way round furniture)
+- crew_life → `room.mates` (your crew aboard and at home: the table with drinks, their stations in an alarm, finding a way round furniture) + crew_chores → `mates.chores` (sweeping, wiping, watering, mending, stocking the galley) + crew_game → `mates.game` (two of them at Broadside; sit in for either)
 - home_base (hub base) + base_reach → `room.reach` (using its things from any side, clicking them, walking there) + base_menu (every service on T) + armour_bench (its upgrade screen)
 - ship_decks + ship_decks_small + ship_decks_dash + ship_decks_slim + ship_decks_medium + ship_decks_quiet + ship_decks_work + ship_decks_long + ship_decks_guard + ship_decks_night + ship_decks_large + ship_decks_bombers + ship_decks_liners + ship_decks_heavy + ship_decks_capital + ship_decks_cut + ship_decks_classics + ship_decks_wings (hand-drawn decks: `PLANS`, a row per ship with its rooms, doors, pieces, lamps and crew spots; `ship_layout` reads it)
 - ship_noses (where each ship's nose opens, its lamps; `ship_layout` and `hull_cut` read it)
@@ -563,6 +574,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deck_room + deck_grid + deck_crowd + deck_shade (a walkable deck of any shape cut to its outside model)
 - mother_deck + mother_plans + mother_desk + mother_items (aboard the motherships and war bases: harbour, street, war room, bridge)
 - line_deck + line_plans + line_items + line_desk (aboard the old freight line's stations, and the yard office) + line_dead (the same decks shut and dark, for their first missions)
+- fence_desk (a black market's counter: sell, buy, the lot, elsewhere)
 - lair_deck + lair_plans + lair_items + lair_desk (aboard the criminal bases, and the boss's table)
 - sales_hall + sales_ui + sales_depth (its makers' floors and walls, ship stands, columns, shadows)
 - ship_hall + hall_dress (the grand hall of three big stations, on `sales_hall`: every ship at full size by type, open to walk into, capital ships docked outside, the lit trail to a ship)
@@ -689,6 +701,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - hull_alarm (damage control card)
 - rock_card (the scan and charge bar of a big rock)
 - loss_screen (a lost ship: what went wrong, what is gone)
+- trade_board (Wristlink page `c_trade`, Street prices)
 - law_kit (record sheet, wanted badges, case cards, local law) + law_card → `law_card` (pop-up cards for fines, warrants, scans, arrest)
 - map_board (the sheet every close-up map lies on) + map_photo (picture of the real place from above)
 - area_map_ui (Map > Area)

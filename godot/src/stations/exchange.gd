@@ -1648,18 +1648,8 @@ func interact():
 		open_modal(CraftWin.Bench.new(g, self, "station"))
 		return
 	if kind == "fence":
-		# task 5.7: the black market room fences everything you carry
-		var inf1: Dictionary = items.info(d.item)
-		var had := float(g.S.credits)
-		if str(inf1.lock) != "" or g.contraband.sell_all() <= 0.0:
-			if str(inf1.lock) != "":
-				g.notify(str(inf1.lock), Color("#ff8a4a"))
-			panel.nope(d)
-			return
-		d.t = t
-		flash = 1.0
-		g.audio.play("purchase", Vector2.ZERO, -4.0)
-		shopkeep.sold(d.zone, float(g.S.credits) - had, keepers)
+		# task 5.7: the black market room: sell, buy, the crew's boss, prices
+		open_modal(preload("res://src/stations/fence_desk.gd").new(g, self))
 		return
 	if kind == "missions":
 		var inf0: Dictionary = items.info(d.item)

@@ -274,7 +274,7 @@ func _step_below():
 		return
 	below.position = (cam - Vector2(mw, mh) * T * 0.5) * SLIDE
 	var b = below.get_meta("bake")
-	if b.baked_scale == Vector2.ZERO and is_inside_tree():
+	if is_inside_tree() and (b.baked_scale == Vector2.ZERO or absf(deep.view_tan - vox.view_tan) > 0.005 and view_deg == g.cams.foot_want(self)):
 		_far_light(deep.material)
 		deep.view_tan = vox.view_tan
 		var k := 0.42

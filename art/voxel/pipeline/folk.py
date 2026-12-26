@@ -56,6 +56,11 @@ CRAFT = {"armourer": ("clean0", "clean1", "polish0", "polish1"), "chef": ("stir0
          "engineer": ("tinker0", "tinker1"), "medic": ("mix0", "mix1")}
 KEEPERS = ("chef", "barkeep", "vendor", "armourer", "clerk", "medic", "officer", "engineer", "coat")
 WORK = ("work0", "work1", "type0", "type1", "carry", "bound")
+LABOUR = ("dig0", "dig1", "hammer0", "hammer1", "reach0", "reach1")      # an outpost's trades (planets/town_day.gd)
+# what your crew do about the ship (godot/src/stations/crew_chores.gd), in anything
+# they wear (crew_gen.gd JOBS and SPECIAL)
+CHORES = ("sweep0", "sweep1", "rub0", "rub1", "water", "carry", "cards0", "cards1")
+CREW = ("pilot", "bomber", "racer", "jacket", "dockhand", "engineer", "overalls", "medic", "coat", "chef", "flannel", "barkeep", "hoodie", "vendor", "blazer", "clerk", "poncho")
 TOWN = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan")
 
 # ----------------------------------------------------------------- the jobs
@@ -113,10 +118,10 @@ FALLERS = ("dockhand", "engineer", "medic", "officer", "pilot", "jacket", "hoodi
 ARMED = ("officer", "pilot", "dockhand", "jacket", "hoodie", "coat", "bomber", "racer", "inmate")
 # which arm poses each job is made in, on top of BASE and CHAT
 GROUPS = {
-    "dockhand": WORK, "engineer": WORK + SERVE, "medic": WORK + SERVE, "officer": WORK + SERVE, "pilot": WORK, "inmate": WORK,
+    "dockhand": WORK + LABOUR, "engineer": WORK + SERVE + LABOUR, "medic": WORK + SERVE, "officer": WORK + SERVE, "pilot": WORK, "inmate": WORK,
     "chef": SERVE + ("work0", "work1", "type0", "type1"), "barkeep": SERVE + ("type0", "type1"), "vendor": SERVE + ("type0", "type1", "carry"),
     "armourer": SERVE + ("type0", "type1"), "clerk": SERVE + ("type0", "type1"),
-    "jacket": ("bound", "work1"), "hoodie": ("bound", "work1"), "flannel": ("bound", "work1"),
+    "jacket": ("bound", "work1"), "hoodie": ("bound", "work1"), "flannel": WORK + LABOUR, "overalls": WORK + LABOUR,
     "cleaner": ("sweep0", "sweep1", "wave0", "wave1", "carry"), "attendant": SERVE + ("sign0", "sign1", "type0", "type1", "carry"),
     "coat": SERVE + ("type0", "type1"),             # keeps the shop nobody mentions
 }
@@ -124,7 +129,8 @@ GROUPS = {
 
 def poses(job):
     return BASE + CHAT + GROUPS.get(job, ()) + (("rifle",) if job in ARMED else ()) \
-        + (MOOD + CRAFT.get(job, ()) if job in KEEPERS else ()) + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
+        + (MOOD + CRAFT.get(job, ()) if job in KEEPERS else ()) + (CHORES if job in CREW else ()) \
+        + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
 
 
 # ----------------------------------------------------------------- garments
@@ -510,6 +516,53 @@ def _held(m, pose):
         S.seg(m, (x0 - (fx - x0) * 0.25, y0 - (fy - y0) * 0.25, z0 + 5), (fx, fy, 3), 0.8, "steel2")
         m.box(int(fx) - 1, int(fy) - 6, 2, int(fx) + 2, int(fy) + 6, 4, "opt_yellow")
         m.box(int(fx) - 1, int(fy) - 6, 0, int(fx) + 2, int(fy) + 6, 2, "teal")
+    elif pose.startswith("dig"):                                    # through both hands to the blade
+        a, b = np.array(hand(1), float), np.array(hand(-1), float)
+        u = (b - a) / np.linalg.norm(b - a)
+        end = b + u * (9 if pose == "dig0" else b[2] / -u[2] - 5)
+        S.seg(m, a - u * 2, end, 0.8, "wood_warm")
+        x, y, z = (int(round(c)) for c in end)
+        if pose == "dig0":
+            m.box(x - 1, y - 3, z - 2, x + 6, y + 3, z, "steel2")
+            m.box(x, y - 2, z, x + 5, y + 2, z + 2, "wood_warm2")
+        else:
+            m.box(x - 1, y - 3, 0, x + 1, y + 3, z + 1, "steel2")
+    elif pose.startswith("hammer"):
+        x, y, z = hand(-1)
+        end = (x + 1, y, z + 9) if pose == "hammer0" else (x + 8, y, z + 1)
+        S.seg(m, (x, y, z), end, 0.7, "wood_warm")
+        ex, ey, ez = (int(round(c)) for c in end)
+        if pose == "hammer0":
+            m.box(ex - 3, ey - 2, ez - 1, ex + 4, ey + 2, ez + 3, "gunmetal2")
+        else:
+            m.box(ex - 1, ey - 2, ez - 3, ex + 3, ey + 2, ez + 4, "gunmetal2")
+    elif pose.startswith("rub"):
+        x, y, z = hand(-1)
+        m.box(int(x) - 1, int(y) - 3, int(z) - 3, int(x) + 5, int(y) + 4, int(z) - 1, "ivory")
+        m.box(int(x) - 1, int(y) - 3, int(z) - 3, int(x), int(y) + 4, int(z) - 1, "teal")
+        m.box(int(x) + 4, int(y) - 3, int(z) - 3, int(x) + 5, int(y) + 4, int(z) - 1, "teal")
+    elif pose == "water":
+        x, y, z = hand(-1)
+        x, y, z = int(x), int(y), int(z)
+        m.box(x - 1, y - 3, z - 9, x + 5, y + 3, z - 3, "teal")
+        m.box(x - 1, y - 3, z - 4, x + 5, y + 3, z - 3, "brass")
+        m.box(x, y - 1, z - 3, x + 1, y + 1, z + 1, "brass")
+        m.box(x + 4, y - 1, z - 3, x + 5, y + 1, z + 1, "brass")
+        m.box(x, y - 1, z, x + 5, y + 1, z + 1, "brass")
+        S.seg(m, (x + 4, y, z - 8), (x + 11, y, z - 4), 0.8, "teal")
+        m.box(x + 10, y - 2, z - 5, x + 12, y + 2, z - 3, "brass")
+    elif pose.startswith("cards"):
+        x, y, z = hand(1)
+        x = int(x) + 2
+        for i in range(4 if pose == "cards1" else 5):               # a fan: faces to them, backs to the rest
+            a, b = int(y) - 6 + i * 2, int(z) + 1 + (0, 1, 2, 1, 0)[i]
+            m.box(x, a, b, x + 1, a + 3, b + 6, "ivory")
+            m.box(x + 1, a, b, x + 2, a + 3, b + 6, "gold" if i % 2 else "corv_navy")
+            m.box(x + 1, a + 1, b + 1, x + 2, a + 2, b + 5, "corv_navy")
+        if pose == "cards1":
+            x, y, z = hand(-1)
+            m.box(int(x), int(y) - 2, int(z) - 2, int(x) + 6, int(y) + 2, int(z) - 1, "ivory")
+            m.box(int(x) + 3, int(y) - 1, int(z) - 1, int(x) + 5, int(y) + 1, int(z), "war_red")
     elif pose == "torch":
         x, y, z = hand(-1)
         m.box(int(x) - 1, int(y) - 1, int(z) - 1, int(x) + 5, int(y) + 1, int(z) + 1, "gunmetal2")

@@ -87,6 +87,7 @@ const DEFS := [
 	["lightspeed", "Lightspeed hop (waypoint, else the far marker ahead; again cancels)", "Flight", "flight", [KEY_B], [], {"pad": "quick"}],
 	["nav", "Course to the tracked mission (resumes a paused course; again clears it)", "Flight", "flight", [KEY_N], [JOY_BUTTON_Y], {}],
 	["use", "Interact: dock, land, board (flight)", "Flight", "flight", [KEY_E], [JOY_BUTTON_A], {}],
+	["ship_roll", "Roll the way you steer (or tap a direction twice)", "Flight", "flight", [KEY_H], [], {"pad": "move"}],
 	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["flares", "Drop flares", "Flight", "flight", [KEY_G], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	# spread.gd: whatever saves the ship right now, and the way out when nothing does
@@ -487,6 +488,8 @@ func label(action: String, dev := "") -> String:
 			return "Mouse"
 		if v == "aim":
 			return "RS"
+		if v == "move":
+			return "LS twice"
 		if v == "stick":
 			return "LS all the way"
 		if v == "quick":
@@ -989,6 +992,7 @@ func quick_entries() -> Array:
 				out.append(["Ability: " + str(g.abilities.def(g.abilities.given()).name), func(): g.abilities.use(g.abilities.GIVEN_SLOT), "ability_4", "flight", false])
 			if g.ults.ready():
 				out.append(["Ultimate: " + str(g.ults.def(g.ults.kind()).name), func(): g.ults.use(), "ult", "flight", false])
+		out.append(["Camera: " + g.cams.mode_name(), func(): g.cams.cycle(), "", "ship", true])
 		out.append(["Aim at: " + pl.aim_name(), func(): g.do_action("sub_aim"), "sub_aim", "ship", true])
 		var sp: String = g.crafting.hud_text() if g.get("crafting") != null else ""
 		out.append(["Cycle special missiles" + ((": " + sp) if sp != "" else ""), func(): g.do_action("missile_cycle"), "missile_cycle", "ship", true])
