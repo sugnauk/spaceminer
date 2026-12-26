@@ -96,6 +96,9 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 	var marks := {}
 	var trace := "--gb-trace" in OS.get_cmdline_user_args()
 	var ph := ""
+	up_n = 0
+	up_t = 0.0
+	over_n = 0
 	while time < 480.0 and not sc.dead and h.phase != "dead":
 		var before := int(sc.player.ammo)
 		var gun0 := int(g.personal.st().gun)
@@ -105,11 +108,17 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 			shots += before - int(sc.player.ammo)
 		var now: float = float(sc.player.hp) + float(sc.player.shield)
 		if now < last_hp - 1.0:
-			hits.append(["held" if w.has_method("holds") and w.holds() else w.st if kind in ["ray", "stilt", "crab"] else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "swallowed" if kind == "worm" and not w.swallow.is_empty() else w.move if kind == "worm" and w.st != "path" else w.st, int(last_hp - now)])
+			hits.append(["ride" if kind == "hill" and w.holds() else "held" if w.has_method("holds") and w.holds() else w.st if kind in ["ray", "stilt", "crab"] else (w.move if w.move != "" else w.st) if kind in ["hill", "kraken"] else "swallowed" if kind == "worm" and not w.swallow.is_empty() else w.move if kind == "worm" and w.st != "path" else w.st, int(last_hp - now)])
 			if trace:
 				print("   %5.1f hit %d by %s, left %d+%d" % [time, int(last_hp - now), w.st, int(sc.player.hp), int(sc.player.shield)] + (" arms %s wet %s" % [str(w.arms.map(func(a): return a.st + "%.1f" % a.t)), str(h.lake.wet.get("t", -1.0)).left(4)] if kind == "kraken" else ""))
 		last_hp = now
 		time += DT
+		if kind == "hill":
+			up_n += 1 if w.ride.going() and not was_up else 0
+			up_t += DT if w.ride.on() else 0.0
+			over_n += 1 if w.lies and not was_over else 0
+			was_up = w.ride.going()
+			was_over = w.lies
 		if h.phase != ph:
 			ph = h.phase
 			marks[ph] = int(time)
@@ -118,6 +127,8 @@ func one(tier: int, kit: String, seed_v: int) -> String:
 	var by := {}
 	for x in hits:
 		by[x[0]] = [int(by.get(x[0], [0, 0])[0]) + 1, int(by.get(x[0], [0, 0])[1]) + int(x[1])]
+	if kind == "hill":
+		print("  up on it %d times, %d s in all, scutes left %d, thrown over %d times" % [up_n, int(up_t), w.ride.whole(), over_n])
 	return "tier %d %s: %s after %d s, beast %.0f%%, you %d of %d, %d shots, %d grenades, %d pens, %d camp, %d falls, broken %s, hits %s, phases %s" % [tier, kit, "KILLED IT" if h.phase == "dead" else ("died" if sc.dead else "ran out of time"), int(time), w.frac() * 100.0,
 		int(sc.player.hp), int(g.personal.max_hp()), shots, nades, pens, camps, int(h.terms.get("tries", 0)), str(w.broken_parts()), str(by), str(marks)]
 
@@ -129,7 +140,7 @@ func think():
 	ads = false
 	if sc.loot_ui != null:
 		sc.close_loot()
-	if kind == "worm" and not w.swallow.is_empty() or w.has_method("holds") and w.holds():
+	if kind == "worm" and not w.swallow.is_empty() or kind != "hill" and w.has_method("holds") and w.holds():
 		fire(Vector2.RIGHT)
 		return
 	if float(pl.hp) < g.personal.max_hp() * 0.5 and int(g.personal.st().medpens) > 0:
@@ -283,6 +294,17 @@ func _think_hill(p: Vector2):
 			sc.reload()
 		go(w.p, 260.0)
 		return
+	if w.ride.going():
+		_on_the_hill()
+		return
+	if climbs and w.ride.can():
+		var q: Vector2 = w.ride.leg_near(p)
+		if p.distance_to(q) < 44.0:
+			w.use("climb")
+			return
+		if p.distance_to(q) < 260.0:
+			go(q, 10.0)
+			return
 	var busy := _dodge_moves(p)
 	if float(pl.roll) > 0.0:
 		return
@@ -324,6 +346,50 @@ func _think_hill(p: Vector2):
 				nade_t = sc.t
 		fire((x - p).normalized().rotated(rng.randfn(0.0, 0.04)))
 	if int(pl.ammo) < int(sc.stats().mag) * 0.4 and float(pl.reload) <= 0.0 and w.st in ["prowl", "skid", "close"]:
+		sc.reload()
+
+var climbs := true
+var up_n := 0                      # how often it got up there, and for how long
+var up_t := 0.0
+var over_n := 0
+var was_up := false
+var was_over := false
+
+## On its back: shoot what glows, keep near the spine, and get off in time.
+func _on_the_hill():
+	var r = w.ride
+	if not r.on():
+		return
+	var to := Vector2(0, -r.seat.y) if absf(r.seat.y) > 8.0 else Vector2.ZERO      # in its own directions
+	var id: String = r.act_ + str(r.acts_done)
+	match r.act_:
+		"shake", "shake_two":
+			var left: float = r.FLAT_T + r.AGAIN_T * r.struck - r.at
+			if left < 0.16 and left > 0.0 and _seen(id) and _knows(id + str(r.struck)):
+				_roll_to(Vector2(0, -signf(r.seat.y)).rotated(w.yaw))
+				return
+		"lean":
+			if r.at > r.DIP_T and _seen(id):
+				to = Vector2(0, -r.side)
+		"tip":
+			if _seen(id):
+				w.use("leap")
+				return
+	for x in r.blobs + r.pools:
+		if r.seat.distance_to(x.q) < r.SAP_R + 6.0:
+			to = r.seat - x.q if r.seat.distance_to(x.q) > 1.0 else Vector2(1, 0)
+	if to != Vector2.ZERO:
+		move_dir = to.rotated(w.yaw).normalized()
+	var best := INF
+	var at := Vector2.INF
+	for x in w.spots:
+		var d: float = (x[0] as Vector2).distance_to(sc.player.p)
+		if d < best:
+			best = d
+			at = x[0]
+	if at != Vector2.INF:
+		fire((at - sc.player.p).normalized().rotated(rng.randfn(0.0, 0.04)))
+	if int(sc.player.ammo) <= 0 and float(sc.player.reload) <= 0.0:
 		sc.reload()
 
 ## When the bot has taken this in: a moment after it could first be seen.

@@ -1555,7 +1555,7 @@ func _process(dt: float):
 	if pfly != null:
 		pfly.step(dt)             # aboard and flying in or out: the site holds still
 	busy = busy or (g.get("entrances") != null and g.entrances.on())      # looking out over a new city
-	busy = busy or giant != null and giant.down > 0.0
+	busy = busy or giant != null and giant.grips()
 	if pfly == null and not dead and not leaving and not busy and modal == null and not duel.holds():
 		if not ride.is_empty():
 			_ride_step(dt)

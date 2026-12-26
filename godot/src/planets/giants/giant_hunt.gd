@@ -40,6 +40,7 @@ const Scorch := preload("res://src/art/scorch.gd")
 const COUSINS := {"stone": preload("res://src/planets/giants/stone_ray.gd"), "spotted": preload("res://src/planets/giants/spotted_ray.gd")}      # giants.gd FORMS
 const DUST := {"worm": Color("#dcb88a"), "hill": Color("#a08a60"), "kraken": Color("#dcecf4"), "ray": Color("#9a94ac"), "crab": Color("#a88a78"), "stilt": Color("#a08c68")}
 const AGAIN := {
+	"hill": ["Put a rock behind you and let it run. It can't turn", "When it's down, run up a leg. The shell on its spine breaks from up there", "It dips one way before it leans the other. Walk uphill, and jump when it rears"],
 	"worm": ["Rock holds. It can't come up through it", "Its body draws back before it falls. Go sideways, not back", "Collar and belly first. Then it has nothing to spit with"],
 	"kraken": ["The ice cracks where an arm is coming. Look down", "An arm that lies flat is an arm you can cut", "It lines up before it charges. Put a hole or a ridge in the way"],
 	"ray": ["Your hair stands up before the lightning. Move then", "Its shoulders light up first. Put them out and it comes down", "It has to feed. Keep it from the spires"],
@@ -508,6 +509,8 @@ func step(dt: float):
 
 ## How far back the camera stands, 0..1.
 func _wide() -> float:
+	if awake() and beast.has_method("close_by"):
+		return 1.0 - beast.close_by()
 	return 1.0 if awake() or (phase == "dead" and t < 6.0) else (beast.wide() if beast.has_method("wide") else 0.0)
 
 func _beast(dt: float, off: bool):
@@ -595,6 +598,10 @@ func title():
 
 func t_all() -> float:
 	return sc.t
+
+## You can't move by yourself just now: lying there, or on your way up a beast.
+func grips() -> bool:
+	return down > 0.0 or beast.has_method("grips") and beast.grips()
 
 func hold() -> bool:
 	return down > 0.0 or beast.has_method("holds") and beast.holds()
@@ -722,6 +729,8 @@ func near() -> bool:
 		sc.near = {"kind": "giant", "ref": work.ref, "at": work.ref.p}
 		sc.prompt = "%s... %d%%" % [str(work.ref.get("doing", "Reading" if signs.has(work.ref) else "Setting the bait")), int(100.0 * work.t / work.need)]
 		return true
+	if beast.has_method("near") and beast.near():
+		return true
 	if phase == "signs":
 		for s in signs:
 			if not read(s.key) and p.distance_to(s.p) < NEAR:
@@ -792,6 +801,8 @@ func use(n: Dictionary):
 	if n.has("camp"):
 		refilled = true
 		_refill()
+	elif n.has("beast"):
+		beast.use(str(n.beast))
 	elif n.has("host"):
 		g.bhunts.say(_host_line(), "At the camp")
 	elif n.has("pot"):
