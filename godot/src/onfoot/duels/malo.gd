@@ -1,15 +1,16 @@
 extends "res://src/onfoot/duels/fighter.gd"
 ## Rask "Two-Coat" Malo (onfoot/duel.gd): a bull in plate with two armies'
 ## coats sewn up the back, and Turncoat, a saw gun he throws the blades out of.
-## They come back. Let him charge at something that won't move. He loses a coat
-## each time you hurt him, and when he has none the yard's own saws come loose.
+## They come back. The coat he wears is how he fights, and it is the warning:
+## in red he charges, so let him find something that won't move; in blue he
+## keeps away and throws; at the end he changes after every order, and between
+## coats all of him is bare. By then the yard's own saws have come loose.
 ## Fought in the open. Models: art/voxel/pipeline/boss_malo.py.
 
-const HP := 4000.0
+const HP := 8000.0
 const HARD := 1.2
 const WIDE := 16.0
 const BODY := 10.0
-const REACH := 84.0
 const SPEED := 66.0
 const CRACKED := "reel"
 
@@ -51,79 +52,100 @@ const POSES := {
 
 const MOVES := {
 	# quick: the blade across you
-	"rip": {"t": 1.05, "link": 0.74, "cue": "malo_rev", "track": 0.34, "rate": 5.0, "go": [0.30, 0.48, 70.0],
-		"keys": [[0.24, "rip_back", "out"], [0.38, "rip_back", ""], [0.48, "rip_hit", "in"], [0.60, "rip_thru", "out"], [0.76, "rip_thru", ""], [1.05, "stalk", ""]],
-		"hits": [{"at": 0.43, "to": 0.55, "k": "arc", "r": 72.0, "a": [-1.3, 1.3], "dmg": 34.0, "push": 80.0}], "do": [[0.39, "whoosh"]]},
+	"rip": {"t": 1.45, "link": 1.12, "cue": "malo_rev", "track": 0.56, "rate": 5.0, "go": [0.66, 0.86, 70.0],
+		"keys": [[0.48, "rip_back", "out"], [0.77, "rip_back", ""], [0.87, "rip_hit", "in"], [0.99, "rip_thru", "out"], [1.14, "rip_thru", ""], [1.45, "stalk", ""]],
+		"hits": [{"at": 0.82, "to": 0.94, "k": "arc", "r": 72.0, "a": [-1.3, 1.3], "dmg": 34.0, "push": 80.0}], "do": [[0.78, "whoosh"]]},
 	# steady: and back again, the same way it came
-	"turn": {"t": 1.30, "link": 1.00, "cue": "malo_snort", "track": 0.48, "rate": 4.0, "go": [0.46, 0.66, 80.0],
-		"keys": [[0.30, "back_back", "out"], [0.54, "back_back", ""], [0.66, "back_hit", "in"], [0.80, "back_thru", "out"], [1.00, "back_thru", ""], [1.30, "stalk", ""]],
-		"hits": [{"at": 0.60, "to": 0.72, "k": "arc", "r": 74.0, "a": [-1.4, 1.4], "dmg": 38.0, "push": 90.0}], "do": [[0.56, "whoosh"]]},
+	"turn": {"t": 1.65, "link": 1.34, "cue": "malo_snort", "track": 0.70, "rate": 4.0, "go": [0.80, 1.00, 80.0],
+		"keys": [[0.48, "back_back", "out"], [0.90, "back_back", ""], [1.01, "back_hit", "in"], [1.15, "back_thru", "out"], [1.35, "back_thru", ""], [1.65, "stalk", ""]],
+		"hits": [{"at": 0.96, "to": 1.08, "k": "arc", "r": 74.0, "a": [-1.4, 1.4], "dmg": 38.0, "push": 90.0}], "do": [[0.91, "whoosh"]]},
 	# held: over his head, and he waits for you to flinch
-	"chop": {"t": 1.95, "cue": "malo_grunt", "track": 1.16, "rate": 3.0, "go": [1.14, 1.34, 74.0],
+	"chop": {"held": 1, "t": 1.95, "cue": "malo_grunt", "track": 1.05, "rate": 3.0, "go": [1.14, 1.34, 74.0],
 		"keys": [[0.42, "high", "out"], [0.90, "high_top", ""], [1.24, "high_top", ""], [1.36, "chop", "in"], [1.62, "chop", ""], [1.95, "wedged", ""]],
 		"hits": [{"at": 1.30, "to": 1.43, "k": "disc", "d": 40.0, "r": 38.0, "dmg": 54.0, "push": 120.0}], "do": [[1.24, "whoosh"], [1.36, "split"]]},
 	# he paws the ground, and then he comes. Be behind something, or beside it
-	"gore": {"t": 1.60, "link": 1.30, "cue": "malo_hoof", "track": 0.84, "rate": 4.6,
+	"gore": {"t": 1.60, "link": 1.30, "cue": "malo_hoof", "track": 0.70, "rate": 4.6,
 		"keys": [[0.30, "paw", "out"], [0.90, "paw", ""], [1.00, "gore", "in"], [1.06, "gore", ""], [1.20, "toss", "out"], [1.60, "stalk", ""]],
 		"hits": [], "do": [[0.46, "paw"], [0.96, "charge"]]},
 	# both hoofs on the ground
-	"hoof": {"t": 1.55, "link": 1.20, "cue": "malo_snort", "track": 0.40, "rate": 3.5,
-		"keys": [[0.36, "hoof_up", "out"], [0.66, "hoof_up", ""], [0.76, "hoof", "in"], [1.10, "hoof", ""], [1.55, "stalk", ""]],
-		"hits": [{"at": 0.72, "to": 0.82, "k": "disc", "r": 46.0, "dmg": 34.0, "push": 90.0}], "do": [[0.76, "stamp"]]},
+	"hoof": {"t": 1.85, "link": 1.50, "cue": "malo_snort", "track": 0.60, "rate": 3.5,
+		"keys": [[0.46, "hoof_up", "out"], [0.96, "hoof_up", ""], [1.05, "hoof", "in"], [1.40, "hoof", ""], [1.85, "stalk", ""]],
+		"hits": [{"at": 1.01, "to": 1.11, "k": "disc", "r": 46.0, "dmg": 34.0, "push": 90.0}], "do": [[1.05, "stamp"]]},
 	# one blade, out and home
-	"saw": {"t": 2.45, "cue": "malo_rev", "track": 0.60, "rate": 4.5,
-		"keys": [[0.30, "aim", "out"], [0.72, "aim", ""], [0.78, "kicked", "out"], [1.10, "catch", ""], [2.05, "catch", ""], [2.45, "reload", ""]],
-		"hits": [], "do": [[0.40, "sight"], [0.76, "throw"]]},
+	"saw": {"t": 3.50, "cue": "malo_rev", "track": 0.74, "rate": 4.5,
+		"keys": [[0.38, "aim", "out"], [0.98, "aim", ""], [1.04, "kicked", "out"], [1.40, "catch", ""], [3.10, "catch", ""], [3.50, "reload", ""]],
+		"hits": [], "do": [[0.76, "whine"], [1.00, "throw"]]},
 	# three of them, and none comes home when the last did
-	"fan": {"t": 2.95, "cue": "malo_rev", "track": 0.66, "rate": 4.0,
-		"keys": [[0.34, "aim", "out"], [0.80, "aim", ""], [0.86, "kicked", "out"], [1.20, "catch", ""], [2.60, "catch", ""], [2.95, "reload", ""]],
-		"hits": [], "do": [[0.42, "sights"], [0.84, "throws"]]},
+	"fan": {"t": 4.00, "cue": "malo_rev", "track": 0.84, "rate": 4.0,
+		"keys": [[0.42, "aim", "out"], [1.08, "aim", ""], [1.14, "kicked", "out"], [1.50, "catch", ""], [3.60, "catch", ""], [4.00, "reload", ""]],
+		"hits": [], "do": [[0.86, "whine"], [1.10, "throws"]]},
+	# one coat off, the other on. Nothing over his plates meanwhile
+	"swap": {"t": 1.90, "link": 1.80, "cue": "malo_tear", "track": 0.40, "rate": 3.0,
+		"keys": [[0.40, "paw", "out"], [0.80, "rage", "out"], [1.35, "rage", ""], [1.90, "stalk", ""]],
+		"hits": [], "do": [[0.60, "off"], [1.40, "on"]]},
 }
 
 const SEQS := [
 	[
 		{"k": "rip", "moves": ["rip", "turn"], "end": "winded", "far": 130.0},
 		{"k": "late", "moves": ["rip", "chop"], "end": "wedged", "far": 130.0},
-		{"k": "gore", "moves": ["gore"], "end": "winded", "near": 80.0},
-		{"k": "saw", "moves": ["saw"], "end": "reload", "near": 70.0},
+		{"k": "gore", "moves": ["gore"], "end": "winded", "near": 80.0, "reach": true},
+		{"k": "run", "moves": ["gore", "rip"], "end": "winded", "near": 60.0},
 		{"k": "hoof", "moves": ["hoof", "turn"], "end": "winded", "far": 120.0},
 	],
 	[
-		{"k": "gore", "moves": ["gore", "gore"], "end": "winded", "near": 70.0},
-		{"k": "rip", "moves": ["rip", "turn", "chop"], "end": "wedged", "far": 130.0},
+		{"k": "saw", "moves": ["saw"], "end": "reload", "near": 70.0, "reach": true},
 		{"k": "fan", "moves": ["fan"], "end": "reload", "near": 60.0},
 		{"k": "hoof", "moves": ["hoof", "saw"], "end": "reload"},
-		{"k": "late", "moves": ["rip", "hoof"], "end": "winded", "far": 130.0},
+		{"k": "turn", "moves": ["turn", "hoof"], "end": "winded", "far": 120.0},
+		{"k": "off", "moves": ["turn", "saw"], "end": "reload", "far": 130.0},
 	],
 	[
-		{"k": "gore", "moves": ["gore", "gore", "chop"], "end": "wedged", "near": 60.0},
-		{"k": "rip", "moves": ["rip", "turn", "rip", "chop"], "end": "wedged", "far": 130.0},
-		{"k": "fan", "moves": ["turn", "fan"], "end": "reload"},
-		{"k": "hoof", "moves": ["hoof", "hoof", "gore"], "end": "winded"},
+		{"k": "gore", "coat": "blue", "moves": ["swap", "gore", "chop"], "end": "wedged", "reach": true},
+		{"k": "rip", "coat": "blue", "moves": ["swap", "rip", "turn", "chop"], "end": "wedged", "far": 150.0},
+		{"k": "run", "coat": "blue", "moves": ["swap", "gore", "rip"], "end": "winded"},
+		{"k": "fan", "coat": "red", "moves": ["swap", "fan"], "end": "reload"},
+		{"k": "saw", "coat": "red", "moves": ["swap", "saw"], "end": "reload", "reach": true},
+		{"k": "hoof", "coat": "red", "moves": ["swap", "hoof", "saw"], "end": "reload", "far": 150.0},
 	],
 ]
 
 const OPENS := {
-	"stuck": {"t": 2.6, "spot": "any", "pose": "stuck"},      # horns first into something that didn't move
-	"wedged": {"t": 1.9, "spot": "any", "pose": "wedged"},    # the saw is in the ground
-	"winded": {"t": 1.8, "spot": "front", "pose": "winded"},  # the plates over his chest hang open
-	"reload": {"t": 2.0, "spot": "front", "pose": "reload"},  # another blade for Turncoat
-	"reel": {"t": 2.6, "spot": "any", "pose": "reel"},
+	"stuck": {"t": 4.0, "spot": "any", "pose": "stuck"},      # horns first into something that didn't move
+	"wedged": {"t": 3.5, "spot": "any", "pose": "wedged"},    # the saw is in the ground
+	"winded": {"t": 3.5, "spot": "front", "pose": "winded"},  # the plates over his chest hang open
+	"reload": {"t": 3.5, "spot": "front", "pose": "reload"},  # another blade for Turncoat
+	"reel": {"t": 3.6, "spot": "any", "pose": "reel"},
+	"stagger": {"t": 5.0, "spot": "any", "pose": "reel"},
 }
-const SAY := ["Fine. Concord white never suited me.", "No coats, then. Just me. LET THEM LOOSE!"]
+const GLOWS := {"motor": ["motor"], "plates": ["plates"], "stagger": ["torso", "plates"]}      # which of his parts each target is (duel.gd glows())
+const ALL := ["stuck", "wedged", "winded", "reload", "reel"]
+const TARGETS := [
+	[{"k": "motor", "hp": 0.08, "in": {"rip": [0.2, 9.0], "gore": [0.2, 9.0], "chop": [0.3, 9.0]}, "open": ALL, "size": 15.0}],
+	[{"k": "plates", "hp": 0.08, "side": "front", "in": {"saw": [0.4, 9.0], "fan": [0.4, 9.0]}, "open": ALL, "size": 15.0}],
+	[{"k": "motor", "hp": 0.05, "in": {"swap": [0.1, 9.0], "gore": [0.2, 9.0]}, "open": ALL, "size": 15.0}, {"k": "plates", "hp": 0.05, "in": {"swap": [0.1, 9.0], "saw": [0.4, 9.0]}, "open": ALL, "size": 15.0}],
+]
+const AGAIN := ["Which side were you on again? Doesn't matter.", "Back in one piece. I can fix that."]
+const HINTS := ["Red coat: he charges. Have a scrap heap behind you, and not behind you for long", "Blue coat: he keeps away and throws. The blades come home, so mind your back", "He changes coats now. Between the two, nothing covers him"]
+const SAY := ["Red's for running. Blue's for doing it slowly.", "Whose side? BOTH of them. LET THEM LOOSE!"]
 const EMBER := Color(1.0, 0.56, 0.20)
 const STEEL := Color(1.0, 0.80, 0.50)
 const RUSH := 350.0              # units/s, horns first
 const RUSH_FAR := 460.0
 const RUSH_DMG := 48.0
-const SAW_V := 360.0
-const SAW_BACK := 300.0
-const SAW_FAR := 330.0
+const SAW_V := 280.0             # a roll is quicker
+const SAW_BACK := 250.0
+const SAW_FAR := 300.0
 const SAW_R := 15.0
 const SAW_DMG := 30.0
 const LOOSE_V := 120.0           # the two that go round the yard by themselves
 const LOOSE_IN := 26.0           # how far off the wall they run
 
+var REACH := 84.0                # how near he wants you: the coat says (duel.gd walks him in)
+var coat := "red"                # red, blue, or "" between them
+var next_ := "blue"
+var hinted := -1
+var hum := 0.0
 var saws: Array = []             # {o, a, x, far, w: s it waits out there, st: out|wait|back, t, hit, p}
 var loose: Array = []            # {u: how far round the yard, v}
 var loose_cd := 0.0
@@ -141,6 +163,9 @@ func _init(duel):
 		hang("hips", Vector3(-3.4, y, 1.6), Vector3(-1, y * 0.05, 0), 7.0, ["tail_r", "tail_r_end"])
 	for y in [-1.6, -4.6]:
 		hang("hips", Vector3(-3.4, y, 1.6), Vector3(-1, y * 0.05, 0), 7.0, ["tail_l", "tail_l_end"])
+	for y in [5.4, -5.4]:                # and down each side of him, in front
+		var k := "tail_r" if y > 0.0 else "tail_l"
+		hang("hips", Vector3(2.2, y, 2.4), Vector3(0.25, signf(y), 0), 6.4, [k, k + "_end"])
 
 func setup() -> Vector2:
 	var r: Rect2 = d.box
@@ -165,7 +190,36 @@ func start_at() -> Vector2:
 	return (d.box as Rect2).get_center() + Vector2(0, -s.T * 3.0)
 
 func torso() -> String:
-	return "torso_%d" % (0 if d.phase == 0 else (1 if d.phase == 1 else 2))
+	if gone >= 0.0:
+		return "torso_2"
+	return "torso_0" if d.ph in ["wait", "intro"] else str({"red": "torso_1", "blue": "torso_3"}.get(coat, "torso_2"))
+
+func sleeves() -> String:
+	return "" if gone >= 0.0 or coat == "" or d.ph in ["wait", "intro"] else "_" + coat
+
+func _wear(c: String):
+	coat = c
+	next_ = "blue" if c == "red" else "red"
+	REACH = 84.0 if c == "red" else 210.0
+
+## Every order at the end begins with the coat he hasn't got on.
+func may(q_: Dictionary) -> bool:
+	return not q_.has("coat") or str(q_.coat) == coat
+
+func spot_of(k: String) -> Vector3:
+	if o.is_empty():
+		return super(k)
+	return (o.ha_r as Vector3) + (o.hd as Vector3) * 2.0 * VOX + Vector3(0, 0, 10.0) if k == "motor" else Body.on_chest(o, Vector3(6.0, 0, 9.6))
+
+func broke(k: String):
+	super(k)
+	sound("malo_hurt", 0.0)
+	sound("malo_crash", -2.0, 1.2)
+	if k == "motor":
+		saws = []
+
+func dust_col() -> Color:
+	return Color(0.78, 0.66, 0.52)
 
 func dusk() -> float:
 	return [0.8, 0.72, 0.66][d.phase] if gone < 0.0 else 0.85
@@ -179,18 +233,22 @@ func met(first: bool):
 func halt():
 	super()
 	saws = []
+	if coat == "":
+		_wear(next_)
 
 func reset():
 	super()
 	halt()
 	loose = []
+	_wear("red")
 
 func turned(n: int):
 	super(n)
 	sound("malo_tear", 1.0)
+	_wear("blue")
 	sound("malo_roar", 0.0, 0.92)
 	for i in range(8):
-		bit("vx_rm_tail_%s_end" % ("l" if n == 1 else "r"), Vector3(d.at.x, d.at.y, rnd(20.0, 48.0)), rnd(40.0, 110.0))
+		bit("vx_rm_tail_%s_end" % ("r" if n == 1 else "l"), Vector3(d.at.x, d.at.y, rnd(20.0, 48.0)), rnd(40.0, 110.0))
 	if n == 2:
 		sound("malo_rev", 2.0, 0.8)
 		loose = [{"u": 0.12, "v": 1.0}, {"u": 0.62, "v": 1.0}]
@@ -207,6 +265,8 @@ func fallen():
 
 func opening(k: String):
 	super(k)
+	if coat == "":
+		_wear(next_)
 	if k == "stuck":
 		sound("malo_crash", 2.0)
 		kick({"lean": 1.8, "z": -16.0, "nod": 1.6})
@@ -255,11 +315,19 @@ func event(n: String):
 		"charge":
 			sound("malo_charge", 1.0)
 			run = {"a": d.yaw, "left": RUSH_FAR, "hit": false}
-		"sight":
-			_sight(0.0, 0.36)
-		"sights":
-			for k in range(3):
-				_sight((k - 1) * 0.42, 0.42)
+		"whine":                      # the blade spins up, and he settles behind it
+			sound("malo_rev", 2.0, 1.6)
+			for i in range(6):
+				s.acts.chips(d.at + fwd() * 26.0, Vector2.from_angle(d.yaw + rnd(-1.4, 1.4)), 2, 30.0, "vx_act_spark", 1.1)
+		"off":
+			sound("malo_tear", 2.0)
+			for i in range(5):
+				bit("vx_rm_tail_%s_end" % ("r" if coat == "red" else "l"), Vector3(d.at.x, d.at.y, rnd(20.0, 48.0)), rnd(40.0, 90.0))
+			next_ = "blue" if coat == "red" else "red"
+			coat = ""
+		"on":
+			sound("malo_snort", 1.0)
+			_wear(next_)
 		"throw":
 			_throw(0.0, 0.10)
 		"throws":
@@ -278,27 +346,13 @@ func _wreck(bl: Dictionary):
 		for k in range(4):
 			pool((bl.p as Vector2) + Vector2.from_angle(TAU * k / 4.0 + 0.4) * 17.0, 17.0, 5.5, 9.0)
 
-## Where a blade is about to go, before it does: no blow in that line itself.
-func _sight(da: float, T: float):
-	bar(d.at, d.yaw + da, reach_of(d.at, d.yaw + da, SAW_FAR, true), 10.0, T, 0.0, "sight", 0.0)
-	bars[-1].da = da
-
 func _throw(da: float, wait: float):
 	sound("malo_throw", 0.0, 1.0 + da * 0.1)
 	var a: float = d.yaw + da
 	saws.append({"o": d.at, "a": a, "x": 24.0, "far": maxf(40.0, reach_of(d.at, a, SAW_FAR, true)), "w": wait, "st": "out", "t": 0.0, "hit": false, "p": d.at + Vector2.from_angle(a) * 24.0})
 
-func line_hit(a: Vector2, ang: float, far: float, w: float, dmg: float, push := 60.0) -> bool:
-	return false if dmg <= 0.0 else super(a, ang, far, w, dmg, push)
-
 func tick(n: String, mt: float, dt: float) -> bool:
-	if n in ["saw", "fan"]:
-		for x in bars:
-			if str(x.k) == "sight":          # the line turns with him until it's off
-				x.p = d.at
-				x.a = d.yaw + float(x.da)
-				x.far = reach_of(d.at, float(x.a), SAW_FAR, true)
-	elif n == "gore" and not run.is_empty():
+	if n == "gore" and not run.is_empty():
 		_rush(dt)
 		if d.mv == "gore":
 			d.mt = minf(mt, 1.04) if not run.is_empty() else 1.05
@@ -352,6 +406,17 @@ func round_at(u: float) -> Vector2:
 
 func step(dt: float):
 	super(dt)
+	if d.ph == "fight" and hinted < d.phase and d.pt > 1.0:
+		hinted = d.phase
+		d.g.notify(HINTS[d.phase], Color("#8fe07a"))
+	hum -= dt
+	if hum <= 0.0 and saws.any(func(x): return str(x.st) == "back"):      # you hear it come home
+		hum = 0.30
+		var near_ := INF
+		for x in saws:
+			if str(x.st) == "back":
+				near_ = minf(near_, s.player.p.distance_to(x.p))
+		sound("malo_rip", clampf(2.0 - near_ * 0.06, -16.0, 2.0), 1.3)
 	for x in saws:
 		x.t = float(x.t) + dt
 		var f := Vector2.from_angle(float(x.a))
@@ -428,7 +493,7 @@ func stepped(i: int):
 		sound("malo_step", -12.0)
 
 func posed(dt: float):
-	if d.mv in ["rip", "turn", "chop"] and dt > 0.0 and d.mt > 0.36:
+	if d.mv in ["rip", "turn", "chop"] and dt > 0.0 and d.mt > 0.72:
 		trail.append([(o.ha_r as Vector3) + (o.hd as Vector3) * TIP * VOX, 0.16])
 
 func parts() -> Array:
@@ -436,13 +501,23 @@ func parts() -> Array:
 	var hr: Vector3 = o.ha_r
 	var up := (o.way as Basis).x if absf(hd.z) > 0.75 else Vector3(0, 0, 1)
 	var out: Array = [["vx_rm_gun_%d" % int(gun_empty()), hr, Limbs.aim(hd, up), Vector3(0, 0, 5.0), 0.5, hr + hd * 8.0 * VOX]]
-	if d.mv != "" and not gun_empty():       # the blade turns
+	out.append(["vx_rm_motor", hr + Limbs.aim(hd, up) * Vector3(-1.0, 0, 5.6) * VOX, Limbs.aim(hd, up), Vector3.ZERO, 0.9, hr + hd * 3.0 * VOX])
+	if coat != "red" and not d.ph in ["wait", "intro"] or gone >= 0.0:
+		out.append(["vx_rm_plates", o.waist, o.chest, Vector3.ZERO, 0.5, Body.on_chest(o, Vector3(5.0, 0, 9.0))])
+	var still: bool = not d.aim_of("motor").is_empty() and float(d.aim_of("motor").left) <= 0.0
+	if d.mv != "" and not gun_empty() and not still:       # the blade turns
 		var way := Limbs.aim(hd, up)
 		out.append(["vx_rm_saw", hr + way * Vector3(13.4, 0, 4.0) * VOX, way * Basis(Vector3(1, 0, 0), PI * 0.5) * Basis(Vector3(0, 0, 1), float(s.t) * 22.0), Vector3(0, 0, 1.0), 0.6, hr + hd * 14.0 * VOX])
 	return out
 
 func _cloth_parts() -> Array:
-	return super().filter(func(x): return not (d.phase >= 1 and str(x[0]).contains("tail_l")) and not (d.phase >= 2 and str(x[0]).contains("tail_r")))
+	if gone >= 0.0 or coat == "":
+		return []
+	var all := super()
+	if not d.ph in ["wait", "intro"]:
+		for x in all:                    # one coat, both sides of him
+			x[0] = str(x[0]).replace("tail_l" if coat == "red" else "tail_r", "tail_r" if coat == "red" else "tail_l")
+	return all
 
 func _saw(v, p: Vector2, h: float, tilt := 0.0, way := 0.0):
 	var b := Basis(Vector3(0, 0, 1), way) * Basis(Vector3(1, 0, 0), tilt) * Basis(Vector3(0, 0, 1), float(s.t) * 26.0)
@@ -470,14 +545,12 @@ func draw_more(v):
 			var p := round_at(float(x.u))
 			var q2 := round_at(float(x.u) + 0.004)
 			_saw(v, p, 13.0, PI * 0.5, (q2 - p).angle())
+	if d.mv in ["saw", "fan"] and saws.is_empty() and d.mt > 0.76 and d.mt < 1.1:      # sparks off the spinning blade
+		v.add_light(d.at + fwd() * 26.0, 30.0, 90.0, STEEL, 2.2)
 	if not run.is_empty():
 		v.add_light(d.at + fwd() * 20.0, 30.0, 80.0, EMBER, 1.2)
 
+## The rut the loose ones run in: worn into the yard, there from the start.
 func draw_marks(ci: CanvasItem, _tan_v: float):
-	if d.mv == "gore" and (d.mt < 0.98 or not run.is_empty()):
-		var a: float = d.yaw if run.is_empty() else float(run.a)
-		var far: float = reach_of(d.at, a, RUSH_FAR if run.is_empty() else float(run.left))
-		lane(ci, d.at, a, far, 20.0, clampf(d.mt / 0.96, 0.0, 1.0))
-	if d.phase >= 2 and d.ph == "fight":      # the rut they run in
-		var r: Rect2 = (d.box as Rect2).grow(-LOOSE_IN)
-		ci.draw_rect(r, Color(1.0, 0.45, 0.2, 0.16), false, 5.0)
+	if d.phase >= 2:
+		ci.draw_rect((d.box as Rect2).grow(-LOOSE_IN), Color(0.0, 0.0, 0.0, 0.22), false, 5.0)
