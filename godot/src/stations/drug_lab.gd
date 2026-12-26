@@ -552,7 +552,7 @@ func opened(q: Dictionary):
 			solids.erase(door_box)
 			build_nav()
 			relight()
-			g.audio.play("hatch", Vector2.ZERO)
+			g.audio.play("hangar_door", Vector2.ZERO)
 		"free":
 			_free(cages[int(q.cage)])
 		"burn":
