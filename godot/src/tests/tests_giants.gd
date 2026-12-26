@@ -31,6 +31,7 @@ func suites() -> Array:
 		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
+		test_stone_ray, test_stone_dodges, test_stone_sting, test_stone_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
 		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour, test_scorch, test_giant_stagger]
 
@@ -187,9 +188,10 @@ func test_giant_offers():
 
 # ---------------------------------------------------------------- the hunt
 
-func _site(tier := 4, kind := "worm") -> Array:
+func _site(tier := 4, kind := "worm", form := "") -> Array:
 	t.fresh()
 	bot.kind = kind
+	bot.form = form
 	g.settings[g.devmode.KEY] = false
 	preload("res://src/onfoot/foot_bot.gd").dev_kit(g, "late")
 	var m: Dictionary = bot.board(tier, 11)
@@ -1598,8 +1600,8 @@ const RAY_MOVES := ["pass", "clap", "clap_late", "lash", "bolts", "skim", "orbs"
 
 ## The fight, with you in the open and the ray in the air near you, about to
 ## do that move and nothing after it.
-func _ray(move := "", tier := 4) -> Array:
-	var q := _site(tier, "ray")
+func _ray(move := "", tier := 4, form := "") -> Array:
+	var q := _site(tier, "ray", form)
 	var h = q[1]
 	var w = q[2]
 	h.phase = "fight"
@@ -1700,7 +1702,7 @@ func test_ray_dodges():
 	_leave()
 
 func test_ray_openings():
-	for k in Ray.OPENS:
+	for k in Ray.OPENS.keys().filter(func(x): return x != "stuck"):
 		var q := _ray()
 		var w = q[2]
 		w._to("fight")
@@ -1775,6 +1777,7 @@ func test_ray_tries():
 
 func test_ray_end():
 	bot.kind = "ray"
+	bot.form = ""
 	var say: String = bot.one(3, "mid", 11)
 	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
 	var sc = bot.sc
@@ -1787,6 +1790,109 @@ func test_ray_end():
 	ok(parts.size() >= 3 and str(parts[0].k) == "sr_spark", "parts for what you cut (%d)" % parts.size())
 	var hd: Array = g.giants.heads()
 	ok(hd.size() == 1 and str(hd[0].kind) == "ray" and str(g.home.trophies()[0].model) == "vx_gb_ray_blade", "its head is yours: " + g.giants.about(hd[0]))
+	_leave()
+
+# --------------------------------------------------------- the Stone stingray
+
+const Stone := preload("res://src/planets/giants/stone_ray.gd")
+
+func test_stone_ray():
+	var q := _ray("", 4, "stone")
+	var w = q[2]
+	ok(w is Stone and str(q[3].hunt.form) == "stone" and str(q[1].info.name) == "Stone stingray", "in iron scrub a Storm ray is a Stone stingray")
+	ok(["skin", "skin_x", "eye", "eye_x", "tail_a", "tail_b", "tail_x", "blade", "bust", "plate_0", "plate_1", "plate_2", "plate_3"].all(func(m): return _model("vx_gb_ray_st_" + m)), "it has a body of its own")
+	ok(_ray()[2].form == "storm", "and elsewhere it is the one it was")
+	var known := {}
+	for list in Stone.STONE_ORDERS:
+		for x in list:
+			ok(x.end in Ray.OPENS and (x.moves as Array).size() >= 2 and (x.end != "stuck" or x.moves[-1] == "sting"), "%s: more than one attack, then an opening" % x.k)
+			for m in x.moves:
+				known[m] = true
+	ok(known.has("sting") and known.has("drop"), "its own attacks are in its orders")
+	for m in ["sting", "drop"]:
+		q = _ray(m, 4, "stone")
+		w = q[2]
+		w.changed = true
+		var life := _life()
+		var saw := [-1.0, -1.0]                          # when its tail or its body was over you, and when it hurt
+		var time := [0.0]
+		_run(q, 12.0, func():
+			time[0] += STEP
+			if saw[0] < 0.0 and (w.aimed > 0.3 or w.st == "drop" and w.alt() > 380.0):
+				saw[0] = time[0]
+			if saw[1] < 0.0 and _life() < life:
+				saw[1] = time[0]
+			return saw[1] >= 0.0 or w.st in w.OPENS)
+		ok(saw[1] > 0.0 and saw[0] > 0.0 and saw[1] - saw[0] > 0.6, "%s: you see it coming %.1f s before it hurts" % [m, saw[1] - saw[0]])
+		ok(not q[0].dead and life - _life() < life * 0.75, "%s: no single blow kills (%d of %d)" % [m, int(life - _life()), int(life)])
+	_leave()
+
+func test_stone_dodges():
+	for m in ["sting", "drop"]:
+		var q := _ray(m, 4, "stone")
+		var w = q[2]
+		var life := _life()
+		_run(q, 12.0, func():
+			q[0].player.roll = 0.2
+			return w.st in w.OPENS)
+		ok(_life() == life and w.brain.dodges > 0, "%s: a roll goes through it" % m)
+	# out past its nose as it comes down
+	var q := _ray("drop", 4, "stone")
+	var w = q[2]
+	var life := _life()
+	_run(q, 9.0, func():
+		if w.st == "drop" and w.brain.told.has("fall"):
+			q[0].player.p = w.p + w.fwd() * 110.0
+		return w.st in w.OPENS)
+	ok(_life() == life, "drop: past its nose it misses you")
+	_leave()
+
+## Its tail strikes where it is drawn, sticks, and what is broken stays off.
+func test_stone_sting():
+	var q := _ray("", 4, "stone")
+	var w = q[2]
+	_order(w, ["sting"], "stuck")
+	var off := [0.0]
+	_run(q, 9.0, func():
+		for i in range(4):
+			if w.brain.told.has("hit%d" % i) and not off.has(i):
+				off.append(i)
+				var at: Vector3 = w.tip()
+				off[0] = maxf(off[0], Vector2(at.x, at.y).distance_to(w.struck) + maxf(0.0, at.z - q[1].ground(w.struck) - 16.0))
+		return w.st == "stuck")
+	ok(off.size() == 3 and off[0] < 26.0, "two stabs, and the point of its tail is where each hurts (%d off)" % int(off[0]))
+	ok(w.st == "stuck" and w.brain.left() == ["tail"], "the last one sticks, and the barb is what to break")
+	_run(q, 0.6)
+	ok(w.spots.any(func(x): return str(x[1]) == "tail" and Vector2(x[2].x, x[2].y).distance_to(w.struck) < 60.0 and float(x[2].z) - q[1].ground(w.struck) < 90.0), "and it can be shot, right there in the ground")
+	w.part.tail = 1.0
+	w._strike([Vector2.ZERO, "tail", Vector3.ZERO, 10.0], 60.0)
+	_run(q, 0.2)
+	ok(w.broken("tail") and w.st == "crash" and w.brain.down, "break it and down it comes")
+	w.changed = true
+	w.brain.stop()
+	w._to("fight")
+	_run(q, 0.1)
+	w.brain.own.back = 1.0
+	w._strike([Vector2.ZERO, "back", Vector3.ZERO, 10.0], 60.0)
+	_run(q, 0.1)
+	ok(w.broken("back") and w.o.lost.has("back") and w.soft("back") >= 0.5, "its crust comes off, and it is soft under it")
+	_order(w, ["drop"])
+	_run(q, 9.0, func(): return w.st in w.OPENS)
+	ok(w.plates.is_empty(), "with no crust it throws no plates")
+	_leave()
+
+func test_stone_end():
+	bot.kind = "ray"
+	bot.form = "stone"
+	var say: String = bot.one(3, "mid", 11)
+	bot.form = ""
+	ok(say.contains("KILLED IT"), "a careful hunter brings one down: " + say)
+	var h = bot.h
+	_run([bot.sc, h, h.beast], 5.0)
+	var broken: Array = h.beast.broken_parts().filter(func(k): return str(k).length() > 2)
+	var loot: Array = h.beast.loot()
+	ok(loot.size() >= 3 and str(loot[0].k) == "sr_spark", "parts for what you broke (%s: %d)" % [str(broken), loot.size()])
+	ok(g.giants.about(g.giants.heads()[0]).begins_with("Stone stingray") and str(g.home.trophies()[0].model) == "vx_gb_ray_st_blade", "its barb is yours: " + g.giants.about(g.giants.heads()[0]))
 	_leave()
 
 # ------------------------------------------------------------ the Volcano crab

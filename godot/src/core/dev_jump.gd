@@ -58,6 +58,8 @@ func list(cat: String) -> Array:
 		"giant", "wild":
 			for k in g.giants.KINDS:
 				out.append([k, str(g.giants.KINDS[k].name)])
+				for f in (g.giants.KINDS[k].get("forms", {}) as Dictionary).values():
+					out.append([k + ":" + str(f), str(g.giants.FORMS[f].name)])
 		"foot":
 			for k in g.ground.TYPES:
 				out.append(["site:" + k, "%s  (in space)" % str(g.ground.TYPES[k].name)])
@@ -208,15 +210,19 @@ func _boss(key: String) -> Dictionary:
 			return m
 	return {}
 
-func _den(kind: String) -> Dictionary:
-	var lands: Array = g.sites.all().filter(func(s): return bool(s.get("wild", false)) and not s.get("story", false) and g.giants.Biomes.key_of(s) in g.giants.KINDS[kind].biomes)
+## "ray", or "ray:stone" for a cousin of it, where that one lives.
+func _den(key: String) -> Dictionary:
+	var kind := key.get_slice(":", 0)
+	var forms: Dictionary = g.giants.KINDS[kind].get("forms", {})
+	var lands: Array = g.sites.all().filter(func(s): return bool(s.get("wild", false)) and not s.get("story", false) and g.giants.Biomes.key_of(s) in g.giants.KINDS[kind].biomes \
+		and str(forms.get(g.giants.Biomes.key_of(s), "")) == (key.get_slice(":", 1) if key.contains(":") else ""))
 	if lands.is_empty():
 		return {}
 	return lands[randi() % lands.size()]
 
 func _giant(kind: String) -> Dictionary:
 	var s := _den(kind)
-	return {} if s.is_empty() else g.giants.make(kind, g.db.system_of(g.sites.planet_of(s)), s)
+	return {} if s.is_empty() else g.giants.make(kind.get_slice(":", 0), g.db.system_of(g.sites.planet_of(s)), s)
 
 ## Somewhere wild, and one of these is about.
 func _wild(kind: String, tier: int, kit: String) -> bool:
@@ -225,7 +231,7 @@ func _wild(kind: String, tier: int, kit: String) -> bool:
 		return false
 	_drop()
 	gear(kit, tier if tier > 0 else 3)
-	var m: Dictionary = g.bhunts.put_stray(s, kind)
+	var m: Dictionary = g.bhunts.put_stray(s, kind.get_slice(":", 0))
 	if tier > 0:
 		m.tier = tier
 	return _land(str(s.key))

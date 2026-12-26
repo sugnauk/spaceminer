@@ -29,6 +29,7 @@ var nade_t := -9.0
 var swap_t := -9.0
 var camps := 0
 var kind := "worm"
+var form := ""                    # a cousin of it (giants.gd FORMS)
 
 func _init(game, tests):
 	g = game
@@ -41,6 +42,7 @@ func arg(k: String, d: String) -> String:
 
 func run():
 	kind = arg("--gb-kind", "worm")
+	form = arg("--gb-form", "")
 	var tier := int(arg("--gb-tier", "4"))
 	var kit := arg("--gb-kit", ["mid", "late", "elite"][tier - 3])
 	care = float(arg("--gb-care", "0.8"))
@@ -48,7 +50,8 @@ func run():
 		print(one(tier, kit, 11 + i * 37 + int(arg("--gb-seed", "0"))))
 
 func board(tier: int, seed_v: int):
-	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS[kind].biomes)[0]
+	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS[kind].biomes \
+		and str(G.KINDS[kind].get("forms", {}).get(G.Biomes.key_of(q), "")) == form)[0]
 	if not g.ground.active().is_empty():
 		g.ground.abandon()
 	if g.scenes.in_mode():

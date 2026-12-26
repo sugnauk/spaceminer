@@ -959,7 +959,8 @@ void fragment() {
 	if (skin >= 0 && mat == 203) {                  // the Storm ray's shoulders, gold when they are what to shoot at
 		float k3 = texelFetch(skins, ivec2(3, skin), 0).w;
 		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
-		vec2 d3 = (vec2(at.x, abs(at.y - float(size.y) * 0.5)) - vec2(float(size.x) * 0.5 + 42.0, 35.0)) / vec2(19.0, 40.0);
+		vec2 d3 = vec2(at.x - float(size.x) * 0.5, abs(at.y - float(size.y) * 0.5));
+		d3 = size.y > 500 ? (d3 - vec2(42.0, 35.0)) / vec2(19.0, 40.0) : (d3 - vec2(-6.0, 22.0)) / vec2(66.0, 62.0);      // the stone one's is a narrower skin, and its crust lies further back
 		float core = clamp(1.0 - dot(d3, d3) + 0.16 * sin(at.y * 0.55 + at.x * 0.25), 0.0, 1.0);        // hot in the middle, embers at the rim
 		albedo = mix(albedo, mix(vec3(0.80, 0.24, 0.03), vec3(1.0, 0.80, 0.46), core), min(1.0, k3 * 1.4));
 		emit = max(emit, k3 * mix(0.45, 1.05, core));

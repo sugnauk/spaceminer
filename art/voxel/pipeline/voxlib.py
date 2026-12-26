@@ -1178,6 +1178,29 @@ BOOKS = {
         ("f3_bell3", "#b8d0ff", 0.3, 0),
         ("f3_eye", "#100a18", 0, 0.4),
     ],
+    # the stone stingray (giant_ray_stone.py): the first six are its cracks and the twelfth its
+    # crust, as in "ray"
+    "raystone": [
+        ("rs_vein1", "#d6f6ff", 1.0, 0),
+        ("rs_halo1", "#3fa8dc", 0.6, 0),
+        ("rs_vein2", "#d6f6ff", 1.0, 0),
+        ("rs_halo2", "#3fa8dc", 0.6, 0),
+        ("rs_vein3", "#d6f6ff", 1.0, 0),
+        ("rs_halo3", "#3fa8dc", 0.6, 0),
+        ("rs_stone", "#6f716c", 0, 0),
+        ("rs_hide", "#585b59", 0, 0),
+        ("rs_hide2", "#434749", 0, 0),
+        ("rs_pale", "#8d8c82", 0, 0),
+        ("rs_dark", "#2b2f33", 0, 0),
+        ("rs_crust", "#7b7d76", 0, 0),
+        ("rs_belly", "#b7b1a0", 0, 0),
+        ("rs_raw", "#6a5560", 0, 0),
+        ("rs_raw2", "#4c3d48", 0, 0),
+        ("rs_eye", "#e8fbff", 1.2, 0),
+        ("rs_eye2", "#49b8e6", 0.7, 0),
+        ("rs_bone", "#e6dcc4", 0.03, 0),
+        ("rs_bone2", "#a99f8a", 0, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

@@ -16,7 +16,9 @@ extends SceneTree
 ## bay_snap_late, bay_frost, bay_spit, pant, again, death, dead. For the Storm ray put ray: in
 ## front: ray:signs, sign1, sign2, bait, camp, map, lurk, wake, pass, clap,
 ## clap_late, lash, bolts, skim, wall (into a spire), feed, overload, spent,
-## orbs, cage, cross, break, run, spin, nova, cut, death, dead. For the Stiltwalker put
+## orbs, cage, cross, break, run, spin, nova, cut, death, dead; with stone- in front of
+## those the Stone stingray: also sting, drop, hail (drop, once it is hurt), stuck.
+## For the Stiltwalker put
 ## stilt: in front: stilt:signs, sign1, sign2, bait, camp, map, sleep, wake,
 ## spear, late, pin, flurry, march, sweep, scythe, drop, grab, held, caught,
 ## cage, fell, stuck, spent, leg, crash, break, run, lunge, snap, roots, death,
@@ -36,6 +38,7 @@ var frame := 0
 var out := "/tmp/giant.png"
 var what := "breach"
 var kind := "worm"
+var form := ""             # a cousin of it (giants.gd FORMS)
 var times: Array = [10, 40, 60, 80, 100, 120]
 var cols := 3
 var full := false
@@ -55,6 +58,9 @@ func _initialize():
 	if what.contains(":"):
 		kind = what.get_slice(":", 0)
 		what = what.get_slice(":", 1)
+	if kind == "ray" and what.contains("-"):
+		form = what.get_slice("-", 0)
+		what = what.get_slice("-", 1)
 	if a.size() > 2: times = _frames(a[2])
 	if a.size() > 3: cols = int(a[3])
 	if a.size() > 4: full = a[4] == "full"
@@ -86,7 +92,8 @@ func board():
 	g.personal.st().guns = [{"key": "rifle", "r": 0}, {"key": "pistol", "r": 0}]
 	g.personal.st().gun = 0
 	g.giants.rng.seed = 5
-	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS[kind].biomes)[0]
+	var st: Dictionary = g.sites.all().filter(func(q): return bool(q.get("wild", false)) and G.Biomes.key_of(q) in G.KINDS[kind].biomes \
+		and str(G.KINDS[kind].get("forms", {}).get(G.Biomes.key_of(q), "")) == form)[0]
 	var m: Dictionary = g.giants.make(kind, 0, st)
 	m.tier = tier
 	m.seed = 7
@@ -356,6 +363,15 @@ func _setup_ray(h):
 			w._open_up("spent")
 		"cut":
 			w._to("bolts")
+		"hail":
+			w.changed = true
+			w._to("drop")
+		"stuck":
+			w.p = spot + Vector2(30, -300)
+			w.brain.seq = ["sting"]
+			w.brain.si = 1
+			w.brain.ending = "stuck"
+			w._to("sting")
 		"break":
 			w.hp = w.top * 0.6
 			w._to("break")
@@ -674,6 +690,10 @@ func _process(dt: float) -> bool:
 	if frame == 40:
 		board()
 	if frame < 260:
+		return false
+	if frame == 260 and game.sites.scene() == null:          # still loading: on a busy machine that takes more frames
+		frame -= 1
+		OS.delay_msec(10)
 		return false
 	if frame == 260:
 		setup()

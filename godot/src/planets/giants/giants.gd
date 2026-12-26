@@ -17,6 +17,7 @@ const ODDS := 0.35                # a board that could post one, once you have k
 const JUMPS := 3                  # how far off its country may lie
 const PAY := 1.7
 
+## forms: {biome: a row of FORMS}, where its cousins live.
 ## at: places on the field, 0..1. model: a sprite, or a set giant_hunt.gd lays out.
 const KINDS := {
 	"worm": {"name": "Great worm", "biomes": ["desert", "badlands"], "tier": 4, "cuts": [0.6, 0.25], "zoom": 0.5, "pan": 390.0,
@@ -80,7 +81,7 @@ const KINDS := {
 			{"key": "open", "label": "Out on the open rock: room to run", "at": [0.31, 0.42], "say": ""},
 			{"key": "camp", "label": "Close to the camp and its ammunition", "at": [0.47, 0.80], "say": ""}],
 		"bait": "vx_gb_ray_rod", "bait_say": "The rod is calling the lightning down. Get clear of it",
-		"parts": {"left": "sr_vein", "right": "sr_vein", "tail": "sr_sting", "horns": "sr_scoop"}, "always": "sr_spark", "trophy": "vx_gb_ray_blade"},
+		"parts": {"left": "sr_vein", "right": "sr_vein", "tail": "sr_sting", "horns": "sr_scoop"}, "always": "sr_spark", "forms": {"ironwood": "stone"}, "trophy": "vx_gb_ray_blade"},
 	"crab": {"name": "Volcano crab", "biomes": ["emberwood", "ashland"], "tier": 4, "cuts": [0.6, 0.25], "den": "lava", "zoom": 0.45, "pan": 400.0, "lair": [0.5, 0.27],
 		"names": ["Old Cinder", "The Sunday Mountain", "Mother Slag", "Grandfather Kiln", "The Hill That Left", "Two-Hand Tully", "The Slow Eruption"],
 		"desc": "%s, a Volcano crab, sleeps in the lava at %s on %s. All you see of it is a small volcano, which isn't on last year's map. Track it, wake it and kill it",
@@ -114,6 +115,16 @@ const KINDS := {
 		"bait": "vx_gb_stilt_knock", "bait_say": "The knocker beats like another one walking. Get clear of it, and watch the trees",
 		"parts": {"legs": "sw_shank", "points": "sw_point", "face": "sw_burl"}, "always": "sw_amber", "trophy": "vx_gb_stilt_point"},
 }
+## Cousins of a kind: what is not the same as in its row. A hunt says which it
+## has in terms.form; about() is what to ask, never KINDS, once there is a hunt.
+const FORMS := {
+	"stone": {"name": "Stone stingray",
+		"names": ["Old Millstone", "The Paving Ghost", "Mother Gravel", "Slate Annie", "The Doorstep", "Long Barb", "The Quarry King"],
+		"desc": "%s, a Stone stingray, has flattened every rig put up at %s on %s. It is a Storm ray with rock grown over it: too heavy to stay up for long, and it doesn't need to. Track it, call a storm down and kill it",
+		"rumour": "Three rigs at %s on %s were pressed flat into the ground, and each had one clean hole through the middle. The crew call it %s and say it falls out of the sky. It's iron scrub country, under a storm that never moves",
+		"tip": "When its barb goes into the ground it can't pull it out again at once",
+		"parts": {"left": "sr_vein", "right": "sr_vein", "tail": "sr_sting", "back": "sr_scoop"}, "trophy": "vx_gb_ray_st_blade", "hints": [
+			"Its shadow gets darker before it drops. Get out from under it", "Its tail hangs over you, then comes straight down. Keep moving sideways", "The barb sticks in the ground after the last stab. That's when to break it"]}}
 const DATE := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 var g
@@ -132,6 +143,12 @@ func store_migrate(s: Dictionary, _from_version: int):
 
 func st() -> Dictionary:
 	return g.stores.section(self)
+
+## All there is to know of the beast in a hunt (or of a head on the wall): its
+## row in KINDS, with what its cousin has of its own laid over it.
+static func row(terms: Dictionary) -> Dictionary:
+	var d: Dictionary = KINDS[str(terms.kind)]
+	return d.merged(FORMS[str(terms.form)], true) if FORMS.has(str(terms.get("form", ""))) else d
 
 func kills(kind: String) -> int:
 	return int(st().kills.get(kind, 0))
@@ -180,6 +197,9 @@ func make(kind: String, si: int, at := {}) -> Dictionary:
 	if picks.is_empty():
 		return {}
 	var s: Dictionary = picks[rng.randi() % picks.size()]
+	var form := str((d.get("forms", {}) as Dictionary).get(Biomes.key_of(s), ""))
+	if form != "":
+		d = row({"kind": kind, "form": form})
 	var gr = g.ground
 	var tier := mini(gr.MAX_TIER, int(d.tier) + kills(kind))
 	var heads: Array = st().heads.map(func(h): return str(h.name))
@@ -188,16 +208,20 @@ func make(kind: String, si: int, at := {}) -> Dictionary:
 		names = d.names
 	gr.st().seq = int(gr.st().seq) + 1
 	var nm := str(names[rng.randi() % names.size()])
+	var hunt := {"mode": "giant", "kind": kind, "name": nm, "read": [], "tries": 0, "broken": []}
+	if form != "":
+		hunt.form = form
 	return {"id": "g%d" % int(gr.st().seq), "type": "hunt", "from": "averill", "illegal": false, "foe": str(s.get("foe", "bandit")) if str(s.get("foe", "")) != "" else "bandit", "tier": tier, "seed": rng.randi(),
 		"wi": g.sites.planet_of(s), "site": str(s.name), "site_key": str(s.key), "reward": gr.surface_pay(tier, PAY),
-		"name": "Big hunt: %s" % nm, "desc": _brief(kind, nm, str(s.name), g.sites.body_name(s)),
-		"hunt": {"mode": "giant", "kind": kind, "name": nm, "read": [], "tries": 0, "broken": []}}
+		"name": "Big hunt: %s" % nm, "desc": _brief(hunt, str(s.name), g.sites.body_name(s)),
+		"hunt": hunt}
 
 ## What the contract says: the country and what people tell of it, until you
 ## have met one (big_hunts.gd knows()); then what it is, and what you learned.
-func _brief(kind: String, nm: String, site: String, body: String) -> String:
-	var d: Dictionary = KINDS[kind]
-	if not g.bhunts.knows(kind):
+func _brief(hunt: Dictionary, site: String, body: String) -> String:
+	var d := row(hunt)
+	var nm := str(hunt.name)
+	if not g.bhunts.knows(str(hunt.kind)):
 		return str(d.rumour) % [site, body, nm]
 	return "%s. %s" % [str(d.desc) % [nm, site, body], str(d.tip)]
 
@@ -214,14 +238,16 @@ func on_kill(m: Dictionary, terms: Dictionary):
 		st().rest[k] = int(g.ground.st().done) + 1 + REST       # this one counts too
 	g.bhunts.learn(k)
 	st().heads.append({"kind": k, "name": str(terms.name), "t": Time.get_unix_time_from_system(), "tier": int(m.get("tier", 4)), "wi": int(m.get("wi", 0))})
+	if terms.has("form"):
+		st().heads[-1].form = str(terms.form)
 	g.S.stats["giants"] = int(g.S.stats.get("giants", 0)) + 1
 	var wi := int(m.get("wi", 0))
 	g.legacy.on_giant(str(terms.name), wi)
-	g.news.report("discovery", "%s is dead: one hunter brought the %s down at %s" % [str(terms.name), str(KINDS[k].name).to_lower(), str(m.get("site", ""))], [g.db.system_of(wi)], {"hist": true})
+	g.news.report("discovery", "%s is dead: one hunter brought the %s down at %s" % [str(terms.name), str(row(terms).name).to_lower(), str(m.get("site", ""))], [g.db.system_of(wi)], {"hist": true})
 
 ## A part for every piece you broke, and one it always gives.
 func loot(terms: Dictionary) -> Array:
-	var d: Dictionary = KINDS[str(terms.kind)]
+	var d := row(terms)
 	var out: Array = [{"k": str(d.always), "n": 1}] if str(terms.get("mix", "")) != "bitter" else []      # big_hunts.gd BAITS
 	for b in terms.get("broken", []):
 		if (d.parts as Dictionary).has(b):
@@ -245,7 +271,7 @@ func heads() -> Array:
 ## "Great worm, Veteran. Killed on 22 Dec 2026 at Terra"
 func about(h: Dictionary) -> String:
 	var wi := int(h.get("wi", 0))
-	return "%s, %s. Killed on %s, %s" % [str(KINDS[str(h.kind)].name), g.ground.tier_name({"tier": int(h.tier)}), date(float(h.t)), str(g.db.planets[wi].name)]
+	return "%s, %s. Killed on %s, %s" % [str(row(h).name), g.ground.tier_name({"tier": int(h.tier)}), date(float(h.t)), str(g.db.planets[wi].name)]
 
 ## The whole beast as a toy on its stand, standing at p. Figure and stand are
 ## models of their own (art/voxel/pipeline/trophies.py).

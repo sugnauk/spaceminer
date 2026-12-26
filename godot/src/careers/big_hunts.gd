@@ -151,7 +151,7 @@ func ring() -> bool:
 		return false
 	st().tip = ""
 	st().open = m
-	var nm := str(g.giants.KINDS[str(m.hunt.kind)].name)
+	var nm := str(g.giants.row(m.hunt).name)
 	if tip != "":
 		say(TIP % nm)
 	elif g.giants.kills(str(m.hunt.kind)) > 0:

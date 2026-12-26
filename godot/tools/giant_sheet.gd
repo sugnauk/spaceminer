@@ -315,12 +315,14 @@ func _krak(v, o: Vector2, pose: String, yaw: float):
 	Kraken.draw(v, q)
 
 func _ray(v, o: Vector2, pose: String, yaw: float):
+	var form := pose.get_slice("-", 0) if pose.contains("-") else "storm"      # stone-up
+	pose = pose.get_slice("-", 1) if pose.contains("-") else pose
 	var flat := func(_p): return 0.0
 	if pose in ["parts", "props"]:
 		var i := 0
 		var names := ["jaw", "eye", "eye_x", "horn", "horn_x", "tail_a", "tail_b", "tail_x", "blade", "bust", "rod"]
 		if pose == "props":
-			names = ["spire_0", "spire_1", "spire_0_h", "spire_1_h", "spire_0_c", "spire_1_c", "spire_0_r", "spire_1_r", "rod", "rod_x", "wreck", "roost", "scar", "scorch_0", "scorch_1", "scorch_2", "shard_0", "shard_1", "shard_2", "shard_3"]
+			names = ["st_plate_0", "st_plate_1", "st_plate_2", "st_plate_3", "st_eye", "st_eye_x", "st_blade", "st_tail_a", "st_tail_b", "st_tail_x", "st_bust"] if form == "stone" else ["spire_0", "spire_1", "spire_0_h", "spire_1_h", "spire_0_c", "spire_1_c", "spire_0_r", "spire_1_r", "rod", "rod_x", "wreck", "roost", "scar", "scorch_0", "scorch_1", "scorch_2", "shard_0", "shard_1", "shard_2", "shard_3"]
 		for n in names:
 			var p := o + Vector2(-440 + (i % 5) * 220, -390 + (i / 5) * 230)
 			if pose == "props":
@@ -330,7 +332,7 @@ func _ray(v, o: Vector2, pose: String, yaw: float):
 			i += 1
 		return
 	var h := 60.0
-	var q := {"yaw": yaw, "pitch": 0.0, "roll": 0.0, "ground": flat, "order": o.y, "t": 1.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.3, "open": 0.3,
+	var q := {"form": form, "yaw": yaw, "pitch": 0.0, "roll": 0.0, "ground": flat, "order": o.y, "t": 1.0, "beat": 1.0, "veins": [[1, 1, 1], [1, 1, 1]], "grip": 0.3, "open": 0.3,
 		"wings": [Ray.wing({"lift": 0.08}), Ray.wing({"lift": 0.08})], "tail": {"turn": 0.3, "lift": 0.1, "t": 1.0, "wave": 0.4}}
 	match pose:
 		"up":
@@ -357,6 +359,14 @@ func _ray(v, o: Vector2, pose: String, yaw: float):
 		"coil":
 			q.tail = {"turn": 1.0, "late": 1.6, "lift": 0.7, "t": 1.0, "wave": 0.1}
 			q.roll = 0.25
+		"sting", "stab":
+			h = 80.0
+			q.tail = {"turn": 0.0, "lift": 0.0, "t": 1.0, "wave": 0.2, "aimed": 1.0, "aim": Vector3(o.x, o.y, 0) + Basis(Vector3(0, 0, 1), yaw) * Vector3(-330, 40, 190 if pose == "sting" else 4)}
+			q.gild = {"tail": 0.6}
+		"gold":
+			q.gild = {"back": 0.6}
+		"bare":
+			q.lost = {"back": true}
 		"lash":
 			q.tail = {"turn": -1.6, "late": 0.2, "lift": -0.3, "t": 1.0, "wave": 0.1}
 			q.roll = -0.2
