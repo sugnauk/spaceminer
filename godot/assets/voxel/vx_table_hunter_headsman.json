@@ -1,0 +1,13 @@
+{
+ "name": "vx_table_hunter_headsman",
+ "voxel": 1.5,
+ "w": 68,
+ "h": 58,
+ "pad": 1,
+ "depth": 21,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.3636,
+ "true_shade": true
+}

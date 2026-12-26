@@ -19,7 +19,7 @@ func ok(c: bool, m: String):
 	t.ok(c, m)
 
 func suites() -> Array:
-	return [test_city_wear, test_city_day]
+	return [test_city_wear, test_city_day, test_town_day]
 
 ## A city's day (planets/city_day.gd): shops shut and open, people come to eat,
 ## drink and shop, and cleaners and guards are out whatever the hour.
@@ -35,6 +35,15 @@ func test_city_day():
 	ok(about.call("clean").size() == d.CLEANERS and about.call("guard").size() == d.PAIRS * 2, "cleaners and pairs of guards are out")
 	ok(about.call("guest").any(func(n): return not bool(n.rt.bar)), "people look round the shops")
 	var town: int = sc.npcs.filter(func(n): return not n.has("rt")).size()
+	# a keeper greets you, and puts their hands up when you raise a gun
+	var kp: Dictionary = d.shops.filter(func(x): return int(x.on) >= 0 and x.k.has("room"))[0].k
+	sc.player.p = (kp.room as Rect2).get_center()
+	sc.shopkeep.step(0.05, sc.keepers)
+	ok(kp.inside and kp.state != "idle", "a shopkeeper greets you (%s)" % kp.state)
+	sc.player.aim = true
+	sc.shopkeep.step(0.05, sc.keepers)
+	ok(sc.in_stance() and kp.state == "hup", "hands up at the sight of a gun")
+	sc.player.aim = false
 	# on the job
 	var w: Dictionary = d.staff.filter(func(n): return str(n.rt.kind) == "clean")[0]
 	sc.player.p = w.p + Vector2(40, 0)
@@ -124,3 +133,59 @@ func test_city_wear():
 	var shut: Array = m.stops.values().filter(func(p): return seen[Gen.idx(Gen.tile_of(p).x, Gen.tile_of(p).y)] == 0)
 	ok(shut.is_empty(), "you still get everywhere")
 	ok(str(CityForm.generate(site).props) == str(m.props), "and it is the same each time you come")
+
+## Outposts by the hour: work by day, company in the evening, dark at night.
+## TOWNS=vulcan,nyx in the environment looks at those instead.
+func test_town_day():
+	for nm in (OS.get_environment("TOWNS") if OS.has_environment("TOWNS") else "scaffold,coffer,shard,chorus").split(","):
+		var key: String = "outpost_" + nm
+		g.S.play_time = 3.0 * Routines.HOUR           # noon
+		g.S.current = int(g.sites.planet_of(g.sites.site(key)))
+		ok(g.sites.enter(key, 0, {}), "you land at %s" % key)
+		var sc = g.sites.scene()
+		var d = sc.day
+		var work: Array = [] if d == null else [d.spots.size(), d.goods.size(), d.drops.size(), d.squares.size()]
+		ok(d != null and d.spots.size() > 3 and d.drops.size() > 3 and d.squares.size() > 0, "there is work to do, and somewhere to carry things (%s)" % [work])
+		if d == null:
+			return
+		var crew: Array = d.folk.filter(func(n): return str(n.rt.kind) == "work")
+		var busy := crew.filter(func(n): return str(n.rt.act) in ["dig", "hammer", "tend", "reach", "type", "goods", "drop"])
+		ok(crew.size() > 5 and busy.size() >= crew.size() * 0.5, "most of them are at it by noon (%d of %d)" % [busy.size(), crew.size()])
+		ok(d.sun == 1.0, "in daylight")
+		var held := 0
+		var climbs := 0
+		var gone := {}
+		var laden := 0
+		var landed := 0
+		for i in range(1500):
+			sc.t += 0.1
+			for k in range(d.folk.size()):
+				var n: Dictionary = d.folk[k]
+				if str(n.rt.at) == "home":
+					continue
+				var was: Vector2 = n.p
+				var had: bool = n.rt.load
+				d.person(n, 0.1)
+				gone[k] = float(gone.get(k, 0.0)) + was.distance_to(n.p)
+				held += int(sc.blocked(n.p, 2.0))
+				climbs += int(absf(sc.ground_lift(n.p) - sc.ground_lift(was)) > 13.0)      # a flight of stairs has high steps
+				laden += int(bool(n.rt.load) and not had)
+				landed += int(had and not bool(n.rt.load))
+		ok(gone.values().filter(func(x): return x > 60.0).size() > gone.size() * 0.5, "they get about")
+		ok(held == 0 and climbs == 0, "round the walls and down no ledge (%d, %d)" % [held, climbs])
+		ok(d.goods.is_empty() or laden > 0 and landed > 0, "goods are picked up and put down (%d, %d)" % [laden, landed])
+		var at := {}
+		for q in d.spots + d.goods:
+			if q.taken != null:
+				ok(is_same(q.taken.rt.spot, q), "a place belongs to who is at it")
+				at[q.p] = true
+		ok(crew.any(func(n): return d.arms(n) in ["dig0", "dig1", "hammer0", "hammer1", "reach0", "reach1", "work0", "work1", "carry"] or d.arms(n).begins_with("type")), "tools in hand")
+		g.S.play_time = 11.0 * Routines.HOUR          # eight in the evening
+		d.settle()
+		ok(d.folk.any(func(n): return str(n.rt.act) == "rest") and d.sun < 0.6 and d.sun > 0.0, "company at dusk")
+		g.S.play_time = 17.5 * Routines.HOUR          # half past two at night
+		d.settle()
+		var up: Array = d.folk.filter(func(n): return str(n.rt.at) != "home")
+		ok(d.sun == 0.0 and up.size() < d.folk.size() * 0.6 and up.any(func(n): return str(n.rt.kind) == "watch"), "asleep but for the watch (%d of %d up)" % [up.size(), d.folk.size()])
+		ok(up.all(func(n): return sc.npcs.any(func(m): return is_same(m, n))) and d.folk.all(func(n): return up.has(n) or not sc.npcs.any(func(m): return is_same(m, n))), "who is in bed is not in the street")
+		g.scenes._unmount()

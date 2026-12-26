@@ -248,7 +248,9 @@ static func draw(s, v):
 		var z: float = ((Gen.BASE_H + float(k.up) * Gen.LEVEL_H) * Gen.VOX if k.has("up") else s.ground_lift(p)) + float(k.get("z", 0.0))
 		if k.has("model"):
 			var n := int(k.get("n", 1))
-			v.put(str(k.model) + ("_%d" % posmod(int(s.t * float(k.fps)) + int(k.get("ph", 0)), n) if n > 1 else ""), p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, p.y + float(k.get("order", 0.0)))
+			var nm := str(k.model) + ("_%d" % posmod(int(s.t * float(k.fps)) + int(k.get("ph", 0)), n) if n > 1 else "")
+			var ord := p.y + float(k.get("order", 0.0))
+			s.moves.put_whole(v, nm, p, float(k.get("a", 0.0)), float(k.sc), Color(0, 0, 0, 1), z, ord)
 		if k.has("light"):
 			var q := p
 			if k.has("sweep"):               # a lamp that goes round

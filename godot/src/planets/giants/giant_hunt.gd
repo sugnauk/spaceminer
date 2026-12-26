@@ -34,6 +34,18 @@ const LavaLake := preload("res://src/planets/giants/lava_lake.gd")
 const IceLake := preload("res://src/planets/giants/ice_lake.gd")
 const SandBed := preload("res://src/planets/giants/sand_bed.gd")
 const Lookouts := preload("res://src/planets/giants/lookouts.gd")
+const Scorch := preload("res://src/art/scorch.gd")
+## The colour of the dust each throws up, and what the hunters at the camp
+## call after you as you go in again: something it does that you can use.
+const COUSINS := {"stone": preload("res://src/planets/giants/stone_ray.gd"), "spotted": preload("res://src/planets/giants/spotted_ray.gd")}      # giants.gd FORMS
+const DUST := {"worm": Color("#dcb88a"), "hill": Color("#a08a60"), "kraken": Color("#dcecf4"), "ray": Color("#9a94ac"), "crab": Color("#a88a78"), "stilt": Color("#a08c68")}
+const AGAIN := {
+	"worm": ["Rock holds. It can't come up through it", "Its body draws back before it falls. Go sideways, not back", "Collar and belly first. Then it has nothing to spit with"],
+	"kraken": ["The ice cracks where an arm is coming. Look down", "An arm that lies flat is an arm you can cut", "It lines up before it charges. Put a hole or a ridge in the way"],
+	"ray": ["Your hair stands up before the lightning. Move then", "Its shoulders light up first. Put them out and it comes down", "It has to feed. Keep it from the spires"],
+	"crab": ["It lifts the claw it hits with. Watch which", "Get a rock between you when it runs", "It opens to breathe out. Save a magazine for that"],
+	"stilt": ["One knee glows: that is the leg that comes down", "It pulls its legs in before it drops. Don't stand there", "Put a dead tree between you and it"],
+}
 const Wild := preload("res://src/planets/giants/wild_giant.gd")
 const Cast := preload("res://src/onfoot/cast.gd")
 const CrateLoot := preload("res://src/onfoot/crate_loot.gd")
@@ -61,6 +73,7 @@ var terms: Dictionary
 var info: Dictionary             # giants.gd KINDS
 var rng := RandomNumberGenerator.new()
 var beast
+var after                        # art/scorch.gd: the dust over what a blow reached
 var lookouts                     # the small animals round it, which feel its blows coming
 var phase := "signs"
 var t := 0.0                     # s in this phase
@@ -101,7 +114,7 @@ func _init(scene, at: Node):
 	sc = scene
 	g = sc.g
 	terms = sc.contract.hunt
-	info = g.giants.KINDS[str(terms.kind)]
+	info = g.giants.row(terms)
 	rng.seed = int(sc.contract.get("seed", 1)) ^ 0x91a7
 	field = Rect2(Vector2(sc.map.field.position) * T, Vector2(sc.map.field.size) * T)
 	plain = str(info.get("den", "")) == "plain"
@@ -126,6 +139,8 @@ func _init(scene, at: Node):
 		bed = SandBed.new(self, at, sc.look, ASH if rocky else CINDER if fiery else sc.map.land.get("pal", {}), plain or rocky or woody or fiery)
 	beast = _make_beast()
 	lookouts = Lookouts.new(self)
+	after = Scorch.new(DUST[str(terms.kind)], func(p): return sc.ground_lift(p) * sc.vox.view_tan)
+	after.near = sc.visible_at
 	if wild(sc.contract):
 		loose = Wild.new(self)
 	if bool(terms.get("gone", false)):
@@ -141,7 +156,7 @@ static func wild(m: Dictionary) -> bool:
 	return Hunts.stray(m)
 
 func _make_beast():
-	return BEASTS[str(terms.kind)].new(self)
+	return COUSINS.get(str(terms.get("form", "")), BEASTS[str(terms.kind)]).new(self)
 
 func _at(x: float, y: float, off := 0.0) -> Vector2:
 	return field.position + field.size * Vector2(x, y) + Vector2(rng.randf_range(-off, off), rng.randf_range(-off, off) * 0.5)
@@ -500,6 +515,9 @@ func _beast(dt: float, off: bool):
 		bed.begin()
 	beast.step(dt * (Hunts.FED if fighting() and str(terms.get("mix", "")) == "meat" else 1.0), off)
 	lookouts.step(dt)
+	after.step(beast.marks() if awake() else [], dt)
+	if beast.brain != null:
+		beast.brain.tick()
 	if loose != null and not off and phase == "bait":
 		loose.step(dt)
 		met = met or loose.met
@@ -614,7 +632,11 @@ func _lying(dt: float):
 		sc.player.loaded = {}
 		sc.nades = []
 		_refill()
+		after.drop()
 		beast.again()
+		var say: Array = info.get("hints", AGAIN.get(str(terms.kind), []))
+		if not say.is_empty():
+			g.notify(str(say[(int(terms.tries) - 1) % say.size()]), Color("#c9d6df"))
 	if down <= 0.0:
 		down = 0.0
 		g.notify("%s left. What you cut stays cut" % ("%d tries" % tries_left() if tries_left() > 1 else "Last try"), Color("#8fe07a"))
@@ -1053,59 +1075,11 @@ func shade():
 			sc._shadow(s.p + Vector2(10, 4), 98.0 if int(s.state) < 2 else 78.0, 0.8)
 	lookouts.shade()
 	beast.shade()
+	after.draw(sc.shade)
 
 func fx(ci: CanvasItem, vt: float):
-	for m in beast.marks():
-		mark(ci, vt, m)
 	if beast.has_method("fx"):
 		beast.fx(ci, vt)
-
-## Where a blow will land: the ring it will fill, and how soon.
-func mark(ci: CanvasItem, vt: float, m: Dictionary):
-	var k := clampf(float(m.k), 0.0, 1.0)
-	var p: Vector2 = m.p - Vector2(0, sc.ground_lift(m.p) * vt)
-	var hot := Color(1.0, 0.42, 0.16)
-	if m.has("ring") or m.has("nova"):                # the beast draws what these are
-		return
-	if m.has("wait"):                                 # a ring will run out from here
-		ci.draw_arc(p, 30.0 + 40.0 * (1.0 - k), 0.0, TAU, 48, Color(hot, 0.35 + 0.6 * k), 2.6)
-		ci.draw_arc(p, float(m.r), 0.0, TAU, 80, Color(hot, 0.10 + 0.14 * k), 1.6)
-		return
-	if m.has("gap"):                                  # a ring that closes, and the way out of it
-		var a: float = m.gap
-		for s in [-1.0, 1.0]:
-			var q := p + Vector2.from_angle(a + s * float(m.w)) * float(m.r)
-			ci.draw_line(q, q + Vector2.from_angle(a + s * float(m.w)) * 26.0, Color(0.55, 1.0, 0.75, 0.9), 2.4)
-		ci.draw_arc(p, float(m.r) + 5.0, a - float(m.w), a + float(m.w), 14, Color(0.55, 1.0, 0.75, 0.45 + 0.3 * sin(sc.t * 11.0)), 3.0)
-		ci.draw_arc(p, 112.0, 0.0, TAU, 56, Color(hot, 0.2 + 0.5 * k), 1.6)
-		return
-	if m.has("to"):                                   # a long blow, from p to there
-		var q: Vector2 = m.to - Vector2(0, sc.ground_lift(m.to) * vt)
-		var side: Vector2 = (q - p).normalized().orthogonal() * float(m.r)
-		var on := p.lerp(q, k)
-		ci.draw_colored_polygon(PackedVector2Array([p + side, on + side, on - side, p - side]), Color(hot, 0.16))
-		ci.draw_polyline(PackedVector2Array([p + side, q + side, q - side, p - side, p + side]), Color(hot, 0.3 + 0.5 * k), 1.6)
-		return
-	if m.has("a0"):                                   # a blow that comes round, from a0 to a1
-		var a0: float = m.a0
-		var on := lerpf(a0, float(m.a1), k)
-		var fan := PackedVector2Array([p])
-		var rim := PackedVector2Array()
-		for i in range(25):
-			fan.append(p + Vector2.from_angle(lerpf(a0, on, i / 24.0)) * float(m.r))
-			rim.append(p + Vector2.from_angle(lerpf(a0, float(m.a1), i / 24.0)) * float(m.r))
-		if absf(on - a0) > 0.02:
-			ci.draw_colored_polygon(fan, Color(hot, 0.14))
-		ci.draw_polyline(rim, Color(hot, 0.3 + 0.55 * k), 1.8)
-		ci.draw_line(p, rim[0], Color(hot, 0.3 + 0.4 * k), 1.4)
-		ci.draw_line(p, rim[24], Color(hot, 0.3 + 0.4 * k), 1.4)
-		return
-	ci.draw_circle(p, float(m.r) * k, Color(hot, 0.15))
-	ci.draw_arc(p, float(m.r), 0.0, TAU, 56, Color(hot, 0.3 + 0.55 * k), 1.8)
-	for i in range(8):                                 # the ground splitting towards it
-		var a := i * TAU / 8 + float(m.p.x) * 0.1
-		var d := Vector2.from_angle(a)
-		ci.draw_line(p + d * float(m.r) * (1.0 - 0.75 * k), p + d.rotated(0.12) * float(m.r) * 0.98, Color(hot, 0.35 * k), 1.2)
 
 func place_sand(vt: float):
 	if lake != null:
@@ -1141,13 +1115,14 @@ func hud(ci: Control):
 		for c in info.cuts:
 			ci.draw_rect(Rect2(o + Vector2(bw * float(c) - 1, 0), Vector2(2, 7)), Color(0.02, 0.04, 0.07, 0.9))
 		var x := o.x
+		var gold: Array = beast.brain.left().map(func(k): return str(k)) if fighting() and beast.brain != null else []
 		for pc in beast.pieces():
 			var tx := str(pc.name)
 			var tw := caps.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 26.0
 			var gone: bool = pc.gone
 			ci.draw_rect(Rect2(x, o.y + 14.0, tw - 6.0, 17.0), Color(0.02, 0.04, 0.07, 0.6))
 			if not gone:
-				ci.draw_rect(Rect2(x, o.y + 29.0, (tw - 6.0) * float(pc.k), 2.0), Color("#8fd8ea"))
+				ci.draw_rect(Rect2(x, o.y + 29.0, (tw - 6.0) * float(pc.k), 2.0), Color("#ffd27a") if gold.has(str(pc.get("key", ""))) else Color("#8fd8ea"))
 			ci.draw_string(caps, Vector2(x + 7.0, o.y + 27.0), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.62, 0.4, 0.9) if gone else Color(0.8, 0.92, 0.97, 0.85))
 			if gone:
 				ci.draw_line(Vector2(x + 4.0, o.y + 22.5), Vector2(x + tw - 10.0, o.y + 22.5), Color(1, 0.62, 0.4, 0.8), 1.5)

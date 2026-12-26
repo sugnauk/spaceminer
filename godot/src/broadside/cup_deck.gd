@@ -1,27 +1,23 @@
 extends RefCounted
 ## A Broadside cup on a station's deck: the round it is played on, its tables,
 ## the board with the faces of those still in it, the trophy, the players and
-## those who look on, and over the middle table its two fleets in light: the
-## match you got up from, or some others. It stands on the deck's
-## roomiest square, where a festival would (never both).
+## those who look on, and over the middle table, large enough for the whole deck,
+## a match and its ships (watch.gd): the one you got up from, or else one that is
+## being played at the next table. It stands on the deck's roomiest square, where
+## a festival would (never both).
 ## Models: art/voxel/pipeline/cup.py. What is played: cup.gd.
 
 const Fest := preload("res://src/stations/festival_deck.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const People := preload("res://src/broadside/people.gd")
-const Ships := preload("res://src/broadside/ships.gd")
+const Watch := preload("res://src/broadside/watch.gd")
 const Card := preload("res://src/broadside/card.gd")
 const V := 1.5
 const CELL := 1.5                # world units in one of the board's measures (cup.py)
 const NONE := Color(0, 0, 0, 1)
 const WARM := Color(1.0, 0.76, 0.42)
 const LIGHT := {"amb": "#1e2a4c", "lamp": "#6f9be0", "hall": "#4a5f92", "pool": "#3c78ff28", "bg": "#04060d", "lamp_k": 0.6}
-const SIDES := [Color(0.35, 0.95, 1.0), Color(1.0, 0.62, 0.3)]
-const LONG := 38.0               # a ship of light
-const ROUND := 44.0              # s in which every one of them is lost once
-const HEAVY := 4.0               # MB: no larger models for ships that are only there to look at
-const STAND_INS := ["vx_ship_ghostrunner", "vx_ship_sparrow", "vx_ship_prospector", "vx_ship_skiff", "vx_concord_frigate", "vx_concord_destroyer", "vx_rust_frigate", "vx_rust_destroyer",
-	"vx_vharr_frigate", "vx_vharr_destroyer", "vx_war_destroyer"]      # those
+const HIGH := 58.0               # the ships, over the floor
 const FACE_H := 8.0              # a face on the board, in its cells
 
 var room
@@ -32,18 +28,20 @@ var square := -1
 var pieces: Array = []           # [model, p, lift, order]
 var tables: Array = []           # {p, z}: the middle one first
 var seats: Array = []            # {p, z, who, face}
-var fleets: Array = [[], []]     # {m, k}: a model and its size, or {} for one that is sunk
+var watch: Watch                 # the match and the ships over it
+var pairs: Array = []            # [who, who, does it count] of those at the other tables
 var faces: Array = []            # [who, cell x, cell z, size]: up on the board
-var real := false                # the fleets are those of your own match
-var flip := false                # and yours is on the right, where you sit
+var real := false                # the ships are those of your own match
 var places: Array = []
 var lights: Array = []
 var known := []
+var games := 0                   # started here
 var look := 0.0
 
 func _init(r):
 	room = r
 	cup = r.g.broadside.cup
+	watch = Watch.new(r)
 
 static func light(rs: Dictionary) -> Dictionary:
 	var out := rs.duplicate()
@@ -139,10 +137,11 @@ func refresh():
 	known = now
 	_seat()
 	_faces()
-	_ships()
+	_match()
 
 func _seat():
 	seats = []
+	pairs = []
 	var over: bool = cup.winner() != ""
 	var l: Array = cup.round_(cup.round_now() - (1 if over else 0))
 	var mine: int = l.find("you") / 2 if l.has("you") else 0      # the match in the middle: yours
@@ -154,13 +153,23 @@ func _seat():
 				continue
 			at = n
 			n += 1
+			pairs.append([str(l[i * 2]), str(l[i * 2 + 1]), not over])
 		for q in range(2):
-			var who := str(l[i * 2 + q])
-			if who == "you" or (over and who == cup.winner() and i != mine):
-				continue                 # your chair is empty until you take it
-			var tb: Dictionary = tables[at]
-			seats.append({"p": tb.p + Vector2(-17.0 if q == 0 else 17.0, 1.0), "z": tb.z, "face": 0.0 if q == 0 else PI,
-				"who": Folk.make(str(People.who(who).folk), 7 + absi(who.hash()) % 50)})
+			_sit(str(l[i * 2 + q]), at, q)
+	if pairs.is_empty() and tables.size() > 1:      # nobody left to play it: two who are out play for fun
+		var out: Array = cup.cur().field.filter(func(x): return x != "you" and not l.has(x))
+		if out.size() > 1:
+			var k: int = absi(int(cup.cur().seed)) % out.size()
+			pairs.append([str(out[k]), str(out[(k + 1) % out.size()]), false])
+			for q in range(2):
+				_sit(pairs[0][q], 1, q)
+
+func _sit(who: String, at: int, q: int):
+	if who == "you":
+		return                           # your chair is empty until you take it
+	var tb: Dictionary = tables[at]
+	seats.append({"p": tb.p + Vector2(-17.0 if q == 0 else 17.0, 1.0), "z": tb.z, "face": 0.0 if q == 0 else PI,
+		"who": Folk.make(str(People.who(who).folk), 7 + absi(who.hash()) % 50)})
 
 func _faces():
 	faces = []
@@ -180,47 +189,28 @@ func _faces():
 	if cup.winner() != "":
 		faces.append([cup.winner(), 0.0, 33.0, 15.0])
 
-func _ships():
-	fleets = [[], []]
-	var ids: Array = [[], []]
-	real = room.g.broadside.in_cup()
-	flip = false
-	if real:
+## What is up over the middle: your own match while it is under way, else one of
+## theirs, first those of this round nobody has watched yet.
+func _match():
+	real = false
+	if room.g.broadside.in_cup():
 		var m = room.g.broadside.Rules.new()
-		if m.load_(room.g.broadside.st().game):
-			for p in range(2):
-				flip = cup.round_(cup.round_now()).find("you") % 2 == 1
-				ids[p] = m.fleets[p].map(func(s): return "" if s.hull <= 0 else _model(s.id))
-	if ids[0].is_empty() and ids[1].is_empty():
-		real = false
-	var most := HEAVY if room.g.touch else 99.0
-	if not real or (ids[0] + ids[1]).any(func(m): return m != "" and _weight(m) > most):      # light ones in place of what is too much for a phone, or comes in pieces
-		var r := RandomNumberGenerator.new()
-		r.seed = hash([int(cup.cur().seed), cup.round_now()])
-		var l: Array = STAND_INS.duplicate()
-		for i in range(8):
-			var id: String = l.pop_at(r.randi() % l.size())
-			if not real:
-				ids[i % 2].append(id)
-			elif i / 2 < ids[i % 2].size() and ids[i % 2][i / 2] != "" and _weight(ids[i % 2][i / 2]) > most:
-				ids[i % 2][i / 2] = id
-	for p in range(2):
-		for id in ids[p]:
-			if str(id) == "":
-				fleets[p].append({})
-				continue
-			var m := str(id)
-			var size: Vector2 = room.vox.size_of(m)
-			fleets[p].append({"m": m, "k": LONG / maxf(1.0, maxf(size.x, size.y))})
-
-static func _model(id: String) -> String:
-	return str(Ships.card(id).model)
-
-## What a model takes of the graphics memory, in MB, without loading it.
-static func _weight(m: String) -> float:
-	var f := FileAccess.open("res://assets/voxel/%s.json" % m, FileAccess.READ)
-	var d = JSON.parse_string(f.get_as_text()) if f != null else null
-	return float(d.w) * float(d.h) * float(d.get("depth", 1)) * 4e-6 if d is Dictionary and d.has("w") else INF
+		if m.load_(room.g.broadside.st().game) and not m.fleets[0].is_empty() and not m.fleets[1].is_empty():
+			real = true
+			watch.flip = cup.round_(cup.round_now()).find("you") % 2 == 1      # yours on the side you sit
+			watch.still(m)
+			return
+	watch.flip = false
+	if pairs.is_empty():
+		watch.m = null
+		watch.up = [[], []]
+		return
+	var fresh := pairs.filter(func(q): return q[2] and cup.seen(q[0]) == "")
+	var q: Array = fresh[0] if not fresh.is_empty() else pairs[games % pairs.size()]
+	if watch.m != null and watch.who == [q[0], q[1]] and not watch.ended():
+		return
+	games += 1
+	watch.start(q[0], q[1], hash([int(cup.cur().seed), cup.round_now(), q[0], games]) & 0x7fffffff)
 
 ## The rim of the round, before the middle table.
 func near(p: Vector2):
@@ -256,36 +246,9 @@ func draw(v):
 	for l in lights:
 		if v.lights.size() < 11:
 			v.add_light(l[0], l[1], l[2], l[3], l[4])
-	_fleet(v, t)
-
-func _berth(side: int, i: int, t: float) -> Vector2:
-	return c + Vector2((-1.0 if (side == 0) != flip else 1.0) * (34.0 + 26.0 * (i % 2)) + 2.0 * sin(t * 0.7 + i), 2.0 + i * 17.0)
-
-## The ships in light, large enough for the whole deck to follow them. When
-## nobody plays they fight a battle of their own: one is shot at, comes apart
-## and a while later stands there again.
-func _fleet(v, t: float):
-	var z: float = room.floor_z(c) + 44.0
-	for s in range(2):
-		for i in range(fleets[s].size()):
-			var q: Dictionary = fleets[s][i]
-			if q.is_empty():
-				continue
-			var melt := 0.0
-			var p := _berth(s, i, t)
-			if not real:
-				var u := fposmod(t + (i * 2 + s) * ROUND / 8.0, ROUND)
-				if u < 0.9:
-					for n in range(3):
-						var a := _berth(1 - s, i, t).lerp(p, clampf(u * 1.5 - n * 0.16, 0.0, 1.0))
-						if u * 1.5 > n * 0.16:
-							v.add_halo(a, z + 2.0, 5.0, SIDES[1 - s], t)
-				elif u < 2.4:
-					melt = (u - 0.9) / 1.5
-				elif u < 7.0:
-					continue
-				elif u < 9.0:
-					melt = 1.0 - (u - 7.0) / 2.0
-			v.put(q.m, p, 0.0 if (s == 0) != flip else PI, q.k, v.energy(SIDES[s], 0.0, melt), z + 3.0 * sin(t * 1.3 + i * 1.7), c.y + 200.0 + p.y * 0.01)
-	v.add_light(c + Vector2(-46, 0), z, 150.0, Color(0.3, 0.8, 1.0), 0.8)
-	v.add_light(c + Vector2(46, 0), z, 150.0, Color(1.0, 0.55, 0.25), 0.8)
+	if not real and watch.over != -2 and watch.m != null:
+		if watch.over >= 0:
+			cup.watched(watch.who[0], watch.who[1], watch.who[watch.over])
+		if watch.ended():
+			_match()
+	watch.draw(v, c + Vector2(0, 24), room.floor_z(c) + HIGH)

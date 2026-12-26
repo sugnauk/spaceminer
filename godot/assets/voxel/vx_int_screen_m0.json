@@ -1,0 +1,11 @@
+{
+ "name": "vx_int_screen_m0",
+ "voxel": 1.5,
+ "w": 30,
+ "h": 4,
+ "pad": 1,
+ "depth": 10,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

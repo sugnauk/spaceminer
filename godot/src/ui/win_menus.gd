@@ -127,6 +127,10 @@ func build_settings():
 				ui.option(["Full", "Light", "Off"], maxi(0, amodes.find(str(g.settings.get("air", "full")))), func(i):
 				g.settings.air = amodes[i]
 				g.saver.save_settings())))
+			ui.body.add_child(ui.setting_row("Camera height", "Moves: the camera comes down low for boss fights, stations, big arrivals and a won fight, and goes back up when you are shot at. Always low is for flying.",
+				ui.option(g.cams.NAMES, maxi(0, g.cams.MODES.find(g.cams.mode())), func(i):
+				g.settings.space_cam = g.cams.MODES[i]
+				g.saver.save_settings())))
 			var fleets := [0, 40, 60, 80, 120]
 			ui.body.add_child(ui.setting_row("Fleet battle size", "Warships in the air at once in a fleet battle. Auto is %d here; more needs a faster computer." % (g.battle.CAP_WEB if OS.has_feature("web") else g.battle.CAP),
 				ui.option(["Auto", "40", "60", "80", "120"], maxi(0, fleets.find(int(g.settings.get("battle_ships", 0)))), func(i):

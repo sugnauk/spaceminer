@@ -8,5 +8,6 @@
  "name": "vx_wk_blackcap_fold_r",
  "w": 48,
  "h": 16,
- "depth": 8
+ "depth": 8,
+ "belly": true
 }

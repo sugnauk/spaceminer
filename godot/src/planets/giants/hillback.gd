@@ -2250,13 +2250,11 @@ func marks() -> Array:
 
 ## The ring in the ground, and the reach of its roar.
 func fx(ci: CanvasItem, vt: float):
-	var hot := Color(1.0, 0.42, 0.16)
 	if not wave.is_empty():
 		var c: Vector2 = wave.p - Vector2(0, h.ground(wave.p) * vt)
 		var f := 1.0 - float(wave.r) / float(wave.far)
-		ci.draw_arc(c, float(wave.r), 0.0, TAU, 72, Color(hot, 0.35 + 0.5 * f), 5.0)
-		ci.draw_arc(c, float(wave.r) - 9.0, 0.0, TAU, 72, Color(hot, 0.22 * f), 12.0)
-	if st == "roar" and reel <= 0.0:
+		h.after.wave(ci, c, float(wave.r), f)
+	if st == "roar" and reel <= 0.0 and t > 0.0:
 		var m := _mouth_p() - Vector2(0, h.ground(p) * vt)
 		var a := Vector2(look.x, look.y).angle()
 		var on := clampf(t * 4.0, 0.0, 1.0)
@@ -2264,9 +2262,7 @@ func fx(ci: CanvasItem, vt: float):
 		var pts := PackedVector2Array([from])
 		for i in range(17):
 			pts.append(m + Vector2.from_angle(a - CONE + CONE * 2.0 * i / 16.0) * GALE)
-		ci.draw_colored_polygon(pts, Color(hot, 0.09 + 0.08 * on))
-		for s in [-1.0, 1.0]:
-			ci.draw_line(from, m + Vector2.from_angle(a + CONE * s) * GALE, Color(hot, 0.55), 2.0)
+		ci.draw_colored_polygon(pts, Color(h.after.tone, 0.16 * on))      # the dust it blows before it
 		if on > 0.0:
 			for i in range(5):                             # rings of sound going out
 				var r := fmod(sc.t * 520.0 + i * GALE / 5.0, GALE)

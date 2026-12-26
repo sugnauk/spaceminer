@@ -19,10 +19,10 @@ func _init(board):
 	b = board
 	g = b.g
 	who = str(b.table.st().who)
-	if b.host != "" and who != b.host:
+	if b.host != "" and not who in b.hosts:
 		who = b.host
-	if not People.LIST.has(who):     # last played at a cup
-		who = "pip"
+	if not who in names():           # last played at a cup, or not aboard any more
+		who = names()[0] if b.host != "" else "pip"
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
 func _draw():
@@ -30,6 +30,13 @@ func _draw():
 
 func layout():
 	build()
+
+## Who there is to play: those at this table, or anybody, your crew first when they live here.
+func names() -> Array:
+	if b.host != "":
+		return b.hosts
+	var life = b.room.get("mates") if b.room != null else null
+	return (life.folk.map(func(x): return People.mate(x.c)) if life != null else []) + People.LIST.keys()
 
 func pick(w: String):
 	who = w
@@ -72,8 +79,8 @@ func build():
 	cols.add_child(one)
 	one.add_child(Look.caps(g, "WHO TO PLAY" if b.host == "" else "AT THIS TABLE", b.TINT))
 	var l1 := _list(one, w * 0.25)
-	for k in (People.LIST.keys() if b.host == "" else [b.host]):
-		var o: Dictionary = People.LIST[k]
+	for k in names():
+		var o: Dictionary = People.who(k)
 		l1.add_child(Look.list_row(g, str(o.name), "%s  ·  %s" % [AI.LEVELS[o.level].name, o.job], g.ui.C_DIM, b.TINT, k == who, func(): pick(k)))
 	var two := VBoxContainer.new()
 	cols.add_child(two)

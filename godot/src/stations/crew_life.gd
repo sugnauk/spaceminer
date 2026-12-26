@@ -6,8 +6,9 @@ extends RefCounted
 ##   mates.step(dt)   mates.draw(v)   mates.near(p)
 ##
 ## On a quiet day most of them sit round a table with something hot, one
-## talking while the others sip; now and then one gets up for a fresh cup,
-## looks in at their post or takes a stroll. When there is trouble (an alarm,
+## talking while the others sip, or two of them play cards (crew_game.gd). By
+## turns they get up for a chore (crew_chores.gd), a fresh cup or a look in at
+## their post. When there is trouble (an alarm,
 ## a fire, a hole in the hull) everybody drops it and runs to their station in
 ## armour, and comes back to the table when it is over.
 ##
@@ -26,6 +27,8 @@ const Folk := preload("res://src/onfoot/folk.gd")
 const Crew := preload("res://src/onfoot/crew.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
 const Style := preload("res://src/ui/ui_style.gd")
+const Chores := preload("res://src/stations/crew_chores.gd")
+const Game := preload("res://src/stations/crew_game.gd")
 
 const T := 24.0
 const C := 12.0                  # a step of the way finding
@@ -67,6 +70,8 @@ var t := 0.0
 var look_t := 0.0
 var routed := false              # one way worked out a frame
 var chat
+var chores: Chores
+var game: Game
 var rng := RandomNumberGenerator.new()
 
 ## Over whoever wants a word.
@@ -134,6 +139,8 @@ func _init(game, r, on_ship := true):
 	chat = Chat.new(g, 0, func(p): return room.to_screen(p, room.floor_z(p) + 34.0))
 	chat.wait = 3.0
 	room.add_child(chat)
+	chores = Chores.new(self)
+	self.game = Game.new(self)
 	sign = Sign.new(self)
 	room.add_child(sign)
 
@@ -157,7 +164,10 @@ func lay_out():
 		var own: Array = ship.spots() if ship.has_method("spots") else []
 		if not own.is_empty():
 			for s in own:
+				var n := places.size()
 				_add(str(s.kind), s.p, float(s.face), s.by, str(s.kind) == "seat")
+				if s.has("over") and places.size() > n:
+					places[-1]["over"] = s.over
 			return
 		props = ship.props
 		var b0: int = maxi(0, ship.hb)
@@ -473,7 +483,7 @@ func refresh():
 			old[0].c = c
 			folk.append(old[0])
 			continue
-		var b := {"c": c, "p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "path": [], "place": null, "till": 0.0, "cup": true, "sit": false, "k": rng.randf() * 10.0, "next": null, "hi": false}
+		var b := {"c": c, "p": Vector2.ZERO, "face": 0.0, "walk": 0.0, "moving": false, "path": [], "place": null, "till": 0.0, "cup": true, "sit": false, "k": rng.randf() * 10.0, "next": null, "hi": false, "chore": {}}
 		folk.append(b)
 		var at = _choose(b, "seat")
 		if at == null:
@@ -523,10 +533,16 @@ func _arrive(b: Dictionary, place: Dictionary):
 	b.next = null
 	b.path = []
 	b.moving = false
+	if not b.chore.is_empty():
+		b.till = t + chores.stay(b)
 	b.face = float(place.face)
 	b.sit = bool(place.seat) and not Look.is_bot(b.c)
 	if str(place.kind) == "brew":
 		b.cup = true
+
+## Is that where somebody sits, or squeezes past to?
+func _seat_near(p: Vector2) -> bool:
+	return places.any(func(q): return str(q.kind) in ["seat", "side"] and ((q.p as Vector2).distance_to(p) < 22.0 or (q.by as Vector2).distance_to(p) < 14.0))
 
 ## Robots don't sit: they stand by the chair.
 func _stand(b: Dictionary, place: Dictionary) -> Vector2:
@@ -534,17 +550,21 @@ func _stand(b: Dictionary, place: Dictionary) -> Vector2:
 
 ## What to do next on a quiet day.
 func _idle(b: Dictionary):
+	if not b.chore.is_empty() and chores.next(b):
+		return
 	var kind := str(b.place.kind) if b.place != null else ""
 	if not kind in ["seat", "side"]:
 		_go(b, _choose(b, "seat"))
 		b.till = t + rng.randf_range(60.0, 150.0)
 		return
 	var up := folk.filter(func(x): return x.place == null or not str(x.place.kind) in ["seat", "side"]).size()
-	if up > folk.size() / 3 and folk.size() > 2:
+	if up > folk.size() / 2 - (1 if folk.size() > 3 else 0) and folk.size() > 2:
 		b.till = t + 15.0
 		return
 	var r := rng.randf()
-	var want := "brew" if r < 0.5 else (str(POST.get(str(b.c.job), "helm")) if r < 0.85 else "")
+	if r < 0.65 and chores.give(b):
+		return
+	var want := "brew" if r < 0.85 else str(POST.get(str(b.c.job), "helm"))
 	var pl = _choose(b, want)
 	_go(b, pl if pl != null else _choose(b, "seat"))
 	b.till = t + rng.randf_range(8.0, 22.0)
@@ -568,6 +588,7 @@ func step(dt: float):
 	if bad != alarm:
 		alarm = bad
 		for b in folk:
+			b.chore = {}
 			if bad:
 				b.cup = false
 				var pl = _choose(b, str(POST.get(str(b.c.job), "helm")))
@@ -580,6 +601,7 @@ func step(dt: float):
 	routed = false
 	for b in folk:
 		_step(b, dt)
+	game.step(dt)
 	var pp: Vector2 = room.player.p
 	if not alarm and chat.cur.is_empty():
 		for b in folk:
@@ -588,7 +610,8 @@ func step(dt: float):
 				for x in folk:
 					x.hi = x.hi or not word
 				b.hi = true
-				chat.say(b, WORD[rng.randi() % WORD.size()] if word else HELLO[rng.randi() % HELLO.size()])
+				var hi: Array = WORD if word else (HELLO if b.chore.is_empty() else Chores.SAY[b.chore.kind])
+				chat.say(b, hi[rng.randi() % hi.size()])
 				break
 	chat.step(dt, pp, folk, room.modal != null or (alarm and chat.cur.is_empty()))
 
@@ -600,7 +623,8 @@ func _step(b: Dictionary, dt: float):
 		b.path = way(b.place.by if b.place != null else b.p, b.next.by)
 		if (b.path as Array).is_empty():
 			b.next = null                 # no way there: stay put
-			b.till = t + 20.0
+			if not chores.next(b):
+				b.till = t + 20.0
 			return
 		b.sit = false
 		b.place = null
@@ -641,7 +665,8 @@ func _wait_for_you():
 	var b := caller()
 	if b.is_empty() or alarm or b.next != null or b.place == null:
 		return
-	if str(b.place.kind) in ["seat", "side"]:
+	if str(b.place.kind) in ["seat", "side", "chore"]:
+		b.chore = {}
 		for k in ["brew", "bunk", "post"]:
 			var pl = _choose(b, k)
 			if pl != null:
@@ -654,6 +679,7 @@ func _wait_for_you():
 func near(p: Vector2):
 	if alarm:
 		return null
+	var play = game.near(p)
 	var best = null
 	var bd := 30.0
 	for b in folk:
@@ -661,6 +687,8 @@ func near(p: Vector2):
 		if d < bd and not bool(b.moving):
 			bd = d
 			best = b
+	if play != null and (best == null or game.plays(best)):
+		return play
 	return null if best == null else {"kind": "mate", "c": best.c, "b": best, "p": best.p, "label": ("Hear what %s has to say" if g.bonds.wants(best.c) else "Talk to %s") % str(best.c.name)}
 
 func draw(v):
@@ -669,17 +697,30 @@ func draw(v):
 	for l in lockers:
 		if room.visible_at(l.p, 40.0):
 			v.put(str(l.n), l.p, 0.0, LOCKER, Color(0, 0, 0, 1), room.floor_z(l.p), (l.p as Vector2).y + 4.0)
+	game.draw(v)
 	for b in folk:
 		if not room.visible_at(b.p, 40.0):
 			continue
 		var c: Dictionary = b.c
 		var arms := ""
 		var turn := 0.0
+		var kneel := false
+		var busy := false
+		if not b.chore.is_empty():
+			var how := chores.pose(b, t + float(b.k))
+			arms = str(how.get("arms", ""))
+			kneel = bool(how.get("kneel", false))
+			busy = bool(how.get("work", false))
+			chores.fx(v, b, t + float(b.k), room.floor_z(b.p))
 		var close: bool = (room.player.p as Vector2).distance_to(b.p) < 46.0
 		if not bool(b.moving):
 			var says: bool = not chat.cur.is_empty() and is_same(chat.cur.who, b)
 			var tt: float = t + float(b.k)
-			if says:
+			if game.plays(b):
+				arms = game.arms(b, t)
+			elif arms != "" or busy:
+				pass
+			elif says:
 				arms = "talk%d" % (int(tt * 2.5) % 2)
 			elif bool(b.cup) and str(b.place.kind) != "brew":
 				arms = "drink1" if fmod(tt, 7.0) < 1.2 else "drink0"
@@ -688,5 +729,5 @@ func draw(v):
 			elif not says and not chat.cur.is_empty() and (chat.cur.who.p as Vector2).distance_to(b.p) < 90.0:
 				turn = Folk.toward(b.p, float(b.face), chat.cur.who.p)
 		var fz: float = room.floor_z(b.p)
-		Look.draw(v, c, b.p, float(b.face), fz, (b.p as Vector2).y + (1.5 if bool(b.sit) else 0.1), {"walk": b.walk, "moving": b.moving, "sit": b.sit, "arms": arms, "turn": turn,
-			"gear": alarm, "helmet": false, "work": alarm and not bool(b.moving), "t": t + float(b.k)})
+		Look.draw(v, c, b.p, float(b.face), fz, float(b.place.get("over", b.p.y)) + 1.5 if bool(b.sit) and b.place != null else (b.p as Vector2).y + 0.1, {"walk": b.walk, "moving": b.moving, "sit": b.sit, "kneel": kneel, "arms": arms, "turn": turn,
+			"gear": alarm, "helmet": false, "work": busy or alarm and not bool(b.moving), "t": t + float(b.k)})

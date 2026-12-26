@@ -39,7 +39,7 @@ extends RefCounted
 const Body := preload("res://src/planets/giants/kraken_body.gd")
 const Learned := preload("res://src/planets/giants/learned.gd")
 const V := 1.5
-const HP := [4500.0, 7600.0, 9200.0]
+const HP := [5600.0, 9500.0, 11500.0]
 const WARN := [1.2, 1.0, 0.8]
 const OPEN := [1.0, 0.9, 0.75]
 const BITE := [72.0, 126.0, 152.0]                   # its biggest blow, before armour
@@ -50,6 +50,7 @@ const EACH := 0.10                                   # of its health, in an arm
 const TURN := 0.6                                    # what is left when they are gone
 const FLEE := 0.25
 const PARTS := [["arms", "Arms"], ["crown", "Crown"], ["fins", "Fins"], ["eye", "Eye"]]
+const TARGETS := [["arms"], ["crown", "fins"], ["eye"]]      # what glows in each stage (learned.gd)
 const FLAT := 0.75                                   # s an arm lies there in the middle of an order
 const DOWN := -40.0                                  # an arm's root, when it stands
 const GONE := -380.0                                 # ... and when none of it shows
@@ -175,6 +176,7 @@ func _init(hunt):
 	lake = h.lake
 	rng = h.rng
 	brain = Learned.new(h)
+	brain.aims = TARGETS
 	top = h.by_tier(HP) * float(h.terms.get("weak", 1.0))      # a story's can be a smaller one
 	hp = top
 	for q in PARTS:
@@ -220,7 +222,7 @@ func pieces() -> Array:
 		var k: float = clampf(float(part[q[0]]) / part_top(q[0]), 0.0, 1.0)
 		if q[0] == "arms" and not broken("arms"):
 			k = arms.reduce(func(s, a): return s + maxf(0.0, float(a.hp)) / float(a.top), 0.0) / ARMS
-		return {"name": q[1], "k": k, "gone": broken(q[0])})
+		return {"key": q[0], "name": q[1], "k": k, "gone": broken(q[0])})
 
 func warn() -> float:
 	return h.by_tier(WARN) + (0.25 if h.read("carcass") else 0.0) + (0.15 if broken("eye") else 0.0)
@@ -434,7 +436,7 @@ func _open(k: String):
 	if k == "beach" or k == "slump":                   # whichever way it lies already
 		k = "beach" if was == "lie" else "slump"
 	move = ""
-	wane = float(OPENS[k]) * h.by_tier(OPEN)
+	wane = brain.long(float(OPENS[k]) * h.by_tier(OPEN))
 	h.sound("giant_tired", 0.0)
 	if k == "spent":
 		worn = _tired()
@@ -503,8 +505,7 @@ func again():
 	worn = {}
 	want_gape = 0.0
 	want_shut = 0.0
-	brain.stop()
-	brain.recent = []
+	brain.again()
 	sc.rolls.edge = 0.0
 	wary = 0
 	lake.freeze(h.field.get_center(), 4000.0)
@@ -1367,7 +1368,7 @@ func _st_surface(dt: float):
 		_break_out(p, 78.0, 1.7)
 		h.sound("krak_burst", 3.0)
 		_round(_new(), p, 96.0, bite() * 0.5)
-	shown = t < 5.3
+	shown = true
 	yaw = lerp_angle(yaw, (sc.player.p - p).angle(), minf(1.0, dt * 3.0))
 	_stand_head(p, lerpf(-150.0, 134.0, smoothstep(1.5, 2.2, t) * (1.0 - smoothstep(4.6, 5.3, t))), t)
 	frown = 1.0
@@ -1376,10 +1377,10 @@ func _st_surface(dt: float):
 		told["roar2"] = true
 		h.sound("krak_roar", 3.0)
 		sc.g.notify("Now %s comes itself. Its eyes show under the ice: don't be where they're going" % h.terms.name, Color("#ff8a4a"))
-	if t > 5.3:
-		shown = false
+	if t > 4.3:                                        # that roar was all it had: it falls over its own hole
 		changed = true
-		_rest(1.5)
+		brain.owed = true
+		_open("slump")
 
 func _circle(dt: float):
 	var you: Vector2 = sc.player.p
@@ -2322,7 +2323,7 @@ func soft(key: String, a = null) -> float:
 	if key == "arm":
 		if a.get("hand", 0.0) != 0.0:
 			return 0.45 if a.st == "hslam" and a.done else 0.2
-		return 1.0 if a.st in ["spent", "stuck"] else 0.5 if a.st in ["flat", "lift"] else 0.22
+		return 1.35 if a.st in ["spent", "stuck"] else 0.5 if a.st in ["flat", "lift"] else 0.22
 	var down: bool = st in HEADS
 	match key:
 		"eyeL", "eyeR":
@@ -2378,7 +2379,8 @@ func on_line(a: Vector2, b: Vector2) -> bool:
 
 func _strike(x: Array, dmg: float) -> float:
 	var key: String = x[1]
-	var k := soft(key, x[4])
+	var pk: String = {"eyeL": "eye", "eyeR": "eye", "head": "", "mouth": "eye"}.get(key, key)
+	var k: float = brain.worth(pk, soft(key, x[4])) if key != "arm" else brain.worth("arms" if not x[4].guest else "", soft(key, x[4]))
 	if k > 0.4:
 		sc.feel.mark("hit")
 	if key == "arm":
@@ -2398,7 +2400,6 @@ func _strike(x: Array, dmg: float) -> float:
 		return k
 	_wound(dmg * k)
 	flash = maxf(flash, 0.5 if k > 0.4 else 0.25)
-	var pk: String = {"eyeL": "eye", "eyeR": "eye", "head": "", "mouth": "eye"}.get(key, key)
 	if pk != "" and not broken(pk) and st != "dying":
 		part[pk] = float(part[pk]) - dmg * maxf(k, 0.16) * (0.6 if pk == "eye" and h.phase != "last" else 1.0)
 		if broken(pk):
@@ -2436,6 +2437,13 @@ func _break(key: String):
 	if h.phase == "last" and st != "haul" and hp > 0.0 or shown and st in ["spit", "frost", "snap"]:
 		_reels(2.6 * h.by_tier(OPEN))
 
+## All that glowed is broken: down it goes, if it is up here.
+func topple():
+	if st in OPENS:
+		wane = brain.long(wane)
+	elif changed and (h.phase == "last" and st != "haul" or shown and st in ["spit", "frost", "snap"]):
+		_reels(0.0)
+
 ## Hurt where it counts: whatever it was at is over.
 func _reels(l: float):
 	if st in ["dying", "dead", "lie", "slide", "run", "haul"]:
@@ -2447,7 +2455,7 @@ func _reels(l: float):
 			_put(a, "hand")
 	if not st in HEADS:
 		_open("pant" if h.phase == "last" else "slump")
-		wane = 0.0
+		wane = wane if brain.down else 0.0
 	wane = maxf(wane, l)
 	reel = l
 
@@ -2762,12 +2770,10 @@ func marks() -> Array:
 
 ## The rings in the ice, and the reach of the cold.
 func fx(ci: CanvasItem, vt: float):
-	var hot := Color(1.0, 0.42, 0.16)
 	for x in waves:
 		var c: Vector2 = x.p - Vector2(0, h.site_z(x.p) * vt)
 		var f := 1.0 - float(x.r) / float(x.far)
-		ci.draw_arc(c, float(x.r), 0.0, TAU, 72, Color(hot, 0.35 + 0.5 * f), 4.0)
-		ci.draw_arc(c, float(x.r) - 9.0, 0.0, TAU, 72, Color(0.75, 0.95, 1.0, 0.30 * f), 12.0)
+		h.after.wave(ci, c, float(x.r), f)
 	if st == "frost" and t > 0.0 and gape > 0.5 and mouth != Vector2.INF:
 		var m := _mouth_at() - Vector2(0, h.site_z(p) * vt)
 		for i in range(4):                             # one inside the other, and none of them still
@@ -2796,7 +2802,9 @@ func draw(v):
 		_draw_stub(v, x)
 	for a in arms:
 		if not a.line.is_empty() and sc.visible_at(a.p, 420.0):
+			v.gild = brain.glow("arms") if not a.guest and not a.st in ["cut", "gone"] else 0.0
 			Body.draw_arm(v, a.line, {"ground": h.ground, "flash": float(a.flash) * 0.24, "cut": float(a.cut) < 1.0, "order": -80.0 if a.has("hand") else 0.0})
+			v.gild = 0.0
 			if a.st == "grab" and a.done and a.line.size() > 3:
 				var q: Vector3 = a.line[-1][0] + (a.line[-1][1] as Vector3) * 40.0
 				v.put("vx_gb_krak_chunk", Vector2(q.x, q.y), a.bear + 0.4, 1.15, none, q.z - 26.0, maxf(a.p.y, q.y) + 2.0)
@@ -2817,6 +2825,7 @@ func draw(v):
 			v.put_limb("vx_gb_krak_chunk", Vector3(q.x, q.y, z), Basis(Vector3(0.3, 1, 0.2).normalized(), sc.t * 5.0) * Basis(Vector3(0, 0, 1), float(x.r)), Vector3(0, 0, 11), 1.15, 0.0, x.p.y + 2.0)
 	if shown and not o.is_empty():
 		o.ground = h.ground
+		o.gild = brain.glows(["crown", "fins", "eye"])
 		Body.draw(v, o)
 
 ## An arm that has been cut off: it falls, winds about, and slips under.

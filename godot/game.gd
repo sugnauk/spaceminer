@@ -88,6 +88,8 @@ var stores                  # the rework's save sections (src/core/stores.gd)
 var universe                # security, orbital sites, stations, drive (src/galaxy/universe.gd)
 var pilot
 var dogfight              # shots, attack runs, lead marker (src/flight/dogfight.gd)
+var cams                     # how low the camera stands, in space and on foot (src/core/cameras.gd)
+var sroll                    # rolling your ship over, a dodge in a fight (src/flight/ship_roll.gd)
 var cfx                   # space combat hit feedback (src/flight/combat_fx.gd)
 var blasts               # Blasts: 3D explosions and broken ships (src/art/blasts.gd)
 var ffx                  # FindsFx: models of the things found in open space (src/art/finds_fx.gd)
@@ -335,6 +337,8 @@ const TILT_K := 0.36            # vertical squash of the ring plane at full tilt
 const ZOOM_OUT_MAX := 0.03      # furthest the player can zoom out
 const PAN_FROM := 0.05          # zoom where the camera starts to pan from the ship to the planet
 
+var dev_angle := 0.0            # dev (tools/roll_shot.gd): the camera at this angle, whatever the zoom
+
 ## The voxel look keeps the camera angled in play, linked to zoom: about 28
 ## degrees from straight down at the default zoom, up to 42 zoomed in for
 ## close-ups; zooming out keeps 28 and then blends into the orbital view,
@@ -343,8 +347,11 @@ const PAN_FROM := 0.05          # zoom where the camera starts to pan from the s
 func play_angle() -> float:
 	if not voxel:
 		return 0.0
-	if deep != null and deep.inside():
-		return deep.TILT
+	if dev_angle > 0.0:
+		return dev_angle
+	return maxf(usual_angle(), cams.deg if cams != null else 0.0)
+
+func usual_angle() -> float:
 	var lz := log(maxf(zoom, 0.01))
 	# zooming out holds 28 rather than flattening toward top-down: the
 	# orbital tilt then steepens it, and a flatten-then-steepen swing read as
@@ -436,6 +443,7 @@ func _ready():
 	stores.register(pilot)
 	pilot.connect_bus()
 	dogfight = load("res://src/flight/dogfight.gd").new(self)
+	sroll = load("res://src/flight/ship_roll.gd").new(self)
 	cfx = load("res://src/flight/combat_fx.gd").new(self)
 	blasts = load("res://src/art/blasts.gd").new(self)
 	ffx = load("res://src/art/finds_fx.gd").new(self)
@@ -538,6 +546,7 @@ func _ready():
 	comms = load("res://src/ui/comms.gd").new(self)
 	add_child(comms)
 	entrances = load("res://src/galaxy/entrances.gd").new(self)
+	cams = load("res://src/core/cameras.gd").new(self)
 	stores.register(entrances)
 	add_child(entrances)
 	gevents = load("res://src/galaxy/galaxy_events.gd").new(self)
@@ -1668,6 +1677,7 @@ func update_camera(dt: float, lead: Vector2):
 	# ellipse); play itself always happens top-down
 	var tt := clampf((TILT_FROM - zoom) / (TILT_FROM - TILT_FULL), 0.0, 1.0)
 	tilt = lerpf(tilt, tt * tt * (3.0 - 2.0 * tt), minf(1.0, dt * 5))
+	cams.step(dt, usual_angle())
 	scale = Vector2(1.0, tilt_sy())
 	var focus: Vector2 = (S.player + lead).lerp(rocks.ring(int(S.current)).c, planet_pull())
 	if dev_grinder > 0.0:
@@ -1857,7 +1867,7 @@ func _unhandled_input(event):
 		controls.open_quick()
 		get_viewport().set_input_as_handled()
 		return
-	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "ability_4", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
+	for a in ["ult", "use", "return", "autopilot", "assist", "overlay", "ability_1", "ability_2", "ability_3", "ability_4", "ship_roll", "sub_aim", "missile", "flares", "interdict", "haul", "ping", "weapons_free", "missile_cycle", "land", "leave_seat", "lightspeed", "nav"]:
 		if controls.hit(event, a):
 			if not controls.chord_wait(event, a):
 				do_action(a)
@@ -1896,6 +1906,8 @@ func do_action(a: String):
 			abilities.use(int(a.right(1)) - 1)
 		"ult":
 			ults.use()
+		"ship_roll":
+			sroll.press()
 		"missile":
 			pilot.fire_missile()
 		"flares":

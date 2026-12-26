@@ -7,7 +7,7 @@ extends SceneTree
 ## most of a station; floor:busy stands you in its thickest crowd,
 ## floor:mixed[:zoom] by humans, Oruun and Thessil who are together,
 ## floor:fest[:zoom[:secs[:south]]] at a festival's ground (TOUR_FEST=song or bloom),
-## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...). Add "bench" to print frame times too. NOHUD=1 hides the
+## floor:shop:<zone>[:zoom] on that shop's floor (guns, armour, ...) or before the first prop of a model (vx_int_vending). Add "bench" to print frame times too. NOHUD=1 hides the
 ## screen furniture.
 
 var game: Node
@@ -116,7 +116,13 @@ func _process(_dt: float) -> bool:
 	var n: Array = stops[at]
 	if n[0] != room.fl:
 		room.enter_floor(n[0])
-	if n[1] is String:
+	if n[1] is String and n[1].begins_with("vx_"):          # floor:shop:<model>: before the first of that prop
+		var l: Array = room.props[n[0]].filter(func(pr): return str(pr[0]) == n[1])
+		print("%s: %d of them" % [n[1], l.size()])
+		room.player.p = l[0][1] + Vector2(0, 30.0) if not l.is_empty() else room.player.p
+		n[1] = hash(n[1]) % 1000
+		n[2] = 0
+	elif n[1] is String:
 		var r: Rect2 = room.shop_rect(preload("res://src/stations/shop_items.gd").zone_index(n[1]))
 		n[1] = (r.position.x + r.size.x * 0.5) / room.T
 		n[2] = (r.position.y + r.size.y * 0.62) / room.T

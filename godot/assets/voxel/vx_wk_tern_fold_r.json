@@ -8,5 +8,6 @@
  "name": "vx_wk_tern_fold_r",
  "w": 114,
  "h": 48,
- "depth": 12
+ "depth": 12,
+ "belly": true
 }

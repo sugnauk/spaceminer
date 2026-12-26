@@ -12,6 +12,8 @@ extends SceneTree
 ## the environment is your fifth visit), ad0 or ad1 for a hung keepsake banner, or
 ## x:y in tiles; add @0.5 to look from
 ## further away (or 1.6 from nearer), and ^ or v before it to stand north or south of the shop.
+## At an outpost do_ACT_N is the Nth of those busy with that (dig, hammer, tend, reach, type,
+## goods, drop, rest, door, guard: planets/town_day.gd), and #20 at the very end of a stop sets the clock to 20:00.
 ## In the environment: DEEDS=song_home,boss:ivy,giant:stilt story flags, beaten
 ## bosses and giants, to see what they put on the walls (art/aftermath.gd); DRESS=ronin
 ## the armour you wear.
@@ -121,7 +123,7 @@ func _process(_dt: float) -> bool:
 	if g.entrances.on():
 		g.entrances.stop()             # a city's first sight would hold the camera
 	if at < 0:
-		root.size = Vector2i(1600, 900) if not OS.has_environment("TOUR_SMALL") else Vector2i(800, 520)
+		root.size = Vector2i(1600, 900) if OS.get_environment("TOUR_SMALL") in ["", "0"] else Vector2i(800, 520)
 		zoom0 = float(room.zoom if surface() else room.ZOOM)
 		if stops.has("all"):
 			stops = []
@@ -154,6 +156,10 @@ func _process(_dt: float) -> bool:
 		OS.kill(OS.get_process_id())
 		return true
 	var s := str(stops[at])
+	if "#" in s and room.get("day") != null:
+		game.S.play_time = fposmod(float(s.get_slice("#", 1)) - game.routines.FIRST, 24.0) * game.routines.HOUR
+		room.day.settle()
+	s = s.get_slice("#", 0)
 	var k := float(s.get_slice("@", 1)) if "@" in s else 1.0
 	s = s.get_slice("@", 0)
 	var side := s.left(1) if s.left(1) in ["^", "v"] else ""
@@ -188,6 +194,10 @@ func _process(_dt: float) -> bool:
 
 ## [floor, the shop's floor] for a stop, or [] if there is none here.
 func spot(room, s: String) -> Array:
+	if s.begins_with("do_"):
+		var l: Array = room.npcs.filter(func(n): return n.has("rt") and str(n.rt.act) == s.get_slice("_", 1) and str(n.rt.at) != "home")
+		print("%s: %d people, %s" % [s, l.size(), room.npcs.filter(func(n): return n.has("rt")).map(func(n): return n.rt.act)])
+		return [0, Rect2(l[int(s.get_slice("_", 2)) % l.size()].p + Vector2(20, 30), Vector2.ZERO)] if not l.is_empty() else []
 	if s.begins_with("wo_"):
 		for a in room.map.get("wonders", []) if surface() else room.wonders.list:
 			if str(a.kind) == s.trim_prefix("wo_") or s == "wo_":

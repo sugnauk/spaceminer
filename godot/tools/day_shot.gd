@@ -4,6 +4,8 @@ extends SceneTree
 ## hour: the station's clock when you get there; secs: how long you then stand
 ## and wait before the picture. place: dock (the hands at work), bar (their
 ## seats), a shop's id, floor0 to floor3 (Gallows Rock, SYSTEM_KEY den), clean0, clean1, guard0, guard1 (somebody on duty), face0 to face2 (a traveller, whom you know), reg0 to reg3 (a regular, saying hello), chat0 to chat3 (people in a group), deck (a street).
+## guns/cheer@0.2: the gun shop's keeper in that state (folk.gd carriage()), so
+## many seconds in; guns/work at their own work, as if you were out of sight.
 ## Each picture is named after its place and hour. Add "log" for what everyone
 ## with a routine is doing.
 
@@ -16,6 +18,7 @@ var at := -1
 var since := 0
 var zoom0 := 0.0
 var talk := false
+var keep := {}                   # the shopkeeper of a "guns/cheer" stop
 
 func _initialize():
 	var args := OS.get_cmdline_user_args()
@@ -72,12 +75,23 @@ func _process(_dt: float) -> bool:
 	if frame < 60:
 		return false
 	since += 1
+	if not keep.is_empty():
+		keep.erase("away")
+		var how: String = stops[at][1].get_slice("/", 1)
+		g.exchange.node.player.p = keep.p + Vector2(26, 50)
+		g.exchange.node.cam = keep.p + Vector2(0, 14)
+		if how == "work":              # out of their sight
+			keep.room = Rect2()
+			keep["play"] = []
+		keep["calm"] = 9.0                # hands stay up
+		keep.state = how.get_slice("@", 0) if how != "work" else "idle"
+		keep.st = float(how.get_slice("@", 1)) if how.contains("@") else 0.2
 	if at >= 0 and since < 12:
 		return false
 	if at >= 0:
 		RenderingServer.force_draw()
 		var s: Array = stops[at]
-		root.get_texture().get_image().save_png("%s/%s_%s_%02d.png" % [out, sys_key, s[1], int(s[0])])
+		root.get_texture().get_image().save_png("%s/%s_%s_%02d.png" % [out, sys_key, str(s[1]).replace("/", "_"), int(s[0])])
 	at += 1
 	since = 0
 	if at >= stops.size():
@@ -88,6 +102,7 @@ func _process(_dt: float) -> bool:
 	return false
 
 func _go(s: Array):
+	keep = {}
 	if at == 0:
 		_dock_in(s[0])
 	var room = game.exchange.node
@@ -120,8 +135,12 @@ func _go(s: Array):
 		"deck":
 			p = room.house_fronts[room.house_fronts.size() / 2].p + Vector2(0, 70)
 		_:
-			var z := preload("res://src/stations/shop_items.gd").zone_index(s[1])
+			var z := preload("res://src/stations/shop_items.gd").zone_index(s[1].get_slice("/", 0))
 			p = room.shop_entry(z) + Vector2(48, 26)
+			for k in room.keepers:
+				if s[1].contains("/") and int(k.zone) == z:
+					keep = k
+					p = k.p + Vector2(26, 50)
 	d.seen.clear()
 	if room.regulars != null:
 		room.regulars.greeted.clear()

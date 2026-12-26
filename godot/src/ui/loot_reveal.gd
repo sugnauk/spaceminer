@@ -211,13 +211,17 @@ func search(dt: float):
 		var t: float = float(opts.get("look", -FIRST)) + dt
 		var need: float = LOOK[c.veil.tier]
 		if float(opts.get("look", -FIRST)) <= 0.0 and t > 0.0:
-			g.audio.play("loot_search", Vector2.ZERO, -8.0)
+			g.audio.play(sounds() + "search", Vector2.ZERO, -8.0)
 		opts["look"] = t
 		c.veil.k = clampf(t / need, 0.0, 1.0) if t > 0.0 else -1.0
 		c.veil.queue_redraw()
 		if t >= need:
 			uncover(c)
 		return
+
+## A crate lets go of its seal; anything else is read by your scanner.
+func sounds() -> String:
+	return "case_" if opts.get("sealed", false) else "loot_"
 
 func uncover(c: Dictionary):
 	opts["look"] = 0.0
@@ -227,8 +231,8 @@ func uncover(c: Dictionary):
 	c.veil.z_index = 2
 	_fill(c)
 	c.card.move_child(c.veil, -1)
-	g.audio.play("loot_%d" % c.veil.tier, Vector2.ZERO, [-9.0, -6.0, -2.0, 0.0][c.veil.tier])
+	g.audio.play(sounds() + str(c.veil.tier), Vector2.ZERO, [-9.0, -6.0, -2.0, 0.0][c.veil.tier])
 	if cards.any(func(x): return x.veil.covered):
-		g.audio.play("loot_search", Vector2.ZERO, -8.0)
+		g.audio.play(sounds() + "search", Vector2.ZERO, -8.0)
 	if on_change.is_valid():
 		on_change.call()

@@ -1008,6 +1008,7 @@ func context_prompts() -> Array:
 			out.append([key("missile"), "Missile" + ("" if pl.locked() else " (locking)"), func(): g.do_action("missile")])
 		if int(s.flares) > 0 and pl.m_tgt.has(-1):
 			out.append([key("flares"), "Flares: missile inbound", func(): g.do_action("flares")])
+		out.append([key("ship_roll"), "Roll: shots miss you" if float(g.sroll.row().hurt) <= 0.0 else "Roll: take less damage", func(): g.do_action("ship_roll")])
 		if float(g.ship.st.get("boost", 1.0)) > 1.0:
 			out.append([key("boost"), "Boost (hold)", null])
 	else:
@@ -1036,7 +1037,7 @@ func context_prompts() -> Array:
 # --------------------------------------------------------------- comms
 
 ## What the comms key (Enter / pad B) opens when no travel event is asking:
-## "fence" at an Outer Rim black market, "prison" in Gravelock, else "".
+## "fence" at an Outer Rim black market, "prison" while you serve time, else "".
 func comms_target() -> String:
 	if g.law.in_prison():
 		return "prison"
@@ -1062,16 +1063,17 @@ func _fill_prison():
 	var lw = g.law
 	var rest_b: Button = ui.prison_box.get_meta("rest")
 	var t := ""
+	ui.prison_box.set_text(str(lw.house().custody).to_upper(), str(lw.house().title).to_upper(), "")
 	if lw.breaking():
 		t = "BREAKOUT! Reach the marked exit: %d s left, %d m to go.\nGet shot down or run out of time and the sentence grows by half." % [int(pr.brk.t), int((S.player as Vector2).distance_to(pr.brk.to))]
 	elif pr.get("rest", false):
 		t = "%d:%02d left. Resting in your cell: time runs %d times faster.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.REST_SPEED), int(pr.get("merits", 0))]
 	else:
-		t = "%d:%02d left. You serve on foot: mop, wash or carry trays, every merit is %d s off.\nMerits so far: %d" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, int(lw.MERIT_SECONDS), int(pr.get("merits", 0))]
+		t = "%d:%02d left. %s.\nMerits so far: %d, %d s each" % [int(lw.sentence()) / 60, int(lw.sentence()) % 60, str(lw.house().work), int(pr.get("merits", 0)), int(lw.MERIT_SECONDS)]
 	_put(ui.prison_lbl, t)
 	ui.prison_lbl.show()
 	rest_b.visible = not lw.breaking()
-	var rt: String = "Back to the yard work" if pr.get("rest", false) else "Rest in cell"
+	var rt: String = "Back to work" if pr.get("rest", false) else "Rest in cell"
 	if rest_b.text != rt:
 		rest_b.text = rt
 

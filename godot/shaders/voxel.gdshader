@@ -292,8 +292,10 @@ int limb_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int depth, mat3 turn, ve
 	return vox(tex, q.xy, q.z, size);
 }
 
-// is column c liquid at height z?
+// is column c liquid at height z? Past the model's own edge it goes on: a tile
+// of water laid beside another has no bank between them
 bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
+	if (c.x < 0 || c.y < 0 || c.x >= size.x || c.y >= size.y) return true;
 	int m = atlas ? vox(tex, c, z, size) : int(cell(tex, c, size).g * 255.0 + 0.5);
 	return m >= LIQ0 && m < LIQ0 + LIQ_N;
 }
@@ -525,6 +527,7 @@ void fragment() {
 	bool atlas = vcol.g > 0.8;
 	bool limb = atlas && vcol.g < 0.816;
 	bool gold = limb ? vcol.g < 0.807 : (vcol.g > 0.983 && vcol.g < 0.989);      // voxel.gd GOLD_LIMB, GOLD_PUT
+	bool gold_big = limb && vcol.g < 0.803;       // GOLD_BIG
 	bool cloth = atlas && !limb && vcol.g < 0.88;
 	bool person = atlas && !limb && (cloth ? vcol.g > 0.84 : vcol.g < 0.98);
 	int crow = 0;                               // cloth: its row in the table
@@ -953,18 +956,29 @@ void fragment() {
 			}
 		}
 	}
+	if (skin >= 0 && mat == 203) {                  // the Storm ray's shoulders, gold when they are what to shoot at
+		float k3 = texelFetch(skins, ivec2(3, skin), 0).w;
+		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
+		vec2 d3 = vec2(at.x - float(size.x) * 0.5, abs(at.y - float(size.y) * 0.5));
+		d3 = size.y == 532 ? (d3 - vec2(42.0, 35.0)) / vec2(19.0, 40.0) : (d3 - vec2(-6.0, 22.0)) / vec2(66.0, 62.0);      // its cousins have it further back, and their skins are not as wide
+		float core = clamp(1.0 - dot(d3, d3) + 0.16 * sin(at.y * 0.55 + at.x * 0.25), 0.0, 1.0);        // hot in the middle, embers at the rim
+		albedo = mix(albedo, mix(vec3(0.80, 0.24, 0.03), vec3(1.0, 0.80, 0.46), core), min(1.0, k3 * 1.4));
+		emit = max(emit, k3 * mix(0.45, 1.05, core));
+	}
 	if (skin >= 0 && mat >= 192 && mat < 198) {
 		// a vein: as bright as its wing's, the beat running out along it
 		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
 		float off = at.y - float(size.y) * 0.5;
 		vec4 own = texelFetch(skins, ivec2(off < 0.0 ? 1 : 2, skin), 0);
-		float charge = texelFetch(skins, ivec2(3, skin), 0).x;
+		vec4 of_it = texelFetch(skins, ivec2(3, skin), 0);
+		float charge = of_it.x;
 		int vein = (mat - 192) / 2;
 		float lv = vein == 0 ? own.x : vein == 1 ? own.y : own.z;
 		float beat = pow(0.5 + 0.5 * sin(abs(off) * 0.045 - own.w - float(vein) * 0.9), 5.0);
 		float k2 = lv * (0.62 + 0.75 * beat) * (1.0 + charge);
 		vec3 cold = mat % 2 == 0 ? vec3(0.10, 0.09, 0.20) : vec3(0.07, 0.10, 0.22);       // gone out: a dark scar
 		albedo = mix(cold, mix(albedo, vec3(1.0), clamp(charge * 0.45, 0.0, 0.7)), clamp(lv * 1.6, 0.0, 1.0));
+		albedo = mix(albedo, vec3(1.0, 0.66, 0.12), texelFetch(skins, ivec2(off < 0.0 ? 4 : 5, skin), 0).w * step(0.02, lv));       // to shoot at: it burns gold
 		emit *= k2;
 	}
 	if (energy >= 0) {
@@ -1125,7 +1139,11 @@ void fragment() {
 	col = mix(col, vec3(1.0, 0.75, 0.45), liquid_bake == 1 && alpha < 0.999 ? 0.0 : flash * 0.6);
 	if (lit_gold > 0.0) {
 		float form = clamp(dot(col, vec3(0.35, 0.5, 0.15)) * 1.6, 0.0, 1.0);          // its own light and dark still show its shape
-		col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
+		if (gold_big) {      // so much of it: the light sits on its ridges, and the hollows stay dark
+			float lum = dot(col, vec3(0.35, 0.5, 0.15));
+			col = mix(col, vec3(0.42, 0.17, 0.01) + mix(vec3(1.0, 0.50, 0.06), vec3(1.0, 0.80, 0.34), form) * pow(lum * 1.6, 1.1) * 1.3, min(1.0, lit_gold * 1.3));
+		} else
+			col = mix(col, mix(vec3(1.0, 0.52, 0.04), vec3(1.0, 0.92, 0.45), form), min(1.0, lit_gold * 1.25));
 		col = mix(col, vec3(1.0), smoothstep(0.8, 1.0, lit_gold) * 0.8);
 	}
 	if (xray_k > 0.0) {
