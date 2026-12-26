@@ -3,7 +3,7 @@ extends SceneTree
 ## company's floors are at (src/stations/site_life.gd, site_shift.gd), several stills in one run. Run under xvfb-run:
 ##   godot --path godot --fixed-fps 60 -s res://tools/life_shot.gd -- out_dir <type> <seed> <late|supper|idle> <tier> spot [spot ...]
 ## type: bounty, hostage (caves), raid (bunker), clear, rescue, escort (deserted
-## stations), core, vault, assassin, rob (companies). Spots: map, table, bed, sofa,
+## stations), core, vault, assassin, rob (companies), defend (an outpost; spot wave). Spots: map, table, bed, sofa,
 ## staff, hands (one of them with their hands up), fire, cards, cots,
 ## talk, mend, kennel, digging, dog, held, siren, lights (the breaker pulled, at
 ## the fire), beg. The panels are hidden (hud to keep them).
@@ -136,6 +136,12 @@ func _stage(s, k: String):
 			_by(s, l.c0)
 		"survivors":
 			_by(s, s.crew.p)
+		"wave":                      # hold the outpost: keep your heads down
+			s.objective.next = 0.0
+			s.step_mission(0.01)
+			for e in s.enemies:
+				e.p = s.room_centre(s.goal_room)
+			_by(s, l.workers[0].p)
 		"held":
 			_by(s, s.hostages[0].p)
 		"dog":

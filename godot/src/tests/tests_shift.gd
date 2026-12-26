@@ -4,7 +4,7 @@ extends "res://src/tests/tests_hideout.gd"
 const JOBS := {"clear": "bandit", "rescue": "rust", "escort": "wrecker", "core": "guard", "vault": "guard", "assassin": "guard", "rob": "guard"}
 
 func suites() -> Array:
-	return [test_shift_places, test_shift_wreck, test_shift_staff, test_shift_lights]
+	return [test_shift_places, test_shift_wreck, test_shift_staff, test_shift_lights, test_shift_miners]
 
 func _job(ty: String, sd: int, patch := {}) -> Variant:
 	return _in(ty, sd, {"foe": JOBS[ty]}.merged({"theme": "facility"} if ty == "rob" else {}).merged(patch, true))
@@ -98,4 +98,32 @@ func test_shift_lights():
 			ok(bool(room.sec.open), "%s: the keycard doors push open" % ty)
 		_pass(room, 120.0, func(): return not l.out())
 		ok(not l.out() and not bool(room.sec.cut), "%s: somebody puts them on again" % ty)
+		_leave(room)
+
+## Hold the outpost: its miners (stations/site_miners.gd).
+func test_shift_miners():
+	for sd in [101, 202, 303]:
+		var room = _in("defend", sd, {"theme": "outpost"})
+		if room == null:
+			continue
+		var l = room.life
+		ok(l != null and l.workers.size() >= 3 and room.alive() == 0, "%d: miners at work, nobody else yet (%d)" % [sd, l.workers.size() if l != null else 0])
+		if l == null:
+			continue
+		var lost: Array = l.workers.filter(func(a): return room.path_to(room.exit_p, room.clear_spot(a.p)).size() <= 1)
+		ok(lost.is_empty(), "%d: you can walk to all of them" % sd)
+		room.player.p = room.clear_spot(l.workers[0].p + Vector2(0, 24))
+		room._process(0.05)
+		ok(str(room.near.get("do", "")) == "worker", "%d: you can speak to one (%s)" % [sd, room.prompt])
+		l.ask(l.workers[0])
+		l.ask(l.workers[1])
+		ok(l.gave == 1, "%d: magazines, once a wave" % sd)
+		room.player.p = room.exit_p
+		_pass(room, 20.0, func(): return room.alive() > 0)
+		_pass(room, 9.0)
+		ok(l.workers.all(func(a): return a.get("kneel", false)), "%d: they keep their heads down" % sd)
+		for e in room.enemies:
+			e.dead = true
+		_pass(room, 4.0)
+		ok(l.workers.all(func(a): return str(a.mood) == "" and not a.get("kneel", false)), "%d: and get up when it is over" % sd)
 		_leave(room)

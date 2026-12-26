@@ -3,6 +3,7 @@ extends SceneTree
 ## staged and saved as screenshots, several in one run. Run under xvfb-run:
 ##   godot --path godot --fixed-fps 20 -s res://tools/field_shot.gd -- out_dir spot [spot ...] [bench] [nohud] [seed N]
 ## Settlement:
+##   chores    the settlers at work before the first wave   dog   barking at the road
 ##   square    landed, two minutes to go     carry     a turret in your arms
 ##   gate      a wave at the gate, turrets and the floodlight at work
 ##   drop      a dropship behind you         herd      the stampede
@@ -18,7 +19,7 @@ extends SceneTree
 ## "bench" prints what a frame costs the game in each.
 const HOLD := 46                   # frames a scene runs before its picture
 const RIDE := ["wait", "deck", "rocks"]
-const TOWN := ["square", "carry", "gate", "drop", "herd", "brute", "mend", "evac"]
+const TOWN := ["chores", "dog", "square", "carry", "gate", "drop", "herd", "brute", "mend", "evac"]
 var game: Node
 var out := "/tmp"
 var spots: Array = []
@@ -171,6 +172,12 @@ func _convoy(j, at_: float):
 
 func _set_up(spot: String, j):
 	match spot:
+		"chores":
+			_go((j.tn.door as Vector2) + Vector2(30, 120), j.tn.door)
+		"dog":
+			j.left = j.Chores.DOG_T - 0.1
+			j._folk(0.01)
+			_go(((j.tn.door as Vector2).lerp(j.tn.gates[j.roads[1] if j.told != j.roads else j.roads[0]], 0.45)) + Vector2(30, 70), j.tn.door)
 		"square":
 			_go(j.tn.cart + Vector2(30, 60), j.tn.door)
 		"carry":
