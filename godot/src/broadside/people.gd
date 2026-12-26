@@ -51,6 +51,13 @@ const CUP := {
 		"hello": "I watched all your matches. All of them.", "ahead": "You did this in the first round, too.", "behind": "That one was new.", "sink": "You liked that ship.",
 		"big": "I've been wanting to show you these.", "won": "Come back. I mean it.", "lost": "There it is. Take good care of it.", "even": "Again. Right now."},
 }
+## Who plays for the casino, for anything you have (casino/casino.gd high_stakes()).
+const HOUSE := {
+	"vane": {"folk": "blazer", "name": "Corvina Vane", "job": "Plays for the house", "level": "master", "way": "legend", "face": 2 * 13 + 11, "most": 2500, "house": true,
+		"about": "The Perihelion's own player. She takes any stake you can cover, one big match at a time.",
+		"hello": "Any stake you like. The house is good for it.", "ahead": "The star always wins in the end.", "behind": "The house is patient.", "sink": "That one is ours.",
+		"big": "Shall we make it interesting?", "won": "Thank you for your custom.", "lost": "Paid in full. Do stay for a drink.", "even": "The house keeps nothing. Tonight."},
+}
 const TEACHER := {"name": "Pip Arlo", "job": "Dock hand", "level": "casual", "way": "even", "face": 9}
 
 ## Who sits at a great station's table, by the system's key: always the same one.
@@ -94,4 +101,4 @@ static func _mate(id: String) -> Dictionary:
 static func who(id: String) -> Dictionary:
 	if id.begins_with("mate:"):
 		return _mate(id)
-	return LIST.get(id, CUP.get(id, LIST.pip))
+	return LIST.get(id, CUP.get(id, HOUSE.get(id, LIST.pip)))

@@ -48,7 +48,7 @@ const ACT_NAMES := {"weapons": "Weapons and violence", "contraband": "Contraband
 	"salvage": "Salvage", "trespass": "Trespass"}
 const ACT_GROUPS := {
 	"weapons": ["assault", "murder", "police_assault", "police_kill", "piracy", "hunter_kill", "reckless"],
-	"contraband": ["contraband", "contraband_heavy", "evade_scan", "bribery"],
+	"contraband": ["contraband", "contraband_heavy", "evade_scan", "bribery", "high"],
 	"mining": ["illegal_mining", "restricted_ore"],
 	"salvage": ["salvage", "sat_theft"],
 	"trespass": ["trespass", "prison_escape"],

@@ -147,7 +147,23 @@ func test_corner():
 	for i in range(60):
 		d.step(0.05)
 	ok(g.btrade.spare(k) == have - 3 and d.deal.is_empty() and d.on(), "nobody looking: sold")
+	ok(d.users.list.size() >= 2 and d.lookout != Vector2.INF, "customers and a lookout share the lane")
+	var u: Dictionary = d.users.list[0]
+	g.btrade.st().get_or_add("fed", {})[u.key] = 0.0
+	g.contraband.st().hold[u.k] = 5
+	s.player.p = u.p + Vector2(0, 14)
+	s.update_near()
+	ok(s.near is Dictionary and s.near.has("user"), "they ask you for one")
+	s.interact()
+	for i in range(40):
+		d.step(0.05)
+	ok(d.users.is_high(u) and g.btrade.spare(str(u.k)) == 4 and d.deal.is_empty(), "sold one dose in the lane")
+	g.contraband.st().hold = {k: have - 3}
+	s.player.p = d.p + Vector2(0, 24)
+	d.warned = false
 	d.guards[0].p = d.p + Vector2(0, 40)
+	d.step(0.01)
+	ok(d.warned, "the lookout calls it when a guard comes")
 	d.guards[0].face = -PI * 0.5
 	d.start(k, 3)
 	for i in range(20):

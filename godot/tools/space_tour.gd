@@ -64,6 +64,8 @@ const SPOTS := {
 	"gate_open": ["", "gate+", Vector2(180, 18), 0.75],
 	"gate_mouth": ["", "gate+", Vector2(560, 18), 0.8],
 	"trade_mouth": ["", "trade+", Vector2(660, 126), 0.8],
+	"casino": ["#1", "casino", Vector2(0, -70), 0.5],            # the Perihelion
+	"casino_quay": ["#1", "casino", Vector2(330, 420), 1.0],
 	"run": ["", "run", Vector2(0, 170), 0.9],                    # the freight line's full run: at the edge, and coming in
 	"run_home": ["", "run+", Vector2(-260, 170), 0.75],
 	"job_lift": ["", "job:lift", Vector2(96, 70), 1.3],          # Splitrock's jobs (careers/side_jobs.gd)
@@ -190,6 +192,8 @@ func place(spot: Array) -> bool:
 		p = g.mothers.pos(wi, str(big.kind)) + Vector2(0, -60)
 	elif g.yards.PLACES.has(what.trim_suffix("+")):
 		p = g.yards.pos(what.trim_suffix("+"))
+	elif what == "casino":
+		p = g.casino.space.pos()
 	elif g.dens.DENS.has(what):
 		p = g.dens.pos(what)
 	elif what == "den":

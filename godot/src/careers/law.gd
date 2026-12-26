@@ -174,13 +174,13 @@ const CRIMES := {
 	"assault": [1, 0.0], "murder": [2, 0.0], "police_assault": [2, 0.0], "police_kill": [3, 0.0],
 	"piracy": [2, 0.0], "contraband": [1, 0.0], "contraband_heavy": [2, 0.0], "evade_scan": [1, 0.0], "bribery": [1, 0.0],
 	"prison_escape": [3, 0.0], "restricted_ore": [1, 0.0], "hunter_kill": [1, 0.0],
-	"trespass": [0, 500.0], "illegal_mining": [0, 300.0], "reckless": [0, 150.0], "salvage": [0, 0.0], "sat_theft": [1, 0.0],
+	"trespass": [0, 500.0], "illegal_mining": [0, 300.0], "reckless": [0, 150.0], "salvage": [0, 0.0], "sat_theft": [1, 0.0], "high": [0, 250.0],
 }
 const CRIME_NAMES := {"assault": "Assault", "murder": "Murder", "police_assault": "Assaulting an officer",
 	"police_kill": "Killing an officer", "piracy": "Piracy", "contraband": "Possession of contraband",
 	"contraband_heavy": "Trafficking contraband", "evade_scan": "Evading a scan", "bribery": "Bribing an official", "prison_escape": "Prison escape",
 	"restricted_ore": "Mining restricted ore", "hunter_kill": "Killing a licensed bounty hunter", "trespass": "Trespass", "illegal_mining": "Unlicensed mining", "reckless": "Reckless flying",
-	"salvage": "Unlicensed salvage", "sat_theft": "Stealing a satellite"}
+	"salvage": "Unlicensed salvage", "sat_theft": "Stealing a satellite", "high": "High in public"}
 
 var rng := RandomNumberGenerator.new()
 var tick := 0.0

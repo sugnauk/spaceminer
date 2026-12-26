@@ -337,7 +337,7 @@ func build_door_card(n):
 		what = str(n.what)
 	card_box.add_child(Kiosk.caps(g, title, Style.EXCHANGE.lightened(0.4)))
 	card_box.add_child(UI.lbl(what, 8, UI.C_TEXT))
-	card_box.add_child(use_bar(what if g.touch else ("Talk" if n is Dictionary and n.has("c") else "Use"), Style.EXCHANGE, true))
+	card_box.add_child(use_bar(what if g.touch else ("Talk" if n is Dictionary and n.has("c") else str(n.get("verb", "Use")) if n is Dictionary else "Use"), Style.EXCHANGE, true))
 
 ## The display card (v0.28 kiosk style; v0.85 the shared shop card,
 ## shop_card.gd, so city and outpost shops show the same): brand header and

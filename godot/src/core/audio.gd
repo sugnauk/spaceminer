@@ -345,6 +345,7 @@ func _ready():
 	apply_volumes()
 
 var muffle: AudioEffectLowPassFilter
+var hushed := 0.0              # how soft everything round you sounds (highs.gd Driftmoss)
 
 func _process(dt: float):
 	if g.S != null and not g.S.is_empty():
@@ -352,10 +353,14 @@ func _process(dt: float):
 		step_music(dt)
 		if ship != null:
 			ship.step(dt)
+	var hush := 1.0 if g.get("highs") != null and g.highs.numb() else 0.0
+	if hushed != hush:
+		hushed = move_toward(hushed, hush, dt)
+		apply_volumes()
 	if muffle == null or g.ui == null:
 		return
 	var menu: bool = g.ui.blocking() or (g.ui.win != null and g.ui.win.visible) or g.paused
-	var target := 1100.0 if menu else 20000.0
+	var target := 1100.0 if menu else lerpf(20000.0, 1800.0, hushed)
 	# ease in log space so the sweep sounds even
 	muffle.cutoff_hz = exp(lerpf(log(muffle.cutoff_hz), log(target), minf(1.0, dt * 5.0)))
 
@@ -372,7 +377,7 @@ func apply_volumes():
 	for pair in [["Music", "music"], ["Ambience", "ambience"], ["SFX", "sfx"]]:
 		var i := AudioServer.get_bus_index(pair[0])
 		if i >= 0:
-			AudioServer.set_bus_volume_db(i, lin(float(s.get(pair[1], 0.7))))
+			AudioServer.set_bus_volume_db(i, lin(float(s.get(pair[1], 0.7))) - (9.0 * hushed if pair[0] != "Music" else 0.0))
 
 ## Play a one-shot. pos == Vector2.ZERO means a non-spatial interface sound.
 func play(name: String, pos: Vector2, db := 0.0, pitch := 0.0):

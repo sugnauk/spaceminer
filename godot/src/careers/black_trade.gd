@@ -12,13 +12,17 @@ extends RefCounted
 ##    capital whose law bans the stuff. The best price there is, for the two
 ##    goods they are short of (wants()) and only as many as they can hide.
 ##    A guard who watches a hand-over costs you the goods and a warrant.
+##  * People who use it (onfoot/users.gd) pay the most of anyone, for one dose
+##    each: feed(). They want another after FED seconds.
+##  * The house dealer in a base's back room sells single doses: house_buy().
 ##  * A crew that isn't Hostile keeps a store for you (cargo_bay.gd, place
 ##    "den:<id>"), the bigger the better you stand.
 ##
 ## Goods of a smuggling run you have taken are never sold here (spare()).
 ##
 ## State: S.btrade (store): bought {si: {good: units not yet restocked}},
-## dealt {si: {e: round, k: {good: units}}}, shy {si: play time they are back}.
+## dealt {si: {e: round, k: {good: units}}}, shy {si: play time they are back},
+## fed {user: play time it wears off}.
 
 const LOW := 0.8                  # what a market pays, against the street price
 const HIGH := 1.25
@@ -32,6 +36,10 @@ const BULK_MIN := 20
 const DEALER := 1.7
 const ROOM := [6, 10]             # units a dealer takes of a good, from and to
 const ROUND := 1200.0             # s before they want something else
+const USER := 1.9                # what somebody who needs one pays
+const HOUSE := 2.0               # and what the house asks you
+const FED := 900.0
+const GONE := 0.4                # how many are far gone when you walk in
 const NAMES := ["Moth", "Sixpence", "Little Ansel", "Rook", "Halfway", "Pim", "Tansy", "Cousin", "Needles", "Old Dov", "Wick", "Marrow", "Juno Late", "Button", "Crumb"]
 const COL := Color("#c79bff")
 const ROCK := "rock"              # Gallows Rock, among the places with a boss
@@ -45,7 +53,7 @@ func _init(game):
 	g = game
 
 func store_default() -> Dictionary:
-	return {"bought": {}, "dealt": {}, "shy": {}}
+	return {"bought": {}, "dealt": {}, "shy": {}, "fed": {}}
 
 func store_migrate(_s: Dictionary, _from_version: int):
 	pass
@@ -319,3 +327,42 @@ func step(dt: float):
 		var b: Dictionary = st().bought[si]
 		for k in b:
 			b[k] = maxf(0.0, float(b[k]) - dt * float(STOCK[-1]) / RESTOCK)
+
+# --------------------------------------------- one dose at a time
+
+func street(k: String, m: float) -> float:
+	return roundf(float(goods()[k].price) * g.pay.found_mult() * m)
+
+func user_price(k: String) -> float:
+	return street(k, USER)
+
+## Is this one still on it? Some are before you ever met them.
+func fed(key: String) -> bool:
+	var f: Dictionary = st().get("fed", {})
+	if f.has(key):
+		return now() < float(f[key]) and now() >= float(f[key]) - FED
+	return roll(["gone", key]) < GONE
+
+## Sell one dose to somebody. Returns credits.
+func feed(key: String, k: String) -> float:
+	if spare(k) <= 0 or fed(key):
+		return 0.0
+	st().get_or_add("fed", {})[key] = now() + FED
+	g.merchant.contra_take(k, 1)
+	var got := user_price(k)
+	_paid(k, 1, got)
+	return got
+
+func house_price(k: String) -> float:
+	return street(k, HOUSE)
+
+func house_lock(k: String) -> String:
+	if g.boosts.room(k) <= 0:
+		return "Your pocket is full"
+	return "" if float(g.S.credits) >= house_price(k) else "Not enough credits"
+
+func house_buy(k: String) -> bool:
+	if house_lock(k) != "":
+		return false
+	g.S.credits = float(g.S.credits) - house_price(k)
+	return g.boosts.add(k, 1) > 0

@@ -81,21 +81,7 @@ def lever(m, z, mat="steel"):
     put(m, (np.abs(X) < 0.6) & (d < 2.6) & (d > 1.5), "brass", only_empty=True)
 
 
-# Slake's own, cooked aboard her kitchens and sold nowhere else
-def b_blackout():
-    return stim("war_red", "dark", "red_dark", ("#...#", ".#.#.", "..#..", ".#.#.", "#...#"))
-
-
-def b_hollow():
-    return stim("atlas_cream", "white", "helix_white2", (".###.", "#...#", "#...#", "#...#", ".###."))
-
-
-def b_hookline():
-    return stim("orange", "opt_yellow", "rust_streak", ("...#.", "...#.", "#..#.", "#..#.", ".##.."))
-
-
-def b_glasseye():
-    return stim("leaf3", "white", "opt_yellow", (".###.", "#...#", "#.#.#", "#...#", ".###."))
+# Slake's own four, and the illegal goods, are in drug_packs.py
 
 
 def b_frag():

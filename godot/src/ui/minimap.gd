@@ -142,6 +142,10 @@ func _draw_inner():
 			var fq := to_map(q[0])
 			if inside(fq):
 				ci.draw_circle(fq, maxf(1.5, float(q[1]) * s), g.fermata.COL, true, -1.0, true)
+	for q in g.casino.space.bodies(wi).slice(0, 30):
+		var cq := to_map(q[0])
+		if inside(cq):
+			ci.draw_circle(cq, maxf(1.5, float(q[1]) * s), g.casino.space.COL, true, -1.0, true)
 	for m in g.yards.here(wi):
 		for q in g.yards.layout(str(m.model)).solid.slice(0, 30):
 			var yq := to_map((m.p as Vector2) + Vector2(q[0], q[1]))
