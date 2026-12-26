@@ -152,7 +152,7 @@ Modules are `RefCounted` classes built with `.new(g)` and reached as `g.<name>` 
 
 ### `tools/credit_sign.py`
 
-- The credits sign: draws ₢ (U+20A2, a bar on three stepped legs, Angus's pick 7A) into the Rajdhani and Exo 2 fonts, so a string says `"₢%s" % g.fmt(x)`, the sign before the number and after a + or -. Advert lettering is cells: `credit()` in `adverts.py`, added to the sheet with `python3 adverts.py credit`. A new text font needs an entry in `FACES`; re-import after running.
+- The credits sign: draws ₢ (U+20A2, an open box with a long line up from its right side and down from its left, Angus's own design) into the Rajdhani and Exo 2 fonts, so a string says `"₢%s" % g.fmt(x)`, the sign before the number and after a + or -. Advert lettering is cells: `credit()` in `adverts.py`, added to the sheet with `python3 adverts.py credit`. A new text font needs an entry in `FACES`; re-import after running.
 
 ### `tools/posters_ads.py`, `tools/graffiti.py` (+ `spray.py`, `letters.py`, `blocks.py`), `art/voxel/pipeline/adverts.py`, `art/adverts.gd`, `art/wall_paint.gd`, `art/ad_picks.gd`, `art/ad_copy.gd`, `art/ad_holo.gd`, `planets/city_adverts.gd`, `stations/hall_adverts.gd`
 

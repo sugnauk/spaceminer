@@ -570,15 +570,16 @@ CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,:;!?'\"-+&/%()#*"
 
 def credit(cap):
     """The credits sign (tools/credit_sign.py) in cells, drawn by rule so its
-    three legs stay apart at the smallest height."""
-    s = max(1, round(cap * 0.12))
-    step = s + max(s, round(cap * 0.16))
-    over = max(1, round(cap * 0.07))
-    a = np.full((cap + 2, over * 2 + step * 2 + s), NONE, np.uint8)
-    for i, reach in enumerate((1.0, 0.84, 0.68)):
-        a[:max(3, round(cap * reach)), over + i * step:over + i * step + s] = C["white"]
-    y = max(1, round(cap * 0.24 - s / 2))
-    a[y:y + s] = C["white"]
+    box stays open at the smallest height. As tall as the letters."""
+    s = max(1, round(cap * 0.15))
+    arm = max(1, round(cap * 0.24))                 # the long lines past the box
+    wide = max(3 * s, round(cap * 0.56))
+    a = np.full((cap + 2, wide + 2 * s), NONE, np.uint8)
+    white = C["white"]
+    a[arm:cap, s:2 * s] = white                     # left side, on down
+    a[0:cap - arm, wide:wide + s] = white           # right side, on up
+    a[arm:arm + s, s:] = white
+    a[cap - arm - s:cap - arm, :wide + s] = white
     return a
 
 
