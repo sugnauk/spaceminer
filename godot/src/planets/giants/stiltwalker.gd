@@ -121,6 +121,13 @@ const TREE := {"z": 112.0, "pitch": -1.50, "hx": 24.5, "hy": 0.0, "hz": -1.8, "l
 const SPRING := {"z": [6.0, 0.55], "pitch": [5.4, 0.45], "roll": [5.0, 0.42], "hx": [6.0, 0.6], "hy": [5.0, 0.6], "hz": [6.4, 0.5], "lp": [6.0, 0.6], "ly": [5.2, 0.7], "lr": [5.0, 0.5],
 	"bu": [3.6, 0.36], "bc": [3.2, 0.34], "bs": [3.4, 0.36]}
 const PACE := 210.0
+## How it wakes, s from the start: the first leg tears loose, the trunk goes
+## over, it is up and shakes itself, and it sets off.
+const TEAR := 3.3
+const HEAVE := 5.35
+const RISE := 6.7
+const OFF := 8.1
+const LEGS_OUT := [1, 0, 3, 2, 5, 4, 7, 6]           # in this order they leave the trunk, whenever it unfolds
 const FOURS := [[0, 3, 4, 7], [1, 2, 5, 6]]
 const AMBER := Color(1.0, 0.72, 0.25)
 
@@ -158,6 +165,11 @@ var knees: Array = []                                        # which way each th
 var form := 1.0                                      # 1 a tree, 0 a spider, and all the way between
 var form_to := 1.0
 var form_s := 1.2                                    # s it takes from one to the other
+var free_of: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]        # how far each leg has pulled out of the trunk while the rest still is one
+var peer := 0.0                                      # how far its face has bent out of the bark, before the rest of it
+var tilt := Vector2.ZERO                             # how the whole trunk leans, and
+var tilt_to := Vector2.ZERO                          # where to
+var tilt_v := Vector2.ZERO
 var shut := true
 var bait := {}
 var bitten := false
@@ -289,7 +301,7 @@ func wide() -> float:
 	return 0.75 * (1.0 - smoothstep(330.0, 460.0, (sc.player.p as Vector2).distance_to(p))) if st == "sleep" else 0.0
 
 func rising() -> float:
-	return smoothstep(0.3, 2.6, t) * (1.0 - smoothstep(8.0, 11.0, t)) if h.phase == "wake" else 0.5 * form if h.fighting() else 0.0
+	return smoothstep(0.3, 2.6, t) * (1.0 - smoothstep(9.0, 11.5, t)) if h.phase == "wake" else 0.5 * form if h.fighting() else 0.0
 
 func holds() -> bool:
 	return not held.is_empty()
@@ -375,6 +387,10 @@ func _ease(dt: float):
 		hang_v += (-push * 0.012 - vel * 0.006 - hang * 26.0 - hang_v * 1.9) * d
 		hang += hang_v * d
 	hang = hang.limit_length(1.2)
+	for i in range(n):
+		tilt_v += ((tilt_to - tilt) * 90.0 - tilt_v * 7.0) * d
+		tilt += tilt_v * d
+	tilt = tilt.limit_length(0.3)
 
 func _face() -> float:
 	return ((sc.player.p as Vector2) - p).angle()
@@ -598,6 +614,11 @@ func step(dt: float, off: bool):
 	tight = 0.0
 	free = false
 	form_to = 0.0
+	tilt_to = Vector2.ZERO
+	if st != "wake":
+		peer = 0.0
+		for i in range(Body.LEGS):
+			free_of[i] = 0.0
 	under_t = under_t + dt if (sc.player.p as Vector2).distance_to(p) < UNDER else maxf(0.0, under_t - dt * 2.0)
 	if not held.is_empty():
 		_holding(dt)
@@ -647,7 +668,7 @@ func poke(b: Dictionary, to: Vector2):
 	h.to("wake")
 	h.t = h.WAKE_T - 7.6
 	_to("wake")
-	t = 2.2
+	t = 2.8
 	sc.g.notify("That was no tree. You've woken %s" % h.terms.name, h.RED)
 
 func _tree_hit(a: Vector2, b: Vector2) -> bool:
@@ -663,46 +684,137 @@ func _leaves(n: int, r: float, z: float, force := 1.0):
 		var c := p + v * r * sqrt(rng.randf())
 		sc.acts.bit("", c, h.ground(c) + z * rng.randf_range(0.6, 1.1), v * rng.randf_range(10.0, 60.0) * force, rng.randf_range(-10.0, 60.0) * force, rng.randf_range(1.6, 2.8), rng.randf_range(0.9, 1.5), N + "fly_%d" % (rng.randi() % 3))
 
-## The tree shivers; then it pulls its legs apart and stands up out of its own
-## leaves, and comes for whatever knocked.
+## Still a tree, but not for long.
+func _stirs(dt: float):
+	pose("sleep")
+	form_to = 1.0
+	var c: Vector2 = sc.player.p if early else h.bait_at
+	var to := c - p
+	for i in range(Body.LEGS):                           # its roots hold while the trunk wrings round over them
+		feet[i].own = true
+	yaw_v = 0.0
+	yaw = wrapf(yaw + clampf(angle_difference(yaw, to.angle()) * 2.4, -1.5, 1.5) * smoothstep(0.9, 1.7, t) * dt, -PI, PI)
+	# three shudders, each worse than the last, and it holds still in between
+	var k := 0.0
+	for x in [[0.3, 0.35], [1.3, 0.6], [2.4, 1.0]]:
+		k = maxf(k, float(x[1]) * smoothstep(0.0, 0.1, t - float(x[0])) * (1.0 - smoothstep(0.3, 0.65, t - float(x[0]))))
+		if t > float(x[0]) and t < TEAR and brain.once("stir%s" % x[0]):
+			h.sound("sw_creak" if float(x[1]) < 1.0 else "sw_roots", -5.0 + 5.0 * float(x[1]))
+			h.quake(0.5 * float(x[1]), p, 1000.0)
+			_leaves(int(12 * float(x[1])), 105.0, 230.0, 1.2)
+			_ridges(3, 60.0 + 34.0 * float(x[1]))
+	tilt_to = Vector2(sin(t * 26.0), 0.5 * sin(t * 21.0)) * 0.045 * k
+	shut = t < 2.3
+	peer = smoothstep(2.25, 3.1, t)
+	if t < TEAR:
+		return
+	tight = 0.6
+	for n in range(4):
+		_tear(LEGS_OUT[n], (t - TEAR - 0.36 * n) / 0.92, 270.0)
+	tilt_to -= to.normalized() * 0.13 * smoothstep(TEAR + 0.9, HEAVE - 0.2, t)      # it leans away, to swing over
+	if _tick(dt, 0.09):
+		_leaves(2, 110.0, 235.0, 1.4)
+
+## It hauls itself over on its front legs, stands, and shakes itself.
+func _heaves(dt: float):
+	var u := t - HEAVE
+	form_s = 1.3
+	tilt_to = Vector2.ZERO
+	peer = 1.0 - smoothstep(0.0, 0.5, u)
+	shut = false
+	tight = 0.7
+	if brain.once("unfold"):
+		h.sound("sw_wake", 3.0)
+		h.quake(1.0, p, 1100.0)
+		h.burst_turf(p, 22, 1.3)
+		_leaves(18, 120.0, 230.0, 2.0)
+		h.trample(p, 90.0)
+		if h.bed != null:
+			h.bed.crown(p, 64.0, 1.2)
+			h.bed.leave(h.SandBed.HOLE, p, Vector2(58, 44), 6.0, 9.0, 24.0)
+	for n in range(4, Body.LEGS):
+		_tear(LEGS_OUT[n], (u - 0.20 - 0.17 * (n - 4)) / 0.62, 96.0)
+	if t < RISE:                                         # down between its legs under its own weight
+		pose("wind", {"z": lerpf(100.0, 66.0, smoothstep(0.3, 1.1, u)), "hz": -7.0})
+		return
+	for f in feet:
+		if f.own:
+			f.own = false
+			f.deep = 0.0
+			f.u = 1.0
+	u = t - RISE                                         # and up, higher than it will stand
+	pose("cry", {"z": 142.0 - 22.0 * smoothstep(0.7, 1.3, u)})
+	brisk = 1.25
+	_turn_to(dt, _face() if early else (h.bait_at - p).angle(), 1.3)
+	vel = Vector2.ZERO
+	var wet := smoothstep(0.25, 0.4, u) * (1.0 - smoothstep(0.85, 1.15, u))       # like a wet dog
+	want.roll = 0.20 * wet * sin(u * 24.0)
+	want.bs = -0.22 * wet * sin(u * 24.0 - 0.8)
+	crown = 1.0 - smoothstep(0.2, 1.1, u)
+	if wet > 0.3 and _tick(dt, 0.04):
+		_leaves(6, 135.0, 260.0, 2.6)
+	if u > 0.25 and brain.once("cry"):
+		h.sound("sw_roar", 4.0)
+		h.quake(1.2, sc.player.p, 1300.0)
+		h.title()
+		_leaves(26, 150.0, 260.0, 2.6)
+
+## One leg out of the trunk, u 0..1: it peels away, reaches up and out, hangs
+## there, and stabs into the ground where it is going to stand.
+func _tear(i: int, u: float, up: float):
+	if u <= 0.0 or gone(i):
+		return
+	var f: Dictionary = feet[i]
+	if brain.once("tear%d" % i):
+		var c := Vector2(f.at.x, f.at.y)
+		f.a = f.at
+		h.sound("sw_creak", -3.0)
+		h.burst_turf(c, 6, 0.9)
+		if h.bed != null:
+			h.bed.leave(h.SandBed.HOLE, c, Vector2(17, 13), 3.0, 6.0, 20.0)
+	if brain.told.has("dug%d" % i):
+		return
+	u = minf(u, 1.0)
+	free_of[i] = smoothstep(0.0, 0.5, u)
+	var to := Body.home(p, yaw, i) - p                   # round the trunk, not through it
+	var from := Vector2(f.a.x, f.a.y) - p
+	var out := smoothstep(0.0, 0.62, u)
+	var c := p + Vector2.from_angle(lerp_angle(from.angle(), to.angle(), out)) * lerpf(from.length(), to.length() * 1.12, out)
+	var down := pow(clampf((u - 0.74) / 0.26, 0.0, 1.0), 2.0)
+	c = c.lerp(p + to, down)
+	f.at = Vector3(c.x, c.y, lerpf(float(f.a.z), h.ground(c), out) + up * smoothstep(0.0, 0.55, u) * (1.0 - down))
+	if u >= 1.0 and brain.once("dug%d" % i):
+		f.deep = 9.0
+		h.sound("sw_spear", -4.0 if i < Body.STRIKE else -9.0)
+		_footfall(i)
+		h.quake(0.55 if i < Body.STRIKE else 0.35, p, 900.0)
+		h.burst_turf(c, 8 if i < Body.STRIKE else 4, 1.0)
+		tilt_v += to.normalized() * (0.55 if i < Body.STRIKE else 0.0)      # the whole tree feels it
+		_leaves(4, 110.0, 230.0, 1.5)
+
+## The ground lifts along its roots.
+func _ridges(n: int, r: float):
+	if h.bed == null:
+		return
+	for i in range(n):
+		var a := rng.randf() * TAU
+		h.bed.leave(h.SandBed.HEAP, p + Vector2.from_angle(a) * r, Vector2(rng.randf_range(30.0, 46.0), 12.0), rng.randf_range(5.0, 9.0), 0.0, 14.0, a)
+
+## The tree shudders, and wrings itself round until there are eyes in the bark.
+## Its front legs tear out of the trunk one by one, reach up and stab into the
+## ground; on those it hauls itself over, the others ripping out behind it, and
+## stands up out of its own leaves. Then it comes for whatever knocked.
 func _st_wake(dt: float):
 	if h.phase != "wake":
 		_let_all()
 		_next()
 		return
-	free = t < 5.5
-	if t < 2.6:                                          # something is wrong with that tree
-		var k := smoothstep(0.2, 2.4, t)
-		pose("sleep", {"roll": 0.05 * k * sin(t * 17.0), "z": 94.0 + 2.5 * k * sin(t * 23.0)})
-		shut = t < 1.5
-		form_to = 1.0
-		if _tick(dt, 0.14):
-			_leaves(2, 100.0, 230.0)
-			h.quake(0.22 * k, p, 900.0)
+	free = t < OFF
+	if t < HEAVE:
+		_stirs(dt)
 		return
-	if brain.once("unfold"):
-		h.sound("sw_wake", 3.0)
-		shut = false
-	var u := t - 2.6
-	form_s = 2.1
-	if crown > 0.0:
-		crown = maxf(0.0, 1.0 - u / 2.3)
-		if _tick(dt, 0.05):
-			_leaves(5, 125.0, 250.0, 1.6)
-	if u < 3.0:                                          # one leg after another, out and down
-		pose("cry" if u > 1.7 else "stand", {"z": lerpf(94.0, 120.0, smoothstep(0.2, 2.0, u))})
-		tight = 0.5
-		for i in range(Body.LEGS):
-			if u > 0.25 + 0.16 * [0, 3, 4, 7, 1, 2, 5, 6].find(i) and brain.once("leg%d" % i) and not gone(i):
-				_send(i, _on_ground(_home(i)), 0.62, 74.0)
-				h.sound("sw_creak", -6.0)
-		_turn_to(dt, _face() if early else (h.bait_at - p).angle(), 1.3)
-		if u > 1.9 and brain.once("cry"):
-			h.sound("sw_roar", 4.0)
-			h.quake(1.2, sc.player.p, 1300.0)
-			h.title()
-			_kick("hz", 36.0)
-			_leaves(26, 150.0, 260.0, 2.6)
+	if t < OFF:
+		_heaves(dt)
 		return
 	if early:
 		pose("stand")
@@ -714,7 +826,7 @@ func _st_wake(dt: float):
 	if not bitten:
 		pose("stand")
 		_go(dt, at, (c - p).angle(), PACE * 2.0, 2.0)
-		if (p.distance_to(at) < 60.0 or t > 9.4) and spears.is_empty() and brain.once("aim"):
+		if (p.distance_to(at) < 60.0 or t > 10.8) and spears.is_empty() and brain.once("aim"):
 			_spear(c, 0.8, 6.0, 0.0)
 		for x in spears:
 			x.follow = false
@@ -1547,6 +1659,7 @@ func _unfold(s: float):
 		h.sound("sw_wake", 0.0)
 		h.quake(0.7, p, 900.0)
 		_kick("pitch", 0.8)
+		tilt_v -= fwd() * 0.9
 		_leaves(14, 120.0, 230.0, 1.8)
 		for f in feet:
 			h.burst_turf(Vector2(f.at.x, f.at.y), 4, 0.8)
@@ -2190,14 +2303,23 @@ func _settle():
 		for k in TREE:
 			x[k] = lerpf(x[k], TREE[k], up if k in ["pitch", "lp", "hx", "hy", "hz"] else tr)
 		x.z += lift
+		x.lp = lerpf(x.lp, -0.75, peer * tr)
+		x.hx = lerpf(x.hx, 30.0, peer * tr)
 	var br := sin(t * (1.0 if st == "sleep" else 2.3 if not st in OPENS else 5.2)) if st != "dead" else 0.0
 	var g: float = h.site_z(p) if low() else h.ground(p)
 	var way := Body.axes(yaw, x.pitch + 0.012 * _shake(0.4), x.roll + 0.016 * _shake(2.0))
-	o = {"at": Vector3(p.x, p.y, g + (x.z + 0.8 * br + 0.9 * _shake(1.0)) * V), "way": way, "ground": h.ground, "order": p.y + (0.0 if not low() else -30.0),
+	var trunk := Body.axes(yaw, clampf(float(q.pitch[0]) * 0.5, -0.2, 0.2) * (1.0 - tr), float(q.roll[0]) * 0.7)
+	var foot := Vector2.ZERO
+	if tilt.length() > 0.0005:                           # the whole of it leans, from where it stands
+		var over := Basis(Vector3(-tilt.y, tilt.x, 0).normalized(), tilt.length())
+		way = over * way
+		trunk = over * trunk
+		foot = tilt * x.z * V
+	o = {"at": Vector3(p.x + foot.x, p.y + foot.y, g + (x.z + 0.8 * br + 0.9 * _shake(1.0)) * V), "way": way, "ground": h.ground, "order": p.y + (0.0 if not low() else -30.0),
 		"feet": feet.map(func(f): return (f.at as Vector3) - Vector3(0, 0, float(f.sunk) * V)), "lean": feet.map(func(f): return f.lean),
-		"sunk": feet.map(func(f): return f.sunk), "turn": [0.0, 0.0, 0.4, 2.0, 1.1, 3.0, 5.2, 4.1], "tuck": smoothstep(0.05, 0.95, form), "trunk": Body.axes(yaw, clampf(float(q.pitch[0]) * 0.5, -0.2, 0.2) * (1.0 - tr), float(q.roll[0]) * 0.7), "bare": bare, "swing": hang, "dip": clampf(-float(q.z[1]) * 0.0022, -0.3, 0.4), "sway": t,
+		"sunk": feet.map(func(f): return f.sunk), "turn": [0.0, 0.0, 0.4, 2.0, 1.1, 3.0, 5.2, 4.1], "tuck": smoothstep(0.05, 0.95, form), "tucks": range(Body.LEGS).map(_tuck), "trunk": trunk, "bare": bare, "swing": hang, "dip": clampf(-float(q.z[1]) * 0.0022, -0.3, 0.4), "sway": t,
 		"lit": lit,
-		"shut": shut or form > 0.62, "roll": x.lr, "back_up": x.bu + 0.02 * br, "back_curl": x.bc + 0.008 * br, "back_side": x.bs, "breath": br,
+		"shut": shut or form > 0.62 and peer < 0.05, "roll": x.lr, "back_up": x.bu + 0.02 * br, "back_curl": x.bc + 0.008 * br, "back_side": x.bs, "breath": br,
 		"flash": flash * 0.5, "heat": heat, "lost": {}, "hang": range(Body.LEGS).map(func(i): return hang + Vector2(sin(t * 1.3 + i), cos(t * 1.1 + i * 2.0)) * 0.05)}
 	for i in range(Body.LEGS):
 		if gone(i):
@@ -2215,6 +2337,12 @@ func _settle():
 			o.head += Vector3(0, 0, under_z - tip.z)
 	knees = Body.knee_step(o, knees, feet.map(func(f): return KNEE_V / 60.0 * (3.0 if f.own and form < 0.1 else 1.0)))
 	o.knees = knees
+
+## How far a leg is wound into the trunk: they leave it one after another,
+## and come back the other way round.
+func _tuck(i: int) -> float:
+	var late := 0.30 * (1.0 - LEGS_OUT.find(i) / 7.0)
+	return minf(smoothstep(0.05 + late, 0.65 + late, form), 1.0 - float(free_of[i]))
 
 func marks() -> Array:
 	var out: Array = []

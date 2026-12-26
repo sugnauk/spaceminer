@@ -60,6 +60,10 @@ static func point(o: Dictionary, q: Vector3) -> Vector3:
 static func foot_len(i: int) -> float:
 	return (SP if i < STRIKE else FT) * VOX * float(GROW[i][2])
 
+## How far leg i is wound into the trunk.
+static func tucked(o: Dictionary, i: int) -> float:
+	return float(o.tucks[i]) if o.has("tucks") else float(o.get("tuck", 0.0))
+
 ## A leg from hip to point: [hip, knee, ankle, point]. lean: which way the
 ## ankle is from the point, or zero for the way a standing leg has it.
 static func bones(o: Dictionary, i: int) -> Array:
@@ -67,7 +71,7 @@ static func bones(o: Dictionary, i: int) -> Array:
 	var f: Vector3 = o.feet[i]
 	var way: Basis = o.way
 	var out := Vector3(f.x - a.x, f.y - a.y, 0)
-	var tk: float = o.get("tuck", 0.0)
+	var tk := tucked(o, i)
 	if tk > 0.0:                                           # standing on its head, its hips cross over: go by where the foot is
 		out = out.lerp(Vector3(f.x - o.at.x, f.y - o.at.y, 0), smoothstep(0.0, 0.35, tk))
 	var side := way.y * (1.0 if i % 2 == 0 else -1.0)
@@ -179,7 +183,8 @@ static func head_at(o: Dictionary, q: Vector3) -> Vector3:
 ##   head     Vector3: the skull's joint; look, roll; shut: eyes shut
 ##   back_up, back_curl, back_side, breath: its back
 ##   tuck     0..1: a tree: legs drawn together and wound into its trunk, thighs
-##            straight up, the joints shut; trunk: axes its boughs keep to
+##            straight up, the joints shut; tucks [float x 8]: the same, a leg
+##            at a time; trunk: axes its boughs keep to
 ##   bare     0..1 of its leaves gone; swing: how its boughs lag, dip: up or down
 ##   hang     [Vector2]: how what hangs off its legs swings
 ##   lost     {"l0".."l7", "face": true}
@@ -253,7 +258,7 @@ static func _leg(put: Callable, v, o: Dictionary, i: int, gone: bool, mid: float
 		put.call(("spear_%d" % (i % 2)) if i < STRIKE else ("foot_%d" % (i / 2 % 2)), q[2], Basis(fw.x, fw.y * side, fw.z), Vector3(-40, 0, 20), gy + 0.02, float(gr[2]))
 		put.call("cap_%d" % (i / 2 % 2), q[1], Basis(cx, cw.cross(cx), cw), Vector3(0, 0, 20), over)
 		# its joint: shut and no more than a swelling, until the leg strikes or can't be drawn back
-		var tk: float = o.get("tuck", 0.0)
+		var tk := tucked(o, i)
 		var lit: float = float(o.lit[i]) if o.has("lit") else 0.0
 		if lit > 0.02:
 			put.call("knot", q[2], fw, Vector3(0, 0, 20), gy + 0.04, 0.55 + 0.62 * lit + 0.10 * hot, hot)
@@ -263,7 +268,7 @@ static func _leg(put: Callable, v, o: Dictionary, i: int, gone: bool, mid: float
 			put.call("toes", Vector3(q[3].x, q[3].y, ends - deep * 0.5), Basis(Vector3(0, 0, 1), float(o.turn[i]) + i * 1.7), Vector3.ZERO, gy + 0.03, smoothstep(0.35, 0.95, tk))
 	# the bough on its knee, that leans in when the legs close to a trunk
 	var kb: Array = KNEES[i]
-	var tuck: float = o.get("tuck", 0.0)
+	var tuck := tucked(o, i)
 	var big: float = float(kb[1]) * (0.8 if gone else 1.0) * (1.0 + 0.25 * tuck)
 	var sg2: Vector2 = o.get("swing", Vector2.ZERO)
 	var bw := Limbs.aim(cw + out * (float(kb[2]) + 0.5 * tuck) + Vector3(sg2.x, sg2.y, 0) * 0.3 + cx.cross(cw) * 0.25 * sin(float(kb[3])), Vector3(0, 0, 1)) * Basis(Vector3(1, 0, 0), float(kb[3]))
@@ -276,7 +281,7 @@ static func _leg(put: Callable, v, o: Dictionary, i: int, gone: bool, mid: float
 		if fell < 0.95:
 			put.call("leaf_%d" % ((i + j) % 4), root + bw * Vector3(tg[0], -float(tg[1]), tg[2]) * VOX * big, Basis(Vector3(0, 0, 1), float(tg[4]) + i), Vector3(0, 0, 9), over + 0.12 + 0.02 * j, float(tg[3]) * (big + 0.10) * (1.0 - fell))
 	# what hangs from its thigh, always straight down but for the swing of it
-	if float(o.get("tuck", 0.0)) > 0.5:
+	if tuck > 0.5:
 		var sg: Vector2 = o.hang[i] if o.has("hang") else Vector2.ZERO
 		var p: Vector3 = (q[0] as Vector3).lerp(q[1], 0.45 + 0.09 * (i % 3)) - Vector3(0, 0, 8.0 * VOX)
 		put.call("vine_%d" % (i % 2), p, Limbs.aim(Vector3(sg.x, sg.y, -1.0), out), Vector3(-30, 0, 6), hi - 0.02)
