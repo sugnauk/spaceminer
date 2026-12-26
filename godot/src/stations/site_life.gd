@@ -417,11 +417,12 @@ func _says(line: String):
 func _help(a: Dictionary, dt: float):
 	var lights: bool = str(a.mood) == "lights"
 	var to: Vector2 = breaker.p + Vector2(16, 0) if lights else siren.p + Vector2(0, 16) if not siren.is_empty() else SiteBunker._front(s.bunker.relay.p)
-	if (a.p as Vector2).distance_to(to) > 16.0:
+	var it: Vector2 = to + (Vector2(-16, 0) if lights else Vector2(0, -16))
+	if (a.p as Vector2).distance_to(to) > 16.0 and (a.p as Vector2).distance_to(it) > 24.0:      # any side of it will do
 		s.walk_path(a, to, 74.0, dt)
 		a.t = 0.0
 		return
-	face_to(a, to + (Vector2(-16, 0) if lights else Vector2(0, -16)), dt)
+	face_to(a, it, dt)
 	a.t = float(a.t) + dt
 	a.arms = "reach%d" % (int(float(a.t) * 2.4) % 2)
 	if float(a.t) < 2.4:
