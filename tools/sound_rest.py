@@ -80,6 +80,27 @@ rest("clear", -13.5, lambda r, p: mix(2.0, (seat(0.75, 1.0), 0, 1), (bowl(0.5, 0
 rest("achievement", -14.5, lambda r, p: mix(1.6, (seat(0.9, 0.7), 0, 1), (bowl(0.67, 0.4, 1.5), 0.05, 0.6), (steel("coin_c", 0.5, 0.3, 0.2), 0.08, 0.12)), room=0.32, d=1.2, crisp=1.5, win=0.5)
 rest("skin", -16.5, lambda r, p: mix(0.75, (wet("rip", 0.65, 2, -1, 0.4, 0.15), 0, 0.9), (steel("cloth_b", 0.8, 0.2, 0.1), 0.05, 0.4), (wet("wet_b", 0.7), 0.25, 0.6)))
 
+CASE = dict(room=0.1, d=0.4, crisp=3)
+
+
+def power(d, r, f, up, hold, tau):
+    """Current coming up in something that was off."""
+    return some("em_low", d, np.linspace(f * 0.55, f, int(SR * d)), r, (50, 1300)) * swell(d, up, tau, hold)
+
+
+# a sealed crate: latches and pressure let out, a bigger seal the rarer the find
+rest("case_search", -19, lambda r, p: mix(0.45, (some("ratchet", 0.3, 0.8 * p, r) * swell(0.3, 0.02, 0.05, 0.2), 0, 0.7), (motor("servo", 0.3, 0.5 * p, r), 0, 0.35), (some("gas", 0.42, 0.7, r, (500, 4000)) * swell(0.42, 0.2, 0.08, 0.05), 0, 0.25)), 3, **CASE)
+rest("case_0", -18.5, lambda r, p: mix(0.28, (steel("button", 0.75, 0.03, 0.03), 0, 0.9), (steam(0.25, r, 0.005, 0.02, 0.04, 1.1), 0.01, 0.5)), **CASE)
+rest("case_1", -17, lambda r, p: mix(0.45, (steel("lever", 0.9, 0.05, 0.05), 0, 0.8), (steam(0.4, r, 0.008, 0.05, 0.08, 1.0), 0.02, 0.6), (steel("knock_c", 1, 0.04, 0.04), 0.02, 0.4)), **CASE)
+rest("case_2", -15.5, lambda r, p: mix(0.85, (steel("breech", 0.75, 0.05, 0.05), 0, 0.9), (steam(0.8, r, 0.01, 0.15, 0.15, 0.8), 0.03, 0.8), (thump(110, 55, 0.25, 0.06), 0, 0.6), (steel("lever", 0.7, 0.08, 0.06), 0.22, 0.5)), room=0.18, d=0.8)
+rest("case_3", -14, lambda r, p: mix(1.7, (steel("breech", 0.6, 0.06, 0.05), 0, 0.8), (steel("breech", 0.55, 0.06, 0.05), 0.14, 0.9), (steam(1.4, r, 0.03, 0.45, 0.3, 0.55), 0.16, 0.9), (motor("hydraulic", 0.7, 0.45, r, 0.2, 0.2), 0.2, 0.35), (thump(85, 36, 0.5, 0.12), 0.16, 0.8), (steel("iron_slam", 0.6, 0.1, 0.1), 0.95, 0.45)), room=0.3, d=1.3, win=0.5)
+# searching a body: your scanner reads it, then power comes up, more of it the rarer the find
+rest("loot_search", -20, lambda r, p: mix(0.45, (clicks(0.42, r, 6, "button", 1.5 * p, 0.065), 0, 0.6), (some("em_ticks", 0.42, 0.6 * p, r, (300, 3500)) * swell(0.42, 0.05, 0.06, 0.28), 0, 0.5), (some("em_low", 0.42, 0.8, r, (60, 700)) * swell(0.42, 0.15, 0.06, 0.15), 0, 0.4)), 3, **CASE)
+rest("loot_0", -19, lambda r, p: mix(0.22, (steel("button", 0.85, 0.03, 0.03), 0, 1), (power(0.2, r, 1.1, 0.02, 0.02, 0.05), 0, 0.3)), **CASE)
+rest("loot_1", -17.5, lambda r, p: mix(0.45, (steel("knock_a", 0.75, 0.04, 0.04), 0, 0.9), (power(0.42, r, 1.0, 0.05, 0.08, 0.1), 0, 0.6)), **CASE)
+rest("loot_2", -15.5, lambda r, p: mix(0.95, (steel("breech", 0.85, 0.05, 0.05), 0, 0.7), (power(0.9, r, 0.95, 0.12, 0.25, 0.2), 0, 0.9), (thump(100, 55, 0.3, 0.07), 0, 0.5)), room=0.2, d=0.9)
+rest("loot_3", -14, lambda r, p: mix(1.9, (steel("breech", 0.65, 0.06, 0.06), 0, 0.7), (power(1.8, r, 0.85, 0.3, 0.55, 0.4), 0, 1), (some("rumble", 1.8, 0.7, r, (30, 260)) * swell(1.8, 0.3, 0.4, 0.5), 0, 0.6), (thump(80, 38, 0.5, 0.12), 0, 0.7), (lowpass(bow(1.7, ((0.75, 1), (1.12, 0.4)), r, 1, "cello_g", 0.4, 0.4, 0.5), 900), 0.05, 0.35)), room=0.34, d=1.5, win=0.6)
+
 # --------------------------------------------------------- doors and alarms
 rest("clamp", -14, lambda r, p: mix(0.45, (steel("breech", 0.6 * p, 0.05, 0.05), 0, 0.7), (steel("iron_slam", 0.8 * p, 0.07, 0.07), 0.02, 0.9), (thump(105 * p, 48, 0.3, 0.07), 0.02, 0.8)), 2, room=0.24)
 rest("launch", -14, lambda r, p: mix(1.0, (steel("breech", 0.65, 0.06, 0.05), 0, 0.6), (steam(0.9, r, 0.03, 0.2, 0.2, 0.6), 0.02, 0.6), (some("rumble", 0.95, 0.9, r, (40, 500)) * swell(0.95, 0.12, 0.25, 0.1), 0.02, 0.9), (thump(90, 38, 0.5, 0.12), 0.02, 0.7)), room=0.26)

@@ -3123,7 +3123,7 @@ func interact():
 			if objective.kind == "vault":
 				var vi: Array = CrateLoot.cover(vault_loot())
 				drops.append({"p": objective.p + Vector2(0, 22), "items": vi, "kind": "body", "name": "The vault", "hint": "What you left in it.", "ask": "Search the vault"})
-				open_loot("THE VAULT", "Relic gear. Take what fits, and get out before anyone notices.", vi)
+				open_loot("THE VAULT", "Relic gear. Take what fits, and get out before anyone notices.", vi, Callable(), {"sealed": true})
 			if bool(mission.get("illegal", false)):
 				SiteRob.took(self)
 			else:
@@ -3212,7 +3212,7 @@ func open_crate(c: Dictionary):
 		c.items = CrateLoot.cover(crate_loot(c))        # the search uncovers them (ui/loot_reveal.gd)
 		save_crate(c)
 		Air.pulse(self, c.p, Color(1.0, 0.78, 0.4), 130.0 if c.rare else 60.0, 1.4 if c.rare else 0.8)
-	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c)))
+	acts.then(0.45 if t - float(c.get("lid_t", -9.0)) < 0.1 else 0.15, func(): open_loot("SUPPLY CRATE" if not c.rare else "VAULT CRATE", "Take what fits in your inventory.", c.items, func(): save_crate(c), {"sealed": true}))
 
 ## Credits you turn up, with your armour's perk.
 func found_cr(n: int) -> int:

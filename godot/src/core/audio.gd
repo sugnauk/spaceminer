@@ -156,6 +156,8 @@ const REAL := {
 	"beast_growl": ["beast_growl", 2, -1.5], "beast_roar": ["beast_roar", 2, -2.5], "beast_bite": ["beast_bite", 2, -4.0], "beast_hurt": ["beast_hurt", 2, -2.5], "brood_spine": ["brood_spine", 3, -5.0], "brood_hiss": ["brood_hiss", 2, -3.0],
 	"brood_fill": ["brood_fill", 0, -2.5], "brood_spit": ["brood_spit", 2, -4.0], "acid_splash": ["acid_splash", 2, -3.5], "brood_call": ["brood_call", 0, -2.0], "nest_beat": ["nest_beat", 0, 0.0], "nest_door": ["nest_door", 0, -3.5],
 	"burrow": ["burrow", 0, -3.0], "wing": ["wing", 2, -4.0],
+	"case_search": ["case_search", 3, -3.0], "case_0": ["case_0", 0, -2.5], "case_1": ["case_1", 0, -1.5], "case_2": ["case_2", 0, -0.5], "case_3": ["case_3", 0, 0.0], "loot_search": ["loot_search", 3, -2.5],
+	"loot_0": ["loot_0", 0, -2.5], "loot_1": ["loot_1", 0, -1.5], "loot_2": ["loot_2", 0, 0.0], "loot_3": ["loot_3", 0, -1.0],
 	"foe_light": ["foe_light", 2, -2.0], "foe_smg": ["foe_smg", 2, -3.0], "foe_rifle": ["foe_rifle", 2, 0.0], "foe_shotgun": ["foe_shotgun", 2, 2.0], "foe_dmr": ["foe_dmr", 2, 3.0],
 	"part_gear_heavy": ["part_gear_heavy", 0, -9.0], "part_gear_sharp": ["part_gear_sharp", 0, -9.0], "part_gear_soft": ["part_gear_soft", 0, -8.0],
 	"part_ramp_heavy": ["part_ramp_heavy", 0, -9.0], "part_ramp_sharp": ["part_ramp_sharp", 0, -9.0], "part_ramp_soft": ["part_ramp_soft", 0, -8.0],
@@ -263,8 +265,6 @@ func _ready():
 			AudioServer.set_bus_send(i, "Master")
 	var names := [
 		"laser_spool",
-		# searching a crate, and a note per tier (ui/loot_reveal.gd)
-		"loot_search", "loot_0", "loot_1", "loot_2", "loot_3",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
 		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack", "giant_tell", "giant_tired", "giant_lash", "giant_wave",
