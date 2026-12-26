@@ -136,9 +136,13 @@ var say_t := -9.0
 
 func setup(game, o := {}):
 	o = o.duplicate()
-	o.mission = prison_mission()
+	o.mission = own_mission()
 	super.setup(game, o)
 	crates.clear()
+
+## Whose prison this is.
+func own_mission() -> Dictionary:
+	return prison_mission()
 
 static func prison_mission() -> Dictionary:
 	return {"type": "prison", "foe": "guard", "tier": 1, "seed": 4401, "illegal": false,
