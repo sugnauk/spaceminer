@@ -298,6 +298,11 @@ func _dests() -> Array:
 	var hops := {}
 	if place != "base":
 		out.append("base")
+	for id in g.dens.DENS:                # the crews' bases you know that keep a store for you
+		var d := "den:" + str(id)
+		if d != place and g.dens.found(id) and g.cbay.cells(d) > 0 and g.cbay.jumps(place, d) >= 0:
+			hops[d] = g.cbay.jumps(place, d)
+			out.append(d)
 	for si in range(g.db.systems.size()):
 		var p := str(si)
 		if p == place or not g.progress.system_open(si):
@@ -313,6 +318,8 @@ func _away():
 	var cb = g.cbay
 	var acc := accent().lightened(0.35)
 	box.add_child(para("Freight crews carry stored crates between your base and station storage: ₢%s a unit a jump (at least ₢%s), arriving after a while." % [str(cb.FEE_UNIT), g.fmt(cb.FEE_MIN)], g.ui.C_DIM))
+	if place == "base" or cb.store_lock(place, "illicit:starsalt") == "":
+		box.add_child(para("Contraband goes between your base, Gallows Rock and the crews' stores. The crew who carry it keep %d%% of the crates, one run at a time. If the police stop them you lose the load, and nobody runs for you for %d minutes." % [roundi(cb.RUN_CUT * 100.0), roundi(cb.RUN_SHY / 60.0)], g.ui.C_DIM))
 	# your other storage: bring it here
 	var any := false
 	for p in cb.places():
@@ -331,8 +338,8 @@ func _away():
 			var fee: float = cb.fee(str(p), place, n)
 			var from := str(p)
 			var info: Dictionary = g.hold.item_info(id)
-			_lot_row(str(info.name), "%d units%s" % [n, ("  ·  " + lock) if lock != "" else ""],
-				[g.ui.btn("Bring here  ·  ₢%s" % g.fmt(fee), func(): _do(int(cb.send(from, place, id, n))), lock != "", lock, 8)], info.col)
+			_lot_row(str(info.name), "%d units%s%s" % [n, _run_text(from, place, id, n), ("  ·  " + lock) if lock != "" else ""],
+				[g.ui.btn("Bring here  ·  " + (_cut_text(n) if cb.is_run(id) else "₢%s" % g.fmt(fee)), func(): _do(int(cb.send(from, place, id, n))), lock != "", lock, 8)], info.col)
 	if not any:
 		box.add_child(para("Nothing stored anywhere else.", g.ui.C_DIM))
 	# this place's lots: send them away
@@ -361,8 +368,8 @@ func _away():
 				var lock2: String = cb.send_lock(place, to, id2, n2)
 				var fee2: float = cb.fee(place, to, n2)
 				var info2: Dictionary = g.hold.item_info(id2)
-				_lot_row(str(info2.name), "%d units  ·  %s%s" % [n2, _eta_text(place, to), ("  ·  " + lock2) if lock2 != "" else ""],
-					[g.ui.btn("Send  ·  ₢%s" % g.fmt(fee2), func(): _do(int(cb.send(place, to, id2, n2))), lock2 != "", lock2, 8)], info2.col)
+				_lot_row(str(info2.name), "%d units  ·  %s%s%s" % [n2, _eta_text(place, to), _run_text(place, to, id2, n2), ("  ·  " + lock2) if lock2 != "" else ""],
+					[g.ui.btn("Send  ·  " + (_cut_text(n2) if cb.is_run(id2) else "₢%s" % g.fmt(fee2)), func(): _do(int(cb.send(place, to, id2, n2))), lock2 != "", lock2, 8)], info2.col)
 	# on the way
 	var sh: Array = cb.st().ship
 	if not sh.is_empty():
@@ -371,6 +378,16 @@ func _away():
 		for s in sh:
 			for k in s.items:
 				box.add_child(para("%d %s: %s to %s, %s" % [int(s.items[k]), cb.item_name(str(k)), cb.place_name(str(s.from)), cb.place_name(str(s.to)), _eta(float(s.eta))], g.ui.C_TEXT))
+
+func _cut_text(n: int) -> String:
+	return "they keep %d" % g.cbay.run_cut(n)
+
+## The chance of losing a lot of contraband on the way ("" for anything else,
+## and where it can't go).
+func _run_text(a: String, b: String, id: String, n: int) -> String:
+	if not g.cbay.is_run(id) or g.cbay.store_lock(b, id) != "" or g.cbay.jumps(a, b) < 0:
+		return ""
+	return "  ·  %d%% chance they're caught" % roundi(g.cbay.run_risk(a, b, id, n) * 100.0)
 
 func _eta_text(a: String, b: String) -> String:
 	var e: float = g.cbay.eta(a, b)

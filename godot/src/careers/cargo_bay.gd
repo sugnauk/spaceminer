@@ -34,11 +34,19 @@ extends RefCounted
 ##
 ## Items use the hold's ids: "ore:<res>", "goods:<key>", "illicit:<key>".
 ## Contract loads stay aboard. Illicit goods only store at your base, a
-## criminal base and Gallows Rock, and no freight crew will carry them. One cell holds hold.cell_units() units, as in the hold.
+## criminal base and Gallows Rock. One cell holds hold.cell_units() units, as in the hold.
+##
+## Smuggling runs: a crew carries contraband between those places for a share
+## of the crates (RUN_CUT) instead of a fee, one run at a time. The police in
+## every system on the way that bans the stuff may stop them (run_risk(),
+## shown before you send). It is decided when they leave and told when they
+## are due (settle()): the load is gone, nobody comes after you, and no crew
+## runs for you for RUN_SHY seconds.
 ##
 ## State: S.cbay (store): {"base": {id: units}, "sta": {"<si>": {id: units}},
 ## "ship": [{from, to, items: {id: units}, eta}], "auto": {ore, goods},
-## "rows": extra floor bought}.
+## "rows": extra floor bought, "shy": time crews carry contraband again}. A
+## smuggling run's shipment also has "run": the system it is caught in, or -1.
 
 var g
 var store_key := "cbay"
@@ -60,6 +68,17 @@ const FEE_UNIT := 2.0
 const FEE_MIN := 250.0
 const ETA_BASE := 90.0
 const ETA_JUMP := 60.0
+## A smuggling run: the crew's share, the least they go out for, the chance of
+## being stopped (a base, then per system by its security, times up to
+## RUN_BIG for RUN_FULL units or more) and how long nobody runs after that.
+const RUN_CUT := 0.15
+const RUN_MIN := 10
+const RUN_BASE := 0.03
+const RUN_SEC := {"core": 0.06, "frontier": 0.03}
+const RUN_BIG := 2.0
+const RUN_FULL := 300.0
+const RUN_CAP := 0.4
+const RUN_SHY := 1200.0
 ## The deck crew's unloading fee at public storage.
 const UNLOAD_UNIT := 1.0
 const UNLOAD_MIN := 25.0
@@ -342,16 +361,22 @@ func send_lock(a: String, b: String, id: String, n: int) -> String:
 		return "Already there"
 	if n <= 0 or int(items(a).get(id, 0)) < n:
 		return "Nothing to send"
-	if id.begins_with("illicit:"):
-		return "No freight crew will touch this: fly it yourself"
 	var lk := store_lock(b, id)
 	if lk != "":
 		return lk
+	var run := is_run(id)
+	if run:
+		if run_shy() > 0.0:
+			return "No crew will risk it for another %d min" % ceili(run_shy() / 60.0)
+		if (st().ship as Array).any(func(s): return s.has("run")):
+			return "The crew who would do it are out on a run"
+		if n < RUN_MIN:
+			return "Not worth their while under %d units" % RUN_MIN
 	if jumps(a, b) < 0:
 		return "No known route"
-	if room(b, id) < n:
+	if room(b, id) < n - (run_cut(n) if run else 0):
 		return "No room there"
-	if float(g.S.credits) < fee(a, b, n):
+	if not run and float(g.S.credits) < fee(a, b, n):
 		return "Not enough credits"
 	return ""
 
@@ -360,13 +385,61 @@ func send_lock(a: String, b: String, id: String, n: int) -> String:
 func send(a: String, b: String, id: String, n: int) -> bool:
 	if send_lock(a, b, id, n) != "":
 		return false
-	g.S.credits = float(g.S.credits) - fee(a, b, n)
+	var run := is_run(id)
+	if not run:
+		g.S.credits = float(g.S.credits) - fee(a, b, n)
 	var it := items(a)
 	it[id] = int(it[id]) - n
 	if int(it[id]) <= 0:
 		it.erase(id)
-	(st().ship as Array).append({"from": a, "to": b, "items": {id: n}, "eta": now() + eta(a, b)})
+	var s := {"from": a, "to": b, "items": {id: n - (run_cut(n) if run else 0)}, "eta": now() + eta(a, b)}
+	if run:
+		s["run"] = _run_stopped(a, b, id, n)
+	(st().ship as Array).append(s)
 	return true
+
+static func is_run(id: String) -> bool:
+	return id.begins_with("illicit:")
+
+## Units the crew keep of a run of n.
+func run_cut(n: int) -> int:
+	return ceili(n * RUN_CUT)
+
+## Seconds until a crew will run contraband again.
+func run_shy() -> float:
+	return maxf(0.0, float(st().get("shy", 0.0)) - now())
+
+## The systems on the way that ban the stuff: [[si, chance], ...].
+func _run_police(a: String, b: String, id: String) -> Array:
+	var out: Array = []
+	for si in g.galaxy.route(si_of(a), si_of(b), false):
+		var p := float(RUN_SEC.get(g.universe.security(si), 0.0))
+		if p > 0.0 and g.contraband.illegal_here(id.split(":")[1], si):
+			out.append([int(si), p])
+	return out
+
+## The chance that a run of n units is stopped on the way.
+func run_risk(a: String, b: String, id: String, n: int) -> float:
+	var p := RUN_BASE
+	for q in _run_police(a, b, id):
+		p += float(q[1])
+	return minf(RUN_CAP, p * lerpf(1.0, RUN_BIG, clampf(n / RUN_FULL, 0.0, 1.0)))
+
+## Where this run is stopped: a system on the way, or -1 if it gets through.
+func _run_stopped(a: String, b: String, id: String, n: int) -> int:
+	if randf() >= run_risk(a, b, id, n):
+		return -1
+	var on_way := _run_police(a, b, id)
+	return int(on_way.pick_random()[0]) if not on_way.is_empty() else si_of(b)
+
+func _run_lost(s: Dictionary):
+	st()["shy"] = float(s.eta) + RUN_SHY
+	for k in s.items:
+		var n := int(s.items[k])
+		g.contraband.st().confiscated = int(g.contraband.st().confiscated) + n
+		if not g.smoke:
+			var law: bool = g.contraband.illegal_here(str(k).split(":")[1], int(s.run))
+			g.notify("Your smuggling crew were %s %s: %d %s gone%s" % ["caught and jailed in" if law else "robbed near", str(g.galaxy.sys(int(s.run)).name), n, item_name(str(k)), ". They didn't name you" if law else ""], Color("#ff5a5a"))
 
 ## Shipments on their way to a place.
 func inbound(place: String) -> Array:
@@ -389,6 +462,9 @@ func settle():
 		return
 	st().ship = keep
 	for s in done:
+		if int(s.get("run", -1)) >= 0:
+			_run_lost(s)
+			continue
 		var to := str(s.to)
 		var it: Dictionary = st().base if to == "base" else _sta(to)
 		var n := 0
