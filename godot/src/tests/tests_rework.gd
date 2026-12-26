@@ -17,7 +17,7 @@ func ok(c: bool, what: String):
 	t.ok(c, what)
 
 func suites() -> Array:
-	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_prison, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_ship_ways, test_departures, test_ship_moves, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
+	return [test_bus, test_save_v7, test_fixtures, test_far_rocks, test_universe, test_drive, test_pilot, test_sites_combat, test_dogfight, test_law, test_law_cards, test_contraband, test_merchant, test_plots, test_salvage, test_orbit_junk, test_explore, test_merc, test_pirate, test_career_ui, test_base, test_personal, test_ground, test_ground_tactics, test_site_layouts, test_cultures_belts, test_ships_v24, test_role_salvage, test_role_smuggler, test_role_crew, test_role_rescue, test_role_bounty, test_role_no_perks, test_showroom_v24, test_inventory, test_damage_model, test_hull_wounds, test_save_migration, test_companions, test_lift_car, test_hangar_scale, test_ship_kits, test_ship_decks, test_gangways, test_ship_ways, test_departures, test_ship_moves, test_station_floors, test_oruun_quarter, test_crowds, test_sales_hall, test_ship_hall, test_ore_sales, test_home_base, test_station_walk, test_base_custom, test_base_doorways, test_base_shapes, test_base_outside, test_base_armoury, test_base_workshop, test_base_reach, test_base_quarters, test_base_looks, test_base_styles, test_base_relocate, test_base_cargo, test_cargo_sales, test_wristlink, test_decor, test_score, test_score_late, test_audio_mix, test_sound_effects, test_combat_ladder, test_economy_v26, test_starter_mining, test_guided_start, test_guided_table, test_guided_loss, test_reputation_v26, test_bounty_hunters, test_crafting_v26, test_travel_events, test_travel_people, test_controls_v26, test_perf_v026, test_photo_mode, test_codex_v27, test_collisions_v28, test_field_cruise, test_traffic_v28, test_traffic_police_v28, test_no_home_customs, test_ui_kit, test_hub_reachability, test_hub_apps, test_hud_v028, test_kiosk_v28, test_touch_foot_v28, test_touch_flight, test_stage_lifts, test_landings, test_foot_zoom, test_interact_v058, test_lightspeed_v068, test_zoom_out_focus, test_interior_light, test_fish_tank]
 
 func run_all():
 	for s in suites():
@@ -1419,100 +1419,6 @@ func test_law_cards():
 		lw.st()[k] = keep[k]
 	g.contraband.st().hold = hold
 
-func test_prison():
-	var law = g.law
-	law.set_wanted(0, 3)
-	g.S.cargo[0] = 5
-	g.contraband.st().hold["starsalt"] = 4
-	g.pilot.die("concord")
-	ok(int(g.contraband.st().hold.get("starsalt", 0)) == 0, "contraband in the open hold is confiscated at intake")
-	ok(law.in_prison() and int(g.S.current) == law.prison_wi(), "dying with wanted 3 sends you to Gravelock prison")
-	ok(law.max_wanted() == 0 and not g.pilot.claim_pending(), "the sentence replaces the insurance claim and wipes the record")
-	ok(is_equal_approx(law.sentence(), 3.0 * law.SENTENCE_PER_LEVEL), "the sentence is four minutes per wanted level")
-	ok(g.total(g.S.cargo) == 0, "ore in your hold at intake is impounded, not counted as merits")
-	ok(g.ship.border() == law.YARD_RADIUS and g.ship.border_centre() == law.yard(), "you are held inside the prison yard")
-	ok(g.universe.travel_lock(0) != "", "you cannot leave by lightspeed")
-	# on foot: you serve in the cell block (stations/prison.gd)
-	law.step(0.1, false)
-	var cell = g.scenes.mode_node
-	ok(g.scenes.mode == law.PRISON_MODE and cell != null and cell.has_method("drill"), "you wake on foot in the Gravelock cell block")
-	if cell == null or not cell.has_method("drill"):
-		return
-	ok(cell.veins.size() >= 3 and not cell.restricted.is_empty() and cell.crates.is_empty(), "the tunnels hold ore veins, the old workings are off limits, nothing to loot (%d veins)" % cell.veins.size())
-	ok(not cell.shoot_at(cell.player.p + Vector2(50, 0)), "your guns are in the impound")
-	g.personal.look().helmet = "classic"
-	var jump: Dictionary = cell.player_look()
-	ok(str(jump.helmet) == "" and str(jump.torso) == "" and str(jump.pack) == "" and cell.vox.tints_img.get_pixel(g.personal.SLOT_SUIT, 0).is_equal_approx(Color(cell.PR_ORANGE)), "intake puts you in an orange jumpsuit")
-	ok(str(g.personal.look().helmet) == "classic", "your own gear stays in your saved look, back on when you leave")
-	var guard: Dictionary = {}
-	for e in cell.enemies:
-		if not cell.restricted.has(int(e.room)):
-			guard = e
-			break
-	if not guard.is_empty():
-		cell.t = 10.0
-		cell.player.p = guard.p + Vector2(30, 0)
-		ok(cell.target_of(guard).is_empty() and not cell.alarm, "guards leave a working inmate alone")
-	var left: float = law.sentence()
-	var got: int = cell.drill(cell.veins[0], 3.0)
-	ok(got >= 3 and law.st().prison.merits == got and law.sentence() < left - 3.0 * got + 1.0, "drilling a vein earns merits that cut the sentence (%d)" % got)
-	cell.player.p = cell.bunk_p + Vector2(0, 20)
-	cell.update_near()
-	cell.interact()
-	left = law.sentence()
-	law.step(2.0, false)
-	ok(cell.resting() and is_equal_approx(law.sentence(), left - 2.0 * law.REST_SPEED), "sleeping in your bunk runs the clock faster")
-	law.set_rest(false)
-	law.st().prison.merits = law.KIT_MERITS
-	cell.player.p = cell.counter_p + Vector2(0, 26)
-	cell.update_near()
-	ok(cell.near != null and str(cell.near.kind) == "counter", "the commissary counter")
-	cell.interact()
-	ok(law.st().prison.kit, "the commissary trades merits for a cutting charge")
-	# sneak into the old workings: a guard there who sees you rings the alarm
-	var rg: Dictionary = {}
-	for e in cell.enemies:
-		if cell.restricted.has(int(e.room)):
-			rg = e
-			break
-	if not rg.is_empty():
-		cell.t = 10.0                   # past the boarding grace (the counter visit reset the clock)
-		cell.player.p = rg.p + Vector2(24, 0)
-		if cell.los(rg.p, cell.player.p) and cell.in_restricted(cell.player.p):
-			ok(not cell.target_of(rg).is_empty() and cell.alarm, "a guard who catches you in the old workings raises the alarm")
-	cell.player.p = cell.objective.p + Vector2(0, 20)
-	cell.update_near()
-	cell.interact()
-	ok(cell.objective.planted and not law.st().prison.kit, "the cutting charge goes on the shaft hatch")
-	cell.step_hatch(cell.FUSE + 0.1)
-	ok(cell.objective.open and cell.alarm, "the charge blows the hatch, and the blast rings the alarm")
-	cell.update_near()
-	cell.interact()
-	ok(law.breaking() and g.scenes.mode == "", "through the hatch: your ship leaves the impound for the flight leg")
-	var guards := 0
-	for o in g.world().warships:
-		if o.get("prison_guard", false):
-			guards += 1
-	ok(guards == law.BREAK_GUARDS and g.ship.border() > law.YARD_RADIUS, "guards launch after you and the yard opens")
-	g.S.player = law.st().prison.brk.to
-	law.step(0.1, false)
-	ok(not law.in_prison() and law.wanted() == 3, "a successful escape frees you, wanted level 3")
-	law.set_wanted(law.here(), 0)
-	# knocked out on foot: back to the cells with a longer sentence
-	law.imprison()
-	law.step(0.1, false)
-	cell = g.scenes.mode_node
-	left = law.sentence()
-	if cell != null and cell.has_method("drill"):
-		cell.die()
-		ok(law.in_prison() and law.sentence() > left * 1.4 and g.scenes.mode == "", "knocked out in the prison: recaptured, sentence extended")
-		law.step(0.1, false)
-		ok(g.scenes.mode == law.PRISON_MODE, "and back in the cell block")
-	law.st().prison.left = 0.5
-	law.step(1.0, false)
-	ok(not law.in_prison() and law.max_wanted() == 0 and g.scenes.mode == "", "serving the sentence opens the gate, with a clean record")
-	g.travel(0)
-
 # ------------------------------------------------------------- contraband
 
 func test_contraband():
@@ -2624,8 +2530,8 @@ func test_ground():
 	room.raise_alarm()
 	ok(g.law.max_wanted() >= 1, "taking the core gives you a crimestat")
 	room.die()
-	ok(g.law.in_prison() and g.scenes.mode == "", "dying with a crimestat wakes you in prison")
-	g.law.release(false)
+	ok(not g.law.in_prison() and g.scenes.mode == "", "dying with a small crimestat wakes you in the med bay")
+	g.law.set_wanted(g.law.here(), 0)
 	gr.abandon()
 
 ## v0.47 ground tactics: the new enemy types (shield heavies, snipers,
@@ -7742,7 +7648,7 @@ func test_bounty_hunters():
 	g.S.player = Vector2(0, 60)
 	ok(g.fuel.at_station(), "parked at the station")
 	law.on_dock()
-	ok(law.in_prison() and is_equal_approx(law.sentence(), 3.0 * law.SENTENCE_PER_LEVEL), "docking with a prison-level warrant gets you arrested")
+	ok(law.in_prison() and is_equal_approx(law.sentence(), float(law.SENTENCE[3])), "docking with a prison-level warrant gets you arrested")
 	# serving time: resting runs the clock faster
 	var left: float = law.sentence()
 	law.set_rest(true)
@@ -7750,10 +7656,7 @@ func test_bounty_hunters():
 	ok(is_equal_approx(law.sentence(), left - 10.0 * law.REST_SPEED), "resting in your cell runs the sentence faster")
 	law.set_rest(false)
 	# a break that runs out of time: recaptured, longer sentence
-	law.st().prison.merits = law.KIT_MERITS
-	left = law.sentence()
-	ok(law.trade_kit() and law.st().prison.kit and law.sentence() > left, "merits buy a cutting charge (and stop counting)")
-	ok(law.try_escape() and law.breaking() and g.ship.border() > law.YARD_RADIUS, "the break opens the yard")
+	ok(law.foot_escape() and law.breaking() and g.ship.border() > law.YARD_RADIUS, "the break opens the yard")
 	var guards := 0
 	for o in g.world().warships:
 		if o.get("prison_guard", false):
@@ -7769,8 +7672,7 @@ func test_bounty_hunters():
 			guards2 += 1
 	ok(guards2 == 0 and g.ship.border() == law.YARD_RADIUS, "the guards stand down and the yard closes")
 	# shot down mid-break: recaptured too
-	law.st().prison.kit = true
-	law.try_escape()
+	law.foot_escape()
 	g.pilot.die("concord")
 	ok(law.in_prison() and not law.breaking() and not g.pilot.claim_pending(), "shot down during a break: back in the yard")
 	# serving the sentence out
@@ -7780,7 +7682,7 @@ func test_bounty_hunters():
 	g.travel(0)
 	# surrender: a shorter sentence
 	law.set_wanted(0, 4)
-	ok(law.surrender() and law.in_prison() and is_equal_approx(law.sentence(), 4.0 * law.SENTENCE_PER_LEVEL * law.SURRENDER_CUT), "surrendering cuts the sentence by a quarter")
+	ok(law.surrender() and law.in_prison() and is_equal_approx(law.sentence(), float(law.SENTENCE[4]) * law.SURRENDER_CUT), "surrendering cuts the sentence by a quarter")
 	law.st().prison.left = 0.1
 	law.step(1.0, false)
 	ok(not law.in_prison(), "free again")

@@ -382,6 +382,21 @@ func way(_e: Dictionary, _to: Vector2, _sp: float, _dt: float) -> bool:
 func lean() -> Vector2:
 	return Vector2.ZERO
 
+## Something to drive that the job brought: a planets/mech.gd, or null.
+func vehicle():
+	return job.vehicle() if job != null and job.has_method("vehicle") else null
+
+## The job's own way out, or its own end when you fall. True: it has seen to it.
+func leaves() -> bool:
+	return job != null and job.has_method("leaves") and job.leaves()
+
+func falls() -> bool:
+	return job != null and job.has_method("falls") and job.falls()
+
+## What it dresses you in ({}: your own things).
+func look() -> Dictionary:
+	return job.look() if job != null and job.has_method("look") else {}
+
 ## You took off.
 func left():
 	pass

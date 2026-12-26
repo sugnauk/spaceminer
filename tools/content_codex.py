@@ -662,7 +662,7 @@ CODEX = [
     "A cathedral of ships. All eight makers show their hulls at full size on lit plinths, and the capital ships turn overhead as holograms too big for any hall.",
     "Visit the Ship Sales Hall."),
  _c("place_gravelock", "places", "Gravelock",
-    "The Concord's prison rock off Glacier Drift. Inmates drill the ore tunnels for merits off their sentences, the commissary sells anything for merits, and the old workings behind the shaft hatch go further than the warden admits.",
+    "The Concord's prison under the ice of Hoarfrost. Inmates mop, wash and serve meals for time off their sentences. Now and then somebody gets out through the air shafts and over the lake, and then the Concord keeps a file on them until somebody deletes it.",
     "End up in Gravelock."),
  _c("place_home", "places", "Your home base",
     "Your own corner of the cluster: a command hub that grows into hangars, workshops, gardens and a trophy room. Build it how you like; nobody else gets a vote.",

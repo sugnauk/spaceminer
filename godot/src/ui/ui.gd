@@ -47,7 +47,6 @@ var pilot_lbl: Label
 var law_lbl: Label
 var prison_box: Control
 var prison_lbl: Label
-var prison_btn: Button
 var fence_box: Control
 var fence_btn: Button
 var comp_btn: Button
