@@ -87,6 +87,7 @@ const DEFS := [
 	["lightspeed", "Lightspeed hop (waypoint, else the far marker ahead; again cancels)", "Flight", "flight", [KEY_B], [], {"pad": "quick"}],
 	["nav", "Course to the tracked mission (resumes a paused course; again clears it)", "Flight", "flight", [KEY_N], [JOY_BUTTON_Y], {}],
 	["use", "Interact: dock, land, board (flight)", "Flight", "flight", [KEY_E], [JOY_BUTTON_A], {}],
+	["ship_roll", "Roll the way you steer (or tap a direction twice)", "Flight", "flight", [KEY_H], [], {"pad": "move"}],
 	["missile", "Fire missile (needs lock)", "Flight", "flight", [KEY_Q], [JOY_BUTTON_LEFT_SHOULDER], {}],
 	["flares", "Drop flares", "Flight", "flight", [KEY_G], [JOY_BUTTON_RIGHT_SHOULDER], {}],
 	# spread.gd: whatever saves the ship right now, and the way out when nothing does
@@ -487,6 +488,8 @@ func label(action: String, dev := "") -> String:
 			return "Mouse"
 		if v == "aim":
 			return "RS"
+		if v == "move":
+			return "LS twice"
 		if v == "stick":
 			return "LS all the way"
 		if v == "quick":

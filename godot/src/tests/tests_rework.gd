@@ -8735,7 +8735,7 @@ func test_controls_v26():
 	for d in c.defs:
 		for dev in ["kb", "pad"]:
 			var via := str(d.via.get(dev, ""))
-			var covered: bool = not (d[dev] as Array).is_empty() or via in ["pointer", "quick", "aim", "stick"] or c.by_id.has(via)
+			var covered: bool = not (d[dev] as Array).is_empty() or via in ["pointer", "quick", "aim", "stick", "move"] or c.by_id.has(via)
 			if not covered:
 				bad.append("%s/%s" % [d.id, dev])
 	ok(bad.is_empty(), "every action has a keyboard/mouse and a pad default %s" % str(bad))

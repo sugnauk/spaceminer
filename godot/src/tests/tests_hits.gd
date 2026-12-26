@@ -14,7 +14,7 @@ func _init(tests):
 	g = tests.g
 
 func suites() -> Array:
-	return [test_shape, test_ship_hits, test_own_hull, test_hull_contact, test_foot_hits]
+	return [test_shape, test_ship_hits, test_own_hull, test_roll, test_hull_contact, test_foot_hits]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -55,6 +55,65 @@ func test_own_hull():
 	_models(true)
 	_own_hull()
 	_models(false)
+
+## The ship's roll (flight/ship_roll.gd): shots go by a small one, a big one
+## takes less, and it costs energy only in a fight.
+func test_roll():
+	var r = g.sroll
+	var was = g.S.hull_id
+	var by := {}
+	for i in range(g.db.data.HULLS.size()):
+		var c := str(g.db.hull(i).get("cls", "S"))
+		if not by.has(c):
+			by[c] = i
+	ok(by.keys().all(func(c): return r.KINDS.has(c)), "every class of hull has a roll")
+	g.S.hull_id = by.S
+	g.rebuild_all()
+	g.S.player = AT
+	g.S.velocity = Vector2.ZERO
+	g.S.facing = 0.0
+	g.S.fuel = 1e6
+	r.t0 = -99.0
+	g.S.worlds[int(g.S.current)]["warships"] = []
+	var full: float = g.ship.st.capacitor
+	g.S.energy = full
+	g.input_dir = Vector2.DOWN
+	ok(r.press() and r.side == 1.0 and r.kick().y > 0.0 and r.kick() == Vector2.ZERO, "steering down with the nose to the right rolls to starboard, one push")
+	ok(is_equal_approx(float(g.S.energy), full), "out of a fight it is free")
+	ok(not r.press(), "and not again straight away")
+	var df = g.dogfight
+	ok(df.crosses_me(AT + Vector2(0, -90), AT + Vector2(0, 90)), "it doesn't count at the very start")
+	var foe := _foe("fighter", AT + Vector2(260, 0))
+	foe.state = "engage"
+	r.t0 = -99.0
+	ok(df.in_fight() and r.press() and is_equal_approx(float(g.S.energy), full - r.KINDS.S.cost), "in a fight it costs energy")
+	g.time += r.KINDS.S.secs * 0.5
+	ok(not df.crosses_me(AT + Vector2(0, -90), AT + Vector2(0, 90)) and g.abilities.phased(), "half way over, a shot goes by")
+	ok(is_equal_approx(float(g.S.energy), full - r.KINDS.S.cost * 0.5), "and half the energy comes back")
+	g.time += r.KINDS.S.secs
+	ok(not r.on() and r.angle() == 0.0 and df.crosses_me(AT + Vector2(0, -90), AT + Vector2(0, 90)), "then it is over")
+	r.t0 = -99.0
+	g.pilot.launch_missile(AT + Vector2(80, 0), Vector2.LEFT, -1, 1)
+	g.pilot.launch_missile(AT + Vector2(600, 0), Vector2.LEFT, -1, 1)
+	var at: int = g.pilot.m_tgt.size() - 2
+	r.press()
+	ok(g.pilot.m_tgt[at] == -2 and g.pilot.m_tgt[at + 1] == -1, "a missile about to hit loses you, one far off doesn't")
+	g.pilot.clear_missiles()
+	if by.has("XL"):
+		g.S.hull_id = by.XL
+		g.rebuild_all()
+		r.t0 = -99.0
+		g.S.energy = float(g.ship.st.capacitor)
+		ok(r.press(), "a big ship rolls too")
+		g.time += r.KINDS.XL.secs * 0.5
+		ok(df.crosses_me(AT + Vector2(0, -90), AT + Vector2(0, 90)) and is_equal_approx(r.eased(), r.KINDS.XL.hurt), "but it is still hit, for less")
+	g.S.worlds[int(g.S.current)]["warships"] = []
+	g.S.hull_id = was
+	g.rebuild_all()
+	r.t0 = -99.0
+	r.kick()
+	g.input_dir = Vector2.ZERO
+	df.now.clear()
 
 func test_hull_contact():
 	_models(true)

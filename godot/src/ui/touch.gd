@@ -87,6 +87,7 @@ func buttons() -> Array:
 	if fight:
 		Pad.place(list, {"id": "missile", "label": "MISSILE", "icon": "missile", "count": int(g.pilot.st().missiles), "dim": int(g.pilot.st().missiles) <= 0}, size, 3)
 		Pad.place(list, {"id": "flares", "label": "FLARES", "icon": "flare", "count": int(g.pilot.st().flares), "dim": int(g.pilot.st().flares) <= 0}, size, 4)
+		Pad.place(list, {"id": "ship_roll", "label": "ROLL", "icon": "roll", "cd": g.sroll.wait(), "dim": float(g.S.energy) < float(g.sroll.row().cost)}, size, 5)
 	else:
 		if g.first_ship.has("scan"):
 			Pad.place(list, {"id": "ping", "label": "SCAN", "icon": "scan"}, size, 3)
@@ -96,7 +97,7 @@ func buttons() -> Array:
 		if not g.ults.ready() and load >= int(g.ship.st.cap) * 0.9:
 			Pad.place(list, {"id": "home", "label": "HOME", "icon": "home"}, size, 5)
 	if g.get("ults") != null and g.ults.ready():
-		Pad.place(list, {"id": "ult", "label": "ULT", "icon": "burst", "col": Style.WARN, "lit": true}, size, 5)
+		Pad.place(list, {"id": "ult", "label": "ULT", "icon": "burst", "col": Style.WARN, "lit": true}, size, 8)
 	# the interact key, only while there is something to dock at, land on or
 	# board (src/flight/interact.gd)
 	var it: Dictionary = g.interact.current() if g.get("interact") != null else {}
@@ -269,6 +270,7 @@ func tap(id: String):
 		"home": g.return_home()
 		"missile": g.pilot.fire_missile()
 		"flares": g.pilot.drop_flares()
+		"ship_roll": g.sroll.press()
 		"ping": g.explore.ping()
 		"ult": g.ults.use()
 		"cmd": open_wristlink()
