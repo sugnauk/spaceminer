@@ -9,6 +9,7 @@ extends RefCounted
 ##   nebula  bream, over the cloud: off the light that swells, into the gaps
 ##   hole    silkfin, well out from the hole: off the line of its arms and its shell, out of its rocks' way
 ##   sun     cinder carp, in the shade: off its line, out of its dust and its eyes' light
+##   grave   rivet biters, among the wrecks: off what it swings, out from under it, away from its mouth
 ##   ring    sprats, ahead of you down the lane: through every row, hole and gap
 ##
 ## A few times a second the shoal looks at places near you (_spots), asks of each
@@ -26,7 +27,9 @@ const KINDS := {
 	"hole": {"nm": "silkfin", "n": 8, "k": 0.8, "wide": 80.0, "speed": 560.0, "col": Color(0.6, 0.9, 1.0),
 		"say": "The silkfin feel it coming: they swim where it won't strike"},
 	"sun": {"nm": "carp", "n": 8, "k": 0.9, "wide": 80.0, "speed": 540.0, "col": Color(1.0, 0.66, 0.4),
-		"say": "The cinder carp know the shade: they swim where it won't strike"}}
+		"say": "The cinder carp know the shade: they swim where it won't strike"},
+	"grave": {"nm": "biter", "n": 8, "k": 0.9, "wide": 80.0, "speed": 560.0, "col": Color(0.7, 0.85, 1.0),
+		"say": "The rivet biters live off its leavings: they know where it won't strike"}}
 const THINK := 0.12
 const ROOM := 90.0                # they want to be this far outside what will be hit
 const KEEP := 90.0                # ... and this far from your ship
@@ -86,6 +89,30 @@ func risk(q: Vector2) -> float:
 			k += _hole(w, q)
 		"sun":
 			k += _sun(w, q)
+		"grave":
+			k += _grave(w, q)
+	return k
+
+func _grave(w, q: Vector2) -> float:
+	var k := clampf((q.y - 580.0) / 60.0, 0.0, 2.0) + clampf((absf(q.x) - 860.0) / 60.0, 0.0, 2.0) + _round(q, w.middle(), 270.0)
+	for s in w.h.stones:
+		k += 0.6 * _round(q, s.p, float(s.r) * 0.7)
+	for s in w.stings:
+		k += 0.5 * _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 0.5, 20.0)
+	for s in w.thrown:
+		k += _line(q, s.p, (s.p as Vector2) + (s.v as Vector2) * 1.2, float(s.r))
+	match w.move:
+		"swing":                                     # as far out as you are is where it comes by
+			if w.told.has("r") and int(w.ms) < 2:
+				k += clampf((130.0 + ROOM - absf(q.distance_to(w.v2(w.q)) - float(w.told.r))) / ROOM, 0.0, 2.0)
+		"reach", "crush":
+			if w.told.has("at") and int(w.ms) < 2:
+				k += _round(q, w.told.at, 150.0)
+		"drop":
+			if w.told.has("at"):
+				k += _round(q, w.told.at, 270.0)
+		"gulp":
+			k += clampf(1.6 - q.distance_to(w.mouth_at()) / 420.0, 0.0, 2.0)
 	return k
 
 func _sun(w, q: Vector2) -> float:

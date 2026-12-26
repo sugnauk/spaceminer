@@ -7,8 +7,8 @@ extends RefCounted
 ##
 ## Taken, it is a space job of kind "deep" in S.contracts.active: a moon with a
 ## glowing split in it stands off its planet, or a bank of cloud with old bones
-## in it, a black gap in ice rings, a black hole, or a small lost star (BEASTS: the Moon worm first, then the
-## Nebula leviathan, the Ring eel, the Black hole nautilus and the Sun moth, then whichever you have killed least). [Use] over it takes you in
+## in it, a black gap in ice rings, a black hole, a small lost star, or a field of wrecks (BEASTS: the Moon worm first, then the
+## Nebula leviathan, the Ring eel, the Black hole nautilus, the Sun moth and the Ship eater, then whichever you have killed least). [Use] over it takes you in
 ## (galaxy/deep/deep.gd). Fly something bigger than an S hull and she lends
 ## you that beast's `loan` for as long as you are inside; your own ship waits
 ## at the mouth.
@@ -77,6 +77,15 @@ const BEASTS := {
 		"take": "That close to a star you'll cook, so stay in the shade. If yours is too big I'll have a %s waiting. The only shade out there is behind the moth. I'm sorry. I did look for another way.",
 		"back": "Singed, but you're out. It will have grown its eyes back by the time you return. Moths don't leave a light.",
 		"done": "It flew into it? Straight in? Well. That's what they do, in the end. The star's as bright as I've ever seen it, and there are blue ones round it now. They're harmless. Let them be."},
+	"grave": {"loan": "tern", "look": "grave", "model": "vx_dp_eater_knot",
+		"job": "Kill the Ship eater in the wrecks off %s. Small ships only", "into": "the wrecks", "enter": "Fly in among the wrecks", "label": "THE LOST SHIPS",
+		"steps": ["Fly in among the wrecks", "Kill the Ship eater"],
+		"hello": ["Hedda. I've been counting ships that don't arrive, pilot, and drawing lines. They all cross in one place. There's a fog bank there full of wrecks, and a red light in the middle of it that everybody takes for a ship."],
+		"found": ["Another one gone quiet on that run. The last thing she sent was that she'd seen running lights and was going over to help.",
+			"There's a new fog bank with wrecks in it. It moves on when it has eaten a place empty. Bring something small."],
+		"take": "Anything big gets picked up, so go small. If yours won't do I'll have a %s waiting. It holds on to what it kills. Put out the lights on its arms and it has to let go.",
+		"back": "You're the first ship I've crossed back on to this list. It'll have grown its arms again by the time you return.",
+		"done": "She came out of it? With her lights on? I have her name here. I've had it here for eleven days. Thank you, pilot."},
 }
 
 var g
@@ -305,4 +314,4 @@ func look():
 	moon.position = o.site if alive else husk.p
 	moon.scale = Vector2(SCALE, SCALE / g.tilt_sy())     # the camera squashes the world
 	moon.get_child(1).visible = alive
-	moon.get_child(1).modulate.a = 1.0 if what == "sun" else 0.62 + 0.38 * sin(g.time * 1.1)     # (the moth itself is in its picture)
+	moon.get_child(1).modulate.a = 1.0 if what in ["sun", "grave"] else 0.62 + 0.38 * sin(g.time * 1.1)     # (the beast itself is in its picture)

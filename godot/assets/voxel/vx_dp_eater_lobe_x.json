@@ -1,0 +1,13 @@
+{
+ "name": "vx_dp_eater_lobe_x",
+ "voxel": 1.5,
+ "w": 103,
+ "h": 111,
+ "pad": 1,
+ "depth": 54,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {},
+ "fine": 0.95,
+ "true_shade": true
+}

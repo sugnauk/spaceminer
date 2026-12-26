@@ -1248,6 +1248,35 @@ BOOKS = {
         ("su_rose", "#86142a", 0.20, 0),
         ("su_plum", "#3d1230", 0.10, 0),
     ],
+    # the Ship eater. The last number is also how solid its bell is where it is that colour (voxel.gd `glass`)
+    "shipeater": [
+        # (the shader takes a bent model's first six for the Storm ray's veins: none of these is on an arm)
+        ("je_hot", "#ffc09a", 1.6, 0.9),
+        ("je_glow", "#ff3420", 1.05, 0.7),
+        ("je_fire", "#ff5a30", 1.2, 0.7),
+        ("je_dead", "#1d0c12", 0, 0.3),
+        ("je_dead2", "#38161e", 0, 0.3),
+        ("je_gut", "#8f1518", 0.35, 0.4),
+        ("je_gut2", "#c8241c", 0.6, 0.4),
+        ("je_skin", "#d2525a", 0.10, 0.16),
+        ("je_skin2", "#a82c3a", 0.07, 0.12),
+        ("je_skin3", "#7c1c30", 0.05, 0.12),
+        ("je_skin4", "#561428", 0.04, 0.2),
+        ("je_rib", "#e08a84", 0.06, 0.55),
+        ("je_rib2", "#b0474c", 0.05, 0.6),
+        ("je_bead", "#ff6a4a", 0.9, 1.0),
+        ("je_lamp", "#ff2618", 1.1, 0.9),
+        ("je_arm", "#5a1c28", 0, 0.15),
+        ("je_arm2", "#36101a", 0, 0.15),
+        ("je_arm3", "#7e2a36", 0, 0.15),
+        ("je_flesh", "#8a2632", 0.03, 0.1),
+        ("je_flesh2", "#ab3a40", 0.04, 0.1),
+        ("je_flesh3", "#661826", 0.02, 0.1),
+        ("je_frill", "#eeb4a6", 0.06, 0.1),
+        ("je_frill2", "#c9635f", 0.05, 0.1),
+        ("je_thread", "#e6b0a4", 0.10, 0),
+        ("je_thread2", "#b84a4c", 0.08, 0),
+    ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
 for _rows in BOOKS.values():

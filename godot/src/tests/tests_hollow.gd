@@ -9,6 +9,7 @@ const Levi := preload("res://src/galaxy/deep/leviathan.gd")
 const Eel := preload("res://src/galaxy/deep/ring_eel.gd")
 const Naut := preload("res://src/galaxy/deep/nautilus.gd")
 const Moth := preload("res://src/galaxy/deep/sun_moth.gd")
+const Eater := preload("res://src/galaxy/deep/ship_eater.gd")
 const DT := 1.0 / 60.0
 
 var t
@@ -23,7 +24,8 @@ func suites() -> Array:
 		test_levi_way_in, test_levi_moves, test_levi_flow, test_levi_wounds, test_levi_inside, test_levi_hunt,
 		test_eel_chase, test_eel_moves, test_eel_flow, test_eel_wounds, test_eel_hunt, test_shoal, test_goals,
 		test_naut_way_in, test_naut_moves, test_naut_wounds, test_naut_hunt,
-		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter]
+		test_moth_way_in, test_moth_light, test_moth_moves, test_moth_wounds, test_moth_hunt, test_flutter,
+		test_eater_way_in, test_eater_moves, test_eater_wounds, test_eater_wrecks, test_eater_hunt]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -114,6 +116,8 @@ func test_deep_contract():
 	h.st().kills["hole"] = 1
 	ok(str(h.make().beast) == "sun", "then the Sun moth")
 	h.st().kills["sun"] = 1
+	ok(str(h.make().beast) == "grave", "then the Ship eater")
+	h.st().kills["grave"] = 1
 	ok(str(h.make().beast) == "moon", "then turn about")
 
 func test_deep_loan():
@@ -799,6 +803,125 @@ func test_moth_hunt():
 	g.flutter.step(1.0 / 60.0)
 	ok(g.flutter.list.size() >= 4, "and the blue ones come to its star")
 
+# -------------------------------------------------------- the Ship eater
+
+## In its field with it awake, so many of its lights out.
+func _graves(tier := 2, broken := 0) -> Eater:
+	_fresh("sparrow")
+	g.deep.enter("grave", {"tier": tier})
+	var w: Eater = g.deep.w
+	w.rng.seed = 7
+	w.size_up(tier)
+	w.begin()
+	for c in range(broken):
+		w.pools[c] = 0.0
+	w.p = w.phase()
+	_run(12.0, func(): _safe(); return w.move != "arrive")
+	return w
+
+func test_eater_way_in():
+	_fresh("sparrow")
+	g.deep.enter("grave", {"tier": 1})
+	var w: Eater = g.deep.w
+	g.deep.auto = true
+	var s := _run(60.0, func(): return w.stage == "fight")
+	ok(g.deep.inside() and w.stage == "fight" and s > 12.0, "through the wrecks in %.0f s" % s)
+	ok(g.deep.tries == g.deep.TRIES, "alive")
+	g.deep.auto = false
+	g.input_dir = Vector2.ZERO
+	_run(5.0, func(): _safe(); return w.move != "arrive")
+
+func test_eater_moves():
+	var stuck: Array = []
+	var seen: Array = []
+	for p in range(3):
+		var w := _graves(2, p * 2)
+		for q in Eater.SEQS[p]:
+			for k in q:
+				if "%s/%d" % [k, p] in seen:
+					continue
+				seen.append("%s/%d" % [k, p])
+				w.start(k, 1.0)
+				var s := _run(30.0, func(): _safe(); return w.move == "")
+				if s >= 29.9 or s < 0.7 or w.stage != "fight" or w.q.length() > 1500.0:
+					stuck.append("%s/%d %.1f s, ms %d" % [k, p, s, w.ms])
+				w.done(0.0)
+		g.deep._go_out("left")
+	ok(stuck.is_empty(), "%d moves begin and end in all three phases %s" % [seen.size(), stuck])
+
+func test_eater_wounds():
+	var w := _graves()
+	ok(w.left() == 6 and w.targets.filter(func(s): return not s.disabled).size() == 2, "six lights, two of them gold")
+	w.move = ""
+	w.breathe = 1.0e6
+	var hp: float = w.hp
+	w.shot(3, 20.0)
+	var little := hp - w.hp
+	hp = w.hp
+	w.shot(1, 20.0)
+	ok(little < 3.0 and hp - w.hp > 15.0, "a gold light takes a shot in full, another shrugs (%.1f, %.1f)" % [hp - w.hp, little])
+	ok(w.struck(w.spot_at(1)) == 1 and w.struck(w.middle()) == Eater.SPOTS and w.struck(Vector2(0, 640)) == -2, "a round finds the light it hits")
+	for c in range(2):
+		w.wound(c, 1.0e6)
+	ok(w.left() == 4 and w.goals.owed, "with the second gone it is owed a fall")
+	w.breathe = 0.0
+	var s := _run(8.0, func(): _safe(); return w.goals.down)
+	ok(w.goals.down and w.move == "full", "it lies open after %.1f s" % s)
+	for i in range(40):
+		w.shot(Eater.SPOTS, 1.0e6)
+	ok(w.left() == 3, "where any shot counts, one light ahead at most (%d left)" % w.left())
+	_run(20.0, func(): _safe(); return w.p == 1 and w.move == "")
+	ok(w.p == 1 and w.goals.now() == [3], "and the next stage begins")
+	for c in range(6):
+		w.pools[c] = 0.0 if c < 5 else 1.0
+	w.p = 2
+	w.goals.up()
+	var end := {"how": ""}
+	g.deep.on_end = func(how): end.how = how
+	w.wound(5, 1.0e6)
+	ok(w.stage == "dying", "its stomach gives")
+	_run(25.0)
+	ok(end.how == "won" and not g.deep.inside() and _deep_warships() == 0, "it sinks, and you are out")
+
+## What an arm drops is cover, and food.
+func test_eater_wrecks():
+	var w := _graves()
+	w.move = ""
+	w.breathe = 1.0e6
+	w.h.stones = []
+	w.wound(0, 1.0e6)
+	ok(w.h.stones.size() == 1 and (w.arms[0].hulk as Dictionary).is_empty(), "a light out: it lets the wreck go")
+	_run(3.0, func(): _safe(); return false)
+	var at: Vector2 = w.h.stones[0].p
+	ok(w.h.rock(at) > 0.0 and at.y > 0.0, "which stays where it is of use to you")
+	var t: Dictionary = w.h.wreck(at + Vector2(0, -420), Vector2(0, 800))
+	t.merge({"z": 0.0, "id": "x", "t": 0.0})
+	w.thrown = [t]
+	_run(0.7, func(): _safe(); return w.thrown.is_empty())
+	ok(w.thrown.is_empty(), "and stops one that is thrown")
+	w.h.stones[0].p = w.mouth_at() + Vector2(0, 200)
+	w.start("gulp", 1.0)
+	_run(8.0, func(): _safe(); return w.open_t > 0.0)
+	ok(w.h.stones.is_empty() and w.open_t > 4.5, "swallowed, it keeps the beast down for longer (%.1f s)" % w.open_t)
+
+func test_eater_hunt():
+	_fresh("sparrow")
+	var h = g.dhunts
+	for k in ["moon", "nebula", "ring", "hole", "sun"]:
+		h.st().kills[k] = 1
+	h.st().done = 5
+	h.st().open = h.make()
+	h.take()
+	var o: Dictionary = h.active()
+	ok(str(o.beast) == "grave" and o.reward.has("blueprint"), "a pilot who has killed the other five is sent after it")
+	ok(str(g.brief.briefing(o).text).contains("wrecks") or str(g.brief.briefing(o).text).contains("dead ships"), "a briefing of its own")
+	g.S.current = int(o.planet)
+	g.S.player = o.site
+	h.go_in()
+	ok(g.deep.kind == "grave", "in you go")
+	g.deep._go_out("won")
+	ok(int(h.st().kills.get("grave", 0)) == 1 and h.active().is_empty(), "killed, paid and counted")
+
 ## The giant butterflies: they keep together, leave a fast ship alone and come to one that lies still.
 func test_flutter():
 	_fresh("sparrow")
@@ -828,9 +951,9 @@ func test_flutter():
 
 ## The shoal beside each of them is out of the way of what lands.
 func test_shoal():
-	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["hole", ["hurl", "grab", "saw"]], ["sun", ["dive", "dust", "clap"]]]:
+	for x in [["moon", ["lunge", "scream", "fall"]], ["nebula", ["breach", "rake", "gale", "storm"]], ["ring", ["shed", "jets", "ram", "burrow"]], ["hole", ["hurl", "grab", "saw"]], ["sun", ["dive", "dust", "clap"]], ["grave", ["hurl", "crush", "drop"]]]:
 		for m in x[1]:
-			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _light()
+			var w = _fight() if x[0] == "moon" else _sea() if x[0] == "nebula" else _lane() if x[0] == "ring" else _verge() if x[0] == "hole" else _graves() if x[0] == "grave" else _light()
 			w.done(0.0)
 			w.start(m, 1.0)
 			var s = g.deep.shoal

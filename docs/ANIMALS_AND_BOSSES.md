@@ -17,5 +17,6 @@ Small animals near each boss react before it strikes, so watching them helps you
 | Ring eel | frost sprats | swim ahead of you through every row, hole and gap |
 | Black hole nautilus | silkfin | swim off the line of its arms and its shell, out of the way of rocks |
 | Sun moth | cinder carp | keep to the shade, off its line, out of its dust and its eyes' light |
+| Ship eater | rivet biters | swim off what it swings, out from under it, and away from its mouth |
 
 On foot: `planets/giants/lookouts.gd`. In space: `galaxy/deep/shoal.gd`. How to add one: `docs/SYSTEMS.md`.

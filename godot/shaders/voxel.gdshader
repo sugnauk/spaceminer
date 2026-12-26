@@ -304,7 +304,7 @@ bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
 int book_row(float corner, int m, bool atlas) {
 	if (!atlas || m < 192 || m >= LIQ0) return 0;
 	float a = corner * 255.0;
-	return a < 32.0 ? int(a + 0.5) * 2 : 0;
+	return a < 100.0 ? int(a + 0.5) * 2 : 0;
 }
 
 bool in_rect(ivec2 c, vec4 r) {
@@ -526,6 +526,7 @@ void fragment() {
 	bool limb = atlas && vcol.g < 0.816;
 	bool gold = limb ? vcol.g < 0.807 : (vcol.g > 0.983 && vcol.g < 0.989);      // voxel.gd GOLD_LIMB, GOLD_PUT
 	bool gold_big = limb && vcol.g < 0.803;       // GOLD_BIG
+	bool glass = limb && vcol.g > 0.8145;         // GLASS
 	bool cloth = atlas && !limb && vcol.g < 0.88;
 	bool person = atlas && !limb && (cloth ? vcol.g > 0.84 : vcol.g < 0.98);
 	int crow = 0;                               // cloth: its row in the table
@@ -1155,6 +1156,12 @@ void fragment() {
 		float front = smoothstep(2.0, 8.0, rpx.y - xray_p.y);
 		float up = smoothstep(3.0, 7.0, hw);
 		alpha = holo * mix(1.0, xray_min, near_k * front * up * xray_k);
+	}
+	if (glass) {
+		// a thin wet skin: clear where you look straight through it, thicker
+		// towards its edge, and solid where its colour has metal in it
+		float face = abs(dot(normalize(n), normalize(vec3(0.0, view_tan, 1.0))));
+		alpha = clamp(mix(0.14, 0.92, pow(1.0 - face, 1.5)) + metal + flash * 0.3, 0.0, 1.0);
 	}
 	if (atlas && (mat == 167 || mat == 168)) {
 		// gas and dust: thin, and lit from within rather than by every lamp,
