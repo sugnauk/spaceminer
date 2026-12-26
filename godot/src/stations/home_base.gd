@@ -42,6 +42,7 @@ const GunMods := preload("res://src/onfoot/gun_mods.gd")
 const LiftBank := preload("res://src/stations/lift_bank.gd")
 const LiftCar := preload("res://src/stations/lift_car.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Air := preload("res://src/art/air.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -131,6 +132,7 @@ var props: Array = []           # [model, pos, ang, slot, lift, order, scale]
 var walls: Array = []           # [model, pos, order, angle] on the themed wall layer
 var stations: Array = []        # {kind, p, room, label, i}
 var lamps: Array = []
+var moves := RoomMoves.new()     # machines and furniture that move
 var npcs: Array = []            # {p, face, t, model, slot}, or a robot: {p, face, t, bot, busy} (service_bots.gd)
 var targets: Array = []         # {p, down, room}
 var bullets: Array = []
@@ -1641,6 +1643,7 @@ func _process(dt: float):
 	if g == null:
 		return
 	t += dt
+	moves.step_all(dt, player.p, mates.folk.map(func(m): return m.p) if mates != null else [], g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if hub:
 		step_gallery(dt)
 	if cargo != null:
@@ -2265,7 +2268,9 @@ func draw_room(v):
 	for i in range(props.size()):
 		var pr: Array = props[i]
 		if visible_at(pr[1], 90.0, 20.0):
-			v.put("vx_at_bed_sleep" if i == sleeper else pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
+			var nm := moves.skin_at(pr[0], pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
+			v.put("vx_at_bed_sleep" if i == sleeper else nm, pr[1], pr[2], float(pr[6]), tint(pr[3]), pr[4], pr[5])
+	moves.draw_seen(v)
 	# hulls in their bays
 	var lk := lift_k()
 	for b in bays:

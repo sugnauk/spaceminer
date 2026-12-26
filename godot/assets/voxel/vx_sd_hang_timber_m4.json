@@ -1,0 +1,11 @@
+{
+ "name": "vx_sd_hang_timber_m4",
+ "voxel": 1.5,
+ "w": 22,
+ "h": 8,
+ "pad": 1,
+ "depth": 13,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

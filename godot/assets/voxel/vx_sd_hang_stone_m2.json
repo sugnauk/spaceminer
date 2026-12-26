@@ -1,0 +1,11 @@
+{
+ "name": "vx_sd_hang_stone_m2",
+ "voxel": 1.5,
+ "w": 12,
+ "h": 8,
+ "pad": 1,
+ "depth": 20,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

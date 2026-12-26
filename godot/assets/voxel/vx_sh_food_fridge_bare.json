@@ -1,0 +1,19 @@
+{
+ "name": "vx_sh_food_fridge_bare",
+ "voxel": 1.5,
+ "w": 32,
+ "h": 22,
+ "pad": 1,
+ "depth": 52,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    5.25
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

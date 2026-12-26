@@ -51,6 +51,7 @@ const CrewLife := preload("res://src/stations/crew_life.gd")
 const CrewUI := preload("res://src/ui/crew_ui.gd")
 const Folk := preload("res://src/onfoot/folk.gd")
 const Voxel := preload("res://src/art/voxel.gd")
+const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Life := preload("res://src/art/room_life.gd")
 const InteriorLight := preload("res://src/art/interior_light.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
@@ -137,6 +138,7 @@ var lamps: Array = []
 var lmap                        # InteriorLight.Map of the deck (relight())
 var cabin                       # the same with your ship's own lights over its deck
 var npcs: Array = []
+var moves := RoomMoves.new()     # machines and furniture that move
 var staff = null                # attendants, cleaners and guards (hangar_staff.gd)
 var traffic: Array = []         # one per other bay: {bay, model, state, k, wait}
 var bay := 1                    # your bay
@@ -1003,6 +1005,7 @@ func _process(dt: float):
 			g.audio.play("tick", Vector2.ZERO)
 			if ops != null:
 				ops.arrived()               # the fuel cart and a hand come out
+	moves.step_all(dt, player.p, npcs.filter(func(n): return float(n.get("wait", 0.0)) > 0.0).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	step_doors(dt)
 	if launch >= 0.0 and fly == null:
 		var was := launch
@@ -2000,7 +2003,9 @@ func draw_room(v):
 			l.light(v)
 	for pr in props:
 		if visible_at(pr[1], 120.0, pr[4]):
-			v.put(pr[0], pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, tint(pr[3]), pr[4], pr[5])
+			var sc := float(pr[6]) if pr.size() > 6 else 1.0
+			v.put(moves.skin_at(pr[0], pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5]), pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
+	moves.draw_seen(v)
 	if g != null and g.get("dropped") != null:
 		var hl = near.get("it") if near is Dictionary else null
 		for a in floor_areas():

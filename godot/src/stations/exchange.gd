@@ -35,6 +35,7 @@ const Voxel := preload("res://src/art/voxel.gd")
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const Vary := preload("res://src/art/vx_vary.gd")
 const Lively := preload("res://src/art/lively.gd")
+const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Clutter := preload("res://src/art/clutter.gd")
 const Items := preload("res://src/stations/shop_items.gd")
 const LiftPanel := preload("res://src/stations/lift_panel.gd")
@@ -163,6 +164,7 @@ var wonders = null              # what there is to find here (deck_wonders.gd)
 var day = null                  # its hours and shifts (day_shift.gd, den_day.gd), where it has them
 var talk                        # what they say about you (crowd_talk.gd)
 var regulars = null             # those who are always here and know you (regulars.gd)
+var moves := RoomMoves.new()    # machines and furniture that move
 var npcs: Array = []            # the crowd (crowd.npcs; kept for older callers)
 var desk_p := Vector2.INF       # the rescue desk (onfoot/crew.gd), and its floor
 var desk_fl := 0
@@ -1392,6 +1394,7 @@ func _process(dt: float):
 	if pf != fl:
 		enter_floor(pf)
 	crowd.step(dt, fl)
+	moves.step_all(dt, player.p, crowd.floors[fl].filter(func(n): return not bool(n.get("moving", false))).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	var quiet: bool = leaving or modal != null or near is Dictionary or get("hush") == true
 	talk.step(dt, player.p, crowd.floors[fl], quiet)
 	if regulars != null:
@@ -1872,7 +1875,10 @@ func draw_room(v):
 	var still: bool = g != null and g.settings.get("motion", false)      # reduced motion
 	for pr in near_props():
 		if visible_at(pr[1], 140.0, pr[4]):
-			v.put(pr[0] if still else Lively.pose(v, pr[0], pr[1], t), pr[1], pr[2], float(pr[6]) if pr.size() > 6 else 1.0, tint(pr[3]), pr[4], pr[5])
+			var sc := float(pr[6]) if pr.size() > 6 else 1.0
+			var nm := moves.skin_at(pr[0], pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
+			v.put(nm if still else Lively.pose(v, nm, pr[1], t), pr[1], pr[2], sc, tint(pr[3]), pr[4], pr[5])
+	moves.draw_seen(v)
 	shop_signs.draw(v, t0, still)
 	if ads != null:
 		ads.draw(v)

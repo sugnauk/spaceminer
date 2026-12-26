@@ -40,6 +40,7 @@ const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"),
 const Hunting := preload("res://src/planets/hunting.gd")
 const Survey := preload("res://src/planets/survey.gd")
 const Lively := preload("res://src/art/lively.gd")
+const RoomMoves := preload("res://src/stations/room_moves.gd")
 const Liquid := preload("res://src/art/liquid.gd")
 const Terrain := preload("res://src/planets/terrain.gd")
 const ShipLayout := preload("res://src/stations/ship_layout.gd")
@@ -130,6 +131,7 @@ var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
 var mingle = null                 # who stops to talk (city_company.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
+var moves := RoomMoves.new()      # machines, stalls and dishes that move
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
@@ -1526,6 +1528,7 @@ func _process(dt: float):
 	step_bullets(dt)
 	step_nades(dt)
 	step_npcs(dt)
+	moves.step_all(dt, player.p, npcs.filter(func(n): return not bool(n.get("moving", false)) and visible_at(n.p, 60.0)).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if day != null and not calm:
 		day.step(dt)
 	if street != null and pfly == null:
@@ -2410,7 +2413,12 @@ func draw_room(v):
 			var fl := 0.0
 			if near is Dictionary and near.has("k") and near.k.p == p:
 				fl = 0.22
-			v.put(pr[0] if still else Lively.pose(v, pr[0], p, t), p, pr[2], pr[3], Color(float(pr[4]) / 255.0, 0, fl, 1), ground_lift(p) + (float(pr[7]) if pr.size() > 7 else 0.0), pr[6] if pr.size() > 6 else p.y)
+			var tn := Color(float(pr[4]) / 255.0, 0, fl, 1)
+			var gz := ground_lift(p) + (float(pr[7]) if pr.size() > 7 else 0.0)
+			var ord: float = pr[6] if pr.size() > 6 else p.y
+			var nm := moves.skin_at(pr[0], p, pr[2], pr[3], tn, gz, ord)
+			v.put(nm if still else Lively.pose(v, nm, p, t), p, pr[2], pr[3], tn, gz, ord)
+	moves.draw_seen(v)
 	for a in giants:
 		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
 			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
