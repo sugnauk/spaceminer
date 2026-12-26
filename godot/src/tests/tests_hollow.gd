@@ -42,6 +42,8 @@ func _hull(key: String) -> int:
 
 func _fresh(hull := "sparrow"):
 	t.fresh()
+	g.deep.auto = false
+	g.input_dir = Vector2.ZERO                   # (a suite before this may have left you flying)
 	g.S.hull_id = _hull(hull)
 	g.rebuild_all()
 	g.ship.compute()
