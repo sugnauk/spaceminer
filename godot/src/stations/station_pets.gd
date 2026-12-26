@@ -42,6 +42,8 @@ func _cats(f: int):
 		var q: Array = PERCH.get(str(pr[0]), [])
 		if q.is_empty() or (pr.size() > 6 and float(pr[6]) != 1.0):
 			continue
+		if q[2] and cos(float(pr[2])) < 0.5:
+			continue                      # its keeper stands in front of it
 		var p: Vector2 = pr[1] + (q[0] as Vector2).rotated(float(pr[2]))
 		if s.props[f].any(func(o): return not is_same(o, pr) and absf(o[1].x - p.x) < 15.0 and absf(o[1].y - p.y) < 13.0 and float(o[4]) > float(pr[4]) + 2.0):
 			continue                      # something stands on it
