@@ -54,15 +54,16 @@ static func lie(o: Dictionary) -> Array:
 		var a := float(o.a0) + way * turn * f
 		var k := 1.0 + 0.035 * sin(a * 3.0 + t * 0.5) + 0.02 * sin(a * 5.0 - t * 0.7)
 		out.append(Vector3(cos(a) * float(o.rx) * k, sin(a) * float(o.ry) * k, high * sin(a * 2.0 + t * 0.6)))
-	# its tail turns in tighter and tighter
+	# its tail doubles back into the ring and hangs there in a bunch
 	var p: Vector3 = out[-1]
 	var d := Vector2(p.x - out[-2].x, p.y - out[-2].y).normalized()
 	var n := POINTS - 1 - last
-	var ds := float(o.get("curl", 1500.0)) / n
+	var ds := float(o.get("curl", 880.0)) / n
 	for i in range(n):
 		var f := (i + 1) / float(n)
-		d = d.rotated(way * ds / lerpf(330.0, 74.0, pow(f, 0.6)))
-		p += Vector3(d.x, d.y * 0.86, 0) * ds
+		var bend := 2.75 * (smoothstep(0.0, 0.52, f) - smoothstep(0.0, 0.52, f - 1.0 / n)) - 0.75 * (smoothstep(0.55, 1.0, f) - smoothstep(0.55, 1.0, f - 1.0 / n))
+		d = d.rotated(way * bend * (1.0 + 0.05 * sin(t * 0.7)))
+		p += Vector3(d.x, d.y, 0) * ds
 		p.z = lerpf(p.z, 30.0 * sin(f * 5.0 + t * 0.6), 0.2)
 		out.append(p)
 	var fold: float = o.get("fold", 0.0)
@@ -183,7 +184,9 @@ static func draw(v, o: Dictionary):
 			continue
 		var on := along(line, u)
 		var x := on.cross(Vector3(0, 0, 1)).normalized()
-		v.put_limb(N + "tuft_%d" % (i % 2), p, Basis(x, on, x.cross(on)), Vector3(0, 0, 26), s * lerpf(1.35, 0.80, i / float(TUFTS - 1)), fl, v.near(p) + 1.0)
+		v.put_limb(N + "tuft_%d" % (i % 2), p, Basis(x, on, x.cross(on)), Vector3(0, 0, 26), s * lerpf(1.60, 1.05, i / float(TUFTS - 1)), fl, v.near(p) + 1.0)
+		var to := (inward(line, u, -way) + on * (0.35 + 0.18 * sin(t * 1.2 - i * 0.6))).normalized()
+		v.put_limb(N + "sting_%d" % (i % 2), p, Basis(to, Vector3(0, 0, 1).cross(to), Vector3(0, 0, 1)), Vector3(-STING * 0.5, 0, 14), s * 0.72, 0.0, v.near(p) - 2.0)
 	if not bool(o.get("head_off", false)):
 		head(v, o.head, s, t, fl)
 

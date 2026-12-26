@@ -108,7 +108,7 @@ func come(id: String, p: Vector2):
 	_lay()
 
 func _lay():
-	var o := {"c": c, "rx": RX, "ry": RY, "a0": a0, "way": WAY, "gap": 1.05, "curl": 1020.0, "t": t, "high": 34.0}
+	var o := {"c": c, "rx": RX, "ry": RY, "a0": a0, "way": WAY, "gap": 1.05, "curl": 880.0, "t": t, "high": 34.0}
 	line = Body.lie(o)
 	var a := a0 - WAY * 0.12
 	var from := c + Vector2(cos(a) * RX, sin(a) * RY)

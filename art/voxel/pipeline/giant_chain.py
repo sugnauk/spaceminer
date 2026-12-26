@@ -55,7 +55,8 @@ def shell(R, H, low, cell, ribs, front, thick, ribw, seed):
         m.fill(on & (q >= i / 4) & (q < (i + 1) / 4), c)
     w = np.arccos(np.clip(f, 0, 1)) * 2 / ribs * r
     m.fill(on & (w < ribw * (1.15 - 0.7 * t)), "ch_rib" if front else "ch_rib2")
-    m.fill(on & (x < hang + low * 0.55 + 1.5) & (n > 0.40), "ch_pale")
+    great = R > 100                                       # its lip is thicker, and pale all the way round
+    m.fill(on & (x < hang + (9.0 if great else low * 0.55 + 1.5)) & (n > (0.12 if great else 0.40)), "ch_pale")
     return m
 
 

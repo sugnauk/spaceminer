@@ -123,8 +123,8 @@ func _init(deep):
 	h = d.h
 	rng.seed = 100100
 	size_up(d.tier)
-	o = {"c": Vector2(0, -20), "rx": WIDE * 1.45, "ry": WIDE * 1.45, "a0": 2.35, "way": WAY, "gap": 1.9, "curl": 1500.0, "fold": 0.0, "fold_a": 0.0, "high": 26.0}
-	to = {"c": Vector2(0, -20), "rx": WIDE, "ry": WIDE, "gap": 0.62, "fold": 0.0}
+	o = {"c": Vector2(0, -20), "rx": WIDE * 1.45, "ry": WIDE * 1.45, "a0": 2.35, "way": WAY, "gap": 1.9, "curl": 880.0, "fold": 0.0, "fold_a": 0.0, "high": 26.0}
+	to = {"c": Vector2(0, -20), "rx": WIDE, "ry": WIDE, "gap": 1.12, "fold": 0.0}
 	_rest()
 	hq = h_to
 	face = face_to
@@ -535,7 +535,7 @@ func done(rest := 0.5):
 	d.landed = {}
 
 func _ease_back():
-	to = {"c": Vector2(0, -20), "rx": WIDE, "ry": WIDE, "gap": 0.62, "fold": 0.0}
+	to = {"c": Vector2(0, -20), "rx": WIDE, "ry": WIDE, "gap": 1.12, "fold": 0.0}
 	ease = 2.2
 	turn = 0.05 + 0.02 * p
 	reach_to = 1.2
