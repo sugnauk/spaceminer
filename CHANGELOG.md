@@ -2,6 +2,31 @@
 
 Versions are bumped automatically when a pull request merges; see `changes/README.md`.
 
+## v0.371.0 (2026-12-26)
+
+- The heist on the Perihelion: after a few break-ins at the Last Call, Lucan Fairweather has a plan for the only casino in the galaxy.
+- Visit as a guest and find ways downstairs, choose one and a crew, get past the clerks, crack the round door and fill up to six bags.
+- Out through the hall under the guards' noses, or shoot your way to the docks.
+- Get recognised and the casino bans you for 40 minutes of play, with bounty hunters looking for you all that time.
+- Everything you have lost at the casino's tables is in that vault, and comes back with you. The job returns after an hour of play.
+- Credits have a sign of their own: an open box with a long line up one side and down the other. It stands in front of every price, reward and balance in place of "CR".
+
+## v0.370.0 (2026-12-26)
+
+- Mid-space drop-offs: new Black Market work that ends at a mark in empty space instead of a station. Fly out, cut your lights and wait in the dark for the other ship.
+- You can't tell who is coming until they are close. Most are the buyer. Some are thieves: fight them off and the buyer still comes and pays more, or run and get a new place.
+- Police sometimes cross the meeting place. Stay dark and still and they fly past; light your engines and they look in your hold.
+- "Break the base": the people holding it now have a life. They play cards, eat by the fire, mend things, argue and sleep until they notice you, and it takes them a moment to get to their feet
+- The hour matters: land at night with half of them asleep, at dawn over breakfast, in the evening, or in a storm that drives them indoors
+- Whoever spots you runs for the siren, which wakes everyone and locks the posts. Cut its wire, stop the runner, or sit it out
+- At night you can pull the breaker and put the whole yard in the dark, until one of them comes to see
+- Workers dig and haul inside. They run, hide or beg when it starts, and help you if you speak to them first
+- Guard dogs smell you through walls and in the dark. A beaten dog runs off, and one whose handler falls stops fighting
+- Prisoners can be seen behind their bars, and a herd by the road bolts from shots and turns the lookouts' heads
+- The Chain: a giant jellyfish made of a hundred small ones drifts past a few planets at a time. It hurts nobody who leaves it alone.
+- Lie still beside it and its light fills your shields and energy, and it leaves you a Chain pearl to sell.
+- Keep shooting it from a small ship and it closes its ring round you: put out its lights, slip out through a gap, or hold your fire and it lets you go.
+
 ## v0.369.0 (2026-12-26)
 
 - Broadside is simpler: ships are dealt like cards, and you may throw one back for another of its size.
