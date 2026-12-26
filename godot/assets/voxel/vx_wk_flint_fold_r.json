@@ -8,5 +8,6 @@
  "name": "vx_wk_flint_fold_r",
  "w": 88,
  "h": 30,
- "depth": 11
+ "depth": 11,
+ "belly": true
 }

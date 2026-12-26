@@ -112,7 +112,7 @@ func _draw():
 	var foot := 17.0                 # the line along its foot, or what its move does
 	if bare:
 		foot = Look.FACE.get_multiline_string_size(str(d.text), HORIZONTAL_ALIGNMENT_LEFT, wide * k, roundi(tx * k)).y / k + 18.0
-	var st: Dictionary = Stock.upright(d.cls, big_, line, foot + 2.0 if slim else 0.0) if bare else Stock.lying(d.cls, big_, HEAD, 4.0, Vector2(0.21, 0.44), line)
+	var st: Dictionary = Stock.upright(d.cls, big_, line, foot + 2.0 if slim else 0.0, foe) if bare else Stock.lying(d.cls, big_, HEAD, 4.0, Vector2(0.21, 0.44), line, false, foe)
 	Look.shade(self, r, 6.0 if not dead else 2.0)
 	if mood == "can":
 		var edge: Color = Look.col("go").lightened(0.2) if hot or is_hovered() else Look.col("mine")
@@ -138,7 +138,7 @@ func _draw():
 	if bare and not slim:
 		draw_rect(Rect2(art.position.x, art.end.y - foot - st.p, art.size.x, st.p), line)
 	if not slim:
-		draw_rect(words_, Color(Stock.WORDS, 1.0 if bare else 0.86))
+		draw_rect(words_, Color(Stock.hue(Stock.WORDS, foe), 1.0 if bare else 0.86))
 	var big := clampf(tall * 0.36, 17.0, 30.0)      # its move, as a thing
 	var at := Rect2(5, art.end.y - foot - big - 1.0, big, big)
 	if bare:                         # where a playing card has its suit

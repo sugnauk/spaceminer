@@ -24,6 +24,7 @@ const CardTable := preload("res://src/broadside/table.gd")
 const DockLift := preload("res://src/stations/dock_lift.gd")
 const Festival := preload("res://src/stations/festival_deck.gd")
 const CupDeck := preload("res://src/broadside/cup_deck.gd")
+const Spots := preload("res://src/arcade/spots.gd")
 
 const WALK_Z := 6.0             # the districts stand this far over the streets
 const ROOF := 45.0              # height of a storey of housing (vx_sm_house)
@@ -72,6 +73,7 @@ var tower := Vector2.ZERO
 var bays: Array = []            # the docks' cargo lifts (dock_lift.gd)
 var shaft                       # what of them is under the floor
 var desk_at := Vector2.INF      # the rescue desk's own place
+var games: Spots                # the old machines and the pool table, where there are any (arcade/spots.gd)
 var corners                     # the games tables and their people (card_corners.gd)
 var court                       # round the station's landmark (deck_courts.gd)
 var doorways: Array = []        # kept clear while the deck is dressed: before each lift
@@ -1213,12 +1215,32 @@ func _tram_depth(tr: Dictionary, p: Vector2) -> float:
 	var d := (p - (a[0] as Vector2)).rotated(-float(a[1]))
 	return minf(TRAM_L + TRAM_NOSE - absf(d.x), TRAM_W - absf(d.y))
 
+## Off the streets and clear of shops, stops, lifts and seats, by the bar if there is one.
+func _games():
+	games = Spots.new(g, str(g.db.systems[g.db.system_of(int(opts.get("wi", g.S.current)))].key))
+	if not Spots.AT.has(games.place):
+		return
+	var from: Vector2 = lift_front(hangar_lift())
+	var ground: Dictionary = FLOORS[0].grid.reach(floori(from.x / T), floori((from.y - oy(0)) / T))
+	var shops: Array = range(Items.ZONES.size()).filter(func(z): return zone_open(z) and zone_floor(z) == 0).map(func(z): return shop_rect(z).grow(T))
+	var fronts: Array = range(Items.ZONES.size()).filter(func(z): return zone_open(z) and zone_floor(z) == 0).map(func(z): return shop_front(z))
+	var free := func(p: Vector2, r: float) -> bool:
+		return ground.has(Vector2i(floori(p.x / T), floori((p.y - oy(0)) / T))) and not (place_at(p) in ["dock", ""]) and not blocked(p, r) and not on_track(p) \
+			and not shops.any(func(q): return q.has_point(p)) and not fronts.any(func(q): return p.distance_to(q) < 84.0) and not lifts.any(func(l): return p.distance_to(l.p) < 90.0) \
+			and not spots[0].any(func(q): return p.distance_to(q.p) < 16.0) and (corners == null or not corners.groups.any(func(q): return p.distance_to(q.at) < 110.0))
+	var bar: Array = plan.shops.get("bar", plan.shops.get("cafe", plan.shops.values()[0]))
+	var c := at(0, bar[0] + 4.0, bar[1] + 9.0)
+	var by: Array = lamps[0].duplicate()
+	by.sort_custom(func(a, b): return a.distance_squared_to(c) < b.distance_squared_to(c))
+	solids.append_array(games.seat(by, free, at(0, bar[0], bar[1])))
+
 ## Where you ride up the tower, on a station with Oruun homes in it.
 func tower_door() -> Vector2:
 	return at(0, tower.x, tower.y) + Vector2(0, (FOOT + 0.7) * T)
 
 func setup(game, o := {}):
 	super(game, o)
+	_games()
 	if not bays.is_empty():
 		shaft = DockLift.Shaft.new(self)
 		world.add_child(shaft)
@@ -1248,6 +1270,9 @@ func update_near():
 		near = {"kind": "tram", "p": tower_door(), "up": true, "title": "TOWER LIFT", "what": "Up to the Oruun Quarter"}
 	if near == null and corners != null:
 		near = corners.near(player.p)
+	if near == null and games != null and not games.near(player.p).is_empty():
+		var m: Dictionary = games.near(player.p)
+		near = {"kind": "tram", "p": m.p, "machine": m, "title": g.arcade.title(m.kind).to_upper(), "what": "Have a go"}
 	if near == null and fest != null:
 		near = fest.play.near(player.p)
 	if near == null and cup != null:
@@ -1270,6 +1295,9 @@ func interact():
 		return
 	if near is Dictionary and near.get("cargo", false):
 		my_bay().open(g)
+		return
+	if near is Dictionary and near.has("machine"):
+		games.open(self, near.machine)
 		return
 	if near is Dictionary and near.get("cards", false):
 		open_modal(CardTable.Board.new(g, self, near.who[0], near.who))
@@ -1322,6 +1350,8 @@ func draw_more(v):
 		cup.draw(v)
 	if corners != null:
 		corners.draw(v)
+	if games != null:
+		games.draw(v, view_rect, floor_z, t)
 	for b in bigs:
 		var q: Vector2 = b[1]
 		if view_rect.position.x < b[6] + 40.0 and view_rect.end.x > b[5] - 40.0 and view_rect.position.y < q.y + 190.0 and view_rect.end.y > q.y - 190.0 - float(b[7]):

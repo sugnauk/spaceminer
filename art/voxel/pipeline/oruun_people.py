@@ -384,7 +384,7 @@ def hands(tone, pose):
 
 MODELS = {"vx_chr_oruun_head_" + _k: (lambda k=_k: head(k)) for _k in HEADS}
 for _t in HANDS:
-    for _p in SHOWN + folk.CHAT + folk.SERVE + ("type0", "type1"):
+    for _p in SHOWN + folk.CHAT + folk.SERVE + ("type0", "type1") + folk.CHORES:
         MODELS["vx_chr_oruun_hands_%s_%s" % (_t, _p)] = lambda t=_t, p=_p: hands(t, p)
 for _r in ROLES:
     for _p in BODY_POSES + GESTURES:

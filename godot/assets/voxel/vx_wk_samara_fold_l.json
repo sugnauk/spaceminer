@@ -8,5 +8,6 @@
  "name": "vx_wk_samara_fold_l",
  "w": 96,
  "h": 28,
- "depth": 20
+ "depth": 20,
+ "belly": true
 }

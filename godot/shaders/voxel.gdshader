@@ -259,21 +259,32 @@ int cloth_vox(sampler2D tex, ivec2 c, int z, ivec4 size, int row, vec4 h0, vec4 
 // body in one. Where the bent thing has a voxel at p, which of the flat model
 // that is. A row of skins: 0 = (first knot's y, one over the step, knots,
 // middle x), 1 and 2 = how bright veins 1-3 are and the beat's phase, a side
-// each, 3 = (charge, middle z, , ), 4 and 5 = the box it all fits in, then a
+// each, 3 = (charge, middle z, , ), 4 and 5 = the box it all fits in,
+// 6 = its veil, what of it is behind (how far that ripples, the time in the
+// ripple, how far it is blown aside, how far up), then a
 // knot a texel: (y in the model, height there, height gained per voxel of x,
 // how far back it is swept).
 vec3 skin_at(vec3 p, int skin) {
 	vec4 a = texelFetch(skins, ivec2(0, skin), 0);
+	vec4 veil = texelFetch(skins, ivec2(6, skin), 0);
+	float up = 0.0;
+	if (veil.x > 0.0) {
+		float off = p.y - a.x - 0.5 * (a.z - 1.0) / a.y;
+		float s = clamp(1.12 - p.x / a.w * 0.78, 0.0, 1.0);
+		s *= s * (0.2 + 0.8 * smoothstep(20.0, 85.0, abs(off)));
+		up = s * (veil.w + veil.x * (sin(p.x * 0.045 - abs(off) * 0.055 + veil.y) + 0.4 * s * sin(p.x * 0.05 - off * 0.15 + veil.y * 1.43)));
+		p.y -= s * s * (1.0 - smoothstep(130.0, 225.0, abs(off))) * (veil.z + 0.4 * veil.x * sin(p.x * 0.045 + off * 0.055 + veil.y * 0.8));
+	}
 	float u = (p.y - a.x) * a.y;
 	float i = floor(u);
 	if (i < 0.0 || i >= a.z - 1.0) return vec3(-1.0);
-	vec4 k0 = texelFetch(skins, ivec2(6 + int(i), skin), 0);
-	vec4 k1 = texelFetch(skins, ivec2(7 + int(i), skin), 0);
+	vec4 k0 = texelFetch(skins, ivec2(7 + int(i), skin), 0);
+	vec4 k1 = texelFetch(skins, ivec2(8 + int(i), skin), 0);
 	vec4 k = mix(k0, k1, u - i);
 	float mz = texelFetch(skins, ivec2(3, skin), 0).y;
 	float flatness = clamp(1.0 / max((k1.x - k0.x) * a.y, 1.0), 0.2, 1.0);       // a steep wing is no thicker for it
 	float x = p.x - k.w;
-	return vec3(x, k.x, mz + (p.z - mz - k.y - k.z * (x - a.w)) * flatness);
+	return vec3(x, k.x, mz + (p.z - mz - up - k.y - k.z * (x - a.w)) * flatness);
 }
 
 // A limb (modulate g 0.81; b = its row in the limb table + 1): a model turned
@@ -306,7 +317,7 @@ bool liquid_at(sampler2D tex, ivec2 c, int z, ivec4 size, bool atlas) {
 int book_row(float corner, int m, bool atlas) {
 	if (!atlas || m < 192 || m >= LIQ0) return 0;
 	float a = corner * 255.0;
-	return a < 32.0 ? int(a + 0.5) * 2 : 0;
+	return a < 128.0 ? int(a + 0.5) * 2 : 0;
 }
 
 bool in_rect(ivec2 c, vec4 r) {
@@ -959,10 +970,13 @@ void fragment() {
 	if (skin >= 0 && mat == 203) {                  // the Storm ray's shoulders, gold when they are what to shoot at
 		float k3 = texelFetch(skins, ivec2(3, skin), 0).w;
 		vec3 at = skin_at(turn * vec3(hp - sn * 0.5, max(hz - (side ? 0.0 : 0.5), 0.0)) + shift, skin);
-		vec2 d3 = (vec2(at.x, abs(at.y - float(size.y) * 0.5)) - vec2(float(size.x) * 0.5 + 42.0, 35.0)) / vec2(19.0, 40.0);
+		vec2 d3 = vec2(at.x - float(size.x) * 0.5, abs(at.y - float(size.y) * 0.5));
+		d3 = size.y == 532 ? (d3 - vec2(42.0, 35.0)) / vec2(19.0, 40.0) : (d3 - vec2(-6.0, 22.0)) / vec2(66.0, 62.0);      // its cousins have it further back, and their skins are not as wide
+		bool one = size.x > 312;                    // the storm cloud ray's is one heart, deep in its dark middle
+		if (one) d3 = vec2(at.x - float(size.x) * 0.5 - 18.0, at.y - float(size.y) * 0.5) / vec2(44.0, 36.0);
 		float core = clamp(1.0 - dot(d3, d3) + 0.16 * sin(at.y * 0.55 + at.x * 0.25), 0.0, 1.0);        // hot in the middle, embers at the rim
-		albedo = mix(albedo, mix(vec3(0.80, 0.24, 0.03), vec3(1.0, 0.80, 0.46), core), min(1.0, k3 * 1.4));
-		emit = max(emit, k3 * mix(0.45, 1.05, core));
+		albedo = mix(albedo, mix(vec3(0.80, 0.24, 0.03), vec3(1.0, 0.80, 0.46), core), min(1.0, k3 * 1.4) * (one ? smoothstep(0.02, 0.30, core) : 1.0));
+		emit = max(emit, k3 * mix(one ? 0.0 : 0.45, 1.05, core));
 	}
 	if (skin >= 0 && mat >= 192 && mat < 198) {
 		// a vein: as bright as its wing's, the beat running out along it
@@ -975,9 +989,25 @@ void fragment() {
 		float lv = vein == 0 ? own.x : vein == 1 ? own.y : own.z;
 		float beat = pow(0.5 + 0.5 * sin(abs(off) * 0.045 - own.w - float(vein) * 0.9), 5.0);
 		float k2 = lv * (0.62 + 0.75 * beat) * (1.0 + charge);
+		if (of_it.z > 0.0) {
+			// lightning that never holds still: each stretch of a branch stutters by itself,
+			// and strokes run out along it from the heart, a glow dying behind each
+			float far = abs(off);
+			float branch = float(vein) + (off < 0.0 ? 0.0 : 3.0);
+			float tick = floor(TIME * 15.0 + branch * 0.37);
+			float jump = hash(vec2(branch * 7.0 + floor(far / 38.0 + at.x / 70.0), tick));
+			float run = 0.0;
+			for (int i = 0; i < 2; i++) {
+				float go = TIME * (1.25 + 0.21 * branch) + float(i) * 0.5 + branch * 0.31;
+				float head = (fract(go) * 1.5 - 0.1) * 250.0 * (0.8 + 0.4 * hash(vec2(branch, floor(go))));
+				run += far > head ? smoothstep(16.0, 0.0, far - head) : exp((far - head) / 48.0);
+			}
+			k2 *= mix(1.0, 0.16 + 0.80 * jump * jump * jump + 1.9 * run, of_it.z);
+		}
 		vec3 cold = mat % 2 == 0 ? vec3(0.10, 0.09, 0.20) : vec3(0.07, 0.10, 0.22);       // gone out: a dark scar
 		albedo = mix(cold, mix(albedo, vec3(1.0), clamp(charge * 0.45, 0.0, 0.7)), clamp(lv * 1.6, 0.0, 1.0));
-		albedo = mix(albedo, vec3(1.0, 0.66, 0.12), of_it.z * step(0.02, lv));       // to shoot at: it burns gold
+		albedo = mix(albedo, vec3(1.0, 0.66, 0.12), texelFetch(skins, ivec2(off < 0.0 ? 4 : 5, skin), 0).w * step(0.02, lv));       // to shoot at: it burns gold
+		if (of_it.z > 0.0) albedo *= mix(1.0, clamp(0.20 + 0.85 * k2, 0.0, 1.0), of_it.z * step(0.02, lv));
 		emit *= k2;
 	}
 	if (energy >= 0) {

@@ -8,5 +8,6 @@
  "name": "vx_wk_cantor_fold_l",
  "w": 48,
  "h": 34,
- "depth": 11
+ "depth": 11,
+ "belly": true
 }

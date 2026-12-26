@@ -8,5 +8,6 @@
  "name": "vx_wk_nocturne_fold_l",
  "w": 44,
  "h": 34,
- "depth": 10
+ "depth": 10,
+ "belly": true
 }

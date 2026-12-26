@@ -8,5 +8,6 @@
  "name": "vx_wk_swift_fold_l",
  "w": 66,
  "h": 30,
- "depth": 12
+ "depth": 12,
+ "belly": true
 }

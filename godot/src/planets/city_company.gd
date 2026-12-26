@@ -55,7 +55,7 @@ func _worth(m: Dictionary, n: Dictionary) -> float:
 	return (m.p as Vector2).distance_to(n.p) * (1.0 if Neighbours.people(m.folk) == Neighbours.people(n.folk) else 0.4)
 
 func _open(p: Vector2, from: Vector2) -> bool:
-	return not s.blocked(p, 6.0) and absf(s.ground_lift(p) - s.ground_lift(from)) < 0.5
+	return not s.blocked(p, 6.0) and not (s.fun != null and s.fun.taken(p)) and absf(s.ground_lift(p) - s.ground_lift(from)) < 0.5
 
 ## A place in m's company for n (n becomes one of them), or INF.
 func _place_by(m: Dictionary, n: Dictionary) -> Vector2:

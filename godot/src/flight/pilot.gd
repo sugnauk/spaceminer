@@ -179,7 +179,7 @@ func take_hit(amt: float, from: Vector2, fac: String, crash := false, pierce := 
 	if not crash and g.get("abilities") != null and g.abilities.phased():
 		return false               # mid Vector Dash: shots pass through
 	if not crash:
-		amt *= evade()
+		amt *= evade() * g.sroll.eased()       # a big ship rolling spreads the hit
 		g.aboard.struck()
 	var s := st()
 	s.calm = 0.0
@@ -498,6 +498,12 @@ func drop_flares() -> bool:
 		if m_tgt[i] == -1 and rng.randf() < 0.75:
 			m_tgt[i] = -2
 	return true
+
+## A hard roll: missiles within r of you fly on past.
+func shake_off(r: float):
+	for i in range(m_pos.size()):
+		if m_tgt[i] == -1 and m_pos[i].distance_to(g.S.player) < r:
+			m_tgt[i] = -2
 
 ## Ships your weapons may engage: hostiles, or anything but your own when
 ## weapons are free.

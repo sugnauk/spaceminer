@@ -34,6 +34,7 @@ const Wildlife := preload("res://src/planets/wildlife.gd")
 const AdGiants := preload("res://src/art/ad_giants.gd")
 const Wonders := preload("res://src/art/wonders.gd")
 const SmallFinds := preload("res://src/art/small_finds.gd")
+const Spots := preload("res://src/arcade/spots.gd")
 const GiantHunt := preload("res://src/planets/giants/giant_hunt.gd")
 const HuntScenes := {"relay": preload("res://src/planets/giants/relay_hunt.gd"), "lake": preload("res://src/planets/giants/lake_hunt.gd"),
 	"walk": preload("res://src/planets/giants/hill_walk.gd")}      # a story's own (hunt.scene)
@@ -49,6 +50,7 @@ const SKY_SHADER := preload("res://shaders/surface_sky.gdshader")
 const CityShop := preload("res://src/planets/city_shop.gd")
 const CraftWin := preload("res://src/ui/win_crafting.gd")
 const CrowdTalk := preload("res://src/stations/crowd_talk.gd")
+const StreetDealer := preload("res://src/planets/street_dealer.gd")
 const CityCompany := preload("res://src/planets/city_company.gd")
 const Regulars := preload("res://src/stations/regulars.gd")
 const CityAdverts := preload("res://src/planets/city_adverts.gd")
@@ -130,10 +132,14 @@ var store = null                  # the walk-in flagship stores of an outpost (f
 var shopkeep                      # what the shopkeepers do (stations/shopkeep.gd)
 var keepers: Array = []           # v0.94 shopkeepers behind the city counters
 var street = null                 # a job in a city's streets: tail, chase, witness (street_jobs.gd)
+var pets = null                   # the animals people keep (town_pets.gd)
+var fun = null                    # music, cards, painters and a city's children (street_play.gd)
 var mingle = null                 # who stops to talk (city_company.gd)
 var regulars = null               # those who are always here and know you (stations/regulars.gd)
 var moves := RoomMoves.new()      # machines, stalls and dishes that move
+var dealer = null                 # who buys drugs in a back street (street_dealer.gd)
 var day = null                    # a city's hours: shops, shifts, who sleeps (city_day.gd)
+var outpost_day := false          # ... an outpost's (town_day.gd)
 var night := {}                   # missions play item 7: a night job's flares and sight (night_ops.gd)
 var ships: Array = []             # ... dropships coming down, sitting, lifting off (dropships.gd)
 var xfil := {}                    # ... the way out: their reaction force, your engines spooling
@@ -266,7 +272,7 @@ func setup(game, o := {}):
 		giant = HuntScenes.get(str(contract.hunt.get("scene", "")), GiantHunt).new(self, low)
 	if str(contract.get("type", "")) == "survey":
 		survey = Survey.new(self)
-	vox.view_tan = tan(deg_to_rad(VIEW_DEG))
+	vox.view_tan = tan(deg_to_rad(view_deg))
 	duel.setup()
 	if store != null:
 		store.setup()
@@ -292,6 +298,8 @@ func setup(game, o := {}):
 			terrain.lamps.append([l, 30.0, float(look.get("lamp_r", 110.0)), look.lamp, float(look.lamp_k)])
 		for l in look.get("fires", []):
 			terrain.lamps.append([l, 20.0, 230.0, Color(1.0, 0.42, 0.12), 1.8])
+		if str(map.kind) == "outpost" and contract.is_empty() and giant == null and street == null and bool(site.get("shops", false)) and g.get("routines") != null:
+			outpost_day = true
 	if contract.is_empty() and giant == null and street == null:
 		_small_finds()
 	floor_layer = terrain           # the parent's bake hook is ours now
@@ -304,6 +312,8 @@ func setup(game, o := {}):
 	shock_node.draw.connect(draw_shocks)
 	world.add_child(shock_node)
 	_weather_setup()
+	if outpost_day:
+		day = load("res://src/planets/town_day.gd").new(self)
 	_spawn_mech()
 	hud = Control.new()
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -313,9 +323,14 @@ func setup(game, o := {}):
 		talk = CrowdTalk.new(g, g.db.system_of(int(g.S.current)), func(p): return world.position + (p - Vector2(0, (ground_lift(p) + 34.0) * vox.view_tan)) * world.scale)
 		add_child(talk)
 	if street == null and contract.is_empty() and not npcs.is_empty() and str(site.get("faction", "")) != "vharr":
-		if day != null:
+		if day != null and not outpost_day:
 			_regulars()
 		mingle = CityCompany.new(self)
+		if contract.is_empty() and giant == null and (outpost_day or str(map.kind) == "city"):
+			pets = load("res://src/planets/town_pets.gd").new(self)
+			fun = load("res://src/planets/street_play.gd").new(self)
+	if StreetDealer.here(self):
+		dealer = StreetDealer.new(self)
 	add_child(hud)
 	suit = SuitHud.new(g)
 	hud.add_child(suit)
@@ -358,6 +373,14 @@ func _small_finds():
 	small = SmallFinds.seat(g, str(site.get("key", "")), map.lamps, free, str(site.get("faction", "")) == "vharr")
 	for a in small:
 		solids.append(SmallFinds.solid(a))
+	if Spots.AT.has(str(site.get("key", ""))):
+		games = Spots.new(g, str(site.key))
+		var by: Array = map.lamps.duplicate()
+		var r := RandomNumberGenerator.new()
+		r.seed = hash(games.place)
+		var c: Vector2 = by[r.randi() % by.size()]
+		by.sort_custom(func(a, b): return a.distance_squared_to(c) < b.distance_squared_to(c))
+		solids.append_array(games.seat(by, free))
 
 ## Your ship's ramp or stairs on the pad (art/gangway.gd): down while you are
 ## near, away as you walk off, and up before she lifts.
@@ -1404,6 +1427,7 @@ func site_lift(p: Vector2) -> float:
 ## A boss's ground gets darker as they do away with the light.
 var dusk_k := 1.0
 var small: Array = []            # small finds (art/small_finds.gd)
+var games: Spots                 # old machines and pool tables (arcade/spots.gd), or null
 func _dusk(dt: float):
 	var k: float = duel.b.dusk() if duel.b != null and (duel.box as Rect2).grow(T * 4.0).has_point(player.p) else 1.0
 	if absf(k - dusk_k) < 0.002:
@@ -1541,6 +1565,8 @@ func _process(dt: float):
 	moves.step_all(dt, player.p, npcs.filter(func(n): return not bool(n.get("moving", false)) and visible_at(n.p, 60.0)).map(func(n): return n.p), g.settings.get("motion", false), g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	if day != null and not calm:
 		day.step(dt)
+	if dealer != null and pfly == null:
+		dealer.step(dt)
 	if street != null and pfly == null:
 		street.step(dt)
 	if talk != null:
@@ -1549,6 +1575,10 @@ func _process(dt: float):
 		if regulars != null:
 			regulars.step(dt, player.p, hush)
 	fauna.step(dt)
+	if pets != null:
+		pets.step(dt)
+	if fun != null:
+		fun.step(dt)
 	if giant != null:
 		giant.step(dt)
 	if not calm:
@@ -1588,8 +1618,9 @@ func _process(dt: float):
 	# camera: low and fixed like the stations, clamped to the site; at the
 	# back the sky shows over the ridge
 	var vs := get_viewport_rect().size
-	var sy := cos(deg_to_rad(VIEW_DEG))
-	var vt := tan(deg_to_rad(VIEW_DEG))
+	view_deg = g.cams.foot(self, view_deg, dt)
+	var sy := cos(deg_to_rad(view_deg))
+	var vt := tan(deg_to_rad(view_deg))
 	var focus: Vector2 = player.p - Vector2(0, (GUN_H + ground_lift(player.p)) * vt) + (aim * 70.0 if player.aim else aim * 24.0)
 	if pfly != null:
 		focus = pfly.focus()
@@ -1686,7 +1717,7 @@ func step_npcs(dt: float):
 			if n.has("zone"):
 				var zr: Rect2 = n.zone
 				n.to = zr.position + Vector2(rng.randf() * zr.size.x, rng.randf() * zr.size.y)
-			if blocked(n.to, 6.0):
+			if blocked(n.to, 6.0) or fun != null and fun.taken(n.to):
 				n.to = n.p
 			n.wait = rng.randf_range(4.0, 9.0)
 		var d: Vector2 = n.to - n.p
@@ -2076,6 +2107,8 @@ func update_near():
 		return
 	if street != null and street.near():
 		return
+	if dealer != null and dealer.near():
+		return
 	if SiteTwist.near(self):
 		return            # a downed pilot (the distress twist)
 	if p.distance_to(ramp_p) < SHIP_R:
@@ -2094,6 +2127,11 @@ func update_near():
 	if str(objective.get("kind", "")) == "fetch" and not objective.taken and p.distance_to(objective.p) < 34.0:
 		near = {"kind": "sf_fetch", "at": objective.p}
 		prompt = g.controls.prompt("interact") + " Take %s" % str(contract.item.name)
+		return
+	if games != null and not games.near(p).is_empty():
+		var m: Dictionary = games.near(p)
+		near = {"kind": "machine", "m": m, "at": m.p}
+		prompt = g.controls.prompt("interact") + " Play %s" % g.arcade.title(m.kind)
 		return
 	for st in stands:
 		if p.distance_to(st.p + Vector2(0, 10)) < STAND_R:
@@ -2157,6 +2195,10 @@ func update_near():
 		near = g.crew.beside(self, npcs)
 		if near != null:
 			prompt = g.controls.prompt("interact") + " Talk to %s  ·  %s" % [str(near.c.name), str(near.what)]
+	var pet = pets.near() if pets != null and modal == null and pfly == null and (near == null or near.has("p") and str(near.kind) == "person") else null
+	if pet != null and (near == null or float(pet.d) < (near.p as Vector2).distance_to(p)):
+		near = pet
+		prompt = g.controls.prompt("interact") + " %s  ·  %s" % [str(pet.what), str(pet.name)]
 
 func interact():
 	if near == null:
@@ -2166,6 +2208,9 @@ func interact():
 	if str(near.kind).begins_with("mech_"):
 		mech.interact(near)
 		return
+	if near.has("pet"):
+		pets.pet(near.pet)
+		return
 	if str(near.kind) == "person":
 		CrewUI.talk_to(g, self, near)
 		return
@@ -2173,8 +2218,12 @@ func interact():
 	match str(near.kind):
 		"giant":
 			giant.use(near)
+		"machine":
+			games.open(self, near.m)
 		"street":
 			street.use(near)
+		"dealer":
+			dealer.use()
 		"sf_mech":
 			mech.board()
 		"sf_revive":
@@ -2433,6 +2482,8 @@ func draw_room(v):
 		if view_rect.grow_individual(AdGiants.REACH.x, 40.0, AdGiants.REACH.x, AdGiants.REACH.y).has_point(a.p):
 			AdGiants.draw(v, a, ground_lift(a.p), 0.0 if still else t)
 	SmallFinds.draw(v, small, view_rect, ground_lift)
+	if games != null:
+		games.draw(v, view_rect, ground_lift, 0.0 if still else t)
 	for a in map.get("wonders", []):
 		if Wonders.seen(a, view_rect):
 			Wonders.draw(v, a, ground_lift(a.p), 0.0 if still else t)
@@ -2499,8 +2550,14 @@ func draw_room(v):
 		Gen.towns().draw(self, v)
 	if day != null:
 		day.draw(v)
+	if dealer != null:
+		dealer.draw(v)
 	flora.draw(v)
 	fauna.draw(v)
+	if pets != null:
+		pets.draw(v)
+	if fun != null:
+		fun.draw(v)
 	if giant != null:
 		giant.draw(v)
 	if survey != null:
@@ -2570,7 +2627,7 @@ func draw_room(v):
 	var ls: Array = (map.lamps as Array).duplicate() if lmap == null else []
 	ls.sort_custom(func(a, b): return a.distance_to(player.p) < b.distance_to(player.p))
 	for i in range(mini(4, ls.size())):
-		v.add_light(ls[i], 30.0 + ground_lift(ls[i]), 110.0, look.lamp, float(look.lamp_k))
+		v.add_light(ls[i], 30.0 + ground_lift(ls[i]), 110.0, look.lamp, float(look.lamp_k) if not outpost_day else maxf(float(look.lamp_k), day.lamp_k() * (1.0 - day.sun)))
 	v.add_light(player.p, 30.0 + ground_lift(player.p), 100.0, Color(0.7, 0.85, 1.0), 0.3)
 	var nb := 0
 	for b in bullets:
@@ -2662,7 +2719,13 @@ func draw_shade():
 		Gen.towns().shade(self, shade)
 	if day != null:
 		day.shade(shade)
+	if dealer != null:
+		dealer.shade()
 	fauna.shade()
+	if pets != null:
+		pets.shade(func(p, r): _shadow(p, r))
+	if fun != null:
+		fun.shade(func(p, r): _shadow(p, r))
 	if giant != null:
 		giant.shade()
 	for o in ore_nodes:
@@ -2717,6 +2780,8 @@ func draw_fx():
 		fauna.hunt.bars(fx_node, vt)
 	if street != null:
 		street.fx()
+	if dealer != null:
+		dealer.fx()
 	if survey != null:
 		survey.draw_fx(fx_node, vt)
 	# the pad ring under your ship's ramp, so you can always find the way home

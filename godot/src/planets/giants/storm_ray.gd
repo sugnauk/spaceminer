@@ -25,6 +25,10 @@ extends RefCounted
 ## Openings: feed (it hangs low over a charged spire, jaws open: shoot it, or
 ## shoot the spire until that bursts under it), spent, crash.
 ##
+## Its cousins are files of their own on top of this one, for what they do
+## differently: stone_ray.gd. Which of them a hunt has is terms.form
+## (giants.gd FORMS).
+##
 ## ray_body.gd draws it. How it holds itself is a set of springs (SPRING) that
 ## the moves only ask for a pose (POSES), so its weight carries over.
 
@@ -52,7 +56,7 @@ const BEAT := [[0.0, 0.5, 1.0, 1.5], [0.0, 0.26, 1.0, 1.26, 1.9], [0.0, 0.75, 1.
 const CAGE_R := [330.0, 104.0]
 const CAGE_T := 2.7
 const BEAM_L := 560.0
-const OPENS := {"feed": 3.8, "spent": 2.4, "drained": 4.2, "crash": 5.0}
+const OPENS := {"feed": 3.8, "spent": 2.4, "drained": 4.2, "crash": 5.0, "stuck": 4.0}      # stuck: stone_ray.gd
 const SEQS := [
 	[
 		{"k": "sweep", "moves": ["pass", "clap"], "end": "feed"},
@@ -103,6 +107,10 @@ const SPRING := {"lift": [6.0, 0.50], "curl": [5.0, 0.42], "sweep": [5.0, 0.6], 
 const BLUE := Color(0.42, 0.86, 1.0)
 const HOT := Color(0.80, 0.95, 1.0)
 
+var form := "storm"                                  # ray_body.gd FORMS
+var orders: Array = SEQS
+var parts: Array = PARTS
+var bits := "vx_gb_ray_shard_%d"                     # what flies off it
 var h                                                # giant_hunt.gd
 var sc
 var rng: RandomNumberGenerator
@@ -199,7 +207,7 @@ func broken(k: String) -> bool:
 	return _dead(0) if k == "left" else _dead(1) if k == "right" else brain.gone(k) if brain.own.has(k) else float(part.get(k, 1.0)) <= 0.0
 
 func broken_parts() -> Array:
-	var out: Array = PARTS.map(func(x): return x[0]).filter(func(k): return broken(k))
+	var out: Array = parts.map(func(x): return x[0]).filter(func(k): return broken(k))
 	for s in range(2):
 		for v in range(3):
 			if float(veins[s][v]) <= 0.0:
@@ -207,7 +215,7 @@ func broken_parts() -> Array:
 	return out
 
 func pieces() -> Array:
-	return PARTS.map(func(x):
+	return parts.map(func(x):
 		var k := 0.0
 		match str(x[0]):
 			"left", "right":
@@ -540,7 +548,7 @@ func _next(_dt := 0.0):
 	if h.phase == "fight" and changed and frac() <= FLEE:
 		_run()
 		return
-	var m: String = brain.next(SEQS[phase_n()], p.distance_to(sc.player.p), rng)
+	var m: String = brain.next(orders[phase_n()], p.distance_to(sc.player.p), rng)
 	if m.begins_with("end:"):
 		_open_up(m.substr(4))
 		return
@@ -1293,7 +1301,7 @@ func _lie_dead():
 			if part.has(k):
 				part[k] = 0.0
 	else:
-		h.terms.broken = PARTS.map(func(x): return x[0]).filter(func(k): return killed_with.has(k) or part.has(k) and broken(k))
+		h.terms.broken = parts.map(func(x): return x[0]).filter(func(k): return killed_with.has(k) or (part.has(k) or form != "storm" and k == "back") and broken(k))
 		h.terms.lie = [p.x, p.y, yaw, turn_s]
 	hp = 0.0
 	shown = true
@@ -1463,7 +1471,7 @@ func _aim_points():
 		_spot(Body.at(o, Vector3(18, 21.0 * s, 9)), "back", 34.0)
 	_spot(Body.at(o, Vector3(-4, 0, 6)), "body", 34.0)
 	_spot(Body.at(o, Vector3(-40, 0, 4)), "body", 30.0)
-	for s in [-1.0, 1.0]:
+	for s in [-1.0, 1.0] if bool(Body.form(o).horn) else []:
 		var l := Body.horn_line(o, s)
 		_spot(l[5][0], "horns", 20.0)
 		if not broken("horns"):
@@ -1609,6 +1617,9 @@ func _cut(s: int, v: int):
 		var left: int = (veins[s] as Array).filter(func(x): return float(x) > 0.0).size()
 		sc.g.notify("One vein cut: no lightning hangs from there now. %d left on that wing" % left, Color("#ffcf4a"))
 
+func _broke(key: String) -> String:
+	return {"tail": "Its sting is off: its tail is short and slow now", "horns": "Its scoops are broken: it takes longer over every meal", "back": "The lights on its shoulders are out"}[key]
+
 func _break(key: String):
 	h.sound("giant_crack", 2.0)
 	h.sound("ray_hurt", 1.0)
@@ -1619,8 +1630,8 @@ func _break(key: String):
 		if x[1] == key:
 			var at: Vector3 = x[2]
 			for i in range(5):
-				sc.acts.bit("", Vector2(at.x, at.y), at.z, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0), rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.6, 1.2), "vx_gb_ray_shard_%d" % (i % 4))
-	sc.g.notify(str({"tail": "Its sting is off: its tail is short and slow now", "horns": "Its scoops are broken: it takes longer over every meal", "back": "The lights on its shoulders are out"}[key]), Color("#ffcf4a"))
+				sc.acts.bit("", Vector2(at.x, at.y), at.z, Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(50.0, 190.0), rng.randf_range(60.0, 220.0), 1.6, rng.randf_range(0.6, 1.2), bits % (i % 4))
+	sc.g.notify(_broke(key), Color("#ffcf4a"))
 	sc.g.giants.on_break(h.terms, key)
 
 func swing(r: float, arc: float, dmg: float) -> bool:
@@ -1697,7 +1708,7 @@ func _settle():
 	for k in q:
 		x[k] = float(q[k][0])
 	var tp := {}
-	o = {"p": Vector3(p.x, p.y, g + float(x.alt)), "yaw": yaw, "pitch": x.pitch, "roll": x.roll, "ground": h.top, "t": t, "beat": t * 3.1, "charge": x.charge,
+	o = {"form": form, "p": Vector3(p.x, p.y, g + float(x.alt)), "yaw": yaw, "pitch": x.pitch, "roll": x.roll, "ground": h.top, "t": t, "beat": t * 3.1, "charge": x.charge,
 		"open": x.open, "grip": x.grip, "shut": shut, "glow": glow, "flash": flash * 0.5, "order": _order(down),
 		"lost": {}, "tail": {"turn": x.tturn, "late": x.tlate, "lift": x.tlift, "wave": x.twave, "t": t, "to": 0.55 if broken("tail") else 1.0},
 		"veins": range(2).map(func(s): return range(3).map(func(v): return glow * (0.55 + 0.45 * clampf(float(veins[s][v]) / (top * VEIN), 0.0, 1.0)) * (1.0 if st not in ["spent", "drained"] else 0.72 + 0.28 * sin(t * 14.0)) if float(veins[s][v]) > 0.0 else 0.0)),
@@ -1708,8 +1719,13 @@ func _settle():
 			o.lost[k] = true
 	if down:
 		o.lie = h.top
+	_dress()
 	Body.settle(o)
 	o.line = Body.tail(o)
+
+## What a cousin of it changes in the pose.
+func _dress():
+	pass
 
 ## In the air it is over everything; down, everyone walks in front of it.
 func _order(down: bool) -> float:
@@ -1772,7 +1788,7 @@ func draw(v):
 	_draw_cage(v, sd)
 	if not shown or o.is_empty() or not sc.visible_at(p - Vector2(0, alt()), 460.0):
 		return
-	o.gild = brain.glows(["left", "right", "back", "horns"])
+	o.gild = brain.glows(["left", "right", "back", "horns", "tail"])
 	Body.draw(v, o)
 	if line.has("lanes") and float(line.v) > 0.0:
 		var d: Vector2 = line.d
