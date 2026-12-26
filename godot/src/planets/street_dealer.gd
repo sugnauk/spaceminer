@@ -139,7 +139,7 @@ func _caught():
 	var n := int(deal.n)
 	g.btrade.caught(si, str(deal.k), n)
 	g.notify("A guard saw it: %d %s taken and you are reported. %s is gone for a while." % [n, str(g.btrade.goods()[str(deal.k)].name), who()], Color("#ff6a55"))
-	g.audio.play("deny", Vector2.ZERO)
+	g.audio.play("alert", Vector2.ZERO)
 	deal = {}
 	p = Vector2.INF
 
