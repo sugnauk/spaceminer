@@ -12,6 +12,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `rcs` (steering jets: models, and `--mounts` finds their places on every hull; run after rebuilding one)
 - `ship_parts` (moving parts of ships: mining heads, missiles, the big pieces such as the digging wheel, drone launcher and crane, and the drills, claws, dishes and turrets cut out of finished hulls; run after rebuilding a hull)
 - `wings` (folding wings, cut off finished hulls at a hinge; run after `ship_parts` and `hull_fittings`, before `rcs`)
+- `undersides` + `belly_ships` (a row per ship: what is under it) + `belly_plan` (lays the row out) + `belly_kit` (doors, vents, lenses, pipes) (the bellies of all ships; run last)
 - `coats` (what ship paint covers on each hull, by maker: writes `coats.png`; run after adding a hull).
 - Voxel kits by place (new ones build on `finer`, the fine-voxel Model and helpers): `city` (big buildings)
 - `street` (city street props)
@@ -182,6 +183,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `plan_shot.gd` for the capitals' street plans from the air, headless, and what doesn't fit in them
 - `wonder_sheet.gd` for the great pieces of each place
 - `card_shot.gd` for Broadside: a match, its pages, its tables (in stations, bases, ships); `broadside_sim.gd` plays it against itself many times and prints the balance; `broadside_ships.gd` photographs every ship for its card, each from its own angle (`POSES`, `OWN`); `tools/broadside_places.py` paints the places behind them, `tools/broadside_pack.py` packs both for the game
+- `belly_sheet.gd` for the undersides of ships at any roll, `belly_gear.gd` to note where their landing legs come out
 - `paving_sheet.gd` for the ground of every capital side by side, in seconds
 - `harbour_shot.gd` for the ring of moored ships and the collection page, `museum_shot.gd` for the museum at your base (look, how full, a panel open), `base_space_shot.gd` for your base from space
 - `sky_shot.gd` for the sky of any system, its eclipses, flares and auroras

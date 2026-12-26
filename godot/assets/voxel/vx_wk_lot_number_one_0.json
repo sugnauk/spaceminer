@@ -8,5 +8,6 @@
  "name": "vx_wk_lot_number_one_0",
  "w": 80,
  "h": 18,
- "depth": 11
+ "depth": 11,
+ "belly": true
 }
