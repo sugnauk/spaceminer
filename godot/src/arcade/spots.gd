@@ -1,0 +1,112 @@
+extends RefCounted
+## Where the old machines and the pool tables stand: a few places in a few
+## stations and cities (AT), one or two each, so that coming across one is a
+## find. They are put down once everything else is, off to one side: a machine
+## with its back to a wall, a pool table where there is room to walk round it.
+##
+## Used by station_deck.gd and planets/surface.gd: seat(), draw(), near(), use().
+
+const Folk := preload("res://src/onfoot/folk.gd")
+const T := 24.0
+## [kind, where]: just there, in tiles from the corner of the station's bar.
+const AT := {
+	"concord_prime": ["swarm", "pool"], "kepler": ["swarm"], "crossroads": [["swarm", Vector2(8.5, 5.5)], "pool"], "free_port": ["pool"], "anvil": ["swarm"],
+	"city_gibbet": ["swarm", "pool"], "city_terra": ["swarm"], "city_mercato": ["pool"], "city_keelhaven": ["swarm"], "city_waymark": ["pool"]}
+const APART := 14.0              # tiles from one to the next, at least
+const SOLID := {"pool": Vector2(56, 30), "": Vector2(17, 14)}
+const GLOW := {"swarm": Color(0.62, 0.45, 1.0)}
+
+var g
+var place := ""
+var list: Array = []             # {kind, p, folk: [{who, p, face}]}
+var t0 := 0.0
+
+func _init(game, place_: String):
+	g = game
+	place = place_
+
+## near: points people pass (lamps), the ones it is most at home by first.
+## free: func(p, r) -> bool, nothing stands within r of p. Always the same
+## spots in the same place. Returns what now stands in the way (Rect2s).
+func seat(near: Array, free: Callable, bar := Vector2.ZERO) -> Array:
+	var solids: Array = []
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([place, "arcade"])
+	for e in AT.get(place, []):
+		var k: String = e[0] if e is Array else e
+		for i in range(4000):
+			if near.is_empty():
+				return solids
+			var reach := 1 + i * near.size() / 1600                # from the first of them outwards
+			var p: Vector2 = near[r.randi() % clampi(reach, 1, near.size())] + Vector2(r.randi_range(-8, 8), r.randi_range(-8, 8)) * T
+			if e is Array:
+				p = bar + e[1] * T
+			elif k == "pool":                # the nearest room for it to where people sit
+				p = _nearest(near[0], free)
+				if p == Vector2.INF:
+					break
+			if not e is Array:
+				p = (p / T).floor() * T + Vector2(0.5, 0.5) * T
+				if list.any(func(q): return p.distance_to(q.p) < APART * T) or not _fits(k, p, free, i):
+					continue
+			var a := {"kind": k, "p": p, "folk": []}
+			if k == "pool":
+				for s in [-1.0, 1.0]:
+					var q := p + Vector2(41.0 * s, 4.0 if s < 0.0 else -7.0)
+					a.folk.append({"who": Folk.make(["dockhand", "jacket", "pilot", "engineer"][r.randi() % 4], r.randi() % 997), "p": q, "face": (p - q).angle()})
+					solids.append(Rect2(q - Vector2(5, 4), Vector2(10, 8)))
+				a.cues = p + Vector2(-50.0, -20.0)
+				solids.append(Rect2(a.cues - Vector2(9, 5), Vector2(18, 10)))
+			var s: Vector2 = SOLID.get(k, SOLID[""])
+			solids.append(Rect2(p - s * 0.5, s))
+			list.append(a)
+			break
+	return solids
+
+func _nearest(c: Vector2, free: Callable) -> Vector2:
+	var best := Vector2.INF
+	for y in range(-30, 31):
+		for x in range(-30, 31):
+			var p := ((c / T).floor() + Vector2(x + 0.5, y + 0.5)) * T
+			if p.distance_to(c) < best.distance_to(c) and _fits("pool", p, free, 0) and not list.any(func(q): return p.distance_to(q.p) < APART * T):
+				best = p
+	return best
+
+func _fits(k: String, p: Vector2, free: Callable, i: int) -> bool:
+	if k == "pool":
+		for x in range(-3, 4):
+			for y in range(-2, 6):               # nothing tall before it either
+				if not free.call(p + Vector2(x * 22.0, y * 20.0), 11.0):
+					return false
+		return true
+	if not (free.call(p, 11.0) and free.call(p + Vector2(-16, 0), 6.0) and free.call(p + Vector2(16, 0), 6.0)):
+		return false
+	if i < 3400 and [Vector2(-10, -28), Vector2(10, -28), Vector2(-6, -46), Vector2(6, -46)].any(func(o): return free.call(p + o, 5.0)):
+		return false                 # a wall at its back, all the way across, and no mere bench
+	return [1.2, 2.2, 3.2].all(func(y): return free.call(p + Vector2(0, y * T), 10.0))
+
+func draw(v, view: Rect2, lift: Callable, t: float):
+	for a in list:
+		if not view.grow(90.0).has_point(a.p):
+			continue
+		var z: float = lift.call(a.p)
+		if a.kind != "pool":
+			v.put("vx_ar_" + a.kind, a.p, 0.0, 1.0, Color(0, 0, 0, 1), z, a.p.y)
+			v.add_light(a.p + Vector2(0, 16), z + 26.0, 80.0, GLOW[a.kind], 0.55 + 0.08 * sin(t * 7.0) * sin(t * 2.3))
+			continue
+		v.put("vx_ar_pool", a.p, 0.0, 1.0, Color(0, 0, 0, 1), z, a.p.y)
+		v.put("vx_ar_cues", a.cues, 0.0, 1.0, Color(0, 0, 0, 1), z, a.cues.y)
+		v.add_light(a.p + Vector2(0, 4), z + 70.0, 110.0, Color(1.0, 0.82, 0.52), 0.8)
+		for i in range(a.folk.size()):
+			var o: Dictionary = a.folk[i]
+			Folk.draw(v, o.who, o.p, o.face, z, o.p.y, 0.0, false, Folk.doing(o.who, "watch" if Folk.dice(o.who, int(t / 9.0)) < 0.6 else "talk", t), "", Folk.toward(o.p, o.face, a.p if int(t / 6.0 + i) % 2 == 0 else a.folk[1 - i].p))
+
+## The machine you stand before, or {}.
+func near(p: Vector2) -> Dictionary:
+	for a in list:
+		if g.arcade.GAMES.has(a.kind) and p.distance_to(a.p + Vector2(0, 18)) < 24.0:
+			return a
+	return {}
+
+func open(room, a: Dictionary):
+	room.open_modal(g.arcade.Machine.new(g, a.kind, place))
