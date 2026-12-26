@@ -142,6 +142,20 @@ const REAL := {
 	"ward_click": ["ward_click", 2, -2.5], "ward_heave": ["ward_heave", 0, -2.5], "ward_swing": ["ward_swing", 2, -1.0], "ward_slam": ["ward_slam", 2, 0.5], "ward_hum": ["ward_hum", 0, -1.0], "ward_beat": ["ward_beat", 0, 3.0],
 	"ward_rattle": ["ward_rattle", 0, -2.0], "ward_bite": ["ward_bite", 0, -0.5], "ward_fill": ["ward_fill", 0, 0.0], "ward_spit": ["ward_spit", 2, -3.5], "ward_splat": ["ward_splat", 2, -4.5], "ward_hatch": ["ward_hatch", 2, -1.0],
 	"ward_scream": ["ward_scream", 0, -4.0], "ward_breath": ["ward_breath", 0, -1.5], "ward_gag": ["ward_gag", 0, -2.5], "ward_step": ["ward_step", 2, -5.5],
+	# menus, loot, doors, mining, on foot, creatures (tools/sound_rest.py)
+	"tick": ["tick", 3, -4.0], "ui_open": ["ui_open", 0, -2.5], "ui_close": ["ui_close", 0, -2.0], "panel": ["panel", 2, -2.5], "place": ["place", 2, -6.0], "notify": ["notify", 0, -2.5],
+	"alert": ["alert", 0, -2.5], "purchase": ["purchase", 0, -3.0], "contract": ["contract", 0, -1.0], "swoop": ["swoop", 0, 0.5], "collect": ["collect", 3, -1.5], "equip": ["equip", 2, -3.0],
+	"deliver": ["deliver", 0, -2.0], "upgrade": ["upgrade", 0, -1.5], "build": ["build", 0, -6.5], "research": ["research", 0, -3.0], "discover": ["discover", 0, -1.0], "discover_big": ["discover_big", 0, -2.0],
+	"clear": ["clear", 0, -1.5], "achievement": ["achievement", 0, -2.5], "skin": ["skin", 0, -4.0], "clamp": ["clamp", 2, -5.5], "launch": ["launch", 0, 0.0], "hangar_door": ["hangar_door", 0, -5.0],
+	"hangar_seal": ["hangar_seal", 0, -4.5], "hangar_klaxon": ["hangar_klaxon", 0, -1.0], "hull_alarm": ["hull_alarm", 0, -1.5], "rock_alarm": ["rock_alarm", 0, -2.0], "overheat": ["overheat", 0, -1.0], "radio_crackle": ["radio_crackle", 0, 0.5],
+	"light_on": ["light_on", 0, -0.5], "warp": ["warp", 0, -1.5], "pulse": ["pulse", 3, -0.5], "explode": ["explode", 2, -3.0], "break": ["break", 3, -3.5], "break_big": ["break_big", 2, -1.5],
+	"fracture": ["fracture", 0, 0.5], "rock_creak": ["rock_creak", 2, -1.0], "rock_clean": ["rock_clean", 0, -0.5], "crunch": ["crunch", 3, -3.5], "wash_tick": ["wash_tick", 3, -2.0], "wash_clunk": ["wash_clunk", 2, -3.5],
+	"wash_done": ["wash_done", 0, -1.0], "foot_hit": ["foot_hit", 3, -4.5], "foot_squelch": ["foot_squelch", 3, -5.0], "foot_kill": ["foot_kill", 3, -4.5], "foot_ward": ["foot_ward", 3, -5.0], "foot_hurt": ["foot_hurt", 3, -2.5],
+	"foot_wall": ["foot_wall", 3, -6.5], "foot_ricochet": ["foot_ricochet", 3, -4.0], "foot_whizz": ["foot_whizz", 3, -4.5], "foot_roll": ["foot_roll", 2, -5.5], "foot_land": ["foot_land", 2, -2.0], "dry": ["dry", 2, -6.0],
+	"slam": ["slam", 2, -2.5], "claw_swipe": ["claw_swipe", 3, -3.5], "or_hum": ["or_hum", 0, 2.0], "or_bell": ["or_bell", 0, 0.0], "or_crack": ["or_crack", 0, -3.0], "or_ring": ["or_ring", 0, -0.5],
+	"beast_growl": ["beast_growl", 2, -1.5], "beast_roar": ["beast_roar", 2, -2.5], "beast_bite": ["beast_bite", 2, -4.0], "beast_hurt": ["beast_hurt", 2, -2.5], "brood_spine": ["brood_spine", 3, -5.0], "brood_hiss": ["brood_hiss", 2, -3.0],
+	"brood_fill": ["brood_fill", 0, -2.5], "brood_spit": ["brood_spit", 2, -4.0], "acid_splash": ["acid_splash", 2, -3.5], "brood_call": ["brood_call", 0, -2.0], "nest_beat": ["nest_beat", 0, 0.0], "nest_door": ["nest_door", 0, -3.5],
+	"burrow": ["burrow", 0, -3.0], "wing": ["wing", 2, -4.0],
 	"foe_light": ["foe_light", 2, -2.0], "foe_smg": ["foe_smg", 2, -3.0], "foe_rifle": ["foe_rifle", 2, 0.0], "foe_shotgun": ["foe_shotgun", 2, 2.0], "foe_dmr": ["foe_dmr", 2, 3.0],
 	"part_gear_heavy": ["part_gear_heavy", 0, -9.0], "part_gear_sharp": ["part_gear_sharp", 0, -9.0], "part_gear_soft": ["part_gear_soft", 0, -8.0],
 	"part_ramp_heavy": ["part_ramp_heavy", 0, -9.0], "part_ramp_sharp": ["part_ramp_sharp", 0, -9.0], "part_ramp_soft": ["part_ramp_soft", 0, -8.0],
@@ -247,26 +261,10 @@ func _ready():
 			var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, bus)
 			AudioServer.set_bus_send(i, "Master")
-	var names := ["pulse", "launch", "explode", "break", "break_big", "collect", "deliver", "upgrade", "equip", "build",
-		"research", "discover", "discover_big", "clear", "contract", "achievement", "tick", "warp", "overheat", "clamp", "crunch",
-		"ui_open", "ui_close", "notify", "alert", "swoop", "laser_spool", "fracture", "rock_creak", "rock_alarm", "rock_clean", "purchase", "panel", "place",
-		"hangar_klaxon", "hangar_door", "hangar_seal",
+	var names := [
+		"laser_spool",
 		# searching a crate, and a note per tier (ui/loot_reveal.gd)
 		"loot_search", "loot_0", "loot_1", "loot_2", "loot_3",
-		# the Oruun: a hum, a glass bell, one cracking, a chime come true (careers/oruun_jobs.gd)
-		"or_hum", "or_bell", "or_crack", "or_ring",
-		# on-foot fights (onfoot/gun_feel.gd)
-		"foot_hit", "foot_squelch", "foot_kill", "foot_ward", "foot_hurt",
-		"foot_wall", "foot_ricochet", "foot_whizz", "foot_roll", "foot_land", "dry",
-		# space combat overhaul: ship guns and hit feedback (dogfight.gd)
-		"hull_alarm",
-		# big entrances (entrances.gd)
-		"radio_crackle",
-		# hunting (hunting.gd)
-		"beast_growl", "beast_roar", "beast_bite", "beast_hurt", "skin",
-		# the Vharr's soldiers and the animals (onfoot/brood.gd, planets/beasts.gd)
-		"light_on", "wash_tick", "wash_clunk", "wash_done",
-		"brood_spine", "brood_hiss", "brood_fill", "brood_spit", "acid_splash", "brood_call", "nest_beat", "nest_door", "claw_swipe", "slam", "burrow", "wing",
 		# the giant beasts (planets/giants/)
 		"giant_far", "giant_roar", "giant_growl", "giant_hurt", "giant_death", "giant_rumble", "giant_burst", "giant_sand", "giant_bite",
 		"giant_spit", "giant_stone", "giant_inhale", "giant_gulp", "giant_slam", "giant_crack", "giant_tell", "giant_tired", "giant_lash", "giant_wave",
@@ -294,11 +292,10 @@ func _ready():
 		add_child(p)
 		pool_ui.append(p)
 	for n in ["laser_loop", "machine_loop", "wash_loop"]:
-		var path = "res://assets/sfx/" + n + ".wav"
+		var path = "res://assets/sfx/real/" + n + ".ogg"
 		if ResourceLoader.exists(path):
-			var s: AudioStreamWAV = load(path)
-			s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			s.loop_end = s.get_length() * s.mix_rate if s.mix_rate > 0 else 22050
+			var s: AudioStreamOggVorbis = load(path)
+			s.loop = true
 			var p := AudioStreamPlayer.new()
 			p.stream = s
 			p.bus = "Ambience" if n == "machine_loop" else "SFX"
