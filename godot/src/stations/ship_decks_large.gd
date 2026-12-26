@@ -93,7 +93,7 @@ const PLANS := {
 	"tender": {
 		"size": [15, 31], "own": true,
 		"rooms": [["nose", 2, 3], ["bridge", 3, 3], ["hab", 7, 0], ["crew", 5, 0], ["workdeck", 7, 0], ["cargo", 7, 0]],
-		"doors": {5: 11, 12: 7, 17: 7, 24: 7}, "parts": [],
+		"doors": {5: 10, 12: 7, 17: 7, 24: 7}, "parts": [],
 		"fit": [
 			["fridge", 14.4, 5.4], ["galley", 9.6, 5.4],
 			["bunk", 0.8, 13.7, "cot_a"], ["bunk", 2.3, 13.7, "cot_b"], ["bunk", 12.7, 13.7, "cot_b"], ["bunk", 14.2, 13.7, "cot_a"],

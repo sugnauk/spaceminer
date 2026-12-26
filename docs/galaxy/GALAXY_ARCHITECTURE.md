@@ -9,7 +9,7 @@ Audited against `main` at v0.92.0 (December 2026). File paths are relative to
 
 ## 1. Assessment of the existing game
 
-Galaxy at Large is already a large, working career game in Godot 4.8
+Interstellar Contractor is already a large, working career game in Godot 4.8
 (GDScript), about 300 modules, with a headless test suite of roughly 4,200
 checks that CI runs on every PR, and Windows, Linux and Web exports. The
 architecture is sound for this redesign:

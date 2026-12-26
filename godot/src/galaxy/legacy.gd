@@ -142,6 +142,14 @@ const TALK := {
 }
 ## Story decisions, by their saved flag (tools/content_story.py).
 const STORY_TALK := {
+	"works_public": [["The old yard at the Works mends anybody now.", "Got my tug done there. They even swept the hold."]],
+	"works_private": [["Somebody has the old yard running again.", "For their own ships. I knocked. Nobody came."]],
+	"trade_public": [["The Trade House is weighing ore again. Anybody's.", "Mine came out four kilos heavier than I thought. She paid for the four kilos."]],
+	"gate_public": [["There's a light on in the Narrows. First time in thirty years.", "I followed it in with half a hull. She sewed up me and then the hull."]],
+	"run_public": [["I counted them in. Eight ships, one line, not a gap in it.", "My mother used to set the clock by that. Now I can."]],
+	"run_private": [["A whole freight line, and it all goes to one door.", "Must be some door."]],
+	"gate_private": [["There's a light on in the Narrows, but it isn't for us.", "One pilot's. When they're in trouble it goes out to them, they say."]],
+	"trade_private": [["Boats with a blue stripe, going by all day. Full ones.", "All for one pilot's base. I counted eleven."]],
 	"air_logged": [["Customs says a freelancer handed them the dead ship's log.", "Handed it over? Just like that?"]],
 	"air_clans": [["The dead ship's log went to the Clans, not to customs.", "Good. Now somebody will read it."]],
 	"roake_jailed": [["Sela Roake's in a cell. That pilot called it in.", "She had it coming. Maybe."]],
@@ -618,7 +626,16 @@ func friend(f: String) -> bool:
 	var v: float = g.factions.standing(f)
 	return WINGS.has(f) and v >= FRIEND and (int(st().helped.get(f, 0)) >= HELPED or v >= OLD_FRIEND)
 
+## Who comes, and whose boats they are: a faction's, or the Gatehouse's (old_line.gd).
+func wing_def(f: String) -> Dictionary:
+	return {"who": str(g.line.STATIONS.gate.runs), "wing": "THE GATEHOUSE", "model": str(g.line.BOATS[0])} if f == "line" else WINGS[f]
+
+func wing_col(f: String) -> Color:
+	return g.yards.COL if f == "line" else g.factions.color(f)
+
 func wing_size(f: String) -> int:
+	if f == "line":
+		return g.line.boats()
 	return 3 if g.factions.standing(f) >= TRUSTED else 2
 
 func in_reach(f: String, si: int) -> bool:
@@ -697,11 +714,13 @@ func _rescue():
 			continue
 		if best == "" or g.factions.standing(f) > g.factions.standing(best):
 			best = f
+	if best == "" and g.line.boats_ready():
+		best = "line"
 	if best != "":
 		send_wing(best, foes[0].p)
 
 func send_wing(f: String, foe: Vector2):
-	var d: Dictionary = WINGS[f]
+	var d := wing_def(f)
 	var me: Vector2 = g.S.player
 	var back := (me - foe).normalized() if me.distance_to(foe) > 1.0 else Vector2.LEFT
 	for k in range(wing_size(f)):
@@ -710,16 +729,16 @@ func send_wing(f: String, foe: Vector2):
 		s.ally_job = AID_ID
 		s.scripted = true
 		s.from = "ally"
-		s.model = str(d.model)
+		s.model = str(g.line.BOATS[k]) if f == "line" else str(d.model)
 		s.a = (foe - p).angle()
 		_jump_ring(p)
 	st().aid[f] = now()
 	st().saved = int(st().saved) + 1
 	aid_t = 0.0
-	g.comms.say(str(d.who), str(d.wing), "Hold on, we're coming in beside you. " + _because(f), g.factions.color(f), false, true)
+	g.comms.say(str(d.who), str(d.wing), "Hold on, we're coming in beside you. " + ("The white one mends. Keep close to it." if f == "line" else _because(f)), wing_col(f), false, true)
 	if not g.smoke:
 		g.audio.play("warp", me, -4.0)
-		g.notify("%s sent %d ships to help you" % [str(g.factions.def(f).short), wing_size(f)], Color("#8fe07a"))
+		g.notify("%s sent %d ships to help you" % ["The Gatehouse" if f == "line" else str(g.factions.def(f).short), wing_size(f)], Color("#8fe07a"))
 
 func _jump_ring(p: Vector2):
 	if not g.smoke:
@@ -730,15 +749,18 @@ func _wing_home(dt: float):
 	var ws := wing()
 	if ws.is_empty():
 		return
+	if ws.any(func(s): return str(s.model) == str(g.line.BOATS[0])):
+		g.line.tend(dt)
 	aid_t = aid_t + dt if attackers().is_empty() else 0.0
 	if aid_t < 10.0:
 		return
 	for s in ws:
 		_jump_ring(s.p)
 		g.world().warships.erase(s)
-	for f in WINGS:
-		if str(ws[0].model) == str(WINGS[f].model):
-			g.comms.say(str(WINGS[f].who), str(WINGS[f].wing), "That's the last of them. Get that hull seen to.", g.factions.color(f))
+	for f in WINGS.keys() + ["line"]:
+		var d := wing_def(f)
+		if ws.any(func(s): return str(s.model) == str(d.model)) or (f == "line" and str(ws[0].model) in g.line.BOATS):
+			g.comms.say(str(d.who), str(d.wing), "That's the last of them. Get that hull seen to.", wing_col(f))
 
 ## Your side is losing a fleet battle: a friendly third fleet takes its part.
 func _relief(e: Dictionary):

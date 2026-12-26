@@ -13,7 +13,8 @@ extends RefCounted
 ##   own place (dead_plans.gd). The seed picks one.
 ## - facility: a corporate floor round a big atrium. An angled loop corridor
 ##   runs round the atrium, offices of all sizes line the outside of it, the
-##   corner suites open only through their neighbours.
+##   corner suites open only through their neighbours. Three in four are one
+##   of three drawn by hand instead (work_plans.gd).
 ## - bunker: trench lines across the ground, zigzagging with traverses,
 ##   blockhouses on them, dugouts behind them, zigzag communication trenches
 ##   between, the command bunker past the last line. Dug, not built: the
@@ -21,7 +22,8 @@ extends RefCounted
 ##   bank round their floor, the rims are roughened; only the entry and the
 ##   command bunker are clean concrete.
 ## - outpost: open yards with uneven edges and prefab huts standing in and
-##   round them, each with one door onto the yard, a landing pad below.
+##   round them, each with one door onto the yard, a landing pad below. Most
+##   are one of three drawn by hand instead (work_plans.gd).
 ##
 ## Every room still has a rect (r), all of it floor, that the furnishing,
 ## guards and objectives use; the floor round it can be any shape. Rooms join
@@ -29,6 +31,7 @@ extends RefCounted
 ## is the room furthest from it along the links.
 
 const DeadPlans := preload("res://src/stations/dead_plans.gd")
+const WorkPlans := preload("res://src/stations/work_plans.gd")
 
 ## Base site size (tiles) by tier: Easy, Hard, then Veteran and Elite.
 const SIZES := [Vector2i(63, 45), Vector2i(84, 45), Vector2i(84, 60)]
@@ -83,9 +86,10 @@ static func size_of(tier: int, rng: RandomNumberGenerator) -> Vector2i:
 ## breaches: [Vector2] (where a deserted station is open to space, tile
 ## units)}. arena: the size of the last room, for a boss who needs one.
 static func plan(theme: String, tier: int, rng: RandomNumberGenerator, arena := Vector2i.ZERO) -> Dictionary:
-	if theme == "derelict":
-		# the deserted stations are drawn by hand (dead_plans.gd)
-		var art := DeadPlans.make(DeadPlans.pick(rng), tier)
+	var place := DeadPlans.pick(rng) if theme == "derelict" else WorkPlans.pick(theme, tier, rng)
+	if place != "":
+		# drawn by hand (dead_plans.gd, work_plans.gd)
+		var art := DeadPlans.make(place, tier) if theme == "derelict" else WorkPlans.make(place, theme, tier)
 		if arena != Vector2i.ZERO:
 			_annex(art, arena)
 			art = art.art.annexed(art, Vector2i(0, arena.y + 5))

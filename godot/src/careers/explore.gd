@@ -98,8 +98,6 @@ func chart(si: int) -> bool:
 	st().charted[str(si)] = float(g.S.play_time)
 	st().data = float(st().data) + CHART_VALUE * (1.0 + 0.1 * float(g.galaxy.sys(si).get("rank", 0))) * g.pay.found_mult()
 	g.notify("Charted %s: exploration data logged" % str(g.galaxy.sys(si).name), Color("#7fd3ff"))
-	if g.goals:
-		g.goals.add_xp(250.0)
 	g.bus.emit_event("scanned", {"by": "you", "wi": g.universe.station_planet(si), "charted": si})
 	return true
 
@@ -252,12 +250,16 @@ func ping_range() -> float:
 func ping() -> int:
 	if ping_cd > 0.0:
 		return -1
+	if not g.first_ship.has("scan"):
+		g.notify("No scanner on her yet: it comes with your first job", Color("#ffcf4a"))
+		return -1
 	if g.get("travel_events") != null and g.travel_events.scan_blocked():
 		g.notify("Scanner ping blocked: meteor storm static", Color("#ffb347"))
 		return -1
 	ping_cd = PING_COOL
 	ping_fx = 1.0
 	ping_at = g.S.player
+	g.guided.on_ping()
 	st().pings = int(st().pings) + 1
 	var wi := int(g.S.current)
 	var me: Vector2 = g.S.player

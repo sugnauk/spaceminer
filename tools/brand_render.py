@@ -3,12 +3,9 @@
 
 This is the Blender half of the brand pipeline: the helpers that load the real
 .vox models (art/voxel/source) as bevelled voxel meshes, light them and render
-HD layers with Cycles into art/brand/renders/, and the app icon scene. The
-loading screens and the title are in tools/brand_scenes.py, and tools/brand.py
-puts the layers together. Needs `pip install bpy scipy`.
-
-    python3 tools/brand_render.py               # the icon, full size
-    python3 tools/brand_render.py --quick       # small and fast
+HD layers with Cycles into art/brand/renders/. The logo and icon are in
+tools/brand_logo.py, the loading screens in tools/brand_scenes.py, and
+tools/brand.py puts the layers together. Needs `pip install bpy scipy`.
 """
 import json
 import math
@@ -363,22 +360,6 @@ def render(name, meta=None, glow=2.0):
 # ----------------------------------------------------------------- scenes
 
 
-def scene_icon():
-    """The app icon: the Kestrel from above, nose down, lit cool blue and
-    violet from the sides."""
-    reset((1024, 1024), 96)
-    w = bpy.context.scene.world.node_tree.nodes["Background"]
-    w.inputs[0].default_value = (0.1, 0.1, 0.2, 1)
-    w.inputs[1].default_value = 1.0
-    s = load("vx_ship_kestrel", rot=(0, 34, -90), scale=0.8)
-    light_area((-40, -60, 60), (0, 0, 0), 40, 2.6e5, (1, 0.97, 0.93))
-    light_area((60, 30, 30), (0, 0, 0), 40, 3e5, (0.2, 0.6, 1))
-    light_area((-60, 40, 0), (0, 0, 0), 40, 2.4e5, (0.8, 0.25, 1))
-    engines(s, "vx_ship_kestrel", 40, 1.2, (0.08, 0.5, 1), 2.6)
-    camera((0, -150, 6), (0, 0, -2), lens=71)
-    render("icon", glow=0.5)
-
-
 def word_grid(main_height_vox, depth):
     """Rasterise the two-line title (tools/brand.py title_mask: heavy italic
     main word, tracked line beneath) into a voxel slab. Returns
@@ -398,7 +379,3 @@ def word_grid(main_height_vox, depth):
     flip = lambda m: m[::-1, :].T
     main, sub = flip(main), flip(sub)
     return main, sub, np.zeros(main.shape + (depth,), np.uint8)
-
-
-if __name__ == "__main__":
-    scene_icon()

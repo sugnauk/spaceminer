@@ -31,7 +31,7 @@ const AREAS := [
 	{"name": "Cargo ships", "sign": "cargo_ships", "sub": "Big holds", "col": "#7fc268", "floor": "steel", "band": 0, "show": "atlas", "big": ["vx_gh_net", "vx_gh_lift", "vx_gh_net"],
 		"rows": [["stevedore", "dray"], ["teamster", "capstan"], ["packhorse", "bullock", "mule", "drover"]], "kit": ["vx_int_crates", "vx_int_clut_crates", "vx_int_cargo_box"]},
 	{"name": "Explorer ships", "sign": "explorer_ships", "sub": "Long range", "col": "#7fe6ff", "floor": "steel", "band": 1, "show": "helix", "big": ["vx_gh_probe", "vx_fs_engine", "vx_gh_swatch"],
-		"rows": [["sojourn", "albatross", "condor"], ["nomad", "eclipse", "seeker", "blackcap"], ["heron", "petrel", "aurelia"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
+		"rows": [["sojourn", "albatross", "condor"], ["nomad", "eclipse", "seeker", "blackcap"], ["cruiser", "heron", "petrel", "aurelia"]], "kit": ["vx_decor_palm", "vx_decor_tree_small", "vx_int_planter_big"]},
 	{"name": "Specialist ships", "sign": "specialist_ships", "sub": "Salvage, rescue and quiet work", "col": "#2fc3ae", "floor": "works", "band": 1, "show": "tidewright", "big": ["vx_gh_pod", "vx_fs_welder", "vx_gh_swatch"],
 		"rows": [["dredger", "trawler"], ["scrapjaw", "ghostrunner", "turbot", "scythe"], ["lifeline", "kingfisher", "chamberlain"], ["barnacle", "limpet", "cuttle"]], "kit": ["vx_int_clut_junk", "vx_int_clut_canisters", "vx_int_planter_big"]},
 	{"name": "Fighters", "sign": "fighters", "sub": "Small and fast", "col": "#a67cff", "floor": "ops", "band": 1, "show": "umbra", "big": ["vx_gh_wing", "vx_gh_cannon", "vx_gh_swatch"],
@@ -149,7 +149,7 @@ func place():
 		rows.append(l)
 	var outside: Array = []
 	for i in range(g.db.data.HULLS.size()):
-		if g.laurels.earned_only(i) or not vox.has_sprite(hull_model(i)):
+		if g.laurels.earned_only(i) or not g.purchases.listed(i) or not vox.has_sprite(hull_model(i)):
 			continue
 		var a := area_of(i)
 		if a < 0:
@@ -983,7 +983,9 @@ func step_ship(dt: float):
 			fit_out()
 	var way = open_d.ship.way
 	if way != null and ready_step >= 3:
-		way.step(dt, [player.p], [player.p], true, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		way.step(dt, [player.p], [player.p], true, g.smoke, g.audio.ship.ramp.bind(str(way.ship.maker)), func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
+		open_d.ship.moves.still = bool(g.settings.get("motion", false))
+		open_d.ship.moves.step(dt, [player.p], false, g.smoke, func(snd, db): g.audio.play(snd, Vector2.ZERO, db))
 	cut.step(dt, ready_step >= 3 and ((at_it and is_same(best, open_d)) or (way != null and way.busy())))
 	if deck_bake != null:
 		deck_bake.visible = cut.k > 0.0 and ready_step >= 3

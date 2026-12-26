@@ -39,8 +39,8 @@ const WEIGHT := [50.0, 28.0, 15.0, 5.5, 1.5]     # how often a card of each turn
 ## them. Card backs (tools/broadside_cards.py draws them in this order), and
 ## tables: [name, ships, the bed, its line, the lamp].
 const BACKS := [["House back", 0], ["Prospector", 10], ["Raider", 25], ["Admiral", 50], ["Brood", 80], ["Nebula", 120], ["Gold", -1]]
-const FELTS := [["Steel", 0, "#141b26", "#8a6430", "#ff9e42"], ["Green felt", 15, "#123626", "#b08a3c", "#ffd890"], ["Walnut", 35, "#3a2013", "#c08a48", "#ffb060"],
-	["Velvet", 65, "#40101c", "#d0a050", "#ffa070"], ["Star chart", 100, "#0d1d44", "#6fa8e8", "#7fb0ff"], ["White marble", 150, "#59606c", "#e6c878", "#fff0d0"]]
+const FELTS := [["Blue felt", 0, "#1c4253", "#c89a54", "#ffc27a"], ["Green felt", 15, "#1a5038", "#c8a050", "#ffd890"], ["Walnut", 35, "#5a331d", "#c08a48", "#ffb060"],
+	["Velvet", 65, "#6a1a2c", "#d0a050", "#ffa070"], ["Star chart", 100, "#15306c", "#6fa8e8", "#7fb0ff"], ["White marble", 150, "#8a909a", "#e6c878", "#fff0d0"]]
 
 ## Editions in a hundred cards, by where they come from; the rest are Standard.
 ## A win's are multiplied by LUCK.

@@ -456,7 +456,7 @@ func again():
 	lift = Body.STAND
 	brain.stop()
 	brain.recent = []
-	brain.edge = 0.0
+	sc.rolls.edge = 0.0
 	wary = 0
 	if h.phase == "last":
 		hp = maxf(hp, top * FLEE)
@@ -513,7 +513,6 @@ func step(dt: float, off: bool):
 	if st == "dead":
 		_push()
 		return
-	brain.step(dt)
 	if off and st != "dying":
 		speed = move_toward(speed, 0.0, dt * 500.0)
 		_gait(dt)
@@ -2200,7 +2199,7 @@ func loot_at() -> Dictionary:
 	if st != "dead" or taken:
 		return {}
 	var hd: Vector3 = Body.skull_at(o, Vector3(40, 0, 0))
-	return {"p": Vector2(hd.x, hd.y + 44.0)}
+	return {"p": sc.clear_spot(Vector2(hd.x, hd.y + 44.0))}
 
 func loot() -> Array:
 	taken = true

@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_crane",
+ "voxel": 1.5,
+ "w": 58,
+ "h": 184,
+ "pad": 1,
+ "depth": 122,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

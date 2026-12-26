@@ -22,6 +22,9 @@ const BODY := {"lie": "up", "yaw": 0.4, "pitch": 0.16, "room": 0.92, "fit": true
 
 ## You asked somebody in a crowd about work.
 static func talk_to(g, room, d: Dictionary):
+	if d.has("captain"):
+		room.open_modal(load("res://src/ui/captain_ui.gd").Talk.new(g, room, int(d.captain)))
+		return
 	var lock: String = g.crew.hire_lock(g.crew.key_of(room, d.n))
 	if lock != "":
 		g.notify("%s: %s" % [str(d.c.name), lock], Crew.BAD)
@@ -127,6 +130,7 @@ class Haggle extends Card:
 
 	## They go and fetch their bag.
 	func leaves():
+		n["state"] = "gone"
 		for l in [room.get("npcs")] + (room.crowd.floors if room.get("crowd") != null else []):
 			if l is Array:
 				l.erase(n)

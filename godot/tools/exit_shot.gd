@@ -4,7 +4,8 @@ extends SceneTree
 ##   godot --path godot -s res://tools/exit_shot.gd -- out.png [stage] [t] [hull_key]
 ## Launch stages: lift, line, veil, out. Docking: dock:approach, dock:veil,
 ## dock:pad, dock:settle. hangar: dock, launch and shoot t seconds later (the
-## real hand-over). Run under xvfb-run for a real renderer.
+## real hand-over). outside: in space just after launch, with ships that left
+## the hangar up to t seconds before you (flight/departures.gd). Run under xvfb-run for a real renderer.
 
 var game: Node
 var frame := 0
@@ -43,6 +44,9 @@ func _process(_dt: float) -> bool:
 		if stg == "hangar":
 			g.exchange.dock()
 			return false
+		if stg == "outside":
+			outside(g)
+			return false
 		var docking := stg.begins_with("dock:")
 		var o := {"wi": int(g.S.current), "bay": 1, "label": "DEV HANGAR"}
 		if docking:
@@ -74,3 +78,19 @@ func _process(_dt: float) -> bool:
 		root.get_texture().get_image().save_png(out)
 		quit()
 	return false
+
+func outside(g):
+	var wi: int = g.universe.station_planet(g.db.system_of(int(g.S.current)))
+	g.S.current = wi
+	g.rebuild_all()
+	var pt: Dictionary = g.exchange.dock_for(g.exchange.spots(wi)[0], g.exchange.my_class(), wi)
+	g.exchange.last_port = pt
+	var dep = g.traffic.departures
+	for i in range(3):
+		dep.gone({"model": ["vx_ship_mule", "vx_ship_kestrel", "vx_ship_swift"][i]}, ["Mule", "Kestrel", "Swift"][i])
+		dep.left[-1].at -= at * (1.0 - i * 0.4)
+	dep.emerge(null, pt)
+	dep.follow({"model": "vx_ship_sparrow", "name": "Sparrow"}, pt, 3, 0.1)
+	g.exchange._park()
+	g.zoom = 0.75
+	g.zoom_target = 0.75

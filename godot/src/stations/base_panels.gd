@@ -208,6 +208,7 @@ class Planner extends CharPanels.Base:
 						lock4 != "", str(f.desc) + ("" if lock4 == "" else "\n" + lock4), 8)
 					row.add_child(fb)
 			box.add_child(row)
+		style_rows()
 		box.add_child(HSeparator.new())
 		box.add_child(g.ui.lbl("THEME  (%s CR to repaint)" % g.fmt(Home.THEME_PRICE), 8, accent().lightened(0.4)))
 		var trow := HFlowContainer.new()
@@ -225,6 +226,41 @@ class Planner extends CharPanels.Base:
 		if hm.can_see_relocate():
 			relocate_rows()
 		box.add_child(g.ui.btn("Done", close))
+
+	## Base styles (home.gd STYLES): a row each, with the hub's roof as you
+	## see it from space.
+	func style_rows():
+		var hm = g.home
+		var now: String = str(hm.st().shape)
+		box.add_child(HSeparator.new())
+		box.add_child(g.ui.lbl("STYLE", 8, accent().lightened(0.4)))
+		box.add_child(g.ui.wrap_lbl("Walls, furniture, the shape of the rooms and the outside. Your rooms and ships stay, and a style you own is free to go back to.", 8, g.ui.C_DIM, 300))
+		var stage = list_stage()
+		stage.begin()
+		for k in Home.STYLES:
+			var key: String = k
+			var s: Dictionary = Home.STYLES[key]
+			var pic := Control.new()
+			pic.custom_minimum_size = Vector2(84, 72)
+			pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var tv := VBoxContainer.new()
+			tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tv.add_child(g.ui.lbl(str(s.name), 10, Color.WHITE))
+			tv.add_child(g.ui.wrap_lbl(str(s.desc), 8, g.ui.C_DIM, 200))
+			var word := "In use" if key == now else ("Use this style" if hm.owns_style(key) else "Buy  ·  %s CR" % g.fmt(Home.STYLE_PRICE))
+			var b: Button = g.ui.btn(word, func(): pick_style(key), key == now or (not hm.owns_style(key) and float(g.S.credits) < Home.STYLE_PRICE), "", 8)
+			b.set_meta("style", key)
+			tv.add_child(b)
+			row([pic, tv])
+			stage.show_item("style_" + key, pic, "vx_roof_%s_core" % str(s.kit), {"lie": "up", "fit": true, "clip": true})
+		stage.finish()
+
+	func pick_style(key: String):
+		if g.home.set_style(key):
+			dirty = true
+			g.notify("Base style: " + str(Home.STYLES[key].name), Color("#8fe07a"))
+			g.audio.play("upgrade", Vector2.ZERO)
+		rebuild()
 
 	## v0.183 Relocate base: every system whose station would lease you a
 	## berth, nearest first, its fee or why not; pick one, then confirm.

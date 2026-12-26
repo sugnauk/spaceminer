@@ -624,7 +624,7 @@ func sanitize(s: Dictionary):
 		if (i is int or i is float) and int(i) >= 0 and int(i) < n and not owned.has(int(i)):
 			owned.append(int(i))
 	# the starter is always yours (v0.87: older saves keep their Prospector
-	# and are handed the new Skiff starter too)
+	# and are handed the starter too, now the finished Cruiser)
 	if not owned.has(st):
 		owned.append(st)
 	s.hull_owned = owned

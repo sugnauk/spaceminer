@@ -53,6 +53,10 @@ func draw_more(_v):
 func map_pois(_f: int) -> Array:
 	return []
 
+## Do the makers advertise here?
+func adverts() -> bool:
+	return true
+
 ## Where the parcel drones cross floor f.
 func flyway(f: int) -> Vector2:
 	return at(f, 0.0, FLOORS[f].grid.h * 0.5)
@@ -117,7 +121,8 @@ func build():
 	shop_signs.build()
 	ads = StationAds.new(self)
 	ads.build()
-	HallAdverts.new(self).build()
+	if adverts():
+		HallAdverts.new(self).build()
 	door = hangar_lift().p
 	_sort_cells()
 
@@ -430,6 +435,7 @@ func _bake_piece(k: Vector2i, r: Rect2):
 	var f := fl
 	var b = Voxel.Baked.new(vox, r, func(v): draw_statics_chunk(v, f, r))
 	b.calm = true
+	b.thin = true
 	var sd := Node2D.new()
 	sd.draw.connect(func(): depth.draw_fixed(sd, f, r))
 	b.holder.add_child(sd)

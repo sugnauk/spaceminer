@@ -1,5 +1,6 @@
 name: Release version and patch notes
-# On every merge to main: test it, then turn changes/*.md fragments into a
+# On every merge to main: test it (unless exactly this code already passed on
+# its pull request), then turn changes/*.md fragments into a
 # version bump, a CHANGELOG.md section and a GitHub release, and redeploy the
 # web build so the game shows the new version. Nothing is tagged or published
 # unless exactly the commit that was tested could be released.
@@ -28,6 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout: |
+            changes
+            godot
+            tools
       - name: Is this still the newest main?
         # main moved on while the tests ran: what is there now isn't tested, so
         # leave the release to a new run
@@ -75,5 +82,5 @@ jobs:
             echo "::error::Could not push v$VER to main: nothing was tagged or published"
             exit 1
           fi
-          gh release create "v$VER" --title "Galaxy at Large v$VER" --notes-file release_notes.md
+          gh release create "v$VER" --title "Interstellar Contractor v$VER" --notes-file release_notes.md
           gh workflow run pages.yml --ref main

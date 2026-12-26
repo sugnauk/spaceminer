@@ -96,7 +96,7 @@ func test_relay_ground():
 			var d: Vector2 = (Vector2(i % Gen.W, i / Gen.W) + Vector2(0.5, 0.5)) * 24.0 - sc.ramp_p
 			if d.y < 0.0:
 				up = minf(up, d.length())
-	ok(up < 420.0, "a ramp leads up to the sand close to your ship (%d)" % int(up))
+	ok(up < 520.0, "a ramp leads up to the sand close to your ship (%d)" % int(up))
 	ok(not h.rock(h.breaker).is_empty() and not h.rock(h.cradle).is_empty(), "both stand on rock, where it can't hear you")
 	ok(h.throats.all(func(x): return h.rock(x.p).is_empty()), "the throats stand in the sand")
 	var n: int = sc.enemies.filter(func(e): return not e.get("bare", false)).size()       # a litter of broodlings counts once

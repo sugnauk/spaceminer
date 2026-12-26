@@ -89,3 +89,11 @@ static func aim(d: Vector3, up := Vector3(0, 0, 1)) -> Basis:
 		y = Vector3(0, 1, 0).cross(x)
 	y = y.normalized()
 	return Basis(x, y, x.cross(y))
+
+## How strongly the part called n glows, out of {the start of a name: how
+## strongly} (onfoot/duel.gd glows()).
+static func gold_of(all: Dictionary, n: String) -> float:
+	for k: String in all:
+		if n.begins_with(k):
+			return all[k]
+	return 0.0

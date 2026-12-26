@@ -29,6 +29,7 @@ extends RefCounted
 ## Everything here is runtime only: bolts, attack-run phases and measured
 ## velocities are not saved (warships keep their saved p, hp and sh).
 
+const HitShape := preload("res://src/core/hit_shape.gd")
 const BOLT_SPEED := 1100.0
 const BOLT_RANGE := 380.0
 const ENEMY_BOLT_SPEED := 620.0      # slower than yours: you can see it coming
@@ -40,12 +41,18 @@ const DASH_COOLDOWN := 1.1
 const DASH_SPEED := 0.9              # share of top speed added in one tap
 ## Classes with guns fixed in the nose: they must face you to shoot.
 const FIXED := ["fighter", "interceptor", "corvette", "destroyer"]
+## How wide a ship counts by class, for rings, effects and hulls with no model.
+## What a shot can hit is half(): the hull that is drawn.
 const HIT_R := {"small": 10.0, "light": 14.0, "medium": 20.0, "heavy": 30.0, "capital": 44.0}
 const TURN := {"small": 3.4, "light": 2.4, "medium": 1.5, "heavy": 0.9, "capital": 0.6}
 const ENEMY_CADENCE := {"small": 0.22, "light": 0.3, "medium": 0.45, "heavy": 0.6, "capital": 0.7}
 const BOLT_COL := Color("#ffd27a")             # your bolts
 ## Enemy bolt speed by gun type: cannon rounds slower, railgun slugs much faster.
 const ENEMY_SPEED_K := {"laser": 1.0, "cannon": 0.85, "rail": 1.9, "scatter": 1.0, "distort": 1.0}
+const OWN_K := 0.5                   # your own hull counts this much smaller than it looks: a graze is a miss
+## Your hull is hit over its real size, so more rounds land on it than on the
+## old small circle: each does this share, and a fight costs about the same.
+const OWN_EASE := {"small": 0.85, "light": 0.7, "medium": 0.75, "heavy": 0.75, "capital": 0.75}
 const KINDS := ["laser", "cannon", "scatter", "rail", "distort"]   # b_kind -> ship_guns.gd type
 
 var g
@@ -84,12 +91,68 @@ func clear():
 	if g.get("foeab") != null:
 		g.foeab.clear()
 	b_pos.clear(); b_vel.clear(); b_life.clear(); b_dmg.clear(); b_own.clear(); b_fac.clear(); b_kind.clear()
-	ai.clear(); seen.clear(); bubble.clear()
+	ai.clear(); seen.clear(); bubble.clear(); now.clear()
 
 func size_of(s: Dictionary) -> String:
 	if s.has("hit_as"):
 		return str(s.hit_as)       # a titan's part (galaxy/titans.gd)
 	return str(g.combat.SIZE.get(str(s.cls), "light"))
+
+# ------------------------------------------------------- what can be hit
+
+var halves := {}                     # model@scale -> half length and beam
+var now := {}                        # this frame's, by ship id (-1 = you)
+
+## Half the length and beam of a ship, as it is drawn.
+func half(s: Dictionary) -> Vector2:
+	var id := int(s.get("id", -2))
+	if id < 0 or not now.has(id):
+		now[id] = _measure(s)
+	return now[id]
+
+func _measure(s: Dictionary) -> Vector2:
+	var r: float = HIT_R.get(size_of(s), 14.0)
+	var round := Vector2(r, r)
+	if s.has("deep") or (str(s.cls) == "pdturret" and not s.has("model")) or not _models():
+		return round
+	return _half(g.blasts._hull(s), round)
+
+func _models() -> bool:
+	return g.get("vworld") != null and g.vworld.get("layer") != null and g.get("blasts") != null and g.get("combat_view") != null
+
+func _half(m: Array, round: Vector2) -> Vector2:
+	var k := "%s@%.2f" % [m[0], m[1]]
+	if not halves.has(k):
+		var size: Vector2 = g.vworld.layer.size_of(str(m[0])) * float(m[1]) * 0.5
+		halves[k] = size
+	return halves[k] if halves[k].x > 0.0 else round
+
+## Your own, in the hull you fly.
+func my_half() -> Vector2:
+	if not now.has(-1):
+		now[-1] = _measure_me()
+	return now[-1]
+
+func _measure_me() -> Vector2:
+	var round := Vector2(13.0, 13.0)
+	if not _models() or not g.vworld.ship_shown():
+		return round
+	return (_half([g.vworld.hull_name(), g.vworld.hull_scale()], round) * OWN_K).max(round)
+
+## Does the line a-b (a shot, a beam) cross ship s? grow: how wide the shot is.
+func crosses(s: Dictionary, a: Vector2, b: Vector2, grow := 0.0) -> bool:
+	return HitShape.crossed(s.p, float(s.get("a", 0.0)), half(s), a, b, grow)
+
+func crosses_me(a: Vector2, b: Vector2, grow := 0.0) -> bool:
+	return HitShape.crossed(g.S.player, float(g.S.facing), my_half(), a, b, grow)
+
+## Is any of ship s within r of p?
+func in_reach(s: Dictionary, p: Vector2, r: float) -> bool:
+	return crosses(s, p, p, r)
+
+## Where a shot from a to b strikes the hull.
+func skin(s: Dictionary, a: Vector2, b: Vector2) -> Vector2:
+	return HitShape.entry(s.p, float(s.get("a", 0.0)), half(s), a, b)
 
 func fixed(s: Dictionary) -> bool:
 	return str(s.cls) in FIXED
@@ -239,7 +302,7 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 		want = lead(s.p, me, g.S.velocity, ENEMY_BOLT_SPEED * ENEMY_SPEED_K.get(g.sguns.enemy_kind(str(s.fac), sz), 1.0), st.v) if fp == Vector2.INF else fp
 		# a little jink so they aren't a straight line to shoot down
 		want += Vector2.from_angle(to_me.angle() + PI * 0.5) * sin(float(st.t) * 3.1 + id) * 24.0
-		if d < 95.0 or float(st.t) > (7.0 if fp != Vector2.INF else 5.0):
+		if d < 95.0 + maxf(0.0, half(s).x - 18.0) + g.ship.solid_r() - g.ship.SHIP_R or float(st.t) > (7.0 if fp != Vector2.INF else 5.0):
 			# break off: past you and out to one side, then come round again
 			st.phase = "break"
 			st.t = 0.0
@@ -272,7 +335,7 @@ func attack_run(wi: int, s: Dictionary, dt: float):
 		enemy_shot(s, fwd, cad)
 
 ## Turret hardpoints by class (space combat stage 2, v0.75): [forward
-## offset, side offset] as shares of the hull radius, then the arc's centre
+## offset, side offset] as shares of half its length and beam, then the arc's centre
 ## and half-width in radians from the nose. A turret fires only when you
 ## are inside its arc, so the big ships have blind spots: get behind one
 ## and only its rear guns (if any) can answer. Small turrets on gunships
@@ -291,15 +354,15 @@ const HARDPOINTS := {
 ## Ships big enough to have an exposed engine block (the weak point).
 const ENGINE_SIZES := ["medium", "heavy", "capital"]
 const ENGINE_MULT := 1.6              # damage multiplier on an engine hit
-const ENGINE_BACK := 0.35             # hits this far behind the centre (x R) hit the engines
+const ENGINE_BACK := 0.55             # hits this far behind the centre (x half its length) hit the engines
 
 func hardpoints(s: Dictionary) -> Array:
 	return HARDPOINTS.get(str(s.cls), [[0.0, 0.0, 0.0, PI]])
 
 ## World position and arc centre of turret i on ship s.
 func hp_pos(s: Dictionary, hp: Array) -> Vector2:
-	var r: float = HIT_R.get(size_of(s), 14.0)
-	return s.p + Vector2(float(hp[0]) * r, float(hp[1]) * r).rotated(float(s.get("a", 0.0)))
+	var h := half(s)
+	return s.p + Vector2(float(hp[0]) * h.x, float(hp[1]) * h.y).rotated(float(s.get("a", 0.0)))
 
 func in_arc(s: Dictionary, hp: Array, at: Vector2) -> bool:
 	var from := hp_pos(s, hp)
@@ -343,10 +406,10 @@ func turret_fire(s: Dictionary, dt: float):
 
 func enemy_shot(s: Dictionary, dir: Vector2, cad: float, at := Vector2.INF):
 	var c = g.combat
-	var dmg: float = c.dps(s) * float(c.COUNTER[str(s.cls)][c.flag_size()]) * cad
+	var dmg: float = c.dps(s) * float(c.COUNTER[str(s.cls)][c.flag_size()]) * float(OWN_EASE[c.flag_size()]) * cad
 	if dmg <= 0.0:
 		return   # guns knocked out
-	var from: Vector2 = s.p + dir * HIT_R.get(size_of(s), 14.0) if at == Vector2.INF else at + dir * 6.0
+	var from: Vector2 = s.p + dir * HitShape.edge(float(s.get("a", 0.0)), half(s), dir) if at == Vector2.INF else at + dir * 6.0
 	# stage 2: each faction flies its own gun (ship_guns.gd FAC_GUN)
 	var k: String = g.sguns.enemy_kind(str(s.fac), size_of(s))
 	var spd: float = ENEMY_BOLT_SPEED * ENEMY_SPEED_K.get(k, 1.0)
@@ -403,6 +466,7 @@ func step_world_bolts(wi: int, dt: float):
 	step_bolts(wi, g.S.worlds[wi].get("warships", []), dt)
 
 func step_bolts(wi: int, ws: Array, dt: float):
+	now.clear()
 	var i := b_pos.size() - 1
 	while i >= 0:
 		if i >= b_pos.size():
@@ -416,16 +480,14 @@ func step_bolts(wi: int, ws: Array, dt: float):
 			for s in ws:
 				if not g.pilot.targetable(s):
 					continue
-				var r: float = HIT_R.get(size_of(s), 14.0)
-				if Geometry2D.get_closest_point_to_segment(s.p, a, b).distance_to(s.p) < r:
+				if crosses(s, a, b):
 					hit = true
-					player_hit(wi, s, b_dmg[i], b, KINDS[b_kind[i]])
+					player_hit(wi, s, b_dmg[i], skin(s, a, b), KINDS[b_kind[i]])
 					break
 			if not hit and g.life.struck(a, b, b_dmg[i]):
 				hit = true
 		elif not g.combat.flag_down() and not g.pilot.claim_pending():
-			var me: Vector2 = g.S.player
-			if Geometry2D.get_closest_point_to_segment(me, a, b).distance_to(me) < 13.0:
+			if crosses_me(a, b):
 				hit = true
 				var dmg := b_dmg[i]
 				var fac := b_fac[i]
@@ -448,7 +510,7 @@ func engine_hit(s: Dictionary, at: Vector2) -> bool:
 	if not size_of(s) in ENGINE_SIZES or g.combat.cls(str(s.cls)).get("static", false):
 		return false
 	var local: Vector2 = (at - s.p).rotated(-float(s.get("a", 0.0)))
-	return local.x < -HIT_R.get(size_of(s), 14.0) * ENGINE_BACK
+	return local.x < -half(s).x * ENGINE_BACK
 
 func player_hit(wi: int, s: Dictionary, dmg: float, at: Vector2, kind := "laser"):
 	var had := float(s.get("sh", 0.0))
@@ -560,7 +622,7 @@ func draw(dr, wi: int):
 func draw_weak_points(ci: CanvasItem, t: Dictionary, lw: float):
 	var sz := size_of(t)
 	var a := float(t.get("a", 0.0))
-	var r: float = HIT_R.get(sz, 14.0)
+	var r: float = maxf(HIT_R.get(sz, 14.0), half(t).y)
 	if not fixed(t):
 		for hp in hardpoints(t):
 			if float(hp[3]) >= PI:
@@ -574,7 +636,7 @@ func draw_weak_points(ci: CanvasItem, t: Dictionary, lw: float):
 			ci.draw_line(p, p + Vector2.from_angle(c + float(hp[3])) * reach, col, lw)
 			ci.draw_arc(p, reach, c - float(hp[3]), c + float(hp[3]), 16, col, lw)
 	if sz in ENGINE_SIZES and not g.combat.cls(str(t.cls)).get("static", false):
-		var e: Vector2 = t.p + Vector2(-r * 0.8, 0).rotated(a)
+		var e: Vector2 = t.p + Vector2(-half(t).x * 0.8, 0).rotated(a)
 		var k: float = g.combat.esub(t, "engines")
 		var pulse := 0.55 + 0.45 * sin(g.time * 6.0)
 		var col := Color(1.0, 0.7, 0.25, (0.5 + 0.4 * pulse) if k > 0.0 else 0.25)

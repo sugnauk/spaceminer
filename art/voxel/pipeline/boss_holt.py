@@ -325,7 +325,24 @@ def floor():
     return m
 
 
-PARTS = {"torso": torso, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
+def dial():
+    """What turns the Light: a ship's telegraph on its post, the face to +X."""
+    m = Model(16, 22, 32)
+    X, Y, Z = m._grid()
+    m.fill((np.hypot(X, Y) < 5.0) & (Z < 1.6), "ho_dark")
+    m.fill((np.hypot(X, Y) < 2.0) & (Z < 14), "ho_steel2")
+    r = np.hypot(Y, Z - 19)
+    m.fill((r < 9.0) & (np.abs(X) < 2.6), "ho_steel")
+    m.fill((r < 7.2) & (X > 1.4) & (X < 2.8), "ho_navy")
+    t = np.arctan2(Y, Z - 19)
+    m.fill((r < 6.8) & (r > 4.6) & (X > 1.4) & (X < 3.4) & (np.cos(t * 8) > 0.5), "ho_steel")
+    m.bar((3.2, 0, 19), (3.2, 3.6, 24.0), 0.9, "ho_lit")
+    m.fill((r < 1.6) & (X > 1) & (X < 4.4), "ho_steel")
+    m.bar((0, 9.0, 19), (0, 9.8, 27), 1.0, "ho_steel")
+    return m
+
+
+PARTS = {"dial": dial, "torso": torso, "hips": hips, "head": head, "pad": pad, "arm": arm, "fore": fore, "fist": fist, "thigh": thigh, "shin": shin, "foot": foot,
          "tail": tail, "tail_end": lambda: tail(True), "cutlass": cutlass, "slate_0": lambda: slate(0), "slate_1": lambda: slate(1),
          "door": lambda: rub(door(), ("ho_door", "ho_door2"), ST, 3, 0.6), "door_x": door_x, "slot": slot, "turret_0": lambda: turret(0), "turret_1": lambda: turret(1),
          "gate": gate, "flag": flag, "floor": floor}

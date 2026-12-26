@@ -4,18 +4,19 @@ Angus's own space card game (brief of 25 December 2026). Code: `godot/src/broads
 
 ## Rules
 
-Version 2 and 3 (25 December 2026). Angus asked for one card of each suit per ship, four ships at the start, a fair start for whoever goes second, and "satisfying, quick simple, but addictive in the way you attack". Firing is our answer to the last; the brief's Reinforce (calling new ships) went with it.
+Version 4 (25 December 2026). Angus: "i want more player input, less premade deicisons for you", "you cant discard cards, thats a good way of adding player input". He chose "Two orders a turn" from three sketches. Earlier asks still stand: one card of each suit per ship, four ships, a fair start, and "satisfying, quick simple, but addictive in the way you attack".
 
 - Two fleets of four, ship against ship.
-- Picking (version 3, "somewhat strategic not just luck of the draw"): ten ships from the deck lie on the table, and you see your hand. One of you puts a ship into a battle, the other answers it. Whoever plays the first card answers in battles 1 and 4 and leads in 2 and 3.
-- Every size hunts another and is worth 8 more against it: small hunts capital, capital hunts large, large hunts medium, medium hunts small.
-- One pack of 52, shared and never shuffled again. 2 to 10, jack 11, queen 12, king 13, ace 14. Five cards in hand.
-- A turn: put a card, or several of one rank, on one of your ships, then draw back to five. A ship has one place for each suit.
-- Broadside: the moment a ship has all four suits it fires at the ship opposite. If it is stronger, that ship is sunk, the battle is won and you go again. If not, it shoots off their best card there and that place is free again.
-- Three ships sunk wins at once.
-- Jettison: once a turn, one card face down, draw one, then play. Whoever starts has three, the other player five.
-- Nothing fits: throw one card away, and that is your turn.
-- A side that can add no more waits while the other plays on. When neither can, open battles go to the ship with more power; more battles win; level on battles, the power of the whole fleet; level on both, a draw.
+- Picking: ten ships from the deck lie on the table, and you see your hand. You take turns to take one for any battle you have free: against a ship of theirs, or to open a new battle. Whoever plays the first card picks 2nd, 3rd, 5th and 8th.
+- Every size hunts another and is worth 8 more against it: small hunts capital, capital hunts large, large hunts medium, medium hunts small. After a swap this is worked out again.
+- First hand: each may then change any cards of it, once.
+- One pack of 52, shared and never shuffled again. 2 to 10, jack 11, queen 12, king 13, ace 14. Five cards in hand, drawn back to five after every order.
+- A turn is two orders, any two, also the same twice. The very first turn of a match has one. You may stop after one.
+  - Play: a card, or several of one rank, on one of your ships. A ship has one place for each suit.
+  - Discard: any number of cards, and draw as many. The first of a turn costs no order and its cards go under the pack. Another costs an order and those cards are gone.
+  - Fire: a ship with all four suits, at the ship opposite, once a turn for as long as it stays full. If it is stronger, that ship is sunk and the order is not spent. If not, you choose which card of theirs is shot off.
+  - Swap: two of your ships change places, cards and all. Two a match.
+- Three ships sunk wins at once. Otherwise, when neither side can do any more: more battles won, then more ships sunk, then the power of the whole fleet.
 
 Our reading where the brief left room: the ability "treat a card as another suit" became "takes any number of one suit" (Surveyor).
 
@@ -25,7 +26,7 @@ Our reading where the brief left room: the ability "treat a card as another suit
 
 ## Opponents
 
-They see their own hand, what they threw away, the table and how many cards are left. A test swaps your hidden cards and checks that no level plays differently. Casual sees printed values and slips often; Regular knows abilities; Veteran also weighs Jettisons, reinforcements and what is left; Master deals the unseen cards out up to 20 times and answers for you.
+They see their own hand, what they threw away, the table and how many cards are left. A test swaps your hidden cards and checks that no level plays differently. Casual sees printed values, slips often, never swaps or discards for a better hand, and one time in five leaves it at one order; Regular knows abilities and all four orders; Veteran also weighs what is left; Master deals the unseen cards out up to 20 times and answers for you.
 
 ## Collection
 
@@ -80,20 +81,23 @@ Then ships were picked instead of dealt, and one side of the table made to pick 
 | Hunting worth 5 | 61% |
 | Hunting worth 8 (in the game) | 67%, and 75% once the base powers were set again |
 
-With the numbers in the game, Galactic deck, 1,720 matches of Regular and 1,320 of Veteran against themselves:
+Those are versions 1 to 3. Then came two orders a turn (version 4), Galactic deck.
 
-- The first player wins 53% (Regular) and 48% (Veteran). With two Jettisons instead of three it was 50% and 43%.
-- About 24 turns a match, both sides together, after eight picks. 4.1 broadsides, 3.6 ships sunk. Nearly half the matches end with a third ship sunk.
-- 43% end level on battles and go to fleet power. That is more than we would like.
-- 5.6 cards thrown away (Veteran 7.7), 4.2 Jettisons (Veteran 6.4).
-- Each ability wins 43 to 58% of its battles (37 to 883 battles each, so several per cent of that is chance).
+What a discard should cost, Veteran against a Veteran who never discards: when it always cost an order, whoever discarded lost (110 : 86 and 121 : 75). With the first one of a turn free, discarding won 145 : 53, and 132 : 67 in the final rules. So it is free once a turn, and worth learning.
+
+With the numbers in the game, Veteran against Veteran, 800 matches:
+
+- The first player wins 49%.
+- About 26 turns a match, both sides together. 14.5 broadsides, 3.5 ships sunk, 3.9 swaps, 21 discards of three cards each. 35% end with a third ship sunk.
+- 47% end level on battles and go to ships sunk, then to fleet power.
+- Each ability wins about 40 to 60% of its battles (20 to 429 battles each, so several per cent of that is chance).
 
 | Matches | Result |
 |---|---|
-| Regular against Casual, 230 | 165 : 63 (72%) |
-| Veteran against Casual, 230 | 194 : 35 (85%) |
-| Veteran against Regular, 230 | 152 : 77 (66%) |
-| Master against Veteran, 80 | 54 : 26 (about 68%) |
+| Regular against Casual, 200 | 148 : 50 (75%) |
+| Veteran against Casual, 200 | 176 : 24 (88%) |
+| Veteran against Regular, 200 | 122 : 76 (62%) |
+| Master against Veteran, 48 | 29 : 19 (about 60%) |
 
 Run `tools/broadside_sim.gd` for the same report.
 

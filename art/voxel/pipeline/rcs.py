@@ -193,12 +193,14 @@ def find(name):
 def ships():
     """Every hull that flies: {model: stealth or grown, so the flat kind}."""
     db = json.load(open(os.path.join(V.REPO, "godot", "content.json")))
+    built = {hl["key"] for hl in db["HULLS"] if "stages" in hl}
     dark = {"vx_ship_" + hl["key"] for hl in db["HULLS"] if STEALTH in str(hl.get("brand", "")).lower()}
     out = {}
     for path in sorted(glob.glob(os.path.join(V.OUT, "vx_*.json"))):
         name = os.path.basename(path)[:-5]
         part = name.split("_")
-        if part[1] not in ("ship",) + CREWS or len(part) != 3 or part[2] in NOT_SHIPS:
+        step = len(part) == 4 and part[3].isdigit() and part[2] in built      # a step of a ship that is built up
+        if part[1] not in ("ship",) + CREWS or not (len(part) == 3 or step) or part[2] in NOT_SHIPS:
             continue
         out[name] = name in dark or part[1] in LOW_CREWS
     return out

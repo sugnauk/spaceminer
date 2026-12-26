@@ -1,0 +1,19 @@
+{
+ "name": "vx_sc_hal_helm_bare",
+ "voxel": 1.5,
+ "w": 90,
+ "h": 30,
+ "pad": 1,
+ "depth": 28,
+ "volume_atlas": true,
+ "anchors": {
+  "use": [
+   [
+    0.0,
+    27.0
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

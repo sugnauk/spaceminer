@@ -14,7 +14,8 @@ func _init(tests):
 
 func suites() -> Array:
 	return [test_mend_places, test_mend_work, test_mend_docked, test_mend_air, test_mend_bots, test_mend_per_ship,
-		test_spread_fire, test_spread_ways_out, test_spread_reactor, test_spread_eject, test_spread_waits, test_spread_tale]
+		test_spread_fire, test_spread_ways_out, test_spread_reactor, test_spread_eject, test_spread_waits, test_spread_tale,
+		test_pod_rescue, test_pod_wreck, test_pod_foes]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -74,7 +75,7 @@ func _do(room, id: String) -> float:
 	return s
 
 func test_mend_places():
-	for k in ["hound", "skiff", "mule", "nomad", "harrow", "worldbreaker"]:
+	for k in ["hound", "skiff", "cruiser", "mule", "nomad", "harrow", "worldbreaker"]:
 		_fly(k)
 		_hurt(6)
 		var n: int = g.damage.open_wounds().size()
@@ -469,4 +470,166 @@ func test_spread_tale():
 	g.ui.modal.hide()
 	g.pilot.die("rust")
 	ok(g.loss_screen.last.slips.is_empty() and str(g.loss_screen.last.tip) != "", "spread: a new ship starts with a clean book")
+	g.S.relaunch = 0.0
+
+# ------------------------------------------------- the escape pod (flight/escape_pod.gd)
+
+## Lose the ship out in the open and fly the pod.
+func _pod(foes := false, out := false):
+	_clear("nomad")
+	var ep = g.epod
+	ep.reset()
+	g.loadout.boxes().clear()
+	if not foes:
+		g.world().warships.clear()
+	g.S.player = Vector2(5200, 2600)
+	ep.testing = true
+	g.pilot.die("rust", out)
+
+func _drift(secs: float, dir := Vector2.ZERO) -> float:
+	var t := 0.0
+	while t < secs and g.epod.on() and not g.epod.pod.held:
+		g.epod.step(0.05, dir)
+		g.time += 0.05
+		t += 0.05
+	return t
+
+func test_pod_rescue():
+	var ep = g.epod
+	_pod()
+	ok(ep.on() and g.combat.flag_down() and not ep.prompt().is_empty(), "pod: a lost ship puts you in the pod, not the med bay")
+	var from: Vector2 = ep.pod.p
+	_drift(1.0, Vector2.RIGHT)
+	var vx: float = ep.pod.v.x
+	_drift(1.0, Vector2.RIGHT)
+	ok((ep.pod.p as Vector2).distance_to(from) > 60.0 and ep.pod.v.x > vx, "pod: thrown clear, and it steers")
+	ok(ep.call_rescue() and not ep.call_rescue() and not (ep.pod.ship as Dictionary).is_empty(), "pod: one call, and somebody comes")
+	var secs := _drift(60.0)
+	ok(not ep.on() and secs < 28.0, "pod: picked up within half a minute (%.1f s)" % secs)
+	ok(g.S.player == Vector2(0, 60) and str(g.losses.st().last.title) == "Ship lost", "pod: and set down at the station")
+	# say nothing and the beacon calls by itself
+	_pod()
+	secs = _drift(60.0)
+	ok(not ep.on() and secs < 33.0, "pod: the beacon calls by itself (%.1f s)" % secs)
+	# a ship already flying here stops for you, and its agent is told where that was
+	_pod()
+	var ag := {"id": 987654, "role": "courier", "model": "vx_ship_sparrow", "sc": 0.7, "leg": {"k": "dock", "wi": int(g.S.current), "t": 0.0, "dur": 1.0}, "plan": []}
+	g.traffic.by_id[987654] = ag
+	ep.pod.call = 0.0
+	ep.pod.ship = ep._hail(ag, "A passing courier", "vx_ship_sparrow", ep.pod.p + Vector2(900, 0), -1)
+	secs = _drift(60.0)
+	ok(not ep.on() and str(g.losses.st().last.how).contains("passing courier") and ag.has("at") and str(ag.leg.k) == "engaged", "pod: a passing ship stops for you")
+	g.traffic.by_id.erase(987654)
+	# close to the station you drift in
+	_pod()
+	ep.pod.p = Vector2(0, 40)
+	ep.pod.v = Vector2.ZERO
+	ep.pod.t = 3.0
+	ep.step(0.05, Vector2.ZERO)
+	ok(not ep.on() and str(g.losses.st().last.how).contains("drifted"), "pod: or drift to the station")
+	ep.testing = false
+	g.loadout.boxes().clear()
+	g.S.relaunch = 0.0
+
+func test_pod_wreck():
+	var ep = g.epod
+	g.loadout.pack().clear()
+	g.loadout.pack_add("gold", 2)
+	_pod()
+	ok(ep.wrecks().is_empty() and g.loadout.pack().is_empty(), "wreck: your gear goes up with the ship")
+	_drift(60.0)
+	ok(not g.loss_screen.last.wreck and str(g.loss_screen.last.you) != "", "wreck: and the screen lists it")
+	# the other rule, one switch away
+	ep.go_back = true
+	g.loadout.pack_add("gold", 2)
+	_pod()
+	ok(ep.wrecks().size() == 1 and g.loadout.pack().is_empty(), "wreck: only you fit in the pod, your gear is in the wreck")
+	ok(ep.marks().size() == 1, "wreck: it is on the map")
+	_drift(60.0)
+	ok(g.loss_screen.last.wreck, "wreck: the screen says you can go back")
+	g.S.relaunch = 0.0
+	var b: Dictionary = ep.wrecks()[0]
+	b.t0 = float(g.S.play_time)
+	g.S.current = int(b.wi)
+	g.S.player = ep.at(b) + Vector2(40, 0)
+	g.S.velocity = Vector2(400, 0)
+	ep.step_wrecks()
+	ok(ep.wrecks().size() == 1, "wreck: not at full speed")
+	g.S.velocity = Vector2.ZERO
+	ep.step_wrecks()
+	ok(ep.wrecks().is_empty() and g.loadout.pack().any(func(it): return str(it.k) == "gold" and int(it.n) == 2), "wreck: fly up slowly and it is yours again")
+	# too late
+	_pod()
+	_drift(60.0)
+	g.S.player = Vector2.ZERO
+	g.losses.step(g.losses.BOX_TIME + 1.0)
+	ok(ep.wrecks().is_empty(), "wreck: gone when the time is up")
+	# out in time: nothing left behind
+	ep.go_back = false
+	g.loadout.pack_add("gold", 1)
+	_pod(false, true)
+	ok(ep.wrecks().is_empty() and not g.loadout.pack().is_empty(), "wreck: eject in time and you take it all")
+	ep.reset()
+	ep.testing = false
+	g.loadout.pack().clear()
+	g.S.relaunch = 0.0
+
+func _foe(kind: String, far: float) -> Dictionary:
+	var s: Dictionary = g.combat.spawn(int(g.S.current), "vharr" if kind == "shoot" else "rust", "fighter", (g.epod.pod.p as Vector2) + Vector2(far, 0))
+	g.epod.pod.foe = {"s": s, "kind": kind}
+	return s
+
+func test_pod_foes():
+	var ep = g.epod
+	g.S.credits = 50000.0
+	# pirates: wait for them, or run
+	_pod()
+	ep.pod.v = Vector2.ZERO
+	var s := _foe("grab", 420.0)
+	_drift(40.0)
+	ok(ep.on() and ep.pod.held, "pod: sit still and the pirates have you")
+	var cr := float(g.S.credits)
+	var fee: float = ep.ransom()
+	ep.pay()
+	ok(not ep.on() and is_equal_approx(float(g.S.credits), cr - fee) and fee > 0.0 and not s.has("scripted"), "pod: a ransom gets you out")
+	_pod()
+	_foe("grab", 420.0)
+	ep.pod.v = Vector2.LEFT * ep.KICK
+	_drift(40.0, Vector2.LEFT)
+	ok(not ep.on(), "pod: steer away and the rescue is there first")
+	g.loadout.pack_add("gold", 1)
+	_pod(false, true)
+	ep.pod.v = Vector2.ZERO
+	_foe("grab", 300.0)
+	_drift(40.0)
+	ep.refuse()
+	ok(not ep.on() and g.loadout.pack().is_empty(), "pod: refuse and they take what you got out with")
+	_pod()
+	ep.pod.v = Vector2.ZERO
+	_foe("grab", 300.0)
+	_drift(40.0)
+	ep.refuse()
+	ok(not ep.on() and float(g.S.relaunch) >= ep.HELD_T, "pod: with nothing on you, it costs you time")
+	# the Vharr shoot: drifting is worse than crossing their line
+	_pod()
+	ep.pod.v = Vector2.ZERO
+	_foe("shoot", 300.0)
+	_drift(9.0)
+	var still: float = ep.pod.hp if ep.on() else 0.0
+	_pod()
+	ep.pod.v = Vector2.ZERO
+	_foe("shoot", 300.0)
+	_drift(9.0, Vector2.UP)
+	ok(ep.on() and ep.pod.hp > still, "pod: crossing their line keeps it whole longer (%d against %d)" % [ep.pod.hp, still])
+	g.loadout.pack_add("gold", 1)
+	_pod(false, true)
+	_foe("shoot", 200.0)
+	ep.pod.hp = 1.0
+	ep.pod.t = ep.GRACE
+	ep.pod.v = Vector2.ZERO
+	_drift(5.0)
+	ok(not ep.on() and g.loadout.pack().is_empty() and str(g.losses.st().last.title) == "Ship and pod lost", "pod: shot apart, and only then do you die")
+	ep.testing = false
+	g.world().warships.clear()
+	g.loadout.boxes().clear()
 	g.S.relaunch = 0.0

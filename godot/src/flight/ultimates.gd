@@ -232,7 +232,7 @@ func _lance():
 	var col: Color = def("lance").col
 	_beam(a, b, col, LANCE_T)
 	for s in ab.foes(LANCE_LEN):
-		if lane_hits(s.p, a, b, ab._r(s)):
+		if g.dogfight.crosses(s, a, b, LANCE_W):
 			pending.append({"id": int(s.id), "t": a.distance_to(s.p) / LANCE_V})
 	_muzzle(a, dir, col)
 	g.S.velocity = (g.S.velocity as Vector2) - dir * 160.0     # the whole ship is thrown back
@@ -483,7 +483,7 @@ func _cmd_fire(c: Dictionary, m: Dictionary):
 		g.shake(6.0)
 	var wi := int(g.S.current)
 	for s in (g.world().get("warships", []) as Array).duplicate():
-		if s == c or s.get("disabled", false) or not g.combat._foes(c, s) or not lane_hits(s.p, a, b, ab._r(s)):
+		if s == c or s.get("disabled", false) or not g.combat._foes(c, s) or not g.dogfight.crosses(s, a, b, LANCE_W):
 			continue
 		var sh := float(CMD_SHARE.get(g.dogfight.size_of(s), 0.1)) if s.has("row") else CMD_OWN
 		ab._burst(s.p, ab._r(s) * 2.0, 0.3, col)
@@ -491,7 +491,7 @@ func _cmd_fire(c: Dictionary, m: Dictionary):
 			sh *= g.bgoals.LANCE_K
 		if g.combat.hit(wi, s, (g.combat.hp_cap(s) + g.combat.sh_cap(s)) * sh * g.bgoals.guard(s, s.has("goal") and mine)):
 			g.combat.destroy(wi, s)
-	if not mine and g.battle.live(g.battle.cur) and g.battle.cur.joined and not g.combat.flag_down() and lane_hits(g.S.player, a, b, minf(24.0, ab._me_r() * 0.5)):
+	if not mine and g.battle.live(g.battle.cur) and g.battle.cur.joined and not g.combat.flag_down() and g.dogfight.crosses_me(a, b, LANCE_W):
 		stats.cmd_hit = int(stats.cmd_hit) + 1
 		if not g.smoke:
 			g.flash(col, 0.4)
@@ -506,7 +506,7 @@ func cur_ally(c: Dictionary) -> bool:
 func emp_hit(p: Vector2, r: float):
 	for id in cmd:
 		var s: Dictionary = g.combat.find(g.world(), int(id))
-		if s.is_empty() or float(cmd[id].t) <= 0.0 or cur_ally(s) or (s.p as Vector2).distance_to(p) > r + g.abilities._r(s):
+		if s.is_empty() or float(cmd[id].t) <= 0.0 or cur_ally(s) or not g.dogfight.in_reach(s, p, r):
 			continue
 		cmd[id].t = 0.0
 		stats.broken = int(stats.broken) + 1

@@ -332,6 +332,8 @@ def hull_needs():
         out[hl["key"]] = {"guns": [g for g in hl.get("guns", []) if not g.endswith("m")],
                           "turrets": [] if hl["key"] in OWN_RING else list(hl.get("turrets", [])),
                           "reach": REACH.get(hl["key"], 0.95)}
+        for k, less in enumerate(hl.get("stages", [])):          # a ship built up step by step (fine_cruiser.py)
+            out["%s_%d" % (hl["key"], k)] = dict(out[hl["key"]], guns=[g for g in less.get("guns", hl.get("guns", [])) if not g.endswith("m")])
     return out
 
 

@@ -183,10 +183,10 @@ class Board extends "res://src/stations/char_panels.gd".Base:
 		row_stage.finish()
 
 	func _fill():
-		heading("BACK ROOM" if key == "illegal" else "CONTRACT BOARD", place())
+		heading("BLACK MARKET CONTRACTS" if key == "illegal" else "CONTRACT BOARD", place())
 		var gr = g.get("ground")
 		if key == "illegal" and gr != null and gr.hidden_lock() != "":
-			box.add_child(plate(Style.BAD, [Kiosk.caps(g, "CLOSED TO YOU", Style.BAD), para(str(gr.hidden_lock()) + ". The fixer's jobs show here once they deal with you.", Style.TEXT)]))
+			box.add_child(plate(Style.BAD, [Kiosk.caps(g, "CLOSED TO YOU", Style.BAD), para(str(gr.hidden_lock()) + ". The fixer's jobs show here after that.", Style.TEXT)]))
 			return
 		if tab == "charts":
 			build_charts()

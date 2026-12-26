@@ -1,7 +1,9 @@
 extends RefCounted
 ## What dying costs. The rule: what you have with you is lost. Die on foot
 ## and it waits where you fell for BOX_TIME, long enough to go back for it
-## (loadout.gd make_box()); lose your ship and it is gone at once.
+## (loadout.gd make_box()); lose your ship and it is gone at once: the pod
+## takes you out in a thin suit and nothing else (flight/escape_pod.gd), unless
+## you eject in time.
 ##
 ##   * On you (strip()): the armour and backpack you wear, every gun you
 ##     carry, your pack, health shots, grenades, stims, shield cells and food.
@@ -199,7 +201,7 @@ func drop(b: Dictionary):
 ## contract, and a ship you boarded may have left or blown up.
 func _stands(b: Dictionary) -> bool:
 	var k := str(b.mid).split(":")
-	if k[0] in ["site", "at"]:
+	if k[0] in ["site", "at", "wreck"]:
 		return true
 	if k[0] == "ship" and k.size() == 3:
 		return int(k[1]) != int(g.S.current) or not g.boarding.ship(int(k[2]), int(k[1])).is_empty()

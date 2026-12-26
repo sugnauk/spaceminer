@@ -340,6 +340,7 @@ func _bake(ch: Dictionary, world_scale: Vector2, vt: float):
 				v.add_light(l[0], l[1], l[2], l[3], l[4])
 		var b = Voxel.Baked.new(live, r, draw)
 		b.liquid = 1
+		b.thin = true
 		b.material = liquid
 		ch.baked = b
 		add_child(b)

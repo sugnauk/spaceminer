@@ -370,8 +370,36 @@ func step():
 	me.aim = float(g.mfx.aim) if g.ship.firing or float(g.mfx.spool) > 0.0 or g.vworld.fit.foe_p == null else ((g.vworld.fit.foe_p as Vector2) - g.S.player).angle()
 	me.yaw = face
 	me.kick = maxf(float(me.kick), float(g.mfx.recoil))
+	var swung: Array = me.aims.duplicate()
+	var racked: Array = me.load.duplicate()
 	run(g.vworld.layer, g.vworld.hull_name(), me, dt)
+	if dt > 0.0:
+		_heard(swung, racked, dt)
 
+## What of it you hear: wings swinging, guns turning on to a mark, a missile
+## sliding on to an empty rail, the steering jets (core/ship_sound.gd).
+func _heard(swung: Array, racked: Array, dt: float):
+	if g.get("audio") == null or g.audio.ship == null or not g.audio.flying():
+		wings_out = -1.0
+		return
+	var snd = g.audio.ship
+	snd.steer(float(me.want.steer))
+	var w := works(g.vworld.layer, g.vworld.hull_name())
+	var folds := has_wings(g.vworld.layer, g.vworld.hull_name())
+	var opens := w.any(func(p): return "fight" in (p.get("drive", []) if p.get("drive", []) is Array else [p.drive]))
+	var out := (0.0 if float(me.want.fold) > 0.5 else 1.0 if folds else 0.0) + (float(me.want.fight) if opens else 0.0)
+	if wings_out >= 0.0 and not is_equal_approx(out, wings_out):
+		snd.part("wings", -3.0, 1.5)
+	wings_out = out
+	for i in range(mini(swung.size(), w.size())):
+		if str(w[i].get("move", "")) == "aim" and str(w[i].model) != "@mine" and absf(angle_difference(float(swung[i]), float(me.aims[i]))) / dt > 1.2:
+			snd.part("turret", 0.0, 5.0)
+			break
+	for i in range(racked.size()):
+		if float(racked[i]) < 0.35 and i < me.load.size() and float(me.load[i]) >= 0.35:
+			snd.part("missile", 0.0, 0.8)
+
+var wings_out := -1.0             # how the wings stood last frame (-1: not in flight)
 var fired_t := -9.0
 var launched_t := -9.0
 var wing_was := -1

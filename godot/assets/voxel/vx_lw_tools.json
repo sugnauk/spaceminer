@@ -1,0 +1,11 @@
+{
+ "name": "vx_lw_tools",
+ "voxel": 1.5,
+ "w": 110,
+ "h": 20,
+ "pad": 1,
+ "depth": 56,
+ "volume_atlas": true,
+ "anchors": {},
+ "parts": {}
+}

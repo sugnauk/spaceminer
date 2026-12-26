@@ -2,7 +2,8 @@ extends SceneTree
 ## Dev tool: stations, bases and planets as flown past in space, several
 ## views in one run. Run under xvfb-run.
 ##   godot --path godot -s res://tools/space_tour.gd -- out_dir [names] [hud]
-## names: comma list from SPOTS (default all).
+## names: comma list from SPOTS (default all), or tower:<system key> for any
+## station's tower close by.
 
 ## name -> [system key ("" = home, "#<n>" = system n), anchor ("exchange", "dock<i>", "base", "den", "planet", a mothership's or war base's id), offset, zoom]
 const SPOTS := {
@@ -54,6 +55,17 @@ const SPOTS := {
 	"liner": ["", "liner", Vector2(0, 0), 0.42],
 	"liner_slip": ["", "liner", Vector2(330, 200), 0.75],
 	"liner_pit": ["", "liner", Vector2(-60, -60), 1.0],
+	"works": ["", "works", Vector2(0, 0), 0.75],               # the old freight line, shut ("+": open again)
+	"works_open": ["", "works+", Vector2(0, 0), 0.75],
+	"works_mouth": ["", "works+", Vector2(760, 126), 0.8],
+	"trade": ["", "trade", Vector2(0, 0), 0.75],
+	"trade_open": ["", "trade+", Vector2(0, 0), 0.75],
+	"gate": ["", "gate", Vector2(180, 18), 0.75],
+	"gate_open": ["", "gate+", Vector2(180, 18), 0.75],
+	"gate_mouth": ["", "gate+", Vector2(560, 18), 0.8],
+	"trade_mouth": ["", "trade+", Vector2(660, 126), 0.8],
+	"run": ["", "run", Vector2(0, 170), 0.9],                    # the freight line's full run: at the edge, and coming in
+	"run_home": ["", "run+", Vector2(-260, 170), 0.75],
 	"job_lift": ["", "job:lift", Vector2(96, 70), 1.3],          # Splitrock's jobs (careers/side_jobs.gd)
 	"job_tow": ["", "job:lift+", Vector2(-160, 170), 1.3],
 	"job_prize": ["", "job:prize", Vector2(-60, 260), 0.9],
@@ -99,6 +111,13 @@ func place(spot: Array) -> bool:
 	if g.dens.DENS.has(what):
 		si = g.dens.si_of(what)
 		wi = int(g.universe.station_planet(si))
+	if g.yards.PLACES.has(what.trim_suffix("+")):      # "works" shut, "works+" open again
+		var id := what.trim_suffix("+")
+		g.story.st().flags.erase(g.line.STATIONS[id].flags[0])
+		if what.ends_with("+"):
+			g.story.st().flags[g.line.STATIONS[id].flags[0]] = true
+		si = g.line.si_of(id)
+		wi = g.yards.wi_of(id)
 	if int(g.S.current) != wi:
 		g.explore.chart(si)
 		g.travel(wi)
@@ -136,16 +155,41 @@ func place(spot: Array) -> bool:
 					s.p += (s.p - job.site).normalized() * 3000.0
 				wait = 44                      # the tug takes its time
 		p = job.site
-	elif what == "exchange" or what.begins_with("dock"):
+	elif what.begins_with("run"):
+		if job_of != "run":
+			job_of = "run"
+			for i in range(g.db.data.HULLS.size()):
+				if str(g.db.hull(i).key) in ["mule", "packhorse", "leviathan", "clydesdale"] and not g.S.hull_owned.has(i):
+					g.S.hull_owned.append(i)
+			job = g.story.make("line_run", 1, g.story.step_at("line_run", 1), -1)
+			g.S.contracts.active = [job]
+			g.S.player = job.site
+			g.travel(int(job.planet))
+			g.jobs.spawn_convoy(job)
+			job.wave = int(job.waves)
+			for s in g.jobs.convoy(job):
+				s.a = ((g.jobs.CONVOY_START as Vector2) - job.site).angle()
+		if what.ends_with("+"):
+			var way: Vector2 = ((job.site as Vector2) - g.jobs.CONVOY_START).normalized()
+			var off: Vector2 = g.jobs.CONVOY_START + way * 1150.0 - g.jobs.convoy_centre(g.jobs.convoy(job))
+			for s in g.jobs.convoy(job):
+				s.p += off
+		p = g.jobs.convoy_centre(g.jobs.convoy(job))
+	elif what in ["exchange", "tower"] or what.begins_with("dock"):
 		var sp: Array = g.exchange.spots(wi)
 		if sp.is_empty():
 			print("no exchange at ", spot[0])
 			return false
 		p = sp[0]
-		if what != "exchange":
+		if what == "tower":
+			var t: Array = g.exchange.Shapes.SHAPES[g.exchange.shape(wi)].tower
+			p += Vector2(t[0], t[1])
+		elif what != "exchange":
 			p = g.exchange.dock_port(sp[0], int(what.substr(4))).piece
 	elif not big.is_empty():
 		p = g.mothers.pos(wi, str(big.kind)) + Vector2(0, -60)
+	elif g.yards.PLACES.has(what.trim_suffix("+")):
+		p = g.yards.pos(what.trim_suffix("+"))
 	elif g.dens.DENS.has(what):
 		p = g.dens.pos(what)
 	elif what == "den":
@@ -156,6 +200,9 @@ func place(spot: Array) -> bool:
 	g.zoom = float(spot[3])
 	g.zoom_target = g.zoom
 	return true
+
+func spot_of(nm: String) -> Array:
+	return [nm.substr(6), "tower", Vector2(0, -60), 1.5] if nm.begins_with("tower:") else SPOTS.get(nm, [])
 
 func _process(_dt: float) -> bool:
 	frame += 1
@@ -179,7 +226,7 @@ func _process(_dt: float) -> bool:
 			return true
 		var was := int(g.S.current)
 		wait = 24
-		if not place(SPOTS.get(names[i], [])):
+		if not place(spot_of(names[i])):
 			wait = 0
 			return false
 		if (int(g.S.current) != was or i == 0) and wait <= 45:
@@ -188,7 +235,7 @@ func _process(_dt: float) -> bool:
 		if n.get_script() != null and str(n.get_script().resource_path).ends_with("reward_layer.gd"):
 			n.visible = false
 	g.exchange.zoom_before = 1.0                  # hold our own zoom by a station
-	place(SPOTS.get(names[i], []))
+	place(spot_of(names[i]))
 	g.camera.position = g.S.player
 	if not job.is_empty():
 		g.law_card.clear()                        # the police card would hide it

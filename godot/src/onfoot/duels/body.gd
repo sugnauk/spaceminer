@@ -113,6 +113,7 @@ static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 	put.call(n + str(o.get("head", "head")), o.neck, o.hdway, Vector3(0, 0, 0.6), (o.neck as Vector3) + (o.hdway as Basis) * Vector3(0, 0, 5) * VOX, 1.0)
 	for s in [-1, 1]:
 		var k := "r" if s > 0 else "l"
+		var first := all.size()
 		var sh: Vector3 = o["sh_" + k]
 		var el: Vector3 = o["el_" + k]
 		var ha: Vector3 = o["ha_" + k]
@@ -130,13 +131,16 @@ static func draw(v, sp: Dictionary, o: Dictionary, more: Array):
 		put.call(n + "thigh", hj, Limbs.aim(kn - hj, front), Vector3(-float(ln.thigh) * 0.5, 0, float(th.thigh)), hj.lerp(kn, 0.5))
 		put.call(n + "shin", kn, Limbs.aim(an - kn, front), Vector3(-float(ln.shin) * 0.5, 0, float(th.shin)), kn.lerp(an, 0.5))
 		put.call(n + "foot", an - Vector3(0, 0, float(sp.ankle) * VOX), Basis(Vector3(0, 0, 1), float(o.toes[0 if s < 0 else 1])), Vector3(-0.8, 0, 0), an)
+		for x in all.slice(first):
+			x.append("_" + k)
 	for x in more:
 		put.call(x[0], x[1], x[2], x[3], x[5] if x.size() > 5 else x[1], x[4])
 	all.sort_custom(func(a, b): return a[0] < b[0])
 	var low: float = o.get("ground", -INF)
+	var gold: Dictionary = o.get("gold", {})      # duel.gd glows()
 	for i in range(all.size()):
 		var a: Array = all[i]
-		v.put_limb(a[1], a[2], a[3], a[4], 1.0, float(o.get("flash", 0.0)), float(o.order) + i * 0.02, low)
+		v.put_limb(a[1], a[2], a[3], a[4], 1.0, float(o.get("flash", 0.0)), float(o.order) + i * 0.02, low, INF, 0.0, [], [], Limbs.gold_of(gold, str(a[1]).trim_prefix(n) + (str(a[5]) if a.size() > 5 else "")))
 
 ## Where the feet belong, standing at `at` facing yaw: [left, right].
 static func home(at: Vector2, yaw: float, q: Dictionary) -> Array:

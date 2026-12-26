@@ -351,14 +351,6 @@ func deliver(wi: int, hold: Array, pos: Vector2, vis: bool, bonus := 0.0, player
 			if stocked > 0:
 				g.float_text(pos + Vector2(0, -66), "+" + str(stocked) + " to the cargo bay", Color("#ffd27a"))
 		g.audio.play("deliver", pos)
-	if g.goals:
-		if vis and paying_at != null and player:
-			# the grinder readout shows the XP; no floating number
-			var ty: Dictionary = grind_tally[paying_at]
-			ty["xp"] = float(ty.get("xp", 0.0)) + maxf(1.0, roundf(value / 30.0))
-			g.goals.on_delivered(value, pos, player, false)
-		else:
-			g.goals.on_delivered(value, pos, player, vis)
 	return revenue
 
 ## ---- Selling ore at a station (v0.173) --------------------------------------
@@ -522,8 +514,6 @@ func sell_hold(i := -1) -> float:
 	var f: Dictionary = flow_of(wi)
 	f.delivered = float(f.delivered) + n
 	g.progress.mastery_xp(n * 0.5)
-	if g.goals:
-		g.goals.on_delivered(value, g.S.player, true, false)
 	g.bus.emit_event("cargo_sold", {"wi": wi, "station": str(si), "res": "ore", "amount": n, "credits": cr, "illegal": false})
 	if not g.smoke:
 		g.notify("Sold %d ore on the %s market: +%s CR%s" % [n, g.universe.station_name(si), g.fmt(cr), " (%s of it for clean breaks)" % g.fmt(extra) if extra >= 1.0 else ""], Color("#ffd27a"))
@@ -749,8 +739,6 @@ func build(key: String, wi: int) -> bool:
 	g.fx_explosion(pos, 26.0, -1)
 	refresh_needed()
 	g.progress.check_contracts()
-	if g.goals:
-		g.goals.add_xp(float(b.cost) / 20.0, pos if wi == int(g.S.current) else null)
 	return true
 
 ## Field drop-offs go out in the belt near the player; station modules attach

@@ -226,7 +226,8 @@ func target(t: String) -> String:
 	if t.begins_with("@app:"):
 		var id := t.substr(5)
 		var adef: Array = Routes.app_def(id)
-		return str(last_page.get(id, adef[3][0][0])) if not adef.is_empty() else ""
+		var was := str(last_page.get(id, adef[3][0][0])) if not adef.is_empty() else ""
+		return was if g.opening.page_lock(was) == "" or not g.opening.app_open(id) else g.opening.first_page(id)
 	var r: String = Routes.resolve(t)
 	if not Routes.app_def(t).is_empty() and Routes.app_of(t) == "":
 		r = str(last_page.get(t, r))     # an app by name: where you left it
@@ -270,7 +271,7 @@ func dress(page: String):
 	bar.visible = hub_page and g.touch
 	for k in ui.tab_btns:
 		var tb: Button = ui.tab_btns[k]
-		tb.visible = hub_page and Routes.app_of(k) == a
+		tb.visible = hub_page and Routes.app_of(k) == a and g.opening.page_lock(k) == ""
 		var on: bool = k == page
 		if not tb.has_meta("on") or tb.get_meta("on") != on:
 			tb.set_meta("on", on)
@@ -279,6 +280,8 @@ func dress(page: String):
 			tb.add_theme_color_override("font_color", Style.INK if on else Style.TEXT)
 			tb.add_theme_color_override("font_hover_color", Style.INK if on else Color.WHITE)
 	for id in rail_btns:
+		rail_btns[id].visible = g.opening.app_open(id)
+		bar_btns[id].visible = g.opening.app_open(id)
 		var lit: bool = id == a
 		var rb: Button = rail_btns[id]
 		if not rb.has_meta("lit") or rb.get_meta("lit") != lit:
@@ -328,22 +331,30 @@ func cycle_page(step: int, spill := true):
 		return
 	var list: Array = []
 	for s in Routes.app_def(a)[3]:
-		list.append(s[0])
+		if g.opening.page_lock(s[0]) == "":
+			list.append(s[0])
 	var i := list.find(page) + step
 	if i >= 0 and i < list.size():
 		ui.open(list[i])
 	elif not spill:
 		ui.open(list[posmod(i, list.size())])
 	else:
-		var ai := posmod(Routes.app_index(a) + (1 if step > 0 else -1), Routes.APPS.size())
-		var subs: Array = Routes.APPS[ai][3]
+		var subs: Array = Routes.APPS[next_app(Routes.app_index(a), 1 if step > 0 else -1)][3].filter(func(s): return g.opening.page_lock(s[0]) == "")
 		ui.open(subs[0][0] if step > 0 else subs[-1][0])
 
 func cycle_app(step: int):
 	var ai := Routes.app_index(app)
 	if Routes.app_of(str(ui.tab)) == "":
 		ai = -1 if step > 0 else 0
-	open_app(Routes.APPS[posmod(ai + step, Routes.APPS.size())][0])
+	open_app(Routes.APPS[next_app(ai, step)][0])
+
+## The next app along that has a page open (opening.gd).
+func next_app(ai: int, step: int) -> int:
+	for i in range(Routes.APPS.size()):
+		ai = posmod(ai + step, Routes.APPS.size())
+		if g.opening.app_open(Routes.APPS[ai][0]):
+			break
+	return ai
 
 ## Keys while the hub is open: 1-7 jump to an app, Q / E step the tabs.
 ## Pad triggers switch tab (the bumpers are handled in controls.gd).

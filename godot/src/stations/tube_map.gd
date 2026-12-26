@@ -79,7 +79,7 @@ func choose(i: int):
 		k.queue_redraw()
 
 func ride(i: int):
-	if i < 0 or i >= rows.size() or rows[i].here:
+	if i < 0 or i >= rows.size() or rows[i].here or rows[i].get("shut", false):
 		return
 	var r = room
 	close()
@@ -154,7 +154,7 @@ class StopKey extends Button:
 		flat = true
 		custom_minimum_size = Vector2(0, ROW)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		disabled = p.rows[i].here
+		disabled = p.rows[i].here or p.rows[i].get("shut", false)
 		for st in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(st, StyleBoxEmpty.new())
 		mouse_entered.connect(func(): p.choose(i))
@@ -173,6 +173,6 @@ class StopKey extends Button:
 		var ink: Color = Look.INK if on else (Look.DIM if d.here else Look.WHITE)
 		var w := size.x - 58.0
 		draw_string(ui.ui_bold, Vector2(56, c.y - 2.0), d.name, HORIZONTAL_ALIGNMENT_LEFT, w, 18, ink)
-		draw_string(ui.ui_bold, Vector2(56, c.y + 16.0), "You are here" if d.here else d.sub, HORIZONTAL_ALIGNMENT_LEFT, w, 13, Look.CYAN if d.here else (Look.INK if on else Look.DIM))
+		draw_string(ui.ui_bold, Vector2(56, c.y + 16.0), "You are here" if d.here else ("Opens when your Cruiser is finished" if d.get("shut", false) else d.sub), HORIZONTAL_ALIGNMENT_LEFT, w, 13, Look.CYAN if d.here else (Look.INK if on else Look.DIM))
 		if not d.here:
 			draw_string(ui.ui_bold, Vector2(0, c.y - 2.0), "%d s" % roundi(d.time), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 12.0, 16, ink)

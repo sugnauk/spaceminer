@@ -172,7 +172,10 @@ func step_at(k: String, i: int) -> Dictionary:
 			return sd.merged(sd.alt[f], true)
 	return sd
 
+## "home": wherever your base is.
 func _si(key: String) -> int:
+	if key == "home":
+		return g.line.home_si()
 	return int(g.db.system_by_key(key))
 
 # ------------------------------------------------------------------ gates
@@ -199,6 +202,8 @@ func lock_text(k: String) -> String:
 	var side := str(d.side)
 	if g.get("guided") != null and g.guided.active():      # no contact rings during the tutorial
 		return "After the guided start"
+	if not g.opening.open_now("world"):
+		return "After three jobs of your own"
 	if str(d.get("charted", "")) != "" and not g.progress.system_open(_si(str(d.charted))):
 		return "After you chart %s" % str(g.db.systems[_si(str(d.charted))].name)
 	for w in d.get("did", []):
@@ -358,6 +363,8 @@ func make(k: String, i: int, sd: Dictionary, branch: int) -> Dictionary:
 		wi = g.sites.planet_of(g.sites.site(str(sd.site)))
 	elif kind == "talk" and not sd.has("mother"):
 		wi = g.db.capital_planet(si)
+	elif str(sd.get("at", "")) == "home":
+		wi = g.base.base_wi()
 	if wi < 0 or not g.jobs.world_ok(wi):
 		return {}
 	var fac := str(sd.get("poster", d.side))
@@ -444,6 +451,10 @@ func make(k: String, i: int, sd: Dictionary, branch: int) -> Dictionary:
 			o.n = jb.CONVOY_SHIPS[tier]
 			o.need = jb.CONVOY_NEED[tier]
 			o.waves = jb.CONVOY_WAVES[tier]
+			if sd.get("train", false):          # the old freight line's, and yours in it
+				o.train = g.line.train()
+				o.n = o.train.size()
+				o.need = g.line.TRAIN_NEED
 			o.text = str(sd.text) % [int(o.n), place, int(o.need)]
 	reward.credits = g.pay.tidy(pay)
 	o.reward = reward
@@ -923,9 +934,11 @@ func land_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 func aboard_contract(o: Dictionary, sd: Dictionary) -> Dictionary:
 	var m := {"id": "s%d" % int(o.id), "story_job": int(o.id), "type": str(sd.job), "illegal": false, "foe": str(sd.get("held", "bandit")), "tier": int(sd.tier) + 1,
 		"wi": int(o.planet), "reward": 0.0, "seed": int(o.id) * 97, "site": str(sd.place), "name": str(o.cname), "desc": str(o.text)}
-	for f in ["wild", "wild_kind", "race", "names"]:
+	for f in ["wild", "wild_kind", "race", "names", "deck"]:
 		if sd.has(f):
 			m[f] = sd[f]
+	if str(sd.job) == "beam":                 # a mirror chamber to walk (stations/site_beam.gd)
+		m.chamber = preload("res://src/puzzles/beam_chambers.gd").pick(int(m.tier), int(m.seed))
 	return m
 
 func _job(id: int) -> Dictionary:

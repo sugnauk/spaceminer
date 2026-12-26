@@ -1,5 +1,7 @@
 name: Deploy Godot Web to Pages
 # release.yml starts this after every merge, once the new version is stamped.
+# It only builds the web version. The tests run here only if this code hasn't
+# passed them yet, so nothing untested goes live.
 # A run is never cut short: when merges come faster than runs finish, GitHub
 # keeps the newest one waiting and skips those in between.
 on:
@@ -7,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -17,13 +20,16 @@ concurrency:
 jobs:
   build:
     uses: ./.github/workflows/build.yml
+    with:
+      exports: '["Web"]'
+      always_export: true
   site:
     needs: build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: GalaxyAtLarge-Godot-Web
+          name: InterstellarContractor-Godot-Web
           path: web
       - uses: actions/upload-pages-artifact@v3
         with:

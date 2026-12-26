@@ -328,13 +328,15 @@ func _high_streets(m: Dictionary, at: Dictionary, open: PackedByteArray, rng: Ra
 	var used: Array = []
 	var r: Rect2i = AREAS.filter(func(a): return a.d == "market")[0].r
 	var feet: Array = []              # level -> column -> the first row of that terrace, -1 if it is too shallow for a street
+	var hi: Array = row.high[0] if row.has("high") else []       # the plan may say where the busy one runs
+	var hi_lv := int(m.lv[(int(hi[1]) + 6) * W + int(hi[0]) + int(hi[2]) / 2]) if not hi.is_empty() else -1
 	for l in range(6):
 		var row_of := PackedInt32Array()
 		row_of.resize(W)
 		row_of.fill(-1)
 		for x in range(r.position.x + 3, r.end.x - 3):
 			var run := 0                  # rows of it so far
-			for y in range(13, H - 5):
+			for y in range(13 if l != hi_lv else int(hi[1]) - 6, H - 5):
 				var i := y * W + x
 				run = run + 1 if open[i] == 1 and int(m.lv[i]) == l and m.ramp[i] == 0 and absf(y - LINE) > 5.0 else 0
 				if run == HIGH_DEEP:
@@ -343,8 +345,10 @@ func _high_streets(m: Dictionary, at: Dictionary, open: PackedByteArray, rng: Ra
 		feet.append(row_of)
 	for n: int in [80, 44]:
 		var best: Array = []
+		if n == 80 and hi_lv >= 0:
+			best = [INF, hi_lv, int(hi[0])]
 		for l in range(6):
-			if l in used:
+			if l in used or not best.is_empty() and best[0] == INF:
 				continue
 			for x0 in range(r.position.x + 3, r.end.x - n - 3, 4):
 				var v := 0.0
