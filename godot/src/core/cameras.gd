@@ -11,10 +11,11 @@ extends RefCounted
 ## the mission itself), the look over a capital.
 ##
 ## Setting space_cam: "moves", "low" (flying is always low) or "still" (never
-## moves). Reduced motion keeps it still as well.
+## moves, the DEFAULT for now). Reduced motion keeps it still as well.
 
 const FootZoom := preload("res://src/onfoot/foot_zoom.gd")
 const MODES := ["moves", "low", "still"]
+const DEFAULT := "still"          # until Angus has picked how low it goes: then "moves"
 const NAMES := ["Moves", "Always low", "Never moves"]
 
 # flying
@@ -53,7 +54,7 @@ func _init(game):
 	g.bus.ship_destroyed.connect(func(_i): downed = g.time)
 
 func mode() -> String:
-	var m := str(g.settings.get("space_cam", "moves"))
+	var m := str(g.settings.get("space_cam", DEFAULT))
 	if m == "moves" and bool(g.settings.get("motion", false)):
 		return "still"
 	return m
