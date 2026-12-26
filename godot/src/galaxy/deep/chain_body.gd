@@ -170,9 +170,8 @@ static func draw(v, o: Dictionary):
 		var w := Eater.frame(-_axis_in(line, u, way))
 		w = Basis(w.x * (1.0 + 0.07 * beat), w.y * (1.0 - 0.08 * beat), w.z * (1.0 - 0.08 * beat))
 		var foot := p + w.x * 8.0 * k
-		v.gild = float(gild.get(i, 0.0)) if not gone else 0.0
-		v.put_limb(N + ("gut_x" if gone else "gut_hot" if bright.has(i) and v.gild <= 0.0 else "gut"), foot + w.x * 21.0 * VOX * k, w, Vector3(0, 0, 18), k * (1.0 + 0.10 * float(glow.get(i, 0.0))) * (1.34 if v.gild > 0.0 else 1.0), maxf(float(hot.get(i, 0.0)), 0.5 * float(glow.get(i, 0.0))), order + 1.0)
-		v.gild = 0.0
+		var au: bool = not gone and float(gild.get(i, 0.0)) > 0.0
+		v.put_limb(N + ("gut_x" if gone else "gut_au" if au else "gut_hot" if bright.has(i) else "gut"), foot + w.x * 21.0 * VOX * k, w, Vector3(0, 0, 18), k * (1.0 + 0.10 * float(glow.get(i, 0.0))) * (1.40 + 0.10 * sin(t * 6.0) if au else 1.0), maxf(float(hot.get(i, 0.0)), 0.5 * float(glow.get(i, 0.0))), order + 1.0)
 		if not gone:
 			v.glass = true
 			v.put_limb(N + "bell", foot, w, Vector3(-22.5, 0, 0), k, maxf(fl, 0.35 * float(glow.get(i, 0.0))), order + 2.0)
@@ -222,9 +221,8 @@ static func head(v, h: Dictionary, s: float, t: float, fl := 0.0):
 	for q in arms:
 		if q[0] < 0.0:
 			Eater.bent(v, N + "finger", FINGER, q[1], s * 1.15, 14.0, base - 31.0 + int(q[2]), fl)
-	v.gild = 0.0 if dead else float(h.get("gild", 0.0))
-	v.put_limb(N + ("heart_x" if dead else "heart"), core, w, Vector3(0, 0, 45), s * (1.10 + 0.05 * sin(t * 3.0)), maxf(fl, float(h.get("hot", 0.0))), base - 20.0)
-	v.gild = 0.0
+	var au: bool = not dead and float(h.get("gild", 0.0)) > 0.0
+	v.put_limb(N + ("heart_x" if dead else "heart_au" if au else "heart"), core, w, Vector3(0, 0, 45), s * (1.10 + 0.05 * sin(t * 3.0)), maxf(fl, float(h.get("hot", 0.0))), base - 20.0)
 	v.glass = true
 	v.put_limb(N + "head_f", p, w, Vector3(-66, 0, 0), s, fl, base - 16.0)
 	v.glass = false

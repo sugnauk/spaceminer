@@ -27,6 +27,7 @@ from finer import noise3
 from giant_leviathan import egg, tube
 from giant_ray import Fine
 from giant_worm import one_piece
+from voxlib import M
 
 SKINS = ("ch_skin", "ch_skin2", "ch_skin3", "ch_skin4")
 STEM = 200.0
@@ -172,6 +173,17 @@ def heart(dead=False):
     return m
 
 
+GOLD = {"ch_gut2": "ch_gold2", "ch_gut": "ch_gold", "ch_glow": "ch_gold", "ch_hot": "ch_gold3"}
+
+
+def gold(m):
+    """The same, to be shot: gold where it was pink."""
+    was = m.g.copy()
+    for a, b in GOLD.items():
+        m.g[was == M[a]] = M[b]
+    return m
+
+
 def collar():
     m = Fine(70, 60, 58, 0.95)
     X, Y, Z = m._grid()
@@ -234,7 +246,7 @@ def rag(no):
 PARTS = {"bell": lambda: shell(40, 47, 6, 0.85, 10, True, 2.0, 1.5, 3), "gut": lambda: gut(0), "gut_hot": lambda: gut(1), "gut_x": lambda: gut(0, True),
          "sting_0": lambda: sting(0), "sting_1": lambda: sting(1), "sting_x": lambda: sting(0, True), "stem": stem, "tuft_0": lambda: tuft(0), "tuft_1": lambda: tuft(1),
          "head_f": lambda: shell(130, 150, 18, 1.26, 18, True, 3.4, 2.4, 5), "head_b": lambda: shell(130, 150, 18, 1.26, 18, False, 3.4, 2.4, 5),
-         "heart": heart, "heart_x": lambda: heart(True), "collar": collar, "finger": finger, "pearl": pearl, "rag_0": lambda: rag(0), "rag_1": lambda: rag(1)}
+         "heart": heart, "gut_au": lambda: gold(gut(0)), "heart_au": lambda: gold(heart()), "heart_x": lambda: heart(True), "collar": collar, "finger": finger, "pearl": pearl, "rag_0": lambda: rag(0), "rag_1": lambda: rag(1)}
 
 
 def main():
@@ -247,7 +259,7 @@ def main():
         m.book = "chain"
         if n.split("_")[0] in ("gut", "heart", "tuft"):
             m.extra["true_shade"] = True
-        if n in ("bell", "head_f", "head_b", "heart", "gut", "gut_hot", "collar"):
+        if n in ("bell", "head_f", "head_b", "heart", "gut", "gut_hot", "gut_au", "heart_au", "collar"):
             one_piece(m.g)
         m.export("vx_dp_chain_" + n, blend=slow, preview=slow)
         if n == "pearl":

@@ -1131,9 +1131,9 @@ func bot() -> Array:
 				var ax := Vector2.from_angle(float(o.fold_a))
 				want = (o.c as Vector2) + ax * clampf(m.dot(ax), -200.0, 200.0)
 			"draw":
-				want = v2(hq) + v2(face) * 620.0 if v2(hq).distance_to(m) < 520.0 else want
+				want = v2(hq) + v2(face) * 390.0 if p == 2 or v2(hq).distance_to(m) < 330.0 else want
 			"run":
-				want = (o.c as Vector2)
+				want = (o.c as Vector2) + (want - (o.c as Vector2)).limit_length(300.0)
 				for b in far:
 					if float(far[b]) > 0.45 and lash_near(int(b), m) < 70.0:
 						dash = true
@@ -1147,6 +1147,7 @@ func bot() -> Array:
 			var x := m - (s.p as Vector2)
 			if x.length() < 220.0:
 				go += x.normalized() * 1.5
+	want = want.limit_length(WIDE - 90.0)                # (or it strays out through a gap)
 	go += ((want - m) / 70.0).limit_length(1.5)
 	var best := Vector2.INF
 	var bd := INF

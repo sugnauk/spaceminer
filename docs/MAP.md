@@ -160,6 +160,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - `giant_nautilus` (the Black hole nautilus in parts, its rooms lit and dim, and pieces of a broken world) + `verge_outside` (its hole from space)
 - `giant_moth` (the Sunwing in parts, its torn wings; the giant butterfly) + `corona_outside` (its star from space)
 - `giant_moondrinker` (the Moon drinker in parts: clear dome, melt, black crown, arms, fountains) + `wound_moon` (its cracked moon as one lit picture) + `wound_outside` (that moon from space)
+- `giant_chain` (the Chain in parts: small bells, threads, stem, tail, great bell; its pearl)
 - `giant_shipeater` (the Ship eater in parts: clear bell, stomach, arms) + `grave_outside` (its wrecks from space)
 - `ring_eel` (designs for the Ring eel, drawn as scenes) + `ice_rocks` (the game's asteroids cast in ice) + `giant_ringeel` (the Ring eel in parts, its ice) + `ring_places` (its lane through the rings, the mountain of ice, the sky, and the planet from space)
 - `giant_ray_cloud` (the Storm cloud ray in parts) + `storm_eye` (the maps of its storm) + `storm_outside` (the storm from space)
@@ -297,6 +298,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - deep/sun_moth (the Sunwing's moves) + moth_body + corona (its star, light and shade, live: `shaders/sun_corona.gdshader`)
 - deep/ship_eater (the Ship eater's moves, a giant jellyfish) + eater_body + graves (its wreck field, live: `shaders/graves.gdshader`)
 - deep/moon_drinker (the Moon drinker's moves, a jellyfish on a cracked moon) + drinker_body + wound (its moon: cracks, melt, sky, live: `shaders/cracked_moon.gdshader`, `shaders/rift.gdshader`)
+- deep/chain (the Chain's moves, once you have shot at it) + chain_body (its shape, also in open space: `flight/drifter`) + haze (its violet cloud, `shaders/graves.gdshader` in other colours)
 - deep/ring_eel (the Ring eel's moves: a race) + eel_body + ring (its lane, going by, and the mountain)
 - universe
 - galaxy (fog, jumps, ownership, `identity()`, `showcase()`)
@@ -366,6 +368,7 @@ One line per file or kit, so `grep -i <word> docs/MAP.md` finds it. Add a line f
 - traffic
 - departures → `traffic.departures` (ships that left the hangar you were in are outside when you launch)
 - reactions → `traffic.reactions` (ships make way, greet you, run from shooting, help you against pirates, fly beside you; patrols chase smugglers, bandits rob traders)
+- drifter → `drifter` (the Chain in open space: a peaceful giant jellyfish by a few planets at a time, what it gives you, and what it does if you keep shooting it; test group: hollow)
 - dockside → `traffic.dockside` (a station's docks from space: ships that come, wait in line, dock and leave, tugs for capital ships, the fuel boat; stills `godot/tools/dockside_shot.gd`)
 - purpose
 - travel_events + ambush → `travel_events.amb` (the pirate ambush: snare ship, toll, crews, grudges) + calls → `travel_events.calls` (distress calls and dead ships, each on a clock) + trader → `travel_events.trader` (parked traders)

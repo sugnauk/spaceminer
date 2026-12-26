@@ -1400,6 +1400,9 @@ BOOKS = {
         ("ch_th2", "#a080ee", 0.24, 0.3),
         ("ch_leaf", "#3c2c78", 0, 0.1),
         ("ch_leaf2", "#53409c", 0.03, 0.1),
+        ("ch_gold", "#ffb43a", 1.35, 0.9),
+        ("ch_gold2", "#d8741c", 0.95, 0.7),
+        ("ch_gold3", "#fff0b8", 1.7, 0.9),
     ],
 }
 BOOK_NO = {name: i + 1 for i, name in enumerate(BOOKS)}
