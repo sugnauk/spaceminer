@@ -691,14 +691,19 @@ func step_place(dt: float, to: String):
 		var p: AudioStreamPlayer = theme_players[k]
 		var m := float(place_mix[k])
 		var v: float = sin(m * PI * 0.5) * (1.0 - score.lead())
-		p.volume_db = lin(v) - 5.0
+		p.volume_db = lin(v) - 5.0 + band * 3.5
 		if v > 0.0 and not p.playing:
 			p.play(float(theme_pos.get(k, 0.0)))
 		elif v <= 0.0 and p.playing:
 			theme_pos[k] = p.get_playback_position()
 			p.stop()
 
+## Somebody plays in the street (onfoot/pastimes.gd): the place's own music is
+## theirs, and louder beside them. 0 to 1, asked for every frame.
+var band := 0.0
+
 func step_music(dt: float):
+	band = maxf(0.0, band - dt)
 	score.step(dt)
 	step_place(dt, music_place())
 	# soundtrack layers: isolation early, rhythm and industry as the empire grows

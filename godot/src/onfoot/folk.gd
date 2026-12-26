@@ -33,6 +33,9 @@ const UNIFORM := {"inmate": [Wardrobe.ORANGE], "engineer": [18, 6, 13, 1], "pilo
 const GANG := ["jacket", "hoodie", "coat", "bomber", "racer"]       # what a city's gangs wear
 const FALLERS := ["dockhand", "engineer", "medic", "officer", "pilot"] + GANG + ["inmate"]
 const ARMED := ["officer", "pilot", "dockhand"] + GANG + ["inmate"]
+## Children (kids.py): only ever in a city's streets (planets/street_play.gd).
+const KIDS := ["kidhood", "kiddung", "kidcoat"]
+const KID_HEADS := 8
 const LOW := ["sit", "work0", "work1", "bound", "up"]    # arm poses made low already
 const DROP := 4.5                  # seated or kneeling: arms and head this much lower (world units)
 const TURN_MAX := 1.0              # how far a head turns on its shoulders
@@ -64,6 +67,12 @@ static func make(job: String, seed_: int, cloth := -1) -> Dictionary:
 	if HATS.has(job) and rng.randf() < float(HATS[job][1]):
 		head = str(HATS[job][0]) + str(rng.randi() % int(HATTED[HATS[job][0]]))
 	return {"job": job, "cloth": c, "skin": rng.randi() % Wardrobe.SKIN.size(), "head": head, "seed": rng.randi() % 100000}
+
+## nr: children who play together get a coat and a face each.
+static func child(seed_: int, nr := 0) -> Dictionary:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(["kid", seed_])
+	return {"job": KIDS[(seed_ + nr) % KIDS.size()], "cloth": rng.randi() % 18, "skin": rng.randi() % Wardrobe.SKIN.size(), "head": "kid%d" % ((seed_ / 3 + nr * 3) % KID_HEADS), "seed": rng.randi() % 100000, "kid": true}
 
 ## The person kept on n (made the first time they are asked for).
 static func of(n: Dictionary, job := "dockhand", seed_ := 0) -> Dictionary:

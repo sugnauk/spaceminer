@@ -68,7 +68,9 @@ ACT_ARMS = LOW_ARMS + ("type0", "type1", "swing0", "swing1", "heal", "load", "lo
 # box, a bag in one hand; a broom pushed left and right, a torch held out, and
 # the two wands that bring a ship in (up, and in towards you); a spade lifted
 # and driven in, a hammer up and down, hands at something overhead; a cloth rubbed to
-# and fro, a watering can, a hand of cards (held, and one laid down).
+# and fro, a watering can, a hand of cards (held, and one laid down); a lute
+# strummed down and up, slow exercise (hands before you, out wide, overhead), a
+# slate held up to take a picture, a brush at an easel.
 FOLK_ARMS = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "wave0", "wave1", "point", "carry", "clasp", "lean",
              "eat0", "eat1", "bag", "sweep0", "sweep1", "torch", "sign0", "sign1",
              # a shopkeeper's moods (folk.py MOOD) and what they do at the counter (CRAFT)
@@ -76,7 +78,9 @@ FOLK_ARMS = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "sl
              "clean0", "clean1", "polish0", "polish1", "stir0", "stir1", "wipe0", "wipe1", "tinker0", "tinker1", "mix0", "mix1",
              "dig0", "dig1", "hammer0", "hammer1", "reach0", "reach1",
              # chores and cards (folk.py CHORES)
-             "rub0", "rub1", "water", "cards0", "cards1")
+             "rub0", "rub1", "water", "cards0", "cards1",
+             # pastimes (folk.py PASTIMES)
+             "strum0", "strum1", "ease0", "ease1", "ease2", "photo", "brush0", "brush1")
 CRAFT_ARMS = ("clean", "polish", "stir", "wipe", "tinker", "mix")
 CRAFT_UP = 3                     # how much higher than drawn below (folk.py _held too)
 LOW = ("sit",) + ACT_LEGS + LOW_ARMS             # everything above the hips is lower
@@ -295,6 +299,18 @@ class Figure:
             return rest if side > 0 else arm((4, 8.5, 20), (11, 3.5, 21))
         if pose in ("cards0", "cards1"):
             return arm((2, 8, 18), (8, 3, 20)) if side > 0 else (arm((2, 8.5, 18), (8.5, 1, 18.5)) if pose == "cards0" else arm((5, 7, 19), (14, 1, 17.5)))
+        if pose in ("strum0", "strum1"):
+            return arm((3, 10, 20), (8, 11.5, 23)) if side > 0 else arm((1, 9.5, 19), (8, 2.5, 20 if pose == "strum0" else 15.5))
+        if pose == "ease0":
+            return arm((3, 9.5, 21), (10, 2.5, 21))
+        if pose == "ease1":
+            return arm((1, 12, 24.5), (2, 14.4, 25))
+        if pose == "ease2":
+            return arm((0, 11, 30), (1, 4, 39))
+        if pose == "photo":
+            return arm((5, 8.5, 22), (11, 4.5, 29))
+        if pose in ("brush0", "brush1"):
+            return arm((2, 8, 18), (8, 6, 17)) if side > 0 else arm((4, 8.5, 21), (11, 5 if pose == "brush0" else 0.5, 26 if pose == "brush0" else 21))
         if pose == "torch":
             return rest if side > 0 else arm((1, 9, 19), (9, 7, 19))
         if pose == "sign0":
