@@ -27,12 +27,12 @@ func _init(tests):
 	bot = Probe.new(g, tests)
 
 func suites() -> Array:
-	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_orders, test_worm_dodges, test_worm_openings, test_worm_again, test_worm_swallow, test_giant_tries, test_giant_end,
+	return [test_giant_table, test_giant_offers, test_giant_signs, test_worm_moves, test_worm_long, test_worm_flow, test_worm_sand, test_worm_soft, test_worm_orders, test_worm_dodges, test_worm_openings, test_worm_tail, test_worm_again, test_worm_swallow, test_giant_tries, test_giant_end,
 		test_hill_sleeps, test_hill_charge, test_hill_orders, test_hill_dodges, test_hill_openings, test_hill_again, test_hill_moves, test_hill_soft, test_hill_end,
 		test_ice_lake, test_kraken_orders, test_kraken_dodges, test_kraken_openings, test_kraken_again, test_kraken_arms, test_kraken_head, test_kraken_soft, test_kraken_end,
 		test_ray_moves, test_ray_dodges, test_ray_openings, test_ray_veins, test_ray_tries, test_ray_end,
 		test_stilt_wakes, test_stilt_moves, test_stilt_dodges, test_stilt_answers, test_stilt_openings, test_stilt_legs, test_stilt_tree, test_stilt_grab, test_stilt_tries, test_stilt_end,
-		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour]
+		test_crab_wakes, test_crab_lava, test_crab_moves, test_crab_dodges, test_crab_answers, test_crab_openings, test_crab_parts, test_crab_flow, test_crab_grab, test_crab_tries, test_crab_end, test_lookouts, test_giant_armour, test_scorch, test_giant_stagger]
 
 func ok(c: bool, what: String):
 	t.ok(c, what)
@@ -117,7 +117,7 @@ func test_giant_table():
 		if not _model("vx_gb_hill_" + m):
 			bad.append(m)
 	for n in ["horn", "call", "roar", "snort", "step", "rise", "crash", "hurt", "groan", "death", "tree"]:
-		if not ResourceLoader.exists("res://assets/sfx/hill_%s.wav" % n):
+		if not g.audio.streams.has("hill_" + n):
 			bad.append("hill_" + n)
 	for m in ["arm_a", "arm_b", "arm_c", "arm_tip", "arm_x", "skull", "eye", "eye_x", "lid", "brow", "beak_u", "beak_l", "mantle_0", "mantle_3", "mantle_0_x", "fin", "fin_x", "floe_0", "floe_0_c", "floe_1_r", "lip", "chunk", "blot",
 			"rig", "carcass", "dome", "winch", "winch_x", "hook", "raft_2", "shard_3", "spray_4", "jet_0", "jet_5", "drop_1", "wade_2", "cloud_4"]:
@@ -128,25 +128,25 @@ func test_giant_table():
 		if not _model("vx_gb_crab_" + m):
 			bad.append("crab_" + m)
 	for n in ["burn", "groan", "step", "raise", "tell", "smash", "sweep", "snip", "scuttle", "rumble", "boom", "bomb", "splash", "dive", "wake", "surge", "spray", "grab", "click", "crash", "hurt", "tired", "crack", "roar"]:
-		if not ResourceLoader.exists("res://assets/sfx/vc_%s.wav" % n):
+		if not g.audio.streams.has("vc_" + n):
 			bad.append("vc_" + n)
 	for m in ["thigh_0", "thigh_2", "cap_1", "shank_0", "shank_2", "knot", "knot_x", "foot_1", "spear_0", "toes", "toes_f", "stump", "waist", "seg_0", "seg_2", "head", "head_x", "head_s", "head_xs",
 			"bough_0", "bough_2", "leaf_0", "leaf_3", "vine_1", "tree_0", "tree_1_c", "tree_1_r", "log", "knock", "knock_x", "hole", "wreck", "rub", "chip_3", "fly_2", "point"]:
 		if not _model("vx_gb_stilt_" + m):
 			bad.append("stilt_" + m)
 	for n in ["creak", "step", "raise", "tell", "spear", "sweep", "drop", "click", "grab", "roar", "wake", "hurt", "tired", "crack", "fell", "roots", "snap", "crash"]:
-		if not ResourceLoader.exists("res://assets/sfx/sw_%s.wav" % n):
+		if not g.audio.streams.has("sw_" + n):
 			bad.append("sw_" + n)
 	for m in ["skin", "horn", "horn_x", "jaw", "eye", "eye_x", "blade", "bust", "rod", "rod_x", "scar", "roost", "wreck", "tail_a", "tail_b", "tail_x", "spire_1", "spire_0", "spire_0_c", "spire_0_ch", "scorch_0", "scorch_2", "shard_0", "shard_3"]:
 		if not _model("vx_gb_ray_" + m):
 			bad.append(m)
 	for n in RAY_SOUNDS:
-		if not ResourceLoader.exists("res://assets/sfx/ray_%s.wav" % n):
+		if not g.audio.streams.has("ray_" + n):
 			bad.append("ray_" + n)
 	if preload("res://assets/voxel/palette.png").get_height() < 4:
 		bad.append("palette books")
 	for n in ["far", "roar", "growl", "hurt", "death", "rumble", "burst", "sand", "bite", "spit", "stone", "inhale", "gulp", "slam", "crack", "tell", "tired", "lash", "wave"]:
-		if not ResourceLoader.exists("res://assets/sfx/giant_%s.wav" % n):
+		if not g.audio.streams.has("giant_" + n):
 			bad.append("giant_" + n)
 	ok(bad.is_empty(), "every giant has its signs, baits, names, parts, models and sounds %s" % str(bad))
 
@@ -606,6 +606,87 @@ func test_worm_openings():
 	for k in ["collar", "belly", "back"]:
 		w.part[k] = 0.0
 	ok(w._swap("spit") != "spit" and w._swap("pit") != "pit" and not w._swap("tail_late") in w.TAILS, "a broken piece takes its attack with it")
+	_leave()
+
+## Nothing on the ground before a blow, and just what it reached after it.
+func test_scorch():
+	var a = preload("res://src/art/scorch.gd").new(Color.WHITE)
+	var disc := func(k: float): return [{"p": Vector2(100, 0), "r": 50.0, "k": k}]
+	a.step(disc.call(0.4), 0.02)
+	a.step([], 0.02)
+	ok(a.scars.is_empty(), "scorch: a blow that never came leaves nothing")
+	a.step(disc.call(0.8), 0.02)
+	a.step(disc.call(1.0), 0.02)
+	ok(a.scars.is_empty(), "scorch: nothing shows while it is on its way")
+	a.step([], 0.02)
+	ok(a.scars.size() == 1, "scorch: and dust once it has landed")
+	var box: AABB = a.scars[0].mesh.get_aabb()
+	ok(absf(box.size.x - 100.0) < 12.0 and absf(box.size.y - 100.0) < 12.0, "scorch: as wide as what it hit (%s)" % box.size)
+	for i in range(80):
+		a.step([], 0.02)
+	ok(a.scars.is_empty(), "scorch: gone again after a moment")
+	for i in range(11):
+		a.step([{"p": Vector2(40.0 * i, 0), "to": Vector2(400, 0), "r": 30.0, "k": 1.0}], 0.01)
+	ok(a.scars.size() >= 4, "scorch: one that runs leaves it behind itself (%d)" % a.scars.size())
+	a.step([{"p": Vector2.ZERO, "r": 300.0, "k": 1.0, "ring": true}], 0.01)
+	var n: int = a.scars.size()
+	a.step([], 0.01)
+	ok(a.scars.size() <= n, "scorch: a wave shows itself")
+
+## Break what glows and it goes down, and there every shot counts the most.
+func test_giant_stagger():
+	for x in [_worm(["spit"]), _krak_head(), _ray("bolts"), _stilt("spear"), _crab("smash")]:
+		var q: Array = x
+		var w = q[2]
+		var kind := str(q[1].terms.kind)
+		_run(q, 0.6)
+		if kind == "kraken":
+			w.cd = 0.0
+		var n: int = w.phase_n()
+		var left: Array = w.brain.left()
+		ok(left == w.TARGETS[n] and w.brain.glow(left[0]) > 0.4, "%s: %s glow" % [kind, str(left)])
+		ok(w.brain.worth(left[0], 0.3) == 1.0 and w.brain.worth("other", 0.3) == 0.3, "%s: they take a shot in full" % kind)
+		for k in left:
+			if k == "legs":
+				w.legs[5] = 0.0
+				w.legs[6] = 0.0
+				w.legs[7] = 0.0
+			elif k in ["left", "right"]:
+				w.veins[0 if k == "left" else 1] = [0.0, 0.0, 0.0]
+			elif w.brain.own.has(k):
+				w.brain.own[k] = 0.0
+			else:
+				w.part[k] = 0.0
+		var s: float = _run(q, 14.0, func():
+			q[0].player.roll = 0.2
+			return w.brain.down).get("t", 0.0)
+		ok(w.brain.down and w.st in w.OPENS and w.wane > 4.5, "%s: all broken, and it is down for %.1f s" % [kind, w.wane])
+		ok(w.brain.worth("other", 0.3) == w.brain.STAG_K and w.brain.paid == [n], "%s: a shot anywhere counts the most" % kind)
+		_run(q, 9.0, func(): return not w.brain.down)
+		ok(not w.brain.down and not w.brain.due(), "%s: once a stage" % kind)
+		w.again()
+		ok(w.brain.due(), "%s: on another try what is broken still pays" % kind)
+	_leave()
+
+## Its tail only strikes while the rest of it lies still, and from its side.
+func test_worm_tail():
+	var q := _worm(["breach", "tail"])
+	var w = q[2]
+	var both := false
+	var came := false
+	for i in range(1500):
+		q[0].player.roll = 0.2
+		_run(q, 0.02)
+		both = both or not w.tail.is_empty() and not bool(w.tail.done) and w.st != "hunt"
+		if not w.tail.is_empty():
+			came = true
+			break
+	ok(came and not both, "worm: its tail waits until the leap is over (%s)" % w.st)
+	var at: Vector2 = w.p
+	var base: Vector2 = w.tail.base
+	ok(base.distance_to(at) < 620.0, "worm: and comes up where its body can reach (%d)" % int(base.distance_to(at)))
+	_run(q, 6.0, func(): return bool(w.tail.get("done", false)))
+	ok(w.p == at and w.st == "hunt", "worm: the rest of it hasn't moved when it comes down")
 	_leave()
 
 func test_worm_again():
@@ -1388,7 +1469,7 @@ func test_kraken_again():
 	var w = q[2]
 	_run(q, 0.1)
 	w._strike([Vector2.ZERO, "arm", Vector3.ZERO, 20.0, w.arms[0]], 99999.0)
-	w._strike([Vector2.ZERO, "arm", Vector3.ZERO, 20.0, w.arms[1]], w.arms[1].top)
+	w._strike([Vector2.ZERO, "arm", Vector3.ZERO, 20.0, w.arms[1]], w.arms[1].top * 0.5)
 	h.lake.open(sc.player.p + Vector2(0, 100), 60.0)
 	sc.die()
 	ok(not sc.dead and h.down > 0.0 and h.tries_left() == h.TRIES - 1, "going down costs one try, not the hunt")

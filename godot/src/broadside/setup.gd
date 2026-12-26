@@ -19,7 +19,7 @@ func _init(board):
 	b = board
 	g = b.g
 	who = str(b.table.st().who)
-	if b.host != "" and who != b.host:
+	if b.host != "" and not who in b.hosts:
 		who = b.host
 	if not People.LIST.has(who):     # last played at a cup
 		who = "pip"
@@ -72,7 +72,7 @@ func build():
 	cols.add_child(one)
 	one.add_child(Look.caps(g, "WHO TO PLAY" if b.host == "" else "AT THIS TABLE", b.TINT))
 	var l1 := _list(one, w * 0.25)
-	for k in (People.LIST.keys() if b.host == "" else [b.host]):
+	for k in (People.LIST.keys() if b.host == "" else b.hosts):
 		var o: Dictionary = People.LIST[k]
 		l1.add_child(Look.list_row(g, str(o.name), "%s  ·  %s" % [AI.LEVELS[o.level].name, o.job], g.ui.C_DIM, b.TINT, k == who, func(): pick(k)))
 	var two := VBoxContainer.new()

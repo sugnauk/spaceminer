@@ -37,6 +37,15 @@ const LOW := ["sit", "work0", "work1", "bound", "up"]    # arm poses made low al
 const DROP := 4.5                  # seated or kneeling: arms and head this much lower (world units)
 const TURN_MAX := 1.0              # how far a head turns on its shoulders
 
+## A keeper's own work by outfit (folk.py CRAFT; the armourer has "polish" too), and beats a second.
+const CRAFTS := {"armourer": "clean", "chef": "stir", "barkeep": "wipe", "engineer": "tinker", "medic": "mix"}
+const WORKED := ["clean", "polish", "stir", "wipe", "tinker", "mix"]
+const PACE := {"clean": 1.5, "polish": 2.4, "stir": 1.6, "wipe": 2.2, "tinker": 1.3, "mix": 4.0}
+## Arms for people who have no model of a keeper's pose: the nearest they do have.
+const STAND_IN := {"cheer": "wave0", "hup": "wave1", "clap0": "clasp", "clap1": "talk0", "pump0": "clasp", "pump1": "wave0", "thump": "talk0", "shrug": "talk1",
+	"salute": "wave0", "clean0": "type0", "clean1": "type1", "polish0": "type0", "polish1": "type1", "stir0": "type0", "stir1": "type1", "wipe0": "type0", "wipe1": "type1",
+	"tinker0": "type0", "tinker1": "type1", "mix0": "type0", "mix1": "type1"}
+
 ## Shopkeepers by shop (shop_items.gd ZONES id); anyone else is a vendor.
 const KEEPERS := {"contracts": "coat", "hidden": "coat", "yard": "clerk", "law": "officer", "cafe": "barkeep", "noodles": "chef", "grill": "chef", "bar": "barkeep",
 	"food2": "medic", "rations": "armourer", "barber": "barkeep", "threads": "clerk", "helmets": "armourer", "armour": "armourer", "guns": "armourer", "pharmacy": "medic",
@@ -121,6 +130,8 @@ static func doing(who: Dictionary, what: String, t: float) -> String:
 			return "slate%d" % (int(tt * 2.2) % 2) if r < 0.35 else ("fold" if r < 0.6 else "")
 		"serve":
 			return "type%d" % (int(tt * 4.0) % 2) if r < 0.35 else ("fold" if r < 0.55 else ("slate%d" % (int(tt * 2.2) % 2) if r < 0.75 else "clasp"))
+		"mind":                      # a customer is looking round
+			return "lean" if r < 0.45 else ("fold" if r < 0.65 else ("hips" if r < 0.8 else "clasp"))
 		"guard":
 			return "hips" if r < 0.4 else ("fold" if r < 0.6 else "")
 		"work":
@@ -178,6 +189,8 @@ static func stand(v, who: Dictionary, p: Vector2, face: float, ps: String, z: fl
 		arms = "rifle"
 		v.put("vx_chr_gun_" + gun, p, face, k, Color(0, 0, flash, 1), z, order + (0.0036 if sin(face) > -0.3 else 0.00145))
 	var am := arms if arms != "" else ("sit" if low else ps)
+	if STAND_IN.has(am) and not v.has_sprite(base + "a_" + am):
+		am = STAND_IN[am]
 	if not v.has_sprite(base + "a_" + am):
 		am = "sit" if low else ps
 	# standing still, the shoulders rise and fall
@@ -209,21 +222,98 @@ static func armoured(v, who: Dictionary, p: Vector2, face: float, ps: String, z:
 	Cloth.topped(v, who, "vx_chr_helmet_" + k, "helm_" + k, p, face, tn, top, order + 0.003)
 	v.end_group()
 
-## Someone behind a counter or by a ship they are selling: k has the state the
-## scene steps (idle, wave, bow, point), st (how long), and inside or close;
-## one with no state just minds the counter and talks to you when you are near.
+## Someone behind a counter or by a ship they are selling: k has the state
+## stations/shopkeep.gd steps, st (how long) and inside; one with no state just
+## minds the counter and talks to you when you are near.
 static func keeper(v, k: Dictionary, lift: float, order: float, t: float, you: Vector2):
 	var who: Dictionary = k.folk
-	var here: bool = k.get("inside", false) or k.get("close", false) or (not k.has("state") and (k.p as Vector2).distance_to(you) < 70.0)
-	var arms := doing(who, "talk" if here else "serve", t)
-	var dip := 0.0
+	var c := carriage(k, who, t, you)
+	draw(v, who, k.p, float(k.get("face", PI * 0.5)), lift + float(c.hop), order, 0.0, false, str(c.arms), "", float(c.turn), 0.0, float(c.dip))
+
+## How a keeper holds themselves: {arms, hop (their feet leave the floor), dip
+## (their head goes down), turn (of the head)}.
+static func carriage(k: Dictionary, who: Dictionary, t: float, you: Vector2, sit := false) -> Dictionary:
+	var here: bool = k.get("inside", false) or (not k.has("state") and (k.p as Vector2).distance_to(you) < 70.0)
+	var close: bool = (k.p as Vector2).distance_to(you) < 70.0
+	var st := float(k.get("st", 0.0))
+	var face := float(k.get("face", PI * 0.5))
+	var c := {"arms": "", "hop": 0.0, "dip": 0.0, "turn": toward(k.p, face, you) if here else glance(who, t)}
 	match str(k.get("state", "idle")):
 		"wave":
-			arms = "wave%d" % (int(float(k.st) * 5.0) % 2)
+			c.arms = "wave%d" % (int(st * 5.0) % 2)
+		"open":                          # a regular: both arms out, then in
+			c.arms = "cheer" if st < 0.55 else "clap1"
+			c.hop = 1.2 * absf(sin(minf(st, 0.55) / 0.55 * PI))
+		"salute":
+			c.arms = "salute"
+		"thump":                         # up, and down twice
+			var b := fmod(st, 0.55)
+			c.arms = "pump0" if b < 0.25 else "thump"
+			c.dip = 0.0 if b < 0.25 else 0.8
+		"nod":
+			c.arms = doing(who, "serve", t) if not close else "clasp"
+			c.dip = 1.7 * absf(sin(clampf(st / 0.9, 0.0, 1.0) * TAU))
 		"bow":
-			arms = "clasp"
-			dip = 1.6 * sin(clampf(float(k.st) / 0.9, 0.0, 1.0) * PI)
+			c.arms = "clasp"
+			c.dip = 1.6 * sin(clampf(st / 0.9, 0.0, 1.0) * PI)
+		"clap":
+			c.arms = "clap%d" % (int(st * 9.0) % 2)
+		"pump":
+			var b := fmod(st, 0.5)
+			c.arms = "pump1" if b < 0.28 else "pump0"
+			c.hop = 1.0 * sin(b / 0.28 * PI) if b < 0.28 else 0.0
+		"cheer":
+			c.arms = "cheer" if fmod(st, 0.44) < 0.3 else "hup"
+			c.hop = 2.6 * absf(sin(st / 0.44 * PI))
+		"shrug":
+			c.arms = "shrug" if st < 1.1 else ""
+			c.turn = float(c.turn) + 0.35 * sin(st * 7.0)
+			c.dip = 0.5
+		"sigh":
+			c.dip = 2.0 * sin(clampf(st / 1.7, 0.0, 1.0) * PI)
+			c.arms = "hips" if st < 1.2 else ""
+		"hup":
+			c.arms = "hup"
+			c.dip = 0.7 + 0.25 * sin(t * 23.0)
 		"point":
-			arms = "point"
-	var face := float(k.get("face", PI * 0.5))
-	draw(v, who, k.p, face, lift, order, 0.0, false, arms, "", toward(k.p, face, you) if here else glance(who, t), 0.0, dip)
+			c.arms = "point"
+			if st > 0.9:
+				c.turn = toward(k.p, face, you)
+			else:
+				c.turn = 0.0
+		"lean":
+			c.arms = "lean" if fmod(st, 6.0) < 4.0 else doing(who, "talk", t)
+			if k.has("eye") and fmod(st, 4.0) > 2.4:
+				c.turn = toward(k.p, face, k.eye)
+		_:
+			if here and k.get("scared", false):      # hands wrung, eyes to the door and back
+				c.arms = "clasp" if fmod(t, 3.2) < 2.3 else "hips"
+				if fmod(t + float(who.seed % 7), 2.6) > 1.7:
+					c.turn = 0.8 if fmod(t, 5.2) < 2.6 else -0.8
+				c.dip = 0.5
+			elif here and close:
+				c.arms = doing(who, "talk", t)
+			elif here:
+				c.arms = doing(who, "mind", t)
+			else:
+				c.arms = craft(k, who, t)
+				if str(c.arms).left(-1) in WORKED:
+					c.turn = 0.0
+					c.dip = 0.8              # eyes on the work
+	if sit:
+		c.hop = 0.0
+	return c
+
+## What they are busy with while nobody needs them.
+static func craft(k: Dictionary, who: Dictionary, t: float) -> String:
+	var tt := t + float(who.seed % 977) * 0.37
+	if dice(who, int(tt / 14.0) + 1300) < 0.3:
+		return doing(who, "serve", t)
+	var what := str(CRAFTS.get(who.get("job", ""), ""))
+	var shop := str(k.get("shop", ""))
+	if what == "clean" and shop in ["armour", "helmets"]:
+		what = "polish"
+	if what == "wipe" and shop == "barber" or what == "":
+		return doing(who, "serve", t)
+	# a while at it, a short stop to look at it
+	return "%s%d" % [what, int(tt * float(PACE.get(what, 2.0))) % 2 if fmod(tt, 5.0) < 4.0 else 0]

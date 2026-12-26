@@ -29,7 +29,7 @@ const ROWS := {
 	"site_hideout": ["vx_sf_hideout", THING], "site_research": ["vx_struct_lab", THING], "site_fuel": ["vx_dec_tanks", THING], "site_nest": ["vx_vharr_outpost", THING],
 	"site_checkpoint": ["vx_sf_buoy", THING],
 	"place_satellite": ["vx_junk_sat_comms", THING], "place_debris": ["vx_junk_truss", THING], "place_exchange": ["vx_station", THING], "place_sales_hall": ["vx_struct_shipyard", THING],
-	"place_gravelock": ["vx_lm_rockhold", THING], "place_home": ["vx_base_yard", THING], "place_derelict_inside": ["vx_dw_reactor", THING],
+	"place_gravelock": ["vx_lm_rockhold", THING], "place_deadweight": ["vx_dw_scale", THING], "place_home": ["vx_base_yard", THING], "place_derelict_inside": ["vx_dw_reactor", THING],
 	"thr_storm": ["vx_sf_meteor_0", THING], "thr_reactor": ["vx_dw_reactor_off", THING], "thr_turret": ["vx_st_turret_head", THING],
 	"thr_hunters": ["vx_ship_hound", SHIP], "thr_police": ["vx_police_outrider", SHIP], "thr_vharr_drone": ["vx_vharr_fighter", SHIP], "thr_vharr_heavy": ["vx_vharr_frigate", SHIP],
 	"lore_charter": ["vx_lm_statue", THING], "lore_people": ["vx_bh_globe", THING], "lore_relics": ["vx_sf_relic", THING], "lore_lights": ["vx_lane_spire_concord", THING],

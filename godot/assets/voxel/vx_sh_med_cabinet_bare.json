@@ -1,0 +1,19 @@
+{
+ "name": "vx_sh_med_cabinet_bare",
+ "voxel": 1.5,
+ "w": 36,
+ "h": 20,
+ "pad": 1,
+ "depth": 35,
+ "volume_atlas": true,
+ "anchors": {
+  "lights": [
+   [
+    0.75,
+    0.75
+   ]
+  ]
+ },
+ "parts": {},
+ "fine": 0.5
+}

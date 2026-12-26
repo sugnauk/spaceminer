@@ -402,7 +402,7 @@ func travel_lock(to_wi: int) -> String:
 	if cooldown() > 0.0 and (g.get("gates") == null or g.db.system_of(to_wi) == g.db.system_of(int(g.S.current)) or g.gates.first_gate(g.db.system_of(to_wi)).is_empty()):
 		return cooldown_text()
 	if g.get("law") != null and g.law.in_prison():
-		return "You are serving time in Gravelock"
+		return "You are serving time in %s" % str(g.law.house().name)
 	if g.get("pilot") != null and g.pilot.claim_pending():
 		return "Waiting on your insurance claim"
 	if g.get("travel_events") != null and g.travel_events.amb.snared():

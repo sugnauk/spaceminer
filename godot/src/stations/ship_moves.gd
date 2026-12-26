@@ -32,6 +32,7 @@ var way := 0.0                   # 0 in port, 1 under way
 var still := false               # reduced motion: only what answers to you moves
 var hush := 0.0                  # until the next sound may play
 var limbs := 0
+var most := LIMBS
 var hold := -1.0                 # dev: whatever opens stays at this (tools/moves_shot.gd)
 
 static func table() -> Dictionary:
@@ -94,12 +95,12 @@ func step(dt: float, people: Array, flying := false, at_once := false, play := C
 			var drive := str(r.drive)
 			var on := true
 			if r.has("reach"):
-				var a: Array = r.reach
-				var box := Rect2(q.p + Vector2(a[0], a[1]) * U, Vector2(float(a[2]) - float(a[0]), float(a[3]) - float(a[1])) * U)
-				on = people.any(func(p): return box.has_point(p)) and not (r.has("but") and people.any(func(p): return p.distance_to(q.p) < float(r.but) * U))
-			if drive == "near" or drive == "away":
-				var to := 1.0 if on == (drive == "near") else 0.0
-				if to == 1.0 and q.k[i] == 0.0 and drive == "near" and r.has("snd") and hush <= 0.0 and play.is_valid() and not at_once:
+				on = people.any(func(p): return reached(q, r.reach, p)) and not (r.has("but") and people.any(func(p): return p.distance_to(q.p) < float(r.but) * U))
+			if drive == "once" and not on:
+				q.k[i] = 0.0         # they have gone, and taken it with them
+			elif drive in ["near", "away", "once"]:
+				var to := 1.0 if on == (drive != "away") else 0.0
+				if to == 1.0 and q.k[i] == 0.0 and drive in ["near", "once"] and r.has("snd") and heard(q) and hush <= 0.0 and play.is_valid() and not at_once:
 					hush = 0.12
 					play.call(SOUNDS[r.snd][0], SOUNDS[r.snd][1])
 				q.k[i] = to if at_once else move_toward(q.k[i], to, dt * pace)
@@ -117,7 +118,14 @@ func step(dt: float, people: Array, flying := false, at_once := false, play := C
 			if r.has("spin"):
 				q.turn[i] = fposmod(q.turn[i] + dt * q.speed[i], 3600.0)
 
-const SOUNDS := {"cupboard": ["ivy_latch", -22.0], "drawer": ["rock_clean", -24.0], "screens": ["panel", -20.0], "gate": ["keep_chain", -20.0], "lid": ["clamp", -22.0]}
+## Does p stand where this part answers to (a: its row's reach)?
+func reached(q: Dictionary, a: Array, p: Vector2) -> bool:
+	return Rect2(q.p + Vector2(a[0], a[1]) * U, Vector2(float(a[2]) - float(a[0]), float(a[3]) - float(a[1])) * U).has_point(p)
+
+func heard(_q: Dictionary) -> bool:
+	return true
+
+const SOUNDS := {"can": ["clamp", -20.0], "cupboard": ["ivy_latch", -22.0], "drawer": ["rock_clean", -24.0], "screens": ["panel", -20.0], "gate": ["keep_chain", -20.0], "lid": ["clamp", -22.0]}
 
 func draw(v, room):
 	limbs = 0
@@ -130,6 +138,10 @@ func draw(v, room):
 ## Every part of a piece, where it is now.
 func put(v, q: Dictionary):
 	var held: Array = []
+	var fine: float = q.get("fine", 0.5)       # rooms (room_moves.gd) have coarse, tinted and scaled pieces too
+	var sc: float = q.get("sc", 1.0)
+	var u := Voxel.VOXEL * fine * sc
+	var tint: Color = q.get("tint", TINT)
 	var tilt := Basis(Vector3(0, 0, 1), q.ang)
 	for i in range(q.parts.size()):
 		var r: Dictionary = q.parts[i]
@@ -143,7 +155,7 @@ func put(v, q: Dictionary):
 				s[j] += float(r.spin[j]) * q.turn[i]
 		var p: Vector3 = from[0] + from[1] * (Vector3(r.at[0], r.at[1], r.at[2]) + Vector3(s[3], s[4], s[5]))
 		var tips := absf(s[0]) > 0.4 or absf(s[2]) > 0.4 or (from[1] as Basis).z.z < 0.9999
-		if tips and limbs >= LIMBS:
+		if tips and limbs >= most:
 			s[0] = 0.0
 			s[2] = 0.0
 			tips = (from[1] as Basis).z.z < 0.9999
@@ -153,8 +165,8 @@ func put(v, q: Dictionary):
 		var order: float = q.order + float(r.get("ord", 0.1)) + i * 0.004
 		if tips or r.has("sink"):
 			limbs += 1
-			var ground: float = q.lift + (float(r.sink) if r.has("sink") else 0.0) * U if r.has("sink") else -INF
-			v.put_limb(r.m, Vector3(q.p.x + p.x * U, q.p.y + p.y * U, q.lift + p.z * U), b, pv * 0.5, 1.0, 0.0, order, ground, INF, TINT.r)
+			var ground: float = q.lift + (float(r.sink) if r.has("sink") else 0.0) * u if r.has("sink") else -INF
+			v.put_limb(r.m, Vector3(q.p.x + p.x * u, q.p.y + p.y * u, q.lift + p.z * u), b, pv * fine, sc, 0.0, order, ground, INF, tint.r)
 		else:
 			var off := p - b * pv      # the middle of the part's foot
-			v.put(r.m, q.p + Vector2(off.x, off.y) * U, b.x.signed_angle_to(Vector3(1, 0, 0), Vector3(0, 0, -1)), 1.0, TINT, q.lift + off.z * U, order)
+			v.put(r.m, q.p + Vector2(off.x, off.y) * u, b.x.signed_angle_to(Vector3(1, 0, 0), Vector3(0, 0, -1)), sc, tint, q.lift + off.z * u, order)

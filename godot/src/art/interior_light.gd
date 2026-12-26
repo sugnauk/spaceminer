@@ -90,6 +90,11 @@ const MOODS := {
 		"fill": Color(0.22, 0.25, 0.24), "rim": Color(1.0, 0.68, 0.36), "k": 1.35},
 	"hulk_dark": {"sun_col": Color(0.55, 0.68, 1.0), "sun_power": 0.12, "amb": Color(0.03, 0.04, 0.065),
 		"fill": Color(0.09, 0.12, 0.19), "rim": Color(1.0, 0.3, 0.22), "k": 1.6},
+	# Deadweight, the Clans' mine prison: oil lamps on timber and dust; and its flooding old drift (stations/mine_site.gd)
+	"mine": {"sun_col": Color(1.0, 0.88, 0.72), "sun_power": 0.36, "amb": Color(0.092, 0.08, 0.07),
+		"fill": Color(0.26, 0.21, 0.17), "rim": Color(1.0, 0.62, 0.28), "k": 1.35},
+	"mine_deep": {"sun_col": Color(0.76, 0.84, 1.0), "sun_power": 0.36, "amb": Color(0.085, 0.095, 0.112),
+		"fill": Color(0.16, 0.19, 0.25), "rim": Color(1.0, 0.6, 0.3), "k": 1.45},
 	# a refinery: the melt lights everything from below (stations/refinery.gd)
 	"melt": {"sun_col": Color(0.86, 0.86, 0.94), "sun_power": 0.3, "amb": Color(0.085, 0.07, 0.075),
 		"fill": Color(0.36, 0.17, 0.1), "rim": Color(1.0, 0.5, 0.16), "k": 1.35},

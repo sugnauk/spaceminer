@@ -50,6 +50,11 @@ LEGS = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit", "kneel")
 BASE = ("idle", "walk0", "walk0h", "walk1", "walk1h", "sit")
 CHAT = ("talk0", "talk1", "fold", "hips", "drink0", "drink1", "slate0", "slate1", "lean", "eat0", "eat1")
 SERVE = ("wave0", "wave1", "point", "clasp")
+MOOD = ("cheer", "hup", "clap0", "clap1", "pump0", "pump1", "thump", "shrug", "salute")     # whoever keeps a shop (stations/shopkeep.gd)
+# what they do at the counter while nobody needs them: folk.gd CRAFTS
+CRAFT = {"armourer": ("clean0", "clean1", "polish0", "polish1"), "chef": ("stir0", "stir1"), "barkeep": ("wipe0", "wipe1"),
+         "engineer": ("tinker0", "tinker1"), "medic": ("mix0", "mix1")}
+KEEPERS = ("chef", "barkeep", "vendor", "armourer", "clerk", "medic", "officer", "engineer", "coat")
 WORK = ("work0", "work1", "type0", "type1", "carry", "bound")
 TOWN = ("jacket", "coat", "hoodie", "bomber", "puffer", "flannel", "blazer", "racer", "poncho", "overalls", "kaftan")
 
@@ -119,7 +124,7 @@ GROUPS = {
 
 def poses(job):
     return BASE + CHAT + GROUPS.get(job, ()) + (("rifle",) if job in ARMED else ()) \
-        + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
+        + (MOOD + CRAFT.get(job, ()) if job in KEEPERS else ()) + (("bag",) if job in TOWN else ()) + (("torch",) if job == "officer" else ())
 
 
 # ----------------------------------------------------------------- garments
@@ -468,7 +473,8 @@ def dress(job, legs):
 
 def _held(m, pose):
     """What the hands of a pose hold."""
-    hand = lambda side: F.Figure._act_arm(pose, side)[-1][1:4]  # noqa: E731
+    up = F.CRAFT_UP if pose[:-1] in F.CRAFT_ARMS else 0
+    hand = lambda side: tuple(np.subtract(F.Figure._act_arm(pose, side)[-1][1:4], (0, 0, up)))  # noqa: E731
     if pose.startswith("drink"):
         x, y, z = hand(-1)
         z = z + (1 if pose == "drink0" else 0)
@@ -515,11 +521,59 @@ def _held(m, pose):
             up = (x + 1, y + 2 * side, z + 12) if pose == "sign0" else (x + 3, y - 9 * side, z + 9)
             S.seg(m, (x, y, z), up, 1.3, "lamp_amber")
             S.seg(m, (x, y, z - 2), (x, y, z + 1.5), 1.2, "dark")
+    elif pose.startswith("clean"):                                  # a rifle across the counter, a cloth on its barrel
+        m.box(10, -9, 17, 12, 8, 19, "gunmetal")
+        m.box(10, -13, 18, 11, -9, 19, "steel2")
+        m.box(10, 1, 14, 12, 3, 17, "gunmetal2")
+        m.box(10, -3, 14, 12, 0, 17, "gunmetal2")
+        m.box(10, 8, 15, 12, 13, 19, "wood_warm")
+        m.box(10, -2, 19, 12, 3, 20, "steel2")
+        x, y, z = hand(-1)
+        m.box(9, int(y) - 2, 18, 13, int(y) + 2, 21, "ivory")
+    elif pose.startswith("polish"):                                 # a helmet, its visor to the room
+        c = np.sqrt((X - 11.5) ** 2 + Y ** 2 + ((Z - 20) * 0.95) ** 2)
+        put(m, (c < 5) & (Z > 16), "steel2")
+        put(m, (c < 5) & (Z > 16) & (Z < 17.5), "gunmetal2")
+        put(m, (c < 5) & (X > 13) & (Z > 18) & (Z < 21) & (AY < 4), "cyan_dim")
+        put(m, (c < 5.4) & (AY < 1) & (Z > 22), "brass")
+        x, y, z = hand(-1)
+        m.box(int(x) - 1, int(y) - 2, int(z) - 2, int(x) + 3, int(y) + 2, int(z), "ivory")
+    elif pose.startswith("stir"):                                   # a pot and a long spoon
+        r = np.hypot(X - 12, Y)
+        put(m, (r < 5) & (Z > 14) & (Z < 20), "steel2")
+        put(m, (r < 5) & (Z > 18) & (Z < 20), "steel")
+        put(m, (r < 4) & (Z > 18) & (Z < 20), "ochre2")
+        put(m, (r < 4) & (Z > 18) & (Z < 20) & (np.floor(X + Y * 2) % 5 == 0), "war_red2")
+        m.box(9, 5, 17, 14, 7, 18, "wood_warm2")
+        x, y, z = hand(-1)
+        S.seg(m, (x, y, z + 3), (12, -y * 0.6, 19), 0.8, "wood_warm")
+    elif pose.startswith("wipe"):                                   # a glass and a bar cloth
+        r = np.hypot(X - 11, Y)
+        put(m, (r < 2.6) & (Z > 17) & (Z < 24), "cyan_dim")
+        put(m, (r < 2.6) & (Z > 22) & (Z < 24), "white2")
+        x, y, z = hand(-1)
+        m.box(9, -3, int(z) - 2, 14, 2, int(z) + 1, "ivory")
+        m.box(12, -3, int(z) - 5, 14, 0, int(z) - 2, "ivory2")
+    elif pose.startswith("tinker"):                                 # a valve block and a spanner on its nut
+        S.rbox(m, 8, -3, 16, 15, 4, 21, "gunmetal")
+        m.box(8, -3, 18, 15, 4, 19, "hazard", only_solid=True)
+        put(m, (np.hypot(X - 11.5, Y) < 2) & (Z > 20) & (Z < 23), "brass")
+        x, y, z = hand(-1)
+        S.seg(m, (x, y, z), (11.5, 0, 22), 0.9, "steel")
+    elif pose.startswith("mix"):                                    # a vial shaken up, its rack in the other hand
+        x, y, z = hand(-1)
+        m.box(int(x), int(y) - 1, int(z) - 1, int(x) + 3, int(y) + 2, int(z) + 5, "helix_glow")
+        m.box(int(x), int(y) - 1, int(z) + 4, int(x) + 3, int(y) + 2, int(z) + 5, "steel2")
+        m.box(9, -2, 17, 13, 5, 19, "helix_white2")
+        for y0, c in ((-1, "lamp_green"), (1, "war_red"), (3, "helix_glow")):
+            m.box(10, y0, 19, 12, y0 + 1, 21, c)
     elif pose == "carry":
         S.rbox(m, 6, -6, 15, 15, 6, 23, "fabric_oat2")
         m.box(6, -6, 18, 15, 6, 19, "orange", only_solid=True)
         m.box(10, -6, 15, 11, 6, 23, "wood_warm", only_solid=True)
         m.box(14, -3, 20, 15, 1, 22, "white", only_solid=True)
+    if up:
+        m.g[:, :, up:] = m.g[:, :, :-up].copy()
 
 
 def sleeves(job, pose, hand=None):

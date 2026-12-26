@@ -350,12 +350,14 @@ func test_station():
 	var ex = g.exchange
 	var seen := {}
 	var none: Array = []
+	var tables: Array = []
 	for key in ["crossroads", "kepler", "glacier"]:
 		var o := {"wi": g.db.capital_planet(g.db.system_by_key(key)), "label": "X", "sub": ""}
 		ex._swap(ex.SCENE, o)
 		var room = ex.node
 		var ct = room.court
 		seen[key] = ct.host
+		tables.append(room.corners.groups.size())
 		if ct.cards_at == Vector2.INF:
 			none.append(key)
 			continue
@@ -366,8 +368,9 @@ func test_station():
 			continue
 		if seen.size() == 1:
 			room.interact()
-			ok(room.modal is CardTable.Board and room.modal.over_.who == ct.host, "stepping up to it deals you in with whoever sits there")
+			ok(room.modal is CardTable.Board and room.modal.over_.who == ct.host and room.modal.hosts.size() == 2, "stepping up to it deals you in with whoever sits there")
 			room.modal.close()
+	ok(tables.min() >= 2, "and more tables with people round them %s" % [tables])
 	ok(seen.size() == 3 and none.is_empty(), "stations have a table you can walk up to %s, not %s" % [seen, none])
 
 func _run(b, s: float):
